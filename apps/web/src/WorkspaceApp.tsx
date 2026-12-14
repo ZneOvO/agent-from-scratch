@@ -6,6 +6,7 @@ import { CanvasWorkbench } from './workspace/CanvasWorkbench';
 import { CanvasWorkspaceStore } from './workspace/canvas-store';
 import { canvasApi } from './workspace/canvas-api';
 import { createDesktopBridge } from './desktop/bridge';
+import type { DesktopBridge } from './desktop/bridge';
 import { useEffect, useRef, useState } from 'react';
 import { VERSIONS } from '@agent-learning/contracts';
 import type { ApiClient, CourseManifest, Draft, LevelManifest, MigrationRegistry } from '@agent-learning/contracts';
@@ -23,7 +24,7 @@ import { setShowDevInfo, useShowDevInfo } from './ui/dev-info';
 import { SecretGuard } from './workspace/privacy';
 import { DraftUpgradeRequired, IndexedWorkspace } from './workspace/store';
 
-export interface WorkspaceServices { api: ApiClient; store: IndexedWorkspace; credentials: CredentialSession; files: CredentialFiles; desktopFlushers?: Set<() => Promise<void>>; tutorialStore?: TutorialProgressStore }
+export interface WorkspaceServices { api: ApiClient; store: IndexedWorkspace; credentials: CredentialSession; files: CredentialFiles; desktopFlushers?: Set<() => Promise<void>>; tutorialStore?: TutorialProgressStore; /** 网页版把自己的桥接放在这里；不给时沿用桌面外壳的桥接。 */ bridge?: DesktopBridge }
 export function createBrowserWorkspace(options: { api?: ApiClient; databaseName?: string; fileAccess?: CredentialFileAccess } = {}): WorkspaceServices {
   const secrets = new SecretGuard();
   const api = options.api ?? new HttpApiClient(secrets);
@@ -40,7 +41,7 @@ const messageOf = (error: unknown) => error instanceof ApiFailure ? error.messag
 export function WorkspaceApp(props: WorkspaceAppProps) {
   const { api, store, files, credentials } = props.services;
   const devInfo = useShowDevInfo();
-  const [bridge] = useState(() => createDesktopBridge());
+  const [bridge] = useState(() => props.services.bridge ?? createDesktopBridge());
   const [canvasStore] = useState(() => new CanvasWorkspaceStore());
   const [tutorialStore] = useState(() => props.services.tutorialStore ?? new TutorialProgressStore());
   const [tutorialIdentity, setTutorialIdentity] = useState<{ workspaceId: string; origin: string }>();

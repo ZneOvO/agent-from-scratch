@@ -1,0 +1,70 @@
+# apps/web/src/local-backend：页面里的本地后端
+
+纯网页版阶段 2 加入（2026-12-14）。它在浏览器页面里回答原来由 [apps/server](../../../server/README.md) 回答的 `/api/v1` 请求。现在只接通第 1–4 关，第五关在阶段 3 加进来。
+
+## 它做什么
+
+- 页面照常用 `fetch` 请求 `/api/v1/...`。启动时装上的垫片把这些请求交给这里，不出网。
+- 模型请求由页面直接发给模型服务。课程网页从站点自带的 `webpage-library/` 读取。除此之外没有别的联网。
+- 运行记录、成绩和通关记录存在浏览器的 IndexedDB。
+- API key 默认只在页面内存里，刷新就没了。勾选"记住"才存进 IndexedDB，**明文，没有加密**。
+
+## 文件
+
+| 文件 | 内容 | 对应的服务端代码 |
+| --- | --- | --- |
+| `install.ts` | `installLocalBackend()`：建本地后端和浏览器版桥接，替换全局 `fetch`，关页面前有运行在进行时让浏览器提示 | 无 |
+| `backend.ts` | `createLocalBackend()`：路由、会话、报错格式、SSE 事件流 | `application.ts` 里画布相关的路由 |
+| `canvas-service.ts` | 画布服务：解锁、编译、运行、评测、进度、上次通过的方案 | `canvas/service.ts` |
+| `store.ts` | IndexedDB 存储 | `canvas/storage.ts`（SQLite） |
+| `credential-vault.ts` | key 的内存保管和授权 | `credentials.ts` |
+| `connection-selections.ts`、`connection-schema.ts` | 每个文档选了哪个连接 | `canvas/connection-selections.ts` |
+| `browser-bridge.ts` | `createBrowserBridge()`：浏览器版的桌面桥接接口。记住连接、凭据文件导入导出、关页面前保存 | 桌面外壳 |
+
+## 接口
+
+都在 `/api/v1` 下。没列出的路径返回 404，诊断码 `LOCAL_ROUTE_MISSING`。
+
+- 会话和目录：`GET /health`、`POST /sessions`、`GET /session`、`GET /courses/:version`、`GET /levels/:levelId/:version`。
+- 画布：`GET /canvas/workspace`、`GET /canvas/levels/:levelId/tasks`、`POST /canvas/compile`、`POST /canvas/latest-run`、`POST /canvas/latest-attempt`、`GET /canvas/levels/:levelId/progress`、`GET /canvas/levels/:levelId/last-passed`。
+- 连接：`POST /canvas/connection-scope`、`/canvas/connection`、`/canvas/connection-bind`、`/canvas/connection-status`、`/canvas/connection-unbind`。
+- 运行：`POST /runs`、`GET /runs/:runId`、`POST /runs/:runId/cancel`、`POST /runs/:runId/evaluate`、`GET /runs/:runId/evidence`、`GET /runs/:runId/events?afterSeq=`（SSE）、`GET /content/:contentId?runId=`。
+
+请求和响应的结构沿用 `packages/contracts/src/canvas-protocol.ts`，和服务端一样。
+
+## 和服务端不一样的地方
+
+- **没有防伪**。服务端给每条记录签名，读取时复核证据摘要。这里都删了：数据就在用户自己的浏览器里，用户本来就能改。判分器里对调用内容的摘要核对还在，它查的是记录有没有写坏。
+- **会话只有一个**。页面开着期间就是同一个会话，刷新页面换一个新的。没有 Cookie。过期时间填的是一年以后，等于不会过期。
+- **课程目录只列第 1–4 关**。第五关放在"后续路线"里，说明网页版还没接通。
+- **工作区 ID 只有一个**，就是浏览器本地那个（`IndexedWorkspace` 生成）。
+- **刷新页面后**，没跑完的运行标成"已中断"，不重跑。另一个标签页还开着时不动它的运行（用 Web Locks 判断）。
+- **来源**：页面正式用的接线来源是 `real`，通关和解锁都要求 `real`。测试替身的来源是 `test`，做完算"方案完成"，不算通关。两种来源的数据库分开。
+- **运行算失败时的原因**：一次运行走完了但调用不完整（比如工具调用失败、回复被截断），按现行规则算失败。服务端这时显示"证据未保存"，这里改成显示判分器给的原因。
+- **报错文字**按[学习体验规范](../../../../docs/plans/learner-experience/standards.md)的术语重写过。诊断码没有变。
+
+## 两种启动方式
+
+`src/main.tsx` 按 Vite 的模式决定用哪个后端（根目录 `vite.config.ts` 把模式变成 `import.meta.env.VITE_AGENT_BACKEND`）：
+
+- **web 模式**：用本地后端。`corepack pnpm dev:web` 就是 `vite --mode web`，只开 Vite。要构建纯网页版，用 `corepack pnpm exec vite build --mode web`。
+- **其他模式**（默认）：用服务端，和以前一样。`corepack pnpm dev`、`corepack pnpm build`（桌面版用的构建）、各个测试服务都属于这一类，不用改。默认构建里不包含本地后端的代码。
+
+第五关搬进来以后（阶段 3 之后、阶段 5 删服务端时）再把默认值换过来。
+
+## 已知的限制
+
+- 同时开两个标签页：每个标签页各有自己的会话和 key。"同一时间只跑一次"只在一个标签页内成立。
+- 凭据文件导出交给浏览器下载。浏览器不告诉页面用户有没有取消保存，所以总是显示"已交给浏览器下载"。
+- 选文件依赖浏览器的 `cancel` 事件来判断用户取消。这一点只在测试里用假文件验证过。
+- `apps/web/public/webpage-library/` 还没有生成时，第三、四关的工具调用读不到网页，运行会失败并说明原因。
+
+## 测试
+
+`apps/web/tests/local-backend-*.test.ts`，都把本地后端当作传输层：
+
+- `local-backend-levels.test.ts`：第 1–4 关从头到通关（测试替身和正式接线各一遍）、读库里没有的网址。
+- `local-backend-http.test.ts`：响应结构、报错、幂等、事件流、取消、刷新后保留什么、中断、存储打不开。
+- `local-backend-connection.test.ts`：连接控制器接上本地后端和浏览器版桥接，记住连接，凭据文件。
+- `local-backend-install.test.ts`：fetch 垫片拦什么、放什么；关页面前的提示。
+- `local-backend-fixture.ts`：上面几个文件共用的夹具。

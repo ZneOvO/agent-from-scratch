@@ -282,7 +282,8 @@ export class CanvasConnectionController {
       else if (this.secret) await this.bridge.exportConnection({ connection: this.state.connection, secret: this.secret });
       else if (this.state.remembered) await this.bridge.exportConnection({ id: this.state.connection.id });
       else throw new ConnectionFault('CREDENTIAL_REFERENCE_INVALID');
-      this.current(epoch); this.patch({ message: '已取消导出。' });
+      // 桌面版的提示保持原样。网页版的导出是交给浏览器下载，页面不知道用户有没有取消保存。
+      this.current(epoch); this.patch({ message: this.bridge.storage === 'browser' ? '已把凭据文件交给浏览器下载。文件里的 key 是明文，请保管好。' : '已取消导出。' });
     });
   }
   /** Disposing normally cuts the authorization off by selecting a newer version. A handle that only leaves
