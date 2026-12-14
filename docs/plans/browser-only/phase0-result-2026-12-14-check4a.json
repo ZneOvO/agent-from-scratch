@@ -1,0 +1,23 @@
+{
+  "at": "2026-12-14T16:44:05.301Z",
+  "badge": "通过",
+  "summary": "后台期间分片持续到达，流正常结束。 共 101 个分片、41 秒；其中后台期间 65 个分片、约 26 秒，后台期间最长停顿 416 毫秒。",
+  "data": {
+    "passed": true,
+    "reason": "后台期间分片持续到达，流正常结束。",
+    "completed": true,
+    "stream": {
+      "status": 200,
+      "chunks": 101,
+      "bytes": 8106,
+      "durationMs": 41068,
+      "hiddenChunks": 65,
+      "hiddenMs": 26396,
+      "longestGapMs": 428,
+      "longestHiddenGapMs": 416
+    },
+    "run": null,
+    "outputCharacters": null
+  },
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0"
+}
