@@ -1,19 +1,90 @@
-# 任务环境与单次运行
+# environments：任务环境与单次运行——交出固定输入，跑一次，收回可信的调用证据
 
-生产入口 `src/index.ts` 提供 `createModelInputEnvironment()`、`createReadonlyWebpageEnvironment()`、`createEnvironmentRegistry()` 和 `createTaskAttemptRunner({runtime,onCleanupDiagnostic?})`。进程共享的 N03 RuntimeService 由应用注入，本模块不创建另一套调度器，不判分。环境只有版本化固定输入和只读网页证据两种；不创建桌面浏览器、不执行网页脚本。
+## 它做什么
 
-`executeAttempt({attemptId,preparedRun,scenario,environment,dependencies,evidenceSource,signal})` 依次 prepare、start、wait、collectEvidence，并在 finally 中执行 dispose 和所有已注册资源清理。EnvironmentContext.registerCleanup 在分配资源时立即登记；每项仅执行一次，倒序释放，单项失败继续释放其它项。prepare 部分失败、排队取消和收集失败同样清理。dispose 本身须幂等，清理失败独立返回，不覆盖已经充分证明的运行结果；提供者异常原文不进入诊断。
+- 提供三种任务环境。它们做的事相同：把一道题的固定输入交给程序，运行结束后收集证据。
+- 提供单次运行器：准备环境 → 启动运行 → 等待终态 → 收集证据 → 清理，一次走完。
+- 收集证据时不采信运行报告的自述，逐条和调用记录的来源（`EvidenceSource`）核对。
+- 不创建运行引擎（[runtime](../runtime/README.md) 由调用方注入），不判分（判分在 [evaluation](../evaluation/README.md)）。
+- 环境只有"固定输入"这一类，不开浏览器，不执行网页脚本，不准备文件或进程。
 
-每次准备产生新 environmentId，独立复制 FixedInput。scenarioConfig 与私有参考只在服务端 lease 内保存，Program 只得到 input.task/messages 等公开输入；环境不得注入上次消息或替换案例数据。runner 比较环境输入与 PreparedRun/scenario 的完整固定输入，改变则不启动。取消信号传播至实际 runtime.cancel，wait 仍等待内核逻辑终态，不等待迟到网络实现；资源准备/清理实现必须观察 signal 并及时结束自己的等待。
+## 对外入口
 
-EvidenceSource 必须由会话服务端注入。模型/工具请求、结果、完成状态和调用身份从源仓库读取，逐项与 N03 定稿报告对应，不能用流式展示事件或浏览器内容替代。网页环境额外形成 requestedUrl/finalUrl/fetchedAt/contentDigest 的只读观察摘要；完整安全正文仍在 ToolResult 和内容引用中。没有调用时 bundle 采用 PreparedRun 的固定 origin，这不产生真实调用证明。
+`src/index.ts` 导出：
 
-终态报告是本次观察的截止。模型/工具超时、运行总限额或取消时，N03 会把当时仍 sent 的调用冻结成 incomplete；N04 可能仍在清理，随后才产生 partial 或成功结果。collector 只为这一类截止记录作有限匹配：运行必须 failed/interrupted/cancelled；记录无 resultRef/finishReason；completedAt 等于报告 endedAt；error 与最后的终态诊断完全相同且来源符合运行状态。callId/runId/agentId/activationId/bindingId/kind/origin/requestedAt/requestRef 全部保持原锚点，N04 v1 JSON 请求的 SHA-256、字节长度及实际内容也须一致。源记录只可仍为没有任何终态字段的 sent，或成为字段一致且完成时间不早于 requestedAt 的 completed/incomplete；rejected、完成早于请求和锚点变化拒绝。调用关闭早于报告构造，响应 abort 很快的传输可能在 endedAt 之前定稿，阻塞 body 则在之后；因此不把 endedAt 误作源终态时间的下界，也不使用任意毫秒容差。
+- `createTaskAttemptRunner({ runtime, onCleanupDiagnostic? })`：返回 `ManagedTaskAttemptRunner`。
+  - `executeAttempt(request)`：跑一次，返回 `TaskAttemptResult`（`preparedRun`、`report`、`evidence`、`cleanup`、`diagnostics`）。
+  - `subscribeRunStarted(listener)`：运行一启动就回调（排队中也有 `runId`），返回取消订阅的函数。
+- 三种环境，版本都是 `1.0.0`：
+  - `createModelInputEnvironment()`：id 为 `model-input`。
+  - `createReadonlyWebpageEnvironment()`：id 为 `readonly-webpage`，证据里多一份网页读取摘要（请求网址、最终网址、读取时间、内容摘要、调用 id）。
+  - `createBuildLoopEnvironment()`：id 为 `build-loop-input`，在网页摘要之外再附上每次调用的请求内容。
+- `createEnvironmentRegistry(environments?)`：按 `id@version` 查环境。默认只含前两种。
+- `collectCallEvidence(environmentId, report, source, includeRequests?)`：从来源收集并核对证据。
+- `verifyEvidence(evidence, report, prepared, source)`：判分前再核对一遍。
+- `EnvironmentFault`：带固定诊断的错误。
 
-这类 EvidenceBundle.calls 始终保留内核截止的 incomplete、错误与时间，artifacts 只保留截止时已有的引用，迟到 resultRef/部分文字/成功内容不进入本次成绩。再次 collect/verify 得到相同的 calls/artifacts/modelResponses/toolResults，不等待不响应 abort 的 body。普通完成、适配器已定稿的 incomplete 或其它记录仍逐字段精确匹配；没有内核已发送锚点时，不会为凑齐仓库计数而制造调用。SHA-256 检查只消费当前 N04 的 JSON 证据格式，不新增共享格式或升级承诺。生产工厂身份认证、请求固定绑定核验和 runner receipt 仍是必经边界。
+别的包还直接导入 `src/support`（`canonical`、`diagnostic`、`frozenCopy`、`id`、`now`）和 `src/runner`（`getAttemptReceipt`）。
 
-`subscribeRunStarted((attemptId,handle,preparedRun)=>...)` 是本模块的额外观察口，返回取消订阅函数。它在 start 成功后立即回调，排队运行也有 runId，可供 G01 建立会话归属及 SSE，而不用等模型结束。用完须取消订阅；观察者异常不影响运行。EvaluationService 在每次尝试结束时自动取消自己的订阅。应用的非评分 runs 路由也使用同一 executeAttempt；它只得到 TaskAttemptResult，没有判断或成绩字段。
+`testing/index.ts`：`createFixtureEnvironment(hooks?)`，在 `model-input` 环境外包一层，可以注入准备、收集、清理阶段的故障，并记录每次准备和清理。
 
-runner 返回冻结结果及不可复制的进程内 receipt。第二关第 4 轮服务端保存原始 receipt、同一次 prepareEvaluation 返回值、原 adapters/EvidenceSource，完成后交给 `acceptExistingAttempt`，不再次运行。对象复制/浏览器反序列化后的结果没有该身份；服务重启后旧 receipt 不能恢复。
+## 主要文件
 
-`testing/index.ts` 的 `createFixtureEnvironment` 提供独立案例资源及受控故障点，永远不从生产入口导出。测试使用实际 N02/N03 和 N04 的显式 test transport，不发网络。
+| 文件 | 内容 |
+| --- | --- |
+| `src/runner.ts` | 单次运行器、清理顺序、结果冻结、进程内回执 |
+| `src/environments.ts` | 三种环境（同一个类，开关不同）和环境注册表 |
+| `src/evidence.ts` | `collectCallEvidence`、`verifyEvidence`、"运行截止"调用的核对 |
+| `src/support.ts` | `id`、`now`、`diagnostic`、`EnvironmentFault`、`canonical`、`frozenCopy` |
+| `testing/index.ts` | `createFixtureEnvironment` |
+
+## 依赖谁、被谁依赖
+
+- 依赖：`@agent-learning/contracts`、`node:crypto`。不导入 runtime，只用 contracts 里的 `RuntimeService` 接口。
+- 被依赖：
+  - `apps/server/src/application.ts`、`apps/server/src/registration.ts`。
+  - `packages/evaluation/src`：`preparation.ts`、`service.ts`。
+  - `packages/levels/server`：`index.ts`、`compose-messages.ts`、`call-tools.ts`、`build-loop.ts`、`session-control.ts`。
+
+## 关键规则与上限
+
+- **输入不许变**（`runner.ts:31`）：环境交出的输入必须和 `scenario.input`、`preparedRun.input` 完全相同，否则不启动，报 `ENVIRONMENT_INPUT_CHANGED`。
+- **固定内容里不许有密钥**（`runner.ts:28`）：`preparedRun` 过一遍注入的 `redact`，结果有变化就拒绝，报 `SENSITIVE_ATTEMPT_CONTENT`。
+- **题目的私有配置不外泄**：`scenario`（含 `scenarioConfig`）只存在环境内部的租约里，程序只拿到 `input`。
+- **失败不抛异常**：准备失败、取消、收集失败都写进 `result.diagnostics`（`ENVIRONMENT_PREPARATION_FAILED`、`ATTEMPT_CANCELLED`、`EVIDENCE_COLLECTION_FAILED`）。
+- **清理一定执行**（`runner.ts:55`）：`registerCleanup` 登记的清理各执行一次，倒序，一项失败不影响其他；`dispose` 总会调用。清理失败只记在 `result.cleanup`，不改运行结果。
+- **取消**：`request.signal` 中止时调用 `runtime.cancel`，然后仍等到运行的终态。
+- **结果和回执**（`runner.ts:6`、`:61`）：结果深度冻结，并在进程内的 `WeakMap` 里登记回执。复制过或反序列化出来的结果对象查不到回执。evaluation 用 `getAttemptReceipt` 确认结果是本进程跑出来的。
+- **证据核对**（`evidence.ts:36`）：
+  - 报告必须是终态。报告里的调用数和来源的调用数相同，`callId` 不重复。
+  - 普通调用：报告里的记录和来源的记录逐字段相同。
+  - 请求内容里的绑定要和调用记录一致；`completed` 的调用必须有结果内容；模型回复和工具结果的 id 要对得上。
+  - 一份证据不能同时有 `real` 和 `test` 的调用（`:76`）。
+  - 没有任何调用时，`origin` 取 `preparedRun.evidenceOrigin`（`runner.ts:43`）。
+- **"运行截止"的调用**（`evidence.ts:11`–`:33`）：运行以 `failed`、`interrupted`、`cancelled` 结束时还没返回、被 runtime 记成 `incomplete` 的调用。
+  - 允许来源里的记录之后继续变化（仍是 `sent`，或变成 `completed` / `incomplete`）。
+  - `callId`、`runId`、`agentId`、`activationId`、`bindingId`、`kind`、`origin`、`requestedAt`、`requestRef` 这 9 个字段不能变。
+  - 请求内容的字节长度和 SHA-256 必须等于 `requestRef` 里记的值。
+  - 证据里保留 runtime 截止时的记录，迟到的结果不进入这次的证据。
+- **`verifyEvidence`**（`evidence.ts:81`）：重新从来源收集一遍，比对 `calls`、`modelResponses`、`toolResults`、`artifacts`；每次调用用的绑定必须在 `preparedRun.bindings` 里；`origin` 必须等于 `preparedRun.evidenceOrigin`。`contextMeasurement` 为 `'wireMessages'` 时还比对每次调用的请求内容。
+- **注册表**：`id@version` 重复就抛错。
+
+## 测试
+
+- 位置：`tests/lifecycle.test.ts`、`tests/timeout-evidence.test.ts`。只跑这个包：`corepack pnpm exec vitest run packages/environments`。2026-12-14 全部通过。
+- 测试直接组合真实的 authoring、runtime 和 integrations，模型和网页请求由 integrations 的测试传输（`createTestIntegrations`）应答，不联网。
+- 测试导入了 `packages/integrations/tests/fixtures.ts`、`packages/evaluation/tests/fixtures.ts`、`packages/runtime/tests/fixtures.ts`。前两个文件又导入了 `apps/server/credentials`。
+
+## 纯网页版迁移要改的地方
+
+依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)阶段 1。`src/` 没有导入 `apps/server`。
+
+| 位置 | Node 用法 | 用来做什么 |
+| --- | --- | --- |
+| `src/support.ts:1`、`:4` | `randomUUID` | `id()`：环境 id、证据 id；evaluation 也用它 |
+| `src/evidence.ts:2`、`:32` | `createHash('sha256')` | 核对"运行截止"调用的请求内容摘要 |
+| `src/evidence.ts:31` | `Buffer.from` | 把请求内容转成字节，取长度并求摘要 |
+
+- `evidence.ts:32` 的摘要要和调用记录来源写下的 `requestRef.digest` 相等（`packages/integrations/src/evidence.ts:18`–`:19`）。两边要换成同一个同步 SHA-256，字节表示也要一致（现在是 `JSON.stringify` 结果的 UTF-8 字节）。本包没有用定时器。
+- 测试经由别的包的 `tests/fixtures.ts` 间接依赖 `apps/server/credentials`。计划 2.3 节提到的"packages 测试文件引用 `apps/server/credentials`"处理完之前，删掉 `apps/server` 会让本包测试无法加载。
+- 进程内回执是防伪手段的一部分。计划 2.1 节把防伪机制列为可删；删不删回执、怎么改 evaluation 的对应检查，移植判分时一并决定。

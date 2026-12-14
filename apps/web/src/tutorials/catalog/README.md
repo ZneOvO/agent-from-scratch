@@ -1,19 +1,60 @@
-# 生产教材接口
+# catalog：正式教学内容
 
-contentVersion=2.0.0 与 introRevision=2 独立；五关入场为 5/5/4/5/7 页，共26页。按真实数组长度显示标题、页点与顺序阅读，最后显式开始才完成。旧 revision 独立保留，不改草稿、成绩或课程解锁。
+第 1–5 关教学页的全部文字和媒体引用。播放器和阅读进度见[上一级的 README](../README.md)。
 
-22 个详细主题、57 页详细教学与26入场页全部来自 tutorials.json。组件/任务采用 split 布局；完整表单录像采用 recording 布局，按真实素材比例显示，不强制16:9；最小窗口用正常纵向滚动，底部控制固定。
+## 文件
 
-当前210个本地图解资产已生成；8段最终实录映射属于后续 n05，目录目前展示准确图解，不将旧入口视频标为当前完成。历史163项媒体原字节及来源保留在 manifest.retainedHistoricalAssets。每关至少一段实录的成品条件由 n05 完成。
+| 文件 | 内容 |
+| --- | --- |
+| `tutorials.json` | 教学内容。**由脚本生成，不要手改** |
+| `index.ts` | 用 `levelTutorialSchema` 校验 `tutorials.json`，导出 `productionTutorials`、`tutorialRegistry`、`getLevelTutorial(levelId)` |
+| `catalog.test.ts` | 内容检查，现在无法加载，见最后一节 |
+| `harness.tsx` | 用正式内容单独打开播放器，入口是 `apps/web/tutorial-content.html`（参数 `level`、`page`） |
+| `reading-harness.tsx`、`reading.html` | 单独验证必读门槛和进度保存 |
+| `.gitattributes` | `* -text`：不做换行转换。`media-manifest.json` 里记了 `tutorials.json` 的 SHA-256 |
 
-正式入口不使用 harness。catalog/harness.tsx 只作逐页渲染，reading-harness.tsx 用隔离DB验证真实阅读门禁。内容只读，不包含连接、运行或评分动作。
+## tutorials.json 的结构
 
-详细topic ID按顺序：
+一个数组，五项，顺序就是课程顺序。每一项：
 
-- connect-model: get-api-key, model-connection, canvas-connect, run-read-evaluate
-- compose-messages: roles-and-assembly, append-real-history, system-json, same-method-new-input
-- call-tools: tool-description, tool-wiring, tool-results, tool-new-page
-- build-loop: data-and-control, append-tool-messages, branch-and-memory, finish-and-stop, loop-two-three-pages
-- session-control: session-ab, session-save-load, session-supplements, session-next-task, session-stop-recover-deliver
+- `levelId`、`title`；`contentVersion`，现在都是 `2.1.0`；`introRevision`，现在都是 `2`。加一会让学习者重读这一关的入门导览；
+- `intro`：入门导览的页；`topics`：主题，每个有 `id`、`title`、`slides`。
 
-提示定位使用这些topic ID和对应slide.id（完整映射见docs/work-products/canvas-teaching-content-refinement/n04/page-media-map.json）。API key登录后页面仅有诚实流程示意，未验证账号内按钮位置。媒体/目录字节由局部.gitattributes固定，不改批准计划属性。
+每一页：`id`、`title`、`body`（1–3 段）、`media`，可选 `layout`（`split` 或 `recording`）和 `notice`。`media` 有三种：`illustration`、`motion`、`video`，都带 `alt`、`fallbackSteps`、`source`。
+
+现在的数量（从 `tutorials.json` 数出，和 `apps/web/public/tutorials/media-manifest.json` 的 `counts` 一致）：
+
+| 关卡 | 入门导览页 | 主题 | 主题页 |
+| --- | --- | --- | --- |
+| `connect-model` | 5 | 4 | 12 |
+| `compose-messages` | 5 | 4 | 8 |
+| `call-tools` | 4 | 4 | 8 |
+| `build-loop` | 5 | 5 | 11 |
+| `session-control` | 7 | 5 | 15 |
+| 合计 | 26 | 22 | 54 |
+
+- 共 80 页：41 页图解、31 页动态图解、8 页录像。每关的入门导览第一页是 `…-intro-idea`（为什么），最后一页是 `…-intro-task`（任务）。
+- 每个主题至少有一页不是静态图解。每页至少 3 条文字步骤。
+- 主题 id 被界面用来直接打开某个主题，改名前先搜调用处。
+
+## 内容从哪里来
+
+源头在 `scripts/tutorials/`，完整流程见[那里的 README](../../../../../scripts/tutorials/README.md)。脚本要设置环境变量 `TUTORIAL_EVIDENCE_DIR`，并且要用 Playwright 的浏览器。
+
+1. `intro-content.mjs`（入门导览）和 `topics-content.mjs`（各主题）：文字和图解模板。`content-data.mjs` 把两份合成一份目录。
+2. `generate-diagrams.mjs`（实际逻辑在 `render-diagrams.mjs`）：
+   - 读产品里真实的 `ComponentGraphic`、`nodeGeometry` 和 `tokens.css`，画出图解，写进 `apps/web/public/tutorials/diagrams/v4/`；
+   - 把录像登记（`recordings.json`）并进来，写出 `tutorials.json`。`contentVersion` 和 `introRevision` 写死在这个脚本里；
+   - 把每页画了哪个组件、哪些端口写到 `TUTORIAL_EVIDENCE_DIR` 下的 `page-media-map.json`。
+3. `make-manifest.mjs`：重建 `media-manifest.json`（数量、字节数、每个文件的 SHA-256），发现没被引用的素材会报错。
+
+## 媒体资源
+
+- 都在 `apps/web/public/tutorials/` 下，页面里用 `/tutorials/...` 引用。现在 190 个文件：`diagrams/v4/` 174 个（170 个 SVG、4 个 PNG），`video/v6/` 16 个（8 段 WebM 录像和 8 张封面 PNG）。
+- 目录名里的 `v4`、`v6` 是版本。界面变了要重做素材时换一个新的版本目录，避免用到缓存里的旧文件。
+
+## catalog.test.ts 现在无法加载
+
+- 它在文件顶部读取 `docs/work-products/canvas-teaching-content-refinement/n04/page-media-map.json`。这个文件已经不在仓库里，所以整个测试文件加载失败，三个用例都不运行。
+- 三个用例检查：关卡顺序、每关页数、主题 id 和禁用的旧说法；图解里画的端口都是组件真实存在的端口（只有这一条要用 `page-media-map.json`）；引用的每个媒体文件都存在，SVG 里没有脚本、动画标签和外部链接。
+- 修法：重新运行 `generate-diagrams.mjs` 得到 `page-media-map.json`，放到固定的测试夹具位置，再改测试里的路径。背景见[实施计划](../../../../../docs/plans/browser-only/implementation-plan.md)第 10 节的基线记录。

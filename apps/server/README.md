@@ -1,33 +1,100 @@
-# 本地同源应用
+# apps/server：本地后端（迁移后删除）
 
-`pnpm dev` 在 `http://127.0.0.1:5173` 启动 Vite，通过同源代理连接 3000 后端。`pnpm build` 后 `pnpm start` 在 `http://127.0.0.1:3000` 同源提供正式静态页面和 `/api/v1`。仅监听 loopback；`PORT` 可选择本地端口。发布入口不从环境读取任何模型密钥。生产默认装配 N07 正式课程目录；当前候选仅注册已完成的第一关，其余关卡由后续节点逐个发布。
+**这个目录会在[纯网页版迁移](../../docs/plans/browser-only/implementation-plan.md)的阶段 5 整体删除。** 其中的业务逻辑先移植到 `apps/web/src/local-backend/`，再删。本文描述 0.4.0 的代码。为什么删见 [ADR 0005](../../docs/adr/0005-browser-only-runtime.md)。
 
-## 可信注册
+## 它做什么
 
-`createProductionApplication({origins,webRoot,registration})` 自行创建真实 N04 host 和同模块 verifier，不提供 transport、origin 或评测测试策略覆盖。`ApplicationRegistration` 提供公开目录、环境/判定注册及服务端 `resolveProfile(level,input,purpose)`。N07 已将默认 provider 换为 `packages/levels/server.createCourseRegistration()`；后续两关扩展同一提供者。局部测试使用该工厂的 packages/capabilities/views/tools 参数，不能改生产目录去暴露测试包。公开只允许三个固定关卡 ID。
+- 一个只监听 `127.0.0.1` 的 Fastify 服务，给界面（[apps/web](../web/README.md)）提供 `/api/v1`，构建后也提供静态页面。
+- 持有模型的 API key（只在内存），代界面调用模型和网页读取工具。
+- 运行第 1–4 关的画布方案：编译、运行、判分、解锁、保存成绩。
+- 调度第五关的会话运行：输入排队、补充、自动续跑、停止、存档签名、交付检查。
+- 引擎本身在 `packages/*`：这里负责装配、HTTP、存储和防伪。
 
-`resolveProfile` 必须验证本关允许输入、目的和教学状态，返回带固定案例与真实依赖内容的 profile。HTTP body 的 Program、profile、limits、origin 等未知字段严格拒绝；调用者不能借普通请求指定内部判定。后端经 `prepareEvaluation` 同次编译发行 snapshot/preparedRun/profile，再交 N05。模型/工具/EvidenceSource 保留原对象身份，只有 RuntimeDependencies 外层装配；所有运行共用一个 N03 scheduler。
+## 目录
 
-公开 `LevelManifest` 与教学不能包含私有 Judge 源码或隐藏参考答案。评测快照按共享接口原样持久化案例与依赖实际内容，因此 profile 中这些可持久内容也必须适合交付浏览器；私有判定实现保存在 Judge 注册闭包。应用不静默剥快照字段。
+| 位置 | 内容 |
+| --- | --- |
+| `src/index.ts` | 进程入口。普通模式用 3000 端口（`PORT` 可改）；带 `--launcher` 时用 3210，并从 stdin 读桌面外壳传入的工作区身份 |
+| `src/production.ts` | `createProductionApplication`：接上真实的模型与网页传输、课程注册、交付检查 |
+| `src/application.ts` | `createApplicationCore`：全部装配、请求校验、限流，以及 33 条路由 |
+| `src/session.ts` | 平台会话（cookie 对应的那个）：创建、过期、限流计数 |
+| `src/registration.ts` | `ApplicationRegistration` 接口：课程包向后端提供目录、环境、判分器 |
+| `src/canvas/` | 第 1–4 关：`service.ts`（解锁、练习轮次、编译、运行、判分、上次通过的方案）、`storage.ts`（SQLite）、`protocol.ts`（请求与响应的类型，界面也导入） |
+| `src/agent-sessions/` | 第五关：`coordinator.ts`（调度与队列）、`routes.ts`（30 条路由）、`authentication.ts`（存档签名与校验）、`submission.ts`（作品快照与交付） |
+| `src/connection-selections.ts` | 每个平台会话当前选了哪个模型连接；进入下一关时沿用授权 |
+| `src/launcher-control.ts` | 和桌面外壳之间的 stdin/stdout 协议：启动信息、是否有运行、取消、排空、恢复连接 |
+| `src/real-call-budget.ts` | 真实调用台账，只在隔离的测试配置下启用 |
+| `credentials/index.ts` | 凭据保险库：只在内存，只有传输层能取到 key |
+| `tests/`、`credentials/credentials.test.ts` | 单元测试 |
 
-## API 与会话
+## 路由
 
-已实现共享 contracts 的全部最小操作：session/create、course/level/teaching/hint、compile、runs/get/cancel/events、evaluations/get/resume/cancel、credentials/revoke、content。GET 同源浏览器使用 `Sec-Fetch-Site: same-origin`；POST 带 Origin。脚本验收需显式合法 Origin。Host 与 Origin 的 host 必须匹配允许的确切 loopback 地址/端口；无 CORS 通配。匿名 health 仅报告版本。
+共 63 条，都在 `/api/v1` 下。路径常量在 `packages/contracts/src/api.ts` 的 `API_ROUTES`；画布和连接的路径直接写在 `application.ts` 里。
 
-会话 token 为随机 256 位、HttpOnly、SameSite=Strict cookie；服务器只以 SHA-256 token 摘要索引。会话活动延长闲置期限，绝对八小时不延期；到期取消评测/非评分运行、关闭 SSE、撤销 vault、清理证据与应用归属。每个受控调用重新查会话和固定凭据 generation。JSON 限 512 KiB，启动/凭据变更共享每分钟20次；读取每分钟240次、编译60次、停止120次、每会话最多4条 SSE。相同 session/operation/requestId 同内容返回原承诺，异内容409；HTTP队列满429，不触发外部请求。
+| 组 | 数量 | 路由 | 现在的界面是否在用 |
+| --- | --- | --- | --- |
+| 平台会话 | 3 | `GET /health`、`POST /sessions`、`GET /session` | 后两条在用；`/health` 是桌面外壳探活用的 |
+| 课程与关卡目录 | 2 | `GET /courses/:version`、`GET /levels/:levelId/:version` | 在用 |
+| 画布 | 9 | `GET /canvas/workspace`、`GET /canvas/levels/:levelId/{tasks,progress,last-passed}`、`POST /canvas/{compile,latest-run,latest-attempt}`、`POST /runs/:runId/evaluate`、`GET /runs/:runId/evidence` | 在用 |
+| 连接与凭据 | 5 | `POST /canvas/{connection-scope,connection,connection-bind,connection-status,connection-unbind}` | 在用 |
+| 运行（画布和旧流程共用） | 5 | `POST /runs`、`GET /runs/:runId`、`POST /runs/:runId/cancel`、`GET /runs/:runId/events`（SSE）、`GET /content/:contentId` | 在用。第五关用其中三条读运行详情 |
+| 第五关会话 | 30 | 见 `agent-sessions/routes.ts`：21 条 POST、9 条 GET，含 3 条存档分块上传和 1 条 SSE | 在用，界面的 `HttpSessionApiClient` 一一对应 |
+| 旧路由 | 9 | `GET /teaching/…`、`GET /hints/…`、`POST /compile`、`POST /credentials`、`POST /credentials/:bindingId/revoke`、`POST /evaluations`、`GET /evaluations/:id`、`POST …/resume`、`POST …/cancel` | 只有 `GET /evaluations/:id` 在启动时可能被调用。其余只有未挂载的旧界面（`apps/web/src/levels/loop-controller.ts`）在调，或没有调用方 |
 
-所有读/停/续接先验证会话归属，外部身份返回可识别失效响应。SSE每帧为共享 ObservationResponse，`afterSeq` 优先于 `Last-Event-ID`，每100ms批量读取内核窗口；断开只停止订阅，不停止模型。大内容先确认session/run，再映射N03或N04 `{ref,value}` 到 ContentResponse；终态过期后不能绕运行失效读取内容。
+`POST /runs` 靠请求体里的 `canvasVersion: '2.0.0'` 区分画布运行和旧流程，旧流程那一支只有旧界面在用。`GET /runs/:runId`、`/cancel`、`/events`、`/content` 先查这次运行是不是画布的，再决定走哪边。
 
-非评分路由使用 TaskAttemptRunner，保存进程内原始 receipt。`acceptExistingRun(sessionId,runId,requestId)` 是仅可信教学控制器可用的内部服务方法，以同次准备和原 receipt 判分，不再执行模型。**它没有新增公共 HTTP DTO**；N08 可将第四次点击直接发 evaluation，或者另接可信教学控制器，不能在浏览器伪造 receipt，也不能把前三轮评分。生成后的第四轮正式公共教学接法归 N08。
+## 存储
 
-## 隔离验收
+- **画布（第 1–4 关）**：`node:sqlite`，文件是 `<dataRoot>/canvas-v2/<real|test>.sqlite`。`dataRoot` 由桌面外壳传入。
+  - 7 张表：`metadata`、`runs`、`judgments`、`accepted`、`completions`、`last_passed`、`teaching`。
+  - 没有桌面外壳传入的身份时不创建这个存储，画布接口全部不可用。测试用 `canvasStorage` 选项注入。
+  - 重新打开时，上次没跑完的运行标为 `interrupted`。单次运行的记录上限 64 MiB。
+- **第五关**：会话状态只在内存里；存档由界面存进浏览器，需要时再传回来校验。磁盘上只有两个文件：`session-authentication-v1.json`（签名密钥）和 `session-start-cancellations-v1.jsonl`（已取消的启动）。
+  - 目录：带 `--launcher` 时是 `<dataRoot>/level05`，否则是 `%LOCALAPPDATA%\AgentLearning`。
+- **API key**：只在内存，不落盘。桌面版的“记住连接”由桌面外壳保存，不经过这里。
 
-`tests/fixtures/g01/server.ts` 仅在独立命令启动。它使用生产构建的同一个 web bundle、实际 N02/N03/N04/N05/N06，仅 N04 外部 wire transport 和评测 origin 明确为 test。`/__g01/state` 只存在于此入口，生产构建和目录均不含它、fixture模型或测试评测工厂。
+## 安全与防伪机制
 
-`pnpm exec vitest run tests/integration/g01` 检查实际 HTTP/SSE；`pnpm exec playwright test --config tests/integration/g01/e2e/playwright.config.ts` 使用隔离 headless Chromium，不使用 route 模拟API，不打开用户桌面。`node tests/fixtures/g01/check-production.mjs` 验证根构建启动，只持有自己的后台 child 并自行关闭。
+- **只接受本机同源请求**：来源 IP 必须是回环地址，`Host` 必须在启动时给定的列表里。带 `Origin` 的请求要求它在列表里且和 `Host` 一致；不带的要求 `Sec-Fetch-Site: same-origin`。
+- **cookie 会话**：`agent_learning_session`，HttpOnly、SameSite=Strict，路径 `/api/v1`。服务端只按 token 的 SHA-256 查找。闲置 30 分钟或总共 8 小时后过期，过期时取消运行并清掉凭据。
+- **限流**（每个会话每分钟）：读 240、旧编译 60、启动类 20、停止类 120、第五关控制 480。建会话全局每分钟 20 次。每个会话最多 4 条 SSE。请求体 512 KiB，第五关接口 16 MiB。
+- **幂等**：带 `requestId` 的操作按会话去重；同一个 id 内容不同返回 409。
+- **key 过滤**：请求体里出现已登记的 key 就拒绝（`SENSITIVE_CONTENT`）。
+- **HMAC 签名**：画布存储的每条记录带 HMAC-SHA256 标签，密钥由桌面外壳传入，读取时校验，不符报 `EVIDENCE_INVALID`。第五关的存档条目用上面的密钥文件签名，恢复和交付时校验。
+- **摘要复核**：评测前重算输入摘要并比对；判分时再核对每次调用的请求和响应摘要（`packages/evaluation/src/canvas.ts`）。
+- **绑定代数**：启动运行时比对凭据的代数，变了就拒绝（`BINDING_CHANGED`）。
+- **来源 `real` / `test`**：正式入口只能是 `real`。解锁下一关要求上一关每道正式题的通过记录来源和当前一致。来源是 `real` 时，启动前和运行中都要通过真实来源校验（`verifyRealSessionSources`）。
 
-真实流式验收必须先收到用户专门指定的凭据文件绝对路径和明确费用额度，再运行 `pnpm exec tsx tests/fixtures/g01/real-smoke.ts --credentials ABSOLUTE_PATH --max-cny AMOUNT`。文件可以是包含 DeepSeek 已定配置的 CredentialFile JSON，也可以是纯文本 `sk-` key；后者仅在内存构造已定连接，不改写或复制秘密文件。追加 `--preflight` 只检查明确文件格式及固定请求预算，不发模型请求。命令只发一次、输出至多512 tokens、60秒、不重试；额度是用户授权记录，不冒充本地能控制供应商计价。使用官方高峰、缓存未命中单价记录保守费用上界及实际 token 用量上界，执行前核对来源日期及所有真实测试的累计预算。该命令没有默认秘密路径、环境搜索或自动启动。缺少真实证据时 G01 保持未通过。
+## 迁移时：搬走什么、删掉什么
 
-# Canvas v2
+依据实施计划第 2.1 节和第 10 节的进度记录。
 
-前四关新版画布使用受控桌面 workspace 的可信持久 Run、公开2/3/2/2题组和同次评测。接口、教学/成绩、原因码、SQLite事务、跨重启认证、retention、连接恢复及正式宿主真实预算开关见 n03 API与存储交接（该文档已随历史过程记录删除，用 `git show b864570:docs/work-products/first-four-canvas-experience/n03/api-and-storage.md` 查看）。新命名空间不迁移旧记录；第五关认证及5次4过保留。
+**原样搬到本地后端：**
+
+- `canvas/service.ts` 的业务逻辑：关卡解锁（上一关 N/N）、练习轮次、编译、运行、判分、上次通过的方案。
+- `canvas/storage.ts` 的表，一一对应到 IndexedDB；`canvas/protocol.ts` 的类型，先移到 `packages/contracts`。
+- 第五关的全部教学语义：输入的种类和状态、补充只在模型调用之间生效、排队上限、自动续跑上限、交付检查。
+- **来源语义**：真实运行标 `real`，体验模式标 `test`，这样体验模式天然不计成绩、不解锁。
+
+**删除：**
+
+- 防伪机制：cookie 会话、同源检查、HMAC 签名（保留证据的数据结构，交付检查要读）、摘要复核、真实来源校验、绑定代数检查。
+- 第五关的心跳、断线判定和重连、存档上传恢复。“界面先存盘再确认”的握手在阶段 3 保留，阶段 6 合并服务时去掉。
+- 旧路由和 `POST /runs` 的旧流程分支；`launcher-control.ts`、`real-call-budget.ts`、静态文件服务。
+
+**容易漏的点：**
+
+- **排队和续跑上限在 `coordinator.ts` 里是写死的 3**，没有读 `packages/contracts` 的 `SESSION_CONTROL_BOUNDS`：
+  - 第 144 行：补充和下一任务**各** 3 条，等待提交、等待中、已暂停的都占名额；
+  - 第 389、441 行：一次运行最多自动接 3 个任务。
+- **第五关的路由要对着 `routes.ts` 逐条清点**，一共 30 条，比实施计划 2.1 节写的多。
+- **共用路由别漏**：画布用到的 `POST /runs`、`/cancel`、`/events`、`/content` 不在 `/canvas/` 前缀下。
+- **`packages` 反过来依赖这里**，要先解开：`packages/evaluation/src/session-submission.ts` 在运行时导入 `agent-sessions/authentication.ts` 的校验结构；`packages/levels/server/` 导入 `registration.ts` 的类型。
+- `service.ts` 的报错里还有不符合[学习体验规范](../../docs/plans/learner-experience/standards.md)的旧用语，移植时改掉。
+
+## 运行与测试
+
+- `corepack pnpm dev`：同时启动界面和后端。只启动后端用 `corepack pnpm dev:server`。
+- `corepack pnpm build` 后 `corepack pnpm start`：在 3000 端口同时提供页面和接口。
+- 单元测试：`corepack pnpm exec vitest run apps/server`。`tests/real-call-budget.test.ts` 要给 `node.exe` 建硬链接，没有权限的电脑上会失败（见实施计划第 10 节的基线）。
+- 不带 `--launcher` 启动时没有画布存储，界面打不开关卡。要在浏览器里完整预览，用 `tests/integration/level05/e2e/server.ts`，做法见[根目录 README](../../README.md)。

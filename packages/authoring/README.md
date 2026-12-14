@@ -1,30 +1,90 @@
-# 方案构建 v1.0.0
+# authoring：把学习者的方案校验并编译成可执行程序
 
-纯入口：`compile(solution, rules, registry, options?)`、`validate(...)`、`renderCode(program, registry)`。前三个参数实现 contracts 的 `AuthoringService` 接口；`compile` 返回 contracts 的 `CompileResult`。没有网络调用、凭据读取、方案修复、关卡分支或运行调度。
+## 它做什么
 
-`CompileOptions` 是本模块附加的可信上下文：
+- 检查方案是否合规：结构、可用组件、工具和绑定、不许改的字段、接线、循环。
+- 把复合组件展开成基础组件，找出循环区域，并证明"每条路径上这个输入都有值"。
+- 产出 `Program`（交给 [runtime](../runtime/README.md) 执行）、源码映射，以及一份只读的 TypeScript 代码展示。
+- 第 1–4 关的画布图有单独入口：先把画布图翻译成方案，再走同一个编译器。
+- 第五关会话：计算配置指纹和内容摘要，压缩、展开会话存档里的证据。
+- 纯计算。不联网，不读凭据，不调度运行，不替学习者修方案。
 
-- `baseline`：后端注册的 starter，用 rules.editableSlots 比较固定字段；有 nodeId 的槽位 path 相对该节点，无 nodeId 的槽位 path 相对 SolutionSpec。只传 rules 无法知道固定字段原值，因此不能单靠 allowlist 验证未编辑字段。
-- `bindingDescriptions`：adapter 的纯 describeBinding 结果。所需模型能力必须 known；unknown / unsupported 阻止运行，不探测模型、不改用其他绑定。
-- `fixedInput`：本次固定 FixedInput。存在时校验 input.path 是否存在及值是否匹配端口 validator。编辑期尚无固定输入时不猜测 task 的值，运行端仍负责实际输入验证。
-- `dependencies`：可信 course/level/scenario/evaluator/resource 等实际内容快照。能力定义由注册内容固定，冲突的同版本内容被拒绝；模型绑定完整保存在 Program.bindings，工具绑定加入依赖内容。
+## 对外入口
 
-应用启动前用 `compileForExecution(solution, rules, registry, options)` 重新编译；这个入口在类型和运行时都要求可信 baseline、bindingDescriptions、fixedInput，缺任一项返回 EXECUTION_COMPILE_CONTEXT。纯编辑 compile 的成功不是正式启动授权。应用不接受浏览器上传 Program。评测快照必须使用这一次返回的 solution、program、sourceMap 与 code。代码不发模型探测请求。
+`src/index.ts` 导出：
 
-流水线依次检查严格 schema、公开能力/工具/绑定规则、注册完整性、配置与槽位，展开复合，再检查控制/数据图。缺连接的草稿继续可保存，但编译返回 EXIT_COVERAGE / MISSING_INPUT 等定位诊断。未知能力版本、缺执行器/投影、不可达节点、重复 ID/控制出口、多入口循环和可用性未证明均阻止运行。schema 解析如静默丢弃保留数据键，编译端比较解析前后 canonical JSON 并返回字段级 SCHEMA_DATA_CHANGED，保留原输入。
+- `compile(solution, rules, registry, options?)`：编辑时用，返回 `CompileResult`。`validate(...)` 只返回诊断。
+- `compileForExecution(...)`：运行前用。必须带 `baseline`、`bindingDescriptions`、`fixedInput`，缺一项返回 `EXECUTION_COMPILE_CONTEXT`。
+- `compileSessionForExecution({ ..., profile })`：第五关用。`profile` 必须允许 `'session'` 用途，且 `profile.limits` 要和 `rules.limits` 一致。
+- `compileCanvasForExecution(graph, rules, registry, { fixedInput, bindingDescriptions, dependencies? })`：第 1–4 关画布用，返回 `CanvasCompileResult`（含 `CanvasSourceMap`）。
+- `canvasExplorationLimits(base, maxModelCalls?)`：画布运行的上限。
+- `createMethodRevision(...)`、`canvasInputDigest(input)`、`semanticDigest(value)`：画布方案的身份和摘要，都是异步函数，摘要格式 `sha256:<hex>`。
+- `expandFlow`、`renderCode(program, registry)`、`createProjectionHelpers(registry)`：展开复合组件、生成代码、执行生成的代码。
+- `canonicalSessionConfiguration`、`configurationFingerprint`、`sessionContentDigest`、`inheritSessionCapability`：会话配置指纹和摘要。
+- `compactSessionArchive`、`expandArchiveEvidence`、`expandEvidence`、`appendArchiveEvidence`、`archiveConfigurations`、`evidenceConfiguration`、`sameEvidenceEnvelope`、`isCompactEvidence`、`ConfigurationRegistry`：会话存档证据的压缩与展开。
+- `deepFreeze`、`messageHistoryPolicies`、`resolveFixedPath`：小工具。
 
-复合模板用 `${userNodeId}/${childNodeId}` 命名空间展开，重写入口、控制边、具名输入目标和输出/出口来源。嵌套模板继续展开；递归模板拒绝。`expandFlow` 可用于“展开查看”；它不是可执行证明，必须再走 compile。
+`fixtures/`（不经 `src/index.ts` 导出）：
+- `index.ts`：样例方案 `connectModelFixture`、`composeMessagesFixture`、`callToolsFixture`、`compositeFixture`、`toolLoopFixture`、`nestedLoopFixture`，以及 `fixtureRules`、`fixtureInput` 和拼方案用的 `node` / `chain` / `solution`。
+- `session.ts`：`sessionKernelFixture`、`sessionFixtureInput`、`sessionFixtureLimits`。`continuation.ts`：复合组件续接的样例和注册表。除了各包测试，`apps/web/src/editor/{loop,session,sharedcanvas}/harness/fixture.ts` 也导入 `index.ts` 和 `session.ts`。
 
-循环采用支配关系识别回边，删除回边后的图必须无环。自然循环以同一头合并，允许互不相交或严格包含的区域；父区域是最小包含区域。Program.loopRegions 含 regionId、headerNodeId、nodeIds、backEdges 和 parentRegionId。输入可用性采用所有前驱交集，并在回边上清除该区域输出，不能用上次迭代的分支值补空。循环外节点输出仍可见；跨迭代累计只能走显式 state.write/state 引用。state 输入同样要求每条路径已 set，delete 撤销可用性。引用 optional output 因无法证明每次产生而拒绝。
+## 主要文件
 
-Program.inputAvailability 的每项对应一个已证明的 output 引用；regionIds 是生产节点所属区域（含父区域）。内核仍按 activationId 和区域迭代维护可见性，不把此元数据当作缓存输出。`readState` 返回 undefined 或实际输入缺失时，运行端拒绝该步。
+| 文件 | 内容 |
+| --- | --- |
+| `src/compiler.ts` | `compile` 主流程：结构校验、组件和绑定规则、不可改字段比对、端口和类型检查、依赖快照、冻结结果 |
+| `src/expand.ts` | 复合组件展开，生成源码映射 |
+| `src/graph.ts` | 可达性、循环区域识别、输出和 state 的可用性证明 |
+| `src/projection.ts` | `renderCode` 生成代码；`createProjectionHelpers` 让生成的代码用同一套组件执行函数 |
+| `src/canvas.ts` | 画布图 → 方案的翻译、画布专用检查、`CanvasSourceMap`、方案身份（`methodHash`） |
+| `src/session.ts` | 会话配置的规范化文本、指纹、内容摘要、会话编译入口 |
+| `src/session-archive.ts` | 存档证据的紧凑形式与完整形式互转 |
+| `fixtures/capture-evidence.ts` | 离线脚本，不被任何文件导入 |
 
-编译结果及嵌套 JSON 对象全部冻结；相同输入/注册版本内容得到确定输出。依赖 `digest` 使用带 `canonical-json:` 前缀的完整规范化内容标识，无碰撞且无浏览器 crypto/异步依赖；它不是授权签名。
+## 依赖谁、被谁依赖
 
-SourceMap.entries 覆盖每个展开原语、所属 userNodeId、componentPath、配置树路径、具名输入槽位，以及 solution.ts 的代码范围。configPath 相对展开原语配置；componentPath 指明如何在复合内定位。错误同时保留展开路径并将 nodeId 指向用户组件。
+- 依赖：`@agent-learning/contracts`；[capabilities](../capabilities/README.md)（`stableJson`、`javascriptLiteral`、各组件的配置校验器、`teachingComponent`、`canvasConnectionError`、`CanvasToolsConfig`）。
+- 被依赖：
+  - `apps/server`：`application.ts`、`canvas/service.ts`、`agent-sessions/` 下四个文件。
+  - `apps/web/src`：`levels/loop-state.ts`、`levels/session/`、`workspace/session-controller.ts`、`session-recovery.ts`、`session-store.ts`，以及上面的 harness。
+  - `packages/evaluation/src`（`preparation.ts`、`session-submission.ts`）、`packages/levels/src`（`canvas-budget.ts`、`session-control.ts`）。
 
-投影先调用相同注册的 projectNode，再组合 TypeScript 回调和原 Program；配置与输入数据保持 JSON 语义，模型凭据只有占位符。可读节点代码在前，固定 Program 元数据在末尾。生成模块导出 `program`、`projectedCapabilities(helpers)` 与 `start(prepared, runtime, dependencies, helpers)`。调用 `createProjectionHelpers(registry)` 得到 helpers。start 仍调用注入的同一 RuntimeService；helper 只替换节点执行回调，不复制调度器。回调读取内核已经解析的端口值，因此同配置的多个节点也保持各自路径输入。
+## 关键规则与上限
 
-共同样例在 `fixtures/index.ts`，不经生产入口导出：connectModelFixture、composeMessagesFixture、callToolsFixture、compositeFixture、toolLoopFixture、nestedLoopFixture。fixtureRules(true) 明确启用内部循环预算。前三关及手工/复合样例默认调用一次模型；第三关只执行工具并 finish；内部工具循环显式包含 branch、append、state.write 和回边。fixtures 只使用 test-only-model 名称和 example.com 配置，测试注入受控句柄，不访问公网。
+- **只编译一个 Agent**：`compile` 只读 `solution.agents[0]`（`compiler.ts:51`）；画布入口生成的方案固定只有一个名为 `main` 的 Agent。
+- **编辑能编译不等于可以运行**：运行前必须走三个 `…ForExecution` 入口之一。
+- **结果不可变**：编译结果整体深度冻结。同样的输入和注册表得到同样的输出。
+- **依赖快照的 `digest` 不是哈希**：是 `canonical-json:` 加规范化 JSON 全文（`compiler.ts:130`、`:133`，`session.ts:48`）。
+- **出口**：每个出口正好一条控制边；`finish` 的 `done` 不能有出边，复合组件展开时映射出来的续接除外（`EXIT_COVERAGE`）。
+- **输入**：引用声明为可选的输出一律拒绝（`OUTPUT_NOT_GUARANTEED`）。常量和固定输入要符合端口类型。
+- **循环**（`graph.ts`）：每个环必须单入口（`IRREDUCIBLE_LOOP`、`LOOP_ENTRY`）；区域只能互不相交或完全嵌套（`OVERLAPPING_LOOPS`）；回边会清掉区域内输出的可用性，跨迭代传值只能用显式 state（`INPUT_NOT_AVAILABLE`、`STATE_NOT_AVAILABLE`）。
+- **复合展开**（`expand.ts`）：子节点 id 是 `<用户节点 id>/<子节点 id>`；递归模板拒绝。
+- **不超过关卡上限**：`llm.call` 的 `maxOutputTokens` 不能超过 `rules.limits.maxOutputTokens`；`tools.execute` 的 `maxRequests` 不能超过 `rules.limits.maxToolCalls`（`compiler.ts:155`、`:163`）。
+- **画布专用**（`canvas.ts`）：
+  - 节点 id 不能含 `/`；必须有"实际输出"节点。
+  - `llm.call` 的 `messages` 和 `text` 只能接一个；"实际输出"只能接一种输入；一个输入只能有一个来源；一个控制出口只能有一个去向。
+  - 图里有 `history.loop`、`branch.tools`、`messages.appendToolResults` 时，必须有学习者接的控制线（`EXPLICIT_CONTROL_REQUIRED`）。
+  - 没有控制线时按数据依赖排序执行，只编译"实际输出"依赖到的节点，且只能有一个"实际输出"。
+  - `history.loop` 翻译成两个 `state.write` 加一个 `history.read`；"实际输出"翻译成 `finish`。
+- **画布运行上限**（`canvas.ts:11`）：模型调用是 2–6 的整数，默认 4；工具调用固定 4 次；时长固定 300 000 毫秒。
+- **`methodHash`**（`canvas.ts:143`）：节点、连线、绑定排序后计算；连线 id 不参与；没有控制线时入口记为 `null`；编辑器状态和任务输入不参与。依赖快照、共享配置、上限参与。
+- **配置指纹**（`session.ts:18`）：包含方案、展开后的程序（Agent、绑定、依赖快照的内容、循环区域、输入可用性）和上限；不含源码位置和依赖的 `digest`。`execution-profile/` 资源只取固定的 10 个字段，不含题目和判分配置。
 
-本节点通过模块输入/调用数断言、手工/复合的固定三激活对比、生成 TypeScript 类型检查及实际执行投影 callbacks 验证语义。完整队列、循环失效、预算、取消与端到端投影 RuntimeService 对比由 N03/G02 组合验收；本模块不自称已完成联合运行验收。
+## 测试
+
+- 位置：`tests/`，6 个文件：`compiler`、`continuation`、`projection`、`session`、`session-archive`、`canvas-execution`。只跑这个包：`corepack pnpm exec vitest run packages/authoring`。2026-12-14 全部通过。
+- `projection.test.ts` 和 `canvas-execution.test.ts` 用 `typescript` 检查并转译生成的代码，再实际执行；前者用了 `node:path` 和 `Buffer`，后者用了 `node:fs` 和 `node:path`。
+- 测试用到 capabilities、runtime（含它的 `tests/fixtures.ts`）和 `packages/contracts/fixtures`。
+
+## 纯网页版迁移要改的地方
+
+依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)。
+
+- `src/` 没有用 Node API，也没有导入 `apps/server`。阶段 1 这里不用改。
+- 摘要用的是异步的 `globalThis.crypto.subtle.digest('SHA-256', …)`（`canvas.ts:138`、`session.ts:27`），浏览器里原样可用。阶段 1 新增的同步 SHA-256 要和它算出同样的结果。
+- `fixtures/capture-evidence.ts` 用了 `node:fs/promises`、`node:path`、`typescript`、`Buffer`，输出目录写死为 `docs/work-products/` 下一个已不存在的目录。它不在 `src/` 里，也没人导入；`apps/web/src` 导入的 `fixtures/index.ts` 和 `fixtures/session.ts` 不含 Node API。
+- 后面几个阶段会碰到的写死之处：
+  - 画布模型调用 2–6（`canvas.ts:12`）：计划要改成按关配置。
+  - 单 Agent 假设（`compiler.ts:51`、`:198`，`canvas.ts` 固定生成 `main`）：子 Agent 关要改。
+  - 配置指纹包含依赖快照的全部内容。计划的进度记录指出，关卡自带的教学文字因此会改变指纹；要不要去掉这条约束，需要明确决定。
+- `session-archive.ts` 只搬运证据的 `envelope` 和 `content` 字段，自己不计算也不校验签名。计划在阶段 3 去掉签名、保留证据结构。

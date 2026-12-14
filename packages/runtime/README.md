@@ -1,31 +1,90 @@
-# 内存运行内核
+# runtime：运行引擎——按程序逐步执行，管上限、停止和运行记录
 
-服务器进程创建一个 `createRuntimeService()`（`MemoryRuntimeService`），将其作为共享的 `RuntimeService` 注入环境/任务运行服务。模块仅导入共享 contracts 和 Node crypto，不依赖关卡、判定器、模型供应商或 N02 产品能力。
+## 它做什么
 
-```ts
-import { createRuntimeService } from './packages/runtime/src/index';
+- 接收编译好的 `PreparedRun`，从入口节点开始，按控制边一个节点一个节点地执行，直到某个出口没有后继边，或者出错。
+- 管排队：同一个会话同时只跑一个，全局同时最多跑两个。
+- 每次调用模型或工具之前，先查授权、查上限、占用次数，再交给注入的适配器。
+- 统一处理工具批次：核对请求确实来自本次运行的模型回复，逐条执行，按原顺序回传。
+- 留下三种记录：有大小上限的展示事件流、终态运行报告、完整的执行证据。
+- 支持停止（`cancel`）和中断（`interrupt`）。终态只锁定一次，之后迟到的结果改不了报告。
+- 给第五关的 `session.*` 组件提供运行内的会话句柄。状态全在内存里，不认识关卡、判分和模型服务商。
 
-const runtime = createRuntimeService();
-const started = runtime.start(preparedRun, dependencies);
-if (started.ok) {
-  const report = await runtime.wait(started.value.runId);
-}
-```
+## 对外入口
 
-`PreparedRun` 来自受信任后端编译。内核在 start 检查 schema/版本、能力注册、基本图引用与输出可用性证明存在；支配关系和证明正确性由编译器负责。公共 HTTP 入口不得直接接受客户端 Program。每次 start 都复制固定输入和绑定，每个 Agent 实例和节点激活独立分配 ID。配置、输入和 state 读取返回独立副本；只有校验成功的 `StepResult` 能在终态检查后同步提交 stateChanges 和输出。
+`src/index.ts` 导出：
 
-运行出口以注册的声明及 Program 控制边为准；有对应边继续，无对应边完成。内核不识别 `finish` 等产品能力名。当前路径只读取仍有效的已提交输出；回边开启区域下一迭代并移除区域内旧输出、重置子区域迭代，区域外支配输出保留。显式 state 可跨轮持有累积数据。
+- `createRuntimeService(options?)`：返回 `MemoryRuntimeService`，实现 contracts 的 `RuntimeService`。
+  - `start(prepared, dependencies)`：同步返回 `queued` 句柄，执行在微任务里开始。校验不过或排队已满时返回诊断。
+  - `wait(runId, signal?)`：等到终态，返回 `RunReport`。`signal` 只停止这一次等待，不停止运行。
+  - `observe(runId, afterSeq)`：读事件，返回 `events`、`nextSeq`、`gap`、`status`。
+  - `cancel(runId)`、`interrupt(runId)`、`cancelSession(sessionId)`、`getReport(runId)`、`getExecutionEvidence(runId)`、`getContent(runId, contentId)`。
+- `RuntimeOptions`：缩小排队容量、事件缓冲、保留时间，以及注入时钟 `now`。
+- `EventJournal`：单次运行的事件缓冲，可单独使用。`RuntimeFault`：带结构化诊断的错误。
 
-`start` 同步返回 queued 句柄，执行在 microtask 中开始。每会话至多一个预留/活动位置和两个排队位置，进程至多两个活动位置。队列中的其他会话可使用空闲位置，不被当前会话队首阻塞。容量不足返回可重试 `RUN_CAPACITY` 诊断，不调能力/适配器。
+`testing/index.ts`：`MemorySessionPort`，会话端口的内存替身。目前只有本包的 `tests/session.test.ts` 在用。
 
-`cancel` 幂等地立即锁定 cancelled 报告、传播 AbortSignal 并释放调度位置。`wait` 等待逻辑终态，不等待忽略中止的外部实现真正结束；已发送的外部动作可能无法撤回，不自动重发。迟到调用记录留在旧运行事件中，不能改已定稿报告、状态、预算或控制流。`wait` 的可选 signal 只停止该观察者等待。`interrupt` 用于主机中断；`cancelSession` 用于应用会话撤销/过期，应用另负责资源清理和凭据撤销。
+## 主要文件
 
-所有能力持有同一运行预算来源和取消来源下的激活句柄。授权按固定 bindingId/kind 在每次调用前检查，应用注入的 authorize 闭包必须固定 credential generation。授权、参数、绑定能力/上下文/输出上限检查后预留模型或工具次数，再同步调用适配器；次数表示已获准的适配器调用预留，适配器内部未发网络的拒绝不能伪造真实发送记录。已发送调用不因停止退还预算。步骤按节点激活计，整次时长从 running 开始，排队时间不占执行时长；contextCodePoints 记录已检查消息 content 合计的峰值。输入与 system/user 字符限制按 Unicode code points；token 用量来自服务，任何缺失的调用用量都使总量保持 unknown/null。
+| 文件 | 内容 |
+| --- | --- |
+| `src/runtime.ts` | `MemoryRuntimeService`：启动检查、排队、执行循环、输入解析、上限、模型和工具调用、工具批次、报告 |
+| `src/events.ts` | `EventJournal`：脱敏、序号、缓冲淘汰、大内容引用 |
+| `src/session.ts` | `RunSession`：会话输入消费、存盘点、补充、续接任务；`sessionDigest` |
+| `src/fault.ts` | `RuntimeFault`、`failureDiagnostic`、`abortable` |
+| `testing/session-port.ts` | `MemorySessionPort` |
+| `tests/fixtures.ts` | 测试用的依赖、程序和适配器替身。authoring、environments 的测试也导入它 |
 
-整次时长、步骤或调用预算耗尽时直接锁定 failed，能力捕获异常不能绕过硬限制。网络/协议/供应商/平台/环境异常产生 interrupted；配置/方案/能力/限额产生 failed。`RuntimeFault` 可携带结构化 Diagnostic，其他适配错误可带 `diagnostic` 属性；普通 Error 来源记 platform，不猜供应商状态。可恢复结果由能力显式返回声明出口，内核不从异常猜出口；ModelResponse 的 complete/incomplete 和 ToolResult 的 success/error 保持原语返回语义，最终判定由评测核验证据。
+## 依赖谁、被谁依赖
 
-`observe(runId, afterSeq)` 给出单调 seq、唯一 eventId、身份与激活来源。`nextSeq` 是本次已到达的最后序号，可直接存为下次 afterSeq；被移出窗口时给明确 gap，读取不会重放外部请求。默认展示缓冲最多 10 MiB，大于 64 KiB 的事件 payload 替换为 `contentRef`，完整脱敏 JSON 独立保留，`getContent(runId, contentId)` 可读。它与报告/事件一起在终态后 30 分钟删除；读取、启动和定时器均触发过期检查。HTTP/SSE 层须先检查会话归属，内核不是会话授权路由。
+- 依赖：`@agent-learning/contracts`；[capabilities](../capabilities/README.md) 的 `src/schema`（`parseArguments`、`stableJson`）和 `src/teaching`（`teachingComponent`）；`node:crypto`。
+- 模型适配器、工具适配器、能力注册表、授权、脱敏、会话端口都由调用方通过 `RuntimeDependencies` 注入。
+- 被依赖：`apps/server/src/application.ts`、`apps/server/src/canvas/service.ts`、`apps/web/src/editor/sharedcanvas/harness/runner.ts`；authoring、environments、evaluation 的测试。
 
-`EventJournal` 独立支持未知展示事件的原版本和类型，不会把它当成可执行 Program。原始事件数据先通过注入 redactor，再进入缓冲或内容库；redactor 抛错/输出敏感字段时关闭该内容展示。能力的 `emit` 用于诊断，调度生命周期、预算与可信调用事件由运行内核和受控适配入口产生。可信调用身份与 origin 由运行时固定的 adapter 重写，不接受能力注入的调用证据。真实 request/result 引用内容由适配器证据仓库负责；运行时大内容库只管理自身展示 payload。
+## 关键规则与上限
 
-针对性验证：`pnpm exec vitest run packages/runtime`。所有能力/适配均在 `tests/fixtures.ts` 明确标为 test，仅使用可控 Promise 和虚拟时间，不发网络，不读取凭据。`RuntimeOptions` 提供缩小队列/保留和时间注入的测试边界，默认值始终是公开平台配置。
+- **只执行一个 Agent**：只读 `program.agents[0]`（`runtime.ts:87`、`:241`、`:334`）。**排队**：每会话 1 个活动加 2 个排队，全局 2 个活动，数值来自 contracts 的 `PLATFORM_DEFAULTS`。满了返回可重试的 `RUN_CAPACITY`。`RuntimeOptions` 只能往小调，超过平台值构造时抛 `RangeError`（`runtime.ts:122`）。
+- **工具批次**（`runtime.ts:551`）：
+  - 只有 1.1.0 和 2.0.0 的 `tools.execute` 能用。请求必须和原回复的 `tool_calls` 完全一致，同一条回复只能处理一次。
+  - 每条回复最多 `min(组件的 maxRequests, TOOL_LOOP_BOUNDS.maxRequestsPerResponse)` 条，即 2 条，超出报 `TOOL_BATCH_LIMIT`（`:557`）。
+  - 每次运行最多 `min(limits.maxToolCalls, TOOL_LOOP_BOUNDS.maxProcessedRequests)` 条，即 4 条，超出报 `TOOL_REQUEST_LIMIT`（`:559`）。
+  - 工具名未声明或参数不合格也占一条额度，结果作为错误回传给模型。
+  - 工具返回的错误只有 contracts 的 `toolFailureDisposition` 判为可恢复的才回传，其余直接结束运行。
+  - 回复被截断（`finishReason` 为 `length`）时报 `MODEL_OUTPUT_LENGTH`，运行失败（`:547`）。
+- **上限**（都来自 `prepared.limits`，超出即 `failed`）：`STEP_LIMIT`、`MODEL_CALL_LIMIT`、`TOOL_CALL_LIMIT`、`DURATION_LIMIT`、`INPUT_LIMIT`、`SYSTEM_LIMIT`、`USER_LIMIT`、`CONTEXT_LIMIT`、`OUTPUT_LIMIT`。执行证据超过 32 MiB 报 `EVIDENCE_LIMIT`（`:212`）。
+- **次数是预留**：通过检查后先占次数，再同步调用适配器。发出去的调用不退还。**计时**：从进入 `running` 开始算，排队时间不算。到点由定时器结束运行（`:332`），每一步之前还会用 `now()` 比一次（`:306`）。没有暂停计时的机制。
+- **单次调用超时**（`:623`）：`modelTimeoutMs` / `toolTimeoutMs`，报 `CALL_TIMEOUT`。`contextMeasurement` 为 `'wireMessages'` 时来源记为 `limit`，否则记为 `network`。
+- **终态怎么定**（`:407`）：来源是 `cancellation` → `cancelled`；`network`、`protocol`、`provider`、`platform`、`environment` → `interrupted`；其余 → `failed`。
+- **回边**（`:397`）：区域迭代数加 1，清掉区域内节点的可见输出，子区域迭代数清零。跨迭代的数据只能放在 state 里。
+- **步骤提交**：节点返回的结果先过校验（出口已声明、端口合法、没有未等完的外部调用），再一次性写入 state 和输出。
+- **事件**（`events.ts`）：缓冲默认 10 MiB，超出丢最早的，`observe` 用 `gap` 说明缺了哪一段。单个事件的内容超过 64 KiB 时换成 `contentRef`，全文另存。所有内容先过注入的 `redact`，再过 `NonSensitiveJsonSchema`；不通过就换成固定的占位文字。
+- **组件只能发 `diagnostic` 事件**，其他类型报 `RESERVED_EVENT`。调用记录的 `origin` 由适配器的 `origin` 决定，组件改不了。
+- **保留时间**：终态后默认保留 30 分钟，到期报告、事件、内容一起删除。**token 用量**：只要有一次调用没给用量，报告里的总量就是 `null`。
+- **会话**（`session.ts`）：新运行必须先消费到至少一条输入（`SESSION_INPUT_CONSUMED`）；存盘失败后本次运行不再发任何调用（`SESSION_SAVE_FAILED`）；没存盘就不能续接下一任务（`SESSION_NOT_SAVED`）。
+
+## 测试
+
+- 位置：`tests/`，6 个测试文件：`runtime`、`events`、`tool-loop`、`canvas-input`、`session`、`continuation`。只跑这个包：`corepack pnpm exec vitest run packages/runtime`。
+- 2026-12-14：`continuation.test.ts` 的 5 个用例里有 1 个失败。它读 `docs/work-products/level-04-build-loop/n01/composite-continuation-input.json`，这个文件已不在仓库里。其余全部通过。
+- 测试用可控的 Promise 和注入的时钟，不联网。部分测试用 `typescript` 转译生成的代码，并用到 authoring 的 `fixtures/` 和 `packages/contracts/fixtures`。
+
+## 纯网页版迁移要改的地方
+
+依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)阶段 1。本包没有导入 `apps/server`。
+
+| 位置 | Node 用法 | 用来做什么 |
+| --- | --- | --- |
+| `src/runtime.ts:1`，`:140`、`:148`、`:155`、`:351` | `randomUUID` | 运行、Agent 实例、报告、节点激活的 id |
+| `src/runtime.ts:211` | `Buffer.byteLength` | 统计执行证据的字节数 |
+| `src/runtime.ts:333`、`:625`、`:740` | 定时器 `.unref()` | 时长、单次调用超时、保留期 |
+| `src/events.ts:1`、`:58` | `createHash('sha256')` | 大内容的 `contentId` 和 `digest` |
+| `src/events.ts:55`、`:68` | `Buffer.byteLength` | 事件大小 |
+| `src/events.ts:66` | `randomUUID` | 事件 id |
+| `src/session.ts:1`、`:7` | `createHash('sha256')` | `sessionDigest` |
+
+- `sessionDigest` 是同步的。`RunSession` 用它核对输入消费记录的摘要，生成消息分组和存盘点的摘要与 id。替换成自带的同步 SHA-256 时，输入要逐字节不变（输入是 `stableJson` 的输出）。`testing/session-port.ts` 没有用 Node API。
+- 后面几个阶段会碰到的写死之处：
+  - 工具批次的 2 条和 4 条（`runtime.ts:557`、`:559`）：计划改成按关配置，第 1–5 关保持不变。
+  - 等待用户决定时暂停计时：现在的定时器和 `now()` 比较都没有暂停的概念。
+  - 多个 Agent 实例：`agents[0]` 的三处，以及报告的 `agentStates` 只有一项。
+  - 权限逐条判定（计划 9.8 节）：要落在工具批次的逐条循环里（`runtime.ts:564`）。

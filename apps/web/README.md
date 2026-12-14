@@ -1,66 +1,115 @@
-# 浏览器工作区（N06）
+# apps/web：界面
 
-正式入口 `src/main.tsx` 仅创建 `HttpApiClient`、浏览器 IndexedDB 和通用界面。没有课程 fixture、测试模型、能力执行器或另一份手写标准方案。`src/index.ts` 是模块装配入口；正式课程、后端路由与课程专属教学由 G01/N07/N08 接入。
+本文描述 0.4.0 的代码：浏览器界面 + 本地 Node 后端（[apps/server](../server/README.md)）。[纯网页版迁移](../../docs/plans/browser-only/implementation-plan.md)已批准，还没开工。术语见 [CONTEXT.md](../../CONTEXT.md)。
 
-## 接入界面
+## 它做什么
 
-`createBrowserWorkspace()` 共享一份内存 SecretGuard 给 API、作品存储和凭据模块；密钥编辑值存在 CredentialSession 的私有 Map。`WorkspaceApp({services,renderLevel?,prepareInput?,migrations?})` 展示公开课程/关卡、受声明路径约束的参数与步骤、待发送消息、教学、编译诊断/SourceMap/代码、运行/评测、凭据和历史。
+- React 19 + Vite 的单页应用。入口是 `index.html` → `src/main.tsx` → `WorkspaceApp`。
+- 学习者在这里做三件事：在画布工作台上搭第 1–4 关的方案；在第五关编辑 Agent 内核，并在会话页里和它对话；读教学页。
+- 界面不调用模型、不执行工具、不判分，这些都在后端。界面只导入 `packages/levels`、`authoring`、`capabilities` 和 `integrations/src/model-presets.ts`，没有导入 `runtime` 和 `evaluation`。
+- 第 1–4 关的运行记录和成绩存在后端；画布草稿、第五关的会话存档和通关记录、阅读进度存在浏览器的 IndexedDB。
 
-- `renderLevel(context)` 注入受信任的关卡专属编辑器。context 包含 level/draft/conversation、editDraft/editConversation 与 services；没有服务端能力。第二关完整教学轮/自动历史解锁、第三关每次重建输入应在专属模块实施。
-- `prepareInput(context)` 固定本次输入。默认通用输入是 `{task:{prompt:currentInput}, messages:[system?,...history,user]}`。第三关必须覆盖此方法，不能携带第二关练习历史。启动传严格 SolutionSpec、binding generation refs 和固定 ConversationRevision 身份；Program/规则/判定只由后端选定。
-- `SolutionEditor` / `editSlot` 按 `editableSlots` 编辑。带 nodeId 的 path 相对该 NodeSpec，否则相对 solution。中间 JSON 未写完或字段结构不合法时，原始编辑文本放 `editorState.fieldValues[slotId]`，刷新恢复；修正前不能编译旧配置冒充当前编辑。
-- 代码与定位全部采用同一次 `api.compile` 返回的 code/sourceMap/diagnostics，编辑方案后代码失效，切换视图/节点选择不让代码失效。未知执行版本不能通过严格启动 schema。
-- 通用消息卡片可编辑 user/assistant 历史和当前输入。`appendCompletedPair` 仅接受完整文本并按 runId/messageId 去重；调用方必须固定“发送时是否启用自动历史”，不补旧回复。`restoreConversation` 先 await stop，再生成新 generation；CAS 防止旧完成回调写入新历史。
-- 通用 UI 只根据正式 EvaluationReport 调用 applyCompletion；run.completed 不解锁。评测过程中继续编辑不会影响已提交方案。第二关解锁自动历史偏好应在通过后另行 editDraft，不改 CompletionSnapshot。
-- 教学使用安全文本 Markdown 子集、同源静态图片，支持标题/行内链接/代码/粗体与代码块；原始 HTML 不执行。教学访问/滚动位置独立保存。
+## 目录
 
-## 同源 API
+`src` 下的一级目录和文件：
 
-`HttpApiClient` 实现共享 ApiClient；GET/POST 不自动重试启动或凭据变更。fetch 保持 Window 接收者；cookies 使用 `same-origin`。DTO 按共享 Zod schema 校验，网络/协议错误不反射原始响应。SSE 每个 data 帧是 `ObservationResponse`，允许任意字节切分/CRLF/注释；请求带 `afterSeq`，调用方用已经提交的连续 cursor。
-
-`getContent(runId,contentId)` 使用 `GET /api/v1/content/:contentId?runId=...`，检查响应 runId/contentId，内容按钮再核对 digest/byteLength/mediaType。G01 必须先查 session+run 归属，再把 N03/N04 内容库映射到 ContentResponse；浏览器校验不替代授权。UI先识别 `{contentRef,summary}` 大事件包装，再决定展示；调用记录的 requestRef/resultRef 也有只读读取入口。实际请求模型来自调用记录 requestRef 中的固定 binding，存入本地摘要；没有记录时显示未取得，不用当前编辑模型冒充。供应商未返回 token 用量时显示“服务未提供”。
-
-断线后“查询并续接”先 getRun，再从本地 cursor 读取；不 startRun。页面恢复查询会话 activeRuns/activeEvaluations，已保存的 pending evaluation ID 也只重新查询。会话过期提示未完成和重新绑定，保留作品/旧成绩。停止立即结束 UI 等待并请求取消；迟到查询不得覆盖新回看视图。评测结果保存失败时保留编号，可“重新读取评测结果”再次事务保存。
-
-## IndexedDB
-
-数据库默认为 `agent-learning-workspace`，DB version 1，内容 storageVersion 为 1.0.0。不存在旧产品数据库假设。表：
-
-| 表 | key / 行为 |
+| 位置 | 内容 |
 | --- | --- |
-| drafts | draftId；复合索引 `[levelId,levelVersion]`，各关独立 |
-| draftConflicts | conflictId；保存 local/stored 两份，可在刷新后恢复 |
-| legacyDrafts | draftId；迁移原稿保留，原 drafts 行也不覆盖 |
-| completionSnapshots | snapshotId；evaluationId 唯一索引，不可变 |
-| progress | levelId；acceptedEvaluationIds 与奖励同事务去重 |
-| conversationRevisions / conversationHeads | revisionId / draftId；不可变历史修订与 CAS head |
-| teachingVisits | draftId/contentId；滚动位置 |
-| runs | runId；状态、关联关卡及时间 |
-| events | runId；eventId 去重、seq 排序、cursor、gaps |
-| reportSummaries | runId；状态、预算、用量、实际请求模型、诊断摘要 |
-| evaluationViews | evaluationId；关卡与 pending/completed/incomplete 恢复状态，无本地拼分 |
-| credentialFileHandles | current；仅原生 FileSystemFileHandle，不含凭据配置 |
+| `main.tsx` | 入口：`createBrowserWorkspace()` 装配服务，渲染 `WorkspaceApp` |
+| `WorkspaceApp.tsx` | 应用外壳：建立平台会话、读课程目录、课程导航、按关卡挂载工作台或第五关页面、挂教学页 |
+| `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、运行进度 `canvas-runtime-observer.ts`；第五关的 `session-controller.ts`、`session-store.ts`、`session-lease.ts`、`session-recovery.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
+| `editor/sharedcanvas/` | 画布组件 `TeachingCanvas`（基于 `@xyflow/react`）：节点外观、端口中文名（`visual-model.ts`）、连线、手势、布局 |
+| `editor/loop/`、`editor/session/` | 第五关的内核编辑器：`SessionKernelEditor` 里面用 `LoopEditor` |
+| `levels/session/` | 第五关页面 `SessionWorkspace`（四个标签：`lesson`、`kernel`、`sessions`、`delivery`）、任务卡、输入列表、连接、各轮文案 `round-copy.ts` |
+| `levels/course.tsx` | `initializeCourseDraft`，由 `main.tsx` 传入。现在只在打开第五关时被调用，而它只处理第一、三关的草稿，所以实际不改任何东西 |
+| `tutorials/` | 教学页，见 [tutorials/README.md](src/tutorials/README.md) |
+| `credentials/` | 模型连接：`connection-controller.ts`（连接控制器）、`use-document-connections.ts`、`connection-metadata.ts`、`files.ts`（凭据文件与 `CredentialSession`） |
+| `components/` | 连接面板 `CanvasCredentialPanel`、模型回复与内容阅读（`ModelReply`、`ReadContent`）、顶栏 `WorkspaceLayout`、`CompletionReward` |
+| `desktop/bridge.ts` | 桌面桥接接口，见下节 |
+| `api/` | `client.ts`、`session-client.ts`、`workspace-identity.ts`、`session-feedback.ts`（第五关报错的提示文字） |
+| `ui/` | `HelpTip`（问号说明）、`help-text.ts`（说明文字集中处）、`Icon`、`BarPortal`、`dev-info.ts`（“显示开发信息”开关） |
+| `styles/tokens.css`、`workshop-tokens.css`、`style.css` | 设计令牌、旧变量名到令牌的别名、全局样式 |
 
-`openDraft` 优先当前版本已有草稿；首次按 starter 模板与显式 imports 创建。modelBindings 只拷贝同 bindingId/kind 的 endpoint/model/options；消息/能力配置只写入兼容 kind/version、可编辑且匹配规则的 starter 节点，排除练习 system/history/messages/currentInput/prompt。不拷贝前关实际 ConversationRevision，不追加节点/控制边。既有下一关草稿永远优先于后来的旧关重玩快照。
+**没有被挂载的旧界面代码**（从 `main.tsx` 沿 import 走不到；不算测试和 harness）：
 
-`saveDraft` 在一个 readwrite 事务比较 expectedRevision，成功后才 BroadcastChannel 通知。“已保存”来自事务完成；约 500ms 合并、串行写入，写入期间的新编辑保留。冲突/失败暂停自动写入，保留本地内容并提供恢复或重试；离页尽力 flush，未完成内容不能承诺强退后恢复。
+- `levels/loop-controller.ts`：旧的第四关控制器，只有 `tests/integration/level04/frontend.test.ts` 导入。
+- `levels/modules.ts`、`credentials/validation.ts`：只被上面这条链和测试用到。
+- `levels/compose.tsx`、`levels/tools.tsx`、`components/EventContent.tsx`、`workspace/run-presentation.ts`：没有源码导入，只有测试或历史验收脚本提到。
+- `index.ts`：对外导出汇总，仓库里没有文件导入它。`components/TeachingMarkdown.tsx`、`editor/adapter.ts`、`workspace/autosave.ts` 只经它导出（`autosave.ts` 另有 `tests/store.test.ts` 在用）。
+- `levels/loop-state.ts`、`levels/loop-evidence.ts`：现行代码只有 `workspace/store.ts` 用到其中一个类型（`LoopAttempt`），其余逻辑只服务 `loop-controller.ts`。
+- `editor/sharedcanvas/persistence.ts`（`createCanvasDraftStore`）：只有 harness 和测试在用。
 
-`applyCompletion` 验证完整 passed 报告，以后端固定 EvaluationSnapshot 创建不可变 CompletionSnapshot，同时更新 progress/奖励；重复 evaluationId 返回原快照。事务失败不留下半套进度。
+## 怎么连后端
 
-事件只推进连续 seq 或显式 gap，冲突标识拒绝覆盖，未知展示版本原文保留。每次详细事件至多5 MiB，最多最近50次；裁剪/清理保留缺口、报告摘要、草稿及通关证据。`RunObserver.replay` 只读本地，无 API/模型/工具调用；用户主动点击大内容按钮才读取已保存服务内容。
+所有请求都是相对路径 `/api/v1/...`，带 `credentials: 'same-origin'`。开发时由 Vite 代理到 `127.0.0.1:3000`（根目录 `vite.config.ts`）。共四条请求路径：
 
-迁移由 `MigrationRegistry<Draft>` 注入，产生 `${oldDraftId}-copy-1.0.0`，重复迁移返回同副本；原稿保留。生产不注册测试用0.0.0迁移，G02 使用 tests harness 的合成迁移验证路径。
+| 路径 | 文件 | 用在哪 | 能否注入传输层 |
+| --- | --- | --- | --- |
+| `HttpApiClient` | `api/client.ts` | 平台会话、课程与关卡目录、运行事件流、内容读取 | 能。`createBrowserWorkspace({ api })` 可以整体替换 |
+| `canvasApi` / `canvasRequest` | `workspace/canvas-api.ts` | 第 1–4 关画布：题目、编译、运行、评测、进度、上次通过的方案 | 不能，直接调用全局 `fetch` |
+| `HttpSessionApiClient` | `api/session-client.ts` | 第五关会话的 30 个接口 | 构造函数接受，但调用处都用默认值 |
+| `canvasConnectionApi` | `credentials/connection-controller.ts` | 模型连接的 5 个接口，外加读工作区 ID | 同上 |
 
-## 凭据文件
+- **`HttpApiClient` 里只有旧界面在用的方法**：`getTeaching`、`getHint`、`compile`、`startRun`、`startEvaluation`、`resumeEvaluation`、`cancelEvaluation`、`bindCredential`、`revokeCredential`。
+- **运行进度**：
+  - 第 1–4 关用 `fetch` 读 SSE（`GET /runs/:runId/events?afterSeq=`）。断线后最多重连 3 次，间隔 1、2、3 秒。
+  - 第五关每 5 秒轮询一次并发心跳（`session-controller.ts` 的 `observe()`）。SSE（`.../events`）每来一批事件只是提前触发一次同样的轮询。运行详情另经 `RunObserver`（`workspace/observer.ts`）读 `GET /runs/:runId`、事件流和内容。
+- **两个工作区 ID**：
+  - 浏览器本地 ID：`IndexedWorkspace` 第一次打开时生成，存在 `workspaceIdentity` 表，经请求头 `x-agent-workspace-id` 发出。第五关用它。
+  - 画布 ID：`GET /canvas/workspace` 返回，由桌面外壳分配。画布草稿的键、连接目标、阅读进度的键都用它。
+- **桌面桥接**（`desktop/bridge.ts`）：只在 WebView2 里存在（`window.chrome.webview`），普通浏览器里 `createDesktopBridge()` 返回 `undefined`。它负责：
+  - 记住的连接：列出、保存、恢复、删除；
+  - 凭据文件：导入（选文件、确认、取消、记住、释放）和导出；
+  - 关窗前保存：`registerFlush`，等草稿、第五关存档和阅读进度写完；
+  - 窗口是否可见：教学媒体和画布动效用它决定是否播放；
+  - `openExternal`、`writeClipboard`：已定义，界面没有调用。
 
-CredentialSession 的编辑值不进入 Draft、消息、快照、事件、代码或本地存储。SecretGuard 拒绝当前/已绑定凭据值进入作品，并在 API 响应显示前过滤已知值；共享 schema 另拒绝敏感字段名。它不宣称能从任意未登记的字符串推断秘密。
+## 本地存储
 
-CredentialFiles 只有显式 `saveConfig/readConfig/importConfig/exportConfig` 操作处理配置。`restoreHandle` 仅恢复句柄，不读 key、不弹权限提示。readConfig 先 queryPermission，只有用户“重新授权读取”才 requestPermission；丢失文件提示重选，取消不动草稿。读取配置后 CredentialSession.loadAndBind 对后端重新绑定；非敏感连接配置另经 editDraft 保存。
+| 数据库 | 版本 | 表 | 谁在用 |
+| --- | --- | --- | --- |
+| `agent-learning-workspace-v2` | 3 | 14 张通用表：`drafts`、`draftConflicts`、`legacyDrafts`、`completionSnapshots`、`progress`、`conversationRevisions`、`conversationHeads`、`teachingVisits`、`runs`、`events`、`reportSummaries`、`evaluationViews`、`credentialFileHandles`、`loopAttempts`；13 张第五关的表：`workspaceIdentity`、`agentSessions`、`sessionHeads`、`sessionGroups`、`sessionInputs`、`sessionConsumptions`、`sessionEvidence`、`sessionBlobs`、`sessionCheckpoints`、`sessionCommands`、`sessionRuns`、`sessionSubmissions`、`workspaceLeases` | `workspace/store.ts`、`session-store.ts`（表名在 `STORAGE_TABLES`、`session-db.ts` 的 `SESSION_TABLES`） |
+| `agent-learning-workbench-v2` | 1 | `drafts`，键是 `画布工作区ID/关卡ID` | `workspace/canvas-store.ts` |
+| `agent-learning-tutorial-progress-v1` | 1 | `progress` | `tutorials/progress-store.ts` |
+| `agent-learning-canvas-v2` | 1 | `drafts` | 只有 harness 用（`editor/sharedcanvas/persistence.ts`） |
 
-无 File System Access 时 UI 提供凭据 JSON 文件导入/导出，不提供作品导入/导出。文件写入成功但句柄存储失败有独立提示。原生文件选取/持久权限由真实浏览器实现；测试替代不能证明这些系统权限。
+- `IndexedWorkspace` 类的默认库名是 `agent-learning-workspace`，正式入口传的是带 `-v2` 的名字。
+- `localStorage` 只放界面偏好：选中的关卡、选中的会话、画布紧凑视图、开发信息开关、已关闭的提示、上次的服务实例标识。
+- 跨标签页通知用 `BroadcastChannel`：草稿变更（`<库名>:drafts`）和第五关租约（`<库名>:session-lease`）。
 
-## 检查与测试入口
+## 样式与用语
 
-`pnpm check`；`pnpm exec playwright test --config apps/web/tests/e2e/playwright.config.ts`。浏览器配置强制 headless、单 worker、独立上下文、独立 loopback Vite 测试入口 `/tests/browser/`；测试文件从不进入 `dist/web`。所有 API 由 Playwright context route 提供明确 fixture，运行启动数是测试 API 计数，不是真实供应商调用。
+- 颜色、字号、圆角、阴影、动效都取自 `src/styles/tokens.css`。规则见[视觉与交互规范](../../docs/plans/ui-refresh-b/visual-spec.md)。
+- **CSS 和 TSX 里不写死色值。** 除 `tokens.css` 和 harness 页面外，现在的 `src` 里没有十六进制色值或 `rgb()`。
+- `workshop-tokens.css` 把旧的 `--workshop-*` 变量指向令牌。新代码直接用令牌。
+- 学习者看到的文字遵守[学习体验规范](../../docs/plans/learner-experience/standards.md)：一个概念一个名字、问号说明集中在 `ui/help-text.ts`、组件 id 和原始 JSON 收在“显示开发信息”开关后面。
 
-`tests/store.test.ts` 使用 fake-indexeddb 测事务/CAS/裁剪/迁移；`tests/credentials.test.ts` 明确模拟权限与句柄存储，不冒充原生授权。浏览器8项场景验证真实 IndexedDB、多标签 BroadcastChannel、原生事务 abort 故障注入、UI、刷新恢复/伪key扫描和内容API。另一个原生 OPFS 句柄探索在当前环境失败，已标 skip 并保留失败日志。详见 N06 verification 与 R01 manual-credentials-checklist。
+## 运行与测试
+
+- **开发**：`corepack pnpm dev`，同时启动前端（`http://127.0.0.1:5173`）和后端（3000 端口）。
+- **普通浏览器里进不去关卡**：画布工作区身份只在后端以 `--launcher` 启动时由桌面外壳传入。没有它，`/canvas/*` 接口返回 `WORKSPACE_SCOPE` 或 `DESKTOP_WORKSPACE_REQUIRED`。按代码，`WorkspaceApp` 启动时先请求 `/canvas/workspace`，这一步失败后课程目录也不会加载。
+- **在浏览器里预览**：`node node_modules/tsx/dist/cli.mjs tests/integration/level05/e2e/server.ts`，打开 `http://127.0.0.1:30905`。前四关已通关，模型和网页由本地替身应答。
+- **单元测试**：`corepack pnpm exec vitest run apps/web`。测试在 `apps/web/tests/` 和 `src` 里的 `*.test.ts(x)`。`src/tutorials/catalog/catalog.test.ts` 现在加载失败，原因见 [catalog/README.md](src/tutorials/catalog/README.md)。
+- **harness 目录**：单独打开某个组件的页面，加上驱动它的脚本。正式入口不导入它们。
+  - `src/editor/sharedcanvas/harness/`（画布）、`src/editor/loop/harness/`、`src/editor/session/harness/`（内核编辑器）、`src/workspace/component-details/harness/`（组件详情）、`src/tutorials/harness/`（教学页播放器）；
+  - `src/tutorials/catalog/` 下的 `harness.tsx`、`reading-harness.tsx`、`reading.html`，以及 `apps/web/tutorial-content.html`（正式教学内容）；
+  - `src/editor/loop/e2e/`、`src/editor/session/e2e/`：对着 harness 页面跑的 Playwright 用例；
+  - `tests/connection-native/`（要由桌面外壳启动）、`tests/native/`（探测真实浏览器的文件访问）：不在 vitest 里跑的验证脚本。
+
+## 纯网页版迁移要改的地方
+
+依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)阶段 1–5：
+
+- **新增 `src/local-backend/`**：路由、画布服务、会话服务、IndexedDB 存储、fetch 版模型传输。逻辑从 `apps/server` 移植。
+- **启动时装 fetch 垫片**：在 `main.tsx` 里拦截 `/api/v1`，其余放行。四条请求路径都不用改。SSE 接口返回 `text/event-stream` 的 `Response` 即可。
+- **不再从 `apps/server` 导入**。类型先移到 `packages/contracts`，再改这些文件：
+  - 源码（都是 `canvas/protocol.ts` 的类型）：`workspace/canvas-api.ts`、`workspace/canvas-session.ts`、`workspace/CanvasWorkbench.tsx`；
+  - harness：`editor/sharedcanvas/harness/server.ts`、`interaction-server.ts`、`workspace/component-details/harness/server.ts`；
+  - 测试：`tests/connection-fixture.ts`、`connection-http.test.ts`、`session-http-join.test.ts`、`connection-native/server.ts`。
+- **浏览器版桥接**：实现 `DesktopBridge` 同一个接口。连接控制器只依赖它的类型，不用改。key 默认只在内存，勾选“记住”才存 IndexedDB；导出改为下载文件。
+- **工作区 ID 合并成一个**。
+- **课程和关卡目录**改为直接从 `packages/levels` 导入。
+- **文案**：`ui/help-text.ts` 的“记住连接”、`CanvasCredentialPanel.tsx` 和 `WorkspaceApp.tsx` 里提到桌面应用、课程服务的句子、教学页里“加密保存在这台电脑”的说明。
+- **关页面前**有运行在进行时弹出提示。
+- **删除**上面列出的未挂载代码，以及 `HttpApiClient` 里只有旧界面在用的方法。
+- 第五关开工前要先定的事（刷新页面、跨标签页锁定等）见实施计划第 10 节。

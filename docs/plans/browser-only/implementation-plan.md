@@ -1,8 +1,9 @@
 # 纯网页版实施计划
 
-- 状态：**已批准，尚未开工**（2026-12-14 批准，第 9 节 8 项全部按默认做法执行）。接手时先读第 10 节最后一条进度记录
+- 状态：**已批准，尚未开工**（2026-12-14 批准，第 9 节 8 项全部按默认做法执行）。接手时先读第 10 节最后一条进度记录和[待决定的事项](open-questions.md)
 - 日期：2026-12-14
 - 依据：[可行性调研](feasibility.md)、[后续关卡设计](later-levels.md)，以及对 master（`a0dd1de`）源码的调研
+- 有两件事还没有决定，见[待决定的事项](open-questions.md)：缺失的测试夹具（影响阶段 1），第五关刷新页面的行为（影响阶段 3）
 
 ## 1. 目标与范围
 
@@ -486,7 +487,10 @@
   - `docs/levels/06–11`：按[后续关卡设计](later-levels.md)改写。第八、九关对调后文件改名为 `08-long-term-memory.md`、`09-coding-tools-and-permissions.md`。
 - **新增**：`docs/README.md`（文档索引）、`docs/adr/0005-browser-only-runtime.md`（取代 0003）。
 - **小改**：`CONTEXT.md`（去掉"精简 harness"和导出，加入体验模式、课程网页库、关卡细案、权限相关术语）；ADR 0002、0003、0004；本计划和另外两份方案文档里过时的引用；保留文档里指向已删文件的链接改成纯文字。全仓库 md 的相对链接检查通过，没有坏链。
-- **没有动**：`apps/*/README.md`、`packages/*/README.md`、`tests/integration/README.md`、`docs/research/`、`plans/ui-refresh-b/`、`plans/learner-experience/` 的正文。各模块的 README 里还有旧的施工编号，到迁移对应模块时再重写。
+- **同一天追加**（项目负责人确认后）：
+  - 再删除 `docs/research/pi-harness/`、`plans/ui-refresh-b/implementation-plan.md`、`plans/learner-experience/` 下的问题清单和两份附录。
+  - 各模块目录下的 README 全部按现在的代码重写，去掉了旧的施工编号；新增 `packages/contracts/README.md`、`tests/README.md`、`scripts/README.md`。
+  - 两个待决定的问题单独写成 [open-questions.md](open-questions.md)。
 - 第 1–5 关文档是读代码写的，没有运行应用逐项核对。每份文档里核实不了的内容都没有写。
 
 #### 读代码时发现、本计划原先没写到的点
@@ -508,6 +512,22 @@
 10. 界面和服务端还有没跟上[学习体验规范](../learner-experience/standards.md)的旧用语（`apps/server/src/canvas/service.ts` 的报错里有"教学轮""公开题组""最后通过版"；`CanvasWorkbench.tsx` 里有"此成绩属于原方法"）。移植画布服务时顺手改掉。
 11. "运行设置"的说明文字和实际不符：写着"前三关每次运行只调用 1 次"，实际上限四关都是 2–6（只调用 1 次是评测规则）；第 1、2 关没有工具，却显示"工具调用 4 次"。
 
+重写各模块 README 时又发现的（细节都写在对应目录的 README 里）：
+
+12. **写死的上限不止一处。** `TOOL_LOOP_BOUNDS` 定义在 `packages/contracts/src/tool-loop.ts`，不在 runtime 里。同一组数字另有写死的副本：`capabilities/src/schema.ts:14`、`capabilities/src/registry.ts:61`（帮助文字）、`authoring/src/canvas.ts:12`、`evaluation/src/canvas.ts`（第四关判分，约第 132 行）。阶段 6 改成按关配置时要一起改。
+13. **对 `apps/server` 的反向依赖比 2.2 节列的多。** `packages/levels/server/index.ts` 和 `build-loop.ts` 也从 `apps/server/src/registration` 导入类型；5 个 packages 测试文件经 `tests/fixtures.ts` 导入 `apps/server/credentials`，`packages/environments` 的测试间接依赖它们。
+14. **Node API 的使用点比 2.2 节列的多。** 例如 `levels/server/build-loop.ts`、`runtime/src/events.ts`、`runtime/src/session.ts`、`environments/src/evidence.ts` 里的 `createHash`。完整清单在各包 README 的"纯网页版迁移要改的地方"。`environments/src/evidence.ts` 的摘要必须和 `integrations/src/evidence.ts` 写下的相等，两边要换成同一个实现。
+15. **摘要复核删不删，2.1 和 2.2 两节说法不一。** 2.1 把"证据摘要复核"列为可删的防伪机制，2.2 又把判分里的摘要复核列为需要同步 SHA-256 的地方。建议：阶段 1 先逐字节保持原样，不改行为；阶段 2 移植画布服务时再决定去不去掉复核。`environments` 里的进程内回执同理。
+16. **服务端的数字**：路由共 63 条（`application.ts` 33 条，`agent-sessions/routes.ts` 30 条）；画布用到的 `POST /runs`、`/runs/:id/cancel`、`/runs/:id/events`、`/content/:id` 不在 `/canvas/` 前缀下，清点时容易漏。SQLite 是 7 张表，比 2.1 节写的多一张 `metadata`。
+17. **预设之外的模型服务只能做纯文本调用。** 只有两组"地址 + 型号"被标为支持工具调用，其他服务的请求一旦带工具，发出前就报 `MODEL_CAPABILITY_UNKNOWN`，也就是第三关起用不了。阶段 5 说的"用户自行填写的服务地址另行放行"要考虑这一点。
+18. **改文字会改方案身份。** 第 1–4 关的正式题整份（含标题和要求文字）进入 `methodHash`；第五关的教学正文进入配置指纹。
+19. **代码里还有和现行课程相反的文字。** `packages/levels` 的 `courseMetadata.futureRoute` 仍是旧的第 6–11 关顺序，并提到"独立导出"；`server/call-tools.ts` 的提示语还写着"512 tokens"。
+20. **5 次 4 过的规则现在没有关卡在用**，对应的固定方案评测服务在前端只被没有挂载的 `levels/loop-controller.ts` 调用。阶段 6 做"N 次 M 过"时，先定这套服务是改造还是重写。
+21. **没有被挂载的旧界面**不止 `loop-controller.ts` 一个文件，清单在 [apps/web/README.md](../../../apps/web/README.md)。
+22. **阶段 5 删历史脚本前要先挪走两处现行依赖。** 第五关端到端测试和录像脚本都导入 `tests/integration/canvas-onboarding-gate/read-tutorial.mjs`；`scripts/tutorials/recording/server.ts` 导入 `apps/server` 和 `tests/fixtures/canvas.ts`。
+23. **教学素材流程有两处现在跑不通**（只读代码推断，没有实际运行）：`content-data.mjs` 里的 `uiSourceCommit` 不在这个仓库的历史里，`capture-session-cards.mjs` 的核对过不了；`recordings.json` 的 `playbackEvidence` 指向不存在的文件。阶段 5 重录录像前要先修。教学页现在共 80 页（26 页入门导览，22 个主题 54 页）。
+24. 9.4 节点名要删的历史验收脚本只写了 `tests/integration`。`scripts/` 下也有一批（`g01-*`、`budget-*`、`singleton-*`、`editability-*`、`debug/`），是否一并删除，到阶段 5 时问一下项目负责人。
+
 #### 已删文档里，迁移时可能要查的
 
 用 `git show b864570:<路径>` 查看：
@@ -519,6 +539,14 @@
 | `docs/plans/level-05-session-control/supporting/source-spec.md` | 阶段 3 核对第五关的原始设计意图 |
 | `docs/architecture.md`、`docs/architecture-modules/` | 想了解某个模块最初的设计理由时 |
 
+#### 在云端或别的电脑上接手时
+
+- **Node 必须正好是 24.19.0。** `.npmrc` 开了 `engine-strict`，版本不对时 `pnpm install` 会直接拒绝。pnpm 用 `corepack pnpm`。
+- **夹具文件拿不到。** 缺的那些文件只在项目负责人的笔记本上，见[待决定的事项](open-questions.md)第 1 条。
+- **端到端测试写死了用 Edge**（`tests/integration/level05/e2e/playwright.config.ts` 里的 `channel: 'msedge'`），启动测试服务的命令默认是 `pnpm exec tsx …`。没有 Edge 或 pnpm 不在 PATH 上的环境里跑不起来：启动命令可以用环境变量 `LEVEL05_SERVER_COMMAND` 换掉，浏览器要改配置。阶段 3 本来就要把这套测试改成"静态页面 + Playwright 拦截模型请求"，到时一并改成不依赖 Edge。
+- 上面的基线是在 Windows 11 上测的。换到 Linux 后，`real-call-budget.test.ts` 那个硬链接用例和其他依赖 Windows 的测试（桌面启动器、DPAPI）结果可能不同，先重新跑一遍基线并记下来，再开始改代码。
+- 不能用真实的 API key。需要真实模型的验证（阶段 0 第 1 项、阶段 2 和 3 的收尾）由项目负责人自己在页面上操作，见 9.5：准备好检查清单交给他。
+
 #### 下一步
 
-阶段 0（技术验证）。开工前先处理上面"缺的文件"一节，并把第 1、2 点拿来确认。
+阶段 0（技术验证）。"缺的文件"和上面第 1 点（刷新页面）需要项目负责人决定，已经单独写成[待决定的事项](open-questions.md)，里面有可选做法和"决定之前怎么办"。
