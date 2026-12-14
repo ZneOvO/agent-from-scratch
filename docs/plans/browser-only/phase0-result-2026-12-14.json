@@ -1,0 +1,503 @@
+{
+  "page": "阶段 0 技术验证",
+  "at": "2026-12-14T16:42:27.558Z",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "results": {
+    "check2": {
+      "passed": true,
+      "summary": "311 组对照，0 组不一致。2 MiB 输入用时 29 毫秒。",
+      "data": {
+        "passed": true,
+        "comparisons": 311,
+        "mismatches": [],
+        "largeInputMs": 29
+      }
+    },
+    "check3": {
+      "passed": true,
+      "summary": "运行状态 completed，判分 success。读到《【占位】An Informal Introduction to Python》，正文 691 字。",
+      "data": {
+        "passed": true,
+        "run": {
+          "stage": "graded",
+          "diagnostics": [],
+          "methodHash": "sha256:6296d5d997aaa029cde21fcb083cb1218cd461a0f65c5684dd7d568a0899fd0a",
+          "inputDigest": "sha256:931802db14abf1a7c2a7fb92e4dd37b1c5ef447a326cf3f2edbbf36eb8e49dc9",
+          "report": {
+            "runId": "run-cdf42c43-50df-408f-be9e-600b3a428a2a",
+            "reportId": "report-b6bf9aa5-af19-4965-a4f5-806d8ee65018",
+            "preparedRunId": "6656acb8-9169-422d-8d0b-4f03019693fe",
+            "status": "completed",
+            "createdAt": "2026-12-14T16:04:25.679Z",
+            "startedAt": "2026-12-14T16:04:25.680Z",
+            "endedAt": "2026-12-14T16:04:25.738Z",
+            "outputs": {
+              "result": [
+                {
+                  "status": "success",
+                  "tool_call_id": "phase0-tool-1",
+                  "callId": "e239f173-6700-4d21-96fb-95266f9565a9",
+                  "value": {
+                    "requestedUrl": "https://docs.python.org/3/tutorial/introduction.html",
+                    "finalUrl": "https://docs.python.org/3/tutorial/introduction.html",
+                    "redirectChain": [],
+                    "title": "【占位】An Informal Introduction to Python",
+                    "textContent": "第 1 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。\n\n第 2 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。\n\n第 3 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。\n\n第 4 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。\n\n第 5 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。\n\n第 6 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。\n\n示例\n\n>>> 17 // 3\n5\n>>> 17 % 3\n2\n\n占位条目一\n占位条目二",
+                    "blocks": [
+                      {
+                        "kind": "paragraph",
+                        "text": "第 1 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。"
+                      },
+                      {
+                        "kind": "paragraph",
+                        "text": "第 2 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。"
+                      },
+                      {
+                        "kind": "paragraph",
+                        "text": "第 3 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。"
+                      },
+                      {
+                        "kind": "paragraph",
+                        "text": "第 4 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。"
+                      },
+                      {
+                        "kind": "paragraph",
+                        "text": "第 5 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。"
+                      },
+                      {
+                        "kind": "paragraph",
+                        "text": "第 6 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。"
+                      },
+                      {
+                        "kind": "heading",
+                        "level": 2,
+                        "text": "示例"
+                      },
+                      {
+                        "kind": "code",
+                        "text": ">>> 17 // 3\n5\n>>> 17 % 3\n2"
+                      },
+                      {
+                        "kind": "list",
+                        "ordered": false,
+                        "items": [
+                          "占位条目一",
+                          "占位条目二"
+                        ]
+                      }
+                    ],
+                    "fetchedAt": "2026-12-14T16:04:25.736Z",
+                    "contentDigest": "a4e3ad9da34ed85bdb0ea5b2ad2dbbb9ef0aaca20e037b2e7c00253e4f816566",
+                    "callId": "e239f173-6700-4d21-96fb-95266f9565a9"
+                  }
+                }
+              ]
+            },
+            "agentStates": {
+              "agent-ac6817da-4520-4821-9d5a-42a74edb5cee": {}
+            },
+            "budget": {
+              "steps": 8,
+              "modelCalls": 1,
+              "toolCalls": 1,
+              "elapsedMs": 58,
+              "contextCodePoints": 190
+            },
+            "calls": [
+              {
+                "callId": "de40e7b1-a018-4b0e-bbc1-1425cb73dcf1",
+                "runId": "run-cdf42c43-50df-408f-be9e-600b3a428a2a",
+                "agentId": "agent-ac6817da-4520-4821-9d5a-42a74edb5cee",
+                "activationId": "activation-8f91fd19-ecd4-480b-af77-1c6e81f41169",
+                "bindingId": "model",
+                "kind": "model",
+                "origin": "test",
+                "requestedAt": "2026-12-14T16:04:25.684Z",
+                "completedAt": "2026-12-14T16:04:25.688Z",
+                "requestRef": {
+                  "contentId": "4046550e-80d4-4323-9728-e9eb99706e0a",
+                  "digest": "a9231572e26b988df7227dda321fd30237e054085cec896c7685fe7028ebd7fc",
+                  "mediaType": "application/json",
+                  "byteLength": 870
+                },
+                "resultRef": {
+                  "contentId": "f772e75a-6ceb-436d-937f-1666c5c6e1a1",
+                  "digest": "62844e51c828450053a0032e712d440fda0118e566ce2c6a0ffcbcfc5c566ba8",
+                  "mediaType": "application/json",
+                  "byteLength": 383
+                },
+                "status": "completed",
+                "finishReason": "tool_calls",
+                "error": null
+              },
+              {
+                "callId": "e239f173-6700-4d21-96fb-95266f9565a9",
+                "runId": "run-cdf42c43-50df-408f-be9e-600b3a428a2a",
+                "agentId": "agent-ac6817da-4520-4821-9d5a-42a74edb5cee",
+                "activationId": "activation-780971ef-72b0-4de7-aafe-aa3676d7ac52",
+                "bindingId": "web",
+                "kind": "tool",
+                "origin": "test",
+                "requestedAt": "2026-12-14T16:04:25.690Z",
+                "completedAt": "2026-12-14T16:04:25.737Z",
+                "requestRef": {
+                  "contentId": "1df78eea-a880-4d38-a231-12eb2cc3d651",
+                  "digest": "10720e739a87dd63ed59405d654ad9adb502ca01b02df3cb33ea01e205d15a64",
+                  "mediaType": "application/json",
+                  "byteLength": 444
+                },
+                "resultRef": {
+                  "contentId": "60e790b5-7db9-4d0f-85f1-bbbf92a63cd1",
+                  "digest": "8105e5f71d81594b95fa3d903e1dadc03096a71cf45f3b8081954b90fb136537",
+                  "mediaType": "application/json",
+                  "byteLength": 4246
+                },
+                "status": "completed",
+                "finishReason": "success",
+                "error": null
+              }
+            ],
+            "diagnostics": [],
+            "usage": {
+              "inputTokens": 120,
+              "outputTokens": 24,
+              "totalTokens": 144
+            },
+            "lastSeq": 39
+          },
+          "grade": {
+            "outcome": "success",
+            "summary": "这道题通过了。",
+            "diagnostics": []
+          },
+          "calls": [
+            {
+              "kind": "model",
+              "status": "completed",
+              "finishReason": "tool_calls",
+              "requestBytes": 870,
+              "responseBytes": 383
+            },
+            {
+              "kind": "tool",
+              "status": "completed",
+              "finishReason": "success",
+              "requestBytes": 444,
+              "responseBytes": 4246
+            }
+          ]
+        },
+        "outputTitle": "【占位】An Informal Introduction to Python",
+        "outputUrl": "https://docs.python.org/3/tutorial/introduction.html",
+        "outputTextCharacters": 691
+      }
+    },
+    "check1": {
+      "passed": true,
+      "summary": "模型流式返回了 5 个分片（HTTP 200），完成一次工具调用，判分 success。",
+      "data": {
+        "passed": true,
+        "run": {
+          "stage": "graded",
+          "diagnostics": [],
+          "methodHash": "sha256:6296d5d997aaa029cde21fcb083cb1218cd461a0f65c5684dd7d568a0899fd0a",
+          "inputDigest": "sha256:931802db14abf1a7c2a7fb92e4dd37b1c5ef447a326cf3f2edbbf36eb8e49dc9",
+          "report": {
+            "runId": "run-e15fbcc2-4071-48bc-8772-f5d19780d71c",
+            "reportId": "report-336e0349-b88f-4377-bd20-0532ef951713",
+            "preparedRunId": "d6eb7fbb-2a46-4730-85ba-91f7daa848ff",
+            "status": "completed",
+            "createdAt": "2026-12-14T16:41:25.379Z",
+            "startedAt": "2026-12-14T16:41:25.379Z",
+            "endedAt": "2026-12-14T16:41:26.030Z",
+            "outputs": {
+              "result": [
+                {
+                  "status": "success",
+                  "tool_call_id": "call_00_YKPLkGZjGMri9191ygVB0254",
+                  "callId": "1cad6204-9412-48e7-8971-39c7669890dd",
+                  "value": {
+                    "requestedUrl": "https://docs.python.org/3/tutorial/introduction.html",
+                    "finalUrl": "https://docs.python.org/3/tutorial/introduction.html",
+                    "redirectChain": [],
+                    "title": "【占位】An Informal Introduction to Python",
+                    "textContent": "第 1 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。\n\n第 2 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。\n\n第 3 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。\n\n第 4 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。\n\n第 5 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。\n\n第 6 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。\n\n示例\n\n>>> 17 // 3\n5\n>>> 17 % 3\n2\n\n占位条目一\n占位条目二",
+                    "blocks": [
+                      {
+                        "kind": "paragraph",
+                        "text": "第 1 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。"
+                      },
+                      {
+                        "kind": "paragraph",
+                        "text": "第 2 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。"
+                      },
+                      {
+                        "kind": "paragraph",
+                        "text": "第 3 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。"
+                      },
+                      {
+                        "kind": "paragraph",
+                        "text": "第 4 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。"
+                      },
+                      {
+                        "kind": "paragraph",
+                        "text": "第 5 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。"
+                      },
+                      {
+                        "kind": "paragraph",
+                        "text": "第 6 段。这一段是阶段 0 技术验证用的占位正文，用来确认\"构建时提取、运行时读取快照、判分时复核摘要\"这条路在浏览器里走得通。它不是 Python 官方文档的内容，不能用来回答任何关于 Python 的问题。"
+                      },
+                      {
+                        "kind": "heading",
+                        "level": 2,
+                        "text": "示例"
+                      },
+                      {
+                        "kind": "code",
+                        "text": ">>> 17 // 3\n5\n>>> 17 % 3\n2"
+                      },
+                      {
+                        "kind": "list",
+                        "ordered": false,
+                        "items": [
+                          "占位条目一",
+                          "占位条目二"
+                        ]
+                      }
+                    ],
+                    "fetchedAt": "2026-12-14T16:41:26.029Z",
+                    "contentDigest": "a4e3ad9da34ed85bdb0ea5b2ad2dbbb9ef0aaca20e037b2e7c00253e4f816566",
+                    "callId": "1cad6204-9412-48e7-8971-39c7669890dd"
+                  }
+                }
+              ]
+            },
+            "agentStates": {
+              "agent-f4e11036-caf0-4ad5-956c-206d3818c78d": {}
+            },
+            "budget": {
+              "steps": 8,
+              "modelCalls": 1,
+              "toolCalls": 1,
+              "elapsedMs": 651,
+              "contextCodePoints": 190
+            },
+            "calls": [
+              {
+                "callId": "5414b31d-88a7-4e71-b1d6-4636e5249342",
+                "runId": "run-e15fbcc2-4071-48bc-8772-f5d19780d71c",
+                "agentId": "agent-f4e11036-caf0-4ad5-956c-206d3818c78d",
+                "activationId": "activation-1fa04549-3088-4fe1-80fe-3d1d25de39fb",
+                "bindingId": "model",
+                "kind": "model",
+                "origin": "real",
+                "requestedAt": "2026-12-14T16:41:25.381Z",
+                "completedAt": "2026-12-14T16:41:26.024Z",
+                "requestRef": {
+                  "contentId": "f22a7c0f-c394-44d6-a36c-1f8de95927d5",
+                  "digest": "a9231572e26b988df7227dda321fd30237e054085cec896c7685fe7028ebd7fc",
+                  "mediaType": "application/json",
+                  "byteLength": 870
+                },
+                "resultRef": {
+                  "contentId": "15e1efe4-d57b-4034-b80b-ddec2dfba847",
+                  "digest": "c7a3089d8cfdb30ca265dff6aa3c011d4534394517f1006d24a223ba166d6143",
+                  "mediaType": "application/json",
+                  "byteLength": 403
+                },
+                "status": "completed",
+                "finishReason": "tool_calls",
+                "error": null
+              },
+              {
+                "callId": "1cad6204-9412-48e7-8971-39c7669890dd",
+                "runId": "run-e15fbcc2-4071-48bc-8772-f5d19780d71c",
+                "agentId": "agent-f4e11036-caf0-4ad5-956c-206d3818c78d",
+                "activationId": "activation-e9a44294-5e7a-4553-b824-b6e1d99f3aa7",
+                "bindingId": "web",
+                "kind": "tool",
+                "origin": "real",
+                "requestedAt": "2026-12-14T16:41:26.025Z",
+                "completedAt": "2026-12-14T16:41:26.029Z",
+                "requestRef": {
+                  "contentId": "c0afc89a-0fbb-48b4-81fa-7978fadc2d21",
+                  "digest": "9accd6837c44002d79bfd980ee0a5e50394a2c708ab045e8364c5588406dcfba",
+                  "mediaType": "application/json",
+                  "byteLength": 464
+                },
+                "resultRef": {
+                  "contentId": "53f0ff0a-ca69-44b5-9c41-e4b8e8e235bf",
+                  "digest": "9561be2505b8566d2fef056c27de097f49189ee599aaada699096ee54d1b4b99",
+                  "mediaType": "application/json",
+                  "byteLength": 4265
+                },
+                "status": "completed",
+                "finishReason": "success",
+                "error": null
+              }
+            ],
+            "diagnostics": [],
+            "usage": {
+              "inputTokens": 340,
+              "outputTokens": 51,
+              "totalTokens": 391
+            },
+            "lastSeq": 56
+          },
+          "grade": {
+            "outcome": "success",
+            "summary": "这道题通过了。",
+            "diagnostics": []
+          },
+          "calls": [
+            {
+              "kind": "model",
+              "status": "completed",
+              "finishReason": "tool_calls",
+              "requestBytes": 870,
+              "responseBytes": 403
+            },
+            {
+              "kind": "tool",
+              "status": "completed",
+              "finishReason": "success",
+              "requestBytes": 464,
+              "responseBytes": 4265
+            }
+          ]
+        },
+        "outputTitle": "【占位】An Informal Introduction to Python",
+        "outputUrl": "https://docs.python.org/3/tutorial/introduction.html",
+        "outputTextCharacters": 691,
+        "stream": {
+          "status": 200,
+          "chunks": 5,
+          "bytes": 7460,
+          "durationMs": 479,
+          "hiddenChunks": 0,
+          "hiddenMs": 0,
+          "longestGapMs": 416,
+          "longestHiddenGapMs": 0
+        }
+      }
+    },
+    "check4b": {
+      "passed": false,
+      "summary": "后台期间收到的分片太少，无法判断。请点开始后立刻切到别的标签页，等标题变成\"完成\"再回来。 共 87 个分片、2 秒；其中后台期间 0 个分片、约 0 秒，后台期间最长停顿 0 毫秒。",
+      "data": {
+        "passed": false,
+        "reason": "后台期间收到的分片太少，无法判断。请点开始后立刻切到别的标签页，等标题变成\"完成\"再回来。",
+        "completed": true,
+        "stream": {
+          "status": 200,
+          "chunks": 87,
+          "bytes": 230371,
+          "durationMs": 1712,
+          "hiddenChunks": 0,
+          "hiddenMs": 0,
+          "longestGapMs": 234,
+          "longestHiddenGapMs": 0
+        },
+        "run": {
+          "stage": "graded",
+          "diagnostics": [],
+          "methodHash": "sha256:dbb0b5a708c4739d85dd8bc69e969ef9eff8f1794314a30c5a939d6e1e6c9b2e",
+          "inputDigest": "sha256:4bb072161ed0efc51bd67e05875777fe47a40bc0001326dfaeb6ae472b6e0a93",
+          "report": {
+            "runId": "run-41e70711-91d9-467d-a6dd-8a11cad06cf2",
+            "reportId": "report-5b59921e-352e-45ee-a204-a7e6f8622658",
+            "preparedRunId": "0917c7d2-9e29-40a5-a6a7-e151b2263f9b",
+            "status": "completed",
+            "createdAt": "2026-12-14T16:41:51.595Z",
+            "startedAt": "2026-12-14T16:41:51.595Z",
+            "endedAt": "2026-12-14T16:41:53.494Z",
+            "outputs": {
+              "result": "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n34\n35\n36\n37\n38\n39\n40\n41\n42\n43\n44\n45\n46\n47\n48\n49\n50\n51\n52\n53\n54\n55\n56\n57\n58\n59\n60\n61\n62\n63\n64\n65\n66\n67\n68\n69\n70\n71\n72\n73\n74\n75\n76\n77\n78\n79\n80\n81\n82\n83\n84\n85\n86\n87\n88\n89\n90\n91\n92\n93\n94\n95\n96\n97\n98\n99\n100\n101\n102\n103\n104\n105\n106\n107\n108\n109\n110\n111\n112\n113\n114\n115\n116\n117\n118\n119\n120\n121\n122\n123\n124\n125\n126\n127\n128\n129\n130\n131\n132\n133\n134\n135\n136\n137\n138\n139\n140\n141\n142\n143\n144\n145\n146\n147\n148\n149\n150\n151\n152\n153\n154\n155\n156\n157\n158\n159\n160\n161\n162\n163\n164\n165\n166\n167\n168\n169\n170\n171\n172\n173\n174\n175\n176\n177\n178\n179\n180\n181\n182\n183\n184\n185\n186\n187\n188\n189\n190\n191\n192\n193\n194\n195\n196\n197\n198\n199\n200\n201\n202\n203\n204\n205\n206\n207\n208\n209\n210\n211\n212\n213\n214\n215\n216\n217\n218\n219\n220\n221\n222\n223\n224\n225\n226\n227\n228\n229\n230\n231\n232\n233\n234\n235\n236\n237\n238\n239\n240\n241\n242\n243\n244\n245\n246\n247\n248\n249\n250\n251\n252\n253\n254\n255\n256\n257\n258\n259\n260\n261\n262\n263\n264\n265\n266\n267\n268\n269\n270\n271\n272\n273\n274\n275\n276\n277\n278\n279\n280\n281\n282\n283\n284\n285\n286\n287\n288\n289\n290\n291\n292\n293\n294\n295\n296\n297\n298\n299\n300\n301\n302\n303\n304\n305\n306\n307\n308\n309\n310\n311\n312\n313\n314\n315\n316\n317\n318\n319\n320\n321\n322\n323\n324\n325\n326\n327\n328\n329\n330\n331\n332\n333\n334\n335\n336\n337\n338\n339\n340\n341\n342\n343\n344\n345\n346\n347\n348\n349\n350\n351\n352\n353\n354\n355\n356\n357\n358\n359\n360\n361\n362\n363\n364\n365\n366\n367\n368\n369\n370\n371\n372\n373\n374\n375\n376\n377\n378\n379\n380\n381\n382\n383\n384\n385\n386\n387\n388\n389\n390\n391\n392\n393\n394\n395\n396\n397\n398\n399\n400"
+            },
+            "agentStates": {
+              "agent-2d4cefcb-d402-4f0f-b63e-c439169abf21": {}
+            },
+            "budget": {
+              "steps": 3,
+              "modelCalls": 1,
+              "toolCalls": 0,
+              "elapsedMs": 1899,
+              "contextCodePoints": 67
+            },
+            "calls": [
+              {
+                "callId": "5ac60b28-2bd4-4d5e-ae2b-617d9b5aaeea",
+                "runId": "run-41e70711-91d9-467d-a6dd-8a11cad06cf2",
+                "agentId": "agent-2d4cefcb-d402-4f0f-b63e-c439169abf21",
+                "activationId": "activation-24bbfe0e-c8d4-4067-b83e-ae2218069b5c",
+                "bindingId": "model",
+                "kind": "model",
+                "origin": "real",
+                "requestedAt": "2026-12-14T16:41:51.596Z",
+                "completedAt": "2026-12-14T16:41:53.494Z",
+                "requestRef": {
+                  "contentId": "7aeaa093-7674-483a-8c28-171faffea700",
+                  "digest": "d50d084fce905025b779dff90f5cd4a99d91392879c0ab763572619c4282bb97",
+                  "mediaType": "application/json",
+                  "byteLength": 387
+                },
+                "resultRef": {
+                  "contentId": "b51ffb74-49f6-4c99-b362-f10052f3a4ac",
+                  "digest": "210d9046b1a8fa13bf1f9c4c8e1d73b36b6ff887a030c764a32bb7674e0cf380",
+                  "mediaType": "application/json",
+                  "byteLength": 2093
+                },
+                "status": "completed",
+                "finishReason": "stop",
+                "error": null
+              }
+            ],
+            "diagnostics": [],
+            "usage": {
+              "inputTokens": 30,
+              "outputTokens": 799,
+              "totalTokens": 829
+            },
+            "lastSeq": 817
+          },
+          "grade": {
+            "outcome": "success",
+            "summary": "这一轮练习通过了。",
+            "diagnostics": []
+          },
+          "calls": [
+            {
+              "kind": "model",
+              "status": "completed",
+              "finishReason": "stop",
+              "requestBytes": 387,
+              "responseBytes": 2093
+            }
+          ]
+        },
+        "outputCharacters": 1491
+      }
+    },
+    "check4a": {
+      "passed": false,
+      "summary": "后台期间收到的分片太少，无法判断。请点开始后立刻切到别的标签页，等标题变成\"完成\"再回来。 共 101 个分片、41 秒；其中后台期间 0 个分片、约 0 秒，后台期间最长停顿 0 毫秒。",
+      "data": {
+        "passed": false,
+        "reason": "后台期间收到的分片太少，无法判断。请点开始后立刻切到别的标签页，等标题变成\"完成\"再回来。",
+        "completed": true,
+        "stream": {
+          "status": 200,
+          "chunks": 101,
+          "bytes": 8106,
+          "durationMs": 40919,
+          "hiddenChunks": 0,
+          "hiddenMs": 0,
+          "longestGapMs": 422,
+          "longestHiddenGapMs": 0
+        },
+        "run": null,
+        "outputCharacters": null
+      }
+    }
+  }
+}
