@@ -18,9 +18,11 @@
 | `package-windows.mjs` | `pnpm package:windows`，`pnpm package:windows:offline` | 打 Windows 便携包：先构建，再复制依赖和 Node、准备 WebView2、编译启动器、压成 ZIP，输出到 `release/`。`--offline` 额外带上 WebView2 Fixed Runtime | **删除** |
 | `launcher/` | `package-windows.mjs`，`pnpm test:launcher`，`pnpm test:desktop` | 桌面启动器，见下 | **删除** |
 | `level04-context-sizing.ts`、`level05-context-sizing.ts` | `packages/integrations/tests` 下的两个 `context-sizing` 测试 | 按完整网页内容测算第四、五关的上下文容量。纯计算，不联网 | 计划没有点名 |
+| `phase0-verify.ts` | `pnpm phase0:verify` | 纯网页版阶段 0 的自检：把验证页面的检查打成浏览器包，在去掉 Node 专有全局对象的环境里运行。见 [apps/web/phase0/README.md](../apps/web/phase0/README.md) | 阶段 1 做完后和验证页面一起删除 |
+| `phase0-snapshots.ts` | 手动运行 | 生成验证页面用的占位网页快照（不是真实网页） | 阶段 1 由正式的快照生成脚本取代 |
 | `tutorials/` | 手动运行 | 教学页的内容源文件，以及图解、录像、素材清单的生成和核对工具。见 [tutorials/README.md](tutorials/README.md) | 保留；计划要求重录受影响的 4 段录像 |
 
-`pnpm dev:web`、`dev:server`、`typecheck`、`test`、`test:contracts`、`test:e2e`、`start` 不经过这个目录。阶段 5 还会新增 `pnpm preview`。
+`pnpm phase0` 直接调用 Vite（配置在根目录的 `vite.phase0.config.ts`）。`pnpm dev:web`、`dev:server`、`typecheck`、`test`、`test:contracts`、`test:e2e`、`start` 不经过这个目录。阶段 5 还会新增 `pnpm preview`。
 
 ### `launcher/`
 

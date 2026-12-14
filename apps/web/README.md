@@ -30,6 +30,8 @@
 | `ui/` | `HelpTip`（问号说明）、`help-text.ts`（说明文字集中处）、`Icon`、`BarPortal`、`dev-info.ts`（“显示开发信息”开关） |
 | `styles/tokens.css`、`workshop-tokens.css`、`style.css` | 设计令牌、旧变量名到令牌的别名、全局样式 |
 
+`src` 之外还有一个 `phase0/` 目录：纯网页版阶段 0 的技术验证页面，用 `corepack pnpm phase0` 单独启动，不进入正式构建。见 [phase0/README.md](phase0/README.md)。
+
 **没有被挂载的旧界面代码**（从 `main.tsx` 沿 import 走不到；不算测试和 harness）：
 
 - `levels/loop-controller.ts`：旧的第四关控制器，只有 `tests/integration/level04/frontend.test.ts` 导入。

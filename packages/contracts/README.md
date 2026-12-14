@@ -62,7 +62,7 @@
 
 ## 测试
 
-- 位置：`tests/`，7 个文件，覆盖校验器的接受和拒绝、JSON 保真、会话和工具循环的结构。
+- 位置：`tests/`，8 个文件，覆盖校验器的接受和拒绝、JSON 保真、会话和工具循环的结构。
 - 只跑这个包：`corepack pnpm exec vitest run packages/contracts`（或 `corepack pnpm test:contracts`）。
 - 2026-12-14 全部通过。
 
@@ -71,7 +71,7 @@
 依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)。
 
 - 本包现在没有用任何 Node API，也没有导入 `apps/server`。
-- 阶段 1 要在这里新增 `src/sha256.ts`（同步 SHA-256）。它不能引入新依赖，否则过不了上面的边界检查。
+- `src/sha256.ts`（同步 SHA-256，不依赖任何库）已在阶段 0 写好，和 `node:crypto`、WebCrypto 对照过，测试在 `tests/sha256.test.ts`。它还没有从 `src/index.ts` 导出，引擎里也还没有地方用它：阶段 1 要用它替换全部 `createHash`。
 - 阶段 1 要把两处定义搬进来：
   - `apps/server/src/canvas/protocol.ts` 的类型。现在 `apps/web/src/workspace/` 下的 `canvas-api.ts`、`canvas-session.ts`、`CanvasWorkbench.tsx` 直接从服务端导入它。
   - `apps/server/src/agent-sessions/authentication.ts` 里的存档校验结构（`ArchivedCallSchema`、`ArchivedGroupSchema`、`ArchivedReportSchema`、`ArchivedRequestSchema`）。现在 `packages/evaluation/src/session-submission.ts` 在运行时导入它们。
