@@ -12,7 +12,7 @@
 
 ## 已有真实产物的测量
 
-[第一篇教程的已保存读取结果](../work-products/v0.1-local-first-three/N04/python-public-result.json) 记录于 2026-09-09，调用记录标记为 `origin: real`。重新测量得到：
+第一篇教程的已保存读取结果 记录于 2026-09-09，调用记录标记为 `origin: real`。重新测量得到：
 
 | 项目 | 结果 |
 | --- | --- |

@@ -1,27 +1,86 @@
-# 能力库 v1.0.0
+# capabilities：能力组件的定义、校验和执行函数
 
-`src/index.ts` 导出 `createCapabilityRegistry()`、`StaticCapabilityRegistry`、`builtinRegistrations()` 与配置 validators。生产注册只有下表九项；测试模型/工具、fixture、未实施的 Skill 和上下文策略均不注册。浏览器读取序列化的 `listDefinitions()`；后端持有执行 registry，不把执行注册入口打进 UI。
+## 它做什么
 
-| 能力 | 配置 | 输入 → 输出 | 出口 |
-| --- | --- | --- | --- |
-| messages.build | mode: provided / compose；autoHistory: boolean | provided 使用 messages；compose 使用可选 system/history 与必需 currentInput → messages | next |
-| llm.call | bindingId、maxOutputTokens、tools、requiredCapabilities | messages → response、message、text | next |
-| tools.requests | 空对象 | response → requests；不完整响应不产生可执行请求 | next |
-| tools.execute | bindings: `{name,bindingId,parameters}[]`；maxRequests | requests → results | next |
-| messages.appendToolResults | 空对象 | messages、assistant、results → messages | next |
-| state.write | key、operation: set / delete | set 需要 value；delete 无需 value → value | next |
-| branch | predicate，且 predicate.input 固定为 value | value → value | true / false |
-| finish | 空对象 | 可选 value → result | done |
-| conversation.call | messages: messages.build 配置；model: llm.call 配置 | 消息组件具名输入 → response、message、text；展开为 messages → call | next |
+- 注册全部能力组件。每个组件有：定义（端口、出口、配置结构、给界面用的字段说明）、配置和端口的校验器、执行函数或展开模板、代码投影。
+- 提供唯一的内置注册表。[authoring](../authoring/README.md) 编译时查它，[runtime](../runtime/README.md) 执行时也查它。
+- 定义第 1–4 关画布上的 11 个教学组件和它们的端口，提供连线是否合法的检查。
+- 提供几个公用工具：`stableJson`（键排序后的规范 JSON）、`matchesSchema`（JSON Schema 子集校验）。
+- 组件执行函数只通过 runtime 给的句柄（`context.model`、`context.tools`、`context.session`）接触外部。自己不联网，不重试，不保存历史。
 
-配置不应用默认值、不进行强转。公开 `configSchema` / 端口 schema 从真实 Zod validator 投影到 contracts 支持的 JSON Schema 子集；正则约束在说明中保留，递归 JSON/schema 结构标明仍由版本化 validator 完整校验。`presentation.fields` 提供真实配置字段、中文标签、说明和控件类型，不包含 React。
+## 对外入口
 
-消息组件只操作本次输入，保留 role、messageId、顺序和工具关联。autoHistory 是明确的会话保存策略；`authoring.messageHistoryPolicies(solution)` 将其交给工作区。工作区按当前 generation、完整响应与 runId 去重保存历史，原语本身不写会话，不自动补历史或发起下一轮。provided 的消息列表原样复制；compose 依次放入显式 system（包括空字符串）、history 和新的 user。
+`src/index.ts` 导出：
 
-llm.call 恰好调用一次受控模型句柄，不捕获/重试句柄异常，不追加历史，不执行工具，不重新调用模型。response 保留 complete/incomplete、finishReason、usage 及 callId；text 在 content 为 null 时是空串，不制造答案。
+- `createCapabilityRegistry()`：内置注册表。`builtinRegistrations()`：全部注册项。`StaticCapabilityRegistry`：注册表的实现类，测试里用它建自定义注册表。
+- 配置校验器：`MessagesConfig`、`ModelConfig`、`ToolsConfig`、`StateConfig`、`BranchConfig`、`ConversationConfig`、`LoopToolsConfig`、`ToolLoopConfig`、`SessionControlConfig`、`CanvasModelConfig`、`CanvasSystemConfig`、`CanvasToolsConfig`。
+- `stableJson`、`matchesSchema`。
+- 画布：`TEACHING_COMPONENTS`、`teachingComponent(kind, version)`、`teachingComponentsForLevel(level)`、`canvasPort`、`canvasConnectionError`、`connectCanvasEdge`。
+- 画布数量规则：`TEACHING_SINGLETON_KINDS`、`teachingQuantity`、`teachingQuantityDiagnostics`。
 
-tools.execute 先对整批检查数量、唯一请求 ID、名称、完整 JSON 参数与本层 schema。任一不合法时，全批返回关联请求 ID 的 error results，零工具调用；有效请求才逐个调用受控工具句柄。固定工具 adapter 仍独立检查执行器 schema。异常、预算与取消继续向内核传播；能力不会吞掉错误继续执行。结果展示不等于回传，只有显式 append 节点才追加原 assistant 工具请求与按请求顺序排列的 tool 结果。
+别的包还直接导入 `src/schema`（`stableJson`、`javascriptLiteral`、`parseArguments`、配置校验器）和 `src/teaching`。其中 `javascriptLiteral`、`parseArguments` 没有从 `src/index.ts` 导出。
 
-state.write 只返回 `stateChanges`，实际提交属于内核。branch 只解释 contracts 的有限谓词。工具次数、模型次数、步骤、取消和总预算由同一内核控制；这里没有调度器或关卡 ID 分支。
+## 已注册的组件（共 28 项）
 
-所有实现和投影使用同一版本注册。`StaticCapabilityRegistry` 在构造时检查每个注册的 schema、端口 validators、投影和 primitive executor / composite expansion，并拒绝重复 ID+version。扩展包通过 contracts 的注册协议增加真实实现；不注册空执行器占位。
+| 版本 | 基础组件 | 复合组件 |
+| --- | --- | --- |
+| 1.0.0 | `messages.build`、`llm.call`、`tools.requests`、`tools.execute`、`messages.appendToolResults`、`state.write`、`branch`、`finish` | `conversation.call` |
+| 1.0.0（会话） | `session.load`、`session.save`、`session.takeSupplements`、`session.nextTask` | `session.control` |
+| 1.1.0（工具循环） | `tools.requests`、`tools.execute`、`messages.appendToolResults` | `tool.loop` |
+| 2.0.0（画布） | `input.current`、`input.history`、`system.prompt`、`messages.build`、`tools.define`、`llm.call`、`tools.execute`、`messages.appendToolResults`、`history.read`、`branch.tools` | — |
+
+- 同一个 id 的不同版本是不同的组件，行为不同，按节点的 `version` 取。
+- 画布上的"循环历史"（`history.loop`）和"实际输出"（`output`）不是注册组件，由 authoring 编译时翻译成 `state.write` + `history.read` 和 `finish`。
+
+## 主要文件
+
+| 文件 | 内容 |
+| --- | --- |
+| `src/registry.ts` | 组装全部注册项；`StaticCapabilityRegistry`；`conversation.call`、`tool.loop` 的展开模板 |
+| `src/primitives.ts` | 1.0.0 和 1.1.0 基础组件的执行函数 |
+| `src/schema.ts` | 配置校验器、`matchesSchema`、`stableJson`、`javascriptLiteral`、`parseArguments` |
+| `src/metadata.ts` | 把 Zod 校验器转成公开的 JSON Schema 子集；配置字段的中文标签和说明 |
+| `src/session.ts` | 四个 `session.*` 组件和 `session.control` |
+| `src/teaching.ts` | 教学组件清单和端口、连线检查、2.0.0 组件的注册 |
+| `src/teaching-quantity.ts` | "每张画布只能有一个"的组件清单和诊断 |
+
+## 依赖谁、被谁依赖
+
+- 依赖：`@agent-learning/contracts`、`zod`。
+- 被依赖：
+  - `packages/authoring`（`src` 和 `fixtures`）、`packages/runtime/src`（`runtime.ts`、`session.ts`）。
+  - `packages/evaluation/src/session-submission.ts`、`packages/levels/src`（`canvas-budget.ts`、`session-control.ts`）、`packages/levels/server/index.ts`。
+  - `apps/server/src`：`application.ts`、`canvas/service.ts`、`agent-sessions/authentication.ts`、`agent-sessions/coordinator.ts`。
+  - `apps/web/src`：30 个文件，分布在 `editor`、`workspace`、`levels`、`tutorials`。
+
+## 关键规则与上限
+
+- **注册表**（`registry.ts:74`）：构造时逐项校验，`id@version` 重复就抛错；构造之后不能增删。
+- **`stableJson` 是摘要的基础**：authoring 的方案身份和配置指纹、runtime 的会话摘要都对它的输出求哈希，很多相等比较也靠它。改它的排序或格式会改变所有这些摘要。
+- **配置不做默认值填充，也不做类型转换**：所有配置校验器都是严格对象，多一个字段就不通过。
+- **工具请求数**：`ToolsConfig.maxRequests` 为 1–16（`schema.ts:7`）；`LoopToolsConfig.maxRequests` 为 1–2（`schema.ts:14`）。这里的 2 是单独写的字面量，和 contracts 的 `TOOL_LOOP_BOUNDS` 各写各的；`registry.ts:61` 的帮助文字里也写着"每响应最多两个，整次最多处理四个"。
+- **1.0.0 的 `tools.execute`**：先整批检查数量、重复 id、工具名、参数；有一条不合法，整批都不执行，全部返回错误结果。
+- **1.1.0 和 2.0.0 的 `tools.execute`、`messages.appendToolResults`**：自己不执行，转交 `context.tools.executeBatch` / `appendResults`。句柄不存在时报 `TOOL_BATCH_HANDLE` / `TOOL_APPEND_HANDLE`。
+- **模型回复检查**（`primitives.ts:35`，1.1.0 的 `tools.requests` 和 2.0.0 的 `llm.call` 都会走）：被截断（`finishReason` 为 `length`）报 `MODEL_OUTPUT_LENGTH`，来源记为 `limit`；回复不完整报 `MODEL_RESPONSE_INCOMPLETE`；`finishReason` 只接受 `stop` 和 `tool_calls`。
+- **2.0.0 的 `llm.call`**：`messages` 和 `text` 必须恰好给一个；配置里的 `tools` 必须是空数组，工具从 `tools` 端口传入（`teaching.ts:46`、`:61`）。
+- **`llm.call`（1.0.0）**：只调用模型一次。不追加历史，不执行工具。
+- **`tool.loop`**（`schema.ts:15`）：内部节点的种类只能是 1.0.0 那 8 种基础组件，并且必须含 1.1.0 的 `tools.requests`、`tools.execute`、`messages.appendToolResults`。
+- **`session.control`**（`session.ts:8`）：内部必须含全部四个 `session.*` 组件；另外允许 6 种 2.0.0 画布组件。`session.*` 组件执行时没有 `context.session` 就报 `SESSION_PORT_REQUIRED`。
+- **教学组件的开放关卡**（`teaching.ts:12`）：到第 1 关 3 个，到第 2 关 6 个，到第 3 关 8 个，到第 4 关 11 个。`teachingComponentsForLevel` 的参数类型只有 1–4。
+- **画布连线**（`teaching.ts:32`）：必须从输出连到输入，两端类型相同；控制线只能连控制端口。`connectCanvasEdge` 保证一个输入只留一条来源、一个控制出口只留一条去向。
+- **只能有一个的组件**（`teaching-quantity.ts:5`）：`input.current`、`input.history`、`tools.define`、`output`。这是前四关的编辑规则，不是运行规则。
+
+## 测试
+
+- 位置：`tests/capabilities.test.ts`，8 个用例，覆盖 1.0.0 基础组件。只跑这个包：`corepack pnpm exec vitest run packages/capabilities`。2026-12-14 全部通过。
+- 工具循环、会话、画布组件的行为在 runtime 和 authoring 的测试里验证。
+
+## 纯网页版迁移要改的地方
+
+依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)。
+
+- 本包没有用 Node API，也没有导入 `apps/server`。阶段 1 这里不用改。
+- 后面几个阶段会碰到的写死之处：
+  - `LoopToolsConfig.maxRequests` 上限 2 和 `registry.ts:61` 的帮助文字：工具上限改成按关配置时要一起改。
+  - `TeachingComponent.minimumLevel` 和 `teachingComponentsForLevel` 只到第 4 关。
+  - 计划 9.8 节：第九关的权限设置接在 Tool Use（`tools.execute`）上，逐条判定在 runtime 的工具批次里做。

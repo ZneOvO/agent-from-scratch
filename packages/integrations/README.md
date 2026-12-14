@@ -1,59 +1,108 @@
-# 外部接入与可信证据
+# integrations：模型服务和网页读取的接入
 
-正式入口是 `packages/integrations/src/index.ts`。`createRealIntegrations(vault.transport)` 创建进程内 host；它没有网络替换参数、`origin` 参数、模型列表探测或环境变量读取。测试必须显式导入 `packages/integrations/testing/index.ts`，注入的请求始终记为 `test`。正式应用只使用 real factory，不能把 testing 入口注册进生产课程。
+描述的是 0.4.0 的代码：请求从本地 Node 后端发出。术语见 [CONTEXT.md](../../CONTEXT.md)，接入范围的决定见 [ADR 0002](../../docs/adr/0002-bounded-external-integrations.md)，选型调研见[模型服务候选核查](../../docs/research/level-01-model-providers.md)和[网页读取工具候选核查](../../docs/research/level-03-webpage-reading.md)。
 
-## G01 装配
+## 它做什么
 
-1. 从 `apps/server/credentials/index.ts` 创建一次 `createCredentialVault()`。API 路由只取得 `vault.service.bind/describe/authorize/revoke`，绝不返回 `vault.transport`；创建 session cookie 时调用 `protectSessionToken(sessionId, cookieToken)`。
-2. 启动时通过 service.authorize 取得后端 `CredentialAuthorization`，并将它的 generation 与浏览器提交的固定 generation 比较。检查通过后调用 `host.forRun(sessionId, authorizations)`；返回 `{model, tools, authorize}` 注入 N03。forRun 复制授权，不随凭据替换自动升级。
-3. RuntimeDependencies.redact 使用 `vault.transport.redactor(sessionId).redact` 的闭包；业务节点只获得 N03 受控调用句柄。transport 的 `resolve/acquire` 只给真实传输构造，`authorize` 路径只 validate，不取得 key。
-4. 会话结束先取消活动运行、撤销凭据；`vault.disposeSession(sessionId)` 会撤销所有活动 credential lease。随后 `host.evidence.disposeSession(sessionId)` 清理证据。旧调用的 redactor 保持旧代秘密过滤直到请求释放。
-5. EvidenceSource 使用 `host.evidence.forSession(sessionId)`。内容 API 使用 `host.evidence.getContent(sessionId, runId, contentId)` → `{ref,value}|undefined`；仓库同时检查 session/run，G01 仍必须先检查 cookie、运行归属与有效期。N03 展示大内容是另一个仓库，可按该方法未命中后查询 runtime.getContent。
+- 把一次模型调用变成一条 Chat Completions 流式请求，把返回的流拼成完整的 `ModelResponse`。
+- 提供唯一的工具 `read_webpage`：读取公开的静态网页，提取标题和正文。
+- 管住出站请求：只允许公网地址，限制跳转、体积和等待时间。
+- 给每次调用留下调用记录和内容摘要，供判分读取。
+- 在内容进入记录、事件和报错之前，把密钥抹掉。
+- 区分来源：正式入口产出的记录标 `real`，测试入口注入的传输永远标 `test`。
 
-仓库的写入口藏在 host 内部，没有客户端导入/上传方法。记录带 run/agent/activation/binding/call 身份与请求/结束时间，origin 来自构造器。`requestRef` 内容为 `{binding,request}`；`resultRef` 内容直接是 ModelResponse 或 ToolResult，工具成功时 `value` 是 WebpageResult。结果、事件、错误与引用内容均在进入仓库/回调前脱敏；返回 ContentRef 的摘要对应保存的脱敏 JSON。读取返回副本并校验完整 ContentRef，不给读者可变证据对象。
+## 对外入口
 
-如果调用上下文已经 abort、仓库此前没有该 callId 的 sent 记录，且迟到收尾状态为 rejected，这条记录只经既有 `recordCall` 回调进入旧运行的诊断/轨迹，不加入 `EvidenceSource.getCallRecords` 的权威调用集合。DNS 等待期间结束运行不会凭空增加实际调用；未取消的 rejected、已 sent 后的 incomplete/completed 均照常保存。请求与迟到结果的脱敏引用仍可用于旧运行轨迹，处置会话时一并清理。
+### `src/index.ts`
 
-`evidence.disposeSession(sessionId)` 是幂等且不可逆的关闭：先登记该ID已处置，再删除记录与内容。迟到adapter的put仍可得到经过原redactor处理的临时ContentRef供正常错误收尾，但不保存内容；迟到record直接丢弃且不调用recordCall回调，因此旧会话证据不能复活。旧reader或同sessionId的新reader也不能重新打开写入，G01始终使用新的不可猜测session ID。仓库只保留已处置ID的非敏感关闭标记至host生命周期结束，不保留已删除的正文、记录或凭据；其他session不受影响。
+- `createRealIntegrations(credentials, { beforeDispatch? })`：正式工厂，返回 `IntegrationHost`。不能注入网络、来源或模型替身。
+- `IntegrationHost`：`forRun(sessionId, authorizations)` 返回这次运行用的 `{ model, tools, authorize }`；`evidence` 提供 `forSession`、`getContent`、`disposeSession`。
+- `verifyRealSessionSources({ sessionId, model, tools, evidenceSource })`：核对这几个对象确实出自同一个正式工厂、同一个会话。只比对象身份，不发请求。
+- `trackIntegrationSessionSources(input, begin, end)`：给适配器包一层"调用开始 / 结束"的回调，不改变调用结果。
+- `describeChatBinding(binding)`：纯检查，说明这个连接已知支持哪些能力，不调用模型。
+- `serializeChatRequestBody(binding, request)`：生成请求体，适配器和容量测算共用。
+- 常量和类型：`DEEPSEEK_SAMPLE`、`READ_WEBPAGE_DECLARATION`、`READ_WEBPAGE_VERSION`、`IntegrationFault`、`TransportCredentials`、`EvidenceReader`、`BeforeDispatch` 及其相关类型。
 
-生产评测构造时，G01 必须把正式入口的 `verifyRealSessionSources` 函数注入 N05 的来源认证策略。签名为 `verifyRealSessionSources({sessionId, model, tools, evidenceSource}): boolean`，其中 model/tools 来自 `host.forRun(sessionId, fixedAuthorizations)`，evidenceSource 来自同一 host 的 `evidence.forSession(sessionId)`；传递原始对象，不用 spread 或自建包装替代。该函数通过模块私有 WeakMap 核对工厂身份、host/session、对象角色及原属性/方法/原型，不依据字符串 origin，也不执行适配方法或发探测请求。测试factory、内部通用createHost自称real、浅拷贝、代理、跨host/session及被改写的对象均拒绝。
+### `testing/index.ts`
 
-这证明本进程中的来源通道身份，不代表已经调用外部模型、凭据仍有效或会话授权成立。实际调用仍要通过固定generation和真实后端调用记录；G01保留会话/授权边界，N05在start/resume/acceptExistingAttempt各入口调用注入策略。源码模块重复加载后的对象不会跨另一份私有登记表认证，因此G01从同一正式入口取得factory和verifier。
+- `createTestIntegrations(credentials, { dns, dispatch })`：用注入的 DNS 和发送函数创建来源为 `test` 的 host。
+- 另外转出 `createPublicTransport`、`publicAddress`、`normalizePublicUrl` 和传输层类型（`WireRequest`、`WireResponse`、`Dispatcher`、`DnsResolver`、`Address`）。
 
-## 支持格式
+## 主要文件
 
-采用 Chat Completions POST。服务地址作为 base URL，追加 `/chat/completions`；若已经以该路径结尾则直接使用。保留用户指定的 host/base path/model，不替换协议或模型。消息支持 system/user/assistant/tool、字符串或 assistant null content、tool_calls/tool_call_id；内部 messageId 不发给服务。
+| 文件 | 内容 |
+| --- | --- |
+| `src/index.ts` | 正式工厂、来源身份核验 |
+| `src/host.ts` | `createHost(origin, credentials, transport)`：把模型适配器、网页适配器和证据仓库装到一起 |
+| `src/model.ts` | Chat Completions 适配器：请求体、SSE 解析、能力说明 |
+| `src/model-presets.ts` | `DEEPSEEK_SAMPLE`。不含 Node API，前端连接面板直接导入 |
+| `src/webpage.ts`、`src/blocks.ts` | `read_webpage` 适配器；正文提取（jsdom + Readability）；转成标题、段落、代码、列表四种文字块 |
+| `src/network.ts` | 出站传输：地址检查、固定 IP 连接、跳转、解压、体积上限 |
+| `src/network-address.ts`、`src/public-dns.ts` | 公网地址判定；代理 Fake-IP 时改用 HTTPS 公共 DNS |
+| `src/call.ts` | 一次调用的记录生命周期、超时信号 |
+| `src/evidence.ts` | 证据仓库：调用记录和内容，按会话隔离，只在内存里 |
+| `src/redaction.ts`、`src/errors.ts`、`src/schema.ts` | 脱敏；错误分类；工具参数的 JSON Schema 检查 |
+| `src/credential-access.ts` | `TransportCredentials` 接口，实现在 `apps/server/credentials` |
+| `scripts/check-public-webpage.ts` | 手动检查脚本：真的去读一次 Python 教程页，把结果写到 `docs/work-products/` 下。这个目录已删除，脚本按现状跑不通 |
 
-请求固定 stream=true、stream_options.include_usage=true、max_tokens。支持 temperature/topP 的标准字段；requiredCapabilities 包含 jsonOutput 时发送 response_format.json_object。一次调用仅一条 HTTP POST，无 SDK、无自动重试、不跟随模型跳转。describeBinding 是纯检查，永不付费探测。
+## 依赖谁、被谁依赖
 
-DeepSeek 样例固定 `https://api.deepseek.com` + `deepseek-flash`，显式发送 `thinking: {type: "disabled"}`。官方当前默认开启思考，故不省略此参数。样例的 streaming/toolCalls/jsonOutput 为官方文档已知能力；**known 不是本项目已完成真实模型调用的证明**，不填写 verifiedAt。未列入定向支持的兼容服务只声明通用 SSE 文本协议支持，toolCalls/jsonOutput 保持 unknown；未核实服务的思考参数和 enabled 思考模式给定位诊断。真实模型验证另见对应课程的调用证据，不由支持清单推断。
+- 依赖：`@agent-learning/contracts`、`zod`；第三方库 `undici`、`ipaddr.js`、`jsdom`、`@mozilla/readability`；Node 内置模块（见最后一节）。`src/` 不依赖其他 `packages/*`。
+- 被依赖：
+  - `apps/server`：`src/production.ts`、`application.ts`、`canvas/service.ts`、`real-call-budget.ts`；`credentials/index.ts` 实现 `TransportCredentials`，并用到 `createRedactor` 和错误工具。
+  - `apps/web/src/credentials/connection-controller.ts`：只导入 `model-presets`。
+  - `scripts/` 下的容量测算脚本：直接导入 `network`、`webpage`、`call`、`errors`。
+  - `testing/` 入口：`apps/web/src/workspace/component-details/harness/server.ts`、`scripts/tutorials`、`tests/`。evaluation、environments、levels 的测试也导入本包，包括 `tests/fixtures.ts`。
 
-2026-10-10 定向补充：支持 `https://api.commandcode.ai/provider/v1`（可带尾斜线或完整 `/chat/completions` 路径）+ 精确 `deepseek/deepseek-v4.1-flash`。其公开目录声明 Chat Completions 路由，Provider 文档采用 OpenAI 请求格式，官方发布 CLI 的精确型号能力表包含 `off`；该组合每次发送 `reasoning_effort: "off"`，包括工具结果续调，省略 options.thinking 也不会使用供应商默认思考。该支持策略不覆盖别的 host/path/model，也不接受 enabled。其他未核实兼容组合仍保持 unknown。请求已发送 off 不证明服务实际产生零思考 token；ModelResponse 仍只保留标准三项 token 用量，不扩展思考回放。来源、受控验证和真实验证限制见 [接入交接](../../docs/work-products/level-05-session-control/n02/commandcode/handoff.md)。
+## 关键规则与上限
 
-SSE 支持 UTF-8 跨网络帧、CR/LF/CRLF、多 data 行、注释/保活、工具 index 分片与多个工具请求。完整返回后才组装工具请求；参数字符串原样保留，解析及执行由能力/工具层负责。无 finish_reason 的 EOF 或 DONE 只能 incomplete；length 保留服务结束事实，不负责评分。用量未提供整体为 null，单项缺失也为 null。取消、超时、断流保留已接收的脱敏部分与 incomplete 调用证据；不回退预算或重发。
+### 模型服务（`src/model.ts`）
 
-## 网页与出站策略
+- 只支持 Chat Completions 的流式接口。服务地址后面自动补 `/chat/completions`，已经以它结尾就不补。
+- 请求固定带 `stream: true`、`stream_options.include_usage: true`、`max_tokens`。一次调用只发一条 POST，不重试，不跟随跳转。
+- **两个预设组合会明确关闭思考**（`nonThinkingParameters`）：
+  - `https://api.deepseek.com` + `deepseek-flash`（或旧名 `deepseek-v4-flash`）：发 `thinking: { type: 'disabled' }`。接口以 [DeepSeek 官方文档](https://api-docs.deepseek.com/zh-cn/)为准。
+  - `https://api.commandcode.ai/provider/v1` + `deepseek/deepseek-v4.1-flash`：发 `reasoning_effort: 'off'`。
+- **其他兼容服务**：流式文本标为已知，工具调用和 JSON 输出标为 `unknown`。请求里带了工具或要求 JSON 输出时，适配器在发出前就拒绝（`MODEL_CAPABILITY_UNKNOWN`）。也就是说，预设之外的服务现在只能做纯文本调用。`thinking: 'enabled'` 一律拒绝。
+- 密钥只发往绑定的 HTTPS 来源，地址里不能带查询参数。
+- 单次回复上限和消息总长超过这次运行的上限时，发出前就报 `MODEL_REQUEST_LIMIT`，不裁剪。
+- 流没有给出结束原因就断了，记为 `incomplete`，不补全。用量字段缺哪项，哪项就是 `null`。
+- 服务报错只映射成固定的几类（`providerFailure`）：401 密钥、402 或余额不足、型号不存在、403、404、429、5xx。不透传服务商的原始报错文字。
 
-固定工具 `read_webpage@1.0.0`，真实 schema 只接受 `{url:string}`。先校验学习者固定的声明 schema（contracts 有限 JSON Schema 子集），再校验执行器严格参数。工具命名/版本和独立 ToolAdapter 构造是以后接 MCP 的接口边界，本次没有 MCP 客户端、服务安装、OAuth 或脚本执行。
+### 网页读取（`src/webpage.ts`、`src/network.ts`）
 
-仅公网 HTTP:80 / HTTPS:443，拒绝 userinfo、其它端口、私网/环回/link-local/多播/保留/映射及过渡 IPv6 范围。使用 ipaddr.js 分类所有 DNS 地址，混合公网/私网解析全部拒绝；每跳重新检查。Undici 的实际 socket lookup 固定为选中的已验证地址，TLS 保持原 host/SNI/证书校验，并再次验证 socket.remoteAddress；不读取代理配置，不另外做未受控 DNS 查询。只有目标请求的 onBodySent/onRequestSent 标记 sent，DNS/连接拒绝不伪造已发送事实。HTTPS key 只发到绑定 origin，模型跳转直接拒绝。
+- 工具名 `read_webpage`，版本 `1.0.0`，参数只有 `{ url }`。先按学习者写的工具声明检查参数，再按固定参数检查。
+- 只允许不带用户名密码、不带端口号的 `http` / `https` 地址（也就是 80 和 443）。
+- 解析出的每个地址都必须是公网单播地址，公网和内网混在一起也整批拒绝；每次跳转重新检查。连接固定到检查过的那个 IP，连上后再核对对端地址。不读代理配置。
+- 系统 DNS 返回 `198.18.0.0/15`（代理 Fake-IP）时，改用 HTTPS 公共 DNS 重新解析：先 Cloudflare（`1.1.1.1`），不行再 Google（`8.8.8.8`）；每家最多等 4 秒，响应最多 64 KiB。公共 DNS 返回受限地址时直接拒绝，不换另一家再试。
+- 最多 5 次跳转；下载和解压后各 2 MiB；支持 `gzip`、`deflate`、`br`。超限就失败，不返回截断的正文。
+- 只读静态 HTML，不运行页面脚本。HTTP 错误、不是 HTML、没有正文、需要 JavaScript、没有标题、解析失败，各有明确的错误码。
 
-2026-10-25 增加默认 Fake-IP 兼容：系统 DNS 返回 `198.18.0.0/15` 时，仅将它作为重新解析的信号，不向该地址建立目标连接。若同批结果还有真正的私网/环回等受限地址，仍立即拒绝。服务通过固定公网 IP 连接 Cloudflare HTTPS DNS（`cloudflare-dns.com` / `1.1.1.1`），不可用时尝试 Google（`dns.google` / `8.8.8.8`）；查询 A 和 AAAA，检查问题名、记录类型、CNAME 归属、所有返回地址，再进入原有连接校验。普通公网解析不增加查询，字面量受限 IP 也不会走此兼容路径。测试注入的 DNS 不会隐式触发真实外网，须显式注入 publicDns 才测试回退。
+### 调用证据、摘要与超时（`src/call.ts`、`src/evidence.ts`）
 
-公共 DNS 仅收到域名和记录类型，不收到目标路径、API key、模型正文或网页查询参数；EDNS Client Subnet 设为 `0.0.0.0/0`。解析请求不计为模型/工具请求已发送，不带应用的 sent 回调；每家解析服务最多等待 4 秒、响应最多 64 KiB，继承原调用的取消/总超时，拒绝重定向。公共解析返回受限地址时不尝试另一家绕过；解析失败明确显示 `DNS_PUBLIC_LOOKUP_FAILED`。此功能不修改电脑的 DNS/代理设置，不保证在公共 DNS 被网络阻断时可用，也不提供内网网页读取能力。
+- 每次调用一条 `CallRecord`，状态四种：`rejected`（没发出去）、`sent`、`completed`、`incomplete`（发出后出错或中断）。只有传输层真的开始发送才算 `sent`。
+- 请求和结果先脱敏，再存进证据仓库，返回 `ContentRef`。**摘要是对脱敏后 `JSON.stringify` 结果的 UTF-8 字节求 SHA-256**，同时记字节数；在 `createCall` 里同步算好。判分按同样的算法复核，所以算法和输入一个字节都不能变。
+- 网页的 `contentDigest` 是 `JSON.stringify({ title, textContent, blocks })` 的 SHA-256。
+- 运行已经中止、请求又没发出去的迟到记录，不进入权威调用集合，只走诊断回调。
+- `evidence.disposeSession(sessionId)` 不可逆：删掉这个会话的记录和内容，之后迟到的写入一律丢弃。仓库没有导入或上传的入口。
+- 模型和工具各按这次运行的 `modelTimeoutMs`、`toolTimeoutMs` 计时，超时报 `EXTERNAL_TIMEOUT`。应用自己的 `AbortSignal` 带的结构化取消原因原样保留；不是本包抛出的其他异常统一归为 `NETWORK_INTERRUPTED`。
 
-协议依据：[Cloudflare JSON API](https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/make-api-requests/dns-json/)、[Cloudflare 固定地址](https://developers.cloudflare.com/1.1.1.1/ip-addresses/)、[Google JSON API](https://developers.google.com/speed/public-dns/docs/doh/json)。
+## 测试
 
-网页最多 5 次跳转，网络实体与解压后内容各 2 MiB，支持 identity/gzip/deflate/br，超限终止而不返回截断正文。遵循上下文公开超时，取消也能中止 DNS 等待。HTTP 错误、非 HTML、静态正文为空、JS shell、无标题和解析错误均明确返回错误；不渲染 JavaScript、不安装浏览器、不生成替代正文。
+- 位置：`packages/integrations/tests/`。只跑这个包：`corepack pnpm exec vitest run packages/integrations`。
+- 测试都用注入的 DNS 和发送函数，不发真实请求。`tests/fixtures.ts` 用 `apps/server/credentials` 的凭据库搭测试台。
+- **现在会失败**的两个文件，原因都是读取 `docs/work-products/` 下已不在仓库里的 JSON 夹具：`tests/context-sizing.test.ts`（读 `level-04-build-loop/n01/` 下保存的网页提取结果和容量数据）、`tests/level05-context-sizing.test.ts`（读 `level-05-session-control/n01/` 下的 `measurement.json` 等）。它们还导入了 `scripts/` 下的两个容量测算模块。处理办法见[实施计划](../../docs/plans/browser-only/implementation-plan.md)第 10 节。
 
-JSDOM 不启用 runScripts 或资源加载，Readability 只选择文章，输出仅文字块：heading/paragraph/code/list。保留代码换行及缩进，包括列表内嵌 pre；不向 UI 交付未经清理的 HTML。结果含规范化 requestedUrl、finalUrl、每跳目标、标题、正文、blocks、时间、内容摘要与 callId。URL 只规范化 scheme/host/default port/fragment，保留 path/query 任务含义。
+## 纯网页版迁移要改的地方
 
-## 错误与验证
+依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)第 2.2 节、第 3 节和阶段 1。
 
-401 定位密钥；402/明确 insufficient_balance 或 insufficient_quota 指向余额/额度；明确 model_not_found/invalid_model 定位型号；未知 404 同时提示核对 endpoint/model，不凭猜测断言型号；429 与 >=500 保留 providerStatus。不会公开供应商原始 message、请求头、异常 cause 或响应 body。未认识的状态/协议/网络失败只报告已知事实，不推断供应商宕机。
-
-响应体迭代器读取失败为 `BODY_INTERRUPTED/network`，包括 identity 与 gzip/deflate/br 传输途中断开；HTTP 正常结束但压缩字节损坏或不完整为 `BODY_DECODE_FAILED/protocol`。下载/解压大小超限保留 limit，已有受控 IntegrationFault 不改写。分类依据失败发生的阶段，不依据外部异常自带的 message/code/diagnostic。
-
-应用拥有的 AbortSignal 是结构化取消原因的可信通道：其 reason 可直接携带通过共享 `DiagnosticSchema` 的 Diagnostic，或以自有数据属性 `diagnostic` 包装，N04 不导入 RuntimeFault 类。运行时的 `CALL_TIMEOUT/network`、`DURATION_LIMIT/limit` 因此保持原分类；普通、无效或含 accessor 的原因退回 `CANCELLED/cancellation`。返回值、抛出错误及调用记录均使用当前凭据 redactor。来自网络的任意 diagnostic-bearing 异常不取得此信任。
-
-定向回归：`pnpm exec vitest run packages/integrations apps/server/credentials`。公开页检查：`pnpm exec tsx packages/integrations/scripts/check-public-webpage.ts`，只有一个免费 Python 网页工具调用，不发现或读取密钥。真实模型验证由用户明确提供测试 key/费用范围后在 G01/N09/R01 进行。
+- **现成的接缝**：模型适配器只依赖 `PublicTransport`（只有 `open(request)` 一个方法）和 `TransportCredentials`，由 `createHost` 装配。提供一个 fetch 版的 `PublicTransport`，再在浏览器里实现一个 `TransportCredentials`（现在的实现在 `apps/server/credentials`），就能接上。fetch 版要做到：模型请求禁止跳转、保留响应体字节上限、把网络错误和 CORS 错误映射成现有错误码。
+- **整体替换**：
+  - `src/network.ts`：`node:dns/promises`、`node:stream`、`node:stream/promises`、`node:zlib`、`undici`、`ipaddr.js`，以及多处 `Buffer`。`src/network-address.ts`（`ipaddr.js`）和 `src/public-dns.ts`（`Buffer.concat`）里的 DNS、IP 代码随之去掉。
+  - `src/webpage.ts`：`jsdom`、`@mozilla/readability`、`node:module` 的 `createRequire`、`Buffer.from`、`createHash` 两处。网页工具改为读取课程网页库的快照，再填上 `requestedUrl`、`callId`、`fetchedAt`；没有快照的网址返回可恢复的网页错误。jsdom 和 Readability 只留在构建快照的脚本里。
+- **逐处替换**：`src/evidence.ts` 的 `createHash`、`randomUUID`、`Buffer.from`（摘要改用 `contracts` 里自带的同步 SHA-256，输入逐字节不变）；`src/call.ts` 的 `randomUUID` 和 `timer.unref()`（改成先判断再调用）。
+- **`src/model.ts` 里一处不显眼的 Node 用法**：读错误响应体时写的是 `readBytes(...).toString('utf8')`，依赖 `network.ts` 返回 `Buffer`。
+- `verifyRealSessionSources` 属于防伪。计划保留的是"真实运行标 `real`、体验模式标 `test`"这条语义；体验模式的回放适配器按调用顺序返回录好的 `ModelResponse`。
+- 预设之外的服务能否使用，还取决于它是否开放跨域；连接面板只列验证过的服务商。
+- **测试**：`fixtures.ts`、`session-tracking.test.ts`、`source-auth.test.ts` 导入了 `apps/server/credentials`；`network.test.ts`、`fault-classification.test.ts` 用了 `node:zlib`，前者还用了 `node:net`。DNS、固定 IP 相关的用例随代码一起处理。

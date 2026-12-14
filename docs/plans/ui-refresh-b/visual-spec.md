@@ -2,7 +2,7 @@
 
 - 生效日期：2026-11-23（界面改版阶段 2–6 完成后）
 - 取代：`docs/plans/canvas-visual-interaction-overhaul/supporting/visual-spec.md` 中的暖色配色与布局约定。那份文档里关于真实产品状态的要求（不用假数据、不预置完整图等）继续有效。
-- 来源：2026-11-17 用户选定方案 B（"直接都用方案 B 吧，配色感觉也很好"）；实施记录见同目录 `implementation-plan.md` 第 10 节。
+- 来源：2026-11-17 用户选定方案 B（"直接都用方案 B 吧，配色感觉也很好"）；实施记录已删除，需要时看 git 历史（`git show b864570:docs/plans/ui-refresh-b/implementation-plan.md` 第 10 节）。
 
 本文只写现在产品里实际存在的规则。数值以 `apps/web/src/styles/tokens.css` 为准，两者不一致时改本文。
 

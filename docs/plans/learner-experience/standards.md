@@ -1,6 +1,6 @@
 # 学习体验专项：规范（阶段 0）
 
-2026-11-23。这份规范是后面每一步改动的依据。问题清单见 [problem-list.md](problem-list.md)。
+2026-11-23。这份规范是后面每一步改动的依据。当时的问题清单和两份附录已删除，需要时看 git 历史（`git show b864570:docs/plans/learner-experience/problem-list.md`）。
 
 ## 一、已定的七件事
 

@@ -1,47 +1,104 @@
 # 从零开始的 Agent 学习
 
-在 Windows 独立桌面窗口中亲手搭建 Agent：连接模型、组织消息、调用网页工具、显式搭建循环，再学习会话与运行控制。前四关使用自由组件画布，草稿、完整运行证据和成绩保存到稳定的新版用户数据目录。
+一门闯关课程，带学习者亲手搭出一个 Agent。面向有少量编程基础、没搭过 Agent 的人。
 
-当前为 **0.4.0 本地候选**，注册前五关，没有自动发布。0.4.0 是界面改版：全部界面换成中性灰白加靛蓝的配色与新布局，功能与课程规则没有变化；改版范围、每个阶段验证了什么和没有验证什么，见[改版方案与进度记录](docs/plans/ui-refresh-b/implementation-plan.md)，现行视觉规范见[视觉与交互规范](docs/plans/ui-refresh-b/visual-spec.md)。教学里的图解和 8 段录像都已按新界面重新制作。0.3.0 时前四关改版的实际验收状态见 [g01 门禁报告](docs/work-products/first-four-canvas-experience/g01/verification.md)和[候选说明](docs/release/first-four-canvas-experience.md)。第五关保留原五轮教学与五次四过规则。旧版报告不代表本候选已通过全部门禁。
+学习者不写代码：在画布上拖组件、连线、填配置，运行后看真实的模型请求和工具调用，再按公开规则判定是否通关。
 
-## 安装和启动
+| 关 | 学什么 | 状态 |
+| --- | --- | --- |
+| 1 连接模型 | 完成第一次模型调用 | 已实现 |
+| 2 组装消息 | 系统提示、对话历史、当前输入怎样组成一次请求 | 已实现 |
+| 3 调用工具 | 向模型说明工具，执行模型提出的工具请求 | 已实现 |
+| 4 搭建循环 | 把工具结果交回模型，继续调用，正确结束 | 已实现 |
+| 5 会话与运行控制 | 同一会话承接多次运行；停止、补充、排队 | 已实现 |
+| 6 上下文管理与压缩 | 放不下时用"摘要 + 近期消息"继续 | 已设计 |
+| 7 Skill 与项目资源 | 按需读取指导资源 | 已设计 |
+| 8 长期记忆 | 跨会话的、有来源的记忆 | 已设计 |
+| 9 编程工具与权限 | 让 Agent 改代码跑测试，用权限管住它 | 已设计 |
+| 10 子 Agent | 委托与并行 | 已设计 |
+| 11 综合挑战 | 组合前十关的能力 | 已设计 |
 
-Windows 正式入口是 **WinForms + WebView2 独立窗口**：将便携 ZIP 完整解压到本地磁盘，双击 `Agent学习.exe`。包内包含 Node 和运行所需依赖，无需安装 Node 或 pnpm；标准版使用系统 WebView2 Runtime（Windows 11 自带，Windows 10 通常随 Edge 已安装，缺失时窗口内提供官方下载入口），文件名带 `offline` 的离线版另含 WebView2 Fixed Runtime。宿主要求 Windows 10/11 x64 与 .NET Framework 4.8，实际实测系统见门禁报告。不要在 ZIP 内直接运行，不支持 UNC/网络盘。重复启动复用当前用户/profile 的实例，固定本地 origin 为 `http://127.0.0.1:3210`。详见 [桌面启动说明](docs/release/windows-launcher.md)。
+完整说明见[课程主线](docs/curriculum.md)。
 
-以下命令用于从源码开发、构建与运行：
+## 现状
 
-使用 **Node 24.19.0** 与 **pnpm 11.19.0**。首次安装需要联网下载锁文件指定的依赖；这不是完全离线的二进制安装包。支持在 Windows PowerShell 的中文和含空格路径中操作，先进入项目根目录：
+- **代码是 0.4.0**：浏览器界面 + 本地 Node 后端 + Windows 桌面外壳（WinForms + WebView2）。第 1–5 关可以学完。桌面版停在这个版本，不再更新。
+- **下一步是改成纯网页版**：只依赖浏览器，删除后端和桌面外壳，做完第 6–11 关，并提供不需要 API key 的体验模式。计划已批准，**还没有开始写代码**，在 `browser-only` 分支上进行。
+
+## 接手开发，从这里开始
+
+按顺序读：
+
+1. [纯网页版实施计划](docs/plans/browser-only/implementation-plan.md)：目标、现状调研、目标架构、14 个阶段、已确认的决定。**第 10 节最后一条进度记录是交接说明**，写了环境、测试基线和读代码时发现的出入。
+2. [待决定的事项](docs/plans/browser-only/open-questions.md)：两件需要项目负责人拿主意的事。不要自己替他决定，按里面的"决定之前怎么办"做。
+3. [文档索引](docs/README.md)：其余文档在哪、哪份管什么。
+4. 要动哪个模块，先读那个目录下的 README，里面有"纯网页版迁移要改的地方"。
+
+几条约定：
+
+- 下一步是**阶段 0（技术验证）**。按计划的阶段顺序做，每个阶段结束时在实施计划第 10 节追加一条进度记录：做了什么、验证了什么、没验证什么。
+- 第 6–11 关每关写代码之前，先写一页关卡细案交给项目负责人确认。
+- 文档冲突时以日期新的为准；现在最新的是 `docs/plans/browser-only/` 下的文档。代码和文档不一致时以代码为准，并顺手改掉文档。
+- 学习者看到的文字，按[学习体验规范](docs/plans/learner-experience/standards.md)的术语表；界面按[视觉与交互规范](docs/plans/ui-refresh-b/visual-spec.md)；开发用语按 [CONTEXT.md](CONTEXT.md)。
+- 文档用中文，短句，写大白话；只写核实过的事实。过时的文档直接删，git 历史就是归档。
+- 不要把真实的 API key 写进代码、测试、日志或文档。需要真实模型的验证由项目负责人自己在页面上操作。
+- 新增依赖要先说明名称、来源和大小，得到同意后再装。
+
+## 运行
+
+需要 **Node 24.19.0**。pnpm 锁定为 11.19.0，用 Node 自带的 corepack 取得，不用另外安装。
 
 ```powershell
-Set-Location -LiteralPath 'C:\你的目录\Agent 学习'
-pnpm install --frozen-lockfile
-pnpm check
-pnpm start
+corepack pnpm install --frozen-lockfile
 ```
 
-`pnpm check` 依次执行 lint、类型检查、确定性测试和构建，不产生付费模型或真实课程网页请求。构建输出在 `dist/web` 与 `dist/server`；`pnpm package:windows` 生成 `release` 下的标准便携包，`pnpm package:windows:offline` 生成内置 Fixed Runtime 的离线包。浏览器 3000/5173 仅用于开发调试，前四关可信工作区依赖桌面 bootstrap，普通浏览器不能自行取得桌面身份。`pnpm test:e2e` 运行第五关的端到端测试（`tests/integration/level05/e2e`，使用本机 Edge，模型与工具请求由本地测试替身应答）；`tests/integration/` 下其余目录是历次交付留下的验收脚本，现状见[该目录的说明](tests/integration/README.md)。
+```powershell
+corepack pnpm dev
+```
 
-仅在**源码调试模式**中，在启动终端按 **Ctrl+C** 停止；Windows 若提示 `Terminate batch job (Y/N)?`，输入 `Y` 结束命令。先停止活动运行、等待终态再关服务；停止不会撤销既有成绩。浏览器调试会话重启后需要重新绑定，活动请求不能崩溃续跑。正式桌面主动记住的连接会通过 DPAPI 零探测恢复。当前前四关的同次评测不执行远端请求，没有付费评测任务需要取消。旧版调试故障说明见 [本地运行与恢复](docs/release/0.1.0/local-running.md)。
+`dev` 同时启动前端（`http://127.0.0.1:5173`）和后端（3000 端口），按 Ctrl+C 停止。
 
-开发模式使用 `pnpm dev`，页面为 `http://127.0.0.1:5173`，API 代理到 3000。Ctrl+C 关闭开发子服务。单独命令为 `pnpm dev:web` 和 `pnpm dev:server`；同时启动开发与生产前先避免端口占用。
+在普通浏览器里直接打开开发页面，**课程进不去**：界面启动时要先向后端取工作区身份，而这个身份只有桌面窗口启动时才会传入。要在浏览器里预览，用测试服务：
 
-## 学习和凭据
+```powershell
+node node_modules/tsx/dist/cli.mjs tests/integration/level05/e2e/server.ts
+```
 
-第一关从空画布开始，后续关卡首次复制上一关最后完整通过的图，然后独立保存。默认官方 API ID 为 `deepseek-flash`，保留 `deepseek-v4-flash` 别名与精确 CommandCode 规则；第三方密钥不能发送到官方地址。绑定与恢复不探测模型，只有主动运行才验证远端服务。应用 token 数不是人民币账单或供应商费用硬封顶。
+它在 `http://127.0.0.1:30905` 提供一个前四关已通关、第五关已开放的环境。模型和网页由本地测试替身应答，不花钱。这个限制会随纯网页版一起消失。
 
-前四关教学可执行轮数为 **1/4/1/3**，随后分别完成 **2/3/2/2** 个公开固定任务，共九题。工具用途/schema 确认是编辑步骤，不额外付费运行。“运行”执行当前图和输入，可先阅读真实输出及节点 I/O；“评测本次结果”只读取该次完整可信证据，零新增外部调用。同关各题共用图、模型、提示、工具配置和上限；语义修改形成新方法成绩，布局/线形调整不影响成绩。达到 N/N 才通关并保存最后通过版，同方法失败可只重试失败题。
+## 检查
 
-“记住连接”默认关闭，主动勾选才使用 Windows DPAPI CurrentUser 加密保存；普通草稿、日志和包中不保存明文密钥。恢复绑定零探测。显式导出连接 JSON 含明文密钥，应自行妥善保管，不加入 Git；更换供应商/endpoint 会清除旧绑定。
+```powershell
+corepack pnpm check
+```
 
-新版数据位于 `%LOCALAPPDATA%\AgentLearningDesktop`，与解压目录分离：`profile-v2` 保存草稿，`data-v2` 保存可信证据/成绩，`connections` 保存主动记住的加密连接。更换包目录保留新版数据，不迁移/删除旧版个人记录。关窗先保存并等待服务写入；有活动运行时可继续运行或停止并退出。完整已保存但未评测的 Run 可在重启后零调用评测，崩溃中断请求不会自动重发。不要删除用户数据目录；本版没有跨设备同步或活动请求崩溃续跑。
+依次执行 lint、类型检查、单元测试和构建，不会产生付费的模型请求。
 
-## 开发与交付资料
+**已知基线（2026-12-14）**：lint、类型检查、构建通过。单元测试 1195 个用例里 1172 个通过、15 个失败、8 个跳过，另有 1 个测试文件加载失败。失败不是代码逻辑问题：14 个用例和那个文件要读不在仓库里的夹具文件，1 个用例是 Windows 上的权限问题。清单和处理办法见[待决定的事项](docs/plans/browser-only/open-questions.md)第 1 条。在那之前，验证标准是"除这些以外没有新的失败"。
 
-- [蓝白组件图 UI 本地交付与八态实图](docs/work-products/blue-white-progressive-ui/g01/delivery.md)
-- [0.2.0 发布草案](docs/release/0.2.0/release-notes.md)
-- [历史发布说明与范围](docs/release/0.1.0/release-notes.md)
-- [版本、构建与证据索引](docs/work-products/v0.1-local-first-three/R01/verification.md)
-- [模块接入说明](docs/development/module-integration.md)
-- [计划包](docs/plans/v0.1-local-first-three/plan-manifest.yaml)
+端到端测试只有第五关的一套在维护：`corepack pnpm test:e2e`，默认用本机的 Edge。其他测试和脚本的现状见 [tests/README.md](tests/README.md) 和 [scripts/README.md](scripts/README.md)。
 
-`pnpm test` 是确定性测试，不消耗真实模型费用。各阶段的浏览器验证资产在 `tests/integration/`；R01 实际发布浏览器脚本需显式凭据与费用授权，绝不由 `pnpm check` 自动执行。测试夹具不进入生产注册或浏览器构建；隔离第五关接收夹具不进入生产课程；当前注册前五关；第六至十一关尚未开放，完整目标见 [十一关课程](docs/curriculum.md)与[整体规划](docs/roadmap.md)。
+## 目录
+
+| 位置 | 内容 |
+| --- | --- |
+| [`apps/web`](apps/web/README.md) | 界面：画布工作台、第五关的内核编辑与会话页、教学页 |
+| [`apps/server`](apps/server/README.md) | 本地后端：路由、画布服务、会话调度、凭据。纯网页版里会被删除 |
+| [`packages/contracts`](packages/contracts/README.md) | 共享的类型和数据校验 |
+| [`packages/levels`](packages/levels/README.md) | 课程与各关的定义 |
+| [`packages/capabilities`](packages/capabilities/README.md) | 能力组件：消息组装、模型调用、工具执行等 |
+| [`packages/authoring`](packages/authoring/README.md) | 把学习者的方案校验并编译成可执行的描述 |
+| [`packages/runtime`](packages/runtime/README.md) | 运行引擎：调度、状态、上限、停止、运行记录 |
+| [`packages/environments`](packages/environments/README.md) | 任务环境与单次运行 |
+| [`packages/evaluation`](packages/evaluation/README.md) | 判分 |
+| [`packages/integrations`](packages/integrations/README.md) | 模型服务和网页读取的接入 |
+| [`scripts`](scripts/README.md) | 构建、打包、教学素材生成，以及历史验收脚本 |
+| [`tests`](tests/README.md) | 跨模块的测试和验收脚本 |
+| [`docs`](docs/README.md) | 文档 |
+
+## 数据与密钥（0.4.0）
+
+- API key 不写进草稿、运行记录和日志。
+- "记住连接"默认关闭；勾选后用 Windows DPAPI 加密保存在本机。
+- 显式导出的连接文件含明文密钥，自己保管好，不要提交到 Git。
+- 桌面版的学习数据在 `%LOCALAPPDATA%\AgentLearningDesktop`。纯网页版不迁移这些数据。
