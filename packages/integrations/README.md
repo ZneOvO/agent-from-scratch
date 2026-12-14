@@ -91,7 +91,7 @@
 
 - 位置：`packages/integrations/tests/`。只跑这个包：`corepack pnpm exec vitest run packages/integrations`。
 - 测试都用注入的 DNS 和发送函数，不发真实请求。`tests/fixtures.ts` 用 `apps/server/credentials` 的凭据库搭测试台。
-- **现在会失败**的两个文件，原因都是读取 `docs/work-products/` 下已不在仓库里的 JSON 夹具：`tests/context-sizing.test.ts`（读 `level-04-build-loop/n01/` 下保存的网页提取结果和容量数据）、`tests/level05-context-sizing.test.ts`（读 `level-05-session-control/n01/` 下的 `measurement.json` 等）。它们还导入了 `scripts/` 下的两个容量测算模块。处理办法见[实施计划](../../docs/plans/browser-only/implementation-plan.md)第 10 节。
+- 全部通过。原来有两处读 `docs/work-products/` 下没进仓库的夹具：`tests/context-sizing.test.ts` 里重放真实网页提取结果的一个用例，和 `tests/level05-context-sizing.test.ts` 整个文件。2026-12-14 都已删除（见[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.9 节）。`tests/context-sizing.test.ts` 剩下的用例仍导入 `scripts/level04-context-sizing.ts`。
 
 ## 纯网页版迁移要改的地方
 

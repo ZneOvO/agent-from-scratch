@@ -51,7 +51,7 @@
 
 - `progress.test.ts`：进度规则和保存。
 - `apps/web/tests/tutorial-gate.test.tsx`、`tutorial-reopen.test.tsx`、`tutorial-host-visibility.test.tsx`：门槛、重新打开、窗口可见性。
-- `catalog/catalog.test.ts`：正式内容的检查，现在无法加载，见 [catalog/README.md](catalog/README.md)。
+- `catalog/catalog.test.ts`：正式内容的检查，见 [catalog/README.md](catalog/README.md)。
 - 运行：`corepack pnpm exec vitest run apps/web/src/tutorials apps/web/tests/tutorial`。
 
 ## 相关文档

@@ -1,6 +1,5 @@
-import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { CompletionSnapshotSchema, VERSIONS } from '@agent-learning/contracts';
+import { VERSIONS } from '@agent-learning/contracts';
 import { compile, configurationFingerprint, inheritSessionCapability } from '../../authoring/src';
 import { createCapabilityRegistry } from '../../capabilities/src';
 import { createCourseRegistration, validatePackage } from '../server';
@@ -8,6 +7,7 @@ import { createLevelCatalog, publishedPackages } from '../src';
 import { advanceSessionSolution, importBuildLoopToSession, importSessionToContext, sessionArtifactFormat, sessionControlLevel, sessionControlRewardTemplate, sessionControlRules, sessionFixedInput, sessionRoundInput, sessionRoundReference, sessionRoundScope, SESSION_ROUNDS, sessionControlTeaching } from '../src/session-control';
 import { compareSessionArtifacts, parseSessionArtifact, sessionArtifactView, SESSION_PUBLIC_QUESTIONS } from '../src/session-artifact';
 import { artifact } from '../../../tests/fixtures/level05/session-artifact';
+import { buildLoopCompletion } from '../../../tests/fixtures/level04/completion';
 import { fixtureIncompleteEvaluation } from '../../contracts/fixtures';
 
 describe('session-control public artifact', () => {
@@ -35,8 +35,7 @@ describe('session-control public artifact', () => {
   });
 });
 it('publishes five levels and compiles each learned reference while keeping each new round half built', async () => {
-  const proof = JSON.parse(await readFile('docs/work-products/level-04-build-loop/g01/real/completion-proof.json', 'utf8'));
-  const completion = CompletionSnapshotSchema.parse(proof.completion), initial = importBuildLoopToSession(completion);
+  const completion = buildLoopCompletion(), initial = importBuildLoopToSession(completion);
   expect(initial.bindings).toEqual(completion.evaluationSnapshot.bindings);
   for (const node of completion.evaluationSnapshot.solution.agents[0]!.flow.nodes) { const actual = initial.agents[0]!.flow.nodes.find(item => item.id === node.id)!; expect(actual.inputs).toEqual(node.inputs); expect(actual.kind).toBe(node.kind); }
   const registry = createCapabilityRegistry(); let learned = initial;
@@ -105,8 +104,7 @@ it.each(['arithmetic', 'conditionals'] as const)('projects both %s kinds without
 });
 
 it.each([2, 3, 4, 5] as const)('completes round %s help from the actual half-built graph without changing the learner graph or earned configuration', async round => {
-  const proof = JSON.parse(await readFile('docs/work-products/level-04-build-loop/g01/real/completion-proof.json', 'utf8'));
-  let learned = importBuildLoopToSession(CompletionSnapshotSchema.parse(proof.completion));
+  let learned = importBuildLoopToSession(buildLoopCompletion());
   // Distinct actual state keys and model configuration must survive; no template replacement.
   for (const node of learned.agents[0]!.flow.nodes) {
     if (node.kind === 'state.write' && typeof node.config.key === 'string') node.config.key = `earned.${node.config.key}`;

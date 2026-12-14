@@ -8,7 +8,7 @@ import { createTestIntegrations } from '../../../packages/integrations/testing';
 import type { Dispatcher, WireResponse } from '../../../packages/integrations/testing';
 import { createTestEvaluationService } from '../../../packages/evaluation/testing';
 import { createCourseRegistration, createConnectModelPackage, createComposeMessagesPackage, createCallToolsPackage, createBuildLoopPackage } from '../../../packages/levels/server';
-import { BUILD_LOOP_URLS, buildLoopSkeleton } from '../../../packages/levels/src';
+import { BUILD_LOOP_URLS } from '../../../packages/levels/src';
 import type { BuildLoopRound } from '../../../packages/levels/src';
 
 export const LEVEL04_FAKE_KEY = 'level04-only-deterministic-fixture-493827';
@@ -16,26 +16,8 @@ export function correctCards(reverse = false) {
   const cards = [ { topic: 'arithmetic', title: 'untrusted displayed title', sourceUrl: BUILD_LOOP_URLS.arithmetic, notes: '整数运算。', answers: { floorDivision: 5, remainder: 2 } }, { topic: 'conditionals', title: '', sourceUrl: BUILD_LOOP_URLS.conditionals, notes: '条件分支。', answers: { multipleElif: true, elseOptional: true } } ];
   return { cards: reverse ? cards.reverse() : cards };
 }
-/** An explicit learner solution builder; production helpers never secretly connect these slots. */
-export function solvedBuildLoop(round: BuildLoopRound, previous?: SolutionSpec): SolutionSpec {
-  const solution = buildLoopSkeleton(round);
-  if (previous) solution.bindings = structuredClone(previous.bindings);
-  const model = solution.bindings[0]!;
-  if (model.kind === 'model') { model.endpoint = 'https://api.deepseek.com'; model.model = 'deepseek-flash'; model.options = { thinking: 'disabled' }; }
-  const flow = solution.agents[0]!.flow;
-  const append = flow.nodes.find(node => node.id === 'append')!;
-  if (round < 3) append.inputs = { messages: { kind: 'output', nodeId: 'messages', port: 'messages' }, response: { kind: 'output', nodeId: 'call', port: 'response' }, results: { kind: 'output', nodeId: 'execute', port: 'results' } };
-  if (round === 2) flow.nodes.find(node => node.id === 'continue')!.inputs.messages = { kind: 'output', nodeId: 'messages.resume', port: 'messages' };
-  if (round === 3) {
-    const branch = flow.nodes.find(node => node.id === 'has-requests')!;
-    branch.config.predicate = { kind: 'hasToolRequests', input: 'value' };
-    branch.inputs.value = { kind: 'output', nodeId: 'requests', port: 'requests' };
-    flow.nodes.find(node => node.id === 'save-history')!.inputs.value = { kind: 'output', nodeId: 'append', port: 'messages' };
-    flow.nodes.find(node => node.id === 'continue')!.inputs.messages = { kind: 'state', key: 'loop.messages' };
-    flow.edges.push({ from: 'requests', exit: 'next', to: 'has-requests' }, { from: 'has-requests', exit: 'true', to: 'execute' }, { from: 'has-requests', exit: 'false', to: 'finish' }, { from: 'append', exit: 'next', to: 'save-history' }, { from: 'save-history', exit: 'next', to: 'continue' });
-  }
-  return solution;
-}
+import { solvedBuildLoop } from './solved';
+export { solvedBuildLoop };
 export type ScriptStep = { urls?: string[]; text?: string; finish?: string; ids?: string[] };
 function sse(step: ScriptStep, index: number): WireResponse {
   const tool_calls = step.urls?.map((url, i) => ({ index: i, id: step.ids?.[i] ?? `request-${index}-${i}`, type: 'function', function: { name: 'read_webpage', arguments: JSON.stringify({ url }) } }));

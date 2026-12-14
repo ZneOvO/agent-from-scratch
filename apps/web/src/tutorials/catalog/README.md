@@ -8,7 +8,7 @@
 | --- | --- |
 | `tutorials.json` | 教学内容。**由脚本生成，不要手改** |
 | `index.ts` | 用 `levelTutorialSchema` 校验 `tutorials.json`，导出 `productionTutorials`、`tutorialRegistry`、`getLevelTutorial(levelId)` |
-| `catalog.test.ts` | 内容检查，现在无法加载，见最后一节 |
+| `catalog.test.ts` | 内容检查，见最后一节 |
 | `harness.tsx` | 用正式内容单独打开播放器，入口是 `apps/web/tutorial-content.html`（参数 `level`、`page`） |
 | `reading-harness.tsx`、`reading.html` | 单独验证必读门槛和进度保存 |
 | `.gitattributes` | `* -text`：不做换行转换。`media-manifest.json` 里记了 `tutorials.json` 的 SHA-256 |
@@ -53,8 +53,13 @@
 - 都在 `apps/web/public/tutorials/` 下，页面里用 `/tutorials/...` 引用。现在 190 个文件：`diagrams/v4/` 174 个（170 个 SVG、4 个 PNG），`video/v6/` 16 个（8 段 WebM 录像和 8 张封面 PNG）。
 - 目录名里的 `v4`、`v6` 是版本。界面变了要重做素材时换一个新的版本目录，避免用到缓存里的旧文件。
 
-## catalog.test.ts 现在无法加载
+## catalog.test.ts 检查什么
 
-- 它在文件顶部读取 `docs/work-products/canvas-teaching-content-refinement/n04/page-media-map.json`。这个文件已经不在仓库里，所以整个测试文件加载失败，三个用例都不运行。
-- 三个用例检查：关卡顺序、每关页数、主题 id 和禁用的旧说法；图解里画的端口都是组件真实存在的端口（只有这一条要用 `page-media-map.json`）；引用的每个媒体文件都存在，SVG 里没有脚本、动画标签和外部链接。
-- 修法：重新运行 `generate-diagrams.mjs` 得到 `page-media-map.json`，放到固定的测试夹具位置，再改测试里的路径。背景见[实施计划](../../../../../docs/plans/browser-only/implementation-plan.md)第 10 节的基线记录。
+四个用例：
+
+- 关卡顺序、每关页数、主题 id 和禁用的旧说法；
+- `tutorials.json` 的页面顺序、标题和正文与内容源一致；
+- 图解里画的端口都是组件真实存在的端口；
+- 引用的每个媒体文件都存在，SVG 里没有脚本、动画标签和外部链接。
+
+"每页画了哪个组件、哪些端口"直接取自内容源 `scripts/tutorials/content-data.mjs`。原来读的是生成图解时顺带写出的 `page-media-map.json`，那份文件不在仓库里，2026-12-14 决定不取回，见[实施计划](../../../../../docs/plans/browser-only/implementation-plan.md) 9.9 节。所以 `scripts/tutorials/` 下的两个内容源文件现在被测试导入，改名或挪位置前先看这个测试。
