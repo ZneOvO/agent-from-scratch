@@ -75,7 +75,7 @@ realButton.onclick = async () => {
 const how = '点开始后，请立刻切到别的标签页（或把浏览器最小化），等这个标签页的标题变成"完成"再回来。';
 const local = card('check4a', '检查 4a：后台标签页里流式读取不中断（不用 key）', `读本机开发服务器提供的一条慢速流，约 40 秒。${how}`);
 const localButton = element('button', '开始检查 4a'); local.controls.append(localButton);
-const background = card('check4b', '检查 4b：后台标签页里真实模型的流式输出不中断', `需要 key。让模型从 1 数到 400，走完整的引擎。${how}`);
+const background = card('check4b', '检查 4b：后台标签页里真实模型的流式输出不中断', `需要 key。让模型从 1 数到 2000（约 10 秒），走完整的引擎。${how}`);
 const backgroundButton = element('button', '开始检查 4b'); background.controls.append(backgroundButton);
 const title = document.title;
 async function runBackground(target: ReturnType<typeof card>, button: HTMLButtonElement, run: () => ReturnType<typeof checkBackgroundLocal>, key = '') {

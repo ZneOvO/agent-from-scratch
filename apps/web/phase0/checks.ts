@@ -181,12 +181,14 @@ export async function checkBackgroundLocal(url: string, isHidden: Visibility, si
   const stream = summarizeChunks(timings, status);
   return { ...judgeBackground(stream, completed), completed, stream, run: null, outputCharacters: null };
 }
-export const LONG_REPLY_PROMPT = '请从 1 数到 400，每行只写一个数字，不要写任何别的内容，也不要省略。';
+// 回复要长到能在后台待够 5 秒。2026-12-14 实测：数到 400 只用了 1.7 秒（799 个 token、230 KB），所以改成数到 2000，实测约 9 秒（5000 个 token、1.44 MB）。
+// 也不能再长很多：单次回复上限是 8192 个 token，大约数到 3000 就到顶。
+export const LONG_REPLY_PROMPT = '请从 1 数到 2000，每行只写一个数字，不要写任何别的内容，也不要省略。';
 /** 4b：真实模型。走完整引擎，让模型输出一段长回复。 */
 export async function checkBackgroundReal(secret: string, target: ModelTarget, isHidden: Visibility): Promise<BackgroundResult> {
   const timings: ChunkTiming[] = []; let status: number | null = null;
   const transport = recordChunks(createFetchTransport(), isHidden, (timing, code) => { timings.push(timing); status = code; });
-  const run = await runCanvas({ levelId: 'connect-model', graph: levelOneGraph(target), input: canvasFixedInput(LONG_REPLY_PROMPT), caseId: null, origin: 'real', transport, webpages, secret });
+  const run = await runCanvas({ levelId: 'connect-model', graph: levelOneGraph(target, 8192), input: canvasFixedInput(LONG_REPLY_PROMPT), caseId: null, origin: 'real', transport, webpages, secret });
   const stream = summarizeChunks(timings, status), completed = run.report?.status === 'completed';
   const output = run.report?.outputs.result;
   return { ...judgeBackground(stream, completed), completed, stream, run, outputCharacters: typeof output === 'string' ? output.length : null };

@@ -11,6 +11,8 @@ export const toolBinding: ToolBinding = { bindingId: 'webpage', kind: 'tool', to
 export const toolInvocation = (url = 'https://example.com/article'): ToolInvocation => ({ bindingId: 'webpage', request: { id: 'tool-1', type: 'function', function: { name: 'read_webpage', arguments: JSON.stringify({ url }) } } });
 export function sse(...events: unknown[]): string { return events.map(event => `data: ${typeof event === 'string' ? event : JSON.stringify(event)}\r\n\r\n`).join(''); }
 export const textChunk = (content: string, finish: string | null = null) => ({ choices: [{ index: 0, delta: { content }, finish_reason: finish }] });
+/** 一条和 DeepSeek 实际返回差不多大的分片：一个 token 约 287 字节，绝大部分是固定的外壳，不是正文。 */
+export const vendorChunk = (content: string, finish: string | null = null) => ({ id: '5b1f1c0e-7a35-4c0b-9d4e-6f0f3e7a9b21', object: 'chat.completion.chunk', created: 1_797_265_311, model: 'deepseek-flash', system_fingerprint: 'fp_0000000000_prod0820_fp8_kvcache', ...textChunk(content, finish), usage: null });
 export function wire(value: string | Uint8Array, options: { status?: number; headers?: WireResponse['headers']; chunkSize?: number } = {}): WireResponse {
   const bytes = typeof value === 'string' ? Buffer.from(value) : value;
   return { status: options.status ?? 200, headers: { 'content-type': 'text/event-stream', ...options.headers }, body: { async *[Symbol.asyncIterator]() { for (let at = 0; at < bytes.length; at += options.chunkSize ?? bytes.length) yield bytes.slice(at, at + (options.chunkSize ?? bytes.length)); } }, close: vi.fn(async () => {}) };
