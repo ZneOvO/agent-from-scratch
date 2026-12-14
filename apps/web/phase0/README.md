@@ -51,7 +51,7 @@ corepack pnpm phase0:verify
 | `index.html`、`main.ts` | 页面和按钮 |
 | `checks.ts` | 四项检查本身。不碰 DOM，页面和自检脚本共用 |
 | `engine.ts` | 把一张画布走完"编译 → 运行 → 取证据 → 判分"。照 `apps/server/src/canvas/service.ts` 写，去掉了存储和会话 |
-| `public/webpage-library/` | 这个页面自己的网页快照。**是占位内容**，不是真实网页。正式快照放 `apps/web/public/webpage-library/`，还没有生成 |
+| `public/webpage-library/` | 这个页面自己的网页快照。**是占位内容**，不是真实网页。正式快照在 `apps/web/public/webpage-library/` |
 | `../../../vite.phase0.config.ts` | 这个页面的构建配置：只多了检查 4a 用的本机慢速流 |
 | `../../../scripts/phase0-snapshots.ts` | 生成占位快照 |
 | `../../../scripts/phase0-verify.ts` | 上面说的自检 |

@@ -72,6 +72,12 @@ async function* serverEvents(response: PublicResponse): AsyncGenerator<string> {
   // An unterminated event is not a delivered SSE event.
 }
 
+/**
+ * 一次模型回复最多接收多少字节，数的是整条流，不只是正文。DeepSeek 每个 token 的分片约 287 字节，
+ * 写满 8192 个 token 约 2.35 MB。这里不用运行上限里的 maxDownloadBytes：那一项是读取网页的大小（2 MiB），
+ * 会进入方案身份，改了它，以前通过的方案就不能恢复。
+ */
+const MODEL_STREAM_BYTES = 4 * 1024 * 1024;
 export function createChatAdapter(dependencies: { origin: 'real' | 'test'; transport: PublicTransport; credentials: TransportCredentials; authorizations: readonly CredentialAuthorization[]; writer: EvidenceWriter }): ModelAdapter {
   const authorizations = structuredClone(dependencies.authorizations);
   return { origin: dependencies.origin, describeBinding: describeChatBinding, async callModel(binding, request, context) {
@@ -109,7 +115,7 @@ export function createChatAdapter(dependencies: { origin: 'real' | 'test'; trans
       if (!endpoint.pathname.endsWith('/chat/completions')) endpoint.pathname = `${endpoint.pathname.replace(/\/$/, '')}/chat/completions`;
       const body = serializeChatRequestBody(binding, request);
       response = await dependencies.transport.open({ url: endpoint.href, method: 'POST', body, headers: { authorization: `Bearer ${acquired.value.secret}`, 'content-type': 'application/json', accept: 'text/event-stream' }, secretOrigin: authorization.origin, signal: timing.signal,
-        maxDownloadBytes: context.limits.maxDownloadBytes, maxDecodedBytes: context.limits.maxDecodedBytes, maxRedirects: 0, onSent: call.sent });
+        maxDownloadBytes: MODEL_STREAM_BYTES, maxDecodedBytes: MODEL_STREAM_BYTES, maxRedirects: 0, onSent: call.sent });
       if (response.status < 200 || response.status >= 300) {
         let code: string | undefined;
         try { const body: unknown = JSON.parse(decodeUtf8(await readBytes(response.body))); const parsed = z.object({ error: z.object({ code: z.string().optional() }) }).safeParse(body); if (parsed.success) code = parsed.data.error.code; } catch { /* Never expose vendor raw bodies; status remains a known fact. */ }

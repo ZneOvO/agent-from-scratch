@@ -118,10 +118,10 @@
 - `src/local-backend/`：第 1–4 关的路由、画布服务、IndexedDB 存储、浏览器版桥接。启动时装 fetch 垫片，关页面前有运行在进行时弹出提示。
 - 工作区 ID 合并成一个。课程和关卡目录直接从 `packages/levels` 导入。
 - key 默认只在内存，勾选“记住”才存 IndexedDB；导出改为下载文件。`ui/help-text.ts` 里“记住连接”的说明在浏览器版下换了一段。
+- 课程网页库：快照文件在 `public/webpage-library/`，随站点一起发布。2026-12-14 已生成；要更新就在能访问 docs.python.org 的机器上运行 `corepack pnpm webpage-library:build`。
 
 还没做：
 
-- **课程网页库**：快照文件放 `public/webpage-library/`，随站点一起发布。用 `corepack pnpm webpage-library:build` 生成，要在能访问 docs.python.org 的机器上运行。2026-12-14 时还没有生成，这个目录还不存在。
 - **第五关**（阶段 3）：会话服务搬进 `src/local-backend/`。在那之前，用本地后端时课程目录里没有第五关，第四关通关后的“进入下一关”按钮点了没有反应。开工前要先定的事（刷新页面、跨标签页锁定等）见实施计划第 10 节。
 - **不再从 `apps/server` 导入**的收尾：
   - harness：`editor/sharedcanvas/harness/server.ts`、`interaction-server.ts`、`workspace/component-details/harness/server.ts`；

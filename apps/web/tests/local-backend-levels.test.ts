@@ -3,6 +3,7 @@ import { webpageDigest } from '../../../packages/integrations/src/webpage';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
 import { COURSE_WEBPAGES } from '../../../packages/levels/src/course-webpages';
 import { fixtureDispatcher, fixtureModel } from '../../../tests/fixtures/canvas';
+import { sse, vendorChunk } from '../../../packages/integrations/tests/fixtures';
 import { dummySecret, localBackendFixture } from './local-backend-fixture';
 
 const closers: (() => Promise<unknown>)[] = [];
@@ -79,3 +80,15 @@ it('fails the run with a plain reason when the model reads a webpage that is not
   expect(network.seen.some(item => item.url.includes('not-in-the-library'))).toBe(false);
   expect((await h.catalog('call-tools')).teaching).toMatchObject({ completedRounds: 0, readyForCases: false });
 }, 120_000);
+
+it('runs, stores and evaluates a reply that uses the whole output token limit, without changing the limits saved with the run', async () => {
+  const tokens = 8192, bytes = new TextEncoder().encode(sse(...Array.from({ length: tokens }, () => vendorChunk('字')), vendorChunk('', 'stop'), '[DONE]'));
+  vi.stubGlobal('fetch', (async () => { let at = 0; return new Response(new ReadableStream<Uint8Array>({ pull(controller) { if (at >= bytes.length) controller.close(); else { controller.enqueue(bytes.slice(at, at + 16_384)); at += 16_384; } } }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } }); }) satisfies typeof fetch);
+  const h = await setup({ realHost: true }); await h.connect();
+  const finished = await h.run(h.request('connect-model', { kind: 'teaching', round: 1, currentInput: '写一段很长的回答。', history: [] }));
+  expect(finished).toMatchObject({ status: 'completed', eligibility: { eligible: true } });
+  expect(finished.report?.outputs.result).toBe('字'.repeat(tokens));
+  // 这两个数会进入方案身份。改了它们，以前通过的方案就不能恢复，所以放宽模型回复时不能动它们。
+  expect(finished.method.limits).toMatchObject({ maxDownloadBytes: 2 * 1024 * 1024, maxDecodedBytes: 2 * 1024 * 1024 });
+  expect((await h.evaluate(finished.runId)).judgment).toMatchObject({ outcome: 'success', teachingPassed: true });
+}, 60_000);

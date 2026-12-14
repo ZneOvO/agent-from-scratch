@@ -82,6 +82,7 @@
 - **其他兼容服务**：流式文本标为已知，工具调用和 JSON 输出标为 `unknown`。请求里带了工具或要求 JSON 输出时，适配器在发出前就拒绝（`MODEL_CAPABILITY_UNKNOWN`）。也就是说，预设之外的服务现在只能做纯文本调用。`thinking: 'enabled'` 一律拒绝。
 - 密钥只发往绑定的 HTTPS 来源，地址里不能带查询参数。
 - 单次回复上限和消息总长超过这次运行的上限时，发出前就报 `MODEL_REQUEST_LIMIT`，不裁剪。
+- **一次模型回复最多接收 4 MiB**（`src/model.ts` 的 `MODEL_STREAM_BYTES`），数的是整条流，超过就报 `DOWNLOAD_LIMIT`。DeepSeek 每个 token 的分片约 287 字节，写满 8192 个 token 约 2.35 MB。它和运行上限里的 `maxDownloadBytes`、`maxDecodedBytes` 无关：那两项是读取网页的大小（2 MiB），会进入方案身份。
 - 流没有给出结束原因就断了，记为 `incomplete`，不补全。用量字段缺哪项，哪项就是 `null`。
 - 服务报错只映射成固定的几类（`providerFailure`）：401 密钥、402 或余额不足、型号不存在、403、404、429、5xx。不透传服务商的原始报错文字。
 
@@ -94,7 +95,7 @@
 ### 课程网页库（`src/webpage-library.ts`，浏览器用）
 
 - 快照文件放在 `apps/web/public/webpage-library/`：一个 `index.json` 登记网址和文件名，每个网址一个 JSON 文件。课程用到哪些网址，列在 `packages/levels/src/course-webpages.ts`。
-- 生成：`corepack pnpm webpage-library:build`。它联网读取列表里的每个网页，提取步骤和桌面版读网页完全相同（`node/webpage.ts`）。全部成功才写文件。**要在能访问 docs.python.org 的机器上运行。2026-12-14 时正式快照还没有生成。**
+- 生成：`corepack pnpm webpage-library:build`。它联网读取列表里的每个网页，提取步骤和桌面版读网页完全相同（`node/webpage.ts`）。全部成功才写文件。**要在能访问 docs.python.org 的机器上运行。** 现有的 5 份正式快照是 2026-12-14 生成的。
 - 快照按规范化后的网址查找：去掉 `#` 后面的部分，其余原样。
 - 读取时填上这次调用的 `requestedUrl`、`callId`、`fetchedAt`，并核对快照的内容摘要。
 - 库里没有这个网址：返回 `WEBPAGE_HTTP_ERROR`（来源 `environment`）。它在工具循环里属于可恢复的错误，模型能看到并换一个网址，运行不中断。

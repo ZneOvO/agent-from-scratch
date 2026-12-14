@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ModelResponseSchema } from '@agent-learning/contracts';
-import { binding, FAKE_SECRET, harness, modelRequest, sse, textChunk, wire } from './fixtures';
+import { ModelResponseSchema, NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
+import { binding, FAKE_SECRET, harness, modelRequest, sse, textChunk, vendorChunk, wire } from './fixtures';
 import { READ_WEBPAGE_DECLARATION } from '../src';
 
 describe('Chat Completions adapter', () => {
@@ -136,5 +136,24 @@ describe('Chat Completions adapter', () => {
       await vi.advanceTimersByTimeAsync(60_000); await checked;
       expect(h.dispatch).not.toHaveBeenCalled(); expect(h.dns).toHaveBeenCalledTimes(1);
     } finally { h.vault.disposeSession('session-1'); vi.useRealTimers(); }
+  });
+
+  it('receives a reply that uses the whole output token limit, although its stream is larger than the webpage limit', async () => {
+    const stream = sse(...Array.from({ length: NEW_MODEL_OUTPUT_TOKENS }, () => vendorChunk('字')), vendorChunk('', 'stop'), '[DONE]');
+    const h = harness(() => wire(stream, { chunkSize: 16_384 }));
+    // 前提：这条流确实比这次运行的网页大小上限大。
+    expect(Buffer.byteLength(stream)).toBeGreaterThan(h.context.limits.maxDownloadBytes);
+    const result = await h.model.callModel(binding, { ...modelRequest, maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS }, h.context);
+    expect(result).toMatchObject({ completion: 'complete', finishReason: 'stop' }); expect(result.message.content).toBe('字'.repeat(NEW_MODEL_OUTPUT_TOKENS));
+    expect(h.records.at(-1)).toMatchObject({ status: 'completed', error: null }); h.vault.disposeSession('session-1');
+  });
+  it('still stops a model reply whose stream exceeds 4 MiB', async () => {
+    const line = sse(vendorChunk('字')), repeat = (bytes: number) => line.repeat(Math.floor(bytes / Buffer.byteLength(line)));
+    const ending = sse(vendorChunk('', 'stop'), '[DONE]'), limit = 4 * 1024 * 1024;
+    const within = harness(() => wire(repeat(limit - Buffer.byteLength(ending)) + ending, { chunkSize: 16_384 }));
+    expect(await within.model.callModel(binding, modelRequest, within.context)).toMatchObject({ completion: 'complete' }); within.vault.disposeSession('session-1');
+    const beyond = harness(() => wire(repeat(limit) + line + ending, { chunkSize: 16_384 }));
+    await expect(beyond.model.callModel(binding, modelRequest, beyond.context)).rejects.toMatchObject({ diagnostic: { code: 'DOWNLOAD_LIMIT', source: 'limit' } });
+    expect(beyond.records.at(-1)).toMatchObject({ status: 'incomplete', error: { code: 'DOWNLOAD_LIMIT' } }); beyond.vault.disposeSession('session-1');
   });
 });
