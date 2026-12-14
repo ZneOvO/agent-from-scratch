@@ -65,7 +65,7 @@
 ## 测试
 
 - 位置：`tests/`，6 个测试文件：`runtime`、`events`、`tool-loop`、`canvas-input`、`session`、`continuation`。只跑这个包：`corepack pnpm exec vitest run packages/runtime`。
-- 2026-12-14：`continuation.test.ts` 的 5 个用例里有 1 个失败。它读 `docs/work-products/level-04-build-loop/n01/composite-continuation-input.json`，这个文件已不在仓库里。其余全部通过。
+- 全部通过。`continuation.test.ts` 原有一个重放三轮续跑的用例，读的夹具文件不在仓库里，2026-12-14 已删除（见[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.9 节）。
 - 测试用可控的 Promise 和注入的时钟，不联网。部分测试用 `typescript` 转译生成的代码，并用到 authoring 的 `fixtures/` 和 `packages/contracts/fixtures`。
 
 ## 纯网页版迁移要改的地方

@@ -339,7 +339,7 @@
 
 ## 9. 已确认的事项
 
-2026-12-14：下面 8 项全部按各自的“默认”执行。唯一的变化在 9.1：新电脑上用 corepack 就能取得锁定的 pnpm 11.19.0，所以不改锁定版本。
+2026-12-14：9.1 到 9.8 全部按各自的“默认”执行；9.9 是同一天后来加的决定。唯一的变化在 9.1：新电脑上用 corepack 就能取得锁定的 pnpm 11.19.0，所以不改锁定版本。
 
 ### 9.1 新依赖与 pnpm 版本
 
@@ -402,6 +402,15 @@
 - 所有结果照常回传给模型。
 
 [later-levels.md](later-levels.md) 里说的几样都保留：模式、规则、预演面板、三条时间线对照、权限体检。真实产品也是这样，权限是包在工具执行外面的一层。第九关细案会给出具体接法和画布示意。
+
+### 9.9 缺失的测试夹具：不取回
+
+2026-12-14 项目负责人决定：`docs/work-products/` 下那几份没进仓库的测试夹具不从旧仓库取回。
+
+- 依赖第四关通关快照的 8 个用例：改成用第四关参考方案现场生成快照（`tests/fixtures/level04/completion.ts`）。
+- `catalog.test.ts`：改成直接读图解的内容源（`scripts/tutorials/content-data.mjs`）。
+- 两组上下文容量测算、一次三轮续跑的重放、桌面版验收费用台账的 3 个用例：删除。
+- 代价：少了"用当时保存的真实数据回归"这一层保护。上下文上限的数值仍写在代码里，只是不再有测试拿真实网页去重算。
 
 ## 10. 进度记录
 
@@ -627,3 +636,44 @@
 1. 项目负责人在真实浏览器里跑验证页面，把"复制全部结果"得到的文字带回来。四项都通过，阶段 0 才算完成。
 2. 阶段 1 开工前，先请项目负责人决定[待决定的事项](open-questions.md)第 1 条（缺的测试夹具）。
 3. 阶段 1 的网页库快照需要访问 docs.python.org。云端机器访问不了，要么放开这个站点，要么在项目负责人的电脑上运行生成脚本。
+
+### 2026-12-14 · 阶段 1 开工前：处理缺夹具的测试
+
+项目负责人决定不取回缺失的测试夹具（见 9.9），并说明真实浏览器验证之后自己在本地跑。阶段 0 的四项仍未在真实浏览器里确认。
+
+#### 做了什么
+
+- 新增 `tests/fixtures/level04/completion.ts`：`buildLoopCompletion()` 用第四关第三轮的参考接法，经正式的 `prepareEvaluation` 生成评测快照，再包成通关快照。模型端点和模型名沿用原来那份真实快照的值（`https://api.deepseek.com`、`deepseek-v4-flash`、无额外选项）。它没有经过真实运行，快照的说明文字里写明了这一点。
+- `solvedBuildLoop` 从 `tests/fixtures/level04/application.ts` 挪到同目录的 `solved.ts`，原文件照旧导出。这样生成快照不用加载 `apps/server`。
+- 三个测试文件改用这份快照：`packages/levels/tests/session-control.test.ts`（5 个用例）、`tests/integration/level05/frontend.test.ts`（2）、`tests/integration/canvas-onboarding-gate/reward-compatibility.test.ts`（1）。
+  - `frontend.test.ts` 里有一处原来写死了真实快照的编号，改成和现场生成的快照比对。
+  - 同一个文件的预检查用例加了 `budgetPolicy: SESSION_CURRENT_BUDGET`。原因：原来的真实快照是输出上限提高到 8192 之前留下的，配的是旧预算策略（请求里不写就是旧策略）；现场生成的快照用现行上限，要配现行策略，否则服务端按旧上限 4096 判它超限。
+- `apps/web/src/tutorials/catalog/catalog.test.ts`：每页画了哪个组件、哪些端口，改成直接取自图解内容源。另加一个用例，核对 `tutorials.json` 的页面顺序、标题和正文与内容源一致。
+- 删除的用例（共 6 个）：
+  - `packages/integrations/tests/context-sizing.test.ts` 里重放真实网页提取结果的 1 个（同文件另外 2 个保留）；
+  - `packages/integrations/tests/level05-context-sizing.test.ts` 整个文件（只有 1 个用例）；
+  - `packages/runtime/tests/continuation.test.ts` 里重放三轮续跑的 1 个（另外 4 个保留）；
+  - `tests/integration/level05/real-ledger.test.ts` 里读归档台账的 3 个（另外 10 个保留）。
+- `scripts/level05-context-sizing.ts` 现在只被 `scripts/measure-level05-context.ts` 导入，没有测试用它了。脚本本身没动。
+
+#### 验证了什么
+
+Linux 云端机器，Node 24.19.0：
+
+| 检查 | 结果 |
+| --- | --- |
+| eslint、边界检查 | 通过 |
+| 类型检查 | 通过 |
+| 构建 | 通过 |
+| vitest | 121 个文件：119 通过，1 失败，1 跳过。1199 个用例：1189 通过，2 失败，8 跳过 |
+
+- 用例数的变化：1201 减去删掉的 6 个，加上 `catalog.test.ts` 现在能加载的 4 个（原有 3 个加新增 1 个），得 1199。
+- 剩下的 2 个失败都在 `apps/server/tests/real-call-budget.test.ts`：一个要运行 Windows 的 `csc.exe`，一个依赖它启动的进程。在 Windows 上这个文件原来只失败 1 个（硬链接 `node.exe` 报 `EPERM`）。它测的是桌面版本地服务，阶段 5 随 `apps/server` 删除。
+- 从现在起，验证标准是"除了这个文件，全部通过"。
+
+#### 没验证什么
+
+- 现场生成的快照和原来那份真实快照是否逐项一致，无从比对：原文件不在仓库里。能确认的只是它通过了通关快照的结构校验，并且第五关五轮的参考接法都能在它上面编译。
+- `reward-compatibility.test.ts` 第二个用例只有在设了 `REWARD_COMPATIBILITY_BASELINE` 时才和外部基线比对。没有那份基线，这次没有比对。
+- Windows 上没有重跑。
+- 端到端测试没跑（没有浏览器）。新装的 browser-use 插件在这台云端机器上也启动不了浏览器：机器上没有 Chrome，它自己下载 Chromium 也被环境拦住。这台机器的网络设置也不允许访问 api.deepseek.com。

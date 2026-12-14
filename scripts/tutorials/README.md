@@ -81,7 +81,7 @@
 
 - `uiSourceCommit`（`9b2629e…`）不在这个仓库的 git 对象库里。`capture-session-cards.mjs` 的 `git diff` 核对要等它改成现有的提交才能过。改了之后必须重新捕获卡片：`render-diagrams.mjs` 要求 `source-captures/v4/manifest.json` 里记的提交和它相同。
 - `recordings.json` 里每段录像的 `playbackEvidence` 指向 `docs/work-products/learner-experience/media/playback-evidence.json`，仓库里没有这个文件，`make-manifest.mjs` 读不到。按代码，把 `TUTORIAL_EVIDENCE_DIR` 设成这个目录再跑一遍 `verify-playback.mjs`，就会重新写出它。
-- `apps/web/src/tutorials/catalog/catalog.test.ts` 读的 `page-media-map.json` 是第一节第 2 步的产物，但它读的是写死的旧路径，见 [tests/README.md](../../tests/README.md)。
+- `apps/web/src/tutorials/catalog/catalog.test.ts` 直接导入 `content-data.mjs`，核对每页画的组件和端口。它不再读 `page-media-map.json`。
 - 录像流程依赖将被删除的代码：`recording/server.ts` 导入 `apps/server` 和 `tests/fixtures/canvas.ts`，`record.mjs` 导入 `tests/integration/canvas-onboarding-gate/read-tutorial.mjs`。按[实施计划](../../docs/plans/browser-only/implementation-plan.md)阶段 5，要重录受影响的 4 段（第一关 3 段、第五关 1 段），届时这两个脚本要先改。
 
 ## 更早一轮留下的脚本

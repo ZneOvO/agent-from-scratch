@@ -1,12 +1,12 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { CompletionSnapshotSchema } from '@agent-learning/contracts';
 import { compile, compileCanvasForExecution, canvasExplorationLimits } from '../../../packages/authoring/src';
 import { fixtureRules } from '../../../packages/authoring/fixtures';
 import { createCapabilityRegistry, SessionControlConfig, teachingComponentsForLevel } from '../../../packages/capabilities/src';
 import { canvasFixedInput, publishedPackages, importBuildLoopExecution, importBuildLoopToSession, sessionControlRewardTemplate, sessionControlRules, sessionFixedInput, sessionRoundReference } from '../../../packages/levels/src';
 import { fixtureCanvas } from '../../fixtures/canvas';
+import { buildLoopCompletion } from '../../fixtures/level04/completion';
 
 const registry = createCapabilityRegistry();
 const learn = (source: Parameters<typeof sessionRoundReference>[0]) => {
@@ -41,8 +41,7 @@ it('expands and compiles the actual current canvas loop after all five session r
 });
 
 it('preserves the old published reward definition and compiled method bytes', async () => {
-  const proof = JSON.parse(await readFile('docs/work-products/level-04-build-loop/g01/real/completion-proof.json','utf8'));
-  const learned = learn(importBuildLoopToSession(CompletionSnapshotSchema.parse(proof.completion))), reward = sessionControlRewardTemplate(learned);
+  const learned = learn(importBuildLoopToSession(buildLoopCompletion())), reward = sessionControlRewardTemplate(learned);
   const compiled = compile(reward,sessionControlRules(5,6,learned),registry,{fixedInput:sessionFixedInput()}); expect(compiled.ok).toBe(true);
   const composite = reward.agents[0]!.flow.nodes[0]!, expansion = registry.getRegistration(composite.kind,composite.version)!.expand!(composite.config);
   expect(expansion.flow).toEqual(learned.agents[0]!.flow);

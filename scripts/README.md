@@ -17,7 +17,7 @@
 | `server-bundle.mjs` | `build.mjs`，`launcher/verify-*.mjs`，几个驱动桌面窗口的历史脚本 | 用 esbuild 把服务端入口打成单个文件，`jsdom` 留在外面 | **删除** |
 | `package-windows.mjs` | `pnpm package:windows`，`pnpm package:windows:offline` | 打 Windows 便携包：先构建，再复制依赖和 Node、准备 WebView2、编译启动器、压成 ZIP，输出到 `release/`。`--offline` 额外带上 WebView2 Fixed Runtime | **删除** |
 | `launcher/` | `package-windows.mjs`，`pnpm test:launcher`，`pnpm test:desktop` | 桌面启动器，见下 | **删除** |
-| `level04-context-sizing.ts`、`level05-context-sizing.ts` | `packages/integrations/tests` 下的两个 `context-sizing` 测试 | 按完整网页内容测算第四、五关的上下文容量。纯计算，不联网 | 计划没有点名 |
+| `level04-context-sizing.ts`、`level05-context-sizing.ts` | 前者：`packages/integrations/tests/context-sizing.test.ts`。后者：只有 `measure-level05-context.ts`，2026-12-14 起没有测试用它 | 按完整网页内容测算第四、五关的上下文容量。纯计算，不联网 | 计划没有点名 |
 | `phase0-verify.ts` | `pnpm phase0:verify` | 纯网页版阶段 0 的自检：把验证页面的检查打成浏览器包，在去掉 Node 专有全局对象的环境里运行。见 [apps/web/phase0/README.md](../apps/web/phase0/README.md) | 阶段 1 做完后和验证页面一起删除 |
 | `phase0-snapshots.ts` | 手动运行 | 生成验证页面用的占位网页快照（不是真实网页） | 阶段 1 由正式的快照生成脚本取代 |
 | `tutorials/` | 手动运行 | 教学页的内容源文件，以及图解、录像、素材清单的生成和核对工具。见 [tutorials/README.md](tutorials/README.md) | 保留；计划要求重录受影响的 4 段录像 |
@@ -49,7 +49,7 @@
 | `budget-baseline.mjs`、`budget-browser.mjs`、`budget-migration-browser.mjs`、`budget-adoption-capture.mjs` | 调整单次输出 token 上限时的新旧兼容验证 | 环境变量 `BUDGET_BASELINE_SOURCE`、`BUDGET_BASELINE_OUTPUT`、`BUDGET_BASELINE_FIXTURE`、`BUDGET_BROWSER_OUTPUT`，指向仓库外的基线源码和样本 |
 | `singleton-baseline.mjs`、`singleton-browser.mjs`、`singleton-history-locks.mjs`、`singleton-evidence-audit.mjs` | "部分组件每关只能放一个"规则的新旧兼容验证 | 环境变量 `SINGLETON_*`，同样指向仓库外的基线 |
 | `editability-workbench.mjs`、`editability-session-fixture.ts` | 画布编辑相关的浏览器检查和配套夹具 | 环境变量 `N02_OUTPUT`、`N02_BASELINE` |
-| `measure-level04-context.ts`、`measure-level05-context.ts` | 真实抓取两个 Python 文档页面，生成上下文容量测算数据；`--replay` 用已存的结果重算，不联网 | 默认输出到 `docs/work-products/` 下。这些输出正是两个 `context-sizing` 测试现在读不到的夹具，见 [tests/README.md](../tests/README.md) |
+| `measure-level04-context.ts`、`measure-level05-context.ts` | 真实抓取两个 Python 文档页面，生成上下文容量测算数据；`--replay` 用已存的结果重算，不联网 | 默认输出到 `docs/work-products/` 下。原来有测试读这些输出，2026-12-14 已删除，见 [tests/README.md](../tests/README.md) |
 | `debug/level05/` | 一次已暂停的网络诊断：`production-connector.test.ts` 加它自己的 `vitest.config.ts` | 见下 |
 
 关于 `debug/level05/`：
@@ -63,5 +63,5 @@
 - `budget-*.mjs`、`singleton-*.mjs` 里的浏览器脚本导入 `tests/integration/canvas-onboarding-gate/read-tutorial.mjs`，以及 `canvas-workbench/`、`canvas-onboarding-native/` 里的辅助文件。
 - `tutorials/recording/record.mjs` 也导入 `read-tutorial.mjs`；`tutorials/recording/server.ts` 导入 `apps/server` 和 `tests/fixtures/canvas.ts`。删历史目录和 `apps/server` 时，录像流程要一起改。
 - `server-bundle.mjs` 被 `build.mjs` 导入，删它之前先改 `build.mjs`。
-- `level04-context-sizing.ts`、`level05-context-sizing.ts` 被 `packages` 的测试导入，不能和别的历史脚本一起删。
+- `level04-context-sizing.ts` 被 `packages` 的测试导入，不能和别的历史脚本一起删。`tutorials/content-data.mjs`（连同它导入的两个内容源）被 `apps/web/src/tutorials/catalog/catalog.test.ts` 导入。
 - eslint 覆盖这个目录下全部 `js/mjs/ts` 文件，所以历史脚本也要过 lint。

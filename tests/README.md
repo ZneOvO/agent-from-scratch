@@ -29,7 +29,7 @@
 | --- | --- | --- | --- |
 | `architecture/` | `composition.test.ts`：编译器和运行引擎的组合测试，`fixtures.ts` 是它的辅助。`verify-boundaries.mjs`：历史验收脚本，拿旧提交号做 `git diff` | 1 个文件 | 1（`verify-boundaries.mjs`，路径字符串） |
 | `fixtures/` 顶层 | `canvas.ts`：画布服务的测试替身。`apps/server/tests`、`apps/web` 的测试、现行端到端测试和教学录像都在用。`canvas-crash-child.ts`、`canvas-budget-recovery-child.ts`、`canvas-budget-host.cs`：子进程夹具 | 被测试引用 | 3 |
-| `fixtures/level04/` | `application.ts`：第四关的应用夹具和参考方案，第五关的测试也用。其余 3 个是历史的检查脚本和真实模型冒烟脚本 | 被测试引用 | 2 |
+| `fixtures/level04/` | `application.ts`：第四关的应用夹具，第五关的测试也用。`solved.ts`：第四关的参考方案。`completion.ts`：现场生成第四关通关快照，给第五关的测试当起点。其余 3 个是历史的检查脚本和真实模型冒烟脚本 | 被测试引用 | 2 |
 | `fixtures/level05/` | `application.ts`、`submission-application.ts`：接了测试替身的完整后端。`session-artifact.ts`、`sse-transport.ts`、`real-ledger.ts`：小工具。其余 `real-*`、`measure-*`、`provider-probe.ts` 等是历史的真实模型验收脚本 | 被测试引用 | 5 |
 | `fixtures/g01/` | 给 `integration/g01` 用的应用夹具，带一个 `server.ts`（3187 端口） | 被测试引用 | 3 |
 | `fixtures/n07/`、`n08/`、`n09/` | 用 v1 课程包搭的应用夹具，分别装了第 1 关、第 1–2 关、第 1–3 关。各带一个 `server.ts`（3197、3198、3199 端口） | 被测试引用 | 1、1、2 |
@@ -43,39 +43,28 @@
 
 ## 已知基线（2026-12-14）
 
-`corepack pnpm test` 的结果：
+`corepack pnpm test` 在 Linux 云端机器上的结果：
 
-- 121 个测试文件：111 通过，9 失败，1 跳过。
-- 1195 个用例：1172 通过，15 失败，8 跳过。
+- 121 个测试文件：119 通过，1 失败，1 跳过。
+- 1199 个用例：1189 通过，2 失败，8 跳过。
 
 **跳过的 8 个用例**：`integration/output-budget-compatibility.test.ts` 里 4 个，`integration/teaching-singletons.test.ts` 里 4 个（整个文件）。它们要靠环境变量 `BUDGET_BASELINE_FIXTURE`、`SINGLETON_BASELINE_FIXTURE` 和 `SINGLETON_EVIDENCE_ROOT` 指向外部的基线样本目录，没设就跳过。
 
-**失败的原因只有两类，都和代码逻辑无关。**
+**失败的 2 个用例**都在 `apps/server/tests/real-call-budget.test.ts`，和代码逻辑无关：
 
-第一类：测试读取 `docs/work-products/` 下的夹具文件，而这个目录不在仓库里。
+- 在 Linux 上：一个要运行 `C:/Windows/Microsoft.NET/…/csc.exe`，一个依赖它启动的进程。
+- 在 Windows 上：这个文件失败 1 个，把 `node.exe` 硬链接到临时目录时报 `EPERM`（代码只在报 `EXDEV` 时才退回成复制）。
+- 它测的是桌面版的本地服务，阶段 5 随 `apps/server` 一起删除。在那之前不要为了让它变绿去跳过或放宽它。
 
-| 测试文件 | 失败用例 | 读取的路径（都以 `docs/work-products/` 开头） |
-| --- | --- | --- |
-| `packages/levels/tests/session-control.test.ts` | 5 | `level-04-build-loop/g01/real/completion-proof.json` |
-| `tests/integration/level05/frontend.test.ts` | 2 | 同上 |
-| `tests/integration/canvas-onboarding-gate/reward-compatibility.test.ts` | 1 | 同上 |
-| `tests/integration/level05/real-ledger.test.ts` | 3 | `level-05-session-control/g01/` 下三个目录里的 `level05-real-ledger.jsonl`：`provider-probe-after-proxy/`、`real-commandcode/`、`real-commandcode-repair-arithmetic/` |
-| `packages/integrations/tests/context-sizing.test.ts` | 1 | `level-04-build-loop/n01/` 下的 `introduction.json`、`controlflow.json`、`capacity.json` |
-| `packages/integrations/tests/level05-context-sizing.test.ts` | 1 | `level-05-session-control/n01/` 下的 `measurement.json`、`introduction.json`、`controlflow.json` |
-| `packages/runtime/tests/continuation.test.ts` | 1 | `level-04-build-loop/n01/composite-continuation-input.json` |
-| `apps/web/src/tutorials/catalog/catalog.test.ts` | 整个文件加载失败 | `canvas-teaching-content-refinement/n04/page-media-map.json`（在模块顶层读取） |
+验证标准是"除了这个文件，全部通过"。
 
-第二类：`apps/server/tests/real-call-budget.test.ts`（1 个用例）把 `node.exe` 硬链接到临时目录时报 `EPERM`。代码只在报 `EXDEV` 时才退回成复制。
+**原先缺夹具的测试**：有一批测试读 `docs/work-products/` 下没进仓库的文件。2026-12-14 项目负责人决定不取回这些文件：
 
-夹具是怎么来的：
+- 要第四关通关快照的用例，改用 `fixtures/level04/completion.ts` 现场生成的快照；
+- `apps/web/src/tutorials/catalog/catalog.test.ts` 改成直接读 `scripts/tutorials/content-data.mjs`；
+- 重放真实测算数据和归档台账的 6 个用例已删除。
 
-- 两个 `n01/` 目录里的网页提取结果由 `scripts/measure-level04-context.ts`、`scripts/measure-level05-context.ts` 生成。它们会真实访问 docs.python.org。测试里写死了当时的字符数，重新抓取未必对得上。
-- `page-media-map.json` 由 `scripts/tutorials/render-diagrams.mjs` 写到 `TUTORIAL_EVIDENCE_DIR` 指的目录。
-
-怎么处理还没有决定，见[待决定的事项](../docs/plans/browser-only/open-questions.md)第 1 条。决定之前：
-
-- 把这些失败当作已知基线，不要为了让测试变绿去跳过、放宽或删除它们。
-- 验证标准是"除这些以外没有新的失败"。
+细节见[实施计划](../docs/plans/browser-only/implementation-plan.md) 9.9 节和第 10 节。
 
 ## 迁移成纯网页版时怎么处理
 

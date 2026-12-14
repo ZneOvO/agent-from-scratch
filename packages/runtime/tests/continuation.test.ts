@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { JsonObjectSchema, PreparedRunSchema, SolutionSpecSchema, toolLoopLimits } from '@agent-learning/contracts';
+import { PreparedRunSchema, toolLoopLimits } from '@agent-learning/contracts';
 import type { CapabilityRegistry, ModelRequest, ModelResponse, SolutionSpec, ToolRequest } from '@agent-learning/contracts';
 import { compile, createProjectionHelpers } from '../../authoring/src';
 import { fixtureInput, fixtureRules } from '../../authoring/fixtures';
 import { continuationFixture, continuationRegistry } from '../../authoring/fixtures/continuation';
-import { createCapabilityRegistry } from '../../capabilities/src';
 import { fixturePreparedRun } from '../../contracts/fixtures';
 import { createRuntimeService } from '../src';
 import { dependencies } from './fixtures';
@@ -50,22 +48,5 @@ describe('component done/result execution and projection', () => {
     const inner = direct.program.sourceMap.entries.find(entry => entry.nodeId === (nested ? 'reward/inner/finish' : 'reward/finish'))!;
     expect(inner.userNodeId).toBe('reward'); expect(inner.code).toBeDefined();
     expect(projected.program.sourceMap).toEqual(direct.program.sourceMap);
-  });
-  it('replays the saved actual n02 three-round topology and consumes its original final ModelResponse outside the loop', async () => {
-    const input = JSON.parse(readFileSync(new URL('../../../docs/work-products/level-04-build-loop/n01/composite-continuation-input.json', import.meta.url), 'utf8'));
-    const spec = SolutionSpecSchema.parse(input.solution); const registry = createCapabilityRegistry();
-    const direct = await execute(spec, registry), projected = await execute(spec, registry, true);
-    expect(direct.report.status).toBe('completed'); expect(projected.report.status).toBe('completed');
-    expect(direct.report.outputs).toEqual({ result: final }); expect(projected.report.outputs).toEqual(direct.report.outputs);
-    expect(projected.models).toEqual(direct.models); expect(projected.state).toEqual(direct.state); expect(projected.budget).toEqual(direct.budget);
-    expect(direct.events.filter(event => event.type === 'node.completed').map(event => event.nodeId).slice(-2)).toEqual(['loop/finish', 'finish']);
-    expect(direct.program.agents[0]!.flow.edges).toContainEqual({ from: 'loop/finish', exit: 'done', to: 'finish' });
-    expect(direct.models).toHaveLength(2); expect(direct.tools).toHaveLength(1);
-    // Compare with the same unwrapped actual flow; packaging adds only its explicit consumer finish.
-    const config = JsonObjectSchema.parse(spec.agents[0]!.flow.nodes[0]!.config);
-    const manual = structuredClone(spec); manual.agents[0]!.flow = SolutionSpecSchema.parse({ ...spec, agents: [{ id: 'main', role: 'main', flow: config.flow }] }).agents[0]!.flow;
-    const unwrapped = await execute(manual, registry);
-    expect(unwrapped.report.outputs).toEqual(direct.report.outputs); expect(unwrapped.models).toEqual(direct.models); expect(unwrapped.tools).toEqual(direct.tools);
-    expect(direct.report.budget.steps).toBe(unwrapped.report.budget.steps + 1);
   });
 });

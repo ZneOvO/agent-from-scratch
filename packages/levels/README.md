@@ -81,7 +81,7 @@
 
 - 位置：`packages/levels/tests/`。只跑这个包：`corepack pnpm exec vitest run packages/levels`。
 - `connection`、`compose`、`tools`、`build-loop` 四个测试通过 `tests/fixtures/` 下的测试应用走完整的后端流程，所以间接依赖 `apps/server`。
-- **现在会失败**：`session-control.test.ts` 有 5 个用例读取 `docs/work-products/level-04-build-loop/g01/real/completion-proof.json`（第四关通关快照），这个文件已不在仓库里。处理办法见[实施计划](../../docs/plans/browser-only/implementation-plan.md)第 10 节。
+- 全部通过。`session-control.test.ts` 有 5 个用例需要一份第四关通关快照，现在用 `tests/fixtures/level04/completion.ts` 现场生成（原来读的真实快照不在仓库里，2026-12-14 决定不取回，见[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.9 节）。
 
 ## 纯网页版迁移要改的地方
 

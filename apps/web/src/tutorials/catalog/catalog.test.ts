@@ -5,7 +5,16 @@ import { TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
 import { sessionRegistrations } from '../../../../../packages/capabilities/src/session';
 import { productionTutorials, tutorialRegistry } from './index';
 
-const map = JSON.parse(readFileSync('docs/work-products/canvas-teaching-content-refinement/n04/page-media-map.json', 'utf8')) as { pages: { pageId: string; component: string | null; ports: string[] }[] };
+import { pathToFileURL } from 'node:url';
+
+// 每页画了哪个组件、哪些端口，直接取自图解的内容源（scripts/tutorials/）。
+// 原来读的是生成图解时顺带写出的 page-media-map.json；那份文件不在仓库里，
+// 2026-12-14 项目负责人决定不取回。它的这两列本来就是从内容源原样抄出来的。
+type SourceSlide = { id: string; title: string; body: string[]; component?: string; ports?: string[] };
+type SourceLevel = { levelId: string; intro: SourceSlide[]; topics: { id: string; slides: SourceSlide[] }[] };
+const source = await import(pathToFileURL(resolve('scripts/tutorials/content-data.mjs')).href) as { levels: SourceLevel[] };
+const sourceSlides = source.levels.flatMap(level => [...level.intro, ...level.topics.flatMap(topic => topic.slides)]);
+const map = { pages: sourceSlides.map(slide => ({ pageId: slide.id, component: slide.component ?? null, ports: slide.ports ?? [] })) };
 describe('current tutorial coverage and truthful local media', () => {
  it('provides 26 component/task/idea introductions and preserves all diagnostic topics', () => {
   expect([...tutorialRegistry.keys()]).toEqual(['connect-model','compose-messages','call-tools','build-loop','session-control']);
@@ -28,6 +37,12 @@ describe('current tutorial coverage and truthful local media', () => {
   expect(JSON.stringify(slides)).not.toMatch(/连接与共同设置|应用连接配置|绑定当前会话|撤销并忘记|messages\.resume/);
   // Learners never see internal component ids or the duplicated text-steps fold in captions.
   expect(JSON.stringify(slides)).not.toMatch(/的真实端口与数据示例|隔离示例/);
+ });
+ it('ships exactly the pages of the content source, with the same titles and text', () => {
+  const shipped=productionTutorials.flatMap(t => [...t.intro,...t.topics.flatMap(topic => topic.slides)]);
+  expect(shipped.map(s => s.id)).toEqual(sourceSlides.map(s => s.id));
+  expect(shipped.map(s => [s.title,s.body])).toEqual(sourceSlides.map(s => [s.title,s.body]));
+  expect(map.pages.filter(p => p.component).length).toBeGreaterThan(0);
  });
  it('draws only real current component ports and includes every Session primitive port', () => {
   for(const page of map.pages.filter(p => p.component)) {

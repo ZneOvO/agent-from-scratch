@@ -1,13 +1,13 @@
 import 'fake-indexeddb/auto';
 import { fixtureEventStream } from '../../fixtures/level05/sse-transport';
-import { readFile } from 'node:fs/promises';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { SessionArchive } from '@agent-learning/contracts';
+import { SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
 import { makeSession, makeInput, makeConnection, consumptionFor, bundleFor, submissionFor } from '../../../apps/web/tests/session-protocol-fixture';
-import { CompletionSnapshotSchema } from '@agent-learning/contracts';
 import { advanceSessionSolution, importBuildLoopToSession, sessionControlLevel, sessionRoundReference } from '../../../packages/levels/src';
 import { submissionApplicationFixture } from '../../fixtures/level05/submission-application';
 import { artifact } from '../../fixtures/level05/session-artifact';
+import { buildLoopCompletion } from '../../fixtures/level04/completion';
 import { IndexedWorkspace } from '../../../apps/web/src/workspace/store';
 import { IndexedSessionStore } from '../../../apps/web/src/workspace/session-store';
 import { SessionController } from '../../../apps/web/src/workspace/session-controller';
@@ -17,7 +17,7 @@ import { actualArtifacts } from '../../../apps/web/src/levels/session/presentati
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of cleanups.splice(0).reverse()) await close(); });
-async function source() { return CompletionSnapshotSchema.parse(JSON.parse(await readFile('docs/work-products/level-04-build-loop/g01/real/completion-proof.json', 'utf8')).completion); }
+function source() { return buildLoopCompletion(); }
 async function workspace() { const store = new IndexedWorkspace(crypto.randomUUID()); cleanups.push(() => store.close()); return store; }
 async function joined(options: Parameters<typeof submissionApplicationFixture>[0] = {}) {
   const f = await submissionApplicationFixture({ steps: [{ text: JSON.stringify(artifact('arithmetic')) }], modelName: 'deepseek-v4-flash', ...options }); cleanups.push(f.cleanup);
@@ -28,8 +28,8 @@ async function joined(options: Parameters<typeof submissionApplicationFixture>[0
   return { f, w, api, controller };
 }
 it('imports the actual fourth-level snapshot once, preserves unfinished fifth draft and starts with empty A/B storage', async () => {
-  const w = await workspace(), completion = await source(), initial = await w.openDraft(sessionControlLevel, [completion]);
-  expect(initial.baseSnapshotId).toBe('completion-a2bba8db-bc25-422c-a5d1-a50abc809135'); expect(initial.solution).toEqual(importBuildLoopToSession(completion));
+  const w = await workspace(), completion = source(), initial = await w.openDraft(sessionControlLevel, [completion]);
+  expect(initial.baseSnapshotId).toBe(completion.snapshotId); expect(initial.solution).toEqual(importBuildLoopToSession(completion));
   expect(initial.solution.bindings).toEqual(completion.evaluationSnapshot.bindings);
   expect(await (await w.db).getAll('agentSessions')).toEqual([]); expect(await (await w.db).getAll('sessionGroups')).toEqual([]);
   initial.solution = advanceSessionSolution(importBuildLoopToSession(completion), 2); await w.saveDraft(initial, initial.revision);
@@ -57,8 +57,9 @@ it('real HTTP: a blocked archive read cannot starve the independent owner heartb
   } finally { releaseArchive(); releaseModel(); await blocked; await controller.stop(); }
 }, 15000);
 it('real preflight reports incomplete port locations, returns trusted configuration and causes zero dispatch', async () => {
-  const { f, w, api } = await joined(), completion = await source(), draft = await w.openDraft(sessionControlLevel, [completion]);
-  const request = { schemaVersion: '1.0.0' as const, workspaceId: 'workspace', levelId: sessionControlLevel.id, levelVersion: sessionControlLevel.version, bindingRefs: f.startBody('unused').bindingRefs, maxModelCalls: 6, topic: 'arithmetic' as const, currentInput: '真实配置预检查', solution: advanceSessionSolution(importBuildLoopToSession(completion), 2) };
+  const { f, w, api } = await joined(), completion = source(), draft = await w.openDraft(sessionControlLevel, [completion]);
+  // 现场生成的第四关快照用的是现行的输出上限（8192），所以这里也要声明现行的预算策略。
+  const request = { schemaVersion: '1.0.0' as const, workspaceId: 'workspace', levelId: sessionControlLevel.id, levelVersion: sessionControlLevel.version, budgetPolicy: SESSION_CURRENT_BUDGET, bindingRefs: f.startBody('unused').bindingRefs, maxModelCalls: 6, topic: 'arithmetic' as const, currentInput: '真实配置预检查', solution: advanceSessionSolution(importBuildLoopToSession(completion), 2) };
   const missing = await api.compileSession(request); expect(missing.result.ok).toBe(false); expect(missing.configuration).toBeNull(); expect(missing.result.diagnostics.some(d => d.nodeId === 'session-save-tool')).toBe(true);
   const solved = await api.compileSession({ ...request, solution: sessionRoundReference(importBuildLoopToSession(completion), 5) });
   expect(solved.result.ok).toBe(true); expect(solved.configurationFingerprint).toBeTruthy(); expect(solved.configuration?.solution.bindings).toEqual(draft.solution.bindings);

@@ -5,64 +5,13 @@ import { tmpdir } from 'node:os';
 import { describe, it, expect } from 'vitest';
 import { ModelBindingSchema, ModelRequestSchema } from '@agent-learning/contracts';
 import { openRealLedger } from '../../fixtures/level05/real-ledger';
-import type { ReviewedPreDispatchRecovery, ReviewedProviderContinuation, ReviewedTopicRepair, ReviewedAdditionalTopicRepair } from '../../fixtures/level05/real-ledger';
+import type { ReviewedPreDispatchRecovery } from '../../fixtures/level05/real-ledger';
 
 const path = () => join(mkdtempSync(join(tmpdir(), 'level05-budget-test-')), 'ledger.jsonl');
 const authorization = { sourceApproved: true, candidate: 'deterministic-ledger-unit-only' };
 const binding = ModelBindingSchema.parse({ bindingId: 'model', kind: 'model', endpoint: 'https://api.deepseek.com', model: 'deepseek-v4-flash', options: {} });
 const request = ModelRequestSchema.parse({ bindingId: 'model', messages: [{ role: 'user', content: 'deterministic budget check' }], maxOutputTokens: 4096, tools: [], requiredCapabilities: [] });
 describe('physical real acceptance budget guard (no transport or credentials)', () => {
-  it('continues with the user-selected provider without refunding eleven permits or expanding the shared exception', () => {
-    const file = path();
-    const archived = readFileSync('docs/work-products/level-05-session-control/g01/provider-probe-after-proxy/level05-real-ledger.jsonl', 'utf8').trim().split('\n').map(line => JSON.parse(line));
-    let previous = 'GENESIS'; const fixture = archived.map((row, index) => { const payload = { sequence: index + 1, previous, at: row.at, kind: row.kind, data: index === 0 ? { ...row.data, testOnly: true } : row.data }; const hash = createHash('sha256').update(JSON.stringify(payload)).digest('hex'); previous = hash; return { ...payload, hash }; });
-    writeFileSync(file, fixture.map(row => JSON.stringify(row)).join('\n') + '\n');
-    const hash = createHash('sha256').update(readFileSync(file)).digest('hex');
-    const approval: ReviewedProviderContinuation = { approvedBy: 'user', ledgerSha256: hash, browserStateSha256: 'd'.repeat(64), endpoint: 'https://api.commandcode.ai/provider/v1', model: 'deepseek/deepseek-v4.1-flash', maxOutputTokens: 4096, expectedPermits: 11 };
-    for (const [key, value] of [['approvedBy', 'manager'], ['ledgerSha256', '0'.repeat(64)], ['endpoint', 'https://example.com'], ['expectedPermits', 10]] as const) {
-      const invalid = { ...approval }; Reflect.set(invalid, key, value); expect(() => openRealLedger(file, authorization, true, undefined, undefined, invalid)).toThrow(/Provider continuation/); expect(createHash('sha256').update(readFileSync(file)).digest('hex')).toBe(hash); unlinkSync(file + '.lock');
-    }
-    const ledger = openRealLedger(file, authorization, true, undefined, undefined, approval), selected = ModelBindingSchema.parse({ ...binding, endpoint: approval.endpoint, model: approval.model });
-    expect(ledger.count()).toBe(11); expect(() => ledger.begin('r2-replay', 'arithmetic', 2, 'main')).toThrow(/replayed/);
-    ledger.begin('provider-r4-a', 'arithmetic', 4, 'exception'); ledger.registerRun('provider-r4-a', 'provider-r4-a-run'); expect(() => ledger.validator(binding, request)).toThrow(/binding/);
-    for (let i = 0; i < 4; i++) ledger.validator(selected, request);
-    expect(() => ledger.validator(selected, request)).toThrow(/Shared/); expect(() => ledger.registerRun('provider-r4-a', 'forbidden-second')).toThrow(/Run count/);
-    ledger.reconcile('provider-r4-a', [{ runId: 'provider-r4-a-run', status: 'completed', calls: [] }]); expect(() => ledger.begin('extra-r4', 'arithmetic', 4, 'exception')).toThrow(/Only/);
-    for (const [id, topic, round, runs] of [['b4', 'conditionals', 4, 1], ['a5', 'arithmetic', 5, 2], ['b5', 'conditionals', 5, 2]] as const) {
-      ledger.begin(id, topic, round, 'main'); const reports = [];
-      for (let i = 0; i < runs; i++) { const runId = id + i; ledger.registerRun(id, runId); for (let j = 0; j < 6; j++) ledger.validator(selected, request); reports.push({ runId, status: 'completed', calls: [] }); }
-      expect(() => ledger.registerRun(id, id + 'third')).toThrow(/Run count/); ledger.reconcile(id, reports);
-    }
-    expect(ledger.count()).toBe(45); expect(() => ledger.begin('unreviewed-repair', 'arithmetic', 5, 'repair')).toThrow(/not authorized/); ledger.close();
-  });
-  it('pins the existing twenty permits and permits only the reviewed A repair pair', () => {
-    const file = path(); const archived = readFileSync('docs/work-products/level-05-session-control/g01/real-commandcode/level05-real-ledger.jsonl', 'utf8').trim().split('\n').map(line => JSON.parse(line));
-    let previous = 'GENESIS'; const fixture = archived.map((row, index) => { const payload = { sequence: index + 1, previous, at: row.at, kind: row.kind, data: index === 0 ? { ...row.data, testOnly: true } : row.data }; const hash = createHash('sha256').update(JSON.stringify(payload)).digest('hex'); previous = hash; return { ...payload, hash }; });
-    writeFileSync(file, fixture.map(row => JSON.stringify(row)).join('\n') + '\n'); const hash = createHash('sha256').update(readFileSync(file)).digest('hex');
-    const review: ReviewedTopicRepair = { approvedBy: 'manager-within-approved-plan', topic: 'arithmetic', ledgerSha256: hash, browserStateSha256: 'a'.repeat(64), configurationFingerprint: 'b'.repeat(64), expectedPermits: 20, maximumRuns: 2, maximumPermits: 12 };
-    for (const [key, value] of [['topic', 'conditionals'], ['ledgerSha256', '0'.repeat(64)], ['maximumPermits', 24], ['expectedPermits', 0]] as const) {
-      const invalid = { ...review }; Reflect.set(invalid, key, value); expect(() => openRealLedger(file, authorization, true, undefined, undefined, undefined, invalid)).toThrow(/Topic repair/); expect(createHash('sha256').update(readFileSync(file)).digest('hex')).toBe(hash); unlinkSync(file + '.lock');
-    }
-    const ledger = openRealLedger(file, authorization, true, undefined, undefined, undefined, review), selected = ModelBindingSchema.parse({ ...binding, endpoint: 'https://api.commandcode.ai/provider/v1', model: 'deepseek/deepseek-v4.1-flash' });
-    expect(ledger.count()).toBe(20); expect(() => ledger.begin('b-not-approved', 'conditionals', 5, 'repair')).toThrow(/not authorized/); expect(ledger.count()).toBe(20);
-    ledger.begin('repair-a', 'arithmetic', 5, 'repair');
-    for (const runId of ['repair-a-exercise', 'repair-a-final']) { ledger.registerRun('repair-a', runId); for (let i = 0; i < 6; i++) ledger.validator(selected, request); expect(() => ledger.validator(selected, request)).toThrow(/limit/); }
-    expect(() => ledger.registerRun('repair-a', 'third')).toThrow(/Run count/); expect(ledger.count()).toBe(32);
-    ledger.reconcile('repair-a', ['repair-a-exercise', 'repair-a-final'].map(runId => ({ runId, status: 'completed', calls: [] })));
-    expect(() => ledger.begin('repair-again', 'arithmetic', 5, 'repair')).toThrow(/One repair/); expect(() => ledger.begin('b-still-not-approved', 'conditionals', 5, 'repair')).toThrow(/not authorized/); ledger.close();
-  });
-  it('requires new human approval for the single B exception and never replays A', () => {
-    const file = path(); const archived = readFileSync('docs/work-products/level-05-session-control/g01/real-commandcode-repair-arithmetic/level05-real-ledger.jsonl', 'utf8').trim().split('\n').map(line => JSON.parse(line));
-    let previous = 'GENESIS'; const fixture = archived.map((row, index) => { const payload = { sequence: index + 1, previous, at: row.at, kind: row.kind, data: index === 0 ? { ...row.data, testOnly: true } : row.data }; const hash = createHash('sha256').update(JSON.stringify(payload)).digest('hex'); previous = hash; return { ...payload, hash }; }); writeFileSync(file, fixture.map(row => JSON.stringify(row)).join('\n') + '\n');
-    const hash = createHash('sha256').update(readFileSync(file)).digest('hex');
-    const review: ReviewedAdditionalTopicRepair = { approvedBy: 'user', additionalFailedTopicRepairApproved: true, topic: 'conditionals', ledgerSha256: hash, browserStateSha256: 'a'.repeat(64), configurationFingerprint: '403a780ea4a8e5acf5f572635fedede20589e94ec808ee0375e84dbdaa4a18ac', expectedPermits: 22, maximumRuns: 2, maximumPermits: 12 };
-    const denied = openRealLedger(file, authorization, true); expect(() => denied.begin('no-user', 'conditionals', 5, 'repair-exception')).toThrow(/user-approved/); denied.close(); expect(createHash('sha256').update(readFileSync(file)).digest('hex')).toBe(hash);
-    for (const [key, value] of [['approvedBy', 'manager'], ['additionalFailedTopicRepairApproved', false], ['topic', 'arithmetic'], ['ledgerSha256', '0'.repeat(64)], ['configurationFingerprint', '0'.repeat(64)], ['maximumPermits', 24]] as const) { const bad = { ...review }; Reflect.set(bad, key, value); expect(() => openRealLedger(file, authorization, true, undefined, undefined, undefined, undefined, bad)).toThrow(/Additional topic/); expect(createHash('sha256').update(readFileSync(file)).digest('hex')).toBe(hash); unlinkSync(file + '.lock'); }
-    const ledger = openRealLedger(file, authorization, true, undefined, undefined, undefined, undefined, review), selected = ModelBindingSchema.parse({ ...binding, endpoint: 'https://api.commandcode.ai/provider/v1', model: 'deepseek/deepseek-v4.1-flash' });
-    expect(ledger.count()).toBe(22); expect(() => ledger.begin('replay-a', 'arithmetic', 5, 'repair-exception')).toThrow(/user-approved/); ledger.begin('repair-b', 'conditionals', 5, 'repair-exception');
-    for (const runId of ['b-exercise', 'b-final']) { ledger.registerRun('repair-b', runId); for (let i = 0; i < 6; i++) ledger.validator(selected, request); expect(() => ledger.validator(selected, request)).toThrow(/limit/); }
-    expect(ledger.count()).toBe(34); expect(() => ledger.registerRun('repair-b', 'third')).toThrow(/Run count/); ledger.reconcile('repair-b', ['b-exercise', 'b-final'].map(runId => ({ runId, status: 'completed', calls: [] }))); expect(() => ledger.begin('again-b', 'conditionals', 5, 'repair-exception')).toThrow(/user-approved/); ledger.close();
-  });
   it('allows one proven zero-HTTP preparation recovery with only five remaining shared exception permits', () => {
     const file = path(); let ledger = openRealLedger(file, authorization, true);
     ledger.begin('old-main-r4', 'arithmetic', 4, 'main'); ledger.registerRun('old-main-r4', 'old-main-run'); ledger.validator(binding, request); ledger.validator(binding, request); unlinkSync(file + '.lock');
