@@ -1,5 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { CallRecordSchema, NonSensitiveJsonSchema, type CallRecord, type ContentRef, type EvidenceSource, type ExternalCallContext, type JsonValue } from '@agent-learning/contracts';
+import { CallRecordSchema, NonSensitiveJsonSchema, sha256Hex, utf8Bytes, type CallRecord, type ContentRef, type EvidenceSource, type ExternalCallContext, type JsonValue } from '@agent-learning/contracts';
 import type { Redactor } from './redaction';
 
 export interface EvidenceReader { forSession(sessionId: string): EvidenceSource; getContent(sessionId: string, runId: string, contentId: string): { ref: ContentRef; value: JsonValue } | undefined; disposeSession(sessionId: string): void }
@@ -15,8 +14,8 @@ export function createEvidenceRepository(origin: 'real' | 'test'): { reader: Evi
     writer: {
       put(context, value, redactor) {
         const clean = NonSensitiveJsonSchema.parse(redactor.redact(value));
-        const bytes = Buffer.from(JSON.stringify(clean));
-        const ref: ContentRef = { contentId: randomUUID(), digest: createHash('sha256').update(bytes).digest('hex'), mediaType: 'application/json', byteLength: bytes.length };
+        const bytes = utf8Bytes(JSON.stringify(clean));
+        const ref: ContentRef = { contentId: crypto.randomUUID(), digest: sha256Hex(bytes), mediaType: 'application/json', byteLength: bytes.length };
         // A late adapter may finish normal cleanup with this detached, redacted ref, but cannot persist it.
         // Check after redaction too: injected redactors can synchronously dispose the session.
         if (!disposedSessions.has(context.sessionId)) contents.set(ref.contentId, { sessionId: context.sessionId, runId: context.runId, ref, value: clean });

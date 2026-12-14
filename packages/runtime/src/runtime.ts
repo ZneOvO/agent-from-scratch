@@ -1,8 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import {
   CallRecordSchema, DiagnosticSchema, ExecutionEvidenceSchema, JsonValueSchema, ModelDeltaSchema, ModelRequestSchema, ModelResponseSchema,
   CANVAS_VERSION, PLATFORM_DEFAULTS, PreparedRunSchema, RunReportSchema, StepResultSchema, ToolInvocationSchema,
-  ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_BOUNDS, TOOL_LOOP_VERSION, measureContextCodePoints, projectToolResult, toolFailureDisposition
+  ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_BOUNDS, TOOL_LOOP_VERSION, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, utf8ByteLength
 } from '@agent-learning/contracts';
 import type {
   ActivationOutput, BudgetUsage, CallRecord, CapabilityContext, CapabilityRegistration, ContentRef,
@@ -137,7 +136,7 @@ export class MemoryRuntimeService implements RuntimeService {
     const queued = this.queue.filter(id => this.runs.get(id)?.dependencies.sessionId === dependencies.sessionId).length;
     if (!canReserve && queued >= this.maxQueued) return { ok: false, diagnostics: [diagnostic('RUN_CAPACITY', 'Session run queue is full; retry after an active run finishes.', 'limit', true)] };
 
-    const id = `run-${randomUUID()}`;
+    const id = `run-${crypto.randomUUID()}`;
     let resolveCompletion!: (report: RunReport) => void;
     const completion = new Promise<RunReport>(resolve => { resolveCompletion = resolve; });
     const journal = new EventJournal(id, value => dependencies.redact(value), {
@@ -145,14 +144,14 @@ export class MemoryRuntimeService implements RuntimeService {
       ...(this.options.largeContentBytes === undefined ? {} : { largeContentBytes: this.options.largeContentBytes }), now: this.now
     });
     const run: Run = {
-      id, agentId: `agent-${randomUUID()}`, prepared: fixed,
+      id, agentId: `agent-${crypto.randomUUID()}`, prepared: fixed,
       // Snapshot references: later replacement of a caller's dependency object cannot swap adapters.
       dependencies: { ...dependencies }, registrations: registrations.value,
       status: 'queued', reserved: false, createdAt: this.now(), startedAt: null, endedAt: null,
       controller: new AbortController(), journal, state: {}, outputs: {}, visible: new Map(),
       iterations: Object.fromEntries(fixed.program.loopRegions.map(region => [region.regionId, 0])),
       usage: { steps: 0, modelCalls: 0, toolCalls: 0, elapsedMs: 0, contextCodePoints: 0 }, tokenUsage: null, modelResponses: 0,
-      calls: new Map(), responses: new Map(), batches: new Map(), diagnostics: [], reportId: `report-${randomUUID()}`, completion, resolveCompletion, activationRequests: new Map(),
+      calls: new Map(), responses: new Map(), batches: new Map(), diagnostics: [], reportId: `report-${crypto.randomUUID()}`, completion, resolveCompletion, activationRequests: new Map(),
       evidence: { version: '2.0.0', runId: id, activations: [], controlEdges: [], modelCalls: [], toolCalls: [] }, evidenceBytes: 0, stateWriters: new Map()
     };
     if (dependencies.sessionPort) run.session = new RunSession(dependencies.sessionPort, id, run.controller.signal, (response, results, messages) => {
@@ -208,7 +207,7 @@ export class MemoryRuntimeService implements RuntimeService {
   }
 
   private retainEvidence(run: Run, value: unknown): void {
-    run.evidenceBytes += Buffer.byteLength(JSON.stringify(value), 'utf8');
+    run.evidenceBytes += utf8ByteLength(JSON.stringify(value));
     if (run.evidenceBytes > 32 * 1024 * 1024) this.exhaust(run, 'EVIDENCE_LIMIT', 'Complete execution evidence exceeds 32 MiB; no truncated evidence is accepted.');
   }
 
@@ -330,7 +329,7 @@ export class MemoryRuntimeService implements RuntimeService {
     run.startedAt = this.now();
     run.journal.append({ ...this.identity(run), type: 'run.status', payload: { status: 'running' } });
     run.deadline = setTimeout(() => this.finish(run, 'failed', diagnostic('DURATION_LIMIT', 'The run exceeded its total duration limit.', 'limit')), run.prepared.limits.maxDurationMs);
-    run.deadline.unref();
+    unrefTimer(run.deadline);
     const flow = run.prepared.program.agents[0]!.flow;
     let current = flow.entryNodeId;
     let activation: Activation | undefined;
@@ -348,7 +347,7 @@ export class MemoryRuntimeService implements RuntimeService {
         const inputs = this.resolveInputs(run, node, registration);
         if (run.usage.steps >= run.prepared.limits.maxSteps) this.exhaust(run, 'STEP_LIMIT', 'The run exhausted its node activation budget.');
         run.usage.steps++;
-        const id = `activation-${randomUUID()}`;
+        const id = `activation-${crypto.randomUUID()}`;
         const started = run.journal.append({ ...this.identity(run), nodeId: node.id, activationId: id, type: 'node.started', payload: { kind: node.kind, regionIterations: { ...run.iterations } } });
         activation = { id, node, parentEventId: started.eventId, open: true, pending: 0, controller: new AbortController() };
         const evidence: ExecutionEvidence['activations'][number] = { activationId: id, nodeId: node.id, inputs: cloneObject(inputs), sources: Object.fromEntries(Object.entries(node.inputs).map(([port, ref]) => [port, { ref: structuredClone(ref), producerActivationId: ref.kind === 'output' ? run.visible.get(ref.nodeId)?.activationId ?? null : ref.kind === 'state' ? run.stateWriters.get(ref.key) ?? null : null }])), outputs: null, exit: null, regionIterations: { ...run.iterations } };
@@ -622,7 +621,7 @@ export class MemoryRuntimeService implements RuntimeService {
     activation.controller.signal.addEventListener('abort', onAbort, { once: true });
     const timeoutMs = kind === 'model' ? run.prepared.limits.modelTimeoutMs : run.prepared.limits.toolTimeoutMs;
     const timeout = setTimeout(() => controller.abort(fault('CALL_TIMEOUT', `${kind} call exceeded its configured timeout.`, run.prepared.contextMeasurement === 'wireMessages' ? 'limit' : 'network')), timeoutMs);
-    timeout.unref();
+    unrefTimer(timeout);
     activation.pending++;
     const context: ExternalCallContext = {
       sessionId: run.dependencies.sessionId, runId: run.id, agentId: run.agentId, activationId: activation.id,
@@ -737,7 +736,7 @@ export class MemoryRuntimeService implements RuntimeService {
       this.activeSessions.delete(run.dependencies.sessionId);
     }
     run.retention = setTimeout(() => { this.find(run.id); }, this.retentionMs);
-    run.retention.unref();
+    unrefTimer(run.retention);
     this.drain();
   }
 }

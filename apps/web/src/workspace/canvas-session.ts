@@ -1,6 +1,6 @@
 import { DraftSchema, VERSIONS, SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
 import type { LevelManifest } from '@agent-learning/contracts';
-import type { CanvasLastPassedResponse } from '../../../server/src/canvas/protocol';
+import type { CanvasLastPassedResponse } from '@agent-learning/contracts';
 import { importBuildLoopExecution } from '../../../../packages/levels/src';
 import { preserveCanvasForSession } from '../editor/sharedcanvas';
 import type { DesktopConnection } from '../desktop/bridge';

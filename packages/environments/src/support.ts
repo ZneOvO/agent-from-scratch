@@ -1,7 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type { Diagnostic } from '@agent-learning/contracts';
 
-export const id = () => randomUUID();
+export const id = () => crypto.randomUUID();
 export const now = () => new Date().toISOString();
 export function diagnostic(code: string, message: string, source: Diagnostic['source'] = 'environment'): Diagnostic {
   return { code, message, source, severity: 'error', retryable: source === 'environment', path: [] };

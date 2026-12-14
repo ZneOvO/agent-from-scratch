@@ -1,20 +1,10 @@
-import type { BuildRules, EnvironmentRegistry, EvidenceSource, ExecutionProfile, FixedInput, JudgeRegistry, LevelManifest, PublicLevelCatalog, Result, RunPurpose, SolutionSpec, TaskAttemptResult, PreparedRun, SessionBudgetPolicy } from '@agent-learning/contracts';
+import type { ApplicationRegistration } from '@agent-learning/contracts';
 import { VERSIONS } from '@agent-learning/contracts';
 import { createEnvironmentRegistry, createModelInputEnvironment, createReadonlyWebpageEnvironment } from '../../../packages/environments/src';
 import { createJudgeRegistry } from '../../../packages/evaluation/src';
 
-/** Server-owned course packages resolve cases and purposes; clients never supply a profile. */
-export interface RetainedAttempt { result: TaskAttemptResult; preparedRun: PreparedRun; evidenceSource: EvidenceSource }
-export interface AuthoringBoundary { baseline: SolutionSpec; rules: BuildRules }
-export interface ApplicationRegistration {
-  catalog: PublicLevelCatalog;
-  resolveSessionLevel?(level: LevelManifest, budgetPolicy?: SessionBudgetPolicy): LevelManifest;
-  environments: EnvironmentRegistry;
-  judges: JudgeRegistry;
-  resolveAuthoring?(level: LevelManifest, solution: unknown, input?: FixedInput, budgetPolicy?: SessionBudgetPolicy): Result<AuthoringBoundary>;
-  validateRetainedInput?(level: LevelManifest, input: FixedInput, find: (runId: string) => RetainedAttempt | undefined): Result<null>;
-  resolveProfile(level: LevelManifest, input: FixedInput, purpose: RunPurpose, budgetPolicy?: SessionBudgetPolicy): Result<ExecutionProfile>;
-}
+// 登记接口的类型已经挪到 contracts（packages/contracts/src/registration.ts），这里转出，原有的导入路径不用改。
+export type { ApplicationRegistration, AuthoringBoundary, RetainedAttempt } from '@agent-learning/contracts';
 
 /** N07 replaces this catalog provider with the three-level course registration. */
 export function pendingCourseRegistration(): ApplicationRegistration {

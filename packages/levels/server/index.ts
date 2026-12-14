@@ -1,10 +1,8 @@
-import { createHash } from 'node:crypto';
-import { NonSensitiveJsonSchema, SESSION_LEGACY_BUDGET, SessionBudgetPolicySchema, type SessionBudgetPolicy } from '@agent-learning/contracts';
-import type { CapabilityRegistry, CasePlan, CourseManifest, DependencySnapshot, ExecutionProfile, FixedInput, Judge, Result, RunPurpose, TaskEnvironment, VersionedRef } from '@agent-learning/contracts';
+import { NonSensitiveJsonSchema, SESSION_LEGACY_BUDGET, SessionBudgetPolicySchema, sha256Hex, type SessionBudgetPolicy } from '@agent-learning/contracts';
+import type { ApplicationRegistration, CapabilityRegistry, CasePlan, CourseManifest, DependencySnapshot, ExecutionProfile, FixedInput, Judge, Result, RunPurpose, TaskEnvironment, VersionedRef } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../../capabilities/src';
 import { createEnvironmentRegistry, createModelInputEnvironment } from '../../environments/src';
 import { createJudgeRegistry } from '../../evaluation/src';
-import type { ApplicationRegistration } from '../../../apps/server/src/registration';
 import { createLevelCatalog, publishedPackages, courseMetadata, connectModelInput, connectModelInputProblem } from '../src';
 import type { PublicLevelPackage } from '../src';
 import { validatePackage } from './validation';
@@ -28,7 +26,7 @@ export interface BackendLevelPackage {
 const fail = (code: string, message: string, path: string[] = []): Result<never> => ({ ok: false, diagnostics: [{ code, message, path, source: 'configuration', severity: 'error', retryable: false }] });
 export function dependency(kind: DependencySnapshot['kind'], ref: VersionedRef, value: unknown): DependencySnapshot {
   const content = NonSensitiveJsonSchema.parse(value);
-  return { kind, id: ref.id, version: ref.version, digest: createHash('sha256').update(JSON.stringify(content)).digest('hex'), content };
+  return { kind, id: ref.id, version: ref.version, digest: sha256Hex(JSON.stringify(content)), content };
 }
 /** Judge code stays in the server entry; snapshots include only the disclosed rule. */
 export function createConnectModelPackage(): BackendLevelPackage {

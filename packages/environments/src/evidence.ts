@@ -1,5 +1,4 @@
-import { NonSensitiveJsonSchema, BindingSpecSchema, CallRecordSchema, EvidenceBundleSchema, ModelRequestSchema, ModelResponseSchema, ToolInvocationSchema, ToolResultSchema } from '@agent-learning/contracts';
-import { createHash } from 'node:crypto';
+import { NonSensitiveJsonSchema, BindingSpecSchema, CallRecordSchema, EvidenceBundleSchema, ModelRequestSchema, ModelResponseSchema, ToolInvocationSchema, ToolResultSchema, sha256Hex, utf8Bytes } from '@agent-learning/contracts';
 import type { CallRecord, EvidenceBundle, EvidenceSource, JsonValue, PreparedRun, RunReport } from '@agent-learning/contracts';
 import { canonical, diagnostic, EnvironmentFault, id, now } from './support';
 
@@ -28,8 +27,8 @@ function verifyCutoffEvolution(fixed: CallRecord, observed: CallRecord): void {
 
 /** Cutoff anchors use the existing N04 v1 JSON byte representation, not a new shared digest format. */
 function verifyCutoffRequestContent(call: CallRecord, value: JsonValue): void {
-  const bytes = Buffer.from(JSON.stringify(value));
-  requireFact(call.requestRef.mediaType === 'application/json' && call.requestRef.byteLength === bytes.byteLength && call.requestRef.digest === createHash('sha256').update(bytes).digest('hex'), 'Cutoff request content differs from its fixed N04 JSON reference.');
+  const bytes = utf8Bytes(JSON.stringify(value));
+  requireFact(call.requestRef.mediaType === 'application/json' && call.requestRef.byteLength === bytes.byteLength && call.requestRef.digest === sha256Hex(bytes), 'Cutoff request content differs from its fixed N04 JSON reference.');
 }
 
 /** Read authoritative content, never model text or browser event caches as proof of a call. */

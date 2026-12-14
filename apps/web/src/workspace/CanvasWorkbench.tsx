@@ -9,7 +9,7 @@ import { HelpTip } from '../ui/HelpTip';
 import { BarPortal } from '../ui/BarPortal';
 import { ToolDeclarationSchema, VERSIONS, CANVAS_LEGACY_BUDGET, NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
 import type { ApiClient, Diagnostic, ExecutionEvidence, JsonObject } from '@agent-learning/contracts';
-import type { CanvasTarget } from '../../../server/src/canvas/protocol';
+import type { CanvasTarget } from '@agent-learning/contracts';
 import { COMPOSE_INPUTS, TOOL_TASK_PROMPT, canvasBudgetLimits, canvasPolicyForLimits } from '../../../../packages/levels/src';
 import { teachingQuantityDiagnostics } from '../../../../packages/capabilities/src';
 import { officialConnection } from '../credentials/connection-controller';

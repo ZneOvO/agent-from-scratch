@@ -2,20 +2,15 @@ import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from
 import { mkdir, open, readFile, link, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { AuthenticatedArchiveContentSchema, CallRecordSchema, ModelRequestSchema, ModelResponseSchema, RunReportSchema, SessionConfigurationSnapshotSchema, SessionMessageGroupSchema, ToolResultSchema, projectToolResult } from '@agent-learning/contracts';
+import { ArchivedCallSchema, ArchivedGroupSchema, ArchivedReportSchema, ArchivedRequestSchema, AuthenticatedArchiveContentSchema, AuthenticatedSessionScopeSchema, ModelRequestSchema, ModelResponseSchema, SessionConfigurationSnapshotSchema, ToolResultSchema, projectToolResult } from '@agent-learning/contracts';
 import type { AuthenticatedEvidenceEnvelope, Diagnostic, EvidenceSource, JsonObject, JsonValue, SessionArchive, SessionConfigurationSnapshot, SessionExecutionIdentity } from '@agent-learning/contracts';
 import { archiveConfigurations, compactSessionArchive, configurationFingerprint, expandEvidence, sessionContentDigest } from '../../../../packages/authoring/src';
 import { stableJson } from '../../../../packages/capabilities/src/schema';
 
 const KeySchema = z.strictObject({ version: z.literal(1), keyId: z.string().uuid(), key: z.string().regex(/^[a-f0-9]{64}$/) });
+// 存档内容的结构已经挪到 contracts（packages/contracts/src/session-archive.ts），这里转出，原有的导入路径不用改。
+export { ArchivedCallSchema, ArchivedGroupSchema, ArchivedReportSchema, ArchivedRequestSchema, AuthenticatedSessionScopeSchema };
 const configuration = SessionConfigurationSnapshotSchema;
-export const AuthenticatedSessionScopeSchema = z.strictObject({ workspaceId: z.string(), agentSessionId: z.string(), levelId: z.string(), topic: z.enum(['arithmetic', 'conditionals']) });
-const session = AuthenticatedSessionScopeSchema;
-/** Signed contents are server-owned, and include original authoring configuration for restart. */
-export const ArchivedCallSchema = z.strictObject({ record: CallRecordSchema, request: z.unknown(), response: z.unknown().nullable(), configuration, session });
-export const ArchivedGroupSchema = z.strictObject({ group: SessionMessageGroupSchema, configuration, session });
-export const ArchivedRequestSchema = z.strictObject({ record: CallRecordSchema, request: ModelRequestSchema, inputIds: z.array(z.string()), groupIds: z.array(z.string()), configuration, session });
-export const ArchivedReportSchema = z.strictObject({ report: RunReportSchema, configuration, session });
 // The same contents without their configuration, which verify() checks once per distinct configuration.
 const ArchivedCallBodySchema = ArchivedCallSchema.omit({ configuration: true }), ArchivedGroupBodySchema = ArchivedGroupSchema.omit({ configuration: true });
 const ArchivedRequestBodySchema = ArchivedRequestSchema.omit({ configuration: true }), ArchivedReportBodySchema = ArchivedReportSchema.omit({ configuration: true });

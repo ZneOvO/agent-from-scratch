@@ -15,3 +15,8 @@ export * from './canvas';
 export * from './connection-target';
 
 export * from './output-budget';
+export * from './canvas-protocol';
+export * from './session-archive';
+export * from './registration';
+export * from './sha256';
+export * from './platform';
