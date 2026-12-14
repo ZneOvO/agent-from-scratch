@@ -92,4 +92,5 @@ export function createDesktopBridge(scope: Window = window) {
     dispose() { native.removeEventListener('message', listener); visibilityListeners.clear(); for (const waiter of pending.values()) { clearTimeout(waiter.timer); waiter.reject(new Error('Desktop bridge disposed')); } pending.clear(); },
   };
 }
-export type DesktopBridge = NonNullable<ReturnType<typeof createDesktopBridge>>;
+/** storage 是 'browser' 时，这是网页版的实现：记住的 key 明文存在浏览器里，没有系统级加密。 */
+export type DesktopBridge = NonNullable<ReturnType<typeof createDesktopBridge>> & { readonly storage?: 'browser' };

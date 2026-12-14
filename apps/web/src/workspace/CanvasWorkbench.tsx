@@ -403,7 +403,7 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
       if (reason) { setNotice(reason); return; }
       const result = await canvasRequest<CanvasEvaluationResponse>(`/runs/${latest.runId}/evaluate`, { canvasVersion: '2.0.0', workspaceId: latest.workspaceId, methodHash: latest.method.methodHash, input: latest.input, requestId: crypto.randomUUID(), editorState: latest.editorState });
       if (!fresh()) return;
-      setNotice(`历史运行 / 原配置：${result.judgment.summary} 此成绩属于原方法，当前方法进度保持独立。`);
+      setNotice(`历史运行 / 原配置：${result.judgment.summary} 这个成绩记在当时的方案上，不影响当前方案的进度。`);
       if (result.completion) setHistoricalCompletion(result.progress.origin);
       // Never publish old progress or restore/persist any portion of the current draft.
       await reader.refresh(); if (!fresh()) return;

@@ -1,13 +1,14 @@
 # apps/web：界面
 
-本文描述 0.4.0 的代码：浏览器界面 + 本地 Node 后端（[apps/server](../server/README.md)）。[纯网页版迁移](../../docs/plans/browser-only/implementation-plan.md)已批准，还没开工。术语见 [CONTEXT.md](../../CONTEXT.md)。
+本文描述 `browser-only` 分支上的代码。[纯网页版迁移](../../docs/plans/browser-only/implementation-plan.md)做到了阶段 2：第 1–4 关已经能只靠浏览器运行（页面里的[本地后端](src/local-backend/README.md)）；第五关和桌面版仍然用本地 Node 后端（[apps/server](../server/README.md)）。术语见 [CONTEXT.md](../../CONTEXT.md)。
 
 ## 它做什么
 
 - React 19 + Vite 的单页应用。入口是 `index.html` → `src/main.tsx` → `WorkspaceApp`。
 - 学习者在这里做三件事：在画布工作台上搭第 1–4 关的方案；在第五关编辑 Agent 内核，并在会话页里和它对话；读教学页。
-- 界面不调用模型、不执行工具、不判分，这些都在后端。界面只导入 `packages/levels`、`authoring`、`capabilities` 和 `integrations/src/model-presets.ts`，没有导入 `runtime` 和 `evaluation`。
-- 第 1–4 关的运行记录和成绩存在后端；画布草稿、第五关的会话存档和通关记录、阅读进度存在浏览器的 IndexedDB。
+- 界面组件不调用模型、不执行工具、不判分，这些都在后端。后端有两个：页面里的本地后端（`src/local-backend/`，只有第 1–4 关），和 Node 后端（`apps/server`）。用哪个见下面“怎么连后端”。
+- 除了 `src/local-backend/`，界面只导入 `packages/levels`、`authoring`、`capabilities` 和 `integrations/src/model-presets.ts`。`src/local-backend/` 另外导入 `runtime`、`evaluation`、`environments` 和 `integrations`。
+- 用本地后端时，第 1–4 关的运行记录和成绩存在浏览器的 IndexedDB；用 Node 后端时存在后端。画布草稿、第五关的会话存档和通关记录、阅读进度一直存在浏览器的 IndexedDB。
 
 ## 目录
 
@@ -15,7 +16,8 @@
 
 | 位置 | 内容 |
 | --- | --- |
-| `main.tsx` | 入口：`createBrowserWorkspace()` 装配服务，渲染 `WorkspaceApp` |
+| `main.tsx` | 入口：按 Vite 的模式决定用哪个后端，`createBrowserWorkspace()` 装配服务，渲染 `WorkspaceApp` |
+| `local-backend/` | 页面里的本地后端和浏览器版桥接，见 [local-backend/README.md](src/local-backend/README.md) |
 | `WorkspaceApp.tsx` | 应用外壳：建立平台会话、读课程目录、课程导航、按关卡挂载工作台或第五关页面、挂教学页 |
 | `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、运行进度 `canvas-runtime-observer.ts`；第五关的 `session-controller.ts`、`session-store.ts`、`session-lease.ts`、`session-recovery.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
 | `editor/sharedcanvas/` | 画布组件 `TeachingCanvas`（基于 `@xyflow/react`）：节点外观、端口中文名（`visual-model.ts`）、连线、手势、布局 |
@@ -43,7 +45,12 @@
 
 ## 怎么连后端
 
-所有请求都是相对路径 `/api/v1/...`，带 `credentials: 'same-origin'`。开发时由 Vite 代理到 `127.0.0.1:3000`（根目录 `vite.config.ts`）。共四条请求路径：
+所有请求都是相对路径 `/api/v1/...`，带 `credentials: 'same-origin'`。谁来回答，由 `main.tsx` 在启动时决定：
+
+- **Node 后端**（默认）：请求由 Vite 代理到 `127.0.0.1:3000`（根目录 `vite.config.ts`），或者由后端自己提供页面。`corepack pnpm dev`、`corepack pnpm build`、桌面版、各个测试服务都是这样。
+- **本地后端**（Vite 的 web 模式，`corepack pnpm dev:web`）：`installLocalBackend()` 替换全局 `fetch`，同源的 `/api/v1` 请求交给页面里的本地后端，其余请求原样放行。只有第 1–4 关。
+
+共四条请求路径，两种后端下都不用改：
 
 | 路径 | 文件 | 用在哪 | 能否注入传输层 |
 | --- | --- | --- | --- |
@@ -56,12 +63,12 @@
 - **运行进度**：
   - 第 1–4 关用 `fetch` 读 SSE（`GET /runs/:runId/events?afterSeq=`）。断线后最多重连 3 次，间隔 1、2、3 秒。
   - 第五关每 5 秒轮询一次并发心跳（`session-controller.ts` 的 `observe()`）。SSE（`.../events`）每来一批事件只是提前触发一次同样的轮询。运行详情另经 `RunObserver`（`workspace/observer.ts`）读 `GET /runs/:runId`、事件流和内容。
-- **两个工作区 ID**：
+- **工作区 ID**：
   - 浏览器本地 ID：`IndexedWorkspace` 第一次打开时生成，存在 `workspaceIdentity` 表，经请求头 `x-agent-workspace-id` 发出。第五关用它。
-  - 画布 ID：`GET /canvas/workspace` 返回，由桌面外壳分配。画布草稿的键、连接目标、阅读进度的键都用它。
-- **桌面桥接**（`desktop/bridge.ts`）：只在 WebView2 里存在（`window.chrome.webview`），普通浏览器里 `createDesktopBridge()` 返回 `undefined`。它负责：
-  - 记住的连接：列出、保存、恢复、删除；
-  - 凭据文件：导入（选文件、确认、取消、记住、释放）和导出；
+  - 画布 ID：`GET /canvas/workspace` 返回。画布草稿的键、连接目标、阅读进度的键都用它。用本地后端时它就是浏览器本地 ID，两个合成了一个；用 Node 后端时由桌面外壳分配。
+- **桌面桥接**（`desktop/bridge.ts`）：接口只有一个，实现有两个。WebView2 里（`window.chrome.webview`）是桌面外壳的实现，由 `createDesktopBridge()` 创建。用本地后端时是浏览器版（`local-backend/browser-bridge.ts`），经 `WorkspaceServices.bridge` 传入。两者都没有时是 `undefined`。它负责：
+  - 记住的连接：列出、保存、恢复、删除。浏览器版存在 IndexedDB 里，没有加密；
+  - 凭据文件：导入（选文件、确认、取消、记住、释放）和导出。浏览器版的导出是下载一个文件；
   - 关窗前保存：`registerFlush`，等草稿、第五关存档和阅读进度写完；
   - 窗口是否可见：教学媒体和画布动效用它决定是否播放；
   - `openExternal`、`writeClipboard`：已定义，界面没有调用。
@@ -74,6 +81,8 @@
 | `agent-learning-workbench-v2` | 1 | `drafts`，键是 `画布工作区ID/关卡ID` | `workspace/canvas-store.ts` |
 | `agent-learning-tutorial-progress-v1` | 1 | `progress` | `tutorials/progress-store.ts` |
 | `agent-learning-canvas-v2` | 1 | `drafts` | 只有 harness 用（`editor/sharedcanvas/persistence.ts`） |
+| `agent-learning-canvas-runs-v1-<来源>-<工作区ID>` | 1 | `metadata`、`runs`、`judgments`、`accepted`、`completions`、`lastPassed`、`teaching` | 本地后端：第 1–4 关的运行记录、成绩和通关记录（`local-backend/store.ts`） |
+| `agent-learning-connections-v1` | 1 | `connections` | 本地后端：勾选“记住”的模型连接，含明文 key（`local-backend/browser-bridge.ts`） |
 
 - `IndexedWorkspace` 类的默认库名是 `agent-learning-workspace`，正式入口传的是带 `-v2` 的名字。
 - `localStorage` 只放界面偏好：选中的关卡、选中的会话、画布紧凑视图、开发信息开关、已关闭的提示、上次的服务实例标识。
@@ -88,9 +97,10 @@
 
 ## 运行与测试
 
-- **开发**：`corepack pnpm dev`，同时启动前端（`http://127.0.0.1:5173`）和后端（3000 端口）。
-- **普通浏览器里进不去关卡**：画布工作区身份只在后端以 `--launcher` 启动时由桌面外壳传入。没有它，`/canvas/*` 接口返回 `WORKSPACE_SCOPE` 或 `DESKTOP_WORKSPACE_REQUIRED`。按代码，`WorkspaceApp` 启动时先请求 `/canvas/workspace`，这一步失败后课程目录也不会加载。
-- **在浏览器里预览**：`node node_modules/tsx/dist/cli.mjs tests/integration/level05/e2e/server.ts`，打开 `http://127.0.0.1:30905`。前四关已通关，模型和网页由本地替身应答。
+- **只开前端**：`corepack pnpm dev:web`（`vite --mode web`），打开 `http://127.0.0.1:5173`。用本地后端，能做第 1–4 关，要填自己的 API key。2026-12-14 时这条路只用测试验证过，还没有在真实浏览器里打开过。第三、四关要先有 `public/webpage-library/`（见下面“纯网页版迁移”）。
+- **前端加 Node 后端**：`corepack pnpm dev`，同时启动前端（`http://127.0.0.1:5173`）和后端（3000 端口）。这样启动的页面用 Node 后端。
+- **用 Node 后端时，普通浏览器里进不去关卡**：画布工作区身份只在后端以 `--launcher` 启动时由桌面外壳传入。没有它，`/canvas/*` 接口返回 `WORKSPACE_SCOPE` 或 `DESKTOP_WORKSPACE_REQUIRED`。按代码，`WorkspaceApp` 启动时先请求 `/canvas/workspace`，这一步失败后课程目录也不会加载。
+- **在浏览器里预览五关（Node 后端加测试替身）**：`node node_modules/tsx/dist/cli.mjs tests/integration/level05/e2e/server.ts`，打开 `http://127.0.0.1:30905`。前四关已通关，模型和网页由本地替身应答。
 - **单元测试**：`corepack pnpm exec vitest run apps/web`。测试在 `apps/web/tests/` 和 `src` 里的 `*.test.ts(x)`。`src/tutorials/catalog/catalog.test.ts` 现在加载失败，原因见 [catalog/README.md](src/tutorials/catalog/README.md)。
 - **harness 目录**：单独打开某个组件的页面，加上驱动它的脚本。正式入口不导入它们。
   - `src/editor/sharedcanvas/harness/`（画布）、`src/editor/loop/harness/`、`src/editor/session/harness/`（内核编辑器）、`src/workspace/component-details/harness/`（组件详情）、`src/tutorials/harness/`（教学页播放器）；
@@ -100,20 +110,21 @@
 
 ## 纯网页版迁移要改的地方
 
-依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)阶段 1–5：
+依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)。
+
+已做完（阶段 1–2，2026-12-14）：
+
+- `src/` 下除了测试和 harness，不能导入 Node 模块和后端代码，由边界检查保证（`pnpm lint`）。
+- `src/local-backend/`：第 1–4 关的路由、画布服务、IndexedDB 存储、浏览器版桥接。启动时装 fetch 垫片，关页面前有运行在进行时弹出提示。
+- 工作区 ID 合并成一个。课程和关卡目录直接从 `packages/levels` 导入。
+- key 默认只在内存，勾选“记住”才存 IndexedDB；导出改为下载文件。`ui/help-text.ts` 里“记住连接”的说明在浏览器版下换了一段。
+
+还没做：
 
 - **课程网页库**：快照文件放 `public/webpage-library/`，随站点一起发布。用 `corepack pnpm webpage-library:build` 生成，要在能访问 docs.python.org 的机器上运行。2026-12-14 时还没有生成，这个目录还不存在。
-- **新增 `src/local-backend/`**：路由、画布服务、会话服务、IndexedDB 存储、fetch 版模型传输。逻辑从 `apps/server` 移植。
-- **启动时装 fetch 垫片**：在 `main.tsx` 里拦截 `/api/v1`，其余放行。四条请求路径都不用改。SSE 接口返回 `text/event-stream` 的 `Response` 即可。
-- **不再从 `apps/server` 导入**：
-  - 源码已做完（阶段 1，2026-12-14）：`workspace/canvas-api.ts`、`workspace/canvas-session.ts`、`workspace/CanvasWorkbench.tsx` 的画布接口类型改从 `@agent-learning/contracts` 导入。`src/` 下除了测试和 harness，已进边界检查（`pnpm lint`），不能导入 Node 模块和后端代码；
-  - 还没改的：
-    - harness：`editor/sharedcanvas/harness/server.ts`、`interaction-server.ts`、`workspace/component-details/harness/server.ts`；
-    - 测试：`tests/connection-fixture.ts`、`connection-http.test.ts`、`session-http-join.test.ts`、`connection-native/server.ts`。
-- **浏览器版桥接**：实现 `DesktopBridge` 同一个接口。连接控制器只依赖它的类型，不用改。key 默认只在内存，勾选“记住”才存 IndexedDB；导出改为下载文件。
-- **工作区 ID 合并成一个**。
-- **课程和关卡目录**改为直接从 `packages/levels` 导入。
-- **文案**：`ui/help-text.ts` 的“记住连接”、`CanvasCredentialPanel.tsx` 和 `WorkspaceApp.tsx` 里提到桌面应用、课程服务的句子、教学页里“加密保存在这台电脑”的说明。
-- **关页面前**有运行在进行时弹出提示。
+- **第五关**（阶段 3）：会话服务搬进 `src/local-backend/`。在那之前，用本地后端时课程目录里没有第五关，第四关通关后的“进入下一关”按钮点了没有反应。开工前要先定的事（刷新页面、跨标签页锁定等）见实施计划第 10 节。
+- **不再从 `apps/server` 导入**的收尾：
+  - harness：`editor/sharedcanvas/harness/server.ts`、`interaction-server.ts`、`workspace/component-details/harness/server.ts`；
+  - 测试：`tests/connection-fixture.ts`、`connection-http.test.ts`、`session-http-join.test.ts`、`connection-native/server.ts`。`connection-http.test.ts` 的场景已经在 `local-backend-connection.test.ts` 里对着本地后端重写了一份，旧的随 `apps/server` 一起删。
+- **文案**：`CanvasCredentialPanel.tsx` 和 `WorkspaceApp.tsx` 里提到桌面应用、课程服务的句子（“重新连接课程服务”“请重新打开应用”等，只在出错时出现）、教学页里“加密保存在这台电脑”的说明。
 - **删除**上面列出的未挂载代码，以及 `HttpApiClient` 里只有旧界面在用的方法。
-- 第五关开工前要先定的事（刷新页面、跨标签页锁定等）见实施计划第 10 节。
