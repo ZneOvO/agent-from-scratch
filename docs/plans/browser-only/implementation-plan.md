@@ -1,6 +1,6 @@
 # 纯网页版实施计划
 
-- 状态：待批准（第 9 节有 8 项待确认，每项都给了默认做法）
+- 状态：**已批准，尚未开工**（2026-12-14 批准，第 9 节 8 项全部按默认做法执行）。接手时先读第 10 节最后一条进度记录
 - 日期：2026-12-14
 - 依据：[可行性调研](feasibility.md)、[后续关卡设计](later-levels.md)，以及对 master（`a0dd1de`）源码的调研
 
@@ -137,7 +137,7 @@
 
 ### 阶段 0 · 准备与技术验证（小）
 
-- 从 `main` 新建 `browser-only` 分支（三份方案文档已经提交）。
+- 从 `main` 新建 `browser-only` 分支。**已完成**，见第 10 节。
 - 写一个技术验证页面，确认四件事：
   1. 在真实浏览器里，用 fetch 流式调用 DeepSeek 并完成一次工具调用。这一步需要真实 key，见 9.5。
   2. 自带的同步 SHA-256 和 WebCrypto 的计算结果一致。
@@ -215,7 +215,7 @@
 - **安全**：页面加上 CSP，只允许连接课程站自身和已验证的模型服务商；用户自行填写的服务地址另行放行。
 - **文案与文档**：
   - 修改连接面板和教学页中关于"加密保存在这台电脑"的说明；
-  - 重写 README 和 ADR 0003。
+  - 更新 README 的运行说明；按纯网页版的实际结构写一份新的架构说明（旧的设计期架构文档已删除）；重写各模块目录下的 README。ADR 已经写好（[0005](../../adr/0005-browser-only-runtime.md) 取代 0003）。
 - **教学录像**：重录受影响的 4 段，第一关 3 段、第五关 1 段。
 - 版本号记为 0.5.0。
 
@@ -284,7 +284,7 @@
 ### 阶段 13 · 收尾 1.0.0（中）
 
 - 第 1–11 关完整走查。
-- 同步正式课程文档：`curriculum.md`、`roadmap.md`、`level-design.md`、`evaluation.md`、`levels/06–11`。
+- 核对正式课程文档和实际实现一致：`curriculum.md`、`evaluation.md`、`levels/01–11`。这些文档已在 2026-12-14 按确认的设计改写过；每关的细案确认后随手写回对应的关卡文档，这里只做最后核对。
 - 补齐教学素材。
 - 在 Chrome 和 Edge 最新版上完整验证，Firefox 抽查。
 - 版本号记为 1.0.0。
@@ -302,7 +302,7 @@
 
 - **每个阶段**：
   - lint、类型检查、vitest、构建全部通过。
-  - 本机 pnpm 版本和锁定版本不一致，在 9.1 解决之前直接用 node 运行这些工具。
+  - 用 `corepack pnpm` 运行（锁定的 11.19.0），或者直接用 node 运行 `node_modules` 里的工具。
 - **边界检查**：前端和引擎包都不能导入 Node 或服务端代码。
 - **端到端测试**：
   - 对构建后的静态页面运行 Playwright，模型请求用 `page.route` 拦截应答。
@@ -322,7 +322,7 @@
 | 便宜模型改代码成功率低 | 题目小、测试报错清楚、上限放宽；关卡细案阶段用真实模型试跑，按结果调整 |
 | Pyodide 体积大、启动慢 | 进入第九关时才预加载并显示进度；资源放在本站 |
 | 沙箱需要第二个来源 | 本地开发用另一个端口；部署时用子域名，备案后统一配置 |
-| 新增依赖需要联网下载，而且本机 pnpm 版本和锁定版本不一致，装不了包 | 见 9.1 |
+| 新增依赖需要联网下载 | 到对应阶段再下载，届时说明文件名、来源和大小，见 9.1 |
 | 后台标签页计时器降频 | 删除心跳判定；运行时长按实际时间计算；必要时把本地后端搬进 Worker |
 | 服务商改变 CORS 策略 | 连接面板只列出验证过的服务商，其余标为"可能不可用" |
 | 新关卡的教学素材工作量大 | 复用现有的图解生成器；先做图解，录像按需补 |
@@ -336,7 +336,9 @@
 - 多语言。
 - 移动端适配：现在的界面按桌面浏览器设计。
 
-## 9. 需要你确认的事项
+## 9. 已确认的事项
+
+2026-12-14：下面 8 项全部按各自的“默认”执行。唯一的变化在 9.1：新电脑上用 corepack 就能取得锁定的 pnpm 11.19.0，所以不改锁定版本。
 
 ### 9.1 新依赖与 pnpm 版本
 
@@ -346,7 +348,7 @@
   - `node-diff3`（阶段 11）。
 
   三者都需要联网下载。
-- **pnpm 版本**：`package.json` 锁定 pnpm 11.19，本机是 11.25，现在装不了任何依赖。需要把锁定版本改成 11.25。
+- **pnpm 版本**：保持锁定的 11.19.0，用 `corepack pnpm` 运行。（原先笔记本上装的是 11.25，和锁定版本不一致，曾打算改锁定版本；换电脑后不再需要。）
 - **默认**：同意。到对应阶段再下载，届时会再告诉你文件名、来源和大小。SHA-256 自己实现，不新增依赖。
 
 ### 9.2 分支与提交
@@ -422,3 +424,101 @@
 - 要找回某个证据文件，可以从 `master` 取回，例如 `git checkout master -- <路径>`。
 
 **以后的开发**：从 `main` 开始。
+
+### 2026-12-14 · 计划批准；换到新电脑；文档整理与交接
+
+**这一条是接手时最先要读的。** 这次只做了文档整理和交接准备，没有写任何网页化的代码。下一步是阶段 0，等你说开始再动手。
+
+#### 决定
+
+- 计划批准，第 9 节 8 项全部按默认执行。
+- 历次交付的过程记录、动工前的架构设计稿、桌面版发布说明：直接删除，不归档，git 历史就是归档。
+
+#### 新电脑上的环境
+
+- 项目目录是从 GitHub 下载的 zip，原本没有 `.git`。已经在原地初始化，并对齐到 GitHub 的历史：
+  - 远端 `origin` = `https://github.com/ZneOvO/agent-from-scratch.git`；
+  - 本地 `main` = `origin/main` = `b864570`，对齐时工作区和它逐字节一致；
+  - `browser-only` 分支从 `b864570` 新建，这次的文档整理提交在它上面。
+  - **没有推送过任何东西。** 以后推送 `browser-only` 就是在 GitHub 上新增一条分支；合并回 `main` 是普通的快进，不会有"两段不相干历史"的问题。
+- 旧的 `master`（592 次提交）和全部验收证据文件仍然只在笔记本上，这台电脑和 GitHub 上都没有。
+- Node 24.19.0 已安装。pnpm 没有单独安装，用 `corepack pnpm`（自动取得锁定的 11.19.0）。依赖已按锁文件装好。`gh` 命令行没有安装。
+- 在浏览器里预览 0.4.0：`node node_modules/tsx/dist/cli.mjs tests/integration/level05/e2e/server.ts`，地址 `http://127.0.0.1:30905`。已实际启动确认能打开首页。
+
+#### 基线（`b864570`，改文档之前）
+
+| 检查 | 结果 |
+| --- | --- |
+| eslint、边界检查 | 通过 |
+| 类型检查 | 通过 |
+| 构建 | 通过（前端 JS 1.36 MB，gzip 后 413 KB） |
+| vitest | 121 个文件：111 通过，9 失败，1 跳过。1195 个用例：1172 通过，15 失败，8 跳过 |
+| 端到端测试、桌面打包 | 没有在这台电脑上跑 |
+
+15 个失败用例和 1 个加载失败的测试文件，原因只有两类，都和代码逻辑无关：
+
+1. **读不到验收证据文件**（14 个用例，加上 `apps/web/src/tutorials/catalog/catalog.test.ts` 整个文件加载失败）。这些测试直接读 `docs/work-products/` 下的 JSON，而建立干净的 `main` 时，那里的非 md 文件都没有带过来。
+2. **权限问题**（1 个用例）：`apps/server/tests/real-call-budget.test.ts` 要把 `C:\Program Files\nodejs\node.exe` 硬链接到临时目录，这台电脑上报 `EPERM`。它测的是桌面版的本地服务，阶段 5 会随 `apps/server` 一起删除。
+
+第 1 类缺的文件：
+
+| 缺的文件（都在 `docs/work-products/` 下） | 用到它的测试 |
+| --- | --- |
+| `level-04-build-loop/g01/real/completion-proof.json` | `packages/levels/tests/session-control.test.ts`（5 个用例）、`tests/integration/level05/frontend.test.ts`（2）、`tests/integration/canvas-onboarding-gate/reward-compatibility.test.ts`（1） |
+| `level-04-build-loop/n01/` 目录（`introduction.json`、`composite-continuation-input.json` 等） | `packages/integrations/tests/context-sizing.test.ts`、`packages/runtime/tests/continuation.test.ts` |
+| `level-05-session-control/n01/` 目录（`measurement.json` 等） | `packages/integrations/tests/level05-context-sizing.test.ts` |
+| `level-05-session-control/g01/` 下三个目录里的 `level05-real-ledger.jsonl` | `tests/integration/level05/real-ledger.test.ts`（3） |
+| `canvas-teaching-content-refinement/n04/page-media-map.json` | `apps/web/src/tutorials/catalog/catalog.test.ts` |
+
+**阶段 1 开工前要处理**，否则"原有测试全部通过"这个完成标志无从谈起。建议：从笔记本的 `master` 把这几个文件取出来，放进 `tests/fixtures/` 下的固定位置并改测试里的路径（它们是测试夹具，不该放在文档目录里）。其中 `completion-proof.json` 是第四关的通关快照，第五关的测试拿它当起点，迁移第五关时一定用得上；`real-ledger` 那三个测的是桌面版真实验收的费用台账，可以直接删测试。
+
+#### 文档整理
+
+- **删除 674 个文件**（`docs` 从 13 MB 降到 0.7 MB）：
+  - `docs/handoffs`、`docs/execution`、`docs/work-products` 全部；
+  - `docs/plans` 下 12 个已完成的计划包（保留 `browser-only`、`ui-refresh-b`、`learner-experience`）；
+  - `docs/architecture.md`、`architecture-guide/`、`architecture-modules/`、`architecture-review-2026-09-08.md`、`development/`；
+  - `docs/release/`；
+  - `docs/roadmap.md`、`docs/level-design.md`（仍然有效的内容并进了 `curriculum.md`）、`docs/levels/05-load-skill.md`。
+- **重写**：
+  - `README.md`、`docs/curriculum.md`、`docs/evaluation.md`；
+  - `docs/levels/01–05`：原来是 9、10 月的设计稿，没有跟上画布改版和 0.4.0。现在按代码写成"现行行为"，数值都从代码里读出并注明了来源文件；
+  - `docs/levels/06–11`：按[后续关卡设计](later-levels.md)改写。第八、九关对调后文件改名为 `08-long-term-memory.md`、`09-coding-tools-and-permissions.md`。
+- **新增**：`docs/README.md`（文档索引）、`docs/adr/0005-browser-only-runtime.md`（取代 0003）。
+- **小改**：`CONTEXT.md`（去掉"精简 harness"和导出，加入体验模式、课程网页库、关卡细案、权限相关术语）；ADR 0002、0003、0004；本计划和另外两份方案文档里过时的引用；保留文档里指向已删文件的链接改成纯文字。全仓库 md 的相对链接检查通过，没有坏链。
+- **没有动**：`apps/*/README.md`、`packages/*/README.md`、`tests/integration/README.md`、`docs/research/`、`plans/ui-refresh-b/`、`plans/learner-experience/` 的正文。各模块的 README 里还有旧的施工编号，到迁移对应模块时再重写。
+- 第 1–5 关文档是读代码写的，没有运行应用逐项核对。每份文档里核实不了的内容都没有写。
+
+#### 读代码时发现、本计划原先没写到的点
+
+阶段 3（第五关）开工前要定：
+
+1. **刷新页面。** 现在刷新后能接回同一次运行（连接代次加一），并且只暂停"下一任务"。教学页 `l5-recovery`、`l5-queue-paused`，`round-copy.ts:112`，以及端到端测试 `course.spec.ts:310` 的"连接代次 2"断言都依赖这一点。运行搬进页面后，刷新就等于运行结束，这部分教学内容和断言必须改。这和 2.1 节"教学语义都要保留"有冲突，需要你决定怎么改。
+2. **跨标签页锁定。** 它不在 2.1 的删除清单里，但现在本地租约要等服务端答复"已结束 / 空闲"才释放（`apps/web/src/workspace/session-lease.ts`）。没有服务端以后，标签页崩溃会留下死锁，需要新的释放规则。
+3. **排队上限**不是一个 3：补充和下一任务**各** 3 条，已暂停的也占名额。这个 3 在 `coordinator.ts:144,389,441` 是写死的，没有读 `SESSION_CONTROL_BOUNDS`。
+4. **配置指纹包含关卡自带的教学文字**（`packages/authoring/src/session.ts:19-25`），改文字会改指纹。网页版不迁移旧数据，这条约束可以借机去掉，但要明确去掉。
+5. **"先存盘再确认"的握手**：2.1 节把它列为可删，风险对策又说阶段 3 保留原协议。以后者为准：阶段 3 保留，阶段 6 合并服务时去掉。
+6. 第五关的路由实际约 30 条（含 3 条存档分块上传），比 2.1 节写的"约 25 条外加 3 条旧路由"多；移植时以 `apps/server/src/agent-sessions/routes.ts` 为准逐条清点。
+
+阶段 2（第 1–4 关）要注意：
+
+7. **课程网页库**以本计划为准（构建时提取成快照）。可行性调研里写的"浏览器内用 DOMParser + Readability 解析"作废。
+8. `packages/levels/src/{connect-model,compose-messages,call-tools,build-loop}.ts` 的关卡清单里还留着改版前的教学文字和规则（例如"回复被截断也算通过"），和现行行为相反。画布和教学页不读这些文字，但清单仍然提供课程目录和上限基数，清理时别当成现行规则。
+9. 现行行为和旧设计不同的两处，迁移时按现行行为保留：回复被截断时运行直接失败；第四关只要有一次工具调用失败，这次运行就不能通过。
+10. 界面和服务端还有没跟上[学习体验规范](../learner-experience/standards.md)的旧用语（`apps/server/src/canvas/service.ts` 的报错里有"教学轮""公开题组""最后通过版"；`CanvasWorkbench.tsx` 里有"此成绩属于原方法"）。移植画布服务时顺手改掉。
+11. "运行设置"的说明文字和实际不符：写着"前三关每次运行只调用 1 次"，实际上限四关都是 2–6（只调用 1 次是评测规则）；第 1、2 关没有工具，却显示"工具调用 4 次"。
+
+#### 已删文档里，迁移时可能要查的
+
+用 `git show b864570:<路径>` 查看：
+
+| 路径 | 什么时候用 |
+| --- | --- |
+| `docs/work-products/first-four-canvas-experience/n03/api-and-storage.md` | 阶段 2 移植画布服务：接口、成绩规则、原因码、存储事务 |
+| `docs/release/desktop-bridge-v1.md` | 阶段 2 实现浏览器版的桌面桥接接口 |
+| `docs/plans/level-05-session-control/supporting/source-spec.md` | 阶段 3 核对第五关的原始设计意图 |
+| `docs/architecture.md`、`docs/architecture-modules/` | 想了解某个模块最初的设计理由时 |
+
+#### 下一步
+
+阶段 0（技术验证）。开工前先处理上面"缺的文件"一节，并把第 1、2 点拿来确认。

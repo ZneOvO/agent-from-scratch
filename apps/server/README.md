@@ -30,4 +30,4 @@
 
 # Canvas v2
 
-前四关新版画布使用受控桌面 workspace 的可信持久 Run、公开2/3/2/2题组和同次评测。接口、教学/成绩、原因码、SQLite事务、跨重启认证、retention、连接恢复及正式宿主真实预算开关见 [n03 API与存储交接](../../docs/work-products/first-four-canvas-experience/n03/api-and-storage.md)。新命名空间不迁移旧记录；第五关认证及5次4过保留。
+前四关新版画布使用受控桌面 workspace 的可信持久 Run、公开2/3/2/2题组和同次评测。接口、教学/成绩、原因码、SQLite事务、跨重启认证、retention、连接恢复及正式宿主真实预算开关见 n03 API与存储交接（该文档已随历史过程记录删除，用 `git show b864570:docs/work-products/first-four-canvas-experience/n03/api-and-storage.md` 查看）。新命名空间不迁移旧记录；第五关认证及5次4过保留。

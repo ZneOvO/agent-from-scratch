@@ -14,7 +14,7 @@
 
 ### 事实资料存在时间差
 
-`docs/level-design.md` 的进度表仍把第二、三关写作待实现，部分模块 README 也保留了分阶段施工时的文字。当前正式公开注册已包含 `connect-model`、`compose-messages`、`call-tools`，根 README 则记录三关发布完成。因此本次实施状态优先以当前正式注册、源码与发布入口为依据，旧设计文档用于理解教学决定，不将过期进度描述直接当成当前状态。[旧进度表](../../level-design.md#L7)、[正式公开注册](../../../packages/levels/src/index.ts#L11)、[正式课程说明](../../../packages/levels/README.md#L3)
+`docs/level-design.md` 的进度表仍把第二、三关写作待实现，部分模块 README 也保留了分阶段施工时的文字。当前正式公开注册已包含 `connect-model`、`compose-messages`、`call-tools`，根 README 则记录三关发布完成。因此本次实施状态优先以当前正式注册、源码与发布入口为依据，旧设计文档用于理解教学决定，不将过期进度描述直接当成当前状态。旧进度表、[正式公开注册](../../../packages/levels/src/index.ts#L11)、[正式课程说明](../../../packages/levels/README.md#L3)
 
 此外，2026-09-24 工作区将公开 DeepSeek 样例型号调整为 `deepseek-flash`。此前 0.1.0 的发布验收不能自动证明这次未提交的型号变更已重新通过真实调用验收；本文不把二者混为一项证据。[型号变更记录](../../levels/01-connect-model.md#L44)、[当前适配声明及验证边界](../../../packages/integrations/README.md#L25)
 
@@ -31,7 +31,7 @@
 | 7. 接入 MCP | 自主寻找并连接支持范围内的远程服务 | 课程级目标及外部接入设计；没有 MCP 客户端或正式关卡 | 原设计限远程 HTTP 等已定支持范围；具体服务、工具清单、鉴权及稳定任务未定 |
 | 8. 综合挑战 | 组合已学能力完成变化任务，并接受重复评测 | 课程级目标；通用 5 次/至少 4 次成功评测协调器已实现，具体综合课程未注册 | 固定方案与模型、每例独立环境；原设计通关后开放平台内自由试运行 |
 
-表格依据：[八关目标](../../curriculum.md#L13)、[第一关教学与奖励](../../levels/01-connect-model.md#L5)、[第一关通过条件](../../levels/01-connect-model.md#L84)、[第二关正式内容与判定规则](../../../packages/levels/src/compose-messages.ts#L6)、[第三关正式控制流](../../../packages/levels/src/call-tools.ts#L33)、[第四关当前确认范围](../../levels/04-build-loop.md#L3)、[第四关待决定事项](../../levels/04-build-loop.md#L62)、[后四关待讨论状态](../../level-design.md#L14)、[评测协调器](../../../packages/evaluation/README.md#L13)。
+表格依据：[八关目标](../../curriculum.md#L13)、[第一关教学与奖励](../../levels/01-connect-model.md#L5)、[第一关通过条件](../../levels/01-connect-model.md#L84)、[第二关正式内容与判定规则](../../../packages/levels/src/compose-messages.ts#L6)、[第三关正式控制流](../../../packages/levels/src/call-tools.ts#L33)、[第四关当前确认范围](../../levels/04-build-loop.md#L3)、[第四关待决定事项](../../levels/04-build-loop.md#L62)、后四关待讨论状态、[评测协调器](../../../packages/evaluation/README.md#L13)。
 
 ### 前四关教授的边界目前很清楚
 
@@ -48,7 +48,7 @@
 
 ## 3. 现有模块分工
 
-整体是模块化单体后端、浏览器构建界面、版本化关卡包和可组合运行内核。教学、执行、外部调用和评分已分开，不能把所有职责都理解为一个 `Agent` 类。[总架构](../../architecture.md#L9)
+整体是模块化单体后端、浏览器构建界面、版本化关卡包和可组合运行内核。教学、执行、外部调用和评分已分开，不能把所有职责都理解为一个 `Agent` 类。总架构
 
 | 层/模块 | 已有职责与数据 | 关键边界 |
 | --- | --- | --- |
@@ -116,7 +116,7 @@
 
 依据：[领域中的运行实例](../../../CONTEXT.md#L58)、[runtime 内存与终态保留](../../../packages/runtime/README.md#L3)、[运行事件保留策略](../../../packages/runtime/README.md#L27)、[session 内存实现](../../../apps/server/src/session.ts#L18)、[session 期限与访问边界](../../../apps/server/README.md#L15)、[浏览器存储表](../../../apps/web/README.md#L27)、[对话回退与 CAS](../../../apps/web/README.md#L13)、[评测重启边界](../../../packages/evaluation/README.md#L17)、[证据与展示的区分](../../../packages/environments/README.md#L9)。
 
-这些能力实现了可回看、可观察和会话有效期内重连；没有实现持久化 Agent 会话树、从历史节点继续执行、跨进程恢复执行或跨会话记忆。已存 trace 的回放只显示已记录内容，不重新发模型或工具请求。[轨迹回看](../../../apps/web/README.md#L50)、[当前产品恢复范围](../../../README.md#L20)、[架构中的未来记忆](../../architecture.md#L428)
+这些能力实现了可回看、可观察和会话有效期内重连；没有实现持久化 Agent 会话树、从历史节点继续执行、跨进程恢复执行或跨会话记忆。已存 trace 的回放只显示已记录内容，不重新发模型或工具请求。[轨迹回看](../../../apps/web/README.md#L50)、[当前产品恢复范围](../../../README.md#L20)、架构中的未来记忆
 
 ## 7. 对齐精简 harness 时需要审查的事实差距
 
@@ -135,7 +135,7 @@
 | 最终作品 | 平台内方案可运行、只读 TypeScript 与执行语义一致 | 学员独立拥有的 harness 工程和平台之外的运行入口；现行成果边界明确没有代码项目导出 |
 | 编程综合验收 | 可信证据、版本化 Judge、独立环境、固定方案、多槽位重复评测 | 编程任务集、初始仓库快照、文件变更与测试结果证据、任务环境清理及成功标准 |
 
-支持这些差距的直接依据：[当前能力注册范围](../../../packages/capabilities/README.md#L3)、[当前消息内容类型](../../../packages/contracts/src/model.ts#L4)、[当前集成范围](../../../packages/integrations/README.md#L35)、[当前环境范围](../../../packages/environments/README.md#L3)、[Skill/MCP 的设计范围](../../architecture.md#L391)、[未来本地执行边界](../../architecture.md#L432)、[最终作品边界](../../curriculum.md#L50)。
+支持这些差距的直接依据：[当前能力注册范围](../../../packages/capabilities/README.md#L3)、[当前消息内容类型](../../../packages/contracts/src/model.ts#L4)、[当前集成范围](../../../packages/integrations/README.md#L35)、[当前环境范围](../../../packages/environments/README.md#L3)、Skill/MCP 的设计范围、未来本地执行边界、[最终作品边界](../../curriculum.md#L50)。
 
 需要注意，目前 `maxContextCodePoints` 是消息字符容量检查，模型返回的 token usage 是用量事实，两者不是同一个计量单位。不能把已有字符长度检查称为已经实现 token 感知的上下文管理。[限制 schema 与默认值](../../../packages/contracts/src/runtime.ts#L8)、[runtime 的消息检查](../../../packages/runtime/src/runtime.ts#L421)、[用量口径](../../../packages/runtime/README.md#L23)
 

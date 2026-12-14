@@ -27,12 +27,4 @@
 
 本机的 Playwright 浏览器和 ffmpeg 不在默认的 `%LOCALAPPDATA%\ms-playwright`，而在 Codex 应用的数据目录里（`%LOCALAPPDATA%\Packages\OpenAI.Codex_*\LocalCache\Local\ms-playwright`）；上一轮脚本里写的默认路径是应用内部看到的同一个位置。
 
-`extract-posters.mjs`、`focus-recording.py` 和下面的条目是上一轮（n05）流程留下的，已被上面的流程取代，保留作参考；其中的端口、目录和版本号以当时为准。
-4. 实际录制脚本在 docs/work-products/workshop-runtime-guidance-polish/n05/record.mjs，隔离业务服务为同目录 renderer-server.ts。本轮独占前端 5295、fixture 5306；再次运行前先协调端口并使用新的数据根。Vite 的 CHOKIDAR_USEPOLLING=true 避免 Windows 在新 WebM 发布时的 watcher EBUSY。旧 5187/旧任务默认路径不可直接复用。
-5. 每次录制使用 N05_RECORD_ROOT 新目录，启动真实 WorkspaceApp，先通过动态 readTutorial 阅读，使用真实点击、输入、接线、运行及持久化。fixture 预先用执行器和评分器建立课程材料/旧通过记录；画面里的旧成绩是真实预备资料，不代表从零零成绩旅程。key 均是无效示例，host 加密保存采用隔离模拟桥；实际绑定仍由生产授权接口完成。不得直接写“已绑定/已通过”状态。
-6. focus-frames.py 只按实测目标区域等比例取景；encode-recording.mjs 以真实 CDP 时间编码 VP8/WebM、25fps、yuv420p、无音轨。extract-review.py 从最终编码文件取逐秒全时轴和阶段图。逐秒联系表审阅完整时间范围，再用 verify-playback.mjs 在真实 TutorialPlayer 不 seek、不提前结束地播放到自然循环，记录 timeupdate 和生命周期；只看 poster 不算完整审阅。
-7. recordings.json 当前 8 片均 verified，均为 /tutorials/video/v3/。每片有源提交、录制/fixture 脚本、camera/recording/review/playback 证据、posterPhase、回退步骤。extract-posters.mjs 只根据最终 review-index 的阶段时间提取当前 v3 poster，拒绝覆盖历史路径。发布视频、更新 registry、重新验证 hash/playback 后，再运行生成器及 manifest。
-8. apps/web/src/tutorials/harness/verify-layout.mjs 覆盖全部页面和五种窗口；n05 的 verify-fit.mjs 追加最终长表单的顶部/底部滚动可达证据。短窗允许正文区滚动，标题/tabs/footer 保持固定；不能仅用媒体高度宣称控件可达。自动静音、暂停重播、隐藏停止、减少动态效果、错误回退和卸载停止均单独检查。
-9. verify-git-bytes.mjs 必须设置 TUTORIAL_DATA_ROOT 与 TUTORIAL_EVIDENCE_DIR；只导出当前索引到新的本轮目录，逐项比较工作树/索引 blob/checkout-index 字节，包含 catalog 与 manifest hash。它不会默认写旧任务。
-
-本轮大证据在 D:/CodexTaskData/workshop-runtime-guidance-polish/n05。逐页/逐片结论见 n05 page-audit.md、recording-audit.md 和 media-audit.json。所有失败版本保留，不覆盖旧 profile、旧素材或旧证据。真实外部模型/网页请求为 0。只做受影响生成、类型/lint/测试；最终全量检查和正式 Windows 原生播放由 g01 执行。
+`extract-posters.mjs`、`focus-recording.py`、`contact-sheets.py`、`encode-recording.mjs`、`verify-git-bytes.mjs`、`verify-targeted-media.mjs` 是更早一轮录制流程留下的脚本，已被上面的流程取代，其中的端口、目录和版本号以当时为准。那一轮的流程说明已从本文删除，需要时看 git 历史（`git show b864570:scripts/tutorials/README.md`）。

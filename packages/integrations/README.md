@@ -28,7 +28,7 @@
 
 DeepSeek 样例固定 `https://api.deepseek.com` + `deepseek-flash`，显式发送 `thinking: {type: "disabled"}`。官方当前默认开启思考，故不省略此参数。样例的 streaming/toolCalls/jsonOutput 为官方文档已知能力；**known 不是本项目已完成真实模型调用的证明**，不填写 verifiedAt。未列入定向支持的兼容服务只声明通用 SSE 文本协议支持，toolCalls/jsonOutput 保持 unknown；未核实服务的思考参数和 enabled 思考模式给定位诊断。真实模型验证另见对应课程的调用证据，不由支持清单推断。
 
-2026-10-10 定向补充：支持 `https://api.commandcode.ai/provider/v1`（可带尾斜线或完整 `/chat/completions` 路径）+ 精确 `deepseek/deepseek-v4.1-flash`。其公开目录声明 Chat Completions 路由，Provider 文档采用 OpenAI 请求格式，官方发布 CLI 的精确型号能力表包含 `off`；该组合每次发送 `reasoning_effort: "off"`，包括工具结果续调，省略 options.thinking 也不会使用供应商默认思考。该支持策略不覆盖别的 host/path/model，也不接受 enabled。其他未核实兼容组合仍保持 unknown。请求已发送 off 不证明服务实际产生零思考 token；ModelResponse 仍只保留标准三项 token 用量，不扩展思考回放。来源、受控验证和真实验证限制见 [接入交接](../../docs/work-products/level-05-session-control/n02/commandcode/handoff.md)。
+2026-10-10 定向补充：支持 `https://api.commandcode.ai/provider/v1`（可带尾斜线或完整 `/chat/completions` 路径）+ 精确 `deepseek/deepseek-v4.1-flash`。其公开目录声明 Chat Completions 路由，Provider 文档采用 OpenAI 请求格式，官方发布 CLI 的精确型号能力表包含 `off`；该组合每次发送 `reasoning_effort: "off"`，包括工具结果续调，省略 options.thinking 也不会使用供应商默认思考。该支持策略不覆盖别的 host/path/model，也不接受 enabled。其他未核实兼容组合仍保持 unknown。请求已发送 off 不证明服务实际产生零思考 token；ModelResponse 仍只保留标准三项 token 用量，不扩展思考回放。来源、受控验证和真实验证限制见 接入交接。
 
 SSE 支持 UTF-8 跨网络帧、CR/LF/CRLF、多 data 行、注释/保活、工具 index 分片与多个工具请求。完整返回后才组装工具请求；参数字符串原样保留，解析及执行由能力/工具层负责。无 finish_reason 的 EOF 或 DONE 只能 incomplete；length 保留服务结束事实，不负责评分。用量未提供整体为 null，单项缺失也为 null。取消、超时、断流保留已接收的脱敏部分与 incomplete 调用证据；不回退预算或重发。
 
