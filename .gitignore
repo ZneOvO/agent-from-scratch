@@ -1,0 +1,16 @@
+node_modules/
+dist/
+/release/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+
+# 验收证据（截图、浏览器存储快照、trace、日志等）只留在本地 master 的历史里，不进入 main / GitHub。
+# docs/work-products 只跟踪 md 报告。
+docs/work-products/**
+!docs/work-products/**/
+!docs/work-products/**/*.md

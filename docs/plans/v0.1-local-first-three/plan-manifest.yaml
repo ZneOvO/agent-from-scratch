@@ -1,0 +1,75 @@
+task: v0.1-local-first-three
+title: 第一版本地发布：前三关与完整基础架构
+plan_version: 1.0.0
+release_version: 0.1.0
+status: APPROVED
+created_on: '2026-09-09'
+approval:
+  full_plan_confirmed: true
+  confirmed_at: '2026-09-09'
+  confirmation_reference: '用户在执行会话明确调用 long-task-manager 并要求“完成此计划”；据此登记执行授权，计划范围与 DAG 不变。'
+  confirmed_scope:
+    - 仅发布前三关；十个基础模块实际接通
+    - 循环、复合能力展开、五槽评测以内部样例验证
+    - Skill、HTTP MCP、上下文策略保留扩展接口，随对应关卡实现
+    - 交付本地可运行版本；公网部署后置
+repository:
+  path: 'C:/Users/23985/Documents/ChatGPT/从零开始的agent学习'
+  final_target_branch: master
+  observed_head: null
+  observed_state: unborn_branch_with_untracked_design_documents
+  bootstrap_required: true
+  bootstrap_instructions: implementation-plan.md#执行启动前置条件
+  task_branch_prefix: codex/v0.1-local-first-three
+  baseline_record_location: docs/execution/v0.1-local-first-three/plan-reference.md
+execution:
+  mode: isolated_task_and_node_worktrees
+  max_parallel_owners: 2
+  final_delivery: local_release_candidate
+  final_merge_requires_user_confirmation: true
+required_artifacts:
+  - plan-manifest.yaml
+  - implementation-plan.md
+  - planning-decisions.md
+  - task-dag.md
+  - requirement-evidence-map.md
+  - supporting/execution-contracts.md
+nodes:
+  - node_id: N01
+    plan: nodes/N01.md
+    depends_on: []
+  - node_id: N02
+    plan: nodes/N02.md
+    depends_on: [N01]
+  - node_id: N03
+    plan: nodes/N03.md
+    depends_on: [N01]
+  - node_id: N04
+    plan: nodes/N04.md
+    depends_on: [N01]
+  - node_id: N05
+    plan: nodes/N05.md
+    depends_on: [N02, N03, N04]
+  - node_id: N06
+    plan: nodes/N06.md
+    depends_on: [N01]
+  - node_id: G01
+    plan: nodes/G01.md
+    depends_on: [N05, N06]
+  - node_id: N07
+    plan: nodes/N07.md
+    depends_on: [G01]
+  - node_id: N08
+    plan: nodes/N08.md
+    depends_on: [N07]
+  - node_id: N09
+    plan: nodes/N09.md
+    depends_on: [N08]
+  - node_id: G02
+    plan: nodes/G02.md
+    depends_on: [N07]
+  - node_id: R01
+    plan: nodes/R01.md
+    depends_on: [N09, G02]
+handoff_template: 'docs/handoffs/v0.1-local-first-three/{node_id}/handoff.md'
+work_product_template: 'docs/work-products/v0.1-local-first-three/{node_id}/'

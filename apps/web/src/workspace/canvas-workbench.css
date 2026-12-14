@@ -1,0 +1,155 @@
+@import '../workshop-tokens.css';
+
+.canvas-workbench { display:flex; flex-direction:column; height:100vh; min-height:0; gap:0; color:var(--ink); padding:0; margin:0; background:var(--bg-canvas); border:0; border-radius:0; overflow:hidden; position:relative; }
+
+/* The level's bar controls. They render in the app top bar, or inline when the workbench stands alone. */
+.workbench-heading { display:flex; flex:1; min-width:0; color:var(--ink); font-size:13px; }
+.canvas-workbench > .workbench-heading { flex:none; height:48px; margin:0; padding:0 12px; background:var(--bg-surface); border-bottom:1px solid var(--line); }
+.workbench-bar { display:flex; flex:1; align-items:center; gap:10px; min-width:0; margin:0; padding:0; border:0; }
+/* While the tutorial or a migration holds the workbench, its bar controls are visibly parked too. */
+.workbench-heading[inert] .workbench-bar { opacity:.55; }
+.workbench-title { display:flex; align-items:center; gap:6px; flex:none; min-width:0; color:var(--ink-muted); white-space:nowrap; }
+.workbench-title .ui-icon { color:var(--ink-disabled); }
+.workbench-title h1 { margin:0; overflow:hidden; text-overflow:ellipsis; color:var(--ink); font-size:14px; font-weight:600; line-height:1.4; letter-spacing:0; }
+.workbench-stage { display:flex; align-items:center; gap:7px; flex:none; }
+.workbench-stage-bars { display:flex; gap:3px; }
+.workbench-stage-bars i { width:16px; height:4px; border-radius:2px; background:var(--line-strong); }
+.workbench-stage-bars i[data-done=true] { background:var(--accent); }
+.workbench-stage small { font-size:12px; white-space:nowrap; }
+.workbench-heading button { white-space:nowrap; }
+.workbench-bar > button:not(.icon-button),.workbench-actions button { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px; }
+.workbench-quiet { border-color:transparent; background:transparent; color:var(--accent); font-weight:600; }
+.workbench-quiet:hover:enabled { background:var(--accent-soft); }
+.workbench-status { order:1; display:flex; align-items:baseline; gap:8px; flex:1 1 60px; min-width:0; overflow:hidden; font-size:12px; white-space:nowrap; }
+.workbench-status strong { flex:none; font-weight:600; }
+.workbench-status span { overflow:hidden; text-overflow:ellipsis; }
+.workbench-notice { min-width:0; color:var(--ink-muted); }
+.workbench-accepted { flex:none; color:var(--success-ink); font-weight:600; }
+.workbench-rejected { flex:none; color:var(--danger-ink); font-weight:600; }
+.workbench-task { order:2; display:flex; align-items:center; gap:6px; flex:none; margin:0; color:var(--ink-muted); font-size:13px; }
+.workbench-task select { height:32px; max-width:180px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink); font:inherit; }
+.workbench-progress { order:3; display:flex; align-items:baseline; gap:8px; flex:none; font-size:12px; white-space:nowrap; }
+.workbench-progress strong { color:var(--ink); font-size:13px; font-weight:600; }
+.workbench-progress span { color:var(--ink-muted); }
+.workbench-progress small { display:inline; font-size:12px; }
+.workbench-actions { order:4; display:flex; flex:none; gap:8px; }
+.workbench-actions > :first-child { order:1; }
+.workbench-actions .primary { font-weight:600; }
+.workbench-stop { border-color:var(--danger-line); background:var(--danger-soft); color:var(--danger-ink); font-weight:600; }
+.workbench-stop:hover:enabled { background:var(--danger-soft); filter:brightness(.97); }
+.workbench-bar > .icon-button { order:5; }
+.workbench-bar > .workbench-menu { order:6; }
+
+/* The teaching menu in the bar. */
+.tutorial-entry.workbench-menu { position:relative; display:block; flex:none; margin:0; padding:0; border:0; border-radius:0; background:transparent; }
+.workbench-menu > summary { display:inline-flex; align-items:center; gap:6px; height:32px; margin:0; padding:0 10px; border-radius:var(--radius-md); list-style:none; font-weight:400; white-space:nowrap; cursor:pointer; }
+.workbench-menu > summary::-webkit-details-marker { display:none; }
+.workbench-menu > summary:hover,.workbench-menu[open] > summary { background:var(--bg-hover); }
+.workbench-menu > div { position:absolute; z-index:30; right:0; top:calc(100% + 6px); display:grid; gap:4px; width:240px; padding:8px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); box-shadow:var(--shadow-pop); }
+.workbench-menu > div > strong { padding:4px 8px; color:var(--ink-muted); font-size:12px; font-weight:600; }
+.workbench-menu > div > button { border-color:transparent; text-align:left; }
+.workbench-menu span { padding:4px 8px; font-size:12px; white-space:normal; overflow-wrap:anywhere; }
+.canvas-workbench details { margin:0; padding-top:0; border:0; }
+.canvas-workbench summary { cursor:pointer; font-weight:600; margin:0; }
+.canvas-workbench details[open]>summary { margin-bottom:8px; }
+.canvas-workbench label { display:flex; flex-direction:column; gap:4px; margin:7px 0; font-size:13px; }
+.canvas-workbench label:has(input[type=checkbox]) { flex-direction:row; }
+.canvas-workbench textarea { min-height:66px; width:100%; resize:vertical; }
+.canvas-workbench pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:320px; overflow:auto; padding:10px; background:var(--workshop-board); border-radius:6px; font-size:12px; }
+.canvas-workbench fieldset { border:0; padding:0; margin:0; min-width:0; }
+.canvas-workbench select { max-width:100%; color:var(--workshop-ink); border:1px solid var(--workshop-line); border-radius:7px; padding:5px; background:var(--workshop-node); }
+.workbench-canvas { min-height:220px; flex:1; overflow:hidden; }
+.canvas-workbench .teaching-canvas { min-height:0; border:0; }
+.canvas-workbench .workbench-diagnostics { position:relative; margin:6px 12px 0; background:var(--warning-soft); padding:5px 10px; border-radius:7px; flex:none; font-size:12px; z-index:11; }
+.canvas-workbench .output-budget-notice { margin:6px 12px 0; }
+
+/* Task guide floating over the canvas. */
+.workbench-guide { display:flex; align-items:center; gap:12px; max-width:560px; padding:8px 8px 8px 12px; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); font-size:13px; }
+.workbench-guide-stage { display:grid; place-items:center; flex:none; min-width:34px; height:34px; padding:0 6px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-size:12px; font-weight:600; }
+.workbench-guide-text { display:flex; flex-direction:column; flex:1; min-width:0; line-height:1.4; }
+.workbench-guide-text strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+.workbench-guide-text span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink-muted); font-size:12px; }
+.teaching-canvas .workbench-guide .workbench-quiet { flex:none; height:30px; padding:0 10px; border:0; border-radius:7px; background:var(--accent-soft); color:var(--accent); font-weight:600; }
+.workbench-diagnostics[open]>div { position:absolute; left:0; right:0; max-height:30vh; overflow:auto; display:flex; flex-direction:column; gap:5px; background:var(--workshop-paper); border:1px solid var(--workshop-line); box-shadow:var(--workshop-shadow); padding:10px; }
+.workbench-diagnostics button { text-align:left; }
+.workbench-diagnostics small { display:block; }
+/* The verdict after an evaluation that passed. */
+.workbench-result { width:min(440px,90vw); max-height:85vh; }
+.workbench-result-body { display:grid; justify-items:center; gap:6px; min-height:0; overflow:auto; padding:28px 28px 20px; text-align:center; }
+.workbench-result-mark { display:grid; place-items:center; width:52px; height:52px; margin-bottom:6px; border-radius:50%; background:var(--success-soft); color:var(--success); }
+.workbench-result h2 { margin:0; font-size:20px; font-weight:600; line-height:1.4; letter-spacing:0; }
+.workbench-result-body > strong { font-weight:600; }
+.workbench-result-body p { margin:0; color:var(--ink-muted); font-size:13px; overflow-wrap:anywhere; }
+.workbench-result-body .workbench-result-count { color:var(--ink); font-variant-numeric:tabular-nums; }
+.workbench-result-body .workbench-result-next { margin-top:8px; padding:8px 14px; border-radius:var(--radius-lg); background:var(--bg-subtle); }
+.workbench-result-next strong { color:var(--success-ink); font-weight:600; }
+.feedback-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; flex:none; padding:14px 20px 20px; }
+.feedback-actions button { height:36px; padding:0 16px; }
+.feedback-actions .primary { font-weight:600; }
+.canvas-loading { display:grid; place-items:center; height:100%; min-height:240px; padding:40px; color:var(--ink-muted); font-size:13px; }
+.graphical-workspace:has(.canvas-workbench) { min-width:0; }
+.canvas-workbench :is(button,summary):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+.workbench-body { flex:1; min-height:0; display:flex; gap:0; }
+.workbench-main { display:flex; flex:1; flex-direction:column; gap:0; min-width:0; min-height:0; }
+.workbench-canvas { min-height:0; }
+.workbench-observation { display:flex; align-items:center; gap:10px; flex:none; margin:6px 12px 0; padding:5px 10px; border-radius:7px; background:var(--warning-soft); color:var(--warning-ink); font-size:12px; }
+/* The column beside the canvas: component details or run results, one at a time. It mirrors the shelf on the left. */
+.workbench-body > aside { display:flex; flex-direction:column; flex:none; width:clamp(300px,26vw,360px); min-height:0; margin:12px 12px 12px 0; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); }
+.result-rail-head { display:flex; align-items:center; justify-content:space-between; flex:none; padding:10px 8px 10px 16px; border-bottom:1px solid var(--line-soft); }
+.result-rail-head h2 { margin:0; font-size:14px; font-weight:600; }
+.result-rail-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:14px 16px 16px; }
+.workbench-output { display:grid; gap:14px; font-size:13px; overflow-wrap:anywhere; }
+.workbench-output > details > summary { font-weight:600; line-height:1.5; }
+.workbench-output > details > small { display:block; color:var(--ink-muted); font-family:var(--font-mono); font-size:11px; }
+.workbench-output > details p { margin:8px 0 0; color:var(--ink-muted); }
+.workbench-output > details + details,.workbench-output > details ~ div,.workbench-output > details ~ button { padding-top:14px; border-top:1px solid var(--line-soft); }
+.workbench-output > details ~ button { justify-self:start; }
+.workbench-output > div { display:flex; flex-wrap:wrap; gap:8px; }
+.workbench-output > div > p { flex:1 1 100%; margin:0; }
+.workbench-output button { margin:8px 0 0; }
+.workbench-output > div > button { margin:0; }
+.workbench-output .detail-structure,.workbench-output pre { margin-top:8px; }
+.workbench-history > span { display:block; margin:8px 0 0; color:var(--ink-muted); font-size:12px; }
+
+/* The results toggle at the end of the canvas toolbar. The dot tells whether there is something to read. */
+.teaching-canvas .canvas-results-toggle { display:inline-flex; align-items:center; gap:7px; flex:none; height:32px; padding:0 12px 0 10px; border:0; border-radius:8px; background:transparent; font-weight:600; }
+.teaching-canvas .canvas-results-toggle:hover { background:var(--bg-hover); }
+.teaching-canvas .canvas-results-toggle[aria-expanded=true] { background:var(--accent-soft); color:var(--accent); }
+.canvas-results-toggle > i { width:7px; height:7px; border-radius:50%; background:var(--line-strong); }
+.canvas-results-toggle[data-state=ready] > i { background:var(--success); }
+.canvas-results-toggle[data-state=running] > i { background:var(--accent); animation:results-pulse 1.2s ease-in-out infinite; }
+@keyframes results-pulse { 50% { opacity:.35; } }
+@media (prefers-reduced-motion:reduce) { .canvas-results-toggle[data-state=running] > i { animation:none; } }
+/* The full task, in the shared dialog frame. */
+.task-reader { width:min(760px,calc(100vw - 56px)); max-height:calc(100vh - 60px); }
+.task-reader > header h2 { font-size:18px; }
+.task-reader-body { flex:1; min-height:0; overflow:auto; padding:18px 20px 6px; overscroll-behavior:contain; line-height:1.65; overflow-wrap:anywhere; }
+.task-reader-body section { margin:0 0 18px; padding:0; border:0; background:none; }
+.task-reader-body h3 { margin:0 0 6px; color:var(--ink-muted); font-size:12px; font-weight:600; letter-spacing:0; }
+.task-reader-body p,.task-reader-body ol { margin:0; }
+.task-reader-body ol { padding-left:22px; }
+.task-reader-body li + li { margin-top:4px; }
+.task-reader-body small { display:block; color:var(--ink-muted); font-size:12px; }
+.task-reader-body pre { max-height:none; margin:6px 0 0; overflow:visible; border:1px solid var(--line-soft); border-radius:var(--radius-md); background:var(--bg-subtle); font-size:13px; }
+.task-reader > footer { justify-content:flex-start; background:var(--bg-subtle); }
+@media(max-width:1280px) {
+  .workbench-progress span { display:none; }
+  .workbench-actions button[aria-label] span { display:none; }
+}
+/* Far below the supported window: keep the bar on one line rather than widen the page. */
+@media(max-width:720px) {
+  .workbench-stage,.workbench-progress,.workbench-task,.workbench-title > span,.workbench-title > .ui-icon { display:none; }
+  .workbench-title { flex:0 1 auto; }
+}
+@media(max-width:1100px) {
+  .workbench-bar { gap:8px; }
+  .workbench-stage small,.workbench-task > span { display:none; }
+  .workbench-task select { max-width:130px; }
+}
+
+/* Question and answer side by side in the results panel (learner-experience). */
+.result-question, .result-answer { margin: 8px 0 0; }
+.result-question strong, .result-answer strong { display: block; color: var(--ink-muted); font-size: 12px; font-weight: 600; }
+.result-question p { margin: 4px 0 0; padding: 8px 10px; border-radius: var(--radius-md); background: var(--bg-subtle); }
+.result-answer .detail-text { margin-top: 4px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--accent-soft); font-family: var(--font-ui); white-space: pre-wrap; }

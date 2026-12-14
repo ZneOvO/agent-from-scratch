@@ -1,0 +1,52 @@
+{
+  "checked_on": "2026-11-03",
+  "scope": "已批准计划的结构、文件引用、DAG、节点模型与批准记录；不是产品实现或验收结果。",
+  "command": "python -X utf8 C:/Users/23985/.codex/skills/long-task-manager/scripts/longtask.py validate docs/plans/workshop-runtime-guidance-polish/plan-manifest.json --approved",
+  "exit_code": 0,
+  "result": {
+    "valid": true,
+    "task": "workshop-runtime-guidance-polish",
+    "plan_version": "1.0.0",
+    "plan_digest": "8d55b7de7234c23ecd436bb3b01f4ee6e804d2e21bb08eb83c08d26523565d5e",
+    "order": [
+      "n01",
+      "n02",
+      "n03",
+      "n04",
+      "n05",
+      "g01"
+    ],
+    "configurations": {
+      "n01": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "xhigh",
+        "reason": "用户指定；8192预算策略、可信历史兼容及前端原子升级，跨hash/fingerprint与五关运行边界。"
+      },
+      "n02": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "xhigh",
+        "reason": "用户指定；教程主动重开归零、固定导航和真实媒体布局修复，含前端验证。"
+      },
+      "n03": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "xhigh",
+        "reason": "用户指定；将认可样式落实到五关节点，以真实事件驱动节点/边动态并验证身份隔离。"
+      },
+      "n04": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "xhigh",
+        "reason": "用户指定；五关常驻任务卡、旧折叠能力迁移和统一运行反馈，包含A/B与当前输入语义。"
+      },
+      "n05": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "xhigh",
+        "reason": "用户指定；最终界面对应的教程图解/受影响录像更新与成片布局检查，避免展示旧入口。"
+      },
+      "g01": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "xhigh",
+        "reason": "用户指定；唯一最终原生跨模块门禁，验证样式手感、运行事实、旧预算兼容、教程和离线Windows包。"
+      }
+    }
+  }
+}

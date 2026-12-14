@@ -1,0 +1,59 @@
+{
+  "scope": "Isolated planning preview, no product/backend tests or model calls",
+  "browser": "152.0.4191.66",
+  "checks": [
+    {
+      "id": "al-bind",
+      "mode": "normal",
+      "foreground": "rgb(255, 255, 255)",
+      "background": "rgb(37, 99, 235)",
+      "contrast": 5.17
+    },
+    {
+      "id": "al-bind",
+      "mode": "hover",
+      "foreground": "rgb(255, 255, 255)",
+      "background": "rgb(29, 78, 216)",
+      "contrast": 6.7
+    },
+    {
+      "id": "al-bind",
+      "mode": "focus",
+      "foreground": "rgb(255, 255, 255)",
+      "background": "rgb(29, 78, 216)",
+      "contrast": 6.7
+    },
+    {
+      "id": "al-run",
+      "mode": "normal",
+      "foreground": "rgb(255, 255, 255)",
+      "background": "rgb(37, 99, 235)",
+      "contrast": 5.17
+    },
+    {
+      "id": "al-run",
+      "mode": "hover",
+      "foreground": "rgb(255, 255, 255)",
+      "background": "rgb(29, 78, 216)",
+      "contrast": 6.7
+    },
+    {
+      "id": "al-run",
+      "mode": "focus",
+      "foreground": "rgb(255, 255, 255)",
+      "background": "rgb(29, 78, 216)",
+      "contrast": 6.7
+    }
+  ],
+  "desktopDocked": true,
+  "fullscreenRoundTrip": true,
+  "tabAndInputPreserved": true,
+  "sidebarPreferencePreserved": true,
+  "fullscreenRunContinues": true,
+  "composeDocked": true,
+  "narrowWidths": [
+    390,
+    320
+  ],
+  "pageErrors": []
+}

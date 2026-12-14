@@ -1,0 +1,12 @@
+.tutorial-entry { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; margin:10px 24px; padding:10px 16px; border:1px solid var(--line); border-radius:12px; background:var(--bg-surface); color:var(--ink); }
+.tutorial-entry strong { margin-right:auto; }
+.tutorial-entry > span { flex-basis:100%; font-size:14px; }
+.tutorial-save-error { color:var(--danger-ink); }
+
+.app:has(.graphical-workspace) { height:100vh; display:flex; flex-direction:column; }
+.app:has(.graphical-workspace) > .app-header, .app > .tutorial-entry { flex:none; }
+.app:has(.graphical-workspace) > .workspace-layout { flex:1; min-height:0; }
+.app:has(.tutorial-entry) .graphical-workspace, .app:has(.tutorial-entry) .graphical-workspace > .legacy-session-lock { min-height:0; height:100%; }
+.app:has(.tutorial-entry) .canvas-workbench { height:100%; min-height:420px; }
+
+@media(max-height:740px) { .tutorial-entry { margin:4px 12px; padding:4px 12px; } }

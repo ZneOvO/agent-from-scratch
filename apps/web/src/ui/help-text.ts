@@ -1,0 +1,30 @@
+/** Every “?” explanation in one place, written for learners (docs/plans/learner-experience/standards.md, section 4).
+ * At most three lines: what it is, what changing it does, and what to choose here. */
+export const helpText = {
+  outputTokens: { title: '单次回复上限', lines: ['模型一次回复最多写多长，单位是 token，大约一两个汉字算 1 个。', '设得太小，回答会被截断；设大一些不会多花钱，只按实际写出的长度计费。', '默认的 8192 就够用。'] },
+  temperature: { title: 'temperature', lines: ['控制回答的随机程度，范围 0–2。', '调低更稳定，每次说法差不多；调高更发散，也更容易跑题。', '留空就用服务的默认值，一般不用改。'] },
+  topP: { title: 'topP', lines: ['另一种控制随机程度的方式，范围 0–1：只从可能性最高的那部分词里挑。', '调低更保守，调高更多样。一般只改 temperature 和 topP 中的一个。', '留空就用服务的默认值。'] },
+  thinking: { title: '思考模式', lines: ['让支持推理的模型先“想一想”再回答。', '开启后回答可能更周到，但更慢，也更费 token。', '选“服务默认”就按服务商的设置来。'] },
+  capStreaming: { title: '边生成边返回', lines: ['要求模型服务能一边生成，一边把文字传回来。', '保持勾选即可。'] },
+  capToolCalls: { title: '能提出工具请求', lines: ['要求模型能提出“请帮我调用某个工具”的请求，比如读一个网页。', '第三关起必须勾选，否则模型不会请求工具。'] },
+  capJson: { title: 'JSON 输出模式', lines: ['要求模型服务支持“只输出 JSON”的模式。', '本课程用系统提示约定格式，一般不用勾。'] },
+  remember: { title: '记住连接', lines: ['把 key 加密保存在这台电脑的当前 Windows 账户里，下次打开不用再填。', '不勾也能用，关掉应用后要重新填。'] },
+  modelName: { title: '模型名称', lines: ['填 API 文档里的模型名称，例如 deepseek-flash。', '不是网页上显示的产品名。默认已填好，一般不用改。'] },
+  endpoint: { title: '服务地址', lines: ['模型服务的 API 地址，DeepSeek 是 https://api.deepseek.com。', '一般保持默认。'] },
+  apiKey: { title: 'API key', lines: ['程序调用模型服务用的密钥，在服务商的网站上申请。', '只填在这里，不要写进问题或代码里。'] },
+  maxRequests: { title: '单次工具请求上限', lines: ['模型一次回复里最多能提几条工具请求。', '超过这个数时，这一批请求都不会执行。'] },
+  systemPrompt: { title: '系统提示', lines: ['写给模型的总规则，每次调用都会带上，比如“只用 JSON 回答”。', '写所有题都适用的要求，不要写某一道题的答案。'] },
+  entry: { title: '从这里开始运行', lines: ['运行时第一个执行的组件。', '一张画布只能有一个起点。'] },
+  toolDescription: { title: '工具用途', lines: ['写给模型看的说明：这个工具能做什么、什么时候该用。', '模型根据这段话决定要不要调用工具。'] },
+  toolParamType: { title: '参数类型', lines: ['网址是一段文字，所以选“字符串”（string）。'] },
+  toolParamRequired: { title: '必填', lines: ['勾上后，模型调用工具时必须给出网址。'] },
+  toolParamDescription: { title: '参数说明', lines: ['告诉模型这个参数该填什么，例如“要读取的完整网页地址”。'] },
+  runModelCalls: { title: '模型调用次数', lines: ['一次运行里最多调用模型几次，到了就停止。', '防止循环停不下来、白白花钱。前三关每次运行只调用 1 次；第四关的循环会调用好几次。'] },
+  runToolCalls: { title: '工具调用次数', lines: ['一次运行里最多执行几次工具，到了就停止。'] },
+  runDuration: { title: '最长运行时间', lines: ['一次运行最多持续多久，超时就停止。'] },
+  runAdvanced: { title: '其他上限', lines: ['防止一次运行占用太多资源的安全上限。', '学习时不用改。'] },
+  sessionModelCalls: { title: '每次运行最多调用模型', lines: ['一次运行里最多调用模型几次，到了就停止。可以选 2–8 次，默认 6 次。', '补充算在同一次运行里；排队的下一任务是新的一次运行，重新计数。', '改了它，A 和 B 的第 5 轮都要重做。'] },
+  sessionAutoSend: { title: '自动帮我发送', lines: ['第一次调用模型之后，自动把输入框里写好的补充或下一任务发出去。', '手动发送怕来不及时用它。运行已经结束的话，文字会留在输入框里。'] },
+  canvasView: { title: '连线视图', lines: ['“数据”只显示传内容的线，“执行”只显示决定先后顺序的线，“全部”两种都显示。', '切换视图只改变显示，接线不会变。'] },
+} satisfies Record<string, { title: string; lines: readonly string[] }>;
+export type HelpTopic = keyof typeof helpText;

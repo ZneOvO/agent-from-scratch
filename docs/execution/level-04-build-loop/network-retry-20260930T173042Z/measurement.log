@@ -1,0 +1,410 @@
+{
+  "measuredAt": "2026-09-30T17:30:47.797Z",
+  "origin": "real",
+  "transport": "createPublicTransport -> extractWebpage (Readability)",
+  "complete": true,
+  "attempts": [
+    {
+      "url": "https://docs.python.org/3/tutorial/introduction.html",
+      "sent": true,
+      "status": "success",
+      "htmlBytes": 71957,
+      "page": {
+        "title": "3. An Informal Introduction to Python",
+        "contentDigest": "6a3c99c0fbff72a38a103741049fafe2380142a7f854e8c63d30b0ff686d963f",
+        "textCodePoints": 16039
+      }
+    },
+    {
+      "url": "https://docs.python.org/3/tutorial/controlflow.html",
+      "sent": true,
+      "status": "success",
+      "htmlBytes": 140166,
+      "page": {
+        "title": "4. More Control Flow Tools",
+        "contentDigest": "51692f5782f1243902ebcd5efc3602db75f388d9b97967fc267959c7aa5e8e43",
+        "textCodePoints": 35642
+      }
+    }
+  ]
+}
+{
+  "pages": [
+    {
+      "requestedUrl": "https://docs.python.org/3/tutorial/introduction.html",
+      "finalUrl": "https://docs.python.org/3/tutorial/introduction.html",
+      "redirectChain": [],
+      "fetchedAt": "2026-09-30T17:30:46.430Z",
+      "title": "3. An Informal Introduction to Python",
+      "contentDigest": "6a3c99c0fbff72a38a103741049fafe2380142a7f854e8c63d30b0ff686d963f",
+      "blocksDigest": "9c45be57ceadb86f206db7c1b4fe1c828369d018d6365bf8fce1b0758fd11086",
+      "textCodePoints": 16039,
+      "threeFieldJsonCodePoints": 16682,
+      "completeBackendResultBytes": 36258,
+      "blockCount": 103,
+      "codeBlocksWithNewlines": 42,
+      "keySegments": [
+        {
+          "kind": "code",
+          "text": "# this is the first comment\nspam = 1  # and this is the second comment\n          # ... and now a third!\ntext = \"# This is not a comment because it's inside quotes.\""
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "3.1. Using Python as a Calculator¶"
+        },
+        {
+          "kind": "heading",
+          "level": 3,
+          "text": "3.1.1. Numbers¶"
+        },
+        {
+          "kind": "code",
+          "text": ">>> 2 + 2\n4\n>>> 50 - 5*6\n20\n>>> (50 - 5*6) / 4\n5.0\n>>> 8 / 5  # division always returns a floating-point number\n1.6"
+        },
+        {
+          "kind": "code",
+          "text": ">>> 17 / 3  # classic division returns a float\n5.666666666666667\n>>>\n>>> 17 // 3  # floor division discards the fractional part\n5\n>>> 17 % 3  # the % operator returns the remainder of the division\n2\n>>> 5 * 3 + 2  # floored quotient * divisor + remainder\n17"
+        },
+        {
+          "kind": "code",
+          "text": ">>> 5 ** 2  # 5 squared\n25\n>>> 2 ** 7  # 2 to the power of 7\n128"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://docs.python.org/3/tutorial/controlflow.html",
+      "finalUrl": "https://docs.python.org/3/tutorial/controlflow.html",
+      "redirectChain": [],
+      "fetchedAt": "2026-09-30T17:30:47.784Z",
+      "title": "4. More Control Flow Tools",
+      "contentDigest": "51692f5782f1243902ebcd5efc3602db75f388d9b97967fc267959c7aa5e8e43",
+      "blocksDigest": "41564c265fc55bd8bc4d2e1358d57ca63caadbca82b2828a43e2eadf02f69baa",
+      "textCodePoints": 35642,
+      "threeFieldJsonCodePoints": 36700,
+      "completeBackendResultBytes": 78980,
+      "blockCount": 190,
+      "codeBlocksWithNewlines": 55,
+      "keySegments": [
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "4.1. if Statements¶"
+        },
+        {
+          "kind": "code",
+          "text": ">>> x = int(input(\"Please enter an integer: \"))\nPlease enter an integer: 42\n>>> if x < 0:\n...     x = 0\n...     print('Negative changed to zero')\n... elif x == 0:\n...     print('Zero')\n... elif x == 1:\n...     print('Single')\n... else:\n...     print('More')\n...\nMore"
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "4.2. for Statements¶"
+        },
+        {
+          "kind": "code",
+          "text": ">>> # Measure some strings:\n>>> words = ['cat', 'window', 'defenestrate']\n>>> for w in words:\n...     print(w, len(w))\n...\ncat 3\nwindow 6\ndefenestrate 12"
+        },
+        {
+          "kind": "code",
+          "text": "# Create a sample collection\nusers = {'Hans': 'active', 'Éléonore': 'inactive', '景太郎': 'active'}\n\n# Strategy:  Iterate over a copy\nfor user, status in users.copy().items():\n    if status == 'inactive':\n        del users[user]\n\n# Strategy:  Create a new collection\nactive_users = {}\nfor user, status in users.items():\n    if status == 'active':\n        active_users[user] = status"
+        },
+        {
+          "kind": "heading",
+          "level": 2,
+          "text": "4.3. The range() Function¶"
+        }
+      ]
+    }
+  ],
+  "allowances": {
+    "systemCodePoints": 2000,
+    "userCodePoints": 2000,
+    "assistantCodePointsPerToolResponse": 8192,
+    "additionalStructureCodePoints": 4096,
+    "proportionalMargin": 0.2
+  },
+  "scenarios": [
+    {
+      "name": "single-page-continuation",
+      "batches": [
+        [
+          0
+        ]
+      ],
+      "processedRequests": 1,
+      "wireMessagesCodePoints": 29838,
+      "wireMessagesUtf8Bytes": 66475,
+      "modelRequestBodyUtf8Bytes": 66965,
+      "localApiContentBytes": 66595,
+      "apiWithMetadataReserveBytes": 132131,
+      "apiFits512KiB": true,
+      "localTraceMaterialBytes": 603867,
+      "traceFits5MiB": true,
+      "candidateCount": 1,
+      "byteEnvelopes": {
+        "model": {
+          "name": "single-page-continuation",
+          "batches": [
+            [
+              0
+            ]
+          ],
+          "processedRequests": 1,
+          "wireMessagesCodePoints": 29838,
+          "wireMessagesUtf8Bytes": 66475,
+          "modelRequestBodyUtf8Bytes": 66965,
+          "localApiContentBytes": 66595,
+          "apiWithMetadataReserveBytes": 132131,
+          "apiFits512KiB": true,
+          "localTraceMaterialBytes": 603867,
+          "traceFits5MiB": true
+        },
+        "localApi": {
+          "name": "single-page-continuation",
+          "batches": [
+            [
+              0
+            ]
+          ],
+          "processedRequests": 1,
+          "wireMessagesCodePoints": 29838,
+          "wireMessagesUtf8Bytes": 66475,
+          "modelRequestBodyUtf8Bytes": 66965,
+          "localApiContentBytes": 66595,
+          "apiWithMetadataReserveBytes": 132131,
+          "apiFits512KiB": true,
+          "localTraceMaterialBytes": 603867,
+          "traceFits5MiB": true
+        },
+        "localTrace": {
+          "name": "single-page-continuation",
+          "batches": [
+            [
+              0
+            ]
+          ],
+          "processedRequests": 1,
+          "wireMessagesCodePoints": 29838,
+          "wireMessagesUtf8Bytes": 66475,
+          "modelRequestBodyUtf8Bytes": 66965,
+          "localApiContentBytes": 66595,
+          "apiWithMetadataReserveBytes": 132131,
+          "apiFits512KiB": true,
+          "localTraceMaterialBytes": 603867,
+          "traceFits5MiB": true
+        }
+      }
+    },
+    {
+      "name": "two-page-summary",
+      "batches": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ],
+      "processedRequests": 2,
+      "wireMessagesCodePoints": 76126,
+      "wireMessagesUtf8Bytes": 137480,
+      "modelRequestBodyUtf8Bytes": 137970,
+      "localApiContentBytes": 137600,
+      "apiWithMetadataReserveBytes": 203136,
+      "apiFits512KiB": true,
+      "localTraceMaterialBytes": 1657712,
+      "traceFits5MiB": true,
+      "candidateCount": 4,
+      "byteEnvelopes": {
+        "model": {
+          "name": "two-page-summary",
+          "batches": [
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ],
+          "processedRequests": 2,
+          "wireMessagesCodePoints": 76126,
+          "wireMessagesUtf8Bytes": 137480,
+          "modelRequestBodyUtf8Bytes": 137970,
+          "localApiContentBytes": 137600,
+          "apiWithMetadataReserveBytes": 203136,
+          "apiFits512KiB": true,
+          "localTraceMaterialBytes": 1657712,
+          "traceFits5MiB": true
+        },
+        "localApi": {
+          "name": "two-page-summary",
+          "batches": [
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ],
+          "processedRequests": 2,
+          "wireMessagesCodePoints": 76126,
+          "wireMessagesUtf8Bytes": 137480,
+          "modelRequestBodyUtf8Bytes": 137970,
+          "localApiContentBytes": 137600,
+          "apiWithMetadataReserveBytes": 203136,
+          "apiFits512KiB": true,
+          "localTraceMaterialBytes": 1657712,
+          "traceFits5MiB": true
+        },
+        "localTrace": {
+          "name": "two-page-summary",
+          "batches": [
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ],
+          "processedRequests": 2,
+          "wireMessagesCodePoints": 76126,
+          "wireMessagesUtf8Bytes": 137480,
+          "modelRequestBodyUtf8Bytes": 137970,
+          "localApiContentBytes": 137600,
+          "apiWithMetadataReserveBytes": 203136,
+          "apiFits512KiB": true,
+          "localTraceMaterialBytes": 1781258,
+          "traceFits5MiB": true
+        }
+      }
+    },
+    {
+      "name": "four-request-default-path",
+      "batches": [
+        [
+          1,
+          1
+        ],
+        [
+          1
+        ],
+        [
+          0
+        ]
+      ],
+      "processedRequests": 4,
+      "wireMessagesCodePoints": 160461,
+      "wireMessagesUtf8Bytes": 246673,
+      "modelRequestBodyUtf8Bytes": 247163,
+      "localApiContentBytes": 246793,
+      "apiWithMetadataReserveBytes": 312329,
+      "apiFits512KiB": true,
+      "localTraceMaterialBytes": 4268211,
+      "traceFits5MiB": true,
+      "candidateCount": 56,
+      "byteEnvelopes": {
+        "model": {
+          "name": "four-request-default-path",
+          "batches": [
+            [
+              1,
+              1
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ],
+          "processedRequests": 4,
+          "wireMessagesCodePoints": 160461,
+          "wireMessagesUtf8Bytes": 246673,
+          "modelRequestBodyUtf8Bytes": 247163,
+          "localApiContentBytes": 246793,
+          "apiWithMetadataReserveBytes": 312329,
+          "apiFits512KiB": true,
+          "localTraceMaterialBytes": 4268211,
+          "traceFits5MiB": true
+        },
+        "localApi": {
+          "name": "four-request-default-path",
+          "batches": [
+            [
+              1,
+              1
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ],
+          "processedRequests": 4,
+          "wireMessagesCodePoints": 160461,
+          "wireMessagesUtf8Bytes": 246673,
+          "modelRequestBodyUtf8Bytes": 247163,
+          "localApiContentBytes": 246793,
+          "apiWithMetadataReserveBytes": 312329,
+          "apiFits512KiB": true,
+          "localTraceMaterialBytes": 4268211,
+          "traceFits5MiB": true
+        },
+        "localTrace": {
+          "name": "four-request-default-path",
+          "batches": [
+            [
+              1,
+              1
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ],
+          "processedRequests": 4,
+          "wireMessagesCodePoints": 160461,
+          "wireMessagesUtf8Bytes": 246673,
+          "modelRequestBodyUtf8Bytes": 247163,
+          "localApiContentBytes": 246793,
+          "apiWithMetadataReserveBytes": 312329,
+          "apiFits512KiB": true,
+          "localTraceMaterialBytes": 4268211,
+          "traceFits5MiB": true
+        }
+      }
+    }
+  ],
+  "maximumSampleCodePoints": 160461,
+  "proposedContextCodePoints": 197632,
+  "marginCodePoints": 37171,
+  "fixedLimits": {
+    "maxSteps": 256,
+    "maxModelCalls": 4,
+    "maxToolCalls": 4,
+    "maxDurationMs": 300000,
+    "maxInputCodePoints": 2000,
+    "maxSystemCodePoints": 2000,
+    "maxUserCodePoints": 2000,
+    "maxOutputTokens": 2048,
+    "modelTimeoutMs": 60000,
+    "toolTimeoutMs": 30000,
+    "maxDownloadBytes": 2097152,
+    "maxDecodedBytes": 2097152,
+    "maxRedirects": 5,
+    "maxContextCodePoints": 197632
+  },
+  "platformBounds": {
+    "jsonBodyBytes": 524288,
+    "localTraceBytes": 5242880,
+    "eventBufferBytes": 10485760
+  },
+  "assumptions": [
+    "Assistant 8192-code-point allowance is a capacity sample, not a guaranteed token-to-character ratio; unusually long output/arguments still fail explicitly.",
+    "The local API comparison includes 64 KiB of solution and metadata reserve. The trace comparison is a conservative material estimate, not a browser trace measurement.",
+    "All extracted page text is sent, without blocks duplication or truncation. No model was called."
+  ]
+}

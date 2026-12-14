@@ -1,0 +1,39 @@
+{
+  "time": "2026-10-02T07:28:42.941306+00:00",
+  "target_branch": "master",
+  "status": "merged",
+  "strategy": "fast-forward",
+  "primary_head_before": "2ba9215409583a71cb51c1b9a1ef6c2e7947649e",
+  "accepted_candidate": "50fb5678f7a2f6c86deb752da8a4d762c13d97db",
+  "merge_commit": "3e5af9f11f939da090d1e49b1fc799e1c095b944",
+  "source_tree_matches_accepted_candidate": true,
+  "baseline_commit_in_ancestry": "9c01ee054b3c6f2acb30453cbddc5d0e2fe1d2aa",
+  "baseline_original_hashes_verified": 55,
+  "plan_original_files_verified": 9,
+  "preserved_untracked_files_verified": 38,
+  "tracked_worktree_clean": true,
+  "index_clean": true,
+  "backup_path": "C:\\Users\\23985\\Documents\\ChatGPT\\.agent-learning-worktrees\\.level04-manager\\merge-backup-20261002T072735Z",
+  "stash_backup_commit": "ef04b187b4bc04e741b2dfee50f867caa646bf35",
+  "stash_policy": "Retained backup only; original baseline is already included in merged history. Reapplying it may overwrite accepted later edits.",
+  "model_requests_during_merge": 0,
+  "validation": "Prior accepted tests remain applicable; product tree unchanged from accepted candidate. No repeat paid requests.",
+  "worktrees_retained": true,
+  "approved_plan_byte_preservation": {
+    "files": [
+      {
+        "path": "docs/plans/level-04-build-loop/supporting/baseline.json",
+        "approved_sha256": "560a8b39ad0e5fae3975aaf0820c21c9f01158d410aa735514c54b696e2308cb",
+        "change": "Preserve original CRLF bytes under existing -text attribute; normalized text unchanged"
+      },
+      {
+        "path": "docs/plans/level-04-build-loop/supporting/validation.json",
+        "approved_sha256": "88ed5d7bc0e9f7cf10aa8039e391f089a3865da567f50e2ca5f70000533c4d62",
+        "change": "Preserve original CRLF bytes under existing -text attribute; normalized text unchanged"
+      }
+    ],
+    "plan_digest": "90364e2bc75456836c64af6052bcc45e1def963ddfe28e6cc0b1ee7975378707",
+    "semantic_changes": false,
+    "existing_git_attribute": "-text"
+  }
+}

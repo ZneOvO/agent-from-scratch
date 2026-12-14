@@ -1,0 +1,327 @@
+{
+  "observed_on": "2026-09-30",
+  "repo": "C:/Users/23985/Documents/ChatGPT/从零开始的agent学习",
+  "branch": "master",
+  "head": "2ba9215409583a71cb51c1b9a1ef6c2e7947649e",
+  "primary_checkout_must_remain_untouched": true,
+  "capture_policy": "Copy listed pre-existing working files into isolated task baseline; verify hashes before use; do not stage or restore primary checkout.",
+  "pre_existing_files": [
+    {
+      "path": "CONTEXT.md",
+      "state": "tracked_modified",
+      "sha256": "17c4a3022ec5d98e9c901e50ef8e1f9a0cbd8168f2d762e5008efa285beae976"
+    },
+    {
+      "path": "README.md",
+      "state": "tracked_modified",
+      "sha256": "d46066f4c341157c61515fb87c1e58a892362f58dc8ea705fb57475872239e54"
+    },
+    {
+      "path": "docs/adr/0002-bounded-external-integrations.md",
+      "state": "tracked_modified",
+      "sha256": "6d5f1e45441f9c13393319f55a8189502b86bddd8cfe440bb1b369890bc72577"
+    },
+    {
+      "path": "docs/architecture-modules/01-levels.md",
+      "state": "tracked_modified",
+      "sha256": "81b3c205900d9ac4cd69537936ef3d78bc8500a356de20f56918e5009660623d"
+    },
+    {
+      "path": "docs/architecture-modules/02-capabilities.md",
+      "state": "tracked_modified",
+      "sha256": "11f5c1e31280d96019298926c93993a9830b841afcefb7ddac4752f8387af407"
+    },
+    {
+      "path": "docs/architecture-modules/03-authoring.md",
+      "state": "tracked_modified",
+      "sha256": "b072e2369fa20be4d768c1fca751a8280ad0d8cd07127a9f6bc158e111f2b653"
+    },
+    {
+      "path": "docs/architecture-modules/06-evaluation.md",
+      "state": "tracked_modified",
+      "sha256": "9f00af8cecd44d2db1fddfdff8d4851178f34653021e25f9d0ac833960e0a4fb"
+    },
+    {
+      "path": "docs/architecture-modules/07-integrations.md",
+      "state": "tracked_modified",
+      "sha256": "ec8ab65d915f2886751b1102d4c6c2c3fa094c4f3b0efac4cf851c0d98955f40"
+    },
+    {
+      "path": "docs/architecture.md",
+      "state": "tracked_modified",
+      "sha256": "b840a44c2adf08a9996b4a4a8f858aa020725ec0b220bf74f3e57a6c5fd5ee36"
+    },
+    {
+      "path": "docs/curriculum.md",
+      "state": "tracked_modified",
+      "sha256": "a44b5b566ba22e03f3197802396e7b21ee9ef651536e9031e1745d125b893a73"
+    },
+    {
+      "path": "docs/evaluation.md",
+      "state": "tracked_modified",
+      "sha256": "2acb9c44ba22a091a07a40c14ced3736f3c55c521dbcf21bf406d76d0e2a40dd"
+    },
+    {
+      "path": "docs/level-design.md",
+      "state": "tracked_modified",
+      "sha256": "e3e128ed78faec146eb6708a7a944a5507ae7b0511590a7fa4a6678f628767ff"
+    },
+    {
+      "path": "docs/levels/01-connect-model.md",
+      "state": "tracked_modified",
+      "sha256": "9b003dda00fe6de4c50ba18f2f98df3c3fedfb2a1fde52f6feeb8b7b59f82b91"
+    },
+    {
+      "path": "docs/levels/04-build-loop.md",
+      "state": "tracked_modified",
+      "sha256": "b0a1f9f1ea2739fa00bb5f08e986f57bf5548343411b23a44431a9afec7708a3"
+    },
+    {
+      "path": "docs/research/level-01-model-providers.md",
+      "state": "tracked_modified",
+      "sha256": "3802eb9d0b471bab686cfb834e41f2627d6c5ccb8af8c5d345aa74e8b31b5a30"
+    },
+    {
+      "path": "docs/research/level-04-loop-documents.md",
+      "state": "tracked_modified",
+      "sha256": "ae4c2d293953191801b888db0ca65da736165d4a0ef67b7c82ff7a8f8580f173"
+    },
+    {
+      "path": "packages/integrations/README.md",
+      "state": "tracked_modified",
+      "sha256": "34ac6905508d92de075ddfad8829d13c506115238c8900ec6222e09843ac5596"
+    },
+    {
+      "path": "packages/integrations/scripts/check-public-webpage.ts",
+      "state": "tracked_modified",
+      "sha256": "a74fdef5ed42afcc7e2bfa5b6575495fd8578c48bbb22b5a5a29df1f995532ea"
+    },
+    {
+      "path": "packages/integrations/src/model.ts",
+      "state": "tracked_modified",
+      "sha256": "88ab95b68025baf8bf5edb030f3b4f554a814855110ff160eeadc26087d24245"
+    },
+    {
+      "path": "packages/integrations/tests/model.test.ts",
+      "state": "tracked_modified",
+      "sha256": "b2951cf74dbda95489eb7b0fe3f497714203dbfd88059bee27015e2980c5494a"
+    },
+    {
+      "path": "packages/levels/README.md",
+      "state": "tracked_modified",
+      "sha256": "5ef3b474baaccbb39aefe4968bdaaebbdb1b94301b7c323d9975a521f28aee6f"
+    },
+    {
+      "path": "packages/levels/src/connect-model.ts",
+      "state": "tracked_modified",
+      "sha256": "d0dd30031c8b3e765d0c541b719022728b42f05fd2c0bc7f72f2ad08922fcef6"
+    },
+    {
+      "path": "packages/levels/tests/compose.test.ts",
+      "state": "tracked_modified",
+      "sha256": "a3abfe7ea2b8be02f2f4e51f20bf6efd3a4b425184ea9ef5e3de6304c02b28fe"
+    },
+    {
+      "path": "packages/levels/tests/connection.test.ts",
+      "state": "tracked_modified",
+      "sha256": "3ac9c2b9b24c1324e1a52bd0e4ff9414dff890d24b2174b2237e174bb63edab5"
+    },
+    {
+      "path": "packages/levels/tests/tools.test.ts",
+      "state": "tracked_modified",
+      "sha256": "4440e2a932374964e39820bdad2a3c350a3bddddf6e8950b5598d6f28d8bbafc"
+    },
+    {
+      "path": "tests/architecture/composition.test.ts",
+      "state": "tracked_modified",
+      "sha256": "af66216e6d2242050f694cb3c39d09759002486557c02520ae5a51c06fcd81ed"
+    },
+    {
+      "path": "tests/fixtures/n09/real-smoke.ts",
+      "state": "tracked_modified",
+      "sha256": "188da1bcf266daf997cc43029f41037155cae834a12f25eb52738867f27b96e3"
+    },
+    {
+      "path": "tests/fixtures/n09/solution.ts",
+      "state": "tracked_modified",
+      "sha256": "ac0cef99fa1226e016a61eb2b4495c4084a88b7744f708d9cdb9d56e5b6ee6b3"
+    },
+    {
+      "path": "tests/integration/architecture/recovery.test.ts",
+      "state": "tracked_modified",
+      "sha256": "502f283f2748ba7adef3a54e6f9215c973f3b15248fd2cfdd41d5df9b883470e"
+    },
+    {
+      "path": "tests/integration/g01/e2e/application.spec.ts",
+      "state": "tracked_modified",
+      "sha256": "cabbc4999a2848b7b066f3ba7b16cd4be24a6f3ff7ab7e7105f2f4a35f994b21"
+    },
+    {
+      "path": "tests/integration/n07/e2e/course.spec.ts",
+      "state": "tracked_modified",
+      "sha256": "8f5c9a7e4c336e7eb2158d3ae5834264bbd00b0219bf8045178740ee84218a82"
+    },
+    {
+      "path": "tests/integration/n07/e2e/presentation.spec.ts",
+      "state": "tracked_modified",
+      "sha256": "a6bdd65be66e2bfdf942a38a557d392b831cfa416173e570742bc8aedb5aec5f"
+    },
+    {
+      "path": "tests/integration/n08/e2e/compose.spec.ts",
+      "state": "tracked_modified",
+      "sha256": "1e8f431e3949da082eaa3aa5e465b60e174a410a8fa418617c02df3730405e29"
+    },
+    {
+      "path": "tests/integration/n09/e2e/tools.spec.ts",
+      "state": "tracked_modified",
+      "sha256": "f6e9a5d459452ba1c6b971de883c7aafb035f4a4c87fdc0a278885b21f7a2c1d"
+    },
+    {
+      "path": "tests/release/compatibility.mjs",
+      "state": "tracked_modified",
+      "sha256": "cd72aebdabfaf00c8b4922f6215d059c003ac2ae22a5e32ff753eba5ee5eeece"
+    },
+    {
+      "path": "tests/release/corrected-real-path.mjs",
+      "state": "tracked_modified",
+      "sha256": "fdd9e5eaf91cd27496505a003c91dac1553e065708cd872d0860e604d7dbdb63"
+    },
+    {
+      "path": "tests/release/e2e/tools.spec.ts",
+      "state": "tracked_modified",
+      "sha256": "41de054c10d983ffae439a54b67e95e0a1f39d87a99a3ba0d9d02c3cd417bd9c"
+    },
+    {
+      "path": "tests/release/final-display.mjs",
+      "state": "tracked_modified",
+      "sha256": "f60ee3914e85cbd7c169f6ed10198190613b0c4316e32065d568cda575dd3423"
+    },
+    {
+      "path": "tests/release/real-path.mjs",
+      "state": "tracked_modified",
+      "sha256": "d38bc257c6d7c2f67f7b8347d557f484ae05838623050b0fc0f3261d0255aa30"
+    },
+    {
+      "path": "docs/levels/05-load-skill.md",
+      "state": "untracked_input",
+      "sha256": "5e1135671179c3792463e2aaeda8b928b1d2e111b5abea70c9f1a4106fb4e653"
+    },
+    {
+      "path": "docs/research/level-04-context-sizing.md",
+      "state": "untracked_input",
+      "sha256": "cbb6258b9c4b60c9d502fb53e0bae51472e55109fe9b8197ec57372d39e68368"
+    },
+    {
+      "path": "docs/research/level-04-tool-result-messages.md",
+      "state": "untracked_input",
+      "sha256": "ecc8a3c4a82abffa1a4d69246a51f9dad1c0779559faac062164c9a6be42b07d"
+    },
+    {
+      "path": "docs/research/pi-harness/00-evidence-and-reading-guide.md",
+      "state": "untracked_input",
+      "sha256": "b0d5c78d12afa23890a87a59cf444f2c8d35e63b8201a01a7c4160bfd44b4986"
+    },
+    {
+      "path": "docs/research/pi-harness/01-upstream-architecture.md",
+      "state": "untracked_input",
+      "sha256": "517ab354b9ae2a209db6c94a6b854fe3a3f10c2fad1ab483ae01f9ec12d10658"
+    },
+    {
+      "path": "docs/research/pi-harness/02-agent-core-and-model-api.md",
+      "state": "untracked_input",
+      "sha256": "8d798762bf22eee49ffb618cfb5ed0ee4ed550dd81b1074d98a48e8ed65ca357"
+    },
+    {
+      "path": "docs/research/pi-harness/03-sessions-context-and-recovery.md",
+      "state": "untracked_input",
+      "sha256": "1dd6770c56e7de2584f51bf3ea5477d43eb0c7ca4377a88b900a321404c047c7"
+    },
+    {
+      "path": "docs/research/pi-harness/04-extensions-and-hosting.md",
+      "state": "untracked_input",
+      "sha256": "a0021f1b7e9ce61f74708cce2fa069c054ac089cc73e5a5cfa6d131e1ddaee53"
+    },
+    {
+      "path": "docs/research/pi-harness/05-current-project-and-curriculum.md",
+      "state": "untracked_input",
+      "sha256": "b34b74e8ed0991684f227e703f966496da65d6a45c91113269fb26b91264f82e"
+    },
+    {
+      "path": "docs/research/pi-harness/06-curriculum-alignment.md",
+      "state": "untracked_input",
+      "sha256": "73d8a67a5e33700249205901f4967bd6be1dfea47837b21983ccfdcccd041190"
+    },
+    {
+      "path": "docs/research/pi-harness/07-target-runtime-architecture.md",
+      "state": "untracked_input",
+      "sha256": "a50b89034aba1413cf6e29295d61804a006262fb615f513dc5bcebc72e4aee20"
+    },
+    {
+      "path": "docs/research/pi-harness/08-direction-decisions.md",
+      "state": "untracked_input",
+      "sha256": "94f62300e6ad42289a7d5545ba43eea0e34dccb5888254aeef7a6fdf004abcac"
+    },
+    {
+      "path": "docs/research/pi-harness/09-upstream-evolution.md",
+      "state": "untracked_input",
+      "sha256": "b12c45d1dfeb9ce005be0285d8598de814627fe5375b4fc36ca9a196a77a1df7"
+    },
+    {
+      "path": "docs/research/pi-harness/README.md",
+      "state": "untracked_input",
+      "sha256": "0c65a4b77ba07b693ee139ba1d73591416447ff4fd76dead83439faf5605c8c2"
+    },
+    {
+      "path": "docs/research/pi-harness/source-lock.json",
+      "state": "untracked_input",
+      "sha256": "abfca75787ded908718084b5bf0798461f60682e336e18e7c2484bcd2dabd251"
+    },
+    {
+      "path": "docs/research/pi-harness/verification.json",
+      "state": "untracked_input",
+      "sha256": "b303460f0bc1cb47855fec86d966789f511f44fc7c2f4e58d8520193a460aff1"
+    }
+  ],
+  "required_reference_files": [
+    {
+      "path": "docs/levels/04-build-loop.md",
+      "state": "reference",
+      "sha256": "b0a1f9f1ea2739fa00bb5f08e986f57bf5548343411b23a44431a9afec7708a3"
+    },
+    {
+      "path": "docs/research/level-04-context-sizing.md",
+      "state": "reference",
+      "sha256": "cbb6258b9c4b60c9d502fb53e0bae51472e55109fe9b8197ec57372d39e68368"
+    },
+    {
+      "path": "docs/research/level-04-tool-result-messages.md",
+      "state": "reference",
+      "sha256": "ecc8a3c4a82abffa1a4d69246a51f9dad1c0779559faac062164c9a6be42b07d"
+    },
+    {
+      "path": "docs/plans/blue-white-progressive-ui/supporting/design-reference.md",
+      "state": "reference",
+      "sha256": "b5b707376585bf9eef8ce36192a8fe990639730cffb8ecfb42acde5cafc821ef"
+    },
+    {
+      "path": "package.json",
+      "state": "reference",
+      "sha256": "81cd9b60fb9e3da5ad6e1948a444afd17f98d2509ebe7c6e3a61e9c02b31e0fa"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "state": "reference",
+      "sha256": "dbdcb7047aeaade6ea4a6c0d7ea1086fadd3ccdc31120cd969ba56546426a488"
+    }
+  ],
+  "excluded_untracked": [
+    "ChatGPT.lnk"
+  ],
+  "runtime_observed": {
+    "node": "24.19.0",
+    "pnpm": "11.25.0",
+    "required_pnpm": "11.19.0",
+    "python": "3.12.14"
+  },
+  "verification": "Read-only inspection only; no application test or external model call in planning."
+}

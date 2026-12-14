@@ -1,0 +1,66 @@
+import { z } from 'zod';
+import { CanvasBudgetPolicySchema } from './output-budget';
+import { DependencySnapshotSchema, IdSchema, JsonInputGuardSchema, NonSensitiveObjectSchema, TimestampSchema, VersionedRefSchema, VersionSchema } from './common';
+import { BindingSpecSchema, ModelRequestSchema, ModelResponseSchema, ToolInvocationSchema, ToolResultSchema } from './model';
+import { FixedInputSchema, LimitSpecSchema, RunStatusSchema } from './runtime';
+import { InputRefSchema } from './solution';
+
+/** Independent namespace: legacy Solution/Session contracts and L5's 5/4 rule stay unchanged. */
+export const CANVAS_VERSION = '2.0.0' as const;
+export const CanvasNodeSchema = z.strictObject({ id: IdSchema, kind: IdSchema, version: z.literal(CANVAS_VERSION), config: NonSensitiveObjectSchema });
+export const CanvasEndpointSchema = z.strictObject({ nodeId: IdSchema, port: IdSchema });
+export const CanvasEdgeSchema = z.strictObject({ id: IdSchema, kind: z.enum(['data', 'control']), from: CanvasEndpointSchema, to: CanvasEndpointSchema });
+export const CanvasGraphSchema = z.strictObject({ version: z.literal(CANVAS_VERSION), nodes: z.array(CanvasNodeSchema).max(128), edges: z.array(CanvasEdgeSchema).max(512), entryNodeId: IdSchema.nullable(), bindings: z.array(BindingSpecSchema) });
+export type CanvasNode = z.infer<typeof CanvasNodeSchema>;
+export type CanvasEndpoint = z.infer<typeof CanvasEndpointSchema>;
+export type CanvasEdge = z.infer<typeof CanvasEdgeSchema>;
+export type CanvasGraph = z.infer<typeof CanvasGraphSchema>;
+const point = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
+export const CanvasEditorStateSchema = z.strictObject({ version: z.literal(CANVAS_VERSION), positions: z.record(IdSchema, point), viewport: z.strictObject({ x: z.number().finite(), y: z.number().finite(), zoom: z.number().positive().max(8) }), edgeCurves: z.record(IdSchema, z.array(point).max(8)), selectedNodeIds: z.array(IdSchema), selectedEdgeIds: z.array(IdSchema), displayNames: z.record(IdSchema, z.string().max(200)) });
+export type CanvasEditorState = z.infer<typeof CanvasEditorStateSchema>;
+export const CanvasPortTypeSchema = z.enum(['text', 'messages', 'response', 'toolRequests', 'toolResults', 'toolDefinitions', 'control']);
+export type CanvasPortType = z.infer<typeof CanvasPortTypeSchema>;
+export interface CanvasPort { name: string; direction: 'input' | 'output'; type: CanvasPortType; required: boolean }
+export interface TeachingComponent { kind: string; version: typeof CANVAS_VERSION; title: string; minimumLevel: 1 | 2 | 3 | 4; ports: CanvasPort[] }
+
+export const CanvasDigestSchema = z.string().regex(/^sha256:[a-f0-9]{64}$/);
+export const CaseIdentitySchema = z.strictObject({ taskSetId: IdSchema, taskSetVersion: VersionSchema, caseId: IdSchema, inputDigest: CanvasDigestSchema });
+export type CaseIdentity = z.infer<typeof CaseIdentitySchema>;
+export const MethodRevisionSchema = z.strictObject({ version: z.literal(CANVAS_VERSION), levelId: IdSchema, methodHash: CanvasDigestSchema, canonicalSolution: CanvasGraphSchema, dependencyVersions: z.array(DependencySnapshotSchema), modelBindingConfig: z.array(BindingSpecSchema), sharedConfig: NonSensitiveObjectSchema, limits: LimitSpecSchema });
+export type MethodRevision = z.infer<typeof MethodRevisionSchema>;
+export const RunInputIdentitySchema = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('teaching'), inputDigest: CanvasDigestSchema }), z.strictObject({ kind: z.literal('case'), case: CaseIdentitySchema })]);
+export const RunReceiptSchema = z.strictObject({ version: z.literal(CANVAS_VERSION), workspaceId: IdSchema, runId: IdSchema, levelId: IdSchema, methodHash: CanvasDigestSchema, input: RunInputIdentitySchema, dependencyVersions: z.array(VersionedRefSchema), evaluatorVersion: VersionSchema, origin: z.enum(['real', 'test']), status: RunStatusSchema, evidenceDigest: CanvasDigestSchema, createdAt: TimestampSchema, endedAt: TimestampSchema.nullable() });
+export type RunReceipt = z.infer<typeof RunReceiptSchema>;
+export const AcceptedCaseSchema = z.strictObject({ workspaceId: IdSchema, levelId: IdSchema, methodHash: CanvasDigestSchema, case: CaseIdentitySchema, runId: IdSchema, evaluationId: IdSchema, evaluatorVersion: VersionSchema, origin: z.enum(['real', 'test']), acceptedAt: TimestampSchema });
+export type AcceptedCase = z.infer<typeof AcceptedCaseSchema>;
+/** IDs and required count are loaded from the server's catalog, never browser supplied scoring. */
+export const CanvasCompletionSchema = z.strictObject({ version: z.literal(CANVAS_VERSION), workspaceId: IdSchema, levelId: IdSchema, method: MethodRevisionSchema, taskSetId: IdSchema, taskSetVersion: VersionSchema, acceptedCases: z.array(AcceptedCaseSchema).min(1), editorState: CanvasEditorStateSchema, completedAt: TimestampSchema }).superRefine((value, ctx) => {
+  if (value.method.levelId !== value.levelId) ctx.addIssue({ code: 'custom', path: ['method'], message: 'COMPLETION_METHOD_LEVEL' });
+  const ids = new Set<string>();
+  value.acceptedCases.forEach((accepted, index) => {
+    if (accepted.workspaceId !== value.workspaceId || accepted.levelId !== value.levelId || accepted.methodHash !== value.method.methodHash || accepted.case.taskSetId !== value.taskSetId || accepted.case.taskSetVersion !== value.taskSetVersion || accepted.origin !== value.acceptedCases[0]!.origin || ids.has(accepted.case.caseId)) ctx.addIssue({ code: 'custom', path: ['acceptedCases', index], message: 'COMPLETION_CASE_IDENTITY' });
+    ids.add(accepted.case.caseId);
+  });
+});
+export type CanvasCompletion = z.infer<typeof CanvasCompletionSchema>;
+export const CanvasDraftSchema = z.strictObject({ version: z.literal(CANVAS_VERSION), workspaceId: IdSchema, levelId: IdSchema, graph: CanvasGraphSchema, budgetPolicy: CanvasBudgetPolicySchema.optional(), editorState: CanvasEditorStateSchema, teachingInput: FixedInputSchema, revision: z.number().int().nonnegative(), updatedAt: TimestampSchema });
+export type CanvasDraft = z.infer<typeof CanvasDraftSchema>;
+
+/** Both directions are explicit, including projected state init/update and extraction nodes. */
+export const CanvasSourceMapSchema = z.strictObject({
+  version: z.literal(CANVAS_VERSION),
+  nodes: z.array(z.strictObject({ runtimeNodeId: IdSchema, userNodeId: IdSchema, role: z.string() })),
+  ports: z.array(z.strictObject({ runtimeNodeId: IdSchema, direction: z.enum(['input', 'output']), runtimePort: IdSchema, userNodeId: IdSchema, userPort: IdSchema })),
+  edges: z.array(z.strictObject({ runtimeFrom: IdSchema, runtimeExit: IdSchema, runtimeTo: IdSchema, userEdgeId: IdSchema.nullable(), role: z.enum(['data-order', 'control', 'loop-internal']) })),
+  dataEdges: z.array(z.strictObject({ userEdgeId: IdSchema, producerNodeId: IdSchema, producerPort: IdSchema, consumerNodeId: IdSchema, consumerPort: IdSchema }))
+});
+export type CanvasSourceMap = z.infer<typeof CanvasSourceMapSchema>;
+
+export const ExecutionEvidenceSchema = z.strictObject({
+  version: z.literal(CANVAS_VERSION), runId: IdSchema,
+  activations: z.array(z.strictObject({ activationId: IdSchema, nodeId: IdSchema, inputs: NonSensitiveObjectSchema, sources: JsonInputGuardSchema.pipe(z.record(IdSchema, z.strictObject({ ref: InputRefSchema, producerActivationId: IdSchema.nullable() }))), outputs: NonSensitiveObjectSchema.nullable(), exit: IdSchema.nullable(), regionIterations: z.record(IdSchema, z.number().int().nonnegative()) })),
+  controlEdges: z.array(z.strictObject({ fromActivationId: IdSchema, from: IdSchema, exit: IdSchema, to: IdSchema, backEdge: z.boolean() })),
+  modelCalls: z.array(z.strictObject({ activationId: IdSchema, request: ModelRequestSchema, response: ModelResponseSchema })),
+  toolCalls: z.array(z.strictObject({ activationId: IdSchema, invocation: ToolInvocationSchema, result: ToolResultSchema }))
+});
+export type ExecutionEvidence = z.infer<typeof ExecutionEvidenceSchema>;

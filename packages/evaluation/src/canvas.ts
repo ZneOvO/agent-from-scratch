@@ -1,0 +1,160 @@
+import { createHash } from 'node:crypto';
+import { MessageSchema, ModelRequestSchema, ModelResponseSchema, WebpageResultSchema, projectToolResult } from '@agent-learning/contracts';
+import type { CallRecord, CanvasSourceMap, Diagnostic, ExecutionEvidence, FixedInput, JsonObject, JsonValue, MethodRevision, ModelResponse, PreparedRun, RunReport } from '@agent-learning/contracts';
+import { getCanvasTask, type CanvasTask } from '../../levels/src/canvas-tasks';
+
+const same = (a: unknown, b: unknown): boolean => stable(a) === stable(b);
+function stable(value: unknown): string { if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`; if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable(Reflect.get(value, key))}`).join(',')}}`; return JSON.stringify(value); }
+type Activation = ExecutionEvidence['activations'][number];
+export interface CanvasGrade { outcome: 'success' | 'failure' | 'inconclusive'; summary: string; diagnostics: Diagnostic[] }
+export interface CanvasGradePayload {
+  snapshot: { levelId: string; origin: 'real' | 'test'; method: MethodRevision; input: FixedInput; sourceMap: CanvasSourceMap; prepared: PreparedRun; target: { kind: 'case' } | { kind: 'teaching'; round: number; sourceRunId?: string | undefined } };
+  report: RunReport; evidence: ExecutionEvidence; calls: { record: CallRecord; request: JsonValue; response: JsonValue }[];
+}
+const problem = (code: string, message: string, nodeId?: string, path: (string | number)[] = []): Diagnostic => ({ code, message, severity: 'error', source: 'solution', path, retryable: false, ...(nodeId ? { nodeId } : {}) });
+
+/** Deterministic checks over server-authenticated data. This function has no adapter/runner. */
+export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | null): CanvasGrade {
+  const { snapshot: s, report, evidence: e } = payload, diagnostics: Diagnostic[] = [];
+  const add = (code: string, message: string, activation?: Activation, path: (string | number)[] = []) => diagnostics.push(problem(code, message, activation && visible(activation), path));
+  const visible = (a: Activation) => s.sourceMap.nodes.find(n => n.runtimeNodeId === a.nodeId)?.userNodeId;
+  const kind = (a: Activation) => s.method.canonicalSolution.nodes.find(n => n.id === visible(a))?.kind;
+  const activation = (id: string | null | undefined) => e.activations.find(a => a.activationId === id);
+  const source = (a: Activation | undefined, port: string): Activation | undefined => a && activation(a.sources[port]?.producerActivationId);
+  const isLinked = (a: Activation, port: string, b: Activation, producerPort: string): boolean => {
+    const src = a.sources[port];
+    if (!src || src.producerActivationId !== b.activationId || src.ref.kind !== 'output' || src.ref.nodeId !== b.nodeId || src.ref.port !== producerPort) return false;
+    return s.sourceMap.dataEdges.some(edge => edge.producerNodeId === b.nodeId && edge.producerPort === producerPort && edge.consumerNodeId === a.nodeId && edge.consumerPort === port && s.method.canonicalSolution.edges.some(wire => wire.id === edge.userEdgeId && wire.kind === 'data'));
+  };
+  const ancestors = (a: Activation): Activation[] => {
+    const found = new Map<string, Activation>();
+    const visit = (current: Activation) => { if (found.has(current.activationId)) return; found.set(current.activationId, current); for (const src of Object.values(current.sources)) { const parent = activation(src.producerActivationId); if (parent) visit(parent); } };
+    visit(a); return [...found.values()];
+  };
+  const fullCalls = payload.calls;
+  if (report.status !== 'completed') add('RUN_NOT_COMPLETED', '这次运行没有正常结束，结果不完整，请重新运行。');
+  if (report.runId !== e.runId || fullCalls.length !== report.calls.length || new Set(fullCalls.map(c => c.record.callId)).size !== fullCalls.length) add('CALL_EVIDENCE_MISSING', '没找到这次运行完整的调用记录，请重新运行。');
+  for (const call of fullCalls) {
+    const c = call.record;
+    if (!same(c, report.calls.find(item => item.callId === c.callId)) || c.runId !== report.runId || c.origin !== s.origin || c.status !== 'completed' || !c.completedAt || !c.resultRef || c.error || c.finishReason === 'length') add('CALL_NOT_COMPLETE', '这次调用没有完整结束，回复可能被截断了。请重新运行；回复太长时，把 LLM Call 的单次回复上限调大一些。');
+    for (const [value, ref] of [[call.request, c.requestRef], [call.response, c.resultRef]] as const) if (!ref || createHash('sha256').update(JSON.stringify(value)).digest('hex') !== ref.digest || Buffer.byteLength(JSON.stringify(value)) !== ref.byteLength) add('CALL_CONTENT_INVALID', '这次调用的记录对不上，请重新运行。');
+  }
+  for (const call of e.modelCalls) {
+    const row = fullCalls.find(c => c.record.callId === call.response.callId), a = activation(call.activationId);
+    const request = row?.request && typeof row.request === 'object' && !Array.isArray(row.request) ? row.request.request : undefined;
+    const binding = row?.request && typeof row.request === 'object' && !Array.isArray(row.request) ? row.request.binding : undefined;
+    if (!row || row.record.kind !== 'model' || row.record.activationId !== call.activationId || !a || kind(a) !== 'llm.call' || !ModelRequestSchema.safeParse(request).success || !same(request, call.request) || !same(binding, s.prepared.bindings.find(b => b.bindingId === call.request.bindingId)) || !same(row.response, call.response) || call.response.completion !== 'complete' || !['stop', 'tool_calls'].includes(call.response.finishReason ?? '')) add('MODEL_EVIDENCE_INVALID', '模型的请求和回复记录对不上，请重新运行。', a);
+  }
+  if (fullCalls.filter(c => c.record.kind === 'model').length !== e.modelCalls.length || fullCalls.filter(c => c.record.kind === 'tool').length !== e.toolCalls.length) add('CALL_COUNT_MISMATCH', '记录的调用次数对不上，请重新运行。');
+  if (diagnostics.length) return { outcome: 'inconclusive', summary: diagnostics[0]!.message, diagnostics };
+
+  const models = e.modelCalls, first = models[0], last = models.at(-1), firstA = activation(first?.activationId), lastA = activation(last?.activationId);
+  if (!first || !firstA || !last || !lastA) return { outcome: 'failure', summary: '这次运行没有调用模型：检查 LLM Call 有没有连好。', diagnostics: [problem('MODEL_REQUIRED', '要真的调用一次模型。')] };
+  const actualCurrent = ancestors(firstA).find(a => kind(a) === 'input.current' && a.sources.text?.ref.kind === 'input' && same(a.sources.text.ref.path, ['task', 'currentInput']) && a.inputs.text === s.input.task.currentInput && a.outputs?.text === s.input.task.currentInput);
+  if (!actualCurrent || !first.request.messages.some(m => m.role === 'user' && m.content === s.input.task.currentInput)) add('CURRENT_INPUT_PATH', '这道题的问题没有经过连线送到 LLM Call：检查从本轮用户消息出发的线。', firstA, ['messages']);
+  const output = [...e.activations].reverse().find(a => kind(a) === 'output' && a.outputs !== null);
+  if (!output || !same(output.outputs?.result, report.outputs.result)) add('ACTUAL_OUTPUT_PATH', '实际输出没有收到这次的结果：检查连到实际输出的线。', output);
+  const level = s.levelId, teaching = s.target.kind === 'teaching', round = s.target.kind === 'teaching' ? s.target.round : null;
+  const wantsPlan = level === 'compose-messages' && (!teaching || round === 4);
+  const wantsTools = level === 'call-tools' || level === 'build-loop';
+  if (level !== 'build-loop' && (models.length !== 1 || fullCalls.filter(c => c.record.kind === 'model').length !== 1)) add('SINGLE_MODEL_REQUIRED', '这一关每道题只能调用模型一次，现在调用了不止一次。练习时可以多试，正式题要改成只调用一次。', firstA);
+  if (['connect-model', 'compose-messages'].includes(level) && e.toolCalls.length) add('NO_TOOLS_REQUIRED', '这一关不用工具，画布上不要接工具。');
+  if (level === 'compose-messages' || level === 'build-loop' && round === 2) {
+    const compose = ancestors(firstA).find(a => kind(a) === 'messages.build');
+    const current = source(compose, 'currentInput'), past = source(compose, 'history');
+    const expectedHistory = s.input.task.history;
+    const historyRequired = !teaching || (Array.isArray(expectedHistory) && expectedHistory.length > 0);
+    if (!compose || !current || kind(current) !== 'input.current' || !isLinked(compose, 'currentInput', current, 'text') || (historyRequired && (!past || kind(past) !== 'input.history' || !isLinked(compose, 'history', past, 'messages') || !same(past.outputs?.messages, expectedHistory) || past.sources.messages?.ref.kind !== 'input' || !same(past.sources.messages.ref.path, ['task', 'history'])))) add('HISTORY_ASSEMBLY_PATH', '之前的对话和这次的问题，都要经过消息组装接到 LLM Call；放了历史消息却没连线不算。', compose ?? firstA, ['history']);
+    if (compose) {
+      const messages = [...(typeof compose.inputs.system === 'string' ? [{ role: 'system', content: compose.inputs.system }] : []), ...(Array.isArray(expectedHistory) ? expectedHistory : []), { role: 'user', content: s.input.task.currentInput }];
+      if (!same(first.request.messages, messages) || !same(compose.outputs?.messages, first.request.messages)) add('MESSAGE_ROLE_ORDER', '发给模型的对话和题目不一致：之前的对话、这次的问题，或者它们的角色、先后顺序不对。双击 LLM Call，在“本轮详情”里核对。', compose, ['messages']);
+    }
+  }
+  const pages: { page: ReturnType<typeof WebpageResultSchema.parse>; activation: Activation; response: ModelResponse }[] = [];
+  for (const call of e.toolCalls) {
+    const a = activation(call.activationId), row = fullCalls.find(c => c.record.callId === call.result.callId);
+    const response = models.find(m => m.response.message.tool_calls?.some(t => same(t, call.invocation.request)));
+    const original = a && source(a, 'toolRequests');
+    const page = call.result.status === 'success' ? WebpageResultSchema.safeParse(call.result.value) : null;
+    const transport = row?.request && typeof row.request === 'object' && !Array.isArray(row.request) ? row.request : null;
+    let url: unknown;
+    try { url = JSON.parse(call.invocation.request.function.arguments).url; } catch { /* Report below. */ }
+    if (!a || kind(a) !== 'tools.execute' || !response || !original || original.activationId !== response.activationId || !isLinked(a, 'toolRequests', original, 'toolRequests') || !same(a.inputs.toolRequests, response.response) || call.invocation.request.function.name !== 'read_webpage' || call.result.tool_call_id !== call.invocation.request.id || !row || row.record.kind !== 'tool' || row.record.activationId !== call.activationId || !same(transport?.request, call.invocation) || !same(transport?.binding, s.prepared.bindings.find(b => b.bindingId === call.invocation.bindingId)) || !same(row.response, call.result) || !page?.success || !page.data.title.trim() || !page.data.textContent.trim() || page.data.callId !== call.result.callId || normalize(url) !== normalize(page.data.requestedUrl) || page.data.contentDigest !== createHash('sha256').update(JSON.stringify({ title: page.data.title, textContent: page.data.textContent, blocks: page.data.blocks })).digest('hex')) add('TOOL_SOURCE_INVALID', 'Tool Use 要执行模型这次提出的请求，并成功读到网页：检查 LLM Call 的“工具请求”有没有连到 Tool Use。', a);
+    else pages.push({ page: page.data, activation: a, response: response.response });
+  }
+  if (level === 'call-tools') {
+    if (e.toolCalls.length !== 1 || pages.length !== 1 || (first.response.message.tool_calls?.length ?? 0) !== 1) add('SINGLE_TOOL_REQUIRED', '这一关要求：模型调用一次，提出一条读网页的请求，程序读取一次网页。');
+    if (task && pages[0] && normalize(pages[0].page.requestedUrl) !== normalize(task.expected.url)) add('TOOL_TARGET_URL', `这次读的是 ${pages[0].page.requestedUrl}，这道题要读的是 ${String(task.expected.url)}。检查工具用途和网址参数说明，让模型从问题里取对网址。`, pages[0].activation, ['url']);
+    if (output && (!pages[0] || !isLinked(output, 'value', pages[0].activation, 'results') || !same(report.outputs.result, pages[0].activation.outputs?.results))) add('TOOL_OUTPUT_PATH', '实际输出要接收 Tool Use 的“工具结果”。', output);
+  } else if (!wantsTools || !teaching || round !== 1) {
+    if (output && (!isLinked(output, 'value', lastA, 'text') || typeof report.outputs.result !== 'string' || !report.outputs.result.trim() || report.outputs.result !== last.response.message.content)) add('MODEL_OUTPUT_PATH', '模型的回答要经过连线到达实际输出。', output);
+  }
+  if (wantsPlan) {
+    const expected = task?.expected ?? { goal: 'Python', sessionsPerWeek: 3, minutesPerSession: 30 };
+    const parsed = parseObject(report.outputs.result);
+    if (!parsed) add('PLAN_JSON', '回答必须整段是一个 JSON 对象，前后不能有别的文字，也不能有 ``` 代码块。在系统提示里写清楚这个要求。', output, ['JSON']);
+    else {
+      const topic = String(expected.goal), goal = parsed.goal;
+      if (typeof goal !== 'string' || !new RegExp(`(^|[^a-z])${topic}(?=$|[^a-z])`, 'i').test(goal.trim())) add('PLAN_GOAL', `goal 要包含这道题的学习主题 ${topic}。`, output, ['goal']);
+      for (const key of ['sessionsPerWeek', 'minutesPerSession'] as const) if (parsed[key] !== expected[key]) add('PLAN_VALUE', `${key} 现在是 ${JSON.stringify(parsed[key])}，应该是数字 ${String(expected[key])}（不加引号）。`, output, [key]);
+      if (!Array.isArray(parsed.activities) || parsed.activities.length !== 3 || parsed.activities.some(a => typeof a !== 'string' || !a.trim())) add('PLAN_ACTIVITIES', 'activities 要正好三条，每条都不能为空。', output, ['activities']);
+    }
+  }
+  if (level === 'build-loop') {
+    const fullLoop = !teaching || round === 3;
+    const appends = e.activations.filter(a => kind(a) === 'messages.appendToolResults' && a.outputs !== null);
+    if (teaching && round === 1) {
+      if (models.length !== 1 || pages.length !== 1 || !output || !appends.some(a => isLinked(output, 'value', a, 'messages') && same(output.outputs?.result, a.outputs?.messages))) add('TEACHING_RETURN_GROUP', '第 1 轮：读一次网页，用历史回传把模型的请求和对应的工具结果合进消息列表，再接到实际输出。', output);
+    }
+    if (s.target.kind === 'teaching' && round === 2 && (models.length !== 1 || e.toolCalls.length !== 0 || !s.target.sourceRunId)) add('TEACHING_CONTINUATION', '第 2 轮：用第 1 轮保存下来的对话接着问，只调用一次模型，不重新读网页。');
+    if (fullLoop) {
+      const graph = s.method.canonicalSolution;
+      const userRepeat = e.controlEdges.some(edge => s.sourceMap.edges.some(m => m.runtimeFrom === edge.from && m.runtimeExit === edge.exit && m.runtimeTo === edge.to && m.userEdgeId !== null && graph.edges.some(wire => wire.id === m.userEdgeId && wire.kind === 'control' && wire.to.port === 'repeat')) && e.controlEdges.some(back => back.from === edge.to && back.backEdge && s.sourceMap.nodes.some(m => m.runtimeNodeId === back.from && m.role === 'history-update')));
+      if (!userRepeat || !e.controlEdges.some(edge => edge.backEdge)) add('LOOP_BACKEDGE_REQUIRED', '这次运行没有真正绕回去：要有一条执行线连回循环历史的“再次执行”，而且运行时真的走过它。把几个 LLM Call 排成一串不算循环。');
+      const branchFromModel = (a: Activation) => models.some(m => { const producer = activation(m.activationId); return producer && isLinked(a, 'toolRequests', producer, 'toolRequests') && same(a.inputs.toolRequests, m.response); });
+      const trueBranch = e.activations.some(a => kind(a) === 'branch.tools' && branchFromModel(a) && a.exit === 'true' && e.controlEdges.some(edge => edge.fromActivationId === a.activationId && edge.exit === 'true') && ModelResponseSchema.safeParse(a.inputs.toolRequests).success && ModelResponseSchema.parse(a.inputs.toolRequests).message.tool_calls?.length);
+      const falseBranch = e.activations.find(a => kind(a) === 'branch.tools' && branchFromModel(a) && a.exit === 'false' && same(a.inputs.toolRequests, last.response) && e.controlEdges.some(edge => edge.fromActivationId === a.activationId && edge.exit === 'false'));
+      if (!trueBranch || !falseBranch || (last.response.message.tool_calls?.length ?? 0) !== 0) add('LOOP_BRANCH_REQUIRED', '要用“是否有工具请求”做判断，并且最后从“无请求”出口结束。');
+      for (const call of e.toolCalls) {
+        const parent = models.find(m => m.response.message.tool_calls?.some(t => t.id === call.invocation.request.id));
+        const appended = appends.find(a => same(a.inputs.response, parent?.response) && Array.isArray(a.inputs.results) && a.inputs.results.some(result => same(result, call.result)));
+        const returned = appended && models.some(m => {
+          const a = activation(m.activationId); if (!a) return false;
+          const ancestry = ancestors(a);
+          const update = ancestry.find(candidate => s.sourceMap.nodes.some(node => node.runtimeNodeId === candidate.nodeId && node.role === 'history-update') && isLinked(candidate, 'value', appended, 'messages'));
+          if (!update || !e.controlEdges.some(back => back.fromActivationId === update.activationId && back.backEdge && ancestry.some(current => current.nodeId === back.to && current.sources.messages?.producerActivationId === update.activationId)) || !e.controlEdges.some(edge => edge.to === update.nodeId && s.sourceMap.edges.some(mapped => mapped.runtimeFrom === edge.from && mapped.runtimeExit === edge.exit && mapped.runtimeTo === edge.to && mapped.userEdgeId !== null && graph.edges.some(wire => wire.id === mapped.userEdgeId && wire.to.port === 'repeat')))) return false;
+          const expectedTool = { role: 'tool', tool_call_id: call.result.tool_call_id, content: projectToolResult(call.result) }, assistant = parent?.response.message;
+          const index = m.request.messages.findIndex(message => same(message, assistant));
+          return index >= 0 && m.request.messages.slice(index + 1).some(message => same(message, expectedTool));
+        });
+        if (!returned) add('LOOP_RETURN_HISTORY', '工具结果要经过历史回传交回给模型，并通过循环历史让下一次模型调用看到。', appended);
+      }
+      if (pages.length === 0 || models.length < 2 || models.length > s.method.limits.maxModelCalls || e.toolCalls.length > 4 || models.some(m => (m.response.message.tool_calls?.length ?? 0) > 2)) add('LOOP_CALL_LIMITS', '循环里要真的执行工具、再调用模型，并且不超过上限：每次回复最多 2 条工具请求，工具最多 4 次，模型次数不超过运行设置里的值。');
+      const cardTask = task ?? (teaching && round === 3 ? getCanvasTask('build-loop', 'loop-two-pages')! : null);
+      if (cardTask) gradeCards(cardTask.expected, report.outputs.result, pages.map(p => p.page), diagnostics, output && visible(output));
+    }
+  }
+  return diagnostics.length ? { outcome: 'failure', summary: diagnostics[0]!.message, diagnostics } : { outcome: 'success', summary: teaching ? '这一轮练习通过了。' : '这道题通过了。', diagnostics: [] };
+}
+function normalize(value: unknown): string | null { try { if (typeof value !== 'string') return null; const url = new URL(value); if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null; url.hash = ''; return url.href; } catch { return null; } }
+function parseObject(value: unknown): JsonObject | null { try { if (typeof value !== 'string') return null; const parsed: unknown = JSON.parse(value); return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as JsonObject : null; } catch { return null; } }
+function gradeCards(expected: JsonObject, text: JsonValue | undefined, pages: ReturnType<typeof WebpageResultSchema.parse>[], diagnostics: Diagnostic[], nodeId?: string) {
+  const object = parseObject(text), cards = object?.cards, requirements = Array.isArray(expected.pages) ? expected.pages : [];
+  if (!Array.isArray(cards) || cards.length !== requirements.length) { diagnostics.push(problem('CARDS_JSON', `回答要是一个 JSON 对象，cards 里正好 ${requirements.length} 张卡片，前后不能有别的文字。`, nodeId, ['cards'])); return; }
+  const topics = new Set<unknown>();
+  for (const [index, raw] of cards.entries()) {
+    const card = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+    const required = requirements.find(item => item && typeof item === 'object' && !Array.isArray(item) && item.topic === card?.topic);
+    if (!card || !required || typeof required !== 'object' || Array.isArray(required) || topics.has(card.topic)) { diagnostics.push(problem('CARD_TOPIC', '每个主题要正好一张卡片：topic 不能缺，也不能重复。', nodeId, ['cards', index, 'topic'])); continue; }
+    topics.add(card.topic);
+    for (const field of ['title', 'notes']) if (typeof card[field] !== 'string' || !String(card[field]).trim()) diagnostics.push(problem('CARD_TEXT', `${field} 不能为空。`, nodeId, ['cards', index, field]));
+    const page = pages.find(page => normalize(page.requestedUrl) === normalize(required.url));
+    if (!page || ![normalize(page.requestedUrl), normalize(page.finalUrl)].includes(normalize(card.sourceUrl))) diagnostics.push(problem('CARD_SOURCE', 'sourceUrl 要填这次真的读到的网页地址。', nodeId, ['cards', index, 'sourceUrl']));
+    const answers = card.answers && typeof card.answers === 'object' && !Array.isArray(card.answers) ? card.answers : null;
+    const expectedAnswers = required.answers && typeof required.answers === 'object' && !Array.isArray(required.answers) ? required.answers : {};
+    for (const [key, value] of Object.entries(expectedAnswers)) if (answers?.[key] !== value) diagnostics.push(problem('CARD_ANSWER', `${key} 现在是 ${JSON.stringify(answers?.[key])}，应该是 ${JSON.stringify(value)}（数字和 true/false 不要加引号）。`, nodeId, ['cards', index, 'answers', key]));
+  }
+}
+
+export function canvasReturnedHistory(payload: CanvasGradePayload) { const messages = zMessages(payload.report.outputs.result); return messages; }
+function zMessages(value: unknown) { if (!Array.isArray(value)) return null; const parsed = value.map(item => MessageSchema.safeParse(item)); return parsed.every(item => item.success) ? parsed.map(item => item.data!) : null; }

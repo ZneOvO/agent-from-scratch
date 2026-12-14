@@ -1,0 +1,55 @@
+{
+  "schema_version": 2,
+  "task": "first-four-canvas-experience",
+  "plan_version": "1.0.0",
+  "status": "DRAFT",
+  "approval": null,
+  "repo": "C:/Users/23985/Documents/ChatGPT/从零开始的agent学习",
+  "target_branch": "master",
+  "artifacts": ["implementation-plan.md", "supporting/baseline.json", "supporting/investigation.md"],
+  "execution_defaults": {"model": "gpt-6.1-sol", "reasoning_effort": "high"},
+  "decision_confirmations": [
+    {"id": "connections", "evidence": "用户：允许相同类型的接错，比如把两个llm串连起来，如果连接的输入输出类型不同时则直接在连接时就报错", "decision": "同类型连接允许自由尝试和重复组件；类型或方向不兼容在接线时拒绝；机制、环路及调用预算在运行前另行校验。"},
+    {"id": "curriculum", "evidence": "用户：保留目标与分轮，重做搭建体验（推荐）", "decision": "保留四关教学目标、分轮、评分目标和调用限制；首次新草稿为空白画布。"},
+    {"id": "provider", "evidence": "用户：DeepSeek 官方：api.deepseek.com；记不清了，先查现有文档使用正确的就行", "decision": "以官方文档为准使用 deepseek-flash；不把未知旧报错的根因认定为模型版本，不要求复现旧故障或进行付费实测。"},
+    {"id": "separate-evaluation", "evidence": "用户新增：把运行和测评拆开，可以单独运行并查看实际输出的结果；评测通关反馈过低。用户随后选择：评测刚才的运行结果，不额外调用模型（推荐）", "decision": "先运行、看实际输出，再显式评测同一次可信运行；评测零新增外部调用，显著且持久反馈成绩。"}
+  ],
+  "execution_policy": {
+    "isolation": "task_and_node_worktrees",
+    "baseline_commit": "545a9701b98678388d517040e9597f1f56ebd622",
+    "baseline_capture": "supporting/baseline.json",
+    "baseline_policy": "在独立任务工作树重建已记录的工作区覆盖层，再建立任务基线提交；不只使用 HEAD，不提交或清理用户原工作区。哈希不符先核实差异，语义改变则修订计划。",
+    "branch_prefix": "codex/first-four-canvas",
+    "max_parallel_owners": 3,
+    "max_preauthorized_escalations_per_node": 1,
+    "frontend_model_floor": {"model": "gpt-6-astra", "allowed_reasoning_efforts": ["medium", "high", "xhigh", "max"]},
+    "delivery": "verified_local_candidate_with_handoff_no_automatic_master_merge_push_or_release",
+    "handoff_template": "docs/handoffs/first-four-canvas-experience/{node_id}/handoff.md",
+    "work_product_template": "docs/work-products/first-four-canvas-experience/{node_id}/",
+    "verification": {
+      "node": "24.19.0", "pnpm": "11.19.0", "browser": "Chromium",
+      "primary_viewports": [{"width": 1440, "height": 900}, {"width": 1366, "height": 768}],
+      "zoom_percent": 100, "narrow_smoke_width": 390,
+      "node_checks": "affected_tests_only", "full_check_owner": "g01",
+      "real_model_requests": 0, "real_tool_requests": 0,
+      "baseline_profile": "synthetic_and_existing_test_fixtures_only_no_personal_browser_mutation"
+    },
+    "shared_file_ownership": {
+      "backend_graph_contracts": "n01",
+      "backend_run_evaluation_routes": "n02",
+      "canvas_and_dependency_lock": "n03",
+      "workspace_shell_and_levels_1_3": "n04",
+      "workspace_shell_and_level_4_after_n04": "n05",
+      "provider_presets_and_credential_panel": "n06"
+    }
+  },
+  "nodes": [
+    {"id": "n01", "card": "nodes/n01.md", "depends_on": [], "execution": {"reason": "仅契约、能力、编译与非前端测试；使空白起步和自由同类型接线真正驱动执行，并保持旧版本语义。", "escalation": {"model": "gpt-6.1-sol", "reasoning_effort": "max", "when": "已有可复现的同类型多实例/循环来源反例，一轮定向修复仍不能同时保持输入可达性、工具调用身份和旧图兼容；已排除需求与接口缺失。"}}},
+    {"id": "n02", "card": "nodes/n02.md", "depends_on": ["n01"], "execution": {"reason": "仅服务端与协议实现：复用可信运行凭据，将运行和同次评测分离，验证归属、幂等、过期与零新增调用。", "escalation": {"model": "gpt-6.1-sol", "reasoning_effort": "max", "when": "有重复提交/终态/来源身份的确定性竞态反例，一轮有证据的修复仍不能兼顾可信接受与幂等；已排除环境及授权问题。"}}},
+    {"id": "n03", "card": "nodes/n03.md", "depends_on": ["n01"], "execution": {"model": "gpt-6-astra", "reasoning_effort": "high", "reason": "前端画布设计与实现；需统一拖动、吸附、端点重接、线形编辑、保存和键盘操作的状态，并防止第五关共享组件回退。", "escalation": {"model": "gpt-6-astra", "reasoning_effort": "xhigh", "when": "真实指针事件与自动保存/重接冲突已有可重复轨迹，一轮针对性修复仍不能保持画面、保存值和执行图一致；普通布局调整、单次超时及库安装失败不触发。"}}},
+    {"id": "n04", "card": "nodes/n04.md", "depends_on": ["n02", "n03", "n06"], "execution": {"model": "gpt-6-astra", "reasoning_effort": "high", "reason": "前端与课程整合；交付前三关空白搭建、真实输入输出、精简界面、运行/评测分离和显著反馈，兼顾原有教学分轮与存档。"}},
+    {"id": "n05", "card": "nodes/n05.md", "depends_on": ["n04"], "execution": {"model": "gpt-6-astra", "reasoning_effort": "high", "reason": "前端第四关交互与后端轮次整合；自由拓扑、循环回边、真实历史和分轮推进耦合，需验证不重建或偷偷补齐学习者图。"}},
+    {"id": "n06", "card": "nodes/n06.md", "depends_on": [], "execution": {"model": "gpt-6-astra", "reasoning_effort": "medium", "reason": "包含前端模型配置提示及旧配置修正入口；按已核实官方 API ID 做小范围统一，保留兼容服务的精确规则。"}},
+    {"id": "g01", "card": "nodes/g01.md", "depends_on": ["n05"], "execution": {"model": "gpt-6-astra", "reasoning_effort": "high", "reason": "唯一跨模块验收门禁，含前端真实指针交互、四关端到端、同次评测零调用、旧存档及第五关回归和视觉核查。"}}
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "errors": [],
+  "nodeDragChangesWire": true,
+  "edgeDragChanged": true,
+  "afterDisconnect": 1,
+  "reconnected": 2,
+  "autoplayPhase": "2 填写连接",
+  "output": "Agent 会根据目标选择下一步行动，并在需要时调用工具。它会利用执行结果继续处理任务，直到得到结果或停止。",
+  "measurements": [
+    {
+      "width": 992,
+      "rootWidth": 990,
+      "documentWidth": 992,
+      "overflow": false,
+      "footerVisible": true
+    },
+    {
+      "width": 704,
+      "rootWidth": 702,
+      "documentWidth": 704,
+      "overflow": false,
+      "footerVisible": true
+    },
+    {
+      "width": 358,
+      "rootWidth": 356,
+      "documentWidth": 358,
+      "overflow": false,
+      "footerVisible": true
+    },
+    {
+      "width": 288,
+      "rootWidth": 286,
+      "documentWidth": 288,
+      "overflow": false,
+      "footerVisible": true
+    },
+    {
+      "stage": "intro320",
+      "overflow": false,
+      "width": 288
+    }
+  ]
+}

@@ -1,0 +1,250 @@
+{
+  "schemaVersion": "1.0.0",
+  "submissionId": "59cc6197-fe77-4229-8468-e5be860d4cd6",
+  "reportId": "1e0c848c-6d3e-43f8-8a1e-551147c3c162",
+  "configurationFingerprint": "d28d910fdc115e2cc79cb9cec4329bb995d272415b5bb8e2847106becec004af",
+  "status": "not_passed",
+  "arithmetic": {
+    "topic": "arithmetic",
+    "agentSessionId": "a10ce96a-7cb6-4f09-abfa-d24572b8d6c8",
+    "runId": "run-1dffd021-c5bb-4540-98fa-24b68cf1b609",
+    "status": "not_passed",
+    "diagnostics": [
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "arithmetic",
+          "final",
+          "questions",
+          "0",
+          "options"
+        ],
+        "retryable": false
+      },
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "arithmetic",
+          "final",
+          "questions",
+          "1",
+          "options"
+        ],
+        "retryable": false
+      },
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "arithmetic",
+          "final",
+          "questions",
+          "2",
+          "options"
+        ],
+        "retryable": false
+      },
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "arithmetic",
+          "final",
+          "questions",
+          "3",
+          "options"
+        ],
+        "retryable": false
+      },
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "arithmetic",
+          "exercise",
+          "questions",
+          "0",
+          "options"
+        ],
+        "retryable": false
+      },
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "arithmetic",
+          "exercise",
+          "questions",
+          "1",
+          "options"
+        ],
+        "retryable": false
+      },
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "arithmetic",
+          "exercise",
+          "questions",
+          "2",
+          "options"
+        ],
+        "retryable": false
+      },
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "arithmetic",
+          "exercise",
+          "questions",
+          "3",
+          "options"
+        ],
+        "retryable": false
+      }
+    ],
+    "freeTextSemanticsVerified": false
+  },
+  "conditionals": {
+    "topic": "conditionals",
+    "agentSessionId": "681987a2-d2b5-4da6-88c7-325787bfb548",
+    "runId": "run-2353eaf4-0dd8-44e9-b3f1-4fc95f806a77",
+    "status": "not_passed",
+    "diagnostics": [
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "conditionals",
+          "final",
+          "questions",
+          "0",
+          "options"
+        ],
+        "retryable": false
+      },
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "conditionals",
+          "final",
+          "questions",
+          "1",
+          "options"
+        ],
+        "retryable": false
+      },
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "conditionals",
+          "final",
+          "questions",
+          "2",
+          "options"
+        ],
+        "retryable": false
+      },
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "conditionals",
+          "final",
+          "questions",
+          "3",
+          "options"
+        ],
+        "retryable": false
+      },
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "conditionals",
+          "exercise",
+          "questions",
+          "0",
+          "options"
+        ],
+        "retryable": false
+      },
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "conditionals",
+          "exercise",
+          "questions",
+          "1",
+          "options"
+        ],
+        "retryable": false
+      },
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "conditionals",
+          "exercise",
+          "questions",
+          "2",
+          "options"
+        ],
+        "retryable": false
+      },
+      {
+        "code": "SESSION_ARTIFACT_SCHEMA",
+        "source": "solution",
+        "message": "Invalid input: expected array, received object",
+        "severity": "error",
+        "path": [
+          "conditionals",
+          "exercise",
+          "questions",
+          "3",
+          "options"
+        ],
+        "retryable": false
+      }
+    ],
+    "freeTextSemanticsVerified": false
+  },
+  "createdAt": "2026-10-11T11:13:42.617Z"
+}

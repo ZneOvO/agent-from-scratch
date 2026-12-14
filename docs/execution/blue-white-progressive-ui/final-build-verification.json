@@ -1,0 +1,30 @@
+{
+  "buildHashMatches": [
+    {
+      "matchesGate": true,
+      "sha256": "2E933CFA729302FB1662C1B3A42B345FBFCCB43D49F1814C8677BA7FF3B69DD4",
+      "path": "dist\\web\\index.html"
+    },
+    {
+      "matchesGate": true,
+      "sha256": "8EE9C37F509B5E42D56049474D8E883FBB7E30FFD612EAC8A123F2533DA59740",
+      "path": "dist\\web\\assets\\index-Cr7FZoUk.js"
+    },
+    {
+      "matchesGate": true,
+      "sha256": "CB8CA6C14E7E38D7B72B63DD9B4FD5E7BAB98A3CFF22C19F4C7A483EBABF1458",
+      "path": "dist\\web\\assets\\index-CfS4S93G.css"
+    },
+    {
+      "matchesGate": true,
+      "sha256": "DE5D444B7662DA8EAC99D10F8FDD879A1F47BC38245EC16EB4BC12F322B66B9A",
+      "path": "dist\\server\\index.js"
+    }
+  ],
+  "node": "v24.19.0",
+  "shortcutSha256": "4947BD395B67185493FED6BF1F3030A09C9E54A9FBCA1B59DCD92629A56947FA",
+  "mergeCommit": "3767e87746c5b2c2d35f9094f49e25c735232a58",
+  "repo": "C:\\Users\\23985\\Documents\\ChatGPT\\从零开始的agent学习",
+  "offlinePackagesReused": 266,
+  "pnpm": "11.19.0"
+}

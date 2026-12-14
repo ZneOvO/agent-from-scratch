@@ -1,0 +1,105 @@
+import { z } from 'zod';
+import { IdSchema, JsonSchemaSchema, VersionSchema } from './common';
+import type { Diagnostic, JsonObject, JsonValue, Result, Validator } from './common';
+import type { BindingDescription, CallRecord, Message, ModelBinding, ModelDelta, ModelRequest, ModelResponse, ToolBinding, ToolInvocation, ToolResult } from './model';
+import type { ToolExecutionBinding } from './tool-loop';
+import type { ContextMeasurement } from './wire-messages';
+import type { BudgetUsage, LimitSpec, PreparedRun, RunEventInput, RunHandle, RunObservation, RunReport, RunStatus, StepResult } from './runtime';
+import type { FlowSpec, NodeSpec, Program, SourceMap } from './solution';
+import type { ControlledSessionHandle, SessionPort } from './session';
+import type { ExecutionEvidence } from './canvas';
+
+export const DataTypeSchema = z.enum(['json', 'string', 'number', 'boolean', 'messages', 'modelResponse', 'toolRequests', 'toolResults', 'webpage']);
+export const PortDefinitionSchema = z.strictObject({ name: IdSchema, dataType: DataTypeSchema, required: z.boolean(), schema: JsonSchemaSchema });
+export const CapabilityDefinitionSchema = z.strictObject({
+  id: IdSchema, version: VersionSchema, kind: z.enum(['primitive', 'composite']), title: z.string(), description: z.string(),
+  configSchema: JsonSchemaSchema, inputs: z.array(PortDefinitionSchema), outputs: z.array(PortDefinitionSchema), exits: z.array(IdSchema).min(1),
+  requiredModelCapabilities: z.array(z.enum(['streaming', 'toolCalls', 'jsonOutput'])),
+  presentation: z.strictObject({ fields: z.array(z.strictObject({ path: z.string(), label: z.string(), help: z.string(), control: z.enum(['text', 'textarea', 'number', 'toggle', 'binding', 'json', 'reference']) })) })
+}).superRefine((definition, ctx) => {
+  for (const field of ['inputs', 'outputs'] as const) if (new Set(definition[field].map(port => port.name)).size !== definition[field].length) ctx.addIssue({ code: 'custom', path: [field], message: 'DUPLICATE_PORT: port names must be unique' });
+  if (new Set(definition.exits).size !== definition.exits.length) ctx.addIssue({ code: 'custom', path: ['exits'], message: 'DUPLICATE_EXIT: exit names must be unique' });
+});
+export type CapabilityDefinition = z.infer<typeof CapabilityDefinitionSchema>;
+export type PortDefinition = z.infer<typeof PortDefinitionSchema>;
+export interface ControlledModelHandle { callModel(request: ModelRequest): Promise<ModelResponse> }
+export interface ControlledToolHandle {
+  invokeTool(request: ToolInvocation): Promise<ToolResult>;
+  /** Version 1.1: runtime owns response identity, request processing quota, dispatch and group deduplication. */
+  executeBatch?(response: ModelResponse, requests: ModelResponse['message']['tool_calls'], bindings: ToolExecutionBinding[], maxRequests: number): Promise<ToolResult[]>;
+  appendResults?(response: ModelResponse, messages: Message[], results: ToolResult[]): Message[];
+}
+export interface CapabilityContext {
+  readonly runId: string; readonly agentId: string; readonly agentSpecId: string; readonly activationId: string;
+  readonly nodeId?: string;
+  readonly signal: AbortSignal; readonly model: ControlledModelHandle; readonly tools: ControlledToolHandle;
+  readonly budget: Readonly<BudgetUsage>; readonly limits: Readonly<LimitSpec>;
+  readonly session?: ControlledSessionHandle;
+  readState(key: string): JsonValue | undefined;
+  emit(event: RunEventInput): void;
+}
+export type CapabilityExecutor = (config: JsonObject, resolvedInputs: JsonObject, context: CapabilityContext) => Promise<StepResult> | StepResult;
+export interface ProjectionContext { inputExpressions: Readonly<Record<string, string>>; bindingExpression(bindingId: string): string }
+export interface NodeProjection { code: string; outputExpressions: Record<string, string> }
+export interface CompositeExpansion { flow: FlowSpec; inputTargets: Record<string, { nodeId: string; port: string }[]>; outputSources: Record<string, { nodeId: string; port: string }>; exitSources: Record<string, { nodeId: string; exit: string }[]> }
+export interface CapabilityRegistration {
+  definition: CapabilityDefinition;
+  configValidator: Validator<JsonObject>;
+  inputValidators: Record<string, Validator<JsonValue>>;
+  outputValidators: Record<string, Validator<JsonValue>>;
+  projectNode(node: NodeSpec, context: ProjectionContext): NodeProjection;
+  execute?: CapabilityExecutor;
+  expand?: (config: JsonObject) => CompositeExpansion;
+}
+export interface CapabilityRegistry {
+  getDefinition(id: string, version: string): CapabilityDefinition | undefined;
+  getRegistration(id: string, version: string): CapabilityRegistration | undefined;
+  listDefinitions(): CapabilityDefinition[];
+}
+/** This validation checks registration shape; registered config/port validators own executable data semantics. */
+export function validateCapabilityRegistration(registration: CapabilityRegistration): Diagnostic[] {
+  const parsed = CapabilityDefinitionSchema.safeParse(registration.definition);
+  const diagnostics: Diagnostic[] = [];
+  const fail = (code: string, path: string[], message: string) => diagnostics.push({ code, path, message, source: 'configuration', severity: 'error', retryable: false });
+  if (!parsed.success) for (const issue of parsed.error.issues) fail('CAPABILITY_DEFINITION', issue.path.map(String), issue.message);
+  if (typeof registration.projectNode !== 'function') fail('MISSING_PROJECTION', ['projectNode'], 'Every executable capability requires code projection');
+  if (registration.definition.kind === 'primitive' && typeof registration.execute !== 'function') fail('MISSING_EXECUTOR', ['execute'], 'Primitive capability requires execute');
+  if (registration.definition.kind === 'composite' && typeof registration.expand !== 'function') fail('MISSING_EXPANSION', ['expand'], 'Composite capability requires expansion');
+  if (typeof registration.configValidator?.safeParse !== 'function') fail('MISSING_CONFIG_VALIDATOR', ['configValidator'], 'Configuration must be validated');
+  for (const direction of ['inputs', 'outputs'] as const) for (const port of registration.definition[direction]) {
+    const validators = direction === 'inputs' ? registration.inputValidators : registration.outputValidators;
+    if (typeof validators[port.name]?.safeParse !== 'function') fail('MISSING_PORT_VALIDATOR', [direction, port.name], 'Every port requires a validator');
+  }
+  return diagnostics;
+}
+export interface ExternalCallContext {
+  readonly sessionId: string; readonly runId: string; readonly agentId: string; readonly activationId: string;
+  readonly signal: AbortSignal; readonly limits: Readonly<LimitSpec>;
+  readonly contextMeasurement?: ContextMeasurement;
+  emitDelta(callId: string, delta: ModelDelta): void;
+  recordCall(record: CallRecord): void;
+}
+export interface ModelAdapter { readonly origin: 'real' | 'test'; describeBinding(binding: ModelBinding): BindingDescription; callModel(binding: ModelBinding, request: ModelRequest, context: ExternalCallContext): Promise<ModelResponse> }
+export interface ToolAdapter { readonly origin: 'real' | 'test'; invokeTool(binding: ToolBinding, request: ToolInvocation, context: ExternalCallContext): Promise<ToolResult> }
+export interface RuntimeDependencies {
+  sessionId: string; capabilities: CapabilityRegistry; model: ModelAdapter; tools: ToolAdapter;
+  sessionPort?: SessionPort;
+  /** Trusted window/token preflight. Unknown windows are disclosed by the host; known failures
+   * must reject here before the runtime reserves or dispatches a model call. */
+  validateModelContext?(binding: ModelBinding, request: ModelRequest): Result<null>;
+  /** Must fail before reservation/transmission when a binding generation or session is revoked. */
+  authorize(bindingId: string, kind: 'model' | 'tool'): Result<null>;
+  /** Redaction occurs before any event/error is buffered. */
+  redact(value: JsonValue): JsonValue;
+}
+export interface RuntimeService {
+  start(prepared: PreparedRun, dependencies: RuntimeDependencies): Result<RunHandle>;
+  cancel(runId: string): RunStatus | undefined;
+  observe(runId: string, afterSeq: number): RunObservation | undefined;
+  getReport(runId: string): RunReport | undefined;
+  /** Legacy/custom runtimes may omit this; v2 acceptance must fail closed when unavailable. */
+  getExecutionEvidence?(runId: string): ExecutionEvidence | undefined;
+  wait(runId: string, signal?: AbortSignal): Promise<RunReport>;
+}
+export interface CodeProjection { code: string; sourceMap: SourceMap }
+export interface ProgramProjector { renderCode(program: Program): Result<CodeProjection> }

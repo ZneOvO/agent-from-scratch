@@ -1,0 +1,40 @@
+{
+  "valid": true,
+  "task": "canvas-visual-interaction-overhaul",
+  "plan_version": "1.0.0",
+  "plan_digest": "ad1cfdcb907b46e7a5949b4d429bf32383ddc46faa0a2794ddde6c0111d433d8",
+  "order": [
+    "n01",
+    "n02",
+    "n03",
+    "n04",
+    "g01"
+  ],
+  "configurations": {
+    "n01": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh",
+      "reason": "用户明确指定全部Owner为Astra xhigh；负责暖色工坊视觉系统、真实组件形态与稳定端口几何接口，包含前端设计和实现。"
+    },
+    "n02": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh",
+      "reason": "用户明确指定；负责自由组件生命周期、复杂图路由、吸附/重接/撤销及布局持久化一致性，包含前端交互实现与验证。"
+    },
+    "n03": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh",
+      "reason": "用户明确指定；负责配置及本轮详情前端、不可变运行视图和只读最近尝试查询，含前后端身份与状态边界。"
+    },
+    "n04": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh",
+      "reason": "用户明确指定；负责全工作台与前四关接入、真实运行/评测反馈、共享设置和草稿保存整合，第五关共用样式回归。"
+    },
+    "g01": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh",
+      "reason": "用户明确指定；唯一跨模块门禁，核验原生窗口视觉及指针行为、正式数据恢复、最终全量检查与便携ZIP。"
+    }
+  }
+}

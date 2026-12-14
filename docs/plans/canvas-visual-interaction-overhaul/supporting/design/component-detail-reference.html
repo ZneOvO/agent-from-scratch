@@ -1,0 +1,448 @@
+<!-- Planning mockup: selected blue-white workshop. Drag/add/remove components and inspect immutable simulated run details. No real service or persistence. -->
+<div id="agent-design-root">
+  <div class="al-single-preview">
+    <section class="al-design al-workshop" data-variant="拼装工坊" aria-label="拼装工坊" data-design="workshop"></section>
+  </div>
+</div>
+<style>
+#agent-design-root{font-family:"Segoe UI","Microsoft YaHei",sans-serif;color-scheme:light dark}
+#agent-design-root *{box-sizing:border-box}
+#agent-design-root .al-design{--al-paper:light-dark(#fffdf8,#20242a);--al-board:light-dark(#f5f4ed,#171d23);--al-ink:light-dark(#253b42,#e6eee9);--al-muted:light-dark(#647579,#a7b9bb);--al-line:light-dark(#dce3d8,#39484d);--al-primary:light-dark(#186b58,#87c9ac);--al-primary-text:light-dark(#fffdf5,#102a22);--al-blue:light-dark(#3d80bc,#78b8ee);--al-violet:light-dark(#8c61b4,#caa5ed);--al-orange:light-dark(#c37d36,#eab779);--al-teal:light-dark(#367e68,#79c9ae);--al-node:light-dark(#fffefb,#27313b);--al-shadow:light-dark(#263c4020,#00000035);--al-radius:18px;color:var(--al-ink);background:var(--al-paper);border:1px solid var(--al-line);border-radius:20px;overflow:hidden;min-height:770px;font-size:13px;line-height:1.45;isolation:isolate}
+#agent-design-root button{font:inherit;color:inherit;touch-action:manipulation}
+#agent-design-root button:disabled{opacity:.4}
+#agent-design-root button:focus-visible{outline:3px solid var(--al-orange);outline-offset:3px}
+#agent-design-root .al-head{height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid var(--al-line);gap:14px;background:var(--al-paper)}
+#agent-design-root .al-brand{display:flex;gap:10px;align-items:center;white-space:nowrap;font-size:16px;font-weight:750;letter-spacing:.4px}
+#agent-design-root .al-emblem{display:grid;place-items:center;width:35px;height:35px;border-radius:12px 12px 12px 4px;background:var(--al-primary);color:var(--al-primary-text);box-shadow:3px 3px 0 color-mix(in srgb,var(--al-primary),transparent 78%)}
+#agent-design-root .al-wordmark small{font-size:10px;letter-spacing:2px;display:block;font-weight:600;color:var(--al-muted)}
+#agent-design-root .al-steps{display:flex;align-items:center;gap:8px;color:var(--al-muted);font-size:12px}
+#agent-design-root .al-step{height:28px;min-width:28px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--al-primary),transparent 92%);color:var(--al-primary)}
+#agent-design-root .al-step.current{border:2px solid var(--al-primary);background:var(--al-primary);color:var(--al-primary-text);font-weight:700;box-shadow:0 0 0 4px color-mix(in srgb,var(--al-primary),transparent 88%)}
+#agent-design-root .al-step-line{width:20px;height:2px;background:var(--al-line)}
+#agent-design-root .al-sample{font-size:11px;color:var(--al-muted);display:flex;gap:5px;align-items:center;white-space:nowrap;margin-right:65px}
+#agent-design-root .al-sample::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--al-orange)}
+#agent-design-root .al-missionbar{display:flex;align-items:center;gap:14px;padding:18px 24px 14px;min-height:91px;background:var(--al-paper)}
+#agent-design-root .al-levelseal{width:46px;height:50px;display:grid;place-items:center;color:var(--al-primary);background:color-mix(in srgb,var(--al-primary),transparent 90%);clip-path:polygon(15% 0,85% 0,100% 16%,100% 82%,50% 100%,0 82%,0 16%);font-size:23px;font-weight:800}
+#agent-design-root .al-missioncopy h2{font-size:21px;line-height:1.25;margin:0 0 4px;font-weight:750;letter-spacing:.2px}
+#agent-design-root .al-missioncopy p{font-size:12px;color:var(--al-muted);margin:0}
+#agent-design-root .al-missionactions{margin-left:auto;display:flex;align-items:center;gap:8px}
+#agent-design-root .al-progress{margin-right:10px;font-size:11px;color:var(--al-muted);white-space:nowrap}
+#agent-design-root .al-progress b{display:block;color:var(--al-primary);font-size:16px;font-weight:750}
+#agent-design-root .al-action{border:1px solid var(--al-line);border-radius:10px;background:var(--al-node);display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 13px;white-space:nowrap;font-weight:600;min-height:37px}
+#agent-design-root .al-action.primary{background:var(--al-primary);color:var(--al-primary-text);border-color:var(--al-primary);box-shadow:0 3px 0 color-mix(in srgb,var(--al-primary),var(--al-ink) 24%)}
+#agent-design-root .al-action svg{width:15px;height:15px}
+#agent-design-root .al-layout{display:grid;grid-template-columns:116px minmax(0,1fr);grid-template-areas:"shelf stage" "shelf result";border-top:1px solid var(--al-line)}
+#agent-design-root .al-shelf{grid-area:shelf;display:flex;flex-direction:column;padding:17px 12px;gap:12px;background:var(--al-paper);border-right:1px solid var(--al-line)}
+#agent-design-root .al-shelf-heading{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:2px;color:var(--al-muted)}
+#agent-design-root .al-shelf-group{display:flex;flex-direction:column;gap:6px}
+#agent-design-root .al-shelf-label{font-size:10px;letter-spacing:1px;color:var(--al-muted);margin:4px 0}
+#agent-design-root .al-part{border:0;background:transparent;display:flex;align-items:center;gap:8px;min-height:37px;padding:5px 2px;text-align:left;font-size:12px;border-radius:8px}
+#agent-design-root .al-part:hover{background:color-mix(in srgb,var(--al-primary),transparent 94%)}
+#agent-design-root .al-part-icon{width:27px;height:27px;display:grid;place-items:center;border-radius:8px;background:color-mix(in srgb,var(--part),transparent 88%);color:var(--part);flex-shrink:0}
+#agent-design-root .al-part-icon svg{width:16px;height:16px}
+#agent-design-root .al-tip-card{margin-top:auto;border-radius:11px;padding:10px;background:color-mix(in srgb,var(--al-orange),transparent 89%);font-size:11px;color:var(--al-ink)}
+#agent-design-root .al-tip-card b{display:block;margin-bottom:4px}
+#agent-design-root .al-stage{grid-area:stage;position:relative;min-width:0;background:var(--al-board)}
+#agent-design-root .al-canvasbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 17px 6px}
+#agent-design-root .al-layer-switch{display:inline-flex;gap:2px;padding:3px;border-radius:10px;border:1px solid var(--al-line);background:var(--al-node)}
+#agent-design-root .al-layer-switch button{border:0;background:transparent;padding:5px 10px;border-radius:7px;font-size:12px;display:flex;gap:6px;align-items:center}
+#agent-design-root .al-layer-switch button[aria-pressed=true]{background:var(--al-primary);color:var(--al-primary-text);box-shadow:0 2px 4px var(--al-shadow)}
+#agent-design-root .al-layer-dot{width:7px;height:7px;border-radius:50%;background:var(--al-blue)}
+#agent-design-root [data-layer=control] .al-layer-dot{border-radius:1px;background:var(--al-violet)}
+#agent-design-root .al-canvas-actions{display:flex;gap:6px}
+#agent-design-root .al-canvas-actions button{border:0;background:transparent;padding:6px;font-size:11px;display:flex;align-items:center;gap:4px;border-radius:7px}
+#agent-design-root .al-canvas-actions svg{width:15px;height:15px}
+#agent-design-root .al-board{position:relative;width:100%;height:475px;overflow:hidden;background-image:radial-gradient(color-mix(in srgb,var(--al-muted),transparent 76%) .7px,transparent .7px);background-size:20px 20px;touch-action:none}
+#agent-design-root .al-zone{position:absolute;z-index:0;pointer-events:none;color:var(--al-muted);font-size:10px;font-weight:600;letter-spacing:2px;border-top:1px solid var(--al-line);padding-top:7px}
+#agent-design-root .al-wires{position:absolute;inset:0;width:100%;height:100%;z-index:1;overflow:visible;pointer-events:none}
+#agent-design-root .al-wire{fill:none;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;transition:opacity .18s}
+#agent-design-root .al-wire.dim{opacity:.09}
+#agent-design-root .al-wire-hit{fill:none;stroke:transparent;stroke-width:15;pointer-events:stroke}
+#agent-design-root .al-wire.selected{stroke-width:3.7}
+#agent-design-root .al-wire-control{stroke-dasharray:7 5}
+#agent-design-root .al-wire-halo{fill:none;stroke:var(--al-board);stroke-width:6;pointer-events:none}
+#agent-design-root .al-wire-preview{fill:none;stroke:var(--al-primary);stroke-width:2.5;stroke-dasharray:5 5}
+#agent-design-root .al-module{position:absolute;z-index:3;user-select:none;--node-accent:var(--al-blue);--node-tint:color-mix(in srgb,var(--node-accent),var(--al-node) 92%);width:126px;height:92px;filter:drop-shadow(0 4px 2px var(--al-shadow));transition:filter .15s}
+#agent-design-root .al-module.chosen{z-index:5;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--node-accent),transparent 40%))}
+#agent-design-root .al-module.running{filter:drop-shadow(0 0 9px color-mix(in srgb,var(--al-orange),transparent 15%))}
+#agent-design-root .al-module.suitable .al-module-face{outline:2px solid var(--al-teal);outline-offset:4px}
+#agent-design-root .al-module.faded{opacity:.4}
+#agent-design-root .al-module-face{position:absolute;inset:0;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:5px;background:var(--al-node);border:1.5px solid color-mix(in srgb,var(--node-accent),var(--al-line) 65%);border-bottom:4px solid color-mix(in srgb,var(--node-accent),var(--al-line) 48%);border-radius:var(--al-radius);padding:8px;touch-action:none;cursor:grab;overflow:visible}
+#agent-design-root .al-module-face:active{cursor:grabbing}
+#agent-design-root .al-module-icon{display:grid;place-items:center;width:34px;height:32px;border-radius:10px;background:color-mix(in srgb,var(--node-accent),transparent 88%);color:var(--node-accent)}
+#agent-design-root .al-module-icon svg{width:23px;height:23px;stroke-width:1.8}
+#agent-design-root .al-module-title{font-size:12px;font-weight:750;white-space:nowrap}
+#agent-design-root .al-module-sub{font-size:10px;color:var(--al-muted);display:none}
+#agent-design-root .al-module.message .al-module-face{border-radius:17px 17px 17px 3px}
+#agent-design-root .al-module.memory .al-module-face{border-radius:9px 9px 15px 15px;box-shadow:0 -4px 0 -1px var(--al-node),0 -6px 0 -1px color-mix(in srgb,var(--node-accent),var(--al-line) 60%)}
+#agent-design-root .al-module.model .al-module-face{background:var(--node-tint);border-width:2px 2px 5px;border-radius:15px;box-shadow:inset 0 0 0 4px var(--al-node)}
+#agent-design-root .al-module.model::before,#agent-design-root .al-module.model::after{content:"";position:absolute;width:50%;height:7px;background:repeating-linear-gradient(90deg,transparent 0 5px,var(--node-accent) 5px 9px,transparent 9px 15px);left:25%;top:-6px;opacity:.65}
+#agent-design-root .al-module.model::after{top:auto;bottom:-6px}
+#agent-design-root .al-module.branch .al-module-face{border-radius:24px 7px 24px 7px;background:var(--node-tint)}
+#agent-design-root .al-module.tool .al-module-face{border-radius:8px 8px 17px 17px;background:linear-gradient(var(--node-tint) 0 24%,var(--al-node) 24%);border-top:5px solid color-mix(in srgb,var(--node-accent),var(--al-line) 22%)}
+#agent-design-root .al-module.output .al-module-face{border-radius:11px 11px 6px 6px;border-bottom-width:8px;background:var(--node-tint)}
+#agent-design-root .al-module.output::after{content:"";position:absolute;width:45%;height:6px;border-radius:0 0 8px 8px;background:color-mix(in srgb,var(--node-accent),var(--al-line) 55%);bottom:-5px;left:27%}
+#agent-design-root .al-module.active .al-module-face{outline:2px solid var(--al-primary);outline-offset:3px}
+#agent-design-root .al-port{position:absolute;z-index:8;width:22px;height:22px;border:0;border-radius:50%;background:transparent;padding:0;display:grid;place-items:center;touch-action:none;cursor:crosshair}
+#agent-design-root .al-port::before{content:"";display:block;width:9px;height:9px;background:var(--port-color);border:2px solid var(--al-node);box-shadow:0 0 0 1px color-mix(in srgb,var(--port-color),transparent 20%);border-radius:50%;transition:box-shadow .15s}
+#agent-design-root .al-port.control::before{border-radius:2px}
+#agent-design-root .al-port.other-layer{opacity:.22}
+#agent-design-root .al-port.compatible::before{box-shadow:0 0 0 5px color-mix(in srgb,var(--al-teal),transparent 75%);background:var(--al-teal)}
+#agent-design-root .al-port.incompatible{opacity:.18}
+#agent-design-root .al-port.snap-target::before{box-shadow:0 0 0 7px color-mix(in srgb,var(--al-primary),transparent 70%);background:var(--al-primary)}
+#agent-design-root .al-port.snap-target span{display:block}
+#agent-design-root .al-port:hover::before,#agent-design-root .al-port:focus-visible::before{box-shadow:0 0 0 5px color-mix(in srgb,var(--port-color),transparent 76%)}
+#agent-design-root .al-port span{display:none;position:absolute;z-index:9;background:var(--al-ink);color:var(--al-paper);border-radius:6px;padding:3px 6px;font-size:10px;white-space:nowrap;pointer-events:none;bottom:24px}
+#agent-design-root .al-port:hover span,#agent-design-root .al-port:focus-visible span{display:block}
+#agent-design-root .al-board-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 18px 12px;min-height:44px;font-size:11px;color:var(--al-muted)}
+#agent-design-root .al-wire-info{display:flex;gap:6px;align-items:center;max-width:75%}
+#agent-design-root .al-wire-info svg{width:15px;height:15px;flex-shrink:0}
+#agent-design-root .al-wire-info.error{color:light-dark(#b74c39,#f4a38a)}
+#agent-design-root .al-viewtag{white-space:nowrap;color:var(--al-muted);font-size:10px}
+#agent-design-root .al-result{grid-area:result;min-height:72px;padding:15px 20px;background:var(--al-paper);border-top:1px solid var(--al-line);display:flex;align-items:center;gap:12px}
+#agent-design-root .al-result-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--al-teal),transparent 89%);color:var(--al-teal)}
+#agent-design-root .al-result-copy{min-width:0;flex:1}
+#agent-design-root .al-result-copy strong{display:block;font-size:12px;margin-bottom:3px}
+#agent-design-root .al-result-copy p{margin:0;font-size:11px;color:var(--al-muted);overflow-wrap:anywhere}
+#agent-design-root .al-result button{border:0;background:transparent;color:var(--al-primary);font-size:11px;white-space:nowrap;padding:7px 3px}
+#agent-design-root .al-brief{display:none}
+#agent-design-root .al-selection{border:1px solid var(--al-line);border-radius:12px;background:var(--al-paper);padding:12px;display:none;font-size:12px}
+#agent-design-root .al-selection.show{display:block}
+#agent-design-root .al-selection h3{font-size:13px;margin:0 0 5px}
+#agent-design-root .al-selection p{font-size:11px;margin:0;color:var(--al-muted)}
+#agent-design-root .al-circuit{--al-board:light-dark(#eef4ee,#19251f);--al-primary:light-dark(#356d42,#97c99d);--al-paper:light-dark(#fafcf5,#202b24);--al-radius:12px;border-radius:14px}
+#agent-design-root .al-circuit .al-head{height:60px;border-bottom:0;padding:0 20px}
+#agent-design-root .al-circuit .al-emblem{border-radius:50%;box-shadow:none}
+#agent-design-root .al-circuit .al-missionbar{margin:0 17px 13px;border:1px solid var(--al-line);border-radius:14px;background:color-mix(in srgb,var(--al-primary),var(--al-paper) 96%);padding:13px 16px;min-height:80px}
+#agent-design-root .al-circuit .al-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "shelf" "result"}
+#agent-design-root .al-circuit .al-shelf{flex-direction:row;align-items:center;padding:8px 20px;border-right:0;border-top:1px solid var(--al-line);gap:18px;min-height:63px}
+#agent-design-root .al-circuit .al-shelf-group{flex-direction:row;gap:9px}
+#agent-design-root .al-circuit .al-shelf-label,#agent-design-root .al-circuit .al-tip-card{display:none}
+#agent-design-root .al-circuit .al-part{flex-direction:column;gap:3px;padding:2px;font-size:10px;min-width:50px}
+#agent-design-root .al-circuit .al-part-icon{height:24px;width:27px;border-radius:6px}
+#agent-design-root .al-circuit .al-board{height:450px;background-size:24px 24px;background-image:linear-gradient(color-mix(in srgb,var(--al-muted),transparent 93%) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--al-muted),transparent 93%) 1px,transparent 1px)}
+#agent-design-root .al-circuit .al-module-face{flex-direction:row;gap:9px;padding:10px}
+#agent-design-root .al-circuit .al-module-icon{width:31px;height:31px;flex-shrink:0}
+#agent-design-root .al-circuit .al-module-title{font-size:12px}
+#agent-design-root .al-circuit .al-module.model .al-module-face{flex-direction:column}
+#agent-design-root .al-circuit .al-result{min-height:61px;padding:10px 20px}
+#agent-design-root .al-mission{--al-board:light-dark(#f0f2fa,#1b202e);--al-paper:light-dark(#fcfcff,#252837);--al-primary:light-dark(#6853a0,#c0afe5);--al-blue:light-dark(#607cc2,#97b2f4);--al-orange:light-dark(#bd803b,#e4b57e);--al-radius:17px}
+#agent-design-root .al-mission .al-emblem{border-radius:12px 3px 12px 3px}
+#agent-design-root .al-mission .al-head{height:64px}
+#agent-design-root .al-mission .al-missionbar{display:none}
+#agent-design-root .al-mission .al-layout{grid-template-columns:180px minmax(0,1fr);grid-template-areas:"brief stage" "shelf result";border-top:0}
+#agent-design-root .al-mission .al-brief{grid-area:brief;display:flex;flex-direction:column;padding:25px 17px;border-right:1px solid var(--al-line);gap:17px}
+#agent-design-root .al-mission .al-brief h2{font-size:23px;margin:0;line-height:1.25}
+#agent-design-root .al-mission .al-brief p{color:var(--al-muted);font-size:12px;line-height:1.8;margin:0}
+#agent-design-root .al-mission .al-brief .al-levelseal{width:43px;height:48px}
+#agent-design-root .al-mission .al-brief small{font-size:10px;color:var(--al-muted);letter-spacing:1px}
+#agent-design-root .al-mission .al-challenge{background:color-mix(in srgb,var(--al-primary),var(--al-paper) 94%);border-radius:13px;padding:12px;font-size:12px}
+#agent-design-root .al-mission .al-challenge b{display:block;margin-bottom:6px;color:var(--al-primary)}
+#agent-design-root .al-mission .al-brief .al-action{width:100%;margin-top:auto}
+#agent-design-root .al-mission .al-shelf{border-right:1px solid var(--al-line);border-top:1px solid var(--al-line);padding:10px 12px;display:block}
+#agent-design-root .al-mission .al-shelf-group{display:none}
+#agent-design-root .al-mission .al-tip-card{display:none}
+#agent-design-root .al-mission .al-shelf-heading{margin:0;min-height:37px}
+#agent-design-root .al-mission .al-board{height:575px}
+#agent-design-root .al-mission .al-module-face{border-radius:20px 20px 14px 14px}
+#agent-design-root .al-mission .al-module.branch .al-module-face{border-radius:7px 26px 7px 26px}
+#agent-design-root .al-mission .al-module.memory .al-module-face{border-radius:50% 50% 14px 14px / 15% 15% 14px 14px}
+#agent-design-root .al-mission .al-result{min-height:76px}
+#agent-design-root .al-running-dot{width:6px;height:6px;border-radius:50%;display:inline-block;background:var(--al-teal);margin-right:4px}
+#agent-design-root .al-workshop .al-module{filter:none}
+#agent-design-root .al-workshop .al-module-face{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0;gap:7px;overflow:visible}
+#agent-design-root .al-workshop .al-module:is(.model,.memory,.branch,.tool,.output,.message) .al-module-face{background:transparent;border:0;border-radius:0;box-shadow:none}
+#agent-design-root .al-workshop .al-module-icon{position:relative;width:102px;height:61px;border:1.5px solid color-mix(in srgb,var(--node-accent),var(--al-line) 35%);border-bottom:4px solid color-mix(in srgb,var(--node-accent),var(--al-line) 45%);border-radius:16px;background:var(--node-tint)}
+#agent-design-root .al-workshop .al-module-icon svg{width:31px!important;height:31px!important;stroke-width:1.7}
+#agent-design-root .al-workshop .al-module-title{font-size:12px;font-weight:750;background:var(--al-board);padding:1px 5px;border-radius:4px}
+#agent-design-root .al-workshop .al-module.message .al-module-icon{border-radius:19px 19px 19px 3px;background:color-mix(in srgb,var(--node-accent),var(--al-node) 87%)}
+#agent-design-root .al-workshop .al-module.memory .al-module-icon{border-radius:50% 50% 14px 14px / 12px 12px 14px 14px;box-shadow:0 -4px 0 -1px var(--al-node),0 -6px 0 -1px color-mix(in srgb,var(--node-accent),var(--al-line) 42%)}
+#agent-design-root .al-workshop .al-module.assemble .al-module-icon{width:112px;border:0;border-radius:0;clip-path:polygon(0 0,83% 0,100% 50%,83% 100%,0 100%,13% 50%);background:color-mix(in srgb,var(--node-accent),var(--al-node) 81%)}
+#agent-design-root .al-workshop .al-module.model .al-module-icon{width:84px;border:2px solid var(--node-accent);border-bottom-width:5px;border-radius:12px;box-shadow:inset 0 0 0 4px var(--al-node);background:color-mix(in srgb,var(--node-accent),var(--al-node) 81%)}
+#agent-design-root .al-workshop .al-module.model::before,#agent-design-root .al-workshop .al-module.model::after{display:none}
+#agent-design-root .al-workshop .al-module.model .al-module-icon::before,#agent-design-root .al-workshop .al-module.model .al-module-icon::after{content:"";position:absolute;height:42px;width:7px;top:8px;left:-9px;background:repeating-linear-gradient(0deg,transparent 0 3px,var(--node-accent) 3px 7px,transparent 7px 12px);opacity:.8}
+#agent-design-root .al-workshop .al-module.model .al-module-icon::after{left:auto;right:-9px}
+#agent-design-root .al-workshop .al-module.branch .al-module-icon{width:102px;height:65px;border:0;border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:color-mix(in srgb,var(--node-accent),var(--al-node) 77%)}
+#agent-design-root .al-workshop .al-module.tool .al-module-icon{height:55px;border-radius:6px 6px 11px 11px;background:linear-gradient(color-mix(in srgb,var(--node-accent),var(--al-node) 76%) 0 22%,var(--node-tint) 22%);margin-top:6px}
+#agent-design-root .al-workshop .al-module.tool .al-module-icon::before{content:"";position:absolute;top:-10px;width:29px;height:10px;left:34px;border:2px solid color-mix(in srgb,var(--node-accent),var(--al-line) 30%);border-bottom:0;border-radius:6px 6px 0 0}
+#agent-design-root .al-workshop .al-module.output .al-module-icon{height:57px;border-width:3px 3px 8px;border-radius:8px;background:color-mix(in srgb,var(--node-accent),var(--al-node) 88%);box-shadow:inset 0 0 0 3px var(--al-node)}
+#agent-design-root .al-workshop .al-module.output .al-module-icon::after{content:"";position:absolute;bottom:-13px;width:40px;height:6px;background:color-mix(in srgb,var(--node-accent),var(--al-line) 40%);border-radius:0 0 5px 5px}
+#agent-design-root .al-workshop .al-module.output::after{display:none}
+#agent-design-root .al-workshop .al-module.chosen .al-module-icon{outline:2px solid var(--node-accent);outline-offset:4px}
+#agent-design-root .al-workshop .al-part{font-size:11px}
+#agent-design-root .al-workshop .al-part span:last-child{white-space:nowrap}
+@media(max-width:900px){#agent-design-root .al-sample{margin-right:60px}#agent-design-root .al-steps{display:none}#agent-design-root .al-layout{grid-template-columns:83px minmax(0,1fr)}#agent-design-root .al-shelf{padding:14px 9px}#agent-design-root .al-part{flex-direction:column;gap:3px;font-size:10px}#agent-design-root .al-tip-card{display:none}#agent-design-root .al-shelf-label{font-size:9px}#agent-design-root .al-circuit .al-layout{grid-template-columns:minmax(0,1fr)}#agent-design-root .al-mission .al-layout{grid-template-columns:152px minmax(0,1fr)}#agent-design-root .al-mission .al-brief{padding:20px 13px}#agent-design-root .al-progress{display:none}#agent-design-root .al-circuit .al-shelf{gap:12px}#agent-design-root .al-circuit .al-shelf-group{gap:4px}#agent-design-root .al-circuit .al-part{min-width:46px}}
+@media(max-width:620px){#agent-design-root .al-design{border-radius:13px;min-height:1000px}#agent-design-root .al-head{padding:0 14px;height:64px;gap:6px}#agent-design-root .al-brand{font-size:13px;gap:7px}#agent-design-root .al-wordmark small{font-size:8px}#agent-design-root .al-sample{font-size:9px;margin-right:0}#agent-design-root .al-missionbar{padding:13px 12px;flex-wrap:wrap;gap:8px}#agent-design-root .al-levelseal{width:36px;height:42px}#agent-design-root .al-missioncopy h2{font-size:18px}#agent-design-root .al-missioncopy p{font-size:11px}#agent-design-root .al-missionactions{margin-left:auto}#agent-design-root .al-action{padding:7px 9px;font-size:11px}#agent-design-root .al-layout{display:flex;flex-direction:column}#agent-design-root .al-shelf{order:2;flex-direction:row;flex-wrap:wrap;padding:9px 13px;border-right:0;border-top:1px solid var(--al-line);gap:10px}#agent-design-root .al-shelf-group{flex-direction:row;gap:9px}#agent-design-root .al-shelf-label{display:none}#agent-design-root .al-shelf-heading{display:none}#agent-design-root .al-part{min-width:40px;font-size:10px}#agent-design-root .al-stage{order:1}#agent-design-root .al-result{order:3;padding:12px;gap:8px}#agent-design-root .al-canvasbar{padding:12px 10px 4px;gap:3px;flex-wrap:wrap}#agent-design-root .al-canvas-actions{margin-left:auto}#agent-design-root .al-layer-switch button{padding:5px 7px;font-size:11px}#agent-design-root .al-canvas-actions button{padding:5px 3px;font-size:10px}#agent-design-root .al-board-footer{padding:8px 12px;font-size:10px}#agent-design-root .al-viewtag{display:none}#agent-design-root .al-wire-info{max-width:100%}#agent-design-root .al-circuit .al-shelf{flex-wrap:wrap;gap:8px}#agent-design-root .al-mission .al-layout{display:flex}#agent-design-root .al-mission .al-brief{display:none}#agent-design-root .al-mission .al-missionbar{display:flex}#agent-design-root .al-mission .al-shelf{display:flex}#agent-design-root .al-mission .al-shelf-group{display:flex}#agent-design-root .al-mission .al-shelf-heading{display:none}#agent-design-root .al-selection{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#agent-design-root *{transition:none!important;animation:none!important}}
+#agent-design-root .al-workshop{position:relative;--al-paper:#ffffff;--al-board:#f5f8ff;--al-ink:#18355b;--al-muted:#617b9b;--al-line:#dce6f5;--al-primary:#386bd6;--al-primary-text:#ffffff;--al-blue:#4c85cf;--al-violet:#7d80c9;--al-orange:#6892b8;--al-teal:#4898b2;--al-node:#ffffff;--al-shadow:#2f67ad15;color-scheme:light}
+#agent-design-root [hidden]{display:none!important}
+#agent-design-root .al-workshop .al-layout{grid-template-columns:136px minmax(0,1fr)}
+#agent-design-root .al-workshop .al-head{height:63px;background:linear-gradient(90deg,#fff,#f5f9ff)}
+#agent-design-root .al-workshop .al-missionbar{padding-top:16px;padding-bottom:16px;min-height:86px}
+#agent-design-root .al-workshop .al-shelf{position:relative;padding:14px 12px;gap:5px;background:#fbfdff}
+#agent-design-root .al-workshop .al-shelf-group{gap:2px}
+#agent-design-root .al-workshop .al-part{font-size:11px;min-height:33px;cursor:grab}
+#agent-design-root .al-workshop .al-part:active{cursor:grabbing}
+#agent-design-root .al-workshop .al-tip-card{background:#eaf2ff;color:#385981;margin-top:14px}
+#agent-design-root .al-workshop .al-shelf.return-ready{background:#e2edff;box-shadow:inset 0 0 0 3px #5683dc}
+#agent-design-root .al-workshop .al-shelf.return-ready::after{content:"松开回收组件\A关联连线一起移除\A可撤销";white-space:pre-line;position:absolute;inset:10px;display:grid;place-content:center;text-align:center;background:#edf4ffed;border:2px dashed #7ba1e8;border-radius:13px;font-size:13px;line-height:2;z-index:20;pointer-events:none}
+#agent-design-root .al-workshop .al-board.drop-ready{box-shadow:inset 0 0 0 2px #83a9ee;background-color:#ecf3ff}
+#agent-design-root .al-workshop .al-module.chosen .al-module-icon{outline:2px solid #5484dd;outline-offset:4px}
+#agent-design-root .al-workshop .al-node-delete{position:absolute;right:-5px;top:-9px;z-index:12;display:none;place-items:center;width:25px;height:25px;padding:0;border:1px solid #d5e0f0;border-radius:50%;background:#fff;color:#6a80a0;box-shadow:0 2px 7px #284d7620}
+#agent-design-root .al-workshop .al-module.chosen .al-node-delete,#agent-design-root .al-workshop .al-module:hover .al-node-delete,#agent-design-root .al-workshop .al-module:focus-within .al-node-delete{display:grid}
+#agent-design-root .al-node-delete svg{width:13px!important;height:13px!important}
+#agent-design-root .al-workshop .al-node-delete:hover{color:#b95353;background:#fff1f1}
+#agent-design-root .al-workshop .al-module.returning{opacity:.35}
+#agent-design-root .al-workshop .al-component-config{color:#386bd6!important}
+#agent-design-root .al-workshop .al-canvas-actions{flex-wrap:wrap;justify-content:flex-end}
+#agent-design-root .al-workshop .al-canvas-actions button{font-size:11px}
+#agent-design-root .al-workshop .al-canvasbar{align-items:flex-start;padding-top:12px}
+#agent-design-root .al-workshop .al-layer-switch{flex-shrink:0}
+#agent-design-root .al-workshop .al-stop{color:#aa5c53;background:#fff6f4;border-color:#edd9d4}
+#agent-design-root .al-detail-shade{position:absolute;inset:0;z-index:40;background:#213c663d;padding:55px 23px 30px;display:flex;align-items:flex-start;justify-content:center;border-radius:inherit;backdrop-filter:blur(3px)}
+#agent-design-root .al-detail-shade[hidden]{display:none}
+#agent-design-root .al-detail-window{background:#fff;border:1px solid #d1e0f3;border-radius:18px;width:min(730px,100%);color:#19365c;box-shadow:0 25px 85px #1d406142;overflow:hidden;min-height:470px}
+#agent-design-root .al-detail-head{display:flex;align-items:center;gap:12px;padding:21px 23px 17px;border-bottom:1px solid #e5edf7}
+#agent-design-root .al-detail-emblem{width:44px;height:44px;border-radius:12px;background:#eaf1ff;color:#547fd0;display:grid;place-items:center}
+#agent-design-root .al-detail-head h3{font-size:18px;margin:0 0 4px;color:#17365f}
+#agent-design-root .al-detail-head p{font-size:11px;color:#7890ab;margin:0}
+#agent-design-root .al-detail-close{margin-left:auto;border:0;background:#f4f7fc;color:#7791ac;width:30px;height:30px;border-radius:9px;display:grid;place-items:center}
+#agent-design-root .al-detail-tabs{display:flex;gap:25px;padding:0 23px;border-bottom:1px solid #e6edf7;background:#fbfcff}
+#agent-design-root .al-detail-tabs button{border:0;background:transparent;min-height:46px;padding:11px 0;border-bottom:3px solid transparent;color:#7288a2;font-size:13px;font-weight:600;display:flex;align-items:center;gap:7px}
+#agent-design-root .al-detail-tabs button[aria-selected=true]{border-color:#4675d9;color:#386bd6}
+#agent-design-root .al-detail-tabs svg{width:16px;height:16px}
+#agent-design-root .al-detail-body{padding:21px 23px;min-height:310px;background:#fff}
+#agent-design-root .al-detail-body[hidden]{display:none}
+#agent-design-root .al-detail-description{font-size:12px;color:#617b9b;margin:0 0 17px;line-height:1.8}
+#agent-design-root .al-config-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#agent-design-root .al-config-field{display:flex;flex-direction:column;gap:7px;font-size:12px;color:#456284}
+#agent-design-root .al-config-field.wide{grid-column:1/-1}
+#agent-design-root .al-config-field input,#agent-design-root .al-config-field textarea,#agent-design-root .al-config-field select{font:inherit;font-size:12px;line-height:1.7;width:100%;border:1px solid #d9e4f3;border-radius:8px;padding:9px 11px;background:#fff;color:#244974}
+#agent-design-root .al-config-field textarea{resize:vertical;min-height:91px}
+#agent-design-root .al-config-field input[readonly],#agent-design-root .al-config-field textarea[readonly]{background:#f6f8fd;color:#7086a1}
+#agent-design-root .al-config-field small{font-size:10px;color:#8b9db4}
+#agent-design-root .al-config-ports{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px;padding-top:15px;border-top:1px solid #edf1f8}
+#agent-design-root .al-config-ports span{font-size:11px;background:#f0f5fe;color:#5578a2;padding:4px 7px;border-radius:6px}
+#agent-design-root .al-detail-foot{padding:13px 23px;border-top:1px solid #e5edf7;display:flex;align-items:center;justify-content:flex-end;gap:9px;background:#fbfcfe}
+#agent-design-root .al-detail-foot>span{margin-right:auto;color:#8b9db1;font-size:10px}
+#agent-design-root .al-detail-foot button{border:1px solid #d9e5f4;border-radius:8px;background:#fff;color:#58789b;padding:8px 14px;font-size:12px}
+#agent-design-root .al-detail-foot .al-save-config{background:#386bd6;color:#fff;border-color:#386bd6}
+#agent-design-root .al-runmeta{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:#7c91ab;margin-bottom:14px;flex-wrap:wrap}
+#agent-design-root .al-status-pill{display:inline-flex;align-items:center;gap:5px;background:#edf6f9;color:#3b849c;border-radius:7px;font-size:11px;padding:4px 8px}
+#agent-design-root .al-status-pill.stopped{background:#fff5e6;color:#aa7b3e}
+#agent-design-root .al-status-pill.running{background:#edf2ff;color:#537ed3}
+#agent-design-root .al-frozen-hint{font-size:11px;color:#5a7ca4;background:#f0f5ff;padding:9px 11px;border-radius:8px;margin-bottom:15px;line-height:1.7}
+#agent-design-root .al-execution-picker{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:14px 0}
+#agent-design-root .al-execution-picker span{font-size:11px;color:#728aa8;margin-right:4px}
+#agent-design-root .al-execution-picker button{border:1px solid #dbe6f6;background:#fff;border-radius:7px;padding:5px 10px;font-size:11px;color:#6984a5}
+#agent-design-root .al-execution-picker button[aria-pressed=true]{background:#eaf1ff;border-color:#a2bbea;color:#3969c6}
+#agent-design-root .al-io-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+#agent-design-root .al-io-card{min-width:0;border:1px solid #e0e9f5;border-radius:10px;background:#fff;overflow:hidden}
+#agent-design-root .al-io-card header{display:flex;align-items:center;gap:6px;padding:10px 12px;font-size:12px;font-weight:600;background:#f5f8ff;color:#3f6699;border-bottom:1px solid #e7edf7}
+#agent-design-root .al-io-card header svg{width:15px;height:15px}
+#agent-design-root .al-io-card .al-io-text{font-size:11px;line-height:1.8;color:#3e5e83;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:85px;margin:0;font-family:inherit}
+#agent-design-root .al-run-config{margin-top:15px;border-top:1px solid #e8eef7;padding-top:13px}
+#agent-design-root .al-run-config h4{margin:0 0 9px;font-size:12px;font-weight:600;color:#3e618c}
+#agent-design-root .al-config-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 20px}
+#agent-design-root .al-config-values>div{font-size:11px;line-height:1.7;overflow-wrap:anywhere}
+#agent-design-root .al-config-values span{color:#8b9db2;display:block;font-size:10px}
+#agent-design-root .al-run-raw{margin-top:13px;color:#6e89aa;font-size:11px}
+#agent-design-root .al-run-raw summary{cursor:pointer;padding:4px 0}
+#agent-design-root .al-run-raw pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f8fd;border-radius:8px;padding:10px;font-size:10px;line-height:1.7;max-height:185px;overflow:auto}
+#agent-design-root .al-detail-empty{padding:42px 12px;text-align:center;color:#7a92ad;font-size:12px;line-height:1.9}
+#agent-design-root .al-detail-empty svg{display:block;margin:0 auto 13px;width:31px;height:31px;color:#9db9e0}
+#agent-design-root .al-config-status{font-size:11px;color:#b06a55;min-height:18px;margin-top:9px}
+@media(max-width:900px){#agent-design-root .al-workshop .al-layout{grid-template-columns:111px minmax(0,1fr)}#agent-design-root .al-workshop .al-part{flex-direction:row;font-size:10px;gap:5px}#agent-design-root .al-workshop .al-part-icon{width:23px;height:24px}#agent-design-root .al-workshop .al-shelf{padding-left:9px;padding-right:9px}#agent-design-root .al-workshop .al-tip-card{display:block;font-size:10px}#agent-design-root .al-workshop .al-canvas-actions button{font-size:10px}#agent-design-root .al-detail-shade{padding:45px 16px 25px}}
+@media(max-width:620px){#agent-design-root .al-workshop .al-layout{display:flex}#agent-design-root .al-workshop .al-shelf{padding:10px 13px;gap:10px}#agent-design-root .al-workshop .al-shelf-group{flex-direction:row;gap:6px}#agent-design-root .al-workshop .al-part{flex-direction:column;font-size:10px}#agent-design-root .al-workshop .al-tip-card{display:none}#agent-design-root .al-detail-shade{padding:18px 8px}#agent-design-root .al-detail-window{border-radius:13px}#agent-design-root .al-detail-head{padding:16px 14px}#agent-design-root .al-detail-head h3{font-size:16px}#agent-design-root .al-detail-tabs{padding:0 14px;gap:20px}#agent-design-root .al-detail-body{padding:17px 14px}#agent-design-root .al-config-fields,#agent-design-root .al-io-grid{grid-template-columns:1fr}#agent-design-root .al-detail-foot{padding:12px 14px}#agent-design-root .al-detail-foot>span{max-width:45%}#agent-design-root .al-config-values{grid-template-columns:1fr 1fr}}
+</style>
+<script>
+(() => {
+  const root=document.getElementById('agent-design-root');
+  const definitions=[
+    {id:'user',title:'本轮消息',icon:'message-circle',kind:'message',color:'blue',detail:'这次要读哪几页？任务输入从这里出发。',ins:[],outs:[['text','文本','text']]},
+    {id:'history',title:'历史消息',icon:'layers',kind:'memory',color:'blue',detail:'保留此前的对话，而不是重新猜测上下文。',ins:[],outs:[['messages','历史','messages']]},
+    {id:'system',title:'系统提示',icon:'badge-check',kind:'message',color:'violet',detail:'同一组通用规则，供不同任务复用。',ins:[],outs:[['text','提示','text']]},
+    {id:'compose',title:'消息组装',icon:'combine',kind:'assemble',color:'blue',detail:'系统提示、历史和本轮消息在这里组成消息列表。',ins:[['system','系统','text'],['history','历史','messages'],['current','本轮','text']],outs:[['messages','消息列表','messages']]},
+    {id:'definitions',title:'工具定义',icon:'book-open',kind:'tool',color:'orange',detail:'告诉模型有哪些工具，以及各工具需要什么参数。',ins:[],outs:[['tools','工具定义','tools']]},
+    {id:'memory',title:'循环历史',icon:'database',kind:'memory',color:'teal',detail:'首次接收组装的消息，后续接收工具回传后的消息。',ins:[['initial','初始历史','messages'],['update','更新历史','messages']],outs:[['messages','当前历史','messages']]},
+    {id:'llm',title:'LLM Call',icon:'cpu',kind:'model',color:'violet',detail:'读取消息，给出回复，或提出包含名称与参数的工具请求。',ins:[['messages','消息列表','messages'],['tools','可用工具','tools']],outs:[['response','响应','response'],['requests','工具请求','requests'],['text','文本','text']]},
+    {id:'branch',title:'需要工具？',icon:'split',kind:'branch',color:'orange',detail:'有工具请求就继续执行；没有请求就走向实际输出。',ins:[['response','模型响应','response']],outs:[]},
+    {id:'tool',title:'Tool Use',icon:'wrench',kind:'tool',color:'orange',detail:'按照模型提出的名称和参数，真正执行网页读取。',ins:[['request','工具请求','requests']],outs:[['results','工具结果','results']]},
+    {id:'append',title:'历史回传',icon:'reply-all',kind:'memory',color:'teal',detail:'把真实工具结果和模型请求一起放回历史，保持请求身份。',ins:[['messages','当前历史','messages'],['response','模型响应','response'],['results','工具结果','results']],outs:[['messages','新历史','messages']]},
+    {id:'output',title:'实际输出',icon:'monitor-check',kind:'output',color:'teal',detail:'展示这次运行真正产生的结果；看完后再独立评测。',ins:[['text','回复文本','text']],outs:[]}
+  ];
+  const byId=Object.fromEntries(definitions.map(x=>[x.id,x]));
+  const initialEdges=[['user','text','compose','current'],['history','messages','compose','history'],['system','text','compose','system'],['compose','messages','memory','initial'],['definitions','tools','llm','tools'],['memory','messages','llm','messages'],['llm','response','branch','response'],['llm','requests','tool','request'],['memory','messages','append','messages'],['llm','response','append','response'],['tool','results','append','results'],['append','messages','memory','update'],['llm','text','output','text']].map((x,i)=>({id:'data-'+i,from:x[0],out:x[1],to:x[2],input:x[3],layer:'data'}));
+  initialEdges.push(...[['compose','next','memory'],['memory','next','llm'],['llm','next','branch'],['branch','yes','tool'],['tool','next','append'],['append','next','memory'],['branch','no','output']].map((x,i)=>({id:'control-'+i,from:x[0],out:x[1],to:x[2],input:'enter',layer:'control'})));
+  const controlNodes=new Set(['compose','memory','llm','branch','tool','append','output']);
+  const svgIcon=(name)=>'<i data-lucide="'+name+'" aria-hidden="true"></i>';
+  const shelfGroups=[['输入',['user','history','system']],['思考',['compose','memory','llm']],['行动',['definitions','branch','tool','append']],['结果',['output']]];
+  const states=[];
+  function iconify(){if(globalThis.lucide)globalThis.lucide.createIcons({attrs:{width:17,height:17}});}
+  function setStatus(s,text,error=false){s.notice.textContent=text;s.notice.parentElement.classList.toggle('error',error);}
+  function snapshot(s){return {positions:structuredClone(s.positions),edges:structuredClone(s.edges),nodeIds:[...s.nodeIds],configs:structuredClone(s.configs)};}
+  function remember(s){s.undo.push(snapshot(s));if(s.undo.length>15)s.undo.shift();s.undoButton.disabled=false;}
+  function portMeta(id,key,dir,layer){if(layer==='control')return {type:'control',label:key==='yes'?'有工具':key==='no'?'无工具':dir==='in'?'执行入口':'继续'};const tuple=byId[id][dir==='in'?'ins':'outs'].find(x=>x[0]===key);return tuple?{type:tuple[2],label:tuple[1]}:null;}
+  function colorFor(type){return type==='control'?'var(--al-violet)':['tools','requests','results'].includes(type)?'var(--al-orange)':'var(--al-blue)';}
+  function initialize(section){
+    const design=section.dataset.design;
+    section.innerHTML=`<header class="al-head"><div class="al-brand"><span class="al-emblem">${svgIcon(design==='circuit'?'circuit-board':design==='mission'?'orbit':'blocks')}</span><span class="al-wordmark">Agent ${design==='circuit'?'实验场':design==='mission'?'探索站':'拼装工坊'}<small>LEARN · BUILD · DISCOVER</small></span></div><nav class="al-steps" aria-label="关卡进度"><span class="al-step">✓</span><span class="al-step-line"></span><span class="al-step">✓</span><span class="al-step-line"></span><span class="al-step">✓</span><span class="al-step-line"></span><span class="al-step current">4</span><span class="al-step-line"></span><span class="al-step">5</span></nav><span class="al-sample">设计样例 · 模拟运行</span></header><section class="al-missionbar"><span class="al-levelseal">04</span><div class="al-missioncopy"><h2>让思考循环起来</h2><p>同一套方法，完成两页与三页的阅读任务</p></div><div class="al-missionactions"><div class="al-progress"><b>1 / 2</b>本关任务</div><button class="al-action primary al-run cursor-interaction">${svgIcon('play')}演示运行</button><button class="al-action al-evaluate cursor-interaction" disabled>评测结果</button></div></section><div class="al-layout"><aside class="al-brief"><span class="al-levelseal">04</span><div><small>当前探索 · 搭出循环</small><h2>让思考<br>继续向前</h2></div><p>读取页面，带着真实结果回来，再决定下一步。</p><div class="al-challenge"><b>任务 2 / 2</b>三页知识卡<br><small>两页任务已完成 ✓</small></div><div class="al-selection"><h3>选择一个组件</h3><p>看它在这条回路中负责什么。</p></div><button class="al-action primary al-run cursor-interaction">${svgIcon('play')}演示运行</button><button class="al-action al-evaluate cursor-interaction" disabled>评测结果</button></aside><aside class="al-shelf"><div class="al-shelf-heading">组件箱 ${svgIcon('package-open')}</div>${shelfGroups.map(([name,ids])=>`<div class="al-shelf-group"><span class="al-shelf-label">${name}</span>${ids.map(id=>`<button class="al-part cursor-interaction" data-select="${id}" aria-label="聚焦${byId[id].title}"><span class="al-part-icon" style="--part:var(--al-${byId[id].color})">${svgIcon(byId[id].icon)}</span><span>${byId[id].title}</span></button>`).join('')}</div>`).join('')}<div class="al-tip-card"><b>搭建小提示</b>点组件看相关线<br>拖动圆点试接线</div></aside><section class="al-stage"><div class="al-canvasbar"><div class="al-layer-switch" aria-label="连线视图"><button class="cursor-interaction" data-layer="data" aria-pressed="true"><span class="al-layer-dot"></span>数据流</button><button class="cursor-interaction" data-layer="control" aria-pressed="false"><span class="al-layer-dot"></span>执行顺序</button></div><div class="al-canvas-actions"><button class="al-undo cursor-interaction" disabled aria-label="撤销上一次调整">${svgIcon('undo-2')}撤销</button><button class="al-arrange cursor-interaction">${svgIcon('layout-grid')}一键整理</button></div></div><div class="al-board" aria-label="可拖动组件与连接的第四关设计画布"><svg class="al-wires" aria-label="组件连接" role="img"></svg></div><div class="al-board-footer"><span class="al-wire-info">${svgIcon('mouse-pointer-2')}<span class="al-notice" aria-live="polite">拖动组件，或点端口尝试连接</span></span><span class="al-viewtag">11 个组件 · 本地样例</span></div></section><section class="al-result"><span class="al-result-icon">${svgIcon('panel-bottom')}</span><div class="al-result-copy"><strong>实际输出</strong><p>运行后先看结果，再评测；这里展示交互样例。</p></div><button class="al-focus-reset cursor-interaction">查看全图</button><button class="al-reconnect cursor-interaction" hidden>重接终点</button></section></div>`;
+    const s={section,design,board:section.querySelector('.al-board'),wires:section.querySelector('.al-wires'),notice:section.querySelector('.al-notice'),undoButton:section.querySelector('.al-undo'),positions:{},initial:{},edges:structuredClone(initialEdges),layer:'data',selected:'compose',selectedEdge:null,pending:null,undo:[],width:0,height:0,nodeW:126,nodeH:92,running:false,step:0,details:false,wireStyle:'rounded',nodeIds:definitions.map(d=>d.id),configs:Object.fromEntries(definitions.map(d=>[d.id,defaultConfiguration(d.id)])),counter:1,latestRun:null,modalNode:null,modalTab:'configuration',activationIndex:0};
+    states.push(s);
+    section.querySelectorAll('[data-layer]').forEach(b=>b.addEventListener('click',()=>{s.layer=b.dataset.layer;s.pending=null;section.querySelectorAll('[data-layer]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));setStatus(s,s.layer==='data'?'蓝色传递消息，橙色传递工具数据':'沿虚线读执行顺序；回传后回到模型');draw(s);}));
+    section.querySelectorAll('[data-select]').forEach(b=>{b.draggable=true;b.setAttribute('aria-label','添加'+byId[b.dataset.select].title);b.addEventListener('click',()=>addNode(s,b.dataset.select));b.addEventListener('dragstart',e=>{if(s.running){e.preventDefault();return;}e.dataTransfer.setData('application/agent-workshop-component',b.dataset.select);e.dataTransfer.effectAllowed='copy';s.board.classList.add('drop-ready');});b.addEventListener('dragend',()=>s.board.classList.remove('drop-ready'));});
+    section.querySelector('.al-arrange').addEventListener('click',()=>{remember(s);s.positions=Object.fromEntries(s.nodeIds.map(id=>[id,structuredClone(s.initial[id]||s.positions[id])]));s.selected=null;s.selectedEdge=null;draw(s);setStatus(s,'已整理位置与走线 · 接线关系保持不变，可撤销');});
+    s.undoButton.addEventListener('click',()=>{if(s.running)return;const old=s.undo.pop();if(old){s.positions=old.positions;s.edges=old.edges;s.nodeIds=old.nodeIds;s.configs=old.configs;s.pending=null;s.selectedEdge=null;if(!s.nodeIds.includes(s.selected))s.selected=null;draw(s);setStatus(s,'已撤销上一次调整，组件与连线一起恢复');}s.undoButton.disabled=!s.undo.length;});
+    section.querySelector('.al-focus-reset').addEventListener('click',()=>{s.selected=null;s.selectedEdge=null;s.pending=null;draw(s);setStatus(s,'全图视图 · 所有组件保留可读大小');});
+    section.querySelector('.al-reconnect').addEventListener('click',()=>{const e=s.edges.find(x=>x.id===s.selectedEdge);if(e){s.pending={node:e.from,key:e.out,dir:'out',layer:e.layer,replacing:e.id};s.layer=e.layer;section.querySelectorAll('[data-layer]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.layer===s.layer)));draw(s);setStatus(s,'选择新的兼容输入 · 成功前保留原连线');}});
+    section.querySelectorAll('.al-run').forEach(b=>b.addEventListener('click',()=>simulateLatest(s)));
+    section.querySelectorAll('.al-evaluate').forEach(b=>b.addEventListener('click',()=>{section.querySelector('.al-result-copy strong').textContent='挑战完成 · 2 / 2';section.querySelector('.al-result-copy p').textContent='样例评测：已检查这次模拟结果，不重新运行。';section.querySelectorAll('.al-progress b').forEach(x=>x.textContent='2 / 2');setStatus(s,'通关反馈样例 · 方法与实际输出都清楚可见');}));
+    s.board.addEventListener('pointerdown',e=>{if(e.target===s.board){s.selected=null;s.selectedEdge=null;s.pending=null;draw(s);}});
+    section.addEventListener('keydown',e=>{if(e.key==='Escape'){if(s.modalNode){closeDetails(s);return;}s.pending=null;draw(s);setStatus(s,'已取消接线，原连线保留');}if((e.key==='Delete'||e.key==='Backspace')&&!e.target.closest('input,textarea,select')&&!s.modalNode){e.preventDefault();removeNode(s,s.selected);}if(e.key==='Enter'&&e.target.classList.contains('al-module-face')){e.preventDefault();openDetails(s,e.target.closest('.al-module').dataset.node);}});
+    s.board.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';});
+    s.board.addEventListener('drop',e=>{e.preventDefault();s.board.classList.remove('drop-ready');const type=e.dataTransfer.getData('application/agent-workshop-component');const r=s.board.getBoundingClientRect();if(byId[type])addNode(s,type,{x:e.clientX-r.left-s.nodeW/2,y:e.clientY-r.top-s.nodeH/2});});
+    setupDetails(s);
+    new ResizeObserver(()=>{const w=s.board.clientWidth;if(w>0&&Math.abs(w-s.width)>2){s.width=w;layout(s);draw(s);}}).observe(s.board);
+    setStatus(s,'拖出组件开始搭建 · 双击配置 · 拖回组件箱或 Delete 删除');
+    if(globalThis.Tweak){const tweak=new globalThis.Tweak({container:section,onChange:()=>draw(s)});tweak.addSelect(s,'wireStyle',{label:'连线路径',options:[{label:'圆角走线',value:'rounded'},{label:'柔性曲线',value:'soft'}]});tweak.addToggle(s,'details',{label:'展开简短端口说明'});}
+  }
+  function layout(s){
+    const w=s.width;
+    s.nodeW=w<430?105:w<890?110:126;s.nodeH=92;
+    const nw=s.nodeW,nh=s.nodeH;
+    let coords;
+    if(w>=840){const xs=[42,(w-nw-84)*.25+42,(w-nw-84)*.5+42,(w-nw-84)*.75+42,w-nw-42];coords={user:[xs[0],58],history:[xs[0],228],system:[xs[0],398],compose:[xs[1],143],definitions:[xs[1],398],memory:[xs[2],143],append:[xs[2],398],llm:[xs[3],143],branch:[xs[3],398],output:[xs[4],143],tool:[xs[4],398]};s.height=550;}
+    else if(w>=520){const xs=[42,(w-nw)/2,w-nw-42];coords={user:[xs[0],45],history:[xs[1],45],system:[xs[2],45],compose:[xs[0],187],memory:[xs[1],187],llm:[xs[2],187],definitions:[xs[0],329],append:[xs[1],329],branch:[xs[2],329],output:[xs[1],471],tool:[xs[2],471]};s.height=600;}
+    else {const xs=[42,w-nw-42];coords={user:[xs[0],40],history:[xs[1],40],system:[xs[0],181],compose:[xs[1],181],definitions:[xs[0],322],memory:[xs[1],322],llm:[xs[0],463],branch:[xs[1],463],append:[xs[0],604],tool:[xs[1],604],output:[xs[1],745]};s.height=875;}
+    if(s.design==='circuit'&&w>=890){coords={user:[42,55],history:[42,185],system:[42,315],compose:[w*.21,120],definitions:[w*.21,315],memory:[w*.41,120],append:[w*.41,315],llm:[w*.61,120],branch:[w*.61,315],output:[w-nw-42,120],tool:[w-nw-42,315]};s.height=435;}
+    s.initial=Object.fromEntries(Object.entries(coords).filter(([id])=>s.nodeIds.includes(id)).map(([id,[x,y]])=>[id,{x,y}]));for(const id of s.nodeIds){if(!s.initial[id])s.initial[id]=s.positions[id]||{x:45,y:45};}s.positions=structuredClone(s.initial);s.board.style.height=s.height+'px';
+  }
+  function controlsFor(d){const kind=d.baseId||d.id;if(!controlNodes.has(kind))return [];let a=[{key:'enter',label:'执行入口',dir:'in',layer:'control',type:'control'}];if(kind!=='output')a.push(...(kind==='branch'?[{key:'yes',label:'有工具'},{key:'no',label:'无工具'}]:[{key:'next',label:'继续'}]).map(x=>({...x,dir:'out',layer:'control',type:'control'})));return a;}
+  function portsFor(d){return [...d.ins.map(x=>({key:x[0],label:x[1],type:x[2],dir:'in',layer:'data'})),...d.outs.map(x=>({key:x[0],label:x[1],type:x[2],dir:'out',layer:'data'})),...controlsFor(d)];}
+  function relativeAnchor(s,id,p){const list=portsFor(byId[id]).filter(q=>q.dir===p.dir&&q.layer===p.layer);const i=list.findIndex(q=>q.key===p.key);if(p.layer==='control')return{x:s.nodeW*(i+1)/(list.length+1),y:p.dir==='in'?0:s.nodeH};return{x:p.dir==='in'?0:s.nodeW,y:s.nodeH*(i+1)/(list.length+1)};}
+  function anchor(s,id,key,dir,layer){const point=relativeAnchor(s,id,{key,dir,layer});const pos=s.positions[id];return{x:pos.x+point.x,y:pos.y+point.y};}
+  function selectNode(s,id){if(!s.nodeIds.includes(id))return;s.selected=id;s.selectedEdge=null;s.pending=null;s.board.querySelectorAll('.al-module').forEach(n=>n.classList.toggle('chosen',n.dataset.node===id));drawWires(s);setStatus(s,byId[id].title+' · 双击查看配置与本轮详情');updateActions(s);}
+  function draw(s){if(!s.width)return;drawNodes(s);drawWires(s);s.section.querySelector('.al-reconnect').hidden=!s.selectedEdge;s.section.querySelector('.al-viewtag').textContent=s.nodeIds.length+' 个组件 · 设计样例';updateActions(s);iconify();}
+  function drawNodes(s){
+    s.board.querySelectorAll('.al-module').forEach(n=>n.remove());
+    for(const id of s.nodeIds){const d=byId[id],pos=s.positions[id];if(!pos)continue;const n=document.createElement('div');n.className='al-module '+d.kind+(s.selected===d.id?' chosen':'')+(s.active===d.id?' running':'');n.style.cssText=`left:${pos.x}px;top:${pos.y}px;width:${s.nodeW}px;height:${s.nodeH}px;--node-accent:var(--al-${d.color})`;n.dataset.node=d.id;
+      const handle=document.createElement('button');handle.className='al-module-face';handle.setAttribute('aria-label',d.title+'：拖动或选择');handle.innerHTML=`<span class="al-module-icon">${svgIcon(d.icon)}</span><span class="al-module-title">${d.title}</span>`;n.append(handle);
+      handle.addEventListener('click',e=>{if(s.justDragged){s.justDragged=false;return;}selectNode(s,d.id);});
+      handle.addEventListener('pointerdown',e=>moveInstance(s,d.id,e));
+      handle.addEventListener('dblclick',e=>{e.preventDefault();openDetails(s,d.id);});
+      const deleteButton=document.createElement('button');deleteButton.className='al-node-delete cursor-interaction';deleteButton.setAttribute('aria-label','删除'+d.title);deleteButton.innerHTML=svgIcon('x');deleteButton.disabled=s.running;deleteButton.addEventListener('click',e=>{e.stopPropagation();removeNode(s,d.id);});n.append(deleteButton);
+      for(const p of portsFor(d)){const a=relativeAnchor(s,d.id,p);const b=document.createElement('button');const pending=s.pending;const compatible=pending&&p.dir!==pending.dir&&p.layer===pending.layer&&p.type===portMeta(pending.node,pending.key,pending.dir,pending.layer)?.type;
+        b.className='al-port '+p.layer+(p.layer!==s.layer?' other-layer':'')+(pending?(compatible?' compatible':' incompatible'):'');b.style.cssText=`left:${a.x-11}px;top:${a.y-11}px;--port-color:${colorFor(p.type)}`;b.dataset.node=d.id;b.dataset.port=p.key;b.dataset.dir=p.dir;b.dataset.layer=p.layer;b.setAttribute('aria-label',d.title+' '+p.label+' '+(p.dir==='in'?'输入':'输出'));b.innerHTML='<span>'+p.label+(p.dir==='in'?' ←':' →')+'</span>';b.addEventListener('pointerdown',e=>startWire(s,{node:d.id,...p},e));b.addEventListener('click',e=>{e.stopPropagation();if(s.ignoreClick){s.ignoreClick=false;return;}portClick(s,{node:d.id,...p});});n.append(b);
+      }
+      if(s.details&&s.selected===d.id){const caption=document.createElement('div');caption.style.cssText='position:absolute;top:100%;padding-top:9px;left:-8px;width:calc(100% + 16px);font-size:10px;text-align:center;color:var(--al-muted);pointer-events:none';caption.textContent=d.ins.map(x=>x[1]).join(' / ')+' → '+d.outs.map(x=>x[1]).join(' / ');n.append(caption);}
+      s.board.append(n);
+    }
+  }
+  function startMove(s,id,e){if(e.button!==0)return;e.preventDefault();const start={x:e.clientX,y:e.clientY},pos={...s.positions[id]},old=snapshot(s);let moved=false;const el=e.currentTarget;el.setPointerCapture(e.pointerId);function move(ev){const dx=ev.clientX-start.x,dy=ev.clientY-start.y;if(Math.abs(dx)+Math.abs(dy)<3&&!moved)return;moved=true;s.positions[id]={x:Math.max(17,Math.min(s.width-s.nodeW-17,pos.x+dx)),y:Math.max(20,Math.min(s.height-s.nodeH-20,pos.y+dy))};const n=s.board.querySelector('[data-node="'+id+'"].al-module');n.style.left=s.positions[id].x+'px';n.style.top=s.positions[id].y+'px';drawWires(s);}function end(){el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',end);if(moved){s.undo.push(old);s.undoButton.disabled=false;s.justDragged=true;setStatus(s,'组件位置已调整 · 走线随位置更新，其他组件保持原位');}}el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);}
+  function portClick(s,p){if(s.running){setStatus(s,'运行中暂不能修改连线');return;}if(s.pending){completeWire(s,p);return;}s.pending=p;draw(s);setStatus(s,'从「'+byId[p.node].title+' · '+p.label+'」接到同类型'+(p.dir==='out'?'输入':'输出'));}
+  function startWire(s,p,e){
+    if(e.button!==0||s.running)return;e.stopPropagation();const x=e.clientX,y=e.clientY;let moved=false,snapped=null;const initial=s.pending,el=e.currentTarget;el.setPointerCapture(e.pointerId);
+    const describe=b=>({node:b.dataset.node,key:b.dataset.port,dir:b.dataset.dir,layer:b.dataset.layer,...portMeta(b.dataset.node,b.dataset.port,b.dataset.dir,b.dataset.layer)});
+    const accepts=b=>{const q=describe(b);return q.dir!==p.dir&&q.layer===p.layer&&q.type===portMeta(p.node,p.key,p.dir,p.layer)?.type;};
+    function target(ev){
+      const direct=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.al-port');
+      if(direct&&direct.closest('.al-design')===s.section&&direct!==el)return direct;
+      let nearest=null,distance=24;for(const b of s.board.querySelectorAll('.al-port')){if(!accepts(b))continue;const r=b.getBoundingClientRect(),d=Math.hypot(ev.clientX-r.x-r.width/2,ev.clientY-r.y-r.height/2);if(d<distance){nearest=b;distance=d;}}
+      if(snapped&&accepts(snapped)){const r=snapped.getBoundingClientRect(),d=Math.hypot(ev.clientX-r.x-r.width/2,ev.clientY-r.y-r.height/2);if(d<29&&d<distance+5)return snapped;}return nearest;
+    }
+    function move(ev){
+      if(Math.abs(ev.clientX-x)+Math.abs(ev.clientY-y)>4)moved=true;if(!moved)return;s.pending=p;const candidate=target(ev);snapped=candidate&&accepts(candidate)?candidate:null;const rect=s.board.getBoundingClientRect(),a=anchor(s,p.node,p.key,p.dir,p.layer),q=snapped?describe(snapped):null,b=q?anchor(s,q.node,q.key,q.dir,q.layer):{x:ev.clientX-rect.left,y:ev.clientY-rect.top};
+      let path=s.wires.querySelector('.al-wire-preview');if(!path){path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('class','al-wire-preview');s.wires.append(path);}const sign=p.dir==='out'?1:-1;path.setAttribute('d',`M${a.x},${a.y} C${a.x+65*sign},${a.y} ${b.x-65*sign},${b.y} ${b.x},${b.y}`);
+      s.board.querySelectorAll('.al-port').forEach(b=>{b.classList.toggle('compatible',accepts(b));b.classList.toggle('snap-target',b===snapped);});
+    }
+    function end(ev){
+      el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',end);if(!moved){s.pending=initial;return;}s.ignoreClick=true;setTimeout(()=>s.ignoreClick=false,0);const found=ev.type==='pointercancel'?null:target(ev);if(found){completeWire(s,describe(found));}else{s.pending=null;draw(s);setStatus(s,'未连接 · 原有连线保留');}
+    }
+    el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  }
+  function completeWire(s,p){const a=s.pending;if(!a)return;const am=portMeta(a.node,a.key,a.dir,a.layer),pm=portMeta(p.node,p.key,p.dir,p.layer);if(a.dir===p.dir||a.layer!==p.layer||am?.type!==pm?.type){setStatus(s,'不能连接：请选择同类型的'+(a.dir==='out'?'输入':'输出')+'端口',true);s.pending=null;draw(s);return;}const from=a.dir==='out'?a:p,to=a.dir==='in'?a:p;remember(s);s.edges=s.edges.filter(e=>e.id!==a.replacing&&!(e.to===to.node&&e.input===to.key&&e.layer===to.layer)&&!(from.layer==='control'&&e.from===from.node&&e.out===from.key&&e.layer==='control'));s.edges.push({id:'new-'+Date.now(),from:from.node,out:from.key,to:to.node,input:to.key,layer:from.layer});s.pending=null;s.selectedEdge=null;draw(s);setStatus(s,'已连接 '+byId[from.node].title+' → '+byId[to.node].title+' · 可撤销');}
+  function orthogonal(s,start,end,layer,index){
+    const g=12,W=Math.ceil(s.width/g),H=Math.ceil(s.height/g),pad=11;const blocked=new Set();
+    const includes=(r,p)=>p.x>=r.x-1&&p.x<=r.x+s.nodeW+1&&p.y>=r.y-1&&p.y<=r.y+s.nodeH+1;
+    const obstacles=s.nodeIds.map(id=>s.positions[id]).filter(r=>r&&!includes(r,start)&&!includes(r,end));
+    const clear=pts=>pts.slice(1).every((b,i)=>{const a=pts[i];return !obstacles.some(r=>{const left=r.x-10,right=r.x+s.nodeW+10,top=r.y-10,bottom=r.y+s.nodeH+10;if(Math.abs(a.y-b.y)<.01)return a.y>top&&a.y<bottom&&Math.max(a.x,b.x)>left&&Math.min(a.x,b.x)<right;if(Math.abs(a.x-b.x)<.01)return a.x>left&&a.x<right&&Math.max(a.y,b.y)>top&&Math.min(a.y,b.y)<bottom;return true;});});
+    if(layer==='data'&&end.x-start.x>20){const mid=(start.x+end.x)/2;const direct=[start,{x:mid,y:start.y},{x:mid,y:end.y},end];if(clear(direct))return direct;}
+    if(layer==='control'&&end.y-start.y>20){const mid=(start.y+end.y)/2;const direct=[start,{x:start.x,y:mid},{x:end.x,y:mid},end];if(clear(direct))return direct;}
+    for(const id of s.nodeIds){const r=s.positions[id];if(!r)continue;for(let x=Math.floor((r.x-pad)/g);x<=Math.ceil((r.x+s.nodeW+pad)/g);x++)for(let y=Math.floor((r.y-pad)/g);y<=Math.ceil((r.y+s.nodeH+pad)/g);y++)blocked.add(x+','+y);}
+    const source=layer==='data'?{x:start.x+28,y:start.y}:{x:start.x,y:start.y+28};const target=layer==='data'?{x:end.x-28,y:end.y}:{x:end.x,y:end.y-28};
+    const sx=Math.max(1,Math.min(W-1,Math.round(source.x/g))),sy=Math.max(1,Math.min(H-1,Math.round(source.y/g))),tx=Math.max(1,Math.min(W-1,Math.round(target.x/g))),ty=Math.max(1,Math.min(H-1,Math.round(target.y/g)));
+    blocked.delete(sx+','+sy);blocked.delete(tx+','+ty);
+    const open=[{x:sx,y:sy,d:-1,cost:0,f:Math.abs(sx-tx)+Math.abs(sy-ty),key:sx+','+sy+',-1'}],best=new Map(),parents=new Map();let goal=null,steps=0;best.set(open[0].key,0);
+    while(open.length&&steps++<6500){let k=0;for(let i=1;i<open.length;i++)if(open[i].f<open[k].f)k=i;const c=open.splice(k,1)[0];if(c.x===tx&&c.y===ty){goal=c;break;}const dirs=[[1,0],[0,1],[-1,0],[0,-1]];for(let d=0;d<4;d++){const xx=c.x+dirs[d][0],yy=c.y+dirs[d][1];if(xx<1||xx>=W||yy<1||yy>=H||blocked.has(xx+','+yy))continue;const turn=c.d>=0&&c.d!==d?.5:0;const cost=c.cost+1+turn;const key=xx+','+yy+','+d;if(best.has(key)&&best.get(key)<=cost)continue;best.set(key,cost);parents.set(key,c);open.push({x:xx,y:yy,d,cost,f:cost+Math.abs(xx-tx)+Math.abs(yy-ty),key});}}
+    let grid=[];if(goal){let c=goal;while(c){grid.push({x:c.x*g,y:c.y*g});c=parents.get(c.key);}grid.reverse();}else {const lane=layer==='control'?Math.min(s.height-12,Math.max(start.y,end.y)+40+(index%3)*12):Math.max(15,Math.min(start.y,end.y)-34-(index%3)*12);grid=[{x:source.x,y:source.y},{x:source.x,y:lane},{x:target.x,y:lane},{x:target.x,y:target.y}];}
+    let points=[start,source];if(grid.length){points.push(layer==='data'?{x:grid[0].x,y:source.y}:{x:source.x,y:grid[0].y},...grid);points.push(layer==='data'?{x:grid.at(-1).x,y:target.y}:{x:target.x,y:grid.at(-1).y});}points.push(target,end);
+    points=points.filter((p,i,a)=>i===0||Math.abs(p.x-a[i-1].x)+Math.abs(p.y-a[i-1].y)>.1);const reduced=[];for(const p of points){if(reduced.length>1){const a=reduced.at(-2),b=reduced.at(-1);if(Math.abs((b.x-a.x)*(p.y-b.y)-(b.y-a.y)*(p.x-b.x))<.1)reduced.pop();}reduced.push(p);}return reduced;
+  }
+  function roundedPath(points,radius){if(!points.length)return '';let str=`M ${points[0].x} ${points[0].y}`;for(let i=1;i<points.length-1;i++){const a=points[i-1],b=points[i],c=points[i+1],ab=Math.hypot(b.x-a.x,b.y-a.y),bc=Math.hypot(c.x-b.x,c.y-b.y);if(!ab||!bc)continue;const r=Math.min(radius,ab/2,bc/2);const p={x:b.x-(b.x-a.x)*r/ab,y:b.y-(b.y-a.y)*r/ab},q={x:b.x+(c.x-b.x)*r/bc,y:b.y+(c.y-b.y)*r/bc};str+=` L ${p.x} ${p.y} Q ${b.x} ${b.y} ${q.x} ${q.y}`;}const end=points.at(-1);return str+` L ${end.x} ${end.y}`;}
+  function drawWires(s){if(!s.width)return;s.wires.setAttribute('viewBox',`0 0 ${s.width} ${s.height}`);const prefix=s.design;let markup=`<defs>${['blue','orange','violet'].map(c=>`<marker id="${prefix}-${c}-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="var(--al-${c})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>`).join('')}</defs>`;
+    const sorted=[...s.edges].sort((a,b)=>Number(a.layer===s.layer)-Number(b.layer===s.layer));
+    sorted.forEach((e,index)=>{const start=anchor(s,e.from,e.out,'out',e.layer),end=anchor(s,e.to,e.input,'in',e.layer);const type=portMeta(e.from,e.out,'out',e.layer)?.type;const color=e.layer==='control'?'violet':['tools','requests','results'].includes(type)?'orange':'blue';const dim=e.layer!==s.layer||(s.selected&&e.from!==s.selected&&e.to!==s.selected)||(s.selectedEdge&&s.selectedEdge!==e.id);const points=orthogonal(s,start,end,e.layer,index);const d=roundedPath(points,s.wireStyle==='soft'?30:10);const selected=s.selectedEdge===e.id;const cls=(dim?' dim':'')+(e.layer==='control'?' al-wire-control':'')+(selected?' selected':'');if(!dim)markup+=`<path class="al-wire-halo" d="${d}"/>`;markup+=`<path class="al-wire${cls}" d="${d}" stroke="var(--al-${color})" marker-end="url(#${prefix}-${color}-arrow)"/><path class="al-wire-hit cursor-interaction" data-edge="${e.id}" d="${d}"><title>${byId[e.from].title} → ${byId[e.to].title} · ${e.layer==='data'?'数据':'执行顺序'}</title></path>`;});
+    s.wires.innerHTML=markup;s.wires.querySelectorAll('[data-edge]').forEach(p=>p.addEventListener('click',e=>{e.stopPropagation();s.selectedEdge=p.dataset.edge;s.selected=null;s.pending=null;const edge=s.edges.find(x=>x.id===s.selectedEdge);draw(s);setStatus(s,byId[edge.from].title+' → '+byId[edge.to].title+' · 可重接终点');}));
+  }
+  function simulate(s){if(s.running)return;s.running=true;s.pending=null;s.selected=null;s.selectedEdge=null;s.section.querySelectorAll('.al-run').forEach(b=>b.disabled=true);const sequence=['compose','memory','llm','branch','tool','append','memory','llm','branch','output'];let i=0;function tick(){s.active=sequence[i];s.selected=s.active;draw(s);setStatus(s,'模拟运行 '+(i+1)+' / '+sequence.length+' · '+byId[s.active].title);s.section.querySelector('.al-result-copy strong').textContent='正在经过：'+byId[s.active].title;s.section.querySelector('.al-result-copy p').textContent=byId[s.active].detail;i++;if(i<sequence.length){s.timer=setTimeout(tick,650);}else{s.running=false;s.active=null;s.selected='output';s.section.querySelectorAll('.al-run').forEach(b=>b.disabled=false);s.section.querySelectorAll('.al-evaluate').forEach(b=>b.disabled=false);s.section.querySelector('.al-result-copy strong').textContent='运行完成 · 3 张知识卡';s.section.querySelector('.al-result-copy p').textContent='浮点数、JSON、虚拟环境 · 模拟输出已就绪，可以单独评测。';setStatus(s,'运行完成 · 查看输出后再评测');draw(s);}}tick();}
+  function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function defaultConfiguration(kind){
+    const configs={
+      user:{source:'任务预设输入',text:'请读取浮点数、JSON、虚拟环境三个页面，整理为三张知识卡。'},
+      history:{source:'本轮预设历史',messages:'暂无历史消息，使用任务提供的初始上下文。'},
+      system:{text:'你是网页阅读助手。先使用 read_webpage 读取资料，只根据实际工具结果整理知识卡。'},
+      compose:{order:'系统提示 → 历史消息 → 本轮用户消息',roles:'保留每条消息原始角色'},
+      definitions:{name:'read_webpage',description:'读取公开网页的标题、来源地址和完整正文。',parameters:'{"type":"object","properties":{"url":{"type":"string"}},"required":["url"]}'},
+      memory:{initialization:'首次使用初始历史',update:'回传后使用更新历史'},
+      llm:{model:'deepseek-flash',endpoint:'https://api.deepseek.com',maxOutputTokens:2048,tools:'read_webpage'},
+      branch:{condition:'工具请求数量 > 0',yes:'执行工具',no:'实际输出'},
+      tool:{name:'read_webpage',maxRequests:2,source:'使用模型本轮提出的名称与参数'},
+      append:{append:'assistant 请求 + 对应 tool 结果',identity:'保留 tool_call_id 对应关系'},
+      output:{format:'保留模型原始输出',source:'读取接入端口的实际值'}
+    };return structuredClone(configs[kind]||{});
+  }
+  function updateActions(s){const valid=s.nodeIds.includes(s.selected);s.section.querySelectorAll('.al-component-config').forEach(b=>b.disabled=!valid);s.section.querySelectorAll('.al-component-delete').forEach(b=>b.disabled=!valid||s.running);s.section.querySelectorAll('[data-select]').forEach(b=>b.disabled=s.running);s.section.querySelectorAll('.al-node-delete').forEach(b=>b.disabled=s.running);if(s.undoButton)s.undoButton.disabled=s.running||!s.undo.length;}
+  function addNode(s,kind,point){if(s.running)return;remember(s);const id=kind+'-copy-'+s.counter++;byId[id]={...structuredClone(byId[kind]),id,baseId:byId[kind].baseId||kind};s.nodeIds.push(id);s.configs[id]=defaultConfiguration(byId[id].baseId);let target=point;if(!target){target={x:45,y:35};outer:for(let y=35;y<s.height-s.nodeH;y+=118)for(let x=40;x<s.width-s.nodeW;x+=145){const open=Object.values(s.positions).every(p=>Math.abs(p.x-x)>s.nodeW+10||Math.abs(p.y-y)>s.nodeH+10);if(open){target={x,y};break outer;}}}s.positions[id]={x:Math.max(25,Math.min(s.width-s.nodeW-25,target.x)),y:Math.max(25,Math.min(s.height-s.nodeH-25,target.y))};s.initial[id]={...s.positions[id]};s.selected=id;s.selectedEdge=null;draw(s);setStatus(s,'已加入新的「'+byId[id].title+'」 · 可拖动、配置和自由接线');}
+  function removeNode(s,id,skipUndo=false){if(!id||!s.nodeIds.includes(id)||s.running)return;if(!skipUndo)remember(s);const edges=s.edges.filter(e=>e.from===id||e.to===id).length;s.nodeIds=s.nodeIds.filter(n=>n!==id);s.edges=s.edges.filter(e=>e.from!==id&&e.to!==id);delete s.positions[id];delete s.configs[id];if(s.modalNode===id)closeDetails(s);s.selected=null;s.selectedEdge=null;s.pending=null;draw(s);setStatus(s,'已回收「'+byId[id].title+'」及 '+edges+' 条连线 · 可撤销，组件箱类型仍保留');}
+  function moveInstance(s,id,e){if(e.button!==0)return;e.preventDefault();const start={x:e.clientX,y:e.clientY},pos={...s.positions[id]},before=snapshot(s),el=e.currentTarget,shelf=s.section.querySelector('.al-shelf');let moved=false,returning=false;el.setPointerCapture(e.pointerId);function move(ev){const dx=ev.clientX-start.x,dy=ev.clientY-start.y;if(Math.abs(dx)+Math.abs(dy)<4&&!moved)return;moved=true;const box=shelf.getBoundingClientRect();returning=!s.running&&ev.clientX>=box.left&&ev.clientX<=box.right&&ev.clientY>=box.top&&ev.clientY<=box.bottom;shelf.classList.toggle('return-ready',returning);s.positions[id]={x:Math.max(17,Math.min(s.width-s.nodeW-17,pos.x+dx)),y:Math.max(20,Math.min(s.height-s.nodeH-20,pos.y+dy))};const n=s.board.querySelector('.al-module[data-node="'+id+'"]');n.style.left=s.positions[id].x+'px';n.style.top=s.positions[id].y+'px';n.classList.toggle('returning',returning);drawWires(s);}function end(ev){el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',end);shelf.classList.remove('return-ready');if(ev.type==='pointercancel'){s.positions=before.positions;draw(s);return;}if(moved){s.undo.push(before);s.undoButton.disabled=false;s.justDragged=true;if(returning){removeNode(s,id,true);return;}const n=s.board.querySelector('.al-module[data-node="'+id+'"]');n?.classList.remove('returning');setStatus(s,'已移动组件，走线随位置更新 · 拖回组件箱可以回收');}}el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);}
+  function setupDetails(s){
+    const actions=s.section.querySelector('.al-canvas-actions');actions.insertAdjacentHTML('afterbegin','<button class="al-component-config cursor-interaction">'+svgIcon('settings-2')+'配置详情</button><button class="al-component-delete cursor-interaction">'+svgIcon('trash-2')+'删除</button>');
+    actions.querySelector('.al-component-config').addEventListener('click',()=>openDetails(s,s.selected));actions.querySelector('.al-component-delete').addEventListener('click',()=>removeNode(s,s.selected));
+    s.section.querySelector('.al-tip-card').innerHTML='<b>搭建小提示</b>拖出添加 · 拖回回收<br>双击组件查看详情';
+    const stop=document.createElement('button');stop.className='al-action al-stop cursor-interaction';stop.hidden=true;stop.innerHTML=svgIcon('square')+'停止';s.section.querySelector('.al-run').after(stop);stop.addEventListener('click',()=>finishSimulation(s,'stopped'));
+    const shade=document.createElement('div');shade.className='al-detail-shade';shade.hidden=true;shade.innerHTML=`<section class="al-detail-window" role="dialog" aria-modal="true" aria-labelledby="al-detail-title"><header class="al-detail-head"><span class="al-detail-emblem"></span><div><h3 id="al-detail-title"></h3><p>组件配置与最近一次运行</p></div><button class="al-detail-close cursor-interaction" aria-label="关闭组件详情">${svgIcon('x')}</button></header><div class="al-detail-tabs" role="tablist" aria-label="组件详情"><button class="cursor-interaction" role="tab" data-detail-tab="configuration" aria-controls="al-configuration-panel" aria-selected="true">${svgIcon('sliders-horizontal')}配置</button><button class="cursor-interaction" role="tab" data-detail-tab="latest" aria-controls="al-latest-panel" aria-selected="false">${svgIcon('history')}本轮详情</button></div><div class="al-detail-body" id="al-configuration-panel" role="tabpanel"></div><div class="al-detail-body" id="al-latest-panel" role="tabpanel" hidden></div><footer class="al-detail-foot"><span>设计样例 · 数据仅用于演示</span><button class="al-dismiss-detail cursor-interaction">关闭</button><button class="al-save-config cursor-interaction">应用配置</button></footer></section>`;
+    s.section.append(shade);s.shade=shade;shade.querySelector('.al-detail-close').addEventListener('click',()=>closeDetails(s));shade.querySelector('.al-dismiss-detail').addEventListener('click',()=>closeDetails(s));shade.addEventListener('click',e=>{if(e.target===shade)closeDetails(s);});shade.querySelectorAll('[data-detail-tab]').forEach(b=>b.addEventListener('click',()=>switchDetailTab(s,b.dataset.detailTab)));shade.querySelector('.al-save-config').addEventListener('click',()=>applyConfiguration(s));
+    shade.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const items=[...shade.querySelectorAll('button,input,textarea,select,summary')].filter(el=>!el.disabled&&el.getClientRects().length);const first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}});
+  }
+  function openDetails(s,id){if(!id||!s.nodeIds.includes(id))return;s.modalNode=id;s.modalTab='configuration';s.activationIndex=0;s.shade.hidden=false;[...s.section.children].filter(x=>x!==s.shade).forEach(x=>x.inert=true);s.shade.querySelector('#al-detail-title').textContent=byId[id].title;s.shade.querySelector('.al-detail-emblem').innerHTML=svgIcon(byId[id].icon);renderConfiguration(s);renderRunDetails(s);switchDetailTab(s,'configuration');iconify();s.shade.querySelector('[data-detail-tab="configuration"]').focus();}
+  function closeDetails(s){if(!s.modalNode)return;const id=s.modalNode;s.modalNode=null;s.shade.hidden=true;[...s.section.children].filter(x=>x!==s.shade).forEach(x=>x.inert=false);s.board.querySelector('.al-module[data-node="'+id+'"] .al-module-face')?.focus();}
+  function switchDetailTab(s,tab){s.modalTab=tab;s.shade.querySelectorAll('[data-detail-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.detailTab===tab)));s.shade.querySelector('#al-configuration-panel').hidden=tab!=='configuration';s.shade.querySelector('#al-latest-panel').hidden=tab!=='latest';s.shade.querySelector('.al-save-config').hidden=tab!=='configuration'||!hasEditable(s.modalNode);if(tab==='latest')renderRunDetails(s);}
+  function hasEditable(id){return ['llm','system','definitions'].includes(byId[id]?.baseId||id);}
+  function field(label,key,value,{wide=false,multiline=false,readonly=false,type='text'}={}){return `<label class="al-config-field${wide?' wide':''}"><span>${label}</span>${multiline?`<textarea data-field="${key}" ${readonly?'readonly':''}>${esc(value)}</textarea>`:`<input data-field="${key}" type="${type}" value="${esc(value)}" ${readonly?'readonly':''}>`}</label>`;}
+  function renderConfiguration(s){const id=s.modalNode;if(!id)return;const d=byId[id],kind=d.baseId||id,c=s.configs[id];let fields='';if(kind==='llm'){fields=field('调用模型 · 使用当前共享连接','model',c.model,{readonly:true})+field('服务地址','endpoint',c.endpoint,{readonly:true})+field('最大输出 tokens · 当前组件','maxOutputTokens',c.maxOutputTokens,{type:'number'})+field('可用工具 · 来自输入端口','tools',c.tools,{readonly:true});}else if(kind==='system'){fields=field('系统提示','text',c.text,{multiline:true,wide:true});}else if(kind==='definitions'){fields=field('工具名称','name',c.name,{readonly:true})+field('工具用途','description',c.description)+field('参数结构','parameters',c.parameters,{multiline:true,wide:true});}else{fields=Object.entries(c).map(([key,value])=>field(configLabel(key),key,value,{wide:true,multiline:String(value).length>50,readonly:true})).join('');}
+    s.shade.querySelector('#al-configuration-panel').innerHTML=`<p class="al-detail-description">${esc(d.detail)}${s.running?' 当前正在运行，配置暂时只读。':''}</p><div class="al-config-fields">${fields}</div><div class="al-config-ports">${[...d.ins.map(p=>'输入 · '+p[1]),...d.outs.map(p=>'输出 · '+p[1])].map(x=>'<span>'+esc(x)+'</span>').join('')}</div><div class="al-config-status" aria-live="polite"></div>`;
+    if(s.running)s.shade.querySelectorAll('#al-configuration-panel input,#al-configuration-panel textarea').forEach(x=>x.readOnly=true);s.shade.querySelector('.al-save-config').disabled=s.running;
+  }
+  function configLabel(key){return {source:'数据来源',text:'消息内容',messages:'历史消息',order:'组装顺序',roles:'角色规则',name:'工具名称',description:'工具用途',parameters:'参数结构',initialization:'初始化方式',update:'更新方式',model:'模型',endpoint:'服务地址',maxOutputTokens:'最大输出 tokens',tools:'可用工具',condition:'判断条件',yes:'有工具请求时',no:'没有工具请求时',maxRequests:'单次最多工具请求',append:'回传内容',identity:'关联规则',format:'输出形式'}[key]||key;}
+  function applyConfiguration(s){if(s.running||!s.modalNode)return;const values={...s.configs[s.modalNode]};for(const input of s.shade.querySelectorAll('[data-field]')){if(input.readOnly)continue;values[input.dataset.field]=input.type==='number'?Number(input.value):input.value;}const problem=s.shade.querySelector('.al-config-status');if('maxOutputTokens'in values&&(!Number.isInteger(values.maxOutputTokens)||values.maxOutputTokens<1||values.maxOutputTokens>2048)){problem.textContent='请填写 1–2048 之间的整数。';return;}if(values.parameters){try{JSON.parse(values.parameters);}catch{problem.textContent='参数结构需要有效 JSON。';return;}}remember(s);s.configs[s.modalNode]=values;problem.textContent='已应用当前配置；本轮详情中的运行快照保持不变。';setStatus(s,'当前配置已更新 · 查看历史运行不会使用新配置冒充');renderRunDetails(s);}
+  function mockActivation(s,id,ordinal){const d=byId[id],kind=d.baseId||id;const data={
+      user:{input:'任务：三页知识卡',output:s.latestRun.configs[id].text},history:{input:'任务预设历史',output:'[]'},system:{input:'通用系统提示',output:s.latestRun.configs[id].text},
+      compose:{input:'系统提示：先读取真实网页\n历史消息：[]\n本轮：整理三页知识卡',output:'messages[0] · system：网页阅读助手\nmessages[1] · user：三页知识卡任务'},
+      definitions:{input:'工具名称、用途、参数结构',output:'read_webpage\n参数 url：string · 必填'},
+      memory:{input:ordinal===1?'initial：2 条组装消息':'update：模型请求 + 对应工具结果',output:ordinal===1?'当前历史：2 条消息':'当前历史：'+(ordinal*2)+' 条消息'},
+      llm:{input:ordinal===1?'messages：system + user\ntools：read_webpage':'messages：system + user + assistant + tool\n已包含前序读取到的正文',output:ordinal===1?'tool_calls：2 个 read_webpage 请求\n① url：https://docs.python.org/3/tutorial/floatingpoint.html\nid：call_demo_1a\n② url：https://docs.python.org/3/library/json.html\nid：call_demo_1b':ordinal===2?'tool_calls[0]\nname：read_webpage\narguments：{"url":"https://docs.python.org/3/library/venv.html"}\nid：call_demo_2':'{"cards":[{"topic":"floatingpoint"},{"topic":"json"},{"topic":"venv"}]}'},
+      branch:{input:ordinal===1?'本次响应包含 2 个工具请求':ordinal===2?'本次响应包含 1 个工具请求':'本次响应不包含工具请求',output:ordinal<3?'有工具 → Tool Use':'无工具 → 实际输出'},
+      tool:{input:ordinal===1?'read_webpage × 2\n① https://docs.python.org/3/tutorial/floatingpoint.html\n② https://docs.python.org/3/library/json.html':'read_webpage × 1\nhttps://docs.python.org/3/library/venv.html',output:ordinal===1?'2 个工具结果 · completed\nFloating Point Arithmetic · call_demo_1a\nJSON encoder and decoder · call_demo_1b\n各含示例正文、来源地址和对应请求 ID':'1 个工具结果 · completed\nCreation of virtual environments\n来源：https://docs.python.org/3/library/venv.html\ntool_call_id：call_demo_2'},
+      append:{input:'当前历史 + assistant 请求\nTool Use 返回的对应结果\n'+(ordinal===1?'call_demo_1a + call_demo_1b':'call_demo_2'),output:'将 assistant 与 tool 消息追加到历史\n保留每个 tool_call_id 的对应关系'},
+      output:{input:'LLM Call → 回复文本',output:'三张知识卡：浮点数、JSON、虚拟环境'}
+    }[kind];return {id:'activation-'+(s.latestRun.activations.length+1),nodeId:id,ordinal,at:new Date().toLocaleTimeString('zh-CN',{hour12:false}),status:'completed',input:data?.input??'本轮未执行',output:data?.output??'',configuration:structuredClone(s.latestRun.configs[id]),sources:s.latestRun.edges.filter(e=>e.layer==='data'&&e.to===id).map(e=>({from:byId[e.from].title,port:e.out,toPort:e.input}))};}
+  function simulateLatest(s){if(s.running)return;s.running=true;s.pending=null;s.selected=null;s.selectedEdge=null;s.latestRun={id:'演示运行 '+(s.runCount=(s.runCount||0)+1),time:new Date().toLocaleTimeString('zh-CN',{hour12:false}),status:'running',configs:structuredClone(s.configs),edges:structuredClone(s.edges),activations:[]};s.section.querySelectorAll('.al-run,.al-evaluate').forEach(b=>b.disabled=true);s.section.querySelector('.al-stop').hidden=false;updateActions(s);const sequence=['user','history','system','compose','definitions','memory','llm','branch','tool','append','memory','llm','branch','tool','append','memory','llm','branch','output'];let index=0;const ordinals={};function step(){if(!s.running)return;const id=sequence[index++];if(s.nodeIds.includes(id)){s.active=id;ordinals[id]=(ordinals[id]||0)+1;s.latestRun.activations.push(mockActivation(s,id,ordinals[id]));s.selected=id;draw(s);setStatus(s,s.latestRun.id+' · '+byId[id].title+' · 第 '+ordinals[id]+' 次执行');}if(s.modalNode){renderRunDetails(s);renderConfiguration(s);}if(index<sequence.length)s.timer=setTimeout(step,230);else finishSimulation(s,'completed');}step();}
+  function finishSimulation(s,status){if(!s.latestRun)return;clearTimeout(s.timer);s.running=false;s.active=null;s.latestRun.status=status;s.latestRun.endedAt=new Date().toLocaleTimeString('zh-CN',{hour12:false});s.section.querySelectorAll('.al-run').forEach(b=>b.disabled=false);s.section.querySelectorAll('.al-evaluate').forEach(b=>b.disabled=status!=='completed');s.section.querySelector('.al-stop').hidden=true;s.section.querySelector('.al-result-copy strong').textContent=status==='completed'?'运行完成 · 可查看本轮详情':'运行已停止 · 保留本次部分结果';s.section.querySelector('.al-result-copy p').textContent='双击任一组件 → 本轮详情，查看输入、输出与运行时配置。';setStatus(s,status==='completed'?'本轮完成 · 配置快照与逐次输入输出已保留':'本次已停止 · 未执行到的组件不会显示旧结果');draw(s);if(s.modalNode){renderConfiguration(s);renderRunDetails(s);}}
+  function renderRunDetails(s){if(!s.modalNode)return;const panel=s.shade.querySelector('#al-latest-panel'),run=s.latestRun;if(!run){panel.innerHTML='<div class="al-detail-empty">'+svgIcon('circle-play')+'尚未运行<br>运行后，这里展示该组件本轮的输入、输出和配置快照。</div>';iconify();return;}const acts=run.activations.filter(a=>a.nodeId===s.modalNode),statusText={running:'运行中',completed:'运行完成',stopped:'已停止 · 部分结果',failed:'运行失败'}[run.status];const changed=JSON.stringify(run.configs[s.modalNode])!==JSON.stringify(s.configs[s.modalNode]);let content=`<div class="al-runmeta"><span class="al-status-pill ${run.status}"><span class="al-running-dot"></span>${statusText}</span><span>${esc(run.id)} · ${esc(run.time)} · ${acts.length} 次执行</span></div>`;if(changed&&run.configs[s.modalNode])content+='<div class="al-frozen-hint">当前配置已更改。下方仍显示本轮运行时的配置，不随当前编辑变化。</div>';
+    if(!acts.length){content+='<div class="al-detail-empty">'+svgIcon('circle-dashed')+'本轮未执行<br>这个组件没有本轮的输入输出记录，不显示上次运行的数据。</div>';panel.innerHTML=content;iconify();return;}
+    const chosen=Math.min(s.activationIndex,acts.length-1),a=acts[chosen];if(acts.length>1)content+='<div class="al-execution-picker"><span>循环中的执行</span>'+acts.map((item,i)=>'<button class="cursor-interaction" aria-pressed="'+(i===chosen)+'" data-activation="'+i+'">第 '+item.ordinal+' 次</button>').join('')+'</div>';
+    content+=`<div class="al-io-grid"><article class="al-io-card"><header>${svgIcon('log-in')}输入</header><pre class="al-io-text">${esc(a.input)}</pre></article><article class="al-io-card"><header>${svgIcon('log-out')}输出</header><pre class="al-io-text">${esc(a.output)}</pre></article></div><section class="al-run-config"><h4>本次执行使用的配置 <span style="color:#8ba0ba;font-size:10px;font-weight:400">只读快照</span></h4><div class="al-config-values">${Object.entries(a.configuration||{}).map(([key,value])=>'<div><span>'+esc(configLabel(key))+'</span>'+esc(value)+'</div>').join('')}</div></section><details class="al-run-raw"><summary>查看原始输入输出与来源结构</summary><pre>${esc(JSON.stringify(a,null,2))}</pre></details>`;panel.innerHTML=content;panel.querySelectorAll('[data-activation]').forEach(b=>b.addEventListener('click',()=>{s.activationIndex=Number(b.dataset.activation);renderRunDetails(s);}));iconify();
+  }
+  root.querySelectorAll('.al-design').forEach(initialize);iconify();
+})();
+</script>

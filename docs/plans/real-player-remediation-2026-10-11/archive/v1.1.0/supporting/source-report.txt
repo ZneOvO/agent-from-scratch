@@ -1,0 +1,474 @@
+# 前五关真实玩家体验测试报告
+
+测试日期：2026年10月11日（America/New_York）。状态：已完成。
+
+## 测试结论
+
+前五关均通过实际界面操作、真实模型与工具请求取得正式通关结果。共完成44项场景记录，交付10段1920×1080录屏，总时长约39分52秒，其中每关各有一段完整录像，五段主录像合计约22分04秒。
+
+共整理18项问题记录：3项P1、12项P2（含1项待独立复测的性能观察）、3项P3。第二关存在教程与精确判定不一致；第五关在真实超时恢复、以及结束会话删除后重开这两条路径上出现全局只读。因此，虽然五关能够通关，当前版本仍不适合让初学者在没有排障支持的情况下顺畅完成全部体验。
+
+[打开录像与问题索引](index.html) · [浏览器版报告](report.html) · [现场实时问题记录](evidence/live-issues.md) · [逐步操作日志](evidence/actions.jsonl)
+
+## 身份、环境与证据方法
+
+扮演会编程、能理解变量/函数/HTTP/JSON，但首次学习 Agent 的玩家。从“模型调用和 Agent 有什么区别”开始，按公开教学、提示与完整参考逐步学习消息、工具、循环、会话和任务队列。第二关刻意使用自己的合理学习目标；接线时保留误选与修复；第五关同时检查成功和恢复路径。
+
+操作由 Playwright 驱动真实 Chromium 页面，使用页面可见控件完成；浏览器以 headless 模式真实渲染。输入多采用粘贴式填写，部分等待较短，录像时长不能当作真实人类学习耗时。这是角色模拟的探索式测试，不是招募真人开展的可用性研究。未注入成绩、未伪造模型/网页响应、未直接写产品 API 或修改产品源码。第五关用到的是页面公开帮助，不使用私有判题规则推进。
+
+| 项目 | 本次设置 |
+| --- | --- |
+| 被测提交 | 74d94bfb650c5fed8e2bb2d1db8919d80d8a6657 |
+| 页面版本 | v0.3.0，生产构建，localhost:3000 |
+| 主机 | Windows，Node 24.19.0 |
+| 浏览器/页面 | Chromium，zh-CN，1920×1080，100%缩放，deviceScaleFactor=1 |
+| 模型 | deepseek/deepseek-v4.1-flash |
+| 服务 | https://api.commandcode.ai/provider/v1 |
+| 凭据 | 根目录 api_key_fortest.txt 中 commandcode 地址对应的密钥；未写入报告 |
+| 请求 | 真实模型调用、真实 Python 官方网页读取；不设测试调用预算 |
+| 录像 | WebM / VP8 / 25fps，浏览器内容，无音轨，保持原录制时序 |
+| 截图 | 149张页面证据截图，另有30张视频首/中/末解码抽帧 |
+
+安装环境记录：本机 pnpm 11.25.0 与仓库指定11.19.0的严格检查冲突，常规构建被拦截；改用仓库 node scripts/build.mjs 成功构建并启动生产服务。此项列为环境差异，不计入关卡缺陷。
+
+模型空输入、网页404、错误配置与超时均保留原始结果。日志以 UTC ISO 时间保存，录像章节为相对秒数（约有1—2秒采样误差）。少量截图名来自采集前预期：L2-09-passed 实际是失败，Y5-33-delivery-wait 已显示成功；本报告按实际内容判定。supplementary-config 实际录下的是删除后重连问题，错误配置补测在 config-errors-fresh 中。
+
+## 录像目录
+
+| 录像 | 时长 | 范围与结果 |
+| --- | --- | --- |
+| [第一关 · 连接模型](index.html#video=level01&t=0) · [原视频](videos/level01.webm) | 01:43 | 完整关卡。首次进入、空配置、真实绑定、空消息、正常提问与通关。 |
+| [第二关 · 组织消息](index.html#video=level02&t=0) · [原视频](videos/level02.webm) | 02:38 | 完整关卡。四轮手动历史、JSON 失败、目标判定失败、修复通关及自动历史。 |
+| [第三关 · 使用工具](index.html#video=level03&t=0) · [原视频](videos/level03.webm) | 01:23 | 完整关卡。声明校验、无工具请求失败、真实网页抓取、参数和正文。 |
+| [第四关 · 构建循环](index.html#video=level04&t=0) · [原视频](videos/level04.webm) | 03:48 | 完整关卡。三轮接线、错误恢复、键盘操作、消息回传、停止及完整循环通关。 |
+| [第五关 · 会话与运行控制](index.html#video=level05-replay&t=0) · [原视频](videos/level05-replay.webm) | 12:30 | 完整关卡。完整五轮：A/B 保存与加载、补充、排队、作品检查和正式交付。08:26 已显示通过；08:35 起保留大快照卡顿及关闭页面前的等待。 |
+| [第五关 · 真实超时与恢复失败](index.html#video=level05&t=0) · [原视频](videos/level05.webm) | 06:44 | 问题录像。首轮第五关仅完成至第二轮，真实120秒超时后恢复失败；本片不作为完整第五关录像。 |
+| [新存档重走前四关与边界补测](index.html#video=replay-levels01-04&t=0) · [原视频](videos/replay-levels01-04.webm) | 03:57 | 补充录像。前四关再通关，同时覆盖超长输入、Unicode 计数、精确目标修复和网页404。 |
+| [第五关 · 队列、刷新与管理](index.html#video=supplementary-recovery&t=0) · [原视频](videos/supplementary-recovery.webm) | 04:22 | 补充录像。恢复正式成绩，队列容量、刷新暂停、编辑并恢复待办、改名及删除。 |
+| [第五关 · 删除后重连卡住](index.html#video=supplementary-config&t=0) · [原视频](videos/supplementary-config.webm) | 01:23 | 问题录像。文件名沿用录制计划，实际内容是删除结束会话后重开页面持续只读；没有完成配置补测。 |
+| [新存档 · 配置错误与修复](index.html#video=config-errors-fresh&t=0) · [原视频](videos/config-errors-fresh.webm) | 01:18 | 补充录像。错误地址、密钥、模型，正确配置真实通过，再检查全屏与撤销凭据。 |
+
+前五段每段完整覆盖对应关卡操作。问题录像与补充录像单独标记，不冒充完整关卡。第五关主录像约08:26已显示正式通过，随后仍保留快照展开及等待，无剪辑隐藏故障。所有10段均确认1920×1080、非零时长，并成功解码首、中、末3帧；见[媒体校验](evidence/video-audit.json)。
+
+## 每关体验与正式结果
+
+| 关卡 | 实际走过的路径 | 结果与关键证据 |
+| --- | --- | --- |
+| 01 连接模型 | 新会话、教程、配置、空输入、正常问题 | 正常问题3.3秒，1次模型、0次工具，38/193输入输出token；[正式通过](evidence/L1-10-normal-passed.txt) |
+| 02 组织消息 | 四轮手动历史、JSON格式修复、goal精确修复、自动历史 | 第四轮修复后正式通过；[结果](evidence/L2-10-passed-confirmed.txt)，[自动历史](evidence/L2-12-auto-history.txt) |
+| 03 使用工具 | 声明工具、无工具请求失败、恢复任务、真实抓网页 | 1次模型+1次工具，5.2秒，网页正文16039字符；[结果](evidence/L3-05-real-web-result.txt) |
+| 04 构建循环 | 三轮接线、回传、继续、条件循环、停止与重试 | 最终2次模型+2次工具，9.6秒，15285/262输入输出token；[正式结果](evidence/L4-21-loop-result.txt) |
+| 05 会话与运行控制 | 五轮 A/B 独立会话、保存/加载、补充、队列、作品与交付 | 两份作品均 passed，页面显示当前课程已完成；[正式结果](evidence/Y5-34-all-five-passed.txt)，[前五关目录](screenshots/Z5-14-all-five-complete.png) |
+
+第五关正式交付版本为 e1ebe4d0-82e7-4476-914b-3ad8d903e76a，指纹为 9534a615c2c98a49c9eb648f80d60c7da434a647627870363f64236abfa79637。
+
+| 材料 | 实际来源 Run |
+| --- | --- |
+| A 算术练习 | run-89b6f7b1-77b7-4f76-a882-b7171d87eccb |
+| A 最终卷 | run-842c9492-d396-4698-a90a-ae423d77b9f6 |
+| B 条件分支练习 | run-164e28c5-84a0-4a61-a488-506c6f560377 |
+| B 最终卷 | run-b9bc0a77-f4b5-4322-823b-6b57c7df80fe |
+
+正式评测通过覆盖公开题、前序一致性与真实来源；页面明确提示“自由题语义未完整验证”，本次不会将正式 passed 解读为全部自由题和解析都经过语义验证。交付阶段页面说明只检查已有材料，本次观察的来源 Run 也沿用上述生成结果；未另做网络计费审计。
+
+## 问题总表
+
+P1：阻断合理主流程或使工作区无法继续；P2：明显增加误操作、理解成本或恢复负担；P3：局部排版和文案质量问题。17项为实际观察到的交互/体验问题，PERF-01 的性能归因与普通浏览器影响仍待独立复测。等级是本次测试建议，不代表已定位代码根因。
+
+| 编号 | 等级 | 分类 | 问题 |
+| --- | --- | --- | --- |
+| LOGIC-01 | P1 | 交互逻辑 | 第二关目标判定与公开教程不一致 |
+| LOGIC-03 | P1 | 交互逻辑 | 第五关真实超时后恢复连接，使全局工作区持续只读 |
+| LOGIC-05 | P1 | 交互逻辑 | 删除已结束会话后重开页面，停留在全局重连状态 |
+| UX-01 | P2 | 用户体验 | 首次进入即被提示会话已失效 |
+| UX-02 | P2 | 用户体验 | 空配置及错误地址缺少字段级提示 |
+| UX-03 | P2 | 用户体验 | 空输入仍产生真实模型调用并直接通关 |
+| UX-04 | P2 | 用户体验 | 新回复完成后沿用上一轮已加入历史的提示 |
+| UI-01 | P2 | 前端布局 | 历史和正文展开后，关键操作被推到数屏之外 |
+| LOGIC-02 | P2 | 交互逻辑 | 第四关停止后的运行状态互相矛盾 |
+| UX-05 | P2 | 用户体验 | 错误接线后无法通过点击另一源端口直接改选 |
+| UX-06 | P2 | 用户体验 | 第五关教学和请求详情过度暴露工程协议 |
+| UX-07 | P2 | 用户体验 | 练习与最终自测卷的预览名称相同 |
+| LOGIC-04 | P2 | 交互逻辑 | 队列满后，未接受输入仍提供无效撤回 |
+| UX-08 | P2 | 用户体验 | 队列及恢复错误只显示协议代码或英文 |
+| PERF-01 | P2 · 待复测 | 性能观察 | 展开正式交付快照后长时间无法操作 |
+| UI-02 | P3 | 前端布局 | 1080p组件标题出现孤字换行 |
+| UI-03 | P3 | 前端布局 | 第五关标题及帮助前缀重复 |
+| UI-04 | P3 | 前端布局 | 自测卷选项字母重复编号 |
+
+## 问题复现与建议
+
+### LOGIC-01 · P1 · 第二关目标判定与公开教程不一致
+
+复现：按教程填写自己的学习目标“有编程基础，学习 Python 并最终用于开发 Agent”；手动积累三轮历史，第四轮要求输出纯 JSON。
+
+实际：合法 JSON 中 goal 含 Python，次数为3、时长为30、三项活动正确，仍被判“goal 应为 Python”。新存档重走时，“Python入门”也被拒绝。只有明确要求 goal 恰为 Python 才通关。
+
+预期：公开要求与判定一致。教程当前只说明 goal 为字符串且保留 Python，应接纳语义相符目标，或提前明确精确值限制。
+
+影响：阻断按教程合理操作的目标用户，并增加真实模型调用。
+
+恢复情况：用户额外要求 goal 严格等于六个字母 Python，可继续。
+
+建议：同步教程、输入示例及校验规则，并增加可接受/不可接受的公开例子。
+
+[录像约 02:06](index.html#video=level02&t=126)。[L2-09-semantic-rejection 截图](screenshots/L2-09-semantic-rejection.png) · [页面文字](evidence/L2-09-semantic-rejection.txt)；[L2-10-passed-confirmed 截图](screenshots/L2-10-passed-confirmed.png) · [页面文字](evidence/L2-10-passed-confirmed.txt)；[X2-04-exact-goal-repaired 截图](screenshots/X2-04-exact-goal-repaired.png) · [页面文字](evidence/X2-04-exact-goal-repaired.txt)。
+
+### LOGIC-03 · P1 · 第五关真实超时后恢复连接，使全局工作区持续只读
+
+复现：第五关第二轮运行 B；第二次模型调用实际超过120秒。看到失败后点击恢复连接，随后刷新、显式停止、切到第四关。
+
+实际：实际 Run 已 failed / CALL_TIMEOUT（124966 ms，2次模型、1次工具），顶部仍“正在停止”，会话仍“正在执行”。恢复连接返回409 SESSION_RUN_ENDED；配置、接线和启动持续禁用，第四关也因第五关“正在执行”只读。观察到录像结束仍未恢复。
+
+预期：失败终态应解除活动锁，展示超时原因，允许重新绑定、重试或新建任务。
+
+影响：玩家无法在当前存档继续课程；普通恢复操作无效。服务超时本身不作为产品缺陷，记录的是终态与恢复失效。
+
+恢复情况：本次只能另开全新浏览器存档，真实重走前四关；没有找到可用的界面恢复办法。
+
+建议：将已结束 Run 的恢复响应收敛为终态，清理全局活动引用；提供可恢复的失败入口。
+
+[录像约 05:20](index.html#video=level05&t=320)。[L5-17-B-timeout 截图](screenshots/L5-17-B-timeout.png) · [页面文字](evidence/L5-17-B-timeout.txt)；[L5-19-failed-vs-running 截图](screenshots/L5-19-failed-vs-running.png) · [页面文字](evidence/L5-19-failed-vs-running.txt)；[L5-20-timeout-recovered 截图](screenshots/L5-20-timeout-recovered.png) · [页面文字](evidence/L5-20-timeout-recovered.txt)；[L5-25-leave-locked-workspace 截图](screenshots/L5-25-leave-locked-workspace.png) · [页面文字](evidence/L5-25-leave-locked-workspace.txt)。
+
+### LOGIC-05 · P1 · 删除已结束会话后重开页面，停留在全局重连状态
+
+复现：第五关全部通过后创建 C 测试会话；完成已接受任务，改名、取消一次删除，再确认删除。关闭并重开页面，切换 A/B，刷新，再切到第一关。
+
+实际：持续显示“正在重连原 Run”，没有活动 Run 编号，恢复和提交入口禁用；第一关配置也只读。录像保留约83秒，其中72秒时再次刷新仍未恢复。A/B 成绩未发现丢失。
+
+预期：删除已结束会话后选中有效会话或进入空闲态；不得因已删除对象阻塞其他关卡。
+
+影响：影响整个存档后续使用；仅刷新或切换会话不能恢复。触发链已观察，尚未确定是删除还是前序恢复留下的活动引用导致。
+
+恢复情况：本轮未找到可用界面恢复办法；后续配置测试另开新存档。
+
+建议：检查删除、刷新和队列完成后的活动引用与重连状态；用完整触发链做回归，避免只测孤立删除。
+
+[录像约 03:15](index.html#video=supplementary-recovery&t=195)。[Z5-10-pending-recovery-finished 截图](screenshots/Z5-10-pending-recovery-finished.png) · [页面文字](evidence/Z5-10-pending-recovery-finished.txt)；[Z5-13-test-session-deleted 截图](screenshots/Z5-13-test-session-deleted.png) · [页面文字](evidence/Z5-13-test-session-deleted.txt)；[Z5-15-after-delete-reopen 截图](screenshots/Z5-15-after-delete-reopen.png) · [页面文字](evidence/Z5-15-after-delete-reopen.txt)；[Z5-17-second-refresh-after-delete 截图](screenshots/Z5-17-second-refresh-after-delete.png) · [页面文字](evidence/Z5-17-second-refresh-after-delete.txt)。
+
+### UX-01 · P2 · 首次进入即被提示会话已失效
+
+复现：使用没有本地存档的新浏览器打开首页。
+
+实际：出现“会话已失效，请建立新会话并重新绑定凭据”，课程目录暂不可用。
+
+预期：首次进入应自动初始化或展示正常的欢迎/建会话步骤。
+
+影响：玩家容易把正常初始化当作安装或凭据错误。
+
+恢复情况：点击建立新会话可继续。
+
+建议：区分首次访问与真实会话过期。
+
+[录像约 00:14](index.html#video=level01&t=14)。[L1-00-first-screen 截图](screenshots/L1-00-first-screen.png) · [页面文字](evidence/L1-00-first-screen.txt)；[L1-01-teaching 截图](screenshots/L1-01-teaching.png) · [页面文字](evidence/L1-01-teaching.txt)。
+
+### UX-02 · P2 · 空配置及错误地址缺少字段级提示
+
+复现：服务地址、模型、密钥全部留空，点击绑定；补轮另填 not-a-url。
+
+实际：允许提交并返回400；空配置只提示“绑定失败，请检查连接字段及后端会话”，不能定位字段。错误地址也缺少有效格式说明。
+
+预期：提交前标记必填/地址格式错误，并定位需要修改的字段。
+
+影响：初次配置需要反复猜测。错误模型名的反馈也较笼统。
+
+恢复情况：正确填入地址、模型和密钥后可绑定。
+
+建议：添加字段校验；把配置、认证和服务响应错误分开说明。
+
+[录像约 00:37](index.html#video=level01&t=37)。[L1-05-empty-bind 截图](screenshots/L1-05-empty-bind.png) · [页面文字](evidence/L1-05-empty-bind.txt)；[Z1-01-malformed-endpoint 截图](screenshots/Z1-01-malformed-endpoint.png) · [页面文字](evidence/Z1-01-malformed-endpoint.txt)；[Z1-03-invalid-model-result 截图](screenshots/Z1-03-invalid-model-result.png) · [页面文字](evidence/Z1-03-invalid-model-result.txt)。
+
+### UX-03 · P2 · 空输入仍产生真实模型调用并直接通关
+
+复现：绑定正确配置，清空当前消息至0字，运行第一关。
+
+实际：真实调用消耗4个输入、383个输出 token，返回与学习任务无关的充值答复，并因非空输出通关。
+
+预期：空白用户消息应得到提示，避免无意发出调用。
+
+影响：消耗调用资源且削弱第一关学习反馈。按当前“非空输出”规则通关本身不算评分实现错误；本次未核算货币费用。
+
+恢复情况：填写正常 Agent 问题再运行，答复和通关均正常。
+
+建议：在运行入口拒绝空白消息，并保留明确提示。
+
+[录像约 00:52](index.html#video=level01&t=52)。[L1-07-empty-input 截图](screenshots/L1-07-empty-input.png) · [页面文字](evidence/L1-07-empty-input.txt)；[L1-08-empty-result 截图](screenshots/L1-08-empty-result.png) · [页面文字](evidence/L1-08-empty-result.txt)；[L1-10-normal-passed 截图](screenshots/L1-10-normal-passed.png) · [页面文字](evidence/L1-10-normal-passed.txt)。
+
+### UX-04 · P2 · 新回复完成后沿用上一轮已加入历史的提示
+
+复现：第二关前两轮手动加入历史；第三轮完成后查看会话历史。
+
+实际：历史仍4条，页面却保留“本次输入和真实助手回复已各加入一次”，同时提示查看回复并加入历史。
+
+预期：提示应绑定具体回复，下一轮生成后清除或明确标记上一轮。
+
+影响：玩家可能漏保存最新回复，使后续模型缺失上下文。
+
+恢复情况：核对历史条数并再次点击加入，历史正常增长。
+
+建议：使用轮次/消息身份显示历史保存状态。
+
+[录像约 01:14](index.html#video=level02&t=74)。[L2-06-round3-result 截图](screenshots/L2-06-round3-result.png) · [页面文字](evidence/L2-06-round3-result.txt)。
+
+### UI-01 · P2 · 历史和正文展开后，关键操作被推到数屏之外
+
+复现：第二关完成自动历史补测，累计8条消息；第三关展开网页正文。
+
+实际：历史卡片连续占据页面，自动历史开关及下一关入口需要大幅滚动；第三关完整正文达16039字符。1080p仍无法方便地兼顾内容与主要操作。
+
+预期：长内容有摘要/折叠或局部滚动，主要操作容易找到。
+
+影响：用户为了继续课程频繁寻找底部按钮，阅读和操作来回切换。
+
+恢复情况：手动滚动或收起内容。
+
+建议：固定主要操作区，历史默认摘要，原始正文独立展开。
+
+[录像约 02:37](index.html#video=level02&t=157)。[L2-12-auto-history 截图](screenshots/L2-12-auto-history.png) · [页面文字](evidence/L2-12-auto-history.txt)；[L3-06-request 截图](screenshots/L3-06-request.png) · [页面文字](evidence/L3-06-request.txt)；[L3-08-body-code 截图](screenshots/L3-08-body-code.png) · [页面文字](evidence/L3-08-body-code.txt)。
+
+### LOGIC-02 · P2 · 第四关停止后的运行状态互相矛盾
+
+复现：第四关第三轮发起循环，点击停止并继续等待。
+
+实际：尝试记录已 cancelled，至少7秒后顶部仍等待停止响应，右侧仍“模型调用中”、0.1秒且有停止按钮；运行按钮已恢复。
+
+预期：日志、顶部状态和按钮一致显示取消终态。
+
+影响：用户难以判断是否仍在运行、是否可安全重试。
+
+恢复情况：点击查询并续接核对终态，恢复起点后可重新运行成功。
+
+建议：统一取消后的终态来源，及时更新日志与按钮。
+
+[录像约 03:00](index.html#video=level04&t=180)。[L4-17-stopped 截图](screenshots/L4-17-stopped.png) · [页面文字](evidence/L4-17-stopped.txt)；[L4-18-stop-settled 截图](screenshots/L4-18-stop-settled.png) · [页面文字](evidence/L4-18-stop-settled.txt)；[L4-19-stop-manual-refresh 截图](screenshots/L4-19-stop-manual-refresh.png) · [页面文字](evidence/L4-19-stop-manual-refresh.txt)。
+
+### UX-05 · P2 · 错误接线后无法通过点击另一源端口直接改选
+
+复现：误选 call.text 接 append.messages，类型错误后点击 messages.messages 等正确源。
+
+实际：仍沿用 call.text，连续报错；必须先点击取消 / Esc 才能换源。原源和取消提示可能已滚出视野。
+
+预期：再次点击不同源能够改选，或就地清楚提示如何退出接线。
+
+影响：有编程基础的玩家也会误以为正确端口类型不兼容。
+
+恢复情况：显式取消后重新选择，接线成功；Enter 键接线也有效。
+
+建议：支持改选源，错误提示旁提供取消/重选。
+
+[录像约 00:22](index.html#video=level04&t=22)。[L4-02-wrong-wire 截图](screenshots/L4-02-wrong-wire.png) · [页面文字](evidence/L4-02-wrong-wire.txt)；[L4-04-keyboard-state 截图](screenshots/L4-04-keyboard-state.png) · [页面文字](evidence/L4-04-keyboard-state.txt)；[L4-06-three-wires-ready 截图](screenshots/L4-06-three-wires-ready.png) · [页面文字](evidence/L4-06-three-wires-ready.txt)。
+
+### UX-06 · P2 · 第五关教学和请求详情过度暴露工程协议
+
+复现：阅读第五关第3—5轮教学、帮助与实际模型请求。
+
+实际：A/B/排队任务重复铺开完整 JSON 约束；参考指向 sessionRoundReference 等函数名并展示整份方案 JSON；实际请求混入方案、槽位和编译元信息。
+
+预期：先解释玩家要学的概念和局部接线，messages 清楚可辨；完整协议按需展开。
+
+影响：主要困难变成理解内部格式，学习会话、补充和队列的主线被淹没。
+
+恢复情况：本轮依靠页面公开的完整参考逐端口接线，并反复滚动查找。
+
+建议：分层呈现目标、示例和高级参考，实际请求默认突出模型实际看到的消息。
+
+[录像约 01:38](index.html#video=level05-replay&t=98)。[Y5-06-round3-teaching 截图](screenshots/Y5-06-round3-teaching.png) · [页面文字](evidence/Y5-06-round3-teaching.txt)；[Y5-10-A-request-history 截图](screenshots/Y5-10-A-request-history.png) · [页面文字](evidence/Y5-10-A-request-history.txt)；[Y5-12-round4-teaching 截图](screenshots/Y5-12-round4-teaching.png) · [页面文字](evidence/Y5-12-round4-teaching.txt)；[Y5-20-round5-teaching 截图](screenshots/Y5-20-round5-teaching.png) · [页面文字](evidence/Y5-20-round5-teaching.txt)。
+
+### UX-07 · P2 · 练习与最终自测卷的预览名称相同
+
+复现：第五关完成 exercise 和排队生成的 self-test，打开作品与交付。
+
+实际：两份不同 kind 都显示“算术自测卷”或“条件分支自测卷”，主要靠长 Run ID 区分；默认展示当前所选会话。
+
+预期：明确标记练习、最终自测卷及来源会话/版本。
+
+影响：玩家难以确认哪份是应该打印或正式交付的作品。
+
+恢复情况：查看原始 JSON 的 kind 和 Run ID，再切换会话核对。
+
+建议：按产物类型命名，突出最终交付物并显示时间。
+
+[录像约 07:20](index.html#video=level05-replay&t=440)。[Y5-28-B-artifacts 截图](screenshots/Y5-28-B-artifacts.png) · [页面文字](evidence/Y5-28-B-artifacts.txt)；[Y5-29-fullscreen-delivery 截图](screenshots/Y5-29-fullscreen-delivery.png) · [页面文字](evidence/Y5-29-fullscreen-delivery.txt)。
+
+### LOGIC-04 · P2 · 队列满后，未接受输入仍提供无效撤回
+
+复现：运行时连续提交4个后续任务，第4个被队列容量拒绝；刷新恢复后点击该项撤回。
+
+实际：第4项正确标记尚未接受并保留原文，但撤回请求返回404 SESSION_SCOPE，条目仍在。
+
+预期：未被服务接受的本地草稿应能本地移除或重新提交。
+
+影响：用户无法按界面提供的操作清理失败输入。
+
+恢复情况：本轮未通过该撤回入口移除；其他已接受待办可继续处理。
+
+建议：按接受状态区分本地草稿删除和远端撤回。
+
+[录像约 01:30](index.html#video=supplementary-recovery&t=90)。[Z5-02-queue-cap 截图](screenshots/Z5-02-queue-cap.png) · [页面文字](evidence/Z5-02-queue-cap.txt)；[Z5-06-unaccepted-withdrawn 截图](screenshots/Z5-06-unaccepted-withdrawn.png) · [页面文字](evidence/Z5-06-unaccepted-withdrawn.txt)；[Z5-07-manual-continue-preview 截图](screenshots/Z5-07-manual-continue-preview.png) · [页面文字](evidence/Z5-07-manual-continue-preview.txt)。
+
+### UX-08 · P2 · 队列及恢复错误只显示协议代码或英文
+
+复现：触发队列满、撤回未接受输入；刷新后直接预览并继续待办。
+
+实际：显示 SESSION_QUEUE_FULL、SESSION_SCOPE 或 Existing credential binding generation has changed.，没有明确下一步。
+
+预期：解释发生了什么，并提供重新绑定凭据或修复入口。
+
+影响：用户需要自己猜测恢复操作；刷新后可能误以为待办损坏。
+
+恢复情况：关闭预览，进入内核重新绑定同一密钥，再预览继续，任务实际成功。
+
+建议：将协议错误转换为可执行的中文说明，保留代码作折叠详情。
+
+[录像约 01:30](index.html#video=supplementary-recovery&t=90)。[Z5-02-queue-cap 截图](screenshots/Z5-02-queue-cap.png) · [页面文字](evidence/Z5-02-queue-cap.txt)；[Z5-08-manual-resume-result 截图](screenshots/Z5-08-manual-resume-result.png) · [页面文字](evidence/Z5-08-manual-resume-result.txt)；[Z5-10-pending-recovery-finished 截图](screenshots/Z5-10-pending-recovery-finished.png) · [页面文字](evidence/Z5-10-pending-recovery-finished.txt)。
+
+### PERF-01 · P2 · 展开正式交付快照后长时间无法操作（待独立复测）
+
+复现：正式交付完成后，展开不可变交付快照与来源。
+
+实际：出现大量 JSON；截图等待字体超过30秒，收起点击8秒超时，后续 DOM 读取也不返回。仅观察1次，自动化与大 DOM 读取可能放大影响。
+
+预期：查看来源不影响继续操作；庞大快照可以下载或分段查看。
+
+影响：本次被迫关闭旧页；不能据此断定普通浏览器一定卡死或发生内存溢出。
+
+恢复情况：只在自建录制驱动中关闭旧页、原浏览器存档重开；正式成绩保留。
+
+建议：先在有界面浏览器独立复测，再评估懒加载、分段展示和下载。
+
+[录像约 08:35](index.html#video=level05-replay&t=515)。[Y5-34-all-five-passed 截图](screenshots/Y5-34-all-five-passed.png) · [页面文字](evidence/Y5-34-all-five-passed.txt)；[Z5-01-pass-restored 截图](screenshots/Z5-01-pass-restored.png) · [页面文字](evidence/Z5-01-pass-restored.txt)。
+
+### UI-02 · P3 · 1080p组件标题出现孤字换行
+
+复现：第三关展开 read_webpage 实际请求与结果。
+
+实际：左侧工具组件把“工具”拆成两行，第二行仅剩“具”，主内容仍有较多水平空间。
+
+预期：短词保持完整，侧栏宽度与主栏空间协调。
+
+影响：影响视觉完整性与扫描阅读。
+
+恢复情况：功能仍可用。
+
+建议：调整侧栏最小宽度、标题长度及断行规则。
+
+[录像约 01:04](index.html#video=level03&t=64)。[L3-06-request 截图](screenshots/L3-06-request.png) · [页面文字](evidence/L3-06-request.txt)。
+
+### UI-03 · P3 · 第五关标题及帮助前缀重复
+
+复现：查看第五关第三轮及后续教学卡片。
+
+实际：相邻标题重复，按钮呈现“帮助 1 · 帮助 1 · 定位”等重复前缀。
+
+预期：每个标题与编号只展示一次。
+
+影响：增加视觉噪声和无效阅读。
+
+恢复情况：不影响点击帮助。
+
+建议：统一标题和帮助标签的拼接责任。
+
+[录像约 01:38](index.html#video=level05-replay&t=98)。[Y5-06-round3-teaching 截图](screenshots/Y5-06-round3-teaching.png) · [页面文字](evidence/Y5-06-round3-teaching.txt)。
+
+### UI-04 · P3 · 自测卷选项字母重复编号
+
+复现：打开作品预览或全屏作品页。
+
+实际：有序列表 A/B/C/D 与正文“A ·”“B ·”重复，实际呈现“A. A · 正数”等。
+
+预期：每个选项只显示一套编号。
+
+影响：降低最终作品的排版质量。
+
+恢复情况：答案仍可辨识。
+
+建议：由列表标记或正文 key 其中一方负责编号。
+
+[录像约 07:30](index.html#video=level05-replay&t=450)。[Y5-29-fullscreen-delivery 截图](screenshots/Y5-29-fullscreen-delivery.png) · [页面文字](evidence/Y5-29-fullscreen-delivery.txt)。
+
+
+## 已完成场景矩阵
+
+下表记录44项实际场景，包含成功、失败及恢复；不是44项全部通过，也不是对所有输入组合的穷举。连续场景可能共享同一段录像与证据。
+
+| 编号 | 区域 | 操作场景 | 实际观察 | 关联 |
+| --- | --- | --- | --- | --- |
+| C01 | 首次访问 | 新存档建立会话、阅读教学、进入组件 | 可继续；首次过期提示不合语境 | UX-01 |
+| C02 | 连接配置 | 空配置及错误地址 | 返回错误，字段级引导不足 | UX-02 |
+| C03 | 连接配置 | 无效密钥→定位配置→修正 | 错误密钥提示明确，修正后真实通过 | [证据](evidence/Z1-02-invalid-key-result.txt) |
+| C04 | 连接配置 | 无效模型名→正确模型 | 前者参数拒绝，恢复正确模型后真实通过 | [证据](evidence/Z1-03-invalid-model-result.txt) |
+| C05 | 连接配置 | 撤销绑定与全屏配置 | 撤销后显示未绑定，已有成绩保留；全屏可用 | [证据](evidence/Z1-06-credential-revoked.txt) |
+| C06 | 第一关 | 空白输入运行 | 发生真实调用并按非空输出规则通过 | UX-03 |
+| C07 | 第一关 | 编程基础玩家提问 Agent 与普通调用区别 | 正常答复、真实评测通过 | [证据](evidence/L1-10-normal-passed.txt) |
+| C08 | 第一关 | 2001字输入运行 | 明确拦截，内容未截断 | [证据](evidence/X1-02-overlength-blocked.txt) |
+| C09 | 第一关 | 2000个 emoji 的长度显示 | 按 Unicode code points 显示2000；未额外发模型请求 | [证据](evidence/X1-03-unicode-count.txt) |
+| C10 | 第二关 | 手动保存前三轮输入和回复 | 历史按2/4/6条增长 | [证据](evidence/L2-06-round3-result.txt) |
+| C11 | 第二关 | 新回复的历史保存提示 | 沿用上一轮提示，实际尚未加入 | UX-04 |
+| C12 | 第二关 | 第四轮未要求 JSON | 格式失败，要求纯 JSON 后可继续 | [证据](evidence/L2-08-format-failure.txt) |
+| C13 | 第二关 | 语义相符但不严格等于 Python 的 goal | 两次存档均拒绝；精确字符串修复通过 | LOGIC-01 |
+| C14 | 第二关 | 通关后解锁自动历史 | 开启后完整一对消息加入，已有历史未发现重复追加 | [证据](evidence/L2-12-auto-history.txt) |
+| C15 | 第二/三关 | 长历史、长网页正文与页面滚动 | 可读但操作入口过远；侧栏标题孤字换行 | UI-01 / UI-02 |
+| C16 | 第三关 | 空工具声明必填校验 | 校验指出声明缺失，可定位修复 | [证据](evidence/L3-02-empty-declaration.txt) |
+| C17 | 第三关 | 配置 URL 参数与要求仅输出普通文字 | 模型未发工具请求时，按关卡要求失败 | [证据](evidence/L3-04-no-tool-failure.txt) |
+| C18 | 第三关 | 恢复任务、真实请求 Python 官方网页 | 1次模型+1次工具，正确 URL、标题、16039字符正文 | [证据](evidence/L3-05-real-web-result.txt) |
+| C19 | 第三关 | 不存在的 Python 文档 URL | 真实 HTTP 404 清楚可见；改回合法页面后继续通过 | [证据](evidence/X3-02-http-error-details.txt) |
+| C20 | 第四关 | 错类型接线及更换源端口 | 类型校验有效，但需额外取消才能换源 | UX-05 |
+| C21 | 第四关 | Enter 键选择端口与完成三条数据线 | 键盘接线成功，三条线满足本轮要求 | [证据](evidence/L4-06-three-wires-ready.txt) |
+| C22 | 第四关 | 第一轮工具消息回传 | 1次模型+1次工具，真实 response/results 进入消息组 | [证据](evidence/L4-08-appended-messages.txt) |
+| C23 | 第四关 | 第二轮沿用工具历史继续模型 | 1次模型、0次新工具，得到后续回复 | [证据](evidence/L4-10-round2-result.txt) |
+| C24 | 第四关 | 第三轮条件分支和循环接线 | 查看公开帮助，完成 predicate、控制流及消息状态接线 | [证据](evidence/L4-15-loop-connected.txt) |
+| C25 | 第四关 | 运行中停止、查询、恢复起点并重试 | 取消状态不同步；恢复后循环运行通过 | LOGIC-02 |
+| C26 | 第四关 | 真实循环读取两页生成两张卡片 | 2次模型+2次工具，9.6秒，正式通过；新存档重走也通过 | [证据](evidence/L4-21-loop-result.txt) |
+| C27 | 第五关·第1轮 | 创建 A/B、分别准备输入、切换会话 | 准备不会自行调用，A/B 输入独立 | [证据](evidence/L5-06-independent-A.txt) |
+| C28 | 第五关·第2轮 | session.save 接线并运行 A/B | 完成回复与完整工具消息组进入有效历史 | [证据](evidence/Y5-05-round2-terminal.txt) |
+| C29 | 第五关·超时 | B 第二次模型调用真实120秒超时 | CALL_TIMEOUT；已完成工具组保存，失败回复未入有效历史 | [证据](evidence/L5-18-timeout-details.txt) |
+| C30 | 第五关·恢复 | 超时后恢复连接、刷新、停止、换关 | 未解除全局只读，另开新存档重走 | LOGIC-03 |
+| C31 | 第五关·第3轮 | session.load 接线、A/B 分别继续 | 实际请求带对应历史，未观察到 A/B 混入 | [证据](evidence/Y5-10-A-request-history.txt) |
+| C32 | 第五关·第4轮 | 读取公开完整参考、连接半成品内核 | 缺线诊断从多项收敛为可运行；未篡改内核或进度 | [证据](evidence/Y5-13-supplements-wired.txt) |
+| C33 | 第五关·第4轮 | 教学预设补充与手动补充 | 真实调用后提交，页面记录接受与实际应用；B 的预设也保持启用 | [证据](evidence/Y5-16-B-manual-supplement.txt) |
+| C34 | 第五关·第4轮 | 补充输入在编辑期间被执行器取走 | 保存变为不可用，取消可退出；不将此竞态直接定为缺陷 | [证据](evidence/Y5-18-withdraw-state.txt) |
+| C35 | 第五关·第5轮 | session.nextTask 接线和 A 自动排队 | 前任务正常结束后开启新 Run，同会话生成最终卷 | [证据](evidence/Y5-24-A-round5-status.txt) |
+| C36 | 第五关·第5轮 | B 手动排队 | 真实接续生成 B 最终卷，来源与 A 分离 | [证据](evidence/Y5-27-B-chain-progress.txt) |
+| C37 | 第五关·作品 | 查看作品原始 JSON、题目、全屏、正式交付 | A/B 均 passed；名称和选项排版存在问题 | [证据](evidence/Y5-34-all-five-passed.txt) |
+| C38 | 第五关·快照 | 展开不可变交付快照后恢复页面 | 一次长时间无法操作；原存档重开仍保留成绩，需独立复测 | PERF-01 |
+| C39 | 第五关·队列 | 连续投递4个后续任务 | 第4项 SESSION_QUEUE_FULL，原文保留；撤回失败 | LOGIC-04 |
+| C40 | 第五关·刷新 | 有待办时刷新 | 连接代次变为2；待办暂停，可编辑，未发现前两项被再次执行 | [证据](evidence/Z5-04-refresh-resumed.txt) |
+| C41 | 第五关·恢复 | 编辑暂停待办、未重新绑定就继续 | 凭据代次错误；重新绑定后运行修改后的文本成功 | [证据](evidence/Z5-10-pending-recovery-finished.txt) |
+| C42 | 第五关·管理 | 会话改名、取消删除、确认删除 | 改名成功，取消保留，确认移除 C，A/B 仍在 | [证据](evidence/Z5-13-test-session-deleted.txt) |
+| C43 | 第五关·管理 | 删除后关页重开、换会话、刷新、换关 | 持续重连，工作区全局只读 | LOGIC-05 |
+| C44 | 跨关卡 | 教程/帮助、目录、全屏及通关状态 | 前五关正式通过；常见页面未见整体重叠遮挡，长内容与信息层级需改善 | [证据](evidence/Z5-14-all-five-complete.txt) |
+
+## 1080p布局与玩家体验判断
+
+在所检查的1920×1080页面中，蓝白配色、卡片和操作按钮整体清楚，普通状态未发现大面积重叠或关键弹窗被裁切。网页正文中的代码块有明显底色，最终条件分支题的代码缩进在作品区保留；组件工作区和全屏切换可用。第三关直接展示实际 URL、工具调用与正文，有助于玩家理解“模型决定调用”和“程序执行工具”的区别；第四关逐步接回消息与循环，也能看见真实调用次数变化。
+
+主要视觉问题是信息展开方式：长历史和完整网页正文占满纵向空间；左侧窄标题孤字换行；第五关大量协议文本、重复标题与重复编号削弱层次。第一关模型回复中的 Markdown 标记以原始文本呈现，虽然没有阻塞操作，也增加了阅读负担。本项作为阅读观察保留，未另计一个缺陷。
+
+第五关的学习跨度最大。具备编程基础的玩家可以理解保存、加载、补充和队列，但仍需要借助公开完整参考核对较多端口。建议让每轮先回答“这次模型看到了哪些消息”“这条补充在哪次调用生效”“接续是否新开 Run”，再展示完整协议。把交付产物明确分成练习和最终卷，可让学习目标更直观。
+
+## 建议修复顺序与复验标准
+
+1. 先解决 LOGIC-03 / LOGIC-05 的全局活动状态收敛：真实超时、结束后恢复、删除后重开均应进入明确终态或空闲态；配置和其他关卡重新可用；已有作品保留；不得悄悄重放已执行任务。
+2. 同步第二关公开说明与评分：当前被拒绝的两种含 Python 目标要么可通过，要么在输入前明确告知精确值要求；错误提示应说明如何修复。
+3. 修复停止状态、未接受草稿撤回和恢复凭据反馈：每条输入的本地/已接受/已执行状态可辨，操作与状态匹配。
+4. 优化第五关教学层次、作品命名和长内容布局；在1080p长历史状态下，主要操作仍易于找到。
+5. 对 PERF-01 先做独立有界面浏览器复测与性能采样，再确定优化方案；本轮不据自动化超时直接下内存或线程根因结论。
+
+## 覆盖边界与排除项
+
+本次只测试 Windows Chromium、1080p 与单用户路径；未做2K、移动端、其他浏览器、读屏器或完整键盘无障碍检查。未验证系统打印对话框、实际纸张输出、导出文件选择器、账户余额或货币费用。未穷举历史卡片编辑/排序/删除、工具重定向/超大响应、服务429/断网、并发浏览器标签、补充队列的所有上限组合及自动接续上限耗尽。
+
+队列恢复测试曾尝试在新建会话异步切换期间填写自定义长任务，但原任务被后续界面初始化替换；该次不能区分自动化时序与产品输入缺陷，因此不作为已确认问题。后续队列证据以界面实际执行的默认练习任务为准。补充编辑时被执行器消费的竞态如实保留，也未强行定为缺陷。
+
+自动化定位错误、驱动请求超时与产品失败分开处理。快照卡顿时只操作自建录制驱动关闭旧页，不改产品状态。仓库产品源码未修改，测试使用独立浏览器存档；本次交付的是可复核录像、页面证据和报告，不改变用户日常浏览器进度。
+
+## 证据文件
+
+- [录像索引](index.html)：本地打开即可播放，支持章节和问题定位；无需服务或联网。
+- [媒体规格与抽帧校验](evidence/video-audit.json)：10段1920×1080录像及30张抽帧。
+- [问题结构化记录](evidence/issues.json)、[场景矩阵](evidence/coverage.json)、[录像章节](evidence/video-index.json)。
+- [实时问题草稿](evidence/live-issues.md)、[现场备注](evidence/notes.md)、[逐步操作日志](evidence/actions.jsonl)：保留发生时的观察和合并前记录。
+- [首轮浏览器错误](evidence/first-pass-browser-errors.json)、[重走与补轮错误](evidence/second-pass-browser-errors.json)、[配置补测错误](evidence/browser-errors.json)。错误日志包含有意触发的400/401/404/409，不能直接将错误条数当成缺陷数。
+- [交付文件清单与 SHA-256](evidence/manifest.json)、[最终验收](evidence/delivery-validation.json)：用于检查文件完整性、链接、视频播放和凭据文本扫描。
+
+API key 输入采用密码掩码，日志对实际密钥填写只记录 MASKED。交付前对文本产物执行根目录密钥精确匹配扫描，结果见最终验收；媒体画面中的配置字段也按掩码核对。测试服务与自建录制驱动已停止。

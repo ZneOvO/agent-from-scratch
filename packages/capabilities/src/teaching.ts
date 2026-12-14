@@ -1,0 +1,80 @@
+import { z } from 'zod';
+import { CANVAS_VERSION, MessageSchema, ModelResponseSchema, ToolDeclarationSchema, ToolResultSchema } from '@agent-learning/contracts';
+import type { CanvasGraph, CanvasEdge, CanvasPort, TeachingComponent, CapabilityRegistration } from '@agent-learning/contracts';
+import { ModelConfig, EmptyConfig, LoopToolsConfig, StateConfig } from './schema';
+import { buildMessages, extractLoopRequests } from './primitives';
+
+const data = (name: string, direction: CanvasPort['direction'], type: CanvasPort['type'], required = false): CanvasPort => ({ name, direction, type, required });
+const input = (name: string, type: CanvasPort['type'], required = false) => data(name, 'input', type, required);
+const output = (name: string, type: CanvasPort['type']) => data(name, 'output', type);
+const control = [input('enter', 'control'), output('next', 'control')];
+function component(kind: string, title: string, minimumLevel: TeachingComponent['minimumLevel'], ports: CanvasPort[]): TeachingComponent { return { kind, title, minimumLevel, version: CANVAS_VERSION, ports }; }
+export const TEACHING_COMPONENTS: readonly TeachingComponent[] = [
+  component('input.current', '本轮用户消息', 1, [output('text', 'text'), ...control]),
+  component('input.history', '历史消息', 2, [output('messages', 'messages'), ...control]),
+  component('system.prompt', '系统提示', 2, [output('text', 'text'), ...control]),
+  component('messages.build', '消息组装', 2, [input('system', 'text'), input('history', 'messages'), input('currentInput', 'text', true), output('messages', 'messages'), ...control]),
+  component('llm.call', 'LLM Call', 1, [input('messages', 'messages'), input('text', 'text'), input('tools', 'toolDefinitions'), output('text', 'text'), output('response', 'response'), output('toolRequests', 'toolRequests'), ...control]),
+  component('tools.define', '工具定义', 3, [output('tools', 'toolDefinitions'), ...control]),
+  component('tools.execute', 'Tool Use', 3, [input('toolRequests', 'toolRequests', true), output('results', 'toolResults'), ...control]),
+  component('messages.appendToolResults', '历史回传', 4, [input('messages', 'messages', true), input('response', 'response', true), input('results', 'toolResults', true), output('messages', 'messages'), ...control]),
+  component('history.loop', '循环历史', 4, [input('initial', 'messages', true), input('update', 'messages', true), output('messages', 'messages'), input('enter', 'control'), input('repeat', 'control'), output('next', 'control')]),
+  component('branch.tools', '是否有工具请求', 4, [input('toolRequests', 'toolRequests', true), output('true', 'control'), output('false', 'control'), input('enter', 'control')]),
+  component('output', '实际输出', 1, [input('text', 'text'), input('toolResults', 'toolResults'), input('messages', 'messages'), input('enter', 'control')])
+];
+export function teachingComponent(kind: string, version: string): TeachingComponent | undefined { return version === CANVAS_VERSION ? TEACHING_COMPONENTS.find(item => item.kind === kind) : undefined; }
+export function teachingComponentsForLevel(level: 1 | 2 | 3 | 4): TeachingComponent[] { return structuredClone(TEACHING_COMPONENTS.filter(item => item.minimumLevel <= level)); }
+export function canvasPort(graph: CanvasGraph, endpoint: CanvasEdge['from'], direction?: CanvasPort['direction']): CanvasPort | undefined {
+  const node = graph.nodes.find(item => item.id === endpoint.nodeId);
+  return node && teachingComponent(node.kind, node.version)?.ports.find(port => port.name === endpoint.port && (!direction || port.direction === direction));
+}
+/** Editing permits incomplete graphs; it rejects direction/type errors before storing an edge. */
+export function canvasConnectionError(graph: CanvasGraph, edge: CanvasEdge): string | null {
+  const from = canvasPort(graph, edge.from, 'output') ?? canvasPort(graph, edge.from), to = canvasPort(graph, edge.to, 'input') ?? canvasPort(graph, edge.to);
+  if (!from || !to) return 'UNKNOWN_PORT';
+  if (from.direction !== 'output' || to.direction !== 'input') return 'PORT_DIRECTION';
+  if (from.type !== to.type || (edge.kind === 'control') !== (from.type === 'control')) return 'PORT_TYPE';
+  return null;
+}
+/** A successful reconnect atomically replaces the old single-source input; callers keep old graph on cancel/error. */
+export function connectCanvasEdge(graph: CanvasGraph, edge: CanvasEdge, replacingEdgeId?: string): CanvasGraph {
+  const error = canvasConnectionError(graph, edge);
+  if (error) throw new Error(error);
+  return { ...graph, edges: [...graph.edges.filter(item => item.id !== edge.id && item.id !== replacingEdgeId && !(item.to.nodeId === edge.to.nodeId && item.to.port === edge.to.port) && !(edge.kind === 'control' && item.from.nodeId === edge.from.nodeId && item.from.port === edge.from.port)), structuredClone(edge)] };
+}
+
+export const CanvasModelConfig = ModelConfig.extend({ tools: z.array(ToolDeclarationSchema).length(0) });
+export const CanvasSystemConfig = z.strictObject({ text: z.string() });
+export const CanvasToolsConfig = z.strictObject({ tools: z.array(ToolDeclarationSchema) });
+const messages = z.array(MessageSchema), results = z.array(ToolResultSchema);
+/** Built using the same primitive factory as legacy capabilities, with a separate semantic version. */
+export function teachingRegistrations(primitive: (id: string, title: string, config: z.ZodType, inputs: TeachingPort[], outputs: TeachingPort[], execute: NonNullable<CapabilityRegistration['execute']>, exits?: string[]) => CapabilityRegistration): CapabilityRegistration[] {
+  const create: typeof primitive = (...args) => { const value = primitive(...args); value.definition.version = CANVAS_VERSION; return value; };
+  const pass: NonNullable<CapabilityRegistration['execute']> = (_config, inputs) => ({ outputs: inputs, exit: 'next', stateChanges: [] });
+  return [
+    create('input.current', '本轮用户消息', EmptyConfig, [['text', 'string', true, z.string()]], [['text', 'string', true, z.string()]], pass),
+    create('input.history', '明确的历史消息', EmptyConfig, [['messages', 'messages', true, messages]], [['messages', 'messages', true, messages]], pass),
+    create('system.prompt', '系统提示', CanvasSystemConfig, [], [['text', 'string', true, z.string()]], config => ({ outputs: { text: CanvasSystemConfig.parse(config).text }, exit: 'next', stateChanges: [] })),
+    create('messages.build', '按角色顺序组装消息', EmptyConfig, [['system', 'string', false, z.string()], ['history', 'messages', false, messages], ['currentInput', 'string', true, z.string()]], [['messages', 'messages', true, messages]], (_config, inputs, ctx) => buildMessages({ mode: 'compose', autoHistory: false }, inputs, ctx)),
+    create('tools.define', '工具定义', CanvasToolsConfig, [], [['tools', 'json', true, z.array(ToolDeclarationSchema)]], config => ({ outputs: { tools: JSON.parse(JSON.stringify(CanvasToolsConfig.parse(config).tools)) }, exit: 'next', stateChanges: [] })),
+    create('llm.call', '调用模型一次（消息或单轮文本）', CanvasModelConfig, [['messages', 'messages', false, messages], ['text', 'string', false, z.string()], ['tools', 'json', false, z.array(ToolDeclarationSchema)]], [['text', 'string', true, z.string()], ['response', 'modelResponse', true, ModelResponseSchema], ['toolRequests', 'modelResponse', true, ModelResponseSchema]], async (config, inputs, ctx) => {
+      if ((inputs.messages === undefined) === (inputs.text === undefined)) throw new Error('LLM_INPUT_EXCLUSIVE');
+      const model = CanvasModelConfig.parse(config);
+      const response = ModelResponseSchema.parse(await ctx.model.callModel({ ...model, messages: inputs.messages === undefined ? [{ role: 'user', content: z.string().parse(inputs.text) }] : messages.parse(inputs.messages), tools: inputs.tools === undefined ? [] : z.array(ToolDeclarationSchema).parse(inputs.tools) }));
+      await extractLoopRequests({}, { response: JSON.parse(JSON.stringify(response)) }, ctx);
+      return { outputs: { text: response.message.content ?? '', response: JSON.parse(JSON.stringify(response)), toolRequests: JSON.parse(JSON.stringify(response)) }, exit: 'next', stateChanges: [] };
+    }),
+    create('tools.execute', '执行带模型响应身份的完整请求', LoopToolsConfig, [['toolRequests', 'modelResponse', true, ModelResponseSchema]], [['results', 'toolResults', true, results]], async (config, inputs, ctx) => {
+      const response = ModelResponseSchema.parse(inputs.toolRequests), tools = LoopToolsConfig.parse(config);
+      if (!ctx.tools.executeBatch) throw new Error('TOOL_BATCH_HANDLE');
+      return { outputs: { results: JSON.parse(JSON.stringify(await ctx.tools.executeBatch(response, response.message.tool_calls, tools.bindings, tools.maxRequests))) }, exit: 'next', stateChanges: [] };
+    }),
+    create('messages.appendToolResults', '按原始身份回传历史', EmptyConfig, [['messages', 'messages', true, messages], ['response', 'modelResponse', true, ModelResponseSchema], ['results', 'toolResults', true, results]], [['messages', 'messages', true, messages]], (_config, inputs, ctx) => {
+      if (!ctx.tools.appendResults) throw new Error('TOOL_APPEND_HANDLE');
+      return { outputs: { messages: JSON.parse(JSON.stringify(ctx.tools.appendResults(ModelResponseSchema.parse(inputs.response), messages.parse(inputs.messages), results.parse(inputs.results)))) }, exit: 'next', stateChanges: [] };
+    }),
+    create('history.read', '读取显式循环历史', StateConfig, [['messages', 'messages', true, messages]], [['messages', 'messages', true, messages]], pass),
+    create('branch.tools', '是否有工具请求', EmptyConfig, [['toolRequests', 'modelResponse', true, ModelResponseSchema]], [], (_config, inputs) => ({ outputs: {}, exit: (ModelResponseSchema.parse(inputs.toolRequests).message.tool_calls?.length ?? 0) > 0 ? 'true' : 'false', stateChanges: [] }), ['true', 'false'])
+  ];
+}
+type TeachingPort = [string, import('@agent-learning/contracts').PortDefinition['dataType'], boolean, z.ZodType];

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="660" viewBox="0 0 1080 660"><title>前四关工作台布局示意</title><defs><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#dbdfd3"/></pattern></defs><g font-family="Microsoft YaHei UI, Microsoft YaHei, sans-serif">
+<rect x="0" y="0" width="1080" height="660" rx="0" fill="#f4f3ec" stroke="none"/>
+<text x="26" y="28" font-size="20" fill="#173f37" font-weight="700">画布默认视图</text>
+<rect x="16" y="42" width="1048" height="34" rx="7" fill="#fffefa" stroke="#ccd5c8"/>
+<text x="28" y="64" font-size="14" fill="#203b36">课程目录　/　第三关 · 调用工具</text>
+<rect x="16" y="79" width="1048" height="39" rx="7" fill="#fffefa" stroke="#ccd5c8"/>
+<text x="28" y="104" font-size="17" fill="#143c34" font-weight="700">当前任务　读取 Python 入门页 ▾</text>
+<text x="325" y="103" font-size="14" fill="#203b36">查看任务　　教学 ▾</text>
+<text x="610" y="103" font-size="14" fill="#203b36">此方法 0/2　　可评测</text>
+<text x="833" y="103" font-size="14" fill="#203b36">运行　 停止　 评测本次结果</text>
+<rect x="16" y="122" width="1048" height="158" rx="7" fill="url(#dots)" stroke="#ccd5c8"/>
+<rect x="16" y="122" width="110" height="158" rx="7" fill="#fbfaf4" stroke="#d7dbd1"/>
+<text x="27" y="148" font-size="15" fill="#29443f" font-weight="700">组件架</text>
+<text x="27" y="178" font-size="13" fill="#203b36">消息组装</text>
+<text x="27" y="201" font-size="13" fill="#203b36">LLM Call</text>
+<text x="27" y="224" font-size="13" fill="#203b36">Tool Use</text>
+<text x="141" y="143" font-size="13" fill="#203b36">全部　数据　执行　　 整理　适配画布　80%</text>
+<path d="M351 205 L459 205" stroke="#438b84" stroke-width="2.4"/>
+<path d="M643 205 L750 205" stroke="#438b84" stroke-width="2.4"/>
+<rect x="167" y="157" width="184" height="85" rx="7" fill="#fffefa" stroke="#98b5aa"/>
+<text x="179" y="181" font-size="17" fill="#1a3533" font-weight="700">消息组装</text>
+<text x="179" y="208" font-size="13" fill="#203b36">本轮输入</text>
+<text x="279" y="208" font-size="13" fill="#203b36">消息列表</text>
+<circle cx="167" cy="205" r="4" fill="#297f82"/>
+<circle cx="351" cy="205" r="4" fill="#297f82"/>
+<rect x="459" y="157" width="184" height="85" rx="7" fill="#fffefa" stroke="#98b5aa"/>
+<text x="471" y="181" font-size="17" fill="#1a3533" font-weight="700">LLM Call</text>
+<text x="471" y="208" font-size="13" fill="#203b36">消息列表</text>
+<text x="571" y="208" font-size="13" fill="#203b36">工具请求</text>
+<circle cx="459" cy="205" r="4" fill="#297f82"/>
+<circle cx="643" cy="205" r="4" fill="#297f82"/>
+<rect x="750" y="157" width="184" height="85" rx="7" fill="#fffefa" stroke="#98b5aa"/>
+<text x="762" y="181" font-size="17" fill="#1a3533" font-weight="700">Tool Use</text>
+<text x="762" y="208" font-size="13" fill="#203b36">工具请求</text>
+<text x="862" y="208" font-size="13" fill="#203b36">工具结果</text>
+<circle cx="750" cy="205" r="4" fill="#297f82"/>
+<circle cx="934" cy="205" r="4" fill="#297f82"/>
+<rect x="1018" y="123" width="45" height="157" rx="7" fill="#e5eee7" stroke="#cad8cf"/>
+<text x="1028" y="147" font-size="19" fill="#203b36">›</text>
+<text x="1031" y="178" font-size="15" fill="#203b36">结</text>
+<text x="1031" y="201" font-size="15" fill="#203b36">果</text>
+<text x="1031" y="224" font-size="15" fill="#203b36">栏</text>
+<text x="26" y="316" font-size="20" fill="#173f37" font-weight="700">点击「查看任务」后</text>
+<rect x="16" y="331" width="1048" height="305" rx="7" fill="#b5bdb6" stroke="#aeb8ad"/>
+<rect x="100" y="349" width="880" height="266" rx="12" fill="#fffefa" stroke="#738d7f"/>
+<text x="132" y="383" font-size="14" fill="#203b36">第三关 · 公开题 1 / 2</text>
+<text x="132" y="416" font-size="23" fill="#183d35" font-weight="700">读取 Python 入门页</text>
+<text x="869" y="385" font-size="14" fill="#203b36">关闭任务 ×</text>
+<path d="M131 435 L944 435" stroke="#438b84" stroke-width="2.4"/>
+<text x="132" y="463" font-size="16" fill="#154f43" font-weight="700">要完成什么</text>
+<text x="132" y="489" font-size="15" fill="#203b36">用 read_webpage 读取题目给出的 Python 教程网页，将工具结果接到实际输出。</text>
+<text x="132" y="522" font-size="16" fill="#154f43" font-weight="700">实际输入</text>
+<text x="132" y="548" font-size="15" fill="#203b36">读取 https://docs.python.org/3/tutorial/introduction.html，并把实际读取结果接到输出。</text>
+<text x="132" y="580" font-size="16" fill="#154f43" font-weight="700">完成要求</text>
+<text x="132" y="602" font-size="14" fill="#203b36">一次模型调用，一次成功的网页读取。</text>
+<text x="598" y="579" font-size="14" fill="#203b36">按 Esc 或点「关闭任务」回到刚才的画布</text>
+</g></svg>

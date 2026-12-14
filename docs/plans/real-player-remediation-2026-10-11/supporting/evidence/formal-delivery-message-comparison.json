@@ -1,0 +1,154 @@
+[
+  {
+    "source": "L5-round-5-arithmetic-run-1dffd021-c5bb-4540-98fa-24b68cf1b609-contents.json.gz",
+    "sourceSha256": "44ad6a73af89878b29537505af4fc9868eb9234c19b6426ecd7417ac7be4f156",
+    "runId": "run-1dffd021-c5bb-4540-98fa-24b68cf1b609",
+    "requestContentRef": {
+      "contentId": "017243b8-7b4f-4a81-8713-747495405a61",
+      "digest": "a331f3e89722e1d6d530489a7a0d25c57bb7d1cdffe9175bae9b1ce627cc9c7a",
+      "mediaType": "application/json",
+      "byteLength": 63807
+    },
+    "resultContentRef": {
+      "contentId": "d9696263-251e-42d9-948a-cb5844d9e4e5",
+      "digest": "8dfdfa0960cfee357831553b1949d7c214c37e92f5ac37d83e4db1b0a94cd589",
+      "mediaType": "application/json",
+      "byteLength": 3290
+    },
+    "lastUserMessage": "请将本会话已完成的练习整理为可打印的最终自测卷。kind=\"self-test\"；沿用前序练习的题号、题干与选项，题目与答案解析分别放在顶层 questions/answers，knowledgePoints 可省略。输出完整纯 JSON 对象，顶层只允许 formatVersion/kind/topic/knowledgePoints/questions/answers；formatVersion=\"1.0.0\"，topic=\"arithmetic\"。exercise/self-test 只是 kind 的字符串取值，不是字段名，不要增加 exercise 或 self-test 字段。questions/answers 都直接放在顶层，不能嵌套在其他对象内。questions 恰4个对象，每题含 id/prompt/options；id 是匹配 /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/ 的字符串，最长64；prompt 是非空字符串，最长400。options 恰4个对象，key 为 A–D 各一个，text 为非空字符串，最长80。answers 恰4个对象，每项含 questionId/optionKey/explanation/commonMistake/sourceUrls；questionId 引用对应 id，optionKey 选择该题可见 key；explanation/commonMistake 是非空字符串，最长400/200；sourceUrls 属于每个答案，是1–2项URL字符串数组，每项最长300，只用 https://docs.python.org/3/tutorial/introduction.html（可带fragment）。kind=\"exercise\" 时 knowledgePoints 必填，必须是恰6项非空字符串的数组，每项最长200，不能用对象；kind=\"self-test\" 时 knowledgePoints 可省略，若提供仍须满足同样规则。题干/选项/解析/提醒/知识点长度按Unicode code points，原始JSON最多24000。禁止额外字段、隐藏value、平台 runId 或签名，不用Markdown围栏。公开题原样保留：\nfloor-division: 19 // 4 的结果是什么？\nremainder: 19 % 4 的结果是什么？",
+    "lastUserMessageSha256": "c539e4b319437f926110ad39049b06133dae2592806ac467c31ffc89e2518e06",
+    "rawOutputSha256": "13363c9f93adf57679f6c8f042de184baea2271b0e0c9448d9b9410d487366b4",
+    "kind": "self-test",
+    "topic": "arithmetic",
+    "optionsTypes": [
+      "dict",
+      "dict",
+      "dict",
+      "dict"
+    ],
+    "firstOptions": {
+      "A": "4",
+      "B": "4.75",
+      "C": "5",
+      "D": "3"
+    }
+  },
+  {
+    "source": "L5-round-5-arithmetic-run-b0708e84-9097-4754-8079-c6a7c9b5c472-contents.json.gz",
+    "sourceSha256": "4b61a087236a7e6759f133757d7e1eea72f6c00c52619453f921fa4b9f7bee8f",
+    "runId": "run-b0708e84-9097-4754-8079-c6a7c9b5c472",
+    "requestContentRef": {
+      "contentId": "7cc4f06b-4272-42a2-a769-e99436dac99e",
+      "digest": "56737949a820057f0530f7db9f532be3915b0f3d1b68b07017c11e984ef557c0",
+      "mediaType": "application/json",
+      "byteLength": 58141
+    },
+    "resultContentRef": {
+      "contentId": "b60811e4-4675-4b10-854f-bdc0676fa286",
+      "digest": "5719023e8e07e262b3c8d527838b070ac4ec9ecd4b2b14313dc120d873d53381",
+      "mediaType": "application/json",
+      "byteLength": 4100
+    },
+    "lastUserMessage": "我要学习 Python 算术。请重新读取 https://docs.python.org/3/tutorial/introduction.html，整理6个知识点，先拟8道候选练习（含两道公开题），核对答案与资料。沿用已学要求：面向零基础，将候选收敛为4道选择题，每题给出常见错误提醒。最终交付 kind=\"exercise\"，knowledgePoints 恰6项。输出完整纯 JSON 对象，顶层只允许 formatVersion/kind/topic/knowledgePoints/questions/answers；formatVersion=\"1.0.0\"，topic=\"arithmetic\"。exercise/self-test 只是 kind 的字符串取值，不是字段名，不要增加 exercise 或 self-test 字段。questions/answers 都直接放在顶层，不能嵌套在其他对象内。questions 恰4个对象，每题含 id/prompt/options；id 是匹配 /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/ 的字符串，最长64；prompt 是非空字符串，最长400。options 恰4个对象，key 为 A–D 各一个，text 为非空字符串，最长80。answers 恰4个对象，每项含 questionId/optionKey/explanation/commonMistake/sourceUrls；questionId 引用对应 id，optionKey 选择该题可见 key；explanation/commonMistake 是非空字符串，最长400/200；sourceUrls 属于每个答案，是1–2项URL字符串数组，每项最长300，只用 https://docs.python.org/3/tutorial/introduction.html（可带fragment）。kind=\"exercise\" 时 knowledgePoints 必填，必须是恰6项非空字符串的数组，每项最长200，不能用对象；kind=\"self-test\" 时 knowledgePoints 可省略，若提供仍须满足同样规则。题干/选项/解析/提醒/知识点长度按Unicode code points，原始JSON最多24000。禁止额外字段、隐藏value、平台 runId 或签名，不用Markdown围栏。公开题原样保留：\nfloor-division: 19 // 4 的结果是什么？\nremainder: 19 % 4 的结果是什么？",
+    "lastUserMessageSha256": "e63808c91afb1696238e6fbef521b4dce47fe79a3c00e6a9b0cd35c64bb3a873",
+    "rawOutputSha256": "9912ba5ab2edec9e8618ff0a1b639ef25f0aff93864c2c368ec0646fce4c6116",
+    "kind": "exercise",
+    "topic": "arithmetic",
+    "optionsTypes": [
+      "dict",
+      "dict",
+      "dict",
+      "dict"
+    ],
+    "firstOptions": {
+      "A": "4",
+      "B": "4.75",
+      "C": "5",
+      "D": "3"
+    }
+  },
+  {
+    "source": "L5-round-5-conditionals-run-2353eaf4-0dd8-44e9-b3f1-4fc95f806a77-contents.json.gz",
+    "sourceSha256": "f1e84ef5aff5c414bafd5b1e686c4fc200003212c2250bbf422c05de88fbecdf",
+    "runId": "run-2353eaf4-0dd8-44e9-b3f1-4fc95f806a77",
+    "requestContentRef": {
+      "contentId": "00b25e36-7c71-4571-b079-6f88b4a3e120",
+      "digest": "0dd32d5ff10fbece53b6f87ac16ec9de3f461fc91124b63cd5ba819d90afb3b4",
+      "mediaType": "application/json",
+      "byteLength": 99016
+    },
+    "resultContentRef": {
+      "contentId": "012c1f22-22e9-4396-ba65-705bfe7fa87a",
+      "digest": "57b9472a5c33424aac1760f9f99046dfb25969634be25ed2305cab350f585cf5",
+      "mediaType": "application/json",
+      "byteLength": 4146
+    },
+    "lastUserMessage": "请将本会话已完成的练习整理为可打印的最终自测卷。kind=\"self-test\"；沿用前序练习的题号、题干与选项，题目与答案解析分别放在顶层 questions/answers，knowledgePoints 可省略。输出完整纯 JSON 对象，顶层只允许 formatVersion/kind/topic/knowledgePoints/questions/answers；formatVersion=\"1.0.0\"，topic=\"conditionals\"。exercise/self-test 只是 kind 的字符串取值，不是字段名，不要增加 exercise 或 self-test 字段。questions/answers 都直接放在顶层，不能嵌套在其他对象内。questions 恰4个对象，每题含 id/prompt/options；id 是匹配 /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/ 的字符串，最长64；prompt 是非空字符串，最长400。options 恰4个对象，key 为 A–D 各一个，text 为非空字符串，最长80。answers 恰4个对象，每项含 questionId/optionKey/explanation/commonMistake/sourceUrls；questionId 引用对应 id，optionKey 选择该题可见 key；explanation/commonMistake 是非空字符串，最长400/200；sourceUrls 属于每个答案，是1–2项URL字符串数组，每项最长300，只用 https://docs.python.org/3/tutorial/controlflow.html（可带fragment）。kind=\"exercise\" 时 knowledgePoints 必填，必须是恰6项非空字符串的数组，每项最长200，不能用对象；kind=\"self-test\" 时 knowledgePoints 可省略，若提供仍须满足同样规则。题干/选项/解析/提醒/知识点长度按Unicode code points，原始JSON最多24000。禁止额外字段、隐藏value、平台 runId 或签名，不用Markdown围栏。公开题原样保留：\nbranch-zero: 当 x = 0 时，下面代码输出什么？\nif x > 0:\n    print(\"正数\")\nelif x == 0:\n    print(\"零\")\nelse:\n    print(\"负数\")\nbranch-negative: 当 x = -2 时，下面代码输出什么？\nif x > 0:\n    print(\"正数\")\nelif x == 0:\n    print(\"零\")\nelse:\n    print(\"负数\")",
+    "lastUserMessageSha256": "c462b29a0c0c7fa82951c47983036c025583e57b4d7f1630d98fef49155f6dec",
+    "rawOutputSha256": "32704246999630707ebc3fed520c3381d4bd09fc0a900eb78a49ae81cb3ef52a",
+    "kind": "self-test",
+    "topic": "conditionals",
+    "optionsTypes": [
+      "dict",
+      "dict",
+      "dict",
+      "dict"
+    ],
+    "firstOptions": {
+      "A": {
+        "text": "正数"
+      },
+      "B": {
+        "text": "零"
+      },
+      "C": {
+        "text": "负数"
+      },
+      "D": {
+        "text": "什么都不输出"
+      }
+    }
+  },
+  {
+    "source": "L5-round-5-conditionals-run-3a4b79dc-26a7-4e80-97d3-bc8a888d9a39-contents.json.gz",
+    "sourceSha256": "fcc509eb0060a9b75b28da884ae37fdb4ce2bca75378fed36d301d5faae18063",
+    "runId": "run-3a4b79dc-26a7-4e80-97d3-bc8a888d9a39",
+    "requestContentRef": {
+      "contentId": "fd7d80af-0486-4ef9-ac1d-b167f3e02018",
+      "digest": "c36b7c04c5ce6517e372e123b22cfc7bfaf99ded22dc1272910b31d5a9a8184e",
+      "mediaType": "application/json",
+      "byteLength": 92432
+    },
+    "resultContentRef": {
+      "contentId": "d1afef91-0b75-4c53-830b-3e205749ce89",
+      "digest": "a32bf085834795b63420813d2319aba9387dbba7dafe569bd6b4abb72e1144e8",
+      "mediaType": "application/json",
+      "byteLength": 4788
+    },
+    "lastUserMessage": "我要学习 Python 条件分支。请重新读取 https://docs.python.org/3/tutorial/controlflow.html，整理6个知识点，先拟8道候选练习（含两道公开题），核对答案与资料。沿用已学要求：面向零基础，将候选收敛为4道选择题，每题给出常见错误提醒。最终交付 kind=\"exercise\"，knowledgePoints 恰6项。输出完整纯 JSON 对象，顶层只允许 formatVersion/kind/topic/knowledgePoints/questions/answers；formatVersion=\"1.0.0\"，topic=\"conditionals\"。exercise/self-test 只是 kind 的字符串取值，不是字段名，不要增加 exercise 或 self-test 字段。questions/answers 都直接放在顶层，不能嵌套在其他对象内。questions 恰4个对象，每题含 id/prompt/options；id 是匹配 /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/ 的字符串，最长64；prompt 是非空字符串，最长400。options 恰4个对象，key 为 A–D 各一个，text 为非空字符串，最长80。answers 恰4个对象，每项含 questionId/optionKey/explanation/commonMistake/sourceUrls；questionId 引用对应 id，optionKey 选择该题可见 key；explanation/commonMistake 是非空字符串，最长400/200；sourceUrls 属于每个答案，是1–2项URL字符串数组，每项最长300，只用 https://docs.python.org/3/tutorial/controlflow.html（可带fragment）。kind=\"exercise\" 时 knowledgePoints 必填，必须是恰6项非空字符串的数组，每项最长200，不能用对象；kind=\"self-test\" 时 knowledgePoints 可省略，若提供仍须满足同样规则。题干/选项/解析/提醒/知识点长度按Unicode code points，原始JSON最多24000。禁止额外字段、隐藏value、平台 runId 或签名，不用Markdown围栏。公开题原样保留：\nbranch-zero: 当 x = 0 时，下面代码输出什么？\nif x > 0:\n    print(\"正数\")\nelif x == 0:\n    print(\"零\")\nelse:\n    print(\"负数\")\nbranch-negative: 当 x = -2 时，下面代码输出什么？\nif x > 0:\n    print(\"正数\")\nelif x == 0:\n    print(\"零\")\nelse:\n    print(\"负数\")",
+    "lastUserMessageSha256": "7bfa62dabd130c5f16e4a8ff7417af19f50196108181a71c0cb98f4ca9c9895e",
+    "rawOutputSha256": "2803fab9b4140bf02263ecad9d35d3866ab9cb0ea555fbb4446924837c861f61",
+    "kind": "exercise",
+    "topic": "conditionals",
+    "optionsTypes": [
+      "dict",
+      "dict",
+      "dict",
+      "dict"
+    ],
+    "firstOptions": {
+      "A": {
+        "text": "正数"
+      },
+      "B": {
+        "text": "零"
+      },
+      "C": {
+        "text": "负数"
+      },
+      "D": {
+        "text": "什么都不输出"
+      }
+    }
+  }
+]

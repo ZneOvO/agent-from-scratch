@@ -1,0 +1,19 @@
+{
+  "checked_on": "2026-11-01",
+  "command": "C:/Users/23985/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe -X utf8 C:/Users/23985/.codex/skills/long-task-manager/scripts/longtask.py validate docs/plans/canvas-onboarding-refinement/plan-manifest.json --approved",
+  "exit_code": 0,
+  "valid": true,
+  "task": "canvas-onboarding-refinement",
+  "plan_version": "1.0.0",
+  "plan_digest": "459011f41a2778abe48ddfb88292999499e0a7ff395784727b18e9445429109b",
+  "order": ["n01", "n02", "n03", "n04", "g01"],
+  "configurations": {
+    "n01": {"model":"gpt-6-astra", "reasoning_effort":"xhigh"},
+    "n02": {"model":"gpt-6-astra", "reasoning_effort":"xhigh"},
+    "n03": {"model":"gpt-6-astra", "reasoning_effort":"xhigh"},
+    "n04": {"model":"gpt-6-astra", "reasoning_effort":"xhigh"},
+    "g01": {"model":"gpt-6-astra", "reasoning_effort":"xhigh"}
+  },
+  "approval_checked": true,
+  "note": "用户已整体批准v1.0.0；计划结构、文件引用、DAG、配置解析及批准记录检查通过。此报告不列入自身摘要输入。本轮仅更新批准元数据和交接，未启动施工。"
+}

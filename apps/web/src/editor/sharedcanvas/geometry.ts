@@ -1,0 +1,55 @@
+import type { CanvasGraph, CanvasPort, CanvasEditorState } from '@agent-learning/contracts';
+import { TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
+import { portNames, portTaught } from './visual-model';
+import { editableZoom } from './viewport';
+
+export const PORT_TARGET_PX = 24;
+export const NODE_WIDTH = 264;
+export interface CanvasPoint { x: number; y: number }
+export type PortAnchor = CanvasPoint & CanvasPort;
+export interface NodeGeometry {
+  width: number; height: number; bodyHeight: number; headingHeight: number; labelInset: number;
+  body: { x: number; y: number; width: number; height: number }; ports: PortAnchor[];
+}
+export type GeometryMap = ReadonlyMap<string, NodeGeometry>;
+/** Conservative width of our Chinese and Latin UI strings in world pixels. */
+function textWidth(value: string, size: number) {
+  return Math.ceil(Array.from(value).reduce((sum, char) => sum + (char.codePointAt(0)! > 255 ? 1 : 0.63), 0) * size);
+}
+export function nodeGeometry(ports: readonly CanvasPort[], title = '', zoom = 0.8): NodeGeometry {
+  const inputs = ports.filter(p => p.direction === 'input'), outputs = ports.filter(p => p.direction === 'output');
+  const target = portTargetSize(Math.min(0.8, zoom)), pitch = Math.max(38, Math.ceil(target) + 2);
+  const labelInset = Math.max(18, Math.ceil(target / 2));
+  const labelWidth = (group: CanvasPort[]) => Math.max(0, ...group.map(p => textWidth(portNames[p.name] ?? p.name, 19) + 8));
+  const headingWidth = textWidth(title, 22) + 80;
+  const width = Math.max(NODE_WIDTH, labelWidth(inputs) + labelWidth(outputs) + 2 * labelInset + 16, Math.min(334, headingWidth));
+  const headingHeight = headingWidth > width ? 106 : 78;
+  const first = headingHeight + 6 + pitch / 2, rows = Math.max(1, inputs.length, outputs.length);
+  const bodyHeight = headingHeight + 6 + rows * pitch + 6, height = bodyHeight + 31;
+  const anchors = (group: CanvasPort[]) => group.map((p, index) => ({
+    ...p, x: p.direction === 'input' ? 0 : width, y: first + (rows - group.length + index) * pitch,
+  }));
+  return { width, height, bodyHeight, headingHeight, labelInset, body: { x: 0, y: 0, width, height }, ports: [...anchors(inputs), ...anchors(outputs)] };
+}
+/** Connected control sockets remain exposed when unused control ports are collapsed.
+ * With a level, data ports that level has not taught yet are collapsed the same way. */
+export function projectNodes(graph: CanvasGraph, names: CanvasEditorState['displayNames'] = {}, controls = true, zoom = 0.8, level?: number): GeometryMap {
+  const wired = new Set(graph.edges.flatMap(e => [JSON.stringify([e.from.nodeId, 'output', e.from.port]), JSON.stringify([e.to.nodeId, 'input', e.to.port])]));
+  return new Map(graph.nodes.map(n => {
+    const c = TEACHING_COMPONENTS.find(c => c.kind === n.kind);
+    const ports = (c?.ports ?? []).filter(p => wired.has(JSON.stringify([n.id, p.direction, p.name])) || ((controls || p.type !== 'control') && portTaught(n.kind, p, level)));
+    return [n.id, nodeGeometry(ports, names[n.id] || c?.title || n.kind, zoom)];
+  }));
+}
+/** Routing consumers add the node's position; these are never DOM/screen coordinates. */
+export function nodePortAnchor(position: CanvasPoint, geometry: NodeGeometry, name: string, direction: CanvasPort['direction']): CanvasPoint | undefined {
+  const port = geometry.ports.find(p => p.name === name && p.direction === direction);
+  return port ? { x: position.x + port.x, y: position.y + port.y } : undefined;
+}
+/** Every allowed view has a 24 screen px target without moving logical anchors. */
+export function portTargetSize(zoom: number) { return Math.ceil(PORT_TARGET_PX / editableZoom(zoom) * 64) / 64; }
+
+/** Actual socket outer edge; state decoration stays inside it, never moves a wire. */
+export const PORT_SOCKET_RADIUS = 5;
+export const WIRE_SOCKET_GAP_PX = 2;
+export const ARROW_STROKE_WIDTH = 1.6;

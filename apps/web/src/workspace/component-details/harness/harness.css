@@ -1,0 +1,10 @@
+body { margin: 0; }
+.details-harness { height: 100vh; display: flex; flex-direction: column; background: var(--workshop-paper); color: var(--workshop-ink); }
+.details-harness > header { display: flex; padding: 18px 24px; align-items: center; justify-content: space-between; gap: 20px; flex: none; }
+.details-harness h1 { font-size: 21px; margin: 0; }
+.details-harness header p { color: var(--workshop-muted); margin: 5px 0 0; font-size: 12px; }
+.details-harness label { font-size: 12px; }
+.harness-components { display: flex; flex-wrap: wrap; padding: 0 24px 12px; gap: 5px; flex: none; }
+.harness-components button { font-size: 11px; width: auto; display: inline-block; margin: 0; padding: 5px 9px; min-width: 0; }
+.details-harness > .teaching-canvas { flex: 1; min-height: 0; margin: 0 18px 12px; }
+.details-harness > output { font-size: 11px; padding: 5px 24px; overflow-wrap: anywhere; }

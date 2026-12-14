@@ -1,0 +1,45 @@
+{
+  "captured_date": "2026-11-03",
+  "timezone": "America/New_York",
+  "repo": "C:/Users/23985/Documents/ChatGPT/从零开始的agent学习",
+  "master_head": "fccea5ce2fc102f86409c291e608a54e40ab48af",
+  "candidate": {
+    "worktree": "D:/CodexWorktrees/workshop-runtime-guidance-polish/task",
+    "branch": "codex/workshop-polish-task",
+    "commit": "e954c4619aa45dbc580c82001ff7eb8236e9b0c0",
+    "clean_at_read": true
+  },
+  "previous_execution": {
+    "state": "C:/Users/23985/Documents/ChatGPT/从零开始的agent学习/docs/execution/workshop-runtime-guidance-polish/state.json",
+    "phase": "ready_for_user_merge_decision"
+  },
+  "previous_release": {
+    "production_source_commit": "17d4b3a883d9150d20579d4691e57a9b1e66593a",
+    "zip": "D:/CodexWorktrees/workshop-runtime-guidance-polish/g01/release/AgentLearning-0.3.0-windows-x64-20261103T130734Z.zip",
+    "bytes": 408051302,
+    "sha256": "df8f1d6ae7dbc679ac7132cab053529c85f8a278975da8e1f58e040d6c0dd9a1",
+    "verification": "quoted from previous delivery records; not rehashed by planner"
+  },
+  "approved_decisions": {
+    "Q1": "A 自动提高当前草稿，提供撤销",
+    "Q2": "B 允许缩小到80%，仍保持完整编辑；上限沿用提问中的150%",
+    "Q3": "A 两类输入和输出单例，保留其他处理组件复用及L5内核必需多实例",
+    "Q4": "A 旧重复图保留，修复后再运行；旧运行可查看和评测",
+    "Q5": "A tools.define 也单例，tools.execute 保留多个"
+  },
+  "decision_evidence": "本会话用户 send_user_message_question_reply，questionItemId call_f03ef84f17ea430aa9720100da2406da(0,1)、call_f0e1936f6bfa44be80178d40bf38d965(0,1)、call_2b1c467e41fa4253b565eb624cba367a(0)。范围选择已确认，不等同于对尚未展示的完整 v1.0.0 计划批准。",
+  "planning_actions": {
+    "product_code_changed": false,
+    "product_started": false,
+    "product_tests_run": false,
+    "real_model_requests": 0,
+    "real_webpage_tool_requests": 0,
+    "personal_credentials_read": false,
+    "agents": "两位只读调查代理，均按用户偏好请求 gpt-6-astra/xhigh；调查已收束"
+  },
+  "agents_md": "候选树、主仓库及相关祖先读取时未发现；执行前重新检查。",
+  "unknowns": [
+    "未读取用户当前个人草稿，不能确定其实际使用哪个 ZIP 或哪条低 token 入口。",
+    "80% 放大字号的最终排版尚未浏览器/原生实测，需由 n02/g01 出示真实图与交互。"
+  ]
+}

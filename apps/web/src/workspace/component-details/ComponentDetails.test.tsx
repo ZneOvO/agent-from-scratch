@@ -1,0 +1,114 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { fixtureCanvas, fixtureEditor } from '../../../../../tests/fixtures/canvas';
+import { canvasBudgetLimits } from '../../../../../packages/levels/src';
+import { ComponentDetails } from './ComponentDetails';
+import type { ComponentDetailsProps } from './ComponentDetails';
+import { applyConfigurationCommit, configurationCommitIsSemantic, configurationDraft, configurationRequest } from './configuration';
+import type { ConfigurationCommitRequest } from './configuration';
+import { safeDetailValue, visibleBinding } from './run-detail-model';
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+});
+afterEach(cleanup);
+function props(nodeId = 'call'): ComponentDetailsProps {
+  return { documentKey: 'workspace:build-loop', nodeId, document: { graph: fixtureCanvas('build-loop'), editorState: structuredClone(fixtureEditor) }, shared: { limits: canvasBudgetLimits('build-loop'), target: { kind: 'teaching', round: 3, currentInput: 'current input', history: [] }, inputSourceLabel: '教学输入', toolDeclarationSource: 'shared' }, locked: false,
+    view: { status: 'no-run', message: '尚未运行。', run: null, activations: [], configuration: null, difference: 'unknown' }, onRequestCommit: vi.fn(() => ({ ok: true as const })), onClose: vi.fn() };
+}
+it('every supported component exposes configuration, real ports, shared scope and the latest tab', () => {
+  const base = props();
+  for (const node of base.document.graph.nodes) {
+    const view = render(<ComponentDetails {...base} nodeId={node.id} />);
+    expect(view.getByRole('dialog')).toBeTruthy(); expect(view.getByRole('tab', { name: '配置' }).getAttribute('aria-selected')).toBe('true');
+    expect(view.getByText('连线')).toBeTruthy(); expect(view.queryByText(/运行额度|组件身份与原始配置|完整原始 JSON/)).toBeNull();
+    fireEvent.click(view.getByRole('tab', { name: '本轮详情' })); expect(view.getByText('尚未运行。')).toBeTruthy(); view.unmount();
+  }
+});
+it('keeps invalid edits locally, commits all changes once, and cancellation makes no commit', async () => {
+  const p = props(), before = structuredClone(p.document); let committed: ConfigurationCommitRequest | null = null;
+  p.onRequestCommit = vi.fn((request: ConfigurationCommitRequest) => { committed = request; p.document = applyConfigurationCommit(p.documentKey, p.document, request, p.locked); return { ok: true as const }; });
+  const view = render(<ComponentDetails {...p} />);
+  fireEvent.change(view.getByLabelText('显示名称'), { target: { value: '我的模型' } }); fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '5000' } });
+  fireEvent.click(view.getByRole('button', { name: '保存修改' })); expect(p.onRequestCommit).not.toHaveBeenCalled(); expect((view.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('5000'); expect(p.document).toEqual(before);
+  fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '1024' } }); fireEvent.click(view.getByRole('button', { name: '保存修改' }));
+  await waitFor(() => expect(p.onRequestCommit).toHaveBeenCalledTimes(1)); expect(committed).not.toBeNull(); expect(p.document.graph.nodes.find(n => n.id === 'call')!.config.maxOutputTokens).toBe(1024); expect(p.document.editorState.displayNames.call).toBe('我的模型');
+  expect(p.document.graph.nodes.find(n => n.id === 'tool')).toEqual(before.graph.nodes.find(n => n.id === 'tool'));
+  fireEvent.change(view.getByLabelText('显示名称'), { target: { value: '未提交' } }); fireEvent.click(view.getByRole('button', { name: '关闭' })); expect(p.onRequestCommit).toHaveBeenCalledTimes(1);
+});
+it('preserves focused input and unsubmitted text through polling and toggling tabs, and restores trigger focus on close', () => {
+  const trigger = document.createElement('button'); document.body.append(trigger); trigger.focus(); const p = props('system'), view = render(<ComponentDetails {...p} />);
+  const textarea = view.getByRole('textbox', { name: '系统提示' }); textarea.focus(); fireEvent.change(textarea, { target: { value: 'draft keeps its exact text' } });
+  for (let i = 0; i < 6; i++) view.rerender(<ComponentDetails {...p} document={structuredClone(p.document)} view={{ ...p.view }} />);
+  expect(document.activeElement).toBe(textarea); expect((textarea as HTMLTextAreaElement).value).toBe('draft keeps its exact text');
+  fireEvent.click(view.getByRole('tab', { name: '本轮详情' })); fireEvent.click(view.getByRole('tab', { name: '配置' })); expect(view.getByRole('textbox', { name: '系统提示' })).toBe(textarea);
+  fireEvent(view.getByRole('dialog'), new Event('cancel', { cancelable: true })); expect(p.onClose).toHaveBeenCalledTimes(1); expect(p.onRequestCommit).not.toHaveBeenCalled(); view.unmount(); expect(document.activeElement).toBe(trigger); trigger.remove();
+});
+it('enforces the semantic lock and preserves drafts when the lock arrives during editing', () => {
+  const p = props('system'), view = render(<ComponentDetails {...p} />), textarea = view.getByRole('textbox', { name: '系统提示' });
+  fireEvent.change(textarea, { target: { value: 'pending text' } }); view.rerender(<ComponentDetails {...p} locked />);
+  expect(view.getByRole('button', { name: '保存修改' }).hasAttribute('disabled')).toBe(true); expect(textarea.closest('fieldset')?.disabled).toBe(true);
+  fireEvent.click(view.getByRole('button', { name: '保存修改' })); expect(p.onRequestCommit).not.toHaveBeenCalled();
+  view.rerender(<ComponentDetails {...p} locked={false} />); expect((textarea as HTMLTextAreaElement).value).toBe('pending text');
+});
+it('requests explicit shared edits and exposes no tool-name/arguments bypass fields', () => {
+  const p = props('tool'), shared = vi.fn(); const view = render(<ComponentDetails {...p} onRequestSharedSettings={shared} />);
+  expect(view.queryByLabelText('工具名称')).toBeNull(); expect(view.queryByLabelText('工具参数')).toBeNull(); fireEvent.click(view.getByRole('button', { name: '编辑工具定义' })); expect(shared).toHaveBeenCalledWith('tools'); expect(p.onClose).toHaveBeenCalled();
+});
+it('as a panel it holds no modal, closes on Escape, and keeps itself open for locating and shared settings', () => {
+  const trigger = document.createElement('button'); document.body.append(trigger); trigger.focus();
+  const p = props('tool'), shared = vi.fn(), locate = vi.fn(), showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
+  const view = render(<ComponentDetails {...p} presentation="panel" onRequestSharedSettings={shared} onLocateNode={locate} />);
+  expect(view.queryByRole('dialog')).toBeNull(); expect(showModal).not.toHaveBeenCalled();
+  const panel = view.getByRole('complementary'); expect(panel.getAttribute('data-panel')).toBe('inspector');
+  expect(document.activeElement).toBe(view.getByRole('tab', { name: '配置' }));
+  fireEvent.click(view.getByRole('button', { name: '编辑工具定义' })); expect(shared).toHaveBeenCalledWith('tools');
+  fireEvent.click(view.getByRole('button', { name: '在画布上找到它' })); expect(locate).toHaveBeenCalledWith('tool'); expect(p.onClose).not.toHaveBeenCalled();
+  fireEvent.keyDown(view.getByRole('tab', { name: '配置' }), { key: 'Escape' }); expect(p.onClose).toHaveBeenCalledTimes(1);
+  // Focus that already moved elsewhere is not pulled back; focus left nowhere returns to the opener.
+  view.unmount(); expect(document.activeElement).toBe(trigger); showModal.mockRestore(); trigger.remove();
+});
+it('as a panel it reports unapplied edits, asks before leaving them, and follows a tab request without losing them', () => {
+  const p = props('system'), dirty = vi.fn(), leave = { discard: vi.fn(), stay: vi.fn() };
+  const ui = (extra: Partial<ComponentDetailsProps> = {}) => <ComponentDetails {...p} presentation="panel" onDirtyChange={dirty} {...extra} />;
+  const view = render(ui()); expect(dirty).toHaveBeenLastCalledWith(false);
+  fireEvent.change(view.getByRole('textbox', { name: '系统提示' }), { target: { value: 'typed here' } });
+  expect(dirty).toHaveBeenLastCalledWith(true); expect(view.getByText('有修改还没保存')).toBeTruthy();
+  view.rerender(ui({ request: { tab: 'latest' } })); expect(view.getByRole('tab', { name: '本轮详情' }).getAttribute('aria-selected')).toBe('true');
+  view.rerender(ui({ request: { tab: 'configuration' }, leavePrompt: leave }));
+  expect((view.getByRole('textbox', { name: '系统提示' }) as HTMLTextAreaElement).value).toBe('typed here');
+  expect(view.queryByRole('button', { name: '保存修改' })).toBeNull();
+  fireEvent.click(view.getByRole('button', { name: '继续编辑' })); expect(leave.stay).toHaveBeenCalledTimes(1);
+  fireEvent.click(view.getByRole('button', { name: '放弃修改' })); expect(leave.discard).toHaveBeenCalledTimes(1);
+  view.unmount(); expect(dirty).toHaveBeenLastCalledWith(false);
+});
+it('as a panel it follows canvas changes to its node while nothing is typed, and never overwrites typed text', () => {
+  const p = props('system'), view = render(<ComponentDetails {...p} presentation="panel" />);
+  const changed = (text: string) => { const next = structuredClone(p.document); next.graph.nodes.find(n => n.id === 'system')!.config = { text }; return next; };
+  view.rerender(<ComponentDetails {...p} presentation="panel" document={changed('from undo')} />);
+  const textarea = view.getByRole('textbox', { name: '系统提示' }) as HTMLTextAreaElement; expect(textarea.value).toBe('from undo');
+  fireEvent.change(textarea, { target: { value: 'my draft' } });
+  view.rerender(<ComponentDetails {...p} presentation="panel" document={changed('later change')} />); expect(textarea.value).toBe('my draft');
+});
+it('the integration helper refuses stale document, node and lock before any atomic write', async () => {
+  const p = props(); let request: ConfigurationCommitRequest | undefined;
+  p.onRequestCommit = value => { request = value; return { ok: true }; }; const view = render(<ComponentDetails {...p} />); fireEvent.click(view.getByRole('button', { name: '保存修改' })); await waitFor(() => expect(request).toBeDefined());
+  expect(() => applyConfigurationCommit('other-workspace', p.document, request!, false)).toThrow('工作区'); expect(() => applyConfigurationCommit(p.documentKey, p.document, request!, true)).toThrow('只读');
+  const changed = structuredClone(p.document); changed.graph.nodes.find(n => n.id === 'call')!.config.maxOutputTokens = 128;
+  expect(() => applyConfigurationCommit(p.documentKey, changed, request!, false)).toThrow('组件已变化');
+});
+it('never exposes credential fields or endpoint userinfo in structured readers', () => {
+  expect(safeDetailValue({ api_key: 'private', authorization: 'Bearer private', receipt_tag: 'private', okay: { maxOutputTokens: 123, secret: 'private' } })).toEqual({ okay: { maxOutputTokens: 123 } });
+  expect(visibleBinding({ endpoint: 'https://user:private@localhost/model?api_key=private#private', model: 'test' })).toEqual({ endpoint: 'https://localhost/model', model: 'test' });
+});
+it('keeps display-name-only commits outside semantic identity, while config and entry edits are semantic', () => {
+  const p = props(), node = p.document.graph.nodes.find(n => n.id === p.nodeId)!, draft = configurationDraft(p.document, node);
+  const named = configurationRequest(p.documentKey, p.document, node, { ...draft, displayName: '名称变了' }, p.shared.limits);
+  if (typeof named === 'string') throw Error(named);
+  expect(configurationCommitIsSemantic(named)).toBe(false);
+  expect(applyConfigurationCommit(p.documentKey, p.document, named, false).graph).toEqual(p.document.graph);
+  expect(configurationCommitIsSemantic({ ...named, next: { ...named.next, config: { ...named.next.config, maxOutputTokens: 1024 } } })).toBe(true);
+  expect(configurationCommitIsSemantic({ ...named, next: { ...named.next, entryNodeId: 'call' } })).toBe(true);
+});

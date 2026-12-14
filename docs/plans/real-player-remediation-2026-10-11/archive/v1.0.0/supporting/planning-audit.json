@@ -1,0 +1,25 @@
+{
+  "valid": true,
+  "plan_version": "1.0.0",
+  "plan_digest": "13fcfa47836e47dc0a1ccacafc56dc6f7c2d113eb2086b4a08aa05e44a434443",
+  "issues": 19,
+  "priorities": {
+    "P1": 3,
+    "P2": 13,
+    "P3": 3
+  },
+  "owner_mapping_complete": true,
+  "nodes": 8,
+  "models": {
+    "gpt-6-astra/high": 8
+  },
+  "conditional_xhigh_nodes": [
+    "n01",
+    "n06"
+  ],
+  "markdown_local_links_checked": 16,
+  "source_report_preserved_byte_for_byte": true,
+  "status": "DRAFT",
+  "approval_recorded": false,
+  "scope": "Planning structure and traceability only; no product tests or real service requests performed."
+}

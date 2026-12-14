@@ -1,0 +1,125 @@
+{
+  "capturedAt": "2026-10-11",
+  "previousCandidate": "c22598fec5771fdf41ee196be7d5b85adc5d4a1a",
+  "templateRepairCommit": "5aeb7c4e302f5e491a49f076cd54fda22f285aaa",
+  "currentCandidate": "2f71d687fbcd9b7f67b1db5f1e4e92af8cc11ff2",
+  "nodeAcceptance": "n01–n07 accepted; n07 template repair stays in existing scope",
+  "formalCurriculumPassesUsed": 1,
+  "realLevelResults": {
+    "L1": "passed",
+    "L2": "passed",
+    "L3": "passed",
+    "L4": "passed",
+    "L5": "five A/B rounds completed, formal delivery not_passed"
+  },
+  "frozenLedger": {
+    "rows": 134,
+    "bytes": 84682,
+    "sha256": "02ac9b18faa014e5f3835d14d6f7b3b5d8f4602a90affa405143ac5c8a5e9537",
+    "tail": "8c591b64361a3c0311651a3171388a2ac1a7d1e9c5a8735f5bda786e9b07b1b8",
+    "totals": {
+      "model": 26,
+      "tool": 8
+    },
+    "unresolved": [],
+    "additionalSessionRepairChains": 1,
+    "dispatchFrozen": true,
+    "submissionId": "59cc6197-fe77-4229-8468-e5be860d4cd6",
+    "evaluationStatus": "completed",
+    "conclusion": "not_passed",
+    "deletionReopenExecuted": false
+  },
+  "ledgerCountUnit": "distinct runChainId per Agent Session chain; exercise + queued self-test are two Runs in same chain",
+  "historicalRepairChain": "B round2 local GET429 cancellation followed by one explicit repair chain, retained in count",
+  "newRepairEnvelope": {
+    "sameProfileRequired": true,
+    "allowedSessionSides": [
+      "A/arithmetic",
+      "B/conditionals"
+    ],
+    "newChainsPerSide": 1,
+    "newChainsTotal": 2,
+    "runsPerChain": [
+      "initial exercise",
+      "queued self-test"
+    ],
+    "newRunsTotal": 4,
+    "expectedModelRequests": 4,
+    "expectedIsNotGuarantee": true,
+    "maxModelRequestsPerRun": 6,
+    "maxToolRequestsPerRun": 4,
+    "maxNewModelRequests": 24,
+    "maxNewToolRequests": 16,
+    "maxTaskTotalsAfterEnvelope": {
+      "model": 50,
+      "tool": 24
+    },
+    "taskHardLimitsUnchanged": {
+      "model": 72,
+      "tool": 36
+    },
+    "remainingGlobalBudgetIsNotAdditionalRetryPermission": true,
+    "maxConcurrentAgentSessions": 1,
+    "automaticProviderRetries": false,
+    "stopAfterSuccess": true,
+    "onFailure": "No extra chain/run/provider retry; preserve evidence and report. If cumulative repair chains=3 still fail, stop.",
+    "allowedPostRepair": "One explicit formal re-delivery, then deletion/reopen verification with zero model/tool calls",
+    "prohibited": [
+      "rerun L1–L4",
+      "second full curriculum pass",
+      "auto-convert real artifacts",
+      "relax schema/scoring",
+      "reset failed/cancelled/unknown counts or used chains",
+      "clear profile/rewrite old sources",
+      "arbitrary retry"
+    ]
+  },
+  "escalationConsumption": {
+    "source": "C:/Users/23985/Documents/ChatGPT/.agent-learning-worktrees/real-player-task/docs/execution/real-player-remediation-2026-10-11/state.json",
+    "n01": {
+      "escalation_used": false
+    },
+    "n06": {
+      "escalation_used": false
+    },
+    "note": "Original one-time conditional targets retained, never renewed. All requested Astra/high; effective model not echoed, unknown."
+  },
+  "evidence": [
+    {
+      "source": "C:/Users/23985/Documents/ChatGPT/.agent-learning-worktrees/real-player-g01/docs/work-products/real-player-remediation-2026-10-11/g01/real/formal-delivery-not-passed-report.json",
+      "frozenCopy": "supporting/evidence/formal-delivery-not-passed-report.json",
+      "sha256": "d84a0911c6c483c016abe2288e94e6b1d2288d7db01eb3b0e73e87ac08aac58a"
+    },
+    {
+      "source": "C:/Users/23985/Documents/ChatGPT/.agent-learning-worktrees/real-player-g01/docs/work-products/real-player-remediation-2026-10-11/g01/real/formal-delivery-message-comparison.json",
+      "frozenCopy": "supporting/evidence/formal-delivery-message-comparison.json",
+      "sha256": "d57e5783858c9c738db276c24ddfdb6eb1d41343c9b499740ca39a400289d052"
+    },
+    {
+      "source": "C:/Users/23985/Documents/ChatGPT/.agent-learning-worktrees/real-player-g01/docs/work-products/real-player-remediation-2026-10-11/g01/real/formal-delivery-frozen-ledger.json",
+      "frozenCopy": "supporting/evidence/formal-delivery-frozen-ledger.json",
+      "sha256": "796328dffb9eb282ea4015853cc4306435b044860c93796a44a74a88856032b0"
+    },
+    {
+      "source": "C:/Users/23985/Documents/ChatGPT/.agent-learning-worktrees/real-player-task/docs/work-products/real-player-remediation-2026-10-11/n07/repair-01/offline-verification.json",
+      "frozenCopy": "supporting/evidence/n07-offline-verification.json",
+      "sha256": "d2afabe8efd44adb713e6cd1984d8fcfc955f6b61f64d3d303772b4463c9e5ad"
+    }
+  ],
+  "reusedFullCheck": {
+    "path": "C:/Users/23985/Documents/ChatGPT/.agent-learning-worktrees/real-player-g01/docs/work-products/real-player-remediation-2026-10-11/g01/logs/pnpm-check-threads.log",
+    "testsPassed": 815,
+    "scope": "Reuse original check and real L1–L4 / L5 mechanism evidence; run only affected checks/build/zero-call preflight for template change"
+  },
+  "n07RepairOffline": {
+    "readme": "C:/Users/23985/Documents/ChatGPT/.agent-learning-worktrees/real-player-task/docs/work-products/real-player-remediation-2026-10-11/n07/repair-01/README.md",
+    "testsPassed": 31,
+    "shapeConversion": "16 options mapped in test-only memory copies, original key/text retained; four schema/deterministic checks and two exercise-final pair checks pass",
+    "convertedArtifactsWritten": 0,
+    "realProfileWrites": 0,
+    "doesNotProveRealRepairSuccess": true
+  },
+  "approvalPending": false,
+  "approvalRecordedAtUtc": "2026-10-11T11:52:22.920060+00:00",
+  "approvalQuote": "确认 v1.2，继续完成（推荐）"
+}

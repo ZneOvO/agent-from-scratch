@@ -1,0 +1,44 @@
+import { z } from 'zod';
+import { CANVAS_VERSION, FlowSpecSchema, IdSchema, InputConsumptionSchema, JsonObjectSchema, JsonValueSchema, MessageSchema, ModelResponseSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SessionHistorySchema, SessionInputSchema, ToolResultSchema, SESSION_CONTROL_VERSION } from '@agent-learning/contracts';
+import type { CapabilityContext, CapabilityExecutor, CapabilityRegistration, JsonObject, JsonValue, PortDefinition, Validator } from '@agent-learning/contracts';
+import { javascriptLiteral } from './schema';
+import { presentation, publicSchema } from './metadata';
+
+const Empty = z.strictObject({});
+export const SessionControlConfig = z.strictObject({ flow: FlowSpecSchema, resultNodeId: IdSchema }).superRefine((config, ctx) => {
+  const supported = ['messages.build', 'llm.call', 'tools.requests', 'tools.execute', 'messages.appendToolResults', 'state.write', 'branch', 'finish', 'session.load', 'session.save', 'session.takeSupplements', 'session.nextTask'];
+  const canvasSupported = ['input.current', 'input.history', 'system.prompt', 'tools.define', 'history.read', 'branch.tools'];
+  if (config.flow.nodes.some(node => !supported.includes(node.kind) && !(canvasSupported.includes(node.kind) && node.version === CANVAS_VERSION)) || config.flow.nodes.find(node => node.id === config.resultNodeId)?.kind !== 'finish') ctx.addIssue({ code: 'custom', message: 'SESSION_CONTROL_FLOW: supported primitives and actual finish required' });
+  if (['session.load', 'session.save', 'session.takeSupplements', 'session.nextTask'].some(kind => !config.flow.nodes.some(node => node.kind === kind && node.version === SESSION_CONTROL_VERSION))) ctx.addIssue({ code: 'custom', message: 'SESSION_CONTROL_COMPONENT: reward must include every session primitive' });
+});
+function session(context: CapabilityContext) {
+  if (!context.session) throw Object.assign(new Error('Controlled session handle required'), { diagnostic: { code: 'SESSION_PORT_REQUIRED', source: 'configuration', severity: 'error', message: 'Session capability requires the platform run-scoped port.', path: [], retryable: false } });
+  return context.session;
+}
+function step(outputs: unknown, exit = 'next') { return { outputs: JsonObjectSchema.parse(outputs), exit, stateChanges: [] }; }
+type Port = [string, PortDefinition['dataType'], boolean, z.ZodType];
+function registration(id: string, title: string, inputs: Port[], outputs: Port[], execute: CapabilityExecutor, exits = ['next']): CapabilityRegistration {
+  const validator = (schema: z.ZodType): Validator<JsonValue> => ({ safeParse(value) { const result = schema.safeParse(value); return result.success ? JsonValueSchema.safeParse(value) : result; } });
+  const ports = (entries: Port[]) => entries.map(([name, dataType, required, schema]) => ({ name, dataType, required, schema: publicSchema(schema) }));
+  const configSchema = publicSchema(Empty);
+  return {
+    definition: { id, version: SESSION_CONTROL_VERSION, kind: 'primitive', title, description: title, configSchema, inputs: ports(inputs), outputs: ports(outputs), exits, requiredModelCapabilities: [], presentation: presentation(configSchema) },
+    configValidator: Empty as Validator<JsonObject>, inputValidators: Object.fromEntries(inputs.map(([name, , , schema]) => [name, validator(schema)])), outputValidators: Object.fromEntries(outputs.map(([name, , , schema]) => [name, validator(schema)])), execute,
+    projectNode(node, context) {
+      const values = Object.entries(context.inputExpressions).map(([key, expression]) => `${JSON.stringify(key)}: ${expression}`).join(', ');
+      return { code: `return await helpers.step(${JSON.stringify(node.kind)}, ${JSON.stringify(node.version)}, ${javascriptLiteral(node.config)}, { ${values} }, context);`, outputExpressions: Object.fromEntries(outputs.map(([name]) => [name, `outputs.${name}`])) };
+    }
+  };
+}
+export function sessionRegistrations(): CapabilityRegistration[] {
+  const load = registration('session.load', '载入所选会话完整历史', [], [['history', 'messages', true, z.array(MessageSchema)], ['head', 'json', true, SessionHistorySchema]], async (_config, _inputs, context) => { const head = await session(context).load(); return step({ history: head.messages, head }); });
+  const save = registration('session.save', '持久保存完整问答或完整工具组', [['response', 'modelResponse', true, ModelResponseSchema], ['results', 'toolResults', false, z.array(ToolResultSchema)]], [['acknowledgement', 'json', true, SaveAcknowledgementSchema], ['revision', 'number', true, z.number().int().positive()]], async (_config, inputs, context) => { const acknowledgement = await session(context).save(ModelResponseSchema.parse(inputs.response), inputs.results === undefined ? undefined : z.array(ToolResultSchema).parse(inputs.results)); return step({ acknowledgement, revision: acknowledgement.revision }); });
+  const take = registration('session.takeSupplements', '在完整响应及工具批次后消费补充', [['messages', 'messages', true, z.array(MessageSchema)], ['response', 'modelResponse', true, ModelResponseSchema]], [['messages', 'messages', true, z.array(MessageSchema)], ['inputs', 'json', true, z.array(SessionInputSchema)], ['consumption', 'json', true, InputConsumptionSchema]], async (_config, inputs, context) => { const output = await session(context).takeSupplements(z.array(MessageSchema).parse(inputs.messages), ModelResponseSchema.parse(inputs.response)); return step(output, output.inputs.length ? 'supplements' : 'empty'); }, ['supplements', 'empty']);
+  const next = registration('session.nextTask', '正常完成且保存确认后产生接续意图', [['response', 'modelResponse', true, ModelResponseSchema]], [['intent', 'json', true, NextTaskIntentSchema.nullable()]], async (_config, inputs, context) => { const intent = await session(context).nextTask(ModelResponseSchema.parse(inputs.response)); return step({ intent }, intent ? 'task' : 'empty'); }, ['task', 'empty']);
+  const control = registration('session.control', '实际通过的会话与运行控制（可展开）', [], [['result', 'json', true, JsonValueSchema]], () => step({ result: null }, 'done'), ['done']);
+  control.definition.kind = 'composite'; control.definition.configSchema = publicSchema(SessionControlConfig); control.definition.presentation = presentation(control.definition.configSchema);
+  control.configValidator = { safeParse(value) { const result = SessionControlConfig.safeParse(value); return result.success ? JsonObjectSchema.safeParse(value) : result; } };
+  delete control.execute;
+  control.expand = raw => { const config = SessionControlConfig.parse(raw); return { flow: structuredClone(config.flow), inputTargets: {}, outputSources: { result: { nodeId: config.resultNodeId, port: 'result' } }, exitSources: { done: [{ nodeId: config.resultNodeId, exit: 'done' }] } }; };
+  return [load, save, take, next, control];
+}

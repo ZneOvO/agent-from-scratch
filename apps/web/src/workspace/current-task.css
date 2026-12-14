@@ -1,0 +1,53 @@
+@import '../workshop-tokens.css';
+.current-task-card { min-width:0; min-height:0; display:flex; flex-direction:column; overflow:hidden; background:var(--bg-surface); border:1px solid var(--line); border-radius:var(--radius-xl); color:var(--ink); }
+.current-task-card>header { flex:none; padding:12px 16px 10px; border-bottom:1px solid var(--line-soft); }
+.current-task-card>header small { color:var(--accent); font-size:11px; font-weight:600; }
+.current-task-card h2 { font-size:15px; font-weight:600; line-height:1.5; letter-spacing:0; margin:2px 0 0; overflow-wrap:anywhere; }
+.current-task-scroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:14px 16px; font-size:13px; line-height:1.65; }
+.current-task-scroll section { margin:0 0 16px; padding:0; border:0; background:transparent; }
+.current-task-scroll h3 { font-size:12px; font-weight:600; margin:0 0 7px; color:var(--ink-muted); }
+.current-task-scroll p { margin:0 0 10px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.current-task-scroll pre { max-height:none; margin:6px 0; overflow:visible; white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; }
+.current-task-scroll ol { padding-left:21px; margin:0; }
+.current-task-scroll li { padding:0 0 8px 2px; overflow-wrap:anywhere; }
+.current-task-input>pre,.current-task-input article { border:1px solid var(--workshop-line); border-radius:7px; background:var(--workshop-board); padding:9px; }
+.current-task-scroll button { font-size:12px; margin:3px 4px 3px 0; }
+.current-task-scroll small { font-size:11px; overflow-wrap:anywhere; }
+/* Shared settings (task input, tool declaration, run budget), in the shared dialog frame. */
+.task-settings-dialog { width:min(620px,calc(100vw - 40px)); max-height:calc(100vh - 48px); }
+.task-settings-dialog [data-settings] { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:16px 20px 20px; border:0; font-size:13px; }
+.task-settings-dialog [data-settings] p { margin:0 0 10px; color:var(--ink-muted); }
+.task-settings-dialog [data-settings] label { color:var(--ink); font-weight:600; }
+.task-settings-dialog [data-settings] label :is(textarea,select,input:not([type=checkbox])) { font-weight:400; }
+.task-settings-dialog [data-settings] label:has(input[type=checkbox]) { align-items:center; gap:8px; font-weight:400; }
+.task-settings-dialog [data-settings] textarea { padding:8px 10px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink); font:inherit; }
+.task-settings-dialog [data-settings] textarea[readonly] { background:var(--bg-subtle); }
+/* Each model component is a row that opens its own details. */
+.task-settings-dialog [data-settings=limits] > button { display:block; width:100%; margin:0 0 6px; padding:8px 12px; text-align:left; }
+.task-settings-dialog [data-testid=output-token-errors] { margin:0 0 12px; padding:10px 12px; border:1px solid var(--danger-line); border-radius:var(--radius-lg); background:var(--danger-soft); }
+.task-settings-dialog [data-testid=output-token-errors] p { color:var(--danger-ink); }
+.task-settings-dialog [data-testid=output-token-errors] button { display:block; width:100%; margin-top:6px; text-align:left; }
+
+/* Run settings (RunSettings.tsx): connections first, then the limits one run shares. */
+.run-settings section + section { margin-top:18px; }
+.run-settings h3 { margin:0 0 8px; font-size:14px; font-weight:600; }
+.run-settings-models { list-style:none; margin:0 0 6px; padding:0; display:grid; gap:6px; }
+.run-settings-models li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 6px 6px 10px; border:1px solid var(--line); border-radius:var(--radius-md); }
+.run-settings-models button { background:transparent; border:0; padding:4px 6px; font-weight:600; color:var(--accent-ink); }
+.run-settings-models [data-ready] { font-size:12px; padding:2px 8px; border-radius:999px; background:var(--warning-soft); color:var(--warning-ink); }
+.run-settings-models [data-ready=true] { background:var(--success-soft); color:var(--success-ink); }
+.task-settings-dialog [data-settings] .run-settings-note { font-size:12px; }
+.task-settings-dialog [data-settings] .settings-inline-action { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.task-settings-dialog [data-settings] .settings-inline-action button { padding:6px 12px; border:0; border-radius:var(--radius-md); background:var(--accent); color:var(--ink-on-accent); font-weight:600; }
+.task-settings-dialog [data-settings] .settings-inline-action button:disabled { background:var(--bg-hover); color:var(--ink-muted); }
+.run-settings-limits { display:grid; grid-template-columns:max-content 1fr; gap:8px 16px; align-items:center; margin:0; }
+.run-settings-limits dt { display:flex; align-items:center; color:var(--ink); font-weight:600; }
+.run-settings-limits dd { margin:0; color:var(--ink-2); }
+.run-settings-advanced { margin-top:12px; }
+.run-settings-advanced summary { cursor:pointer; color:var(--ink-muted); }
+.run-settings-advanced .run-settings-limits { margin-top:8px; }
+/* Level-five task card: one next step, then A/B progress as small pills. */
+.current-task-next { padding:8px 10px; border-radius:var(--radius-md); background:var(--accent-soft); color:var(--accent-ink); }
+.current-task-scroll .session-progress { list-style:none; padding:0; margin:10px 0 0; }
+.current-task-scroll .session-progress li { padding:3px 10px; border-radius:999px; background:var(--bg-inset); font-size:12px; }
+.current-task-scroll .session-progress li[data-done=true] { background:var(--success-soft); color:var(--success-ink); }

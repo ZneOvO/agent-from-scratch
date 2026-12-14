@@ -1,0 +1,2 @@
+import { defineConfig } from '@playwright/test';
+export default defineConfig({testDir:'../level05/e2e',testMatch:'course.spec.ts',workers:1,fullyParallel:false,timeout:900_000,expect:{timeout:20_000},use:{baseURL:'http://127.0.0.1:3196',browserName:'chromium',headless:true,actionTimeout:20_000,viewport:{width:1440,height:900},trace:'retain-on-failure',screenshot:'only-on-failure'},reporter:[['list']],outputDir:process.env.LEVEL05_EVIDENCE_DIR+'/playwright'});

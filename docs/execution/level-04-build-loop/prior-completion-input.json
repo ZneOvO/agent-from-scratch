@@ -1,0 +1,9 @@
+{
+  "source": "docs/work-products/v0.1-local-first-three/R01/corrected-real-path.json",
+  "jsonPath": "finalState.completionSnapshots[levelId=call-tools]",
+  "snapshotId": "completion-cac577da-90ef-4e82-a690-0181b6fe637d",
+  "evaluationId": "cac577da-90ef-4e82-a690-0181b6fe637d",
+  "sourceStatus": "passed",
+  "sourceOrigin": "http://127.0.0.1:58493",
+  "note": "Historical actual completed snapshot is available as an input; it does not prove the new candidate or current provider compatibility. Do not repeat paid first-three-level runs."
+}

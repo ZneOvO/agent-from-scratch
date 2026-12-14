@@ -1,0 +1,44 @@
+{
+  "valid": true,
+  "validationCommand": [
+    "C:/Users/23985/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe",
+    "C:/Users/23985/.codex/skills/long-task-manager/scripts/longtask.py",
+    "validate",
+    "C:\\Users\\23985\\Documents\\Codex\\2026-10-11\\new-chat\\work\\plan-revision-v1.2\\plan-manifest.json"
+  ],
+  "approvedFlagUsed": false,
+  "exitCode": 0,
+  "draftDigest": "ea09ce0df3d8157caa8ef6967165976e94abcbb76cef62515cd97c46b1fe78c3",
+  "originalAndArchivedApprovedDigest": "d450b99a1d683871c75feb158bdada97fad29713ff3c15f686390b1c46384499",
+  "originalPlanUnchanged": true,
+  "executionPolicyOnlyDifference": {
+    "path": "real_validation.max_additional_session_repair_chains",
+    "before": 2,
+    "after": 3
+  },
+  "nodesAndDAGExactMatch": true,
+  "modelConfigurationExactMatch": true,
+  "unmodifiedCards": [
+    "n01",
+    "n02",
+    "n03",
+    "n04",
+    "n05",
+    "n06"
+  ],
+  "modifiedOriginalFiles": [
+    "implementation-plan.md",
+    "plan-manifest.json",
+    "nodes/g01.md",
+    "nodes/n07.md",
+    "supporting/alignment-review.md",
+    "supporting/validation.json"
+  ],
+  "requestedScopeOnly": true,
+  "fullCheck815EvidenceFound": true,
+  "productWrites": 0,
+  "gitCommits": 0,
+  "realCalls": 0,
+  "credentialReads": 0,
+  "managerStateWrites": 0
+}

@@ -1,0 +1,2 @@
+import { defineConfig } from '@playwright/test';
+export default defineConfig({ testDir: '.', testMatch: '*.spec.ts', workers: 1, fullyParallel: false, timeout: 600_000, expect: { timeout: 20_000 }, use: { actionTimeout: 20000, browserName: 'chromium', headless: true, baseURL: process.env.CANVAS_UI_ORIGIN ?? 'http://127.0.0.1:5294', viewport: { width: 1440, height: 900 }, trace: 'retain-on-failure' }, reporter: [['list']], outputDir: process.env.N04_EVIDENCE + '/playwright' });

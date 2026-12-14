@@ -1,0 +1,11 @@
+# One-shot alternate-provider connectivity probe
+
+This is not a course Run and cannot satisfy the original DeepSeek fingerprint. Default invocation is disabled before source/ledger/network access. Only Manager may create the separate authorization metadata, add providerProbeAuthorization, or release a reviewed stale lock.
+
+Metadata path: canonical level05-real-ledger.jsonl.provider-probe.authorization.json. Required fields: approvedBy=user, approved=true, candidate=current clean tracked HEAD, sourcePath=the user's explicitly designated file, probeId=unique, endpoint=https://api.commandcode.ai/provider/v1, model=deepseek/deepseek-v4.1-flash, maximumPosts=1, maxOutputTokens=128, expectedPermits=10, ledgerSha256=whole canonical ledger after Manager authorization event. The event data must match probeId/endpoint/model/maximumPosts.
+
+Once enabled, public /models is fetched once without auth through default production transport. The exact model must be listed before POST. A canonical kind=permit / phase=provider-probe and probeConsumption are fsynced before the only POST; old ten permits remain and total cannot exceed72. No fake begin/run/reconciliation. A failed attempt is never retried automatically; lock and permit remain. Result records HTTP status/sent/safe provider code and type, model IDs, finishReason/usage and at most500 response characters, with exact secret redaction. No raw error body or headers are stored. Existing evidence is not overwritten.
+
+Manager-approved execution command: pnpm exec tsx tests/fixtures/level05/provider-probe.ts --enable-probe. Initial output directory: docs/work-products/level-05-session-control/g01/provider-probe. Prior interrupted diagnostics remain separate and are not resumed.
+
+Source-format clarification: the initial local parser stopped before lock/network/permit because the designated file retained an old candidate before the new URL. Manager selected sourceFormat=url-following-key under the existing user instruction: only the unique exact CommandCode URL and its immediately following final nonempty line supply the credential. Earlier lines are ignored, never sent or tried; no fallback. The same probeId/one-POST allowance remains unused.

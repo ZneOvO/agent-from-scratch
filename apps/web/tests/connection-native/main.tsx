@@ -1,0 +1,17 @@
+import { createRoot } from 'react-dom/client';
+import { HttpApiClient } from '../../src/api/client';
+import { CanvasCredentialPanel } from '../../src/components/CanvasCredentialPanel';
+import { CanvasConnectionRegistry, canvasConnectionApi, officialConnection } from '../../src/credentials/connection-controller';
+import { createDesktopBridge } from '../../src/desktop/bridge';
+import '../../src/style.css';
+const bridge = createDesktopBridge();
+if (!bridge) throw new Error('Native bridge required');
+const api = new HttpApiClient();
+const session = await api.createSession({ protocolVersion: '1.0.0' });
+const registry = new CanvasConnectionRegistry(api, canvasConnectionApi(), bridge);
+const workspace = await canvasConnectionApi().workspace();
+await registry.activate({ workspaceId: workspace.workspaceId, sessionId: session.sessionId, documentKey: 'isolated-native-panel-harness' });
+const controller = registry.get('model', officialConnection(), { savedConnectionId: null, autoRestore: false });
+bridge.registerFlush(async () => undefined);
+createRoot(document.getElementById('root')!).render(<CanvasCredentialPanel controller={controller} registry={registry} commit={async () => ({ ok: true, controller, isCurrent: () => true })} prepareImport={async () => controller} releaseImport={async handle => { await handle.cancelImport(); }} />);
+await controller.initialize(session.sessionId);

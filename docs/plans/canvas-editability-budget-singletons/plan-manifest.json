@@ -1,0 +1,129 @@
+{
+  "schema_version": 2,
+  "task": "canvas-editability-budget-singletons",
+  "plan_version": "1.0.0",
+  "status": "APPROVED",
+  "approval": {
+    "plan_version": "1.0.0",
+    "evidence": "2026-11-03，本会话展示 v1.0.0 完整范围、四节点 DAG、Astra xhigh 配置、验收及交付后，用户明确回复：批准 v1.0.0，给我提示词交给新会话用 long-task-manager 执行。批准覆盖本版本完整计划包；本次仅记录批准与交接，不改变施工语义或启动执行。"
+  },
+  "repo": "C:/Users/23985/Documents/ChatGPT/从零开始的agent学习",
+  "target_branch": "master",
+  "artifacts": [
+    "implementation-plan.md",
+    "investigation.md",
+    "supporting/baseline.json",
+    "supporting/behavior-contract.md",
+    "supporting/verification.md"
+  ],
+  "execution_defaults": {
+    "model": "gpt-6-astra",
+    "reasoning_effort": "xhigh"
+  },
+  "execution_policy": {
+    "isolation": "task_and_node_worktrees",
+    "baseline_commit": "e954c4619aa45dbc580c82001ff7eb8236e9b0c0",
+    "baseline_capture": "supporting/baseline.json",
+    "baseline_policy": "从上一轮最新已验收候选创建新任务树；完整带入本计划包，不从旧 master 重做，不改旧任务批准或执行状态。",
+    "branch_prefix": "codex/canvas-editability",
+    "preferred_worktree_root": "D:/CodexWorktrees/canvas-editability-budget-singletons",
+    "preferred_task_data_root": "D:/CodexTaskData/canvas-editability-budget-singletons",
+    "max_parallel_owners": 2,
+    "max_preauthorized_escalations_per_node": 0,
+    "model_policy": "用户明确指定所有 Owner、恢复、接替和进一步委派为 gpt-6-astra / xhigh；不自动升降档。工具无法提供该配置时报告，不静默替换。",
+    "integration_order": [
+      "n01",
+      "n02",
+      "n03",
+      "g01"
+    ],
+    "scheduling_reason": "n01 的预算迁移/撤销会改共享画布文档事务；n02 的视角规范化会改同一状态与撤销入口；n03 的单例规则及历史评测再集成这些入口。三个实现节点顺序合入，避免假并行造成语义覆盖。max_parallel_owners 是上限，不要求占满。",
+    "handoff_template": "docs/handoffs/canvas-editability-budget-singletons/{node_id}/handoff.md",
+    "work_product_template": "docs/work-products/canvas-editability-budget-singletons/{node_id}/",
+    "delivery": "verified_local_candidate_and_offline_portable_windows_zip_no_automatic_master_merge_push_or_publish",
+    "verification": {
+      "node": "24.19.0",
+      "pnpm": "11.19.0",
+      "formal_surface": "Windows x64 WinForms WebView2 with shipped runtime",
+      "primary_client_sizes": [
+        {
+          "width": 1440,
+          "height": 900
+        },
+        {
+          "width": 1366,
+          "height": 768
+        }
+      ],
+      "minimum_client_size_baseline": {
+        "width": 1008,
+        "height": 661
+      },
+      "edit_zoom": {
+        "min": 0.8,
+        "max": 1.5,
+        "probes": [
+          0.8,
+          1,
+          1.25,
+          1.5
+        ]
+      },
+      "node_checks": "affected_checks_only",
+      "full_check_owner": "g01",
+      "real_model_requests_max": 0,
+      "real_webpage_tool_requests_max": 0,
+      "profile": "只用隔离 fixture/profile，不读取个人凭据、业务库或实际会话。旧签名测试向量从冻结基线生成或复用可追溯的既有向量。",
+      "native_capture": "记录实际 OS 缩放、窗口 DPI、DPR、逻辑/物理尺寸及采集方式；CapturePreview 不证明未观察的 OS 字体合成。不得把模拟 DPR 标作已测系统缩放。",
+      "baseline_limitations": "保留上轮间歇性 native-ready 超时、L5 无精确连线路径证据及性能/DPI证明边界；不顺带扩展成启动器或执行内核重写。"
+    }
+  },
+  "nodes": [
+    {
+      "id": "n01",
+      "card": "nodes/n01.md",
+      "depends_on": [],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "xhigh",
+        "reason": "用户指定；五关现有草稿自动预算升级、可持久撤销、运行/保存锁及前端实例入口，需保持已签名历史不变。"
+      }
+    },
+    {
+      "id": "n02",
+      "card": "nodes/n02.md",
+      "depends_on": [
+        "n01"
+      ],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "xhigh",
+        "reason": "用户指定；80%–150% 所有缩放入口完整可编辑与五关组件字号、命中/坐标/旧视角兼容，包含前端设计和验证。"
+      }
+    },
+    {
+      "id": "n03",
+      "card": "nodes/n03.md",
+      "depends_on": [
+        "n02"
+      ],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "xhigh",
+        "reason": "用户指定；四类单例从前端命令贯穿新运行校验，同时保持旧图可修复、历史结果可评测，集成预算和编辑行为。"
+      }
+    },
+    {
+      "id": "g01",
+      "card": "nodes/g01.md",
+      "depends_on": [
+        "n03"
+      ],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "xhigh",
+        "reason": "用户指定；唯一最终 Windows 原生体验、跨模块历史兼容、完整工程检查和离线交付包门禁。"
+      }
+    }
+  ]
+}

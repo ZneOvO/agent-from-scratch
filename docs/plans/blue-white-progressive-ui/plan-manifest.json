@@ -1,0 +1,99 @@
+{
+  "schema_version": 2,
+  "task": "blue-white-progressive-ui",
+  "plan_version": "0.5.0",
+  "status": "APPROVED",
+  "approval": {
+    "plan_version": "0.5.0",
+    "evidence": "基于用户已确认采用的 v0.4.0，用户本轮明确要求“把所有前端节点都交由astra medium完成，并提供一些实例图或者代码（就你之前给我展示的那版样式）”。本修订直接落实该指令：四个前端实现/验收节点统一 gpt-6-astra medium，取消旧 Sol 条件升档，附原版样式代码与截图作为实施参照；保留已批准产品范围、验证与本地合入授权。"
+  },
+  "repo": "C:/Users/23985/Documents/ChatGPT/从零开始的agent学习",
+  "target_branch": "master",
+  "artifacts": [
+    "implementation-plan.md",
+    "supporting/design-reference.md",
+    "supporting/reference/agent-module-ui.fragment.html",
+    "supporting/reference/agent-module-ui.html",
+    "supporting/reference/01-graph-desktop.png",
+    "supporting/reference/02-config-docked.png",
+    "supporting/reference/03-input-docked-hover.png",
+    "supporting/reference/04-input-fullscreen.png",
+    "supporting/reference/05-running-demo.png",
+    "supporting/reference/06-completion-demo.png",
+    "supporting/reference/07-messages-docked.png",
+    "supporting/reference/08-messages-narrow.png",
+    "supporting/reference/capture-reference.cjs",
+    "supporting/reference/reference-verification.json",
+    "supporting/reference/THIRD-PARTY-LICENSES.txt"
+  ],
+  "execution_defaults": {
+    "model": "gpt-6-astra",
+    "reasoning_effort": "medium"
+  },
+  "execution_policy": {
+    "isolation": "task_and_node_worktrees",
+    "max_parallel_owners": 1,
+    "branch_prefix": "codex/blue-white-progressive-ui",
+    "max_preauthorized_escalations_per_node": 0,
+    "delivery": "local_verified_ui_candidate_and_local_merge",
+    "handoff_template": "docs/handoffs/blue-white-progressive-ui/{node_id}/handoff.md",
+    "work_product_template": "docs/work-products/blue-white-progressive-ui/{node_id}/"
+  },
+  "baseline": {
+    "observed_on": "2026-09-23",
+    "commit": "ece31388aa4084eca910d258e103964bd815f3a7",
+    "target_branch_verified": true,
+    "tracked_changes": false,
+    "untracked_paths": [
+      "ChatGPT.lnk",
+      "docs/plans/blue-white-progressive-ui/"
+    ],
+    "bootstrap_required": false
+  },
+  "migration": {
+    "source_entry": "archive/v0.4.0/plan-manifest.json",
+    "source_approval_preserved": true,
+    "archive_hashes": "supporting/archive-v04-sha256.json",
+    "reason": "按用户本轮明确修订指令替换节点模型，并将此前原型代码、截图和视觉对照要求纳入执行输入；原产品边界和授权保留。"
+  },
+  "nodes": [
+    {
+      "id": "n01",
+      "card": "nodes/n01.md",
+      "depends_on": [],
+      "execution": {
+        "reason": "用户明确指定全部前端节点使用 Astra medium；以原版原型的布局、比例和交互状态复核现有外壳，实现并自验视觉一致性。"
+      }
+    },
+    {
+      "id": "n02",
+      "card": "nodes/n02.md",
+      "depends_on": [
+        "n01"
+      ],
+      "execution": {
+        "reason": "用户明确指定 Astra medium；将原型组件图与渐进 Tab 样式接入现有课程/凭据控制器，同时保持真实业务状态语义。"
+      }
+    },
+    {
+      "id": "n03",
+      "card": "nodes/n03.md",
+      "depends_on": [
+        "n02"
+      ],
+      "execution": {
+        "reason": "用户明确指定 Astra medium；按原型运行图标和通关反馈样式实现呈现，以实际事件和保存结果驱动。"
+      }
+    },
+    {
+      "id": "g01",
+      "card": "nodes/g01.md",
+      "depends_on": [
+        "n03"
+      ],
+      "execution": {
+        "reason": "此节点承担前端整体视觉与交互验收，也按用户要求使用 Astra medium；同时核验原型还原度和既定集成证据。"
+      }
+    }
+  ]
+}

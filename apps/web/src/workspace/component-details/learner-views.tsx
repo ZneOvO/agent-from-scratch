@@ -1,0 +1,145 @@
+import type { CanvasDocument } from '../../editor/sharedcanvas/state';
+import { componentTitle, portNames } from '../../editor/sharedcanvas/visual-model';
+import { StructuredValue } from './StructuredValue';
+import type { DetailActivation } from './run-detail-model';
+
+/** Plain views of what a learner needs from a component: words and names, never ids or raw JSON.
+ * The raw structures stay reachable through the developer-info switch. */
+type Loose = Record<string, unknown>;
+const object = (value: unknown): Loose => value && typeof value === 'object' && !Array.isArray(value) ? value as Loose : {};
+const text = (value: unknown) => typeof value === 'string' ? value : '';
+const roleNames: Record<string, string> = { system: '系统提示', user: '用户', assistant: '模型', tool: '工具结果' };
+export const portName = (port: string) => portNames[port] ?? port;
+
+/** “LLM Call”, or “LLM Call 2” when the canvas holds more than one of the kind, unless renamed. */
+export function nodeName(document: CanvasDocument, nodeId: string) {
+  const node = document.graph.nodes.find(n => n.id === nodeId);
+  if (!node) return '已删除的组件';
+  const named = document.editorState.displayNames[nodeId];
+  if (named) return named;
+  const same = document.graph.nodes.filter(n => n.kind === node.kind);
+  return same.length > 1 ? `${componentTitle(node.kind)} ${same.findIndex(n => n.id === nodeId) + 1}` : componentTitle(node.kind);
+}
+
+/** With `onRemove`, each wire gets a “断开” button: overlapping wires are hard to click on the canvas. */
+export function WireList({ document, nodeId, onRemove, disabled }: { document: CanvasDocument; nodeId: string; onRemove?: (edgeId: string) => void; disabled?: boolean }) {
+  const incoming = document.graph.edges.filter(e => e.to.nodeId === nodeId), outgoing = document.graph.edges.filter(e => e.from.nodeId === nodeId);
+  if (!incoming.length && !outgoing.length) return <p>还没有连线。</p>;
+  const cut = (id: string, label: string) => onRemove && <button type="button" className="detail-wire-remove" disabled={disabled} aria-label={`断开：${label}`} onClick={() => onRemove(id)}>断开</button>;
+  return <ul className="detail-wires">
+    {incoming.map(e => { const label = `左边“${portName(e.to.port)}”← ${nodeName(document, e.from.nodeId)}的“${portName(e.from.port)}”`; return <li key={e.id}><span>{label}</span>{cut(e.id, label)}</li>; })}
+    {outgoing.map(e => { const label = `右边“${portName(e.from.port)}”→ ${nodeName(document, e.to.nodeId)}的“${portName(e.to.port)}”`; return <li key={e.id}><span>{label}</span>{cut(e.id, label)}</li>; })}
+  </ul>;
+}
+
+export function MessageList({ messages, empty = '还没有消息。' }: { messages: unknown; empty?: string }) {
+  const list = Array.isArray(messages) ? messages.map(object) : [];
+  if (!list.length) return <p>{empty}</p>;
+  return <ol className="detail-messages">{list.map((message, index) => <MessageItem key={index} message={message} />)}</ol>;
+}
+function MessageItem({ message }: { message: Loose }) {
+  const role = text(message.role), calls = Array.isArray(message.tool_calls) ? message.tool_calls.map(object) : [];
+  return <li data-role={role}>
+    <span className="detail-role">{roleNames[role] ?? role}</span>
+    {text(message.content) ? <StructuredValue value={text(message.content)} /> : !calls.length && <p className="detail-muted">（没有文字）</p>}
+    {calls.map((call, index) => <p key={index} className="detail-tool-request">请求工具 {text(object(call.function).name)}：{argumentsText(object(call.function).arguments)}</p>)}
+  </li>;
+}
+function argumentsText(value: unknown) {
+  try { const parsed = object(JSON.parse(text(value))); return text(parsed.url) || JSON.stringify(parsed); } catch { return text(value); }
+}
+
+/** What went to the model and what came back, as a conversation. */
+export function Conversation({ call }: { call: DetailActivation['modelCalls'][number] }) {
+  const response = object(call.response), reply = object(response.message);
+  const cut = response.completion === 'incomplete' || response.finishReason === 'length';
+  return <section className="detail-conversation">
+    <h3>发给模型的消息</h3>
+    <MessageList messages={object(call.request).messages} />
+    <h3>模型的回复</h3>
+    <MessageList messages={[reply]} empty="这次没有收到回复。" />
+    {cut && <p className="detail-notice">回复没有写完，可能被截断了。可以把这个组件的“单次回复上限”调大一些。</p>}
+  </section>;
+}
+
+/** One tool request and its result. */
+export function ToolCallView({ call }: { call: DetailActivation['toolCalls'][number] }) {
+  const request = object(object(call.invocation).request), fn = object(request.function), result = object(call.result);
+  return <section className="detail-conversation">
+    <h3>工具请求：{text(fn.name)}</h3>
+    <p>{argumentsText(fn.arguments)}</p>
+    {call.identityError ? <p role="alert">这条结果和请求对不上，没有显示。</p>
+      : !call.result ? <p className="detail-muted">还没有结果。</p>
+      : result.status === 'error' ? <p role="alert">工具执行失败：{text(object(result.error).message) || '没有说明原因'}</p>
+      : <><h3>读到的内容</h3><StructuredValue value={result.value} label="内容" /></>}
+  </section>;
+}
+
+/** A tool declaration in words: name, purpose and the url parameter. */
+export function ToolSummary({ value }: { value: unknown }) {
+  const list = Array.isArray(value) ? value.map(object) : [];
+  if (!list.length) return <p>还没有工具定义。</p>;
+  return <>{list.map((entry, index) => {
+    const fn = object(entry.function), name = text(fn.name) || text(entry.name), parameters = object(fn.parameters ?? entry.parameters);
+    const url = object(object(parameters.properties).url), required = Array.isArray(parameters.required) && parameters.required.includes('url');
+    return <dl key={index} className="detail-tool-summary">
+      <dt>工具</dt><dd>{name}</dd>
+      {'description' in fn && <><dt>用途</dt><dd>{text(fn.description) || '（还没写）'}</dd></>}
+      <dt>参数</dt><dd>url：{url.type === 'number' ? '数字' : '字符串'}，{required ? '必填' : '可以不填'}{text(url.description) ? `。${text(url.description)}` : ''}</dd>
+    </dl>;
+  })}</>;
+}
+
+const removeHow = (name: string) => `选中这根线点“删除这根线”，或双击 ${name}，在“连线”里点“断开”。`;
+/** A line left over from the previous level that now conflicts, named so the learner knows which one to delete.
+ * Levels carry the canvas forward, so this is the common case behind the “only one of …” checks. */
+export function leftoverWireHint(document: CanvasDocument): string | undefined {
+  const { nodes, edges } = document.graph, into = (id: string, port: string) => edges.some(e => e.to.nodeId === id && e.to.port === port);
+  for (const node of nodes.filter(n => n.kind === 'llm.call')) if (into(node.id, 'messages') && into(node.id, 'text')) {
+    const name = nodeName(document, node.id);
+    return `${name} 左边还留着上一关的“文本”线。现在消息要经过消息组装再交给它，这根“文本”线要删掉：${removeHow(name)}`;
+  }
+  const keep = nodes.some(n => n.kind === 'messages.appendToolResults') ? 'messages' : nodes.some(n => n.kind === 'tools.execute') ? 'toolResults' : 'text';
+  for (const node of nodes.filter(n => n.kind === 'output')) {
+    const connected = ['text', 'toolResults', 'messages'].filter(port => into(node.id, port));
+    if (connected.length < 2 || !connected.includes(keep)) continue;
+    const name = nodeName(document, node.id), extra = connected.filter(port => port !== keep).map(port => `“${portName(port)}”`).join('、');
+    return `${name} 只接一根线，这一关留“${portName(keep)}”。连到 ${extra} 的是上一关留下的线，要删掉：${removeHow(name)}`;
+  }
+  return undefined;
+}
+
+/** A canvas check in plain words, naming the component and port. The compiler keeps English messages for
+ * logs; anything without a Chinese wording here falls back to the original text only if it is already Chinese. */
+export function diagnosticText(d: { code: string; message: string; nodeId?: string | undefined; path?: readonly (string | number)[] | undefined }, document: CanvasDocument): string {
+  const name = d.nodeId && d.nodeId !== 'graph' && document.graph.nodes.some(n => n.id === d.nodeId) ? nodeName(document, d.nodeId) : '';
+  const last = d.path?.at(-1), port = last ? portName(String(last)) : '';
+  switch (d.code) {
+    case 'MISSING_INPUT': return `${name} 左边的“${port}”还没连线。`;
+    case 'LLM_INPUT_EXCLUSIVE': return `${name} 左边的“消息列表”和“文本”只能连一个。`;
+    case 'MODEL_CAPABILITY_REQUIREMENT': return `${name} 连了工具定义，要在它的面板里勾上“能提出工具请求”。`;
+    case 'OUTPUT_INPUT_EXCLUSIVE': return `${name} 左边只能连一根线：文本、工具结果、消息列表选一个。`;
+    case 'MULTIPLE_INPUT_SOURCES': return `${name} 的“${port}”接了不止一根线，只留一根。`;
+    case 'CONTROL_FANOUT': return `${name} 的“${port}”只能连到一个组件。`;
+    case 'CANVAS_OUTPUT': return '画布上要有一个实际输出，并且连好线。';
+    case 'CANVAS_ENTRY': return '还没设置从哪里开始运行：在第一个组件的面板里勾上“从这里开始运行”。';
+    case 'NO_REACHABLE_END': return `从 ${name || '起点'} 出发，执行线走不到实际输出。检查每个“继续”是不是连到了下一个“进入”。`;
+    case 'DATA_CYCLE': return '连线绕成了一个圈。要反复执行，请用循环历史，并把执行线连回它的“再次执行”。';
+    case 'CAPABILITY_NOT_ALLOWED': return `${name} 在这一关还不能用，先把它删掉。`;
+    case 'TOOL_NOT_ALLOWED': return `${name} 里有这一关不能用的工具。`;
+    case 'CANVAS_COMPONENT': return `${name || '有个组件'} 是旧版本的组件，删掉后重新加一个。`;
+    case 'EXPLICIT_CONTROL_REQUIRED': return '画布上有历史回传、循环或分支，要自己接执行线：在第一个组件的面板里勾上“从这里开始运行”，再按先后顺序把每个组件的“继续”连到下一个组件的“进入”。';
+    case 'PORT_TYPE': return `${name} 的“${port}”接错了线：圆点只能连圆点，方块（执行线）只能连方块，两头的类型也要一样。`;
+    case 'PORT_DIRECTION': return `${name} 的“${port}”方向接反了：线要从右边的输出连到左边的输入。`;
+    case 'UNKNOWN_PORT': return `${name || '有个组件'} 上有一根线连到了不存在的端口，删掉这根线后重新连。`;
+    case 'NODE_CONFIG': return `${name || '有个组件'} 里有多余的设置，删掉这个组件后重新加一个。`;
+    default: return /[一-鿿]/.test(d.message) ? d.message : `${name ? `${name}：` : ''}这里有个问题。打开“显示开发信息”可以看到原始说明。`;
+  }
+}
+
+/** Inputs and outputs of one execution, keyed by the canvas port names. */
+export function PortValues({ values, empty }: { values: unknown; empty: string }) {
+  const entries = Object.entries(object(values));
+  if (!entries.length) return <p className="detail-no-output">{empty}</p>;
+  return <>{entries.map(([port, value]) => <div className="detail-property" key={port}><strong>{portName(port)}</strong>{Array.isArray(value) && value.every(item => object(item).role) ? <MessageList messages={value} /> : <StructuredValue value={value} label={portName(port)} expanded={typeof value !== 'object'} />}</div>)}</>;
+}

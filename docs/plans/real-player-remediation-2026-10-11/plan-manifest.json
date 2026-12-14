@@ -1,0 +1,226 @@
+{
+  "schema_version": 2,
+  "task": "real-player-remediation-2026-10-11",
+  "plan_version": "1.2.0",
+  "supersedes_plan_version": "1.1.0",
+  "status": "APPROVED",
+  "approval": {
+    "plan_version": "1.2.0",
+    "evidence": "2026-10-11，本轮唯一审批问题获得人类用户直接回复，原文：“确认 v1.2，继续完成（推荐）”。Manager传达该实际批准；不是继承v1.1批准。覆盖v1.2完整计划包及同profile A/B各一次显式修复的限定增量。",
+    "user_quote": "确认 v1.2，继续完成（推荐）",
+    "approval_date": "2026-10-11",
+    "recorded_at_utc": "2026-10-11T11:52:22.920060+00:00",
+    "recording_time_note": "记录本轮批准元数据的时间，非伪造用户消息精确时间",
+    "approved_draft_digest": "ea09ce0df3d8157caa8ef6967165976e94abcbb76cef62515cd97c46b1fe78c3"
+  },
+  "repo": "C:/Users/23985/Documents/ChatGPT/从零开始的agent学习",
+  "target_branch": "master",
+  "artifacts": [
+    "implementation-plan.md",
+    "supporting/issue-register.md",
+    "supporting/baseline.json",
+    "supporting/source-report.txt",
+    "supporting/alignment-review.md",
+    "supporting/revision-v1.2.md",
+    "supporting/revision-checkpoint.json",
+    "supporting/evidence/formal-delivery-not-passed-report.json",
+    "supporting/evidence/formal-delivery-message-comparison.json",
+    "supporting/evidence/formal-delivery-frozen-ledger.json",
+    "supporting/evidence/n07-offline-verification.json"
+  ],
+  "decision_confirmations": [
+    {
+      "id": "all-astra",
+      "evidence": "2026-10-11，用户原文：本次修复所有节点均使用astra模型，保证任务完成质量。",
+      "decision": "所有执行、验收、恢复、接替及进一步委派节点均使用 gpt-6-astra；本版提出初始推理强度统一 high。用户已指定模型，具体强度及条件升档随整版确认。此要求不改变学习产品中的模型供应商或全局默认设置。"
+    },
+    {
+      "id": "python-goal-description",
+      "evidence": "2026-10-11，用户回答第二关判定取舍：兼容 Python 目标描述（推荐）：接纳‘Python入门’等表述，同步教程、示例与判定。",
+      "decision": "保留纯 JSON 和其他字段规则，goal 接纳包含独立 Python 主题标记的自然语言描述；使用公开的确定性规则，不增加模型评分。具体正反例见 n04。"
+    },
+    {
+      "id": "markdown-output",
+      "evidence": "2026-10-11，用户原文：新增一个用户体验类的问题项，让显示模型输出的格式用markdown显示，而不是纯文本，因为模型输出很多都是markdown格式的。",
+      "decision": "新增 UX-09，所有前五关模型回复的阅读入口默认渲染常用 Markdown；保留原文及结构化协议视图，不改变原始数据或判定。"
+    },
+    {
+      "id": "level05-teaching-scope",
+      "evidence": "2026-10-11，grilling第二轮Q1用户回答：允许改写教学任务、模型提示和填写模板，保留五轮机制与评分目标（推荐）。",
+      "decision": "n07可调整任务、实际模型提示与可编辑填写模板；五轮机制、公开题、产物契约及评分目标保持。模板不得替玩家接线、伪造历史、隐藏提交补充或自动完成任务。"
+    },
+    {
+      "id": "performance-acceptance",
+      "evidence": "2026-10-11，grilling第二轮Q2用户回答：可以，保留‘原故障未复现、归因未知’的记录；性能验收必须达标（推荐）。",
+      "decision": "PERF-01不要求必须查明原故障根因；即使原故障未复现，同规模及更大快照的响应和数据完整性验收仍必须达标，才可交付。"
+    },
+    {
+      "id": "real-validation-config-and-budget",
+      "evidence": "2026-10-11，grilling第二轮Q3明确列出沿用报告CommandCode/DeepSeek及api_key_fortest.txt对应条目、72次模型/36次网页上限并说明本轮仅用于修订计划；用户回答：沿用配置和72／36上限，超额再对齐（推荐）。",
+      "decision": "真实验收配置、对应凭据来源及调用上限已作为计划取舍确认，失败/修复也计数；超额再对齐。该回答不批准立即执行或代替整版计划确认。"
+    }
+  ],
+  "execution_defaults": {
+    "model": "gpt-6-astra",
+    "reasoning_effort": "high"
+  },
+  "execution_policy": {
+    "isolation": "task_and_node_worktrees",
+    "baseline_commit": "74d94bfb650c5fed8e2bb2d1db8919d80d8a6657",
+    "baseline_capture": "supporting/baseline.json",
+    "branch_prefix": "codex/real-player-remediation",
+    "max_parallel_owners": 3,
+    "required_model_for_all_delegation": "gpt-6-astra",
+    "minimum_reasoning_effort": "high",
+    "max_preauthorized_escalations_per_node": 1,
+    "delivery": "verified_local_candidate_then_user_merge_decision",
+    "handoff_template": "docs/handoffs/real-player-remediation-2026-10-11/{node_id}/handoff.md",
+    "work_product_template": "docs/work-products/real-player-remediation-2026-10-11/{node_id}/",
+    "verification_environment": {
+      "node": "24.19.0",
+      "pnpm": "11.19.0",
+      "primary_browser": "Chromium",
+      "primary_viewport": {
+        "width": 1920,
+        "height": 1080,
+        "device_scale_factor": 1,
+        "zoom_percent": 100
+      },
+      "performance_requires_headed_browser": true,
+      "legacy_fault_upgrade_path_required": true,
+      "node_checks": "affected_tests_only",
+      "full_check_owner": "g01"
+    },
+    "real_validation": {
+      "requires_approved_plan": true,
+      "owner": "g01",
+      "decision_confirmation_id": "real-validation-config-and-budget",
+      "credential_source": "user_bound_session_or_only_confirmed_commandcode_entry_in_api_key_fortest_txt",
+      "credential_file": "C:/Users/23985/Documents/ChatGPT/从零开始的agent学习/api_key_fortest.txt",
+      "endpoint": "https://api.commandcode.ai/provider/v1",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "max_model_requests_total": 72,
+      "max_tool_requests_total": 36,
+      "max_full_curriculum_passes": 1,
+      "max_additional_session_repair_chains": 3,
+      "max_concurrent_agent_sessions": 1,
+      "per_request_limits": "unchanged_existing_level_limits",
+      "automatic_provider_retries": false,
+      "stop_after_success": true,
+      "on_budget_exhausted": "preserve_evidence_and_request_plan_revision_not_mark_passed"
+    }
+  },
+  "nodes": [
+    {
+      "id": "n01",
+      "card": "nodes/n01.md",
+      "depends_on": [],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "high",
+        "reason": "按用户要求使用 Astra；处理第五关前后端终态、持久租约与恢复竞态，必须保留调用及保存屏障。",
+        "escalation": {
+          "model": "gpt-6-astra",
+          "reasoning_effort": "xhigh",
+          "when": "已得到可重复的终态/租约/恢复竞态轨迹，明确各状态权威和请求顺序；一轮带反例的定向修复后仍不能同时满足安全解锁与不重放。接口、服务可用性和保存环境问题已排除。"
+        }
+      }
+    },
+    {
+      "id": "n02",
+      "card": "nodes/n02.md",
+      "depends_on": [
+        "n01"
+      ],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "high",
+        "reason": "按用户要求使用 Astra；以前一节点确定的会话状态实现输入操作矩阵与可执行中文错误，包含前端交互。"
+      }
+    },
+    {
+      "id": "n03",
+      "card": "nodes/n03.md",
+      "depends_on": [
+        "n01"
+      ],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "high",
+        "reason": "按用户要求使用 Astra；完整交付首次访问、字段级配置提示和空输入前后端零调用门禁。"
+      }
+    },
+    {
+      "id": "n04",
+      "card": "nodes/n04.md",
+      "depends_on": [],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "high",
+        "reason": "按用户已确认的 Python 目标规则同步第二关公开教学、确定性评分及当前回复历史提示，包含前端验证。"
+      }
+    },
+    {
+      "id": "n05",
+      "card": "nodes/n05.md",
+      "depends_on": [],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "high",
+        "reason": "按用户要求使用 Astra；修复第四关停止观察一致性与第四/五关共享接线源改选，保留键盘和只读行为。"
+      }
+    },
+    {
+      "id": "n06",
+      "card": "nodes/n06.md",
+      "depends_on": [
+        "n02",
+        "n03",
+        "n04",
+        "n05"
+      ],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "high",
+        "reason": "按用户要求使用 Astra；统一全课程 Markdown 阅读、长内容布局与有界快照性能诊断，集中持有共享呈现文件与依赖锁。",
+        "escalation": {
+          "model": "gpt-6-astra",
+          "reasoning_effort": "xhigh",
+          "when": "有界面浏览器及同样本剖析已复现渲染/序列化的耦合瓶颈，一轮有前后指标的定向优化仍不能同时满足交互响应、原文完整性和内存有界；已排除录制/CDP采集/环境干扰。单次自动化超时不触发升档。"
+        }
+      }
+    },
+    {
+      "id": "n07",
+      "card": "nodes/n07.md",
+      "depends_on": [
+        "n06"
+      ],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "high",
+        "reason": "按用户要求使用 Astra；改写第五关教学任务、模型提示及可编辑模板并保持五轮机制与评分目标，整合真实请求阅读和作品呈现。"
+      }
+    },
+    {
+      "id": "g01",
+      "card": "nodes/g01.md",
+      "depends_on": [
+        "n07"
+      ],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "high",
+        "reason": "按用户要求使用 Astra；执行唯一跨模块门禁、前五关真实生产路径和19项证据核销，含1080p界面及既有存档兼容验证。"
+      }
+    }
+  ],
+  "revision": {
+    "previous_approved_digest": "d450b99a1d683871c75feb158bdada97fad29713ff3c15f686390b1c46384499",
+    "summary": "Only raise cumulative additional Session repair chains 2 to 3, constrained to checkpoint A/B pair; other limits and history remain.",
+    "checkpoint": "supporting/revision-checkpoint.json",
+    "scope": "supporting/revision-v1.2.md",
+    "execution_requires": "Human approval of v1.2.0 recorded in approval. Manager integration and g01 scope/preflight barriers remain; Planner does not dispatch.",
+    "consumption_reset": false
+  }
+}

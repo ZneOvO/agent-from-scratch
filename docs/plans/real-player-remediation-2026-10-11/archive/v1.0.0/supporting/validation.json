@@ -1,0 +1,68 @@
+{
+  "valid": true,
+  "task": "real-player-remediation-2026-10-11",
+  "plan_version": "1.0.0",
+  "plan_digest": "13fcfa47836e47dc0a1ccacafc56dc6f7c2d113eb2086b4a08aa05e44a434443",
+  "order": [
+    "n01",
+    "n04",
+    "n05",
+    "n02",
+    "n03",
+    "n06",
+    "n07",
+    "g01"
+  ],
+  "configurations": {
+    "n01": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "high",
+      "reason": "按用户要求使用 Astra；处理第五关前后端终态、持久租约与恢复竞态，必须保留调用及保存屏障。",
+      "escalation": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "xhigh",
+        "when": "已得到可重复的终态/租约/恢复竞态轨迹，明确各状态权威和请求顺序；一轮带反例的定向修复后仍不能同时满足安全解锁与不重放。接口、服务可用性和保存环境问题已排除。"
+      }
+    },
+    "n04": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "high",
+      "reason": "按用户已确认的 Python 目标规则同步第二关公开教学、确定性评分及当前回复历史提示，包含前端验证。"
+    },
+    "n05": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "high",
+      "reason": "按用户要求使用 Astra；修复第四关停止观察一致性与第四/五关共享接线源改选，保留键盘和只读行为。"
+    },
+    "n02": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "high",
+      "reason": "按用户要求使用 Astra；以前一节点确定的会话状态实现输入操作矩阵与可执行中文错误，包含前端交互。"
+    },
+    "n03": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "high",
+      "reason": "按用户要求使用 Astra；完整交付首次访问、字段级配置提示和空输入前后端零调用门禁。"
+    },
+    "n06": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "high",
+      "reason": "按用户要求使用 Astra；统一全课程 Markdown 阅读、长内容布局与有界快照性能诊断，集中持有共享呈现文件与依赖锁。",
+      "escalation": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "xhigh",
+        "when": "有界面浏览器及同样本剖析已复现渲染/序列化的耦合瓶颈，一轮有前后指标的定向优化仍不能同时满足交互响应、原文完整性和内存有界；已排除录制/CDP采集/环境干扰。单次自动化超时不触发升档。"
+      }
+    },
+    "n07": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "high",
+      "reason": "按用户要求使用 Astra；在统一阅读组件之上收敛第五关教学层次、真实请求查看、练习/最终卷身份和编号。"
+    },
+    "g01": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "high",
+      "reason": "按用户要求使用 Astra；执行唯一跨模块门禁、前五关真实生产路径和19项证据核销，含1080p界面及既有存档兼容验证。"
+    }
+  }
+}

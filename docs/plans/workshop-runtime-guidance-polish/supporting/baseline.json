@@ -1,0 +1,33 @@
+{
+  "captured_on":"2026-11-03",
+  "timezone":"America/New_York",
+  "master_head":"fccea5ce2fc102f86409c291e608a54e40ab48af",
+  "implementation_base":"ca08e4b6017cd3824275450e5da7f89a3124dff2",
+  "implementation_base_branch":"codex/canvas-teaching-task",
+  "implementation_base_worktree":"D:/CodexWorktrees/canvas-teaching-content-refinement/task",
+  "implementation_base_clean":true,
+  "source_overlay_required":false,
+  "previous_phase":"ready_for_user_merge_decision",
+  "previous_package":{
+    "path":"D:/CodexWorktrees/canvas-teaching-content-refinement/g01/release/AgentLearning-0.3.0-windows-x64-20261102T234731Z.zip",
+    "sha256_recorded":"84d46033b3fcff8ce87b0d9b55bb199108fa6692300b5f6ecfc8650c50e2cf5c",
+    "size_bytes_recorded":399808920,
+    "production_input":"447ec4c17cc945bb506aea83c67299e27ebee7bf",
+    "recorded_check":{"test_files":106,"tests":1056,"exit_code":0},
+    "note":"历史交付记录；本轮规划未重新算旧ZIP或运行产品检查，不替代新体验验收。"
+  },
+  "reference_preview":{
+    "path":"supporting/reference/workshop-runtime-polish.html",
+    "original":"C:/Users/23985/.codex/visualizations/2026/11/01/01a19570-11f6-75b0-a93a-d3e4cf93a110/workshop-runtime-polish.html",
+    "sha256":"e0323d39f7001d253cd0a32142934b5047b3f0d60032c1bcfa6d48552067365f",
+    "approval_scope":"2026-11-03用户回复：没问题，这版样式非常好。确认外观/信息布局，非本完整施工计划批准。",
+    "semantics":"独立样例、预接线、示意数据与定时运行；不作为产品运行证据或新的课程规则。"
+  },
+  "toolchain":{"node":"24.19.0","pnpm":"11.19.0"},
+  "pinned_pnpm_candidate":"C:/Users/23985/Documents/ChatGPT/从零开始的agent学习/docs/execution/canvas-onboarding-refinement/toolchain/bin/pnpm.cmd",
+  "python":"C:/Users/23985/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe",
+  "environment_notes":["调查时C约23.55GB、D约109.04GB；执行前复核，任务树/录像/包优先D盘，不清理旧资料。","命令级core.longpaths=true；不修改全局Git/工具设置。","先前OS150%、DPR1、窗口DPI96；100/125%未实测。最小客户区1008×661，执行时核实。","上一任务三次private-ready announcement超时根因未知；保留旧日志，不把后续成功当作解释。"],
+  "instructions":"调查时基线及祖先未见AGENTS.md；执行起步重新核查。",
+  "preserve":["全部旧工作树/分支/批准及执行状态","个人profile/凭据/草稿/成绩/Run/会话材料","旧ZIP/录像/验收证据","仓库已有untracked文件"],
+  "planning_changes":"仅本新计划目录和独立交互样例；无产品修改"
+}

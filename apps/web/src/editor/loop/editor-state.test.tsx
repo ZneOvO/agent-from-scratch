@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { LoopEditor } from './LoopEditor';
+import { createLoopEditorState, LoopEditorStateSchema } from './editor-state';
+import { testScope, testSolution } from './harness/fixture';
+import type { LoopEditorState } from './editor-state';
+beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} }));
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+describe('controlled loop presentation restoration', () => {
+  it('switches directly to a registered source after an invalid target without writing the solution', () => {
+    const solution = testSolution(), scope = testScope(solution), onChange = vi.fn();
+    delete solution.agents[0]!.flow.nodes.find(n => n.id === 'append')!.inputs.results;
+    const original = structuredClone(solution);
+    const view = render(<LoopEditor solution={solution} scope={scope} diagnostics={[]} onChange={onChange} />);
+    fireEvent.click(view.getByRole('button', { name: 'call output text' }));
+    fireEvent.click(view.getByRole('button', { name: 'append input results' }));
+    expect(view.getByRole('status').textContent).toContain('类型对不上');
+    fireEvent.click(view.getByRole('button', { name: 'execute output results' }));
+    expect(view.getByRole('button', { name: 'execute output results' }).getAttribute('aria-pressed')).toBe('true');
+    expect(view.getByRole('status').textContent).not.toContain('类型对不上');
+    fireEvent.click(view.getByRole('button', { name: 'execute output results' }));
+    expect(onChange).not.toHaveBeenCalled(); expect(solution).toEqual(original);
+    fireEvent.click(view.getByRole('button', { name: 'append input results' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.lastCall![0].agents[0].flow.nodes.find((n: { id: string }) => n.id === 'append').inputs.results).toEqual({ kind: 'output', nodeId: 'execute', port: 'results' });
+  });
+  it('serializes layout and selection, restores across remount, and never edits solution until connecting', () => {
+    const solution = testSolution(), original = structuredClone(solution), scope = testScope(solution);
+    const onChange = vi.fn(), onEditorStateChange = vi.fn();
+    let state = createLoopEditorState();
+    const component = () => <LoopEditor solution={solution} scope={scope} diagnostics={[]} editorState={state} onEditorStateChange={onEditorStateChange} onChange={onChange} />;
+    const view = render(component());
+    const accept = () => { state = onEditorStateChange.mock.lastCall![0]; view.rerender(component()); };
+    fireEvent.click(view.getAllByRole('button', { name: '上移' })[1]!);
+    accept();
+    fireEvent.click(view.getByRole('button', { name: 'execute output results' }));
+    accept();
+    fireEvent.click(view.getByLabelText('显示数据线'));
+    accept();
+    fireEvent.click(view.getByLabelText('更换已有连接'));
+    accept();
+    const saved = JSON.stringify(state);
+    expect(state.order[0]).toBe('call');
+    expect(state.selected).toEqual({ nodeId: 'execute', kind: 'output', port: 'results' });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(solution).toEqual(original);
+    view.unmount();
+    state = LoopEditorStateSchema.parse(JSON.parse(saved));
+    const restored = render(component());
+    expect(restored.container.querySelector('.loop-node')!.getAttribute('data-node-id')).toBe('call');
+    expect(restored.getByRole('button', { name: 'execute output results' }).getAttribute('aria-pressed')).toBe('true');
+    expect((restored.getByLabelText('显示数据线') as HTMLInputElement).checked).toBe(true);
+    expect((restored.getByLabelText('更换已有连接') as HTMLInputElement).checked).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(restored.getByRole('button', { name: 'append input results' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.lastCall![0]).toEqual(original);
+    expect(onEditorStateChange.mock.lastCall![0].selected).toBeNull();
+    expect(solution).toEqual(original);
+  });
+
+  it('honors newly supplied restoration state and safely ignores a saved source removed by new scope', () => {
+    const solution = testSolution(), scope = testScope(solution);
+    const onChange = vi.fn(), onEditorStateChange = vi.fn();
+    let state: LoopEditorState = { ...createLoopEditorState(), selected: { nodeId: 'execute', kind: 'output', port: 'results' }, replace: true };
+    const view = render(<LoopEditor solution={solution} scope={scope} diagnostics={[]} editorState={state} onEditorStateChange={onEditorStateChange} onChange={onChange} />);
+    state = { ...state, order: ['append', 'execute'], selected: { nodeId: 'call', kind: 'output', port: 'response' } };
+    view.rerender(<LoopEditor solution={solution} scope={scope} diagnostics={[]} editorState={state} onEditorStateChange={onEditorStateChange} onChange={onChange} />);
+    expect(view.container.querySelector('.loop-node')!.getAttribute('data-node-id')).toBe('append');
+    expect(view.getByRole('button', { name: 'call output response' }).getAttribute('aria-pressed')).toBe('true');
+    const restricted = { ...scope, visibleNodeIds: ['execute', 'append'] };
+    view.rerender(<LoopEditor solution={solution} scope={restricted} diagnostics={[]} editorState={state} onEditorStateChange={onEditorStateChange} onChange={onChange} />);
+    expect(view.container.querySelectorAll('[aria-pressed=true]')).toHaveLength(0);
+    expect((view.getByLabelText('更换已有连接') as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(view.getByRole('button', { name: 'append input response' }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onEditorStateChange).not.toHaveBeenCalled();
+    fireEvent.click(view.getByRole('button', { name: 'execute output results' }));
+    expect(onEditorStateChange.mock.lastCall![0]).toMatchObject({ selected: { nodeId: 'execute', kind: 'output', port: 'results' }, replace: false });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

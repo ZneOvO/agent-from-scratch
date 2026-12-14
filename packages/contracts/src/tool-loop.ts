@@ -1,0 +1,34 @@
+import { z } from 'zod';
+import { NEW_MODEL_OUTPUT_TOKENS } from './output-budget';
+import { IdSchema, JsonSchemaSchema, type Diagnostic } from './common';
+import { WebpageResultSchema, type ToolResult } from './model';
+import type { LimitSpec } from './runtime';
+
+export const TOOL_LOOP_VERSION = '1.1.0';
+export const TOOL_LOOP_BOUNDS = Object.freeze({ maxRequestsPerResponse: 2, maxProcessedRequests: 4, defaultModelCalls: 4, minModelCalls: 2, maxModelCalls: 6 });
+/** Real Readability measurement 2026-09-30: max default wire 160461 + 20% + 4096, rounded to 1024. */
+export const TOOL_LOOP_FIXED_LIMITS = Object.freeze({ maxSteps: 256, maxModelCalls: 4, maxToolCalls: 4, maxDurationMs: 300_000, maxContextCodePoints: 197_632, maxInputCodePoints: 2_000, maxSystemCodePoints: 2_000, maxUserCodePoints: 2_000, maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, modelTimeoutMs: 60_000, toolTimeoutMs: 30_000, maxDownloadBytes: 2 * 1024 * 1024, maxDecodedBytes: 2 * 1024 * 1024, maxRedirects: 5 });
+export function toolLoopLimits(maxModelCalls: number = TOOL_LOOP_BOUNDS.defaultModelCalls): LimitSpec {
+  if (!Number.isInteger(maxModelCalls) || maxModelCalls < TOOL_LOOP_BOUNDS.minModelCalls || maxModelCalls > TOOL_LOOP_BOUNDS.maxModelCalls) throw new RangeError('Model calls must be an integer from 2 through 6');
+  return { ...TOOL_LOOP_FIXED_LIMITS, maxModelCalls };
+}
+export const AdjustableModelCallsSchema = z.strictObject({ field: z.literal('maxModelCalls'), minimum: z.literal(2), maximum: z.literal(6), default: z.literal(4) });
+export const TOOL_LOOP_ADJUSTABLE_MODEL_CALLS = Object.freeze({ field: 'maxModelCalls' as const, minimum: 2 as const, maximum: 6 as const, default: 4 as const });
+export const ToolExecutionBindingSchema = z.strictObject({ name: IdSchema, bindingId: IdSchema, parameters: JsonSchemaSchema });
+export type ToolExecutionBinding = z.infer<typeof ToolExecutionBindingSchema>;
+
+/** Only known request-local failures can be returned to a model; an arbitrary diagnostic is not recovery authority. */
+export function toolFailureDisposition(error: Diagnostic): 'recoverable' | 'limit' | 'cancelled' | 'interrupted' | 'failed' {
+  if (error.source === 'limit') return 'limit';
+  if (error.source === 'cancellation') return 'cancelled';
+  const recoverable = error.source === 'solution' && ['TOOL_ARGUMENTS', 'UNKNOWN_TOOL', 'TOOL_ARGUMENTS_JSON', 'TOOL_DECLARATION_ARGUMENTS', 'TOOL_ARGUMENTS_INVALID'].includes(error.code)
+    || error.source === 'environment' && ['WEBPAGE_HTTP_ERROR', 'WEBPAGE_NOT_HTML', 'WEBPAGE_EMPTY', 'WEBPAGE_JS_REQUIRED', 'WEBPAGE_TITLE_MISSING', 'WEBPAGE_PARSE_FAILED'].includes(error.code);
+  if (recoverable) return 'recoverable';
+  return ['network', 'protocol', 'provider', 'platform', 'environment'].includes(error.source) ? 'interrupted' : 'failed';
+}
+export function projectToolResult(result: ToolResult): string {
+  if (result.status === 'error') return JSON.stringify({ error: result.error });
+  const webpage = WebpageResultSchema.safeParse(result.value);
+  if (!webpage.success) return JSON.stringify(result.value);
+  return JSON.stringify({ sourceUrl: webpage.data.finalUrl, title: webpage.data.title, textContent: webpage.data.textContent });
+}

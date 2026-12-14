@@ -1,0 +1,167 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { TeachingCanvas } from './TeachingCanvas';
+import { emptyCanvas, defaultConfig } from './state';
+import type { CanvasDocument } from './state';
+import { createRef } from 'react';
+import type { CanvasTransactionHandle } from './TeachingCanvas';
+import { applyConfigurationCommit, configurationCommitIsSemantic, configurationDraft, configurationRequest } from '../../workspace/component-details/configuration';
+import { publishedPackages } from '../../../../../packages/levels/src';
+import { RuntimeProjector } from '../../workspace/runtime-projection';
+import { TEACHING_SINGLETON_KINDS } from '../../../../../packages/capabilities/src';
+beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
+afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
+it.each(TEACHING_SINGLETON_KINDS)('%s shelf and both copy controls reject repeat activation, locate independently, and delete/undo restores', kind => {
+  let value = emptyCanvas();
+  const component = (external = true) => <TeachingCanvas {...value} documentKey="singletons" level={4} onChange={next => { value = next; }} {...(external ? { onInspectNode: vi.fn() } : {})} />;
+  const view = render(component()), add = view.container.querySelector<HTMLButtonElement>(`[data-add="${kind}"]`)!;
+  fireEvent.click(add); fireEvent.click(add); // no controlled rerender between commands
+  expect(value.graph.nodes).toHaveLength(1); const id = value.graph.nodes[0]!.id;
+  view.rerender(component()); expect(add.disabled).toBe(true); expect(view.getByText('1/1')).toBeTruthy();
+  const locate = view.getByRole('button', { name: '定位已有组件' }); expect(locate.hasAttribute('disabled')).toBe(false);
+  fireEvent.click(locate); view.rerender(component()); expect(value.editorState.selectedNodeIds).toEqual([id]);
+  expect(view.getByRole('button', { name: '复制所选组件' }).hasAttribute('disabled')).toBe(true);
+  view.rerender(component(false)); fireEvent.doubleClick(view.container.querySelector('.react-flow__node')!);
+  expect(view.getByRole('button', { name: '复制此组件' }).hasAttribute('disabled')).toBe(true);
+  fireEvent.click(view.getByRole('button', { name: '删除所选' })); view.rerender(component(false)); expect(add.disabled).toBe(false);
+  fireEvent.click(add); view.rerender(component(false)); expect(value.graph.nodes).toHaveLength(1);
+  fireEvent.click(view.getByRole('button', { name: '撤销' })); view.rerender(component(false)); expect(value.graph.nodes).toHaveLength(0);
+  fireEvent.click(view.getByRole('button', { name: '撤销' })); view.rerender(component(false)); expect(value.graph.nodes.map(n => n.id)).toEqual([id]);
+});
+it('Ctrl+Y redoes like Ctrl+Shift+Z, the toolbar carries host controls, and the inspected node is marked', () => {
+  let value = emptyCanvas();
+  const component = (inspected: string | null = null) => <TeachingCanvas {...value} documentKey="shortcuts" level={1} onChange={next => { value = next; }} onInspectNode={vi.fn()} inspectedNodeId={inspected} toolbarEnd={<button>结果</button>} />;
+  const view = render(component()), surface = view.getByLabelText('自由搭建画布');
+  fireEvent.click(view.container.querySelector('[data-add="llm.call"]')!); view.rerender(component());
+  const id = value.graph.nodes[0]!.id;
+  fireEvent.keyDown(surface, { key: 'z', ctrlKey: true }); view.rerender(component()); expect(value.graph.nodes).toHaveLength(0);
+  fireEvent.keyDown(surface, { key: 'y', ctrlKey: true }); view.rerender(component()); expect(value.graph.nodes.map(n => n.id)).toEqual([id]);
+  expect(view.getByRole('toolbar', { name: '画布工具' }).contains(view.getByRole('button', { name: '结果' }))).toBe(true);
+  expect(view.container.querySelector('.react-flow__node.inspected')).toBeNull();
+  view.rerender(component(id)); expect(view.container.querySelector<HTMLElement>('.react-flow__node.inspected')?.dataset.id).toBe(id);
+});
+it('renders historical execution failure separately from preflight configuration diagnostics and unknown Run failures', () => {
+  const value = emptyCanvas(); value.graph.nodes = [{ id: 'model', kind: 'llm.call', version: '2.0.0', config: defaultConfig('llm.call') }];
+  const issue = { code: 'FAILURE', source: 'provider' as const, severity: 'error' as const, path: [], retryable: false, nodeId: 'runtime-model', message: 'Actual execution failure' };
+  const map = { version: '2.0.0' as const, nodes: [{ runtimeNodeId: 'runtime-model', userNodeId: 'model', role: 'component' }], ports: [], edges: [], dataEdges: [] };
+  const p = new RuntimeProjector({ workspaceId: 'w', documentId: 'd', sessionId: 's', methodId: 'm' }, 'failed-history', map, 'failed', 'history');
+  p.reconcile(null, 'failed', 0, [issue]);
+  const props = { ...value, documentKey: 'failure-label', level: 1 as const, onChange: vi.fn(), diagnostics: [{ ...issue, nodeId: 'model' }] };
+  const view = render(<TeachingCanvas {...props} runtime={p.snapshot()} />);
+  expect(view.container.querySelector('.component-status')?.textContent).toBe('执行失败');
+  expect(view.container.querySelector('.component-status')?.getAttribute('data-diagnostic')).toBe('false');
+  view.rerender(<TeachingCanvas {...props} diagnostics={[{ ...issue, nodeId: 'model', source: 'configuration' }]} />);
+  expect(view.container.querySelector('.component-status')?.textContent).toBe('配置需检查');
+  const unknown = new RuntimeProjector(p.scope, 'unknown-failure', map, 'failed'); unknown.reconcile(null, 'failed', 0, [{ ...issue, nodeId: undefined }]);
+  view.rerender(<TeachingCanvas {...props} diagnostics={[{ ...issue, nodeId: undefined }]} runtime={unknown.snapshot()} />);
+  expect(view.container.querySelector('.component-status')?.textContent).toBe('本轮未执行');
+});
+it('external configuration commits one existing history transaction; names are nonsemantic and lock/base checks reject without history', () => {
+  let value=emptyCanvas(); value.graph.nodes=[{id:'model',kind:'llm.call',version:'2.0.0',config:defaultConfig('llm.call')}];
+  const original=structuredClone(value), handle=createRef<CanvasTransactionHandle>();
+  const changed=vi.fn((next:CanvasDocument, _change:{semantic:boolean})=>{value=next;});
+  const component=(locked=false)=><TeachingCanvas {...value} documentKey="same-document" level={1} semanticLocked={locked} transactionRef={handle} onChange={changed}/>;
+  const view=render(component()), node=value.graph.nodes[0]!, limits=publishedPackages[0]!.level.challenge.limits;
+  const commit=configurationRequest('scope',value,node,{...configurationDraft(value,node),displayName:'My model'},limits);
+  if(typeof commit==='string') throw Error(commit);
+  handle.current!.commit(doc=>applyConfigurationCommit('scope',doc,commit,false),{reason:'configuration',semantic:configurationCommitIsSemantic(commit)});
+  view.rerender(component()); expect(changed).toHaveBeenCalledTimes(1); expect(changed.mock.calls[0]?.[1]).toMatchObject({semantic:false});
+  fireEvent.click(view.getByRole('button',{name:'撤销'})); expect(value).toEqual(original);
+  view.rerender(component()); fireEvent.click(view.getByRole('button',{name:'重做'})); expect(value.editorState.displayNames.model).toBe('My model');
+  view.rerender(component(true)); const count=changed.mock.calls.length;
+  expect(()=>handle.current!.commit(doc=>doc,{reason:'configuration',semantic:true})).toThrow('只读'); expect(changed).toHaveBeenCalledTimes(count);
+  expect(()=>handle.current!.commit(doc=>applyConfigurationCommit('other-scope',doc,commit,false),{reason:'configuration',semantic:false})).toThrow('工作区'); expect(changed).toHaveBeenCalledTimes(count);
+});
+it('controlled keyboard ports reject messages/text mismatch, accept same-type connection, and lock semantic edits', () => {
+  let value: CanvasDocument = emptyCanvas();
+  value.graph.nodes = [{ id: 'a', kind: 'llm.call', version: '2.0.0', config: defaultConfig('llm.call') }, { id: 'b', kind: 'llm.call', version: '2.0.0', config: defaultConfig('llm.call') }];
+  const onChange = vi.fn((next: CanvasDocument, _change: { semantic: boolean }) => { value = next; });
+  const component = (locked = false, level: 1 | 2 = 2) => <TeachingCanvas {...value} documentKey="test" level={level} onChange={onChange} semanticLocked={locked} />;
+  // Level one has not taught the message-list port yet, so it is not offered there.
+  const first = render(component(false, 1)); expect(first.queryByLabelText('b 输入 messages')).toBeNull(); expect(first.getByLabelText('b 输入 text')).toBeTruthy(); first.unmount();
+  const view = render(component());
+  fireEvent.click(view.getByLabelText('紧凑端口'));
+  fireEvent.click(view.getByLabelText('a 输出 text'));
+  fireEvent.click(view.getByLabelText('b 输入 messages'));
+  expect(value.graph.edges).toHaveLength(0); expect(view.getByRole('status').textContent).toContain('类型不一样');
+  fireEvent.click(view.getByLabelText('b 输入 text'));
+  expect(value.graph.edges).toHaveLength(1); expect(value.graph.edges[0]).toMatchObject({ from: { nodeId: 'a', port: 'text' }, to: { nodeId: 'b', port: 'text' } });
+  view.rerender(component(true)); const count = onChange.mock.calls.length;
+  fireEvent.click(view.getByLabelText('a 输出 text'));
+  fireEvent.click(view.getByLabelText('b 输入 text'));
+  expect(onChange.mock.calls.slice(count).every(call => !call[1].semantic)).toBe(true); expect(value.graph.edges).toHaveLength(1);
+});
+it('restores compact display per level without changing graph, layout or method', () => {
+  const document = emptyCanvas(), onChange = vi.fn();
+  const view = render(<TeachingCanvas {...document} documentKey="workspace:level:1" level={4} onChange={onChange} />);
+  fireEvent.click(view.getByLabelText('紧凑端口')); expect(onChange).not.toHaveBeenCalled();
+  view.unmount();
+  const reopened = render(<TeachingCanvas {...document} documentKey="workspace:level:2" level={4} onChange={onChange} />);
+  expect((reopened.getByLabelText('紧凑端口') as HTMLInputElement).checked).toBe(false);
+  reopened.rerender(<TeachingCanvas {...document} documentKey="workspace:other:1" level={3} onChange={onChange} />);
+  expect((reopened.getByLabelText('紧凑端口') as HTMLInputElement).checked).toBe(true); expect(onChange).not.toHaveBeenCalled();
+});
+it('changing document key clears undo history rather than restoring a different method snapshot', () => {
+  let value = emptyCanvas(); const view = render(<TeachingCanvas {...value} documentKey="one" level={1} onChange={next => { value = next; }} />);
+  fireEvent.click(view.container.querySelector('[data-add="llm.call"]')!);
+  view.rerender(<TeachingCanvas {...value} documentKey="one" level={1} onChange={next => { value = next; }} />);
+  expect(view.getByRole('button', { name: '撤销' }).hasAttribute('disabled')).toBe(false);
+  view.rerender(<TeachingCanvas {...emptyCanvas()} documentKey="two" level={1} onChange={next => { value = next; }} />);
+  expect(view.getByRole('button', { name: '撤销' }).hasAttribute('disabled')).toBe(true);
+});
+
+it('double-click and keyboard request details without editing or opening the fallback; rerenders retain node and focused port', () => {
+  const value = emptyCanvas();
+  value.graph.nodes = [{ id: 'model-instance', kind: 'llm.call', version: '2.0.0', config: defaultConfig('llm.call') }];
+  const onChange = vi.fn(), onInspectNode = vi.fn();
+  const view = render(<TeachingCanvas {...value} documentKey="stable" level={4} onChange={onChange} onInspectNode={onInspectNode} />);
+  const node = view.container.querySelector<HTMLElement>('.react-flow__node')!;
+  fireEvent.doubleClick(node);
+  // No tab is named: the owner opens configuration, or keeps the tab of a panel that is already open.
+  expect(onInspectNode).toHaveBeenLastCalledWith('model-instance', undefined);
+  expect(view.queryByLabelText('节点属性和本次 I/O')).toBeNull();
+  fireEvent.keyDown(node, { key: 'Enter' });
+  expect(onInspectNode).toHaveBeenCalledTimes(2);
+  const port = view.getByLabelText('model-instance 输出 text');
+  port.focus();
+  view.rerender(<TeachingCanvas {...structuredClone(value)} documentKey="stable" level={4} onChange={onChange} onInspectNode={onInspectNode} semanticLocked />);
+  expect(view.container.querySelector('.react-flow__node')).toBe(node);
+  expect(view.getByLabelText('model-instance 输出 text')).toBe(port);
+  expect(onChange.mock.calls.every(call => call[1].semantic === false)).toBe(true);
+});
+
+it('interaction suspension preserves mounted nodes and selection, cancels a pending wire and guards all editor/transaction actions', () => {
+  let value = emptyCanvas();
+  value.graph.nodes = [{ id: 'model', kind: 'llm.call', version: '2.0.0', config: defaultConfig('llm.call') }];
+  value.editorState.selectedNodeIds = ['model'];
+  const handle = createRef<CanvasTransactionHandle>(), inspect = vi.fn(), changed = vi.fn((next: CanvasDocument) => { value = next; });
+  const component = (suspended = false) => <TeachingCanvas {...value} documentKey="suspend" level={4} interactionSuspended={suspended} transactionRef={handle} onChange={changed} onInspectNode={inspect} />;
+  const view = render(component()), mounted = view.container.querySelector('.react-flow__node')!;
+  fireEvent.click(view.getByLabelText('model 输出 text'));
+  const before = structuredClone(value);
+  view.rerender(component(true)); changed.mockClear();
+  expect(view.getByLabelText('自由搭建画布').hasAttribute('inert')).toBe(true);
+  for (const name of ['整理布局', '适配画布', '配置详情', '撤销', '删除所选']) fireEvent.click(view.getByRole('button', { name }));
+  for (const key of ['ArrowRight', 'Delete', 'Enter', 'z']) fireEvent.keyDown(mounted, { key, ctrlKey: key === 'z' });
+  expect(() => handle.current!.commit(doc => doc, { reason: 'external-layout', semantic: false })).toThrow('只读');
+  expect(changed).not.toHaveBeenCalled(); expect(inspect).not.toHaveBeenCalled(); expect(value).toEqual(before);
+  expect(view.container.querySelector('.react-flow__node')).toBe(mounted);
+  view.rerender(component());
+  expect(view.container.querySelector('.react-flow__node')).toBe(mounted);
+  fireEvent.click(view.getByLabelText('model 输入 text'));
+  expect(value.graph.edges).toHaveLength(0); // The pending wire did not survive suspension.
+});
+
+it('moves an open panel with one click on another component, but not from its own node, a port, or with no panel open', () => {
+  const value: CanvasDocument = emptyCanvas();
+  value.graph.nodes = [{ id: 'a', kind: 'llm.call', version: '2.0.0', config: defaultConfig('llm.call') }, { id: 'b', kind: 'output', version: '2.0.0', config: defaultConfig('output') }];
+  const inspect = vi.fn();
+  const ui = (inspected: string | null) => <TeachingCanvas {...value} documentKey="switch" level={1} onChange={() => {}} onInspectNode={inspect} inspectedNodeId={inspected} />;
+  const view = render(ui('a')), node = (id: string) => view.container.querySelector(`.react-flow__node[data-id="${id}"]`)!;
+  fireEvent.click(node('a')); expect(inspect).not.toHaveBeenCalled();
+  fireEvent.click(view.getByLabelText('b 输入 text')); expect(inspect).not.toHaveBeenCalled();
+  // No tab is named: the owner keeps whichever tab the open panel shows.
+  fireEvent.click(node('b')); expect(inspect).toHaveBeenCalledWith('b', undefined);
+  inspect.mockClear(); view.rerender(ui(null)); fireEvent.click(node('b')); expect(inspect).not.toHaveBeenCalled();
+});

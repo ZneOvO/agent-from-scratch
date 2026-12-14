@@ -1,0 +1,67 @@
+{
+  "uiSourceCommit": "9b2629e76f4b836e2e816a61c28e58877b590b8d",
+  "surface": "Actual SessionKernelEditor / LoopEditor, existing isolated session harness, read-only complete cards; no DOM/style replacements.",
+  "script": "scripts/tutorials/capture-session-cards.mjs",
+  "realModelRequests": 0,
+  "realWebToolRequests": 0,
+  "external": [],
+  "errors": [],
+  "results": [
+    {
+      "kind": "session.save",
+      "nodeId": "saveTool",
+      "file": "scripts/tutorials/source-captures/v4/session.save.png",
+      "geometry": {
+        "x": 419.65625,
+        "y": 264.09375,
+        "width": 350.671875,
+        "height": 387.421875
+      },
+      "pixelScale": 2,
+      "sha256": "b2bc081df332b2d5e14256d3d7f9750577afb367af3cfed3e8e5d18aa175633e",
+      "text": "保存会话 · 工具这一圈\n\n把这次的回答存进会话\n\n进入\n继续\n数据输入\n原始响应\n工具结果\n数据输出\n保存回执\n版本号\n输入来自哪里 · 2\n上移\n本轮未执行"
+    },
+    {
+      "kind": "session.load",
+      "nodeId": "load",
+      "file": "scripts/tutorials/source-captures/v4/session.load.png",
+      "geometry": {
+        "x": 802.328125,
+        "y": 15.671875,
+        "width": 350.65625,
+        "height": 387.421875
+      },
+      "pixelScale": 2,
+      "sha256": "09c5e403529d5bdac9798f6d4b0b00c2447839fb6a02e2434afe7bf5a2b0dbfd",
+      "text": "载入会话\n\n取出这个会话保存的对话\n\n进入\n继续\n数据输入\n数据输出\n会话历史\n历史详情\n输入来自哪里 · 0\n上移\n本轮未执行"
+    },
+    {
+      "kind": "session.takeSupplements",
+      "nodeId": "takeTool",
+      "file": "scripts/tutorials/source-captures/v4/session.takeSupplements.png",
+      "geometry": {
+        "x": 37,
+        "y": 242.890625,
+        "width": 350.65625,
+        "height": 431.109375
+      },
+      "pixelScale": 2,
+      "sha256": "4c2ed99aed6da3d2fe72ea99987105a4cd546facc54cec24a48f660be47e06b7",
+      "text": "读取补充 · 工具这一圈\n\n看看有没有新的补充\n\n进入\n有补充\n无补充\n数据输入\n消息列表\n原始响应\n数据输出\n消息列表\n读到的补充\n读取记录\n输入来自哪里 · 2\n上移\n本轮未执行"
+    },
+    {
+      "kind": "session.nextTask",
+      "nodeId": "next",
+      "file": "scripts/tutorials/source-captures/v4/session.nextTask.png",
+      "geometry": {
+        "x": 37,
+        "y": 535,
+        "width": 350.65625,
+        "height": 365.421875
+      },
+      "pixelScale": 2,
+      "sha256": "71ba3939b0b8c94e9258d9c20afd20ee5dca702ab349b934ea367a4407863f4f",
+      "text": "检查下一任务\n\n看看有没有排队的下一任务\n\n进入\n有下一任务\n没有下一任务\n数据输入\n原始响应\n数据输出\n下一任务\n输入来自哪里 · 1\n上移\n本轮未执行"
+    }
+  ]
+}

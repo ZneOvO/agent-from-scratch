@@ -1,0 +1,3 @@
+import { defineConfig } from '@playwright/test';
+const origin = process.env.CANVAS_UI_ORIGIN ?? `http://127.0.0.1:${process.env.CANVAS_UI_PORT ?? 3196}`;
+export default defineConfig({ testDir: '.', testMatch: '*.spec.ts', workers: 1, fullyParallel: false, timeout: 600_000, expect: { timeout: 15_000 }, use: { browserName: 'chromium', headless: true, baseURL: origin, viewport: { width: 1440, height: 900 }, trace: 'retain-on-failure' }, webServer: { cwd: process.cwd(), command: 'node node_modules/tsx/dist/cli.mjs tests/integration/canvas-workbench/server.ts', url: `${origin}/api/v1/health`, reuseExistingServer: false }, reporter: [['list']], outputDir: '../../../test-results/canvas-workbench' });

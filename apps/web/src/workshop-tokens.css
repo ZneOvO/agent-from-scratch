@@ -1,0 +1,26 @@
+@import './styles/tokens.css';
+
+/*
+ * Transitional aliases: the old workshop names now point at the design tokens,
+ * so existing rules pick up the new palette. New code uses the tokens directly.
+ */
+:root, .teaching-canvas {
+  --workshop-paper: var(--bg-surface);
+  --workshop-board: var(--bg-canvas);
+  --workshop-node: var(--bg-surface);
+  --workshop-ink: var(--ink);
+  --workshop-muted: var(--ink-muted);
+  --workshop-line: var(--line);
+  --workshop-primary: var(--accent);
+  --workshop-data: var(--tone-data);
+  --workshop-tool: var(--tone-tool);
+  --workshop-control: var(--tone-control);
+  --workshop-result: var(--tone-result);
+  --workshop-error: var(--danger-ink);
+  --workshop-focus: var(--accent);
+  --workshop-shadow: var(--shadow-panel);
+}
+.tone-data { --component-accent: var(--tone-data); }
+.tone-tool { --component-accent: var(--tone-tool); }
+.tone-control { --component-accent: var(--tone-control); }
+.tone-result { --component-accent: var(--tone-result); }

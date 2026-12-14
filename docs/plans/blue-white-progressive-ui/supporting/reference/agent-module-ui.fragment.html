@@ -1,0 +1,119 @@
+<div id="agent-module-preview" aria-label="蓝白组件工作区交互草图">
+  <style>
+    #agent-module-preview{--al-blue:#2563eb;--al-bg:#f5f8ff;--al-text:#172b4d;--al-muted:#61718e;--al-line:#dce7f7;--al-radius:14px;color:var(--al-text);background:var(--al-bg);font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;min-width:0}
+    #agent-module-preview *{box-sizing:border-box}#agent-module-preview [hidden]{display:none!important}
+    #agent-module-preview button{font:inherit;cursor:pointer;border:1px solid var(--al-line);color:var(--al-text);background:white;border-radius:9px;padding:8px 12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;max-width:100%}
+    #agent-module-preview button:hover{border-color:var(--al-blue);background:#f2f6ff}#agent-module-preview button:disabled{opacity:.55;cursor:default}#agent-module-preview button.al-primary{background:var(--al-blue);border-color:var(--al-blue);color:#fff}
+    #agent-module-preview button.al-primary:hover:not(:disabled),#agent-module-preview button.al-primary:focus-visible{background:#1d4ed8;border-color:#1d4ed8;color:#fff}#agent-module-preview button.al-primary:active:not(:disabled){background:#1e40af;border-color:#1e40af;color:#fff}
+    #agent-module-preview button:focus-visible,#agent-module-preview textarea:focus-visible{outline:3px solid #93b4ff;outline-offset:3px}
+    #agent-module-preview .al-top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:white;padding:18px 24px;border-bottom:1px solid var(--al-line)}
+    #agent-module-preview .al-brand{display:flex;align-items:center;gap:10px;font-weight:600}#agent-module-preview .al-emblem{width:34px;height:34px;background:var(--al-blue);color:white;display:grid;place-items:center;border-radius:10px}
+    #agent-module-preview .al-top small{font-size:11px;color:var(--al-muted);display:block;font-weight:400}#agent-module-preview .al-toolbar{display:flex;gap:8px;flex-wrap:wrap}
+    #agent-module-preview .al-shell{display:flex;align-items:stretch;min-width:0}#agent-module-preview .al-directory{background:white;padding:20px 12px;flex:0 0 174px;border-right:1px solid var(--al-line)}
+    #agent-module-preview .al-directory button{width:100%;justify-content:flex-start;margin:6px 0;font-size:12px}#agent-module-preview .al-directory .al-current{color:var(--al-blue);background:#edf3ff;border-color:#bdd0fb}
+    #agent-module-preview .al-body{padding:24px;flex:1;min-width:0;container-type:inline-size}#agent-module-preview .al-label{font-size:11px;color:var(--al-muted);letter-spacing:1px;margin:0 0 5px}
+    #agent-module-preview h2{font-size:22px;line-height:1.4;font-weight:600;margin:0 0 7px}#agent-module-preview h3{font-size:17px;margin:0;font-weight:600}#agent-module-preview p{margin:0 0 14px}#agent-module-preview .al-sub{color:var(--al-muted);font-size:12px}
+    #agent-module-preview .al-graph{margin-top:23px;min-height:318px;background-image:radial-gradient(#c8d8f3 1px,transparent 1px);background-size:18px 18px;display:flex;align-items:center;justify-content:center;gap:12px;padding:22px 10px;border-radius:var(--al-radius);flex-wrap:wrap}
+    #agent-module-preview .al-node{background:white;box-shadow:0 5px 22px #193f7f0c;border:1px solid #bfd2f5;border-radius:var(--al-radius);padding:24px;display:flex;flex-direction:column;gap:6px;min-width:168px;max-width:100%;position:relative}
+    #agent-module-preview .al-node strong{font-size:16px}#agent-module-preview .al-node small{font-size:11px;color:var(--al-muted)}#agent-module-preview .al-icon{color:var(--al-blue);background:#edf3ff;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;margin-bottom:6px}
+    #agent-module-preview .al-editor-layout{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:18px;margin-top:22px}#agent-module-preview .al-editor-layout>div{min-width:0}#agent-module-preview .al-editor-layout .al-graph{margin-top:0}
+    #agent-module-preview .al-editor-layout.is-docked{grid-template-columns:172px minmax(0,1fr)}#agent-module-preview .is-docked .al-graph{min-height:420px;justify-content:flex-start;align-content:flex-start;flex-direction:column;padding:28px 4px}
+    #agent-module-preview .is-docked .al-node{min-width:0;width:100%;padding:20px 12px}#agent-module-preview .is-docked .al-arrow{align-self:center;transform:rotate(90deg)}#agent-module-preview .is-docked .al-fields{grid-template-columns:1fr;gap:0}
+    #agent-module-preview .al-node[aria-pressed=true]{border-color:var(--al-blue);box-shadow:0 0 0 3px #2563eb17}#agent-module-preview .al-pane-actions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:18px}#agent-module-preview .al-pane-actions button{font-size:12px;padding:6px 9px}
+    #agent-module-preview .al-icon svg{width:24px;height:24px}#agent-module-preview .al-state{font-size:11px;padding:3px 10px;border-radius:15px;background:#edf3ff;color:#2452a6;display:inline-flex;align-items:center;gap:5px}
+    #agent-module-preview .al-arrow{color:#7692c3;font-size:24px}#agent-module-preview .al-module{background:white;border:1px solid var(--al-line);border-radius:var(--al-radius);padding:22px;margin-top:0;min-width:0}
+    #agent-module-preview .al-module-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:18px}#agent-module-preview .al-module-name{display:flex;align-items:center;gap:10px}
+    #agent-module-preview .al-tabs{display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--al-line);margin-bottom:20px}#agent-module-preview .al-tabs button{border:0;border-radius:0;padding:8px 0;color:var(--al-muted);background:transparent}
+    #agent-module-preview .al-tabs button[aria-selected=true]{color:var(--al-blue);box-shadow:0 2px var(--al-blue)}#agent-module-preview label{display:block;font-size:12px;margin-bottom:15px}#agent-module-preview label span{display:block;margin-bottom:6px}
+    #agent-module-preview input,#agent-module-preview textarea{font:inherit;width:100%;border:1px solid var(--al-line);border-radius:8px;background:#fbfcff;padding:10px;color:var(--al-text);min-width:0}#agent-module-preview input[readonly]{color:var(--al-muted)}#agent-module-preview textarea{min-height:90px;resize:vertical}
+    #agent-module-preview .al-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}#agent-module-preview .al-help{border-top:1px solid var(--al-line);padding-top:15px;margin-top:22px;color:var(--al-muted);font-size:12px}
+    #agent-module-preview .al-help button{color:var(--al-blue);border:0;padding:3px 0;background:transparent;font-size:12px}#agent-module-preview .al-help-content{background:#f5f8ff;padding:12px;margin-top:10px;border-radius:8px}
+    #agent-module-preview .al-log{flex:0 0 262px;border-left:1px solid var(--al-line);background:white;padding:21px 18px;min-width:0}#agent-module-preview .al-log-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:25px;gap:8px}
+    #agent-module-preview .al-log-head button{font-size:11px;padding:4px 7px}#agent-module-preview .al-log-idle{display:grid;place-items:center;padding:30px 0 22px;color:#879ab9}#agent-module-preview .al-log-idle svg{width:32px;height:32px;margin-bottom:10px}
+    #agent-module-preview .al-log ol{padding-left:18px;font-size:12px;color:var(--al-muted)}#agent-module-preview .al-log li{margin:10px 0;overflow-wrap:anywhere}#agent-module-preview .al-response{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;background:#f5f8ff;padding:13px;border-radius:9px}
+    #agent-module-preview .al-reward{background:#ebf2ff;border:1px solid #9fbcf6;border-radius:var(--al-radius);padding:22px;margin-top:16px}#agent-module-preview .al-reward h3{color:#164cb6;margin:8px 0}#agent-module-preview .al-reward p{font-size:13px}#agent-module-preview .al-reward svg{color:var(--al-blue)}
+    #agent-module-preview .al-footer{font-size:11px;color:var(--al-muted);padding:10px 24px;border-top:1px solid var(--al-line);background:white;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    #agent-module-preview .al-footer button{font-size:11px;padding:1px 5px;border:0;color:var(--al-muted)}#agent-module-preview .al-running{animation:al-spin 1.2s linear infinite}#agent-module-preview .al-celebrate{animation:al-pop .55s ease-out}
+    #agent-module-preview.is-fullscreen .al-top,#agent-module-preview.is-fullscreen .al-directory,#agent-module-preview.is-fullscreen .al-log,#agent-module-preview.is-fullscreen .al-footer,#agent-module-preview.is-fullscreen #al-level-label,#agent-module-preview.is-fullscreen #al-level-title,#agent-module-preview.is-fullscreen #al-level-sub{display:none}
+    #agent-module-preview.is-fullscreen .al-body{padding:12px}#agent-module-preview.is-fullscreen .al-editor-layout{margin-top:0;grid-template-columns:minmax(0,1fr)}#agent-module-preview.is-fullscreen .al-module{min-height:520px}
+    @container(max-width:500px){#agent-module-preview .al-editor-layout.is-docked{grid-template-columns:minmax(0,1fr)}#agent-module-preview .is-docked .al-graph{min-height:0;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;padding:12px}#agent-module-preview .is-docked .al-node{width:auto;min-width:130px;padding:12px}#agent-module-preview .is-docked .al-arrow{transform:none}}
+    @keyframes al-spin{to{transform:rotate(360deg)}}@keyframes al-pop{0%{transform:translateY(12px) scale(.97)}100%{transform:translateY(0) scale(1)}}
+    @media(prefers-reduced-motion:reduce){#agent-module-preview .al-running,#agent-module-preview .al-celebrate{animation:none}}
+    @media(max-width:760px){#agent-module-preview .al-shell{flex-wrap:wrap}#agent-module-preview .al-directory{flex-basis:100%;border-bottom:1px solid var(--al-line);border-right:0}#agent-module-preview .al-directory button{width:auto}#agent-module-preview .al-log{flex-basis:100%;border-left:0;border-top:1px solid var(--al-line)}#agent-module-preview .al-log-idle{padding:10px 0}#agent-module-preview .al-body{padding:20px}#agent-module-preview .al-fields{grid-template-columns:1fr;gap:0}#agent-module-preview .al-module{padding:16px}}
+    @media(pointer:coarse){#agent-module-preview button{min-height:44px}#agent-module-preview input,#agent-module-preview textarea{font-size:16px}}
+  </style>
+  <header class="al-top"><div class="al-brand"><span class="al-emblem"><i data-lucide="workflow" aria-hidden="true"></i></span><div>从零开始的 Agent 学习<small>亲手构建，观察每一次调用</small></div></div><div class="al-toolbar"><button id="al-nav-toggle" aria-expanded="false" aria-controls="al-directory"><i data-lucide="panel-left" aria-hidden="true"></i>关卡目录</button><button id="al-log-toggle" aria-expanded="true" aria-controls="al-log"><i data-lucide="panel-right" aria-hidden="true"></i>运行日志</button></div></header>
+  <div class="al-shell">
+    <nav class="al-directory" id="al-directory" aria-label="关卡目录" hidden><p class="al-label">学习路线</p><button class="al-current" id="al-level-one">01 · 连接模型</button><button id="al-level-two" disabled>02 · 组织消息</button><button disabled>03 · 调用工具</button></nav>
+    <div class="al-body">
+      <p class="al-label" id="al-level-label">LEVEL 01</p><h2 id="al-level-title">连接你的第一个模型</h2><p class="al-sub" id="al-level-sub">从一个 LLM 模块开始，让它回答你的问题。</p>
+      <div class="al-editor-layout" id="al-editor-layout">
+      <div id="al-graph-view"><div class="al-graph" aria-label="关卡组件图"><button class="al-node" id="al-message-node" aria-pressed="false" hidden><span class="al-icon"><i data-lucide="messages-square" aria-hidden="true"></i></span><strong>消息组装</strong><small>messages.build</small><span class="al-state">本关新增</span></button><span class="al-arrow" id="al-graph-arrow" hidden aria-label="消息传入模型">→</span><button class="al-node" id="al-llm-node" aria-pressed="false"><span class="al-icon" id="al-node-icon"><i data-lucide="brain-circuit" aria-hidden="true"></i></span><strong>LLM Call</strong><small>一次模型调用</small><span class="al-state" id="al-node-state">待配置 · 点击打开</span></button></div></div>
+      <div id="al-module-view" hidden><div class="al-module"><div class="al-pane-actions"><button id="al-back"><i data-lucide="panel-right-close" aria-hidden="true"></i>收起功能页</button><button data-fullscreen aria-pressed="false"><i data-lucide="maximize-2" aria-hidden="true"></i><span class="al-fullscreen-label">全屏显示</span></button></div><div class="al-module-head"><div class="al-module-name"><span class="al-icon" id="al-title-icon"><i data-lucide="brain-circuit" aria-hidden="true"></i></span><div><h3 id="al-module-title">LLM Call</h3><span class="al-sub" id="al-module-caption">连接、输入与回复</span></div></div><span class="al-state" id="al-module-state">待配置</span></div>
+      <div class="al-tabs" role="tablist" aria-label="LLM 功能"><button role="tab" id="al-tab-config" aria-controls="al-config" aria-selected="true">配置</button><button role="tab" id="al-tab-input" aria-controls="al-input" aria-selected="false" hidden>输入消息</button><button role="tab" id="al-tab-result" aria-controls="al-result" aria-selected="false" hidden>回复</button></div>
+      <div id="al-config" role="tabpanel" aria-labelledby="al-tab-config"><div class="al-fields"><label><span>服务地址</span><input readonly value="https://example.com/v1" aria-label="服务地址示意"></label><label><span>模型名称</span><input readonly value="demo-model" aria-label="模型名称示意"></label></div><label><span>API key</span><input readonly value="••••••••••••" aria-label="演示密钥占位，不接收真实密钥"></label><p class="al-sub">当前为交互示意，无需填写真实密钥。</p><button class="al-primary" id="al-bind"><i data-lucide="plug" aria-hidden="true"></i>完成配置（演示）</button><div class="al-help">需要帮助时再看 <button data-help="config">如何获取 API key 与配置模型？</button><div class="al-help-content" id="al-help-config" hidden>实际页面将在此展开配置教学。配置会绑定当前会话，点击发送消息时才调用模型。</div></div></div>
+      <div id="al-input" role="tabpanel" aria-labelledby="al-tab-input" hidden><p class="al-sub">模型已配置。想好第一个问题，再发给它。</p><label><span>你的消息</span><textarea id="al-prompt" aria-label="演示消息">用一个生活中的例子解释什么是 Agent。</textarea></label><div class="al-toolbar"><button class="al-primary" id="al-run"><i data-lucide="send" aria-hidden="true"></i>发送消息（演示）</button><button id="al-stop" hidden>停止运行</button></div><div class="al-help">需要帮助时再看 <button data-help="input">这条消息会怎样发送给模型？</button><div class="al-help-content" id="al-help-input" hidden>实际页面将在此展开当前功能的教学与分级提示。右侧记录显示每次请求的真实执行过程。</div></div></div>
+      <div id="al-result" role="tabpanel" aria-labelledby="al-tab-result" hidden><p class="al-response">Agent 就像一位能采取行动的助理：理解你的目标，选择合适的工具，再根据结果调整下一步。</p><p class="al-sub">演示回复 · 无真实模型请求</p><button id="al-try">修改消息再试一次</button><div class="al-help"><button data-help="result">如何读懂这次运行？</button><div class="al-help-content" id="al-help-result" hidden>在右侧查看状态、模型、用量与日志。真正的通关以评测通过并保存成功为准。</div></div></div>
+      </div></div>
+      <div class="al-module" id="al-compose-view" hidden><div class="al-pane-actions"><button id="al-compose-back"><i data-lucide="panel-right-close" aria-hidden="true"></i>收起功能页</button><button data-fullscreen aria-pressed="false"><i data-lucide="maximize-2" aria-hidden="true"></i><span class="al-fullscreen-label">全屏显示</span></button></div><h3 style="margin-top:18px">消息组装</h3><p class="al-sub">第 1 轮 · 建立首次问答</p><div class="al-tabs" role="tablist" aria-label="消息组装功能"><button role="tab" aria-selected="true" aria-controls="al-compose-panel" id="al-compose-tab">组织消息</button></div><div role="tabpanel" id="al-compose-panel" aria-labelledby="al-compose-tab"><label><span>System · 助手的职责</span><textarea readonly>请帮助我制定学习计划。</textarea></label><label><span>User · 当前输入</span><textarea readonly>我想学习 Python，帮我制定入门计划。</textarea></label><p class="al-sub">第二关布局示意。会话历史与输出格式在学习推进后解锁。</p><div class="al-help"><button data-help="compose">了解消息角色与当前轮提示</button><div class="al-help-content" id="al-help-compose" hidden>教学出现在所属功能操作底部。</div></div></div></div>
+      </div>
+      <div class="al-reward" id="al-reward" role="status" hidden><i data-lucide="badge-check" aria-hidden="true"></i><h3>第一关通关！</h3><p>你完成了第一次模型调用。<br>已解锁组件：<strong>LLM Call</strong></p><button class="al-primary" id="al-next">进入下一关 <i data-lucide="arrow-right" aria-hidden="true"></i></button></div>
+    </div>
+    <aside class="al-log" id="al-log" aria-label="运行日志"><div class="al-log-head"><h3>运行日志</h3><button id="al-log-close">收起</button></div><div class="al-log-idle" id="al-log-empty"><i data-lucide="activity" aria-hidden="true"></i><span class="al-sub">等待第一次运行</span></div><p class="al-state" id="al-log-status">尚未运行</p><ol id="al-log-lines" aria-live="polite"></ol><div class="al-response" id="al-log-response" hidden></div></aside>
+  </div>
+  <footer class="al-footer"><span>交互草图 · 所有配置、回复与通关均为演示</span><button id="al-reset">重置演示</button></footer>
+  <script>
+    (()=>{
+      const root=document.getElementById('agent-module-preview');
+      const q=id=>root.querySelector('#'+id);
+      const state={level:1,bound:false,running:false,done:false,screen:'graph',tab:'config',logs:[],radius:14,fullscreen:false};
+      let timer;
+      function select(tab){state.tab=tab;['config','input','result'].forEach(key=>{q('al-'+key).hidden=key!==tab;q('al-tab-'+key).setAttribute('aria-selected',String(key===tab));});}
+      function screen(next){
+        state.screen=next;if(next==='graph')state.fullscreen=false;
+        const open=next!=='graph';root.classList.toggle('is-fullscreen',state.fullscreen&&open);
+        q('al-editor-layout').classList.toggle('is-docked',open&&!state.fullscreen);
+        q('al-graph-view').hidden=state.fullscreen&&open;q('al-module-view').hidden=next!=='llm';q('al-compose-view').hidden=next!=='compose';
+        q('al-llm-node').setAttribute('aria-pressed',String(next==='llm'));q('al-message-node').setAttribute('aria-pressed',String(next==='compose'));
+        root.querySelectorAll('[data-fullscreen]').forEach(button=>{button.setAttribute('aria-pressed',String(state.fullscreen));button.querySelector('.al-fullscreen-label').textContent=state.fullscreen?'退出全屏':'全屏显示';});
+      }
+      function render(){
+        root.style.setProperty('--al-radius',state.radius+'px');
+        const status=state.running?'正在调用…':state.done?'调用已完成':state.bound?'已配置':'待配置';
+        q('al-node-state').textContent=status+(state.bound?'':' · 点击打开');q('al-module-state').textContent=status;
+        q('al-node-icon').classList.toggle('al-running',state.running);q('al-title-icon').classList.toggle('al-running',state.running);
+        q('al-tab-input').hidden=!state.bound;q('al-tab-result').hidden=!state.done;q('al-stop').hidden=!state.running;q('al-run').disabled=state.running;
+        q('al-reward').hidden=!state.done||state.level!==1;q('al-level-two').disabled=!state.done;
+        q('al-log-empty').hidden=state.logs.length>0;
+        q('al-log-lines').replaceChildren(...state.logs.map(line=>{const li=document.createElement('li');li.textContent=line;return li;}));
+        q('al-message-node').hidden=state.level!==2;q('al-graph-arrow').hidden=state.level!==2;
+        q('al-level-label').textContent=state.level===1?'LEVEL 01':'LEVEL 02';q('al-level-title').textContent=state.level===1?'连接你的第一个模型':'组织模型看到的消息';
+        q('al-level-sub').textContent=state.level===1?'从一个 LLM 模块开始，让它回答你的问题。':'点击消息组装，组织角色与当前输入。';
+        screen(state.screen);select(state.tab);
+      }
+      function showLog(open){q('al-log').hidden=!open;q('al-log-toggle').setAttribute('aria-expanded',String(open));}
+      q('al-nav-toggle').onclick=()=>{q('al-directory').hidden=!q('al-directory').hidden;q('al-nav-toggle').setAttribute('aria-expanded',String(!q('al-directory').hidden));};
+      q('al-log-toggle').onclick=()=>showLog(q('al-log').hidden);q('al-log-close').onclick=()=>showLog(false);
+      q('al-llm-node').onclick=()=>{screen('llm');q('al-tab-'+state.tab).focus();};
+      q('al-message-node').onclick=()=>{screen('compose');q('al-compose-tab').focus();};
+      q('al-back').onclick=()=>{screen('graph');q('al-llm-node').focus();};q('al-compose-back').onclick=()=>{screen('graph');q('al-message-node').focus();};
+      root.querySelectorAll('[data-fullscreen]').forEach(button=>button.onclick=()=>{state.fullscreen=!state.fullscreen;screen(state.screen);button.focus();});
+      root.addEventListener('keydown',event=>{if(event.key==='Escape'&&state.fullscreen){state.fullscreen=false;screen(state.screen);root.querySelector((state.screen==='llm'?'#al-module-view':'#al-compose-view')+' [data-fullscreen]').focus();}});
+      ['config','input','result'].forEach(tab=>q('al-tab-'+tab).onclick=()=>select(tab));
+      q('al-bind').onclick=()=>{state.bound=true;select('input');render();q('al-tab-input').focus();};
+      q('al-run').onclick=()=>{
+        if(state.running)return;state.running=true;state.logs=['输入已提交（演示）','LLM Call · 正在执行'];q('al-log-status').textContent='模型调用中';q('al-log-response').hidden=true;render();
+        timer=setTimeout(()=>{state.running=false;state.done=true;state.logs.push('模型返回完整回复','评测通过 · 快照已保存（演示）');q('al-log-status').textContent='运行完成';q('al-log-response').hidden=false;q('al-log-response').textContent='已收到完整回复。';if(state.screen==='llm'&&state.tab==='input')select('result');render();q('al-reward').classList.add('al-celebrate');},2400);
+      };
+      q('al-stop').onclick=()=>{clearTimeout(timer);state.running=false;state.logs.push('已停止 · 本次不通关');q('al-log-status').textContent='已停止';render();};
+      q('al-try').onclick=()=>{select('input');q('al-prompt').focus();};
+      function nextLevel(){state.level=2;screen('graph');q('al-directory').hidden=true;q('al-nav-toggle').setAttribute('aria-expanded','false');render();}
+      q('al-next').onclick=nextLevel;q('al-level-two').onclick=nextLevel;
+      q('al-level-one').onclick=()=>{state.level=1;screen('graph');q('al-directory').hidden=true;q('al-nav-toggle').setAttribute('aria-expanded','false');render();};
+      root.querySelectorAll('[data-help]').forEach(button=>button.onclick=()=>{const panel=q('al-help-'+button.dataset.help);panel.hidden=!panel.hidden;});
+      q('al-reset').onclick=()=>{clearTimeout(timer);Object.assign(state,{level:1,bound:false,running:false,done:false,screen:'graph',tab:'config',logs:[],fullscreen:false});q('al-log-response').hidden=true;q('al-log-status').textContent='尚未运行';q('al-directory').hidden=true;q('al-nav-toggle').setAttribute('aria-expanded','false');q('al-reward').classList.remove('al-celebrate');showLog(true);render();};
+      render();
+      if(globalThis.Tweak){const tweak=new Tweak({container:root,onChange:render});tweak.addSlider(state,'radius',{label:'模块圆角',min:8,max:22,step:2,unit:'px'});}
+    })();
+  </script>
+</div>

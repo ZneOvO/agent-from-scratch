@@ -1,0 +1,163 @@
+@import './styles/tokens.css';
+
+/*
+ * Global base and app shell.
+ *
+ * The element-level rules below (button, section, details, small…) reach every screen.
+ * They stay until each screen has moved to component classes (docs/plans/ui-refresh-b,
+ * phases 3-5); only their colours and shapes come from the design tokens for now.
+ */
+
+/* ---------- Base elements ---------- */
+:root { font-family: var(--font-ui); font-size: 14px; line-height: 1.6; font-synthesis: none; color: var(--ink); background: var(--bg-canvas); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg-canvas); }
+h1, h2, h3, h4, p { margin-top: 0; }
+h1 { font-size: 28px; letter-spacing: -.7px; margin-bottom: 0; }
+h2 { font-size: 20px; margin-bottom: 14px; }
+h3 { font-size: 17px; }
+small { display: block; color: var(--ink-muted); }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 12px; max-height: 400px; overflow: auto; }
+
+button, input, textarea { font: inherit; }
+button { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 7px 13px; background: var(--bg-surface); color: var(--ink); cursor: pointer; }
+button:hover { background: var(--bg-hover); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+input, textarea { width: 100%; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px; background: var(--bg-surface); color: var(--ink); }
+textarea { resize: vertical; min-height: 80px; }
+input[type=checkbox] { width: auto; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+section { margin-bottom: 18px; padding: 22px; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--bg-surface); }
+section section { margin-bottom: 12px; padding: 0; border: 0; }
+details { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+summary { margin-bottom: 12px; font-weight: 600; cursor: pointer; }
+dialog { color: var(--ink); background: var(--bg-surface); border-color: var(--line); }
+
+/* ---------- Shared building blocks ---------- */
+button.primary, .primary, button.primary:hover, .primary:hover, button.primary:focus-visible, .primary:focus-visible, button.primary:active, .primary:active { color: var(--ink-on-accent); }
+button.primary, .primary { background: var(--accent); border-color: var(--accent); }
+button.primary:hover, .primary:hover, button.primary:focus-visible, .primary:focus-visible { background: var(--accent-hover); border-color: var(--accent-hover); }
+button.primary:active, .primary:active { background: var(--accent-active); border-color: var(--accent-active); }
+.danger { color: var(--danger-ink); border-color: var(--danger-line); }
+.field { display: block; margin-bottom: 15px; }
+.field > span { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.actions span { font-size: 12px; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
+.eyebrow { margin-bottom: 6px; font-size: 12px; font-weight: 700; letter-spacing: 1.3px; color: var(--ink-muted); }
+.banner, .notice { padding: 12px 16px; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; }
+.empty { padding: 50px; }
+
+/* ---------- App shell ---------- */
+.app { margin: 0; padding: 0; }
+
+/* The single top bar: directory button, then either the course title or the level's own controls. */
+.app-header { position: relative; z-index: 12; display: flex; align-items: center; gap: 10px; height: 48px; margin: 0; padding: 0 12px; background: var(--bg-surface); border-bottom: 1px solid var(--line); }
+.app-bar-slot { display: flex; flex: 1; align-items: center; min-width: 0; }
+.workspace-brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap; }
+.workspace-brand h1 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; letter-spacing: 0; }
+.workspace-brand small { overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.workspace-icon { flex: none; width: 17px; height: 17px; vertical-align: middle; }
+.header-actions { display: flex; align-items: center; justify-content: flex-end; flex: none; gap: 8px; }
+.version { padding: 3px 12px; border-radius: 20px; background: var(--bg-inset); font-size: 12px; }
+.app > .banner { margin: 0; padding: 7px 24px; border-radius: 0; font-size: 12px; }
+.app-notice { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 16px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; }
+
+.workspace-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0; }
+.workspace-content { min-width: 0; padding: 24px; }
+.graphical-workspace { padding: 0; }
+.workspace-fullscreen > .app-header, .workspace-fullscreen > .banner { display: none; }
+.workspace-fullscreen .workspace-content { padding: 12px; }
+
+/* A canvas level fills the window below the bar, whatever notices sit in between. */
+.app-workbench { display: flex; flex-direction: column; height: 100vh; }
+.app-workbench > .workspace-layout { flex: 1; min-height: 0; }
+.app-workbench .workspace-content { display: flex; flex-direction: column; min-height: 0; }
+.app-workbench .legacy-session-lock { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.app-workbench .canvas-workbench { flex: 1; height: auto; }
+
+/* Course directory: a drawer over the workspace. */
+.course-backdrop { position: fixed; z-index: 40; inset: 0; background: var(--scrim); }
+.course-navigation { position: fixed; z-index: 41; top: 0; bottom: 0; left: 0; display: none; flex-direction: column; width: 320px; max-width: 85vw; border-radius: 0 14px 14px 0; background: var(--bg-surface); box-shadow: var(--shadow-dialog); }
+.navigation-open .course-navigation { display: flex; }
+.panel-fullscreen .course-navigation { display: none; }
+.course-heading { display: flex; align-items: center; gap: 10px; flex: none; padding: 16px 12px 12px 20px; }
+.course-heading > div { flex: 1; min-width: 0; line-height: 1.35; }
+.course-heading strong { display: block; font-size: 16px; font-weight: 600; }
+.course-heading small { font-size: 12px; }
+.course-levels { display: flex; flex: 1; flex-direction: column; gap: 2px; min-height: 0; overflow: auto; padding: 4px 10px 12px; }
+.course-level { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 12px; align-items: center; flex: none; padding: 10px; border: 0; border-radius: var(--radius-lg); background: transparent; text-align: left; }
+.course-level:hover:enabled { background: var(--bg-hover); }
+.course-level:disabled { opacity: 1; }
+.course-level-mark { display: grid; place-items: center; grid-row: span 2; width: 30px; height: 30px; border-radius: 50%; font-weight: 600; }
+.course-level[data-state=passed] .course-level-mark { background: var(--success-soft); color: var(--success-ink); }
+.course-level[data-state=open] .course-level-mark { border: 2px solid var(--accent); color: var(--accent); }
+.course-level[data-state=locked] .course-level-mark { background: var(--bg-hover); color: var(--ink-muted); }
+.course-level strong { font-weight: 600; }
+.course-level[data-state=locked] strong { color: var(--ink-muted); }
+.course-level small { grid-column: 2; font-size: 12px; }
+.course-level[aria-current=step], .course-level[aria-current=step]:hover:enabled { background: var(--accent-soft); }
+.course-level[aria-current=step] strong { color: var(--accent-ink); }
+.course-navigation .future { flex: none; margin: 10px 0 0; padding: 12px 10px 0; border-top: 1px solid var(--line-soft); color: var(--ink-muted); font-size: 12px; font-weight: 600; }
+.course-navigation .future small { margin-top: 6px; font-weight: 400; line-height: 1.8; }
+.course-version { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 20px; border-top: 1px solid var(--line-soft); color: var(--ink-muted); font-size: 12px; }
+.course-dev-info { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+/*
+ * These navs were styled by a global `nav button` rule and then partly overridden.
+ * The rule is now scoped to them (at zero specificity, so their own CSS still wins)
+ * and goes away when each screen is rebuilt.
+ */
+:where(.tutorial-topics, .session-tabs, .session-model-connections) button { display: grid; grid-template-columns: 28px 1fr; width: 100%; margin-bottom: 10px; padding: 15px 12px; border-color: transparent; background: transparent; text-align: left; }
+:where(.tutorial-topics, .session-tabs, .session-model-connections) button span { grid-row: span 2; color: var(--ink-muted); font-size: 12px; }
+:where(.tutorial-topics, .session-tabs, .session-model-connections) button small { grid-column: 2; }
+
+/* ---------- Completion reward ---------- */
+.completion-reward { margin: 18px 0 0; padding: 22px; border: 1px solid transparent; border-radius: var(--radius-xl); background: var(--success-soft); }
+.completion-reward h3 { margin: 8px 0; color: var(--success-ink); }
+.completion-reward p { margin-bottom: 6px; font-size: 13px; }
+.reward-mark { color: var(--success); }
+.reward-mark .workspace-icon { width: 24px; height: 24px; }
+.celebrate { animation: reward-arrive .55s ease-out; }
+@keyframes reward-arrive { from { transform: translateY(12px) scale(.97); } to { transform: translateY(0) scale(1); } }
+
+/* ---------- Readers: reading never changes the source used by editors, requests or scoring ---------- */
+.bounded-content { min-width: 0; max-width: 100%; max-height: min(36vh, 360px); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.bounded-content:focus-visible, .markdown-table:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bounded-content[aria-label='历史消息编辑列表'] { max-height: 26vh; }
+.reader-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: .4rem 0; white-space: normal; }
+.reader-actions button { padding: .35rem .65rem; font-size: 12px; }
+.model-reply, .raw-text, .json-inspector { min-width: 0; max-width: 100%; margin: .6rem 0; }
+.model-markdown { white-space: normal; line-height: 1.65; overflow-wrap: anywhere; }
+.model-markdown > :first-child { margin-top: 0; }
+.model-markdown > :last-child { margin-bottom: 0; }
+.model-markdown blockquote { margin: .8rem 0; padding-left: 1rem; border-left: 3px solid var(--line-strong); color: var(--ink-muted); }
+.model-markdown pre, .session-workspace .model-markdown pre, .raw-text pre, .session-workspace .raw-text pre { max-width: 100%; margin: .5rem 0; overflow: auto; white-space: pre; overflow-wrap: normal; word-break: normal; }
+.model-markdown pre code { white-space: pre; }
+.model-markdown code { font-family: var(--font-mono); }
+.inline-markdown { display: inline; }
+.inline-markdown code { white-space: pre-wrap; }
+.markdown-table { max-width: 100%; overflow: auto; }
+.markdown-table table { border-collapse: collapse; }
+.markdown-table th, .markdown-table td { padding: .35rem .6rem; border: 1px solid var(--line); }
+.remote-image { color: var(--ink-muted); }
+.remote-image a { margin-left: .5rem; }
+.json-inspector ul { margin: 0; padding: 0; list-style: none; }
+.json-inspector li > button { display: flex; gap: 1rem; width: 100%; min-width: 0; margin: .25rem 0; text-align: left; }
+.json-inspector li > button strong { flex: 0 0 min(30%, 180px); overflow-wrap: anywhere; }
+.json-inspector li > button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.json-inspector > .bounded-content { max-height: 30vh; }
+.json-path { overflow-wrap: anywhere; font-size: 12px; }
+.session-artifact .model-markdown a { display: inline; }
+.session-chat .reader-actions { white-space: normal; }
+
+/* ---------- Environment ---------- */
+@media (max-width: 760px) {
+  .workspace-content { padding: 20px; }
+}
+@media (pointer: coarse) { button { min-height: 44px; } input, textarea { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .celebrate { animation: none; }
+}

@@ -1,0 +1,48 @@
+# Preserve approved plan bytes and archival evidence hashes across worktrees.
+/docs/plans/blue-white-progressive-ui/** -text
+/docs/plans/level-04-build-loop/** -text
+
+# Preserve the approved level 05 plan and frozen design input bytes.
+/docs/plans/level-05-session-control/** -text
+/CONTEXT.md -text
+/docs/adr/0003-browser-client-and-server-runtime.md -text
+/docs/architecture-guide/02-one-run.md -text
+/docs/architecture-guide/README.md -text
+/docs/architecture-modules/02-capabilities.md -text
+/docs/architecture-modules/03-authoring.md -text
+/docs/architecture-modules/04-runtime.md -text
+/docs/architecture-modules/05-environment.md -text
+/docs/architecture-modules/06-evaluation.md -text
+/docs/architecture-modules/08-workspace.md -text
+/docs/architecture-modules/09-application.md -text
+/docs/architecture-modules/shared-contracts.md -text
+/docs/architecture.md -text
+/docs/curriculum.md -text
+/docs/evaluation.md -text
+/docs/level-design.md -text
+/docs/levels/03-call-tools.md -text
+/docs/levels/04-build-loop.md -text
+/docs/levels/05-load-skill.md -text
+/docs/levels/05-session-and-control.md -text
+/docs/levels/06-context-and-compaction.md -text
+/docs/levels/07-skills-and-resources.md -text
+/docs/research/pi-harness/06-curriculum-alignment.md -text
+/docs/research/pi-harness/08-direction-decisions.md -text
+/docs/research/pi-harness/10-curriculum-reassessment.md -text
+/docs/research/pi-harness/README.md -text
+
+/docs/work-products/level-05-session-control/g01/real-commandcode-repair-conditionals/level05-real-ledger.jsonl -text
+/docs/work-products/level-05-session-control/g01/real-final-closeout-verified/level05-real-ledger.jsonl -text
+
+/docs/work-products/level-05-session-control/g01/final-seal/level05-real-ledger.jsonl -text
+
+# Preserve approved first-four canvas plan bytes across worktrees.
+/docs/plans/first-four-canvas-experience/** -text
+
+# Preserve the hash-locked upstream WebView2 license bytes.
+/scripts/launcher/licenses/webview2-fixed-runtime.html -text -whitespace
+
+# Preserve the approved canvas editability plan bytes across worktrees.
+/docs/plans/canvas-editability-budget-singletons/** -text
+
+/docs/plans/canvas-space-and-task-view/** -text

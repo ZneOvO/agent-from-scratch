@@ -1,0 +1,74 @@
+{
+  "reviewedAt": "2026-09-30T20:47:35.626Z",
+  "testedCommit": "d6739aacc7952d4bd8bb6671226ca00faa4178ca",
+  "checks": [
+    {
+      "index": 2,
+      "runId": "run-5707bffa-1b76-4942-b9c6-3d1e196e95a2",
+      "status": "completed",
+      "knownModelCalls": 1,
+      "verifiedContentRefs": 4,
+      "usage": {
+        "inputTokens": 350,
+        "outputTokens": 51,
+        "totalTokens": 401
+      }
+    },
+    {
+      "index": 3,
+      "runId": "run-eb18a4ab-1ae4-4a3f-91b4-209d48fcb683",
+      "status": "completed",
+      "knownModelCalls": 1,
+      "verifiedContentRefs": 2,
+      "usage": {
+        "inputTokens": 4857,
+        "outputTokens": 400,
+        "totalTokens": 5257
+      }
+    },
+    {
+      "index": 4,
+      "runId": "run-1fbeec72-d8aa-4193-bb3f-14801516892d",
+      "status": "completed",
+      "knownModelCalls": 2,
+      "verifiedContentRefs": 8,
+      "usage": {
+        "inputTokens": 15216,
+        "outputTokens": 236,
+        "totalTokens": 15452
+      }
+    }
+  ],
+  "knownModelCalls": 4,
+  "oldUncertainUpperBound": 1,
+  "totalActualRange": [
+    4,
+    5
+  ],
+  "reserved": 9,
+  "finalAttempts": 1,
+  "success": true,
+  "completionId": "completion-a2bba8db-bc25-422c-a5d1-a50abc809135",
+  "evaluationId": "a2bba8db-bc25-422c-a5d1-a50abc809135",
+  "frozenLimits": {
+    "maxSteps": 256,
+    "maxModelCalls": 6,
+    "maxToolCalls": 4,
+    "maxDurationMs": 300000,
+    "maxContextCodePoints": 197632,
+    "maxInputCodePoints": 2000,
+    "maxSystemCodePoints": 2000,
+    "maxUserCodePoints": 2000,
+    "maxOutputTokens": 2048,
+    "modelTimeoutMs": 60000,
+    "toolTimeoutMs": 30000,
+    "maxDownloadBytes": 2097152,
+    "maxDecodedBytes": 2097152,
+    "maxRedirects": 5
+  },
+  "screenshotsVisuallyReviewed": [
+    "real-cards-1440.png",
+    "real-cards-390.png"
+  ],
+  "noNewCallsDuringReview": true
+}

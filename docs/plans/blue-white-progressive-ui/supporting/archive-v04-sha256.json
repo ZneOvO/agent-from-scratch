@@ -1,0 +1,118 @@
+[
+  {
+    "path": "implementation-plan.md",
+    "sha256": "a2048f6a25f7147546ec733fde42513d4a71f8cb7217de9745f745bbe0af34f7"
+  },
+  {
+    "path": "plan-manifest.json",
+    "sha256": "510a42fbb53d96da679ce40bdba84b1e187b7eb8fb7a687b6f02312ccaf1b4a4"
+  },
+  {
+    "path": "task-dag.md",
+    "sha256": "529dd00d7e2f7d2a3888c7bba28acf53ee847220de5ff6a2c523da9810b60594"
+  },
+  {
+    "path": "archive/v0.3.0/implementation-plan.md",
+    "sha256": "14a366735d74c5dbbf82853621094c55e669d5d262c7842f4e127a69e516652b"
+  },
+  {
+    "path": "archive/v0.3.0/plan-manifest.yaml",
+    "sha256": "59d9326e2d8eadf2c63b410fabb119c339a6d11a02782ce2a467ed3783043e37"
+  },
+  {
+    "path": "archive/v0.3.0/planning-decisions.md",
+    "sha256": "fb1a7c8b05de65ed752d1a17b3c69f2fd2c9983f925e5a5df6c13e6cb6be0f48"
+  },
+  {
+    "path": "archive/v0.3.0/requirement-evidence-map.md",
+    "sha256": "e824741adc2f9faad6c991c4b42ee5d81de1c944582e474ea03a1d4d9bd264e9"
+  },
+  {
+    "path": "archive/v0.3.0/task-dag.md",
+    "sha256": "9131f26dc9f03bfbe5ab00fc8a581f805caf2b1fbfdf7cbeb5d60578c6493541"
+  },
+  {
+    "path": "archive/v0.3.0/nodes/G01.md",
+    "sha256": "1a33fd8fc456b5d502b9d4d59a6307b903e3a8a071446e36fc43a84523df8473"
+  },
+  {
+    "path": "archive/v0.3.0/nodes/N01.md",
+    "sha256": "8ca25c99f1c7d1d78931af890e1aab799c28f88f2c7d59721f244d24dd680299"
+  },
+  {
+    "path": "archive/v0.3.0/nodes/N02.md",
+    "sha256": "1c2af6b4df9b9310807757ba06c3afc9a5628724a6640dcf529a915a90312417"
+  },
+  {
+    "path": "archive/v0.3.0/nodes/N03.md",
+    "sha256": "6faed2e62144d1c0eb65ee0e9d9f7107d64bba42cb8489ceade258ae658ac73c"
+  },
+  {
+    "path": "archive/v0.3.0/supporting/design-reference.md",
+    "sha256": "67727dd32f0c9d6565baadc7e36b5d6ee92da36715f5e3af4933cfa8d4381dba"
+  },
+  {
+    "path": "archive/v0.3.0/supporting/preview-v03-docked-hover.png",
+    "sha256": "ca0768f999d1fc088dbb12d50feed1c74f0cb49b8b90df9960c7a149a1404159"
+  },
+  {
+    "path": "archive/v0.3.0/supporting/preview-v03-fullscreen.png",
+    "sha256": "48e3d62c43175da82e5cf1ac2880f44249a481825b35c16a9bcf82a746d80d9d"
+  },
+  {
+    "path": "archive/v0.3.0/supporting/preview-v03-narrow.png",
+    "sha256": "b38d84d1c66c521f237e2f06baadb27e7d4376fcba67e88dc7df021a879e1ea5"
+  },
+  {
+    "path": "archive/v0.3.0/supporting/preview-v03-verification.json",
+    "sha256": "7a35e7749e4654dbe8067eb2faa0bf1e1ffbd75200c6ec4dc07d58c3ff13b18a"
+  },
+  {
+    "path": "nodes/g01.md",
+    "sha256": "5dfab611e4a0189ffe3cd2ab65fb6fc27ea60d55074532289231f882c32f8fd9"
+  },
+  {
+    "path": "nodes/n01.md",
+    "sha256": "7dcc6b00f8a2c7446692218b045ea3cca76b5d4a53501dfda3eca1f14f66cd5c"
+  },
+  {
+    "path": "nodes/n02.md",
+    "sha256": "c1f1041744f7030c1a77ce291c6bada0b1be4d79333e886832c7dffd753d8ed5"
+  },
+  {
+    "path": "nodes/n03.md",
+    "sha256": "cc0b1ffc21fbafb7ce23a90a7027e611e5813ece2ead6a928bd070e3925b007e"
+  },
+  {
+    "path": "supporting/archive-v03-sha256.json",
+    "sha256": "9fe1b8890ec88bd158e520234a88d4c98042a64cc64660d7b5b440402f333f04"
+  },
+  {
+    "path": "supporting/design-reference.md",
+    "sha256": "67727dd32f0c9d6565baadc7e36b5d6ee92da36715f5e3af4933cfa8d4381dba"
+  },
+  {
+    "path": "supporting/migration-v04-verification.json",
+    "sha256": "7a1c436df17c017493d34a3cbd6871a9735961a91632860d8dabec3a8f7f307f"
+  },
+  {
+    "path": "supporting/plan-v04-validation.json",
+    "sha256": "beb98f624c7bc2b6d93e3bb2ea4b64c952646d61e8e87dbb467162f1e185deb0"
+  },
+  {
+    "path": "supporting/preview-v03-docked-hover.png",
+    "sha256": "ca0768f999d1fc088dbb12d50feed1c74f0cb49b8b90df9960c7a149a1404159"
+  },
+  {
+    "path": "supporting/preview-v03-fullscreen.png",
+    "sha256": "48e3d62c43175da82e5cf1ac2880f44249a481825b35c16a9bcf82a746d80d9d"
+  },
+  {
+    "path": "supporting/preview-v03-narrow.png",
+    "sha256": "b38d84d1c66c521f237e2f06baadb27e7d4376fcba67e88dc7df021a879e1ea5"
+  },
+  {
+    "path": "supporting/preview-v03-verification.json",
+    "sha256": "7a35e7749e4654dbe8067eb2faa0bf1e1ffbd75200c6ec4dc07d58c3ff13b18a"
+  }
+]

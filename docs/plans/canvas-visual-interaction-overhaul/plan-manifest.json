@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "task": "canvas-visual-interaction-overhaul",
+  "plan_version": "1.0.0",
+  "status": "APPROVED",
+  "approval": {
+    "plan_version": "1.0.0",
+    "evidence": "2026-11-01，本会话已展示v1.0.0完整计划链接、执行入口、5节点DAG、全部Owner使用gpt-6-astra/xhigh且无自动升降档、暖色视觉、前四关/共享第五关范围、原生验收与ZIP交付、真实模型/网页调用额度0，并询问是否批准v1.0.0交给long-task-manager执行。用户明确回复：批准，并给我提示词交给longtaskmanager执行。该确认覆盖整个v1.0.0计划包；施工在后续执行会话启动。批准前计划摘要：61ed5a20f1b80af2c012854bbc4ed1b1e0789a7af88f4b9ca3e6c492dd2e0736。"
+  },
+  "repo": "C:/Users/23985/Documents/ChatGPT/从零开始的agent学习",
+  "target_branch": "master",
+  "artifacts": [
+    "implementation-plan.md",
+    "supporting/baseline.json",
+    "supporting/decisions.md",
+    "supporting/investigation.md",
+    "supporting/interaction-contract.md",
+    "supporting/visual-spec.md",
+    "supporting/verification.md",
+    "supporting/design/warm-workshop-reference.html",
+    "supporting/design/component-detail-reference.html"
+  ],
+  "execution_defaults": { "model": "gpt-6-astra", "reasoning_effort": "xhigh" },
+  "execution_policy": {
+    "isolation": "task_and_node_worktrees",
+    "baseline_commit": "fccea5ce2fc102f86409c291e608a54e40ab48af",
+    "baseline_capture": "supporting/baseline.json",
+    "baseline_policy": "从已合入master的基线新建任务与节点工作树；把获批计划包带入任务树。保留主工作区全部既有未跟踪资料及旧任务工作树，不复用旧执行状态。若master漂移先核对影响。",
+    "branch_prefix": "codex/canvas-visual",
+    "max_parallel_owners": 2,
+    "max_preauthorized_escalations_per_node": 0,
+    "model_policy": "全部Owner及其接替/进一步委派使用gpt-6-astra/xhigh；用户明确指定，不自动升降档。",
+    "delivery": "verified_local_candidate_and_portable_windows_zip_no_automatic_master_merge_push_or_publish",
+    "handoff_template": "docs/handoffs/canvas-visual-interaction-overhaul/{node_id}/handoff.md",
+    "work_product_template": "docs/work-products/canvas-visual-interaction-overhaul/{node_id}/",
+    "verification": {
+      "node": "24.19.0",
+      "pnpm": "11.19.0",
+      "formal_surface": "Windows x64 WinForms WebView2 desktop",
+      "primary_client_sizes": [ { "width": 1440, "height": 900 }, { "width": 1366, "height": 768 } ],
+      "dpi_policy": "记录实际Windows缩放、客户区尺寸、DPR与宿主DPI意识；当前已知系统150%，100/125%仅在真实可测时记录，仿真不算原生。",
+      "node_checks": "affected_checks_only",
+      "full_check_owner": "g01",
+      "real_model_requests_max": 0,
+      "real_webpage_requests_max": 0,
+      "profile": "新建本任务独立fixture profile和证据目录；禁止使用个人资料及旧任务profile",
+      "old_evidence_role": "旧真实调用证明基线协议已实测；不算本次视觉/交互通过，不继承调用额度"
+    },
+    "parallel_file_ownership": {
+      "n02": "sharedcanvas/TeachingCanvas.tsx,state.ts,canvas.css,新routing/gesture模块及其测试；必要的非语义editor契约",
+      "n03": "新component-details目录、canvas-api.ts、server canvas只读查询与application路由及其测试；不改TeachingCanvas/state或CanvasWorkbench/store",
+      "n04": "待n02与n03均集成后负责CanvasWorkbench/正式store/课程插件/共享入口集成与剩余冲突"
+    },
+    "integration_order": [ "n01", "n02", "n03", "n04", "g01" ]
+  },
+  "nodes": [
+    { "id": "n01", "card": "nodes/n01.md", "depends_on": [], "execution": { "model": "gpt-6-astra", "reasoning_effort": "xhigh", "reason": "用户明确指定全部Owner为Astra xhigh；负责暖色工坊视觉系统、真实组件形态与稳定端口几何接口，包含前端设计和实现。" } },
+    { "id": "n02", "card": "nodes/n02.md", "depends_on": ["n01"], "execution": { "model": "gpt-6-astra", "reasoning_effort": "xhigh", "reason": "用户明确指定；负责自由组件生命周期、复杂图路由、吸附/重接/撤销及布局持久化一致性，包含前端交互实现与验证。" } },
+    { "id": "n03", "card": "nodes/n03.md", "depends_on": ["n01"], "execution": { "model": "gpt-6-astra", "reasoning_effort": "xhigh", "reason": "用户明确指定；负责配置及本轮详情前端、不可变运行视图和只读最近尝试查询，含前后端身份与状态边界。" } },
+    { "id": "n04", "card": "nodes/n04.md", "depends_on": ["n02","n03"], "execution": { "model": "gpt-6-astra", "reasoning_effort": "xhigh", "reason": "用户明确指定；负责全工作台与前四关接入、真实运行/评测反馈、共享设置和草稿保存整合，第五关共用样式回归。" } },
+    { "id": "g01", "card": "nodes/g01.md", "depends_on": ["n04"], "execution": { "model": "gpt-6-astra", "reasoning_effort": "xhigh", "reason": "用户明确指定；唯一跨模块门禁，核验原生窗口视觉及指针行为、正式数据恢复、最终全量检查与便携ZIP。" } }
+  ]
+}

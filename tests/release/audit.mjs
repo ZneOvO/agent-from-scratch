@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { build } from 'esbuild';
+import { save } from './common.mjs';
+
+const git = args => execFileSync('git', args, { encoding: 'utf8', windowsHide: true }).trim();
+const accepted = 'a16b203c191c5aa1d93b4a09d97fd6e8acb954eb';
+const paths = ['apps', 'packages', 'scripts', 'package.json', 'pnpm-lock.yaml', 'vite.config.ts', 'vitest.config.ts', 'tsconfig.json'];
+const changes = git(['diff', '--name-only', accepted, 'HEAD', '--', ...paths]).split('\n').filter(Boolean);
+assert.deepEqual(changes, [], 'R01 product differs from final accepted N09 and requires scoped revalidation');
+const browser = await build({ entryPoints: ['apps/web/src/main.tsx'], bundle: true, write: false, metafile: true, outdir: 'dist-audit', platform: 'browser', alias: { '@agent-learning/contracts': resolve('packages/contracts/src/index.ts') }, logLevel: 'silent' });
+const browserInputs = Object.keys(browser.metafile.inputs).filter(path => !path.startsWith('node_modules/'));
+const forbidden = browserInputs.filter(path => /(^tests\/|\/fixtures\/|^apps\/server\/|^packages\/(integrations|evaluation|environments|runtime)\/|^packages\/levels\/server\/)/.test(path));
+assert.deepEqual(forbidden, [], 'Private execution/judge or test module reachable from frontend');
+const server = await build({ entryPoints: ['apps/server/src/index.ts'], bundle: true, write: false, metafile: true, platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent' });
+const serverInputs = Object.keys(server.metafile.inputs); assert.equal(serverInputs.some(path => /^tests\/|\/fixtures\/|\.test\./.test(path)), false);
+const coreInputs = serverInputs.filter(path => /^packages\/(runtime|authoring|capabilities)\/src\//.test(path));
+const courseBranches = coreInputs.filter(path => /["'](?:connect-model|compose-messages|call-tools)["']/.test(readFileSync(path, 'utf8'))); assert.deepEqual(courseBranches, []);
+const versions = readFileSync('packages/contracts/src/common.ts', 'utf8').match(/export const VERSIONS[\s\S]*?as const/)[0];
+save('final-boundaries.json', { status: 'passed', comparedAcceptedProduct: accepted, productChangedPaths: changes, browserInputs, serverInputs, privateOrTestBrowserInputs: forbidden, coreLevelIdBranches: courseBranches, versions, historicalG02ShaEqualityAudit: 'Not rerun or modified; replaced by explicit current product equality, graph reachability and final tests. Existing G02 behavior evidence remains scoped and reusable.' });
+console.log('Current candidate source equality, browser/server import graph and generic core boundaries passed.');

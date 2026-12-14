@@ -1,0 +1,52 @@
+import { openDB } from 'idb';
+import { CANVAS_CURRENT_BUDGET, OutputBudgetMigrationSchema } from '@agent-learning/contracts';
+import type { JsonObject, Message, OutputBudgetMigration } from '@agent-learning/contracts';
+import type { ConnectionSelection, ConnectionSelections } from '../credentials/connection-metadata';
+import { ConnectionHistorySchema, ConnectionSnapshotsSchema } from '../credentials/connection-metadata';
+import type { DesktopConnection } from '../desktop/bridge';
+import { emptyCanvas, parseCanvasDocument } from '../editor/sharedcanvas';
+import type { CanvasDocument } from '../editor/sharedcanvas';
+import { stableJson } from '../../../../packages/capabilities/src';
+import { planBudgetMigration } from './output-budget-migration';
+
+export interface CanvasLearningDraft extends CanvasDocument {
+  outputBudgetMigration?: OutputBudgetMigration;
+  currentInput: string; history: Message[]; round: number; caseId: string | null;
+  maxModelCalls: number; connection: DesktopConnection; connectionHistory: DesktopConnection[]; addedRunIds: string[]; seenCompletion: boolean;
+  teachingState: JsonObject;
+  connectionHistoryByBinding?: Record<string, ConnectionSelection[]>;
+  passedConnectionSelections?: Record<string, ConnectionSelections>;
+  runConnectionSelections?: Record<string, ConnectionSelections>;
+  tool: { description: string; parameterType: 'string' | 'number'; required: boolean; parameterDescription: string; confirmed: boolean };
+}
+/** Separate namespace: old starter templates and local progress never enter this store. */
+export class CanvasWorkspaceStore {
+  private db = openDB('agent-learning-workbench-v2', 1, { upgrade(db) { db.createObjectStore('drafts'); } });
+  private queue: Promise<void> = Promise.resolve();
+  private failures = new Map<string, unknown>();
+  async load(workspace: string, level: string): Promise<CanvasLearningDraft | undefined> { await this.queue; return (await this.db).get('drafts', `${workspace}/${level}`); }
+  save(workspace: string, level: string, value: CanvasLearningDraft, isCurrent: () => boolean = () => true, expected?: CanvasLearningDraft) {
+    const snapshot = structuredClone({ ...value, ...parseCanvasDocument(value),
+      ...(value.outputBudgetMigration ? { outputBudgetMigration: OutputBudgetMigrationSchema.parse(value.outputBudgetMigration) } : {}),
+      ...(value.connectionHistoryByBinding ? { connectionHistoryByBinding: ConnectionHistorySchema.parse(value.connectionHistoryByBinding) } : {}),
+      ...(value.passedConnectionSelections ? { passedConnectionSelections: ConnectionSnapshotsSchema.parse(value.passedConnectionSelections) } : {}),
+      ...(value.runConnectionSelections ? { runConnectionSelections: ConnectionSnapshotsSchema.parse(value.runConnectionSelections) } : {}),
+    });
+    const key = `${workspace}/${level}`;
+    this.queue = this.queue.catch(() => undefined).then(async () => { try {
+      const db = await this.db;
+      if (!isCurrent()) throw new Error('草稿或运行锁已变化，未保存旧配置。');
+      const tx = db.transaction('drafts', 'readwrite'); void tx.done.catch(() => undefined);
+      if (expected && stableJson(await tx.store.get(key)) !== stableJson(expected)) { tx.abort(); throw new Error('草稿已由另一窗口修改，请重新打开后重试。'); }
+      if (!isCurrent()) { tx.abort(); throw new Error('草稿或运行锁已变化，未保存旧配置。'); }
+      await tx.store.put(snapshot, key); await tx.done; this.failures.delete(key);
+    } catch (error) { this.failures.set(key, error); throw error; } });
+    return this.queue;
+  }
+  async flush() { for (;;) { const pending = this.queue; await pending; if (pending === this.queue) break; } if (this.failures.size) throw new Error('仍有草稿尚未保存，请重试失败的关卡。'); }
+}
+export function newCanvasLearningDraft(connection: DesktopConnection, currentInput: string, inherited?: CanvasDocument, identity?: { workspaceId: string; levelId: string }): CanvasLearningDraft {
+  // Import only document fields: a source draft's processed marker belongs to its own identity.
+  const value: CanvasLearningDraft = { ...(inherited ? structuredClone(parseCanvasDocument(inherited)) : emptyCanvas()), budgetPolicy: CANVAS_CURRENT_BUDGET, connection, connectionHistory: [connection], currentInput, history: [], round: 1, caseId: null, maxModelCalls: 4, addedRunIds: [], seenCompletion: false, teachingState: {}, tool: { description: '', parameterType: 'string', required: false, parameterDescription: '', confirmed: false } };
+  return !inherited && identity ? planBudgetMigration(value, `${identity.workspaceId}/${identity.levelId}`, identity.levelId)! : value;
+}

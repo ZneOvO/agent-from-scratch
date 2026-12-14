@@ -1,0 +1,115 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { CanvasConnectionController, CanvasConnectionRegistry, officialConnection, sameConnection } from '../credentials/connection-controller';
+import { ConnectionSelectionSchema } from '../credentials/connection-metadata';
+import type { ConnectionSelection } from '../credentials/connection-metadata';
+import { HelpTip } from '../ui/HelpTip';
+
+export type ConnectionCommitReceipt = { ok: true; controller: CanvasConnectionController; isCurrent(): boolean } | { ok: false; message: string };
+export interface CanvasCredentialPanelProps {
+  controller: CanvasConnectionController; registry: CanvasConnectionRegistry; disabled?: boolean;
+  commit(selection: ConnectionSelection, importTarget?: CanvasConnectionController): Promise<ConnectionCommitReceipt>;
+  prepareImport(): Promise<CanvasConnectionController>;
+  releaseImport(handle: CanvasConnectionController): Promise<void>;
+  consumers?(savedId: string): string[];
+  /** Opens the teaching page on getting an API key. */
+  onHelpApiKey?(): void;
+}
+/** All mutation entry points are local to the inspected instance. Keys never enter a draft. */
+export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
+  const { controller, registry } = props;
+  const state = useSyncExternalStore(controller.subscribe, controller.snapshot);
+  const saved = useSyncExternalStore(registry.subscribe, registry.snapshot);
+  const [secret, setSecret] = useState('');
+  const [remember, setRemember] = useState(state.preference.autoRestore);
+  const [fields, setFields] = useState(state.connection);
+  const [mode, setMode] = useState<'saved' | 'new'>(state.preference.savedConnectionId ? 'saved' : 'new');
+  const [savedId, setSavedId] = useState(state.preference.savedConnectionId ?? '');
+  const [message, setMessage] = useState(''), [working, setWorking] = useState(false);
+  const [importing, setImporting] = useState<CanvasConnectionController>();
+  const [pending, setPending] = useState<ReturnType<CanvasConnectionController['snapshot']>['pendingImport']>();
+  const live = useRef(true), activeImport = useRef<CanvasConnectionController | undefined>(undefined);
+  const current = useRef(props); current.current = props;
+  useEffect(() => { setFields(state.connection); setSecret(''); setSavedId(state.preference.savedConnectionId ?? ''); setRemember(state.preference.autoRestore); }, [state.connection, state.preference.savedConnectionId, state.preference.autoRestore]);
+  useEffect(() => {
+    live.current = true;
+    void registry.list().catch(() => { if (live.current) setMessage('读取已保存的连接失败，请点“刷新已保存连接”再试。'); });
+    return () => { live.current = false; const handle = activeImport.current; activeImport.current = undefined; if (handle) void current.current.releaseImport(handle); };
+  }, [registry]);
+  const busy = Boolean(props.disabled || working || state.busy);
+  const finish = (text: string) => { if (live.current) setMessage(text); };
+  async function save(intent: 'save' | 'unbind' | 'import' = 'save') {
+    if (busy) return;
+    const value = secret; setSecret(''); setWorking(true); setMessage('正在保存…');
+    try {
+      const selected = intent === 'unbind' ? state.connection : intent === 'import' ? pending?.connection : mode === 'saved' ? saved.find(item => item.id === savedId) : fields;
+      if (!selected) { finish('请选一个已保存的连接，或者填写新连接。'); return; }
+      const validation = ConnectionSelectionSchema.safeParse({ connection: selected, preference: { savedConnectionId: intent === 'unbind' ? state.preference.savedConnectionId : intent === 'import' ? null : mode === 'saved' ? savedId || null : sameConnection(fields, state.connection) ? state.preference.savedConnectionId : null, autoRestore: intent === 'unbind' || intent === 'import' ? false : mode === 'saved' ? true : remember } });
+      if (!validation.success) { finish('没有保存：请检查模型服务、服务地址（要以 https:// 开头）、模型名称和模型参数。'); return; }
+      const receipt = await props.commit(validation.data, intent === 'import' ? importing : undefined);
+      if (!receipt.ok) { finish(receipt.message); return; }
+      if (!receipt.isCurrent() || !live.current) return;
+      const target = receipt.controller;
+      if (intent === 'import') {
+        const result = await target.confirmImport(); activeImport.current = undefined; setPending(undefined); setImporting(undefined);
+        finish(result.ok ? '已连接。点“运行”时才会调用模型。' : '设置已保存，但没连上。请重新导入凭据文件再试。');
+        return;
+      }
+      // A pure instance-option/display edit keeps an unchanged authorization.
+      const unchanged = sameConnection(target.snapshot().connection, validation.data.connection) && target.snapshot().ready && !value && intent === 'save' && mode === 'new';
+      const configured = unchanged ? { ok: true as const } : await target.configure(validation.data.connection, validation.data.preference);
+      if (!receipt.isCurrent() || !live.current) return;
+      if (!configured.ok) { finish('设置已保存，但没连上。请再点一次“保存并连接”。'); return; }
+      const result = intent === 'unbind' ? await target.unbind() : mode === 'saved' ? await target.restore() : value.trim() ? await target.bind(value, remember) : unchanged && remember !== target.snapshot().preference.autoRestore ? await target.remember(remember) : { ok: true as const };
+      if (!receipt.isCurrent() || !live.current) return;
+      finish(intent === 'unbind' && result.ok ? '已断开这个组件的连接。保存的连接还在，别的组件不受影响。' : result.ok ? target.snapshot().ready ? '已连接。点“运行”时才会调用模型。' : '设置已保存。填上 API key 再保存，就能连上。' : target.snapshot().ready ? '已连接，但“记住连接”没保存成功。可以点“重试记住连接”。' : '设置已保存，但没连上。请再点一次“保存并连接”。');
+    } catch { finish('没有连上，请再试一次。'); }
+    finally { if (live.current) setWorking(false); }
+  }
+  async function importFile() {
+    if (busy) return; setSecret(''); setWorking(true);
+    try {
+      const target = await props.prepareImport();
+      if (!live.current) { await props.releaseImport(target); return; }
+      activeImport.current = target;
+      const result = await target.importFile();
+      if (!live.current) { await props.releaseImport(target); return; }
+      setImporting(target); setPending(target.snapshot().pendingImport);
+      if (!result.ok) setMessage(target.snapshot().message);
+      if (!target.snapshot().pendingImport) { await props.releaseImport(target); activeImport.current = undefined; }
+    } catch { finish('没有导入成功，原来的设置没变。'); }
+    finally { if (live.current) setWorking(false); }
+  }
+  async function retryRemember() {
+    if (busy) return; setWorking(true); setMessage('正在重试记住连接…');
+    try { await controller.remember(true); finish(controller.snapshot().message); }
+    finally { if (live.current) setWorking(false); }
+  }
+  const names = state.preference.savedConnectionId ? props.consumers?.(state.preference.savedConnectionId) ?? registry.consumers(state.preference.savedConnectionId) : [];
+  const phase = working || state.busy ? '处理中' : state.phase === 'failed' ? '没连上' : state.ready ? '已连接' : '未连接';
+  return <section className="component-connection" aria-label="模型连接" data-binding-id={controller.bindingId}>
+    <div className="connection-title"><h3>模型连接</h3><span className="connection-phase" data-phase={phase}>{phase}</span></div>
+    <fieldset disabled={busy} className="connection-fields">
+      <div className="connection-modes"><button aria-pressed={mode === 'saved'} onClick={() => { setMode('saved'); setSecret(''); }}>已保存连接</button><button aria-pressed={mode === 'new'} onClick={() => { setMode('new'); setSecret(''); }}>新连接</button></div>
+      {mode === 'saved' && <label className="connection-wide">选择已保存连接<select aria-label="选择已保存连接" value={savedId} onChange={event => { const item = saved.find(item => item.id === event.target.value); setSavedId(event.target.value); if (item) setFields(item); setRemember(true); setSecret(''); }}><option value="">请选择保存项</option>{saved.map(item => <option key={item.id} value={item.id}>{item.id} · {item.provider} · {item.model}</option>)}</select></label>}
+      <label>模型服务<input aria-label="模型服务" readOnly={mode === 'saved'} value={fields.provider} onChange={event => setFields({ ...fields, provider: event.target.value })} list="component-model-providers" /></label>
+      <label><span>模型名称<HelpTip topic="modelName" /></span><input aria-label="模型名称" readOnly={mode === 'saved'} value={fields.model} onChange={event => setFields({ ...fields, model: event.target.value })} /></label>
+      <label className="connection-wide"><span>服务地址<HelpTip topic="endpoint" /></span><input aria-label="服务地址" readOnly={mode === 'saved'} value={fields.endpoint} onChange={event => setFields({ ...fields, endpoint: event.target.value })} /></label>
+      {mode === 'new' && <label className="connection-wide"><span>API key<HelpTip topic="apiKey" />{props.onHelpApiKey && <button type="button" className="connection-help-link" onClick={event => { event.preventDefault(); props.onHelpApiKey?.(); }}>还没有 API key？</button>}</span><input aria-label="API key" type="password" autoComplete="off" value={secret} onChange={event => setSecret(event.target.value)} placeholder={state.ready ? '已连接；要换 key，就在这里填新的' : '粘贴你的 API key'} /></label>}
+      <label className="connection-check connection-wide"><input type="checkbox" checked={remember} disabled={!controller.bridge || mode === 'saved'} onChange={event => setRemember(event.target.checked)} />记住连接<HelpTip topic="remember" /></label>
+      <div className="connection-actions connection-wide"><span>保存不花钱，运行时才调用模型。</span><button className="detail-primary" data-action="save-component-connection" onClick={() => void save()}>保存并连接</button></div>
+    </fieldset>
+    <p className="connection-message" role="status">{message || state.message}</p>
+    {state.errorCode === 'PERSISTENCE_FAILED' && state.ready && <button disabled={busy} onClick={() => void retryRemember()}>重试记住连接</button>}
+    <details className="connection-advanced"><summary>模型参数（可选）</summary>
+      <fieldset disabled={busy}>{(['temperature', 'topP'] as const).map(option => <label key={option}><span>{option}<HelpTip topic={option} /></span><input type="number" aria-label={option} min={0} max={option === 'temperature' ? 2 : 1} step="0.1" disabled={mode === 'saved'} value={String(fields.options[option] ?? '')} placeholder="服务默认" onChange={event => { const options = { ...fields.options }; if (event.target.value) options[option] = Number(event.target.value); else delete options[option]; setFields({ ...fields, options }); }} /></label>)}<label><span>思考模式<HelpTip topic="thinking" /></span><select aria-label="思考模式" disabled={mode === 'saved'} value={String(fields.options.thinking ?? '')} onChange={event => { const options = { ...fields.options }; if (event.target.value) options.thinking = event.target.value; else delete options.thinking; setFields({ ...fields, options }); }}><option value="">服务默认</option><option value="disabled">关闭</option><option value="enabled">开启</option></select></label></fieldset>
+    </details>
+    <details className="connection-advanced"><summary>管理连接</summary>
+      <fieldset disabled={busy}><button onClick={() => { setMode('new'); setFields(officialConnection(controller.bindingId)); setSecret(''); }}>恢复 DeepSeek 默认设置</button><button onClick={() => void registry.list().catch(() => finish('读取失败，请再试一次。'))}>刷新已保存连接</button><button onClick={() => void save('unbind')}>断开这个组件</button></fieldset>
+      <p>“断开”只影响这个组件，保存的连接还在。{names.length ? `正在用这个保存连接的组件：${names.join('、')}。` : ''}</p>
+      <button disabled={busy || !state.preference.savedConnectionId || !controller.bridge} onClick={() => { setSecret(''); void controller.forget().then(result => finish(result.ok ? '已删掉保存的连接。这次还能用，下次打开要重新填 key。' : '没有删掉，请再试一次。')); }}>删除保存的连接</button>
+      <p>导出的文件里 key 是明文，请自己保管好。导入时会先让你核对，确认后才连接。</p><div className="connection-actions"><button disabled={busy || !controller.bridge} onClick={() => void importFile()}>导入凭据文件</button><button disabled={busy || !controller.bridge} onClick={() => void controller.exportFile()}>导出凭据文件</button></div>
+    </details>
+    {pending && <section aria-label="确认导入"><h3>核对要导入的连接</h3><p>{pending.connection.provider} · {pending.connection.model}</p><p>{pending.connection.endpoint}</p>{Object.keys(pending.connection.options).length > 0 && <p>模型参数：{Object.entries(pending.connection.options).map(([key, value]) => `${key} = ${String(value)}`).join('，')}</p>}<button disabled={busy} onClick={() => void save('import')}>确认导入并连接</button><button disabled={busy} onClick={() => { const target = importing; activeImport.current = undefined; setPending(undefined); setImporting(undefined); if (target) void props.releaseImport(target); }}>取消导入</button></section>}
+    {!controller.bridge && <small>在浏览器预览里用不了“记住连接”和凭据文件，请在桌面应用里使用。</small>}
+  </section>;
+}

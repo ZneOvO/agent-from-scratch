@@ -1,0 +1,701 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { Icon } from '../ui/Icon';
+import { useShowDevInfo } from '../ui/dev-info';
+import { RunSettings } from './RunSettings';
+import { diagnosticText, leftoverWireHint, MessageList } from './component-details/learner-views';
+import { HelpTip } from '../ui/HelpTip';
+import { BarPortal } from '../ui/BarPortal';
+import { ToolDeclarationSchema, VERSIONS, CANVAS_LEGACY_BUDGET, NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
+import type { ApiClient, Diagnostic, ExecutionEvidence, JsonObject } from '@agent-learning/contracts';
+import type { CanvasTarget } from '../../../server/src/canvas/protocol';
+import { COMPOSE_INPUTS, TOOL_TASK_PROMPT, canvasBudgetLimits, canvasPolicyForLimits } from '../../../../packages/levels/src';
+import { teachingQuantityDiagnostics } from '../../../../packages/capabilities/src';
+import { officialConnection } from '../credentials/connection-controller';
+import type { CanvasConnectionController, ConnectionSnapshot } from '../credentials/connection-controller';
+import { connectionFor, selectionFor, newBindingId, retainConnectionHistory, metadataForMethod } from '../credentials/connection-metadata';
+import { useDocumentConnections } from '../credentials/use-document-connections';
+import type { DocumentConnections } from '../credentials/use-document-connections';
+import type { ConnectionCommitReceipt } from '../components/CanvasCredentialPanel';
+export { connectionFor } from '../credentials/connection-metadata';
+import type { DesktopBridge } from '../desktop/bridge';
+import { TeachingCanvas, defaultConfig } from '../editor/sharedcanvas';
+import { removeElements } from '../editor/sharedcanvas/state';
+import type { CanvasDocument, CanvasLocation, CanvasTransactionHandle, ComponentDetailsTab } from '../editor/sharedcanvas';
+import { ApiFailure, HttpApiClient } from '../api/client';
+import { canvasApi, canvasRequest } from './canvas-api';
+import type { CanvasCatalog, CanvasCompilation, CanvasCompileRequest, CanvasEvaluationResponse, CanvasProgress, CanvasRunView } from './canvas-api';
+import { CanvasWorkspaceStore, newCanvasLearningDraft } from './canvas-store';
+import type { CanvasLearningDraft } from './canvas-store';
+import { budgetChoice, planBudgetMigration, retainBudgetMigration, undoBudgetMigration } from './output-budget-migration';
+import { OutputBudgetNotice } from './OutputBudgetNotice';
+import { canvasOutputTokenLimit, invalidOutputTokenNodes } from './CanvasOutputTokenSettings';
+import { ComponentDetails, RunDetailReader, applyConfigurationCommit, configurationCommitIsSemantic, attemptScope, scopeKey, buildRunDetailModel } from './component-details';
+import type { DetailScope, DetailReadState, ConfigurationCommitRequest, SharedSettingsSection } from './component-details';
+import { scopedRecord, currentAttempt, evaluationBarrier, historicalEvaluationBarrier } from './attempt-state';
+import { sameRunSnapshot, targetChanged } from './component-details/run-detail-model';
+import type { AttemptSelection } from './attempt-state';
+import './canvas-workbench.css';
+import { EvaluationFeedback } from './EvaluationFeedback';
+import { matchesEvaluation, savedJudgmentLabel } from './evaluation-feedback';
+import type { CurrentFeedback } from './evaluation-feedback';
+import { SourceHistory, TaskReader } from './TaskReader';
+import { ResultRail, RunResults } from './ResultRail';
+import { canvasTaskPresentation, visibleRunNotice, canvasRunFeedback } from './current-task';
+import { CanvasRuntimeObserver } from './canvas-runtime-observer';
+import type { RuntimeProjection } from './runtime-projection';
+import { useRuntimeDecoration } from '../editor/use-runtime-decoration';
+
+const ids = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'];
+const titles = ['连接模型', '组装消息', '调用工具', '搭建循环'];
+const goals = ['把你的问题交给模型，再把回答拿回来。', '把系统提示、之前的对话和这次的问题一起交给模型，四轮对话后得到一份学习计划。', '让模型提出“读网页”的请求，由程序真正去读，再把读到的内容显示出来。', '让模型自己决定还要不要读网页，读完接着问，直到任务完成。'];
+const initialInput = (id: string) => id === 'compose-messages' ? COMPOSE_INPUTS[0] : id === 'call-tools' ? TOOL_TASK_PROMPT : '用两句话解释什么是 Agent。';
+const safeError = (error: unknown) => error instanceof ApiFailure ? error.message : '没有保存成功，请再试一次。';
+const active = (run: CanvasRunView | null) => run?.status === 'running' || run?.status === 'queued';
+const generalJsonGuide = '只输出一个 JSON 对象，不要加 ``` 代码块，也不要解释。字段：goal 是学习目标（文字，包含之前说过的主题）；sessionsPerWeek 是每周几次（数字）；minutesPerSession 是每次几分钟（数字）；activities 是三项学习活动（三段文字）。这次的问题改了哪个条件就用新的，没改的沿用之前对话里的。';
+function toolParts(draft: CanvasLearningDraft) {
+  const schema = { type: 'object' as const, properties: { url: { type: draft.tool.parameterType, description: draft.tool.parameterDescription } }, required: draft.tool.required ? ['url'] : [], additionalProperties: false };
+  return { schema, declaration: { type: 'function', function: { name: 'read_webpage', description: draft.tool.description, parameters: schema } } };
+}
+function restoredTool(document: CanvasDocument, fallback: CanvasLearningDraft['tool']): CanvasLearningDraft['tool'] {
+  const values = document.graph.nodes.find(n => n.kind === 'tools.define')?.config.tools;
+  const declaration = ToolDeclarationSchema.safeParse(Array.isArray(values) ? values[0] : undefined);
+  if (!declaration.success) {
+    // A shared declaration can be an incomplete draft. Read its current fields too:
+    // undo owns the graph, so the old form metadata must not override the restored node.
+    const raw = Array.isArray(values) ? values[0] : undefined;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fallback;
+    const f = raw.function;
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return fallback;
+    const parameters = f.parameters;
+    const properties = parameters && typeof parameters === 'object' && !Array.isArray(parameters) ? parameters.properties : null;
+    const url = properties && typeof properties === 'object' && !Array.isArray(properties) ? properties.url : null;
+    return { description: typeof f.description === 'string' ? f.description : '', parameterType: url && typeof url === 'object' && !Array.isArray(url) && url.type === 'number' ? 'number' : 'string', required: Boolean(parameters && typeof parameters === 'object' && !Array.isArray(parameters) && Array.isArray(parameters.required) && parameters.required.includes('url')), parameterDescription: url && typeof url === 'object' && !Array.isArray(url) && typeof url.description === 'string' ? url.description : '', confirmed: false };
+  }
+  const f = declaration.data.function, url = f.parameters.properties?.url;
+  return { description: f.description, parameterType: url?.type === 'number' ? 'number' : 'string', required: f.parameters.required?.includes('url') ?? false, parameterDescription: url?.description ?? '', confirmed: true };
+}
+/** n07 can supply teaching semantics without replacing the shared canvas, persistence or scoring. */
+export interface CanvasTeachingContext {
+  draft: CanvasLearningDraft; run: CanvasRunView | null; evidence: ExecutionEvidence | null; locked: boolean;
+  update(change: Partial<CanvasLearningDraft>): void;
+}
+export interface CanvasTeachingPlugin {
+  initialInput: string;
+  target(context: Pick<CanvasTeachingContext, 'draft'>): CanvasTarget;
+  hint(context: CanvasTeachingContext): string;
+  render(context: CanvasTeachingContext): ReactNode;
+  canRun?(context: CanvasTeachingContext): string | undefined;
+  unlockedKinds?(context: CanvasTeachingContext): readonly string[];
+}
+export interface CanvasWorkbenchProps {
+  api: ApiClient; sessionId: string; levelId: string; bridge?: DesktopBridge;
+  /** Where the app shell wants this level's bar controls. Without it they render inside the workbench. */
+  barSlot?: HTMLElement | null;
+  store: CanvasWorkspaceStore; tutorialEntry?: ReactNode; tutorialBlocked?: boolean; externalLocked?: boolean; interactionSuspended?: boolean; onTutorial?(topicId?: string): void; onTutorialTransaction?(pending: boolean): void; plugin?: CanvasTeachingPlugin;
+  onAvailable(levels: string[]): void; onLocked(locked: boolean): void; onNext(levelId: string): void;
+}
+export function CanvasWorkbench(props: CanvasWorkbenchProps) {
+  const [draft, setDraft] = useState<CanvasLearningDraft>();
+  const [draftLevel, setDraftLevel] = useState('');
+  const ref = useRef<CanvasLearningDraft | undefined>(undefined);
+  const [workspaceId, setWorkspaceId] = useState('');
+  const workspaceRef = useRef('');
+  const [catalog, setCatalog] = useState<CanvasCatalog>();
+  const [origin, setOrigin] = useState<'real' | 'test'>('real');
+  const [reader] = useState(() => new RunDetailReader());
+  const read = useSyncExternalStore(reader.subscribe, reader.getSnapshot);
+  const [runtimeObserver] = useState(() => new CanvasRuntimeObserver());
+  const [observationRevision, setObservationRevision] = useState(0);
+  const runtime = useSyncExternalStore(runtimeObserver.subscribe, runtimeObserver.getSnapshot);
+  const [selection, setSelection] = useState<AttemptSelection | null>(null);
+  const [inspection, setInspection] = useState<{nodeId: string; tab: ComponentDetailsTab; old: boolean} | null>(null);
+  const canvasTransaction = useRef<CanvasTransactionHandle>(null);
+  const scopeRef = useRef('');
+  const [pendingRunId, setPendingRunId] = useState<string | null>(null);
+  // Scope is computed without Run data: changing a method cannot select an earlier success.
+  const target: CanvasTarget | undefined = draft && draftLevel === props.levelId ? (draft.caseId ? { kind: 'case', taskSetVersion: '2.0.0', caseId: draft.caseId } : props.plugin ? props.plugin.target({ draft }) : { kind: 'teaching', round: draft.round, currentInput: draft.currentInput, history: draft.history }) : undefined;
+  const scope: DetailScope | null = target && workspaceId ? { canvasVersion: '2.0.0', workspaceId, origin, levelId: props.levelId, scope: attemptScope(target) } : null;
+  const key = scope ? scopeKey(scope) : '';
+  scopeRef.current = key;
+  const run = currentAttempt(scope, read, selection);
+  const evidence = run && read.evidence?.runId === run.runId ? read.evidence : null;
+  const [compilation, setCompilation] = useState<CanvasCompilation>();
+  const [progress, setProgress] = useState<CanvasProgress>();
+  const [historicalCompletion, setHistoricalCompletion] = useState<'real' | 'test' | null>(null);
+  const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
+  const [notice, setNotice] = useState('正在恢复画布…');
+  const [saving, setSaving] = useState('已保存');
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [feedback, setFeedback] = useState<CurrentFeedback | null>(null);
+  const [location, setLocation] = useState<CanvasLocation>();
+  const [generation, setGeneration] = useState(0);
+  const revision = useRef(0);
+  const saveVersion = useRef(0);
+  const latestDocuments = useRef(new Map<string, CanvasLearningDraft>());
+  const levelRef = useRef(props.levelId);
+  const evaluationButton = useRef<HTMLButtonElement>(null);
+  const suspended = useRef(Boolean(props.interactionSuspended)); suspended.current = Boolean(props.interactionSuspended);
+  const [connectionSaving, setConnectionSaving] = useState(false);
+  const connectionSavingRef = useRef(false);
+  const migrationSavingRef = useRef(false);
+  const [migrationSaving, setMigrationSaving] = useState(false), [migrationError, setMigrationError] = useState('');
+  const [migrationAttempt, retryMigration] = useState(0);
+  const commitLock = useRef(false); commitLock.current = busy || Boolean(pendingRunId) || active(run) || Boolean(props.externalLocked) || Boolean(props.interactionSuspended);
+  const businessLocked = migrationSaving || connectionSaving || busy || Boolean(pendingRunId) || active(run) || Boolean(props.externalLocked);
+  const locked = businessLocked || Boolean(props.interactionSuspended);
+  const persist = (value: CanvasLearningDraft) => {
+    const previous = ref.current, workspace = workspaceRef.current, level = levelRef.current;
+    const next = retainConnectionHistory(previous ? retainBudgetMigration(previous, value) : value, previous);
+    latestDocuments.current.set(`${workspace}/${level}`, next);
+    ref.current = next; setDraft(next); setSaving('保存中…');
+    const savingVersion = ++saveVersion.current;
+    return props.store.save(workspace, level, next).then(() => { if (saveVersion.current === savingVersion) setSaving('已保存'); return true; }).catch(async error => {
+      if (previous && ref.current === next && saveVersion.current === savingVersion) {
+        // A failed atomic document write restores values, policy and metadata together.
+        ref.current = previous; setDraft(previous); latestDocuments.current.set(`${workspace}/${level}`, previous);
+        revision.current++; setCompilation(undefined); setGeneration(n => n + 1);
+        try { await props.store.save(workspace, level, previous); setSaving('已恢复原配置'); }
+        catch { setSaving('恢复保存失败 · 请勿关闭'); }
+      } else setSaving('保存失败 · 请勿关闭');
+      setNotice(safeError(error)); return false;
+    });
+  };
+  const connections = useDocumentConnections({ api: props.api, ...(props.bridge ? { bridge: props.bridge } : {}), sessionId: props.sessionId, workspaceId, documentKey: `${workspaceId}:${props.levelId}`, bindings: draft?.graph.bindings ?? [], selections: Object.fromEntries((draft?.graph.bindings ?? []).filter(b => b.kind === 'model').map(b => [b.bindingId, selectionFor(b, draft!)])), active: Boolean(draft && draftLevel === props.levelId), locked: busy || Boolean(pendingRunId) || active(run) || Boolean(props.externalLocked), onMetadata: (bindingId, selection) => {
+    if (!ref.current || migrationSavingRef.current) return;
+    const old = ref.current.connectionSelections?.[bindingId];
+    if (JSON.stringify(old) === JSON.stringify(selection)) return;
+    persist({ ...ref.current, connectionSelections: { ...ref.current.connectionSelections, [bindingId]: selection } });
+  } });
+  const documentNow = (): CanvasLearningDraft => ({ ...ref.current!, connectionSelections: Object.fromEntries(ref.current!.graph.bindings.filter(b => b.kind === 'model').map(b => [b.bindingId, selectionFor(b, ref.current!)])) });
+  const alreadyPersisted = useRef(false);
+  const pendingPatch = useRef<Partial<CanvasLearningDraft> | null>(null);
+  const applyUpdate = (change: Partial<CanvasLearningDraft>, semantic = true, rollback = false) => {
+    if (suspended.current && !rollback) return;
+    if (!ref.current || (migrationSavingRef.current && !alreadyPersisted.current) || (semantic && (busyRef.current || pendingRunId || active(run) || props.externalLocked))) return;
+    if (semantic) { revision.current++; setCompilation(undefined); setDiagnostics([]); if (change.graph || change.maxModelCalls) { setProgress(undefined); setNotice('方案已修改。'); } else if (change.currentInput !== undefined || change.history) setNotice('问题改了，需要重新运行。'); }
+    const next = retainConnectionHistory(retainBudgetMigration(ref.current, { ...ref.current, ...change }), ref.current);
+    if (alreadyPersisted.current) { latestDocuments.current.set(`${workspaceRef.current}/${levelRef.current}`, next); ref.current = next; setDraft(next); setSaving('已保存'); } else persist(next);
+  };
+  const update = (change: Partial<CanvasLearningDraft>, semantic = true) => {
+    if (suspended.current) return;
+    if ((change.graph || change.editorState) && canvasTransaction.current) {
+      pendingPatch.current = change;
+      try { canvasTransaction.current.commit(current => ({ ...current, graph: change.graph ?? current.graph, editorState: change.editorState ?? current.editorState, ...(change.connectionSelections ? { connectionSelections: change.connectionSelections } : {}), ...(change.budgetPolicy ? { budgetPolicy: change.budgetPolicy } : {}) }), { reason: 'shared-configuration', semantic }); }
+      finally { pendingPatch.current = null; }
+    } else applyUpdate(change, semantic);
+  };
+  const refreshCatalog = async (level = levelRef.current) => {
+    const catalogs = await Promise.all(ids.map(id => canvasApi.catalog(id)));
+    props.onAvailable(catalogs.filter(c => c.available).map(c => c.taskSet.levelId));
+    const current = catalogs.find(c => c.taskSet.levelId === level)!; if (levelRef.current === level) setCatalog(current); return current;
+  };
+  useEffect(() => { props.onLocked(businessLocked || connections.busy); }, [businessLocked, connections.busy, connections.ready]);
+  useEffect(() => {
+    let disposed = false;
+    const level = props.levelId; levelRef.current = level; revision.current++;
+    setMigrationError('');
+    setFeedback(null); setDraft(undefined); setDraftLevel(''); ref.current = undefined; reader.clear(); setSelection(null); setInspection(null); setPendingRunId(null); setProgress(undefined); setCompilation(undefined); setDiagnostics([]);
+    void (async () => {
+      await props.store.flush();
+      const workspace = await canvasApi.workspace(); if (disposed) return; workspaceRef.current = workspace.workspaceId; setWorkspaceId(workspace.workspaceId); setOrigin(workspace.origin);
+      const loadedCatalog = await refreshCatalog(level); if (disposed) return;
+      if (!loadedCatalog.available) throw new Error(loadedCatalog.lockedReason ?? '关卡未开放');
+      const historical = await canvasApi.lastPassed(level); if (disposed) return;
+      if (!disposed) setHistoricalCompletion(historical.completion ? workspace.origin : null);
+      let value = await props.store.load(workspace.workspaceId, level); if (disposed) return;
+      if (!value) {
+        const index = ids.indexOf(level);
+        const previous = index > 0 ? (await canvasApi.lastPassed(ids[index - 1]!)).completion : null;
+        const binding = previous?.method.canonicalSolution.bindings.find(b => b.kind === 'model');
+        const previousDraft = index > 0 ? await props.store.load(workspace.workspaceId, ids[index - 1]!) : undefined;
+        const choices = previousDraft ? [previousDraft.connection, ...previousDraft.connectionHistory] : [];
+        const connection = binding?.kind === 'model' ? connectionFor(binding, choices) : officialConnection();
+        value = newCanvasLearningDraft(connection, props.plugin?.initialInput ?? initialInput(level), previous ? { graph: previous.method.canonicalSolution, editorState: previous.editorState } : undefined, { workspaceId: workspace.workspaceId, levelId: level });
+        if (previous && previousDraft) value.connectionSelections = Object.fromEntries(previous.method.canonicalSolution.bindings.filter(b => b.kind === 'model').map(b => [b.bindingId, selectionFor(b, metadataForMethod(previousDraft, previous.method.methodHash))]));
+        value.tool = restoredTool(value, value.tool);
+        await props.store.save(workspace.workspaceId, level, value);
+      }
+      if (disposed) return;
+      latestDocuments.current.set(`${workspace.workspaceId}/${level}`, value);
+      ref.current = value; setDraft(value); setDraftLevel(level); setGeneration(n => n + 1);
+      setNotice(workspace.origin === 'test' ? '这是测试环境：模型和网页由本地替身回答，成绩不算数。' : '画布会自动保存。先双击 LLM Call 连接模型，再点运行。');
+    })().catch(error => { if (!disposed) setNotice(safeError(error)); });
+    return () => { disposed = true; revision.current++; };
+  }, [props.levelId, props.sessionId]);
+  const teachingRun = evaluationBarrier(run, compilation, false, read) ? null : run;
+  const context: CanvasTeachingContext | undefined = draft ? { draft, run: teachingRun, evidence: teachingRun ? evidence : null, locked, update } : undefined;
+  const request = (): CanvasCompileRequest => ({ canvasVersion: '2.0.0', workspaceId: workspaceRef.current, levelId: levelRef.current, graph: ref.current!.graph, budgetPolicy: ref.current!.budgetPolicy ?? CANVAS_LEGACY_BUDGET, maxModelCalls: ref.current!.maxModelCalls, target: target! });
+  const semanticKey = draft ? JSON.stringify([draft.graph, draft.budgetPolicy, draft.maxModelCalls, target]) : '';
+  useEffect(() => {
+    setInspection(null); setPendingRunId(null);
+    if (!scope) { reader.clear(); setSelection(null); return; }
+    setNotice(scope.origin === 'test' ? '测试环境 · 成绩不算数' : '');
+    setSelection({ scope: key, phase: 'current' });
+    void reader.select(scope);
+    return () => { reader.clear(); };
+  }, [key, reader]);
+  const connectionMigrationBlocked = useRef(true); connectionMigrationBlocked.current = !connections.ready || connections.busy;
+  const historyContextBlocked = useRef(true);
+  historyContextBlocked.current = migrationSaving || connectionSaving || Boolean(pendingRunId) || active(read.run) || Boolean(props.externalLocked) || Boolean(props.interactionSuspended) || connections.busy || selection?.phase === 'unknown' || selection?.phase === 'checking';
+  const migrationBlocked = locked || connectionMigrationBlocked.current || saving.includes('中') || saving.includes('失败') || Boolean(inspection)
+    || read.phase !== 'ready' || !read.scope || scopeKey(read.scope) !== key || active(read.run)
+    || Boolean(read.run && read.run.persistence !== 'durable') || selection?.phase !== 'current';
+  const migrationBlockedRef = useRef(migrationBlocked); migrationBlockedRef.current = migrationBlocked;
+  const migrateBudget = async (undo = false) => {
+    if (migrationSavingRef.current || migrationBlockedRef.current || !ref.current) return;
+    const expected = ref.current, workspace = workspaceRef.current, level = levelRef.current, version = saveVersion.current;
+    const identity = `${workspace}/${level}`;
+    let next: CanvasLearningDraft | null;
+    try { next = undo ? undoBudgetMigration(expected) : planBudgetMigration(expected, identity, level); }
+    catch (error) { setMigrationError(error instanceof Error ? error.message : '预算检查失败，原草稿保持不变。'); return; }
+    if (!next) return;
+    const safe = () => ref.current === expected && workspaceRef.current === workspace && levelRef.current === level && saveVersion.current === version
+      && !busyRef.current && !commitLock.current && !connectionSavingRef.current && !connectionMigrationBlocked.current && reader.getSnapshot().phase === 'ready' && !active(reader.getSnapshot().run);
+    migrationSavingRef.current = true; setMigrationSaving(true); setMigrationError(''); props.onTutorialTransaction?.(true);
+    let written = false;
+    try {
+      await props.store.save(workspace, level, next, safe, expected); written = true;
+      if (!safe()) throw new Error('保存期间草稿或运行锁已变化，预算升级未应用。');
+      // Persist first, then publish graph+policy as one normal canvas transaction.
+      flushSync(() => setMigrationSaving(false));
+      alreadyPersisted.current = true;
+      try {
+        if (canvasTransaction.current && next.outputBudgetMigration?.state !== 'checked') {
+          pendingPatch.current = next.outputBudgetMigration ? { outputBudgetMigration: next.outputBudgetMigration } : {};
+          try { canvasTransaction.current.commit(current => ({ ...current, graph: next!.graph, budgetPolicy: next!.budgetPolicy ?? CANVAS_LEGACY_BUDGET }), { reason: undo ? 'budget-undo' : 'budget-migration', semantic: true }); }
+          finally { pendingPatch.current = null; }
+        }
+        // Empty/checked documents have no graph change, so Canvas emits nothing.
+        if (ref.current === expected) applyUpdate(next, next.outputBudgetMigration?.state !== 'checked');
+      } finally { alreadyPersisted.current = false; }
+      setSaving('已保存');
+    } catch (error) {
+      if (written) {
+        try { await props.store.save(workspace, level, latestDocuments.current.get(identity) ?? expected, () => true, next); }
+        catch { setSaving('恢复保存失败 · 请勿关闭'); }
+      }
+      setMigrationError(error instanceof Error ? error.message : '预算升级未保存，原草稿保持不变。请重试。');
+    } finally { migrationSavingRef.current = false; setMigrationSaving(false); props.onTutorialTransaction?.(false); }
+  };
+  useEffect(() => {
+    if (draft && !draft.outputBudgetMigration && !migrationBlocked && !migrationError) void migrateBudget();
+  }, [draft, migrationBlocked, migrationAttempt, migrationError]);
+  useEffect(() => {
+    if (!draft || !target) return;
+    let stale = false;
+    const readVersion = revision.current, readScope = key;
+    const obsolete = () => stale || readVersion !== revision.current || scopeRef.current !== readScope;
+    setCompilation(undefined); setProgress(undefined);
+    const timer = setTimeout(() => { void (async () => {
+      if (obsolete()) return;
+      const result = await canvasApi.compile(request()); if (obsolete()) return;
+      setCompilation(result);
+      if (result.method) { const p = await canvasApi.progress(workspaceRef.current, levelRef.current, result.method.methodHash); if (!obsolete()) { setProgress(p); setNotice(current => current.startsWith('方案已修改') ? p.methodCompleted ? '这个方案已通过全部正式题。只挪动位置不影响结果。' : p.passed ? `这个方案已通过 ${p.passed}/${p.required} 道正式题。` : '' : current); } }
+    })().catch(error => { if (!obsolete()) setNotice(safeError(error)); }); }, 180);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [semanticKey, key, generation]);
+  const observedMethod = compilation?.method?.methodHash;
+  useEffect(() => {
+    if (!run || observedMethod !== run.method.methodHash) { runtimeObserver.detach(); return; }
+    const observationApi = props.api instanceof HttpApiClient ? props.api.observeWorkspace(workspaceId) : props.api;
+    void runtimeObserver.watch(observationApi, { workspaceId, documentId: key, sessionId: props.sessionId, methodId: observedMethod }, { run, evidence }, async () => {
+      await reader.refresh(); const value = reader.getSnapshot();
+      return value.run ? { run: value.run, evidence: value.evidence } : null;
+    });
+    return () => runtimeObserver.detach();
+  }, [run?.runId, key, observedMethod, runtimeObserver, reader, props.api, props.sessionId, observationRevision]);
+  useEffect(() => {
+    if (!pendingRunId) return;
+    const timer = setTimeout(() => void reader.refresh(), 1000);
+    return () => clearTimeout(timer);
+  }, [pendingRunId, reader]);
+  useEffect(() => { if (pendingRunId && read.run?.runId === pendingRunId) setPendingRunId(null); }, [pendingRunId, read]);
+  useEffect(() => {
+    const before = (event: BeforeUnloadEvent) => { if (migrationSavingRef.current || connectionSavingRef.current || saving === '保存中…' || saving.includes('失败')) event.preventDefault(); };
+    window.addEventListener('beforeunload', before); return () => window.removeEventListener('beforeunload', before);
+  }, [saving]);
+  const act = async (action: () => Promise<void>, allowSuspended = false) => {
+    if (suspended.current && !allowSuspended) return;
+    if (busyRef.current) return; busyRef.current = true; setBusy(true);
+    try { await action(); } catch (error) { setNotice(safeError(error)); if (error instanceof ApiFailure) setDiagnostics([...error.diagnostics]); }
+    finally { busyRef.current = false; setBusy(false); }
+  };
+  const start = () => act(async () => {
+    if (migrationSavingRef.current) return;
+    const version = ++revision.current, selectedScope = scope!, selectedKey = key;
+    const fresh = () => version === revision.current && scopeRef.current === selectedKey;
+    // The details panel stays open through a run (read-only meanwhile); it only stops pointing at an old record.
+    setSelection({ scope: selectedKey, phase: 'checking' }); setInspection(value => value?.old ? { ...value, old: false } : value); setDiagnostics([]);
+    setNotice('正在检查当前图与输入…');
+    let accepted = false;
+    try {
+      await props.store.flush(); if (!fresh()) return;
+      const current = request(), checked = await canvasApi.compile(current); if (!fresh()) return;
+      setCompilation(checked); setDiagnostics(checked.diagnostics ?? []);
+      if (!checked.ok) { setSelection({ scope: selectedKey, phase: 'not-started' }); setNotice('还没运行：先修正下面列出的问题。'); return; }
+      if (!connections.allBound || connections.busy) { setSelection({ scope: selectedKey, phase: 'not-started' }); setNotice('还没运行：先双击 LLM Call 连接模型。'); return; }
+      if (suspended.current) { setSelection({ scope: selectedKey, phase: 'not-started' }); setNotice('尚未启动；关闭教学后可重新运行。'); return; }
+      const connectionSource = documentNow().connectionSelections!;
+      const response = await canvasRequest<{ handle: { runId: string } }>('/runs', { ...current, requestId: crypto.randomUUID(), editorState: ref.current!.editorState, bindingRefs: connections.bindingRefs() });
+      if (!fresh()) return; accepted = true;
+      persist({ ...ref.current!, runConnectionSelections: Object.fromEntries([...Object.entries(ref.current!.runConnectionSelections ?? {}), [response.handle.runId, connectionSource]].slice(-80)) });
+      setPendingRunId(response.handle.runId); setSelection({ scope: selectedKey, phase: 'current', expectedRunId: response.handle.runId });
+      setNotice('本次运行已启动；完成并保存后可单独评测。');
+      await reader.select(selectedScope, response.handle.runId);
+    } catch (error) {
+      if (fresh() && !accepted) { setSelection({ scope: selectedKey, phase: 'unknown' }); setNotice(`启动未确认，未选择旧记录作为本轮。${safeError(error)}`); }
+      else throw error;
+    }
+  });
+  const evaluate = () => act(async () => {
+    if (!run || !scope) return;
+    setFeedback(null);
+    const version = ++revision.current, selectedKey = key, id = run.runId, requestId = crypto.randomUUID();
+    const fresh = () => version === revision.current && scopeRef.current === selectedKey;
+    await props.store.flush(); if (!fresh()) return;
+    // Re-read latest before evaluating. No earlier success can become the selected Run.
+    await reader.refresh(); if (!fresh()) return;
+    const latest = currentAttempt(scope, reader.getSnapshot(), selection);
+    if (latest?.runId !== id) { setNotice('最近尝试已变化，请阅读当前记录后再操作。'); return; }
+    const checked = await canvasApi.compile(request()); if (!fresh()) return;
+    setCompilation(checked);
+    const reason = evaluationBarrier(latest, checked, false, reader.getSnapshot());
+    if (reason) { setNotice(reason); return; }
+    if (suspended.current) return;
+    const result = await canvasRequest<CanvasEvaluationResponse>(`/runs/${id}/evaluate`, { canvasVersion: '2.0.0', workspaceId, methodHash: checked.method!.methodHash, input: latest.input, requestId, editorState: ref.current!.editorState });
+    if (!fresh()) return;
+    await reader.refresh(); if (!fresh()) return;
+    const stillCurrent = () => {
+      const selected = currentAttempt(scope, reader.getSnapshot(), selection);
+      return fresh() && !!selected && sameRunSnapshot(latest, selected) && !evaluationBarrier(selected, checked, false, reader.getSnapshot())
+        && matchesEvaluation(selected, result);
+    };
+    if (!stillCurrent()) { setNotice('评测或证据与当前运行不符，请重新读取本轮记录。'); return; }
+    setProgress(result.progress); setDiagnostics(result.judgment.diagnostics); setNotice(result.judgment.summary);
+    if (result.judgment.outcome !== 'success') return;
+    await refreshCatalog(); if (!stillCurrent()) return;
+    if (result.completion) {
+      setHistoricalCompletion(result.progress.origin);
+      const hash = result.completion.method.methodHash, source = ref.current!.runConnectionSelections?.[id];
+      // Completions are immutable, including when the same method passes again under another account.
+      if (source && !ref.current!.passedConnectionSelections?.[hash] && result.completion.completedAt === result.judgment.evaluatedAt) {
+        if (!await persist({ ...ref.current!, passedConnectionSelections: { ...ref.current!.passedConnectionSelections, [hash]: source } }) || !stillCurrent()) return;
+      }
+    }
+    if (result.judgment.firstCompletion && !ref.current!.seenCompletion && !await persist({ ...ref.current!, seenCompletion: true })) return;
+    await props.store.flush();
+    if (stillCurrent()) setFeedback({scopeKey:key, runId:id, requestId, revision:version, result});
+  });
+  const evaluateHistory = () => {
+    const selected = scopedRecord(scope, reader.getSnapshot());
+    if (historicalEvaluationBarrier(selected, locked || connections.busy || migrationSavingRef.current || connectionSavingRef.current || selection?.phase === 'unknown' || selection?.phase === 'checking', reader.getSnapshot()) || !selected) return;
+    void act(async () => {
+      const version = revision.current, selectedKey = key;
+      const fresh = () => version === revision.current && scopeRef.current === selectedKey && !historyContextBlocked.current && !migrationSavingRef.current && !connectionSavingRef.current;
+      await props.store.flush(); if (!fresh()) return;
+      await reader.refresh(); if (!fresh()) return;
+      const latest = reader.getSnapshot().run;
+      if (!latest || !sameRunSnapshot(selected, latest)) { setNotice('所选历史运行已变化，请重新阅读后评测。'); return; }
+      const reason = historicalEvaluationBarrier(latest, false, reader.getSnapshot());
+      if (reason) { setNotice(reason); return; }
+      const result = await canvasRequest<CanvasEvaluationResponse>(`/runs/${latest.runId}/evaluate`, { canvasVersion: '2.0.0', workspaceId: latest.workspaceId, methodHash: latest.method.methodHash, input: latest.input, requestId: crypto.randomUUID(), editorState: latest.editorState });
+      if (!fresh()) return;
+      setNotice(`历史运行 / 原配置：${result.judgment.summary} 此成绩属于原方法，当前方法进度保持独立。`);
+      if (result.completion) setHistoricalCompletion(result.progress.origin);
+      // Never publish old progress or restore/persist any portion of the current draft.
+      await reader.refresh(); if (!fresh()) return;
+      await refreshCatalog();
+    });
+  };
+  const restore = () => act(async () => {
+    const saved = (await canvasApi.lastPassed(props.levelId)).completion;
+    if (!saved) { setNotice('本关尚无全部题目通过的版本。'); return; }
+    if (suspended.current) return;
+    const connectionSelections = Object.fromEntries(saved.method.canonicalSolution.bindings.filter(b => b.kind === 'model').map(b => [b.bindingId, selectionFor(b, metadataForMethod(ref.current!, saved.method.methodHash))]));
+    props.onTutorialTransaction?.(true);
+    try {
+    const restored = { graph: saved.method.canonicalSolution, editorState: saved.editorState, budgetPolicy: canvasPolicyForLimits(props.levelId, saved.method.limits), maxModelCalls: saved.method.limits.maxModelCalls };
+    setCompilation(undefined); setProgress(undefined); setDiagnostics([]); const savedDraft = await persist(budgetChoice({ ...ref.current!, ...restored, connectionSelections, tool: restoredTool(restored, ref.current!.tool) }, `${workspaceRef.current}/${levelRef.current}`)); revision.current++; setGeneration(n => n + 1); if (savedDraft) setNotice('已恢复最后全部通过的方法、原预算和布局。');
+    } finally { props.onTutorialTransaction?.(false); }
+  });
+  const detailKey = `${key}:${generation}`;
+  const commitConfiguration = async (commit: ConfigurationCommitRequest, guard?: { controller: CanvasConnectionController; snapshot: Readonly<ConnectionSnapshot> }) => {
+    if (connectionSavingRef.current) return { ok: false as const, message: '配置正在保存，请稍候。' };
+    const expected = ref.current, expectedWorkspace = workspaceRef.current, expectedLevel = levelRef.current, expectedRevision = revision.current;
+    let persisted = false, applied = false;
+    const valid = () => ref.current === expected && levelRef.current === expectedLevel && revision.current === expectedRevision && !migrationSavingRef.current && !commitLock.current && !suspended.current && (!guard || guard.controller.snapshot() === guard.snapshot);
+    connectionSavingRef.current = true; setConnectionSaving(true);
+    try {
+      if (!canvasTransaction.current || !ref.current || !valid()) throw new Error('工作区或连接已变化，请重新打开组件。');
+      if (props.levelId !== 'build-loop' && commit.expected.entryNodeId !== commit.next.entryNodeId) throw new Error('当前关卡尚未开放控制入口配置。');
+      const next = applyConfigurationCommit(detailKey, documentNow(), commit, false);
+      await props.store.save(expectedWorkspace, expectedLevel, retainConnectionHistory(retainBudgetMigration(ref.current, { ...ref.current, ...next }), ref.current), valid); persisted = true;
+      if (!valid()) throw new Error('保存期间工作区或运行锁变化，配置未应用。');
+      flushSync(() => setConnectionSaving(false));
+      if (!valid()) throw new Error('工作区已变化，未应用旧配置。');
+      alreadyPersisted.current = true;
+      try { canvasTransaction.current.commit(document => applyConfigurationCommit(detailKey, document, commit, false), { reason: 'configuration', semantic: configurationCommitIsSemantic(commit) }); }
+      finally { alreadyPersisted.current = false; }
+      applied = true; return { ok: true as const, document: next };
+    } catch (error) {
+      if (persisted && !applied && expected) {
+        try { await props.store.save(expectedWorkspace, expectedLevel, latestDocuments.current.get(`${expectedWorkspace}/${expectedLevel}`) ?? expected); }
+        catch { return { ok: false as const, message: '配置写入后工作区已变化，恢复原草稿未完成；未修改授权，请保留页面并重试保存。' }; }
+      }
+      return { ok: false as const, message: error instanceof Error ? error.message : '配置未保存，连接保持不变。' };
+    }
+    finally { connectionSavingRef.current = false; setConnectionSaving(false); }
+  };
+  const commitConnection = async (commit: ConfigurationCommitRequest, guard: { controller: CanvasConnectionController; snapshot: Readonly<ConnectionSnapshot> }): Promise<ConnectionCommitReceipt & { document?: CanvasDocument }> => {
+    const result = await commitConfiguration(commit, guard);
+    if (!result.ok || !commit.connection) return result.ok ? { ok: false, message: '连接配置缺失。' } : result;
+    const id = commit.connection.binding.bindingId, scope = detailKey;
+    const isCurrent = () => connections.isCurrent() && scope === `${scopeRef.current}:${generation}` && !commitLock.current && JSON.stringify(ref.current?.graph.nodes.find(node => node.id === commit.nodeId)?.config) === JSON.stringify(commit.next.config) && JSON.stringify(ref.current?.graph.bindings.find(binding => binding.bindingId === id)) === JSON.stringify(commit.connection!.binding);
+    const handle = connections.ensure(id, { ...commit.connection.selection, preference: { ...commit.connection.selection.preference, autoRestore: false } });
+    await handle.initialize(props.sessionId);
+    return { ...result, controller: handle, isCurrent };
+  };
+  if (!draft || !catalog || !scope || !target) return <section className="canvas-loading" role="status">{notice}</section>;
+  const currentTool = restoredTool(draft, draft.tool);
+  const displayedDraft = { ...draft, tool: { ...currentTool, confirmed: draft.tool.confirmed && currentTool.confirmed } };
+  return <WorkbenchView migrationSaving={migrationSaving} budgetNotice={inspectNode => <OutputBudgetNotice migration={draft.outputBudgetMigration} pending={migrationBlocked && !migrationSaving} busy={migrationSaving} error={migrationError} undo={() => void migrateBudget(true)} retry={() => { setMigrationError(''); retryMigration(value => value + 1); }} inspect={nodeId => { setLocation({ nodeId }); inspectNode(nodeId); }} />} retryObservation={() => { void reader.refresh().then(() => setObservationRevision(n => n + 1)); }} runtime={runtime?.runId === run?.runId && runtime?.scope.methodId === observedMethod ? runtime : null} key={`${workspaceId}:${props.levelId}`} {...props} draft={displayedDraft} connections={connections} sessionId={props.sessionId} catalog={catalog} context={context!} progress={progress} historicalCompletion={historicalCompletion} run={run} pendingRunId={pendingRunId} evidence={evidence} compilation={compilation} diagnostics={diagnostics} notice={notice} saving={saving} locked={locked} generation={generation} location={location} workspaceId={workspaceId} feedback={feedback?.scopeKey === key && feedback.revision === revision.current && feedback.runId === run?.runId && !evaluationBarrier(run, compilation, false, read) ? feedback : null} scope={scope} target={target} read={read} selection={selection} reader={reader} detailKey={detailKey} inspection={inspection} inspect={(nodeId, tab = 'configuration', old = false) => setInspection({ nodeId, tab, old })} closeInspection={() => setInspection(null)} commitConfiguration={commitConfiguration} commitConnection={commitConnection} canvasTransaction={canvasTransaction} evaluationButton={evaluationButton}
+    update={update} onChange={(document, semantic, reason) => applyUpdate({ ...pendingPatch.current, ...document }, semantic, !semantic && ['move-cancel', 'curve-cancel'].includes(reason ?? ''))} start={() => void start()} evaluate={() => void evaluate()} stop={() => void act(async () => { const id = pendingRunId ?? run?.runId, selectedKey = key; if (!id) return; await canvasRequest(`/runs/${id}/cancel`, { protocolVersion: VERSIONS.api, requestId: crypto.randomUUID() }); if (scopeRef.current !== selectedKey) return; await reader.refresh(); if (scopeRef.current !== selectedKey) return; setPendingRunId(null); setNotice('运行已停止；本次不计成绩，已通过题目保留。'); }, true)}
+    evaluateHistory={evaluateHistory} restore={() => void restore()} locate={setLocation} closeResult={() => setFeedback(null)}
+    clear={() => update(removeElements(documentNow(), draft.graph.nodes.map(node => node.id), draft.graph.edges.map(edge => edge.id)))} />;
+}
+
+interface ViewProps extends CanvasWorkbenchProps {
+  /** Built with the view's own way of opening a component, which asks before unapplied edits are dropped. */
+  budgetNotice(inspect: (nodeId: string) => void): ReactNode; migrationSaving: boolean;
+  runtime: RuntimeProjection | null; retryObservation(): void;
+  draft: CanvasLearningDraft; connections: DocumentConnections; catalog: CanvasCatalog; context: CanvasTeachingContext; progress?: CanvasProgress | undefined;
+  historicalCompletion: 'real' | 'test' | null;
+  scope: DetailScope; target: CanvasTarget; read: DetailReadState; selection: AttemptSelection | null; reader: RunDetailReader;
+  detailKey: string; inspection: {nodeId: string; tab: ComponentDetailsTab; old: boolean} | null;
+  inspect(nodeId: string, tab?: ComponentDetailsTab, old?: boolean): void; closeInspection(): void;
+  commitConfiguration(request: ConfigurationCommitRequest): Promise<{ok:true} | {ok:false; message:string}>;
+  commitConnection(request: ConfigurationCommitRequest, guard: { controller: CanvasConnectionController; snapshot: Readonly<ConnectionSnapshot> }): Promise<ConnectionCommitReceipt & { document?: CanvasDocument }>;
+  canvasTransaction: React.RefObject<CanvasTransactionHandle | null>;
+  run: CanvasRunView | null; pendingRunId: string | null; evidence: ExecutionEvidence | null; compilation?: CanvasCompilation | undefined; diagnostics: Diagnostic[]; notice: string; saving: string; locked: boolean;
+  workspaceId: string; generation: number; location?: CanvasLocation | undefined; feedback: CurrentFeedback | null; evaluationButton: React.RefObject<HTMLButtonElement | null>;
+  update(change: Partial<CanvasLearningDraft>, semantic?: boolean): void; onChange(document: CanvasDocument, semantic: boolean, reason?: string): void;
+  start(): void; evaluate(): void; evaluateHistory(): void; stop(): void; restore(): void; clear(): void; locate(location: CanvasLocation): void; closeResult(): void;
+}
+function WorkbenchView(p: ViewProps) {
+  const decoration = useRuntimeDecoration(p.bridge);
+  const root = useRef<HTMLElement>(null);
+  const [settings, setSettings] = useState<'input' | 'limits' | 'tools' | null>(null);
+  const settingsDialog = useRef<HTMLDialogElement>(null);
+  const settingsOpener = useRef<HTMLElement | null>(null);
+  const taskTrigger = useRef<HTMLButtonElement>(null);
+  const settingsTrigger = useRef<HTMLButtonElement>(null);
+  const clickedFeedback = useRef(false);
+  const blockDialogClickThrough = (event: MouseEvent<HTMLElement>) => {
+    const inside = event.target instanceof Element && Boolean(event.target.closest('[data-feedback-dialog]'));
+    if (event.type === 'mousedown' && event.detail === 1) clickedFeedback.current = inside;
+    // The second click of a native double click can land on a node after its covering dialog closes.
+    if (clickedFeedback.current && event.detail > 1 && !inside) { event.preventDefault(); event.stopPropagation(); }
+  };
+  const [reading, setReading] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(true);
+  // One column beside the canvas holds either the component details or the results; details win while open.
+  const [resultsOpen, setResultsOpen] = useState(false);
+  const resultsTrigger = useRef<HTMLButtonElement>(null);
+  const detailsDirty = useRef(false);
+  const [leave, setLeave] = useState<{ run(): void } | null>(null);
+  /** Unlike the old modal, the panel leaves the canvas usable, so moving on could drop typed edits unnoticed. */
+  const leaveDetails = (run: () => void) => { if (p.inspection && detailsDirty.current) setLeave({ run }); else { setLeave(null); run(); } };
+  // The tab the open panel shows, so moving to another component keeps it (reading each node's I/O after a run).
+  const panelTab = useRef<ComponentDetailsTab>('configuration');
+  const inspect = (nodeId: string, requested?: ComponentDetailsTab, old = false) => {
+    const tab = requested ?? (p.inspection ? panelTab.current : 'configuration');
+    const open = () => { panelTab.current = tab; p.inspect(nodeId, tab, old); };
+    if (p.inspection?.nodeId === nodeId) { setLeave(null); open(); }
+    else leaveDetails(open);
+  };
+  // Ctrl+Enter presses the run button, wherever focus is, unless something is being typed or a dialog holds the page.
+  const runButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const run = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.repeat) return;
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const button = runButton.current;
+      if (!button || button.matches(':disabled') || button.closest('[inert]') || document.querySelector('dialog[open]')) return;
+      event.preventDefault(); event.stopPropagation(); button.click();
+    };
+    window.addEventListener('keydown', run, true); return () => window.removeEventListener('keydown', run, true);
+  }, []);
+  const lastInspected = useRef<string | null>(null);
+  useEffect(() => {
+    if (p.inspection) { lastInspected.current = p.inspection.nodeId; return; }
+    detailsDirty.current = false; setLeave(null);
+    const id = lastInspected.current; lastInspected.current = null;
+    // Closing the panel must not leave keyboard focus nowhere: fall back to the component it described.
+    if (id) requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      [...root.current?.querySelectorAll<HTMLElement>('.react-flow__node') ?? []].find(node => node.dataset.id === id)?.focus({ preventScroll: true });
+    });
+  }, [p.inspection]);
+  const returnToTask = useRef<'input' | 'tools' | 'tutorial' | null>(null);
+  const focusTaskAction = (action: string) => requestAnimationFrame(() => {
+    root.current?.querySelector<HTMLElement>(`[data-reader-action="${action}"]`)?.focus({preventScroll:true});
+  });
+  const closeTask = () => { setReading(false); requestAnimationFrame(() => taskTrigger.current?.focus({preventScroll:true})); };
+  const closeSettings = () => {
+    const back = returnToTask.current;
+    setSettings(null);
+    if (back) { returnToTask.current = null; setReading(true); focusTaskAction(back); }
+    else requestAnimationFrame(() => {
+      const opener = settingsOpener.current;
+      (opener?.isConnected && !opener.matches(':disabled') ? opener : taskTrigger.current)?.focus({preventScroll:true});
+    });
+  };
+  useEffect(() => {
+    if (!p.interactionSuspended && returnToTask.current === 'tutorial') {
+      returnToTask.current = null; setReading(true); focusTaskAction('tutorial');
+    }
+  }, [p.interactionSuspended]);
+  useEffect(() => {
+    if (settings) { settingsDialog.current?.showModal(); settingsDialog.current?.querySelector<HTMLElement>('[data-settings] textarea, [data-settings] select, [data-settings] button')?.focus(); }
+  }, [settings]);
+  const closeReaders = () => { for (const panel of root.current?.querySelectorAll<HTMLDetailsElement>('.workbench-diagnostics[open]') ?? []) panel.open = false; };
+  const connection = { ready: p.connections.allBound, busy: p.connections.busy };
+  const showDevInfo = useShowDevInfo();
+  const modelNodes = p.draft.graph.nodes.filter(node => node.kind === 'llm.call');
+  // Learners see a component's own name; ids are for the developer view.
+  const modelName = (id: string) => p.draft.editorState.displayNames[id] || (modelNodes.length > 1 ? `LLM Call ${modelNodes.findIndex(node => node.id === id) + 1}` : 'LLM Call');
+  const selections = Object.fromEntries(p.draft.graph.bindings.filter(b => b.kind === 'model').map(b => [b.bindingId, selectionFor(b, p.draft)]));
+  const inspectedNode = p.draft.graph.nodes.find(node => node.id === p.inspection?.nodeId);
+  const inspectedHandle = typeof inspectedNode?.config.bindingId === 'string' ? p.connections.handles.get(inspectedNode.config.bindingId) : undefined;
+  const number = (ids.indexOf(p.levelId) + 1) as 1 | 2 | 3 | 4;
+  const outputTokenLimit = canvasOutputTokenLimit(p.levelId, p.draft.budgetPolicy);
+  const outputTokenReason = invalidOutputTokenNodes(p.draft.graph, outputTokenLimit).length ? `模型输出上限不符合本关 1–${outputTokenLimit} tokens 的要求；请双击对应模型组件调整，原配置尚未更改。` : '';
+  const quantityDiagnostics = teachingQuantityDiagnostics(p.draft.graph);
+  const quantityKey = quantityDiagnostics.map(d => d.nodeId).join('|');
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(Boolean(quantityKey));
+  useEffect(() => { if (quantityKey) setDiagnosticsOpen(true); }, [quantityKey]);
+  const runReason = quantityDiagnostics[0]?.message || outputTokenReason;
+  const historical = scopedRecord(p.scope, p.read);
+  const historyReason = historicalEvaluationBarrier(historical, p.locked || connection.busy || p.selection?.phase === 'unknown' || p.selection?.phase === 'checking', p.read);
+  const task = p.catalog.taskSet.cases.find(c => c.caseId === p.draft.caseId);
+  const passed = p.progress?.passed ?? '…', required = p.catalog.taskSet.cases.length;
+  const evaluateReason = evaluationBarrier(p.run, p.compilation, p.locked || p.saving === '保存中…' || p.saving.includes('失败'), p.read);
+  const noAttempt = p.selection?.phase !== 'current';
+  const resultIsCurrent = !evaluationBarrier(p.run, p.compilation, false, p.read);
+  const runFeedback = canvasRunFeedback(p.run, p.runtime, p.read.phase === 'error' || p.read.evidenceState === 'error', !evaluateReason && !p.run?.evaluation);
+  const phaseLabel = p.selection?.phase === 'not-started' ? '还没运行' : p.selection?.phase === 'checking' ? '正在检查…' : p.selection?.phase === 'unknown' ? '没能确认是否已开始运行' : p.pendingRunId && !runFeedback.status ? '运行中…' : runFeedback.label;
+  const openShared = (section: SharedSettingsSection) => {
+    // The run-settings button lives in the top bar, which may be outside this section.
+    settingsOpener.current = (section === 'connection' || section === 'limits' ? settingsTrigger.current : root.current?.querySelector<HTMLElement>(`[data-open-settings="${section}"]`)) ?? null;
+    if (reading && (section === 'input' || section === 'tools')) { setReading(false); returnToTask.current = section; }
+    setSettings(section === 'connection' ? 'limits' : section);
+  };
+  const taskView = canvasTaskPresentation(p.levelId, p.draft, p.catalog);
+  const displayedNotice = visibleRunNotice(p.notice, runFeedback.status);
+  const limits = canvasBudgetLimits(p.levelId, p.draft.maxModelCalls, p.draft.budgetPolicy);
+  const detailView = p.inspection ? buildRunDetailModel({ nodeId: p.inspection.nodeId, document: p.draft, scope: p.scope, read: p.read, currentMethodHash: p.compilation?.method?.methodHash ?? null, currentInput: p.compilation?.inputIdentity ?? null, currentTarget: p.target }) : null;
+  if (detailView && noAttempt && !p.inspection?.old) Object.assign(detailView, { status: 'no-run', message: '还没运行。运行以后，这里会显示这个组件收到和送出的内容。', run: null, configuration: null, activations: [] });
+  const appendReady = p.levelId === 'compose-messages' && !task && p.draft.round < 4 && p.context.run?.evaluation?.teachingPassed && p.context.run.persistence === 'durable' && p.context.run.target.kind === 'teaching' && p.context.run.target.round === p.draft.round && !p.draft.addedRunIds.includes(p.context.run.runId);
+  const insufficient = p.run?.status === 'completed' && p.read.phase === 'ready' && ['missing','mismatch'].includes(p.read.evidenceState);
+  const outputRun = p.run && !targetChanged(p.target, p.run.target) ? p.run : null;
+  const inspectRunOutput = (record: CanvasRunView, old: boolean) => {
+    const nodes = record.method.canonicalSolution.nodes;
+    const node = nodes.find(n => n.kind === 'output') ?? nodes[0];
+    if (node) inspect(node.id, 'latest', old || !p.draft.graph.nodes.some(n => n.id === node.id));
+  };
+  const visibleDiagnostics = [...quantityDiagnostics, ...p.diagnostics.filter(d => d.code !== 'TEACHING_SINGLETON'), ...(p.runtime ? p.run?.report?.diagnostics ?? [] : []).map(d => ({ ...d, ...(d.nodeId ? { nodeId: p.run?.sourceMap.nodes.find(n => n.runtimeNodeId === d.nodeId)?.userNodeId ?? d.nodeId } : {}) }))];
+  const unconnectedModel = !connection.ready && p.draft.graph.nodes.some(n => n.kind === 'llm.call');
+  const hint = leftoverWireHint(p.draft) ?? (p.plugin ? p.plugin.hint(p.context) : !p.draft.graph.nodes.length ? '从左边的组件箱加入本轮用户消息、LLM Call 和实际输出，再把它们连起来。' : (p.diagnostics[0] ? diagnosticText(p.diagnostics[0], p.draft) : undefined) ?? (unconnectedModel ? '双击 LLM Call，填上你的 API key，点“保存并连接”。' : number === 2 && !task ? p.draft.round === 1 ? '把系统提示和本轮用户消息接进消息组装，再把它的“消息列表”接到 LLM Call，并删掉上一关留下的“文本”线；评测通过后，把这次问答加入历史。' : p.draft.round === 4 ? '在系统提示里写清楚：只用 JSON 格式回答。前三轮的对话照常带上。' : '历史消息和本轮消息分开接；确认之前说过的目标还在这次发出的消息里。' : number === 3 && !p.draft.tool.confirmed ? '先打开工具定义，写清工具用途和网址参数，再点确认。' : task ? `现在做正式题“${task.title}”：点“运行”，读完结果后点“评测”。` : '点“运行”，读完结果后点“评测”。'));
+  const changeTool = (change: Partial<CanvasLearningDraft['tool']>) => {
+    const next = { ...p.draft, tool: { ...p.draft.tool, ...change, confirmed: false } }; const parts = toolParts(next);
+    p.update({ tool: next.tool, graph: { ...next.graph, bindings: [...next.graph.bindings.filter(b => b.bindingId !== 'webpage'), { bindingId: 'webpage', kind: 'tool', tool: 'read_webpage', version: '1.0.0', schema: parts.schema }], nodes: next.graph.nodes.map(n => n.kind === 'tools.define' ? { ...n, config: { tools: [parts.declaration] } as JsonObject } : n.kind === 'tools.execute' ? { ...n, config: { ...n.config, bindings: [{ name: 'read_webpage', bindingId: 'webpage', parameters: parts.schema }] } as JsonObject } : n) } });
+  };
+  const taskContext = `第 ${number} 关 · ${task ? `${titles[number - 1]} · 正式题 ${p.catalog.taskSet.cases.indexOf(task) + 1}/${required}` : `练习 ${p.draft.round}/${p.catalog.teaching.totalRounds}`}`;
+  const taskTitle = task ? task.title : titles[number - 1]!;
+  const topic = number === 1 ? (!connection.ready ? 'model-connection' : 'canvas-connect') : number === 2 ? (p.draft.round === 4 ? 'system-json' : 'append-real-history') : number === 3 ? (!p.draft.tool.confirmed ? 'tool-description' : 'tool-results') : 'branch-and-memory';
+  const sourceRunId = p.target.kind === 'teaching' ? p.target.sourceRunId : undefined;
+  const running = active(p.run) || Boolean(p.pendingRunId);
+  // A run that finishes here brings its output into view; one that was already there on arrival does not.
+  const sawRunning = useRef(false);
+  useEffect(() => {
+    if (running) { sawRunning.current = true; return; }
+    if (sawRunning.current) { sawRunning.current = false; if (p.run?.status === 'completed') setResultsOpen(true); }
+  }, [running, p.run?.status]);
+  const detailsShown = Boolean(p.inspection && detailView);
+  const resultsShown = resultsOpen && !detailsShown;
+  const closeResults = () => { setResultsOpen(false); requestAnimationFrame(() => resultsTrigger.current?.focus({preventScroll:true})); };
+  const toggleResults = () => {
+    if (resultsShown) closeResults();
+    else leaveDetails(() => { p.closeInspection(); setResultsOpen(true); });
+  };
+  const resultsState = running ? 'running' : outputRun?.report?.outputs ? 'ready' : 'idle';
+  const resultsToggle = <button ref={resultsTrigger} className="canvas-results-toggle" data-action="toggle-results" data-state={resultsState} aria-expanded={resultsShown} {...(resultsShown ? { 'aria-controls': 'workbench-results' } : {})} title={resultsShown ? '收起结果' : resultsState === 'ready' ? '查看本次运行的实际输出' : '查看结果'} onClick={toggleResults}><i aria-hidden="true" />结果</button>;
+  const stageTotal = task ? required : p.catalog.teaching.totalRounds;
+  const stageAt = task ? p.catalog.taskSet.cases.indexOf(task) + 1 : p.draft.round;
+  // The guide floats over the canvas: what this round is for, the next step, and the way into the full task.
+  const guide = <div className="workbench-guide" data-open={guideOpen}>
+    <span className="workbench-guide-stage" title={taskContext}>{stageAt}/{stageTotal}</span>
+    {guideOpen && <div className="workbench-guide-text"><strong title={goals[number - 1]}>{goals[number - 1]}</strong><span title={hint}>{hint}</span></div>}
+    <button ref={taskTrigger} className="workbench-quiet" data-action="read-task" aria-haspopup="dialog" onClick={() => setReading(true)}>查看任务</button>
+    <button className="icon-button" aria-label={guideOpen ? '收起引导' : '展开引导'} title={guideOpen ? '收起引导' : '展开引导'} aria-expanded={guideOpen} onClick={() => setGuideOpen(value => !value)}><Icon name={guideOpen ? 'chevronUp' : 'chevronDown'} size={15} /></button>
+  </div>;
+  return <section ref={root} onMouseDownCapture={blockDialogClickThrough} onClickCapture={blockDialogClickThrough} onDoubleClickCapture={blockDialogClickThrough} inert={p.interactionSuspended || p.migrationSaving} className="canvas-workbench" data-task-key={scopeKey(p.scope)} aria-label={`${titles[number - 1]}工作台`}>
+    <BarPortal slot={p.barSlot}><header className="workbench-heading" inert={p.interactionSuspended || p.migrationSaving}><fieldset className="workbench-bar" disabled={Boolean(p.externalLocked)}>
+      <div className="workbench-title"><span>第 {number} 关</span><Icon name="chevronRight" size={14} /><h1 title={taskTitle}>{titles[number - 1]}</h1></div>
+      <div className="workbench-stage" title={taskContext}><span className="workbench-stage-bars" aria-hidden="true">{Array.from({ length: stageTotal }, (_, index) => <i key={index} data-done={index < stageAt} />)}</span><small>{task ? '正式题' : '练习'} {stageAt}/{stageTotal}</small></div>
+      <label className="workbench-task"><span>任务</span><select disabled={p.locked || connection.busy} aria-label="选择任务" value={p.draft.caseId ?? 'teaching'} onChange={e => p.update({ caseId: e.target.value === 'teaching' ? null : e.target.value })}><option value="teaching">练习</option>{p.catalog.taskSet.cases.map(c => <option key={c.caseId} value={c.caseId} disabled={!p.catalog.teaching.readyForCases}>{c.title} {p.progress?.acceptedCases.some(a => a.case.caseId === c.caseId) ? '✓' : ''}</option>)}</select></label>
+      <div className="workbench-progress" aria-live="polite"><strong>已通过 {passed}/{required} 题</strong><span>{p.progress?.methodCompleted ? (p.progress.origin === 'test' ? '✓ 本关完成（测试）' : '✓ 本关通关') : p.historicalCompletion ? '有上次通过的方案' : '还没过关'}</span><small>{p.saving}</small></div>
+      <div className="workbench-status" role="status" aria-live="polite"><strong>{insufficient ? '运行记录不完整，无法评测' : phaseLabel}</strong>{p.run?.evaluation && <span className={p.run.evaluation.outcome === 'success' ? 'workbench-accepted' : 'workbench-rejected'}>{savedJudgmentLabel(p.run.evaluation.outcome, resultIsCurrent, Boolean(task))}</span>}<span className="workbench-notice" title={outputTokenReason || displayedNotice}>{outputTokenReason || displayedNotice}</span></div>
+      <div className="workbench-actions">{running ? <button className="workbench-stop" onClick={p.stop}><Icon name="stop" size={13} />停止</button> : <button ref={runButton} className="primary" title={runReason || (unconnectedModel ? '先双击 LLM Call 连接模型' : number === 3 && !p.draft.tool.confirmed ? '先确认工具定义' : '运行（Ctrl+Enter）')} disabled={Boolean(runReason) || p.locked || connection.busy || !connection.ready || (number === 3 && !p.draft.tool.confirmed) || Boolean(p.plugin?.canRun?.(p.context)) || (number === 4 && !p.plugin)} onClick={p.start}><Icon name="play" size={13} />运行</button>}<button ref={p.evaluationButton} aria-label="评测本次结果" disabled={Boolean(evaluateReason)} title={evaluateReason || '检查这次结果是否达标（不会再调用模型）'} onClick={p.evaluate}>评测</button></div>
+      <button ref={settingsTrigger} className="icon-button" data-open-settings="limits" aria-label="运行设置" title="运行设置" onClick={() => openShared('limits')}><Icon name="sliders" /></button>
+      {p.tutorialEntry}
+    </fieldset></header></BarPortal>
+    {p.budgetNotice(nodeId => inspect(nodeId))}
+    <div className="workbench-body"><main className="workbench-main">
+
+    {visibleDiagnostics.length > 0 && <details className="workbench-diagnostics" open={diagnosticsOpen} onToggle={event => setDiagnosticsOpen(event.currentTarget.open)}><summary role="alert">{visibleDiagnostics.length} 个问题，点一条可以定位到组件</summary><div>{visibleDiagnostics.map((d, i) => <button key={i} data-singleton={d.code === 'TEACHING_SINGLETON' ? true : undefined} onClick={() => d.nodeId && (closeReaders(), p.locate({ nodeId: d.nodeId }), inspect(d.nodeId, 'latest'))}>{diagnosticText(d, p.draft)}{showDevInfo && <small>{d.code} · {d.nodeId} · {d.path.join('.')} · {d.message}</small>}</button>)}</div></details>}
+    {insufficient && <p className="workbench-observation" role="status">没能读到这次运行的记录。<button onClick={p.retryObservation}>重新读取运行状态</button></p>}
+    {(p.read.phase === 'error' || p.read.evidenceState === 'error') && <p className="workbench-observation" role="status">读取运行记录失败。<button onClick={p.retryObservation}>重新读取运行状态</button></p>}
+    {p.read.phase !== 'error' && p.read.evidenceState !== 'error' && p.runtime && p.runtime.connection !== 'connected' && <p className="workbench-observation" role="status">{p.runtime.connection === 'disconnected' ? '暂时看不到运行进度。' : '正在重新连接运行进度…'}{p.runtime.connection === 'disconnected' && <button onClick={p.retryObservation}>重新读取运行状态</button>}</p>}
+    <div className="workbench-canvas" onPointerDownCapture={closeReaders} onFocusCapture={closeReaders}><TeachingCanvas guide={guide} toolbarEnd={resultsToggle} inspectedNodeId={detailsShown ? p.inspection!.nodeId : null} sidePanelOpen={detailsShown || resultsShown} decorationVisible={decoration} {...(p.runtime ? { runtime: p.runtime } : {})} interactionSuspended={Boolean(p.interactionSuspended || p.migrationSaving)} transactionRef={p.canvasTransaction} onInspectNode={inspect} documentKey={`${p.workspaceId}:${p.levelId}:${p.generation}`} level={number} {...(p.plugin?.unlockedKinds ? { unlockedKinds: p.plugin.unlockedKinds(p.context) } : {})} budgetPolicy={p.draft.budgetPolicy ?? CANVAS_LEGACY_BUDGET} graph={p.draft.graph} editorState={p.draft.editorState} connectionSelections={selections} semanticLocked={p.locked || connection.busy} diagnostics={visibleDiagnostics} {...(p.location ? { location: p.location } : {})} {...(p.runtime && p.run && p.evidence ? { observation: { runId: p.run.runId, status: p.run.status, sourceMap: p.run.sourceMap, evidence: p.evidence } } : {})} onChange={(next, change) => p.onChange(next, change.semantic, change.reason)} createConfig={component => component.kind === 'tools.define' ? { tools: [toolParts(p.draft).declaration] } : component.kind === 'tools.execute' ? { bindings: [{ name: 'read_webpage', bindingId: 'webpage', parameters: toolParts(p.draft).schema }], maxRequests: 2 } : component.kind === 'llm.call' ? { ...defaultConfig(component.kind, p.draft.graph.bindings.find(binding => binding.kind === 'model')?.bindingId), maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, requiredCapabilities: number >= 3 ? ['streaming', 'toolCalls'] : ['streaming'] } : defaultConfig(component.kind, p.draft.graph.bindings.find(binding => binding.kind === 'model')?.bindingId)} /></div>
+    </main><ResultRail open={resultsShown} onClose={closeResults}><RunResults key={scopeKey(p.scope)} run={outputRun} question={task ? String(task.input.task.currentInput) : p.draft.currentInput} phase={p.run && !outputRun ? '问题改了，需要重新运行' : phaseLabel}
+      reason={evaluateReason} historical={historical} historyReason={historyReason} evaluateHistory={p.evaluateHistory}
+      readOld={noAttempt || !resultIsCurrent} inspect={inspectRunOutput}
+      locked={p.locked || connection.busy || p.saving === '保存中…'} clear={p.clear} restore={p.restore} /></ResultRail>
+    {p.inspection && detailView && <ComponentDetails presentation="panel" request={p.inspection} onTabChange={tab => { panelTab.current = tab; }} onDirtyChange={dirty => { detailsDirty.current = dirty; }} leavePrompt={leave ? { discard: () => { detailsDirty.current = false; setLeave(null); leave.run(); }, stay: () => setLeave(null) } : null} allowEntryEditing={number === 4} documentKey={p.detailKey} nodeId={p.inspection.nodeId} document={{ ...p.draft, connectionSelections: selections }} shared={{ limits, target: p.target, inputSourceLabel: task ? '正式题' : '练习', toolDeclarationSource: 'shared' }} locked={p.locked || connection.busy} view={detailView} initialTab={p.inspection.tab} {...(p.inspection.old ? { readContext: '这是以前的一次运行记录。' } : {})} {...(inspectedHandle && inspectedNode && p.connections.ready ? { connection: { controller: inspectedHandle, registry: p.connections.registry, commit: p.commitConnection, ...(p.onTutorial ? { onHelpApiKey: () => p.onTutorial?.('get-api-key') } : {}), consumers: (savedId: string) => p.draft.graph.nodes.filter(node => p.connections.registry.consumers(savedId).includes(String(node.config.bindingId))).map(node => modelName(node.id)), prepareImport: async () => {
+      const id = String(inspectedNode.config.bindingId), shared = p.draft.graph.nodes.filter(node => node.kind === 'llm.call' && node.config.bindingId === id).length > 1;
+      if (!shared) return inspectedHandle;
+      const candidate = p.connections.ensure(newBindingId(), { connection: inspectedHandle.snapshot().connection, preference: { savedConnectionId: null, autoRestore: false } }); await candidate.initialize(p.sessionId); return candidate;
+    }, releaseImport: async (handle: CanvasConnectionController) => { await handle.cancelImport(); if (!p.draft.graph.bindings.some(binding => binding.bindingId === handle.bindingId)) { await p.connections.registry.remove(handle.bindingId); p.connections.handles.delete(handle.bindingId); } } } } : {})} onRequestCommit={p.commitConfiguration} onRequestSharedSettings={openShared} onReadContent={(id, ref) => p.reader.readContent(id, ref)} onLocateNode={id => p.locate({ nodeId: id })} onRemoveEdge={id => p.update(removeElements(p.draft, [], [id]))} onClose={p.closeInspection} />}
+    </div>
+    {reading && !p.interactionSuspended && <TaskReader title={taskTitle} context={taskContext} goal={goals[number - 1]!} requirements={taskView.requirements} expected={taskView.expected} hint={hint} onClose={closeTask}
+      input={<><small>{taskView.source}</small><pre data-task-input>{taskView.input || '还没有填写问题'}</pre>
+        {Array.isArray(taskView.history) && <><small>{task ? '题目给出的之前的对话（固定）' : `之前加入的对话 · ${taskView.history.length} 条`}</small>{taskView.history.length ? <div data-task-history><MessageList messages={taskView.history} /></div> : <p>没有之前的对话。</p>}</>}
+        {sourceRunId && <SourceHistory key={sourceRunId} runId={sourceRunId} workspaceId={p.workspaceId} origin={p.scope.origin} />}
+      </>} actions={<>
+        <button data-reader-action="input" onClick={() => openShared('input')}>{task ? '查看这道题的问题和历史' : '修改问题和历史'}</button>
+        {number >= 3 && <button data-reader-action="tools" data-open-settings="tools" onClick={() => openShared('tools')}>编辑工具定义{!p.draft.tool.confirmed && '（还没确认）'}</button>}
+        {!task && p.draft.round === p.catalog.teaching.totalRounds && p.catalog.teaching.readyForCases && <button disabled={p.locked} onClick={() => { p.update({caseId:p.catalog.taskSet.cases[0]!.caseId}); closeTask(); }}>开始做正式题</button>}
+        {p.onTutorial && <button data-reader-action="tutorial" disabled={p.tutorialBlocked} onClick={() => { setReading(false); returnToTask.current = 'tutorial'; p.onTutorial?.(topic); }}>查看这一步的教学</button>}
+      </>} />}
+    {settings && <dialog ref={settingsDialog} className="task-settings-dialog ui-dialog" onCancel={event => { event.preventDefault(); closeSettings(); }}><header><h2>{settings === 'input' ? (task ? '这道题的问题和历史（只读）' : '练习用的问题和历史') : settings === 'tools' ? '工具定义' : '运行设置'}</h2><button onClick={closeSettings}>关闭</button></header>
+      {settings === 'limits' && <RunSettings limits={limits} maxModelCalls={p.draft.maxModelCalls} locked={p.locked} models={modelNodes.map(node => ({ id: node.id, name: modelName(node.id), ready: Boolean(p.connections.handles.get(String(node.config.bindingId))?.snapshot().ready) }))} openModel={id => { setSettings(null); inspect(id); }} outputErrors={outputTokenReason ? invalidOutputTokenNodes(p.draft.graph, outputTokenLimit).map(node => ({ id: node.id, name: modelName(node.id), current: String(node.config.maxOutputTokens) })) : []} outputLimit={outputTokenLimit} connectionMessage={p.connections.message} connectionsReady={p.connections.ready} retryConnections={p.connections.retry} changeModelCalls={value => p.update({ maxModelCalls: value })} />}
+      {settings === 'input' && <div data-settings="input">{p.plugin && !task ? p.plugin.render(p.context) : <><label>本轮用户消息<textarea aria-label="本轮用户消息" readOnly={Boolean(task)} disabled={p.locked} value={task ? String(task.input.task.currentInput) : p.draft.currentInput} onChange={e => p.update({ currentInput: e.target.value })} /></label>{number >= 2 && <details><summary>{task ? '题目给出的之前的对话（只读）' : `之前加入的对话 · ${p.draft.history.length} 条`}</summary>{task ? <MessageList messages={task.input.task.history} empty="这道题没有之前的对话。" /> : !p.draft.history.length && <p>还没有加入对话。练习通过后，点下面的按钮把这次问答加进来。</p>}{!task && p.draft.history.map((message, index) => <label key={index}>{message.role === 'user' ? '用户' : message.role === 'assistant' ? '模型' : message.role}<textarea aria-label={`历史消息 ${index + 1}`} disabled={p.locked} value={message.content ?? ''} onChange={e => p.update({ history: p.draft.history.map((m, i) => i === index ? { ...m, content: e.target.value } : m) })} /></label>)}</details>}{!task && number === 2 && <><p>这一轮可以这样问：{COMPOSE_INPUTS[p.draft.round - 1]}</p>{p.draft.round === 4 && <details><summary>JSON 格式要求（要你写进系统提示）</summary><p>{generalJsonGuide}</p>{(() => { const prompts = p.draft.graph.nodes.filter(n => n.kind === 'system.prompt'), done = prompts.length > 0 && prompts.every(n => String(n.config.text ?? '').includes(generalJsonGuide)); return <p className="settings-inline-action"><button type="button" disabled={p.locked || !prompts.length || done} onClick={() => { if (p.inspection && prompts.some(n => n.id === p.inspection!.nodeId)) p.closeInspection(); p.update({ graph: { ...p.draft.graph, nodes: p.draft.graph.nodes.map(n => n.kind !== 'system.prompt' ? n : { ...n, config: { ...n.config, text: [String(n.config.text ?? '').trim(), generalJsonGuide].filter(Boolean).join('\n') } }) } }); }}>{done ? '已填进系统提示' : '把这段要求填进系统提示'}</button>{!prompts.length && <small>画布上还没有系统提示，先从组件箱加一个。</small>}</p>; })()}<p>这一轮的目标：学 Python，每周 3 次、每次 30 分钟。三道正式题会给出各自之前的对话和新条件，回答要两者都照顾到。</p></details>}<button disabled={!appendReady || p.locked} onClick={() => {
+        const call = p.evidence?.modelCalls[0]; const message = call?.response?.message;
+        if (appendReady && p.run?.persistence === 'durable' && p.run.target.kind === 'teaching' && message?.content) p.update({ history: [...p.run.target.history, { role: 'user', content: p.run.target.currentInput }, message], addedRunIds: [...p.draft.addedRunIds, p.run.runId], round: p.draft.round + 1, currentInput: '' });
+      }}>把这次问答加入历史，进入下一轮</button></>}</>}</div>}
+      {settings === 'tools' && <div data-settings="tools"><p>这个工具叫 read_webpage，作用是读一个网页。下面写的内容是给模型看的说明。工具定义是共用的：在这里改，画布上的工具定义和 Tool Use 会一起更新。</p><fieldset disabled={p.locked}><label><span>工具用途<HelpTip topic="toolDescription" /></span><textarea aria-label="工具用途" placeholder="例如：读取一个公开网页，返回网页的标题和正文。" value={p.draft.tool.description} onChange={e => changeTool({ description: e.target.value })} /></label><label><span>网址参数的类型<HelpTip topic="toolParamType" /></span><select aria-label="网址参数的类型" value={p.draft.tool.parameterType} onChange={e => changeTool({ parameterType: e.target.value as 'string' | 'number' })}><option value="string">字符串（string）</option><option value="number">数字（number）</option></select></label><label><input type="checkbox" checked={p.draft.tool.required} onChange={e => changeTool({ required: e.target.checked })} />网址必须填写<HelpTip topic="toolParamRequired" /></label><label><span>网址参数说明<HelpTip topic="toolParamDescription" /></span><textarea aria-label="网址参数说明" placeholder="例如：要读取的完整网页地址，从用户的问题里取。" value={p.draft.tool.parameterDescription} onChange={e => changeTool({ parameterDescription: e.target.value })} /></label><button disabled={!p.draft.tool.description.trim() || p.draft.tool.parameterType !== 'string' || !p.draft.tool.required || !p.draft.tool.parameterDescription.trim()} onClick={() => p.update({ tool: { ...p.draft.tool, confirmed: true } })}>{p.draft.tool.confirmed ? '已确认' : '确认工具定义'}</button><p>还要在 LLM Call 的“需要模型支持”里勾上“能提出工具请求”。</p><p>确认不会调用模型。确认后，还要自己把工具定义和 Tool Use 放到画布上连好。</p></fieldset></div>}
+    </dialog>}
+
+    {/* The details panel is not a reader that holds the page, so a verdict may appear over it. */}
+    {p.feedback && !reading && !settings && !p.locked && <EvaluationFeedback key={p.feedback.requestId} feedback={p.feedback} catalog={p.catalog} caseId={p.draft.caseId} title={task?.title ?? `${taskTitle} · 第 ${p.draft.round} 轮练习`} round={p.draft.round} nextLevel={titles[number] ?? '会话与运行控制'} close={restoreFocus => {
+      p.closeResult();
+      if (restoreFocus) requestAnimationFrame(() => p.evaluationButton.current?.focus({preventScroll:true}));
+    }} selectCase={caseId => { p.update({caseId}); requestAnimationFrame(() => taskTrigger.current?.focus({preventScroll:true})); }}
+      openInputs={() => { settingsOpener.current = p.evaluationButton.current; setSettings('input'); }}
+      enterLevel={() => p.onNext(ids[number] ?? 'session-control')} />}
+  </section>;
+}

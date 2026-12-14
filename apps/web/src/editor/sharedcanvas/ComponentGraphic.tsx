@@ -1,0 +1,49 @@
+import type { NodeGeometry } from './geometry';
+import { componentAppearance, componentTitle } from './visual-model';
+import { runtimeStateLabel } from '../../workspace/runtime-projection';
+import type { RuntimeNodeState } from '../../workspace/runtime-projection';
+
+/** Local stroke icons share WorkspaceIcon's 24-unit vocabulary; no assets are fetched. */
+export function ComponentIcon({ kind }: { kind: string }) {
+  const paths: Record<string, string> = {
+    'input.current': 'M4 4h16v12H9l-5 4V4 M8 8h8 M8 12h5',
+    'input.history': 'M5 5h14v13H5z M8 2h14v13 M2 8v14h14 M8 9h8 M8 13h5',
+    'system.prompt': 'M12 2l8 3v6c0 5-8 11-8 11S4 16 4 11V5z M8 11l3 3 5-6',
+    'messages.build': 'M3 4h6v6H3z M3 14h6v6H3z M15 8h6v8h-6z M9 7h3v10H9 M12 12h3',
+    'llm.call': 'M6 6h12v12H6z M9 9h6v6H9z M9 2v4 M15 2v4 M9 18v4 M15 18v4 M2 9h4 M2 15h4 M18 9h4 M18 15h4',
+    'tools.define': 'M12 5C8 2 4 3 2 4v15c4-2 7-1 10 1 3-2 6-3 10-1V4c-4-2-7-1-10 1v15 M5 8h4 M15 8h4 M5 12h4 M15 12h4',
+    'tools.execute': 'M14 6a5 5 0 0 0-6 6L2 18l4 4 6-6a5 5 0 0 0 6-6l-3 3-4-4z',
+    'messages.appendToolResults': 'M9 5 3 11l6 6 M3 11h11a7 7 0 0 1 7 7 M13 3v5 M17 3v5',
+    'history.loop': 'M3 5c0-4 18-4 18 0s-18 4-18 0v14c0 4 18 4 18 0V5 M3 12c0 4 18 4 18 0',
+    'branch.tools': 'M12 3v7 M12 10 5 16 M12 10l7 6 M2 14v6h6 M16 20h6v-6',
+    output: 'M3 3h18v14H3z M8 21h8 M12 17v4 M7 10l3 3 6-6',
+    'state.write': 'M3 5c0-4 18-4 18 0s-18 4-18 0v14c0 4 18 4 18 0V5 M8 14h8 M12 10v8',
+    'state.read': 'M3 5c0-4 18-4 18 0s-18 4-18 0v14c0 4 18 4 18 0V5 M8 14h8 M13 11l3 3-3 3',
+    'tools.requests': 'M4 3h12v18H4z M8 7h4 M8 11h4 M15 14h7 M19 11l3 3-3 3',
+    branch: 'M12 3v7 M12 10 5 16 M12 10l7 6 M2 14v6h6 M16 20h6v-6',
+    finish: 'M3 3h18v14H3z M8 21h8 M12 17v4 M7 10l3 3 6-6',
+    'session.load': 'M3 5c0-4 18-4 18 0s-18 4-18 0v14c0 4 18 4 18 0V5 M8 14h8 M11 11l-3 3 3 3',
+    'session.save': 'M4 3h14l3 3v15H3V3z M7 3v6h10V3 M7 21v-8h10v8',
+    'session.takeSupplements': 'M3 3h18v14H9l-6 4z M8 10h8 M12 6v8',
+    'session.nextTask': 'M3 4h10v16H3z M7 8h3 M7 12h3 M14 12h8 M18 8l4 4-4 4',
+    'session.control': 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z M10 6h4 M6 10v4 M18 10v4 M10 18h4',
+  };
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[kind === 'history.read' ? 'history.loop' : kind] ?? paths['messages.build']} /></svg>;
+}
+/** Fixed envelope: visual state never changes the body or the socket coordinates. */
+/** `note` replaces the caption with something the learner still has to do (e.g. an empty system prompt). */
+export function ComponentGraphic({ kind, geometry, title, state = 'idle', diagnostic = false, entry = false, note }: { kind: string; geometry?: NodeGeometry; title?: string; state?: RuntimeNodeState; diagnostic?: boolean; entry?: boolean; note?: string | undefined }) {
+  const { shape, tone, caption } = componentAppearance(kind);
+  const graphic = <span className={`component-graphic shape-${shape} tone-${tone}`} aria-hidden="true"><ComponentIcon kind={kind} /></span>;
+  if (!geometry) return graphic;
+  return <span className={`component-assembly assembly-${shape} tone-${tone}`} data-component-kind={kind} style={{ width: geometry.width, height: geometry.height }}>
+    <span className="component-heading canvas-node-caption" style={{ height: geometry.headingHeight }}>
+      <span className="component-icon-tile"><ComponentIcon kind={kind} /></span>
+      <span className="component-heading-text">
+        <strong title={title ?? componentTitle(kind)}>{title ?? componentTitle(kind)}</strong>
+        {note ? <span className="component-caption component-note">{note}</span> : <span className="component-caption">{caption}</span>}
+      </span>
+    </span>
+    <span className="component-status" data-diagnostic={diagnostic && state !== 'failed'}><span className="component-status-dot" aria-hidden="true" />{state === 'failed' ? runtimeStateLabel[state] : diagnostic ? '配置需检查' : runtimeStateLabel[state]}{entry && <small>入口</small>}</span>
+  </span>;
+}

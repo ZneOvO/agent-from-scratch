@@ -1,0 +1,48 @@
+{
+  "approvedPlanDigest": "8be3df07ee685a6f92dce55dcc18df38fc946fd955d0bdc5ae048e86b407bcce",
+  "manifestRawBytesSha256": "4afa4b3454bc776e768ca4d0fdfbfc4607cf0e6430c28a17a7fd16ef4cf66140",
+  "recordedAtUtc": "2026-10-11T11:52:22.920060+00:00",
+  "userQuote": "确认 v1.2，继续完成（推荐）",
+  "sourceOfApproval": "Current direct human reply as relayed by Manager; not v1.1 approval",
+  "command": [
+    "C:/Users/23985/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe",
+    "C:/Users/23985/.codex/skills/long-task-manager/scripts/longtask.py",
+    "validate",
+    "C:\\Users\\23985\\Documents\\Codex\\2026-10-11\\new-chat\\work\\plan-revision-v1.2\\plan-manifest.json",
+    "--approved"
+  ],
+  "exitCode": 0,
+  "executionPolicyUnchangedFromApprovedDraft": true,
+  "nodeConfigurationAndDAGUnchanged": true,
+  "frozenHistoryUnchanged": {
+    "model": 26,
+    "tool": 8,
+    "additionalChainsUsed": 1,
+    "fullPassesUsed": 1
+  },
+  "newEnvelopeUnchanged": {
+    "chains": 2,
+    "runs": 4,
+    "maxModel": 24,
+    "maxTool": 16
+  },
+  "changedExistingFiles": [
+    "implementation-plan.md",
+    "plan-manifest.json",
+    "nodes/g01.md",
+    "nodes/n07.md",
+    "supporting/alignment-review.md",
+    "supporting/revision-checkpoint.json",
+    "supporting/revision-v1.2.md",
+    "supporting/validation.json"
+  ],
+  "newFiles": [
+    "supporting/draft-validation.json",
+    "supporting/approval-audit.json"
+  ],
+  "originalRepoWrites": 0,
+  "managerStateWrites": 0,
+  "productWrites": 0,
+  "realCalls": 0,
+  "dispatches": 0
+}

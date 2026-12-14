@@ -1,0 +1,53 @@
+{
+  "scope": "Original interactive design reference only; all calls and rewards are simulated.",
+  "browser": "153.0.4234.32",
+  "desktopViewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "narrowViewport": {
+    "width": 390,
+    "height": 1600
+  },
+  "screenshots": [
+    "01-graph-desktop.png",
+    "02-config-docked.png",
+    "03-input-docked-hover.png",
+    "04-input-fullscreen.png",
+    "05-running-demo.png",
+    "06-completion-demo.png",
+    "07-messages-docked.png",
+    "08-messages-narrow.png"
+  ],
+  "buttonColors": {
+    "foreground": "rgb(255, 255, 255)",
+    "background": "rgb(29, 78, 216)"
+  },
+  "layout": {
+    "graph": {
+      "x": 24,
+      "right": 196,
+      "width": 172
+    },
+    "panel": {
+      "x": 214,
+      "right": 1138,
+      "width": 924
+    },
+    "log": {
+      "x": 1162,
+      "right": 1424,
+      "width": 262
+    }
+  },
+  "checks": {
+    "initialSidebars": true,
+    "configurationUnlock": true,
+    "dockedLayout": true,
+    "fullscreenReturn": true,
+    "iconsPresent": true,
+    "narrowNoOverflow": true
+  },
+  "pageErrors": [],
+  "externalRequests": []
+}

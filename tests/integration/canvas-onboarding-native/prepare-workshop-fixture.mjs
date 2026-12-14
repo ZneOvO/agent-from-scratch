@@ -1,0 +1,13 @@
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { build } from 'esbuild';
+import { taskRoot, assert, hash } from './common.mjs';
+const archive=resolve(process.argv[2]),entry=resolve(process.argv[3]),label=process.argv[4];
+assert(process.argv[2]&&process.argv[3]&&/^[a-z0-9-]+$/.test(label));
+const directory=join(taskRoot,`native-${label}-extract-${Date.now()}`);await mkdir(directory,{recursive:true});
+execFileSync(process.env.CANVAS_PYTHON,['-X','utf8','-c','import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])',archive,directory],{windowsHide:true});
+const bundle=join(directory,(await readdir(directory))[0]),server=join(bundle,'app/dist/server/index.js');
+const evidence={archive,archiveSha256:hash(await readFile(archive)),bundle,entry,sourceSha256:hash(await readFile(entry)),productionServerSha256:hash(await readFile(server)),exeSha256:hash(await readFile(join(bundle,'Agent学习.exe')))};
+await build({entryPoints:[entry],bundle:true,platform:'node',format:'esm',packages:'external',target:'node24',outfile:server});
+evidence.fixtureServerSha256=hash(await readFile(server));await writeFile(join(directory,'fixture-preparation.json'),JSON.stringify(evidence,null,2));await writeFile(join(taskRoot,`${label}-fixture-latest.json`),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence,null,2));

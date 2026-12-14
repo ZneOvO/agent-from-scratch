@@ -1,0 +1,69 @@
+import { TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
+import type { CanvasPort } from '@agent-learning/contracts';
+import type { RuntimeNodeState } from '../../workspace/runtime-projection';
+
+export type ComponentDetailsTab = 'configuration' | 'latest';
+export type NodeVisualState = RuntimeNodeState;
+export type NodeVisualModel = {
+  kind: string;
+  title: string;
+  ports: CanvasPort[];
+  errors: string[];
+  entry: boolean;
+  compact: boolean;
+  state: NodeVisualState;
+};
+export type ComponentShape = 'message' | 'memory' | 'assemble' | 'model' | 'tool' | 'branch' | 'output';
+export type ComponentTone = 'data' | 'tool' | 'control' | 'result';
+/** Presentation metadata only. Capabilities remain the source of kinds and ports. */
+const appearances: Record<string, { shape: ComponentShape; tone: ComponentTone; caption: string }> = {
+  'input.current': { shape: 'message', tone: 'data', caption: '本轮的用户输入' },
+  'input.history': { shape: 'memory', tone: 'data', caption: '已有的对话消息' },
+  'system.prompt': { shape: 'message', tone: 'control', caption: '给模型的通用规则' },
+  'messages.build': { shape: 'assemble', tone: 'data', caption: '按角色组织消息' },
+  'llm.call': { shape: 'model', tone: 'control', caption: '把消息发给模型，拿回回答' },
+  'tools.define': { shape: 'tool', tone: 'tool', caption: '工具用途与参数' },
+  'tools.execute': { shape: 'tool', tone: 'tool', caption: '执行模型的工具请求' },
+  'messages.appendToolResults': { shape: 'memory', tone: 'result', caption: '带着真实结果回来' },
+  'history.loop': { shape: 'memory', tone: 'result', caption: '保存循环中的消息' },
+  'history.read': { shape: 'memory', tone: 'result', caption: '每一圈送出最新的消息' },
+  'branch.tools': { shape: 'branch', tone: 'tool', caption: '有请求 / 无请求' },
+  output: { shape: 'output', tone: 'result', caption: '显示最后的结果' },
+  'state.write': { shape: 'memory', tone: 'result', caption: '把消息存进循环' },
+  'state.read': { shape: 'memory', tone: 'result', caption: '取出循环里存的消息' },
+  'tools.requests': { shape: 'tool', tone: 'tool', caption: '取出模型的工具请求' },
+  branch: { shape: 'branch', tone: 'tool', caption: '按条件选一个出口' },
+  finish: { shape: 'output', tone: 'result', caption: '结束运行，交出结果' },
+  'session.load': { shape: 'memory', tone: 'result', caption: '取出这个会话保存的对话' },
+  'session.save': { shape: 'memory', tone: 'result', caption: '把这次的回答存进会话' },
+  'session.takeSupplements': { shape: 'message', tone: 'data', caption: '看看有没有新的补充' },
+  'session.nextTask': { shape: 'branch', tone: 'tool', caption: '看看有没有排队的下一任务' },
+  'session.control': { shape: 'assemble', tone: 'result', caption: '你通过的会话方案' },
+  'agent.basic': { shape: 'assemble', tone: 'control', caption: '展开查看消息与模型调用' },
+};
+export function componentAppearance(kind: string) { return appearances[kind] ?? { shape: 'assemble' as const, tone: 'data' as const, caption: '教学组件' }; }
+export function componentTitle(kind: string) { return TEACHING_COMPONENTS.find(c => c.kind === kind)?.title ?? kind; }
+/** The level that first teaches a data port. Earlier levels hide it unless a wire already uses it,
+ * so a learner meets each port when the level explains it. Unlisted ports show from level one. */
+const portLevels: Record<string, Record<string, number>> = {
+  'llm.call': { 'input:messages': 2, 'input:tools': 3, 'output:toolRequests': 3, 'output:response': 4 },
+  output: { 'input:toolResults': 3, 'input:messages': 4 },
+};
+export function portTaught(kind: string, port: Pick<CanvasPort, 'direction' | 'name'>, level?: number) {
+  return level === undefined || (portLevels[kind]?.[`${port.direction}:${port.name}`] ?? 1) <= level;
+}
+export const portNames: Record<string, string> = { text: '文本', messages: '消息列表', tools: '工具定义', response: '原始响应', toolRequests: '工具请求', results: '工具结果', toolResults: '工具结果', currentInput: '本轮输入', system: '系统提示', history: '历史消息', initial: '初始历史', update: '更新历史', enter: '进入', repeat: '再次执行', next: '继续', true: '有请求', false: '无请求' };
+/** Level five's components and the inner parts of the level-four loop. Keyed by component kind. */
+export const componentPortNames: Record<string, Record<string, string>> = {
+  'session.load': { history: '会话历史', head: '历史详情' },
+  'session.save': { acknowledgement: '保存回执', revision: '版本号' },
+  'session.takeSupplements': { inputs: '读到的补充', consumption: '读取记录', supplements: '有补充', empty: '无补充' },
+  'session.nextTask': { intent: '下一任务', task: '有下一任务', empty: '没有下一任务' },
+  'llm.call': { message: '助手消息' },
+  'tools.requests': { requests: '工具请求' },
+  'state.write': { value: '数据' },
+  finish: { value: '结果', result: '结果', done: '结束' },
+  'session.control': { result: '结果', done: '结束' },
+};
+export function portName(kind: string | undefined, port: string) { return (kind ? componentPortNames[kind]?.[port] : undefined) ?? portNames[port] ?? port; }
+export function portTone(port: CanvasPort): ComponentTone { return port.type === 'control' ? 'control' : port.type === 'toolDefinitions' || port.type === 'toolRequests' ? 'tool' : port.type === 'toolResults' ? 'result' : 'data'; }

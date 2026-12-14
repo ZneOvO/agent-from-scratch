@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["g01-capacity.ts", "g01-real-summary.ts"],
+  "exclude": []
+}

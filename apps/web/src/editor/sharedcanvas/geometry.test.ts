@@ -1,0 +1,32 @@
+import { expect, it } from 'vitest';
+import { TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
+import { nodeGeometry, nodePortAnchor, portTargetSize } from './geometry';
+import { referenceDocument } from './harness/interaction-fixtures';
+import { projectNodes } from './geometry';
+
+it('each projected port lies on the body boundary with a separate 24 screen pixel target', () => {
+  for (const zoom of [0.5, 0.65, 0.8, 1, 1.25, 1.5]) for (const component of TEACHING_COMPONENTS) {
+    const geometry = nodeGeometry(component.ports, component.title, zoom), target = portTargetSize(zoom);
+    expect(geometry.ports).toHaveLength(component.ports.length);
+    expect(target * zoom).toBeGreaterThanOrEqual(24);
+    expect(target * zoom).toBeLessThan(24.03);
+    for (const port of geometry.ports) {
+      expect(port.x).toBe(port.direction === 'input' ? 0 : geometry.width);
+      expect(nodePortAnchor({ x: 125, y: 77 }, geometry, port.name, port.direction)).toEqual({ x: port.x + 125, y: port.y + 77 });
+      for (const other of geometry.ports.filter(p => p !== port && p.direction === port.direction)) expect(Math.abs(other.y - port.y)).toBeGreaterThan(target);
+      expect(port.y - target / 2).toBeGreaterThanOrEqual(geometry.headingHeight);
+      expect(port.y + target / 2).toBeLessThan(geometry.bodyHeight);
+    }
+  }
+});
+it('compacts unused controls, retains connected sockets, and reserves long-name space', () => {
+  const doc = referenceDocument(), hidden = projectNodes(doc.graph, {}, false), all = projectNodes(doc.graph);
+  expect(hidden.get('user')!.height).toBeLessThan(all.get('user')!.height);
+  for (const e of doc.graph.edges) {
+    expect(hidden.get(e.from.nodeId)!.ports.some(p => p.direction === 'output' && p.name === e.from.port)).toBe(true);
+    expect(hidden.get(e.to.nodeId)!.ports.some(p => p.direction === 'input' && p.name === e.to.port)).toBe(true);
+  }
+  const long = projectNodes(doc.graph, { llm: '很长的组件名称，需要在配置详情中读取完整文字' });
+  expect(long.get('llm')!.headingHeight).toBeGreaterThan(all.get('llm')!.headingHeight);
+  expect(long.get('llm')!.width).toBeGreaterThan(all.get('llm')!.width);
+});

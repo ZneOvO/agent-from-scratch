@@ -1,0 +1,10 @@
+export { compile, compileForExecution, validate, deepFreeze, messageHistoryPolicies, resolveFixedPath } from './compiler';
+export type { CompileOptions, ExecutionCompileOptions } from './compiler';
+export { expandFlow } from './expand';
+export { renderCode, createProjectionHelpers } from './projection';
+export type { ProjectionHelpers, ProjectionInputs, ProjectedStep } from './projection';
+export { canonicalSessionConfiguration, configurationFingerprint, inheritSessionCapability, compileSessionForExecution, sessionContentDigest } from './session';
+export { appendArchiveEvidence, archiveConfigurations, compactSessionArchive, ConfigurationRegistry, evidenceConfiguration, expandArchiveEvidence, expandEvidence, isCompactEvidence, sameEvidenceEnvelope } from './session-archive';
+export type { FullEvidence } from './session-archive';
+export { compileCanvasForExecution, canvasExplorationLimits, createMethodRevision, canvasInputDigest, semanticDigest } from './canvas';
+export type { CanvasCompileOptions, CanvasCompileResult } from './canvas';

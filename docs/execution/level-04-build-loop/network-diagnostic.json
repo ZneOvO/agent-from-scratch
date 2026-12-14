@@ -1,0 +1,32 @@
+{
+  "checked_at": "2026-09-30T15:08:03.3717288Z",
+  "hostname": "docs.python.org",
+  "system_lookup": [
+    {
+      "address": "198.18.0.44",
+      "family": 4
+    }
+  ],
+  "dns_A": [
+    "198.18.0.44"
+  ],
+  "dns_AAAA": "ENODATA",
+  "explicit_dns": [
+    {
+      "answers": [
+        "198.18.0.44"
+      ],
+      "server": "1.1.1.1"
+    },
+    {
+      "answers": [
+        "198.18.0.44"
+      ],
+      "server": "8.8.8.8"
+    }
+  ],
+  "conclusion": "Reserved benchmark-range address returned; existing publicAddress guard must remain unchanged.",
+  "http_sent": false,
+  "model_requests": 0,
+  "user_network_question_pending": true
+}

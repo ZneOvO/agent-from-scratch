@@ -1,0 +1,25 @@
+.session-kernel { color:var(--ink); font:14px/1.6 var(--font-ui); min-width:0; max-width:1600px; margin:auto; }
+.session-kernel * { box-sizing:border-box; }
+.session-kernel-heading { display:flex; gap:24px; align-items:center; justify-content:space-between; padding:28px 6px; }
+.session-kernel-heading small { color:var(--accent); letter-spacing:.08em; }
+.session-kernel h1 { margin:3px 0; font-size:28px; }
+.session-kernel h2 { font-size:18px; }
+.session-kernel-heading p { margin:0; color:var(--ink-muted); }
+.session-kernel-heading > span { background:var(--accent-soft); padding:7px 14px; border-radius:20px; }
+.session-metadata,.session-code { background:var(--bg-surface); border:1px solid var(--line); border-radius:12px; padding:16px; margin:12px 0; }
+.session-metadata article { padding:10px 0; border-top:1px solid var(--line); }
+.session-metadata p { margin:4px 0; overflow-wrap:anywhere; }
+.session-explanation { padding:12px 16px; border-left:3px solid var(--line-strong); background:var(--bg-subtle); }
+.session-inspect { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; }
+.session-inspect section { min-width:0; border:1px solid var(--line); border-radius:12px; padding:16px; background:var(--bg-surface); overflow-wrap:anywhere; }
+.session-kernel nav { display:flex; gap:6px; flex-wrap:wrap; }
+.session-model-connections > button { display:block; grid-template-columns:none; flex:0 1 auto; width:auto; min-width:0; max-width:100%; margin:0; padding:7px 13px; border-color:var(--line); text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.session-inspect button { font:inherit; border:1px solid var(--line); color:var(--accent-ink); background:var(--bg-subtle); padding:5px 9px; border-radius:7px; cursor:pointer; overflow-wrap:anywhere; max-width:100%; }
+.session-inspect .session-diagnostic { display:block; width:100%; text-align:left; margin:10px 0; background:var(--warning-soft); }
+.session-kernel :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.session-kernel summary { cursor:pointer; }
+.session-code pre { max-height:440px; overflow:auto; background:var(--bg-subtle); padding:12px; }
+.session-code pre span { display:block; min-width:max-content; }
+.session-code pre span[data-selected=true] { background:var(--accent-soft); }
+.session-code i { display:inline-block; width:4ch; color:var(--ink-muted); font-style:normal; }
+@media(max-width:760px) { .session-kernel-heading { flex-wrap:wrap; gap:12px; padding:18px 4px; } .session-kernel h1 { font-size:24px; } .session-inspect { grid-template-columns:1fr; } }

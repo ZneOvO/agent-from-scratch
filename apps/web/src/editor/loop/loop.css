@@ -1,0 +1,82 @@
+@import '../../workshop-tokens.css';
+.loop-editor { color: var(--ink); background: var(--bg-canvas); border: 1px solid var(--line); border-radius: 14px; min-width: 0; font: 14px/1.55 var(--font-ui); overflow: clip; container-type: inline-size; }
+.loop-editor * { box-sizing: border-box; }
+.loop-editor button, .loop-editor select { font: inherit; color: inherit; border: 1px solid var(--line); background: var(--bg-surface); border-radius: 9px; padding: 7px 10px; cursor: pointer; }
+.loop-editor button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
+.loop-editor button[aria-pressed=true] { background: var(--accent); color: var(--ink-on-accent); border-color: var(--accent); }
+.loop-editor button[aria-pressed=true] small { color: var(--ink-on-accent); }
+.loop-editor :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.loop-editor button:disabled { cursor: default; opacity: .62; }
+.loop-editor h2,.loop-editor h3,.loop-editor h4,.loop-editor p { margin: 0; }
+.loop-editor h2 { font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.loop-editor h3 { font-size: 18px; }
+.loop-editor h4 { color: var(--ink-muted); font-weight: 500; font-size: 12px; margin: 8px 0; }
+.loop-editor small { display: block; color: var(--ink-muted); font-size: 12px; overflow-wrap: anywhere; }
+.loop-header { padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--bg-surface); border-bottom: 1px solid var(--line); }
+.loop-eyebrow { color: var(--accent); font-size: 12px; letter-spacing: .08em; }
+.loop-badge { border-radius: 20px; padding: 5px 10px; color: var(--accent-ink); background: var(--accent-soft); font-size: 12px; }
+.loop-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 24px; color: var(--ink-muted); font-size: 12px; }
+.loop-toolbar label { display: flex; align-items: center; gap: 5px; }
+.loop-status { margin: 0 24px 14px !important; padding: 12px 14px; background: var(--bg-inset); border-radius: 9px; overflow-wrap: anywhere; }
+.loop-layout { display: grid; grid-template-columns: minmax(0, 1fr) 250px; border-top: 1px solid var(--line); }
+.loop-canvas { position: relative; min-width: 0; padding: 24px; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); align-items: start; gap: 32px; background-image: radial-gradient(var(--line-strong) 1px,transparent 1px); background-size: 18px 18px; }
+.loop-wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.loop-wires > path { fill: none; stroke: var(--tone-control); stroke-width: 2; opacity: .55; }
+.loop-wires > path.is-data { stroke: var(--tone-data); stroke-dasharray: 5 5; opacity: .45; }
+.loop-node { position: relative; background: var(--bg-surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow-node); min-width: 0; scroll-margin-top: 16px; }
+.loop-node:target { outline: 2px solid var(--accent); }
+.loop-node header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.loop-node header > div { min-width: 0; overflow-wrap: anywhere; }
+.loop-icon { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 12px; background: var(--tone-control-soft); color: var(--tone-control); font-size: 24px; }
+.loop-control { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+.loop-port-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.loop-port-columns > div { min-width: 0; }
+.loop-editor .loop-port { display: flex; align-items: center; gap: 6px; text-align: left; min-width: 0; width: 100%; margin-bottom: 6px; font-size: 14px; padding: 7px; overflow-wrap: anywhere; }
+.loop-control .loop-port { width: auto; flex: 1 1 75px; }
+.loop-dot { display: block; flex: 0 0 7px; height: 7px; border: 1.5px solid var(--tone-control); border-radius: 50%; }
+.loop-port.exit .loop-dot,.loop-port.entry .loop-dot { border-radius: 2px; }
+.loop-port.pending { border-style: dashed; border-color: var(--accent); }
+.loop-editor details { border-top: 1px solid var(--line-soft); margin-top: 10px; padding-top: 10px; font-size: 14px; }
+.loop-editor summary { cursor: pointer; }
+.loop-source-detail { display: grid; gap: 5px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); overflow-wrap: anywhere; }
+.loop-source-detail button { justify-self: start; }
+.loop-editor .loop-reorder { margin-top: 10px; font-size: 12px; padding: 4px 8px; }
+.loop-connections { background: var(--bg-surface); border-left: 1px solid var(--line); padding: 20px; min-width: 0; }
+.loop-connections > p { color: var(--ink-muted); font-size: 12px; margin: 6px 0 14px; }
+.loop-edge { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 10px 0; border-left: 3px solid var(--line-strong); padding: 6px 0 6px 10px; font-size: 12px; overflow-wrap: anywhere; }
+.loop-edge button { flex-shrink: 0; font-size: 12px; }
+.loop-diagnostic { margin-top: 10px; padding: 10px; background: var(--warning-soft); border-radius: 8px; overflow-wrap: anywhere; font-size: 12px; }
+.loop-diagnostic code { display: block; }
+.loop-error { background: var(--warning-soft); font-size: 12px; overflow-wrap: anywhere; padding: 8px; margin-top: 8px !important; border-radius: 8px; }
+.loop-node.has-diagnostic { border-color: var(--warning); }
+.loop-help { padding: 20px 24px; border-top: 1px solid var(--line); background: var(--bg-surface); color: var(--ink-muted); font-size: 12px; }
+.loop-help strong { color: var(--ink); }
+.loop-help p { margin-top: 6px; }
+.loop-sources { display: flex; flex-wrap: wrap; padding: 0 24px 14px; gap: 8px; }
+.loop-condition { display: grid; gap: 5px; margin-top: 8px; font-size: 12px; }
+.loop-condition select { min-width: 0; width: 100%; }
+.loop-projection { padding: 16px 24px; background: var(--bg-surface); }
+.loop-projection nav { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+.loop-projection pre { overflow: auto; max-height: 400px; padding: 12px; background: var(--bg-canvas); border-radius: 9px; }
+.loop-projection pre span:target { background: var(--accent-soft); }
+.loop-projection pre i { display: inline-block; min-width: 4ch; color: var(--ink-muted); font-style: normal; user-select: none; }
+@media (max-width: 760px) { .loop-layout { grid-template-columns: 1fr; } .loop-connections { border-left: 0; border-top: 1px solid var(--line); } .loop-canvas { grid-template-columns: 1fr; padding: 20px; } .loop-header { padding: 16px; flex-wrap: wrap; } .loop-toolbar { padding: 12px 16px; } .loop-status { margin-left: 16px !important; margin-right: 16px !important; } }
+@container (max-width: 760px) { .loop-layout { grid-template-columns: 1fr; } .loop-connections { border-left: 0; border-top: 1px solid var(--line); } .loop-canvas { grid-template-columns: 1fr; padding: 20px; } .loop-header { padding: 16px; flex-wrap: wrap; } .loop-toolbar { padding: 12px 16px; } .loop-status { margin-left: 16px !important; margin-right: 16px !important; } }
+@media (prefers-reduced-motion: reduce) { .loop-editor *, .loop-editor *::before, .loop-editor *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+/* Runtime decoration has its own fixed strip; activations never add rows above ports. */
+/* The same card skin as the level 1–4 canvas: a neutral frame, and the component's colour only on its icon tile. */
+.loop-node { padding-top:18px; padding-bottom:48px; box-shadow:var(--shadow-node); } /* 18px keeps the height the 3px coloured top border used to give */
+.loop-icon { background:var(--component-accent,var(--tone-control)); color:var(--ink-on-accent); width:34px; height:34px; flex-basis:34px; border-radius:9px; }
+.loop-icon svg { width:23px; height:23px; }
+.loop-purpose { color:var(--ink-muted); font-size:12px; margin-top:3px!important; }
+.loop-activity { position:absolute; bottom:0; left:0; right:0; height:30px; border-top:1px solid var(--line-soft); border-radius:0 0 12px 12px; display:flex; align-items:center; gap:6px; padding:0 12px; font-size:12px; color:var(--ink-muted); background:var(--bg-subtle); }
+.loop-activity small { margin-left:auto; max-width:45%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.loop-activity-dot { width:6px; height:6px; border:1px solid currentColor; border-radius:50%; flex:none; }
+.loop-node[data-state=completed] .loop-activity { color:var(--success-ink); background:var(--success-soft); }
+.loop-node:is([data-state=running],[data-state=receiving]) { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent); }
+.loop-node:is([data-state=running],[data-state=receiving]) .loop-activity { color:var(--accent); background:var(--accent-soft); }
+.loop-node[data-state=failed] .loop-activity { color:var(--danger-ink); background:var(--danger-soft); }
+.loop-node:is([data-state=unknown],[data-state=interrupted]) .loop-activity { color:var(--warning-ink); background:var(--warning-soft); }
+.loop-editor[data-decoration=true] .loop-node:is([data-state=running],[data-state=receiving]) .loop-activity-dot { background:currentColor; animation:loop-runtime-breathe 1.5s ease-in-out infinite alternate; }
+@keyframes loop-runtime-breathe { from { opacity:.45; } to { opacity:1; } }
+@media(prefers-reduced-motion:reduce) { .loop-editor .loop-activity-dot { animation:none!important; } }

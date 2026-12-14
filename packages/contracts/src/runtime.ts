@@ -1,0 +1,75 @@
+import { z } from 'zod';
+import { NEW_MODEL_OUTPUT_TOKENS } from './output-budget';
+import { ContentRefSchema, DiagnosticSchema, IdSchema, JsonInputGuardSchema, NonSensitiveJsonSchema, NonSensitiveObjectSchema, TimestampSchema, VERSIONS } from './common';
+import { BindingSpecSchema, CallRecordSchema, MessageSchema, ModelDeltaSchema, TokenUsageSchema } from './model';
+import { ProgramSchema } from './solution';
+
+export const LimitSpecSchema = z.strictObject({
+  maxSteps: z.number().int().positive().max(256), maxModelCalls: z.number().int().nonnegative().max(16), maxToolCalls: z.number().int().nonnegative().max(16),
+  maxDurationMs: z.number().int().positive().max(600_000), maxContextCodePoints: z.number().int().positive(),
+  maxInputCodePoints: z.number().int().positive(), maxSystemCodePoints: z.number().int().positive(), maxUserCodePoints: z.number().int().positive(),
+  maxOutputTokens: z.number().int().positive(), modelTimeoutMs: z.number().int().positive(), toolTimeoutMs: z.number().int().positive(),
+  maxDownloadBytes: z.number().int().positive(), maxDecodedBytes: z.number().int().positive(), maxRedirects: z.number().int().nonnegative().max(5)
+});
+export type LimitSpec = z.infer<typeof LimitSpecSchema>;
+export const PLATFORM_DEFAULTS = Object.freeze({ maxSteps: 256, maxModelCalls: 16, maxToolCalls: 16, maxDurationMs: 600_000, maxActivePerSession: 1, maxQueuedPerSession: 2, maxActivePerProcess: 2, sessionIdleMs: 1_800_000, sessionAbsoluteMs: 28_800_000, eventBufferBytes: 10 * 1024 * 1024, terminalRetentionMs: 1_800_000, localTraceCount: 50, localTraceBytes: 5 * 1024 * 1024, jsonBodyBytes: 512 * 1024, mutationsPerMinute: 20, autosaveDelayMs: 500, maxExtraAttemptsPerSlot: 2 });
+const commonLimits = { maxSteps: 256, maxModelCalls: 1, maxToolCalls: 0, maxDurationMs: 60_000, maxContextCodePoints: 24_000, maxInputCodePoints: 2_000, maxSystemCodePoints: 2_000, maxUserCodePoints: 2_000, maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, modelTimeoutMs: 60_000, toolTimeoutMs: 30_000, maxDownloadBytes: 2 * 1024 * 1024, maxDecodedBytes: 2 * 1024 * 1024, maxRedirects: 5 };
+export const INITIAL_LEVEL_LIMITS: Readonly<Record<'connect-model' | 'compose-messages' | 'call-tools', Readonly<LimitSpec>>> = Object.freeze({
+  'connect-model': Object.freeze({ ...commonLimits }),
+  'compose-messages': Object.freeze({ ...commonLimits, maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS }),
+  'call-tools': Object.freeze({ ...commonLimits, maxToolCalls: 1, maxDurationMs: 90_000 })
+});
+export const FixedInputSchema = z.strictObject({ inputVersion: z.literal('1.0.0'), task: NonSensitiveObjectSchema, messages: z.array(MessageSchema), conversationRevisionId: IdSchema.nullable(), conversationGeneration: z.number().int().nonnegative().nullable() });
+export type FixedInput = z.infer<typeof FixedInputSchema>;
+export const ContextMeasurementSchema = z.enum(['content', 'wireMessages']);
+export const PreparedRunSchema = z.strictObject({ preparedRunId: IdSchema, program: ProgramSchema, bindings: z.array(BindingSpecSchema), input: FixedInputSchema, limits: LimitSpecSchema, contextMeasurement: ContextMeasurementSchema.optional(), environmentId: IdSchema, evidenceOrigin: z.enum(['real', 'test']) });
+export type PreparedRun = z.infer<typeof PreparedRunSchema>;
+export const RunStatusSchema = z.enum(['queued', 'running', 'completed', 'failed', 'cancelled', 'interrupted']);
+export type RunStatus = z.infer<typeof RunStatusSchema>;
+export type TerminalRunStatus = Exclude<RunStatus, 'queued' | 'running'>;
+export const RunHandleSchema = z.strictObject({ runId: IdSchema, status: RunStatusSchema });
+export type RunHandle = z.infer<typeof RunHandleSchema>;
+export const BudgetUsageSchema = z.strictObject({ steps: z.number().int().nonnegative(), modelCalls: z.number().int().nonnegative(), toolCalls: z.number().int().nonnegative(), elapsedMs: z.number().nonnegative(), contextCodePoints: z.number().int().nonnegative() });
+export type BudgetUsage = z.infer<typeof BudgetUsageSchema>;
+export const EventIdentitySchema = z.strictObject({ agentId: IdSchema.optional(), agentSpecId: IdSchema.optional(), parentAgentId: IdSchema.optional(), nodeId: IdSchema.optional(), activationId: IdSchema.optional(), parentEventId: IdSchema.optional() });
+const envelope = EventIdentitySchema.extend({ schemaVersion: z.literal(VERSIONS.event), eventId: IdSchema, runId: IdSchema, seq: z.number().int().positive(), timestamp: TimestampSchema });
+export const RunEventSchema = z.discriminatedUnion('type', [
+  envelope.extend({ type: z.literal('run.status'), payload: z.strictObject({ status: RunStatusSchema }) }),
+  envelope.extend({ type: z.literal('node.started'), payload: z.strictObject({ kind: IdSchema, regionIterations: JsonInputGuardSchema.pipe(z.record(IdSchema, z.number().int().nonnegative())) }) }),
+  envelope.extend({ type: z.literal('node.completed'), payload: z.strictObject({ exit: IdSchema, outputs: NonSensitiveObjectSchema }) }),
+  envelope.extend({ type: z.literal('state.changed'), payload: z.strictObject({ keys: z.array(IdSchema) }) }),
+  envelope.extend({ type: z.literal('model.delta'), payload: z.strictObject({ callId: IdSchema, delta: ModelDeltaSchema }) }),
+  envelope.extend({ type: z.literal('call.recorded'), payload: CallRecordSchema }),
+  envelope.extend({ type: z.literal('budget.updated'), payload: BudgetUsageSchema }),
+  envelope.extend({ type: z.literal('diagnostic'), payload: DiagnosticSchema }),
+  envelope.extend({ type: z.literal('content.available'), payload: ContentRefSchema }),
+  envelope.extend({ type: z.literal('run.completed'), payload: z.strictObject({ status: z.enum(['completed', 'failed', 'cancelled', 'interrupted']), reportId: IdSchema }) })
+]);
+export type RunEvent = z.infer<typeof RunEventSchema>;
+export type RunEventInput = RunEvent extends infer E ? E extends RunEvent ? Pick<E, 'type' | 'payload'> & z.infer<typeof EventIdentitySchema> : never : never;
+/** Used for display recovery only; unknown execution schemas never use this fallback. */
+export const DisplayEventSchema = EventIdentitySchema.extend({ schemaVersion: z.string(), eventId: IdSchema, runId: IdSchema, seq: z.number().int().positive(), timestamp: TimestampSchema, type: z.string(), payload: NonSensitiveJsonSchema });
+export type DisplayEvent = z.infer<typeof DisplayEventSchema>;
+export const EventGapSchema = z.strictObject({ fromSeq: z.number().int().positive(), toSeq: z.number().int().positive(), reason: z.enum(['retention', 'local_trim', 'unknown_version']), summary: z.string() });
+export type EventGap = z.infer<typeof EventGapSchema>;
+export const RunReportSchema = z.strictObject({
+  runId: IdSchema, reportId: IdSchema, preparedRunId: IdSchema, status: RunStatusSchema,
+  createdAt: TimestampSchema, startedAt: TimestampSchema.nullable(), endedAt: TimestampSchema.nullable(),
+  outputs: NonSensitiveObjectSchema, agentStates: JsonInputGuardSchema.pipe(z.record(IdSchema, NonSensitiveObjectSchema)), budget: BudgetUsageSchema,
+  calls: z.array(CallRecordSchema), diagnostics: z.array(DiagnosticSchema), usage: TokenUsageSchema.nullable(), lastSeq: z.number().int().nonnegative()
+}).superRefine((report, ctx) => {
+  const terminal = !['queued', 'running'].includes(report.status);
+  if (terminal !== (report.endedAt !== null)) ctx.addIssue({ code: 'custom', path: ['endedAt'], message: 'RUN_TERMINAL: only a terminal report has endedAt' });
+});
+export type RunReport = z.infer<typeof RunReportSchema>;
+export const RunObservationSchema = z.strictObject({ runId: IdSchema, events: z.array(DisplayEventSchema), afterSeq: z.number().int().nonnegative(), nextSeq: z.number().int().nonnegative(), gap: EventGapSchema.nullable(), status: RunStatusSchema });
+export type RunObservation = z.infer<typeof RunObservationSchema>;
+export const StateChangeSchema = z.discriminatedUnion('operation', [
+  z.strictObject({ operation: z.literal('set'), key: IdSchema, value: NonSensitiveJsonSchema }),
+  z.strictObject({ operation: z.literal('delete'), key: IdSchema })
+]);
+export type StateChange = z.infer<typeof StateChangeSchema>;
+export const StepResultSchema = z.strictObject({ outputs: NonSensitiveObjectSchema, exit: IdSchema, stateChanges: z.array(StateChangeSchema) });
+export type StepResult = z.infer<typeof StepResultSchema>;
+export const ActivationOutputSchema = z.strictObject({ agentId: IdSchema, nodeId: IdSchema, activationId: IdSchema, regionIterations: JsonInputGuardSchema.pipe(z.record(IdSchema, z.number().int().nonnegative())), outputs: NonSensitiveObjectSchema });
+export type ActivationOutput = z.infer<typeof ActivationOutputSchema>;

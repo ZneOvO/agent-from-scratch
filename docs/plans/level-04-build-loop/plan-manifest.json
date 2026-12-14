@@ -1,0 +1,100 @@
+{
+  "schema_version": 2,
+  "task": "level-04-build-loop",
+  "plan_version": "1.0.0",
+  "status": "APPROVED",
+  "approval": {
+    "plan_version": "1.0.0",
+    "evidence": "2026-09-30，本会话在展示第四关实施计划 v1.0.0 的完整计划包、5 个节点、模型与条件升档、真实验收门槛，并明确询问是否批准 v1.0.0（含最多 14 次真实模型请求、成功即停）后，用户回复原文：approved。批准覆盖该版本完整计划及其中额度；凭据仍仅使用用户主动绑定或明确指定来源，最终本地合入按计划另由用户对完成候选作决定。"
+  },
+  "repo": "C:/Users/23985/Documents/ChatGPT/从零开始的agent学习",
+  "target_branch": "master",
+  "artifacts": [
+    "implementation-plan.md",
+    "supporting/baseline.json"
+  ],
+  "execution_defaults": {
+    "model": "gpt-6.1-sol",
+    "reasoning_effort": "high"
+  },
+  "execution_policy": {
+    "isolation": "task_and_node_worktrees",
+    "max_parallel_owners": 2,
+    "branch_prefix": "codex/level-04-build-loop",
+    "max_preauthorized_escalations_per_node": 1,
+    "delivery": "verified_local_candidate_then_user_merge_decision",
+    "handoff_template": "docs/handoffs/level-04-build-loop/{node_id}/handoff.md",
+    "work_product_template": "docs/work-products/level-04-build-loop/{node_id}/",
+    "baseline_capture": "supporting/baseline.json",
+    "real_validation": {
+      "requires_approved_plan": true,
+      "credential_source": "user_bound_session_or_explicitly_designated_source",
+      "max_model_requests_total": 14,
+      "max_final_task_attempts": 2,
+      "max_output_tokens_per_request": 2048,
+      "stop_after_success": true,
+      "automatic_retries": false
+    }
+  },
+  "nodes": [
+    {
+      "id": "n01",
+      "card": "nodes/n01.md",
+      "depends_on": [],
+      "execution": {
+        "reason": "在既有运行内核中完整交付版本化工具回传、顺序批处理、请求预算及消息长度计量；通过针对性反例锁定语义。",
+        "escalation": {
+          "reasoning_effort": "max",
+          "when": "已排除依赖、网络与需求问题；对同一批次计数、错误分流或循环数据可用性反例完成一轮有轨迹的定向修复后，仍无法解释并修复不变量冲突。"
+        }
+      }
+    },
+    {
+      "id": "n02",
+      "card": "nodes/n02.md",
+      "depends_on": ["n01"],
+      "execution": {
+        "reason": "新增第四关公开包、服务端预算解析和可信判定，复用现有环境、评测及生产注册边界。",
+        "escalation": {
+          "reasoning_effort": "max",
+          "when": "证据来源、执行预算和固定评测快照之间存在可复现矛盾，完成一轮定向修复后仍不能闭合；已排除输入缺失与环境故障。"
+        }
+      }
+    },
+    {
+      "id": "n03",
+      "card": "nodes/n03.md",
+      "depends_on": ["n01"],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "medium",
+        "reason": "前端可视接线编辑器及键盘交互；通过注入节点、端口和草稿数据独立交付，与关卡后端没有共享写文件。"
+      }
+    },
+    {
+      "id": "n04",
+      "card": "nodes/n04.md",
+      "depends_on": ["n02", "n03"],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "medium",
+        "reason": "前端课程整合、三轮状态、原子回退、真实运行呈现与奖励继承由同一 Owner 完成，避免共享控制器和持久化代码并写。",
+        "escalation": {
+          "model": "gpt-6-astra",
+          "reasoning_effort": "high",
+          "when": "存在可重复的回退、迟到响应或持久化竞态反例；事件时间线和 CAS 冲突已定位，完成一轮定向修复后仍不能同时满足旧记录不可变及当前草稿一致性。"
+        }
+      }
+    },
+    {
+      "id": "g01",
+      "card": "nodes/g01.md",
+      "depends_on": ["n04"],
+      "execution": {
+        "model": "gpt-6-astra",
+        "reasoning_effort": "medium",
+        "reason": "包含前端浏览器、视觉与完整学习路径验收，使用 Astra medium；集中核验真实两页循环与前三关回归，不在门禁扩大实现。"
+      }
+    }
+  ]
+}

@@ -1,0 +1,356 @@
+// Policy transactions are exercised through production React controls and IndexedDB.
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { CANVAS_CURRENT_BUDGET, CANVAS_LEGACY_BUDGET, type CanvasGraph } from '@agent-learning/contracts';
+import { connectionFixture, workspaceId } from '../../tests/connection-fixture';
+import { canvasExplorationLimits, compileCanvasForExecution } from '../../../../packages/authoring/src';
+import { createCapabilityRegistry, teachingComponentsForLevel } from '../../../../packages/capabilities/src';
+import { canvasFixedInput, getCanvasTaskSet, publishedPackages } from '../../../../packages/levels/src';
+import { HttpApiClient } from '../api/client';
+import { officialConnection } from '../credentials/connection-controller';
+import { emptyCanvas, defaultConfig } from '../editor/sharedcanvas';
+import { CanvasWorkbench } from './CanvasWorkbench';
+import { canvasApi } from './canvas-api';
+import { CanvasWorkspaceStore, newCanvasLearningDraft } from './canvas-store';
+import { budgetChoice } from './output-budget-migration';
+
+const levels = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'];
+const registry = createCapabilityRegistry();
+function compile(levelId: string, graph: CanvasGraph) {
+  const level = publishedPackages.find(p => p.level.id === levelId)!.level;
+  return compileCanvasForExecution(graph, {
+    ...level.authoring.rules,
+    availableCapabilities: teachingComponentsForLevel((levels.indexOf(levelId) + 1) as 1 | 2 | 3 | 4).map(c => ({ id: c.kind, version: c.version })),
+    limits: canvasExplorationLimits(level.challenge.limits, 4),
+  }, registry, { fixedInput: canvasFixedInput('hello', []), bindingDescriptions: graph.bindings.filter(b => b.kind === 'model').map(b => ({ bindingId: b.bindingId, capabilities: { streaming: 'known' as const, toolCalls: 'known' as const, jsonOutput: 'known' as const }, diagnostics: [] })) });
+}
+function inheritedDocument(tokens: number[]) {
+  const document = emptyCanvas();
+  const connection = officialConnection();
+  document.graph.bindings = [{ bindingId: 'model', kind: 'model', endpoint: connection.endpoint, model: connection.model, options: connection.options }];
+  document.graph.nodes = [{ id: 'user', kind: 'input.current', version: '2.0.0', config: {} }, ...tokens.map((maxOutputTokens, i) => ({ id: `model-${i}`, kind: 'llm.call', version: '2.0.0' as const, config: { ...defaultConfig('llm.call'), maxOutputTokens } })), { id: 'out', kind: 'output', version: '2.0.0', config: {} }];
+  const chain = ['user', ...tokens.map((_, i) => `model-${i}`), 'out'];
+  document.graph.edges = chain.slice(1).map((to, i) => ({ id: `edge-${i}`, kind: 'data', from: { nodeId: chain[i]!, port: 'text' }, to: { nodeId: to, port: 'text' } }));
+  return document;
+}
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal('DOMMatrixReadOnly', class { m22 = 1; });
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('No network allowed in output-limit regression'); }));
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  vi.spyOn(canvasApi, 'catalog').mockImplementation(async levelId => {
+    const taskSet = getCanvasTaskSet(levelId)!;
+    return { taskSet, available: true, lockedReason: null, teaching: { completedRounds: 0, totalRounds: taskSet.teachingRounds, currentRound: 1, readyForCases: false } };
+  });
+  vi.spyOn(canvasApi, 'lastPassed').mockResolvedValue({ completion: null, execution: null });
+  vi.spyOn(canvasApi, 'compile').mockImplementation(async request => ({ ...compile(request.levelId, request.graph), inputIdentity: undefined }));
+  vi.spyOn(canvasApi, 'latestAttempt').mockResolvedValue({ run: null });
+});
+afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+async function openWorkbench(levelId: string, tokens: number[], legacy = false, automatic = false, suspended = false) {
+  const store = new CanvasWorkspaceStore(), h = connectionFixture(officialConnection(), [officialConnection()]);
+  const upstream = inheritedDocument(tokens), before = structuredClone(upstream);
+  const draft = newCanvasLearningDraft(officialConnection(), 'hello', upstream);
+  if (legacy) delete draft.budgetPolicy;
+  draft.tool.confirmed = true;
+  if (!automatic) draft.outputBudgetMigration = budgetChoice(draft, `${workspaceId}/${levelId}`).outputBudgetMigration!;
+  await store.save(workspaceId, levelId, draft);
+  vi.spyOn(canvasApi, 'workspace').mockResolvedValue({ workspaceId, origin: 'test' });
+  const api = Object.assign(new HttpApiClient(), h.api); vi.stubGlobal('fetch', h.transport);
+  const props = { interactionSuspended: suspended, api, bridge: h.bridge, sessionId: h.session.sessionId, levelId, store, onAvailable: () => {}, onLocked: () => {}, onNext: () => {} };
+  const view = render(<CanvasWorkbench {...props} />);
+  await waitFor(() => expect(view.container.querySelector('.canvas-workbench')).toBeTruthy());
+  await waitFor(() => expect(h.bridge.restoreConnection).toHaveBeenCalled());
+  const openModel = async (id: string) => { fireEvent.click(view.container.querySelector(`[data-node-id="${id}"] .canvas-node-inspect`)!); await view.findByRole('region', { name: '模型连接' }); };
+  const saveModel = async () => { fireEvent.click(view.getByRole('button', { name: '保存并连接' })); await waitFor(() => expect(view.container.querySelector('.connection-phase')?.textContent).toBe('已连接')); fireEvent.click(view.getByRole('button', { name: '关闭组件详情' })); };
+  return { view, api, store, workspaceId, upstream, before, openModel, saveModel, props, h, load: async () => (await store.load(workspaceId, levelId))! };
+}
+
+it.each([['connect-model', 8192], ['compose-messages', 8192], ['call-tools', 8192], ['build-loop', 8192]] as const)('%s uses the compiler cap for the field and newly added LLM', async (levelId, expectedCap) => {
+  const { view, load, openModel } = await openWorkbench(levelId, []);
+  fireEvent.click(view.container.querySelector('[data-add="llm.call"]')!);
+  await waitFor(async () => expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')?.config.maxOutputTokens).toBe(expectedCap));
+  const current = await load(); await openModel(current.graph.nodes.find(n => n.kind === 'llm.call')!.id);
+  expect(view.getByLabelText('单次回复上限').getAttribute('max')).toBe(String(expectedCap));
+  // Complete a minimal legal exploration with the exact config produced by the UI.
+  const graph = inheritedDocument([expectedCap]).graph;
+  graph.nodes.find(n => n.kind === 'llm.call')!.config = current.graph.nodes.find(n => n.kind === 'llm.call')!.config; graph.bindings = current.graph.bindings;
+  expect(compile(levelId, graph).ok).toBe(true);
+  graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens = expectedCap + 1;
+  expect(compile(levelId, graph).diagnostics.some(d => d.code === 'OUTPUT_TOKEN_LIMIT')).toBe(true);
+});
+
+it('shows a legacy L3 draft value unchanged and restores its legacy warning when reopening', async () => {
+  const { view, props, store, workspaceId, load, openModel } = await openWorkbench('call-tools', [1024], true);
+  await openModel('model-0');
+  expect(view.getByLabelText('单次回复上限').getAttribute('value')).toBe('1024');
+  fireEvent.click(view.getByRole('button', { name: '关闭组件详情' }));
+  fireEvent.click(view.getByRole('button', { name: '运行设置' }));
+  expect(view.getByTestId('output-token-errors').textContent).toContain('单次回复上限是 512 token');
+  const saved = await load();
+  expect(saved.graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(1024);
+  view.unmount();
+  const reopened = render(<CanvasWorkbench {...props} />);
+  fireEvent.click(await reopened.findByRole('button', { name: '运行设置' }));
+  expect((await reopened.findByTestId('output-token-errors')).textContent).toContain('现在是 1024');
+  expect((await store.load(workspaceId, 'call-tools'))!.graph).toEqual(saved.graph);
+});
+
+it('Ctrl+Enter presses Run, but not while typing in the details panel or while a dialog holds the page', async () => {
+  const { view, openModel, saveModel } = await openWorkbench('connect-model', [256]);
+  await openModel('model-0'); await saveModel();
+  const run = view.getByRole('button', { name: '运行' }), pressed = vi.fn(); run.addEventListener('click', pressed);
+  await waitFor(() => expect(run.hasAttribute('disabled')).toBe(false));
+  await openModel('model-0');
+  expect(view.queryByRole('dialog')).toBeNull(); expect(view.container.querySelector('aside[data-panel="inspector"]')).toBeTruthy();
+  fireEvent.keyDown(view.getByLabelText('显示名称'), { key: 'Enter', ctrlKey: true }); expect(pressed).not.toHaveBeenCalled();
+  fireEvent.click(view.getByRole('button', { name: '关闭组件详情' }));
+  fireEvent.click(view.getByRole('button', { name: '运行设置' }));
+  fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true }); expect(pressed).not.toHaveBeenCalled();
+  fireEvent.click(view.getByRole('button', { name: '关闭' }));
+  fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true }); expect(pressed).toHaveBeenCalledTimes(1);
+});
+
+it('preserves inherited invalid values until each instance is explicitly edited, without changing another model', async () => {
+  const { view, load, upstream, before, openModel, saveModel } = await openWorkbench('call-tools', [512, 1024, 1536], true);
+  expect((await load()).graph).toEqual(before.graph);
+  fireEvent.click(view.getByRole('button', { name: '运行设置' }));
+  expect(view.getByTestId('output-token-errors').textContent).toContain('LLM Call 2');
+  expect(view.getByTestId('output-token-errors').textContent).toContain('LLM Call 3');
+  expect(view.getByRole('button', { name: '运行' }).hasAttribute('disabled')).toBe(true);
+  fireEvent.click(view.getByRole('button', { name: '关闭' }));
+  await openModel('model-1'); fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '512' } }); await saveModel();
+  expect((await load()).graph.nodes.find(n => n.id === 'model-2')!.config.maxOutputTokens).toBe(1536);
+  fireEvent.click(view.getByRole('button', { name: '运行设置' }));
+  expect(view.getByTestId('output-token-errors').textContent).toContain('LLM Call 3');
+  fireEvent.click(view.getByRole('button', { name: '关闭' }));
+  await openModel('model-2'); fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '512' } }); await saveModel();
+  fireEvent.click(view.getByRole('button', { name: '运行设置' }));
+  await waitFor(() => expect(view.queryByTestId('output-token-errors')).toBeNull());
+  expect(compile('call-tools', (await load()).graph).ok).toBe(true); expect(upstream).toEqual(before);
+});
+
+it('shared declaration form follows the real restored graph after undo instead of stale draft metadata', async () => {
+  const { view, load } = await openWorkbench('call-tools', [512]);
+  fireEvent.click(view.container.querySelector('[data-add="tools.define"]')!);
+  fireEvent.click(view.getByRole('button', { name:'查看任务' }));
+  fireEvent.click(view.getByRole('button', { name: /^编辑工具定义/ }));
+  const field = view.getByLabelText('工具用途', { exact: true });
+  fireEvent.change(field, { target: { value: 'before undo' } });
+  await waitFor(async () => expect((await load()).graph.nodes.find(n=>n.kind==='tools.define')!.config.tools).toEqual(expect.arrayContaining([expect.objectContaining({function:expect.objectContaining({description:'before undo'})})])));
+  fireEvent.change(field, { target: { value: 'after edit' } });
+  await waitFor(() => expect((field as HTMLTextAreaElement).value).toBe('after edit'));
+  fireEvent.click(view.getByRole('button', { name: '关闭' }));
+  fireEvent.click(view.getByRole('button', { name:'返回画布' }));
+  fireEvent.click(view.getByRole('button', { name:'撤销' }));
+  fireEvent.click(view.getByRole('button', { name:'查看任务' }));
+  fireEvent.click(view.getByRole('button', { name: /^编辑工具定义/ }));
+  await waitFor(() => expect((view.getByLabelText('工具用途', { exact: true }) as HTMLTextAreaElement).value).toBe('before undo'));
+  expect((await load()).graph.nodes.find(n=>n.kind==='tools.define')!.config.tools).toEqual(expect.arrayContaining([expect.objectContaining({function:expect.objectContaining({description:'before undo'})})]));
+});
+
+it('a rejected component persistence barrier changes neither graph nor authorization', async () => {
+  const { view, store, load, openModel, h } = await openWorkbench('connect-model', [512, 512]);
+  await openModel('model-0'); await store.flush(); const before = await load(), calls = [...h.calls];
+  vi.spyOn(store, 'save').mockRejectedValueOnce(Error('fixture persistence failure'));
+  fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '256' } });
+  fireEvent.click(view.getByRole('button', { name: '保存并连接' }));
+  await view.findByText('fixture persistence failure'); expect((await load()).graph).toEqual(before.graph); expect(h.calls).toEqual(calls);
+});
+
+it('a lock arriving while the store awaits its turn rejects the whole component commit without late binding', async () => {
+  const { view, store, load, openModel, h, props } = await openWorkbench('connect-model', [512, 512]);
+  await openModel('model-0'); await store.flush(); const before = await load(), calls = [...h.calls];
+  let release = () => {}; const gate = new Promise<void>(resolve => { release = resolve; });
+  const original = store.save.bind(store), save = vi.spyOn(store, 'save').mockImplementationOnce(async (...args) => { await gate; return original(...args); });
+  fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '256' } });
+  fireEvent.click(view.getByRole('button', { name: '保存并连接' })); await waitFor(() => expect(save).toHaveBeenCalled());
+  view.rerender(<CanvasWorkbench {...props} externalLocked />); await act(async () => release());
+  await view.findByText('草稿或运行锁已变化，未保存旧配置。');
+  // Repair the expected failed-store barrier only to inspect the persisted record.
+  await store.save(workspaceId, 'connect-model', before); expect((await load()).graph).toEqual(before.graph); expect(h.calls).toEqual(calls);
+});
+
+it('an old shared instance imports into an uncommitted candidate, cancels without mutation, then commits that exact target', async () => {
+  const { view, store, load, openModel, h } = await openWorkbench('connect-model', [512, 512]);
+  await openModel('model-0'); await store.flush(); const before = await load();
+  fireEvent.click(view.getByRole('button', { name: '导入凭据文件' })); await view.findByRole('region', { name: '确认导入' });
+  const firstTarget = vi.mocked(h.bridge.importConnection).mock.calls[0]![0];
+  expect(firstTarget.bindingId).not.toBe('model'); expect((await load()).graph).toEqual(before.graph);
+  fireEvent.click(view.getByRole('button', { name: '取消导入' })); await waitFor(() => expect(h.pending.size).toBe(0)); expect((await load()).graph).toEqual(before.graph);
+  fireEvent.click(view.getByRole('button', { name: '导入凭据文件' })); await view.findByRole('region', { name: '确认导入' });
+  const target = vi.mocked(h.bridge.importConnection).mock.calls[1]![0]; expect(target.bindingId).not.toBe(firstTarget.bindingId);
+  fireEvent.click(view.getByRole('button', { name: '确认导入并连接' }));
+  await waitFor(() => expect(view.container.querySelector('.connection-phase')?.textContent).toBe('已连接'));
+  const saved = await load(); expect(saved.graph.nodes.find(n => n.id === 'model-0')!.config.bindingId).toBe(target.bindingId);
+  expect(saved.graph.nodes.find(n => n.id === 'model-1')!.config.bindingId).toBe('model');
+  expect(vi.mocked(h.bridge.confirmImport).mock.lastCall?.[2]).toEqual(target);
+  expect(h.bindings.get('model')!.state).toBe('bound'); expect(h.bindings.get(target.bindingId)!.state).toBe('bound');
+});
+
+it('a document switch after disk commit rolls back only the originating draft, never writes the newly selected graph into it', async () => {
+  const { view, store, load, openModel, h, props } = await openWorkbench('connect-model', [512, 512]);
+  const other = newCanvasLearningDraft(officialConnection(), 'other document', inheritedDocument([1024]));
+  other.outputBudgetMigration = budgetChoice(other, `${workspaceId}/compose-messages`).outputBudgetMigration!;
+  await store.save(workspaceId, 'compose-messages', other);
+  await openModel('model-0'); await store.flush(); const before = await load();
+  let release = () => {}, reached = false; const gate = new Promise<void>(resolve => { release = resolve; });
+  const original = store.save.bind(store);
+  vi.spyOn(store, 'save').mockImplementationOnce(async (...args) => { await original(...args); reached = true; await gate; });
+  fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '256' } });
+  fireEvent.click(view.getByRole('button', { name: '保存并连接' })); await waitFor(() => expect(reached).toBe(true));
+  expect((await load()).graph).not.toEqual(before.graph);
+  view.rerender(<CanvasWorkbench {...props} levelId="compose-messages" />);
+  await view.findByRole('heading', { name: '组装消息' });
+  await waitFor(() => expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(2)); const authorized = vi.mocked(h.bridge.restoreConnection).mock.calls.length;
+  await act(async () => release());
+  await waitFor(async () => expect((await load()).graph).toEqual(before.graph));
+  expect((await store.load(workspaceId, 'compose-messages'))!.graph).toEqual(other.graph);
+  expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(authorized);
+});
+
+it('stages, cancels, adopts and undoes exactly one old instance and its policy, then survives reopening', async () => {
+  const {view,props,load,store,openModel} = await openWorkbench('connect-model',[256,128],true);
+  await openModel('model-0'); const original = await load();
+  fireEvent.click(view.getByRole('button',{name:'恢复默认值（8192）'}));
+  expect((view.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('8192');
+  expect((await load()).graph).toEqual(original.graph);
+  fireEvent.click(view.getByRole('button',{name:'关闭'}));
+  await openModel('model-0');
+  expect((view.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('256');
+  fireEvent.click(view.getByRole('button',{name:'恢复默认值（8192）'}));
+  fireEvent.click(view.getByRole('button',{name:'保存修改'}));
+  await waitFor(async()=>expect((await load()).budgetPolicy).toBe(CANVAS_CURRENT_BUDGET));
+  expect((await load()).graph.nodes.filter(n=>n.kind==='llm.call').map(n=>n.config.maxOutputTokens)).toEqual([8192,128]);
+  fireEvent.click(view.getByRole('button',{name:'关闭组件详情'}));
+  fireEvent.click(view.getByRole('button',{name:'撤销'}));
+  await waitFor(async()=>expect((await load()).budgetPolicy).toBe(CANVAS_LEGACY_BUDGET));
+  expect((await load()).graph).toEqual(original.graph);
+  await store.flush(); view.unmount();
+  const reopened = render(<CanvasWorkbench {...props}/>);
+  await reopened.findByRole('heading',{name:'连接模型'});
+  expect((await load()).budgetPolicy).toBe(CANVAS_LEGACY_BUDGET);
+  expect((await load()).graph).toEqual(original.graph);
+});
+
+it('adds 8192 to an old document in one undoable policy transaction and rolls both back on failed autosave', async () => {
+  const {view,load,store} = await openWorkbench('connect-model',[256],true);
+  const original = await load();
+  fireEvent.click(view.container.querySelector('[data-add="llm.call"]')!);
+  await waitFor(async()=>expect((await load()).budgetPolicy).toBe(CANVAS_CURRENT_BUDGET));
+  expect((await load()).graph.nodes.filter(n=>n.kind==='llm.call').map(n=>n.config.maxOutputTokens)).toEqual([256,8192]);
+  fireEvent.click(view.getByRole('button',{name:'撤销'}));
+  await waitFor(async()=>expect((await load()).budgetPolicy).toBe(CANVAS_LEGACY_BUDGET));
+  expect((await load()).graph).toEqual(original.graph);
+  await store.flush(); vi.spyOn(store,'save').mockRejectedValueOnce(Error('atomic-add-failure'));
+  fireEvent.click(view.container.querySelector('[data-add="llm.call"]')!);
+  await waitFor(()=>expect(view.container.querySelector('.workbench-progress small')?.textContent).toBe('已恢复原配置'));
+  expect((await load()).budgetPolicy).toBe(CANVAS_LEGACY_BUDGET); expect((await load()).graph).toEqual(original.graph);
+});
+
+it('rejects an adopted configuration on failed save without changing values, policy, or authorizations', async () => {
+  const {view,load,store,openModel,h} = await openWorkbench('connect-model',[256,128],true);
+  await openModel('model-0'); await store.flush(); const original = await load(), calls = [...h.calls];
+  vi.spyOn(store,'save').mockRejectedValueOnce(Error('adoption-save-failed'));
+  fireEvent.click(view.getByRole('button',{name:'恢复默认值（8192）'})); fireEvent.click(view.getByRole('button',{name:'保存修改'}));
+  await view.findByText('adoption-save-failed');
+  expect((await load()).budgetPolicy).toBe(original.budgetPolicy); expect((await load()).graph).toEqual(original.graph); expect(h.calls).toEqual(calls);
+});
+
+it.each([['connect-model', 512], ['compose-messages', 1024], ['call-tools', 512], ['build-loop', 2048]] as const)('automatically migrates %s after recovery and persists a reopenable inverse patch', async (level, tokens) => {
+  const { view, props, load, store } = await openWorkbench(level, [tokens], true, true);
+  await view.findByRole('button', { name: '改回原来的值' });
+  await waitFor(async () => expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(8192));
+  expect((await load()).outputBudgetMigration?.state).toBe('upgraded'); await store.flush(); view.unmount();
+  const reopened = render(<CanvasWorkbench {...props} />);
+  const undo = await reopened.findByRole('button', { name: '改回原来的值' });
+  await waitFor(() => expect(undo.hasAttribute('disabled')).toBe(false));
+  fireEvent.click(undo);
+  await waitFor(async () => expect((await load()).outputBudgetMigration?.state).toBe('undone'));
+  expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(tokens);
+  reopened.unmount(); const again = render(<CanvasWorkbench {...props} />);
+  await again.findByText(/已改回原来的值/);
+  expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(tokens);
+});
+
+it('budget undo preserves later real input and layout edits, while a later semantic edit visibly invalidates it', async () => {
+  const { view, load, openModel } = await openWorkbench('connect-model', [512], false, true);
+  await view.findByRole('button', { name: '改回原来的值' });
+  fireEvent.click(view.getByRole('button', { name: '整理布局' }));
+  fireEvent.click(view.getByRole('button', { name: '查看任务' }));
+  fireEvent.click(view.getByRole('button', { name: '修改问题和历史' }));
+  fireEvent.change(view.getByLabelText('本轮用户消息'), { target: { value: 'later real input' } });
+  fireEvent.click(view.getByRole('button', { name: '关闭' }));
+  fireEvent.click(view.getByRole('button', { name: '返回画布' }));
+  const later = await load();
+  await waitFor(() => expect(view.getByRole('button', { name: '改回原来的值' }).hasAttribute('disabled')).toBe(false));
+  fireEvent.click(view.getByRole('button', { name: '改回原来的值' }));
+  await waitFor(async () => expect((await load()).outputBudgetMigration?.state).toBe('undone'));
+  expect((await load()).currentInput).toBe('later real input'); expect((await load()).editorState.positions).toEqual(later.editorState.positions);
+  await openModel('model-0'); fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '256' } });
+  fireEvent.click(view.getByRole('button', { name: '保存修改' }));
+  await waitFor(async () => expect((await load()).graph.nodes.find(n => n.id === 'model-0')!.config.maxOutputTokens).toBe(256));
+});
+
+it('defers under tutorial/startup-unknown and survives save failure without a successful marker', async () => {
+  let release = (_: { run: null }) => {};
+  vi.mocked(canvasApi.latestAttempt).mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+  const { view, props, store, load } = await openWorkbench('connect-model', [512], true, true, true);
+  expect((await load()).outputBudgetMigration).toBeUndefined();
+  view.rerender(<CanvasWorkbench {...props} interactionSuspended={false} />);
+  await act(async () => { await Promise.resolve(); }); expect((await load()).outputBudgetMigration).toBeUndefined();
+  vi.spyOn(store, 'save').mockRejectedValueOnce(new Error('migration-fixture-disk-failure'));
+  await act(async () => release({ run: null })); await view.findByText('migration-fixture-disk-failure');
+  expect((await load()).outputBudgetMigration).toBeUndefined(); expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(512);
+  fireEvent.click(view.getByRole('button', { name: '重试调整回复上限' }));
+  await view.findByRole('button', { name: '改回原来的值' }); expect((await load()).outputBudgetMigration?.state).toBe('upgraded');
+});
+
+it('a late actual run lock rejects delayed automatic persistence; retry and ordinary canvas undo retain the processed marker', async () => {
+  const { view, props, store, load } = await openWorkbench('connect-model', [512], true, true, true);
+  const original = await load();
+  let release = () => {}; const gate = new Promise<void>(resolve => { release = resolve; });
+  const realSave = store.save.bind(store);
+  const save = vi.spyOn(store, 'save').mockImplementationOnce(async (...args) => { await gate; return realSave(...args); });
+  view.rerender(<CanvasWorkbench {...props} interactionSuspended={false} />);
+  await waitFor(() => expect(save).toHaveBeenCalled());
+  const leavingDuringWrite = new Event('beforeunload', { cancelable: true });
+  fireEvent(window, leavingDuringWrite); expect(leavingDuringWrite.defaultPrevented).toBe(true);
+  expect(view.container.querySelector('.canvas-workbench')!.hasAttribute('inert')).toBe(true);
+  view.rerender(<CanvasWorkbench {...props} interactionSuspended={false} externalLocked />);
+  await act(async () => release()); await view.findByText('草稿或运行锁已变化，未保存旧配置。');
+  expect(await new CanvasWorkspaceStore().load(workspaceId, 'connect-model')).toEqual(original);
+  view.rerender(<CanvasWorkbench {...props} interactionSuspended={false} />);
+  fireEvent.click(view.getByRole('button', { name: '重试调整回复上限' })); await view.findByRole('button', { name: '改回原来的值' });
+  await waitFor(() => expect(view.getByRole('button', { name: '撤销' }).hasAttribute('disabled')).toBe(false));
+  const leavingAfterCommit = new Event('beforeunload', { cancelable: true });
+  fireEvent(window, leavingAfterCommit); expect(leavingAfterCommit.defaultPrevented).toBe(false);
+  expect(view.container.querySelector('.canvas-workbench')!.hasAttribute('inert')).toBe(false);
+  fireEvent.click(view.getByRole('button', { name: '撤销' }));
+  await waitFor(async () => expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(512));
+  expect((await load()).budgetPolicy).toBe(CANVAS_LEGACY_BUDGET); expect((await load()).outputBudgetMigration?.state).toBe('invalidated');
+  await store.flush(); view.unmount(); const reopened = render(<CanvasWorkbench {...props} interactionSuspended={false} />);
+  // The undo can no longer apply and asks nothing of the learner, so no notice comes back.
+  await waitFor(() => expect(reopened.container.querySelector('.canvas-workbench')).toBeTruthy()); expect(reopened.queryByRole('button', { name: '改回原来的值' })).toBeNull();
+  expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(512);
+});
+
+it('with a panel open, one click moves it to another component and keeps the tab the learner chose', async () => {
+  const { view, openModel } = await openWorkbench('connect-model', [512]);
+  await openModel('model-0');
+  const heading = () => view.container.querySelector('aside.component-details h2')?.textContent;
+  expect(heading()).toBe('LLM Call');
+  fireEvent.click(view.getByRole('tab', { name: '本轮详情' }));
+  fireEvent.click(view.container.querySelector('.react-flow__node[data-id="out"]')!);
+  await waitFor(() => expect(heading()).toBe('实际输出'));
+  expect(view.getByRole('tab', { name: '本轮详情' }).getAttribute('aria-selected')).toBe('true');
+  // Back to configuration on this one, and the next move keeps that instead.
+  fireEvent.click(view.getByRole('tab', { name: '配置' }));
+  fireEvent.click(view.container.querySelector('.react-flow__node[data-id="user"]')!);
+  await waitFor(() => expect(heading()).toBe('本轮用户消息'));
+  expect(view.getByRole('tab', { name: '配置' }).getAttribute('aria-selected')).toBe('true');
+});

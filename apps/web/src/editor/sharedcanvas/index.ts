@@ -1,0 +1,11 @@
+export { TeachingCanvas } from './TeachingCanvas';
+export type { TeachingCanvasProps, CanvasChange, CanvasLocation, CanvasTransactionHandle } from './TeachingCanvas';
+export { emptyCanvas, parseCanvasDocument, defaultConfig, nodeObservations } from './state';
+export type { CanvasDocument, CanvasObservation } from './state';
+export { createCanvasDraftStore } from './persistence';
+export { preserveCanvasForSession, preservedCanvasFromSession } from './session-adapter';
+export type { ComponentDetailsTab, NodeVisualModel, NodeVisualState } from './visual-model';
+export { componentAppearance, componentTitle } from './visual-model';
+export { nodeGeometry, nodePortAnchor, portTargetSize, NODE_WIDTH, PORT_TARGET_PX } from './geometry';
+export { CANVAS_ZOOM, CANVAS_FIT_OPTIONS, editableZoom, editableViewport, canvasPointFromScreen } from './viewport';
+export type { NodeGeometry, PortAnchor, CanvasPoint } from './geometry';

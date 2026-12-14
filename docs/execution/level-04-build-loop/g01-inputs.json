@@ -1,0 +1,88 @@
+{
+  "purpose": "Manager handoff inputs for the future g01 gate; not proof of g01 acceptance",
+  "plan": "level-04-build-loop@1.0.0",
+  "planDigest": "90364e2bc75456836c64af6052bcc45e1def963ddfe28e6cc0b1ee7975378707",
+  "credentialAuthorization": {
+    "source": "C:/Users/23985/Documents/ChatGPT/从零开始的agent学习/api_key_fortest.txt",
+    "userReply": "授权使用 api_key_fortest.txt",
+    "credentialReadsSoFar": 0,
+    "secretHandling": "Server memory only; no logs, evidence, screenshots, or commits"
+  },
+  "validationBudget": {
+    "maximumModelRequestsTotal": 14,
+    "maximumFinalTaskAttempts": 2,
+    "maximumOutputTokensPerRequest": 2048,
+    "modelRequestsSentSoFar": 0,
+    "finalTaskAttemptsSoFar": 0,
+    "teachingRoundOneMaximumRequests": 1,
+    "teachingRoundTwoMaximumRequests": 1,
+    "stopAfterSuccess": true,
+    "automaticRetries": false,
+    "ledgerRequirement": "Persistent accounting before real dispatch; restart must not reset usage or uncertain in-flight reservations"
+  },
+  "previousCompletion": {
+    "path": "docs/work-products/v0.1-local-first-three/R01/corrected-real-path.json",
+    "jsonPath": "finalState.completionSnapshots[levelId=call-tools]",
+    "snapshotId": "completion-cac577da-90ef-4e82-a690-0181b6fe637d",
+    "evaluationId": "cac577da-90ef-4e82-a690-0181b6fe637d",
+    "model": "deepseek-v4-flash",
+    "endpoint": "https://api.deepseek.com",
+    "purpose": "Actual previous completion input only; do not repeat paid first-three-level runs",
+    "contentSha256": "9e186164116b06995c19376d36f6adb17a7706eae0c7e7af1c9034db126b68de",
+    "bindingOptions": {},
+    "fixtureWarning": "solvedBuildLoop from deterministic application fixture overwrites model/options; real acceptance must preserve actual completed snapshot binding (deepseek-v4-flash, options={})"
+  },
+  "network": {
+    "pythonPageMeasurement": "docs/work-products/level-04-build-loop/n01/measurement.json",
+    "measuredAt": "2026-09-30T17:30:47.797Z",
+    "publicContextCodePoints": 197632,
+    "controlledModelOriginGet": "docs/execution/level-04-build-loop/model-network-preflight.json",
+    "originGetStatus": 401,
+    "originGetSent": true,
+    "modelCompatibilityProven": false,
+    "proxyRepair": "docs/execution/level-04-build-loop/model-network-repair-2026-09-30T17-44-28-302Z/repair-summary.json",
+    "guard": "Original public-address validation remains required; no alternate DNS or unvalidated direct path"
+  },
+  "runtime": {
+    "node": "24.19.0",
+    "pnpm": "11.19.0",
+    "prependPath": "C:/Users/23985/Documents/ChatGPT/.agent-learning-worktrees/.level04-manager",
+    "browser": "Headless Edge supported; background only"
+  },
+  "finalMerge": "Not authorized. Manager delivers a fully verified candidate for the user decision after R01–R14 pass.",
+  "realPathGuard": "Use unchanged createProductionApplication/createRealIntegrations. Real adapter/evidence identity is authenticated by WeakMap; wrapping/replacing adapters for counting would invalidate real evidence. Account conservatively before dispatch and preserve uncertain reservations across restarts. Keep actual sent count distinct from reserved allowance.",
+  "preDispatchBudget": "Reserve each teaching run at most one call and each final task no more than its selected 2–6 profile limit before start; the global persisted reservation must never exceed 14 and final attempts must never exceed 2. The validated fixed teaching graphs allow one call per teaching run; the selected final profile limits bound each final reservation. Actual counts/usage must come from authenticated reports or production dispatch observation, never estimated as actual.",
+  "manualRecoveryDecision": {
+    "decidedAt": "2026-09-30T20:36:43.670052+00:00",
+    "authority": "Existing approved manifest execution_policy.real_validation; no additional total requests or final attempts authorized",
+    "reason": "Acceptance runner closed session after missing-Origin report GET; original request cannot be reconciled",
+    "preservedUncertainRequestId": "46029e56-c165-4c47-8533-b75c5afb4875",
+    "priorRequestUpperBoundDebited": 1,
+    "priorActualSent": "unknown",
+    "maximumOneExplicitRestartOfTeachingSequence": 1,
+    "teachingMaximumPerRun": 1,
+    "remainingReservationExample": [
+      1,
+      1,
+      6,
+      5
+    ],
+    "unchangedTotalMaximum": 14,
+    "unchangedFinalAttemptMaximum": 2,
+    "unchangedOutputMaximum": 2048,
+    "stopAfterSuccess": true,
+    "automaticRuntimeRetries": false,
+    "preconditions": [
+      "Fix Origin on all Node report/content reads",
+      "Persist known handle/counts and recover existing run on runner error before closing",
+      "Pass isolated no-fee full runner rehearsal with separate test ledger",
+      "Manager review of fixed runner checkpoint"
+    ],
+    "doNot": [
+      "Reset ledger",
+      "Reclassify original uncertain request as unsent",
+      "Replace production adapters",
+      "Change supplier/model/options"
+    ]
+  }
+}
