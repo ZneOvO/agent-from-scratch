@@ -1,9 +1,9 @@
 // 阶段 0 技术验证：生成课程网页库的占位快照。
 // 用法：corepack pnpm exec tsx scripts/phase0-snapshots.ts
 // 正文是手写的占位内容，不是 docs.python.org 的真实页面。提取步骤用的是现有的 extractWebpage（jsdom + Readability），
-// 所以快照的结构和内容摘要算法与现在后端读网页的结果一致。真实页面的快照留到阶段 1 的正式生成脚本。
+// 所以快照的结构和内容摘要算法与现在后端读网页的结果一致。真实页面的快照由 scripts/build-webpage-library.ts 生成，放在 apps/web/public/webpage-library。
 import { mkdir, writeFile } from 'node:fs/promises';
-import { extractWebpage } from '../packages/integrations/src/webpage';
+import { extractWebpage } from '../packages/integrations/node/webpage';
 
 const directory = 'apps/web/phase0/public/webpage-library';
 const pages = [

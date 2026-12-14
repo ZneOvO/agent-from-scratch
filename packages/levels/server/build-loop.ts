@@ -1,8 +1,6 @@
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { SolutionSpecSchema, BindingSpecSchema, ModelRequestSchema, ToolInvocationSchema, WebpageResultSchema, TOOL_LOOP_ADJUSTABLE_MODEL_CALLS, toolLoopLimits } from '@agent-learning/contracts';
-import type { CasePlan, EvidenceBundle, ExecutionProfile, FixedInput, Judge, Judgement, Result, RunReport, WebpageResult } from '@agent-learning/contracts';
-import type { ApplicationRegistration, RetainedAttempt } from '../../../apps/server/src/registration';
+import { SolutionSpecSchema, BindingSpecSchema, ModelRequestSchema, ToolInvocationSchema, WebpageResultSchema, TOOL_LOOP_ADJUSTABLE_MODEL_CALLS, toolLoopLimits, sha256Hex } from '@agent-learning/contracts';
+import type { ApplicationRegistration, CasePlan, EvidenceBundle, RetainedAttempt, ExecutionProfile, FixedInput, Judge, Judgement, Result, RunReport, WebpageResult } from '@agent-learning/contracts';
 import { createBuildLoopEnvironment, verifyEvidence } from '../../environments/src';
 import { BUILD_LOOP_URLS, buildLoopInput, buildLoopInputProblem, buildLoopLevel, buildLoopProjectedGroup, buildLoopResultText, buildLoopRules, buildLoopSavedMessages, buildLoopSkeleton, parseKnowledgeCards, publishedPackages, normalizeTaskUrl } from '../src';
 import type { BuildLoopRound } from '../src';
@@ -34,7 +32,7 @@ export function buildLoopTrustedPages(report: RunReport, evidence: EvidenceBundl
     if (result?.status !== 'success') continue;
     const page = WebpageResultSchema.safeParse(result.value);
     if (!page.success || page.data.callId !== call.callId || normalizeTaskUrl(page.data.requestedUrl) !== normalizeTaskUrl(argumentsParse.data.url) || !page.data.title.trim() || !page.data.textContent.trim()) continue;
-    const digest = createHash('sha256').update(JSON.stringify({ title: page.data.title, textContent: page.data.textContent, blocks: page.data.blocks })).digest('hex');
+    const digest = sha256Hex(JSON.stringify({ title: page.data.title, textContent: page.data.textContent, blocks: page.data.blocks }));
     if (digest !== page.data.contentDigest || !call.resultRef || !evidence.artifacts.some(artifact => canonical(artifact) === canonical(call.resultRef))) continue;
     // Source URL is allowed to be the controlled redirect destination, but the requested task must be exact.
     if (!Object.values(BUILD_LOOP_URLS).some(target => normalizeTaskUrl(target) === normalizeTaskUrl(page.data.requestedUrl))) continue;

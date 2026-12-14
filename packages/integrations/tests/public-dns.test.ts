@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createHttpsDnsResolver } from '../src/public-dns';
-import type { Dispatcher, WireRequest, WireResponse } from '../src/network';
+import { createHttpsDnsResolver } from '../node/public-dns';
+import type { Dispatcher, WireRequest, WireResponse } from '../node/network';
 import { wire } from './fixtures';
 
 function payload(input: WireRequest) {

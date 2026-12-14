@@ -31,7 +31,7 @@ vi.mock('undici', async importActual => {
     }
   };
 });
-import { createPublicTransport } from '../../../packages/integrations/src/network';
+import { createPublicTransport } from '../../../packages/integrations/node/network';
 describe('DEBUG-L05 production DNS/Agent/connector, TLS only, no credentials', () => {
   it('gets past the public-address guard before the mandatory no-HTTP stop', async () => {
     let sent = 0; let observed: unknown;

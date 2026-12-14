@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { ModelRequestSchema, ModelResponseSchema, SessionSubmissionResponseSchema, SubmissionSnapshotSchema } from '@agent-learning/contracts';
-import type { EvaluationReport, SessionArchive, SessionSubmissionResponse, SubmissionReport, SubmissionSnapshot, SubmitSessionWorksRequest } from '@agent-learning/contracts';
+import type { SessionArchive, SessionSubmissionCheck, SessionSubmissionResponse, SessionSubmissionService, SubmissionSnapshot, SubmitSessionWorksRequest } from '@agent-learning/contracts';
 import { configurationFingerprint, deepFreeze, expandArchiveEvidence } from '../../../../packages/authoring/src';
 import { ArchivedCallSchema, ArchivedReportSchema, ArchivedRequestSchema } from './authentication';
 import type { ArchiveAuthenticator } from './authentication';
 import { AgentSessionCoordinator, SessionFault, digest } from './coordinator';
 
-/** n04 injects a pure check over fixed, server-authenticated works. No runtime/evaluation handle. */
-export interface SessionSubmissionCheck { report: SubmissionReport; evaluationReport: EvaluationReport | null }
-export interface SessionSubmissionService { check(snapshot: Readonly<SubmissionSnapshot>): SessionSubmissionCheck | Promise<SessionSubmissionCheck> }
+// 交付检查服务的接口已经挪到 contracts（packages/contracts/src/session-archive.ts），这里转出。
+export type { SessionSubmissionCheck, SessionSubmissionService };
 export class SessionSubmissions {
   private readonly snapshots = new Map<string, { principal: string; response: SessionSubmissionResponse }>();
   private readonly commands = new Map<string, { digest: string; result: Promise<SessionSubmissionResponse> }>();

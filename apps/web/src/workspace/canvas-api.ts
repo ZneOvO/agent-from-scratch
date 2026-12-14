@@ -1,6 +1,6 @@
 import type { ContentRef, Diagnostic, JsonValue, MethodRevision, RunReceipt } from '@agent-learning/contracts';
 type RunInputIdentity = RunReceipt['input'];
-import type { CanvasCompileRequest, CanvasEvidenceView, CanvasEvaluationResponse, CanvasLastPassedResponse, CanvasLatestAttemptRequest, CanvasProgress, CanvasRunView, CanvasTeachingProgress } from '../../../server/src/canvas/protocol';
+import type { CanvasCompileRequest, CanvasEvidenceView, CanvasEvaluationResponse, CanvasLastPassedResponse, CanvasLatestAttemptRequest, CanvasProgress, CanvasRunView, CanvasTeachingProgress } from '@agent-learning/contracts';
 import type { CanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
 import { ApiFailure } from '../api/client';
 
@@ -27,5 +27,5 @@ export const canvasApi = {
   progress: (workspace: string, level: string, method: string) => canvasRequest<CanvasProgress>(`/canvas/levels/${encodeURIComponent(level)}/progress?workspaceId=${workspace}&methodHash=${encodeURIComponent(method)}`),
   lastPassed: (level: string) => canvasRequest<CanvasLastPassedResponse>(`/canvas/levels/${encodeURIComponent(level)}/last-passed`),
 };
-export type { CanvasAttemptScope, CanvasLatestAttemptRequest, CanvasEvidenceView } from '../../../server/src/canvas/protocol';
+export type { CanvasAttemptScope, CanvasLatestAttemptRequest, CanvasEvidenceView } from '@agent-learning/contracts';
 export type { CanvasCompileRequest, CanvasRunView, CanvasProgress, CanvasEvaluationResponse };

@@ -3,7 +3,7 @@ import { Socket } from 'node:net';
 import type { buildConnector } from 'undici';
 import { describe, expect, it, vi } from 'vitest';
 import { createPublicTransport, normalizePublicUrl, publicAddress, type Dispatcher, type WireRequest } from '../testing';
-import { createPinnedConnector, readBytes } from '../src/network';
+import { createPinnedConnector, readBytes } from '../node/network';
 import { wire } from './fixtures';
 
 function request(url = 'https://example.com/path') { return { url, method: 'GET' as const, signal: new AbortController().signal, maxDownloadBytes: 2 * 1024 * 1024, maxDecodedBytes: 2 * 1024 * 1024, maxRedirects: 5, onSent: vi.fn() }; }

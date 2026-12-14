@@ -7,7 +7,7 @@ import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { createPersistentRealCallBudget } from '../src/real-call-budget';
-import { createPublicTransport } from '../../../packages/integrations/src/network';
+import { createPublicTransport } from '../../../packages/integrations/node/network';
 
 const execute = promisify(execFile), roots: string[] = [];
 afterEach(async () => { for (const root of roots.splice(0)) { if (!resolve(root).startsWith(resolve(tmpdir()) + sep) || !root.split(sep).at(-1)?.startsWith('canvas-n03-')) throw Error('Unsafe fixture cleanup'); await rm(root, { recursive: true, force: true }); } });

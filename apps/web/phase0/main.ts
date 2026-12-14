@@ -1,5 +1,5 @@
 // 阶段 0 技术验证页面。只负责界面，检查本身在 checks.ts。
-import { checkBackgroundLocal, checkBackgroundReal, checkLevelThreeReal, checkLevelThreeScripted, checkSha256, configureWebpageLibrary, snapshotKey, DEEPSEEK } from './checks';
+import { checkBackgroundLocal, checkBackgroundReal, checkLevelThreeReal, checkLevelThreeScripted, checkSha256, configureWebpageLibrary, createHttpWebpageLibrary, DEEPSEEK } from './checks';
 
 type State = 'idle' | 'busy' | 'pass' | 'fail';
 const results: Record<string, unknown> = {};
@@ -22,15 +22,8 @@ function card(id: string, title: string, description: string) {
 }
 const message = (error: unknown) => error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 
-// 课程网页库：同站静态文件。
-let index: Promise<{ pages: { url: string; file: string }[] }> | undefined;
-configureWebpageLibrary(async (url, signal) => {
-  index ??= fetch('./webpage-library/index.json', { cache: 'no-store' }).then(response => response.json());
-  const page = (await index).pages.find(item => snapshotKey(item.url) === url);
-  if (!page) return undefined;
-  const response = await fetch(`./webpage-library/${page.file}`, { signal, cache: 'no-store' });
-  return response.ok ? response.json() : undefined;
-});
+// 课程网页库：同站静态文件，用正式的读取代码。
+configureWebpageLibrary(createHttpWebpageLibrary('./webpage-library/'));
 
 // ---------- 检查 2 ----------
 const sha = card('check2', '检查 2：自带的同步 SHA-256 和 WebCrypto 结果一致', '自动运行。对 0 到 300 字节的每一种长度、几个大输入和几个中文字符串，分别用两种实现计算并比较。');

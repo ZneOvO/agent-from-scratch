@@ -12,7 +12,7 @@
 ## 对外入口
 
 - 导入方式：`import { ... } from '@agent-learning/contracts'`。别名在根目录 `tsconfig.json`、`vite.config.ts`、`vitest.config.ts` 里指向 `src/index.ts`。各包没有自己的 `package.json`。
-- `src/index.ts` 把下表 16 个文件的导出全部转出，没有别的内容。
+- `src/index.ts` 把下表 21 个文件的导出全部转出，没有别的内容。
 - `fixtures/index.ts`：测试用的样例数据（`fixtureSolution`、`fixtureProgram`、`fixturePreparedRun`、`fixtureRunReport`、`fixtureDraft`、`invalidFixtures` 等）。不经 `src/index.ts` 导出，测试用相对路径导入。
 
 ## 主要文件
@@ -35,6 +35,11 @@
 | `src/output-budget.ts` | 输出 token 预算：`NEW_MODEL_OUTPUT_TOKENS`、新旧预算策略 id、`canvasOutputBudget` |
 | `src/wire-messages.ts` | `toWireMessages`、`serializeWireMessages`、`measureContextCodePoints` |
 | `src/connection-target.ts` | `ConnectionScope`、`ConnectionTarget` |
+| `src/canvas-protocol.ts` | 画布接口的请求和响应结构（`CanvasCompileRequest`、`CanvasStartRequest`、`CanvasEvaluateRequest`、`CanvasProgress`、`CanvasEvaluationResponse` 等）和 `CanvasFault`。阶段 1 从 `apps/server/src/canvas/protocol.ts` 搬来 |
+| `src/session-archive.ts` | 第五关存档里的内容结构（`ArchivedCallSchema`、`ArchivedGroupSchema`、`ArchivedRequestSchema`、`ArchivedReportSchema`、`AuthenticatedSessionScopeSchema`）和交付检查服务接口 `SessionSubmissionService`。阶段 1 从 `apps/server/src/agent-sessions/` 搬来 |
+| `src/registration.ts` | `ApplicationRegistration`、`AuthoringBoundary`、`RetainedAttempt`：课程包向后端登记目录、环境和判分器的接口。只有类型。阶段 1 从 `apps/server/src/registration.ts` 搬来 |
+| `src/sha256.ts` | 同步 SHA-256：`sha256Hex`、`sha256Bytes`。不依赖任何库，浏览器和 Node 结果一致 |
+| `src/platform.ts` | `utf8Bytes`、`utf8ByteLength`、`unrefTimer`：代替 `Buffer` 和计时器的 `.unref()` |
 
 ## 依赖谁、被谁依赖
 
@@ -62,7 +67,7 @@
 
 ## 测试
 
-- 位置：`tests/`，8 个文件，覆盖校验器的接受和拒绝、JSON 保真、会话和工具循环的结构。
+- 位置：`tests/`，8 个文件，覆盖校验器的接受和拒绝、JSON 保真、会话和工具循环的结构，以及 SHA-256 和 `node:crypto` 的对照。
 - 只跑这个包：`corepack pnpm exec vitest run packages/contracts`（或 `corepack pnpm test:contracts`）。
 - 2026-12-14 全部通过。
 
@@ -71,10 +76,10 @@
 依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)。
 
 - 本包现在没有用任何 Node API，也没有导入 `apps/server`。
-- `src/sha256.ts`（同步 SHA-256，不依赖任何库）已在阶段 0 写好，和 `node:crypto`、WebCrypto 对照过，测试在 `tests/sha256.test.ts`。它还没有从 `src/index.ts` 导出，引擎里也还没有地方用它：阶段 1 要用它替换全部 `createHash`。
-- 阶段 1 要把两处定义搬进来：
-  - `apps/server/src/canvas/protocol.ts` 的类型。现在 `apps/web/src/workspace/` 下的 `canvas-api.ts`、`canvas-session.ts`、`CanvasWorkbench.tsx` 直接从服务端导入它。
-  - `apps/server/src/agent-sessions/authentication.ts` 里的存档校验结构（`ArchivedCallSchema`、`ArchivedGroupSchema`、`ArchivedReportSchema`、`ArchivedRequestSchema`）。现在 `packages/evaluation/src/session-submission.ts` 在运行时导入它们。
+- 阶段 1（2026-12-14）已做完的：
+  - `src/sha256.ts` 从 `src/index.ts` 导出。引擎各包和 `packages/levels/server` 里原来的 `createHash` 全部换成了它，参与摘要的内容不变。
+  - `src/platform.ts` 的三个小工具代替了引擎里的 `Buffer` 和 `.unref()`。
+  - 画布接口结构、第五关存档内容结构、交付检查服务接口、课程登记接口都搬进了本包（上表后三行之前的三个文件）。`apps/server` 里原来的路径改为转出，阶段 5 随桌面版一起删。
 - 计划点名要放开的上限都定义在本包，第 1–5 关的数值要保持不变：
   - `TOOL_LOOP_BOUNDS` 的"每条回复 2 条、每次运行 4 条"，以及模型调用上限 6：改成按关配置。
   - `EvaluationRuleSchema`：加"N 次 M 过"。

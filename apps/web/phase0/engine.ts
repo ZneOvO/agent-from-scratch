@@ -10,7 +10,8 @@ import { createHost } from '../../../packages/integrations/src/host';
 import { serializeChatRequestBody } from '../../../packages/integrations/src/model';
 import { createRedactor } from '../../../packages/integrations/src/redaction';
 import type { TransportCredentials } from '../../../packages/integrations/src/credential-access';
-import type { PublicTransport } from '../../../packages/integrations/src/network';
+import type { PublicTransport } from '../../../packages/integrations/src/transport';
+import { createSnapshotWebpageSource, type WebpageLibrary } from '../../../packages/integrations/src/webpage-library';
 import { canvasLevelNumber, getCanvasTask, getCanvasTaskSet, CANVAS_EVALUATOR_VERSION } from '../../../packages/levels/src/canvas-tasks';
 import { canvasBudgetLimits } from '../../../packages/levels/src/canvas-budget';
 import { gradeCanvasRun, type CanvasGrade, type CanvasGradePayload } from '../../../packages/evaluation/src/canvas';
@@ -53,7 +54,7 @@ export interface CanvasRunInput {
   levelId: string; graph: CanvasGraph; input: FixedInput;
   /** 正式题填 caseId，教学轮填 null。 */
   caseId: string | null;
-  origin: 'real' | 'test'; transport: PublicTransport; secret: string;
+  origin: 'real' | 'test'; transport: PublicTransport; webpages: WebpageLibrary; secret: string;
 }
 export interface CanvasRunResult {
   stage: 'compile' | 'start' | 'evidence' | 'graded';
@@ -80,7 +81,7 @@ export async function runCanvas(options: CanvasRunInput): Promise<CanvasRunResul
   ];
   const sessionId = crypto.randomUUID();
   const credentials = createMemoryCredentials();
-  const host = createHost(options.origin, credentials, options.transport);
+  const host = createHost(options.origin, credentials, options.transport, createSnapshotWebpageSource(options.webpages));
   const graph = options.graph;
   const ordered = { ...graph, nodes: [...graph.nodes].sort((a, b) => compare(a.id, b.id)), edges: [...graph.edges].sort((a, b) => compare(canonical([a.kind, a.from, a.to]), canonical([b.kind, b.from, b.to]))), bindings: [...graph.bindings].sort((a, b) => compare(a.bindingId, b.bindingId)) };
   const local = host.forRun(sessionId, []);

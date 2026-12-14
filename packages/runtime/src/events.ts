@@ -1,5 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { DisplayEventSchema, JsonValueSchema, NonSensitiveJsonSchema, PLATFORM_DEFAULTS, VERSIONS } from '@agent-learning/contracts';
+import { DisplayEventSchema, JsonValueSchema, NonSensitiveJsonSchema, PLATFORM_DEFAULTS, VERSIONS, sha256Hex, utf8ByteLength } from '@agent-learning/contracts';
 import type { ContentRef, DisplayEvent, EventGap, JsonValue, RunEventInput } from '@agent-learning/contracts';
 
 export interface DisplayEventInput {
@@ -52,10 +51,10 @@ export class EventJournal {
   append(input: RunEventInput | DisplayEventInput): DisplayEvent {
     const fullPayload = this.sanitize(input.payload);
     const serialized = JSON.stringify(fullPayload);
-    const bytes = Buffer.byteLength(serialized, 'utf8');
+    const bytes = utf8ByteLength(serialized);
     let payload = fullPayload;
     if (bytes > this.largeContentBytes) {
-      const digest = createHash('sha256').update(serialized).digest('hex');
+      const digest = sha256Hex(serialized);
       const contentId = `content-${digest}`;
       const ref: ContentRef = { contentId, digest, mediaType: 'application/json', byteLength: bytes };
       this.contents.set(contentId, { ref, value: fullPayload });
@@ -63,9 +62,9 @@ export class EventJournal {
     }
     const event = DisplayEventSchema.parse({
       ...input, payload, schemaVersion: 'schemaVersion' in input ? input.schemaVersion ?? VERSIONS.event : VERSIONS.event,
-      eventId: `event-${randomUUID()}`, runId: this.runId, seq: ++this.sequence, timestamp: new Date(this.now()).toISOString()
+      eventId: `event-${crypto.randomUUID()}`, runId: this.runId, seq: ++this.sequence, timestamp: new Date(this.now()).toISOString()
     });
-    const size = Buffer.byteLength(JSON.stringify(event), 'utf8');
+    const size = utf8ByteLength(JSON.stringify(event));
     this.entries.push({ event, bytes: size });
     this.byteLength += size;
     while (this.byteLength > this.maxBytes && this.entries.length) this.byteLength -= this.entries.shift()!.bytes;

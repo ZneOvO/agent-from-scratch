@@ -1,6 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { writeFileSync } from 'node:fs';
-import { createPublicTransport, readBytes } from '../../../packages/integrations/src/network';
+import { createPublicTransport, readBytes } from '../../../packages/integrations/node/network';
 import { IntegrationFault } from '../../../packages/integrations/src/errors';
 const phase = process.argv[2]; if (!['before', 'after'].includes(phase ?? '')) throw Error('Use before or after');
 const dns = [];

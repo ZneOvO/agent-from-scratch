@@ -1,10 +1,9 @@
-import { createHash } from 'node:crypto';
-import { InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, SessionConnectionSchema, SessionHistorySchema, SessionMessageGroupSchema, projectToolResult } from '@agent-learning/contracts';
+import { InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, SessionConnectionSchema, SessionHistorySchema, SessionMessageGroupSchema, projectToolResult, sha256Hex } from '@agent-learning/contracts';
 import type { ControlledSessionHandle, InputConsumption, Message, ModelRequest, ModelResponse, SessionExecutionIdentity, SessionInput, SessionPort, ToolResult } from '@agent-learning/contracts';
 import { stableJson } from '../../capabilities/src/schema';
 import { fault } from './fault';
 
-export function sessionDigest(value: unknown): string { return createHash('sha256').update(stableJson(value)).digest('hex'); }
+export function sessionDigest(value: unknown): string { return sha256Hex(stableJson(value)); }
 /** Runtime-owned group construction. A port cannot make an unprocessed response complete. */
 export class RunSession {
   readonly identity: SessionExecutionIdentity;

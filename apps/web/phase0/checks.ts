@@ -1,14 +1,20 @@
 // 阶段 0 技术验证的四项检查。这个文件不碰 DOM，页面和 Node 里的自检脚本都能调用。
 import type { CanvasEdge, CanvasGraph, CanvasNode, JsonObject } from '@agent-learning/contracts';
 import { sha256Hex } from '../../../packages/contracts/src/sha256';
-import type { PublicRequest, PublicResponse, PublicTransport } from '../../../packages/integrations/src/network';
+import { createFetchTransport, type FetchLike } from '../../../packages/integrations/src/fetch-transport';
+import type { PublicRequest, PublicResponse, PublicTransport } from '../../../packages/integrations/src/transport';
+import { READ_WEBPAGE_DECLARATION } from '../../../packages/integrations/src/webpage';
+import { createHttpWebpageLibrary, emptyWebpageLibrary, snapshotKey, type WebpageLibrary } from '../../../packages/integrations/src/webpage-library';
 import { canvasFixedInput, getCanvasTask } from '../../../packages/levels/src/canvas-tasks';
 import { runCanvas, type CanvasRunResult } from './engine';
-import { createFetchTransport, type FetchLike } from './shims/network';
-import { configureWebpageLibrary, READ_WEBPAGE_DECLARATION, snapshotKey, type WebpageLibrary } from './shims/webpage';
 
-export { configureWebpageLibrary, snapshotKey };
+export { createHttpWebpageLibrary, snapshotKey };
 export type { WebpageLibrary, CanvasRunResult };
+
+// 验证页面和自检脚本各自决定网页库从哪读（页面读同站文件，自检读磁盘），在这里登记一次，下面的检查都用它。
+let library: WebpageLibrary = emptyWebpageLibrary;
+export function configureWebpageLibrary(next: WebpageLibrary): void { library = next; }
+const webpages: WebpageLibrary = (url, signal) => library(url, signal);
 
 // ---------- 检查 2：同步 SHA-256 对照 WebCrypto ----------
 
@@ -137,11 +143,11 @@ function summarizeLevelThree(run: CanvasRunResult): LevelThreeResult {
 /** 检查 3：脚本模型（不联网、不用 key）+ 网页库快照 + 原判分器。 */
 export async function checkLevelThreeScripted(caseId: LevelThreeCase = 'tool-introduction'): Promise<LevelThreeResult> {
   const task = getCanvasTask('call-tools', caseId)!;
-  return summarizeLevelThree(await runCanvas({ levelId: 'call-tools', graph: levelThreeReferenceGraph(), input: task.input, caseId, origin: 'test', transport: createScriptedModelTransport(), secret: 'phase0-scripted-placeholder' }));
+  return summarizeLevelThree(await runCanvas({ levelId: 'call-tools', graph: levelThreeReferenceGraph(), input: task.input, caseId, origin: 'test', transport: createScriptedModelTransport(), webpages, secret: 'phase0-scripted-placeholder' }));
 }
 /** 自检用：第一关最小画布 + 脚本模型。确认后台标签页检查（4b）要走的那条路在浏览器构建里能跑通。 */
 export async function checkLevelOneScripted(): Promise<{ passed: boolean; run: CanvasRunResult; output: string | null }> {
-  const run = await runCanvas({ levelId: 'connect-model', graph: levelOneGraph(), input: canvasFixedInput(LONG_REPLY_PROMPT), caseId: null, origin: 'test', transport: createScriptedModelTransport(), secret: 'phase0-scripted-placeholder' });
+  const run = await runCanvas({ levelId: 'connect-model', graph: levelOneGraph(), input: canvasFixedInput(LONG_REPLY_PROMPT), caseId: null, origin: 'test', transport: createScriptedModelTransport(), webpages, secret: 'phase0-scripted-placeholder' });
   const output = run.report?.outputs.result;
   return { passed: run.stage === 'graded' && run.grade?.outcome === 'success', run, output: typeof output === 'string' ? output : null };
 }
@@ -149,7 +155,7 @@ export async function checkLevelOneScripted(): Promise<{ passed: boolean; run: C
 export async function checkLevelThreeReal(secret: string, target: ModelTarget, isHidden: Visibility, caseId: LevelThreeCase = 'tool-introduction', fetchImpl?: FetchLike): Promise<LevelThreeResult & { stream: StreamTimings }> {
   const task = getCanvasTask('call-tools', caseId)!, timings: ChunkTiming[] = []; let status: number | null = null;
   const transport = recordChunks(createFetchTransport(fetchImpl), isHidden, (timing, code) => { timings.push(timing); status = code; });
-  const run = await runCanvas({ levelId: 'call-tools', graph: levelThreeReferenceGraph(target), input: task.input, caseId, origin: 'real', transport, secret });
+  const run = await runCanvas({ levelId: 'call-tools', graph: levelThreeReferenceGraph(target), input: task.input, caseId, origin: 'real', transport, webpages, secret });
   return { ...summarizeLevelThree(run), stream: summarizeChunks(timings, status) };
 }
 
@@ -180,7 +186,7 @@ export const LONG_REPLY_PROMPT = '请从 1 数到 400，每行只写一个数字
 export async function checkBackgroundReal(secret: string, target: ModelTarget, isHidden: Visibility): Promise<BackgroundResult> {
   const timings: ChunkTiming[] = []; let status: number | null = null;
   const transport = recordChunks(createFetchTransport(), isHidden, (timing, code) => { timings.push(timing); status = code; });
-  const run = await runCanvas({ levelId: 'connect-model', graph: levelOneGraph(target), input: canvasFixedInput(LONG_REPLY_PROMPT), caseId: null, origin: 'real', transport, secret });
+  const run = await runCanvas({ levelId: 'connect-model', graph: levelOneGraph(target), input: canvasFixedInput(LONG_REPLY_PROMPT), caseId: null, origin: 'real', transport, webpages, secret });
   const stream = summarizeChunks(timings, status), completed = run.report?.status === 'completed';
   const output = run.report?.outputs.result;
   return { ...judgeBackground(stream, completed), completed, stream, run, outputCharacters: typeof output === 'string' ? output.length : null };

@@ -1,7 +1,7 @@
 import { lookup, resolve4, resolve6 } from 'node:dns/promises';
 import { buildConnector } from 'undici';
 import { writeFileSync } from 'node:fs';
-import { publicAddress } from '../../../packages/integrations/src/network';
+import { publicAddress } from '../../../packages/integrations/node/network';
 const hostname = 'api.deepseek.com';
 const dns = await lookup(hostname, { all: true, verbatim: true });
 const records = await Promise.allSettled([resolve4(hostname), resolve6(hostname)]);

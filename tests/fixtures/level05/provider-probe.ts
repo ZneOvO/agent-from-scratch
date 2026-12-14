@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { z } from 'zod';
-import { createPublicTransport, readBytes } from '../../../packages/integrations/src/network';
+import { createPublicTransport, readBytes } from '../../../packages/integrations/node/network';
 import { IntegrationFault } from '../../../packages/integrations/src/errors';
 import { REAL_LEDGER_PATH } from './real-ledger';
 

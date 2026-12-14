@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { MessageSchema, ModelRequestSchema, ModelResponseSchema, WebpageResultSchema, projectToolResult } from '@agent-learning/contracts';
+import { MessageSchema, ModelRequestSchema, ModelResponseSchema, WebpageResultSchema, projectToolResult, sha256Hex, utf8ByteLength } from '@agent-learning/contracts';
 import type { CallRecord, CanvasSourceMap, Diagnostic, ExecutionEvidence, FixedInput, JsonObject, JsonValue, MethodRevision, ModelResponse, PreparedRun, RunReport } from '@agent-learning/contracts';
 import { getCanvasTask, type CanvasTask } from '../../levels/src/canvas-tasks';
 
@@ -37,7 +36,7 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
   for (const call of fullCalls) {
     const c = call.record;
     if (!same(c, report.calls.find(item => item.callId === c.callId)) || c.runId !== report.runId || c.origin !== s.origin || c.status !== 'completed' || !c.completedAt || !c.resultRef || c.error || c.finishReason === 'length') add('CALL_NOT_COMPLETE', '这次调用没有完整结束，回复可能被截断了。请重新运行；回复太长时，把 LLM Call 的单次回复上限调大一些。');
-    for (const [value, ref] of [[call.request, c.requestRef], [call.response, c.resultRef]] as const) if (!ref || createHash('sha256').update(JSON.stringify(value)).digest('hex') !== ref.digest || Buffer.byteLength(JSON.stringify(value)) !== ref.byteLength) add('CALL_CONTENT_INVALID', '这次调用的记录对不上，请重新运行。');
+    for (const [value, ref] of [[call.request, c.requestRef], [call.response, c.resultRef]] as const) if (!ref || sha256Hex(JSON.stringify(value)) !== ref.digest || utf8ByteLength(JSON.stringify(value)) !== ref.byteLength) add('CALL_CONTENT_INVALID', '这次调用的记录对不上，请重新运行。');
   }
   for (const call of e.modelCalls) {
     const row = fullCalls.find(c => c.record.callId === call.response.callId), a = activation(call.activationId);
@@ -79,7 +78,7 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
     const transport = row?.request && typeof row.request === 'object' && !Array.isArray(row.request) ? row.request : null;
     let url: unknown;
     try { url = JSON.parse(call.invocation.request.function.arguments).url; } catch { /* Report below. */ }
-    if (!a || kind(a) !== 'tools.execute' || !response || !original || original.activationId !== response.activationId || !isLinked(a, 'toolRequests', original, 'toolRequests') || !same(a.inputs.toolRequests, response.response) || call.invocation.request.function.name !== 'read_webpage' || call.result.tool_call_id !== call.invocation.request.id || !row || row.record.kind !== 'tool' || row.record.activationId !== call.activationId || !same(transport?.request, call.invocation) || !same(transport?.binding, s.prepared.bindings.find(b => b.bindingId === call.invocation.bindingId)) || !same(row.response, call.result) || !page?.success || !page.data.title.trim() || !page.data.textContent.trim() || page.data.callId !== call.result.callId || normalize(url) !== normalize(page.data.requestedUrl) || page.data.contentDigest !== createHash('sha256').update(JSON.stringify({ title: page.data.title, textContent: page.data.textContent, blocks: page.data.blocks })).digest('hex')) add('TOOL_SOURCE_INVALID', 'Tool Use 要执行模型这次提出的请求，并成功读到网页：检查 LLM Call 的“工具请求”有没有连到 Tool Use。', a);
+    if (!a || kind(a) !== 'tools.execute' || !response || !original || original.activationId !== response.activationId || !isLinked(a, 'toolRequests', original, 'toolRequests') || !same(a.inputs.toolRequests, response.response) || call.invocation.request.function.name !== 'read_webpage' || call.result.tool_call_id !== call.invocation.request.id || !row || row.record.kind !== 'tool' || row.record.activationId !== call.activationId || !same(transport?.request, call.invocation) || !same(transport?.binding, s.prepared.bindings.find(b => b.bindingId === call.invocation.bindingId)) || !same(row.response, call.result) || !page?.success || !page.data.title.trim() || !page.data.textContent.trim() || page.data.callId !== call.result.callId || normalize(url) !== normalize(page.data.requestedUrl) || page.data.contentDigest !== sha256Hex(JSON.stringify({ title: page.data.title, textContent: page.data.textContent, blocks: page.data.blocks }))) add('TOOL_SOURCE_INVALID', 'Tool Use 要执行模型这次提出的请求，并成功读到网页：检查 LLM Call 的“工具请求”有没有连到 Tool Use。', a);
     else pages.push({ page: page.data, activation: a, response: response.response });
   }
   if (level === 'call-tools') {

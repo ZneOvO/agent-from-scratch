@@ -1,16 +1,13 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { BindingSpecSchema, EvaluationReportSchema, ModelRequestSchema, SubmissionSnapshotSchema, ToolInvocationSchema, ToolResultSchema, WebpageResultSchema } from '@agent-learning/contracts';
-import type { Diagnostic, EvaluationReport, SessionMessageGroup, SubmissionReport, SubmissionSnapshot } from '@agent-learning/contracts';
+import { BindingSpecSchema, EvaluationReportSchema, ModelRequestSchema, SubmissionSnapshotSchema, ToolInvocationSchema, ToolResultSchema, WebpageResultSchema, sha256Hex, ArchivedCallSchema, ArchivedGroupSchema, ArchivedReportSchema, ArchivedRequestSchema } from '@agent-learning/contracts';
+import type { Diagnostic, EvaluationReport, SessionMessageGroup, SessionSubmissionService, SubmissionReport, SubmissionSnapshot } from '@agent-learning/contracts';
 import { configurationFingerprint, sessionContentDigest } from '../../authoring/src';
 import { stableJson } from '../../capabilities/src/schema';
 import { parseSessionArtifact, compareSessionArtifacts } from '../../levels/src/session-artifact';
 import { BUILD_LOOP_URLS } from '../../levels/src/build-loop';
 import { normalizeTaskUrl } from '../../levels/src/call-tools';
-import { ArchivedCallSchema, ArchivedGroupSchema, ArchivedReportSchema, ArchivedRequestSchema } from '../../../apps/server/src/agent-sessions/authentication';
-import type { SessionSubmissionService } from '../../../apps/server/src/agent-sessions/submission';
 
 const diagnostic = (code: string, message: string, path: string[]): Diagnostic => ({ code, message, path, source: 'solution', severity: 'error', retryable: false });
-const bytesDigest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const bytesDigest = (value: unknown) => sha256Hex(JSON.stringify(value));
 /** The only ingress is n02's fixed snapshot assembled from authenticator.verify's trusted items.
  * This pure service has no key, signing endpoint, model/tool adapter or runtime handle. */
 export function createSessionSubmissionService(options: { requiredOrigin?: 'real' | 'test'; now?: () => Date } = {}): SessionSubmissionService {
@@ -75,11 +72,11 @@ export function createSessionSubmissionService(options: { requiredOrigin?: 'real
     const snapshot = SubmissionSnapshotSchema.parse(raw), now = (options.now?.() ?? new Date()).toISOString();
     const arithmetic = await checkWork(snapshot, 'arithmetic'), conditionals = await checkWork(snapshot, 'conditionals');
     const status = [arithmetic, conditionals].some(work => work.status === 'incomplete') ? 'incomplete' : [arithmetic, conditionals].every(work => work.status === 'passed') ? 'passed' : 'not_passed';
-    const report: SubmissionReport = { schemaVersion: '1.0.0', submissionId: snapshot.submissionId, reportId: randomUUID(), configurationFingerprint: snapshot.configurationFingerprint, status, arithmetic, conditionals, createdAt: now };
+    const report: SubmissionReport = { schemaVersion: '1.0.0', submissionId: snapshot.submissionId, reportId: crypto.randomUUID(), configurationFingerprint: snapshot.configurationFingerprint, status, arithmetic, conditionals, createdAt: now };
     const diagnostics = [...arithmetic.diagnostics, ...conditionals.diagnostics];
     const input = { inputVersion: '1.0.0' as const, task: { submissionId: snapshot.submissionId }, messages: [], conversationRevisionId: null, conversationGeneration: null };
     const casePlan = { caseId: 'session-two-works', slotId: 'combined', seed: 'fixed-actual-works', input, scenarioConfig: {} };
-    const attemptId = randomUUID(), outcome = status === 'passed' ? 'success' as const : 'failure' as const;
+    const attemptId = crypto.randomUUID(), outcome = status === 'passed' ? 'success' as const : 'failure' as const;
     const formal = { evaluationId: snapshot.submissionId, snapshot: { snapshotId: snapshot.submissionId, createdAt: snapshot.createdAt, levelId: snapshot.levelId, levelVersion: '1.0.0', solution: snapshot.solution, program: snapshot.program, sourceMap: snapshot.program.sourceMap, bindings: snapshot.bindings, dependencies: snapshot.program.dependencies, fixedInput: input, cases: [casePlan], scenario: { id: 'session-controlled-input', version: '1.0.0' }, evaluator: { id: 'session-two-works', version: '1.0.0' }, rule: { trials: 1, requiredSuccesses: 1 }, sessionSubmission: snapshot }, slots: [{ caseId: casePlan.caseId, slotId: casePlan.slotId, seed: casePlan.seed, input, attempts: [{ attemptId, runId: snapshot.arithmetic.finalRunId, startedAt: now, endedAt: now, judgement: null, evidence: null, cleanup: null, diagnostics }], acceptedResult: status === 'incomplete' ? null : { evaluationId: snapshot.submissionId, slotId: 'combined', attemptId, runId: snapshot.arithmetic.finalRunId, outcome, summary: status === 'passed' ? 'A 和 B 的作品都通过了：固定题答对了，自测卷沿用了练习卷，资料也来自指定教程。' : '作品还有地方不符合要求，看下面每个会话的说明。', evidenceId: snapshot.submissionId, acceptedAt: now } }], diagnostics, createdAt: now, updatedAt: now };
     const evaluationReport: EvaluationReport = EvaluationReportSchema.parse(status === 'incomplete' ? { ...formal, status: 'incomplete', conclusion: null } : { ...formal, status: 'completed', conclusion: status === 'passed' ? 'passed' : 'not_passed' });
     return { report, evaluationReport };

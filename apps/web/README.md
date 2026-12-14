@@ -102,12 +102,14 @@
 
 依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)阶段 1–5：
 
+- **课程网页库**：快照文件放 `public/webpage-library/`，随站点一起发布。用 `corepack pnpm webpage-library:build` 生成，要在能访问 docs.python.org 的机器上运行。2026-12-14 时还没有生成，这个目录还不存在。
 - **新增 `src/local-backend/`**：路由、画布服务、会话服务、IndexedDB 存储、fetch 版模型传输。逻辑从 `apps/server` 移植。
 - **启动时装 fetch 垫片**：在 `main.tsx` 里拦截 `/api/v1`，其余放行。四条请求路径都不用改。SSE 接口返回 `text/event-stream` 的 `Response` 即可。
-- **不再从 `apps/server` 导入**。类型先移到 `packages/contracts`，再改这些文件：
-  - 源码（都是 `canvas/protocol.ts` 的类型）：`workspace/canvas-api.ts`、`workspace/canvas-session.ts`、`workspace/CanvasWorkbench.tsx`；
-  - harness：`editor/sharedcanvas/harness/server.ts`、`interaction-server.ts`、`workspace/component-details/harness/server.ts`；
-  - 测试：`tests/connection-fixture.ts`、`connection-http.test.ts`、`session-http-join.test.ts`、`connection-native/server.ts`。
+- **不再从 `apps/server` 导入**：
+  - 源码已做完（阶段 1，2026-12-14）：`workspace/canvas-api.ts`、`workspace/canvas-session.ts`、`workspace/CanvasWorkbench.tsx` 的画布接口类型改从 `@agent-learning/contracts` 导入。`src/` 下除了测试和 harness，已进边界检查（`pnpm lint`），不能导入 Node 模块和后端代码；
+  - 还没改的：
+    - harness：`editor/sharedcanvas/harness/server.ts`、`interaction-server.ts`、`workspace/component-details/harness/server.ts`；
+    - 测试：`tests/connection-fixture.ts`、`connection-http.test.ts`、`session-http-join.test.ts`、`connection-native/server.ts`。
 - **浏览器版桥接**：实现 `DesktopBridge` 同一个接口。连接控制器只依赖它的类型，不用改。key 默认只在内存，勾选“记住”才存 IndexedDB；导出改为下载文件。
 - **工作区 ID 合并成一个**。
 - **课程和关卡目录**改为直接从 `packages/levels` 导入。
