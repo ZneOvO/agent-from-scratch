@@ -1,9 +1,9 @@
 # 纯网页版实施计划
 
-- 状态：**已批准，尚未开工**（2026-12-14 批准，第 9 节 8 项全部按默认做法执行）。接手时先读第 10 节最后一条进度记录和[待决定的事项](open-questions.md)
+- 状态：**已批准，进行中**（2026-12-14 批准，第 9 节 8 项全部按默认做法执行）。阶段 0 的代码已做完，真实浏览器确认还欠着；阶段 1 已做完。接手时先读第 10 节最后一条进度记录和[待决定的事项](open-questions.md)
 - 日期：2026-12-14
 - 依据：[可行性调研](feasibility.md)、[后续关卡设计](later-levels.md)，以及对 master（`a0dd1de`）源码的调研
-- 有两件事还没有决定，见[待决定的事项](open-questions.md)：缺失的测试夹具（影响阶段 1），第五关刷新页面的行为（影响阶段 3）
+- 还有一件事没有决定，见[待决定的事项](open-questions.md)：第五关刷新页面的行为（影响阶段 3）。缺失的测试夹具已决定不取回，见 9.9
 
 ## 1. 目标与范围
 
@@ -677,3 +677,86 @@ Linux 云端机器，Node 24.19.0：
 - `reward-compatibility.test.ts` 第二个用例只有在设了 `REWARD_COMPATIBILITY_BASELINE` 时才和外部基线比对。没有那份基线，这次没有比对。
 - Windows 上没有重跑。
 - 端到端测试没跑（没有浏览器）。新装的 browser-use 插件在这台云端机器上也启动不了浏览器：机器上没有 Chrome，它自己下载 Chromium 也被环境拦住。这台机器的网络设置也不允许访问 api.deepseek.com。
+
+### 2026-12-14 · 阶段 1：引擎去 Node 化
+
+阶段 1 的代码做完了。有一处和计划的写法不一样，有一件事在这台机器上做不了，都写在下面。
+
+#### 做了什么
+
+- **摘要、随机编号、字节计数、计时器**。`packages/*/src` 和 `packages/levels/server` 里：
+  - `createHash('sha256')` 全部换成 `packages/contracts/src/sha256.ts` 的 `sha256Hex`。参与摘要的内容没有改。这些目录里本来就没有 `createHmac`，签名用的那几处都在 `apps/server`，阶段 3 和阶段 5 处理。
+  - `randomUUID` 换成 `crypto.randomUUID()`。
+  - `Buffer` 换成 `packages/contracts/src/platform.ts` 的 `utf8Bytes`、`utf8ByteLength`（内部是 `TextEncoder`）。
+  - `.unref()` 换成同一个文件里的 `unrefTimer`：有这个方法才调用。
+- **共用结构搬进 `contracts`**：
+  - `canvas-protocol.ts`：画布接口的请求和响应结构，来自 `apps/server/src/canvas/protocol.ts`。
+  - `session-archive.ts`：第五关存档校验结构和交付检查服务接口，来自 `apps/server/src/agent-sessions/`。
+  - `registration.ts`：课程登记接口，来自 `apps/server/src/registration.ts`。
+  - `apps/server` 里原来的文件改成从 `contracts` 导入再转出，别处不用改。`packages` 不再反过来依赖 `apps/server`。`apps/web/src` 的三个源码文件改从 `@agent-learning/contracts` 导入。
+- **fetch 传输层**（`packages/integrations/src/fetch-transport.ts`）：
+  - 模型请求禁止跳转；不带 Cookie，不用缓存，不带来源页地址。
+  - 响应体边读边数字节，超过上限报 `DOWNLOAD_LIMIT`。
+  - 断网、CORS 拒绝、被禁止的跳转都映射成 `NETWORK_INTERRUPTED`；响应体读到一半断了是 `BODY_INTERRUPTED`。没有新增错误码。
+  - 地址检查和"密钥只发往绑定的来源"沿用原来的函数（挪到了 `src/transport.ts`）。
+- **课程网页库**：
+  - 快照和索引的结构、读快照的代码在 `packages/integrations/src/webpage-library.ts`。
+  - 课程用到的 5 个网址列在 `packages/levels/src/course-webpages.ts`。
+  - 生成脚本 `scripts/build-webpage-library.ts`（`corepack pnpm webpage-library:build`），写到 `apps/web/public/webpage-library/`。提取正文用的还是桌面版那套代码（jsdom + Readability），所以快照内容和桌面版联网读到的一致。
+  - `read_webpage` 的适配器（`src/webpage.ts`）不再自己联网，正文来自传进来的"网页来源"。`createHost` 为此多了第四个参数。
+  - 库里没有的网址返回 `WEBPAGE_HTTP_ERROR`，属于可恢复的错误，运行不中断。
+- **两个正式工厂**：
+  - `packages/integrations/src` 的 `createRealIntegrations(credentials, { webpageLibraryUrl })` 现在是浏览器版：fetch 传输层加网页库。
+  - 桌面版后端改用 `packages/integrations/node` 的 `createNodeRealIntegrations(credentials, { beforeDispatch })`，行为和原来一样。
+  - "这个对象出自正式工厂"的登记处单独放在 `src/real-host.ts`，只有这两个工厂的入口文件可以导入。
+- **边界检查**（`scripts/check-boundaries.mjs`，随 `pnpm lint` 运行）现在查三件事：
+  - `packages/contracts/src` 只导入 `zod` 和同目录文件（原有）。
+  - 浏览器侧代码不能导入 Node 内置模块、只能在 Node 里跑的库（`undici`、`jsdom`、`fastify` 等）和后端代码。范围：`packages/*/src`、`packages/levels/server`、`apps/web/src`（测试和 harness 除外）、`apps/web/phase0`，现在共 201 个文件。
+  - `real-host.ts` 只有两个宿主入口在用。
+  - ESLint 另加一条：同样的范围里不能用 `Buffer`、`process`、`require` 等 Node 专有的全局对象。
+- **阶段 0 验证页面改用正式代码**：`apps/web/phase0/shims/` 和打包时的模块替换、源码改写都删了。页面和自检现在跑的就是引擎本身。
+- 各包 README 的"纯网页版迁移"一节按现状改写。
+
+#### 和计划不一样的地方
+
+计划写的是"去掉 DNS、IP 和解压相关代码"，完成标志是"`packages` 不再依赖任何 Node API"。实际做法是把这些代码**挪到 `packages/integrations/node/`**，没有删：
+
+- 原因：桌面版后端（`apps/server`）还在用它；几十个测试和测试用的后端也在用，多数是经由 `packages/integrations/testing`。现在删，这些测试要么一起删，要么大改，而它们要等阶段 5 才随桌面版一起退场。
+- 现状：`packages/*/src` 和 `packages/levels/server` 里没有 Node API，边界检查保证以后也进不来。`packages/integrations/node/`、各包的 `tests/`、`testing/`、`scripts/` 仍然用 Node。
+- 以后：阶段 5 删桌面版时，`node/` 里只留生成快照要用的部分（`webpage.ts`、`library-build.ts` 和它们用到的传输层）。`undici`、`jsdom`、`@mozilla/readability` 这三个依赖到时变成只有生成脚本在用。
+
+#### 验证了什么
+
+Linux 云端机器，Node 24.19.0：
+
+| 检查 | 结果 |
+| --- | --- |
+| eslint、边界检查 | 通过 |
+| 类型检查 | 通过 |
+| 构建 | 通过 |
+| vitest | 124 个文件：122 通过，1 失败，1 跳过。1223 个用例：1212 通过，2 失败，9 跳过 |
+| `pnpm phase0:verify` | 全部通过。浏览器包 572 KB，外部依赖 0 个 |
+
+- 失败的 2 个还是 `apps/server/tests/real-call-budget.test.ts` 里那两个，原因见上一条记录。
+- 用例数的变化：1199 加上新增的 24 个，得 1223。新增的是 `packages/integrations/tests/fetch-transport.test.ts`（15）、`webpage-library.test.ts`（7）、`packages/levels/tests/course-webpages.test.ts`（2，其中 1 个现在跳过，见下）。原有用例一个没删，一个没放宽。
+- 第一步（只换摘要、随机编号、字节计数）单独跑过一次全量测试，结果和改之前完全相同。这说明换掉的写法没有改变任何摘要和编号的格式。
+- `webpage-library.test.ts` 里有一条对照：同一份 HTML，先按生成脚本的路做成快照再读出来，和桌面版联网读取的结果比，标题、正文、文字块和内容摘要都相同。
+- 给边界检查做过反向测试：临时加一个导入 `node:fs/promises`、`undici`、`apps/server` 和 `real-host` 的文件，四处都被报出来。临时文件已删。
+
+#### 没验证什么
+
+- **正式的网页快照还没有生成**。这台云端机器不允许访问 docs.python.org，`webpage-library:build` 一次也没跑过。`apps/web/public/webpage-library/` 这个目录还不存在。
+  - 要在能访问 docs.python.org 的机器上运行 `corepack pnpm webpage-library:build`，把生成的 6 个文件提交进仓库。
+  - `course-webpages.test.ts` 里检查正式快照的那个用例，目录不存在时跳过；目录一出现它就会运行，要求快照齐全、是真实抓取的、摘要对得上。
+  - 阶段 0 验证页面用的仍是 2 份手写的占位快照。
+- **真实浏览器里一项也没跑**。fetch 传输层只用假的 `fetch` 测过。阶段 0 的四项检查仍等项目负责人在本地运行；验证页面现在用的是正式代码，到时一并验到。
+- **没有调用过真实模型**。DeepSeek 是否允许浏览器直接调用（CORS），要靠阶段 0 的检查 1 确认。
+- Windows 上没有重跑。端到端测试没跑（没有浏览器）。
+
+#### 留给后面阶段的事
+
+- 浏览器传输层没有接"发送前登记"（`beforeDispatch`）。桌面版用它记真实调用的费用台账。纯网页版要不要，做本地后端时再定。
+- 浏览器里调用 `fetch` 之后就把调用记为"已发出"。浏览器不告诉网页请求是哪一刻真的发出去的，所以断网时也会记成"已发出但未完成"，而桌面版在连不上时记的是"未发出"。判分对这两种状态怎么区别对待，阶段 2 移植判分时要看一眼。
+- 模型去读一个库里没有的网址时，运行能走完，但画布判分给的是 `CALL_NOT_COMPLETE`（阶段 0 的自检能看到）。学习者看到的提示该怎么写，阶段 2 一起定。
+- 浏览器里的密钥存取（`TransportCredentials` 的浏览器实现）还没有，属于阶段 2 和阶段 4。
+- `apps/web/src` 的 harness 和测试还在导入 `apps/server`，清单见 `apps/web/README.md`。

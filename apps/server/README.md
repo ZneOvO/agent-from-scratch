@@ -72,7 +72,7 @@
 **原样搬到本地后端：**
 
 - `canvas/service.ts` 的业务逻辑：关卡解锁（上一关 N/N）、练习轮次、编译、运行、判分、上次通过的方案。
-- `canvas/storage.ts` 的表，一一对应到 IndexedDB；`canvas/protocol.ts` 的类型，先移到 `packages/contracts`。
+- `canvas/storage.ts` 的表，一一对应到 IndexedDB；`canvas/protocol.ts` 的类型已在阶段 1 移到 `packages/contracts`（`canvas-protocol.ts`），这里的文件只剩转出。
 - 第五关的全部教学语义：输入的种类和状态、补充只在模型调用之间生效、排队上限、自动续跑上限、交付检查。
 - **来源语义**：真实运行标 `real`，体验模式标 `test`，这样体验模式天然不计成绩、不解锁。
 
@@ -89,7 +89,8 @@
   - 第 389、441 行：一次运行最多自动接 3 个任务。
 - **第五关的路由要对着 `routes.ts` 逐条清点**，一共 30 条，比实施计划 2.1 节写的多。
 - **共用路由别漏**：画布用到的 `POST /runs`、`/cancel`、`/events`、`/content` 不在 `/canvas/` 前缀下。
-- **`packages` 反过来依赖这里**，要先解开：`packages/evaluation/src/session-submission.ts` 在运行时导入 `agent-sessions/authentication.ts` 的校验结构；`packages/levels/server/` 导入 `registration.ts` 的类型。
+- **`packages` 反过来依赖这里**的问题已在阶段 1 解开（2026-12-14）：存档校验结构、交付检查服务接口、课程登记接口都搬到了 `packages/contracts`。`agent-sessions/authentication.ts`、`agent-sessions/submission.ts`、`registration.ts` 改为从 `contracts` 导入再转出。
+- **出站请求**：`production.ts` 用 `packages/integrations/node` 的 `createNodeRealIntegrations`。`packages/integrations/src` 的 `createRealIntegrations` 现在是浏览器版，不要在这里用。
 - `service.ts` 的报错里还有不符合[学习体验规范](../../docs/plans/learner-experience/standards.md)的旧用语，移植时改掉。
 
 ## 运行与测试

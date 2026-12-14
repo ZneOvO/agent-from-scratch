@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { fault, IntegrationFault } from './errors';
-import { isProxyFakeAddress, publicAddress } from './network-address';
+import { fault, IntegrationFault } from '../src/errors';
+import { isProxyFakeAddress, publicAddress } from '../src/network-address';
 import type { Address, Dispatcher, DnsResolver, WireResponse } from './network';
 
 // Fixed public bootstrap addresses avoid a second lookup through the same Fake-IP DNS.

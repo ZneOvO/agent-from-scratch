@@ -46,8 +46,7 @@
   - `../capabilities/src/schema`：`stableJson`。
   - `../environments/src`：`runner`（尝试执行与回执）、`evidence`（`verifyEvidence`）、`support`（`canonical`、`id`、`now` 等）。
   - `../levels/src`：`canvas-tasks`、`session-artifact`、`build-loop`、`call-tools`。
-  - `apps/server/src/agent-sessions/authentication`（运行时导入存档校验结构）和 `submission`（类型）。这是反向依赖，见最后一节。
-  - `node:crypto`。
+  - 不依赖 `apps/server`，不用 Node 内置模块。存档校验结构和交付检查服务接口现在从 `contracts` 导入。
 - 被依赖：
   - `apps/server/src`：`canvas/service.ts`（画布判分）、`production.ts`、`application.ts`、`registration.ts`。
   - `packages/levels/server`：`index.ts` 用 `createJudgeRegistry`，`session-control.ts` 转出 `createSessionSubmissionService`。
@@ -94,16 +93,14 @@
 - 画布判分和交付检查的测试不在本包：前者在 `apps/server/tests/canvas-runs.test.ts`，后者在 `tests/integration/level05-submission.test.ts`。
 - 设置环境变量 `N05_CAPTURE_EVIDENCE=1` 或 `N05_TIMEOUT_EVIDENCE=1` 时，测试会往 `docs/work-products/` 写观察记录。这个目录已删除并被忽略，平时不要设。
 
-## 纯网页版迁移要改的地方
+## 纯网页版迁移：做到哪了，还要改什么
 
 依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)第 2.1、2.2、2.4 节和阶段 1、3、6。
 
-- **反向依赖 `apps/server`**（阶段 1 先处理）：`src/session-submission.ts` 在运行时导入 `ArchivedCallSchema`、`ArchivedGroupSchema`、`ArchivedRequestSchema`、`ArchivedReportSchema`，并引用 `SessionSubmissionService` 类型。计划要求把存档校验结构移到 `contracts`。
-- **`node:crypto`**：
-  - `src/canvas.ts`：`createHash` 两处（调用内容摘要复核、网页 `contentDigest`），`Buffer.byteLength` 一处。
-  - `src/session-submission.ts`：`createHash` 一处（`bytesDigest`），`randomUUID` 两处。
-  - 计划的做法：摘要改用 `contracts` 里自带的同步 SHA-256，参与摘要的输入逐字节不变；`randomUUID` 改 `crypto.randomUUID()`；`Buffer` 改 `TextEncoder`。
-- **间接的 Node 依赖**：`service.ts`、`preparation.ts` 用的 `../environments/src/support`（`randomUUID`）和 `evidence`（`createHash`、`Buffer`）在 environments 包里，要一起处理。
+- **阶段 1（2026-12-14）已做完**：
+  - 对 `apps/server` 的反向依赖没有了。`ArchivedCallSchema` 等四个存档校验结构和 `SessionSubmissionService` 类型搬到了 `contracts` 的 `session-archive.ts`。
+  - `src/canvas.ts`、`src/session-submission.ts` 的 `createHash` 改用 `contracts` 的 `sha256Hex`，参与摘要的内容不变；`randomUUID` 改 `crypto.randomUUID()`；`Buffer.byteLength` 改 `utf8ByteLength`。
+  - `service.ts`、`preparation.ts` 用到的 environments 代码也一起改了。
 - **防伪和教学规则要分开**：计划把"证据摘要复核"列为可以删除的防伪机制；来源必须是 `real` 这条要保留，体验模式标 `test`，不计成绩。交付检查里"确实读过指定教程"是教学规则，也要保留。
 - **第五关不再签名**（阶段 3）：保留证据结构，因为交付检查要读它；恢复时直接接受本地存档。
 - **评测规则写死**：1/1 和 5/4 在 `contracts` 里是两个字面量。第 11 关的 3 次 2 过需要改合约，阶段 6 改成通用的"N 次 M 过"。

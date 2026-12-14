@@ -37,7 +37,7 @@
 
 ## 依赖谁、被谁依赖
 
-- 依赖：`@agent-learning/contracts`；[capabilities](../capabilities/README.md) 的 `src/schema`（`parseArguments`、`stableJson`）和 `src/teaching`（`teachingComponent`）；`node:crypto`。
+- 依赖：`@agent-learning/contracts`；[capabilities](../capabilities/README.md) 的 `src/schema`（`parseArguments`、`stableJson`）和 `src/teaching`（`teachingComponent`）。不用 Node 内置模块。
 - 模型适配器、工具适配器、能力注册表、授权、脱敏、会话端口都由调用方通过 `RuntimeDependencies` 注入。
 - 被依赖：`apps/server/src/application.ts`、`apps/server/src/canvas/service.ts`、`apps/web/src/editor/sharedcanvas/harness/runner.ts`；authoring、environments、evaluation 的测试。
 
@@ -68,21 +68,16 @@
 - 全部通过。`continuation.test.ts` 原有一个重放三轮续跑的用例，读的夹具文件不在仓库里，2026-12-14 已删除（见[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.9 节）。
 - 测试用可控的 Promise 和注入的时钟，不联网。部分测试用 `typescript` 转译生成的代码，并用到 authoring 的 `fixtures/` 和 `packages/contracts/fixtures`。
 
-## 纯网页版迁移要改的地方
+## 纯网页版迁移：做到哪了
 
 依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)阶段 1。本包没有导入 `apps/server`。
 
-| 位置 | Node 用法 | 用来做什么 |
-| --- | --- | --- |
-| `src/runtime.ts:1`，`:140`、`:148`、`:155`、`:351` | `randomUUID` | 运行、Agent 实例、报告、节点激活的 id |
-| `src/runtime.ts:211` | `Buffer.byteLength` | 统计执行证据的字节数 |
-| `src/runtime.ts:333`、`:625`、`:740` | 定时器 `.unref()` | 时长、单次调用超时、保留期 |
-| `src/events.ts:1`、`:58` | `createHash('sha256')` | 大内容的 `contentId` 和 `digest` |
-| `src/events.ts:55`、`:68` | `Buffer.byteLength` | 事件大小 |
-| `src/events.ts:66` | `randomUUID` | 事件 id |
-| `src/session.ts:1`、`:7` | `createHash('sha256')` | `sessionDigest` |
-
-- `sessionDigest` 是同步的。`RunSession` 用它核对输入消费记录的摘要，生成消息分组和存盘点的摘要与 id。替换成自带的同步 SHA-256 时，输入要逐字节不变（输入是 `stableJson` 的输出）。`testing/session-port.ts` 没有用 Node API。
+- **阶段 1（2026-12-14）已做完**：`src/` 里不再有 Node 模块和 Node 专有的全局对象。
+  - `randomUUID` 改 `crypto.randomUUID()`（运行、Agent 实例、报告、节点激活、事件的 id）。
+  - `Buffer.byteLength` 改 `contracts` 的 `utf8ByteLength`（执行证据和事件的字节数）。
+  - 定时器 `.unref()` 改 `contracts` 的 `unrefTimer`：有这个方法才调用。浏览器里的定时器没有它，也不需要。
+  - `createHash('sha256')` 改 `contracts` 的 `sha256Hex`（大内容的 `contentId` 和 `digest`、`sessionDigest`）。参与摘要的内容没有变，还是 `stableJson` 的输出。
+- `testing/session-port.ts` 本来就没有用 Node API。
 - 后面几个阶段会碰到的写死之处：
   - 工具批次的 2 条和 4 条（`runtime.ts:557`、`:559`）：计划改成按关配置，第 1–5 关保持不变。
   - 等待用户决定时暂停计时：现在的定时器和 `now()` 比较都没有暂停的概念。

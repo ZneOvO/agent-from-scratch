@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { ModelBindingSchema, ModelRequestSchema, ModelResponseSchema, ToolRequestSchema, measureContextCodePoints, toWireMessages, type BindingDescription, type CredentialAuthorization, type ModelAdapter, type ModelBinding, type ModelRequest, type ModelResponse, type ToolRequest } from '@agent-learning/contracts';
 import type { TransportCredentials } from './credential-access';
 import type { EvidenceWriter } from './evidence';
-import type { PublicResponse, PublicTransport } from './network';
-import { header, normalizePublicUrl, readBytes } from './network';
+import type { PublicResponse, PublicTransport } from './transport';
+import { decodeUtf8, header, normalizePublicUrl, readBytes } from './transport';
 import { createCall, timedSignal } from './call';
 import { diagnostic, fault, IntegrationFault, providerFailure, safeFailure } from './errors';
 import type { StreamRedactor } from './redaction';
@@ -112,7 +112,7 @@ export function createChatAdapter(dependencies: { origin: 'real' | 'test'; trans
         maxDownloadBytes: context.limits.maxDownloadBytes, maxDecodedBytes: context.limits.maxDecodedBytes, maxRedirects: 0, onSent: call.sent });
       if (response.status < 200 || response.status >= 300) {
         let code: string | undefined;
-        try { const body: unknown = JSON.parse((await readBytes(response.body)).toString('utf8')); const parsed = z.object({ error: z.object({ code: z.string().optional() }) }).safeParse(body); if (parsed.success) code = parsed.data.error.code; } catch { /* Never expose vendor raw bodies; status remains a known fact. */ }
+        try { const body: unknown = JSON.parse(decodeUtf8(await readBytes(response.body))); const parsed = z.object({ error: z.object({ code: z.string().optional() }) }).safeParse(body); if (parsed.success) code = parsed.data.error.code; } catch { /* Never expose vendor raw bodies; status remains a known fact. */ }
         throw new IntegrationFault(providerFailure(response.status, code));
       }
       if (!/^text\/event-stream(?:;|$)/i.test(header(response.headers, 'content-type') ?? '')) throw fault('MODEL_CONTENT_TYPE', 'protocol', '模型未返回 Chat Completions SSE 流。', ['endpoint']);

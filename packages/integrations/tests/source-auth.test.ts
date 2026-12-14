@@ -4,7 +4,7 @@ import { createCredentialVault } from '../../../apps/server/credentials';
 import { createRealIntegrations, verifyRealSessionSources, type IntegrationHost, type RealSessionSources } from '../src';
 import { createTestIntegrations } from '../testing';
 import { createHost } from '../src/host';
-import type { PublicTransport } from '../src/network';
+import type { PublicTransport } from '../src/transport';
 
 function sources(host: IntegrationHost, sessionId = 'session-a'): RealSessionSources {
   const { model, tools } = host.forRun(sessionId, []);
@@ -43,7 +43,7 @@ describe('real session source authentication', () => {
     const evidenceSource: EvidenceSource = { getCallRecords: vi.fn(() => []), readContent: vi.fn() };
     expect(verifyRealSessionSources({ sessionId: 'session-a', model, tools, evidenceSource })).toBe(false);
     const transport: PublicTransport = { open: vi.fn() };
-    expect(verifyRealSessionSources(sources(createHost('real', vault.transport, transport)))).toBe(false);
+    expect(verifyRealSessionSources(sources(createHost('real', vault.transport, transport, vi.fn())))).toBe(false);
     expect(dispatch).not.toHaveBeenCalled(); expect(dns).not.toHaveBeenCalled();
     expect(model.callModel).not.toHaveBeenCalled(); expect(tools.invokeTool).not.toHaveBeenCalled(); expect(evidenceSource.getCallRecords).not.toHaveBeenCalled(); expect(transport.open).not.toHaveBeenCalled();
   });

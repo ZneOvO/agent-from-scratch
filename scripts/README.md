@@ -13,13 +13,14 @@
 | --- | --- | --- | --- |
 | `dev.mjs` | `pnpm dev` | 同时启动后端（`tsx watch apps/server/src/index.ts`）和 Vite 前端 | 改成只启动 Vite |
 | `build.mjs` | `pnpm build`，`package-windows.mjs` | Vite 构建前端；把服务端打成 `dist/server/index.js`；写出 `dist/server/runtime-packages.json` | 改成只输出静态文件 |
-| `check-boundaries.mjs` | `pnpm lint` | 检查 `packages/contracts/src` 只导入 `zod` 和同目录文件。阶段 1 要加强：`packages/*/src` 和 `apps/web/src` 不能导入 `node:*` 和 `apps/server` | 保留 |
+| `check-boundaries.mjs` | `pnpm lint` | 三条检查：`packages/contracts/src` 只导入 `zod` 和同目录文件；浏览器侧代码（`packages/*/src`、`packages/levels/server`、`apps/web/src` 除测试和 harness、`apps/web/phase0`）不能导入 Node 模块、只能在 Node 里跑的库和后端代码；`packages/integrations/src/real-host.ts` 只有两个宿主入口可以导入 | 保留 |
 | `server-bundle.mjs` | `build.mjs`，`launcher/verify-*.mjs`，几个驱动桌面窗口的历史脚本 | 用 esbuild 把服务端入口打成单个文件，`jsdom` 留在外面 | **删除** |
 | `package-windows.mjs` | `pnpm package:windows`，`pnpm package:windows:offline` | 打 Windows 便携包：先构建，再复制依赖和 Node、准备 WebView2、编译启动器、压成 ZIP，输出到 `release/`。`--offline` 额外带上 WebView2 Fixed Runtime | **删除** |
 | `launcher/` | `package-windows.mjs`，`pnpm test:launcher`，`pnpm test:desktop` | 桌面启动器，见下 | **删除** |
 | `level04-context-sizing.ts`、`level05-context-sizing.ts` | 前者：`packages/integrations/tests/context-sizing.test.ts`。后者：只有 `measure-level05-context.ts`，2026-12-14 起没有测试用它 | 按完整网页内容测算第四、五关的上下文容量。纯计算，不联网 | 计划没有点名 |
 | `phase0-verify.ts` | `pnpm phase0:verify` | 纯网页版阶段 0 的自检：把验证页面的检查打成浏览器包，在去掉 Node 专有全局对象的环境里运行。见 [apps/web/phase0/README.md](../apps/web/phase0/README.md) | 阶段 1 做完后和验证页面一起删除 |
-| `phase0-snapshots.ts` | 手动运行 | 生成验证页面用的占位网页快照（不是真实网页） | 阶段 1 由正式的快照生成脚本取代 |
+| `phase0-snapshots.ts` | 手动运行 | 生成验证页面用的占位网页快照（不是真实网页），写到 `apps/web/phase0/public/webpage-library/` | 随验证页面一起删 |
+| `build-webpage-library.ts` | `pnpm webpage-library:build` | 生成正式的课程网页库：联网读取 `packages/levels/src/course-webpages.ts` 列出的网页，写到 `apps/web/public/webpage-library/`。全部成功才写文件。要在能访问 docs.python.org 的机器上运行；2026-12-14 时还没有运行过 | 保留 |
 | `tutorials/` | 手动运行 | 教学页的内容源文件，以及图解、录像、素材清单的生成和核对工具。见 [tutorials/README.md](tutorials/README.md) | 保留；计划要求重录受影响的 4 段录像 |
 
 `pnpm phase0` 直接调用 Vite（配置在根目录的 `vite.phase0.config.ts`）。`pnpm dev:web`、`dev:server`、`typecheck`、`test`、`test:contracts`、`test:e2e`、`start` 不经过这个目录。阶段 5 还会新增 `pnpm preview`。

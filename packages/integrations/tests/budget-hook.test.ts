@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createPublicTransport } from '../src/network';
-import type { DispatchReservation, PublicRequest } from '../src/network';
+import { createPublicTransport } from '../node/network';
+import type { DispatchReservation, PublicRequest } from '../node/network';
 
 const input = (): PublicRequest => ({ url: 'https://docs.python.org/3/tutorial/introduction.html', method: 'GET', signal: new AbortController().signal, maxDownloadBytes: 10000, maxDecodedBytes: 10000, maxRedirects: 5, onSent() {} });
 const dns = async () => [{ address: '93.184.216.34', family: 4 as const }];

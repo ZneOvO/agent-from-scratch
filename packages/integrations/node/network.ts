@@ -4,25 +4,21 @@ import { pipeline } from 'node:stream/promises';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 import ipaddr from 'ipaddr.js';
 import { Agent, buildConnector, request } from 'undici';
-import { fault, IntegrationFault } from './errors';
-import { publicAddress, type Address } from './network-address';
+import { fault, IntegrationFault } from '../src/errors';
+import { publicAddress, type Address } from '../src/network-address';
+import { header, normalizePublicUrl, type BeforeDispatch, type DispatchReservation, type PublicRequest, type PublicTransport, type ResponseHeaders } from '../src/transport';
 import { createHttpsDnsResolver, createProxyAwareDns } from './public-dns';
 
-export { publicAddress } from './network-address';
-export type { Address } from './network-address';
+// 只能在 Node 里跑的传输层：undici 直连、DNS 解析、IP 固定、自己解压。桌面版后端和旧测试在用，阶段 5 随桌面版一起删。
+// 浏览器用的是 ../src/fetch-transport.ts。两边共用的结构和地址检查在 ../src/transport.ts。
+export { publicAddress } from '../src/network-address';
+export type { Address } from '../src/network-address';
+export { header, normalizePublicUrl } from '../src/transport';
+export type { BeforeDispatch, DispatchObserver, DispatchReservation, DispatchResult, PublicRequest, PublicResponse, PublicTransport } from '../src/transport';
 export type DnsResolver = (hostname: string, signal: AbortSignal) => Promise<Address[]>;
 export interface WireRequest { url: URL; address: Address; method: 'GET' | 'POST'; headers: Record<string, string>; body?: string; signal: AbortSignal; onSent(): void }
-export interface WireResponse { status: number; headers: Record<string, string | string[] | undefined>; body: AsyncIterable<Uint8Array>; close(): Promise<void> }
+export interface WireResponse { status: number; headers: ResponseHeaders; body: AsyncIterable<Uint8Array>; close(): Promise<void> }
 export type Dispatcher = (request: WireRequest) => Promise<WireResponse>;
-export interface PublicRequest { url: string; method: 'GET' | 'POST'; headers?: Record<string, string>; body?: string; signal: AbortSignal; secretOrigin?: string; maxDownloadBytes: number; maxDecodedBytes: number; maxRedirects: number; onSent(): void }
-export interface PublicResponse { requestedUrl: string; finalUrl: string; redirectChain: string[]; status: number; headers: WireResponse['headers']; body: AsyncIterable<Uint8Array>; close(): Promise<void> }
-export interface PublicTransport { open(input: PublicRequest): Promise<PublicResponse> }
-/** Await a durable reservation before each outbound HTTP request, including every redirect.
- * No headers, credentials, body or response can be substituted by this observer. */
-export interface DispatchReservation { kind: 'model' | 'webpage' | 'dns'; url: string; method: 'GET' | 'POST'; redirectIndex: number; requestBytes: number }
-export interface DispatchResult { sent: boolean; status: number | null; outcome: 'response' | 'dispatch-error' }
-export interface DispatchObserver { settled(result: DispatchResult): Promise<void> }
-export type BeforeDispatch = (reservation: DispatchReservation) => Promise<void | DispatchObserver>;
 async function reservedDispatch(dispatch: Dispatcher, input: WireRequest, reservation: DispatchReservation, beforeDispatch?: BeforeDispatch): Promise<WireResponse> {
   const observer = await beforeDispatch?.(reservation); input.signal.throwIfAborted(); let sent = false;
   let response: WireResponse;
@@ -31,17 +27,6 @@ async function reservedDispatch(dispatch: Dispatcher, input: WireRequest, reserv
   try { await observer?.settled({ sent, status: response.status, outcome: 'response' }); }
   catch (error) { await response.close(); throw error; }
   return response;
-}
-
-export function normalizePublicUrl(raw: string, secretOrigin?: string): URL {
-  let url: URL;
-  try { url = new URL(raw); } catch { throw fault('OUTBOUND_URL_INVALID', 'configuration', '请输入有效的公开 HTTP(S) 地址。', ['url']); }
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.port) throw fault('OUTBOUND_URL_BLOCKED', 'configuration', '仅允许不含用户凭据的公网 HTTP 80 / HTTPS 443 地址。', ['url']);
-  if (secretOrigin && (url.protocol !== 'https:' || url.origin !== secretOrigin || url.search)) throw fault('CREDENTIAL_ORIGIN_BLOCKED', 'configuration', '密钥只能发往绑定的 HTTPS 来源，连接不能含查询参数。', ['endpoint']);
-  url.hash = '';
-  const host = url.hostname.replace(/^\[|\]$/g, '');
-  if (ipaddr.isValid(host)) publicAddress(host);
-  return url;
 }
 
 const resolveDns: DnsResolver = async hostname => (await lookup(hostname, { all: true, verbatim: true })).map(item => {
@@ -90,10 +75,6 @@ export const dispatchPinned: Dispatcher = async input => {
     return { status: response.statusCode, headers: response.headers, body: response.body, close: async () => { response.body.destroy(); await dispatcher.destroy(); } };
   } catch (error) { await dispatcher.destroy(); throw error; }
 };
-
-export function header(headers: WireResponse['headers'], name: string): string | undefined {
-  const value = headers[name]; return Array.isArray(value) ? value.join(',') : value;
-}
 
 function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   if (signal.aborted) return Promise.reject(signal.reason);
@@ -199,4 +180,5 @@ export function createPublicTransport(dependencies: { dns?: DnsResolver; publicD
   } };
 }
 
+/** Node 版返回 Buffer，脚本和旧测试会直接对结果调 `.toString()`。 */
 export async function readBytes(body: AsyncIterable<Uint8Array>): Promise<Buffer> { const chunks: Uint8Array[] = []; for await (const chunk of body) chunks.push(chunk); return Buffer.concat(chunks); }

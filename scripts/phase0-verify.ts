@@ -1,9 +1,10 @@
 // 阶段 0 技术验证的自检：把验证页面用的检查打成浏览器包，再放到一个没有 Node 专有全局对象的环境里运行。
 // 用法：corepack pnpm phase0:verify
 // 它不能代替真实浏览器。它能确认的是：浏览器包里不再依赖 Node 模块，引擎在只有 Web 标准接口时能走完整条路。
+// 阶段 1 之后打包时不做任何替换，包里就是引擎的正式代码。
 import { readFile } from 'node:fs/promises';
 import { build } from 'vite';
-import { patchedFiles, phase0Alias, phase0Plugins } from '../vite.phase0.config';
+import { phase0Alias, phase0Plugins } from '../vite.phase0.config';
 import type * as Checks from '../apps/web/phase0/checks';
 
 const problems: string[] = [];
@@ -16,7 +17,6 @@ const code = chunks.flatMap(chunk => chunk.type === 'chunk' ? [chunk.code] : [])
 const external = chunks.flatMap(chunk => chunk.type === 'chunk' ? chunk.imports : []);
 const leftovers = ['node:', '__vite-browser-external', 'require('].filter(marker => code.includes(marker));
 report('浏览器包不依赖 Node 模块', external.length === 0 && leftovers.length === 0, `包大小 ${Math.round(code.length / 1024)} KB，外部依赖 ${external.length} 个${leftovers.length ? `，残留标记 ${leftovers.join('、')}` : ''}`);
-console.log(`      构建时改写的源文件（阶段 1 要正式改）：${[...patchedFiles].sort().join('、')}`);
 
 // 计时器在浏览器里返回数字，没有 .unref()。这里照浏览器的样子包一层。
 const timers = new Map<number, NodeJS.Timeout>(); let nextTimer = 1;

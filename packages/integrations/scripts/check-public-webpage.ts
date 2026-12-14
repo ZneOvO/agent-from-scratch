@@ -3,12 +3,13 @@ import { createHash } from 'node:crypto';
 import { JSDOM } from 'jsdom';
 import { INITIAL_LEVEL_LIMITS, WebpageResultSchema, type CallRecord } from '@agent-learning/contracts';
 import { createCredentialVault } from '../../../apps/server/credentials';
-import { createRealIntegrations, READ_WEBPAGE_DECLARATION } from '../src';
+import { READ_WEBPAGE_DECLARATION } from '../src';
+import { createNodeRealIntegrations } from '../node';
 
 // Explicit public-page-only check; never discovers credentials or invokes a model.
 const directory = 'docs/work-products/v0.1-local-first-three/N04';
 const vault = createCredentialVault();
-const host = createRealIntegrations(vault.transport);
+const host = createNodeRealIntegrations(vault.transport);
 const { tools } = host.forRun('public-verification', []);
 const records: CallRecord[] = [];
 const result = await tools.invokeTool({ bindingId: 'read-webpage', kind: 'tool', tool: 'read_webpage', version: '1.0.0', schema: READ_WEBPAGE_DECLARATION.function.parameters }, { bindingId: 'read-webpage', request: { id: 'python-public-check', type: 'function', function: { name: 'read_webpage', arguments: JSON.stringify({ url: 'https://docs.python.org/3/tutorial/introduction.html' }) } } }, { sessionId: 'public-verification', runId: 'public-python-check', agentId: 'verification-agent', activationId: 'verification-activation', signal: new AbortController().signal, limits: INITIAL_LEVEL_LIMITS['call-tools'], emitDelta: () => {}, recordCall: record => records.push(record) });

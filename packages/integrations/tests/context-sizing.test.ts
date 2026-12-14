@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractWebpage } from '../src/webpage';
+import { extractWebpage } from '../node/webpage';
 import { measureLevel04Context } from '../../../scripts/level04-context-sizing';
 import { ARTICLE_HTML } from './fixtures';
 

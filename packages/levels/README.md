@@ -42,6 +42,7 @@
 | `src/connect-model.ts`、`compose-messages.ts`、`call-tools.ts`、`build-loop.ts` | 第 1–4 关的 v1 清单、骨架方案、输入校验、教学正文和提示 |
 | `src/session-control.ts` | 第五关清单、五轮推进、参考接线、示例输入、教学正文 |
 | `src/session-artifact.ts` | 作品格式、固定题、作品解析和前后对比 |
+| `src/course-webpages.ts` | `COURSE_WEBPAGES`：课程会读到的 5 个网页地址。课程网页库照这个列表生成快照（`corepack pnpm webpage-library:build`） |
 | `server/index.ts` | 关卡包类型、第一关关卡包、课程注册、依赖摘要 |
 | `server/compose-messages.ts`、`call-tools.ts`、`build-loop.ts` | 第 2–4 关的 v1 Judge 和关卡包 |
 | `server/session-control.ts` | 第五关关卡包；按方案里有哪些会话组件判断是第几轮 |
@@ -51,7 +52,7 @@
 ## 依赖谁、被谁依赖
 
 - `src/` 依赖：`@agent-learning/contracts`、`zod`、`../authoring/src`（`expandFlow`、`canvasExplorationLimits`）、`../capabilities/src`（`createCapabilityRegistry`、`stableJson`）。
-- `server/` 另外依赖：`../environments/src`、`../evaluation/src`、`node:crypto`，以及 `apps/server/src/registration` 的类型。
+- `server/` 另外依赖：`../environments/src`、`../evaluation/src`。不依赖 `apps/server`，不用 Node 内置模块。
 - 被依赖：
   - `apps/web/src`：画布工作台、第五关页面、方案继承、连接校验（都导入 `src/`）。
   - `apps/server/src`：`application.ts`、`canvas/service.ts`、`production.ts`。
@@ -83,16 +84,16 @@
 - `connection`、`compose`、`tools`、`build-loop` 四个测试通过 `tests/fixtures/` 下的测试应用走完整的后端流程，所以间接依赖 `apps/server`。
 - 全部通过。`session-control.test.ts` 有 5 个用例需要一份第四关通关快照，现在用 `tests/fixtures/level04/completion.ts` 现场生成（原来读的真实快照不在仓库里，2026-12-14 决定不取回，见[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.9 节）。
 
-## 纯网页版迁移要改的地方
+## 纯网页版迁移：做到哪了，还要改什么
 
 依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)第 2.2、2.4 节和阶段 1–3。
 
-- **`node:crypto` 的 `createHash`**，两处，都是同步 SHA-256，输入要和原来逐字节一致：
-  - `server/index.ts`：`dependency()` 对 `JSON.stringify(content)` 求摘要。
-  - `server/build-loop.ts`：`buildLoopTrustedPages` 复核网页内容摘要。
-- **对 `apps/server` 的类型依赖**：`server/index.ts`、`server/build-loop.ts` 用 `import type` 引了 `apps/server/src/registration` 的 `ApplicationRegistration`、`RetainedAttempt`。删 `apps/server` 之前要把这些类型挪走。
+- **阶段 1（2026-12-14）已做完**：
+  - `server/index.ts` 的 `dependency()` 和 `server/build-loop.ts` 的 `buildLoopTrustedPages` 改用 `contracts` 的 `sha256Hex`，参与摘要的内容不变。
+  - `ApplicationRegistration`、`RetainedAttempt` 等类型搬到了 `contracts` 的 `registration.ts`，`server/` 不再引用 `apps/server`。
+  - 新增 `src/course-webpages.ts`。`tests/course-webpages.test.ts` 检查：第 1–4 关题目里出现的 docs.python.org 地址和这个列表完全一致；正式的快照目录存在时，快照要和列表一一对应、都是真实抓取的、摘要对得上。**正式快照目录 2026-12-14 时还不存在**，后一条检查暂时不运行。
+  - `src/` 和 `server/` 都进了边界检查（`pnpm lint`）：不能导入 Node 模块和后端代码。
 - **`server/` 这个目录名**：按目标架构，本地后端在浏览器里运行并直接使用本包，`server/` 的代码也会进前端包。[评测设计](../../docs/evaluation.md)已明确不防作弊，所以可以这样做，但目录名和"浏览器代码不要导入"的说法要跟着改。
-- `src/` 本身没有 Node API，但它导入 authoring 和 capabilities，边界检查要连带看。
 - 课程和关卡目录改为前端直接从本包导入，不再经过 `/courses`、`/levels` 两条路由。
 - 测试里的 `node:crypto`（`randomUUID`）、`node:fs/promises` 和对 `tests/fixtures` 测试应用的依赖要一并改写。
 - 后续关卡（第 6–11 关）建在第五关这一套上，阶段 6 会把第五关专用的轮次、文案和交付检查抽成通用框架；到时本包的 `session-control.ts` 是主要改动对象。

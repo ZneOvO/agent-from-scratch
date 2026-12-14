@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { createPublicTransport, readBytes, header } from '../packages/integrations/src/network';
-import { extractWebpage } from '../packages/integrations/src/webpage';
+import { createPublicTransport, readBytes, header } from '../packages/integrations/node/network';
+import { extractWebpage } from '../packages/integrations/node/webpage';
 import { fault, IntegrationFault, safeFailure } from '../packages/integrations/src/errors';
 import { timedSignal } from '../packages/integrations/src/call';
 import { WebpageResultSchema, type WebpageResult } from '../packages/contracts/src';
