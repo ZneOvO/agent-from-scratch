@@ -4,11 +4,12 @@ import { CanvasStore } from '../../apps/web/src/local-backend/store';
 import { connectCanvasEdge } from '../../packages/capabilities/src';
 import { validateEditor } from '../../apps/web/src/local-backend/canvas-service';
 import { connectDocument, emptyCanvas } from '../../apps/web/src/editor/sharedcanvas/state';
-import { createCanvasDraftStore } from '../../apps/web/src/editor/sharedcanvas/persistence';
+import { CanvasWorkspaceStore, newCanvasLearningDraft } from '../../apps/web/src/workspace/canvas-store';
+import { officialConnection } from '../../apps/web/src/credentials/connection-controller';
 it('reproduces old curve/selection scope failure, then saves, compiles, runs, evaluates and reopens the replacement',async()=>{
   const h=await fixtureCanvasService();
   const namespace=`n02-regression-${crypto.randomUUID()}`;
-  const store=createCanvasDraftStore(namespace);
+  const store=new CanvasWorkspaceStore(namespace);
   try {
     const before=emptyCanvas();before.graph=fixtureCanvas('connect-model');
     before.editorState.edgeCurves.input=[{x:250,y:150}];before.editorState.selectedEdgeIds=['input'];
@@ -21,8 +22,8 @@ it('reproduces old curve/selection scope failure, then saves, compiles, runs, ev
     await expect(h.service.start(h.sessionId,bad)).rejects.toMatchObject({code:'EDITOR_STATE_SCOPE'});expect(h.counts()).toEqual({model:0,tool:0});
     const after=connectDocument(before,replacement);expect(after.editorState.edgeCurves).toEqual({});expect(after.editorState.selectedEdgeIds).toEqual([]);
     after.editorState.edgeCurves.replacement=Array.from({length:8},(_,i)=>({x:250+i*12,y:180+i*3}));
-    await store.save(after);await store.flush();await store.close();
-    const reopened=createCanvasDraftStore(namespace), restored=await reopened.load();expect(restored).toEqual(after);await reopened.close();
+    await store.save(h.storeOptions.workspaceId,'connect-model',newCanvasLearningDraft(officialConnection(),'n02 regression',after));await store.flush();
+    const draft=await new CanvasWorkspaceStore(namespace).load(h.storeOptions.workspaceId,'connect-model'), restored=draft&&{...emptyCanvas(),graph:draft.graph,editorState:draft.editorState};expect(restored).toEqual(after);
     const request=h.request('connect-model',{kind:'teaching',round:1,currentInput:'n02 regression',history:[]},restored!.graph);request.editorState=restored!.editorState;
     const compiled=await h.service.compile(h.sessionId,request);expect(compiled.ok).toBe(true);if(!compiled.ok)throw Error('compile');
     const moved=structuredClone(request);moved.editorState.positions.call={x:912,y:701};moved.editorState.edgeCurves.replacement=[{x:600,y:0}];
@@ -31,6 +32,6 @@ it('reproduces old curve/selection scope failure, then saves, compiles, runs, ev
     expect(h.counts()).toEqual({model:1,tool:0});
     await h.close();const reopenedService=await CanvasStore.open(h.storeOptions);const durable=await reopenedService.get(run.runId);expect(durable?.snapshot.editorState).toEqual(after.editorState);expect(durable?.payload?.report.status).toBe('completed');await reopenedService.close();
   } finally {
-    await store.close().catch(()=>{});await h.close().catch(()=>{});await h.remove();
+    await h.close().catch(()=>{});await h.remove();
   }
 });

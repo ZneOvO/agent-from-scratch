@@ -12,8 +12,6 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "phase0": "vite -c vite.phase0.config.ts --host 127.0.0.1",
-    "phase0:verify": "tsx scripts/phase0-verify.ts",
     "webpage-library:build": "tsx scripts/build-webpage-library.ts",
     "lint": "eslint . && node scripts/check-boundaries.mjs",
     "typecheck": "tsc --noEmit",

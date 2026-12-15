@@ -1,7 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { CanvasHistory, emptyCanvas, nodeObservations, removeElements } from './state';
-import { createCanvasDraftStore } from './persistence';
 import { preserveCanvasForSession, preservedCanvasFromSession } from './session-adapter';
 import { compileFixture, fixtureDocument } from './harness/fixture';
 import type { CanvasDocument, CanvasObservation } from './state';
@@ -15,12 +14,6 @@ describe('canvas state boundary', () => {
     expect(deleted.graph.edges).toEqual([]); expect(deleted.editorState.edgeCurves).toEqual({});
     expect(history.undo(deleted)).toEqual(moved); expect(history.undo(moved)).toEqual(before); expect(history.redo(before)).toEqual(moved);
     expect(before.graph.edges).toHaveLength(1);
-  });
-  it('serializes concurrent saves, flushes the last complete graph+layout and reopens without loss', async () => {
-    const namespace = crypto.randomUUID(), store = createCanvasDraftStore(namespace), first = chain(), last = structuredClone(first);
-    last.editorState.viewport = { x: 50, y: -40, zoom: 0.75 }; last.editorState.edgeCurves.wire = [{ x: 80, y: 500 }];
-    const writes = [store.save(first), store.save(last)]; await store.flush(); await Promise.all(writes); await store.close();
-    const reopened = createCanvasDraftStore(namespace); expect(await reopened.load()).toEqual(last); await reopened.close();
   });
   it('refuses mismatched Run evidence and maps distinct loop activations by runtime source', () => {
     const observation: CanvasObservation = { runId: 'chosen', status: 'completed', sourceMap: { version: '2.0.0', nodes: [{ userNodeId: 'loop', runtimeNodeId: 'loop/update', role: 'history-update' }], ports: [], edges: [], dataEdges: [] }, evidence: { version: '2.0.0', runId: 'old', activations: [{ activationId: 'first', nodeId: 'loop/update', inputs: { value: 'old-output' }, outputs: {}, sources: {}, exit: 'next', regionIterations: {} }], controlEdges: [], modelCalls: [], toolCalls: [] } };

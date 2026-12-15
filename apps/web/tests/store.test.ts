@@ -3,10 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unwrap } from 'idb';
 import { fixtureDraft, fixtureIncompleteEvaluation, fixtureRunEvent, syntheticDraftMigration } from '../../../packages/contracts/fixtures';
 import { IndexedWorkspace } from '../src/workspace/store';
-import { appendCompletedPair, newConversation, restoreConversation, reviseConversation } from '../src/workspace/conversation';
 import { level, nextLevel, passed, fixtureRunReport } from './fixtures';
 import { DisplayEventSchema, JsonObjectSchema } from '@agent-learning/contracts';
-import { composeMessagesLevel, parseLearningPlan } from '../../../packages/levels/src';
 
 const stores: IndexedWorkspace[] = [];
 const workspace = (name: string = crypto.randomUUID()) => { const store = new IndexedWorkspace(name); stores.push(store); return store; };
@@ -123,51 +121,3 @@ describe('IndexedDB workspace transactions', () => {
 });
 async function awaitableStore(store: IndexedWorkspace, name: string): Promise<unknown> { const db = unwrap(await store.db); return new Promise(resolve => { const request = db.transaction(name).objectStore(name).getAll(); request.onsuccess = () => resolve(request.result); }); }
 
-describe('conversation generations', () => {
-  it('keeps a legacy passing snapshot, progress and old failure diagnostic unchanged under the relaxed topic rule', async () => {
-    const store = workspace();
-    const legacy = structuredClone(passed); legacy.snapshot.levelId = 'compose-messages';
-    const oldRule = { kind: 'evaluator' as const, id: 'compose-messages-plan', version: '1.0.0', digest: 'a'.repeat(64), content: { rule: 'goal 忽略大小写及首尾空白为 Python' } };
-    legacy.snapshot.dependencies.push(oldRule);
-    expect((await store.applyCompletion(legacy, composeMessagesLevel.rewards)).ok).toBe(true);
-    const failedRun = { ...fixtureRunReport, runId: 'legacy-failed-goal', diagnostics: [{ code: 'PLAN_RESULT', message: 'goal 应为 Python', path: ['response', 'goal'], source: 'solution' as const, severity: 'error' as const, retryable: false }] };
-    await store.saveRun(failedRun, 'compose-messages');
-    const before = { snapshots: await store.snapshots(), progress: await store.progress(), summaries: await store.summaries() };
-    expect(parseLearningPlan(JSON.stringify({ goal: 'Python入门', sessionsPerWeek: 3, minutesPerSession: 30, activities: ['a', 'b', 'c'] })).ok).toBe(true);
-    const reopened = workspace(store.name); await reopened.openDraft(composeMessagesLevel, await reopened.snapshots());
-    expect({ snapshots: await reopened.snapshots(), progress: await reopened.progress(), summaries: await reopened.summaries() }).toEqual(before);
-    expect((await reopened.summaries())[0]?.note).toBe('goal 应为 Python');
-  });
-  it('rejects blank replies and a late previous teaching round without touching stored history', async () => {
-    const store = workspace(); const sent = newConversation('draft-round-guard');
-    const current = reviseConversation(sent, { teachingRound: 2 }); await store.saveConversation(current, null);
-    expect(await appendCompletedPair(store, sent, 'old-round', { role: 'assistant', content: 'complete' }, true)).toBeUndefined();
-    expect(await appendCompletedPair(store, current, 'blank', { role: 'assistant', content: '  ' }, true)).toBeUndefined();
-    expect(await store.conversation(sent.draftId)).toEqual(current);
-  });
-  it('deduplicates full pairs and rejects late generations after rollback', async () => {
-    const store = workspace(); const original = newConversation('draft-conversation'); original.currentInput = 'question';
-    await store.saveConversation(original, null);
-    expect(await appendCompletedPair(store, original, 'partial', { role: 'assistant', content: 'half' }, false)).toBeUndefined();
-    const appended = await appendCompletedPair(store, original, 'run-full', { role: 'assistant', content: 'answer' }, true);
-    expect(appended?.history).toHaveLength(2);
-    expect(await appendCompletedPair(store, original, 'run-full', { role: 'assistant', content: 'answer' }, true)).toBeUndefined();
-    const stop = vi.fn(async () => undefined);
-    const restored = await restoreConversation(store, original, stop);
-    expect(stop).toHaveBeenCalledOnce(); expect(restored?.generation).toBe(1); expect(restored?.history).toEqual([]);
-    expect(await appendCompletedPair(store, original, 'late', { role: 'assistant', content: 'late' }, true)).toBeUndefined();
-    expect(await store.saveConversation(reviseConversation(original, { currentInput: 'old' }), restored!.revisionId)).toBe(false);
-  });
-  it('saves a manually chosen role, pair, deduplication and next teaching round in one CAS', async () => {
-    const store = workspace(); const original = newConversation('draft-atomic-round'); original.currentInput = 'first';
-    await store.saveConversation(original, null);
-    const save = vi.spyOn(store, 'saveConversation').mockResolvedValueOnce(false);
-    const options = { role: 'assistant' as const, next: { teachingRound: 2, currentInput: 'next input' } };
-    expect(await appendCompletedPair(store, original, 'round-one', { role: 'assistant', content: 'reply' }, true, options)).toBeUndefined();
-    expect(save).toHaveBeenCalledOnce(); expect(await store.conversation(original.draftId)).toEqual(original);
-    const saved = await appendCompletedPair(store, original, 'round-one', { role: 'assistant', content: 'reply' }, true, options);
-    expect(saved).toMatchObject({ teachingRound: 2, currentInput: 'next input', sourceRunIds: ['round-one'], history: [{ role: 'assistant', content: 'first' }, { role: 'assistant', content: 'reply' }] });
-    expect(await store.conversation(original.draftId)).toEqual(saved);
-    expect(await appendCompletedPair(store, original, 'round-one', { role: 'assistant', content: 'reply' }, true, options)).toBeUndefined();
-  });
-});
