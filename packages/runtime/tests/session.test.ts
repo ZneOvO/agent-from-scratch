@@ -86,16 +86,6 @@ describe('explicit controlled session execution', () => {
     const observed = await setup({ flow: { save: false } }); const report = await observed.runtime.wait(observed.runId);
     expect(report.diagnostics.at(-1)?.code).toBe('SESSION_NOT_SAVED'); expect(observed.port.readHistory().groups).toHaveLength(0);
   });
-  it('holds the same checkpoint across disconnect/ack loss, rejects old generation and resumes same Run once', async () => {
-    const port = new MemorySessionPort({ identity, initial: input(), autoAcknowledge: false, confirmationTimeoutMs: 2000 });
-    const observed = await setup({ port });
-    await vi.waitFor(() => expect(port.checkpoints).toHaveLength(1));
-    const checkpoint = port.checkpoints[0]!; port.disconnect(); const connection = port.reconnect();
-    expect(connection.runLeaseFence).toBe(7); expect(connection.connectionGeneration).toBe(2);
-    expect(() => port.acknowledge(checkpoint.checkpointId, 1)).toThrow(); port.acknowledge(checkpoint.checkpointId, 2);
-    expect((await observed.runtime.wait(observed.runId)).status).toBe('completed');
-    expect(observed.requests).toHaveLength(1); expect(port.readHistory().groups).toHaveLength(1); expect(port.checkpoints[0]!.checkpointId).toBe(checkpoint.checkpointId);
-  });
   it('save rejection stops all later model/tools and retrying storage never starts dispatch', async () => {
     const port = new MemorySessionPort({ identity, initial: input(), autoAcknowledge: false });
     const observed = await setup({ port, responses: [response('m1', [tool('t1')]), response('m2')] });
@@ -130,12 +120,12 @@ describe('explicit controlled session execution', () => {
     expect(port.readHistory().groups[1]!.inputIds).toEqual(['second']); expect(port.readHistory().groups[1]!.messageGroupId).not.toBe(history.groups[0]!.messageGroupId);
     const unloaded = await setup({ port: new MemorySessionPort({ identity, initial: input('third', 'initial', null, 'initial'), history }), flow: { load: false } }); await unloaded.runtime.wait(unloaded.runId); expect(unloaded.requests[0]!.messages).toEqual(sessionFixtureInput.messages);
   });
-  it('reconnect preserves the original duration deadline and never restarts its clock', async () => {
+  it('a slow save counts towards the original duration and never restarts its clock', async () => {
     vi.useFakeTimers();
     try {
-      const port = new MemorySessionPort({ identity, initial: input(), autoAcknowledge: false, confirmationTimeoutMs: 1000 });
+      const port = new MemorySessionPort({ identity, initial: input(), autoAcknowledge: false });
       const observed = await setup({ port, maxDurationMs: 60, responses: [response('m1'), response('m2')], onModel: async (index, runId) => { if (!index) port.submit(input('s', 'supplement', runId)); else await new Promise(resolve => setTimeout(resolve, 40)); } });
-      vi.runAllTicks(); await flush(); await flush(); await flush(); expect(port.checkpoints).toHaveLength(1); port.disconnect(); await vi.advanceTimersByTimeAsync(40); port.reconnect(); port.acknowledge(port.checkpoints[0]!.checkpointId); await flush(); await flush(); await flush(); expect(observed.requests).toHaveLength(2);
+      vi.runAllTicks(); await flush(); await flush(); await flush(); expect(port.checkpoints).toHaveLength(1); await vi.advanceTimersByTimeAsync(40); port.acknowledge(port.checkpoints[0]!.checkpointId); await flush(); await flush(); await flush(); expect(observed.requests).toHaveLength(2);
       await vi.advanceTimersByTimeAsync(20); const report = await observed.runtime.wait(observed.runId); expect(report.diagnostics.at(-1)?.code).toBe('DURATION_LIMIT'); expect(report.budget.elapsedMs).toBe(60); expect(port.readHistory().groups).toHaveLength(1);
     } finally { vi.useRealTimers(); }
   });
@@ -164,16 +154,9 @@ describe('explicit controlled session execution', () => {
     const port = new MemorySessionPort({ identity, initial: input(), history: { workspaceId: 'workspace', agentSessionId: 'b', revision: 0, groups: [], messages: [], unverifiableGroupIds: [] } });
     const observed = await setup({ port }); const report = await observed.runtime.wait(observed.runId); expect(report.diagnostics.at(-1)?.code).toBe('SESSION_SCOPE'); expect(observed.requests).toHaveLength(0);
   });
-  it('chain limit pauses remaining tasks and a reconnect keeps pending follow-ups paused', async () => {
+  it('chain limit pauses remaining tasks', async () => {
     const port = new MemorySessionPort({ identity, initial: input(), automaticTasksStarted: 3 }); for (let i = 0; i < 3; i++) port.submit(input(`follow${i}`, 'followUp'));
     expect(() => port.submit(input('full', 'followUp'))).toThrow(); port.withdraw('follow2', 0); port.submit(input('replacement', 'followUp'));
     const observed = await setup({ port }); expect((await observed.runtime.wait(observed.runId)).status).toBe('completed'); expect(port.inputs.get('follow0')?.state).toBe('paused'); expect(observed.requests).toHaveLength(1);
-    const reconnectPort = new MemorySessionPort({ identity, initial: input(), autoAcknowledge: false }); reconnectPort.submit(input('follow', 'followUp')); const reconnected = await setup({ port: reconnectPort }); await vi.waitFor(() => expect(reconnectPort.checkpoints).toHaveLength(1)); reconnectPort.disconnect(); reconnectPort.reconnect(); reconnectPort.acknowledge(reconnectPort.checkpoints[0]!.checkpointId); expect((await reconnected.runtime.wait(reconnected.runId)).status).toBe('completed'); expect(reconnectPort.inputs.get('follow')?.state).toBe('paused');
-  });
-  it('does not dispatch next tools when the connection fails after an already sent tool', async () => {
-    const held = deferred<ModelResponse>(); const port = new MemorySessionPort({ identity, initial: input(), confirmationTimeoutMs: 30 });
-    const observed = await setup({ port, onModel: async () => { port.disconnect(); await held.promise; }, responses: [response('m1', [tool('t1'), tool('t2')])] });
-    await flush(); held.resolve(response('unused')); const report = await observed.runtime.wait(observed.runId);
-    expect(report.diagnostics.at(-1)?.code).toBe('SESSION_CONNECTION_TIMEOUT'); expect(observed.order).toEqual(['model']);
   });
 });

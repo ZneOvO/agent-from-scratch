@@ -46,8 +46,8 @@
 - **只执行一个 Agent**：只读 `program.agents[0]`（`runtime.ts:87`、`:241`、`:334`）。**排队**：每会话 1 个活动加 2 个排队，全局 2 个活动，数值来自 contracts 的 `PLATFORM_DEFAULTS`。满了返回可重试的 `RUN_CAPACITY`。`RuntimeOptions` 只能往小调，超过平台值构造时抛 `RangeError`（`runtime.ts:122`）。
 - **工具批次**（`runtime.ts:551`）：
   - 只有 1.1.0 和 2.0.0 的 `tools.execute` 能用。请求必须和原回复的 `tool_calls` 完全一致，同一条回复只能处理一次。
-  - 每条回复最多 `min(组件的 maxRequests, TOOL_LOOP_BOUNDS.maxRequestsPerResponse)` 条，即 2 条，超出报 `TOOL_BATCH_LIMIT`（`:557`）。
-  - 每次运行最多 `min(limits.maxToolCalls, TOOL_LOOP_BOUNDS.maxProcessedRequests)` 条，即 4 条，超出报 `TOOL_REQUEST_LIMIT`（`:559`）。
+  - 每条回复最多 `min(组件的 maxRequests, 本关上限的 maxToolRequestsPerResponse)` 条，本关没写就是 2，超出报 `TOOL_BATCH_LIMIT`。
+  - 每次运行最多 `limits.maxToolCalls` 条，第四、五关都是 4，超出报 `TOOL_REQUEST_LIMIT`。
   - 工具名未声明或参数不合格也占一条额度，结果作为错误回传给模型。
   - 工具返回的错误只有 contracts 的 `toolFailureDisposition` 判为可恢复的才回传，其余直接结束运行。
   - 回复被截断（`finishReason` 为 `length`）时报 `MODEL_OUTPUT_LENGTH`，运行失败（`:547`）。
@@ -70,7 +70,7 @@
 
 ## 后面几个阶段要改的地方
 
-- 工具批次的 2 条和 4 条（`runtime.ts:557`、`:559`）：计划改成按关配置，第 1–5 关保持不变。
-- 等待用户决定时暂停计时：现在的定时器和 `now()` 比较都没有暂停的概念。
+- 工具请求数已经按关配置。但组件 `tools.execute` 的 `maxRequests` 配置最多只能填 2（改组件定义会让做好的方案作废），要一次处理更多请求的关卡得出一个新版本的组件。
+- 等用户决定时暂停计时已经有了：组件里调用 `context.waitForUser(wait)`，等的这段时间不算进运行时长，停止照样马上生效。还没有组件在用，第九关的权限询问会是第一个。
 - 多个 Agent 实例：`agents[0]` 的三处，以及报告的 `agentStates` 只有一项。
 - 权限逐条判定（计划 9.8 节）：要落在工具批次的逐条循环里（`runtime.ts:564`）。

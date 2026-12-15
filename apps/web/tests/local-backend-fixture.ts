@@ -12,7 +12,6 @@ import type { FixtureBehavior } from '../../../tests/fixtures/canvas';
 import { createLocalBackend } from '../src/local-backend/backend';
 import type { LocalBackendOptions } from '../src/local-backend/backend';
 import { HttpApiClient } from '../src/api/client';
-import { WorkspaceHttpIdentity } from '../src/api/workspace-identity';
 import { SecretGuard } from '../src/workspace/privacy';
 import type { CanvasCatalog } from '../src/workspace/canvas-api';
 
@@ -45,7 +44,7 @@ export async function localBackendFixture(options: LocalFixtureOptions = {}) {
     return response.body;
   }
   const guard = new SecretGuard();
-  const api = new HttpApiClient(guard, transport, new WorkspaceHttpIdentity(), { read: () => undefined, write: () => undefined });
+  const api = new HttpApiClient(guard, transport, { read: () => undefined, write: () => undefined });
   const session = await api.createSession({ protocolVersion: VERSIONS.api });
   let generation: number | null = null;
   /** 像页面那样走"选连接 → 填 key"两步，把模型连接授权好。 */

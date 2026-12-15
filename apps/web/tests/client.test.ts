@@ -3,7 +3,6 @@ import { CallRecordSchema, DisplayEventSchema } from '@agent-learning/contracts'
 import { afterEach, expect, it, vi } from 'vitest';
 import { HttpApiClient, ApiFailure } from '../src/api/client';
 import type { PlatformSessionHistory } from '../src/api/client';
-import { workspaceHttpIdentity, WorkspaceHttpIdentity } from '../src/api/workspace-identity';
 it.each([
   [undefined, 'instance-a', 'SESSION_MISSING', 'missing'],
   [{ instance: 'instance-a' }, 'instance-a', 'SESSION_MISSING', 'expired'],
@@ -14,7 +13,7 @@ it.each([
 ] as const)('classifies platform session failures using explicit evidence: %j %s %s', async (previous, instance, diagnostic, expected) => {
   const history: PlatformSessionHistory = { read: () => previous, write: vi.fn() };
   const transport = vi.fn<typeof fetch>(async () => Response.json({ protocolVersion: '1.0.0', error: { code: 'SESSION_EXPIRED', requestId: null, diagnostics: [{ code: diagnostic, source: 'configuration', message: 'safe diagnostic', severity: 'error', path: [], retryable: false }] } }, { status: 401, headers: instance ? { 'X-Agent-Learning-Service-Instance': instance } : {} }));
-  const api = new HttpApiClient(new SecretGuard(), transport, workspaceHttpIdentity, history);
+  const api = new HttpApiClient(new SecretGuard(), transport, history);
   await expect(api.getSession()).rejects.toMatchObject({ sessionCondition: expected });
   expect(transport).toHaveBeenCalledOnce(); expect(history.write).not.toHaveBeenCalled();
 });
@@ -38,19 +37,6 @@ it('sanitizes reflected pseudo credentials before exposing diagnostics or code',
   const api = new HttpApiClient(guard, transport);
   await expect(api.getSession()).rejects.toMatchObject({ code: 'SESSION_EXPIRED', message: 'echo [凭据已隐藏]' });
   expect(transport).toHaveBeenCalledOnce();
-});
-it('scopes Canvas observation without changing legacy Session identity or losing redaction', async () => {
-  const identity = new WorkspaceHttpIdentity(); identity.set('legacy-workspace');
-  const guard = new SecretGuard(); guard.remember('fixture-scoped-secret');
-  const transport = vi.fn<typeof fetch>(async () => Response.json({ protocolVersion:'1.0.0', error:{ code:'SESSION_EXPIRED', requestId:null, diagnostics:[{code:'EXPIRED',source:'platform',message:'fixture-scoped-secret',severity:'error',path:[],retryable:false}] } },{status:401}));
-  const api = new HttpApiClient(guard, transport, identity);
-  const observation = api.observeWorkspace('canvas-workspace');
-  await expect(observation.observeRun('run-1',7,new AbortController().signal)[Symbol.asyncIterator]().next()).rejects.toThrow('[凭据已隐藏]');
-  expect(new Headers(transport.mock.calls[0]![1]!.headers).get('x-agent-workspace-id')).toBe('canvas-workspace');
-  await expect(api.getSession()).rejects.toThrow('[凭据已隐藏]');
-  expect(new Headers(transport.mock.calls[1]![1]!.headers).get('x-agent-workspace-id')).toBe('legacy-workspace');
-  expect(identity.headers()['x-agent-workspace-id']).toBe('legacy-workspace');
-  expect(Object.keys(observation)).toEqual(['observeRun']);
 });
 it('detects wrapped large event content before parsing the known type', () => {
   const display = describeEvent({ ...fixtureRunEvent, payload: { contentRef: { contentId: 'large-1', digest: 'digest', mediaType: 'application/json', byteLength: 70000 }, summary: 'Large text summary' } });

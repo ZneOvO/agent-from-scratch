@@ -4,7 +4,7 @@ import { DraftSchema, SolutionSpecSchema } from '@agent-learning/contracts';
 import type { CompletionSnapshot, SessionInput } from '@agent-learning/contracts';
 import { sessionRoundReference, sessionRoundScope } from '../../packages/levels/src';
 import type { SessionRound } from '../../packages/levels/src';
-import { REFERENCE_LABELS } from '../../apps/web/src/levels/session/round-copy';
+import { REFERENCE_LABELS } from '../../apps/web/src/levels/session/level-05/copy';
 import { button, expect, fillConnection, openCourse, openLevel, passCanvasLevels, stored, test } from './support';
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
@@ -84,7 +84,7 @@ test('五轮都自己接线、运行，A、B 两份作品通过检查；改坏 A
   const calls = model.requests.length; await deliver();
   await expect(page.getByRole('heading', { name: '两份作品都通过了' })).toBeVisible(); expect(model.requests).toHaveLength(calls);
   const completion = (await stored<CompletionSnapshot>(page, 'completionSnapshots')).find(item => item.levelId === 'session-control');
-  expect(completion?.evaluationSnapshot.sessionSubmission?.arithmetic.finalRunId).toBeTruthy();
+  expect(completion?.evaluationSnapshot.sessionSubmission?.works.map(work => work.runs.length)).toEqual([2, 2]);
 
   for (const broken of [true, false]) {
     await select(page, 'A 算术学习'); // 坏的那次：资料照常读，读完以后练习卷交的不是 JSON。

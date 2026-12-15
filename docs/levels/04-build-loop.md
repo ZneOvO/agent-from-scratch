@@ -151,6 +151,6 @@
 - 工具批次执行、历史回传：`packages/runtime/src/runtime.ts`；上限：`packages/contracts/src/tool-loop.ts`
 - 评测（循环机制、卡片）：`packages/evaluation/src/canvas.ts`
 - 第 2 轮读入第 1 轮的对话：`apps/web/src/local-backend/canvas-service.ts`
-- 第 5 关接手这一关的方案：`apps/web/src/workspace/canvas-session.ts`
+- 第 5 关接手这一关的方案：`apps/web/src/workspace/session-start.ts`
 - 教学页文字：`apps/web/src/tutorials/catalog/tutorials.json`
 - 上一关：[第 3 关 调用工具](./03-call-tools.md)

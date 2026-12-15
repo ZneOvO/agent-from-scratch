@@ -1,25 +1,28 @@
 import { ModelResponseSchema, ModelRequestSchema, SolutionSpecSchema, SessionBudgetPolicySchema, SESSION_LEGACY_BUDGET } from '@agent-learning/contracts';
-import type { Draft, SessionArchive } from '@agent-learning/contracts';
-import { compile, evidenceConfiguration } from '../../../../../packages/authoring/src';
+import type { Draft, RunReport, SessionArchive } from '@agent-learning/contracts';
+import { compile } from '../../../../../packages/authoring/src';
 import { createCapabilityRegistry } from '../../../../../packages/capabilities/src';
-import { parseSessionArtifact, sessionControlRules, sessionFixedInput } from '../../../../../packages/levels/src';
-import type { SessionRound } from '../../../../../packages/levels/src';
-import { sessionInputState } from '../../workspace/session-input-state';
-import type { StoredCommand } from '../../workspace/session-db';
-export const sessionRound = (draft: Draft): SessionRound => { const value = draft.editorState.fieldValues.sessionRound; return value === 2 || value === 3 || value === 4 || value === 5 ? value : 1; };
-export const sessionBudget = (draft: Draft) => Number(draft.editorState.fieldValues.sessionBudget ?? 6);
+import { lastRound } from '../../../../../packages/levels/src/session-level';
+import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
+
+/** 草稿做到第几轮、每次运行最多调用模型几次，存在草稿的界面字段里。 */
+export const draftRound = (definition: SessionLevelDefinition, draft: Draft): number => { const value = draft.editorState.fieldValues.sessionRound; return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= lastRound(definition) ? value : 1; };
+export const sessionBudget = (definition: SessionLevelDefinition, draft: Draft) => Number(draft.editorState.fieldValues.sessionBudget ?? definition.modelCalls.default);
 export const sessionBudgetPolicy = (draft: Draft) => SessionBudgetPolicySchema.parse(draft.editorState.fieldValues.budgetPolicy ?? SESSION_LEGACY_BUDGET);
-export function compileSessionDraft(draft: Draft) { return compile(draft.solution, sessionControlRules(sessionRound(draft), sessionBudget(draft), exactSolution(draft), sessionBudgetPolicy(draft)), createCapabilityRegistry(), { fixedInput: sessionFixedInput('arithmetic', '检查当前方案', sessionBudget(draft)) }); }
-export function actualArtifacts(archive: SessionArchive) {
+export function exactSolution(draft: Draft) { return SolutionSpecSchema.parse(draft.solution); }
+export function compileSessionDraft(definition: SessionLevelDefinition, draft: Draft) {
+  const budget = sessionBudget(definition, draft);
+  return compile(draft.solution, definition.rules(draftRound(definition, draft), budget, exactSolution(draft), sessionBudgetPolicy(draft)), createCapabilityRegistry(), { fixedInput: definition.fixedInput(definition.topics[0]!.id, '检查当前方案', budget) });
+}
+/** 一次运行最后的回答，和它的来处。 */
+export interface SessionOutput { session: SessionArchive['session']; runId: string; callId: string; raw: string; fingerprint: string; origin: 'real' | 'test'; report: RunReport }
+/** 存档里每次运行的最后回答，按时间排。只读已经存下的记录。 */
+export function sessionOutputs(archive: SessionArchive): SessionOutput[] {
   return [...archive.reports].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).flatMap(report => {
-    const call = [...report.calls].reverse().find(call => call.kind === 'model' && call.status === 'completed');
-    const proof = call && archive.evidence.find(item => item.envelope.payload.kind === 'call' && item.envelope.payload.callId === call.callId);
-    const parsed = ModelResponseSchema.safeParse(proof?.content.response);
-    if (!parsed.success || !parsed.data.message.content) return [];
-    const raw = parsed.data.message.content, artifact = parseSessionArtifact(raw);
-    const input = archive.inputs.find(input => input.consumedByRunId === report.runId);
-    const context: { session?: SessionArchive['session'] } = { session: archive.session };
-    return [{ ...context, runId: report.runId, callId: call!.callId, raw, artifact, kind: artifact.ok ? artifact.value.kind : input?.kind === 'followUp' ? 'self-test' as const : 'exercise' as const, fingerprint: proof!.envelope.payload.configurationFingerprint, origin: proof!.envelope.payload.origin, report, configuration: evidenceConfiguration(archive, proof!) }];
+    const call = [...report.calls].reverse().find(item => item.kind === 'model' && item.status === 'completed');
+    const proof = call && archive.evidence.find(item => item.envelope.payload.kind === 'call' && item.envelope.payload.callId === call.callId), response = ModelResponseSchema.safeParse(proof?.content.response);
+    if (!response.success || !response.data.message.content) return [];
+    return [{ session: archive.session, runId: report.runId, callId: call!.callId, raw: response.data.message.content, fingerprint: proof!.envelope.payload.configurationFingerprint, origin: proof!.envelope.payload.origin, report }];
   });
 }
 /** Reads captured evidence only; current draft/system prompt is intentionally not an input. */
@@ -27,13 +30,6 @@ export function capturedRequestMessages(content: SessionArchive['evidence'][numb
   const captured = ModelRequestSchema.safeParse(content.request);
   return captured.success ? captured.data.messages : null;
 }
-/** “A · 2026/11/23 14:05:00”. The source and configuration hash are developer details. */
-export function artifactVersionLabel(value: ReturnType<typeof actualArtifacts>[number]) {
-  const time = value.report.createdAt ? new Date(value.report.createdAt).toLocaleString() : '时间未知';
-  return `${value.session?.name ?? '会话'} · ${time}`;
-}
-export function artifactSourceLabel(value: ReturnType<typeof actualArtifacts>[number]) {
-  return `${value.origin === 'test' ? '测试来源' : '真实来源'} · 配置 ${value.fingerprint.slice(0, 12)}`;
-}
-export function exactSolution(draft: Draft) { return SolutionSpecSchema.parse(draft.solution); }
-export function inputStatus(input: SessionArchive['inputs'][number], commands: readonly StoredCommand[] = []): string { return sessionInputState(input, commands).label; }
+/** “A · 2026/11/23 14:05:00”。来源和配置指纹属于开发信息。 */
+export const outputVersionLabel = (value: SessionOutput) => `${value.session.name} · ${value.report.createdAt ? new Date(value.report.createdAt).toLocaleString() : '时间未知'}`;
+export const outputSourceLabel = (value: SessionOutput) => `${value.origin === 'test' ? '测试来源' : '真实来源'} · 配置 ${value.fingerprint.slice(0, 12)}`;

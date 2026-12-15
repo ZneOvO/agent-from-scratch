@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createSessionSubmissionService } from '../../../packages/evaluation/src/session-submission';
+import { createSessionDeliveryService } from '../../../packages/evaluation/src/session-delivery';
 import { createReplayIntegrations, REPLAY_INSTANT } from '../../../packages/integrations/src/replay';
 import type { ReplayPace, ReplayRequest } from '../../../packages/integrations/src/replay';
 import { createHttpWebpageLibrary } from '../../../packages/integrations/src/webpage-library';
@@ -23,7 +23,7 @@ export function demoBackend(options: { databaseName?: string; pace?: ReplayPace 
     workspaceId: demoWorkspace,
     host: credentials => createReplayIntegrations(credentials, { script: request => { requests.push(structuredClone(request)); return demoScript(request); }, library: diskLibrary(), pace: options.pace ?? REPLAY_INSTANT }),
     store: { databaseName, claim: async () => true },
-    sessions: { submissionService: createSessionSubmissionService({ requiredOrigin: 'test' }) },
+    sessions: { submissionService: createSessionDeliveryService({ requiredOrigin: 'test' }) },
   });
   const transport = (input: string, init?: RequestInit) => backend.fetch(input, init);
   async function ok<T = any>(path: string, body?: unknown): Promise<T> { // eslint-disable-line @typescript-eslint/no-explicit-any

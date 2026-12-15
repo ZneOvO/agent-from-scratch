@@ -5,8 +5,10 @@ import { BindingSpecSchema, CallRecordSchema, MessageSchema, ModelDeltaSchema, T
 import { ProgramSchema } from './solution';
 
 export const LimitSpecSchema = z.strictObject({
-  maxSteps: z.number().int().positive().max(256), maxModelCalls: z.number().int().nonnegative().max(16), maxToolCalls: z.number().int().nonnegative().max(16),
-  maxDurationMs: z.number().int().positive().max(600_000), maxContextCodePoints: z.number().int().positive(),
+  // 每一关在这些天花板以内定自己的数。maxToolRequestsPerResponse 不写就是 2：第 1–5 关都不写，它会进方案身份。
+  maxSteps: z.number().int().positive().max(1024), maxModelCalls: z.number().int().nonnegative().max(64), maxToolCalls: z.number().int().nonnegative().max(64),
+  maxToolRequestsPerResponse: z.number().int().positive().max(16).optional(),
+  maxDurationMs: z.number().int().positive().max(1_800_000), maxContextCodePoints: z.number().int().positive(),
   maxInputCodePoints: z.number().int().positive(), maxSystemCodePoints: z.number().int().positive(), maxUserCodePoints: z.number().int().positive(),
   maxOutputTokens: z.number().int().positive(), modelTimeoutMs: z.number().int().positive(), toolTimeoutMs: z.number().int().positive(),
   maxDownloadBytes: z.number().int().positive(), maxDecodedBytes: z.number().int().positive(), maxRedirects: z.number().int().nonnegative().max(5)

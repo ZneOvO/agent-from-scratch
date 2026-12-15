@@ -35,6 +35,8 @@ export interface CapabilityContext {
   readonly signal: AbortSignal; readonly model: ControlledModelHandle; readonly tools: ControlledToolHandle;
   readonly budget: Readonly<BudgetUsage>; readonly limits: Readonly<LimitSpec>;
   readonly session?: ControlledSessionHandle;
+  /** 停下来等用户决定。等的时间不算进运行时长；用户点停止时，等待会带着原因结束。 */
+  waitForUser<T>(wait: (signal: AbortSignal) => Promise<T>): Promise<T>;
   readState(key: string): JsonValue | undefined;
   emit(event: RunEventInput): void;
 }

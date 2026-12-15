@@ -101,14 +101,13 @@ button.primary:active, .primary:active { background: var(--accent-active); borde
 .course-level-mark { display: grid; place-items: center; grid-row: span 2; width: 30px; height: 30px; border-radius: 50%; font-weight: 600; }
 .course-level[data-state=passed] .course-level-mark { background: var(--success-soft); color: var(--success-ink); }
 .course-level[data-state=open] .course-level-mark { border: 2px solid var(--accent); color: var(--accent); }
-.course-level[data-state=locked] .course-level-mark { background: var(--bg-hover); color: var(--ink-muted); }
+.course-level:is([data-state=locked], [data-state=upcoming]) .course-level-mark { background: var(--bg-hover); color: var(--ink-muted); }
 .course-level strong { font-weight: 600; }
-.course-level[data-state=locked] strong { color: var(--ink-muted); }
+.course-level:is([data-state=locked], [data-state=upcoming]) strong { color: var(--ink-muted); }
 .course-level small { grid-column: 2; font-size: 12px; }
 .course-level[aria-current=step], .course-level[aria-current=step]:hover:enabled { background: var(--accent-soft); }
 .course-level[aria-current=step] strong { color: var(--accent-ink); }
-.course-navigation .future { flex: none; margin: 10px 0 0; padding: 12px 10px 0; border-top: 1px solid var(--line-soft); color: var(--ink-muted); font-size: 12px; font-weight: 600; }
-.course-navigation .future small { margin-top: 6px; font-weight: 400; line-height: 1.8; }
+.course-level[data-state=upcoming] small { color: var(--ink-muted); line-height: 1.6; }
 .course-version { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 20px; border-top: 1px solid var(--line-soft); color: var(--ink-muted); font-size: 12px; }
 .course-dev-info { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 

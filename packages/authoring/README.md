@@ -45,8 +45,8 @@
 
 - 依赖：`@agent-learning/contracts`；[capabilities](../capabilities/README.md)（`stableJson`、`javascriptLiteral`、各组件的配置校验器、`teachingComponent`、`canvasConnectionError`、`CanvasToolsConfig`）。
 - 被依赖：
-  - `apps/web/src/local-backend/`：`canvas-service.ts`、`session-service.ts`、`session-coordinator.ts`、`session-evidence.ts`。
-  - `apps/web/src`：`levels/session/`、`workspace/session-controller.ts`、`session-recovery.ts`、`session-store.ts`，以及上面的 harness。
+  - `apps/web/src/local-backend/`：`canvas-service.ts`、`session-service.ts`、`session-control.ts`、`session-evidence.ts`、`session-submissions.ts`。
+  - `apps/web/src`：`levels/session/`、`workspace/session-store.ts`，以及上面的 harness。
   - `packages/evaluation/src`（`preparation.ts`、`session-submission.ts`）、`packages/levels/src`（`canvas-budget.ts`、`session-control.ts`）。
 
 ## 关键规则与上限

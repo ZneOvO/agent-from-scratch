@@ -1,8 +1,8 @@
 # 第五关：会话与运行控制
 
-状态：已实现（0.4.0）。本文描述现行行为，以代码为准；最后核对 2026-12-14。
+状态：已实现。本文描述现行行为，以代码为准；最后核对 2026-12-15。
 
-- 前置与起点：第四关两道正式题都通过后开放。复制第四关上次通过的方案（模型、工具、消息组装、工具循环、系统提示），不带第四关的对话（`apps/web/src/workspace/canvas-session.ts`）。
+- 前置与起点：第四关两道正式题都通过后开放。复制第四关上次通过的方案（模型、工具、消息组装、工具循环、系统提示），不带第四关的对话（`apps/web/src/workspace/session-start.ts`）。
 - 任务：A 会话学 Python 算术，B 会话学 Python 条件分支，各做一份练习卷和一份自测卷。
 - 课程位置见[课程总览](../curriculum.md)，上一关见[第四关](04-build-loop.md)，下一关见[第六关](06-context-and-compaction.md)。
 - 本文用页面上的说法。对应代码里的名字：方案 = Agent 内核（`SolutionSpec`）；一次运行 = Run；当前任务 / 补充 / 下一任务 = 输入种类 `initial` / `supplement` / `followUp`；自动帮我发送 = 教学预设输入（`teachingPreset`）；练习卷 / 自测卷 = 作品 `exercise` / `self-test`；固定题 = 公开核验题；评测作品 = 交付评测；运行上限 = limits。
@@ -29,10 +29,10 @@
 
 - **会话页跑的是学习者自己的方案。** 没接"保存会话"就不保存，没接"载入会话"模型就看不到历史。页面不代办。
 - **同一工作区同一时刻只有一次运行。** A 在运行时可以切去看 B，但 B 不能开始运行。切换只换查看的会话，输入和结果不会跑到另一个会话。
-- **运行中方案只读。** 启动、运行、停止中、保存中、重连中，都不能改接线、模型连接和运行上限。发补充、加下一任务、修改或撤回还没读取的输入，仍然可以。
-- **有运行时，第 1–4 关也只读**，页面给出"查看活动会话"；也不能给会话改名或删除。反过来，第 1–4 关有运行或评测在进行时，第五关不能开始运行。
+- **运行中方案只读。** 启动、运行、停止中、保存中，都不能改接线、模型连接和运行上限。发补充、加下一任务、修改或撤回还没读取的输入，仍然可以。
+- **有运行时，第 1–4 关也只读**，页面给出"去看那个会话"；也不能给会话改名或删除。反过来，第 1–4 关有运行或评测在进行时，第五关不能开始运行。
 - 删除会话会清掉它的对话、未处理的输入和作品，已有的通关记录保留。
-- "检查方案"由服务端编译当前方案并算出配置指纹，不调用模型。开始运行和评测前都会先做一次。
+- "检查方案"由页面里的本地后端编译当前方案并算出配置指纹，不调用模型。开始运行和评测前都会先做一次。
 - 在"查看每次发给模型的消息"里可以打开"这次运行用的方案"，只读查看，也可以改回那个方案。
 
 ## 五轮练习
@@ -50,7 +50,7 @@
 - 示例文字（`sessionRoundInput`）只填进输入框，可以改，要学习者自己发送。第 4、5 轮的示例文字里写着完整的作品格式要求。
 - 完整的参考接线（`sessionRoundReference`）只在打开"显示开发信息"后显示，不会自动应用。评测不检查接线的形状。
 
-怎样算完成（`SessionWorkspace.tsx` 里的 `observed`）：
+怎样算完成（`packages/levels/src/session-level.ts` 里的 `roundPractised`）：
 
 - 第 1 轮：A、B 主题各有一个会话，对话为空，并且有一条已收到的输入。
 - 第 2–5 轮：A、B 主题各有一次正常完成的运行，而且那次运行用的正好是这一轮的方案（按方案里有哪些会话组件判断）。第 4 轮另加：那次运行里有一条补充已生效。
@@ -58,7 +58,7 @@
 
 ## 会话语义
 
-实现主要在 `packages/runtime/src/session.ts` 和 `apps/web/src/local-backend/session-coordinator.ts`。
+实现主要在 `packages/runtime/src/session.ts` 和 `apps/web/src/local-backend/session-control.ts`。
 
 ### 会话、一次运行、模型上下文
 
@@ -81,20 +81,18 @@
 - 每条输入 1–2000 字（按 Unicode 码点）。
 - "自动帮我发送"要在开始前勾选。这次运行的第一条模型请求真正发出后，页面用同一条提交路径替学习者发出写好的补充（第 4 轮）或下一任务（第 5 轮），标为"自动发送"。运行已经结束就不发，文字留在输入框。它不伪造任何响应或状态。
 
-协议状态是 `pendingSubmit` → `pending` → `consumed`，另有 `paused`、`withdrawn`。页面文字：
+输入先存进浏览器，存成功才算发出。存不下就报错，列表里不留东西，文字还在输入框里。状态是 `pending` → `consumed`，另有 `paused`、`withdrawn`。页面文字：
 
 | 页面文字 | 含义 |
 | --- | --- |
-| 还没发出去 / 没发出去，文字还留着 | 只在本地，服务端没收到或拒绝了 |
-| 已发出，正在保存 | 服务端已登记（`pendingSubmit`），等浏览器存盘后确认 |
-| 不确定发没发出去 | 结果未知。点"查一下有没有发出去"，不会重复提交 |
 | 已收到，等着处理 | `pending` |
 | 已暂停，要你手动继续 | `paused` |
 | 已读取，还没发给模型 | `consumed`，还没出现在任何已发出的请求里 |
 | 已生效 | `consumed`，并记下了第一次带上它的那次模型调用 |
 | 已撤回 | `withdrawn` |
 
-- 还没读取的输入可以修改或撤回。修改后回到"正在保存"，要重新确认。已读取的不能改。
+- 还没读取的输入可以修改或撤回。已读取的不能改。
+- A 在运行时，可以给 B 准备当前任务，先存着不运行。
 - 一条输入只读取一次，并记下是哪次运行读的。"已生效"以请求真正发出为准，不以读取为准。
 - 运行结束时，如果没有自动接着的下一次运行，这个会话里所有还没读取的输入都变成"已暂停"。
 - 暂停的当前任务和下一任务可以点"查看并继续运行"：先弹窗展示要处理的文字，再用**现在的**方案和运行上限开一次新运行。暂停的补充不能用来开始运行。运行结束后再发补充会被拒绝，文字保留，不会自动改成下一任务。
@@ -111,7 +109,7 @@
 
 - 下一任务由"检查下一任务"领取。条件：最终回答已保存；读到的补充都已随后续回复保存；没有还在等待的补充。方案里没接这个组件，就不会自动续跑。
 - 领到后，这次运行照常结束。运行记录保存好之后，同一会话自动开一次新运行：沿用这一串运行开始时的方案，运行上限重新算，靠"载入会话"拿到前面保存的对话。
-- 自动续跑的前提：上一次运行的状态是"完成"（不看作品对不对）；没有点过停止；连接没断过、没重连过；次数没到上限。不满足就不续跑，剩下的输入暂停。
+- 自动续跑的前提：上一次运行的状态是"完成"（不看作品对不对）；没有点过停止；结果都存好了；次数没到上限。不满足就不续跑，剩下的输入暂停。
 - **排队上限**：每个会话最多同时有 3 条没读取的补充、3 个没开始的下一任务，已暂停的也算在内。满了就拒绝这次提交，文字保留。
 - **自动续跑上限**：点一次"开始运行"，后面最多自动接着做 3 个下一任务（一串最多 4 次运行）。中途再加任务不重置次数。到上限后其余的暂停，已完成的运行结果不受影响。
 
@@ -163,13 +161,13 @@
 | --- | --- | --- |
 | 每次运行最多调用模型 | 默认 6 次，可选 2–8 次 | `packages/contracts/src/session.ts`：`SESSION_CONTROL_BOUNDS` |
 | 每次运行最多调用工具；执行步数 | 4 次；256 步 | 同文件：`sessionControlLimits` |
-| 模型每次回复最多提工具请求 | 2 个 | `packages/contracts/src/tool-loop.ts`：`TOOL_LOOP_BOUNDS`，在 `packages/runtime/src/runtime.ts` 里生效 |
+| 模型每次回复最多提工具请求 | 2 个 | `packages/contracts/src/tool-loop.ts`：`toolRequestsPerResponse`。这一关没写，取默认的 2 |
 | 超时 | 单次模型调用 120 秒；单次网页读取 30 秒；一次运行 600 秒 | `sessionControlLimits` |
 | 单次回复上限 | 8192 tokens（旧草稿的旧策略是 4096，页面会提示升级） | `sessionControlLimits`、`packages/contracts/src/output-budget.ts` |
 | 单条系统提示、用户消息、输入 | 各 2000 字 | `sessionControlLimits` |
 | 一次请求的全部消息 | 290,816 字，超了直接失败，不裁剪 | `SESSION_CONTROL_CAPACITY` |
 | 网页 | 下载和解码各 2 MiB，最多跳转 5 次 | `sessionControlLimits` |
-| 没读取的补充、没开始的下一任务 | 各 3 条 | `SESSION_CONTROL_BOUNDS`；`coordinator.ts` 里另有写死的 `3` |
+| 没读取的补充、没开始的下一任务 | 各 3 条 | `SESSION_CONTROL_BOUNDS` |
 | 一次"开始运行"后自动续跑 | 最多 3 次 | 同上 |
 | 作品原文 | 24000 字 | `packages/levels/src/session-artifact.ts`：`SESSION_ARTIFACT_LIMITS` |
 
@@ -179,22 +177,20 @@
 
 ## 存档与恢复
 
-- **存在哪里**：浏览器的 IndexedDB 库 `agent-learning-workspace-v2` 的 13 张表里（`apps/web/src/workspace/session-db.ts`），以它为准。内容有会话信息、已保存的消息组、输入、读取记录、运行报告和运行记录。页面里的本地后端另有一份在内存里，刷新就没了，由页面把存档送回去恢复。
+- **存在哪里**：浏览器的 IndexedDB 库 `agent-learning-workspace-v2` 的 13 张表里（`apps/web/src/workspace/session-db.ts`），以它为准。内容有会话信息、已保存的消息组、输入、读取记录、运行报告和运行记录。页面打开时把它读进内存，之后每次改动都先写库。
 - **运行记录不签名**：四类记录（模型或工具调用、实际发出的请求、保存的消息组、运行报告）都装在信封里，对应当时的完整方案和运行上限。恢复时只做自洽检查：所属会话、来源、内容摘要、上下级记录对得上。对不上的消息组照常显示，但不能当评测的来源记录。
-- **先存盘，再确认**：
-  - 输入：本地后端登记 → 页面写入 IndexedDB → 页面确认 → 才算“已收到”。
-  - 读取输入、保存消息组：本地后端先让这次运行等着 → 页面存盘 → 页面确认 → 运行才继续。30 秒内没确认，这次运行失败。
+- **先存盘，再往下走**：
+  - 读取输入、保存消息组：存盘成功，运行才继续。
   - 存盘失败：结束这次运行，页面显示“结果没保存，已暂停”，不能开始新运行，也不能评测。“重试保存结果”只重写存储，不重新调用模型或工具。
 - **刷新就是结束**（[实施计划](../plans/browser-only/implementation-plan.md) 9.10 节）：
   - 有运行在进行时离开页面，浏览器会先提示。
   - 运行到一半刷新或关掉页面，这次运行中断，不会自动重来，也不会重新发请求。新页面打开时把它记为“中断”：运行记录留着；已经发出、没等到结果的调用保持“已发出”。
   - 已经保存的消息组、输入、运行记录都在。被这次运行读取过的输入保持“已读取”，不会重新投递；排队的“下一任务”和还没读取的补充变成“已暂停”，要学习者手动继续。
-  - 没有断线判定：心跳只刷新租约时间。后台标签页的计时器会被浏览器降频，拿心跳判断会误伤。
 - **两个标签页**（`apps/web/src/workspace/session-lease.ts`、`session-presence.ts`）：
-  - 本地有一行工作区租约，记着持有者和一个只增不减的序号。每个页面存活期间占着一把 Web Lock，别的页面靠它判断“那个页面还开着吗”。
+  - 库里有一行占用标记，记着是哪个页面在运行，和一个只增不减的序号。每个页面存活期间占着一把 Web Lock，别的页面靠它判断“那个页面还开着吗”。
   - 一个标签页在运行时，另一个显示“另一个标签页正在运行”，不能新建会话、开始运行、发输入、停止、评测。
   - 对方运行结束，这个页面自动把结果读回来；对方被关掉，这个页面接手收尾，把那次运行记为“中断”。
-  - 没有 Web Locks 的浏览器按“只有这一个页面”处理。两个标签页都空闲时各自改会话，另一边要点“刷新会话状态”才看得到。
+  - 没有 Web Locks 的浏览器按“只有这一个页面”处理。两个标签页都空闲时，一边改了会话，另一边自动看到。
 
 ## 设计理由
 
@@ -208,25 +204,29 @@
 - **评测不再调用模型，一次通过。** 这是机制教学关，查的是真实做出来的作品，不抽测稳定性。
 - **固定题用规则核验，自由题不声称验证。** 结构完整证明不了答案正确，所以每份放两道答案确定的题。
 - **提供"自动帮我发送"。** 模型回得太快时手动来不及，学习者仍能看到真实的排队和生效过程。
-- **页面文字和关卡自带的教学文字分开。** 后者算进配置指纹，改一个字就会让已做好的作品变成"旧方案"。所以学习者看到的文字放在前端 `round-copy.ts`，关卡包里的那份不动。用语见[学习者用语标准](../plans/learner-experience/standards.md)，界面见[视觉与交互规范](../plans/ui-refresh-b/visual-spec.md)。
+- **页面文字和关卡自带的教学文字分开。** 后者算进配置指纹，改一个字就会让已做好的作品变成"旧方案"。所以学习者看到的文字放在前端 `levels/session/level-05/copy.ts`，关卡包里的那份不动。用语见[学习者用语标准](../plans/learner-experience/standards.md)，界面见[视觉与交互规范](../plans/ui-refresh-b/visual-spec.md)。
 
-## 以后要改的
+## 建在会话关卡框架上
 
-阶段 6 把这一关专用的代码抽成通用的“会话关卡框架”：每关只声明轮次、每轮开放的组件和待接线位置、会话与任务、交付检查、学习者看到的文案、继承哪一关的方案。同时把本地后端的会话服务和前端的 `SessionController` 合并成一个，去掉“先存盘再确认”的握手、重连接口和存档上传。完成标志是这一关在新框架上行为不变，端到端测试通过。
+这一关是会话关卡框架上的第一关。框架负责控制运行、存档、刷新恢复、两个标签页、交付入口和页面骨架。这一关自己只有四样：关卡定义、服务端包、交付规则、页面文字和作品显示。怎么加一关见 [levels 的 README](../../packages/levels/README.md) “加一关会话关卡”。
+
+有两样东西改了会让学习者做好的作品变成“旧方案”，不能动：关卡包里的教学文字，和组件定义。`tests/architecture/solution-identity.test.ts` 守着。
 
 ## 代码位置
 
 | 内容 | 位置 |
 | --- | --- |
-| 关卡定义、五轮的方案推进、参考接线、示例文字；作品格式、固定题 | `packages/levels/src/session-control.ts`、`session-artifact.ts` |
-| 关卡包（编译规则、按组件判断轮次） | `packages/levels/server/session-control.ts` |
-| 协议、上限常量、存档结构、接口路径 | `packages/contracts/src/session.ts` |
+| 关卡定义 `sessionControlDefinition`、五轮的方案推进、参考接线、示例文字；作品格式、固定题 | `packages/levels/src/session-control.ts`、`session-artifact.ts` |
+| 框架：关卡定义的写法、做到第几轮、一轮算不算做过；登记表 | `packages/levels/src/session-level.ts`、`session-levels.ts` |
+| 关卡包（编译规则、输入检查） | `packages/levels/server/session-level.ts`（框架）、`session-control.ts`（这一关） |
+| 上限常量、会话和存档的结构、交付的结构 | `packages/contracts/src/session.ts` |
 | 会话组件；运行时里的会话逻辑（组的构成、补充的拼接） | `packages/capabilities/src/session.ts`、`packages/runtime/src/session.ts` |
 | 配置指纹、存档压缩 | `packages/authoring/src/session.ts`、`session-archive.ts` |
-| 交付检查 | `packages/evaluation/src/session-submission.ts` |
-| 本地后端：调度、运行记录信封、交付入口、路由 | `apps/web/src/local-backend/` 下的 `session-coordinator.ts`、`session-evidence.ts`、`session-submissions.ts`、`session-routes.ts`、`session-service.ts` |
-| 前端：会话控制、本地存储、租约、恢复、输入状态 | `apps/web/src/workspace/session-*.ts` |
-| 前端：页面、任务卡、输入列表、作品、页面文字；接线编辑器 | `apps/web/src/levels/session/`、`apps/web/src/editor/session/` |
+| 交付检查 | `packages/evaluation/src/delivery-check.ts`（公共检查）、`session-submission.ts`（这一关的规则） |
+| 会话控制、可信编译、运行记录信封、交付入口 | `apps/web/src/local-backend/` 下的 `session-control.ts`、`session-service.ts`、`session-evidence.ts`、`session-submissions.ts` |
+| 前端：本地存储、占用标记、输入状态、第一份草稿 | `apps/web/src/workspace/session-*.ts` |
+| 前端：页面骨架、任务卡、输入列表；接线编辑器 | `apps/web/src/levels/session/`、`apps/web/src/editor/session/` |
+| 前端：这一关的文字和作品显示 | `apps/web/src/levels/session/level-05/` |
 | 教学页 | `apps/web/src/tutorials/catalog/tutorials.json` 里的 `session-control` |
-| 单元和联调测试 | `apps/web/tests/local-backend-session*.test.ts`、`session-http-join.test.ts`、`session-presence.test.ts`，`tests/integration/level05*` |
+| 单元和联调测试 | `apps/web/tests/session-*.test.ts(x)`、`local-backend-session*.test.ts`，`tests/integration/level05*`、`session-level-framework.test.ts` |
 | 端到端测试（`pnpm test:e2e`） | `tests/e2e/session.spec.ts`；演示在 `tests/e2e/demo.spec.ts` |

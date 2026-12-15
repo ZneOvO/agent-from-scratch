@@ -45,6 +45,10 @@ describe('actual compiler/runtime/adapters evaluation', () => {
     expect(new Set(h.fixture.prepared.map(item => item.environment.environmentId)).size).toBe(6);
     expect(h.fixture.prepared[4]!.scenario).toEqual(h.fixture.prepared[5]!.scenario);
   });
+  it.each([[['pass', 'wrong', 'pass'], 'passed'], [['wrong', 'pass', 'wrong'], 'not_passed']] as const)('three trials need two successes: %j is %s, and every trial still runs', async (texts, conclusion) => {
+    const h = harness((_request, index) => response(texts[index])), started = h.service.startEvaluation(h.prepare('two-of-three', profile(3))); if (!started.ok) throw Error(JSON.stringify(started.diagnostics));
+    const report = await h.service.waitEvaluation(started.value.evaluationId); expect(report).toMatchObject({ status: 'completed', conclusion }); expect(report!.slots).toHaveLength(3); expect(h.dispatch).toHaveBeenCalledTimes(3);
+  });
   it('does all five cases even after the first two fail; cannot replace accepted failure', async () => {
     const h = harness((_request, index) => response(index < 2 ? 'wrong' : 'pass'));
     const report = await run(h, 5); expect(report).toMatchObject({ status: 'completed', conclusion: 'not_passed' });

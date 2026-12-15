@@ -1,7 +1,7 @@
 // 进入演示：装上回放用的本地后端，把演示工作区准备好，再打开和学习时一样的页面。
 // 和正常学习只有三处不同：模型的回复来自回放脚本；数据另存一份；成绩记成 test，不解锁关卡。
 import { useEffect, useState } from 'react';
-import { createSessionSubmissionService } from '../../../../packages/evaluation/src/session-submission';
+import { createSessionDeliveryService } from '../../../../packages/evaluation/src/session-delivery';
 import { createReplayIntegrations, REPLAY_INSTANT, REPLAY_PACE } from '../../../../packages/integrations/src/replay';
 import type { ReplayPace } from '../../../../packages/integrations/src/replay';
 import type { WebpageLibrary } from '../../../../packages/integrations/src/webpage-library';
@@ -48,13 +48,13 @@ export function createDemoRuntime(options: DemoOptions): DemoRuntime {
       ...(options.library ? { library: options.library } : { webpageLibraryUrl: new URL('webpage-library/', document.baseURI).href }),
     }),
     // 第五关的交付检查照常做，只是它认的来源换成 test，和这个工作区一致。
-    sessions: { submissionService: createSessionSubmissionService({ requiredOrigin: 'test' }) },
+    sessions: { submissionService: createSessionDeliveryService({ requiredOrigin: 'test' }) },
     bridge: { databaseName: names.connections },
     ...(options.store ? { store: options.store } : {}),
   });
   const canvasStore = new CanvasWorkspaceStore(names.drafts);
   const tutorialStore = new TutorialProgressStore(new IndexedDBTutorialBackend(names.tutorials));
-  const services: WorkspaceServices = { ...createBrowserWorkspace({ databaseName: names.workspace }), bridge: installed.bridge, canvasStore, tutorialStore, demo: demoEntry(true, options.path) };
+  const services: WorkspaceServices = { ...createBrowserWorkspace({ databaseName: names.workspace }), bridge: installed.bridge, sessions: installed.backend.sessions, canvasStore, tutorialStore, demo: demoEntry(true, options.path) };
   holder.current = services;
   return {
     services, installed,

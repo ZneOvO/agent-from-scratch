@@ -12,7 +12,7 @@
 │    └─ 请求 /api/v1/...  ── fetch 垫片 ──┐
 ├─ 本地后端（apps/web/src/local-backend）◄─┘
 │    ├─ 画布服务：第 1–4 关的编译、运行、评测、解锁
-│    ├─ 会话服务：第五关的调度、存档恢复、交付检查
+│    ├─ 会话服务：会话关卡的控制、存档、交付检查（页面直接调用，不走接口）
 │    ├─ 凭据保管：key 只在这个模块的内存里
 │    └─ 引擎（packages/*）
 │         ├─ 模型请求 ── fetch ──► 模型服务商（只限默认名单和学习者信任的地址）
@@ -32,6 +32,23 @@
 6. 点“评测”：`packages/evaluation` 只读已保存的记录来判分，不再调用模型。一关的正式题用同一个方案全部通过，才算通关，下一关解锁。
 
 第五关另有一套：方案在“接线”页里改，任务在“会话”页里发。一次会话可以有多次运行，运行中可以补充、排队、停止。见[第五关说明](levels/05-session-and-control.md)。
+
+## 会话关卡框架（第五关起）
+
+第 6–11 关都建在这一套上。一关只写四样，其余由框架来做：
+
+| 一关要写的 | 位置 |
+| --- | --- |
+| 关卡定义：轮次、每轮开放的组件和待接线位置、会话主题、交付选哪几次运行、继承哪一关、上限 | `packages/levels/src/session-level.ts` 里的 `SessionLevelDefinition` |
+| 服务端包：由定义生成 | `packages/levels/server/session-level.ts` |
+| 交付规则 | `packages/evaluation/src/delivery-check.ts` 里的 `DeliveryRule` |
+| 页面：学习者看到的文字，作品怎么读怎么显示 | `apps/web/src/levels/session/page.ts` 里的 `SessionLevelPage` |
+
+- **控制只有一份。** `apps/web/src/local-backend/session-control.ts` 的 `SessionControl` 管会话、输入、运行、存盘和刷新恢复。页面直接调用它，中间没有接口和确认协议。
+- **先存盘，再往下走。** 每次改动先写 IndexedDB，写成功才算数。运行里存不下，就停止这次运行，留着等学习者重试。
+- **同一时间只有一次运行**，几个会话关卡、几个标签页都算在一起，靠库里的一行占用标记和 Web Locks。
+
+怎么加一关，见 [levels 的 README](../packages/levels/README.md)。
 
 ## 启动
 
@@ -54,7 +71,7 @@
 | [runtime](../packages/runtime/README.md) | 执行程序：调度、上限、停止、事件 | contracts、capabilities |
 | [integrations](../packages/integrations/README.md) | 模型服务和网页读取；调用记录；脱敏 | contracts |
 | [environments](../packages/environments/README.md) | 任务环境与单次运行的证据 | contracts |
-| [evaluation](../packages/evaluation/README.md) | 判分和第五关交付检查 | 以上多数，加 levels |
+| [evaluation](../packages/evaluation/README.md) | 判分和会话关卡的交付检查 | 以上多数，加 levels |
 | [levels](../packages/levels/README.md) | 课程、题目、各关的规则 | authoring、capabilities；`server/` 另依赖 environments、evaluation |
 
 `apps/web` 依赖全部。`pnpm lint` 里的边界检查保证：要进浏览器的代码不能导入 Node 模块，`contracts` 只依赖 `zod`，“正式来源”的登记处只有正式宿主能用。

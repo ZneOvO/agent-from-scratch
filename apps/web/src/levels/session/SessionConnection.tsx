@@ -10,7 +10,7 @@ import type { ConnectionSelection, ConnectionSelections } from '../../credential
 import type { PageBridge } from '../../workspace/page-bridge';
 import type { WorkspaceServices } from '../../WorkspaceApp';
 import { sessionBudgetPolicy } from './presentation';
-import type { StartConfiguration } from '../../workspace/session-controller';
+import type { StartConfiguration } from '../../workspace/session-db';
 import { canvasConnectionApi } from '../../credentials/connection-controller';
 import type { CanvasConnectionController } from '../../credentials/connection-controller';
 import '../../workspace/component-details/component-details.css';

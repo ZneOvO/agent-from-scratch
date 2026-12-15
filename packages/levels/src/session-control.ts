@@ -4,6 +4,8 @@ import { expandFlow } from '../../authoring/src';
 import { createCapabilityRegistry } from '../../capabilities/src';
 import { buildLoopRules, buildLoopSkeleton, BUILD_LOOP_URLS } from './build-loop';
 import { SESSION_PUBLIC_QUESTIONS } from './session-artifact';
+import { defineSessionLevel } from './session-level';
+import type { SessionRoundScope } from './session-level';
 import type { SessionTopic } from './session-artifact';
 export type SessionRound = 1 | 2 | 3 | 4 | 5;
 export const SESSION_CONTROL_ADJUSTABLE_MODEL_CALLS = Object.freeze({ field: 'maxModelCalls' as const, minimum: 2 as const, maximum: 8 as const, default: 6 as const });
@@ -109,7 +111,7 @@ export function advanceSessionSolution(previous: SolutionSpec, round: SessionRou
   if (round === 4) { const setter = flow.nodes.find(node => node.inputs.value?.kind === 'output' && node.inputs.value.nodeId === 'session-take-tool'); if (setter) delete setter.inputs.value; }
   return next;
 }
-export function sessionRoundScope(solution: SolutionSpec, round: SessionRound) {
+export function sessionRoundScope(solution: SolutionSpec, round: SessionRound): SessionRoundScope {
   const registry = createCapabilityRegistry();
   const ids = round === 2 ? ['session-save-tool', 'session-save-answer'] : round === 3 ? ['session-load'] : round === 4 ? ['session-take-tool', 'session-take-answer', 'session-write-supplements'] : round === 5 ? ['session-next'] : [];
   const ports = solution.agents[0]!.flow.nodes.flatMap(node => {
@@ -159,7 +161,7 @@ export function sessionRoundLesson(round: SessionRound) {
   ];
   return stages[round - 1]!;
 }
-export function sessionFixedInput(topic: SessionTopic = 'arithmetic', currentInput = '准备资料任务', maxModelCalls = 6): FixedInput { sessionControlLimits(maxModelCalls); return { inputVersion: '1.0.0', task: { currentInput, topic, maxModelCalls }, messages: [{ role: 'user', content: currentInput }], conversationRevisionId: null, conversationGeneration: null }; }
+export function sessionFixedInput(topic: string = 'arithmetic', currentInput = '准备资料任务', maxModelCalls = 6): FixedInput { sessionControlLimits(maxModelCalls); return { inputVersion: '1.0.0', task: { currentInput, topic, maxModelCalls }, messages: [{ role: 'user', content: currentInput }], conversationRevisionId: null, conversationGeneration: null }; }
 export const sessionControlLevel = LevelManifestSchema.parse({ id: 'session-control', version: '1.0.0', contractVersion: '1.0.0', title: '会话与运行控制', prerequisites: ['build-loop'], teaching: { objective: '显式组织会话保存、载入、当前补充与正常结束后的接续', instructions: ref('session-control-guide'), hints: [1, 2, 3, 4].map(index => ref(`session-control-hint-${index}`)), firstVisitPrompt: '你熟悉多个会话、保存后继续、补充当前任务和排队下一任务的区别吗？可逐轮学习或回查全部教材。' }, starter: { template: loopReference(), imports: [{ fromLevelId: 'build-loop', select: 'modelBindings', capabilityRefs: [] }, { fromLevelId: 'build-loop', select: 'messageStructure', capabilityRefs: [] }, { fromLevelId: 'build-loop', select: 'capabilities', capabilityRefs: [{ id: 'tool.loop', version: '1.1.0' }] }] }, authoring: { view: { kind: 'session', version: '1.0.0' }, rules: sessionControlRules(5, 8) }, challenge: { goal: '真实 A/B 会话各交付一份四题自测卷，保留本会话实际前序练习与资料证据', restrictions: ['正式判定仅第五轮双作品组合1/1，不为交付再生成', '每份2道公开题核验实际选项值，另2道自由题只验证结构；解析不作完整语义验证', '同配置可只修失败会话；修改配置须第五轮A/B前序与最终双侧重验，旧历史/成绩保留', '模型2–8/default6；工具每响应2、每Run4；模型120s/工具30s/Run600s；输出8192tokens；HTML2MiB', `完整wire messages ${sessionControlLimits().maxContextCodePoints} code points：来自网页实测候选，不裁剪；字符容量与模型窗口是不同限制，当前接入模型须支持完整历史，未知窗口尚未验证`], limits: sessionControlLimits(8) }, scenario: ref('session-controlled-input'), evaluator: ref('session-two-works'), evaluation: { trials: 1, requiredSuccesses: 1 }, rewards: [ref('session.control')], allowedPurposes: ['session'] });
 const formatGuide = `完整纯 JSON 对象，顶层只允许 formatVersion/kind/topic/knowledgePoints/questions/answers：formatVersion="1.0.0"；kind="exercise"/"self-test"；topic="arithmetic"/"conditionals"。exercise/self-test 只是 kind 的字符串取值，不是字段名，不要增加 exercise 或 self-test 字段。questions/answers 都直接放在顶层，不能嵌套在其他对象内。questions 是恰4个对象的数组，每题含 id/prompt/options；id 是匹配 /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/ 的字符串，最长64；prompt 是非空字符串，最长400。${optionsArrayFormat}answers 是恰4个对象的数组，每项含 questionId/optionKey/explanation/commonMistake/sourceUrls，题号唯一、外键一一对应；questionId 引用该题 id，optionKey 选择可见 key，explanation/commonMistake 是非空字符串，最长400/200。sourceUrls 属于每个答案，是1–2项URL字符串数组，每项最长300，来源只能本主题公开教程，可带fragment。kind="exercise" 时 knowledgePoints 必填，必须是恰6项非空字符串的数组，每项最长200，不能用对象；kind="self-test" 时 knowledgePoints 可省略，若提供仍须满足同样规则。题干/选项/解析/提醒/知识点按Unicode code points，原始JSON≤24000。禁止额外字段、隐藏value、Markdown围栏及平台身份字段。公开题与完整if代码原样保留，仅规范换行；自由题/解析语义未完整验证。`;
 export const sessionControlTeaching: TeachingContent[] = [{ ...ref('session-control-guide'), title: '从内核到真实 Session', images: [], markdown: `五轮依次学习独立会话、完整保存、加载历史、运行中补充与后继新 Run。复用实际第四关内核和自己的系统提示，不导入旧对话。先连接本轮能力，再回会话操作；模板只填入文本，不接线、不提交。\nA 学习算术，B 学习条件分支；两边资料和公开题不能混用。第四轮交付练习，第五轮从本会话实际练习生成最终自测卷。\n停止不会撤销已发生外部动作；刷新接回原 Run 但暂停后续任务。每会话补充3条/后续3项，每条2000字符；每次手动启动最多接续3项。默认6次模型，可选2–8；保存失败只重试写入。\n完整格式要求见运行前参考：\n${formatGuide}` }, ...SESSION_ROUNDS.map(stage => {
@@ -173,4 +175,28 @@ export const sessionControlHints: TeachingContent[] = [
   '下方展开当前继承方案的只读接线参考。逐项对照后在编辑器亲手连接，不会自动应用。高级实现使用 sessionRoundReference(实际继承方案, 当前轮) 生成参考；它保留既有配置与用户系统提示。'
 ].map((markdown, index) => ({ ...ref(`session-control-hint-${index + 1}`), title: ['定位', '概念', '局部示例', '完整参考'][index]!, images: [], markdown }));
 export function sessionControlRewardTemplate(source: SolutionSpec): SolutionSpec { return { ...structuredClone(source), agents: [{ id: source.entryAgentId, role: 'main', flow: { entryNodeId: 'session-control', nodes: [n('session-control', 'session.control', {}, NonSensitiveObjectSchema.parse({ flow: source.agents[0]!.flow, resultNodeId: source.agents[0]!.flow.nodes.find(node => node.kind === 'finish')!.id }))], edges: [] } }] }; }
-export function importSessionToContext(completion: CompletionSnapshot) { if (completion.levelId !== 'session-control' || !completion.evaluationSnapshot.sessionSubmission) throw new Error('需要实际第五关双作品通关快照。'); return { solution: structuredClone(completion.evaluationSnapshot.solution), createEmptySessions: true as const }; }
+const roundOf = (round: number): SessionRound => { if (![1, 2, 3, 4, 5].includes(round)) throw new RangeError(`第五关没有第 ${round} 轮`); return round as SessionRound; };
+const topicOf = (topic: string): SessionTopic => { if (topic !== 'arithmetic' && topic !== 'conditionals') throw new RangeError(`第五关没有主题 ${topic}`); return topic; };
+/** 第五关在会话关卡框架里的定义。 */
+export const sessionControlDefinition = defineSessionLevel({
+  level: sessionControlLevel,
+  inherits: { levelId: 'build-loop', start: importBuildLoopExecution },
+  topics: [{ id: 'arithmetic', letter: 'A', title: '算术' }, { id: 'conditionals', letter: 'B', title: '条件分支' }],
+  rounds: [
+    { round: 1, opens: [], inputs: ['initial'], runs: false },
+    { round: 2, opens: ['session.save'], inputs: ['initial'], runs: true },
+    { round: 3, opens: ['session.load'], inputs: ['initial'], runs: true },
+    { round: 4, opens: ['session.takeSupplements'], inputs: ['initial', 'supplement'], runs: true, needs: 'supplement' },
+    { round: 5, opens: ['session.nextTask', 'session.control'], inputs: ['initial', 'supplement', 'followUp'], runs: true },
+  ],
+  delivery: { runs: [{ role: 'exercise', title: '练习卷' }, { role: 'self-test', title: '自测卷' }] },
+  modelCalls: SESSION_CONTROL_ADJUSTABLE_MODEL_CALLS,
+  limits: sessionControlLimits,
+  rules: (round, maxModelCalls, solution, budgetPolicy) => sessionControlRules(roundOf(round), maxModelCalls, solution, budgetPolicy),
+  reference: (solution, round) => sessionRoundReference(solution, roundOf(round)),
+  advance: (solution, round) => advanceSessionSolution(solution, roundOf(round)),
+  scope: (solution, round) => sessionRoundScope(solution, roundOf(round)),
+  inputs: (round, topic) => sessionRoundInput(roundOf(round), topicOf(topic)),
+  fixedInput: sessionFixedInput,
+  reward: sessionControlRewardTemplate,
+});

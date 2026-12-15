@@ -1,4 +1,4 @@
-import { InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, SessionConnectionSchema, SessionHistorySchema, SessionMessageGroupSchema, projectToolResult, sha256Hex } from '@agent-learning/contracts';
+import { InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, SessionHistorySchema, SessionMessageGroupSchema, projectToolResult, sha256Hex } from '@agent-learning/contracts';
 import type { ControlledSessionHandle, InputConsumption, Message, ModelRequest, ModelResponse, SessionExecutionIdentity, SessionInput, SessionPort, ToolResult } from '@agent-learning/contracts';
 import { stableJson } from '../../capabilities/src/schema';
 import { fault } from './fault';
@@ -111,9 +111,7 @@ export class RunSession {
         try {
           const acknowledgement = SaveAcknowledgementSchema.parse(await this.port.save(structuredClone(checkpoint), signal));
           this.scope(acknowledgement);
-          const connection = SessionConnectionSchema.parse(this.port.connection(this.identity.runId));
-          this.scope(connection);
-          if (acknowledgement.connectionGeneration !== connection.connectionGeneration || acknowledgement.checkpointId !== checkpoint.checkpointId || acknowledgement.digest !== checkpoint.digest || acknowledgement.revision !== checkpoint.nextRevision) throw fault('SESSION_SAVE_ACK', 'Save acknowledgement does not match checkpoint/current connection.', 'protocol');
+          if (acknowledgement.checkpointId !== checkpoint.checkpointId || acknowledgement.digest !== checkpoint.digest || acknowledgement.revision !== checkpoint.nextRevision) throw fault('SESSION_SAVE_ACK', 'Save acknowledgement does not match the checkpoint.', 'protocol');
           this.revision = acknowledgement.revision;
           checkpoint.group.inputIds.forEach(id => this.savedInputs.add(id));
           this.loadedGroups.push({ id: checkpoint.group.messageGroupId, messages: structuredClone(checkpoint.group.messages), trusted: true });

@@ -55,6 +55,7 @@ test('记住连接：刷新后自动连上；删掉保存的连接就没有了',
 test('第 1–4 关依次解锁，第五关接过第四关的方案', async ({ page, model }) => {
   await openCourse(page); await passCanvasLevels(page);
   await expect(page.locator('#course-navigation .course-level[data-state=passed]')).toHaveCount(4);
+  await expect(page.locator('#course-navigation .course-level[data-state=upcoming]')).toHaveText([/第 6 关 · 上下文管理与压缩未开放/, /第 7 关/, /第 8 关/, /第 9 关/, /第 10 关/, /第 11 关 · 综合挑战未开放/]);
   expect(model.requests.length).toBeGreaterThan(18);
   await openLevel(page, '会话与运行控制', 'session-control');
   await expect(page.getByRole('region', { name: '第五关工作区' })).toBeVisible();

@@ -1,23 +1,9 @@
-import type { SessionRound } from '../../../../../packages/levels/src';
+import type { SessionRound } from '../../../../../../packages/levels/src';
+import type { RoundCopy } from '../page';
 
 /** What the learner reads on the level-five page. The server's frozen teaching resources
  * (packages/levels/src/session-control.ts) stay byte-identical: they are part of every level-five
  * configuration fingerprint, and changing them would turn finished A/B work into "old configuration". */
-export interface RoundCopy {
-  title: string;
-  /** One sentence: what this round is for. */
-  goal: string;
-  /** Why, in a few short sentences. Shown on the 课程 tab. */
-  concept: string[];
-  /** What to do, in order. Shown on the task card. */
-  steps: string[];
-  /** What to look for afterwards. */
-  observe: string;
-  /** The wires to add, shown on the 接线 tab. */
-  wiring: string[];
-  /** The first hint when stuck. */
-  help: string;
-}
 export const ROUND_COPY: Record<SessionRound, RoundCopy> = {
   1: {
     title: '新建两个会话',
@@ -138,5 +124,4 @@ export const FORMAT_SUMMARY = [
   '自测卷：沿用练习卷的题目和选项，题目和答案分开放。',
   '模型要按固定的 JSON 格式输出。示例文字里写好了完整的格式要求，直接用就行。格式不对时，评测会指出哪里不对。',
 ];
-export const TOPIC_TITLE = { arithmetic: 'A · 算术', conditionals: 'B · 条件分支' } as const;
 export const REFERENCE_LABELS: Record<string, string> = { 'loop-messages': '循环里存的消息', 'loop-response': '循环里存的模型响应' };

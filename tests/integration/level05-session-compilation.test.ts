@@ -1,101 +1,70 @@
-import { randomUUID } from 'node:crypto';
 import { afterEach, expect, it } from 'vitest';
-import { API_PREFIX, API_ROUTES, SessionArchiveSchema, SessionCompilationResponseSchema, SESSION_CURRENT_BUDGET, DraftSchema } from '@agent-learning/contracts';
-import type { SessionCompilationRequest } from '@agent-learning/contracts';
+import { DraftSchema, SESSION_CURRENT_BUDGET, SolutionSpecSchema } from '@agent-learning/contracts';
 import { evidenceConfiguration } from '../../packages/authoring/src';
+import { advanceSessionSolution, importBuildLoopToSession, sessionControlLevel, sessionRoundReference } from '../../packages/levels/src';
 import { planBudgetMigration } from '../../apps/web/src/workspace/output-budget-migration';
-import { sessionApplicationFixture } from '../fixtures/level05/application';
+import { IndexedWorkspace } from '../../apps/web/src/workspace/store';
+import { buildLoopCompletion } from '../fixtures/level04/completion';
+import { sessionPage, sessionWire } from '../fixtures/level05/page';
 
-const fixtures: Awaited<ReturnType<typeof sessionApplicationFixture>>[] = [];
-afterEach(async () => { for (const fixture of fixtures.splice(0)) await fixture.cleanup(); });
-async function fixture() { const result = await sessionApplicationFixture(); fixtures.push(result); return result; }
-const endpoint = `${API_PREFIX}${API_ROUTES.compileSession}`;
-function request(f: Awaited<ReturnType<typeof fixture>>, maxModelCalls = 6): SessionCompilationRequest {
-  const start = f.startBody('not-consumed');
-  return { schemaVersion: '1.0.0', workspaceId: start.workspaceId, levelId: start.levelId, levelVersion: start.levelVersion, solution: start.solution, bindingRefs: start.bindingRefs, maxModelCalls, topic: 'arithmetic', currentInput: '准备算术资料' };
-}
+const closes: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const close of closes.splice(0).reverse()) await close(); });
+async function open() { const wire = sessionWire(), page = await sessionPage({ wire }); closes.push(page.close); return { page, wire }; }
+const call = (solution: ReturnType<typeof sessionRoundReference>) => solution.agents[0]!.flow.nodes.find(node => node.kind === 'llm.call')!;
 
-it.each([8192, 512])('propagates migrated policy and actual chosen %i wire value without widening any other limit', async tokens => {
-  const f = await fixture(), body = { ...request(f), budgetPolicy: SESSION_CURRENT_BUDGET };
-  const draft = DraftSchema.parse({ storageVersion: '1.0.0', draftId: 'wire-draft', levelId: body.levelId, levelVersion: body.levelVersion, solution: body.solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: '2026-11-03T00:00:00Z', editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionBudget: 6, sessionRound: 5 } } });
-  const migrated = planBudgetMigration(draft, 'workspace/session-control/wire-draft', 'session-control')!;
-  body.solution = migrated.solution;
-  expect(body.solution.agents[0]!.flow.nodes.filter(n => n.kind === 'llm.call').every(n => n.config.maxOutputTokens === 8192)).toBe(true);
-  body.solution.agents[0]!.flow.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens = tokens;
-  const response = await f.send(endpoint, body); expect(response.statusCode, response.body).toBe(200);
-  const preflight = SessionCompilationResponseSchema.parse(response.json()); expect(preflight.result.ok).toBe(true);
-  expect(preflight.configuration!.limits).toEqual({ ...f.configuration.limits, maxOutputTokens: 8192 });
-  await f.create(); const input = await f.add();
-  const payload = { ...f.startBody(input.inputId), solution: body.solution, budgetPolicy: body.budgetPolicy, configurationFingerprint: preflight.configurationFingerprint };
-  const wrong = await f.send('/api/v1/agent-sessions/a/runs', { ...payload, budgetPolicy: undefined }); expect(wrong.statusCode).toBe(400); expect(f.requests).toHaveLength(0);
-  const started = await f.send('/api/v1/agent-sessions/a/runs', { ...payload, commandId: randomUUID(), runChainId: randomUUID(), runLeaseFence: 2 }); expect(started.statusCode, started.body).toBe(200);
-  await f.finish(started.json().state.connection);
-  await f.until(() => f.send('/api/v1/workspaces/00000000-0000-4000-8000-000000000001/session-run'), r => r.json().active === null);
-  expect(f.requestBodies).toHaveLength(1); expect(f.requestBodies[0]!.max_tokens).toBe(tokens);
-  const invalid = structuredClone(body); invalid.solution.agents[0]!.flow.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens = 8193;
-  expect((await f.send(endpoint, invalid)).json().result.ok).toBe(false); expect(f.requestBodies).toHaveLength(1);
+it('第五关的方案从第四关通过的那一份开始，只带一次；没做完的方案留着，会话是空的', async () => {
+  const workspace = new IndexedWorkspace(crypto.randomUUID()); closes.push(() => workspace.close());
+  const completion = buildLoopCompletion(), initial = await workspace.openDraft(sessionControlLevel, [completion]);
+  expect(initial.baseSnapshotId).toBe(completion.snapshotId); expect(initial.solution).toEqual(importBuildLoopToSession(completion)); expect(initial.solution.bindings).toEqual(completion.evaluationSnapshot.bindings);
+  expect(await (await workspace.db).getAll('agentSessions')).toEqual([]);
+  initial.solution = advanceSessionSolution(importBuildLoopToSession(completion), 2); await workspace.saveDraft(initial, initial.revision);
+  expect((await workspace.openDraft(sessionControlLevel, [completion])).solution).toEqual(initial.solution);
+  expect(initial.solution.agents[0]!.flow.nodes.find(node => node.id === 'session-save-tool')!.inputs).toEqual({});
 });
 
-it.each([2, 6, 8])('preflights trusted production profile budget %s without side effects and starts the identical configuration', async budget => {
-  const f = await fixture(), body = request(f, budget);
-  const response = await f.send(endpoint, body); expect(response.statusCode, response.body).toBe(200);
-  const result = SessionCompilationResponseSchema.parse(response.json());
-  expect(result.result.ok).toBe(true); expect(result.configuration?.limits.maxModelCalls).toBe(budget);
+it.each([8192, 512])('回复上限换成现行的预算以后，实际发出去的是选定的 %i，别的上限不变', async tokens => {
+  const { page, wire } = await open();
+  const draft = DraftSchema.parse({ storageVersion: '1.0.0', draftId: 'wire-draft', levelId: 'session-control', levelVersion: '1.0.0', solution: page.solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: '2026-11-03T00:00:00Z', editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionBudget: 6, sessionRound: 5 } } });
+  const solution = SolutionSpecSchema.parse(planBudgetMigration(draft, 'workspace/session-control/wire-draft', 'session-control')!.solution);
+  expect(solution.agents[0]!.flow.nodes.filter(node => node.kind === 'llm.call').every(node => node.config.maxOutputTokens === 8192)).toBe(true);
+  call(solution).config.maxOutputTokens = tokens;
+  const policy = { budgetPolicy: SESSION_CURRENT_BUDGET }, before = await page.control.compile(page.request()), after = await page.control.compile(page.request(solution, policy));
+  expect(after.configuration!.limits).toEqual({ ...before.configuration!.limits, maxOutputTokens: 8192 });
+  await page.control.create('A', 'arithmetic'); await page.runTask(await page.configure(solution, policy), '任务');
+  expect(wire.bodies.map(body => body.max_tokens)).toEqual([tokens]);
+  const invalid = structuredClone(solution); call(invalid).config.maxOutputTokens = 8193; expect((await page.control.compile(page.request(invalid, policy))).result.ok).toBe(false);
+});
+
+it.each([2, 6, 8])('预检不产生运行，也不发请求；启动用的就是预检算出来的那份配置（每次最多 %i 次模型）', async maxModelCalls => {
+  const { page, wire } = await open(), a = await page.control.create('A', 'arithmetic'), b = await page.control.create('B', 'conditionals');
+  const other = await page.control.compile(page.request(page.solution, { maxModelCalls, currentInput: '另一个会话完全不同的任务' })); await page.control.select(a.agentSessionId);
+  const result = await page.control.compile(page.request(page.solution, { maxModelCalls }));
   if (!result.result.ok || !result.configuration) throw Error('Expected actual successful compilation');
-  expect(result.result.code.length).toBeGreaterThan(0); expect(result.result.sourceMap.entries.length).toBeGreaterThan(0);
-  expect(result.result.program.dependencies.some(item => item.id === 'execution-profile/session-control')).toBe(true);
-  const b = await f.send(endpoint, { ...body, topic: 'conditionals', currentInput: '另一会话完全不同的任务' });
-  expect(b.json().configurationFingerprint).toBe(result.configurationFingerprint);
-  expect((await f.send('/api/v1/workspaces/00000000-0000-4000-8000-000000000001/session-run')).json().active).toBeNull();
-  expect((await f.send('/api/v1/agent-sessions?workspaceId=00000000-0000-4000-8000-000000000001&levelId=session-control')).json().sessions).toEqual([]);
-  expect((await f.send('/api/v1/session')).json().activeRuns).toEqual([]);
-  expect(f.requests).toEqual([]); expect(f.toolRequests).toEqual([]);
-  await f.create(); const input = await f.add('initial', '实际启动文本不影响指纹');
-  const started = await f.send('/api/v1/agent-sessions/a/runs', { ...f.startBody(input.inputId), maxModelCalls: budget, solution: result.result.solution, configurationFingerprint: result.configurationFingerprint });
-  expect(started.statusCode, started.body).toBe(200); expect(started.json().state.connection.configurationFingerprint).toBe(result.configurationFingerprint);
-  expect(f.requests).toEqual([]); // the Run exists but its durable consumption is still unconfirmed
-  await f.finish(started.json().state.connection);
-  await f.until(() => f.send('/api/v1/workspaces/00000000-0000-4000-8000-000000000001/session-run'), response => response.json().active === null);
-  const archive = SessionArchiveSchema.parse((await f.send('/api/v1/agent-sessions/a?workspaceId=00000000-0000-4000-8000-000000000001')).json().archive);
-  const configuration = evidenceConfiguration(archive, archive.evidence.find(item => item.envelope.payload.kind === 'report')!);
-  expect(configuration).toEqual(result.configuration); expect(f.requests).toHaveLength(1);
-  // Read back compact: the configuration is listed once, not copied into every signed item.
-  expect(archive.configurations?.map(entry => entry.configurationFingerprint)).toEqual([result.configurationFingerprint]);
-  expect(archive.evidence.every(item => item.envelope.payload.program === undefined && !('configuration' in item.content))).toBe(true);
+  expect(other.configurationFingerprint).toBe(result.configurationFingerprint); expect(result.configuration.limits.maxModelCalls).toBe(maxModelCalls);
+  expect(result.result.code.length).toBeGreaterThan(0); expect(result.result.sourceMap.entries.length).toBeGreaterThan(0); expect(result.result.program.dependencies.some(item => item.id === 'execution-profile/session-control')).toBe(true);
+  expect(page.backend.active()).toBe(false); expect(page.archive(b.agentSessionId).inputs).toEqual([]); expect(wire.requests).toEqual([]);
+  await page.runTask(await page.configure(page.solution, { maxModelCalls }), '实际启动的文字不影响指纹', a.agentSessionId);
+  const archive = await page.stored(a.agentSessionId); expect(evidenceConfiguration(archive, archive.evidence.find(item => item.envelope.payload.kind === 'report')!)).toEqual(result.configuration);
+  // 存下来的是精简形式：配置只列一次，不在每条记录里重复。
+  expect(archive.configurations?.map(entry => entry.configurationFingerprint)).toEqual([result.configurationFingerprint]); expect(archive.evidence.every(item => item.envelope.payload.program === undefined && !('configuration' in item.content))).toBe(true);
 });
 
-it('returns exact structural diagnostics for a half-built graph and draft binding, with no usable fingerprint', async () => {
-  const f = await fixture(), body = request(f); delete body.solution.agents[0]!.flow.nodes.find(node => node.id === 'session-save-answer')!.inputs.response;
-  const response = await f.send(endpoint, body); expect(response.statusCode, response.body).toBe(200);
-  const result = SessionCompilationResponseSchema.parse(response.json()); expect(result.result.ok).toBe(false);
-  expect(result.result.diagnostics.some(item => item.path.includes('response') || item.nodeId === 'session-save-answer')).toBe(true);
-  expect(result.configurationFingerprint).toBeNull(); expect(result.configuration).toBeNull();
-  const draft = request(f), draftModel = draft.solution.bindings.find(binding => binding.kind === 'model');
-  if (!draftModel || draftModel.kind !== 'model') throw Error('Expected model binding'); draftModel.endpoint = 'https://';
-  const invalid = await f.send(endpoint, draft); expect(invalid.statusCode, invalid.body).toBe(200);
-  expect(invalid.json().result.ok).toBe(false); expect(invalid.json().result.diagnostics.some((item: { path: string[] }) => item.path.includes('endpoint'))).toBe(true);
-  expect(invalid.json().configurationFingerprint).toBeNull(); expect(f.requests).toEqual([]); expect(f.toolRequests).toEqual([]);
+it('接线没接完、连接没填完：指出哪里不对，不给可用的指纹', async () => {
+  const { page, wire } = await open(), half = advanceSessionSolution(importBuildLoopToSession(buildLoopCompletion()), 2);
+  const missing = await page.control.compile(page.request(half, { budgetPolicy: SESSION_CURRENT_BUDGET })); expect(missing).toMatchObject({ result: { ok: false }, configurationFingerprint: null, configuration: null }); expect(missing.result.diagnostics.some(item => item.nodeId === 'session-save-tool')).toBe(true);
+  const unfinished = structuredClone(page.solution), model = unfinished.bindings.find(binding => binding.kind === 'model')!; if (model.kind !== 'model') throw Error('model'); model.endpoint = 'https://';
+  const invalid = await page.control.compile(page.request(unfinished)); expect(invalid.result.ok).toBe(false); expect(invalid.result.diagnostics.some(item => item.path.includes('endpoint'))).toBe(true); expect(invalid.configurationFingerprint).toBeNull();
+  const unknown = structuredClone(page.solution), other = unknown.bindings.find(binding => binding.kind === 'model')!; if (other.kind !== 'model') throw Error('model'); other.model = 'unverified-model';
+  expect((await page.control.compile(page.request(unknown))).result.ok).toBe(false); await expect(page.control.compile(page.request(page.solution, { bindingRefs: [] }))).rejects.toMatchObject({ code: 'SESSION_SCOPE' });
+  // 每次运行调用模型几次，范围由这一关自己定：第五关是 2–8。
+  for (const maxModelCalls of [1, 9]) await expect(page.control.compile(page.request(page.solution, { maxModelCalls })).then(value => { if (!value.result.ok) throw Error('refused'); })).rejects.toThrow(); expect(wire.requests).toEqual([]);
 });
 
-it('recompiles changed graphs and rejects stale connection generations in both preflight and start', async () => {
-  const f = await fixture(), body = request(f), response = await f.send(endpoint, body), original = SessionCompilationResponseSchema.parse(response.json());
-  await f.create(); const input = await f.add();
-  const changed = structuredClone(body.solution); changed.agents[0]!.flow.nodes.find(node => node.kind === 'llm.call')!.config.maxOutputTokens = 4095;
-  const changedCompile = await f.send(endpoint, { ...body, solution: changed }); expect(changedCompile.json().result.ok).toBe(true); expect(changedCompile.json().configurationFingerprint).not.toBe(original.configurationFingerprint);
-  const badStart = await f.send('/api/v1/agent-sessions/a/runs', { ...f.startBody(input.inputId), solution: changed, configurationFingerprint: original.configurationFingerprint });
-  expect(badStart.statusCode).toBe(400); expect(badStart.json().error.diagnostics[0].message).toContain('fingerprint'); expect(f.requests).toEqual([]);
-  const rebound = await f.connect(2);
-  const staleCompile = await f.send(endpoint, body); expect(staleCompile.statusCode).toBe(400); expect(staleCompile.json().error.diagnostics[0].message).toContain('generation');
-  const staleStart = await f.send('/api/v1/agent-sessions/a/runs', { ...f.startBody(input.inputId, 'a', 2), configurationFingerprint: original.configurationFingerprint }); expect(staleStart.statusCode).toBe(400);
-  const current = await f.send(endpoint, { ...body, bindingRefs: body.bindingRefs.map(ref => ref.bindingId === 'model' ? { ...ref, generation: rebound } : ref) }); expect(current.json().configurationFingerprint).toBe(original.configurationFingerprint);
-  expect((await f.send('/api/v1/workspaces/00000000-0000-4000-8000-000000000001/session-run')).json().active).toBeNull(); expect(f.requests).toEqual([]); expect(f.toolRequests).toEqual([]);
-});
-
-it('checks the binding references and the model support list without dispatch or provider probing', async () => {
-  const f = await fixture(), body = request(f);
-  expect((await f.send(endpoint, { ...body, bindingRefs: [] })).statusCode).toBe(400);
-  const unknown = structuredClone(body), unknownModel = unknown.solution.bindings.find(binding => binding.kind === 'model');
-  if (!unknownModel || unknownModel.kind !== 'model') throw Error('Expected model binding'); unknownModel.model = 'unverified-model';
-  const unsupported = await f.send(endpoint, unknown); expect(unsupported.statusCode).toBe(200); expect(unsupported.json().result.ok).toBe(false); expect(unsupported.json().configurationFingerprint).toBeNull();
-  expect(f.requests).toEqual([]); expect(f.toolRequests).toEqual([]);
+it('方案改了指纹就变；拿旧指纹或换过的连接启动会被拒绝，不发请求', async () => {
+  const { page, wire } = await open(); await page.control.create('A', 'arithmetic'); const configuration = await page.configure(), input = await page.control.submit('任务');
+  const changed = structuredClone(page.solution); call(changed).config.maxOutputTokens = 4095; expect((await page.control.compile(page.request(changed))).configurationFingerprint).not.toBe(configuration.configurationFingerprint);
+  await expect(page.control.start({ ...configuration, solution: changed }, input.inputId)).rejects.toThrow('fingerprint'); expect(page.control.getSnapshot().canStart).toBe(true);
+  const { generation } = await page.connect(2);
+  await expect(page.control.compile(page.request())).rejects.toThrow('generation'); await expect(page.control.start(configuration, input.inputId)).rejects.toThrow('generation'); expect(page.control.getSnapshot().errorFeedback?.action).toBe('rebind');
+  const current = await page.control.compile(page.request(page.solution, { bindingRefs: page.bindingRefs.map(ref => ref.bindingId === 'model' ? { ...ref, generation } : ref) })); expect(current.configurationFingerprint).toBe(configuration.configurationFingerprint); expect(wire.requests).toEqual([]);
 });

@@ -1,0 +1,6 @@
+// 会话关卡的页面登记表。加一关，在这里加一条。关卡定义登记在 packages/levels/src/session-levels.ts。
+import { levelFivePage } from './level-05/page';
+import type { SessionLevelPage } from './page';
+
+export const SESSION_PAGES: readonly SessionLevelPage[] = [levelFivePage];
+export const getSessionPage = (levelId: string): SessionLevelPage | undefined => SESSION_PAGES.find(page => page.definition.level.id === levelId);

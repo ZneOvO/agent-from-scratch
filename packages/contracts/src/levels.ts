@@ -8,11 +8,8 @@ import { SessionAdjustableModelCallsSchema } from './session';
 import { SolutionSpecSchema } from './solution';
 import type { CompileResult } from './solution';
 
-export const PUBLIC_LEVEL_IDS = ['connect-model', 'compose-messages', 'call-tools', 'build-loop', 'session-control'] as const;
-export const EvaluationRuleSchema = z.union([
-  z.strictObject({ trials: z.literal(1), requiredSuccesses: z.literal(1) }),
-  z.strictObject({ trials: z.literal(5), requiredSuccesses: z.literal(4) })
-]);
+/** N 次里要过 M 次。 */
+export const EvaluationRuleSchema = z.strictObject({ trials: z.number().int().min(1).max(10), requiredSuccesses: z.number().int().min(1) }).refine(rule => rule.requiredSuccesses <= rule.trials, { path: ['requiredSuccesses'], message: 'EVALUATION_RULE: cannot require more successes than trials' });
 export const RunPurposeSchema = z.enum(['evaluation', 'teaching', 'diagnostic', 'free', 'session']);
 export type RunPurpose = z.infer<typeof RunPurposeSchema>;
 export const ImportRuleSchema = z.strictObject({ fromLevelId: IdSchema, select: z.enum(['modelBindings', 'messageStructure', 'capabilities']), capabilityRefs: z.array(VersionedRefSchema) });
@@ -30,6 +27,7 @@ export const LevelManifestSchema = z.strictObject({
   rewards: z.array(VersionedRefSchema), allowedPurposes: z.array(RunPurposeSchema)
 });
 export type LevelManifest = z.infer<typeof LevelManifestSchema>;
+/** futureRoute：还没开放的关卡，按顺序接在 levels 后面。 */
 export const CourseManifestSchema = z.strictObject({ id: IdSchema, version: z.literal(VERSIONS.course), productVersion: z.literal(VERSIONS.product), title: z.string(), levels: z.array(VersionedRefSchema), futureRoute: z.array(z.strictObject({ title: z.string(), description: z.string() })) });
 export type CourseManifest = z.infer<typeof CourseManifestSchema>;
 export const TeachingContentSchema = z.strictObject({ id: IdSchema, version: VersionSchema, title: z.string(), markdown: z.string(), images: z.array(z.strictObject({ src: z.string().regex(/^\/(?!\/)/), alt: z.string() })) });

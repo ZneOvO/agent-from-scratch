@@ -1,307 +1,188 @@
-import 'fake-indexeddb/auto';
-import { IDBObjectStore } from 'fake-indexeddb';
-import { openDB } from 'idb';
+// 会话控制的规则：谁先谁后、什么时候停、存盘失败怎么办、刷新和旧存档怎么接上。
+// 页面、存储、运行引擎都是正式代码，只有模型和网页是假线路。
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sessionContentDigest } from "../../../packages/authoring/src";
-import { WORKSPACE_ID_HEADER } from '@agent-learning/contracts';
-import { IndexedWorkspace } from '../src/workspace/store';
-import { IndexedSessionStore } from '../src/workspace/session-store';
-import { SessionLease } from '../src/workspace/session-lease';
-import { SessionController } from '../src/workspace/session-controller';
-import { HttpApiClient, HttpSessionApiClient } from '../src/api/client';
-import { WorkspaceHttpIdentity } from '../src/api/workspace-identity';
-import { SecretGuard } from '../src/workspace/privacy';
-import { restoreSessionArchive } from '../src/workspace/session-recovery';
-import { BeginSessionArchiveUploadRequestSchema, CompleteSessionArchiveUploadRequestSchema, SessionArchiveChunkRequestSchema } from '@agent-learning/contracts';
-import { bundleFor, configuration, consumptionFor, fingerprint, makeConnection, makeInput, makeSession, submissionFor, ProtocolService } from './session-protocol-fixture';
-import { level, passed } from './fixtures';
-import { SessionApiFailure } from '../src/api/session-client';
-import { sessionInputState } from '../src/workspace/session-input-state';
+import { readArtifacts } from '../src/levels/session/level-05/page';
+import { BUILD_LOOP_URLS } from '../../../packages/levels/src/build-loop';
+import { artifact } from '../../../tests/fixtures/level05/session-artifact';
+import { gate, sessionBrowser, sessionPage, sessionWire, tick, until } from '../../../tests/fixtures/level05/page';
+import type { SessionPage } from '../../../tests/fixtures/level05/page';
 
-const deferred = () => { let resolve!: () => void; const promise = new Promise<void>(done => { resolve = done; }); return { promise, resolve }; };
-const workspaces: IndexedWorkspace[] = [], controllers: SessionController[] = [], leases: SessionLease[] = [];
-const workspace = (name: string = crypto.randomUUID()) => { const w = new IndexedWorkspace(name); workspaces.push(w); return w; };
-afterEach(async () => { vi.restoreAllMocks(); controllers.splice(0).forEach(c => c.shutdown()); leases.splice(0).forEach(l => l.close()); await Promise.all(workspaces.splice(0).map(w => w.close())); });
-async function setup() {
-  const w = workspace(), store = new IndexedSessionStore(w), service = new ProtocolService(), api = new HttpSessionApiClient(new SecretGuard(), service.fetch);
-  const controller = await SessionController.open(store, api, 'session-control'); controllers.push(controller);
-  await controller.create('A', 'arithmetic'); return { w, store, service, api, controller };
-}
-async function active() { const result = await setup(); const submitted = await result.controller.submit('learn'); await result.controller.start(configuration, submitted.input!.inputId); return result; }
-async function stored() {
-  const w = workspace(), store = new IndexedSessionStore(w), session = makeSession(), connection = makeConnection(session), input = makeInput(session), consumption = await consumptionFor(connection, input), bundle = await bundleFor(connection, consumption);
-  await store.create(session); await store.persistInput(input); return { w, store, session, connection, input, consumption, bundle };
-}
-describe('independent v3 session storage', () => {
-  it.each([1, 2])('preserves populated v%i keys, drafts, traces and legacy conversation heads', async version => {
-    const name = crypto.randomUUID(), old = await openDB(name, version, { upgrade(db) {
-      const stores = { drafts: 'draftId', draftConflicts: 'conflictId', legacyDrafts: 'draftId', completionSnapshots: 'snapshotId', progress: 'levelId', conversationRevisions: 'revisionId', conversationHeads: 'draftId', teachingVisits: 'visitId', runs: 'runId', events: 'runId', reportSummaries: 'runId', evaluationViews: 'evaluationId', credentialFileHandles: 'id', ...(version === 2 ? { loopAttempts: 'attemptId' } : {}) };
-      for (const [table, keyPath] of Object.entries(stores)) db.createObjectStore(table, { keyPath });
-    } });
-    await old.put('drafts', { draftId: 'old', original: 'v' + version }); await old.put('conversationHeads', { draftId: 'old', revisionId: 'old-head' }); old.close();
-    const w = workspace(name), db = await w.db;
-    expect(db.version).toBe(3); expect(await db.get('drafts', 'old')).toEqual({ draftId: 'old', original: 'v' + version });
-    expect(await db.get('conversationHeads', 'old')).toEqual({ draftId: 'old', revisionId: 'old-head' }); expect(db.objectStoreNames.contains('agentSessions')).toBe(true);
+const pages: SessionPage[] = [];
+afterEach(async () => { vi.restoreAllMocks(); for (const page of pages.splice(0).reverse()) await page.close().catch(() => undefined); });
+async function open(options: Parameters<typeof sessionPage>[0]) { const page = await sessionPage(options); pages.push(page); return page; }
+const full = () => new DOMException('full', 'QuotaExceededError');
+const inputs = (page: SessionPage) => Object.fromEntries(page.archive().inputs.map(input => [input.text, input.state]));
+
+describe('停止和接着做下一任务', () => {
+  it('正在启动时点停止：模型一次都不调用，工作区空出来，输入还在', async () => {
+    const preparing = gate(), reached = gate(), wire = sessionWire();
+    const page = await open({ wire, hooks: { beforePrepared: async () => { reached.release(); await preparing.wait; } } });
+    await page.control.create('A', 'arithmetic'); const input = await page.control.submit('任务');
+    const starting = page.control.start(await page.configure(), input.inputId); await reached.wait;
+    expect(page.control.getSnapshot()).toMatchObject({ phase: 'starting', canEdit: false });
+    await page.control.stop(); preparing.release(); await starting;
+    expect(page.control.getSnapshot()).toMatchObject({ canStart: true, run: null, error: null }); expect(wire.requests).toHaveLength(0);
+    expect(inputs(page)).toEqual({ 任务: 'paused' });
   });
-  it('refuses unknown newer versions without resetting their content', async () => {
-    const name = crypto.randomUUID(), newer = await openDB(name, 8, { upgrade(db) { db.createObjectStore('future'); } }); await newer.put('future', 'keep', 'key'); newer.close();
-    const w = new IndexedWorkspace(name); await expect(w.db).rejects.toMatchObject({ name: 'VersionError' });
-    const retained = await openDB(name); expect(await retained.get('future', 'key')).toBe('keep'); retained.close();
-    // Close the notification channel without awaiting the rejected database open.
-    await w.close().catch(() => undefined);
+  it('运行刚结束、记录还没存好时点停止：不再自动接着做', async () => {
+    const saving = gate(), reached = gate(), held = gate(), wire = sessionWire({ beforeModel: () => held.wait });
+    const page = await open({ wire, hooks: { beforeTerminalArchive: async () => { reached.release(); await saving.wait; } } });
+    await page.control.create('A', 'arithmetic'); await page.begin(await page.configure()); await page.control.submit('排着的任务', 'followUp'); held.release();
+    await reached.wait; await page.control.stop(); saving.release(); await page.settle();
+    expect(wire.requests).toHaveLength(1); expect(inputs(page)['排着的任务']).toBe('paused');
   });
-  it('generates one stable workspace across simultaneous tabs', async () => {
-    const w = workspace(), other = workspace(w.name), a = new IndexedSessionStore(w), b = new IndexedSessionStore(other);
-    const ids = await Promise.all([a.workspaceId(), b.workspaceId()]); expect(ids[0]).toBe(ids[1]);
+  it('下一任务正在准备时点停止：它不会再发出去', async () => {
+    const preparing = gate(), reached = gate(), first = gate(), wire = sessionWire({ beforeModel: () => first.wait }); let count = 0;
+    const page = await open({ wire, hooks: { beforePrepared: async () => { if (++count === 2) { reached.release(); await preparing.wait; } } } });
+    await page.control.create('A', 'arithmetic'); await page.begin(await page.configure()); await page.control.submit('下一任务', 'followUp'); first.release();
+    await reached.wait; expect(page.control.getSnapshot()).toMatchObject({ canEdit: false, run: { status: 'starting' } });
+    await page.control.stop(); preparing.release(); await page.settle();
+    expect(wire.requests).toHaveLength(1); expect(inputs(page)['下一任务']).toBe('paused'); expect(page.archive().reports).toHaveLength(1);
   });
-  it('commits complete group, archive, consumption and head together and deduplicates checkpoint', async () => {
-    const { store, bundle, w } = await stored(); await store.persistBundle(bundle); await store.persistBundle(bundle);
-    const archive = await store.read('workspace-a', 'session-a'); expect(archive.history.groups).toHaveLength(1); expect(archive.inputs[0]!.state).toBe('consumed'); expect(archive.inputs[0]!.effectiveCallId).toBeNull(); expect(archive.evidence[0]!.content.fullText).toBe('complete source text');
-    const db = await w.db; expect(await db.count('sessionCheckpoints')).toBe(1); expect(await db.count('sessionBlobs')).toBe(2);
-    await w.clearTrace('run-a'); expect((await store.read('workspace-a', 'session-a')).evidence).toEqual(archive.evidence);
+  it('停止以后，正在进行的模型调用没收尾之前，工作区还占着，不能再开始', async () => {
+    const model = gate(), wire = sessionWire({ beforeModel: () => model.wait }), page = await open({ wire });
+    await page.control.create('A', 'arithmetic'); await page.begin(await page.configure()); await until(() => wire.requests.length, count => count === 1);
+    await page.control.stop(); expect(page.control.getSnapshot()).toMatchObject({ phase: 'stopping', canStart: false });
+    await expect(page.control.start(await page.configure(), page.archive().inputs[0]!.inputId)).rejects.toMatchObject({ code: 'SESSION_WORKSPACE_ACTIVE' });
+    expect((await (await page.workspace.db).get('workspaceLeases', page.workspaceId))!.ownerId).toBe(page.control.ownerId);
+    model.release(); await page.settle();
+    expect((await (await page.workspace.db).get('workspaceLeases', page.workspaceId))!.ownerId).toBeNull();
+    expect(page.control.getSnapshot().run).toMatchObject({ status: 'cancelled' });
   });
-  it('aborts quota failure with no partial consumption/history/evidence then rewrites only same bundle', async () => {
-    const { store, bundle } = await stored(), original = IDBObjectStore.prototype.put;
-    const fault = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) { if (this.name === 'sessionBlobs') throw new DOMException('full', 'QuotaExceededError'); return original.apply(this, args); });
-    await expect(store.persistBundle(bundle)).rejects.toMatchObject({ name: 'QuotaExceededError' }); fault.mockRestore();
-    let archive = await store.read('workspace-a', 'session-a'); expect(archive.session.revision).toBe(0); expect(archive.history.groups).toHaveLength(0); expect(archive.consumptions).toHaveLength(0); expect(archive.inputs[0]!.state).toBe('pending');
-    await store.persistBundle(bundle); archive = await store.read('workspace-a', 'session-a'); expect(archive.session.revision).toBe(1);
-  });
-  it('CAS has one winner, rejects wrong scope, digest corruption and partial tool batch', async () => {
-    const { store, bundle } = await stored();
-    const renamed = await store.rename('workspace-a', 'session-a', 'renamed', 0); expect(renamed.revision).toBe(1); await expect(store.persistBundle(bundle)).rejects.toThrow('REVISION');
-    await expect(store.persistBundle({ ...bundle, archiveDigest: '0'.repeat(64) })).rejects.toThrow('EVIDENCE');
-    const invalid = structuredClone(bundle); invalid.checkpoint.group.kind = 'toolBatch'; await expect(store.persistBundle(invalid)).rejects.toThrow();
-    await expect(store.read('other-workspace', 'session-a')).rejects.toThrow('SCOPE');
-  });
-  it('late command replies cannot overwrite consumed input or its actual call while outbound restore preserves signed material', async () => {
-    const { store, bundle, input } = await stored(); await store.persistBundle(bundle);
-    const consumed = { ...(await store.read('workspace-a', 'session-a')).inputs[0]!, effectiveCallId: 'actual-call' };
-    await store.persistInput(consumed);
-    await store.persistInput(input, undefined, true);
-    expect((await store.read('workspace-a', 'session-a')).inputs[0]).toEqual(consumed);
-    const draft = { ...input, inputId: 'local-draft', commandId: 'local-command', state: 'pendingSubmit' as const, sequence: 0, acceptedAt: null };
-    await store.stageCommand({ commandId: draft.commandId, workspaceId: draft.workspaceId, agentSessionId: draft.agentSessionId, operation: 'submitInput', request: { inputId: draft.inputId }, originalText: draft.text, dispatch: 'unsent', result: null }, draft);
-    const full = await store.read('workspace-a', 'session-a'), outgoing = await store.recoveryArchive('workspace-a', 'session-a');
-    expect(outgoing.inputs).toEqual([consumed]); expect(outgoing.history).toEqual(full.history); expect(outgoing.consumptions).toEqual(full.consumptions); expect(outgoing.evidence).toEqual(full.evidence); expect(outgoing.reports).toEqual(full.reports);
-    expect((await store.read('workspace-a', 'session-a')).inputs).toHaveLength(2);
-  });
-  it('CAS lease excludes two tabs and never expires by time; all old draft writes lock', async () => {
-    const w = workspace(), other = workspace(w.name), store = new IndexedSessionStore(w), workspaceId = await store.workspaceId();
-    const a = new SessionLease(store, workspaceId, 'a'), b = new SessionLease(new IndexedSessionStore(other), workspaceId, 'b'); leases.push(a, b);
-    const draft = await w.openDraft(level, []), results = await Promise.allSettled([a.reserve('s', 'c1'), b.reserve('s', 'c2')]); expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
-    const before = await w.openDraft(level, []); expect((await w.saveDraft(draft, 0)).status).toBe('failed'); expect(await w.openDraft(level, [])).toEqual(before);
-    await expect(a.reserve('s', 'c3')).rejects.toThrow('ACTIVE');
-  });
-  it('rejects stale connection checkpoint even when payload is identical', async () => {
-    const { store, connection, bundle } = await stored(), lease = new SessionLease(store, connection.workspaceId, 'new'); leases.push(lease);
-    const newer = { ...connection, connectionGeneration: 2 };
-    await lease.accept({ connection: newer, lease: { ...newer, ownerId: 'new', expiresAt: '2000-01-01T00:00:00.000Z', phase: 'running' }, status: 'running', checkpoint: null, consumption: null, queuePaused: true });
-    await expect(store.persistBundle(bundle, connection)).rejects.toThrow('STALE'); await store.persistBundle(bundle, newer);
-  });
-  it('deleting session preserves earned self-contained completion snapshots and other sessions', async () => {
-    const { store, w, bundle } = await stored(); await store.persistBundle(bundle); await store.create(makeSession('session-b')); await w.applyCompletion(passed, level.rewards);
-    const snapshots = await w.snapshots(); await store.delete('workspace-a', 'session-a', 1); expect(await w.snapshots()).toEqual(snapshots); expect((await store.read('workspace-a', 'session-b')).session.name).toBe('session-b'); await expect(store.read('workspace-a', 'session-a')).rejects.toThrow('SCOPE');
-  });
-  it('session submission snapshot retains complete source bytes after session deletion and blob collection', async () => {
-    const { store, w, bundle } = await stored(); await store.persistBundle(bundle);
-    const bSession = { ...makeSession('session-b'), topic: 'conditionals' as const }, bConnection = { ...makeConnection(bSession), runId: 'run-b' }, bInput = { ...makeInput(bSession), inputId: 'input-b', commandId: 'command-b' };
-    await store.create(bSession); await store.persistInput(bInput); const bConsumption = await consumptionFor(bConnection, bInput); await store.persistBundle(await bundleFor(bConnection, bConsumption));
-    const a = await store.read('workspace-a', 'session-a'), b = await store.read('workspace-a', 'session-b'), submission = submissionFor(a, b);
-    await store.saveSubmission(submission); const applied = await w.applyCompletion(submission.evaluationReport!, level.rewards); expect(applied.ok).toBe(true);
-    await store.delete('workspace-a', 'session-a', 1); await store.delete('workspace-a', 'session-b', 1); await w.clearTrace('run-a'); await w.clearTrace('run-b');
-    const db = await w.db; expect(await db.count('sessionBlobs')).toBe(0); expect((await db.get('sessionSubmissions', 'grade-a'))!.snapshot.arithmetic.evidence[0]!.content.fullText).toBe('complete source text');
-    const completion = (await w.snapshots())[0]!.evaluationSnapshot.sessionSubmission!;
-    expect(completion.arithmetic.finalRunId).toBe('run-a'); expect(completion.conditionals.finalRunId).toBe('run-b'); expect(completion.conditionals.evidence[0]!.content.fullText).toBe('complete source text');
-    await w.applyCompletion(submission.evaluationReport!, level.rewards); expect(await w.snapshots()).toHaveLength(1);
-    const changed = structuredClone(submission); changed.report.reportId = 'replacement'; await expect(store.saveSubmission(changed)).rejects.toThrow('IMMUTABLE');
+  it('最多自动接着做 3 个；第 4 个留着等手动继续，每个都是新的一次运行', async () => {
+    const held = gate(), wire = sessionWire({ beforeModel: () => held.wait }), page = await open({ wire });
+    await page.control.create('A', 'arithmetic'); await page.begin(await page.configure());
+    for (let n = 1; n <= 3; n++) await page.control.submit(`任务 ${n}`, 'followUp');
+    await expect(page.control.submit('放不下', 'followUp')).rejects.toMatchObject({ code: 'SESSION_QUEUE_FULL' }); expect(inputs(page)).not.toHaveProperty('放不下');
+    const fourth = new Promise<void>(resolve => { const stop = page.control.subscribe(() => { if (page.archive().inputs.filter(input => input.state === 'consumed').length === 2) { stop(); void page.control.submit('第 4 个', 'followUp').then(() => resolve()); } }); });
+    held.release(); await fourth; await page.settle(state => state.canStart && page.archive().reports.length === 4);
+    expect(wire.requests).toHaveLength(4); expect(page.archive().reports.map(report => report.budget.modelCalls)).toEqual([1, 1, 1, 1]);
+    expect(new Set(page.archive().reports.map(report => report.runId)).size).toBe(4); expect(inputs(page)['第 4 个']).toBe('paused');
   });
 });
-describe('HTTP session controller barriers and recovery', () => {
-  it('explicit rejection remains local through idle recover and removal never calls withdraw or resurrects after reopen', async () => {
-    const { controller, api, store, service } = await setup();
-    vi.spyOn(api, 'submitInput').mockRejectedValueOnce(new SessionApiFailure({ code: 'SESSION_QUEUE_FULL', commandId: null, currentInput: null, diagnostics: [] }));
-    await expect(controller.submit('retained rejected draft')).rejects.toThrow('QUEUE_FULL');
-    const input = controller.getSnapshot().archive!.inputs[0]!;
-    expect(sessionInputState(input, controller.getSnapshot().commands).state).toBe('rejected');
-    await controller.recover(); expect(service.inputs.size).toBe(0);
-    const reopened = await SessionController.open(store, api, 'session-control'); controllers.push(reopened);
-    const calls = service.log.length; await reopened.edit(input.inputId, 'edited local only'); expect(service.log).toHaveLength(calls);
-    expect(reopened.getSnapshot().archive!.inputs[0]!.text).toBe('edited local only');
-    await reopened.removeDraft(input.inputId); expect(service.log).toHaveLength(calls);
-    await reopened.recover(); expect(service.inputs.size).toBe(0); expect(reopened.getSnapshot().archive!.inputs).toHaveLength(0);
-    expect(service.log.some(line => line.endsWith('/withdraw'))).toBe(false); expect(service.modelCalls).toBe(0);
+
+describe('补充和修改输入', () => {
+  it('普通回答：先存下回答，再读补充，接着调用一次；已经读取的不能再改', async () => {
+    const first = gate(), second = gate(), wire = sessionWire({ beforeModel: () => wire.requests.length === 1 ? first.wait : second.wait }), page = await open({ wire });
+    await page.control.create('A', 'arithmetic'); await page.begin(await page.configure()); await until(() => wire.requests.length, count => count === 1);
+    const extra = await page.control.submit('旧的补充', 'supplement'); await page.control.edit(extra.inputId, '改过的补充'); first.release();
+    await until(() => wire.requests.length, count => count === 2);
+    expect(wire.requests[1]!.slice(-2)).toEqual([{ role: 'assistant', content: 'answer-0' }, { role: 'user', content: '改过的补充' }]);
+    await expect(page.control.edit(extra.inputId, '太晚了')).rejects.toMatchObject({ code: 'SESSION_INPUT_CONSUMED' }); await expect(page.control.withdraw(extra.inputId)).rejects.toMatchObject({ code: 'SESSION_INPUT_CONSUMED' });
+    second.release(); await page.settle(); expect(page.archive().inputs.map(input => input.effectiveCallId !== null)).toEqual([true, true]);
   });
-  it('edited rejected draft is atomically replaced with a new command and exactly one remote input on explicit retry', async () => {
-    const { controller, api, service, store } = await setup();
-    vi.spyOn(api, 'submitInput').mockRejectedValueOnce(new SessionApiFailure({ code: 'SESSION_QUEUE_FULL', commandId: null, currentInput: null, diagnostics: [] }));
-    await expect(controller.submit('old draft')).rejects.toThrow(); const old = controller.getSnapshot().archive!.inputs[0]!;
-    const accepted = await controller.resubmitDraft(old.inputId, 'revised draft');
-    expect(accepted.state).toBe('accepted'); expect(accepted.input!.commandId).not.toBe(old.commandId); expect(service.inputs.size).toBe(1);
-    expect(controller.getSnapshot().archive!.inputs.map(input => input.text)).toEqual(['revised draft']);
-    expect((await store.commands(old.agentSessionId)).find(command => command.commandId === old.commandId)?.removed).toBe(true);
+  it('运行已经确定没有补充可读时，再发补充会被拒绝，什么都不留下', async () => {
+    const boundary = gate(), arrived = gate(), wire = sessionWire();
+    const page = await open({ wire, hooks: { afterSupplementBoundary: async kind => { if (kind === 'ordinaryEmpty') { arrived.release(); await boundary.wait; } } } });
+    await page.control.create('A', 'arithmetic'); await page.begin(await page.configure()); await arrived.wait;
+    await expect(page.control.submit('来晚了', 'supplement')).rejects.toMatchObject({ code: 'SESSION_RUN_ENDED' });
+    boundary.release(); await page.settle(); expect(wire.requests).toHaveLength(1); expect((await page.stored()).inputs).toHaveLength(1);
   });
-  it('lost submit plus an unknown query is never removed or resubmitted; reopened controller queries its original command', async () => {
-    const { controller, api, service, store } = await setup(); service.lost.add('inputs');
-    vi.spyOn(api, 'command').mockImplementationOnce(async request => ({ commandId: request.commandId, state: 'unknown', input: null, diagnostics: [] }));
-    await expect(controller.submit('one remote input')).rejects.toThrow('lost'); const input = controller.getSnapshot().archive!.inputs[0]!;
-    expect(sessionInputState(input, controller.getSnapshot().commands).state).toBe('unknown');
-    await expect(controller.removeDraft(input.inputId)).rejects.toThrow('UNCONFIRMED');
-    await expect(controller.edit(input.inputId, 'not safe')).rejects.toThrow('UNCONFIRMED');
-    const second = await SessionController.open(store, api, 'session-control'); controllers.push(second);
-    const accepted = await second.resolveCommand(input.commandId); expect(accepted.state).toBe('accepted');
-    expect(service.inputs.size).toBe(1); expect(service.log.filter(line => line.endsWith('/inputs'))).toHaveLength(1); expect(service.modelCalls).toBe(0);
+  it('工具批次之后没有补充也不算结束；工具出错的结果也整组存下', async () => {
+    const boundary = gate(), arrived = gate(), wire = sessionWire({ steps: [{ urls: ['https://docs.python.org/3/tutorial/introduction.html'] }, { text: '看到错误以后的回答' }], toolStatus: 404 });
+    const page = await open({ wire, hooks: { afterSupplementBoundary: async kind => { if (kind === 'toolBatch') { arrived.release(); await boundary.wait; } } } });
+    await page.control.create('A', 'arithmetic'); await page.begin(await page.configure()); await arrived.wait;
+    await page.control.submit('工具之后的补充', 'supplement'); boundary.release(); await page.settle();
+    expect(wire.requests).toHaveLength(3); const [group] = page.archive().history.groups;
+    expect(group!.kind).toBe('toolBatch'); expect(group!.messages.at(-1)!.role).toBe('tool');
+    expect(page.archive().evidence.some(item => item.envelope.payload.kind === 'call' && item.envelope.payload.callId === group!.callId)).toBe(true);
   });
-  it('legacy pendingSubmit without dispatch metadata stays unknown and repeated queries never resend it', async () => {
-    const { controller, api, store, service } = await setup(); const archive = controller.getSnapshot().archive!;
-    const input = { ...makeInput(archive.session), state: 'pendingSubmit' as const, sequence: 0, acceptedAt: null };
-    await store.stageCommand({ commandId: input.commandId, workspaceId: input.workspaceId, agentSessionId: input.agentSessionId, operation: 'submitInput', request: {}, originalText: input.text, result: null }, input);
-    await controller.select(input.agentSessionId);
-    for (let n = 0; n < 2; n++) expect((await controller.resolveCommand(input.commandId)).state).toBe('unknown');
-    expect(service.inputs.size).toBe(0); expect(service.log.filter(line => line.endsWith('/inputs'))).toHaveLength(0);
-    expect(sessionInputState(input, await store.commands(input.agentSessionId)).canRemove).toBe(false);
-    expect(api).toBeDefined();
+  it('没有运行时发补充或下一任务会被拒绝；给别的会话准备任务，不会切换正在看的会话', async () => {
+    const page = await open({ wire: sessionWire() }); const a = await page.control.create('A', 'arithmetic'), b = await page.control.create('B', 'conditionals');
+    await expect(page.control.submit('补充', 'supplement')).rejects.toMatchObject({ code: 'SESSION_RUN_ENDED' });
+    await page.control.submitFor(a.agentSessionId, '给 A 准备的'); expect(page.control.getSnapshot().selectedSession).toBe(b.agentSessionId);
+    expect(page.archive(a.agentSessionId).inputs).toHaveLength(1); expect(page.archive().inputs).toHaveLength(0);
   });
-  it('awaiting confirmation survives idle recover without archive promotion and finishes by the same command', async () => {
-    const { controller, api, store, service } = await setup();
-    vi.spyOn(api, 'confirmInput').mockRejectedValueOnce(new TypeError('lost before confirmation'));
-    await expect(controller.submit('remote awaiting confirmation')).rejects.toThrow('lost');
-    const command = (await store.commands(controller.getSnapshot().selectedSession!))[0]!;
-    const restore = vi.spyOn(api, 'restore'); await controller.recover(); expect(restore).not.toHaveBeenCalled();
-    expect(sessionInputState(controller.getSnapshot().archive!.inputs[0]!, controller.getSnapshot().commands).state).toBe('awaitingPersistence');
-    expect((await controller.resolveCommand(command.commandId)).state).toBe('accepted'); expect(service.inputs.size).toBe(1);
+  it('存不下就不算发出：报错，列表里不留东西', async () => {
+    const page = await open({ wire: sessionWire() }); await page.control.create('A', 'arithmetic');
+    vi.spyOn(page.store, 'persistInputs').mockRejectedValueOnce(full());
+    await expect(page.control.submit('存不下')).rejects.toMatchObject({ name: 'QuotaExceededError' });
+    expect(page.archive().inputs).toEqual([]); expect(page.control.getSnapshot()).toMatchObject({ canStart: true, hasUnsavedResults: false });
   });
-  it('two-stage acceptance resolves lost submit and lost ack by same command, without duplicate input', async () => {
-    const { controller, service, store } = await setup(); service.lost.add('inputs'); service.lost.add('confirm');
-    const result = await controller.submit('unique text'); expect(result.state).toBe('accepted'); expect(service.inputs.size).toBe(1); expect(service.modelCalls).toBe(0);
-    const commands = await store.commands(controller.getSnapshot().selectedSession!); expect(commands).toHaveLength(1); expect(commands[0]!.result?.state).toBe('accepted');
+});
+
+describe('先存盘，再往下走', () => {
+  it('调用模型之前，读了哪条输入已经存进浏览器；运行中的占用也已经记下', async () => {
+    const seen: unknown[] = []; const holder: { page?: SessionPage } = {};
+    const wire = sessionWire({ beforeModel: async () => { const archive = await holder.page!.stored(), lease = await (await holder.page!.workspace.db).get('workspaceLeases', holder.page!.workspaceId); seen.push([archive.inputs[0]!.state, archive.consumptions.length, lease!.lease!.runId]); } });
+    const page = holder.page = await open({ wire }); await page.control.create('A', 'arithmetic');
+    const runId = await page.runTask(await page.configure(), '任务'); expect(seen).toEqual([['consumed', 1, runId]]);
   });
-  it('input quota failure sends no HTTP request and preserves old data', async () => {
-    const { controller, service, store } = await setup(), count = service.log.length;
-    vi.spyOn(store, 'stageCommand').mockRejectedValueOnce(new DOMException('full', 'QuotaExceededError'));
-    await expect(controller.submit('keep this')).rejects.toThrow('full'); expect(service.log.length).toBe(count);
+  it('读取记录存不下：一次模型都不调用；重试保存以后才能手动开始新的任务', async () => {
+    const wire = sessionWire(), page = await open({ wire }); await page.control.create('A', 'arithmetic'); const configuration = await page.configure();
+    vi.spyOn(page.store, 'persistConsumption').mockRejectedValueOnce(full()); await page.begin(configuration);
+    const failed = await page.settle(state => state.phase === 'saveFailed' && !page.backend.active());
+    expect(failed).toMatchObject({ hasUnsavedResults: true, canStart: false, canEdit: false, errorFeedback: { action: 'retrySave' } }); expect(wire.requests).toHaveLength(0);
+    await expect(page.control.flush()).rejects.toThrow('未保存'); await expect(page.control.submit('别的')).rejects.toMatchObject({ code: 'SESSION_SAVE_FAILED' });
+    await page.control.retrySave(); expect(page.control.getSnapshot()).toMatchObject({ canStart: true, hasUnsavedResults: false, error: null }); expect(wire.requests).toHaveLength(0);
+    expect((await page.stored()).inputs[0]!.state).toBe('consumed'); await page.runTask(configuration, '新的任务'); expect(wire.requests).toHaveLength(1);
   });
-  it('consumption is durable before one dispatch; selecting B leaves A active and config locked', async () => {
-    const { controller, service, store } = await active(); expect(service.modelCalls).toBe(1);
-    const a = controller.getSnapshot().selectedSession!, archive = await store.read(controller.workspaceId, a); expect(archive.inputs[0]!.state).toBe('consumed'); expect(archive.inputs[0]!.effectiveCallId).toBe('call-a');
-    const b = await controller.create('B', 'conditionals'); expect(controller.getSnapshot().selectedSession).toBe(b.agentSessionId); expect(controller.getSnapshot().activeSession).toBe(a); expect(controller.getSnapshot().canEdit).toBe(false); expect(service.starts).toBe(1);
+  it('对话存不下：不再调用模型，排着的任务暂停；重试只重写已有的结果', async () => {
+    const held = gate(), wire = sessionWire({ steps: [{ urls: [BUILD_LOOP_URLS.arithmetic] }, { text: '不该走到这里' }], beforeModel: () => held.wait }), page = await open({ wire });
+    await page.control.create('A', 'arithmetic'); await page.begin(await page.configure()); await page.control.submit('以后的任务', 'followUp');
+    vi.spyOn(page.store, 'persistBundle').mockRejectedValueOnce(full()); held.release();
+    await page.settle(state => state.phase === 'saveFailed' && !page.backend.active());
+    expect(wire.requests).toHaveLength(1); expect((await page.stored()).history.groups).toHaveLength(0); expect(inputs(page)['以后的任务']).not.toBe('consumed');
+    await page.control.retrySave();
+    expect(wire.requests).toHaveLength(1); expect(wire.toolRequests).toHaveLength(1); const saved = await page.stored();
+    expect(saved.history.groups).toHaveLength(1); expect(saved.reports).toMatchObject([{ status: 'interrupted' }]); expect(saved.inputs.find(input => input.text === '以后的任务')!.state).toBe('paused');
   });
-  it('complete answer save and lost confirmation reuse the same checkpoint, not model/tool calls', async () => {
-    const { controller, service, store } = await active(); await service.finishAnswer(); service.lost.add('confirmSave');
-    await expect(controller.synchronize()).rejects.toThrow('lost'); await controller.synchronize();
-    expect(service.modelCalls).toBe(1); expect(service.toolCalls).toBe(0); expect(service.confirms).toBe(1); expect((await store.read(controller.workspaceId, controller.getSnapshot().selectedSession!)).history.groups).toHaveLength(1);
+  it('最后的运行记录存不下：工作区先不放开；重试以后记录齐全，可以拿去核对', async () => {
+    const wire = sessionWire(), page = await open({ wire }); await page.control.create('A', 'arithmetic');
+    vi.spyOn(page.store, 'persistRunEnd').mockRejectedValueOnce(full()); await page.begin(await page.configure());
+    await page.settle(state => state.phase === 'saveFailed' && !page.backend.active());
+    expect((await (await page.workspace.db).get('workspaceLeases', page.workspaceId))!.ownerId).toBe(page.control.ownerId); expect(page.control.getSnapshot().canEdit).toBe(false);
+    await page.control.retrySave(); const saved = await page.stored();
+    expect(saved.evidence.filter(item => item.envelope.payload.kind === 'report')).toHaveLength(1); expect(saved.reports).toMatchObject([{ status: 'completed' }]); expect(wire.requests).toHaveLength(1);
   });
-  it('save failure seals Run; retrySave only rewrites obtained output and requires manual new run', async () => {
-    const { controller, service, store } = await active(); await service.finishAnswer(); vi.spyOn(store, 'persistBundle').mockRejectedValueOnce(new DOMException('full', 'QuotaExceededError'));
-    await controller.synchronize(); expect(controller.getSnapshot()).toMatchObject({ phase: 'saveFailed', hasUnsavedResults: true, queuePaused: true, canStart: false });
-    await expect(controller.flush()).rejects.toThrow('未保存');
-    const input = controller.getSnapshot().archive!.inputs[0]!;
-    for (const action of [() => controller.submit('blocked'), () => controller.edit(input.inputId, 'blocked'), () => controller.withdraw(input.inputId), () => controller.removeDraft(input.inputId), () => controller.resubmitDraft(input.inputId, 'blocked'), () => controller.resolveCommand(input.commandId)]) await expect(action()).rejects.toThrow('SESSION_SAVE_FAILED');
-    const calls = service.modelCalls; await controller.retrySave(); expect(service.modelCalls).toBe(calls); expect(service.starts).toBe(1); expect(service.confirms).toBe(0); expect(controller.getSnapshot()).toMatchObject({ phase: 'paused', hasUnsavedResults: false, canStart: true }); await expect(controller.flush()).resolves.toBeUndefined();
+  it('内存里的会话和浏览器里存的一模一样', async () => {
+    const wire = sessionWire({ steps: [{ urls: [BUILD_LOOP_URLS.arithmetic] }, { text: '笔记' }, { text: '速查版' }] }), page = await open({ wire }); await page.control.create('A', 'arithmetic'); const configuration = await page.configure();
+    await page.runTask(configuration, '读资料'); await page.runTask(configuration, '整理'); const saved = await page.stored(), { session, ...memory } = page.archive();
+    const sort = <T,>(items: T[]) => [...items].map(item => JSON.stringify(item)).sort();
+    expect(memory.history).toEqual(saved.history); expect(sort(memory.evidence)).toEqual(sort(saved.evidence)); expect(sort(memory.inputs)).toEqual(sort(saved.inputs)); expect(sort(memory.reports)).toEqual(sort(saved.reports)); expect(session.revision).toBe(saved.session.revision);
   });
-  it('short refresh reconnects same Run and consumption, preserves budget/calls and pauses follow-up', async () => {
-    const { controller, service, store, api } = await active(); const queued = await controller.submit('later', 'followUp'); const runId = service.state!.connection.runId;
-    const second = await SessionController.open(store, api, 'session-control', 'tab-2'); controllers.push(second); await second.recover();
-    expect(service.state!.connection.runId).toBe(runId); expect(service.state!.connection.connectionGeneration).toBe(2); expect(service.modelCalls).toBe(1); expect(service.starts).toBe(1); expect(second.getSnapshot().queuePaused).toBe(true);
-    expect(service.inputs.get(queued.input!.inputId)!.state).toBe('paused'); expect(second.getSnapshot().archive!.inputs.find(i => i.inputId === queued.input!.inputId)!.state).toBe('paused'); await controller.synchronize(); expect(service.modelCalls).toBe(1);
+});
+
+describe('会话和方案', () => {
+  it('运行时不能改名、删除、改方案；结束以后可以，删掉的会话什么都不留', async () => {
+    const held = gate(), wire = sessionWire({ beforeModel: () => held.wait }), page = await open({ wire }); const a = await page.control.create('A', 'arithmetic');
+    await page.begin(await page.configure()); await until(() => wire.requests.length, count => count === 1);
+    await expect(page.control.rename(a.agentSessionId, '新名字')).rejects.toMatchObject({ code: 'SESSION_WORKSPACE_ACTIVE' }); await expect(page.control.delete(a.agentSessionId, true)).rejects.toMatchObject({ code: 'SESSION_WORKSPACE_ACTIVE' });
+    held.release(); await page.settle(); await page.control.rename(a.agentSessionId, '新名字'); expect(page.control.getSnapshot().sessions[0]!.name).toBe('新名字');
+    const revision = page.archive().session.revision; expect((await page.stored()).session.revision).toBe(revision); await page.runTask(await page.configure(), '改名以后还能运行');
+    await page.control.delete(a.agentSessionId, true); expect(page.control.getSnapshot()).toMatchObject({ sessions: [], run: null, canStart: true }); await expect(page.store.read(page.workspaceId, a.agentSessionId)).rejects.toThrow('SESSION_SCOPE');
   });
-  it('refresh after consumption but before dispatch preserves ineffective input and never starts another Run', async () => {
-    const { controller, store, service, api } = await setup(); service.holdDispatch = true;
-    const submitted = await controller.submit('not dispatched'); await controller.start(configuration, submitted.input!.inputId);
-    expect(controller.getSnapshot().archive!.inputs[0]).toMatchObject({ state: 'consumed', effectiveCallId: null });
-    const second = await SessionController.open(store, api, 'session-control', 'tab-2'); controllers.push(second); await second.recover();
-    expect(service.starts).toBe(1); expect(service.modelCalls).toBe(0); expect(second.getSnapshot().archive!.inputs[0]).toMatchObject({ state: 'consumed', effectiveCallId: null });
-    service.releaseHeldDispatch(); await second.synchronize(); expect(service.modelCalls).toBe(1); expect(second.getSnapshot().archive!.inputs[0]!.effectiveCallId).toBe('call-a');
+  it('作品从存档里读：来源、会话和原文都对得上', async () => {
+    const page = await open({ wire: sessionWire({ steps: [{ text: JSON.stringify(artifact('arithmetic')) }] }) }); const a = await page.control.create('A', 'arithmetic');
+    const runId = await page.runTask(await page.configure(), '做练习卷'), [work] = readArtifacts(page.archive());
+    expect(work).toMatchObject({ runId, raw: JSON.stringify(artifact('arithmetic')), origin: 'test', session: { agentSessionId: a.agentSessionId, name: 'A', topic: 'arithmetic' }, role: 'exercise' });
+    await page.workspace.clearTrace(runId); expect(readArtifacts(await page.stored())).toHaveLength(1);
   });
-  it('stop requested while start response is delayed sends no first model call', async () => {
-    const w = workspace(), store = new IndexedSessionStore(w), service = new ProtocolService();
-    const gate = deferred(), started = deferred();
-    const transport: typeof fetch = async (url, init) => { const response = await service.fetch(url, init); if (String(url).endsWith('/runs')) { started.resolve(); await gate.promise; } return response; };
-    const controller = await SessionController.open(store, new HttpSessionApiClient(new SecretGuard(), transport), 'session-control'); controllers.push(controller);
-    await controller.create('A', 'arithmetic'); const input = await controller.submit('stop before first call');
-    const start = controller.start(configuration, input.input!.inputId); await started.promise; await controller.stop(); gate.resolve(); await start;
-    expect(service.state!.status).toBe('cancelled'); expect(service.modelCalls).toBe(0); expect(controller.getSnapshot().canStart).toBe(true);
+  it('两个空闲的标签页：一边改了会话，另一边自动看到，并且能接着运行', async () => {
+    const browser = sessionBrowser(), wire = sessionWire(), one = await open({ wire, browser }), other = await open({ wire, browser });
+    const a = await one.control.create('A', 'arithmetic'); await other.settle(state => state.sessions.length === 1 && state.canStart);
+    await one.control.rename(a.agentSessionId, '改过的名字'); await other.settle(state => state.sessions[0]?.name === '改过的名字' && state.canStart);
+    await other.runTask(await other.configure(), '在第二个标签页里运行', a.agentSessionId); await one.settle(state => state.canStart && one.archive(a.agentSessionId)?.history.groups.length === 1);
   });
-  it('cancel of a not-yet-received start tombstones its command before releasing the reservation', async () => {
-    const w = workspace(), store = new IndexedSessionStore(w), service = new ProtocolService(), gate = deferred(), sent = deferred();
-    const transport: typeof fetch = async (url, init) => { if (String(url).endsWith('/runs')) { sent.resolve(); await gate.promise; } return service.fetch(url, init); };
-    const controller = await SessionController.open(store, new HttpSessionApiClient(new SecretGuard(), transport), 'session-control'); controllers.push(controller);
-    await controller.create('A', 'arithmetic'); const input = await controller.submit('late start'); const start = controller.start(configuration, input.input!.inputId); await sent.promise; await controller.stop();
-    expect(controller.getSnapshot().canStart).toBe(true); gate.resolve(); await start; expect(service.starts).toBe(0); expect(service.modelCalls).toBe(0);
-  });
-  it('unknown start followed by backend restart is settled via cancelStart without resending start', async () => {
-    const { controller, service, store, api } = await setup(), input = await controller.submit('crash window'); service.lost.add('runs');
-    await expect(controller.start(configuration, input.input!.inputId)).rejects.toThrow('lost'); expect((await controller.lease.read())?.lease).toBeNull(); service.restarted = true;
-    const second = await SessionController.open(store, api, 'session-control', 'new-tab'); controllers.push(second); await second.recover();
-    expect(second.getSnapshot().canStart).toBe(true); expect(service.starts).toBe(1); expect(service.modelCalls).toBe(0); expect(service.log.some(line => line.includes('/start-commands/') && line.endsWith('/cancel'))).toBe(true);
-  });
-  it('ordinary stop uses exact connection DTO and releases only after authoritative terminal', async () => {
-    const { controller, service } = await active(); await controller.stop(); expect(service.state!.status).toBe('cancelled'); expect(controller.getSnapshot()).toMatchObject({ phase: 'paused', canStart: true, canEdit: true }); expect(service.modelCalls).toBe(1);
-  });
-  it('a checkpoint fetched by an old connection after takeover cannot advance head or acknowledge', async () => {
-    const { controller, api, store, service } = await active(); await service.finishAnswer();
-    const gate = deferred(), fetched = deferred(), original = api.checkpoint.bind(api);
-    const delayed = vi.spyOn(api, 'checkpoint').mockImplementationOnce(async (...args) => { const result = await original(...args); fetched.resolve(); await gate.promise; return result; });
-    const oldSync = controller.synchronize(); await fetched.promise;
-    const second = await SessionController.open(store, api, 'session-control', 'takeover'); controllers.push(second); await second.recover(); gate.resolve(); await oldSync;
-    expect(service.modelCalls).toBe(1); expect(service.confirms).toBe(1); expect(service.state!.status).toBe('running'); expect(second.getSnapshot().archive!.history.groups).toHaveLength(1); delayed.mockRestore();
-  });
-  it('save failure in accepted supplement ledger seals before further consumption', async () => {
-    const { controller, service, store } = await active(); const original = store.persistInput.bind(store);
-    vi.spyOn(store, 'persistInput').mockImplementation(async (input, connection) => { if (input.kind === 'supplement' && input.state === 'pending') throw new DOMException('quota', 'QuotaExceededError'); return original(input, connection); });
-    await expect(controller.submit('keep supplement', 'supplement')).rejects.toThrow('quota'); expect(service.state!.status).toBe('interrupted'); expect(controller.getSnapshot().hasUnsavedResults).toBe(true); expect(service.modelCalls).toBe(1);
-    vi.restoreAllMocks(); await controller.retrySave(); expect(service.modelCalls).toBe(1); expect(controller.getSnapshot().phase).toBe('paused');
-  });
-  it('backend restart confirms old stack ended, restores paused ledger, never replays consumed input', async () => {
-    const { controller, service, store, api } = await active(); service.restarted = true;
-    const second = await SessionController.open(store, api, 'session-control', 'reloaded'); controllers.push(second); await second.recover();
-    expect(second.getSnapshot()).toMatchObject({ phase: 'paused', canStart: true, queuePaused: true }); expect(service.modelCalls).toBe(1); expect(service.starts).toBe(1);
-    const input = (await store.read(controller.workspaceId, controller.getSnapshot().selectedSession!)).inputs[0]!; await expect(second.continue(configuration, input.inputId)).rejects.toThrow('CONSUMED');
-  });
-  it('workspace shutdown leaves execution ownership intact; long-loss terminal recovery requires manual continue', async () => {
-    const { controller, service, store, api } = await active(); const request = controller.getSnapshot().configuration; controller.shutdown();
-    expect((await controller.lease.read())?.ownerId).toBeTruthy(); service.state!.status = 'interrupted'; service.state!.queuePaused = true;
-    const second = await SessionController.open(store, api, 'session-control', 'after-timeout'); controllers.push(second); await second.recover();
-    expect(second.getSnapshot()).toMatchObject({ phase: 'paused', queuePaused: true, canStart: true }); expect(second.getSnapshot().configuration).toEqual(request); expect(service.starts).toBe(1); expect(service.modelCalls).toBe(1);
-  });
-  it('edit vs consumption keeps original edit text and displays authoritative consumed state', async () => {
-    const { controller, service, store, api } = await active(), input = [...service.inputs.values()][0]!;
-    await expect(controller.edit(input.inputId, 'my unsent edit')).rejects.toThrow('CONSUMED'); expect(controller.getSnapshot().preservedEdits[input.inputId]).toBe('my unsent edit'); expect((await store.read(controller.workspaceId, input.agentSessionId)).inputs[0]!.state).toBe('consumed');
-    const reopened = await SessionController.open(store, api, 'session-control'); controllers.push(reopened);
-    expect(reopened.getSnapshot().preservedEdits[input.inputId]).toBe('my unsent edit');
-    expect(sessionInputState(reopened.getSnapshot().archive!.inputs[0]!, reopened.getSnapshot().commands).state).toBe('consumed');
-  });
-  it('completion winning a supplement race keeps unsent teaching text without converting it to follow-up', async () => {
-    const { controller, service, store } = await active(); service.state!.status = 'completed';
-    await expect(controller.submit('zero baseline supplement', 'supplement', 'teachingPreset')).rejects.toThrow('RUN_ENDED');
-    const archive = await store.read(controller.workspaceId, controller.getSnapshot().selectedSession!);
-    expect(archive.inputs.find(i => i.kind === 'supplement')).toMatchObject({ text: 'zero baseline supplement', state: 'pendingSubmit', kind: 'supplement', source: 'teachingPreset' }); expect(archive.inputs.some(i => i.kind === 'followUp')).toBe(false); expect(service.modelCalls).toBe(1);
-  });
-  it('cross-tab lease notification invalidates idle editor permissions without switching its selection', async () => {
-    const { controller, store, api } = await setup(), other = await SessionController.open(store, api, 'session-control', 'other-tab'); controllers.push(other);
-    const selected = other.getSnapshot().selectedSession, input = await controller.submit('lock workspace'); await controller.start(configuration, input.input!.inputId);
-    await vi.waitFor(() => expect(other.getSnapshot().canEdit).toBe(false)); expect(other.getSnapshot().selectedSession).toBe(selected); expect(other.getSnapshot().activeSession).toBe(controller.getSnapshot().activeSession);
-  });
-  it('shares stable workspace header with legacy run and evaluation transport', async () => {
-    const identity = new WorkspaceHttpIdentity(); identity.set('workspace-header'); let headers: HeadersInit | undefined;
-    const transport: typeof fetch = async (_url, init) => { headers = init?.headers; return Response.json({}); };
-    const client = new HttpApiClient(new SecretGuard(), transport, identity); await client.getSession().catch(() => undefined); expect(new Headers(headers).get(WORKSPACE_ID_HEADER)).toBe('workspace-header');
-  });
-  it('content digest changes with full content and does not fold identical logical user messages', async () => {
-    expect(await sessionContentDigest({ b: 'full', a: 'text' })).toBe(await sessionContentDigest({ a: 'text', b: 'full' })); expect(fingerprint).toHaveLength(64);
-  });
-  it('large authenticated archive uses bounded UTF-8 chunks and preserves every character', async () => {
-    const { store, bundle } = await stored(); await store.persistBundle(bundle); const archive = await store.read('workspace-a', 'session-a');
-    archive.evidence[0]!.content.fullText = '😀'.repeat(4_200_000);
-    const chunks: string[] = []; let digest = '', totalBytes = 0;
-    const transport: typeof fetch = async (url, init) => {
-      const data: unknown = JSON.parse(String(init?.body));
-      if (String(url).endsWith('/archive-uploads')) { const request = BeginSessionArchiveUploadRequestSchema.parse(data); digest = request.digest; totalBytes = request.totalBytes; return Response.json({ schemaVersion: '1.0.0', uploadId: request.uploadId, receivedIndices: [], complete: false }); }
-      if (String(url).includes('/chunks/')) { const request = SessionArchiveChunkRequestSchema.parse(data); expect(await sessionContentDigest(request.text)).toBe(request.digest); expect(request.text.includes('\ufffd')).toBe(false); chunks[request.index] = request.text; return Response.json({ schemaVersion: '1.0.0', uploadId: request.uploadId, receivedIndices: chunks.map((_, index) => index), complete: false }); }
-      CompleteSessionArchiveUploadRequestSchema.parse(data);
-      const recovered: unknown = JSON.parse(chunks.join('')); expect(new TextEncoder().encode(chunks.join('')).byteLength).toBe(totalBytes); expect(await sessionContentDigest(recovered)).toBe(digest);
-      return Response.json({ archive: recovered, verifiedEnvelopeIds: [], unverifiableEnvelopeIds: ['envelope-run-a'], diagnostics: [] });
-    };
-    const restored = await restoreSessionArchive(new HttpSessionApiClient(new SecretGuard(), transport), archive); expect(chunks.length).toBeGreaterThan(16); expect(restored.archive.evidence[0]!.content.fullText).toBe(archive.evidence[0]!.content.fullText);
+});
+
+describe('0.5.0 留下的数据', () => {
+  it('没收尾的运行、没确认的输入和带签名字段的记录，都能接着用', async () => {
+    const browser = sessionBrowser(), wire = sessionWire({ steps: [{ text: '旧的回答' }, { text: '新的回答' }] }), before = await open({ wire, browser });
+    const a = await before.control.create('A', 'arithmetic'); await before.runTask(await before.configure(), '旧任务'); pages.splice(pages.indexOf(before), 1); await before.close();
+    // 照 0.5.0 的样子改写浏览器里的数据。
+    const { IndexedWorkspace } = await import('../src/workspace/store'), old = new IndexedWorkspace(browser.workspaceDatabase), db = await old.db;
+    for (const envelope of await db.getAll('sessionEvidence')) await db.put('sessionEvidence', { ...envelope, algorithm: 'none', keyId: 'unsigned', authenticationTag: 'a'.repeat(64) });
+    const [run] = await db.getAll('sessionRuns'), connection = { ...run!.response.state.connection, runId: 'lost-run', connectionGeneration: 2 };
+    await db.put('sessionRuns', { ...run!, runId: 'lost-run', response: { schemaVersion: '1.0.0', state: { connection, lease: { ...connection, ownerId: 'gone', phase: 'running', expiresAt: '2026-12-15T00:00:00.000Z' }, status: 'running', checkpoint: null, consumption: null, queuePaused: false }, report: null } } as never);
+    await db.put('workspaceLeases', { workspaceId: browser.workspaceId, fence: 7, ownerId: 'gone', agentSessionId: a.agentSessionId, commandId: 'old-command', lease: { ...connection, ownerId: 'gone', phase: 'running', expiresAt: '2026-12-15T00:00:00.000Z' }, startRequest: {} } as never);
+    const template = (await db.getAll('sessionInputs'))[0]!;
+    await db.put('sessionInputs', { ...template, inputId: 'unconfirmed', commandId: 'c', text: '没确认的输入', state: 'pendingSubmit', sequence: 0, acceptedAt: null, runId: null, consumedByRunId: null, effectiveCallId: null });
+    await db.put('sessionCommands', { commandId: 'c', workspaceId: browser.workspaceId, agentSessionId: a.agentSessionId, operation: 'submitInput', request: { inputId: 'unconfirmed' }, result: null, originalText: '没确认的输入' }); await old.close();
+    const page = await open({ wire, browser }), state = page.control.getSnapshot();
+    expect(state).toMatchObject({ canStart: true, error: null, run: { status: 'interrupted', connection: { runId: 'lost-run' } } }); expect(page.archive().history.unverifiableGroupIds).toEqual([]);
+    expect(inputs(page)).toEqual({ 旧任务: 'consumed', 没确认的输入: 'paused' });
+    await page.control.start(await page.configure(), 'unconfirmed'); await page.settle(); expect(page.archive().history.groups).toHaveLength(2); expect(page.run()!.connection.runLeaseFence).toBe(8);
+    expect((await page.stored()).evidence).toHaveLength(page.archive().evidence.length); await tick();
   });
 });

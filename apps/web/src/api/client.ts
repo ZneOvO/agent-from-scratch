@@ -2,8 +2,6 @@ import { API_PREFIX, ApiErrorSchema, ContentResponseSchema, CourseResponseSchema
 import type { ApiClient, ApiError, CancelRequest, CreateSessionRequest, Diagnostic, ObservationResponse } from '@agent-learning/contracts';
 import type { z } from 'zod';
 import { SecretGuard } from '../workspace/privacy';
-import { workspaceHttpIdentity, WorkspaceHttpIdentity } from './workspace-identity';
-export { HttpSessionApiClient, SessionApiFailure } from './session-client';
 
 export class ApiFailure extends Error {
   constructor(readonly code: ApiError['error']['code'] | 'NETWORK_ERROR' | 'PROTOCOL_ERROR', message: string, readonly diagnostics: readonly Diagnostic[] = [], readonly sessionCondition?: 'missing' | 'expired' | 'restarted') { super(message); }
@@ -18,17 +16,10 @@ const browserSessionHistory: PlatformSessionHistory = {
 const path = (value: string) => encodeURIComponent(value);
 /** Same-origin transport only. No model SDK, capability executors, retries of mutations, or fixture imports. */
 export class HttpApiClient implements ApiClient {
-  constructor(private readonly secrets = new SecretGuard(), private readonly transport: typeof fetch = fetch, private readonly identity: WorkspaceHttpIdentity = workspaceHttpIdentity, private readonly sessionHistory: PlatformSessionHistory = browserSessionHistory) {}
-  /** Canvas and legacy Session identities coexist. Scope only this read stream;
-   * never replace the shared identity used by Session commands or persistence. */
-  observeWorkspace(workspaceId: string): Pick<ApiClient, 'observeRun'> {
-    const identity = new WorkspaceHttpIdentity(); identity.set(workspaceId);
-    const scoped = new HttpApiClient(this.secrets, this.transport, identity, this.sessionHistory);
-    return { observeRun: scoped.observeRun.bind(scoped) };
-  }
+  constructor(private readonly secrets = new SecretGuard(), private readonly transport: typeof fetch = fetch, private readonly sessionHistory: PlatformSessionHistory = browserSessionHistory) {}
   private async response(url: string, init: RequestInit): Promise<Response> {
     let response: Response;
-    try { response = await this.transport.call(globalThis, `${API_PREFIX}${url}`, { ...init, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...this.identity.headers(), ...init.headers } }); }
+    try { response = await this.transport.call(globalThis, `${API_PREFIX}${url}`, { ...init, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...init.headers } }); }
     catch (error) { if (init.signal?.aborted) throw error; throw new ApiFailure('NETWORK_ERROR', '课程数据没有读出来，请刷新页面再试。不会自动重新发模型请求。'); }
     if (!response.ok) {
       const parsed = ApiErrorSchema.safeParse(this.secrets.redact(await response.json().catch(() => null)));

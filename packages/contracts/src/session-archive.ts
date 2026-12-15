@@ -7,7 +7,7 @@ import { SessionConfigurationSnapshotSchema, SessionMessageGroupSchema } from '.
 import type { SubmissionReport, SubmissionSnapshot } from './session';
 
 const configuration = SessionConfigurationSnapshotSchema;
-export const AuthenticatedSessionScopeSchema = z.strictObject({ workspaceId: z.string(), agentSessionId: z.string(), levelId: z.string(), topic: z.enum(['arithmetic', 'conditionals']) });
+export const AuthenticatedSessionScopeSchema = z.strictObject({ workspaceId: z.string(), agentSessionId: z.string(), levelId: z.string(), topic: z.string() });
 const session = AuthenticatedSessionScopeSchema;
 /** Signed contents are server-owned, and include original authoring configuration for restart. */
 export const ArchivedCallSchema = z.strictObject({ record: CallRecordSchema, request: z.unknown(), response: z.unknown().nullable(), configuration, session });

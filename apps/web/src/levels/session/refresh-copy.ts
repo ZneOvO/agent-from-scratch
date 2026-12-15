@@ -3,9 +3,6 @@
 export const sessionRefreshCopy = {
   button: '刷新会话状态',
   buttonTitle: '刷新会话状态：重新读取已保存的会话和运行记录；排队的任务保持暂停。',
-  reconnecting: '正在读取会话状态',
-  unknown: '状态不确定，请点“刷新会话状态”',
-  stages: { query: '查询有没有运行在进行', reconnect: '接上还在进行的运行', archive: '核对并恢复已保存的记录', settle: '核对运行的最终状态' },
+  loading: '正在读取会话',
+  unknown: '会话没读出来，请点“刷新会话状态”',
 };
-/** 这个页面在等另一个标签页的运行结束。 */
-export const otherTabNotice = '另一个标签页正在运行第五关的任务，这个页面现在不能操作。等它运行结束，或者把它关掉以后，这个页面会自动跟上。';

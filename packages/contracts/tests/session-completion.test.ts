@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { CompletionSnapshotSchema, EvaluationReportSchema, SessionSubmissionResponseSchema, SubmissionSnapshotSchema } from '../src';
+import { CompletionSnapshotSchema, EvaluationReportSchema, SessionSubmissionResponseSchema, SubmissionSnapshotSchema, finalRun } from '../src';
+import type { SubmissionWork } from '../src';
 import { fixtureIncompleteEvaluation, fixtureModelResponse, fixtureRunReport, fixtureTime } from '../fixtures';
 
 function combined() {
@@ -12,18 +13,18 @@ function combined() {
   };
   const snapshot = SubmissionSnapshotSchema.parse({ schemaVersion: '1.0.0', submissionId: evaluation.evaluationId, commandId: 'submit', workspaceId: 'workspace', levelId: evaluation.snapshot.levelId, configurationFingerprint: 'f'.repeat(64), solution: evaluation.snapshot.solution, program: evaluation.snapshot.program, bindings: evaluation.snapshot.bindings, limits: { maxSteps: 256, maxModelCalls: 6, maxToolCalls: 4, maxDurationMs: 600000, maxContextCodePoints: 290816, maxInputCodePoints: 2000, maxSystemCodePoints: 2000, maxUserCodePoints: 2000, maxOutputTokens: 4096, modelTimeoutMs: 120000, toolTimeoutMs: 30000, maxDownloadBytes: 2097152, maxDecodedBytes: 2097152, maxRedirects: 5 }, createdAt: fixtureTime, arithmetic: work('arithmetic'), conditionals: work('conditionals') });
   evaluation.snapshot.sessionSubmission = snapshot;
-  const attempt = { attemptId: 'combined-check', runId: snapshot.arithmetic.finalRunId, startedAt: fixtureTime, endedAt: fixtureTime, judgement: null, evidence: null, cleanup: null, diagnostics: [] };
+  const attempt = { attemptId: 'combined-check', runId: finalRun(snapshot.works[0]!).runId, startedAt: fixtureTime, endedAt: fixtureTime, judgement: null, evidence: null, cleanup: null, diagnostics: [] };
   evaluation.slots[0]!.attempts = [attempt];
   evaluation.slots[0]!.acceptedResult = { evaluationId: evaluation.evaluationId, slotId: evaluation.slots[0]!.slotId, attemptId: attempt.attemptId, runId: attempt.runId, outcome: 'success', summary: 'Both actual works passed.', evidenceId: 'combined-evidence', acceptedAt: fixtureTime };
   const formal = EvaluationReportSchema.parse({ ...evaluation, status: 'completed', conclusion: 'passed' });
-  const result = (topic: 'arithmetic' | 'conditionals') => ({ topic, agentSessionId: topic, runId: snapshot[topic].finalRunId, status: 'passed', diagnostics: [], freeTextSemanticsVerified: false });
-  const response = SessionSubmissionResponseSchema.parse({ schemaVersion: '1.0.0', snapshot, report: { schemaVersion: '1.0.0', submissionId: snapshot.submissionId, reportId: 'grade', configurationFingerprint: snapshot.configurationFingerprint, status: 'passed', arithmetic: result('arithmetic'), conditionals: result('conditionals'), createdAt: fixtureTime }, evaluationReport: formal });
+  const result = (work: SubmissionWork) => ({ topic: work.topic, agentSessionId: work.agentSessionId, runId: finalRun(work).runId, status: 'passed', diagnostics: [], freeTextSemanticsVerified: false });
+  const response = SessionSubmissionResponseSchema.parse({ schemaVersion: '1.0.0', snapshot, report: { schemaVersion: '1.0.0', submissionId: snapshot.submissionId, reportId: 'grade', configurationFingerprint: snapshot.configurationFingerprint, status: 'passed', works: snapshot.works.map(result), createdAt: fixtureTime }, evaluationReport: formal });
   return response;
 }
 it('retains both actual works through the original completion snapshot and strict 1/1', () => {
   const value = combined();
   const completion = CompletionSnapshotSchema.parse({ snapshotId: 'completion', evaluationId: value.evaluationReport!.evaluationId, evaluationSnapshot: value.evaluationReport!.snapshot, levelId: value.snapshot.levelId, levelVersion: value.evaluationReport!.snapshot.levelVersion, passedEvidenceSummary: 'both works', rewards: [], createdAt: fixtureTime });
-  expect(completion.evaluationSnapshot.sessionSubmission?.conditionals.finalRunId).toBe('actual-conditionals');
+  expect(finalRun(completion.evaluationSnapshot.sessionSubmission!.works[1]!).runId).toBe('actual-conditionals');
   expect(value.evaluationReport!.slots[0]!.acceptedResult!.runId).toBe('actual-arithmetic');
   expect(EvaluationReportSchema.safeParse({ ...value.evaluationReport, snapshot: { ...value.evaluationReport!.snapshot, rule: { trials: 2, requiredSuccesses: 2 } } }).success).toBe(false);
 });
@@ -31,10 +32,10 @@ it('rejects a synthetic anchor, incomplete B, changed material and mismatched co
   const value = combined(), wrong = structuredClone(value);
   wrong.evaluationReport!.slots[0]!.acceptedResult!.runId = 'synthetic-combination';
   expect(SessionSubmissionResponseSchema.safeParse(wrong).success).toBe(false);
-  const missingB = structuredClone(value); missingB.snapshot.conditionals.finalReport.calls = [];
+  const missingB = structuredClone(value); missingB.snapshot.works[1]!.runs.at(-1)!.report.calls = [];
   missingB.evaluationReport!.snapshot.sessionSubmission = missingB.snapshot;
   expect(SessionSubmissionResponseSchema.safeParse(missingB).success).toBe(false);
-  const grade = structuredClone(value); grade.report.conditionals.status = 'not_passed';
+  const grade = structuredClone(value); grade.report.works[1]!.status = 'not_passed';
   expect(SessionSubmissionResponseSchema.safeParse(grade).success).toBe(false);
   const changed = structuredClone(value); changed.snapshot.configurationFingerprint = 'e'.repeat(64);
   expect(SessionSubmissionResponseSchema.safeParse(changed).success).toBe(false);

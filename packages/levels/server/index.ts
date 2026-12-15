@@ -11,6 +11,8 @@ import { createCallToolsPackage } from './call-tools';
 import { createBuildLoopPackage } from './build-loop';
 import { createSessionControlPackage } from './session-control';
 export { createSessionControlPackage, createSessionSubmissionService } from './session-control';
+export { createSessionLevelPackage } from './session-level';
+export type { SessionLevelPackageOptions } from './session-level';
 export { createComposeMessagesPackage } from './compose-messages';
 export { createBuildLoopPackage } from './build-loop';
 export { createCallToolsPackage } from './call-tools';
@@ -22,8 +24,16 @@ export interface BackendLevelPackage {
   resolveAuthoring?: NonNullable<ApplicationRegistration['resolveAuthoring']>;
   validateRetainedInput?: NonNullable<ApplicationRegistration['validateRetainedInput']>;
   resolveCases(input: FixedInput, purpose: RunPurpose): Result<CasePlan[]>;
+  /** 旧预算（单次回复 4096）时用的那一份包。只有第五关有：它开放时用的是旧预算，没写明预算的方案按它算。 */
+  legacyBudget?: () => BackendLevelPackage;
 }
 const fail = (code: string, message: string, path: string[] = []): Result<never> => ({ ok: false, diagnostics: [{ code, message, path, source: 'configuration', severity: 'error', retryable: false }] });
+/**
+ * 课程目录在方案身份里的样子，固定成 0.5.0 的内容。
+ * 目录文字和产品版本号不影响方案怎么运行，但第五关开放时已经把它们算进了配置指纹。
+ * 固定住以后，登记新关卡、升版本号都不会让学习者做好的作品变成"旧方案"。不要改这里。
+ */
+const COURSE_IDENTITY = { id: 'agent-learning', version: '1.2.0', productVersion: '0.5.0', title: '从零开始的 Agent 学习', futureRoute: [{ title: '已开放 · 前五关', description: '连接模型 → 组装消息 → 调用工具 → 搭建循环 → 会话与运行控制。' }, { title: '第六至十一关 · 尚未开放', description: '上下文管理与压缩 → Skill 与项目资源 → 长期记忆 → 编程工具与权限 → 子 Agent → 综合挑战。' }], levels: ['connect-model', 'compose-messages', 'call-tools', 'build-loop', 'session-control'].map(id => ({ id, version: '1.0.0' })) };
 export function dependency(kind: DependencySnapshot['kind'], ref: VersionedRef, value: unknown): DependencySnapshot {
   const content = NonSensitiveJsonSchema.parse(value);
   return { kind, id: ref.id, version: ref.version, digest: sha256Hex(JSON.stringify(content)), content };
@@ -57,8 +67,8 @@ export function createConnectModelPackage(): BackendLevelPackage {
 }
 /** This is the real registration path; architecture tests inject local packages,
  * registries and test profiles without exporting them from the production catalog. */
-export function createCourseRegistration(options: { packages?: readonly BackendLevelPackage[]; capabilities?: CapabilityRegistry; views?: readonly VersionedRef[]; tools?: readonly VersionedRef[]; metadata?: Omit<CourseManifest, 'levels'> } = {}): ApplicationRegistration & { getExecutionProfile(id: string, version: string): ExecutionProfile | undefined } {
-  const entries = options.packages ?? [createConnectModelPackage(), createComposeMessagesPackage(), createCallToolsPackage(), createBuildLoopPackage(), createSessionControlPackage()]; const metadata = options.metadata ?? courseMetadata;
+export function createCourseRegistration(options: { packages?: readonly BackendLevelPackage[]; /** 正式关卡以外再加几关。只给测试用。 */ extra?: readonly BackendLevelPackage[]; capabilities?: CapabilityRegistry; views?: readonly VersionedRef[]; tools?: readonly VersionedRef[]; metadata?: Omit<CourseManifest, 'levels'> } = {}): ApplicationRegistration & { getExecutionProfile(id: string, version: string): ExecutionProfile | undefined } {
+  const entries = options.packages ?? [createConnectModelPackage(), createComposeMessagesPackage(), createCallToolsPackage(), createBuildLoopPackage(), createSessionControlPackage(), ...options.extra ?? []]; const metadata = options.metadata ?? courseMetadata;
   const catalog = createLevelCatalog(entries.map(item => item.public), metadata);
   const unique = <T extends VersionedRef>(items: T[]) => [...new Map(items.map(item => [`${item.id}@${item.version}`, item])).values()];
   const environments = createEnvironmentRegistry(unique(entries.map(item => item.environment)));
@@ -69,13 +79,13 @@ export function createCourseRegistration(options: { packages?: readonly BackendL
   }
   const find = (id: string, version: string, budgetPolicy?: SessionBudgetPolicy) => {
     const entry = entries.find(item => item.public.level.id === id && item.public.level.version === version);
-    if (!entry || id !== 'session-control') return entry;
+    if (!entry?.legacyBudget) return entry;
     const policy = SessionBudgetPolicySchema.parse(budgetPolicy ?? SESSION_LEGACY_BUDGET);
     if (policy !== SESSION_LEGACY_BUDGET) return entry;
-    const historical = createSessionControlPackage(SESSION_LEGACY_BUDGET);
+    const historical = entry.legacyBudget();
     return { ...historical, profile: { ...historical.profile, origin: entry.profile.origin, requiredEvidenceOrigin: entry.profile.requiredEvidenceOrigin } };
   };
-  const profileFor = (entry: BackendLevelPackage): ExecutionProfile => ({ ...structuredClone(entry.profile), dependencies: [...structuredClone(entry.profile.dependencies), dependency('course', { id: metadata.id, version: metadata.version }, catalog.getCourse(metadata.version))] });
+  const profileFor = (entry: BackendLevelPackage): ExecutionProfile => ({ ...structuredClone(entry.profile), dependencies: [...structuredClone(entry.profile.dependencies), dependency('course', { id: metadata.id, version: metadata.version }, options.packages || options.metadata ? catalog.getCourse(metadata.version) : COURSE_IDENTITY)] });
   return { catalog, environments, judges, getExecutionProfile: (id, version) => { const entry = entries.find(item => item.public.level.id === id && item.public.level.version === version); return entry ? profileFor(entry) : undefined; },
     resolveSessionLevel(level, budgetPolicy) { return structuredClone(find(level.id, level.version, budgetPolicy)?.public.level ?? level); },
     resolveAuthoring(level, solution, input, budgetPolicy) {

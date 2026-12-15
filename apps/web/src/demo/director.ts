@@ -7,6 +7,7 @@ import { BUILD_LOOP_PROMPTS } from '../../../../packages/levels/src/build-loop';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
 import type { CanvasLevelId } from '../../../../packages/levels/src/canvas-tasks';
 import { COMPOSE_INPUTS } from '../../../../packages/levels/src/compose-messages';
+import { SESSION_LEVELS } from '../../../../packages/levels/src/session-levels';
 import { officialConnection } from '../credentials/connection-controller';
 import type { SavedConnection } from '../workspace/page-bridge';
 import { emptyCanvas } from '../editor/sharedcanvas';
@@ -110,7 +111,7 @@ export async function seedDemo(options: DemoSeedOptions): Promise<DemoSeedResult
   for (const levelId of CANVAS_LEVEL_IDS) {
     if (options.drafts && !await options.drafts.load(workspaceId, levelId)) await options.drafts.save(workspaceId, levelId, demoDraft(workspaceId, levelId));
   }
-  if (options.tutorials) for (const levelId of [...CANVAS_LEVEL_IDS, 'session-control']) {
+  if (options.tutorials) for (const levelId of [...CANVAS_LEVEL_IDS, ...SESSION_LEVELS.map(item => item.level.id)]) {
     const tutorial = getLevelTutorial(levelId);
     if (!tutorial) continue;
     const tutorialScope = { workspaceId, origin: 'test' as const, levelId, introRevision: tutorial.introRevision };

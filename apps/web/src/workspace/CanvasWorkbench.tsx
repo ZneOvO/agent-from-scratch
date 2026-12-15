@@ -10,7 +10,7 @@ import { BarPortal } from '../ui/BarPortal';
 import { ToolDeclarationSchema, VERSIONS, CANVAS_LEGACY_BUDGET, NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
 import type { ApiClient, Diagnostic, ExecutionEvidence, JsonObject } from '@agent-learning/contracts';
 import type { CanvasTarget } from '@agent-learning/contracts';
-import { COMPOSE_INPUTS, TOOL_TASK_PROMPT, canvasBudgetLimits, canvasPolicyForLimits } from '../../../../packages/levels/src';
+import { COMPOSE_INPUTS, SESSION_LEVELS, TOOL_TASK_PROMPT, canvasBudgetLimits, canvasPolicyForLimits } from '../../../../packages/levels/src';
 import { teachingQuantityDiagnostics } from '../../../../packages/capabilities/src';
 import { officialConnection } from '../credentials/connection-controller';
 import type { CanvasConnectionController, ConnectionSnapshot } from '../credentials/connection-controller';
@@ -23,7 +23,7 @@ import type { PageBridge } from './page-bridge';
 import { TeachingCanvas, defaultConfig } from '../editor/sharedcanvas';
 import { removeElements } from '../editor/sharedcanvas/state';
 import type { CanvasDocument, CanvasLocation, CanvasTransactionHandle, ComponentDetailsTab } from '../editor/sharedcanvas';
-import { ApiFailure, HttpApiClient } from '../api/client';
+import { ApiFailure } from '../api/client';
 import { canvasApi, canvasRequest } from './canvas-api';
 import type { CanvasCatalog, CanvasCompilation, CanvasCompileRequest, CanvasEvaluationResponse, CanvasProgress, CanvasRunView } from './canvas-api';
 import { CanvasWorkspaceStore, newCanvasLearningDraft } from './canvas-store';
@@ -300,8 +300,7 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
   const observedMethod = compilation?.method?.methodHash;
   useEffect(() => {
     if (!run || observedMethod !== run.method.methodHash) { runtimeObserver.detach(); return; }
-    const observationApi = props.api instanceof HttpApiClient ? props.api.observeWorkspace(workspaceId) : props.api;
-    void runtimeObserver.watch(observationApi, { workspaceId, documentId: key, sessionId: props.sessionId, methodId: observedMethod }, { run, evidence }, async () => {
+    void runtimeObserver.watch(props.api, { workspaceId, documentId: key, sessionId: props.sessionId, methodId: observedMethod }, { run, evidence }, async () => {
       await reader.refresh(); const value = reader.getSnapshot();
       return value.run ? { run: value.run, evidence: value.evidence } : null;
     });
@@ -696,6 +695,6 @@ function WorkbenchView(p: ViewProps) {
       if (restoreFocus) requestAnimationFrame(() => p.evaluationButton.current?.focus({preventScroll:true}));
     }} selectCase={caseId => { p.update({caseId}); requestAnimationFrame(() => taskTrigger.current?.focus({preventScroll:true})); }}
       openInputs={() => { settingsOpener.current = p.evaluationButton.current; setSettings('input'); }}
-      enterLevel={() => p.onNext(ids[number] ?? 'session-control')} />}
+      enterLevel={() => { const next = ids[number] ?? SESSION_LEVELS.find(item => item.inherits.levelId === p.catalog.taskSet.levelId)?.level.id; if (next) p.onNext(next); }} />}
   </section>;
 }

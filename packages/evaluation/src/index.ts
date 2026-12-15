@@ -4,5 +4,8 @@ export { prepareEvaluation } from './preparation';
 export type { EvaluationPreparationRequest, EvaluationPreparation } from './preparation';
 export { createJudgeRegistry } from './registry';
 export { createSessionSubmissionService } from './session-submission';
+export { createSessionDeliveryService, DELIVERY_RULES } from './session-delivery';
+export { createDeliveryCheck } from './delivery-check';
+export type { DeliveryCheckOptions, DeliveryRule, WorkInspection } from './delivery-check';
 export { gradeCanvasRun, canvasReturnedHistory } from './canvas';
 export type { CanvasGrade, CanvasGradePayload } from './canvas';
