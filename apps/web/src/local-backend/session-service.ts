@@ -4,10 +4,12 @@ import { PreparedRunSchema, SessionCompilationResponseSchema, SolutionSpecSchema
 import type { CompileResult, Diagnostic, ExecutionProfile, FixedInput, LevelManifest, Result, RuntimeDependencies, SessionCompilationRequest, SessionCompilationResponse, SessionConfigurationSnapshot, SessionSubmissionService } from '@agent-learning/contracts';
 import { compileSessionForExecution, configurationFingerprint } from '../../../../packages/authoring/src';
 import { createCapabilityRegistry, stableJson as canonical } from '../../../../packages/capabilities/src';
-import { createSessionSubmissionService } from '../../../../packages/evaluation/src/session-submission';
+import { createSessionDeliveryService } from '../../../../packages/evaluation/src/session-delivery';
 import { verifyRealSessionSources } from '../../../../packages/integrations/src';
 import type { IntegrationHost } from '../../../../packages/integrations/src';
 import type { createCourseRegistration } from '../../../../packages/levels/server';
+import { getSessionLevel } from '../../../../packages/levels/src/session-levels';
+import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
 import { createRuntimeService } from '../../../../packages/runtime/src';
 import type { CredentialVault } from './credential-vault';
 import { SessionControl, SessionFault } from './session-control';
@@ -31,6 +33,8 @@ export interface SessionServiceOptions {
   /** 只给测试用。 */
   hooks?: SessionHooks;
   submissionService?: SessionSubmissionService;
+  /** 只给测试用：正式登记以外的关卡。 */
+  extraLevels?: readonly SessionLevelDefinition[];
 }
 export type { SessionHooks } from './session-control';
 export interface OpenSessionOptions { store: IndexedSessionStore; levelId: string; presence?: SessionPresence | undefined; ownerId?: string; selectedSession?: string | undefined }
@@ -86,7 +90,7 @@ export function createSessionService(options: SessionServiceOptions) {
   const sessionHost: SessionHost = {
     runtime, recorder, hooks: options.hooks ?? {}, compile,
     noSecret: content => options.noSecret(content), canvasActive: () => options.canvasActive(), closed: () => options.closed(), now: options.now ?? Date.now,
-    deliver: createSessionDelivery(recorder, options.submissionService ?? createSessionSubmissionService()),
+    deliver: createSessionDelivery(recorder, options.submissionService ?? createSessionDeliveryService()),
     async prepare(configuration, topic, selectedInput) {
       const compiled = await compileTrustedSession({ levelId: configuration.levelId, levelVersion: configuration.levelVersion, solution: configuration.solution, bindingRefs: configuration.bindingRefs, maxModelCalls: configuration.maxModelCalls, ...(configuration.budgetPolicy ? { budgetPolicy: configuration.budgetPolicy } : {}), topic, currentInput: selectedInput.text });
       if (!('snapshot' in compiled)) throw new SessionFault('SESSION_SCOPE', 400, compiled.result.diagnostics.map(item => item.message).join('; '));
@@ -107,8 +111,9 @@ export function createSessionService(options: SessionServiceOptions) {
   return {
     /** 打开一关的会话。同一个页面里每关打开一次。 */
     async open({ store, levelId, presence, selectedSession, ownerId = crypto.randomUUID() }: OpenSessionOptions): Promise<SessionControl> {
+      const definition = getSessionLevel(levelId) ?? options.extraLevels?.find(item => item.level.id === levelId); if (!definition) throw new SessionFault('SESSION_SCOPE', 404);
       if (!shared || shared.store !== store) { shared = { store, lease: new SessionLease(store, await store.workspaceId(), ownerId) }; presence?.announce(shared.lease.ownerId); }
-      const control = SessionControl.open(sessionHost, { store, levelId, lease: shared.lease, presence, selectedSession }); controls.add(control); return control;
+      const control = SessionControl.open(sessionHost, { definition, store, lease: shared.lease, presence, selectedSession }); controls.add(control); return control;
     },
     /**
      * 页面看运行过程用的三样：报告、事件、调用内容。它们和第 1–4 关走同一组 `/runs/...` 接口。

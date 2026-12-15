@@ -16,7 +16,7 @@ export interface SessionKernelEditorProps {
   solution: DraftSolution;
   definitions: readonly CapabilityDefinition[];
   scope: SessionEditScope;
-  round: 1 | 2 | 3 | 4 | 5;
+  round: number;
   diagnostics: readonly Diagnostic[];
   onCommand(command: SessionEditorCommand): void;
   projection?: CodeProjection;

@@ -9,7 +9,7 @@ import type { CallRecord } from './model';
 import { FixedInputSchema, PreparedRunSchema, RunReportSchema } from './runtime';
 import type { FixedInput, PreparedRun, RunReport, TerminalRunStatus } from './runtime';
 import { ProgramSchema, SolutionSpecSchema, SourceMapSchema } from './solution';
-import { SubmissionSnapshotSchema } from './session';
+import { finalRun, SubmissionSnapshotSchema } from './session';
 
 export const EvidenceBundleSchema = z.strictObject({ evidenceId: IdSchema, runId: IdSchema, environmentId: IdSchema, origin: z.enum(['real', 'test']), collectedAt: TimestampSchema, calls: z.array(CallRecordSchema), modelResponses: z.array(ModelResponseSchema), toolResults: z.array(ToolResultSchema), artifacts: z.array(ContentRefSchema), observations: NonSensitiveObjectSchema });
 export type EvidenceBundle = z.infer<typeof EvidenceBundleSchema>;
@@ -34,7 +34,7 @@ export const EvaluationSnapshotSchema = z.strictObject({
 }).superRefine((snapshot, ctx) => {
   if (snapshot.sessionSubmission) {
     const material = snapshot.sessionSubmission;
-    if (snapshot.rule.trials !== 1 || snapshot.rule.requiredSuccesses !== 1 || material.levelId !== snapshot.levelId || JSON.stringify(material.solution) !== JSON.stringify(snapshot.solution) || JSON.stringify(material.program) !== JSON.stringify(snapshot.program) || JSON.stringify(material.bindings) !== JSON.stringify(snapshot.bindings)) ctx.addIssue({ code: 'custom', path: ['sessionSubmission'], message: 'SESSION_SUBMISSION_IDENTITY: combined 1/1 uses the actual fixed configuration and both works' });
+    if (snapshot.rule.trials !== 1 || snapshot.rule.requiredSuccesses !== 1 || material.levelId !== snapshot.levelId || JSON.stringify(material.solution) !== JSON.stringify(snapshot.solution) || JSON.stringify(material.program) !== JSON.stringify(snapshot.program) || JSON.stringify(material.bindings) !== JSON.stringify(snapshot.bindings)) ctx.addIssue({ code: 'custom', path: ['sessionSubmission'], message: 'SESSION_SUBMISSION_IDENTITY: a combined 1/1 grade uses the actual fixed configuration and works' });
   }
   if (snapshot.cases.length !== snapshot.rule.trials) ctx.addIssue({ code: 'custom', path: ['cases'], message: 'CASE_COUNT: a snapshot must fix every trial case' });
   if (new Set(snapshot.cases.map(item => item.slotId)).size !== snapshot.cases.length) ctx.addIssue({ code: 'custom', path: ['cases'], message: 'DUPLICATE_SLOT: trial slots must be unique' });
@@ -55,9 +55,9 @@ export const EvaluationReportSchema = z.discriminatedUnion('status', [
     if (accepted && (accepted.evaluationId !== report.evaluationId || accepted.slotId !== slot.slotId || !slot.attempts.some(attempt => attempt.attemptId === accepted.attemptId))) ctx.addIssue({ code: 'custom', path: ['slots', index, 'acceptedResult'], message: 'RESULT_IDENTITY: acceptance must refer to this evaluation, slot and attempt' });
   });
   if (report.snapshot.sessionSubmission) {
-    const material = report.snapshot.sessionSubmission, anchor = material.arithmetic.finalRunId;
-    if (report.evaluationId !== material.submissionId || report.slots.some(slot => slot.acceptedResult && slot.acceptedResult.runId !== anchor)) ctx.addIssue({ code: 'custom', message: 'SESSION_COMBINATION_ANCHOR: use the submission identity and actual arithmetic final Run anchor' });
-    if (report.status === 'completed' && report.conclusion === 'passed' && [material.arithmetic, material.conditionals].some(work => work.finalReport.status !== 'completed' || work.exerciseReport.status !== 'completed' || work.finalReport.runId !== work.finalRunId || work.exerciseReport.runId !== work.exerciseRunId || !work.finalReport.calls.some(call => call.callId === work.finalCallId && call.status === 'completed') || !work.exerciseReport.calls.some(call => call.callId === work.exerciseCallId && call.status === 'completed') || work.finalResponse.callId !== work.finalCallId || work.exerciseResponse.callId !== work.exerciseCallId)) ctx.addIssue({ code: 'custom', message: 'SESSION_COMBINATION_WORKS: both actual final/exercise works must be complete' });
+    const material = report.snapshot.sessionSubmission, anchor = finalRun(material.works[0]!).runId;
+    if (report.evaluationId !== material.submissionId || report.slots.some(slot => slot.acceptedResult && slot.acceptedResult.runId !== anchor)) ctx.addIssue({ code: 'custom', message: 'SESSION_COMBINATION_ANCHOR: use the submission identity and the first work\'s final Run as anchor' });
+    if (report.status === 'completed' && report.conclusion === 'passed' && material.works.flatMap(work => work.runs).some(run => run.report.status !== 'completed' || run.report.runId !== run.runId || !run.report.calls.some(call => call.callId === run.callId && call.status === 'completed') || run.response.callId !== run.callId)) ctx.addIssue({ code: 'custom', message: 'SESSION_COMBINATION_WORKS: every selected run must be complete' });
   }
   if (report.status === 'completed') {
     if (report.slots.some(slot => slot.acceptedResult === null)) ctx.addIssue({ code: 'custom', path: ['status'], message: 'INCOMPLETE_RESULTS: no full grade until every slot has one accepted result' });

@@ -4,11 +4,10 @@ import { compile, configurationFingerprint, inheritSessionCapability } from '../
 import { createCapabilityRegistry } from '../../capabilities/src';
 import { createCourseRegistration, validatePackage } from '../server';
 import { createLevelCatalog, publishedPackages } from '../src';
-import { advanceSessionSolution, importBuildLoopToSession, importSessionToContext, sessionArtifactFormat, sessionControlLevel, sessionControlRewardTemplate, sessionControlRules, sessionFixedInput, sessionRoundInput, sessionRoundReference, sessionRoundScope, SESSION_ROUNDS, sessionControlTeaching } from '../src/session-control';
+import { advanceSessionSolution, importBuildLoopToSession, sessionArtifactFormat, sessionControlLevel, sessionControlRewardTemplate, sessionControlRules, sessionFixedInput, sessionRoundInput, sessionRoundReference, sessionRoundScope, SESSION_ROUNDS, sessionControlTeaching } from '../src/session-control';
 import { compareSessionArtifacts, parseSessionArtifact, sessionArtifactView, SESSION_PUBLIC_QUESTIONS } from '../src/session-artifact';
 import { artifact } from '../../../tests/fixtures/level05/session-artifact';
 import { buildLoopCompletion } from '../../../tests/fixtures/level04/completion';
-import { fixtureIncompleteEvaluation } from '../../contracts/fixtures';
 
 describe('session-control public artifact', () => {
   it.each(['arithmetic', 'conditionals'] as const)('parses disclosed %s questions, reordered display and actual correct values', topic => {
@@ -60,7 +59,6 @@ it('publishes five levels and compiles each learned reference while keeping each
   const catalog = createLevelCatalog([...publishedPackages, { level: receiver, teaching: [], hints: [] }]);
   expect(validatePackage(receiver, { ...profile, level: { id: receiver.id, version: receiver.version } }, { catalog, capabilities: registry, environments: registration.environments, judges: registration.judges, views: [{ id: 'session', version: '1.0.0' }], tools: [{ id: 'read_webpage', version: '1.0.0' }] }).ok).toBe(true);
   expect(Object.keys(receiving)).not.toContain('history');
-  expect(() => importSessionToContext({ ...completion, levelId: 'session-control', evaluationSnapshot: fixtureIncompleteEvaluation.snapshot })).toThrow();
 });
 const rulesFor = (solution: Parameters<typeof sessionControlRules>[2]) => sessionControlRules(5, 6, solution).limits;
 

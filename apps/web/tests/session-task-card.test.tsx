@@ -5,8 +5,10 @@ import { SessionTaskCard } from '../src/levels/session/SessionTaskCard';
 import type { SessionControlState } from '../src/local-backend/session-control';
 import { makeInput,makeSession,makeIdentity } from './session-material';
 import { fixtureRunReport } from '../../../packages/contracts/fixtures';
-import { sessionControlLevel } from '../../../packages/levels/src';
-import { ROUND_COPY } from '../src/levels/session/round-copy';
+import { ROUND_COPY } from '../src/levels/session/level-05/copy';
+import { levelFivePage as page } from '../src/levels/session/level-05/page';
+import { sessionTexts } from '../src/levels/session/page';
+const words=sessionTexts(page);
 afterEach(cleanup);
 const a=makeSession('a'),b={...makeSession('b'),topic:'conditionals' as const};
 function state():SessionControlState {
@@ -21,7 +23,7 @@ function state():SessionControlState {
 }
 it.each([1,2,3,4,5] as const)('round %s preserves lesson requirements, selected B and active A',round=>{
   const value=state(),before=JSON.stringify(value);
-  const view=render(<SessionTaskCard state={value} round={round} level={sessionControlLevel} text={()=>''} onInput={vi.fn()}/>);
+  const view=render(<SessionTaskCard state={value} round={round} page={page} words={words} text={()=>''} onInput={vi.fn()}/>);
   expect(view.container.textContent).toContain(ROUND_COPY[round].goal);
   for(const step of ROUND_COPY[round].steps)expect(view.container.textContent).toContain(step);
   expect(view.container.textContent).toContain('B 最新真实任务');
@@ -33,13 +35,13 @@ it.each([1,2,3,4,5] as const)('round %s preserves lesson requirements, selected 
 });
 it('no session does not invent A, a task template or a consumed Run',()=>{
   const value={...state(),archive:null,selectedSession:null,activeSession:null,run:null};
-  const {container}=render(<SessionTaskCard state={value} round={1} level={sessionControlLevel} text={()=>'unowned text'} onInput={vi.fn()}/>);
+  const {container}=render(<SessionTaskCard state={value} round={1} page={page} words={words} text={()=>'unowned text'} onInput={vi.fn()}/>);
   expect(screen.getByText('尚未选择会话')).toBeTruthy();expect(container.textContent).not.toContain('unowned text');expect(container.querySelector('[data-input-source]')).toBeNull();
 });
 it('clearing the editor does not erase the current Run input',()=>{
   const value=state();value.selectedSession='a';value.archive={...value.archive!,session:a,inputs:[{...makeInput(a),text:'A 原 Run 输入',state:'consumed',consumedByRunId:'run-a'}]};
-  const {container,rerender}=render(<SessionTaskCard state={value} round={3} level={sessionControlLevel} text={()=>'刚编辑的另一个输入'} onInput={vi.fn()}/>);
+  const {container,rerender}=render(<SessionTaskCard state={value} round={3} page={page} words={words} text={()=>'刚编辑的另一个输入'} onInput={vi.fn()}/>);
   expect(container.querySelector('[data-input-source=consumed]')?.textContent).toContain('A 原 Run 输入');
-  rerender(<SessionTaskCard state={value} round={3} level={sessionControlLevel} text={()=>''} onInput={vi.fn()}/>);
+  rerender(<SessionTaskCard state={value} round={3} page={page} words={words} text={()=>''} onInput={vi.fn()}/>);
   expect(container.querySelector('[data-input-source=consumed]')?.textContent).toContain('A 原 Run 输入');
 });

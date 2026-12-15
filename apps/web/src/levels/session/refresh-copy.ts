@@ -6,5 +6,3 @@ export const sessionRefreshCopy = {
   loading: '正在读取会话',
   unknown: '会话没读出来，请点“刷新会话状态”',
 };
-/** 这个页面在等另一个标签页的运行结束。 */
-export const otherTabNotice = '另一个标签页正在运行第五关的任务，这个页面现在不能操作。等它运行结束，或者把它关掉以后，这个页面会自动跟上。';

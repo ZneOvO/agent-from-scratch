@@ -3,7 +3,10 @@
 import 'fake-indexeddb/auto';
 import { VERSIONS } from '@agent-learning/contracts';
 import type { CredentialBindingStatus, Message, SessionArchive, SessionCompilationRequest, SessionDeliverySelection, SessionInput, SessionRunState, SessionSubmissionService, SolutionSpec } from '@agent-learning/contracts';
-import { createSessionSubmissionService } from '../../../packages/evaluation/src/session-submission';
+import { DELIVERY_RULES, createSessionDeliveryService } from '../../../packages/evaluation/src/session-delivery';
+import type { DeliveryRule } from '../../../packages/evaluation/src/delivery-check';
+import type { BackendLevelPackage } from '../../../packages/levels/server';
+import type { SessionLevelDefinition } from '../../../packages/levels/src/session-level';
 import { createTestIntegrations } from '../../../packages/integrations/testing';
 import type { Dispatcher } from '../../../packages/integrations/testing';
 import { sessionRoundReference } from '../../../packages/levels/src/session-control';
@@ -66,16 +69,19 @@ export interface SessionPageOptions {
   submissionService?: SessionSubmissionService;
   /** 交付检查认哪种来源。测试宿主写的是 test，所以默认认 test；想看正式规则就传 real。 */
   requiredOrigin?: 'real' | 'test';
+  /** 打开哪一关，默认第五关。extraLevel 是测试自己的会话关卡。 */
+  levelId?: string;
+  extraLevel?: { definition: SessionLevelDefinition; package: BackendLevelPackage; rule: DeliveryRule };
 }
 /** 一个"页面"：一份本地后端加第五关的会话控制。再调用一次、传同一个 browser，就是刷新后的新页面。 */
 export async function sessionPage(options: SessionPageOptions) {
   const browser = options.browser ?? sessionBrowser();
-  const { workspaceId } = browser;
+  const { workspaceId } = browser, levelId = options.levelId ?? 'session-control';
   const backend = createLocalBackend({
     workspaceId,
     host: credentials => createTestIntegrations(credentials, { dispatch: options.wire.dispatch }),
     store: { databaseName: browser.backendDatabase, claim: async () => true },
-    sessions: { submissionService: options.submissionService ?? createSessionSubmissionService({ requiredOrigin: options.requiredOrigin ?? 'test' }), ...(options.hooks ? { hooks: options.hooks } : {}) },
+    sessions: { submissionService: options.submissionService ?? createSessionDeliveryService({ requiredOrigin: options.requiredOrigin ?? 'test' }, [...DELIVERY_RULES, ...options.extraLevel ? [options.extraLevel.rule] : []]), ...(options.extraLevel ? { extraLevels: [options.extraLevel] } : {}), ...(options.hooks ? { hooks: options.hooks } : {}) },
     ...options.backend,
   });
   const calls: { url: string; method: string; status: number }[] = [];
@@ -102,14 +108,14 @@ export async function sessionPage(options: SessionPageOptions) {
   const workspace = new IndexedWorkspace(browser.workspaceDatabase);
   await (await workspace.db).put('workspaceIdentity', { key: 'primary', workspaceId });
   const store = new IndexedSessionStore(workspace);
-  const control = await backend.sessions.open({ store, levelId: 'session-control', presence: browser.tabs.presence, ...(options.ownerId ? { ownerId: options.ownerId } : {}) });
+  const control = await backend.sessions.open({ store, levelId, presence: browser.tabs.presence, ...(options.ownerId ? { ownerId: options.ownerId } : {}) });
   await control.recover().catch(() => undefined);
   const request = (value = solution, patch: Partial<SessionCompilationRequest> = {}) => ({ levelVersion: '1.0.0', solution: value, bindingRefs, maxModelCalls: 6, currentInput: '预检用的文字', ...patch });
   /** 走一遍预检，拿到启动要用的配置。 */
   async function configure(value = solution, patch: Partial<SessionCompilationRequest> = {}): Promise<StartConfiguration> {
     const { currentInput: _preview, ...body } = request(value, patch), response = await control.compile(request(value, patch));
     if (!response.result.ok || !response.configurationFingerprint) throw Error(JSON.stringify(response.result));
-    return { ...body, levelId: 'session-control', solution: value, configurationFingerprint: response.configurationFingerprint };
+    return { ...body, levelId, solution: value, configurationFingerprint: response.configurationFingerprint };
   }
   const run = (): SessionRunState | null => control.getSnapshot().run;
   const archive = (sessionId = control.getSnapshot().selectedSession!): SessionArchive => control.getSnapshot().archives.find(item => item.session.agentSessionId === sessionId)!;
@@ -130,8 +136,8 @@ export async function sessionPage(options: SessionPageOptions) {
   /** A、B 各跑三次：读资料、做练习、做成品。返回交付时选哪几次运行。 */
   async function prepareWorks(configuration: StartConfiguration): Promise<SessionDeliverySelection> {
     const a = await control.create('A', 'arithmetic'), b = await control.create('B', 'conditionals');
-    const work = async (sessionId: string) => { await runTask(configuration, '实际资料/练习任务', sessionId); const exerciseRunId = await runTask(configuration, '实际资料/练习任务', sessionId), finalRunId = await runTask(configuration, '实际资料/练习任务', sessionId); return { agentSessionId: sessionId, exerciseRunId, finalRunId }; };
-    return { configurationFingerprint: configuration.configurationFingerprint, arithmetic: await work(a.agentSessionId), conditionals: await work(b.agentSessionId) };
+    const work = async (sessionId: string) => { await runTask(configuration, '实际资料/练习任务', sessionId); const exercise = await runTask(configuration, '实际资料/练习任务', sessionId), selfTest = await runTask(configuration, '实际资料/练习任务', sessionId); return { agentSessionId: sessionId, runs: { exercise, 'self-test': selfTest } }; };
+    return { configurationFingerprint: configuration.configurationFingerprint, works: [{ topic: 'arithmetic', ...await work(a.agentSessionId) }, { topic: 'conditionals', ...await work(b.agentSessionId) }] };
   }
   return {
     backend, browser, workspaceId, workspace, store, control, calls, ok, transport, connect, solution, bindingRefs, request, configure, run, archive, stored, lease, settle, begin, runTask, prepareWorks,
@@ -139,4 +145,8 @@ export async function sessionPage(options: SessionPageOptions) {
     async close() { const { ownerId } = control; control.shutdown(); browser.tabs.gone(ownerId); await backend.close(); await workspace.close(); },
   };
 }
+/** 成绩、快照、选择里某个主题的那一份。 */
+export const workOf = <T extends { topic: string }>(value: { works: T[] }, topic: string): T => { const work = value.works.find(item => item.topic === topic); if (!work) throw Error(`no work for ${topic}`); return work; };
+/** 换掉选择里某个主题的会话或运行，其余不动。 */
+export const repick = (selection: SessionDeliverySelection, topic: string, change: { agentSessionId?: string; runs?: Record<string, string> }): SessionDeliverySelection => ({ ...selection, works: selection.works.map(work => work.topic === topic ? { ...work, ...change, runs: { ...work.runs, ...change.runs } } : work) });
 export type SessionPage = Awaited<ReturnType<typeof sessionPage>>;

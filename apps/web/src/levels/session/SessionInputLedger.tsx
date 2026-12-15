@@ -3,8 +3,8 @@ import { SESSION_CONTROL_BOUNDS } from '@agent-learning/contracts';
 import type { SessionControl, SessionControlState } from '../../local-backend/session-control';
 import { sessionInputState } from '../../workspace/session-input-state';
 
-export function SessionInputLedger({ state, controller, working, round, readOnly = false, onAction, onContinue }: {
-  state: SessionControlState; controller: SessionControl; working: boolean; round: number; readOnly?: boolean;
+export function SessionInputLedger({ state, controller, working, runs, readOnly = false, onAction, onContinue }: {
+  state: SessionControlState; controller: SessionControl; working: boolean; /** 这一轮能不能运行。 */ runs: boolean; readOnly?: boolean;
   onAction(operation: () => Promise<unknown>, recovery?: boolean): void; onContinue(inputId: string): void;
 }) {
   const [editing, setEditing] = useState<{ inputId: string; text: string } | null>(null);
@@ -16,7 +16,7 @@ export function SessionInputLedger({ state, controller, working, round, readOnly
       <div className="actions">
         {operation.canEdit && <button disabled={blocked} onClick={() => setEditing({ inputId: input.inputId, text: input.text })}>编辑此输入</button>}
         {operation.canWithdraw && <button disabled={blocked} onClick={() => onAction(() => controller.withdraw(input.inputId))}>撤回</button>}
-        {operation.canContinue && state.canStart && <button disabled={blocked || round === 1} onClick={() => onContinue(input.inputId)}>查看并继续运行</button>}
+        {operation.canContinue && state.canStart && <button disabled={blocked || !runs} onClick={() => onContinue(input.inputId)}>查看并继续运行</button>}
       </div>
       {edit && <div>
         {!operation.canEdit && <p>这条输入已经不能改了，你改的文字还留在这里。</p>}

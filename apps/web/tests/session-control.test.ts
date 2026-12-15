@@ -1,7 +1,7 @@
 // 会话控制的规则：谁先谁后、什么时候停、存盘失败怎么办、刷新和旧存档怎么接上。
 // 页面、存储、运行引擎都是正式代码，只有模型和网页是假线路。
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { actualArtifacts } from '../src/levels/session/presentation';
+import { readArtifacts } from '../src/levels/session/level-05/page';
 import { BUILD_LOOP_URLS } from '../../../packages/levels/src/build-loop';
 import { artifact } from '../../../tests/fixtures/level05/session-artifact';
 import { gate, sessionBrowser, sessionPage, sessionWire, tick, until } from '../../../tests/fixtures/level05/page';
@@ -154,9 +154,9 @@ describe('会话和方案', () => {
   });
   it('作品从存档里读：来源、会话和原文都对得上', async () => {
     const page = await open({ wire: sessionWire({ steps: [{ text: JSON.stringify(artifact('arithmetic')) }] }) }); const a = await page.control.create('A', 'arithmetic');
-    const runId = await page.runTask(await page.configure(), '做练习卷'), [work] = actualArtifacts(page.archive());
-    expect(work).toMatchObject({ runId, raw: JSON.stringify(artifact('arithmetic')), origin: 'test', session: { agentSessionId: a.agentSessionId, name: 'A', topic: 'arithmetic' }, artifact: { ok: true } });
-    await page.workspace.clearTrace(runId); expect(actualArtifacts(await page.stored())).toHaveLength(1);
+    const runId = await page.runTask(await page.configure(), '做练习卷'), [work] = readArtifacts(page.archive());
+    expect(work).toMatchObject({ runId, raw: JSON.stringify(artifact('arithmetic')), origin: 'test', session: { agentSessionId: a.agentSessionId, name: 'A', topic: 'arithmetic' }, role: 'exercise' });
+    await page.workspace.clearTrace(runId); expect(readArtifacts(await page.stored())).toHaveLength(1);
   });
   it('两个空闲的标签页：一边改了会话，另一边自动看到，并且能接着运行', async () => {
     const browser = sessionBrowser(), wire = sessionWire(), one = await open({ wire, browser }), other = await open({ wire, browser });

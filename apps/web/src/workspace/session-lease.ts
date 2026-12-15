@@ -1,6 +1,6 @@
 import type { SessionExecutionIdentity, SessionRunState } from '@agent-learning/contracts';
 import type { IndexedSessionStore } from './session-store';
-import type { LeaseRow } from './session-db';
+import type { LeaseRow, StoredRun } from './session-db';
 
 export const isTerminalSessionRun = (state: Pick<SessionRunState, 'status'>) => ['completed', 'failed', 'cancelled', 'interrupted'].includes(state.status);
 const released = (row: LeaseRow): LeaseRow => ({ workspaceId: row.workspaceId, fence: row.fence, ownerId: null, agentSessionId: null, commandId: null, lease: null });
@@ -11,6 +11,8 @@ const released = (row: LeaseRow): LeaseRow => ({ workspaceId: row.workspaceId, f
 export class SessionLease {
   private readonly channel: BroadcastChannel | undefined;
   private readonly listeners = new Set<() => void>();
+  /** 这个页面替已经关掉的页面收尾的那次运行。几个会话关卡共用这个标记，不一定是运行所在的那一关来收尾。 */
+  interrupted: StoredRun | null = null;
   constructor(readonly store: IndexedSessionStore, readonly workspaceId: string, readonly ownerId: string) {
     this.channel = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(`${store.workspace.name}:session-lease`);
     if (this.channel) this.channel.onmessage = () => { for (const listener of this.listeners) listener(); };

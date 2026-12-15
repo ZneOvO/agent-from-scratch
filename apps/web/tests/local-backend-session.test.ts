@@ -7,7 +7,7 @@ import { artifact } from '../../../tests/fixtures/level05/session-artifact';
 import { HttpApiClient } from '../src/api/client';
 import { RunObserver } from '../src/workspace/observer';
 import type { ObservationView } from '../src/workspace/observer';
-import { sessionPage, sessionSolution, sessionWire, until } from '../../../tests/fixtures/level05/page';
+import { repick, sessionPage, sessionSolution, sessionWire, until, workOf } from '../../../tests/fixtures/level05/page';
 
 const pages: Awaited<ReturnType<typeof sessionPage>>[] = [];
 afterEach(async () => { for (const page of pages.splice(0).reverse()) await page.close().catch(() => undefined); });
@@ -160,10 +160,10 @@ describe('第五关：本地后端', () => {
   it('交付：B 的公开题答错时不通过；只重做 B 就能通过，A 的记录接着用', async () => {
     const fixedB = [JSON.stringify(artifact('conditionals')), JSON.stringify(artifact('conditionals', 'self-test'))];
     const page = await open({ wire: sessionWire({ steps: [...deliverySteps(true), ...fixedB.map(text => ({ text }))] }) }), configuration = await page.configure(), selection = await page.prepareWorks(configuration);
-    const first = await page.control.deliver(selection), sessionId = selection.conditionals.agentSessionId;
-    expect(first.report.status).toBe('not_passed'); expect(first.report.arithmetic.status).toBe('passed'); expect(first.report.conditionals.status).toBe('not_passed');
-    const exerciseRunId = await page.runTask(configuration, '任务', sessionId), finalRunId = await page.runTask(configuration, '任务', sessionId);
-    const repaired = await page.control.deliver({ ...selection, conditionals: { agentSessionId: sessionId, exerciseRunId, finalRunId } });
+    const first = await page.control.deliver(selection), sessionId = workOf(selection, 'conditionals').agentSessionId;
+    expect(first.report.status).toBe('not_passed'); expect(first.report.works.map(work => work.status)).toEqual(['passed', 'not_passed']);
+    const exercise = await page.runTask(configuration, '任务', sessionId), selfTest = await page.runTask(configuration, '任务', sessionId);
+    const repaired = await page.control.deliver(repick(selection, 'conditionals', { runs: { exercise, 'self-test': selfTest } }));
     expect(repaired.report.status, JSON.stringify(repaired.report)).toBe('passed'); expect(page.control.getSnapshot().submissions).toEqual([first, repaired]);
   }, 60_000);
 

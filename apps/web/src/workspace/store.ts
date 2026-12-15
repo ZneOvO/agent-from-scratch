@@ -4,7 +4,7 @@ import type { DBSchema, IDBPDatabase } from 'idb';
 import { CompletionSnapshotSchema, ConversationRevisionSchema, DisplayEventSchema, DraftSchema, EvaluationReportSchema, EventGapSchema, PLATFORM_DEFAULTS, RunReportSchema, VERSIONS } from '@agent-learning/contracts';
 import type { CompletionSnapshot, ConversationRevision, Diagnostic, DisplayEvent, Draft, EvaluationReport, EventGap, JsonObject, LevelManifest, MigrationRegistry, Progress, Result, RunReport, SaveDraftResult, TeachingVisit, WorkspaceNotification, WorkspaceStore } from '@agent-learning/contracts';
 import { SecretGuard } from './privacy';
-import { importBuildLoopToSession, importCallToolsToBuildLoop } from '../../../../packages/levels/src';
+import { getSessionLevel, importCallToolsToBuildLoop } from '../../../../packages/levels/src';
 import { SESSION_TABLES, assertIdle } from './session-db';
 import type { SessionDB } from './session-db';
 
@@ -69,10 +69,11 @@ function starterDraft(level: LevelManifest, snapshots: readonly CompletionSnapsh
     const source = snapshots.filter(s => s.levelId === 'call-tools').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
     if (source) { solution = importCallToolsToBuildLoop(source.evaluationSnapshot.solution); baseSnapshotId = source.snapshotId; }
   }
-  if (level.id === 'session-control') {
-    const source = snapshots.filter(s => s.levelId === 'build-loop').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-    if (!source) throw new Error('需要第四关实际通关快照，不能用参考模板替代。');
-    solution = importBuildLoopToSession(source); baseSnapshotId = source.snapshotId;
+  const session = getSessionLevel(level.id);
+  if (session) {
+    const source = snapshots.filter(s => s.levelId === session.inherits.levelId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    if (!source) throw new Error('需要前一关实际的通关快照，不能用参考方案代替。');
+    solution = session.inherits.start(copy(source.evaluationSnapshot.solution)); baseSnapshotId = source.snapshotId;
   }
   return DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: `draft-${level.id}-${level.version}`, levelId: level.id, levelVersion: level.version, solution, editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, fieldValues: {}, autoHistoryEnabled: level.id === 'build-loop' && solution.agents[0]?.flow.nodes.find(n => n.id === 'messages')?.config.autoHistory === true }, revision: 0, baseSnapshotId, teachingStateRef: null, updatedAt: now() });
 }
@@ -122,7 +123,7 @@ export class IndexedWorkspace implements WorkspaceStore {
       return DraftSchema.parse(existing);
     }
     const draft = imported ? DraftSchema.parse(imported) : starterDraft(level, snapshots);
-    if (level.id === 'session-control' && !imported) draft.editorState.fieldValues.budgetPolicy = SESSION_CURRENT_BUDGET;
+    if (getSessionLevel(level.id) && !imported) draft.editorState.fieldValues.budgetPolicy = SESSION_CURRENT_BUDGET;
     this.secrets.assertSafe(draft);
     await tx.store.add(draft);
     await tx.done;
@@ -149,6 +150,8 @@ export class IndexedWorkspace implements WorkspaceStore {
       return { status: 'saved', draft: copy(saved) };
     } catch (error) { return { status: 'failed', diagnostics: error instanceof Error && error.message === 'SESSION_WORKSPACE_ACTIVE' ? problem('SESSION_WORKSPACE_ACTIVE', '工作区中仍有活动会话，确认停止后才能修改方案。') : failure('草稿') }; }
   }
+  /** 某一关最近改过的草稿。 */
+  async latestDraft(levelId: string): Promise<Draft | undefined> { return (await (await this.db).getAll('drafts')).filter(draft => draft.levelId === levelId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]; }
   async listConflicts(): Promise<DraftConflict[]> { return (await this.db).getAll('draftConflicts'); }
   async snapshots(): Promise<CompletionSnapshot[]> { return (await this.db).getAll('completionSnapshots'); }
   async progress(): Promise<Progress[]> { return (await this.db).getAll('progress'); }

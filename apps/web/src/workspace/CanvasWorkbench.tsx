@@ -10,7 +10,7 @@ import { BarPortal } from '../ui/BarPortal';
 import { ToolDeclarationSchema, VERSIONS, CANVAS_LEGACY_BUDGET, NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
 import type { ApiClient, Diagnostic, ExecutionEvidence, JsonObject } from '@agent-learning/contracts';
 import type { CanvasTarget } from '@agent-learning/contracts';
-import { COMPOSE_INPUTS, TOOL_TASK_PROMPT, canvasBudgetLimits, canvasPolicyForLimits } from '../../../../packages/levels/src';
+import { COMPOSE_INPUTS, SESSION_LEVELS, TOOL_TASK_PROMPT, canvasBudgetLimits, canvasPolicyForLimits } from '../../../../packages/levels/src';
 import { teachingQuantityDiagnostics } from '../../../../packages/capabilities/src';
 import { officialConnection } from '../credentials/connection-controller';
 import type { CanvasConnectionController, ConnectionSnapshot } from '../credentials/connection-controller';
@@ -695,6 +695,6 @@ function WorkbenchView(p: ViewProps) {
       if (restoreFocus) requestAnimationFrame(() => p.evaluationButton.current?.focus({preventScroll:true}));
     }} selectCase={caseId => { p.update({caseId}); requestAnimationFrame(() => taskTrigger.current?.focus({preventScroll:true})); }}
       openInputs={() => { settingsOpener.current = p.evaluationButton.current; setSettings('input'); }}
-      enterLevel={() => p.onNext(ids[number] ?? 'session-control')} />}
+      enterLevel={() => { const next = ids[number] ?? SESSION_LEVELS.find(item => item.inherits.levelId === p.catalog.taskSet.levelId)?.level.id; if (next) p.onNext(next); }} />}
   </section>;
 }

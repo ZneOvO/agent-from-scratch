@@ -19,8 +19,17 @@ export function sessionControlFor(services: WorkspaceServices, levelId: string):
   })();
   controls.set(levelId, opening); void opening.catch(() => controls.delete(levelId)); return opening;
 }
-export function useSessionState(control: SessionControl | undefined): SessionControlState | undefined {
-  const [state, setState] = useState(control?.getSnapshot());
-  useEffect(() => { setState(control?.getSnapshot()); return control?.subscribe(() => setState(control.getSnapshot())); }, [control]);
-  return state ?? control?.getSnapshot();
+export function useSessionState(control: SessionControl): SessionControlState {
+  const [state, setState] = useState(control.getSnapshot());
+  useEffect(() => { setState(control.getSnapshot()); return control.subscribe(() => setState(control.getSnapshot())); }, [control]);
+  return state;
+}
+/** 每一关会话控制的当前状态。 */
+export function useSessionStates(controls: ReadonlyMap<string, SessionControl>): ReadonlyMap<string, SessionControlState> {
+  const [, changed] = useState(0);
+  useEffect(() => {
+    const stops = [...controls.values()].map(control => control.subscribe(() => changed(value => value + 1)));
+    changed(value => value + 1); return () => { for (const stop of stops) stop(); };
+  }, [controls]);
+  return new Map([...controls].map(([levelId, control]) => [levelId, control.getSnapshot()]));
 }

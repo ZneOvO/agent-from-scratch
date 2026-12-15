@@ -30,7 +30,8 @@ export function sessionPolicyForLimits(limits: z.infer<typeof LimitSpecSchema>):
 export const SessionAdjustableModelCallsSchema = z.strictObject({ field: z.literal('maxModelCalls'), minimum: z.number().int().min(1), maximum: z.number().int().max(64), default: z.number().int() }).refine(value => value.minimum <= value.default && value.default <= value.maximum, { message: 'ADJUSTABLE_MODEL_CALLS: default must be inside the range' });
 export const ConfigurationFingerprintSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const DigestSchema = z.string().regex(/^[a-f0-9]{64}$/);
-export const SessionTopicSchema = z.enum(['arithmetic', 'conditionals']);
+/** 会话的主题。每一关在自己的定义里列出有哪些。 */
+export const SessionTopicSchema = IdSchema;
 export const AgentSessionSchema = z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), workspaceId: IdSchema, agentSessionId: IdSchema, levelId: IdSchema, name: z.string().min(1).max(100), topic: SessionTopicSchema, revision: z.number().int().nonnegative(), createdAt: TimestampSchema, updatedAt: TimestampSchema });
 export type AgentSession = z.infer<typeof AgentSessionSchema>;
 export const SessionExecutionIdentitySchema = z.strictObject({ workspaceId: IdSchema, agentSessionId: IdSchema, runChainId: IdSchema, runId: IdSchema, runLeaseFence: z.number().int().positive(), configurationFingerprint: ConfigurationFingerprintSchema });
@@ -130,13 +131,33 @@ export interface ControlledSessionHandle {
   takeSupplements(messages: Message[], response: ModelResponse): Promise<{ messages: Message[]; inputs: SessionInput[]; consumption: InputConsumption }>;
   nextTask(response: ModelResponse): Promise<NextTaskIntent | null>;
 }
-export const SubmissionWorkSchema = z.strictObject({ topic: SessionTopicSchema, agentSessionId: IdSchema, finalRunId: IdSchema, exerciseRunId: IdSchema, finalCallId: IdSchema, exerciseCallId: IdSchema, finalOutput: z.string(), exerciseOutput: z.string(), configurationFingerprint: ConfigurationFingerprintSchema, finalReport: RunReportSchema, exerciseReport: RunReportSchema, finalRequest: ModelRequestSchema, finalResponse: ModelResponseSchema, exerciseResponse: ModelResponseSchema, history: SessionHistorySchema, evidence: z.array(z.strictObject({ envelope: AuthenticatedEvidenceEnvelopeSchema, content: NonSensitiveObjectSchema })) });
-export const SubmissionSnapshotSchema = z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), submissionId: IdSchema, commandId: IdSchema.optional(), workspaceId: IdSchema, levelId: IdSchema, configurationFingerprint: ConfigurationFingerprintSchema, solution: SolutionSpecSchema, program: ProgramSchema, bindings: z.array(BindingSpecSchema), limits: LimitSpecSchema, createdAt: TimestampSchema, arithmetic: SubmissionWorkSchema, conditionals: SubmissionWorkSchema }).superRefine((snapshot, ctx) => {
-  if (snapshot.arithmetic.topic !== 'arithmetic' || snapshot.conditionals.topic !== 'conditionals' || snapshot.arithmetic.agentSessionId === snapshot.conditionals.agentSessionId || [snapshot.arithmetic, snapshot.conditionals].some(work => work.configurationFingerprint !== snapshot.configurationFingerprint)) ctx.addIssue({ code: 'custom', message: 'SUBMISSION_WORK_SCOPE: two distinct topic sessions with one actual configuration' });
-});
+/** 作品里的一次运行：role 是它在这份作品里的身份，例如练习、成品。 */
+export const SubmissionRunSchema = z.strictObject({ role: IdSchema, runId: IdSchema, callId: IdSchema, output: z.string(), report: RunReportSchema, request: ModelRequestSchema.optional(), response: ModelResponseSchema });
+export type SubmissionRun = z.infer<typeof SubmissionRunSchema>;
+/** 一份作品：一个会话里选出来的几次运行，按做的先后排，最后一次是成品。 */
+export const SubmissionWorkSchema = z.strictObject({ topic: SessionTopicSchema, agentSessionId: IdSchema, configurationFingerprint: ConfigurationFingerprintSchema, runs: z.array(SubmissionRunSchema).min(1), history: SessionHistorySchema, evidence: z.array(z.strictObject({ envelope: AuthenticatedEvidenceEnvelopeSchema, content: NonSensitiveObjectSchema })) });
+export type SubmissionWork = z.infer<typeof SubmissionWorkSchema>;
+/** 0.5.0 只有第五关，两份作品各占一个字段。读到那种写法就换成列表；别的原样返回。只换形状，不校验。 */
+export function upgradeSubmissionWorks(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || !('arithmetic' in value) || !('conditionals' in value)) return value;
+  const { arithmetic, conditionals, ...rest } = value as Record<string, unknown>;
+  const work = (item: unknown) => {
+    if (!item || typeof item !== 'object' || !('finalRunId' in item)) return item;
+    const { finalRunId, exerciseRunId, finalCallId, exerciseCallId, finalOutput, exerciseOutput, finalReport, exerciseReport, finalRequest, finalResponse, exerciseResponse, ...same } = item as Record<string, unknown>;
+    return { ...same, runs: [{ role: 'exercise', runId: exerciseRunId, callId: exerciseCallId, output: exerciseOutput, report: exerciseReport, response: exerciseResponse }, { role: 'self-test', runId: finalRunId, callId: finalCallId, output: finalOutput, report: finalReport, request: finalRequest, response: finalResponse }] };
+  };
+  return { ...rest, works: [work(arithmetic), work(conditionals)] };
+}
+export const SubmissionSnapshotSchema = z.preprocess(upgradeSubmissionWorks, z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), submissionId: IdSchema, commandId: IdSchema.optional(), workspaceId: IdSchema, levelId: IdSchema, configurationFingerprint: ConfigurationFingerprintSchema, solution: SolutionSpecSchema, program: ProgramSchema, bindings: z.array(BindingSpecSchema), limits: LimitSpecSchema, createdAt: TimestampSchema, works: z.array(SubmissionWorkSchema).min(1) }).superRefine((snapshot, ctx) => {
+  const unique = (values: string[]) => new Set(values).size === values.length;
+  if (!unique(snapshot.works.map(work => work.topic)) || !unique(snapshot.works.map(work => work.agentSessionId)) || snapshot.works.some(work => work.configurationFingerprint !== snapshot.configurationFingerprint || !unique(work.runs.map(run => run.role)))) ctx.addIssue({ code: 'custom', message: 'SUBMISSION_WORK_SCOPE: distinct topic sessions with one actual configuration' });
+}));
 export type SubmissionSnapshot = z.infer<typeof SubmissionSnapshotSchema>;
+/** 一份作品的成品是哪次运行。 */
+export const finalRun = (work: Pick<SubmissionWork, 'runs'>): SubmissionRun => work.runs.at(-1)!;
 export const SubmissionWorkResultSchema = z.strictObject({ topic: SessionTopicSchema, agentSessionId: IdSchema, runId: IdSchema, status: z.enum(['passed', 'not_passed', 'incomplete']), diagnostics: z.array(DiagnosticSchema), freeTextSemanticsVerified: z.literal(false) });
-export const SubmissionReportSchema = z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), submissionId: IdSchema, reportId: IdSchema, configurationFingerprint: ConfigurationFingerprintSchema, status: z.enum(['passed', 'not_passed', 'incomplete']), arithmetic: SubmissionWorkResultSchema, conditionals: SubmissionWorkResultSchema, createdAt: TimestampSchema });
+export type SubmissionWorkResult = z.infer<typeof SubmissionWorkResultSchema>;
+export const SubmissionReportSchema = z.preprocess(upgradeSubmissionWorks, z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), submissionId: IdSchema, reportId: IdSchema, configurationFingerprint: ConfigurationFingerprintSchema, status: z.enum(['passed', 'not_passed', 'incomplete']), works: z.array(SubmissionWorkResultSchema).min(1), createdAt: TimestampSchema }));
 export type SubmissionReport = z.infer<typeof SubmissionReportSchema>;
 /** Copies the actual accepted kernel/configuration only; no credential references or L05 histories. */
 export const SessionCapabilityInheritanceSchema = z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), fromLevelId: IdSchema, toLevelId: IdSchema, acceptedSnapshotId: IdSchema, solution: SolutionSpecSchema, program: ProgramSchema, configurationFingerprint: ConfigurationFingerprintSchema, createEmptySessions: z.literal(true) });
@@ -157,8 +178,8 @@ export type SessionCompilationRequest = z.infer<typeof SessionCompilationRequest
 export type SessionCompilationResponse = z.infer<typeof SessionCompilationResponseSchema>;
 export const SessionSubmissionResponseSchema = z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), snapshot: SubmissionSnapshotSchema, report: SubmissionReportSchema, evaluationReport: z.lazy(() => EvaluationReportSchema).nullable() }).superRefine((value, ctx) => {
   const { snapshot, report, evaluationReport } = value;
-  if (report.submissionId !== snapshot.submissionId || report.configurationFingerprint !== snapshot.configurationFingerprint || report.arithmetic.agentSessionId !== snapshot.arithmetic.agentSessionId || report.conditionals.agentSessionId !== snapshot.conditionals.agentSessionId || report.arithmetic.runId !== snapshot.arithmetic.finalRunId || report.conditionals.runId !== snapshot.conditionals.finalRunId) ctx.addIssue({ code: 'custom', message: 'SESSION_SUBMISSION_REPORT: report must refer to both fixed works' });
-  if (report.status === 'passed' && (report.arithmetic.status !== 'passed' || report.conditionals.status !== 'passed')) ctx.addIssue({ code: 'custom', message: 'SESSION_SUBMISSION_REPORT: both works must pass' });
+  if (report.submissionId !== snapshot.submissionId || report.configurationFingerprint !== snapshot.configurationFingerprint || report.works.length !== snapshot.works.length || report.works.some((result, index) => { const work = snapshot.works[index]!; return result.topic !== work.topic || result.agentSessionId !== work.agentSessionId || result.runId !== finalRun(work).runId; })) ctx.addIssue({ code: 'custom', message: 'SESSION_SUBMISSION_REPORT: report must refer to every fixed work' });
+  if (report.status === 'passed' && report.works.some(result => result.status !== 'passed')) ctx.addIssue({ code: 'custom', message: 'SESSION_SUBMISSION_REPORT: every work must pass' });
   if (evaluationReport && (JSON.stringify(evaluationReport.snapshot.sessionSubmission) !== JSON.stringify(snapshot) || evaluationReport.evaluationId !== snapshot.submissionId || (report.status === 'passed') !== (evaluationReport.status === 'completed' && evaluationReport.conclusion === 'passed'))) ctx.addIssue({ code: 'custom', message: 'SESSION_SUBMISSION_COMPLETION: formal combination must retain these exact materials and conclusion' });
   if (report.status !== 'incomplete' && evaluationReport === null) ctx.addIssue({ code: 'custom', message: 'SESSION_SUBMISSION_COMPLETION: complete checks require the formal 1/1 report' });
 });
@@ -175,6 +196,6 @@ export function validateSessionModelWindow(window: SessionModelWindow, inputToke
   return inputTokens + reservedOutputTokens > checked.maxContextTokens ? [error('SESSION_MODEL_WINDOW', 'Input tokens plus reserved output exceed the verified model window.', 'error')] : [];
 }
 
-/** 选来交付的作品：每个会话一次练习的运行，一次成品的运行。 */
-export interface SessionDeliverySelection { configurationFingerprint: string; arithmetic: { agentSessionId: string; finalRunId: string; exerciseRunId: string }; conditionals: { agentSessionId: string; finalRunId: string; exerciseRunId: string } }
+/** 选来交付的作品：每个主题一个会话，和这份作品要的每种运行各选哪一次（role → runId）。 */
+export interface SessionDeliverySelection { configurationFingerprint: string; works: { topic: string; agentSessionId: string; runs: Record<string, string> }[] }
 export type SessionSubmissionResponse = z.infer<typeof SessionSubmissionResponseSchema>;

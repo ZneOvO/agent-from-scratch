@@ -8,7 +8,10 @@ import { stableJson } from '../../../../packages/capabilities/src';
 import { createRealIntegrations } from '../../../../packages/integrations/src';
 import type { IntegrationHost, TransportCredentials } from '../../../../packages/integrations/src';
 import { createCourseRegistration } from '../../../../packages/levels/server';
+import type { BackendLevelPackage } from '../../../../packages/levels/server';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
+import { getSessionLevel } from '../../../../packages/levels/src/session-levels';
+import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
 import { CanvasService } from './canvas-service';
 import { endpointAllowed } from './endpoint-policy';
 import { SavedConnectionSchema } from './connection-schema';
@@ -30,7 +33,7 @@ export interface LocalBackendOptions {
   store?: Pick<CanvasStoreOptions, 'databaseName' | 'claim' | 'maxEvidenceBytes'>;
   now?: () => number;
   /** 只给测试和体验模式用：换掉交付检查，或者在调度的节点上停一下。 */
-  sessions?: { submissionService?: SessionSubmissionService; hooks?: SessionHooks };
+  sessions?: { submissionService?: SessionSubmissionService; hooks?: SessionHooks; extraLevels?: readonly { definition: SessionLevelDefinition; package: BackendLevelPackage }[] };
 }
 export interface LocalBackend {
   /** 处理一个发往 /api/v1 的请求。 */
@@ -77,16 +80,15 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 interface Call { url: URL; method: string; params: Record<string, string>; body: unknown; signal: AbortSignal | undefined; headers: Headers }
 type Handler = (call: Call) => unknown;
 interface Route { method: 'GET' | 'POST'; pattern: RegExp; names: string[]; handler: Handler }
-// 网页版接通了的关卡。还没接通的关卡不放进目录。
-const SESSION_LEVEL_ID = 'session-control';
-const localLevel = (id: string) => id === SESSION_LEVEL_ID || CANVAS_LEVEL_IDS.some(value => value === id);
 
 export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
   const now = options.now ?? Date.now;
   const instance = crypto.randomUUID();
   const vault = createCredentialVault({ now });
   const host = options.host?.(vault.transport) ?? createRealIntegrations(vault.transport, { ...(options.webpageLibraryUrl === undefined ? {} : { webpageLibraryUrl: options.webpageLibraryUrl }), endpointAllowed });
-  const registration = createCourseRegistration();
+  const extraLevels = options.sessions?.extraLevels ?? [], registration = createCourseRegistration({ extra: extraLevels.map(item => item.package) });
+  // 接通了的关卡：画布关和登记过的会话关卡。
+  const localLevel = (id: string) => CANVAS_LEVEL_IDS.some(value => value === id) || getSessionLevel(id) !== undefined || extraLevels.some(item => item.definition.level.id === id);
   const session = { id: crypto.randomUUID(), createdAt: now(), bindings: new Set<string>() };
   const expiresAt = new Date(session.createdAt + PAGE_SESSION_MS).toISOString();
   const selections = new ConnectionSelections({
@@ -156,7 +158,7 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
     host, vault, registration, principal: session.id, level, noSecret, now,
     canvasActive: () => !!canvasNow?.active(), closed: () => closed,
     ...(options.sessions?.hooks ? { hooks: options.sessions.hooks } : {}),
-    ...(options.sessions?.submissionService ? { submissionService: options.sessions.submissionService } : {}),
+    ...(options.sessions?.submissionService ? { submissionService: options.sessions.submissionService } : {}), extraLevels: extraLevels.map(item => item.definition),
   });
   route('GET', '/health', () => ({ status: 'ok', productVersion: VERSIONS.product, protocolVersion }));
   route('POST', '/sessions', call => { parse(CreateSessionRequestSchema, call.body); return describeSession(); });

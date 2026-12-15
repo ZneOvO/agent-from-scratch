@@ -1,4 +1,4 @@
-import { AgentSessionSchema, InputConsumptionSchema, SessionArchiveSchema, SessionCheckpointBundleSchema, SessionInputSchema, SessionMessageGroupSchema, SessionSubmissionResponseSchema, SESSION_CONTROL_VERSION } from '@agent-learning/contracts';
+import { AgentSessionSchema, InputConsumptionSchema, SessionArchiveSchema, SessionCheckpointBundleSchema, SessionInputSchema, SessionMessageGroupSchema, SessionSubmissionResponseSchema, SESSION_CONTROL_VERSION, upgradeSubmissionWorks } from '@agent-learning/contracts';
 import type { AgentSession, ArchivedEvidence, ArchivedEvidenceEnvelope, InputConsumption, RunReport, SessionArchive, SessionCheckpointBundle, SessionConfigurationSnapshot, SessionExecutionIdentity, SessionInput, SessionSubmissionResponse } from '@agent-learning/contracts';
 import { compactSessionArchive, ConfigurationRegistry, expandEvidence, isCompactEvidence, sameEvidenceEnvelope, sessionContentDigest } from '../../../../packages/authoring/src';
 import type { IndexedWorkspace } from './store';
@@ -26,6 +26,11 @@ async function putEvidence(tx: EvidenceTransaction, items: readonly ArchivedEvid
 /** 运行里的写入都要先确认：工作区还被这次运行占着。 */
 type LeaseTransaction = { objectStore(name: 'workspaceLeases'): { get(key: string): Promise<LeaseRow | undefined> } };
 async function assertHeld(tx: LeaseTransaction, identity: SessionExecutionIdentity) { const row = await tx.objectStore('workspaceLeases').get(identity.workspaceId); if (row?.lease?.runId !== identity.runId || row.fence !== identity.runLeaseFence) throw new Error('SESSION_WORKSPACE_ACTIVE'); }
+/** 0.5.0 存下的成绩换成现在的形状。成绩里带着整份材料，所以只换形状，不重新校验。 */
+function currentSubmission(saved: SessionSubmissionResponse): SessionSubmissionResponse {
+  const evaluation = saved.evaluationReport, material = evaluation?.snapshot.sessionSubmission;
+  return { ...saved, snapshot: upgradeSubmissionWorks(saved.snapshot) as SessionSubmissionResponse['snapshot'], report: upgradeSubmissionWorks(saved.report) as SessionSubmissionResponse['report'], evaluationReport: evaluation && material ? { ...evaluation, snapshot: { ...evaluation.snapshot, sessionSubmission: upgradeSubmissionWorks(material) as NonNullable<typeof material> } } : evaluation };
+}
 export class IndexedSessionStore {
   constructor(readonly workspace: IndexedWorkspace) {}
   async workspaceId(): Promise<string> {
@@ -190,5 +195,5 @@ export class IndexedSessionStore {
     if (prior && !same(prior, submission)) { await tx.done; throw new Error('SESSION_SUBMISSION_IMMUTABLE'); }
     await tx.store.put(submission); await tx.done;
   }
-  async submissions(workspaceId: string): Promise<SessionSubmissionResponse[]> { return (await (await this.workspace.db).getAll('sessionSubmissions')).filter(s => s.snapshot.workspaceId === workspaceId); }
+  async submissions(workspaceId: string): Promise<SessionSubmissionResponse[]> { return (await (await this.workspace.db).getAll('sessionSubmissions')).map(currentSubmission).filter(s => s.snapshot.workspaceId === workspaceId); }
 }

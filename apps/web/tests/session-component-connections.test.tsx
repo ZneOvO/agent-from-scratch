@@ -6,6 +6,7 @@ import { DraftSchema, VERSIONS, SESSION_CURRENT_BUDGET } from '@agent-learning/c
 import { getLevel } from '../../../packages/levels/src';
 import { sessionKernelFixture } from '../../../packages/authoring/fixtures/session';
 import { SessionWorkspace } from '../src/levels/session/SessionWorkspace';
+import { levelFivePage } from '../src/levels/session/level-05/page';
 import { applySessionConnection, sessionConnectionSelections } from '../src/levels/session/SessionConnection';
 import { createBrowserWorkspace } from '../src/WorkspaceApp';
 import { HttpApiClient } from '../src/api/client';
@@ -49,7 +50,7 @@ it('the original Session workspace keeps A/B archives, pending queue, controller
   await controller.select(a.agentSessionId);
   const saved = await services.store.saveDraft(draft(), 0); if (saved.status !== 'saved') throw Error('fixture draft');
   const props = { services, level: getLevel('session-control', VERSIONS.level)!, initialDraft: saved.draft, controller, sessionId: h.session.sessionId, bridge: h.bridge, active: true, preflight: vi.fn(async () => ({ result: { ok: false as const, diagnostics: [] }, configuration: null })), onCompletion() {}, onNavigation() {} };
-  const ui = render(<SessionWorkspace {...props} />);
+  const ui = render(<SessionWorkspace page={levelFivePage} {...props} />);
   await waitFor(() => expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(2));
   fireEvent.click(ui.getByRole('tab', { name: '接线' })); fireEvent.click(ui.container.querySelector('[data-configure-model="second"]')!);
   await ui.findByRole('dialog'); expect((ui.getByLabelText('选择已保存连接') as HTMLSelectElement).value).toBe('B');
@@ -66,7 +67,7 @@ it('the original Session workspace keeps A/B archives, pending queue, controller
   fireEvent.click(ui.container.querySelector('[data-configure-model="call"]')!); await ui.findByRole('dialog');
   expect(controller.getSnapshot().canEdit).toBe(false); expect(ui.getByRole('button', { name: '保存并连接' }).closest('fieldset')!.disabled).toBe(true);
   fireEvent.click(ui.getByRole('button', { name: '回到接线' }));
-  ui.rerender(<SessionWorkspace {...props} active={false} />); ui.rerender(<SessionWorkspace {...props} />);
+  ui.rerender(<SessionWorkspace page={levelFivePage} {...props} active={false} />); ui.rerender(<SessionWorkspace page={levelFivePage} {...props} />);
   await act(async () => { await Promise.resolve(); });
   expect(controller.getSnapshot().run).toEqual(activeState.run); expect(controller.getSnapshot().configuration).toEqual(activeState.configuration);
   expect(controller.getSnapshot().configuration?.maxModelCalls).toBe(6);
@@ -93,7 +94,7 @@ it('L5 stages/cancels/adopts one model, rejects failed persistence, undoes the c
   const archive=await sessionStore.read(controller.workspaceId,a.agentSessionId);
   const saved=await services.store.saveDraft(draft(),0);if(saved.status!=='saved')throw Error('fixture draft');
   const props={services,level:getLevel('session-control',VERSIONS.level)!,initialDraft:saved.draft,controller,sessionId:h.session.sessionId,bridge:h.bridge,active:true,preflight:vi.fn(async()=>({result:{ok:false as const,diagnostics:[]},configuration:null})),onCompletion(){},onNavigation(){}};
-  const ui=render(<SessionWorkspace {...props}/>);
+  const ui=render(<SessionWorkspace page={levelFivePage} {...props}/>);
   const read=async()=> (await(await services.store.db).get('drafts',saved.draft.draftId))!;
   await waitFor(()=>expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(2));
   fireEvent.click(ui.getByRole('tab',{name:'接线'}));
@@ -112,7 +113,7 @@ it('L5 stages/cancels/adopts one model, rejects failed persistence, undoes the c
   await waitFor(async()=>expect((await read()).editorState.fieldValues.budgetPolicy).toBeUndefined());expect((await read()).solution).toEqual(original.solution);
   expect(await sessionStore.read(controller.workspaceId,a.agentSessionId)).toEqual(archive);expect(wire.requests).toHaveLength(0);
   const restored=await read();ui.unmount();
-  const reopened=render(<SessionWorkspace {...props} initialDraft={restored}/>);fireEvent.click(reopened.getByRole('tab',{name:'接线'}));fireEvent.click(reopened.container.querySelector('[data-configure-model="call"]')!);await reopened.findByRole('dialog');
+  const reopened=render(<SessionWorkspace page={levelFivePage} {...props} initialDraft={restored}/>);fireEvent.click(reopened.getByRole('tab',{name:'接线'}));fireEvent.click(reopened.container.querySelector('[data-configure-model="call"]')!);await reopened.findByRole('dialog');
   expect((reopened.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe(String(originalTokens[0]));
 });
 
@@ -120,7 +121,7 @@ it('L5 cannot undo an older component transaction over a later saved call-budget
   const A = officialConnection('A'), B = officialConnection('B'), h = connectionFixture(A, [A, B]); vi.stubGlobal('fetch', h.transport);
   const { services, controller, wire } = await opened(h);
   const saved = await services.store.saveDraft(draft(), 0); if (saved.status !== 'saved') throw Error('fixture draft');
-  const ui = render(<SessionWorkspace services={services} level={getLevel('session-control', VERSIONS.level)!} initialDraft={saved.draft} controller={controller} sessionId={h.session.sessionId} bridge={h.bridge} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
+  const ui = render(<SessionWorkspace page={levelFivePage} services={services} level={getLevel('session-control', VERSIONS.level)!} initialDraft={saved.draft} controller={controller} sessionId={h.session.sessionId} bridge={h.bridge} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
   const read = async () => (await (await services.store.db).get('drafts', saved.draft.draftId))!;
   await waitFor(() => expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(2));
   fireEvent.click(ui.getByRole('tab', { name: '接线' }));
@@ -150,23 +151,23 @@ it('L5 automatically migrates after tutorial unlock, exposes parameters, reopens
   const saved = await services.store.saveDraft(original, 0); if (saved.status !== 'saved') throw Error('fixture draft');
   const read = async () => (await (await services.store.db).get('drafts', saved.draft.draftId))!;
   const props = { services, level: getLevel('session-control', VERSIONS.level)!, initialDraft: saved.draft, controller, sessionId: h.session.sessionId, bridge: h.bridge, active: true, preflight: vi.fn(async () => ({ result: { ok: false as const, diagnostics: [] }, configuration: null })), onCompletion() {}, onNavigation() {} };
-  const ui = render(<SessionWorkspace {...props} tutorialRequired />);
+  const ui = render(<SessionWorkspace page={levelFivePage} {...props} tutorialRequired />);
   await waitFor(() => expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(2));
   expect((await read()).outputBudgetMigration).toBeUndefined(); expect((await read()).solution).toEqual(original.solution);
-  ui.rerender(<SessionWorkspace {...props} />);
+  ui.rerender(<SessionWorkspace page={levelFivePage} {...props} />);
   await ui.findByRole('button', { name: '改回原来的值' });
   expect((await read()).solution.agents[0]!.flow.nodes.filter(n => n.kind === 'llm.call').map(n => n.config.maxOutputTokens)).toEqual([8192, 8192]);
   fireEvent.click(ui.getByRole('tab', { name: '接线' })); fireEvent.click(ui.container.querySelector('[data-configure-model="call"]')!);
   await ui.findByRole('dialog'); expect(ui.getByLabelText('单次回复上限').closest('details')!.open).toBe(true);
   fireEvent.click(ui.getByRole('button', { name: '回到接线' }));
   const migrated = await read(); ui.unmount();
-  const reopened = render(<SessionWorkspace {...props} initialDraft={migrated} />);
+  const reopened = render(<SessionWorkspace page={levelFivePage} {...props} initialDraft={migrated} />);
   const undo = await reopened.findByRole('button', { name: '改回原来的值' });
   await waitFor(() => expect(undo.hasAttribute('disabled')).toBe(false)); fireEvent.click(undo);
   await waitFor(async () => expect((await read()).outputBudgetMigration?.state).toBe('undone'));
   expect((await read()).solution).toEqual(original.solution); expect((await read()).editorState.fieldValues.budgetPolicy).toBeUndefined();
   expect(await sessionStore.read(controller.workspaceId, a.agentSessionId)).toEqual(archive);
-  const undone = await read(); reopened.unmount(); const again = render(<SessionWorkspace {...props} initialDraft={undone} />);
+  const undone = await read(); reopened.unmount(); const again = render(<SessionWorkspace page={levelFivePage} {...props} initialDraft={undone} />);
   await again.findByText(/已改回原来的值/); expect((await read()).solution).toEqual(original.solution);
   expect(wire.requests).toHaveLength(0);
 });
@@ -178,7 +179,7 @@ it('L5 budget save failure rolls back all fields; retry succeeds and later seman
   const saved = await services.store.saveDraft(original, 0); if (saved.status !== 'saved') throw Error('fixture draft');
   const read = async () => (await (await services.store.db).get('drafts', saved.draft.draftId))!;
   vi.spyOn(services.store, 'saveDraft').mockResolvedValueOnce({ status: 'failed', diagnostics: [] });
-  const ui = render(<SessionWorkspace services={services} level={getLevel('session-control', VERSIONS.level)!} initialDraft={saved.draft} controller={controller} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
+  const ui = render(<SessionWorkspace page={levelFivePage} services={services} level={getLevel('session-control', VERSIONS.level)!} initialDraft={saved.draft} controller={controller} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
   await ui.findByText('回复上限的调整没保存上，原来的设置没变。请重试。'); expect(await read()).toEqual(saved.draft);
   fireEvent.click(ui.getByRole('button', { name: '重试调整回复上限' })); await ui.findByRole('button', { name: '改回原来的值' });
   fireEvent.click(ui.getByRole('tab', { name: '接线' }));
@@ -195,7 +196,7 @@ it('L5 waits for a real controller run and its durable stop, then migrates witho
   const session = await controller.create('active A', 'arithmetic'); await page.begin(await page.configure(), 'old configuration input'); await until(() => wire.requests.length, count => count === 1);
   const runId = controller.getSnapshot().run!.connection.runId, calls = wire.requests.length;
   const read = async () => (await (await services.store.db).get('drafts', saved.draft.draftId))!;
-  const ui = render(<SessionWorkspace services={services} level={getLevel('session-control', VERSIONS.level)!} initialDraft={saved.draft} controller={controller} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
+  const ui = render(<SessionWorkspace page={levelFivePage} services={services} level={getLevel('session-control', VERSIONS.level)!} initialDraft={saved.draft} controller={controller} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
   expect(controller.getSnapshot().canEdit).toBe(false); expect(ui.queryByRole('button', { name: '改回原来的值' })).toBeNull();
   expect(await read()).toEqual(saved.draft);
   await act(async () => { await controller.stop(); held.release(); await page.settle(); });

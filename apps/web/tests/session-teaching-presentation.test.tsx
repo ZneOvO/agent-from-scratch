@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { CapturedRequest, LazyDetails, SessionArtifact } from '../src/levels/session/Artifact';
+import { CapturedRequest, LazyDetails } from '../src/levels/session/parts';
+import { SessionArtifact } from '../src/levels/session/level-05/Artifact';
 import { capturedRequestMessages } from '../src/levels/session/presentation';
 import { artifact } from '../../../tests/fixtures/level05/session-artifact';
 import { fixtureRunReport } from '../../../packages/contracts/fixtures';
-import { parseSessionArtifact } from '../../../packages/levels/src';
+import { makeSession } from './session-material';
 afterEach(cleanup);
 
 it('reads captured roles/order and exact original text, not a current template or draft', () => {
@@ -38,7 +39,7 @@ it('unopened request details never create or parse their large messages', () => 
 it.each(['arithmetic', 'conditionals'] as const)('uses %s kind title, captured session/time and exact option keys once', topic => {
   for (const kind of ['exercise', 'self-test'] as const) {
     const source = artifact(topic, kind); source.questions[0]!.options.reverse(); const raw = JSON.stringify(source);
-    const { container, unmount } = render(<SessionArtifact preferred={kind === 'self-test'} value={{ raw, artifact: parseSessionArtifact(raw), kind, runId: 'old-run', callId: 'old-call', origin: 'test', fingerprint: 'old-configuration', configuration: undefined, report: fixtureRunReport }} />);
+    const { container, unmount } = render(<SessionArtifact preferred={kind === 'self-test'} value={{ raw, role: kind, session: { ...makeSession('a'), name: '会话', topic }, runId: 'old-run', callId: 'old-call', origin: 'test', fingerprint: 'old-configuration', report: fixtureRunReport }} />);
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe(`${topic === 'arithmetic' ? '算术' : '条件分支'}${kind === 'exercise' ? '练习' : '最终自测卷'}`);
     expect(container.textContent).toContain('会话 · '); expect(container.textContent).toContain(new Date(fixtureRunReport.createdAt).toLocaleString()); expect(container.textContent).not.toContain('old-configuration');
     expect([...container.querySelectorAll('.artifact-options')][0]?.querySelectorAll('.option-key').length).toBe(4);

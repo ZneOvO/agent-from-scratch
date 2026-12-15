@@ -12,8 +12,8 @@ import { initializeCourseDraft } from '../src/levels/course';
 import { getLevelTutorial, TutorialProgressStore } from '../src/tutorials';
 import { canvasApi } from '../src/workspace/canvas-api';
 import { getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
-const authority = vi.hoisted(() => ({ state: { phase: 'unknown', canEdit: false, canStart: false, canDeliver: false, error: 'controlled test recovery pending' }, recover: vi.fn(async (): Promise<void> => undefined), flush: vi.fn(async () => undefined) }));
-vi.mock('../src/levels/session/lifetime', () => ({ sessionControlFor: async () => ({ recover: authority.recover, flush: authority.flush }), useSessionState: () => authority.state }));
+const authority = vi.hoisted(() => ({ state: { phase: 'unknown', sessions: [], activeSession: null, canEdit: false, canStart: false, canDeliver: false, error: 'controlled test recovery pending' }, recover: vi.fn(async (): Promise<void> => undefined), flush: vi.fn(async () => undefined) }));
+vi.mock('../src/levels/session/lifetime', () => ({ sessionControlFor: async () => ({ recover: authority.recover, flush: authority.flush }), useSessionStates: () => new Map([['session-control', authority.state]]) }));
 const closes: (() => Promise<void>)[] = [];
 afterEach(async () => { cleanup(); await Promise.all(closes.splice(0).map(close => close())); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 it('platform initialization never grants editor permissions over controller recovery, cleanup or save barriers', async () => {

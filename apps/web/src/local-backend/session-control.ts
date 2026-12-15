@@ -15,6 +15,7 @@ import { isTerminalSessionRun } from '../workspace/session-lease';
 import type { SessionLease } from '../workspace/session-lease';
 import type { SessionPresence } from '../workspace/session-presence';
 import type { IndexedSessionStore } from '../workspace/session-store';
+import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
 import { asContent } from './session-evidence';
 import type { ArchiveContent, EvidenceRecorder } from './session-evidence';
 
@@ -33,7 +34,7 @@ export interface SessionHost {
   readonly runtime: RuntimeService & { interrupt(runId: string): unknown }; readonly recorder: EvidenceRecorder; readonly hooks: SessionHooks;
   prepare(configuration: StartConfiguration, topic: AgentSession['topic'], input: SessionInput): Promise<PreparedSession>;
   compile(request: SessionCompilationRequest): Promise<SessionCompilationResponse>;
-  deliver(selection: SessionDeliverySelection, archives: readonly SessionArchive[], workspaceId: string): Promise<SessionSubmissionResponse>;
+  deliver(definition: SessionLevelDefinition, selection: SessionDeliverySelection, archives: readonly SessionArchive[], workspaceId: string): Promise<SessionSubmissionResponse>;
   noSecret(content: unknown): void;
   /** 画布关有运行或评测在进行。两边共用模型连接，所以这时不能启动。 */
   canvasActive(): boolean;
@@ -41,7 +42,7 @@ export interface SessionHost {
   now(): number;
 }
 /** selectedSession：上次停在哪个会话。 */
-export interface SessionControlOptions { store: IndexedSessionStore; lease: SessionLease; levelId: string; presence?: SessionPresence | undefined; selectedSession?: string | undefined }
+export interface SessionControlOptions { definition: SessionLevelDefinition; store: IndexedSessionStore; lease: SessionLease; presence?: SessionPresence | undefined; selectedSession?: string | undefined }
 
 export type SessionPhase = 'loading' | 'idle' | 'starting' | 'running' | 'stopping' | 'confirming' | 'saveFailed' | 'paused' | 'unknown';
 export interface SessionControlState {
@@ -87,9 +88,10 @@ export class SessionControl {
   readonly store: IndexedSessionStore;
   readonly workspaceId: string;
   readonly levelId: string;
+  readonly definition: SessionLevelDefinition;
   private constructor(private readonly host: SessionHost, private readonly options: SessionControlOptions) {
-    this.store = options.store; this.levelId = options.levelId; this.workspaceId = options.lease.workspaceId;
-    this.state = { workspaceId: this.workspaceId, levelId: options.levelId, sessions: [], archives: [], selectedSession: null, archive: null, activeSession: null, run: null, configuration: null, phase: 'loading', queuePaused: true, submissions: [], canEdit: false, canStart: false, canDeliver: false, hasUnsavedResults: false, error: null, otherTab: false };
+    this.store = options.store; this.definition = options.definition; this.levelId = options.definition.level.id; this.workspaceId = options.lease.workspaceId;
+    this.state = { workspaceId: this.workspaceId, levelId: this.levelId, sessions: [], archives: [], selectedSession: null, archive: null, activeSession: null, run: null, configuration: null, phase: 'loading', queuePaused: true, submissions: [], canEdit: false, canStart: false, canDeliver: false, hasUnsavedResults: false, error: null, otherTab: false };
     this.unsubscribe = options.lease.subscribe(() => { void this.leaseChanged().catch(error => this.fail(error)); });
   }
   /**
@@ -180,15 +182,15 @@ export class SessionControl {
     this.clearError(); this.publish({ phase: 'loading' });
     try {
       this.lease = await this.options.lease.read();
-      let interrupted: StoredRun | null = null;
       if (this.lease?.ownerId && !this.active) {
         const other = this.lease.ownerId;
         if (other !== this.ownerId && this.options.presence && await this.options.presence.alive(other)) this.follow(other);
-        else if (other !== this.ownerId) { interrupted = await this.settleLostRun(this.lease); this.lease = await this.options.lease.read(); }
+        else if (other !== this.ownerId) { await this.settleLostRun(this.lease); this.lease = await this.options.lease.read(); }
       }
       await this.readArchives(this.state.otherTab || !!this.lease?.ownerId);
       const submissions = (await this.store.submissions(this.workspaceId)).filter(item => item.snapshot.levelId === this.levelId).sort((a, b) => a.snapshot.createdAt.localeCompare(b.snapshot.createdAt));
-      const mine = interrupted && this.archives.has(interrupted.response.state.connection.agentSessionId) ? interrupted : null;
+      const { interrupted } = this.options.lease, mine = interrupted && this.archives.has(interrupted.response.state.connection.agentSessionId) ? interrupted : null;
+      if (mine) this.options.lease.interrupted = null;
       const kept = this.state.run && this.archives.has(this.state.run.connection.agentSessionId) ? this.state.run : null;
       this.publish({ submissions, selectedSession: this.state.selectedSession ?? this.options.selectedSession ?? null, phase: 'paused', queuePaused: true, run: mine?.response.state ?? kept, configuration: mine?.request ?? (kept ? this.state.configuration : null) });
     } catch (error) { this.publish({ phase: 'unknown' }); this.fail(error); throw error; }
@@ -211,16 +213,15 @@ export class SessionControl {
     this.archives.clear(); for (const [id, archive] of next) this.archives.set(id, archive);
   }
   /** 占着工作区的页面已经没了：把它的运行记成中断，放开占用。 */
-  private async settleLostRun(lost: LeaseRow): Promise<StoredRun | null> {
+  private async settleLostRun(lost: LeaseRow): Promise<void> {
     const saved = lost.lease ? await this.store.readRun(lost.lease.runId) : undefined;
-    let interrupted: StoredRun | null = null;
     if (saved && !isTerminalSessionRun(saved.response.state)) {
       // 运行记录留下来：已经发出但没等到结果的调用保持"已发出"。
       const { state, report } = saved.response;
-      interrupted = { ...saved, response: { state: { connection: state.connection, status: 'interrupted', queuePaused: true }, report: report && { ...report, status: 'interrupted', endedAt: report.endedAt ?? new Date(this.host.now()).toISOString() } } };
-      await this.write(() => this.store.saveRun(interrupted!));
+      const interrupted: StoredRun = { ...saved, response: { state: { connection: state.connection, status: 'interrupted', queuePaused: true }, report: report && { ...report, status: 'interrupted', endedAt: report.endedAt ?? new Date(this.host.now()).toISOString() } } };
+      await this.write(() => this.store.saveRun(interrupted)); this.options.lease.interrupted = interrupted;
     }
-    await this.options.lease.releaseLost(lost); return interrupted;
+    await this.options.lease.releaseLost(lost);
   }
   private async leaseChanged(): Promise<void> {
     if (this.stopped) return;
@@ -255,6 +256,7 @@ export class SessionControl {
   async select(sessionId: string): Promise<void> { this.archive(sessionId); this.publish({ selectedSession: sessionId }); }
   async create(name: string, topic: AgentSession['topic']): Promise<AgentSession> {
     if (this.state.otherTab) throw new SessionFault('SESSION_OTHER_TAB');
+    if (!this.definition.topics.some(item => item.id === topic)) throw new SessionFault('SESSION_SCOPE');
     this.host.noSecret({ name });
     const timestamp = new Date(this.host.now()).toISOString();
     const session: AgentSession = { schemaVersion: SESSION_CONTROL_VERSION, workspaceId: this.workspaceId, agentSessionId: uuid(), levelId: this.levelId, name, topic, revision: 0, createdAt: timestamp, updatedAt: timestamp };
@@ -331,7 +333,7 @@ export class SessionControl {
   }
 
   // ---- 运行 ----
-  compile(request: Omit<SessionCompilationRequest, 'topic' | 'levelId'>): Promise<SessionCompilationResponse> { return this.host.compile({ ...request, levelId: this.levelId, topic: this.state.archive?.session.topic ?? 'arithmetic' }); }
+  compile(request: Omit<SessionCompilationRequest, 'topic' | 'levelId'>): Promise<SessionCompilationResponse> { return this.host.compile({ ...request, levelId: this.levelId, topic: this.state.archive?.session.topic ?? this.definition.topics[0]!.id }); }
   async start(configuration: StartConfiguration, inputId: string, sessionId = this.state.selectedSession!): Promise<void> {
     this.assertIdle();
     if (!this.state.canStart || this.host.canvasActive() || configuration.levelId !== this.levelId) throw new SessionFault('SESSION_WORKSPACE_ACTIVE');
@@ -524,7 +526,7 @@ export class SessionControl {
   async deliver(selection: SessionDeliverySelection): Promise<SessionSubmissionResponse> {
     if (this.state.otherTab) throw new SessionFault('SESSION_OTHER_TAB');
     if (!this.state.canDeliver) throw new SessionFault('SESSION_WORKSPACE_ACTIVE');
-    const submission = await this.host.deliver(selection, this.state.archives, this.workspaceId);
+    const submission = await this.host.deliver(this.definition, selection, this.state.archives, this.workspaceId);
     await this.write(() => this.store.saveSubmission(submission));
     this.publish({ submissions: [...this.state.submissions, submission] }); return submission;
   }

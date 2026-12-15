@@ -3,6 +3,7 @@ import { IDBObjectStore } from 'fake-indexeddb';
 import { openDB } from 'idb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as C from '@agent-learning/contracts';
+import { finalRun } from '@agent-learning/contracts';
 import { expandArchiveEvidence, sessionContentDigest } from '../../../packages/authoring/src';
 import { stableJson } from '../../../packages/capabilities/src/schema';
 import { fixtureProgram, fixtureSolution } from '../../../packages/contracts/fixtures';
@@ -75,6 +76,16 @@ describe('session storage', () => {
     const { store, w, bundle } = await stored(); await store.persistBundle(bundle); await store.create(makeSession('session-b')); await w.applyCompletion(passed, level.rewards);
     const snapshots = await w.snapshots(); await release(w); await store.delete('workspace-a', 'session-a', 1); expect(await w.snapshots()).toEqual(snapshots); expect((await store.read('workspace-a', 'session-b')).session.name).toBe('session-b'); await expect(store.read('workspace-a', 'session-a')).rejects.toThrow('SCOPE');
   });
+  it('0.5.0 存下的成绩（两份作品各占一个字段）读出来就是现在的形状，库里那份不动', async () => {
+    const { store, w, bundle } = await stored(); await store.persistBundle(bundle);
+    const archive = await store.read('workspace-a', 'session-a'), other = { ...structuredClone(archive), session: { ...archive.session, agentSessionId: 'session-b', topic: 'conditionals' } }, current = submissionFor(archive, other);
+    const old = <T extends { works: unknown[] }>(value: T, work: (item: any) => unknown) => { const { works, ...rest } = value; return { ...rest, arithmetic: work(works[0]), conditionals: work(works[1]) }; }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const snapshot = old(current.snapshot, ({ runs: [exercise, final], ...same }) => ({ ...same, exerciseRunId: exercise.runId, exerciseCallId: exercise.callId, exerciseOutput: exercise.output, exerciseReport: exercise.report, exerciseResponse: exercise.response, finalRunId: final.runId, finalCallId: final.callId, finalOutput: final.output, finalReport: final.report, finalRequest: final.request, finalResponse: final.response }));
+    const saved = { ...structuredClone(current), snapshot, report: old(current.report, item => item), evaluationReport: { ...structuredClone(current.evaluationReport!), snapshot: { ...structuredClone(current.evaluationReport!.snapshot), sessionSubmission: snapshot } } };
+    await (await w.db).put('sessionSubmissions', saved as never);
+    expect(await store.submissions('workspace-a')).toEqual([current]); expect(C.SessionSubmissionResponseSchema.parse(saved)).toEqual(current);
+    expect(await (await w.db).get('sessionSubmissions', current.snapshot.submissionId)).toEqual(saved);
+  });
   it('session submission snapshot retains complete source bytes after session deletion and blob collection', async () => {
     const { store, w, bundle } = await stored(); await store.persistBundle(bundle);
     const bSession = { ...makeSession('session-b'), topic: 'conditionals' as const }, bIdentity = { ...makeIdentity(bSession), runId: 'run-b' }, bInput = { ...makeInput(bSession), inputId: 'input-b', commandId: 'command-b' };
@@ -82,9 +93,9 @@ describe('session storage', () => {
     const a = await store.read('workspace-a', 'session-a'), b = await store.read('workspace-a', 'session-b'), submission = submissionFor(a, b);
     await store.saveSubmission(submission); const applied = await w.applyCompletion(submission.evaluationReport!, level.rewards); expect(applied.ok).toBe(true);
     await release(w); await store.delete('workspace-a', 'session-a', 1); await store.delete('workspace-a', 'session-b', 1); await w.clearTrace('run-a'); await w.clearTrace('run-b');
-    const db = await w.db; expect(await db.count('sessionBlobs')).toBe(0); expect((await db.get('sessionSubmissions', 'grade-a'))!.snapshot.arithmetic.evidence[0]!.content.fullText).toBe('complete source text');
+    const db = await w.db; expect(await db.count('sessionBlobs')).toBe(0); expect((await db.get('sessionSubmissions', 'grade-a'))!.snapshot.works[0]!.evidence[0]!.content.fullText).toBe('complete source text');
     const completion = (await w.snapshots())[0]!.evaluationSnapshot.sessionSubmission!;
-    expect(completion.arithmetic.finalRunId).toBe('run-a'); expect(completion.conditionals.finalRunId).toBe('run-b'); expect(completion.conditionals.evidence[0]!.content.fullText).toBe('complete source text');
+    expect(completion.works.map(work => finalRun(work).runId)).toEqual(['run-a', 'run-b']); expect(completion.works[1]!.evidence[0]!.content.fullText).toBe('complete source text');
     await w.applyCompletion(submission.evaluationReport!, level.rewards); expect(await w.snapshots()).toHaveLength(1);
     const changed = structuredClone(submission); changed.report.reportId = 'replacement'; await expect(store.saveSubmission(changed)).rejects.toThrow('IMMUTABLE');
   });
