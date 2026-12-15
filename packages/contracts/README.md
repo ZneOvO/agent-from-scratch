@@ -35,17 +35,17 @@
 | `src/output-budget.ts` | 输出 token 预算：`NEW_MODEL_OUTPUT_TOKENS`、新旧预算策略 id、`canvasOutputBudget` |
 | `src/wire-messages.ts` | `toWireMessages`、`serializeWireMessages`、`measureContextCodePoints` |
 | `src/connection-target.ts` | `ConnectionScope`、`ConnectionTarget` |
-| `src/canvas-protocol.ts` | 画布接口的请求和响应结构（`CanvasCompileRequest`、`CanvasStartRequest`、`CanvasEvaluateRequest`、`CanvasProgress`、`CanvasEvaluationResponse` 等）和 `CanvasFault`。阶段 1 从 `apps/server/src/canvas/protocol.ts` 搬来 |
-| `src/session-archive.ts` | 第五关存档里的内容结构（`ArchivedCallSchema`、`ArchivedGroupSchema`、`ArchivedRequestSchema`、`ArchivedReportSchema`、`AuthenticatedSessionScopeSchema`）和交付检查服务接口 `SessionSubmissionService`。阶段 1 从 `apps/server/src/agent-sessions/` 搬来 |
-| `src/registration.ts` | `ApplicationRegistration`、`AuthoringBoundary`、`RetainedAttempt`：课程包向后端登记目录、环境和判分器的接口。只有类型。阶段 1 从 `apps/server/src/registration.ts` 搬来 |
+| `src/canvas-protocol.ts` | 画布接口的请求和响应结构（`CanvasCompileRequest`、`CanvasStartRequest`、`CanvasEvaluateRequest`、`CanvasProgress`、`CanvasEvaluationResponse` 等）和 `CanvasFault` |
+| `src/session-archive.ts` | 第五关存档里的内容结构（`ArchivedCallSchema`、`ArchivedGroupSchema`、`ArchivedRequestSchema`、`ArchivedReportSchema`、`AuthenticatedSessionScopeSchema`）和交付检查服务接口 `SessionSubmissionService` |
+| `src/registration.ts` | `ApplicationRegistration`、`AuthoringBoundary`、`RetainedAttempt`：课程包向后端登记目录、环境和判分器的接口。只有类型 |
 | `src/sha256.ts` | 同步 SHA-256：`sha256Hex`、`sha256Bytes`。不依赖任何库，浏览器和 Node 结果一致 |
 | `src/platform.ts` | `utf8Bytes`、`utf8ByteLength`、`unrefTimer`：代替 `Buffer` 和计时器的 `.unref()` |
 
 ## 依赖谁、被谁依赖
 
 - 只依赖 `zod`。`src/` 里只允许导入 `zod` 和 `./` 开头的本包文件，由 `scripts/check-boundaries.mjs` 检查（`pnpm lint` 会跑）。
-- 其余七个包、`apps/web`、`apps/server` 都依赖它。
-- `fixtures/` 被 `packages/authoring`、`packages/levels`、`packages/runtime`、`apps/web`、`apps/server` 的测试使用。
+- 其余七个包和 `apps/web` 都依赖它。
+- `fixtures/` 被 `packages/authoring`、`packages/levels`、`packages/runtime`、`apps/web` 的测试使用。
 
 ## 关键规则与上限
 
@@ -69,21 +69,14 @@
 
 - 位置：`tests/`，8 个文件，覆盖校验器的接受和拒绝、JSON 保真、会话和工具循环的结构，以及 SHA-256 和 `node:crypto` 的对照。
 - 只跑这个包：`corepack pnpm exec vitest run packages/contracts`（或 `corepack pnpm test:contracts`）。
-- 2026-12-14 全部通过。
 
-## 纯网页版迁移要改的地方
+## 后面几个阶段要改的地方
 
-依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)。
-
-- 本包现在没有用任何 Node API，也没有导入 `apps/server`。
-- 阶段 1（2026-12-14）已做完的：
-  - `src/sha256.ts` 从 `src/index.ts` 导出。引擎各包和 `packages/levels/server` 里原来的 `createHash` 全部换成了它，参与摘要的内容不变。
-  - `src/platform.ts` 的三个小工具代替了引擎里的 `Buffer` 和 `.unref()`。
-  - 画布接口结构、第五关存档内容结构、交付检查服务接口、课程登记接口都搬进了本包（上表后三行之前的三个文件）。`apps/server` 里原来的路径改为转出，阶段 5 随桌面版一起删。
 - 计划点名要放开的上限都定义在本包，第 1–5 关的数值要保持不变：
   - `TOOL_LOOP_BOUNDS` 的"每条回复 2 条、每次运行 4 条"，以及模型调用上限 6：改成按关配置。
   - `EvaluationRuleSchema`：加"N 次 M 过"。
   - `agents` 长度为 1、`maxAgents` 为 1：子 Agent 关要改。
   - `PUBLIC_LEVEL_IDS` 只有前五关；`minimumLevel` 只到 4。
-- 路由表里计划不再需要的条目：`API_ROUTES` 的 `compile`、`evaluations`、`teaching`、`hint` 等旧路由；会话路由里的 `reconnectSessionRun`、`sessionHeartbeat`，以及 `SESSION_ARCHIVE_UPLOAD_ROUTES` 的 3 条。删除时机以计划各阶段为准。
-- 版本号升到 0.5.0 时改 `VERSIONS.product`。
+- `API_ROUTES` 里的 `compile`、`evaluations`、`teaching`、`hint` 等旧路由和对应的请求结构已经没有人请求，还没删。
+- 会话路由里的 `reconnectSessionRun`、`sessionHeartbeat`，以及 `SESSION_ARCHIVE_UPLOAD_ROUTES` 的 3 条，到阶段 6 合并会话控制时处理。
+- 发新版本时改 `VERSIONS.product`、`packages/levels/src/index.ts` 的 `productVersion` 和根目录 `package.json`，三处要一致。

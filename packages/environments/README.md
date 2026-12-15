@@ -42,7 +42,6 @@
 
 - 依赖：`@agent-learning/contracts`。不用 Node 内置模块。不导入 runtime，只用 contracts 里的 `RuntimeService` 接口。
 - 被依赖：
-  - `apps/server/src/application.ts`、`apps/server/src/registration.ts`。
   - `packages/evaluation/src`：`preparation.ts`、`service.ts`。
   - `packages/levels/server`：`index.ts`、`compose-messages.ts`、`call-tools.ts`、`build-loop.ts`、`session-control.ts`。
 
@@ -71,17 +70,11 @@
 
 ## 测试
 
-- 位置：`tests/lifecycle.test.ts`、`tests/timeout-evidence.test.ts`。只跑这个包：`corepack pnpm exec vitest run packages/environments`。2026-12-14 全部通过。
+- 位置：`tests/lifecycle.test.ts`、`tests/timeout-evidence.test.ts`。只跑这个包：`corepack pnpm exec vitest run packages/environments`。
 - 测试直接组合真实的 authoring、runtime 和 integrations，模型和网页请求由 integrations 的测试传输（`createTestIntegrations`）应答，不联网。
-- 测试导入了 `packages/integrations/tests/fixtures.ts`、`packages/evaluation/tests/fixtures.ts`、`packages/runtime/tests/fixtures.ts`。前两个文件又导入了 `apps/server/credentials`。
+- 测试导入了 `packages/integrations/tests/fixtures.ts`、`packages/evaluation/tests/fixtures.ts`、`packages/runtime/tests/fixtures.ts`。
 
-## 纯网页版迁移：做到哪了，还要改什么
+## 以后要知道的
 
-依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)阶段 1。`src/` 没有导入 `apps/server`。
-
-- **阶段 1（2026-12-14）已做完**：`src/` 里不再有 Node 模块和 Node 专有的全局对象。
-  - `src/support.ts` 的 `id()` 改用 `crypto.randomUUID()`。
-  - `src/evidence.ts` 核对"运行截止"调用的请求内容摘要，改用 `contracts` 的 `utf8Bytes` 和 `sha256Hex`。它要和调用记录来源写下的 `requestRef.digest` 相等（`packages/integrations/src/evidence.ts`），两边现在用的是同一个函数，字节表示没有变（`JSON.stringify` 结果的 UTF-8 字节）。
-- 本包没有用定时器。
-- 测试经由别的包的 `tests/fixtures.ts` 间接依赖 `apps/server/credentials`。计划 2.3 节提到的"packages 测试文件引用 `apps/server/credentials`"处理完之前，删掉 `apps/server` 会让本包测试无法加载。
-- 进程内回执是防伪手段的一部分。计划 2.1 节把防伪机制列为可删；删不删回执、怎么改 evaluation 的对应检查，移植判分时一并决定。
+- `src/evidence.ts` 核对的请求摘要，要和调用记录来源写下的 `requestRef.digest` 相等（`packages/integrations/src/evidence.ts`）。两边用的是 `contracts` 的同一个 `sha256Hex`，字节表示是 `JSON.stringify` 结果的 UTF-8 字节，改一边要一起改。
+- 进程内回执原来是防伪的一部分，现在还在，只起"记录有没有写坏"的作用。

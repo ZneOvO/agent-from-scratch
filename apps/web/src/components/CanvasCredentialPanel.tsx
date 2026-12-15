@@ -70,7 +70,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       if (!configured.ok) { finish('设置已保存，但没连上。请再点一次“保存并连接”。'); return; }
       const result = intent === 'unbind' ? await target.unbind() : mode === 'saved' ? await target.restore() : value.trim() ? await target.bind(value, remember) : unchanged && remember !== target.snapshot().preference.autoRestore ? await target.remember(remember) : { ok: true as const };
       if (!receipt.isCurrent() || !live.current) return;
-      finish(intent === 'unbind' && result.ok ? '已断开这个组件的连接。保存的连接还在，别的组件不受影响。' : result.ok ? target.snapshot().ready ? '已连接。点“运行”时才会调用模型。' : '设置已保存。填上 API key 再保存，就能连上。' : target.snapshot().ready ? '已连接，但“记住连接”没保存成功。可以点“重试记住连接”。' : '设置已保存，但没连上。请再点一次“保存并连接”。');
+      finish(intent === 'unbind' && result.ok ? '已断开这个组件的连接。保存的连接还在，别的组件不受影响。' : result.ok ? !demo?.active && !endpointAllowed(validation.data.connection.endpoint) ? '设置已保存。这个服务地址要先放行，才能运行。' : target.snapshot().ready ? '已连接。点“运行”时才会调用模型。' : '设置已保存。填上 API key 再保存，就能连上。' : target.snapshot().ready ? '已连接，但“记住连接”没保存成功。可以点“重试记住连接”。' : '设置已保存，但没连上。请再点一次“保存并连接”。');
     } catch { finish('没有连上，请再试一次。'); }
     finally { if (live.current) setWorking(false); }
   }

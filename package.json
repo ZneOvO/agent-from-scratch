@@ -18,7 +18,7 @@
     "test": "vitest run",
     "test:contracts": "vitest run packages/contracts",
     "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "check": "eslint . && node scripts/check-boundaries.mjs && tsc --noEmit && vitest run && vite build"
   },
   "dependencies": {
     "@xyflow/react": "12.10.2",

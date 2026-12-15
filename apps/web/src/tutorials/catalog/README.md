@@ -10,7 +10,6 @@
 | `index.ts` | 用 `levelTutorialSchema` 校验 `tutorials.json`，导出 `productionTutorials`、`tutorialRegistry`、`getLevelTutorial(levelId)` |
 | `catalog.test.ts` | 内容检查，见最后一节 |
 | `harness.tsx` | 用正式内容单独打开播放器，入口是 `apps/web/tutorial-content.html`（参数 `level`、`page`） |
-| `reading-harness.tsx`、`reading.html` | 单独验证必读门槛和进度保存 |
 | `.gitattributes` | `* -text`：不做换行转换。`media-manifest.json` 里记了 `tutorials.json` 的 SHA-256 |
 
 ## tutorials.json 的结构
@@ -39,19 +38,19 @@
 
 ## 内容从哪里来
 
-源头在 `scripts/tutorials/`，完整流程见[那里的 README](../../../../../scripts/tutorials/README.md)。脚本要设置环境变量 `TUTORIAL_EVIDENCE_DIR`，并且要用 Playwright 的浏览器。
+源头在 `scripts/tutorials/`，完整流程见[那里的 README](../../../../../scripts/tutorials/README.md)。脚本要用 Playwright 的浏览器或本机的 Edge。
 
 1. `intro-content.mjs`（入门导览）和 `topics-content.mjs`（各主题）：文字和图解模板。`content-data.mjs` 把两份合成一份目录。
 2. `generate-diagrams.mjs`（实际逻辑在 `render-diagrams.mjs`）：
    - 读产品里真实的 `ComponentGraphic`、`nodeGeometry` 和 `tokens.css`，画出图解，写进 `apps/web/public/tutorials/diagrams/v4/`；
    - 把录像登记（`recordings.json`）并进来，写出 `tutorials.json`。`contentVersion` 和 `introRevision` 写死在这个脚本里；
-   - 把每页画了哪个组件、哪些端口写到 `TUTORIAL_EVIDENCE_DIR` 下的 `page-media-map.json`。
+   - 把每页画了哪个组件、哪些端口写到 `scripts/tutorials/evidence/page-media-map.json`（不进仓库）。
 3. `make-manifest.mjs`：重建 `media-manifest.json`（数量、字节数、每个文件的 SHA-256），发现没被引用的素材会报错。
 
 ## 媒体资源
 
-- 都在 `apps/web/public/tutorials/` 下，页面里用 `/tutorials/...` 引用。现在 190 个文件：`diagrams/v4/` 174 个（170 个 SVG、4 个 PNG），`video/v6/` 16 个（8 段 WebM 录像和 8 张封面 PNG）。
-- 目录名里的 `v4`、`v6` 是版本。界面变了要重做素材时换一个新的版本目录，避免用到缓存里的旧文件。
+- 都在 `apps/web/public/tutorials/` 下，页面里用 `/tutorials/...` 引用。现在 190 个文件：`diagrams/v4/` 174 个（170 个 SVG、4 个 PNG），`video/` 16 个（8 段 WebM 录像和 8 张封面 PNG，其中 `v6` 4 段、`v7` 4 段）。
+- 目录名里的 `v4`、`v6`、`v7` 是版本。界面变了要重做素材时换一个新的版本目录，避免用到缓存里的旧文件。
 
 ## catalog.test.ts 检查什么
 
@@ -62,4 +61,4 @@
 - 图解里画的端口都是组件真实存在的端口；
 - 引用的每个媒体文件都存在，SVG 里没有脚本、动画标签和外部链接。
 
-"每页画了哪个组件、哪些端口"直接取自内容源 `scripts/tutorials/content-data.mjs`。原来读的是生成图解时顺带写出的 `page-media-map.json`，那份文件不在仓库里，2026-12-14 决定不取回，见[实施计划](../../../../../docs/plans/browser-only/implementation-plan.md) 9.9 节。所以 `scripts/tutorials/` 下的两个内容源文件现在被测试导入，改名或挪位置前先看这个测试。
+"每页画了哪个组件、哪些端口"直接取自内容源 `scripts/tutorials/content-data.mjs`。`scripts/tutorials/` 下的两个内容源文件现在被测试导入，改名或挪位置前先看这个测试。

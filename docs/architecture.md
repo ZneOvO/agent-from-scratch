@@ -1,0 +1,86 @@
+# 架构说明
+
+2026-12-15，按 0.5.0 的代码写。为什么只在浏览器里运行，见 [ADR 0005](adr/0005-browser-only-runtime.md)；以后要怎么改，见[实施计划](plans/browser-only/implementation-plan.md)。
+
+## 整体
+
+没有服务器。构建出来是一组静态文件，编译方案、运行引擎、判分、存储都在学习者的浏览器里。
+
+```
+浏览器页面
+├─ React 界面（apps/web/src）
+│    └─ 请求 /api/v1/...  ── fetch 垫片 ──┐
+├─ 本地后端（apps/web/src/local-backend）◄─┘
+│    ├─ 画布服务：第 1–4 关的编译、运行、评测、解锁
+│    ├─ 会话服务：第五关的调度、存档恢复、交付检查
+│    ├─ 凭据保管：key 只在这个模块的内存里
+│    └─ 引擎（packages/*）
+│         ├─ 模型请求 ── fetch ──► 模型服务商（只限放行过的地址）
+│         └─ read_webpage ── fetch ──► 本站的 webpage-library/
+└─ IndexedDB：草稿、运行记录、成绩、会话存档、阅读进度、记住的连接
+```
+
+界面和本地后端之间保留 HTTP 的形状（路径、请求和响应结构、SSE 事件流），所以界面不知道后端在页面里。以后想把后端搬进 Worker，只换传话的那一层。
+
+## 一次运行怎么走（第 1–4 关）
+
+1. 学习者在画布上搭好方案，点“运行”。界面发 `POST /api/v1/runs`，带上整张图、题目和连接的编号，不带 key。
+2. `canvas-service.ts` 检查这一关有没有解锁、练习做完没有，把图编译成可执行的程序（`packages/authoring`），在 IndexedDB 里先占一行。
+3. `packages/runtime` 按程序执行节点。`llm.call` 经 `packages/integrations` 的模型适配器发请求：从凭据保管处取 key，加到请求头里，流式读回复。`tools.execute` 读课程网页库的快照。
+4. 运行过程写成事件，界面用 SSE 读，边跑边显示。
+5. 运行结束，完整的运行记录存进 IndexedDB。走完了但调用不完整（工具失败、回复被截断），这次运行算失败。
+6. 点“评测”：`packages/evaluation` 只读已保存的记录来判分，不再调用模型。一关的正式题用同一个方案全部通过，才算通关，下一关解锁。
+
+第五关另有一套：方案在“接线”页里改，任务在“会话”页里发。一次会话可以有多次运行，运行中可以补充、排队、停止。见[第五关说明](levels/05-session-and-control.md)。
+
+## 启动
+
+`apps/web/src/main.tsx` 依次做四件事：
+
+1. 看地址里有没有 `?demo`，决定进学习页面还是演示。
+2. 限制页面能连哪些地址（`local-backend/endpoint-policy.ts`）。
+3. 装上本地后端：替换全局 `fetch`，同源的 `/api/v1` 请求交给它，其余放行；有运行在进行时离开页面，浏览器先提示。
+4. 渲染界面。
+
+演示用的是同一个页面和同一个本地后端，只换三样：模型的回复来自回放脚本、数据存进另一组数据库、记录的来源标成 `test`。见 [apps/web/README.md](../apps/web/README.md)。
+
+## 包之间的依赖
+
+| 包 | 做什么 | 依赖 |
+| --- | --- | --- |
+| [contracts](../packages/contracts/README.md) | 共享的类型、数据校验、同步 SHA-256 | 只有 `zod` |
+| [capabilities](../packages/capabilities/README.md) | 能力组件和它们的配置校验 | contracts |
+| [authoring](../packages/authoring/README.md) | 校验方案，编译成程序 | contracts、capabilities |
+| [runtime](../packages/runtime/README.md) | 执行程序：调度、上限、停止、事件 | contracts、capabilities |
+| [integrations](../packages/integrations/README.md) | 模型服务和网页读取；调用记录；脱敏 | contracts |
+| [environments](../packages/environments/README.md) | 任务环境与单次运行的证据 | contracts |
+| [evaluation](../packages/evaluation/README.md) | 判分和第五关交付检查 | 以上多数，加 levels |
+| [levels](../packages/levels/README.md) | 课程、题目、各关的规则 | authoring、capabilities；`server/` 另依赖 environments、evaluation |
+
+`apps/web` 依赖全部。`pnpm lint` 里的边界检查保证：要进浏览器的代码不能导入 Node 模块，`contracts` 只依赖 `zod`，“正式来源”的登记处只有正式宿主能用。
+
+## 数据存在哪
+
+全部在当前浏览器里，换浏览器、换电脑或清除站点数据就没了。
+
+| 数据 | 位置 |
+| --- | --- |
+| 画布草稿 | `agent-learning-workbench-v2` |
+| 第 1–4 关的运行记录、成绩、通关 | `agent-learning-canvas-runs-v1-<来源>-<工作区ID>` |
+| 第五关的方案、会话、运行记录、交付 | `agent-learning-workspace-v2` |
+| 教学页阅读进度 | `agent-learning-tutorial-progress-v1` |
+| 记住的连接，**含明文 key** | `agent-learning-connections-v1` |
+| 放行过的服务地址、界面偏好 | `localStorage` |
+| 演示 | 名字以 `agent-learning-demo-` 开头的另一组；运行记录的来源是 `test` |
+
+## 安全
+
+- **key**：默认只在页面内存里，刷新就没了；勾“记住连接”才存进 IndexedDB，没有加密。界面拿不到 key 本身，只拿到“第几代授权”。key 只加在发往绑定来源的模型请求上，不进草稿、事件、运行记录；内容存下来之前会把 key 抹掉。
+- **CSP**：构建时写进 `index.html` 的一条管脚本、样式、图片、录像，都只能来自本站（`vite.config.ts`）；页面启动时再加一条，只允许连本站、验证过的模型服务和学习者放行过的地址。两条同时生效。
+- **成绩不防伪**：判分代码和参考答案都在页面里，学习者看得到，也改得了自己浏览器里的数据。只保留来源标记：`real` 才算通关。
+
+## 测试分几层
+
+- 各包的单元测试：`packages/*/tests`。
+- 本地后端和界面：`apps/web/tests`，用“假线路”代替网络，数据存在内存版 IndexedDB 里。
+- 端到端：`tests/e2e`，真实浏览器打开构建后的静态页面，只拦截模型请求。见 [tests/README.md](../tests/README.md)。

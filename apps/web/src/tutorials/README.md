@@ -17,9 +17,8 @@
 | `progress.ts` | 阅读进度的规则，纯函数：哪一页算读过、能不能翻到某页、能不能完成 |
 | `progress-store.ts` | 阅读进度的保存：`TutorialProgressStore`（内存状态、串行写入、重试、`flush`）和 `IndexedDBTutorialBackend` |
 | `schema.ts` | 教学内容的 zod 结构和 `createTutorialRegistry` |
-| `useTutorialProgress.ts` | 进度的 React hook。现在只有 `harness/` 在用，`TutorialGate.tsx` 自己订阅 store |
 | `index.ts`、`tutorials.css`、`gate.css` | 对外导出；播放器和入口的样式 |
-| `harness/` | 用自带的示例内容单独打开播放器的页面（端口 5192），和检查布局、阅读、减少动态效果的脚本。不是正式课程内容 |
+| `harness/fixture.ts` | 测试用的示例内容，不是正式课程内容 |
 
 ## 怎么工作
 
@@ -33,7 +32,7 @@
 **读过的判定**：
 - 一页的媒体载入完成，并且弹窗、页面和窗口都可见，才记为读过。
 - 没读完之前只能一页一页往后翻，或者跳回读过的页。全部读过并停在最后一页，才能点完成。
-- 窗口是否可见看 `document.visibilityState`；桌面版另外看桌面桥接（`bridge.getTutorialVisibility`）。不可见时媒体停止播放。
+- 窗口是否可见看 `document.visibilityState`，经页面桥接（`bridge.getTutorialVisibility`）取得。不可见时媒体停止播放。
 
 **媒体**（`TutorialMedia.tsx`）：
 - `illustration`：一张图。`video`：静音、循环、自动播放的录像。
@@ -57,4 +56,3 @@
 ## 相关文档
 
 - 文字怎么写：[学习体验规范](../../../../docs/plans/learner-experience/standards.md)。版式和教学素材：[视觉与交互规范](../../../../docs/plans/ui-refresh-b/visual-spec.md)。图解和录像怎么生成：[scripts/tutorials/README.md](../../../../scripts/tutorials/README.md)。
-- 纯网页版迁移时要改的：教学页里关于“加密保存在这台电脑”的文字、受影响的 4 段录像；工作区 ID 合并后，进度键里的 `workspaceId` 也跟着变。见[实施计划](../../../../docs/plans/browser-only/implementation-plan.md)阶段 2、5。

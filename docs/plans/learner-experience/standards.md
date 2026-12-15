@@ -231,8 +231,8 @@
 
 ### 现状
 
-- 密钥只存在服务端内存里，按“后端会话 + 组件的 bindingId”保存（`apps/server/credentials`）。
-- 每一关是一个“连接作用域”（`apps/server/src/connection-selections.ts`），记录这一关里哪个组件选了哪个连接、绑定到了第几代授权。
+- 密钥只存在页面内存里，按“页面会话 + 组件的 bindingId”保存（`apps/web/src/local-backend/credential-vault.ts`）。（这一节写于桌面版时期，规则没有变，“服务端”现在指页面里的本地后端。）
+- 每一关是一个“连接作用域”（`apps/web/src/local-backend/connection-selections.ts`），记录这一关里哪个组件选了哪个连接、绑定到了第几代授权。
 - 切换关卡会激活新的作用域。原来的做法是：激活时把上一关所有组件的密钥全部撤销。所以每进一关，都要重新填 key。
 
 ### 新规则

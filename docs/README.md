@@ -2,16 +2,20 @@
 
 2026-12-14 整理。这里只保留现行文档。历次交付的过程记录（计划包、交接单、执行日志、验收报告）、动工前的架构设计稿和桌面版发布说明都已删除，需要时从 git 历史里找：`main` 分支的第一次提交（`b864570`）里有它们的全部 md 文件。
 
-内容冲突时，以日期新的为准；现在最新的是 `plans/browser-only/` 下的三份文档（2026-12-14）。
+内容冲突时，以日期新的为准；现在最新的是 `plans/browser-only/` 下的文档和[架构说明](architecture.md)（2026-12-15）。
 
 ## 要做什么、做到哪了
 
 | 文档 | 内容 |
 | --- | --- |
 | [纯网页版实施计划](plans/browser-only/implementation-plan.md) | 现行计划：目标、现状调研、目标架构、14 个阶段、已确认的决定、**进度记录** |
-| [待决定的事项](plans/browser-only/open-questions.md) | 需要项目负责人拿主意的事。原来的两件（缺失的测试夹具、第五关刷新页面的行为）都已决定；现在有一件：体验模式的三处做法 |
+| [待决定的事项](plans/browser-only/open-questions.md) | 需要项目负责人拿主意的事。现在有两件：体验模式的三处做法、自己填的服务地址怎么放行 |
 | [可行性调研](plans/browser-only/feasibility.md) | 为什么可行；模型服务商的 CORS 实测；风险与对策 |
 | [后续关卡重新设计](plans/browser-only/later-levels.md) | 第 6–11 关相对旧设计改了什么、为什么 |
+
+## 代码怎么组织
+
+[架构说明](architecture.md)：整体结构、一次运行怎么走、启动、包之间的依赖、数据存在哪、安全。
 
 ## 课程
 
@@ -44,10 +48,9 @@
 
 ## 代码旁边的说明
 
-每个模块目录下有自己的 README，2026-12-14 按当时的代码重写过：
+每个模块目录下有自己的 README。它们是读代码写的，和代码不一致时以代码为准，并顺手改掉 README。
 
-- `apps/web`、`apps/server`；
+- `apps/web`，以及里面的 `src/local-backend`、`src/tutorials`；
 - `packages/` 下的 `contracts`、`levels`、`capabilities`、`authoring`、`runtime`、`environments`、`evaluation`、`integrations`；
-- `tests/`、`tests/integration/`、`scripts/`、`scripts/tutorials/`。
+- `tests/`、`scripts/`、`scripts/tutorials/`。
 
-每份都有一节"纯网页版迁移要改的地方"。它们是读代码写的，和代码不一致时以代码为准，并顺手改掉 README。

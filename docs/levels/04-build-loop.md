@@ -91,7 +91,7 @@
 
 ## 运行上限
 
-来源：`packages/contracts/src/tool-loop.ts`（`TOOL_LOOP_FIXED_LIMITS`、`TOOL_LOOP_BOUNDS`）、`packages/authoring/src/canvas.ts`、`packages/contracts/src/output-budget.ts`；请求体大小见 `apps/server/src/canvas/service.ts`。
+来源：`packages/contracts/src/tool-loop.ts`（`TOOL_LOOP_FIXED_LIMITS`、`TOOL_LOOP_BOUNDS`）、`packages/authoring/src/canvas.ts`、`packages/contracts/src/output-budget.ts`；请求体大小见 `apps/web/src/local-backend/canvas-service.ts`。
 
 | 项目 | 数值 | 说明 |
 | --- | --- | --- |
@@ -135,15 +135,11 @@
 - **卡片用能核对的答案。** 例如 17 // 3 等于 5。笔记不评分，不调用评分模型。
 - **内容上限按实测定，不裁剪。** 依据见[网页回传长度核查](../research/level-04-context-sizing.md)和[工具消息回传核查](../research/level-04-tool-result-messages.md)；压缩上下文留到第 6 关。
 
-## 纯网页版迁移时会变的地方
+## 网页从哪来
 
-依据：[实施方案](../plans/browser-only/implementation-plan.md)、[可行性调研](../plans/browser-only/feasibility.md)。
+和[第三关](./03-call-tools.md#网页从哪来)一样，读的是课程网页库的快照。这一关的练习和两道正式题一共用到 5 个页面，正好是库里的那 5 个。
 
-- **`read_webpage` 改为读“课程网页库”的快照**，不再真的抓取 docs.python.org。这一关的练习和两道正式题一共用到 5 个页面，正好是网页库计划收录的那 5 个。
-- **没有快照的网址**：返回可恢复的网页错误，运行不会因此中断。
-- **引擎上限改成按关配置**：每次回复 2 条请求、每次运行 4 次工具调用、模型调用最多 6 次，现在写死在引擎里。迁移后后面的关卡可以放宽，第 1–5 关保持原样。
-- **四关共同的变化**：运行记录改存 IndexedDB；成绩不再防伪，`real` / `test` 的规则保留；增加“看演示”。详见[第 1 关的同名小节](./01-connect-model.md#纯网页版迁移时会变的地方)。
-- **不变的**：练习轮数、正式题和判定规则。
+引擎的上限（每次回复 2 条请求、每次运行 4 次工具调用、模型调用最多 6 次）现在写死在代码里，后面的关卡要放宽时改成按关配置，第 1–5 关保持原样。
 
 ## 代码位置
 
@@ -154,7 +150,7 @@
 - 画布编译（执行线、起点、循环历史的展开）：`packages/authoring/src/canvas.ts`
 - 工具批次执行、历史回传：`packages/runtime/src/runtime.ts`；上限：`packages/contracts/src/tool-loop.ts`
 - 评测（循环机制、卡片）：`packages/evaluation/src/canvas.ts`
-- 第 2 轮读入第 1 轮的对话：`apps/server/src/canvas/service.ts`
+- 第 2 轮读入第 1 轮的对话：`apps/web/src/local-backend/canvas-service.ts`
 - 第 5 关接手这一关的方案：`apps/web/src/workspace/canvas-session.ts`
 - 教学页文字：`apps/web/src/tutorials/catalog/tutorials.json`
 - 上一关：[第 3 关 调用工具](./03-call-tools.md)

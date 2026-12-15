@@ -50,8 +50,7 @@
 - 被依赖：
   - `packages/authoring`（`src` 和 `fixtures`）、`packages/runtime/src`（`runtime.ts`、`session.ts`）。
   - `packages/evaluation/src/session-submission.ts`、`packages/levels/src`（`canvas-budget.ts`、`session-control.ts`）、`packages/levels/server/index.ts`。
-  - `apps/server/src`：`application.ts`、`canvas/service.ts`、`agent-sessions/authentication.ts`、`agent-sessions/coordinator.ts`。
-  - `apps/web/src`：30 个文件，分布在 `editor`、`workspace`、`levels`、`tutorials`。
+  - `apps/web/src`：编辑器、工作台、第五关页面和 `local-backend/`。
 
 ## 关键规则与上限
 
@@ -75,12 +74,8 @@
 - 位置：`tests/capabilities.test.ts`，8 个用例，覆盖 1.0.0 基础组件。只跑这个包：`corepack pnpm exec vitest run packages/capabilities`。2026-12-14 全部通过。
 - 工具循环、会话、画布组件的行为在 runtime 和 authoring 的测试里验证。
 
-## 纯网页版迁移要改的地方
+## 后面几个阶段要改的地方
 
-依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)。
-
-- 本包没有用 Node API，也没有导入 `apps/server`。阶段 1 这里不用改。
-- 后面几个阶段会碰到的写死之处：
-  - `LoopToolsConfig.maxRequests` 上限 2 和 `registry.ts:61` 的帮助文字：工具上限改成按关配置时要一起改。
-  - `TeachingComponent.minimumLevel` 和 `teachingComponentsForLevel` 只到第 4 关。
-  - 计划 9.8 节：第九关的权限设置接在 Tool Use（`tools.execute`）上，逐条判定在 runtime 的工具批次里做。
+- `LoopToolsConfig.maxRequests` 上限 2 和 `registry.ts:61` 的帮助文字：工具上限改成按关配置时要一起改。
+- `TeachingComponent.minimumLevel` 和 `teachingComponentsForLevel` 只到第 4 关。
+- 计划 9.8 节：第九关的权限设置接在 Tool Use（`tools.execute`）上，逐条判定在 runtime 的工具批次里做。
