@@ -1,2 +1,0 @@
-import { defineConfig } from '@playwright/test';
-export default defineConfig({testDir:'.',testMatch:'*.spec.ts',workers:1,timeout:120000,expect:{timeout:15000},use:{channel:'msedge',headless:true,actionTimeout:15000,baseURL:'http://127.0.0.1:3196',viewport:{width:1920,height:1080},trace:'retain-on-failure'},webServer:{cwd:process.cwd(),command:'pnpm exec tsx tests/integration/n06/e2e/server.ts',url:'http://127.0.0.1:3196/api/v1/health',reuseExistingServer:false},outputDir:'../../../../test-results/n06-1080p',reporter:[['list']]});

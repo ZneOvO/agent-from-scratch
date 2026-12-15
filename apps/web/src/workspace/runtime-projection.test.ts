@@ -1,6 +1,4 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { fixtureCanvasService, teachFixtureCanvas } from '../../../../tests/fixtures/canvas';
 import type { CanvasEvidenceView } from './canvas-api';
 import type { RunObservation } from '@agent-learning/contracts';
@@ -9,10 +7,9 @@ import { CanvasRuntimeObserver } from './canvas-runtime-observer';
 
 let fixture: Awaited<ReturnType<typeof fixtureCanvasService>>;
 let direct: CanvasEvidenceView, loop: CanvasEvidenceView, directEvents: RunObservation, loopEvents: RunObservation;
-const directory = process.env['WORKSHOP_RUNTIME_EVIDENCE'];
 const scope = (view: CanvasEvidenceView) => ({ workspaceId: view.run.workspaceId, documentId: 'build-loop:teaching:3', sessionId: 'isolated-fixture', methodId: view.run.method.methodHash });
 beforeAll(async () => {
-  fixture = await fixtureCanvasService(directory ? { directory: join(directory, 'profile') } : {});
+  fixture = await fixtureCanvasService();
   await teachFixtureCanvas(fixture, 'build-loop');
   for (const [name, prompt] of [['direct', '直接给出答案，无需工具。'], ['loop', '读取 https://docs.python.org/3/tutorial/introduction.html 并回答。']] as const) {
     const request = fixture.request('build-loop', { kind: 'teaching', round: 3, currentInput: prompt, history: [] });
@@ -21,7 +18,6 @@ beforeAll(async () => {
     const snapshot = await fixture.service.evidence(fixture.sessionId, run.workspaceId, run.runId);
     const events = await fixture.service.observe(fixture.sessionId, run.workspaceId, run.runId, 0);
     if (name === 'direct') { direct = snapshot; directEvents = events; } else { loop = snapshot; loopEvents = events; }
-    if (directory) { await mkdir(directory, { recursive: true }); await writeFile(join(directory, `${name}.json`), JSON.stringify({ snapshot, events, counts: fixture.counts(), realRequests: { model: 0, web: 0 } }, null, 2)); }
   }
 }, 60000);
 afterAll(async () => { await fixture?.close(); });

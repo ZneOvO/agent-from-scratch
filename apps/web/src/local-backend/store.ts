@@ -1,8 +1,6 @@
-// 第 1–4 关运行记录的浏览器存储。对应原来服务端的 apps/server/src/canvas/storage.ts：
-// sqlite 的每张表在这里是 IndexedDB 的一个对象仓库，规则不变（启动键幂等、完成记录不可替换、
-// 判定只记一次、通关记录要求全部用例通过）。
-// 删掉的只有防伪：不再给每条记录签名，也不再在读取时复核证据摘要。数据就在用户自己的浏览器里，
-// 用户本来就能改，签名防不住也不需要防。
+// 第 1–4 关运行记录的浏览器存储（IndexedDB）。
+// 规则：启动键幂等、完成记录不可替换、判定只记一次、通关记录要求全部用例通过。
+// 记录不签名，读取时也不复核证据摘要：数据就在用户自己的浏览器里，用户本来就能改，防不住也不需要防。
 import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase, IDBPTransaction } from 'idb';
 import { z } from 'zod';

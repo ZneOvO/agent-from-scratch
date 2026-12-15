@@ -1,5 +1,5 @@
 // 只能在 Node 里跑的网页读取：联网抓取，再用 jsdom + Readability 提取正文。
-// 两处在用：桌面版后端和旧测试（阶段 5 删）；生成课程网页库快照的构建脚本（长期保留）。
+// 两处在用：生成课程网页库快照的构建脚本；测试用的宿主（../testing）。页面自己只读快照，不用这里的代码。
 import { createRequire } from 'node:module';
 import type { JSDOM } from 'jsdom';
 import { Readability } from '@mozilla/readability';

@@ -1,4 +1,4 @@
-// 从 apps/server/src/agent-sessions/submission.ts 搬来。交付检查的规则没有变，只是"核验"换成了本地的证据记录器（不验签）。
+// 第五关的交付检查入口。检查规则在 packages/evaluation，核验用本地的证据记录器（不验签）。
 import { ModelRequestSchema, ModelResponseSchema, SessionSubmissionResponseSchema, SubmissionSnapshotSchema } from '@agent-learning/contracts';
 import type { SessionArchive, SessionSubmissionResponse, SessionSubmissionService, SubmissionSnapshot, SubmitSessionWorksRequest } from '@agent-learning/contracts';
 import { configurationFingerprint, deepFreeze, expandArchiveEvidence } from '../../../../packages/authoring/src';

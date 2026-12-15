@@ -7,5 +7,4 @@ export { initialTutorialProgress, validateTutorialProgress, tutorialScopeKey, ca
 export type { TutorialScope, TutorialProgress } from './progress';
 export { TutorialProgressStore, IndexedDBTutorialBackend } from './progress-store';
 export type { TutorialPersistence, TutorialProgressSnapshot, TutorialProgressBackend, TutorialFlushResult } from './progress-store';
-export { useTutorialProgress } from './useTutorialProgress';
 export { productionTutorials, tutorialRegistry, getLevelTutorial } from './catalog';

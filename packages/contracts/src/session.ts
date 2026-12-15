@@ -79,7 +79,7 @@ export type NextTaskIntent = z.infer<typeof NextTaskIntentSchema>;
 export const SessionConfigurationSnapshotSchema = z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), levelId: IdSchema, levelVersion: VersionSchema, solution: SolutionSpecSchema, program: ProgramSchema, limits: LimitSpecSchema });
 export type SessionConfigurationSnapshot = z.infer<typeof SessionConfigurationSnapshotSchema>;
 export const AuthenticatedEvidencePayloadSchema = SessionExecutionIdentitySchema.extend({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), envelopeId: IdSchema, kind: z.enum(['call', 'group', 'request', 'report']), origin: z.enum(['real', 'test']), messageGroupId: IdSchema.nullable(), callId: IdSchema.nullable(), contentDigest: DigestSchema, requestGroupIds: z.array(IdSchema), parentEnvelopeIds: z.array(IdSchema), program: ProgramSchema, bindings: z.array(BindingSpecSchema), limits: LimitSpecSchema, issuedAt: TimestampSchema });
-// 'none' 是纯网页版的本地后端写的：不签名，authenticationTag 只是信封内容的摘要。桌面版后端仍写 'HMAC-SHA256'。
+// 本地后端写 'none'：不签名，authenticationTag 只是信封内容的摘要。'HMAC-SHA256' 是 0.4.0 桌面版写的，现在只读不写。
 export const EvidenceAlgorithmSchema = z.enum(['HMAC-SHA256', 'none']);
 export const AuthenticatedEvidenceEnvelopeSchema = z.strictObject({ payload: AuthenticatedEvidencePayloadSchema, algorithm: EvidenceAlgorithmSchema, keyId: IdSchema, authenticationTag: DigestSchema });
 export type AuthenticatedEvidenceEnvelope = z.infer<typeof AuthenticatedEvidenceEnvelopeSchema>;

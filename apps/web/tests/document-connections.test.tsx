@@ -16,9 +16,9 @@ function fixture() {
 it('a Run lock arriving during initialization cannot strand the accepted scope before ready', async () => {
   const h = fixture(); let release = () => {};
   const gate = new Promise<void>(resolve => { release = resolve; });
-  vi.mocked(h.bridge.hello).mockImplementationOnce(async () => { await gate; return { version: 1, workspaceId, dataRoot: '', profileRoot: '', origin: 'http://127.0.0.1:3210', test: true }; });
+  vi.mocked(h.bridge.workspaceId).mockImplementationOnce(async () => { await gate; return workspaceId; });
   const ui = renderHook(options => useDocumentConnections(options), { initialProps: h.options });
-  await waitFor(() => expect(h.bridge.hello).toHaveBeenCalled());
+  await waitFor(() => expect(h.bridge.workspaceId).toHaveBeenCalled());
   ui.rerender({ ...h.options, locked: true });
   await act(async () => release());
   await waitFor(() => expect(ui.result.current.ready).toBe(true));

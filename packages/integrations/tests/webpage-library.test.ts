@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { INITIAL_LEVEL_LIMITS, WebpageResultSchema, toolFailureDisposition, type ExternalCallContext, type ToolResult } from '@agent-learning/contracts';
-import { createCredentialVault } from '../../../apps/server/credentials';
-import { createPublicTransport } from '../testing';
+import { createCredentialVault } from '../../../apps/web/src/local-backend/credential-vault';
+import { createFetchTransport } from '../src/fetch-transport';
+import { wireFetch } from '../testing';
 import { buildWebpageLibrary, snapshotFileName } from '../node/library-build';
 import { createHost } from '../src/host';
 import { createHttpWebpageLibrary, createSnapshotWebpageSource, snapshotKey, WebpageSnapshotSchema, type WebpageLibrary, type WebpageSnapshot } from '../src/webpage-library';
@@ -11,7 +12,7 @@ const PAGE = 'https://docs.example.org/3/tutorial/introduction.html';
 const html = () => wire(ARTICLE_HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 async function builtLibrary() {
   const dispatch = vi.fn(async () => html());
-  const transport = createPublicTransport({ dns: async () => [{ address: '93.184.216.34', family: 4 }], dispatch });
+  const transport = createFetchTransport(wireFetch(dispatch));
   return buildWebpageLibrary([PAGE], transport);
 }
 function snapshotHost(library: WebpageLibrary) {

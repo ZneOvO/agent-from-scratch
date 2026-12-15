@@ -57,19 +57,10 @@ export interface ApiClient {
   getSession(): Promise<SessionResponse>;
   getCourse(version: string): Promise<CourseResponse>;
   getLevel(levelId: string, version: string): Promise<LevelResponse>;
-  getTeaching(contentId: string, version: string): Promise<TeachingResponse>;
-  getHint(contentId: string, version: string): Promise<TeachingResponse>;
-  compile(request: CompileRequest): Promise<CompileResponse>;
-  startRun(request: StartRunRequest): Promise<StartRunResponse>;
   getRun(runId: string): Promise<RunResponse>;
   cancelRun(runId: string, request: CancelRequest): Promise<RunResponse>;
   observeRun(runId: string, afterSeq: number, signal: AbortSignal): AsyncIterable<ObservationResponse>;
   /** GET /api/v1/content/:contentId?runId=...; the server must verify session/run ownership first. */
   getContent(runId: string, contentId: string): Promise<ContentResponse>;
-  startEvaluation(request: StartEvaluationRequest): Promise<StartEvaluationResponse>;
   getEvaluation(evaluationId: string): Promise<EvaluationResponse>;
-  resumeEvaluation(evaluationId: string, request: ResumeEvaluationRequest): Promise<EvaluationResponse>;
-  cancelEvaluation(evaluationId: string, request: CancelRequest): Promise<EvaluationResponse>;
-  bindCredential(request: BindCredentialRequest): Promise<CredentialResponse>;
-  revokeCredential(bindingId: string, request: CancelRequest): Promise<CredentialResponse>;
 }

@@ -1,15 +1,16 @@
-// 浏览器用的传输层：用 fetch 发请求。
-// 和 Node 版（packages/integrations/node/network.ts）相比，去掉了 DNS、IP 固定和解压：这三件事浏览器自己做，网页代码管不了。
-// 保留的规则：地址检查、密钥只发往绑定的来源、模型请求禁止跳转、响应体字节上限。
+// 传输层：用浏览器的 fetch 发请求。DNS、IP 和解压浏览器自己做，网页代码管不了。
+// 这里管的规则：地址检查、密钥只发往绑定的来源、模型请求禁止跳转、响应体字节上限。
 import { fault, IntegrationFault } from './errors';
 import { normalizePublicUrl, type PublicRequest, type PublicResponse, type PublicTransport } from './transport';
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
-export function createFetchTransport(fetchImpl: FetchLike = (input, init) => fetch(input, init)): PublicTransport {
+/** allowed：页面现在能不能连这个地址。不能连的在发出之前就报错，说清楚要先放行。 */
+export function createFetchTransport(fetchImpl: FetchLike = (input, init) => fetch(input, init), allowed: (url: string) => boolean = () => true): PublicTransport {
   return { async open(input: PublicRequest): Promise<PublicResponse> {
     const requested = normalizePublicUrl(input.url, input.secretOrigin);
     input.signal.throwIfAborted();
+    if (!allowed(requested.href)) throw fault('ENDPOINT_NOT_ALLOWED', 'configuration', '这个服务地址还没有放行，请求没有发出。请双击 LLM Call，核对服务地址后点“放行并重新加载”。', ['endpoint']);
     let response: Response;
     try {
       const pending = fetchImpl(requested.href, {
@@ -48,7 +49,9 @@ export function createFetchTransport(fetchImpl: FetchLike = (input, init) => fet
         }
       } finally { try { await reader.cancel(); } catch { /* 清理失败不覆盖已有的错误。 */ } }
     }
-    return { requestedUrl: requested.href, finalUrl: response.url || requested.href, redirectChain: [], status: response.status, headers, body: body(),
+    const finalUrl = response.url || requested.href;
+    // 浏览器自己跟随跳转，只告诉网页最后到了哪，中间经过的地址拿不到。
+    return { requestedUrl: requested.href, finalUrl, redirectChain: finalUrl === requested.href ? [] : [finalUrl], status: response.status, headers, body: body(),
       async close() { try { await reader?.cancel(); } catch { /* 已经关闭。 */ } } };
   } };
 }

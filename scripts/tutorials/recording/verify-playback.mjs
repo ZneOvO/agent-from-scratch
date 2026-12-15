@@ -1,14 +1,14 @@
 /* global window, document, performance */
 // Plays every registered clip in the real TutorialPlayer, from the product's own catalog, without seeking:
 // to its natural loop, then pause, replay, host-hidden stop, reduced motion, unmount and a failed load.
-// make-manifest reads the evidence this writes. Needs the service from ./server.ts running.
+// make-manifest reads the evidence this writes. Needs `corepack pnpm dev` running.
 import { chromium, expect } from '@playwright/test';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { evidenceDirectory as evidence } from '../evidence.mjs';
 import { topicCatalog } from '../topics-content.mjs';
 
-const evidence = process.env.TUTORIAL_EVIDENCE_DIR; if (!evidence) throw Error('Set TUTORIAL_EVIDENCE_DIR.');
-const origin = `http://127.0.0.1:${process.env.TUTORIAL_RECORD_PORT ?? 5295}`;
+const origin = process.env.TUTORIAL_BASE_URL ?? 'http://127.0.0.1:5173';
 const recordings = JSON.parse(await readFile('scripts/tutorials/recordings.json', 'utf8')).recordings, selected = process.argv[2]?.split(',');
 const browser = await chromium.launch({ headless: true, ...(process.env.TUTORIAL_BROWSER_CHANNEL ? { channel: process.env.TUTORIAL_BROWSER_CHANNEL } : {}) });
 await mkdir(evidence, { recursive: true });

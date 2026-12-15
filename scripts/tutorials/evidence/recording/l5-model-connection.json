@@ -1,0 +1,337 @@
+{
+  "id": "l5-model-connection",
+  "sourceCommit": "2bc62725c548bfc0de2ef5dd25a805f64e33a23e",
+  "encodedSize": [
+    960,
+    680
+  ],
+  "rawSize": [
+    1440,
+    900
+  ],
+  "duration": 28.02787594795227,
+  "frameRate": 25,
+  "capturedFrames": 184,
+  "posterPhase": "call-full-form",
+  "phases": [
+    {
+      "name": "start",
+      "frame": 0,
+      "seconds": 0,
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "width": 600,
+        "height": 425
+      }
+    },
+    {
+      "name": "call-saved-choice",
+      "frame": 17,
+      "seconds": 2.1237480640411377,
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      }
+    },
+    {
+      "name": "call-full-form",
+      "frame": 36,
+      "seconds": 4.792952060699463,
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      }
+    },
+    {
+      "name": "call-connected",
+      "frame": 101,
+      "seconds": 10.79397702217102,
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      }
+    },
+    {
+      "name": "call-return-action",
+      "frame": 104,
+      "seconds": 12.663068056106567,
+      "camera": {
+        "x": 271,
+        "y": 253,
+        "width": 898,
+        "height": 636
+      }
+    },
+    {
+      "name": "call-returned",
+      "frame": 123,
+      "seconds": 15.269747972488403,
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "width": 600,
+        "height": 425
+      }
+    },
+    {
+      "name": "review-saved-choice",
+      "frame": 140,
+      "seconds": 17.476378917694092,
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      }
+    },
+    {
+      "name": "review-connected",
+      "frame": 160,
+      "seconds": 20.264355897903442,
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      }
+    },
+    {
+      "name": "review-return-action",
+      "frame": 163,
+      "seconds": 22.189687967300415,
+      "camera": {
+        "x": 271,
+        "y": 253,
+        "width": 898,
+        "height": 636
+      }
+    },
+    {
+      "name": "review-returned",
+      "frame": 182,
+      "seconds": 24.802636861801147,
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "width": 600,
+        "height": 425
+      }
+    },
+    {
+      "name": "result",
+      "frame": 183,
+      "seconds": 26.22787594795227,
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "width": 600,
+        "height": 425
+      }
+    }
+  ],
+  "regions": [
+    {
+      "label": "entry context",
+      "selectors": ".session-tabs,.session-model-connections > button",
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "width": 600,
+        "height": 425
+      },
+      "atFrame": 0
+    },
+    {
+      "label": "component identity and connection form",
+      "selectors": ".component-details .detail-heading,.component-details .detail-tabs,.component-details .detail-intro,.connection-title,.connection-fields,.connection-message",
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      },
+      "atFrame": 17
+    },
+    {
+      "label": "component identity and connection form",
+      "selectors": ".component-details .detail-heading,.component-details .detail-tabs,.component-details .detail-intro,.connection-title,.connection-fields,.connection-message",
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      },
+      "atFrame": 18
+    },
+    {
+      "label": "component identity and connection form",
+      "selectors": ".component-details .detail-heading,.component-details .detail-tabs,.component-details .detail-intro,.connection-title,.connection-fields,.connection-message",
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      },
+      "atFrame": 35
+    },
+    {
+      "label": "component identity and connection form",
+      "selectors": ".component-details .detail-heading,.component-details .detail-tabs,.component-details .detail-intro,.connection-title,.connection-fields,.connection-message",
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      },
+      "atFrame": 37
+    },
+    {
+      "label": "component identity and connection form",
+      "selectors": ".component-details .detail-heading,.component-details .detail-tabs,.component-details .detail-intro,.connection-title,.connection-fields,.connection-message",
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      },
+      "atFrame": 55
+    },
+    {
+      "label": "component identity and connection form",
+      "selectors": ".component-details .detail-heading,.component-details .detail-tabs,.component-details .detail-intro,.connection-title,.connection-fields,.connection-message",
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      },
+      "atFrame": 80
+    },
+    {
+      "label": "component identity and connection form",
+      "selectors": ".component-details .detail-heading,.component-details .detail-tabs,.component-details .detail-intro,.connection-title,.connection-fields,.connection-message",
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      },
+      "atFrame": 98
+    },
+    {
+      "label": "component identity and connection form",
+      "selectors": ".component-details .detail-heading,.component-details .detail-tabs,.component-details .detail-intro,.connection-title,.connection-fields,.connection-message",
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      },
+      "atFrame": 102
+    },
+    {
+      "label": "back to the wiring",
+      "selectors": ".detail-footer",
+      "camera": {
+        "x": 271,
+        "y": 253,
+        "width": 898,
+        "height": 636
+      },
+      "atFrame": 104
+    },
+    {
+      "label": "the wiring after call",
+      "selectors": ".session-tabs,.session-model-connections > button",
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "width": 600,
+        "height": 425
+      },
+      "atFrame": 123
+    },
+    {
+      "label": "component identity and connection form",
+      "selectors": ".component-details .detail-heading,.component-details .detail-tabs,.component-details .detail-intro,.connection-title,.connection-fields,.connection-message",
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      },
+      "atFrame": 140
+    },
+    {
+      "label": "component identity and connection form",
+      "selectors": ".component-details .detail-heading,.component-details .detail-tabs,.component-details .detail-intro,.connection-title,.connection-fields,.connection-message",
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      },
+      "atFrame": 141
+    },
+    {
+      "label": "component identity and connection form",
+      "selectors": ".component-details .detail-heading,.component-details .detail-tabs,.component-details .detail-intro,.connection-title,.connection-fields,.connection-message",
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      },
+      "atFrame": 160
+    },
+    {
+      "label": "component identity and connection form",
+      "selectors": ".component-details .detail-heading,.component-details .detail-tabs,.component-details .detail-intro,.connection-title,.connection-fields,.connection-message",
+      "camera": {
+        "x": 194,
+        "y": 11,
+        "width": 1051,
+        "height": 744
+      },
+      "atFrame": 161
+    },
+    {
+      "label": "back to the wiring",
+      "selectors": ".detail-footer",
+      "camera": {
+        "x": 271,
+        "y": 253,
+        "width": 898,
+        "height": 636
+      },
+      "atFrame": 163
+    },
+    {
+      "label": "the wiring after review",
+      "selectors": ".session-tabs,.session-model-connections > button",
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "width": 600,
+        "height": 425
+      },
+      "atFrame": 182
+    }
+  ],
+  "surface": "headless Chromium, production page from source with its own local backend; model replies come from the demo script",
+  "annotation": "Only a pointer marker is added; it follows the actual pointer events. No controls or content are replaced.",
+  "modelRequests": 29,
+  "pageErrors": [],
+  "externalRequests": [],
+  "sha256": {
+    "video": "8becc67ec327d07151bcb2f9709e337a9b9b89268405300c6e9a5db3b5432a09",
+    "poster": "fe1fdd04c07bdc202c36d07d834cd88f809700d603e59b09b6037341ce7ada37"
+  }
+}

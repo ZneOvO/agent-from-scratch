@@ -1,3 +1,0 @@
-import {readFile,writeFile}from'node:fs/promises';import{encodeRecording}from'../../../scripts/tutorials/encode-recording.mjs';
-const path='docs/work-products/canvas-onboarding-refinement/n03/video-process/l1-connect.json';const r=JSON.parse(await readFile(path,'utf8')),raw=JSON.parse(await readFile(r.rawDirectory+'/capture.json','utf8'));r.crop.height=450;
-await encodeRecording({frames:raw.frames,output:'apps/web/public/tutorials/video/l1-connect.webm',crop:r.crop,log:r.rawDirectory+'/final-crop-encoder.log'});r.finalCameraEdit='Tightened only unused bottom board space from 600 to 450 pixels; original CDP frames/phase timing unchanged.';await writeFile(path,JSON.stringify(r,null,2));

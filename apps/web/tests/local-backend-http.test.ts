@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 import { ApiErrorSchema, VERSIONS } from '@agent-learning/contracts';
+import { canvasNode } from '../../../tests/fixtures/canvas';
 import { ApiFailure } from '../src/api/client';
 import { dummySecret, fixtureConnection, localBackendFixture, uniqueDatabase } from './local-backend-fixture';
 
@@ -180,4 +181,22 @@ it('never reports a trusted completion when the full evidence does not fit in br
   await h.close();
   const after = await setup({ databaseName });
   expect(await after.ok(`/runs/${finished.runId}`)).toMatchObject({ status: 'failed', persistence: 'pending', receipt: null, eligibility: { eligible: false, code: 'EVIDENCE_LIMIT' } });
+});
+
+it('rejects a canvas with two of a one-per-canvas component, and unknown switches in the request, before any model call', async () => {
+  const h = await setup(); await h.connect();
+  for (const kind of ['input.current', 'input.history', 'tools.define', 'output']) {
+    const request = h.request('connect-model', { kind: 'teaching', round: 1, currentInput: 'singleton', history: [] });
+    request.graph.nodes = [canvasNode('first', kind), canvasNode('second', kind)]; request.graph.edges = [];
+    const { requestId: _id, editorState: _editor, bindingRefs: _refs, ...preflight } = request;
+    const checked = await h.ok('/canvas/compile', preflight);
+    expect(checked.ok).toBe(false); expect(checked.diagnostics.map((item: { nodeId: string }) => item.nodeId)).toEqual(['first', 'second']);
+    const started = await h.send('/runs', request);
+    expect(started.status).toBe(400); expect(started.body.error.diagnostics.every((item: { code: string }) => item.code === 'TEACHING_SINGLETON')).toBe(true);
+    for (const patch of [{ skipSingletonValidation: true }, { history: true }, { canvasVersion: '1.0.0' }]) {
+      expect((await h.send('/canvas/compile', { ...preflight, ...patch })).status).toBe(400);
+      expect((await h.send('/runs', { ...request, ...patch })).status).toBe(400);
+    }
+  }
+  expect(h.counts()).toEqual({ model: 0, tool: 0 });
 });

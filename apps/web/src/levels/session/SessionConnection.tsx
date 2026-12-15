@@ -7,7 +7,7 @@ import { useDocumentConnections } from '../../credentials/use-document-connectio
 import type { DocumentConnections } from '../../credentials/use-document-connections';
 import { ConnectionSelectionSchema, ConnectionSelectionsSchema, modelBinding, newBindingId, selectionFor } from '../../credentials/connection-metadata';
 import type { ConnectionSelection, ConnectionSelections } from '../../credentials/connection-metadata';
-import type { DesktopBridge } from '../../desktop/bridge';
+import type { PageBridge } from '../../workspace/page-bridge';
 import type { WorkspaceServices } from '../../WorkspaceApp';
 import { sessionBudgetPolicy } from './presentation';
 import type { StartConfiguration } from '../../workspace/session-controller';
@@ -41,7 +41,7 @@ export function applySessionConnection(draft: Draft, expected: NodeSpec, selecti
 }
 export interface SessionConnectionHandle { refs(): StartConfiguration['bindingRefs'] | null }
 interface Props {
-  services: WorkspaceServices; sessionId: string; active: boolean; bridge?: DesktopBridge;
+  services: WorkspaceServices; sessionId: string; active: boolean; bridge?: PageBridge;
   draft: Draft; disabled: boolean; activationLocked: boolean; nodeId: string | null; onClose(): void; maxOutputTokens: number;
   connectionRef: React.Ref<SessionConnectionHandle>;
   persist(expected: Draft, next: Draft, isCurrent: () => boolean): Promise<boolean>;

@@ -5,7 +5,6 @@ import { CompletionSnapshotSchema, ConversationRevisionSchema, DisplayEventSchem
 import type { CompletionSnapshot, ConversationRevision, Diagnostic, DisplayEvent, Draft, EvaluationReport, EventGap, JsonObject, LevelManifest, MigrationRegistry, Progress, Result, RunReport, SaveDraftResult, TeachingVisit, WorkspaceNotification, WorkspaceStore } from '@agent-learning/contracts';
 import { SecretGuard } from './privacy';
 import { importBuildLoopToSession, importCallToolsToBuildLoop } from '../../../../packages/levels/src';
-import type { LoopAttempt } from '../levels/loop-state';
 import { SESSION_TABLES, assertIdle } from './session-db';
 import type { SessionDB } from './session-db';
 import { workspaceHttpIdentity } from '../api/workspace-identity';
@@ -16,7 +15,8 @@ export interface RequestedModel { bindingId: string; model: string; endpoint: st
 export interface RunSummary { runId: string; status: RunReport['status']; budget: RunReport['budget']; usage: RunReport['usage']; updatedAt: string; note: string; models: RequestedModel[] }
 export interface DraftConflict { conflictId: string; local: Draft; stored: Draft; createdAt: string }
 export interface WorkspaceDB extends DBSchema, SessionDB {
-  loopAttempts: { key: string; value: LoopAttempt; indexes: { draft: string } };
+  /** 旧版第四关写过的记录。现在没有代码读写它，留着表是为了不升级学习者的数据库。 */
+  loopAttempts: { key: string; value: { attemptId: string; draftId: string }; indexes: { draft: string } };
   drafts: { key: string; value: Draft; indexes: { level: [string, string] } };
   draftConflicts: { key: string; value: DraftConflict };
   legacyDrafts: { key: string; value: JsonObject };
@@ -156,44 +156,6 @@ export class IndexedWorkspace implements WorkspaceStore {
     } catch (error) { return { status: 'failed', diagnostics: error instanceof Error && error.message === 'SESSION_WORKSPACE_ACTIVE' ? problem('SESSION_WORKSPACE_ACTIVE', '工作区中仍有活动会话，确认停止后才能修改方案。') : failure('草稿') }; }
   }
   async listConflicts(): Promise<DraftConflict[]> { return (await this.db).getAll('draftConflicts'); }
-  /** One transaction owns both heads. Abort/CAS failure leaves all old heads intact. */
-  async saveLoopHead(value: Draft, conversationValue: ConversationRevision, expectedRevision: number, expectedHead: string | null, attempt?: LoopAttempt): Promise<{ draft: Draft; conversation: ConversationRevision }> {
-    this.secrets.assertSafe(value); this.secrets.assertSafe(conversationValue); if (attempt) this.secrets.assertSafe(attempt);
-    const draft = DraftSchema.parse(value), conversation = ConversationRevisionSchema.parse(conversationValue);
-    if (draft.draftId !== conversation.draftId || draft.levelId !== 'build-loop') throw new Error('LOOP_HEAD_IDENTITY');
-    const tx = (await this.db).transaction(['drafts', 'conversationHeads', 'conversationRevisions', 'loopAttempts', 'workspaceLeases'], 'readwrite'); void tx.done.catch(() => undefined);
-    try {
-      assertIdle(await tx.objectStore('workspaceLeases').getAll());
-      const stored = await tx.objectStore('drafts').get(draft.draftId), head = await tx.objectStore('conversationHeads').get(draft.draftId);
-      if (!stored || stored.revision !== expectedRevision || (head?.revisionId ?? null) !== expectedHead || (head && conversation.generation < head.generation)) throw new Error('LOOP_HEAD_CONFLICT：另一标签已更新图或会话，旧头保持不变。');
-      const previous = await tx.objectStore('conversationRevisions').get(conversation.revisionId);
-      if (previous && JSON.stringify(previous) !== JSON.stringify(conversation)) throw new Error('LOOP_REVISION_IMMUTABLE');
-      const saved = { ...draft, revision: expectedRevision + 1, updatedAt: now() };
-      await tx.objectStore('drafts').put(saved);
-      if (!previous) await tx.objectStore('conversationRevisions').add(conversation);
-      await tx.objectStore('conversationHeads').put({ draftId: draft.draftId, revisionId: conversation.revisionId, generation: conversation.generation });
-      if (attempt) {
-        if (attempt.draftId !== draft.draftId || attempt.before.conversation.generation !== conversation.generation) throw new Error('LOOP_ATTEMPT_IDENTITY');
-        await tx.objectStore('loopAttempts').add(copy(attempt));
-      }
-      await tx.done;
-      this.channel?.postMessage({ draftId: saved.draftId, revision: saved.revision });
-      return { draft: copy(saved), conversation: copy(conversation) };
-    } catch (error) { try { tx.abort(); } catch { /* already aborted */ } throw error; }
-  }
-  async loopAttempts(draftId: string): Promise<LoopAttempt[]> { return (await (await this.db).getAllFromIndex('loopAttempts', 'draft', draftId)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)); }
-  async updateLoopAttempt(attemptId: string, patch: Pick<LoopAttempt, 'runId' | 'evaluationId' | 'report' | 'evidence' | 'error'>): Promise<LoopAttempt> {
-    this.secrets.assertSafe(patch);
-    if (Object.keys(patch).some(key => !['runId', 'evaluationId', 'report', 'evidence', 'error'].includes(key))) throw new Error('LOOP_ATTEMPT_IMMUTABLE');
-    if (patch.report) RunReportSchema.parse(patch.report);
-    const tx = (await this.db).transaction('loopAttempts', 'readwrite'); void tx.done.catch(() => undefined);
-    const prior = await tx.store.get(attemptId);
-    if (!prior) { await tx.done; throw new Error('LOOP_ATTEMPT_MISSING'); }
-    if ((patch.runId && prior.runId && patch.runId !== prior.runId) || (patch.evaluationId && prior.evaluationId && patch.evaluationId !== prior.evaluationId) || (patch.report && patch.report.runId !== (patch.runId ?? prior.runId))) { await tx.done; throw new Error('LOOP_ATTEMPT_IDENTITY'); }
-    if (prior.report && !['running', 'queued'].includes(prior.report.status) && patch.report && JSON.stringify(prior.report) !== JSON.stringify(patch.report)) { await tx.done; throw new Error('LOOP_TERMINAL_IMMUTABLE'); }
-    if (prior.evidence && patch.evidence && JSON.stringify(prior.evidence) !== JSON.stringify(patch.evidence)) { await tx.done; throw new Error('LOOP_EVIDENCE_IMMUTABLE'); }
-    const next = { ...prior, ...copy(patch) }; await tx.store.put(next); await tx.done; return next;
-  }
   async snapshots(): Promise<CompletionSnapshot[]> { return (await this.db).getAll('completionSnapshots'); }
   async progress(): Promise<Progress[]> { return (await this.db).getAll('progress'); }
   async applyCompletion(value: EvaluationReport, rewards: LevelManifest['rewards']): Promise<Result<CompletionSnapshot>> {

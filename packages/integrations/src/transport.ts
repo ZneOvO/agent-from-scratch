@@ -1,4 +1,4 @@
-// 传输层里浏览器和 Node 共用的部分：请求和响应的结构、地址检查、读响应体。这里不能用任何 Node 接口。
+// 传输层的公共部分：请求和响应的结构、地址检查、读响应体。发请求的实现在 ./fetch-transport.ts。
 import ipaddr from 'ipaddr.js';
 import { fault } from './errors';
 import { publicAddress } from './network-address';
@@ -7,12 +7,6 @@ export type ResponseHeaders = Record<string, string | string[] | undefined>;
 export interface PublicRequest { url: string; method: 'GET' | 'POST'; headers?: Record<string, string>; body?: string; signal: AbortSignal; secretOrigin?: string; maxDownloadBytes: number; maxDecodedBytes: number; maxRedirects: number; onSent(): void }
 export interface PublicResponse { requestedUrl: string; finalUrl: string; redirectChain: string[]; status: number; headers: ResponseHeaders; body: AsyncIterable<Uint8Array>; close(): Promise<void> }
 export interface PublicTransport { open(input: PublicRequest): Promise<PublicResponse> }
-/** Await a durable reservation before each outbound HTTP request, including every redirect.
- * No headers, credentials, body or response can be substituted by this observer. */
-export interface DispatchReservation { kind: 'model' | 'webpage' | 'dns'; url: string; method: 'GET' | 'POST'; redirectIndex: number; requestBytes: number }
-export interface DispatchResult { sent: boolean; status: number | null; outcome: 'response' | 'dispatch-error' }
-export interface DispatchObserver { settled(result: DispatchResult): Promise<void> }
-export type BeforeDispatch = (reservation: DispatchReservation) => Promise<void | DispatchObserver>;
 
 export function normalizePublicUrl(raw: string, secretOrigin?: string): URL {
   let url: URL;

@@ -10,8 +10,9 @@ import { settle } from '../../evaluation/tests/fixtures';
 const payload = (evidence: EvidenceBundle) => ({ calls: evidence.calls, modelResponses: evidence.modelResponses, toolResults: evidence.toolResults, artifacts: evidence.artifacts });
 async function timedCall(mode: 'model' | 'tool' | 'overall' = 'model', ignoreCancellation = false) {
   const gate = deferred<void>();
-  const h = harness(() => ({ status: 200, headers: { 'content-type': mode === 'tool' ? 'text/html' : 'text/event-stream' },
-    body: { async *[Symbol.asyncIterator]() { await gate.promise; yield Buffer.from(mode === 'tool' ? ARTICLE_HTML : sse(textChunk('late success must not count', 'stop'), '[DONE]')); } }, close: async () => {} }));
+  // 取消以后也不理会的线路：一直等到放行才回复。
+  const h = harness(async () => (await gate.promise, { status: 200, headers: { 'content-type': mode === 'tool' ? 'text/html' : 'text/event-stream' },
+    body: { async *[Symbol.asyncIterator]() { yield Buffer.from(mode === 'tool' ? ARTICLE_HTML : sse(textChunk('late success must not count', 'stop'), '[DONE]')); } }, close: async () => {} }));
   const runtime = createRuntimeService();
   const input = prepared([node('call')], [], { maxToolCalls: 1, modelTimeoutMs: mode === 'model' ? 80 : 500, toolTimeoutMs: mode === 'tool' ? 80 : 500, maxDurationMs: mode === 'overall' ? 80 : 1000 });
   input.bindings = [binding, toolBinding];
@@ -128,27 +129,5 @@ describe('terminal call evidence across runtime and adapter repository', () => {
         (record: CallRecord) => { record.status = 'sent'; record.resultRef = null; record.completedAt = null; record.finishReason = null; }
       ]) expect(() => collectCallEvidence(input.environmentId, report, modifiedSource(source, mutate))).toThrow();
     } finally { h.vault.disposeSession('session-1'); }
-  });
-
-  it('does not invent a sent call when a timeout occurs before DNS/dispatch finishes', async () => {
-    const gate = deferred<{ address: string; family: 4 }[]>(), h = harness(() => wire(sse(textChunk('never sent', 'stop'), '[DONE]')), { dns: () => gate.promise });
-    const runtime = createRuntimeService(), input = prepared([node('call')], [], { modelTimeoutMs: 80 }); input.bindings = [binding];
-    const started = runtime.start(input, dependencies({ call: async (_config, _inputs, context) => { await context.model.callModel(modelRequest); return result(); } }, { sessionId: 'session-1', model: h.model, tools: h.tools, authorize: h.authorize }));
-    if (!started.ok) throw new Error(JSON.stringify(started.diagnostics));
-    try {
-      const report = await runtime.wait(started.value.runId), source = h.host.evidence.forSession('session-1');
-      expect(h.dispatch).not.toHaveBeenCalled(); expect(report.calls).toEqual([]);
-      const sourceAtWait = source.getCallRecords(report.runId);
-      await settle(() => !!runtime.observe(report.runId, 0)?.events.some(event => event.type === 'diagnostic' && JSON.stringify(event.payload).includes('LATE_CALL_RESULT')));
-      expect(sourceAtWait).toEqual([]); expect(source.getCallRecords(report.runId)).toEqual([]);
-      // N04 keeps aborted pre-send rejections in late runtime display events, not the authority set.
-      // No relaxed count matching or invented sent anchor is needed in the collector.
-      const evidence = collectCallEvidence(input.environmentId, report, source), originalEvidence = structuredClone(evidence);
-      expect(payload(evidence)).toEqual({ calls: [], modelResponses: [], toolResults: [], artifacts: [] }); verifyEvidence(evidence, report, input, source);
-      gate.resolve([{ address: '93.184.216.34', family: 4 }]); await new Promise(resolve => setTimeout(resolve, 5));
-      expect(runtime.getReport(report.runId)?.calls).toEqual([]);
-      expect(payload(collectCallEvidence(input.environmentId, report, source))).toEqual(payload(evidence)); verifyEvidence(evidence, report, input, source); expect(evidence).toEqual(originalEvidence);
-      if (process.env.N05_UNSENT_EVIDENCE) await writeFile(process.env.N05_UNSENT_EVIDENCE, `${JSON.stringify({ report, sourceAtWait, sourceAfterDns: source.getCallRecords(report.runId), adapterDispatches: h.dispatch.mock.calls.length, collectAtWait: 'success: no sent call evidence', lateRejectedTraceRetained: true, evidence, reportUnchangedAfterDns: JSON.stringify(runtime.getReport(report.runId)) === JSON.stringify(report) }, null, 2)}\n`);
-    } finally { gate.resolve([{ address: '93.184.216.34', family: 4 }]); h.vault.disposeSession('session-1'); }
   });
 });

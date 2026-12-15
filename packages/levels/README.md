@@ -52,10 +52,10 @@
 ## 依赖谁、被谁依赖
 
 - `src/` 依赖：`@agent-learning/contracts`、`zod`、`../authoring/src`（`expandFlow`、`canvasExplorationLimits`）、`../capabilities/src`（`createCapabilityRegistry`、`stableJson`）。
-- `server/` 另外依赖：`../environments/src`、`../evaluation/src`。不依赖 `apps/server`，不用 Node 内置模块。
+- `server/` 另外依赖：`../environments/src`、`../evaluation/src`。不用 Node 内置模块。
 - 被依赖：
   - `apps/web/src`：画布工作台、第五关页面、方案继承、连接校验（都导入 `src/`）。
-  - `apps/server/src`：`application.ts`、`canvas/service.ts`、`production.ts`。
+  - `apps/web/src/local-backend/`：课程目录、关卡登记（`server/`）、画布题组。
   - `packages/evaluation/src`：`canvas.ts`、`session-submission.ts`。
   - `scripts/tutorials`、`tests/`。
 - 注意有一个环：`levels/server` → `evaluation/src` → `levels/src`。
@@ -70,7 +70,7 @@
 - **第 1–4 关画布数据**（`src/canvas-tasks.ts`）：练习 1 / 4 / 1 / 3 轮，正式题 2 / 3 / 2 / 2 道。
 - **清单里残留的旧文字不是现行规则。** 第 1–4 关清单的 `teaching`、`hints`、`challenge.restrictions` 和 `server/` 里 v1 Judge 的提示语，写的是画布改版前的流程。例如第一关写着回复达到长度上限也通过，现行行为是这次运行直接失败。`courseMetadata.futureRoute` 里第 6–11 关的顺序和"导出"也是旧的。现行规则以 `canvas-tasks.ts`、evaluation 的画布判分和 [关卡文档](../../docs/levels/01-connect-model.md) 为准。
 - **改文字会改身份，动之前先想清楚。**
-  - 画布题组整份（含标题和要求文字）作为 `scenario` 依赖进入方案身份 `methodHash`（`apps/server/src/canvas/service.ts`、`packages/authoring/src/canvas.ts`）。改了题组，已有成绩就对不上新方案。
+  - 画布题组整份（含标题和要求文字）作为 `scenario` 依赖进入方案身份 `methodHash`（`apps/web/src/local-backend/canvas-service.ts`、`packages/authoring/src/canvas.ts`）。改了题组，已有成绩就对不上新方案。
   - 第五关清单里的教学正文和提示作为 `resource` 依赖进入配置指纹（`packages/authoring/src/session.ts`）。改一个字，已做好的作品就变成"旧方案做的"。学习者看到的文字放在前端，不在这里。
 - **画布上限**（`canvasBudgetLimits`）：以 v1 清单的 `challenge.limits` 为基数，覆盖为模型调用默认 4（可选 2–6）、工具调用 4、最长 300 秒。单次回复上限按预算策略取：现行策略 8192；旧策略四关分别是 512 / 1024 / 512 / 2048。不传策略时按旧策略算。
 - **第五关上限**：模型调用默认 6、可选 2–8（`SESSION_CONTROL_ADJUSTABLE_MODEL_CALLS`）；其余来自 contracts 的 `sessionControlLimits`。清单里公开的是最大值 8，执行配置里是默认值 6，`validatePackage` 检查两者对应。
@@ -81,19 +81,12 @@
 ## 测试
 
 - 位置：`packages/levels/tests/`。只跑这个包：`corepack pnpm exec vitest run packages/levels`。
-- `connection`、`compose`、`tools`、`build-loop` 四个测试通过 `tests/fixtures/` 下的测试应用走完整的后端流程，所以间接依赖 `apps/server`。
-- 全部通过。`session-control.test.ts` 有 5 个用例需要一份第四关通关快照，现在用 `tests/fixtures/level04/completion.ts` 现场生成（原来读的真实快照不在仓库里，2026-12-14 决定不取回，见[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.9 节）。
+- 各关从练习到通关的完整流程不在这里测，在 `apps/web/tests/local-backend-*.test.ts` 和 `tests/e2e/`。
+- `session-control.test.ts` 要一份第四关通关快照，用 `tests/fixtures/level04/completion.ts` 现场生成。
 
-## 纯网页版迁移：做到哪了，还要改什么
+## 以后要知道的
 
-依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)第 2.2、2.4 节和阶段 1–3。
-
-- **阶段 1（2026-12-14）已做完**：
-  - `server/index.ts` 的 `dependency()` 和 `server/build-loop.ts` 的 `buildLoopTrustedPages` 改用 `contracts` 的 `sha256Hex`，参与摘要的内容不变。
-  - `ApplicationRegistration`、`RetainedAttempt` 等类型搬到了 `contracts` 的 `registration.ts`，`server/` 不再引用 `apps/server`。
-  - 新增 `src/course-webpages.ts`。`tests/course-webpages.test.ts` 检查：第 1–4 关题目里出现的 docs.python.org 地址和这个列表完全一致；正式的快照目录存在时，快照要和列表一一对应、都是真实抓取的、摘要对得上。**正式快照目录 2026-12-14 时还不存在**，后一条检查暂时不运行。
-  - `src/` 和 `server/` 都进了边界检查（`pnpm lint`）：不能导入 Node 模块和后端代码。
-- **`server/` 这个目录名**：按目标架构，本地后端在浏览器里运行并直接使用本包，`server/` 的代码也会进前端包。[评测设计](../../docs/evaluation.md)已明确不防作弊，所以可以这样做，但目录名和"浏览器代码不要导入"的说法要跟着改。
-- 课程和关卡目录改为前端直接从本包导入，不再经过 `/courses`、`/levels` 两条路由。
-- 测试里的 `node:crypto`（`randomUUID`）、`node:fs/promises` 和对 `tests/fixtures` 测试应用的依赖要一并改写。
+- **`server/` 这个目录名是旧的。** 里面是关卡登记、环境和判分器的装配，由页面里的本地后端直接使用，会进前端包。没有服务端了，名字还没改。
+- 第 1–4 关的清单（`src/{connect-model,compose-messages,call-tools,build-loop}.ts`）里还留着画布改版前的教学文字和规则，和现行行为相反。画布和教学页不读它们，清单只提供课程目录和上限基数。
+- `src/course-webpages.ts` 列出课程用到的网址。改了题目里的网址，要同时改它并重新生成网页库，`tests/course-webpages.test.ts` 会核对。
 - 后续关卡（第 6–11 关）建在第五关这一套上，阶段 6 会把第五关专用的轮次、文案和交付检查抽成通用框架；到时本包的 `session-control.ts` 是主要改动对象。

@@ -1,5 +1,4 @@
-// 第五关存档里每条记录的内容结构，以及交付检查服务的接口。
-// 原来在 apps/server/src/agent-sessions/ 下，阶段 1 挪到这里：判分（packages/evaluation）要用它们，不能反过来依赖服务端。
+// 第五关存档里每条记录的内容结构，以及交付检查服务的接口。判分（packages/evaluation）和本地后端都要用。
 import { z } from 'zod';
 import type { EvaluationReport } from './evaluation';
 import { CallRecordSchema, ModelRequestSchema } from './model';

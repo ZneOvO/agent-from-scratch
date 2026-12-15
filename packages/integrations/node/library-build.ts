@@ -1,4 +1,4 @@
-// 生成课程网页库：联网读取每个网页，用和桌面版相同的步骤提取正文，整理成快照。
+// 生成课程网页库：联网读取每个网页，提取正文，整理成快照。
 // 这里只算出内容，不写文件。写文件由 scripts/build-webpage-library.ts 做。
 import { WebpageLibraryIndexSchema, WebpageSnapshotSchema, snapshotKey, type WebpageLibraryIndex, type WebpageSnapshot } from '../src/webpage-library';
 import type { PublicTransport } from '../src/transport';

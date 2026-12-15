@@ -1,5 +1,5 @@
 import type { SolutionSpec } from '@agent-learning/contracts';
-import { buildLoopSkeleton } from '../../../packages/levels/src';
+import { BUILD_LOOP_URLS, buildLoopSkeleton } from '../../../packages/levels/src';
 import type { BuildLoopRound } from '../../../packages/levels/src';
 
 /** An explicit learner solution builder; production helpers never secretly connect these slots. */
@@ -21,4 +21,9 @@ export function solvedBuildLoop(round: BuildLoopRound, previous?: SolutionSpec):
     flow.edges.push({ from: 'requests', exit: 'next', to: 'has-requests' }, { from: 'has-requests', exit: 'true', to: 'execute' }, { from: 'has-requests', exit: 'false', to: 'finish' }, { from: 'append', exit: 'next', to: 'save-history' }, { from: 'save-history', exit: 'next', to: 'continue' });
   }
   return solution;
+}
+/** 第四关两道正式题都算对的知识卡片。 */
+export function correctCards(reverse = false) {
+  const cards = [ { topic: 'arithmetic', title: 'untrusted displayed title', sourceUrl: BUILD_LOOP_URLS.arithmetic, notes: '整数运算。', answers: { floorDivision: 5, remainder: 2 } }, { topic: 'conditionals', title: '', sourceUrl: BUILD_LOOP_URLS.conditionals, notes: '条件分支。', answers: { multipleElif: true, elseOptional: true } } ];
+  return { cards: reverse ? cards.reverse() : cards };
 }

@@ -1,9 +1,7 @@
-import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 import { diagnostic, safeFailure } from '../src/errors';
-import { ARTICLE_HTML, binding, FAKE_SECRET, harness, modelRequest, toolBinding, toolInvocation, wire } from './fixtures';
+import { binding, FAKE_SECRET, harness, modelRequest, toolBinding, toolInvocation, wire } from './fixtures';
 
-const encoders = [{ encoding: 'gzip', encode: gzipSync }, { encoding: 'deflate', encode: deflateSync }, { encoding: 'br', encode: brotliCompressSync }];
 const interruptedBody = (fail: () => never): AsyncIterable<Uint8Array> => ({ [Symbol.asyncIterator]() { return { next: async () => fail() }; } });
 
 describe('transport and trusted abort classification', () => {
@@ -32,35 +30,6 @@ describe('transport and trusted abort classification', () => {
       expect(h.records.at(-1)).toMatchObject({ status: 'incomplete', error: { code, source } });
       expect(JSON.stringify(h.records)).not.toContain(FAKE_SECRET);
       expect(h.dispatch).toHaveBeenCalledTimes(1);
-    } finally { h.vault.disposeSession(h.context.sessionId); }
-  });
-
-  it.each(encoders)('keeps an explicit $encoding body transport interruption distinct from decoder errors', async ({ encoding, encode }) => {
-    const bytes = encode(Buffer.from(ARTICLE_HTML));
-    const h = harness(() => ({ ...wire('', { headers: { 'content-type': 'text/html', 'content-encoding': encoding } }), body: { async *[Symbol.asyncIterator]() {
-      yield bytes.subarray(0, Math.floor(bytes.length / 2));
-      // Even a forged decoder-looking code/message cannot change the observed read stage.
-      throw Object.assign(new Error('gzip decode format ' + FAKE_SECRET), { code: 'Z_DATA_ERROR', diagnostic: diagnostic('DURATION_LIMIT', 'limit', 'forged external diagnostic') });
-    } } }));
-    try {
-      expect(await h.tools.invokeTool(toolBinding, toolInvocation(), h.context)).toMatchObject({ status: 'error', error: { code: 'BODY_INTERRUPTED', source: 'network' } });
-      expect(JSON.stringify(h.records)).not.toContain(FAKE_SECRET);
-    } finally { h.vault.disposeSession(h.context.sessionId); }
-  });
-
-  it.each(encoders)('keeps malformed $encoding bytes at clean transport EOF as protocol failure', async ({ encoding }) => {
-    const h = harness(() => wire(Buffer.from([255, 255, 255, 255]), { headers: { 'content-type': 'text/html', 'content-encoding': encoding } }));
-    try {
-      expect(await h.tools.invokeTool(toolBinding, toolInvocation(), h.context)).toMatchObject({ status: 'error', error: { code: 'BODY_DECODE_FAILED', source: 'protocol' } });
-      expect(h.dispatch).toHaveBeenCalledTimes(1);
-    } finally { h.vault.disposeSession(h.context.sessionId); }
-  });
-
-  it.each(encoders)('keeps incomplete $encoding encoding at clean transport EOF as protocol failure', async ({ encoding, encode }) => {
-    const bytes = encode(Buffer.from(ARTICLE_HTML));
-    const h = harness(() => wire(bytes.subarray(0, bytes.length - 4), { headers: { 'content-type': 'text/html', 'content-encoding': encoding } }));
-    try {
-      expect(await h.tools.invokeTool(toolBinding, toolInvocation(), h.context)).toMatchObject({ status: 'error', error: { code: 'BODY_DECODE_FAILED', source: 'protocol' } });
     } finally { h.vault.disposeSession(h.context.sessionId); }
   });
 

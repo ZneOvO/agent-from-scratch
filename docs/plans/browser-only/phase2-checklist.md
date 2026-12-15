@@ -9,7 +9,7 @@
 
 1. 拉取 `browser-only` 分支，运行 `corepack pnpm install --frozen-lockfile`。
 2. 生成课程网页库（第三关要用）：`corepack pnpm webpage-library:build`。它会访问 docs.python.org，把 6 个文件写到 `apps/web/public/webpage-library/`。看一眼这个目录里确实有文件。
-3. 启动：`corepack pnpm dev:web`。**不要**用 `corepack pnpm dev`，那个会启动 Node 后端。
+3. 启动：`corepack pnpm dev`（2026-12-15 起它只启动网页版，原来的 `dev:web` 已经没有了）。
 4. 用 Chrome 或 Edge 打开 `http://127.0.0.1:5173`。最好新建一个浏览器用户来试，这样没有旧数据。
 5. 打开开发者工具的"网络"面板，后面要看请求。
 

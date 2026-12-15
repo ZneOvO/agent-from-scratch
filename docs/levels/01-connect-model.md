@@ -34,7 +34,8 @@
 - 本轮用户消息、实际输出各只能放一个。
 - 前三关不用接执行线，运行顺序按数据线自动排。
 - LLM Call 上后面关卡才学的端口（消息列表、工具定义、工具请求、原始响应）先隐藏。
-- “记住连接”默认不勾。勾上后，key 用 Windows DPAPI 加密，保存在当前 Windows 账户下，下次打开不用再填。
+- “记住连接”默认不勾，key 只留在页面里，刷新就没了。勾上后，key 存进这个浏览器的 IndexedDB，**没有加密**，下次打开不用再填。
+- 默认只能连验证过的模型服务。自己填的地址要先点“放行并重新加载”。
 - 可以导出凭据文件。文件里的 key 是明文，要自己保管。
 - 同一次打开应用期间，进入下一关会沿用这一关的连接，不用重新填 key。
 
@@ -126,18 +127,13 @@
 - **多道正式题。** 换一个问题还能通过，说明搭的是通用的方案，不是凑出某一题的答案。
 - **允许自由探索。** 运行上限比通关要求宽，学习者可以试不同接法；评测只检查这一关的机制有没有真的用上。
 
-## 纯网页版迁移时会变的地方
+## 数据和来源
 
-依据：[实施方案](../plans/browser-only/implementation-plan.md)、[可行性调研](../plans/browser-only/feasibility.md)。
+四关都一样：
 
-- **模型请求**：由浏览器直接发给模型服务商，不再经过本地后端。连接面板只列出验证过能跨域访问的服务商，其余标为“可能不可用”。
-- **key 的保存**：默认只在页面内存里。勾“记住”后存进浏览器的 IndexedDB，不再用 Windows DPAPI。连接面板和教学页里“加密保存在这台电脑”的说明要改。
-- **凭据文件**：导入保留，导出改为下载文件。
-- **运行记录和成绩**：从 SQLite 改存 IndexedDB。
-- **成绩不再防伪**：删掉 HMAC 签名、运行记录摘要复核等机制。保留一条：真实运行的来源是 `real`，体验模式是 `test`，体验模式不计成绩、不解锁。
-- **体验模式**：首页加“没有 API key？先看演示”，每关加“看演示”，播放参考方案的回放。
-- **教学录像**：第一关的 3 段要重录。
-- **不变的**：练习轮数、正式题、判定规则和运行上限。
+- 模型请求由浏览器直接发给模型服务商。运行记录和成绩存在这个浏览器的 IndexedDB 里。
+- 成绩不防伪。只保留一条：真实运行的来源是 `real`，演示是 `test`，演示不计成绩、不解锁。
+- 没有 API key 也能看演示：连接面板和课程导航有“没有 API key？先看演示”，每关顶栏有“看演示”。画布上是参考方案，自己点“运行”和“评测”，模型的回复是事先写好的。
 
 ## 代码位置
 
@@ -146,7 +142,7 @@
 - 组件和端口：`packages/capabilities/src/teaching.ts`、`teaching-quantity.ts`
 - 画布编译和方案身份：`packages/authoring/src/canvas.ts`
 - 评测：`packages/evaluation/src/canvas.ts`
-- 运行、评测、解锁和保存：`apps/server/src/canvas/service.ts`、`storage.ts`、`protocol.ts`
+- 运行、评测、解锁和保存：`apps/web/src/local-backend/canvas-service.ts`、`store.ts`，接口结构在 `packages/contracts/src/canvas-protocol.ts`
 - 运行上限：`packages/levels/src/canvas-budget.ts`、`packages/contracts/src/output-budget.ts`、`packages/contracts/src/runtime.ts`
 - 工作台界面：`apps/web/src/workspace/CanvasWorkbench.tsx`、`RunSettings.tsx`、`EvaluationFeedback.tsx`、`ResultRail.tsx`
 - 端口中文名和按关显示：`apps/web/src/editor/sharedcanvas/visual-model.ts`

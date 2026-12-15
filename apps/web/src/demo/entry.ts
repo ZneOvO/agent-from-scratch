@@ -30,6 +30,6 @@ export function demoRequest(search: string): { levelId: string | null } | null {
 export function demoEntry(active: boolean, path: string): DemoEntry {
   return { active, enter: levelId => `${path}?demo${levelId ? `=${encodeURIComponent(levelId)}` : ''}`, exit: path };
 }
-/** 页面各处通过它知道有没有演示、现在是不是演示。桌面版和课程服务模式没有演示，值是 undefined。 */
+/** 页面各处通过它知道现在是不是演示。只有单独渲染组件的测试里是 undefined。 */
 export const DemoContext = createContext<DemoEntry | undefined>(undefined);
 export const useDemo = () => useContext(DemoContext);

@@ -2,7 +2,7 @@
 import { introductions } from './intro-content.mjs';
 import { topicCatalog } from './topics-content.mjs';
 export const levels=topicCatalog.map((level,index)=>({...level,intro:introductions[index]}));
-export const uiSourceCommit="9b2629e76f4b836e2e816a61c28e58877b590b8d";
+export const uiSourceCommit="3e71367ce0911076311dc99d394726771b9f8189";
 export const provenance="原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。";
 export const officialSources=[
   {

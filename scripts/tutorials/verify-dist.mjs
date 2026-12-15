@@ -1,7 +1,10 @@
-import {readFile,writeFile}from'node:fs/promises';import{createHash}from'node:crypto';import{deflateRawSync}from'node:zlib';
-const evidenceRoot=process.env.TUTORIAL_EVIDENCE_DIR ?? 'docs/work-products/canvas-teaching-content-refinement/n04';
-const sha=b=>createHash('sha256').update(b).digest('hex'),manifest=JSON.parse(await readFile('apps/web/public/tutorials/media-manifest.json','utf8'));const checks=[];const shipped=[...manifest.assets,...(manifest.retainedHistoricalAssets??[])];
-for(const asset of shipped){const source=await readFile('apps/web/public'+asset.path),built=await readFile('dist/web'+asset.path);if(sha(source)!==asset.sha256||sha(built)!==asset.sha256)throw Error('Media bytes mismatch: '+asset.path);checks.push({path:asset.path,sha256:asset.sha256,sourceAndDistMatch:true});}
-const meta=await readFile('apps/web/public/tutorials/media-manifest.json'),distMeta=await readFile('dist/web/tutorials/media-manifest.json');if(!meta.equals(distMeta))throw Error('Manifest differs in dist');
-let estimatedZipBytes=0;for(const asset of shipped){const bytes=await readFile('apps/web/public'+asset.path);estimatedZipBytes+=deflateRawSync(bytes,{level:6}).length+76+asset.path.length*2;}estimatedZipBytes+=deflateRawSync(meta,{level:6}).length+128;
-await writeFile(`${evidenceRoot}/dist-integrity.json`,JSON.stringify({mediaFiles:checks.length,manifestSha256:sha(meta),totalMediaBytes:manifest.totalShippedMediaBytes??manifest.totalMediaBytes,manifestBytes:meta.length,estimatedMediaZipBytes:estimatedZipBytes,estimateMethod:'Deflate level 6 plus per-file ZIP headers; media-only estimate, not the formal Windows package',checks},null,2));console.log(JSON.stringify({files:checks.length,totalMediaBytes:manifest.totalShippedMediaBytes??manifest.totalMediaBytes,manifestBytes:meta.length,estimatedMediaZipBytes:estimatedZipBytes}));
+// 构建后核对：dist/web 里的教学素材和素材清单，跟源文件逐字节一致。先运行 corepack pnpm build。
+import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+
+const sha = bytes => createHash('sha256').update(bytes).digest('hex'), list = '/tutorials/media-manifest.json';
+const source = path => readFile('apps/web/public' + path), built = path => readFile('dist/web' + path);
+const manifest = JSON.parse(await source(list));
+for (const asset of manifest.assets) if (sha(await source(asset.path)) !== asset.sha256 || sha(await built(asset.path)) !== asset.sha256) throw Error('素材和清单对不上：' + asset.path);
+if (!(await source(list)).equals(await built(list))) throw Error('dist 里的素材清单和源文件不一致');
+console.log(JSON.stringify({ files: manifest.assets.length, totalMediaBytes: manifest.totalMediaBytes }));

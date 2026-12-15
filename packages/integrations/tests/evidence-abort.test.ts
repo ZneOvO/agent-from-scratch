@@ -3,7 +3,7 @@ import { diagnostic } from '../src/errors';
 import { createCall } from '../src/call';
 import { createEvidenceRepository } from '../src/evidence';
 import { createRedactor } from '../src/redaction';
-import { binding, harness, modelRequest, toolBinding, toolInvocation, wire } from './fixtures';
+import { binding, harness, modelRequest, wire } from './fixtures';
 
 describe('aborted calls before transmission', () => {
   it.each([
@@ -23,30 +23,5 @@ describe('aborted calls before transmission', () => {
       expect(h.records.at(-1)).toEqual(records[0]);
       expect(h.dispatch).not.toHaveBeenCalled();
     } finally { h.vault.disposeSession(h.context.sessionId); }
-  });
-
-  it.each(['model', 'tool'] as const)('keeps a late unsent %s rejection out of the authoritative call set', async kind => {
-    let entered!: () => void, release!: (value: { address: string; family: 4 }[]) => void;
-    const started = new Promise<void>(resolve => { entered = resolve; });
-    const dns = new Promise<{ address: string; family: 4 }[]>(resolve => { release = resolve; });
-    const h = harness(() => wire('must never dispatch'), { dns: () => { entered(); return dns; } });
-    const source = h.host.evidence.forSession(h.context.sessionId);
-    const pending = kind === 'model' ? h.model.callModel(binding, modelRequest, h.context) : h.tools.invokeTool(toolBinding, toolInvocation(), h.context);
-    const checked = kind === 'model'
-      ? expect(pending).rejects.toMatchObject({ diagnostic: { code: 'CALL_TIMEOUT', source: 'network' } })
-      : expect(pending).resolves.toMatchObject({ status: 'error', error: { code: 'CALL_TIMEOUT', source: 'network' } });
-    try {
-      await started;
-      h.controller.abort({ diagnostic: diagnostic('CALL_TIMEOUT', 'network', 'trusted runtime deadline') });
-      await checked;
-      expect(h.dispatch).not.toHaveBeenCalled();
-      expect(source.getCallRecords(h.context.runId)).toEqual([]);
-      // Runtime uses this existing callback to record a late diagnostic/trace without accepting a call.
-      expect(h.records.at(-1)).toMatchObject({ status: 'rejected', error: { code: 'CALL_TIMEOUT' } });
-      release([{ address: '93.184.216.34', family: 4 }]);
-      await dns; await Promise.resolve();
-      expect(h.dispatch).not.toHaveBeenCalled();
-      expect(source.getCallRecords(h.context.runId)).toEqual([]);
-    } finally { release([{ address: '93.184.216.34', family: 4 }]); h.vault.disposeSession(h.context.sessionId); }
   });
 });

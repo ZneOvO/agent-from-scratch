@@ -3,7 +3,7 @@ import type { LevelManifest } from '@agent-learning/contracts';
 import type { CanvasLastPassedResponse } from '@agent-learning/contracts';
 import { importBuildLoopExecution } from '../../../../packages/levels/src';
 import { preserveCanvasForSession } from '../editor/sharedcanvas';
-import type { DesktopConnection } from '../desktop/bridge';
+import type { SavedConnection } from './page-bridge';
 import { metadataForMethod, selectionFor } from '../credentials/connection-metadata';
 import type { LegacyConnectionMetadata } from '../credentials/connection-metadata';
 
@@ -11,7 +11,7 @@ export function canvasSessionAvailable(saved: CanvasLastPassedResponse, workspac
   const c = saved.completion;
   return Boolean(saved.execution && c?.workspaceId === workspace.workspaceId && c.levelId === 'build-loop' && c.taskSetVersion === '2.0.0' && c.acceptedCases.length === 2 && ['loop-two-pages', 'loop-three-pages'].every(id => c.acceptedCases.some(a => a.case.caseId === id && a.origin === workspace.origin)));
 }
-export function canvasSessionDraft(level: LevelManifest, saved: CanvasLastPassedResponse, connections: DesktopConnection[] | LegacyConnectionMetadata) {
+export function canvasSessionDraft(level: LevelManifest, saved: CanvasLastPassedResponse, connections: SavedConnection[] | LegacyConnectionMetadata) {
   if (!saved.completion || !saved.execution) throw new Error('第四关尚无可信完整通过版。');
   const solution = importBuildLoopExecution(saved.execution.solution);
   if (!solution.bindings.some(b => b.kind === 'model')) throw new Error('通过版缺少模型配置。');

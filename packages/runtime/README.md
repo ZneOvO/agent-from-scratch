@@ -39,7 +39,7 @@
 
 - 依赖：`@agent-learning/contracts`；[capabilities](../capabilities/README.md) 的 `src/schema`（`parseArguments`、`stableJson`）和 `src/teaching`（`teachingComponent`）。不用 Node 内置模块。
 - 模型适配器、工具适配器、能力注册表、授权、脱敏、会话端口都由调用方通过 `RuntimeDependencies` 注入。
-- 被依赖：`apps/server/src/application.ts`、`apps/server/src/canvas/service.ts`、`apps/web/src/editor/sharedcanvas/harness/runner.ts`；authoring、environments、evaluation 的测试。
+- 被依赖：`apps/web/src/local-backend/`（`canvas-service.ts`、`session-service.ts`）；authoring、environments、evaluation 的测试。
 
 ## 关键规则与上限
 
@@ -68,18 +68,9 @@
 - 全部通过。`continuation.test.ts` 原有一个重放三轮续跑的用例，读的夹具文件不在仓库里，2026-12-14 已删除（见[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.9 节）。
 - 测试用可控的 Promise 和注入的时钟，不联网。部分测试用 `typescript` 转译生成的代码，并用到 authoring 的 `fixtures/` 和 `packages/contracts/fixtures`。
 
-## 纯网页版迁移：做到哪了
+## 后面几个阶段要改的地方
 
-依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)阶段 1。本包没有导入 `apps/server`。
-
-- **阶段 1（2026-12-14）已做完**：`src/` 里不再有 Node 模块和 Node 专有的全局对象。
-  - `randomUUID` 改 `crypto.randomUUID()`（运行、Agent 实例、报告、节点激活、事件的 id）。
-  - `Buffer.byteLength` 改 `contracts` 的 `utf8ByteLength`（执行证据和事件的字节数）。
-  - 定时器 `.unref()` 改 `contracts` 的 `unrefTimer`：有这个方法才调用。浏览器里的定时器没有它，也不需要。
-  - `createHash('sha256')` 改 `contracts` 的 `sha256Hex`（大内容的 `contentId` 和 `digest`、`sessionDigest`）。参与摘要的内容没有变，还是 `stableJson` 的输出。
-- `testing/session-port.ts` 本来就没有用 Node API。
-- 后面几个阶段会碰到的写死之处：
-  - 工具批次的 2 条和 4 条（`runtime.ts:557`、`:559`）：计划改成按关配置，第 1–5 关保持不变。
-  - 等待用户决定时暂停计时：现在的定时器和 `now()` 比较都没有暂停的概念。
-  - 多个 Agent 实例：`agents[0]` 的三处，以及报告的 `agentStates` 只有一项。
-  - 权限逐条判定（计划 9.8 节）：要落在工具批次的逐条循环里（`runtime.ts:564`）。
+- 工具批次的 2 条和 4 条（`runtime.ts:557`、`:559`）：计划改成按关配置，第 1–5 关保持不变。
+- 等待用户决定时暂停计时：现在的定时器和 `now()` 比较都没有暂停的概念。
+- 多个 Agent 实例：`agents[0]` 的三处，以及报告的 `agentStates` 只有一项。
+- 权限逐条判定（计划 9.8 节）：要落在工具批次的逐条循环里（`runtime.ts:564`）。

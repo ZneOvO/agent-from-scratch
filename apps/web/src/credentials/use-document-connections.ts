@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ApiClient, BindingSpec } from '@agent-learning/contracts';
-import type { DesktopBridge } from '../desktop/bridge';
+import type { PageBridge } from '../workspace/page-bridge';
 import { CanvasConnectionRegistry, canvasConnectionApi, sameConnection } from './connection-controller';
 import type { CanvasConnectionController } from './connection-controller';
 import { matchesBinding } from './connection-metadata';
 import type { ConnectionSelection, ConnectionSelections } from './connection-metadata';
 
 interface Options {
-  api: ApiClient; bridge?: DesktopBridge; sessionId: string; workspaceId: string; documentKey: string;
+  api: ApiClient; bridge?: PageBridge; sessionId: string; workspaceId: string; documentKey: string;
   bindings: readonly BindingSpec[]; selections: ConnectionSelections; active: boolean; locked: boolean;
   onMetadata(bindingId: string, selection: ConnectionSelection): void;
 }

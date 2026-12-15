@@ -19,7 +19,7 @@ import { useDocumentConnections } from '../credentials/use-document-connections'
 import type { DocumentConnections } from '../credentials/use-document-connections';
 import type { ConnectionCommitReceipt } from '../components/CanvasCredentialPanel';
 export { connectionFor } from '../credentials/connection-metadata';
-import type { DesktopBridge } from '../desktop/bridge';
+import type { PageBridge } from './page-bridge';
 import { TeachingCanvas, defaultConfig } from '../editor/sharedcanvas';
 import { removeElements } from '../editor/sharedcanvas/state';
 import type { CanvasDocument, CanvasLocation, CanvasTransactionHandle, ComponentDetailsTab } from '../editor/sharedcanvas';
@@ -90,7 +90,7 @@ export interface CanvasTeachingPlugin {
   unlockedKinds?(context: CanvasTeachingContext): readonly string[];
 }
 export interface CanvasWorkbenchProps {
-  api: ApiClient; sessionId: string; levelId: string; bridge?: DesktopBridge;
+  api: ApiClient; sessionId: string; levelId: string; bridge?: PageBridge;
   /** Where the app shell wants this level's bar controls. Without it they render inside the workbench. */
   barSlot?: HTMLElement | null;
   store: CanvasWorkspaceStore; tutorialEntry?: ReactNode; tutorialBlocked?: boolean; externalLocked?: boolean; interactionSuspended?: boolean; onTutorial?(topicId?: string): void; onTutorialTransaction?(pending: boolean): void; plugin?: CanvasTeachingPlugin;

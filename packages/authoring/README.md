@@ -45,8 +45,8 @@
 
 - 依赖：`@agent-learning/contracts`；[capabilities](../capabilities/README.md)（`stableJson`、`javascriptLiteral`、各组件的配置校验器、`teachingComponent`、`canvasConnectionError`、`CanvasToolsConfig`）。
 - 被依赖：
-  - `apps/server`：`application.ts`、`canvas/service.ts`、`agent-sessions/` 下四个文件。
-  - `apps/web/src`：`levels/loop-state.ts`、`levels/session/`、`workspace/session-controller.ts`、`session-recovery.ts`、`session-store.ts`，以及上面的 harness。
+  - `apps/web/src/local-backend/`：`canvas-service.ts`、`session-service.ts`、`session-coordinator.ts`、`session-evidence.ts`。
+  - `apps/web/src`：`levels/session/`、`workspace/session-controller.ts`、`session-recovery.ts`、`session-store.ts`，以及上面的 harness。
   - `packages/evaluation/src`（`preparation.ts`、`session-submission.ts`）、`packages/levels/src`（`canvas-budget.ts`、`session-control.ts`）。
 
 ## 关键规则与上限
@@ -76,15 +76,9 @@
 - `projection.test.ts` 和 `canvas-execution.test.ts` 用 `typescript` 检查并转译生成的代码，再实际执行；前者用了 `node:path` 和 `Buffer`，后者用了 `node:fs` 和 `node:path`。
 - 测试用到 capabilities、runtime（含它的 `tests/fixtures.ts`）和 `packages/contracts/fixtures`。
 
-## 纯网页版迁移要改的地方
+## 后面几个阶段要改的地方
 
-依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)。
-
-- `src/` 没有用 Node API，也没有导入 `apps/server`。阶段 1 这里不用改。
-- 摘要用的是异步的 `globalThis.crypto.subtle.digest('SHA-256', …)`（`canvas.ts:138`、`session.ts:27`），浏览器里原样可用。阶段 1 新增的同步 SHA-256 要和它算出同样的结果。
-- `fixtures/capture-evidence.ts` 用了 `node:fs/promises`、`node:path`、`typescript`、`Buffer`，输出目录写死为 `docs/work-products/` 下一个已不存在的目录。它不在 `src/` 里，也没人导入；`apps/web/src` 导入的 `fixtures/index.ts` 和 `fixtures/session.ts` 不含 Node API。
-- 后面几个阶段会碰到的写死之处：
-  - 画布模型调用 2–6（`canvas.ts:12`）：计划要改成按关配置。
-  - 单 Agent 假设（`compiler.ts:51`、`:198`，`canvas.ts` 固定生成 `main`）：子 Agent 关要改。
-  - 配置指纹包含依赖快照的全部内容。计划的进度记录指出，关卡自带的教学文字因此会改变指纹；要不要去掉这条约束，需要明确决定。
-- `session-archive.ts` 只搬运证据的 `envelope` 和 `content` 字段，自己不计算也不校验签名。计划在阶段 3 去掉签名、保留证据结构。
+- 画布模型调用 2–6（`canvas.ts`）：计划要改成按关配置。
+- 单 Agent 假设（`compiler.ts`、`canvas.ts` 固定生成 `main`）：子 Agent 关要改。
+- 配置指纹包含依赖快照的全部内容，关卡自带的教学文字因此会改变指纹。要不要去掉这条约束，需要明确决定。
+- `session-archive.ts` 只搬运证据的 `envelope` 和 `content` 字段，自己不计算也不校验摘要。摘要用异步的 `crypto.subtle.digest`，和 `contracts` 的同步 SHA-256 结果一致。

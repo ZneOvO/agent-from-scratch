@@ -1,20 +1,17 @@
-import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
-import type { CanvasEdge, CanvasGraph, CanvasNode, JsonObject, Message, ToolRequest } from '@agent-learning/contracts';
-import { createCredentialVault } from '../../apps/server/credentials';
+// 第 1–4 关的测试夹具：参考画布、回答模型和网页请求的假线路，以及接着这条假线路的画布服务。
+// 画布服务和存储就是页面里的本地后端那一份（apps/web/src/local-backend），数据存在 fake-indexeddb 里。
+import 'fake-indexeddb/auto';
+import type { CanvasEdge, CanvasGraph, CanvasNode, CanvasStartRequest, CanvasTarget, JsonObject, Message, ToolRequest } from '@agent-learning/contracts';
+import { createCredentialVault } from '../../apps/web/src/local-backend/credential-vault';
+import { CanvasService } from '../../apps/web/src/local-backend/canvas-service';
+import { CanvasStore, type CanvasStoreOptions } from '../../apps/web/src/local-backend/store';
 import { createTestIntegrations } from '../../packages/integrations/testing';
 import type { Dispatcher, WireResponse } from '../../packages/integrations/testing';
 import { READ_WEBPAGE_DECLARATION } from '../../packages/integrations/src';
 import { getCanvasTaskSet, CANVAS_LEVEL_IDS } from '../../packages/levels/src/canvas-tasks';
 import { BUILD_LOOP_PROMPTS } from '../../packages/levels/src/build-loop';
 import { COMPOSE_INPUTS } from '../../packages/levels/src/compose-messages';
-import { CanvasService } from '../../apps/server/src/canvas/service';
-import { CanvasStore, type CanvasStoreOptions } from '../../apps/server/src/canvas/storage';
-import type { CanvasStartRequest, CanvasTarget } from '../../apps/server/src/canvas/protocol';
 
-export const FIXTURE_RECEIPT_KEY = 'fixture-canvas-receipt-key-private-000000000000000000000000';
 export const FIXTURE_WORKSPACE = '53a1f0b4-bc9f-4392-b24f-b79d01ca1461';
 export const fixtureEditor = { version: '2.0.0' as const, positions: {}, viewport: { x: 0, y: 0, zoom: 1 }, edgeCurves: {}, selectedNodeIds: [], selectedEdgeIds: [], displayNames: {} };
 export const canvasNode = (id: string, kind: string, config: JsonObject = {}): CanvasNode => ({ id, kind, config, version: '2.0.0' });
@@ -85,20 +82,20 @@ export function fixtureDispatcher(behavior: FixtureBehavior = {}) {
   };
   return { requests, dispatch, counts: () => ({ model: requests.filter(r => r.method === 'POST').length, tool: requests.filter(r => r.method === 'GET').length }) };
 }
-export async function fixtureCanvasService(options: { directory?: string; store?: Partial<CanvasStoreOptions>; behavior?: FixtureBehavior } = {}) {
-  const directory = options.directory ?? await mkdtemp(join(tmpdir(), 'canvas-n03-'));
-  const storeOptions: CanvasStoreOptions = { directory, workspaceId: FIXTURE_WORKSPACE, origin: 'test', receiptKey: FIXTURE_RECEIPT_KEY, ...options.store };
+export async function fixtureCanvasService(options: { databaseName?: string; store?: Partial<CanvasStoreOptions>; behavior?: FixtureBehavior } = {}) {
+  const databaseName = options.databaseName ?? `canvas-fixture-${crypto.randomUUID()}`;
+  const storeOptions: CanvasStoreOptions = { databaseName, workspaceId: FIXTURE_WORKSPACE, origin: 'test', claim: async () => true, ...options.store };
   const store = await CanvasStore.open(storeOptions), vault = createCredentialVault();
-  const wire = fixtureDispatcher(options.behavior), host = createTestIntegrations(vault.transport, { dns: async () => [{ address: '93.184.216.34', family: 4 }], dispatch: wire.dispatch });
-  const sessionId = randomUUID();
+  const wire = fixtureDispatcher(options.behavior), host = createTestIntegrations(vault.transport, { dispatch: wire.dispatch });
+  const sessionId = crypto.randomUUID();
   const bound = vault.service.bind({ sessionId, bindingId: 'model', endpoint: fixtureModel.endpoint, secret: 'dummy-fixture-model-secret', expiresAt: new Date(Date.now() + 3600000).toISOString() });
   if (!bound.ok) throw Error('fixture binding');
   const bindingGeneration = bound.value.generation;
-  const service = new CanvasService({ store, host, vault, validSession: id => id === sessionId, validateWorkspace: (_id, workspace) => { if (workspace !== storeOptions.workspaceId) throw Error('workspace'); } });
-  function request(levelId: string, target: CanvasTarget, value = fixtureCanvas(levelId)): CanvasStartRequest { return { canvasVersion: '2.0.0', workspaceId: FIXTURE_WORKSPACE, levelId, graph: value, editorState: structuredClone(fixtureEditor), target, maxModelCalls: 4, requestId: randomUUID(), bindingRefs: value.bindings.map(binding => ({ bindingId: binding.bindingId, generation: binding.kind === 'model' ? bindingGeneration : null })) }; }
+  const service = new CanvasService({ store, host, vault });
+  function request(levelId: string, target: CanvasTarget, value = fixtureCanvas(levelId)): CanvasStartRequest { return { canvasVersion: '2.0.0', workspaceId: FIXTURE_WORKSPACE, levelId, graph: value, editorState: structuredClone(fixtureEditor), target, maxModelCalls: 4, requestId: crypto.randomUUID(), bindingRefs: value.bindings.map(binding => ({ bindingId: binding.bindingId, generation: binding.kind === 'model' ? bindingGeneration : null })) }; }
   async function run(body: CanvasStartRequest) { const checked = await service.compile(sessionId, body); if (!checked.ok) throw Error(`${body.levelId} ${JSON.stringify(body.target)}: ${JSON.stringify(checked.diagnostics)}`); const start = await service.start(sessionId, body); await service.drain(); return service.getRun(sessionId, body.workspaceId, start.handle.runId); }
-  async function evaluate(runId: string, editorState = fixtureEditor) { const value = await service.getRun(sessionId, FIXTURE_WORKSPACE, runId); return service.evaluate(sessionId, runId, { canvasVersion: '2.0.0', workspaceId: FIXTURE_WORKSPACE, methodHash: value.method.methodHash, input: value.input, requestId: randomUUID(), editorState }); }
-  return { directory, storeOptions, store, service, host, vault, sessionId, request, run, evaluate, ...wire, async close() { await service.close(); vault.disposeSession(sessionId); }, async remove() { const path = resolve(directory), base = resolve(tmpdir()); if (!path.startsWith(base + sep) || !path.split(sep).at(-1)?.startsWith('canvas-n03-')) throw Error('Unsafe fixture path'); await rm(path, { recursive: true, force: true }); } };
+  async function evaluate(runId: string, editorState = fixtureEditor) { const value = await service.getRun(sessionId, FIXTURE_WORKSPACE, runId); return service.evaluate(sessionId, runId, { canvasVersion: '2.0.0', workspaceId: FIXTURE_WORKSPACE, methodHash: value.method.methodHash, input: value.input, requestId: crypto.randomUUID(), editorState }); }
+  return { databaseName, storeOptions, store, service, host, vault, sessionId, request, run, evaluate, ...wire, async close() { await service.close(); vault.disposeSession(sessionId); }, async remove() { await new Promise<void>((resolve, reject) => { const request = indexedDB.deleteDatabase(databaseName); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); }); } };
 }
 type CanvasFixture = Awaited<ReturnType<typeof fixtureCanvasService>>;
 export async function unlockFixturePrerequisites(h: CanvasFixture, levelId: string): Promise<void> {

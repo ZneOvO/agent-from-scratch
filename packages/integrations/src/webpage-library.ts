@@ -1,5 +1,5 @@
 // 课程网页库：构建时把课程用到的网页提取成快照文件，运行时读快照，不联网抓取。
-// 快照由 scripts/build-webpage-library.ts 生成（jsdom + Readability，和桌面版读网页的提取步骤相同）。
+// 快照由 scripts/build-webpage-library.ts 生成（jsdom + Readability）。
 import { z } from 'zod';
 import { WebpageBlockSchema, WebpageResultSchema } from '@agent-learning/contracts';
 import { fault } from './errors';

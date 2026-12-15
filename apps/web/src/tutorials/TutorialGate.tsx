@@ -6,7 +6,7 @@ import { tutorialScopeKey } from './progress';
 import type { TutorialProgress } from './progress';
 import type { TutorialProgressStore } from './progress-store';
 import type { SessionControllerState } from '../workspace/session-controller';
-import type { DesktopBridge } from '../desktop/bridge';
+import type { PageBridge } from '../workspace/page-bridge';
 import { Icon } from '../ui/Icon';
 import './gate.css';
 
@@ -73,7 +73,7 @@ export function TutorialEntry({ gate, compact = false }: { gate: WorkspaceTutori
   </details>;
   return <aside className="tutorial-entry" aria-label="本关教学" {...attributes}>{controls}</aside>;
 }
-export function TutorialGate({ gate, directoryRef, bridge, compact = false }: { gate: WorkspaceTutorial; directoryRef: RefObject<HTMLButtonElement | null>; bridge?: DesktopBridge; compact?: boolean }) {
+export function TutorialGate({ gate, directoryRef, bridge, compact = false }: { gate: WorkspaceTutorial; directoryRef: RefObject<HTMLButtonElement | null>; bridge?: PageBridge; compact?: boolean }) {
   const visible = useSyncExternalStore(bridge?.subscribeTutorialVisibility ?? noHostSubscription, bridge?.getTutorialVisibility ?? browserVisible);
   if (!gate.tutorial) return null;
   return <>

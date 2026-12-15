@@ -8,7 +8,7 @@
 ## 准备
 
 1. 拉取 `browser-only` 分支，运行 `corepack pnpm install --frozen-lockfile`。
-2. 启动：`corepack pnpm dev:web`。**不要**用 `corepack pnpm dev`，默认模式里没有演示。
+2. 启动：`corepack pnpm dev`（2026-12-15 起它只启动网页版，原来的 `dev:web` 已经没有了）。
 3. 用 Chrome 或 Edge 打开 `http://127.0.0.1:5173`。
 4. 打开开发者工具的"网络"面板和"控制台"面板。
 5. 想从头看一遍准备过程，先在开发者工具的"应用 → 存储"里删掉名字以 `agent-learning-demo-` 开头的 IndexedDB 数据库。
@@ -20,7 +20,6 @@
 | 连接面板里"API key"旁边 | 有一个链接"没有 API key？先看演示" |
 | 课程导航（目录抽屉）里 | 也有"没有 API key？先看演示" |
 | 每一关的顶栏 | 有"看演示"，位置和样式不别扭 |
-| 默认模式（`corepack pnpm dev`） | 上面三处都没有 |
 
 ## 二、进入演示
 

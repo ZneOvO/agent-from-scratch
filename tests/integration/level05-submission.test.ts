@@ -4,15 +4,15 @@ import { CompletionSnapshotSchema, EvaluationReportSchema, SessionSubmissionResp
 import type { SessionSubmissionResponse } from '@agent-learning/contracts';
 import { createSessionSubmissionService } from '../../packages/evaluation/src/session-submission';
 import { artifact } from '../fixtures/level05/session-artifact';
-import { submissionApplicationFixture as sessionApplicationFixture } from '../fixtures/level05/submission-application';
+import { sessionApplicationFixture as sessionApplicationFixture } from '../fixtures/level05/application';
 import { BUILD_LOOP_URLS } from '../../packages/levels/src/build-loop';
 import { importSessionToContext } from '../../packages/levels/src/session-control';
 const fixtures: Awaited<ReturnType<typeof sessionApplicationFixture>>[] = [];
 afterEach(async () => { for (const fixture of fixtures.reverse().splice(0)) await fixture.cleanup(); });
 async function fixture(options: Parameters<typeof sessionApplicationFixture>[0] = {}) { const f = await sessionApplicationFixture({ ...options, submissionService: createSessionSubmissionService({ requiredOrigin: 'test' }) }); fixtures.push(f); return f; }
 async function actualRun(f: Awaited<ReturnType<typeof fixture>>, id: string, fence: number) {
-  const input = await f.add('initial', '实际资料/练习任务', null, id), archive = (await f.send(`/api/v1/agent-sessions/${id}?workspaceId=workspace`)).json().archive;
-  const started = await f.start(input.inputId, id, fence, archive.session.revision); await f.finish(started.state.connection); await f.until(() => f.send('/api/v1/workspaces/workspace/session-run'), response => response.json().active === null); return started.state.connection.runId;
+  const input = await f.add('initial', '实际资料/练习任务', null, id), archive = (await f.send(`/api/v1/agent-sessions/${id}?workspaceId=00000000-0000-4000-8000-000000000001`)).json().archive;
+  const started = await f.start(input.inputId, id, fence, archive.session.revision); await f.finish(started.state.connection); await f.until(() => f.send('/api/v1/workspaces/00000000-0000-4000-8000-000000000001/session-run'), response => response.json().active === null); return started.state.connection.runId;
 }
 const steps = (badB = false, readB = true) => {
   const b = artifact('conditionals'); if (badB) b.answers[0]!.optionKey = 'A';
@@ -20,7 +20,7 @@ const steps = (badB = false, readB = true) => {
 };
 async function prepare(f: Awaited<ReturnType<typeof fixture>>) {
   await f.create(); await f.create('b', 'conditionals'); await actualRun(f, 'a', 1); const ae = await actualRun(f, 'a', 2), af = await actualRun(f, 'a', 3); await actualRun(f, 'b', 4); const be = await actualRun(f, 'b', 5), bf = await actualRun(f, 'b', 6);
-  return { schemaVersion: '1.0.0' as const, workspaceId: 'workspace', commandId: randomUUID(), configurationFingerprint: f.fingerprint, arithmetic: { agentSessionId: 'a', exerciseRunId: ae, finalRunId: af }, conditionals: { agentSessionId: 'b', exerciseRunId: be, finalRunId: bf } };
+  return { schemaVersion: '1.0.0' as const, workspaceId: '00000000-0000-4000-8000-000000000001', commandId: randomUUID(), configurationFingerprint: f.fingerprint, arithmetic: { agentSessionId: 'a', exerciseRunId: ae, finalRunId: af }, conditionals: { agentSessionId: 'b', exerciseRunId: be, finalRunId: bf } };
 }
 describe('fixed dual submission over actual HTTP', () => {
   it('uses the production package/profile and distinguishes full-stop format failure from length cutoff', async () => {
@@ -36,8 +36,8 @@ describe('fixed dual submission over actual HTTP', () => {
   it('requires new fifth-round works on both sides after a real model change while reusing old authenticated page groups', async () => {
     const old = await fixture({ steps: steps() }), original = await prepare(old);
     const accepted = await old.send('/api/v1/submissions', original); expect(accepted.statusCode, accepted.body).toBe(200); expect(accepted.json().report.status).toBe('passed');
-    const archives = await Promise.all(['a', 'b'].map(async id => (await old.send(`/api/v1/agent-sessions/${id}?workspaceId=workspace`)).json().archive));
-    const changed = await fixture({ directory: old.directory, solution: structuredClone(old.solution), modelName: 'deepseek-v4-flash', steps: [JSON.stringify(artifact('conditionals')), JSON.stringify(artifact('conditionals', 'self-test')), JSON.stringify(artifact('arithmetic')), JSON.stringify(artifact('arithmetic', 'self-test'))].map(text => ({ text })) });
+    const archives = await Promise.all(['a', 'b'].map(async id => (await old.send(`/api/v1/agent-sessions/${id}?workspaceId=00000000-0000-4000-8000-000000000001`)).json().archive));
+    const changed = await fixture({ solution: structuredClone(old.solution), modelName: 'deepseek-v4-flash', steps: [JSON.stringify(artifact('conditionals')), JSON.stringify(artifact('conditionals', 'self-test')), JSON.stringify(artifact('arithmetic')), JSON.stringify(artifact('arithmetic', 'self-test'))].map(text => ({ text })) });
     expect(changed.fingerprint).not.toBe(old.fingerprint);
     for (const archive of archives) { const restored = await changed.send(`/api/v1/agent-sessions/${archive.session.agentSessionId}/restore`, { ...changed.base(archive.session.agentSessionId), archive }); expect(restored.statusCode, restored.body).toBe(200); expect(restored.json().unverifiableEnvelopeIds).toEqual([]); }
     const be = await actualRun(changed, 'b', 7), bf = await actualRun(changed, 'b', 8);
@@ -46,7 +46,7 @@ describe('fixed dual submission over actual HTTP', () => {
     const ae = await actualRun(changed, 'a', 9), af = await actualRun(changed, 'a', 10), count = changed.requests.length;
     const response = await changed.send('/api/v1/submissions', { ...body, commandId: randomUUID(), arithmetic: { agentSessionId: 'a', exerciseRunId: ae, finalRunId: af } }); expect(response.statusCode, response.body).toBe(200); expect(response.json().report.status, JSON.stringify(response.json().report)).toBe('passed'); expect(changed.toolRequests).toHaveLength(0); expect(changed.requests).toHaveLength(count);
     expect(response.json().snapshot.arithmetic.evidence.some((item: { envelope: { payload: { configurationFingerprint: string } } }) => item.envelope.payload.configurationFingerprint === old.fingerprint)).toBe(true);
-    expect((await old.send(`/api/v1/submissions/${accepted.json().snapshot.submissionId}?workspaceId=workspace`)).json()).toEqual(accepted.json());
+    expect((await old.send(`/api/v1/submissions/${accepted.json().snapshot.submissionId}?workspaceId=00000000-0000-4000-8000-000000000001`)).json()).toEqual(accepted.json());
   }, 60_000);
   it('checks both existing works once, retains actual 1/1 completion materials, and rejects synthetic/failure mutation', async () => {
     const f = await fixture({ steps: steps() }), body = await prepare(f); const modelCalls = f.requests.length, toolCalls = f.toolRequests.length;
@@ -64,9 +64,9 @@ describe('fixed dual submission over actual HTTP', () => {
     const response = await f.send('/api/v1/submissions', body); expect(response.statusCode, response.body).toBe(200); const original: SessionSubmissionResponse = response.json(); expect(original.report.status).toBe('not_passed'); expect(original.report.arithmetic.status).toBe('passed'); expect(original.report.conditionals.status).toBe('not_passed');
     const exerciseRunId = await actualRun(f, 'b', 7), finalRunId = await actualRun(f, 'b', 8), count = f.requests.length;
     const repaired = await f.send('/api/v1/submissions', { ...body, commandId: randomUUID(), conditionals: { agentSessionId: 'b', exerciseRunId, finalRunId } }); expect(repaired.statusCode, repaired.body).toBe(200); expect(repaired.json().report.status, JSON.stringify(repaired.json().report)).toBe('passed'); expect(f.requests).toHaveLength(count);
-    expect((await f.send(`/api/v1/submissions/${original.snapshot.submissionId}?workspaceId=workspace`)).json()).toEqual(original);
+    expect((await f.send(`/api/v1/submissions/${original.snapshot.submissionId}?workspaceId=00000000-0000-4000-8000-000000000001`)).json()).toEqual(original);
     const corrupt = structuredClone(original); corrupt.evaluationReport!.slots[0]!.acceptedResult!.outcome = 'success'; expect(SessionSubmissionResponseSchema.safeParse(corrupt).success).toBe(false);
-    await f.send('/api/v1/agent-sessions/a/rename', { ...f.base(), name: '新显示名称', expectedRevision: (await f.send('/api/v1/agent-sessions/a?workspaceId=workspace')).json().archive.session.revision });
+    await f.send('/api/v1/agent-sessions/a/rename', { ...f.base(), name: '新显示名称', expectedRevision: (await f.send('/api/v1/agent-sessions/a?workspaceId=00000000-0000-4000-8000-000000000001')).json().archive.session.revision });
     expect((await f.send('/api/v1/submissions', { ...body, commandId: randomUUID(), conditionals: { agentSessionId: 'b', exerciseRunId, finalRunId } })).json().report.status).toBe('passed');
   }, 60_000);
   it('classifies absent actual source as incomplete and rejects missing/not-ready works before check without new dispatch', async () => {

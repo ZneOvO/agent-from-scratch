@@ -1,46 +1,76 @@
-/* global window, document, fetch, indexedDB, localStorage, Buffer, structuredClone */
-// Records the tutorial clips from the real product (0.4.0 interface). Each clip drives the actual renderer
-// with real pointer and keyboard events against the isolated service in ./server.ts, captures the frames
-// Chromium produced, crops them to measured regions and encodes them. Nothing on screen is replaced or
-// drawn in, except a pointer marker that follows the real pointer events.
+/* global window, document, indexedDB, localStorage, Buffer, structuredClone, Image */
+// 录教学录像：对着真实界面，用真实的指针和键盘事件操作，截取 Chromium 实际产生的帧，按量出来的区域裁剪后编码。
+// 画面上只多一个跟着真实指针走的标记，不替换任何控件或内容。模型请求由这里拦截，用演示的回放脚本回答，不联网。
 //
-//   node scripts/tutorials/recording/record.mjs [clip,clip…]
+//   node --import tsx scripts/tutorials/recording/record.mjs [片段,片段…]
 //
-// Needs: the service from ./server.ts running; TUTORIAL_RECORD_ROOT (output directory); TUTORIAL_FFMPEG;
-// TUTORIAL_PYTHON (a Python with Pillow). Optional: TUTORIAL_BROWSER_CHANNEL, TUTORIAL_RECORD_PORT.
+// 先用 corepack pnpm dev 启动页面。环境变量见 ../README.md。
 import { chromium, expect } from '@playwright/test';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { readTutorial } from '../../../tests/integration/canvas-onboarding-gate/read-tutorial.mjs';
+import { readTutorial } from '../../../tests/e2e/read-tutorial.mjs';
+import { passLevels } from '../../../tests/e2e/pass-levels.ts';
+import { demoGraph } from '../../../apps/web/src/demo/graphs.ts';
+import { demoScript } from '../../../apps/web/src/demo/script.ts';
 import { encodeRecording, ffmpeg } from '../encode-recording.mjs';
 
 const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-// A clip claims to show this commit's interface, so the product source must be exactly that commit.
-if (execFileSync('git', ['status', '--porcelain', '--', 'apps/web/src', 'apps/server', 'packages'], { encoding: 'utf8' }).trim()) throw Error('Product source has uncommitted changes; commit before recording.');
-const root = process.env.TUTORIAL_RECORD_ROOT, python = process.env.TUTORIAL_PYTHON;
-if (!root || !python) throw Error('Set TUTORIAL_RECORD_ROOT and TUTORIAL_PYTHON.');
-const origin = `http://127.0.0.1:${process.env.TUTORIAL_RECORD_PORT ?? 5295}`;
+// 录像要说明自己拍的是哪次提交的界面，所以界面源码必须正好是那次提交。
+if (execFileSync('git', ['status', '--porcelain', '--', 'apps/web/src', 'packages'], { encoding: 'utf8' }).trim()) throw Error('界面源码有没提交的改动，先提交再录。');
+const root = process.env.TUTORIAL_RECORD_ROOT;
+if (!root) throw Error('先设 TUTORIAL_RECORD_ROOT（录制输出目录）。');
+const origin = process.env.TUTORIAL_BASE_URL ?? 'http://127.0.0.1:5173';
+/** 两个示例连接，key 都是无效的。地址用验证过的服务，画面上不会出现"放行"那一步。 */
+const saved = [
+  { connection: { id: 'alpha', provider: 'deepseek', endpoint: 'https://api.deepseek.com', model: 'deepseek-flash', options: { thinking: 'disabled' } }, secret: 'dummy-fixture-alpha' },
+  { connection: { id: 'beta', provider: 'commandcode', endpoint: 'https://api.commandcode.ai/provider/v1', model: 'deepseek/deepseek-v4.1-flash', options: {} }, secret: 'dummy-fixture-beta' },
+];
+/** 第四关的方案里放两个 LLM Call，第五关的内核里就有两个模型入口。 */
+function twoModelLoop() {
+  const graph = structuredClone(demoGraph('build-loop')), review = 'review', beta = saved[1].connection;
+  graph.nodes.push({ id: review, kind: 'llm.call', version: '2.0.0', config: { ...graph.nodes.find(node => node.id === 'call').config, bindingId: 'review-model', requiredCapabilities: ['streaming'] } });
+  graph.bindings.push({ bindingId: 'review-model', kind: 'model', endpoint: beta.endpoint, model: beta.model, options: beta.options });
+  graph.edges = graph.edges.filter(edge => !(edge.kind === 'control' && edge.from.nodeId === 'compose' && edge.to.nodeId === 'definitions'));
+  const edge = (id, kind, from, out, to, port) => ({ id, kind, from: { nodeId: from, port: out }, to: { nodeId: to, port } });
+  graph.edges.push(edge('review-input', 'data', 'compose', 'messages', review, 'messages'), edge('review-enter', 'control', 'compose', 'next', review, 'enter'), edge('review-exit', 'control', review, 'next', 'definitions', 'enter'));
+  return graph;
+}
 const browser = await chromium.launch({ headless: true, ...(process.env.TUTORIAL_BROWSER_CHANNEL ? { channel: process.env.TUTORIAL_BROWSER_CHANNEL } : {}) });
 await mkdir(root, { recursive: true });
 const button = (p, name) => p.getByRole('button', { name, exact: true });
 const tab = (p, name) => p.getByRole('tab', { name, exact: true });
 
 async function open(level, prepareDraft) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } }), page = await context.newPage(), errors = [], external = [];
-  await context.route('**/*', r => { if (new URL(r.request().url()).hostname !== '127.0.0.1') { external.push(r.request().url()); return r.abort(); } return r.continue(); });
-  // The desktop host's bridge, answered by the service's in-memory connection store.
-  await context.addInitScript(() => { const listeners = new Set(); window.chrome = { webview: { addEventListener: (_, fn) => listeners.add(fn), removeEventListener: (_, fn) => listeners.delete(fn), postMessage: async message => { const response = await fetch('/fixture-bridge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method: message.method, payload: message.payload }) }); const value = await response.json(); for (const fn of listeners) fn({ data: { v: 1, id: message.id, type: 'result', ok: response.ok, value } }); } } }; });
-  // Failed API calls are kept with the clip: a banner on screen should be traceable to the request behind it.
-  const apiFailures = []; page.on('response', r => { if (r.url().includes('/api/') && r.status() >= 400 && !r.url().endsWith('/api/v1/session')) apiFailures.push({ at: Date.now(), status: r.status(), method: r.request().method(), path: new URL(r.url()).pathname }); });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } }), page = await context.newPage(), errors = [], external = [], requests = [];
+  await context.route(url => url.origin !== origin, async route => {
+    const request = route.request(), url = new URL(request.url());
+    if (!saved.some(item => new URL(item.connection.endpoint).origin === url.origin) || !url.pathname.endsWith('/chat/completions')) { external.push(url.href); return route.abort(); }
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const body = request.postDataJSON(); requests.push({ endpoint: url.origin, model: body.model });
+    const reply = demoScript({ messages: body.messages, tools: body.tools ?? [], model: body.model }) ?? { text: '好的。' };
+    const calls = reply.toolCalls?.map((call, index) => ({ index, id: `recording-${requests.length}-${index}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.arguments) } }));
+    const frames = [{ delta: calls ? { content: null, tool_calls: calls } : { content: reply.text }, finish_reason: null }, { delta: {}, finish_reason: calls ? 'tool_calls' : 'stop' }];
+    return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'text/event-stream' }, body: `${frames.map(frame => `data: ${JSON.stringify({ choices: [{ index: 0, ...frame }] })}\n\n`).join('')}data: [DONE]\n\n` });
+  });
   page.on('pageerror', e => errors.push(e.message)); await page.goto(origin); await readTutorial(page, 'connect-model');
-  const baseline = await (await page.request.get(origin + '/fixture-baseline')).json();
-  if (prepareDraft) prepareDraft(baseline.drafts[level]);
-  await page.evaluate(b => new Promise((resolve, reject) => { const r = indexedDB.open('agent-learning-workbench-v2'); r.onerror = () => reject(r.error); r.onsuccess = () => { const db = r.result, tx = db.transaction('drafts', 'readwrite'); for (const [id, draft] of Object.entries(b.drafts)) tx.objectStore('drafts').put(draft, `${b.workspaceId}/${id}`); tx.oncomplete = () => { db.close(); localStorage.setItem('agent-learning-selected-level', b.level); resolve(); }; }; }), { ...baseline, level });
+  const api = async (path, body) => page.evaluate(async ({ path, body }) => { const answer = await window.fetch('/api/v1' + path, body === undefined ? { method: 'GET' } : { method: 'POST', body: JSON.stringify(body) }); if (!answer.ok) throw Error(path + ' ' + answer.status + ' ' + await answer.text()); return answer.json(); }, { path, body });
+  // 第一关从头开始录；后面的关卡先把前面的题真的做完，这段不录。
+  const { workspaceId } = level === 'connect-model' ? await api('/canvas/workspace') : await passLevels(api, { secret: saved[0].secret, lastLoop: twoModelLoop() });
+  // 草稿用演示的参考方案，由页面自己的代码生成；片段可以再改成它要的开场。
+  const drafts = await page.evaluate(async workspaceId => { const { demoDraft } = await import('/src/demo/director.ts'); return Object.fromEntries(['connect-model', 'compose-messages', 'call-tools', 'build-loop'].map(id => [id, demoDraft(workspaceId, id)])); }, workspaceId);
+  if (prepareDraft) prepareDraft(drafts[level]);
+  await page.evaluate(async ({ drafts, workspaceId, level, saved }) => {
+    const put = (name, store, rows, keyPath) => new Promise((resolve, reject) => { const r = indexedDB.open(name); r.onupgradeneeded = () => r.result.createObjectStore(store, keyPath ? { keyPath } : undefined); r.onerror = () => reject(r.error); r.onsuccess = () => { const db = r.result, tx = db.transaction(store, 'readwrite'); for (const [key, value] of rows) tx.objectStore(store).put(value, ...(keyPath ? [] : [key])); tx.oncomplete = () => { db.close(); resolve(); }; }; });
+    await put('agent-learning-workbench-v2', 'drafts', Object.entries(drafts).map(([id, draft]) => [workspaceId + '/' + id, draft]));
+    await put('agent-learning-connections-v1', 'connections', saved.map(item => [item.connection.id, { id: item.connection.id, ...item }]), 'id');
+    localStorage.setItem('agent-learning-selected-level', level);
+  }, { drafts, workspaceId, level, saved });
   await page.reload(); await readTutorial(page, level); await expect(button(page, '打开目录')).toBeEnabled();
-  if (level !== 'session-control') await expect(page.locator('.canvas-node[data-node-id]')).toHaveCount(baseline.drafts[level].graph.nodes.length);
+  if (level !== 'session-control') await expect(page.locator('.canvas-node[data-node-id]')).toHaveCount(drafts[level].graph.nodes.length);
   await installPointer(page);
-  return { context, page, errors, external, apiFailures, baseline, pointer: { x: 720, y: 450 } };
+  return { context, page, errors, external, requests, pointer: { x: 720, y: 450 } };
 }
 async function installPointer(page) { await page.evaluate(() => { const p = document.createElement('div'); p.id = 'recording-pointer'; p.setAttribute('aria-hidden', 'true'); p.style.cssText = 'position:fixed;left:0;top:0;width:23px;height:30px;z-index:2147483647;pointer-events:none;display:none;filter:drop-shadow(0 1px 2px #0006)'; p.innerHTML = '<svg width="23" height="30" viewBox="0 0 30 36"><path d="M3 2v28l8-8 6 12 6-3-6-12h11Z" fill="#111827" stroke="white" stroke-width="2"/></svg>'; document.body.append(p); document.addEventListener('pointermove', e => { const host = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body; if (p.parentElement !== host) host.append(p); p.style.display = 'block'; p.style.left = e.clientX + 'px'; p.style.top = e.clientY + 'px'; }, true); }); }
 async function center(locator) { await locator.scrollIntoViewIfNeeded(); const b = await locator.boundingBox(); if (!b) throw Error('Missing action target'); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }
@@ -55,6 +85,23 @@ async function bindDefault(state) {
   if ((await p.locator('.connection-phase').textContent()) !== '已连接') { await button(p, '已保存连接').click(); await p.getByLabel('选择已保存连接').selectOption('alpha'); await button(p, '保存并连接').click(); await expect(p.locator('.connection-phase')).toHaveText('已连接'); }
   await button(p, '关闭组件详情').click(); await expect(p.locator('.component-details')).toHaveCount(0);
   if (await p.locator('dialog[open]').count()) await p.keyboard.press('Escape');
+}
+
+/** 把每一帧按当时的镜头裁出来，缩放到成片大小。裁剪在 Chromium 的画布里做，不重画界面。 */
+async function focusFrames(frames, [width, height], directory) {
+  await mkdir(directory, { recursive: true });
+  const page = await browser.newPage(), rows = [];
+  for (const [index, frame] of frames.entries()) {
+    if (frame.cameraTransition) continue;
+    const data = await page.evaluate(async ({ source, camera, width, height }) => {
+      const image = new Image(); image.src = 'data:image/jpeg;base64,' + source; await image.decode();
+      const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+      const context = canvas.getContext('2d'); context.imageSmoothingQuality = 'high'; context.drawImage(image, camera.x, camera.y, camera.width, camera.height, 0, 0, width, height);
+      return canvas.toDataURL('image/jpeg', .97).split(',')[1];
+    }, { source: (await readFile(frame.file)).toString('base64'), camera: frame.camera, width, height });
+    const file = join(directory, `frame-${String(index).padStart(5, '0')}.jpg`); await writeFile(file, Buffer.from(data, 'base64')); rows.push({ ...frame, file });
+  }
+  await page.close(); return rows;
 }
 
 async function record(id, state, size, initialTarget, posterPhase, action) {
@@ -92,13 +139,13 @@ async function record(id, state, size, initialTarget, posterPhase, action) {
   recording = true; await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 95, maxWidth: viewport.width, maxHeight: viewport.height, everyNthFrame: 1 });
   try { await mark('start'); await action({ page, mark, form, frameRegion, transition }); await mark('result'); }
   catch (e) { await page.screenshot({ path: join(dir, 'failure.png') }); await writeFile(join(dir, 'failure.json'), JSON.stringify({ error: e.message, phases, regions, errors: state.errors, body: (await page.locator('body').innerText()).slice(0, 18000) }, null, 2)); throw e; }
-  finally { recording = false; await cdp.send('Page.stopScreencast'); await Promise.all(pending); await writeFile(join(dir, 'capture.json'), JSON.stringify({ id, sourceCommit, frames, phases, regions, rawSize: [viewport.width, viewport.height], encodedSize: size, surface: 'headless Chromium, production renderer from source, isolated real backend, simulated host connection store', annotation: 'Only a pointer marker is added; it follows the actual pointer events. No controls or content are replaced.' }, null, 2)); }
-  const focused = spawnSync(python, ['-X', 'utf8', 'scripts/tutorials/recording/focus-frames.py', join(dir, 'capture.json')], { encoding: 'utf8' }); await writeFile(join(dir, 'focus.log'), focused.stdout + focused.stderr); if (focused.status !== 0) throw Error(focused.stderr);
+  finally { recording = false; await cdp.send('Page.stopScreencast'); await Promise.all(pending); await writeFile(join(dir, 'capture.json'), JSON.stringify({ id, sourceCommit, frames, phases, regions, rawSize: [viewport.width, viewport.height], encodedSize: size, surface: 'headless Chromium, production page from source with its own local backend; model replies come from the demo script', annotation: 'Only a pointer marker is added; it follows the actual pointer events. No controls or content are replaced.' }, null, 2)); }
+  await writeFile(join(dir, 'focused.json'), JSON.stringify(await focusFrames(frames, size, join(dir, 'focused'))));
   const output = join(dir, id + '.webm'); const encoded = await encodeRecording({ frames: JSON.parse(await readFile(join(dir, 'focused.json'), 'utf8')), output, log: join(dir, 'encoder.log') });
   const phase = phases.find(p => p.name === posterPhase); if (!phase) throw Error('Unknown poster phase ' + posterPhase);
   const poster = spawnSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(Math.min(encoded.duration - .2, phase.seconds + .3)), '-i', output, '-frames:v', '1', join(dir, id + '-poster.png')], { encoding: 'utf8' }); if (poster.status !== 0) throw Error(poster.stderr);
-  const service = await (await page.request.get(origin + '/fixture-state')).json(); expect(service.real).toEqual({ model: 0, webpage: 0 }); expect(state.errors).toEqual([]); expect(state.external).toEqual([]);
-  await writeFile(join(dir, 'recording.json'), JSON.stringify({ id, sourceCommit, output, encoded, posterPhase, phases, regions, counts: service.counts, requests: service.requests, bridgeCalls: service.bridgeCalls, errors: state.errors, external: state.external, apiFailures: state.apiFailures, real: service.real }, null, 2)); await state.context.close(); console.log(JSON.stringify({ id, frames: frames.length, duration: encoded.duration, output }));
+  expect(state.errors).toEqual([]); expect(state.external).toEqual([]);
+  await writeFile(join(dir, 'recording.json'), JSON.stringify({ id, sourceCommit, output, encoded, posterPhase, phases, regions, requests: state.requests, errors: state.errors, external: state.external }, null, 2)); await state.context.close(); console.log(JSON.stringify({ id, frames: frames.length, duration: encoded.duration, output }));
 }
 
 const emptyGraph = draft => { draft.graph.nodes = []; draft.graph.edges = []; draft.editorState.positions = {}; draft.editorState.displayNames = {}; draft.editorState.selectedNodeIds = []; draft.editorState.selectedEdgeIds = []; draft.editorState.edgeCurves = {}; draft.editorState.viewport = { x: 0, y: 0, zoom: 1 }; };
@@ -138,7 +185,6 @@ const jobs = {
       await inspect('first'); await expect(page.getByLabel('选择已保存连接')).toHaveValue('alpha'); await expect(page.getByLabel('模型名称', { exact: true })).toHaveValue('deepseek-flash'); await mark('a-unchanged'); await close();
       await inspect('second'); await expect(page.getByLabel('选择已保存连接')).toHaveValue('beta'); await select('alpha'); await mark('b-reuses-alpha'); await close();
       for (const id of ['first', 'second']) { await inspect(id); await expect(page.getByLabel('选择已保存连接')).toHaveValue('alpha'); await expect(page.getByLabel('模型名称', { exact: true })).toHaveValue('deepseek-flash'); await expect(page.locator('.connection-phase')).toHaveText('已连接'); await mark(id === 'first' ? 'reopened-a' : 'reopened-b'); if (id === 'first') await close(); }
-      const service = await (await page.request.get(origin + '/fixture-state')).json(); expect(service.saved.find(x => x.id === 'beta').model).toBe('fixture-second');
     });
   },
   'l2-history': async () => {
@@ -208,7 +254,7 @@ const jobs = {
     const state = await open('session-control'), p = state.page; await tab(p, '接线').click();
     // Both LLM Calls start from a saved choice, connected through the real dialog (not recorded).
     for (const [id, saved] of [['call', 'alpha'], ['review', 'beta']]) { await p.locator(`[data-configure-model="${id}"]`).click(); await button(p, '已保存连接').click(); await p.getByLabel('选择已保存连接').selectOption(saved); await button(p, '保存并连接').click(); await expect(p.locator('.connection-phase')).toHaveText('已连接'); await button(p, '回到接线').click(); }
-    const before = await (await p.request.get(origin + '/fixture-state')).json(), entries = '.session-tabs,.session-model-connections > button';
+    const before = state.requests.length, entries = '.session-tabs,.session-model-connections > button';
     await record('l5-model-connection', state, [960, 680], entries, 'call-full-form', async ({ page, mark, form, frameRegion }) => {
       // The first LLM Call switches to a new connection with a pasted key; the second keeps its own saved one.
       for (const [id, saved] of [['call', 'alpha'], ['review', 'beta']]) {
@@ -218,7 +264,7 @@ const jobs = {
         state.manualCamera = true; await frameRegion('.detail-footer', 'back to the wiring', 10, 'bottom'); await mark(id + '-return-action'); await tap(state, button(page, '回到接线')); state.manualCamera = false;
         await expect(tab(page, '接线')).toHaveAttribute('aria-selected', 'true'); await expect(page.locator('.session-model-connections > button')).toHaveCount(2); await frameRegion(entries, 'the wiring after ' + id, 20); await mark(id + '-returned');
       }
-      const after = await (await page.request.get(origin + '/fixture-state')).json(); expect(after.counts).toEqual(before.counts); expect(after.requests).toEqual(before.requests);
+      expect(state.requests).toHaveLength(before); // 换连接不调用模型
     });
   },
 };

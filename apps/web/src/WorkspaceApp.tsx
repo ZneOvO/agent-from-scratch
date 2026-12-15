@@ -5,8 +5,7 @@ import { canvasSessionAvailable, canvasSessionDraft } from './workspace/canvas-s
 import { CanvasWorkbench } from './workspace/CanvasWorkbench';
 import { CanvasWorkspaceStore } from './workspace/canvas-store';
 import { canvasApi } from './workspace/canvas-api';
-import { createDesktopBridge } from './desktop/bridge';
-import type { DesktopBridge } from './desktop/bridge';
+import type { PageBridge } from './workspace/page-bridge';
 import { useEffect, useRef, useState } from 'react';
 import { VERSIONS } from '@agent-learning/contracts';
 import type { ApiClient, CourseManifest, Draft, LevelManifest, MigrationRegistry } from '@agent-learning/contracts';
@@ -17,8 +16,7 @@ import { sessionRefreshCopy } from './levels/session/refresh-copy';
 import { HttpSessionApiClient } from './api/session-client';
 import type { SessionController } from './workspace/session-controller';
 import { HttpApiClient, ApiFailure } from './api/client';
-import { CredentialFiles, CredentialSession, browserFileAccess } from './credentials/files';
-import type { CredentialFileAccess } from './credentials/files';
+import { CredentialSession } from './credentials/session';
 import { WorkspaceHeader } from './components/WorkspaceLayout';
 import { Icon } from './ui/Icon';
 import { setShowDevInfo, useShowDevInfo } from './ui/dev-info';
@@ -27,12 +25,12 @@ import { DraftUpgradeRequired, IndexedWorkspace } from './workspace/store';
 import { DEMO_STORAGE, DemoContext, LEARNER_SELECTED_LEVEL } from './demo/entry';
 import type { DemoEntry } from './demo/entry';
 
-export interface WorkspaceServices { api: ApiClient; store: IndexedWorkspace; credentials: CredentialSession; files: CredentialFiles; desktopFlushers?: Set<() => Promise<void>>; tutorialStore?: TutorialProgressStore; /** 网页版把自己的桥接放在这里；不给时沿用桌面外壳的桥接。 */ bridge?: DesktopBridge; /** 画布草稿存在哪。不给时用学习者自己的草稿库。 */ canvasStore?: CanvasWorkspaceStore; /** 纯网页版才有演示。不给时页面上不出现演示入口。 */ demo?: DemoEntry }
-export function createBrowserWorkspace(options: { api?: ApiClient; databaseName?: string; fileAccess?: CredentialFileAccess } = {}): WorkspaceServices {
+export interface WorkspaceServices { api: ApiClient; store: IndexedWorkspace; credentials: CredentialSession; flushers?: Set<() => Promise<void>>; tutorialStore?: TutorialProgressStore; /** 记住连接、凭据文件、离开页面前保存。只有单独渲染组件的测试才不给。 */ bridge?: PageBridge; /** 画布草稿存在哪。不给时用学习者自己的草稿库。 */ canvasStore?: CanvasWorkspaceStore; /** 不给时页面上不出现演示入口。 */ demo?: DemoEntry }
+export function createBrowserWorkspace(options: { api?: ApiClient; databaseName?: string } = {}): WorkspaceServices {
   const secrets = new SecretGuard();
   const api = options.api ?? new HttpApiClient(secrets);
   const store = new IndexedWorkspace(options.databaseName ?? 'agent-learning-workspace-v2', secrets);
-  return { api, store, credentials: new CredentialSession(api, secrets), files: new CredentialFiles(options.fileAccess ?? browserFileAccess(), store, secrets), desktopFlushers: new Set() };
+  return { api, store, credentials: new CredentialSession(), flushers: new Set() };
 }
 export interface WorkspaceAppProps {
   services: WorkspaceServices;
@@ -42,9 +40,9 @@ export interface WorkspaceAppProps {
 const messageOf = (error: unknown) => error instanceof ApiFailure ? error.message : '操作未完成，请保留当前页面并重试。';
 
 export function WorkspaceApp(props: WorkspaceAppProps) {
-  const { api, store, files, credentials } = props.services;
+  const { api, store, credentials } = props.services;
   const devInfo = useShowDevInfo();
-  const [bridge] = useState(() => props.services.bridge ?? createDesktopBridge());
+  const bridge = props.services.bridge;
   const [canvasStore] = useState(() => props.services.canvasStore ?? new CanvasWorkspaceStore());
   const demo = props.services.demo;
   // 演示里打开过哪一关单独记，不改学习者自己上次停在哪。
@@ -61,7 +59,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
   const [canvasLocked, setCanvasLocked] = useState(false);
   const [sessionAvailable, setSessionAvailable] = useState(false);
   const refreshSessionAvailability = async () => { const [saved, workspace] = await Promise.all([canvasApi.lastPassed('build-loop'), canvasApi.workspace()]); const available = canvasSessionAvailable(saved, workspace); setSessionAvailable(available); return available; };
-  useEffect(() => { const unregister = bridge?.registerFlush(async () => { await initialization.current; await sessionControllerRef.current?.flush(); await canvasStore.flush(); await Promise.all([...props.services.desktopFlushers ?? []].map(flush => flush())); const reading = await tutorialStore.flush(); if (!reading.ok) throw new Error('阅读进度尚未保存，请重试。'); }); return () => { unregister?.(); bridge?.dispose(); }; }, [bridge, canvasStore, tutorialStore]);
+  useEffect(() => { const unregister = bridge?.registerFlush(async () => { await initialization.current; await sessionControllerRef.current?.flush(); await canvasStore.flush(); await Promise.all([...props.services.flushers ?? []].map(flush => flush())); const reading = await tutorialStore.flush(); if (!reading.ok) throw new Error('阅读进度尚未保存，请重试。'); }); return () => { unregister?.(); bridge?.dispose(); }; }, [bridge, canvasStore, tutorialStore]);
   const [course, setCourse] = useState<CourseManifest>();
   const [levels, setLevels] = useState<LevelManifest[]>([]);
   const [selected, setSelected] = useState<LevelManifest>();
@@ -147,12 +145,11 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
       const available = (await store.progress()).filter(item => item.completedSnapshotIds.length).map(item => item.levelId);
       const initial = entries.find(item => item.id === activeReport?.snapshot.levelId) ?? entries.find(item => item.id === localStorage.getItem(selectedLevelKey) && (['connect-model', 'compose-messages', 'call-tools', 'build-loop'].includes(item.id) ? canvasUnlocked.includes(item.id as typeof canvasUnlocked[number]) : item.id === 'session-control' ? sessionUnlocked : available.includes(item.id) || item.prerequisites.every(id => available.includes(id)))) ?? entries[0];
       if (initial) await openLevel(initial);
-      setMessage(bridge ? '' : '这是浏览器预览：作品只保存在这个浏览器里。正式学习请打开桌面应用。');
-      await files.restoreHandle().catch(() => false);
+      setMessage('');
       await recovery;
     } catch (error) {
       setExpired(error instanceof ApiFailure && error.expired);
-      setMessage(error instanceof ApiFailure && error.sessionCondition === 'restarted' ? '课程服务重新启动过了。点“建立新会话”继续，再重新连接模型；你的画布和成绩都还在。' : error instanceof ApiFailure && error.expired ? '连接已过期。点“建立新会话”继续，再重新连接模型；你的画布和成绩都还在。' : error instanceof ApiFailure && error.code === 'NETWORK_ERROR' ? '暂时连不上课程服务，请稍后重试。你的画布和成绩都还在。' : messageOf(error));
+      setMessage(error instanceof ApiFailure && error.sessionCondition === 'restarted' ? '页面里的课程数据重新加载过了。点“重新开始”继续，再重新连接模型；你的画布和成绩都还在。' : error instanceof ApiFailure && error.expired ? '页面开得太久，模型连接已过期。点“重新开始”继续，再重新连接模型；你的画布和成绩都还在。' : error instanceof ApiFailure && error.code === 'NETWORK_ERROR' ? '课程数据没有读出来，请再试一次。你的画布和成绩都还在。' : messageOf(error));
     } finally { loading.current = false; setConnecting(false); }
   };
   const load = (create = false) => { const pending = initialize(create); initialization.current = pending; return pending; };
@@ -179,8 +176,8 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     {(!selected || sessionSelected || expired) && message && <p className="banner" role="status">{message}</p>}
     {sessionState?.recoveryStage && <p role="status">会话恢复：{sessionRefreshCopy.stages[sessionState.recoveryStage]}。{sessionState.phase === 'unknown' && '上次恢复未完成，工作区仍保持锁定。'}</p>}
     {sessionState?.phase === 'unknown' && <div role="alert"><p>{sessionState.error}</p><button onClick={() => { void sessionController?.recover().catch(() => undefined); }}>重新查询会话状态</button></div>}
-    {expired && <button disabled={connecting} onClick={() => { void load(true); }}>建立新会话</button>}
-    {!course && !expired && <button disabled={connecting} onClick={() => { void load(); }}>重新连接课程服务</button>}
+    {expired && <button disabled={connecting} onClick={() => { void load(true); }}>重新开始</button>}
+    {!course && !expired && <button disabled={connecting} onClick={() => { void load(); }}>重新读取课程</button>}
     <div className={`workspace-layout${navigationOpen ? ' navigation-open' : ''}${panelFullscreen ? ' panel-fullscreen' : ''}`}>{navigationOpen && !panelFullscreen && <div className="course-backdrop" onClick={closeNavigation} />}<nav id="course-navigation" aria-label="课程导航" aria-hidden={!navigationOpen || panelFullscreen} inert={!navigationOpen || panelFullscreen} className="course-navigation">
       <div className="course-heading"><div><strong>学习路线</strong><small>{course?.title}</small></div><button ref={navigationClose} className="icon-button navigation-close" aria-label="关闭目录" title="关闭目录" onClick={closeNavigation}><Icon name="close" /></button></div>
       <div className="course-levels">{levels.map((level, index) => {
@@ -205,6 +202,6 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
       const response = await new HttpSessionApiClient(store.secrets).compileSession({ schemaVersion: '1.0.0', workspaceId: sessionController.workspaceId, levelId: sessionLevel.id, levelVersion: sessionLevel.version, solution: current.solution, bindingRefs, maxModelCalls: sessionBudget(current), budgetPolicy: sessionBudgetPolicy(current), topic: sessionController.getSnapshot().archive?.session.topic ?? 'arithmetic', currentInput: '检查当前方案的实际配置与接线' });
       return { result: response.result, configuration: response.configuration && response.configurationFingerprint ? { levelId: sessionLevel.id, levelVersion: sessionLevel.version, solution: response.configuration.solution, bindingRefs, maxModelCalls: sessionBudget(current), budgetPolicy: sessionBudgetPolicy(current), configurationFingerprint: response.configurationFingerprint } : null };
     }} /></div>}
-    {!selected && <section className="empty"><h2>正在打开课程…</h2><p>如果一直停在这里，请重新打开应用。</p></section>}</div></div>
+    {!selected && <section className="empty"><h2>正在打开课程…</h2><p>如果一直停在这里，请刷新页面。</p></section>}</div></div>
   </main></DemoContext.Provider>;
 }

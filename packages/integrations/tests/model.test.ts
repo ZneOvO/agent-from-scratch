@@ -9,7 +9,7 @@ describe('Chat Completions adapter', () => {
     const result = await h.model.callModel(binding, modelRequest, h.context);
     expect(result).toMatchObject({ message: { content: '你好' }, completion: 'complete', finishReason: 'stop', usage: { inputTokens: 12, outputTokens: 2, totalTokens: 14 } });
     expect(ModelResponseSchema.safeParse(result).success).toBe(true);
-    expect(h.dispatch).toHaveBeenCalledTimes(1); expect(h.dns).toHaveBeenCalledTimes(1);
+    expect(h.dispatch).toHaveBeenCalledTimes(1);
     const sent = h.dispatch.mock.calls[0]![0];
     expect(sent.url.href).toBe('https://api.deepseek.com/chat/completions');
     expect(sent.headers.authorization).toBe(`Bearer ${FAKE_SECRET}`);
@@ -96,11 +96,11 @@ describe('Chat Completions adapter', () => {
     expect(h.authorize(binding.bindingId, 'model').ok).toBe(false); expect(h.dispatch).toHaveBeenCalledTimes(1); h.vault.disposeSession('session-1');
   });
 
-  it('cancels unresolved DNS without sending credentials or waiting for the resolver', async () => {
-    const h = harness(() => wire(''), { dns: () => new Promise(() => {}) });
+  it('cancels a request that has not been answered yet, without a retry', async () => {
+    const h = harness(input => new Promise((_resolve, reject) => { input.signal.addEventListener('abort', () => reject(input.signal.reason as Error), { once: true }); }));
     const result = h.model.callModel(binding, modelRequest, h.context); h.controller.abort();
     await expect(result).rejects.toMatchObject({ diagnostic: { source: 'cancellation' } });
-    expect(h.dispatch).not.toHaveBeenCalled(); expect(h.records.at(-1)?.status).toBe('rejected'); h.vault.disposeSession('session-1');
+    expect(h.dispatch.mock.calls.length).toBeLessThanOrEqual(1); h.vault.disposeSession('session-1');
   });
 
   it('rejects unknown capability, wrong binding, excess tokens, unsupported thinking and invalid stream without probing', async () => {
@@ -127,14 +127,14 @@ describe('Chat Completions adapter', () => {
     for (const record of source.getCallRecords('run-1')) { expect(JSON.stringify(record)).not.toContain(FAKE_SECRET); expect(JSON.stringify(source.readContent(record.resultRef!))).not.toContain(FAKE_SECRET); }
     h.vault.disposeSession('session-1');
   });
-  it('applies the explicit public timeout to pending DNS and does not auto retry', async () => {
+  it('applies the explicit public timeout to an unanswered request and does not auto retry', async () => {
     vi.useFakeTimers();
-    const h = harness(() => wire(''), { dns: () => new Promise(() => {}) });
+    const h = harness(input => new Promise((_resolve, reject) => { input.signal.addEventListener('abort', () => reject(input.signal.reason as Error), { once: true }); }));
     try {
       const call = h.model.callModel(binding, modelRequest, { ...h.context, limits: { ...h.context.limits, modelTimeoutMs: 60_000 } });
       const checked = expect(call).rejects.toMatchObject({ diagnostic: { code: 'EXTERNAL_TIMEOUT', source: 'network' } });
       await vi.advanceTimersByTimeAsync(60_000); await checked;
-      expect(h.dispatch).not.toHaveBeenCalled(); expect(h.dns).toHaveBeenCalledTimes(1);
+      expect(h.dispatch).toHaveBeenCalledTimes(1);
     } finally { h.vault.disposeSession('session-1'); vi.useRealTimers(); }
   });
 

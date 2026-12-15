@@ -2,13 +2,12 @@ import { chromium, expect } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { evidenceDirectory as evidence } from './evidence.mjs';
 import { uiSourceCommit } from './content-data.mjs';
 const out = 'scripts/tutorials/source-captures/v4';
-const evidence = process.env.TUTORIAL_EVIDENCE_DIR;
-if (!evidence) throw Error('Set TUTORIAL_EVIDENCE_DIR before capturing final renderer cards.');
 // The cards are styled by the editor sources and the design tokens; all of them must match the frozen commit.
 if (execFileSync('git', ['diff', uiSourceCommit, '--', 'apps/web/src/editor', 'apps/web/src/style.css', 'apps/web/src/styles', 'apps/web/src/workshop-tokens.css'], { encoding: 'utf8' }).trim()) throw Error('Frozen renderer source differs.');
-await mkdir(out, { recursive: true });
+await mkdir(out, { recursive: true }); await mkdir(evidence, { recursive: true });
 // Set TUTORIAL_BROWSER_CHANNEL (for example msedge) to use an installed browser instead of Playwright's own.
 const browser = await chromium.launch({ headless: true, ...(process.env.TUTORIAL_BROWSER_CHANNEL ? { channel: process.env.TUTORIAL_BROWSER_CHANNEL } : {}) });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
@@ -16,7 +15,7 @@ const external = [], errors = [], results = [];
 await page.route('**/*', route => { if (new URL(route.request().url()).hostname !== '127.0.0.1') { external.push(route.request().url()); return route.abort(); } return route.continue(); });
 page.on('pageerror', error => errors.push(error.message));
 try {
-  await page.goto(`${process.env.TUTORIAL_BASE_URL ?? 'http://127.0.0.1:5295'}/src/editor/session/harness/index.html`);
+  await page.goto(`${process.env.TUTORIAL_BASE_URL ?? 'http://127.0.0.1:5173'}/src/editor/session/harness/index.html`);
   await page.getByRole('checkbox', { name: '只读', exact: true }).check();
   const solution = JSON.parse(await page.getByTestId('solution').textContent());
   for (const kind of ['session.save', 'session.load', 'session.takeSupplements', 'session.nextTask']) {

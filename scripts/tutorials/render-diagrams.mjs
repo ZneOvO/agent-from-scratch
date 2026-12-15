@@ -8,11 +8,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ComponentGraphic } from '../../apps/web/src/editor/sharedcanvas/ComponentGraphic.tsx';
 import { nodeGeometry } from '../../apps/web/src/editor/sharedcanvas/geometry.ts';
 import { componentAppearance, portNames } from '../../apps/web/src/editor/sharedcanvas/visual-model.ts';
+import { evidenceDirectory } from './evidence.mjs';
 import { levels, uiSourceCommit, provenance, officialSources } from './content-data.mjs';
 
 // One version directory holds every current diagram; bump it when the interface they depict changes.
-const version='v4',out=`apps/web/public/tutorials/diagrams/${version}`,evidence=process.env.TUTORIAL_EVIDENCE_DIR;
-if(!evidence)throw Error('Set TUTORIAL_EVIDENCE_DIR to the current task evidence directory.');
+const version='v4',out=`apps/web/public/tutorials/diagrams/${version}`,evidence=evidenceDirectory;
 await mkdir(out,{recursive:true});await mkdir(evidence,{recursive:true});
 const recordings=JSON.parse(await readFile('scripts/tutorials/recordings.json','utf8')).recordings;
 const sessionCaptures=JSON.parse(await readFile(`scripts/tutorials/source-captures/${version}/manifest.json`,'utf8'));
