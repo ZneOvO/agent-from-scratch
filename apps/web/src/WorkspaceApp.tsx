@@ -24,8 +24,10 @@ import { Icon } from './ui/Icon';
 import { setShowDevInfo, useShowDevInfo } from './ui/dev-info';
 import { SecretGuard } from './workspace/privacy';
 import { DraftUpgradeRequired, IndexedWorkspace } from './workspace/store';
+import { DEMO_STORAGE, DemoContext, LEARNER_SELECTED_LEVEL } from './demo/entry';
+import type { DemoEntry } from './demo/entry';
 
-export interface WorkspaceServices { api: ApiClient; store: IndexedWorkspace; credentials: CredentialSession; files: CredentialFiles; desktopFlushers?: Set<() => Promise<void>>; tutorialStore?: TutorialProgressStore; /** 网页版把自己的桥接放在这里；不给时沿用桌面外壳的桥接。 */ bridge?: DesktopBridge }
+export interface WorkspaceServices { api: ApiClient; store: IndexedWorkspace; credentials: CredentialSession; files: CredentialFiles; desktopFlushers?: Set<() => Promise<void>>; tutorialStore?: TutorialProgressStore; /** 网页版把自己的桥接放在这里；不给时沿用桌面外壳的桥接。 */ bridge?: DesktopBridge; /** 画布草稿存在哪。不给时用学习者自己的草稿库。 */ canvasStore?: CanvasWorkspaceStore; /** 纯网页版才有演示。不给时页面上不出现演示入口。 */ demo?: DemoEntry }
 export function createBrowserWorkspace(options: { api?: ApiClient; databaseName?: string; fileAccess?: CredentialFileAccess } = {}): WorkspaceServices {
   const secrets = new SecretGuard();
   const api = options.api ?? new HttpApiClient(secrets);
@@ -43,7 +45,10 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
   const { api, store, files, credentials } = props.services;
   const devInfo = useShowDevInfo();
   const [bridge] = useState(() => props.services.bridge ?? createDesktopBridge());
-  const [canvasStore] = useState(() => new CanvasWorkspaceStore());
+  const [canvasStore] = useState(() => props.services.canvasStore ?? new CanvasWorkspaceStore());
+  const demo = props.services.demo;
+  // 演示里打开过哪一关单独记，不改学习者自己上次停在哪。
+  const selectedLevelKey = demo?.active ? DEMO_STORAGE.selectedLevel : LEARNER_SELECTED_LEVEL;
   const [tutorialStore] = useState(() => props.services.tutorialStore ?? new TutorialProgressStore());
   const [tutorialIdentity, setTutorialIdentity] = useState<{ workspaceId: string; origin: string }>();
   const [tutorialEntry, setTutorialEntry] = useState(0);
@@ -97,7 +102,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     const available = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'].includes(level.id) ? (await canvasApi.catalog(level.id)).available : level.id === 'session-control' ? await refreshSessionAvailability() : false;
     if (!available || request !== opening.current) return;
     setTutorialEntry(value => value + 1);
-    localStorage.setItem('agent-learning-selected-level', level.id);
+    localStorage.setItem(selectedLevelKey, level.id);
     setSelected(level); setUpgrade(undefined); closeNavigation(); setPanelFullscreen(false);
     if (['connect-model', 'compose-messages', 'call-tools', 'build-loop'].includes(level.id)) return;
     try {
@@ -140,7 +145,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
       }
       const activeReport = session.activeEvaluations[0] ? (await api.getEvaluation(session.activeEvaluations[0].evaluationId)).report : undefined;
       const available = (await store.progress()).filter(item => item.completedSnapshotIds.length).map(item => item.levelId);
-      const initial = entries.find(item => item.id === activeReport?.snapshot.levelId) ?? entries.find(item => item.id === localStorage.getItem('agent-learning-selected-level') && (['connect-model', 'compose-messages', 'call-tools', 'build-loop'].includes(item.id) ? canvasUnlocked.includes(item.id as typeof canvasUnlocked[number]) : item.id === 'session-control' ? sessionUnlocked : available.includes(item.id) || item.prerequisites.every(id => available.includes(id)))) ?? entries[0];
+      const initial = entries.find(item => item.id === activeReport?.snapshot.levelId) ?? entries.find(item => item.id === localStorage.getItem(selectedLevelKey) && (['connect-model', 'compose-messages', 'call-tools', 'build-loop'].includes(item.id) ? canvasUnlocked.includes(item.id as typeof canvasUnlocked[number]) : item.id === 'session-control' ? sessionUnlocked : available.includes(item.id) || item.prerequisites.every(id => available.includes(id)))) ?? entries[0];
       if (initial) await openLevel(initial);
       setMessage(bridge ? '' : '这是浏览器预览：作品只保存在这个浏览器里。正式学习请打开桌面应用。');
       await files.restoreHandle().catch(() => false);
@@ -161,10 +166,15 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
   // A level opens only once the one before it is completed, so an open successor means this level was passed.
   const levelPassed = (level: LevelManifest, index: number) => { const next = levels[index + 1]; return next ? levelOpen(next) : progress.includes(level.id); };
   const directoryLabel = navigationOpen ? '关闭目录' : '打开目录';
-  return <main className={`app${panelFullscreen ? ' workspace-fullscreen' : ''}${workbenchLevel ? ' app-workbench' : ''}`}><WorkspaceHeader slotRef={setBarSlot} {...(workbenchLevel ? {} : { title: course?.title ?? '从零开始的 Agent 学习', subtitle: `当前关卡：${selected?.title ?? '正在连接'}` })} start={<button ref={navigationTrigger} className="icon-button" aria-label={directoryLabel} title={directoryLabel} aria-controls="course-navigation" aria-expanded={navigationOpen && !panelFullscreen} disabled={!selected || canvasLocked || panelFullscreen} onClick={() => setNavigationOpen(value => !value)}><Icon name="panel" size={17} /></button>}>{!workbenchLevel && <span className="version">v{VERSIONS.product}</span>}</WorkspaceHeader>
+  const demoLink = !demo ? null : demo.active
+    ? <a className="demo-link" href={demo.exit} title="回到你自己的学习进度">退出演示</a>
+    : <a className="demo-link" href={demo.enter(selected?.id)} title="不用 API key，看本关的参考方案怎么跑。演示的成绩不算数。">看演示</a>;
+  const levelEntry = <><TutorialEntry compact gate={tutorial} />{demoLink}</>;
+  return <DemoContext.Provider value={demo}><main className={`app${panelFullscreen ? ' workspace-fullscreen' : ''}${workbenchLevel ? ' app-workbench' : ''}`}><WorkspaceHeader slotRef={setBarSlot} {...(workbenchLevel ? {} : { title: course?.title ?? '从零开始的 Agent 学习', subtitle: `当前关卡：${selected?.title ?? '正在连接'}` })} start={<button ref={navigationTrigger} className="icon-button" aria-label={directoryLabel} title={directoryLabel} aria-controls="course-navigation" aria-expanded={navigationOpen && !panelFullscreen} disabled={!selected || canvasLocked || panelFullscreen} onClick={() => setNavigationOpen(value => !value)}><Icon name="panel" size={17} /></button>}>{!workbenchLevel && <span className="version">v{VERSIONS.product}</span>}</WorkspaceHeader>
     {selected && tutorial.required && !tutorial.modalOpen && tutorial.snapshot && (tutorial.deferred
       ? <p className="app-notice" role="status">先处理活动任务或恢复状态；空闲后阅读本关入场教学。</p>
       : <p className="app-notice" role="status">本关的入场教学还没有读完，读完后才能操作本关。<button onClick={tutorial.openIntro}>继续入场教学</button></p>)}
+    {demo?.active && <p className="app-notice demo-notice" role="status"><strong>这是演示</strong><span>模型的回复是事先写好的，不会调用真实模型，也不需要 API key。{sessionSelected ? '每一轮的接线已经替你接好，照页面上的提示建会话、点运行就行。' : '画布上是本关的参考方案，点“运行”看它怎么跑。'}这里的成绩不算数，也不会解锁关卡。</span><a href={demo.exit}>退出演示</a></p>}
     <TutorialGate compact gate={tutorial} directoryRef={navigationTrigger} {...(bridge ? { bridge } : {})} />
     {(!selected || sessionSelected || expired) && message && <p className="banner" role="status">{message}</p>}
     {sessionState?.recoveryStage && <p role="status">会话恢复：{sessionRefreshCopy.stages[sessionState.recoveryStage]}。{sessionState.phase === 'unknown' && '上次恢复未完成，工作区仍保持锁定。'}</p>}
@@ -181,19 +191,20 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
           <small>{passed ? (current ? '已通关 · 当前关卡' : '已通关 · 可重玩') : open ? (current ? '当前关卡' : '已开放') : '完成前一关后开放'}</small>
         </button>;
       })}{course?.futureRoute.map(item => <p className="future" key={item.title}>{item.title}<small>{item.description}</small></p>)}</div>
+      {demo && !demo.active && <a className="course-demo" href={demo.enter()}>没有 API key？先看演示</a>}
       <div className="course-version"><span>版本 v{VERSIONS.product}</span><label className="course-dev-info"><input type="checkbox" checked={devInfo} onChange={event => setShowDevInfo(event.target.checked)} />显示开发信息</label></div>
     </nav>
     <div className={`workspace-content${selected && ['connect-model', 'compose-messages', 'call-tools', 'build-loop'].includes(selected.authoring.view.kind) ? ' graphical-workspace' : ''}`}>{upgrade && <section><h2>草稿版本需要迁移</h2><p>{upgrade.message}（{upgrade.version}）</p><button disabled={!props.migrations} onClick={() => { if (!props.migrations) return; void store.migrateDraftCopy(upgrade.draftId, props.migrations).then(result => { if (result.ok) setUpgrade(undefined); else setMessage(result.diagnostics.map(item => item.message).join('\n')); }); }}>创建当前版本副本</button>{!props.migrations && <p>当前发布没有注册此版本迁移；原稿保持不变。</p>}</section>}
     {sessionLocked && selected?.id !== 'session-control' && <p className="session-readonly">第五关工作区正在执行或等待确认，本关方案与启动入口只读。{sessionLevel && <button onClick={() => { void openLevel(sessionLevel); }}>查看活动会话</button>}</p>}
     <fieldset className="legacy-session-lock" disabled={sessionLocked}>
-    {selected && sessionId && ['connect-model', 'compose-messages', 'call-tools', 'build-loop'].includes(selected.id) && <CanvasWorkbench barSlot={barSlot} tutorialEntry={<TutorialEntry compact gate={tutorial} />} tutorialBlocked={tutorial.required || tutorial.optionalBlocked} api={api} sessionId={sessionId} levelId={selected.id} {...(bridge ? { bridge } : {})} store={canvasStore} externalLocked={sessionLocked} interactionSuspended={tutorial.suspended} onTutorial={tutorial.openMore} onTutorialTransaction={setTutorialTransaction} {...(selected.id === 'build-loop' ? { plugin: loopTeaching } : {})} onAvailable={values => { setCanvasAvailable(values); if (selected.id === 'build-loop') void refreshSessionAvailability().catch(() => setSessionAvailable(false)); }} onLocked={setCanvasLocked} onNext={id => { const level = levels.find(l => l.id === id); if (level) void openLevel(level); }} />}
+    {selected && sessionId && ['connect-model', 'compose-messages', 'call-tools', 'build-loop'].includes(selected.id) && <CanvasWorkbench barSlot={barSlot} tutorialEntry={levelEntry} tutorialBlocked={tutorial.required || tutorial.optionalBlocked} api={api} sessionId={sessionId} levelId={selected.id} {...(bridge ? { bridge } : {})} store={canvasStore} externalLocked={sessionLocked} interactionSuspended={tutorial.suspended} onTutorial={tutorial.openMore} onTutorialTransaction={setTutorialTransaction} {...(selected.id === 'build-loop' ? { plugin: loopTeaching } : {})} onAvailable={values => { setCanvasAvailable(values); if (selected.id === 'build-loop') void refreshSessionAvailability().catch(() => setSessionAvailable(false)); }} onLocked={setCanvasLocked} onNext={id => { const level = levels.find(l => l.id === id); if (level) void openLevel(level); }} />}
     </fieldset>
-    {sessionDraft && sessionLevel && sessionController && <div className="session-workspace-host" hidden={selected?.id !== 'session-control'}><SessionWorkspace barSlot={barSlot} tutorialEntry={<TutorialEntry compact gate={tutorial} />} tutorialRequired={tutorial.required} interactionSuspended={tutorial.modalOpen} onTutorial={tutorial.openMore} active={selected?.id === 'session-control'} sessionId={sessionId} {...(bridge ? { bridge } : {})} services={props.services} level={sessionLevel} initialDraft={sessionDraft} controller={sessionController} onCompletion={() => { void refreshProgress(); }} onNavigation={() => setNavigationOpen(true)} preflight={async (current, selectedBindingRefs) => {
+    {sessionDraft && sessionLevel && sessionController && <div className="session-workspace-host" hidden={selected?.id !== 'session-control'}><SessionWorkspace barSlot={barSlot} tutorialEntry={levelEntry} tutorialRequired={tutorial.required} interactionSuspended={tutorial.modalOpen} onTutorial={tutorial.openMore} active={selected?.id === 'session-control'} sessionId={sessionId} {...(bridge ? { bridge } : {})} services={props.services} level={sessionLevel} initialDraft={sessionDraft} controller={sessionController} onCompletion={() => { void refreshProgress(); }} onNavigation={() => setNavigationOpen(true)} preflight={async (current, selectedBindingRefs) => {
       credentials.synchronize((await api.getSession()).credentials);
       const bindingRefs = selectedBindingRefs ?? current.solution.bindings.map(binding => ({ bindingId: binding.bindingId, generation: binding.kind === 'tool' ? 0 : credentials.status(binding.bindingId)?.generation ?? null }));
       const response = await new HttpSessionApiClient(store.secrets).compileSession({ schemaVersion: '1.0.0', workspaceId: sessionController.workspaceId, levelId: sessionLevel.id, levelVersion: sessionLevel.version, solution: current.solution, bindingRefs, maxModelCalls: sessionBudget(current), budgetPolicy: sessionBudgetPolicy(current), topic: sessionController.getSnapshot().archive?.session.topic ?? 'arithmetic', currentInput: '检查当前方案的实际配置与接线' });
       return { result: response.result, configuration: response.configuration && response.configurationFingerprint ? { levelId: sessionLevel.id, levelVersion: sessionLevel.version, solution: response.configuration.solution, bindingRefs, maxModelCalls: sessionBudget(current), budgetPolicy: sessionBudgetPolicy(current), configurationFingerprint: response.configurationFingerprint } : null };
     }} /></div>}
     {!selected && <section className="empty"><h2>正在打开课程…</h2><p>如果一直停在这里，请重新打开应用。</p></section>}</div></div>
-  </main>;
+  </main></DemoContext.Provider>;
 }

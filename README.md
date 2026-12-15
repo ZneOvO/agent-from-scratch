@@ -23,7 +23,7 @@
 ## 现状
 
 - **代码是 0.4.0**：浏览器界面 + 本地 Node 后端 + Windows 桌面外壳（WinForms + WebView2）。第 1–5 关可以学完。桌面版停在这个版本，不再更新。
-- **下一步是改成纯网页版**：只依赖浏览器，删除后端和桌面外壳，做完第 6–11 关，并提供不需要 API key 的体验模式。计划已批准，在 `browser-only` 分支上进行，做到了阶段 3：引擎已经不依赖 Node，第 1–5 关可以只靠浏览器运行。第 1–3 关在真实浏览器里用真实模型通关过；第四、五关只用测试验证过。**还欠着的确认**：第五关等项目负责人用真实 key 走一遍（[清单](docs/plans/browser-only/phase3-checklist.md)）；第五关的端到端测试还没有改成网页版。桌面版和默认的开发方式仍然用本地 Node 后端，阶段 5 才删。进度见[实施计划](docs/plans/browser-only/implementation-plan.md)第 10 节。
+- **下一步是改成纯网页版**：只依赖浏览器，删除后端和桌面外壳，做完第 6–11 关，并提供不需要 API key 的体验模式。计划已批准，在 `browser-only` 分支上进行，做到了阶段 4：引擎已经不依赖 Node，第 1–5 关可以只靠浏览器运行，并且有不需要 API key 的演示（地址后面加 `?demo`）。第 1–3 关在真实浏览器里用真实模型通关过；第四、五关和演示只用测试验证过。**还欠着的确认**：第五关等项目负责人用真实 key 走一遍（[清单](docs/plans/browser-only/phase3-checklist.md)）；演示等项目负责人在真实浏览器里看一遍（[清单](docs/plans/browser-only/phase4-checklist.md)，不需要 key）；第五关的端到端测试还没有改成网页版，演示也还没有端到端用例。桌面版和默认的开发方式仍然用本地 Node 后端，阶段 5 才删。进度见[实施计划](docs/plans/browser-only/implementation-plan.md)第 10 节。
 
 ## 接手开发，从这里开始
 

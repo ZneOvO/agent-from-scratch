@@ -3,6 +3,7 @@ import { CanvasConnectionController, CanvasConnectionRegistry, officialConnectio
 import { ConnectionSelectionSchema } from '../credentials/connection-metadata';
 import type { ConnectionSelection } from '../credentials/connection-metadata';
 import { HelpTip } from '../ui/HelpTip';
+import { useDemo } from '../demo/entry';
 
 export type ConnectionCommitReceipt = { ok: true; controller: CanvasConnectionController; isCurrent(): boolean } | { ok: false; message: string };
 export interface CanvasCredentialPanelProps {
@@ -17,6 +18,7 @@ export interface CanvasCredentialPanelProps {
 /** All mutation entry points are local to the inspected instance. Keys never enter a draft. */
 export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
   const { controller, registry } = props;
+  const demo = useDemo();
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot);
   const saved = useSyncExternalStore(registry.subscribe, registry.snapshot);
   const [secret, setSecret] = useState('');
@@ -94,7 +96,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       <label>模型服务<input aria-label="模型服务" readOnly={mode === 'saved'} value={fields.provider} onChange={event => setFields({ ...fields, provider: event.target.value })} list="component-model-providers" /></label>
       <label><span>模型名称<HelpTip topic="modelName" /></span><input aria-label="模型名称" readOnly={mode === 'saved'} value={fields.model} onChange={event => setFields({ ...fields, model: event.target.value })} /></label>
       <label className="connection-wide"><span>服务地址<HelpTip topic="endpoint" /></span><input aria-label="服务地址" readOnly={mode === 'saved'} value={fields.endpoint} onChange={event => setFields({ ...fields, endpoint: event.target.value })} /></label>
-      {mode === 'new' && <label className="connection-wide"><span>API key<HelpTip topic="apiKey" />{props.onHelpApiKey && <button type="button" className="connection-help-link" onClick={event => { event.preventDefault(); props.onHelpApiKey?.(); }}>还没有 API key？</button>}</span><input aria-label="API key" type="password" autoComplete="off" value={secret} onChange={event => setSecret(event.target.value)} placeholder={state.ready ? '已连接；要换 key，就在这里填新的' : '粘贴你的 API key'} /></label>}
+      {mode === 'new' && <label className="connection-wide"><span>API key<HelpTip topic="apiKey" />{props.onHelpApiKey && <button type="button" className="connection-help-link" onClick={event => { event.preventDefault(); props.onHelpApiKey?.(); }}>还没有 API key？</button>}{demo && !demo.active && <a className="connection-help-link" href={demo.enter()}>没有 API key？先看演示</a>}</span><input aria-label="API key" type="password" autoComplete="off" value={secret} onChange={event => setSecret(event.target.value)} placeholder={state.ready ? '已连接；要换 key，就在这里填新的' : '粘贴你的 API key'} /></label>}
       <label className="connection-check connection-wide"><input type="checkbox" checked={remember} disabled={!controller.bridge || mode === 'saved'} onChange={event => setRemember(event.target.checked)} />记住连接<HelpTip topic={controller.bridge?.storage === 'browser' ? 'rememberBrowser' : 'remember'} /></label>
       <div className="connection-actions connection-wide"><span>保存不花钱，运行时才调用模型。</span><button className="detail-primary" data-action="save-component-connection" onClick={() => void save()}>保存并连接</button></div>
     </fieldset>

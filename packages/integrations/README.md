@@ -146,6 +146,6 @@
   - 正式的网页快照（要能访问 docs.python.org）。
   - 浏览器里的 `TransportCredentials` 实现。现在只有 `apps/server/credentials` 和阶段 0 验证页面里的一份内存版。
   - 浏览器传输层没有接"发送前登记"（`beforeDispatch`）。桌面版用它记费用台账；纯网页版要不要，到本地后端那一步再定。
-- `verifyRealSessionSources` 属于防伪。计划保留的是"真实运行标 `real`、体验模式标 `test`"这条语义；体验模式的回放适配器按调用顺序返回录好的 `ModelResponse`。
+- `verifyRealSessionSources` 属于防伪。计划保留的是"真实运行标 `real`、体验模式标 `test`"这条语义；体验模式的回放适配器在 `src/replay.ts`（阶段 4，2026-12-15）：`createReplayIntegrations()` 建一个来源为 `test` 的宿主，模型请求不出网，由传入的脚本按请求内容给回复，再变成流式响应逐段返回。它没有从包的入口导出，只有 `apps/web/src/demo/` 直接导入。和计划里“按调用顺序返回”的写法不一样，原因见实施计划 9.11 节。
 - 预设之外的服务能否使用，还取决于它是否开放跨域；连接面板只列验证过的服务商。
 - **测试**：`fixtures.ts`、`session-tracking.test.ts`、`source-auth.test.ts`、`webpage-library.test.ts` 导入了 `apps/server/credentials`；`network.test.ts`、`fault-classification.test.ts` 用了 `node:zlib`，前者还用了 `node:net`。DNS、固定 IP 相关的用例随 `node/` 一起处理。

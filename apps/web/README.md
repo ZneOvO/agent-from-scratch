@@ -1,6 +1,6 @@
 # apps/web：界面
 
-本文描述 `browser-only` 分支上的代码。[纯网页版迁移](../../docs/plans/browser-only/implementation-plan.md)做到了阶段 3：第 1–5 关已经能只靠浏览器运行（页面里的[本地后端](src/local-backend/README.md)）；桌面版和默认的开发方式仍然用本地 Node 后端（[apps/server](../server/README.md)）。术语见 [CONTEXT.md](../../CONTEXT.md)。
+本文描述 `browser-only` 分支上的代码。[纯网页版迁移](../../docs/plans/browser-only/implementation-plan.md)做到了阶段 4：第 1–5 关已经能只靠浏览器运行（页面里的[本地后端](src/local-backend/README.md)），网页版另有不需要 API key 的演示（`src/demo/`）；桌面版和默认的开发方式仍然用本地 Node 后端（[apps/server](../server/README.md)）。术语见 [CONTEXT.md](../../CONTEXT.md)。
 
 ## 它做什么
 
@@ -18,6 +18,7 @@
 | --- | --- |
 | `main.tsx` | 入口：按 Vite 的模式决定用哪个后端，`createBrowserWorkspace()` 装配服务，渲染 `WorkspaceApp` |
 | `local-backend/` | 页面里的本地后端和浏览器版桥接，见 [local-backend/README.md](src/local-backend/README.md) |
+| `demo/` | 演示（体验模式），只在网页版里有，见下面“演示” |
 | `WorkspaceApp.tsx` | 应用外壳：建立平台会话、读课程目录、课程导航、按关卡挂载工作台或第五关页面、挂教学页 |
 | `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、运行进度 `canvas-runtime-observer.ts`；第五关的 `session-controller.ts`、`session-store.ts`、`session-lease.ts`、`session-recovery.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
 | `editor/sharedcanvas/` | 画布组件 `TeachingCanvas`（基于 `@xyflow/react`）：节点外观、端口中文名（`visual-model.ts`）、连线、手势、布局 |
@@ -108,6 +109,27 @@
   - `src/editor/loop/e2e/`、`src/editor/session/e2e/`：对着 harness 页面跑的 Playwright 用例；
   - `tests/connection-native/`（要由桌面外壳启动）、`tests/native/`（探测真实浏览器的文件访问）：不在 vitest 里跑的验证脚本。
 
+## 演示
+
+没有 API key 也能看第 1–5 关怎么跑。做法记在[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.11 节，是默认做法，项目负责人还没有逐条确认。
+
+- **入口**：网页版里，连接面板和课程导航有“没有 API key？先看演示”，每关顶栏有“看演示”。都是普通链接，打开同一个页面加 `?demo`（或 `?demo=<关卡 id>`）。“退出演示”回到不带 `?demo` 的地址。默认模式里没有这些入口。
+- **和学习时的区别只有三处**：模型的回复来自回放脚本；数据另存一份；成绩记成 `test`，不算通关，不解锁。工具、预检、判分、存档都照常执行。
+- **文件**（`src/demo/`）：
+
+| 文件 | 内容 |
+| --- | --- |
+| `entry.ts` | 地址怎么认（`demoRequest`）、进出演示的链接（`demoEntry`）、演示用的存储名字（`DEMO_STORAGE`）、给界面组件用的 `DemoContext` |
+| `start.tsx` | `createDemoRuntime()`：装上带回放的本地后端和演示自己的存储；`DemoApp`：先显示准备进度，准备好以后渲染平时的 `WorkspaceApp` |
+| `director.ts` | `seedDemo()`：用参考方案把第 1–4 关的练习和正式题各跑一遍（18 次运行），写草稿，把入场教学标成读过，绑占位连接。跑过的不重跑，看演示的人改过的草稿不覆盖 |
+| `graphs.ts` | 各关的参考方案（画布图）和第二关各轮练习的图 |
+| `script.ts` | 回放脚本：演示里模型说的每一句话，手写。按这次请求的内容决定回什么，认不出的请求回一句固定的说明 |
+
+- **回放适配器**在 `packages/integrations/src/replay.ts`：把脚本的回复变成和真实模型服务一样的流式响应，一小段一小段地给。宿主的来源是 `test`。
+- **界面上跟着变的地方**：`WorkspaceApp` 顶部的说明条和“看演示 / 退出演示”链接；第五关 `SessionWorkspace` 在演示里把输入框预先填好示例文字、默认打开“自动帮我发送”、“进入第 N 轮”直接换成那一轮的参考接线。
+- **存储**：演示的 IndexedDB 数据库和 localStorage 记录名字都以 `agent-learning-demo-` 开头。演示里不打开学习者的库（`tests/demo-page.test.tsx` 有断言）。
+- **占位连接**：演示绑一个 `demo-` 开头的占位连接，里面不是 key，只是为了让页面认为“已经连上”。回放不联网，这个值不会发给任何服务。
+
 ## 纯网页版迁移要改的地方
 
 依据[实施计划](../../docs/plans/browser-only/implementation-plan.md)。
@@ -120,9 +142,11 @@
 - 工作区 ID 合并成一个。课程和关卡目录直接从 `packages/levels` 导入。
 - key 默认只在内存，勾选“记住”才存 IndexedDB；导出改为下载文件。`ui/help-text.ts` 里“记住连接”的说明在浏览器版下换了一段。
 - 课程网页库：快照文件在 `public/webpage-library/`，随站点一起发布。2026-12-14 已生成；要更新就在能访问 docs.python.org 的机器上运行 `corepack pnpm webpage-library:build`。
+- 演示（阶段 4，2026-12-15）：见下面“演示”。
 
 还没做：
 
+- **演示的端到端用例**：计划第 6 节要求每关的演示回放有一条端到端用例。这台云端机器没有浏览器，现在只有 vitest 里的页面级测试（jsdom）。检查清单见 [phase4-checklist.md](../../docs/plans/browser-only/phase4-checklist.md)。
 - **第五关的端到端测试**：还是对着 Node 后端的那一套，没有改成“静态页面加拦截模型请求”。网页版第五关还没有在真实浏览器里打开过，检查清单见 [phase3-checklist.md](../../docs/plans/browser-only/phase3-checklist.md)。
 - **不再从 `apps/server` 导入**的收尾：
   - harness：`editor/sharedcanvas/harness/server.ts`、`interaction-server.ts`、`workspace/component-details/harness/server.ts`；

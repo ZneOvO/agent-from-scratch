@@ -1,0 +1,35 @@
+// 演示模式的入口：地址怎么写、数据存在哪、页面怎么知道自己在演示里。
+// 演示和学习者的数据完全分开：工作区、画布草稿、教学进度、保存的连接、记住的关卡都另起一套名字。
+import { createContext, useContext } from 'react';
+
+export const DEMO_STORAGE = {
+  workspace: 'agent-learning-demo-workspace-v1',
+  drafts: 'agent-learning-demo-workbench-v1',
+  tutorials: 'agent-learning-demo-tutorial-progress-v1',
+  connections: 'agent-learning-demo-connections-v1',
+  selectedLevel: 'agent-learning-demo-selected-level',
+} as const;
+/** 学习者自己上次打开的关卡记在这里。演示不碰它。 */
+export const LEARNER_SELECTED_LEVEL = 'agent-learning-selected-level';
+
+export interface DemoEntry {
+  /** 现在是不是在演示里。 */
+  active: boolean;
+  /** 进演示的地址。给了关卡就直接打开那一关。 */
+  enter(levelId?: string): string;
+  /** 退出演示、回到自己学习进度的地址。 */
+  exit: string;
+}
+/** 地址里带 `?demo` 就是演示；`?demo=关卡编号` 表示直接打开那一关。 */
+export function demoRequest(search: string): { levelId: string | null } | null {
+  const params = new URLSearchParams(search);
+  if (!params.has('demo')) return null;
+  const value = params.get('demo') ?? '';
+  return { levelId: /^[a-z][a-z-]{0,63}$/.test(value) ? value : null };
+}
+export function demoEntry(active: boolean, path: string): DemoEntry {
+  return { active, enter: levelId => `${path}?demo${levelId ? `=${encodeURIComponent(levelId)}` : ''}`, exit: path };
+}
+/** 页面各处通过它知道有没有演示、现在是不是演示。桌面版和课程服务模式没有演示，值是 undefined。 */
+export const DemoContext = createContext<DemoEntry | undefined>(undefined);
+export const useDemo = () => useContext(DemoContext);
