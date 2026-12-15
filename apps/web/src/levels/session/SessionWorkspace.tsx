@@ -25,6 +25,7 @@ import { sessionFeedback } from '../../api/session-feedback';
 import type { SessionFeedback } from '../../api/session-feedback';
 import { SessionInputLedger } from './SessionInputLedger';
 import { SessionErrorNotice } from './SessionErrorNotice';
+import { otherTabNotice, sessionRefreshCopy } from './refresh-copy';
 import { CompletionReward } from '../../components/CompletionReward';
 import { SessionKernelEditor, applySessionEditorCommand } from '../../editor/session';
 import type { SessionEditorLocation } from '../../editor/session';
@@ -55,7 +56,7 @@ type Topic = 'arithmetic' | 'conditionals';
 type InputKind = 'initial' | 'supplement' | 'followUp';
 const topics: Topic[] = ['arithmetic', 'conditionals'];
 const topicTitle = (topic: Topic) => TOPIC_TITLE[topic];
-const phaseTitle = { idle: '空闲', starting: '正在启动', running: '正在运行', stopping: '正在停止，等当前这次调用结束', confirming: '正在保存结果', reconnecting: '正在重新连接这次运行', saveFailed: '结果没保存，已暂停', paused: '空闲，结果都已保存', unknown: '状态不确定，请点“恢复连接”' };
+const phaseTitle = { idle: '空闲', starting: '正在启动', running: '正在运行', stopping: '正在停止，等当前这次调用结束', confirming: '正在保存结果', reconnecting: sessionRefreshCopy.reconnecting, saveFailed: '结果没保存，已暂停', paused: '空闲，结果都已保存', unknown: sessionRefreshCopy.unknown };
 const roleName: Record<string, string> = { system: '系统提示', user: '用户', assistant: '模型', tool: '工具结果' };
 const reportStatus: Record<string, string> = { passed: '通过', not_passed: '没通过', failed: '没通过', incomplete: '作品不全' };
 /** The url a read_webpage request asks for, or the raw arguments when they are not JSON. */
@@ -284,7 +285,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   }
   const displayed = submission ?? state.submissions.at(-1);
   const terminalLabel = run && ({ completed: '运行完成，已保存', failed: '运行失败', cancelled: '已停止，保留了部分结果', interrupted: '运行中断了' } as Record<string, string>)[run.status];
-  const statusLabel = state.hasUnsavedResults || ['starting', 'stopping', 'confirming', 'reconnecting', 'saveFailed', 'unknown'].includes(state.phase) ? phaseTitle[state.phase] : terminalLabel ?? phaseTitle[state.phase];
+  const statusLabel = state.otherTab ? '另一个标签页正在运行' : state.hasUnsavedResults || ['starting', 'stopping', 'confirming', 'reconnecting', 'saveFailed', 'unknown'].includes(state.phase) ? phaseTitle[state.phase] : terminalLabel ?? phaseTitle[state.phase];
   const visibleMessage = visibleRunNotice(message, run?.status);
   const taskTopic = ['session-ab', 'session-save-load', 'session-save-load', 'session-supplements', 'session-next-task'][round - 1];
   const copy = ROUND_COPY[round];
@@ -308,14 +309,14 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     <BarPortal slot={props.active === false ? null : props.barSlot}><header className="workbench-heading session-heading" inert={props.interactionSuspended}><div className="workbench-bar">
       <div className="workbench-title"><span>第 5 关</span><Icon name="chevronRight" size={14} /><h1>会话与运行控制</h1></div>
       <div className="workbench-stage" title={`第 ${round} / 5 轮 · ${copy.title}`}><span className="workbench-stage-bars" aria-hidden="true">{[1, 2, 3, 4, 5].map(value => <i key={value} data-done={value <= round} />)}</span><small>第 {round} / 5 轮</small></div>
-      <p className="session-status" role="status" data-phase={state.phase}><strong>{statusLabel}</strong>{state.activeSession && <span> · 正在运行：{state.sessions.find(session => session.agentSessionId === state.activeSession)?.name ?? '一个会话'}</span>}<span> · {draftSaveFailed ? '方案没保存上' : saving ? '方案保存中' : '方案已保存'}</span>{dev && run && <small> · Run {run.connection.runId} · 连接代次 {run.connection.connectionGeneration}</small>}</p>
+      <p className="session-status" role="status" data-phase={state.phase}><strong>{statusLabel}</strong>{state.activeSession && <span> · 正在运行：{state.sessions.find(session => session.agentSessionId === state.activeSession)?.name ?? '一个会话'}</span>}<span> · {draftSaveFailed ? '方案没保存上' : saving ? '方案保存中' : '方案已保存'}</span>{dev && run && <small> · Run {run.connection.runId}{sessionRefreshCopy.showGeneration && ` · 连接代次 ${run.connection.connectionGeneration}`}</small>}</p>
       {state.activeSession && <button className="workbench-stop danger" aria-label="停止当前工作区任务" title="停止正在进行的运行" disabled={recovering} onClick={() => action(() => controller.stop(), true)}><Icon name="stop" size={13} />停止</button>}
-      <button className="icon-button" aria-label="恢复连接与已保存会话" title="恢复连接：接回还在进行的运行，运行上限不会重置；排队的任务保持暂停。" disabled={recovering || state.phase === 'reconnecting'} onClick={recover}><Icon name="refresh" /></button>
+      <button className="icon-button" aria-label={sessionRefreshCopy.button} title={sessionRefreshCopy.buttonTitle} disabled={recovering || state.phase === 'reconnecting'} onClick={recover}><Icon name="refresh" /></button>
       {props.tutorialEntry}
     </div></header></BarPortal>
     {props.sessionId && <SessionConnection services={services} sessionId={props.sessionId} active={props.active !== false} {...(props.bridge ? { bridge: props.bridge } : {})} draft={draft} disabled={locked} activationLocked={!state.canEdit} nodeId={modelNode} onClose={() => setModelNode(null)} maxOutputTokens={sessionControlLimits(budget, sessionBudgetPolicy(draft)).maxOutputTokens} connectionRef={modelConnections} persist={persistConnection} saveMetadata={saveConnectionMetadata} />}
     <OutputBudgetNotice migration={draft.outputBudgetMigration} pending={migrationBlocked && !migrationBusy} busy={migrationBusy} error={migrationError} undo={() => void migrateBudget(true)} retry={() => { setMigrationError(''); setDraftSaveFailed(false); retryMigration(value => value + 1); }} inspect={nodeId => { setTab('kernel'); setModelNode(nodeId); }} />
-    {visibleMessage && <p className="notice" role="status">{visibleMessage}</p>}{feedback && <SessionErrorNotice feedback={feedback} saveFailed={state.hasUnsavedResults} busy={working > 0} onAction={next => { if (next === 'retrySave') action(() => controller.retrySave(), true); else if (next === 'recover') action(() => controller.recover(), true); else if (next === 'rebind') action(async () => { await controller.prepareCredentialRebind(); setInspected(undefined); setTab('kernel'); }, true); else setTab('sessions'); }} />}
+    {state.otherTab && <p className="notice" role="status">{otherTabNotice}</p>}{visibleMessage && <p className="notice" role="status">{visibleMessage}</p>}{feedback && <SessionErrorNotice feedback={feedback} saveFailed={state.hasUnsavedResults} busy={working > 0} onAction={next => { if (next === 'retrySave') action(() => controller.retrySave(), true); else if (next === 'recover') action(() => controller.recover(), true); else if (next === 'rebind') action(async () => { await controller.prepareCredentialRebind(); setInspected(undefined); setTab('kernel'); }, true); else setTab('sessions'); }} />}
     {draftSaveFailed && <p role="alert">方案没保存上。<button disabled={!state.canEdit} onClick={() => save(() => {})}>重试保存</button></p>}{state.hasUnsavedResults && !feedback && <p role="alert">有运行结果还没保存，关掉页面可能会丢。<button onClick={() => action(() => controller.retrySave(), true)}>重试保存结果</button></p>}
     {observation?.connection === 'disconnected' && observation.trace.runId === run?.connection.runId && <p className="session-observation" role="status">读取运行状态失败了，已经保存的结果不受影响。<button onClick={() => setObservationRevision(value => value + 1)}>重新读取</button></p>}
     <div className="session-body"><main className="session-center">

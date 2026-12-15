@@ -1,6 +1,6 @@
 # apps/web/src/local-backend：页面里的本地后端
 
-纯网页版阶段 2 加入（2026-12-14）。它在浏览器页面里回答原来由 [apps/server](../../../server/README.md) 回答的 `/api/v1` 请求。现在只接通第 1–4 关，第五关在阶段 3 加进来。
+纯网页版阶段 2 加入（2026-12-14），阶段 3 加上第五关（2026-12-15）。它在浏览器页面里回答原来由 [apps/server](../../../server/README.md) 回答的 `/api/v1` 请求。现在接通了第 1–5 关。
 
 ## 它做什么
 
@@ -19,6 +19,11 @@
 | `store.ts` | IndexedDB 存储 | `canvas/storage.ts`（SQLite） |
 | `credential-vault.ts` | key 的内存保管和授权 | `credentials.ts` |
 | `connection-selections.ts`、`connection-schema.ts` | 每个文档选了哪个连接 | `canvas/connection-selections.ts` |
+| `session-service.ts` | 第五关：把下面几样装到一起；可信编译（预检）；页面看运行过程用的报告、事件、调用内容 | `application.ts` 里会话相关的部分 |
+| `session-coordinator.ts` | 第五关的调度：会话、输入、启动、停止、补充、排队续跑、存盘确认、存档恢复 | `agent-sessions/coordinator.ts` |
+| `session-evidence.ts` | 第五关的运行记录信封：结构不变，不签名 | `agent-sessions/authentication.ts` |
+| `session-submissions.ts` | 第五关的交付检查入口 | `agent-sessions/submission.ts` |
+| `session-routes.ts` | 第五关的 30 个接口，路径和结构同服务端 | `application.ts` 里会话相关的路由 |
 | `browser-bridge.ts` | `createBrowserBridge()`：浏览器版的桌面桥接接口。记住连接、凭据文件导入导出、关页面前保存 | 桌面外壳 |
 
 ## 接口
@@ -32,13 +37,30 @@
 
 请求和响应的结构沿用 `packages/contracts/src/canvas-protocol.ts`，和服务端一样。
 
+第五关（路径见 `packages/contracts/src/session.ts` 的 `API_ROUTES`，结构也在那里）：
+
+- 预检：`POST /session-compile`。
+- 会话和输入：列出、读取、新建、改名、删除会话；提交、确认、修改、撤回输入；按命令查结果。
+- 运行：启动、取消启动、查状态、查工作区有没有运行、停止、重连、心跳、事件流（SSE）。
+- 存盘确认：读检查点、确认保存、确认读取、报告存盘失败。
+- 存档：读存档、恢复存档、分块上传存档（3 个接口）。
+- 交付：提交 A/B 作品、读提交结果。
+- 第五关的运行也能用上面的 `GET /runs/:runId`、`/runs/:runId/events`、`/content/:contentId` 查看。页面的运行详情就是这样读的。
+
 ## 和服务端不一样的地方
 
 - **没有防伪**。服务端给每条记录签名，读取时复核证据摘要。这里都删了：数据就在用户自己的浏览器里，用户本来就能改。判分器里对调用内容的摘要核对还在，它查的是记录有没有写坏。
 - **会话只有一个**。页面开着期间就是同一个会话，刷新页面换一个新的。没有 Cookie。过期时间填的是一年以后，等于不会过期。
-- **课程目录只列第 1–4 关**。第五关放在"后续路线"里，说明网页版还没接通。
+- **课程目录列第 1–5 关**。
 - **工作区 ID 只有一个**，就是浏览器本地那个（`IndexedWorkspace` 生成）。
 - **刷新页面后**，没跑完的运行标成"已中断"，不重跑。另一个标签页还开着时不动它的运行（用 Web Locks 判断）。
+- **第五关，和服务端不一样的地方**（依据实施计划阶段 3 和 9.10 节）：
+  - 运行记录不签名。信封结构不变，`algorithm` 写 `none`，`keyId` 写 `unsigned`，原来放签名的字段放信封内容的 SHA-256。恢复存档时只做自洽检查（所属会话、来源、摘要、上下级记录对得上），不验签名。带 `HMAC-SHA256` 的旧信封在结构上仍然合法，检查时不看签名；这种情况没有专门的测试。
+  - 没有断线判定。心跳接口还在，只刷新租约时间；不会因为心跳停了而中断运行。原因：后台标签页的计时器会被浏览器降频。
+  - 没有"生产 / 测试"两种模式。记录的来源跟着宿主走：页面正式接线是 `real`，测试替身是 `test`。交付检查默认只认 `real`。
+  - **刷新就是结束**。后端和页面同生共死，刷新或关页面，正在进行的运行就没了。新页面的 `SessionController` 发现后端不认识本地记着的那次运行，就把它记为"中断"（运行记录留着，状态 `interrupted`），不重发；已读取的输入保持"已读取"，排队的输入暂停。
+  - 运行详情（事件、调用内容）只在页面存活期间查得到。刷新后页面读已经保存的运行记录。
+  - **保留、阶段 6 再去掉的**："先存盘再确认"的握手和 30 秒超时、重连接口、存档上传恢复（含分块）。按计划的风险对策，阶段 3 先求行为一致。
 - **来源**：页面正式用的接线来源是 `real`，通关和解锁都要求 `real`。测试替身的来源是 `test`，做完算"方案完成"，不算通关。两种来源的数据库分开。
 - **运行算失败时的原因**：一次运行走完了但调用不完整（比如工具调用失败、回复被截断），按现行规则算失败。服务端这时显示"证据未保存"，这里改成显示判分器给的原因。
 - **报错文字**按[学习体验规范](../../../../docs/plans/learner-experience/standards.md)的术语重写过。诊断码没有变。
@@ -50,11 +72,12 @@
 - **web 模式**：用本地后端。`corepack pnpm dev:web` 就是 `vite --mode web`，只开 Vite。要构建纯网页版，用 `corepack pnpm exec vite build --mode web`。
 - **其他模式**（默认）：用服务端，和以前一样。`corepack pnpm dev`、`corepack pnpm build`（桌面版用的构建）、各个测试服务都属于这一类，不用改。默认构建里不包含本地后端的代码。
 
-第五关搬进来以后（阶段 3 之后、阶段 5 删服务端时）再把默认值换过来。
+阶段 5 删服务端时再把默认值换过来。
 
 ## 已知的限制
 
-- 同时开两个标签页：每个标签页各有自己的会话和 key。"同一时间只跑一次"只在一个标签页内成立。
+- 同时开两个标签页：每个标签页各有自己的后端、会话和 key。第 1–4 关"同一时间只跑一次"只在一个标签页内成立。
+- 第五关同时开两个标签页：一个在运行时，另一个显示"另一个标签页正在运行"，不能操作，等对方运行结束或关掉后自动跟上（`apps/web/src/workspace/session-presence.ts`，用 Web Locks）。浏览器没有 Web Locks 时按"只有这一个页面"处理。两个标签页都空闲时各自改第五关的会话，另一边要点"刷新会话状态"才看得到。这些只用替身验证过，没有在真实浏览器里试。
 - 凭据文件导出交给浏览器下载。浏览器不告诉页面用户有没有取消保存，所以总是显示"已交给浏览器下载"。
 - 选文件依赖浏览器的 `cancel` 事件来判断用户取消。这一点只在测试里用假文件验证过。
 - `apps/web/public/webpage-library/` 还没有生成时，第三、四关的工具调用读不到网页，运行会失败并说明原因。
@@ -68,3 +91,7 @@
 - `local-backend-connection.test.ts`：连接控制器接上本地后端和浏览器版桥接，记住连接，凭据文件。
 - `local-backend-install.test.ts`：fetch 垫片拦什么、放什么；关页面前的提示。
 - `local-backend-fixture.ts`：上面几个文件共用的夹具。
+- `local-backend-session.test.ts`：第五关。页面这一侧用的是正式的 `SessionController`、`IndexedSessionStore`、`HttpSessionApiClient`。覆盖五轮练习的参考方案、一次完整运行、运行详情接口、运行期间锁定、停止、排队续跑和上限、补充、A/B 交付通过和不通过、来源要求。
+- `local-backend-session-refresh.test.ts`：刷新就是结束（运行中刷新、空闲时刷新、刚点启动就刷新、连续刷新）；两个标签页。
+- `local-backend-session-fixture.ts`：第五关测试共用的夹具。一个"页面"是一份本地后端加一个控制器；用同一组存储名再建一个，就是刷新后的新页面。
+- `session-presence.test.ts`：Web Locks 那一层，用按规范行为写的替身。

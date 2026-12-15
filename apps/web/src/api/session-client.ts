@@ -17,7 +17,7 @@ export class HttpSessionApiClient implements C.SessionApiClient, C.SessionCompil
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => {
-      const error = new Error('SESSION_REQUEST_TIMEOUT：等待服务端响应超时，远端操作可能已完成。请再次恢复连接以查询原操作；不会重新执行任务。');
+      const error = new Error('SESSION_REQUEST_TIMEOUT：等待响应超时，操作可能已经完成。请刷新会话状态查询原操作；不会重新执行任务。');
       abort.abort(error); reject(error);
     }, timeoutMs); });
     try { return await Promise.race([operation(abort.signal), timeout]); }

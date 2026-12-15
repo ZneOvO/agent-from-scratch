@@ -1,12 +1,12 @@
 # apps/web：界面
 
-本文描述 `browser-only` 分支上的代码。[纯网页版迁移](../../docs/plans/browser-only/implementation-plan.md)做到了阶段 2：第 1–4 关已经能只靠浏览器运行（页面里的[本地后端](src/local-backend/README.md)）；第五关和桌面版仍然用本地 Node 后端（[apps/server](../server/README.md)）。术语见 [CONTEXT.md](../../CONTEXT.md)。
+本文描述 `browser-only` 分支上的代码。[纯网页版迁移](../../docs/plans/browser-only/implementation-plan.md)做到了阶段 3：第 1–5 关已经能只靠浏览器运行（页面里的[本地后端](src/local-backend/README.md)）；桌面版和默认的开发方式仍然用本地 Node 后端（[apps/server](../server/README.md)）。术语见 [CONTEXT.md](../../CONTEXT.md)。
 
 ## 它做什么
 
 - React 19 + Vite 的单页应用。入口是 `index.html` → `src/main.tsx` → `WorkspaceApp`。
 - 学习者在这里做三件事：在画布工作台上搭第 1–4 关的方案；在第五关编辑 Agent 内核，并在会话页里和它对话；读教学页。
-- 界面组件不调用模型、不执行工具、不判分，这些都在后端。后端有两个：页面里的本地后端（`src/local-backend/`，只有第 1–4 关），和 Node 后端（`apps/server`）。用哪个见下面“怎么连后端”。
+- 界面组件不调用模型、不执行工具、不判分，这些都在后端。后端有两个：页面里的本地后端（`src/local-backend/`，第 1–5 关），和 Node 后端（`apps/server`）。用哪个见下面“怎么连后端”。
 - 除了 `src/local-backend/`，界面只导入 `packages/levels`、`authoring`、`capabilities` 和 `integrations/src/model-presets.ts`。`src/local-backend/` 另外导入 `runtime`、`evaluation`、`environments` 和 `integrations`。
 - 用本地后端时，第 1–4 关的运行记录和成绩存在浏览器的 IndexedDB；用 Node 后端时存在后端。画布草稿、第五关的会话存档和通关记录、阅读进度一直存在浏览器的 IndexedDB。
 
@@ -48,7 +48,7 @@
 所有请求都是相对路径 `/api/v1/...`，带 `credentials: 'same-origin'`。谁来回答，由 `main.tsx` 在启动时决定：
 
 - **Node 后端**（默认）：请求由 Vite 代理到 `127.0.0.1:3000`（根目录 `vite.config.ts`），或者由后端自己提供页面。`corepack pnpm dev`、`corepack pnpm build`、桌面版、各个测试服务都是这样。
-- **本地后端**（Vite 的 web 模式，`corepack pnpm dev:web`）：`installLocalBackend()` 替换全局 `fetch`，同源的 `/api/v1` 请求交给页面里的本地后端，其余请求原样放行。只有第 1–4 关。
+- **本地后端**（Vite 的 web 模式，`corepack pnpm dev:web`）：`installLocalBackend()` 替换全局 `fetch`，同源的 `/api/v1` 请求交给页面里的本地后端，其余请求原样放行。有第 1–5 关。
 
 共四条请求路径，两种后端下都不用改：
 
@@ -97,7 +97,7 @@
 
 ## 运行与测试
 
-- **只开前端**：`corepack pnpm dev:web`（`vite --mode web`），打开 `http://127.0.0.1:5173`。用本地后端，能做第 1–4 关，要填自己的 API key。2026-12-14 时这条路只用测试验证过，还没有在真实浏览器里打开过。第三、四关要先有 `public/webpage-library/`（见下面“纯网页版迁移”）。
+- **只开前端**：`corepack pnpm dev:web`（`vite --mode web`），打开 `http://127.0.0.1:5173`。用本地后端，能做第 1–5 关，要填自己的 API key。第 1–3 关在真实浏览器里用真实模型通关过（2026-12-14）；第四、五关只用测试验证过。第三、四关要先有 `public/webpage-library/`（见下面“纯网页版迁移”）。
 - **前端加 Node 后端**：`corepack pnpm dev`，同时启动前端（`http://127.0.0.1:5173`）和后端（3000 端口）。这样启动的页面用 Node 后端。
 - **用 Node 后端时，普通浏览器里进不去关卡**：画布工作区身份只在后端以 `--launcher` 启动时由桌面外壳传入。没有它，`/canvas/*` 接口返回 `WORKSPACE_SCOPE` 或 `DESKTOP_WORKSPACE_REQUIRED`。按代码，`WorkspaceApp` 启动时先请求 `/canvas/workspace`，这一步失败后课程目录也不会加载。
 - **在浏览器里预览五关（Node 后端加测试替身）**：`node node_modules/tsx/dist/cli.mjs tests/integration/level05/e2e/server.ts`，打开 `http://127.0.0.1:30905`。前四关已通关，模型和网页由本地替身应答。
@@ -116,13 +116,14 @@
 
 - `src/` 下除了测试和 harness，不能导入 Node 模块和后端代码，由边界检查保证（`pnpm lint`）。
 - `src/local-backend/`：第 1–4 关的路由、画布服务、IndexedDB 存储、浏览器版桥接。启动时装 fetch 垫片，关页面前有运行在进行时弹出提示。
+- 第五关（阶段 3）：会话调度、交付检查、存档恢复搬进 `src/local-backend/session-*.ts`，不签名，没有断线判定。页面这一侧的 `SessionController` 两种后端共用，只在网页版多做两件事：刷新后把丢掉的那次运行记为“中断”；用 Web Locks（`workspace/session-presence.ts`）判断占着工作区的那个标签页还开不开着。顶栏按钮和恢复过程的说法按后端分两套，在 `levels/session/refresh-copy.ts`。
 - 工作区 ID 合并成一个。课程和关卡目录直接从 `packages/levels` 导入。
 - key 默认只在内存，勾选“记住”才存 IndexedDB；导出改为下载文件。`ui/help-text.ts` 里“记住连接”的说明在浏览器版下换了一段。
 - 课程网页库：快照文件在 `public/webpage-library/`，随站点一起发布。2026-12-14 已生成；要更新就在能访问 docs.python.org 的机器上运行 `corepack pnpm webpage-library:build`。
 
 还没做：
 
-- **第五关**（阶段 3）：会话服务搬进 `src/local-backend/`。在那之前，用本地后端时课程目录里没有第五关，第四关通关后的“进入下一关”按钮点了没有反应。开工前要先定的事（刷新页面、跨标签页锁定等）见实施计划第 10 节。
+- **第五关的端到端测试**：还是对着 Node 后端的那一套，没有改成“静态页面加拦截模型请求”。网页版第五关还没有在真实浏览器里打开过，检查清单见 [phase3-checklist.md](../../docs/plans/browser-only/phase3-checklist.md)。
 - **不再从 `apps/server` 导入**的收尾：
   - harness：`editor/sharedcanvas/harness/server.ts`、`interaction-server.ts`、`workspace/component-details/harness/server.ts`；
   - 测试：`tests/connection-fixture.ts`、`connection-http.test.ts`、`session-http-join.test.ts`、`connection-native/server.ts`。`connection-http.test.ts` 的场景已经在 `local-backend-connection.test.ts` 里对着本地后端重写了一份，旧的随 `apps/server` 一起删。

@@ -1,10 +1,10 @@
 // 浏览器里的本地后端：原来由 apps/server 提供的 /api/v1 接口，在页面里直接处理。
 // 对外仍然是 fetch 的形状（请求进来，Response 出去），所以前端的调用代码不用改；
 // 以后要把它搬进 Worker，也只需要换掉传话的那一层。
-// 现在只实现第 1–4 关用到的接口，第五关的接口在阶段 3 加。
+// 现在实现了第 1–5 关用到的接口。第 6 关以后的关卡还没有接通。
 import { z } from 'zod';
 import { API_PREFIX, CancelRequestSchema, CanvasCompileRequestSchema, CanvasEvaluateRequestSchema, CanvasFault, CanvasLatestAttemptRequestSchema, CanvasStartRequestSchema, ConnectionScopeSchema, ConnectionTargetSchema, CreateSessionRequestSchema, IdSchema, NonSensitiveJsonSchema, PLATFORM_DEFAULTS, VERSIONS, utf8ByteLength } from '@agent-learning/contracts';
-import type { ApiError, ConnectionTarget, CourseManifest, CredentialBindingStatus, Diagnostic, Result } from '@agent-learning/contracts';
+import type { ApiError, ConnectionTarget, CourseManifest, CredentialBindingStatus, Diagnostic, Result, SessionSubmissionService } from '@agent-learning/contracts';
 import { stableJson } from '../../../../packages/capabilities/src';
 import { createRealIntegrations } from '../../../../packages/integrations/src';
 import type { IntegrationHost, TransportCredentials } from '../../../../packages/integrations/src';
@@ -15,6 +15,10 @@ import { DesktopConnectionSchema } from './connection-schema';
 import type { LocalConnection } from './connection-schema';
 import { ConnectionSelections } from './connection-selections';
 import { createCredentialVault } from './credential-vault';
+import { SessionFault } from './session-coordinator';
+import type { SessionTiming } from './session-coordinator';
+import { registerSessionRoutes } from './session-routes';
+import { createSessionService } from './session-service';
 import { CanvasStore } from './store';
 import type { CanvasStoreOptions } from './store';
 
@@ -27,6 +31,8 @@ export interface LocalBackendOptions {
   host?: (credentials: TransportCredentials) => IntegrationHost;
   store?: Pick<CanvasStoreOptions, 'databaseName' | 'claim' | 'maxEvidenceBytes'>;
   now?: () => number;
+  /** 只给测试用：换掉第五关的交付检查，或者缩短存盘确认的等待时间。 */
+  sessions?: { submissionService?: SessionSubmissionService; timing?: SessionTiming };
 }
 export interface LocalBackend {
   /** 处理一个发往 /api/v1 的请求。 */
@@ -68,9 +74,12 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   return result.data;
 }
 
-interface Call { url: URL; method: string; params: Record<string, string>; body: unknown; signal: AbortSignal | undefined }
+interface Call { url: URL; method: string; params: Record<string, string>; body: unknown; signal: AbortSignal | undefined; headers: Headers }
 type Handler = (call: Call) => unknown;
-interface Route { method: 'GET' | 'POST'; pattern: RegExp; names: string[]; handler: Handler }
+interface Route { method: 'GET' | 'POST'; pattern: RegExp; names: string[]; handler: Handler; bodyBytes: number }
+// 网页版接通了的关卡。还没接通的关卡不放进目录。
+const SESSION_LEVEL_ID = 'session-control';
+const localLevel = (id: string) => id === SESSION_LEVEL_ID || CANVAS_LEVEL_IDS.some(value => value === id);
 
 export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
   const now = options.now ?? Date.now;
@@ -112,7 +121,7 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
     protocolVersion, sessionId: session.id, createdAt: new Date(session.createdAt).toISOString(), idleExpiresAt: expiresAt, absoluteExpiresAt: expiresAt,
     activeRuns: [], activeEvaluations: [], credentials: [...session.bindings].map(id => vault.service.describe(session.id, id)),
   });
-  const connectionUnlocked = () => { if (canvasNow?.active()) throw new CanvasFault('CONNECTION_BUSY', '有运行在进行，现在不能更换模型连接。请等这次运行结束。', 409); };
+  const connectionUnlocked = () => { if (canvasNow?.active() || sessionService.active()) throw new CanvasFault('CONNECTION_BUSY', '有运行在进行，现在不能更换模型连接。请等这次运行结束。', 409); };
   const connectionScope = (target: { workspaceId: string; sessionId: string }, workspaceId: string) => {
     if (target.sessionId !== session.id || target.workspaceId !== workspaceId) throw new CanvasFault('CONNECTION_SCOPE', '这个连接操作和当前页面的状态对不上，请刷新页面再试。', 403);
   };
@@ -123,26 +132,33 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
   function course(version: string): CourseManifest {
     const found = registration.catalog.getCourse(version);
     if (!found) throw new HttpFault(404, 'NOT_FOUND');
-    // 网页版现在只接通了第 1–4 关。还没接通的关卡不放进目录，改在"后续路线"里说明，
-    // 免得页面去调用还不存在的接口。阶段 3 接通第五关后去掉这一段。
-    const pending = found.levels.filter(ref => !CANVAS_LEVEL_IDS.some(id => id === ref.id));
+    // 网页版现在接通了第 1–5 关。还没接通的关卡不放进目录，改在"后续路线"里说明，
+    // 免得页面去调用还不存在的接口。
+    const pending = found.levels.filter(ref => !localLevel(ref.id));
     return {
-      ...found, levels: found.levels.filter(ref => CANVAS_LEVEL_IDS.some(id => id === ref.id)),
+      ...found, levels: found.levels.filter(ref => localLevel(ref.id)),
       futureRoute: [...pending.map(ref => ({ title: registration.catalog.getLevel(ref.id, ref.version)?.title ?? ref.id, description: '网页版还没有接通这一关，后续版本补上。' })), ...found.futureRoute],
     };
   }
   function level(id: string, version: string) {
-    const found = CANVAS_LEVEL_IDS.some(value => value === id) ? registration.catalog.getLevel(id, version) : undefined;
+    const found = localLevel(id) ? registration.catalog.getLevel(id, version) : undefined;
     if (!found) throw new HttpFault(404, 'NOT_FOUND');
     return found;
   }
 
   const routes: Route[] = [];
-  const route = (method: Route['method'], path: string, handler: Handler) => {
+  const route = (method: Route['method'], path: string, handler: Handler, limits: { bodyBytes: number } = { bodyBytes: PLATFORM_DEFAULTS.jsonBodyBytes }) => {
     const names: string[] = [];
     const pattern = new RegExp(`^${path.replace(/:([a-zA-Z]+)/g, (_, name: string) => { names.push(name); return '([^/]+)'; })}$`);
-    routes.push({ method, pattern, names, handler });
+    routes.push({ method, pattern, names, handler, bodyBytes: limits.bodyBytes });
   };
+  // 第五关的会话。调度器只在内存里，页面刷新后由前端把存档送回来恢复。
+  const sessionService = createSessionService({
+    host, vault, registration, principal: session.id, level, noSecret, now,
+    canvasActive: () => !!canvasNow?.active(), closed: () => closed,
+    ...(options.sessions?.timing ? { timing: options.sessions.timing } : {}),
+    ...(options.sessions?.submissionService ? { submissionService: options.sessions.submissionService } : {}),
+  });
   route('GET', '/health', () => ({ status: 'ok', productVersion: VERSIONS.product, protocolVersion }));
   route('POST', '/sessions', call => { parse(CreateSessionRequestSchema, call.body); return describeSession(); });
   route('GET', '/session', () => describeSession());
@@ -192,6 +208,8 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
   route('POST', '/runs', async call => {
     if (!call.body || typeof call.body !== 'object' || Reflect.get(call.body, 'canvasVersion') !== '2.0.0') throw new HttpFault(400, 'VALIDATION_FAILED', [issue('REQUEST_SCHEMA', '网页版只支持画布运行。')]);
     const body = parse(CanvasStartRequestSchema, call.body); noSecret(body);
+    // 第五关有运行在进行时，第 1–4 关不能启动：两边共用同一个模型连接。
+    if (sessionService.active()) throw new SessionFault('SESSION_WORKSPACE_ACTIVE');
     return (await services()).canvas.start(session.id, body);
   });
   const ownRun = async (call: Call) => {
@@ -199,7 +217,12 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
     if (!await value.canvas.has(runId)) throw new HttpFault(404, 'RUN_EXPIRED');
     return { ...value, runId };
   };
-  route('GET', '/runs/:runId', async call => { const { canvas, workspaceId, runId } = await ownRun(call); const value = await canvas.getRun(session.id, workspaceId, runId); return { protocolVersion, ...value, canvas: value }; });
+  route('GET', '/runs/:runId', async call => {
+    // 第五关的运行不进画布存储，从会话服务的运行时里读。
+    const report = sessionService.runs.report(identifier(call, 'runId'));
+    if (report) return { protocolVersion, report };
+    const { canvas, workspaceId, runId } = await ownRun(call); const value = await canvas.getRun(session.id, workspaceId, runId); return { protocolVersion, ...value, canvas: value };
+  });
   route('POST', '/runs/:runId/cancel', async call => {
     const { canvas, workspaceId, runId } = await ownRun(call); parse(CancelRequestSchema, call.body);
     const value = await canvas.cancel(session.id, workspaceId, runId); return { protocolVersion, ...value, canvas: value };
@@ -207,18 +230,34 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
   route('POST', '/runs/:runId/evaluate', async call => { const body = parse(CanvasEvaluateRequestSchema, call.body); noSecret(body); return (await services()).canvas.evaluate(session.id, identifier(call, 'runId'), body); });
   route('GET', '/runs/:runId/evidence', async call => { const { canvas, workspaceId } = await services(); return canvas.evidence(session.id, workspaceId, identifier(call, 'runId')); });
   route('GET', '/content/:contentId', async call => {
-    const { canvas, workspaceId } = await services(), { runId } = parse(z.strictObject({ runId: IdSchema }), query(call));
+    const { runId } = parse(z.strictObject({ runId: IdSchema }), query(call));
+    if (sessionService.runs.report(runId)) {
+      const stored = sessionService.runs.content(runId, identifier(call, 'contentId'));
+      if (!stored) throw new HttpFault(404, 'NOT_FOUND');
+      return { protocolVersion, runId, contentRef: stored.ref, content: stored.value };
+    }
+    const { canvas, workspaceId } = await services();
     if (!await canvas.has(runId)) throw new HttpFault(404, 'RUN_EXPIRED');
     const stored = await canvas.content(session.id, workspaceId, runId, identifier(call, 'contentId'));
     if (!stored) throw new HttpFault(404, 'NOT_FOUND');
     return { protocolVersion, runId, contentRef: stored.ref, content: stored.value };
   });
   route('GET', '/runs/:runId/events', async call => {
-    const { canvas, workspaceId, runId } = await ownRun(call);
     const input = parse(z.strictObject({ afterSeq: z.string().regex(/^\d+$/).optional() }), query(call)), afterSeq = Number(input.afterSeq ?? '0');
     if (!Number.isSafeInteger(afterSeq)) throw new HttpFault(400, 'VALIDATION_FAILED');
+    const sessionRun = identifier(call, 'runId');
+    if (sessionService.runs.report(sessionRun)) return eventStream(async seq => { const observation = sessionService.runs.observe(sessionRun, seq); if (!observation) throw new HttpFault(404, 'RUN_EXPIRED'); return observation; }, afterSeq, call.signal);
+    const { canvas, workspaceId, runId } = await ownRun(call);
     await canvas.getRun(session.id, workspaceId, runId);
     return eventStream(seq => canvas.observe(session.id, workspaceId, runId, seq), afterSeq, call.signal);
+  });
+
+  registerSessionRoutes({
+    route, coordinator: sessionService.coordinator, submissions: sessionService.submissions, principal: session.id, noSecret,
+    compileSession: body => sessionService.compileSession(body),
+    eventResponse: body => new Response(body, { status: 200, headers: headers('text/event-stream; charset=utf-8') }),
+    empty: () => new Response(null, { status: 204, headers: headers('application/json; charset=utf-8') }),
+    closed: () => closed,
   });
 
   const headers = (type: string) => ({ 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Agent-Learning-Service-Instance': instance });
@@ -262,24 +301,27 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
       const path = url.pathname.startsWith(`${API_PREFIX}/`) ? url.pathname.slice(API_PREFIX.length) : null;
       if (closed) throw new HttpFault(500, 'INTERNAL_ERROR');
       if (path === null) throw new HttpFault(404, 'NOT_FOUND');
-      let body: unknown;
-      if (method === 'POST') {
-        const raw = init?.body ?? (request ? await request.text() : '');
-        if (typeof raw !== 'string') throw new HttpFault(400, 'VALIDATION_FAILED');
-        if (utf8ByteLength(raw) > PLATFORM_DEFAULTS.jsonBodyBytes) throw new HttpFault(413, 'VALIDATION_FAILED');
-        try { body = raw === '' ? undefined : JSON.parse(raw); } catch { throw new HttpFault(400, 'VALIDATION_FAILED'); }
-      }
       for (const item of routes) {
         if (item.method !== method) continue;
         const match = item.pattern.exec(path); if (!match) continue;
         let params: Record<string, string>;
         try { params = Object.fromEntries(item.names.map((name, index) => [name, decodeURIComponent(match[index + 1]!)])); } catch { throw new HttpFault(400, 'VALIDATION_FAILED'); }
-        const value = await item.handler({ url, method, params, body, signal: init?.signal ?? request?.signal ?? undefined });
+        let body: unknown;
+        if (method === 'POST') {
+          const raw = init?.body ?? (request ? await request.text() : '');
+          if (typeof raw !== 'string') throw new HttpFault(400, 'VALIDATION_FAILED');
+          // 每个接口有自己的请求体上限：第五关的存档比普通请求大得多。
+          if (utf8ByteLength(raw) > item.bodyBytes) throw new HttpFault(413, 'VALIDATION_FAILED');
+          try { body = raw === '' ? undefined : JSON.parse(raw); } catch { throw new HttpFault(400, 'VALIDATION_FAILED'); }
+        }
+        const value = await item.handler({ url, method, params, body, signal: init?.signal ?? request?.signal ?? undefined, headers: new Headers(init?.headers ?? request?.headers) });
         return value instanceof Response ? value : respond(200, value);
       }
-      // 这个地址属于 /api/v1，但网页版还没有实现（比如第五关的接口）。
+      // 这个地址属于 /api/v1，但网页版还没有实现（比如第 6 关以后的接口）。
       throw new HttpFault(404, 'NOT_FOUND', [issue('LOCAL_ROUTE_MISSING', '网页版还没有提供这个功能。')]);
     } catch (error) {
+      // 第五关的错误有自己的形状，前端按它来给学习者提示。
+      if (error instanceof SessionFault) return respond(error.status, { schemaVersion: '1.0.0', error: { code: error.code, commandId: null, diagnostics: redacted([error.diagnostic]), currentInput: error.currentInput } });
       if (error instanceof CanvasFault) return respond(error.status, { protocolVersion, error: { code: error.code === 'IDEMPOTENCY_CONFLICT' ? 'IDEMPOTENCY_CONFLICT' : error.status === 403 ? 'FORBIDDEN' : error.status >= 500 ? 'INTERNAL_ERROR' : 'VALIDATION_FAILED', diagnostics: redacted(error.diagnostics), requestId: null } });
       const fault = error instanceof HttpFault ? error : new HttpFault(500, 'INTERNAL_ERROR');
       return respond(fault.status, { protocolVersion, error: { code: fault.code, diagnostics: redacted(fault.diagnostics), requestId: null } });
@@ -297,10 +339,11 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
       return { restored: true as const, binding: bind(target, connection, secret) };
     },
     workspaceId: async () => (await services()).workspaceId,
-    active: () => !!canvasNow?.active(),
-    async drain() { if (ready) await (await ready).canvas.drain(); },
+    active: () => !!canvasNow?.active() || sessionService.active(),
+    async drain() { await sessionService.drain(); if (ready) await (await ready).canvas.drain(); },
     async close() {
       if (closed) return; closed = true;
+      sessionService.close();
       const value = await ready?.catch(() => undefined);
       await value?.canvas.close();
       vault.disposeSession(session.id); selections.dispose(session.id); host.evidence.disposeSession(session.id);

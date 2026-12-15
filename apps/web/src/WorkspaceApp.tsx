@@ -13,6 +13,7 @@ import type { ApiClient, CourseManifest, Draft, LevelManifest, MigrationRegistry
 import { SessionWorkspace } from './levels/session/SessionWorkspace';
 import { sessionControllerFor, useSessionState } from './levels/session/lifetime';
 import { sessionBudget, sessionBudgetPolicy } from './levels/session/presentation';
+import { sessionRefreshCopy } from './levels/session/refresh-copy';
 import { HttpSessionApiClient } from './api/session-client';
 import type { SessionController } from './workspace/session-controller';
 import { HttpApiClient, ApiFailure } from './api/client';
@@ -166,7 +167,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
       : <p className="app-notice" role="status">本关的入场教学还没有读完，读完后才能操作本关。<button onClick={tutorial.openIntro}>继续入场教学</button></p>)}
     <TutorialGate compact gate={tutorial} directoryRef={navigationTrigger} {...(bridge ? { bridge } : {})} />
     {(!selected || sessionSelected || expired) && message && <p className="banner" role="status">{message}</p>}
-    {sessionState?.recoveryStage && <p role="status">会话恢复：{{ query: '查询工作区活动权', reconnect: '接回原运行', archive: '核验并恢复已保存档案', settle: '核对运行终态与清理状态' }[sessionState.recoveryStage]}。{sessionState.phase === 'unknown' && '上次恢复未完成，工作区仍保持锁定。'}</p>}
+    {sessionState?.recoveryStage && <p role="status">会话恢复：{sessionRefreshCopy.stages[sessionState.recoveryStage]}。{sessionState.phase === 'unknown' && '上次恢复未完成，工作区仍保持锁定。'}</p>}
     {sessionState?.phase === 'unknown' && <div role="alert"><p>{sessionState.error}</p><button onClick={() => { void sessionController?.recover().catch(() => undefined); }}>重新查询会话状态</button></div>}
     {expired && <button disabled={connecting} onClick={() => { void load(true); }}>建立新会话</button>}
     {!course && !expired && <button disabled={connecting} onClick={() => { void load(); }}>重新连接课程服务</button>}

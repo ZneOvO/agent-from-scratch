@@ -86,4 +86,4 @@
 - `fixtures/canvas.ts` 还被 `apps/web` 的测试和 `scripts/tutorials/recording/server.ts` 使用，不能和历史脚本一起删。
 - 直接调用 `createProductionApplication` 的在跑测试有 4 个：`integration/g01/application.test.ts`、`integration/level04/backend.test.ts`、`integration/level05/production-authentication.test.ts`、`integration/level05/production-ledger-gate.test.ts`。计划 2.1 节把签名、cookie 会话、来源校验列为可以删的防伪机制。
 - `integration/level05/real-ledger.test.ts` 测的是真实验收的费用台账，实施计划第 10 节的建议是直接删。
-- `course.spec.ts` 第 310 行断言页面出现"连接代次 2"，依赖"刷新后接回同一次运行"。这件事在纯网页版里怎么办还没定，见[待决定的事项](../docs/plans/browser-only/open-questions.md)第 2 条。
+- `course.spec.ts` 第 310 行断言页面出现"连接代次 2"，依赖"刷新后接回同一次运行"。这只在桌面版（默认模式）成立。纯网页版已定为"刷新就是结束"（[实施计划](../docs/plans/browser-only/implementation-plan.md) 9.10 节），界面上不再显示连接代次。这套端到端测试还没有改成"静态页面加拦截模型请求"，改的时候这条断言要换成"那次运行显示为中断、排队的任务暂停"。网页版第五关现在由 `apps/web/tests/local-backend-session*.test.ts` 覆盖。
