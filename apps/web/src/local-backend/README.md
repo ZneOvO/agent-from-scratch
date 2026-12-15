@@ -5,7 +5,7 @@
 ## 它做什么
 
 - 页面照常用 `fetch` 请求 `/api/v1/...`。启动时装上的垫片把这些请求交给这里，不出网。
-- 模型请求由页面直接发给模型服务，只能发给验证过的和学习者信任的地址（`endpoint-policy.ts`）。课程网页从站点自带的 `webpage-library/` 读取。除此之外没有别的联网。
+- 模型请求由页面直接发给模型服务，只能发给默认名单里的和学习者信任的地址（`endpoint-policy.ts`）。课程网页从站点自带的 `webpage-library/` 读取。除此之外没有别的联网。
 - 运行记录、成绩和通关记录存在浏览器的 IndexedDB。
 - API key 默认只在页面内存里，刷新就没了。勾选"记住"才存进 IndexedDB，**明文，没有加密**。
 
@@ -25,7 +25,7 @@
 | `session-submissions.ts` | 第五关的交付检查入口 |
 | `session-routes.ts` | 第五关的 30 个接口 |
 | `browser-bridge.ts` | `createBrowserBridge()`：页面桥接（`../workspace/page-bridge.ts`）的实现。记住连接、凭据文件导入导出、关页面前保存 |
-| `endpoint-policy.ts` | 页面允许连哪些模型服务：启动时加一条 CSP，默认只有本站和验证过的服务；学习者信任的地址记在 `localStorage` |
+| `endpoint-policy.ts` | 页面允许连哪些模型服务：启动时加一条 CSP，默认是本站、验证过的和常用的服务；学习者信任的地址记在 `localStorage` |
 
 ## 接口
 
@@ -68,7 +68,7 @@
 
 ## 允许连哪些地址
 
-- `main.tsx` 一启动就调用 `applyConnectPolicy()`，往页面里加一条 `connect-src`：本站、验证过的模型服务（`packages/integrations/src/model-presets.ts` 的 `VERIFIED_MODEL_ORIGINS`）、学习者信任的地址。演示里只有本站。
+- `main.tsx` 一启动就调用 `applyConnectPolicy()`，往页面里加一条 `connect-src`：本站、默认名单（`packages/integrations/src/model-presets.ts` 的 `DEFAULT_MODEL_ORIGINS`）、学习者信任的地址。演示里只有本站。
 - 别的内容（脚本、样式、图片、录像只能来自本站）写在构建时的 CSP 里，见根目录 `vite.config.ts`。开发服务器没有那一条，因为热更新要插内联脚本。
 - 学习者填了名单以外的地址：设置照常保存，连接面板问"要信任这个服务地址吗？"，点"信任这个地址并重新加载"才生效。CSP 加上以后不能放宽，所以必须重新加载页面；没有勾"记住连接"的 key 要重新填。
 - 没有信任就点运行：请求发出之前报 `ENDPOINT_NOT_ALLOWED`，提示去点"信任这个地址并重新加载"。

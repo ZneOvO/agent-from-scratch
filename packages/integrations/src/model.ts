@@ -20,10 +20,12 @@ function nonThinkingParameters(binding: ModelBinding): { thinking: { type: 'disa
   if (url.origin === 'https://api.commandcode.ai' && ['/provider/v1', '/provider/v1/', '/provider/v1/chat/completions'].includes(url.pathname) && !url.search && !url.hash && binding.model === 'deepseek/deepseek-v4.1-flash') return { reasoning_effort: 'off' };
   return undefined;
 }
+/** 这两家的接口文档要求用 max_completion_tokens：OpenAI 的推理模型不收 max_tokens，小米 MiMo 的文档里没有 max_tokens。 */
+const COMPLETION_TOKENS_ORIGINS: readonly string[] = ['https://api.openai.com', 'https://api.xiaomimimo.com'];
 /** Pure body construction shared by the adapter and credential-free capacity measurements. */
 export function serializeChatRequestBody(binding: ModelBinding, request: ModelRequest): string {
   return JSON.stringify({ model: binding.model, messages: toWireMessages(request.messages),
-    stream: true, stream_options: { include_usage: true }, max_tokens: request.maxOutputTokens,
+    stream: true, stream_options: { include_usage: true }, [COMPLETION_TOKENS_ORIGINS.includes(new URL(binding.endpoint).origin) ? 'max_completion_tokens' : 'max_tokens']: request.maxOutputTokens,
     ...(request.tools.length ? { tools: request.tools } : {}),
     ...(request.requiredCapabilities.includes('jsonOutput') ? { response_format: { type: 'json_object' } } : {}),
     ...(binding.options.temperature === undefined ? {} : { temperature: binding.options.temperature }),
@@ -43,9 +45,10 @@ export function describeChatBinding(binding: ModelBinding): BindingDescription {
 }
 
 const count = z.number().int().nonnegative();
+// 有的兼容服务在后续分片里把 role 写成空字符串或 null（阶跃星辰、阿里云百炼），把 tool_calls 写成 null。都当作没有写。
 const ChunkSchema = z.object({
-  choices: z.array(z.object({ index: count, delta: z.object({ role: z.literal('assistant').optional(), content: z.string().nullable().optional(),
-    tool_calls: z.array(z.object({ index: count, id: z.string().optional(), type: z.literal('function').optional(), function: z.object({ name: z.string().optional(), arguments: z.string().optional() }).optional() })).optional() }), finish_reason: z.string().nullable().optional() })),
+  choices: z.array(z.object({ index: count, delta: z.object({ role: z.enum(['assistant', '']).nullable().optional(), content: z.string().nullable().optional(),
+    tool_calls: z.array(z.object({ index: count, id: z.string().optional(), type: z.literal('function').optional(), function: z.object({ name: z.string().optional(), arguments: z.string().optional() }).optional() })).nullable().optional() }), finish_reason: z.string().nullable().optional() })),
   usage: z.object({ prompt_tokens: count.nullable().optional(), completion_tokens: count.nullable().optional(), total_tokens: count.nullable().optional() }).nullable().optional()
 });
 

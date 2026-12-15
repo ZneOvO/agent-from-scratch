@@ -95,6 +95,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
   }
   const names = state.preference.savedConnectionId ? props.consumers?.(state.preference.savedConnectionId) ?? registry.consumers(state.preference.savedConnectionId) : [];
   const blockedEndpoint = demo?.active || endpointAllowed(state.connection.endpoint) ? null : endpointOrigin(state.connection.endpoint);
+  const firstLevelsOnly = !demo?.active && !blockedEndpoint && !VERIFIED_MODEL_ORIGINS.includes(endpointOrigin(state.connection.endpoint) ?? '');
   const phase = working || state.busy ? '处理中' : state.phase === 'failed' ? '没连上' : state.ready ? '已连接' : '未连接';
   return <section className="component-connection" aria-label="模型连接" data-binding-id={controller.bindingId}>
     <div className="connection-title"><h3>模型连接</h3><span className="connection-phase" data-phase={phase}>{phase}</span></div>
@@ -109,11 +110,12 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       <div className="connection-actions connection-wide"><span>保存不花钱，运行时才调用模型。</span><button className="detail-primary" data-action="save-component-connection" onClick={() => void save()}>保存并连接</button></div>
     </fieldset>
     <p className="connection-message" role="status">{message || state.message}</p>
+    {firstLevelsOnly && <p className="connection-message">这个服务目前只能用在第一、二关。第三关起要调用工具，只有 DeepSeek 和 Command Code 的指定模型可以。</p>}
     {blockedEndpoint && <section className="connection-endpoint" aria-label="信任服务地址">
       <h4>要信任这个服务地址吗？</h4>
       <p><code>{blockedEndpoint}</code></p>
-      <p>你的 API key 会发到这个地址。为了不让 key 发到别处，页面默认只连验证过的模型服务（DeepSeek、Command Code）。请先核对地址没有填错，是你信得过的服务。点下面的按钮后，页面会重新加载{state.remembered ? '' : '；没有勾“记住连接”的 key 要重新填一次'}。</p>
-      <p>自己填的服务不一定能用：它要允许网页直接调用，而且目前只能用在第一、二关。第三关起要调用工具，只有上面两家的指定模型可以。</p>
+      <p>你的 API key 会发到这个地址。为了不让 key 发到别处，页面默认只连名单里的常用模型服务，这个地址不在里面。请先核对地址没有填错，是你信得过的服务。点下面的按钮后，页面会重新加载{state.remembered ? '' : '；没有勾“记住连接”的 key 要重新填一次'}。</p>
+      <p>自己填的服务不一定能用：它要允许网页直接调用，而且目前只能用在第一、二关。第三关起要调用工具，只有 DeepSeek 和 Command Code 的指定模型可以。</p>
       <button disabled={busy} onClick={() => { if (approveEndpoint(blockedEndpoint)) (props.reload ?? (() => location.reload()))(); else setMessage('没有记下来：浏览器不让这个页面保存数据。'); }}>信任这个地址并重新加载</button>
     </section>}
     {state.errorCode === 'PERSISTENCE_FAILED' && state.ready && <button disabled={busy} onClick={() => void retryRemember()}>重试记住连接</button>}

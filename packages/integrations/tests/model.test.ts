@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ModelResponseSchema, NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
 import { binding, FAKE_SECRET, harness, modelRequest, sse, textChunk, vendorChunk, wire } from './fixtures';
-import { READ_WEBPAGE_DECLARATION } from '../src';
+import { describeChatBinding, READ_WEBPAGE_DECLARATION, serializeChatRequestBody } from '../src';
+import { COMMON_MODEL_SERVICES, DEFAULT_MODEL_ORIGINS } from '../src/model-presets';
 
 describe('Chat Completions adapter', () => {
   it('streams UTF-8 split across bytes, sends exactly once with disabled thinking and returns usage', async () => {
@@ -32,6 +33,23 @@ describe('Chat Completions adapter', () => {
     expect(h.model.describeBinding(legacy)).toMatchObject({ capabilities: { toolCalls: 'known', jsonOutput: 'known' }, diagnostics: [] });
     await h.model.callModel(legacy, modelRequest, h.context);
     expect(JSON.parse(h.dispatch.mock.calls[0]![0].body!)).toMatchObject({ model: 'deepseek-v4-flash', thinking: { type: 'disabled' } });
+    h.vault.disposeSession('session-1');
+  });
+
+  it('common services are plain https addresses that can run text-only requests', () => {
+    expect(new Set(DEFAULT_MODEL_ORIGINS).size).toBe(DEFAULT_MODEL_ORIGINS.length);
+    for (const { name, endpoint } of COMMON_MODEL_SERVICES) expect(describeChatBinding({ ...binding, endpoint, model: 'custom', options: {} }), name).toMatchObject({ capabilities: { streaming: 'known', toolCalls: 'unknown' }, diagnostics: [] });
+  });
+
+  it.each([['https://api.openai.com/v1', 'max_completion_tokens', 'max_tokens'], ['https://api.xiaomimimo.com/v1', 'max_completion_tokens', 'max_tokens'], ['https://api.moonshot.cn/v1', 'max_tokens', 'max_completion_tokens']])('%s gets the output limit as %s', (endpoint, sent, absent) => {
+    const body = JSON.parse(serializeChatRequestBody({ ...binding, endpoint, model: 'custom', options: {} }, modelRequest));
+    expect(body[sent]).toBe(512); expect(body).not.toHaveProperty(absent);
+  });
+
+  it('accepts an empty or null role and null tool calls in later chunks', async () => {
+    const chunk = (delta: object, finish_reason: string | null) => ({ choices: [{ index: 0, delta, finish_reason }] });
+    const h = harness(() => wire(sse(chunk({ role: 'assistant', content: '你' }, ''), chunk({ role: '', content: '好' }, ''), chunk({ role: null, content: '！', tool_calls: null }, null), chunk({ role: '', content: '' }, 'stop'), '[DONE]')));
+    expect(await h.model.callModel(binding, modelRequest, h.context)).toMatchObject({ message: { content: '你好！' }, completion: 'complete', finishReason: 'stop' });
     h.vault.disposeSession('session-1');
   });
 
