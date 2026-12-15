@@ -90,7 +90,7 @@ corepack pnpm check
 corepack pnpm test:e2e
 ```
 
-**基线（2026-12-15，Windows 11）**：全部通过，没有失败，没有跳过。单元测试 118 个文件、1023 个用例；端到端 12 条。细节见 [tests/README.md](tests/README.md)。
+**基线（2026-12-15，Windows 11）**：全部通过，没有失败，没有跳过。单元测试 118 个文件、1026 个用例；端到端 13 条。细节见 [tests/README.md](tests/README.md)。
 
 ## 目录
 

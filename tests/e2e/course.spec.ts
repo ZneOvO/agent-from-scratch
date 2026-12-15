@@ -60,6 +60,17 @@ test('第 1–4 关依次解锁，第五关接过第四关的方案', async ({ p
   await expect(page.getByRole('region', { name: '第五关工作区' })).toBeVisible();
 });
 
+test('在“模型服务”里选一家常用服务：地址自动填好，不用信任就能连', async ({ page, context, model }) => {
+  await context.route('https://api.moonshot.cn/**', route => model.handle(route));
+  await openCourse(page); await buildFirstLevel(page); await openModelConnection(page); await button(page, '新连接').click();
+  await page.getByLabel('模型服务', { exact: true }).selectOption({ label: 'Kimi' });
+  await expect(page.getByLabel('服务地址', { exact: true })).toHaveValue('https://api.moonshot.cn/v1');
+  await page.getByLabel('模型名称', { exact: true }).fill('e2e-kimi-model'); await fillConnection(page);
+  await expect(page.getByRole('region', { name: '信任服务地址' })).toHaveCount(0); await closeModelConnection(page);
+  await runAndEvaluate(page);
+  expect(model.requests.map(item => [item.url, item.model])).toEqual([['https://api.moonshot.cn/v1/chat/completions', 'e2e-kimi-model']]);
+});
+
 test('自己填的服务地址：没有信任之前连不上，信任并重新加载以后才能连', async ({ page, context, model, blocked }) => {
   const outside: string[] = []; blocked.push('https://models.example', 'https://other.example');
   await context.route('https://models.example/**', route => { outside.push(route.request().url()); return model.handle(route); });

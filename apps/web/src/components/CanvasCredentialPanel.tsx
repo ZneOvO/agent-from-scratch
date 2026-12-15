@@ -4,7 +4,8 @@ import { ConnectionSelectionSchema } from '../credentials/connection-metadata';
 import type { ConnectionSelection } from '../credentials/connection-metadata';
 import { HelpTip } from '../ui/HelpTip';
 import { useDemo } from '../demo/entry';
-import { VERIFIED_MODEL_ORIGINS } from '../../../../packages/integrations/src/model-presets';
+import type { SavedConnection } from '../workspace/page-bridge';
+import { COMMON_MODEL_SERVICES, VERIFIED_MODEL_ORIGINS, VERIFIED_MODEL_SERVICES } from '../../../../packages/integrations/src/model-presets';
 import { approveEndpoint, approvedEndpoints, endpointAllowed, endpointOrigin, withdrawEndpoint } from '../local-backend/endpoint-policy';
 
 export type ConnectionCommitReceipt = { ok: true; controller: CanvasConnectionController; isCurrent(): boolean } | { ok: false; message: string };
@@ -18,6 +19,19 @@ export interface CanvasCredentialPanelProps {
   onHelpApiKey?(): void;
   /** 信任新地址以后重新加载页面。只给测试换掉。 */
   reload?(): void;
+}
+const services = [...VERIFIED_MODEL_SERVICES, ...COMMON_MODEL_SERVICES], CUSTOM_SERVICE = 'custom';
+/** 按来源认，不比较路径：同一家的地址写法不止一种，例如 DeepSeek 后面加不加 /v1 都行。 */
+const serviceAt = (endpoint: string) => { const origin = endpointOrigin(endpoint); return origin === null ? undefined : services.find(service => endpointOrigin(service.endpoint) === origin); };
+/** 选一个模型服务：地址自动填好，型号有默认的就填上。“思考模式”只对验证过的服务预设为关闭。 */
+function chooseService(fields: SavedConnection, provider: string): SavedConnection {
+  const service = services.find(item => item.provider === provider), { thinking: _previous, ...options } = fields.options;
+  return { ...fields, provider: service?.provider ?? CUSTOM_SERVICE, endpoint: service?.endpoint ?? '', model: service?.model ?? '', options: service && VERIFIED_MODEL_SERVICES.includes(service) ? { ...options, thinking: 'disabled' } : options };
+}
+/** 手改地址时名字跟着变，免得 Kimi 的地址还叫 deepseek。学习者以前自己起的名字不动。 */
+function changeEndpoint(fields: SavedConnection, endpoint: string): SavedConnection {
+  const provider = serviceAt(endpoint)?.provider ?? (services.some(item => item.provider === fields.provider) ? CUSTOM_SERVICE : fields.provider);
+  return { ...fields, provider, endpoint };
 }
 /** All mutation entry points are local to the inspected instance. Keys never enter a draft. */
 export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
@@ -50,6 +64,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
     try {
       let selected = intent === 'unbind' ? state.connection : intent === 'import' ? pending?.connection : mode === 'saved' ? saved.find(item => item.id === savedId) : fields;
       if (!selected) { finish('请选一个已保存的连接，或者填写新连接。'); return; }
+      if (mode === 'new' && intent === 'save' && !selected.model.trim()) { finish('没有保存：还没有填模型名称。照这家服务的 API 文档填。'); return; }
       // “思考模式”默认是关闭，这个参数只在验证过的服务上核实过。换成自己的服务时不带它，不然运行会被拒绝。
       if (intent === 'save' && mode === 'new' && !VERIFIED_MODEL_ORIGINS.includes(endpointOrigin(selected.endpoint) ?? '') && selected.options.thinking === 'disabled') { const { thinking: _default, ...options } = selected.options; selected = { ...selected, options }; }
       const validation = ConnectionSelectionSchema.safeParse({ connection: selected, preference: { savedConnectionId: intent === 'unbind' ? state.preference.savedConnectionId : intent === 'import' ? null : mode === 'saved' ? savedId || null : sameConnection(fields, state.connection) ? state.preference.savedConnectionId : null, autoRestore: intent === 'unbind' || intent === 'import' ? false : mode === 'saved' ? true : remember } });
@@ -95,16 +110,19 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
   }
   const names = state.preference.savedConnectionId ? props.consumers?.(state.preference.savedConnectionId) ?? registry.consumers(state.preference.savedConnectionId) : [];
   const blockedEndpoint = demo?.active || endpointAllowed(state.connection.endpoint) ? null : endpointOrigin(state.connection.endpoint);
-  const firstLevelsOnly = !demo?.active && !blockedEndpoint && !VERIFIED_MODEL_ORIGINS.includes(endpointOrigin(state.connection.endpoint) ?? '');
+  const shownOrigin = endpointOrigin(fields.endpoint), firstLevelsOnly = !demo?.active && !blockedEndpoint && shownOrigin !== null && !VERIFIED_MODEL_ORIGINS.includes(shownOrigin);
   const phase = working || state.busy ? '处理中' : state.phase === 'failed' ? '没连上' : state.ready ? '已连接' : '未连接';
   return <section className="component-connection" aria-label="模型连接" data-binding-id={controller.bindingId}>
     <div className="connection-title"><h3>模型连接</h3><span className="connection-phase" data-phase={phase}>{phase}</span></div>
     <fieldset disabled={busy} className="connection-fields">
       <div className="connection-modes"><button aria-pressed={mode === 'saved'} onClick={() => { setMode('saved'); setSecret(''); }}>已保存连接</button><button aria-pressed={mode === 'new'} onClick={() => { setMode('new'); setSecret(''); }}>新连接</button></div>
       {mode === 'saved' && <label className="connection-wide">选择已保存连接<select aria-label="选择已保存连接" value={savedId} onChange={event => { const item = saved.find(item => item.id === event.target.value); setSavedId(event.target.value); if (item) setFields(item); setRemember(true); setSecret(''); }}><option value="">请选择保存项</option>{saved.map(item => <option key={item.id} value={item.id}>{item.id} · {item.provider} · {item.model}</option>)}</select></label>}
-      <label>模型服务<input aria-label="模型服务" readOnly={mode === 'saved'} value={fields.provider} onChange={event => setFields({ ...fields, provider: event.target.value })} list="component-model-providers" /></label>
-      <label><span>模型名称<HelpTip topic="modelName" /></span><input aria-label="模型名称" readOnly={mode === 'saved'} value={fields.model} onChange={event => setFields({ ...fields, model: event.target.value })} /></label>
-      <label className="connection-wide"><span>服务地址<HelpTip topic="endpoint" /></span><input aria-label="服务地址" readOnly={mode === 'saved'} value={fields.endpoint} onChange={event => setFields({ ...fields, endpoint: event.target.value })} /></label>
+      <label>模型服务{mode === 'saved' ? <input aria-label="模型服务" readOnly value={fields.provider} /> : <select aria-label="模型服务" value={serviceAt(fields.endpoint)?.provider ?? CUSTOM_SERVICE} onChange={event => { setFields(chooseService(fields, event.target.value)); setSecret(''); }}>
+        <optgroup label="五关都能用">{VERIFIED_MODEL_SERVICES.map(service => <option key={service.provider} value={service.provider}>{service.name}</option>)}</optgroup>
+        <optgroup label="只能用在第一、二关">{COMMON_MODEL_SERVICES.map(service => <option key={service.provider} value={service.provider}>{service.name}</option>)}<option value={CUSTOM_SERVICE}>其他（自己填地址）</option></optgroup>
+      </select>}</label>
+      <label><span>模型名称<HelpTip topic="modelName" /></span><input aria-label="模型名称" readOnly={mode === 'saved'} value={fields.model} placeholder="照这家的 API 文档填" onChange={event => setFields({ ...fields, model: event.target.value })} /></label>
+      <label className="connection-wide"><span>服务地址<HelpTip topic="endpoint" /></span><input aria-label="服务地址" readOnly={mode === 'saved'} value={fields.endpoint} placeholder="https://" onChange={event => setFields(changeEndpoint(fields, event.target.value))} /></label>
       {mode === 'new' && <label className="connection-wide"><span>API key<HelpTip topic="apiKey" />{props.onHelpApiKey && <button type="button" className="connection-help-link" onClick={event => { event.preventDefault(); props.onHelpApiKey?.(); }}>还没有 API key？</button>}{demo && !demo.active && <a className="connection-help-link" href={demo.enter()}>没有 API key？先看演示</a>}</span><input aria-label="API key" type="password" autoComplete="off" value={secret} onChange={event => setSecret(event.target.value)} placeholder={state.ready ? '已连接；要换 key，就在这里填新的' : '粘贴你的 API key'} /></label>}
       <label className="connection-check connection-wide"><input type="checkbox" checked={remember} disabled={!controller.bridge || mode === 'saved'} onChange={event => setRemember(event.target.checked)} />记住连接<HelpTip topic="remember" /></label>
       <div className="connection-actions connection-wide"><span>保存不花钱，运行时才调用模型。</span><button className="detail-primary" data-action="save-component-connection" onClick={() => void save()}>保存并连接</button></div>

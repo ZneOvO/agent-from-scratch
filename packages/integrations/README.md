@@ -37,7 +37,7 @@
 | `src/real-host.ts` | "正式来源"登记处：`registerRealHost`、`verifyRealSessionSources`、`trackIntegrationSessionSources`。只有 `src/index.ts` 可以导入它，边界检查会拦 |
 | `src/host.ts` | `createHost(origin, credentials, transport, webpages)`：把模型适配器、网页适配器和证据仓库装到一起。`transport` 发模型请求，`webpages` 决定网页正文从哪来 |
 | `src/model.ts` | Chat Completions 适配器：请求体、SSE 解析、能力说明 |
-| `src/model-presets.ts` | `DEEPSEEK_SAMPLE`；`VERIFIED_MODEL_ORIGINS`：验证过的模型服务的来源；`COMMON_MODEL_SERVICES`：常用服务的名称和地址；`DEFAULT_MODEL_ORIGINS`：两者合起来，页面默认只允许连它们。前端直接导入 |
+| `src/model-presets.ts` | `DEEPSEEK_SAMPLE`；`VERIFIED_MODEL_SERVICES`：验证过的模型服务；`COMMON_MODEL_SERVICES`：常用的模型服务。连接面板的“模型服务”下拉框按这两份列出。`DEFAULT_MODEL_ORIGINS`：两者合起来的来源，页面默认只允许连它们。前端直接导入 |
 | `src/replay.ts` | 演示用的回放宿主，来源为 `test`，模型请求不出网。没有从包的入口导出，只有 `apps/web/src/demo/` 直接导入 |
 | `src/transport.ts` | 传输层的公共部分：`PublicRequest`、`PublicResponse`、`PublicTransport`、地址检查 `normalizePublicUrl`、`header`、`readBytes`、`decodeUtf8` |
 | `src/fetch-transport.ts` | `createFetchTransport(fetchImpl?, allowed?)`：用 fetch 发请求的传输层 |
@@ -165,6 +165,6 @@
 ## 以后要知道的
 
 - 支持工具调用的只有 `src/model.ts` 里列出的"地址 + 型号"组合。其他服务只能做纯文本调用：请求一旦带工具，发出前就报 `MODEL_CAPABILITY_UNKNOWN`，也就是第三关起用不了。
-- 新增一个验证过的服务，要同时改 `src/model.ts`（参数和能力）和 `src/model-presets.ts` 的 `VERIFIED_MODEL_ORIGINS`。
+- 新增一个验证过的服务，要同时改 `src/model.ts`（参数和能力）和 `src/model-presets.ts` 的 `VERIFIED_MODEL_SERVICES`。
 - 新增一个常用服务，改 `COMMON_MODEL_SERVICES` 和上面的名单。加之前要查的三件事写在代码注释里。服务商随时可能改跨域设置。
 - 回放适配器按请求内容找回复，不是按第几次调用，做法见[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.11 节。
