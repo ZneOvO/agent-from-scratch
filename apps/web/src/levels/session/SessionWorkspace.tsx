@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import { Icon } from '../../ui/Icon';
 import { BarPortal } from '../../ui/BarPortal';
 import { SESSION_CONTROL_BOUNDS, sessionControlLimits, sessionPolicyForLimits, SessionConfigurationSnapshotSchema, RunEventSchema, SolutionSpecSchema } from '@agent-learning/contracts';
-import type { CompileResult, Draft, LevelManifest, SessionArchive, SessionSubmissionResponse } from '@agent-learning/contracts';
+import type { CompileResult, Draft, LevelManifest, SessionSubmissionResponse } from '@agent-learning/contracts';
 import { evidenceConfiguration, renderCode } from '../../../../../packages/authoring/src';
 import { RunObserver } from '../../workspace/observer';
 import type { ObservationView } from '../../workspace/observer';
@@ -20,7 +20,8 @@ import { useShowDevInfo } from '../../ui/dev-info';
 import { HelpTip } from '../../ui/HelpTip';
 import type { SessionRound } from '../../../../../packages/levels/src';
 import type { WorkspaceServices } from '../../WorkspaceApp';
-import type { SessionController, StartConfiguration } from '../../workspace/session-controller';
+import type { SessionControl } from '../../local-backend/session-control';
+import type { StartConfiguration } from '../../workspace/session-db';
 import { sessionFeedback } from '../../api/session-feedback';
 import type { SessionFeedback } from '../../api/session-feedback';
 import { SessionInputLedger } from './SessionInputLedger';
@@ -49,7 +50,7 @@ export interface SessionWorkspaceProps {
   barSlot?: HTMLElement | null;
   /** The teaching menu, placed at the end of the bar. */
   tutorialEntry?: ReactNode;
-  services: WorkspaceServices; level: LevelManifest; initialDraft: Draft; controller: SessionController;
+  services: WorkspaceServices; level: LevelManifest; initialDraft: Draft; controller: SessionControl;
   preflight(draft: Draft, bindingRefs?: StartConfiguration['bindingRefs']): Promise<SessionPreflight>;
   onCompletion(): void; onNavigation(): void;
 }
@@ -57,7 +58,7 @@ type Topic = 'arithmetic' | 'conditionals';
 type InputKind = 'initial' | 'supplement' | 'followUp';
 const topics: Topic[] = ['arithmetic', 'conditionals'];
 const topicTitle = (topic: Topic) => TOPIC_TITLE[topic];
-const phaseTitle = { idle: '空闲', starting: '正在启动', running: '正在运行', stopping: '正在停止，等当前这次调用结束', confirming: '正在保存结果', reconnecting: sessionRefreshCopy.reconnecting, saveFailed: '结果没保存，已暂停', paused: '空闲，结果都已保存', unknown: sessionRefreshCopy.unknown };
+const phaseTitle = { idle: '空闲', starting: '正在启动', running: '正在运行', stopping: '正在停止，等当前这次调用结束', confirming: '正在保存结果', loading: sessionRefreshCopy.loading, saveFailed: '结果没保存，已暂停', paused: '空闲，结果都已保存', unknown: sessionRefreshCopy.unknown };
 const roleName: Record<string, string> = { system: '系统提示', user: '用户', assistant: '模型', tool: '工具结果' };
 const reportStatus: Record<string, string> = { passed: '通过', not_passed: '没通过', failed: '没通过', incomplete: '作品不全' };
 /** The url a read_webpage request asks for, or the raw arguments when they are not JSON. */
@@ -90,7 +91,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const [hint, setHint] = useState(0), [location, setLocation] = useState<SessionEditorLocation>();
   const [configuration, setConfiguration] = useState<StartConfiguration | null>(null), [checked, setChecked] = useState<CompileResult>();
   const [actionFeedback, setActionFeedback] = useState<SessionFeedback | null>(null);
-  const [archives, setArchives] = useState<SessionArchive[]>([]), [previewInput, setPreviewInput] = useState<string>();
+  const [previewInput, setPreviewInput] = useState<string>();
   const [dialog, setDialog] = useState<'create' | 'rename' | 'delete' | 'continue' | 'deliver' | null>(null), [name, setName] = useState(''), [topic, setTopic] = useState<Topic>('arithmetic');
   const [template, setTemplate] = useState<{ sessionId: string; round: SessionRound; kind: InputKind; value: string }>();
   const [texts, setTexts] = useState<Record<string, Partial<Record<InputKind, string>>>>({});
@@ -100,7 +101,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const [submission, setSubmission] = useState<SessionSubmissionResponse>(), [choices, setChoices] = useState<Record<string, string>>({});
   const [, credentialVersion] = useState(0);
   const round = sessionRound(draft), budget = sessionBudget(draft), locked = !state.canEdit || saving || tutorialBlocked;
-  const selected = state.archive, selectedId = state.selectedSession ?? '', selectedTopic = selected?.session.topic ?? 'arithmetic';
+  const archives = state.archives, selected = state.archive, selectedId = state.selectedSession ?? '', selectedTopic = selected?.session.topic ?? 'arithmetic';
   const run = state.run, activeHere = state.activeSession === selectedId && !!run && ['starting', 'running'].includes(run.status);
   const registry = useMemo(() => createCapabilityRegistry(), []), definitions = useMemo(() => registry.listDefinitions(), [registry]);
   const expandComposite = useCallback((node: import('@agent-learning/contracts').NodeSpec) => { const expand = registry.getRegistration(node.kind, node.version)?.expand; if (!expand) throw new Error('该节点不是可展开组件。'); return expand(node.config); }, [registry]);
@@ -197,19 +198,6 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     void observer.watch(id, props.level.id, 3); return () => observer.detach();
   }, [run?.connection.runId, observationRevision]);
   useEffect(() => services.credentials.subscribe(() => credentialVersion(n => n + 1)), [services]);
-  const sessionIds = state.sessions.map(session => session.agentSessionId).join('|');
-  useEffect(() => {
-    // The controller already read and verified this selected archive. Reuse it;
-    // rereading every session on every heartbeat queues readonly IDB transactions
-    // in front of the very consumption/save transactions the UI is waiting for.
-    if (state.archive) setArchives(previous => [...previous.filter(item => item.session.agentSessionId !== state.archive!.session.agentSessionId), state.archive!]);
-  }, [state.archive]);
-  useEffect(() => {
-    if (!state.canDeliver) return;
-    let cancelled = false;
-    void Promise.all(state.sessions.map(session => controller.store.read(state.workspaceId, session.agentSessionId))).then(next => { if (!cancelled) setArchives(next); }).catch(error);
-    return () => { cancelled = true; };
-  }, [sessionIds, state.canDeliver, tab === 'delivery']);
   useEffect(() => {
     const before = (event: BeforeUnloadEvent) => { if (controller.getSnapshot().hasUnsavedResults || saving) event.preventDefault(); };
     window.addEventListener('beforeunload', before);
@@ -217,12 +205,12 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   }, [controller, saving]);
   useEffect(() => {
     const pending = preset.current;
-    if (!pending || pending.submitted || pending.checking || !run || run.connection.agentSessionId !== pending.sessionId) return;
+    // 正在启动时还没有真正的运行编号，等启动好再说。
+    if (!pending || pending.submitted || pending.checking || !run || run.status === 'starting' || run.connection.agentSessionId !== pending.sessionId) return;
     if (pending.runId && pending.runId !== run.connection.runId) return;
     pending.runId = run.connection.runId; pending.checking = true;
     action(async () => { try {
-      const archive = await controller.store.read(state.workspaceId, pending.sessionId);
-      const dispatched = archive.inputs.some(input => input.consumedByRunId === run.connection.runId && input.effectiveCallId !== null);
+      const dispatched = controller.getSnapshot().archives.find(item => item.session.agentSessionId === pending.sessionId)?.inputs.some(input => input.consumedByRunId === run.connection.runId && input.effectiveCallId !== null);
       if (!dispatched || pending.submitted) return;
       if (!['starting', 'running'].includes(controller.getSnapshot().run?.status ?? '')) { pending.submitted = true; setMessage('自动发送没成功：这次运行已经结束了。文字还留在输入框里。'); return; }
       pending.submitted = true;
@@ -248,13 +236,13 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     const config = await check();
     assertTutorialReady();
     let input = inputId;
-    if (!input) { const sent = text('initial'), target = selectedId; const result = await controller.submitFor(target, sent, 'initial'); input = result.input!.inputId; clearAccepted(target, 'initial', sent); }
+    if (!input) { const sent = text('initial'), target = selectedId; input = (await controller.submitFor(target, sent, 'initial')).inputId; clearAccepted(target, 'initial', sent); }
     if (presetEnabled && round >= 4) { const kind = round === 4 ? 'supplement' : 'followUp'; preset.current = { sessionId: selectedId, kind, text: text(kind), submitted: false }; }
     else preset.current = null;
     assertTutorialReady();
-    await controller.continue(config, input, selectedId); setMessage('已开始运行。');
+    await controller.start(config, input, selectedId); setMessage('已开始运行。');
   }
-  async function submit(kind: InputKind) { assertTutorialReady(); const sessionId = selectedId, sent = text(kind); const result = await controller.submitFor(sessionId, sent, kind); if (result.state === 'accepted') clearAccepted(sessionId, kind, sent); }
+  async function submit(kind: InputKind) { assertTutorialReady(); const sessionId = selectedId, sent = text(kind); await controller.submitFor(sessionId, sent, kind); clearAccepted(sessionId, kind, sent); }
   function observed(topic: Topic) {
     return archives.filter(item => item.session.topic === topic).some(archive => {
     if (round === 1) return !!archive && archive.history.groups.length === 0 && archive.inputs.some(input => input.acceptedAt !== null);
@@ -279,7 +267,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     if (!aExercise || !aFinal || !bExercise || !bFinal) throw new Error('请给 A 和 B 都选好练习卷和自测卷。');
     if (aExercise.session.agentSessionId !== aFinal.session.agentSessionId || bExercise.session.agentSessionId !== bFinal.session.agentSessionId) throw new Error('同一个主题的练习卷和自测卷，要来自同一个会话。');
     if ([aExercise, aFinal, bExercise, bFinal].some(value => value.fingerprint !== config.configurationFingerprint)) throw new Error('方案改过了，A 和 B 都要用现在的方案重做第 5 轮。以前的记录会保留。');
-    const result = await controller.prepareDelivery({ configurationFingerprint: config.configurationFingerprint, arithmetic: { agentSessionId: aFinal.session.agentSessionId, exerciseRunId: aExercise.runId, finalRunId: aFinal.runId }, conditionals: { agentSessionId: bFinal.session.agentSessionId, exerciseRunId: bExercise.runId, finalRunId: bFinal.runId } });
+    const result = await controller.deliver({ configurationFingerprint: config.configurationFingerprint, arithmetic: { agentSessionId: aFinal.session.agentSessionId, exerciseRunId: aExercise.runId, finalRunId: aFinal.runId }, conditionals: { agentSessionId: bFinal.session.agentSessionId, exerciseRunId: bExercise.runId, finalRunId: bFinal.runId } });
     setSubmission(result); setDialog(null);
     if (result.evaluationReport?.status === 'completed' && result.evaluationReport.conclusion === 'passed') {
       const saved = await services.store.applyCompletion(result.evaluationReport, props.level.rewards);
@@ -288,7 +276,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   }
   const displayed = submission ?? state.submissions.at(-1);
   const terminalLabel = run && ({ completed: '运行完成，已保存', failed: '运行失败', cancelled: '已停止，保留了部分结果', interrupted: '运行中断了' } as Record<string, string>)[run.status];
-  const statusLabel = state.otherTab ? '另一个标签页正在运行' : state.hasUnsavedResults || ['starting', 'stopping', 'confirming', 'reconnecting', 'saveFailed', 'unknown'].includes(state.phase) ? phaseTitle[state.phase] : terminalLabel ?? phaseTitle[state.phase];
+  const statusLabel = state.otherTab ? '另一个标签页正在运行' : state.hasUnsavedResults || ['loading', 'starting', 'stopping', 'confirming', 'saveFailed', 'unknown'].includes(state.phase) ? phaseTitle[state.phase] : terminalLabel ?? phaseTitle[state.phase];
   const visibleMessage = visibleRunNotice(message, run?.status);
   const taskTopic = ['session-ab', 'session-save-load', 'session-save-load', 'session-supplements', 'session-next-task'][round - 1];
   const copy = ROUND_COPY[round];
@@ -314,7 +302,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       <div className="workbench-stage" title={`第 ${round} / 5 轮 · ${copy.title}`}><span className="workbench-stage-bars" aria-hidden="true">{[1, 2, 3, 4, 5].map(value => <i key={value} data-done={value <= round} />)}</span><small>第 {round} / 5 轮</small></div>
       <p className="session-status" role="status" data-phase={state.phase}><strong>{statusLabel}</strong>{state.activeSession && <span> · 正在运行：{state.sessions.find(session => session.agentSessionId === state.activeSession)?.name ?? '一个会话'}</span>}<span> · {draftSaveFailed ? '方案没保存上' : saving ? '方案保存中' : '方案已保存'}</span>{dev && run && <small> · Run {run.connection.runId}</small>}</p>
       {state.activeSession && <button className="workbench-stop danger" aria-label="停止当前工作区任务" title="停止正在进行的运行" disabled={recovering || state.otherTab} onClick={() => action(() => controller.stop(), true)}><Icon name="stop" size={13} />停止</button>}
-      <button className="icon-button" aria-label={sessionRefreshCopy.button} title={sessionRefreshCopy.buttonTitle} disabled={recovering || state.phase === 'reconnecting'} onClick={recover}><Icon name="refresh" /></button>
+      <button className="icon-button" aria-label={sessionRefreshCopy.button} title={sessionRefreshCopy.buttonTitle} disabled={recovering || state.phase === 'loading'} onClick={recover}><Icon name="refresh" /></button>
       {props.tutorialEntry}
     </div></header></BarPortal>
     {props.sessionId && <SessionConnection services={services} sessionId={props.sessionId} active={props.active !== false} {...(props.bridge ? { bridge: props.bridge } : {})} draft={draft} disabled={locked} activationLocked={!state.canEdit} nodeId={modelNode} onClose={() => setModelNode(null)} maxOutputTokens={sessionControlLimits(budget, sessionBudgetPolicy(draft)).maxOutputTokens} connectionRef={modelConnections} persist={persistConnection} saveMetadata={saveConnectionMetadata} />}

@@ -54,7 +54,7 @@ export function createDemoRuntime(options: DemoOptions): DemoRuntime {
   });
   const canvasStore = new CanvasWorkspaceStore(names.drafts);
   const tutorialStore = new TutorialProgressStore(new IndexedDBTutorialBackend(names.tutorials));
-  const services: WorkspaceServices = { ...createBrowserWorkspace({ databaseName: names.workspace }), bridge: installed.bridge, canvasStore, tutorialStore, demo: demoEntry(true, options.path) };
+  const services: WorkspaceServices = { ...createBrowserWorkspace({ databaseName: names.workspace }), bridge: installed.bridge, sessions: installed.backend.sessions, canvasStore, tutorialStore, demo: demoEntry(true, options.path) };
   holder.current = services;
   return {
     services, installed,

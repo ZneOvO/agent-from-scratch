@@ -12,8 +12,8 @@ import { initializeCourseDraft } from '../src/levels/course';
 import { getLevelTutorial, TutorialProgressStore } from '../src/tutorials';
 import { canvasApi } from '../src/workspace/canvas-api';
 import { getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
-const authority = vi.hoisted(() => ({ state: { phase: 'unknown', canEdit: false, canStart: false, canDeliver: false, recoveryStage: 'query', error: 'controlled test recovery pending' }, recover: vi.fn(async (): Promise<void> => undefined), flush: vi.fn(async () => undefined) }));
-vi.mock('../src/levels/session/lifetime', () => ({ sessionControllerFor: async () => ({ recover: authority.recover, flush: authority.flush, observe() {} }), useSessionState: () => authority.state }));
+const authority = vi.hoisted(() => ({ state: { phase: 'unknown', canEdit: false, canStart: false, canDeliver: false, error: 'controlled test recovery pending' }, recover: vi.fn(async (): Promise<void> => undefined), flush: vi.fn(async () => undefined) }));
+vi.mock('../src/levels/session/lifetime', () => ({ sessionControlFor: async () => ({ recover: authority.recover, flush: authority.flush }), useSessionState: () => authority.state }));
 const closes: (() => Promise<void>)[] = [];
 afterEach(async () => { cleanup(); await Promise.all(closes.splice(0).map(close => close())); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 it('platform initialization never grants editor permissions over controller recovery, cleanup or save barriers', async () => {
@@ -34,7 +34,8 @@ it('platform initialization never grants editor permissions over controller reco
   vi.spyOn(api, 'getLevel').mockImplementation(async (id, version) => ({ protocolVersion: VERSIONS.api, level: getLevel(id, version)! }));
   const services = createBrowserWorkspace({ api, databaseName: crypto.randomUUID() }); closes.push(() => services.store.close());
   let releaseRecovery = () => {}; const recovery = new Promise<void>(resolve => { releaseRecovery = resolve; });
-  authority.recover.mockImplementationOnce(() => recovery);
+  // 会话存档在后台读。页面不等它，但离开页面前要等它读完。
+  authority.flush.mockImplementationOnce(() => recovery.then(() => undefined));
   let writeFails = true; services.tutorialStore = new TutorialProgressStore({read:async()=>undefined,write:async()=>{if(writeFails)throw Error('quota');}});
   // 离开页面前的保存：页面把要写完的事登记给桥接，这里由测试来触发。
   let flush: (() => Promise<void>) | undefined; const departures: Record<string, boolean | undefined> = {};
@@ -71,7 +72,7 @@ it('platform initialization never grants editor permissions over controller reco
     expect(budget.hasAttribute('disabled')).toBe(true);
     expect(screen.getByRole('button', { name: /^LLM Call/ }).hasAttribute('disabled')).toBe(true);
   }
-  authority.state = { ...authority.state, phase: 'paused', canEdit: true, canStart: true, canDeliver: true, recoveryStage: '' };
+  authority.state = { ...authority.state, phase: 'paused', canEdit: true, canStart: true, canDeliver: true };
   await act(async () => ui.rerender(<WorkspaceApp {...props} />));
   expect(budget.hasAttribute('disabled')).toBe(false);
   expect(screen.getByRole('button', { name: /^LLM Call/ }).hasAttribute('disabled')).toBe(false);

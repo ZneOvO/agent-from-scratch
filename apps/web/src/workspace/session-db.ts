@@ -1,9 +1,12 @@
 import type { DBSchema } from 'idb';
-import type { AgentSession, ArchivedEvidenceEnvelope, ConfirmSessionInputRequest, InputConsumption, JsonObject, RunReport, SaveCheckpoint, SessionCommandResult, SessionHistory, SessionInput, SessionRunResponse, SessionSubmissionResponse, StartSessionRunRequest, WorkspaceRunLease } from '@agent-learning/contracts';
+import type { AgentSession, ArchivedEvidenceEnvelope, InputConsumption, JsonObject, RunReport, SaveCheckpoint, SessionBindingRefs, SessionBudgetPolicy, SessionExecutionIdentity, SessionHistory, SessionInput, SessionRunState, SessionSubmissionResponse, SolutionSpec } from '@agent-learning/contracts';
 
 export const SESSION_TABLES = ['workspaceIdentity', 'agentSessions', 'sessionHeads', 'sessionGroups', 'sessionInputs', 'sessionConsumptions', 'sessionEvidence', 'sessionBlobs', 'sessionCheckpoints', 'sessionCommands', 'sessionRuns', 'sessionSubmissions', 'workspaceLeases'] as const;
-export interface LeaseRow { workspaceId: string; fence: number; ownerId: string | null; agentSessionId: string | null; commandId: string | null; lease: WorkspaceRunLease | null; startRequest?: StartSessionRunRequest }
-export interface StoredCommand { commandId: string; workspaceId: string; agentSessionId: string; operation: 'submitInput' | 'editInput' | 'withdrawInput'; request: JsonObject; result: SessionCommandResult | null; originalText: string; confirmation?: ConfirmSessionInputRequest; dispatch?: 'unsent' | 'sent'; removed?: boolean }
+/** 谁占着工作区。ownerId 是那个页面的标识；lease 是正在进行的那次运行。 */
+export interface LeaseRow { workspaceId: string; fence: number; ownerId: string | null; agentSessionId: string | null; commandId: string | null; lease: SessionExecutionIdentity | null }
+/** 启动一次运行时固定下来的东西：方案、模型连接、调用次数，和预检算出来的指纹。 */
+export interface StartConfiguration { levelId: string; levelVersion: string; bindingRefs: SessionBindingRefs; solution: SolutionSpec; maxModelCalls: number; budgetPolicy?: SessionBudgetPolicy | undefined; configurationFingerprint: string }
+export interface StoredRun { runId: string; response: { state: SessionRunState; report: RunReport | null }; request: StartConfiguration | null }
 export interface SessionDB extends DBSchema {
   workspaceIdentity: { key: string; value: { key: string; workspaceId: string } };
   agentSessions: { key: string; value: AgentSession };
@@ -14,8 +17,9 @@ export interface SessionDB extends DBSchema {
   sessionEvidence: { key: string; value: ArchivedEvidenceEnvelope };
   sessionBlobs: { key: string; value: { digest: string; content: unknown } };
   sessionCheckpoints: { key: string; value: { checkpointId: string; checkpoint: SaveCheckpoint; archiveDigest: string } };
-  sessionCommands: { key: string; value: StoredCommand };
-  sessionRuns: { key: string; value: { runId: string; response: SessionRunResponse; request: StartSessionRunRequest | null } };
+  /** 0.5.0 的确认协议用过的表。现在没有代码读写它，留着表是为了不升级学习者的数据库。 */
+  sessionCommands: { key: string; value: JsonObject & { commandId: string } };
+  sessionRuns: { key: string; value: StoredRun };
   sessionSubmissions: { key: string; value: SessionSubmissionResponse };
   workspaceLeases: { key: string; value: LeaseRow };
 }

@@ -61,24 +61,21 @@ it('reselects a real session output after a type error and emits only the legal 
   fireEvent.click(view.getByRole('button', { name: 'compose input history' }));
   expect(onCommand).toHaveBeenCalledTimes(1);
 });
-it('renders supplied activation/checkpoint/consumption/call facts, excludes another run and removes completed activation', () => {
+it('renders supplied activation and call facts, excludes another run and removes completed activation', () => {
   const solution = fixture(), identity = { workspaceId:'ws',agentSessionId:'session',runChainId:'chain',runId:'run',runLeaseFence:1,configurationFingerprint:'a'.repeat(64) };
-  const connection = { ...identity,connectionGeneration:1 };
-  const state: SessionRunState = { connection,lease:{ ...connection,ownerId:'owner',phase:'confirming',expiresAt:'2026-10-02T00:00:00Z' },status:'running',queuePaused:true,consumption:{ ...identity,consumptionId:'consume-1',boundaryId:'boundary-1',inputs:[],savedRevision:0,digest:'b'.repeat(64),persisted:true },checkpoint:{ ...identity,checkpointId:'checkpoint-1',expectedRevision:0,nextRevision:1,consumptions:[],digest:'c'.repeat(64),group:{ ...identity,messageGroupId:'group',callId:'call',kind:'answer',messages:[{ role:'assistant',content:'fixture' }],inputIds:[],sourceCallIds:[],parentGroupIds:[],contentDigest:'d'.repeat(64) } } };
+  const state: SessionRunState = { connection:identity,status:'running',queuePaused:true };
   const event: RunEvent = { schemaVersion:'1.0.0',eventId:'start',runId:'run',seq:1,timestamp:'2026-10-02T00:00:00Z',type:'node.started',nodeId:'saveAnswer',activationId:'activation-1',payload:{ kind:'session.save',regionIterations:{} } };
   const call: CallRecord = { callId:'call-1',runId:'run',agentId:'main',activationId:'activation-1',bindingId:'model',kind:'model',origin:'test',requestedAt:'2026-10-02T00:00:00Z',completedAt:null,requestRef:{ contentId:'content',digest:'digest',mediaType:'application/json',byteLength:12 },resultRef:null,status:'sent',finishReason:null,error:null };
   const events: RunEvent[] = [event,{ ...event,eventId:'foreign-event',runId:'foreign',activationId:'foreign-activation' }];
-  // Run facts (checkpoints, consumption points, call ids) are developer information.
+  // Run facts (activations, call ids) are developer information.
   setShowDevInfo(true);
   const props = { solution,definitions:registry.listDefinitions(),scope:scopeFor(solution,5),round:5 as const,diagnostics:[],onCommand:vi.fn(),active:true };
   const view = render(<SessionKernelEditor {...props} observation={{ runId:'run',events,calls:[call,{ ...call,runId:'foreign',callId:'foreign-call' }],state }} />);
-  expect(view.getByText(/checkpoint-1/)).toBeTruthy();
-  expect(view.getByText(/消费点 boundary-1/)).toBeTruthy();
   expect(view.getByText(/call call-1/)).toBeTruthy();
   expect(view.queryByText(/foreign-call|foreign-activation/)).toBeNull();
   expect(view.container.querySelector('[data-node-id="saveAnswer"]')?.getAttribute('data-activation-ids')).toBe('activation-1');
   const completed: RunEvent = { ...event,eventId:'complete',seq:2,type:'node.completed',payload:{ exit:'next',outputs:{} } };
   view.rerender(<SessionKernelEditor {...props} observation={{ runId:'run',events:[event,completed],calls:[call],state:{ ...state,status:'interrupted' } }} />);
   expect(view.container.querySelector('[data-node-id="saveAnswer"]')?.getAttribute('data-activation-ids')).toBe('');
-  expect(view.getByText(/保存屏障（interrupted）/)).toBeTruthy();
+  expect(view.getByText(/Run：run · interrupted/)).toBeTruthy();
 });

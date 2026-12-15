@@ -5,7 +5,7 @@ import { useRef } from 'react';
 import { TutorialProgressStore } from '../src/tutorials';
 import type { TutorialProgress } from '../src/tutorials';
 import { sessionTutorialReady, TutorialGate, useWorkspaceTutorial } from '../src/tutorials/TutorialGate';
-import type { SessionControllerState } from '../src/workspace/session-controller';
+import type { SessionControlState } from '../src/local-backend/session-control';
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([new DOMRect(0, 0, 800, 600)] as unknown as DOMRectList);
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
@@ -55,11 +55,10 @@ it('failed reading writes keep the session completion and outer retry; flush rep
   expect((await store.flush()).ok).toBe(true); expect(saved.size).toBe(1);
 });
 it('L5 only requests reading after initialization and genuine recovery settlement', () => {
-  const settled = { phase: 'paused', canEdit: true, activeSession: null, hasUnsavedResults: false } as SessionControllerState;
+  const settled = { phase: 'paused', canEdit: true, activeSession: null, hasUnsavedResults: false } as SessionControlState;
   expect(sessionTutorialReady(undefined, false)).toBe(false);
   expect(sessionTutorialReady(settled, true)).toBe(false);
-  for (const phase of ['starting', 'running', 'unknown', 'confirming', 'reconnecting', 'saveFailed', 'stopping'] as const) expect(sessionTutorialReady({ ...settled, phase }, false)).toBe(false);
-  expect(sessionTutorialReady({ ...settled, recoveryStage: 'settle' }, false)).toBe(false);
+  for (const phase of ['starting', 'running', 'unknown', 'confirming', 'loading', 'saveFailed', 'stopping'] as const) expect(sessionTutorialReady({ ...settled, phase }, false)).toBe(false);
   expect(sessionTutorialReady({ ...settled, hasUnsavedResults: true }, false)).toBe(false);
   expect(sessionTutorialReady(settled, false)).toBe(true);
 });

@@ -18,7 +18,7 @@ async function recordedArchive() {
   return { recorder, archive, fingerprint };
 }
 
-it('verifies the compact form exactly like the full form and always restores compact', async () => {
+it('verifies the compact form exactly like the full form', async () => {
   const { recorder, archive, fingerprint } = await recordedArchive(), compact = compactSessionArchive(archive);
   expect(compact.configurations?.map(entry => entry.configurationFingerprint)).toEqual([fingerprint]);
   expect(compact.evidence.every(item => item.envelope.payload.program === undefined && !('configuration' in item.content))).toBe(true);
@@ -27,8 +27,6 @@ it('verifies the compact form exactly like the full form and always restores com
   const full = await recorder.verify(archive), small = await recorder.verify(SessionArchiveSchema.parse(compact));
   expect(full.verifiedEnvelopeIds).toHaveLength(3); expect(full.unverifiableEnvelopeIds).toEqual([]);
   expect(small.verifiedEnvelopeIds).toEqual(full.verifiedEnvelopeIds);
-  // An archive written before the compact format restores to the same compact archive.
-  expect(stableJson(small.archive)).toBe(stableJson(full.archive)); expect(full.archive.configurations).toHaveLength(1);
   // Mixed: one older full item next to compact ones.
   const mixed = SessionArchiveSchema.parse({ ...compact, evidence: [archive.evidence[0], ...compact.evidence.slice(1)] });
   expect((await recorder.verify(mixed)).verifiedEnvelopeIds).toHaveLength(3);

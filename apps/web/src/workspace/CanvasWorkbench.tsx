@@ -23,7 +23,7 @@ import type { PageBridge } from './page-bridge';
 import { TeachingCanvas, defaultConfig } from '../editor/sharedcanvas';
 import { removeElements } from '../editor/sharedcanvas/state';
 import type { CanvasDocument, CanvasLocation, CanvasTransactionHandle, ComponentDetailsTab } from '../editor/sharedcanvas';
-import { ApiFailure, HttpApiClient } from '../api/client';
+import { ApiFailure } from '../api/client';
 import { canvasApi, canvasRequest } from './canvas-api';
 import type { CanvasCatalog, CanvasCompilation, CanvasCompileRequest, CanvasEvaluationResponse, CanvasProgress, CanvasRunView } from './canvas-api';
 import { CanvasWorkspaceStore, newCanvasLearningDraft } from './canvas-store';
@@ -300,8 +300,7 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
   const observedMethod = compilation?.method?.methodHash;
   useEffect(() => {
     if (!run || observedMethod !== run.method.methodHash) { runtimeObserver.detach(); return; }
-    const observationApi = props.api instanceof HttpApiClient ? props.api.observeWorkspace(workspaceId) : props.api;
-    void runtimeObserver.watch(observationApi, { workspaceId, documentId: key, sessionId: props.sessionId, methodId: observedMethod }, { run, evidence }, async () => {
+    void runtimeObserver.watch(props.api, { workspaceId, documentId: key, sessionId: props.sessionId, methodId: observedMethod }, { run, evidence }, async () => {
       await reader.refresh(); const value = reader.getSnapshot();
       return value.run ? { run: value.run, evidence: value.evidence } : null;
     });

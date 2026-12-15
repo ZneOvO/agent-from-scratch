@@ -7,7 +7,6 @@ import { SecretGuard } from './privacy';
 import { importBuildLoopToSession, importCallToolsToBuildLoop } from '../../../../packages/levels/src';
 import { SESSION_TABLES, assertIdle } from './session-db';
 import type { SessionDB } from './session-db';
-import { workspaceHttpIdentity } from '../api/workspace-identity';
 
 export const STORAGE_TABLES = ['drafts', 'draftConflicts', 'legacyDrafts', 'completionSnapshots', 'progress', 'conversationRevisions', 'conversationHeads', 'teachingVisits', 'runs', 'events', 'reportSummaries', 'evaluationViews', 'credentialFileHandles', 'loopAttempts'] as const;
 export interface LocalTrace { runId: string; events: DisplayEvent[]; gaps: EventGap[]; cursor: number; updatedAt: string }
@@ -104,11 +103,6 @@ export class IndexedWorkspace implements WorkspaceStore {
       db.createObjectStore('evaluationViews', { keyPath: 'evaluationId' });
       db.createObjectStore('credentialFileHandles', { keyPath: 'id' });
     } });
-    workspaceHttpIdentity.register(this.db.then(async db => {
-      const tx = db.transaction('workspaceIdentity', 'readwrite');
-      const row = await tx.store.get('primary') ?? { key: 'primary', workspaceId: crypto.randomUUID() };
-      await tx.store.put(row); await tx.done; return row.workspaceId;
-    }));
     this.channel = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(`${name}:drafts`);
     if (this.channel) this.channel.onmessage = event => {
       const data: unknown = event.data;

@@ -5,14 +5,14 @@ import { TutorialPlayer } from './TutorialPlayer';
 import { tutorialScopeKey } from './progress';
 import type { TutorialProgress } from './progress';
 import type { TutorialProgressStore } from './progress-store';
-import type { SessionControllerState } from '../workspace/session-controller';
+import type { SessionControlState } from '../local-backend/session-control';
 import type { PageBridge } from '../workspace/page-bridge';
 import { Icon } from '../ui/Icon';
 import './gate.css';
 
 /** A terminal Run can remain visible. Only settled permissions, not its presence, mean idle. */
-export function sessionTutorialReady(state: SessionControllerState | undefined, loading: boolean) {
-  return !loading && !!state && ['idle', 'paused'].includes(state.phase) && state.canEdit && !state.activeSession && !state.recoveryStage && !state.hasUnsavedResults;
+export function sessionTutorialReady(state: SessionControlState | undefined, loading: boolean) {
+  return !loading && !!state && ['idle', 'paused'].includes(state.phase) && state.canEdit && !state.activeSession && !state.hasUnsavedResults;
 }
 export function useWorkspaceTutorial(store: TutorialProgressStore, identity: { workspaceId: string; origin: string } | undefined, levelId: string | undefined, entry: number, deferRequired: boolean, onRequiredExit: () => void, optionalBlocked = false) {
   const tutorial = getLevelTutorial(levelId ?? '');

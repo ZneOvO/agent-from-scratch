@@ -1,12 +1,9 @@
-// 第五关运行记录的信封。不签名：
-// - algorithm 写 'none'，keyId 写 'unsigned'，authenticationTag 写信封内容的 SHA-256 摘要。它只是摘要，阶段 6 合并协议时再去掉这三个字段。
-// - 恢复时直接接受本地存档，不看密钥和标签。
-//   存档自身对不上（内容摘要、归属、来源标记、调用和消息组前后不一致）时，标成不可用于交付。
-// - "已取消的开始命令"只记在内存里。页面一刷新，后端重新开始，没发出去的开始命令也跟着没了。
+// 会话关卡的运行记录：每条记录是一个信封加内容，不签名。
+// 打开会话时核对存档自身对不对得上（内容摘要、归属、来源标记、调用和消息组前后是否一致），对不上的标成不能用来交付，对话照样能看。
 import { z } from 'zod';
 import { ArchivedCallSchema, ArchivedGroupSchema, ArchivedReportSchema, ArchivedRequestSchema, AuthenticatedArchiveContentSchema, ModelRequestSchema, ModelResponseSchema, SessionConfigurationSnapshotSchema, ToolResultSchema, projectToolResult, sha256Hex } from '@agent-learning/contracts';
-import type { AuthenticatedEvidenceEnvelope, Diagnostic, EvidenceSource, JsonObject, JsonValue, SessionArchive, SessionConfigurationSnapshot, SessionExecutionIdentity } from '@agent-learning/contracts';
-import { archiveConfigurations, compactSessionArchive, configurationFingerprint, expandEvidence, sessionContentDigest } from '../../../../packages/authoring/src';
+import type { AuthenticatedEvidenceEnvelope, JsonObject, SessionArchive, SessionConfigurationSnapshot, SessionExecutionIdentity } from '@agent-learning/contracts';
+import { archiveConfigurations, configurationFingerprint, expandEvidence, sessionContentDigest } from '../../../../packages/authoring/src';
 import { stableJson } from '../../../../packages/capabilities/src/schema';
 
 const configuration = SessionConfigurationSnapshotSchema;
@@ -16,20 +13,15 @@ const ArchivedRequestBodySchema = ArchivedRequestSchema.omit({ configuration: tr
 type ArchivedCallBody = z.infer<typeof ArchivedCallBodySchema>; type ArchivedGroupBody = z.infer<typeof ArchivedGroupBodySchema>; type ArchivedRequestBody = z.infer<typeof ArchivedRequestBodySchema>;
 type ArchivedBody = ArchivedCallBody | ArchivedGroupBody | ArchivedRequestBody | z.infer<typeof ArchivedReportBodySchema>;
 export type ArchiveContent = z.infer<typeof AuthenticatedArchiveContentSchema>;
-const diagnostic = (message: string): Diagnostic => ({ code: 'SESSION_EVIDENCE_INVALID', message, source: 'protocol', severity: 'warning', retryable: false, path: [] });
 const bytesDigest = (value: unknown) => sha256Hex(JSON.stringify(value));
 export function asContent(value: unknown): JsonObject { return AuthenticatedArchiveContentSchema.shape.content.parse(value); }
 
-export const UNSIGNED_KEY_ID = 'unsigned';
-/** 不签名的证据记录器。origin 是这台后端的来源标记：真实模型是 real，测试替身是 test。 */
+/** 记录器。origin 是这台后端的来源标记：真实模型是 real，演示和测试替身是 test。 */
 export function createEvidenceRecorder(origin: 'real' | 'test') {
-  const cancellations = new Set<string>();
-  async function rememberCancelledStart(identity: string) { cancellations.add(identity); }
-  const tag = (payload: AuthenticatedEvidenceEnvelope['payload']) => sha256Hex(stableJson(payload));
   async function issue(identity: SessionExecutionIdentity, snapshot: SessionConfigurationSnapshot, kind: AuthenticatedEvidenceEnvelope['payload']['kind'], content: JsonObject, association: { groupId?: string; callId?: string; groupIds?: string[]; parents?: string[] } = {}): Promise<ArchiveContent> {
     const payload: AuthenticatedEvidenceEnvelope['payload'] = { ...identity, schemaVersion: '1.0.0', envelopeId: crypto.randomUUID(), kind, origin, messageGroupId: association.groupId ?? null, callId: association.callId ?? null,
       contentDigest: await sessionContentDigest(content), requestGroupIds: association.groupIds ?? [], parentEnvelopeIds: association.parents ?? [], program: snapshot.program, bindings: snapshot.solution.bindings, limits: snapshot.limits, issuedAt: new Date().toISOString() };
-    return AuthenticatedArchiveContentSchema.parse({ envelope: { payload, algorithm: 'none', keyId: UNSIGNED_KEY_ID, authenticationTag: tag(payload) }, content });
+    return AuthenticatedArchiveContentSchema.parse({ envelope: { payload }, content });
   }
   async function verify(archive: SessionArchive) {
     // Items may be compact: their configuration is restored from the archive before the digest is
@@ -106,20 +98,9 @@ export function createEvidenceRecorder(origin: 'real' | 'test') {
       }
     }
     const trustedGroups = new Set([...verified.values()].filter(item => item.payload.kind === 'group').map(item => item.payload.messageGroupId));
-    // The restored archive is always returned compact, also when older full-form items were uploaded.
-    const restored = compactSessionArchive(structuredClone(archive));
-    restored.history.unverifiableGroupIds = restored.history.groups.filter(group => !trustedGroups.has(group.messageGroupId)).map(group => group.messageGroupId);
-    restored.inputs = restored.inputs.map(input => ['pending', 'pendingSubmit'].includes(input.state) ? { ...input, state: 'paused' as const } : input);
-    const records = [...verified.values()].filter(item => item.payload.kind === 'call').map(item => item.body as ArchivedCallBody);
-    const source: EvidenceSource = { getCallRecords: runId => structuredClone(records.filter(item => item.record.runId === runId).map(item => item.record)), readContent: ref => {
-      for (const item of records) {
-        if (stableJson(item.record.requestRef) === stableJson(ref)) return structuredClone(item.request) as JsonValue;
-        if (stableJson(item.record.resultRef) === stableJson(ref)) return structuredClone(item.response) as JsonValue;
-      }
-      return undefined;
-    } };
-    return { archive: restored, verifiedEnvelopeIds: [...verified.keys()], unverifiableEnvelopeIds: [...invalid], diagnostics: invalid.size || restored.history.unverifiableGroupIds.length ? [diagnostic('Some saved content is inconsistent with itself; readable history was retained.')] : [], source };
+    const unverifiableGroupIds = archive.history.groups.filter(group => !trustedGroups.has(group.messageGroupId)).map(group => group.messageGroupId);
+    return { verifiedEnvelopeIds: [...verified.keys()], unverifiableEnvelopeIds: [...invalid], unverifiableGroupIds };
   }
-  return { issue, verify, keyId: UNSIGNED_KEY_ID, rememberCancelledStart, isCancelledStart: (identity: string) => cancellations.has(identity) };
+  return { issue, verify };
 }
 export type EvidenceRecorder = ReturnType<typeof createEvidenceRecorder>;

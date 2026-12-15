@@ -4,8 +4,6 @@ import { compile, evidenceConfiguration } from '../../../../../packages/authorin
 import { createCapabilityRegistry } from '../../../../../packages/capabilities/src';
 import { parseSessionArtifact, sessionControlRules, sessionFixedInput } from '../../../../../packages/levels/src';
 import type { SessionRound } from '../../../../../packages/levels/src';
-import { sessionInputState } from '../../workspace/session-input-state';
-import type { StoredCommand } from '../../workspace/session-db';
 export const sessionRound = (draft: Draft): SessionRound => { const value = draft.editorState.fieldValues.sessionRound; return value === 2 || value === 3 || value === 4 || value === 5 ? value : 1; };
 export const sessionBudget = (draft: Draft) => Number(draft.editorState.fieldValues.sessionBudget ?? 6);
 export const sessionBudgetPolicy = (draft: Draft) => SessionBudgetPolicySchema.parse(draft.editorState.fieldValues.budgetPolicy ?? SESSION_LEGACY_BUDGET);
@@ -36,4 +34,3 @@ export function artifactSourceLabel(value: ReturnType<typeof actualArtifacts>[nu
   return `${value.origin === 'test' ? '测试来源' : '真实来源'} · 配置 ${value.fingerprint.slice(0, 12)}`;
 }
 export function exactSolution(draft: Draft) { return SolutionSpecSchema.parse(draft.solution); }
-export function inputStatus(input: SessionArchive['inputs'][number], commands: readonly StoredCommand[] = []): string { return sessionInputState(input, commands).label; }

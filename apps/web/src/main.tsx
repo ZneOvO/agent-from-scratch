@@ -22,7 +22,7 @@ function createServices(): WorkspaceServices {
   // 先装本地后端，再创建页面服务：页面服务会记住创建那一刻的 fetch。
   const services: { current?: WorkspaceServices } = {};
   const installed = installLocalBackend({ workspaceId: () => new IndexedSessionStore(services.current!.store).workspaceId() });
-  services.current = { ...createBrowserWorkspace(), bridge: installed.bridge, demo: demoEntry(false, location.pathname) };
+  services.current = { ...createBrowserWorkspace(), bridge: installed.bridge, sessions: installed.backend.sessions, demo: demoEntry(false, location.pathname) };
   return services.current;
 }
 createRoot(root).render(demo

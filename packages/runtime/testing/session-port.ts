@@ -10,13 +10,10 @@ export interface MemorySessionPortOptions {
   automaticTasksStarted?: number;
   autoAcknowledge?: boolean;
   autoConfirmConsumption?: boolean;
-  confirmationTimeoutMs?: number;
   onCheckpoint?(checkpoint: SaveCheckpoint): void | Promise<void>;
 }
 interface Pending<T> { value: T; resolve(value: T): void; reject(error: unknown): void }
-/** Deterministic protocol fake for downstream tests. No production network/model/signing authority.
- * Mutations linearize synchronously; returned persistence promises still model browser barriers.
- */
+/** 测试用的会话端口：只在内存里。存盘默认马上完成，也可以让它停在"还没存好"，验证运行确实在等。 */
 export class MemorySessionPort implements SessionPort {
   readonly identity;
   readonly requests: { call: CallRecord; request: ModelRequest; inputIds: string[]; groupIds: string[] }[] = [];
@@ -26,8 +23,6 @@ export class MemorySessionPort implements SessionPort {
   readonly commands = new Map<string, { digest: string; inputId: string }>();
   private history: SessionHistory;
   private runId: string | undefined;
-  private generation = 1;
-  private connected = true;
   private sealed = false;
   private sealedCode = 'SESSION_SAVE_FAILED';
   private ended = false;
@@ -35,7 +30,6 @@ export class MemorySessionPort implements SessionPort {
   private sequence = 0;
   private pendingSaves = new Map<string, Pending<SaveAcknowledgement>>();
   private pendingConsumptions = new Map<string, Pending<InputConsumption>>();
-  private connectionWaiters = new Set<() => void>();
   private saved = new Map<string, SaveAcknowledgement>();
   private savePromises = new Map<string, Promise<SaveAcknowledgement>>();
   private claimedIntent: NextTaskIntent | null = null;
@@ -46,19 +40,12 @@ export class MemorySessionPort implements SessionPort {
     this.sequence = initial.sequence;
     this.history = SessionHistorySchema.parse(options.history ?? { workspaceId: this.identity.workspaceId, agentSessionId: this.identity.agentSessionId, revision: 0, groups: [], messages: [], unverifiableGroupIds: [] });
   }
-  connection(runId: string) { return { ...this.identity, runId, connectionGeneration: this.generation }; }
   private assert(identity: SessionExecutionIdentity) {
-    if (identity.runId !== this.runId || Object.keys(this.identity).some(key => Reflect.get(identity, key) !== Reflect.get(this.identity, key))) throw fault('SESSION_LEASE_STALE', 'Execution identity/fence is stale.', 'cancellation');
+    if (identity.runId !== this.runId || Object.keys(this.identity).some(key => Reflect.get(identity, key) !== Reflect.get(this.identity, key))) throw fault('SESSION_WORKSPACE_ACTIVE', 'Execution identity/fence is stale.', 'cancellation');
     if (this.sealed || this.ended) throw fault(this.sealed ? this.sealedCode : 'SESSION_RUN_ENDED', 'Run is sealed.', 'platform');
-  }
-  private async wait<T>(promise: Promise<T>, signal: AbortSignal, code: 'SESSION_SAVE_TIMEOUT' | 'SESSION_CONNECTION_TIMEOUT'): Promise<T> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => { this.failPersistence(code); reject(fault(code, 'Confirmation deadline elapsed.', 'platform')); }, this.options.confirmationTimeoutMs ?? 1000); });
-    try { return await abortable(Promise.race([promise, timeout]), signal); } finally { clearTimeout(timer); }
   }
   async beforeDispatch(identity: SessionExecutionIdentity, signal: AbortSignal) {
     this.assert(identity);
-    if (!this.connected) await this.wait(new Promise<void>(resolve => this.connectionWaiters.add(resolve)), signal, 'SESSION_CONNECTION_TIMEOUT');
     this.assert(identity); signal.throwIfAborted();
     if (this.pendingSaves.size || this.pendingConsumptions.size) throw fault('SESSION_NOT_SAVED', 'Persistence barrier is unresolved.', 'platform');
   }
@@ -81,12 +68,11 @@ export class MemorySessionPort implements SessionPort {
       let pendingConfirmation!: Pending<InputConsumption>;
       const promise = new Promise<InputConsumption>((resolve, reject) => { pendingConfirmation = { value: consumption, resolve, reject }; });
       this.pendingConsumptions.set(consumption.consumptionId, pendingConfirmation);
-      await this.wait(promise, signal, 'SESSION_SAVE_TIMEOUT');
+      await abortable(promise, signal);
     }
     return structuredClone(consumption);
   }
-  confirmConsumption(consumptionId: string, digest: string, generation = this.generation) {
-    if (generation !== this.generation) throw fault('SESSION_CONNECTION_STALE', 'Old connection cannot confirm consumption.', 'protocol');
+  confirmConsumption(consumptionId: string, digest: string) {
     const pending = this.pendingConsumptions.get(consumptionId);
     if (!pending || pending.value.digest !== digest) throw fault('SESSION_SAVE_ACK', 'Consumption confirmation does not match.', 'protocol');
     this.pendingConsumptions.delete(consumptionId); pending.resolve(structuredClone(pending.value));
@@ -102,35 +88,35 @@ export class MemorySessionPort implements SessionPort {
     if (previous && sessionDigest(previous) !== sessionDigest(checkpoint)) throw fault('SESSION_GROUP_CONFLICT', 'Same checkpoint has different content.', 'protocol');
     const { digest, ...body } = checkpoint;
     if (digest !== sessionDigest(body) || checkpoint.group.contentDigest !== sessionDigest(checkpoint.group.messages)) throw fault('SESSION_GROUP_INVALID', 'Complete checkpoint digest is invalid.', 'protocol');
-    if (this.saved.has(checkpoint.checkpointId)) return { ...structuredClone(this.saved.get(checkpoint.checkpointId)!), connectionGeneration: this.generation };
+    if (this.saved.has(checkpoint.checkpointId)) return structuredClone(this.saved.get(checkpoint.checkpointId)!);
     const waiting = this.savePromises.get(checkpoint.checkpointId);
     if (waiting) return abortable(waiting, signal);
     if (checkpoint.expectedRevision !== this.history.revision) throw fault('SESSION_REVISION_CONFLICT', 'Save revision conflict.', 'protocol');
     if (!previous) this.checkpoints.push(structuredClone(checkpoint));
     let pending!: Pending<SaveAcknowledgement>;
-    const promise = new Promise<SaveAcknowledgement>((resolve, reject) => { pending = { value: { ...this.connection(checkpoint.runId), checkpointId: checkpoint.checkpointId, digest, revision: checkpoint.nextRevision, persisted: true }, resolve, reject }; });
+    const promise = new Promise<SaveAcknowledgement>((resolve, reject) => { pending = { value: { ...this.identity, runId: checkpoint.runId, checkpointId: checkpoint.checkpointId, digest, revision: checkpoint.nextRevision, persisted: true }, resolve, reject }; });
     this.pendingSaves.set(checkpoint.checkpointId, pending);
-    const confirmation = this.wait(promise, signal, 'SESSION_SAVE_TIMEOUT');
+    const confirmation = abortable(promise, signal);
     void confirmation.catch(() => {}); // A callback can reject before the caller begins awaiting.
     this.savePromises.set(checkpoint.checkpointId, confirmation);
     try { await this.options.onCheckpoint?.(structuredClone(checkpoint)); } catch (error) { this.failPersistence('SESSION_SAVE_FAILED'); throw error; }
-    if (this.options.autoAcknowledge !== false && this.connected) this.acknowledge(checkpoint.checkpointId);
+    if (this.options.autoAcknowledge !== false) this.acknowledge(checkpoint.checkpointId);
     return confirmation;
   }
-  acknowledge(checkpointId: string, generation = this.generation) {
-    if (!this.connected || generation !== this.generation) throw fault('SESSION_CONNECTION_STALE', 'Old/disconnected connection cannot acknowledge save.', 'protocol');
+  /** 存好了。 */
+  acknowledge(checkpointId: string) {
     const pending = this.pendingSaves.get(checkpointId);
     const checkpoint = this.checkpoints.find(item => item.checkpointId === checkpointId);
     if (!pending || !checkpoint) throw fault('SESSION_SAVE_ACK', 'Unknown checkpoint.', 'protocol');
     this.assert(checkpoint);
-    const acknowledgement = SaveAcknowledgementSchema.parse({ ...pending.value, connectionGeneration: generation });
+    const acknowledgement = SaveAcknowledgementSchema.parse(pending.value);
     if (!this.history.groups.some(group => group.messageGroupId === checkpoint.group.messageGroupId)) this.history = SessionHistorySchema.parse({ ...this.history, revision: checkpoint.nextRevision, groups: [...this.history.groups, checkpoint.group], messages: [...this.history.messages, ...checkpoint.group.messages] });
     this.saved.set(checkpointId, acknowledgement); this.pendingSaves.delete(checkpointId); pending.resolve(acknowledgement);
   }
   async nextTask(identity: SessionExecutionIdentity, completedCallId: string, savedRevision: number, signal: AbortSignal) {
     this.assert(identity); signal.throwIfAborted();
     if (this.claimedIntent) return structuredClone(this.claimedIntent);
-    if (!this.connected || this.queuePaused) return null;
+    if (this.queuePaused) return null;
     if ([...this.inputs.values()].some(input => input.kind === 'supplement' && input.state === 'pending' && input.runId === identity.runId)) throw fault('SESSION_PENDING_SUPPLEMENTS', 'Supplement won the finish race.', 'configuration');
     if (this.history.revision !== savedRevision) throw fault('SESSION_NOT_SAVED', 'Head must be durably saved.', 'protocol');
     if ((this.options.automaticTasksStarted ?? 0) >= 3) { this.pauseQueue(); return null; }
@@ -162,8 +148,6 @@ export class MemorySessionPort implements SessionPort {
   withdraw(inputId: string, expectedRevision: number) { const input = this.mutable(inputId, expectedRevision); this.inputs.set(inputId, { ...input, revision: input.revision + 1, state: 'withdrawn' }); }
   private mutable(inputId: string, expectedRevision: number) { const input = this.inputs.get(inputId); if (!input || input.revision !== expectedRevision) throw fault('SESSION_REVISION_CONFLICT', 'Input revision conflict.', 'protocol'); if (!['pending', 'paused'].includes(input.state)) throw fault('SESSION_INPUT_CONSUMED', 'Input can no longer be edited/withdrawn.', 'configuration'); return input; }
   private pauseQueue() { this.queuePaused = true; this.claimedIntent = null; for (const [id, input] of this.inputs) if (input.kind === 'followUp' && input.state === 'pending') this.inputs.set(id, { ...input, state: 'paused' }); }
-  disconnect() { this.connected = false; this.pauseQueue(); }
-  reconnect() { if (this.sealed || this.ended) throw fault('SESSION_RUN_ENDED', 'Cannot reconnect a sealed Run.', 'platform'); this.connected = true; this.generation++; this.pauseQueue(); this.connectionWaiters.forEach(resolve => resolve()); this.connectionWaiters.clear(); return this.connection(this.runId!); }
-  failPersistence(code = 'SESSION_SAVE_FAILED') { this.sealed = true; this.sealedCode = code; this.pauseQueue(); for (const [id, input] of this.inputs) if (input.state === 'pending') this.inputs.set(id, { ...input, state: 'paused' }); const error = fault(code, 'Persistence failed.', 'platform'); this.pendingSaves.forEach(pending => pending.reject(error)); this.pendingConsumptions.forEach(pending => pending.reject(error)); this.pendingSaves.clear(); this.pendingConsumptions.clear(); this.connectionWaiters.forEach(resolve => resolve()); this.connectionWaiters.clear(); }
+  failPersistence(code = 'SESSION_SAVE_FAILED') { this.sealed = true; this.sealedCode = code; this.pauseQueue(); for (const [id, input] of this.inputs) if (input.state === 'pending') this.inputs.set(id, { ...input, state: 'paused' }); const error = fault(code, 'Persistence failed.', 'platform'); this.pendingSaves.forEach(pending => pending.reject(error)); this.pendingConsumptions.forEach(pending => pending.reject(error)); this.pendingSaves.clear(); this.pendingConsumptions.clear(); }
   readHistory() { return structuredClone(this.history); }
 }

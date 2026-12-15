@@ -10,11 +10,10 @@ import { useEffect, useRef, useState } from 'react';
 import { VERSIONS } from '@agent-learning/contracts';
 import type { ApiClient, CourseManifest, Draft, LevelManifest, MigrationRegistry } from '@agent-learning/contracts';
 import { SessionWorkspace } from './levels/session/SessionWorkspace';
-import { sessionControllerFor, useSessionState } from './levels/session/lifetime';
+import { sessionControlFor, useSessionState } from './levels/session/lifetime';
 import { sessionBudget, sessionBudgetPolicy } from './levels/session/presentation';
-import { sessionRefreshCopy } from './levels/session/refresh-copy';
-import { HttpSessionApiClient } from './api/session-client';
-import type { SessionController } from './workspace/session-controller';
+import type { SessionControl } from './local-backend/session-control';
+import type { SessionService } from './local-backend/session-service';
 import { HttpApiClient, ApiFailure } from './api/client';
 import { CredentialSession } from './credentials/session';
 import { WorkspaceHeader } from './components/WorkspaceLayout';
@@ -25,7 +24,7 @@ import { DraftUpgradeRequired, IndexedWorkspace } from './workspace/store';
 import { DEMO_STORAGE, DemoContext, LEARNER_SELECTED_LEVEL } from './demo/entry';
 import type { DemoEntry } from './demo/entry';
 
-export interface WorkspaceServices { api: ApiClient; store: IndexedWorkspace; credentials: CredentialSession; flushers?: Set<() => Promise<void>>; tutorialStore?: TutorialProgressStore; /** 记住连接、凭据文件、离开页面前保存。只有单独渲染组件的测试才不给。 */ bridge?: PageBridge; /** 画布草稿存在哪。不给时用学习者自己的草稿库。 */ canvasStore?: CanvasWorkspaceStore; /** 不给时页面上不出现演示入口。 */ demo?: DemoEntry }
+export interface WorkspaceServices { /** 会话关卡的控制。由页面里的本地后端提供。 */ sessions?: Pick<SessionService, 'open'>; api: ApiClient; store: IndexedWorkspace; credentials: CredentialSession; flushers?: Set<() => Promise<void>>; tutorialStore?: TutorialProgressStore; /** 记住连接、凭据文件、离开页面前保存。只有单独渲染组件的测试才不给。 */ bridge?: PageBridge; /** 画布草稿存在哪。不给时用学习者自己的草稿库。 */ canvasStore?: CanvasWorkspaceStore; /** 不给时页面上不出现演示入口。 */ demo?: DemoEntry }
 export function createBrowserWorkspace(options: { api?: ApiClient; databaseName?: string } = {}): WorkspaceServices {
   const secrets = new SecretGuard();
   const api = options.api ?? new HttpApiClient(secrets);
@@ -53,7 +52,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
   const [tutorialTransaction, setTutorialTransaction] = useState(false);
   const opening = useRef(0);
   const initialization = useRef<Promise<void>>(Promise.resolve());
-  const sessionControllerRef = useRef<SessionController | undefined>(undefined);
+  const sessionControllerRef = useRef<SessionControl | undefined>(undefined);
   const [sessionId, setSessionId] = useState('');
   const [canvasAvailable, setCanvasAvailable] = useState<string[]>(['connect-model']);
   const [canvasLocked, setCanvasLocked] = useState(false);
@@ -64,7 +63,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
   const [levels, setLevels] = useState<LevelManifest[]>([]);
   const [selected, setSelected] = useState<LevelManifest>();
   const [sessionDraft, setSessionDraft] = useState<Draft>();
-  const [sessionController, setSessionController] = useState<SessionController>();
+  const [sessionController, setSessionController] = useState<SessionControl>();
   const sessionState = useSessionState(sessionController);
   const sessionLocked = Boolean(sessionState && !sessionState.canEdit);
   const sessionLevel = levels.find(level => level.id === 'session-control');
@@ -135,18 +134,14 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
       const manifest = (await api.getCourse(VERSIONS.course)).course;
       const entries = await Promise.all(manifest.levels.map(ref => api.getLevel(ref.id, ref.version).then(response => response.level)));
       setCourse(manifest); setLevels(entries); await refreshProgress();
-      let recovery: Promise<void> | undefined;
       if (entries.some(level => level.id === 'session-control')) {
-        const control = await sessionControllerFor(props.services); sessionControllerRef.current = control; setSessionController(control);
-        recovery = control.recover().catch(() => undefined); // The controller owns recovery diagnostics, including clearing them after success.
-        control.observe();
+        const control = await sessionControlFor(props.services, 'session-control'); sessionControllerRef.current = control; setSessionController(control);
       }
       const activeReport = session.activeEvaluations[0] ? (await api.getEvaluation(session.activeEvaluations[0].evaluationId)).report : undefined;
       const available = (await store.progress()).filter(item => item.completedSnapshotIds.length).map(item => item.levelId);
       const initial = entries.find(item => item.id === activeReport?.snapshot.levelId) ?? entries.find(item => item.id === localStorage.getItem(selectedLevelKey) && (['connect-model', 'compose-messages', 'call-tools', 'build-loop'].includes(item.id) ? canvasUnlocked.includes(item.id as typeof canvasUnlocked[number]) : item.id === 'session-control' ? sessionUnlocked : available.includes(item.id) || item.prerequisites.every(id => available.includes(id)))) ?? entries[0];
       if (initial) await openLevel(initial);
       setMessage('');
-      await recovery;
     } catch (error) {
       setExpired(error instanceof ApiFailure && error.expired);
       setMessage(error instanceof ApiFailure && error.sessionCondition === 'restarted' ? '页面里的课程数据重新加载过了。点“重新开始”继续，再重新连接模型；你的画布和成绩都还在。' : error instanceof ApiFailure && error.expired ? '页面开得太久，模型连接已过期。点“重新开始”继续，再重新连接模型；你的画布和成绩都还在。' : error instanceof ApiFailure && error.code === 'NETWORK_ERROR' ? '课程数据没有读出来，请再试一次。你的画布和成绩都还在。' : messageOf(error));
@@ -174,8 +169,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     {demo?.active && <p className="app-notice demo-notice" role="status"><strong>这是演示</strong><span>模型的回复是事先写好的，不会调用真实模型，也不需要 API key。{sessionSelected ? '每一轮的接线已经替你接好，照页面上的提示建会话、点运行就行。' : '画布上是本关的参考方案，点“运行”看它怎么跑。'}这里的成绩不算数，也不会解锁关卡。</span><a href={demo.exit}>退出演示</a></p>}
     <TutorialGate compact gate={tutorial} directoryRef={navigationTrigger} {...(bridge ? { bridge } : {})} />
     {(!selected || sessionSelected || expired) && message && <p className="banner" role="status">{message}</p>}
-    {sessionState?.recoveryStage && <p role="status">会话恢复：{sessionRefreshCopy.stages[sessionState.recoveryStage]}。{sessionState.phase === 'unknown' && '上次恢复未完成，工作区仍保持锁定。'}</p>}
-    {sessionState?.phase === 'unknown' && <div role="alert"><p>{sessionState.error}</p><button onClick={() => { void sessionController?.recover().catch(() => undefined); }}>重新查询会话状态</button></div>}
+    {sessionState?.phase === 'unknown' && <div role="alert"><p>{sessionState.error}</p><button onClick={() => { void sessionController?.recover().catch(() => undefined); }}>重新读取会话</button></div>}
     {expired && <button disabled={connecting} onClick={() => { void load(true); }}>重新开始</button>}
     {!course && !expired && <button disabled={connecting} onClick={() => { void load(); }}>重新读取课程</button>}
     <div className={`workspace-layout${navigationOpen ? ' navigation-open' : ''}${panelFullscreen ? ' panel-fullscreen' : ''}`}>{navigationOpen && !panelFullscreen && <div className="course-backdrop" onClick={closeNavigation} />}<nav id="course-navigation" aria-label="课程导航" aria-hidden={!navigationOpen || panelFullscreen} inert={!navigationOpen || panelFullscreen} className="course-navigation">
@@ -199,7 +193,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     {sessionDraft && sessionLevel && sessionController && <div className="session-workspace-host" hidden={selected?.id !== 'session-control'}><SessionWorkspace barSlot={barSlot} tutorialEntry={levelEntry} tutorialRequired={tutorial.required} interactionSuspended={tutorial.modalOpen} onTutorial={tutorial.openMore} active={selected?.id === 'session-control'} sessionId={sessionId} {...(bridge ? { bridge } : {})} services={props.services} level={sessionLevel} initialDraft={sessionDraft} controller={sessionController} onCompletion={() => { void refreshProgress(); }} onNavigation={() => setNavigationOpen(true)} preflight={async (current, selectedBindingRefs) => {
       credentials.synchronize((await api.getSession()).credentials);
       const bindingRefs = selectedBindingRefs ?? current.solution.bindings.map(binding => ({ bindingId: binding.bindingId, generation: binding.kind === 'tool' ? 0 : credentials.status(binding.bindingId)?.generation ?? null }));
-      const response = await new HttpSessionApiClient(store.secrets).compileSession({ schemaVersion: '1.0.0', workspaceId: sessionController.workspaceId, levelId: sessionLevel.id, levelVersion: sessionLevel.version, solution: current.solution, bindingRefs, maxModelCalls: sessionBudget(current), budgetPolicy: sessionBudgetPolicy(current), topic: sessionController.getSnapshot().archive?.session.topic ?? 'arithmetic', currentInput: '检查当前方案的实际配置与接线' });
+      const response = await sessionController.compile({ levelVersion: sessionLevel.version, solution: current.solution, bindingRefs, maxModelCalls: sessionBudget(current), budgetPolicy: sessionBudgetPolicy(current), currentInput: '检查当前方案的实际配置与接线' });
       return { result: response.result, configuration: response.configuration && response.configurationFingerprint ? { levelId: sessionLevel.id, levelVersion: sessionLevel.version, solution: response.configuration.solution, bindingRefs, maxModelCalls: sessionBudget(current), budgetPolicy: sessionBudgetPolicy(current), configurationFingerprint: response.configurationFingerprint } : null };
     }} /></div>}
     {!selected && <section className="empty"><h2>正在打开课程…</h2><p>如果一直停在这里，请刷新页面。</p></section>}</div></div>

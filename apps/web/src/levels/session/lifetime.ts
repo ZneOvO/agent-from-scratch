@@ -1,29 +1,26 @@
 import { useEffect, useState } from 'react';
 import type { WorkspaceServices } from '../../WorkspaceApp';
-import { HttpSessionApiClient } from '../../api/session-client';
+import type { SessionControl, SessionControlState } from '../../local-backend/session-control';
 import { IndexedSessionStore } from '../../workspace/session-store';
-import { SessionController } from '../../workspace/session-controller';
 import { webLocksPresence } from '../../workspace/session-presence';
-import type { SessionControllerState } from '../../workspace/session-controller';
-const controllers = new WeakMap<WorkspaceServices, Promise<SessionController>>();
-/** Workspace lifetime, independent of route/component lifetime. */
-export function sessionControllerFor(services: WorkspaceServices): Promise<SessionController> {
-  let controller = controllers.get(services);
-  if (!controller) {
+
+const opened = new WeakMap<WorkspaceServices, Map<string, Promise<SessionControl>>>(), stores = new WeakMap<WorkspaceServices, IndexedSessionStore>();
+/** 一关的会话控制。整个页面存活期间只有一份，切换关卡不会影响正在进行的运行。 */
+export function sessionControlFor(services: WorkspaceServices, levelId: string): Promise<SessionControl> {
+  const controls = opened.get(services) ?? new Map<string, Promise<SessionControl>>(); opened.set(services, controls);
+  const existing = controls.get(levelId); if (existing) return existing;
+  const opening = (async () => {
+    const store = stores.get(services) ?? new IndexedSessionStore(services.store); stores.set(services, store);
+    const workspaceId = await store.workspaceId(), key = `agent-session-selection:${workspaceId}${levelId === 'session-control' ? '' : `:${levelId}`}`, selectedSession = localStorage.getItem(key) ?? undefined;
     // 后端在页面里，要靠 Web Locks 才知道别的标签页还开不开着。
-    const store = new IndexedSessionStore(services.store);
-    controller = store.workspaceId().then(workspaceId => SessionController.open(store, new HttpSessionApiClient(services.store.secrets), 'session-control', undefined, { presence: webLocksPresence(workspaceId) })).then(async control => {
-      const key = `agent-session-selection:${control.workspaceId}`, saved = localStorage.getItem(key);
-      if (saved && control.getSnapshot().sessions.some(session => session.agentSessionId === saved)) await control.select(saved);
-      control.subscribe(() => { const selected = control.getSnapshot().selectedSession; if (selected) localStorage.setItem(key, selected); else localStorage.removeItem(key); });
-      return control;
-    });
-    controllers.set(services, controller);
-  }
-  return controller;
+    const control = await services.sessions!.open({ store, levelId, selectedSession, presence: webLocksPresence(workspaceId) });
+    control.subscribe(() => { const { phase, selectedSession } = control.getSnapshot(); if (phase === 'loading' || phase === 'unknown') return; if (selectedSession) localStorage.setItem(key, selectedSession); else localStorage.removeItem(key); });
+    return control;
+  })();
+  controls.set(levelId, opening); void opening.catch(() => controls.delete(levelId)); return opening;
 }
-export function useSessionState(controller: SessionController | undefined): SessionControllerState | undefined {
-  const [state, setState] = useState(controller?.getSnapshot());
-  useEffect(() => { setState(controller?.getSnapshot()); return controller?.subscribe(() => setState(controller.getSnapshot())); }, [controller]);
-  return state ?? controller?.getSnapshot();
+export function useSessionState(control: SessionControl | undefined): SessionControlState | undefined {
+  const [state, setState] = useState(control?.getSnapshot());
+  useEffect(() => { setState(control?.getSnapshot()); return control?.subscribe(() => setState(control.getSnapshot())); }, [control]);
+  return state ?? control?.getSnapshot();
 }
