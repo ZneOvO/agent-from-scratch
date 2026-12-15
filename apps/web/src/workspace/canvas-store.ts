@@ -21,7 +21,9 @@ export interface CanvasLearningDraft extends CanvasDocument {
 }
 /** Separate namespace: old starter templates and local progress never enter this store. */
 export class CanvasWorkspaceStore {
-  private db = openDB('agent-learning-workbench-v2', 1, { upgrade(db) { db.createObjectStore('drafts'); } });
+  private readonly db;
+  /** 演示模式另用一个库名，和学习者的草稿分开。 */
+  constructor(databaseName = 'agent-learning-workbench-v2') { this.db = openDB(databaseName, 1, { upgrade(db) { db.createObjectStore('drafts'); } }); }
   private queue: Promise<void> = Promise.resolve();
   private failures = new Map<string, unknown>();
   async load(workspace: string, level: string): Promise<CanvasLearningDraft | undefined> { await this.queue; return (await this.db).get('drafts', `${workspace}/${level}`); }

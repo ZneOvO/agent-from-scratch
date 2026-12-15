@@ -1,0 +1,36 @@
+// 测试用：搭一个和页面里一样的演示后端。模型由回放脚本回答，网页读仓库里的课程网页库文件。
+import 'fake-indexeddb/auto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createSessionSubmissionService } from '../../../packages/evaluation/src/session-submission';
+import { createReplayIntegrations, REPLAY_INSTANT } from '../../../packages/integrations/src/replay';
+import type { ReplayPace, ReplayRequest } from '../../../packages/integrations/src/replay';
+import { createHttpWebpageLibrary } from '../../../packages/integrations/src/webpage-library';
+import { createLocalBackend } from '../src/local-backend/backend';
+import { demoScript } from '../src/demo/script';
+
+const libraryDirectory = join(process.cwd(), 'apps/web/public/webpage-library');
+/** 课程网页库：从磁盘读页面随附的快照文件，不联网。 */
+export const diskLibrary = () => createHttpWebpageLibrary('https://library.invalid/', async input => {
+  try { return new Response(await readFile(join(libraryDirectory, new URL(input).pathname.slice(1)), 'utf8'), { status: 200 }); }
+  catch { return new Response('', { status: 404 }); }
+});
+export const demoWorkspace = '7d0c0a1e-4b6f-4f0e-9a39-0d2a6c9d5b11';
+export function demoBackend(options: { databaseName?: string; pace?: ReplayPace } = {}) {
+  const requests: ReplayRequest[] = [];
+  const databaseName = options.databaseName ?? `demo-test-${crypto.randomUUID()}`;
+  const backend = createLocalBackend({
+    workspaceId: demoWorkspace,
+    host: credentials => createReplayIntegrations(credentials, { script: request => { requests.push(structuredClone(request)); return demoScript(request); }, library: diskLibrary(), pace: options.pace ?? REPLAY_INSTANT }),
+    store: { databaseName, claim: async () => true },
+    sessions: { submissionService: createSessionSubmissionService({ requiredOrigin: 'test' }) },
+  });
+  const transport = (input: string, init?: RequestInit) => backend.fetch(input, init);
+  async function ok<T = any>(path: string, body?: unknown): Promise<T> { // eslint-disable-line @typescript-eslint/no-explicit-any
+    const response = await transport(`/api/v1${path}`, body === undefined ? { method: 'GET' } : { method: 'POST', body: JSON.stringify(body) });
+    const value = await response.json() as T;
+    if (response.status !== 200) throw Error(`${path}: ${response.status} ${JSON.stringify(value)}`);
+    return value;
+  }
+  return { backend, databaseName, transport, ok, requests, close: () => backend.close() };
+}

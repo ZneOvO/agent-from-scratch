@@ -30,6 +30,7 @@ import { CompletionReward } from '../../components/CompletionReward';
 import { SessionKernelEditor, applySessionEditorCommand } from '../../editor/session';
 import type { SessionEditorLocation } from '../../editor/session';
 import { createLoopEditorState, LoopEditorStateSchema } from '../../editor/loop';
+import { useDemo } from '../../demo/entry';
 import { actualArtifacts, artifactVersionLabel, compileSessionDraft, exactSolution, sessionBudget, sessionBudgetPolicy, sessionRound } from './presentation';
 import { useSessionState } from './lifetime';
 import { SessionArtifact, CapturedRequest, SessionDialog, LazyDetails } from './Artifact';
@@ -93,7 +94,9 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const [dialog, setDialog] = useState<'create' | 'rename' | 'delete' | 'continue' | 'deliver' | null>(null), [name, setName] = useState(''), [topic, setTopic] = useState<Topic>('arithmetic');
   const [template, setTemplate] = useState<{ sessionId: string; round: SessionRound; kind: InputKind; value: string }>();
   const [texts, setTexts] = useState<Record<string, Partial<Record<InputKind, string>>>>({});
-  const [presetEnabled, setPresetEnabled] = useState(false), preset = useRef<{ sessionId: string; kind: 'supplement' | 'followUp'; text: string; runId?: string; submitted: boolean; checking?: boolean } | null>(null);
+  // 演示里回放得很快，来不及手动发补充，所以默认打开“自动帮我发送”，输入框也先填好示例文字。
+  const demo = useDemo();
+  const [presetEnabled, setPresetEnabled] = useState(Boolean(demo?.active)), preset = useRef<{ sessionId: string; kind: 'supplement' | 'followUp'; text: string; runId?: string; submitted: boolean; checking?: boolean } | null>(null);
   const [submission, setSubmission] = useState<SessionSubmissionResponse>(), [choices, setChoices] = useState<Record<string, string>>({});
   const [, credentialVersion] = useState(0);
   const round = sessionRound(draft), budget = sessionBudget(draft), locked = !state.canEdit || saving || tutorialBlocked;
@@ -115,7 +118,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const wiring = LoopEditorStateSchema.safeParse(draft.editorState.fieldValues.sessionWiring);
   const presets = sessionRoundInput(round, selectedTopic);
   const inputScope = `${selectedId}:${round}`;
-  const text = (kind: InputKind) => texts[inputScope]?.[kind] ?? '';
+  const text = (kind: InputKind) => texts[inputScope]?.[kind] ?? (demo?.active ? presets[kind] ?? '' : '');
   const changeText = (kind: InputKind, value: string) => { if (!tutorialBlockedRef.current) setTexts(previous => ({ ...previous, [inputScope]: { ...previous[inputScope], [kind]: value } })); };
   const clearAccepted = (sessionId: string, kind: InputKind, sent: string) => { const key = `${sessionId}:${round}`; setTexts(previous => previous[key]?.[kind] !== undefined && previous[key]?.[kind] !== sent ? previous : ({ ...previous, [key]: { ...previous[key], [kind]: '' } })); };
   const error = (value: unknown) => { setMessage(''); setActionFeedback(sessionFeedback(value)); };
@@ -331,7 +334,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       <section aria-label="这一轮学什么"><h4>这一轮学什么</h4>{copy.concept.map(line => <p key={line}>{line}</p>)}</section>
       <section aria-label="做完看什么"><h4>做完看什么</h4><p>{copy.observe}</p></section>
       {round >= 4 && <details className="session-format-reference"><summary>练习卷和自测卷的格式</summary>{FORMAT_SUMMARY.map(line => <p key={line}>{line}</p>)}{topics.map(topic => <details key={topic}><summary>发给模型的完整格式要求（{topicTitle(topic)}）</summary><RawText text={sessionArtifactFormat(topic)} label={topicTitle(topic) + ' 格式原文'} /></details>)}</details>}
-      <div className="actions"><button onClick={() => setTab('kernel')}>去接线</button><button onClick={() => setTab('sessions')}>去会话</button>{round < 5 && <button className="primary" disabled={locked || !topics.every(observed) || !compilation?.ok} onClick={() => { save(d => { d.solution = advanceSessionSolution(exactSolution(d), (round + 1) as SessionRound); d.editorState.fieldValues.sessionRound = round + 1; }); setHint(0); setTab('kernel'); }}>进入第 {round + 1} 轮</button>}</div>
+      <div className="actions"><button onClick={() => setTab('kernel')}>去接线</button><button onClick={() => setTab('sessions')}>去会话</button>{round < 5 && <button className="primary" disabled={locked || !topics.every(observed) || !compilation?.ok} onClick={() => { save(d => { d.solution = (demo?.active ? sessionRoundReference : advanceSessionSolution)(exactSolution(d), (round + 1) as SessionRound); d.editorState.fieldValues.sessionRound = round + 1; }); setHint(0); setTab('kernel'); }}>进入第 {round + 1} 轮</button>}</div>
       {round < 5 && !(topics.every(observed) && compilation?.ok) && <p className="session-next-note">A 和 B 都做完这一轮、接线也没有问题后，才能进入下一轮。</p>}
       <details className="session-help" open={hint > 0} onToggle={event => setHint(event.currentTarget.open ? 1 : 0)}><summary>卡住了？看提示</summary><p>{copy.help}</p><ul>{GENERAL_HELP.map(line => <li key={line}>{line}</li>)}</ul>{dev && <details><summary>当前实际内核的完整接线参考（只读）</summary><pre>{JSON.stringify(sessionRoundReference(exactSolution(draft), round), null, 2)}</pre></details>}</details>
     </div>}
