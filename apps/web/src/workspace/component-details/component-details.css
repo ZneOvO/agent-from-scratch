@@ -121,7 +121,7 @@
 .connection-actions { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .connection-actions span,.connection-message { color:var(--workshop-muted); font-size:12px; }
 .connection-advanced { font-size:12px; }
-/* 服务地址还没有放行：和普通提示分开，学习者要先看懂再点。 */
+/* 问学习者要不要信任这个服务地址：和普通提示分开，学习者要先看懂再点。 */
 .connection-endpoint { display:grid; gap:8px; justify-items:start; margin:10px 0; padding:12px 14px; border-radius:10px; background:var(--warning-soft); font-size:13px; line-height:1.6; }
 .connection-endpoint :is(h4,p) { margin:0; }
 .connection-endpoint h4 { color:var(--warning-ink); font-size:13px; }

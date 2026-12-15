@@ -5,12 +5,12 @@ import { normalizePublicUrl, type PublicRequest, type PublicResponse, type Publi
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
-/** allowed：页面现在能不能连这个地址。不能连的在发出之前就报错，说清楚要先放行。 */
+/** allowed：页面现在能不能连这个地址。不能连的在发出之前就报错，说清楚要先信任它。 */
 export function createFetchTransport(fetchImpl: FetchLike = (input, init) => fetch(input, init), allowed: (url: string) => boolean = () => true): PublicTransport {
   return { async open(input: PublicRequest): Promise<PublicResponse> {
     const requested = normalizePublicUrl(input.url, input.secretOrigin);
     input.signal.throwIfAborted();
-    if (!allowed(requested.href)) throw fault('ENDPOINT_NOT_ALLOWED', 'configuration', '这个服务地址还没有放行，请求没有发出。请双击 LLM Call，核对服务地址后点“放行并重新加载”。', ['endpoint']);
+    if (!allowed(requested.href)) throw fault('ENDPOINT_NOT_ALLOWED', 'configuration', '你还没有信任这个服务地址，请求没有发出。请双击 LLM Call，核对服务地址后点“信任这个地址并重新加载”。', ['endpoint']);
     let response: Response;
     try {
       const pending = fetchImpl(requested.href, {

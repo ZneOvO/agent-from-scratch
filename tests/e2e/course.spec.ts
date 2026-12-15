@@ -1,4 +1,4 @@
-// 学习者自己的进度：填 key、做第一关、解锁、刷新、放行自己的服务地址。模型的回复是假的，别的都是正式代码。
+// 学习者自己的进度：填 key、做第一关、解锁、刷新、信任自己填的服务地址。模型的回复是假的，别的都是正式代码。
 import type { Page } from '@playwright/test';
 import { button, closeModelConnection, databases, expect, FAKE_KEY, fillConnection, openCourse, openLevel, openModelConnection, passCanvasLevels, stored, test } from './support';
 
@@ -60,17 +60,17 @@ test('第 1–4 关依次解锁，第五关接过第四关的方案', async ({ p
   await expect(page.getByRole('region', { name: '第五关工作区' })).toBeVisible();
 });
 
-test('自己填的服务地址：放行之前连不上，确认并重新加载以后才能连', async ({ page, context, model, blocked }) => {
+test('自己填的服务地址：没有信任之前连不上，信任并重新加载以后才能连', async ({ page, context, model, blocked }) => {
   const outside: string[] = []; blocked.push('https://models.example', 'https://other.example');
   await context.route('https://models.example/**', route => { outside.push(route.request().url()); return model.handle(route); });
   await openCourse(page); await buildFirstLevel(page);
   await openModelConnection(page); await page.getByLabel('模型名称', { exact: true }).fill('my-model').catch(() => undefined);
   await fillConnection(page, { endpoint: 'https://models.example/v1', remember: true });
-  const approval = page.getByRole('region', { name: '放行服务地址' }); await expect(approval).toContainText('https://models.example');
+  const approval = page.getByRole('region', { name: '信任服务地址' }); await expect(approval).toContainText('https://models.example');
   // 绕过页面自己的检查也不行：浏览器按 CSP 拦下。
   expect(await page.evaluate(() => fetch('https://models.example/v1/anything').then(() => 'sent', () => 'blocked'))).toBe('blocked');
   expect(outside).toEqual([]);
-  await Promise.all([page.waitForEvent('load'), approval.getByRole('button', { name: '放行并重新加载' }).click()]);
+  await Promise.all([page.waitForEvent('load'), approval.getByRole('button', { name: '信任这个地址并重新加载' }).click()]);
   await openModelConnection(page); await expect(page.locator('.connection-phase')).toHaveText('已连接'); await expect(approval).toHaveCount(0); await closeModelConnection(page);
   await runAndEvaluate(page);
   expect(outside).toEqual(['https://models.example/v1/chat/completions']);

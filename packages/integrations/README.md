@@ -6,7 +6,7 @@
 
 - 把一次模型调用变成一条 Chat Completions 流式请求，把返回的流拼成完整的 `ModelResponse`。
 - 提供唯一的工具 `read_webpage`：给出网页的标题和正文，内容来自课程网页库的快照。
-- 管住出站请求：只允许公网 https 地址，限制跳转、体积和等待时间；页面没有放行的地址不发。
+- 管住出站请求：只允许公网 https 地址，限制跳转、体积和等待时间；页面不允许连的地址不发。
 - 给每次调用留下调用记录和内容摘要，供判分读取。
 - 在内容进入记录、事件和报错之前，把密钥抹掉。
 - 区分来源：正式入口产出的记录标 `real`，测试入口注入的传输永远标 `test`。
@@ -58,7 +58,7 @@
 - `node/` 另外依赖 `jsdom`、`@mozilla/readability`，都是开发依赖，不进页面。
 - 被依赖：
   - `apps/web/src/local-backend/`：正式工厂、来源核对、脱敏和错误工具。
-  - `apps/web/src`：`model-presets`（连接面板、连接控制器、地址放行）；`src/demo/` 用 `replay`。
+  - `apps/web/src`：`model-presets`（连接面板、连接控制器、允许连哪些地址）；`src/demo/` 用 `replay`。
   - `scripts/build-webpage-library.ts`：`node/library-build`。`scripts/level04-context-sizing.ts`：请求体的大小。
   - `testing/` 入口：`tests/fixtures/`、`apps/web/tests` 和其他包的测试。
 
@@ -99,7 +99,7 @@
 - 模型请求禁止跳转（`redirect: 'error'`）。不带 Cookie，不用缓存，不带来源页地址。
 - 响应体边读边数字节，超过上限报 `DOWNLOAD_LIMIT`。浏览器已经解压，所以下载上限和解压后上限按同一个数算。
 - 不做 DNS、固定 IP 和解压：这三件事浏览器自己做，网页代码管不了。跟随跳转时只知道最后到了哪个地址。
-- 页面没有放行的地址，请求发出之前就报 `ENDPOINT_NOT_ALLOWED`。真正拦住它的是页面的 CSP（`apps/web/src/local-backend/endpoint-policy.ts`），这里只是为了给出看得懂的原因。
+- 页面不允许连的地址，请求发出之前就报 `ENDPOINT_NOT_ALLOWED`。真正拦住它的是页面的 CSP（`apps/web/src/local-backend/endpoint-policy.ts`），这里只是为了给出看得懂的原因。
 - 断网、CORS 拒绝、被禁止的跳转，浏览器都只给 `TypeError`，统一映射成 `NETWORK_INTERRUPTED`；响应体读到一半断了是 `BODY_INTERRUPTED`。
 - 调用 `fetch` 之后就把这次调用记为 `sent`。浏览器不告诉网页请求是哪一刻发出去的。
 
@@ -126,5 +126,5 @@
 ## 以后要知道的
 
 - 支持工具调用的只有 `src/model.ts` 里列出的"地址 + 型号"组合。其他服务只能做纯文本调用：请求一旦带工具，发出前就报 `MODEL_CAPABILITY_UNKNOWN`，也就是第三关起用不了。
-- 新增一个验证过的服务，要同时改 `src/model.ts`（参数和能力）和 `src/model-presets.ts`（放行的来源）。
+- 新增一个验证过的服务，要同时改 `src/model.ts`（参数和能力）和 `src/model-presets.ts`（默认允许连的来源）。
 - 回放适配器按请求内容找回复，不是按第几次调用，做法见[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.11 节。

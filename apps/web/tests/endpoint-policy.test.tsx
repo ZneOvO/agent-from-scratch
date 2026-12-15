@@ -60,9 +60,9 @@ it('the connection panel explains a blocked address and reloads only after the l
   const Panel: typeof CanvasCredentialPanel = panel.CanvasCredentialPanel;
   const commit = async () => ({ ok: false as const, message: 'unused' });
   render(<Panel controller={h.controller} registry={h.registry} commit={commit} prepareImport={async () => h.controller} releaseImport={async () => undefined} reload={reload} />);
-  expect(screen.getByRole('region', { name: '放行服务地址' }).textContent).toContain('https://models.example');
+  expect(screen.getByRole('region', { name: '信任服务地址' }).textContent).toContain('https://models.example');
   expect(approvedEndpoints()).toEqual([]);
-  fireEvent.click(screen.getByRole('button', { name: '放行并重新加载' }));
+  fireEvent.click(screen.getByRole('button', { name: '信任这个地址并重新加载' }));
   expect(approvedEndpoints()).toEqual(['https://models.example']); expect(reload).toHaveBeenCalledOnce();
 });
 
@@ -70,5 +70,5 @@ it('shows no approval step for a verified service', async () => {
   policy.applyConnectPolicy({ models: true });
   const panel = await import('../src/components/CanvasCredentialPanel'), h = connectionFixture();
   render(<panel.CanvasCredentialPanel controller={h.controller} registry={h.registry} commit={async () => ({ ok: false, message: 'unused' })} prepareImport={async () => h.controller} releaseImport={async () => undefined} />);
-  expect(screen.queryByRole('region', { name: '放行服务地址' })).toBeNull();
+  expect(screen.queryByRole('region', { name: '信任服务地址' })).toBeNull();
 });

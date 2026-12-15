@@ -16,7 +16,7 @@ export interface CanvasCredentialPanelProps {
   consumers?(savedId: string): string[];
   /** Opens the teaching page on getting an API key. */
   onHelpApiKey?(): void;
-  /** 放行新地址以后重新加载页面。只给测试换掉。 */
+  /** 信任新地址以后重新加载页面。只给测试换掉。 */
   reload?(): void;
 }
 /** All mutation entry points are local to the inspected instance. Keys never enter a draft. */
@@ -70,7 +70,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       if (!configured.ok) { finish('设置已保存，但没连上。请再点一次“保存并连接”。'); return; }
       const result = intent === 'unbind' ? await target.unbind() : mode === 'saved' ? await target.restore() : value.trim() ? await target.bind(value, remember) : unchanged && remember !== target.snapshot().preference.autoRestore ? await target.remember(remember) : { ok: true as const };
       if (!receipt.isCurrent() || !live.current) return;
-      finish(intent === 'unbind' && result.ok ? '已断开这个组件的连接。保存的连接还在，别的组件不受影响。' : result.ok ? !demo?.active && !endpointAllowed(validation.data.connection.endpoint) ? '设置已保存。这个服务地址要先放行，才能运行。' : target.snapshot().ready ? '已连接。点“运行”时才会调用模型。' : '设置已保存。填上 API key 再保存，就能连上。' : target.snapshot().ready ? '已连接，但“记住连接”没保存成功。可以点“重试记住连接”。' : '设置已保存，但没连上。请再点一次“保存并连接”。');
+      finish(intent === 'unbind' && result.ok ? '已断开这个组件的连接。保存的连接还在，别的组件不受影响。' : result.ok ? !demo?.active && !endpointAllowed(validation.data.connection.endpoint) ? '设置已保存。要先信任这个服务地址，才能运行。' : target.snapshot().ready ? '已连接。点“运行”时才会调用模型。' : '设置已保存。填上 API key 再保存，就能连上。' : target.snapshot().ready ? '已连接，但“记住连接”没保存成功。可以点“重试记住连接”。' : '设置已保存，但没连上。请再点一次“保存并连接”。');
     } catch { finish('没有连上，请再试一次。'); }
     finally { if (live.current) setWorking(false); }
   }
@@ -109,12 +109,12 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       <div className="connection-actions connection-wide"><span>保存不花钱，运行时才调用模型。</span><button className="detail-primary" data-action="save-component-connection" onClick={() => void save()}>保存并连接</button></div>
     </fieldset>
     <p className="connection-message" role="status">{message || state.message}</p>
-    {blockedEndpoint && <section className="connection-endpoint" aria-label="放行服务地址">
-      <h4>这个服务地址还没有放行</h4>
+    {blockedEndpoint && <section className="connection-endpoint" aria-label="信任服务地址">
+      <h4>要信任这个服务地址吗？</h4>
       <p><code>{blockedEndpoint}</code></p>
-      <p>为了不让 key 发到别处，页面只能连验证过的模型服务（DeepSeek、Command Code）。核对地址没有填错，再放行。放行后页面会重新加载{state.remembered ? '' : '；没有勾“记住连接”的 key 要重新填一次'}。</p>
-      <p>自己填的服务不一定能用：它要允许网页直接调用，第三关起还要支持工具请求。</p>
-      <button disabled={busy} onClick={() => { if (approveEndpoint(blockedEndpoint)) (props.reload ?? (() => location.reload()))(); else setMessage('没有放行：浏览器不让这个页面保存数据。'); }}>放行并重新加载</button>
+      <p>你的 API key 会发到这个地址。为了不让 key 发到别处，页面默认只连验证过的模型服务（DeepSeek、Command Code）。请先核对地址没有填错，是你信得过的服务。点下面的按钮后，页面会重新加载{state.remembered ? '' : '；没有勾“记住连接”的 key 要重新填一次'}。</p>
+      <p>自己填的服务不一定能用：它要允许网页直接调用，而且目前只能用在第一、二关。第三关起要调用工具，只有上面两家的指定模型可以。</p>
+      <button disabled={busy} onClick={() => { if (approveEndpoint(blockedEndpoint)) (props.reload ?? (() => location.reload()))(); else setMessage('没有记下来：浏览器不让这个页面保存数据。'); }}>信任这个地址并重新加载</button>
     </section>}
     {state.errorCode === 'PERSISTENCE_FAILED' && state.ready && <button disabled={busy} onClick={() => void retryRemember()}>重试记住连接</button>}
     <details className="connection-advanced"><summary>模型参数（可选）</summary>
@@ -124,7 +124,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       <fieldset disabled={busy}><button onClick={() => { setMode('new'); setFields(officialConnection(controller.bindingId)); setSecret(''); }}>恢复 DeepSeek 默认设置</button><button onClick={() => void registry.list().catch(() => finish('读取失败，请再试一次。'))}>刷新已保存连接</button><button onClick={() => void save('unbind')}>断开这个组件</button></fieldset>
       <p>“断开”只影响这个组件，保存的连接还在。{names.length ? `正在用这个保存连接的组件：${names.join('、')}。` : ''}</p>
       <button disabled={busy || !state.preference.savedConnectionId || !controller.bridge} onClick={() => { setSecret(''); void controller.forget().then(result => finish(result.ok ? '已删掉保存的连接。这次还能用，下次打开要重新填 key。' : '没有删掉，请再试一次。')); }}>删除保存的连接</button>
-      {approved.length > 0 && <ul className="connection-approved" aria-label="放行过的服务地址">{approved.map(origin => <li key={origin}><code>{origin}</code><button disabled={busy} onClick={() => { withdrawEndpoint(origin); setApproved(approvedEndpoints()); finish('已取消放行，下次打开页面时生效。'); }}>取消放行</button></li>)}</ul>}
+      {approved.length > 0 && <ul className="connection-approved" aria-label="信任的服务地址">{approved.map(origin => <li key={origin}><code>{origin}</code><button disabled={busy} onClick={() => { withdrawEndpoint(origin); setApproved(approvedEndpoints()); finish('已不再信任这个地址，下次打开页面时生效。'); }}>不再信任</button></li>)}</ul>}
       <p>导出的文件里 key 是明文，请自己保管好。导入时会先让你核对，确认后才连接。</p><div className="connection-actions"><button disabled={busy || !controller.bridge} onClick={() => void importFile()}>导入凭据文件</button><button disabled={busy || !controller.bridge} onClick={() => void controller.exportFile()}>导出凭据文件</button></div>
     </details>
     {pending && <section aria-label="确认导入"><h3>核对要导入的连接</h3><p>{pending.connection.provider} · {pending.connection.model}</p><p>{pending.connection.endpoint}</p>{Object.keys(pending.connection.options).length > 0 && <p>模型参数：{Object.entries(pending.connection.options).map(([key, value]) => `${key} = ${String(value)}`).join('，')}</p>}<button disabled={busy} onClick={() => void save('import')}>确认导入并连接</button><button disabled={busy} onClick={() => { const target = importing; activeImport.current = undefined; setPending(undefined); setImporting(undefined); if (target) void props.releaseImport(target); }}>取消导入</button></section>}
