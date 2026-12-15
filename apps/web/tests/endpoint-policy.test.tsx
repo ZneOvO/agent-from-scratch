@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { createRealIntegrations } from '../../../packages/integrations/src';
+import { COMMON_MODEL_SERVICES, DEFAULT_MODEL_ORIGINS } from '../../../packages/integrations/src/model-presets';
 import { CanvasCredentialPanel } from '../src/components/CanvasCredentialPanel';
 import { officialConnection } from '../src/credentials/connection-controller';
 import { connectionFixture } from './connection-fixture';
@@ -14,10 +15,12 @@ beforeEach(async () => { vi.resetModules(); localStorage.clear(); document.head.
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const directive = () => document.head.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content');
 
-it('allows only this site and the verified services by default, and nothing but this site in the demo', () => {
+it('allows only this site and the listed services by default, and nothing but this site in the demo', () => {
   policy.applyConnectPolicy({ models: true });
-  expect(directive()).toBe("connect-src 'self' https://api.deepseek.com https://api.commandcode.ai");
+  expect(directive()).toBe(`connect-src 'self' ${DEFAULT_MODEL_ORIGINS.join(' ')}`);
+  expect(directive()).toContain(" https://api.deepseek.com https://api.commandcode.ai https://api.moonshot.cn ");
   expect(policy.endpointAllowed('https://api.deepseek.com/v1')).toBe(true);
+  for (const { endpoint } of COMMON_MODEL_SERVICES) expect(policy.endpointAllowed(endpoint)).toBe(true);
   expect(policy.endpointAllowed('https://models.example/v1')).toBe(false);
   document.head.innerHTML = ''; policy.applyConnectPolicy({ models: false });
   expect(directive()).toBe("connect-src 'self'"); expect(policy.endpointAllowed('https://api.deepseek.com')).toBe(false);
@@ -31,6 +34,13 @@ it('an approved address takes effect on the next page load, and can be withdrawn
   const reloaded: Policy = await import('../src/local-backend/endpoint-policy'); reloaded.applyConnectPolicy({ models: true });
   expect(directive()).toContain(' https://models.example'); expect(reloaded.endpointAllowed('https://models.example/v1')).toBe(true);
   reloaded.withdrawEndpoint('https://models.example'); expect(reloaded.approvedEndpoints()).toEqual([]);
+});
+
+it('an address that later joined the default list no longer counts as a choice of the learner', () => {
+  localStorage.setItem('agent-learning-allowed-endpoints-v1', JSON.stringify(['https://api.moonshot.cn', 'https://models.example']));
+  expect(policy.approvedEndpoints()).toEqual(['https://models.example']);
+  policy.applyConnectPolicy({ models: true });
+  expect(directive()!.split('https://api.moonshot.cn')).toHaveLength(2);
 });
 
 it('never puts anything but a plain https origin into the policy', () => {
@@ -60,9 +70,9 @@ it('the connection panel explains a blocked address and reloads only after the l
   const Panel: typeof CanvasCredentialPanel = panel.CanvasCredentialPanel;
   const commit = async () => ({ ok: false as const, message: 'unused' });
   render(<Panel controller={h.controller} registry={h.registry} commit={commit} prepareImport={async () => h.controller} releaseImport={async () => undefined} reload={reload} />);
-  expect(screen.getByRole('region', { name: '放行服务地址' }).textContent).toContain('https://models.example');
+  expect(screen.getByRole('region', { name: '信任服务地址' }).textContent).toContain('https://models.example');
   expect(approvedEndpoints()).toEqual([]);
-  fireEvent.click(screen.getByRole('button', { name: '放行并重新加载' }));
+  fireEvent.click(screen.getByRole('button', { name: '信任这个地址并重新加载' }));
   expect(approvedEndpoints()).toEqual(['https://models.example']); expect(reload).toHaveBeenCalledOnce();
 });
 
@@ -70,5 +80,14 @@ it('shows no approval step for a verified service', async () => {
   policy.applyConnectPolicy({ models: true });
   const panel = await import('../src/components/CanvasCredentialPanel'), h = connectionFixture();
   render(<panel.CanvasCredentialPanel controller={h.controller} registry={h.registry} commit={async () => ({ ok: false, message: 'unused' })} prepareImport={async () => h.controller} releaseImport={async () => undefined} />);
-  expect(screen.queryByRole('region', { name: '放行服务地址' })).toBeNull();
+  expect(screen.queryByRole('region', { name: '信任服务地址' })).toBeNull();
+  expect(screen.queryByText(/只能用在第一、二关/)).toBeNull();
+});
+
+it('a common service needs no approval, but the panel says it only works in the first two levels', async () => {
+  policy.applyConnectPolicy({ models: true });
+  const panel = await import('../src/components/CanvasCredentialPanel'), h = connectionFixture({ ...officialConnection(), endpoint: 'https://api.moonshot.cn/v1', model: 'custom', options: {} });
+  render(<panel.CanvasCredentialPanel controller={h.controller} registry={h.registry} commit={async () => ({ ok: false, message: 'unused' })} prepareImport={async () => h.controller} releaseImport={async () => undefined} />);
+  expect(screen.queryByRole('region', { name: '信任服务地址' })).toBeNull();
+  expect(screen.getByText(/这个服务目前只能用在第一、二关/)).toBeTruthy();
 });

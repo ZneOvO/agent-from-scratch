@@ -55,6 +55,38 @@ it('does not discard an unsubmitted endpoint on polling and closes with the shar
   fireEvent.change(screen.getByLabelText('服务地址'), { target: { value: 'https://unfinished.example' } }); await act(() => h.controller.refreshBinding());
   expect((screen.getByLabelText('服务地址') as HTMLInputElement).value).toBe('https://unfinished.example'); view.unmount(); await waitFor(() => expect(h.controller.snapshot().busy).toBe(false)); await act(() => h.controller.bind(dummy, false)); expect(h.controller.snapshot().ready).toBe(true);
 });
+const field = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+const choose = (service: string) => fireEvent.change(screen.getByLabelText('模型服务'), { target: { value: service } });
+it('choosing a service fills in its address, asks for the model name and drops a key typed for another service', async () => {
+  const h = await fixture(); render(<CanvasCredentialPanel {...h.props} />);
+  expect(field('模型服务')).toBe('deepseek'); expect(screen.queryByText(/这个服务目前只能用在第一、二关/)).toBeNull();
+  fireEvent.change(screen.getByLabelText('API key'), { target: { value: dummy } });
+  choose('Kimi');
+  expect([field('服务地址'), field('模型名称'), field('API key')]).toEqual(['https://api.moonshot.cn/v1', '', '']);
+  expect(screen.getByText(/这个服务目前只能用在第一、二关/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('API key'), { target: { value: dummy } }); fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));
+  await screen.findByText(/还没有填模型名称/); expect(h.commit).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('模型名称'), { target: { value: 'kimi-model' } }); fireEvent.change(screen.getByLabelText('API key'), { target: { value: dummy } }); fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));
+  await waitFor(() => expect(h.controller.snapshot().ready).toBe(true));
+  expect(h.commit.mock.lastCall![0].connection).toMatchObject({ provider: 'Kimi', endpoint: 'https://api.moonshot.cn/v1', model: 'kimi-model', options: {} });
+});
+it('both verified services come back complete, and going back to DeepSeek is the same connection as before', async () => {
+  const h = await fixture(); render(<CanvasCredentialPanel {...h.props} />);
+  choose('commandcode');
+  expect([field('服务地址'), field('模型名称'), field('思考模式')]).toEqual(['https://api.commandcode.ai/provider/v1', 'deepseek/deepseek-v4.1-flash', 'disabled']);
+  choose('Kimi'); expect(field('思考模式')).toBe(''); choose('deepseek');
+  fireEvent.change(screen.getByLabelText('API key'), { target: { value: dummy } }); fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));
+  await waitFor(() => expect(h.controller.snapshot().ready).toBe(true));
+  expect(h.commit.mock.lastCall![0].connection).toEqual(officialConnection('account-a'));
+});
+it('the chosen service follows a typed address, and “其他” leaves the address to the learner', async () => {
+  const h = await fixture(); render(<CanvasCredentialPanel {...h.props} />);
+  const type = (value: string) => fireEvent.change(screen.getByLabelText('服务地址'), { target: { value } });
+  type('https://api.deepseek.com/v1'); expect(field('模型服务')).toBe('deepseek');
+  type('https://models.example/v1'); expect(field('模型服务')).toBe('custom');
+  type('https://api.openai.com/v1'); expect(field('模型服务')).toBe('OpenAI');
+  choose('custom'); expect([field('模型服务'), field('服务地址'), field('模型名称')]).toEqual(['custom', '', '']);
+});
 it('retries only encrypted persistence in the same open form, replacing failure with the latest outcome', async () => {
   const h = await fixture();
   vi.mocked(h.bridge.saveConnection).mockRejectedValueOnce(new Error(dummy)).mockRejectedValueOnce(new Error(dummy));

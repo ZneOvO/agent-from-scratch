@@ -21,7 +21,7 @@ if (execFileSync('git', ['status', '--porcelain', '--', 'apps/web/src', 'package
 const root = process.env.TUTORIAL_RECORD_ROOT;
 if (!root) throw Error('先设 TUTORIAL_RECORD_ROOT（录制输出目录）。');
 const origin = process.env.TUTORIAL_BASE_URL ?? 'http://127.0.0.1:5173';
-/** 两个示例连接，key 都是无效的。地址用验证过的服务，画面上不会出现"放行"那一步。 */
+/** 两个示例连接，key 都是无效的。地址用验证过的服务，画面上不会出现"信任这个地址"那一步。 */
 const saved = [
   { connection: { id: 'alpha', provider: 'deepseek', endpoint: 'https://api.deepseek.com', model: 'deepseek-flash', options: { thinking: 'disabled' } }, secret: 'dummy-fixture-alpha' },
   { connection: { id: 'beta', provider: 'commandcode', endpoint: 'https://api.commandcode.ai/provider/v1', model: 'deepseek/deepseek-v4.1-flash', options: {} }, secret: 'dummy-fixture-beta' },

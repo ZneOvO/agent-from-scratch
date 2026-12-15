@@ -6,7 +6,7 @@
 
 - 把一次模型调用变成一条 Chat Completions 流式请求，把返回的流拼成完整的 `ModelResponse`。
 - 提供唯一的工具 `read_webpage`：给出网页的标题和正文，内容来自课程网页库的快照。
-- 管住出站请求：只允许公网 https 地址，限制跳转、体积和等待时间；页面没有放行的地址不发。
+- 管住出站请求：只允许公网 https 地址，限制跳转、体积和等待时间；页面不允许连的地址不发。
 - 给每次调用留下调用记录和内容摘要，供判分读取。
 - 在内容进入记录、事件和报错之前，把密钥抹掉。
 - 区分来源：正式入口产出的记录标 `real`，测试入口注入的传输永远标 `test`。
@@ -37,7 +37,7 @@
 | `src/real-host.ts` | "正式来源"登记处：`registerRealHost`、`verifyRealSessionSources`、`trackIntegrationSessionSources`。只有 `src/index.ts` 可以导入它，边界检查会拦 |
 | `src/host.ts` | `createHost(origin, credentials, transport, webpages)`：把模型适配器、网页适配器和证据仓库装到一起。`transport` 发模型请求，`webpages` 决定网页正文从哪来 |
 | `src/model.ts` | Chat Completions 适配器：请求体、SSE 解析、能力说明 |
-| `src/model-presets.ts` | `DEEPSEEK_SAMPLE`；`VERIFIED_MODEL_ORIGINS`：验证过的模型服务的来源，页面默认只允许连它们。前端直接导入 |
+| `src/model-presets.ts` | `DEEPSEEK_SAMPLE`；`VERIFIED_MODEL_SERVICES`：验证过的模型服务；`COMMON_MODEL_SERVICES`：常用的模型服务。连接面板的“模型服务”下拉框按这两份列出。`DEFAULT_MODEL_ORIGINS`：两者合起来的来源，页面默认只允许连它们。前端直接导入 |
 | `src/replay.ts` | 演示用的回放宿主，来源为 `test`，模型请求不出网。没有从包的入口导出，只有 `apps/web/src/demo/` 直接导入 |
 | `src/transport.ts` | 传输层的公共部分：`PublicRequest`、`PublicResponse`、`PublicTransport`、地址检查 `normalizePublicUrl`、`header`、`readBytes`、`decodeUtf8` |
 | `src/fetch-transport.ts` | `createFetchTransport(fetchImpl?, allowed?)`：用 fetch 发请求的传输层 |
@@ -58,7 +58,7 @@
 - `node/` 另外依赖 `jsdom`、`@mozilla/readability`，都是开发依赖，不进页面。
 - 被依赖：
   - `apps/web/src/local-backend/`：正式工厂、来源核对、脱敏和错误工具。
-  - `apps/web/src`：`model-presets`（连接面板、连接控制器、地址放行）；`src/demo/` 用 `replay`。
+  - `apps/web/src`：`model-presets`（连接面板、连接控制器、允许连哪些地址）；`src/demo/` 用 `replay`。
   - `scripts/build-webpage-library.ts`：`node/library-build`。`scripts/level04-context-sizing.ts`：请求体的大小。
   - `testing/` 入口：`tests/fixtures/`、`apps/web/tests` 和其他包的测试。
 
@@ -67,7 +67,7 @@
 ### 模型服务（`src/model.ts`）
 
 - 只支持 Chat Completions 的流式接口。服务地址后面自动补 `/chat/completions`，已经以它结尾就不补。
-- 请求固定带 `stream: true`、`stream_options.include_usage: true`、`max_tokens`。一次调用只发一条 POST，不重试，不跟随跳转。
+- 请求固定带 `stream: true`、`stream_options.include_usage: true`、`max_tokens`（OpenAI 和小米 MiMo 换成 `max_completion_tokens`）。一次调用只发一条 POST，不重试，不跟随跳转。
 - **两个预设组合会明确关闭思考**（`nonThinkingParameters`）：
   - `https://api.deepseek.com` + `deepseek-flash`（或旧名 `deepseek-v4-flash`）：发 `thinking: { type: 'disabled' }`。接口以 [DeepSeek 官方文档](https://api-docs.deepseek.com/zh-cn/)为准。
   - `https://api.commandcode.ai/provider/v1` + `deepseek/deepseek-v4.1-flash`：发 `reasoning_effort: 'off'`。
@@ -77,6 +77,45 @@
 - **一次模型回复最多接收 4 MiB**（`src/model.ts` 的 `MODEL_STREAM_BYTES`），数的是整条流，超过就报 `DOWNLOAD_LIMIT`。DeepSeek 每个 token 的分片约 287 字节，写满 8192 个 token 约 2.35 MB。它和运行上限里的 `maxDownloadBytes`、`maxDecodedBytes` 无关：那两项是读取网页的大小（2 MiB），会进入方案身份。
 - 流没有给出结束原因就断了，记为 `incomplete`，不补全。用量字段缺哪项，哪项就是 `null`。
 - 服务报错只映射成固定的几类（`providerFailure`）：401 密钥、402 或余额不足、型号不存在、403、404、429、5xx。不透传服务商的原始报错文字。
+
+### 默认名单
+
+页面不用学习者确认就能连的地址，写在 `src/model-presets.ts`。
+
+**五关都能用**：DeepSeek（`https://api.deepseek.com`）和 Command Code（`https://api.commandcode.ai/provider/v1`），型号限上面那两个组合。
+
+**只能用在第一、二关**：
+
+| 服务 | 服务地址 | 国际版地址 |
+| --- | --- | --- |
+| Kimi | `https://api.moonshot.cn/v1` | `https://api.moonshot.ai/v1` |
+| 阿里云百炼 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` |
+| 硅基流动 | `https://api.siliconflow.cn/v1` | `https://api.siliconflow.com/v1` |
+| MiniMax | `https://api.minimax.cn/v1` | `https://api.minimax.io/v1` |
+| 百度千帆 | `https://qianfan.baidubce.com/v2` | |
+| 阶跃星辰 | `https://api.stepfun.com/v1` | |
+| 魔搭 ModelScope | `https://api-inference.modelscope.cn/v1` | |
+| 小米 MiMo | `https://api.xiaomimimo.com/v1` | |
+| OpenAI | `https://api.openai.com/v1` | |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | |
+| OpenRouter | `https://openrouter.ai/api/v1` | |
+| xAI | `https://api.x.ai/v1` | |
+| Groq | `https://api.groq.com/openai/v1` | |
+| Together AI | `https://api.together.ai/v1` | |
+| Fireworks AI | `https://api.fireworks.ai/inference/v1` | |
+
+2026-12-15 查过：地址和各家官方文档一致；在 Edge 里用无效的 key 调用，网页都能读到服务的报错。**没有用真实 key 跑过**，所以成功的回复能不能读、格式对不对，还不知道。
+
+- 百炼的文档现在推荐每个工作空间自己的地址（`https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`），这里是仍然可用的旧地址。用自己的地址要点一次"信任"。
+- 有几家的文档没有写 `stream_options`：硅基流动、阶跃星辰、魔搭、小米 MiMo、OpenRouter、Together AI。
+
+同一天查过、没有加进来的：
+
+| 服务 | 原因 |
+| --- | --- |
+| 智谱（含国际版 Z.ai）、腾讯混元、Anthropic、NVIDIA | 跨域预检不通过，网页调用不了 |
+| 火山方舟、Cerebras | 预检通过，但 key 无效时的回复不带跨域头，网页读不到。真实 key 的回复没有试过 |
+| Mistral | 接口定义里没有 `stream_options`，也不收多余的参数，我们的请求会被拒绝 |
 
 ### 网页读取：两种来源共用的规则（`src/webpage.ts`）
 
@@ -99,7 +138,7 @@
 - 模型请求禁止跳转（`redirect: 'error'`）。不带 Cookie，不用缓存，不带来源页地址。
 - 响应体边读边数字节，超过上限报 `DOWNLOAD_LIMIT`。浏览器已经解压，所以下载上限和解压后上限按同一个数算。
 - 不做 DNS、固定 IP 和解压：这三件事浏览器自己做，网页代码管不了。跟随跳转时只知道最后到了哪个地址。
-- 页面没有放行的地址，请求发出之前就报 `ENDPOINT_NOT_ALLOWED`。真正拦住它的是页面的 CSP（`apps/web/src/local-backend/endpoint-policy.ts`），这里只是为了给出看得懂的原因。
+- 页面不允许连的地址，请求发出之前就报 `ENDPOINT_NOT_ALLOWED`。真正拦住它的是页面的 CSP（`apps/web/src/local-backend/endpoint-policy.ts`），这里只是为了给出看得懂的原因。
 - 断网、CORS 拒绝、被禁止的跳转，浏览器都只给 `TypeError`，统一映射成 `NETWORK_INTERRUPTED`；响应体读到一半断了是 `BODY_INTERRUPTED`。
 - 调用 `fetch` 之后就把这次调用记为 `sent`。浏览器不告诉网页请求是哪一刻发出去的。
 
@@ -126,5 +165,6 @@
 ## 以后要知道的
 
 - 支持工具调用的只有 `src/model.ts` 里列出的"地址 + 型号"组合。其他服务只能做纯文本调用：请求一旦带工具，发出前就报 `MODEL_CAPABILITY_UNKNOWN`，也就是第三关起用不了。
-- 新增一个验证过的服务，要同时改 `src/model.ts`（参数和能力）和 `src/model-presets.ts`（放行的来源）。
+- 新增一个验证过的服务，要同时改 `src/model.ts`（参数和能力）和 `src/model-presets.ts` 的 `VERIFIED_MODEL_SERVICES`。
+- 新增一个常用服务，改 `COMMON_MODEL_SERVICES` 和上面的名单。加之前要查的三件事写在代码注释里。服务商随时可能改跨域设置。
 - 回放适配器按请求内容找回复，不是按第几次调用，做法见[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.11 节。

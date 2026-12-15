@@ -54,7 +54,7 @@
   - 凭据文件：导入（选文件、确认、取消、记住、释放）和导出（下载一个文件）；
   - 离开页面前保存：`registerFlush`，把草稿、第五关存档和阅读进度写完；
   - 页面是否可见：教学媒体和画布动效用它决定是否播放。
-- **能连哪些模型服务**：默认只有验证过的服务，自己填的地址要在连接面板里点“放行并重新加载”。见[本地后端的说明](src/local-backend/README.md)。
+- **能连哪些模型服务**：默认是验证过的和常用的服务，别的地址要在连接面板里点“信任这个地址并重新加载”。见[本地后端的说明](src/local-backend/README.md)。
 
 ## 本地存储
 
@@ -67,7 +67,7 @@
 | `agent-learning-connections-v1` | 1 | `connections` | 本地后端：勾选“记住”的模型连接，含明文 key（`local-backend/browser-bridge.ts`） |
 
 - `IndexedWorkspace` 类的默认库名是 `agent-learning-workspace`，正式入口传的是带 `-v2` 的名字。
-- `localStorage` 放界面偏好（选中的关卡、选中的会话、画布紧凑视图、开发信息开关、已关闭的提示）、上次的页面会话标识，以及放行过的服务地址。
+- `localStorage` 放界面偏好（选中的关卡、选中的会话、画布紧凑视图、开发信息开关、已关闭的提示）、上次的页面会话标识，以及信任的服务地址。
 - `agent-learning-workspace-v2` 里的 `loopAttempts`、`credentialFileHandles`、`teachingVisits` 等几张表是旧版留下的，现在没有代码读写。留着是为了不升级学习者的数据库。
 - 跨标签页通知用 `BroadcastChannel`：草稿变更（`<库名>:drafts`）和第五关租约（`<库名>:session-lease`）。
 

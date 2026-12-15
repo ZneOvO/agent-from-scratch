@@ -90,7 +90,7 @@ corepack pnpm check
 corepack pnpm test:e2e
 ```
 
-**基线（2026-12-15，Windows 11）**：全部通过，没有失败，没有跳过。单元测试 118 个文件、1016 个用例；端到端 12 条。细节见 [tests/README.md](tests/README.md)。
+**基线（2026-12-15，Windows 11）**：全部通过，没有失败，没有跳过。单元测试 118 个文件、1026 个用例；端到端 13 条。细节见 [tests/README.md](tests/README.md)。
 
 ## 目录
 
@@ -114,7 +114,8 @@ corepack pnpm test:e2e
 - 学习数据都在这个浏览器里。换浏览器、换电脑、清除站点数据，进度就没了。
 - API key 默认只留在页面内存里，刷新或关掉页面就没了。勾选“记住连接”后存进这个浏览器的 IndexedDB，**没有加密**，公用电脑上不要勾。
 - key 只由浏览器直接发给你选的模型服务，不写进草稿、运行记录和日志。
-- 页面默认只能连本站和验证过的模型服务（DeepSeek、Command Code）。自己填的服务地址要先点“放行并重新加载”。
+- 页面默认只能连本站和[名单里的模型服务](packages/integrations/README.md#默认名单)：DeepSeek、Command Code，以及 Kimi、阿里云百炼、OpenAI 等常用服务。别的地址要先点“信任这个地址并重新加载”。
+- 五关都能用的只有 DeepSeek 和 Command Code 的指定模型。其他服务只能用在第一、二关。
 - 导出的凭据文件含明文密钥，自己保管好，不要提交到 Git。
 - 0.4.0 桌面版的数据不迁移。
 
