@@ -27,6 +27,7 @@ export const LevelManifestSchema = z.strictObject({
   rewards: z.array(VersionedRefSchema), allowedPurposes: z.array(RunPurposeSchema)
 });
 export type LevelManifest = z.infer<typeof LevelManifestSchema>;
+/** futureRoute：还没开放的关卡，按顺序接在 levels 后面。 */
 export const CourseManifestSchema = z.strictObject({ id: IdSchema, version: z.literal(VERSIONS.course), productVersion: z.literal(VERSIONS.product), title: z.string(), levels: z.array(VersionedRefSchema), futureRoute: z.array(z.strictObject({ title: z.string(), description: z.string() })) });
 export type CourseManifest = z.infer<typeof CourseManifestSchema>;
 export const TeachingContentSchema = z.strictObject({ id: IdSchema, version: VersionSchema, title: z.string(), markdown: z.string(), images: z.array(z.strictObject({ src: z.string().regex(/^\/(?!\/)/), alt: z.string() })) });

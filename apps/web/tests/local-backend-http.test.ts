@@ -21,9 +21,9 @@ it('answers session, course and level requests in the shapes the page client alr
   expect(session).toMatchObject({ activeRuns: [], activeEvaluations: [], credentials: [] });
   expect(await h.ok('/canvas/workspace')).toEqual({ canvasVersion: '2.0.0', workspaceId: h.workspaceId, origin: 'test' });
   const { course } = await h.api.getCourse(VERSIONS.course);
-  // 第 1–5 关都已经接通。以后目录里出现还没接通的关卡时，它们只在"后续路线"里说明。
+  // 第 1–5 关都已经接通；第 6–11 关登记为还没开放，没有接口可以调用。
   expect(course.levels.map(level => level.id)).toEqual(['connect-model', 'compose-messages', 'call-tools', 'build-loop', 'session-control']);
-  expect(course.futureRoute.some(item => item.description.includes('网页版还没有接通'))).toBe(false);
+  expect(course.futureRoute.map(item => item.title)).toEqual(['上下文管理与压缩', 'Skill 与项目资源', '长期记忆', '编程工具与权限', '子 Agent：委托与并行', '综合挑战']);
   for (const ref of course.levels) expect((await h.api.getLevel(ref.id, ref.version)).level.id).toBe(ref.id);
   await expect(h.api.getLevel('no-such-level', '1.0.0')).rejects.toMatchObject({ code: 'NOT_FOUND' });
   await expect(h.api.getCourse('9.9.9')).rejects.toBeInstanceOf(ApiFailure);

@@ -134,12 +134,11 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
   function course(version: string): CourseManifest {
     const found = registration.catalog.getCourse(version);
     if (!found) throw new HttpFault(404, 'NOT_FOUND');
-    // 网页版现在接通了第 1–5 关。还没接通的关卡不放进目录，改在"后续路线"里说明，
-    // 免得页面去调用还不存在的接口。
+    // 没接通的关卡不放进目录，列在"还没开放"里，免得页面去调用不存在的接口。
     const pending = found.levels.filter(ref => !localLevel(ref.id));
     return {
       ...found, levels: found.levels.filter(ref => localLevel(ref.id)),
-      futureRoute: [...pending.map(ref => ({ title: registration.catalog.getLevel(ref.id, ref.version)?.title ?? ref.id, description: '网页版还没有接通这一关，后续版本补上。' })), ...found.futureRoute],
+      futureRoute: [...pending.map(ref => ({ title: registration.catalog.getLevel(ref.id, ref.version)?.title ?? ref.id, description: '这一关还没做好' })), ...found.futureRoute],
     };
   }
   function level(id: string, version: string) {

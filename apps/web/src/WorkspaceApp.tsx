@@ -185,7 +185,11 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
           <strong>第 {index + 1} 关 · {level.title}</strong>
           <small>{passed ? (current ? '已通关 · 当前关卡' : '已通关 · 可重玩') : open ? (current ? '当前关卡' : '已开放') : '完成前一关后开放'}</small>
         </button>;
-      })}{course?.futureRoute.map(item => <p className="future" key={item.title}>{item.title}<small>{item.description}</small></p>)}</div>
+      })}{course?.futureRoute.map((item, index) => <div className="course-level" key={item.title} data-state="upcoming">
+          <span className="course-level-mark">{levels.length + index + 1}</span>
+          <strong>第 {levels.length + index + 1} 关 · {item.title}</strong>
+          <small>未开放 · {item.description}</small>
+        </div>)}</div>
       {demo && !demo.active && <a className="course-demo" href={demo.enter()}>没有 API key？先看演示</a>}
       <div className="course-version"><span>版本 v{VERSIONS.product}</span><label className="course-dev-info"><input type="checkbox" checked={devInfo} onChange={event => setShowDevInfo(event.target.checked)} />显示开发信息</label></div>
     </nav>
