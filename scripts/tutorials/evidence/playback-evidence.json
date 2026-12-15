@@ -1,0 +1,313 @@
+{
+  "scope": "Product catalog and the actual TutorialPlayer",
+  "surface": "Headless Chromium, fresh isolated context per clip, all external routes blocked. Host visibility is exercised through the player prop; actual window minimise is not covered here.",
+  "results": [
+    {
+      "id": "l1-connection",
+      "src": "/tutorials/video/v7/l1-connection.webm",
+      "pageId": "l1-connection-fields",
+      "topicId": "model-connection",
+      "levelId": "connect-model",
+      "sha256": "d7a1ff89e1d768553f5c068c8e1e70de58e870ca2dc7fd223de4de3c403a6784",
+      "width": 960,
+      "height": 680,
+      "duration": 16.84,
+      "muted": true,
+      "volume": 0,
+      "paused": {
+        "paused": true,
+        "time": 0.022
+      },
+      "currentTime": 0.2528,
+      "visibility": "visible",
+      "looped": true,
+      "naturalSamples": 64,
+      "naturalMaxTime": 16.688,
+      "replay": {
+        "time": 0.1142,
+        "paused": false
+      },
+      "stopped": {
+        "paused": true,
+        "time": 0.1163
+      },
+      "unmounted": {
+        "connected": false,
+        "paused": true,
+        "src": null
+      },
+      "fallbackSteps": 4,
+      "errors": [],
+      "external": []
+    },
+    {
+      "id": "l1-connection-independent",
+      "src": "/tutorials/video/v7/l1-connection-independent.webm",
+      "pageId": "l1-connection-reuse",
+      "topicId": "model-connection",
+      "levelId": "connect-model",
+      "sha256": "bb794c7c8153fa5072ebd0ea5d9e3c42484bc1f51e946ac18c1e17ed35b58eb2",
+      "width": 960,
+      "height": 680,
+      "duration": 41.88,
+      "muted": true,
+      "volume": 0,
+      "paused": {
+        "paused": true,
+        "time": 0.0175
+      },
+      "currentTime": 0.2267,
+      "visibility": "visible",
+      "looped": true,
+      "naturalSamples": 159,
+      "naturalMaxTime": 41.6762,
+      "replay": {
+        "time": 0.1145,
+        "paused": false
+      },
+      "stopped": {
+        "paused": true,
+        "time": 0.1165
+      },
+      "unmounted": {
+        "connected": false,
+        "paused": true,
+        "src": null
+      },
+      "fallbackSteps": 4,
+      "errors": [],
+      "external": []
+    },
+    {
+      "id": "l1-connect",
+      "src": "/tutorials/video/v7/l1-connect.webm",
+      "pageId": "l1-canvas-drag",
+      "topicId": "canvas-connect",
+      "levelId": "connect-model",
+      "sha256": "d3f6a6b2e8a62e604e7a0d443cd4ce29fbbb50b738e900d757d77d062e8f310d",
+      "width": 1120,
+      "height": 520,
+      "duration": 16.4,
+      "muted": true,
+      "volume": 0,
+      "paused": {
+        "paused": true,
+        "time": 0.0193
+      },
+      "currentTime": 0.1531,
+      "visibility": "visible",
+      "looped": true,
+      "naturalSamples": 63,
+      "naturalMaxTime": 16.1812,
+      "replay": {
+        "time": 0.1139,
+        "paused": false
+      },
+      "stopped": {
+        "paused": true,
+        "time": 0.1161
+      },
+      "unmounted": {
+        "connected": false,
+        "paused": true,
+        "src": null
+      },
+      "fallbackSteps": 3,
+      "errors": [],
+      "external": []
+    },
+    {
+      "id": "l2-history",
+      "src": "/tutorials/video/v6/l2-history.webm",
+      "pageId": "l2-history-action",
+      "topicId": "append-real-history",
+      "levelId": "compose-messages",
+      "sha256": "629bfa9862a0e6fb8cc5e8c543a0119e3655fa764847419b960968cbd9bc251f",
+      "width": 960,
+      "height": 680,
+      "duration": 22.6,
+      "muted": true,
+      "volume": 0,
+      "paused": {
+        "paused": true,
+        "time": 0.0191
+      },
+      "currentTime": 0.1149,
+      "visibility": "visible",
+      "looped": true,
+      "naturalSamples": 87,
+      "naturalMaxTime": 22.5499,
+      "replay": {
+        "time": 0.1147,
+        "paused": false
+      },
+      "stopped": {
+        "paused": true,
+        "time": 0.1181
+      },
+      "unmounted": {
+        "connected": false,
+        "paused": true,
+        "src": null
+      },
+      "fallbackSteps": 4,
+      "errors": [],
+      "external": []
+    },
+    {
+      "id": "l3-results",
+      "src": "/tutorials/video/v6/l3-results.webm",
+      "pageId": "l3-result-details",
+      "topicId": "tool-results",
+      "levelId": "call-tools",
+      "sha256": "acce1a2cd91a116ab02926beb5f8fb3fc7255ce4fc940bb476f37afc6554c8d9",
+      "width": 960,
+      "height": 680,
+      "duration": 25,
+      "muted": true,
+      "volume": 0,
+      "paused": {
+        "paused": true,
+        "time": 0.0195
+      },
+      "currentTime": 0.1161,
+      "visibility": "visible",
+      "looped": true,
+      "naturalSamples": 96,
+      "naturalMaxTime": 24.8901,
+      "replay": {
+        "time": 0.114,
+        "paused": false
+      },
+      "stopped": {
+        "paused": true,
+        "time": 0.1161
+      },
+      "unmounted": {
+        "connected": false,
+        "paused": true,
+        "src": null
+      },
+      "fallbackSteps": 3,
+      "errors": [],
+      "external": []
+    },
+    {
+      "id": "l4-layers",
+      "src": "/tutorials/video/v6/l4-layers.webm",
+      "pageId": "l4-layers",
+      "topicId": "data-and-control",
+      "levelId": "build-loop",
+      "sha256": "faf6f8bd7dc18425567c828bb0abaffd9d7ca1e6873c1e2e33f84e78d71ccbfd",
+      "width": 1120,
+      "height": 620,
+      "duration": 12.28,
+      "muted": true,
+      "volume": 0,
+      "paused": {
+        "paused": true,
+        "time": 0.0196
+      },
+      "currentTime": 0.1809,
+      "visibility": "visible",
+      "looped": true,
+      "naturalSamples": 48,
+      "naturalMaxTime": 12.1931,
+      "replay": {
+        "time": 0.1085,
+        "paused": false
+      },
+      "stopped": {
+        "paused": true,
+        "time": 0.1111
+      },
+      "unmounted": {
+        "connected": false,
+        "paused": true,
+        "src": null
+      },
+      "fallbackSteps": 3,
+      "errors": [],
+      "external": []
+    },
+    {
+      "id": "l5-sessions",
+      "src": "/tutorials/video/v6/l5-sessions.webm",
+      "pageId": "l5-create-ab",
+      "topicId": "session-ab",
+      "levelId": "session-control",
+      "sha256": "e62d2cc7e76574bdc7c7eaaa62dadb0e19e5f19129e3b977c376e21320e31139",
+      "width": 1120,
+      "height": 620,
+      "duration": 35.12,
+      "muted": true,
+      "volume": 0,
+      "paused": {
+        "paused": true,
+        "time": 0.0206
+      },
+      "currentTime": 0.1707,
+      "visibility": "visible",
+      "looped": true,
+      "naturalSamples": 134,
+      "naturalMaxTime": 35.0395,
+      "replay": {
+        "time": 0.1132,
+        "paused": false
+      },
+      "stopped": {
+        "paused": true,
+        "time": 0.1154
+      },
+      "unmounted": {
+        "connected": false,
+        "paused": true,
+        "src": null
+      },
+      "fallbackSteps": 4,
+      "errors": [],
+      "external": []
+    },
+    {
+      "id": "l5-model-connection",
+      "src": "/tutorials/video/v7/l5-model-connection.webm",
+      "pageId": "l5-model-instance",
+      "topicId": "session-ab",
+      "levelId": "session-control",
+      "sha256": "8becc67ec327d07151bcb2f9709e337a9b9b89268405300c6e9a5db3b5432a09",
+      "width": 960,
+      "height": 680,
+      "duration": 28.04,
+      "muted": true,
+      "volume": 0,
+      "paused": {
+        "paused": true,
+        "time": 0.0187
+      },
+      "currentTime": 0.1771,
+      "visibility": "visible",
+      "looped": true,
+      "naturalSamples": 107,
+      "naturalMaxTime": 27.8718,
+      "replay": {
+        "time": 0.1259,
+        "paused": false
+      },
+      "stopped": {
+        "paused": true,
+        "time": 0.1281
+      },
+      "unmounted": {
+        "connected": false,
+        "paused": true,
+        "src": null
+      },
+      "fallbackSteps": 5,
+      "errors": [],
+      "external": []
+    }
+  ],
+  "failures": [],
+  "realModelRequests": 0,
+  "realWebToolRequests": 0
+}

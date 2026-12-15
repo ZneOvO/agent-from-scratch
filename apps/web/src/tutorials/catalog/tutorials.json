@@ -257,9 +257,9 @@
                 "想下次免填就勾选“记住连接”，再点“保存并连接”。",
                 "看到“已连接”，就可以运行了。"
               ],
-              "source": "当前产品实录；来源提交 c4d3ebfb839a559a360db2344bd97f7f46b20985；隔离无效示例数据",
-              "src": "/tutorials/video/v6/l1-connection.webm",
-              "poster": "/tutorials/video/v6/l1-connection-poster.png",
+              "source": "当前产品实录；来源提交 2bc62725c548bfc0de2ef5dd25a805f64e33a23e；隔离无效示例数据",
+              "src": "/tutorials/video/v7/l1-connection.webm",
+              "poster": "/tutorials/video/v7/l1-connection-poster.png",
               "mimeType": "video/webm"
             },
             "layout": "recording"
@@ -318,9 +318,9 @@
                 "再把第二个改成也用 alpha，保存。",
                 "分别重新打开两个组件，各自的连接都没变。"
               ],
-              "source": "当前产品实录；来源提交 c4d3ebfb839a559a360db2344bd97f7f46b20985；隔离无效示例数据",
-              "src": "/tutorials/video/v6/l1-connection-independent.webm",
-              "poster": "/tutorials/video/v6/l1-connection-independent-poster.png",
+              "source": "当前产品实录；来源提交 2bc62725c548bfc0de2ef5dd25a805f64e33a23e；隔离无效示例数据",
+              "src": "/tutorials/video/v7/l1-connection-independent.webm",
+              "poster": "/tutorials/video/v7/l1-connection-independent-poster.png",
               "mimeType": "video/webm"
             },
             "layout": "recording"
@@ -346,9 +346,9 @@
                 "从本轮用户消息右边的“文本”拖到 LLM Call 左边的“文本”。",
                 "再从 LLM Call 右边的“文本”拖到实际输出左边的“文本”。"
               ],
-              "source": "当前产品实录；来源提交 c4d3ebfb839a559a360db2344bd97f7f46b20985；隔离无效示例数据",
-              "src": "/tutorials/video/v6/l1-connect.webm",
-              "poster": "/tutorials/video/v6/l1-connect-poster.png",
+              "source": "当前产品实录；来源提交 2bc62725c548bfc0de2ef5dd25a805f64e33a23e；隔离无效示例数据",
+              "src": "/tutorials/video/v7/l1-connect.webm",
+              "poster": "/tutorials/video/v7/l1-connect-poster.png",
               "mimeType": "video/webm"
             },
             "layout": "recording"
@@ -2076,9 +2076,9 @@
                 "再点第二个 LLM Call 的“连接模型”，选它自己的连接，保存后回来。",
                 "保存连接不花钱，在“会话”里点“开始运行”时才会调用模型。"
               ],
-              "source": "当前产品实录；来源提交 c4d3ebfb839a559a360db2344bd97f7f46b20985；隔离无效示例数据",
-              "src": "/tutorials/video/v6/l5-model-connection.webm",
-              "poster": "/tutorials/video/v6/l5-model-connection-poster.png",
+              "source": "当前产品实录；来源提交 2bc62725c548bfc0de2ef5dd25a805f64e33a23e；隔离无效示例数据",
+              "src": "/tutorials/video/v7/l5-model-connection.webm",
+              "poster": "/tutorials/video/v7/l5-model-connection-poster.png",
               "mimeType": "video/webm"
             },
             "layout": "recording"

@@ -1,5 +1,4 @@
 import {readFile,writeFile}from'node:fs/promises';import{createHash}from'node:crypto';import{deflateRawSync}from'node:zlib';
-const evidenceRoot=process.env.TUTORIAL_EVIDENCE_DIR ?? 'docs/work-products/canvas-teaching-content-refinement/n04';
 const sha=b=>createHash('sha256').update(b).digest('hex'),manifest=JSON.parse(await readFile('apps/web/public/tutorials/media-manifest.json','utf8'));const checks=[];const shipped=[...manifest.assets,...(manifest.retainedHistoricalAssets??[])];
 for(const asset of shipped){const source=await readFile('apps/web/public'+asset.path),built=await readFile('dist/web'+asset.path);if(sha(source)!==asset.sha256||sha(built)!==asset.sha256)throw Error('Media bytes mismatch: '+asset.path);checks.push({path:asset.path,sha256:asset.sha256,sourceAndDistMatch:true});}
 const meta=await readFile('apps/web/public/tutorials/media-manifest.json'),distMeta=await readFile('dist/web/tutorials/media-manifest.json');if(!meta.equals(distMeta))throw Error('Manifest differs in dist');

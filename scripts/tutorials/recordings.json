@@ -5,11 +5,11 @@
     {
       "id": "l1-connection",
       "status": "verified",
-      "reason": "学习体验改版后按新界面重录：真实渲染器、隔离服务、无效示例数据。",
-      "src": "/tutorials/video/v6/l1-connection.webm",
-      "poster": "/tutorials/video/v6/l1-connection-poster.png",
-      "sourceCommit": "c4d3ebfb839a559a360db2344bd97f7f46b20985",
-      "playbackEvidence": "docs/work-products/learner-experience/media/playback-evidence.json",
+      "reason": "纯网页版按新界面重录：真实页面和本地后端，模型回复来自演示脚本，示例 key 无效。",
+      "src": "/tutorials/video/v7/l1-connection.webm",
+      "poster": "/tutorials/video/v7/l1-connection-poster.png",
+      "sourceCommit": "2bc62725c548bfc0de2ef5dd25a805f64e33a23e",
+      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
       "alt": "双击 LLM Call，粘贴 API key，保存并连接",
       "fallbackSteps": [
         "双击画布上的 LLM Call，选“新连接”。",
@@ -17,19 +17,18 @@
         "想下次免填就勾选“记住连接”，再点“保存并连接”。",
         "看到“已连接”，就可以运行了。"
       ],
-      "recordingEvidence": "docs/work-products/learner-experience/media/recording/l1-connection.json",
+      "recordingEvidence": "scripts/tutorials/evidence/recording/l1-connection.json",
       "posterPhase": "filled",
-      "recordingScript": "scripts/tutorials/recording/record.mjs",
-      "fixtureScript": "scripts/tutorials/recording/server.ts"
+      "recordingScript": "scripts/tutorials/recording/record.mjs"
     },
     {
       "id": "l1-connection-independent",
       "status": "verified",
-      "reason": "学习体验改版后按新界面重录：真实渲染器、隔离服务、无效示例数据。",
-      "src": "/tutorials/video/v6/l1-connection-independent.webm",
-      "poster": "/tutorials/video/v6/l1-connection-independent-poster.png",
-      "sourceCommit": "c4d3ebfb839a559a360db2344bd97f7f46b20985",
-      "playbackEvidence": "docs/work-products/learner-experience/media/playback-evidence.json",
+      "reason": "纯网页版按新界面重录：真实页面和本地后端，模型回复来自演示脚本，示例 key 无效。",
+      "src": "/tutorials/video/v7/l1-connection-independent.webm",
+      "poster": "/tutorials/video/v7/l1-connection-independent-poster.png",
+      "sourceCommit": "2bc62725c548bfc0de2ef5dd25a805f64e33a23e",
+      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
       "alt": "两个 LLM Call 各自选择已保存的连接",
       "fallbackSteps": [
         "打开第一个 LLM Call，在“已保存连接”里选 alpha，保存。",
@@ -37,29 +36,27 @@
         "再把第二个改成也用 alpha，保存。",
         "分别重新打开两个组件，各自的连接都没变。"
       ],
-      "recordingEvidence": "docs/work-products/learner-experience/media/recording/l1-connection-independent.json",
+      "recordingEvidence": "scripts/tutorials/evidence/recording/l1-connection-independent.json",
       "posterPhase": "b-beta",
-      "recordingScript": "scripts/tutorials/recording/record.mjs",
-      "fixtureScript": "scripts/tutorials/recording/server.ts"
+      "recordingScript": "scripts/tutorials/recording/record.mjs"
     },
     {
       "id": "l1-connect",
       "status": "verified",
-      "reason": "学习体验改版后按新界面重录：真实渲染器、隔离服务、无效示例数据。",
-      "src": "/tutorials/video/v6/l1-connect.webm",
-      "poster": "/tutorials/video/v6/l1-connect-poster.png",
-      "sourceCommit": "c4d3ebfb839a559a360db2344bd97f7f46b20985",
-      "playbackEvidence": "docs/work-products/learner-experience/media/playback-evidence.json",
+      "reason": "纯网页版按新界面重录：真实页面和本地后端，模型回复来自演示脚本，示例 key 无效。",
+      "src": "/tutorials/video/v7/l1-connect.webm",
+      "poster": "/tutorials/video/v7/l1-connect-poster.png",
+      "sourceCommit": "2bc62725c548bfc0de2ef5dd25a805f64e33a23e",
+      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
       "alt": "把组件拖到画布上，再从输出拖到输入连线",
       "fallbackSteps": [
         "在组件箱里按住 LLM Call，拖到画布上松手。",
         "从本轮用户消息右边的“文本”拖到 LLM Call 左边的“文本”。",
         "再从 LLM Call 右边的“文本”拖到实际输出左边的“文本”。"
       ],
-      "recordingEvidence": "docs/work-products/learner-experience/media/recording/l1-connect.json",
+      "recordingEvidence": "scripts/tutorials/evidence/recording/l1-connect.json",
       "posterPhase": "connected",
-      "recordingScript": "scripts/tutorials/recording/record.mjs",
-      "fixtureScript": "scripts/tutorials/recording/server.ts"
+      "recordingScript": "scripts/tutorials/recording/record.mjs"
     },
     {
       "id": "l2-history",
@@ -68,7 +65,7 @@
       "src": "/tutorials/video/v6/l2-history.webm",
       "poster": "/tutorials/video/v6/l2-history-poster.png",
       "sourceCommit": "c4d3ebfb839a559a360db2344bd97f7f46b20985",
-      "playbackEvidence": "docs/work-products/learner-experience/media/playback-evidence.json",
+      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
       "alt": "练习通过后，把这次问答加入历史",
       "fallbackSteps": [
         "运行这一轮的问题，等结果保存好。",
@@ -76,10 +73,8 @@
         "在“练习用的问题和历史”窗口里，点“把这次问答加入历史，进入下一轮”。",
         "进入下一轮后点“查看任务”，能看到刚加进去的用户问题和模型回答。"
       ],
-      "recordingEvidence": "docs/work-products/learner-experience/media/recording/l2-history.json",
       "posterPhase": "real-history",
-      "recordingScript": "scripts/tutorials/recording/record.mjs",
-      "fixtureScript": "scripts/tutorials/recording/server.ts"
+      "recordingScript": "scripts/tutorials/recording/record.mjs"
     },
     {
       "id": "l3-results",
@@ -88,17 +83,15 @@
       "src": "/tutorials/video/v6/l3-results.webm",
       "poster": "/tutorials/video/v6/l3-results-poster.png",
       "sourceCommit": "c4d3ebfb839a559a360db2344bd97f7f46b20985",
-      "playbackEvidence": "docs/work-products/learner-experience/media/playback-evidence.json",
+      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
       "alt": "在本轮详情里查看工具请求和读到的内容",
       "fallbackSteps": [
         "确认 Tool Use 的“工具结果”连到了实际输出，再运行。",
         "双击 Tool Use，打开“本轮详情”，看模型要读的网址和读到的内容。",
         "再看右侧“运行结果”，确认实际输出收到的是同一份内容。"
       ],
-      "recordingEvidence": "docs/work-products/learner-experience/media/recording/l3-results.json",
       "posterPhase": "source-url",
-      "recordingScript": "scripts/tutorials/recording/record.mjs",
-      "fixtureScript": "scripts/tutorials/recording/server.ts"
+      "recordingScript": "scripts/tutorials/recording/record.mjs"
     },
     {
       "id": "l4-layers",
@@ -107,17 +100,15 @@
       "src": "/tutorials/video/v6/l4-layers.webm",
       "poster": "/tutorials/video/v6/l4-layers-poster.png",
       "sourceCommit": "c4d3ebfb839a559a360db2344bd97f7f46b20985",
-      "playbackEvidence": "docs/work-products/learner-experience/media/playback-evidence.json",
+      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
       "alt": "切换“数据 / 执行 / 全部”视图，认识圆的和方的端口",
       "fallbackSteps": [
         "在画布工具栏选“数据”，只看传内容的线和圆的端口。",
         "切到“执行”，会显示方的执行端口和决定先后顺序的线。",
         "切回“全部”，两种线一起看；切换视图不会改动连线。"
       ],
-      "recordingEvidence": "docs/work-products/learner-experience/media/recording/l4-layers.json",
       "posterPhase": "control",
-      "recordingScript": "scripts/tutorials/recording/record.mjs",
-      "fixtureScript": "scripts/tutorials/recording/server.ts"
+      "recordingScript": "scripts/tutorials/recording/record.mjs"
     },
     {
       "id": "l5-sessions",
@@ -126,7 +117,7 @@
       "src": "/tutorials/video/v6/l5-sessions.webm",
       "poster": "/tutorials/video/v6/l5-sessions-poster.png",
       "sourceCommit": "c4d3ebfb839a559a360db2344bd97f7f46b20985",
-      "playbackEvidence": "docs/work-products/learner-experience/media/playback-evidence.json",
+      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
       "alt": "新建会话 A 和 B，各存好当前任务，先不运行",
       "fallbackSteps": [
         "在“会话”里点“新建会话”，填会话名称，主题选“A · 算术”。",
@@ -134,19 +125,17 @@
         "再点“新建会话”，主题选“B · 条件分支”，同样保存 B 的当前任务。",
         "在“正在查看”里切回 A，A 的当前任务还在。"
       ],
-      "recordingEvidence": "docs/work-products/learner-experience/media/recording/l5-sessions.json",
       "posterPhase": "back-to-a",
-      "recordingScript": "scripts/tutorials/recording/record.mjs",
-      "fixtureScript": "scripts/tutorials/recording/server.ts"
+      "recordingScript": "scripts/tutorials/recording/record.mjs"
     },
     {
       "id": "l5-model-connection",
       "status": "verified",
-      "reason": "学习体验改版后按新界面重录：真实渲染器、隔离服务、无效示例数据。",
-      "src": "/tutorials/video/v6/l5-model-connection.webm",
-      "poster": "/tutorials/video/v6/l5-model-connection-poster.png",
-      "sourceCommit": "c4d3ebfb839a559a360db2344bd97f7f46b20985",
-      "playbackEvidence": "docs/work-products/learner-experience/media/playback-evidence.json",
+      "reason": "纯网页版按新界面重录：真实页面和本地后端，模型回复来自演示脚本，示例 key 无效。",
+      "src": "/tutorials/video/v7/l5-model-connection.webm",
+      "poster": "/tutorials/video/v7/l5-model-connection-poster.png",
+      "sourceCommit": "2bc62725c548bfc0de2ef5dd25a805f64e33a23e",
+      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
       "alt": "在“接线”里给每个 LLM Call 连接模型",
       "fallbackSteps": [
         "在“接线”里点第一个“连接模型”按钮，按钮上写着组件名。",
@@ -155,10 +144,9 @@
         "再点第二个 LLM Call 的“连接模型”，选它自己的连接，保存后回来。",
         "保存连接不花钱，在“会话”里点“开始运行”时才会调用模型。"
       ],
-      "recordingEvidence": "docs/work-products/learner-experience/media/recording/l5-model-connection.json",
+      "recordingEvidence": "scripts/tutorials/evidence/recording/l5-model-connection.json",
       "posterPhase": "call-full-form",
-      "recordingScript": "scripts/tutorials/recording/record.mjs",
-      "fixtureScript": "scripts/tutorials/recording/server.ts"
+      "recordingScript": "scripts/tutorials/recording/record.mjs"
     }
   ]
 }
