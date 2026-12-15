@@ -1,7 +1,7 @@
 import {
   CallRecordSchema, DiagnosticSchema, ExecutionEvidenceSchema, JsonValueSchema, ModelDeltaSchema, ModelRequestSchema, ModelResponseSchema,
   CANVAS_VERSION, PLATFORM_DEFAULTS, PreparedRunSchema, RunReportSchema, StepResultSchema, ToolInvocationSchema,
-  ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_BOUNDS, TOOL_LOOP_VERSION, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, utf8ByteLength
+  ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_VERSION, toolRequestsPerResponse, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, utf8ByteLength
 } from '@agent-learning/contracts';
 import type {
   ActivationOutput, BudgetUsage, CallRecord, CapabilityContext, CapabilityRegistration, ContentRef,
@@ -46,6 +46,8 @@ interface Run {
   reserved: boolean;
   createdAt: number;
   startedAt: number | null;
+  /** 等用户决定用掉的时间，不算进运行时长。waits：现在有几处在等。 */
+  waits: number; waitingSince: number | null; waitedMs: number;
   endedAt: number | null;
   controller: AbortController;
   deadline?: ReturnType<typeof setTimeout>;
@@ -147,7 +149,7 @@ export class MemoryRuntimeService implements RuntimeService {
       id, agentId: `agent-${crypto.randomUUID()}`, prepared: fixed,
       // Snapshot references: later replacement of a caller's dependency object cannot swap adapters.
       dependencies: { ...dependencies }, registrations: registrations.value,
-      status: 'queued', reserved: false, createdAt: this.now(), startedAt: null, endedAt: null,
+      status: 'queued', reserved: false, createdAt: this.now(), startedAt: null, waits: 0, waitingSince: null, waitedMs: 0, endedAt: null,
       controller: new AbortController(), journal, state: {}, outputs: {}, visible: new Map(),
       iterations: Object.fromEntries(fixed.program.loopRegions.map(region => [region.regionId, 0])),
       usage: { steps: 0, modelCalls: 0, toolCalls: 0, elapsedMs: 0, contextCodePoints: 0 }, tokenUsage: null, modelResponses: 0,
@@ -302,7 +304,7 @@ export class MemoryRuntimeService implements RuntimeService {
   private ensureRunning(run: Run, activation?: Activation): void {
     if (run.controller.signal.aborted || terminal(run.status)) throw run.controller.signal.reason ?? fault('RUN_CANCELLED', 'Run is no longer active.', 'cancellation');
     if (activation && !activation.open) throw fault('ACTIVATION_CLOSED', 'Node activation has already ended.', 'cancellation');
-    if (run.startedAt !== null && this.now() - run.startedAt >= run.prepared.limits.maxDurationMs) this.exhaust(run, 'DURATION_LIMIT', 'The run exceeded its total duration limit.');
+    if (run.startedAt !== null && this.elapsed(run) >= run.prepared.limits.maxDurationMs) this.exhaust(run, 'DURATION_LIMIT', 'The run exceeded its total duration limit.');
   }
 
   private exhaust(run: Run, code: string, message: string): never {
@@ -312,7 +314,29 @@ export class MemoryRuntimeService implements RuntimeService {
   }
 
   private budget(run: Run): BudgetUsage {
-    return { ...run.usage, elapsedMs: run.startedAt === null ? 0 : Math.max(0, (run.endedAt ?? this.now()) - run.startedAt) };
+    return { ...run.usage, elapsedMs: this.elapsed(run) };
+  }
+
+  /** 已经运行了多久。等用户决定的时间不算。 */
+  private elapsed(run: Run): number {
+    if (run.startedAt === null) return 0;
+    const end = run.endedAt ?? this.now(), waiting = run.waitingSince === null ? 0 : Math.max(0, end - run.waitingSince);
+    return Math.max(0, end - run.startedAt - run.waitedMs - waiting);
+  }
+  private startClock(run: Run): void {
+    run.deadline = setTimeout(() => this.finish(run, 'failed', diagnostic('DURATION_LIMIT', 'The run exceeded its total duration limit.', 'limit')), Math.max(0, run.prepared.limits.maxDurationMs - this.elapsed(run)));
+    unrefTimer(run.deadline);
+  }
+  private async waitForUser<T>(run: Run, activation: Activation, wait: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    this.ensureRunning(run, activation);
+    if (run.waits++ === 0) { run.waitingSince = this.now(); if (run.deadline) clearTimeout(run.deadline); }
+    try { return await abortable(Promise.resolve().then(() => wait(activation.controller.signal)), activation.controller.signal); }
+    finally {
+      if (--run.waits === 0 && run.waitingSince !== null) {
+        run.waitedMs += Math.max(0, (run.endedAt ?? this.now()) - run.waitingSince); run.waitingSince = null;
+        if (!terminal(run.status)) this.startClock(run);
+      }
+    }
   }
 
   private recordBudget(run: Run, activation?: Activation): void {
@@ -328,8 +352,7 @@ export class MemoryRuntimeService implements RuntimeService {
     run.status = 'running';
     run.startedAt = this.now();
     run.journal.append({ ...this.identity(run), type: 'run.status', payload: { status: 'running' } });
-    run.deadline = setTimeout(() => this.finish(run, 'failed', diagnostic('DURATION_LIMIT', 'The run exceeded its total duration limit.', 'limit')), run.prepared.limits.maxDurationMs);
-    unrefTimer(run.deadline);
+    this.startClock(run);
     const flow = run.prepared.program.agents[0]!.flow;
     let current = flow.entryNodeId;
     let activation: Activation | undefined;
@@ -457,6 +480,7 @@ export class MemoryRuntimeService implements RuntimeService {
       signal: activation.controller.signal, limits: Object.freeze(structuredClone(run.prepared.limits)),
       ...(run.session ? { session: run.session.handle(activation.controller.signal) } : {}),
       get budget() { return Object.freeze(readBudget()); },
+      waitForUser: wait => this.waitForUser(run, activation, wait),
       readState: key => Object.hasOwn(run.state, key) ? structuredClone(run.state[key]) : undefined,
       model: { callModel: request => this.callModel(run, activation, registration, request) },
       tools: {
@@ -553,10 +577,9 @@ export class MemoryRuntimeService implements RuntimeService {
     this.assertToolResponse(run, response);
     const original = response.message.tool_calls ?? [];
     if (!original.length || stableJson(original) !== stableJson(requests) || new Set(requests.map(request => request.id)).size !== requests.length) throw fault('TOOL_BATCH_PROTOCOL', 'Batch requests must match every original assistant request in order.', 'protocol');
-    if (requests.length > Math.min(maxRequests, TOOL_LOOP_BOUNDS.maxRequestsPerResponse)) this.exhaust(run, 'TOOL_BATCH_LIMIT', 'A model response contains too many tool requests.');
+    if (requests.length > Math.min(maxRequests, toolRequestsPerResponse(run.prepared.limits))) this.exhaust(run, 'TOOL_BATCH_LIMIT', 'A model response contains too many tool requests.');
     if (run.batches.has(response.callId)) throw fault('TOOL_BATCH_ALREADY_PROCESSED', 'This model response has already been processed.', 'protocol');
-    const limit = Math.min(run.prepared.limits.maxToolCalls, TOOL_LOOP_BOUNDS.maxProcessedRequests);
-    if (run.usage.toolCalls + requests.length > limit) this.exhaust(run, 'TOOL_REQUEST_LIMIT', 'The run exhausted its processed tool request budget.');
+    if (run.usage.toolCalls + requests.length > run.prepared.limits.maxToolCalls) this.exhaust(run, 'TOOL_REQUEST_LIMIT', 'The run exhausted its processed tool request budget.');
     // Claim before dispatch: duplicate nodes cannot process this response twice.
     const batch = { results: [] as ToolResult[] };
     run.batches.set(response.callId, batch);

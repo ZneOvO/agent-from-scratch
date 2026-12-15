@@ -461,7 +461,7 @@ export class SessionControl {
           });
         });
         this.saveProgress(run); this.publishRun();
-        return { ...run.identity, checkpointId: checkpoint.checkpointId, digest: checkpoint.digest, revision: checkpoint.nextRevision, persisted: true };
+        return { ...run.identity, connectionGeneration: 1, checkpointId: checkpoint.checkpointId, digest: checkpoint.digest, revision: checkpoint.nextRevision, persisted: true };
       },
       nextTask: async (_identity, completedCallId, savedRevision, signal) => {
         this.guard(run, signal);

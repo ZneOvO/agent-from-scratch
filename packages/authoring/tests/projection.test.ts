@@ -14,7 +14,7 @@ function context() {
   const requests: ModelRequest[] = [];
   const handle: CapabilityContext = {
     runId: 'run', agentId: 'agent', agentSpecId: 'main', activationId: 'activation', signal: new AbortController().signal,
-    budget: { steps: 0, modelCalls: 0, toolCalls: 0, elapsedMs: 0, contextCodePoints: 0 }, limits: INITIAL_LEVEL_LIMITS['connect-model'], readState: () => undefined, emit: () => {},
+    budget: { steps: 0, modelCalls: 0, toolCalls: 0, elapsedMs: 0, contextCodePoints: 0 }, limits: INITIAL_LEVEL_LIMITS['connect-model'], readState: () => undefined, waitForUser: wait => wait(new AbortController().signal), emit: () => {},
     model: { async callModel(request) { requests.push(structuredClone(request)); const response: ModelResponse = { callId: 'call-1', completion: 'complete', finishReason: 'stop', usage: null, message: { role: 'assistant', content: `Reply to ${request.messages.at(-1)?.content}` } }; return response; } },
     tools: { async invokeTool() { throw new Error('Unexpected tool call'); } }
   };

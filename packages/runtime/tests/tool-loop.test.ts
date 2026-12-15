@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import ts from 'typescript';
-import { JsonObjectSchema, measureContextCodePoints, PreparedRunSchema, projectToolResult, type Diagnostic, type ModelRequest, type ModelResponse, type SolutionSpec, type ToolRequest, type ToolResult } from '@agent-learning/contracts';
+import { JsonObjectSchema, measureContextCodePoints, PreparedRunSchema, projectToolResult, type Diagnostic, type LimitSpec, type ModelRequest, type ModelResponse, type SolutionSpec, type ToolRequest, type ToolResult } from '@agent-learning/contracts';
 import { compile, createProjectionHelpers } from '../../authoring/src';
 import { fixtureInput, fixtureRules, toolLoopFixture } from '../../authoring/fixtures';
 import { createCapabilityRegistry } from '../../capabilities/src';
@@ -22,16 +22,16 @@ function loop(): SolutionSpec {
   nodes.find(node => node.id === 'append')!.inputs.response = { kind: 'output', nodeId: 'call', port: 'response' };
   return spec;
 }
-function prepare(spec = loop(), maxModelCalls = 4) {
+function prepare(spec = loop(), maxModelCalls = 4, limits: Partial<LimitSpec> = {}) {
   const rules = fixtureRules(true);
-  rules.limits.maxModelCalls = maxModelCalls;
+  Object.assign(rules.limits, { maxModelCalls }, limits);
   const compiled = compile(spec, rules, registry, { fixedInput: fixtureInput });
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.diagnostics));
   return { compiled, prepared: PreparedRunSchema.parse({ ...fixturePreparedRun, program: compiled.program, bindings: spec.bindings, input: fixtureInput, limits: rules.limits, contextMeasurement: 'wireMessages' }) };
 }
-async function run(responses: ModelResponse[], options: { spec?: SolutionSpec; maxModelCalls?: number; tool?: (request: ToolRequest) => Promise<ToolResult>; projection?: boolean } = {}) {
+async function run(responses: ModelResponse[], options: { spec?: SolutionSpec; maxModelCalls?: number; limits?: Partial<LimitSpec>; tool?: (request: ToolRequest) => Promise<ToolResult>; projection?: boolean } = {}) {
   const runtime = createRuntimeService();
-  const built = prepare(options.spec, options.maxModelCalls);
+  const built = prepare(options.spec, options.maxModelCalls, options.limits);
   const models: ModelRequest[] = [], tools: ToolRequest[] = [], order: string[] = [];
   const projected = options.projection ? await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(ts.transpileModule(built.compiled.code, { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext } }).outputText).toString('base64')}`) : undefined;
   const deps = dependencies({}, {
@@ -103,6 +103,16 @@ describe('versioned controlled tool loop', () => {
     expect(observed.report.diagnostics.at(-1)?.code).toBe('TOOL_BATCH_LIMIT');
     expect(observed.tools).toHaveLength(0);
     expect(observed.report.budget.toolCalls).toBe(0);
+  });
+  it('takes both tool ceilings from the level: a stricter batch, and more than four calls in a run', async () => {
+    const strict = loop(); strict.agents[0]!.flow.nodes.find(node => node.id === 'execute')!.config.maxRequests = 1;
+    const batch = await run([response('m1', [request('a'), request('b')])], { spec: strict, limits: { maxToolRequestsPerResponse: 1 } });
+    expect(batch.report.diagnostics.at(-1)?.code).toBe('TOOL_BATCH_LIMIT'); expect(batch.tools).toHaveLength(0);
+    // A component that allows more per reply than the level does is refused when compiling.
+    expect(() => prepare(loop(), 4, { maxToolRequestsPerResponse: 1 })).toThrow('TOOL_CALL_LIMIT');
+    const many = [1, 2, 3].map(n => response(`m${n}`, [request(`a${n}`), request(`b${n}`)]));
+    const longer = await run([...many, response('m4')], { limits: { maxToolCalls: 6 } }); expect(longer.report).toMatchObject({ status: 'completed', budget: { toolCalls: 6 } });
+    const over = await run([...many, response('m4', [request('seventh')])], { maxModelCalls: 6, limits: { maxToolCalls: 6 } }); expect(over.report.diagnostics.at(-1)?.code).toBe('TOOL_REQUEST_LIMIT'); expect(over.tools).toHaveLength(6);
   });
   it('rejects a fifth processed request after four bad parameters without network calls', async () => {
     const observed = await run([response('m1', [request('a', '{}'), request('b', '{}')]), response('m2', [request('c', '{}'), request('d', '{}')]), response('m3', [request('e')])]);

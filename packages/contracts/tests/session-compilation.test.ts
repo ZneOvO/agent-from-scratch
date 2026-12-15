@@ -7,7 +7,7 @@ it('keeps plain compile compatible and exposes a read-only session compile witho
   const request = { levelId: 'session-control', levelVersion: '1.0.0', solution: fixtureCompileRequest.solution, bindingRefs: [{ bindingId: 'model-main', generation: 1 }], maxModelCalls: 6, topic: 'arithmetic', currentInput: '准备资料' };
   expect(SessionCompilationRequestSchema.safeParse(request).success).toBe(true);
   expect(SessionCompilationRequestSchema.safeParse({ ...request, runId: 'run' }).success).toBe(false);
-  expect(SessionCompilationRequestSchema.safeParse({ ...request, maxModelCalls: 9 }).success).toBe(false);
+  expect(SessionCompilationRequestSchema.safeParse({ ...request, maxModelCalls: 65 }).success).toBe(false);
   expect(SessionCompilationRequestSchema.safeParse({ ...request, bindingRefs: [{ bindingId: 'model-main', generation: -1 }] }).success).toBe(false);
 });
 

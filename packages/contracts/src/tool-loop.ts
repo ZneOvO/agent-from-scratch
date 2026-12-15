@@ -5,13 +5,16 @@ import { WebpageResultSchema, type ToolResult } from './model';
 import type { LimitSpec } from './runtime';
 
 export const TOOL_LOOP_VERSION = '1.1.0';
-export const TOOL_LOOP_BOUNDS = Object.freeze({ maxRequestsPerResponse: 2, maxProcessedRequests: 4, defaultModelCalls: 4, minModelCalls: 2, maxModelCalls: 6 });
+/** 第四关的数。maxRequestsPerResponse 同时是没有另外声明时的默认值。 */
+export const TOOL_LOOP_BOUNDS = Object.freeze({ maxRequestsPerResponse: 2, defaultModelCalls: 4, minModelCalls: 2, maxModelCalls: 6 });
 /** Real Readability measurement 2026-09-30: max default wire 160461 + 20% + 4096, rounded to 1024. */
 export const TOOL_LOOP_FIXED_LIMITS = Object.freeze({ maxSteps: 256, maxModelCalls: 4, maxToolCalls: 4, maxDurationMs: 300_000, maxContextCodePoints: 197_632, maxInputCodePoints: 2_000, maxSystemCodePoints: 2_000, maxUserCodePoints: 2_000, maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, modelTimeoutMs: 60_000, toolTimeoutMs: 30_000, maxDownloadBytes: 2 * 1024 * 1024, maxDecodedBytes: 2 * 1024 * 1024, maxRedirects: 5 });
 export function toolLoopLimits(maxModelCalls: number = TOOL_LOOP_BOUNDS.defaultModelCalls): LimitSpec {
   if (!Number.isInteger(maxModelCalls) || maxModelCalls < TOOL_LOOP_BOUNDS.minModelCalls || maxModelCalls > TOOL_LOOP_BOUNDS.maxModelCalls) throw new RangeError('Model calls must be an integer from 2 through 6');
   return { ...TOOL_LOOP_FIXED_LIMITS, maxModelCalls };
 }
+/** 一次模型回复里最多能提几条工具请求。 */
+export const toolRequestsPerResponse = (limits: Pick<LimitSpec, 'maxToolRequestsPerResponse'>) => limits.maxToolRequestsPerResponse ?? TOOL_LOOP_BOUNDS.maxRequestsPerResponse;
 export const AdjustableModelCallsSchema = z.strictObject({ field: z.literal('maxModelCalls'), minimum: z.literal(2), maximum: z.literal(6), default: z.literal(4) });
 export const TOOL_LOOP_ADJUSTABLE_MODEL_CALLS = Object.freeze({ field: 'maxModelCalls' as const, minimum: 2 as const, maximum: 6 as const, default: 4 as const });
 export const ToolExecutionBindingSchema = z.strictObject({ name: IdSchema, bindingId: IdSchema, parameters: JsonSchemaSchema });

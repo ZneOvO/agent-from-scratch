@@ -26,7 +26,8 @@ export function sessionPolicyForLimits(limits: z.infer<typeof LimitSpecSchema>):
   }
   throw new Error('Unsupported historical session budget');
 }
-export const SessionAdjustableModelCallsSchema = z.strictObject({ field: z.literal('maxModelCalls'), minimum: z.literal(2), maximum: z.literal(8), default: z.literal(6) });
+/** 学习者能在哪个范围里调"每次运行最多调用模型"。每一关自己定。 */
+export const SessionAdjustableModelCallsSchema = z.strictObject({ field: z.literal('maxModelCalls'), minimum: z.number().int().min(1), maximum: z.number().int().max(64), default: z.number().int() }).refine(value => value.minimum <= value.default && value.default <= value.maximum, { message: 'ADJUSTABLE_MODEL_CALLS: default must be inside the range' });
 export const ConfigurationFingerprintSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const DigestSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const SessionTopicSchema = z.enum(['arithmetic', 'conditionals']);
@@ -62,7 +63,8 @@ export const SaveCheckpointSchema = SessionExecutionIdentitySchema.extend({ chec
   if (checkpoint.nextRevision !== checkpoint.expectedRevision + 1 || Object.keys(SessionExecutionIdentitySchema.shape).some(key => Reflect.get(checkpoint, key) !== Reflect.get(checkpoint.group, key))) ctx.addIssue({ code: 'custom', message: 'SESSION_CHECKPOINT_SCOPE: matching identity and sequential revision required' });
 });
 export type SaveCheckpoint = z.infer<typeof SaveCheckpointSchema>;
-export const SaveAcknowledgementSchema = SessionExecutionIdentitySchema.extend({ checkpointId: IdSchema, digest: DigestSchema, revision: z.number().int().positive(), persisted: z.literal(true) });
+/** connectionGeneration 只剩占位，固定写 1：它是 session.save 组件定义的一部分，组件定义算进方案指纹，去掉它会让学习者做好的作品都变成"旧方案"。 */
+export const SaveAcknowledgementSchema = SessionExecutionIdentitySchema.extend({ connectionGeneration: z.number().int().positive(), checkpointId: IdSchema, digest: DigestSchema, revision: z.number().int().positive(), persisted: z.literal(true) });
 export type SaveAcknowledgement = z.infer<typeof SaveAcknowledgementSchema>;
 export const NextTaskIntentSchema = SessionExecutionIdentitySchema.extend({ intentId: IdSchema, input: SessionInputSchema, savedRevision: z.number().int().nonnegative(), completedCallId: IdSchema, automaticTasksStarted: z.number().int().min(0).max(2) });
 export type NextTaskIntent = z.infer<typeof NextTaskIntentSchema>;
@@ -145,7 +147,7 @@ export type SessionCapabilityInheritance = z.infer<typeof SessionCapabilityInher
  * CredentialSession generations are checked again on start; a preflight grants no authority. */
 export const SessionBindingRefsSchema = z.array(z.strictObject({ bindingId: IdSchema, generation: z.number().int().nonnegative().nullable() }));
 export type SessionBindingRefs = z.infer<typeof SessionBindingRefsSchema>;
-export const SessionCompilationRequestSchema = z.strictObject({ levelId: IdSchema, levelVersion: VersionSchema, solution: DraftSolutionSchema, budgetPolicy: SessionBudgetPolicySchema.optional(), bindingRefs: SessionBindingRefsSchema, maxModelCalls: z.number().int().min(2).max(8), topic: SessionTopicSchema, currentInput: SessionInputTextSchema });
+export const SessionCompilationRequestSchema = z.strictObject({ levelId: IdSchema, levelVersion: VersionSchema, solution: DraftSolutionSchema, budgetPolicy: SessionBudgetPolicySchema.optional(), bindingRefs: SessionBindingRefsSchema, maxModelCalls: z.number().int().min(1).max(64), topic: SessionTopicSchema, currentInput: SessionInputTextSchema });
 export const SessionCompilationResponseSchema = z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), result: CompileResultSchema, configurationFingerprint: ConfigurationFingerprintSchema.nullable(), configuration: SessionConfigurationSnapshotSchema.nullable() }).superRefine((response, ctx) => {
   if (!response.result.ok) {
     if (response.configurationFingerprint !== null || response.configuration !== null) ctx.addIssue({ code: 'custom', message: 'Failed compilation cannot expose a usable configuration or fingerprint' });

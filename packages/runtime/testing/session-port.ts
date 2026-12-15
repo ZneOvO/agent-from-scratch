@@ -94,7 +94,7 @@ export class MemorySessionPort implements SessionPort {
     if (checkpoint.expectedRevision !== this.history.revision) throw fault('SESSION_REVISION_CONFLICT', 'Save revision conflict.', 'protocol');
     if (!previous) this.checkpoints.push(structuredClone(checkpoint));
     let pending!: Pending<SaveAcknowledgement>;
-    const promise = new Promise<SaveAcknowledgement>((resolve, reject) => { pending = { value: { ...this.identity, runId: checkpoint.runId, checkpointId: checkpoint.checkpointId, digest, revision: checkpoint.nextRevision, persisted: true }, resolve, reject }; });
+    const promise = new Promise<SaveAcknowledgement>((resolve, reject) => { pending = { value: { ...this.identity, runId: checkpoint.runId, connectionGeneration: 1, checkpointId: checkpoint.checkpointId, digest, revision: checkpoint.nextRevision, persisted: true }, resolve, reject }; });
     this.pendingSaves.set(checkpoint.checkpointId, pending);
     const confirmation = abortable(promise, signal);
     void confirmation.catch(() => {}); // A callback can reject before the caller begins awaiting.

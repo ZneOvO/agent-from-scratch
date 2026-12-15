@@ -9,7 +9,7 @@ export function controlledContext(responses: ModelResponse[] = []) {
   const toolRequests: ToolInvocation[] = [];
   const context: CapabilityContext = {
     runId: 'test-run', agentId: 'main-instance', agentSpecId: 'main', activationId: 'activation', signal: new AbortController().signal,
-    budget: { steps: 0, modelCalls: 0, toolCalls: 0, elapsedMs: 0, contextCodePoints: 0 }, limits: INITIAL_LEVEL_LIMITS['call-tools'], readState: () => undefined, emit: () => {},
+    budget: { steps: 0, modelCalls: 0, toolCalls: 0, elapsedMs: 0, contextCodePoints: 0 }, limits: INITIAL_LEVEL_LIMITS['call-tools'], readState: () => undefined, waitForUser: wait => wait(new AbortController().signal), emit: () => {},
     model: { async callModel(request) { modelRequests.push(structuredClone(request)); return responses.shift() ?? { callId: 'model-call', message: { role: 'assistant', content: 'Hello back' }, completion: 'complete', finishReason: 'stop', usage: null }; } },
     tools: { async invokeTool(request) { toolRequests.push(structuredClone(request)); return { status: 'success', tool_call_id: request.request.id, callId: 'tool-call', value: { title: 'Example', textContent: 'Observed content' } }; } }
   };

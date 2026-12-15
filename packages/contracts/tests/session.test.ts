@@ -15,12 +15,14 @@ describe('versioned session contracts preserve old families', () => {
     expect(SaveCheckpointSchema.safeParse(checkpoint).success).toBe(true);
     expect(SaveCheckpointSchema.safeParse({ ...checkpoint, agentSessionId: 'b' }).success).toBe(false);
   });
-  it('counts Unicode code points and retains level-four literal bounds and old 1/1,4/5 scores', () => {
+  it('counts Unicode code points, retains level-four bounds and accepts any N-of-M rule', () => {
     expect(SessionInputTextSchema.safeParse('🌏'.repeat(2000)).success).toBe(true); expect(SessionInputTextSchema.safeParse('🌏'.repeat(2001)).success).toBe(false);
     expect(sessionControlLimits().maxModelCalls).toBe(6); expect(sessionControlLimits(8).maxOutputTokens).toBe(8192); expect(() => sessionControlLimits(9)).toThrow();
     expect(toolLoopLimits().maxModelCalls).toBe(4); expect(() => toolLoopLimits(8)).toThrow();
     expect(SessionAdjustableModelCallsSchema.safeParse({ field: 'maxModelCalls', minimum: 2, maximum: 8, default: 6 }).success).toBe(true);
     expect(BuildRulesSchema.safeParse({ availableCapabilities: [], editableSlots: [], allowedBindingKinds: [], allowedTools: [], maxAgents: 1, limits: sessionControlLimits(), adjustableModelCalls: { field: 'maxModelCalls', minimum: 2, maximum: 8, default: 6 } }).success).toBe(true);
-    expect(EvaluationRuleSchema.safeParse({ trials: 2, requiredSuccesses: 2 }).success).toBe(false);
+    for (const [trials, requiredSuccesses] of [[1, 1], [5, 4], [3, 2]]) expect(EvaluationRuleSchema.safeParse({ trials, requiredSuccesses }).success).toBe(true);
+    for (const [trials, requiredSuccesses] of [[2, 3], [3, 0], [0, 0], [11, 1]]) expect(EvaluationRuleSchema.safeParse({ trials, requiredSuccesses }).success).toBe(false);
+    expect(SessionAdjustableModelCallsSchema.safeParse({ field: 'maxModelCalls', minimum: 4, maximum: 16, default: 12 }).success).toBe(true); expect(SessionAdjustableModelCallsSchema.safeParse({ field: 'maxModelCalls', minimum: 4, maximum: 16, default: 2 }).success).toBe(false);
   });
 });
