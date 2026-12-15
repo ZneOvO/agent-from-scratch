@@ -9,7 +9,7 @@ async function setup(options: Parameters<typeof localBackendFixture>[0] = {}) { 
 const teaching = { kind: 'teaching' as const, round: 1, currentInput: 'fixture question', history: [] };
 const codes = (body: { error: { diagnostics: { code: string }[] } }) => body.error.diagnostics.map(item => item.code);
 
-it('answers session, course and level requests in the shapes the page client already parses, listing only the four connected levels', async () => {
+it('answers session, course and level requests in the shapes the page client already parses, listing the five connected levels', async () => {
   const h = await setup();
   const health = await h.send('/health');
   expect(health.body).toEqual({ status: 'ok', productVersion: VERSIONS.product, protocolVersion: VERSIONS.api });
@@ -20,11 +20,11 @@ it('answers session, course and level requests in the shapes the page client alr
   expect(session).toMatchObject({ activeRuns: [], activeEvaluations: [], credentials: [] });
   expect(await h.ok('/canvas/workspace')).toEqual({ canvasVersion: '2.0.0', workspaceId: h.workspaceId, origin: 'test' });
   const { course } = await h.api.getCourse(VERSIONS.course);
-  expect(course.levels.map(level => level.id)).toEqual(['connect-model', 'compose-messages', 'call-tools', 'build-loop']);
-  // 第五关还没搬进网页版：不在目录里，只在"后续路线"里说明。
-  expect(course.futureRoute[0]?.description).toContain('网页版还没有接通');
+  // 第 1–5 关都已经接通。以后目录里出现还没接通的关卡时，它们只在"后续路线"里说明。
+  expect(course.levels.map(level => level.id)).toEqual(['connect-model', 'compose-messages', 'call-tools', 'build-loop', 'session-control']);
+  expect(course.futureRoute.some(item => item.description.includes('网页版还没有接通'))).toBe(false);
   for (const ref of course.levels) expect((await h.api.getLevel(ref.id, ref.version)).level.id).toBe(ref.id);
-  await expect(h.api.getLevel('session-control', '1.0.0')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(h.api.getLevel('no-such-level', '1.0.0')).rejects.toMatchObject({ code: 'NOT_FOUND' });
   await expect(h.api.getCourse('9.9.9')).rejects.toBeInstanceOf(ApiFailure);
   const missing = await h.send('/session-control/workspaces/status');
   expect(missing.status).toBe(404); expect(ApiErrorSchema.parse(missing.body).error.code).toBe('NOT_FOUND'); expect(codes(missing.body)).toEqual(['LOCAL_ROUTE_MISSING']);

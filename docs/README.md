@@ -9,7 +9,7 @@
 | 文档 | 内容 |
 | --- | --- |
 | [纯网页版实施计划](plans/browser-only/implementation-plan.md) | 现行计划：目标、现状调研、目标架构、14 个阶段、已确认的决定、**进度记录** |
-| [待决定的事项](plans/browser-only/open-questions.md) | **两件还没决定的事**：缺失的测试夹具、第五关刷新页面的行为。各有可选做法和"决定之前怎么办" |
+| [待决定的事项](plans/browser-only/open-questions.md) | 需要项目负责人拿主意的事。原来的两件（缺失的测试夹具、第五关刷新页面的行为）都已决定，现在是空的 |
 | [可行性调研](plans/browser-only/feasibility.md) | 为什么可行；模型服务商的 CORS 实测；风险与对策 |
 | [后续关卡重新设计](plans/browser-only/later-levels.md) | 第 6–11 关相对旧设计改了什么、为什么 |
 

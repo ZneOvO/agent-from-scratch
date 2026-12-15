@@ -15,6 +15,7 @@ export function sessionFeedback(value: unknown): SessionFeedback {
   if (['SESSION_SAVE_FAILED', 'SESSION_SAVE_TIMEOUT', 'SESSION_SAVE_ACK'].includes(code)) return result('运行结果还没保存好，已暂停。', '请先别关页面，只重试保存，不会重新运行。', 'retrySave');
   if (code === 'SESSION_NOT_SAVED') return result('作品还没保存好，暂时不能评测。', '先完成并保存练习卷和自测卷。', 'organize');
   if (code === 'SESSION_EVIDENCE_INVALID') return result('这份作品的运行记录对不上，不能拿去评测。', '重新运行一次，让模型重新读教程。', 'organize');
+  if (code === 'SESSION_OTHER_TAB') return result('另一个标签页正在运行第五关的任务，这个页面现在不能操作。', '到那个标签页继续。等它运行结束，或者把它关掉以后，这个页面会自动跟上。', null);
   if (/SESSION_(REQUEST_TIMEOUT|CONNECTION|LEASE|HTTP)|network|fetch|lost|timeout|连接/i.test(raw)) return result('连接断了，不确定刚才的操作有没有完成。', '先刷新会话状态，不要重复开始运行或重复发送。', 'recover');
   if (code === 'SESSION_WORKSPACE_ACTIVE') return result('还有运行没结束，或者结果正在保存，现在不能这样做。', '等它完成，或者点“停止”，再刷新会话状态。', 'recover');
   return result(/[㐀-鿿]/.test(raw) ? raw.replace(/(?:SESSION|CREDENTIAL|BINDING)_[A-Z_]+[：: ]*/g, '') : '操作没完成。你的输入和对话都还在。', '刷新会话状态再试一次，不会自动重复发送。', 'recover');

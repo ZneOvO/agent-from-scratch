@@ -10,6 +10,7 @@ import { restoreSessionArchive } from './session-recovery';
 import { archiveConfigurations, expandEvidence } from '../../../../packages/authoring/src';
 import { sessionInputState } from './session-input-state';
 import { sessionFeedback } from '../api/session-feedback';
+import type { SessionPresence } from './session-presence';
 import type { SessionFeedback } from '../api/session-feedback';
 
 export type SessionControllerPhase = 'idle' | 'starting' | 'running' | 'stopping' | 'confirming' | 'reconnecting' | 'saveFailed' | 'paused' | 'unknown';
@@ -23,7 +24,11 @@ export interface SessionControllerState {
   error: string | null; preservedEdits: Record<string, string>;
   errorFeedback?: SessionFeedback;
   recoveryStage?: 'query' | 'reconnect' | 'archive' | 'settle' | undefined;
+  /** 只在纯网页版里出现：另一个标签页正在运行第五关的任务，这个页面只能等它结束。 */
+  otherTab?: boolean;
 }
+/** 只在纯网页版里传：后端在页面里，页面刷新后运行不会接着跑，别的标签页的运行这里也查不到。 */
+export interface SessionControllerOptions { presence?: SessionPresence | undefined }
 export type StartConfiguration = Pick<StartSessionRunRequest, 'levelId' | 'levelVersion' | 'bindingRefs' | 'solution' | 'maxModelCalls' | 'budgetPolicy' | 'configurationFingerprint'>;
 const id = (): string => crypto.randomUUID();
 type HeartbeatScope = Pick<SessionConnection, 'agentSessionId' | 'runChainId' | 'runLeaseFence' | 'connectionGeneration'>;
@@ -50,17 +55,66 @@ export class SessionController {
   private recovering: Promise<void> | null = null;
   private reconnecting: Promise<SessionRunResponse> | null = null;
   private submissionsLoaded = false;
+  /** 正在等哪个标签页关掉（它的 ownerId）。 */
+  private following: string | null = null;
   readonly lease: SessionLease;
   private readonly unsubscribeLease: () => void;
-  private constructor(readonly store: IndexedSessionStore, readonly api: SessionApiClient, readonly workspaceId: string, readonly levelId: string, readonly ownerId: string) {
+  private constructor(readonly store: IndexedSessionStore, readonly api: SessionApiClient, readonly workspaceId: string, readonly levelId: string, readonly ownerId: string, private readonly presence?: SessionPresence) {
     this.lease = new SessionLease(store, workspaceId, ownerId);
     this.state = { workspaceId, selectedSession: null, activeSession: null, observedRun: null, sessions: [], archive: null, commands: [], configuration: null, submissions: [], run: null, phase: 'idle', canEdit: false, canStart: false, canDeliver: false, queuePaused: true, hasUnsavedResults: false, error: null, preservedEdits: {} };
-    this.unsubscribeLease = this.lease.subscribe(() => { void this.refreshPermissions().catch(error => this.fail(error)); });
+    this.unsubscribeLease = this.lease.subscribe(() => { void this.leaseChanged().catch(error => this.fail(error)); });
   }
-  static async open(store: IndexedSessionStore, api: SessionApiClient, levelId: string, ownerId = id()): Promise<SessionController> {
+  static async open(store: IndexedSessionStore, api: SessionApiClient, levelId: string, ownerId = id(), options: SessionControllerOptions = {}): Promise<SessionController> {
     const workspaceId = await store.workspaceId(); workspaceHttpIdentity.set(workspaceId);
-    const controller = new SessionController(store, api, workspaceId, levelId, ownerId);
+    const controller = new SessionController(store, api, workspaceId, levelId, ownerId, options.presence);
+    options.presence?.announce(ownerId);
     await controller.reload(); await controller.refreshPermissions(); return controller;
+  }
+  /** 占着工作区的是不是别的标签页。返回它的 ownerId。 */
+  private async otherOwner(): Promise<string | null> { const row = await this.lease.read(); return row?.ownerId && row.ownerId !== this.ownerId ? row.ownerId : null; }
+  private async leaseChanged(): Promise<void> {
+    await this.refreshPermissions();
+    if (!this.presence) return;
+    const other = await this.otherOwner();
+    if (other) { if (!this.state.otherTab) this.publish({ otherTab: true }); this.follow(other); }
+    // 那个标签页的运行结束了：把它存进浏览器的结果读回来，这个页面才能接着用。
+    else if (this.state.otherTab) await this.recover();
+  }
+  /** 那个标签页关掉或刷新以后，由这个页面来收尾。 */
+  private follow(other: string): void {
+    if (this.following === other || !this.presence) return;
+    this.following = other;
+    void this.presence.whenGone(other).then(async () => { if (this.following !== other) return; this.following = null; await this.recover(); }).catch(error => this.fail(error));
+  }
+  /** 纯网页版：占着工作区的另一个标签页还开着时，这里什么都不动，只等它结束。 */
+  private async yieldToOtherTab(): Promise<boolean> {
+    if (!this.presence) return false;
+    const other = await this.otherOwner();
+    if (!other || !await this.presence.alive(other)) return false;
+    this.follow(other); await this.reload(true);
+    this.publish({ run: null, observedRun: null, phase: 'paused', queuePaused: true, recoveryStage: undefined, otherTab: true });
+    await this.refreshPermissions(); return true;
+  }
+  private assertThisTab(): void { if (this.state.otherTab) throw new Error('SESSION_OTHER_TAB'); }
+  /** 纯网页版：页面刷新或关掉以后，那次运行不可能接着跑。把它在本地记成"中断"，不重发任务。 */
+  private async markInterrupted(connection: SessionConnection): Promise<SessionRunState | null> {
+    const saved = await this.store.readRun(connection.runId);
+    if (!saved || isTerminalSessionRun(saved.response.state)) return null;
+    const state: SessionRunState = { ...saved.response.state, status: 'interrupted', checkpoint: null, consumption: null, queuePaused: true };
+    // 运行记录留下来，状态写成"中断"：已经发出但没等到结果的调用保持"已发出"。
+    const report = saved.response.report && { ...saved.response.report, status: 'interrupted' as const, endedAt: saved.response.report.endedAt ?? new Date().toISOString() };
+    await this.store.saveRun({ ...saved.response, state, report });
+    return state;
+  }
+  /** 纯网页版：后端和页面同生共死。后端不认识本地记着的那次运行，说明它随上一个页面一起没了。 */
+  private async settleLostRun(): Promise<SessionRunState | null> {
+    const local = (await this.lease.read())?.lease;
+    if (!this.presence || !local) return null;
+    try { await this.api.status(this.workspaceId, local.agentSessionId, local.runId); return null; }
+    catch (error) {
+      if (!(error instanceof SessionApiFailure) || !['SESSION_RUN_ENDED', 'SESSION_SCOPE'].includes(error.detail.code)) throw error;
+      return this.markInterrupted(local);
+    }
   }
   getSnapshot = (): SessionControllerState => this.state;
   /** Native close waits the actual reconciliation and IndexedDB transaction barrier. */
@@ -98,16 +152,19 @@ export class SessionController {
   }
   async select(agentSessionId: string): Promise<void> { const selectionEpoch = ++this.selectionEpoch; const archive = await this.store.read(this.workspaceId, agentSessionId), commands = await this.store.commands(agentSessionId); if (selectionEpoch === this.selectionEpoch) this.publish({ selectedSession: agentSessionId, archive, commands }); }
   async create(name: string, topic: CreateAgentSessionRequest['topic']): Promise<AgentSession> {
+    this.assertThisTab();
     const request = { ...this.base(id()), levelId: this.levelId, name, topic };
     const session = await this.api.create(request); await this.store.create(session); await this.reload(); await this.select(session.agentSessionId); return session;
   }
   async rename(agentSessionId: string, name: string): Promise<void> {
+    this.assertThisTab();
     const row = await this.lease.read(); if (row?.ownerId && row.agentSessionId === agentSessionId) throw new Error('SESSION_WORKSPACE_ACTIVE');
     const archive = await this.store.read(this.workspaceId, agentSessionId), expectedRevision = archive.session.revision;
     const session = await this.api.rename({ ...this.base(agentSessionId), name, expectedRevision });
     await this.store.rename(this.workspaceId, agentSessionId, session.name, expectedRevision); await this.reload();
   }
   async delete(agentSessionId: string, confirmed: true): Promise<void> {
+    this.assertThisTab();
     const row = await this.lease.read(); if (row?.ownerId && row.agentSessionId === agentSessionId) throw new Error('SESSION_WORKSPACE_ACTIVE');
     const archive = await this.store.read(this.workspaceId, agentSessionId);
     await this.api.delete({ ...this.base(agentSessionId), expectedRevision: archive.session.revision, confirmed });
@@ -123,6 +180,7 @@ export class SessionController {
   }
   /** Explicit target for a prepared input while the user views another session. */
   async submitFor(agentSessionId: string, text: string, kind: SessionInput['kind'] = 'initial', source: SessionInput['source'] = 'manual', replaceInputId?: string): Promise<SessionCommandResult> {
+    this.assertThisTab();
     if (this.state.hasUnsavedResults) throw new Error('SESSION_SAVE_FAILED');
     const archive = await this.store.read(this.workspaceId, agentSessionId), commands = await this.store.commands(agentSessionId);
     if (archive.inputs.some(input => input.kind === kind && input.text === text && ['unknown', 'awaitingPersistence'].includes(sessionInputState(input, commands).state))) throw new Error('SESSION_INPUT_UNCONFIRMED');
@@ -227,6 +285,7 @@ export class SessionController {
     if (!this.state.canEdit) throw new Error('SESSION_WORKSPACE_ACTIVE');
   }
   async start(configuration: StartConfiguration, inputId: string, agentSessionId = this.state.selectedSession!): Promise<void> {
+    this.assertThisTab();
     if (!this.state.canStart) throw new Error('SESSION_WORKSPACE_ACTIVE');
     const archive = await this.store.read(this.workspaceId, agentSessionId), input = archive.inputs.find(i => i.inputId === inputId);
     if (!input || !['pending', 'paused'].includes(input.state)) throw new Error('SESSION_INPUT_CONSUMED');
@@ -247,6 +306,7 @@ export class SessionController {
   /** Manual action only. An already consumed input cannot be selected again. */
   async continue(configuration: StartConfiguration, selectedInputId: string, agentSessionId = this.state.selectedSession!): Promise<void> { await this.start(configuration, selectedInputId, agentSessionId); }
   async stop(): Promise<void> {
+    this.assertThisTab();
     this.stopRequested = true;
     // Wait only for the connection handoff, never recovery/synchronize: either
     // can be waiting on a consumption ACK that this stop must cancel.
@@ -335,6 +395,10 @@ export class SessionController {
     try {
       // Let an already-started local save settle before taking a new generation.
       await this.synchronizing?.catch(() => undefined);
+      if (await this.yieldToOtherTab()) return;
+      if (this.state.otherTab) this.publish({ otherTab: false });
+      this.following = null;
+      let interrupted: SessionRunState | null = null;
       await this.reload();
       let remote = await this.api.workspaceStatus(this.workspaceId);
       if (remote.active) {
@@ -359,6 +423,8 @@ export class SessionController {
         }
       }
       if (!remote.active) {
+        // 先把丢掉的运行记成中断，再恢复存档：这样本地和后端拿到的是同一份运行记录。
+        interrupted = await this.settleLostRun();
         this.publish({ recoveryStage: 'archive' });
         for (const session of this.state.sessions) {
           let remoteArchive: SessionArchive | undefined;
@@ -372,6 +438,8 @@ export class SessionController {
           const result = await restoreSessionArchive(this.api, await this.store.recoveryArchive(this.workspaceId, session.agentSessionId));
           await this.store.reconcileRecovery(result.archive);
         }
+        // 恢复存档期间，另一个标签页可能已经开始了新的运行。
+        if (await this.yieldToOtherTab()) return;
         const local = await this.lease.read();
         if (local?.ownerId && local.startRequest) this.publish({ configuration: local.startRequest });
         if (local?.lease) {
@@ -381,12 +449,13 @@ export class SessionController {
             await this.applyResponse(response);
           } catch (error) {
             if (!(error instanceof SessionApiFailure) || !(error.detail.code === 'SESSION_RUN_ENDED' || (error.detail.code === 'SESSION_SCOPE' && error.status === 404 && !this.state.sessions.some(session => session.agentSessionId === local.lease!.agentSessionId)))) throw error;
+            if (this.presence) interrupted = await this.markInterrupted(local.lease) ?? interrupted;
             await this.lease.releaseMissingRun(local.lease);
           }
         } else if (local?.commandId) await this.cancelPendingStart();
         if (!(await this.lease.read())?.ownerId) {
           await this.lease.clearReleasedReferences();
-          this.publish({ run: null, observedRun: null, phase: 'paused', queuePaused: true });
+          this.publish({ run: interrupted, observedRun: interrupted?.connection.runId ?? null, phase: 'paused', queuePaused: true });
         }
       }
       this.publish({ recoveryStage: undefined });
@@ -552,8 +621,9 @@ export class SessionController {
     return item ? expandEvidence(item, archiveConfigurations(archive)).content : null;
   }
   async prepareDelivery(request: Omit<SubmitSessionWorksRequest, 'schemaVersion' | 'workspaceId' | 'commandId'>) {
+    this.assertThisTab();
     if (!this.state.canDeliver) throw new Error('SESSION_WORKSPACE_ACTIVE');
     const submission = await this.api.submitWorks({ ...request, schemaVersion: SESSION_CONTROL_VERSION, workspaceId: this.workspaceId, commandId: id() }); await this.store.saveSubmission(submission); await this.reload(true); return submission;
   }
-  shutdown(): void { this.epoch++; this.stream?.abort(); if (this.timer) clearInterval(this.timer); this.timer = null; this.unsubscribeLease(); this.lease.close(); this.listeners.clear(); }
+  shutdown(): void { this.following = null; this.epoch++; this.stream?.abort(); if (this.timer) clearInterval(this.timer); this.timer = null; this.unsubscribeLease(); this.lease.close(); this.listeners.clear(); }
 }

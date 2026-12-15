@@ -236,9 +236,31 @@
 - **阶段 6 抽成通用的"会话关卡框架"**：
   - 每关只声明：轮次、每轮开放的组件和待接线位置、会话与任务、交付检查、学习者看到的文案、继承哪一关的方案。
   - 本地后端的会话服务和前端的 `SessionController` 合并成一个浏览器内服务。调用和工具上限改成按关配置，第 1–5 关数值不变。完成标志：第五关在新框架上行为不变，端到端测试通过。
-- **计划没有写明、迁移时要定的点**：
-  - 刷新页面。现在刷新后能接回同一次运行。运行搬进页面后，刷新或关页面时运行会直接结束。"刷新后下一任务暂停"这条教学内容和对应的测试断言要跟着改。
-  - 跨标签页锁定。它不在删除清单里。但现在本地租约靠服务端的回答释放，没有服务端后需要新的释放规则。
+- **原来没写明、现在已经定下的两点**：
+  - 刷新页面：刷新就是结束，见下一节和[实施计划](../plans/browser-only/implementation-plan.md) 9.10 节。
+  - 跨标签页锁定：本地租约还在；"占着工作区的那个页面还开着吗"改用 Web Locks 回答，见下一节。
+
+## 纯网页版现在的行为（阶段 3，2026-12-15）
+
+用 `corepack pnpm dev:web` 启动时是这一套。默认启动方式和桌面版还是上面几节写的行为，阶段 5 才删。只用测试替身验证过，还没有在真实浏览器里打开过，也没有用真实模型跑过。
+
+- **搬了什么**：会话调度、交付检查、存档恢复搬进 `apps/web/src/local-backend/session-*.ts`，接口路径和结构不变。"五轮练习""会话语义""交付评测""运行上限"几节写的规则都没有改。
+- **不签名**：运行记录的信封结构不变，不再签名，恢复时不验签名，只做自洽检查。来源标记不变：页面正式接线写 `real`，交付检查只认 `real`。
+- **没有断线判定**：心跳只刷新租约时间。
+- **刷新就是结束**：
+  - 运行到一半刷新或关掉页面，这次运行中断，不会自动重来，也不会重新发请求。
+  - 新页面打开时，这次运行记为"中断"：运行记录留着，状态是中断；已经发出、没等到结果的调用保持"已发出"。
+  - 已经保存的消息组、输入、运行记录都在。被这次运行读取过的输入保持"已读取"，不会重新投递；排队的"下一任务"和还没读取的补充变成"已暂停"，要学习者手动继续。
+  - 有运行在进行时关页面，浏览器会先提示（代码在 `local-backend/install.ts`；真实弹窗没有看到过）。
+  - 界面上不再显示"连接代次"。顶栏的按钮叫"刷新会话状态"。教学页 `l5-recovery` 改成讲这套行为，标题是"停止和刷新页面"。
+- **两个标签页**（`apps/web/src/workspace/session-presence.ts`）：
+  - 每个标签页有自己的一份本地后端，别的标签页的运行在这里查不到。所以每个页面存活期间占着一把 Web Lock，别的页面靠它判断"那个页面还开着吗"。
+  - 一个标签页在运行时，另一个显示"另一个标签页正在运行"，不能开始运行、发输入、停止、评测；不动对方的租约。
+  - 对方运行结束：这个页面自动把结果读回来。对方被关掉：这个页面接手收尾，把那次运行记为"中断"。
+  - 没有 Web Locks 的浏览器按"只有这一个页面"处理。
+  - 两个标签页都空闲时各自改会话，另一边要点"刷新会话状态"才看得到。
+- **还保留、阶段 6 再去掉的**："先存盘再确认"的握手和 30 秒超时、重连接口、存档上传恢复（含分块）。
+- **还没做的**：端到端测试没有改成"静态页面加拦截模型请求"，现有那一套仍然对着 Node 后端。
 
 ## 代码位置
 
@@ -251,7 +273,9 @@
 | 配置指纹、存档压缩 | `packages/authoring/src/session.ts`、`session-archive.ts` |
 | 交付检查 | `packages/evaluation/src/session-submission.ts` |
 | 服务端：调度与队列、作品快照、路由、签名 | `apps/server/src/agent-sessions/` 下的 `coordinator.ts`、`submission.ts`、`routes.ts`、`authentication.ts` |
+| 纯网页版的本地后端：调度、运行记录信封、交付入口、路由 | `apps/web/src/local-backend/` 下的 `session-coordinator.ts`、`session-evidence.ts`、`session-submissions.ts`、`session-routes.ts`、`session-service.ts` |
 | 前端：会话控制、本地存储、租约、恢复、输入状态 | `apps/web/src/workspace/session-*.ts` |
 | 前端：页面、任务卡、输入列表、作品、页面文字；接线编辑器 | `apps/web/src/levels/session/`、`apps/web/src/editor/session/` |
 | 教学页 | `apps/web/src/tutorials/catalog/tutorials.json` 里的 `session-control` |
-| 端到端测试（`pnpm test:e2e`） | `tests/integration/level05/e2e/course.spec.ts` |
+| 纯网页版的测试 | `apps/web/tests/local-backend-session.test.ts`、`local-backend-session-refresh.test.ts`、`session-presence.test.ts` |
+| 端到端测试（`pnpm test:e2e`，对着 Node 后端） | `tests/integration/level05/e2e/course.spec.ts` |

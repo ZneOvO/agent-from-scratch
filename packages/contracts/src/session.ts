@@ -79,7 +79,9 @@ export type NextTaskIntent = z.infer<typeof NextTaskIntentSchema>;
 export const SessionConfigurationSnapshotSchema = z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), levelId: IdSchema, levelVersion: VersionSchema, solution: SolutionSpecSchema, program: ProgramSchema, limits: LimitSpecSchema });
 export type SessionConfigurationSnapshot = z.infer<typeof SessionConfigurationSnapshotSchema>;
 export const AuthenticatedEvidencePayloadSchema = SessionExecutionIdentitySchema.extend({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), envelopeId: IdSchema, kind: z.enum(['call', 'group', 'request', 'report']), origin: z.enum(['real', 'test']), messageGroupId: IdSchema.nullable(), callId: IdSchema.nullable(), contentDigest: DigestSchema, requestGroupIds: z.array(IdSchema), parentEnvelopeIds: z.array(IdSchema), program: ProgramSchema, bindings: z.array(BindingSpecSchema), limits: LimitSpecSchema, issuedAt: TimestampSchema });
-export const AuthenticatedEvidenceEnvelopeSchema = z.strictObject({ payload: AuthenticatedEvidencePayloadSchema, algorithm: z.literal('HMAC-SHA256'), keyId: IdSchema, authenticationTag: DigestSchema });
+// 'none' 是纯网页版的本地后端写的：不签名，authenticationTag 只是信封内容的摘要。桌面版后端仍写 'HMAC-SHA256'。
+export const EvidenceAlgorithmSchema = z.enum(['HMAC-SHA256', 'none']);
+export const AuthenticatedEvidenceEnvelopeSchema = z.strictObject({ payload: AuthenticatedEvidencePayloadSchema, algorithm: EvidenceAlgorithmSchema, keyId: IdSchema, authenticationTag: DigestSchema });
 export type AuthenticatedEvidenceEnvelope = z.infer<typeof AuthenticatedEvidenceEnvelopeSchema>;
 export const AuthenticatedArchiveContentSchema = z.strictObject({ envelope: AuthenticatedEvidenceEnvelopeSchema, content: NonSensitiveObjectSchema });
 /** Browser atomically saves the group, consumption and every complete evidence item in this bundle. */
@@ -92,7 +94,7 @@ export type SessionCheckpointBundle = z.infer<typeof SessionCheckpointBundleSche
  * digest or tag check, so signatures and digests are the ones originally issued. Items whose fields do not match
  * one archived configuration stay in full form. */
 export const ArchivedEvidencePayloadSchema = AuthenticatedEvidencePayloadSchema.partial({ program: true, bindings: true, limits: true });
-export const ArchivedEvidenceEnvelopeSchema = z.strictObject({ payload: ArchivedEvidencePayloadSchema, algorithm: z.literal('HMAC-SHA256'), keyId: IdSchema, authenticationTag: DigestSchema });
+export const ArchivedEvidenceEnvelopeSchema = z.strictObject({ payload: ArchivedEvidencePayloadSchema, algorithm: EvidenceAlgorithmSchema, keyId: IdSchema, authenticationTag: DigestSchema });
 export type ArchivedEvidenceEnvelope = z.infer<typeof ArchivedEvidenceEnvelopeSchema>;
 export const ArchivedEvidenceSchema = z.strictObject({ envelope: ArchivedEvidenceEnvelopeSchema, content: NonSensitiveObjectSchema });
 export type ArchivedEvidence = z.infer<typeof ArchivedEvidenceSchema>;
