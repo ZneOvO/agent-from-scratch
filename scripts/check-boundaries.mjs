@@ -1,7 +1,7 @@
 // 依赖边界检查。corepack pnpm lint 会运行它。
 // 1. packages/contracts/src 只能导入 zod 和同目录文件。
-// 2. 要在浏览器里跑的代码不能导入 Node 模块，也不能导入桌面版后端和各包里只给 Node 用的目录。
-// 3. "正式来源"登记处（packages/integrations/src/real-host.ts）只有两个正式宿主入口可以导入。
+// 2. 要在浏览器里跑的代码不能导入 Node 模块，也不能导入各包里只给 Node 用的目录。
+// 3. "正式来源"登记处（packages/integrations/src/real-host.ts）只有正式宿主入口可以导入。
 import { readdir, readFile } from 'node:fs/promises';
 import { builtinModules } from 'node:module';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
@@ -36,8 +36,8 @@ const packages = (await readdir('packages', { withFileTypes: true })).filter(e =
 const browserRoots = [...packages.map(name => `packages/${name}/src`), 'packages/levels/server', 'apps/web/src', 'apps/web/phase0'];
 // apps/web/src 里的测试、端到端用例和验证脚手架在 Node 里跑，不进浏览器包。
 const nodeSideInWeb = file => /\.(?:test|spec)\.[a-z]+$/.test(file) || /\/(?:harness|e2e)\//.test(file);
-const nodePackages = new Set(['undici', 'jsdom', 'fastify', 'tsx', 'vite', 'vitest', 'playwright', '@playwright/test', '@mozilla/readability', ...builtinModules]);
-const nodeOnlyDirectory = /^(?:apps\/server|scripts|tests|packages\/[^/]+\/(?:node|testing|tests|scripts))(?:\/|$)/;
+const nodePackages = new Set(['undici', 'jsdom', 'tsx', 'vite', 'vitest', 'playwright', '@playwright/test', '@mozilla/readability', ...builtinModules]);
+const nodeOnlyDirectory = /^(?:scripts|tests|packages\/[^/]+\/(?:node|testing|tests|scripts))(?:\/|$)/;
 let browserFiles = 0;
 for (const directory of browserRoots) {
   for (const file of await files(directory)) {
@@ -54,7 +54,7 @@ for (const directory of browserRoots) {
 
 // 3
 const registry = 'packages/integrations/src/real-host';
-const mayRegister = new Set(['packages/integrations/src/index.ts', 'packages/integrations/node/index.ts']);
+const mayRegister = new Set(['packages/integrations/src/index.ts']);
 for (const directory of ['apps', 'packages', 'tests', 'scripts']) {
   for (const file of await files(directory)) {
     if (!isCode(file) || mayRegister.has(file)) continue;
@@ -65,4 +65,4 @@ for (const directory of ['apps', 'packages', 'tests', 'scripts']) {
 }
 
 if (diagnostics.length) { console.error(diagnostics.join('\n')); process.exitCode = 1; }
-else console.log(`依赖边界检查通过：contracts 只依赖 zod；${browserFiles} 个浏览器侧文件没有导入 Node 模块或后端代码；正式来源登记处只有宿主入口在用。`);
+else console.log(`依赖边界检查通过：contracts 只依赖 zod；${browserFiles} 个浏览器侧文件没有导入 Node 模块；正式来源登记处只有正式宿主入口在用。`);

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { EvidenceSource, ModelAdapter, ToolAdapter } from '@agent-learning/contracts';
-import { createCredentialVault } from '../../../apps/server/credentials';
+import { createCredentialVault } from '../../../apps/web/src/local-backend/credential-vault';
 import { createRealIntegrations, verifyRealSessionSources, type IntegrationHost, type RealSessionSources } from '../src';
 import { createTestIntegrations } from '../testing';
 import { createHost } from '../src/host';
@@ -35,8 +35,7 @@ describe('real session source authentication', () => {
   it('rejects test-factory objects and hand-built adapters which merely claim real', () => {
     const vault = createCredentialVault();
     const dispatch = vi.fn(async () => { throw new Error('no network during source authentication'); });
-    const dns = vi.fn(async () => []);
-    const test = sources(createTestIntegrations(vault.transport, { dns, dispatch }));
+    const test = sources(createTestIntegrations(vault.transport, { dispatch }));
     expect(verifyRealSessionSources(test)).toBe(false);
     const model: ModelAdapter = { origin: 'real', describeBinding: vi.fn(), callModel: vi.fn() };
     const tools: ToolAdapter = { origin: 'real', invokeTool: vi.fn() };
@@ -44,7 +43,7 @@ describe('real session source authentication', () => {
     expect(verifyRealSessionSources({ sessionId: 'session-a', model, tools, evidenceSource })).toBe(false);
     const transport: PublicTransport = { open: vi.fn() };
     expect(verifyRealSessionSources(sources(createHost('real', vault.transport, transport, vi.fn())))).toBe(false);
-    expect(dispatch).not.toHaveBeenCalled(); expect(dns).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
     expect(model.callModel).not.toHaveBeenCalled(); expect(tools.invokeTool).not.toHaveBeenCalled(); expect(evidenceSource.getCallRecords).not.toHaveBeenCalled(); expect(transport.open).not.toHaveBeenCalled();
   });
 

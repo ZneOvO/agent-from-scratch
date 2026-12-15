@@ -3,10 +3,10 @@
 import { CanvasFault } from '@agent-learning/contracts';
 import type { ConnectionScope, ConnectionTarget, CredentialBindingStatus } from '@agent-learning/contracts';
 import { stableJson as canonical } from '../../../../packages/capabilities/src';
-import type { LocalConnection as DesktopConnection } from './connection-schema';
+import type { LocalConnection as SavedConnection } from './connection-schema';
 
-interface Selection { target: ConnectionTarget; connection: DesktopConnection; generation: number | undefined }
-interface Carried { connection: DesktopConnection; generation: number; taken: boolean }
+interface Selection { target: ConnectionTarget; connection: SavedConnection; generation: number | undefined }
+interface Carried { connection: SavedConnection; generation: number; taken: boolean }
 export interface CredentialAccess {
   revoke(sessionId: string, bindingId: string): void;
   describe(sessionId: string, bindingId: string): CredentialBindingStatus;
@@ -15,7 +15,7 @@ export interface CredentialAccess {
 }
 /** A connection's account identity: a fresh "new connection" is named after its own binding, so two
  * fresh connections with the same settings are the same account; a saved connection keeps its id. */
-const account = (connection: DesktopConnection, bindingId: string) => canonical({ ...connection, id: connection.id === bindingId ? null : connection.id });
+const account = (connection: SavedConnection, bindingId: string) => canonical({ ...connection, id: connection.id === bindingId ? null : connection.id });
 
 /** One active document per session, independent selections within that document.
  *
@@ -53,7 +53,7 @@ export class ConnectionSelections {
   }
   private reject(): never { throw new CanvasFault('CONNECTION_SCOPE', '这个连接操作和当前页面的状态对不上，请刷新页面再试。', 403); }
   /** The carried authorization this first selection may use, if exactly one fits. */
-  private carriedFor(entry: { carried: Map<string, Carried> }, target: ConnectionTarget, connection: DesktopConnection): CredentialBindingStatus | null {
+  private carriedFor(entry: { carried: Map<string, Carried> }, target: ConnectionTarget, connection: SavedConnection): CredentialBindingStatus | null {
     const wanted = account(connection, target.bindingId);
     const fits = [...entry.carried].filter(([id, carried]) => account(carried.connection, id) === wanted).filter(([id, carried]) => {
       const current = this.credentials.describe(target.sessionId, id);
@@ -65,7 +65,7 @@ export class ConnectionSelections {
     return this.credentials.copy(target.sessionId, fits[0]![0], target.bindingId);
   }
   /** Returns the authorization carried over from the previous document, or null when the binding starts unbound. */
-  select(target: ConnectionTarget, connection: DesktopConnection): CredentialBindingStatus | null {
+  select(target: ConnectionTarget, connection: SavedConnection): CredentialBindingStatus | null {
     const entry = this.scope(target), previous = entry.selections.get(target.bindingId);
     if (previous && previous.target.selectionVersion >= target.selectionVersion) this.reject();
     const carried = previous ? null : this.carriedFor(entry, target, connection);
@@ -78,7 +78,7 @@ export class ConnectionSelections {
     entry.selections.set(target.bindingId, { target: structuredClone(target), connection: structuredClone(connection), generation: undefined });
     return null;
   }
-  require(target: ConnectionTarget, connection?: DesktopConnection): Selection {
+  require(target: ConnectionTarget, connection?: SavedConnection): Selection {
     const selected = this.scope(target).selections.get(target.bindingId);
     if (!selected || selected.target.selectionVersion !== target.selectionVersion || connection && canonical(connection) !== canonical(selected.connection)) this.reject();
     return selected!;

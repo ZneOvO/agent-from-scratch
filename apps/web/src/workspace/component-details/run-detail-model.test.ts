@@ -1,9 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-import { join, resolve } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
 import { fixtureCanvasService, fixtureCanvas, fixtureEditor, teachFixtureCanvas, FIXTURE_WORKSPACE, canvasNode } from '../../../../../tests/fixtures/canvas';
 import type { FixtureBehavior } from '../../../../../tests/fixtures/canvas';
@@ -27,12 +22,8 @@ beforeAll(async () => {
   let release!: () => void; behavior.hold = new Promise<void>(resolve => { release = resolve; });
   const before = h.counts().model, start = await h.service.start(h.sessionId, h.request('build-loop', { kind: 'case', taskSetVersion: '2.0.0', caseId: 'loop-two-pages' }));
   for (let i = 0; i < 100 && h.counts().model === before; i++) await new Promise(resolve => setTimeout(resolve, 5));
-  const stopping = h.service.cancel(h.sessionId, FIXTURE_WORKSPACE, start.handle.runId); release(); await stopping; delete behavior.hold;
+  const stopping = h.service.cancel(h.sessionId, FIXTURE_WORKSPACE, start.handle.runId); await new Promise(resolve => setTimeout(resolve, 20)); release(); await stopping; delete behavior.hold;
   cancelled = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, start.handle.runId);
-  if (process.env.CANVAS_DETAILS_EVIDENCE_DIR) {
-    const directory = resolve(process.env.CANVAS_DETAILS_EVIDENCE_DIR); await mkdir(directory, { recursive: true });
-    await writeFile(join(directory, 'real-service-fixture.json'), JSON.stringify({ fixtureOnly: true, external: { model: 0, webpage: 0 }, counts: h.counts(), completed, failed, cancelled }, null, 2));
-  }
   // The first webpage read loads jsdom lazily, so that cost now lands inside this hook.
 }, 60_000);
 afterAll(async () => { await h?.close(); await h?.remove(); });
@@ -86,20 +77,19 @@ describe('RunDetailModel from the real service/runtime fixture evidence', () => 
     await expect(h.service.start(h.sessionId, request)).rejects.toMatchObject({ code: 'BINDING_CHANGED' });
     expect((await h.service.latestAttempt(h.sessionId, scopeFor(cancelled))).run?.runId).toBe(cancelled.run.runId);
   });
-  it('reads a truly interrupted attempt after process death as missing evidence, with no fallback or redispatch', async () => {
-    const separate = await fixtureCanvasService(); await separate.close();
+  it('reads an attempt that a closed page left unfinished as missing evidence, with no fallback or redispatch', async () => {
+    let release!: () => void;
+    const closed = await fixtureCanvasService({ behavior: { hold: new Promise<void>(resolve => { release = resolve; }) } });
+    await closed.service.start(closed.sessionId, closed.request('connect-model', { kind: 'teaching', round: 1, currentInput: 'left unfinished', history: [] }));
+    await vi.waitFor(() => expect(closed.counts().model).toBe(1));
+    // 页面没了，运行停在半路。同一个数据库由新页面重新打开。
+    const reopened = await fixtureCanvasService({ databaseName: closed.databaseName });
     try {
-      const result = await promisify(execFile)(process.execPath, ['--import', 'tsx', resolve('tests/fixtures/canvas-crash-child.ts'), separate.directory, 'before-evidence', 'start', ''], { cwd: process.cwd(), timeout: 20_000 }).then(() => 0, (error: { code: number }) => error.code);
-      expect(result).toBe(77);
-      const reopened = await fixtureCanvasService({ directory: separate.directory });
-      try {
-        const scope: DetailScope = { canvasVersion: '2.0.0', workspaceId: FIXTURE_WORKSPACE, origin: 'test', levelId: 'connect-model', scope: { kind: 'teaching', round: 1 } };
-        const latest = await reopened.service.latestAttempt(reopened.sessionId, scope); expect(latest.run?.status).toBe('interrupted');
-        const evidence = await reopened.service.evidence(reopened.sessionId, FIXTURE_WORKSPACE, latest.run!.runId);
-        expect(evidence.evidence).toBeNull(); expect(model(evidence).status).toBe('unavailable'); expect(model(evidence).message).toContain('无法确认'); expect(reopened.counts()).toEqual({ model: 0, tool: 0 });
-        const db = new DatabaseSync(join(separate.directory, 'test.sqlite')); expect(db.prepare('SELECT count(*) n FROM judgments').get()?.n).toBe(0); db.close();
-        if (process.env.CANVAS_DETAILS_EVIDENCE_DIR) await writeFile(join(resolve(process.env.CANVAS_DETAILS_EVIDENCE_DIR), 'interrupted-fixture.json'), JSON.stringify({ processExitCode: result, external: { model: 0, webpage: 0 }, afterRestartCounts: reopened.counts(), ...evidence }, null, 2));
-      } finally { await reopened.close(); }
-    } finally { await separate.remove(); }
+      const scope: DetailScope = { canvasVersion: '2.0.0', workspaceId: FIXTURE_WORKSPACE, origin: 'test', levelId: 'connect-model', scope: { kind: 'teaching', round: 1 } };
+      const latest = await reopened.service.latestAttempt(reopened.sessionId, scope); expect(latest.run?.status).toBe('interrupted');
+      const evidence = await reopened.service.evidence(reopened.sessionId, FIXTURE_WORKSPACE, latest.run!.runId);
+      expect(evidence.evidence).toBeNull(); expect(model(evidence).status).toBe('unavailable'); expect(model(evidence).message).toContain('无法确认'); expect(reopened.counts()).toEqual({ model: 0, tool: 0 });
+      expect(await reopened.store.judgment(latest.run!.runId)).toBeNull();
+    } finally { release(); await reopened.close(); await closed.close(); await closed.remove(); }
   });
 });

@@ -3,7 +3,7 @@ import { CANVAS_CURRENT_BUDGET, OutputBudgetMigrationSchema } from '@agent-learn
 import type { JsonObject, Message, OutputBudgetMigration } from '@agent-learning/contracts';
 import type { ConnectionSelection, ConnectionSelections } from '../credentials/connection-metadata';
 import { ConnectionHistorySchema, ConnectionSnapshotsSchema } from '../credentials/connection-metadata';
-import type { DesktopConnection } from '../desktop/bridge';
+import type { SavedConnection } from './page-bridge';
 import { emptyCanvas, parseCanvasDocument } from '../editor/sharedcanvas';
 import type { CanvasDocument } from '../editor/sharedcanvas';
 import { stableJson } from '../../../../packages/capabilities/src';
@@ -12,7 +12,7 @@ import { planBudgetMigration } from './output-budget-migration';
 export interface CanvasLearningDraft extends CanvasDocument {
   outputBudgetMigration?: OutputBudgetMigration;
   currentInput: string; history: Message[]; round: number; caseId: string | null;
-  maxModelCalls: number; connection: DesktopConnection; connectionHistory: DesktopConnection[]; addedRunIds: string[]; seenCompletion: boolean;
+  maxModelCalls: number; connection: SavedConnection; connectionHistory: SavedConnection[]; addedRunIds: string[]; seenCompletion: boolean;
   teachingState: JsonObject;
   connectionHistoryByBinding?: Record<string, ConnectionSelection[]>;
   passedConnectionSelections?: Record<string, ConnectionSelections>;
@@ -47,7 +47,7 @@ export class CanvasWorkspaceStore {
   }
   async flush() { for (;;) { const pending = this.queue; await pending; if (pending === this.queue) break; } if (this.failures.size) throw new Error('仍有草稿尚未保存，请重试失败的关卡。'); }
 }
-export function newCanvasLearningDraft(connection: DesktopConnection, currentInput: string, inherited?: CanvasDocument, identity?: { workspaceId: string; levelId: string }): CanvasLearningDraft {
+export function newCanvasLearningDraft(connection: SavedConnection, currentInput: string, inherited?: CanvasDocument, identity?: { workspaceId: string; levelId: string }): CanvasLearningDraft {
   // Import only document fields: a source draft's processed marker belongs to its own identity.
   const value: CanvasLearningDraft = { ...(inherited ? structuredClone(parseCanvasDocument(inherited)) : emptyCanvas()), budgetPolicy: CANVAS_CURRENT_BUDGET, connection, connectionHistory: [connection], currentInput, history: [], round: 1, caseId: null, maxModelCalls: 4, addedRunIds: [], seenCompletion: false, teachingState: {}, tool: { description: '', parameterType: 'string', required: false, parameterDescription: '', confirmed: false } };
   return !inherited && identity ? planBudgetMigration(value, `${identity.workspaceId}/${identity.levelId}`, identity.levelId)! : value;

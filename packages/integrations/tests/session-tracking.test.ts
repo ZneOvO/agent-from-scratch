@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { INITIAL_LEVEL_LIMITS } from '@agent-learning/contracts';
-import { createCredentialVault } from '../../../apps/server/credentials';
+import { createCredentialVault } from '../../../apps/web/src/local-backend/credential-vault';
 import { createRealIntegrations, trackIntegrationSessionSources, verifyRealSessionSources } from '../src';
 
 it('retains factory authority through lifecycle tracking and rejects mutation of underlying sources without transmission', async () => {

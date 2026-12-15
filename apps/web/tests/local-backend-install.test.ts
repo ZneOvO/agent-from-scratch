@@ -25,7 +25,7 @@ function install(behavior: Parameters<typeof fixtureDispatcher>[0] = {}) {
   const wire = fixtureDispatcher(behavior);
   installed = installLocalBackend({
     workspaceId: async () => FIXTURE_WORKSPACE,
-    host: credentials => createTestIntegrations(credentials, { dns: async () => [{ address: '93.184.216.34', family: 4 }], dispatch: wire.dispatch }),
+    host: credentials => createTestIntegrations(credentials, { dispatch: wire.dispatch }),
     store: { databaseName: uniqueDatabase(), claim: async () => true },
     bridge: { databaseName: uniqueDatabase() },
   });
@@ -48,8 +48,7 @@ it('answers same-origin /api/v1 requests inside the page and lets every other re
   for (const url of ['/webpage-library/index.json', '/api/v2/health', '/apiv1', 'https://api.deepseek.com/chat/completions', 'https://elsewhere.example/api/v1/health']) expect(await (await fetch(url)).text()).toBe('from network');
   expect(net.seen).toHaveLength(5);
   // 桌面桥接接口由浏览器版顶上，工作区和本地后端是同一个。
-  expect(local.bridge.storage).toBe('browser');
-  expect((await local.bridge.hello()).workspaceId).toBe(FIXTURE_WORKSPACE);
+  expect(await local.bridge.workspaceId()).toBe(FIXTURE_WORKSPACE);
   expect(session.sessionId).toMatch(/^[0-9a-f-]{36}$/);
   // 卸掉以后恢复原样。
   local.uninstall();

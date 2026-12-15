@@ -72,7 +72,7 @@ export async function sessionPage(options: SessionPageOptions) {
   const { workspaceId } = browser;
   const backend = createLocalBackend({
     workspaceId,
-    host: credentials => createTestIntegrations(credentials, { dns: async () => [{ address: '93.184.216.34', family: 4 }], dispatch: options.wire.dispatch }),
+    host: credentials => createTestIntegrations(credentials, { dispatch: options.wire.dispatch }),
     store: { databaseName: browser.backendDatabase, claim: async () => true },
     sessions: { submissionService: createSessionSubmissionService({ requiredOrigin: options.requiredOrigin ?? 'test' }) },
     ...options.backend,

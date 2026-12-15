@@ -3,18 +3,26 @@ import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 
-// `--mode web` 是纯网页版：页面用自己的本地后端回答 /api/v1，不需要课程服务（`pnpm dev:web`）。
-// 其他模式照旧走课程服务：`pnpm dev`、桌面版的构建、各个测试服务都不用改。
-// 写成插件，是因为别的配置文件会把这份配置当作对象来合并，不能改成函数形式。
-const backendMode: Plugin = {
-  name: 'agent-backend-mode',
-  config: (_config, { mode }) => ({ define: { 'import.meta.env.VITE_AGENT_BACKEND': JSON.stringify(mode === 'web' ? 'local' : 'server') } }),
+/**
+ * 构建时写进 index.html 的内容安全策略。脚本、样式、图片、录像都只能来自本站。
+ * connect-src 在这里先放到"本站和任意 https"，页面启动后马上收紧到验证过的模型服务和学习者放行过的地址
+ * （apps/web/src/local-backend/endpoint-policy.ts）。静态页面里没法预先知道学习者会放行哪个地址。
+ * 开发服务器不加这一条：Vite 的热更新要往页面里插内联脚本。收紧 connect-src 的那一步开发时也有。
+ */
+export const CONTENT_SECURITY_POLICY = [
+  "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self' data:", "media-src 'self'", "font-src 'self'",
+  "connect-src 'self' https:", "base-uri 'none'", "form-action 'none'",
+].join('; ');
+const contentSecurityPolicy: Plugin = {
+  name: 'content-security-policy', apply: 'build',
+  transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CONTENT_SECURITY_POLICY }, injectTo: 'head-prepend' }],
 };
 
 export default defineConfig({
   root: 'apps/web',
-  plugins: [react(), backendMode],
+  plugins: [react(), contentSecurityPolicy],
   resolve: { alias: { '@agent-learning/contracts': fileURLToPath(new URL('./packages/contracts/src/index.ts', import.meta.url)) } },
-  server: { port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:3000' } },
+  server: { host: '127.0.0.1', port: 5173, strictPort: true },
+  preview: { host: '127.0.0.1', port: 4173, strictPort: true },
   build: { outDir: '../../dist/web', emptyOutDir: true }
 });

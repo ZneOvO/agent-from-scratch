@@ -5,10 +5,11 @@ import { registerRealHost } from './real-host';
 import { createHttpWebpageLibrary, createSnapshotWebpageSource, emptyWebpageLibrary } from './webpage-library';
 
 /** 浏览器里的正式宿主：模型请求走 fetch，read_webpage 读课程网页库的快照。
- * 不接受注入的网络实现、来源标记或确定性模型。webpageLibraryUrl 是快照文件所在的目录，不填时网页库是空的。 */
-export function createRealIntegrations(credentials: TransportCredentials, options: { webpageLibraryUrl?: string } = {}): IntegrationHost {
+ * 不接受注入的网络实现、来源标记或确定性模型。webpageLibraryUrl 是快照文件所在的目录，不填时网页库是空的。
+ * endpointAllowed 只能让更多地址连不上，不能放宽别的规则。 */
+export function createRealIntegrations(credentials: TransportCredentials, options: { webpageLibraryUrl?: string; endpointAllowed?: (url: string) => boolean } = {}): IntegrationHost {
   const library = options.webpageLibraryUrl === undefined ? emptyWebpageLibrary : createHttpWebpageLibrary(options.webpageLibraryUrl);
-  return registerRealHost(createHost('real', credentials, createFetchTransport(), createSnapshotWebpageSource(library)));
+  return registerRealHost(createHost('real', credentials, createFetchTransport(undefined, options.endpointAllowed), createSnapshotWebpageSource(library)));
 }
 export { trackIntegrationSessionSources, verifyRealSessionSources } from './real-host';
 export type { RealSessionSources } from './real-host';
@@ -18,7 +19,7 @@ export { IntegrationFault } from './errors';
 export type { IntegrationHost } from './host';
 export type { TransportCredentials } from './credential-access';
 export type { EvidenceReader } from './evidence';
-export type { BeforeDispatch, DispatchReservation, DispatchResult, DispatchObserver, PublicRequest, PublicResponse, PublicTransport } from './transport';
+export type { PublicRequest, PublicResponse, PublicTransport } from './transport';
 export { WebpageSnapshotSchema, WebpageLibraryIndexSchema, snapshotKey } from './webpage-library';
 export type { WebpageLibrary, WebpageLibraryIndex, WebpageSnapshot } from './webpage-library';
 export type { WebpageSource } from './webpage';

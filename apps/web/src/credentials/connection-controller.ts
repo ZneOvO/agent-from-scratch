@@ -1,30 +1,30 @@
 import { z } from 'zod';
 import { ConnectionScopeSchema, CredentialBindingStatusSchema, ModelBindingSchema, SecureEndpointSchema } from '@agent-learning/contracts';
 import type { ApiClient, ConnectionScope, ConnectionTarget, CredentialBindingStatus } from '@agent-learning/contracts';
-import type { DesktopBridge, DesktopConnection, DesktopCredentialReference, DesktopImportResult } from '../desktop/bridge';
+import type { PageBridge, SavedConnection, CredentialReference, ImportResult } from '../workspace/page-bridge';
 import { DEEPSEEK_SAMPLE } from '../../../../packages/integrations/src/model-presets';
 
-export const officialConnection = (id = 'model'): DesktopConnection => ({ id, provider: 'deepseek', ...DEEPSEEK_SAMPLE, options: { ...DEEPSEEK_SAMPLE.options } });
+export const officialConnection = (id = 'model'): SavedConnection => ({ id, provider: 'deepseek', ...DEEPSEEK_SAMPLE, options: { ...DEEPSEEK_SAMPLE.options } });
 const connectionSchema = z.strictObject({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/), provider: z.string().min(1).max(80), endpoint: SecureEndpointSchema, model: z.string().trim().min(1).max(256), options: ModelBindingSchema.shape.options });
-function checked(value: DesktopConnection): DesktopConnection { connectionSchema.parse(value); return structuredClone(value); }
+function checked(value: SavedConnection): SavedConnection { connectionSchema.parse(value); return structuredClone(value); }
 function canonical(value: unknown): string { return value && typeof value === 'object' && !Array.isArray(value) ? JSON.stringify(Object.keys(value).sort().map(key => [key, canonical((value as Record<string, unknown>)[key])])) : JSON.stringify(value); }
-export function sameConnection(a: DesktopConnection, b: DesktopConnection): boolean { return canonical(a) === canonical(b); }
+export function sameConnection(a: SavedConnection, b: SavedConnection): boolean { return canonical(a) === canonical(b); }
 /** The only connection state suitable for drafts. No scope, token or generation. */
 export interface ConnectionPreference { savedConnectionId: string | null; autoRestore: boolean }
 export type ConnectionResult = { ok: true } | { ok: false; code: string };
-export type ConnectionEvent = { type: 'configChanged'; connection: DesktopConnection } | { type: 'preferenceChanged'; preference: ConnectionPreference } | { type: 'status'; status: ConnectionSnapshot } | { type: 'ready'; connection: DesktopConnection; binding: CredentialBindingStatus };
+export type ConnectionEvent = { type: 'configChanged'; connection: SavedConnection } | { type: 'preferenceChanged'; preference: ConnectionPreference } | { type: 'status'; status: ConnectionSnapshot } | { type: 'ready'; connection: SavedConnection; binding: CredentialBindingStatus };
 export interface ConnectionSnapshot {
-  connection: DesktopConnection; ready: boolean; busy: boolean; remembered: boolean;
+  connection: SavedConnection; ready: boolean; busy: boolean; remembered: boolean;
   phase: 'unconfigured' | 'pending' | 'working' | 'bound' | 'failed';
   preference: ConnectionPreference; binding: CredentialBindingStatus | undefined; message: string; errorCode: string | undefined;
-  pendingImport: Omit<Exclude<DesktopImportResult, { cancelled: true }>, 'importToken'> | undefined;
+  pendingImport: Omit<Exclude<ImportResult, { cancelled: true }>, 'importToken'> | undefined;
 }
 export interface CanvasConnectionApi {
   workspace(): Promise<{ workspaceId: string }>;
   activate(input: Omit<ConnectionScope, 'scopeId'>): Promise<ConnectionScope>;
   /** Resolves to the authorization the server carried over from the previous level, if any. */
-  select(target: ConnectionTarget, connection: DesktopConnection): Promise<CredentialBindingStatus | null>;
-  bind(target: ConnectionTarget, connection: DesktopConnection, secret: string): Promise<CredentialBindingStatus>;
+  select(target: ConnectionTarget, connection: SavedConnection): Promise<CredentialBindingStatus | null>;
+  bind(target: ConnectionTarget, connection: SavedConnection, secret: string): Promise<CredentialBindingStatus>;
   status(target: ConnectionTarget): Promise<CredentialBindingStatus | null>;
   unbind(target: ConnectionTarget): Promise<void>;
 }
@@ -62,8 +62,8 @@ const messages: Record<string, string> = {
   PERSISTENCE_FAILED: '已连接，但“记住连接”没保存成功。可以点“重试记住连接”。',
 };
 const safeCode = (error: unknown): string => error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' && Object.hasOwn(messages, error.code) ? error.code : 'CONNECTION_OPERATION_FAILED';
-export type ConnectionCredentialApi = Pick<ApiClient, 'bindCredential' | 'revokeCredential' | 'getSession'> & { protectCredential?(secret: string): void };
-type Pending = { value: Exclude<DesktopImportResult, { cancelled: true }>; target: ConnectionTarget };
+export type ConnectionCredentialApi = Pick<ApiClient, 'getSession'> & { protectCredential?(secret: string): void };
+type Pending = { value: Exclude<ImportResult, { cancelled: true }>; target: ConnectionTarget };
 interface ControllerContext { scope: ConnectionScope; preference?: ConnectionPreference; changed?: () => Promise<void>; nextVersion?: () => number }
 /** Stable handle for one active document/binding. Old constructor is a compatibility facade. */
 export class CanvasConnectionController {
@@ -73,14 +73,14 @@ export class CanvasConnectionController {
   private scope: ConnectionScope | undefined;
   private target: ConnectionTarget | undefined;
   private secret = '';
-  private reference: DesktopCredentialReference | undefined;
+  private reference: CredentialReference | undefined;
   private pending: Pending | undefined;
   private importOperation: { epoch: number; confirming: boolean } | undefined;
   private initialized = false;
   private version = 0;
   private epoch = 0;
   private disposed = false;
-  constructor(private readonly api: ConnectionCredentialApi, private readonly canvas: CanvasConnectionApi, readonly bridge: DesktopBridge | undefined, readonly bindingId = 'model', initial?: DesktopConnection, private readonly context?: ControllerContext) {
+  constructor(private readonly api: ConnectionCredentialApi, private readonly canvas: CanvasConnectionApi, readonly bridge: PageBridge | undefined, readonly bindingId = 'model', initial?: SavedConnection, private readonly context?: ControllerContext) {
     this.scope = context?.scope;
     const connection = checked(initial ?? officialConnection(bindingId));
     this.state = { connection, preference: structuredClone(context?.preference ?? { savedConnectionId: connection.id, autoRestore: true }), ready: false, busy: false, remembered: false, phase: 'pending', binding: undefined, pendingImport: undefined, errorCode: undefined, message: '填好 key，点“保存并连接”。' };
@@ -101,7 +101,7 @@ export class CanvasConnectionController {
     catch (error) { const code = safeCode(error); if (!this.disposed && epoch === this.epoch) this.patch({ phase: 'failed', errorCode: code, message: messages[code] ?? '没有连上，请再试一次。设置还在。' }); return { ok: false, code }; }
     finally { if (!this.disposed && epoch === this.epoch) this.patch({ busy: false, ...(this.state.phase === 'working' ? { phase: this.state.ready ? 'bound' : 'pending' } : {}) }); }
   }
-  private async select(connection: DesktopConnection, epoch: number, target = this.nextTarget()) {
+  private async select(connection: SavedConnection, epoch: number, target = this.nextTarget()) {
     this.target = target; this.patch({ ready: false, binding: undefined });
     const carried = await this.canvas.select(target, connection); this.current(epoch);
     if (carried) this.bound(carried, epoch, '已沿用上一关的连接，可以直接运行。');
@@ -128,7 +128,7 @@ export class CanvasConnectionController {
         this.scope = await this.canvas.activate({ workspaceId, sessionId, documentKey: 'legacy-connection-facade' }); this.current(epoch);
       }
       if (this.scope.sessionId !== sessionId) throw new ConnectionFault('CONNECTION_SCOPE');
-      if (this.bridge) { const identity = await this.bridge.hello(); this.current(epoch); if (identity.workspaceId !== this.scope.workspaceId) throw new ConnectionFault('CONNECTION_SCOPE'); }
+      if (this.bridge) { const workspaceId = await this.bridge.workspaceId(); this.current(epoch); if (workspaceId !== this.scope.workspaceId) throw new ConnectionFault('CONNECTION_SCOPE'); }
       await this.select(this.state.connection, epoch);
       if (!this.bridge || !this.state.preference.autoRestore || !this.state.preference.savedConnectionId) return;
       const saved = (await this.listSaved()).find(item => item.id === this.state.preference.savedConnectionId); this.current(epoch);
@@ -139,11 +139,11 @@ export class CanvasConnectionController {
     });
     if (!result.ok && !this.scope) this.initialized = false;
   }
-  async listSaved(): Promise<DesktopConnection[]> { return this.bridge ? (await this.bridge.listConnections()).map(checked) : []; }
+  async listSaved(): Promise<SavedConnection[]> { return this.bridge ? (await this.bridge.listConnections()).map(checked) : []; }
   private async releaseReference() { const reference = this.reference; this.reference = undefined; if (reference) await this.bridge?.releaseImportedConnection(reference.token); }
   private async cancelPending() { const pending = this.pending; this.pending = undefined; this.patch({ pendingImport: undefined }); if (pending) await this.bridge?.cancelImport(pending.value.importToken); }
   /** Caller commits graph/config/preference atomically before invoking this authorization side effect. */
-  async configure(connection: DesktopConnection, preference: ConnectionPreference = { savedConnectionId: null, autoRestore: false }): Promise<ConnectionResult> {
+  async configure(connection: SavedConnection, preference: ConnectionPreference = { savedConnectionId: null, autoRestore: false }): Promise<ConnectionResult> {
     return this.run(async epoch => {
       const value = checked(connection); this.secret = '';
       this.patch({ connection: value, ready: false, binding: undefined, remembered: false, message: '设置改了，请重新填 key 再保存。' });
@@ -282,8 +282,8 @@ export class CanvasConnectionController {
       else if (this.secret) await this.bridge.exportConnection({ connection: this.state.connection, secret: this.secret });
       else if (this.state.remembered) await this.bridge.exportConnection({ id: this.state.connection.id });
       else throw new ConnectionFault('CREDENTIAL_REFERENCE_INVALID');
-      // 桌面版的提示保持原样。网页版的导出是交给浏览器下载，页面不知道用户有没有取消保存。
-      this.current(epoch); this.patch({ message: this.bridge.storage === 'browser' ? '已把凭据文件交给浏览器下载。文件里的 key 是明文，请保管好。' : '已取消导出。' });
+      // 导出是交给浏览器下载，页面不知道用户有没有取消保存。
+      this.current(epoch); this.patch({ message: '已把凭据文件交给浏览器下载。文件里的 key 是明文，请保管好。' });
     });
   }
   /** Disposing normally cuts the authorization off by selecting a newer version. A handle that only leaves
@@ -305,12 +305,12 @@ export class CanvasConnectionRegistry {
   private activation = Promise.resolve();
   private disposed = false;
   private revision = 0;
-  private saved: DesktopConnection[] = [];
+  private saved: SavedConnection[] = [];
   private readonly listeners = new Set<() => void>();
-  constructor(private readonly api: ConnectionCredentialApi, private readonly canvas: CanvasConnectionApi, readonly bridge: DesktopBridge | undefined) {}
-  snapshot = (): readonly DesktopConnection[] => this.saved;
+  constructor(private readonly api: ConnectionCredentialApi, private readonly canvas: CanvasConnectionApi, readonly bridge: PageBridge | undefined) {}
+  snapshot = (): readonly SavedConnection[] => this.saved;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
-  async list(): Promise<readonly DesktopConnection[]> {
+  async list(): Promise<readonly SavedConnection[]> {
     const values = this.bridge ? (await this.bridge.listConnections()).map(checked) : [];
     if (!this.disposed) { this.saved = values; for (const handle of this.handles.values()) { const id = handle.snapshot().preference.savedConnectionId; if (id && !values.some(item => item.id === id)) handle.markForgotten(id, handle.snapshot().remembered); } for (const listener of this.listeners) listener(); }
     return values;
@@ -327,7 +327,7 @@ export class CanvasConnectionRegistry {
     });
     this.activation = action; return action;
   }
-  get(bindingId: string, connection: DesktopConnection, preference?: ConnectionPreference): CanvasConnectionController {
+  get(bindingId: string, connection: SavedConnection, preference?: ConnectionPreference): CanvasConnectionController {
     if (!this.scope || this.disposed) throw new ConnectionFault('CONNECTION_SCOPE');
     let handle = this.handles.get(bindingId);
     if (!handle) { handle = new CanvasConnectionController(this.api, this.canvas, this.bridge, bindingId, connection, { scope: this.scope, ...(preference ? { preference } : {}), changed: async () => { await this.list(); }, nextVersion: () => { const version = (this.versions.get(bindingId) ?? 0) + 1; this.versions.set(bindingId, version); return version; } }); this.handles.set(bindingId, handle); }

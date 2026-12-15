@@ -4,7 +4,7 @@ import { TutorialGate, useWorkspaceTutorial } from '../TutorialGate';
 import { IndexedDBTutorialBackend, TutorialProgressStore } from '../progress-store';
 import { initialTutorialProgress, tutorialScopeKey } from '../progress';
 import { productionTutorials } from './index';
-import type { DesktopBridge } from '../../desktop/bridge';
+import type { PageBridge } from '../../workspace/page-bridge';
 
 const params = new URLSearchParams(location.search);
 const tutorial = productionTutorials.find(t=>t.levelId===params.get('level')) ?? productionTutorials[0]!;
@@ -12,7 +12,7 @@ const identity={workspaceId:params.get('workspace')??'n04-reading-isolated',orig
 const backend=new IndexedDBTutorialBackend('n04-reading-production-scope');
 let failing=params.has('failWrites'),hostVisible=!params.has('hidden');
 const subscribers=new Set<()=>void>();
-const bridge: Pick<DesktopBridge,'subscribeTutorialVisibility'|'getTutorialVisibility'>={subscribeTutorialVisibility:fn=>{subscribers.add(fn);return()=>subscribers.delete(fn);},getTutorialVisibility:()=>hostVisible};
+const bridge: Pick<PageBridge,'subscribeTutorialVisibility'|'getTutorialVisibility'>={subscribeTutorialVisibility:fn=>{subscribers.add(fn);return()=>subscribers.delete(fn);},getTutorialVisibility:()=>hostVisible};
 const store=new TutorialProgressStore({read:key=>backend.read(key),write:(key,value)=>failing?Promise.reject(Error('isolated write failure')):backend.write(key,value)});
 const scope={...identity,levelId:tutorial.levelId,introRevision:tutorial.introRevision};
 if(params.has('legacy')) {
@@ -27,6 +27,6 @@ function Harness(){
  const [deferred,setDeferred]=useState(params.has('defer')),[directory,setDirectory]=useState(false),[entry,setEntry]=useState(0);
  const gate=useWorkspaceTutorial(store,identity,tutorial.levelId,entry,deferred,()=>setDirectory(true),deferred);
  window.readingHarness={visible:value=>{hostVisible=value;subscribers.forEach(fn=>fn());},writesFail:value=>{failing=value;},defer:setDeferred,snapshot:()=>store.getSnapshot(scope),legacy:()=>backend.read(tutorialScopeKey({...scope,introRevision:1})),businessIdentity:()=>business.current,help:topicId=>gate.openMore(topicId)};
- return <main><button ref={ref} onClick={()=>{setDirectory(false);setEntry(n=>n+1);}}>目录进入本关</button><p data-directory={directory}>目录：{String(directory)}</p><p data-business-state>{JSON.stringify(business.current)}</p><button disabled={gate.suspended||deferred}>编辑作品</button><TutorialGate gate={gate} directoryRef={ref} bridge={bridge as DesktopBridge}/></main>;
+ return <main><button ref={ref} onClick={()=>{setDirectory(false);setEntry(n=>n+1);}}>目录进入本关</button><p data-directory={directory}>目录：{String(directory)}</p><p data-business-state>{JSON.stringify(business.current)}</p><button disabled={gate.suspended||deferred}>编辑作品</button><TutorialGate gate={gate} directoryRef={ref} bridge={bridge as PageBridge}/></main>;
 }
 createRoot(document.getElementById('root')!).render(<Harness/>);

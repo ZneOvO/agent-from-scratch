@@ -16,7 +16,7 @@ import type { createCourseRegistration } from '../../../../packages/levels/serve
 import { createRuntimeService } from '../../../../packages/runtime/src';
 import type { CredentialVault } from './credential-vault';
 import { AgentSessionCoordinator, SessionFault } from './session-coordinator';
-import type { SessionTiming } from './session-coordinator';
+import type { CoordinatorOptions, SessionTiming } from './session-coordinator';
 import { createEvidenceRecorder } from './session-evidence';
 import { SessionSubmissions } from './session-submissions';
 
@@ -32,8 +32,11 @@ export interface SessionServiceOptions {
   now?: () => number;
   /** 只给测试用。 */
   timing?: SessionTiming;
+  hooks?: SessionHooks;
   submissionService?: SessionSubmissionService;
 }
+/** 只给测试用：在调度的几个节点上停一下，用来验证抢先和停止的先后顺序。 */
+export interface SessionHooks extends Pick<CoordinatorOptions, 'afterSupplementBoundary' | 'beforeTerminalArchive'> { beforePrepared?(): Promise<void> }
 const issue = (code: string, message: string): Diagnostic => ({ code, message, source: 'configuration', severity: 'error', path: [], retryable: false });
 function unwrap<T>(result: Result<T>): T {
   if (result.ok) return result.value;
@@ -82,6 +85,8 @@ export function createSessionService(options: SessionServiceOptions) {
   const coordinator: AgentSessionCoordinator = new AgentSessionCoordinator({
     runtime, recorder, interrupt: runId => { runtime.interrupt(runId); },
     ...(options.now ? { now: options.now } : {}), ...(options.timing ? { timing: options.timing } : {}),
+    ...(options.hooks?.afterSupplementBoundary ? { afterSupplementBoundary: options.hooks.afterSupplementBoundary } : {}),
+    ...(options.hooks?.beforeTerminalArchive ? { beforeTerminalArchive: options.hooks.beforeTerminalArchive } : {}),
     validPrincipal: () => !options.closed(),
     legacyActive: () => options.canvasActive(),
     async prepare(_principal, body, selectedInput) {
@@ -92,6 +97,7 @@ export function createSessionService(options: SessionServiceOptions) {
       const evidence = host.evidence.forSession(principal);
       // 真实宿主的传输层必须是原装的：这样记成 real 的运行，请求确实是发给了真实模型和真实网页库。
       if (host.origin === 'real' && !verifyRealSessionSources({ sessionId: principal, model: adapters.model, tools: adapters.tools, evidenceSource: evidence })) throw new SessionFault('SESSION_EVIDENCE_INVALID');
+      await options.hooks?.beforePrepared?.();
       const prepared = PreparedRunSchema.parse({ preparedRunId: crypto.randomUUID(), program: result.program, bindings: result.program.bindings, input, limits: profile.limits, contextMeasurement: profile.contextMeasurement ?? 'wireMessages', environmentId: crypto.randomUUID(), evidenceOrigin: host.origin });
       const dependencies: RuntimeDependencies = { sessionId: principal, capabilities, model: adapters.model, tools: adapters.tools, authorize: (bindingId, kind) => options.closed() ? { ok: false, diagnostics: [issue('SESSION_EXPIRED', 'Local credential session has expired.')] } : adapters.authorize(bindingId, kind), redact: value => vault.transport.redactor(principal).redact(value) };
       return { prepared, dependencies, snapshot, evidence };

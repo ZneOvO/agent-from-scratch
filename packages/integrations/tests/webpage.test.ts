@@ -6,15 +6,14 @@ import { extractWebpageBlocks } from '../src/blocks';
 
 describe('read_webpage executor', () => {
   it('extracts static article text and readable code blocks with immutable source evidence', async () => {
-    let calls = 0;
-    const h = harness(() => ++calls === 1 ? wire('', { status: 302, headers: { location: '/final' } }) : wire(ARTICLE_HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+    const h = harness(() => wire(ARTICLE_HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } }));
     const result = await h.tools.invokeTool(toolBinding, toolInvocation('HTTPS://EXAMPLE.COM:443/article#start'), h.context);
     expect(result.status).toBe('success'); if (result.status !== 'success') throw new Error('fixture failed');
     const page = WebpageResultSchema.parse(result.value);
-    expect(page).toMatchObject({ requestedUrl: 'https://example.com/article', finalUrl: 'https://example.com/final', redirectChain: ['https://example.com/final'], title: 'Fixture Python Guide' });
+    expect(page).toMatchObject({ requestedUrl: 'https://example.com/article', finalUrl: 'https://example.com/article', redirectChain: [], title: 'Fixture Python Guide' });
     expect(page.textContent).toContain('Python offers convenient arithmetic');
     expect(page.blocks).toContainEqual({ kind: 'code', text: 'x = 2 + 3\nprint(x)', language: 'python' });
-    expect(page.textContent).not.toContain('fixtureScriptExecuted'); expect(h.dispatch).toHaveBeenCalledTimes(2);
+    expect(page.textContent).not.toContain('fixtureScriptExecuted'); expect(h.dispatch).toHaveBeenCalledTimes(1);
     expect(Number.isFinite(Date.parse(page.fetchedAt))).toBe(true); expect(page.contentDigest).toMatch(/^[0-9a-f]{64}$/);
     const source = h.host.evidence.forSession('session-1'), record = source.getCallRecords('run-1')[0]!;
     expect(source.readContent(record.resultRef!)).toEqual(result); expect(record).toMatchObject({ kind: 'tool', origin: 'test', status: 'completed' });

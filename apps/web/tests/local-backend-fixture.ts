@@ -29,7 +29,7 @@ export async function localBackendFixture(options: LocalFixtureOptions = {}) {
   const wire = fixtureDispatcher(options.behavior), workspaceId = options.workspaceId ?? FIXTURE_WORKSPACE, databaseName = options.databaseName ?? uniqueDatabase();
   const backend = createLocalBackend({
     workspaceId,
-    ...(options.realHost ? {} : { host: (credentials: Parameters<typeof createTestIntegrations>[0]) => createTestIntegrations(credentials, { dns: async () => [{ address: '93.184.216.34', family: 4 }], dispatch: wire.dispatch }) }),
+    ...(options.realHost ? {} : { host: (credentials: Parameters<typeof createTestIntegrations>[0]) => createTestIntegrations(credentials, { dispatch: wire.dispatch }) }),
     store: { databaseName, claim: options.claim ?? (async () => true) },
     ...options.backend,
   });

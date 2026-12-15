@@ -2,27 +2,16 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useRef } from 'react';
-import { createDesktopBridge } from '../src/desktop/bridge';
-import type { DesktopBridge } from '../src/desktop/bridge';
+import type { PageBridge } from '../src/workspace/page-bridge';
 import { getLevelTutorial, TutorialProgressStore } from '../src/tutorials';
 import type { LevelTutorial } from '../src/tutorials';
 import { TutorialGate, useWorkspaceTutorial } from '../src/tutorials/TutorialGate';
 
-const bridges: DesktopBridge[] = [];
-function host() {
-  const listeners = new Set<(event: MessageEvent) => void>();
-  const requests: { id: string; method: string }[] = [];
-  const scope = { chrome: { webview: {
-    addEventListener: (_: string, listener: (event: MessageEvent) => void) => listeners.add(listener),
-    removeEventListener: (_: string, listener: (event: MessageEvent) => void) => listeners.delete(listener),
-    postMessage: (message: { id: string; method: string }) => requests.push(message),
-  } } } as unknown as Window;
-  const bridge = createDesktopBridge(scope)!; bridges.push(bridge);
-  const receive = (data: unknown) => { for (const listener of listeners) listener(new MessageEvent('message', { data })); };
-  return { bridge, requests, listeners, receive,
-    snapshot: (visible: boolean) => receive({ v: 1, type: 'result', id: requests[0]!.id, ok: true, value: { visible } }),
-    visibility: (visible: boolean) => receive({ v: 1, type: 'tutorial.visibility', id: 'tutorial-visibility', visible }),
-  };
+/** 假的桥接，只有"页面看得见吗"这一项。 */
+function host(initial = false) {
+  let visible = initial; const listeners = new Set<() => void>();
+  const bridge = { getTutorialVisibility: () => visible, subscribeTutorialVisibility: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; } } as unknown as PageBridge;
+  return { bridge, visibility(value: boolean) { if (value === visible) return; visible = value; for (const listener of listeners) listener(); } };
 }
 beforeEach(() => {
   vi.useFakeTimers();
@@ -34,9 +23,9 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) { fireEvent.pause(this); });
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); for (const bridge of bridges.splice(0)) bridge.dispose(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const advance = async (ms = 50) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-function Surface({ bridge, level, store }: { bridge?: DesktopBridge; level: string; store: TutorialProgressStore }) {
+function Surface({ bridge, level, store }: { bridge?: PageBridge; level: string; store: TutorialProgressStore }) {
   const directory = useRef<HTMLButtonElement>(null);
   const gate = useWorkspaceTutorial(store, { workspaceId: 'host-visibility', origin: 'test' }, level, 0, false, () => {});
   return <><button ref={directory}>目录</button><TutorialGate gate={gate} directoryRef={directory} {...(bridge ? { bridge } : {})} /></>;
@@ -68,26 +57,7 @@ async function openMorePage(tutorial: LevelTutorial, pageId: string) {
   return page;
 }
 
-it('accepts only valid host notifications, preserves newer events over late snapshots and disposes subscriptions', async () => {
-  const h = host(), changed = vi.fn(); h.bridge.subscribeTutorialVisibility(changed);
-  expect(h.bridge.getTutorialVisibility()).toBe(false);
-  h.receive({ v: 1, type: 'tutorial.visibility', id: 'bad', visible: 'true' });
-  h.receive({ v: 2, type: 'tutorial.visibility', id: 'bad', visible: true });
-  expect(changed).not.toHaveBeenCalled();
-  h.visibility(true); h.visibility(true); expect(changed).toHaveBeenCalledTimes(1);
-  h.visibility(false); h.snapshot(true); await advance();
-  expect(h.bridge.getTutorialVisibility()).toBe(false);
-  expect(h.requests.map(r => r.method)).toEqual(['tutorial.visibility']);
-  h.bridge.dispose(); expect(h.listeners.size).toBe(0);
-});
 
-it('uses the real host snapshot for a late subscriber without needing a resize', async () => {
-  const h = host(); h.snapshot(true); await advance();
-  expect(h.bridge.getTutorialVisibility()).toBe(true);
-  const changed = vi.fn(), unsubscribe = h.bridge.subscribeTutorialVisibility(changed);
-  h.visibility(false); expect(changed).toHaveBeenCalledOnce(); unsubscribe();
-  h.visibility(true); expect(changed).toHaveBeenCalledOnce();
-});
 
 it('pauses the same video on host minimize, resumes only allowed motion, and gives no hidden page credit', async () => {
   const h = host(), progress = store(), level = 'connect-model', tutorial = getLevelTutorial(level)!;
@@ -97,7 +67,7 @@ it('pauses the same video on host minimize, resumes only allowed motion, and giv
   const scope = { workspaceId: 'host-visibility', origin: 'test', levelId: level, introRevision: tutorial.introRevision };
   expect(progress.getSnapshot(scope)!.progress.visitedPageIds).toEqual([]);
   expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
-  await act(async () => h.snapshot(true)); await advance();
+  await act(async () => h.visibility(true)); await advance();
   expect(progress.getSnapshot(scope)!.progress.visitedPageIds).toEqual([tutorial.intro[0]!.id]);
   await readIntro(tutorial);
   expect(progress.getSnapshot(scope)!.progress.visitedPageIds).toEqual(tutorial.intro.map(page => page.id));
@@ -127,12 +97,11 @@ it('pauses the same video on host minimize, resumes only allowed motion, and giv
   act(() => h.visibility(false)); act(() => h.visibility(true)); await advance();
   expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(calls);
   expect(screen.getByRole('checkbox', { name: '减少动态效果' })).toHaveProperty('checked', true);
-  expect(h.requests.map(r => r.method)).toEqual(['tutorial.visibility']);
 });
 
 it('freezes and resumes the same motion frame without resetting pause or reduced-motion preferences', async () => {
   const h = host(), level = 'compose-messages', tutorial = getLevelTutorial(level)!;
-  h.snapshot(true);
+  h.visibility(true);
   render(<Surface bridge={h.bridge} store={store()} level={level} />); await advance();
   await readIntro(tutorial);
   act(() => h.visibility(false)); await advance();

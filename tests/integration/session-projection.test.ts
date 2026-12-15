@@ -1,0 +1,53 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { compile } from '../../packages/authoring/src';
+import { createCapabilityRegistry } from '../../packages/capabilities/src';
+import { importBuildLoopExecution, sessionRoundReference, sessionControlRules, sessionFixedInput, advanceSessionSolution } from '../../packages/levels/src';
+import type { SessionRound } from '../../packages/levels/src';
+import { fixtureCanvasService } from '../fixtures/canvas';
+describe('verified Canvas projection to session teaching', () => {
+  let h: Awaited<ReturnType<typeof fixtureCanvasService>>;
+  beforeAll(async () => { h = await fixtureCanvasService(); });
+  afterAll(async () => { await h.close(); await h.remove(); });
+  it('preserves the actual loop and binding; all five session references compile without task history', async () => {
+    const projected = await h.service.compile(h.sessionId, h.request('build-loop', { kind: 'case', taskSetVersion: '2.0.0', caseId: 'loop-three-pages' }));
+    expect(projected.ok).toBe(true); if (!projected.ok) return;
+    const imported = importBuildLoopExecution(projected.solution), registry = createCapabilityRegistry();
+    expect(imported.bindings).toEqual(projected.solution.bindings);
+    expect(imported.agents[0]!.flow.edges).toEqual(projected.solution.agents[0]!.flow.edges);
+    expect(imported.agents[0]!.flow.nodes.find(n => n.kind === 'input.history')?.inputs.messages).toEqual({ kind: 'constant', value: [] });
+    let source = imported;
+    for (const round of [1, 2, 3, 4, 5] as SessionRound[]) {
+      source = sessionRoundReference(source, round);
+      const result = compile(source, sessionControlRules(round), registry, { fixedInput: sessionFixedInput() });
+      expect(result.ok, JSON.stringify(result.diagnostics)).toBe(true);
+      if (round > 1) {
+        const partial = advanceSessionSolution(source, round);
+        const repaired = sessionRoundReference(partial, round);
+        const checked = compile(repaired, sessionControlRules(round), registry, { fixedInput: sessionFixedInput() });
+        expect(checked.ok, `round ${round}: ${JSON.stringify(checked.diagnostics)}`).toBe(true);
+      }
+    }
+    expect(h.counts()).toEqual({ model: 0, tool: 0 });
+  });
+  it('keeps an earlier legal extra judgment intact and rejects an ambiguous return without mutating the source', async () => {
+    const projected = await h.service.compile(h.sessionId, h.request('build-loop', { kind: 'case', taskSetVersion: '2.0.0', caseId: 'loop-three-pages' }));
+    expect(projected.ok).toBe(true); if (!projected.ok) return;
+    const source = structuredClone(projected.solution), flow = source.agents[0]!.flow;
+    const branch = flow.nodes.find(node => node.kind === 'branch.tools')!;
+    const extra = { ...structuredClone(branch), id: 'learner-extra-judgment' };
+    for (const edge of flow.edges) if (edge.to === branch.id) edge.to = extra.id;
+    flow.nodes.unshift(extra); flow.edges.push({ from: extra.id, exit: 'true', to: branch.id }, { from: extra.id, exit: 'false', to: branch.id });
+    const imported = importBuildLoopExecution(source), before = structuredClone(imported);
+    const checked = compile(imported, sessionControlRules(1), createCapabilityRegistry(), { fixedInput: sessionFixedInput() });
+    expect(checked.ok, JSON.stringify(checked.diagnostics)).toBe(true);
+    const reference = sessionRoundReference(imported, 2);
+    expect(reference.agents[0]!.flow.edges.find(edge => edge.from === extra.id && edge.exit === 'false')?.to).toBe(branch.id);
+    expect(reference.agents[0]!.flow.edges.find(edge => edge.from === branch.id && edge.exit === 'false')?.to).toBe('session-save-answer');
+    expect(imported).toEqual(before);
+    const append = flow.nodes.find(node => node.kind === 'messages.appendToolResults')!;
+    flow.nodes.unshift({ ...structuredClone(append), id: 'ambiguous-return' });
+    const ambiguous = structuredClone(source);
+    expect(() => importBuildLoopExecution(source)).toThrow('无法唯一定位'); expect(source).toEqual(ambiguous);
+    expect(h.counts()).toEqual({ model: 0, tool: 0 });
+  });
+});

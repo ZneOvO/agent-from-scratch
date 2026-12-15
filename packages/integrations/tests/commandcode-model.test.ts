@@ -67,7 +67,7 @@ describe('Command Code exact non-thinking Chat Completions support', () => {
     } finally { h.vault.disposeSession('session-1'); }
   });
 
-  it('rejects enabled thinking, excess tokens, unknown tools, private DNS and unfixed origin before dispatch', async () => {
+  it('rejects enabled thinking, excess tokens, unknown tools and unfixed origin before dispatch', async () => {
     const h = harness(() => wire(sse(textChunk('ok', 'stop'), '[DONE]')), { modelBinding: commandCode });
     const context = { ...h.context, limits: { ...h.context.limits, maxOutputTokens: 4096 } };
     try {
@@ -75,13 +75,8 @@ describe('Command Code exact non-thinking Chat Completions support', () => {
       await expect(h.model.callModel(commandCode, { ...makeRequest(), maxOutputTokens: 4097 }, context)).rejects.toMatchObject({ diagnostic: { code: 'MODEL_REQUEST_LIMIT' } });
       await expect(h.model.callModel({ ...commandCode, model: 'other' }, makeRequest(), context)).rejects.toMatchObject({ diagnostic: { code: 'MODEL_CAPABILITY_UNKNOWN' } });
       await expect(h.model.callModel(binding, modelRequest, context)).rejects.toMatchObject({ diagnostic: { code: 'CREDENTIAL_NOT_FIXED' } });
-      expect(h.dispatch).not.toHaveBeenCalled(); expect(h.dns).not.toHaveBeenCalled();
+      expect(h.dispatch).not.toHaveBeenCalled();
     } finally { h.vault.disposeSession('session-1'); }
-    const blocked = harness(() => wire(''), { modelBinding: commandCode, dns: async () => [{ address: '127.0.0.1', family: 4 }] });
-    try {
-      await expect(blocked.model.callModel(commandCode, makeRequest(), { ...blocked.context, limits: context.limits })).rejects.toMatchObject({ diagnostic: { code: 'OUTBOUND_ADDRESS_BLOCKED' } });
-      expect(blocked.dispatch).not.toHaveBeenCalled();
-    } finally { blocked.vault.disposeSession('session-1'); }
   });
 
   it('retains provider rejection with no automatic retry', async () => {

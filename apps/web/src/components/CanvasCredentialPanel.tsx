@@ -4,6 +4,8 @@ import { ConnectionSelectionSchema } from '../credentials/connection-metadata';
 import type { ConnectionSelection } from '../credentials/connection-metadata';
 import { HelpTip } from '../ui/HelpTip';
 import { useDemo } from '../demo/entry';
+import { VERIFIED_MODEL_ORIGINS } from '../../../../packages/integrations/src/model-presets';
+import { approveEndpoint, approvedEndpoints, endpointAllowed, endpointOrigin, withdrawEndpoint } from '../local-backend/endpoint-policy';
 
 export type ConnectionCommitReceipt = { ok: true; controller: CanvasConnectionController; isCurrent(): boolean } | { ok: false; message: string };
 export interface CanvasCredentialPanelProps {
@@ -14,6 +16,8 @@ export interface CanvasCredentialPanelProps {
   consumers?(savedId: string): string[];
   /** Opens the teaching page on getting an API key. */
   onHelpApiKey?(): void;
+  /** 放行新地址以后重新加载页面。只给测试换掉。 */
+  reload?(): void;
 }
 /** All mutation entry points are local to the inspected instance. Keys never enter a draft. */
 export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
@@ -27,6 +31,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
   const [mode, setMode] = useState<'saved' | 'new'>(state.preference.savedConnectionId ? 'saved' : 'new');
   const [savedId, setSavedId] = useState(state.preference.savedConnectionId ?? '');
   const [message, setMessage] = useState(''), [working, setWorking] = useState(false);
+  const [approved, setApproved] = useState(approvedEndpoints);
   const [importing, setImporting] = useState<CanvasConnectionController>();
   const [pending, setPending] = useState<ReturnType<CanvasConnectionController['snapshot']>['pendingImport']>();
   const live = useRef(true), activeImport = useRef<CanvasConnectionController | undefined>(undefined);
@@ -43,8 +48,10 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
     if (busy) return;
     const value = secret; setSecret(''); setWorking(true); setMessage('正在保存…');
     try {
-      const selected = intent === 'unbind' ? state.connection : intent === 'import' ? pending?.connection : mode === 'saved' ? saved.find(item => item.id === savedId) : fields;
+      let selected = intent === 'unbind' ? state.connection : intent === 'import' ? pending?.connection : mode === 'saved' ? saved.find(item => item.id === savedId) : fields;
       if (!selected) { finish('请选一个已保存的连接，或者填写新连接。'); return; }
+      // “思考模式”默认是关闭，这个参数只在验证过的服务上核实过。换成自己的服务时不带它，不然运行会被拒绝。
+      if (intent === 'save' && mode === 'new' && !VERIFIED_MODEL_ORIGINS.includes(endpointOrigin(selected.endpoint) ?? '') && selected.options.thinking === 'disabled') { const { thinking: _default, ...options } = selected.options; selected = { ...selected, options }; }
       const validation = ConnectionSelectionSchema.safeParse({ connection: selected, preference: { savedConnectionId: intent === 'unbind' ? state.preference.savedConnectionId : intent === 'import' ? null : mode === 'saved' ? savedId || null : sameConnection(fields, state.connection) ? state.preference.savedConnectionId : null, autoRestore: intent === 'unbind' || intent === 'import' ? false : mode === 'saved' ? true : remember } });
       if (!validation.success) { finish('没有保存：请检查模型服务、服务地址（要以 https:// 开头）、模型名称和模型参数。'); return; }
       const receipt = await props.commit(validation.data, intent === 'import' ? importing : undefined);
@@ -87,6 +94,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
     finally { if (live.current) setWorking(false); }
   }
   const names = state.preference.savedConnectionId ? props.consumers?.(state.preference.savedConnectionId) ?? registry.consumers(state.preference.savedConnectionId) : [];
+  const blockedEndpoint = demo?.active || endpointAllowed(state.connection.endpoint) ? null : endpointOrigin(state.connection.endpoint);
   const phase = working || state.busy ? '处理中' : state.phase === 'failed' ? '没连上' : state.ready ? '已连接' : '未连接';
   return <section className="component-connection" aria-label="模型连接" data-binding-id={controller.bindingId}>
     <div className="connection-title"><h3>模型连接</h3><span className="connection-phase" data-phase={phase}>{phase}</span></div>
@@ -97,10 +105,17 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       <label><span>模型名称<HelpTip topic="modelName" /></span><input aria-label="模型名称" readOnly={mode === 'saved'} value={fields.model} onChange={event => setFields({ ...fields, model: event.target.value })} /></label>
       <label className="connection-wide"><span>服务地址<HelpTip topic="endpoint" /></span><input aria-label="服务地址" readOnly={mode === 'saved'} value={fields.endpoint} onChange={event => setFields({ ...fields, endpoint: event.target.value })} /></label>
       {mode === 'new' && <label className="connection-wide"><span>API key<HelpTip topic="apiKey" />{props.onHelpApiKey && <button type="button" className="connection-help-link" onClick={event => { event.preventDefault(); props.onHelpApiKey?.(); }}>还没有 API key？</button>}{demo && !demo.active && <a className="connection-help-link" href={demo.enter()}>没有 API key？先看演示</a>}</span><input aria-label="API key" type="password" autoComplete="off" value={secret} onChange={event => setSecret(event.target.value)} placeholder={state.ready ? '已连接；要换 key，就在这里填新的' : '粘贴你的 API key'} /></label>}
-      <label className="connection-check connection-wide"><input type="checkbox" checked={remember} disabled={!controller.bridge || mode === 'saved'} onChange={event => setRemember(event.target.checked)} />记住连接<HelpTip topic={controller.bridge?.storage === 'browser' ? 'rememberBrowser' : 'remember'} /></label>
+      <label className="connection-check connection-wide"><input type="checkbox" checked={remember} disabled={!controller.bridge || mode === 'saved'} onChange={event => setRemember(event.target.checked)} />记住连接<HelpTip topic="remember" /></label>
       <div className="connection-actions connection-wide"><span>保存不花钱，运行时才调用模型。</span><button className="detail-primary" data-action="save-component-connection" onClick={() => void save()}>保存并连接</button></div>
     </fieldset>
     <p className="connection-message" role="status">{message || state.message}</p>
+    {blockedEndpoint && <section className="connection-endpoint" aria-label="放行服务地址">
+      <h4>这个服务地址还没有放行</h4>
+      <p><code>{blockedEndpoint}</code></p>
+      <p>为了不让 key 发到别处，页面只能连验证过的模型服务（DeepSeek、Command Code）。核对地址没有填错，再放行。放行后页面会重新加载{state.remembered ? '' : '；没有勾“记住连接”的 key 要重新填一次'}。</p>
+      <p>自己填的服务不一定能用：它要允许网页直接调用，第三关起还要支持工具请求。</p>
+      <button disabled={busy} onClick={() => { if (approveEndpoint(blockedEndpoint)) (props.reload ?? (() => location.reload()))(); else setMessage('没有放行：浏览器不让这个页面保存数据。'); }}>放行并重新加载</button>
+    </section>}
     {state.errorCode === 'PERSISTENCE_FAILED' && state.ready && <button disabled={busy} onClick={() => void retryRemember()}>重试记住连接</button>}
     <details className="connection-advanced"><summary>模型参数（可选）</summary>
       <fieldset disabled={busy}>{(['temperature', 'topP'] as const).map(option => <label key={option}><span>{option}<HelpTip topic={option} /></span><input type="number" aria-label={option} min={0} max={option === 'temperature' ? 2 : 1} step="0.1" disabled={mode === 'saved'} value={String(fields.options[option] ?? '')} placeholder="服务默认" onChange={event => { const options = { ...fields.options }; if (event.target.value) options[option] = Number(event.target.value); else delete options[option]; setFields({ ...fields, options }); }} /></label>)}<label><span>思考模式<HelpTip topic="thinking" /></span><select aria-label="思考模式" disabled={mode === 'saved'} value={String(fields.options.thinking ?? '')} onChange={event => { const options = { ...fields.options }; if (event.target.value) options.thinking = event.target.value; else delete options.thinking; setFields({ ...fields, options }); }}><option value="">服务默认</option><option value="disabled">关闭</option><option value="enabled">开启</option></select></label></fieldset>
@@ -109,9 +124,9 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       <fieldset disabled={busy}><button onClick={() => { setMode('new'); setFields(officialConnection(controller.bindingId)); setSecret(''); }}>恢复 DeepSeek 默认设置</button><button onClick={() => void registry.list().catch(() => finish('读取失败，请再试一次。'))}>刷新已保存连接</button><button onClick={() => void save('unbind')}>断开这个组件</button></fieldset>
       <p>“断开”只影响这个组件，保存的连接还在。{names.length ? `正在用这个保存连接的组件：${names.join('、')}。` : ''}</p>
       <button disabled={busy || !state.preference.savedConnectionId || !controller.bridge} onClick={() => { setSecret(''); void controller.forget().then(result => finish(result.ok ? '已删掉保存的连接。这次还能用，下次打开要重新填 key。' : '没有删掉，请再试一次。')); }}>删除保存的连接</button>
+      {approved.length > 0 && <ul className="connection-approved" aria-label="放行过的服务地址">{approved.map(origin => <li key={origin}><code>{origin}</code><button disabled={busy} onClick={() => { withdrawEndpoint(origin); setApproved(approvedEndpoints()); finish('已取消放行，下次打开页面时生效。'); }}>取消放行</button></li>)}</ul>}
       <p>导出的文件里 key 是明文，请自己保管好。导入时会先让你核对，确认后才连接。</p><div className="connection-actions"><button disabled={busy || !controller.bridge} onClick={() => void importFile()}>导入凭据文件</button><button disabled={busy || !controller.bridge} onClick={() => void controller.exportFile()}>导出凭据文件</button></div>
     </details>
     {pending && <section aria-label="确认导入"><h3>核对要导入的连接</h3><p>{pending.connection.provider} · {pending.connection.model}</p><p>{pending.connection.endpoint}</p>{Object.keys(pending.connection.options).length > 0 && <p>模型参数：{Object.entries(pending.connection.options).map(([key, value]) => `${key} = ${String(value)}`).join('，')}</p>}<button disabled={busy} onClick={() => void save('import')}>确认导入并连接</button><button disabled={busy} onClick={() => { const target = importing; activeImport.current = undefined; setPending(undefined); setImporting(undefined); if (target) void props.releaseImport(target); }}>取消导入</button></section>}
-    {!controller.bridge && <small>在浏览器预览里用不了“记住连接”和凭据文件，请在桌面应用里使用。</small>}
   </section>;
 }

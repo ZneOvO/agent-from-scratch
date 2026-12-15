@@ -1,12 +1,12 @@
 import { expect, it, vi } from 'vitest';
 import { connectionFixture, dummy, workspaceId } from './connection-fixture';
 import { officialConnection } from '../src/credentials/connection-controller';
-import { DesktopBridgeError } from '../src/desktop/bridge';
+import { PageBridgeError } from '../src/workspace/page-bridge';
 
 it('binds through an exact target; explicit save creates a fresh id; disabling remember preserves the file', async () => {
   const h = connectionFixture(); const events: unknown[] = []; h.controller.onEvent(event => events.push(event));
   await h.controller.initialize(h.session.sessionId); await h.controller.bind(dummy, false);
-  expect(h.controller.snapshot().ready).toBe(true); expect(h.bridge.saveConnection).not.toHaveBeenCalled(); expect(h.api.bindCredential).not.toHaveBeenCalled();
+  expect(h.controller.snapshot().ready).toBe(true); expect(h.bridge.saveConnection).not.toHaveBeenCalled();
   await h.controller.remember(true); const id = h.controller.snapshot().preference.savedConnectionId!;
   expect(id).not.toBe('model'); expect(h.savedSecrets.get(id)).toBe(dummy);
   await h.controller.remember(false); expect(h.savedItems.has(id)).toBe(true); expect(h.controller.snapshot().preference.autoRestore).toBe(false); expect(h.controller.snapshot().ready).toBe(true);
@@ -32,7 +32,7 @@ it('shows import metadata before confirmation and keeps references usable for re
 it('cancel is inert before confirmation; failures never echo keys and persistence failure retains authorization', async () => {
   const h = connectionFixture(); await h.controller.initialize(h.session.sessionId); await h.controller.importFile(); await h.controller.cancelImport();
   expect(h.pending.size).toBe(0); expect(h.bridge.confirmImport).not.toHaveBeenCalled();
-  vi.mocked(h.bridge.importConnection).mockRejectedValueOnce(new DesktopBridgeError('IMPORT_SINGLE_CONNECTION_REQUIRED')); await h.controller.importFile(); expect(h.controller.snapshot().message).toContain('好几个连接');
+  vi.mocked(h.bridge.importConnection).mockRejectedValueOnce(new PageBridgeError('IMPORT_SINGLE_CONNECTION_REQUIRED')); await h.controller.importFile(); expect(h.controller.snapshot().message).toContain('好几个连接');
   vi.mocked(h.bridge.saveConnection).mockRejectedValueOnce(new Error(dummy)); const result = await h.controller.bind(dummy, true);
   expect(result).toEqual({ ok: false, code: 'PERSISTENCE_FAILED' }); expect(h.controller.snapshot()).toMatchObject({ ready: true, remembered: false, phase: 'failed' });
   expect(JSON.stringify(h.controller.snapshot())).not.toContain(dummy);

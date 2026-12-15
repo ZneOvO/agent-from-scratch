@@ -1,11 +1,10 @@
 import 'fake-indexeddb/auto';
-import { fixtureEventStream } from '../../fixtures/level05/sse-transport';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { SessionArchive } from '@agent-learning/contracts';
 import { SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
 import { makeSession, makeInput, makeConnection, consumptionFor, bundleFor, submissionFor } from '../../../apps/web/tests/session-protocol-fixture';
 import { advanceSessionSolution, importBuildLoopToSession, sessionControlLevel, sessionRoundReference } from '../../../packages/levels/src';
-import { submissionApplicationFixture } from '../../fixtures/level05/submission-application';
+import { sessionApplicationFixture } from '../../fixtures/level05/application';
 import { artifact } from '../../fixtures/level05/session-artifact';
 import { buildLoopCompletion } from '../../fixtures/level04/completion';
 import { IndexedWorkspace } from '../../../apps/web/src/workspace/store';
@@ -19,11 +18,10 @@ const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of cleanups.splice(0).reverse()) await close(); });
 function source() { return buildLoopCompletion(); }
 async function workspace() { const store = new IndexedWorkspace(crypto.randomUUID()); cleanups.push(() => store.close()); return store; }
-async function joined(options: Parameters<typeof submissionApplicationFixture>[0] = {}) {
-  const f = await submissionApplicationFixture({ steps: [{ text: JSON.stringify(artifact('arithmetic')) }], modelName: 'deepseek-v4-flash', ...options }); cleanups.push(f.cleanup);
-  const w = await workspace(); await workspaceHttpIdentity.ready; await (await w.db).put('workspaceIdentity', { key: 'primary', workspaceId: 'workspace' });
-  let listening: Promise<string> | undefined;
-  const api = new HttpSessionApiClient(w.secrets, async (url, init) => { if (String(url).includes('/events?')) { listening ??= f.app.listen({ host: '127.0.0.1', port: 0 }); return fixtureEventStream((await listening) + String(url), { ...f.headers, ...Object.fromEntries(new Headers(init?.headers).entries()) }, init?.signal); } const res = await f.send(String(url), init?.body ? JSON.parse(String(init.body)) : undefined, Object.fromEntries(new Headers(init?.headers).entries())); return new Response(res.body, { status: res.statusCode, headers: { 'content-type': 'application/json' } }); });
+async function joined(options: Parameters<typeof sessionApplicationFixture>[0] = {}) {
+  const f = await sessionApplicationFixture({ steps: [{ text: JSON.stringify(artifact('arithmetic')) }], modelName: 'deepseek-v4-flash', ...options }); cleanups.push(f.cleanup);
+  const w = await workspace(); await workspaceHttpIdentity.ready; await (await w.db).put('workspaceIdentity', { key: 'primary', workspaceId: '00000000-0000-4000-8000-000000000001' });
+  const api = new HttpSessionApiClient(w.secrets, f.transport);
   const controller = await SessionController.open(new IndexedSessionStore(w), api, 'session-control'); cleanups.push(async () => controller.shutdown());
   return { f, w, api, controller };
 }
@@ -51,7 +49,7 @@ it('real HTTP: a blocked archive read cannot starve the independent owner heartb
   try {
     await new Promise(resolve => setTimeout(resolve, 5600)); now += 10000;
     await new Promise(resolve => setTimeout(resolve, 1100));
-    const state = (await api.workspaceStatus('workspace')).active!;
+    const state = (await api.workspaceStatus('00000000-0000-4000-8000-000000000001')).active!;
     expect({ beats: heartbeat.mock.calls.length, generation: state.connection.connectionGeneration, paused: state.queuePaused, calls: f.requests.length }).toEqual({ beats: 1, generation: connection.connectionGeneration, paused: false, calls: 1 });
     expect(controller.getSnapshot().canEdit).toBe(false);
   } finally { releaseArchive(); releaseModel(); await blocked; await controller.stop(); }
@@ -59,7 +57,7 @@ it('real HTTP: a blocked archive read cannot starve the independent owner heartb
 it('real preflight reports incomplete port locations, returns trusted configuration and causes zero dispatch', async () => {
   const { f, w, api } = await joined(), completion = source(), draft = await w.openDraft(sessionControlLevel, [completion]);
   // 现场生成的第四关快照用的是现行的输出上限（8192），所以这里也要声明现行的预算策略。
-  const request = { schemaVersion: '1.0.0' as const, workspaceId: 'workspace', levelId: sessionControlLevel.id, levelVersion: sessionControlLevel.version, budgetPolicy: SESSION_CURRENT_BUDGET, bindingRefs: f.startBody('unused').bindingRefs, maxModelCalls: 6, topic: 'arithmetic' as const, currentInput: '真实配置预检查', solution: advanceSessionSolution(importBuildLoopToSession(completion), 2) };
+  const request = { schemaVersion: '1.0.0' as const, workspaceId: '00000000-0000-4000-8000-000000000001', levelId: sessionControlLevel.id, levelVersion: sessionControlLevel.version, budgetPolicy: SESSION_CURRENT_BUDGET, bindingRefs: f.startBody('unused').bindingRefs, maxModelCalls: 6, topic: 'arithmetic' as const, currentInput: '真实配置预检查', solution: advanceSessionSolution(importBuildLoopToSession(completion), 2) };
   const missing = await api.compileSession(request); expect(missing.result.ok).toBe(false); expect(missing.configuration).toBeNull(); expect(missing.result.diagnostics.some(d => d.nodeId === 'session-save-tool')).toBe(true);
   const solved = await api.compileSession({ ...request, solution: sessionRoundReference(importBuildLoopToSession(completion), 5) });
   expect(solved.result.ok).toBe(true); expect(solved.configurationFingerprint).toBeTruthy(); expect(solved.configuration?.solution.bindings).toEqual(draft.solution.bindings);
@@ -69,18 +67,18 @@ it('real HTTP: explicit input target does not switch viewing session and artifac
   const { f, w, api, controller } = await joined();
   const a = await controller.create('A', 'arithmetic'), b = await controller.create('B', 'conditionals');
   await controller.submitFor(a.agentSessionId, 'prepare A while viewing B'); expect(controller.getSnapshot().selectedSession).toBe(b.agentSessionId);
-  expect((await controller.store.read('workspace', a.agentSessionId)).inputs).toHaveLength(1); expect(controller.getSnapshot().archive!.inputs).toHaveLength(0);
-  const input = (await controller.store.read('workspace',a.agentSessionId)).inputs[0]!;
-  const config = await api.compileSession({ schemaVersion: '1.0.0', workspaceId: 'workspace', levelId: sessionControlLevel.id, levelVersion: sessionControlLevel.version, solution: f.solution, bindingRefs: f.startBody('unused').bindingRefs, maxModelCalls: 6, topic: 'arithmetic', currentInput: input.text });
+  expect((await controller.store.read('00000000-0000-4000-8000-000000000001', a.agentSessionId)).inputs).toHaveLength(1); expect(controller.getSnapshot().archive!.inputs).toHaveLength(0);
+  const input = (await controller.store.read('00000000-0000-4000-8000-000000000001',a.agentSessionId)).inputs[0]!;
+  const config = await api.compileSession({ schemaVersion: '1.0.0', workspaceId: '00000000-0000-4000-8000-000000000001', levelId: sessionControlLevel.id, levelVersion: sessionControlLevel.version, solution: f.solution, bindingRefs: f.startBody('unused').bindingRefs, maxModelCalls: 6, topic: 'arithmetic', currentInput: input.text });
   await controller.start({ levelId: sessionControlLevel.id, levelVersion: sessionControlLevel.version, solution: config.configuration!.solution, configurationFingerprint: config.configurationFingerprint!, bindingRefs: f.startBody('unused').bindingRefs, maxModelCalls: 6 }, input.inputId, a.agentSessionId);
   expect(controller.getSnapshot().selectedSession).toBe(b.agentSessionId);
   await f.until(async () => { await controller.synchronize(); return controller.getSnapshot(); }, state => state.canStart);
-  const archive = await controller.store.read('workspace', a.agentSessionId), values = actualArtifacts(archive);
+  const archive = await controller.store.read('00000000-0000-4000-8000-000000000001', a.agentSessionId), values = actualArtifacts(archive);
   expect(values).toHaveLength(1); expect(values[0]!.raw).toBe(JSON.stringify(artifact('arithmetic'))); expect(values[0]!.origin).toBe('test'); expect(values[0]!.artifact.ok).toBe(true);
   expect(values[0]!.session?.agentSessionId).toBe(a.agentSessionId); expect(values[0]!.session?.name).toBe('A');
   expect(values[0]!.session?.topic).toBe('arithmetic'); expect(values[0]!.report.createdAt).toBe(archive.reports[0]!.createdAt);
   const reportEvidence = archive.evidence.find(item => item.envelope.payload.kind === 'report')!; expect(reportEvidence.content).toHaveProperty('report');
-  await w.clearTrace(values[0]!.runId); expect(actualArtifacts(await controller.store.read('workspace', a.agentSessionId))).toEqual(values);
+  await w.clearTrace(values[0]!.runId); expect(actualArtifacts(await controller.store.read('00000000-0000-4000-8000-000000000001', a.agentSessionId))).toEqual(values);
 });
 
 it('real HTTP: a late heartbeat rejection after reconnect and terminal cannot overwrite the settled epoch', async () => {
@@ -104,7 +102,7 @@ it('real HTTP: a late heartbeat rejection after reconnect and terminal cannot ov
 it('immutable delivery cache reloads on explicit recovery and opening another controller', async () => {
   // Storage-only grade fixture: this test does not claim authentication or judge acceptance.
   const {controller,api}=await joined();
-  const archive=async(id:string,topic:'arithmetic'|'conditionals'):Promise<SessionArchive>=>{const session={...makeSession(id,'workspace'),topic},connection={...makeConnection(session),runId:'run-'+id},input={...makeInput(session),inputId:'input-'+id};const consumption=await consumptionFor(connection,input),bundle=await bundleFor(connection,consumption);return {schemaVersion:'1.0.0',session:{...session,revision:1},history:{workspaceId:'workspace',agentSessionId:id,revision:1,groups:[bundle.checkpoint.group],messages:bundle.checkpoint.group.messages,unverifiableGroupIds:[]},inputs:consumption.inputs,consumptions:[consumption],evidence:bundle.evidence,reports:[]};};
+  const archive=async(id:string,topic:'arithmetic'|'conditionals'):Promise<SessionArchive>=>{const session={...makeSession(id,'00000000-0000-4000-8000-000000000001'),topic},connection={...makeConnection(session),runId:'run-'+id},input={...makeInput(session),inputId:'input-'+id};const consumption=await consumptionFor(connection,input),bundle=await bundleFor(connection,consumption);return {schemaVersion:'1.0.0',session:{...session,revision:1},history:{workspaceId:'00000000-0000-4000-8000-000000000001',agentSessionId:id,revision:1,groups:[bundle.checkpoint.group],messages:bundle.checkpoint.group.messages,unverifiableGroupIds:[]},inputs:consumption.inputs,consumptions:[consumption],evidence:bundle.evidence,reports:[]};};
   const saved=submissionFor(await archive('a','arithmetic'),await archive('b','conditionals'));
   expect(controller.getSnapshot().submissions).toEqual([]);
   await controller.store.saveSubmission(saved); // Another tab's committed immutable record.

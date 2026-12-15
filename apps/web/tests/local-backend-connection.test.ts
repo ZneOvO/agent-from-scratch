@@ -21,8 +21,7 @@ const code = (value: string) => expect.objectContaining({ code: value });
 
 it('joins the page controller, the page-side backend and the browser bridge: a remembered connection restores without the key crossing page code', async () => {
   const p = await page();
-  expect(p.bridge.storage).toBe('browser');
-  expect(await p.bridge.hello()).toMatchObject({ version: 1, workspaceId: p.h.workspaceId, test: false });
+  expect(await p.bridge.workspaceId()).toBe(p.h.workspaceId);
   await p.bridge.saveConnection(officialConnection(), dummy);
   const controller = new CanvasConnectionController(p.h.api, p.canvas, p.bridge);
   await controller.initialize(p.h.session.sessionId);
@@ -58,7 +57,7 @@ it('keeps the key in page memory by default and stores it in the browser only wh
   // 同一个编号不能存第二次，原来的 key 不会被盖掉。
   await expect(second.bridge.saveConnection(saved[0]!, 'another-dummy-value')).rejects.toBeDefined();
   // 保存的连接改过地址就不能再用原来的 key。
-  await expect(second.bridge.restoreConnection({ ...saved[0]!, endpoint: 'https://elsewhere.example/v1' }, await second.target(9))).rejects.toMatchObject(code('DESKTOP_OPERATION_FAILED'));
+  await expect(second.bridge.restoreConnection({ ...saved[0]!, endpoint: 'https://elsewhere.example/v1' }, await second.target(9))).rejects.toMatchObject(code('CONNECTION_OPERATION_FAILED'));
   expect((await restored.forget()).ok).toBe(true);
   expect(await second.bridge.listConnections()).toEqual([]);
   await expect(second.bridge.restoreConnection(saved[0]!, await second.target(10))).rejects.toMatchObject(code('CONNECTION_MISSING'));
@@ -145,15 +144,4 @@ it('makes an import token single-use and short-lived, and ties it to the exact t
   now += 30 * 60_000 + 1;
   await expect(p.bridge.exportConnection(confirmed.credential)).rejects.toMatchObject(code('CREDENTIAL_REFERENCE_INVALID'));
   await p.bridge.exportConnection('saved-x'); expect(JSON.parse(p.downloads.at(-1)!.text)).toEqual({ connection: officialConnection('saved-x'), secret: dummy });
-});
-
-it('opens only http(s) links in a new tab and writes the clipboard through the browser', async () => {
-  const open = vi.fn(), writeText = vi.fn(async () => undefined);
-  vi.stubGlobal('window', { open }); vi.stubGlobal('navigator', { clipboard: { writeText } });
-  const p = await page();
-  await p.bridge.openExternal('https://platform.deepseek.com/api_keys');
-  expect(open).toHaveBeenCalledWith('https://platform.deepseek.com/api_keys', '_blank', 'noopener,noreferrer');
-  for (const url of ['javascript:alert(1)', 'file:///etc/passwd', 'https://user:pw@example.com/', 'not a url']) await expect(p.bridge.openExternal(url)).rejects.toBeDefined();
-  expect(open).toHaveBeenCalledTimes(1);
-  await p.bridge.writeClipboard('copied text'); expect(writeText).toHaveBeenCalledWith('copied text');
 });

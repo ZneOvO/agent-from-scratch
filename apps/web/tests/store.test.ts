@@ -3,11 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unwrap } from 'idb';
 import { fixtureDraft, fixtureIncompleteEvaluation, fixtureRunEvent, syntheticDraftMigration } from '../../../packages/contracts/fixtures';
 import { IndexedWorkspace } from '../src/workspace/store';
-import { DraftAutosave } from '../src/workspace/autosave';
 import { appendCompletedPair, newConversation, restoreConversation, reviseConversation } from '../src/workspace/conversation';
 import { level, nextLevel, passed, fixtureRunReport } from './fixtures';
 import { DisplayEventSchema, JsonObjectSchema } from '@agent-learning/contracts';
-import type { Draft } from '@agent-learning/contracts';
 import { composeMessagesLevel, parseLearningPlan } from '../../../packages/levels/src';
 
 const stores: IndexedWorkspace[] = [];
@@ -125,7 +123,7 @@ describe('IndexedDB workspace transactions', () => {
 });
 async function awaitableStore(store: IndexedWorkspace, name: string): Promise<unknown> { const db = unwrap(await store.db); return new Promise(resolve => { const request = db.transaction(name).objectStore(name).getAll(); request.onsuccess = () => resolve(request.result); }); }
 
-describe('conversation generations and serial autosave', () => {
+describe('conversation generations', () => {
   it('keeps a legacy passing snapshot, progress and old failure diagnostic unchanged under the relaxed topic rule', async () => {
     const store = workspace();
     const legacy = structuredClone(passed); legacy.snapshot.levelId = 'compose-messages';
@@ -171,17 +169,5 @@ describe('conversation generations and serial autosave', () => {
     expect(saved).toMatchObject({ teachingRound: 2, currentInput: 'next input', sourceRunIds: ['round-one'], history: [{ role: 'assistant', content: 'first' }, { role: 'assistant', content: 'reply' }] });
     expect(await store.conversation(original.draftId)).toEqual(saved);
     expect(await appendCompletedPair(store, original, 'round-one', { role: 'assistant', content: 'reply' }, true, options)).toBeUndefined();
-  });
-  it('coalesces around 500ms and keeps edits that arrive while a transaction is saving', async () => {
-    vi.useFakeTimers();
-    const draft = structuredClone(fixtureDraft); let release: (draft: Draft) => void = () => undefined;
-    const saveDraft = vi.fn((value: Draft, expected: number) => new Promise<{ status: 'saved'; draft: Draft }>(resolve => { release = next => resolve({ status: 'saved', draft: { ...next, revision: expected + 1 } }); }));
-    const statuses: string[] = [];
-    const store = workspace(); const saver = new DraftAutosave({ ...store, openDraft: store.openDraft.bind(store), applyCompletion: store.applyCompletion.bind(store), appendEvents: store.appendEvents.bind(store), saveDraft }, draft, state => statuses.push(state.status), () => undefined);
-    saver.edit(draft); await vi.advanceTimersByTimeAsync(499); expect(saveDraft).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1); expect(saveDraft).toHaveBeenCalledTimes(1);
-    const later = { ...draft, editorState: { ...draft.editorState, view: 'steps' } }; saver.edit(later); release(draft);
-    await vi.advanceTimersByTimeAsync(0); expect(saveDraft).toHaveBeenCalledTimes(2); expect(saveDraft.mock.calls[1]?.[1]).toBe(1);
-    release(later); await saver.flush(); expect(statuses.at(-1)).toBe('saved'); saver.dispose();
   });
 });

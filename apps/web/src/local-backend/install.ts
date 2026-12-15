@@ -3,9 +3,10 @@
 import { createLocalBackend } from './backend';
 import type { LocalBackend, LocalBackendOptions } from './backend';
 import { createBrowserBridge } from './browser-bridge';
-import type { BrowserBridge, BrowserBridgeOptions } from './browser-bridge';
+import type { BrowserBridgeOptions } from './browser-bridge';
+import type { PageBridge } from '../workspace/page-bridge';
 
-export interface InstalledLocalBackend { backend: LocalBackend; bridge: BrowserBridge; uninstall(): void }
+export interface InstalledLocalBackend { backend: LocalBackend; bridge: PageBridge; uninstall(): void }
 export interface InstallOptions extends Omit<LocalBackendOptions, 'webpageLibraryUrl'> {
   webpageLibraryUrl?: string;
   bridge?: Omit<BrowserBridgeOptions, 'backend'>;

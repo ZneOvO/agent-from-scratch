@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { PageBridge } from '../src/workspace/page-bridge';
 import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -31,21 +32,22 @@ it('platform initialization never grants editor permissions over controller reco
   const create = vi.spyOn(api, 'createSession').mockResolvedValue(fixtureSessionResponse);
   vi.spyOn(api, 'getCourse').mockResolvedValue({ protocolVersion: VERSIONS.api, course: getCourse(VERSIONS.course)! });
   vi.spyOn(api, 'getLevel').mockImplementation(async (id, version) => ({ protocolVersion: VERSIONS.api, level: getLevel(id, version)! }));
-  const services = createBrowserWorkspace({ api, databaseName: crypto.randomUUID(), fileAccess: { supported: false, pickOpen: async () => { throw Error('must not read'); }, pickSave: async () => { throw Error('must not save'); } } }); closes.push(() => services.store.close());
+  const services = createBrowserWorkspace({ api, databaseName: crypto.randomUUID() }); closes.push(() => services.store.close());
   let releaseRecovery = () => {}; const recovery = new Promise<void>(resolve => { releaseRecovery = resolve; });
   authority.recover.mockImplementationOnce(() => recovery);
   let writeFails = true; services.tutorialStore = new TutorialProgressStore({read:async()=>undefined,write:async()=>{if(writeFails)throw Error('quota');}});
-  const listeners = new Set<(event: MessageEvent) => void>(), acknowledgements: {requestId:string;ok:boolean}[] = [];
-  const receive = (data:unknown) => {for(const listener of listeners) listener(new MessageEvent('message',{data}));};
-  vi.stubGlobal('chrome',{webview:{addEventListener:(_type:string,listener:(event:MessageEvent)=>void)=>listeners.add(listener),removeEventListener:(_type:string,listener:(event:MessageEvent)=>void)=>listeners.delete(listener),postMessage:(message:{id:string;method:string;payload:{requestId:string;ok:boolean}})=>{if(message.method==='flush.ack')acknowledgements.push(message.payload);queueMicrotask(()=>receive({v:1,id:message.id,type:'result',ok:true,value:message.method==='tutorial.visibility'?{visible:true}:message.method==='hello'?{workspaceId:'a856331e-4904-4d23-a975-724ea947c761'}:[]}));}}});
+  // 离开页面前的保存：页面把要写完的事登记给桥接，这里由测试来触发。
+  let flush: (() => Promise<void>) | undefined; const departures: Record<string, boolean | undefined> = {};
+  const leave = (name: string) => { void flush!().then(() => { departures[name] = true; }, () => { departures[name] = false; }); };
+  services.bridge = { getTutorialVisibility: () => true, subscribeTutorialVisibility: () => () => undefined, workspaceId: async () => 'a856331e-4904-4d23-a975-724ea947c761', listConnections: async () => [], registerFlush: (callback: () => Promise<void>) => { flush = callback; return () => { flush = undefined; }; }, dispose: () => undefined } as unknown as PageBridge;
   const props = { services, initializeDraft: initializeCourseDraft };
   const ui = render(<WorkspaceApp {...props} />);
   await waitFor(() => expect(screen.getByRole('button', { name: '打开目录' }).hasAttribute('disabled')).toBe(false));
   expect(create).toHaveBeenCalledOnce();
   await screen.findByRole('dialog');
-  act(()=>receive({v:1,id:'initial-close',type:'flush'}));
-  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,30));}); expect(acknowledgements).toEqual([]);
-  await act(async()=>releaseRecovery()); await waitFor(()=>expect(acknowledgements).toContainEqual({requestId:'initial-close',ok:true}));
+  act(()=>leave('initial-close'));
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,30));}); expect(departures['initial-close']).toBeUndefined();
+  await act(async()=>releaseRecovery()); await waitFor(()=>expect(departures['initial-close']).toBe(true));
   expect(authority.flush).toHaveBeenCalled(); // L5 is not mounted, yet its initial recovery participates in close.
   const tutorial = getLevelTutorial('connect-model')!;
   for (const [index, page] of tutorial.intro.entries()) {
@@ -57,10 +59,10 @@ it('platform initialization never grants editor permissions over controller reco
     fireEvent.click(screen.getByRole('button', {name:label}));
   }
   await screen.findByRole('region', { name: '连接模型工作台' });
-  await screen.findByRole('button',{name:'重试保存阅读进度'}); act(()=>receive({v:1,id:'failed-close',type:'flush'}));
-  await waitFor(()=>expect(acknowledgements).toContainEqual({requestId:'failed-close',ok:false}));
+  await screen.findByRole('button',{name:'重试保存阅读进度'}); act(()=>leave('failed-close'));
+  await waitFor(()=>expect(departures['failed-close']).toBe(false));
   writeFails=false; fireEvent.click(screen.getByRole('button',{name:'重试保存阅读进度'})); await waitFor(()=>expect(screen.queryByRole('button',{name:'重试保存阅读进度'})).toBeNull());
-  act(()=>receive({v:1,id:'retried-close',type:'flush'})); await waitFor(()=>expect(acknowledgements).toContainEqual({requestId:'retried-close',ok:true}));
+  act(()=>leave('retried-close')); await waitFor(()=>expect(departures['retried-close']).toBe(true));
   fireEvent.click(screen.getByRole('button', { name: '运行设置' }));
   const budget = screen.getByLabelText('模型调用次数', { exact: true });
   for (const phase of ['unknown', 'running', 'stopping', 'confirming', 'saveFailed']) {

@@ -3,7 +3,7 @@ import { NonSensitiveJsonSchema, type CasePlan, type EvaluationStartRequest, typ
 import { connectModelFixture, fixtureInput, fixtureRules } from '../../authoring/fixtures';
 import { createCapabilityRegistry } from '../../capabilities/src';
 import { createRuntimeService } from '../../runtime/src';
-import { createCredentialVault } from '../../../apps/server/credentials';
+import { createCredentialVault } from '../../../apps/web/src/local-backend/credential-vault';
 import { createTestIntegrations, type WireRequest, type WireResponse } from '../../integrations/testing';
 import { createEnvironmentRegistry, createTaskAttemptRunner } from '../../environments/src';
 import { createFixtureEnvironment } from '../../environments/testing';
@@ -38,7 +38,7 @@ export function harness(handler: (request: WireRequest, index: number) => WireRe
   if (!bound.ok) throw new Error('Fixture credential binding failed.');
   const authorized = vault.service.authorize(sessionId, modelBinding.bindingId, new URL(modelBinding.endpoint).origin); if (!authorized.ok) throw new Error('Fixture authorization failed.');
   const dispatch = vi.fn(async (request: WireRequest) => { request.onSent(); return handler(request, dispatch.mock.calls.length - 1); });
-  const host = createTestIntegrations(vault.transport, { dns: async () => [{ address: '93.184.216.34', family: 4 }], dispatch });
+  const host = createTestIntegrations(vault.transport, { dispatch });
   const adapters = host.forRun(sessionId, [authorized.value]), capabilities = createCapabilityRegistry();
   const dependencies: RuntimeDependencies = { sessionId, capabilities, ...adapters, redact: value => vault.transport.redactor(sessionId).redact(value) };
   const evidenceSource = host.evidence.forSession(sessionId), runtime = createRuntimeService(), runner = createTaskAttemptRunner({ runtime });

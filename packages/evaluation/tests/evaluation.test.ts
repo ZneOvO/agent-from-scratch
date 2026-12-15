@@ -4,7 +4,7 @@ import { EvaluationReportSchema, type EvaluationHandle, type EvaluationReport, t
 import { connectModelFixture, fixtureRules } from '../../authoring/fixtures';
 import { createFixtureEnvironment } from '../../environments/testing';
 import { createRealIntegrations, verifyRealSessionSources } from '../../integrations/src';
-import { createCredentialVault } from '../../../apps/server/credentials';
+import { createCredentialVault } from '../../../apps/web/src/local-backend/credential-vault';
 import { createEvaluationService, prepareEvaluation } from '../src';
 import { deferred, harness, profile, response, settle } from './fixtures';
 

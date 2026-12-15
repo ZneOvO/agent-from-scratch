@@ -11,7 +11,8 @@ import type { IntegrationHost, TransportCredentials } from '../../../../packages
 import { createCourseRegistration } from '../../../../packages/levels/server';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
 import { CanvasService } from './canvas-service';
-import { DesktopConnectionSchema } from './connection-schema';
+import { endpointAllowed } from './endpoint-policy';
+import { SavedConnectionSchema } from './connection-schema';
 import type { LocalConnection } from './connection-schema';
 import { ConnectionSelections } from './connection-selections';
 import { createCredentialVault } from './credential-vault';
@@ -19,6 +20,7 @@ import { SessionFault } from './session-coordinator';
 import type { SessionTiming } from './session-coordinator';
 import { registerSessionRoutes } from './session-routes';
 import { createSessionService } from './session-service';
+import type { SessionHooks } from './session-service';
 import { CanvasStore } from './store';
 import type { CanvasStoreOptions } from './store';
 
@@ -31,8 +33,8 @@ export interface LocalBackendOptions {
   host?: (credentials: TransportCredentials) => IntegrationHost;
   store?: Pick<CanvasStoreOptions, 'databaseName' | 'claim' | 'maxEvidenceBytes'>;
   now?: () => number;
-  /** 只给测试用：换掉第五关的交付检查，或者缩短存盘确认的等待时间。 */
-  sessions?: { submissionService?: SessionSubmissionService; timing?: SessionTiming };
+  /** 只给测试用：换掉第五关的交付检查，缩短存盘确认的等待时间，或者在调度的节点上停一下。 */
+  sessions?: { submissionService?: SessionSubmissionService; timing?: SessionTiming; hooks?: SessionHooks };
 }
 export interface LocalBackend {
   /** 处理一个发往 /api/v1 的请求。 */
@@ -85,7 +87,7 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
   const now = options.now ?? Date.now;
   const instance = crypto.randomUUID();
   const vault = createCredentialVault({ now });
-  const host = options.host?.(vault.transport) ?? createRealIntegrations(vault.transport, options.webpageLibraryUrl === undefined ? {} : { webpageLibraryUrl: options.webpageLibraryUrl });
+  const host = options.host?.(vault.transport) ?? createRealIntegrations(vault.transport, { ...(options.webpageLibraryUrl === undefined ? {} : { webpageLibraryUrl: options.webpageLibraryUrl }), endpointAllowed });
   const registration = createCourseRegistration();
   const session = { id: crypto.randomUUID(), createdAt: now(), bindings: new Set<string>() };
   const expiresAt = new Date(session.createdAt + PAGE_SESSION_MS).toISOString();
@@ -156,7 +158,7 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
   const sessionService = createSessionService({
     host, vault, registration, principal: session.id, level, noSecret, now,
     canvasActive: () => !!canvasNow?.active(), closed: () => closed,
-    ...(options.sessions?.timing ? { timing: options.sessions.timing } : {}),
+    ...(options.sessions?.timing ? { timing: options.sessions.timing } : {}), ...(options.sessions?.hooks ? { hooks: options.sessions.hooks } : {}),
     ...(options.sessions?.submissionService ? { submissionService: options.sessions.submissionService } : {}),
   });
   route('GET', '/health', () => ({ status: 'ok', productVersion: VERSIONS.product, protocolVersion }));
@@ -185,7 +187,7 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
     return selections.activate(input);
   });
   route('POST', '/canvas/connection', async call => {
-    const body = parse(z.strictObject({ target: ConnectionTargetSchema, connection: DesktopConnectionSchema }), call.body); noSecret(body);
+    const body = parse(z.strictObject({ target: ConnectionTargetSchema, connection: SavedConnectionSchema }), call.body); noSecret(body);
     connectionScope(body.target, (await services()).workspaceId); connectionUnlocked();
     // 上一关已经用同一个连接授权过的绑定，在这里直接沿用。
     const binding = selections.select(body.target, body.connection);
@@ -193,7 +195,7 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
     return { selected: true, binding };
   });
   route('POST', '/canvas/connection-bind', async call => {
-    const body = parse(z.strictObject({ target: ConnectionTargetSchema, connection: DesktopConnectionSchema, secret: z.string().min(1).max(16384) }), call.body);
+    const body = parse(z.strictObject({ target: ConnectionTargetSchema, connection: SavedConnectionSchema, secret: z.string().min(1).max(16384) }), call.body);
     connectionScope(body.target, (await services()).workspaceId); connectionUnlocked(); selections.require(body.target, body.connection);
     return { binding: bind(body.target, body.connection, body.secret) };
   });

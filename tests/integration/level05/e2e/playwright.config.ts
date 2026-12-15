@@ -1,4 +1,0 @@
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
-import { defineConfig } from '@playwright/test';
-export default defineConfig({ testDir: '.', testMatch: '*.spec.ts', workers: 1, timeout: 240000, expect: { timeout: 15000 }, use: { ...(process.env.LEVEL05_RESUME_SCENE ? { storageState: JSON.parse(gunzipSync(readFileSync('test-results/level05-scene/storage.json.gz')).toString()) } : {}), browserName: 'chromium', channel: 'msedge', headless: true, actionTimeout: 15000, screenshot: 'only-on-failure', baseURL: 'http://127.0.0.1:30905', viewport: { width: 1440, height: 1000 } }, webServer: { cwd: process.cwd(), command: process.env.LEVEL05_SERVER_COMMAND ?? 'pnpm exec tsx tests/integration/level05/e2e/server.ts', url: 'http://127.0.0.1:30905/api/v1/health', reuseExistingServer: false }, reporter: [['list']], outputDir: process.cwd() + '/test-results/level05-n06' });

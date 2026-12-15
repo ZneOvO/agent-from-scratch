@@ -1,7 +1,7 @@
 // 一个模型连接的元数据（不含 key）。格式和桌面版保存的连接一致。
 import { z } from 'zod';
 
-export const DesktopConnectionSchema = z.object({
+export const SavedConnectionSchema = z.object({
   id: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
   provider: z.string().min(1).max(80), endpoint: z.url().max(2048),
   model: z.string().min(1).max(256), options: z.record(z.string(), z.json()).default({}),

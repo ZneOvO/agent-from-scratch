@@ -8,7 +8,7 @@ import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../../packages/levels/
 import type { CanvasLevelId } from '../../../../packages/levels/src/canvas-tasks';
 import { COMPOSE_INPUTS } from '../../../../packages/levels/src/compose-messages';
 import { officialConnection } from '../credentials/connection-controller';
-import type { DesktopConnection } from '../desktop/bridge';
+import type { SavedConnection } from '../workspace/page-bridge';
 import { emptyCanvas } from '../editor/sharedcanvas';
 import { arrangeCanvas } from '../editor/sharedcanvas/layout';
 import { getLevelTutorial } from '../tutorials/catalog';
@@ -25,7 +25,7 @@ export interface DemoSeedOptions {
   drafts?: Pick<CanvasWorkspaceStore, 'load' | 'save'>;
   tutorials?: Pick<TutorialProgressStore, 'load' | 'save'>;
   /** 把演示连接存进连接保存模块，页面打开后会自动接上。 */
-  saveConnection?: (connection: DesktopConnection, secret: string) => Promise<unknown>;
+  saveConnection?: (connection: SavedConnection, secret: string) => Promise<unknown>;
   onProgress?: (done: number, total: number) => void;
 }
 export interface DemoSeedResult { workspaceId: string; sessionId: string; runs: number; binding: CredentialBindingStatus }
