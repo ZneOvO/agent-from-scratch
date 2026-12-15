@@ -20,15 +20,15 @@
 | `local-backend/` | 页面里的本地后端、页面桥接的实现、允许连哪些地址，见 [local-backend/README.md](src/local-backend/README.md) |
 | `demo/` | 演示（体验模式），见下面“演示” |
 | `WorkspaceApp.tsx` | 应用外壳：建立平台会话、读课程目录、课程导航、按关卡挂载工作台或第五关页面、挂教学页 |
-| `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、运行进度 `canvas-runtime-observer.ts`；第五关的 `session-controller.ts`、`session-store.ts`、`session-lease.ts`、`session-recovery.ts`、`session-presence.ts`；页面桥接的接口 `page-bridge.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
+| `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、运行进度 `canvas-runtime-observer.ts`；会话关卡的 `session-start.ts`（第一份草稿从哪来）、`session-store.ts`、`session-lease.ts`、`session-presence.ts`；页面桥接的接口 `page-bridge.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
 | `editor/sharedcanvas/` | 画布组件 `TeachingCanvas`（基于 `@xyflow/react`）：节点外观、端口中文名（`visual-model.ts`）、连线、手势、布局 |
 | `editor/loop/`、`editor/session/` | 第五关的内核编辑器：`SessionKernelEditor` 里面用 `LoopEditor` |
-| `levels/session/` | 第五关页面 `SessionWorkspace`（四个标签：`lesson`、`kernel`、`sessions`、`delivery`）、任务卡、输入列表、连接、各轮文案 `round-copy.ts` |
+| `levels/session/` | 会话关卡的页面骨架 `SessionWorkspace`（四个标签：`lesson`、`kernel`、`sessions`、`delivery`）、任务卡、输入列表、连接。一关的页面定义写法在 `page.ts`，登记在 `pages.ts`，第五关自己的文字和作品显示在 `level-05/` |
 | `levels/course.tsx` | `initializeCourseDraft`，由 `main.tsx` 传入。现在只在打开第五关时被调用，而它只处理第一、三关的草稿，所以实际不改任何东西 |
 | `tutorials/` | 教学页，见 [tutorials/README.md](src/tutorials/README.md) |
 | `credentials/` | 模型连接：`connection-controller.ts`（连接控制器）、`use-document-connections.ts`、`connection-metadata.ts`、`session.ts`（每个连接现在的授权状态，不含 key） |
 | `components/` | 连接面板 `CanvasCredentialPanel`、模型回复与内容阅读（`ModelReply`、`ReadContent`）、顶栏 `WorkspaceLayout`、`CompletionReward` |
-| `api/` | `client.ts`、`session-client.ts`、`workspace-identity.ts`、`session-feedback.ts`（第五关报错的提示文字） |
+| `api/` | `client.ts`、`session-feedback.ts`（会话关卡报错的提示文字） |
 | `ui/` | `HelpTip`（问号说明）、`help-text.ts`（说明文字集中处）、`Icon`、`BarPortal`、`dev-info.ts`（“显示开发信息”开关） |
 | `styles/tokens.css`、`workshop-tokens.css`、`style.css` | 设计令牌、旧变量名到令牌的别名、全局样式 |
 
@@ -42,12 +42,12 @@
 | --- | --- | --- | --- |
 | `HttpApiClient` | `api/client.ts` | 页面会话、课程与关卡目录、运行事件流、内容读取 | 能。`createBrowserWorkspace({ api })` 可以整体替换 |
 | `canvasApi` / `canvasRequest` | `workspace/canvas-api.ts` | 第 1–4 关画布：题目、编译、运行、评测、进度、上次通过的方案 | 不能，直接调用全局 `fetch` |
-| `HttpSessionApiClient` | `api/session-client.ts` | 第五关会话的 30 个接口 | 构造函数接受，但调用处都用默认值 |
+| `SessionControl` | `local-backend/session-control.ts` | 会话关卡的会话、输入、运行、交付 | 不走接口，由 `WorkspaceServices.sessions` 直接给 |
 | `canvasConnectionApi` | `credentials/connection-controller.ts` | 模型连接的 5 个接口，外加读工作区 ID | 同上 |
 
 - **运行进度**：
   - 第 1–4 关用 `fetch` 读 SSE（`GET /runs/:runId/events?afterSeq=`）。断线后最多重连 3 次，间隔 1、2、3 秒。
-  - 第五关每 5 秒轮询一次并发心跳（`session-controller.ts` 的 `observe()`）。SSE 每来一批事件只是提前触发一次同样的轮询。运行详情另经 `RunObserver`（`workspace/observer.ts`）读取。
+  - 会话关卡直接订阅 `SessionControl` 的状态。运行详情另经 `RunObserver`（`workspace/observer.ts`）读取。
 - **工作区 ID** 只有一个：`IndexedWorkspace` 第一次打开时生成，存在 `workspaceIdentity` 表，`GET /canvas/workspace` 返回的也是它。
 - **页面桥接**（`workspace/page-bridge.ts`）：页面要用、但不属于后端接口的能力。实现在 `local-backend/browser-bridge.ts`，经 `WorkspaceServices.bridge` 传入。
   - 记住的连接：列出、保存、恢复、删除。存在 IndexedDB 里，没有加密；

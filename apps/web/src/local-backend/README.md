@@ -19,11 +19,10 @@
 | `store.ts` | IndexedDB 存储 |
 | `credential-vault.ts` | key 的内存保管和授权 |
 | `connection-selections.ts`、`connection-schema.ts` | 每个文档选了哪个连接 |
-| `session-service.ts` | 第五关：把下面几样装到一起；可信编译（预检）；页面看运行过程用的报告、事件、调用内容 |
-| `session-coordinator.ts` | 第五关的调度：会话、输入、启动、停止、补充、排队续跑、存盘确认、存档恢复 |
-| `session-evidence.ts` | 第五关的运行记录信封，不签名 |
-| `session-submissions.ts` | 第五关的交付检查入口 |
-| `session-routes.ts` | 第五关的 30 个接口 |
+| `session-service.ts` | 会话关卡：把下面几样装到一起；可信编译（预检）；页面看运行过程用的报告、事件、调用内容 |
+| `session-control.ts` | `SessionControl`：一关的会话控制。会话、输入、启动、停止、补充、排队续跑、存盘、刷新恢复。页面直接调用它的方法，不经过接口 |
+| `session-evidence.ts` | 运行记录的信封，不签名 |
+| `session-submissions.ts` | 交付检查的入口：按关卡定义从存档里取材料 |
 | `browser-bridge.ts` | `createBrowserBridge()`：页面桥接（`../workspace/page-bridge.ts`）的实现。记住连接、凭据文件导入导出、关页面前保存 |
 | `endpoint-policy.ts` | 页面允许连哪些模型服务：启动时加一条 CSP，默认是本站、验证过的和常用的服务；学习者信任的地址记在 `localStorage` |
 
@@ -38,30 +37,21 @@
 
 请求和响应的结构沿用 `packages/contracts/src/canvas-protocol.ts`。
 
-第五关（路径见 `packages/contracts/src/session.ts` 的 `API_ROUTES`，结构也在那里）：
-
-- 预检：`POST /session-compile`。
-- 会话和输入：列出、读取、新建、改名、删除会话；提交、确认、修改、撤回输入；按命令查结果。
-- 运行：启动、取消启动、查状态、查工作区有没有运行、停止、重连、心跳、事件流（SSE）。
-- 存盘确认：读检查点、确认保存、确认读取、报告存盘失败。
-- 存档：读存档、恢复存档、分块上传存档（3 个接口）。
-- 交付：提交 A/B 作品、读提交结果。
-- 第五关的运行也能用上面的 `GET /runs/:runId`、`/runs/:runId/events`、`/content/:contentId` 查看。页面的运行详情就是这样读的。
-
+会话关卡（第五关起）没有自己的接口。页面通过 `WorkspaceServices.sessions.open({ store, levelId })` 拿到 `SessionControl`，直接调用它的方法。它的运行也能用上面的 `GET /runs/:runId`、`/runs/:runId/events`、`/content/:contentId` 查看，页面的运行详情就是这样读的。
 ## 规则
 
 - **没有防伪**。记录不签名，读取时不复核证据摘要：数据就在用户自己的浏览器里，用户本来就能改。判分器里对调用内容的摘要核对还在，它查的是记录有没有写坏。
 - **会话只有一个**。页面开着期间就是同一个会话，刷新页面换一个新的。没有 Cookie。过期时间填的是一年以后，等于不会过期。
-- **课程目录列第 1–5 关**。
+- **课程目录列第 1–5 关**。第 6–11 关在 `futureRoute` 里，页面标“未开放”，没有接口。
 - **工作区 ID 只有一个**，就是浏览器本地那个（`IndexedWorkspace` 生成）。
 - **刷新页面后**，没跑完的运行标成"已中断"，不重跑。另一个标签页还开着时不动它的运行（用 Web Locks 判断）。
-- **第五关**（依据实施计划 9.10 节）：
-  - 运行记录不签名。信封的 `algorithm` 写 `none`，`keyId` 写 `unsigned`，`authenticationTag` 放信封内容的 SHA-256。恢复存档时只做自洽检查（所属会话、来源、摘要、上下级记录对得上），不验签名。带 `HMAC-SHA256` 的旧信封在结构上仍然合法，检查时不看签名；这种情况没有专门的测试。
-  - 没有断线判定。心跳接口还在，只刷新租约时间；不会因为心跳停了而中断运行。原因：后台标签页的计时器会被浏览器降频。
+- **会话关卡**（依据实施计划 9.10 节）：
+  - 会话存在 `IndexedSessionStore`，页面打开时在后台读出来。每次改动都先写库，写成功才算数；运行里存不下就停止这次运行，留着等“重试保存结果”。
+  - 几个会话关卡共用一个占用标记（`../workspace/session-lease.ts`）：同一时间只有一次运行。
+  - 运行记录不签名。0.5.0 的信封带着 `algorithm`、`keyId`、`authenticationTag` 三个字段；新写的信封没有这三个字段。读存档时只做自洽检查（所属会话、来源、摘要、上下级记录对得上）。带签名字段的旧信封仍然读得出来，检查时不看签名，有测试守着。
   - 记录的来源跟着宿主走：页面正式接线是 `real`，测试替身是 `test`。交付检查默认只认 `real`。
-  - **刷新就是结束**。后端和页面同生共死，刷新或关页面，正在进行的运行就没了。新页面的 `SessionController` 发现后端不认识本地记着的那次运行，就把它记为"中断"（运行记录留着，状态 `interrupted`），不重发；已读取的输入保持"已读取"，排队的输入暂停。
+  - **刷新就是结束**。后端和页面同生共死，刷新或关页面，正在进行的运行就没了。新页面打开时看到占用标记的主人已经不在，就把那次运行记为"中断"（运行记录留着，状态 `interrupted`），不重发；已读取的输入保持"已读取"，排队的输入暂停。
   - 运行详情（事件、调用内容）只在页面存活期间查得到。刷新后页面读已经保存的运行记录。
-  - **保留、阶段 6 再去掉的**："先存盘再确认"的握手和 30 秒超时、重连接口、存档上传恢复（含分块）。
 - **来源**：页面正式用的接线来源是 `real`，通关和解锁都要求 `real`。测试替身的来源是 `test`，做完算"方案完成"，不算通关。两种来源的数据库分开。
 - **运行算失败时的原因**：一次运行走完了但调用不完整（比如工具调用失败、回复被截断），按现行规则算失败，显示判分器给的原因。
 - **报错文字**按[学习体验规范](../../../../docs/plans/learner-experience/standards.md)的术语重写过。诊断码没有变。
@@ -77,7 +67,7 @@
 ## 已知的限制
 
 - 同时开两个标签页：每个标签页各有自己的后端、会话和 key。第 1–4 关"同一时间只跑一次"只在一个标签页内成立。
-- 第五关同时开两个标签页：一个在运行时，另一个显示"另一个标签页正在运行"，不能操作，等对方运行结束或关掉后自动跟上（`apps/web/src/workspace/session-presence.ts`，用 Web Locks）。浏览器没有 Web Locks 时按"只有这一个页面"处理。两个标签页都空闲时各自改第五关的会话，另一边要点"刷新会话状态"才看得到。一个运行、另一个等待、关掉后接手，这几步有端到端测试。
+- 第五关同时开两个标签页：一个在运行时，另一个显示"另一个标签页正在运行"，不能操作，等对方运行结束或关掉后自动跟上（`apps/web/src/workspace/session-presence.ts`，用 Web Locks）。浏览器没有 Web Locks 时按"只有这一个页面"处理。两个标签页都空闲时，一边改了会话，另一边自动看到。一个运行、另一个等待、关掉后接手，这几步有端到端测试。
 - 凭据文件导出交给浏览器下载。浏览器不告诉页面用户有没有取消保存，所以总是显示"已交给浏览器下载"。
 - 选文件依赖浏览器的 `cancel` 事件来判断用户取消。这一点只在测试里用假文件验证过。
 
@@ -92,9 +82,10 @@
 - `local-backend-canvas-{runs,attempts,last-passed,durability}.test.ts`：画布服务的规则：每道题的通过和不通过、练习门槛、换方案重新计数、恢复上次通过的方案、重开以后记录还能用。
 - `connection-selections.test.ts`：每个组件各连各的、换关时沿用连接。`credential-vault.test.ts`：凭据保管。`endpoint-policy.test.tsx`：允许连哪些地址。
 - `local-backend-fixture.ts`：上面几个文件共用的夹具。
-- `local-backend-session.test.ts`：第五关。页面这一侧用的是正式的 `SessionController`、`IndexedSessionStore`、`HttpSessionApiClient`。覆盖五轮练习的参考方案、一次完整运行、运行详情接口、运行期间锁定、停止、排队续跑和上限、补充、A/B 交付通过和不通过、来源要求。
+- `session-control.test.ts`：会话控制的规则：启动、停止、补充、排队续跑和上限、存盘失败和重试、两个标签页、旧存档。
+- `local-backend-session.test.ts`：第五关从页面到运行：五轮练习的参考方案、一次完整运行、运行详情接口、运行期间锁定、A/B 交付通过和不通过、来源要求。
 - `local-backend-session-refresh.test.ts`：刷新就是结束（运行中刷新、空闲时刷新、刚点启动就刷新、连续刷新）；两个标签页。
-- `local-backend-session-fixture.ts`：第五关测试共用的夹具。一个"页面"是一份本地后端加一个控制器；用同一组存储名再建一个，就是刷新后的新页面。
+- `tests/fixtures/level05/page.ts`：会话关卡测试共用的夹具。一个“页面”是一份本地后端加一个会话控制；传同一个浏览器再建一个，就是刷新后的新页面。
 - `session-presence.test.ts`：Web Locks 那一层，用按规范行为写的替身。
 
 演示（`apps/web/src/demo/`）用的也是这个本地后端，只是换了三样：宿主换成回放（`createReplayIntegrations`，来源 `test`）、第五关交付检查认的来源换成 `test`、记住的连接存进演示自己的库。对应的测试：

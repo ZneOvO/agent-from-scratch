@@ -20,11 +20,12 @@
 | 位置 | 内容 |
 | --- | --- |
 | `e2e/` | 端到端测试，见下 |
-| `integration/` | 第五关从接口到页面控制器的联调（调度、预检、交付、存档恢复）；画布到第五关的方案继承；画布的保存、运行、判分和重新打开 |
-| `architecture/` | 编译器和运行引擎的组合测试 |
+| `integration/` | 会话关卡框架：用一个只在测试里存在的关卡证明它不依赖第五关；第五关的预检和交付；画布到第五关的方案继承；画布的保存、运行、判分和重新打开 |
+| `architecture/` | 编译器和运行引擎的组合测试；**方案身份**：第 1–5 关的身份写死在测试里，变了就说明学习者做好的作品会变成“旧方案” |
 | `fixtures/canvas.ts` | 第 1–4 关的参考画布、回答模型和网页请求的假线路、接着假线路的画布服务 |
 | `fixtures/level04/` | 第四关的参考方案；现场生成的第四关通关快照 |
-| `fixtures/level05/` | `application.ts`：第五关的本地后端加假线路；`session-artifact.ts`：练习卷和自测卷的样例 |
+| `fixtures/level05/` | `page.ts`：一个“页面”，也就是一份本地后端、一个会话控制和假线路；`session-artifact.ts`：练习卷和自测卷的样例 |
+| `fixtures/session-level/` | 测试用的会话关卡：两轮、一个主题、交一份笔记 |
 
 夹具用的就是页面里的本地后端（`apps/web/src/local-backend/`），数据存在 `fake-indexeddb` 里。"假线路"来自 `packages/integrations/testing`：只换掉 `fetch`，传输层是正式代码。
 

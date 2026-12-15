@@ -42,7 +42,7 @@
 
 见[实施计划](../plans/browser-only/implementation-plan.md)阶段 12。
 
-- 需要引擎支持通用的"N 次 M 过"评测规则（现在只支持 1/1 和 5/4），在阶段 6 加入。
+- "N 次 M 过"的评测规则引擎已经支持（`packages/contracts/src/levels.ts` 的 `EvaluationRuleSchema`，最多 10 次）。
 - 每个槽位重置虚拟项目和初始记忆。
 
 ## 细案里要定的事

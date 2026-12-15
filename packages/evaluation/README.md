@@ -7,8 +7,8 @@
 本包里有三套互相独立的判定，都不另外调用模型给回答打分。
 
 - **画布判分**（第 1–4 关在用）：读一次运行的运行记录，检查这一关的机制有没有真的用上、结果对不对。纯函数，不调用模型和工具。
-- **第五关交付检查**：读 A、B 两个会话已有的作品和运行记录，判断两份自测卷是否都合格。同样不调用模型。
-- **固定方案评测**：把方案、模型和案例固定下来，按 1/1 或 5/4 规则逐个案例执行并汇总。现有五关的清单都是 1/1；前端只有 `apps/web/src/levels/loop-controller.ts` 还在调用它，[实施计划](../../docs/plans/browser-only/implementation-plan.md)第 2.1 节把这个文件列为没有挂载的旧界面。
+- **会话关卡的交付检查**：读会话里已有的作品和运行记录，判断合不合格，不调用模型。公共的检查在 `delivery-check.ts`，每关写自己的规则。第五关的规则是 A、B 两份自测卷都合格。
+- **固定方案评测**：把方案、模型和案例固定下来，按 N 次 M 过的规则逐个案例执行并汇总。现有五关都是 1/1，没有关卡在用它，留给第十一关（3 次 2 过）。
 - 另外提供 Judge 注册表：判定规则由各关卡包提供，本包不按 `levelId` 写分支（画布判分除外，它按关卡写了检查项）。
 
 ## 对外入口
@@ -17,7 +17,8 @@
 
 - `gradeCanvasRun(payload, task)`：画布判分，返回 `CanvasGrade`（`success` / `failure` / `inconclusive`，带原因和可定位到组件的诊断）。`task` 传 `null` 表示练习轮。
 - `canvasReturnedHistory(payload)`：从运行输出里取出消息列表，第四关练习第 1 轮的结果给第 2 轮接着用。
-- `createSessionSubmissionService({ requiredOrigin?, now? })`：第五关交付检查，`check(snapshot)` 返回 `SubmissionReport` 和一份 1/1 的 `EvaluationReport`。
+- `createSessionDeliveryService({ requiredOrigin?, now? })`：交付检查，按快照里的关卡找规则。`check(snapshot)` 返回 `SubmissionReport` 和一份正式的 `EvaluationReport`。
+- `createDeliveryCheck(rule, options)`：用一份 `DeliveryRule` 做出检查。`DELIVERY_RULES` 是登记表。`createSessionSubmissionService(options)` 是第五关那一份。
 - `prepareEvaluation(request)`：编译方案并固定快照，返回 `{ snapshot, preparedRun, profile }`。
 - `createEvaluationService({ runner, environments, judges, verifyRealSessionSources })`：固定方案评测服务，方法有 `startEvaluation`、`getEvaluation`、`waitEvaluation`、`resumeEvaluation`、`cancelEvaluation`、`acceptExistingAttempt`、`disposeSession`。
 - `createJudgeRegistry(judges)`：按 `id@version` 登记 Judge，重复登记会抛错。
@@ -31,7 +32,9 @@
 | 文件 | 内容 |
 | --- | --- |
 | `src/canvas.ts` | 画布判分：运行记录完整性检查、四关各自的机制检查、学习计划和知识卡片的结果检查 |
-| `src/session-submission.ts` | 第五关交付检查，并生成正式评测报告 |
+| `src/delivery-check.ts` | 会话关卡交付检查的公共部分：记录对得上、运行跑完、方案一致、成绩汇总；`DeliveryRule` 的写法 |
+| `src/session-delivery.ts` | 每关规则的登记表 `DELIVERY_RULES` |
+| `src/session-submission.ts` | 第五关自己的规则 |
 | `src/preparation.ts` | 评测前的编译与快照固定 |
 | `src/service.ts` | 固定方案评测的调度：槽位、尝试、补测、取消、接受结果 |
 | `src/registry.ts` | Judge 注册表 |
@@ -63,10 +66,10 @@
 - 第 2 关：之前的对话和这次的问题都经过消息组装，角色和顺序与题目一致；回答整段是 JSON，`goal` 含学习主题，两个数字对得上，`activities` 正好三条。
 - 第 3 关：一次模型调用、一条 `read_webpage` 请求、一次成功读取，网址是题目指定的，Tool Use 的结果接到实际输出。
 - 第 4 关：执行线真的绕回过循环历史的"再次执行"；"是否有工具请求"两个出口都走过，最后从"无请求"结束；工具结果经历史回传让后面的模型调用看得到；知识卡片的主题、来源和答案都对。
-- **写死在本文件里的数值**（第 4 关）：模型调用至少 2 次、不超过方案里的 `maxModelCalls`；工具调用最多 4 次；每次回复最多 2 条工具请求。放开引擎上限时这里要一起改。
+- **写死在本文件里的数值**（第 4 关）：模型调用至少 2 次、不超过方案里的 `maxModelCalls`；工具调用最多 4 次。每次回复最多几条工具请求从本关上限里读。
 - 网页结果要有非空的标题和正文，`contentDigest` 要等于 `{title, textContent, blocks}` 的 SHA-256。
 
-### 第五关交付检查（`src/session-submission.ts`）
+### 会话关卡的交付检查（`src/delivery-check.ts`，第五关的规则在 `src/session-submission.ts`）
 
 - 每个主题三种结论：`incomplete`（材料缺失或对不上）优先于 `not_passed`，其次才是 `passed`。两个主题都 `passed` 才算通过；任一 `incomplete` 则整体 `incomplete`，不形成成绩。
 - 默认只认来源为 `real` 的记录；`requiredOrigin: 'test'` 供测试环境用。
@@ -94,5 +97,5 @@
 
 ## 后面几个阶段要改的地方
 
-- **评测规则写死**：1/1 和 5/4 在 `contracts` 里是两个字面量。第 11 关的 3 次 2 过需要改合约，阶段 6 改成通用的"N 次 M 过"。现在没有关卡用固定方案评测服务（`service.ts`），到时先定它是改造还是重写。
+- 固定方案评测服务（`service.ts`）已经支持 N 次 M 过。第十一关开工时先定它是直接用还是改造。
 - **防伪和教学规则是两回事**：成绩不防伪，但来源必须是 `real` 才算通关（演示标 `test`），交付检查里"确实读过指定教程"是教学规则，这两条要保留。

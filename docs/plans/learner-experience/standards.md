@@ -313,7 +313,7 @@
 
 第五关服务端那份教学文字（`packages/levels/src/session-control.ts` 里的 `sessionControlTeaching`、`sessionControlHints`、`SESSION_ROUNDS`）和关卡清单，是评测配置的一部分，会算进每份第五关作品的配置指纹。改了它们，学习者已经做好的第 5 轮作品会全部变成“旧方案”，要重做。
 
-所以这些内容一个字没动。学习者看到的新文字全部放在前端 `apps/web/src/levels/session/round-copy.ts`。发给模型的示例文字和格式要求也没动。
+所以这些内容一个字没动。学习者看到的新文字全部放在前端 `apps/web/src/levels/session/level-05/copy.ts`。发给模型的示例文字和格式要求也没动。
 
 ### 已完成
 

@@ -30,7 +30,7 @@
 | `src/credentials.ts` | `SecureEndpointSchema`、`CredentialFile`、`CredentialBindingStatus`、`CredentialService` / `CredentialResolver` 接口 |
 | `src/api.ts` | `API_PREFIX`（`/api/v1`）、`API_ROUTES`、请求和响应结构、`ApiClient` 接口 |
 | `src/tool-loop.ts` | `TOOL_LOOP_BOUNDS`、`TOOL_LOOP_FIXED_LIMITS`、`toolLoopLimits`、`toolFailureDisposition`、`projectToolResult` |
-| `src/session.ts` | 第五关会话：`SESSION_CONTROL_BOUNDS`、`SESSION_CONTROL_CAPACITY`、`sessionControlLimits`、会话输入、存盘点、存档、`SessionPort`、会话路由和请求结构、交付结构 |
+| `src/session.ts` | 会话关卡：第五关的 `SESSION_CONTROL_BOUNDS`、`SESSION_CONTROL_CAPACITY`、`sessionControlLimits`；会话、输入、存盘点、存档、`SessionPort` 的结构；交付的结构（`SubmissionSnapshot` 里是作品列表，`upgradeSubmissionWorks` 把 0.5.0 的旧写法换成它） |
 | `src/canvas.ts` | 第 1–4 关画布：`CanvasGraph`、`CanvasEditorState`、`TeachingComponent`、`MethodRevision`、`RunReceipt`、`CanvasCompletion`、`CanvasDraft`、`CanvasSourceMap`、`ExecutionEvidence` |
 | `src/output-budget.ts` | 输出 token 预算：`NEW_MODEL_OUTPUT_TOKENS`、新旧预算策略 id、`canvasOutputBudget` |
 | `src/wire-messages.ts` | `toWireMessages`、`serializeWireMessages`、`measureContextCodePoints` |
@@ -59,7 +59,9 @@
 - **`PLATFORM_DEFAULTS`**（`runtime.ts:15`）：每会话 1 个活动运行加 2 个排队，全局 2 个活动运行；事件缓冲 10 MiB；终态保留 30 分钟；每个评测槽位最多补跑 2 次。
 - **`INITIAL_LEVEL_LIMITS`**（`runtime.ts:17`）：前三关的基础上限。模型调用 1 次；工具调用 0 次（`call-tools` 为 1 次）；时长 60 秒（`call-tools` 为 90 秒）；上下文 24 000 字符。
 - **工具循环**（`tool-loop.ts:8`、`:10`）：每条回复最多 2 条工具请求，每次运行最多处理 4 条；模型调用可调范围 2–6，默认 4；时长 300 秒；上下文 197 632 字符；输入、系统提示、用户消息各 2 000 字符。
-- **第五关会话**（`session.ts:20`、`:23`、`:24`）：模型调用 2–8，默认 6；待处理的补充和排队任务各最多 3 条；单条输入 2 000 字符；自动续跑最多 3 次；工具调用 4 次；时长 600 秒；上下文 290 816 字符；存档最大 64 MiB，分块最大 1 MiB、最多 64 块。
+- **第五关会话**（`session.ts:20`、`:23`、`:24`）：模型调用 2–8，默认 6；待处理的补充和排队任务各最多 3 条；单条输入 2 000 字符；自动续跑最多 3 次；工具调用 4 次；时长 600 秒；上下文 290 816 字符。别的会话关卡在自己的定义里写上限。
+- **`LimitSpecSchema` 只管天花板**：模型、工具各最多 64 次，步数 1 024，时长 30 分钟。每关实际多少由关卡自己定。`maxToolRequestsPerResponse` 不写就是 2，读它用 `toolRequestsPerResponse(limits)`。
+- **`EvaluationRuleSchema`**：N 次 M 过，`trials` 1–10，`requiredSuccesses` 不超过它。
 - **输出 token**（`output-budget.ts`）：现行 8 192；旧策略按关为 512 / 1 024 / 512 / 2 048，会话旧策略为 4 096。
 - **评测规则**（`levels.ts:12`）：`EvaluationRuleSchema` 只接受 1 次过 1 次、5 次过 4 次两种。规则说明见 [评测设计](../../docs/evaluation.md)。
 - **画布图**（`canvas.ts:13`）：最多 128 个节点、512 条连线。`TeachingComponent.minimumLevel` 的类型只有 1–4。
@@ -72,11 +74,8 @@
 
 ## 后面几个阶段要改的地方
 
-- 计划点名要放开的上限都定义在本包，第 1–5 关的数值要保持不变：
-  - `TOOL_LOOP_BOUNDS` 的"每条回复 2 条、每次运行 4 条"，以及模型调用上限 6：改成按关配置。
-  - `EvaluationRuleSchema`：加"N 次 M 过"。
-  - `agents` 长度为 1、`maxAgents` 为 1：子 Agent 关要改。
-  - `PUBLIC_LEVEL_IDS` 只有前五关；`minimumLevel` 只到 4。
+- `agents` 长度为 1、`maxAgents` 为 1：子 Agent 关要改。
+- `minimumLevel` 只到 4。
 - `API_ROUTES` 里的 `compile`、`evaluations`、`teaching`、`hint` 等旧路由和对应的请求结构已经没有人请求，还没删。
-- 会话路由里的 `reconnectSessionRun`、`sessionHeartbeat`，以及 `SESSION_ARCHIVE_UPLOAD_ROUTES` 的 3 条，到阶段 6 合并会话控制时处理。
+- `SaveAcknowledgementSchema` 的 `connectionGeneration` 固定写 1。它已经没有用，但在会话组件的端口定义里，会进第五关的配置指纹，删了会让做好的作品作废。
 - 发新版本时改 `VERSIONS.product`、`packages/levels/src/index.ts` 的 `productVersion` 和根目录 `package.json`，三处要一致。
