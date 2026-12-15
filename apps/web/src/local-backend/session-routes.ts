@@ -1,8 +1,5 @@
-// 从 apps/server/src/agent-sessions/routes.ts 搬来：第五关的接口，地址、请求和回答的形状都没有变，
-// 前端的调用代码不用改。和原文件不一样的地方：
-// - 不经过 Fastify，直接登记到本地后端的路由表里。
-// - 没有按会话限速：本地后端只有这一个页面在用。
-// - 事件流用 ReadableStream 送出去，格式和原来逐帧一致。
+// 第五关的接口，登记到本地后端的路由表里。
+// 没有按会话限速：本地后端只有这一个页面在用。事件流用 ReadableStream 送出去，格式是 SSE。
 import { z } from 'zod';
 import * as c from '@agent-learning/contracts';
 import { archiveConfigurations, expandEvidence } from '../../../../packages/authoring/src/session-archive';

@@ -1,6 +1,5 @@
-// 浏览器里的本地后端：原来由 apps/server 提供的 /api/v1 接口，在页面里直接处理。
-// 对外仍然是 fetch 的形状（请求进来，Response 出去），所以前端的调用代码不用改；
-// 以后要把它搬进 Worker，也只需要换掉传话的那一层。
+// 页面里的本地后端：回答 /api/v1 的请求，不出网。
+// 对外是 fetch 的形状（请求进来，Response 出去）。以后要把它搬进 Worker，只需要换掉传话的那一层。
 // 现在实现了第 1–5 关用到的接口。第 6 关以后的关卡还没有接通。
 import { z } from 'zod';
 import { API_PREFIX, CancelRequestSchema, CanvasCompileRequestSchema, CanvasEvaluateRequestSchema, CanvasFault, CanvasLatestAttemptRequestSchema, CanvasStartRequestSchema, ConnectionScopeSchema, ConnectionTargetSchema, CreateSessionRequestSchema, IdSchema, NonSensitiveJsonSchema, PLATFORM_DEFAULTS, VERSIONS, utf8ByteLength } from '@agent-learning/contracts';

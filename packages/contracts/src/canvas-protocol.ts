@@ -1,5 +1,4 @@
-// 第 1–4 关画布接口的请求和响应结构。原来在 apps/server/src/canvas/protocol.ts，
-// 阶段 1 挪到这里，前端和以后的本地后端都从 contracts 取，不再反过来依赖服务端。
+// 第 1–4 关画布接口的请求和响应结构。页面和本地后端都从这里取。
 import { z } from 'zod';
 import { CanvasEditorStateSchema, CanvasGraphSchema, RunInputIdentitySchema } from './canvas';
 import type { AcceptedCase, CanvasCompletion, CanvasEditorState, CanvasSourceMap, ExecutionEvidence, MethodRevision, RunReceipt } from './canvas';

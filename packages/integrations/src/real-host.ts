@@ -1,5 +1,5 @@
 // 判定"这组适配器确实来自正式宿主"的凭据登记处。
-// 只有两个文件可以导入本文件：./index.ts（浏览器正式宿主）和 ../node/index.ts（桌面版正式宿主）。scripts/check-boundaries.mjs 会检查这一点。
+// 只有 ./index.ts（正式宿主）可以导入本文件。scripts/check-boundaries.mjs 会检查这一点。
 // 测试宿主和其他调用方拿不到 registerRealHost，所以伪造不出"正式来源"。
 import type { EvidenceSource, ModelAdapter, ToolAdapter } from '@agent-learning/contracts';
 import type { IntegrationHost } from './host';

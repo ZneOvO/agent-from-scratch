@@ -1,8 +1,7 @@
-// 从 apps/server/src/agent-sessions/authentication.ts 搬来，去掉了签名：
-// - 不再有本机密钥文件，也不再算 HMAC。信封的结构原样保留，交付检查要读它。
-// - algorithm 写 'none'，keyId 写 'unsigned'，authenticationTag 写信封内容的 SHA-256 摘要。它只是摘要，不是签名，阶段 6 合并协议时再去掉这三个字段。
-// - 恢复时直接接受本地存档：不看密钥和标签，旧的带签名的条目也接受。
-//   存档自身对不上（内容摘要、归属、来源标记、调用和消息组前后不一致）时，仍按原规则标成不可用于交付。
+// 第五关运行记录的信封。不签名：
+// - algorithm 写 'none'，keyId 写 'unsigned'，authenticationTag 写信封内容的 SHA-256 摘要。它只是摘要，阶段 6 合并协议时再去掉这三个字段。
+// - 恢复时直接接受本地存档，不看密钥和标签。
+//   存档自身对不上（内容摘要、归属、来源标记、调用和消息组前后不一致）时，标成不可用于交付。
 // - "已取消的开始命令"只记在内存里。页面一刷新，后端重新开始，没发出去的开始命令也跟着没了。
 import { z } from 'zod';
 import { ArchivedCallSchema, ArchivedGroupSchema, ArchivedReportSchema, ArchivedRequestSchema, AuthenticatedArchiveContentSchema, ModelRequestSchema, ModelResponseSchema, SessionConfigurationSnapshotSchema, ToolResultSchema, projectToolResult, sha256Hex } from '@agent-learning/contracts';

@@ -1,7 +1,5 @@
 // 第 1–4 关的画布服务：编译、启动运行、保存证据、评测、进度和解锁。
-// 从 apps/server/src/canvas/service.ts 搬来，教学和判分规则一条没改。
-// 删掉的是防伪：会话有效性检查、真实来源身份校验。保留的是来源语义：
-// 解锁和通关仍然要求记录的来源等于当前后端的来源（正式模式是 real，体验模式是 test）。
+// 解锁和通关要求记录的来源等于当前后端的来源（正式模式是 real，演示是 test）。
 import { CanvasEditorStateSchema, CanvasFault, PreparedRunSchema, PLATFORM_DEFAULTS, utf8ByteLength } from '@agent-learning/contracts';
 import type { BuildRules, CanvasCompileRequest, CanvasEditorState, CanvasEvaluateRequest, CanvasEvaluationResponse, CanvasLastPassedResponse, CanvasLatestAttemptRequest, CanvasProgress, CanvasRunView, CanvasStartRequest, CanvasTeachingProgress, Diagnostic, FixedInput, JsonValue, RuntimeDependencies } from '@agent-learning/contracts';
 import { canvasInputDigest, compileCanvasForExecution, createMethodRevision } from '../../../../packages/authoring/src';
@@ -159,7 +157,7 @@ export class CanvasService {
           });
           const payload = { snapshot, report, evidence, calls };
           // 运行走完了，但调用不完整（比如有一次工具调用失败、回复被截断）：按现行规则这次运行算失败，不保存成可评测的结果。
-          // 原因用判分器给的那句话，学习者能看懂是哪里没成；桌面版这里一律显示"证据未保存"，看不出原因。
+          // 原因用判分器给的那句话，学习者能看懂是哪里没成。
           const precheck = report.status === 'completed' ? gradeCanvasRun(payload, snapshot.inputIdentity.kind === 'case' ? getCanvasTask(snapshot.levelId, snapshot.inputIdentity.case.caseId)! : null) : null;
           if (precheck?.outcome === 'inconclusive') throw new CanvasFault('CALL_EVIDENCE_INCOMPLETE', precheck.diagnostics[0]?.message ?? '这次运行的调用和保存下来的记录对不上，不能算作完成。', 500);
           await this.options.store.complete(snapshot.intentId, payload);

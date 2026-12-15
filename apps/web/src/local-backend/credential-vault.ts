@@ -1,5 +1,4 @@
 // 凭据保管：密钥只在这个模块的内存里，页面其余部分只拿到状态和授权，拿不到密钥本身。
-// 从 apps/server/credentials/index.ts 搬来，规则不变；只把 Node 的 timer.unref 换成通用写法。
 import { CredentialConnectionSchema, IdSchema, unrefTimer, type CredentialAuthorization, type CredentialBindingStatus, type CredentialService, type Result } from '@agent-learning/contracts';
 import type { TransportCredentials } from '../../../../packages/integrations/src/credential-access';
 import { createRedactor } from '../../../../packages/integrations/src/redaction';

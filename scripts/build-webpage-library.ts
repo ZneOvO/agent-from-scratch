@@ -6,11 +6,11 @@ import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { COURSE_WEBPAGES } from '../packages/levels/src/course-webpages';
 import { IntegrationFault } from '../packages/integrations/src/errors';
 import { buildWebpageLibrary } from '../packages/integrations/node/library-build';
-import { createPublicTransport } from '../packages/integrations/node/network';
+import { createFetchTransport } from '../packages/integrations/src/fetch-transport';
 
 const directory = 'apps/web/public/webpage-library';
 try {
-  const { index, files } = await buildWebpageLibrary(COURSE_WEBPAGES, createPublicTransport());
+  const { index, files } = await buildWebpageLibrary(COURSE_WEBPAGES, createFetchTransport());
   await mkdir(directory, { recursive: true });
   // 先清掉旧快照，免得题目里已经去掉的网址还留着文件。
   for (const name of await readdir(directory)) if (name.endsWith('.json')) await rm(`${directory}/${name}`);

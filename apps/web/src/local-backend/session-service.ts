@@ -1,10 +1,7 @@
 // 第五关在本地后端里的装配：可信编译、启动前的准备、调度器和交付检查。
-// 可信编译和启动准备从 apps/server/src/application.ts 搬来，教学规则一条没改。
-// 和原来不一样的地方：
-// - 没有"生产 / 测试"两种模式。运行记录的来源跟着宿主走：真实宿主写 real，体验模式的宿主写 test。
-//   交付检查只认 real，所以体验模式能跑第五关，但过不了交付。
+// - 运行记录的来源跟着宿主走：真实宿主写 real，演示的宿主写 test。
+//   交付检查只认 real，所以演示能跑第五关，但成绩不算数。
 // - 证据不签名（见 session-evidence.ts）。
-// - 没有心跳判定：页面和后端在同一个进程里，页面没了后端也没了。
 import { PreparedRunSchema, SessionCompilationResponseSchema, SolutionSpecSchema } from '@agent-learning/contracts';
 import type { CompileResult, Diagnostic, ExecutionProfile, FixedInput, LevelManifest, Result, RuntimeDependencies, SessionCompilationRequest, SessionCompilationResponse, SessionConfigurationSnapshot, SessionSubmissionService } from '@agent-learning/contracts';
 import { compileSessionForExecution, configurationFingerprint } from '../../../../packages/authoring/src';

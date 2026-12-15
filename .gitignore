@@ -12,3 +12,8 @@ test-results/
 # 验收脚本的输出（截图、浏览器存储快照、trace、日志等）不进入仓库。
 # docs/work-products 已在 2026-12-14 删除；旧验收脚本仍会往这里写，所以整个目录忽略。
 docs/work-products/
+
+# 教学素材脚本每次都会重写的中间记录；make-manifest.mjs 要读的 playback-evidence.json 和 recording/ 保留。
+scripts/tutorials/evidence/page-media-map.json
+scripts/tutorials/evidence/media-summary.json
+scripts/tutorials/evidence/session-card-capture.json

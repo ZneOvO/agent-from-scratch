@@ -1,4 +1,4 @@
-// 一个模型连接的元数据（不含 key）。格式和桌面版保存的连接一致。
+// 一个模型连接的元数据（不含 key）。
 import { z } from 'zod';
 
 export const SavedConnectionSchema = z.object({

@@ -1,5 +1,4 @@
 // 连接选择：记住每个文档里每个绑定选了哪个连接、有没有授权。
-// 从 apps/server/src/connection-selections.ts 搬来，规则不变。
 import { CanvasFault } from '@agent-learning/contracts';
 import type { ConnectionScope, ConnectionTarget, CredentialBindingStatus } from '@agent-learning/contracts';
 import { stableJson as canonical } from '../../../../packages/capabilities/src';

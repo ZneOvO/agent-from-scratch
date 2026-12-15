@@ -1,11 +1,8 @@
-// 从 apps/server/src/agent-sessions/coordinator.ts 搬来。调度规则没有变：输入种类和状态、补充只在模型调用之间生效、
-// 排队上限 3、自动续跑最多 3 次、"先存盘再确认"的握手和 30 秒超时都保留（握手到阶段 6 再去掉）。
-// 和原文件不一样的地方：
-// - 摘要和随机编号换成浏览器能用的写法。
-// - 证据不再签名，由 session-evidence.ts 的记录器写。
-// - 去掉了心跳租约和断线判定。后端和页面在同一个进程里，页面一关运行就结束，没有"断线后等重连"这回事。
-//   heartbeat 接口还在，只刷新租约时间；reconnect 接口还在，页面里重新打开这一关时会用到。
-// - 去掉了按 cookie 记工作区的部分，本地后端只有一个页面会话。
+// 第五关的调度：会话、输入、启动、停止、补充、排队续跑、存盘确认、存档恢复。
+// - 补充只在模型调用之间生效；补充和下一任务各最多排 3 条；自动续跑最多 3 次。
+// - "先存盘再确认"的握手和 30 秒超时，到阶段 6 合并会话控制时再去掉。
+// - 没有断线判定：后端和页面在同一个进程里，页面一关运行就结束。
+//   heartbeat 接口只刷新租约时间；reconnect 接口在页面里重新打开这一关时用。
 import type { AgentSession, ConfirmConsumptionRequest, ConfirmSessionInputRequest, ConfirmSessionSaveRequest, CreateAgentSessionRequest, Diagnostic, EditSessionInputRequest, EvidenceSource, InputConsumption, JsonObject, ModelRequest, NextTaskIntent, PreparedRun, RuntimeDependencies, RuntimeService, SaveAcknowledgement, SessionArchive, SessionCheckpointBundle, SessionCommandResult, SessionConfigurationSnapshot, SessionConnection, SessionErrorCode, SessionExecutionIdentity, SessionInput, SessionPort, SessionProtocolEvent, SessionRunResponse, SessionRunState, StartSessionRunRequest, SubmitSessionInputRequest, WithdrawSessionInputRequest, WorkspaceRunLease } from '@agent-learning/contracts';
 import { ModelResponseSchema, SessionArchiveSchema, SessionCheckpointBundleSchema, sha256Hex } from '@agent-learning/contracts';
 import { stableJson } from '../../../../packages/capabilities/src/schema';
