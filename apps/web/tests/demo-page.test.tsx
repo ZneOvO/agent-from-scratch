@@ -12,6 +12,7 @@ import type { DemoRuntime } from '../src/demo/start';
 import { initializeCourseDraft } from '../src/levels/course';
 import { SAVED_CONNECTIONS_DATABASE } from '../src/local-backend/browser-bridge';
 import { diskLibrary } from './demo-fixture';
+import { markStorySeen } from './story-seen';
 
 let runtime: DemoRuntime | undefined;
 afterEach(async () => {
@@ -19,6 +20,7 @@ afterEach(async () => {
   localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals();
 });
 function browserDoubles() {
+  markStorySeen();
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([new DOMRect(0, 0, 800, 600)] as unknown as DOMRectList);
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });

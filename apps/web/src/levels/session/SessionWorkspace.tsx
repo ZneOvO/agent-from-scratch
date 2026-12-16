@@ -37,8 +37,7 @@ import { useDemo } from '../../demo/entry';
 import { compileSessionDraft, draftRound, exactSolution, outputVersionLabel, sessionBudget, sessionBudgetPolicy, sessionContextCalls } from './presentation';
 import { ContextView } from '../../context/ContextView';
 import { ContextPanel, CompactionSettingsForm } from './ContextPanel';
-import { createStorySeen, EmployeeCard, StoryDialog, useScene } from '../../story';
-import type { SceneKey } from '../../story';
+import { EmployeeCard, LevelScenes } from '../../story';
 import { useSessionState } from './lifetime';
 import { CapturedRequest, SessionDialog, LazyDetails } from './parts';
 import '../../workspace/canvas-workbench.css';
@@ -75,12 +74,6 @@ function summarizedMessages(archive: SessionArchive, record: CompactionRecord): 
 }
 /** 有剧情的关卡，任务卡上方多一位员工。没有剧情的关卡，页面结构和以前一样。 */
 function SideColumn({ story, children }: { story: ReactNode; children: ReactNode }) { return story ? <div className="session-side">{story}{children}</div> : children; }
-/** 开场和收尾。开场等教学页关掉再放；收尾在评测通过时放一次。 */
-function LevelScenes({ opening, closing, model, ready, passed, replays, storageKey }: { opening: SceneKey; closing: SceneKey; model: string | null; ready: boolean; passed: boolean; replays: number; storageKey: string | undefined }) {
-  const [seen] = useState(() => createStorySeen(storageKey)), first = useScene(opening, { model, seen, ready }), last = useScene(closing, { model, seen, ready: ready && passed });
-  useEffect(() => { if (replays > 0) first.replay(); }, [replays]);
-  return <>{ready && first.open && <StoryDialog scene={opening} model={model} onClose={first.close} />}{ready && !first.open && last.open && <StoryDialog scene={closing} model={model} onClose={last.close} />}</>;
-}
 export function SessionWorkspace(props: SessionWorkspaceProps) {
   const { controller, services, page } = props, { definition } = page;
   const words = useMemo(() => sessionTexts(page), [page]), { topicTitle } = words, topics = definition.topics.map(item => item.id), rounds = lastRound(definition);

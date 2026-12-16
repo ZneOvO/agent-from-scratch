@@ -2,7 +2,7 @@
 
 “AI 驿站”里员工的形象、气泡、剧情对话框和全部台词。设定见[主线设定](../../../../docs/plans/browser-only/storyline.md)，写台词的规矩见[学习体验规范](../../../../docs/plans/learner-experience/standards.md)第十二节，样子见[视觉与交互规范](../../../../docs/plans/ui-refresh-b/visual-spec.md)第 7 节。
 
-现在只有预览页在用，还没接进任何关卡。
+第 1–6 关都接上了。第 1–4 关在画布左上角的引导上方（`workspace/CanvasWorkbench.tsx`，什么时候说哪句在 `workspace/canvas-story.ts`）；第 5、6 关在右侧任务卡上方（`levels/session/level-05/progress.ts`、`level-06/progress.ts`）。
 
 ## 先看一眼
 
@@ -31,6 +31,7 @@ const opening = useScene('level-06/opening', { model: modelName, seen, ready });
 | `EmployeeCard` | 任务卡上方的员工。`model` 是当前连接的模型名称，没连接传 `null`；`reaction` 是该说的那句 |
 | `StoryDialog` | 一段剧情。需要时才挂载；看完、跳过、按 Esc 都调用 `onClose` |
 | `useScene` | 该不该开着：`ready` 以后没看过就自动打开，关掉就记住，`replay` 重看 |
+| `LevelScenes`、`useLevelScenes` | 一关的开场和收尾：开场先放，收尾在通过以后放一次。后者还告诉页面现在有没有剧情开着，别的弹窗可以等一等 |
 | `createStorySeen` | “看没看过”的记录，存在 `localStorage`。演示里传它自己的名字（`agent-learning-demo-` 开头） |
 | `employeeFor` | 按模型名称找员工 |
 
@@ -43,9 +44,10 @@ const opening = useScene('level-06/opening', { model: modelName, seen, ready });
 | --- | --- |
 | `employees.ts` | 员工表：关键词、每个状态几帧、头像裁哪里、自我介绍、闲聊 |
 | `lines.ts` | 公用台词的登记处，换名字，挑闲聊 |
+| `level-01.ts`–`level-05.ts` | 第 1–5 关的台词，照抄[细案](../../../../docs/plans/browser-only/levels-01-05-storyline-spec.md)第五节 |
 | `level-06.ts` | 第六关的台词，照抄[细案](../../../../docs/plans/browser-only/level-06-spec.md)第九节 |
 | `EmployeePortrait.tsx` | 人物：播放帧、缺图退回、剪影 |
-| `EmployeeCard.tsx`、`StoryDialog.tsx`、`seen.ts`、`story.css` | 员工卡、对话框、看过的记录、样式 |
+| `EmployeeCard.tsx`、`StoryDialog.tsx`、`LevelScenes.tsx`、`seen.ts`、`story.css` | 员工卡、对话框、一关的开场和收尾、看过的记录、样式 |
 | `preview/` | 预览页，入口是 `apps/web/story-preview.html` |
 
 ## 台词和模型回复必须分得开

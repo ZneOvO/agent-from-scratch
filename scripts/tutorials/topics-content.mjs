@@ -4,7 +4,7 @@ export const topicCatalog=[
   {
     "levelId": "connect-model",
     "title": "第一关 · 连接模型",
-    "contentVersion": "2.3.0",
+    "contentVersion": "2.3.1",
     "introRevision": 4,
     "topics": [
       {
@@ -334,7 +334,7 @@ export const topicCatalog=[
   {
     "levelId": "compose-messages",
     "title": "第二关 · 组装消息",
-    "contentVersion": "2.3.0",
+    "contentVersion": "2.3.1",
     "introRevision": 4,
     "topics": [
       {
@@ -604,7 +604,7 @@ export const topicCatalog=[
   {
     "levelId": "call-tools",
     "title": "第三关 · 调用工具",
-    "contentVersion": "2.3.0",
+    "contentVersion": "2.3.1",
     "introRevision": 3,
     "topics": [
       {
@@ -865,7 +865,7 @@ export const topicCatalog=[
   {
     "levelId": "build-loop",
     "title": "第四关 · 搭建循环",
-    "contentVersion": "2.3.0",
+    "contentVersion": "2.3.1",
     "introRevision": 3,
     "topics": [
       {
@@ -1212,7 +1212,7 @@ export const topicCatalog=[
   {
     "levelId": "session-control",
     "title": "第五关 · 会话与运行控制",
-    "contentVersion": "2.3.0",
+    "contentVersion": "2.3.1",
     "introRevision": 3,
     "topics": [
       {

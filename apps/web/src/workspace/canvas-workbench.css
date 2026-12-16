@@ -65,6 +65,13 @@
 
 /* Task guide floating over the canvas. */
 .workbench-guide { display:flex; align-items:center; gap:12px; max-width:560px; padding:8px 8px 8px 12px; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); font-size:13px; }
+/* 员工卡叠在引导上方。它只占自己的地方，空白处的点击照样落到画布上。 */
+.workbench-story { display:flex; flex-direction:column; align-items:flex-start; gap:8px; pointer-events:none; }
+.workbench-story > * { pointer-events:auto; }
+.workbench-story .employee-card { min-height:72px; max-width:min(420px,100%); }
+.workbench-story .employee-figure { width:72px; height:72px; }
+.workbench-story .employee-bubble { box-shadow:var(--shadow-panel); }
+@media (max-width:1100px) { .workbench-story .employee-card { min-height:48px; } .workbench-story .employee-figure { width:48px; height:48px; } .workbench-story .employee-bubble { box-shadow:none; } }
 .workbench-guide-stage { display:grid; place-items:center; flex:none; min-width:34px; height:34px; padding:0 6px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-size:12px; font-weight:600; }
 .workbench-guide-text { display:flex; flex-direction:column; flex:1; min-width:0; line-height:1.4; }
 .workbench-guide-text strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }

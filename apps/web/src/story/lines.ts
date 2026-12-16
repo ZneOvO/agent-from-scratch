@@ -1,5 +1,10 @@
 // 全部公用台词的登记处。组件只认这里的键，不收文字：模型的回复没有办法从组件里说出来。
 import type { Employee, EmployeeState } from './employees';
+import { levelOneReactions, levelOneScenes } from './level-01';
+import { levelTwoReactions, levelTwoScenes } from './level-02';
+import { levelThreeReactions, levelThreeScenes } from './level-03';
+import { levelFourReactions, levelFourScenes } from './level-04';
+import { levelFiveReactions, levelFiveScenes } from './level-05';
 import { levelSixReactions, levelSixScenes } from './level-06';
 
 /** 干活时的反应：一句话，和说这句话时的样子。 */
@@ -13,8 +18,8 @@ export type Step =
 /** 一段剧情。`done` 是最后一句的按钮文字。 */
 export interface Scene { title: string; done: string; steps: readonly Step[] }
 
-const REACTIONS = { ...levelSixReactions };
-const SCENES = { ...levelSixScenes };
+const REACTIONS = { ...levelOneReactions, ...levelTwoReactions, ...levelThreeReactions, ...levelFourReactions, ...levelFiveReactions, ...levelSixReactions };
+const SCENES = { ...levelOneScenes, ...levelTwoScenes, ...levelThreeScenes, ...levelFourScenes, ...levelFiveScenes, ...levelSixScenes };
 /** 自我介绍的内容跟着员工走，所以不在 SCENES 里。 */
 const INTRO = 'employee/intro';
 
