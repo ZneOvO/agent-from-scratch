@@ -49,6 +49,7 @@
 | `src/context-management.ts` | 第六关：清单、五轮推进、参考接线、示例文字、每轮怎样算做完、教学窗口和上限，和它的定义 |
 | `src/rain-notice.ts` | 第六关的公告：交付用的任务原文、格式、逐条判定 |
 | `src/rain-night.ts` | 第六关的判分数据：三份资料的名字和网址、13 个标准时间、两个标准答案 |
+| `src/station-cabinet.ts` | 驿站资料柜的判分数据：五份资料的名字、主题和网址，10 条有标准答案的事实，4 道固定题。前五关换主线时用，现在还没有关卡用它 |
 | `materials/` | 虚构资料的原文。怎么写、改之前要看什么，见 [materials/README.md](materials/README.md) |
 | `server/index.ts` | 关卡包类型、第一关关卡包、课程注册、依赖摘要 |
 | `server/compose-messages.ts`、`call-tools.ts`、`build-loop.ts` | 第 2–4 关的 v1 Judge 和关卡包 |

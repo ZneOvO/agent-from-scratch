@@ -32,6 +32,26 @@
     {
       "url": "https://yizhan.example/rain-night/lines",
       "file": "rain-night-lines.json"
+    },
+    {
+      "url": "https://yizhan.example/cabinet/mailing-rules",
+      "file": "cabinet-mailing-rules.json"
+    },
+    {
+      "url": "https://yizhan.example/cabinet/timetable",
+      "file": "cabinet-timetable.json"
+    },
+    {
+      "url": "https://yizhan.example/cabinet/prices",
+      "file": "cabinet-prices.json"
+    },
+    {
+      "url": "https://yizhan.example/cabinet/lost-and-found",
+      "file": "cabinet-lost-and-found.json"
+    },
+    {
+      "url": "https://yizhan.example/cabinet/parcels",
+      "file": "cabinet-parcels.json"
     }
   ]
 }

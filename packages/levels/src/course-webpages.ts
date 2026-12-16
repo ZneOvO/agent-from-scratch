@@ -1,4 +1,5 @@
 import { RAIN_NIGHT_MATERIALS } from './rain-night';
+import { STATION_CABINET_MATERIALS } from './station-cabinet';
 
 // 课程题目让模型读取的全部真实网页。课程网页库（apps/web/public/webpage-library）要为这里的每个网址准备一份快照。
 // 题目里新增或改动网址时，这里要同步改，并重新生成快照：corepack pnpm webpage-library:build。
@@ -17,5 +18,7 @@ export interface OriginalWebpage { url: string; /** 原文，相对 packages/lev
 export const ORIGINAL_WEBPAGES: readonly OriginalWebpage[] = Object.freeze([
   { url: RAIN_NIGHT_MATERIALS.log.url, material: 'rain-night/log.md', writtenOn: '2026-12-15' },
   { url: RAIN_NIGHT_MATERIALS.letters.url, material: 'rain-night/letters.md', writtenOn: '2026-12-15' },
-  { url: RAIN_NIGHT_MATERIALS.lines.url, material: 'rain-night/lines.md', writtenOn: '2026-12-15' }
+  { url: RAIN_NIGHT_MATERIALS.lines.url, material: 'rain-night/lines.md', writtenOn: '2026-12-15' },
+  // 驿站资料柜的五份资料：前五关换主线时用，现在还没有关卡读它们。
+  ...STATION_CABINET_MATERIALS.map(({ url, material }) => ({ url, material, writtenOn: '2026-12-16' }))
 ]);
