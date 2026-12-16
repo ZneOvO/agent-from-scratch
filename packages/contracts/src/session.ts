@@ -9,6 +9,7 @@ import type { Message, ModelResponse, ToolResult } from './model';
 import { EvaluationReportSchema } from './evaluation';
 import { SessionContextArchiveSchema } from './session-context';
 import type { CompactionPurpose, ControlledContextHandle, SessionContextPort } from './session-context';
+import type { SkillSnapshot } from './skill';
 
 export const SESSION_CONTROL_VERSION = '1.0.0';
 export const SESSION_CONTROL_BOUNDS = Object.freeze({ minModelCalls: 2, defaultModelCalls: 6, maxModelCalls: 8, maxPendingSupplements: 3, maxPendingTasks: 3, maxInputCodePoints: 2000, maxAutomaticTasks: 3 });
@@ -132,13 +133,19 @@ export interface SessionPort {
   end(identity: SessionExecutionIdentity, status: z.infer<typeof RunReportSchema>['status']): void;
   /** 只有开了教学窗口的关卡才有。 */
   readonly context?: SessionContextPort;
+  /** 只有用 Skill 的关卡才有：这次运行开始时存下的可用列表。 */
+  readonly skills?: SessionSkillsPort;
 }
+export interface SessionSkillsPort { list(identity: SessionExecutionIdentity, signal: AbortSignal): Promise<SkillSnapshot> }
+/** 组件拿到的可用列表。同一次运行里每次读到的都是同一份。 */
+export interface ControlledSkillsHandle { list(): Promise<SkillSnapshot> }
 export interface ControlledSessionHandle {
   load(): Promise<SessionHistory>;
   save(response: ModelResponse, results?: ToolResult[]): Promise<SaveAcknowledgement>;
   takeSupplements(messages: Message[], response: ModelResponse): Promise<{ messages: Message[]; inputs: SessionInput[]; consumption: InputConsumption }>;
   nextTask(response: ModelResponse): Promise<NextTaskIntent | null>;
   readonly context?: ControlledContextHandle;
+  readonly skills?: ControlledSkillsHandle;
 }
 /** 作品里的一次运行：role 是它在这份作品里的身份，例如练习、成品。 */
 export const SubmissionRunSchema = z.strictObject({ role: IdSchema, runId: IdSchema, callId: IdSchema, output: z.string(), report: RunReportSchema, request: ModelRequestSchema.optional(), response: ModelResponseSchema });

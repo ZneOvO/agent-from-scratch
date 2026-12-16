@@ -19,7 +19,7 @@ function currentContext(archive: SessionArchive, status: SessionContextStatus): 
     const last = archive.evidence.filter(item => item.envelope.payload.kind === 'request').map(item => ModelRequestSchema.safeParse(item.content.request)).findLast(item => item.success)?.data;
     const messages = [...last?.messages.filter(message => message.role === 'system') ?? [], ...status.messages];
     // 上一次的真实用量量的就是现在这份上下文时才用它；刚压缩完就只能估。
-    return { request: { messages, tools: last?.tools ?? [] }, usage: status.usedTokens === null ? null : { inputTokens: status.usedTokens, outputTokens: null, totalTokens: null }, firstRequest: { messages } };
+    return { request: { messages, tools: last?.tools ?? [] }, usage: status.usedTokens === null ? null : { inputTokens: status.usedTokens, outputTokens: null, totalTokens: null }, firstRequest: { messages }, lastSent: last ?? null };
   } };
 }
 interface Props {

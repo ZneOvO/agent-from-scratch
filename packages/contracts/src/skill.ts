@@ -157,3 +157,35 @@ const quoted = (value: string): string => /^[\s"'|>[{&*!%@`#-]|: |\s#|\s$/.test(
 export function formatSkillFile(skill: Skill): string {
   return ['---', `name: ${skill.name}`, `description: ${quoted(skill.description)}`, ...skill.extra, '---', '', skill.body, ''].join('\n');
 }
+
+// ---- 运行时用的部分：一次运行存下的可用列表、清单的写法、read_skill 的结果 ----
+
+/** 一次运行开始时存下的一份 Skill。只留运行用得着的三项；这里不再检查格式，正文读不出来由 read_skill 报错。 */
+export const SkillEntrySchema = z.strictObject({ name: z.string(), description: z.string(), body: z.string() });
+export type SkillEntry = z.infer<typeof SkillEntrySchema>;
+/** 一次运行用的可用列表。运行开始时存一份，中途改 Skill 不影响这次运行。 */
+export const SkillSnapshotSchema = z.array(SkillEntrySchema).max(SKILL_LIMITS.maxAvailable);
+export type SkillSnapshot = z.infer<typeof SkillSnapshotSchema>;
+export function skillSnapshot(skills: readonly Pick<Skill, 'name' | 'description' | 'body'>[]): SkillSnapshot {
+  return SkillSnapshotSchema.parse(skills.map(({ name, description, body }) => ({ name, description, body })));
+}
+
+/** 清单开头固定的那一句。 */
+export const SKILL_LIST_INTRO = '你有下面这些 Skill。这里只有名称和用途。要用哪一份，先用 read_skill 读它的正文，再照正文做。';
+/** “Skill 清单”组件接在系统提示后面的文字：只有名称和用途，没有正文。可用列表是空的就什么都不接。 */
+export function skillListText(skills: readonly Pick<SkillEntry, 'name' | 'description'>[]): string {
+  return skills.length ? [SKILL_LIST_INTRO, ...skills.map(skill => `- ${skill.name}：${skill.description}`)].join('\n') : '';
+}
+/** 系统提示和清单之间空一行。没接系统提示时只有清单。 */
+export function withSkillList(system: string | undefined, skills: readonly Pick<SkillEntry, 'name' | 'description'>[]): string {
+  return [system ?? '', skillListText(skills)].filter(part => part !== '').join('\n\n');
+}
+
+export const READ_SKILL_TOOL = 'read_skill';
+/** read_skill 读到的一份正文。contentDigest 是名称、用途和正文一起算的摘要。 */
+export const SkillReadResultSchema = z.strictObject({ skill: z.string().min(1), description: z.string(), body: z.string().min(1), contentDigest: z.string().min(1), callId: z.string().min(1) });
+export type SkillReadResult = z.infer<typeof SkillReadResultSchema>;
+/** read_skill 的两种读取错误会回传给模型，运行继续。unavailable 是这一关没有可用列表，运行停下。 */
+export const SKILL_READ_ERROR = Object.freeze({ notFound: 'SKILL_NOT_FOUND', unreadable: 'SKILL_UNREADABLE', unavailable: 'SKILLS_UNAVAILABLE' });
+/** 存着的正文能不能读：不是空的，也没有超过上限。 */
+export function skillBodyReadable(body: string): boolean { return body.trim() !== '' && count(body.trim()) <= SKILL_LIMITS.maxBodyCharacters; }

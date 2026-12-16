@@ -71,8 +71,8 @@ export function registerRealHost(internal: IntegrationHost): IntegrationHost {
       registerSource(identity, sessionId, 'evidenceSource', source);
       return source;
     } },
-    forRun(sessionId, authorizations) {
-      const adapters = internal.forRun(sessionId, authorizations);
+    forRun(sessionId, authorizations, resources) {
+      const adapters = internal.forRun(sessionId, authorizations, resources);
       registerSource(identity, sessionId, 'model', adapters.model);
       registerSource(identity, sessionId, 'tools', adapters.tools);
       return adapters;

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { NEW_MODEL_OUTPUT_TOKENS } from './output-budget';
 import { IdSchema, JsonSchemaSchema, type Diagnostic } from './common';
 import { WebpageResultSchema, type ToolResult } from './model';
+import { SKILL_READ_ERROR, SkillReadResultSchema } from './skill';
 import type { LimitSpec } from './runtime';
 
 export const TOOL_LOOP_VERSION = '1.1.0';
@@ -25,13 +26,16 @@ export function toolFailureDisposition(error: Diagnostic): 'recoverable' | 'limi
   if (error.source === 'limit') return 'limit';
   if (error.source === 'cancellation') return 'cancelled';
   const recoverable = error.source === 'solution' && ['TOOL_ARGUMENTS', 'UNKNOWN_TOOL', 'TOOL_ARGUMENTS_JSON', 'TOOL_DECLARATION_ARGUMENTS', 'TOOL_ARGUMENTS_INVALID'].includes(error.code)
-    || error.source === 'environment' && ['WEBPAGE_HTTP_ERROR', 'WEBPAGE_NOT_HTML', 'WEBPAGE_EMPTY', 'WEBPAGE_JS_REQUIRED', 'WEBPAGE_TITLE_MISSING', 'WEBPAGE_PARSE_FAILED'].includes(error.code);
+    || error.source === 'environment' && ['WEBPAGE_HTTP_ERROR', 'WEBPAGE_NOT_HTML', 'WEBPAGE_EMPTY', 'WEBPAGE_JS_REQUIRED', 'WEBPAGE_TITLE_MISSING', 'WEBPAGE_PARSE_FAILED', SKILL_READ_ERROR.notFound, SKILL_READ_ERROR.unreadable].includes(error.code);
   if (recoverable) return 'recoverable';
   return ['network', 'protocol', 'provider', 'platform', 'environment'].includes(error.source) ? 'interrupted' : 'failed';
 }
 export function projectToolResult(result: ToolResult): string {
   if (result.status === 'error') return JSON.stringify({ error: result.error });
   const webpage = WebpageResultSchema.safeParse(result.value);
+  // read_skill：只把名称和正文交给模型，摘要和调用编号是给记录用的。
+  const skill = webpage.success ? null : SkillReadResultSchema.safeParse(result.value);
+  if (skill?.success) return JSON.stringify({ skill: skill.data.skill, body: skill.data.body });
   if (!webpage.success) return JSON.stringify(result.value);
   return JSON.stringify({ sourceUrl: webpage.data.finalUrl, title: webpage.data.title, textContent: webpage.data.textContent });
 }

@@ -5,6 +5,8 @@
 // - 页面一关运行就结束。下次打开时把那次运行记成"中断"，排队的输入暂停，不重发。
 // - 存盘失败：这次运行到此为止，已经拿到的结果留在内存里，学习者点"重试保存"只重写它们，不会重新运行。
 // - 压缩是单独一次运行：只运行压缩组件群，不读输入，不进对话。整次运行正常结束才生效，中途出错或停止什么都不改。
+import { SkillSnapshotSchema } from '@agent-learning/contracts';
+import type { SkillSnapshot } from '@agent-learning/contracts';
 import { ModelResponseSchema, SESSION_CONTROL_BOUNDS, SESSION_CONTROL_VERSION, sessionContextView, SessionCheckpointBundleSchema, SessionInputTextSchema, sha256Hex } from '@agent-learning/contracts';
 import type { AgentSession, ArchivedEvidence, CompactionDraft, CompactionPurpose, CompactionRecord, CompactionTrigger, ContextUsage, Diagnostic, DraftSolution, EvidenceSource, InputConsumption, ModelRequest, NextTaskIntent, PreparedRun, RunReport, RuntimeDependencies, RuntimeService, SessionArchive, SessionCompilationRequest, SessionCompilationResponse, SessionConfigurationSnapshot, SessionDeliverySelection, SessionErrorCode, SessionExecutionIdentity, SessionInput, SessionPort, SessionRunState, SessionSubmissionResponse, SolutionSpec } from '@agent-learning/contracts';
 import { appendArchiveEvidence } from '../../../../packages/authoring/src/session-archive';
@@ -46,8 +48,8 @@ export interface SessionHost {
   closed(): boolean;
   now(): number;
 }
-/** selectedSession：上次停在哪个会话。 */
-export interface SessionControlOptions { definition: SessionLevelDefinition; store: IndexedSessionStore; lease: SessionLease; presence?: SessionPresence | undefined; selectedSession?: string | undefined }
+/** selectedSession：上次停在哪个会话。skills：用 Skill 的关卡才给，读现在的可用列表；每次启动读一次，存进这次运行。 */
+export interface SessionControlOptions { definition: SessionLevelDefinition; store: IndexedSessionStore; lease: SessionLease; presence?: SessionPresence | undefined; selectedSession?: string | undefined; skills?: (() => Promise<SkillSnapshot>) | undefined }
 
 export type SessionPhase = 'loading' | 'idle' | 'starting' | 'running' | 'stopping' | 'confirming' | 'saveFailed' | 'paused' | 'unknown';
 export interface SessionControlState {
@@ -359,7 +361,16 @@ export class SessionControl {
     if (!this.state.canStart || this.host.canvasActive() || configuration.levelId !== this.levelId) throw new SessionFault('SESSION_WORKSPACE_ACTIVE');
     const input = this.archive(sessionId).inputs.find(item => item.inputId === inputId);
     if (!input || !['pending', 'paused'].includes(input.state) || input.kind === 'supplement') throw new SessionFault('SESSION_INPUT_CONSUMED');
-    await this.begin(this.allocate(sessionId, configuration, inputId, uuid(), 0), input);
+    await this.begin(this.allocate(sessionId, await this.withSkills(configuration), inputId, uuid(), 0), input);
+  }
+  /** 用 Skill 的关卡：启动时把现在的可用列表存一份进这次运行。页面传来的那一份不算数。接着排队的任务用同一份。 */
+  private async withSkills(configuration: StartConfiguration): Promise<StartConfiguration> {
+    const { skills: _fromPage, ...rest } = configuration;
+    if (!this.options.skills) return rest;
+    const skills = SkillSnapshotSchema.parse(await this.options.skills());
+    // 读列表要等一下，等的时候别的启动可能已经占了工作区。
+    this.assertIdle();
+    return { ...rest, skills };
   }
   private async begin(run: ActiveRun, input: SessionInput | null): Promise<void> {
     this.clearError(); this.publishRun();
@@ -451,6 +462,7 @@ export class SessionControl {
       },
       beforeDispatch: async (_identity, signal) => this.guard(run, signal),
       load: async (_identity, signal) => { this.guard(run, signal); return structuredClone(this.archive(run.sessionId).history); },
+      ...(run.configuration.skills ? { skills: { list: async (_identity, signal) => { this.guard(run, signal); return structuredClone(run.configuration.skills!); } } } : {}),
       takeSupplements: async (_identity, boundaryId, signal) => {
         this.guard(run, signal);
         const call = callRecords().find(item => boundaryId === `boundary-${item.callId}` && item.kind === 'model');
@@ -584,7 +596,7 @@ export class SessionControl {
     const archive = this.archive(sessionId);
     if (this.windowTokens === null) throw new SessionFault('SESSION_COMPACTION_UNWIRED', 409, '这一关没有上下文压缩。');
     if (!archive.history.groups.length) throw new SessionFault('SESSION_COMPACTION_NONE', 409, '这个会话还没有保存的对话，没有可以整理的内容。');
-    await this.begin(this.allocate(sessionId, configuration, null, uuid(), 0, 0, purpose), null);
+    await this.begin(this.allocate(sessionId, await this.withSkills(configuration), null, uuid(), 0, 0, purpose), null);
   }
   /** 撤销现在用的这份压缩，回到它之前的上下文。原文和压缩记录都在。 */
   async undoCompaction(sessionId = this.state.selectedSession!): Promise<void> {

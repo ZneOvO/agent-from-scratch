@@ -6,6 +6,7 @@ import { BranchConfig, ConversationConfig, EmptyConfig, javascriptLiteral, LoopT
 import { presentation, publicSchema } from './metadata';
 import { contextRegistrations } from './context';
 import { sessionRegistrations } from './session';
+import { skillRegistrations } from './skills';
 import { teachingRegistrations } from './teaching';
 
 type Port = [string, PortDefinition['dataType'], boolean, Validator<unknown>, JsonSchema?];
@@ -68,7 +69,7 @@ export function builtinRegistrations(): CapabilityRegistration[] {
     const config = ToolLoopConfig.parse(raw);
     return { flow: structuredClone(config.flow), inputTargets: {}, outputSources: { result: { nodeId: config.resultNodeId, port: 'result' } }, exitSources: { done: [{ nodeId: config.resultNodeId, exit: 'done' }] } };
   };
-  return [...definitions, composite, loopRequests, loopExecute, loopAppend, loop, ...sessionRegistrations(), ...contextRegistrations(), ...teachingRegistrations(primitive)];
+  return [...definitions, composite, loopRequests, loopExecute, loopAppend, loop, ...sessionRegistrations(), ...contextRegistrations(), ...skillRegistrations(), ...teachingRegistrations(primitive)];
 }
 
 /** Mutable registration occurs only at construction; production has no test fixture registrations. */

@@ -23,7 +23,7 @@ export interface ContextCall {
   /** 不是一次调用，而是别的时刻，例如“现在”。写了就代替“第几次调用”。 */
   readonly label?: string;
   /** 翻到这一次才读内容：存下的记录可能很长。 */
-  read(): { request: Pick<ModelRequest, 'messages' | 'tools'>; usage: ModelResponse['usage']; firstRequest: Pick<ModelRequest, 'messages'> } | null;
+  read(): { request: Pick<ModelRequest, 'messages' | 'tools'>; usage: ModelResponse['usage']; firstRequest: Pick<ModelRequest, 'messages'>; /** 这一项不是真的发出去的请求时才写：最近一次真的发出去的请求，没有就是 null。 */ lastSent?: Pick<ModelRequest, 'messages'> | null } | null;
 }
 /** 教学窗口：有了它，各部分按窗口算占比，多出“空闲”。thresholdTokens 是自动压缩的阈值，没接就是 null。 */
 export interface ContextWindow { readonly tokens: number; readonly threshold: { readonly percent: number; readonly tokens: number } | null }
@@ -32,7 +32,7 @@ export function ContextView({ calls, window, children }: { calls: readonly Conte
   // 没翻过就一直停在最新的一次；翻过以后停在选中的那一次。
   const [chosen, setChosen] = useState<string | null>(null);
   const found = chosen === null ? -1 : calls.findIndex(call => call.id === chosen), index = found < 0 ? calls.length - 1 : found, call = calls[index];
-  const content = useMemo(() => call?.read() ?? null, [call]), usage = useMemo(() => content && contextUsage(content.request, content.usage, content.firstRequest), [content]);
+  const content = useMemo(() => call?.read() ?? null, [call]), usage = useMemo(() => content && contextUsage(content.request, content.usage, content.firstRequest, content.lastSent), [content]);
   if (!call) return null;
   const about = usage?.estimated ? '约 ' : '', inRun = calls.filter(item => !item.label && item.run === call.run);
   const move = (step: number) => { const next = index + step; setChosen(next === calls.length - 1 ? null : calls[next]!.id); };

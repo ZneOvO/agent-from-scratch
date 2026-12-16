@@ -1,3 +1,5 @@
+import { SkillSnapshotSchema } from '@agent-learning/contracts';
+import type { SkillSnapshot } from '@agent-learning/contracts';
 import { applyCompaction, CONTEXT_BOUNDS, CONTEXT_ERROR, estimateMessageTokens, InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, SessionHistorySchema, SessionMessageGroupSchema, projectToolResult, sha256Hex, thresholdTokens, usedTokens } from '@agent-learning/contracts';
 import type { CompactionDraft, CompactionSettings, ControlledContextHandle, ControlledSessionHandle, InputConsumption, Message, ModelRequest, ModelResponse, SessionExecutionIdentity, SessionContextPort, SessionContextView, SessionInput, SessionPort, ToolResult } from '@agent-learning/contracts';
 import { stableJson } from '../../capabilities/src/schema';
@@ -24,6 +26,8 @@ export class RunSession {
   private views: SessionContextView[] = [];
   private splits: ContextSplit[] = [];
   private responses: ModelResponse[] = [];
+  // 这次运行的可用列表。第一次读到以后就不再问：运行中途改 Skill 不影响这次运行。
+  private skills: Promise<SkillSnapshot> | undefined;
 
   /** taskless：只运行压缩组件群，不带任务。windowTokens：这一关的教学窗口，没开就不写。 */
   constructor(private readonly port: SessionPort, runId: string, private readonly signal: AbortSignal, private readonly assertResponse: (response: ModelResponse, results?: ToolResult[], messages?: Message[]) => void, private readonly options: { taskless?: boolean; windowTokens?: number } = {}) { this.identity = { ...structuredClone(port.identity), runId }; }
@@ -96,6 +100,7 @@ export class RunSession {
   handle(signal: AbortSignal): ControlledSessionHandle {
     return {
       ...(this.port.context && this.options.windowTokens !== undefined ? { context: this.contextHandle(this.port.context, this.options.windowTokens, signal) } : {}),
+      ...(this.port.skills ? { skills: { list: async () => structuredClone(await (this.skills ??= this.port.skills!.list(this.identity, signal).then(value => SkillSnapshotSchema.parse(value)))) } } : {}),
       load: async () => {
         const history = SessionHistorySchema.parse(await this.port.load(this.identity, signal));
         if (history.workspaceId !== this.identity.workspaceId || history.agentSessionId !== this.identity.agentSessionId) throw fault('SESSION_SCOPE', 'Loaded history belongs to a different session.', 'protocol');
