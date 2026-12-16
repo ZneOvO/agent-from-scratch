@@ -29,7 +29,7 @@ test('第六关：第五关通过后解锁；五轮走完，公告漏了要求�
   await run(); await expect(context).toContainText('工具结果'); await expect(context.getByRole('button', { name: '压缩', exact: true })).toHaveCount(0);
 
   // 第 2 轮：先装满，再接线、压缩。没接好时点“压缩”，会说清楚。
-  await enter(2); await tab(page, '会话'); await run(); await expect(context).toContainText('超出窗口'); await expect(employee).toContainText('放不下了'); await expect(card).toContainText('把压缩组件群接好');
+  await enter(2); await tab(page, '会话'); await run(); await expect(context).toContainText('超出窗口'); await expect(page.locator('.session-failure:visible')).toContainText('超过了教学窗口 14000 token'); await expect(employee).toContainText('放不下了'); await expect(card).toContainText('把压缩组件群接好');
   await context.getByRole('button', { name: '压缩', exact: true }).click(); await expect(page.getByText('压缩组件群还没接好').first()).toBeVisible();
   await wireRound(page, 2, LEVEL); await tab(page, '会话'); const calls = model.requests.length;
   await context.getByRole('button', { name: '压缩', exact: true }).click(); await expect(context).toContainText('已整理：约'); expect(model.requests).toHaveLength(calls + 1); expect(model.requests.at(-1)!.tools).toEqual([]);

@@ -167,6 +167,9 @@
   .session-list button { flex:1; width:auto; min-width:120px; }
 }
 
+/* 运行为什么停下，写在对话下面。 */
+.session-failure { margin:10px 0; padding:8px 12px; border-radius:var(--radius-md); background:var(--warning-soft); color:var(--warning-ink); font-size:13px; }
+
 /* Printing one paper: only the selected work, questions first, answers on a new page. */
 @media print {
   body * { display:none !important; }

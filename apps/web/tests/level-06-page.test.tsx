@@ -9,6 +9,7 @@ import { COMPACTION_TRIALS, contextReference, nextRainInput } from '../../../pac
 import { RAIN_NIGHT_MATERIALS } from '../../../packages/levels/src/rain-night';
 import { sessionPage, sessionSolution, sessionWire } from '../../../tests/fixtures/level05/page';
 import type { SessionPage, WireStep } from '../../../tests/fixtures/level05/page';
+import { runFailure } from '../src/api/run-failure';
 import { CompactionSettingsForm, ContextPanel } from '../src/levels/session/ContextPanel';
 import { nextStep, reaction } from '../src/levels/session/level-06/progress';
 import { levelSixPage, readNotices } from '../src/levels/session/level-06/page';
@@ -69,11 +70,25 @@ describe('跟着五轮走', () => {
     // 评测结果最优先。
     const report = (status: 'passed' | 'not_passed') => ({ status }) as SubmissionReport; expect(reaction(at(5, { report: report('passed') }))).toBe('level-06/passed'); expect(reaction(at(5, { report: report('not_passed') }))).toBe('level-06/rejected');
   }, 120_000);
+  it('选了甲以后资料都丢了，模型想一次重读三份：说清原因，建议换一份；换成乙以后接得上', async () => {
+    const { page, at, run, compact } = await open([read([log.url], 440), say('日志整理', 3040), say('提纲', 3480), read([letters.url, lines.url], 3920), say('会被丢掉', 15_540), { text: '一句话', usage: { input: 15_600 } }, { text: '稳的摘要', usage: { input: 15_600 } }, read([log.url, letters.url, lines.url], 548), say('接上了', 1500)]);
+    await run(1); await run(1); await run(2); for (const { options } of COMPACTION_TRIALS) await compact('tryCompaction', withCompactionOptions(solution(2), options));
+    const [short, steady] = page.control.contextStatus(solution(5))!.trials; await page.control.chooseCompaction(short!.compactionId); await run(5);
+    const failed = page.archive().reports.at(-1)!; expect(failed.status).toBe('failed'); expect(runFailure(failed.diagnostics)).toMatchObject({ code: 'TOOL_BATCH_LIMIT', reason: expect.stringContaining('每次回复最多用 2 个') }); expect(nextStep(at(5))).toContain('换一份留得多的');
+    await page.control.chooseCompaction(steady!.compactionId); expect(page.control.contextStatus(solution(5))!.compaction).toMatchObject({ summary: '稳的摘要' });
+    await run(5); expect(page.run()!.status).toBe('completed'); expect(nextStep(at(5))).toContain('一个字都不改');
+  }, 60_000);
   it('摘要没写成：说清原因，上下文没有变', async () => {
     const { page, at, run, compact } = await open([read([log.url], 440), say('日志整理', 3040), { text: '写到一半', finishReason: 'length' }]);
     await run(1); const before = page.control.contextStatus(solution(2))!.messages; await compact('compact', solution(2));
     expect(reaction(at(2))).toBe('level-06/compact-failed'); expect(panel(page, 2).text()).toContain('没写完。上下文没有变，可以再试一次'); expect(page.control.contextStatus(solution(2))!.messages).toEqual(before);
   }, 60_000);
+});
+it('运行失败的原因都是中文；模型服务自己的说明照用，不认识的不把英文给学习者看', () => {
+  const item = (code: string, message: string) => ({ code, message, source: 'limit' as const, severity: 'error' as const, path: [], retryable: false });
+  expect(runFailure([item('CONTEXT_WINDOW_EXCEEDED', '这次发给模型 15614 token，超过了教学窗口 14000 token。')])).toMatchObject({ reason: expect.stringContaining('15614'), next: '' });
+  expect(runFailure([item('CREDENTIAL_INVALID', '服务拒绝了密钥，请检查 API key。')]).reason).toBe('服务拒绝了密钥，请检查 API key。');
+  for (const value of [runFailure([item('STEP_LIMIT', 'The run exhausted its node activation budget.')]), runFailure([])]) expect(value.reason + value.next).not.toMatch(/[A-Za-z]{3}/);
 });
 it('“接线”里的压缩设置：改完点保存才写进方案', () => {
   const save = vi.fn(), options = compactionOptions(solution(4))!; render(<CompactionSettingsForm options={options} threshold={80} disabled={false} onSave={save} />);

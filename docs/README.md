@@ -13,7 +13,7 @@
 | [可行性调研](plans/browser-only/feasibility.md) | 为什么可行；模型服务商的 CORS 实测；风险与对策 |
 | [主线设定：AI 驿站](plans/browser-only/storyline.md) | 十一关的剧情、员工、台词规矩、形象素材要求 |
 | [第六关细案](plans/browser-only/level-06-spec.md) | 已实现：为什么这样设计、三份资料、台词、用量推算。现在的行为看 `levels/06` |
-| [第六关检查清单](plans/browser-only/phase7-checklist.md) | 用真实 key 校准用量，等项目负责人做 |
+| [第六关校准记录](plans/browser-only/phase7-checklist.md) | 用真实模型量到的用量，和据此改了什么 |
 | [后续关卡重新设计](plans/browser-only/later-levels.md) | 第 6–11 关相对旧设计改了什么、为什么 |
 
 ## 代码怎么组织

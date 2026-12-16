@@ -23,6 +23,9 @@ export function nextStep(progress: SessionProgress): string | null {
     if (restRead < 2) return '到“会话”，用示例文字让它重读两份资料，核对原文。';
     return status?.willCompact ? '快满了，下次运行会先自动压缩。用新的示例文字接着干。' : '还没到阈值。接着干活，或者到“接线”把“自动压缩阈值”调低一些。';
   }
+  // 资料和要求都丢了的时候，模型会想把三份资料一起重读，超过每次两份的上限。
+  const { run } = progress.state, last = run?.status === 'failed' ? archive.reports.find(item => item.runId === run.connection.runId) : undefined;
+  if (last?.diagnostics.some(item => item.code === 'TOOL_BATCH_LIMIT')) return '它想把三份资料一起重读，说明要紧的都丢了。在“试两种设置”里换一份留得多的，再运行一次。';
   return '到“会话”点“使用示例文字”，一个字都不改，点“开始运行”。';
 }
 
