@@ -22,6 +22,7 @@
 - 第五关作品：`SessionArtifactSchema`、`parseSessionArtifact(output, expected?)`、`compareSessionArtifacts(exercise, final)`、`sessionArtifactView`、`SESSION_PUBLIC_QUESTIONS`、`SESSION_ARTIFACT_LIMITS`。
 - 会话关卡框架：`defineSessionLevel(definition)`、`SESSION_LEVELS`、`getSessionLevel(levelId)`、`roundOfSolution(definition, solution)`（方案做到第几轮）、`roundPractised(definition, round, archive)`（这一轮算不算做过）、`completedRuns(archive)`（正常跑完的运行和它用的方案，给关卡自己判断用）。第五、六关的定义是 `sessionControlDefinition`、`contextManagementDefinition`。
 - 第六关：`RAIN_NIGHT_INPUTS`（七条示例文字）、`nextRainInput(round, archive)`（这一步用哪条）、`materialReads(archive)`（读过哪些资料）、`COMPACTION_TRIALS`、`keptRequirements(messages)`（要求清单）、`parseRainNotice(output)`、`checkRainNotice(notice, output)`。
+- 示例 Skill（第七关用，关卡还没做）：`EXAMPLE_SKILLS`、`getExampleSkill(name)`。
 - 第 1–4 关 v1 清单配套的函数（输入构造与校验、骨架、结果解析）：`connectModelInput`、`composeMessagesInput`、`parseLearningPlan`、`callToolsInput`、`normalizeTaskUrl`、`buildLoopSkeleton`、`buildLoopRules`、`parseKnowledgeCards`、`importCallToolsToBuildLoop` 等。
 
 ### `server/index.ts`：只在后端用，浏览器代码不要导入
@@ -50,6 +51,7 @@
 | `src/rain-notice.ts` | 第六关的公告：交付用的任务原文、格式、逐条判定 |
 | `src/rain-night.ts` | 第六关的判分数据：三份资料的名字和网址、13 个标准时间、两个标准答案 |
 | `src/station-cabinet.ts` | 驿站资料柜的判分数据：五份资料的名字、主题和网址，10 条有标准答案的事实，4 道固定题。第 3–5 关的题面、判分和第五关的固定题都从这里取 |
+| `src/example-skills.ts` | 第七关的两份示例 Skill：`notice-card` 写告示、`faq-card` 出问答。`EXAMPLE_SKILLS` 里每份带着 `SKILL.md` 原文和读出来的名称、用途、正文。现在还没有关卡用它 |
 | `materials/` | 虚构资料的原文。怎么写、改之前要看什么，见 [materials/README.md](materials/README.md) |
 | `server/index.ts` | 关卡包类型、第一关关卡包、课程注册、依赖摘要 |
 | `server/compose-messages.ts`、`call-tools.ts`、`build-loop.ts` | 第 2–4 关的 v1 Judge 和关卡包 |

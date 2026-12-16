@@ -81,7 +81,15 @@
 - `state.run.purpose`：`'compaction'` 或 `'trial'`。普通运行没有这一项。
 - `archive.context`：全部压缩记录（撤销了的也在）、生效的顺序、上一次的用量。压缩运行自己的报告在 `archive.context.runs`，**不在** `archive.reports` 里，所以认作品、算进度时不会把摘要当成回答。
 
-### 规则
+### Skill 的可用列表（第七关起用，还没有关卡接上）
+
+- `sessions.open({ ..., skills })`：`skills` 是一个读现在的可用列表的函数。用 Skill 的关卡才给；不给的关卡什么都不多存。
+- 启动和压缩时，`SessionControl` 先读一次列表，放进这次运行的 `StartConfiguration.skills`，跟着运行记录（`sessionRuns` 里的 `request`）一起存。页面自己传来的 `skills` 会被丢掉。
+- 这次运行里，“Skill 清单”组件和 `read_skill` 用的都是这一份。自动接着做的任务沿用同一份。运行中途改 Skill，要到下一次自己点开始才生效。
+- 列表超过 4 份时不启动。
+- 这一份不算进配置指纹，预检也不带它。
+
+## 规则
 
 - **压缩是单独一次运行**：不读输入，最多调用一次模型，不能用工具，不进对话。整次运行正常结束，压缩和运行记录才一起存下并生效。出错、停止、刷新都什么都不改，也不自动重试。
 - **会话原文一条不删。** 压缩只多存一份记录；现在的上下文每次由原文和记录拼出来（contracts 的 `sessionContextView`）。
@@ -133,6 +141,7 @@
 - `local-backend-canvas-{runs,attempts,last-passed,durability}.test.ts`：画布服务的规则：每道题的通过和不通过、练习门槛、换方案重新计数、恢复上次通过的方案、重开以后记录还能用。
 - `connection-selections.test.ts`：每个组件各连各的、换关时沿用连接。`credential-vault.test.ts`：凭据保管。`endpoint-policy.test.tsx`：允许连哪些地址。
 - `local-backend-fixture.ts`：上面几个文件共用的夹具。
+- `session-skills.test.ts`：用 Skill 的关卡在运行开始时存一份可用列表：存的是启动那一刻的；中途改了不影响这次运行和自动接着做的任务；页面传来的不算数；不用 Skill 的关卡不存。
 - `session-control.test.ts`：会话控制的规则：启动、停止、补充、排队续跑和上限、存盘失败和重试、两个标签页、旧存档。
 - `local-backend-session.test.ts`：第五关从页面到运行：五轮练习的参考方案、一次完整运行、运行详情接口、运行期间锁定、A/B 交付通过和不通过、来源要求。
 - `local-backend-compaction.test.ts`：上下文压缩从头到尾，用一个五轮的测试关卡：手动压缩、撤销、试压缩、选定、自动压缩、超出窗口、每种失败、刷新、两个标签页、五轮走完并交付。

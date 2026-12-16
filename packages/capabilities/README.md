@@ -20,13 +20,14 @@
 
 别的包还直接导入 `src/schema`（`stableJson`、`javascriptLiteral`、`parseArguments`、配置校验器）和 `src/teaching`。其中 `javascriptLiteral`、`parseArguments` 没有从 `src/index.ts` 导出。
 
-## 已注册的组件（共 32 项）
+## 已注册的组件（共 34 项）
 
 | 版本 | 基础组件 | 复合组件 |
 | --- | --- | --- |
 | 1.0.0 | `messages.build`、`llm.call`、`tools.requests`、`tools.execute`、`messages.appendToolResults`、`state.write`、`branch`、`finish` | `conversation.call` |
 | 1.0.0（会话） | `session.load`、`session.save`、`session.takeSupplements`、`session.nextTask` | `session.control` |
-| 1.0.0（上下文） | `context.read`、`context.split`、`context.update`、`context.check` | — |
+| 1.0.0（上下文） | `context.read`、`context.split`、`context.update`、`context.check` | `context.management` |
+| 1.0.0（Skill） | `skills.list` | — |
 | 1.1.0（工具循环） | `tools.requests`、`tools.execute`、`messages.appendToolResults` | `tool.loop` |
 | 2.0.0（画布） | `input.current`、`input.history`、`system.prompt`、`messages.build`、`tools.define`、`llm.call`、`tools.execute`、`messages.appendToolResults`、`history.read`、`branch.tools` | — |
 
@@ -42,7 +43,8 @@
 | `src/schema.ts` | 配置校验器、`matchesSchema`、`stableJson`、`javascriptLiteral`、`parseArguments` |
 | `src/metadata.ts` | 把 Zod 校验器转成公开的 JSON Schema 子集；配置字段的中文标签和说明 |
 | `src/session.ts` | 四个 `session.*` 组件和 `session.control` |
-| `src/context.ts` | 四个 `context.*` 组件 |
+| `src/context.ts` | 四个 `context.*` 组件和 `context.management` |
+| `src/skills.ts` | `skills.list`（Skill 清单） |
 | `src/teaching.ts` | 教学组件清单和端口、连线检查、2.0.0 组件的注册 |
 | `src/teaching-quantity.ts` | "每张画布只能有一个"的组件清单和诊断 |
 
@@ -68,6 +70,7 @@
 - **`tool.loop`**（`schema.ts:15`）：内部节点的种类只能是 1.0.0 那 8 种基础组件，并且必须含 1.1.0 的 `tools.requests`、`tools.execute`、`messages.appendToolResults`。
 - **`session.control`**（`session.ts:8`）：内部必须含全部四个 `session.*` 组件；另外允许 6 种 2.0.0 画布组件。`session.*` 组件执行时没有 `context.session` 就报 `SESSION_PORT_REQUIRED`。
 - **上下文组件**（`context.ts`）：都通过 `context.session.context` 做事，关卡没开教学窗口时报 `CONTEXT_UNAVAILABLE`。
+- **Skill 清单**（`skills.ts`）：把这次运行的可用列表里每份 Skill 的名称和用途接在系统提示后面，正文不在里面。可用列表通过 `context.session.skills` 拿，一次运行只问一次；关卡没给可用列表时报 `SKILLS_UNAVAILABLE`。清单的写法在 contracts 的 `skill.ts`（`skillListText`）。没有设置。
 
   | 组件 | 输入 | 输出 | 出口 | 设置 |
   | --- | --- | --- | --- | --- |

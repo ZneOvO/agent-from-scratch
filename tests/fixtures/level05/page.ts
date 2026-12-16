@@ -2,7 +2,7 @@
 // 模型和网页由下面的假线路回答，不出网。
 import 'fake-indexeddb/auto';
 import { VERSIONS } from '@agent-learning/contracts';
-import type { CredentialBindingStatus, Message, SessionArchive, SessionCompilationRequest, SessionDeliverySelection, SessionInput, SessionRunState, SessionSubmissionService, SolutionSpec } from '@agent-learning/contracts';
+import type { CredentialBindingStatus, Message, SessionArchive, SessionCompilationRequest, SessionDeliverySelection, SessionInput, SessionRunState, SessionSubmissionService, SkillSnapshot, SolutionSpec } from '@agent-learning/contracts';
 import { DELIVERY_RULES, createSessionDeliveryService } from '../../../packages/evaluation/src/session-delivery';
 import type { DeliveryRule } from '../../../packages/evaluation/src/delivery-check';
 import type { BackendLevelPackage } from '../../../packages/levels/server';
@@ -75,6 +75,8 @@ export interface SessionPageOptions {
   /** 打开哪一关，默认第五关。extraLevel 是测试自己的会话关卡。 */
   levelId?: string;
   extraLevel?: { definition: SessionLevelDefinition; package: BackendLevelPackage; rule: DeliveryRule };
+  /** 用 Skill 的关卡才给：读现在的可用列表。 */
+  skills?: () => Promise<SkillSnapshot>;
 }
 /** 一个"页面"：一份本地后端加第五关的会话控制。再调用一次、传同一个 browser，就是刷新后的新页面。 */
 export async function sessionPage(options: SessionPageOptions) {
@@ -111,7 +113,7 @@ export async function sessionPage(options: SessionPageOptions) {
   const workspace = new IndexedWorkspace(browser.workspaceDatabase);
   await (await workspace.db).put('workspaceIdentity', { key: 'primary', workspaceId });
   const store = new IndexedSessionStore(workspace);
-  const control = await backend.sessions.open({ store, levelId, presence: browser.tabs.presence, ...(options.ownerId ? { ownerId: options.ownerId } : {}) });
+  const control = await backend.sessions.open({ store, levelId, presence: browser.tabs.presence, ...(options.ownerId ? { ownerId: options.ownerId } : {}), ...(options.skills ? { skills: options.skills } : {}) });
   await control.recover().catch(() => undefined);
   const request = (value = solution, patch: Partial<SessionCompilationRequest> = {}) => ({ levelVersion: '1.0.0', solution: value, bindingRefs, maxModelCalls: 6, currentInput: '预检用的文字', ...patch });
   /** 走一遍预检，拿到启动要用的配置。 */

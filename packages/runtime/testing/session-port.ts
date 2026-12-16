@@ -1,5 +1,5 @@
 import { InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, sessionContextView, SessionHistorySchema, SessionInputSchema } from '@agent-learning/contracts';
-import type { CallRecord, CompactionDraft, ContextUsage, InputConsumption, ModelRequest, NextTaskIntent, SaveAcknowledgement, SaveCheckpoint, SessionContextArchive, SessionContextPort, SessionExecutionIdentity, SessionHistory, SessionInput, SessionPort } from '@agent-learning/contracts';
+import type { CallRecord, CompactionDraft, ContextUsage, InputConsumption, ModelRequest, NextTaskIntent, SaveAcknowledgement, SaveCheckpoint, SessionContextArchive, SessionContextPort, SessionExecutionIdentity, SessionHistory, SessionInput, SessionPort, SessionSkillsPort, SkillSnapshot } from '@agent-learning/contracts';
 import { abortable, fault } from '../src/fault';
 import { sessionDigest } from '../src/session';
 
@@ -10,6 +10,8 @@ export interface MemorySessionPortOptions {
   /** 写了才有上下文管理。 */
   context?: SessionContextArchive;
   history?: SessionHistory;
+  /** 写了才有 Skill 可用列表。每次 list 都照现在的内容返回，测试可以中途改它。 */
+  skills?: SkillSnapshot;
   automaticTasksStarted?: number;
   autoAcknowledge?: boolean;
   autoConfirmConsumption?: boolean;
@@ -39,6 +41,9 @@ export class MemorySessionPort implements SessionPort {
   readonly usages: Pick<ContextUsage, 'callId' | 'inputTokens' | 'outputTokens' | 'estimatedInputTokens'>[] = [];
   readonly compactions: CompactionDraft[] = [];
   readonly context?: SessionContextPort;
+  readonly skills?: SessionSkillsPort;
+  /** 运行问了几次可用列表。 */
+  skillReads = 0;
   constructor(private readonly options: MemorySessionPortOptions) {
     this.identity = structuredClone(options.identity);
     if (options.initial) {
@@ -46,6 +51,7 @@ export class MemorySessionPort implements SessionPort {
       this.inputs.set(initial.inputId, initial);
       this.sequence = initial.sequence;
     }
+    if (options.skills) this.skills = { list: async identity => { this.assert(identity); this.skillReads++; return structuredClone(options.skills!); } };
     let context = options.context;
     if (context) this.context = {
       read: async identity => { this.assert(identity); return structuredClone(sessionContextView({ session: this.identity, history: this.history, context })); },

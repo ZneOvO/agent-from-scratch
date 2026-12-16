@@ -5,7 +5,7 @@
 ## 它做什么
 
 - 把一次模型调用变成一条 Chat Completions 流式请求，把返回的流拼成完整的 `ModelResponse`。
-- 提供唯一的工具 `read_webpage`：给出网页的标题和正文，内容来自课程网页库的快照。
+- 提供两个工具。`read_webpage`：给出网页的标题和正文，内容来自课程网页库的快照。`read_skill`（第七关起用）：按名称读一份 Skill 的正文，读的是这次运行开始时存下的可用列表，不上网。
 - 管住出站请求：只允许公网 https 地址，限制跳转、体积和等待时间；页面不允许连的地址不发。
 - 给每次调用留下调用记录和内容摘要，供判分读取。
 - 在内容进入记录、事件和报错之前，把密钥抹掉。
@@ -16,7 +16,7 @@
 ### `src/index.ts`
 
 - `createRealIntegrations(credentials, { webpageLibraryUrl?, endpointAllowed? })`：正式工厂，返回 `IntegrationHost`。模型请求走 fetch，`read_webpage` 读 `webpageLibraryUrl` 这个目录下的快照；不填时网页库是空的。`endpointAllowed` 说明页面现在能不能连某个地址，不能连的在发出之前就报 `ENDPOINT_NOT_ALLOWED`。不能注入网络、来源或模型替身。
-- `IntegrationHost`：`forRun(sessionId, authorizations)` 返回这次运行用的 `{ model, tools, authorize }`；`evidence` 提供 `forSession`、`getContent`、`disposeSession`。
+- `IntegrationHost`：`forRun(sessionId, authorizations, resources?)` 返回这次运行用的 `{ model, tools, authorize }`。`resources.skills` 是这次运行的可用列表，用 Skill 的关卡才给；不给的时候 `read_skill` 报 `SKILLS_UNAVAILABLE`。`evidence` 提供 `forSession`、`getContent`、`disposeSession`。
 - `verifyRealSessionSources({ sessionId, model, tools, evidenceSource })`：核对这几个对象确实出自同一个正式工厂、同一个会话。只比对象身份，不发请求。
 - `trackIntegrationSessionSources(input, begin, end)`：给适配器包一层"调用开始 / 结束"的回调，不改变调用结果。
 - `describeChatBinding(binding)`：纯检查，说明这个连接已知支持哪些能力，不调用模型。
@@ -42,6 +42,7 @@
 | `src/transport.ts` | 传输层的公共部分：`PublicRequest`、`PublicResponse`、`PublicTransport`、地址检查 `normalizePublicUrl`、`header`、`readBytes`、`decodeUtf8` |
 | `src/fetch-transport.ts` | `createFetchTransport(fetchImpl?, allowed?)`：用 fetch 发请求的传输层 |
 | `src/webpage.ts` | `read_webpage` 适配器：检查参数、记录证据、脱敏、算内容摘要。正文来自注入的 `WebpageSource` |
+| `src/skill.ts` | `read_skill` 适配器：`READ_SKILL_DECLARATION`、`READ_SKILL_VERSION`、`skillDigest`。检查参数、记录证据、脱敏、算内容摘要，和网页适配器一样。正文来自 `forRun` 给的可用列表 |
 | `src/webpage-library.ts` | 课程网页库：快照和索引的结构、`createSnapshotWebpageSource`（读快照）、`createHttpWebpageLibrary`（从一个目录取快照文件） |
 | `src/blocks.ts` | 把提取出的正文转成标题、段落、代码、列表四种文字块，以及由文字块得到正文。只用 DOM 接口 |
 | `src/network-address.ts` | 公网地址判定（`ipaddr.js`，纯 JS） |
@@ -118,6 +119,15 @@
 | 智谱（含国际版 Z.ai）、腾讯混元、Anthropic、NVIDIA | 跨域预检不通过，网页调用不了 |
 | 火山方舟、Cerebras | 预检通过，但 key 无效时的回复不带跨域头，网页读不到。真实 key 的回复没有试过 |
 | Mistral | 接口定义里没有 `stream_options`，也不收多余的参数，我们的请求会被拒绝 |
+
+### 读 Skill（`src/skill.ts`）
+
+- 工具名 `read_skill`，版本 `1.0.0`，参数只有 `{ name }`。先按学习者写的工具声明检查参数，再按固定参数检查。名称两头的空白不算。
+- 读的是 `forRun` 时拿到的可用列表，拿到就复制一份。之后列表怎么改，这次运行读到的都是原来的。
+- 名称不在列表里：`SKILL_NOT_FOUND`，回话里列出可用的名称。存着的正文是空的或超过 3 000 字：`SKILL_UNREADABLE`。这两种是能改的错误，回传给模型，运行继续。
+- 重复读同一份，每次都返回正文，每次各有一条调用记录，都算一次工具调用。
+- 结果里有名称、用途、正文、内容摘要（名称、用途、正文一起算）和调用编号。回传给模型的只有名称和正文。
+- `host.ts` 按绑定里的工具名分路：`read_skill` 走这里，其余走网页适配器。
 
 ### 网页读取：两种来源共用的规则（`src/webpage.ts`）
 

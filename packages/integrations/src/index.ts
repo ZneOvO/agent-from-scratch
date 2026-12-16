@@ -15,8 +15,9 @@ export { trackIntegrationSessionSources, verifyRealSessionSources } from './real
 export type { RealSessionSources } from './real-host';
 export { describeChatBinding, DEEPSEEK_SAMPLE, serializeChatRequestBody } from './model';
 export { READ_WEBPAGE_DECLARATION, READ_WEBPAGE_VERSION } from './webpage';
+export { READ_SKILL_DECLARATION, READ_SKILL_VERSION, skillDigest } from './skill';
 export { IntegrationFault } from './errors';
-export type { IntegrationHost } from './host';
+export type { IntegrationHost, RunResources } from './host';
 export type { TransportCredentials } from './credential-access';
 export type { EvidenceReader } from './evidence';
 export type { PublicRequest, PublicResponse, PublicTransport } from './transport';
