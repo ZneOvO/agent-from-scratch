@@ -1,21 +1,21 @@
 {
   "schemaVersion": "2.0.0",
-  "contentVersion": "2.2.0",
+  "contentVersion": "2.2.0 / 1.0.0",
   "uiSourceCommit": "3e71367ce0911076311dc99d394726771b9f8189",
-  "catalogSha256": "1d458067c0d55714dd489b6ddf200498ceae4ba2308cf3b495ca838770adde6c",
+  "catalogSha256": "cedb57ce483be0f7c6164a7889714a6d01168ffe3edbe38ed4a6a6487ff3a156",
   "counts": {
-    "levels": 5,
-    "introPages": 28,
-    "topics": 27,
-    "detailPages": 64,
-    "totalPages": 92,
-    "motionPages": 38,
-    "illustrationPages": 46,
+    "levels": 6,
+    "introPages": 36,
+    "topics": 32,
+    "detailPages": 77,
+    "totalPages": 113,
+    "motionPages": 57,
+    "illustrationPages": 48,
     "videoPlacements": 8,
     "distinctVideos": 8,
-    "assets": 223
+    "assets": 302
   },
-  "totalMediaBytes": 9977704,
+  "totalMediaBytes": 10382719,
   "status": "media-ready",
   "pendingRecordings": [],
   "productionNotes": [
@@ -4511,8 +4511,1588 @@
           "mediaKind": "illustration"
         }
       ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-idea-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 2207,
+      "sha256": "2302cbc539c934bf8747715b1aa22e8b932f31d8714a20a690ac60fe8ffc7d35",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-idea",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-idea-0.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 2207,
+      "sha256": "a66985575a21e436e7e51b462a50ff11e26afa2edc78fa12f799701a7aa7e29f",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-idea",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-idea-1.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 2207,
+      "sha256": "edca6e517e200a43be9166138158a813b7881221f82c91da9428364d22f32728",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-idea",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-idea-2.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 2207,
+      "sha256": "56124a9a6152d592d8a025587ceef4c1121f703e13a320d5518638bd10758973",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-idea",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-parts-poster.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 5123,
+      "sha256": "11c8a0db1dd4179802974418b33ca9039e90f33cfd87a13bd70ee54b1737d73f",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-parts",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-parts-0.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4330,
+      "sha256": "add4608eb14228991d01bb45a9da518fcc9e975a614bf12d96fc36ed0d16bb45",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-parts",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-parts-1.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 5179,
+      "sha256": "a5f9fa6c5da0a6c6d0169b920634b650b8e22eb4f7698a9a8e93fc49fba6bd23",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-parts",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-parts-2.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 5151,
+      "sha256": "e93e04af924eab0c5355e9511634c646a3d9d3dda776720db1d06e1ab774aca7",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-parts",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-resend-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4279,
+      "sha256": "f03b943624bd83cc158ac16d35ce32a449051b046022e08866a3eae42c809c2b",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-resend",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-resend-0.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4348,
+      "sha256": "9b4221119ba206cc2aa8e641f2f1226bfca52f3e0f798bf55febdcc25fdd2b8b",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-resend",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-resend-1.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4349,
+      "sha256": "cb3375e1459d4fb3b9a297e10a013830a745027fc165b1321bb9a8d6af0328ab",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-resend",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-resend-2.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4349,
+      "sha256": "e1427979c5d6464a5545dfe9d87fba0a38a62c83b53a952addd2045219c062ae",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-resend",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-window-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4514,
+      "sha256": "cb8c70df0fbc51e3474ed6c94d850f4636f628c7291635024b8874ec30aae86d",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-window",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-window-0.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4583,
+      "sha256": "5897e2bfaaea4ac2f8e2f71349b2d10a7aa3741f0a5721533c0f94ec333937e7",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-window",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-window-1.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4584,
+      "sha256": "fe3fbb2f602b72c0905eb5a4bef469c871bfe371268c0543725044abb54d5970",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-window",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-window-2.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4583,
+      "sha256": "5897e2bfaaea4ac2f8e2f71349b2d10a7aa3741f0a5721533c0f94ec333937e7",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-window",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-summary-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4635,
+      "sha256": "349ea9e85074fc0614b016382b54137c24180ec651a93ab7194029f1a682aa61",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-summary",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-summary-0.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4635,
+      "sha256": "4af030b2b17ce966cbed4c307d2a401a54ab814e7e50e631b103b27aa7bda117",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-summary",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-summary-1.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4635,
+      "sha256": "d2b7e525e8c7d4aa0b31fcf0a98aaf56a4b75f7cac2ebb8176f8b3ce1167ae10",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-summary",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-summary-2.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4635,
+      "sha256": "a65aaac1a2a3f7893c9127d399e5124bf2e8e7bd8ed13eb89e9961880a5145b3",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-summary",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-tradeoff-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1800,
+      "sha256": "c3b7c1cac494ccac3a0c077c2843eff0ae7a815c69486792abf65ab580c56bdc",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-tradeoff",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-tradeoff-0.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1800,
+      "sha256": "37c7c50e8b0b60f98c1f5c811d9e0a4b92c468e44cdca2637c8315536a510b31",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-tradeoff",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-tradeoff-1.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1800,
+      "sha256": "043ff6dda4c5efb9e28cd87c976732ffb10fbdc8d3aaa060c60172b3b4d4afc9",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-tradeoff",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-tradeoff-2.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1800,
+      "sha256": "7e8c90dbd0ad5f15d4ac2c879fad53566049730ff6a4740cd69536d07ab63846",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-tradeoff",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-products-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 2604,
+      "sha256": "3f0e739254795f2b4948e554efddc256f4f7b96b1142ca085bf8cb6bb1257b4c",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-products",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-products-0.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 2648,
+      "sha256": "c888fb2451181bcf023aacf0166738ea92a3d2c646753823e8b854d48adef234",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-products",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-products-1.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 2649,
+      "sha256": "ce5890f1c1ad74b464c368d0e1a33a141496a0192ed06527222d228fe088bd46",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-products",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-products-2.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 2649,
+      "sha256": "10ceb0204ea5ef40b5d8d28f5d31d6623cc1606f96cc92f51495608f579dda88",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-products",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-task-poster.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1752,
+      "sha256": "dbd9b1133cfef2ee77ac95f6a186cea74295595fbae639bfb3ab439b94ef1cbe",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-task",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-task-0.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1752,
+      "sha256": "bc824725ad0a9fc16b395f8806f3b4f46f69cf2bf1c8bf94dc2ac4b8463aa87d",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-task",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-task-1.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1752,
+      "sha256": "652c804fd343c1ea75c2261b56bd565e04cabdfe1ac0ad0ae6f028120c5cfd42",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-task",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-intro-task-2.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1752,
+      "sha256": "e50a652c8e4f06430502546e7d6524e3538cd52118212883f4b162d3df645492",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-intro-task",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-parts-panel-poster.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 7281,
+      "sha256": "9233cad43ec8065fb3872ce21255022e19ecce243f61176d9bb1fb5787fb1974",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-parts-panel",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-parts-panel-0.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 7383,
+      "sha256": "b981ead689f2c675cde31f1b6ef77cb3faba9f1daf359be0bfd2404877211f09",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-parts-panel",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-parts-panel-1.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 7325,
+      "sha256": "6fd908f1499721ac144dc018a61e12f1c291929b94a0757bb8ee9749792eebd6",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-parts-panel",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-parts-panel-2.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 7281,
+      "sha256": "0ebccaba79f5c9296f4a785b37ddb7fd1da37a0cb55b41c03ae69b8583712bef",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-parts-panel",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-parts-log-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4467,
+      "sha256": "d1c5fa3e92fce158ecb7b2833b622901706f4d9e5801b8b643a8be5db42c9ca2",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-parts-log",
+          "mediaKind": "illustration"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-compact-full-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 5383,
+      "sha256": "eb6a64e270c6dd93d704f92880cbe6d3de60453a194b86e157c1d8799e249a94",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-compact-full",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-compact-full-0.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 5452,
+      "sha256": "f322ae4b8a474390bf174134f74104dd7485d5bfd18c5abc85462c4af23e49c6",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-compact-full",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-compact-full-1.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 5453,
+      "sha256": "bed6736aac0dea22b7facfaa283314a5fa62169595ef409a5063cbdd0cdd5bff",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-compact-full",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-compact-full-2.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 5453,
+      "sha256": "e55a1f7932e2c3178424de38bee6cb0547b2ba0d2a5fee78119ed257200480cc",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-compact-full",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-compact-group-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 14728,
+      "sha256": "d146f6b908725459e753ecd9d305458d55b8313439d1386a5476cb08130760f0",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-compact-group",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-compact-group-0.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 14784,
+      "sha256": "d1dbd03fb2726cfeb0602f1571fe095461884b1da1d4220e63e1eebbc443559e",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-compact-group",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-compact-group-1.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 14784,
+      "sha256": "48f5cf81794cbb7287cac130e5a82525da4cb1252ad3115cda2c05d6ba750e0f",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-compact-group",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-compact-group-2.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 14784,
+      "sha256": "09eeea02b162e7021f851440e7f751c4d9809c94741cf32d38478762a1854c2f",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-compact-group",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-compact-button-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 8235,
+      "sha256": "78714942750c8a56f0f1a043575561e2c6de35ba682bb194cd595291ae04c901",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-compact-button",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-compact-button-0.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 8249,
+      "sha256": "bd31e85d936879ab261a86043261e03a3524589e1cd4c621ca7db9dd2ce18ef6",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-compact-button",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-compact-button-1.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 8249,
+      "sha256": "1520e1013cc1ef5e6d71cc31a676bc5b4b0d979850869e3c66f1b6ce61b470c7",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-compact-button",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-compact-button-2.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 8249,
+      "sha256": "389ad42e6ee53f7bc0692e5a9cc4114720496c1294636b52b90f77b0aabd4880",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-compact-button",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-tradeoff-undo-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 3465,
+      "sha256": "c72983ee48bc430c11ae37453988631a048613b61e8d0c0ba4b8ef5a9ba7de84",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-tradeoff-undo",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-tradeoff-undo-0.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 3465,
+      "sha256": "fd8fb15e0b1d81caa1196266475bcac8c5c811a91d0366a053f4646b388c9892",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-tradeoff-undo",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-tradeoff-undo-1.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 3465,
+      "sha256": "a421008efadc0ef2fa50e52ba6c7fcbc3bf7be691a80f60c7790ffea19d963e1",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-tradeoff-undo",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-tradeoff-undo-2.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 3465,
+      "sha256": "6d6ad6e6929d1734c207be3bac89a7258beb079f53d952c0b133c87df953d8d9",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-tradeoff-undo",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-tradeoff-checklist-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 6061,
+      "sha256": "03c59e061ee7b5d22938dfe664c910c9f1f470068847ed7177ef5c4ac0f0a07e",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-tradeoff-checklist",
+          "mediaKind": "illustration"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-tradeoff-settings-poster.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4005,
+      "sha256": "bb1bdad2fddaaa6f0548788d0707fd77317ca98b7c0fd37dd490ff6ccb644a05",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-tradeoff-settings",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-tradeoff-settings-0.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4136,
+      "sha256": "cff5aa0ca03996b8db2b43ecbff73609e7dab868d79066661dacfe98ddd9b0e1",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-tradeoff-settings",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-tradeoff-settings-1.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4124,
+      "sha256": "2b6a9671caa7e2669ea1e98ff3c517d113da9759ced349f03b69358bb1af6cce",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-tradeoff-settings",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-tradeoff-settings-2.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 4137,
+      "sha256": "199b642af3ca56982cbd0ab567c3fc48455b529567ad83660e1c5224894e25cd",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-tradeoff-settings",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-auto-wires-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 11850,
+      "sha256": "2e8417459d3c188d8f1fa42930ca880b3414a0a4f662f6808a5375ee850dc601",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-auto-wires",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-auto-wires-0.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 11892,
+      "sha256": "c759062ee81d513b6f6b11b46db3659fcbf9ffe3aaa672b8ca4953a49410ae5c",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-auto-wires",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-auto-wires-1.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 11892,
+      "sha256": "44198ab8094f6c989e3fdcd43ec9cb608157af31e668c8673209a9330e0b50f7",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-auto-wires",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-auto-wires-2.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 11878,
+      "sha256": "acc4973f43eae67a8d2b39d0df6064b833898e53ecc4b73816a49895be2c0480",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-auto-wires",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-auto-threshold-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 5095,
+      "sha256": "0d2e2df51a5d64ca362b3e7d4a12f4c2a29e237acb361e1e68d86b4451ebe2b6",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-auto-threshold",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-auto-threshold-0.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 5164,
+      "sha256": "709647314c116cc01918731f8148593abe3377fb31fb2c8ea451ad80a248eb03",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-auto-threshold",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-auto-threshold-1.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 5165,
+      "sha256": "4cd6bd2b3303c7feddadd31bccc665d68b10d88a67931e118e7819124144d256",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-auto-threshold",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-auto-threshold-2.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 5165,
+      "sha256": "ef8165f87f8134ef427c6b3249f48c28b3ec825287fbffad7b80aaf5835dc5b2",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-auto-threshold",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-auto-reread-poster.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 7311,
+      "sha256": "ef7accffd4aa12b2b6b00e3418b9b4d16da52ab904c894ffb36185cf2b55c1db",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-auto-reread",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-auto-reread-0.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 7338,
+      "sha256": "99f254e91e60c3e90cba3a13890b74e8f63396de865eeac2966060a834c5a8a7",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-auto-reread",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-auto-reread-1.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 7763,
+      "sha256": "c44aa663d9cc06f387d6ef17d277c41b5b2ad5357cff8a7bbcfa827f3bc21262",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-auto-reread",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-auto-reread-2.svg",
+      "width": 680,
+      "height": 520,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 7339,
+      "sha256": "39fae7517a2c4865763f1b491741d1ee7e67c163fc6e8ce6ce9a20223f9d2a14",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-auto-reread",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-notice-prompt-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1491,
+      "sha256": "78205e82d73707ee6abc9721ac8737b5b1d149f521fa4ea841fc80260ede1ab8",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-notice-prompt",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-notice-prompt-0.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1491,
+      "sha256": "c7299954ac53f607f008219e7debb93308364a79761cff1bdcdfd8f20f1045d6",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-notice-prompt",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-notice-prompt-1.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1491,
+      "sha256": "eca682b87c009354b082e50baec4c34ee4d3764ac468bf9066db399a32f5c9bc",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-notice-prompt",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-notice-prompt-2.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1491,
+      "sha256": "948be5dfcb36740e536504b8b022bd8a11aef2a496fce207da3c51c2c992bde7",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-notice-prompt",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-notice-check-poster.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1935,
+      "sha256": "d174bdc8455383aaae53d2ffd21460cff22f3232e93c269d8e285858caf1b4ad",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-notice-check",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-notice-check-0.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 2005,
+      "sha256": "bcada5109cb84b6308ae65e06c06639c63bc342c9657c46bcd540ea4af298065",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-notice-check",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-notice-check-1.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1966,
+      "sha256": "f5f922ed73faaaf45901f42a101d085097530c54061a9fc1087eb08b23ad63ca",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-notice-check",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-notice-check-2.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1966,
+      "sha256": "704dbe108a401910fdb6c3a04975603c06d7f9871e47dd2ec2bb887947c86cdb",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-notice-check",
+          "mediaKind": "motion"
+        }
+      ]
+    },
+    {
+      "path": "/tutorials/diagrams/v4/l6-notice-check-3.svg",
+      "width": 960,
+      "height": 450,
+      "durationSeconds": 0,
+      "format": "image/svg+xml",
+      "bytes": 1966,
+      "sha256": "a058f6892f44958a9e82510cde3ca655a6c09d23a27ea6518a8e0394cf8057e3",
+      "uiSourceCommit": "31ff8051a0cc9a9945c607ecb4667b8b422599ef",
+      "hasAudio": false,
+      "source": "Original current geometry / course diagram; Session cards from frozen real renderer",
+      "license": "Original repository artwork / UI capture; repository rights apply.",
+      "pages": [
+        {
+          "levelId": "context-management",
+          "pageId": "l6-notice-check",
+          "mediaKind": "motion"
+        }
+      ]
     }
   ],
   "retainedHistoricalAssets": [],
-  "totalShippedMediaBytes": 9977704
+  "totalShippedMediaBytes": 10382719
 }
