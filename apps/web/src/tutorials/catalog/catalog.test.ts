@@ -16,16 +16,16 @@ const source = await import(pathToFileURL(resolve('scripts/tutorials/content-dat
 const sourceSlides = source.levels.flatMap(level => [...level.intro, ...level.topics.flatMap(topic => topic.slides)]);
 const map = { pages: sourceSlides.map(slide => ({ pageId: slide.id, component: slide.component ?? null, ports: slide.ports ?? [] })) };
 describe('current tutorial coverage and truthful local media', () => {
- it('provides 26 component/task/idea introductions and preserves all diagnostic topics', () => {
+ it('provides 28 component/task/idea introductions and preserves all diagnostic topics', () => {
   expect([...tutorialRegistry.keys()]).toEqual(['connect-model','compose-messages','call-tools','build-loop','session-control']);
-  expect(productionTutorials.map(t => t.intro.length)).toEqual([5,5,4,5,7]);
-  expect(productionTutorials.map(t => t.introRevision)).toEqual([2,2,2,2,2]);
+  expect(productionTutorials.map(t => t.intro.length)).toEqual([6,6,4,5,7]);
+  expect(productionTutorials.map(t => t.introRevision)).toEqual([3,3,2,2,2]);
   expect(productionTutorials.map(t => t.topics.map(x => x.id))).toEqual([
-   ['get-api-key','model-connection','canvas-connect','run-read-evaluate'],
-   ['roles-and-assembly','append-real-history','system-json','same-method-new-input'],
-   ['tool-description','tool-wiring','tool-results','tool-new-page'],
-   ['data-and-control','append-tool-messages','branch-and-memory','finish-and-stop','loop-two-three-pages'],
-   ['session-ab','session-save-load','session-supplements','session-next-task','session-stop-recover-deliver'],
+   ['get-api-key','model-connection','canvas-connect','run-read-evaluate','token-usage'],
+   ['roles-and-assembly','append-real-history','system-json','same-method-new-input','context-view'],
+   ['tool-description','tool-wiring','tool-results','tool-new-page','context-view'],
+   ['data-and-control','append-tool-messages','branch-and-memory','finish-and-stop','loop-two-three-pages','context-view'],
+   ['session-ab','session-save-load','session-supplements','session-next-task','session-stop-recover-deliver','context-view'],
   ]);
   const slides=productionTutorials.flatMap(t => [...t.intro,...t.topics.flatMap(topic => topic.slides)]);
   expect(new Set(slides.map(s => s.id)).size).toBe(slides.length);
