@@ -1,0 +1,59 @@
+// 全部公用台词的登记处。组件只认这里的键，不收文字：模型的回复没有办法从组件里说出来。
+import type { Employee, EmployeeState } from './employees';
+import { levelSixReactions, levelSixScenes } from './level-06';
+
+/** 干活时的反应：一句话，和说这句话时的样子。 */
+export interface Reaction { text: string; state: EmployeeState }
+interface Option { text: string; reply: string }
+export type Step =
+  | { kind: 'say'; text: string }
+  /** 站长回话。最多两个选项，只影响紧接着的那一句。 */
+  | { kind: 'choose'; options: readonly [Option] | readonly [Option, Option] }
+  | { kind: 'letter'; lines: readonly string[]; signature: string };
+/** 一段剧情。`done` 是最后一句的按钮文字。 */
+export interface Scene { title: string; done: string; steps: readonly Step[] }
+
+const REACTIONS = { ...levelSixReactions };
+const SCENES = { ...levelSixScenes };
+/** 自我介绍的内容跟着员工走，所以不在 SCENES 里。 */
+const INTRO = 'employee/intro';
+
+export type ReactionKey = keyof typeof REACTIONS;
+export type SceneKey = keyof typeof SCENES | typeof INTRO;
+export const REACTION_KEYS = Object.keys(REACTIONS) as ReactionKey[];
+export const SCENE_KEYS = [...Object.keys(SCENES), INTRO] as SceneKey[];
+
+/** 台词里的 `{员工}` 换成她的名字。汉字后面接英文名字时空一格，和界面其他地方一样。 */
+const named = (text: string, employee: Employee) => text.replaceAll('{员工}', (_, at: number) => (/\p{Script=Han}$/u.test(text.slice(0, at)) && /^[a-z\d]/i.test(employee.name) ? ' ' : '') + employee.name);
+
+/** 键不在登记处时返回 null，不把传进来的东西当台词念。 */
+export function reactionFor(key: ReactionKey, employee: Employee): Reaction | null {
+  if (!Object.hasOwn(REACTIONS, key)) return null;
+  return { ...REACTIONS[key], text: named(REACTIONS[key].text, employee) };
+}
+
+export function sceneFor(key: SceneKey, employee: Employee): Scene {
+  const scene: Scene = key === INTRO
+    ? { title: '认识一下{员工}', done: '开工', steps: employee.intro.map(text => ({ kind: 'say', text })) }
+    : SCENES[key];
+  const fill = (text: string) => named(text, employee);
+  return {
+    title: fill(scene.title), done: scene.done,
+    steps: scene.steps.map((step): Step => {
+      if (step.kind === 'say') return { ...step, text: fill(step.text) };
+      if (step.kind === 'letter') return { ...step, lines: step.lines.map(fill) };
+      const [first, second] = step.options, option = (item: Option) => ({ text: fill(item.text), reply: fill(item.reply) });
+      return { kind: 'choose', options: second ? [option(first), option(second)] : [option(first)] };
+    }),
+  };
+}
+
+/** 随机挑一句闲聊，不和上一句重样。没有闲聊时返回 null。 */
+export function chatFor(employee: Employee, previous: string | null, random: () => number = Math.random): string | null {
+  const all = employee.chats.map(text => named(text, employee)), fresh = all.filter(text => text !== previous);
+  const pool = fresh.length ? fresh : all;
+  return pool[Math.floor(random() * pool.length)] ?? null;
+}
+
+/** “看没看过”记在哪个名字下。自我介绍每位员工各记一次。 */
+export const seenName = (key: SceneKey, employee: Employee): string => key === INTRO ? `${key}:${employee.id ?? employee.name}` : key;

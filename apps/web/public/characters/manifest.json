@@ -1,0 +1,33 @@
+{
+  "about": "员工形象的素材清单。每张图一项：来源、原图、做过什么处理。处理只包括裁剪、去底、缩放和压缩，不改人物。",
+  "assets": [
+    {
+      "file": "deepseek/deepseek-idle-1.webp",
+      "employee": "deepseek",
+      "state": "idle",
+      "frame": 1,
+      "width": 560,
+      "height": 560,
+      "bytes": 58256,
+      "sha256": "14f214545c6749e4f72bd59d41df9157accd64030be5fad7cadb246930c525a4",
+      "source": "用户提供",
+      "receivedAt": "2026-12-15",
+      "original": "角色设定图，1280×960，白底，含正面、侧面、背面和细节",
+      "process": "只取左上角的正面全身；去掉白底和脚下的淡影；放大约 1%；放进 560×560 画布，脚底对齐"
+    },
+    {
+      "file": "gpt/gpt-idle-1.webp",
+      "employee": "gpt",
+      "state": "idle",
+      "frame": 1,
+      "width": 560,
+      "height": 560,
+      "bytes": 67858,
+      "sha256": "55e4b06501881635252bd199f317dc4a7e8b93830b205c6dad9881ca8848c7e3",
+      "source": "用户提供",
+      "receivedAt": "2026-12-15",
+      "original": "单人全身图，561×640，原本就是透明底",
+      "process": "缩小到约 84%；放进 560×560 画布，脚底对齐"
+    }
+  ]
+}
