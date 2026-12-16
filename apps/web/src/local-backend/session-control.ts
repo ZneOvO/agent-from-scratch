@@ -4,18 +4,22 @@
 // - 补充只在两次模型调用之间生效；补充和下一任务各有排队上限；自动接着做的次数有上限。
 // - 页面一关运行就结束。下次打开时把那次运行记成"中断"，排队的输入暂停，不重发。
 // - 存盘失败：这次运行到此为止，已经拿到的结果留在内存里，学习者点"重试保存"只重写它们，不会重新运行。
-import { ModelResponseSchema, SESSION_CONTROL_BOUNDS, SESSION_CONTROL_VERSION, SessionCheckpointBundleSchema, SessionInputTextSchema, sha256Hex } from '@agent-learning/contracts';
-import type { AgentSession, ArchivedEvidence, Diagnostic, EvidenceSource, InputConsumption, ModelRequest, NextTaskIntent, PreparedRun, RunReport, RuntimeDependencies, RuntimeService, SessionArchive, SessionCompilationRequest, SessionCompilationResponse, SessionConfigurationSnapshot, SessionDeliverySelection, SessionErrorCode, SessionExecutionIdentity, SessionInput, SessionPort, SessionRunState, SessionSubmissionResponse } from '@agent-learning/contracts';
+// - 压缩是单独一次运行：只运行压缩组件群，不读输入，不进对话。整次运行正常结束才生效，中途出错或停止什么都不改。
+import { ModelResponseSchema, SESSION_CONTROL_BOUNDS, SESSION_CONTROL_VERSION, sessionContextView, SessionCheckpointBundleSchema, SessionInputTextSchema, sha256Hex } from '@agent-learning/contracts';
+import type { AgentSession, ArchivedEvidence, CompactionDraft, CompactionPurpose, CompactionRecord, CompactionTrigger, ContextUsage, Diagnostic, DraftSolution, EvidenceSource, InputConsumption, ModelRequest, NextTaskIntent, PreparedRun, RunReport, RuntimeDependencies, RuntimeService, SessionArchive, SessionCompilationRequest, SessionCompilationResponse, SessionConfigurationSnapshot, SessionDeliverySelection, SessionErrorCode, SessionExecutionIdentity, SessionInput, SessionPort, SessionRunState, SessionSubmissionResponse, SolutionSpec } from '@agent-learning/contracts';
 import { appendArchiveEvidence } from '../../../../packages/authoring/src/session-archive';
 import { stableJson } from '../../../../packages/capabilities/src/schema';
 import { sessionFeedback } from '../api/session-feedback';
 import type { SessionFeedback } from '../api/session-feedback';
+import { activeCompaction, emptyContext, withApplied, withCompaction, withCompactionRun, withUsage } from '../workspace/session-context';
 import type { LeaseRow, StartConfiguration, StoredRun } from '../workspace/session-db';
 import { isTerminalSessionRun } from '../workspace/session-lease';
 import type { SessionLease } from '../workspace/session-lease';
 import type { SessionPresence } from '../workspace/session-presence';
 import type { IndexedSessionStore } from '../workspace/session-store';
 import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
+import { compactionReason, contextStatus } from './context-status';
+import type { CompactionAttempt, SessionContextStatus } from './context-status';
 import { asContent } from './session-evidence';
 import type { ArchiveContent, EvidenceRecorder } from './session-evidence';
 
@@ -32,7 +36,8 @@ export interface SessionHooks { beforePrepared?(): Promise<void>; afterSupplemen
 /** 本地后端提供的东西，几个会话关卡共用。 */
 export interface SessionHost {
   readonly runtime: RuntimeService & { interrupt(runId: string): unknown }; readonly recorder: EvidenceRecorder; readonly hooks: SessionHooks;
-  prepare(configuration: StartConfiguration, topic: AgentSession['topic'], input: SessionInput): Promise<PreparedSession>;
+  /** input 是 null：只运行压缩组件群，不带任务。 */
+  prepare(configuration: StartConfiguration, topic: AgentSession['topic'], input: SessionInput | null): Promise<PreparedSession>;
   compile(request: SessionCompilationRequest): Promise<SessionCompilationResponse>;
   deliver(definition: SessionLevelDefinition, selection: SessionDeliverySelection, archives: readonly SessionArchive[], workspaceId: string): Promise<SessionSubmissionResponse>;
   noSecret(content: unknown): void;
@@ -52,13 +57,19 @@ export interface SessionControlState {
   activeSession: string | null;
   run: SessionRunState | null; configuration: StartConfiguration | null; phase: SessionPhase; queuePaused: boolean;
   submissions: SessionSubmissionResponse[];
+  /** 这个页面里最近一次压缩怎么样了：手动、自动、试压缩都算。还没压缩过就没有这一项。 */
+  compaction?: CompactionAttempt;
   canEdit: boolean; canStart: boolean; canDeliver: boolean; hasUnsavedResults: boolean;
   error: string | null; errorFeedback?: SessionFeedback;
   /** 另一个标签页正在运行，这个页面只能等它结束。 */
   otherTab: boolean;
 }
 interface ActiveRun {
-  sessionId: string; configuration: StartConfiguration; inputId: string; tasks: number;
+  sessionId: string; configuration: StartConfiguration; inputId: string | null; tasks: number;
+  /** 不带任务的运行是为了什么。普通运行不写。 */
+  purpose: CompactionPurpose | null;
+  /** 单独的压缩运行做好的压缩，等运行正常结束再存。 */
+  draft: CompactionDraft | null; record: CompactionRecord | null;
   identity: SessionExecutionIdentity; status: SessionRunState['status']; prepared?: PreparedSession;
   /** 还没回来的模型调用、工具调用和存盘。都回来了才能收尾。 */
   flights: number;
@@ -78,6 +89,8 @@ export class SessionControl {
   private active: ActiveRun | null = null;
   /** 没存进浏览器的写入，按顺序留着，等"重试保存"。 */
   private readonly unsaved: (() => Promise<void>)[] = [];
+  /** 压缩做好了但没存上：重试保存成功以后，再告诉页面结果。 */
+  private afterRetry: (() => void) | null = null;
   private writes: Promise<unknown> = Promise.resolve();
   private recovering: Promise<void> | null = null;
   private lease: LeaseRow | undefined;
@@ -124,7 +137,7 @@ export class SessionControl {
     const run = this.active; if (!run) return;
     this.publish({ run: this.runState(run), configuration: run.configuration, queuePaused: !run.auto, phase: this.unsaved.length ? 'saveFailed' : phase ?? (run.status === 'starting' ? 'starting' : run.stopped ? 'stopping' : 'running') });
   }
-  private runState(run: ActiveRun): SessionRunState { return { connection: { ...run.identity }, status: run.status, queuePaused: !run.auto }; }
+  private runState(run: ActiveRun): SessionRunState { return { connection: { ...run.identity }, status: run.status, queuePaused: !run.auto, ...(run.purpose ? { purpose: run.purpose } : {}) }; }
   private fail(error: unknown): void { const feedback = sessionFeedback(error); this.publish({ error: `${feedback.reason} ${feedback.next}`, errorFeedback: feedback }); }
   private clearError(): void { const { errorFeedback: _previous, ...rest } = this.state; this.state = { ...rest, error: null }; }
   /** 存档按新对象替换，页面靠它判断有没有变化。 */
@@ -167,7 +180,7 @@ export class SessionControl {
     if (!this.unsaved.length) throw new SessionFault('SESSION_NOT_SAVED');
     if (this.active) throw new SessionFault('SESSION_WORKSPACE_ACTIVE');
     while (this.unsaved.length) { await this.write(this.unsaved[0]!); this.unsaved.shift(); }
-    this.clearError(); await this.settle();
+    this.clearError(); this.afterRetry?.(); this.afterRetry = null; await this.settle();
   }
 
   // ---- 打开、刷新、两个标签页 ----
@@ -218,7 +231,7 @@ export class SessionControl {
     if (saved && !isTerminalSessionRun(saved.response.state)) {
       // 运行记录留下来：已经发出但没等到结果的调用保持"已发出"。
       const { state, report } = saved.response;
-      const interrupted: StoredRun = { ...saved, response: { state: { connection: state.connection, status: 'interrupted', queuePaused: true }, report: report && { ...report, status: 'interrupted', endedAt: report.endedAt ?? new Date(this.host.now()).toISOString() } } };
+      const interrupted: StoredRun = { ...saved, response: { state: { connection: state.connection, status: 'interrupted', queuePaused: true, ...(state.purpose ? { purpose: state.purpose } : {}) }, report: report && { ...report, status: 'interrupted', endedAt: report.endedAt ?? new Date(this.host.now()).toISOString() } } };
       await this.write(() => this.store.saveRun(interrupted)); this.options.lease.interrupted = interrupted;
     }
     await this.options.lease.releaseLost(lost);
@@ -233,7 +246,10 @@ export class SessionControl {
   /** 浏览器里的会话和内存里的还一样吗。 */
   private async storeMoved(): Promise<boolean> {
     const key = (sessions: readonly AgentSession[]) => sessions.map(session => `${session.agentSessionId}@${session.revision}@${session.name}`).sort().join('|');
-    return key(await this.store.list(this.workspaceId, this.levelId)) !== key(this.state.sessions);
+    if (key(await this.store.list(this.workspaceId, this.levelId)) !== key(this.state.sessions)) return true;
+    // 压缩、撤销和选定不动会话原文，会话的版本号不变，要另外看。
+    const versions = await this.store.contextVersions(this.workspaceId);
+    return [...this.archives.values()].some(archive => (versions.get(archive.session.agentSessionId) ?? 0) !== (archive.context?.version ?? 0));
   }
   private follow(other: string): void {
     if (this.following === other || !this.options.presence) return;
@@ -303,12 +319,12 @@ export class SessionControl {
   private runFor(sessionId: string, kind: SessionInput['kind']): ActiveRun | null {
     const run = this.active;
     if (kind === 'initial') return run;
-    if (!run || run.sessionId !== sessionId || run.stopped || run.terminal || run.status !== 'running' || (kind === 'supplement' && run.supplementClosed)) throw new SessionFault('SESSION_RUN_ENDED');
+    if (!run || run.sessionId !== sessionId || run.purpose || run.stopped || run.terminal || run.status !== 'running' || (kind === 'supplement' && run.supplementClosed)) throw new SessionFault('SESSION_RUN_ENDED');
     return run;
   }
   private queuedState(input: SessionInput): 'pending' | 'paused' {
     const run = this.active;
-    return input.kind !== 'initial' && (!run || run.sessionId !== input.agentSessionId || run.stopped || run.terminal && !run.auto || input.kind === 'followUp' && !run.auto) ? 'paused' : 'pending';
+    return input.kind !== 'initial' && (!run || run.sessionId !== input.agentSessionId || run.purpose || run.stopped || run.terminal && !run.auto || input.kind === 'followUp' && !run.auto) ? 'paused' : 'pending';
   }
   edit(inputId: string, text: string): Promise<SessionInput> { if (!SessionInputTextSchema.safeParse(text).success) throw new SessionFault('SESSION_INPUT_LIMIT'); this.host.noSecret({ text }); return this.reviseInput(inputId, input => ({ ...input, text, state: this.queuedState(input) })); }
   withdraw(inputId: string): Promise<SessionInput> { return this.reviseInput(inputId, input => ({ ...input, state: 'withdrawn' })); }
@@ -339,20 +355,22 @@ export class SessionControl {
     if (!this.state.canStart || this.host.canvasActive() || configuration.levelId !== this.levelId) throw new SessionFault('SESSION_WORKSPACE_ACTIVE');
     const input = this.archive(sessionId).inputs.find(item => item.inputId === inputId);
     if (!input || !['pending', 'paused'].includes(input.state) || input.kind === 'supplement') throw new SessionFault('SESSION_INPUT_CONSUMED');
-    const run = this.allocate(sessionId, configuration, inputId, uuid(), 0);
+    await this.begin(this.allocate(sessionId, configuration, inputId, uuid(), 0), input);
+  }
+  private async begin(run: ActiveRun, input: SessionInput | null): Promise<void> {
     this.clearError(); this.publishRun();
     try {
-      run.identity.runLeaseFence = await this.options.lease.reserve(sessionId);
+      run.identity.runLeaseFence = await this.options.lease.reserve(run.sessionId);
       await this.launch(run, input);
     } catch (error) {
       const stopped = run.stopped; await this.abandon(run);
       if (!stopped) { this.fail(error); throw error; }
     }
   }
-  private allocate(sessionId: string, configuration: StartConfiguration, inputId: string, runChainId: string, tasks: number, runLeaseFence = 0): ActiveRun {
-    return this.active = { sessionId, configuration, inputId, tasks, identity: { workspaceId: this.workspaceId, agentSessionId: sessionId, runChainId, runId: `starting-${uuid()}`, runLeaseFence, configurationFingerprint: configuration.configurationFingerprint }, status: 'starting', flights: 0, stopped: false, terminal: false, finishing: false, auto: true, supplementClosed: false, intent: null, requestProofs: new Map() };
+  private allocate(sessionId: string, configuration: StartConfiguration, inputId: string | null, runChainId: string, tasks: number, runLeaseFence = 0, purpose: CompactionPurpose | null = null): ActiveRun {
+    return this.active = { sessionId, configuration, inputId, tasks, purpose, draft: null, record: null, identity: { workspaceId: this.workspaceId, agentSessionId: sessionId, runChainId, runId: `starting-${uuid()}`, runLeaseFence, configurationFingerprint: configuration.configurationFingerprint }, status: 'starting', flights: 0, stopped: false, terminal: false, finishing: false, auto: !purpose, supplementClosed: false, intent: null, requestProofs: new Map() };
   }
-  private async launch(run: ActiveRun, input: SessionInput): Promise<void> {
+  private async launch(run: ActiveRun, input: SessionInput | null): Promise<void> {
     const prepared = await this.host.prepare(run.configuration, this.archive(run.sessionId).session.topic, input);
     if (run.stopped || this.host.closed()) throw new SessionFault('SESSION_RUN_ENDED');
     run.prepared = prepared;
@@ -367,13 +385,14 @@ export class SessionControl {
     run.identity = { ...run.identity, runId }; run.status = 'running';
     // 排在这次运行的所有写入前面：之后每次存盘都要确认工作区还被这次运行占着。
     void this.durable(run, () => this.options.lease.hold(run.identity)).catch(() => undefined);
+    if (run.purpose) this.publish({ compaction: { sessionId: run.sessionId, runId, trigger: run.purpose === 'trial' ? 'trial' : 'manual', status: 'running', compactionId: null, reason: null } });
     this.saveProgress(run); this.publishRun();
     void this.host.runtime.wait(runId).then(() => this.finalize(run)).catch(error => { this.fail(error); });
   }
   /** 没能启动：放开工作区，输入还留着。 */
   private async abandon(run: ActiveRun): Promise<void> {
     if (this.active !== run) return;
-    run.auto = false; const paused = this.pause(run.sessionId);
+    run.auto = false; const paused = run.purpose ? [] : this.pause(run.sessionId);
     if (paused.length) await this.write(() => this.store.persistInputs(paused)).catch(() => undefined);
     await this.settle();
   }
@@ -389,7 +408,8 @@ export class SessionControl {
     const run = this.active; if (!run) return;
     run.stopped = true; run.auto = false;
     if (!run.terminal) run.status = run.status === 'starting' ? 'starting' : 'stopping';
-    this.pause(run.sessionId); this.publishRun('stopping');
+    if (!run.purpose) this.pause(run.sessionId);
+    this.publishRun('stopping');
     if (!run.identity.runId.startsWith('starting-')) this.host.runtime.cancel(run.identity.runId);
   }
   private guard(run: ActiveRun, signal: AbortSignal): void {
@@ -420,6 +440,8 @@ export class SessionControl {
       prepareRun: async (runId, signal) => {
         if (runId !== run.identity.runId) throw new SessionFault('SESSION_SCOPE');
         this.guard(run, signal);
+        // 不读输入，所以没有“读了哪条”可存。先存下这次运行本身，存好才往下走：刷新以后才知道有过这次压缩。
+        if (run.inputId === null) { await this.durable(run, () => this.store.saveRun(this.storedRun(run, this.host.runtime.getReport(runId) ?? null))); this.guard(run, signal); return this.consume(run, [], `compaction-${runId}`); }
         const input = this.findInput(run.inputId); if (!['pending', 'paused'].includes(input.state)) throw new SessionFault('SESSION_INPUT_CONSUMED');
         return this.consume(run, [input], `initial-${runId}`);
       },
@@ -480,6 +502,22 @@ export class SessionControl {
         if (effective.length) void this.durable(run, () => this.store.persistInputs(effective)).catch(() => undefined);
         this.saveProgress(run); this.publishRun();
       },
+      ...(this.windowTokens === null ? {} : { context: {
+        read: async (_identity, signal) => { this.guard(run, signal); return structuredClone(sessionContextView(this.archive(run.sessionId))); },
+        recordUsage: async (_identity, measured, signal) => {
+          this.guard(run, signal);
+          const usage: ContextUsage = { ...measured, runId: run.identity.runId, compactionId: activeCompaction(this.archive(run.sessionId).context), at: new Date(this.host.now()).toISOString() };
+          await this.durable(run, async () => { await this.store.persistUsage(run.identity, usage); this.changeContext(run.sessionId, context => withUsage(context, usage)); });
+        },
+        update: async (_identity, draft, signal) => {
+          this.guard(run, signal);
+          // 单独的压缩运行：先留着，整次运行正常结束时和运行记录一起存。
+          if (run.purpose) { run.draft = structuredClone(draft); return; }
+          const record = this.compactionRecord(draft, 'automatic');
+          await this.durable(run, async () => { await this.store.persistCompaction(run.identity, record, true); this.changeContext(run.sessionId, context => withCompaction(context, record, true)); });
+          run.record = record; this.publish({ compaction: { sessionId: run.sessionId, runId: run.identity.runId, trigger: 'automatic', status: 'completed', compactionId: record.compactionId, reason: null } });
+        },
+      } }),
       end: (_identity, status) => { run.terminal = true; run.status = run.flights > 0 ? 'stopping' : status === 'queued' || status === 'running' ? 'failed' : status; },
     };
   }
@@ -494,20 +532,22 @@ export class SessionControl {
     run.finishing = true; run.terminal = true; run.status = report.status as SessionRunState['status'];
     this.publishRun('confirming');
     let item: ArchiveContent | undefined;
-    const save = async () => {
+    const save = run.purpose ? () => this.saveCompactionRun(run, run.purpose!, report) : async () => {
       item ??= await this.host.recorder.issue(run.identity, run.prepared!.snapshot, 'report', asContent({ report, configuration: run.prepared!.snapshot, session: (({ workspaceId, agentSessionId, levelId, topic }) => ({ workspaceId, agentSessionId, levelId, topic }))(this.archive(run.sessionId).session) }));
       if (!this.continues(run, report)) run.auto = false;
+      this.returnUnsentTask(run, report);
       const inputs = run.auto ? [] : this.pause(run.sessionId);
       await this.store.persistRunEnd(this.storedRun(run, report), report, item, [...inputs, ...this.archive(run.sessionId).inputs.filter(input => input.consumedByRunId === run.identity.runId)]);
       this.change(run.sessionId, archive => this.withEvidence({ ...archive, reports: [...archive.reports.filter(old => old.runId !== report.runId), report] }, [item!]));
     };
     try { await this.host.hooks.beforeTerminalArchive?.(run.identity); await this.durable(run, save); }
     // 没存上：工作区先不放开，等重试保存。
-    catch { if (this.host.closed() || this.stopped) return; this.active = null; this.publish({ run: this.runState(run), phase: 'saveFailed', queuePaused: true }); return; }
+    catch { if (this.host.closed() || this.stopped) return; this.active = null; this.afterRetry = () => this.reportCompaction(run, report); this.publish({ run: this.runState(run), phase: 'saveFailed', queuePaused: true }); return; }
+    this.reportCompaction(run, report);
     const next = this.continues(run, report) ? this.findInput(run.intent!.input.inputId) : null;
     if (!next) {
       // 存盘的时候点了停止：刚才没暂停的现在暂停。
-      const paused = this.pause(run.sessionId); if (paused.length) await this.write(() => this.store.persistInputs(paused)).catch(() => undefined);
+      const paused = run.purpose ? [] : this.pause(run.sessionId); if (paused.length) await this.write(() => this.store.persistInputs(paused)).catch(() => undefined);
       this.publishRun('confirming'); await this.settle(); return;
     }
     // 还占着工作区，接着做下一任务。它是新的一次运行，重新计数。
@@ -520,6 +560,69 @@ export class SessionControl {
     if (report.status !== 'completed' || run.stopped || !run.auto || !run.intent || run.tasks >= SESSION_CONTROL_BOUNDS.maxAutomaticTasks || this.unsaved.length) return false;
     const archive = this.archive(run.sessionId);
     return run.intent.savedRevision === archive.history.revision && archive.inputs.some(input => input.inputId === run.intent!.input.inputId && input.state === 'pending');
+  }
+
+  // ---- 上下文和压缩 ----
+  /** 这一关的教学窗口。没开上下文管理就是 null，下面的都不能用。 */
+  get windowTokens(): number | null { return this.definition.limits(this.definition.modelCalls.default).contextWindowTokens ?? null; }
+  /** 现在的上下文状态。solution：学习者现在的方案，阈值从里面的“检查用量”读。 */
+  contextStatus(solution: SolutionSpec | DraftSolution, sessionId = this.state.selectedSession): SessionContextStatus | null {
+    const archive = sessionId ? this.archives.get(sessionId) : undefined;
+    return archive && this.windowTokens !== null ? contextStatus(archive, this.windowTokens, solution) : null;
+  }
+  /** 手动压缩。开始了就返回，和 start 一样；结果看状态里的 compaction。 */
+  compact(configuration: StartConfiguration, sessionId = this.state.selectedSession!): Promise<void> { return this.startCompaction('compaction', configuration, sessionId); }
+  /** 用 configuration 里的设置试压缩一次。结果存成一份试压缩记录，现在的上下文不变。 */
+  tryCompaction(configuration: StartConfiguration, sessionId = this.state.selectedSession!): Promise<void> { return this.startCompaction('trial', configuration, sessionId); }
+  private async startCompaction(purpose: CompactionPurpose, configuration: StartConfiguration, sessionId: string): Promise<void> {
+    this.assertIdle();
+    if (!this.state.canStart || this.host.canvasActive() || configuration.levelId !== this.levelId) throw new SessionFault('SESSION_WORKSPACE_ACTIVE');
+    const archive = this.archive(sessionId);
+    if (this.windowTokens === null) throw new SessionFault('SESSION_COMPACTION_UNWIRED', 409, '这一关没有上下文压缩。');
+    if (!archive.history.groups.length) throw new SessionFault('SESSION_COMPACTION_NONE', 409, '这个会话还没有保存的对话，没有可以整理的内容。');
+    await this.begin(this.allocate(sessionId, configuration, null, uuid(), 0, 0, purpose), null);
+  }
+  /** 撤销现在用的这份压缩，回到它之前的上下文。原文和压缩记录都在。 */
+  async undoCompaction(sessionId = this.state.selectedSession!): Promise<void> {
+    const applied = this.archive(sessionId).context?.applied ?? [];
+    if (!applied.length) throw new SessionFault('SESSION_COMPACTION_NONE', 409, '现在的上下文没有压缩过，不用撤销。');
+    await this.applyCompactions(sessionId, applied.slice(0, -1));
+  }
+  /** 选定一份压缩记录，它成为现在的上下文。撤销就回到选定之前。 */
+  async chooseCompaction(compactionId: string, sessionId = this.state.selectedSession!): Promise<void> {
+    const context = this.archive(sessionId).context;
+    if (!context?.compactions.some(record => record.compactionId === compactionId)) throw new SessionFault('SESSION_COMPACTION_NONE', 409, '找不到这份压缩，请重新试一次。');
+    this.assertIdle();
+    if (activeCompaction(context) !== compactionId) await this.applyCompactions(sessionId, [...context.applied, compactionId]);
+  }
+  private async applyCompactions(sessionId: string, applied: string[]): Promise<void> {
+    this.assertIdle();
+    const { version } = this.archive(sessionId).context!;
+    await this.write(() => this.store.changeApplied(sessionId, version, applied));
+    this.changeContext(sessionId, context => withApplied(context, applied)); this.publish(); this.options.lease.changed();
+  }
+  private changeContext(sessionId: string, update: (context: NonNullable<SessionArchive['context']>) => NonNullable<SessionArchive['context']>): void { this.change(sessionId, archive => ({ ...archive, context: update(archive.context ?? emptyContext()) })); }
+  private compactionRecord(draft: CompactionDraft, trigger: CompactionTrigger): CompactionRecord { return { ...draft, trigger, createdAt: new Date(this.host.now()).toISOString() }; }
+  /** 单独的压缩运行结束了：压缩和运行记录一起存。没有正常结束，就只存运行记录。 */
+  private async saveCompactionRun(run: ActiveRun, purpose: CompactionPurpose, report: RunReport): Promise<void> {
+    if (report.status === 'completed' && run.draft) run.record ??= this.compactionRecord(run.draft, purpose === 'trial' ? 'trial' : 'manual');
+    const { record } = run, apply = purpose === 'compaction';
+    await this.store.persistCompaction(run.identity, record, apply, this.storedRun(run, report));
+    this.changeContext(run.sessionId, context => withCompactionRun(record ? withCompaction(context, record, apply) : context, purpose, report));
+  }
+  /** 开了上下文管理的关卡，任务可能还没发给模型，运行就停在压缩那一步了。这时任务退回“已暂停”，可以手动继续，不用重写。 */
+  private returnUnsentTask(run: ActiveRun, report: RunReport): void {
+    const input = run.inputId === null || this.windowTokens === null || report.status === 'completed' ? undefined : this.archive(run.sessionId).inputs.find(item => item.inputId === run.inputId);
+    if (input?.consumedByRunId === run.identity.runId && input.effectiveCallId === null) this.setInput({ ...input, state: 'paused', runId: null, consumedByRunId: null, revision: input.revision + 1 });
+  }
+  private reportCompaction(run: ActiveRun, report: RunReport): void {
+    const result = (trigger: CompactionTrigger) => this.publish({ compaction: { sessionId: run.sessionId, runId: report.runId, trigger, status: run.record ? 'completed' : 'failed', compactionId: run.record?.compactionId ?? null, reason: run.record ? null : compactionReason(report.diagnostics.filter(item => item.severity === 'error').at(-1)) } });
+    if (run.purpose) result(run.purpose === 'trial' ? 'trial' : 'manual');
+    // 自动压缩没成：这次运行停在了压缩组件群里。
+    else if (this.windowTokens !== null && report.status !== 'completed' && !run.record) {
+      const last = this.host.runtime.getExecutionEvidence?.(report.runId)?.activations.at(-1)?.nodeId;
+      if (last && run.prepared!.prepared.program.groups?.some(group => group.nodeIds.includes(last))) result('automatic');
+    }
   }
 
   // ---- 交付 ----

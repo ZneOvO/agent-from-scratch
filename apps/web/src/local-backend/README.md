@@ -21,6 +21,7 @@
 | `connection-selections.ts`、`connection-schema.ts` | 每个文档选了哪个连接 |
 | `session-service.ts` | 会话关卡：把下面几样装到一起；可信编译（预检）；页面看运行过程用的报告、事件、调用内容 |
 | `session-control.ts` | `SessionControl`：一关的会话控制。会话、输入、启动、停止、补充、排队续跑、存盘、刷新恢复。页面直接调用它的方法，不经过接口 |
+| `context-status.ts` | 给页面看的上下文状态；压缩失败的原因怎么说 |
 | `session-evidence.ts` | 运行记录的信封，不签名 |
 | `session-submissions.ts` | 交付检查的入口：按关卡定义从存档里取材料 |
 | `browser-bridge.ts` | `createBrowserBridge()`：页面桥接（`../workspace/page-bridge.ts`）的实现。记住连接、凭据文件导入导出、关页面前保存 |
@@ -38,6 +39,56 @@
 请求和响应的结构沿用 `packages/contracts/src/canvas-protocol.ts`。
 
 会话关卡（第五关起）没有自己的接口。页面通过 `WorkspaceServices.sessions.open({ store, levelId })` 拿到 `SessionControl`，直接调用它的方法。它的运行也能用上面的 `GET /runs/:runId`、`/runs/:runId/events`、`/content/:contentId` 查看，页面的运行详情就是这样读的。
+
+## 上下文和压缩
+
+只有在 `limits()` 里写了 `contextWindowTokens` 的关卡才有。没写的关卡 `control.windowTokens` 是 `null`，下面的方法都不能用，也不多存任何东西。
+
+### 页面调用的方法（`SessionControl`）
+
+| 方法 | 做什么 |
+| --- | --- |
+| `contextStatus(solution, sessionId?)` | 现在的上下文状态，见下表。`solution` 传学习者现在的方案，阈值从里面读。没开窗口、没有会话时返回 `null` |
+| `compact(configuration, sessionId?)` | 手动压缩。和 `start` 一样，开始了就返回，结果看状态里的 `compaction` |
+| `tryCompaction(configuration, sessionId?)` | 试压缩。用 `configuration` 里的设置做一次，结果进 `trials`，现在的上下文不变 |
+| `chooseCompaction(compactionId, sessionId?)` | 选定一份，它成为现在的上下文 |
+| `undoCompaction(sessionId?)` | 撤销现在用的这份，回到它生效之前。可以连着撤销 |
+
+- `configuration` 和开始运行用的是同一种：先 `control.compile(...)`，再带上算出来的指纹。
+- 试不同的设置：`withCompactionOptions(solution, { instructions, keepRecentTokens, keepUserMessages })`（`packages/authoring`）返回一份换了设置的方案，拿它去编译。选定以后，用同一个函数把设置写回学习者的草稿；`chooseCompaction` 只换上下文，不改草稿。
+- `sessionId` 不写就是正在查看的会话。
+- 不能用的时候抛 `SessionFault`，`message` 是中文：`SESSION_COMPACTION_UNWIRED`（组件群没接好，提示去接线；或这一关没有压缩）、`SESSION_COMPACTION_NONE`（没有对话可以整理、没有可撤销的、找不到这份压缩）、`SESSION_WORKSPACE_ACTIVE`、`SESSION_OTHER_TAB`。
+
+### `contextStatus()` 返回什么
+
+| 字段 | 内容 |
+| --- | --- |
+| `windowTokens` | 教学窗口 |
+| `lastUsage` | 上一次普通调用的用量：`inputTokens`、`outputTokens`、`estimatedInputTokens`（估的）、`runId`、`callId`。服务商没返回时前两个是 `null` |
+| `usedTokens` | 上一次的“输入 + 输出”。刚压缩完、刚换一份压缩时是 `null`，因为它量的不是现在这份上下文 |
+| `threshold` | `{ percent, tokens }`。主流程里没接“检查用量”就是 `null` |
+| `willCompact` | 下次运行开始时会不会先自动压缩 |
+| `remainingTokens` | 离阈值还差多少。已经超过或不知道时是 `null` |
+| `compaction`、`canUndo` | 现在用的是哪份压缩；能不能撤销 |
+| `trials` | 试压缩的结果，按时间先后 |
+| `messages`、`estimatedTokens` | 现在的上下文，和它约多少 token |
+
+一份压缩（`CompactionRecord`）里有：`summary`、`userMessages`（留下的用户原话）、`summarizedGroupIds`（换成摘要的是哪几段，界面在最后一段后面画线）、`estimatedTokens: { before, after }`、`settings`、`request`（写摘要时发了什么；压缩要求是最后一条消息）、`usage`、`trigger`（`manual` / `automatic` / `trial`）。
+
+### 状态里多出来的
+
+- `state.compaction`：这个页面里最近一次压缩，`{ trigger, status: 'running' | 'completed' | 'failed', compactionId, reason: { code, message } | null }`。失败时 `reason.message` 可以直接显示。刷新以后没有。自动压缩只报结果，不报 `running`；想知道它正在压缩，看运行事件走到了 `compactionNodeIds(solution)` 里的组件。
+- `state.run.purpose`：`'compaction'` 或 `'trial'`。普通运行没有这一项。
+- `archive.context`：全部压缩记录（撤销了的也在）、生效的顺序、上一次的用量。压缩运行自己的报告在 `archive.context.runs`，**不在** `archive.reports` 里，所以认作品、算进度时不会把摘要当成回答。
+
+### 规则
+
+- **压缩是单独一次运行**：不读输入，最多调用一次模型，不能用工具，不进对话。整次运行正常结束，压缩和运行记录才一起存下并生效。出错、停止、刷新都什么都不改，也不自动重试。
+- **会话原文一条不删。** 压缩只多存一份记录；现在的上下文每次由原文和记录拼出来（contracts 的 `sessionContextView`）。
+- **自动压缩**在普通运行里面做，算这次运行的一次模型调用。压缩好、存下了，才接着往下走。它失败，这次运行也失败。
+- **任务还没发给模型运行就停了**（自动压缩失败、压缩到一半点停止）：任务退回“已暂停”，可以手动继续。已经发出过的和第五关一样，保持“已读取”。
+- **存在哪里**：生效的顺序和用量在 `sessionHeads` 的 `context` 里，压缩记录在 `sessionBlobs` 里。都是已有的表，数据库没有升级；以前的会话头没有这一项，照样读。
+
 ## 规则
 
 - **没有防伪**。记录不签名，读取时不复核证据摘要：数据就在用户自己的浏览器里，用户本来就能改。判分器里对调用内容的摘要核对还在，它查的是记录有没有写坏。
@@ -84,6 +135,7 @@
 - `local-backend-fixture.ts`：上面几个文件共用的夹具。
 - `session-control.test.ts`：会话控制的规则：启动、停止、补充、排队续跑和上限、存盘失败和重试、两个标签页、旧存档。
 - `local-backend-session.test.ts`：第五关从页面到运行：五轮练习的参考方案、一次完整运行、运行详情接口、运行期间锁定、A/B 交付通过和不通过、来源要求。
+- `local-backend-compaction.test.ts`：上下文压缩从头到尾，用一个五轮的测试关卡：手动压缩、撤销、试压缩、选定、自动压缩、超出窗口、每种失败、刷新、两个标签页、五轮走完并交付。
 - `local-backend-session-refresh.test.ts`：刷新就是结束（运行中刷新、空闲时刷新、刚点启动就刷新、连续刷新）；两个标签页。
 - `tests/fixtures/level05/page.ts`：会话关卡测试共用的夹具。一个“页面”是一份本地后端加一个会话控制；传同一个浏览器再建一个，就是刷新后的新页面。
 - `session-presence.test.ts`：Web Locks 那一层，用按规范行为写的替身。

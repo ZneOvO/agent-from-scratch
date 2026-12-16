@@ -1,5 +1,5 @@
 import type { DBSchema } from 'idb';
-import type { AgentSession, ArchivedEvidenceEnvelope, InputConsumption, JsonObject, RunReport, SaveCheckpoint, SessionBindingRefs, SessionBudgetPolicy, SessionExecutionIdentity, SessionHistory, SessionInput, SessionRunState, SessionSubmissionResponse, SolutionSpec } from '@agent-learning/contracts';
+import type { AgentSession, ArchivedEvidenceEnvelope, ContextUsage, InputConsumption, JsonObject, RunReport, SaveCheckpoint, SessionBindingRefs, SessionBudgetPolicy, SessionExecutionIdentity, SessionHistory, SessionInput, SessionRunState, SessionSubmissionResponse, SolutionSpec } from '@agent-learning/contracts';
 
 export const SESSION_TABLES = ['workspaceIdentity', 'agentSessions', 'sessionHeads', 'sessionGroups', 'sessionInputs', 'sessionConsumptions', 'sessionEvidence', 'sessionBlobs', 'sessionCheckpoints', 'sessionCommands', 'sessionRuns', 'sessionSubmissions', 'workspaceLeases'] as const;
 /** 谁占着工作区。ownerId 是那个页面的标识；lease 是正在进行的那次运行。 */
@@ -7,10 +7,15 @@ export interface LeaseRow { workspaceId: string; fence: number; ownerId: string 
 /** 启动一次运行时固定下来的东西：方案、模型连接、调用次数，和预检算出来的指纹。 */
 export interface StartConfiguration { levelId: string; levelVersion: string; bindingRefs: SessionBindingRefs; solution: SolutionSpec; maxModelCalls: number; budgetPolicy?: SessionBudgetPolicy | undefined; configurationFingerprint: string }
 export interface StoredRun { runId: string; response: { state: SessionRunState; report: RunReport | null }; request: StartConfiguration | null }
+/**
+ * 会话的上下文：哪几份压缩生效了、上一次的真实用量。跟着会话头存；压缩记录本身带着整次调用的内容，比较大，存在 sessionBlobs 里。
+ * 这一项是后加的，以前存下的会话头没有它，不用升级数据库。
+ */
+export interface StoredContext { version: number; applied: string[]; compactionIds: string[]; usage: ContextUsage | null }
 export interface SessionDB extends DBSchema {
   workspaceIdentity: { key: string; value: { key: string; workspaceId: string } };
   agentSessions: { key: string; value: AgentSession };
-  sessionHeads: { key: string; value: Omit<SessionHistory, 'groups' | 'messages'> & { groupIds: string[]; reports?: RunReport[] } };
+  sessionHeads: { key: string; value: Omit<SessionHistory, 'groups' | 'messages'> & { groupIds: string[]; reports?: RunReport[]; context?: StoredContext } };
   sessionGroups: { key: string; value: { messageGroupId: string; agentSessionId: string; digest: string } };
   sessionInputs: { key: string; value: SessionInput };
   sessionConsumptions: { key: string; value: InputConsumption };
