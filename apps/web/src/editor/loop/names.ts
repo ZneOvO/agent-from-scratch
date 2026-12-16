@@ -1,4 +1,5 @@
 import type { DraftSolution, InputRef } from '@agent-learning/contracts';
+import { compactionNodeIds } from '../../../../../packages/authoring/src';
 import { componentTitle, portName } from '../sharedcanvas/visual-model';
 
 /** Level five adds these components with fixed ids. */
@@ -20,6 +21,10 @@ const byKind: Record<string, string> = {
   'session.takeSupplements': '读取补充',
   'session.nextTask': '检查下一任务',
   'session.control': '会话与运行控制',
+  'context.read': '读取上下文',
+  'context.split': '划分历史',
+  'context.update': '更新上下文',
+  'context.check': '检查用量',
 };
 type Node = DraftSolution['agents'][number]['flow']['nodes'][number];
 function baseName(node: Node) {
@@ -36,7 +41,9 @@ function baseName(node: Node) {
 /** Learner-facing names for every component, numbered when two would read the same. */
 export function componentNames(solution: DraftSolution): Record<string, string> {
   const nodes = solution.agents[0]?.flow.nodes ?? [];
-  const names = nodes.map(baseName), result: Record<string, string> = {};
+  const group = new Set(compactionNodeIds(solution)), plain = nodes.map(baseName), result: Record<string, string> = {};
+  // 压缩组件群里用的是学过的组件，和主流程里的重名时加上“压缩”。
+  const names = plain.map((name, index) => group.has(nodes[index]!.id) && plain.some((other, at) => other === name && !group.has(nodes[at]!.id)) ? `${name} · 压缩` : name);
   nodes.forEach((node, index) => {
     const same = names.filter(name => name === names[index]!).length;
     result[node.id] = same > 1 ? `${names[index]} ${names.slice(0, index + 1).filter(name => name === names[index]!).length}` : names[index]!;
@@ -62,10 +69,21 @@ export function loopDiagnosticText(d: { code: string; message: string; nodeId?: 
     case 'OUTPUT_REFERENCE': return `${name}的${port}接的来源已经不在了，重新接一下。`;
     case 'MODEL_BINDING': return `${name}还没连接模型。`;
     case 'MODEL_CAPABILITY_REQUIREMENT': return `${name}连接的模型不支持这里需要的能力，换一个连接。`;
+    case 'GROUP_ENTRY': return '压缩用的这组组件，要从“读取上下文”开始，一路接到“更新上下文”。';
+    case 'GROUP_EXIT': return `${name}的执行线接到了压缩那组组件外面。只有“更新上下文”可以接到外面。`;
+    case 'GROUP_MODEL_CALL': return '压缩用的这组组件里，要正好有一个 LLM Call。';
+    case 'GROUP_OLD_CONTENT': return `${name}的“旧内容”还没接出去，写摘要的模型读不到它。`;
+    case 'GROUP_TASK_INPUT': return `${name}的${port}接了这次运行的任务。压缩单独运行时没有任务，换一个来源。`;
     case 'CAPABILITY_NOT_ALLOWED': return `${name}这一轮还不能用。`;
     case 'TOOL_NOT_ALLOWED': return `${name}里有这一关不能用的工具。`;
     default: return /[一-鿿]/.test(d.message) ? d.message : `${name ? `${name}：` : ''}这里有个问题。打开“显示开发信息”可以看到原始说明。`;
   }
+}
+/** 上下文组件的设置，一句话。别的组件没有这一行。 */
+export function contextSettingText(node: Node): string | null {
+  if (node.kind === 'context.split') return `保留最近 ${String(node.config.keepRecentTokens)} token，${node.config.keepUserMessages ? '保留' : '不保留'}用户原话`;
+  if (node.kind === 'context.check') return `阈值：教学窗口的 ${String(node.config.thresholdPercent)}%`;
+  return null;
 }
 /** Where a data input comes from, in words. */
 export function sourceText(solution: DraftSolution, ref: InputRef) {

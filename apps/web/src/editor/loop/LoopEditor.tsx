@@ -4,7 +4,7 @@ import { canEdit, connect, definitionFor, describeRef, disconnect, portKey, same
 import type { LoopScope, Port } from './adapter';
 import { createLoopEditorState, visibleSelection } from './editor-state';
 import type { LoopEditorState } from './editor-state';
-import { componentNames, loopDiagnosticText, sourceText } from './names';
+import { componentNames, contextSettingText, loopDiagnosticText, sourceText } from './names';
 import './loop.css';
 import { ComponentIcon } from '../sharedcanvas/ComponentGraphic';
 import { componentAppearance, portName } from '../sharedcanvas/visual-model';
@@ -132,7 +132,7 @@ export function LoopEditor({ solution, scope, diagnostics, onChange, editorState
         const fact = runtime?.nodes[node.id];
         const state = fact?.state ?? (activities[node.id]?.length ? 'running' : 'idle');
         return <article key={node.id} className={`loop-node tone-${appearance.tone} ${errors.length ? 'has-diagnostic' : ''}`} data-state={state} data-node-id={node.id} data-activation-ids={fact?.activations.filter(a => a.state === 'running' || a.state === 'receiving').map(a => a.activationId).join(' ') ?? activities[node.id]?.join(' ') ?? ''} data-observed-activations={fact?.activations.length ?? 0} id={`${uid}-${node.id}`}>
-          <header><span className="loop-icon" aria-hidden="true"><ComponentIcon kind={node.kind} /></span><div><h3>{names[node.id] ?? def?.title ?? node.kind}</h3><p className="loop-purpose">{appearance.caption}</p></div></header>
+          <header><span className="loop-icon" aria-hidden="true"><ComponentIcon kind={node.kind} /></span><div><h3>{names[node.id] ?? def?.title ?? node.kind}</h3><p className="loop-purpose">{appearance.caption}</p>{contextSettingText(node) && <p className="loop-purpose">{contextSettingText(node)}</p>}</div></header>
           <div className="loop-control">{portButton({ nodeId: node.id, kind: 'entry', port: 'enter' })}{def?.exits.map(exit => portButton({ nodeId: node.id, kind: 'exit', port: exit }))}</div>
           <div className="loop-port-columns"><div><h4>数据输入</h4>{def?.inputs.map(p => portButton({ nodeId: node.id, kind: 'input', port: p.name }, p.dataType))}</div><div><h4>数据输出</h4>{def?.outputs.map(p => portButton({ nodeId: node.id, kind: 'output', port: p.name }, p.dataType))}</div></div>
           {scope.predicates?.[node.id] && <label className="loop-condition">分支条件<select aria-label={`${node.id} 分支条件`} disabled={locked} value={scope.predicates[node.id]!.find(p => JSON.stringify(p.config) === JSON.stringify(node.config))?.id ?? ''} onChange={e => edit(() => setPredicate(solution, scope, node.id, e.target.value))}><option value="" disabled>选择条件</option>{scope.predicates[node.id]!.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>}
