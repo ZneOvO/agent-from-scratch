@@ -24,7 +24,7 @@
 
 - **代码是 0.5.0：纯网页版。** 没有服务器，没有安装包，构建出来是一组静态文件。第 1–5 关可以学完，另有不需要 API key 的演示（地址后面加 `?demo`）。
 - **验证到什么程度**：第 1–5 关和演示都有端到端测试，在真实的 Edge 里通过，模型回复是假的。第 1–3 关用真实模型通关过；第四、五关还没有用真实模型跑过，等项目负责人用自己的 key 走一遍（[清单](docs/plans/browser-only/phase3-checklist.md)）。
-- **下一步**是第六关：会话关卡的通用框架已经做好，第 6–11 关都建在上面。每关动手前先写一页关卡细案，确认以后再写代码。进度见[实施计划](docs/plans/browser-only/implementation-plan.md)第 10 节。
+- **正在做第六关**：[细案](docs/plans/browser-only/level-06-spec.md)已定稿，全课改用“AI 驿站”主线（[设定](docs/plans/browser-only/storyline.md)）。第 6–11 关都建在会话关卡的通用框架上，每关动手前先写一页关卡细案，确认以后再写代码。进度见[实施计划](docs/plans/browser-only/implementation-plan.md)第 10 节。
 - 还没有部署到公网，要等域名备案。旧的桌面版（0.4.0）在 git 历史里。
 
 ## 接手开发，从这里开始
@@ -90,7 +90,7 @@ corepack pnpm check
 corepack pnpm test:e2e
 ```
 
-**基线（2026-12-15，Windows 11）**：全部通过，没有失败，没有跳过。单元测试 117 个文件、957 个用例；端到端 13 条。细节见 [tests/README.md](tests/README.md)。
+**基线（2026-12-15，Windows 11）**：全部通过，没有失败，没有跳过。单元测试 120 个文件、974 个用例；端到端 13 条。细节见 [tests/README.md](tests/README.md)。
 
 ## 目录
 

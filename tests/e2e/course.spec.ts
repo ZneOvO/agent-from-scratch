@@ -1,6 +1,6 @@
 // 学习者自己的进度：填 key、做第一关、解锁、刷新、信任自己填的服务地址。模型的回复是假的，别的都是正式代码。
 import type { Page } from '@playwright/test';
-import { button, closeModelConnection, databases, expect, FAKE_KEY, fillConnection, openCourse, openLevel, openModelConnection, passCanvasLevels, stored, test } from './support';
+import { button, closeModelConnection, databases, expect, FAKE_KEY, fillConnection, openCourse, openLevel, openModelConnection, openResults, passCanvasLevels, stored, test } from './support';
 
 /** 从空画布开始，放三个组件、连两条线。 */
 async function buildFirstLevel(page: Page) {
@@ -27,7 +27,9 @@ test('第一关从空画布做到通关，第二关解锁；刷新后进度还�
     const next = page.getByRole('button', { name: /^(开始做正式题|做下一题|下一题|继续)/ }).first();
     await expect(next).toBeVisible(); await next.click(); await runAndEvaluate(page); await expect(page.getByText('本题通过').first()).toBeVisible();
   }
-  await page.keyboard.press('Escape');
+  // 第一关只显示用量，上下文页从第二关开始。
+  await page.keyboard.press('Escape'); await openResults(page);
+  await expect(page.getByTestId('usage-line')).toHaveText(/^输入 [\d,]+ token · 输出 [\d,]+ token/); await expect(page.getByRole('region', { name: '上下文', exact: true })).toHaveCount(0);
   expect(model.requests).toHaveLength(3);
   expect(model.requests.every(item => item.url === 'https://api.deepseek.com/chat/completions' && item.authorization === `Bearer ${FAKE_KEY}`)).toBe(true);
   await page.reload();

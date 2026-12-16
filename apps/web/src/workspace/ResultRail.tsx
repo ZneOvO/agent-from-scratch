@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import type { ExecutionEvidence } from '@agent-learning/contracts';
 import type { CanvasRunView } from './canvas-api';
+import { ContextView, UsageLine } from '../context/ContextView';
+import type { ContextCall } from '../context/ContextView';
 import { StructuredValue } from './component-details/StructuredValue';
 import { Icon } from '../ui/Icon';
 import { useShowDevInfo } from '../ui/dev-info';
@@ -17,16 +20,23 @@ export function ResultRail({ open, onClose, children }: { open: boolean; onClose
   </aside>;
 }
 
+const noCalls: ExecutionEvidence['modelCalls'] = [];
 export function RunResults(p: {
   run: CanvasRunView | null; phase: string; reason: string; historical: CanvasRunView | null;
   /** The question this run answered, shown above the answer. */
   question?: string;
+  /** 这次运行里每次调用模型的记录。 */
+  modelCalls?: ExecutionEvidence['modelCalls'];
+  /** 第二关起才显示上下文由哪些部分组成；第一关只显示用量。 */
+  showContext?: boolean;
   historyReason: string; evaluateHistory(): void; readOld: boolean; inspect(run: CanvasRunView, old: boolean): void;
   locked: boolean; clear(): void; restore(): void;
 }) {
   const {run, historical} = p;
   const [confirm, setConfirm] = useState<'clear' | 'restore' | null>(null);
   const devInfo = useShowDevInfo();
+  const calls = p.modelCalls ?? noCalls;
+  const contextCalls = useMemo(() => calls.map((call): ContextCall => ({ id: call.response.callId, read: () => ({ request: call.request, usage: call.response.usage, firstRequest: calls[0]!.request }) })), [calls]);
   const outputs = run?.report?.outputs, entries = outputs && typeof outputs === 'object' ? Object.entries(outputs) : [];
   // A single text result reads as the answer itself; anything else keeps its structure.
   const answer = entries.length === 1 && typeof entries[0]![1] === 'string' ? entries[0]![1] as string : null;
@@ -37,6 +47,8 @@ export function RunResults(p: {
         {p.reason && <p>{p.reason}</p>}
         {p.question && <div className="result-question"><strong>问题</strong><p>{p.question}</p></div>}
         {answer !== null ? <div className="result-answer"><strong>回答</strong><pre className="detail-text">{answer || '（空）'}</pre></div> : outputs ? <StructuredValue key={run.runId} value={outputs} label="收到的结果" expanded /> : <p>这次运行没有得到最终结果。双击组件，可以在“本轮详情”里看它收到和送出了什么。</p>}
+        <UsageLine calls={calls} />
+        {p.showContext && <ContextView key={run.runId} calls={contextCalls} />}
         <button onClick={() => p.inspect(run,false)}>查看每个组件收到和送出了什么</button>
       </> : <div className="ui-empty"><strong>还没有结果</strong><span>点“运行”后，这里会显示模型的回答。</span></div>}
     </details>

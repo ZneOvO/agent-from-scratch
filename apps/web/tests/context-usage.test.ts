@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import type { Message, ModelRequest, ModelResponse } from '@agent-learning/contracts';
+import { contextUsage, estimateTokens, formatShare, messageText, runUsage } from '../src/context/context-usage';
+
+const declaration: ModelRequest['tools'][number] = { type: 'function', function: { name: 'read_webpage', description: '读取网页', parameters: { type: 'object' } } };
+const request = (messages: Message[], tools: ModelRequest['tools'] = []): ModelRequest => ({ bindingId: 'model', messages, maxOutputTokens: 100, tools, requiredCapabilities: [] });
+const usage = (inputTokens: number | null, outputTokens: number | null): ModelResponse['usage'] => ({ inputTokens, outputTokens, totalTokens: null });
+const call: Message = { role: 'assistant', content: null, tool_calls: [{ id: 'call-1', type: 'function', function: { name: 'read_webpage', arguments: '{"url":"https://example.com"}' } }] };
+const system: Message = { role: 'system', content: '一'.repeat(10) }, user: Message = { role: 'user', content: '二'.repeat(30) }, page: Message = { role: 'tool', tool_call_id: 'call-1', content: '三'.repeat(400) };
+
+describe('上下文由哪些部分组成', () => {
+  it('总数用服务商返回的真实值，各部分按字数分，加起来正好是总数', () => {
+    const result = contextUsage(request([system, user, call, page], [declaration]), usage(997, 20));
+    expect(result).toMatchObject({ inputTokens: 997, outputTokens: 20, estimated: false });
+    expect(result.parts.map(part => part.label)).toEqual(['系统提示', '工具定义', '用户消息', '模型回答', '工具结果']);
+    expect(result.parts.reduce((sum, part) => sum + part.tokens, 0)).toBe(997);
+    expect(result.parts.reduce((sum, part) => sum + part.share, 0)).toBeCloseTo(1);
+    const characters = 10 + JSON.stringify([declaration]).length + 30 + messageText(call).length + 400;
+    expect(result.parts.at(-1)!.share).toBeCloseTo(400 / characters);
+  });
+  it('没有内容的部分不列出来', () => {
+    expect(contextUsage(request([user]), usage(12, 3)).parts.map(part => part.id)).toEqual(['user']);
+    expect(contextUsage(request([{ role: 'user', content: '' }]), usage(4, 3)).parts).toEqual([]);
+  });
+  it('工具请求算在模型回答里', () => {
+    expect(messageText(call)).toBe('read_webpage{"url":"https://example.com"}');
+    expect(contextUsage(request([user, call]), usage(50, 1)).parts.map(part => part.id)).toEqual(['user', 'assistant']);
+  });
+  it('服务商没返回输入 token 时按字数估，并标出来', () => {
+    expect(estimateTokens('一'.repeat(10))).toBe(6); expect(estimateTokens('a'.repeat(10))).toBe(3);
+    expect(contextUsage(request([user]), null)).toMatchObject({ inputTokens: 18, outputTokens: null, estimated: true });
+    expect(contextUsage(request([user]), usage(null, 5))).toMatchObject({ inputTokens: 18, outputTokens: 5, estimated: true });
+  });
+});
+describe('之前的对话', () => {
+  const before: Message[] = [{ role: 'user', content: '四'.repeat(50) }, { role: 'assistant', content: '五'.repeat(50) }];
+  it('这次任务前面的消息算之前的对话，系统提示不算', () => {
+    expect(contextUsage(request([system, ...before, { role: 'user', content: '六'.repeat(40) }]), usage(150, 1)).earlierTokens).toBe(100);
+    expect(contextUsage(request([system, user]), usage(40, 1)).earlierTokens).toBe(0);
+  });
+  it('同一次运行的后几次调用，只认第一次调用时就有的对话', () => {
+    const first = request([system, ...before, user]), later = request([...first.messages, call, page, { role: 'user', content: '补充' }]);
+    const total = contextUsage(later, usage(1000, 1), first), characters = later.messages.reduce((sum, message) => sum + messageText(message).length, 0);
+    expect(total.earlierTokens).toBe(Math.round(1000 * 100 / characters));
+  });
+});
+describe('一次运行的用量', () => {
+  const answer = (value: ModelResponse['usage']): ModelResponse => ({ callId: 'c', message: { role: 'assistant', content: '好的' }, completion: 'complete', finishReason: 'stop', usage: value });
+  it('把每次调用加起来', () => {
+    expect(runUsage([{ request: request([user]), response: answer(usage(350, 51)) }, { request: request([user, call, page]), response: answer(usage(4857, 400)) }])).toEqual({ inputTokens: 5207, outputTokens: 451, estimated: false, calls: 2 });
+  });
+  it('有一次没返回真实数，就标成估的；没调用过就不显示', () => {
+    expect(runUsage([{ request: request([user]), response: answer(null) }])).toEqual({ inputTokens: 18, outputTokens: 2, estimated: true, calls: 1 });
+    expect(runUsage([])).toBeNull();
+  });
+});
+it('占比写法', () => { expect([formatShare(0.773), formatShare(0.0004), formatShare(1)]).toEqual(['77.3%', '<0.1%', '100.0%']); });

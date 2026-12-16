@@ -2,6 +2,8 @@
  * At most three lines: what it is, what changing it does, and what to choose here. */
 export const helpText = {
   outputTokens: { title: '单次回复上限', lines: ['模型一次回复最多写多长，单位是 token，大约一两个汉字算 1 个。', '设得太小，回答会被截断；设大一些不会多花钱，只按实际写出的长度计费。', '默认的 8192 就够用。'] },
+  tokenUsage: { title: 'token 用量', lines: ['token 是模型计算长度的单位，大约一两个汉字算 1 个。', '输入是发给模型的全部内容，输出是模型写的回答。服务商按这两个数收费。'] },
+  contextView: { title: '上下文', lines: ['上下文是这一次发给模型的全部内容。模型只看得到这些。', '总数由模型服务返回。它不说每部分各占多少，所以各部分按字数分，写着“约”。', '点一部分，可以看它的原文。'] },
   temperature: { title: 'temperature', lines: ['控制回答的随机程度，范围 0–2。', '调低更稳定，每次说法差不多；调高更发散，也更容易跑题。', '留空就用服务的默认值，一般不用改。'] },
   topP: { title: 'topP', lines: ['另一种控制随机程度的方式，范围 0–1：只从可能性最高的那部分词里挑。', '调低更保守，调高更多样。一般只改 temperature 和 topP 中的一个。', '留空就用服务的默认值。'] },
   thinking: { title: '思考模式', lines: ['让支持推理的模型先“想一想”再回答。', '开启后回答可能更周到，但更慢，也更费 token。', '选“服务默认”就按服务商的设置来。'] },

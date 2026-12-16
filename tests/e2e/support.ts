@@ -31,8 +31,10 @@ export class FakeModel {
     const reply = this.answer?.(seen) ?? demoScript({ messages: seen.messages, tools: seen.tools, model: seen.model }) ?? { text: `没有准备好的回复：${String(seen.messages.at(-1)?.content).slice(0, 80)}` };
     const calls = reply.toolCalls?.map((call, index) => ({ index, id: `e2e-${this.requests.length}-${index}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.arguments) } }));
     const frames = [{ delta: calls ? { content: null, tool_calls: calls } : { content: reply.text }, finish_reason: null }, { delta: {}, finish_reason: calls ? 'tool_calls' : 'stop' }];
+    // 真的服务在最后一块里返回用量。数字按字数随便算一个，够页面显示就行。
+    const usage = { prompt_tokens: Math.ceil(JSON.stringify(seen.messages).length / 3), completion_tokens: Math.ceil(JSON.stringify(reply).length / 3) };
     // 等回复的时候页面可能已经关了。
-    await route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'text/event-stream' }, body: `${frames.map(frame => `data: ${JSON.stringify({ choices: [{ index: 0, ...frame }] })}\n\n`).join('')}data: [DONE]\n\n` }).catch(() => undefined);
+    await route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'text/event-stream' }, body: `${frames.map(frame => `data: ${JSON.stringify({ choices: [{ index: 0, ...frame }] })}\n\n`).join('')}data: ${JSON.stringify({ choices: [], usage })}\n\ndata: [DONE]\n\n` }).catch(() => undefined);
   }
 }
 /** 每个用例都盯着：页面报错、CSP 拦下的东西、发往别处的请求。用例结束时都应该是空的。 */
@@ -67,6 +69,12 @@ export function stored<T>(page: Page, table: string, database = 'agent-learning-
 }
 export const databases = (page: Page) => page.evaluate(async () => (await indexedDB.databases()).map(item => item.name ?? ''));
 
+/** 打开画布右侧的“运行结果”。已经开着就不动。 */
+export async function openResults(page: Page) {
+  const toggle = page.locator('[data-action="toggle-results"]');
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  await expect(page.locator('#workbench-results')).toBeVisible();
+}
 /** 打开学习页面并读完第一关的入场教学。 */
 export async function openCourse(page: Page) { await page.goto('/'); await readTutorial(page, 'connect-model'); }
 export async function openLevel(page: Page, title: string, levelId: string) {
