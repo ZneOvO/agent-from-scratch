@@ -2,7 +2,7 @@
 
 这里是教学页的内容源文件，以及生成图解、录像和素材清单的工具。产品只读取生成好的目录和随包素材，运行时不依赖这个目录。
 
-- 现在的规模：5 关，26 页入场教学，22 个主题共 54 页，合计 80 页；8 段录像。`contentVersion` 2.1.0，`introRevision` 2。
+- 现在的规模：5 关，28 页入场教学，27 个主题共 64 页，合计 92 页；8 段录像。`contentVersion` 都是 2.2.0；`introRevision` 第一、二关是 3，其余是 2。
 - 产物：目录 `apps/web/src/tutorials/catalog/tutorials.json`；素材 `apps/web/public/tutorials/`（图解 `diagrams/v4`，录像 `video/v6`、`video/v7`，清单 `media-manifest.json`）。
 
 ## 文件
@@ -30,7 +30,9 @@
 ## 一、改了文字或图解定义
 
 1. 改 `intro-content.mjs` 或 `topics-content.mjs`。
+   - 版本每关自己写，在 `topics-content.mjs` 里每一关的开头。这一关有任何改动就升 `contentVersion`；入门导览的改动需要学习者重读时，`introRevision` 加一。
 2. 生成图解和目录：`node scripts/tutorials/generate-diagrams.mjs`。
+   - 第五关的 4 张卡片 PNG 每次重新渲染，没改卡片也可能差几个字节。这时用 `git checkout` 还原它们，再做第 3 步。
    - 所有图解写进同一个版本目录（`render-diagrams.mjs` 里的 `version`，现在是 `v4`）。
    - 颜色全部取自 `apps/web/src/styles/tokens.css`，卡片样式从 `canvas.css` 读取，节点的位置和连线端点由 `nodeGeometry` 算出。产品里节点尺寸变了，重新生成即可，不用改坐标。
    - 已核对的录像优先于图解，对应页面不生成图解文件。
@@ -40,6 +42,19 @@
    - 发现没被引用的文件时会报错并给出数量；确认后设 `TUTORIAL_PRUNE=1` 再跑一次，就会删掉它们。
    - 没有变化的素材沿用原来的来源和 `uiSourceCommit`。
 4. 构建后核对素材：`corepack pnpm build`，再 `node scripts/tutorials/verify-dist.mjs`。
+
+### 画 token 和上下文的模板
+
+图里不写具体的数，该写数的地方画灰块；横条的长短只是示意。
+
+| `template` | 画什么 | 另外要写的字段 |
+| --- | --- | --- |
+| `tokens` | 把问题和回答切成一块块 token | `input`、`output`：用 `\|` 标出切在哪里 |
+| `usage` | “运行结果”里回答下面的那行用量 | `sample`：问题和回答 |
+| `context` | 一次调用的“上下文”：横条加各部分的清单 | `shares`：各部分的长短；`focus`：每一步突出 `bar`、`list` 或某一部分；可选 `open`（展开的原文）、`numbers`、`position`（第几次调用） |
+| `contextRows` | 几次调用的横条上下对比 | `bars`：每条按发送先后列出各部分，`again` 标出哪一段是再发一遍的；可选 `againLabel`、`limit`（上限虚线的位置） |
+
+各部分的名字和颜色写在 `render-diagrams.mjs` 的 `PARTS` 里，要和产品的“上下文”（`apps/web/src/context/`）一致。
 
 ## 二、重新捕获第五关的卡片
 

@@ -2,8 +2,8 @@
   {
     "levelId": "connect-model",
     "title": "第一关 · 连接模型",
-    "contentVersion": "2.1.0",
-    "introRevision": 2,
+    "contentVersion": "2.2.0",
+    "introRevision": 3,
     "intro": [
       {
         "id": "l1-intro-idea",
@@ -110,6 +110,47 @@
         },
         "layout": "split",
         "notice": "模型写出了回答，还要连到这里才看得到。"
+      },
+      {
+        "id": "l1-intro-token",
+        "title": "token：模型用它算长度",
+        "body": [
+          "调用模型按用量收费，用量的单位是 token。大约一两个汉字算 1 个 token。",
+          "分两头算：“输入”是发给模型的全部内容，这一关就是你的问题。“输出”是模型写出的回答。",
+          "怎么看：运行以后，“运行结果”里的回答下面，写着输入和输出各多少 token。"
+        ],
+        "media": {
+          "kind": "motion",
+          "alt": "图解：输入，发给模型的问题；输出，模型写出的回答；回答下面，写着两头各多少 token",
+          "fallbackSteps": [
+            "发给模型的问题，切成一个个 token，这是输入。",
+            "模型写出的回答，也按 token 算，这是输出。",
+            "运行以后，回答下面写着这两个数。"
+          ],
+          "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+          "poster": "/tutorials/diagrams/v4/l1-intro-token-poster.svg",
+          "frames": [
+            {
+              "src": "/tutorials/diagrams/v4/l1-intro-token-0.svg",
+              "alt": "发给模型的问题，切成一个个 token，这是输入。",
+              "caption": "发给模型的问题，切成一个个 token，这是输入。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l1-intro-token-1.svg",
+              "alt": "模型写出的回答，也按 token 算，这是输出。",
+              "caption": "模型写出的回答，也按 token 算，这是输出。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l1-intro-token-2.svg",
+              "alt": "运行以后，回答下面写着这两个数。",
+              "caption": "运行以后，回答下面写着这两个数。",
+              "durationMs": 2600
+            }
+          ]
+        },
+        "layout": "split"
       },
       {
         "id": "l1-intro-task",
@@ -457,14 +498,80 @@
             }
           }
         ]
+      },
+      {
+        "id": "token-usage",
+        "title": "token 和用量",
+        "slides": [
+          {
+            "id": "l1-token-line",
+            "title": "看懂“输入”和“输出”",
+            "body": [
+              "想知道一次运行用了多少，就看“运行结果”。回答下面有一行小字，写着输入和输出各多少 token。",
+              "输入是发给模型的全部内容，这一关就是你的问题。输出是模型写出的回答。问题越长，输入越多；回答越长，输出越多。",
+              "token 是模型计算长度的单位，大约一两个汉字算 1 个。每个模型切得不一样，准确的数由服务商返回。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：输入，发给模型的全部内容，这一关就是你的问题；输出，模型写出的回答",
+              "fallbackSteps": [
+                "点“运行”，等回答出来。",
+                "看“输入”：发给模型的问题有多少 token。",
+                "看“输出”：模型写的回答有多少 token。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l1-token-line-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l1-token-line-0.svg",
+                  "alt": "点“运行”，等回答出来。",
+                  "caption": "点“运行”，等回答出来。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l1-token-line-1.svg",
+                  "alt": "看“输入”：发给模型的问题有多少 token。",
+                  "caption": "看“输入”：发给模型的问题有多少 token。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l1-token-line-2.svg",
+                  "alt": "看“输出”：模型写的回答有多少 token。",
+                  "caption": "看“输出”：模型写的回答有多少 token。",
+                  "durationMs": 2600
+                }
+              ]
+            }
+          },
+          {
+            "id": "l1-token-cost",
+            "title": "服务商按 token 收费",
+            "body": [
+              "服务商按 token 收费，输入和输出分开计价。价格在服务商的网站上查。",
+              "点“运行”才会用掉 token。连接模型、改方案和评测都不用。",
+              "想少用一点，就在问题里写清要多长，例如“用两句话解释”。LLM Call 的“单次回复上限”也能限制输出。设得太小，回答会被截断。"
+            ],
+            "media": {
+              "kind": "illustration",
+              "alt": "图解：输入，发给模型的内容；输出，模型写出的回答；不用 token，连接、改方案、评测",
+              "fallbackSteps": [
+                "运行以后，看输入和输出各多少。",
+                "在问题里写清要多长，回答就不会太长。",
+                "价格到服务商的网站上查。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "src": "/tutorials/diagrams/v4/l1-token-cost-poster.svg"
+            }
+          }
+        ]
       }
     ]
   },
   {
     "levelId": "compose-messages",
     "title": "第二关 · 组装消息",
-    "contentVersion": "2.1.0",
-    "introRevision": 2,
+    "contentVersion": "2.2.0",
+    "introRevision": 3,
     "intro": [
       {
         "id": "l2-intro-idea",
@@ -571,6 +678,48 @@
         },
         "layout": "split",
         "notice": "之前的对话和这次的问题各接各的端口，角色才不会弄混。"
+      },
+      {
+        "id": "l2-intro-context",
+        "title": "上下文：模型这次能看到的全部内容",
+        "body": [
+          "模型只看得到这一次发给它的内容。这些内容合起来，就叫“上下文”。",
+          "有什么：这一关有系统提示、之前的对话和这次的问题。之前的对话里，既有你说的话，也有模型的回答。",
+          "怎么看：运行以后，“运行结果”里有一块“上下文”，列出各部分占多少。"
+        ],
+        "media": {
+          "kind": "motion",
+          "alt": "图解：系统提示，你给模型定的规矩；用户消息，你之前说的话，加上这次的问题；模型回答，模型之前的回答",
+          "fallbackSteps": [
+            "系统提示：你给模型定的规矩。",
+            "用户消息：你之前说的话，加上这次的问题。",
+            "模型回答：模型之前的回答，也会再发给它。"
+          ],
+          "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+          "poster": "/tutorials/diagrams/v4/l2-intro-context-poster.svg",
+          "frames": [
+            {
+              "src": "/tutorials/diagrams/v4/l2-intro-context-0.svg",
+              "alt": "系统提示：你给模型定的规矩。",
+              "caption": "系统提示：你给模型定的规矩。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l2-intro-context-1.svg",
+              "alt": "用户消息：你之前说的话，加上这次的问题。",
+              "caption": "用户消息：你之前说的话，加上这次的问题。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l2-intro-context-2.svg",
+              "alt": "模型回答：模型之前的回答，也会再发给它。",
+              "caption": "模型回答：模型之前的回答，也会再发给它。",
+              "durationMs": 2600
+            }
+          ]
+        },
+        "layout": "split",
+        "notice": "没放进上下文的内容，模型不知道。"
       },
       {
         "id": "l2-intro-task",
@@ -862,13 +1011,79 @@
             }
           }
         ]
+      },
+      {
+        "id": "context-view",
+        "title": "看懂“上下文”",
+        "slides": [
+          {
+            "id": "l2-context-panel",
+            "title": "“上下文”这一块怎么看",
+            "body": [
+              "想知道模型这次看到了什么，就看“运行结果”里的“上下文”。横条是发给模型的全部内容，一种颜色是一部分。",
+              "横条下面列出各部分和占比。点一部分，就能展开它的原文。",
+              "服务商只返回总数，不说每部分各多少。各部分是按字数分的，所以写着“约”。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：系统提示，你给模型定的规矩；用户消息，你说过的话；模型回答，模型之前的回答",
+              "fallbackSteps": [
+                "横条是这次发给模型的全部内容。",
+                "下面列出每一部分，和它占多少。",
+                "点一部分，展开看原文。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l2-context-panel-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l2-context-panel-0.svg",
+                  "alt": "横条是这次发给模型的全部内容。",
+                  "caption": "横条是这次发给模型的全部内容。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l2-context-panel-1.svg",
+                  "alt": "下面列出每一部分，和它占多少。",
+                  "caption": "下面列出每一部分，和它占多少。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l2-context-panel-2.svg",
+                  "alt": "点一部分，展开看原文。",
+                  "caption": "点一部分，展开看原文。",
+                  "durationMs": 2600
+                }
+              ]
+            }
+          },
+          {
+            "id": "l2-context-history",
+            "title": "没发过去的，模型不知道",
+            "body": [
+              "你说过“每次只能学习 30 分钟”，模型为什么还是忘了？先看这句话在不在上下文里。“历史消息”没接进消息组装，它就没发过去。",
+              "每加入一轮问答，上下文就长一截。“上下文”最下面写着“其中，之前的对话约……token”，说的就是这一截。",
+              "模型答得不对，先点开各部分看原文。它要的信息不在里面，就先补上。"
+            ],
+            "media": {
+              "kind": "illustration",
+              "alt": "图解：第 1 轮，系统提示和这次的问题；第 3 轮，多了前两轮的问答；第 3 轮，历史没接上，模型看不到前两轮说过什么",
+              "fallbackSteps": [
+                "第 1 轮还没有历史，上下文很短。",
+                "第 3 轮带上了前两轮的问答，上下文变长。",
+                "历史没接上，上下文里就没有之前的对话。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "src": "/tutorials/diagrams/v4/l2-context-history-poster.svg"
+            }
+          }
+        ]
       }
     ]
   },
   {
     "levelId": "call-tools",
     "title": "第三关 · 调用工具",
-    "contentVersion": "2.1.0",
+    "contentVersion": "2.2.0",
     "introRevision": 2,
     "intro": [
       {
@@ -1242,13 +1457,79 @@
             }
           }
         ]
+      },
+      {
+        "id": "context-view",
+        "title": "工具也占上下文",
+        "slides": [
+          {
+            "id": "l3-context-tools",
+            "title": "工具定义也占上下文",
+            "body": [
+              "模型读了工具定义，才知道有什么工具。所以工具定义也要发给模型，也占上下文。",
+              "运行以后看“运行结果”里的“上下文”，这一关多了“工具定义”。点开它，就是你写给模型的说明书。",
+              "每次调用都会带上工具定义。工具越多、说明越长，占得越多。把用途和网址说明写清楚就够了。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：系统提示，你给模型定的规矩；工具定义，read_webpage 的用途和参数；用户消息，这次要读哪个网页",
+              "fallbackSteps": [
+                "工具定义：和消息一起发给模型。",
+                "用户消息：写着这次要读哪个网页。",
+                "系统提示：你定的规矩，照样在里面。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l3-context-tools-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l3-context-tools-0.svg",
+                  "alt": "工具定义：和消息一起发给模型。",
+                  "caption": "工具定义：和消息一起发给模型。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l3-context-tools-1.svg",
+                  "alt": "用户消息：写着这次要读哪个网页。",
+                  "caption": "用户消息：写着这次要读哪个网页。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l3-context-tools-2.svg",
+                  "alt": "系统提示：你定的规矩，照样在里面。",
+                  "caption": "系统提示：你定的规矩，照样在里面。",
+                  "durationMs": 2600
+                }
+              ]
+            }
+          },
+          {
+            "id": "l3-context-page",
+            "title": "一页网页就可能占大半",
+            "body": [
+              "工具结果交回模型，也占上下文。网页正文很长，一页就可能占掉大半。",
+              "这一关的“上下文”里还没有它。读到的内容直接送到实际输出，没有再发给模型。",
+              "第四关会把工具结果交回模型。到时“上下文”里会多出“工具结果”，看看它占多少。"
+            ],
+            "media": {
+              "kind": "illustration",
+              "alt": "图解：第三关，读到的网页没有发给模型；第四关，读到的网页交回了模型",
+              "fallbackSteps": [
+                "这一关，网页内容直接送到实际输出。",
+                "第四关，网页内容交回模型，占进上下文。",
+                "运行以后，在“上下文”里看“工具结果”占多少。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "src": "/tutorials/diagrams/v4/l3-context-page-poster.svg"
+            }
+          }
+        ]
       }
     ]
   },
   {
     "levelId": "build-loop",
     "title": "第四关 · 搭建循环",
-    "contentVersion": "2.1.0",
+    "contentVersion": "2.2.0",
     "introRevision": 2,
     "intro": [
       {
@@ -1782,13 +2063,79 @@
             }
           }
         ]
+      },
+      {
+        "id": "context-view",
+        "title": "循环里的上下文",
+        "slides": [
+          {
+            "id": "l4-context-grows",
+            "title": "每次调用，都整包重发",
+            "body": [
+              "模型不记得上一次调用。循环每转一圈，都要把之前的内容整包再发一遍，再加上新的工具请求和工具结果。",
+              "所以上下文一次比一次大。模型一次读一页的话，第 2 次调用多一页网页，第 3 次又多一页。",
+              "每次调用都按整包算输入。圈数越多，用掉的 token 越多。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：第 1 次调用，系统提示、工具定义和问题；第 2 次调用，加上读到的第一页；第 3 次调用，再加上读到的第二页",
+              "fallbackSteps": [
+                "第 1 次调用：系统提示、工具定义和问题。",
+                "第 2 次调用：之前的再发一遍，加上第一页。",
+                "第 3 次调用：全部再发一遍，加上第二页。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l4-context-grows-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l4-context-grows-0.svg",
+                  "alt": "第 1 次调用：系统提示、工具定义和问题。",
+                  "caption": "第 1 次调用：系统提示、工具定义和问题。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l4-context-grows-1.svg",
+                  "alt": "第 2 次调用：之前的再发一遍，加上第一页。",
+                  "caption": "第 2 次调用：之前的再发一遍，加上第一页。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l4-context-grows-2.svg",
+                  "alt": "第 3 次调用：全部再发一遍，加上第二页。",
+                  "caption": "第 3 次调用：全部再发一遍，加上第二页。",
+                  "durationMs": 2600
+                }
+              ]
+            }
+          },
+          {
+            "id": "l4-context-calls",
+            "title": "逐次翻看，找出谁占得多",
+            "body": [
+              "想知道上下文是怎么变大的，就一次一次地看。在“上下文”里点“上一次”“下一次”，翻到想看的那次调用。上面写着“第 2 次调用，共 3 次”。",
+              "“模型回答”里有它提出的工具请求，“工具结果”里是读到的网页。点开就能看原文。",
+              "占得最多的通常是工具结果。想省 token，就让模型只读用得上的网页，读过的别再读。"
+            ],
+            "media": {
+              "kind": "illustration",
+              "alt": "图解：系统提示，你给模型定的规矩；工具定义，read_webpage 的用途和参数；用户消息，这次的问题；模型回答，它提出的工具请求；工具结果，读到的网页内容",
+              "fallbackSteps": [
+                "运行以后，打开“运行结果”，找到“上下文”。",
+                "点“上一次”“下一次”，一次一次地看。",
+                "看哪一部分占得最多，点开看原文。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "src": "/tutorials/diagrams/v4/l4-context-calls-poster.svg"
+            }
+          }
+        ]
       }
     ]
   },
   {
     "levelId": "session-control",
     "title": "第五关 · 会话与运行控制",
-    "contentVersion": "2.1.0",
+    "contentVersion": "2.2.0",
     "introRevision": 2,
     "intro": [
       {
@@ -2513,6 +2860,72 @@
               ],
               "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
               "src": "/tutorials/diagrams/v4/l5-deliver-poster.svg"
+            }
+          }
+        ]
+      },
+      {
+        "id": "context-view",
+        "title": "会话里的上下文",
+        "slides": [
+          {
+            "id": "l5-context-runs",
+            "title": "之前的对话，会一直带下去",
+            "body": [
+              "“载入会话”把存下的对话整份带进新的一次运行。所以第 3 轮一开始，上下文里就有第 2 轮的网页和笔记。",
+              "在“会话”里看“上下文”，能翻看这个会话的每次调用，前几次运行的也在。最下面的“其中，之前的对话约……token”，说的就是带进来的这一份。",
+              "A 和 B 各存各的对话，上下文也各算各的。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：第 2 轮，读一页网页，写成笔记；第 3 轮，带着第 2 轮的对话，整理速查版；第 4 轮，带着前两轮的对话，又读了一页",
+              "fallbackSteps": [
+                "第 2 轮：读一页网页，写成笔记，存进会话。",
+                "第 3 轮：一开始就带着第 2 轮的对话。",
+                "第 4 轮：带着前两轮的对话，又读一页网页。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l5-context-runs-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l5-context-runs-0.svg",
+                  "alt": "第 2 轮：读一页网页，写成笔记，存进会话。",
+                  "caption": "第 2 轮：读一页网页，写成笔记，存进会话。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l5-context-runs-1.svg",
+                  "alt": "第 3 轮：一开始就带着第 2 轮的对话。",
+                  "caption": "第 3 轮：一开始就带着第 2 轮的对话。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l5-context-runs-2.svg",
+                  "alt": "第 4 轮：带着前两轮的对话，又读一页网页。",
+                  "caption": "第 4 轮：带着前两轮的对话，又读一页网页。",
+                  "durationMs": 2600
+                }
+              ]
+            }
+          },
+          {
+            "id": "l5-context-full",
+            "title": "越积越多，放不下怎么办",
+            "body": [
+              "会话里的对话只会越存越多。聊得越久，每次要发的内容越长，用掉的 token 也越多。",
+              "模型一次能收下的内容有上限。一直积下去，总有放不下的时候。",
+              "办法是把旧对话整理短，腾出地方。怎么整理、留下什么，第六关学。"
+            ],
+            "media": {
+              "kind": "illustration",
+              "alt": "图解：刚开始，还很宽松；多聊几次，快到上限了；一直聊下去，放不下了",
+              "fallbackSteps": [
+                "刚开始，离上限还很远。",
+                "多聊几次，内容越来越长。",
+                "一直聊下去，就会超过上限。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "src": "/tutorials/diagrams/v4/l5-context-full-poster.svg"
             }
           }
         ]
