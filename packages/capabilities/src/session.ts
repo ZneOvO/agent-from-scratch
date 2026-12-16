@@ -15,15 +15,16 @@ function session(context: CapabilityContext) {
   if (!context.session) throw Object.assign(new Error('Controlled session handle required'), { diagnostic: { code: 'SESSION_PORT_REQUIRED', source: 'configuration', severity: 'error', message: 'Session capability requires the platform run-scoped port.', path: [], retryable: false } });
   return context.session;
 }
-function step(outputs: unknown, exit = 'next') { return { outputs: JsonObjectSchema.parse(outputs), exit, stateChanges: [] }; }
+export function step(outputs: unknown, exit = 'next') { return { outputs: JsonObjectSchema.parse(outputs), exit, stateChanges: [] }; }
 type Port = [string, PortDefinition['dataType'], boolean, z.ZodType];
-function registration(id: string, title: string, inputs: Port[], outputs: Port[], execute: CapabilityExecutor, exits = ['next']): CapabilityRegistration {
+/** config：组件的设置。会话组件都没有设置，上下文组件有。 */
+export function registration(id: string, title: string, inputs: Port[], outputs: Port[], execute: CapabilityExecutor, exits = ['next'], config: z.ZodType = Empty): CapabilityRegistration {
   const validator = (schema: z.ZodType): Validator<JsonValue> => ({ safeParse(value) { const result = schema.safeParse(value); return result.success ? JsonValueSchema.safeParse(value) : result; } });
   const ports = (entries: Port[]) => entries.map(([name, dataType, required, schema]) => ({ name, dataType, required, schema: publicSchema(schema) }));
-  const configSchema = publicSchema(Empty);
+  const configSchema = publicSchema(config);
   return {
     definition: { id, version: SESSION_CONTROL_VERSION, kind: 'primitive', title, description: title, configSchema, inputs: ports(inputs), outputs: ports(outputs), exits, requiredModelCapabilities: [], presentation: presentation(configSchema) },
-    configValidator: Empty as Validator<JsonObject>, inputValidators: Object.fromEntries(inputs.map(([name, , , schema]) => [name, validator(schema)])), outputValidators: Object.fromEntries(outputs.map(([name, , , schema]) => [name, validator(schema)])), execute,
+    configValidator: config as Validator<JsonObject>, inputValidators: Object.fromEntries(inputs.map(([name, , , schema]) => [name, validator(schema)])), outputValidators: Object.fromEntries(outputs.map(([name, , , schema]) => [name, validator(schema)])), execute,
     projectNode(node, context) {
       const values = Object.entries(context.inputExpressions).map(([key, expression]) => `${JSON.stringify(key)}: ${expression}`).join(', ');
       return { code: `return await helpers.step(${JSON.stringify(node.kind)}, ${JSON.stringify(node.version)}, ${javascriptLiteral(node.config)}, { ${values} }, context);`, outputExpressions: Object.fromEntries(outputs.map(([name]) => [name, `outputs.${name}`])) };

@@ -27,11 +27,16 @@ export const SourceMapSchema = z.strictObject({ entries: z.array(SourceLocationS
 export type SourceMap = z.infer<typeof SourceMapSchema>;
 export const LoopRegionSchema = z.strictObject({ regionId: IdSchema, agentSpecId: IdSchema, headerNodeId: IdSchema, nodeIds: z.array(IdSchema).min(1), backEdges: z.array(EdgeSpecSchema).min(1), parentRegionId: IdSchema.nullable() });
 export const InputAvailabilitySchema = z.strictObject({ agentSpecId: IdSchema, nodeId: IdSchema, inputPort: IdSchema, producerNodeId: IdSchema, producerPort: IdSchema, guaranteed: z.literal(true), regionIds: z.array(IdSchema) });
+/** 能单独运行的一组组件，例如压缩组件群：从 entryNodeId 开始，做完 exitNodeId 就停。编译器从接线里认出来，不用学习者声明。 */
+export const ComponentGroupSchema = z.strictObject({ groupId: IdSchema, agentSpecId: IdSchema, entryNodeId: IdSchema, exitNodeId: IdSchema, nodeIds: z.array(IdSchema).min(1) });
+export type ComponentGroup = z.infer<typeof ComponentGroupSchema>;
 export const ProgramSchema = z.strictObject({
   programVersion: z.literal(VERSIONS.program), solutionSchemaVersion: z.literal(VERSIONS.solutionSchema),
   agents: z.array(AgentSpecSchema).length(1), entryAgentId: IdSchema, bindings: z.array(BindingSpecSchema),
   dependencies: z.array(DependencySnapshotSchema), sourceMap: SourceMapSchema,
-  loopRegions: z.array(LoopRegionSchema), inputAvailability: z.array(InputAvailabilitySchema)
+  loopRegions: z.array(LoopRegionSchema), inputAvailability: z.array(InputAvailabilitySchema),
+  // 没有组件群的方案不写这一项：第 1–5 关的程序和以前一字不差。
+  groups: z.array(ComponentGroupSchema).optional()
 });
 export type Program = z.infer<typeof ProgramSchema>;
 export type LoopRegion = z.infer<typeof LoopRegionSchema>;
