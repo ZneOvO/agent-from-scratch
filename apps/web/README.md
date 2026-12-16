@@ -5,7 +5,7 @@
 ## 它做什么
 
 - React 19 + Vite 的单页应用。入口是 `index.html` → `src/main.tsx` → `WorkspaceApp`。
-- 学习者在这里做三件事：在画布工作台上搭第 1–4 关的方案；在第五关编辑 Agent 内核，并在会话页里和它对话；读教学页。
+- 学习者在这里做三件事：在画布工作台上搭第 1–4 关的方案；从第五关起编辑 Agent 内核，并在会话页里和它对话；读教学页。
 - 界面组件不调用模型、不执行工具、不判分，这些都在本地后端（`src/local-backend/`）。
 - 除了 `src/local-backend/`，界面只导入 `packages/levels`、`authoring`、`capabilities` 和 `integrations/src/model-presets.ts`。`src/local-backend/` 另外导入 `runtime`、`evaluation`、`environments` 和 `integrations`。
 - 数据都存在浏览器的 IndexedDB，见下面“本地存储”。
@@ -23,8 +23,8 @@
 | `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、运行进度 `canvas-runtime-observer.ts`；会话关卡的 `session-start.ts`（第一份草稿从哪来）、`session-store.ts`、`session-lease.ts`、`session-presence.ts`；页面桥接的接口 `page-bridge.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
 | `context/` | 用量和上下文页：`context-usage.ts` 算每部分占多少，`ContextView.tsx` 显示。见下面“用量和上下文页” |
 | `editor/sharedcanvas/` | 画布组件 `TeachingCanvas`（基于 `@xyflow/react`）：节点外观、端口中文名（`visual-model.ts`）、连线、手势、布局 |
-| `editor/loop/`、`editor/session/` | 第五关的内核编辑器：`SessionKernelEditor` 里面用 `LoopEditor` |
-| `levels/session/` | 会话关卡的页面骨架 `SessionWorkspace`（四个标签：`lesson`、`kernel`、`sessions`、`delivery`）、任务卡、输入列表、连接。一关的页面定义写法在 `page.ts`，登记在 `pages.ts`，第五关自己的文字和作品显示在 `level-05/` |
+| `editor/loop/`、`editor/session/` | 第五关起的内核编辑器：`SessionKernelEditor` 里面用 `LoopEditor` |
+| `levels/session/` | 会话关卡的页面骨架 `SessionWorkspace`（四个标签：`lesson`、`kernel`、`sessions`、`delivery`）、任务卡、输入列表、连接。一关的页面定义写法在 `page.ts`，登记在 `pages.ts`，每关自己的文字和作品显示在 `level-05/`、`level-06/`。`ContextPanel.tsx` 是上下文面板：教学窗口、压缩、撤销、试两种设置、压缩设置 |
 | `levels/course.tsx` | `initializeCourseDraft`，由 `main.tsx` 传入。现在只在打开第五关时被调用，而它只处理第一、三关的草稿，所以实际不改任何东西 |
 | `tutorials/` | 教学页，见 [tutorials/README.md](src/tutorials/README.md) |
 | `credentials/` | 模型连接：`connection-controller.ts`（连接控制器）、`use-document-connections.ts`、`connection-metadata.ts`、`session.ts`（每个连接现在的授权状态，不含 key） |
@@ -35,7 +35,7 @@
 
 ## 用量和上下文页
 
-- 第 1 关起，“运行结果”里有一行输入、输出 token。第 2 关起多一块“上下文”；第五关在“会话”标签页里，跨多次运行。
+- 第 1 关起，“运行结果”里有一行输入、输出 token。第 2 关起多一块“上下文”；第五关起在“会话”标签页里，跨多次运行。第六关有教学窗口：占比按窗口算，多出“空闲”“摘要”和阈值线，最后一张是“现在”，也就是下次运行会带上的内容。
 - 数据来自已有的运行记录，只是显示出来。不影响运行、判分和方案身份，旧的运行记录也能看。
 - **总数是真的，各部分是分出来的。** 服务商只返回输入和输出的总数，所以各部分按字数分摊，加起来正好等于总数，写着“约”。英文比中文省 token，中英混在一起时，各部分会有偏差。
 - 服务商没返回用量时（演示也是），总数按字数估：一个汉字 0.6 token，一个英文字符 0.3 token，并写明是估的。比例来自 DeepSeek 文档。
@@ -109,9 +109,10 @@
 | `start.tsx` | `createDemoRuntime()`：装上带回放的本地后端和演示自己的存储；`DemoApp`：先显示准备进度，准备好以后渲染平时的 `WorkspaceApp` |
 | `director.ts` | `seedDemo()`：用参考方案把第 1–4 关的练习和正式题各跑一遍（18 次运行），写草稿，把入场教学标成读过，绑占位连接。跑过的不重跑，看演示的人改过的草稿不覆盖 |
 | `graphs.ts` | 各关的参考方案（画布图）和第二关各轮练习的图。端到端测试和教学录像也用 |
+| `rain-night.ts` | 第六关的回放。只看这次真正收到的消息来回答，所以压缩时丢了的要求，公告里真的会漏；用量按字数模拟 |
 | `script.ts` | 回放脚本：演示里模型说的每一句话，手写。按这次请求的内容决定回什么，认不出的请求回一句固定的说明。端到端测试的假模型也用它 |
 
-- **界面上跟着变的地方**：`WorkspaceApp` 顶部的说明条和“看演示 / 退出演示”链接；第五关 `SessionWorkspace` 在演示里把输入框预先填好示例文字、默认打开“自动帮我发送”、“进入第 N 轮”直接换成那一轮的参考接线。
+- **界面上跟着变的地方**：`WorkspaceApp` 顶部的说明条和“看演示 / 退出演示”链接；第五、六关 `SessionWorkspace` 在演示里把输入框预先填好示例文字、默认打开“自动帮我发送”、“进入第 N 轮”直接换成那一轮的参考接线。会话关卡在演示里都能直接进：前一关没做过，就用它的参考方案开始（`workspace/session-start.ts`）。
 - **存储**：演示的 IndexedDB 数据库和 localStorage 记录名字都以 `agent-learning-demo-` 开头，运行记录的库名里来源是 `test`。演示里不打开学习者的库。
 - **占位连接**：演示绑一个 `demo-` 开头的占位连接，里面不是 key，只是为了让页面认为“已经连上”。
 

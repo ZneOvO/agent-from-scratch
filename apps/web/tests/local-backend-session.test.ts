@@ -25,7 +25,7 @@ describe('第五关：本地后端', () => {
     const page = await open({ wire: sessionWire() });
     const { course } = await page.ok(`/courses/${VERSIONS.course}`);
     expect(course.levels.map((level: { id: string }) => level.id)).toContain('session-control');
-    expect(course.levels).toHaveLength(5);
+    expect(course.levels).toHaveLength(6);
     expect((await page.ok('/levels/session-control/1.0.0')).level.id).toBe('session-control');
   });
 

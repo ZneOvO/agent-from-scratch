@@ -62,7 +62,8 @@ export function LoopEditor({ solution, scope, diagnostics, onChange, editorState
   const names = useMemo(() => ({ ...componentNames(solution), ...scope.labels }), [solution, scope.labels]);
   const kindOf = (nodeId: string) => flow?.nodes.find(n => n.id === nodeId)?.kind;
   const label = (nodeId: string, port: string) => portName(kindOf(nodeId), port);
-  const nodes = [...(flow?.nodes ?? [])].filter(n => scope.visibleNodeIds.includes(n.id)).sort((a, b) => (order.indexOf(a.id) < 0 ? 999 : order.indexOf(a.id)) - (order.indexOf(b.id) < 0 ? 999 : order.indexOf(b.id)));
+  const place = (ids: readonly string[] | undefined, id: string) => { const index = ids?.indexOf(id) ?? -1; return index < 0 ? 999 : index; };
+  const nodes = [...(flow?.nodes ?? [])].filter(n => scope.visibleNodeIds.includes(n.id)).sort((a, b) => place(order, a.id) - place(order, b.id) || place(scope.order, a.id) - place(scope.order, b.id));
   useLayoutEffect(() => {
     const el = canvas.current;
     if (!el) return;

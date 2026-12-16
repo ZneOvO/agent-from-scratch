@@ -1,7 +1,7 @@
 import {readFile,writeFile,readdir,rm} from 'node:fs/promises';
 import {join,relative} from 'node:path';
 import {createHash} from 'node:crypto';
-import {uiSourceCommit,officialSources} from './content-data.mjs';
+import {uiSourceCommit,sourceCommitOf,officialSources} from './content-data.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const path='apps/web/public/tutorials/media-manifest.json',previous=JSON.parse(await readFile(path,'utf8'));
 import {evidenceDirectory as evidence} from './evidence.mjs';
@@ -14,7 +14,7 @@ for(const t of catalog)for(const p of [...t.intro,...t.topics.flatMap(x=>x.slide
 }
 const assets=[];
 for(const [path,pages] of refs){
- const bytes=await readFile('apps/web/public'+path);let width,height,durationSeconds=0,format,sourceCommit=uiSourceCommit;
+ const bytes=await readFile('apps/web/public'+path);let width,height,durationSeconds=0,format,sourceCommit=sourceCommitOf(pages[0].levelId);
  const retained=[...previous.assets,...(previous.retainedHistoricalAssets??[])].find(asset=>asset.path===path&&asset.sha256===sha(bytes));
  if(path.endsWith('.svg')){const s=bytes.toString();width=Number(s.match(/width="(\d+)"/)[1]);height=Number(s.match(/height="(\d+)"/)[1]);format='image/svg+xml';}
  else{

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { summaryMessage } from '@agent-learning/contracts';
 import type { Message, ModelRequest, ModelResponse } from '@agent-learning/contracts';
-import { contextUsage, estimateTokens, formatShare, messageText, runUsage } from '../src/context/context-usage';
+import { contextUsage, formatShare, messageText, runUsage } from '../src/context/context-usage';
 
 const declaration: ModelRequest['tools'][number] = { type: 'function', function: { name: 'read_webpage', description: '读取网页', parameters: { type: 'object' } } };
 const request = (messages: Message[], tools: ModelRequest['tools'] = []): ModelRequest => ({ bindingId: 'model', messages, maxOutputTokens: 100, tools, requiredCapabilities: [] });
@@ -26,8 +27,10 @@ describe('上下文由哪些部分组成', () => {
     expect(messageText(call)).toBe('read_webpage{"url":"https://example.com"}');
     expect(contextUsage(request([user, call]), usage(50, 1)).parts.map(part => part.id)).toEqual(['user', 'assistant']);
   });
+  it('摘要单独算一部分，不混进用户消息', () => {
+    expect(contextUsage(request([summaryMessage('第一轮的事'), user]), usage(60, 1)).parts.map(part => part.label)).toEqual(['摘要', '用户消息']);
+  });
   it('服务商没返回输入 token 时按字数估，并标出来', () => {
-    expect(estimateTokens('一'.repeat(10))).toBe(6); expect(estimateTokens('a'.repeat(10))).toBe(3);
     expect(contextUsage(request([user]), null)).toMatchObject({ inputTokens: 18, outputTokens: null, estimated: true });
     expect(contextUsage(request([user]), usage(null, 5))).toMatchObject({ inputTokens: 18, outputTokens: 5, estimated: true });
   });

@@ -4,9 +4,9 @@
 
 ## 它做什么
 
-- 提供课程目录：已发布五关（`connect-model`、`compose-messages`、`call-tools`、`build-loop`、`session-control`）的关卡清单、先修关系和课程版本（课程 `1.2.0`，产品 `0.5.0`）。第 6–11 关列在 `UPCOMING_LEVELS`，只有名字和一句话，页面标“未开放”。
+- 提供课程目录：已发布六关（`connect-model`、`compose-messages`、`call-tools`、`build-loop`、`session-control`、`context-management`）的关卡清单、先修关系和课程版本（课程 `1.2.0`，产品 `0.6.0`）。第 7–11 关列在 `UPCOMING_LEVELS`，只有名字和一句话，页面标“未开放”。
 - 提供第 1–4 关画布用的练习轮数和正式题。
-- 提供会话关卡的定义写法和登记表，以及第五关的定义：五轮方案推进、参考接线、示例输入、作品格式和固定题。
+- 提供会话关卡的定义写法和登记表，以及第五、六关的定义：五轮方案推进、参考接线、示例输入、作品格式和固定题。
 - 提供关与关之间的方案继承：把上一关通过的方案变成下一关的起点，不带对话和密钥。
 - `server/` 把清单配上任务环境、判定和执行配置，组成后端注册用的关卡包。
 
@@ -20,7 +20,8 @@
 - 第五关方案：`importBuildLoopToSession(completion)` / `importBuildLoopExecution(solution)`（从第四关方案生成起点）、`advanceSessionSolution(previous, round)`（进入下一轮，新组件留空待接）、`sessionRoundReference(source, round)`（参考接线）、`sessionRoundScope(solution, round)`（这一轮能改哪些端口）、`sessionControlRules(round?, maxModelCalls?, solution?, budgetPolicy?)`。
 - 第五关文字和输入：`sessionRoundInput(round, topic)`、`sessionArtifactFormat(topic)`、`sessionRoundLesson(round)`、`sessionFixedInput(...)`、`SESSION_ROUNDS`。
 - 第五关作品：`SessionArtifactSchema`、`parseSessionArtifact(output, expected?)`、`compareSessionArtifacts(exercise, final)`、`sessionArtifactView`、`SESSION_PUBLIC_QUESTIONS`、`SESSION_ARTIFACT_LIMITS`。
-- 会话关卡框架：`defineSessionLevel(definition)`、`SESSION_LEVELS`、`getSessionLevel(levelId)`、`roundOfSolution(definition, solution)`（方案做到第几轮）、`roundPractised(definition, round, archive)`（这一轮算不算做过）、`completedRuns(archive)`（正常跑完的运行和它用的方案，给关卡自己判断用）。第五关的定义是 `sessionControlDefinition`。
+- 会话关卡框架：`defineSessionLevel(definition)`、`SESSION_LEVELS`、`getSessionLevel(levelId)`、`roundOfSolution(definition, solution)`（方案做到第几轮）、`roundPractised(definition, round, archive)`（这一轮算不算做过）、`completedRuns(archive)`（正常跑完的运行和它用的方案，给关卡自己判断用）。第五、六关的定义是 `sessionControlDefinition`、`contextManagementDefinition`。
+- 第六关：`RAIN_NIGHT_INPUTS`（七条示例文字）、`nextRainInput(round, archive)`（这一步用哪条）、`materialReads(archive)`（读过哪些资料）、`COMPACTION_TRIALS`、`keptRequirements(messages)`（要求清单）、`parseRainNotice(output)`、`checkRainNotice(notice, output)`。
 - 第 1–4 关 v1 清单配套的函数（输入构造与校验、骨架、结果解析）：`connectModelInput`、`composeMessagesInput`、`parseLearningPlan`、`callToolsInput`、`normalizeTaskUrl`、`buildLoopSkeleton`、`buildLoopRules`、`parseKnowledgeCards`、`importCallToolsToBuildLoop` 等。
 
 ### `server/index.ts`：只在后端用，浏览器代码不要导入
@@ -45,11 +46,14 @@
 | `src/session-control.ts` | 第五关：清单、五轮推进、参考接线、示例输入、教学正文，和它的定义 `sessionControlDefinition` |
 | `src/session-artifact.ts` | 作品格式、固定题、作品解析和前后对比 |
 | `src/course-webpages.ts` | `COURSE_WEBPAGES`：课程会读到的 5 个真实网页地址，照这个列表生成快照（`corepack pnpm webpage-library:build`）。`ORIGINAL_WEBPAGES`：自己写的虚构资料，网址对应哪份原文（`corepack pnpm exec tsx scripts/build-original-webpages.ts`） |
-| `src/rain-night.ts` | 第六关的判分数据：三份资料的名字和网址、13 个标准时间、两个标准答案。还没有关卡在用，也没有从 `src/index.ts` 导出 |
+| `src/context-management.ts` | 第六关：清单、五轮推进、参考接线、示例文字、每轮怎样算做完、教学窗口和上限，和它的定义 |
+| `src/rain-notice.ts` | 第六关的公告：交付用的任务原文、格式、逐条判定 |
+| `src/rain-night.ts` | 第六关的判分数据：三份资料的名字和网址、13 个标准时间、两个标准答案 |
 | `materials/` | 虚构资料的原文。怎么写、改之前要看什么，见 [materials/README.md](materials/README.md) |
 | `server/index.ts` | 关卡包类型、第一关关卡包、课程注册、依赖摘要 |
 | `server/compose-messages.ts`、`call-tools.ts`、`build-loop.ts` | 第 2–4 关的 v1 Judge 和关卡包 |
 | `server/session-level.ts` | 由定义生成会话关卡的关卡包 |
+| `server/context-management.ts` | 第六关关卡包 |
 | `server/session-control.ts` | 第五关关卡包：身份用的说明文字，和旧预算那一份 |
 | `server/session-legacy-v1.json` | 旧预算（单次回复 4096 token）下第五关的清单和依赖内容，原样冻结 |
 | `server/validation.ts` | 关卡包一致性检查 |
@@ -89,11 +93,11 @@
 
 先写好关卡细案并得到确认，再动手。
 
-1. **定义**：在 `src/` 加一个文件，用 `defineSessionLevel({ … })` 写出轮次、主题、示例输入、交付选哪几次运行、继承哪一关和上限。轮次之间靠“新开放的组件”区分：方案里有第几轮的组件，就算做到第几轮。没有新组件的轮次，`opens` 写空的，再写 `practised(archive)` 说明怎样算做完；有新组件的轮次也可以写，写了就听它的。登记到 `src/session-levels.ts` 的 `SESSION_LEVELS`。
+1. **定义**：在 `src/` 加一个文件，用 `defineSessionLevel({ … })` 写出轮次、主题、示例输入、交付选哪几次运行、继承哪一关和上限。轮次之间靠“新开放的组件”区分：方案里有第几轮的组件，就算做到第几轮。没有新组件的轮次，`opens` 写空的，再写 `practised(archive)` 说明怎样算做完；有新组件的轮次也可以写，写了就听它的。一轮里有好几步、每步用不同示例文字的，写 `nextInput(round, archive)`。`scope()` 里写了 `focusNodeIds`，接线页就默认只显示这些组件。登记到 `src/session-levels.ts` 的 `SESSION_LEVELS`。
 2. **课程目录**：清单加进 `src/index.ts` 的 `publishedPackages`，同时从 `UPCOMING_LEVELS` 删掉这一关。
 3. **服务端包**：在 `server/` 调用 `createSessionLevelPackage(definition, …)`，加进 `server/index.ts` 的登记列表。`teachingInIdentity` 不要开。
 4. **交付规则**：在 `packages/evaluation/src/` 写一份 `DeliveryRule`，登记到 `session-delivery.ts` 的 `DELIVERY_RULES`。记录对不对得上、运行有没有跑完、方案是不是同一个，公共检查已经做了，这里只写作品本身的要求。
-5. **页面**：在 `apps/web/src/levels/session/level-NN/` 写一份 `SessionLevelPage`：每轮的文字、作品怎么读怎么显示。登记到 `pages.ts`。
+5. **页面**：在 `apps/web/src/levels/session/level-NN/` 写一份 `SessionLevelPage`：每轮的文字、作品怎么读怎么显示。可选的有 `nextStep`（比框架更具体的下一步）、`context`（压缩和对比）、`story`（剧情和员工反应），第六关三样都用了。登记到 `pages.ts`。
 6. **教学页和演示**：`apps/web/src/tutorials/` 加这一关的教学，`apps/web/src/demo/` 加回放。
 
 `tests/integration/session-level-framework.test.ts` 会核对登记齐不齐。`tests/fixtures/session-level/notes.ts` 是一个最小的例子。

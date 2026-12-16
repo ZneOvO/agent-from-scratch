@@ -10,7 +10,9 @@ import { createComposeMessagesPackage } from './compose-messages';
 import { createCallToolsPackage } from './call-tools';
 import { createBuildLoopPackage } from './build-loop';
 import { createSessionControlPackage } from './session-control';
+import { createContextManagementPackage } from './context-management';
 export { createSessionControlPackage, createSessionSubmissionService } from './session-control';
+export { createContextManagementPackage } from './context-management';
 export { createSessionLevelPackage } from './session-level';
 export type { SessionLevelPackageOptions } from './session-level';
 export { createComposeMessagesPackage } from './compose-messages';
@@ -68,7 +70,7 @@ export function createConnectModelPackage(): BackendLevelPackage {
 /** This is the real registration path; architecture tests inject local packages,
  * registries and test profiles without exporting them from the production catalog. */
 export function createCourseRegistration(options: { packages?: readonly BackendLevelPackage[]; /** 正式关卡以外再加几关。只给测试用。 */ extra?: readonly BackendLevelPackage[]; capabilities?: CapabilityRegistry; views?: readonly VersionedRef[]; tools?: readonly VersionedRef[]; metadata?: Omit<CourseManifest, 'levels'> } = {}): ApplicationRegistration & { getExecutionProfile(id: string, version: string): ExecutionProfile | undefined } {
-  const entries = options.packages ?? [createConnectModelPackage(), createComposeMessagesPackage(), createCallToolsPackage(), createBuildLoopPackage(), createSessionControlPackage(), ...options.extra ?? []]; const metadata = options.metadata ?? courseMetadata;
+  const entries = options.packages ?? [createConnectModelPackage(), createComposeMessagesPackage(), createCallToolsPackage(), createBuildLoopPackage(), createSessionControlPackage(), createContextManagementPackage(), ...options.extra ?? []]; const metadata = options.metadata ?? courseMetadata;
   const catalog = createLevelCatalog(entries.map(item => item.public), metadata);
   const unique = <T extends VersionedRef>(items: T[]) => [...new Map(items.map(item => [`${item.id}@${item.version}`, item])).values()];
   const environments = createEnvironmentRegistry(unique(entries.map(item => item.environment)));

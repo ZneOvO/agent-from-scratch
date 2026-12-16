@@ -2,7 +2,7 @@
 
 这里是教学页的内容源文件，以及生成图解、录像和素材清单的工具。产品只读取生成好的目录和随包素材，运行时不依赖这个目录。
 
-- 现在的规模：5 关，28 页入场教学，27 个主题共 64 页，合计 92 页；8 段录像。`contentVersion` 都是 2.2.0；`introRevision` 第一、二关是 3，其余是 2。
+- 现在的规模：6 关，36 页入场教学，32 个主题共 77 页，合计 113 页；8 段录像。`contentVersion` 第一到第五关是 2.2.0，第六关是 1.0.0；`introRevision` 第一、二关是 3，第三到第五关是 2，第六关是 1。
 - 产物：目录 `apps/web/src/tutorials/catalog/tutorials.json`；素材 `apps/web/public/tutorials/`（图解 `diagrams/v4`，录像 `video/v6`、`video/v7`，清单 `media-manifest.json`）。
 
 ## 文件
@@ -10,7 +10,8 @@
 | 文件 | 作用 |
 | --- | --- |
 | `intro-content.mjs`、`topics-content.mjs` | 内容源：入场教学和各主题的文字、图解定义 |
-| `content-data.mjs` | 把两者组合成目录，带上公开资料来源和 `uiSourceCommit` |
+| `level-06-wirings.mjs` | 第六关三张接线图：画哪些组件、接哪些线、各放在哪 |
+| `content-data.mjs` | 把两者组合成目录，带上公开资料来源、`uiSourceCommit` 和 `levelSourceCommits` |
 | `generate-diagrams.mjs`、`render-diagrams.mjs` | 生成图解和目录。前者是入口，经 tsx 加载后者 |
 | `capture-session-cards.mjs`、`source-captures/v4/` | 第五关四类卡片的截图脚本和截图 |
 | `make-manifest.mjs` | 重建素材清单 |
@@ -25,7 +26,7 @@
 - **先开页面**：要用浏览器打开页面的脚本（捕获卡片、录制、核对播放）都连 `corepack pnpm dev` 起的 `http://127.0.0.1:5173`。换地址就设 `TUTORIAL_BASE_URL`。
 - **浏览器**：默认用 Playwright 的 Chromium。没装就设 `TUTORIAL_BROWSER_CHANNEL=msedge` 用本机的 Edge。
 - **核对记录**放在 `evidence/`（`evidence.mjs` 里的默认值，可以用 `TUTORIAL_EVIDENCE_DIR` 改）。`playback-evidence.json` 和 `recording/` 进仓库，因为重建清单要读；其余每次重写，不进仓库。
-- `uiSourceCommit` 写在 `content-data.mjs` 里，是图解所依据的产品源码提交，不是素材自己的提交号。界面有变化时，先提交界面，再把它改成那次提交，然后重新捕获卡片：`render-diagrams.mjs` 要求两边一致。
+- `uiSourceCommit` 写在 `content-data.mjs` 里，是图解所依据的产品源码提交，不是素材自己的提交号。界面有变化时，先提交界面，再把它改成那次提交，然后重新捕获卡片：`render-diagrams.mjs` 要求两边一致。后加的关卡如果画了那次提交里还没有的组件，在 `levelSourceCommits` 里单独写它的提交（现在是第六关），前面几关的来源和截图就不用动。
 
 ## 一、改了文字或图解定义
 
@@ -45,16 +46,26 @@
 
 ### 画 token 和上下文的模板
 
-图里不写具体的数，该写数的地方画灰块；横条的长短只是示意。
+图里不写学习者会量到的数，该写数的地方画灰块；横条的长短只是示意。第六关的教学窗口和默认阈值是固定的，直接写出来。
 
 | `template` | 画什么 | 另外要写的字段 |
 | --- | --- | --- |
 | `tokens` | 把问题和回答切成一块块 token | `input`、`output`：用 `\|` 标出切在哪里 |
 | `usage` | “运行结果”里回答下面的那行用量 | `sample`：问题和回答 |
 | `context` | 一次调用的“上下文”：横条加各部分的清单 | `shares`：各部分的长短；`focus`：每一步突出 `bar`、`list` 或某一部分；可选 `open`（展开的原文）、`numbers`、`position`（第几次调用） |
-| `contextRows` | 几次调用的横条上下对比 | `bars`：每条按发送先后列出各部分，`again` 标出哪一段是再发一遍的；可选 `againLabel`、`limit`（上限虚线的位置） |
+| `contextRows` | 几次调用的横条上下对比 | `bars`：每条按发送先后列出各部分，`again` 标出哪一段是再发一遍的；可选 `againLabel`、`limit`（上限虚线的位置）、`limitLabel`、`threshold`（再画一条线：`at`、`label`）、`scale`（整个宽度代表多少）。每条上可以写 `frame`：它要放进的窗口有多大，写 `open` 就一直画到图外 |
+| `contextWindow` | 第六关的“上下文”：已用、各部分、空闲，还有“下次运行”那一行 | `window`：窗口多大；`shares`：每一步各部分的长短；`focus`：每一步突出 `used`、`nav`、`next` 或某一部分；可选 `threshold`、`next`、`position`、`caption` |
+| `compaction` | 一次压缩：压缩前的横条、再调用一次模型、压缩后的横条 | `before`、`after`：两条横条；`old`：哪一段是旧内容 |
+| `settings` | 上面是“压缩设置”，下面是压缩以后的横条 | `bar`；`marks`：每项设置管横条的哪一段 |
 
 各部分的名字和颜色写在 `render-diagrams.mjs` 的 `PARTS` 里，要和产品的“上下文”（`apps/web/src/context/`）一致。
+
+另外两个通用的：
+
+| `template` | 画什么 | 另外要写的字段 |
+| --- | --- | --- |
+| `table` | 小表格，用来并排比较。`labels` 一行一条，写成 `行名\|第一栏\|第二栏`；“还在”“丢了”会画上勾和叉 | 可选 `columns`（表头）、`widths`（各栏宽窄）、`focus`、`undo` 和 `actions`（按钮）、`note` |
+| `wiring` | 几个真实组件和它们之间的线 | `wiring`：`level-06-wirings.mjs` 里的一张；`show`：每一步突出哪几条线 |
 
 ## 二、重新捕获第五关的卡片
 

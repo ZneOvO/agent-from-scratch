@@ -25,6 +25,7 @@ const byKind: Record<string, string> = {
   'context.split': '划分历史',
   'context.update': '更新上下文',
   'context.check': '检查用量',
+  'context.management': '上下文管理',
 };
 type Node = DraftSolution['agents'][number]['flow']['nodes'][number];
 function baseName(node: Node) {
@@ -70,7 +71,7 @@ export function loopDiagnosticText(d: { code: string; message: string; nodeId?: 
     case 'MODEL_BINDING': return `${name}还没连接模型。`;
     case 'MODEL_CAPABILITY_REQUIREMENT': return `${name}连接的模型不支持这里需要的能力，换一个连接。`;
     case 'GROUP_ENTRY': return '压缩用的这组组件，要从“读取上下文”开始，一路接到“更新上下文”。';
-    case 'GROUP_EXIT': return `${name}的执行线接到了压缩那组组件外面。只有“更新上下文”可以接到外面。`;
+    case 'GROUP_EXIT': return `${name}的执行线接到了压缩组件群外面。只有“更新上下文”可以接到外面。`;
     case 'GROUP_MODEL_CALL': return '压缩用的这组组件里，要正好有一个 LLM Call。';
     case 'GROUP_OLD_CONTENT': return `${name}的“旧内容”还没接出去，写摘要的模型读不到它。`;
     case 'GROUP_TASK_INPUT': return `${name}的${port}接了这次运行的任务。压缩单独运行时没有任务，换一个来源。`;

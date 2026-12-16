@@ -7,8 +7,8 @@ import type { CapabilityRegistry } from '@agent-learning/contracts';
 describe('versioned course packages', () => {
   it('returns immutable copies, exact versions and only actual published levels', () => {
     const catalog = createLevelCatalog(); const course = catalog.getCourse('1.2.0')!;
-    expect(course.levels.map(item => item.id)).toEqual(['connect-model', 'compose-messages', 'call-tools', 'build-loop', 'session-control']); course.levels.length = 0;
-    expect(catalog.getCourse('1.2.0')!.levels).toHaveLength(5);
+    expect(course.levels.map(item => item.id)).toEqual(['connect-model', 'compose-messages', 'call-tools', 'build-loop', 'session-control', 'context-management']); course.levels.length = 0;
+    expect(catalog.getCourse('1.2.0')!.levels).toHaveLength(6);
     expect(catalog.getCourse('9.0.0')).toBeUndefined(); expect(catalog.getLevel('loop-agent', '1.0.0')).toBeUndefined();
     const level = catalog.getLevel('connect-model', '1.0.0')!; level.starter.template.bindings.length = 0;
     expect(catalog.getLevel('connect-model', '1.0.0')!.starter.template.bindings).toHaveLength(1);

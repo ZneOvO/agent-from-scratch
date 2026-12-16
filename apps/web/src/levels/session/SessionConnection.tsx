@@ -44,6 +44,8 @@ interface Props {
   services: WorkspaceServices; sessionId: string; active: boolean; bridge?: PageBridge;
   draft: Draft; disabled: boolean; activationLocked: boolean; nodeId: string | null; onClose(): void; maxOutputTokens: number;
   connectionRef: React.Ref<SessionConnectionHandle>;
+  /** 每个 LLM Call 都连上模型了没有。 */
+  onConnected?(connected: boolean): void;
   persist(expected: Draft, next: Draft, isCurrent: () => boolean): Promise<boolean>;
   saveMetadata(bindingId: string, selection: ConnectionSelection): void;
 }
@@ -55,6 +57,7 @@ export function SessionConnection(props: Props) {
   const [workspaceId, setWorkspaceId] = useState(''), [workspaceError, setWorkspaceError] = useState(false), [workspaceAttempt, retryWorkspace] = useState(0);
   useEffect(() => { let stale = false; setWorkspaceId(''); setWorkspaceError(false); void canvasConnectionApi().workspace().then(value => { if (!stale) setWorkspaceId(value.workspaceId); }).catch(() => { if (!stale) setWorkspaceError(true); }); return () => { stale = true; }; }, [props.sessionId, props.services.api, workspaceAttempt]);
   const connections = useDocumentConnections({ api: props.services.api, ...(props.bridge ? { bridge: props.bridge } : {}), workspaceId, sessionId: props.sessionId, documentKey: props.draft.draftId, bindings: props.draft.solution.bindings, selections: sessionConnectionSelections(props.draft), active: props.active, locked: props.activationLocked, onMetadata: props.saveMetadata });
+  useEffect(() => { props.onConnected?.(connections.allBound); }, [connections.allBound]);
   useImperativeHandle(props.connectionRef, () => ({ refs: () => connections.allBound && connections.isCurrent() ? connections.bindingRefs() : null }));
   const node = props.draft.solution.agents[0]!.flow.nodes.find(node => node.id === props.nodeId && node.kind === 'llm.call');
   const handle = node ? connections.handles.get(String(node.config.bindingId)) : undefined;

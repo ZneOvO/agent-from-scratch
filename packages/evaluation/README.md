@@ -7,8 +7,8 @@
 本包里有三套互相独立的判定，都不另外调用模型给回答打分。
 
 - **画布判分**（第 1–4 关在用）：读一次运行的运行记录，检查这一关的机制有没有真的用上、结果对不对。纯函数，不调用模型和工具。
-- **会话关卡的交付检查**：读会话里已有的作品和运行记录，判断合不合格，不调用模型。公共的检查在 `delivery-check.ts`，每关写自己的规则。第五关的规则是 A、B 两份自测卷都合格。
-- **固定方案评测**：把方案、模型和案例固定下来，按 N 次 M 过的规则逐个案例执行并汇总。现有五关都是 1/1，没有关卡在用它，留给第十一关（3 次 2 过）。
+- **会话关卡的交付检查**：读会话里已有的作品和运行记录，判断合不合格，不调用模型。公共的检查在 `delivery-check.ts`，每关写自己的规则。第五关的规则是 A、B 两份自测卷都合格，第六关是一份公告合格。
+- **固定方案评测**：把方案、模型和案例固定下来，按 N 次 M 过的规则逐个案例执行并汇总。现有六关都是 1/1，没有关卡在用它，留给第十一关（3 次 2 过）。
 - 另外提供 Judge 注册表：判定规则由各关卡包提供，本包不按 `levelId` 写分支（画布判分除外，它按关卡写了检查项）。
 
 ## 对外入口
@@ -35,6 +35,8 @@
 | `src/delivery-check.ts` | 会话关卡交付检查的公共部分：记录对得上、运行跑完、方案一致、成绩汇总；`DeliveryRule` 的写法 |
 | `src/session-delivery.ts` | 每关规则的登记表 `DELIVERY_RULES` |
 | `src/session-submission.ts` | 第五关自己的规则 |
+| `src/context-submission.ts` | 第六关自己的规则：任务原文、资料读没读全、公告内容（内容调用 levels 的 `checkRainNotice`） |
+| `src/pages-read.ts` | 这个会话里真的读到过哪些网页，两关共用 |
 | `src/preparation.ts` | 评测前的编译与快照固定 |
 | `src/service.ts` | 固定方案评测的调度：槽位、尝试、补测、取消、接受结果 |
 | `src/registry.ts` | Judge 注册表 |
@@ -76,7 +78,7 @@
 - 检查项：回答完整（没被截断、不是工具请求）；作品就是模型的原始回答；练习卷和自测卷来自两次不同的运行、配置指纹相同；练习卷已存进会话并出现在做自测卷那次的请求里；本会话有一次成功读取指定教程的记录，并且也在那次请求里；作品格式、固定题和前后对应（调用 levels 的 `parseSessionArtifact`、`compareSessionArtifacts`）。
 - 读了别的网页是 `not_passed`；找不到读取记录是 `incomplete`。
 - 自由题和解析的语义不验证，报告里固定带 `freeTextSemanticsVerified: false`。
-- 逐条规则见[第五关文档](../../docs/levels/05-session-and-control.md)的"交付评测"。
+- 上面几条里的练习卷、自测卷和教程是第五关的。逐条规则见[第五关文档](../../docs/levels/05-session-and-control.md)的"交付评测"和[第六关文档](../../docs/levels/06-context-and-compaction.md)的“交付”。
 
 ### 固定方案评测（`src/service.ts`、`src/preparation.ts`）
 

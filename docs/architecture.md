@@ -1,6 +1,6 @@
 # 架构说明
 
-2026-12-15，按 0.5.0 的代码写。为什么只在浏览器里运行，见 [ADR 0005](adr/0005-browser-only-runtime.md)；以后要怎么改，见[实施计划](plans/browser-only/implementation-plan.md)。
+2026-12-15，按 0.5.0 的代码写，2026-12-16 补上第六关（0.6.0）。为什么只在浏览器里运行，见 [ADR 0005](adr/0005-browser-only-runtime.md)；以后要怎么改，见[实施计划](plans/browser-only/implementation-plan.md)。
 
 ## 整体
 
@@ -31,7 +31,7 @@
 5. 运行结束，完整的运行记录存进 IndexedDB。走完了但调用不完整（工具失败、回复被截断），这次运行算失败。
 6. 点“评测”：`packages/evaluation` 只读已保存的记录来判分，不再调用模型。一关的正式题用同一个方案全部通过，才算通关，下一关解锁。
 
-第五关另有一套：方案在“接线”页里改，任务在“会话”页里发。一次会话可以有多次运行，运行中可以补充、排队、停止。见[第五关说明](levels/05-session-and-control.md)。
+第五关起另有一套：方案在“接线”页里改，任务在“会话”页里发。一次会话可以有多次运行，运行中可以补充、排队、停止。见[第五关说明](levels/05-session-and-control.md)。第六关在这上面多了上下文压缩，见[第六关说明](levels/06-context-and-compaction.md)。
 
 ## 会话关卡框架（第五关起）
 
@@ -42,7 +42,7 @@
 | 关卡定义：轮次、每轮开放的组件和待接线位置、会话主题、交付选哪几次运行、继承哪一关、上限 | `packages/levels/src/session-level.ts` 里的 `SessionLevelDefinition` |
 | 服务端包：由定义生成 | `packages/levels/server/session-level.ts` |
 | 交付规则 | `packages/evaluation/src/delivery-check.ts` 里的 `DeliveryRule` |
-| 页面：学习者看到的文字，作品怎么读怎么显示 | `apps/web/src/levels/session/page.ts` 里的 `SessionLevelPage` |
+| 页面：学习者看到的文字，作品怎么读怎么显示；可选：上下文教学、剧情、每一步的提示 | `apps/web/src/levels/session/page.ts` 里的 `SessionLevelPage` |
 
 - **控制只有一份。** `apps/web/src/local-backend/session-control.ts` 的 `SessionControl` 管会话、输入、运行、存盘和刷新恢复。页面直接调用它，中间没有接口和确认协议。
 - **先存盘，再往下走。** 每次改动先写 IndexedDB，写成功才算数。运行里存不下，就停止这次运行，留着等学习者重试。
@@ -84,7 +84,7 @@
 | --- | --- |
 | 画布草稿 | `agent-learning-workbench-v2` |
 | 第 1–4 关的运行记录、成绩、通关 | `agent-learning-canvas-runs-v1-<来源>-<工作区ID>` |
-| 第五关的方案、会话、运行记录、交付 | `agent-learning-workspace-v2` |
+| 第五、六关的方案、会话、压缩记录、运行记录、交付 | `agent-learning-workspace-v2` |
 | 教学页阅读进度 | `agent-learning-tutorial-progress-v1` |
 | 记住的连接，**含明文 key** | `agent-learning-connections-v1` |
 | 信任的服务地址、界面偏好 | `localStorage` |

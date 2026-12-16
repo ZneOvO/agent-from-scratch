@@ -254,7 +254,11 @@ export class SessionControl {
   private follow(other: string): void {
     if (this.following === other || !this.options.presence) return;
     this.following = other;
-    void this.options.presence.whenGone(other).then(async () => { if (this.following !== other || this.stopped) return; this.following = null; await this.recover(); }).catch(error => this.fail(error));
+    void this.options.presence.whenGone(other).then(async () => {
+      if (this.following !== other || this.stopped) return; this.following = null;
+      // 正在进行的恢复可能在它关掉之前就看过"还开着吗"，所以等它做完，再重新恢复一次。
+      await this.recovering?.catch(() => undefined); if (!this.stopped) await this.recover();
+    }).catch(error => this.fail(error));
   }
   /** 换模型连接之前：没有运行在进行，也没有没存上的结果。 */
   async prepareCredentialRebind(): Promise<void> {

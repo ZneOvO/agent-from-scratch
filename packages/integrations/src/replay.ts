@@ -12,7 +12,9 @@ import { createHttpWebpageLibrary, createSnapshotWebpageSource, emptyWebpageLibr
 export interface ReplayRequest { messages: Message[]; tools: unknown[]; model: string }
 export interface ReplayToolCall { name: string; arguments: JsonObject }
 /** 一次回复：一段文字，或者一组工具请求（两者都给时先出文字）。 */
-export interface ReplayReply { text?: string; toolCalls?: ReplayToolCall[] }
+export interface ReplayReply { text?: string; toolCalls?: ReplayToolCall[];
+  /** 这次调用用了多少 token。不写就和没返回用量的服务一样。演示里的数是按字数算的，不是真实用量。 */
+  usage?: { inputTokens: number; outputTokens: number } }
 /** 按请求内容给出这一次调用的回复。返回 undefined 表示脚本里没有这一步。 */
 export type ReplayScript = (request: ReplayRequest) => ReplayReply | undefined;
 /** 模拟逐字输出的节奏。两个延时都是 0 时不等待，测试和预先准备数据用。 */
@@ -58,7 +60,9 @@ function frames(reply: ReplayReply, pace: ReplayPace, sequence: number): Uint8Ar
     result.push(frame(delta({ tool_calls: [{ index, id: `demo-call-${sequence}-${index + 1}`, type: 'function', function: { name: call.name, arguments: '' } }] })));
     for (const piece of pieces(JSON.stringify(call.arguments), Math.max(pace.chunkCharacters * 4, 12))) result.push(frame(delta({ tool_calls: [{ index, function: { arguments: piece } }] })));
   });
-  result.push(frame(delta({}, calls.length ? 'tool_calls' : 'stop')), frame('[DONE]'));
+  result.push(frame(delta({}, calls.length ? 'tool_calls' : 'stop')));
+  if (reply.usage) result.push(frame({ choices: [], usage: { prompt_tokens: reply.usage.inputTokens, completion_tokens: reply.usage.outputTokens, total_tokens: reply.usage.inputTokens + reply.usage.outputTokens } }));
+  result.push(frame('[DONE]'));
   return result;
 }
 

@@ -1,10 +1,12 @@
 // 会话关卡从哪里开始：继承的那一关通过了没有，和怎么用它的通过版开出这一关的第一份草稿。
 // 只带方案和模型选择，不带对话、密钥。
-import { DraftSchema, VERSIONS, SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
-import type { CanvasLastPassedResponse, CompletionSnapshot, Draft, JsonObject } from '@agent-learning/contracts';
+import { DraftSchema, SolutionSpecSchema, VERSIONS, SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
+import type { CanvasLastPassedResponse, CompletionSnapshot, Draft, JsonObject, SolutionSpec } from '@agent-learning/contracts';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
 import type { CanvasLevelId } from '../../../../packages/levels/src/canvas-tasks';
+import { lastRound } from '../../../../packages/levels/src/session-level';
 import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
+import { getSessionLevel } from '../../../../packages/levels/src/session-levels';
 import { preserveCanvasForSession } from '../editor/sharedcanvas';
 import type { SavedConnection } from './page-bridge';
 import { metadataForMethod, selectionFor } from '../credentials/connection-metadata';
@@ -34,27 +36,34 @@ export function canvasSessionDraft(definition: SessionLevelDefinition, saved: Ca
 /** 继承会话关：从它的通关快照开始。模型选择沿用那一关草稿里的。 */
 export function passedSessionDraft(definition: SessionLevelDefinition, passed: CompletionSnapshot, previous?: Draft): Draft {
   if (passed.levelId !== definition.inherits.levelId || !passed.evaluationSnapshot.sessionSubmission) throw new Error('前一关还没有完整通过。');
+  return draftFrom(definition, passed.evaluationSnapshot.solution, passed.snapshotId, previous);
+}
+function draftFrom(definition: SessionLevelDefinition, solution: SolutionSpec, baseSnapshotId: string | null, previous?: Draft): Draft {
   const connections = previous?.editorState.fieldValues.canvasConnections;
-  return DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: draftId(definition), levelId: definition.level.id, levelVersion: definition.level.version, solution: definition.inherits.start(structuredClone(passed.evaluationSnapshot.solution)),
+  return DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: draftId(definition), levelId: definition.level.id, levelVersion: definition.level.version, solution: definition.inherits.start(structuredClone(solution)),
     editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, fieldValues: { ...startFields(definition), ...(connections === undefined ? {} : { canvasConnections: structuredClone(connections) }) }, autoHistoryEnabled: false },
-    revision: 0, baseSnapshotId: passed.snapshotId, teachingStateRef: null, updatedAt: new Date().toISOString() });
+    revision: 0, baseSnapshotId, teachingStateRef: null, updatedAt: new Date().toISOString() });
 }
 const latestPass = async (store: IndexedWorkspace, levelId: string) => (await store.snapshots()).filter(item => item.levelId === levelId && item.evaluationSnapshot.sessionSubmission).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-/** 这一关现在能不能进：看它继承的那一关通过了没有。 */
-export async function sessionLevelAvailable(definition: SessionLevelDefinition, store: IndexedWorkspace): Promise<boolean> {
+/** 这一关现在能不能进：看它继承的那一关通过了没有。演示不受解锁限制，会话关卡都能进。 */
+export async function sessionLevelAvailable(definition: SessionLevelDefinition, store: IndexedWorkspace, demo = false): Promise<boolean> {
   const source = canvasLevel(definition.inherits.levelId);
-  if (!source) return await latestPass(store, definition.inherits.levelId) !== undefined;
+  if (!source) return demo || await latestPass(store, definition.inherits.levelId) !== undefined;
   const [saved, workspace] = await Promise.all([canvasApi.lastPassed(source), canvasApi.workspace()]);
   return canvasSessionAvailable(saved, workspace, source);
 }
 /** 这一关的第一份草稿。已经有草稿时，调用方用原来的，不用它。 */
-export async function sessionLevelDraft(definition: SessionLevelDefinition, stores: { store: IndexedWorkspace; canvasStore: CanvasWorkspaceStore }): Promise<Draft> {
+export async function sessionLevelDraft(definition: SessionLevelDefinition, stores: { store: IndexedWorkspace; canvasStore: CanvasWorkspaceStore }, demo = false): Promise<Draft> {
   const source = canvasLevel(definition.inherits.levelId);
   if (source) {
     const [saved, workspace] = await Promise.all([canvasApi.lastPassed(source), canvasApi.workspace()]);
     if (!canvasSessionAvailable(saved, workspace, source)) throw new Error('需要先完整通过前一关。');
     return canvasSessionDraft(definition, saved, await stores.canvasStore.load(workspace.workspaceId, source) ?? []);
   }
-  const passed = await latestPass(stores.store, definition.inherits.levelId); if (!passed) throw new Error('需要先完整通过前一关。');
-  return passedSessionDraft(definition, passed, await stores.store.latestDraft(definition.inherits.levelId));
+  const passed = await latestPass(stores.store, definition.inherits.levelId), before = await stores.store.latestDraft(definition.inherits.levelId);
+  if (passed) return passedSessionDraft(definition, passed, before);
+  // 演示里前一关还没做过：用它最后一轮的参考方案开始。
+  const previous = demo ? getSessionLevel(definition.inherits.levelId) : undefined; if (!previous) throw new Error('需要先完整通过前一关。');
+  const start = await sessionLevelDraft(previous, stores, demo);
+  return draftFrom(definition, previous.reference(SolutionSpecSchema.parse(start.solution), lastRound(previous)), null, start);
 }

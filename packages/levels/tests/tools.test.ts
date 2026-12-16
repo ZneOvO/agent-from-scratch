@@ -3,7 +3,7 @@ import { getCourse, getLevel, normalizeTaskUrl, TOOL_TASK_URL } from '../src';
 import { createCallToolsPackage } from '../server';
 
 it('keeps the third level and fixed 1/1, 60/30/90 seconds, 8192 tokens, 2MiB', () => {
-  expect(getCourse('1.2.0')?.levels.map(item => item.id)).toEqual(['connect-model', 'compose-messages', 'call-tools', 'build-loop', 'session-control']); expect(getLevel('loop-agent', '1.0.0')).toBeUndefined();
+  expect(getCourse('1.2.0')?.levels.map(item => item.id)).toEqual(['connect-model', 'compose-messages', 'call-tools', 'build-loop', 'session-control', 'context-management']); expect(getLevel('loop-agent', '1.0.0')).toBeUndefined();
   expect(createCallToolsPackage().profile.limits).toMatchObject({ maxModelCalls: 1, maxToolCalls: 1, modelTimeoutMs: 60000, toolTimeoutMs: 30000, maxDurationMs: 90000, maxOutputTokens: 8192, maxDownloadBytes: 2097152, maxDecodedBytes: 2097152 });
   expect(normalizeTaskUrl('https://DOCS.PYTHON.ORG:443/3/tutorial/introduction.html#numbers')).toBe(TOOL_TASK_URL); expect(normalizeTaskUrl(TOOL_TASK_URL + '?different=1')).not.toBe(TOOL_TASK_URL);
 });

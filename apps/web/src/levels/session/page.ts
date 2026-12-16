@@ -2,8 +2,12 @@
 // 轮次、主题、接线范围、交付要选哪几次运行，都在关卡定义里（packages/levels/src/session-level.ts），这里不重复。
 // 页面的骨架（课程、接线、会话、作品与评测四页）由 SessionWorkspace 统一提供。
 import type { ComponentType } from 'react';
-import type { SessionArchive } from '@agent-learning/contracts';
+import type { Message, SessionArchive, SubmissionReport } from '@agent-learning/contracts';
+import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
+import type { SessionContextStatus } from '../../local-backend/context-status';
+import type { SessionControlState } from '../../local-backend/session-control';
+import type { ReactionKey, SceneKey } from '../../story';
 import type { SessionOutput } from './presentation';
 
 /** 学习者在一轮里读到的文字。写法见学习者用语标准（docs/plans/learner-experience/standards.md）。 */
@@ -24,6 +28,21 @@ export interface RoundCopy {
 }
 /** 一份能拿去交付的输出。role 对应关卡定义里的 delivery.runs。 */
 export interface SessionWork extends SessionOutput { role: string }
+/** 页面现在的样子，给“下一步”和员工的反应用。 */
+export interface SessionProgress {
+  readonly round: number; readonly archive: SessionArchive | null; readonly wiringDone: boolean;
+  readonly state: SessionControlState; readonly status: SessionContextStatus | null;
+  /** 刚出的评测结果。改了东西再运行以后就是 null。 */
+  readonly report: SubmissionReport | null;
+}
+/** 教上下文管理的关卡才有：哪一轮起有什么，拿来比较的设置，和整理以后逐条核对的要求。 */
+export interface ContextLesson {
+  readonly compactFromRound: number; readonly compareRound: number; readonly thresholdFromRound: number;
+  readonly trials: readonly { readonly title: string; readonly options: CompactionOptions }[];
+  checklist(messages: readonly Message[]): { label: string; kept: boolean }[];
+}
+/** 有剧情的关卡才有。台词在 src/story，这里只说什么时候放哪一句。 */
+export interface LevelStory { readonly opening: SceneKey; readonly closing: SceneKey; reaction(progress: SessionProgress): ReactionKey | null }
 export interface SessionLevelPage {
   readonly definition: SessionLevelDefinition;
   /** 第几关。 */
@@ -44,6 +63,10 @@ export interface SessionLevelPage {
     read(archive: SessionArchive): SessionWork[];
     readonly View: ComponentType<{ value: SessionWork; preferred?: boolean }>;
   };
+  readonly context?: ContextLesson;
+  readonly story?: LevelStory;
+  /** 一轮里有好几步的关卡：比框架更具体的下一步。返回 null 就用框架的。没有会话、正在运行时不会问。 */
+  nextStep?(progress: SessionProgress): string | null;
   /** 通关奖励的名字。 */
   readonly rewards: readonly string[];
 }
@@ -55,6 +78,8 @@ export function sessionTexts(page: SessionLevelPage) {
   const topicTitle = (id: string) => { const topic = topics.find(item => item.id === id); return !topic ? id : topic.letter ? `${topic.letter} · ${topic.title}` : topic.title; };
   return {
     level, topicTitle, works,
+    /** 只有一个主题时不重复写主题。 */
+    sessionLabel: (session: { name: string; topic: string }) => several ? `${session.name}（${topicTitle(session.topic)}）` : session.name,
     shortTopic: (id: string) => topics.find(item => item.id === id)?.title ?? id,
     nameOf: (id: string) => { const topic = topics.find(item => item.id === id); return topic?.letter ?? topic?.title ?? id; },
     progress: several ? `${letters} 的进度` : '这一轮的进度',

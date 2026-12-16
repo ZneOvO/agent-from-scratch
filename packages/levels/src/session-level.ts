@@ -33,6 +33,8 @@ export interface SessionDeliveryRun { readonly role: string; readonly title: str
 /** 编辑器里这一轮能看见、能改、还没接的端口。 */
 export interface SessionRoundScope {
   visibleNodeIds: string[];
+  /** 和这一轮有关的组件。写了，接线页就默认只显示它们，照这里的顺序排，可以换成显示全部。 */
+  focusNodeIds?: string[];
   editablePorts: { nodeId: string; kind: 'entry' | 'exit' | 'input' | 'output'; port: string }[];
   pendingPorts: { nodeId: string; kind: 'entry' | 'exit' | 'input' | 'output'; port: string }[];
   references: { id: string; label: string; dataType: 'messages' | 'modelResponse'; ref: Exclude<InputRef, { kind: 'output' }> }[];
@@ -56,6 +58,8 @@ export interface SessionLevelDefinition {
   scope(solution: SolutionSpec, round: number): SessionRoundScope;
   /** 示例文字。 */
   inputs(round: number, topic: string): Record<SessionInputKind, string>;
+  /** 一轮里有好几步的关卡：看这个会话做到哪了，给出这一步的示例文字。不写就一直用 inputs 里的当前任务。 */
+  nextInput?(round: number, archive: SessionArchive): string;
   /** 预检用的输入。 */
   fixedInput(topic: string, currentInput: string, maxModelCalls: number): FixedInput;
   /** 通关以后拿来展示、并交给下一关的方案。 */

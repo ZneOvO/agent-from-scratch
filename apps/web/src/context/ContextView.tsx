@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { ModelRequest, ModelResponse } from '@agent-learning/contracts';
 import { HelpTip } from '../ui/HelpTip';
 import { MessageList, ToolSummary } from '../workspace/component-details/learner-views';
@@ -19,36 +20,52 @@ export interface ContextCall {
   readonly id: string;
   /** 这次调用属于第几次运行。只有一次运行的地方不写。 */
   readonly run?: number;
+  /** 不是一次调用，而是别的时刻，例如“现在”。写了就代替“第几次调用”。 */
+  readonly label?: string;
   /** 翻到这一次才读内容：存下的记录可能很长。 */
-  read(): { request: ModelRequest; usage: ModelResponse['usage']; firstRequest: ModelRequest } | null;
+  read(): { request: Pick<ModelRequest, 'messages' | 'tools'>; usage: ModelResponse['usage']; firstRequest: Pick<ModelRequest, 'messages'> } | null;
 }
+/** 教学窗口：有了它，各部分按窗口算占比，多出“空闲”。thresholdTokens 是自动压缩的阈值，没接就是 null。 */
+export interface ContextWindow { readonly tokens: number; readonly threshold: { readonly percent: number; readonly tokens: number } | null }
 /** 上下文页：一次模型调用带了什么、各占多少。可以前后翻看。 */
-export function ContextView({ calls }: { calls: readonly ContextCall[] }) {
+export function ContextView({ calls, window, children }: { calls: readonly ContextCall[]; window?: ContextWindow; children?: ReactNode }) {
   // 没翻过就一直停在最新的一次；翻过以后停在选中的那一次。
   const [chosen, setChosen] = useState<string | null>(null);
   const found = chosen === null ? -1 : calls.findIndex(call => call.id === chosen), index = found < 0 ? calls.length - 1 : found, call = calls[index];
-  const usage = useMemo(() => { const content = call?.read(); return content ? contextUsage(content.request, content.usage, content.firstRequest) : null; }, [call]);
-  const tools = useMemo(() => call?.read()?.request.tools ?? [], [call]);
+  const content = useMemo(() => call?.read() ?? null, [call]), usage = useMemo(() => content && contextUsage(content.request, content.usage, content.firstRequest), [content]);
   if (!call) return null;
-  const about = usage?.estimated ? '约 ' : '', inRun = call.run === undefined ? calls : calls.filter(item => item.run === call.run);
-  const move = (step: number) => setChosen(calls[index + step]!.id);
-  return <section className="context-view" aria-label="上下文">
+  const about = usage?.estimated ? '约 ' : '', inRun = calls.filter(item => !item.label && item.run === call.run);
+  const move = (step: number) => { const next = index + step; setChosen(next === calls.length - 1 ? null : calls[next]!.id); };
+  // 占比的分母：有窗口按窗口，没有就按这次的总数。超出窗口时横条按总数画，不然画不下。
+  const total = usage?.inputTokens ?? 0, base = window ? window.tokens : total, width = Math.max(base, total, 1), over = !!window && total > window.tokens;
+  const share = (tokens: number, plain: number) => formatShare(window ? tokens / window.tokens : plain);
+  return <section className="context-view" aria-label="上下文" data-over={over}>
     <header><h3>上下文<HelpTip topic="contextView" /></h3>
       {calls.length > 1 && <nav aria-label="翻看每次调用"><button disabled={index === 0} onClick={() => move(-1)}>上一次</button><button disabled={index === calls.length - 1} onClick={() => move(1)}>下一次</button></nav>}
     </header>
-    <p className="context-position" aria-live="polite">{call.run !== undefined && `第 ${call.run} 次运行，`}第 {inRun.indexOf(call) + 1} 次调用，共 {inRun.length} 次</p>
+    <p className="context-position" aria-live="polite">{call.label ?? <>{call.run !== undefined && `第 ${call.run} 次运行，`}第 {inRun.indexOf(call) + 1} 次调用，共 {inRun.length} 次</>}</p>
     {!usage ? <p role="alert">这条旧记录里没有能读的消息。</p> : <>
-      <p className="context-total"><strong>{about}{formatTokens(usage.inputTokens)} token</strong> 发给模型{usage.outputTokens !== null && `，收到 ${formatTokens(usage.outputTokens)} token`}</p>
-      <div className="context-bar" role="img" aria-label={usage.parts.map(part => `${part.label} ${formatShare(part.share)}`).join('，')}>{usage.parts.map(part => <span key={part.id} data-part={part.id} style={{ flexGrow: part.share }} />)}</div>
-      <div className="context-parts">{usage.parts.map(part => <Part key={`${call.id}:${part.id}`} part={part} tools={tools} />)}</div>
-      {usage.earlierTokens > 0 && <p className="context-note">其中，之前的对话约 {formatTokens(usage.earlierTokens)} token。</p>}
+      {window
+        ? <p className="context-total"><strong>已用 {Math.round(total / window.tokens * 100)}%</strong><span>{about}{formatTokens(total)} / {formatTokens(window.tokens)} token</span></p>
+        : <p className="context-total"><strong>{about}{formatTokens(total)} token</strong> 发给模型{usage.outputTokens !== null && `，收到 ${formatTokens(usage.outputTokens)} token`}</p>}
+      <div className="context-meter">
+        <div className="context-bar" role="img" aria-label={[...usage.parts.map(part => `${part.label} ${share(part.tokens, part.share)}`), ...over ? ['超出窗口'] : []].join('，')}>{usage.parts.map(part => <span key={part.id} data-part={part.id} style={{ flexGrow: part.tokens }} />)}{width > total && <span data-part="free" style={{ flexGrow: width - total }} />}</div>
+        {window?.threshold && <i className="context-threshold" style={{ left: `${window.threshold.tokens / width * 100}%` }}><small>{window.threshold.percent}% 自动压缩</small></i>}
+      </div>
+      <div className="context-parts">
+        {usage.parts.map(part => <Part key={`${call.id}:${part.id}`} part={part} share={share(part.tokens, part.share)} tools={content!.request.tools} />)}
+        {window && <p className="context-free"><i aria-hidden="true" data-part="free" /><span>{over ? '超出窗口' : '空闲'}</span><span>约 {formatTokens(Math.abs(window.tokens - total))}</span><span>{formatShare(Math.abs(window.tokens - total) / window.tokens)}</span></p>}
+      </div>
+      {window && usage.outputTokens !== null && <p className="context-note">这次回复：{formatTokens(usage.outputTokens)} token。</p>}
+      {usage.earlierTokens > 0 && !call.label && <p className="context-note">其中，之前的对话约 {formatTokens(usage.earlierTokens)} token。</p>}
     </>}
+    {children}
   </section>;
 }
-function Part({ part, tools }: { part: ContextPart; tools: readonly unknown[] }) {
+function Part({ part, share, tools }: { part: ContextPart; share: string; tools: readonly unknown[] }) {
   const [open, setOpen] = useState(false);
   return <details data-part={part.id} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary><i aria-hidden="true" data-part={part.id} /><span>{part.label}</span><span>约 {formatTokens(part.tokens)}</span><span>{formatShare(part.share)}</span></summary>
+    <summary><i aria-hidden="true" data-part={part.id} /><span>{part.label}</span><span>约 {formatTokens(part.tokens)}</span><span>{share}</span></summary>
     {open && <div className="context-source" role="region" aria-label={`${part.label}的原文`} tabIndex={0}>{part.id === 'tools' ? <ToolSummary value={tools} /> : <MessageList messages={part.messages} />}</div>}
   </details>;
 }

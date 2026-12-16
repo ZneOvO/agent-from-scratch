@@ -2931,5 +2931,862 @@
         ]
       }
     ]
+  },
+  {
+    "levelId": "context-management",
+    "title": "第六关 · 上下文管理与压缩",
+    "contentVersion": "1.0.0",
+    "introRevision": 1,
+    "intro": [
+      {
+        "id": "l6-intro-idea",
+        "title": "这一关：工作台摆满了，怎么接着干",
+        "body": [
+          "模型一次能看的内容有限。对话越聊越长，总有放不下的时候。这一关学怎么腾出地方，接着把事做完。",
+          "你是 AI 驿站的站长。昨晚暴雨，线路断了，客人的信堆成了山，要写一份公告。员工的工作台就这么大，摆满了就放不下新的。",
+          "这张工作台就是“上下文”：模型这一次能看到的全部内容。快满的时候，把旧内容写成一页便签，原信收进柜子。这件事叫“压缩”。"
+        ],
+        "media": {
+          "kind": "motion",
+          "alt": "图解：摆满了，日志、来信、线路记录，放不下新的；写便签，把旧内容整理成一页；接着干，便签留在桌上，原信收进柜子",
+          "fallbackSteps": [
+            "资料和对话越摆越多，工作台满了。",
+            "把旧内容整理成一页便签。",
+            "桌上腾出地方，接着写公告。"
+          ],
+          "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+          "poster": "/tutorials/diagrams/v4/l6-intro-idea-poster.svg",
+          "frames": [
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-idea-0.svg",
+              "alt": "资料和对话越摆越多，工作台满了。",
+              "caption": "资料和对话越摆越多，工作台满了。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-idea-1.svg",
+              "alt": "把旧内容整理成一页便签。",
+              "caption": "把旧内容整理成一页便签。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-idea-2.svg",
+              "alt": "桌上腾出地方，接着写公告。",
+              "caption": "桌上腾出地方，接着写公告。",
+              "durationMs": 2600
+            }
+          ]
+        }
+      },
+      {
+        "id": "l6-intro-parts",
+        "title": "上下文里有什么，怎么变大的",
+        "body": [
+          "有什么：系统提示、工具定义、用户消息、模型回答、工具结果。这五样前几关都见过。压缩以后，还会多出一样“摘要”。",
+          "怎么变大：你每说一句，模型每答一次，工具每读一份资料，都会添上去。",
+          "谁最占地方：通常是工具结果。这一关的三份资料都很长，一份就能占掉一大块。"
+        ],
+        "media": {
+          "kind": "motion",
+          "alt": "图解：系统提示，你定的规矩；工具定义，有什么工具；用户消息，你说过的话；模型回答，它之前的回答；工具结果，读到的资料",
+          "fallbackSteps": [
+            "刚开始：系统提示、工具定义和你的话。",
+            "读了一份资料，多出一大块工具结果。",
+            "再聊几句，用户消息和模型回答也多了。"
+          ],
+          "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+          "poster": "/tutorials/diagrams/v4/l6-intro-parts-poster.svg",
+          "frames": [
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-parts-0.svg",
+              "alt": "刚开始：系统提示、工具定义和你的话。",
+              "caption": "刚开始：系统提示、工具定义和你的话。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-parts-1.svg",
+              "alt": "读了一份资料，多出一大块工具结果。",
+              "caption": "读了一份资料，多出一大块工具结果。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-parts-2.svg",
+              "alt": "再聊几句，用户消息和模型回答也多了。",
+              "caption": "再聊几句，用户消息和模型回答也多了。",
+              "durationMs": 2600
+            }
+          ]
+        },
+        "layout": "split"
+      },
+      {
+        "id": "l6-intro-resend",
+        "title": "每次调用，发的都是整张工作台",
+        "body": [
+          "模型不记得上一次调用。所以每调用一次，都要把工作台上的东西整包再发一遍。",
+          "第 1 轮你会看到：第二次运行没有读资料，日志照样又发了一遍。读过的资料一直占着地方，每次都算进输入。",
+          "工作台上的东西越多，每次发的就越多，花的钱也越多。"
+        ],
+        "media": {
+          "kind": "motion",
+          "alt": "图解：第一次运行，读日志之前，系统提示、工具定义和你的话；第一次运行，读完日志，多了一整份日志；第二次运行，只交代要求，没有读资料",
+          "fallbackSteps": [
+            "第一次运行，先发出系统提示、工具定义和你的话。",
+            "读完日志，整份日志都加了进去。",
+            "第二次运行没有读资料，日志照样又发一遍。"
+          ],
+          "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+          "poster": "/tutorials/diagrams/v4/l6-intro-resend-poster.svg",
+          "frames": [
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-resend-0.svg",
+              "alt": "第一次运行，先发出系统提示、工具定义和你的话。",
+              "caption": "第一次运行，先发出系统提示、工具定义和你的话。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-resend-1.svg",
+              "alt": "读完日志，整份日志都加了进去。",
+              "caption": "读完日志，整份日志都加了进去。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-resend-2.svg",
+              "alt": "第二次运行没有读资料，日志照样又发一遍。",
+              "caption": "第二次运行没有读资料，日志照样又发一遍。",
+              "durationMs": 2600
+            }
+          ]
+        }
+      },
+      {
+        "id": "l6-intro-window",
+        "title": "窗口：工作台有多大",
+        "body": [
+          "模型一次能收下的内容有上限，这个上限叫“窗口”，用 token 算。工作台有多大，说的就是窗口有多大。",
+          "这一关的教学窗口是 12,000 token，三份资料一起摆上去就超出了。模型真实的窗口大得多。为了让你看清楚“装满”，才特意设小。",
+          "发给模型的内容超出教学窗口，这次运行就停下，那次回答不保存。"
+        ],
+        "media": {
+          "kind": "motion",
+          "alt": "图解：教学窗口：12,000 token，三份资料放不下；模型真实的窗口，大得多，图里画不完",
+          "fallbackSteps": [
+            "教学窗口是 12,000 token，读完三份资料就超出了。",
+            "同样的内容，在模型真实的窗口里只占一点。",
+            "超出教学窗口，这次运行就停下。"
+          ],
+          "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+          "poster": "/tutorials/diagrams/v4/l6-intro-window-poster.svg",
+          "frames": [
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-window-0.svg",
+              "alt": "教学窗口是 12,000 token，读完三份资料就超出了。",
+              "caption": "教学窗口是 12,000 token，读完三份资料就超出了。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-window-1.svg",
+              "alt": "同样的内容，在模型真实的窗口里只占一点。",
+              "caption": "同样的内容，在模型真实的窗口里只占一点。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-window-2.svg",
+              "alt": "超出教学窗口，这次运行就停下。",
+              "caption": "超出教学窗口，这次运行就停下。",
+              "durationMs": 2600
+            }
+          ]
+        }
+      },
+      {
+        "id": "l6-intro-summary",
+        "title": "压缩：再调用一次模型，写一页便签",
+        "body": [
+          "工作台快满了，就请模型把旧内容写成一份摘要。所以压缩就是再调用一次模型，它自己也要用 token。在驿站里，这份摘要就是那页便签。",
+          "写好以后，摘要换掉旧内容，最近的对话可以原样留下。下一次调用，发的就是摘要和留下的对话。",
+          "会话里的原文一条不删，随时能翻。换掉的只是发给模型的那一份。"
+        ],
+        "media": {
+          "kind": "motion",
+          "alt": "图解：压缩前，旧内容和近期内容；再调用一次模型，把旧内容写成一份摘要；压缩后，摘要换掉旧内容，近期内容原样留下",
+          "fallbackSteps": [
+            "先分一分：哪些是旧内容，哪些是近期内容。",
+            "把旧内容交给模型，写成一份摘要。",
+            "摘要换掉旧内容，工作台腾出了地方。"
+          ],
+          "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+          "poster": "/tutorials/diagrams/v4/l6-intro-summary-poster.svg",
+          "frames": [
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-summary-0.svg",
+              "alt": "先分一分：哪些是旧内容，哪些是近期内容。",
+              "caption": "先分一分：哪些是旧内容，哪些是近期内容。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-summary-1.svg",
+              "alt": "把旧内容交给模型，写成一份摘要。",
+              "caption": "把旧内容交给模型，写成一份摘要。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-summary-2.svg",
+              "alt": "摘要换掉旧内容，工作台腾出了地方。",
+              "caption": "摘要换掉旧内容，工作台腾出了地方。",
+              "durationMs": 2600
+            }
+          ]
+        }
+      },
+      {
+        "id": "l6-intro-tradeoff",
+        "title": "压缩的好处和代价",
+        "body": [
+          "好处是省钱、更集中。每次发的内容短了，花的钱就少。输入太长时，模型容易答得差，短一些更集中。这个道理在这一关里不一定看得出来。",
+          "第一个代价是会丢信息。摘要装不下所有细节。丢了要用的，就得重做，例如把资料再读一遍。",
+          "第二个代价是缓存用不上。两次调用开头一样的部分，服务商会记着，收得便宜些，这叫缓存。压缩后开头变了，缓存用不上，这部分按原价算。"
+        ],
+        "media": {
+          "kind": "motion",
+          "alt": "图解：省钱、更集中，每次发给模型的内容短了；会丢信息，丢了就得重做，例如重读资料；缓存用不上，开头变了，按原价算",
+          "fallbackSteps": [
+            "好处：每次发的内容短了，更省钱，也更集中。",
+            "代价：细节会丢，丢了就得重做。",
+            "代价：开头变了，缓存用不上，这部分按原价算。"
+          ],
+          "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+          "poster": "/tutorials/diagrams/v4/l6-intro-tradeoff-poster.svg",
+          "frames": [
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-tradeoff-0.svg",
+              "alt": "好处：每次发的内容短了，更省钱，也更集中。",
+              "caption": "好处：每次发的内容短了，更省钱，也更集中。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-tradeoff-1.svg",
+              "alt": "代价：细节会丢，丢了就得重做。",
+              "caption": "代价：细节会丢，丢了就得重做。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-tradeoff-2.svg",
+              "alt": "代价：开头变了，缓存用不上，这部分按原价算。",
+              "caption": "代价：开头变了，缓存用不上，这部分按原价算。",
+              "durationMs": 2600
+            }
+          ]
+        }
+      },
+      {
+        "id": "l6-intro-products",
+        "title": "真实产品怎么做",
+        "body": [
+          "Pi、Codex 和 Claude Code 都是写代码用的 Agent。它们也会压缩：写一份摘要，再留下或者重新载入一部分原文。不一样的是什么时候压，留下什么。",
+          "Pi 的“窗口 − 16,384”，意思是离装满只剩 16,384 token 时就压缩。Claude Code 的文档只说接近窗口时压缩，没写固定比例。",
+          "它们在运行中途也会检查要不要压缩。这一关做了简化：只在每次运行开始时检查。"
+        ],
+        "media": {
+          "kind": "motion",
+          "alt": "图解：Pi，用量超过“窗口 − 16,384”，摘要，和最近约 20,000 token；Codex，用到窗口的 90%，摘要，和最多 20,000 token 的用户原话；Claude Code，接近窗口时，文档没写固定比例，摘要，再重新载入项目说明和最近改过的文件",
+          "fallbackSteps": [
+            "Pi：用量超过“窗口 − 16,384”时压缩，留摘要和最近约 20,000 token。",
+            "Codex：用到窗口的 90% 时压缩，留摘要，和最多 20,000 token 的用户原话。",
+            "Claude Code：接近窗口时压缩，留摘要，再重新载入项目说明和最近改过的文件。"
+          ],
+          "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+          "poster": "/tutorials/diagrams/v4/l6-intro-products-poster.svg",
+          "frames": [
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-products-0.svg",
+              "alt": "Pi：用量超过“窗口 − 16,384”时压缩，留摘要和最近约 20,000 token。",
+              "caption": "Pi：用量超过“窗口 − 16,384”时压缩，留摘要和最近约 20,000 token。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-products-1.svg",
+              "alt": "Codex：用到窗口的 90% 时压缩，留摘要，和最多 20,000 token 的用户原话。",
+              "caption": "Codex：用到窗口的 90% 时压缩，留摘要，和最多 20,000 token 的用户原话。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-products-2.svg",
+              "alt": "Claude Code：接近窗口时压缩，留摘要，再重新载入项目说明和最近改过的文件。",
+              "caption": "Claude Code：接近窗口时压缩，留摘要，再重新载入项目说明和最近改过的文件。",
+              "durationMs": 2600
+            }
+          ]
+        }
+      },
+      {
+        "id": "l6-intro-task",
+        "title": "你要做的事：五轮，最后交一份公告",
+        "body": [
+          "前两轮：①读《值班日志》，交代要求，看懂“上下文”；②再读两份资料，装满以后接好压缩组件群，点“压缩”。",
+          "后三轮：③撤销压缩，试两种设置，选一份；④接上“检查用量”，重读资料核对，让它自动压缩；⑤用给定的原文，要一份正式公告。",
+          "怎么算过关：到“作品与评测”评测公告，通过就过关。评测看公告写得对不对，不看有没有压缩过，也不给文笔打分。"
+        ],
+        "media": {
+          "kind": "motion",
+          "alt": "图解：第 1–2 轮，看懂上下文 → 装满，手动压缩；第 3–4 轮，比较两种设置 → 自动压缩；第 5 轮，交一份公告，评测通过",
+          "fallbackSteps": [
+            "在“课程”里看这一轮做什么。要接线，就到“接线”里接。",
+            "到“会话”里运行，做完回到“课程”，进入下一轮。",
+            "第 5 轮做完，到“作品与评测”评测公告。"
+          ],
+          "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+          "poster": "/tutorials/diagrams/v4/l6-intro-task-poster.svg",
+          "frames": [
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-task-0.svg",
+              "alt": "在“课程”里看这一轮做什么。要接线，就到“接线”里接。",
+              "caption": "在“课程”里看这一轮做什么。要接线，就到“接线”里接。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-task-1.svg",
+              "alt": "到“会话”里运行，做完回到“课程”，进入下一轮。",
+              "caption": "到“会话”里运行，做完回到“课程”，进入下一轮。",
+              "durationMs": 2600
+            },
+            {
+              "src": "/tutorials/diagrams/v4/l6-intro-task-2.svg",
+              "alt": "第 5 轮做完，到“作品与评测”评测公告。",
+              "caption": "第 5 轮做完，到“作品与评测”评测公告。",
+              "durationMs": 2600
+            }
+          ]
+        },
+        "layout": "split",
+        "notice": "三份资料都是虚构的，专门为这一关写的。"
+      }
+    ],
+    "topics": [
+      {
+        "id": "context-parts",
+        "title": "看懂“已用”和“空闲”",
+        "slides": [
+          {
+            "id": "l6-parts-panel",
+            "title": "“上下文”这一块多了什么",
+            "body": [
+              "已用：想知道还放得下多少，先看“已用”。例如“已用 87%”，旁边写着“10,490 / 12,000 token”：前面是这次发给模型的，后面是教学窗口。",
+              "空闲：窗口里还空着多少，列在最后一行。上面的各部分和前几关一样，点一部分，就能看它的原文。",
+              "翻看：点“上一次”“下一次”，一次一次地看。上面写着这是第几次运行的第几次调用。最后一张是“现在”，也就是下次运行会带上的内容。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：系统提示，你定的规矩；工具定义，有什么工具；用户消息，你说过的话；模型回答，它之前的回答；工具结果，读到的资料；空闲，还空着的地方",
+              "fallbackSteps": [
+                "看“已用”：这次占了窗口的百分之几。",
+                "看“空闲”：窗口里还空着多少。",
+                "点“上一次”“下一次”，翻看每次调用。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l6-parts-panel-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l6-parts-panel-0.svg",
+                  "alt": "看“已用”：这次占了窗口的百分之几。",
+                  "caption": "看“已用”：这次占了窗口的百分之几。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-parts-panel-1.svg",
+                  "alt": "看“空闲”：窗口里还空着多少。",
+                  "caption": "看“空闲”：窗口里还空着多少。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-parts-panel-2.svg",
+                  "alt": "点“上一次”“下一次”，翻看每次调用。",
+                  "caption": "点“上一次”“下一次”，翻看每次调用。",
+                  "durationMs": 2600
+                }
+              ]
+            },
+            "layout": "split"
+          },
+          {
+            "id": "l6-parts-log",
+            "title": "第 1 轮看什么：日志占了多少",
+            "body": [
+              "第 1 轮运行两次：先读《值班日志》，再交代几条要求。每次运行完，都看一眼“上下文”。",
+              "先看“工具结果”。读完日志，它一下子占了已用的大半。第二次运行没有读资料，它还在里面，一点没少。",
+              "再看“已用”。每运行一次，它就往上走一点。接着再读两份资料，就放不下了。"
+            ],
+            "media": {
+              "kind": "illustration",
+              "alt": "图解：读日志之前，窗口几乎是空的；读完日志，日志占了已用的大半；第二次运行，没有读资料，日志照样在里面",
+              "fallbackSteps": [
+                "读日志之前，窗口几乎是空的。",
+                "读完日志，“工具结果”占了已用的大半。",
+                "第二次运行没有读资料，日志照样在里面。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "src": "/tutorials/diagrams/v4/l6-parts-log-poster.svg"
+            }
+          }
+        ]
+      },
+      {
+        "id": "context-compact",
+        "title": "装满以后，手动压缩",
+        "slides": [
+          {
+            "id": "l6-compact-full",
+            "title": "超出窗口，这次运行就停下",
+            "body": [
+              "第 2 轮再读《客人来信》和《线路记录》。三份资料摆在一起，就超出了 12,000 token 的教学窗口。",
+              "超出以后，这次运行停下，那次回答不保存。已经读到的资料都存在会话里，不用再读。",
+              "旧内容还摆在工作台上，再运行一次还是会超出。所以要先压缩，才能接着干。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：再读之前，日志和之前的问答；又读了两份资料，超出教学窗口，运行停下；压缩以后，旧内容换成一份摘要",
+              "fallbackSteps": [
+                "再读之前，离窗口还很远。",
+                "又读了两份资料，超出教学窗口，运行停下。",
+                "压缩以后，旧内容换成一份摘要，又空出来了。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l6-compact-full-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l6-compact-full-0.svg",
+                  "alt": "再读之前，离窗口还很远。",
+                  "caption": "再读之前，离窗口还很远。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-compact-full-1.svg",
+                  "alt": "又读了两份资料，超出教学窗口，运行停下。",
+                  "caption": "又读了两份资料，超出教学窗口，运行停下。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-compact-full-2.svg",
+                  "alt": "压缩以后，旧内容换成一份摘要，又空出来了。",
+                  "caption": "压缩以后，旧内容换成一份摘要，又空出来了。",
+                  "durationMs": 2600
+                }
+              ]
+            }
+          },
+          {
+            "id": "l6-compact-group",
+            "title": "接好压缩组件群：6 条数据线",
+            "body": [
+              "压缩组件群是专门写摘要的一组组件。和主流程重名的，名字后面带着“压缩”。执行线已经接好，你接 6 条数据线。",
+              "①“读取上下文 · 压缩”的“上下文”接“划分历史”。②“划分历史”的“旧内容”接“消息组装 · 压缩”的“历史消息”。③“系统提示 · 压缩”的“文本”接它的“本轮输入”。",
+              "④“消息组装 · 压缩”的“消息列表”接“LLM Call · 压缩”。⑤“LLM Call · 压缩”的“文本”接“更新上下文”的“摘要”。⑥“划分历史”的“近期内容”接“更新上下文”的“近期内容”。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：读取上下文 → 划分历史 → 消息组装，旧内容和压缩要求排成消息；消息组装 → LLM Call，模型写出摘要；更新上下文，收下摘要和近期内容",
+              "fallbackSteps": [
+                "先接①②：取出现在的上下文，把旧内容交给消息组装。",
+                "再接③④：加上压缩要求，一起发给模型。",
+                "最后接⑤⑥：摘要和近期内容，交给“更新上下文”。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l6-compact-group-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l6-compact-group-0.svg",
+                  "alt": "先接①②：取出现在的上下文，把旧内容交给消息组装。",
+                  "caption": "先接①②：取出现在的上下文，把旧内容交给消息组装。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-compact-group-1.svg",
+                  "alt": "再接③④：加上压缩要求，一起发给模型。",
+                  "caption": "再接③④：加上压缩要求，一起发给模型。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-compact-group-2.svg",
+                  "alt": "最后接⑤⑥：摘要和近期内容，交给“更新上下文”。",
+                  "caption": "最后接⑤⑥：摘要和近期内容，交给“更新上下文”。",
+                  "durationMs": 2600
+                }
+              ]
+            },
+            "notice": "压缩要求是这次调用要做的事，所以接“本轮输入”，排在旧内容后面。“消息组装 · 压缩”的“系统提示”端口空着就行。"
+          },
+          {
+            "id": "l6-compact-button",
+            "title": "主流程换一条线，再点“压缩”",
+            "body": [
+              "写好的摘要，主流程也要用上。主流程里，消息组装的“历史消息”原来接“载入会话”。现在勾上“更换已有连接”，换成接“读取上下文”的“上下文”。",
+              "“载入会话”给的是全部对话。“读取上下文”给的是摘要，加上之后的对话。还没压缩过时，两边一样。",
+              "接好以后到“会话”，在“上下文”里点“压缩”。它只运行压缩组件群。写好摘要后，再运行一次，接着做事。没写成时，上下文保持原样。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：载入会话，全部对话；读取上下文，摘要，加上之后的对话；消息组装，“历史消息”改接“读取上下文”",
+              "fallbackSteps": [
+                "原来的线：“历史消息”接“载入会话”，拿到全部对话。",
+                "换成新的线：“历史消息”接“读取上下文”的“上下文”。",
+                "到“会话”里点“压缩”，再运行一次。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l6-compact-button-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l6-compact-button-0.svg",
+                  "alt": "原来的线：“历史消息”接“载入会话”，拿到全部对话。",
+                  "caption": "原来的线：“历史消息”接“载入会话”，拿到全部对话。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-compact-button-1.svg",
+                  "alt": "换成新的线：“历史消息”接“读取上下文”的“上下文”。",
+                  "caption": "换成新的线：“历史消息”接“读取上下文”的“上下文”。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-compact-button-2.svg",
+                  "alt": "到“会话”里点“压缩”，再运行一次。",
+                  "caption": "到“会话”里点“压缩”，再运行一次。",
+                  "durationMs": 2600
+                }
+              ]
+            },
+            "notice": "写摘要的这次调用不受教学窗口限制。它要读完全部旧内容，用的是模型真实的窗口。"
+          }
+        ]
+      },
+      {
+        "id": "context-tradeoff",
+        "title": "撤销，试两种设置",
+        "slides": [
+          {
+            "id": "l6-tradeoff-undo",
+            "title": "先撤销，再各试一次",
+            "body": [
+              "哪种设置好，要用同一段对话来比。所以先点“撤销这次压缩”，上下文回到压缩以前。原文一直在会话里，撤销不会丢东西。",
+              "再到“试两种设置”，甲和乙各点一次“试一次”。每点一次，就调用一次模型写一份摘要，会话里的对话不变。",
+              "比完以后，在选中的那份点“用这份”。它成为现在的上下文，它的设置也写进“压缩设置”。撤销以后又超出窗口了，所以选好一份才能接着运行。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：压缩要求，用一句话概括，要求、事实、下一步逐项写；保留最近多少 token，0，600；保留用户原话，关，开",
+              "fallbackSteps": [
+                "点“撤销这次压缩”，回到压缩以前。",
+                "甲和乙各点一次“试一次”。",
+                "比完以后，在选中的那份点“用这份”。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l6-tradeoff-undo-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l6-tradeoff-undo-0.svg",
+                  "alt": "点“撤销这次压缩”，回到压缩以前。",
+                  "caption": "点“撤销这次压缩”，回到压缩以前。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-tradeoff-undo-1.svg",
+                  "alt": "甲和乙各点一次“试一次”。",
+                  "caption": "甲和乙各点一次“试一次”。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-tradeoff-undo-2.svg",
+                  "alt": "比完以后，在选中的那份点“用这份”。",
+                  "caption": "比完以后，在选中的那份点“用这份”。",
+                  "durationMs": 2600
+                }
+              ]
+            }
+          },
+          {
+            "id": "l6-tradeoff-checklist",
+            "title": "大小和清单一起看",
+            "body": [
+              "压得越小，丢得可能越多。所以要看两样：整理后还有多大，你提过的要求还在不在。",
+              "清单列着你提过的要求，例如“补偿改成 5 天”“阿桂要匿名”。它在整理后的上下文里找关键词，找到就算还在。所以还要点“看摘要”读一遍，看意思对不对。",
+              "丢了要紧的，就改设置再试。甲和乙都能改。"
+            ],
+            "media": {
+              "kind": "illustration",
+              "alt": "图解：整理后有多大，更小，大一些；写给普通客人看，丢了，还在；时间线 6 条，丢了，还在；补偿改成 5 天，丢了，还在；阿桂要匿名，丢了，还在；署名写站长，还在，还在；最先断的是山脚线，丢了，还在",
+              "fallbackSteps": [
+                "先比大小：哪一份更短。",
+                "再看清单：哪条要求丢了。",
+                "最后读一遍摘要，再决定用哪份。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "src": "/tutorials/diagrams/v4/l6-tradeoff-checklist-poster.svg"
+            }
+          },
+          {
+            "id": "l6-tradeoff-settings",
+            "title": "三项设置各管什么",
+            "body": [
+              "写什么：“压缩要求”告诉模型，摘要里要写哪几项。写得越具体，越不容易漏。",
+              "留多少：“保留最近多少 token”让最近的对话原样留下。从最新一段往前留，放不下的整段写进摘要。填 0，就一段都不留。",
+              "留原话：打开“保留用户原话”，你说过的话一字不改地留下。你的要求都在原话里，更不容易丢，占的地方也多一些。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：压缩要求，要求、事实、下一步……；保留最近多少 token，600；保留用户原话，开",
+              "fallbackSteps": [
+                "“压缩要求”管摘要里写什么。",
+                "“保留最近多少 token”管留下多少最近的对话。",
+                "“保留用户原话”管你说过的话留不留。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l6-tradeoff-settings-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l6-tradeoff-settings-0.svg",
+                  "alt": "“压缩要求”管摘要里写什么。",
+                  "caption": "“压缩要求”管摘要里写什么。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-tradeoff-settings-1.svg",
+                  "alt": "“保留最近多少 token”管留下多少最近的对话。",
+                  "caption": "“保留最近多少 token”管留下多少最近的对话。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-tradeoff-settings-2.svg",
+                  "alt": "“保留用户原话”管你说过的话留不留。",
+                  "caption": "“保留用户原话”管你说过的话留不留。",
+                  "durationMs": 2600
+                }
+              ]
+            },
+            "layout": "split",
+            "notice": "留最近的原文，是 Pi 的做法。留用户原话，是 Codex 的做法。三项都在“接线”的“压缩设置”里改，改完点“保存设置”。"
+          }
+        ]
+      },
+      {
+        "id": "context-auto",
+        "title": "自动压缩",
+        "slides": [
+          {
+            "id": "l6-auto-wires",
+            "title": "接上“检查用量”：4 条执行线",
+            "body": [
+              "每次都靠自己点“压缩”，容易忘。加上“检查用量”，运行一开始就先看要不要压缩。这一轮接 4 条执行线，都接到对方的“进入”。",
+              "①“载入会话”的“继续”接“检查用量”。②“检查用量”的“没超过”接“读取上下文”，直接开工。",
+              "③“超过”接“读取上下文 · 压缩”，先写摘要。④“更新上下文”的“继续”接“读取上下文”，压缩完再开工。“压缩”按钮照样能用。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：载入会话 → 检查用量，运行一开始先检查；没超过 → 读取上下文，直接开工；超过 → 压缩组件群 → 读取上下文，先压缩，再开工",
+              "fallbackSteps": [
+                "①运行一开始，先到“检查用量”。",
+                "②没超过阈值，直接去“读取上下文”。",
+                "③④超过阈值，先走压缩组件群，再去“读取上下文”。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l6-auto-wires-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l6-auto-wires-0.svg",
+                  "alt": "①运行一开始，先到“检查用量”。",
+                  "caption": "①运行一开始，先到“检查用量”。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-auto-wires-1.svg",
+                  "alt": "②没超过阈值，直接去“读取上下文”。",
+                  "caption": "②没超过阈值，直接去“读取上下文”。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-auto-wires-2.svg",
+                  "alt": "③④超过阈值，先走压缩组件群，再去“读取上下文”。",
+                  "caption": "③④超过阈值，先走压缩组件群，再去“读取上下文”。",
+                  "durationMs": 2600
+                }
+              ]
+            }
+          },
+          {
+            "id": "l6-auto-threshold",
+            "title": "阈值：用到多少就压缩",
+            "body": [
+              "“自动压缩阈值”定的是用到多少就压缩。默认是 80%，也就是 9,600 token，可以在 50% 到 95% 之间改。",
+              "“检查用量”看的是上一次调用：发给模型的，加上模型回答的，一共多少 token。超过阈值，就先压缩再开工。",
+              "所以“会话”里能提前写出来：“下次运行：会先自动压缩”，或者“下次运行：不会自动压缩”。刚压缩完还没有新的用量，不会马上再压一次。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：没超过阈值，下次运行：不会自动压缩；超过阈值，下次运行：会先自动压缩；自动压缩以后，又空出来了，接着做事",
+              "fallbackSteps": [
+                "用量没超过阈值，下次运行直接开工。",
+                "用量超过阈值，下次运行会先自动压缩。",
+                "压缩以后又空出来了，接着做你交代的事。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l6-auto-threshold-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l6-auto-threshold-0.svg",
+                  "alt": "用量没超过阈值，下次运行直接开工。",
+                  "caption": "用量没超过阈值，下次运行直接开工。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-auto-threshold-1.svg",
+                  "alt": "用量超过阈值，下次运行会先自动压缩。",
+                  "caption": "用量超过阈值，下次运行会先自动压缩。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-auto-threshold-2.svg",
+                  "alt": "压缩以后又空出来了，接着做你交代的事。",
+                  "caption": "压缩以后又空出来了，接着做你交代的事。",
+                  "durationMs": 2600
+                }
+              ]
+            },
+            "notice": "阈值调低，压得早，压的次数也多。阈值调高，留得久，再读一份长资料就可能超出窗口。"
+          },
+          {
+            "id": "l6-auto-reread",
+            "title": "重读资料，看它自己压缩",
+            "body": [
+              "为什么重读：资料之间有对不上的地方，要回原文核对。摘要里没记的细节，只能把资料再读一遍。这就是丢信息的代价。",
+              "看什么：重读以后，“工具结果”又占了一大块，下面写着“下次运行：会先自动压缩”。再运行一次，它先写摘要，再做你交代的事。",
+              "没触发怎么办：把“自动压缩阈值”调低一点，再运行一次。万一超出了窗口，就点“压缩”，再接着做。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：系统提示，你定的规矩；工具定义，有什么工具；摘要，那页便签；用户消息，你说过的话；模型回答，它之前的回答；工具结果，重读的资料；空闲，还空着的地方",
+              "fallbackSteps": [
+                "重读之前，工作台上是摘要和最近的对话。",
+                "重读两份资料，用量超过了阈值。",
+                "再运行一次，先自动压缩，再接着做。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l6-auto-reread-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l6-auto-reread-0.svg",
+                  "alt": "重读之前，工作台上是摘要和最近的对话。",
+                  "caption": "重读之前，工作台上是摘要和最近的对话。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-auto-reread-1.svg",
+                  "alt": "重读两份资料，用量超过了阈值。",
+                  "caption": "重读两份资料，用量超过了阈值。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-auto-reread-2.svg",
+                  "alt": "再运行一次，先自动压缩，再接着做。",
+                  "caption": "再运行一次，先自动压缩，再接着做。",
+                  "durationMs": 2600
+                }
+              ]
+            },
+            "layout": "split"
+          }
+        ]
+      },
+      {
+        "id": "context-notice",
+        "title": "交一份公告",
+        "slides": [
+          {
+            "id": "l6-notice-prompt",
+            "title": "最后一次任务，用给定的原文",
+            "body": [
+              "最后要看的是：聊了这么久，它还记不记得你早先的要求。所以这一次任务要用给定的原文，一个字都不改。",
+              "原文写明了公告的格式。具体要几条、补偿几天、谁要匿名，它只说“按我之前说过的来”。模型要到上下文里找。",
+              "在“会话”里点“使用示例文字”，再开始运行。模型会交出一个 JSON 对象，标题、时间线、补偿天数和署名都写在里面。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：第 1 轮说过，写给普通客人看，写好署名，时间线 6 条，补偿 3 天，阿桂匿名；第 2 轮改过，补偿改成 5 天；第 5 轮，给定的原文，写明格式，要求按之前说过的来",
+              "fallbackSteps": [
+                "第 1 轮，你提了好几条要求。",
+                "第 2 轮，你改过补偿的天数。",
+                "第 5 轮，原文只写明格式，要求要从上下文里找。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l6-notice-prompt-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l6-notice-prompt-0.svg",
+                  "alt": "第 1 轮，你提了好几条要求。",
+                  "caption": "第 1 轮，你提了好几条要求。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-notice-prompt-1.svg",
+                  "alt": "第 2 轮，你改过补偿的天数。",
+                  "caption": "第 2 轮，你改过补偿的天数。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-notice-prompt-2.svg",
+                  "alt": "第 5 轮，原文只写明格式，要求要从上下文里找。",
+                  "caption": "第 5 轮，原文只写明格式，要求要从上下文里找。",
+                  "durationMs": 2600
+                }
+              ]
+            }
+          },
+          {
+            "id": "l6-notice-check",
+            "title": "评测看什么",
+            "body": [
+              "到“作品与评测”评测这份公告。它逐条核对你提过的要求、时间线、事实和格式。阿桂要匿名，公告里出现这个名字就不通过。",
+              "没通过时，会说明是哪一条。漏了要求，就在会话里再说一遍，或者换一种设置重新压缩。改好以后，只要重做第 5 轮这一次。",
+              "评测不看有没有压缩过，也不给文笔打分。觉得缺了信息，先把资料再读一遍，再交公告，也可以。"
+            ],
+            "media": {
+              "kind": "motion",
+              "alt": "图解：你提过的要求，写给客人看，署名“AI 驿站站长”，补偿天数按最新的，阿桂匿名；时间线，恰好 6 条，从早到晚排，每个时间都能在资料里找到，出处写资料名；事实，最先断的线路以线路记录为准，全部恢复的时间不是信寄完的时间；格式和资料，一个完整的 JSON，没有多余的字段；三份资料都在会话里读过",
+              "fallbackSteps": [
+                "要求：写给客人看，署名、补偿天数和匿名都对。",
+                "时间线：恰好 6 条，从早到晚，时间和出处都找得到。",
+                "事实：以线路记录为准。",
+                "格式：一个完整的 JSON，三份资料都读过。"
+              ],
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l6-notice-check-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l6-notice-check-0.svg",
+                  "alt": "要求：写给客人看，署名、补偿天数和匿名都对。",
+                  "caption": "要求：写给客人看，署名、补偿天数和匿名都对。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-notice-check-1.svg",
+                  "alt": "时间线：恰好 6 条，从早到晚，时间和出处都找得到。",
+                  "caption": "时间线：恰好 6 条，从早到晚，时间和出处都找得到。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-notice-check-2.svg",
+                  "alt": "事实：以线路记录为准。",
+                  "caption": "事实：以线路记录为准。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l6-notice-check-3.svg",
+                  "alt": "格式：一个完整的 JSON，三份资料都读过。",
+                  "caption": "格式：一个完整的 JSON，三份资料都读过。",
+                  "durationMs": 2600
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
   }
 ]
