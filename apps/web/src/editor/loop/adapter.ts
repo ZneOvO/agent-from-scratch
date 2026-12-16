@@ -7,6 +7,8 @@ export type Source = Port | { referenceId: string };
 export interface LoopScope {
   definitions: readonly CapabilityDefinition[];
   visibleNodeIds: readonly string[];
+  /** 建议的排列顺序。学习者自己排过的，以自己排的为准。不写就照方案里的顺序。 */
+  order?: readonly string[];
   /** Optional presentation subset; hidden endpoints cannot be selected or edited. */
   visiblePorts?: readonly Port[];
   /** Explicit edit allowlist. Omitting an endpoint makes it read-only. */

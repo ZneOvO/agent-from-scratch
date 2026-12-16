@@ -1,61 +1,13 @@
 // 第五关的学习流程：五轮接线和运行、A/B 交付、刷新页面、两个标签页。模型的回复是假的，别的都是正式代码。
 import type { Page } from '@playwright/test';
-import { DraftSchema, SolutionSpecSchema } from '@agent-learning/contracts';
 import type { CompletionSnapshot, SessionInput } from '@agent-learning/contracts';
-import { sessionRoundReference, sessionRoundScope } from '../../packages/levels/src';
-import type { SessionRound } from '../../packages/levels/src';
-import { REFERENCE_LABELS } from '../../apps/web/src/levels/session/level-05/copy';
-import { button, expect, fillConnection, openCourse, openLevel, passCanvasLevels, stored, test } from './support';
-
-const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
-const draft = async (page: Page) => DraftSchema.parse((await stored<{ levelId: string }>(page, 'drafts')).find(item => item.levelId === 'session-control'));
-const running = (page: Page) => button(page, '停止当前工作区任务');
+import { connectModels, create, deliver, finished, jumpToLastRound, running, select, tab, useExample, wireRound } from './session-page';
+import { button, expect, openCourse, openLevel, passCanvasLevels, stored, test } from './support';
 
 async function openSession(page: Page) {
   await openCourse(page); await passCanvasLevels(page); await openLevel(page, '会话与运行控制', 'session-control');
   await expect(page.getByRole('region', { name: '第五关工作区' })).toBeVisible();
 }
-/** 每个模型组件都填上 key。刷新以后 key 不在了，要重新填。 */
-async function connectModels(page: Page) {
-  await tab(page, '接线');
-  for (const entry of await page.locator('[data-configure-model]').all()) { await entry.click(); await fillConnection(page); await button(page, '回到接线').click(); }
-}
-async function create(page: Page, name: string, topic: string) {
-  await button(page, '新建会话').click(); const dialog = page.getByRole('dialog', { name: '新建会话' });
-  await dialog.getByLabel('会话名称').fill(name); await dialog.getByLabel('主题').selectOption(topic);
-  await dialog.getByRole('button', { name: '确定', exact: true }).click(); await expect(dialog).not.toBeVisible(); await expect(page.locator('.session-main h3').first()).toHaveText(name);
-}
-async function select(page: Page, name: string) { await tab(page, '会话'); await page.locator('.session-list').getByRole('button', { name: new RegExp(name) }).click(); await expect(page.locator('.session-main h3').first()).toHaveText(name); }
-async function useExample(page: Page, kind: '当前任务' | '补充' | '下一任务') {
-  await button(page, `使用示例文字：${kind}`).click(); await page.getByRole('dialog', { name: '示例文字' }).getByRole('button', { name: '填入输入框', exact: true }).click();
-}
-/** 只用键盘，把这一轮缺的线一条条接上。 */
-async function wireRound(page: Page, round: SessionRound) {
-  await tab(page, '接线');
-  const current = (await draft(page)).solution, solved = sessionRoundReference(SolutionSpecSchema.parse(current), round), scope = sessionRoundScope(solved, round);
-  const panel = page.locator('.session-kernel:visible').last();
-  const wire = async (from: string, to: string, reference = false) => {
-    const source = reference ? panel.getByRole('button', { name: from }).first() : panel.getByRole('button', { name: from, exact: true }), target = panel.getByRole('button', { name: to, exact: true });
-    await expect(source).toBeEnabled(); await source.focus(); await page.keyboard.press('Enter'); await expect(source).toHaveAttribute('aria-pressed', 'true');
-    await expect(target).toBeEnabled(); await target.focus(); await page.keyboard.press('Space'); await expect(source).toHaveAttribute('aria-pressed', 'false');
-  };
-  const before = current.agents[0]!.flow;
-  for (const node of solved.agents[0]!.flow.nodes) for (const [port, value] of Object.entries(node.inputs)) {
-    if (JSON.stringify(before.nodes.find(item => item.id === node.id)?.inputs[port]) === JSON.stringify(value)) continue;
-    if (value.kind === 'output') await wire(`${value.nodeId} output ${value.port}`, `${node.id} input ${port}`);
-    else { const ref = scope.references.find(item => JSON.stringify(item.ref) === JSON.stringify(value))!; await wire(REFERENCE_LABELS[ref.id] ?? ref.label, `${node.id} input ${port}`, true); }
-  }
-  for (const edge of solved.agents[0]!.flow.edges) if (!before.edges.some(item => item.from === edge.from && item.exit === edge.exit && item.to === edge.to)) await wire(`${edge.from} exit ${edge.exit}`, `${edge.to} entry enter`);
-  await expect.poll(async () => (await draft(page)).solution).toEqual(solved);
-}
-/** 直接换成第 5 轮的参考接线。接线本身由第一个用例覆盖，这里只要一个能排队的方案。 */
-async function jumpToLastRound(page: Page) {
-  const value = await draft(page); value.solution = sessionRoundReference(SolutionSpecSchema.parse(value.solution), 5); value.editorState.fieldValues.sessionRound = 5;
-  await page.evaluate(text => new Promise<void>(resolve => { const open = indexedDB.open('agent-learning-workspace-v2'); open.onsuccess = () => { const db = open.result, tx = db.transaction('drafts', 'readwrite'); tx.objectStore('drafts').put(JSON.parse(text)); tx.oncomplete = () => { db.close(); resolve(); }; }; }), JSON.stringify(value));
-  await page.reload(); await expect(page.getByRole('region', { name: '第五关工作区' })).toBeVisible();
-}
-const finished = async (page: Page) => { await expect(running(page)).toHaveCount(0, { timeout: 60_000 }); await expect(page.locator('.session-status')).toContainText(/空闲|运行完成/); };
-
 test('五轮都自己接线、运行，A、B 两份作品通过检查；改坏 A 就不通过，重做就通过', async ({ page, model }) => {
   test.setTimeout(400_000);
   await openSession(page); await connectModels(page); await tab(page, '会话');
@@ -82,8 +34,7 @@ test('五轮都自己接线、运行，A、B 两份作品通过检查；改坏 A
   }
   expect(model.requests.length).toBeGreaterThan(before); expect(model.requests.every(item => item.url === 'https://api.deepseek.com/chat/completions')).toBe(true);
 
-  const deliver = async () => { await tab(page, '作品与评测'); await button(page, '选择作品并评测').click(); await page.getByRole('dialog', { name: '选择作品并评测' }).getByRole('button', { name: '开始评测' }).click(); };
-  const calls = model.requests.length; await deliver();
+  const calls = model.requests.length; await deliver(page);
   await expect(page.getByRole('heading', { name: '两份作品都通过了' })).toBeVisible(); expect(model.requests).toHaveLength(calls);
   const completion = (await stored<CompletionSnapshot>(page, 'completionSnapshots')).find(item => item.levelId === 'session-control');
   expect(completion?.evaluationSnapshot.sessionSubmission?.works.map(work => work.runs.length)).toEqual([2, 2]);
@@ -94,7 +45,7 @@ test('五轮都自己接线、运行，A、B 两份作品通过检查；改坏 A
     await useExample(page, '当前任务'); await useExample(page, '下一任务'); model.hold(); const count = model.requests.length;
     await button(page, '开始运行').click(); await expect.poll(() => model.requests.length).toBeGreaterThan(count);
     await button(page, '加入下一任务').click(); await expect(page.locator('.session-pending').filter({ hasText: '下一任务' }).last()).toBeVisible(); model.release(); await finished(page);
-    await deliver(); await expect(page.getByRole('heading', { name: broken ? '还没通过' : '两份作品都通过了', exact: true })).toBeVisible();
+    await deliver(page); await expect(page.getByRole('heading', { name: broken ? '还没通过' : '两份作品都通过了', exact: true })).toBeVisible();
   }
 });
 

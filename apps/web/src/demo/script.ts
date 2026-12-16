@@ -1,4 +1,4 @@
-// 第 1–5 关的回放脚本：演示里"模型"说的每一句话都写在这里，手写，不联网。
+// 第 1–6 关的回放脚本：演示里"模型"说的每一句话都写在这里，手写，不联网。
 // 脚本按这次真正发给模型的消息决定回什么：看任务是哪一个、已经读回了哪些网页、有没有收到补充要求。
 // 所以方案连对了，回复就和调用顺序对得上；把线拆掉，回复也会像真模型那样缺东西。
 // 这里的文字只是演示内容，不是判分依据。判分仍然由正式的评测代码来做。
@@ -8,6 +8,7 @@ import { BUILD_LOOP_URLS } from '../../../../packages/levels/src/build-loop';
 import { normalizeTaskUrl } from '../../../../packages/levels/src/call-tools';
 import { SESSION_PUBLIC_QUESTIONS } from '../../../../packages/levels/src/session-artifact';
 import type { SessionArtifact, SessionTopic } from '../../../../packages/levels/src/session-artifact';
+import { rainNight } from './rain-night';
 
 const TUTORIAL = 'https://docs.python.org/3/tutorial/';
 type CardTopic = 'arithmetic' | 'conditionals' | 'floatingpoint' | 'json' | 'venv';
@@ -163,8 +164,9 @@ function sessionControl(current: View): ReplayReply | undefined {
   return undefined;
 }
 
-/** 第 1–5 关的回放脚本。脚本里没有的请求返回 undefined，由回放宿主回一句固定的话。 */
+/** 第 1–6 关的回放脚本。第六关在 rain-night.ts。脚本里没有的请求返回 undefined，由回放宿主回一句固定的话。 */
 export const demoScript: ReplayScript = request => {
+  const storm = rainNight(request); if (storm) return storm;
   const current = view(request);
   if (!current) return undefined;
   return sessionControl(current) ?? tools(current) ?? composeMessages(current) ?? connectModel(current.task);

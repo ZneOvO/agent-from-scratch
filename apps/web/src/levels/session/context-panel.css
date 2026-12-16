@@ -1,0 +1,31 @@
+/* 第六关的上下文面板：压缩按钮、摘要、试两种设置。横条本身的样式在 src/context/context.css。 */
+.context-next { font-variant-numeric:tabular-nums; }
+.context-view .context-next { color:var(--ink-2); }
+.context-view .context-next[data-tone=danger] { color:var(--danger-ink); }
+.context-actions { display:flex; align-items:center; gap:8px; margin-top:10px; }
+.context-actions button { margin:0; }
+.context-summary { margin:10px 0 0; padding:8px 12px; border:1px solid var(--line-soft); border-radius:var(--radius-md); background:var(--bg-subtle); }
+.context-view .context-summary p { margin:0; }
+.context-view .context-summary details,.context-view .context-trial-result details { margin:6px 0 0; padding:0; border:0; }
+.context-view pre.detail-text { max-height:260px; overflow:auto; white-space:pre-wrap; font-family:var(--font-ui); font-size:13px; }
+.context-view .context-compare { margin:12px 0 0; padding:10px 0 0; }
+.context-compare > summary { font-weight:600; }
+.context-trials { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; margin-top:10px; }
+.context-trials > section { margin:0; padding:12px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); }
+.context-trials > section[data-chosen=true] { border-color:var(--accent); }
+.context-trials h4 { margin:0 0 8px; font-size:13px; font-weight:600; }
+.context-trial-result { margin-top:10px; padding-top:10px; border-top:1px solid var(--line-soft); }
+.context-trial-result ul { margin:8px 0; padding:0; list-style:none; }
+.context-trial-result li { padding:2px 0; }
+.context-trial-result li[data-kept=true] > span:first-child { color:var(--success-ink); }
+.context-trial-result li[data-kept=false] { color:var(--danger-ink); }
+.compaction-fields { display:grid; gap:10px; margin-bottom:10px; }
+.compaction-fields textarea { width:100%; resize:vertical; }
+.compaction-check { display:flex; align-items:center; gap:6px; font-size:13px; }
+.session-divider { display:flex; align-items:center; gap:10px; margin:14px 0; color:var(--accent-ink); font-size:12px; }
+.session-divider::before,.session-divider::after { content:''; flex:1; border-top:1px dashed var(--accent); }
+.session-side { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; }
+.session-side > .current-task-card { flex:1; border-color:var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); }
+.session-focus { display:flex; align-items:center; gap:6px; margin:6px 12px; font-size:12px; }
+/* 窄窗口里员工只剩头像，闲聊浮在右侧：右栏 264px，去掉头像和间距，只剩这么宽。 */
+@media (min-width:721px) and (max-width:1100px) { .session-side .employee-card[data-chatting=true] .employee-side { box-sizing:border-box; max-width:206px; } }

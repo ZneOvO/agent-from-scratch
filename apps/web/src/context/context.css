@@ -1,7 +1,9 @@
 /* 上下文页和用量。各部分的颜色和会话里的角色一致：用户蓝、模型紫、工具橙。 */
-.context-view,.usage-line { --part-system:var(--ink-disabled); --part-tools:var(--tone-result); --part-user:var(--tone-data); --part-assistant:var(--tone-control); --part-toolResult:var(--tone-tool); }
+.context-view,.usage-line { --part-system:var(--ink-disabled); --part-tools:var(--tone-result); --part-summary:var(--ink-2); --part-user:var(--tone-data); --part-assistant:var(--tone-control); --part-toolResult:var(--tone-tool); }
 .context-view [data-part=system] { --part:var(--part-system); }
 .context-view [data-part=tools] { --part:var(--part-tools); }
+.context-view [data-part=summary] { --part:var(--part-summary); }
+.context-view [data-part=free] { --part:transparent; }
 .context-view [data-part=user] { --part:var(--part-user); }
 .context-view [data-part=assistant] { --part:var(--part-assistant); }
 .context-view [data-part=toolResult] { --part:var(--part-toolResult); }
@@ -18,14 +20,23 @@
 .context-view .context-position,.context-view .context-note { font-size:12px; }
 .context-view .context-total strong { color:var(--ink); font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; }
 
+.context-view .context-total > span { float:right; font-variant-numeric:tabular-nums; }
+.context-view[data-over=true] .context-total strong,.context-view[data-over=true] .context-free { color:var(--danger-ink); }
+.context-meter { position:relative; }
+.context-threshold { position:absolute; top:-4px; height:20px; border-left:1.5px dashed var(--ink-2); font-style:normal; }
+.context-threshold small { position:absolute; top:20px; right:0; color:var(--ink-muted); font-size:11px; white-space:nowrap; transform:translateX(50%); }
+.context-meter:has(.context-threshold) { margin-bottom:24px; }
 .context-bar { display:flex; gap:2px; height:12px; margin:10px 0 8px; overflow:hidden; border-radius:var(--radius-sm); background:var(--bg-inset); }
 .context-bar > span { flex-basis:0; min-width:2px; background:var(--part); }
 
 .context-view .context-parts > details { margin:0; padding:0; border:0; border-top:1px solid var(--line-soft); border-radius:0; }
-.context-view .context-parts summary { margin:0; display:grid; grid-template-columns:10px minmax(0,1fr) auto 52px; align-items:center; gap:8px; padding:6px 0; cursor:pointer; list-style:none; }
+.context-view .context-parts summary,.context-view .context-free { margin:0; display:grid; grid-template-columns:10px minmax(0,1fr) auto 52px; align-items:center; gap:8px; padding:6px 0; cursor:pointer; list-style:none; }
 .context-parts summary::-webkit-details-marker { display:none; }
 .context-parts summary:hover { background:var(--bg-subtle); }
-.context-parts summary > i { width:10px; height:10px; border-radius:3px; background:var(--part); }
+.context-parts summary > i,.context-free > i { width:10px; height:10px; border-radius:3px; background:var(--part); }
+.context-view .context-free { border-top:1px solid var(--line-soft); cursor:default; }
+.context-free > i { border:1px solid var(--line-strong); }
+.context-free > span:nth-child(n+3) { text-align:right; font-variant-numeric:tabular-nums; }
 .context-parts summary > span:nth-child(n+3) { color:var(--ink-muted); text-align:right; font-variant-numeric:tabular-nums; }
 .context-source { max-height:320px; margin:0 0 8px; padding:4px 8px 8px; overflow:auto; overscroll-behavior:contain; border-radius:var(--radius-md); background:var(--bg-subtle); overflow-wrap:anywhere; }
 .workbench-output > details { min-width:0; }

@@ -31,8 +31,8 @@ export class FakeModel {
     const reply = this.answer?.(seen) ?? demoScript({ messages: seen.messages, tools: seen.tools, model: seen.model }) ?? { text: `没有准备好的回复：${String(seen.messages.at(-1)?.content).slice(0, 80)}` };
     const calls = reply.toolCalls?.map((call, index) => ({ index, id: `e2e-${this.requests.length}-${index}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.arguments) } }));
     const frames = [{ delta: calls ? { content: null, tool_calls: calls } : { content: reply.text }, finish_reason: null }, { delta: {}, finish_reason: calls ? 'tool_calls' : 'stop' }];
-    // 真的服务在最后一块里返回用量。数字按字数随便算一个，够页面显示就行。
-    const usage = { prompt_tokens: Math.ceil(JSON.stringify(seen.messages).length / 3), completion_tokens: Math.ceil(JSON.stringify(reply).length / 3) };
+    // 真的服务在最后一块里返回用量。脚本给了就用脚本的（第六关靠它装满），没给就按字数随便算一个，够页面显示就行。
+    const usage = reply.usage ? { prompt_tokens: reply.usage.inputTokens, completion_tokens: reply.usage.outputTokens } : { prompt_tokens: Math.ceil(JSON.stringify(seen.messages).length / 3), completion_tokens: Math.ceil(JSON.stringify(reply).length / 3) };
     // 等回复的时候页面可能已经关了。
     await route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'text/event-stream' }, body: `${frames.map(frame => `data: ${JSON.stringify({ choices: [{ index: 0, ...frame }] })}\n\n`).join('')}data: ${JSON.stringify({ choices: [], usage })}\n\ndata: [DONE]\n\n` }).catch(() => undefined);
   }

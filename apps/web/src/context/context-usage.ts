@@ -1,8 +1,9 @@
 // 一次模型调用的上下文：由哪些部分组成，各占多少 token。只算给人看，不影响运行、判分和方案身份。
 // 服务商只返回总数，不说每一部分各占多少。所以总数用真实的，各部分按字数分摊。
+import { estimateTextTokens, SUMMARY_PREFIX } from '@agent-learning/contracts';
 import type { Message, ModelRequest, ModelResponse } from '@agent-learning/contracts';
 
-export type ContextPartId = 'system' | 'tools' | 'user' | 'assistant' | 'toolResult';
+export type ContextPartId = 'system' | 'tools' | 'summary' | 'user' | 'assistant' | 'toolResult';
 export interface ContextPart {
   readonly id: ContextPartId;
   readonly label: string;
@@ -24,20 +25,16 @@ export interface ContextUsage {
 }
 export interface RunUsage { readonly inputTokens: number; readonly outputTokens: number; readonly estimated: boolean; readonly calls: number }
 
-const labels: Record<ContextPartId, string> = { system: '系统提示', tools: '工具定义', user: '用户消息', assistant: '模型回答', toolResult: '工具结果' };
+const labels: Record<ContextPartId, string> = { system: '系统提示', tools: '工具定义', summary: '摘要', user: '用户消息', assistant: '模型回答', toolResult: '工具结果' };
 const order = Object.keys(labels) as ContextPartId[];
-const partOf: Record<Message['role'], ContextPartId> = { system: 'system', user: 'user', assistant: 'assistant', tool: 'toolResult' };
+const byRole: Record<Message['role'], ContextPartId> = { system: 'system', user: 'user', assistant: 'assistant', tool: 'toolResult' };
+/** 摘要也是一条用户消息，靠固定的开头认出来。 */
+const partOf = (message: Message): ContextPartId => message.role === 'user' && message.content.startsWith(SUMMARY_PREFIX) ? 'summary' : byRole[message.role];
 const characters = (text: string) => [...text].length;
 /** 一条消息里模型真正读到的字：正文，加上它提出的工具请求。 */
 export function messageText(message: Message): string {
   const calls = message.role === 'assistant' ? message.tool_calls ?? [] : [];
   return [message.content ?? '', ...calls.map(call => `${call.function.name}${call.function.arguments}`)].join('');
-}
-/** DeepSeek 文档给的粗略比例：一个汉字约 0.6 token，一个英文字符约 0.3 token。只在服务商没返回用量时用。 */
-export function estimateTokens(text: string): number {
-  let total = 0;
-  for (const character of text) total += character.codePointAt(0)! > 0x2e7f ? 0.6 : 0.3;
-  return Math.ceil(total);
 }
 /** 把总数按权重分成整数，加起来不多不少。 */
 function divide(total: number, weights: readonly number[]): number[] {
@@ -58,10 +55,10 @@ export function earlierMessages(firstRequest: Pick<ModelRequest, 'messages'>): r
  */
 export function contextUsage(request: Pick<ModelRequest, 'messages' | 'tools'>, usage: ModelResponse['usage'], firstRequest: Pick<ModelRequest, 'messages'> = request): ContextUsage {
   const toolText = request.tools.length ? JSON.stringify(request.tools) : '';
-  const groups = order.map(id => ({ id, messages: request.messages.filter(message => partOf[message.role] === id) }));
+  const groups = order.map(id => ({ id, messages: request.messages.filter(message => partOf(message) === id) }));
   const texts = groups.map(group => group.id === 'tools' ? toolText : group.messages.map(messageText).join(''));
   const weights = texts.map(characters), sum = weights.reduce((a, b) => a + b, 0);
-  const real = usage?.inputTokens ?? null, inputTokens = real ?? texts.reduce((total, text) => total + estimateTokens(text), 0);
+  const real = usage?.inputTokens ?? null, inputTokens = real ?? texts.reduce((total, text) => total + estimateTextTokens(text), 0);
   const tokens = divide(inputTokens, weights);
   const earlier = earlierMessages(firstRequest).reduce((total, message) => total + characters(messageText(message)), 0);
   return {
@@ -78,7 +75,7 @@ export function runUsage(calls: readonly { request: Pick<ModelRequest, 'messages
     const { usage } = response;
     if (usage?.inputTokens == null || usage.outputTokens == null) estimated = true;
     inputTokens += contextUsage(request, usage).inputTokens;
-    outputTokens += usage?.outputTokens ?? estimateTokens(messageText(response.message));
+    outputTokens += usage?.outputTokens ?? estimateTextTokens(messageText(response.message));
   }
   return { inputTokens, outputTokens, estimated, calls: calls.length };
 }
