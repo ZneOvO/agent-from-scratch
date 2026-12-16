@@ -20,7 +20,7 @@
 | `local-backend/` | 页面里的本地后端、页面桥接的实现、允许连哪些地址，见 [local-backend/README.md](src/local-backend/README.md) |
 | `demo/` | 演示（体验模式），见下面“演示” |
 | `WorkspaceApp.tsx` | 应用外壳：建立平台会话、读课程目录、课程导航、按关卡挂载工作台或第五关页面、挂教学页 |
-| `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、运行进度 `canvas-runtime-observer.ts`；会话关卡的 `session-start.ts`（第一份草稿从哪来）、`session-store.ts`、`session-lease.ts`、`session-presence.ts`；页面桥接的接口 `page-bridge.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
+| `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、Skill 的可用列表 `skill-store.ts`（第七关用，还没接进页面）、运行进度 `canvas-runtime-observer.ts`；会话关卡的 `session-start.ts`（第一份草稿从哪来）、`session-store.ts`、`session-lease.ts`、`session-presence.ts`；页面桥接的接口 `page-bridge.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
 | `context/` | 用量和上下文页：`context-usage.ts` 算每部分占多少，`ContextView.tsx` 显示。见下面“用量和上下文页” |
 | `editor/sharedcanvas/` | 画布组件 `TeachingCanvas`（基于 `@xyflow/react`）：节点外观、端口中文名（`visual-model.ts`）、连线、手势、布局 |
 | `editor/loop/`、`editor/session/` | 第五关起的内核编辑器：`SessionKernelEditor` 里面用 `LoopEditor` |
@@ -71,6 +71,7 @@
 | --- | --- | --- | --- |
 | `agent-learning-workspace-v2` | 3 | 14 张通用表：`drafts`、`draftConflicts`、`legacyDrafts`、`completionSnapshots`、`progress`、`conversationRevisions`、`conversationHeads`、`teachingVisits`、`runs`、`events`、`reportSummaries`、`evaluationViews`、`credentialFileHandles`、`loopAttempts`；13 张第五关的表：`workspaceIdentity`、`agentSessions`、`sessionHeads`、`sessionGroups`、`sessionInputs`、`sessionConsumptions`、`sessionEvidence`、`sessionBlobs`、`sessionCheckpoints`、`sessionCommands`、`sessionRuns`、`sessionSubmissions`、`workspaceLeases` | `workspace/store.ts`、`session-store.ts`（表名在 `STORAGE_TABLES`、`session-db.ts` 的 `SESSION_TABLES`） |
 | `agent-learning-workbench-v2` | 1 | `drafts`，键是 `画布工作区ID/关卡ID` | `workspace/canvas-store.ts` |
+| `agent-learning-skills-v1` | 1 | `shelves`，键是工作区 ID，值是这个工作区的可用列表（最多 4 份 Skill） | `workspace/skill-store.ts`。第七关用，现在还没有页面读它 |
 | `agent-learning-tutorial-progress-v1` | 1 | `progress` | `tutorials/progress-store.ts` |
 | `agent-learning-canvas-runs-v1-<来源>-<工作区ID>` | 1 | `metadata`、`runs`、`judgments`、`accepted`、`completions`、`lastPassed`、`teaching` | 本地后端：第 1–4 关的运行记录、成绩和通关记录（`local-backend/store.ts`） |
 | `agent-learning-connections-v1` | 1 | `connections` | 本地后端：勾选“记住”的模型连接，含明文 key（`local-backend/browser-bridge.ts`） |

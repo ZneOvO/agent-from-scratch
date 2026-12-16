@@ -12,6 +12,7 @@ export * from './wire-messages';
 export * from './tool-loop';
 export * from './session';
 export * from './session-context';
+export * from './skill';
 export * from './canvas';
 export * from './connection-target';
 

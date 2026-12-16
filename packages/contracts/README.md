@@ -32,6 +32,7 @@
 | `src/tool-loop.ts` | `TOOL_LOOP_BOUNDS`、`TOOL_LOOP_FIXED_LIMITS`、`toolLoopLimits`、`toolFailureDisposition`、`projectToolResult` |
 | `src/session.ts` | 会话关卡：第五关的 `SESSION_CONTROL_BOUNDS`、`SESSION_CONTROL_CAPACITY`、`sessionControlLimits`；会话、输入、存盘点、存档、`SessionPort` 的结构；交付的结构（`SubmissionSnapshot` 里是作品列表，`upgradeSubmissionWorks` 把 0.5.0 的旧写法换成它） |
 | `src/session-context.ts` | 上下文管理与压缩：`CONTEXT_BOUNDS`、`CONTEXT_ERROR`、压缩记录 `CompactionRecord`、用量 `ContextUsage`、上下文存档 `SessionContextArchive`、接口 `SessionContextPort`；纯函数 `sessionContextView`（拼出现在的上下文）、`applyCompaction`、`overThreshold`、`estimateTextTokens` |
+| `src/skill.ts` | Skill（第七关起用）：`SkillSchema`、`SKILL_LIMITS`、`SKILL_ISSUE`、`SKILL_NOTICE`；纯函数 `parseSkillFile`（读一份 `SKILL.md`，不用 YAML 库）、`formatSkillFile`（写回去）、`checkSkill`、`checkSkillList`、`skillNotices`、`tidySkill` |
 | `src/canvas.ts` | 第 1–4 关画布：`CanvasGraph`、`CanvasEditorState`、`TeachingComponent`、`MethodRevision`、`RunReceipt`、`CanvasCompletion`、`CanvasDraft`、`CanvasSourceMap`、`ExecutionEvidence` |
 | `src/output-budget.ts` | 输出 token 预算：`NEW_MODEL_OUTPUT_TOKENS`、新旧预算策略 id、`canvasOutputBudget` |
 | `src/wire-messages.ts` | `toWireMessages`、`serializeWireMessages`、`measureContextCodePoints` |
@@ -64,6 +65,7 @@
 - **`LimitSpecSchema` 只管天花板**：模型、工具各最多 64 次，步数 1 024，时长 30 分钟。每关实际多少由关卡自己定。`maxToolRequestsPerResponse` 不写就是 2，读它用 `toolRequestsPerResponse(limits)`。
 - **教学窗口**：`LimitSpec.contextWindowTokens`，不写就是没有。它是上下文管理的总开关：写了，会话才记用量、才能压缩。第 1–5 关都不写，方案身份不变。
 - **压缩**（`session-context.ts`）：摘要最多 1 200 字；保留最近 0–3 000 token，默认 600；阈值 50%–95%，默认 80%。
+- **Skill**（`skill.ts`）：名称 1–64 个字符，只用小写字母、数字和连字符；用途 1–1 024 个字符；正文最多 3 000 字；可用列表最多 4 份。名称和用途照 Agent Skills 规范，后两个是课程自己定的。
 - **真实 token 和估算分开**：窗口和阈值只看服务商返回的数。`estimateTextTokens` 按字数估（中文 0.6，其余 0.3），只用来划分近期内容和显示“约”。
 - **组件群**：`Program.groups` 列出能单独运行的组件群，没有就不写这一项；`PreparedRun.groupId` 说明这次只运行哪一组。
 - **`EvaluationRuleSchema`**：N 次 M 过，`trials` 1–10，`requiredSuccesses` 不超过它。

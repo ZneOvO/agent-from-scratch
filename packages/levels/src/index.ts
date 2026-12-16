@@ -11,6 +11,7 @@ export * from './session-artifact';
 export * from './rain-night';
 export * from './rain-notice';
 export * from './station-cabinet';
+export * from './example-skills';
 export * from './context-management';
 export * from './session-level';
 export * from './session-levels';

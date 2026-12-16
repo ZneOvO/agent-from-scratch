@@ -83,6 +83,7 @@
 | 数据 | 位置 |
 | --- | --- |
 | 画布草稿 | `agent-learning-workbench-v2` |
+| Skill 的可用列表（第七关用，还没接进页面） | `agent-learning-skills-v1` |
 | 第 1–4 关的运行记录、成绩、通关 | `agent-learning-canvas-runs-v1-<来源>-<工作区ID>` |
 | 第五、六关的方案、会话、压缩记录、运行记录、交付 | `agent-learning-workspace-v2` |
 | 教学页阅读进度 | `agent-learning-tutorial-progress-v1` |
