@@ -17,8 +17,10 @@ import { connectionFixture, workspaceId } from './connection-fixture';
 import { gate, sessionPage, sessionWire, until } from '../../../tests/fixtures/level05/page';
 import type { WireOptions } from '../../../tests/fixtures/level05/page';
 import { budgetChoice } from '../src/workspace/output-budget-migration';
+import { markStorySeen } from './story-seen';
 const closes: (() => Promise<void>)[] = [];
 beforeEach(() => {
+  markStorySeen();
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; };

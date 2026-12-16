@@ -38,11 +38,20 @@ export class FakeModel {
   }
 }
 /** 每个用例都盯着：页面报错、CSP 拦下的东西、发往别处的请求。用例结束时都应该是空的。 */
+const STORY_SEEN = [1, 2, 3, 4, 5].flatMap(level => [`level-0${level}/opening`, `level-0${level}/closing`]);
 export const test = base.extend<{ model: FakeModel; blocked: string[] }>({
   // 预料之内会被拦下的地址写进这里。
   blocked: async ({}, use) => { await use([]); }, // eslint-disable-line no-empty-pattern
   model: [async ({ context, baseURL, blocked }, use) => {
     const model = new FakeModel(), outside: string[] = [], problems: string[] = [];
+    // 第 1–5 关的开场和收尾先记成看过，免得每个测试都要先关一次剧情对话框。要看剧情的测试自己清掉这条记录。
+    await context.addInitScript(names => {
+      for (const key of ['agent-learning-story-seen', 'agent-learning-demo-story-seen']) {
+        let seen: unknown = [];
+        try { seen = JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { /* 记录坏了就当没有。 */ }
+        localStorage.setItem(key, JSON.stringify([...new Set([...(Array.isArray(seen) ? seen : []), ...names])]));
+      }
+    }, STORY_SEEN);
     await context.route(url => url.origin !== new URL(baseURL!).origin, route => {
       const url = new URL(route.request().url());
       if (url.origin === 'https://api.deepseek.com' && url.pathname === '/chat/completions') return model.handle(route);

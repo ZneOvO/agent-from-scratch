@@ -46,12 +46,17 @@ import { canvasTaskPresentation, visibleRunNotice, canvasRunFeedback } from './c
 import { CanvasRuntimeObserver } from './canvas-runtime-observer';
 import type { RuntimeProjection } from './runtime-projection';
 import { useRuntimeDecoration } from '../editor/use-runtime-decoration';
+import { EmployeeCard, useLevelScenes } from '../story';
+import { CANVAS_SCENES, canvasReaction } from './canvas-story';
+import { useDemo } from '../demo/entry';
 
 const ids = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'];
 const titles = ['连接模型', '组装消息', '调用工具', '搭建循环'];
 const goals = ['把你的问题交给模型，再把回答拿回来。', '把系统提示、之前的对话和这次的问题一起交给模型，四轮对话后得到一份寄信登记单。', '让模型提出“读网页”的请求，由程序真正去读，再把读到的内容显示出来。', '让模型自己决定还要不要读网页，读完接着问，直到任务完成。'];
 const initialInput = (id: string) => id === 'compose-messages' ? COMPOSE_INPUTS[0] : id === 'call-tools' ? TOOL_TASK_PROMPT : '今天驿站开业。请用两句话跟第一位客人打个招呼。';
 const safeError = (error: unknown) => error instanceof ApiFailure ? error.message : '没有保存成功，请再试一次。';
+/** 引导上方多了员工卡以后，画布自动摆放时要让开的高度：员工卡 72，间距 8，引导一行 50，上下各留一点。 */
+const STORY_GUIDE_INSET = 164;
 const active = (run: CanvasRunView | null) => run?.status === 'running' || run?.status === 'queued';
 const generalJsonGuide = '只输出一个 JSON 对象，不要加 ``` 代码块，也不要解释。字段：destination 是寄到哪里（文字，包含之前说过的地方）；timesPerWeek 是每周寄几次（数字）；lettersPerTime 是每次几封（数字）；reminders 是三条寄信提醒（三段文字）。这次的问题改了哪个条件就用新的，没改的沿用之前对话里的。';
 function toolParts(draft: CanvasLearningDraft) {
@@ -500,6 +505,8 @@ function WorkbenchView(p: ViewProps) {
   };
   const [reading, setReading] = useState(false);
   const [guideOpen, setGuideOpen] = useState(true);
+  const [replays, setReplays] = useState(0);
+  const demo = useDemo();
   // One column beside the canvas holds either the component details or the results; details win while open.
   const [resultsOpen, setResultsOpen] = useState(false);
   const resultsTrigger = useRef<HTMLButtonElement>(null);
@@ -635,12 +642,26 @@ function WorkbenchView(p: ViewProps) {
   const stageTotal = task ? required : p.catalog.teaching.totalRounds;
   const stageAt = task ? p.catalog.taskSet.cases.indexOf(task) + 1 : p.draft.round;
   // The guide floats over the canvas: what this round is for, the next step, and the way into the full task.
-  const guide = <div className="workbench-guide" data-open={guideOpen}>
+  // 剧情。员工的反应只看真实的运行和评测；开场等教学页关掉再放，收尾在通过以后放，放完才出评测结果。
+  const employeeBinding = p.draft.graph.bindings.find(b => b.kind === 'model');
+  const employeeModel = connection.ready && employeeBinding?.kind === 'model' ? employeeBinding.model : null;
+  const liveNodes = running && p.runtime && p.runtime.runId === p.run?.runId ? p.runtime.nodes : null;
+  const started = (kind: string) => p.draft.graph.nodes.filter(n => n.kind === kind).reduce((sum, n) => sum + (liveNodes?.[n.id]?.activations.length ?? 0), 0);
+  const judged = outputRun?.evaluation && resultIsCurrent && outputRun.evaluation.outcome !== 'inconclusive' ? outputRun.evaluation : null;
+  const employeeLine = canvasReaction({
+    level: number, formal: Boolean(task), running, modelCalls: started('llm.call'), toolStarted: started('tools.execute') > 0,
+    run: outputRun ? { status: outputRun.status, limitHit: outputRun.report?.diagnostics.some(d => d.code === 'MODEL_CALL_LIMIT') ?? false } : null,
+    judgment: judged ? (judged.outcome === 'success' ? 'success' : 'failure') : null, completed: Boolean(judged?.methodCompleted),
+  });
+  const levelPassed = Boolean(p.progress?.methodCompleted || p.feedback?.result.judgment.methodCompleted);
+  const scenes = useLevelScenes({ ...CANVAS_SCENES[number], model: employeeModel, ready: !p.tutorialBlocked && !reading && !settings && !p.locked, passed: levelPassed, replays, storageKey: demo?.active ? 'agent-learning-demo-story-seen' : undefined });
+  const guideCard = <div className="workbench-guide" data-open={guideOpen}>
     <span className="workbench-guide-stage" title={taskContext}>{stageAt}/{stageTotal}</span>
     {guideOpen && <div className="workbench-guide-text"><strong title={goals[number - 1]}>{goals[number - 1]}</strong><span title={hint}>{hint}</span></div>}
     <button ref={taskTrigger} className="workbench-quiet" data-action="read-task" aria-haspopup="dialog" onClick={() => setReading(true)}>查看任务</button>
     <button className="icon-button" aria-label={guideOpen ? '收起引导' : '展开引导'} title={guideOpen ? '收起引导' : '展开引导'} aria-expanded={guideOpen} onClick={() => setGuideOpen(value => !value)}><Icon name={guideOpen ? 'chevronUp' : 'chevronDown'} size={15} /></button>
   </div>;
+  const guide = <div className="workbench-story"><EmployeeCard model={employeeModel} reaction={employeeLine} />{guideCard}</div>;
   return <section ref={root} onMouseDownCapture={blockDialogClickThrough} onClickCapture={blockDialogClickThrough} onDoubleClickCapture={blockDialogClickThrough} inert={p.interactionSuspended || p.migrationSaving} className="canvas-workbench" data-task-key={scopeKey(p.scope)} aria-label={`${titles[number - 1]}工作台`}>
     <BarPortal slot={p.barSlot}><header className="workbench-heading" inert={p.interactionSuspended || p.migrationSaving}><fieldset className="workbench-bar" disabled={Boolean(p.externalLocked)}>
       <div className="workbench-title"><span>第 {number} 关</span><Icon name="chevronRight" size={14} /><h1 title={taskTitle}>{titles[number - 1]}</h1></div>
@@ -659,7 +680,7 @@ function WorkbenchView(p: ViewProps) {
     {insufficient && <p className="workbench-observation" role="status">没能读到这次运行的记录。<button onClick={p.retryObservation}>重新读取运行状态</button></p>}
     {(p.read.phase === 'error' || p.read.evidenceState === 'error') && <p className="workbench-observation" role="status">读取运行记录失败。<button onClick={p.retryObservation}>重新读取运行状态</button></p>}
     {p.read.phase !== 'error' && p.read.evidenceState !== 'error' && p.runtime && p.runtime.connection !== 'connected' && <p className="workbench-observation" role="status">{p.runtime.connection === 'disconnected' ? '暂时看不到运行进度。' : '正在重新连接运行进度…'}{p.runtime.connection === 'disconnected' && <button onClick={p.retryObservation}>重新读取运行状态</button>}</p>}
-    <div className="workbench-canvas" onPointerDownCapture={closeReaders} onFocusCapture={closeReaders}><TeachingCanvas guide={guide} toolbarEnd={resultsToggle} inspectedNodeId={detailsShown ? p.inspection!.nodeId : null} sidePanelOpen={detailsShown || resultsShown} decorationVisible={decoration} {...(p.runtime ? { runtime: p.runtime } : {})} interactionSuspended={Boolean(p.interactionSuspended || p.migrationSaving)} transactionRef={p.canvasTransaction} onInspectNode={inspect} documentKey={`${p.workspaceId}:${p.levelId}:${p.generation}`} level={number} {...(p.plugin?.unlockedKinds ? { unlockedKinds: p.plugin.unlockedKinds(p.context) } : {})} budgetPolicy={p.draft.budgetPolicy ?? CANVAS_LEGACY_BUDGET} graph={p.draft.graph} editorState={p.draft.editorState} connectionSelections={selections} semanticLocked={p.locked || connection.busy} diagnostics={visibleDiagnostics} {...(p.location ? { location: p.location } : {})} {...(p.runtime && p.run && p.evidence ? { observation: { runId: p.run.runId, status: p.run.status, sourceMap: p.run.sourceMap, evidence: p.evidence } } : {})} onChange={(next, change) => p.onChange(next, change.semantic, change.reason)} createConfig={component => component.kind === 'tools.define' ? { tools: [toolParts(p.draft).declaration] } : component.kind === 'tools.execute' ? { bindings: [{ name: 'read_webpage', bindingId: 'webpage', parameters: toolParts(p.draft).schema }], maxRequests: 2 } : component.kind === 'llm.call' ? { ...defaultConfig(component.kind, p.draft.graph.bindings.find(binding => binding.kind === 'model')?.bindingId), maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, requiredCapabilities: number >= 3 ? ['streaming', 'toolCalls'] : ['streaming'] } : defaultConfig(component.kind, p.draft.graph.bindings.find(binding => binding.kind === 'model')?.bindingId)} /></div>
+    <div className="workbench-canvas" onPointerDownCapture={closeReaders} onFocusCapture={closeReaders}><TeachingCanvas guide={guide} guideInset={STORY_GUIDE_INSET} toolbarEnd={resultsToggle} inspectedNodeId={detailsShown ? p.inspection!.nodeId : null} sidePanelOpen={detailsShown || resultsShown} decorationVisible={decoration} {...(p.runtime ? { runtime: p.runtime } : {})} interactionSuspended={Boolean(p.interactionSuspended || p.migrationSaving)} transactionRef={p.canvasTransaction} onInspectNode={inspect} documentKey={`${p.workspaceId}:${p.levelId}:${p.generation}`} level={number} {...(p.plugin?.unlockedKinds ? { unlockedKinds: p.plugin.unlockedKinds(p.context) } : {})} budgetPolicy={p.draft.budgetPolicy ?? CANVAS_LEGACY_BUDGET} graph={p.draft.graph} editorState={p.draft.editorState} connectionSelections={selections} semanticLocked={p.locked || connection.busy} diagnostics={visibleDiagnostics} {...(p.location ? { location: p.location } : {})} {...(p.runtime && p.run && p.evidence ? { observation: { runId: p.run.runId, status: p.run.status, sourceMap: p.run.sourceMap, evidence: p.evidence } } : {})} onChange={(next, change) => p.onChange(next, change.semantic, change.reason)} createConfig={component => component.kind === 'tools.define' ? { tools: [toolParts(p.draft).declaration] } : component.kind === 'tools.execute' ? { bindings: [{ name: 'read_webpage', bindingId: 'webpage', parameters: toolParts(p.draft).schema }], maxRequests: 2 } : component.kind === 'llm.call' ? { ...defaultConfig(component.kind, p.draft.graph.bindings.find(binding => binding.kind === 'model')?.bindingId), maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, requiredCapabilities: number >= 3 ? ['streaming', 'toolCalls'] : ['streaming'] } : defaultConfig(component.kind, p.draft.graph.bindings.find(binding => binding.kind === 'model')?.bindingId)} /></div>
     </main><ResultRail open={resultsShown} onClose={closeResults}><RunResults key={scopeKey(p.scope)} run={outputRun} {...(outputRun && p.evidence ? { modelCalls: p.evidence.modelCalls } : {})} showContext={number >= 2} question={task ? String(task.input.task.currentInput) : p.draft.currentInput} phase={p.run && !outputRun ? '问题改了，需要重新运行' : phaseLabel}
       reason={evaluateReason} historical={historical} historyReason={historyReason} evaluateHistory={p.evaluateHistory}
       readOld={noAttempt || !resultIsCurrent} inspect={inspectRunOutput}
@@ -679,6 +700,7 @@ function WorkbenchView(p: ViewProps) {
         {number >= 3 && <button data-reader-action="tools" data-open-settings="tools" onClick={() => openShared('tools')}>编辑工具定义{!p.draft.tool.confirmed && '（还没确认）'}</button>}
         {!task && p.draft.round === p.catalog.teaching.totalRounds && p.catalog.teaching.readyForCases && <button disabled={p.locked} onClick={() => { p.update({caseId:p.catalog.taskSet.cases[0]!.caseId}); closeTask(); }}>开始做正式题</button>}
         {p.onTutorial && <button data-reader-action="tutorial" disabled={p.tutorialBlocked} onClick={() => { setReading(false); returnToTask.current = 'tutorial'; p.onTutorial?.(topic); }}>查看这一步的教学</button>}
+        <button data-reader-action="story" disabled={p.tutorialBlocked} onClick={() => { closeTask(); setReplays(count => count + 1); }}>重看开场</button>
       </>} />}
     {settings && <dialog ref={settingsDialog} className="task-settings-dialog ui-dialog" onCancel={event => { event.preventDefault(); closeSettings(); }}><header><h2>{settings === 'input' ? (task ? '这道题的问题和历史（只读）' : '练习用的问题和历史') : settings === 'tools' ? '工具定义' : '运行设置'}</h2><button onClick={closeSettings}>关闭</button></header>
       {settings === 'limits' && <RunSettings limits={limits} maxModelCalls={p.draft.maxModelCalls} locked={p.locked} models={modelNodes.map(node => ({ id: node.id, name: modelName(node.id), ready: Boolean(p.connections.handles.get(String(node.config.bindingId))?.snapshot().ready) }))} openModel={id => { setSettings(null); inspect(id); }} outputErrors={outputTokenReason ? invalidOutputTokenNodes(p.draft.graph, outputTokenLimit).map(node => ({ id: node.id, name: modelName(node.id), current: String(node.config.maxOutputTokens) })) : []} outputLimit={outputTokenLimit} connectionMessage={p.connections.message} connectionsReady={p.connections.ready} retryConnections={p.connections.retry} changeModelCalls={value => p.update({ maxModelCalls: value })} />}
@@ -690,7 +712,8 @@ function WorkbenchView(p: ViewProps) {
     </dialog>}
 
     {/* The details panel is not a reader that holds the page, so a verdict may appear over it. */}
-    {p.feedback && !reading && !settings && !p.locked && <EvaluationFeedback key={p.feedback.requestId} feedback={p.feedback} catalog={p.catalog} caseId={p.draft.caseId} title={task?.title ?? `${taskTitle} · 第 ${p.draft.round} 轮练习`} round={p.draft.round} nextLevel={titles[number] ?? '会话与运行控制'} close={restoreFocus => {
+    {scenes.dialog}
+    {p.feedback && !scenes.open && !reading && !settings && !p.locked && <EvaluationFeedback key={p.feedback.requestId} feedback={p.feedback} catalog={p.catalog} caseId={p.draft.caseId} title={task?.title ?? `${taskTitle} · 第 ${p.draft.round} 轮练习`} round={p.draft.round} nextLevel={titles[number] ?? '会话与运行控制'} close={restoreFocus => {
       p.closeResult();
       if (restoreFocus) requestAnimationFrame(() => p.evaluationButton.current?.focus({preventScroll:true}));
     }} selectCase={caseId => { p.update({caseId}); requestAnimationFrame(() => taskTrigger.current?.focus({preventScroll:true})); }}

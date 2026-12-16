@@ -54,6 +54,8 @@ export interface TeachingCanvasProps extends CanvasDocument {
   createConfig?(component: TeachingComponent): CanvasGraph['nodes'][number]['config'];
   /** Floats over the top-left of the surface, e.g. the current task guide. */
   guide?: ReactNode;
+  /** Height the guide takes when it is taller than one row, so fitting the graph keeps clear of it. */
+  guideInset?: number;
   /** Extra controls at the end of the toolbar, e.g. the results toggle. */
   toolbarEnd?: ReactNode;
   /** The node whose details are open beside the canvas; it is marked on the surface. */
@@ -171,6 +173,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     const observer = new ResizeObserver(measure); observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  const fitTop = props.guideInset ?? FIT_INSET.top;
   const viewport = editableViewport(props.editorState.viewport, surfaceSize);
   const deleteAction = useRef<HTMLButtonElement>(null), keyboardEdge = useRef<string | null>(null);
   const value = useRef<CanvasDocument>(props);
@@ -455,7 +458,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     if (!own || suspendedRef.current || !surfaceSize.width || !surfaceSize.height) return;
     const { x, y, zoom } = value.current.editorState.viewport;
     const slide = (start: number, size: number, low: number, high: number) => size > high - low || start < low ? low - start : start + size > high ? high - start - size : 0;
-    const dx = slide(own.x * zoom + x, own.width * zoom, 24, surfaceSize.width - 24), dy = slide(own.y * zoom + y, own.height * zoom, FIT_INSET.top, surfaceSize.height - FIT_INSET.bottom);
+    const dx = slide(own.x * zoom + x, own.width * zoom, 24, surfaceSize.width - 24), dy = slide(own.y * zoom + y, own.height * zoom, fitTop, surfaceSize.height - FIT_INSET.bottom);
     if (!dx && !dy) return;
     const view = { x: x + dx, y: y + dy, zoom };
     layout({ viewport: view }, 'locate'); void flow.setViewport(view);
@@ -488,8 +491,8 @@ function CanvasInner(props: TeachingCanvasProps) {
       const points = [...scene.bounds.flatMap(b => [{ x: b.x, y: b.y }, { x: b.x + b.width, y: b.y + b.height }]), ...[...scene.edges.values()].flatMap(r => r.points)];
       const xs = points.map(p => p.x), ys = points.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys);
       const bounds = { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
-      const view = getViewportForBounds(bounds, Math.max(1, surfaceSize.width), Math.max(1, surfaceSize.height - FIT_INSET.top - FIT_INSET.bottom), CANVAS_ZOOM.min, maxZoom, CANVAS_FIT_OPTIONS.padding);
-      return { ...view, y: view.y + FIT_INSET.top };
+      const view = getViewportForBounds(bounds, Math.max(1, surfaceSize.width), Math.max(1, surfaceSize.height - fitTop - FIT_INSET.bottom), CANVAS_ZOOM.min, maxZoom, CANVAS_FIT_OPTIONS.padding);
+      return { ...view, y: view.y + fitTop };
     };
     let view = fit(routes, CANVAS_ZOOM.max);
     if (view.zoom < viewport.zoom && view.zoom < 0.8) {

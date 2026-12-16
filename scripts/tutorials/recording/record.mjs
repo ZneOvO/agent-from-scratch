@@ -66,6 +66,8 @@ async function open(level, prepareDraft) {
     await put('agent-learning-workbench-v2', 'drafts', Object.entries(drafts).map(([id, draft]) => [workspaceId + '/' + id, draft]));
     await put('agent-learning-connections-v1', 'connections', saved.map(item => [item.connection.id, { id: item.connection.id, ...item }]), 'id');
     localStorage.setItem('agent-learning-selected-level', level);
+    // 录像只录操作，第 1–5 关的开场和收尾先记成看过。
+    localStorage.setItem('agent-learning-story-seen', JSON.stringify([1, 2, 3, 4, 5].flatMap(n => ['level-0' + n + '/opening', 'level-0' + n + '/closing'])));
   }, { drafts, workspaceId, level, saved });
   await page.reload(); await readTutorial(page, level); await expect(button(page, '打开目录')).toBeEnabled();
   if (level !== 'session-control') await expect(page.locator('.canvas-node[data-node-id]')).toHaveCount(drafts[level].graph.nodes.length);

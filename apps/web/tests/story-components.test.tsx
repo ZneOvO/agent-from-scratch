@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { EmployeeCard, StoryDialog, createStorySeen, useScene } from '../src/story';
+import { EmployeeCard, LevelScenes, StoryDialog, createStorySeen, useScene } from '../src/story';
 import { EmployeePortrait } from '../src/story/EmployeePortrait';
 import { employeeFor } from '../src/story/employees';
 
@@ -121,4 +121,18 @@ it('浏览器不让存也能用，这次打开期间仍然记得', () => {
   vi.stubGlobal('localStorage', { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } });
   const seen = createStorySeen(); expect(seen.has('level-06/opening')).toBe(false);
   seen.mark('level-06/opening'); expect(seen.has('level-06/opening')).toBe(true);
+});
+
+it('一关的开场等页面准备好才放，收尾等通过才放；能重看开场，演示另记一份', () => {
+  const scenes = { opening: 'level-01/opening', closing: 'level-01/closing', model: 'deepseek-chat' } as const, title = () => screen.queryByRole('dialog')?.querySelector('h2')?.textContent ?? null;
+  const ui = render(<LevelScenes {...scenes} ready={false} passed={false} replays={0} />);
+  expect(title()).toBeNull();
+  ui.rerender(<LevelScenes {...scenes} ready passed={false} replays={0} />); expect(title()).toBe('第一关 · 开业第一天');
+  press('跳过'); expect(title()).toBeNull(); expect(createStorySeen().has('level-01/opening')).toBe(true);
+  ui.rerender(<LevelScenes {...scenes} ready passed replays={0} />); expect(title()).toBe('第一位客人的回信');
+  press('跳过'); expect(title()).toBeNull();
+  ui.rerender(<LevelScenes {...scenes} ready passed replays={1} />); expect(title()).toBe('第一关 · 开业第一天');
+  press('跳过'); ui.unmount();
+  render(<LevelScenes {...scenes} ready passed={false} replays={0} storageKey="agent-learning-demo-story-seen" />);
+  expect(title()).toBe('第一关 · 开业第一天');
 });

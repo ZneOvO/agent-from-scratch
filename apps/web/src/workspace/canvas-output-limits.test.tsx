@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { CANVAS_CURRENT_BUDGET, CANVAS_LEGACY_BUDGET, type CanvasGraph } from '@agent-learning/contracts';
 import { connectionFixture, workspaceId } from '../../tests/connection-fixture';
+import { markStorySeen } from '../../tests/story-seen';
 import { canvasExplorationLimits, compileCanvasForExecution } from '../../../../packages/authoring/src';
 import { createCapabilityRegistry, teachingComponentsForLevel } from '../../../../packages/capabilities/src';
 import { canvasFixedInput, getCanvasTaskSet, publishedPackages } from '../../../../packages/levels/src';
@@ -36,6 +37,7 @@ function inheritedDocument(tokens: number[]) {
   return document;
 }
 beforeEach(() => {
+  markStorySeen();
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('DOMMatrixReadOnly', class { m22 = 1; });
   vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('No network allowed in output-limit regression'); }));
@@ -98,6 +100,19 @@ it('shows a legacy L3 draft value unchanged and restores its legacy warning when
   fireEvent.click(await reopened.findByRole('button', { name: '运行设置' }));
   expect((await reopened.findByTestId('output-token-errors')).textContent).toContain('现在是 1024');
   expect((await store.load(workspaceId, 'call-tools'))!.graph).toEqual(saved.graph);
+});
+
+it('第一关先放开场剧情，跳过以后引导卡上方有员工卡；任务里能重看开场', async () => {
+  localStorage.clear();
+  const { view } = await openWorkbench('connect-model', [256]);
+  const title = () => view.queryByRole('dialog')?.querySelector('h2')?.textContent ?? null;
+  await waitFor(() => expect(title()).toBe('第一关 · 开业第一天'));
+  fireEvent.click(view.getByRole('button', { name: '跳过' })); expect(view.queryByRole('dialog')).toBeNull();
+  const card = () => view.container.querySelector('.workbench-story .employee-card');
+  expect(card()?.querySelector('.employee-name')?.textContent).toBe('DeepSeek');
+  await waitFor(() => expect(card()?.querySelector('.employee-bubble > span')?.textContent).toBe('到岗了！站长，电话线很清楚。'));
+  fireEvent.click(view.getByRole('button', { name: '查看任务' })); fireEvent.click(view.container.querySelector('[data-reader-action="story"]')!);
+  await waitFor(() => expect(title()).toBe('第一关 · 开业第一天'));
 });
 
 it('Ctrl+Enter presses Run, but not while typing in the details panel or while a dialog holds the page', async () => {
