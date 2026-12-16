@@ -13,7 +13,7 @@ const control = (id: string, from: string, exit: string, to: string, port = 'ent
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const json = (value: unknown): JsonValue => JSON.parse(JSON.stringify(value)) as JsonValue;
 
-export const DEMO_PLAN_SYSTEM = '你是学习计划助手。结合之前的对话和这次的要求回答。用户要求按规定格式或统一 JSON 结构输出时，只输出一个 JSON 对象：goal（学习目标）、sessionsPerWeek（每周几次，数字）、minutesPerSession（每次几分钟，数字）、activities（恰好三项学习活动）。不要加代码围栏或解释。';
+export const DEMO_PLAN_SYSTEM = '你是驿站登记台的员工。结合之前的对话和这次的要求回答。客人要求按规定格式或统一的登记单格式输出时，只输出一个 JSON 对象：destination（寄到哪里）、timesPerWeek（每周寄几次，数字）、lettersPerTime（每次寄几封，数字）、reminders（恰好三条提醒）。不要加代码围栏或解释。';
 export const DEMO_READER_SYSTEM = '你是网页阅读助手。需要网页内容时，用 read_webpage 读取任务里给出的网址；只把真正读到的内容当作资料。';
 
 const parameters = READ_WEBPAGE_DECLARATION.function.parameters;

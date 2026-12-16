@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { webpageDigest } from '../../../packages/integrations/src/webpage';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
-import { COURSE_WEBPAGES } from '../../../packages/levels/src/course-webpages';
+import { ORIGINAL_WEBPAGES } from '../../../packages/levels/src/course-webpages';
 import { fixtureDispatcher, fixtureModel } from '../../../tests/fixtures/canvas';
 import { sse, vendorChunk } from '../../../packages/integrations/tests/fixtures';
 import { dummySecret, localBackendFixture } from './local-backend-fixture';
@@ -28,7 +28,7 @@ it('plays levels 1–4 from start to finish through the page-side backend, unloc
 // 下面的用例走默认的真实宿主（来源 real）：模型请求和课程网页库都经过全局 fetch，这里把全局 fetch 换成假的。
 // 页面上线后走的就是这条路，区别只是 fetch 是真的。
 function stubNetwork(wire: ReturnType<typeof fixtureDispatcher>, library = 'https://course.example/webpage-library/') {
-  const pages = COURSE_WEBPAGES.map((url, index) => {
+  const pages = ORIGINAL_WEBPAGES.map(({ url }, index) => {
     const body = { title: `Fixture snapshot ${index + 1}`, textContent: 'Official static fixture body with complete source facts. '.repeat(24).trim(), blocks: [] };
     return { url, file: `page-${index + 1}.json`, snapshot: { snapshotVersion: 1, source: 'placeholder', url, finalUrl: url, redirectChain: [], ...body, contentDigest: webpageDigest(body), capturedAt: '2026-01-01T00:00:00.000Z' } };
   });
@@ -66,7 +66,7 @@ it('completes and unlocks levels 1–4 with the real host: model calls and the c
 }, 120_000);
 
 it('fails the run with a plain reason when the model reads a webpage that is not in the course library', async () => {
-  const wire = fixtureDispatcher({ toolUrl: 'https://docs.python.org/3/not-in-the-library.html' }), network = stubNetwork(wire);
+  const wire = fixtureDispatcher({ toolUrl: 'https://yizhan.example/cabinet/not-in-the-library' }), network = stubNetwork(wire);
   const h = await setup({ realHost: true, backend: { webpageLibraryUrl: network.library } }); await h.connect();
   await h.pass('compose-messages');
   // 第三关练习：模型要读的网址库里没有。工具调用失败，按现行规则这次运行算失败，不能评测。

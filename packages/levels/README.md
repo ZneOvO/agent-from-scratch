@@ -4,7 +4,7 @@
 
 ## 它做什么
 
-- 提供课程目录：已发布六关（`connect-model`、`compose-messages`、`call-tools`、`build-loop`、`session-control`、`context-management`）的关卡清单、先修关系和课程版本（课程 `1.2.0`，产品 `0.6.0`）。第 7–11 关列在 `UPCOMING_LEVELS`，只有名字和一句话，页面标“未开放”。
+- 提供课程目录：已发布六关（`connect-model`、`compose-messages`、`call-tools`、`build-loop`、`session-control`、`context-management`）的关卡清单、先修关系和课程版本（课程 `1.3.0`，产品 `0.6.0`）。第 7–11 关列在 `UPCOMING_LEVELS`，只有名字和一句话，页面标“未开放”。
 - 提供第 1–4 关画布用的练习轮数和正式题。
 - 提供会话关卡的定义写法和登记表，以及第五、六关的定义：五轮方案推进、参考接线、示例输入、作品格式和固定题。
 - 提供关与关之间的方案继承：把上一关通过的方案变成下一关的起点，不带对话和密钥。
@@ -45,11 +45,11 @@
 | `src/session-level.ts`、`session-levels.ts` | 会话关卡的定义写法和登记表 |
 | `src/session-control.ts` | 第五关：清单、五轮推进、参考接线、示例输入、教学正文，和它的定义 `sessionControlDefinition` |
 | `src/session-artifact.ts` | 作品格式、固定题、作品解析和前后对比 |
-| `src/course-webpages.ts` | `COURSE_WEBPAGES`：课程会读到的 5 个真实网页地址，照这个列表生成快照（`corepack pnpm webpage-library:build`）。`ORIGINAL_WEBPAGES`：自己写的虚构资料，网址对应哪份原文（`corepack pnpm exec tsx scripts/build-original-webpages.ts`） |
+| `src/course-webpages.ts` | `COURSE_WEBPAGES`：课程会读到的真实网页地址，照这个列表生成快照（`corepack pnpm webpage-library:build`）。前五关换成驿站主线以后是空的。`ORIGINAL_WEBPAGES`：自己写的虚构资料，网址对应哪份原文（`corepack pnpm exec tsx scripts/build-original-webpages.ts`） |
 | `src/context-management.ts` | 第六关：清单、五轮推进、参考接线、示例文字、每轮怎样算做完、教学窗口和上限，和它的定义 |
 | `src/rain-notice.ts` | 第六关的公告：交付用的任务原文、格式、逐条判定 |
 | `src/rain-night.ts` | 第六关的判分数据：三份资料的名字和网址、13 个标准时间、两个标准答案 |
-| `src/station-cabinet.ts` | 驿站资料柜的判分数据：五份资料的名字、主题和网址，10 条有标准答案的事实，4 道固定题。前五关换主线时用，现在还没有关卡用它 |
+| `src/station-cabinet.ts` | 驿站资料柜的判分数据：五份资料的名字、主题和网址，10 条有标准答案的事实，4 道固定题。第 3–5 关的题面、判分和第五关的固定题都从这里取 |
 | `materials/` | 虚构资料的原文。怎么写、改之前要看什么，见 [materials/README.md](materials/README.md) |
 | `server/index.ts` | 关卡包类型、第一关关卡包、课程注册、依赖摘要 |
 | `server/compose-messages.ts`、`call-tools.ts`、`build-loop.ts` | 第 2–4 关的 v1 Judge 和关卡包 |

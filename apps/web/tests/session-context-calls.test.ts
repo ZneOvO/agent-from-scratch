@@ -19,11 +19,11 @@ function withUsage(wire: ReturnType<typeof sessionWire>, usages: { prompt_tokens
 }
 
 it('按发送先后列出每次调用，跨运行编号；第二次运行带着第一次存下的对话', async () => {
-  const url = 'https://docs.python.org/3/tutorial/introduction.html';
+  const url = 'https://yizhan.example/cabinet/mailing-rules';
   const wire = withUsage(sessionWire({ steps: [{ urls: [url] }, { text: '第一次的回答' }, { text: '第二次的回答' }] }), [{ prompt_tokens: 350, completion_tokens: 51 }, { prompt_tokens: 4857, completion_tokens: 400 }, { prompt_tokens: 5300, completion_tokens: 60 }]);
   const solution = sessionSolution(3), page = await sessionPage({ wire, solution }); closes.push(page.close);
-  await page.control.create('A', 'arithmetic'); const configuration = await page.configure(solution);
-  await page.runTask(configuration, '读教程'); await page.runTask(configuration, '整理成速查版');
+  await page.control.create('A', 'mailing'); const configuration = await page.configure(solution);
+  await page.runTask(configuration, '读资料'); await page.runTask(configuration, '整理成速查版');
 
   const calls = sessionContextCalls(page.archive()), usages = calls.map(call => { const content = call.read()!; return contextUsage(content.request, content.usage, content.firstRequest); });
   expect(calls.map(call => call.run)).toEqual([1, 1, 2]); expect(new Set(calls.map(call => call.id)).size).toBe(3);

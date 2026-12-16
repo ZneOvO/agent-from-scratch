@@ -1,6 +1,7 @@
 // 生成课程网页库的快照文件。
 // 用法：corepack pnpm webpage-library:build
-// 它会联网读取 packages/levels/src/course-webpages.ts 里列出的每个网页（docs.python.org），所以要在能访问该站点的机器上运行。
+// 它会联网读取 packages/levels/src/course-webpages.ts 里 COURSE_WEBPAGES 列出的每个真实网页，所以要在能访问那些站点的机器上运行。
+// 前五关换成驿站主线以后，这个列表是空的：现在的课程只读自己写的虚构资料。以后再加真实网页时才用得上它。
 // 全部读取成功才写文件；有一个失败就什么都不写，并以非零状态退出。
 // 课程自己写的虚构资料不归它管，原样保留。那一类用 scripts/build-original-webpages.ts 生成。
 import { COURSE_WEBPAGES } from '../packages/levels/src/course-webpages';

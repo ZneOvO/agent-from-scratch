@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { AcceptedCaseSchema, CallRecordSchema, CanvasCompletionSchema, CanvasEditorStateSchema, CanvasFault, CanvasSourceMapSchema, CanvasTargetSchema, ExecutionEvidenceSchema, FixedInputSchema, MethodRevisionSchema, NonSensitiveJsonSchema, PreparedRunSchema, RunInputIdentitySchema, RunReceiptSchema, RunReportSchema, sha256Hex, utf8ByteLength } from '@agent-learning/contracts';
 import type { AcceptedCase, CanvasAttemptScope, CanvasCompletion, CanvasJudgment, RunReceipt, RunReport } from '@agent-learning/contracts';
 import { stableJson } from '../../../../packages/capabilities/src';
+import { CANVAS_EVALUATOR_VERSION, CANVAS_TASKSET_VERSION } from '../../../../packages/levels/src/canvas-tasks';
 
 export const CanvasSnapshotSchema = z.strictObject({
   version: z.literal('2.0.0'), workspaceId: z.uuid(), intentId: z.string(), levelId: z.string(),
@@ -151,7 +152,7 @@ export class CanvasStore {
       const payload = CanvasPayloadSchema.parse(payloadInput), text = JSON.stringify(payload);
       if (utf8ByteLength(text) > (this.options.maxEvidenceBytes ?? 64 * 1024 * 1024)) throw new CanvasFault('EVIDENCE_LIMIT', '这次运行的记录太大，浏览器里存不下，所以不能算作完成。', 413);
       const s = payload.snapshot, report = payload.report;
-      const receipt = RunReceiptSchema.parse({ version: '2.0.0', workspaceId: s.workspaceId, runId: report.runId, levelId: s.levelId, methodHash: s.method.methodHash, input: s.inputIdentity, dependencyVersions: s.method.dependencyVersions.map(item => ({ id: item.id, version: item.version })), evaluatorVersion: '2.0.0', origin: s.origin, status: report.status, evidenceDigest: `sha256:${sha256Hex(text)}`, createdAt: s.createdAt, endedAt: report.endedAt });
+      const receipt = RunReceiptSchema.parse({ version: '2.0.0', workspaceId: s.workspaceId, runId: report.runId, levelId: s.levelId, methodHash: s.method.methodHash, input: s.inputIdentity, dependencyVersions: s.method.dependencyVersions.map(item => ({ id: item.id, version: item.version })), evaluatorVersion: CANVAS_EVALUATOR_VERSION, origin: s.origin, status: report.status, evidenceDigest: `sha256:${sha256Hex(text)}`, createdAt: s.createdAt, endedAt: report.endedAt });
       const tx = this.db.transaction('runs', 'readwrite');
       const row = await tx.store.get(intentId);
       if (!row || row.runId !== report.runId || row.payload !== null) { await tx.done; throw new CanvasFault('RUN_IMMUTABLE', '已经保存的运行记录不能替换。', 409); }
@@ -236,7 +237,7 @@ export class CanvasStore {
   }
   recordJudgment(input: { judgment: CanvasJudgment; snapshot: CanvasSnapshot; requiredCaseIds: string[]; accepted: AcceptedCase | null; teachingRound: number | null; editorState: z.infer<typeof CanvasEditorStateSchema> }) {
     return this.serial(async () => {
-      const s = input.snapshot, version = s.inputIdentity.kind === 'case' ? s.inputIdentity.case.taskSetVersion : '2.0.0';
+      const s = input.snapshot, version = s.inputIdentity.kind === 'case' ? s.inputIdentity.case.taskSetVersion : CANVAS_TASKSET_VERSION;
       let judgment = structuredClone(input.judgment), completion: CanvasCompletion | null = null;
       const tx = this.db.transaction(RECORD_STORES, 'readwrite');
       try {

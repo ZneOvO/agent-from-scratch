@@ -38,21 +38,21 @@ it('artifact block prompts / inline options / explanations use Markdown while ra
  const { artifact } = await import('../../../tests/fixtures/level05/session-artifact');
  const { parseSessionArtifact } = await import('../../../packages/levels/src');
  const { fixtureRunReport } = await import('../../../packages/contracts/fixtures');
- const source=artifact('arithmetic');source.questions[2]!.prompt='**题干**\n\n```python\n  print(2 + 2)\n```';source.questions[2]!.options[0]!.text='**选项** `4`';source.answers[0]!.explanation='**解释**\n\n- 项目';source.answers[0]!.commonMistake='不要忽略 `缩进`';const raw=JSON.stringify(source), parsed=parseSessionArtifact(raw);expect(parsed.ok).toBe(true);
- const { container }=render(<SessionArtifact value={{raw,session:{schemaVersion:'1.0.0',workspaceId:'w',agentSessionId:'a',levelId:'session-control',name:'会话',topic:'arithmetic',revision:1,createdAt:fixtureRunReport.createdAt,updatedAt:fixtureRunReport.createdAt},runId:'test-run',callId:'test-call',role:'exercise',fingerprint:'test-fingerprint',origin:'test',report:fixtureRunReport}} />);
+ const source=artifact('mailing');source.questions[2]!.prompt='**题干**\n\n```python\n  print(2 + 2)\n```';source.questions[2]!.options[0]!.text='**选项** `4`';source.answers[0]!.explanation='**解释**\n\n- 项目';source.answers[0]!.commonMistake='不要忽略 `缩进`';const raw=JSON.stringify(source), parsed=parseSessionArtifact(raw);expect(parsed.ok).toBe(true);
+ const { container }=render(<SessionArtifact value={{raw,session:{schemaVersion:'1.0.0',workspaceId:'w',agentSessionId:'a',levelId:'session-control',name:'会话',topic:'mailing',revision:1,createdAt:fixtureRunReport.createdAt,updatedAt:fixtureRunReport.createdAt},runId:'test-run',callId:'test-call',role:'exercise',fingerprint:'test-fingerprint',origin:'test',report:fixtureRunReport}} />);
  expect(container.querySelector('.questions pre code')?.textContent).toBe('  print(2 + 2)\n');expect(container.querySelector('.questions li strong')?.textContent).toBe('选项');expect(container.querySelector('.questions li p')).toBeNull();expect(container.querySelector('.answers strong')?.textContent).toBe('解释');expect(container.querySelector('.answers code')?.textContent).toBe('缩进');expect(container.querySelector('.raw-text pre')?.textContent).toBe(raw);expect(source.questions[0]!.options[0]!.key).toBe('A');expect(source.answers[0]!.optionKey).toBe('B');
 });
-it.each(['\n', '\r\n', '\r'])('keeps both actual public conditional code blocks and exact raw bytes with %j newlines', async newline => {
+it('shows both fixed timetable questions as written and keeps the exact raw bytes', async () => {
  const { SessionArtifact } = await import('../src/levels/session/level-05/Artifact');
  const { artifact } = await import('../../../tests/fixtures/level05/session-artifact');
- const { parseSessionArtifact, SESSION_BRANCH_CODE } = await import('../../../packages/levels/src');
+ const { parseSessionArtifact, SESSION_PUBLIC_QUESTIONS } = await import('../../../packages/levels/src');
  const { fixtureRunReport } = await import('../../../packages/contracts/fixtures');
- const source=artifact('conditionals');source.questions.slice(0,2).forEach(q=>{q.prompt=q.prompt.replaceAll('\n',newline);});
+ const source=artifact('timetable');
  const raw=JSON.stringify(source), parsed=parseSessionArtifact(raw);expect(parsed.ok).toBe(true);
  const writeText=vi.fn().mockResolvedValue(undefined);Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText}});
- const {container}=render(<SessionArtifact value={{raw,session:{schemaVersion:'1.0.0',workspaceId:'w',agentSessionId:'a',levelId:'session-control',name:'会话',topic:'arithmetic',revision:1,createdAt:fixtureRunReport.createdAt,updatedAt:fixtureRunReport.createdAt},runId:'test-run',callId:'test-call',role:'exercise',fingerprint:'test-fingerprint',origin:'test',report:fixtureRunReport}} />);
- const blocks=container.querySelectorAll('.questions pre code');expect(blocks).toHaveLength(2);
- blocks.forEach(code=>{expect(code.textContent).toBe(SESSION_BRANCH_CODE);expect(code.className).toBe('language-python');});
- expect(container.querySelector('.questions')?.textContent).toContain('当 x = 0');expect(container.querySelector('.questions')?.textContent).toContain('当 x = -2');
+ const {container}=render(<SessionArtifact value={{raw,session:{schemaVersion:'1.0.0',workspaceId:'w',agentSessionId:'a',levelId:'session-control',name:'会话',topic:'timetable',revision:1,createdAt:fixtureRunReport.createdAt,updatedAt:fixtureRunReport.createdAt},runId:'test-run',callId:'test-call',role:'exercise',fingerprint:'test-fingerprint',origin:'test',report:fixtureRunReport}} />);
+ // 固定题现在是一句话，不带代码块。
+ expect(container.querySelectorAll('.questions pre code')).toHaveLength(0);
+ for (const question of SESSION_PUBLIC_QUESTIONS.timetable) expect(container.querySelector('.questions')?.textContent).toContain(question.prompt);
  fireEvent.click(screen.getByRole('button',{name:'复制原文'}));expect(writeText).toHaveBeenCalledExactlyOnceWith(raw);expect(JSON.stringify(source)).toBe(raw);
 });

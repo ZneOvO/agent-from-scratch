@@ -41,7 +41,7 @@ it('换一份定义和文字，同一个页面就是另一关：轮数、主题�
   fireEvent.click(screen.getByRole('tab', { name: '作品与评测' })); expect((await screen.findAllByText('一份笔记')).length).toBeGreaterThan(0);
   // 这一轮只有一种输入：没有补充、下一任务，也没有"自动帮我发送"。
   fireEvent.click(screen.getByRole('tab', { name: '会话' })); expect(screen.queryByText(/自动发出写好的/)).toBeNull();
-  for (const text of ['第五关', '第 5', 'A 和 B', '练习卷', '自测卷', '算术']) expect(container.textContent, text).not.toContain(text);
+  for (const text of ['第五关', '第 5', 'A 和 B', '练习卷', '自测卷', '寄信']) expect(container.textContent, text).not.toContain(text);
 }, 60_000);
 
 it('第五关的说法还是原来那些', () => {
@@ -54,5 +54,5 @@ it('第五关的说法还是原来那些', () => {
     choose: '给 A 和 B 各选一份练习卷和一份自测卷。只能选用现在的方案做的作品。', kept: '你通过的方案和两份作品都保存好了。', otherTab: '另一个标签页正在运行第五关的任务，这个页面现在不能操作。等它运行结束，或者把它关掉以后，这个页面会自动跟上。',
     noSession: { title: '先新建 A 和 B 两个会话', body: '每个会话都从空白开始，各自保存自己的对话。切换会话只是换个窗口看，正在进行的运行会照常继续。' },
   });
-  expect(words.topicTitle('arithmetic')).toBe('A · 算术'); expect(words.topicTitle('conditionals')).toBe('B · 条件分支'); expect(words.nameOf('conditionals')).toBe('B');
+  expect(words.topicTitle('mailing')).toBe('A · 寄信'); expect(words.topicTitle('timetable')).toBe('B · 线路'); expect(words.nameOf('timetable')).toBe('B');
 });

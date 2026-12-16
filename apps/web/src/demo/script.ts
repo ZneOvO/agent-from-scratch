@@ -7,30 +7,26 @@ import type { ReplayReply, ReplayRequest, ReplayScript } from '../../../../packa
 import { BUILD_LOOP_URLS } from '../../../../packages/levels/src/build-loop';
 import { normalizeTaskUrl } from '../../../../packages/levels/src/call-tools';
 import { SESSION_PUBLIC_QUESTIONS } from '../../../../packages/levels/src/session-artifact';
+import { STATION_CABINET_MATERIALS } from '../../../../packages/levels/src/station-cabinet';
 import type { SessionArtifact, SessionTopic } from '../../../../packages/levels/src/session-artifact';
 import { rainNight } from './rain-night';
 
-const TUTORIAL = 'https://docs.python.org/3/tutorial/';
-type CardTopic = 'arithmetic' | 'conditionals' | 'floatingpoint' | 'json' | 'venv';
-interface PageFacts { topic: CardTopic; title: string; notes: string; answers: Record<string, number | boolean> }
-/** 知识卡片的内容。数字和真假值来自对应的 Python 官方文档页面。 */
-const PAGES: Record<string, PageFacts> = {
-  [`${TUTORIAL}introduction.html`]: { topic: 'arithmetic', title: 'Python 入门：把解释器当计算器', notes: '// 是整除，结果向下取整，17 // 3 得 5；% 取余数，17 % 3 得 2。普通除法 / 的结果总是浮点数。', answers: { floorDivision: 5, remainder: 2 } },
-  [`${TUTORIAL}controlflow.html`]: { topic: 'conditionals', title: 'if 语句：elif 和 else', notes: '一个 if 后面可以有零个或多个 elif，else 可以省略。elif 是 else if 的缩写，用来避免层层缩进。', answers: { multipleElif: true, elseOptional: true } },
-  [`${TUTORIAL}floatingpoint.html`]: { topic: 'floatingpoint', title: '浮点数：二进制表示带来的误差', notes: '0.1 在二进制里存不精确，所以 0.1 + 0.1 + 0.1 == 0.3 不成立；要比较是否接近，用 math.isclose()。', answers: { exactThreeTenths: false, iscloseThreeTenths: true } },
-  'https://docs.python.org/3/library/json.html': { topic: 'json', title: 'json 模块：编码和解码', notes: 'json.loads 把 JSON 的 null 转成 Python 的 None；json.dumps 把对象转成 JSON 格式的 str。', answers: { nullBecomesNone: true, dumpsReturnsString: true } },
-  'https://docs.python.org/3/library/venv.html': { topic: 'venv', title: 'venv：创建虚拟环境', notes: '虚拟环境默认和系统的 site-packages 隔离。直接用环境里解释器的完整路径运行时，不需要先激活。', answers: { isolatedByDefault: true, activationRequired: false } },
-};
+interface PageFacts { topic: string; title: string; notes: string; answers: Record<string, number | boolean> }
+/** 资料卡的内容。数字和真假值来自驿站资料柜里对应的那份资料（packages/levels/src/station-cabinet.ts）。 */
+const PAGES: Record<string, PageFacts> = Object.fromEntries(STATION_CABINET_MATERIALS.map(material => [material.url, {
+  topic: material.topic, title: material.name, notes: material.facts.map(fact => fact.sentence).join(''),
+  answers: Object.fromEntries(material.facts.map(fact => [fact.field, fact.answer])),
+}]));
 const NO_TOOLS = '这次请求里没有声明任何工具，我没法读取网页。请先把工具声明接到模型调用上。';
 const NO_PAGE = '我没有在这次收到的消息里看到网页的正文，没法根据它来写。请先让程序把读取结果交回给我。';
 
 const same = (a: string, b: string) => { try { return normalizeTaskUrl(a) === normalizeTaskUrl(b); } catch { return false; } };
 const text = (message: Message | undefined) => typeof message?.content === 'string' ? message.content : '';
-function urlsIn(value: string): string[] { return [...new Set((value.match(/https:\/\/docs\.python\.org\/[a-zA-Z0-9/._-]+/g) ?? []).map(url => url.replace(/[.。]+$/, '')))]; }
+function urlsIn(value: string): string[] { return [...new Set((value.match(/https:\/\/yizhan\.example\/[a-zA-Z0-9/._-]+/g) ?? []).map(url => url.replace(/[.。]+$/, '')))]; }
 const read = (url: string): ReplayReply => ({ toolCalls: [{ name: 'read_webpage', arguments: { url } }] });
 
 // 第五关：运行中的补充不是新任务，它跟在任务后面。
-const isSupplement = (value: string) => value.includes('零基础') && value.includes('常见错误提醒') && !value.includes('formatVersion');
+const isSupplement = (value: string) => value.includes('第一次接触') && value.includes('常见错误提醒') && !value.includes('formatVersion');
 
 interface View { task: string; before: Message[]; after: Message[]; all: Message[]; hasTools: boolean }
 function view(request: ReplayRequest): View | undefined {
@@ -45,8 +41,9 @@ const returned = (messages: Message[], url: string) => messages.some(message => 
 
 // ---------- 第一关 ----------
 function connectModel(task: string): ReplayReply | undefined {
-  if (task.includes('Agent') && task.includes('两句话')) return { text: 'Agent 是一个围绕大模型搭起来的程序：模型负责判断下一步做什么，程序负责真的去做，比如读网页、调接口。它会把做完的结果再交回给模型，这样一轮一轮地推进，直到任务完成。' };
-  if (task.includes('Agent') && task.includes('三个') && task.includes('步骤')) return { text: '1. 先让程序调用一次模型，看清楚发出去的请求和收回来的回答。\n2. 学会组织消息：把系统提示词、之前的对话和这次的问题一起交给模型。\n3. 给模型接上一个工具，再用循环让它自己决定什么时候用、什么时候结束。' };
+  if (task.includes('打个招呼')) return { text: '欢迎光临 AI 驿站，今天是我们开业的第一天。要寄信、取包裹或者问线路，都可以到登记台找我。' };
+  if (task.includes('第一次寄信') && task.includes('两句话')) return { text: '准备一个写好收信人名字和地址的信封，左上角写上您自己的名字，再把信装进去。带上 1 元，在傍晚五点前交到登记台就行。' };
+  if (task.includes('三个') && task.includes('步骤')) return { text: '1. 把信装进信封，正面写收信人的名字和地址，左上角写寄信人的名字。\n2. 到登记台称一下重量，按重量付钱。\n3. 把信交给登记台，它会跟着下一班车出发。' };
   return undefined;
 }
 
@@ -59,19 +56,18 @@ function lastNumber(values: string[], pattern: RegExp): number | undefined {
 }
 function composeMessages(current: View): ReplayReply | undefined {
   const users = current.all.filter(message => message.role === 'user').map(text);
-  const topicIndex = (name: string) => users.reduce((found, value, index) => value.includes(name) ? index : found, -1);
-  const topic = topicIndex('SQL') > topicIndex('Python') ? 'SQL' : topicIndex('Python') >= 0 ? 'Python' : undefined;
-  const sessions = lastNumber(users, /每周\s*(?:安排)?\s*(\d+|[一两二三四五六七])\s*次/g), minutes = lastNumber(users, /(\d+)\s*分钟/g);
-  if (current.task.includes('计划') && (current.task.includes('JSON 结构') || current.task.includes('规定格式'))) {
+  const placeIndex = (name: string) => users.reduce((found, value, index) => value.includes(name) ? index : found, -1);
+  const place = placeIndex('山脚村') > placeIndex('码头镇') ? '山脚村' : placeIndex('码头镇') >= 0 ? '码头镇' : undefined;
+  const times = lastNumber(users, /每周\s*寄?\s*(\d+|[一两二三四五六七])\s*次/g), letters = lastNumber(users, /每次\s*寄?\s*(\d+|[一两二三四五六七])\s*封/g);
+  if (current.task.includes('登记单') && current.task.includes('格式')) {
     // 只用这次收到的消息里真有的条件。历史没接上时，模型就是缺条件的。
-    const missing = [topic ? '' : '学习目标', sessions ? '' : '每周几次', minutes ? '' : '每次多长时间'].filter(Boolean);
-    if (missing.length) return { text: `我在这次收到的消息里没有找到${missing.join('、')}，没法给出完整的计划。请告诉我这些条件。` };
-    const activities = topic === 'SQL' ? ['读一小节 SQL 教程', '对着示例表写查询', '复习上次写错的语句'] : ['读一小节 Python 教程', '跟着敲代码并运行', '做两道小练习巩固'];
-    return { text: JSON.stringify({ goal: `学习 ${topic}`, sessionsPerWeek: sessions, minutesPerSession: minutes, activities }) };
+    const missing = [place ? '' : '寄到哪里', times ? '' : '每周寄几次', letters ? '' : '每次寄几封'].filter(Boolean);
+    if (missing.length) return { text: `我在这次收到的消息里没有找到${missing.join('、')}，没法写出完整的登记单。请告诉我这些条件。` };
+    return { text: JSON.stringify({ destination: place, timesPerWeek: times, lettersPerTime: letters, reminders: ['信封正面写清收信人的名字和地址', '每封信不超过 20 克', '傍晚五点前交到登记台'] }) };
   }
-  if (current.task.includes('制定入门计划')) return { text: '好的，目标是学习 Python。要排出具体计划，我还需要知道两件事：每次能学多长时间，每周打算学几次。' };
-  if (current.task.includes('每次只能学习')) return { text: topic ? `已记下：学习 ${topic}，每次 ${minutes ?? 30} 分钟。再告诉我每周学几次，就能排出计划。` : `已记下：每次 ${minutes ?? 30} 分钟。不过我在这次收到的消息里没有看到你要学什么，能再说一遍吗？` };
-  if (current.task.includes('每周') && current.task.includes('保持不变')) return { text: topic && minutes ? `已更新：学习 ${topic}，每周 ${sessions ?? 3} 次，每次 ${minutes} 分钟。需要我按规定格式输出计划时告诉我。` : `已记下每周 ${sessions ?? 3} 次。不过这次收到的消息里没有之前说的目标和时长，我没法保持它们不变。` };
+  if (current.task.includes('帮我登记')) return { text: `好的，${place ? `寄往${place}` : '我来登记'}。要写好登记单，我还需要知道两件事：每次寄几封，每周寄几次。` };
+  if (current.task.includes('每周') && current.task.includes('保持不变')) return { text: place && letters ? `已更新：寄往${place}，每周 ${times ?? 3} 次，每次 ${letters} 封。需要我按规定格式写登记单时告诉我。` : `已记下每周 ${times ?? 3} 次。不过这次收到的消息里没有之前说的目的地和每次几封，我没法保持它们不变。` };
+  if (/每次\s*寄?\s*(\d+|[一两二三四五六七])\s*封/.test(current.task)) return { text: place ? `已记下：寄往${place}，每次 ${letters ?? 2} 封。再告诉我每周寄几次，就能写出登记单。` : `已记下：每次 ${letters ?? 2} 封。不过我在这次收到的消息里没有看到要寄到哪里，能再说一遍吗？` };
   return undefined;
 }
 
@@ -85,8 +81,8 @@ function cards(current: View, urls: string[]): ReplayReply {
 function tools(current: View): ReplayReply | undefined {
   const urls = urlsIn(current.task);
   if (current.task.includes('cards') && urls.length > 1) return cards(current, urls);
-  if (current.task.includes('算术笔记') && current.task.includes('不要再读取')) {
-    return current.all.some(message => message.role === 'tool') ? { text: '算术笔记：// 是整除，只保留商的整数部分并向下取整，比如 17 // 3 得 5；% 是取余，17 % 3 得 2。两者可以互相验算：5 * 3 + 2 正好是 17。普通除法 / 的结果总是浮点数。' } : { text: NO_PAGE };
+  if (current.task.includes('寄信提醒') && current.task.includes('不要再读取')) {
+    return current.all.some(message => message.role === 'tool') ? { text: '寄信提醒：一封平信最重 20 克，大约是四张信纸加一个信封，超过了要多付钱。信封里不能装液体、活物和碎了会伤人的东西；干花、照片、剪报可以装。信要在傍晚五点前交到登记台。' } : { text: NO_PAGE };
   }
   if (urls.length === 1 && current.task.includes('read_webpage')) {
     if (!returned(current.after, urls[0]!)) return current.hasTools ? read(urls[0]!) : { text: NO_TOOLS };
@@ -97,31 +93,31 @@ function tools(current: View): ReplayReply | undefined {
 
 // ---------- 第五关 ----------
 const NOTES: Record<SessionTopic, string> = {
-  arithmetic: `Python 算术学习笔记\n\n1. 解释器可以当计算器用：+、-、*、/ 和括号的用法与数学里一样。\n2. 除法 / 的结果总是浮点数，比如 8 / 5 得 1.6。\n3. // 是整除，结果向下取整：17 // 3 得 5。\n4. % 取余数：17 % 3 得 2。可以验算：5 * 3 + 2 等于 17。\n5. ** 是乘方：5 ** 2 得 25，2 ** 7 得 128。\n6. 整数和浮点数混合运算时，结果是浮点数。\n\n资料来源：${BUILD_LOOP_URLS.arithmetic}`,
-  conditionals: `Python 条件分支学习笔记\n\n1. if 后面写条件，条件成立时执行缩进的那一段代码。\n2. 一个 if 后面可以有零个或多个 elif。\n3. else 可以省略；写了的话，前面的条件都不成立时执行它。\n4. elif 是 else if 的缩写，用它可以避免一层套一层的缩进。\n5. 条件从上往下依次判断，只执行第一个成立的分支。\n6. if … elif … elif … 可以代替其他语言里的 switch 或 case。\n\n资料来源：${BUILD_LOOP_URLS.conditionals}`,
+  mailing: `寄信笔记\n\n1. 一封平信最重 20 克，20 克以内收 1 元。\n2. 超过 20 克，每多出 20 克加 1 元：21 到 40 克 2 元，41 到 60 克 3 元。\n3. 超过 60 克的按包裹寄。\n4. 信封里不能装液体、活物和碎了会伤人的东西。\n5. 信封正面写收信人的名字和地址，左上角写寄信人的名字。\n6. 登记台早上七点开门，傍晚五点关门；关门后投进信箱的信算第二天交的。\n\n资料来源：${BUILD_LOOP_URLS.mailing}`,
+  timetable: `线路笔记\n\n1. 驿站有三条线路：码头线、山脚线、河湾线。\n2. 码头线每天 3 班：07:30、12:00、17:30，一周七天都发车。\n3. 山脚线周一到周六每天 2 班：08:00、15:00，周日不发车。\n4. 河湾线每天 1 班：09:00，一周七天都发车。\n5. 发车时间是车离开驿站的时间，不是信送到的时间。\n6. 信交到登记台以后，跟着下一班车走。\n\n资料来源：${BUILD_LOOP_URLS.timetable}`,
 };
 const QUICK: Record<SessionTopic, string> = {
-  arithmetic: 'Python 算术速查\n\n/ 除法 → 结果总是浮点数（8 / 5 = 1.6）\n// 整除 → 向下取整（17 // 3 = 5）\n% 取余 → 17 % 3 = 2\n** 乘方 → 2 ** 7 = 128\n验算：商 * 除数 + 余数 = 被除数\n\n依据：本会话之前保存的笔记和读取结果。',
-  conditionals: 'Python 条件分支速查\n\nif 条件: → 成立才执行\nelif 条件: → 可以有零个或多个\nelse: → 可以省略，前面都不成立时执行\n判断顺序：从上往下，只走第一个成立的分支\nelif = else if，少一层缩进\n\n依据：本会话之前保存的笔记和读取结果。',
+  mailing: '寄信速查\n\n平信最重 → 20 克\n价钱 → 20 克以内 1 元，21 到 40 克 2 元，41 到 60 克 3 元\n超过 60 克 → 按包裹寄\n不能装 → 液体、活物、碎了会伤人的东西\n交信 → 早上七点到傍晚五点\n\n依据：本会话之前保存的笔记和读取结果。',
+  timetable: '线路速查\n\n码头线 → 每天 3 班：07:30、12:00、17:30\n山脚线 → 周一到周六每天 2 班：08:00、15:00，周日不发车\n河湾线 → 每天 1 班：09:00\n发车时间 → 车离开驿站的时间\n交了信 → 跟下一班车走\n\n依据：本会话之前保存的笔记和读取结果。',
 };
 const KNOWLEDGE: Record<SessionTopic, string[]> = {
-  arithmetic: ['除法 / 的结果总是浮点数。', '// 是整除，结果向下取整。', '% 得到除法的余数。', '** 用来算乘方。', '商乘除数再加余数，等于被除数。', '整数和浮点数混合运算，结果是浮点数。'],
-  conditionals: ['if 的条件成立时，执行缩进的代码。', '一个 if 后面可以有零个或多个 elif。', 'else 可以省略。', 'elif 是 else if 的缩写。', '条件从上往下判断，只执行第一个成立的分支。', '前面的条件都不成立时，才执行 else。'],
+  mailing: ['一封平信最重 20 克。', '20 克以内的平信收 1 元。', '每多出 20 克加 1 元，不满 20 克也按 20 克算。', '超过 60 克的按包裹寄。', '信封里不能装液体。', '登记台傍晚五点关门。'],
+  timetable: ['码头线每天 3 班，一周七天都发车。', '山脚线周一到周六每天 2 班。', '山脚线周日不发车。', '河湾线每天 1 班。', '发车时间是车离开驿站的时间。', '信交到登记台以后，跟着下一班车走。'],
 };
 type Draft = { id: string; prompt: string; options: [string, string, string, string]; key: 'A' | 'B' | 'C' | 'D'; explanation: string; commonMistake: string };
 const publicPrompt = (topic: SessionTopic, id: string) => SESSION_PUBLIC_QUESTIONS[topic].find(question => question.id === id)!.prompt;
 const QUESTIONS: Record<SessionTopic, Draft[]> = {
-  arithmetic: [
-    { id: 'floor-division', prompt: publicPrompt('arithmetic', 'floor-division'), options: ['4', '4.75', '3', '5'], key: 'A', explanation: '// 是整除，只保留商的整数部分并向下取整。19 除以 4 是 4.75，向下取整得 4。', commonMistake: '把 // 当成普通除法，答成 4.75。' },
-    { id: 'remainder', prompt: publicPrompt('arithmetic', 'remainder'), options: ['4', '0.75', '3', '1'], key: 'C', explanation: '% 取余数。19 = 4 × 4 + 3，所以余数是 3。', commonMistake: '把余数和商弄混，答成 4。' },
-    { id: 'power', prompt: '2 ** 7 的结果是什么？', options: ['14', '49', '128', '127'], key: 'C', explanation: '** 是乘方，2 ** 7 表示 7 个 2 相乘，结果是 128。', commonMistake: '把 ** 当成乘法，答成 14。' },
-    { id: 'true-division', prompt: '下面哪个表达式的结果是浮点数？', options: ['17 // 3', '17 % 3', '5 ** 2', '17 / 3'], key: 'D', explanation: '除法 / 的结果总是浮点数。两个整数做整除、取余、乘方，结果还是整数。', commonMistake: '以为两个整数相除，结果也一定是整数。' },
+  mailing: [
+    { id: 'max-weight', prompt: publicPrompt('mailing', 'max-weight'), options: ['10 克', '20 克', '40 克', '60 克'], key: 'B', explanation: '《寄信须知》里写着：一封平信最重 20 克。超过 20 克也能寄，但要多付钱。', commonMistake: '把“超过 60 克按包裹寄”记成了平信的上限，答成 60 克。' },
+    { id: 'heavy-letter', prompt: publicPrompt('mailing', 'heavy-letter'), options: ['1 元', '2 元', '3 元', '4 元'], key: 'C', explanation: '50 克落在 41 克到 60 克这一档，这一档收 3 元。', commonMistake: '只记得平信 1 元，忘了超重要加钱。' },
+    { id: 'no-liquid', prompt: '下面哪样东西不能装进信封？', options: ['干花', '照片', '墨水', '剪报'], key: 'C', explanation: '信封里不能装液体，墨水是液体。干花、照片、剪报只要不超重都可以装。', commonMistake: '以为只要东西小就都能装。' },
+    { id: 'closing-time', prompt: '登记台傍晚几点关门？', options: ['四点', '五点', '六点', '七点'], key: 'B', explanation: '登记台每天早上七点开门，傍晚五点关门。', commonMistake: '把早上开门的七点当成了关门时间。' },
   ],
-  conditionals: [
-    { id: 'branch-zero', prompt: publicPrompt('conditionals', 'branch-zero'), options: ['正数', '零', '负数', '什么都不输出'], key: 'B', explanation: 'x = 0 时，x > 0 不成立，接着判断 elif x == 0，成立，所以输出"零"。', commonMistake: '只看了第一个条件，就以为会走到 else。' },
-    { id: 'branch-negative', prompt: publicPrompt('conditionals', 'branch-negative'), options: ['正数', '零', '程序报错', '负数'], key: 'D', explanation: 'x = -2 时，前两个条件都不成立，执行 else，输出"负数"。', commonMistake: '以为 else 也要写条件才会执行。' },
-    { id: 'elif-count', prompt: '一个 if 语句后面最多可以写几个 elif？', options: ['不能写', '只能写 1 个', '最多 2 个', '没有数量限制'], key: 'D', explanation: '教程里说，if 后面可以有零个或多个 elif，数量没有限制。', commonMistake: '以为 elif 和 else 一样只能出现一次。' },
-    { id: 'else-optional', prompt: '关于 else 部分，下面哪个说法是对的？', options: ['每个 if 都必须写 else', 'else 可以省略', 'else 要写在 elif 前面', '一个 if 可以写多个 else'], key: 'B', explanation: '教程里说，else 部分是可选的，不需要时可以不写。', commonMistake: '以为每个 if 都要配一个 else。' },
+  timetable: [
+    { id: 'harbor-runs', prompt: publicPrompt('timetable', 'harbor-runs'), options: ['1 班', '2 班', '3 班', '4 班'], key: 'C', explanation: '《线路时刻表》里写着：码头线每天 3 班，07:30、12:00、17:30。', commonMistake: '把山脚线的 2 班记到了码头线头上。' },
+    { id: 'foothill-runs', prompt: publicPrompt('timetable', 'foothill-runs'), options: ['1 班', '2 班', '3 班', '4 班'], key: 'B', explanation: '山脚线周一到周六每天 2 班，08:00 和 15:00。周日不发车。', commonMistake: '把码头线的 3 班记到了山脚线头上。' },
+    { id: 'foothill-sunday', prompt: '山脚线周日发不发车？', options: ['发车，和平时一样', '不发车', '只发早班', '只发下午班'], key: 'B', explanation: '周日线路组要进林子检查杆子，山脚线这一天停开。', commonMistake: '以为三条线路每天都发车。' },
+    { id: 'riverbend-time', prompt: '河湾线每天那一班几点发车？', options: ['07:30', '08:00', '09:00', '12:00'], key: 'C', explanation: '河湾线每天 1 班，09:00 发车。', commonMistake: '把码头线的早班 07:30 当成了河湾线的。' },
   ],
 };
 /** 演示里"模型"交付的练习卷或自测卷。测试会用正式的作品检查来核对它。 */
@@ -133,11 +129,11 @@ export function demoArtifact(topic: SessionTopic, kind: SessionArtifact['kind'])
     answers: QUESTIONS[topic].map(question => ({ questionId: question.id, optionKey: question.key, explanation: question.explanation, commonMistake: question.commonMistake, sourceUrls: [BUILD_LOOP_URLS[topic]] })),
   };
 }
-const topicOfUrl = (value: string): SessionTopic | undefined => urlsIn(value).some(url => same(url, BUILD_LOOP_URLS.conditionals)) ? 'conditionals' : urlsIn(value).some(url => same(url, BUILD_LOOP_URLS.arithmetic)) ? 'arithmetic' : undefined;
+const topicOfUrl = (value: string): SessionTopic | undefined => urlsIn(value).some(url => same(url, BUILD_LOOP_URLS.timetable)) ? 'timetable' : urlsIn(value).some(url => same(url, BUILD_LOOP_URLS.mailing)) ? 'mailing' : undefined;
 function sessionControl(current: View): ReplayReply | undefined {
   const { task } = current;
   if (task.includes('最终自测卷') && task.includes('kind="self-test"')) {
-    const topic: SessionTopic = task.includes('topic="conditionals"') ? 'conditionals' : 'arithmetic';
+    const topic: SessionTopic = task.includes('topic="timetable"') ? 'timetable' : 'mailing';
     // 自测卷要沿用本会话里已经完成的练习。历史没载入时，模型看不到那份练习。
     if (!current.before.some(message => message.role === 'assistant' && text(message).includes('"kind":"exercise"'))) return { text: '我在这次收到的消息里没有找到本会话已完成的练习，没法整理成自测卷。请先确认会话历史已经载入。' };
     return { text: JSON.stringify(demoArtifact(topic, 'self-test')) };
@@ -153,9 +149,9 @@ function sessionControl(current: View): ReplayReply | undefined {
   if (task.includes('速查版')) {
     const earlier = current.before.map(text).join('\n');
     if (!current.before.some(message => message.role === 'assistant' || message.role === 'tool')) return { text: '我在这次收到的消息里没有看到之前保存的笔记或资料，没法整理速查版。界面上能看到历史，不等于历史已经交给了我。' };
-    return { text: QUICK[earlier.includes('条件分支') || topicOfUrl(earlier) === 'conditionals' ? 'conditionals' : 'arithmetic'] };
+    return { text: QUICK[topicOfUrl(earlier) ?? (earlier.includes('线路笔记') ? 'timetable' : 'mailing')] };
   }
-  if (task.includes('read_webpage') && task.includes('学习笔记')) {
+  if (task.includes('read_webpage') && task.includes('笔记')) {
     const topic = topicOfUrl(task);
     if (!topic) return undefined;
     if (!returned(current.after, BUILD_LOOP_URLS[topic])) return current.hasTools ? read(BUILD_LOOP_URLS[topic]) : { text: NO_TOOLS };

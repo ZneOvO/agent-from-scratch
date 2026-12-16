@@ -14,11 +14,11 @@ const reopen = async (h: Harness) => { await h.close(); return setup({ databaseN
 const practice = (h: Harness, currentInput = 'fixture teaching') => h.run(h.request('connect-model', { kind: 'teaching', round: 1, currentInput, history: [] }));
 async function formalTask(h: Harness, caseId: string) {
   if (!(await h.service.teachingProgress('connect-model')).readyForCases) await h.evaluate((await practice(h)).runId);
-  return h.run(h.request('connect-model', { kind: 'case', taskSetVersion: '2.0.0', caseId }));
+  return h.run(h.request('connect-model', { kind: 'case', taskSetVersion: '3.0.0', caseId }));
 }
 
 it('evaluates a completed run after a reload with zero new calls, and repeats the same judgment after another reload', async () => {
-  const first = await setup(), run = await formalTask(first, 'connect-explain');
+  const first = await setup(), run = await formalTask(first, 'connect-first-letter');
   const second = await reopen(first);
   expect(second.sessionId).not.toBe(first.sessionId);
   const result = await second.evaluate(run.runId); expect(result.judgment.outcome).toBe('success'); expect(result.progress.passed).toBe(1);
@@ -40,7 +40,7 @@ it('continues round two from the saved round-one messages after a reload, and re
 });
 
 it('refuses a database that belongs to another workspace or another origin, and a request from another workspace', async () => {
-  const h = await setup(), run = await formalTask(h, 'connect-explain'), reopened = await reopen(h);
+  const h = await setup(), run = await formalTask(h, 'connect-first-letter'), reopened = await reopen(h);
   await expect(reopened.service.getRun(reopened.sessionId, crypto.randomUUID(), run.runId)).rejects.toMatchObject({ code: 'WORKSPACE_SCOPE' });
   await expect(CanvasStore.open({ ...h.storeOptions, workspaceId: crypto.randomUUID() })).rejects.toMatchObject({ code: 'WORKSPACE_SCOPE' });
   // 演示（test）的记录不能当成正式（real）的来用。
@@ -49,14 +49,14 @@ it('refuses a database that belongs to another workspace or another origin, and 
 });
 
 it('does not evaluate a run whose saved record is gone, and does not call the model to repair it', async () => {
-  const h = await setup(), run = await formalTask(h, 'connect-explain'); await h.close();
+  const h = await setup(), run = await formalTask(h, 'connect-first-letter'); await h.close();
   const db = await openDB(h.databaseName), row = await db.getFromIndex('runs', 'runId', run.runId); await db.put('runs', { ...row, payload: null }); db.close();
   const reopened = await setup({ databaseName: h.databaseName });
   await expect(reopened.evaluate(run.runId)).rejects.toMatchObject({ code: 'EVIDENCE_MISSING' }); expect(reopened.counts()).toEqual({ model: 0, tool: 0 });
 });
 
 it('keeps more than 50 completed unevaluated runs and 5 MiB of records across a reload', async () => {
-  const behavior: FixtureBehavior = {}, h = await setup({ behavior }), original = await formalTask(h, 'connect-explain');
+  const behavior: FixtureBehavior = {}, h = await setup({ behavior }), original = await formalTask(h, 'connect-first-letter');
   behavior.answer = () => 'retained complete body '.repeat(1500);
   for (let i = 0; i < 51; i++) await practice(h, `retention run ${i}`);
   const db = await openDB(h.databaseName), payloads = (await db.getAll('runs')).map(row => row.payload).filter(Boolean); db.close();

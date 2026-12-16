@@ -11,11 +11,11 @@ async function openSession(page: Page) {
 test('五轮都自己接线、运行，A、B 两份作品通过检查；改坏 A 就不通过，重做就通过', async ({ page, model }) => {
   test.setTimeout(400_000);
   await openSession(page); await connectModels(page); await tab(page, '会话');
-  for (const [name, topic] of [['A 算术学习', 'arithmetic'], ['B 条件分支学习', 'conditionals']] as const) { await create(page, name, topic); await useExample(page, '当前任务'); await button(page, '保存输入，先不运行').click(); }
+  for (const [name, topic] of [['A 寄信', 'mailing'], ['B 线路', 'timetable']] as const) { await create(page, name, topic); await useExample(page, '当前任务'); await button(page, '保存输入，先不运行').click(); }
   const before = model.requests.length;
   for (const round of [2, 3, 4, 5] as const) {
     await tab(page, '课程'); await button(page, `进入第 ${round} 轮`).click(); await wireRound(page, round);
-    for (const name of ['A 算术学习', 'B 条件分支学习']) {
+    for (const name of ['A 寄信小测', 'B 线路小测']) {
       await select(page, name);
       if (!await page.getByRole('textbox', { name: '当前任务文本' }).inputValue()) await useExample(page, '当前任务');
       if (round === 4) await useExample(page, '补充');
@@ -40,7 +40,7 @@ test('五轮都自己接线、运行，A、B 两份作品通过检查；改坏 A
   expect(completion?.evaluationSnapshot.sessionSubmission?.works.map(work => work.runs.length)).toEqual([2, 2]);
 
   for (const broken of [true, false]) {
-    await select(page, 'A 算术学习'); // 坏的那次：资料照常读，读完以后练习卷交的不是 JSON。
+    await select(page, 'A 寄信小测'); // 坏的那次：资料照常读，读完以后练习卷交的不是 JSON。
     model.answer = broken ? request => request.messages.at(-1)?.role === 'tool' ? { text: '这不是 JSON' } : undefined : undefined;
     await useExample(page, '当前任务'); await useExample(page, '下一任务'); model.hold(); const count = model.requests.length;
     await button(page, '开始运行').click(); await expect.poll(() => model.requests.length).toBeGreaterThan(count);
@@ -50,7 +50,7 @@ test('五轮都自己接线、运行，A、B 两份作品通过检查；改坏 A
 });
 
 test('刷新就是结束：那次运行记为中断、不重发，排队的任务暂停，手动继续后能跑完', async ({ page, model }) => {
-  await openSession(page); await jumpToLastRound(page); await connectModels(page); await tab(page, '会话'); await create(page, 'A 算术', 'arithmetic'); await useExample(page, '当前任务');
+  await openSession(page); await jumpToLastRound(page); await connectModels(page); await tab(page, '会话'); await create(page, 'A 寄信', 'mailing'); await useExample(page, '当前任务');
   model.hold(); const count = model.requests.length;
   await button(page, '开始运行').click(); await expect.poll(() => model.requests.length).toBe(count + 1);
   await page.getByRole('textbox', { name: '后续任务文本' }).fill('刷新以后要手动继续的任务'); await button(page, '加入下一任务').click(); await expect(page.locator('.session-pending').filter({ hasText: '刷新以后要手动继续的任务' })).toBeVisible();
@@ -58,18 +58,18 @@ test('刷新就是结束：那次运行记为中断、不重发，排队的任�
   const asked = page.waitForEvent('dialog').then(async dialog => { expect(dialog.type()).toBe('beforeunload'); await dialog.accept(); });
   await Promise.all([asked, page.reload()]); model.release();
   await expect(page.locator('.session-status')).toContainText(/空闲|运行中断/); await expect(running(page)).toHaveCount(0); await expect(page.getByText('连接代次')).toHaveCount(0);
-  await tab(page, '会话'); await select(page, 'A 算术');
+  await tab(page, '会话'); await select(page, 'A 寄信');
   const queued = page.locator('.session-pending').filter({ hasText: '刷新以后要手动继续的任务' }); await expect(queued).toContainText('已暂停，要你手动继续');
   const runs = await stored<{ response: { state: { status: string } } }>(page, 'sessionRuns'); expect(runs.map(item => item.response.state.status)).toEqual(['interrupted']);
   expect(model.requests).toHaveLength(count + 1); // 没有重发
-  await connectModels(page); await select(page, 'A 算术');
+  await connectModels(page); await select(page, 'A 寄信');
   await queued.getByRole('button', { name: '查看并继续运行' }).click(); await page.getByRole('dialog', { name: '继续运行' }).getByRole('button', { name: '开始运行', exact: true }).click();
   await expect.poll(() => model.requests.length).toBeGreaterThan(count + 1); await finished(page);
   expect((await stored<SessionInput>(page, 'sessionInputs')).find(item => item.text === '刷新以后要手动继续的任务')?.state).toBe('consumed');
 });
 
 test('两个标签页：一个在运行时另一个只能等，运行的那个关掉以后另一个接手', async ({ page, context, model }) => {
-  await openSession(page); await jumpToLastRound(page); await connectModels(page); await tab(page, '会话'); await create(page, 'A 算术', 'arithmetic'); await useExample(page, '当前任务');
+  await openSession(page); await jumpToLastRound(page); await connectModels(page); await tab(page, '会话'); await create(page, 'A 寄信', 'mailing'); await useExample(page, '当前任务');
   model.hold(); const count = model.requests.length;
   await button(page, '开始运行').click(); await expect.poll(() => model.requests.length).toBe(count + 1);
   const other = await context.newPage(); await other.goto('/');

@@ -23,7 +23,7 @@ describe('canvas state boundary', () => {
   });
   it('preserves L5 control fields, selection and existing positions while retaining original canvas', () => {
     const canvas = chain(), compiled = compileFixture(canvas.graph); expect(compiled.ok).toBe(true); if (!compiled.ok) throw new Error('compile');
-    const previous: EditorState = { view: 'session', selectedNodeId: 'save', collapsedNodeIds: ['save'], positions: { out: { x: 900, y: 600 } }, fieldValues: { loopEditor: { order: ['save'], selected: null, replace: false, showData: true }, sessionTopic: 'arithmetic' }, autoHistoryEnabled: true };
+    const previous: EditorState = { view: 'session', selectedNodeId: 'save', collapsedNodeIds: ['save'], positions: { out: { x: 900, y: 600 } }, fieldValues: { loopEditor: { order: ['save'], selected: null, replace: false, showData: true }, sessionTopic: 'mailing' }, autoHistoryEnabled: true };
     const before = structuredClone(previous), adapted = preserveCanvasForSession(canvas.graph, canvas.editorState, compiled.solution, compiled.sourceMap, previous);
     expect(adapted.solution).toEqual(compiled.solution); expect(adapted.editorState.positions.out).toEqual(previous.positions.out); expect(adapted.editorState.fieldValues.loopEditor).toEqual(previous.fieldValues.loopEditor); expect(adapted.editorState.selectedNodeId).toBe('save'); expect(adapted.editorState.autoHistoryEnabled).toBe(true); expect(preservedCanvasFromSession(adapted.editorState)).toEqual({ graph: canvas.graph, editorState: canvas.editorState }); expect(previous).toEqual(before);
   });

@@ -35,7 +35,7 @@ describe('演示回放：第 1–4 关', () => {
     await seedDemo({ transport: h.transport });
     const { workspaceId } = await h.ok('/canvas/workspace');
     for (const levelId of CANVAS_LEVEL_IDS) for (const task of getCanvasTaskSet(levelId)!.cases) {
-      const scope = { canvasVersion: '2.0.0', workspaceId, levelId, scope: { kind: 'case', taskSetVersion: '2.0.0', caseId: task.caseId } };
+      const scope = { canvasVersion: '2.0.0', workspaceId, levelId, scope: { kind: 'case', taskSetVersion: '3.0.0', caseId: task.caseId } };
       const latest = await h.ok<{ run: CanvasRunView | null }>('/canvas/latest-attempt', scope);
       expect(latest.run?.status, `${levelId}/${task.caseId}`).toBe('completed');
       expect(latest.run?.evaluation?.outcome, `${levelId}/${task.caseId}`).toBe('success');

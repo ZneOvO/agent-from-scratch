@@ -16,8 +16,8 @@ const gate = () => { let resolve!: () => void; const promise = new Promise<void>
 const reports = (archive: { evidence: { envelope: { payload: { kind: string } } }[] }) => archive.evidence.filter(item => item.envelope.payload.kind === 'report');
 /** A、B 两个会话各跑三次（读资料、练习、交付）要用到的模型回答。 */
 const deliverySteps = (wrongB = false) => {
-  const b = artifact('conditionals'); if (wrongB) b.answers[0]!.optionKey = 'A';
-  return [{ urls: [BUILD_LOOP_URLS.arithmetic] }, { text: '真实算术笔记' }, { text: JSON.stringify(artifact('arithmetic')) }, { text: JSON.stringify(artifact('arithmetic', 'self-test')) }, { urls: [BUILD_LOOP_URLS.conditionals] }, { text: '真实条件分支笔记' }, { text: JSON.stringify(b) }, { text: JSON.stringify({ ...b, kind: 'self-test' }) }];
+  const b = artifact('timetable'); if (wrongB) b.answers[0]!.optionKey = 'A';
+  return [{ urls: [BUILD_LOOP_URLS.mailing] }, { text: '真实寄信笔记' }, { text: JSON.stringify(artifact('mailing')) }, { text: JSON.stringify(artifact('mailing', 'self-test')) }, { urls: [BUILD_LOOP_URLS.timetable] }, { text: '真实线路笔记' }, { text: JSON.stringify(b) }, { text: JSON.stringify({ ...b, kind: 'self-test' }) }];
 };
 
 describe('第五关：本地后端', () => {
@@ -32,17 +32,17 @@ describe('第五关：本地后端', () => {
   it.each([1, 2, 3, 4, 5] as const)('第 %i 轮练习的参考方案能通过预检并跑完一次', async round => {
     const wire = sessionWire({ steps: [{ text: `第 ${round} 轮的回答` }] });
     const page = await open({ wire, solution: sessionSolution(round) });
-    await page.control.create('A', 'arithmetic');
+    await page.control.create('A', 'mailing');
     const runId = await page.runTask(await page.configure(), '说一句话');
     expect(page.control.getSnapshot().run).toMatchObject({ status: 'completed', connection: { runId } });
     expect((await page.store.read(page.workspaceId, page.control.getSnapshot().selectedSession!)).reports).toMatchObject([{ runId, status: 'completed' }]);
   });
 
   it('页面看运行过程用的接口（报告、事件、调用内容）认得第五关的运行', async () => {
-    const held = gate(), wire = sessionWire({ steps: [{ urls: [BUILD_LOOP_URLS.arithmetic] }, { text: '算术笔记' }], beforeModel: () => wire.requests.length === 1 ? held.promise : Promise.resolve() });
+    const held = gate(), wire = sessionWire({ steps: [{ urls: [BUILD_LOOP_URLS.mailing] }, { text: '寄信笔记' }], beforeModel: () => wire.requests.length === 1 ? held.promise : Promise.resolve() });
     const page = await open({ wire });
-    await page.control.create('A', 'arithmetic');
-    const input = await page.control.submit('读一下算术这一页');
+    await page.control.create('A', 'mailing');
+    const input = await page.control.submit('读一下寄信这一页');
     await page.control.start(await page.configure(), input.inputId);
     const runId = page.run()!.connection.runId;
     // 和第五关页面一样：用页面的接口客户端和 RunObserver 去看这次运行。
@@ -65,10 +65,10 @@ describe('第五关：本地后端', () => {
   });
 
   it('一次运行从启动到结束：记录存进浏览器，不再写签名字段', async () => {
-    const wire = sessionWire({ steps: [{ urls: [BUILD_LOOP_URLS.arithmetic] }, { text: '算术笔记' }] });
+    const wire = sessionWire({ steps: [{ urls: [BUILD_LOOP_URLS.mailing] }, { text: '寄信笔记' }] });
     const page = await open({ wire });
-    await page.control.create('A', 'arithmetic');
-    const runId = await page.runTask(await page.configure(), '读一下算术这一页');
+    await page.control.create('A', 'mailing');
+    const runId = await page.runTask(await page.configure(), '读一下寄信这一页');
     const state = page.control.getSnapshot();
     expect(state).toMatchObject({ canEdit: true, canStart: true, canDeliver: true, activeSession: null });
     expect(state.run).toMatchObject({ status: 'completed' });
@@ -83,7 +83,7 @@ describe('第五关：本地后端', () => {
   it('运行期间：后端报告"有运行在进行"，第 1–4 关不能启动，模型连接不能换', async () => {
     const held = gate(), wire = sessionWire({ beforeModel: () => held.promise });
     const page = await open({ wire });
-    await page.control.create('A', 'arithmetic');
+    await page.control.create('A', 'mailing');
     const input = await page.control.submit('任务');
     await page.control.start(await page.configure(), input.inputId);
     try {
@@ -102,7 +102,7 @@ describe('第五关：本地后端', () => {
   it('停止：这次运行记为已取消，排队的任务留着并暂停，不会自己接着跑', async () => {
     const held = gate(), wire = sessionWire({ beforeModel: () => held.promise });
     const page = await open({ wire });
-    await page.control.create('A', 'arithmetic');
+    await page.control.create('A', 'mailing');
     const input = await page.control.submit('第一个任务');
     await page.control.start(await page.configure(), input.inputId);
     await until(() => wire.requests.length, count => count === 1);
@@ -118,7 +118,7 @@ describe('第五关：本地后端', () => {
   it('排队：一次运行结束后自动接着跑排队的任务，排队最多 3 个', async () => {
     const held = gate(), wire = sessionWire({ beforeModel: () => held.promise });
     const page = await open({ wire });
-    await page.control.create('A', 'arithmetic');
+    await page.control.create('A', 'mailing');
     const input = await page.control.submit('第一个任务');
     await page.control.start(await page.configure(), input.inputId);
     await until(() => wire.requests.length, count => count === 1);
@@ -134,9 +134,9 @@ describe('第五关：本地后端', () => {
   });
 
   it('补充：运行中途提交的补充，在下一次模型调用之前生效', async () => {
-    const first = gate(), wire = sessionWire({ steps: [{ urls: [BUILD_LOOP_URLS.arithmetic] }, { text: '带上补充的回答' }], beforeTool: () => first.promise });
+    const first = gate(), wire = sessionWire({ steps: [{ urls: [BUILD_LOOP_URLS.mailing] }, { text: '带上补充的回答' }], beforeTool: () => first.promise });
     const page = await open({ wire });
-    await page.control.create('A', 'arithmetic');
+    await page.control.create('A', 'mailing');
     const input = await page.control.submit('任务');
     await page.control.start(await page.configure(), input.inputId);
     await until(() => wire.toolRequests.length, count => count === 1);
@@ -158,12 +158,12 @@ describe('第五关：本地后端', () => {
   }, 60_000);
 
   it('交付：B 的公开题答错时不通过；只重做 B 就能通过，A 的记录接着用', async () => {
-    const fixedB = [JSON.stringify(artifact('conditionals')), JSON.stringify(artifact('conditionals', 'self-test'))];
+    const fixedB = [JSON.stringify(artifact('timetable')), JSON.stringify(artifact('timetable', 'self-test'))];
     const page = await open({ wire: sessionWire({ steps: [...deliverySteps(true), ...fixedB.map(text => ({ text }))] }) }), configuration = await page.configure(), selection = await page.prepareWorks(configuration);
-    const first = await page.control.deliver(selection), sessionId = workOf(selection, 'conditionals').agentSessionId;
+    const first = await page.control.deliver(selection), sessionId = workOf(selection, 'timetable').agentSessionId;
     expect(first.report.status).toBe('not_passed'); expect(first.report.works.map(work => work.status)).toEqual(['passed', 'not_passed']);
     const exercise = await page.runTask(configuration, '任务', sessionId), selfTest = await page.runTask(configuration, '任务', sessionId);
-    const repaired = await page.control.deliver(repick(selection, 'conditionals', { runs: { exercise, 'self-test': selfTest } }));
+    const repaired = await page.control.deliver(repick(selection, 'timetable', { runs: { exercise, 'self-test': selfTest } }));
     expect(repaired.report.status, JSON.stringify(repaired.report)).toBe('passed'); expect(page.control.getSnapshot().submissions).toEqual([first, repaired]);
   }, 60_000);
 

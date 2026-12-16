@@ -10,7 +10,7 @@ import { asContent, createEvidenceRecorder } from '../src/local-backend/session-
 async function recordedArchive() {
   const recorder = createEvidenceRecorder('test');
   const configuration: SessionConfigurationSnapshot = { schemaVersion: '1.0.0', levelId: 'session-control', levelVersion: '1.0.0', solution: fixtureSolution, program: fixtureProgram, limits: sessionControlLimits() };
-  const fingerprint = await configurationFingerprint(configuration), scope = { workspaceId: 'workspace', agentSessionId: 'session', levelId: 'session-control', topic: 'arithmetic' as const };
+  const fingerprint = await configurationFingerprint(configuration), scope = { workspaceId: 'workspace', agentSessionId: 'session', levelId: 'session-control', topic: 'mailing' as const };
   const reports = ['run-a', 'run-b', 'run-c'].map(runId => RunReportSchema.parse({ ...fixtureRunReport, runId }));
   const evidence = [];
   for (const [index, report] of reports.entries()) evidence.push(await recorder.issue({ workspaceId: 'workspace', agentSessionId: 'session', runChainId: 'chain', runId: report.runId, runLeaseFence: index + 1, configurationFingerprint: fingerprint }, configuration, 'report', asContent({ report, configuration, session: scope })));

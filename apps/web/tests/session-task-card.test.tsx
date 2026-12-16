@@ -10,7 +10,7 @@ import { levelFivePage as page } from '../src/levels/session/level-05/page';
 import { sessionTexts } from '../src/levels/session/page';
 const words=sessionTexts(page);
 afterEach(cleanup);
-const a=makeSession('a'),b={...makeSession('b'),topic:'conditionals' as const};
+const a=makeSession('a'),b={...makeSession('b'),topic:'timetable' as const};
 function state():SessionControlState {
   const connection=makeIdentity(a);
   return {workspaceId:a.workspaceId,levelId:a.levelId,selectedSession:'b',activeSession:'a',sessions:[a,b],archives:[],archive:{schemaVersion:'1.0.0',session:b,history:{workspaceId:b.workspaceId,agentSessionId:'b',revision:0,groups:[],messages:[],unverifiableGroupIds:[]},inputs:[

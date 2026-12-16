@@ -33,7 +33,7 @@ export async function passLevels(call: ApiCall, options: PassOptions): Promise<{
     if (result.judgment.outcome !== 'success') throw new Error(`${levelId}: ${JSON.stringify(result.judgment)}`);
     return view;
   };
-  const formalTasks = async (levelId: string, graph: CanvasGraph) => { for (const task of getCanvasTaskSet(levelId)!.cases) await run(levelId, { kind: 'case', taskSetVersion: '2.0.0', caseId: task.caseId }, graph); };
+  const formalTasks = async (levelId: string, graph: CanvasGraph) => { for (const task of getCanvasTaskSet(levelId)!.cases) await run(levelId, { kind: 'case', taskSetVersion: '3.0.0', caseId: task.caseId }, graph); };
   for (const levelId of CANVAS_LEVEL_IDS) {
     const set = getCanvasTaskSet(levelId)!, history: Message[] = []; let sourceRunId: string | undefined;
     for (let round = 1; round <= set.teachingRounds; round++) {

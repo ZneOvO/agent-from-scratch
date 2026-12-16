@@ -93,7 +93,8 @@ describe('writing the webpage library', () => {
     for (const name of names) await writeFile(join(directory, name), await readFile(join(shipped, name)));
     const kinds = new Map(await Promise.all(names.filter(name => name !== 'index.json').map(async name => [name, WebpageSnapshotSchema.parse(JSON.parse(await read(name))).source] as const)));
     const livePages = [...kinds].filter(([, kind]) => kind === 'live').map(([name]) => name);
-    expect(livePages).toHaveLength(5);
+    // 课程现在不读真实网页，随包的网页库里没有 live 快照。以后加回来，下面几行会守住它们不被改动。
+    expect(livePages).toHaveLength(0);
     await writeOriginal('https://yizhan.example/something/else');
     for (const name of livePages) expect(Buffer.compare(await readFile(join(directory, name)), await readFile(join(shipped, name))), name).toBe(0);
     expect((await pages()).filter(name => livePages.includes(name)).sort()).toEqual([...livePages].sort());

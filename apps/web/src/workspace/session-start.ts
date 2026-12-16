@@ -2,7 +2,7 @@
 // 只带方案和模型选择，不带对话、密钥。
 import { DraftSchema, SolutionSpecSchema, VERSIONS, SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
 import type { CanvasLastPassedResponse, CompletionSnapshot, Draft, JsonObject, SolutionSpec } from '@agent-learning/contracts';
-import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
+import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
 import type { CanvasLevelId } from '../../../../packages/levels/src/canvas-tasks';
 import { lastRound } from '../../../../packages/levels/src/session-level';
 import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
@@ -22,7 +22,7 @@ const startFields = (definition: SessionLevelDefinition): JsonObject => ({ budge
 /** 继承画布关：要在这个工作区里，用同一种来源（真实或演示）把那一关的每道题都通过。 */
 export function canvasSessionAvailable(saved: CanvasLastPassedResponse, workspace: { workspaceId: string; origin: 'real' | 'test' }, levelId: CanvasLevelId) {
   const c = saved.completion, cases = getCanvasTaskSet(levelId)!.cases;
-  return Boolean(saved.execution && c?.workspaceId === workspace.workspaceId && c.levelId === levelId && c.taskSetVersion === '2.0.0' && c.acceptedCases.length === cases.length && cases.every(({ caseId }) => c.acceptedCases.some(a => a.case.caseId === caseId && a.origin === workspace.origin)));
+  return Boolean(saved.execution && c?.workspaceId === workspace.workspaceId && c.levelId === levelId && c.taskSetVersion === CANVAS_TASKSET_VERSION && c.acceptedCases.length === cases.length && cases.every(({ caseId }) => c.acceptedCases.some(a => a.case.caseId === caseId && a.origin === workspace.origin)));
 }
 export function canvasSessionDraft(definition: SessionLevelDefinition, saved: CanvasLastPassedResponse, connections: SavedConnection[] | LegacyConnectionMetadata): Draft {
   if (!saved.completion || !saved.execution) throw new Error('前一关还没有完整通过。');

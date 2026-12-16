@@ -29,7 +29,7 @@ describe('current tutorial coverage and truthful local media', () => {
  it('provides 36 component/task/idea introductions and preserves all diagnostic topics', () => {
   expect([...tutorialRegistry.keys()]).toEqual(['connect-model','compose-messages','call-tools','build-loop','session-control','context-management']);
   expect(productionTutorials.map(t => t.intro.length)).toEqual([6,6,4,5,7,8]);
-  expect(productionTutorials.map(t => t.introRevision)).toEqual([3,3,2,2,2,1]);
+  expect(productionTutorials.map(t => t.introRevision)).toEqual([4,4,3,3,3,1]);
   expect(productionTutorials.map(t => t.topics.map(x => x.id))).toEqual([
    ['get-api-key','model-connection','canvas-connect','run-read-evaluate','token-usage'],
    ['roles-and-assembly','append-real-history','system-json','same-method-new-input','context-view'],

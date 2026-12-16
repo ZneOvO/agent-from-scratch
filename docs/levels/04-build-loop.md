@@ -44,9 +44,9 @@
 
 | 轮次 | 默认问题（摘要） | 要做的事 | 评测看什么 |
 | --- | --- | --- | --- |
-| 1 | 读 Python 入门页，只提一次工具请求，只读取不总结 | 历史回传接好三根线，把它的“消息列表”接到实际输出；设起点，接执行线 | 模型调用 1 次，读 1 次网页；实际输出收到历史回传送出的消息 |
-| 2 | 根据刚才读到的正文写一段算术笔记，不再读网页 | 加上是否有工具请求：“无请求”接实际输出；实际输出改接 LLM Call 的“文本” | 第 1 轮的对话和这次的问题经过消息组装交给模型；模型调用 1 次，不读网页；回答到达实际输出 |
-| 3 | 读入门页和流程控制页，只输出知识卡片 JSON | 加上循环历史；把历史回传的“继续”改接到循环历史的“再次执行” | 和正式题第 1 题相同 |
+| 1 | 读《寄信须知》，只提一次工具请求，只读取不总结 | 历史回传接好三根线，把它的“消息列表”接到实际输出；设起点，接执行线 | 模型调用 1 次，读 1 次网页；实际输出收到历史回传送出的消息 |
+| 2 | 根据刚才读到的正文写一段寄信提醒，不再读网页 | 加上是否有工具请求：“无请求”接实际输出；实际输出改接 LLM Call 的“文本” | 第 1 轮的对话和这次的问题经过消息组装交给模型；模型调用 1 次，不读网页；回答到达实际输出 |
+| 3 | 读《寄信须知》和《线路时刻表》，只输出资料卡 JSON | 加上循环历史；把历史回传的“继续”改接到循环历史的“再次执行” | 和正式题第 1 题相同 |
 
 - 第 1 轮看到什么：实际输出里的消息列表比原来多了两条，一条是模型的请求，一条是工具结果。
 - 第 2 轮的历史消息自动读入第 1 轮通过时的那次完整对话，不用复制网页内容。所以要先通过第 1 轮。
@@ -59,13 +59,13 @@
 
 | 题目 | 要读的页面 → 卡片主题 | 期望的 answers |
 | --- | --- | --- |
-| 两页知识卡片 | `tutorial/introduction.html` → arithmetic | `floorDivision` 5，`remainder` 2 |
-| | `tutorial/controlflow.html` → conditionals | `multipleElif` true，`elseOptional` true |
-| 三页知识卡片 | `tutorial/floatingpoint.html` → floatingpoint | `exactThreeTenths` false，`iscloseThreeTenths` true |
-| | `library/json.html` → json | `nullBecomesNone` true，`dumpsReturnsString` true |
-| | `library/venv.html` → venv | `isolatedByDefault` true，`activationRequired` false |
+| 两件事的资料卡 | 《寄信须知》`mailing-rules` → mailing | `maxLetterGrams` 20，`liquidAllowed` false |
+| | 《线路时刻表》`timetable` → timetable | `harborRunsPerDay` 3，`foothillRunsOnSunday` false |
+| 三件事的资料卡 | 《价目表》`prices` → prices | `urgentLetterPrice` 3，`receiptFree` true |
+| | 《失物招领办法》`lost-and-found` → lostAndFound | `keepDays` 30，`feeCharged` false |
+| | 《代收包裹须知》`parcels` → parcels | `freeStorageDays` 3，`proxyPickupAllowed` true |
 
-网址前缀都是 `https://docs.python.org/3/`。
+网址前缀都是 `https://yizhan.example/cabinet/`。五份资料是课程自己写的，原文在 `packages/levels/materials/cabinet/`，标准答案在 `packages/levels/src/station-cabinet.ts`。
 
 每道题的判定分两部分。
 
