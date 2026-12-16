@@ -24,6 +24,6 @@ export function solvedBuildLoop(round: BuildLoopRound, previous?: SolutionSpec):
 }
 /** 第四关两道正式题都算对的知识卡片。 */
 export function correctCards(reverse = false) {
-  const cards = [ { topic: 'arithmetic', title: 'untrusted displayed title', sourceUrl: BUILD_LOOP_URLS.arithmetic, notes: '整数运算。', answers: { floorDivision: 5, remainder: 2 } }, { topic: 'conditionals', title: '', sourceUrl: BUILD_LOOP_URLS.conditionals, notes: '条件分支。', answers: { multipleElif: true, elseOptional: true } } ];
+  const cards = [ { topic: 'mailing', title: 'untrusted displayed title', sourceUrl: BUILD_LOOP_URLS.mailing, notes: '平信的重量和不能装的东西。', answers: { maxLetterGrams: 20, liquidAllowed: false } }, { topic: 'timetable', title: '', sourceUrl: BUILD_LOOP_URLS.timetable, notes: '码头线和山脚线的班次。', answers: { harborRunsPerDay: 3, foothillRunsOnSunday: false } } ];
   return { cards: reverse ? cards.reverse() : cards };
 }

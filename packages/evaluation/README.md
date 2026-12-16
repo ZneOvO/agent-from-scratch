@@ -31,7 +31,7 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `src/canvas.ts` | 画布判分：运行记录完整性检查、四关各自的机制检查、学习计划和知识卡片的结果检查 |
+| `src/canvas.ts` | 画布判分：运行记录完整性检查、四关各自的机制检查、寄信登记单和资料卡的结果检查 |
 | `src/delivery-check.ts` | 会话关卡交付检查的公共部分：记录对得上、运行跑完、方案一致、成绩汇总；`DeliveryRule` 的写法 |
 | `src/session-delivery.ts` | 每关规则的登记表 `DELIVERY_RULES` |
 | `src/session-submission.ts` | 第五关自己的规则 |

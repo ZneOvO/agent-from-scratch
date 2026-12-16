@@ -11,7 +11,7 @@ const scope = (view: CanvasEvidenceView) => ({ workspaceId: view.run.workspaceId
 beforeAll(async () => {
   fixture = await fixtureCanvasService();
   await teachFixtureCanvas(fixture, 'build-loop');
-  for (const [name, prompt] of [['direct', '直接给出答案，无需工具。'], ['loop', '读取 https://docs.python.org/3/tutorial/introduction.html 并回答。']] as const) {
+  for (const [name, prompt] of [['direct', '直接给出答案，无需工具。'], ['loop', '读取 https://yizhan.example/cabinet/mailing-rules 并回答。']] as const) {
     const request = fixture.request('build-loop', { kind: 'teaching', round: 3, currentInput: prompt, history: [] });
     const run = await fixture.run(request);
     expect(run.status).toBe('completed');

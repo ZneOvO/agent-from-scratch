@@ -17,7 +17,7 @@ export const CleanupResultSchema = z.strictObject({ disposed: z.boolean(), diagn
 export type CleanupResult = z.infer<typeof CleanupResultSchema>;
 export const JudgementSchema = z.strictObject({ outcome: z.enum(['success', 'failure', 'inconclusive']), summary: z.string(), diagnostics: z.array(DiagnosticSchema), evidenceRefs: z.array(ContentRefSchema) });
 export type Judgement = z.infer<typeof JudgementSchema>;
-/** Session combination uses arithmetic.finalRunId as an actual work anchor. It is never a
+/** Session combination uses the first work's finalRunId as an actual work anchor. It is never a
  * synthetic Run; the evaluated snapshot retains both topics' final/exercise Runs and evidence. */
 export const AcceptedResultSchema = z.strictObject({ evaluationId: IdSchema, slotId: IdSchema, attemptId: IdSchema, runId: IdSchema, outcome: z.enum(['success', 'failure']), summary: z.string(), evidenceId: IdSchema, acceptedAt: TimestampSchema });
 export type AcceptedResult = z.infer<typeof AcceptedResultSchema>;

@@ -28,7 +28,7 @@ async function compact(page: SessionPage, kind: 'compact' | 'tryCompaction' = 'c
 const tuned = (options: Partial<NonNullable<ReturnType<typeof compactionOptions>>> = {}, round = 2) => withCompactionOptions(solution(round), { ...compactionOptions(solution(round))!, keepRecentTokens: 0, ...options });
 const snapshot = (page: SessionPage) => structuredClone({ ...page.archive(), session: { ...page.archive().session, updatedAt: '' } });
 const withoutSystem = (messages: Message[]) => messages.filter(message => message.role !== 'system');
-const tutorial = BUILD_LOOP_URLS.arithmetic;
+const tutorial = BUILD_LOOP_URLS.mailing;
 
 describe('手动压缩', () => {
   it('单独一次运行，只调用一次模型；不进对话，原文一条不少；接着干时发的是摘要', async () => {
@@ -242,7 +242,7 @@ it('五轮都能做完：没有新组件的轮次由关卡自己判断；最后�
   expect(delivered.report, JSON.stringify(delivered.report)).toMatchObject({ status: 'passed' });
 });
 it('没开上下文管理的关卡：不记用量，没有压缩，存档里也没有这一项', async () => {
-  const wire = sessionWire({ steps: [say('答一', 999_999)] }), page = await sessionPage({ wire }); pages.push(page); await page.control.create('A', 'arithmetic'); const configuration = await page.configure(); await page.runTask(configuration, '问一');
+  const wire = sessionWire({ steps: [say('答一', 999_999)] }), page = await sessionPage({ wire }); pages.push(page); await page.control.create('A', 'mailing'); const configuration = await page.configure(); await page.runTask(configuration, '问一');
   expect(page.run()!.status).toBe('completed'); expect(page.archive()).not.toHaveProperty('context'); expect(await page.stored()).not.toHaveProperty('context'); expect(page.control.windowTokens).toBeNull(); expect(page.control.contextStatus(page.solution)).toBeNull();
   await expect(page.control.compact(configuration)).rejects.toMatchObject({ code: 'SESSION_COMPACTION_UNWIRED' }); expect(wire.requests).toHaveLength(1);
 });

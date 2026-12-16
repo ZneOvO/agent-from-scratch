@@ -15,8 +15,8 @@ export function canvasTaskPresentation(level: string, draft: CanvasLearningDraft
   const task = catalog?.taskSet.cases.find(item => item.caseId === draft.caseId);
   if (task) return { identity: task.title, input: String(task.input.task.currentInput), history: task.input.task.history, requirements: task.requirements, expected: task.expected, source: '这道题的问题（固定）' };
   const requirements = [...(teachingRequirements[level] ?? [])];
-  if (level === 'compose-messages' && draft.round === 4) requirements.push('整段回答是一个 JSON 对象：goal 包含 Python；sessionsPerWeek 是数字 3；minutesPerSession 是数字 30；activities 是三条不为空的文字。不要加 ``` 代码块。');
-  if (level === 'build-loop') requirements.push(draft.round === 1 ? '第 1 轮：模型调用一次、读一次网页，把历史回传送出的消息接到实际输出。' : draft.round === 2 ? '第 2 轮：接着上一轮的对话再问一次模型，不再读网页，输出模型的文字回答。' : '第 3 轮：用判断和循环读两个网页；没有工具请求时，从“无请求”出口输出 JSON 知识卡片。卡片要包含 arithmetic 和 conditionals 两个主题，答案分别是 floorDivision=5、remainder=2、multipleElif=true、elseOptional=true；title 和 notes 不能为空，sourceUrl 要来自这次读到的网页。每次回复最多 2 条工具请求，总共最多 4 次工具调用。');
+  if (level === 'compose-messages' && draft.round === 4) requirements.push('整段回答是一个 JSON 对象：destination 包含码头镇；timesPerWeek 是数字 3；lettersPerTime 是数字 2；reminders 是三条不为空的文字。不要加 ``` 代码块。');
+  if (level === 'build-loop') requirements.push(draft.round === 1 ? '第 1 轮：模型调用一次、读一次网页，把历史回传送出的消息接到实际输出。' : draft.round === 2 ? '第 2 轮：接着上一轮的对话再问一次模型，不再读网页，输出模型的文字回答。' : '第 3 轮：用判断和循环读两份资料；没有工具请求时，从“无请求”出口输出 JSON 资料卡。卡片要包含 mailing 和 timetable 两个主题，答案分别是 maxLetterGrams=20、liquidAllowed=false、harborRunsPerDay=3、foothillRunsOnSunday=false；title 和 notes 不能为空，sourceUrl 要来自这次读到的网页。每次回复最多 2 条工具请求，总共最多 4 次工具调用。');
   return { identity: `第 ${draft.round} 轮练习`, input: draft.currentInput, history: level === 'build-loop' && draft.round === 2 ? undefined : draft.history, requirements, expected: undefined, source: level === 'build-loop' && draft.round === 2 ? '问题；之前的对话来自上一轮的运行' : '练习用的问题' };
 }
 /** Suppress only a stale launch acknowledgement, preserving errors and edit warnings. */

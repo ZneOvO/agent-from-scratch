@@ -2,7 +2,7 @@ import { NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
 import { INITIAL_LEVEL_LIMITS, LevelManifestSchema } from '@agent-learning/contracts';
 import type { FixedInput, LevelManifest, TeachingContent } from '@agent-learning/contracts';
 
-export const DEFAULT_QUESTION = '请用不超过 100 字解释什么是 Agent，并举一个实际用途的例子。';
+export const DEFAULT_QUESTION = '今天驿站开业。请用两句话跟第一位客人打个招呼。';
 /** Validation only: the original prompt is always retained and sent unchanged. */
 export function connectModelInputProblem(prompt: string): { code: string; message: string; field: string } | undefined {
   if (!prompt.trim()) return { code: 'FIRST_INPUT_EMPTY', field: '当前输入', message: '请填写当前输入，不能只包含空格或换行；本次未发送模型请求。' };

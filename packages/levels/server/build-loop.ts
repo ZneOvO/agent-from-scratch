@@ -66,7 +66,7 @@ export function verifyBuildLoopHistory(input: FixedInput, retained: RetainedAtte
   try { verifyEvidence(evidence, report, preparedRun, retained.evidenceSource); } catch { return fail('LOOP_HISTORY_EVIDENCE', '无法认证保留消息的调用与内容引用。'); }
   const responses = evidence.modelResponses;
   const response = responses[0];
-  if (responses.length !== 1 || response?.message.tool_calls?.length !== 1 || evidence.toolResults.length !== 1 || buildLoopTrustedPages(report, evidence).filter(page => normalizeTaskUrl(page.requestedUrl) === normalizeTaskUrl(BUILD_LOOP_URLS.arithmetic)).length !== 1) return fail('LOOP_HISTORY_GROUP', '第一轮需要实际单页读取及一组完整助手/工具结果消息。');
+  if (responses.length !== 1 || response?.message.tool_calls?.length !== 1 || evidence.toolResults.length !== 1 || buildLoopTrustedPages(report, evidence).filter(page => normalizeTaskUrl(page.requestedUrl) === normalizeTaskUrl(BUILD_LOOP_URLS.mailing)).length !== 1) return fail('LOOP_HISTORY_GROUP', '第一轮需要实际单页读取及一组完整助手/工具结果消息。');
   const projected = buildLoopProjectedGroup(preparedRun.input.messages, response, evidence.toolResults);
   const saved = buildLoopSavedMessages(report.outputs.result);
   if (!saved || canonical(saved) !== canonical(projected) || canonical(input.messages.slice(0, -1)) !== canonical(saved)) return fail('LOOP_HISTORY_MODIFIED', '第二轮必须原样复用第一轮已保存的真实助手与工具消息组。');

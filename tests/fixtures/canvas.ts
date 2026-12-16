@@ -24,7 +24,7 @@ const toolConfig = { bindings: [{ name: 'read_webpage', bindingId: 'web', parame
 const graph = (nodes: CanvasNode[], edges: CanvasEdge[], tools = false, entryNodeId: string | null = null): CanvasGraph => ({ version: '2.0.0', nodes, edges, entryNodeId, bindings: [fixtureModel, ...(tools ? [{ bindingId: 'web', kind: 'tool' as const, tool: 'read_webpage', version: '1.0.0', schema: parameters }] : [])] });
 export function fixtureCanvas(levelId: string): CanvasGraph {
   if (levelId === 'connect-model') return graph([n('current', 'input.current'), n('call', 'llm.call', model()), n('output', 'output')], [e('input', 'current', 'text', 'call', 'text'), e('answer', 'call', 'text', 'output', 'text')]);
-  const nodes = [n('current', 'input.current'), n('past', 'input.history'), n('system', 'system.prompt', { text: '根据历史与本轮要求给出纯 JSON 学习计划。字段 goal、sessionsPerWeek、minutesPerSession、activities（恰好三项），不加代码围栏。' }), n('compose', 'messages.build'), n('call', 'llm.call', model(levelId !== 'compose-messages')), n('output', 'output')];
+  const nodes = [n('current', 'input.current'), n('past', 'input.history'), n('system', 'system.prompt', { text: '根据历史与本轮要求给出纯 JSON 寄信登记单。字段 destination、timesPerWeek、lettersPerTime、reminders（恰好三条），不加代码围栏。' }), n('compose', 'messages.build'), n('call', 'llm.call', model(levelId !== 'compose-messages')), n('output', 'output')];
   const edges = [e('current-compose', 'current', 'text', 'compose', 'currentInput'), e('history-compose', 'past', 'messages', 'compose', 'history'), e('system-compose', 'system', 'text', 'compose', 'system'), e('compose-call', 'compose', 'messages', 'call', 'messages'), e('call-output', 'call', 'text', 'output', 'text')];
   if (levelId === 'compose-messages') return graph(nodes, edges);
   nodes.find(node => node.id === 'call')!.config.maxOutputTokens = levelId === 'build-loop' ? 2048 : 512;
@@ -61,12 +61,12 @@ export function fixtureDispatcher(behavior: FixtureBehavior = {}) {
   const requests: { method: string; url: string; body?: FixtureWireBody }[] = []; let sequence = 0;
   const dispatch: Dispatcher = async request => {
     request.onSent();
-    if (request.method === 'GET') { requests.push({ method: 'GET', url: request.url.href }); const html = `<html><head><title>Fixture Python ${request.url.pathname}</title></head><body><article><h1>Python reference</h1><p>${'Official static fixture body with complete source facts. '.repeat(Math.ceil((behavior.pageTextCharacters ?? 1200) / 54))}</p><pre>17 // 3 = 5\n17 % 3 = 2\nNone True False</pre></article></body></html>`; return { status: 200, headers: { 'content-type': 'text/html' }, body: { async *[Symbol.asyncIterator]() { yield Buffer.from(html); } }, close: async () => {} }; }
+    if (request.method === 'GET') { requests.push({ method: 'GET', url: request.url.href }); const html = `<html><head><title>Fixture page ${request.url.pathname}</title></head><body><article><h1>Station reference</h1><p>${'Official static fixture body with complete source facts. '.repeat(Math.ceil((behavior.pageTextCharacters ?? 1200) / 54))}</p><pre>17 // 3 = 5\n17 % 3 = 2\nNone True False</pre></article></body></html>`; return { status: 200, headers: { 'content-type': 'text/html' }, body: { async *[Symbol.asyncIterator]() { yield Buffer.from(html); } }, close: async () => {} }; }
     const body: FixtureWireBody = JSON.parse(request.body!); requests.push({ method: 'POST', url: request.url.href, body });
     if (behavior.hold) await behavior.hold;
     const override = behavior.answer?.(body); if (override !== undefined && override !== null) return sse(override);
     const allUser = body.messages.filter(message => message.role === 'user').map(message => message.content).join('\n');
-    const urls = [...new Set(allUser.match(/https:\/\/docs\.python\.org\/[a-zA-Z0-9/._-]+/g) ?? [])];
+    const urls = [...new Set(allUser.match(/https:\/\/yizhan\.example\/[a-zA-Z0-9/._-]+/g) ?? [])];
     if (body.tools?.length) {
       const visited = body.messages.filter(message => message.role === 'tool').map(message => message.content).join('\n');
       const pending = (behavior.toolUrl ? [behavior.toolUrl] : urls).filter(url => !visited.includes(url));
@@ -77,7 +77,7 @@ export function fixtureDispatcher(behavior: FixtureBehavior = {}) {
       const pages = task.expected.pages as JsonObject[];
       return sse(JSON.stringify({ cards: pages.map(page => ({ topic: page.topic, title: `Fixture ${String(page.topic)}`, sourceUrl: page.url, notes: 'Read the complete fixture page.', answers: page.answers })) }));
     }
-    if (allUser.includes('统一 JSON') || allUser.includes('规定格式')) return sse(JSON.stringify({ goal: allUser.includes('SQL') ? '学习 SQL' : '学习 Python', sessionsPerWeek: allUser.includes('每周 5') ? 5 : allUser.includes('每周 4') ? 4 : 3, minutesPerSession: allUser.includes('20 分钟') ? 20 : allUser.includes('25 分钟') ? 25 : 30, activities: ['阅读', '练习', '复习'] }));
+    if (allUser.includes('登记单格式') || allUser.includes('规定格式')) return sse(JSON.stringify({ destination: allUser.includes('山脚村') ? '寄往山脚村' : '寄往码头镇', timesPerWeek: allUser.includes('每周 5') ? 5 : allUser.includes('每周 4') ? 4 : 3, lettersPerTime: allUser.includes('每次 1 封') ? 1 : allUser.includes('每次 3 封') ? 3 : 2, reminders: ['写清收信人', '不要超重', '五点前交信'] }));
     return sse('Fixture complete answer.');
   };
   return { requests, dispatch, counts: () => ({ model: requests.filter(r => r.method === 'POST').length, tool: requests.filter(r => r.method === 'GET').length }) };
@@ -104,7 +104,7 @@ export async function unlockFixturePrerequisites(h: CanvasFixture, levelId: stri
   const previous = CANVAS_LEVEL_IDS[index - 1]!;
   if (await h.store.lastPassed(previous)) return;
   await teachFixtureCanvas(h, previous);
-  for (const task of getCanvasTaskSet(previous)!.cases) { const run = await h.run(h.request(previous, { kind: 'case', taskSetVersion: '2.0.0', caseId: task.caseId })); const result = await h.evaluate(run.runId); if (result.judgment.outcome !== 'success') throw Error(JSON.stringify(result.judgment)); }
+  for (const task of getCanvasTaskSet(previous)!.cases) { const run = await h.run(h.request(previous, { kind: 'case', taskSetVersion: '3.0.0', caseId: task.caseId })); const result = await h.evaluate(run.runId); if (result.judgment.outcome !== 'success') throw Error(JSON.stringify(result.judgment)); }
 }
 export async function teachFixtureCanvas(h: CanvasFixture, levelId: string): Promise<string | undefined> {
   await unlockFixturePrerequisites(h, levelId);

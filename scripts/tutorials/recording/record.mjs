@@ -242,12 +242,12 @@ const jobs = {
       async function create(name, topic) { await identity(); await tap(state, button(page, '新建会话')); await frameRegion('dialog.session-dialog', 'create a session', 16); await type(state, '会话名称', name); await choose(state, '主题', topic); await tap(state, page.getByRole('dialog', { name: '新建会话' }).getByRole('button', { name: '确定', exact: true })); await expect(page.locator('.session-main h3').first()).toHaveText(name); await identity(); await mark(name.startsWith('A') ? 'created-a' : 'created-b'); }
       // The example text fills the box; saving keeps it in this session without running.
       async function prepared(subject) { await page.locator('.session-inputs').scrollIntoViewIfNeeded(); await frameRegion('.session-inputs', 'this session\'s current task', 16); await tap(state, button(page, '使用示例文字：当前任务')); await frameRegion('dialog.session-dialog', 'the example text', 16); await tap(state, button(page, '填入输入框')); await frameRegion('.session-inputs', 'save the task without running', 16); await expect(page.getByLabel('当前任务文本', { exact: true })).toHaveValue(new RegExp(subject)); await tap(state, button(page, '保存输入，先不运行')); await expect(page.locator('.session-pending')).toContainText(subject); await page.locator('.session-pending').scrollIntoViewIfNeeded(); await frameRegion('[aria-label="输入操作账本"]', 'the saved input waits in this session', 20); }
-      await create('A 算术', 'arithmetic'); await prepared('算术'); await mark('prepared-a');
+      await create('A 寄信', 'mailing'); await prepared('寄信'); await mark('prepared-a');
       await page.locator('.session-tab-content').evaluate(panel => { panel.scrollTop = 0; });
-      await create('B 条件分支', 'conditionals'); await prepared('条件分支'); await mark('prepared-b');
+      await create('B 线路', 'timetable'); await prepared('线路'); await mark('prepared-b');
       await page.locator('.session-tab-content').evaluate(panel => { panel.scrollTop = 0; }); await identity();
-      await tap(state, page.locator('.session-list button').filter({ hasText: 'A 算术' })); await expect(page.locator('.session-main h3').first()).toHaveText('A 算术'); await identity(); await mark('back-to-a');
-      await expect(page.locator('.session-pending')).toContainText('算术'); await expect(page.locator('.session-pending')).not.toContainText('条件分支'); await page.locator('.session-pending').scrollIntoViewIfNeeded(); await frameRegion('[aria-label="输入操作账本"]', 'A keeps its own saved input', 20); await mark('a-input-retained');
+      await tap(state, page.locator('.session-list button').filter({ hasText: 'A 寄信' })); await expect(page.locator('.session-main h3').first()).toHaveText('A 寄信'); await identity(); await mark('back-to-a');
+      await expect(page.locator('.session-pending')).toContainText('寄信'); await expect(page.locator('.session-pending')).not.toContainText('线路'); await page.locator('.session-pending').scrollIntoViewIfNeeded(); await frameRegion('[aria-label="输入操作账本"]', 'A keeps its own saved input', 20); await mark('a-input-retained');
     });
   },
   'l5-model-connection': async () => {

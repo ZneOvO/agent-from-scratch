@@ -49,7 +49,7 @@ describe('会话关卡框架：一关只靠定义', () => {
   });
   it('两轮、一个主题的关卡：建会话、预检、运行、认出做到第几轮、交付、存成绩，都不用改框架', async () => {
     const { page, wire } = await open({ steps: [{ text: '第一轮的回答' }, { text: '一份笔记' }, { text: '跑题了' }] });
-    await expect(page.control.create('错的主题', 'arithmetic')).rejects.toMatchObject({ code: 'SESSION_SCOPE' });
+    await expect(page.control.create('错的主题', 'mailing')).rejects.toMatchObject({ code: 'SESSION_SCOPE' });
     const session = await page.control.create('笔记本', 'notes'), done = (round: number) => roundPractised(notesDefinition, round, page.archive());
     expect(roundOfSolution(notesDefinition, solution(1))).toBe(1); expect(roundOfSolution(notesDefinition, solution(2))).toBe(2);
     await page.runTask(await configure(page, 1), '第一轮'); expect([done(1), done(2)]).toEqual([true, false]);
@@ -62,7 +62,7 @@ describe('会话关卡框架：一关只靠定义', () => {
     expect(failed.report.works[0]).toMatchObject({ status: 'not_passed', diagnostics: [{ code: 'TEST_NOTE' }] }); expect(wire.requests).toHaveLength(3);
   });
   it('上限按这一关自己的来：一次运行能调 6 次工具、7 次模型，第五关最多 4 次工具', async () => {
-    const steps = [...Array.from({ length: 6 }, () => ({ urls: [BUILD_LOOP_URLS.arithmetic] })), { text: '读了六次的笔记' }];
+    const steps = [...Array.from({ length: 6 }, () => ({ urls: [BUILD_LOOP_URLS.mailing] })), { text: '读了六次的笔记' }];
     const { page, wire } = await open({ steps }); await page.control.create('笔记本', 'notes'); await page.runTask(await configure(page), '多读几遍');
     expect(page.run()?.status).toBe('completed'); expect(wire.requests).toHaveLength(7); expect(wire.toolRequests).toHaveLength(6);
   });
@@ -72,7 +72,7 @@ describe('会话关卡框架：一关只靠定义', () => {
     await page.control.create('笔记本', 'notes'); expect(fifth.getSnapshot()).toMatchObject({ sessions: [], canEdit: true });
     const configuration = await configure(page), input = await page.control.submit('写笔记'); await page.control.start(configuration, input.inputId);
     await until(() => fifth.getSnapshot(), state => !state.canEdit); expect(fifth.getSnapshot()).toMatchObject({ otherTab: false, activeSession: page.archive().session.agentSessionId });
-    await expect(fifth.create('A', 'arithmetic').then(session => fifth.delete(session.agentSessionId, true))).rejects.toMatchObject({ code: 'SESSION_WORKSPACE_ACTIVE' });
+    await expect(fifth.create('A', 'mailing').then(session => fifth.delete(session.agentSessionId, true))).rejects.toMatchObject({ code: 'SESSION_WORKSPACE_ACTIVE' });
     held.release(); await page.settle(); await until(() => fifth.getSnapshot(), state => state.canStart);
   });
   it('刷新时由别的关卡先收尾：运行所在的那一关仍然看得到"中断"', async () => {
@@ -85,8 +85,8 @@ describe('会话关卡框架：一关只靠定义', () => {
     expect(notes.getSnapshot().run).toMatchObject({ status: 'interrupted', connection: { runId } });
   });
   it('从会话关开始的关卡：拿它的通关快照和模型选择开草稿，不带对话', async () => {
-    const exam = (topic: 'arithmetic' | 'conditionals') => [{ urls: [BUILD_LOOP_URLS[topic]] }, { text: '笔记' }, { text: JSON.stringify(artifact(topic)) }, { text: JSON.stringify(artifact(topic, 'self-test')) }];
-    const { page } = await open({ steps: [...exam('arithmetic'), ...exam('conditionals')] }, { levelId: 'session-control', solution: sessionSolution() });
+    const exam = (topic: 'mailing' | 'timetable') => [{ urls: [BUILD_LOOP_URLS[topic]] }, { text: '笔记' }, { text: JSON.stringify(artifact(topic)) }, { text: JSON.stringify(artifact(topic, 'self-test')) }];
+    const { page } = await open({ steps: [...exam('mailing'), ...exam('timetable')] }, { levelId: 'session-control', solution: sessionSolution() });
     const response = await page.control.deliver(await page.prepareWorks(await page.configure())), applied = await page.workspace.applyCompletion(response.evaluationReport!, sessionControlDefinition.level.rewards);
     if (!applied.ok) throw Error(JSON.stringify(applied));
     const previous = passedSessionDraft(notesDefinition, applied.value); previous.editorState.fieldValues.canvasConnections = { 'model-main': { kind: 'test' } };

@@ -78,7 +78,7 @@ describe('session storage', () => {
   });
   it('0.5.0 存下的成绩（两份作品各占一个字段）读出来就是现在的形状，库里那份不动', async () => {
     const { store, w, bundle } = await stored(); await store.persistBundle(bundle);
-    const archive = await store.read('workspace-a', 'session-a'), other = { ...structuredClone(archive), session: { ...archive.session, agentSessionId: 'session-b', topic: 'conditionals' } }, current = submissionFor(archive, other);
+    const archive = await store.read('workspace-a', 'session-a'), other = { ...structuredClone(archive), session: { ...archive.session, agentSessionId: 'session-b', topic: 'timetable' } }, current = submissionFor(archive, other);
     const old = <T extends { works: unknown[] }>(value: T, work: (item: any) => unknown) => { const { works, ...rest } = value; return { ...rest, arithmetic: work(works[0]), conditionals: work(works[1]) }; }; // eslint-disable-line @typescript-eslint/no-explicit-any
     const snapshot = old(current.snapshot, ({ runs: [exercise, final], ...same }) => ({ ...same, exerciseRunId: exercise.runId, exerciseCallId: exercise.callId, exerciseOutput: exercise.output, exerciseReport: exercise.report, exerciseResponse: exercise.response, finalRunId: final.runId, finalCallId: final.callId, finalOutput: final.output, finalReport: final.report, finalRequest: final.request, finalResponse: final.response }));
     const saved = { ...structuredClone(current), snapshot, report: old(current.report, item => item), evaluationReport: { ...structuredClone(current.evaluationReport!), snapshot: { ...structuredClone(current.evaluationReport!.snapshot), sessionSubmission: snapshot } } };
@@ -88,7 +88,7 @@ describe('session storage', () => {
   });
   it('session submission snapshot retains complete source bytes after session deletion and blob collection', async () => {
     const { store, w, bundle } = await stored(); await store.persistBundle(bundle);
-    const bSession = { ...makeSession('session-b'), topic: 'conditionals' as const }, bIdentity = { ...makeIdentity(bSession), runId: 'run-b' }, bInput = { ...makeInput(bSession), inputId: 'input-b', commandId: 'command-b' };
+    const bSession = { ...makeSession('session-b'), topic: 'timetable' as const }, bIdentity = { ...makeIdentity(bSession), runId: 'run-b' }, bInput = { ...makeInput(bSession), inputId: 'input-b', commandId: 'command-b' };
     await store.create(bSession); await store.persistInputs([bInput]); await hold(w, bIdentity); const bConsumption = await consumptionFor(bIdentity, bInput); await store.persistBundle(await bundleFor(bIdentity, bConsumption));
     const a = await store.read('workspace-a', 'session-a'), b = await store.read('workspace-a', 'session-b'), submission = submissionFor(a, b);
     await store.saveSubmission(submission); const applied = await w.applyCompletion(submission.evaluationReport!, level.rewards); expect(applied.ok).toBe(true);

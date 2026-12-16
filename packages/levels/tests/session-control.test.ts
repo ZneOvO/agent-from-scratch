@@ -4,13 +4,13 @@ import { compile, configurationFingerprint, inheritSessionCapability } from '../
 import { createCapabilityRegistry } from '../../capabilities/src';
 import { createCourseRegistration, validatePackage } from '../server';
 import { createLevelCatalog, publishedPackages } from '../src';
-import { advanceSessionSolution, importBuildLoopToSession, sessionArtifactFormat, sessionControlLevel, sessionControlRewardTemplate, sessionControlRules, sessionFixedInput, sessionRoundInput, sessionRoundReference, sessionRoundScope, SESSION_ROUNDS, sessionControlTeaching } from '../src/session-control';
+import { advanceSessionSolution, importBuildLoopToSession, sessionArtifactFormat, sessionControlLevel, sessionControlRewardTemplate, sessionControlRules, sessionFixedInput, sessionRoundInput, sessionRoundReference, sessionRoundScope, SESSION_ROUNDS, sessionControlTeaching, sessionControlDefinition } from '../src/session-control';
 import { compareSessionArtifacts, parseSessionArtifact, sessionArtifactView, SESSION_PUBLIC_QUESTIONS } from '../src/session-artifact';
 import { artifact } from '../../../tests/fixtures/level05/session-artifact';
 import { buildLoopCompletion } from '../../../tests/fixtures/level04/completion';
 
 describe('session-control public artifact', () => {
-  it.each(['arithmetic', 'conditionals'] as const)('parses disclosed %s questions, reordered display and actual correct values', topic => {
+  it.each(['mailing', 'timetable'] as const)('parses disclosed %s questions, reordered display and actual correct values', topic => {
     const exercise = artifact(topic), final = artifact(topic, 'self-test'); final.questions.reverse(); final.answers.reverse(); final.questions.forEach(question => question.options.reverse());
     expect(parseSessionArtifact(JSON.stringify(exercise)).ok).toBe(true); expect(parseSessionArtifact(JSON.stringify(final)).ok).toBe(true); expect(compareSessionArtifacts(exercise, final)).toEqual([]);
     const crlf = artifact(topic); crlf.questions.forEach(question => question.prompt = question.prompt.replaceAll('\n', '\r\n')); expect(parseSessionArtifact(JSON.stringify(crlf)).ok).toBe(true);
@@ -18,7 +18,7 @@ describe('session-control public artifact', () => {
   it.each([
     ['missing public', (value: ReturnType<typeof artifact>) => { value.questions[0]!.id = 'replaced'; value.answers[0]!.questionId = 'replaced'; }],
     ['duplicate id', (value: ReturnType<typeof artifact>) => { value.questions[1]!.id = value.questions[0]!.id; }],
-    ['equivalent option', (value: ReturnType<typeof artifact>) => { value.questions[0]!.options[0]!.text = '4.0'; }],
+    ['equivalent option', (value: ReturnType<typeof artifact>) => { value.questions[0]!.options[0]!.text = '20 克'; }],
     ['wrong visible value', (value: ReturnType<typeof artifact>) => { value.answers[0]!.optionKey = 'A'; }],
     ['changed prompt', (value: ReturnType<typeof artifact>) => { value.questions[0]!.prompt += ' '; }],
     ['fake URL', (value: ReturnType<typeof artifact>) => { value.answers[0]!.sourceUrls = ['https://example.org/python']; }],
@@ -27,10 +27,10 @@ describe('session-control public artifact', () => {
     ['real counterexample: options keyed to strings', (value: ReturnType<typeof artifact>) => { value.questions.forEach(question => Reflect.set(question, 'options', Object.fromEntries(question.options.map(option => [option.key, option.text])))); }],
     ['real counterexample: options keyed to text objects', (value: ReturnType<typeof artifact>) => { value.questions.forEach(question => Reflect.set(question, 'options', Object.fromEntries(question.options.map(option => [option.key, { text: option.text }])))); }],
     ['missing answer', (value: ReturnType<typeof artifact>) => { value.answers.pop(); }]
-  ])('rejects %s', (_label, change) => { const value = artifact('arithmetic'); change(value); expect(parseSessionArtifact(JSON.stringify(value)).ok).toBe(false); });
-  it('rejects truncated JSON, edited code and final-only question changes', () => {
-    expect(parseSessionArtifact('{"formatVersion":').ok).toBe(false); const branch = artifact('conditionals'); branch.questions[0]!.prompt = branch.questions[0]!.prompt.replace('x > 0', 'x >= 0'); expect(parseSessionArtifact(JSON.stringify(branch)).ok).toBe(false);
-    const final = artifact('arithmetic', 'self-test'); final.questions[2]!.prompt += ' changed'; expect(compareSessionArtifacts(artifact('arithmetic'), final)).toHaveLength(1);
+  ])('rejects %s', (_label, change) => { const value = artifact('mailing'); change(value); expect(parseSessionArtifact(JSON.stringify(value)).ok).toBe(false); });
+  it('rejects truncated JSON, an edited fixed question and final-only question changes', () => {
+    expect(parseSessionArtifact('{"formatVersion":').ok).toBe(false); const branch = artifact('timetable'); branch.questions[0]!.prompt = branch.questions[0]!.prompt.replace('每天', '每周'); expect(parseSessionArtifact(JSON.stringify(branch)).ok).toBe(false);
+    const final = artifact('mailing', 'self-test'); final.questions[2]!.prompt += ' changed'; expect(compareSessionArtifacts(artifact('mailing'), final)).toHaveLength(1);
   });
 });
 it('publishes six levels and compiles each learned reference while keeping each new round half built', async () => {
@@ -48,7 +48,7 @@ it('publishes six levels and compiles each learned reference while keeping each 
   }
   const reward = sessionControlRewardTemplate(learned); const expanded = compile(reward, sessionControlRules(5, 6, learned), registry, { fixedInput: sessionFixedInput() }); expect(expanded.ok).toBe(true);
   const registration = createCourseRegistration(); expect(registration.catalog.getCourse(VERSIONS.course)?.levels).toHaveLength(6); expect(registration.catalog.getLevel('context-and-compaction', '1.0.0')).toBeUndefined();
-  expect(SESSION_ROUNDS).toHaveLength(5); expect(sessionControlTeaching).toHaveLength(6); expect(sessionRoundInput(5, 'conditionals').initial.length).toBeLessThan(2000);
+  expect(SESSION_ROUNDS).toHaveLength(5); expect(sessionControlTeaching).toHaveLength(6); expect(sessionRoundInput(5, 'timetable').initial.length).toBeLessThan(2000);
   const profile = registration.getExecutionProfile('session-control', '1.0.0')!; expect(profile.limits.maxModelCalls).toBe(6); expect(sessionControlLevel.challenge.limits.maxModelCalls).toBe(8);
   if (!expanded.ok) return;
   const material = { schemaVersion: '1.0.0' as const, levelId: 'session-control', levelVersion: '1.0.0', solution: learned, program: expanded.program, limits: rulesFor(learned) };
@@ -63,7 +63,7 @@ it('publishes six levels and compiles each learned reference while keeping each 
 const rulesFor = (solution: Parameters<typeof sessionControlRules>[2]) => sessionControlRules(5, 6, solution).limits;
 
 it('editable templates fit unchanged input limits and preserve every public question and output requirement', () => {
-  for (const topic of ['arithmetic', 'conditionals'] as const) for (const round of [1, 2, 3, 4, 5] as const) {
+  for (const topic of ['mailing', 'timetable'] as const) for (const round of [1, 2, 3, 4, 5] as const) {
     const inputs = sessionRoundInput(round, topic);
     for (const text of Object.values(inputs)) expect([...text].length).toBeLessThanOrEqual(2000);
     if (round >= 4) for (const text of [inputs.initial, inputs.followUp]) {
@@ -77,7 +77,7 @@ it('editable templates fit unchanged input limits and preserve every public ques
 
 it('actual initial and queued templates disclose the same legal options array as the public guide', () => {
   const guide = sessionControlTeaching[0]!.markdown;
-  for (const topic of ['arithmetic', 'conditionals'] as const) {
+  for (const topic of ['mailing', 'timetable'] as const) {
     const format = sessionArtifactFormat(topic);
     const options = format.slice(format.indexOf('options 是'), format.indexOf('answers 是'));
     const example = JSON.parse(options.slice(options.indexOf('[{'), options.indexOf('}]') + 2));
@@ -92,11 +92,11 @@ it('actual initial and queued templates disclose the same legal options array as
   }
 });
 
-it.each(['arithmetic', 'conditionals'] as const)('projects both %s kinds without changing raw questions, keys or answer links', topic => {
+it.each(['mailing', 'timetable'] as const)('projects both %s kinds without changing raw questions, keys or answer links', topic => {
   for (const kind of ['exercise', 'self-test'] as const) {
     const source = artifact(topic, kind); source.questions[0]!.options.reverse();
     const original = JSON.stringify(source), view = sessionArtifactView(source);
-    expect(view.title).toBe(`${topic === 'arithmetic' ? '算术' : '条件分支'}${kind === 'exercise' ? '练习' : '最终自测卷'}`);
+    expect(view.title).toBe(`${topic === 'mailing' ? '寄信' : '线路'}${kind === 'exercise' ? '练习' : '最终自测卷'}`);
     expect(view.questions).toEqual(source.questions); expect(view.answers).toEqual(source.answers); expect(JSON.stringify(source)).toBe(original);
   }
 });
@@ -124,4 +124,10 @@ it.each([2, 3, 4, 5] as const)('completes round %s help from the actual half-bui
     if (previousNode.kind !== 'messages.build' && !changedWriter) expect(current.inputs).toEqual(previousNode.inputs);
   }
   for (const edge of half.agents[0]!.flow.edges) expect(reference.agents[0]!.flow.edges).toContainEqual(edge);
+});
+
+it('换主线以前建的会话还能取到示例文字', () => {
+  expect(sessionControlDefinition.inputs(2, 'arithmetic')).toEqual(sessionControlDefinition.inputs(2, 'mailing'));
+  expect(sessionControlDefinition.inputs(5, 'conditionals')).toEqual(sessionControlDefinition.inputs(5, 'timetable'));
+  expect(() => sessionControlDefinition.inputs(2, 'unknown')).toThrow(RangeError);
 });

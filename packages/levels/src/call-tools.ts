@@ -2,9 +2,11 @@ import { NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
 import { INITIAL_LEVEL_LIMITS, LevelManifestSchema, ToolDeclarationSchema } from '@agent-learning/contracts';
 import type { FixedInput, JsonSchema, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
 import { EMPTY_ENDPOINT, EMPTY_MODEL, ref } from './connect-model';
+import { STATION_CABINET } from './station-cabinet';
 
-export const TOOL_TASK_URL = 'https://docs.python.org/3/tutorial/introduction.html';
-export const TOOL_TASK_PROMPT = `请使用 read_webpage 读取这个网页：${TOOL_TASK_URL}。只提出一次工具调用，url 取自任务中的网页地址。`;
+/** 第三关练习读的资料：驿站资料柜里的《寄信须知》。 */
+export const TOOL_TASK_URL = STATION_CABINET.mailing.url;
+export const TOOL_TASK_PROMPT = `请使用 read_webpage 读取《${STATION_CABINET.mailing.name}》：${TOOL_TASK_URL}。只提出一次工具调用，url 取自任务中的网页地址。`;
 export const TOOL_SYSTEM = '你是网页阅读助手。需要读取网页时，使用提供的工具。';
 export const TOOL_PARAMETERS: JsonSchema = { type: 'object', properties: { url: { type: 'string', description: '' } }, required: ['url'], additionalProperties: false };
 export function webpageDeclaration(description = '', urlDescription = ''): ToolDeclaration {
@@ -66,7 +68,7 @@ export const callToolsTeaching: TeachingContent = { ...ref('call-tools-guide'), 
 填完后点击“确认工具声明”，确认只关联当前声明，不调用模型。修改声明后需重新确认。
 ## 3 · 阅读任务与预览
 确认后打开“消息组装”的“组织消息”Tab，编辑唯一的 system/user 输入；LLM 页只有上游只读预览。
-目标是 ${TOOL_TASK_URL}。本关继承第二关通过的模型配置与消息组装结构，但每次只发送本关 system 和 user。第二关 Python 学习计划、上次工具请求、工具结果都不会进入这次消息。自动历史能力已经解锁，但独立工具任务不自动带历史。
+目标是 ${TOOL_TASK_URL}。本关继承第二关通过的模型配置与消息组装结构，但每次只发送本关 system 和 user。第二关的寄信登记单、上次工具请求、工具结果都不会进入这次消息。自动历史能力已经解锁，但独立工具任务不自动带历史。
 ## 4 · 运行一次，按 Tab 核对证据
 工具模块的“工具声明”显示你填写的 JSON；同次完整结果解锁“实际请求”Tab，显示名称、ID 与 arguments；“执行结果”Tab 在实际结果或终止诊断到达后开放，显示 requestedUrl、重定向链、finalUrl、时间、标题和正文。模型普通文字单独显示，自称已读过网页不能作为证据。
 先等模型完整结束，再检查工具名与参数。缺少 url、url 类型错误、无调用、未知工具或多个调用都不能通过。多个调用全部不执行，不挑第一个、不修补半条参数。可改用途或任务说明，再手动发起独立尝试；旧记录仍在。

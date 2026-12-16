@@ -12,7 +12,7 @@ const capabilities = createCapabilityRegistry();
 describe('build-loop public course boundary', () => {
   it('preserves old level and execution/storage versions in the six-level course', () => {
     expect(getCourse(VERSIONS.course)?.levels.map(level => level.id)).toEqual(['connect-model', 'compose-messages', 'call-tools', 'build-loop', 'session-control', 'context-management']);
-    expect(VERSIONS).toMatchObject({ product: '0.6.0', course: '1.2.0', level: '1.0.0', capability: '1.0.0', storage: '1.0.0', solutionSchema: '1.0.0', api: '1.0.0' });
+    expect(VERSIONS).toMatchObject({ product: '0.6.0', course: '1.3.0', level: '1.0.0', capability: '1.0.0', storage: '1.0.0', solutionSchema: '1.0.0', api: '1.0.0' });
     const registration = createCourseRegistration();
     expect(registration.getExecutionProfile('build-loop', '1.0.0')).toMatchObject({ contextMeasurement: 'wireMessages', limits: { ...TOOL_LOOP_FIXED_LIMITS }, adjustableModelCalls: { minimum: 2, maximum: 6, default: 4 } });
     for (const id of ['connect-model', 'compose-messages', 'call-tools']) expect(registration.catalog.getLevel(id, '1.0.0')?.version).toBe('1.0.0');
@@ -90,14 +90,15 @@ describe('build-loop public course boundary', () => {
   });
   it('parses exact answers without array-order scoring and uses trusted page titles', () => {
     const parsed = parseKnowledgeCards(JSON.stringify(correctCards(true))); expect(parsed.ok).toBe(true);
-    if (parsed.ok) expect(knowledgeCardsForDisplay(parsed.cards, [{ requestedUrl: BUILD_LOOP_URLS.arithmetic, finalUrl: BUILD_LOOP_URLS.arithmetic, title: 'Actual document title' }]).find(card => card.topic === 'arithmetic')!.title).toBe('Actual document title');
+    if (parsed.ok) expect(knowledgeCardsForDisplay(parsed.cards, [{ requestedUrl: BUILD_LOOP_URLS.mailing, finalUrl: BUILD_LOOP_URLS.mailing, title: 'Actual document title' }]).find(card => card.topic === 'mailing')!.title).toBe('Actual document title');
   });
-  it.each(['wrong-floor', 'wrong-remainder', 'wrong-elif', 'wrong-else', 'empty-notes', 'duplicate-topic', 'bad-json', 'fenced-json'])('rejects %s cards', kind => {
+  it.each(['wrong-grams', 'wrong-liquid', 'wrong-runs', 'wrong-sunday', 'empty-notes', 'duplicate-topic', 'bad-json', 'fenced-json'])('rejects %s cards', kind => {
     const value = correctCards();
-    if (kind === 'wrong-floor') value.cards[0]!.answers.floorDivision = 4;
-    if (kind === 'wrong-remainder') value.cards[0]!.answers.remainder = 3;
-    if (kind === 'wrong-elif') value.cards[1]!.answers.multipleElif = false;
-    if (kind === 'wrong-else') value.cards[1]!.answers.elseOptional = false;
+    const mailing = value.cards[0]!.answers as Record<string, unknown>, timetable = value.cards[1]!.answers as Record<string, unknown>;
+    if (kind === 'wrong-grams') mailing.maxLetterGrams = 50;
+    if (kind === 'wrong-liquid') mailing.liquidAllowed = true;
+    if (kind === 'wrong-runs') timetable.harborRunsPerDay = 2;
+    if (kind === 'wrong-sunday') timetable.foothillRunsOnSunday = true;
     if (kind === 'empty-notes') value.cards[0]!.notes = '  ';
     if (kind === 'duplicate-topic') value.cards[1] = value.cards[0]!;
     const text = kind === 'bad-json' ? '{' : kind === 'fenced-json' ? '```json\n' + JSON.stringify(value) + '\n```' : JSON.stringify(value);

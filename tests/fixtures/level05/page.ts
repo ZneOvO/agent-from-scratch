@@ -38,7 +38,7 @@ export function sessionWire(options: WireOptions = {}) {
       return { status: 200, headers: { 'content-type': 'text/event-stream' }, body: { async *[Symbol.asyncIterator]() { yield encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: tool_calls ? { tool_calls } : { content: step.text }, finish_reason: null }] })}\n\ndata: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: tool_calls ? 'tool_calls' : step.finishReason ?? 'stop' }] })}\n\n${usage}data: [DONE]\n\n`); } }, close: async () => {} };
     }
     toolRequests.push(request.url.href); await options.beforeTool?.();
-    return { status: options.toolStatus ?? 200, headers: { 'content-type': 'text/html' }, body: { async *[Symbol.asyncIterator]() { yield encoder.encode(`<html><head><title>Actual tutorial</title></head><body><article>${'<p>Python arithmetic and conditionals tutorial content.</p>'.repeat(50)}</article></body></html>`); } }, close: async () => {} };
+    return { status: options.toolStatus ?? 200, headers: { 'content-type': 'text/html' }, body: { async *[Symbol.asyncIterator]() { yield encoder.encode(`<html><head><title>Actual material</title></head><body><article>${'<p>Station mailing and timetable content.</p>'.repeat(50)}</article></body></html>`); } }, close: async () => {} };
   };
   return { requests, bodies, toolRequests, dispatch };
 }
@@ -138,9 +138,9 @@ export async function sessionPage(options: SessionPageOptions) {
   }
   /** A、B 各跑三次：读资料、做练习、做成品。返回交付时选哪几次运行。 */
   async function prepareWorks(configuration: StartConfiguration): Promise<SessionDeliverySelection> {
-    const a = await control.create('A', 'arithmetic'), b = await control.create('B', 'conditionals');
+    const a = await control.create('A', 'mailing'), b = await control.create('B', 'timetable');
     const work = async (sessionId: string) => { await runTask(configuration, '实际资料/练习任务', sessionId); const exercise = await runTask(configuration, '实际资料/练习任务', sessionId), selfTest = await runTask(configuration, '实际资料/练习任务', sessionId); return { agentSessionId: sessionId, runs: { exercise, 'self-test': selfTest } }; };
-    return { configurationFingerprint: configuration.configurationFingerprint, works: [{ topic: 'arithmetic', ...await work(a.agentSessionId) }, { topic: 'conditionals', ...await work(b.agentSessionId) }] };
+    return { configurationFingerprint: configuration.configurationFingerprint, works: [{ topic: 'mailing', ...await work(a.agentSessionId) }, { topic: 'timetable', ...await work(b.agentSessionId) }] };
   }
   return {
     backend, browser, workspaceId, workspace, store, control, calls, ok, transport, connect, solution, bindingRefs, request, configure, run, archive, stored, lease, settle, begin, runTask, prepareWorks,

@@ -194,7 +194,7 @@ describe('G02 registered compiler / one runtime architecture', () => {
     const forged = { ...request, dependencies: { ...h.dependencies, model: { ...h.dependencies.model, origin: 'real' as const }, tools: { ...h.dependencies.tools, origin: 'real' as const } } };
     const rejection = production.startEvaluation(forged); expect(rejection).toMatchObject({ ok: false, diagnostics: [{ code: 'UNTRUSTED_EVIDENCE_SOURCE' }] });
     const unknown = structuredClone(h.prepare().preparedRun); Reflect.set(unknown.program, 'programVersion', '99.0.0'); const version = h.runtime.start(unknown, h.dependencies); expect(version.ok).toBe(false); expect(h.dispatch).not.toHaveBeenCalled();
-    const course = h.registration.catalog.getCourse('1.2.0'); expect(course).toBeDefined();
+    const course = h.registration.catalog.getCourse('1.3.0'); expect(course).toBeDefined();
     const catalog = JSON.stringify(course); expect(catalog).not.toContain(expectedPrivateText);
     capture('formal-registration-authority-rejections', { forged: rejection, unknownProgram: version, externalRequests: h.dispatch.mock.calls.length });
   });

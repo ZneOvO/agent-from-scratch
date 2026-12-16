@@ -34,14 +34,14 @@ test('第五关演示：五轮走完，A、B 两份作品通过检查，退出�
   await expect(page.getByRole('region', { name: '第五关工作区' })).toBeVisible({ timeout: 60_000 });
   const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click();
   await tab('会话');
-  for (const [name, topic] of [['A 算术', 'arithmetic'], ['B 条件分支', 'conditionals']] as const) {
+  for (const [name, topic] of [['A 寄信', 'mailing'], ['B 线路', 'timetable']] as const) {
     await button(page, '新建会话').click(); const dialog = page.getByRole('dialog', { name: '新建会话' });
     await dialog.getByLabel('会话名称').fill(name); await dialog.getByLabel('主题').selectOption(topic); await dialog.getByRole('button', { name: '确定', exact: true }).click(); await expect(dialog).not.toBeVisible();
     await button(page, '保存输入，先不运行').click(); // 第 1 轮只认识会话，不运行
   }
   for (const round of [2, 3, 4, 5]) {
     await tab('课程'); await button(page, `进入第 ${round} 轮`).click(); await tab('会话');
-    for (const name of ['A 算术', 'B 条件分支']) {
+    for (const name of ['A 寄信', 'B 线路']) {
       await page.locator('.session-list').getByRole('button', { name: new RegExp(name) }).click(); await expect(page.locator('.session-main h3').first()).toHaveText(name);
       await button(page, '开始运行').click();
       await expect(button(page, '停止当前工作区任务')).toBeVisible(); await expect(button(page, '停止当前工作区任务')).toHaveCount(0, { timeout: 90_000 });

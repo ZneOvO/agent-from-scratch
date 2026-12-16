@@ -51,7 +51,7 @@
 
 共 1 轮。
 
-- 默认问题是“请使用 read_webpage 读取这个网页：https://docs.python.org/3/tutorial/introduction.html。只提出一次工具调用，url 取自任务中的网页地址。”，可以改。
+- 默认问题是“请使用 read_webpage 读取《寄信须知》：https://yizhan.example/cabinet/mailing-rules。只提出一次工具调用，url 取自任务中的网页地址。”，可以改。
 - 点“运行”：模型提出一条请求，程序读一次网页，读到的内容直接送到实际输出，运行结束。
 - 看到什么：
   - “运行结果”里是读到的网页标题和正文。下面的“上下文”多了工具定义；这一关只调用一次模型，读到的网页还没有交回去，所以没有工具结果。
@@ -65,8 +65,8 @@
 
 | 题目 | 问题 | 要读的网址 |
 | --- | --- | --- |
-| 读取 Python 入门页 | 请调用 read_webpage 读取 …，并把实际读取结果接到输出。 | `https://docs.python.org/3/tutorial/introduction.html` |
-| 读取浮点教程 | 同上，网址不同 | `https://docs.python.org/3/tutorial/floatingpoint.html` |
+| 读取《寄信须知》 | 请调用 read_webpage 读取《寄信须知》：…，并把实际读取结果接到输出。 | `https://yizhan.example/cabinet/mailing-rules` |
+| 读取《线路时刻表》 | 同上，资料和网址不同 | `https://yizhan.example/cabinet/timetable` |
 
 每道题的判定：
 
@@ -124,7 +124,7 @@
 
 ## 网页从哪来
 
-- `read_webpage` 读的是站点自带的“课程网页库”：课程用到的 5 个 Python 文档页面的快照，随页面一起发布。浏览器跨域读不到 docs.python.org。这一关用到其中的入门页和浮点教程两页。
+- `read_webpage` 读的是站点自带的“课程网页库”：课程自己写的虚构资料的快照，随页面一起发布，网址用保留域名 `.example`。浏览器跨域读不到别的站点。这一关用到驿站资料柜里的《寄信须知》和《线路时刻表》两份，原文在 `packages/levels/materials/cabinet/`。
 - 练习时改成库里没有的网址，读不到：这次工具调用失败，按规则这次运行也算失败，页面会说明是工具调用没成功。
 - 怎么更新快照，见[第三关用到的网页列表](../../packages/levels/src/course-webpages.ts)和 [scripts/README.md](../../scripts/README.md)。
 - 运行记录存在哪、成绩怎么标来源，见[第 1 关](./01-connect-model.md#数据和来源)。

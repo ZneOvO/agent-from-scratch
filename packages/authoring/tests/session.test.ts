@@ -23,9 +23,9 @@ describe('session authoring contracts', () => {
   });
   it('fingerprints A/B inputs equally while preserving configuration, limits, dependency and model changes', async () => {
     const { snapshot } = build();
-    const profile = { level: { id: 'session-control', version: '1.0.0' }, limits: snapshot.limits, allowedPurposes: ['session'], cases: [{ input: { messages: [{ role: 'user', content: 'A' }] } }], scenarioConfig: { task: 'A' }, evaluatorConfig: { topic: 'arithmetic' } };
+    const profile = { level: { id: 'session-control', version: '1.0.0' }, limits: snapshot.limits, allowedPurposes: ['session'], cases: [{ input: { messages: [{ role: 'user', content: 'A' }] } }], scenarioConfig: { task: 'A' }, evaluatorConfig: { topic: 'mailing' } };
     snapshot.program.dependencies.push({ kind: 'resource', id: 'execution-profile/session-control', version: '1.0.0', digest: 'input-dependent', content: profile as unknown as JsonObject });
-    const changed = structuredClone(snapshot); const dependency = changed.program.dependencies.at(-1)!; dependency.digest = 'other-case'; dependency.content = { ...profile, cases: [{ input: { messages: [{ role: 'user', content: 'B and long history' }] } }], scenarioConfig: { task: 'B' }, evaluatorConfig: { topic: 'conditionals' } } as unknown as JsonObject;
+    const changed = structuredClone(snapshot); const dependency = changed.program.dependencies.at(-1)!; dependency.digest = 'other-case'; dependency.content = { ...profile, cases: [{ input: { messages: [{ role: 'user', content: 'B and long history' }] } }], scenarioConfig: { task: 'B' }, evaluatorConfig: { topic: 'timetable' } } as unknown as JsonObject;
     changed.program.sourceMap.entries.reverse();
     expect(await configurationFingerprint(changed)).toBe(await configurationFingerprint(snapshot));
     const model = structuredClone(snapshot); const binding = model.solution.bindings.find(binding => binding.kind === 'model')!; if (binding.kind === 'model') binding.options.temperature = 0.9;

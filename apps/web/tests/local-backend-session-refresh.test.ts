@@ -15,7 +15,7 @@ describe('第五关：刷新即结束', () => {
   it('运行到一半刷新：这次运行记为中断，不重发；排队的任务留着并暂停；之后可以手动继续', async () => {
     const held = gate(), wire = sessionWire({ beforeModel: () => wire.requests.length === 1 ? held.promise : Promise.resolve() }), browser = sessionBrowser();
     const first = await open({ wire, browser });
-    const session = await first.control.create('A', 'arithmetic');
+    const session = await first.control.create('A', 'mailing');
     const configuration = await first.configure();
     const input = await first.control.submit('第一个任务');
     await first.control.start(configuration, input.inputId);
@@ -63,10 +63,10 @@ describe('第五关：刷新即结束', () => {
   });
 
   it('空闲时刷新：已经保存的运行记录原样恢复，接着还能运行', async () => {
-    const wire = sessionWire({ steps: [{ urls: [BUILD_LOOP_URLS.arithmetic] }, { text: '算术笔记' }, { text: '第二次的回答' }] }), browser = sessionBrowser();
+    const wire = sessionWire({ steps: [{ urls: [BUILD_LOOP_URLS.mailing] }, { text: '寄信笔记' }, { text: '第二次的回答' }] }), browser = sessionBrowser();
     const first = await open({ wire, browser });
-    const session = await first.control.create('A', 'arithmetic');
-    const runId = await first.runTask(await first.configure(), '读一下算术这一页');
+    const session = await first.control.create('A', 'mailing');
+    const runId = await first.runTask(await first.configure(), '读一下寄信这一页');
     const before = await first.store.read(first.workspaceId, session.agentSessionId);
     await first.close();
 
@@ -80,13 +80,13 @@ describe('第五关：刷新即结束', () => {
     await second.runTask(await second.configure(), '再问一个问题', session.agentSessionId);
     expect((await second.store.read(second.workspaceId, session.agentSessionId)).reports).toHaveLength(2);
     // 第二次运行带着第一次的对话记录。
-    expect(JSON.stringify(wire.requests.at(-1))).toContain('算术笔记');
+    expect(JSON.stringify(wire.requests.at(-1))).toContain('寄信笔记');
   });
 
   it('正在启动时刷新：占用记录被清掉，任务还在，没有重发', async () => {
     const reached = gate(), wire = sessionWire(), browser = sessionBrowser();
     const first = await open({ wire, browser, hooks: { beforePrepared: () => { reached.resolve(); return new Promise<void>(() => undefined); } } });
-    const session = await first.control.create('A', 'arithmetic');
+    const session = await first.control.create('A', 'mailing');
     const input = await first.control.submit('任务');
     // 占下了工作区，运行还没真正开始，页面就没了。
     void first.control.start(await first.configure(), input.inputId).catch(() => undefined); await reached.promise;
@@ -104,7 +104,7 @@ describe('第五关：两个标签页', () => {
   it('一个标签页在运行时，另一个只能等：不动占用记录，不能操作；运行结束后自动跟上', async () => {
     const held = gate(), wire = sessionWire({ beforeModel: () => wire.requests.length === 1 ? held.promise : Promise.resolve() }), browser = sessionBrowser();
     const a = await open({ wire, browser });
-    const session = await a.control.create('A', 'arithmetic');
+    const session = await a.control.create('A', 'mailing');
     const configuration = await a.configure();
     const input = await a.control.submit('第一个任务');
     await a.control.start(configuration, input.inputId);
@@ -136,7 +136,7 @@ describe('第五关：两个标签页', () => {
   it('正在运行的标签页被关掉：等着的那个标签页接手收尾，把那次运行记为中断', async () => {
     const held = gate(), wire = sessionWire({ beforeModel: () => held.promise }), browser = sessionBrowser();
     const a = await open({ wire, browser });
-    await a.control.create('A', 'arithmetic');
+    await a.control.create('A', 'mailing');
     const input = await a.control.submit('第一个任务');
     await a.control.start(await a.configure(), input.inputId);
     const runId = a.run()!.connection.runId;
@@ -155,7 +155,7 @@ describe('第五关：两个标签页', () => {
   it('等着的那个标签页正在读存档时，运行的标签页关掉：照样接手，不会一直等下去', async () => {
     const held = gate(), wire = sessionWire({ beforeModel: () => held.promise }), browser = sessionBrowser();
     const a = await open({ wire, browser });
-    await a.control.create('A', 'arithmetic');
+    await a.control.create('A', 'mailing');
     await a.control.start(await a.configure(), (await a.control.submit('第一个任务')).inputId);
     await until(() => wire.requests.length, count => count === 1);
     const b = await open({ wire, browser });

@@ -3,6 +3,7 @@ import { openDB } from 'idb';
 import { fixtureCanvasService, fixtureCanvas, fixtureUnrolledGraph, fixtureEditor, canvasNode, canvasEdge, FIXTURE_WORKSPACE, teachFixtureCanvas } from '../../../tests/fixtures/canvas';
 import type { CanvasStartRequest } from '@agent-learning/contracts';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
+import { STATION_CABINET } from '../../../packages/levels/src/station-cabinet';
 import { gradeCanvasRun } from '../../../packages/evaluation/src/canvas';
 import type { FixtureBehavior } from '../../../tests/fixtures/canvas';
 
@@ -11,7 +12,7 @@ const fixtures: Harness[] = [];
 afterEach(async () => { for (const h of fixtures.splice(0)) { await h.close(); await h.remove(); } });
 async function setup(options: Parameters<typeof fixtureCanvasService>[0] = {}) { const h = await fixtureCanvasService(options); fixtures.push(h); return h; }
 const teach = teachFixtureCanvas;
-const caseRequest = (h: Harness, levelId: string, caseId: string, value = fixtureCanvas(levelId)) => h.request(levelId, { kind: 'case', taskSetVersion: '2.0.0', caseId }, value);
+const caseRequest = (h: Harness, levelId: string, caseId: string, value = fixtureCanvas(levelId)) => h.request(levelId, { kind: 'case', taskSetVersion: '3.0.0', caseId }, value);
 
 describe('trusted persistent canvas Run and nine public tasks', () => {
   it('runs all 2/3/2/2 tasks, accumulates only this method and evaluates with zero external calls', async () => {
@@ -43,7 +44,7 @@ describe('trusted persistent canvas Run and nine public tasks', () => {
   });
   it('gates tasks behind trusted teaching and never unlocks on the final teaching round', async () => {
     const h = await setup();
-    await expect(h.service.start(h.sessionId, caseRequest(h, 'connect-model', 'connect-explain'))).rejects.toMatchObject({ code: 'TEACHING_REQUIRED' });
+    await expect(h.service.start(h.sessionId, caseRequest(h, 'connect-model', 'connect-first-letter'))).rejects.toMatchObject({ code: 'TEACHING_REQUIRED' });
     const last = await teach(h, 'connect-model');
     expect(last).toBeTruthy();
     const teaching = await h.service.teachingProgress('connect-model'); expect(teaching.readyForCases).toBe(true);
@@ -54,7 +55,7 @@ describe('trusted persistent canvas Run and nine public tasks', () => {
     const behavior: { answer?: (body: unknown) => string } = {};
     const h = await setup({ behavior }); await teach(h, 'compose-messages');
     const a = await h.run(caseRequest(h, 'compose-messages', 'compose-carry')); expect((await h.evaluate(a.runId)).progress.passed).toBe(1);
-    behavior.answer = () => JSON.stringify({ goal: 'Python', sessionsPerWeek: 3, minutesPerSession: 30, activities: ['a', 'b', 'c'] });
+    behavior.answer = () => JSON.stringify({ destination: '码头镇', timesPerWeek: 3, lettersPerTime: 2, reminders: ['a', 'b', 'c'] });
     const bad = await h.run(caseRequest(h, 'compose-messages', 'compose-override')); const failure = await h.evaluate(bad.runId);
     expect(failure.judgment.outcome).toBe('failure'); expect(failure.judgment.diagnostics.some(d => d.code === 'PLAN_VALUE')).toBe(true); expect(failure.progress.passed).toBe(1);
     const failedPassedTask = await h.run(caseRequest(h, 'compose-messages', 'compose-carry'));
@@ -74,7 +75,7 @@ describe('trusted persistent canvas Run and nine public tasks', () => {
     const h = await setup(); await teach(h, 'connect-model'); await teach(h, 'compose-messages');
     const multiple = fixtureCanvas('connect-model'); multiple.nodes.push(canvasNode('second', 'llm.call', structuredClone(multiple.nodes.find(n => n.id === 'call')!.config)));
     multiple.edges = multiple.edges.filter(e => e.id !== 'answer'); multiple.edges.push(canvasEdge('serial', 'call', 'text', 'second', 'text'), canvasEdge('second-output', 'second', 'text', 'output', 'text'));
-    const run = await h.run(caseRequest(h, 'connect-model', 'connect-explain', multiple)); expect(run.report?.calls.filter(c => c.kind === 'model')).toHaveLength(2);
+    const run = await h.run(caseRequest(h, 'connect-model', 'connect-first-letter', multiple)); expect(run.report?.calls.filter(c => c.kind === 'model')).toHaveLength(2);
     expect((await h.evaluate(run.runId)).judgment.diagnostics.map(d => d.code)).toContain('SINGLE_MODEL_REQUIRED');
     const ignored = fixtureCanvas('compose-messages'); ignored.edges = ignored.edges.filter(e => e.id !== 'history-compose');
     const ignoredRun = await h.run(caseRequest(h, 'compose-messages', 'compose-carry', ignored));
@@ -82,7 +83,7 @@ describe('trusted persistent canvas Run and nine public tasks', () => {
   });
   it('makes start idempotent, checks expected identities, and keeps layout and task selection outside method identity', async () => {
     const h = await setup(); await teach(h, 'connect-model');
-    const body = caseRequest(h, 'connect-model', 'connect-explain'), before = h.counts();
+    const body = caseRequest(h, 'connect-model', 'connect-first-letter'), before = h.counts();
     const [a, b] = await Promise.all([h.service.start(h.sessionId, body), h.service.start(h.sessionId, body)]); await h.service.drain();
     expect(a.handle.runId).toBe(b.handle.runId); expect(h.counts().model - before.model).toBe(1);
     const run = await h.service.getRun(h.sessionId, FIXTURE_WORKSPACE, a.handle.runId);
@@ -90,13 +91,13 @@ describe('trusted persistent canvas Run and nine public tasks', () => {
     const second = await h.service.compile(h.sessionId, caseRequest(h, 'connect-model', 'connect-steps'));
     if (!second.ok) throw Error('compile'); expect(second.method.methodHash).toBe(run.method.methodHash); expect(second.inputIdentity).not.toEqual(run.input);
     expect((await h.service.latest(h.sessionId, FIXTURE_WORKSPACE, caseRequest(h, 'connect-model', 'connect-steps'))).run).toBeNull();
-    expect((await h.service.latest(h.sessionId, FIXTURE_WORKSPACE, caseRequest(h, 'connect-model', 'connect-explain'))).run?.runId).toBe(run.runId);
+    expect((await h.service.latest(h.sessionId, FIXTURE_WORKSPACE, caseRequest(h, 'connect-model', 'connect-first-letter'))).run?.runId).toBe(run.runId);
     await expect(h.service.evaluate(h.sessionId, run.runId, { canvasVersion: '2.0.0', workspaceId: FIXTURE_WORKSPACE, methodHash: run.method.methodHash, input: second.inputIdentity, requestId: crypto.randomUUID(), editorState: fixtureEditor })).rejects.toMatchObject({ code: 'INPUT_MISMATCH' });
     const editor = { ...fixtureEditor, positions: { current: { x: 100, y: 200 } } };
     expect((await h.evaluate(run.runId, editor)).judgment.outcome).toBe('success');
     const secondRun = await h.run(caseRequest(h, 'connect-model', 'connect-steps')); const completed = await h.evaluate(secondRun.runId, editor);
     expect(completed.completion?.editorState).toEqual(editor);
-    const stale = { ...body, target: { kind: 'case', taskSetVersion: '1.0.0', caseId: 'connect-explain' } } satisfies CanvasStartRequest;
+    const stale = { ...body, target: { kind: 'case', taskSetVersion: '1.0.0', caseId: 'connect-first-letter' } } satisfies CanvasStartRequest;
     await expect(h.service.start(h.sessionId, stale)).rejects.toMatchObject({ code: 'TASK_VERSION_MISMATCH' });
   });
   it('rejects wrong answers or missing mechanisms in each of the nine public cases without evaluation calls', async () => {
@@ -107,8 +108,8 @@ describe('trusted persistent canvas Run and nine public tasks', () => {
       for (const task of getCanvasTaskSet(levelId)!.cases) {
         let value = fixtureCanvas(levelId);
         if (levelId === 'build-loop') value = fixtureUnrolledGraph(task.caseId === 'loop-two-pages' ? 2 : 3);
-        else if (levelId === 'call-tools') behavior.toolUrl = task.caseId === 'tool-introduction' ? 'https://docs.python.org/3/tutorial/floatingpoint.html' : 'https://docs.python.org/3/tutorial/introduction.html';
-        else behavior.answer = () => levelId === 'connect-model' ? '' : JSON.stringify({ goal: 'Java', sessionsPerWeek: 3, minutesPerSession: 30, activities: ['a', 'b', 'c'] });
+        else if (levelId === 'call-tools') behavior.toolUrl = task.caseId === 'tool-mailing-rules' ? STATION_CABINET.timetable.url : STATION_CABINET.mailing.url;
+        else behavior.answer = () => levelId === 'connect-model' ? '' : JSON.stringify({ destination: '河湾', timesPerWeek: 3, lettersPerTime: 2, reminders: ['a', 'b', 'c'] });
         const run = await h.run(caseRequest(h, levelId, task.caseId, value));
         expect(run.status, JSON.stringify(run.report?.diagnostics)).toBe('completed');
         const before = h.counts(), result = await h.evaluate(run.runId); expect(result.judgment.outcome).toBe('failure'); expect(result.progress.passed).toBe(0); expect(h.counts()).toEqual(before);

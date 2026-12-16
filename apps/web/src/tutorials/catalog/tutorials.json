@@ -2,8 +2,8 @@
   {
     "levelId": "connect-model",
     "title": "第一关 · 连接模型",
-    "contentVersion": "2.2.0",
-    "introRevision": 3,
+    "contentVersion": "2.3.0",
+    "introRevision": 4,
     "intro": [
       {
         "id": "l1-intro-idea",
@@ -55,7 +55,7 @@
         ],
         "media": {
           "kind": "illustration",
-          "alt": "图解：示例问题，用两句话解释什么是 Agent；从右边送出，文本：你的问题",
+          "alt": "图解：示例问题，用两句话跟客人打个招呼；从右边送出，文本：你的问题",
           "fallbackSteps": [
             "它做什么：装着这一次要问模型的问题。",
             "怎么用：练习时可以自己改问题；正式题的问题是固定的。",
@@ -77,7 +77,7 @@
         ],
         "media": {
           "kind": "illustration",
-          "alt": "图解：收到，用两句话解释什么是 Agent；送出，模型写出的回答",
+          "alt": "图解：收到，用两句话跟客人打个招呼；送出，模型写出的回答",
           "fallbackSteps": [
             "它做什么：把问题发给你选的模型，拿回回答。",
             "先连模型：双击它，粘贴你的 API key，点“保存并连接”。还没有 key，看“更多教学”里的“获取 API key”。",
@@ -156,13 +156,13 @@
         "id": "l1-intro-task",
         "title": "你要做的事：一次练习，两道正式题",
         "body": [
-          "先练习：用“用两句话解释什么是 Agent。”运行一次，再点“评测”。",
-          "两道正式题：①向初学者解释什么是 Agent；②列出开始学 Agent 的三个小步骤。",
+          "先练习：用“今天驿站开业。请用两句话跟第一位客人打个招呼。”运行一次，再点“评测”。",
+          "两道正式题：①告诉客人第一次寄信要准备什么；②列出寄信的三个步骤。",
           "怎么算过关：两道题用同一个方案，各运行一次、评测通过。评测只看拿没拿到回答，不给文笔打分。"
         ],
         "media": {
           "kind": "motion",
-          "alt": "图解：练习，解释什么是 Agent；正式题 1，向初学者解释 Agent；正式题 2，列出三个学习步骤",
+          "alt": "图解：练习，跟第一位客人打招呼；正式题 1，第一次寄信要准备什么；正式题 2，寄信的三个步骤",
           "fallbackSteps": [
             "先运行练习，再点评测。",
             "切到正式题 1，运行并评测。",
@@ -380,17 +380,35 @@
               "拖到一半想放弃，按 Esc，或者在画布外面松手。"
             ],
             "media": {
-              "kind": "video",
-              "alt": "把组件拖到画布上，再从输出拖到输入连线",
+              "kind": "motion",
+              "alt": "图解：组件箱，按住一个组件；拖动，组件跟着鼠标走；画布上松手，组件加好了",
               "fallbackSteps": [
-                "在组件箱里按住 LLM Call，拖到画布上松手。",
-                "从本轮用户消息右边的“文本”拖到 LLM Call 左边的“文本”。",
-                "再从 LLM Call 右边的“文本”拖到实际输出左边的“文本”。"
+                "在组件箱里按住一个组件。",
+                "拖到画布上松手。",
+                "想放弃就按 Esc。"
               ],
-              "source": "当前产品实录；来源提交 2bc62725c548bfc0de2ef5dd25a805f64e33a23e；隔离无效示例数据",
-              "src": "/tutorials/video/v7/l1-connect.webm",
-              "poster": "/tutorials/video/v7/l1-connect-poster.png",
-              "mimeType": "video/webm"
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l1-canvas-drag-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l1-canvas-drag-0.svg",
+                  "alt": "在组件箱里按住一个组件。",
+                  "caption": "在组件箱里按住一个组件。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l1-canvas-drag-1.svg",
+                  "alt": "拖到画布上松手。",
+                  "caption": "拖到画布上松手。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l1-canvas-drag-2.svg",
+                  "alt": "想放弃就按 Esc。",
+                  "caption": "想放弃就按 Esc。",
+                  "durationMs": 2600
+                }
+              ]
             },
             "layout": "recording"
           },
@@ -549,7 +567,7 @@
             "body": [
               "服务商按 token 收费，输入和输出分开计价。价格在服务商的网站上查。",
               "点“运行”才会用掉 token。连接模型、改方案和评测都不用。",
-              "想少用一点，就在问题里写清要多长，例如“用两句话解释”。LLM Call 的“单次回复上限”也能限制输出。设得太小，回答会被截断。"
+              "想少用一点，就在问题里写清要多长，例如“用两句话回答”。LLM Call 的“单次回复上限”也能限制输出。设得太小，回答会被截断。"
             ],
             "media": {
               "kind": "illustration",
@@ -570,8 +588,8 @@
   {
     "levelId": "compose-messages",
     "title": "第二关 · 组装消息",
-    "contentVersion": "2.2.0",
-    "introRevision": 3,
+    "contentVersion": "2.3.0",
+    "introRevision": 4,
     "intro": [
       {
         "id": "l2-intro-idea",
@@ -623,7 +641,7 @@
         ],
         "media": {
           "kind": "illustration",
-          "alt": "图解：用户，我想学习 Python，帮我制定入门计划；模型，模型当时给出的计划",
+          "alt": "图解：用户，我想给码头镇的奶奶寄信，帮我登记一下；模型，模型当时的回答",
           "fallbackSteps": [
             "它做什么：装着之前的对话，你和模型各说了什么，按先后排好。",
             "怎么用：第 1 轮练习时它是空的。每轮评测通过后，把这次问答加入历史。正式题的历史是题目给的。",
@@ -640,22 +658,22 @@
         "title": "系统提示：给模型定规矩",
         "body": [
           "它做什么：装着你给模型定的规矩，发出去时排在最前面。",
-          "怎么写：双击它，在文本框里直接写。可以先写“你是耐心的学习计划助手。”，第 4 轮再加上回答格式的要求。",
+          "怎么写：双击它，在文本框里直接写。可以先写“你是驿站登记台的员工。”，第 4 轮再加上回答格式的要求。",
           "往哪接：把它右边的“文本”连到消息组装左边的“系统提示”。"
         ],
         "media": {
           "kind": "illustration",
-          "alt": "图解：先写一句，你是耐心的学习计划助手；第 4 轮加上，回答格式的要求",
+          "alt": "图解：先写一句，你是驿站登记台的员工；第 4 轮加上，回答格式的要求",
           "fallbackSteps": [
             "它做什么：装着你给模型定的规矩，发出去时排在最前面。",
-            "怎么写：双击它，在文本框里直接写。可以先写“你是耐心的学习计划助手。”，第 4 轮再加上回答格式的要求。",
+            "怎么写：双击它，在文本框里直接写。可以先写“你是驿站登记台的员工。”，第 4 轮再加上回答格式的要求。",
             "往哪接：把它右边的“文本”连到消息组装左边的“系统提示”。"
           ],
           "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
           "src": "/tutorials/diagrams/v4/l2-intro-system-poster.svg"
         },
         "layout": "split",
-        "notice": "规矩写成通用的：只说要什么格式，学什么、学多久让对话来决定。"
+        "notice": "规矩写成通用的：只说要什么格式，寄到哪里、寄几次让对话来决定。"
       },
       {
         "id": "l2-intro-build",
@@ -725,13 +743,13 @@
         "id": "l2-intro-task",
         "title": "你要做的事：四轮练习，三道正式题",
         "body": [
-          "四轮练习：一轮问一句，依次说出学 Python、每次 30 分钟、每周 3 次。前三轮评测通过后，把这次问答加入历史。",
+          "四轮练习：一轮问一句，依次说出寄往码头镇、每次 2 封、每周 3 次。前三轮评测通过后，把这次问答加入历史。",
           "第 4 轮：让模型只用 JSON 回答。JSON 是一种固定格式的文字，每项内容都有名字。格式要求写进系统提示，原文在“练习用的问题和历史”窗口里。",
           "正式题：三道题各带一段历史和一个新问题。用同一个方案各运行一次、评测通过，就过关了。"
         ],
         "media": {
           "kind": "motion",
-          "alt": "图解：正式题 1，Python：每次 30 分钟，加上每周 3 次；正式题 2，Python：改成每周 4 次、每次 20 分钟；正式题 3，SQL：每次 25 分钟，改成每周 5 次",
+          "alt": "图解：正式题 1，码头镇：每次 2 封，加上每周 3 次；正式题 2，码头镇：改成每周 4 次、每次 1 封；正式题 3，山脚村：每次 3 封，改成每周 5 次",
           "fallbackSteps": [
             "做完四轮练习，点“开始做正式题”，运行正式题 1 并评测。",
             "在“任务”里切到正式题 2，运行并评测。",
@@ -818,7 +836,7 @@
             ],
             "media": {
               "kind": "illustration",
-              "alt": "图解：用户（user），我想学习 Python，帮我制定入门计划；模型（assistant），模型当时给出的计划；用户（user），每次只能学习 30 分钟",
+              "alt": "图解：用户（user），我想给码头镇的奶奶寄信，帮我登记一下；模型（assistant），模型当时的回答；用户（user），每次寄 2 封",
               "fallbackSteps": [
                 "历史里的消息保留原来的角色和顺序。",
                 "这次的问题作为新的用户消息，排在最后。",
@@ -843,18 +861,42 @@
               "窗口关了也没关系：双击历史消息，点“查看和修改历史”，能再打开它。进入下一轮后，双击本轮用户消息，点“修改问题”，填上新问题。"
             ],
             "media": {
-              "kind": "video",
-              "alt": "练习通过后，把这次问答加入历史",
+              "kind": "motion",
+              "alt": "图解：你的问题，这一轮问的话；模型的回答，模型这一轮的回复；下一轮的历史，多了这一问一答",
               "fallbackSteps": [
-                "运行这一轮的问题，等结果保存好。",
-                "点“评测”。练习通过后，点“把这次问答加入历史”。",
-                "在“练习用的问题和历史”窗口里，点“把这次问答加入历史，进入下一轮”。",
-                "进入下一轮后点“查看任务”，能看到刚加进去的用户问题和模型回答。"
+                "运行这一轮，读完回答，点“评测”。",
+                "在“练习通过”窗口点“把这次问答加入历史”。",
+                "在打开的窗口里点“把这次问答加入历史，进入下一轮”。",
+                "点“查看任务”，确认历史里多了这一问一答。"
               ],
-              "source": "当前产品实录；来源提交 c4d3ebfb839a559a360db2344bd97f7f46b20985；隔离无效示例数据",
-              "src": "/tutorials/video/v6/l2-history.webm",
-              "poster": "/tutorials/video/v6/l2-history-poster.png",
-              "mimeType": "video/webm"
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l2-history-action-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l2-history-action-0.svg",
+                  "alt": "运行这一轮，读完回答，点“评测”。",
+                  "caption": "运行这一轮，读完回答，点“评测”。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l2-history-action-1.svg",
+                  "alt": "在“练习通过”窗口点“把这次问答加入历史”。",
+                  "caption": "在“练习通过”窗口点“把这次问答加入历史”。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l2-history-action-2.svg",
+                  "alt": "在打开的窗口里点“把这次问答加入历史，进入下一轮”。",
+                  "caption": "在打开的窗口里点“把这次问答加入历史，进入下一轮”。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l2-history-action-3.svg",
+                  "alt": "点“查看任务”，确认历史里多了这一问一答。",
+                  "caption": "点“查看任务”，确认历史里多了这一问一答。",
+                  "durationMs": 2600
+                }
+              ]
             },
             "layout": "recording"
           },
@@ -886,10 +928,10 @@
         "slides": [
           {
             "id": "l2-json-structure",
-            "title": "JSON 是什么，计划要写哪几项",
+            "title": "JSON 是什么，登记单要写哪几项",
             "body": [
               "JSON 是一种固定格式的文字，程序能直接读。一对大括号括起来的一段叫一个 JSON 对象，里面每一项都有名字和值。",
-              "计划有四项。goal 是学习目标，要写出主题，例如 Python。sessionsPerWeek 是每周几次，minutesPerSession 是每次几分钟，activities 是三项学习活动。",
+              "登记单有四项。destination 是寄到哪里，要写出地名，例如码头镇。timesPerWeek 是每周寄几次，lettersPerTime 是每次寄几封，reminders 是三条提醒。",
               "第 4 轮把格式要求写进系统提示，原文可以直接复制。打开“练习用的问题和历史”，展开“JSON 格式要求（要你写进系统提示）”。"
             ],
             "media": {
@@ -934,11 +976,11 @@
             ],
             "media": {
               "kind": "illustration",
-              "alt": "图解：开头和结尾，从 { 开始，到 } 结束；四项都在，goal 到 activities；数字字段，写 3，不写 \"3\"",
+              "alt": "图解：开头和结尾，从 { 开始，到 } 结束；四项都在，destination 到 reminders；数字字段，写 3，不写 \"3\"",
               "fallbackSteps": [
                 "回答从 { 开始，到 } 结束，前后没有别的话。",
-                "每周次数和每次时长写数字，不加引号。",
-                "activities 里放三项活动，每项都要有内容。"
+                "每周几次和每次几封写数字，不加引号。",
+                "reminders 里放三条提醒，每条都要有内容。"
               ],
               "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
               "src": "/tutorials/diagrams/v4/l2-json-fence-poster.svg"
@@ -960,31 +1002,31 @@
             ],
             "media": {
               "kind": "motion",
-              "alt": "图解：正式题 1，Python · 每周 3 次 · 每次 30 分钟；正式题 2，Python · 每周 4 次 · 每次 20 分钟；正式题 3，SQL · 每周 5 次 · 每次 25 分钟",
+              "alt": "图解：正式题 1，码头镇 · 每周 3 次 · 每次 2 封；正式题 2，码头镇 · 每周 4 次 · 每次 1 封；正式题 3，山脚村 · 每周 5 次 · 每次 3 封",
               "fallbackSteps": [
-                "正式题 1：历史里有 Python 和每次 30 分钟，问题加上每周 3 次。",
-                "正式题 2：历史里是每周 3 次、每次 30 分钟，问题改成每周 4 次、每次 20 分钟。",
-                "正式题 3：历史里是 SQL、每周 2 次、每次 25 分钟，问题改成每周 5 次。"
+                "正式题 1：历史里有码头镇和每次 2 封，问题加上每周 3 次。",
+                "正式题 2：历史里是每周 3 次、每次 2 封，问题改成每周 4 次、每次 1 封。",
+                "正式题 3：历史里是山脚村、每周 2 次、每次 3 封，问题改成每周 5 次。"
               ],
               "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
               "poster": "/tutorials/diagrams/v4/l2-input-source-poster.svg",
               "frames": [
                 {
                   "src": "/tutorials/diagrams/v4/l2-input-source-0.svg",
-                  "alt": "正式题 1：历史里有 Python 和每次 30 分钟，问题加上每周 3 次。",
-                  "caption": "正式题 1：历史里有 Python 和每次 30 分钟，问题加上每周 3 次。",
+                  "alt": "正式题 1：历史里有码头镇和每次 2 封，问题加上每周 3 次。",
+                  "caption": "正式题 1：历史里有码头镇和每次 2 封，问题加上每周 3 次。",
                   "durationMs": 2600
                 },
                 {
                   "src": "/tutorials/diagrams/v4/l2-input-source-1.svg",
-                  "alt": "正式题 2：历史里是每周 3 次、每次 30 分钟，问题改成每周 4 次、每次 20 分钟。",
-                  "caption": "正式题 2：历史里是每周 3 次、每次 30 分钟，问题改成每周 4 次、每次 20 分钟。",
+                  "alt": "正式题 2：历史里是每周 3 次、每次 2 封，问题改成每周 4 次、每次 1 封。",
+                  "caption": "正式题 2：历史里是每周 3 次、每次 2 封，问题改成每周 4 次、每次 1 封。",
                   "durationMs": 2600
                 },
                 {
                   "src": "/tutorials/diagrams/v4/l2-input-source-2.svg",
-                  "alt": "正式题 3：历史里是 SQL、每周 2 次、每次 25 分钟，问题改成每周 5 次。",
-                  "caption": "正式题 3：历史里是 SQL、每周 2 次、每次 25 分钟，问题改成每周 5 次。",
+                  "alt": "正式题 3：历史里是山脚村、每周 2 次、每次 3 封，问题改成每周 5 次。",
+                  "caption": "正式题 3：历史里是山脚村、每周 2 次、每次 3 封，问题改成每周 5 次。",
                   "durationMs": 2600
                 }
               ]
@@ -1060,7 +1102,7 @@
             "id": "l2-context-history",
             "title": "没发过去的，模型不知道",
             "body": [
-              "你说过“每次只能学习 30 分钟”，模型为什么还是忘了？先看这句话在不在上下文里。“历史消息”没接进消息组装，它就没发过去。",
+              "你说过“每次寄 2 封”，模型为什么还是忘了？先看这句话在不在上下文里。“历史消息”没接进消息组装，它就没发过去。",
               "每加入一轮问答，上下文就长一截。“上下文”最下面写着“其中，之前的对话约……token”，说的就是这一截。",
               "模型答得不对，先点开各部分看原文。它要的信息不在里面，就先补上。"
             ],
@@ -1083,8 +1125,8 @@
   {
     "levelId": "call-tools",
     "title": "第三关 · 调用工具",
-    "contentVersion": "2.2.0",
-    "introRevision": 2,
+    "contentVersion": "2.3.0",
+    "introRevision": 3,
     "intro": [
       {
         "id": "l3-intro-idea",
@@ -1174,13 +1216,13 @@
         "id": "l3-intro-task",
         "title": "你要做的事：一次练习，两道正式题",
         "body": [
-          "先练习：让模型读 Python 官方教程的入门页。运行一次，再点“评测”。",
-          "两道正式题：①读取 Python 入门页；②读取浮点教程。网址都写在题目里。",
+          "先练习：让模型读驿站的《寄信须知》。运行一次，再点“评测”。",
+          "两道正式题：①读取《寄信须知》；②读取《线路时刻表》。网址都写在题目里。资料是课程自己写的；真实产品读的是外面的网页，道理一样。",
           "怎么算过关：两道题用同一个方案，各运行一次、评测通过。每次模型提一条请求，程序读一次网页，读到的内容显示在实际输出里。"
         ],
         "media": {
           "kind": "motion",
-          "alt": "图解：练习，读 Python 教程入门页；正式题 1，读取 Python 入门页；正式题 2，读取浮点教程",
+          "alt": "图解：练习，读《寄信须知》；正式题 1，读取《寄信须知》；正式题 2，读取《线路时刻表》",
           "fallbackSteps": [
             "确认工具定义后运行练习，再点评测。",
             "切到正式题 1，运行并评测。",
@@ -1358,17 +1400,35 @@
               "核对网址和题目一致，再点“评测”。"
             ],
             "media": {
-              "kind": "video",
-              "alt": "在本轮详情里查看工具请求和读到的内容",
+              "kind": "motion",
+              "alt": "图解：工具请求，read_webpage 和网址；读到的内容，网页的标题和正文；实际输出，显示读到的内容",
               "fallbackSteps": [
-                "确认 Tool Use 的“工具结果”连到了实际输出，再运行。",
-                "双击 Tool Use，打开“本轮详情”，看模型要读的网址和读到的内容。",
-                "再看右侧“运行结果”，确认实际输出收到的是同一份内容。"
+                "运行，在“运行结果”里看读到的内容。",
+                "双击 Tool Use，切到“本轮详情”，核对网址。",
+                "看完点“评测”。"
               ],
-              "source": "当前产品实录；来源提交 c4d3ebfb839a559a360db2344bd97f7f46b20985；隔离无效示例数据",
-              "src": "/tutorials/video/v6/l3-results.webm",
-              "poster": "/tutorials/video/v6/l3-results-poster.png",
-              "mimeType": "video/webm"
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l3-result-details-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l3-result-details-0.svg",
+                  "alt": "运行，在“运行结果”里看读到的内容。",
+                  "caption": "运行，在“运行结果”里看读到的内容。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l3-result-details-1.svg",
+                  "alt": "双击 Tool Use，切到“本轮详情”，核对网址。",
+                  "caption": "双击 Tool Use，切到“本轮详情”，核对网址。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l3-result-details-2.svg",
+                  "alt": "看完点“评测”。",
+                  "caption": "看完点“评测”。",
+                  "durationMs": 2600
+                }
+              ]
             },
             "layout": "recording"
           },
@@ -1401,13 +1461,13 @@
             "id": "l3-two-pages",
             "title": "同一个方案，读两个网页",
             "body": [
-              "两道正式题各给一个网址。第 1 题是 Python 教程的入门页，第 2 题是讲浮点数的那一页。",
+              "两道正式题各给一个网址。第 1 题是驿站的《寄信须知》，第 2 题是《线路时刻表》。",
               "工具定义和接线都不用改。模型会从题目里取出网址，放进工具请求。",
               "在“任务”里切到下一题，重新运行，再评测。上一题的结果不能拿来评测这一题。"
             ],
             "media": {
               "kind": "motion",
-              "alt": "图解：正式题 1，读取 Python 入门页；正式题 2，读取浮点教程；不用改，工具定义和接线",
+              "alt": "图解：正式题 1，读取《寄信须知》；正式题 2，读取《线路时刻表》；不用改，工具定义和接线",
               "fallbackSteps": [
                 "在“任务”里切到正式题 1，运行并评测。",
                 "切到正式题 2，运行并评测。",
@@ -1529,8 +1589,8 @@
   {
     "levelId": "build-loop",
     "title": "第四关 · 搭建循环",
-    "contentVersion": "2.2.0",
-    "introRevision": 2,
+    "contentVersion": "2.3.0",
+    "introRevision": 3,
     "intro": [
       {
         "id": "l4-intro-idea",
@@ -1643,7 +1703,7 @@
         "title": "你要做的事：三轮练习，两道正式题",
         "body": [
           "三轮练习：①读一个网页，把结果接进消息；②接着这段对话再问一次；③搭出循环，读两个网页，做知识卡片。",
-          "两道正式题：①读两页，做算术和条件分支两张卡片；②读三页，做浮点数、JSON 和 venv 三张卡片。",
+          "两道正式题：①读两页，做寄信和线路两张卡片；②读三页，做价目、失物招领和代收包裹三张卡片。",
           "怎么算过关：两道题用同一个方案，各运行一次、评测通过。卡片的格式和答案要求，点“查看任务”看。"
         ],
         "media": {
@@ -1812,8 +1872,8 @@
             "id": "l4-round-two",
             "title": "第 2 轮：接着上一轮的对话再问一次",
             "body": [
-              "第 2 轮让模型根据第 1 轮读到的网页写一段笔记。网页内容已经在历史消息里，这一轮不用再读。",
-              "加上“是否有工具请求”，让运行从“无请求”走到实际输出。实际输出改接 LLM Call 的“文本”，显示模型写的笔记。",
+              "第 2 轮让模型根据第 1 轮读到的网页写一段寄信提醒。网页内容已经在历史消息里，这一轮不用再读。",
+              "加上“是否有工具请求”，让运行从“无请求”走到实际输出。实际输出改接 LLM Call 的“文本”，显示模型写的寄信提醒。",
               "“有请求”这一轮用不到，照样接上 Tool Use。历史回传的“继续”先接本轮用户消息的“进入”，让每个组件都能走到实际输出。第 3 轮再把这根线改接到循环历史。"
             ],
             "media": {
@@ -2012,7 +2072,7 @@
             ],
             "media": {
               "kind": "motion",
-              "alt": "图解：正式题 1，算术 / 条件分支；正式题 2，浮点数 / JSON / venv；同一个方案，按请求多转几圈",
+              "alt": "图解：正式题 1，寄信 / 线路；正式题 2，价目 / 失物 / 包裹；同一个方案，按请求多转几圈",
               "fallbackSteps": [
                 "切到正式题 1，运行并评测。",
                 "通过后点“做下一题”，切到正式题 2。",
@@ -2135,8 +2195,8 @@
   {
     "levelId": "session-control",
     "title": "第五关 · 会话与运行控制",
-    "contentVersion": "2.2.0",
-    "introRevision": 2,
+    "contentVersion": "2.3.0",
+    "introRevision": 3,
     "intro": [
       {
         "id": "l5-intro-idea",
@@ -2182,16 +2242,16 @@
         "id": "l5-intro-sessions",
         "title": "新建会话：准备 A 和 B 两个窗口",
         "body": [
-          "做什么：在“会话”里点“新建会话”，建出 A 和 B。A 的主题选“A · 算术”，B 选“B · 条件分支”。",
+          "做什么：在“会话”里点“新建会话”，建出 A 和 B。A 的主题选“A · 寄信”，B 选“B · 线路”。",
           "怎么用：选中一个会话，在“当前任务”里点“使用示例文字”，再点“保存输入，先不运行”。",
           "怎么检查：在“正在查看”里切回 A，A 的输入还在，B 的输入不在这里。"
         ],
         "media": {
           "kind": "motion",
-          "alt": "图解：A · 算术，自己的对话和输入；B · 条件分支，自己的对话和输入",
+          "alt": "图解：A · 寄信，自己的对话和输入；B · 线路，自己的对话和输入",
           "fallbackSteps": [
-            "点“新建会话”，建 A，主题选“A · 算术”。",
-            "再建 B，主题选“B · 条件分支”。",
+            "点“新建会话”，建 A，主题选“A · 寄信”。",
+            "再建 B，主题选“B · 线路”。",
             "各写好当前任务，点“保存输入，先不运行”，再切回 A 看看。"
           ],
           "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
@@ -2199,14 +2259,14 @@
           "frames": [
             {
               "src": "/tutorials/diagrams/v4/l5-intro-sessions-0.svg",
-              "alt": "点“新建会话”，建 A，主题选“A · 算术”。",
-              "caption": "点“新建会话”，建 A，主题选“A · 算术”。",
+              "alt": "点“新建会话”，建 A，主题选“A · 寄信”。",
+              "caption": "点“新建会话”，建 A，主题选“A · 寄信”。",
               "durationMs": 2600
             },
             {
               "src": "/tutorials/diagrams/v4/l5-intro-sessions-1.svg",
-              "alt": "再建 B，主题选“B · 条件分支”。",
-              "caption": "再建 B，主题选“B · 条件分支”。",
+              "alt": "再建 B，主题选“B · 线路”。",
+              "caption": "再建 B，主题选“B · 线路”。",
               "durationMs": 2600
             },
             {
@@ -2274,7 +2334,7 @@
         ],
         "media": {
           "kind": "illustration",
-          "alt": "图解：补充，面向零基础，只保留 4 道题；读取时机，回完一整段，或一批工具跑完",
+          "alt": "图解：补充，给第一次接触的人用，只保留 4 道题；读取时机，回完一整段，或一批工具跑完",
           "fallbackSteps": [
             "它做什么：第 4 轮加入两个。模型回完一整段、或一批工具跑完后，它读出你发的补充，接在消息后面。",
             "工具这一圈：“消息列表”接历史回传，“原始响应”接 LLM Call。它接在“保存会话 · 工具这一圈”后面。送出的“消息列表”和两个出口，都接“循环历史 · 存入更新历史”。",
@@ -2312,7 +2372,7 @@
         "id": "l5-intro-task",
         "title": "你要做的事：A 和 B 各走五轮，再评测作品",
         "body": [
-          "前三轮：①建好 A 和 B，先不运行；②读教程、整理笔记，存进会话；③载入笔记，整理成速查版。",
+          "前三轮：①建好 A 和 B，先不运行；②读资料、整理笔记，存进会话；③载入笔记，整理成速查版。",
           "后两轮：④做练习卷，运行中发一条补充；⑤再做练习卷，运行中加入下一任务，接着做自测卷。",
           "怎么算过关：A 和 B 各选第 5 轮的练习卷和自测卷，在“作品与评测”里评测通过。"
         ],
@@ -2366,23 +2426,47 @@
             "id": "l5-create-ab",
             "title": "先建好两个会话：A 和 B",
             "body": [
-              "A 和 B 是两个会话，就像两个聊天窗口。A 学算术，B 学条件分支，各存各的对话和作品。",
-              "在“会话”里点“新建会话”，填好会话名称，主题选“A · 算术”。再建一个，主题选“B · 条件分支”。",
+              "A 和 B 是两个会话，就像两个聊天窗口。A 整理寄信的资料，B 整理线路的资料，各存各的对话和作品。",
+              "在“会话”里点“新建会话”，填好会话名称，主题选“A · 寄信”。再建一个，主题选“B · 线路”。",
               "第 1 轮只准备输入。在“当前任务”里点“使用示例文字”，再点“保存输入，先不运行”。"
             ],
             "media": {
-              "kind": "video",
-              "alt": "新建会话 A 和 B，各存好当前任务，先不运行",
+              "kind": "motion",
+              "alt": "图解：A · 寄信，自己的对话和输入；B · 线路，自己的对话和输入；第 1 轮，写好任务，先不运行",
               "fallbackSteps": [
-                "在“会话”里点“新建会话”，填会话名称，主题选“A · 算术”。",
-                "在 A 的“当前任务”里点“使用示例文字”，再点“保存输入，先不运行”。",
-                "再点“新建会话”，主题选“B · 条件分支”，同样保存 B 的当前任务。",
-                "在“正在查看”里切回 A，A 的当前任务还在。"
+                "点“新建会话”，主题选“A · 寄信”。",
+                "点“使用示例文字”，再点“保存输入，先不运行”。",
+                "再新建 B，主题选“B · 线路”，同样保存输入。",
+                "在“正在查看”里切回 A，A 的输入还在。"
               ],
-              "source": "当前产品实录；来源提交 c4d3ebfb839a559a360db2344bd97f7f46b20985；隔离无效示例数据",
-              "src": "/tutorials/video/v6/l5-sessions.webm",
-              "poster": "/tutorials/video/v6/l5-sessions-poster.png",
-              "mimeType": "video/webm"
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l5-create-ab-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l5-create-ab-0.svg",
+                  "alt": "点“新建会话”，主题选“A · 寄信”。",
+                  "caption": "点“新建会话”，主题选“A · 寄信”。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l5-create-ab-1.svg",
+                  "alt": "点“使用示例文字”，再点“保存输入，先不运行”。",
+                  "caption": "点“使用示例文字”，再点“保存输入，先不运行”。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l5-create-ab-2.svg",
+                  "alt": "再新建 B，主题选“B · 线路”，同样保存输入。",
+                  "caption": "再新建 B，主题选“B · 线路”，同样保存输入。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l5-create-ab-3.svg",
+                  "alt": "在“正在查看”里切回 A，A 的输入还在。",
+                  "caption": "在“正在查看”里切回 A，A 的输入还在。",
+                  "durationMs": 2600
+                }
+              ]
             },
             "layout": "recording"
           },
@@ -2414,19 +2498,42 @@
               "在“已保存连接”里选一个，或者选“新连接”粘贴 API key，再点“保存并连接”。有两个 LLM Call 时，各连各的。"
             ],
             "media": {
-              "kind": "video",
-              "alt": "在“接线”里给每个 LLM Call 连接模型",
+              "kind": "motion",
+              "alt": "图解：已保存连接，直接选一个；新连接，粘贴自己的 API key；两个 LLM Call，各连各的",
               "fallbackSteps": [
-                "在“接线”里点第一个“连接模型”按钮，按钮上写着组件名。",
-                "在“已保存连接”里选一个，或者选“新连接”，粘贴 API key。",
-                "点“保存并连接”，看到“已连接”后关掉窗口，回到“接线”。",
-                "再点第二个 LLM Call 的“连接模型”，选它自己的连接，保存后回来。",
-                "保存连接不花钱，在“会话”里点“开始运行”时才会调用模型。"
+                "在“接线”里点“连接模型”，或者双击 LLM Call。",
+                "在“已保存连接”里选一个，或者选“新连接”粘贴 API key。",
+                "点“保存并连接”，看到“已连接”后回到“接线”。",
+                "有第二个 LLM Call，就再连一次。"
               ],
-              "source": "当前产品实录；来源提交 2bc62725c548bfc0de2ef5dd25a805f64e33a23e；隔离无效示例数据",
-              "src": "/tutorials/video/v7/l5-model-connection.webm",
-              "poster": "/tutorials/video/v7/l5-model-connection-poster.png",
-              "mimeType": "video/webm"
+              "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
+              "poster": "/tutorials/diagrams/v4/l5-model-instance-poster.svg",
+              "frames": [
+                {
+                  "src": "/tutorials/diagrams/v4/l5-model-instance-0.svg",
+                  "alt": "在“接线”里点“连接模型”，或者双击 LLM Call。",
+                  "caption": "在“接线”里点“连接模型”，或者双击 LLM Call。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l5-model-instance-1.svg",
+                  "alt": "在“已保存连接”里选一个，或者选“新连接”粘贴 API key。",
+                  "caption": "在“已保存连接”里选一个，或者选“新连接”粘贴 API key。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l5-model-instance-2.svg",
+                  "alt": "点“保存并连接”，看到“已连接”后回到“接线”。",
+                  "caption": "点“保存并连接”，看到“已连接”后回到“接线”。",
+                  "durationMs": 2600
+                },
+                {
+                  "src": "/tutorials/diagrams/v4/l5-model-instance-3.svg",
+                  "alt": "有第二个 LLM Call，就再连一次。",
+                  "caption": "有第二个 LLM Call，就再连一次。",
+                  "durationMs": 2600
+                }
+              ]
             },
             "layout": "recording"
           }
@@ -2446,7 +2553,7 @@
             ],
             "media": {
               "kind": "motion",
-              "alt": "图解：模型，请求工具 read_webpage；工具结果，读到的教程内容；模型，整理好的学习笔记",
+              "alt": "图解：模型，请求工具 read_webpage；工具结果，读到的资料内容；模型，整理好的笔记",
               "fallbackSteps": [
                 "两个“保存会话”的“原始响应”，都接 LLM Call 的“原始响应”。",
                 "“保存会话 · 工具这一圈”的“工具结果”接 Tool Use 的“工具结果”。",
@@ -2527,7 +2634,7 @@
             ],
             "media": {
               "kind": "motion",
-              "alt": "图解：模型，请求工具 read_webpage；工具结果，读到的教程内容；补充，面向零基础，只保留 4 道题",
+              "alt": "图解：模型，请求工具 read_webpage；工具结果，读到的资料内容；补充，给第一次接触的人用，只保留 4 道题",
               "fallbackSteps": [
                 "用“使用示例文字”填好当前任务，点“开始运行”。",
                 "运行开始后，填好补充，点“发送补充”。",
@@ -2806,16 +2913,16 @@
             "id": "l5-public-questions",
             "title": "两道固定题，用来核对答案",
             "body": [
-              "A 算术的固定题是“19 // 4 的结果是什么？”和“19 % 4 的结果是什么？”。",
-              "B 条件分支的固定题，问 x = 0 和 x = -2 时，同一段 if 代码输出什么。题干和代码要原样保留。",
-              "固定题的正确答案是确定的，评测用它们核对作品里的答案。评测看选项上写的值，正确答案放在 A–D 哪一项都行。另外两道由模型自己出，评测看格式和题目、答案能不能对上。"
+              "A 寄信的固定题是“一封平信最重可以是多少克？”和“一封 50 克的信要付几元？”。",
+              "B 线路的固定题是“码头线每天发几班？”和“山脚线每天发几班？”。题干要原样保留。",
+              "固定题的正确答案是确定的，评测用它们核对作品里的答案。评测看选项上写的数，“3”和“3 班”都算，正确答案放在 A–D 哪一项都行。另外两道由模型自己出，评测看格式和题目、答案能不能对上。"
             ],
             "media": {
               "kind": "motion",
-              "alt": "图解：A 算术，19 // 4；19 % 4；B 条件分支，x = 0；x = -2；用途，评测用它们核对答案",
+              "alt": "图解：A 寄信，最重多少克；50 克几元；B 线路，码头线几班；山脚线几班；用途，评测用它们核对答案",
               "fallbackSteps": [
-                "A 的作品保留 19 // 4 和 19 % 4 两道题。",
-                "B 的作品保留 x = 0 和 x = -2 两道题，连同整段 if 代码。",
+                "A 的作品保留“最重多少克”和“50 克几元”两道题。",
+                "B 的作品保留“码头线几班”和“山脚线几班”两道题。",
                 "自测卷沿用练习卷里的这两道题和选项。"
               ],
               "source": "原创教学图解；实际 ComponentGraphic/ComponentIcon 与 nodeGeometry 端口；L5 使用最终 SessionKernelEditor / LoopEditor 的只读真实卡片截图；图解不修改学生作品。",
@@ -2823,14 +2930,14 @@
               "frames": [
                 {
                   "src": "/tutorials/diagrams/v4/l5-public-questions-0.svg",
-                  "alt": "A 的作品保留 19 // 4 和 19 % 4 两道题。",
-                  "caption": "A 的作品保留 19 // 4 和 19 % 4 两道题。",
+                  "alt": "A 的作品保留“最重多少克”和“50 克几元”两道题。",
+                  "caption": "A 的作品保留“最重多少克”和“50 克几元”两道题。",
                   "durationMs": 2600
                 },
                 {
                   "src": "/tutorials/diagrams/v4/l5-public-questions-1.svg",
-                  "alt": "B 的作品保留 x = 0 和 x = -2 两道题，连同整段 if 代码。",
-                  "caption": "B 的作品保留 x = 0 和 x = -2 两道题，连同整段 if 代码。",
+                  "alt": "B 的作品保留“码头线几班”和“山脚线几班”两道题。",
+                  "caption": "B 的作品保留“码头线几班”和“山脚线几班”两道题。",
                   "durationMs": 2600
                 },
                 {
@@ -2852,7 +2959,7 @@
             ],
             "media": {
               "kind": "illustration",
-              "alt": "图解：A · 算术，第 5 轮：练习卷 → 自测卷；B · 条件分支，第 5 轮：练习卷 → 自测卷；开始评测，只检查已有作品",
+              "alt": "图解：A · 寄信，第 5 轮：练习卷 → 自测卷；B · 线路，第 5 轮：练习卷 → 自测卷；开始评测，只检查已有作品",
               "fallbackSteps": [
                 "点“评测作品”，或者“作品与评测”里的“选择作品并评测”。",
                 "A 和 B 各选第 5 轮的练习卷和自测卷，点“开始评测”。",

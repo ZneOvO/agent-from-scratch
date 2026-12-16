@@ -2,7 +2,7 @@
 
 这里是教学页的内容源文件，以及生成图解、录像和素材清单的工具。产品只读取生成好的目录和随包素材，运行时不依赖这个目录。
 
-- 现在的规模：6 关，36 页入场教学，32 个主题共 77 页，合计 113 页；8 段录像。`contentVersion` 第一到第五关是 2.2.0，第六关是 1.0.1；`introRevision` 第一、二关是 3，第三到第五关是 2，第六关是 1。
+- 现在的规模：6 关，36 页入场教学，32 个主题共 77 页，合计 113 页；登记了 8 段录像，现在用着 3 段，另外 5 段等重录（见第三节）。`contentVersion` 第一到第五关是 2.3.0，第六关是 1.0.1；`introRevision` 第一、二关是 4，第三到第五关是 3，第六关是 1。
 - 产物：目录 `apps/web/src/tutorials/catalog/tutorials.json`；素材 `apps/web/public/tutorials/`（图解 `diagrams/v4`，录像 `video/v6`、`video/v7`，清单 `media-manifest.json`）。
 
 ## 文件
@@ -75,7 +75,10 @@
 
 ## 三、重录录像
 
-8 段录像都是真实界面的实录，模型的回复来自演示的回放脚本，示例 key 是无效的。每次发布换一个新的版本目录（`publish.mjs` 里的 `version`，现在是 `v7`），浏览器缓存里的旧录像就不会被当成新的。
+8 段录像都是真实界面的实录，模型的回复来自演示的回放脚本，示例 key 是无效的。
+
+第 1–5 关换成驿站主线以后（2026-12-16），有 5 段录像里还看得到旧题面：`l1-connect`、`l2-history`、`l3-results`、`l5-sessions`、`l5-model-connection`。它们在 `recordings.json` 里标成了 `stale`，文件已经从 `public/tutorials/video/` 删掉，对应的页面先用图解。重录并核对以后把状态改回 `verified`。`l1-connection`、`l1-connection-independent`、`l4-layers` 三段看不到旧题面，还在用。第五关的 4 张卡片截图也要在有浏览器的电脑上重新生成（第二节的 `generate-diagrams.mjs`）。
+每次发布换一个新的版本目录（`publish.mjs` 里的 `version`，现在是 `v7`），浏览器缓存里的旧录像就不会被当成新的。
 
 | 环境变量 | 含义 |
 | --- | --- |

@@ -89,14 +89,14 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
     if (output && (!isLinked(output, 'value', lastA, 'text') || typeof report.outputs.result !== 'string' || !report.outputs.result.trim() || report.outputs.result !== last.response.message.content)) add('MODEL_OUTPUT_PATH', '模型的回答要经过连线到达实际输出。', output);
   }
   if (wantsPlan) {
-    const expected = task?.expected ?? { goal: 'Python', sessionsPerWeek: 3, minutesPerSession: 30 };
+    const expected = task?.expected ?? { destination: '码头镇', timesPerWeek: 3, lettersPerTime: 2 };
     const parsed = parseObject(report.outputs.result);
     if (!parsed) add('PLAN_JSON', '回答必须整段是一个 JSON 对象，前后不能有别的文字，也不能有 ``` 代码块。在系统提示里写清楚这个要求。', output, ['JSON']);
     else {
-      const topic = String(expected.goal), goal = parsed.goal;
-      if (typeof goal !== 'string' || !new RegExp(`(^|[^a-z])${topic}(?=$|[^a-z])`, 'i').test(goal.trim())) add('PLAN_GOAL', `goal 要包含这道题的学习主题 ${topic}。`, output, ['goal']);
-      for (const key of ['sessionsPerWeek', 'minutesPerSession'] as const) if (parsed[key] !== expected[key]) add('PLAN_VALUE', `${key} 现在是 ${JSON.stringify(parsed[key])}，应该是数字 ${String(expected[key])}（不加引号）。`, output, [key]);
-      if (!Array.isArray(parsed.activities) || parsed.activities.length !== 3 || parsed.activities.some(a => typeof a !== 'string' || !a.trim())) add('PLAN_ACTIVITIES', 'activities 要正好三条，每条都不能为空。', output, ['activities']);
+      const place = String(expected.destination), destination = parsed.destination;
+      if (typeof destination !== 'string' || !destination.includes(place)) add('PLAN_GOAL', `destination 要包含这道题里寄信的目的地“${place}”。`, output, ['destination']);
+      for (const key of ['timesPerWeek', 'lettersPerTime'] as const) if (parsed[key] !== expected[key]) add('PLAN_VALUE', `${key} 现在是 ${JSON.stringify(parsed[key])}，应该是数字 ${String(expected[key])}（不加引号）。`, output, [key]);
+      if (!Array.isArray(parsed.reminders) || parsed.reminders.length !== 3 || parsed.reminders.some(a => typeof a !== 'string' || !a.trim())) add('PLAN_ACTIVITIES', 'reminders 要正好三条，每条都不能为空。', output, ['reminders']);
     }
   }
   if (level === 'build-loop') {

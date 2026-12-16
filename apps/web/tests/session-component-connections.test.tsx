@@ -43,10 +43,10 @@ it('the original Session workspace keeps A/B archives, pending queue, controller
   const A = officialConnection('A'), B = officialConnection('B'), h = connectionFixture(A, [A, B]); vi.stubGlobal('fetch', h.transport); const held = gate();
   const { page, services, sessionStore, controller, wire } = await opened(h, { beforeModel: () => wire.requests.length === 2 ? held.wait : undefined });
   expect(controller.workspaceId).not.toBe(workspaceId); // Distinct business and desktop credential identities are deliberate.
-  const a = await controller.create('A preserved', 'arithmetic'), configuration = await page.configure();
+  const a = await controller.create('A preserved', 'mailing'), configuration = await page.configure();
   await page.runTask(configuration, 'A original task');
   const aArchive = await sessionStore.read(controller.workspaceId, a.agentSessionId);
-  const b = await controller.create('B preserved', 'conditionals'); await controller.submit('B pending task');
+  const b = await controller.create('B preserved', 'timetable'); await controller.submit('B pending task');
   await controller.select(a.agentSessionId);
   const saved = await services.store.saveDraft(draft(), 0); if (saved.status !== 'saved') throw Error('fixture draft');
   const props = { services, level: getLevel('session-control', VERSIONS.level)!, initialDraft: saved.draft, controller, sessionId: h.session.sessionId, bridge: h.bridge, active: true, preflight: vi.fn(async () => ({ result: { ok: false as const, diagnostics: [] }, configuration: null })), onCompletion() {}, onNavigation() {} };
@@ -90,7 +90,7 @@ it('legacy L5 singular metadata is limited to its primary binding; independent i
 it('L5 stages/cancels/adopts one model, rejects failed persistence, undoes the complete configuration and reopens it', async () => {
   const A=officialConnection('A'),B=officialConnection('B'),h=connectionFixture(A,[A,B]);vi.stubGlobal('fetch',h.transport);
   const { services, sessionStore, controller, wire } = await opened(h);
-  const a=await controller.create('A untouched','arithmetic');await controller.submit('original A input');
+  const a=await controller.create('A untouched','mailing');await controller.submit('original A input');
   const archive=await sessionStore.read(controller.workspaceId,a.agentSessionId);
   const saved=await services.store.saveDraft(draft(),0);if(saved.status!=='saved')throw Error('fixture draft');
   const props={services,level:getLevel('session-control',VERSIONS.level)!,initialDraft:saved.draft,controller,sessionId:h.session.sessionId,bridge:h.bridge,active:true,preflight:vi.fn(async()=>({result:{ok:false as const,diagnostics:[]},configuration:null})),onCompletion(){},onNavigation(){}};
@@ -145,7 +145,7 @@ it('L5 cannot undo an older component transaction over a later saved call-budget
 it('L5 automatically migrates after tutorial unlock, exposes parameters, reopens and reverses only the persisted budget patch', async () => {
   const A = officialConnection('A'), B = officialConnection('B'), h = connectionFixture(A, [A, B]); vi.stubGlobal('fetch', h.transport);
   const { services, sessionStore, controller, wire } = await opened(h);
-  const a = await controller.create('A retained', 'arithmetic'); await controller.submit('retained input');
+  const a = await controller.create('A retained', 'mailing'); await controller.submit('retained input');
   const archive = await sessionStore.read(controller.workspaceId, a.agentSessionId);
   const original = draft(); delete original.outputBudgetMigration;
   const saved = await services.store.saveDraft(original, 0); if (saved.status !== 'saved') throw Error('fixture draft');
@@ -193,7 +193,7 @@ it('L5 waits for a real controller run and its durable stop, then migrates witho
   const held = gate(), { page, services, sessionStore, controller, wire } = await opened(connectionFixture(), { beforeModel: () => held.wait });
   const original = draft(); delete original.outputBudgetMigration;
   const saved = await services.store.saveDraft(original, 0); if (saved.status !== 'saved') throw Error('fixture draft');
-  const session = await controller.create('active A', 'arithmetic'); await page.begin(await page.configure(), 'old configuration input'); await until(() => wire.requests.length, count => count === 1);
+  const session = await controller.create('active A', 'mailing'); await page.begin(await page.configure(), 'old configuration input'); await until(() => wire.requests.length, count => count === 1);
   const runId = controller.getSnapshot().run!.connection.runId, calls = wire.requests.length;
   const read = async () => (await (await services.store.db).get('drafts', saved.draft.draftId))!;
   const ui = render(<SessionWorkspace page={levelFivePage} services={services} level={getLevel('session-control', VERSIONS.level)!} initialDraft={saved.draft} controller={controller} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);

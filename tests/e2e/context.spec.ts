@@ -9,7 +9,7 @@ test('第六关：第五关通过后解锁；五轮走完，公告漏了要求�
   await openCourse(page); await passCanvasLevels(page); await openLevel(page, '会话与运行控制', 'session-control'); await jumpToLastRound(page); await connectModels(page); await tab(page, '会话');
   const entry = page.locator('#course-navigation .course-level').filter({ hasText: '上下文管理与压缩' });
   await expect(entry).toHaveAttribute('data-state', 'locked');
-  for (const [name, topic] of [['A 算术', 'arithmetic'], ['B 条件分支', 'conditionals']] as const) {
+  for (const [name, topic] of [['A 寄信', 'mailing'], ['B 线路', 'timetable']] as const) {
     await create(page, name, topic); await useExample(page, '当前任务'); await useExample(page, '下一任务');
     model.hold(); const count = model.requests.length; await button(page, '开始运行').click(); await expect.poll(() => model.requests.length).toBeGreaterThan(count);
     await button(page, '加入下一任务').click(); await expect(page.locator('.session-pending').last()).toBeVisible(); model.release(); await finished(page);

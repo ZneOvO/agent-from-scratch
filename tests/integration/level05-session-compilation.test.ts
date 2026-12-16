@@ -30,13 +30,13 @@ it.each([8192, 512])('回复上限换成现行的预算以后，实际发出去�
   call(solution).config.maxOutputTokens = tokens;
   const policy = { budgetPolicy: SESSION_CURRENT_BUDGET }, before = await page.control.compile(page.request()), after = await page.control.compile(page.request(solution, policy));
   expect(after.configuration!.limits).toEqual({ ...before.configuration!.limits, maxOutputTokens: 8192 });
-  await page.control.create('A', 'arithmetic'); await page.runTask(await page.configure(solution, policy), '任务');
+  await page.control.create('A', 'mailing'); await page.runTask(await page.configure(solution, policy), '任务');
   expect(wire.bodies.map(body => body.max_tokens)).toEqual([tokens]);
   const invalid = structuredClone(solution); call(invalid).config.maxOutputTokens = 8193; expect((await page.control.compile(page.request(invalid, policy))).result.ok).toBe(false);
 });
 
 it.each([2, 6, 8])('预检不产生运行，也不发请求；启动用的就是预检算出来的那份配置（每次最多 %i 次模型）', async maxModelCalls => {
-  const { page, wire } = await open(), a = await page.control.create('A', 'arithmetic'), b = await page.control.create('B', 'conditionals');
+  const { page, wire } = await open(), a = await page.control.create('A', 'mailing'), b = await page.control.create('B', 'timetable');
   const other = await page.control.compile(page.request(page.solution, { maxModelCalls, currentInput: '另一个会话完全不同的任务' })); await page.control.select(a.agentSessionId);
   const result = await page.control.compile(page.request(page.solution, { maxModelCalls }));
   if (!result.result.ok || !result.configuration) throw Error('Expected actual successful compilation');
@@ -61,7 +61,7 @@ it('接线没接完、连接没填完：指出哪里不对，不给可用的指�
 });
 
 it('方案改了指纹就变；拿旧指纹或换过的连接启动会被拒绝，不发请求', async () => {
-  const { page, wire } = await open(); await page.control.create('A', 'arithmetic'); const configuration = await page.configure(), input = await page.control.submit('任务');
+  const { page, wire } = await open(); await page.control.create('A', 'mailing'); const configuration = await page.configure(), input = await page.control.submit('任务');
   const changed = structuredClone(page.solution); call(changed).config.maxOutputTokens = 4095; expect((await page.control.compile(page.request(changed))).configurationFingerprint).not.toBe(configuration.configurationFingerprint);
   await expect(page.control.start({ ...configuration, solution: changed }, input.inputId)).rejects.toThrow('fingerprint'); expect(page.control.getSnapshot().canStart).toBe(true);
   const { generation } = await page.connect(2);

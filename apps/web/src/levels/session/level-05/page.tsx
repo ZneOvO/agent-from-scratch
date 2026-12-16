@@ -19,7 +19,7 @@ export const levelFivePage: SessionLevelPage = {
   rounds: ROUND_COPY, generalHelp: GENERAL_HELP, referenceLabels: REFERENCE_LABELS,
   tutorialTopics: { 1: 'session-ab', 2: 'session-save-load', 3: 'session-save-load', 4: 'session-supplements', 5: 'session-next-task' },
   inherited: '这是你第四关通过的方案，没有带上第四关的对话。',
-  format: { fromRound: 4, title: '练习卷和自测卷的格式', summary: FORMAT_SUMMARY, detail: topic => sessionArtifactFormat(topic === 'conditionals' ? 'conditionals' : 'arithmetic') },
+  format: { fromRound: 4, title: '练习卷和自测卷的格式', summary: FORMAT_SUMMARY, detail: topic => sessionArtifactFormat(topic === 'timetable' ? 'timetable' : 'mailing') },
   works: { read: readArtifacts, View: SessionArtifact },
   rewards: ['会话与运行控制'],
 };

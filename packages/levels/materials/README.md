@@ -5,7 +5,7 @@
 | 目录 | 用在 | 内容 |
 | --- | --- | --- |
 | `rain-night/` | 第六关“暴雨夜” | `log.md`《值班日志》、`letters.md`《客人来信》、`lines.md`《线路记录》 |
-| `cabinet/` | 前五关换成驿站主线以后（现在还没有关卡读它） | `mailing-rules.md`《寄信须知》、`timetable.md`《线路时刻表》、`prices.md`《价目表》、`lost-and-found.md`《失物招领办法》、`parcels.md`《代收包裹须知》 |
+| `cabinet/` | 第 3–5 关 | `mailing-rules.md`《寄信须知》、`timetable.md`《线路时刻表》、`prices.md`《价目表》、`lost-and-found.md`《失物招领办法》、`parcels.md`《代收包裹须知》 |
 
 改完原文，重新生成快照（不联网）：
 

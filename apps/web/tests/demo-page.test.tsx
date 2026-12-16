@@ -60,7 +60,7 @@ it('opens the demo without a key, shows the reference solution of level 1 and re
   const run = await waitFor(() => { const button = screen.getByRole('button', { name: '运行' }); expect(button.hasAttribute('disabled')).toBe(false); return button; }, { timeout: 20_000 });
   fireEvent.click(run);
   await waitFor(() => expect(requests.some(item => item.startsWith('POST') && item.endsWith('/api/v1/runs'))).toBe(true), { timeout: 20_000 });
-  await waitFor(() => expect(document.body.textContent).toContain('Agent 是一个围绕大模型搭起来的程序'), { timeout: 20_000 });
+  await waitFor(() => expect(document.body.textContent).toContain('准备一个写好收信人名字和地址的信封'), { timeout: 20_000 });
   // 回放出来的结果照常评测：点"评测"，判定通过，但只记成测试成绩。
   const evaluate = await waitFor(() => { const button = screen.getByRole('button', { name: '评测本次结果' }); expect(button.hasAttribute('disabled')).toBe(false); return button; }, { timeout: 20_000 });
   fireEvent.click(evaluate);
@@ -92,7 +92,7 @@ it('walks level 5 in the demo: example text is prefilled, and entering round 2 c
   const enabled = (name: string | RegExp) => waitFor(() => { const button = screen.getByRole('button', { name }); expect(button.hasAttribute('disabled')).toBe(false); return button; }, { timeout: 20_000 });
   // 第 1 轮：建 A、B 两个会话，各存一条输入，不运行。输入框里已经填好示例文字。
   fireEvent.click(screen.getByRole('tab', { name: '会话' }));
-  for (const [name, topic] of [['A', 'arithmetic'], ['B', 'conditionals']] as const) {
+  for (const [name, topic] of [['A', 'mailing'], ['B', 'timetable']] as const) {
     fireEvent.click(await enabled('新建会话'));
     fireEvent.change(await screen.findByLabelText('会话名称'), { target: { value: name } });
     fireEvent.change(screen.getByLabelText('主题'), { target: { value: topic } });
@@ -106,10 +106,10 @@ it('walks level 5 in the demo: example text is prefilled, and entering round 2 c
   fireEvent.click(screen.getByRole('tab', { name: '课程' }));
   fireEvent.click(await enabled('进入第 2 轮'));
   fireEvent.click(screen.getByRole('tab', { name: '会话' }));
-  await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(sessionRoundInput(2, 'conditionals').initial), { timeout: 20_000 });
+  await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(sessionRoundInput(2, 'timetable').initial), { timeout: 20_000 });
   fireEvent.click(await enabled('开始运行'));
-  // B 会话的回放：读条件分支那一页，然后给出笔记。
-  await waitFor(() => expect(document.body.textContent).toContain('Python 条件分支学习笔记'), { timeout: 30_000 });
+  // B 会话的回放：读《线路时刻表》，然后给出笔记。
+  await waitFor(() => expect(document.body.textContent).toContain('线路笔记'), { timeout: 30_000 });
 }, 180_000);
 
 it('shows the way into the demo on the normal page: a link in the level bar and one in the course list', async () => {

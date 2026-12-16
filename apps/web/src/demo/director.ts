@@ -4,7 +4,7 @@
 import { CANVAS_CURRENT_BUDGET } from '@agent-learning/contracts';
 import type { CanvasEvaluationResponse, CanvasGraph, CanvasRunView, CanvasStartRequest, CanvasTarget, ConnectionTarget, CredentialBindingStatus, Message } from '@agent-learning/contracts';
 import { BUILD_LOOP_PROMPTS } from '../../../../packages/levels/src/build-loop';
-import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
+import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
 import type { CanvasLevelId } from '../../../../packages/levels/src/canvas-tasks';
 import { COMPOSE_INPUTS } from '../../../../packages/levels/src/compose-messages';
 import { SESSION_LEVELS } from '../../../../packages/levels/src/session-levels';
@@ -104,7 +104,7 @@ export async function seedDemo(options: DemoSeedOptions): Promise<DemoSeedResult
       }
     } else for (let round = 1; round <= set.teachingRounds; round++) step();
     const passed = await call<{ completion: unknown }>(`/canvas/levels/${levelId}/last-passed`);
-    for (const task of set.cases) { if (!passed.completion) await run(levelId, { kind: 'case', taskSetVersion: '2.0.0', caseId: task.caseId }, demoGraph(levelId)); step(); }
+    for (const task of set.cases) { if (!passed.completion) await run(levelId, { kind: 'case', taskSetVersion: CANVAS_TASKSET_VERSION, caseId: task.caseId }, demoGraph(levelId)); step(); }
   }
 
   // 3. 草稿和教学页：第一次进演示时摆好；之后保留观看的人自己的改动。
