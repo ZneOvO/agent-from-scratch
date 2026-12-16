@@ -2,7 +2,7 @@
 
 这里是教学页的内容源文件，以及生成图解、录像和素材清单的工具。产品只读取生成好的目录和随包素材，运行时不依赖这个目录。
 
-- 现在的规模：6 关，36 页入场教学，32 个主题共 77 页，合计 113 页；8 段录像。`contentVersion` 第一到第五关是 2.2.0，第六关是 1.0.0；`introRevision` 第一、二关是 3，第三到第五关是 2，第六关是 1。
+- 现在的规模：6 关，36 页入场教学，32 个主题共 77 页，合计 113 页；8 段录像。`contentVersion` 第一到第五关是 2.2.0，第六关是 1.0.1；`introRevision` 第一、二关是 3，第三到第五关是 2，第六关是 1。
 - 产物：目录 `apps/web/src/tutorials/catalog/tutorials.json`；素材 `apps/web/public/tutorials/`（图解 `diagrams/v4`，录像 `video/v6`、`video/v7`，清单 `media-manifest.json`）。
 
 ## 文件

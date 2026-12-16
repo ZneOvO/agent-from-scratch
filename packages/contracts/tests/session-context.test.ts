@@ -21,12 +21,12 @@ describe('现在的上下文', () => {
     expect(usedTokens(usage(null))).toBe(950); expect(usedTokens({ inputTokens: 900, outputTokens: null })).toBe(900); expect(usedTokens({ inputTokens: null, outputTokens: 5 })).toBeNull(); expect(usedTokens(null)).toBeNull(); expect(thresholdTokens(12_000, 80)).toBe(9600);
     const check = (used: number | null) => overThreshold({ usedTokens: used, thresholdTokens: 9600, windowTokens: 12_000 }); expect([9600, 9601, null].map(check)).toEqual([false, true, false]);
   });
-  it('按字数估 token：中文和全角标点 0.6，其余 0.3；工具请求的参数也算', () => {
-    expect(estimateTextTokens('一二三四五六七八九十')).toBe(6); expect(estimateTextTokens('，。！？：；（）、～')).toBe(6); expect(estimateTextTokens('abcdefghij')).toBe(3); expect(estimateTextTokens('')).toBe(0);
+  it('按字数估 token：中文和全角标点 0.75，其余 0.3；工具请求的参数也算', () => {
+    expect(estimateTextTokens('一二三四五六七八九十')).toBe(8); expect(estimateTextTokens('，。！？：；（）、～')).toBe(8); expect(estimateTextTokens('abcdefghij')).toBe(3); expect(estimateTextTokens('')).toBe(0);
     expect(estimateMessageTokens([{ role: 'assistant', content: null, tool_calls: [{ id: '1', type: 'function', function: { name: 'abcde', arguments: 'fghij' } }] }])).toBe(3);
   });
-  it('摘要最多 1,200 字；教学窗口不写就没有这一项', () => {
-    expect(CompactionRecordSchema.safeParse({ ...record('a', ['1']), summary: '字'.repeat(1200) }).success).toBe(true); expect(CompactionRecordSchema.safeParse({ ...record('a', ['1']), summary: '字'.repeat(1201) }).success).toBe(false);
+  it('摘要最多 1,900 字；教学窗口不写就没有这一项', () => {
+    expect(CompactionRecordSchema.safeParse({ ...record('a', ['1']), summary: '字'.repeat(1900) }).success).toBe(true); expect(CompactionRecordSchema.safeParse({ ...record('a', ['1']), summary: '字'.repeat(1901) }).success).toBe(false);
     expect(sessionControlLimits()).not.toHaveProperty('contextWindowTokens'); expect(LimitSpecSchema.parse({ ...sessionControlLimits(), contextWindowTokens: 12_000 }).contextWindowTokens).toBe(12_000);
   });
 });

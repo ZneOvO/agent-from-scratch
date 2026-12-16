@@ -25,7 +25,7 @@ test('第六关：第五关通过后解锁；五轮走完，公告漏了要求�
   const enter = async (round: number) => { await tab(page, '课程'); await button(page, `进入第 ${round} 轮`).click(); };
 
   // 第 1 轮：日志占大半；第二次没读资料，它还在。
-  await tab(page, '会话'); await create(page, '暴雨夜'); await run(); await expect(context).toContainText('/ 12,000 token'); await expect(employee).toContainText('一本日志');
+  await tab(page, '会话'); await create(page, '暴雨夜'); await run(); await expect(context).toContainText('/ 14,000 token'); await expect(employee).toContainText('一本日志');
   await run(); await expect(context).toContainText('工具结果'); await expect(context.getByRole('button', { name: '压缩', exact: true })).toHaveCount(0);
 
   // 第 2 轮：先装满，再接线、压缩。没接好时点“压缩”，会说清楚。

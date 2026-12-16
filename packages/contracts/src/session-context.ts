@@ -7,7 +7,7 @@ import type { Message } from './model';
 import { RunReportSchema } from './runtime';
 import type { SessionExecutionIdentity, SessionMessageGroup } from './session';
 
-export const CONTEXT_BOUNDS = Object.freeze({ defaultKeepRecentTokens: 600, maxKeepRecentTokens: 3000, defaultThresholdPercent: 80, minThresholdPercent: 50, maxThresholdPercent: 95, maxSummaryCodePoints: 1200 });
+export const CONTEXT_BOUNDS = Object.freeze({ defaultKeepRecentTokens: 600, maxKeepRecentTokens: 3000, defaultThresholdPercent: 80, minThresholdPercent: 50, maxThresholdPercent: 95, maxSummaryCodePoints: 1900 });
 /** 摘要作为一条用户消息发送，开头固定是这一句。 */
 export const SUMMARY_PREFIX = '以下是之前对话的摘要：';
 export const summaryMessage = (summary: string): Message => ({ role: 'user', content: `${SUMMARY_PREFIX}\n${summary}` });
@@ -24,13 +24,14 @@ export const CONTEXT_ERROR = Object.freeze({
 });
 
 /**
- * 按字数估 token：中日韩文字和全角标点每个 0.6，其余每个 0.3（DeepSeek 文档给的换算）。
+ * 按字数估 token：中日韩文字和全角标点每个 0.75，其余每个 0.3。
+ * DeepSeek 文档给的是 0.6 和 0.3；2026-12-16 用第六关的资料实测，中文约 0.75。
  * 只用来划分近期内容，和给界面显示“约”。教学窗口和自动压缩只看服务商返回的真实数。
  */
 export function estimateTextTokens(text: string): number {
-  let tenths = 0;
-  for (const character of text) tenths += wide(character) ? 6 : 3;
-  return Math.ceil(tenths / 10);
+  let hundredths = 0;
+  for (const character of text) hundredths += wide(character) ? 75 : 30;
+  return Math.ceil(hundredths / 100);
 }
 function wide(character: string): boolean {
   const code = character.codePointAt(0)!;

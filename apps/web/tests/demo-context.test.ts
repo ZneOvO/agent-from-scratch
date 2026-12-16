@@ -61,7 +61,7 @@ describe('演示回放：第六关', () => {
     const response = await control.deliver({ configurationFingerprint: final.configuration.configurationFingerprint, works: [{ topic: 'rain-night', agentSessionId: session.agentSessionId, runs: { notice: final.runId } }] });
     expect(response.report.status, JSON.stringify(response.report)).toBe('passed');
     // 模拟的用量要落在教学窗口讲得通的位置：第 1 轮约四分之一，重读以后超过 80%、但没超出窗口。
-    expect(used[0]).toBeGreaterThan(2500); expect(used[0]).toBeLessThan(6000); expect(used[1]).toBeGreaterThan(9600); expect(used[1]).toBeLessThan(12_000);
+    expect(used[0]).toBeGreaterThan(2500); expect(used[0]).toBeLessThan(6000); expect(used[1]).toBeGreaterThan(11_200); expect(used[1]).toBeLessThan(14_000);
   }, 120_000);
   it('压缩时丢了要求，公告就真的会漏', async () => {
     const { rainNight } = await import('../src/demo/rain-night');

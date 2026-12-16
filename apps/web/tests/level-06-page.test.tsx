@@ -36,12 +36,12 @@ it('登记好了：能按关卡找到页面，图解、剧情、下一步都有'
 describe('跟着五轮走', () => {
   it('每一步的提示和员工的反应都对得上，面板上该有的都有', async () => {
     const { page, at, run, compact } = await open([
-      read([log.url], 440), say('日志整理', 3040), say('提纲', 3480), read([letters.url, lines.url], 3920), say('会被丢掉', 13_170), { text: '一段摘要', usage: { input: 13_400, output: 400 } }, say('新提纲', 1240),
-      { text: '一句话', usage: { input: 13_600 } }, { text: '稳的摘要', usage: { input: 13_600 } }, read([letters.url, lines.url], 1700), say('核对过了', 10_940), { text: '自动写的摘要', usage: { input: 11_400 } }, say('草稿', 1700),
+      read([log.url], 440), say('日志整理', 3040), say('提纲', 3480), read([letters.url, lines.url], 3920), say('会被丢掉', 15_540), { text: '一段摘要', usage: { input: 15_290, output: 400 } }, say('新提纲', 1240),
+      { text: '一句话', usage: { input: 15_600 } }, { text: '稳的摘要', usage: { input: 15_600 } }, read([letters.url, lines.url], 1700), say('核对过了', 12_600), { text: '自动写的摘要', usage: { input: 13_100 } }, say('草稿', 1700),
     ]);
     expect(reaction(at(1))).toBeNull(); expect(nextStep(at(1))).toContain('让它读《值班日志》');
     await run(1); expect(reaction(at(1))).toBe('level-06/log-read'); expect(nextStep(at(1))).toContain('这次不读资料');
-    const first = panel(page, 1); expect(first.text()).toContain('已用 28%'); expect(first.text()).toContain('3,340 / 12,000 token'); expect(first.text()).toContain('空闲'); expect(screen.queryByRole('button', { name: '压缩' })).toBeNull(); cleanup();
+    const first = panel(page, 1); expect(first.text()).toContain('已用 24%'); expect(first.text()).toContain('3,340 / 14,000 token'); expect(first.text()).toContain('空闲'); expect(screen.queryByRole('button', { name: '压缩' })).toBeNull(); cleanup();
     await run(1); expect(reaction(at(1))).toBe('level-06/second-run');
 
     expect(nextStep(at(2, { wiringDone: false }))).toContain('再读两份资料'); await run(2); expect(reaction(at(2))).toBe('level-06/overflow');
@@ -63,8 +63,8 @@ describe('跟着五轮走', () => {
     await page.control.chooseCompaction(page.control.contextStatus(solution(2))!.trials[1]!.compactionId);
 
     expect(nextStep(at(4, { wiringDone: false }))).toContain('检查用量'); expect(nextStep(at(4))).toContain('重读两份资料'); await run(4); expect(nextStep(at(4))).toContain('会先自动压缩');
-    const near = panel(page, 4); expect(near.text()).toContain('下次运行：会先自动压缩（上次用了 11,240 token，超过 9,600）'); expect(near.text()).toContain('80% 自动压缩'); cleanup();
-    await run(4); expect(page.control.getSnapshot().compaction).toMatchObject({ trigger: 'automatic', status: 'completed' }); expect(panel(page, 4).text()).toContain('下次运行：不会自动压缩（离阈值还差 7,600 token）'); cleanup();
+    const near = panel(page, 4); expect(near.text()).toContain('下次运行：会先自动压缩（上次用了 12,900 token，超过 11,200）'); expect(near.text()).toContain('80% 自动压缩'); cleanup();
+    await run(4); expect(page.control.getSnapshot().compaction).toMatchObject({ trigger: 'automatic', status: 'completed' }); expect(panel(page, 4).text()).toContain('下次运行：不会自动压缩（离阈值还差 9,200 token）'); cleanup();
     expect(nextStep(at(5))).toContain('一个字都不改');
     // 评测结果最优先。
     const report = (status: 'passed' | 'not_passed') => ({ status }) as SubmissionReport; expect(reaction(at(5, { report: report('passed') }))).toBe('level-06/passed'); expect(reaction(at(5, { report: report('not_passed') }))).toBe('level-06/rejected');
