@@ -1,10 +1,10 @@
 import {
   CallRecordSchema, DiagnosticSchema, ExecutionEvidenceSchema, JsonValueSchema, ModelDeltaSchema, ModelRequestSchema, ModelResponseSchema,
-  CANVAS_VERSION, PLATFORM_DEFAULTS, PreparedRunSchema, RunReportSchema, StepResultSchema, ToolInvocationSchema,
+  CANVAS_VERSION, CONTEXT_ERROR, PLATFORM_DEFAULTS, PreparedRunSchema, RunReportSchema, StepResultSchema, ToolInvocationSchema,
   ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_VERSION, toolRequestsPerResponse, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, utf8ByteLength
 } from '@agent-learning/contracts';
 import type {
-  ActivationOutput, BudgetUsage, CallRecord, CapabilityContext, CapabilityRegistration, ContentRef,
+  ActivationOutput, BudgetUsage, CallRecord, CapabilityContext, CapabilityRegistration, ComponentGroup, ContentRef,
   Diagnostic, ExternalCallContext, InputRef, JsonObject, JsonValue, ModelRequest, ModelResponse,
   NodeSpec, PreparedRun, Result, RunHandle, RunObservation, RunReport, RunStatus, RuntimeDependencies, ExecutionEvidence,
   RuntimeService, TerminalRunStatus, ToolInvocation, ToolResult, Message, ToolExecutionBinding, ToolRequest
@@ -102,6 +102,8 @@ function newTaskSize(prepared: PreparedRun): number {
   return canvasInputs && typeof prepared.input.task.currentInput === 'string'
     ? codePoints(prepared.input.task.currentInput) : taskSize(prepared.input.task);
 }
+/** 只运行一组组件时，是哪一组。 */
+function selectedGroup(prepared: PreparedRun): ComponentGroup | undefined { return prepared.groupId === undefined ? undefined : prepared.program.groups?.find(group => group.groupId === prepared.groupId); }
 function cloneObject(value: JsonObject): JsonObject { return structuredClone(value); }
 
 /** An in-memory, single-Agent scheduler. Construct one service for a server process. */
@@ -164,7 +166,7 @@ export class MemoryRuntimeService implements RuntimeService {
         const batch = run.batches.get(response.callId);
         if (!batch || batch.results.length !== calls.length || (results !== undefined && stableJson(results) !== stableJson(batch.results)) || (messages !== undefined && stableJson(messages) !== stableJson(batch.appended))) throw fault('SESSION_GROUP_INVALID', 'Session boundary requires the trusted complete ordered tool batch.', 'protocol');
       } else if (results?.length) throw fault('SESSION_GROUP_INVALID', 'Ordinary answer cannot include tool results.', 'protocol');
-    });
+    }, { taskless: fixed.groupId !== undefined, ...(fixed.limits.contextWindowTokens === undefined ? {} : { windowTokens: fixed.limits.contextWindowTokens }) });
     this.runs.set(id, run);
     journal.append({ type: 'run.status', payload: { status: 'queued' } });
     this.queue.push(id);
@@ -247,6 +249,8 @@ export class MemoryRuntimeService implements RuntimeService {
     const nodeIds = new Set(agent.flow.nodes.map(node => node.id));
     if (nodeIds.size !== agent.flow.nodes.length) add('PROGRAM_NODE_IDS', 'Program node IDs must be unique.');
     if (new Set(prepared.bindings.map(binding => binding.bindingId)).size !== prepared.bindings.length) add('PROGRAM_BINDINGS', 'Prepared binding IDs must be unique.');
+    for (const group of program.groups ?? []) if (group.agentSpecId !== agent.id || group.nodeIds.some(id => !nodeIds.has(id)) || !group.nodeIds.includes(group.entryNodeId) || !group.nodeIds.includes(group.exitNodeId)) add('PROGRAM_GROUP', 'Component group references are invalid.');
+    if (prepared.groupId !== undefined && (!selectedGroup(prepared) || !dependencies.sessionPort)) add('PROGRAM_GROUP', 'The selected component group is not part of this program, or has no session to work on.');
     const exits = new Set<string>();
     for (const edge of agent.flow.edges) {
       const key = JSON.stringify([edge.from, edge.exit]);
@@ -353,8 +357,8 @@ export class MemoryRuntimeService implements RuntimeService {
     run.startedAt = this.now();
     run.journal.append({ ...this.identity(run), type: 'run.status', payload: { status: 'running' } });
     this.startClock(run);
-    const flow = run.prepared.program.agents[0]!.flow;
-    let current = flow.entryNodeId;
+    const flow = run.prepared.program.agents[0]!.flow, group = selectedGroup(run.prepared);
+    let current = group?.entryNodeId ?? flow.entryNodeId;
     let activation: Activation | undefined;
     try {
       if (run.session) await run.session.prepare();
@@ -412,7 +416,8 @@ export class MemoryRuntimeService implements RuntimeService {
         run.outputs = cloneObject(result.outputs);
         if (result.stateChanges.length) run.journal.append({ ...this.identity(run, activation), type: 'state.changed', payload: { keys: result.stateChanges.map(change => change.key) } });
         run.journal.append({ ...this.identity(run, activation), type: 'node.completed', payload: { exit: result.exit, outputs: result.outputs } });
-        const edge = flow.edges.find(item => item.from === node.id && item.exit === result.exit);
+        // 只运行一组组件时，到它的出口就结束，不管后面还接着什么。
+        const edge = node.id === group?.exitNodeId ? undefined : flow.edges.find(item => item.from === node.id && item.exit === result.exit);
         if (!edge) { this.finish(run, 'completed'); return; }
         const traversed = { fromActivationId: id, ...edge, backEdge: run.prepared.program.loopRegions.some(region => region.backEdges.some(back => back.from === edge.from && back.exit === edge.exit && back.to === edge.to)) };
         this.retainEvidence(run, traversed); run.evidence.controlEdges.push(traversed);
@@ -562,7 +567,18 @@ export class MemoryRuntimeService implements RuntimeService {
     const evidence = { activationId: activation.id, request: structuredClone(fixed), response: structuredClone(valid.data) };
     this.retainEvidence(run, evidence); run.evidence.modelCalls.push(evidence);
     run.session?.request(valid.data, fixed);
+    await this.checkWindow(run, activation, valid.data, fixed);
     return valid.data;
+  }
+
+  /** 教学窗口。先存下真实用量，再判断；超过就停，这次回答还没交给后面的组件，所以不会保存。写摘要的调用要读完整段旧内容，不受它限制，也不算“上一次的用量”。 */
+  private async checkWindow(run: Run, activation: Activation, response: ModelResponse, request: ModelRequest): Promise<void> {
+    const window = run.prepared.limits.contextWindowTokens;
+    if (window === undefined || run.prepared.program.groups?.some(group => group.nodeIds.includes(activation.node.id))) return;
+    await run.session?.usage(response, request, activation.controller.signal);
+    this.ensureRunning(run, activation);
+    const input = response.usage?.inputTokens ?? null;
+    if (input !== null && input > window) this.exhaust(run, CONTEXT_ERROR.window, `这次发给模型 ${input} token，超过了教学窗口 ${window} token。运行停下了，这次的回答没有保存。`);
   }
 
   private assertToolResponse(run: Run, response: ModelResponse): void {

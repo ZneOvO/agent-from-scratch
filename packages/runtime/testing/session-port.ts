@@ -1,11 +1,14 @@
-import { InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, SessionHistorySchema, SessionInputSchema } from '@agent-learning/contracts';
-import type { CallRecord, InputConsumption, ModelRequest, NextTaskIntent, SaveAcknowledgement, SaveCheckpoint, SessionExecutionIdentity, SessionHistory, SessionInput, SessionPort } from '@agent-learning/contracts';
+import { InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, sessionContextView, SessionHistorySchema, SessionInputSchema } from '@agent-learning/contracts';
+import type { CallRecord, CompactionDraft, ContextUsage, InputConsumption, ModelRequest, NextTaskIntent, SaveAcknowledgement, SaveCheckpoint, SessionContextArchive, SessionContextPort, SessionExecutionIdentity, SessionHistory, SessionInput, SessionPort } from '@agent-learning/contracts';
 import { abortable, fault } from '../src/fault';
 import { sessionDigest } from '../src/session';
 
 export interface MemorySessionPortOptions {
   identity: Omit<SessionExecutionIdentity, 'runId'>;
-  initial: SessionInput;
+  /** 不写就是不带任务的压缩运行。 */
+  initial?: SessionInput;
+  /** 写了才有上下文管理。 */
+  context?: SessionContextArchive;
   history?: SessionHistory;
   automaticTasksStarted?: number;
   autoAcknowledge?: boolean;
@@ -33,11 +36,22 @@ export class MemorySessionPort implements SessionPort {
   private saved = new Map<string, SaveAcknowledgement>();
   private savePromises = new Map<string, Promise<SaveAcknowledgement>>();
   private claimedIntent: NextTaskIntent | null = null;
+  readonly usages: Pick<ContextUsage, 'callId' | 'inputTokens' | 'outputTokens' | 'estimatedInputTokens'>[] = [];
+  readonly compactions: CompactionDraft[] = [];
+  readonly context?: SessionContextPort;
   constructor(private readonly options: MemorySessionPortOptions) {
     this.identity = structuredClone(options.identity);
-    const initial = SessionInputSchema.parse(options.initial);
-    this.inputs.set(initial.inputId, initial);
-    this.sequence = initial.sequence;
+    if (options.initial) {
+      const initial = SessionInputSchema.parse(options.initial);
+      this.inputs.set(initial.inputId, initial);
+      this.sequence = initial.sequence;
+    }
+    let context = options.context;
+    if (context) this.context = {
+      read: async identity => { this.assert(identity); return structuredClone(sessionContextView({ session: this.identity, history: this.history, context })); },
+      recordUsage: async (identity, usage) => { this.assert(identity); this.usages.push(usage); },
+      update: async (identity, draft) => { this.assert(identity); this.compactions.push(draft); context = { ...context!, applied: [...context!.applied, draft.compactionId], compactions: [...context!.compactions, { ...draft, trigger: 'automatic', createdAt: '2026-12-15T00:00:00.000Z' }] }; },
+    };
     this.history = SessionHistorySchema.parse(options.history ?? { workspaceId: this.identity.workspaceId, agentSessionId: this.identity.agentSessionId, revision: 0, groups: [], messages: [], unverifiableGroupIds: [] });
   }
   private assert(identity: SessionExecutionIdentity) {
@@ -52,7 +66,7 @@ export class MemorySessionPort implements SessionPort {
   async prepareRun(runId: string, signal: AbortSignal) {
     if (this.runId && this.runId !== runId) throw fault('SESSION_WORKSPACE_ACTIVE', 'This port is bound to another Run.', 'configuration');
     this.runId = runId;
-    return this.consume(`initial-${runId}`, [...this.inputs.values()].filter(input => input.inputId === this.options.initial.inputId && ['pending', 'paused'].includes(input.state)), signal);
+    return this.consume(`initial-${runId}`, [...this.inputs.values()].filter(input => input.inputId === this.options.initial?.inputId && ['pending', 'paused'].includes(input.state)), signal);
   }
   private async consume(boundaryId: string, pending: SessionInput[], signal: AbortSignal) {
     const identity = { ...this.identity, runId: this.runId! };

@@ -1,6 +1,7 @@
 import { BuildRulesSchema, FixedInputSchema, ProgramSchema, SolutionSpecSchema, toolRequestsPerResponse, validateCapabilityRegistration, VERSIONS } from '@agent-learning/contracts';
-import type { BindingDescription, BuildRules, CapabilityRegistry, CompileResult, DependencySnapshot, Diagnostic, FixedInput, InputRef, JsonObject, JsonValue, NodeSpec, Program, SolutionSpec } from '@agent-learning/contracts';
+import type { BindingDescription, BuildRules, CapabilityRegistry, CompileResult, DependencySnapshot, Diagnostic, FixedInput, FlowSpec, InputRef, JsonObject, JsonValue, NodeSpec, Program, SolutionSpec } from '@agent-learning/contracts';
 import { BranchConfig, ConversationConfig, LoopToolsConfig, MessagesConfig, ModelConfig, StateConfig, ToolsConfig, stableJson } from '../../capabilities/src/schema';
+import { checkGroupWires, detachedGroupNodes, findCompactionGroup, groupIssue } from './component-group';
 import { expandFlow } from './expand';
 import { analyzeFlow, diagnostic } from './graph';
 import { renderCode } from './projection';
@@ -49,7 +50,11 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
     if (!fixed.success) return { ok: false, diagnostics: fixed.error.issues.map(issue => diagnostic('FIXED_INPUT', ['fixedInput', ...issue.path.map(String)], issue.message)) };
   }
   const agent = solution.agents[0]!;
-  const fail = (code: string, nodeId: string, path: string[], message: string) => diagnostics.push({ ...diagnostic(code, ['agents', agent.id, 'flow', 'nodes', nodeId, ...path], message), nodeId, agentSpecId: agent.id });
+  // 和主流程不相连的压缩组件群没接好时，主流程照常能运行：它的问题单独收着，记成提醒。
+  let detached = new Set<string>();
+  const warnings: Diagnostic[] = [];
+  const warn = (code: string, nodeId: string, path: string[], message: string) => { warnings.push({ ...groupIssue(code, ['agents', agent.id, 'flow', 'nodes', nodeId, ...path], message), nodeId, agentSpecId: agent.id }); };
+  const fail = (code: string, nodeId: string, path: string[], message: string) => { if (detached.has(nodeId)) warn(code, nodeId, path, message); else diagnostics.push({ ...diagnostic(code, ['agents', agent.id, 'flow', 'nodes', nodeId, ...path], message), nodeId, agentSpecId: agent.id }); };
   const checkRegistration = (node: NodeSpec, user: boolean) => {
     const registration = registry.getRegistration(node.kind, node.version);
     if (!registration) { fail('UNREGISTERED_CAPABILITY', node.id, ['kind'], `Capability ${node.kind}@${node.version} is not registered`); return; }
@@ -70,6 +75,7 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
   diagnostics.push(...expanded.diagnostics);
   const flow = expanded.flow;
   const nodes = new Map(flow.nodes.map(node => [node.id, node]));
+  detached = detachedGroupNodes(flow);
   if (nodes.size !== flow.nodes.length) fail('DUPLICATE_NODE', flow.entryNodeId || 'entry', [], 'Node IDs must be unique, including composite namespaces');
   if (!nodes.has(flow.entryNodeId)) fail('FLOW_ENTRY', flow.entryNodeId || 'entry', [], 'Flow requires one existing entry node');
   for (const edge of flow.edges) {
@@ -86,6 +92,8 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
       const edges = flow.edges.filter(edge => edge.from === node.id && edge.exit === exit);
       const mappedContinuation = node.kind === 'finish' && exit === 'done' && edges.length === 1 && expanded.finishContinuations.has(edges[0]!);
       const terminal = node.kind === 'finish' && exit === 'done' && !mappedContinuation;
+      // 单独的组件群到“更新上下文”为止，它后面不用接；接进主流程以后就要接。
+      if (node.kind === 'context.update' && detached.has(node.id) && !edges.length) continue;
       if (edges.length !== (terminal ? 0 : 1)) fail('EXIT_COVERAGE', node.id, ['edges', exit], terminal ? 'Finish must have no outgoing control edge' : 'Every declared exit requires exactly one control edge');
     }
     const config = registration.configValidator.safeParse(node.config);
@@ -113,9 +121,25 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
     }
     validateNodeBindings(node, solution, rules, options, fail);
   }
-  if (diagnostics.length) return { ok: false, diagnostics: locateDiagnostics(diagnostics, expanded.sourceMap) };
-  const analysis = analyzeFlow(flow, agent.id, fail);
-  if (diagnostics.length) return { ok: false, diagnostics: locateDiagnostics(diagnostics, expanded.sourceMap) };
+  checkGroupWires(flow, fail);
+  const located = () => locateDiagnostics([...diagnostics, ...warnings], expanded.sourceMap);
+  if (diagnostics.length) return { ok: false, diagnostics: located() };
+  const within = (ids: ReadonlySet<string>): FlowSpec => ({ entryNodeId: flow.entryNodeId, nodes: flow.nodes.filter(node => ids.has(node.id)), edges: flow.edges.filter(edge => ids.has(edge.from) && ids.has(edge.to)) });
+  const mainIds = new Set(flow.nodes.map(node => node.id).filter(id => !detached.has(id)));
+  const analysis = analyzeFlow(detached.size ? within(mainIds) : flow, agent.id, fail);
+  if (diagnostics.length) return { ok: false, diagnostics: located() };
+  // 单个组件已经有问题时，不再往下报接线的问题。
+  const compaction = warnings.length ? undefined : findCompactionGroup(flow, agent.id, warn);
+  const included = new Set([...mainIds, ...compaction?.group.nodeIds ?? []]);
+  const unexplained = compaction || !warnings.length ? [...detached].filter(id => !included.has(id)) : [];
+  for (const id of unexplained) warn('UNREACHABLE_NODE', id, [], 'Node is not part of the compaction group');
+  if (compaction) {
+    analysis.loopRegions.push(...compaction.analysis.loopRegions.filter(region => !analysis.loopRegions.some(item => item.regionId === region.regionId)));
+    analysis.inputAvailability.push(...compaction.analysis.inputAvailability.filter(item => detached.has(item.nodeId)));
+  }
+  const omitted = included.size < flow.nodes.length;
+  // 下面查的是组件的定义对不对，哪个组件都不能放过。
+  detached = new Set();
   const used = [...agent.flow.nodes, ...flow.nodes];
   const dependencies: DependencySnapshot[] = structuredClone(options.dependencies ?? []);
   for (const node of used) {
@@ -131,13 +155,13 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
   }
   if (diagnostics.length) return { ok: false, diagnostics };
   for (const binding of solution.bindings) if (binding.kind === 'tool') dependencies.push({ kind: 'tool', id: binding.tool, version: binding.version, digest: `canonical-json:${stableJson(binding)}`, content: JSON.parse(stableJson(binding)) as JsonValue });
-  const program: Program = { programVersion: VERSIONS.program, solutionSchemaVersion: VERSIONS.solutionSchema, agents: [{ ...agent, flow }], entryAgentId: solution.entryAgentId, bindings: structuredClone(solution.bindings), dependencies, sourceMap: expanded.sourceMap, ...analysis };
+  const program: Program = { programVersion: VERSIONS.program, solutionSchemaVersion: VERSIONS.solutionSchema, agents: [{ ...agent, flow: omitted ? within(included) : flow }], entryAgentId: solution.entryAgentId, bindings: structuredClone(solution.bindings), dependencies, sourceMap: omitted ? { entries: expanded.sourceMap.entries.filter(entry => included.has(entry.nodeId)) } : expanded.sourceMap, ...analysis, ...(compaction ? { groups: [compaction.group] } : {}) };
   const projection = renderCode(program, registry);
   if (!projection.ok) return { ok: false, diagnostics: projection.diagnostics };
   program.sourceMap = projection.value.sourceMap;
   const checked = ProgramSchema.safeParse(program);
   if (!checked.success) return { ok: false, diagnostics: checked.error.issues.map(issue => diagnostic('PROGRAM_SCHEMA', issue.path.map(String), issue.message)) };
-  return deepFreeze({ ok: true, solution, program, sourceMap: program.sourceMap, code: projection.value.code, diagnostics: [] });
+  return deepFreeze({ ok: true, solution, program, sourceMap: program.sourceMap, code: projection.value.code, diagnostics: located() });
 }
 
 function locateDiagnostics(diagnostics: Diagnostic[], sourceMap: Program['sourceMap']): Diagnostic[] {

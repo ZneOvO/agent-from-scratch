@@ -1,7 +1,10 @@
-import { InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, SessionHistorySchema, SessionMessageGroupSchema, projectToolResult, sha256Hex } from '@agent-learning/contracts';
-import type { ControlledSessionHandle, InputConsumption, Message, ModelRequest, ModelResponse, SessionExecutionIdentity, SessionInput, SessionPort, ToolResult } from '@agent-learning/contracts';
+import { applyCompaction, CONTEXT_BOUNDS, CONTEXT_ERROR, estimateMessageTokens, InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, SessionHistorySchema, SessionMessageGroupSchema, projectToolResult, sha256Hex, thresholdTokens, usedTokens } from '@agent-learning/contracts';
+import type { CompactionDraft, CompactionSettings, ControlledContextHandle, ControlledSessionHandle, InputConsumption, Message, ModelRequest, ModelResponse, SessionExecutionIdentity, SessionContextPort, SessionContextView, SessionInput, SessionPort, ToolResult } from '@agent-learning/contracts';
 import { stableJson } from '../../capabilities/src/schema';
 import { fault } from './fault';
+
+/** 一次划分：旧内容换成哪几段的摘要，近期留下什么，要留哪些用户原话。 */
+interface ContextSplit { view: SessionContextView; old: Message[]; recent: Message[]; userMessages: string[]; summarizedGroupIds: string[]; settings: CompactionSettings }
 
 export function sessionDigest(value: unknown): string { return sha256Hex(stableJson(value)); }
 /** Runtime-owned group construction. A port cannot make an unprocessed response complete. */
@@ -17,14 +20,20 @@ export class RunSession {
   private requestInputs = new Map<string, string[]>();
   private boundaries = new Map<string, { messages: Message[]; inputs: SessionInput[]; consumption: InputConsumption }>();
   private blocked = false;
+  // 上下文管理：这次运行读到过的上下文、划分的结果和模型的回复。“更新上下文”要拿它们核对。
+  private views: SessionContextView[] = [];
+  private splits: ContextSplit[] = [];
+  private responses: ModelResponse[] = [];
 
-  constructor(private readonly port: SessionPort, runId: string, private readonly signal: AbortSignal, private readonly assertResponse: (response: ModelResponse, results?: ToolResult[], messages?: Message[]) => void) { this.identity = { ...structuredClone(port.identity), runId }; }
+  /** taskless：只运行压缩组件群，不带任务。windowTokens：这一关的教学窗口，没开就不写。 */
+  constructor(private readonly port: SessionPort, runId: string, private readonly signal: AbortSignal, private readonly assertResponse: (response: ModelResponse, results?: ToolResult[], messages?: Message[]) => void, private readonly options: { taskless?: boolean; windowTokens?: number } = {}) { this.identity = { ...structuredClone(port.identity), runId }; }
   private scope(value: SessionExecutionIdentity) {
     if (Object.keys(this.identity).some(key => Reflect.get(value, key) !== Reflect.get(this.identity, key))) throw fault('SESSION_SCOPE', 'Port returned a different session/run execution identity.', 'protocol');
   }
   async prepare() {
     const consumption = InputConsumptionSchema.parse(await this.port.prepareRun(this.identity.runId, this.signal));
-    if (!consumption.inputs.length) throw fault('SESSION_INPUT_CONSUMED', 'A new Run requires a newly durably consumed initial/selected task.', 'configuration');
+    if (this.options.taskless) { if (consumption.inputs.length) throw fault('SESSION_SCOPE', 'A compaction run must not consume any input.', 'protocol'); }
+    else if (!consumption.inputs.length) throw fault('SESSION_INPUT_CONSUMED', 'A new Run requires a newly durably consumed initial/selected task.', 'configuration');
     this.acceptConsumption(consumption);
   }
   async guard(signal: AbortSignal) {
@@ -43,7 +52,13 @@ export class RunSession {
     if (!old) this.consumptions.push(structuredClone(consumption));
     this.revision = Math.max(this.revision, consumption.savedRevision);
   }
-  request(response: ModelResponse, request: ModelRequest) { this.requests.set(response.callId, structuredClone(request)); }
+  request(response: ModelResponse, request: ModelRequest) { this.requests.set(response.callId, structuredClone(request)); if (this.port.context) this.responses.push(structuredClone(response)); }
+  /** 一次普通调用返回了：先存下真实用量，再做别的。没开教学窗口的关卡不记。 */
+  async usage(response: ModelResponse, request: ModelRequest, signal: AbortSignal) {
+    if (!this.port.context) return;
+    try { await this.port.context.recordUsage(this.identity, { callId: response.callId, inputTokens: response.usage?.inputTokens ?? null, outputTokens: response.usage?.outputTokens ?? null, estimatedInputTokens: estimateMessageTokens(request.messages) }, signal); }
+    catch (error) { this.blocked = true; throw error; }
+  }
   requestProof(request: ModelRequest): { inputIds: string[]; groupIds: string[] } {
     // Match logical messages without merging or rewriting them. Each input has a separate user.
     const inputs = this.consumptions.flatMap(item => item.inputs).filter(input => !this.savedInputs.has(input.inputId));
@@ -60,6 +75,11 @@ export class RunSession {
       });
       if (included && group.trusted) groupIds.push(group.id);
     }
+    // 留下的用户原话可能和这次的任务一字不差。上下文整段都是以前的内容，不能当成这次的输入。
+    for (const block of [...this.views.map(view => view.messages), ...this.splits.map(split => split.old)]) if (block.length) {
+      const start = request.messages.findIndex((_message, index) => stableJson(request.messages.slice(index, index + block.length)) === stableJson(block));
+      if (start >= 0) block.forEach((_item, offset) => historicalPositions.add(start + offset));
+    }
     let cursor = 0;
     for (const input of inputs) {
       const index = request.messages.findIndex((message, position) => position >= cursor && !historicalPositions.has(position) && message.role === 'user' && message.content === input.text);
@@ -75,6 +95,7 @@ export class RunSession {
   end(status: Parameters<SessionPort['end']>[1]) { this.port.end(this.identity, status); }
   handle(signal: AbortSignal): ControlledSessionHandle {
     return {
+      ...(this.port.context && this.options.windowTokens !== undefined ? { context: this.contextHandle(this.port.context, this.options.windowTokens, signal) } : {}),
       load: async () => {
         const history = SessionHistorySchema.parse(await this.port.load(this.identity, signal));
         if (history.workspaceId !== this.identity.workspaceId || history.agentSessionId !== this.identity.agentSessionId) throw fault('SESSION_SCOPE', 'Loaded history belongs to a different session.', 'protocol');
@@ -144,6 +165,48 @@ export class RunSession {
         if (intent.savedRevision !== this.revision || intent.completedCallId !== response.callId || intent.input.kind !== 'followUp' || intent.input.agentSessionId !== this.identity.agentSessionId) throw fault('SESSION_SCOPE', 'Continuation intent does not match the saved task.', 'protocol');
         return intent;
       }
+    };
+  }
+  private contextHandle(port: SessionContextPort, windowTokens: number, signal: AbortSignal): ControlledContextHandle {
+    const same = (a: unknown, b: unknown) => stableJson(a) === stableJson(b);
+    return {
+      read: async () => {
+        const view = await port.read(this.identity, signal);
+        if (view.workspaceId !== this.identity.workspaceId || view.agentSessionId !== this.identity.agentSessionId) throw fault('SESSION_SCOPE', 'Loaded context belongs to a different session.', 'protocol');
+        this.revision = Math.max(this.revision, view.revision); this.views.push(structuredClone(view));
+        for (const group of view.groups) if (!this.loadedGroups.some(item => item.id === group.messageGroupId)) this.loadedGroups.push({ id: group.messageGroupId, messages: structuredClone(group.messages), trusted: !view.untrustedGroupIds.includes(group.messageGroupId) });
+        return structuredClone(view.messages);
+      },
+      split: (messages, settings) => {
+        const view = this.views.findLast(item => same(item.messages, messages));
+        if (!view) throw fault(CONTEXT_ERROR.source, '“划分历史”的“上下文”要接“读取上下文”给出的内容。', 'configuration');
+        // 从最新一段往前留，放得下才留。一段就是存进会话的一组：工具请求和它的全部结果在同一组里。
+        let start = view.groups.length, size = 0;
+        while (start > 0) { size += estimateMessageTokens(view.groups[start - 1]!.messages); if (size > settings.keepRecentTokens) break; start--; }
+        const replaced = view.groups.slice(0, start), recent = view.groups.slice(start).flatMap(group => structuredClone(group.messages));
+        if (!replaced.length) throw fault(CONTEXT_ERROR.nothingOld, '没有可以整理的旧内容：对话还没有，或者全都算近期内容。', 'configuration');
+        const old = messages.slice(0, messages.length - recent.length);
+        // 以前留下的用户原话还在上下文里，接着留。
+        const userMessages = settings.keepUserMessages ? [...view.compaction?.userMessages ?? [], ...replaced.flatMap(group => group.messages.flatMap(message => message.role === 'user' ? [message.content] : []))] : [];
+        this.splits.push({ view, old: structuredClone(old), recent, userMessages, summarizedGroupIds: [...view.compaction?.summarizedGroupIds ?? [], ...replaced.map(group => group.messageGroupId)], settings: { ...settings } });
+        return { old: structuredClone(old), recent: structuredClone(recent) };
+      },
+      update: async (summary, recent) => {
+        const split = this.splits.findLast(item => same(item.recent, recent));
+        if (!split) throw fault(CONTEXT_ERROR.split, '“更新上下文”的“近期内容”要接“划分历史”给出的“近期内容”。', 'configuration');
+        const response = this.responses.findLast(item => (item.message.content ?? '') === summary), request = response && this.requests.get(response.callId);
+        if (!response || !request || !request.messages.some((_message, index) => same(request.messages.slice(index, index + split.old.length), split.old))) throw fault(CONTEXT_ERROR.summarySource, '摘要要由模型来写，而且写之前要读到全部旧内容。检查“旧内容”和“摘要”的接线。', 'configuration');
+        if (response.finishReason === 'length') throw fault('MODEL_OUTPUT_LENGTH', 'Model output reached its public output limit.', 'limit');
+        if (response.completion !== 'complete' || response.message.tool_calls?.length) throw fault('MODEL_RESPONSE_INCOMPLETE', 'An incomplete response cannot become a summary.', 'protocol');
+        if (!summary.trim()) throw fault(CONTEXT_ERROR.summaryEmpty, '模型写的摘要是空的。', 'solution');
+        const length = [...summary].length;
+        if (length > CONTEXT_BOUNDS.maxSummaryCodePoints) throw fault(CONTEXT_ERROR.summaryTooLong, `摘要有 ${length} 字，最多 ${CONTEXT_BOUNDS.maxSummaryCodePoints} 字。`, 'limit');
+        const body = { summary, userMessages: split.userMessages, summarizedGroupIds: split.summarizedGroupIds }, { messages } = applyCompaction(split.view.groups, body);
+        const draft: CompactionDraft = { ...body, compactionId: `compaction-${sessionDigest([this.identity.runId, response.callId]).slice(0, 32)}`, workspaceId: this.identity.workspaceId, agentSessionId: this.identity.agentSessionId, runId: this.identity.runId, callId: response.callId, settings: split.settings, estimatedTokens: { before: estimateMessageTokens(split.view.messages), after: estimateMessageTokens(messages) }, request: structuredClone(request), usage: response.usage };
+        try { await port.update(this.identity, draft, signal); } catch (error) { this.blocked = true; throw error; }
+        return messages;
+      },
+      check: async percent => ({ usedTokens: usedTokens((await port.read(this.identity, signal)).usage), thresholdTokens: thresholdTokens(windowTokens, percent), windowTokens }),
     };
   }
 }

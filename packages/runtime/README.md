@@ -30,7 +30,7 @@
 | --- | --- |
 | `src/runtime.ts` | `MemoryRuntimeService`：启动检查、排队、执行循环、输入解析、上限、模型和工具调用、工具批次、报告 |
 | `src/events.ts` | `EventJournal`：脱敏、序号、缓冲淘汰、大内容引用 |
-| `src/session.ts` | `RunSession`：会话输入消费、存盘点、补充、续接任务；`sessionDigest` |
+| `src/session.ts` | `RunSession`：会话输入消费、存盘点、补充、续接任务；上下文的读取、划分、更新和检查；`sessionDigest` |
 | `src/fault.ts` | `RuntimeFault`、`failureDiagnostic`、`abortable` |
 | `testing/session-port.ts` | `MemorySessionPort` |
 | `tests/fixtures.ts` | 测试用的依赖、程序和适配器替身。authoring、environments 的测试也导入它 |
@@ -62,9 +62,14 @@
 - **保留时间**：终态后默认保留 30 分钟，到期报告、事件、内容一起删除。**token 用量**：只要有一次调用没给用量，报告里的总量就是 `null`。
 - **会话**（`session.ts`）：新运行必须先消费到至少一条输入（`SESSION_INPUT_CONSUMED`）；存盘失败后本次运行不再发任何调用（`SESSION_SAVE_FAILED`）；没存盘就不能续接下一任务（`SESSION_NOT_SAVED`）。
 
+- **只运行一组组件**：`prepared.groupId` 写了，就从那一组的入口开始，做完出口组件就结束，不管后面还接着什么。这种运行不带任务：`prepareRun` 返回的输入必须是空的。
+- **教学窗口**（`checkWindow`）：`limits.contextWindowTokens` 写了才有。一次调用返回以后，先通过 `recordUsage` 存下真实用量，再判断；真实输入大于窗口报 `CONTEXT_WINDOW_EXCEEDED`，运行失败，那次回答不交给后面的组件，所以不会保存。服务商没返回用量就不判断。组件群里的调用（写摘要）不受限，也不记成“上一次的用量”。
+- **划分历史**：一段就是存进会话的一组，工具请求和它的全部结果在同一组里，不会拆开。从最新一段往前留，加上它超过设置就停。没有旧内容时报 `CONTEXT_NOTHING_OLD`，不调用模型。
+- **更新上下文之前的核对**：近期内容要来自这次运行的“划分历史”；摘要要是这次运行里模型写的，而且那次请求里有全部旧内容；没被截断、不是空的、不超过 1 200 字。有一条不满足就报错，什么都不改。错误码在 contracts 的 `CONTEXT_ERROR`。
+
 ## 测试
 
-- 位置：`tests/`，6 个测试文件：`runtime`、`events`、`tool-loop`、`canvas-input`、`session`、`continuation`。只跑这个包：`corepack pnpm exec vitest run packages/runtime`。
+- 位置：`tests/`，8 个测试文件：`runtime`、`events`、`tool-loop`、`canvas-input`、`session`、`context`、`continuation`、`wait-for-user`。只跑这个包：`corepack pnpm exec vitest run packages/runtime`。
 - 全部通过。`continuation.test.ts` 原有一个重放三轮续跑的用例，读的夹具文件不在仓库里，2026-12-14 已删除（见[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.9 节）。
 - 测试用可控的 Promise 和注入的时钟，不联网。部分测试用 `typescript` 转译生成的代码，并用到 authoring 的 `fixtures/` 和 `packages/contracts/fixtures`。
 

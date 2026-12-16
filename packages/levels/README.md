@@ -20,7 +20,7 @@
 - 第五关方案：`importBuildLoopToSession(completion)` / `importBuildLoopExecution(solution)`（从第四关方案生成起点）、`advanceSessionSolution(previous, round)`（进入下一轮，新组件留空待接）、`sessionRoundReference(source, round)`（参考接线）、`sessionRoundScope(solution, round)`（这一轮能改哪些端口）、`sessionControlRules(round?, maxModelCalls?, solution?, budgetPolicy?)`。
 - 第五关文字和输入：`sessionRoundInput(round, topic)`、`sessionArtifactFormat(topic)`、`sessionRoundLesson(round)`、`sessionFixedInput(...)`、`SESSION_ROUNDS`。
 - 第五关作品：`SessionArtifactSchema`、`parseSessionArtifact(output, expected?)`、`compareSessionArtifacts(exercise, final)`、`sessionArtifactView`、`SESSION_PUBLIC_QUESTIONS`、`SESSION_ARTIFACT_LIMITS`。
-- 会话关卡框架：`defineSessionLevel(definition)`、`SESSION_LEVELS`、`getSessionLevel(levelId)`、`roundOfSolution(definition, solution)`（方案做到第几轮）、`roundPractised(definition, round, archive)`（这一轮算不算做过）。第五关的定义是 `sessionControlDefinition`。
+- 会话关卡框架：`defineSessionLevel(definition)`、`SESSION_LEVELS`、`getSessionLevel(levelId)`、`roundOfSolution(definition, solution)`（方案做到第几轮）、`roundPractised(definition, round, archive)`（这一轮算不算做过）、`completedRuns(archive)`（正常跑完的运行和它用的方案，给关卡自己判断用）。第五关的定义是 `sessionControlDefinition`。
 - 第 1–4 关 v1 清单配套的函数（输入构造与校验、骨架、结果解析）：`connectModelInput`、`composeMessagesInput`、`parseLearningPlan`、`callToolsInput`、`normalizeTaskUrl`、`buildLoopSkeleton`、`buildLoopRules`、`parseKnowledgeCards`、`importCallToolsToBuildLoop` 等。
 
 ### `server/index.ts`：只在后端用，浏览器代码不要导入
@@ -87,7 +87,7 @@
 
 先写好关卡细案并得到确认，再动手。
 
-1. **定义**：在 `src/` 加一个文件，用 `defineSessionLevel({ … })` 写出轮次、主题、示例输入、交付选哪几次运行、继承哪一关和上限。轮次之间靠“新开放的组件”区分：方案里有第几轮的组件，就算做到第几轮。登记到 `src/session-levels.ts` 的 `SESSION_LEVELS`。
+1. **定义**：在 `src/` 加一个文件，用 `defineSessionLevel({ … })` 写出轮次、主题、示例输入、交付选哪几次运行、继承哪一关和上限。轮次之间靠“新开放的组件”区分：方案里有第几轮的组件，就算做到第几轮。没有新组件的轮次，`opens` 写空的，再写 `practised(archive)` 说明怎样算做完；有新组件的轮次也可以写，写了就听它的。登记到 `src/session-levels.ts` 的 `SESSION_LEVELS`。
 2. **课程目录**：清单加进 `src/index.ts` 的 `publishedPackages`，同时从 `UPCOMING_LEVELS` 删掉这一关。
 3. **服务端包**：在 `server/` 调用 `createSessionLevelPackage(definition, …)`，加进 `server/index.ts` 的登记列表。`teachingInIdentity` 不要开。
 4. **交付规则**：在 `packages/evaluation/src/` 写一份 `DeliveryRule`，登记到 `session-delivery.ts` 的 `DELIVERY_RULES`。记录对不对得上、运行有没有跑完、方案是不是同一个，公共检查已经做了，这里只写作品本身的要求。
@@ -107,5 +107,6 @@
 - **`server/` 这个目录名是旧的。** 里面是关卡登记、环境和判分器的装配，由页面里的本地后端直接使用，会进前端包。没有服务端了，名字还没改。
 - 第 1–4 关的清单（`src/{connect-model,compose-messages,call-tools,build-loop}.ts`）里还留着画布改版前的教学文字和规则，和现行行为相反。画布和教学页不读它们，清单只提供课程目录和上限基数。
 - `src/course-webpages.ts` 列出课程用到的网址。改了题目里的网址，要同时改它并重新生成网页库，`tests/course-webpages.test.ts` 会核对。
-- 会话关卡的通用组件还只有第五关那几个。第六关起的新组件登记在 `packages/capabilities`，定义里的 `opens` 写上就行。
+- 第六关起的新组件登记在 `packages/capabilities`，定义里的 `opens` 写上就行。
+- 要上下文管理的关卡，在 `limits()` 里写 `contextWindowTokens`，其余由框架来做（见[本地后端的 README](../../apps/web/src/local-backend/README.md) “上下文和压缩”）。`tests/fixtures/session-level/compaction.ts` 是一个五轮的例子，参考接线、每轮放什么、怎样算做完都有。
 - 要一次处理超过 2 个工具请求的关卡，得在 `tools.execute` 上出一个新版本：现有版本的配置上限是 2，改了会让做好的方案作废。
