@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import type { JSDOM } from 'jsdom';
 import { Readability } from '@mozilla/readability';
 import { WebpageResultSchema, type WebpageResult } from '@agent-learning/contracts';
-import { extractWebpageBlocks } from '../src/blocks';
+import { blocksToText, extractWebpageBlocks } from '../src/blocks';
 import { fault, IntegrationFault } from '../src/errors';
 import { header, readBytes, type PublicResponse, type PublicTransport } from '../src/transport';
 import { webpageDigest, type WebpageSource } from '../src/webpage';
@@ -28,7 +28,7 @@ export function extractWebpage(bytes: Uint8Array, contentType: string, source: {
     if (!article?.textContent?.trim()) throw fault(hadScripts ? 'WEBPAGE_JS_REQUIRED' : 'WEBPAGE_EMPTY', 'environment', hadScripts ? '页面未提供可读取的静态正文，可能需要 JavaScript 渲染。' : '页面没有可提取的正文。');
     parsed = new JSDOM(article.content ?? '', { virtualConsole: new VirtualConsole() });
     const blocks = extractWebpageBlocks(parsed.window.document.body);
-    const textContent = blocks.map(block => block.kind === 'list' ? block.items.join('\n') : block.text).join('\n\n').trim();
+    const textContent = blocksToText(blocks);
     if (!textContent) throw fault('WEBPAGE_EMPTY', 'environment', '页面没有可提取的正文。');
     if (hadScripts && textContent.length < 200 && /(?:enable|requires?|开启|启用).{0,30}javascript|javascript.{0,30}(?:required|disabled|开启|启用)/i.test(textContent)) throw fault('WEBPAGE_JS_REQUIRED', 'environment', '页面要求 JavaScript 渲染，当前工具只能读取静态正文。');
     const title = article.title?.trim() ?? '';

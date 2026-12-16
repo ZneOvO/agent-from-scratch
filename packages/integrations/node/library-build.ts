@@ -1,10 +1,12 @@
 // 生成课程网页库：联网读取每个网页，提取正文，整理成快照。
-// 这里只算出内容，不写文件。写文件由 scripts/build-webpage-library.ts 做。
+// 这里只算出内容，不写文件。写文件由 ./library-write.ts 做。
 import { WebpageLibraryIndexSchema, WebpageSnapshotSchema, snapshotKey, type WebpageLibraryIndex, type WebpageSnapshot } from '../src/webpage-library';
 import type { PublicTransport } from '../src/transport';
 import { createLiveWebpageSource } from './webpage';
 
 const MAX_BYTES = 2 * 1024 * 1024;
+/** 一批快照的生成结果：登记表和各个文件。 */
+export interface BuiltWebpageLibrary { index: WebpageLibraryIndex; files: Map<string, WebpageSnapshot> }
 
 /** `https://docs.python.org/3/tutorial/introduction.html` → `tutorial-introduction.json`。 */
 export function snapshotFileName(url: string): string {
@@ -13,7 +15,7 @@ export function snapshotFileName(url: string): string {
   return `${name || 'index'}.json`;
 }
 
-export async function buildWebpageLibrary(urls: readonly string[], transport: PublicTransport, options: { timeoutMs?: number } = {}): Promise<{ index: WebpageLibraryIndex; files: Map<string, WebpageSnapshot> }> {
+export async function buildWebpageLibrary(urls: readonly string[], transport: PublicTransport, options: { timeoutMs?: number } = {}): Promise<BuiltWebpageLibrary> {
   const read = createLiveWebpageSource(transport), files = new Map<string, WebpageSnapshot>(), pages: WebpageLibraryIndex['pages'] = [];
   for (const raw of urls) {
     const url = snapshotKey(raw), file = snapshotFileName(url);

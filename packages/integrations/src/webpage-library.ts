@@ -1,5 +1,5 @@
 // 课程网页库：构建时把课程用到的网页提取成快照文件，运行时读快照，不联网抓取。
-// 快照由 scripts/build-webpage-library.ts 生成（jsdom + Readability）。
+// 真实网页的快照由 scripts/build-webpage-library.ts 生成（jsdom + Readability），虚构资料的快照由 scripts/build-original-webpages.ts 生成。
 import { z } from 'zod';
 import { WebpageBlockSchema, WebpageResultSchema } from '@agent-learning/contracts';
 import { fault } from './errors';
@@ -8,11 +8,13 @@ import { webpageDigest, type WebpageSource } from './webpage';
 
 export const WebpageSnapshotSchema = z.strictObject({
   snapshotVersion: z.literal(1),
-  /** live：从真实网页提取。placeholder：手写的占位内容，不是真实网页，不能当资料用。 */
-  source: z.enum(['live', 'placeholder']),
+  /** live：从真实网页提取。original：课程自己写的虚构资料，网址用保留域名，不指向真实网站。placeholder：手写的占位内容，不能当资料用。 */
+  source: z.enum(['live', 'original', 'placeholder']),
   url: z.url(), finalUrl: z.url(), redirectChain: z.array(z.url()).max(5),
   title: z.string().min(1), textContent: z.string().min(1), blocks: z.array(WebpageBlockSchema),
-  contentDigest: z.string().min(1), capturedAt: z.string().min(1)
+  contentDigest: z.string().min(1),
+  /** live 是抓取时间，original 是写成的日期。 */
+  capturedAt: z.string().min(1)
 });
 export type WebpageSnapshot = z.infer<typeof WebpageSnapshotSchema>;
 export const WebpageLibraryIndexSchema = z.strictObject({
