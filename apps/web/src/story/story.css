@@ -1,0 +1,73 @@
+@import '../styles/tokens.css';
+
+/* 员工和剧情（docs/plans/ui-refresh-b/visual-spec.md 第 7 节）。
+ * 气泡只用中性色：强调色留给按钮，状态色留给成功和失败。 */
+
+/* ---------- 人物 ---------- */
+.employee-portrait { position: relative; display: block; width: 100%; aspect-ratio: 1; transform-origin: 50% 98%; }
+.employee-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; visibility: hidden; user-select: none; }
+.employee-portrait img[data-current=true] { visibility: visible; }
+.employee-silhouette { position: absolute; inset: 0; width: 100%; height: 100%; fill: currentColor; color: var(--line-strong); }
+
+/* 只有一张图时，靠整体的小动作区分状态；有了动态帧，动作由图来画，只留轻轻的浮动。 */
+.employee-portrait[data-motion=frames], .employee-portrait[data-motion=drift] { animation: employee-float 3.2s ease-in-out infinite alternate; }
+.employee-portrait[data-motion=drift][data-state=talk] { animation: employee-nod .7s ease-in-out infinite alternate; }
+.employee-portrait[data-motion=drift][data-state=work] { animation: employee-sway .9s ease-in-out infinite alternate; }
+.employee-portrait[data-motion=drift][data-state=full] { animation: employee-shake .32s ease-in-out infinite alternate; }
+.employee-portrait[data-motion=drift][data-state=tidy] { animation: employee-sway 1.8s ease-in-out infinite alternate; }
+.employee-portrait[data-motion=drift][data-state=happy] { animation: employee-hop .42s cubic-bezier(.3, 0, .5, 1) infinite alternate; }
+.employee-portrait[data-motion=drift][data-state=confused] { animation: employee-tilt 1.6s ease-in-out infinite alternate; }
+@keyframes employee-float { to { transform: translateY(-2%); } }
+@keyframes employee-nod { to { transform: translateY(-1%) scaleY(1.02); } }
+@keyframes employee-sway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+@keyframes employee-shake { from { transform: translateX(-1.5%); } to { transform: translateX(1.5%); } }
+@keyframes employee-hop { to { transform: translateY(-7%); } }
+@keyframes employee-tilt { from { transform: rotate(0); } to { transform: rotate(5deg); } }
+@keyframes employee-arrive { from { opacity: 0; transform: translateX(-12px); } }
+
+/* ---------- 任务卡上方的员工 ---------- */
+.employee-card { position: relative; display: flex; align-items: center; gap: 12px; min-height: 96px; }
+.employee-figure { flex: none; display: block; width: 96px; height: 96px; padding: 0; border: 0; border-radius: var(--radius-lg); background: transparent; animation: employee-arrive var(--dur) var(--ease); }
+button.employee-figure:hover { background: transparent; }
+.employee-side { flex: 1; min-width: 0; }
+.employee-name { margin: 0 0 4px; overflow: hidden; color: var(--ink-muted); font-size: 12px; font-weight: 600; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.employee-bubble { position: relative; width: fit-content; max-width: 100%; margin: 0; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 14px 14px 14px 4px; background: var(--bg-surface); color: var(--ink); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.employee-bubble::before { content: ''; position: absolute; left: -6px; bottom: 9px; width: 9px; height: 9px; border: solid var(--line-strong); border-width: 0 0 1px 1px; background: var(--bg-surface); transform: rotate(45deg); }
+.line-tag { display: inline-block; padding: 0 6px; border-radius: 999px; background: var(--bg-inset); color: var(--ink-muted); font-size: 12px; font-weight: 400; line-height: 1.5; white-space: nowrap; }
+
+/* 窄窗口只留头像。反应那句话读屏软件仍然能读到；点头像，闲聊浮在右侧，说完收起。 */
+@media (max-width: 1100px) {
+  .employee-card { width: 48px; min-height: 48px; }
+  .employee-figure { width: 48px; height: 48px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--bg-surface); }
+  button.employee-figure:hover { background: var(--bg-hover); }
+  .employee-figure .employee-portrait { width: calc(100% * var(--face-size)); translate: calc(46px * var(--face-x)) calc(46px * var(--face-y)); }
+  .employee-side { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .employee-card[data-chatting=true] .employee-side { z-index: 5; top: 50%; left: calc(100% + 10px); translate: 0 -50%; width: max-content; max-width: min(360px, 70vw); height: auto; padding: 8px 12px; overflow: visible; clip-path: none; border: 1px solid var(--line-strong); border-radius: 14px 14px 14px 4px; background: var(--bg-surface); box-shadow: var(--shadow-pop); }
+  .employee-bubble { padding: 0; border: 0; }
+  .employee-bubble::before { display: none; }
+}
+
+/* ---------- 剧情对话框 ---------- */
+.story-dialog { width: min(680px, calc(100vw - 32px)); max-height: 85vh; }
+.story-body { display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: center; gap: 20px; flex: 1; min-height: 232px; padding: 16px 20px; overflow: auto; }
+.story-figure { align-self: end; }
+.story-line { animation: story-line var(--dur) var(--ease); }
+@keyframes story-line { from { opacity: 0; transform: translateY(4px); } }
+.story-line p { margin: 0; }
+.story-speaker { margin-bottom: 6px !important; font-size: 13px; overflow-wrap: anywhere; }
+.story-text { font-size: 16px; line-height: 1.7; }
+.story-answer { width: fit-content; margin-bottom: 14px !important; padding: 4px 12px; border-radius: var(--radius-md); background: var(--bg-inset); color: var(--ink-2); font-size: 13px; }
+.story-options { display: grid; gap: 8px; margin-top: 14px; }
+.story-options button { padding: 10px 14px; text-align: left; }
+.story-letter { margin: 0; padding: 18px 22px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--bg-subtle); font-size: 14px; line-height: 1.9; }
+.story-letter footer { margin-top: 8px; color: var(--ink-muted); text-align: right; }
+.story-dialog > footer { align-items: center; }
+.story-count { margin-right: auto; color: var(--ink-muted); font-size: 12px; }
+@media (max-width: 560px) {
+  .story-body { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .story-figure { width: 120px; }
+}
+
+/* 系统设置，或者页面自己的开关（data-motion=none）。 */
+.employee-figure:has([data-motion=none]), .story-dialog:has([data-motion=none]) .story-line { animation: none; }
+@media (prefers-reduced-motion: reduce) { .employee-portrait, .employee-figure, .story-line { animation: none !important; } }
