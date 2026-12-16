@@ -1,6 +1,6 @@
 # integrations：模型服务和网页读取的接入
 
-出站代码在 `src/`，在浏览器里跑：模型请求走 fetch，网页工具读课程网页库的快照。`node/` 只能在 Node 里跑，只做一件事：联网抓网页、提取正文，用来生成课程网页库的快照。术语见 [CONTEXT.md](../../CONTEXT.md)，接入范围的决定见 [ADR 0002](../../docs/adr/0002-bounded-external-integrations.md)，选型调研见[模型服务候选核查](../../docs/research/level-01-model-providers.md)和[网页读取工具候选核查](../../docs/research/level-03-webpage-reading.md)。
+出站代码在 `src/`，在浏览器里跑：模型请求走 fetch，网页工具读课程网页库的快照。`node/` 只能在 Node 里跑，只用来生成课程网页库的快照：联网抓网页、提取正文，或者把自己写的虚构资料转成快照。术语见 [CONTEXT.md](../../CONTEXT.md)，接入范围的决定见 [ADR 0002](../../docs/adr/0002-bounded-external-integrations.md)，选型调研见[模型服务候选核查](../../docs/research/level-01-model-providers.md)和[网页读取工具候选核查](../../docs/research/level-03-webpage-reading.md)。
 
 ## 它做什么
 
@@ -43,14 +43,16 @@
 | `src/fetch-transport.ts` | `createFetchTransport(fetchImpl?, allowed?)`：用 fetch 发请求的传输层 |
 | `src/webpage.ts` | `read_webpage` 适配器：检查参数、记录证据、脱敏、算内容摘要。正文来自注入的 `WebpageSource` |
 | `src/webpage-library.ts` | 课程网页库：快照和索引的结构、`createSnapshotWebpageSource`（读快照）、`createHttpWebpageLibrary`（从一个目录取快照文件） |
-| `src/blocks.ts` | 把提取出的正文转成标题、段落、代码、列表四种文字块。只用 DOM 接口 |
+| `src/blocks.ts` | 把提取出的正文转成标题、段落、代码、列表四种文字块，以及由文字块得到正文。只用 DOM 接口 |
 | `src/network-address.ts` | 公网地址判定（`ipaddr.js`，纯 JS） |
 | `src/call.ts` | 一次调用的记录生命周期、超时信号 |
 | `src/evidence.ts` | 证据仓库：调用记录和内容，按会话隔离，只在内存里 |
 | `src/redaction.ts`、`src/errors.ts`、`src/schema.ts` | 脱敏；错误分类；工具参数的 JSON Schema 检查 |
 | `src/credential-access.ts` | `TransportCredentials` 接口。实现在 `apps/web/src/local-backend/credential-vault.ts` |
 | `node/webpage.ts` | `extractWebpage`（jsdom + Readability 提取正文）和 `createLiveWebpageSource`（联网读一个网页） |
-| `node/library-build.ts` | `buildWebpageLibrary`：联网读取一组网页，整理成快照和索引。`scripts/build-webpage-library.ts` 用它写文件 |
+| `node/library-build.ts` | `buildWebpageLibrary`：联网读取一组网页，整理成快照和索引 |
+| `node/library-original.ts` | `buildOriginalLibrary`：把虚构资料的 Markdown 转成快照和索引，不联网。`parseMaterial`：只认标题、段落、列表和代码围栏，别的写法报错 |
+| `node/library-write.ts` | `writeWebpageLibrary`：把快照写进网页库目录。两个生成脚本共用，各自只动自己那一类 |
 
 ## 依赖谁、被谁依赖
 
@@ -59,7 +61,7 @@
 - 被依赖：
   - `apps/web/src/local-backend/`：正式工厂、来源核对、脱敏和错误工具。
   - `apps/web/src`：`model-presets`（连接面板、连接控制器、允许连哪些地址）；`src/demo/` 用 `replay`。
-  - `scripts/build-webpage-library.ts`：`node/library-build`。`scripts/level04-context-sizing.ts`：请求体的大小。
+  - `scripts/build-webpage-library.ts`：`node/library-build`、`node/library-write`。`scripts/build-original-webpages.ts`：`node/library-original`、`node/library-write`。`scripts/level04-context-sizing.ts`：请求体的大小。
   - `testing/` 入口：`tests/fixtures/`、`apps/web/tests` 和其他包的测试。
 
 ## 关键规则与上限
@@ -126,12 +128,14 @@
 ### 课程网页库（`src/webpage-library.ts`）
 
 - 快照文件放在 `apps/web/public/webpage-library/`：一个 `index.json` 登记网址和文件名，每个网址一个 JSON 文件。课程用到哪些网址，列在 `packages/levels/src/course-webpages.ts`。
-- 生成：`corepack pnpm webpage-library:build`。它联网读取列表里的每个网页，用 jsdom 和 Readability 提取正文（`node/webpage.ts`）。全部成功才写文件。**要在能访问 docs.python.org 的机器上运行。** 现有的 5 份正式快照是 2026-12-14 生成的。
+- 生成真实网页的快照：`corepack pnpm webpage-library:build`。它联网读取列表里的每个网页，用 jsdom 和 Readability 提取正文（`node/webpage.ts`）。全部成功才写文件。**要在能访问 docs.python.org 的机器上运行。** 现有的 5 份正式快照是 2026-12-14 生成的。
+- 生成虚构资料的快照：`corepack pnpm exec tsx scripts/build-original-webpages.ts`，不联网。原文在 `packages/levels/materials/`，网址用保留域名 `.example`。现在有第六关的三份。
+- 两个脚本写同一个目录，但各管各的：只删改自己那一类快照，另一类一个字节都不动，索引合在一起。目录里有认不出的快照，或者两类重名，就什么都不写。
 - 快照按规范化后的网址查找：去掉 `#` 后面的部分，其余原样。
 - 读取时填上这次调用的 `requestedUrl`、`callId`、`fetchedAt`，并核对快照的内容摘要。
 - 库里没有这个网址：返回 `WEBPAGE_HTTP_ERROR`（来源 `environment`）。它在工具循环里属于可恢复的错误，模型能看到并换一个网址，运行不中断。
 - 快照的摘要对不上：`WEBPAGE_PARSE_FAILED`。网页库本身读不到（比如断网）：`NETWORK_INTERRUPTED`。
-- 快照的 `source` 有两种：`live` 是从真实网页提取的；`placeholder` 是手写的占位内容，现在没有在用。`packages/levels/tests/course-webpages.test.ts` 要求正式目录里的快照全部是 `live`、摘要对得上、和课程网址列表一一对应。
+- 快照的 `source` 有三种：`live` 是从真实网页提取的；`original` 是课程自己写的虚构资料；`placeholder` 是手写的占位内容，现在没有在用。`packages/levels/tests/course-webpages.test.ts` 要求正式目录里的快照和两张网址列表一一对应，类别正确，摘要对得上。
 
 ### 传输层（`src/fetch-transport.ts`）
 

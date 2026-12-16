@@ -1,5 +1,10 @@
 import type { WebpageResult } from '@agent-learning/contracts';
 
+/** 网页正文就是各个内容块的文字：块之间空一行，列表一项一行。 */
+export function blocksToText(blocks: WebpageResult['blocks']): string {
+  return blocks.map(block => block.kind === 'list' ? block.items.join('\n') : block.text).join('\n\n').trim();
+}
+
 /** Converts only the Readability article subtree into safe textual blocks. */
 export function extractWebpageBlocks(root: Element): WebpageResult['blocks'] {
     const blocks: WebpageResult['blocks'] = [];
