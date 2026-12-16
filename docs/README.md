@@ -15,6 +15,7 @@
 | [第 1–5 关换主线的细案](plans/browser-only/levels-01-05-storyline-spec.md) | 已确认（2026-12-16）：前五关换成驿站主线后的题面、五份资料、台词 |
 | [第六关细案](plans/browser-only/level-06-spec.md) | 已实现：为什么这样设计、三份资料、台词、用量推算。现在的行为看 `levels/06` |
 | [第六关校准记录](plans/browser-only/phase7-checklist.md) | 用真实模型量到的用量，和据此改了什么 |
+| [第七关细案](plans/browser-only/level-07-spec.md) | 待确认（2026-12-16）：任务换成驿站的事、两份示例 Skill、判定、界面、台词；有四件事要定 |
 | [后续关卡重新设计](plans/browser-only/later-levels.md) | 第 6–11 关相对旧设计改了什么、为什么 |
 
 ## 代码怎么组织
