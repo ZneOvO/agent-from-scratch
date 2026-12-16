@@ -24,9 +24,10 @@ import { setShowDevInfo, useShowDevInfo } from './ui/dev-info';
 import { SecretGuard } from './workspace/privacy';
 import { DraftUpgradeRequired, IndexedWorkspace } from './workspace/store';
 import { DEMO_STORAGE, DemoContext, LEARNER_SELECTED_LEVEL } from './demo/entry';
+import type { SkillStore } from './workspace/skill-store';
 import type { DemoEntry } from './demo/entry';
 
-export interface WorkspaceServices { /** 会话关卡的控制。由页面里的本地后端提供。 */ sessions?: Pick<SessionService, 'open'>; api: ApiClient; store: IndexedWorkspace; credentials: CredentialSession; flushers?: Set<() => Promise<void>>; tutorialStore?: TutorialProgressStore; /** 记住连接、凭据文件、离开页面前保存。只有单独渲染组件的测试才不给。 */ bridge?: PageBridge; /** 画布草稿存在哪。不给时用学习者自己的草稿库。 */ canvasStore?: CanvasWorkspaceStore; /** 不给时页面上不出现演示入口。 */ demo?: DemoEntry }
+export interface WorkspaceServices { /** 会话关卡的控制。由页面里的本地后端提供。 */ sessions?: Pick<SessionService, 'open'>; api: ApiClient; store: IndexedWorkspace; credentials: CredentialSession; flushers?: Set<() => Promise<void>>; tutorialStore?: TutorialProgressStore; /** 记住连接、凭据文件、离开页面前保存。只有单独渲染组件的测试才不给。 */ bridge?: PageBridge; /** 画布草稿存在哪。不给时用学习者自己的草稿库。 */ canvasStore?: CanvasWorkspaceStore; /** 不给时页面上不出现演示入口。 */ demo?: DemoEntry; /** 第七关起的 Skill 可用列表存在哪。不给时用学习者自己的库。 */ skillStore?: SkillStore }
 export function createBrowserWorkspace(options: { api?: ApiClient; databaseName?: string } = {}): WorkspaceServices {
   const secrets = new SecretGuard();
   const api = options.api ?? new HttpApiClient(secrets);

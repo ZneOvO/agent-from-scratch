@@ -4,9 +4,9 @@
 
 ## 它做什么
 
-- 提供课程目录：已发布六关（`connect-model`、`compose-messages`、`call-tools`、`build-loop`、`session-control`、`context-management`）的关卡清单、先修关系和课程版本（课程 `1.3.0`，产品 `0.6.0`）。第 7–11 关列在 `UPCOMING_LEVELS`，只有名字和一句话，页面标“未开放”。
+- 提供课程目录：已发布七关（`connect-model`、`compose-messages`、`call-tools`、`build-loop`、`session-control`、`context-management`、`skills-resources`）的关卡清单、先修关系和课程版本（课程 `1.3.0`，产品 `0.7.0`；加第七关没有改课程版本，前几关的方案指纹不变）。第 8–11 关列在 `UPCOMING_LEVELS`，只有名字和一句话，页面标“未开放”。
 - 提供第 1–4 关画布用的练习轮数和正式题。
-- 提供会话关卡的定义写法和登记表，以及第五、六关的定义：五轮方案推进、参考接线、示例输入、作品格式和固定题。
+- 提供会话关卡的定义写法和登记表，以及第五到七关的定义：五轮方案推进、参考接线、示例输入、作品格式和固定题。
 - 提供关与关之间的方案继承：把上一关通过的方案变成下一关的起点，不带对话和密钥。
 - `server/` 把清单配上任务环境、判定和执行配置，组成后端注册用的关卡包。
 
@@ -22,7 +22,9 @@
 - 第五关作品：`SessionArtifactSchema`、`parseSessionArtifact(output, expected?)`、`compareSessionArtifacts(exercise, final)`、`sessionArtifactView`、`SESSION_PUBLIC_QUESTIONS`、`SESSION_ARTIFACT_LIMITS`。
 - 会话关卡框架：`defineSessionLevel(definition)`、`SESSION_LEVELS`、`getSessionLevel(levelId)`、`roundOfSolution(definition, solution)`（方案做到第几轮）、`roundPractised(definition, round, archive)`（这一轮算不算做过）、`completedRuns(archive)`（正常跑完的运行和它用的方案，给关卡自己判断用）。第五、六关的定义是 `sessionControlDefinition`、`contextManagementDefinition`。
 - 第六关：`RAIN_NIGHT_INPUTS`（七条示例文字）、`nextRainInput(round, archive)`（这一步用哪条）、`materialReads(archive)`（读过哪些资料）、`COMPACTION_TRIALS`、`keptRequirements(messages)`（要求清单）、`parseRainNotice(output)`、`checkRainNotice(notice, output)`。
-- 示例 Skill（第七关用，关卡还没做）：`EXAMPLE_SKILLS`、`getExampleSkill(name)`。
+- 示例 Skill：`EXAMPLE_SKILLS`、`getExampleSkill(name)`。
+- 第七关：`SKILLS_INPUTS`（三条示例文字）、`skillsReference(source, round)`（参考接线）、`withReadSkillDeclaration` / `withReadSkillEnabled`（read_skill 的工具定义和勾选）、`runCalls` / `modelRequests` / `skillsInContext`（从存档里认出请求和读进上下文的正文）、`skillsDefinition`。
+- 第七关的问答：`PARCELS_FAQ_PROMPT`（交付用的任务原文）、`parseParcelsFaq`、`checkParcelsFaq(faq, materials)`（逐条判定）。
 - 第 1–4 关 v1 清单配套的函数（输入构造与校验、骨架、结果解析）：`connectModelInput`、`composeMessagesInput`、`parseLearningPlan`、`callToolsInput`、`normalizeTaskUrl`、`buildLoopSkeleton`、`buildLoopRules`、`parseKnowledgeCards`、`importCallToolsToBuildLoop` 等。
 
 ### `server/index.ts`：只在后端用，浏览器代码不要导入
@@ -51,12 +53,15 @@
 | `src/rain-notice.ts` | 第六关的公告：交付用的任务原文、格式、逐条判定 |
 | `src/rain-night.ts` | 第六关的判分数据：三份资料的名字和网址、13 个标准时间、两个标准答案 |
 | `src/station-cabinet.ts` | 驿站资料柜的判分数据：五份资料的名字、主题和网址，10 条有标准答案的事实，4 道固定题。第 3–5 关的题面、判分和第五关的固定题都从这里取 |
+| `src/skills-level.ts` | 第七关：清单、三轮推进、参考接线、read_skill 的设置、每轮怎样算做完，和它的定义 `skillsDefinition` |
+| `src/parcels-faq.ts` | 第七关的问答：交付用的任务原文、格式、逐条判定 |
 | `src/example-skills.ts` | 第七关的两份示例 Skill：`notice-card` 写告示、`faq-card` 出问答。`EXAMPLE_SKILLS` 里每份带着 `SKILL.md` 原文和读出来的名称、用途、正文。现在还没有关卡用它 |
 | `materials/` | 虚构资料的原文。怎么写、改之前要看什么，见 [materials/README.md](materials/README.md) |
 | `server/index.ts` | 关卡包类型、第一关关卡包、课程注册、依赖摘要 |
 | `server/compose-messages.ts`、`call-tools.ts`、`build-loop.ts` | 第 2–4 关的 v1 Judge 和关卡包 |
 | `server/session-level.ts` | 由定义生成会话关卡的关卡包 |
 | `server/context-management.ts` | 第六关关卡包 |
+| `server/skills-resources.ts` | 第七关关卡包 |
 | `server/session-control.ts` | 第五关关卡包：身份用的说明文字，和旧预算那一份 |
 | `server/session-legacy-v1.json` | 旧预算（单次回复 4096 token）下第五关的清单和依赖内容，原样冻结 |
 | `server/validation.ts` | 关卡包一致性检查 |

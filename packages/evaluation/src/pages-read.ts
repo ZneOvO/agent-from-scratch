@@ -6,7 +6,11 @@ import { contentBytesDigest } from './delivery-check';
 import type { WorkInspection } from './delivery-check';
 
 /** 这几段对话里，真的读成功了哪些网页。只认核对过的记录。 */
-export function pagesRead({ work, origin, verifiedGroup }: WorkInspection, groups: readonly SessionMessageGroup[]): string[] {
+export function pagesRead(inspection: WorkInspection, groups: readonly SessionMessageGroup[]): string[] {
+  return pageReads(inspection, groups).map(page => page.url);
+}
+/** 和 pagesRead 一样，另外带上读到的正文。 */
+export function pageReads({ work, origin, verifiedGroup }: WorkInspection, groups: readonly SessionMessageGroup[]): { url: string; textContent: string }[] {
   return groups.filter(group => group.kind === 'toolBatch' && verifiedGroup(group)).flatMap(group => group.sourceCallIds.flatMap(callId => {
     const data = ArchivedCallSchema.safeParse(work.evidence.find(item => item.envelope.payload.kind === 'call' && item.envelope.payload.callId === callId)?.content);
     if (!data.success) return [];
@@ -17,6 +21,7 @@ export function pagesRead({ work, origin, verifiedGroup }: WorkInspection, group
     let argumentsValue: unknown; try { argumentsValue = JSON.parse(invocation.data.request.function.arguments); } catch { return []; }
     const requestedUrl = argumentsValue && typeof argumentsValue === 'object' ? Reflect.get(argumentsValue, 'url') : undefined;
     if (!page.success || typeof requestedUrl !== 'string' || normalizeTaskUrl(page.data.requestedUrl) !== normalizeTaskUrl(requestedUrl) || !page.data.title.trim() || !page.data.textContent.trim() || page.data.callId !== callId || contentBytesDigest({ title: page.data.title, textContent: page.data.textContent, blocks: page.data.blocks }) !== page.data.contentDigest || !group.messages.some(message => message.role === 'tool' && message.tool_call_id === tool.data.tool_call_id)) return [];
-    return normalizeTaskUrl(requestedUrl) ?? [];
+    const url = normalizeTaskUrl(requestedUrl);
+    return url ? [{ url, textContent: page.data.textContent }] : [];
   }));
 }

@@ -31,6 +31,7 @@ export function ComponentIcon({ kind }: { kind: string }) {
     'context.split': 'M4 4h16v6H4z M4 14h7v6H4z M14 14h6v6h-6z M8 10v4 M17 10v4',
     'context.update': 'M4 4h16v16H4z M8 9h8 M8 13h3 M14 17v-6 M11 14l3-3 3 3',
     'context.check': 'M4 18a8 8 0 1 1 16 0 M12 18l4-6 M4 21h16',
+    'skills.list': 'M5 4h14v16H5z M8 8h1 M11 8h5 M8 12h1 M11 12h5 M8 16h1 M11 16h5',
   };
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[kind === 'history.read' ? 'history.loop' : kind] ?? paths['messages.build']} /></svg>;
 }

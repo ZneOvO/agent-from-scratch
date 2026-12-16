@@ -1,0 +1,129 @@
+// 第七关的定义：接线怎么推进、read_skill 怎么加、示例文字，和问答的每条要求。
+import { describe, expect, it } from 'vitest';
+import { SKILL_LIST_INTRO } from '@agent-learning/contracts';
+import type { SolutionSpec } from '@agent-learning/contracts';
+import { canvasExplorationLimits, compile, compileCanvasForExecution } from '../../authoring/src';
+import { fixtureRules } from '../../authoring/fixtures';
+import { createCapabilityRegistry, teachingComponentsForLevel } from '../../capabilities/src';
+import { READ_SKILL_DECLARATION } from '../../integrations/src';
+import { advanceSkillsSolution, canvasFixedInput, checkParcelsFaq, contextReference, EXAMPLE_SKILLS, importBuildLoopExecution, parseParcelsFaq, PARCELS_FAQ_PROMPT, publishedPackages, readSkillDeclaration, readSkillEnabled, READ_SKILL_EXAMPLE, sessionRoundReference, SKILL_LIST_NODE, skillListSize, skillsDefinition, skillsInContext, SKILLS_INPUTS, skillsReference, skillsReward, skillsRoundScope, withReadSkillDeclaration, withReadSkillEnabled } from '../src';
+import type { ParcelsFaq } from '../src';
+import { readFileSync } from 'node:fs';
+import { solvedBuildLoop } from '../../../tests/fixtures/level04/solved';
+import { sessionSolution } from '../../../tests/fixtures/level05/page';
+import { fixtureCanvas } from '../../../tests/fixtures/canvas';
+
+/** 学员真正带进来的方案：第四关画布上的工具循环，走完第五关、第六关。 */
+function passed(): SolutionSpec {
+  const registry = createCapabilityRegistry(), source = compileCanvasForExecution(fixtureCanvas('build-loop'), { ...fixtureRules(), limits: canvasExplorationLimits(publishedPackages.find(item => item.level.id === 'build-loop')!.level.challenge.limits), availableCapabilities: teachingComponentsForLevel(4).map(item => ({ id: item.kind, version: item.version })) }, registry, { fixedInput: canvasFixedInput('画布上的工具循环'), bindingDescriptions: [{ bindingId: 'model', capabilities: { streaming: 'known', toolCalls: 'known', jsonOutput: 'known' }, diagnostics: [] }] });
+  if (!source.ok) throw Error(JSON.stringify(source.diagnostics));
+  let solution = importBuildLoopExecution(source.solution);
+  for (const round of [1, 2, 3, 4, 5] as const) solution = sessionRoundReference(solution, round);
+  return contextReference(solution, 5);
+}
+const flow = (solution: SolutionSpec) => solution.agents[0]!.flow;
+const pending = (solution: SolutionSpec) => skillsRoundScope(solution, 1).pendingPorts.map(port => `${port.nodeId}.${port.port}`);
+const node = (solution: SolutionSpec, id: string) => flow(solution).nodes.find(item => item.id === id)!;
+const compiles = (solution: SolutionSpec, round: number) => compile(solution, skillsDefinition.rules(round, 6, solution), createCapabilityRegistry(), { fixedInput: skillsDefinition.fixedInput('parcels', '检查当前方案', 6) });
+
+describe('第七关的接线', () => {
+  it('第 1 轮：“Skill 清单”插在消息组装前面，执行线接好了，留两条数据线', () => {
+    const before = passed(), solution = advanceSkillsSolution(before, 1), messages = flow(solution).nodes.find(item => item.kind === 'messages.build' && item.id !== 'compact-messages')!;
+    expect(node(solution, SKILL_LIST_NODE)).toMatchObject({ kind: 'skills.list', inputs: {} });
+    expect(flow(solution).edges.filter(edge => edge.to === messages.id).map(edge => edge.from)).toEqual([SKILL_LIST_NODE]);
+    expect(pending(solution).sort()).toEqual([`${messages.id}.system`, `${SKILL_LIST_NODE}.system`].sort());
+    // 原来的组件一个没改。
+    expect(flow(solution).nodes.filter(item => item.id !== SKILL_LIST_NODE)).toEqual(flow(before).nodes);
+    expect(advanceSkillsSolution(solution, 2)).toEqual(solution); expect(advanceSkillsSolution(solution, 3)).toEqual(solution);
+  });
+  it('参考答案：系统提示 → Skill 清单 → 消息组装；第 2 轮起加上 read_skill；都能编译', () => {
+    const first = skillsReference(passed(), 1), prompt = flow(first).nodes.find(item => item.kind === 'system.prompt' && item.id !== 'compact-prompt')!;
+    expect(node(first, SKILL_LIST_NODE).inputs.system).toEqual({ kind: 'output', nodeId: prompt.id, port: 'text' });
+    expect(pending(first)).toEqual([]); expect(readSkillEnabled(first)).toBe(false);
+    expect(compiles(first, 1).ok).toBe(true);
+    const second = skillsReference(first, 2);
+    expect(readSkillDeclaration(second)).toEqual(READ_SKILL_EXAMPLE); expect(readSkillEnabled(second)).toBe(true);
+    expect(compiles(second, 2).ok).toBe(true); expect(skillsReference(second, 3)).toEqual(second);
+  });
+  it('老写法的方案（没有系统提示组件）也能接上', () => {
+    for (const legacy of [contextReference(sessionSolution(5), 5), contextReference(sessionRoundReference(solvedBuildLoop(3), 5), 5)]) {
+      expect(pending(advanceSkillsSolution(legacy, 1))).toEqual(['messages.system']);
+      expect(compiles(skillsReference(legacy, 2), 2).ok).toBe(true);
+    }
+  });
+  it('read_skill：写定义、勾上、去掉；示例和正式工具的定义一样', () => {
+    expect(READ_SKILL_EXAMPLE).toEqual(READ_SKILL_DECLARATION);
+    const base = skillsReference(passed(), 1), declared = withReadSkillDeclaration(base, READ_SKILL_EXAMPLE);
+    expect(readSkillDeclaration(declared)).toEqual(READ_SKILL_EXAMPLE); expect(readSkillEnabled(declared)).toBe(false);
+    const on = withReadSkillEnabled(declared, true); expect(readSkillEnabled(on)).toBe(true);
+    expect(on.bindings.filter(item => item.kind === 'tool').map(item => item.kind === 'tool' && item.tool)).toEqual(['read_webpage', 'read_skill']);
+    expect(withReadSkillEnabled(on, false)).toEqual(declared);
+    const removed = withReadSkillDeclaration(on, null); expect(readSkillDeclaration(removed)).toBeUndefined(); expect(readSkillEnabled(removed)).toBe(false);
+  });
+  it('通关奖励能展开成通过的方案', () => {
+    const solution = skillsReference(passed(), 3), reward = flow(skillsReward(solution)).nodes[0]!;
+    expect(createCapabilityRegistry().getRegistration(reward.kind, reward.version)!.expand!(reward.config).flow).toEqual(flow(solution));
+  });
+});
+
+describe('每一轮怎样算做完', () => {
+  it('清单和正文从发给模型的请求里认', () => {
+    expect(skillListSize([{ role: 'system', content: `你是驿站的员工。\n\n${SKILL_LIST_INTRO}\n- notice-card：写告示\n- faq-card：出问答` }])).toBe(2);
+    expect(skillListSize([{ role: 'system', content: '你是驿站的员工。' }])).toBe(0);
+    expect(skillsInContext({ evidence: [], history: { groups: [] } } as never, 'run')).toEqual([]);
+  });
+});
+
+describe('示例文字', () => {
+  it('第 3 轮的任务就是交付用的原文，不说格式', () => {
+    expect(SKILLS_INPUTS.faq).toBe(PARCELS_FAQ_PROMPT); expect(PARCELS_FAQ_PROMPT).not.toMatch(/JSON|kind|问答：/);
+    expect(skillsDefinition.inputs(3, 'parcels').initial).toBe(PARCELS_FAQ_PROMPT); expect(skillsDefinition.inputs(1, 'parcels').initial).toBe(SKILLS_INPUTS.list);
+  });
+});
+
+const material = readFileSync(new URL('../materials/cabinet/parcels.md', import.meta.url), 'utf8');
+const good = (): ParcelsFaq => ({ formatVersion: '1.0.0', kind: 'faq', title: '问答：代收包裹', items: [
+  { question: '包裹能免费放几天？', answer: '3 天，到站那天算第 1 天。', basis: '包裹到站以后，免费保管 3 天。', source: '代收包裹须知' },
+  { question: '过了免费的日子怎么收钱？', answer: '第 4 天起每天 1 元。', basis: '第 4 天起，每天收 1 元保管费。', source: '《代收包裹须知》' },
+  { question: '能不能托人代领？', answer: '可以，代领的人要带取件条。', basis: '可以托人代领，代领的人要带取件条。', source: '代收包裹须知' },
+] });
+const codes = (faq: ParcelsFaq, materials = [material]) => checkParcelsFaq(faq, materials).map(item => item.code);
+const withItem = (index: number, patch: Partial<ParcelsFaq['items'][number]>): ParcelsFaq => { const faq = good(); faq.items[index] = { ...faq.items[index]!, ...patch }; return faq; };
+
+describe('交出来的问答', () => {
+  it('照 faq-card 写的就没有问题；书名号和标点不影响比较', () => { expect(codes(good())).toEqual([]); });
+  it('格式：代码围栏、多余字段、缺字段都只说一句', () => {
+    expect(parseParcelsFaq('```json\n{}\n```')).toMatchObject({ ok: false, diagnostics: [{ code: 'FAQ_JSON', message: '交出来的要是一个 JSON 对象，不带代码围栏。' }] });
+    expect(parseParcelsFaq(JSON.stringify({ ...good(), extra: 1 })).ok).toBe(false);
+    const { title: _title, ...missing } = good(); expect(parseParcelsFaq(JSON.stringify(missing)).ok).toBe(false);
+    expect(parseParcelsFaq(JSON.stringify(good()))).toEqual({ ok: true, value: good() });
+  });
+  it('读错了 Skill：种类不对就不往下查', () => {
+    expect(codes({ ...good(), kind: 'notice' })).toEqual(['FAQ_KIND']); expect(codes({ ...good(), formatVersion: '2.0.0' })).toEqual(['FAQ_KIND']);
+  });
+  it('标题、条数和字段', () => {
+    expect(codes({ ...good(), title: '代收包裹问答' })).toEqual(['FAQ_TITLE']);
+    expect(codes({ ...good(), items: good().items.slice(0, 2) })).toEqual(['FAQ_ITEMS']);
+    expect(codes(withItem(0, { basis: ' ' }))).toEqual(['FAQ_ITEMS']);
+  });
+  it('三件事各自答对；回答不超过 40 个字', () => {
+    expect(codes(withItem(0, { answer: '两天。' }))).toEqual(['FAQ_FREE_DAYS']);
+    expect(codes(withItem(0, { answer: '三天。' }))).toEqual([]);
+    expect(codes(withItem(1, { answer: '每天收 2 元。' }))).toEqual(['FAQ_FEE']);
+    expect(codes(withItem(2, { answer: '不可以，要带取件条。' }))).toEqual(['FAQ_PROXY']);
+    expect(codes(withItem(2, { answer: '可以。' }))).toEqual(['FAQ_PROXY']);
+    expect(codes(withItem(0, { answer: `3 天。${'包裹放在登记台'.repeat(6)}` }))).toEqual(['FAQ_ANSWER_LENGTH']);
+  });
+  it('依据要是资料里连着的一段，至少 6 个字；出处写资料名', () => {
+    expect(codes(withItem(0, { basis: '包裹免费保管三天。' }))).toEqual(['FAQ_BASIS']);
+    expect(checkParcelsFaq(withItem(0, { basis: '免费保管' }), [material])[0]!.message).toBe('这一句在资料里找不到：免费保管。');
+    expect(checkParcelsFaq(withItem(0, { basis: '包裹放在驿站十天。' }), [material])[0]!.message).toBe('这一句在资料里找不到：包裹放在驿站十天。');
+    expect(codes(withItem(1, { basis: '第4天起每天收1元保管费' }))).toEqual([]);
+    expect(codes(withItem(2, { source: '驿站须知' }))).toEqual(['FAQ_SOURCE']);
+  });
+  it('没读过资料：只说一句，不再拿依据去对', () => { expect(codes(good(), [])).toEqual(['FAQ_MATERIAL']); });
+  it('示例 Skill faq-card 写的上限和判定一致', () => {
+    const body = EXAMPLE_SKILLS.find(item => item.name === 'faq-card')!.skill.body;
+    expect(body).toContain('不超过 40 个字'); expect(body).toContain('以“问答：”开头'); expect(body).toContain('kind：固定写 "faq"');
+  });
+});

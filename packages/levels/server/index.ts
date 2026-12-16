@@ -3,7 +3,7 @@ import type { ApplicationRegistration, CapabilityRegistry, CasePlan, CourseManif
 import { createCapabilityRegistry } from '../../capabilities/src';
 import { createEnvironmentRegistry, createModelInputEnvironment } from '../../environments/src';
 import { createJudgeRegistry } from '../../evaluation/src';
-import { createLevelCatalog, publishedPackages, courseMetadata, connectModelInput, connectModelInputProblem } from '../src';
+import { createLevelCatalog, publishedPackages, courseMetadata, connectModelInput, connectModelInputProblem, READ_SKILL_VERSION } from '../src';
 import type { PublicLevelPackage } from '../src';
 import { validatePackage } from './validation';
 import { createComposeMessagesPackage } from './compose-messages';
@@ -11,8 +11,10 @@ import { createCallToolsPackage } from './call-tools';
 import { createBuildLoopPackage } from './build-loop';
 import { createSessionControlPackage } from './session-control';
 import { createContextManagementPackage } from './context-management';
+import { createSkillsPackage } from './skills-resources';
 export { createSessionControlPackage, createSessionSubmissionService } from './session-control';
 export { createContextManagementPackage } from './context-management';
+export { createSkillsPackage } from './skills-resources';
 export { createSessionLevelPackage } from './session-level';
 export type { SessionLevelPackageOptions } from './session-level';
 export { createComposeMessagesPackage } from './compose-messages';
@@ -70,13 +72,13 @@ export function createConnectModelPackage(): BackendLevelPackage {
 /** This is the real registration path; architecture tests inject local packages,
  * registries and test profiles without exporting them from the production catalog. */
 export function createCourseRegistration(options: { packages?: readonly BackendLevelPackage[]; /** 正式关卡以外再加几关。只给测试用。 */ extra?: readonly BackendLevelPackage[]; capabilities?: CapabilityRegistry; views?: readonly VersionedRef[]; tools?: readonly VersionedRef[]; metadata?: Omit<CourseManifest, 'levels'> } = {}): ApplicationRegistration & { getExecutionProfile(id: string, version: string): ExecutionProfile | undefined } {
-  const entries = options.packages ?? [createConnectModelPackage(), createComposeMessagesPackage(), createCallToolsPackage(), createBuildLoopPackage(), createSessionControlPackage(), createContextManagementPackage(), ...options.extra ?? []]; const metadata = options.metadata ?? courseMetadata;
+  const entries = options.packages ?? [createConnectModelPackage(), createComposeMessagesPackage(), createCallToolsPackage(), createBuildLoopPackage(), createSessionControlPackage(), createContextManagementPackage(), createSkillsPackage(), ...options.extra ?? []]; const metadata = options.metadata ?? courseMetadata;
   const catalog = createLevelCatalog(entries.map(item => item.public), metadata);
   const unique = <T extends VersionedRef>(items: T[]) => [...new Map(items.map(item => [`${item.id}@${item.version}`, item])).values()];
   const environments = createEnvironmentRegistry(unique(entries.map(item => item.environment)));
   const judges = createJudgeRegistry(unique(entries.map(item => item.judge)));
   for (const entry of entries) {
-    const result = validatePackage(entry.public.level, entry.profile, { catalog, environments, judges, capabilities: options.capabilities ?? createCapabilityRegistry(), views: options.views ?? [{ id: 'connect-model', version: '1.0.0' }, { id: 'compose-messages', version: '1.0.0' }, { id: 'call-tools', version: '1.0.0' }, { id: 'build-loop', version: '1.0.0' }, { id: 'session', version: '1.0.0' }], tools: options.tools ?? [{ id: 'read_webpage', version: '1.0.0' }] });
+    const result = validatePackage(entry.public.level, entry.profile, { catalog, environments, judges, capabilities: options.capabilities ?? createCapabilityRegistry(), views: options.views ?? [{ id: 'connect-model', version: '1.0.0' }, { id: 'compose-messages', version: '1.0.0' }, { id: 'call-tools', version: '1.0.0' }, { id: 'build-loop', version: '1.0.0' }, { id: 'session', version: '1.0.0' }], tools: options.tools ?? [{ id: 'read_webpage', version: '1.0.0' }, { id: 'read_skill', version: READ_SKILL_VERSION }] });
     if (!result.ok) throw new Error(result.diagnostics.map(item => `${item.code}: ${item.message}`).join('\n'));
   }
   const find = (id: string, version: string, budgetPolicy?: SessionBudgetPolicy) => {

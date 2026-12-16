@@ -38,7 +38,7 @@ it('answers same-origin /api/v1 requests inside the page and lets every other re
   // 页面的接口客户端不用改：它照常发 /api/v1 的请求，回答来自页面里的本地后端。
   const api = new HttpApiClient(new SecretGuard(), globalThis.fetch, { read: () => undefined, write: () => undefined });
   const session = await api.createSession({ protocolVersion: VERSIONS.api });
-  expect((await api.getCourse(VERSIONS.course)).course.levels).toHaveLength(6);
+  expect((await api.getCourse(VERSIONS.course)).course.levels).toHaveLength(7);
   expect(await (await fetch(new URL('/api/v1/health', location.href))).json()).toMatchObject({ status: 'ok' });
   expect(await (await fetch(new Request(new URL('/api/v1/canvas/workspace', location.href)))).json()).toMatchObject({ workspaceId: FIXTURE_WORKSPACE, origin: 'test' });
   expect((await fetch('/api/v1/not-a-route')).status).toBe(404);
