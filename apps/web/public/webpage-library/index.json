@@ -20,6 +20,18 @@
     {
       "url": "https://docs.python.org/3/library/venv.html",
       "file": "library-venv.json"
+    },
+    {
+      "url": "https://yizhan.example/rain-night/log",
+      "file": "rain-night-log.json"
+    },
+    {
+      "url": "https://yizhan.example/rain-night/letters",
+      "file": "rain-night-letters.json"
+    },
+    {
+      "url": "https://yizhan.example/rain-night/lines",
+      "file": "rain-night-lines.json"
     }
   ]
 }

@@ -44,7 +44,9 @@
 | `src/session-level.ts`、`session-levels.ts` | 会话关卡的定义写法和登记表 |
 | `src/session-control.ts` | 第五关：清单、五轮推进、参考接线、示例输入、教学正文，和它的定义 `sessionControlDefinition` |
 | `src/session-artifact.ts` | 作品格式、固定题、作品解析和前后对比 |
-| `src/course-webpages.ts` | `COURSE_WEBPAGES`：课程会读到的 5 个网页地址。课程网页库照这个列表生成快照（`corepack pnpm webpage-library:build`） |
+| `src/course-webpages.ts` | `COURSE_WEBPAGES`：课程会读到的 5 个真实网页地址，照这个列表生成快照（`corepack pnpm webpage-library:build`）。`ORIGINAL_WEBPAGES`：自己写的虚构资料，网址对应哪份原文（`corepack pnpm exec tsx scripts/build-original-webpages.ts`） |
+| `src/rain-night.ts` | 第六关的判分数据：三份资料的名字和网址、13 个标准时间、两个标准答案。还没有关卡在用，也没有从 `src/index.ts` 导出 |
+| `materials/` | 虚构资料的原文。怎么写、改之前要看什么，见 [materials/README.md](materials/README.md) |
 | `server/index.ts` | 关卡包类型、第一关关卡包、课程注册、依赖摘要 |
 | `server/compose-messages.ts`、`call-tools.ts`、`build-loop.ts` | 第 2–4 关的 v1 Judge 和关卡包 |
 | `server/session-level.ts` | 由定义生成会话关卡的关卡包 |
