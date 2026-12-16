@@ -20,8 +20,8 @@ const suggested = (page: SessionPage, round: number) => nextRainInput(round, pag
 describe('第六关：暴雨夜', () => {
   it('五轮走完并通关；示例文字跟着进度走；改坏公告就不通过', async () => {
     const { page, wire } = await open([
-      read([log.url], 440), say('日志整理', 3040), say('提纲', 3480), read([letters.url, lines.url], 3920), say('这次回答会被丢掉', 13_170), { text: '第一份摘要', usage: { input: 13_400, output: 400 } }, say('新提纲', 1240),
-      { text: '一句话', usage: { input: 13_600 } }, { text: '稳的摘要', usage: { input: 13_600 } }, read([letters.url, lines.url], 1700), say('山脚线最先断', 10_940), { text: '自动写的摘要', usage: { input: 11_400 } }, say('草稿', 1700),
+      read([log.url], 440), say('日志整理', 3040), say('提纲', 3480), read([letters.url, lines.url], 3920), say('这次回答会被丢掉', 15_540), { text: '第一份摘要', usage: { input: 15_290, output: 400 } }, say('新提纲', 1240),
+      { text: '一句话', usage: { input: 15_600 } }, { text: '稳的摘要', usage: { input: 15_600 } }, read([letters.url, lines.url], 1700), say('山脚线最先断', 12_600), { text: '自动写的摘要', usage: { input: 13_100 } }, say('草稿', 1700),
       say(notice(), 1900, 600), say(notice({ compensationDays: 3 }), 2500, 600),
     ]);
     const session = await page.control.create('暴雨夜', 'rain-night'), run = async (round: number, text: string) => { const runId = await page.runTask(await page.configure(solution(round)), text); return { runId, status: page.run()!.status }; };
@@ -38,7 +38,7 @@ describe('第六关：暴雨夜', () => {
     const trials = page.control.contextStatus(solution(2))!.trials; expect(trials.map(item => item.summary)).toEqual(['一句话', '稳的摘要']); expect(trials[1]!.userMessages).toContain(RAIN_NIGHT_INPUTS.rules);
     await page.control.chooseCompaction(trials[1]!.compactionId); expect(done(page)).toEqual([true, true, true, false, false]);
     // 第 4 轮：重读两份涨过阈值；下一次运行先自动压缩
-    expect(suggested(page, 4)).toBe(RAIN_NIGHT_INPUTS.reread); await run(4, suggested(page, 4)); expect(page.control.contextStatus(solution(4))).toMatchObject({ windowTokens: 12_000, threshold: { percent: 80, tokens: 9600 }, usedTokens: 11_240, willCompact: true });
+    expect(suggested(page, 4)).toBe(RAIN_NIGHT_INPUTS.reread); await run(4, suggested(page, 4)); expect(page.control.contextStatus(solution(4))).toMatchObject({ windowTokens: 14_000, threshold: { percent: 80, tokens: 11_200 }, usedTokens: 12_900, willCompact: true });
     expect(suggested(page, 4)).toBe(RAIN_NIGHT_INPUTS.draft); await run(4, suggested(page, 4)); expect(page.archive().context!.compactions.at(-1)).toMatchObject({ trigger: 'automatic', summary: '自动写的摘要' }); expect(done(page)).toEqual([true, true, true, true, false]);
     // 第 5 轮
     const final = await run(5, suggested(page, 5)); expect(done(page)).toEqual([true, true, true, true, true]);

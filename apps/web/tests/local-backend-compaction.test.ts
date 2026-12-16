@@ -90,7 +90,7 @@ describe('失败什么都不改', () => {
     ['写摘要出错', { status: 500 }, '', ''],
     ['摘要被截断', { text: '写到一半', finishReason: 'length' }, 'MODEL_OUTPUT_LENGTH', '没写完'],
     ['摘要是空的', { text: '  \n' }, 'CONTEXT_SUMMARY_EMPTY', '空的'],
-    ['摘要超过 1,200 字', { text: '长'.repeat(1201) }, 'CONTEXT_SUMMARY_TOO_LONG', '1201 字'],
+    ['摘要超过 1,900 字', { text: '长'.repeat(1901) }, 'CONTEXT_SUMMARY_TOO_LONG', '1901 字'],
   ])('%s：说明原因，不重试，上下文和以前一样', async (_name, step, code, words) => {
     const { page, wire, before } = await started(step), attempt = await compact(page, 'compact', tuned());
     expect(attempt).toMatchObject({ trigger: 'manual', status: 'failed', compactionId: null }); expect(attempt.reason!.message).toMatch(/[一-鿿]/);
@@ -99,7 +99,7 @@ describe('失败什么都不改', () => {
     expect({ ...after, context: { ...after.context!, runs: [] } }).toEqual(before); expect(after.context!.runs).toHaveLength(1);
     expect((await page.stored()).context).toEqual(page.archive().context); expect(page.control.getSnapshot().canStart).toBe(true);
   });
-  it('正好 1,200 字可以', async () => { const { page } = await started({ text: '长'.repeat(1200) }); expect(await compact(page, 'compact', tuned())).toMatchObject({ status: 'completed' }); });
+  it('正好 1,900 字可以', async () => { const { page } = await started({ text: '长'.repeat(1900) }); expect(await compact(page, 'compact', tuned())).toMatchObject({ status: 'completed' }); });
   it('没有可以整理的旧内容：一次模型都不调用', async () => {
     const { page, wire } = await started({ text: '不该写' }); expect(await compact(page)).toMatchObject({ status: 'failed', reason: { code: 'CONTEXT_NOTHING_OLD' } }); expect(wire.requests).toHaveLength(1);
   });

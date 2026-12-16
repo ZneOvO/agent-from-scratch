@@ -200,7 +200,7 @@ export class RunSession {
         if (response.completion !== 'complete' || response.message.tool_calls?.length) throw fault('MODEL_RESPONSE_INCOMPLETE', 'An incomplete response cannot become a summary.', 'protocol');
         if (!summary.trim()) throw fault(CONTEXT_ERROR.summaryEmpty, '模型写的摘要是空的。', 'solution');
         const length = [...summary].length;
-        if (length > CONTEXT_BOUNDS.maxSummaryCodePoints) throw fault(CONTEXT_ERROR.summaryTooLong, `摘要有 ${length} 字，最多 ${CONTEXT_BOUNDS.maxSummaryCodePoints} 字。`, 'limit');
+        if (length > CONTEXT_BOUNDS.maxSummaryCodePoints) throw fault(CONTEXT_ERROR.summaryTooLong, `摘要有 ${length} 字，最多 ${CONTEXT_BOUNDS.maxSummaryCodePoints} 字。可以在压缩要求里写明更少的字数。`, 'limit');
         const body = { summary, userMessages: split.userMessages, summarizedGroupIds: split.summarizedGroupIds }, { messages } = applyCompaction(split.view.groups, body);
         const draft: CompactionDraft = { ...body, compactionId: `compaction-${sessionDigest([this.identity.runId, response.callId]).slice(0, 32)}`, workspaceId: this.identity.workspaceId, agentSessionId: this.identity.agentSessionId, runId: this.identity.runId, callId: response.callId, settings: split.settings, estimatedTokens: { before: estimateMessageTokens(split.view.messages), after: estimateMessageTokens(messages) }, request: structuredClone(request), usage: response.usage };
         try { await port.update(this.identity, draft, signal); } catch (error) { this.blocked = true; throw error; }

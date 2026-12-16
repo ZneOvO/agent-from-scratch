@@ -177,7 +177,7 @@ function contextWindowScene(s,step,w,h){
  }).join('');
  const lineX=left+(s.threshold?.at??0)*unit;
  return card(36,24,w-72,h-48)+text('上下文',left,66,24,C.ink,10)+(s.position?text(s.position,left,91,17,C.muted,30)+button('上一次',left+inner-172,42,focus==='nav',82)+button('下一次',left+inner-82,42,focus==='nav',82):text('长短只是示意',left+inner,64,17,C.muted,12,'end'))
-  +(s.caption?text(s.caption,left,127,19,C.muted,30):text('已用',left,127,22,C.ink,6)+amount(left+52,127,40)+text('%',left+98,127,22,C.ink,3)+amount(left+inner-196,126,64)+text('/ 12,000 token',left+inner,126,19,C.muted,16,'end'))
+  +(s.caption?text(s.caption,left,127,19,C.muted,30):text('已用',left,127,22,C.ink,6)+amount(left+52,127,40)+text('%',left+98,127,22,C.ink,3)+amount(left+inner-196,126,64)+text('/ 14,000 token',left+inner,126,19,C.muted,16,'end'))
   +windowFrame(left,146,inner,30,w)+stackedBar(parts,left,146,30,unit)
   +(s.threshold?`<path d="M${lineX} 136V188" stroke="${C.paper}" stroke-width="6"/><path d="M${lineX} 136V188" stroke="${C.threshold}" stroke-width="2" stroke-dasharray="3 4"/>`+text(s.threshold.label,lineX,207,17,C.threshold,16,'middle'):'')
   +(focus==='used'?outline(left-10,102,inner+20,84):'')+list

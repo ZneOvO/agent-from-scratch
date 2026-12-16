@@ -31,8 +31,8 @@ describe('上下文由哪些部分组成', () => {
     expect(contextUsage(request([summaryMessage('第一轮的事'), user]), usage(60, 1)).parts.map(part => part.label)).toEqual(['摘要', '用户消息']);
   });
   it('服务商没返回输入 token 时按字数估，并标出来', () => {
-    expect(contextUsage(request([user]), null)).toMatchObject({ inputTokens: 18, outputTokens: null, estimated: true });
-    expect(contextUsage(request([user]), usage(null, 5))).toMatchObject({ inputTokens: 18, outputTokens: 5, estimated: true });
+    expect(contextUsage(request([user]), null)).toMatchObject({ inputTokens: 23, outputTokens: null, estimated: true });
+    expect(contextUsage(request([user]), usage(null, 5))).toMatchObject({ inputTokens: 23, outputTokens: 5, estimated: true });
   });
 });
 describe('之前的对话', () => {
@@ -53,7 +53,7 @@ describe('一次运行的用量', () => {
     expect(runUsage([{ request: request([user]), response: answer(usage(350, 51)) }, { request: request([user, call, page]), response: answer(usage(4857, 400)) }])).toEqual({ inputTokens: 5207, outputTokens: 451, estimated: false, calls: 2 });
   });
   it('有一次没返回真实数，就标成估的；没调用过就不显示', () => {
-    expect(runUsage([{ request: request([user]), response: answer(null) }])).toEqual({ inputTokens: 18, outputTokens: 2, estimated: true, calls: 1 });
+    expect(runUsage([{ request: request([user]), response: answer(null) }])).toEqual({ inputTokens: 23, outputTokens: 2, estimated: true, calls: 1 });
     expect(runUsage([])).toBeNull();
   });
 });

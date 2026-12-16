@@ -22,7 +22,7 @@ describe('rain night materials', () => {
     for (const [file, snapshot] of built.files) expect(json(file), file).toEqual(snapshot);
     for (const material of materials) expect([...built.files.values()].find(snapshot => snapshot.url === material.url)?.title).toBe(material.name);
   });
-  // 长度决定第六关什么时候超出 12,000 token 的教学窗口。字数按模型收到的正文数，包括标点和换行。
+  // 长度决定第六关什么时候超出 14,000 token 的教学窗口。字数按模型收到的正文数，包括标点和换行。
   it.each([['值班日志', 4_300], ['客人来信', 9_700], ['线路记录', 5_800]] as const)('%s is within 5%% of its planned length', (name, planned) => {
     expect(Math.abs([...text[name]].length - planned) / planned).toBeLessThanOrEqual(0.05);
   });

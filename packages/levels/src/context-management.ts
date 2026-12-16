@@ -12,9 +12,12 @@ import { sessionControlLevel, sessionControlRules } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
 
-/** 教学窗口，单位 token。和模型自己的窗口是两回事。 */
-export const TEACHING_WINDOW_TOKENS = 12_000;
-export const COMPACTION_INSTRUCTIONS = '把上面的对话整理成一份摘要，交给接着干活的人。按这几项写，没有就写“无”：\n目标；\n用户的全部要求和约束（改过的只写最新的，写明是从什么改来的）；\n已经完成的事；\n关键事实（时间、地点、名称、数字）；\n下一步。\n不超过 1,200 字。不要编造，不要写客套话。';
+/**
+ * 教学窗口，单位 token。和模型自己的窗口是两回事。
+ * 2026-12-16 用 DeepSeek 实测定的：三份资料都在时要超出，只重读两份时要放得下、又超过 80%。改资料长度前先重新量。
+ */
+export const TEACHING_WINDOW_TOKENS = 14_000;
+export const COMPACTION_INSTRUCTIONS = '把上面的对话整理成一份摘要，交给接着干活的人。按这几项写，没有就写“无”：\n目标；\n用户的全部要求和约束（改过的只写最新的，写明是从什么改来的）；\n已经完成的事；\n关键事实（时间、地点、名称、数字）；\n下一步。\n不超过 800 字。不要编造，不要写客套话。';
 /** 第 3 轮拿来比较的两种设置。学习者可以改了再试。 */
 export const COMPACTION_TRIALS: readonly { readonly title: string; readonly options: CompactionOptions }[] = Object.freeze([
   { title: '甲：尽量短', options: { instructions: '用一句话概括上面的对话。', keepRecentTokens: 0, keepUserMessages: false } },
