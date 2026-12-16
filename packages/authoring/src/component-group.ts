@@ -1,7 +1,7 @@
 // 压缩组件群：从“读取上下文”开始、到“更新上下文”结束的一组组件。
 // 它可以和主流程不相连，这时只有点“压缩”才运行；也可以接进主流程，这时“压缩”照样只运行这一组。
 // 群是从接线里认出来的，方案里没有另外的声明：从“更新上下文”沿执行线往回走，走到“读取上下文”为止，经过的就是这一组。
-import type { ComponentGroup, Diagnostic, FlowSpec, NodeSpec, SolutionSpec, DraftSolution } from '@agent-learning/contracts';
+import type { CompactionRecord, ComponentGroup, Diagnostic, FlowSpec, NodeSpec, SolutionSpec, DraftSolution } from '@agent-learning/contracts';
 import { CompactionSettingsSchema } from '@agent-learning/contracts';
 import type { CompactionSettings } from '@agent-learning/contracts';
 import { analyzeFlow, diagnostic } from './graph';
@@ -81,6 +81,8 @@ const groupNodes = (solution: AnySolution): NodeSpec[] => { const flow = solutio
 export const compactionNodeIds = (solution: AnySolution): string[] => groupNodes(solution).map(node => node.id);
 /** 一次压缩能调的全部设置：压缩要求（组件群里那个“系统提示”的文字）和“划分历史”的两项。 */
 export interface CompactionOptions extends CompactionSettings { instructions: string }
+/** 一份压缩当时用的设置。压缩要求是写摘要那次请求的最后一条消息。 */
+export const compactionOptionsOf = (record: CompactionRecord): CompactionOptions => ({ ...record.settings, instructions: record.request.messages.at(-1)?.content ?? '' });
 const settingNodes = (solution: AnySolution) => { const nodes = groupNodes(solution); return { split: nodes.find(node => node.kind === 'context.split'), prompt: nodes.find(node => node.kind === 'system.prompt') }; };
 export function compactionOptions(solution: AnySolution): CompactionOptions | null {
   const { split, prompt } = settingNodes(solution), settings = CompactionSettingsSchema.safeParse(split?.config);

@@ -35,7 +35,7 @@ describe('primitive capability boundary', () => {
     expect(sha256Hex(stableJson(before.map(item => [`${item.id}@${item.version}`, sha256Hex(stableJson(item))]).sort()))).toBe('a4490a934918dbd65f27a334a6afc04ceb070784b222a7eb8731bbe1fefa3a1d');
   });
   it('上下文的四个组件：版本、端口、出口和设置范围', () => {
-    const shape = registry.listDefinitions().filter(item => item.id.startsWith('context.')).map(item => [item.id, item.version, item.inputs.map(port => `${port.name}:${port.dataType}`), item.outputs.map(port => `${port.name}:${port.dataType}`), item.exits]);
+    const shape = registry.listDefinitions().filter(item => item.id.startsWith('context.') && item.kind === 'primitive').map(item => [item.id, item.version, item.inputs.map(port => `${port.name}:${port.dataType}`), item.outputs.map(port => `${port.name}:${port.dataType}`), item.exits]);
     expect(shape).toEqual([['context.read', '1.0.0', [], ['context:messages'], ['next']], ['context.split', '1.0.0', ['context:messages'], ['old:messages', 'recent:messages'], ['next']], ['context.update', '1.0.0', ['summary:string', 'recent:messages'], ['context:messages'], ['next']], ['context.check', '1.0.0', [], ['usage:json'], ['over', 'under']]]);
     const valid = (id: string, config: JsonObject) => registry.getRegistration(id, '1.0.0')!.configValidator.safeParse(config).success;
     expect([0, 600, 3000, 3001, -1, 1.5].map(keepRecentTokens => valid('context.split', { keepRecentTokens, keepUserMessages: false }))).toEqual([true, true, true, false, false, false]); expect([49, 50, 80, 95, 96].map(thresholdPercent => valid('context.check', { thresholdPercent }))).toEqual([false, true, true, true, false]); expect(valid('context.read', { extra: 1 })).toBe(false);
