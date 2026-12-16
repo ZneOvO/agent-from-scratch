@@ -11,7 +11,7 @@
 | 3 调用工具 | 向模型说明工具，执行模型提出的工具请求 | 已实现 |
 | 4 搭建循环 | 把工具结果交回模型，继续调用，正确结束 | 已实现 |
 | 5 会话与运行控制 | 同一会话承接多次运行；停止、补充、排队 | 已实现 |
-| 6 上下文管理与压缩 | 放不下时用"摘要 + 近期消息"继续 | 已设计 |
+| 6 上下文管理与压缩 | 放不下时用"摘要 + 近期消息"继续 | 已实现 |
 | 7 Skill 与项目资源 | 按需读取指导资源 | 已设计 |
 | 8 长期记忆 | 跨会话的、有来源的记忆 | 已设计 |
 | 9 编程工具与权限 | 让 Agent 改代码跑测试，用权限管住它 | 已设计 |
@@ -22,9 +22,9 @@
 
 ## 现状
 
-- **代码是 0.5.0：纯网页版。** 没有服务器，没有安装包，构建出来是一组静态文件。第 1–5 关可以学完，另有不需要 API key 的演示（地址后面加 `?demo`）。
-- **验证到什么程度**：第 1–5 关和演示都有端到端测试，在真实的 Edge 里通过，模型回复是假的。第 1–3 关用真实模型通关过；第四、五关还没有用真实模型跑过，等项目负责人用自己的 key 走一遍（[清单](docs/plans/browser-only/phase3-checklist.md)）。
-- **正在做第六关**：[细案](docs/plans/browser-only/level-06-spec.md)已定稿，全课改用“AI 驿站”主线（[设定](docs/plans/browser-only/storyline.md)）。第 6–11 关都建在会话关卡的通用框架上，每关动手前先写一页关卡细案，确认以后再写代码。进度见[实施计划](docs/plans/browser-only/implementation-plan.md)第 10 节。
+- **代码是 0.6.0：纯网页版。** 没有服务器，没有安装包，构建出来是一组静态文件。第 1–6 关可以学完，另有不需要 API key 的演示（地址后面加 `?demo`）。
+- **验证到什么程度**：第 1–6 关和演示都有端到端测试，在真实的 Edge 里通过，模型回复是假的。第 1–3 关用真实模型通关过；第四到第六关还没有用真实模型跑过，等项目负责人用自己的 key 走一遍（[第五关清单](docs/plans/browser-only/phase3-checklist.md)、[第六关清单](docs/plans/browser-only/phase7-checklist.md)）。
+- **接下来**：把第 1–5 关换成“AI 驿站”主线（[设定](docs/plans/browser-only/storyline.md)，第六关已经用上），然后写第七关细案。第 6–11 关都建在会话关卡的通用框架上，每关动手前先写一页关卡细案，确认以后再写代码。进度见[实施计划](docs/plans/browser-only/implementation-plan.md)第 10 节。
 - 还没有部署到公网，要等域名备案。旧的桌面版（0.4.0）在 git 历史里。
 
 ## 接手开发，从这里开始
@@ -84,19 +84,19 @@ corepack pnpm check
 
 依次执行 lint、边界检查、类型检查、单元测试和构建，不联网，不产生付费的模型请求。
 
-端到端测试另外跑，约 3 分钟。它用 Playwright 的 Chromium，没装就用本机的 Edge：
+端到端测试另外跑，约 3 分半。它用 Playwright 的 Chromium，没装就用本机的 Edge：
 
 ```powershell
 corepack pnpm test:e2e
 ```
 
-**基线（2026-12-15，Windows 11）**：全部通过，没有失败，没有跳过。单元测试 120 个文件、974 个用例；端到端 13 条。细节见 [tests/README.md](tests/README.md)。
+**基线（2026-12-16，Windows 11）**：全部通过，没有失败，没有跳过。单元测试 134 个文件、1137 个用例；端到端 15 条。细节见 [tests/README.md](tests/README.md)。
 
 ## 目录
 
 | 位置 | 内容 |
 | --- | --- |
-| [`apps/web`](apps/web/README.md) | 整个应用：画布工作台、第五关的内核编辑与会话页、教学页、演示，和页面里的[本地后端](apps/web/src/local-backend/README.md) |
+| [`apps/web`](apps/web/README.md) | 整个应用：画布工作台、第五关起的内核编辑与会话页、剧情、教学页、演示，和页面里的[本地后端](apps/web/src/local-backend/README.md) |
 | [`packages/contracts`](packages/contracts/README.md) | 共享的类型和数据校验 |
 | [`packages/levels`](packages/levels/README.md) | 课程与各关的定义 |
 | [`packages/capabilities`](packages/capabilities/README.md) | 能力组件：消息组装、模型调用、工具执行等 |
@@ -115,7 +115,7 @@ corepack pnpm test:e2e
 - API key 默认只留在页面内存里，刷新或关掉页面就没了。勾选“记住连接”后存进这个浏览器的 IndexedDB，**没有加密**，公用电脑上不要勾。
 - key 只由浏览器直接发给你选的模型服务，不写进草稿、运行记录和日志。
 - 页面默认只能连本站和[名单里的模型服务](packages/integrations/README.md#默认名单)：DeepSeek、Command Code，以及 Kimi、阿里云百炼、OpenAI 等常用服务。别的地址要先点“信任这个地址并重新加载”。
-- 五关都能用的只有 DeepSeek 和 Command Code 的指定模型。其他服务只能用在第一、二关。
+- 每一关都能用的只有 DeepSeek 和 Command Code 的指定模型。其他服务只能用在第一、二关。
 - 导出的凭据文件含明文密钥，自己保管好，不要提交到 Git。
 - 0.4.0 桌面版的数据不迁移。
 

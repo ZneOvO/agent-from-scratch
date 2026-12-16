@@ -19,7 +19,7 @@
 | 3 | [调用工具](levels/03-call-tools.md) | 向模型说明工具，执行模型提出的工具请求 | 联网读网页 | 已实现 |
 | 4 | [搭建循环](levels/04-build-loop.md) | 把工具结果交回模型，继续调用，正确结束 | Agent 自己多步干活 | 已实现 |
 | 5 | [会话与运行控制](levels/05-session-and-control.md) | 同一会话承接多次运行；停止、运行中补充、排队下一任务 | 聊天窗口里的追问、打断、排队 | 已实现 |
-| 6 | [上下文管理与压缩](levels/06-context-and-compaction.md) | 每次调用实际带了什么；放不下时用"摘要 + 近期消息"继续 | 长对话自动"总结一下再继续" | 已设计 |
+| 6 | [上下文管理与压缩](levels/06-context-and-compaction.md) | 每次调用实际带了什么；放不下时用"摘要 + 近期消息"继续 | 长对话自动"总结一下再继续" | 已实现 |
 | 7 | [Skill 与项目资源](levels/07-skills-and-resources.md) | 先看名称和用途，按需读取正文，再按要求完成任务 | Skills、项目说明文件 | 已设计 |
 | 8 | [长期记忆](levels/08-long-term-memory.md) | 分清会话历史和作品记忆；记忆有来源，能更正、能删除 | ChatGPT 的记忆、CLAUDE.md | 已设计 |
 | 9 | [编程工具与权限](levels/09-coding-tools-and-permissions.md) | 工具会产生副作用；权限由平台强制执行，不靠模型自觉 | Claude Code、Codex、Cursor 改代码跑测试，以及它们的权限模式 | 已设计 |
