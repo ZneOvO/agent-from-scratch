@@ -76,6 +76,8 @@ test('五轮都自己接线、运行，A、B 两份作品通过检查；改坏 A
       if (round === 4) await expect(page.locator('.session-pending').filter({ hasText: '自动发送' }).last()).toContainText('等着处理');
       if (round === 5) { await button(page, '加入下一任务').click(); await expect(page.locator('.session-pending').last()).toBeVisible(); }
       model.release(); await finished(page);
+      // 第 3 轮载入了第 2 轮存下的对话：上下文页里看得到是第 2 次运行，带着之前的对话。
+      if (round === 3) { const context = page.getByRole('region', { name: '上下文', exact: true }); await expect(context).toContainText('第 2 次运行'); await expect(context).toContainText('之前的对话约'); }
     }
   }
   expect(model.requests.length).toBeGreaterThan(before); expect(model.requests.every(item => item.url === 'https://api.deepseek.com/chat/completions')).toBe(true);

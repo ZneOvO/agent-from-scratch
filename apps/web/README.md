@@ -21,6 +21,7 @@
 | `demo/` | 演示（体验模式），见下面“演示” |
 | `WorkspaceApp.tsx` | 应用外壳：建立平台会话、读课程目录、课程导航、按关卡挂载工作台或第五关页面、挂教学页 |
 | `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、运行进度 `canvas-runtime-observer.ts`；会话关卡的 `session-start.ts`（第一份草稿从哪来）、`session-store.ts`、`session-lease.ts`、`session-presence.ts`；页面桥接的接口 `page-bridge.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
+| `context/` | 用量和上下文页：`context-usage.ts` 算每部分占多少，`ContextView.tsx` 显示。见下面“用量和上下文页” |
 | `editor/sharedcanvas/` | 画布组件 `TeachingCanvas`（基于 `@xyflow/react`）：节点外观、端口中文名（`visual-model.ts`）、连线、手势、布局 |
 | `editor/loop/`、`editor/session/` | 第五关的内核编辑器：`SessionKernelEditor` 里面用 `LoopEditor` |
 | `levels/session/` | 会话关卡的页面骨架 `SessionWorkspace`（四个标签：`lesson`、`kernel`、`sessions`、`delivery`）、任务卡、输入列表、连接。一关的页面定义写法在 `page.ts`，登记在 `pages.ts`，第五关自己的文字和作品显示在 `level-05/` |
@@ -31,6 +32,14 @@
 | `api/` | `client.ts`、`session-feedback.ts`（会话关卡报错的提示文字） |
 | `ui/` | `HelpTip`（问号说明）、`help-text.ts`（说明文字集中处）、`Icon`、`BarPortal`、`dev-info.ts`（“显示开发信息”开关） |
 | `styles/tokens.css`、`workshop-tokens.css`、`style.css` | 设计令牌、旧变量名到令牌的别名、全局样式 |
+
+## 用量和上下文页
+
+- 第 1 关起，“运行结果”里有一行输入、输出 token。第 2 关起多一块“上下文”；第五关在“会话”标签页里，跨多次运行。
+- 数据来自已有的运行记录，只是显示出来。不影响运行、判分和方案身份，旧的运行记录也能看。
+- **总数是真的，各部分是分出来的。** 服务商只返回输入和输出的总数，所以各部分按字数分摊，加起来正好等于总数，写着“约”。英文比中文省 token，中英混在一起时，各部分会有偏差。
+- 服务商没返回用量时（演示也是），总数按字数估：一个汉字 0.6 token，一个英文字符 0.3 token，并写明是估的。比例来自 DeepSeek 文档。
+- “之前的对话”指这次任务前面的消息，系统提示不算，按这次运行的第一次调用认。
 
 ## 怎么连后端
 

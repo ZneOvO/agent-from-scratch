@@ -3,6 +3,7 @@ import type { Draft, RunReport, SessionArchive } from '@agent-learning/contracts
 import { compile } from '../../../../../packages/authoring/src';
 import { createCapabilityRegistry } from '../../../../../packages/capabilities/src';
 import { lastRound } from '../../../../../packages/levels/src/session-level';
+import type { ContextCall } from '../../context/ContextView';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
 
 /** 草稿做到第几轮、每次运行最多调用模型几次，存在草稿的界面字段里。 */
@@ -29,6 +30,20 @@ export function sessionOutputs(archive: SessionArchive): SessionOutput[] {
 export function capturedRequestMessages(content: SessionArchive['evidence'][number]['content']) {
   const captured = ModelRequestSchema.safeParse(content.request);
   return captured.success ? captured.data.messages : null;
+}
+/** 这个会话里每次调用模型时的上下文，按发送先后排，跨多次运行。翻到哪一次才读哪一次的内容。 */
+export function sessionContextCalls(archive: SessionArchive): ContextCall[] {
+  const requests = archive.evidence.filter(item => item.envelope.payload.kind === 'request' && item.envelope.payload.callId !== null);
+  const runs = [...new Set(requests.map(item => item.envelope.payload.runId))];
+  const requestOf = (item: SessionArchive['evidence'][number]) => { const parsed = ModelRequestSchema.safeParse(item.content.request); return parsed.success ? parsed.data : null; };
+  return requests.map(item => {
+    const { runId, callId } = item.envelope.payload;
+    return { id: callId!, run: runs.indexOf(runId) + 1, read() {
+      const request = requestOf(item), first = requestOf(requests.find(other => other.envelope.payload.runId === runId)!);
+      const response = ModelResponseSchema.safeParse(archive.evidence.find(other => other.envelope.payload.kind === 'call' && other.envelope.payload.callId === callId)?.content.response);
+      return request && { request, firstRequest: first ?? request, usage: response.success ? response.data.usage : null };
+    } };
+  });
 }
 /** “A · 2026/11/23 14:05:00”。来源和配置指纹属于开发信息。 */
 export const outputVersionLabel = (value: SessionOutput) => `${value.session.name} · ${value.report.createdAt ? new Date(value.report.createdAt).toLocaleString() : '时间未知'}`;

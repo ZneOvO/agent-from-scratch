@@ -1,5 +1,5 @@
 // 演示：没有 key 也能看完第 1–5 关，而且不碰学习者自己的进度。
-import { button, databases, expect, test } from './support';
+import { button, databases, expect, openResults, test } from './support';
 
 const levels = [['connect-model', '连接模型'], ['compose-messages', '组装消息'], ['call-tools', '调用工具'], ['build-loop', '搭建循环']] as const;
 for (const [id, title] of levels) {
@@ -11,6 +11,16 @@ for (const [id, title] of levels) {
     await button(page, '运行').click();
     const evaluate = button(page, '评测本次结果'); await expect(evaluate).toBeEnabled({ timeout: 60_000 }); await evaluate.click();
     await expect(page.getByText('本题通过').first()).toBeVisible();
+    // 回放没有真实用量，按字数估，写明“约”。第二关起有上下文页；第四关一次运行调用好几次，可以往前翻。
+    await page.keyboard.press('Escape'); await openResults(page);
+    await expect(page.getByTestId('usage-line')).toContainText('按字数估的');
+    const context = page.getByRole('region', { name: '上下文', exact: true }); await expect(context).toHaveCount(id === 'connect-model' ? 0 : 1);
+    if (id === 'call-tools') await expect(context).toContainText('工具定义');
+    if (id === 'build-loop') {
+      await expect(context).toContainText('工具结果'); await context.getByRole('button', { name: '上一次' }).click();
+      while (await context.getByRole('button', { name: '上一次' }).isEnabled()) await context.getByRole('button', { name: '上一次' }).click();
+      await expect(context).toContainText('第 1 次调用'); await expect(context).not.toContainText('工具结果');
+    }
     // 模型的回复来自回放：一个请求都没有发给模型服务，学习者自己的库也没有建出来。
     expect(model.requests).toHaveLength(0);
     expect((await databases(page)).filter(name => !name.startsWith('agent-learning-demo-') && !name.startsWith('agent-learning-canvas-runs-v1-test-'))).toEqual([]);
