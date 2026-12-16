@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_LEVEL_LIMITS, JsonObjectSchema, validateCapabilityRegistration } from '@agent-learning/contracts';
+import { INITIAL_LEVEL_LIMITS, JsonObjectSchema, sha256Hex, validateCapabilityRegistration } from '@agent-learning/contracts';
 import type { CapabilityContext, JsonObject, ModelRequest, ModelResponse, ToolInvocation } from '@agent-learning/contracts';
-import { createCapabilityRegistry } from '../src';
+import { createCapabilityRegistry, stableJson } from '../src';
 import { toolExecuteConfig, toolModelConfig } from '../../authoring/fixtures';
 
 export function controlledContext(responses: ModelResponse[] = []) {
@@ -29,6 +29,19 @@ describe('primitive capability boundary', () => {
       expect(Object.keys(definition.configSchema.properties ?? {})).toEqual(definition.presentation.fields.map(field => field.path));
       if (definition.id === 'llm.call') expect(definition.configSchema.required).toContain('bindingId');
     }
+  });
+  it('第六关以前的 28 个组件，定义一个字都没有变：它们算进方案身份，改了会让做好的方案作废', () => {
+    const before = registry.listDefinitions().filter(item => !item.id.startsWith('context.')); expect(before).toHaveLength(28);
+    expect(sha256Hex(stableJson(before.map(item => [`${item.id}@${item.version}`, sha256Hex(stableJson(item))]).sort()))).toBe('a4490a934918dbd65f27a334a6afc04ceb070784b222a7eb8731bbe1fefa3a1d');
+  });
+  it('上下文的四个组件：版本、端口、出口和设置范围', () => {
+    const shape = registry.listDefinitions().filter(item => item.id.startsWith('context.')).map(item => [item.id, item.version, item.inputs.map(port => `${port.name}:${port.dataType}`), item.outputs.map(port => `${port.name}:${port.dataType}`), item.exits]);
+    expect(shape).toEqual([['context.read', '1.0.0', [], ['context:messages'], ['next']], ['context.split', '1.0.0', ['context:messages'], ['old:messages', 'recent:messages'], ['next']], ['context.update', '1.0.0', ['summary:string', 'recent:messages'], ['context:messages'], ['next']], ['context.check', '1.0.0', [], ['usage:json'], ['over', 'under']]]);
+    const valid = (id: string, config: JsonObject) => registry.getRegistration(id, '1.0.0')!.configValidator.safeParse(config).success;
+    expect([0, 600, 3000, 3001, -1, 1.5].map(keepRecentTokens => valid('context.split', { keepRecentTokens, keepUserMessages: false }))).toEqual([true, true, true, false, false, false]); expect([49, 50, 80, 95, 96].map(thresholdPercent => valid('context.check', { thresholdPercent }))).toEqual([false, true, true, true, false]); expect(valid('context.read', { extra: 1 })).toBe(false);
+  });
+  it('关卡没开上下文管理时，四个组件都说清楚不能用', async () => {
+    for (const [kind, config, inputs] of [['context.read', {}, {}], ['context.split', { keepRecentTokens: 0, keepUserMessages: false }, { context: [] }], ['context.update', {}, { summary: 's', recent: [] }], ['context.check', { thresholdPercent: 80 }, {}]] as const) await expect((async () => execute(kind, config, inputs as unknown as JsonObject))()).rejects.toMatchObject({ diagnostic: { code: 'CONTEXT_UNAVAILABLE', message: expect.stringContaining('没有开启') } });
   });
   it('preserves roles, order, empty system and explicit history without any external call', async () => {
     const handles = controlledContext();

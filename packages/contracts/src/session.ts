@@ -7,6 +7,8 @@ import { CompileResultSchema, ProgramSchema, SolutionSpecSchema } from './soluti
 import { DraftSolutionSchema } from './workspace';
 import type { Message, ModelResponse, ToolResult } from './model';
 import { EvaluationReportSchema } from './evaluation';
+import { SessionContextArchiveSchema } from './session-context';
+import type { CompactionPurpose, ControlledContextHandle, SessionContextPort } from './session-context';
 
 export const SESSION_CONTROL_VERSION = '1.0.0';
 export const SESSION_CONTROL_BOUNDS = Object.freeze({ minModelCalls: 2, defaultModelCalls: 6, maxModelCalls: 8, maxPendingSupplements: 3, maxPendingTasks: 3, maxInputCodePoints: 2000, maxAutomaticTasks: 3 });
@@ -37,7 +39,9 @@ export type AgentSession = z.infer<typeof AgentSessionSchema>;
 export const SessionExecutionIdentitySchema = z.strictObject({ workspaceId: IdSchema, agentSessionId: IdSchema, runChainId: IdSchema, runId: IdSchema, runLeaseFence: z.number().int().positive(), configurationFingerprint: ConfigurationFingerprintSchema });
 export type SessionExecutionIdentity = z.infer<typeof SessionExecutionIdentitySchema>;
 /** 一次运行现在的样子。字段叫 connection 是沿用已经存进浏览器的写法，里面就是这次运行的身份。 */
-export interface SessionRunState { connection: SessionExecutionIdentity; status: 'starting' | 'running' | 'stopping' | 'completed' | 'failed' | 'cancelled' | 'interrupted'; queuePaused: boolean }
+export interface SessionRunState { connection: SessionExecutionIdentity; status: 'starting' | 'running' | 'stopping' | 'completed' | 'failed' | 'cancelled' | 'interrupted'; queuePaused: boolean;
+  /** 不带任务的运行才有：压缩，或者试压缩。 */
+  purpose?: CompactionPurpose }
 export const SessionInputTextSchema = z.string().min(1).refine(text => [...text].length <= 2000, 'SESSION_INPUT_LIMIT: at most 2000 Unicode code points');
 export const SessionInputSchema = z.strictObject({ inputId: IdSchema, commandId: IdSchema, workspaceId: IdSchema, agentSessionId: IdSchema, kind: z.enum(['initial', 'supplement', 'followUp']), source: z.enum(['manual', 'teachingPreset']), text: SessionInputTextSchema, revision: z.number().int().nonnegative(), sequence: z.number().int().nonnegative(), state: z.enum(['pendingSubmit', 'pending', 'consumed', 'withdrawn', 'paused']), acceptedAt: TimestampSchema.nullable(), runId: IdSchema.nullable(), consumedByRunId: IdSchema.nullable(), effectiveCallId: IdSchema.nullable() }).superRefine((input, ctx) => {
   if ((input.kind === 'supplement' && input.runId === null) || (input.state === 'consumed' ? input.consumedByRunId === null : input.consumedByRunId !== null) || (input.effectiveCallId !== null && input.state !== 'consumed') || (input.state === 'pendingSubmit' && input.acceptedAt !== null)) ctx.addIssue({ code: 'custom', message: 'SESSION_INPUT_STATE: pending, consumed and actual request states must remain distinct' });
@@ -93,10 +97,12 @@ export const ArchivedEvidenceSchema = z.strictObject({ envelope: ArchivedEvidenc
 export type ArchivedEvidence = z.infer<typeof ArchivedEvidenceSchema>;
 export const SessionArchiveConfigurationSchema = z.strictObject({ configurationFingerprint: ConfigurationFingerprintSchema, configuration: SessionConfigurationSnapshotSchema });
 export type SessionArchiveConfiguration = z.infer<typeof SessionArchiveConfigurationSchema>;
-export const SessionArchiveSchema = z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), session: AgentSessionSchema, history: SessionHistorySchema, inputs: z.array(SessionInputSchema), consumptions: z.array(InputConsumptionSchema), evidence: z.array(ArchivedEvidenceSchema), reports: z.array(RunReportSchema), configurations: z.array(SessionArchiveConfigurationSchema).optional() }).superRefine((archive, ctx) => {
+export const SessionArchiveSchema = z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), session: AgentSessionSchema, history: SessionHistorySchema, inputs: z.array(SessionInputSchema), consumptions: z.array(InputConsumptionSchema), evidence: z.array(ArchivedEvidenceSchema), reports: z.array(RunReportSchema), configurations: z.array(SessionArchiveConfigurationSchema).optional(),
+  /** 压缩记录和上一次的用量。没有开启上下文管理的关卡、以前的存档都没有这一项。 */
+  context: SessionContextArchiveSchema.optional() }).superRefine((archive, ctx) => {
   const scope = archive.session;
   const same = (value: { workspaceId: string; agentSessionId: string }) => value.workspaceId === scope.workspaceId && value.agentSessionId === scope.agentSessionId;
-  if (!same(archive.history) || archive.inputs.some(input => !same(input)) || archive.consumptions.some(consumption => !same(consumption)) || archive.evidence.some(item => !same(item.envelope.payload)) || new Set(archive.inputs.map(input => input.inputId)).size !== archive.inputs.length) ctx.addIssue({ code: 'custom', message: 'SESSION_ARCHIVE_SCOPE: all material must belong to this unique session' });
+  if (!same(archive.history) || archive.inputs.some(input => !same(input)) || archive.consumptions.some(consumption => !same(consumption)) || archive.evidence.some(item => !same(item.envelope.payload)) || (archive.context?.compactions ?? []).some(record => !same(record)) || new Set(archive.inputs.map(input => input.inputId)).size !== archive.inputs.length) ctx.addIssue({ code: 'custom', message: 'SESSION_ARCHIVE_SCOPE: all material must belong to this unique session' });
   const configurations = new Set((archive.configurations ?? []).map(entry => entry.configurationFingerprint));
   if (configurations.size !== (archive.configurations ?? []).length) ctx.addIssue({ code: 'custom', message: 'SESSION_ARCHIVE_CONFIGURATION: each configuration is archived once' });
   for (const item of archive.evidence) {
@@ -106,7 +112,7 @@ export const SessionArchiveSchema = z.strictObject({ schemaVersion: z.literal(SE
   }
 });
 export type SessionArchive = z.infer<typeof SessionArchiveSchema>;
-export const SessionErrorCodeSchema = z.enum(['SESSION_PORT_REQUIRED', 'SESSION_SCOPE', 'SESSION_RUN_ENDED', 'SESSION_OTHER_TAB', 'SESSION_COMMAND_CONFLICT', 'SESSION_REVISION_CONFLICT', 'SESSION_INPUT_CONSUMED', 'SESSION_INPUT_LIMIT', 'SESSION_QUEUE_FULL', 'SESSION_SAVE_FAILED', 'SESSION_SAVE_ACK', 'SESSION_GROUP_INVALID', 'SESSION_GROUP_CONFLICT', 'SESSION_NOT_SAVED', 'SESSION_PENDING_SUPPLEMENTS', 'SESSION_EVIDENCE_INVALID', 'SESSION_WORKSPACE_ACTIVE', 'SESSION_WINDOW_UNVERIFIED', 'SESSION_MODEL_WINDOW']);
+export const SessionErrorCodeSchema = z.enum(['SESSION_PORT_REQUIRED', 'SESSION_SCOPE', 'SESSION_RUN_ENDED', 'SESSION_OTHER_TAB', 'SESSION_COMMAND_CONFLICT', 'SESSION_REVISION_CONFLICT', 'SESSION_INPUT_CONSUMED', 'SESSION_INPUT_LIMIT', 'SESSION_QUEUE_FULL', 'SESSION_SAVE_FAILED', 'SESSION_SAVE_ACK', 'SESSION_GROUP_INVALID', 'SESSION_GROUP_CONFLICT', 'SESSION_NOT_SAVED', 'SESSION_PENDING_SUPPLEMENTS', 'SESSION_EVIDENCE_INVALID', 'SESSION_WORKSPACE_ACTIVE', 'SESSION_WINDOW_UNVERIFIED', 'SESSION_MODEL_WINDOW', 'SESSION_COMPACTION_UNWIRED', 'SESSION_COMPACTION_NONE']);
 export type SessionErrorCode = z.infer<typeof SessionErrorCodeSchema>;
 
 /** Run-scoped authority injected by the platform. Implementations serialize state changes per session.
@@ -124,12 +130,15 @@ export interface SessionPort {
   /** Called at the actual transport record 'sent', never merely when consumption happened. */
   recordRequest(identity: SessionExecutionIdentity, call: z.infer<typeof CallRecordSchema>, request: z.infer<typeof ModelRequestSchema>, inputIds: readonly string[], groupIds: readonly string[]): void;
   end(identity: SessionExecutionIdentity, status: z.infer<typeof RunReportSchema>['status']): void;
+  /** 只有开了教学窗口的关卡才有。 */
+  readonly context?: SessionContextPort;
 }
 export interface ControlledSessionHandle {
   load(): Promise<SessionHistory>;
   save(response: ModelResponse, results?: ToolResult[]): Promise<SaveAcknowledgement>;
   takeSupplements(messages: Message[], response: ModelResponse): Promise<{ messages: Message[]; inputs: SessionInput[]; consumption: InputConsumption }>;
   nextTask(response: ModelResponse): Promise<NextTaskIntent | null>;
+  readonly context?: ControlledContextHandle;
 }
 /** 作品里的一次运行：role 是它在这份作品里的身份，例如练习、成品。 */
 export const SubmissionRunSchema = z.strictObject({ role: IdSchema, runId: IdSchema, callId: IdSchema, output: z.string(), report: RunReportSchema, request: ModelRequestSchema.optional(), response: ModelResponseSchema });

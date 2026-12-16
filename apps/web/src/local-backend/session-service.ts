@@ -2,7 +2,7 @@
 // 运行记录的来源跟着宿主走：真实宿主写 real，演示的宿主写 test。交付检查只认 real，所以演示能跑，但成绩不算数。
 import { PreparedRunSchema, SessionCompilationResponseSchema, SolutionSpecSchema } from '@agent-learning/contracts';
 import type { CompileResult, Diagnostic, ExecutionProfile, FixedInput, LevelManifest, Result, RuntimeDependencies, SessionCompilationRequest, SessionCompilationResponse, SessionConfigurationSnapshot, SessionSubmissionService } from '@agent-learning/contracts';
-import { compileSessionForExecution, configurationFingerprint } from '../../../../packages/authoring/src';
+import { COMPACTION_GROUP, compileSessionForExecution, configurationFingerprint } from '../../../../packages/authoring/src';
 import { createCapabilityRegistry, stableJson as canonical } from '../../../../packages/capabilities/src';
 import { createSessionDeliveryService } from '../../../../packages/evaluation/src/session-delivery';
 import { verifyRealSessionSources } from '../../../../packages/integrations/src';
@@ -92,15 +92,18 @@ export function createSessionService(options: SessionServiceOptions) {
     noSecret: content => options.noSecret(content), canvasActive: () => options.canvasActive(), closed: () => options.closed(), now: options.now ?? Date.now,
     deliver: createSessionDelivery(recorder, options.submissionService ?? createSessionDeliveryService()),
     async prepare(configuration, topic, selectedInput) {
-      const compiled = await compileTrustedSession({ levelId: configuration.levelId, levelVersion: configuration.levelVersion, solution: configuration.solution, bindingRefs: configuration.bindingRefs, maxModelCalls: configuration.maxModelCalls, ...(configuration.budgetPolicy ? { budgetPolicy: configuration.budgetPolicy } : {}), topic, currentInput: selectedInput.text });
+      // 压缩不带任务：组件群不能读任务，编译时已经查过，这里填空文字。
+      const compiled = await compileTrustedSession({ levelId: configuration.levelId, levelVersion: configuration.levelVersion, solution: configuration.solution, bindingRefs: configuration.bindingRefs, maxModelCalls: configuration.maxModelCalls, ...(configuration.budgetPolicy ? { budgetPolicy: configuration.budgetPolicy } : {}), topic, currentInput: selectedInput?.text ?? '' });
       if (!('snapshot' in compiled)) throw new SessionFault('SESSION_SCOPE', 400, compiled.result.diagnostics.map(item => item.message).join('; '));
       const { result, snapshot, input, profile, adapters } = compiled;
       if (compiled.fingerprint !== configuration.configurationFingerprint) throw new SessionFault('SESSION_SCOPE', 400, 'Configuration fingerprint does not match the trusted compile.');
+      const group = selectedInput ? undefined : result.program.groups?.find(item => item.groupId === COMPACTION_GROUP);
+      if (!selectedInput && !group) throw new SessionFault('SESSION_COMPACTION_UNWIRED', 400, '压缩用的组件还没接好，请到“接线”里接好再试。');
       const evidence = host.evidence.forSession(principal);
       // 真实宿主的传输层必须是原装的：这样记成 real 的运行，请求确实是发给了真实模型和真实网页库。
       if (host.origin === 'real' && !verifyRealSessionSources({ sessionId: principal, model: adapters.model, tools: adapters.tools, evidenceSource: evidence })) throw new SessionFault('SESSION_EVIDENCE_INVALID');
       await options.hooks?.beforePrepared?.();
-      const prepared = PreparedRunSchema.parse({ preparedRunId: crypto.randomUUID(), program: result.program, bindings: result.program.bindings, input, limits: profile.limits, contextMeasurement: profile.contextMeasurement ?? 'wireMessages', environmentId: crypto.randomUUID(), evidenceOrigin: host.origin });
+      const prepared = PreparedRunSchema.parse({ preparedRunId: crypto.randomUUID(), program: result.program, bindings: result.program.bindings, input, limits: group ? { ...profile.limits, maxModelCalls: 1, maxToolCalls: 0 } : profile.limits, ...(group ? { groupId: group.groupId } : {}), contextMeasurement: profile.contextMeasurement ?? 'wireMessages', environmentId: crypto.randomUUID(), evidenceOrigin: host.origin });
       const dependencies: RuntimeDependencies = { sessionId: principal, capabilities, model: adapters.model, tools: adapters.tools, authorize: (bindingId, kind) => options.closed() ? { ok: false, diagnostics: [issue('SESSION_EXPIRED', 'Local credential session has expired.')] } : adapters.authorize(bindingId, kind), redact: value => vault.transport.redactor(principal).redact(value) };
       return { prepared, dependencies, snapshot, evidence };
     },

@@ -20,7 +20,8 @@ import { IndexedSessionStore } from '../../../apps/web/src/workspace/session-sto
 import { IndexedWorkspace } from '../../../apps/web/src/workspace/store';
 
 export const sessionDummySecret = ['dummy', 'session', 'never-real'].join('-');
-export type WireStep = { text?: string; urls?: string[]; finishReason?: 'stop' | 'length' };
+/** usage：服务商返回的真实用量，不写就是没返回。status：请求直接被拒绝。 */
+export type WireStep = { text?: string; urls?: string[]; finishReason?: 'stop' | 'length'; usage?: { input: number; output?: number }; status?: number };
 export interface WireOptions { steps?: WireStep[]; beforeModel?: () => Promise<void> | void; beforeTool?: () => Promise<void> | void; toolStatus?: number }
 /** 假线路：按顺序回答模型请求，网页请求一律给同一页内容。刷新（换后端）以后接着原来的顺序答。 */
 export function sessionWire(options: WireOptions = {}) {
@@ -31,8 +32,10 @@ export function sessionWire(options: WireOptions = {}) {
     if (request.method === 'POST') {
       const body = JSON.parse(request.body!); bodies.push(body); requests.push(body.messages); await options.beforeModel?.();
       const step = options.steps?.[index] ?? { text: `answer-${index}` }; index++;
+      if (step.status) return { status: step.status, headers: { 'content-type': 'application/json' }, body: { async *[Symbol.asyncIterator]() { yield encoder.encode('{}'); } }, close: async () => {} };
+      const usage = step.usage ? `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: step.usage.input, completion_tokens: step.usage.output ?? 0, total_tokens: step.usage.input + (step.usage.output ?? 0) } })}\n\n` : '';
       const tool_calls = step.urls?.map((url, i) => ({ index: i, id: `request-${index}-${i}`, type: 'function', function: { name: 'read_webpage', arguments: JSON.stringify({ url }) } }));
-      return { status: 200, headers: { 'content-type': 'text/event-stream' }, body: { async *[Symbol.asyncIterator]() { yield encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: tool_calls ? { tool_calls } : { content: step.text }, finish_reason: null }] })}\n\ndata: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: tool_calls ? 'tool_calls' : step.finishReason ?? 'stop' }] })}\n\ndata: [DONE]\n\n`); } }, close: async () => {} };
+      return { status: 200, headers: { 'content-type': 'text/event-stream' }, body: { async *[Symbol.asyncIterator]() { yield encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: tool_calls ? { tool_calls } : { content: step.text }, finish_reason: null }] })}\n\ndata: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: tool_calls ? 'tool_calls' : step.finishReason ?? 'stop' }] })}\n\n${usage}data: [DONE]\n\n`); } }, close: async () => {} };
     }
     toolRequests.push(request.url.href); await options.beforeTool?.();
     return { status: options.toolStatus ?? 200, headers: { 'content-type': 'text/html' }, body: { async *[Symbol.asyncIterator]() { yield encoder.encode(`<html><head><title>Actual tutorial</title></head><body><article>${'<p>Python arithmetic and conditionals tutorial content.</p>'.repeat(50)}</article></body></html>`); } }, close: async () => {} };

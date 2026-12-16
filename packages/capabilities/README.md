@@ -20,12 +20,13 @@
 
 别的包还直接导入 `src/schema`（`stableJson`、`javascriptLiteral`、`parseArguments`、配置校验器）和 `src/teaching`。其中 `javascriptLiteral`、`parseArguments` 没有从 `src/index.ts` 导出。
 
-## 已注册的组件（共 28 项）
+## 已注册的组件（共 32 项）
 
 | 版本 | 基础组件 | 复合组件 |
 | --- | --- | --- |
 | 1.0.0 | `messages.build`、`llm.call`、`tools.requests`、`tools.execute`、`messages.appendToolResults`、`state.write`、`branch`、`finish` | `conversation.call` |
 | 1.0.0（会话） | `session.load`、`session.save`、`session.takeSupplements`、`session.nextTask` | `session.control` |
+| 1.0.0（上下文） | `context.read`、`context.split`、`context.update`、`context.check` | — |
 | 1.1.0（工具循环） | `tools.requests`、`tools.execute`、`messages.appendToolResults` | `tool.loop` |
 | 2.0.0（画布） | `input.current`、`input.history`、`system.prompt`、`messages.build`、`tools.define`、`llm.call`、`tools.execute`、`messages.appendToolResults`、`history.read`、`branch.tools` | — |
 
@@ -41,6 +42,7 @@
 | `src/schema.ts` | 配置校验器、`matchesSchema`、`stableJson`、`javascriptLiteral`、`parseArguments` |
 | `src/metadata.ts` | 把 Zod 校验器转成公开的 JSON Schema 子集；配置字段的中文标签和说明 |
 | `src/session.ts` | 四个 `session.*` 组件和 `session.control` |
+| `src/context.ts` | 四个 `context.*` 组件 |
 | `src/teaching.ts` | 教学组件清单和端口、连线检查、2.0.0 组件的注册 |
 | `src/teaching-quantity.ts` | "每张画布只能有一个"的组件清单和诊断 |
 
@@ -65,14 +67,24 @@
 - **`llm.call`（1.0.0）**：只调用模型一次。不追加历史，不执行工具。
 - **`tool.loop`**（`schema.ts:15`）：内部节点的种类只能是 1.0.0 那 8 种基础组件，并且必须含 1.1.0 的 `tools.requests`、`tools.execute`、`messages.appendToolResults`。
 - **`session.control`**（`session.ts:8`）：内部必须含全部四个 `session.*` 组件；另外允许 6 种 2.0.0 画布组件。`session.*` 组件执行时没有 `context.session` 就报 `SESSION_PORT_REQUIRED`。
+- **上下文组件**（`context.ts`）：都通过 `context.session.context` 做事，关卡没开教学窗口时报 `CONTEXT_UNAVAILABLE`。
+
+  | 组件 | 输入 | 输出 | 出口 | 设置 |
+  | --- | --- | --- | --- | --- |
+  | `context.read` 读取上下文 | — | `context` | `next` | — |
+  | `context.split` 划分历史 | `context` | `old`、`recent` | `next` | `keepRecentTokens` 0–3000、`keepUserMessages` |
+  | `context.update` 更新上下文 | `summary`、`recent` | `context` | `next` | — |
+  | `context.check` 检查用量 | — | `usage` | `over`、`under` | `thresholdPercent` 50–95 |
+
+  设置不填默认值，关卡的起始方案要写全（默认值在 contracts 的 `CONTEXT_BOUNDS`）。“保留用户原话”留下的原话不走连线：`context.split` 记着，`context.update` 按“用户原话、摘要、近期对话”的顺序放好。
 - **教学组件的开放关卡**（`teaching.ts:12`）：到第 1 关 3 个，到第 2 关 6 个，到第 3 关 8 个，到第 4 关 11 个。`teachingComponentsForLevel` 的参数类型只有 1–4。
 - **画布连线**（`teaching.ts:32`）：必须从输出连到输入，两端类型相同；控制线只能连控制端口。`connectCanvasEdge` 保证一个输入只留一条来源、一个控制出口只留一条去向。
 - **只能有一个的组件**（`teaching-quantity.ts:5`）：`input.current`、`input.history`、`tools.define`、`output`。这是前四关的编辑规则，不是运行规则。
 
 ## 测试
 
-- 位置：`tests/capabilities.test.ts`，8 个用例，覆盖 1.0.0 基础组件。只跑这个包：`corepack pnpm exec vitest run packages/capabilities`。2026-12-14 全部通过。
-- 工具循环、会话、画布组件的行为在 runtime 和 authoring 的测试里验证。
+- 位置：`tests/capabilities.test.ts`，11 个用例，覆盖 1.0.0 基础组件和上下文组件的定义；第六关以前的 28 个组件，定义的摘要钉在测试里。只跑这个包：`corepack pnpm exec vitest run packages/capabilities`。2026-12-14 全部通过。
+- 工具循环、会话、上下文、画布组件的行为在 runtime 和 authoring 的测试里验证。
 
 ## 后面几个阶段要改的地方
 

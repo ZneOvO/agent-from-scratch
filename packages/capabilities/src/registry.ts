@@ -4,6 +4,7 @@ import type { CapabilityDefinition, CapabilityExecutor, CapabilityRegistration, 
 import { appendLoopToolResults, appendToolResults, branch, buildMessages, callModel, executeLoopTools, executeTools, extractLoopRequests, extractRequests, finish, writeState } from './primitives';
 import { BranchConfig, ConversationConfig, EmptyConfig, javascriptLiteral, LoopToolsConfig, MessagesConfig, ModelConfig, StateConfig, ToolLoopConfig, ToolsConfig } from './schema';
 import { presentation, publicSchema } from './metadata';
+import { contextRegistrations } from './context';
 import { sessionRegistrations } from './session';
 import { teachingRegistrations } from './teaching';
 
@@ -67,7 +68,7 @@ export function builtinRegistrations(): CapabilityRegistration[] {
     const config = ToolLoopConfig.parse(raw);
     return { flow: structuredClone(config.flow), inputTargets: {}, outputSources: { result: { nodeId: config.resultNodeId, port: 'result' } }, exitSources: { done: [{ nodeId: config.resultNodeId, exit: 'done' }] } };
   };
-  return [...definitions, composite, loopRequests, loopExecute, loopAppend, loop, ...sessionRegistrations(), ...teachingRegistrations(primitive)];
+  return [...definitions, composite, loopRequests, loopExecute, loopAppend, loop, ...sessionRegistrations(), ...contextRegistrations(), ...teachingRegistrations(primitive)];
 }
 
 /** Mutable registration occurs only at construction; production has no test fixture registrations. */

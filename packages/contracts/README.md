@@ -12,7 +12,7 @@
 ## 对外入口
 
 - 导入方式：`import { ... } from '@agent-learning/contracts'`。别名在根目录 `tsconfig.json`、`vite.config.ts`、`vitest.config.ts` 里指向 `src/index.ts`。各包没有自己的 `package.json`。
-- `src/index.ts` 把下表 21 个文件的导出全部转出，没有别的内容。
+- `src/index.ts` 把下表 22 个文件的导出全部转出，没有别的内容。
 - `fixtures/index.ts`：测试用的样例数据（`fixtureSolution`、`fixtureProgram`、`fixturePreparedRun`、`fixtureRunReport`、`fixtureDraft`、`invalidFixtures` 等）。不经 `src/index.ts` 导出，测试用相对路径导入。
 
 ## 主要文件
@@ -31,6 +31,7 @@
 | `src/api.ts` | `API_PREFIX`（`/api/v1`）、`API_ROUTES`、请求和响应结构、`ApiClient` 接口 |
 | `src/tool-loop.ts` | `TOOL_LOOP_BOUNDS`、`TOOL_LOOP_FIXED_LIMITS`、`toolLoopLimits`、`toolFailureDisposition`、`projectToolResult` |
 | `src/session.ts` | 会话关卡：第五关的 `SESSION_CONTROL_BOUNDS`、`SESSION_CONTROL_CAPACITY`、`sessionControlLimits`；会话、输入、存盘点、存档、`SessionPort` 的结构；交付的结构（`SubmissionSnapshot` 里是作品列表，`upgradeSubmissionWorks` 把 0.5.0 的旧写法换成它） |
+| `src/session-context.ts` | 上下文管理与压缩：`CONTEXT_BOUNDS`、`CONTEXT_ERROR`、压缩记录 `CompactionRecord`、用量 `ContextUsage`、上下文存档 `SessionContextArchive`、接口 `SessionContextPort`；纯函数 `sessionContextView`（拼出现在的上下文）、`applyCompaction`、`overThreshold`、`estimateTextTokens` |
 | `src/canvas.ts` | 第 1–4 关画布：`CanvasGraph`、`CanvasEditorState`、`TeachingComponent`、`MethodRevision`、`RunReceipt`、`CanvasCompletion`、`CanvasDraft`、`CanvasSourceMap`、`ExecutionEvidence` |
 | `src/output-budget.ts` | 输出 token 预算：`NEW_MODEL_OUTPUT_TOKENS`、新旧预算策略 id、`canvasOutputBudget` |
 | `src/wire-messages.ts` | `toWireMessages`、`serializeWireMessages`、`measureContextCodePoints` |
@@ -61,6 +62,10 @@
 - **工具循环**（`tool-loop.ts:8`、`:10`）：每条回复最多 2 条工具请求，每次运行最多处理 4 条；模型调用可调范围 2–6，默认 4；时长 300 秒；上下文 197 632 字符；输入、系统提示、用户消息各 2 000 字符。
 - **第五关会话**（`session.ts:20`、`:23`、`:24`）：模型调用 2–8，默认 6；待处理的补充和排队任务各最多 3 条；单条输入 2 000 字符；自动续跑最多 3 次；工具调用 4 次；时长 600 秒；上下文 290 816 字符。别的会话关卡在自己的定义里写上限。
 - **`LimitSpecSchema` 只管天花板**：模型、工具各最多 64 次，步数 1 024，时长 30 分钟。每关实际多少由关卡自己定。`maxToolRequestsPerResponse` 不写就是 2，读它用 `toolRequestsPerResponse(limits)`。
+- **教学窗口**：`LimitSpec.contextWindowTokens`，不写就是没有。它是上下文管理的总开关：写了，会话才记用量、才能压缩。第 1–5 关都不写，方案身份不变。
+- **压缩**（`session-context.ts`）：摘要最多 1 200 字；保留最近 0–3 000 token，默认 600；阈值 50%–95%，默认 80%。
+- **真实 token 和估算分开**：窗口和阈值只看服务商返回的数。`estimateTextTokens` 按字数估（中文 0.6，其余 0.3），只用来划分近期内容和显示“约”。
+- **组件群**：`Program.groups` 列出能单独运行的组件群，没有就不写这一项；`PreparedRun.groupId` 说明这次只运行哪一组。
 - **`EvaluationRuleSchema`**：N 次 M 过，`trials` 1–10，`requiredSuccesses` 不超过它。
 - **输出 token**（`output-budget.ts`）：现行 8 192；旧策略按关为 512 / 1 024 / 512 / 2 048，会话旧策略为 4 096。
 - **评测规则**（`levels.ts:12`）：`EvaluationRuleSchema` 只接受 1 次过 1 次、5 次过 4 次两种。规则说明见 [评测设计](../../docs/evaluation.md)。
@@ -69,7 +74,7 @@
 
 ## 测试
 
-- 位置：`tests/`，8 个文件，覆盖校验器的接受和拒绝、JSON 保真、会话和工具循环的结构，以及 SHA-256 和 `node:crypto` 的对照。
+- 位置：`tests/`，9 个文件，覆盖校验器的接受和拒绝、JSON 保真、会话和工具循环的结构，以及 SHA-256 和 `node:crypto` 的对照。
 - 只跑这个包：`corepack pnpm exec vitest run packages/contracts`（或 `corepack pnpm test:contracts`）。
 
 ## 后面几个阶段要改的地方

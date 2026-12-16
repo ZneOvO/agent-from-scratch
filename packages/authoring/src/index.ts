@@ -1,6 +1,8 @@
 export { compile, compileForExecution, validate, deepFreeze, messageHistoryPolicies, resolveFixedPath } from './compiler';
 export type { CompileOptions, ExecutionCompileOptions } from './compiler';
 export { expandFlow } from './expand';
+export { automaticThreshold, COMPACTION_GROUP, compactionNodeIds, compactionOptions, reachableNodes, withCompactionOptions } from './component-group';
+export type { CompactionOptions } from './component-group';
 export { renderCode, createProjectionHelpers } from './projection';
 export type { ProjectionHelpers, ProjectionInputs, ProjectedStep } from './projection';
 export { canonicalSessionConfiguration, configurationFingerprint, inheritSessionCapability, compileSessionForExecution, sessionContentDigest } from './session';

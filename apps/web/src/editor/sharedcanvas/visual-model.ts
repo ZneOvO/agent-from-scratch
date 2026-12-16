@@ -39,6 +39,10 @@ const appearances: Record<string, { shape: ComponentShape; tone: ComponentTone; 
   'session.takeSupplements': { shape: 'message', tone: 'data', caption: '看看有没有新的补充' },
   'session.nextTask': { shape: 'branch', tone: 'tool', caption: '看看有没有排队的下一任务' },
   'session.control': { shape: 'assemble', tone: 'result', caption: '你通过的会话方案' },
+  'context.read': { shape: 'memory', tone: 'result', caption: '取出现在的上下文：摘要和后面的对话' },
+  'context.split': { shape: 'branch', tone: 'data', caption: '分成要整理的和要留下的' },
+  'context.update': { shape: 'memory', tone: 'result', caption: '用摘要换掉旧内容' },
+  'context.check': { shape: 'branch', tone: 'tool', caption: '看上一次的用量超没超阈值' },
   'agent.basic': { shape: 'assemble', tone: 'control', caption: '展开查看消息与模型调用' },
 };
 export function componentAppearance(kind: string) { return appearances[kind] ?? { shape: 'assemble' as const, tone: 'data' as const, caption: '教学组件' }; }
@@ -64,6 +68,10 @@ export const componentPortNames: Record<string, Record<string, string>> = {
   'state.write': { value: '数据' },
   finish: { value: '结果', result: '结果', done: '结束' },
   'session.control': { result: '结果', done: '结束' },
+  'context.read': { context: '上下文' },
+  'context.split': { context: '上下文', old: '旧内容', recent: '近期内容' },
+  'context.update': { summary: '摘要', recent: '近期内容', context: '新的上下文' },
+  'context.check': { usage: '用量', over: '超过', under: '没超过' },
 };
 export function portName(kind: string | undefined, port: string) { return (kind ? componentPortNames[kind]?.[port] : undefined) ?? portNames[port] ?? port; }
 export function portTone(port: CanvasPort): ComponentTone { return port.type === 'control' ? 'control' : port.type === 'toolDefinitions' || port.type === 'toolRequests' ? 'tool' : port.type === 'toolResults' ? 'result' : 'data'; }

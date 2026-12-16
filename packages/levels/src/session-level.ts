@@ -3,7 +3,7 @@
 // 一关只需要在这里声明：轮次、每轮开放的组件和待接线的位置、会话主题、示例输入、交付要选哪几次运行、
 // 继承哪一关通过的方案、上限。页面上的文字和作品怎么显示在 apps/web/src/levels/session/，
 // 交付的检查规则在 packages/evaluation。怎么加一关见本包的 README。
-import type { BuildRules, FixedInput, InputRef, LevelManifest, LimitSpec, SessionArchive, SessionBudgetPolicy, SessionInput, SolutionSpec } from '@agent-learning/contracts';
+import type { BuildRules, FixedInput, InputRef, LevelManifest, LimitSpec, RunReport, SessionArchive, SessionBudgetPolicy, SessionInput, SolutionSpec } from '@agent-learning/contracts';
 import { SolutionSpecSchema } from '@agent-learning/contracts';
 import { evidenceConfiguration } from '../../authoring/src/session-archive';
 
@@ -17,7 +17,7 @@ export interface SessionLevelTopic {
 }
 export interface SessionLevelRound {
   readonly round: number;
-  /** 这一轮新开放的组件。也用来认一份方案做到了第几轮：里面有第几轮的组件，就算第几轮。 */
+  /** 这一轮新开放的组件。也用来认一份方案做到了第几轮：里面有第几轮的组件，就算第几轮。没有新组件就写空的，这时方案认到前面最近一个有新组件的轮次。 */
   readonly opens: readonly string[];
   /** 这一轮能用哪几种输入。 */
   readonly inputs: readonly SessionInputKind[];
@@ -25,6 +25,8 @@ export interface SessionLevelRound {
   readonly runs: boolean;
   /** 除了跑完，这一轮还要用上哪种输入才算做过，例如"补充"。 */
   readonly needs?: SessionInputKind;
+  /** 这一轮怎样算做完，由关卡自己判断。不写就用框架的：用这一轮的方案跑完过一次。没有新组件的轮次必须写，框架分不出它和上一轮。 */
+  practised?(archive: SessionArchive): boolean;
 }
 /** 作品里要选的一次运行。按做的先后排，最后一个是成品。 */
 export interface SessionDeliveryRun { readonly role: string; readonly title: string }
@@ -67,6 +69,7 @@ export function defineSessionLevel(definition: SessionLevelDefinition): SessionL
   if (!level.prerequisites.includes(definition.inherits.levelId)) problems.push('继承的那一关要是先修关卡');
   if (!topics.length || !unique(topics.map(topic => topic.id))) problems.push('至少要有一个主题，标识不能重复');
   if (!rounds.length || rounds.some((round, index) => round.round !== index + 1 || !round.inputs.includes('initial') || (round.needs && !round.inputs.includes(round.needs)))) problems.push('轮次要从 1 连续编号，每轮都要能写当前任务');
+  if (rounds.some(round => round.round > 1 && round.runs && !round.opens.length && !round.practised)) problems.push('没有新组件的轮次，要写明怎样算做完');
   if (!rounds.at(-1)?.runs) problems.push('最后一轮要能运行，不然没有作品可以交付');
   if (!delivery.runs.length || !unique(delivery.runs.map(run => run.role))) problems.push('交付至少要选一次运行，身份不能重复');
   if (modelCalls.minimum > modelCalls.default || modelCalls.default > modelCalls.maximum || level.challenge.limits.maxModelCalls !== modelCalls.maximum) problems.push('模型次数的范围和清单对不上');
@@ -80,14 +83,24 @@ export function roundOfSolution(definition: SessionLevelDefinition, solution: So
   const kinds = new Set(solution.agents[0]!.flow.nodes.map(node => node.kind));
   return [...definition.rounds].reverse().find(round => round.opens.some(kind => kinds.has(kind)))?.round ?? 1;
 }
-/** 这个会话有没有把这一轮做过：用这一轮的方案跑完过一次，该用的输入也真的生效了。不运行的轮次，存下一条输入就算。 */
+/** 这次运行用的方案。存档里没有它的记录就是 null。 */
+function solutionOfRun(archive: SessionArchive, report: RunReport): SolutionSpec | null {
+  const item = archive.evidence.find(({ envelope: { payload } }) => payload.kind === 'report' && payload.runId === report.runId), configuration = item && evidenceConfiguration(archive, item);
+  const solution = SolutionSpecSchema.safeParse(configuration && typeof configuration === 'object' && !Array.isArray(configuration) ? Reflect.get(configuration, 'solution') : null);
+  return solution.success ? solution.data : null;
+}
+/** 正常跑完的运行，和它用的方案，按做的先后排。压缩和试压缩是单独的运行，不在里面，要看 archive.context.compactions。 */
+export function completedRuns(archive: SessionArchive): { report: RunReport; solution: SolutionSpec }[] {
+  return archive.reports.filter(report => report.status === 'completed').sort((a, b) => a.createdAt.localeCompare(b.createdAt)).flatMap(report => { const solution = solutionOfRun(archive, report); return solution ? [{ report, solution }] : []; });
+}
+/** 这个会话有没有把这一轮做过：关卡自己写了就听它的；没写就看有没有用这一轮的方案跑完过一次，该用的输入也真的生效了。不运行的轮次，存下一条输入就算。 */
 export function roundPractised(definition: SessionLevelDefinition, round: number, archive: SessionArchive): boolean {
   const wanted = sessionRound(definition, round);
+  if (wanted.practised) return wanted.practised(archive);
   if (!wanted.runs) return archive.history.groups.length === 0 && archive.inputs.some(input => input.acceptedAt !== null);
-  return archive.reports.some(report => report.status === 'completed' && archive.evidence.some(item => {
-    if (item.envelope.payload.kind !== 'report' || item.envelope.payload.runId !== report.runId) return false;
-    const configuration = evidenceConfiguration(archive, item);
-    const solution = SolutionSpecSchema.safeParse(configuration && typeof configuration === 'object' && !Array.isArray(configuration) ? Reflect.get(configuration, 'solution') : null);
-    return solution.success && roundOfSolution(definition, solution.data) === round && (!wanted.needs || archive.inputs.some(input => input.kind === wanted.needs && input.consumedByRunId === report.runId && input.effectiveCallId !== null));
-  }));
+  // 页面每次刷新都会问，找到一次就停。
+  return archive.reports.some(report => {
+    const solution = report.status === 'completed' ? solutionOfRun(archive, report) : null;
+    return solution !== null && roundOfSolution(definition, solution) === round && (!wanted.needs || archive.inputs.some(input => input.kind === wanted.needs && input.consumedByRunId === report.runId && input.effectiveCallId !== null));
+  });
 }

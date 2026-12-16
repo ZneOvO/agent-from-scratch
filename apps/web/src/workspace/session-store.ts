@@ -1,14 +1,17 @@
-import { AgentSessionSchema, InputConsumptionSchema, SessionArchiveSchema, SessionCheckpointBundleSchema, SessionInputSchema, SessionMessageGroupSchema, SessionSubmissionResponseSchema, SESSION_CONTROL_VERSION, upgradeSubmissionWorks } from '@agent-learning/contracts';
-import type { AgentSession, ArchivedEvidence, ArchivedEvidenceEnvelope, InputConsumption, RunReport, SessionArchive, SessionCheckpointBundle, SessionConfigurationSnapshot, SessionExecutionIdentity, SessionInput, SessionSubmissionResponse } from '@agent-learning/contracts';
+import { AgentSessionSchema, CompactionRecordSchema, ContextUsageSchema, InputConsumptionSchema, SessionArchiveSchema, SessionCheckpointBundleSchema, SessionInputSchema, SessionMessageGroupSchema, SessionSubmissionResponseSchema, SESSION_CONTROL_VERSION, upgradeSubmissionWorks } from '@agent-learning/contracts';
+import type { AgentSession, ArchivedEvidence, ArchivedEvidenceEnvelope, CompactionRecord, ContextUsage, InputConsumption, RunReport, SessionArchive, SessionCheckpointBundle, SessionConfigurationSnapshot, SessionContextArchive, SessionExecutionIdentity, SessionInput, SessionSubmissionResponse } from '@agent-learning/contracts';
 import { compactSessionArchive, ConfigurationRegistry, expandEvidence, isCompactEvidence, sameEvidenceEnvelope, sessionContentDigest } from '../../../../packages/authoring/src';
 import type { IndexedWorkspace } from './store';
-import { SESSION_TABLES } from './session-db';
-import type { LeaseRow, StoredRun } from './session-db';
+import { withApplied, withUsage } from './session-context';
+import { assertIdle, SESSION_TABLES } from './session-db';
+import type { LeaseRow, StoredContext, StoredRun } from './session-db';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const scoped = (a: { workspaceId: string; agentSessionId: string }, b: { workspaceId: string; agentSessionId: string }) => a.workspaceId === b.workspaceId && a.agentSessionId === b.agentSessionId;
 /** Evidence is stored compact: each configuration once, as a blob under this key, and items without their copies. */
 export const configurationBlobKey = (fingerprint: string) => `configuration:${fingerprint}`;
+/** 一份压缩记录在 sessionBlobs 里的名字。 */
+export const compactionBlobKey = (compactionId: string) => `compaction:${compactionId}`;
 type Row<T> = { get(key: string): Promise<T | undefined>; put(value: T): Promise<unknown> };
 type EvidenceTransaction = { objectStore(name: 'sessionEvidence'): Row<ArchivedEvidenceEnvelope>; objectStore(name: 'sessionBlobs'): Row<{ digest: string; content: unknown }> };
 /** Writes full or compact items. A fingerprint keeps the configuration stored first; an item that differs from it is stored in full. */
@@ -22,6 +25,13 @@ async function putEvidence(tx: EvidenceTransaction, items: readonly ArchivedEvid
     await tx.objectStore('sessionEvidence').put(value.envelope); await tx.objectStore('sessionBlobs').put({ digest: value.envelope.payload.contentDigest, content: value.content });
     if (isCompactEvidence(value) && !checked.get(fingerprint)) { await tx.objectStore('sessionBlobs').put({ digest: configurationBlobKey(fingerprint), content: registry.get(fingerprint) }); checked.set(fingerprint, true); }
   }
+}
+/** 压缩记录读不出来时，从它开始往后的都不用，上下文退回到更早的样子：原文都在，不会丢东西。 */
+function contextArchive(stored: StoredContext | undefined, compactions: CompactionRecord[], rows: readonly StoredRun[]): SessionContextArchive | undefined {
+  const runs = rows.flatMap(({ response: { state, report } }) => state.purpose && report ? [{ purpose: state.purpose, report }] : []).sort((a, b) => a.report.createdAt.localeCompare(b.report.createdAt));
+  if (!stored && !runs.length) return undefined;
+  const missing = stored?.applied.findIndex(id => !compactions.some(record => record.compactionId === id)) ?? -1;
+  return { version: stored?.version ?? 0, applied: missing < 0 ? stored?.applied ?? [] : stored!.applied.slice(0, missing), compactions, usage: stored?.usage ?? null, runs };
 }
 /** 运行里的写入都要先确认：工作区还被这次运行占着。 */
 type LeaseTransaction = { objectStore(name: 'workspaceLeases'): { get(key: string): Promise<LeaseRow | undefined> } };
@@ -76,6 +86,7 @@ export class IndexedSessionStore {
       // Submissions contain complete immutable evidence. Reclaim only blobs unreferenced by live sessions.
       const referenced = new Set((await tx.objectStore('sessionGroups').getAll()).map(row => row.digest));
       for (const envelope of await tx.objectStore('sessionEvidence').getAll()) { referenced.add(envelope.payload.contentDigest); referenced.add(configurationBlobKey(envelope.payload.configurationFingerprint)); }
+      for (const head of await tx.objectStore('sessionHeads').getAll()) for (const id of head.context?.compactionIds ?? []) referenced.add(compactionBlobKey(id));
       for (const blob of await tx.objectStore('sessionBlobs').getAll()) if (!referenced.has(blob.digest)) await tx.objectStore('sessionBlobs').delete(blob.digest);
       await tx.done;
     } catch (e) { try { tx.abort(); } catch { /* finished */ } throw e; }
@@ -95,10 +106,14 @@ export class IndexedSessionStore {
     evidence.sort((a, b) => a.envelope.payload.issuedAt.localeCompare(b.envelope.payload.issuedAt));
     const inputs = (await tx.objectStore('sessionInputs').getAll()).filter(i => scoped(i, session));
     const consumptions = (await tx.objectStore('sessionConsumptions').getAll()).filter(i => scoped(i, session));
-    const reports = [...new Map([...(await tx.objectStore('sessionRuns').getAll()).filter(r => scoped(r.response.state.connection, session)).flatMap(r => r.response.report ? [r.response.report] : []), ...(head.reports ?? [])].map(report => [report.runId, report])).values()];
+    const runs = (await tx.objectStore('sessionRuns').getAll()).filter(r => scoped(r.response.state.connection, session));
+    const reports = [...new Map([...runs.flatMap(r => r.response.report && !r.response.state.purpose ? [r.response.report] : []), ...(head.reports ?? [])].map(report => [report.runId, report])).values()];
+    const compactions: CompactionRecord[] = [];
+    for (const id of head.context?.compactionIds ?? []) { const record = CompactionRecordSchema.safeParse((await tx.objectStore('sessionBlobs').get(compactionBlobKey(id)))?.content); if (record.success) compactions.push(record.data); }
+    const context = contextArchive(head.context, compactions, runs);
     await tx.done;
     // Rows written before the compact format are compacted here, before validation, so they cost the same.
-    const archive = compactSessionArchive({ schemaVersion: SESSION_CONTROL_VERSION, session, history: { workspaceId, agentSessionId, revision: head.revision, groups, messages: groups.flatMap(g => g.messages), unverifiableGroupIds: head.unverifiableGroupIds }, inputs, consumptions, evidence, reports, configurations: [...configurations].map(([configurationFingerprint, configuration]) => ({ configurationFingerprint, configuration })) } as SessionArchive);
+    const archive = compactSessionArchive({ schemaVersion: SESSION_CONTROL_VERSION, session, history: { workspaceId, agentSessionId, revision: head.revision, groups, messages: groups.flatMap(g => g.messages), unverifiableGroupIds: head.unverifiableGroupIds }, inputs, consumptions, evidence, reports, ...(context ? { context } : {}), configurations: [...configurations].map(([configurationFingerprint, configuration]) => ({ configurationFingerprint, configuration })) } as SessionArchive);
     return SessionArchiveSchema.parse(archive);
   }
   /** 存下几条输入的最新样子。 */
@@ -188,6 +203,33 @@ export class IndexedSessionStore {
     for (const input of inputs) await tx.objectStore('sessionInputs').put(SessionInputSchema.parse(input));
     await tx.done;
   }
+  /** 改会话的上下文，一次事务。identity：在运行里改，要确认工作区还被它占着；不写就是空闲时改，要确认没有运行在进行。 */
+  private async changeContext(agentSessionId: string, identity: SessionExecutionIdentity | null, change: (context: StoredContext) => StoredContext, extra: { record?: CompactionRecord | null; run?: StoredRun } = {}): Promise<void> {
+    this.workspace.secrets.assertSafe(extra);
+    const tx = (await this.workspace.db).transaction(['sessionHeads', 'sessionBlobs', 'sessionRuns', 'workspaceLeases'], 'readwrite'); void tx.done.catch(() => undefined);
+    try {
+      if (identity) await assertHeld(tx, identity); else assertIdle(await tx.objectStore('workspaceLeases').getAll());
+      const head = await tx.objectStore('sessionHeads').get(agentSessionId); if (!head) throw new Error('SESSION_SCOPE');
+      const before = head.context ?? { version: 0, applied: [], compactionIds: [], usage: null }, after = change(before);
+      if (after !== before) await tx.objectStore('sessionHeads').put({ ...head, context: after });
+      if (extra.record) await tx.objectStore('sessionBlobs').put({ digest: compactionBlobKey(extra.record.compactionId), content: CompactionRecordSchema.parse(extra.record) });
+      if (extra.run) await tx.objectStore('sessionRuns').put(extra.run);
+      await tx.done;
+    } catch (error) { try { tx.abort(); } catch { /* finished */ } throw error; }
+  }
+  /** 一次普通调用的真实用量。 */
+  async persistUsage(identity: SessionExecutionIdentity, usage: ContextUsage): Promise<void> { const value = ContextUsageSchema.parse(usage); await this.changeContext(identity.agentSessionId, identity, context => withUsage(context, value)); }
+  /** 一份压缩。record 和它的生效、run（单独的压缩运行才有）的结束记录同时存下：要么都在，要么都不在。 */
+  async persistCompaction(identity: SessionExecutionIdentity, record: CompactionRecord | null, apply: boolean, run?: StoredRun): Promise<void> {
+    if (record && !scoped(record, identity)) throw new Error('SESSION_SCOPE');
+    await this.changeContext(identity.agentSessionId, identity, context => !record || context.compactionIds.includes(record.compactionId) ? context : withApplied({ ...context, compactionIds: [...context.compactionIds, record.compactionId] }, apply ? [...context.applied, record.compactionId] : context.applied), { record, ...(run ? { run } : {}) });
+  }
+  /** 撤销或选定。expectedVersion：别的标签页先改过了就不动。 */
+  async changeApplied(agentSessionId: string, expectedVersion: number, applied: string[]): Promise<void> {
+    await this.changeContext(agentSessionId, null, context => { if (context.version !== expectedVersion || applied.some(id => !context.compactionIds.includes(id))) throw new Error('SESSION_REVISION_CONFLICT'); return withApplied(context, applied); });
+  }
+  /** 每个会话的上下文改过几次。 */
+  async contextVersions(workspaceId: string): Promise<Map<string, number>> { return new Map((await (await this.workspace.db).getAll('sessionHeads')).filter(head => head.workspaceId === workspaceId).map(head => [head.agentSessionId, head.context?.version ?? 0])); }
   async saveSubmission(value: SessionSubmissionResponse): Promise<void> {
     const submission = SessionSubmissionResponseSchema.parse(value); this.workspace.secrets.assertSafe(submission);
     const tx = (await this.workspace.db).transaction('sessionSubmissions', 'readwrite'); void tx.done.catch(() => undefined);

@@ -25,7 +25,7 @@
 | `fixtures/canvas.ts` | 第 1–4 关的参考画布、回答模型和网页请求的假线路、接着假线路的画布服务 |
 | `fixtures/level04/` | 第四关的参考方案；现场生成的第四关通关快照 |
 | `fixtures/level05/` | `page.ts`：一个“页面”，也就是一份本地后端、一个会话控制和假线路；`session-artifact.ts`：练习卷和自测卷的样例 |
-| `fixtures/session-level/` | 测试用的会话关卡：两轮、一个主题、交一份笔记 |
+| `fixtures/session-level/` | 测试用的会话关卡。`notes.ts`：两轮、一个主题、交一份笔记；`compaction.ts`：五轮的上下文压缩，教学窗口 1,000 token |
 
 夹具用的就是页面里的本地后端（`apps/web/src/local-backend/`），数据存在 `fake-indexeddb` 里。"假线路"来自 `packages/integrations/testing`：只换掉 `fetch`，传输层是正式代码。
 

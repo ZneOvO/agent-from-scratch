@@ -6,10 +6,10 @@ import * as C from '@agent-learning/contracts';
 import { finalRun } from '@agent-learning/contracts';
 import { expandArchiveEvidence, sessionContentDigest } from '../../../packages/authoring/src';
 import { stableJson } from '../../../packages/capabilities/src/schema';
-import { fixtureProgram, fixtureSolution } from '../../../packages/contracts/fixtures';
+import { fixtureProgram, fixtureRunReport, fixtureSolution } from '../../../packages/contracts/fixtures';
 import { IndexedWorkspace } from '../src/workspace/store';
 import { SessionLease } from '../src/workspace/session-lease';
-import { configurationBlobKey, IndexedSessionStore } from '../src/workspace/session-store';
+import { compactionBlobKey, configurationBlobKey, IndexedSessionStore } from '../src/workspace/session-store';
 import { level, passed } from './fixtures';
 import { bundleFor, consumptionFor, fingerprint, makeIdentity, makeInput, makeSession, submissionFor } from './session-material';
 
@@ -98,6 +98,43 @@ describe('session storage', () => {
     expect(completion.works.map(work => finalRun(work).runId)).toEqual(['run-a', 'run-b']); expect(completion.works[1]!.evidence[0]!.content.fullText).toBe('complete source text');
     await w.applyCompletion(submission.evaluationReport!, level.rewards); expect(await w.snapshots()).toHaveLength(1);
     const changed = structuredClone(submission); changed.report.reportId = 'replacement'; await expect(store.saveSubmission(changed)).rejects.toThrow('IMMUTABLE');
+  });
+});
+
+describe('上下文存档', () => {
+  const record = (identity: C.SessionExecutionIdentity, id: string, trigger: C.CompactionRecord['trigger'] = 'manual'): C.CompactionRecord => ({ compactionId: id, workspaceId: identity.workspaceId, agentSessionId: identity.agentSessionId, runId: identity.runId, callId: `call-${id}`, settings: { keepRecentTokens: 600, keepUserMessages: false }, summary: `摘要 ${id}`, userMessages: [], summarizedGroupIds: ['group-a'], estimatedTokens: { before: 100, after: 10 }, request: { bindingId: 'model', messages: [{ role: 'user', content: '整理' }], maxOutputTokens: 100, tools: [], requiredCapabilities: [] }, usage: null, trigger, createdAt: '2026-12-15T00:00:00.000Z' });
+  const usage = (identity: C.SessionExecutionIdentity, inputTokens: number): C.ContextUsage => ({ runId: identity.runId, callId: 'call', compactionId: null, inputTokens, outputTokens: 1, estimatedInputTokens: 5, at: '2026-12-15T00:00:00.000Z' });
+  const context = async (store: IndexedSessionStore) => (await store.read('workspace-a', 'session-a')).context;
+  it('以前存下的会话头没有这一项：照样读得出来，接着也能用；数据库不升级', async () => {
+    const { w, store, identity, bundle } = await stored(); await store.persistBundle(bundle); expect((await w.db).version).toBe(3); expect(await (await w.db).get('sessionHeads', 'session-a')).not.toHaveProperty('context');
+    const before = await store.read('workspace-a', 'session-a'); expect(before).not.toHaveProperty('context'); await store.persistUsage(identity, usage(identity, 500));
+    const { context: added, ...same } = await store.read('workspace-a', 'session-a'); expect(same).toEqual(before); expect(added).toEqual({ version: 1, applied: [], compactions: [], usage: usage(identity, 500), runs: [] });
+  });
+  it('一份压缩和它的生效要么都在，要么都不在；同一份存两次只算一份；后面存对话不会弄丢它', async () => {
+    const { store, identity, bundle } = await stored(), original = IDBObjectStore.prototype.put;
+    const fault = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) { if (this.name === 'sessionBlobs') throw new DOMException('full', 'QuotaExceededError'); return original.apply(this, args); });
+    await expect(store.persistCompaction(identity, record(identity, 'one'), true)).rejects.toMatchObject({ name: 'QuotaExceededError' }); fault.mockRestore(); expect(await context(store)).toBeUndefined();
+    await store.persistCompaction(identity, record(identity, 'one'), true); await store.persistCompaction(identity, record(identity, 'one'), true); await store.persistCompaction(identity, record(identity, 'two', 'trial'), false); await store.persistBundle(bundle);
+    expect(await context(store)).toMatchObject({ version: 2, applied: ['one'], compactions: [{ compactionId: 'one' }, { compactionId: 'two' }] });
+  });
+  it('撤销和选定：别的标签页先改过了就不动；有运行占着工作区也不动', async () => {
+    const { w, store, identity } = await stored(); await store.persistCompaction(identity, record(identity, 'one'), true);
+    await expect(store.changeApplied('session-a', 1, [])).rejects.toThrow('WORKSPACE_ACTIVE'); await release(w); await expect(store.persistUsage(identity, usage(identity, 1))).rejects.toThrow('WORKSPACE_ACTIVE'); await expect(store.persistCompaction(identity, record(identity, 'late'), true)).rejects.toThrow('WORKSPACE_ACTIVE');
+    await expect(store.changeApplied('session-a', 0, [])).rejects.toThrow('REVISION_CONFLICT'); await expect(store.changeApplied('session-a', 1, ['unknown'])).rejects.toThrow('REVISION_CONFLICT');
+    await store.changeApplied('session-a', 1, []); expect(await context(store)).toMatchObject({ version: 2, applied: [], compactions: [{ compactionId: 'one' }] }); expect(await store.contextVersions('workspace-a')).toEqual(new Map([['session-a', 2]]));
+  });
+  it('压缩记录读不出来：退回到它之前的上下文，会话照样能打开', async () => {
+    const { w, store, identity } = await stored(); for (const id of ['one', 'two', 'three']) await store.persistCompaction(identity, record(identity, id), true);
+    await (await w.db).delete('sessionBlobs', compactionBlobKey('two')); expect(await context(store)).toMatchObject({ applied: ['one'], compactions: [{ compactionId: 'one' }, { compactionId: 'three' }] });
+  });
+  it('删掉一个会话，只清它自己的压缩记录', async () => {
+    const { w, store, identity } = await stored(), other = { ...identity, agentSessionId: 'session-b' }; await store.create(makeSession('session-b')); await store.persistCompaction(identity, record(identity, 'one'), true); await hold(w, other); await store.persistCompaction(other, record(other, 'other'), true);
+    await release(w); await store.delete('workspace-a', 'session-a', 0); const db = await w.db; expect(await db.get('sessionBlobs', compactionBlobKey('one'))).toBeUndefined(); expect((await store.read('workspace-a', 'session-b')).context!.applied).toEqual(['other']);
+  });
+  it('压缩运行的记录单独放，不混进会话里的运行', async () => {
+    const { store, identity } = await stored(), report: C.RunReport = { ...structuredClone(fixtureRunReport), runId: identity.runId };
+    await store.persistCompaction(identity, null, true, { runId: identity.runId, response: { state: { connection: identity, status: 'failed', queuePaused: true, purpose: 'trial' }, report }, request: null });
+    const archive = await store.read('workspace-a', 'session-a'); expect(archive.reports).toEqual([]); expect(archive.context).toEqual({ version: 0, applied: [], compactions: [], usage: null, runs: [{ purpose: 'trial', report }] });
   });
 });
 

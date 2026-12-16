@@ -4,6 +4,7 @@ import { createCapabilityRegistry } from '../../packages/capabilities/src';
 import { importBuildLoopExecution, sessionRoundReference, sessionControlRules, sessionFixedInput, advanceSessionSolution } from '../../packages/levels/src';
 import type { SessionRound } from '../../packages/levels/src';
 import { fixtureCanvasService } from '../fixtures/canvas';
+import { compactionAdvance, compactionDefinition, compactionReference } from '../fixtures/session-level/compaction';
 describe('verified Canvas projection to session teaching', () => {
   let h: Awaited<ReturnType<typeof fixtureCanvasService>>;
   beforeAll(async () => { h = await fixtureCanvasService(); });
@@ -28,6 +29,13 @@ describe('verified Canvas projection to session teaching', () => {
       }
     }
     expect(h.counts()).toEqual({ model: 0, tool: 0 });
+  });
+  it('从画布来的方案也能接上压缩：没接好时主流程能运行，接好以后组件群能单独运行', async () => {
+    const projected = await h.service.compile(h.sessionId, h.request('build-loop', { kind: 'case', taskSetVersion: '2.0.0', caseId: 'loop-three-pages' })); if (!projected.ok) throw Error(JSON.stringify(projected));
+    const passed = ([2, 3, 4, 5] as SessionRound[]).reduce((source, round) => sessionRoundReference(source, round), importBuildLoopExecution(projected.solution));
+    const build = (solution: typeof passed) => { const result = compile(solution, compactionDefinition.rules(5, 6, solution), createCapabilityRegistry(), { fixedInput: compactionDefinition.fixedInput('notice', '任务', 6) }); if (!result.ok) throw Error(JSON.stringify(result.diagnostics)); return result; };
+    const half = build(compactionAdvance(passed, 2)); expect(half.program.groups).toBeUndefined(); expect(half.diagnostics).toHaveLength(6);
+    for (const round of [2, 4]) { const result = build(compactionReference(passed, round)); expect(result.diagnostics).toEqual([]); expect(result.program.groups).toMatchObject([{ entryNodeId: 'compact-read', exitNodeId: 'compact-update' }]); }
   });
   it('keeps an earlier legal extra judgment intact and rejects an ambiguous return without mutating the source', async () => {
     const projected = await h.service.compile(h.sessionId, h.request('build-loop', { kind: 'case', taskSetVersion: '2.0.0', caseId: 'loop-three-pages' }));

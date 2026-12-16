@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
-import { defineSessionLevel, roundOfSolution, roundPractised } from '../../packages/levels/src/session-level';
+import { completedRuns, defineSessionLevel, roundOfSolution, roundPractised } from '../../packages/levels/src/session-level';
 import { SESSION_LEVELS } from '../../packages/levels/src/session-levels';
 import { sessionControlDefinition } from '../../packages/levels/src/session-control';
 import { DELIVERY_RULES } from '../../packages/evaluation/src/session-delivery';
@@ -11,6 +11,7 @@ import { createCourseRegistration } from '../../packages/levels/server';
 import { gate, sessionBrowser, sessionPage, sessionSolution, sessionWire, until } from '../fixtures/level05/page';
 import type { SessionPage, WireOptions } from '../fixtures/level05/page';
 import { artifact } from '../fixtures/level05/session-artifact';
+import { compactionDefinition, compactionReference } from '../fixtures/session-level/compaction';
 import { notesDefinition, notesPackage, notesRule } from '../fixtures/session-level/notes';
 
 const extraLevel = { definition: notesDefinition, package: notesPackage, rule: notesRule }, pages: SessionPage[] = [];
@@ -36,6 +37,15 @@ describe('会话关卡框架：一关只靠定义', () => {
     const wrong = (patch: Partial<typeof notesDefinition>) => () => defineSessionLevel({ ...notesDefinition, ...patch });
     expect(wrong({ topics: [] })).toThrow('主题'); expect(wrong({ rounds: notesDefinition.rounds.slice(1) })).toThrow('轮次'); expect(wrong({ delivery: { runs: [] } })).toThrow('交付');
     expect(wrong({ modelCalls: { minimum: 1, maximum: 5, default: 2 } })).toThrow('模型次数'); expect(wrong({ inherits: { ...notesDefinition.inherits, levelId: 'call-tools' } })).toThrow('先修');
+  });
+  it('没有新组件的轮次：要写明怎样算做完；方案认到前面最近一个有新组件的轮次', async () => {
+    const [first, second] = notesDefinition.rounds, same = { ...second!, opens: [] };
+    expect(() => defineSessionLevel({ ...notesDefinition, rounds: [first!, same] })).toThrow('怎样算做完');
+    const definition = defineSessionLevel({ ...notesDefinition, rounds: [first!, { ...same, practised: archive => completedRuns(archive).length >= 2 }] }), { page } = await open({ steps: [{ text: '一' }, { text: '二' }] });
+    await page.control.create('笔记本', 'notes'); const done = () => [1, 2].map(round => roundPractised(definition, round, page.archive()));
+    await page.runTask(await configure(page, 1), '第一次'); expect(done()).toEqual([true, false]); const runId = await page.runTask(await configure(page, 1), '第二次'); expect(done()).toEqual([true, true]);
+    expect(completedRuns(page.archive()).at(-1)).toMatchObject({ report: { runId }, solution: solution(1) });
+    const rounds = [1, 2, 3, 4, 5].map(round => roundOfSolution(compactionDefinition, compactionReference(sessionSolution(5), round))); expect(rounds).toEqual([1, 2, 2, 4, 4]);
   });
   it('两轮、一个主题的关卡：建会话、预检、运行、认出做到第几轮、交付、存成绩，都不用改框架', async () => {
     const { page, wire } = await open({ steps: [{ text: '第一轮的回答' }, { text: '一份笔记' }, { text: '跑题了' }] });

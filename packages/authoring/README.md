@@ -19,6 +19,7 @@
 - `compileCanvasForExecution(graph, rules, registry, { fixedInput, bindingDescriptions, dependencies? })`：第 1–4 关画布用，返回 `CanvasCompileResult`（含 `CanvasSourceMap`）。
 - `canvasExplorationLimits(base, maxModelCalls?)`：画布运行的上限。
 - `createMethodRevision(...)`、`canvasInputDigest(input)`、`semanticDigest(value)`：画布方案的身份和摘要，都是异步函数，摘要格式 `sha256:<hex>`。
+- 压缩组件群：`compactionOptions(solution)` 读出压缩设置（压缩要求、保留最近多少、保留用户原话），`withCompactionOptions(solution, options)` 换一套设置返回新方案，`compactionNodeIds(solution)` 列出群里的组件，`automaticThreshold(solution)` 读自动压缩的阈值（没接进主流程就是 `null`）。
 - `expandFlow`、`renderCode(program, registry)`、`createProjectionHelpers(registry)`：展开复合组件、生成代码、执行生成的代码。
 - `canonicalSessionConfiguration`、`configurationFingerprint`、`sessionContentDigest`、`inheritSessionCapability`：会话配置指纹和摘要。
 - `compactSessionArchive`、`expandArchiveEvidence`、`expandEvidence`、`appendArchiveEvidence`、`archiveConfigurations`、`evidenceConfiguration`、`sameEvidenceEnvelope`、`isCompactEvidence`、`ConfigurationRegistry`：会话存档证据的压缩与展开。
@@ -35,6 +36,7 @@
 | `src/compiler.ts` | `compile` 主流程：结构校验、组件和绑定规则、不可改字段比对、端口和类型检查、依赖快照、冻结结果 |
 | `src/expand.ts` | 复合组件展开，生成源码映射 |
 | `src/graph.ts` | 可达性、循环区域识别、输出和 state 的可用性证明 |
+| `src/component-group.ts` | 认出压缩组件群，检查它能不能单独运行；读写压缩设置 |
 | `src/projection.ts` | `renderCode` 生成代码；`createProjectionHelpers` 让生成的代码用同一套组件执行函数 |
 | `src/canvas.ts` | 画布图 → 方案的翻译、画布专用检查、`CanvasSourceMap`、方案身份（`methodHash`） |
 | `src/session.ts` | 会话配置的规范化文本、指纹、内容摘要、会话编译入口 |
@@ -58,6 +60,12 @@
 - **出口**：每个出口正好一条控制边；`finish` 的 `done` 不能有出边，复合组件展开时映射出来的续接除外（`EXIT_COVERAGE`）。
 - **输入**：引用声明为可选的输出一律拒绝（`OUTPUT_NOT_GUARANTEED`）。常量和固定输入要符合端口类型。
 - **循环**（`graph.ts`）：每个环必须单入口（`IRREDUCIBLE_LOOP`、`LOOP_ENTRY`）；区域只能互不相交或完全嵌套（`OVERLAPPING_LOOPS`）；回边会清掉区域内输出的可用性，跨迭代传值只能用显式 state（`INPUT_NOT_AVAILABLE`、`STATE_NOT_AVAILABLE`）。
+- **压缩组件群**（`component-group.ts`）：
+  - 不用声明。从唯一的 `context.update` 沿执行线往回走，走到 `context.read` 为止，经过的就是这一组，写进 `Program.groups`。
+  - 它可以和主流程不相连。这时 `context.update` 后面不用接；接进主流程以后就要接。
+  - 要能单独运行：只从一个 `context.read` 进（`GROUP_ENTRY`），中途不能走到外面（`GROUP_EXIT`），正好一个 `llm.call`（`GROUP_MODEL_CALL`），不能读这次运行的任务（`GROUP_TASK_INPUT`），不能用外面组件的输出（`INPUT_NOT_AVAILABLE`），“旧内容”要接出去（`GROUP_OLD_CONTENT`）。
+  - **没接好不挡主流程**：和主流程不相连的组件群有问题时，编译照样成功，问题记成 `severity: 'warning'` 放在结果的 `diagnostics` 里，程序里先不放这一组。所以结果 `ok` 时 `diagnostics` 不一定是空的。
+  - 别的走不到的组件照常报 `UNREACHABLE_NODE`，包括没接上的 `context.check`。
 - **复合展开**（`expand.ts`）：子节点 id 是 `<用户节点 id>/<子节点 id>`；递归模板拒绝。
 - **不超过关卡上限**：`llm.call` 的 `maxOutputTokens` 不能超过 `rules.limits.maxOutputTokens`；`tools.execute` 的 `maxRequests` 不能超过 `rules.limits.maxToolCalls`（`compiler.ts:155`、`:163`）。
 - **画布专用**（`canvas.ts`）：
@@ -72,7 +80,7 @@
 
 ## 测试
 
-- 位置：`tests/`，6 个文件：`compiler`、`continuation`、`projection`、`session`、`session-archive`、`canvas-execution`。只跑这个包：`corepack pnpm exec vitest run packages/authoring`。2026-12-14 全部通过。
+- 位置：`tests/`，7 个文件：`component-group`、`compiler`、`continuation`、`projection`、`session`、`session-archive`、`canvas-execution`。只跑这个包：`corepack pnpm exec vitest run packages/authoring`。2026-12-14 全部通过。
 - `projection.test.ts` 和 `canvas-execution.test.ts` 用 `typescript` 检查并转译生成的代码，再实际执行；前者用了 `node:path` 和 `Buffer`，后者用了 `node:fs` 和 `node:path`。
 - 测试用到 capabilities、runtime（含它的 `tests/fixtures.ts`）和 `packages/contracts/fixtures`。
 

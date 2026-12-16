@@ -8,6 +8,8 @@ export const LimitSpecSchema = z.strictObject({
   // 每一关在这些天花板以内定自己的数。maxToolRequestsPerResponse 不写就是 2：第 1–5 关都不写，它会进方案身份。
   maxSteps: z.number().int().positive().max(1024), maxModelCalls: z.number().int().nonnegative().max(64), maxToolCalls: z.number().int().nonnegative().max(64),
   maxToolRequestsPerResponse: z.number().int().positive().max(16).optional(),
+  // 教学窗口：一次调用的真实输入超过它，这次运行就停下。只有教上下文管理的关卡写；写了才有压缩记录和用量记录。
+  contextWindowTokens: z.number().int().positive().optional(),
   maxDurationMs: z.number().int().positive().max(1_800_000), maxContextCodePoints: z.number().int().positive(),
   maxInputCodePoints: z.number().int().positive(), maxSystemCodePoints: z.number().int().positive(), maxUserCodePoints: z.number().int().positive(),
   maxOutputTokens: z.number().int().positive(), modelTimeoutMs: z.number().int().positive(), toolTimeoutMs: z.number().int().positive(),
@@ -24,7 +26,9 @@ export const INITIAL_LEVEL_LIMITS: Readonly<Record<'connect-model' | 'compose-me
 export const FixedInputSchema = z.strictObject({ inputVersion: z.literal('1.0.0'), task: NonSensitiveObjectSchema, messages: z.array(MessageSchema), conversationRevisionId: IdSchema.nullable(), conversationGeneration: z.number().int().nonnegative().nullable() });
 export type FixedInput = z.infer<typeof FixedInputSchema>;
 export const ContextMeasurementSchema = z.enum(['content', 'wireMessages']);
-export const PreparedRunSchema = z.strictObject({ preparedRunId: IdSchema, program: ProgramSchema, bindings: z.array(BindingSpecSchema), input: FixedInputSchema, limits: LimitSpecSchema, contextMeasurement: ContextMeasurementSchema.optional(), environmentId: IdSchema, evidenceOrigin: z.enum(['real', 'test']) });
+export const PreparedRunSchema = z.strictObject({ preparedRunId: IdSchema, program: ProgramSchema, bindings: z.array(BindingSpecSchema), input: FixedInputSchema, limits: LimitSpecSchema, contextMeasurement: ContextMeasurementSchema.optional(), environmentId: IdSchema, evidenceOrigin: z.enum(['real', 'test']),
+  /** 只运行这一组组件（Program.groups 里的一组），不带任务。不写就是从方案的起点开始的普通运行。 */
+  groupId: IdSchema.optional() });
 export type PreparedRun = z.infer<typeof PreparedRunSchema>;
 export const RunStatusSchema = z.enum(['queued', 'running', 'completed', 'failed', 'cancelled', 'interrupted']);
 export type RunStatus = z.infer<typeof RunStatusSchema>;
