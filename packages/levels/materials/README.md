@@ -5,6 +5,7 @@
 | 目录 | 用在 | 内容 |
 | --- | --- | --- |
 | `rain-night/` | 第六关“暴雨夜” | `log.md`《值班日志》、`letters.md`《客人来信》、`lines.md`《线路记录》 |
+| `cabinet/` | 前五关换成驿站主线以后（现在还没有关卡读它） | `mailing-rules.md`《寄信须知》、`timetable.md`《线路时刻表》、`prices.md`《价目表》、`lost-and-found.md`《失物招领办法》、`parcels.md`《代收包裹须知》 |
 
 改完原文，重新生成快照（不联网）：
 
@@ -12,7 +13,7 @@
 corepack pnpm exec tsx scripts/build-original-webpages.ts
 ```
 
-原文、快照和判分数据对不上时，`packages/levels/tests/rain-night.test.ts` 会失败。
+原文、快照和判分数据对不上时，`packages/levels/tests/rain-night.test.ts`（第六关）或 `station-cabinet.test.ts`（资料柜）会失败。
 
 ## 能用的写法
 
@@ -34,3 +35,15 @@ corepack pnpm exec tsx scripts/build-original-webpages.ts
 - **不要出现**：“6 条”“3 天”“5 天”“普通客人”“匿名”。第 3 轮用这些词核对站长的要求还在不在。
 - 每份开头写“虚构资料，仅供课程练习”。不写真实的公司、地名和人。
 - 三份资料互相照应，改一处要连着看另外两份。例如糖糖的奶茶、顾姐的吹风机、粉色煎蛋伞、豆豆的创可贴、三只鸭子、第 217 号信。
+
+## 改 `cabinet/` 之前
+
+这五份资料和判分连在一起。数据在 `packages/levels/src/station-cabinet.ts`，来历见[前五关换主线的细案](../../../docs/plans/browser-only/levels-01-05-storyline-spec.md)第三、四节。
+
+- **长度**：每份 600–900 字，按快照的 `textContent` 数。短是有意的：学习者每次运行都要把它整份发给模型。
+- **有标准答案的句子**：每份两条事实，写在“先说最常问的”里，一句一行，数字只出现一个。`station-cabinet.ts` 里的 `sentence` 要和原文一字不差。
+- **固定题**：第 5 关的 4 道题，答案要能从原文里一句话读出来。例如“一封 50 克的信”那个例子不能删。
+- **钟点**：`HH:MM` 只写在《线路时刻表》里。别的资料提到时间只说“早上七点”“傍晚五点”，免得两边对不上。
+- **互相照应**：平信“20 克以内 1 元”在《寄信须知》和《价目表》里各写了一遍；登记台“傍晚五点关门”三份资料都提到。改一处要连着改。
+- **和第六关一个世界**：线路是码头线、山脚线、河湾线，糖糖开奶茶店。不要写出和《线路记录》矛盾的事。
+- 每份开头写“虚构资料，仅供课程练习”。不写真实的公司、地名和人，也不出现“Python”。
