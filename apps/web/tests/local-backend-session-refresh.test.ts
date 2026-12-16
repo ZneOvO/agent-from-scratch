@@ -1,7 +1,7 @@
 // "刷新即结束"：纯网页版里后端就在页面里，页面刷新或关掉，正在进行的运行就没了。
 // 这里验证：那次运行记为中断，不自动重发；已经保存的记录和排队的任务都留着；
 // 两个标签页同时开着时互不干扰。
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BUILD_LOOP_URLS } from '../../../packages/levels/src/build-loop';
 import { sessionFeedback } from '../src/api/session-feedback';
 import { sessionBrowser, sessionPage, sessionWire, until } from '../../../tests/fixtures/level05/page';
@@ -150,5 +150,22 @@ describe('第五关：两个标签页', () => {
     expect(state.run).toMatchObject({ status: 'interrupted', connection: { runId } });
     expect((await b.lease())?.ownerId ?? null).toBeNull();
     expect(wire.requests).toHaveLength(1);
+  });
+
+  it('等着的那个标签页正在读存档时，运行的标签页关掉：照样接手，不会一直等下去', async () => {
+    const held = gate(), wire = sessionWire({ beforeModel: () => held.promise }), browser = sessionBrowser();
+    const a = await open({ wire, browser });
+    await a.control.create('A', 'arithmetic');
+    await a.control.start(await a.configure(), (await a.control.submit('第一个任务')).inputId);
+    await until(() => wire.requests.length, count => count === 1);
+    const b = await open({ wire, browser });
+    // 已经看过“它还开着”，存档读到一半。
+    const slow = gate(), reading = gate(), list = b.store.list.bind(b.store);
+    vi.spyOn(b.store, 'list').mockImplementationOnce(async (...args) => { reading.resolve(); await slow.promise; return list(...args); });
+    const loading = b.control.recover(); await reading.promise;
+    await a.close(); await new Promise(resolve => setTimeout(resolve, 20)); held.resolve(); slow.resolve(); await loading;
+    const state = await until(() => b.control.getSnapshot(), value => !value.otherTab && value.canStart);
+    expect(state.run).toMatchObject({ status: 'interrupted' });
+    expect((await b.lease())?.ownerId ?? null).toBeNull();
   });
 });
