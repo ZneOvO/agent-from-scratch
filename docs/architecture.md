@@ -84,6 +84,7 @@
 | --- | --- |
 | 画布草稿 | `agent-learning-workbench-v2` |
 | Skill 的可用列表（第七关） | `agent-learning-skills-v1` |
+| 记忆：站长的工作习惯（第八关） | `agent-learning-memory-v1` |
 | 第 1–4 关的运行记录、成绩、通关 | `agent-learning-canvas-runs-v1-<来源>-<工作区ID>` |
 | 第五到七关的方案、会话、压缩记录、运行记录、交付 | `agent-learning-workspace-v2` |
 | 教学页阅读进度 | `agent-learning-tutorial-progress-v1` |

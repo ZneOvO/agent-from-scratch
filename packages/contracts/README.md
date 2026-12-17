@@ -32,6 +32,7 @@
 | `src/tool-loop.ts` | `TOOL_LOOP_BOUNDS`、`TOOL_LOOP_FIXED_LIMITS`、`toolLoopLimits`、`toolFailureDisposition`、`projectToolResult` |
 | `src/session.ts` | 会话关卡：第五关的 `SESSION_CONTROL_BOUNDS`、`SESSION_CONTROL_CAPACITY`、`sessionControlLimits`；会话、输入、存盘点、存档、`SessionPort` 的结构；交付的结构（`SubmissionSnapshot` 里是作品列表，`upgradeSubmissionWorks` 把 0.5.0 的旧写法换成它） |
 | `src/session-context.ts` | 上下文管理与压缩：`CONTEXT_BOUNDS`、`CONTEXT_ERROR`、压缩记录 `CompactionRecord`、用量 `ContextUsage`、上下文存档 `SessionContextArchive`、接口 `SessionContextPort`；纯函数 `sessionContextView`（拼出现在的上下文）、`applyCompaction`、`overThreshold`、`estimateTextTokens` |
+| `src/memory.ts` | 记忆（第八关起用）：`MEMORY_LIMITS`、`MemoryBookSchema`（整个本子）、`MemoryEntrySchema`、`MemorySourceSchema`、`MEMORY_TOOLS`、三个工具的参数、`MEMORY_ERROR`、`MemoryToolResultSchema`；纯函数 `applyMemoryAction`（记、改、划、清空怎么算）、`quoteInMessage`（原话核对）、`looksLikeCredential`、`memoryNotes` 和 `memoryText`（“记忆”组件接上去的写法）；`MemoryAccess`（一次运行里三个工具用的接口） |
 | `src/skill.ts` | Skill（第七关起用）：`SkillSchema`、`SKILL_LIMITS`、`SKILL_ISSUE`、`SKILL_NOTICE`；纯函数 `parseSkillFile`（读一份 `SKILL.md`，不用 YAML 库）、`formatSkillFile`（写回去）、`checkSkill`、`checkSkillList`、`skillNotices`、`tidySkill`。运行时用的：`SkillSnapshotSchema`（一次运行存下的可用列表）、`skillListText` 和 `withSkillList`（清单的写法）、`READ_SKILL_TOOL`、`SkillReadResultSchema`、`SKILL_READ_ERROR`、`skillBodyReadable` |
 | `src/canvas.ts` | 第 1–4 关画布：`CanvasGraph`、`CanvasEditorState`、`TeachingComponent`、`MethodRevision`、`RunReceipt`、`CanvasCompletion`、`CanvasDraft`、`CanvasSourceMap`、`ExecutionEvidence` |
 | `src/output-budget.ts` | 输出 token 预算：`NEW_MODEL_OUTPUT_TOKENS`、新旧预算策略 id、`canvasOutputBudget` |
@@ -65,6 +66,7 @@
 - **`LimitSpecSchema` 只管天花板**：模型、工具各最多 64 次，步数 1 024，时长 30 分钟。每关实际多少由关卡自己定。`maxToolRequestsPerResponse` 不写就是 2，读它用 `toolRequestsPerResponse(limits)`。
 - **教学窗口**：`LimitSpec.contextWindowTokens`，不写就是没有。它是上下文管理的总开关：写了，会话才记用量、才能压缩。第 1–5 关都不写，方案身份不变。
 - **压缩**（`session-context.ts`）：摘要最多 1 200 字；保留最近 0–3 000 token，默认 600；阈值 50%–95%，默认 80%。
+- **记忆**（`memory.ts`）：有效记录最多 20 条，一条内容 1–100 个字，原话 4–100 个字。编号是 `m1`、`m2`……，改过以后不变，清空也不从头编。改过的旧版本收在 `history` 里，划掉的标 `forgotten` 留着，都不再发给模型。原话核对不看空格、标点和符号。像密码或 key：有以 `sk-` 开头的一串、24 个以上连着的字母和数字，或者有“密码”“口令”。一模一样的内容不新建，返回原来那条。三个工具的结果回传给模型时只有那一句话，例如“记好了：m3”（`projectToolResult`）；除了 `MEMORY_UNAVAILABLE`，错误都回传给模型，运行继续。
 - **Skill**（`skill.ts`）：名称 1–64 个字符，只用小写字母、数字和连字符；用途 1–1 024 个字符；正文最多 3 000 字；可用列表最多 4 份。名称和用途照 Agent Skills 规范，后两个是课程自己定的。清单的写法是固定的：一句开头，后面每份一行“`- 名称：用途`”，没有正文；可用列表是空的就什么都不写。`read_skill` 读到的结果回传给模型时只有名称和正文（`tool-loop.ts` 的 `projectToolResult`）；名称不对（`SKILL_NOT_FOUND`）和正文读不出（`SKILL_UNREADABLE`）是能改的错误，回传给模型，运行继续（`toolFailureDisposition`）。
 - **真实 token 和估算分开**：窗口和阈值只看服务商返回的数。`estimateTextTokens` 按字数估（中文 0.6，其余 0.3），只用来划分近期内容和显示“约”。
 - **组件群**：`Program.groups` 列出能单独运行的组件群，没有就不写这一项；`PreparedRun.groupId` 说明这次只运行哪一组。

@@ -1,0 +1,15 @@
+/* 第八关的记忆页。颜色只用视觉规范里的变量。 */
+.memory-panel { max-width:760px; padding:18px 22px 24px; line-height:1.7; }
+.memory-panel section,.memory-void { margin:0 0 14px; padding:12px 14px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); }
+.memory-panel h3 { margin:0 0 8px; font-size:14px; font-weight:600; }
+.memory-lead { margin:0 0 12px; }
+.memory-card { margin:0 0 10px; padding:10px 12px; border:1px solid var(--line-soft); border-radius:var(--radius-md); background:var(--bg-subtle); }
+.memory-card h4 { margin:0 0 4px; font-size:13px; font-weight:600; }
+.memory-card p { margin:0 0 6px; }
+.memory-status { color:var(--ink-2); font-size:12px; font-weight:400; }
+.memory-note,.memory-message { color:var(--ink-2); font-size:12px; }
+.memory-history { margin:6px 0 0; }
+.memory-history ol { margin:4px 0 0; padding-left:20px; }
+.memory-editor { display:grid; gap:8px; }
+.memory-editor textarea { width:100%; resize:vertical; }
+.memory-void summary { cursor:pointer; }
