@@ -47,7 +47,7 @@ import { canvasTaskPresentation, visibleRunNotice, canvasRunFeedback } from './c
 import { CanvasRuntimeObserver } from './canvas-runtime-observer';
 import type { RuntimeProjection } from './runtime-projection';
 import { useRuntimeDecoration } from '../editor/use-runtime-decoration';
-import { EmployeeCard, useLevelScenes } from '../story';
+import { EmployeeCard, useArrival, useLevelScenes } from '../story';
 import { CANVAS_SCENES, canvasReaction } from './canvas-story';
 import { useDemo } from '../demo/entry';
 
@@ -56,8 +56,8 @@ const titles = ['连接模型', '组装消息', '调用工具', '搭建循环'];
 const goals = ['把你的问题交给模型，再把回答拿回来。', '把系统提示、之前的对话和这次的问题一起交给模型，四轮对话后得到一份寄信登记单。', '让模型提出“读网页”的请求，由程序真正去读，再把读到的内容显示出来。', '让模型自己决定还要不要读网页，读完接着问，直到任务完成。'];
 const initialInput = (id: string) => id === 'compose-messages' ? COMPOSE_INPUTS[0] : id === 'call-tools' ? TOOL_TASK_PROMPT : '今天驿站开业。请用两句话跟第一位客人打个招呼。';
 const safeError = (error: unknown) => error instanceof ApiFailure ? error.message : '没有保存成功，请再试一次。';
-/** 引导上方多了员工卡以后，画布自动摆放时要让开的高度：员工卡 72，间距 8，引导一行 50，上下各留一点。 */
-const STORY_GUIDE_INSET = 164;
+/** 引导上方多了员工卡以后，画布自动摆放时要让开的高度：员工卡 80，间距 8，引导一行 50，上下各留一点。 */
+const STORY_GUIDE_INSET = 172;
 const active = (run: CanvasRunView | null) => run?.status === 'running' || run?.status === 'queued';
 const generalJsonGuide = '只输出一个 JSON 对象，不要加 ``` 代码块，也不要解释。字段：destination 是寄到哪里（文字，包含之前说过的地方）；timesPerWeek 是每周寄几次（数字）；lettersPerTime 是每次几封（数字）；reminders 是三条寄信提醒（三段文字）。这次的问题改了哪个条件就用新的，没改的沿用之前对话里的。';
 function toolParts(draft: CanvasLearningDraft) {
@@ -655,14 +655,15 @@ function WorkbenchView(p: ViewProps) {
     judgment: judged ? (judged.outcome === 'success' ? 'success' : 'failure') : null, completed: Boolean(judged?.methodCompleted),
   });
   const levelPassed = Boolean(p.progress?.methodCompleted || p.feedback?.result.judgment.methodCompleted);
-  const scenes = useLevelScenes({ ...CANVAS_SCENES[number], model: employeeModel, ready: !p.tutorialBlocked && !reading && !settings && !p.locked, passed: levelPassed, replays, storageKey: demo?.active ? 'agent-learning-demo-story-seen' : undefined });
+  const scenes = useLevelScenes({ ...CANVAS_SCENES[number], vacant: number === 1, ready: !p.tutorialBlocked && !reading && !settings && !p.locked, passed: levelPassed, replays, storageKey: demo?.active ? 'agent-learning-demo-story-seen' : undefined });
   const guideCard = <div className="workbench-guide" data-open={guideOpen}>
     <span className="workbench-guide-stage" title={taskContext}>{stageAt}/{stageTotal}</span>
     {guideOpen && <div className="workbench-guide-text"><strong title={goals[number - 1]}>{goals[number - 1]}</strong><span title={hint}>{hint}</span></div>}
     <button ref={taskTrigger} className="workbench-quiet" data-action="read-task" aria-haspopup="dialog" onClick={() => setReading(true)}>查看任务</button>
     <button className="icon-button" aria-label={guideOpen ? '收起引导' : '展开引导'} title={guideOpen ? '收起引导' : '展开引导'} aria-expanded={guideOpen} onClick={() => setGuideOpen(value => !value)}><Icon name={guideOpen ? 'chevronUp' : 'chevronDown'} size={15} /></button>
   </div>;
-  const guide = <div className="workbench-story"><EmployeeCard model={employeeModel} reaction={employeeLine} />{guideCard}</div>;
+  const arrival = useArrival({ model: number === 1 ? employeeModel : null, ready: !p.tutorialBlocked && !reading && !settings && !p.locked && !scenes.open });
+  const guide = <div className="workbench-story"><EmployeeCard model={employeeModel} reaction={employeeLine} vacant={number === 1} />{guideCard}</div>;
   return <section ref={root} onMouseDownCapture={blockDialogClickThrough} onClickCapture={blockDialogClickThrough} onDoubleClickCapture={blockDialogClickThrough} inert={p.interactionSuspended || p.migrationSaving} className="canvas-workbench" data-task-key={scopeKey(p.scope)} aria-label={`${titles[number - 1]}工作台`}>
     <BarPortal slot={p.barSlot}><header className="workbench-heading" inert={p.interactionSuspended || p.migrationSaving}><fieldset className="workbench-bar" disabled={Boolean(p.externalLocked)}>
       <div className="workbench-title"><span>第 {number} 关</span><Icon name="chevronRight" size={14} /><h1 title={taskTitle}>{titles[number - 1]}</h1></div>
@@ -714,7 +715,8 @@ function WorkbenchView(p: ViewProps) {
 
     {/* The details panel is not a reader that holds the page, so a verdict may appear over it. */}
     {scenes.dialog}
-    {p.feedback && !scenes.open && !reading && !settings && !p.locked && <EvaluationFeedback key={p.feedback.requestId} feedback={p.feedback} catalog={p.catalog} caseId={p.draft.caseId} title={task?.title ?? `${taskTitle} · 第 ${p.draft.round} 轮练习`} round={p.draft.round} nextLevel={titles[number] ?? '会话与运行控制'} close={restoreFocus => {
+    {arrival.dialog}
+    {p.feedback && !scenes.open && !arrival.open && !reading && !settings && !p.locked && <EvaluationFeedback key={p.feedback.requestId} feedback={p.feedback} catalog={p.catalog} caseId={p.draft.caseId} title={task?.title ?? `${taskTitle} · 第 ${p.draft.round} 轮练习`} round={p.draft.round} nextLevel={titles[number] ?? '会话与运行控制'} close={restoreFocus => {
       p.closeResult();
       if (restoreFocus) requestAnimationFrame(() => p.evaluationButton.current?.focus({preventScroll:true}));
     }} selectCase={caseId => { p.update({caseId}); requestAnimationFrame(() => taskTrigger.current?.focus({preventScroll:true})); }}

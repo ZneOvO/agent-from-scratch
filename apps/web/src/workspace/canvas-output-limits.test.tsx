@@ -103,14 +103,17 @@ it('shows a legacy L3 draft value unchanged and restores its legacy warning when
   expect((await store.load(workspaceId, 'call-tools'))!.graph).toEqual(saved.graph);
 });
 
-it('第一关先放开场剧情，跳过以后引导卡上方有员工卡；任务里能重看开场', async () => {
+it('第一关先放开场剧情；连上模型以后有人打来应聘，选好了她就到岗；任务里能重看开场', async () => {
   localStorage.clear();
   const { view } = await openWorkbench('connect-model', [256]);
   const title = () => view.queryByRole('dialog')?.querySelector('h2')?.textContent ?? null;
   await waitFor(() => expect(title()).toBe('第一关 · 开业第一天'));
   fireEvent.click(view.getByRole('button', { name: '跳过' })); expect(view.queryByRole('dialog')).toBeNull();
   const card = () => view.container.querySelector('.workbench-story .employee-card');
-  expect(card()?.querySelector('.employee-name')?.textContent).toBe('DeepSeek');
+  expect(card()?.querySelector('.employee-name')?.textContent).toBe('电话那头还没有人');
+  await waitFor(() => expect(title()).toBe('电话响了，有人来应聘'), { timeout: 3000 });
+  fireEvent.click(view.getByRole('radio', { name: /Gemini/ })); fireEvent.click(view.getByRole('button', { name: '就是她了' })); expect(title()).toBe('认识一下 Gemini');
+  fireEvent.click(view.getByRole('button', { name: '跳过' })); expect(card()?.querySelector('.employee-name')?.textContent).toBe('Gemini');
   await waitFor(() => expect(card()?.querySelector('.employee-bubble > span')?.textContent).toBe('到岗了！站长，电话线很清楚。'));
   fireEvent.click(view.getByRole('button', { name: '查看任务' })); fireEvent.click(view.container.querySelector('[data-reader-action="story"]')!);
   await waitFor(() => expect(title()).toBe('第一关 · 开业第一天'));

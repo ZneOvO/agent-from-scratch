@@ -2,8 +2,8 @@
   "about": "员工形象的素材清单。每张图一项：来源、原图、做过什么处理。处理只包括裁剪、去底、缩放和压缩，不改人物。",
   "assets": [
     {
-      "file": "deepseek/deepseek-idle-1.webp",
-      "employee": "deepseek",
+      "file": "whale/whale-idle-1.webp",
+      "employee": "whale",
       "state": "idle",
       "frame": 1,
       "width": 560,
@@ -16,8 +16,8 @@
       "process": "只取左上角的正面全身；去掉白底和脚下的淡影；放大约 1%；放进 560×560 画布，脚底对齐"
     },
     {
-      "file": "gpt/gpt-idle-1.webp",
-      "employee": "gpt",
+      "file": "dragon/dragon-idle-1.webp",
+      "employee": "dragon",
       "state": "idle",
       "frame": 1,
       "width": 560,
@@ -28,6 +28,34 @@
       "receivedAt": "2026-12-15",
       "original": "单人全身图，561×640，原本就是透明底",
       "process": "缩小到约 84%；放进 560×560 画布，脚底对齐"
+    },
+    {
+      "file": "cat/cat-idle-1.webp",
+      "employee": "cat",
+      "state": "idle",
+      "frame": 1,
+      "width": 560,
+      "height": 560,
+      "bytes": 68530,
+      "sha256": "b539d9c83b0b9b943f08cf6117d4237870297760354921cfb5f233f7fb11ee1b",
+      "source": "用户提供",
+      "receivedAt": "2026-12-17",
+      "original": "单人全身图，504×640，原本就是透明底",
+      "process": "缩小到约 84%；放进 560×560 画布，脚底对齐，双脚居中"
+    },
+    {
+      "file": "reader/reader-idle-1.webp",
+      "employee": "reader",
+      "state": "idle",
+      "frame": 1,
+      "width": 560,
+      "height": 560,
+      "bytes": 68632,
+      "sha256": "79efb5faf46f4bacc6f3eecab01adbc2c6d767dc44c13821f68b15d4d168de4b",
+      "source": "用户提供",
+      "receivedAt": "2026-12-17",
+      "original": "单人全身图，573×640，原本就是透明底",
+      "process": "缩小到约 84%；放进 560×560 画布，脚底对齐，双脚居中"
     }
   ]
 }

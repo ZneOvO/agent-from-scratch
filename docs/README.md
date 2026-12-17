@@ -9,11 +9,11 @@
 | 文档 | 内容 |
 | --- | --- |
 | [纯网页版实施计划](plans/browser-only/implementation-plan.md) | 现行计划：目标、现状调研、目标架构、14 个阶段、已确认的决定、**进度记录** |
-| [待决定的事项](plans/browser-only/open-questions.md) | 需要项目负责人拿主意的事。现在有一件：第一关四位员工的台词 |
+| [待决定的事项](plans/browser-only/open-questions.md) | 需要项目负责人拿主意的事。现在没有 |
 | [可行性调研](plans/browser-only/feasibility.md) | 为什么可行；模型服务商的 CORS 实测；风险与对策 |
 | [主线设定：AI 驿站](plans/browser-only/storyline.md) | 十一关的剧情、员工、台词规矩、形象素材要求 |
 | [第 1–5 关换主线的细案](plans/browser-only/levels-01-05-storyline-spec.md) | 已确认（2026-12-16）：前五关换成驿站主线后的题面、五份资料、台词 |
-| [第一关新形式细案](plans/browser-only/level-01-redesign-spec.md) | 已确认（2026-12-17），台词待看，还没开工：剧情、教学、任务合成一条线；附一个[能点的原型](plans/browser-only/level-01-guide-prototype.html) |
+| [第一关新形式细案](plans/browser-only/level-01-redesign-spec.md) | 已确认（2026-12-17），正在做：剧情、教学、任务合成一条线；附一个[能点的原型](plans/browser-only/level-01-guide-prototype.html) |
 | [第六关细案](plans/browser-only/level-06-spec.md) | 已实现：为什么这样设计、三份资料、台词、用量推算。现在的行为看 `levels/06` |
 | [第六关校准记录](plans/browser-only/phase7-checklist.md) | 用真实模型量到的用量，和据此改了什么 |
 | [第七关细案](plans/browser-only/level-07-spec.md) | 已确认（2026-12-16）：任务换成驿站的事、两份示例 Skill、判定、界面、台词；四件事都按建议做 |

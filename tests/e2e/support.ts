@@ -48,6 +48,8 @@ export const test = base.extend<{ model: FakeModel; blocked: string[] }>({
     await context.addInitScript(names => {
       // 打开网址之前的空白页不让读 localStorage。
       if (location.origin === 'null') return;
+      // 员工先选好第一位，不然第一次接通模型会弹出选人的窗口。要测选人的用例自己清掉。
+      for (const key of ['agent-learning-staff', 'agent-learning-demo-staff']) if (localStorage.getItem(key) === null) localStorage.setItem(key, '{"id":"whale","name":""}');
       for (const key of ['agent-learning-story-seen', 'agent-learning-demo-story-seen']) {
         let seen: unknown = [];
         try { seen = JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { /* 记录坏了就当没有。 */ }

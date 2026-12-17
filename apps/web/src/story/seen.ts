@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import { employeeFor } from './employees';
-import { seenName } from './lines';
 import type { SceneKey } from './lines';
 
 /** 哪些剧情看过了。只是方便：存不下时这次打开期间仍然记得，下次会再放一遍。 */
@@ -22,8 +20,7 @@ export function createStorySeen(storageKey = 'agent-learning-story-seen'): Story
 }
 
 /** 一段剧情该不该开着：`ready` 以后没看过就自动打开；关掉（看完或跳过）就记成看过；`replay` 随时重看。 */
-export function useScene(scene: SceneKey, { model, seen, ready = true }: { model: string | null; seen: StorySeen; ready?: boolean }) {
-  const name = seenName(scene, employeeFor(model));
+export function useScene(name: SceneKey, { seen, ready = true }: { seen: StorySeen; ready?: boolean }) {
   const [chosen, setChosen] = useState<{ name: string; open: boolean } | null>(null);
   return {
     open: chosen?.name === name ? chosen.open : ready && !seen.has(name),

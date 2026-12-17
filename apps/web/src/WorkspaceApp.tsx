@@ -25,6 +25,7 @@ import { useExit } from './ui/motion';
 import { SecretGuard } from './workspace/privacy';
 import { DraftUpgradeRequired, IndexedWorkspace } from './workspace/store';
 import { DEMO_STORAGE, DemoContext, LEARNER_SELECTED_LEVEL } from './demo/entry';
+import { StaffProvider, createStaffStore } from './story';
 import type { MemoryStore } from './workspace/memory-store';
 import type { SkillStore } from './workspace/skill-store';
 import type { DemoEntry } from './demo/entry';
@@ -51,6 +52,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
   const [canvasStore] = useState(() => props.services.canvasStore ?? new CanvasWorkspaceStore());
   const demo = props.services.demo;
   // 演示里打开过哪一关单独记，不改学习者自己上次停在哪。
+  const [staff] = useState(() => createStaffStore(demo?.active ? DEMO_STORAGE.staff : undefined));
   const selectedLevelKey = demo?.active ? DEMO_STORAGE.selectedLevel : LEARNER_SELECTED_LEVEL;
   const [tutorialStore] = useState(() => props.services.tutorialStore ?? new TutorialProgressStore());
   const [tutorialIdentity, setTutorialIdentity] = useState<{ workspaceId: string; origin: string }>();
@@ -170,7 +172,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     ? <a className="demo-link" href={demo.exit} title="回到你自己的学习进度">退出演示</a>
     : <a className="demo-link" href={demo.enter(selected?.id)} title="不用 API key，看本关的参考方案怎么跑。演示的成绩不算数。">看演示</a>;
   const levelEntry = <><TutorialEntry compact gate={tutorial} />{demoLink}</>;
-  return <DemoContext.Provider value={demo}><main className={`app${panelFullscreen ? ' workspace-fullscreen' : ''}${workbenchLevel ? ' app-workbench' : ''}`}><WorkspaceHeader slotRef={setBarSlot} {...(workbenchLevel ? {} : { title: course?.title ?? '从零开始的 Agent 学习', subtitle: `当前关卡：${selected?.title ?? '正在连接'}` })} start={<button ref={navigationTrigger} className="icon-button" aria-label={directoryLabel} title={directoryLabel} aria-controls="course-navigation" aria-expanded={navigationOpen && !panelFullscreen} disabled={!selected || canvasLocked || panelFullscreen} onClick={() => setNavigationOpen(value => !value)}><Icon name="panel" size={17} /></button>}>{!workbenchLevel && <span className="version">v{VERSIONS.product}</span>}</WorkspaceHeader>
+  return <DemoContext.Provider value={demo}><StaffProvider store={staff}><main className={`app${panelFullscreen ? ' workspace-fullscreen' : ''}${workbenchLevel ? ' app-workbench' : ''}`}><WorkspaceHeader slotRef={setBarSlot} {...(workbenchLevel ? {} : { title: course?.title ?? '从零开始的 Agent 学习', subtitle: `当前关卡：${selected?.title ?? '正在连接'}` })} start={<button ref={navigationTrigger} className="icon-button" aria-label={directoryLabel} title={directoryLabel} aria-controls="course-navigation" aria-expanded={navigationOpen && !panelFullscreen} disabled={!selected || canvasLocked || panelFullscreen} onClick={() => setNavigationOpen(value => !value)}><Icon name="panel" size={17} /></button>}>{!workbenchLevel && <span className="version">v{VERSIONS.product}</span>}</WorkspaceHeader>
     {selected && tutorial.required && !tutorial.modalOpen && tutorial.snapshot && (tutorial.deferred
       ? <p className="app-notice" role="status">先处理活动任务或恢复状态；空闲后阅读本关入场教学。</p>
       : <p className="app-notice" role="status">本关的入场教学还没有读完，读完后才能操作本关。<button onClick={tutorial.openIntro}>继续入场教学</button></p>)}
@@ -207,5 +209,5 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
       return page && draft && control && <SessionLevelHost key={level.id} page={page} level={level} initialDraft={draft} controller={control} api={api} active={active} barSlot={active ? barSlot : null} tutorialEntry={active ? levelEntry : null} tutorialRequired={tutorial.required} interactionSuspended={tutorial.modalOpen} onTutorial={tutorial.openMore} sessionId={sessionId} {...(bridge ? { bridge } : {})} services={props.services} finalLevel={!levels.some(item => getSessionPage(item.id)?.definition.inherits.levelId === level.id)} onCompletion={() => { void refreshProgress(); void refreshSessionAvailability().catch(() => undefined); }} onNavigation={() => setNavigationOpen(true)} />;
     })}
     {!selected && <section className="empty"><h2>正在打开课程…</h2><p>如果一直停在这里，请刷新页面。</p></section>}</div></div>
-  </main></DemoContext.Provider>;
+  </main></StaffProvider></DemoContext.Provider>;
 }
