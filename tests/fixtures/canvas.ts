@@ -104,7 +104,7 @@ export async function unlockFixturePrerequisites(h: CanvasFixture, levelId: stri
   const previous = CANVAS_LEVEL_IDS[index - 1]!;
   if (await h.store.lastPassed(previous)) return;
   await teachFixtureCanvas(h, previous);
-  for (const task of getCanvasTaskSet(previous)!.cases) { const run = await h.run(h.request(previous, { kind: 'case', taskSetVersion: '4.0.0', caseId: task.caseId })); const result = await h.evaluate(run.runId); if (result.judgment.outcome !== 'success') throw Error(JSON.stringify(result.judgment)); }
+  for (const task of getCanvasTaskSet(previous)!.cases) { const run = await h.run(h.request(previous, { kind: 'case', taskSetVersion: '5.0.0', caseId: task.caseId })); const result = await h.evaluate(run.runId); if (result.judgment.outcome !== 'success') throw Error(JSON.stringify(result.judgment)); }
 }
 export async function teachFixtureCanvas(h: CanvasFixture, levelId: string): Promise<string | undefined> {
   await unlockFixturePrerequisites(h, levelId);

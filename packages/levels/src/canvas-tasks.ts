@@ -1,9 +1,10 @@
 import type { FixedInput, JsonObject, Message } from '@agent-learning/contracts';
 import { STATION_CABINET, type StationCabinetMaterial } from './station-cabinet';
 
+// 5.0.0：第二关改成四个剧情任务，三轮练习加一道题，JSON 核对挪到第 3 轮。
 // 4.0.0：第一关改成三个剧情任务，最后一个当通关检验。3.0.0 是换成“AI 驿站”主线，2.0.0 是换主线以前的 Python 学习题。
-export const CANVAS_TASKSET_VERSION = '4.0.0' as const;
-export const CANVAS_EVALUATOR_VERSION = '4.0.0' as const;
+export const CANVAS_TASKSET_VERSION = '5.0.0' as const;
+export const CANVAS_EVALUATOR_VERSION = '5.0.0' as const;
 export const CANVAS_LEVEL_IDS = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'] as const;
 export type CanvasLevelId = typeof CANVAS_LEVEL_IDS[number];
 export interface CanvasTask {
@@ -36,15 +37,21 @@ export const CONNECT_LETTERS = {
   first: { from: '第一位客人', text: '你好，我第一次寄信。要准备哪些东西？请用两句话告诉我。' },
   second: { from: '第一位客人', text: '还是我，东西备齐了。到了驿站怎么寄？请列出三个简短的步骤。' },
 } satisfies Record<string, GuestLetter>;
+/** 第二关的信：前三封是小满的，练习一轮一封；最后一封是阿禾的，就是那道题。 */
+export const COMPOSE_LETTERS = {
+  badge: { from: '码头镇的小满', text: '我想给码头镇的奶奶寄信，帮我登记一下。请问怎么称呼你？' },
+  count: { from: '码头镇的小满', text: '每次寄 2 封。' },
+  form: { from: '码头镇的小满', text: '改成每周寄三次，寄到哪里和每次几封不变。请按规定格式写出最新的登记单。' },
+  transfer: { from: '山脚村的阿禾', text: '调整为每周 5 次，其他不变；按统一的登记单格式写出来。' },
+} satisfies Record<string, GuestLetter>;
 const sets: CanvasTaskSet[] = [
   // 第一关有三个任务：接通电话线（不运行）、回第一封信（练习第 1 轮）、再来一封（通关检验，只有这一道）。
   { levelId: 'connect-model', taskSetId: 'canvas-connect-model', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 1, teachingFirst: false, cases: [
     { caseId: 'connect-second-letter', title: '再来一封', input: input(CONNECT_LETTERS.second.text), requirements: [...common, '模型调用一次，拿到不为空的回答就算通过；不给文笔打分，也不数步骤。'], expected: {} },
   ] },
-  { levelId: 'compose-messages', taskSetId: 'canvas-compose-messages', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 4, teachingFirst: true, cases: [
-    { caseId: 'compose-carry', title: '保留历史条件', input: input('每周寄 3 次，按统一的登记单格式写出来。', history('我要往码头镇寄信，每次寄 2 封。', '已记下：寄往码头镇，每次 2 封。')), requirements: [...common, ...form], expected: { destination: '码头镇', timesPerWeek: 3, lettersPerTime: 2 } },
-    { caseId: 'compose-override', title: '覆盖次数和封数', input: input('改成每周 4 次，每次 1 封，寄到哪里不变；按统一的登记单格式写出来。', history('我要往码头镇寄信，每周 3 次，每次 2 封。', '已记下：寄往码头镇，每周 3 次，每次 2 封。')), requirements: [...common, ...form], expected: { destination: '码头镇', timesPerWeek: 4, lettersPerTime: 1 } },
-    { caseId: 'compose-transfer', title: '换一位客人', input: input('调整为每周 5 次，其他不变；按统一的登记单格式写出来。', history('我要往山脚村寄信，每周 2 次，每次 3 封。', '已记下：寄往山脚村，每周 2 次，每次 3 封。')), requirements: [...common, ...form], expected: { destination: '山脚村', timesPerWeek: 5, lettersPerTime: 3 } },
+  // 第二关有四个任务：工牌、递聊天记录、按格式写登记单（练习第 1–3 轮），换一位客人（通关检验，只有这一道）。
+  { levelId: 'compose-messages', taskSetId: 'canvas-compose-messages', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 3, teachingFirst: false, cases: [
+    { caseId: 'compose-transfer', title: '换一位客人', input: input(COMPOSE_LETTERS.transfer.text, history('我要往山脚村寄信，每周 2 次，每次 3 封。', '已记下：寄往山脚村，每周 2 次，每次 3 封。')), requirements: [...common, ...form], expected: { destination: '山脚村', timesPerWeek: 5, lettersPerTime: 3 } },
   ] },
   { levelId: 'call-tools', taskSetId: 'canvas-call-tools', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 1, teachingFirst: true, cases: [
     { caseId: 'tool-mailing-rules', title: '读取《寄信须知》', input: readTask(mailing), requirements: tool, expected: { url: mailing.url } },

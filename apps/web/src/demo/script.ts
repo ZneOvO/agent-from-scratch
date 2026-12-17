@@ -60,14 +60,20 @@ function composeMessages(current: View): ReplayReply | undefined {
   const placeIndex = (name: string) => users.reduce((found, value, index) => value.includes(name) ? index : found, -1);
   const place = placeIndex('山脚村') > placeIndex('码头镇') ? '山脚村' : placeIndex('码头镇') >= 0 ? '码头镇' : undefined;
   const times = lastNumber(users, /每周\s*寄?\s*(\d+|[一两二三四五六七])\s*次/g), letters = lastNumber(users, /每次\s*寄?\s*(\d+|[一两二三四五六七])\s*封/g);
+  const system = current.all.filter(message => message.role === 'system').map(text).join('\n');
   if (current.task.includes('登记单') && current.task.includes('格式')) {
     // 只用这次收到的消息里真有的条件。历史没接上时，模型就是缺条件的。
     const missing = [place ? '' : '寄到哪里', times ? '' : '每周寄几次', letters ? '' : '每次寄几封'].filter(Boolean);
     if (missing.length) return { text: `我在这次收到的消息里没有找到${missing.join('、')}，没法写出完整的登记单。请告诉我这些条件。` };
+    // 工牌上没写格式，就照自己的习惯写，程序读不了。
+    if (!system.includes('destination')) return { text: `好的，最新的登记单：寄往${place}，每周 ${times} 次，每次 ${letters} 封。记得信封写清地址，傍晚五点前交到登记台。` };
     return { text: JSON.stringify({ destination: place, timesPerWeek: times, lettersPerTime: letters, reminders: ['信封正面写清收信人的名字和地址', '每封信不超过 20 克', '傍晚五点前交到登记台'] }) };
   }
-  if (current.task.includes('帮我登记')) return { text: `好的，${place ? `寄往${place}` : '我来登记'}。要写好登记单，我还需要知道两件事：每次寄几封，每周寄几次。` };
-  if (current.task.includes('每周') && current.task.includes('保持不变')) return { text: place && letters ? `已更新：寄往${place}，每周 ${times ?? 3} 次，每次 ${letters} 封。需要我按规定格式写登记单时告诉我。` : `已记下每周 ${times ?? 3} 次。不过这次收到的消息里没有之前说的目的地和每次几封，我没法保持它们不变。` };
+  if (current.task.includes('帮我登记')) {
+    // 工牌上写了名字才说得出来。
+    const name = system.match(/你叫([^，,。\s]+)/)?.[1];
+    return { text: `${name ? `您好，我叫${name}。` : '您好，我是这里的接待员，还没有名字。'}好的，${place ? `寄往${place}` : '我来登记'}。要写好登记单，我还需要知道两件事：每次寄几封，每周寄几次。` };
+  }
   if (/每次\s*寄?\s*(\d+|[一两二三四五六七])\s*封/.test(current.task)) return { text: place ? `已记下：寄往${place}，每次 ${letters ?? 2} 封。再告诉我每周寄几次，就能写出登记单。` : `已记下：每次 ${letters ?? 2} 封。不过我在这次收到的消息里没有看到要寄到哪里，能再说一遍吗？` };
   return undefined;
 }

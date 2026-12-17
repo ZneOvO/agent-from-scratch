@@ -15,7 +15,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function Surface({ store, workspace = 'A' }: { store: TutorialProgressStore; workspace?: string }) {
   const ref = useRef<HTMLButtonElement>(null);
-  const gate = useWorkspaceTutorial(store, { workspaceId: workspace, origin: 'test' }, 'compose-messages', 0, false, () => {});
+  const gate = useWorkspaceTutorial(store, { workspaceId: workspace, origin: 'test' }, 'call-tools', 0, false, () => {});
   return <><button ref={ref}>目录</button><button disabled={gate.suspended}>编辑图</button><TutorialGate gate={gate} directoryRef={ref} /></>;
 }
 async function read() {

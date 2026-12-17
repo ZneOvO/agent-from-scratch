@@ -48,9 +48,25 @@ test('自己已经搭了一半：带回来默认不换，勾了才换，还能�
   await expect(page.locator('.canvas-node')).toHaveCount(1); await page.reload(); await expect(page.locator('.canvas-node')).toHaveCount(1);
 });
 
-const levels = [['compose-messages', '组装消息'], ['call-tools', '调用工具'], ['build-loop', '搭建循环']] as const;
+test('第二关演示：从第一关搭好的三样开始，一路“帮我做这一步”到通关', async ({ page, model }) => {
+  await page.goto('/?demo=compose-messages');
+  await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 }); await expect(page.locator('.canvas-node')).toHaveCount(3);
+  await page.locator('.guide-announce').waitFor({ state: 'attached' });
+  const help = async (step: string) => { await expect(page.locator('.guide-announce')).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };
+  const done = async (task: number, next: string) => { await expect(page.locator('.guide-announce')).toContainText(`任务 ${task} 完成`, { timeout: 60_000 }); await page.locator('.guide-strip').click(); await button(page, next).click(); };
+  await help('放上“系统提示”和“消息组装”'); await help('在工牌上写她的名字'); await help('把工牌接到组装上'); await help('把信接到组装上'); await help('删掉上一关那根直通的线'); await help('把叠好的消息交给电话线'); await help('点“运行”，读回信');
+  await done(1, '把这封信和回信放进聊天记录');
+  await help('放上“历史消息”'); await help('把聊天记录接到组装上'); await help('点“运行”'); await help('看看她这次收到了什么');
+  await done(2, '把这封信和回信放进聊天记录');
+  await help('把登记单的格式写进工牌'); await help('点“运行”');
+  await done(3, '下一个任务：换一位客人');
+  await help('点“运行”，回这封信'); await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
+  expect(model.requests).toHaveLength(0);
+});
+
+const levels = [['call-tools', '调用工具'], ['build-loop', '搭建循环']] as const;
 for (const [id, title] of levels) {
-  test(`第 2–4 关演示：${title}`, async ({ page, model }) => {
+  test(`第 3、4 关演示：${title}`, async ({ page, model }) => {
     await page.goto(`/?demo=${id}`);
     await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('region', { name: `${title}工作台` })).toBeVisible();
@@ -58,7 +74,7 @@ for (const [id, title] of levels) {
     await button(page, '运行').click();
     const evaluate = button(page, '评测本次结果'); await expect(evaluate).toBeEnabled({ timeout: 60_000 }); await evaluate.click();
     await expect(page.getByText('本题通过').first()).toBeVisible();
-    // 回放没有真实用量，按字数估，写明“约”。第二关起有上下文页；第四关一次运行调用好几次，可以往前翻。
+    // 回放没有真实用量，按字数估，写明“约”。有上下文页；第四关一次运行调用好几次，可以往前翻。
     // 结果弹窗出来得晚一点，先等到它再关，不然它会盖住后面要点的按钮。
     const result = page.locator('dialog[data-feedback-dialog]'); await expect(result).toBeVisible(); await page.keyboard.press('Escape'); await expect(result).toBeHidden(); await openResults(page);
     await expect(page.getByTestId('usage-line')).toContainText('按字数估的');

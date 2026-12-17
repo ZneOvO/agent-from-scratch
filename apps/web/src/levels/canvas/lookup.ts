@@ -6,11 +6,19 @@ export interface LookupEntry { readonly title: string; readonly text: string }
 export const keyHelp = (service: string): string => service === 'DeepSeek'
   ? '打开 platform.deepseek.com，登录，在 API keys 页面新建一个，复制下来。账户里要先有余额。key 像密码，只填在 LLM Call 里，别写进信里、截图里或公开的代码里。'
   : `到${spaced(service)}的开放平台登录，新建一个 API key，复制下来。账户里要先有余额。key 像密码，只填在 LLM Call 里，别写进信里、截图里或公开的代码里。`;
-export const lookupEntries = (service: string): readonly LookupEntry[] => [
+/** 第二关起多出来的几条，按关加在最后。 */
+const BY_LEVEL: Readonly<Record<string, readonly LookupEntry[]>> = {
+  'compose-messages': [
+    { title: '消息的角色', text: '交给模型的每条消息都标着是谁说的。system 是工牌上的话，user 是客人的信，assistant 是之前的回信。消息组装按工牌、聊天记录、新的信这个顺序叠好。' },
+    { title: '上下文是什么', text: '模型这一次能看到的全部内容，就是上下文：工牌、聊天记录、新的信。没递进去的，它就不知道。递得越多，花的钱也越多。' },
+  ],
+};
+export const lookupEntries = (service: string, levelId = 'connect-model'): readonly LookupEntry[] => [
   { title: '申请 API key', text: keyHelp(service) },
   { title: '电话打不通怎么办', text: `401 是 key 不对，重新粘贴一次。402 是没有余额，去${spaced(service)}平台充值。429 是太频繁，等一会儿。连不上就检查网络。` },
   { title: '花多少钱', text: '按 token 收费，输入和输出分开算，价格在服务商的网站上查。只有点“运行”才花钱；连接、改画布和核对都不花。想省一点，就在信里写清要多长。' },
   { title: '换别家模型', text: '双击 LLM Call，在“模型服务”里选一家，地址会自动填好。模型名称要照那家的 API 文档填，不是网页上看到的产品名。' },
   { title: '记住连接和凭据文件', text: 'key 默认只留在这个页面里，刷新就没了。勾“记住连接”会存在这个浏览器里，没有加密，公用电脑别勾。“导出凭据文件”里的 key 是明文，自己保管好。' },
   { title: '画布怎么用', text: '点一下或拖动组件箱里的组件，就加到画布上。从右边的端口拖到左边的端口，就连上线。选中以后按 Delete 删除，Ctrl+Z 撤销。' },
+  ...(BY_LEVEL[levelId] ?? []),
 ];

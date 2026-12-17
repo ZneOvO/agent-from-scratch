@@ -1,5 +1,5 @@
 // 画布关卡的任务和步骤：一关分几个任务，每个任务加一样新东西。这里只有规则，不画界面，不发请求。
-// 第一关先用，第 2–4 关照着做。怎么设计的见 docs/plans/browser-only/level-01-redesign-spec.md。
+// 第一、二关已经用上，第三、四关照着做。怎么设计的见 docs/plans/browser-only/level-01-redesign-spec.md 和 levels-02-04-redesign-spec.md。
 import type { CanvasGraph, JsonObject, JsonValue } from '@agent-learning/contracts';
 import type { GuestLetter } from '../../../../../packages/levels/src/canvas-tasks';
 import type { ReactionKey } from '../../story';
@@ -16,11 +16,17 @@ export interface GuideSituation {
   readonly inspected: string | null;
   /** 这个任务的运行核对通过了。不用运行的任务一直是 false。 */
   readonly passed: boolean;
-  /** 最后一个任务：看过模型收到了什么；收好信了。 */
+  /** 看过模型收到了什么；收好信了。 */
   readonly looked: boolean; readonly finished: boolean;
+  /** 第一个系统提示里写的字。没有系统提示是空的。 */
+  readonly system: string;
+  /** 员工现在叫什么。 */
+  readonly staff: string;
+  /** 聊天记录里有几条消息。 */
+  readonly history: number;
 }
-/** 步骤上的按钮。做什么由页面决定。 */
-export type GuideAction = 'ring' | 'finish';
+/** 步骤上的按钮。做什么由页面决定。remember 把前面任务的问答放回聊天记录；fill 把这一步的示例写进组件。 */
+export type GuideAction = 'ring' | 'finish' | 'remember' | 'fill';
 /** 演示里“帮我做这一步”做什么。走的是学习者自己动手时的同一条路，一次只做一步。 */
 export type GuideHelp =
   /** 放上画布上还没有的那几种组件。 */
@@ -29,8 +35,12 @@ export type GuideHelp =
   | { readonly does: 'wire'; readonly wire: GuideWire }
   /** 打开这种组件的详情。 */
   | { readonly does: 'open'; readonly kind: string; readonly tab: 'configuration' | 'latest' }
-  /** 按“保存并连接”；选第一位员工；按“运行”；收好信。 */
-  | { readonly does: 'connect' | 'hire' | 'run' | 'finish' };
+  /** 删掉接在这个输入端口上的线。 */
+  | { readonly does: 'unwire'; readonly port: GuidePort }
+  /** 把这段字写进这种组件，已经有了就不再写。`{员工}` 换成员工的名字。 */
+  | { readonly does: 'write'; readonly kind: string; readonly text: string }
+  /** 按“保存并连接”；选第一位员工；按“运行”；收好信；放回聊天记录。 */
+  | { readonly does: 'connect' | 'hire' | 'run' | 'finish' | 'remember' };
 export interface GuideStep {
   readonly id: string;
   /** 一步只写一个动作。 */
@@ -40,12 +50,14 @@ export interface GuideStep {
   readonly action?: { readonly label: string; readonly does: GuideAction };
   /** 不想做这一步，可以跳过去。 */
   readonly skip?: { readonly label: string; readonly does: GuideAction };
+  /** 可以照抄的一段字，显示在提示下面。 */
+  readonly sample?: string;
   /** 画布上哪两个端口该接起来，做这一步时会发亮。 */
   readonly wire?: GuideWire;
   readonly help: GuideHelp;
   done(now: GuideSituation): boolean;
 }
-export type GuidePlacement = 'center' | { readonly beside: string; readonly side: 'left' | 'right' };
+export type GuidePlacement = 'center' | { readonly beside: string; readonly side: 'left' | 'right' | 'above' | 'below' };
 export interface GuideWire { readonly from: GuidePort; readonly to: GuidePort }
 export interface GuidePort { readonly kind: string; readonly port: string }
 /** 引导里的小图：几个格子，中间是箭头。做到哪亮到哪。 */
@@ -62,6 +74,10 @@ export interface GuideTask {
   readonly opens: readonly string[]; readonly fresh: readonly string[];
   /** 这个任务怎么算跑通：第几轮练习，或者最后的通关检验。不用运行的任务不写。 */
   readonly run?: number | 'final';
+  /** 做完以后多一个按钮：把这次的信和回信放进聊天记录，再进下一个任务。这里是按钮上的字。 */
+  readonly keep?: string;
+  /** 核对没通过时，加在改法最前面的一句。 */
+  readonly stuck?: string;
   figure(now: GuideSituation): readonly FigurePart[];
   readonly steps: readonly GuideStep[];
 }
@@ -69,11 +85,11 @@ export interface GuidedLevel {
   readonly levelId: string;
   readonly tasks: readonly GuideTask[];
   /** 前面任务做好的东西后来缺了，就在最前面插这些步。 */
-  readonly repairs: readonly (GuideStep & { /** 从第几个任务起才算缺。 */ readonly from: number; needed(now: GuideSituation): boolean })[];
+  readonly repairs: readonly (GuideStep & { /** 从第几个任务起才算缺，到第几个任务为止。 */ readonly from: number; readonly until?: number; needed(now: GuideSituation): boolean })[];
   /** 组件箱底下的一句话。 */
   shelfNote(task: number): string;
-  /** 点组件箱加进来的组件放哪：画布中间，或者某种组件的左边、右边。顺着消息走的方向摆，线不绕弯。 */
-  readonly placements: Readonly<Record<string, GuidePlacement>>;
+  /** 点组件箱加进来的组件放哪：画布中间，或者挨着某种组件。给一串就按顺序试。顺着消息走的方向摆，线不绕弯。 */
+  readonly placements: Readonly<Record<string, GuidePlacement | readonly GuidePlacement[]>>;
   /** 员工现在该说哪句。 */
   reaction(now: GuideMood): ReactionKey | null;
 }
@@ -113,12 +129,24 @@ export function guideView(level: GuidedLevel, progress: GuideProgress, now: Guid
   const task = level.tasks[progress.task - 1]!;
   // 这个任务已经跑通了，就算做完。后来线断了、组件删了，等到下一个任务再补。
   const ran = now.passed ? task.steps.findIndex(step => step.id === 'run') : -1;
-  const repair = ran >= 0 || progress.task === level.tasks.length && progress.finished ? undefined : level.repairs.find(step => progress.task >= step.from && step.needed(now));
+  const repair = ran >= 0 || progress.task === level.tasks.length && progress.finished ? undefined : level.repairs.find(step => progress.task >= step.from && progress.task <= (step.until ?? Infinity) && step.needed(now));
   const steps = [...(repair ? [{ step: repair, done: false }] : []), ...task.steps.map((step, index) => ({ step, done: index <= ran || step.done(now) }))];
   return { task, number: progress.task, steps, at: steps.findIndex(item => !item.done), figure: task.figure(now) };
 }
 
 export const has = (graph: CanvasGraph, kind: string): boolean => graph.nodes.some(node => node.kind === kind);
+/** 这种组件的这个输入端口上接着线。 */
+export function fed(graph: CanvasGraph, { kind, port }: GuidePort): boolean {
+  return graph.edges.some(edge => edge.kind === 'data' && edge.to.port === port && graph.nodes.find(node => node.id === edge.to.nodeId)?.kind === kind);
+}
+/** 把一段字接在这种组件（第一个）原来的字后面。已经写过、或者画布上没有这种组件，原样返回。 */
+export function writeText(graph: CanvasGraph, kind: string, text: string): CanvasGraph {
+  const node = graph.nodes.find(item => item.kind === kind), old = typeof node?.config.text === 'string' ? node.config.text : '';
+  if (!node || old.includes(text)) return graph;
+  return { ...graph, nodes: graph.nodes.map(item => item === node ? { ...item, config: { ...item.config, text: old.trim() ? `${old.trimEnd()}\n${text}` : text } } : item) };
+}
+/** 画布上第一个系统提示写的字。 */
+export const systemText = (graph: CanvasGraph): string => { const text = graph.nodes.find(node => node.kind === 'system.prompt')?.config.text; return typeof text === 'string' ? text : ''; };
 export function wired(graph: CanvasGraph, { from, to }: GuideWire): boolean {
   const kind = (id: string) => graph.nodes.find(node => node.id === id)?.kind;
   return graph.edges.some(edge => edge.kind === 'data' && edge.from.port === from.port && edge.to.port === to.port && kind(edge.from.nodeId) === from.kind && kind(edge.to.nodeId) === to.kind);

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { openDB } from 'idb';
-import { canvasEdge, canvasNode, fixtureCanvas, fixtureCanvasService, FIXTURE_WORKSPACE, teachFixtureCanvas } from '../../../tests/fixtures/canvas';
+import { fixtureCanvas, fixtureCanvasService, FIXTURE_WORKSPACE, teachFixtureCanvas } from '../../../tests/fixtures/canvas';
 import type { CanvasCompletion } from '@agent-learning/contracts';
 import type { CanvasStoredRun } from '../src/local-backend/store';
 
@@ -10,27 +10,24 @@ let validRead: typeof h.store.get;
 const digest = (value: unknown) => JSON.stringify(value);
 /** 对不上现在的课程，就当没有通过：不报错，页面照常打开。 */
 const nothing = { completion: null, execution: null };
-const restore = () => h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'compose-messages');
+const restore = () => h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'call-tools');
 
 beforeAll(async () => {
   h = await fixtureCanvasService();
-  await teachFixtureCanvas(h, 'compose-messages');
-  const original = fixtureCanvas('compose-messages');
-  const a = await h.run(h.request('compose-messages', { kind: 'case', taskSetVersion: '4.0.0', caseId: 'compose-carry' }, original));
+  // 用第三关：它有两道正式题，才看得出“前一道用的是同一个方案”。
+  await teachFixtureCanvas(h, 'call-tools');
+  const original = fixtureCanvas('call-tools');
+  const a = await h.run(h.request('call-tools', { kind: 'case', taskSetVersion: '5.0.0', caseId: 'tool-mailing-rules' }, original));
   expect((await h.evaluate(a.runId)).judgment.outcome).toBe('success');
+  // 另一个方案：系统提示改了，方案的指纹就不一样。
   const exploration = structuredClone(original);
-  exploration.nodes.push(canvasNode('second', 'llm.call', structuredClone(original.nodes.find(n => n.id === 'call')!.config)));
-  exploration.edges = exploration.edges.filter(edge => edge.id !== 'call-output');
-  exploration.edges.push(canvasEdge('serial', 'call', 'text', 'second', 'text'), canvasEdge('second-answer', 'second', 'text', 'output', 'text'));
-  const failed = await h.run(h.request('compose-messages', { kind: 'case', taskSetVersion: '4.0.0', caseId: 'compose-carry' }, exploration));
-  const rejected = await h.evaluate(failed.runId);
-  expect(rejected.judgment.outcome).toBe('failure');
-  expect(rejected.judgment.diagnostics.map(d => d.code)).toContain('SINGLE_MODEL_REQUIRED');
+  exploration.nodes.find(node => node.id === 'system')!.config.text = 'a different valid method';
+  const failed = await h.run(h.request('call-tools', { kind: 'case', taskSetVersion: '5.0.0', caseId: 'tool-mailing-rules' }, exploration));
+  await h.evaluate(failed.runId);
+  expect(failed.method.methodHash).not.toBe(a.method.methodHash);
   const repaired = structuredClone(original);
-  repaired.edges.find(edge => edge.id === 'call-output')!.id = 'output-rebuilt';
-  const middle = await h.run(h.request('compose-messages', { kind: 'case', taskSetVersion: '4.0.0', caseId: 'compose-override' }, original));
-  expect((await h.evaluate(middle.runId)).judgment.outcome).toBe('success');
-  const b = await h.run(h.request('compose-messages', { kind: 'case', taskSetVersion: '4.0.0', caseId: 'compose-transfer' }, repaired));
+  repaired.edges.find(edge => edge.id === 'tool-output')!.id = 'output-rebuilt';
+  const b = await h.run(h.request('call-tools', { kind: 'case', taskSetVersion: '5.0.0', caseId: 'tool-timetable' }, repaired));
   const accepted = await h.evaluate(b.runId);
   expect(accepted.judgment.methodCompleted).toBe(true);
   completion = accepted.completion!;
@@ -49,12 +46,12 @@ it('restores rebuilt edge IDs from the matching completion Run while accepting p
   expect(first.snapshot.sourceMap).not.toEqual(last.snapshot.sourceMap);
   const beforeCalls = h.counts(), beforeSnapshots = digest([first, last]);
   const restored = await restore();
-  const expected = await h.service.compile(h.sessionId, h.request('compose-messages', last.snapshot.target, last.snapshot.method.canonicalSolution));
+  const expected = await h.service.compile(h.sessionId, h.request('call-tools', last.snapshot.target, last.snapshot.method.canonicalSolution));
   expect(expected.ok).toBe(true); if (!expected.ok) throw Error('compile restored graph');
   expect(restored.completion).toEqual(completion);
   expect(restored.execution).toEqual({ solution: expected.solution, program: last.snapshot.prepared.program, sourceMap: last.snapshot.sourceMap });
   expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).toContain('output-rebuilt');
-  expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).not.toContain('call-output');
+  expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).not.toContain('tool-output');
   expect(digest([await validRead(first.runId!), await validRead(last.runId!)])).toBe(beforeSnapshots);
   expect(h.counts()).toEqual(beforeCalls);
 });

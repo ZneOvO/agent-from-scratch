@@ -42,5 +42,5 @@ export function runTrouble(diagnostics: readonly Diagnostic[], service: string, 
   }
 }
 /** 运行完了，可是没送到。 */
-export const rejectedTrouble = (reason: string): Trouble => ({ kind: 'rejected', title: '这封信没有送到', short: '看看是哪段没接好', text: reason, steps: ['改好以后，再点“运行”。'] });
+export const rejectedTrouble = (reason: string, stuck?: string): Trouble => ({ kind: 'rejected', title: '这封信没有送到', short: '看看是哪段没接好', text: reason, steps: [...(stuck ? [stuck] : []), '改好以后，再点“运行”。'] });
 export const uncheckedTrouble: Trouble = { kind: 'unchecked', title: '没核对成', short: '再核对一次', text: '这次运行的记录没有读全，还不知道算不算通过。核对不会再调用模型，不花钱。', steps: [], fix: 'check' };

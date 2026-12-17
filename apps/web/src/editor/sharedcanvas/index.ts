@@ -1,5 +1,5 @@
 export { TeachingCanvas } from './TeachingCanvas';
-export type { TeachingCanvasProps, CanvasChange, CanvasLocation, CanvasTransactionHandle } from './TeachingCanvas';
+export type { TeachingCanvasProps, CanvasChange, CanvasLocation, CanvasPlacement, CanvasTransactionHandle } from './TeachingCanvas';
 export { emptyCanvas, parseCanvasDocument, defaultConfig, nodeObservations } from './state';
 export type { CanvasDocument, CanvasObservation } from './state';
 export { preserveCanvasForSession, preservedCanvasFromSession } from './session-adapter';

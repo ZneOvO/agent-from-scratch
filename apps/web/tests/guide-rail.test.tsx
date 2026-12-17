@@ -10,9 +10,9 @@ import type { GuideProgress, GuideSituation } from '../src/levels/canvas/guide';
 import { runTrouble } from '../src/levels/canvas/trouble';
 
 const level = guidedLevel('connect-model')!, node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, config: {} });
-const situation: GuideSituation = { graph: { version: '2.0.0', nodes: [node('llm.call')], edges: [], entryNodeId: null, bindings: [] }, connected: false, hired: false, inspected: 'llm.call', passed: false, looked: false, finished: false };
+const situation: GuideSituation = { graph: { version: '2.0.0', nodes: [node('llm.call')], edges: [], entryNodeId: null, bindings: [] }, connected: false, hired: false, inspected: 'llm.call', passed: false, looked: false, finished: false, system: '', staff: '', history: 0 };
 const view = (task = 1, change: Partial<GuideSituation> = {}, progress: Partial<GuideProgress> = {}) => guideView(level, { task, looked: false, finished: false, ...progress }, { ...situation, ...change });
-const spies = () => ({ act: vi.fn(), next: vi.fn(), fix: vi.fn(), replayOpening: vi.fn(), onHidden: vi.fn() });
+const spies = () => ({ act: vi.fn(), next: vi.fn(), keep: vi.fn(), fix: vi.fn(), replayOpening: vi.fn(), onHidden: vi.fn() });
 const props = (change: Partial<GuideRailProps> = {}): GuideRailProps => ({ level, view: view(), trouble: null, model: null, service: 'DeepSeek', reaction: null, running: false, panel: null, nextLevel: '进入第二关', ...spies(), ...change });
 const details = <aside data-testid="details"><input aria-label="API key" /></aside>;
 const strip = () => document.querySelector<HTMLElement>('.guide-strip'), overlay = () => document.querySelector('.guide-over'), press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));

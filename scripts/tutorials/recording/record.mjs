@@ -151,24 +151,6 @@ async function record(id, state, size, initialTarget, posterPhase, action) {
 }
 
 const jobs = {
-  'l2-history': async () => {
-    const state = await open('compose-messages'); await bindDefault(state); const p = state.page; await button(p, '适配画布').click(); await p.waitForTimeout(500);
-    await record('l2-history', state, [960, 680], '.workbench-guide,.canvas-node[data-node-id]', 'real-history', async ({ page, mark, frameRegion }) => {
-      state.manualCamera = true;
-      await frameRegion('.workbench-status,.workbench-actions', 'run this round\'s question', 16, 'top'); await tap(state, button(page, '运行'));
-      await expect(page.locator('.workbench-output>details>summary').first()).toContainText('可以评测了'); await frameRegion('.result-rail-head,.workbench-output > details:first-of-type', 'the question and the reply', 16); await mark('run-complete');
-      state.manualCamera = false;
-      // The verdict opens a moment after the click, so the camera is pointed at it once it is there.
-      await tap(state, button(page, '评测本次结果')); await expect(page.locator('dialog.workbench-result')).toContainText('练习通过'); await frameRegion('dialog.workbench-result', 'evaluation verdict', 40); await mark('evaluated');
-      await tap(state, page.locator('dialog.workbench-result').getByRole('button', { name: '把这次问答加入历史', exact: true })); await expect(page.locator('dialog.task-settings-dialog')).toBeVisible(); await mark('input-dialog');
-      await tap(state, button(page, '把这次问答加入历史，进入下一轮')); await expect(page.locator('[data-settings=input]')).toContainText('之前加入的对话 · 2 条');
-      await tap(state, page.locator('[data-settings=input] details>summary').filter({ hasText: '之前加入的对话' })); await mark('real-history');
-      await expect(page.getByLabel('历史消息 1', { exact: true })).not.toHaveValue(''); await expect(page.getByLabel('历史消息 2', { exact: true })).not.toHaveValue(''); await expect(page.getByLabel('本轮用户消息', { exact: true })).toHaveValue('');
-      state.manualCamera = true;
-      await tap(state, page.locator('dialog.task-settings-dialog').getByRole('button', { name: '关闭', exact: true })); await frameRegion('.workbench-heading .workbench-title,.workbench-heading .workbench-stage,.workbench-guide', 'next round', 16, 'top'); await expect(page.locator('.workbench-stage')).toContainText('2/4'); await mark('next-round');
-      await tap(state, button(page, '查看任务')); await frameRegion('dialog.task-reader', 'the task now carries the history', 16); await expect(page.locator('dialog.task-reader')).toContainText('之前加入的对话 · 2 条'); await mark('task-history');
-    });
-  },
   'l3-results': async () => {
     const state = await open('call-tools'); await bindDefault(state); const p = state.page; await button(p, '适配画布').click(); await p.waitForTimeout(500);
     await record('l3-results', state, [960, 680], '.canvas-node[data-node-id="tool"],.canvas-node[data-node-id="output"]', 'source-url', async ({ page, mark, frameRegion }) => {

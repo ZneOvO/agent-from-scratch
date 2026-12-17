@@ -32,6 +32,8 @@ import { useRuntimeDecoration } from '../use-runtime-decoration';
 
 export interface CanvasChange { reason: string; semantic: boolean }
 export interface CanvasLocation { nodeId: string; port?: string }
+/** 点组件箱加进来的组件放哪：画布中间，或者挨着某种组件。给一串就按顺序试，第一个空着的位置算数。 */
+export type CanvasPlacement = 'center' | { readonly beside: string; readonly side: 'left' | 'right' | 'above' | 'below' };
 /** External configuration uses the same synchronous transaction and undo history as gestures. */
 export interface CanvasTransactionHandle {
   commit(transform: (current: CanvasDocument) => CanvasDocument, change: CanvasChange): void;
@@ -78,7 +80,7 @@ export interface TeachingCanvasProps extends CanvasDocument {
   /** 某种组件现在要提醒的一句话，代替它平时的说明。 */
   kindNotes?: Readonly<Record<string, string>>;
   /** 点组件箱加进来的组件放哪：画布中间，或者某种组件的左边、右边。不写就找最近的空位。 */
-  placements?: Readonly<Record<string, 'center' | { readonly beside: string; readonly side: 'left' | 'right' }>>;
+  placements?: Readonly<Record<string, CanvasPlacement | readonly CanvasPlacement[]>>;
 }
 type Layer = 'all' | 'data' | 'control';
 const SHELF_GROUPS = [{ tone: 'data', label: '输入与数据' }, { tone: 'control', label: '模型' }, { tone: 'tool', label: '工具' }, { tone: 'result', label: '循环与输出' }] as const;
@@ -351,15 +353,19 @@ function CanvasInner(props: TeachingCanvasProps) {
   const sizeFor = (component: TeachingComponent) => nodeGeometry(component.ports.filter(p => (showControls || p.type !== 'control') && portTaught(component.kind, p, props.level)), component.title, viewport.zoom);
   /** 关卡说好了放哪。那里已经有东西就不硬放。 */
   const plannedPosition = (kind: string, size: { width: number; height: number }): CanvasPoint | undefined => {
-    const plan = props.placements?.[kind], { graph, editorState: { positions, viewport: view } } = value.current;
-    if (!plan) return undefined;
+    const planned = props.placements?.[kind], { graph, editorState: { positions, viewport: view } } = value.current;
+    if (!planned) return undefined;
     const bounds = canvasBounds(graph, positions, projection);
     const free = (p: CanvasPoint) => bounds.every(b => p.x + size.width + 16 <= b.x || p.x >= b.x + b.width + 16 || p.y + size.height + 16 <= b.y || p.y >= b.y + b.height + 16);
-    if (plan === 'center') { const point = { x: (surfaceSize.width / 2 - view.x) / view.zoom - size.width / 2, y: (surfaceSize.height * .4 - view.y) / view.zoom - size.height / 2 }; return surfaceSize.width > 0 && free(point) ? point : undefined; }
-    const anchor = bounds.find(b => graph.nodes.find(n => n.id === b.id)?.kind === plan.beside);
-    if (!anchor) return undefined;
-    const point = { x: plan.side === 'left' ? anchor.x - size.width - 72 : anchor.x + anchor.width + 72, y: anchor.y };
-    return free(point) ? point : undefined;
+    const at = (plan: CanvasPlacement): CanvasPoint | undefined => {
+      if (plan === 'center') { const point = { x: (surfaceSize.width / 2 - view.x) / view.zoom - size.width / 2, y: (surfaceSize.height * .4 - view.y) / view.zoom - size.height / 2 }; return surfaceSize.width > 0 && free(point) ? point : undefined; }
+      const anchor = bounds.find(b => graph.nodes.find(n => n.id === b.id)?.kind === plan.beside);
+      if (!anchor) return undefined;
+      const point = plan.side === 'left' ? { x: anchor.x - size.width - 72, y: anchor.y } : plan.side === 'right' ? { x: anchor.x + anchor.width + 72, y: anchor.y } : { x: anchor.x, y: plan.side === 'above' ? anchor.y - size.height - 48 : anchor.y + anchor.height + 48 };
+      return free(point) ? point : undefined;
+    };
+    for (const plan of (Array.isArray(planned) ? planned : [planned]) as readonly CanvasPlacement[]) { const point = at(plan); if (point) return point; }
+    return undefined;
   };
   /** 放完以后有一角在外面，就缩小到全都看得见。本来就看得见的不动。 */
   const showAll = (boxes: readonly { x: number; y: number; width: number; height: number }[], view: { x: number; y: number; zoom: number }) => {

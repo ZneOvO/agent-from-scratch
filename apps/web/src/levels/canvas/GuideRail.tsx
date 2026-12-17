@@ -2,7 +2,7 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DemoLink } from '../../demo/DemoLink';
 import { useDemo } from '../../demo/entry';
-import { EmployeeCard, EmployeeFace, EmployeeSays } from '../../story';
+import { EmployeeCard, EmployeeFace, EmployeeSays, useEmployee } from '../../story';
 import type { ReactionKey } from '../../story';
 import { Icon } from '../../ui/Icon';
 import { lookupEntries } from './lookup';
@@ -31,6 +31,8 @@ export interface GuideRailProps {
   nextLevel: string;
   act(action: GuideAction): void;
   next(): void;
+  /** 做完的任务上“放进聊天记录”的按钮：放好再进下一个任务。 */
+  keep(): void;
   fix(kind: NonNullable<Trouble['fix']>): void;
   replayOpening(): void;
   /** 收起或者展开以后告诉画布，窄窗口里组件箱要不要让位。 */
@@ -58,9 +60,10 @@ export function GuideRail(p: GuideRailProps) {
     return () => { window.removeEventListener('pointerdown', outside, true); window.removeEventListener('keydown', escape, true); };
   }, [open]);
 
+  const named = useNamed();
   const small = trouble ? '卡住了' : done ? `任务 ${view.number} 完成` : `任务 ${view.number} · 第 ${view.at + 1} / ${view.steps.length} 步`;
-  const line = trouble ? trouble.short : done ? '读完了，点这里继续' : step!.text;
-  const body = <GuideBody {...p} act={action => { setOpen(false); p.act(action); }} next={() => { setOpen(false); p.next(); }} fix={kind => { setOpen(false); p.fix(kind); }} />;
+  const line = trouble ? trouble.short : done ? '读完了，点这里继续' : named(step!.text);
+  const body = <GuideBody {...p} act={action => { setOpen(false); p.act(action); }} next={() => { setOpen(false); p.next(); }} keep={() => { setOpen(false); p.keep(); }} fix={kind => { setOpen(false); p.fix(kind); }} />;
   const helper = p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={() => { setOpen(false); p.help!.run(); }}>帮我做这一步</button>;
   // 读屏软件只听当前这一步，别的不念。
   const announce = <p className="guide-announce" role="status">{small}。{line}</p>;
@@ -80,8 +83,11 @@ export function GuideRail(p: GuideRailProps) {
   </aside>;
 }
 
+/** 引导里的 `{员工}` 换成她现在的名字。 */
+function useNamed() { const { name } = useEmployee(false); return (text: string) => text.replaceAll('{员工}', name); }
+
 function GuideBody(p: GuideRailProps) {
-  const { view, trouble } = p, { tasks } = p.level, done = view.at < 0, demo = useDemo();
+  const { view, trouble } = p, { tasks } = p.level, done = view.at < 0, demo = useDemo(), named = useNamed();
   // 做完的任务能翻回去看。只是看，不影响现在做到哪。
   const [past, setPast] = useState<number | null>(null);
   useEffect(() => { setPast(null); }, [view.number]);
@@ -96,7 +102,7 @@ function GuideBody(p: GuideRailProps) {
     })}</ol>
     {looking ? <PastTask task={looking} back={() => setPast(null)} /> : <>
       <h3>{view.task.title}</h3>
-      {done && <Finished task={view.task} number={view.number} label={tasks[view.number] ? `下一个任务：${tasks[view.number]!.title}` : p.nextLevel} next={p.next} last={!tasks[view.number]} />}
+      {done && <Finished task={view.task} number={view.number} label={tasks[view.number] ? `下一个任务：${tasks[view.number]!.title}` : p.nextLevel} next={p.next} keep={p.keep} last={!tasks[view.number]} />}
       {trouble && <TroubleCard trouble={trouble} fix={p.fix} />}
       {view.task.letter && <Letter letter={view.task.letter} />}
       <p className="guide-teach">{view.task.teach}</p>
@@ -105,8 +111,9 @@ function GuideBody(p: GuideRailProps) {
         const now = index === view.at;
         return <li key={step.id} ref={now ? current : null} data-state={ticked ? 'done' : now ? 'now' : 'later'} {...(now ? { 'aria-current': 'step' as const } : {})}>
           <i aria-hidden="true">{ticked ? <Icon name="check" size={12} /> : index + 1}</i>
-          <div><strong>{step.text}</strong>{ticked && <span className="guide-ticked">（做到了）</span>}
-            {now && <><p>{step.hint}</p>
+          <div><strong>{named(step.text)}</strong>{ticked && <span className="guide-ticked">（做到了）</span>}
+            {now && <>{step.hint && <p>{named(step.hint)}</p>}
+              {step.sample && <pre className="guide-sample">{step.sample}</pre>}
               {step.more && !demo?.active && <details><summary>{step.more[0]}</summary><p>{step.more[1]}</p>{demo && !demo.active && <p><DemoLink to={demo.enter(p.level.levelId)}>去演示</DemoLink></p>}</details>}
               {(step.action || step.skip || p.help) && <div className="guide-step-actions">{step.action && <button type="button" className="primary" onClick={() => p.act(step.action!.does)}>{step.action.label}</button>}{step.skip && <button type="button" className="guide-link" onClick={() => p.act(step.skip!.does)}>{step.skip.label}</button>}{p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={p.help.run}>帮我做这一步</button>}</div>}
             </>}
@@ -114,7 +121,7 @@ function GuideBody(p: GuideRailProps) {
         </li>;
       })}</ol>
     </>}
-    <section className="guide-lookup" aria-label="随手查"><h3>随手查</h3>{lookupEntries(p.service).map(entry => <details key={entry.title}><summary>{entry.title}</summary><p>{entry.text}</p></details>)}
+    <section className="guide-lookup" aria-label="随手查"><h3>随手查</h3>{lookupEntries(p.service, p.level.levelId).map(entry => <details key={entry.title}><summary>{entry.title}</summary><p>{entry.text}</p></details>)}
       <button type="button" className="guide-link" onClick={p.replayOpening}>重看开场</button></section>
   </div>;
 }
@@ -131,8 +138,10 @@ function TroubleCard({ trouble, fix }: { trouble: Trouble; fix: GuideRailProps['
     {trouble.fix && <button type="button" onClick={() => fix(trouble.fix!)}>{trouble.fix === 'connection' ? '打开 LLM Call 的设置' : '再核对一次'}</button>}</section>;
 }
 function Stamp({ lines, big }: { lines: readonly string[]; big: boolean }) { return <span className="guide-stamp" data-big={big} aria-hidden="true">{lines.map(text => <span key={text}>{text}</span>)}</span>; }
-function Finished({ task, number, label, next, last }: { task: GuideTask; number: number; label: string; next(): void; last: boolean }) {
-  return <section className="guide-finished"><Stamp lines={task.stamp} big={last} /><strong>{last ? '这一关通关了' : `任务 ${number} 完成`}</strong><p><b>学到了：</b>{task.learned}</p><button type="button" className="primary" onClick={next}>{label}</button>
+function Finished({ task, number, label, next, keep, last }: { task: GuideTask; number: number; label: string; next(): void; keep(): void; last: boolean }) {
+  return <section className="guide-finished"><Stamp lines={task.stamp} big={last} /><strong>{last ? '这一关通关了' : `任务 ${number} 完成`}</strong><p><b>学到了：</b>{task.learned}</p>
+    {task.keep && <button type="button" className="primary" onClick={keep}>{task.keep}</button>}
+    <button type="button" className={task.keep ? undefined : 'primary'} onClick={next}>{label}</button>
     {last && <p className="guide-free">还想聊两句？双击“本轮用户消息”，写一封自己的信，随便试，不影响成绩。</p>}</section>;
 }
 function PastTask({ task, back }: { task: GuideTask; back(): void }) {

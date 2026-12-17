@@ -12,10 +12,10 @@ const fixtures: Harness[] = [];
 afterEach(async () => { for (const h of fixtures.splice(0)) { await h.close(); await h.remove(); } });
 async function setup(options: Parameters<typeof fixtureCanvasService>[0] = {}) { const h = await fixtureCanvasService(options); fixtures.push(h); return h; }
 const teach = teachFixtureCanvas;
-const caseRequest = (h: Harness, levelId: string, caseId: string, value = fixtureCanvas(levelId)) => h.request(levelId, { kind: 'case', taskSetVersion: '4.0.0', caseId }, value);
+const caseRequest = (h: Harness, levelId: string, caseId: string, value = fixtureCanvas(levelId)) => h.request(levelId, { kind: 'case', taskSetVersion: '5.0.0', caseId }, value);
 
-describe('trusted persistent canvas Run and eight public tasks', () => {
-  it('runs all 1/3/2/2 tasks, accumulates only this method and evaluates with zero external calls', async () => {
+describe('trusted persistent canvas Run and six public tasks', () => {
+  it('runs all 1/1/2/2 tasks, accumulates only this method and evaluates with zero external calls', async () => {
     const h = await setup();
     for (const levelId of CANVAS_LEVEL_IDS) {
       await teach(h, levelId);
@@ -40,15 +40,15 @@ describe('trusted persistent canvas Run and eight public tasks', () => {
       expect(new Set(completion?.acceptedCases.map(c => c.methodHash)).size).toBe(1);
     }
     const db = await openDB(h.databaseName);
-    expect(await db.count('accepted')).toBe(8); expect(await db.count('completions')).toBe(4); db.close();
+    expect(await db.count('accepted')).toBe(6); expect(await db.count('completions')).toBe(4); db.close();
   });
   it('gates tasks behind trusted teaching and never unlocks on the final teaching round', async () => {
-    const h = await setup(); await unlockFixturePrerequisites(h, 'compose-messages');
-    await expect(h.service.start(h.sessionId, caseRequest(h, 'compose-messages', 'compose-carry'))).rejects.toMatchObject({ code: 'TEACHING_REQUIRED' });
-    await teach(h, 'compose-messages');
-    expect((await h.service.teachingProgress('compose-messages')).readyForCases).toBe(true);
-    expect((await h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'compose-messages')).completion).toBeNull();
-    expect((await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'call-tools')).available).toBe(false);
+    const h = await setup(); await unlockFixturePrerequisites(h, 'call-tools');
+    await expect(h.service.start(h.sessionId, caseRequest(h, 'call-tools', 'tool-mailing-rules'))).rejects.toMatchObject({ code: 'TEACHING_REQUIRED' });
+    await teach(h, 'call-tools');
+    expect((await h.service.teachingProgress('call-tools')).readyForCases).toBe(true);
+    expect((await h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'call-tools')).completion).toBeNull();
+    expect((await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'build-loop')).available).toBe(false);
   });
   it('lets a level of the new form go straight to its final task, as a solution carried back from the demo does', async () => {
     const h = await setup();
@@ -61,22 +61,20 @@ describe('trusted persistent canvas Run and eight public tasks', () => {
   it('keeps accepted cases on failure, separates methods, and restores the exact old method progress', async () => {
     const behavior: { answer?: (body: unknown) => string } = {};
     const h = await setup({ behavior }); await teach(h, 'compose-messages');
-    const a = await h.run(caseRequest(h, 'compose-messages', 'compose-carry')); expect((await h.evaluate(a.runId)).progress.passed).toBe(1);
+    const a = await h.run(caseRequest(h, 'compose-messages', 'compose-transfer')); expect((await h.evaluate(a.runId)).progress.passed).toBe(1);
     behavior.answer = () => JSON.stringify({ destination: '码头镇', timesPerWeek: 3, lettersPerTime: 2, reminders: ['a', 'b', 'c'] });
-    const bad = await h.run(caseRequest(h, 'compose-messages', 'compose-override')); const failure = await h.evaluate(bad.runId);
+    const bad = await h.run(caseRequest(h, 'compose-messages', 'compose-transfer')); const failure = await h.evaluate(bad.runId);
     expect(failure.judgment.outcome).toBe('failure'); expect(failure.judgment.diagnostics.some(d => d.code === 'PLAN_VALUE')).toBe(true); expect(failure.progress.passed).toBe(1);
-    const failedPassedTask = await h.run(caseRequest(h, 'compose-messages', 'compose-carry'));
+    const failedPassedTask = await h.run(caseRequest(h, 'compose-messages', 'compose-transfer'));
     behavior.answer = () => 'not JSON';
-    const retry = await h.run(caseRequest(h, 'compose-messages', 'compose-carry')); expect((await h.evaluate(retry.runId)).progress.passed).toBe(1);
+    const retry = await h.run(caseRequest(h, 'compose-messages', 'compose-transfer')); expect((await h.evaluate(retry.runId)).progress.passed).toBe(1);
     const changed = fixtureCanvas('compose-messages'); changed.nodes.find(n => n.kind === 'system.prompt')!.config.text = 'a changed method';
-    const compiled = await h.service.compile(h.sessionId, caseRequest(h, 'compose-messages', 'compose-carry', changed));
+    const compiled = await h.service.compile(h.sessionId, caseRequest(h, 'compose-messages', 'compose-transfer', changed));
     if (!compiled.ok) throw Error('compile');
     expect((await h.service.progress(h.sessionId, FIXTURE_WORKSPACE, 'compose-messages', compiled.method.methodHash)).passed).toBe(0);
     expect((await h.service.progress(h.sessionId, FIXTURE_WORKSPACE, 'compose-messages', a.method.methodHash)).passed).toBe(1);
     expect(failedPassedTask.input).toEqual(a.input);
     delete behavior.answer;
-    const repaired = await h.run(caseRequest(h, 'compose-messages', 'compose-override')); expect((await h.evaluate(repaired.runId)).progress.passed).toBe(2);
-    const transfer = await h.run(caseRequest(h, 'compose-messages', 'compose-transfer')); expect((await h.evaluate(transfer.runId)).progress.methodCompleted).toBe(true);
   });
   it('runs multiple LLMs for exploration but rejects formal single-call bypass and unwired history', async () => {
     const h = await setup(); await teach(h, 'connect-model'); await teach(h, 'compose-messages');
@@ -85,7 +83,7 @@ describe('trusted persistent canvas Run and eight public tasks', () => {
     const run = await h.run(caseRequest(h, 'connect-model', 'connect-second-letter', multiple)); expect(run.report?.calls.filter(c => c.kind === 'model')).toHaveLength(2);
     expect((await h.evaluate(run.runId)).judgment.diagnostics.map(d => d.code)).toContain('SINGLE_MODEL_REQUIRED');
     const ignored = fixtureCanvas('compose-messages'); ignored.edges = ignored.edges.filter(e => e.id !== 'history-compose');
-    const ignoredRun = await h.run(caseRequest(h, 'compose-messages', 'compose-carry', ignored));
+    const ignoredRun = await h.run(caseRequest(h, 'compose-messages', 'compose-transfer', ignored));
     expect((await h.evaluate(ignoredRun.runId)).judgment.diagnostics.map(d => d.code)).toContain('HISTORY_ASSEMBLY_PATH');
   });
   it('makes start idempotent, checks expected identities, and keeps layout and task selection outside method identity', async () => {
@@ -107,7 +105,7 @@ describe('trusted persistent canvas Run and eight public tasks', () => {
     const stale = { ...body, target: { kind: 'case', taskSetVersion: '1.0.0', caseId: 'tool-mailing-rules' } } satisfies CanvasStartRequest;
     await expect(h.service.start(h.sessionId, stale)).rejects.toMatchObject({ code: 'TASK_VERSION_MISMATCH' });
   });
-  it('rejects wrong answers or missing mechanisms in each of the eight public cases without evaluation calls', async () => {
+  it('rejects wrong answers or missing mechanisms in each of the six public cases without evaluation calls', async () => {
     const behavior: FixtureBehavior = {};
     const h = await setup({ behavior });
     for (const levelId of CANVAS_LEVEL_IDS) {

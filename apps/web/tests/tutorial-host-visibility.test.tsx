@@ -103,13 +103,13 @@ it('pauses the same video on host minimize, resumes only allowed motion, and giv
 });
 
 it('freezes and resumes the same motion frame without resetting pause or reduced-motion preferences', async () => {
-  const h = host(), level = 'compose-messages', tutorial = getLevelTutorial(level)!;
+  const h = host(), level = 'call-tools', tutorial = getLevelTutorial(level)!;
   h.visibility(true);
   render(<Surface bridge={h.bridge} store={store()} level={level} />); await advance();
   await readIntro(tutorial);
   act(() => h.visibility(false)); await advance();
-  const { media } = await openMorePage(tutorial, 'l2-roles-wires');
-  if (media.kind !== 'motion') throw Error('The message wiring page must demonstrate motion');
+  const { media } = await openMorePage(tutorial, 'l3-tool-ports');
+  if (media.kind !== 'motion') throw Error('The tool wiring page must demonstrate motion');
   const image = document.querySelector('.tutorial-media-stage img')!;
   fireEvent.load(image); const first = image.getAttribute('src'); await advance(4000);
   expect(image.getAttribute('src')).toBe(first);
