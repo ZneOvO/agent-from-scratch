@@ -60,18 +60,18 @@
 - **单 Agent**：`SolutionSpecSchema` 和 `ProgramSchema` 的 `agents` 长度固定为 1（`solution.ts:16`、`:32`），角色只有 `'main'`（`solution.ts:15`），`BuildRulesSchema.maxAgents` 固定为 1（`levels.ts:21`）。
 - **`LimitSpecSchema` 的顶**（`runtime.ts:7`）：`maxSteps` ≤ 256，`maxModelCalls` ≤ 16，`maxToolCalls` ≤ 16，`maxDurationMs` ≤ 600 000，`maxRedirects` ≤ 5。
 - **`PLATFORM_DEFAULTS`**（`runtime.ts:15`）：每会话 1 个活动运行加 2 个排队，全局 2 个活动运行；事件缓冲 10 MiB；终态保留 30 分钟；每个评测槽位最多补跑 2 次。
-- **`INITIAL_LEVEL_LIMITS`**（`runtime.ts:17`）：前三关的基础上限。模型调用 1 次；工具调用 0 次（`call-tools` 为 1 次）；时长 60 秒（`call-tools` 为 90 秒）；上下文 24 000 字符。
-- **工具循环**（`tool-loop.ts:8`、`:10`）：每条回复最多 2 条工具请求，每次运行最多处理 4 条；模型调用可调范围 2–6，默认 4；时长 300 秒；上下文 197 632 字符；输入、系统提示、用户消息各 2 000 字符。
-- **第五关会话**（`session.ts:20`、`:23`、`:24`）：模型调用 2–8，默认 6；待处理的补充和排队任务各最多 3 条；单条输入 2 000 字符；自动续跑最多 3 次；工具调用 4 次；时长 600 秒；上下文 290 816 字符。别的会话关卡在自己的定义里写上限。
+- **`INITIAL_LEVEL_LIMITS`**（`runtime.ts:17`）：前三关的基础上限。模型调用 1 次；工具调用 0 次（`call-tools` 为 1 次）；时长 15 分钟；上下文 24 000 字符。
+- **工具循环**（`tool-loop.ts:8`、`:10`）：每条回复最多 2 条工具请求，每次运行最多处理 4 条；模型调用可调范围 2–6，默认 4；时长 15 分钟；上下文 197 632 字符；输入、系统提示、用户消息各 2 000 字符。
+- **第五关会话**（`session.ts:20`、`:23`、`:24`）：模型调用 2–8，默认 6；待处理的补充和排队任务各最多 3 条；单条输入 2 000 字符；自动续跑最多 3 次；工具调用 4 次；时长 30 分钟；上下文 290 816 字符。别的会话关卡在自己的定义里写上限。
 - **`LimitSpecSchema` 只管天花板**：模型、工具各最多 64 次，步数 1 024，时长 30 分钟。每关实际多少由关卡自己定。`maxToolRequestsPerResponse` 不写就是 2，读它用 `toolRequestsPerResponse(limits)`。
-- **教学窗口**：`LimitSpec.contextWindowTokens`，不写就是没有。它是上下文管理的总开关：写了，会话才记用量、才能压缩。第 1–5 关都不写，方案身份不变。
+- **教学窗口**：`LimitSpec.contextWindowTokens`，不写就是没有。它是上下文管理的总开关：写了，会话才记用量、才能压缩。第 1–5 关都不写。**思考不算进窗口**：`usageWithoutReasoning` 把它从用量里去掉，开不开思考，这一关的数字都一样。
 - **压缩**（`session-context.ts`）：摘要最多 1 200 字；保留最近 0–3 000 token，默认 600；阈值 50%–95%，默认 80%。
 - **记忆**（`memory.ts`）：有效记录最多 20 条，一条内容 1–100 个字，原话 4–100 个字。编号是 `m1`、`m2`……，改过以后不变，清空也不从头编。改过的旧版本收在 `history` 里，划掉的标 `forgotten` 留着，都不再发给模型。原话核对不看空格、标点和符号。像密码或 key：有以 `sk-` 开头的一串、24 个以上连着的字母和数字，或者有“密码”“口令”。一模一样的内容不新建，返回原来那条。三个工具的结果回传给模型时只有那一句话，例如“记好了：m3”（`projectToolResult`）；除了 `MEMORY_UNAVAILABLE`，错误都回传给模型，运行继续。
 - **Skill**（`skill.ts`）：名称 1–64 个字符，只用小写字母、数字和连字符；用途 1–1 024 个字符；正文最多 3 000 字；可用列表最多 4 份。名称和用途照 Agent Skills 规范，后两个是课程自己定的。清单的写法是固定的：一句开头，后面每份一行“`- 名称：用途`”，没有正文；可用列表是空的就什么都不写。`read_skill` 读到的结果回传给模型时只有名称和正文（`tool-loop.ts` 的 `projectToolResult`）；名称不对（`SKILL_NOT_FOUND`）和正文读不出（`SKILL_UNREADABLE`）是能改的错误，回传给模型，运行继续（`toolFailureDisposition`）。
 - **真实 token 和估算分开**：窗口和阈值只看服务商返回的数。`estimateTextTokens` 按字数估（中文 0.6，其余 0.3），只用来划分近期内容和显示“约”。
 - **组件群**：`Program.groups` 列出能单独运行的组件群，没有就不写这一项；`PreparedRun.groupId` 说明这次只运行哪一组。
 - **`EvaluationRuleSchema`**：N 次 M 过，`trials` 1–10，`requiredSuccesses` 不超过它。
-- **输出 token**（`output-budget.ts`）：现行 8 192；旧策略按关为 512 / 1 024 / 512 / 2 048，会话旧策略为 4 096。
+- **输出 token**（`output-budget.ts`）：默认 8 192，最多 32 768，思考也算在内；旧策略按关为 512 / 1 024 / 512 / 2 048，会话旧策略为 4 096。
 - **评测规则**（`levels.ts:12`）：`EvaluationRuleSchema` 只接受 1 次过 1 次、5 次过 4 次两种。规则说明见 [评测设计](../../docs/evaluation.md)。
 - **画布图**（`canvas.ts:13`）：最多 128 个节点、512 条连线。`TeachingComponent.minimumLevel` 的类型只有 1–4。
 - **字符计数**：上限里的"字符"都按 Unicode 码点算。`measureContextCodePoints` 有两种算法：`'content'` 只加各消息正文，`'wireMessages'` 算整段线上 JSON。
@@ -86,5 +86,5 @@
 - `agents` 长度为 1、`maxAgents` 为 1：子 Agent 关要改。
 - `minimumLevel` 只到 4。
 - `API_ROUTES` 里的 `compile`、`evaluations`、`teaching`、`hint` 等旧路由和对应的请求结构已经没有人请求，还没删。
-- `SaveAcknowledgementSchema` 的 `connectionGeneration` 固定写 1。它已经没有用，但在会话组件的端口定义里，会进第五关的配置指纹，删了会让做好的作品作废。
+- `SaveAcknowledgementSchema` 的 `connectionGeneration` 固定写 1。它已经没有用，但在会话组件的端口定义里，留着只是没人删，可以删。旧成绩不用保，见[以前的成绩可以作废](../../docs/architecture.md#以前的成绩可以作废)。
 - 发新版本时改 `VERSIONS.product`、`packages/levels/src/index.ts` 的 `productVersion` 和根目录 `package.json`，三处要一致。

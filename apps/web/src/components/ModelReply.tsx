@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import type { DisplayEvent } from '@agent-learning/contracts';
 import { describeEvent } from '../workspace/observer';
 import { BoundedContent, RawText } from './ReadContent';
+import { Reasoning } from './Reasoning';
 
 export function safeReadingUrl(url: string): string | undefined {
   try { const parsed = new URL(url); return ['https:', 'http:'].includes(parsed.protocol) && !parsed.username && !parsed.password ? parsed.href : undefined; } catch { return undefined; }
@@ -19,21 +20,22 @@ export const MarkdownText = memo(function MarkdownText({ text, mode = 'block' }:
   }}>{text}</Markdown>;
   return mode === 'inline' ? <span className="model-markdown inline-markdown">{content}</span> : <div className="model-markdown">{content}</div>;
 });
-export function ModelReply({ text, identity, streaming = false, label = '模型回复' }: { text: string; identity?: string; streaming?: boolean; label?: string }) {
+export function ModelReply({ text, reasoning = '', identity, streaming = false, label = '模型回复' }: { text: string; reasoning?: string; identity?: string; streaming?: boolean; label?: string }) {
   const [raw, setRaw] = useState(false);
-  return <div className="model-reply" data-call-identity={identity} data-streaming={streaming}><div className="reader-actions"><small>{label}{streaming ? ' · 正在生成' : ''}</small><button aria-pressed={raw} onClick={() => setRaw(!raw)}>{raw ? '阅读 Markdown' : '查看原文'}</button></div>{raw ? <RawText text={text} label={`${label}原文`} /> : <BoundedContent label={label}><MarkdownText text={text} /></BoundedContent>}</div>;
+  return <div className="model-reply" data-call-identity={identity} data-streaming={streaming}><div className="reader-actions"><small>{label}{streaming ? ' · 正在生成' : ''}</small><button aria-pressed={raw} onClick={() => setRaw(!raw)}>{raw ? '阅读 Markdown' : '查看原文'}</button></div><Reasoning text={reasoning} thinking={streaming && !text} />{raw ? <RawText text={text} label={`${label}原文`} /> : <BoundedContent label={label}><MarkdownText text={text} /></BoundedContent>}</div>;
 }
-export function modelCallTexts(events: readonly DisplayEvent[]): { identity: string; text: string }[] {
-  const calls = new Map<string, string>();
+export function modelCallTexts(events: readonly DisplayEvent[]): { identity: string; text: string; reasoning: string }[] {
+  const calls = new Map<string, { text: string; reasoning: string }>();
   for (const event of events) {
     if (event.type !== 'model.delta') continue;
     const payload = event.payload && typeof event.payload === 'object' && !Array.isArray(event.payload) ? event.payload : {};
     const identity = `${event.runId}/${event.activationId ?? ''}/${typeof payload.callId === 'string' ? payload.callId : ''}`;
-    calls.set(identity, (calls.get(identity) ?? '') + (describeEvent(event).delta ?? ''));
+    const before = calls.get(identity) ?? { text: '', reasoning: '' }, described = describeEvent(event);
+    calls.set(identity, { text: before.text + described.delta, reasoning: before.reasoning + (described.reasoning ?? '') });
   }
-  return [...calls].map(([identity, text]) => ({ identity, text }));
+  return [...calls].map(([identity, call]) => ({ identity, ...call }));
 }
 export function ModelCalls({ events, streaming = false }: { events: readonly DisplayEvent[]; streaming?: boolean }) {
   const calls = modelCallTexts(events);
-  return <>{calls.map((call, index) => <ModelReply key={call.identity} identity={call.identity} text={call.text} label={calls.length > 1 ? `模型回复 ${index + 1}` : '模型回复'} streaming={streaming && index === calls.length - 1} />)}{!calls.length && <p>当前轨迹没有可显示的文本回复。</p>}</>;
+  return <>{calls.map((call, index) => <ModelReply key={call.identity} identity={call.identity} text={call.text} reasoning={call.reasoning} label={calls.length > 1 ? `模型回复 ${index + 1}` : '模型回复'} streaming={streaming && index === calls.length - 1} />)}{!calls.length && <p>当前轨迹没有可显示的文本回复。</p>}</>;
 }

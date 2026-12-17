@@ -1,11 +1,11 @@
 // 第 1–4 关的画布服务：编译、启动运行、保存证据、评测、进度和解锁。
 // 解锁和通关要求记录的来源等于当前后端的来源（正式模式是 real，演示是 test）。
 import { CanvasEditorStateSchema, CanvasFault, PreparedRunSchema, PLATFORM_DEFAULTS, utf8ByteLength } from '@agent-learning/contracts';
-import type { BuildRules, CanvasCompileRequest, CanvasEditorState, CanvasEvaluateRequest, CanvasEvaluationResponse, CanvasLastPassedResponse, CanvasLatestAttemptRequest, CanvasProgress, CanvasRunView, CanvasStartRequest, CanvasTeachingProgress, Diagnostic, FixedInput, JsonValue, RuntimeDependencies } from '@agent-learning/contracts';
+import type { BuildRules, CanvasCompileRequest, CanvasCompletion, CanvasEditorState, CanvasEvaluateRequest, CanvasEvaluationResponse, CanvasLastPassedResponse, CanvasLatestAttemptRequest, CanvasProgress, CanvasRunView, CanvasStartRequest, CanvasTeachingProgress, Diagnostic, FixedInput, JsonValue, RuntimeDependencies } from '@agent-learning/contracts';
 import { canvasInputDigest, compileCanvasForExecution, createMethodRevision } from '../../../../packages/authoring/src';
 import { createCapabilityRegistry, stableJson as canonical, teachingComponentsForLevel, teachingQuantityDiagnostics } from '../../../../packages/capabilities/src';
 import { createRuntimeService } from '../../../../packages/runtime/src';
-import { trackIntegrationSessionSources, serializeChatRequestBody } from '../../../../packages/integrations/src';
+import { trackIntegrationSessionSources, serializeModelRequestBody } from '../../../../packages/integrations/src';
 import type { IntegrationHost } from '../../../../packages/integrations/src';
 import { canvasFixedInput, canvasLevelNumber, getCanvasTask, getCanvasTaskSet, CANVAS_EVALUATOR_VERSION, CANVAS_TASKSET_VERSION, CANVAS_LEVEL_IDS } from '../../../../packages/levels/src/canvas-tasks';
 import { publishedPackages, canvasBudgetLimits, canvasPolicyForLimits } from '../../../../packages/levels/src';
@@ -44,7 +44,7 @@ export class CanvasService {
   async levelState(sessionId: string, workspaceId: string, levelId: string) {
     this.owned(sessionId, workspaceId); const index = CANVAS_LEVEL_IDS.findIndex(id => id === levelId);
     if (index < 0) throw new CanvasFault('CANVAS_LEVEL', '画布课程里没有这一关。', 404);
-    const prerequisite = index > 0 ? CANVAS_LEVEL_IDS[index - 1]! : null, previous = prerequisite ? await this.options.store.lastPassed(prerequisite) : null;
+    const prerequisite = index > 0 ? CANVAS_LEVEL_IDS[index - 1]! : null, previous = prerequisite ? (await this.lastPassedExecution(sessionId, workspaceId, prerequisite)).completion : null;
     const set = prerequisite ? getCanvasTaskSet(prerequisite)! : null;
     const available = !prerequisite || !!previous && previous.taskSetVersion === CANVAS_TASKSET_VERSION && previous.acceptedCases.length === set!.cases.length && set!.cases.every(task => previous.acceptedCases.some(c => c.case.caseId === task.caseId && c.evaluatorVersion === CANVAS_EVALUATOR_VERSION && c.origin === this.options.host.origin));
     return { available, prerequisite, lockedReason: available ? null : 'PREREQUISITE_N_OF_N_REQUIRED', teaching: await this.teachingProgress(levelId) };
@@ -137,7 +137,7 @@ export class CanvasService {
         if (!localFlights) { for (const resolve of localWaiters) resolve(); localWaiters.clear(); }
         if (!this.transports) { for (const resolve of this.transportWaiters) resolve(); this.transportWaiters.clear(); }
       });
-      const dependencies: RuntimeDependencies = { sessionId, capabilities: this.capabilities, model: tracked.model, tools: tracked.tools, authorize: (id, kind) => adapters.authorize(id, kind), redact: value => this.options.vault.transport.redactor(sessionId).redact(value), validateModelContext: (binding, request) => utf8ByteLength(serializeChatRequestBody(binding, request)) <= PLATFORM_DEFAULTS.jsonBodyBytes ? { ok: true, value: null } : { ok: false, diagnostics: [errorDiagnostic('MODEL_REQUEST_BODY_LIMIT', '完整模型请求体超过 512 KiB；不会裁剪或外发。')] } };
+      const dependencies: RuntimeDependencies = { sessionId, capabilities: this.capabilities, model: tracked.model, tools: tracked.tools, authorize: (id, kind) => adapters.authorize(id, kind), redact: value => this.options.vault.transport.redactor(sessionId).redact(value), validateModelContext: (binding, request) => utf8ByteLength(serializeModelRequestBody(binding, request)) <= PLATFORM_DEFAULTS.jsonBodyBytes ? { ok: true, value: null } : { ok: false, diagnostics: [errorDiagnostic('MODEL_REQUEST_BODY_LIMIT', '完整模型请求体超过 512 KiB；不会裁剪或外发。')] } };
       const result = this.runtime.start(prepared, dependencies);
       if (!result.ok) { throw new CanvasFault('CANVAS_START', '这次运行没能启动。', 400, result.diagnostics); }
       const runId = result.value.runId;
@@ -195,7 +195,7 @@ export class CanvasService {
   async cancel(sessionId: string, workspaceId: string, runId: string) { await this.stored(sessionId, workspaceId, runId); this.runtime.cancel(runId); await this.flights.get(runId)?.settled; return this.getRun(sessionId, workspaceId, runId); }
   async progress(sessionId: string, workspaceId: string, levelId: string, methodHash: string): Promise<CanvasProgress> {
     this.owned(sessionId, workspaceId); const set = getCanvasTaskSet(levelId); if (!set) throw new CanvasFault('CANVAS_LEVEL', '画布课程里没有这一关。', 404);
-    const accepted = await this.options.store.accepted(levelId, methodHash, set.taskSetVersion), last = await this.options.store.lastPassed(levelId);
+    const accepted = await this.options.store.accepted(levelId, methodHash, set.taskSetVersion), last = (await this.lastPassedExecution(sessionId, workspaceId, levelId)).completion;
     const valid = accepted.filter(c => c.evaluatorVersion === CANVAS_EVALUATOR_VERSION && set.cases.some(task => task.caseId === c.case.caseId));
     return { workspaceId, levelId, methodHash, origin: this.options.host.origin, taskSetId: set.taskSetId, taskSetVersion: set.taskSetVersion, acceptedCases: valid, passed: valid.length, required: set.cases.length, methodCompleted: valid.length === set.cases.length, levelCompleted: !!last && this.options.host.origin === 'real' && last.taskSetVersion === set.taskSetVersion && last.acceptedCases.every(c => c.evaluatorVersion === CANVAS_EVALUATOR_VERSION), lastPassedMethodHash: last?.method.methodHash ?? null, teaching: await this.teachingProgress(levelId) };
   }
@@ -213,10 +213,16 @@ export class CanvasService {
     const stored = await this.options.store.latestAttempt(body.levelId, body.scope);
     return { run: stored?.runId ? await this.getRun(sessionId, body.workspaceId, stored.runId) : null };
   }
-  async lastPassed(sessionId: string, workspaceId: string, levelId: string) { this.owned(sessionId, workspaceId); return this.options.store.lastPassed(levelId); }
+  /**
+   * 上次通过的方案。组件、上限或题目改过以后，旧成绩对不上现在的课程，就当没有通过，不报错：
+   * 页面启动时会来读它，报错的话整个课程都打不开。见 docs/architecture.md“以前的成绩可以作废”。
+   */
   async lastPassedExecution(sessionId: string, workspaceId: string, levelId: string): Promise<CanvasLastPassedResponse> {
-    const completion = await this.lastPassed(sessionId, workspaceId, levelId);
-    if (!completion) return { completion: null, execution: null };
+    this.owned(sessionId, workspaceId); const nothing = { completion: null, execution: null };
+    try { const completion = await this.options.store.lastPassed(levelId); return completion ? await this.verifyCompletion(sessionId, completion) : nothing; }
+    catch (error) { if (error instanceof CanvasFault && error.status === 409) return nothing; throw error; }
+  }
+  private async verifyCompletion(sessionId: string, completion: CanvasCompletion): Promise<CanvasLastPassedResponse> {
     let execution: CanvasLastPassedResponse['execution'] = null;
     for (const accepted of completion.acceptedCases) {
       const source = await this.options.store.get(accepted.runId);

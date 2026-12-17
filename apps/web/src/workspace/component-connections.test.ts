@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { TOOL_LOOP_FIXED_LIMITS } from '@agent-learning/contracts';
 import { createMethodRevision } from '../../../../packages/authoring/src';
-import { fixtureCanvas, fixtureEditor } from '../../../../tests/fixtures/canvas';
+import { fixtureCanvas, fixtureEditor, fixtureModel } from '../../../../tests/fixtures/canvas';
 import { addIndependentNode, CanvasHistory, parseCanvasDocument, removeElements } from '../editor/sharedcanvas/state';
 import { metadataForMethod, modelBinding, retainConnectionHistory, selectionFor } from '../credentials/connection-metadata';
 import type { ConnectionSelection } from '../credentials/connection-metadata';
 import { officialConnection } from '../credentials/connection-controller';
 import { applyConfigurationCommit, configurationCommitIsSemantic, configurationDraft, configurationRequest, withConnectionCommit } from './component-details/configuration';
 import { newCanvasLearningDraft } from './canvas-store';
-const account = (id: string): ConnectionSelection => ({ connection: officialConnection(id), preference: { savedConnectionId: id, autoRestore: true } });
+// 夹具画布上的连接关着思考，账号要和它一样才对得上。
+const account = (id: string): ConnectionSelection => ({ connection: { ...officialConnection(id), options: { ...fixtureModel.options } }, preference: { savedConnectionId: id, autoRestore: true } });
 function fixture() {
   const graph = fixtureCanvas('connect-model'); graph.nodes.push({ ...structuredClone(graph.nodes.find(node => node.id === 'call')!), id: 'second' });
   graph.bindings.push(modelBinding('historic-orphan', officialConnection('orphan-account')));

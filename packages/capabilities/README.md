@@ -91,6 +91,6 @@
 
 ## 后面几个阶段要改的地方
 
-- `LoopToolsConfig.maxRequests` 上限 2 和 `registry.ts:61` 的帮助文字：引擎已经按关配置工具上限，但组件定义的内容会进方案身份，改了就让学习者做好的方案作废。第九关要更多请求时，出一个新版本的组件，不改 1.1.0 和 2.0.0。
+- `LoopToolsConfig.maxRequests` 上限 2 和 `registry.ts:61` 的帮助文字：引擎已经按关配置工具上限，组件定义还没跟着放宽。第九关要更多请求时直接改，旧成绩不用保，见[以前的成绩可以作废](../../docs/architecture.md#以前的成绩可以作废)。
 - `TeachingComponent.minimumLevel` 和 `teachingComponentsForLevel` 只到第 4 关。
 - 计划 9.8 节：第九关的权限设置接在 Tool Use（`tools.execute`）上，逐条判定在 runtime 的工具批次里做。

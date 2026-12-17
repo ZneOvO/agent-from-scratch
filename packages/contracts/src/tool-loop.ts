@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { NEW_MODEL_OUTPUT_TOKENS } from './output-budget';
+import { CANVAS_DURATION_MS, MAX_MODEL_OUTPUT_TOKENS, MODEL_TIMEOUT_MS } from './output-budget';
 import { IdSchema, JsonSchemaSchema, type Diagnostic } from './common';
 import { WebpageResultSchema, type ToolResult } from './model';
 import { SKILL_READ_ERROR, SkillReadResultSchema } from './skill';
@@ -10,7 +10,7 @@ export const TOOL_LOOP_VERSION = '1.1.0';
 /** 第四关的数。maxRequestsPerResponse 同时是没有另外声明时的默认值。 */
 export const TOOL_LOOP_BOUNDS = Object.freeze({ maxRequestsPerResponse: 2, defaultModelCalls: 4, minModelCalls: 2, maxModelCalls: 6 });
 /** Real Readability measurement 2026-09-30: max default wire 160461 + 20% + 4096, rounded to 1024. */
-export const TOOL_LOOP_FIXED_LIMITS = Object.freeze({ maxSteps: 256, maxModelCalls: 4, maxToolCalls: 4, maxDurationMs: 300_000, maxContextCodePoints: 197_632, maxInputCodePoints: 2_000, maxSystemCodePoints: 2_000, maxUserCodePoints: 2_000, maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, modelTimeoutMs: 60_000, toolTimeoutMs: 30_000, maxDownloadBytes: 2 * 1024 * 1024, maxDecodedBytes: 2 * 1024 * 1024, maxRedirects: 5 });
+export const TOOL_LOOP_FIXED_LIMITS = Object.freeze({ maxSteps: 256, maxModelCalls: 4, maxToolCalls: 4, maxDurationMs: CANVAS_DURATION_MS, maxContextCodePoints: 197_632, maxInputCodePoints: 2_000, maxSystemCodePoints: 2_000, maxUserCodePoints: 2_000, maxOutputTokens: MAX_MODEL_OUTPUT_TOKENS, modelTimeoutMs: MODEL_TIMEOUT_MS, toolTimeoutMs: 30_000, maxDownloadBytes: 2 * 1024 * 1024, maxDecodedBytes: 2 * 1024 * 1024, maxRedirects: 5 });
 export function toolLoopLimits(maxModelCalls: number = TOOL_LOOP_BOUNDS.defaultModelCalls): LimitSpec {
   if (!Number.isInteger(maxModelCalls) || maxModelCalls < TOOL_LOOP_BOUNDS.minModelCalls || maxModelCalls > TOOL_LOOP_BOUNDS.maxModelCalls) throw new RangeError('Model calls must be an integer from 2 through 6');
   return { ...TOOL_LOOP_FIXED_LIMITS, maxModelCalls };

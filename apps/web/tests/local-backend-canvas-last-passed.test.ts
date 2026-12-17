@@ -8,6 +8,8 @@ let h: Awaited<ReturnType<typeof fixtureCanvasService>>;
 let completion: CanvasCompletion, first: CanvasStoredRun, last: CanvasStoredRun, explored: CanvasStoredRun;
 let validRead: typeof h.store.get;
 const digest = (value: unknown) => JSON.stringify(value);
+/** 对不上现在的课程，就当没有通过：不报错，页面照常打开。 */
+const nothing = { completion: null, execution: null };
 const restore = () => h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'connect-model');
 
 beforeAll(async () => {
@@ -60,14 +62,14 @@ it('refuses a completion with no exact graph/sourceMap source even if its method
   absent.method.canonicalSolution.edges.find(edge => edge.id === 'answer-rebuilt')!.id = 'never-executed-edge';
   // Fault injection after the authenticated completion boundary; no signature is rewritten.
   vi.spyOn(h.store, 'lastPassed').mockResolvedValue(absent);
-  await expect(restore()).rejects.toMatchObject({ code: 'EVIDENCE_MISSING' });
+  expect(await restore()).toEqual(nothing);
 });
 
 it.each(['different valid method', 'different valid case'] as const)('rejects a fully authenticated Run associated with the %s', async mismatch => {
   const linked = structuredClone(completion);
   linked.acceptedCases[0]!.runId = mismatch === 'different valid method' ? explored.runId! : last.runId!;
   vi.spyOn(h.store, 'lastPassed').mockResolvedValue(linked);
-  await expect(restore()).rejects.toMatchObject({ code: 'EVIDENCE_INVALID' });
+  expect(await restore()).toEqual(nothing);
 });
 
 it.each([
@@ -98,7 +100,11 @@ it.each([
   });
   const before = h.counts();
   if (name === 'workspace ownership') await expect(restore()).rejects.toMatchObject({ code: 'WORKSPACE_SCOPE' });
-  else await expect(restore()).rejects.toMatchObject({ status: 409 });
+  else {
+    expect(await restore()).toEqual(nothing);
+    // 下一关跟着锁上，等重新通过。
+    expect(await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'compose-messages')).toMatchObject({ available: false });
+  }
   expect(h.counts()).toEqual(before);
 });
 
@@ -107,8 +113,8 @@ it('rejects missing or altered persisted evidence without changing the original 
   const before = h.counts();
   try {
     const changed = structuredClone(row); changed.snapshot.method.canonicalSolution.edges[0].id = 'forged-edge';
-    await db.put('runs', changed); await expect(restore()).rejects.toMatchObject({ status: 409 });
-    await db.put('runs', { ...row, payload: null }); await expect(restore()).rejects.toMatchObject({ code: 'EVIDENCE_MISSING' });
+    await db.put('runs', changed); expect(await restore()).toEqual(nothing);
+    await db.put('runs', { ...row, payload: null }); expect(await restore()).toEqual(nothing);
   } finally { await db.put('runs', row); db.close(); }
   expect(await validRead(first.runId!)).toEqual(first);
   expect(h.counts()).toEqual(before);

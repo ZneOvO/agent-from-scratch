@@ -62,8 +62,7 @@
 | `server/session-level.ts` | 由定义生成会话关卡的关卡包 |
 | `server/context-management.ts` | 第六关关卡包 |
 | `server/skills-resources.ts` | 第七关关卡包 |
-| `server/session-control.ts` | 第五关关卡包：身份用的说明文字，和旧预算那一份 |
-| `server/session-legacy-v1.json` | 旧预算（单次回复 4096 token）下第五关的清单和依赖内容，原样冻结 |
+| `server/session-control.ts` | 第五关关卡包 |
 | `server/validation.ts` | 关卡包一致性检查 |
 
 ## 依赖谁、被谁依赖
@@ -86,12 +85,11 @@
   - 第五关关卡包里的 Judge 只返回 `inconclusive`；真正的交付检查是 `createSessionSubmissionService`。
 - **第 1–4 关画布数据**（`src/canvas-tasks.ts`）：练习 1 / 4 / 1 / 3 轮，正式题 2 / 3 / 2 / 2 道。
 - **清单里残留的旧文字不是现行规则。** 第 1–4 关清单的 `teaching`、`hints`、`challenge.restrictions` 和 `server/` 里 v1 Judge 的提示语，写的是画布改版前的流程。例如第一关写着回复达到长度上限也通过，现行行为是这次运行直接失败。`courseMetadata.futureRoute` 里第 6–11 关的顺序和"导出"也是旧的。现行规则以 `canvas-tasks.ts`、evaluation 的画布判分和 [关卡文档](../../docs/levels/01-connect-model.md) 为准。
-- **改文字会改身份，动之前先想清楚。**
+- **改文字会改身份。** 该改就改，旧成绩不用保，见[以前的成绩可以作废](../../docs/architecture.md#以前的成绩可以作废)。
   - 画布题组整份（含标题和要求文字）作为 `scenario` 依赖进入方案身份 `methodHash`（`apps/web/src/local-backend/canvas-service.ts`、`packages/authoring/src/canvas.ts`）。改了题组，已有成绩就对不上新方案。
   - 第五关清单里的教学正文和提示作为 `resource` 依赖进入配置指纹（`packages/authoring/src/session.ts`）。改一个字，已做好的作品就变成"旧方案做的"。学习者看到的文字放在前端，不在这里。新的会话关卡不把教学文字算进去。
   - 课程目录也在第五关的指纹里，所以固定成 0.5.0 的内容（`server/index.ts` 的 `COURSE_IDENTITY`）。目录文字、产品版本号可以随便改，这个常量不能改。
-  - `tests/architecture/solution-identity.test.ts` 把第 1–5 关的身份写死了，改坏会失败。
-- **画布上限**（`canvasBudgetLimits`）：以 v1 清单的 `challenge.limits` 为基数，覆盖为模型调用默认 4（可选 2–6）、工具调用 4、最长 300 秒。单次回复上限按预算策略取：现行策略 8192；旧策略四关分别是 512 / 1024 / 512 / 2048。不传策略时按旧策略算。
+- **画布上限**（`canvasBudgetLimits`）：以 v1 清单的 `challenge.limits` 为基数，覆盖为模型调用默认 4（可选 2–6）、工具调用 4、最长 15 分钟。单次回复上限按预算策略取：现行策略 8192；旧策略四关分别是 512 / 1024 / 512 / 2048。不传策略时按旧策略算。
 - **第五关上限**：模型调用默认 6、可选 2–8（`SESSION_CONTROL_ADJUSTABLE_MODEL_CALLS`）；其余来自 contracts 的 `sessionControlLimits`。清单里公开的是最大值 8，执行配置里是默认值 6，`validatePackage` 检查两者对应。
 - **第五关作品**（`SESSION_ARTIFACT_LIMITS`）：原文 24000 字；题号 64、题干 400、选项 80、解析 400、常见错误 200、知识点 200。每个主题 2 道固定题，题干一字不改。完整规则见 [第五关文档](../../docs/levels/05-session-and-control.md)。
 - **方案继承不带历史。** `importBuildLoopExecution` 把课程题自带的历史消息清空。会话关卡之间的继承在 `apps/web/src/workspace/session-start.ts`：只用通关快照里的方案和模型选择。
@@ -123,4 +121,4 @@
 - `src/course-webpages.ts` 列出课程用到的网址。改了题目里的网址，要同时改它并重新生成网页库，`tests/course-webpages.test.ts` 会核对。
 - 第六关起的新组件登记在 `packages/capabilities`，定义里的 `opens` 写上就行。
 - 要上下文管理的关卡，在 `limits()` 里写 `contextWindowTokens`，其余由框架来做（见[本地后端的 README](../../apps/web/src/local-backend/README.md) “上下文和压缩”）。`tests/fixtures/session-level/compaction.ts` 是一个五轮的例子，参考接线、每轮放什么、怎样算做完都有。
-- 要一次处理超过 2 个工具请求的关卡，得在 `tools.execute` 上出一个新版本：现有版本的配置上限是 2，改了会让做好的方案作废。
+- 要一次处理超过 2 个工具请求的关卡，要放宽 `tools.execute` 的配置上限，现在是 2。

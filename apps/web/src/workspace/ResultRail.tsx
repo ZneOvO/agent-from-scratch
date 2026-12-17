@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { reasoningText } from '@agent-learning/contracts';
 import type { ExecutionEvidence } from '@agent-learning/contracts';
+import { Reasoning } from '../components/Reasoning';
 import type { CanvasRunView } from './canvas-api';
 import { ContextView, UsageLine } from '../context/ContextView';
 import type { ContextCall } from '../context/ContextView';
@@ -46,7 +48,7 @@ export function RunResults(p: {
         {devInfo && <small>Run {run.runId} · 方法 {run.method.methodHash.slice(7,19)} · {run.target.kind === 'case' ? run.target.caseId : `教学 ${run.target.round}`}</small>}
         {p.reason && <p>{p.reason}</p>}
         {p.question && <div className="result-question"><strong>问题</strong><p>{p.question}</p></div>}
-        {answer !== null ? <div className="result-answer"><strong>回答</strong><pre className="detail-text">{answer || '（空）'}</pre></div> : outputs ? <StructuredValue key={run.runId} value={outputs} label="收到的结果" expanded /> : <p>这次运行没有得到最终结果。双击组件，可以在“本轮详情”里看它收到和送出了什么。</p>}
+        {answer !== null ? <div className="result-answer"><strong>回答</strong><Reasoning text={reasoningText(calls.at(-1)?.response.message ?? {})} /><pre className="detail-text">{answer || '（空）'}</pre></div> : outputs ? <StructuredValue key={run.runId} value={outputs} label="收到的结果" expanded /> : <p>这次运行没有得到最终结果。双击组件，可以在“本轮详情”里看它收到和送出了什么。</p>}
         <UsageLine calls={calls} />
         {p.showContext && <ContextView key={run.runId} calls={contextCalls} />}
         <button onClick={() => p.inspect(run,false)}>查看每个组件收到和送出了什么</button>

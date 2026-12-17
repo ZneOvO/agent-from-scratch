@@ -12,7 +12,7 @@ import { readTutorial as read } from './read-tutorial.mjs';
 export const readTutorial = read as (page: Page, level?: string) => Promise<void>;
 export const FAKE_KEY = 'e2e-invalid-key-not-real';
 
-export interface ModelRequest { messages: Message[]; tools: unknown[]; model: string; maxTokens: number; authorization: string; url: string }
+export interface ModelRequest { messages: Message[]; tools: unknown[]; model: string; maxTokens: number; authorization: string; url: string; thinking: unknown; effort: unknown }
 /** 假的模型服务：默认按演示脚本回答。可以扣住回复，也可以换成别的回答。 */
 export class FakeModel {
   readonly requests: ModelRequest[] = [];
@@ -26,11 +26,11 @@ export class FakeModel {
     const request = route.request(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const body = request.postDataJSON();
-    const seen: ModelRequest = { messages: body.messages, tools: body.tools ?? [], model: body.model, maxTokens: body.max_tokens, authorization: await request.headerValue('authorization') ?? '', url: request.url() };
+    const seen: ModelRequest = { messages: body.messages, tools: body.tools ?? [], model: body.model, maxTokens: body.max_tokens, authorization: await request.headerValue('authorization') ?? '', url: request.url(), thinking: body.thinking, effort: body.reasoning_effort };
     this.requests.push(seen); await this.gate;
     const reply = this.answer?.(seen) ?? demoScript({ messages: seen.messages, tools: seen.tools, model: seen.model }) ?? { text: `没有准备好的回复：${String(seen.messages.at(-1)?.content).slice(0, 80)}` };
     const calls = reply.toolCalls?.map((call, index) => ({ index, id: `e2e-${this.requests.length}-${index}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.arguments) } }));
-    const frames = [{ delta: calls ? { content: null, tool_calls: calls } : { content: reply.text }, finish_reason: null }, { delta: {}, finish_reason: calls ? 'tool_calls' : 'stop' }];
+    const frames = [...reply.reasoning ? [{ delta: { reasoning_content: reply.reasoning }, finish_reason: null }] : [], { delta: calls ? { content: null, tool_calls: calls } : { content: reply.text }, finish_reason: null }, { delta: {}, finish_reason: calls ? 'tool_calls' : 'stop' }];
     // 真的服务在最后一块里返回用量。脚本给了就用脚本的（第六关靠它装满），没给就按字数随便算一个，够页面显示就行。
     const usage = reply.usage ? { prompt_tokens: reply.usage.inputTokens, completion_tokens: reply.usage.outputTokens } : { prompt_tokens: Math.ceil(JSON.stringify(seen.messages).length / 3), completion_tokens: Math.ceil(JSON.stringify(reply).length / 3) };
     // 等回复的时候页面可能已经关了。
@@ -46,6 +46,8 @@ export const test = base.extend<{ model: FakeModel; blocked: string[] }>({
     const model = new FakeModel(), outside: string[] = [], problems: string[] = [];
     // 第 1–5 关的开场和收尾先记成看过，免得每个测试都要先关一次剧情对话框。要看剧情的测试自己清掉这条记录。
     await context.addInitScript(names => {
+      // 打开网址之前的空白页不让读 localStorage。
+      if (location.origin === 'null') return;
       for (const key of ['agent-learning-story-seen', 'agent-learning-demo-story-seen']) {
         let seen: unknown = [];
         try { seen = JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { /* 记录坏了就当没有。 */ }

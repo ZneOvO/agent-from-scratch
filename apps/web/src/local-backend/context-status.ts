@@ -37,7 +37,7 @@ export function contextStatus(archive: SessionArchive, windowTokens: number, sol
 /** 最近一次压缩怎么样了。失败时 reason.message 是写给学习者看的一句话；失败什么都不改，也不自动重试。 */
 export interface CompactionAttempt { sessionId: string; runId: string; trigger: CompactionTrigger; status: 'running' | 'completed' | 'failed'; compactionId: string | null; reason: { code: string; message: string } | null }
 const reasons: Record<string, string> = {
-  MODEL_OUTPUT_LENGTH: '摘要写到一半就到了单次回复上限，没写完。',
+  MODEL_OUTPUT_LENGTH: '摘要写到一半就到了单次回复上限，没写完。思考也算在里面，可以把思考强度调低。',
   MODEL_RESPONSE_INCOMPLETE: '模型没有把摘要写完整。',
   MODEL_CALL_LIMIT: '模型调用次数用完了，没能写摘要。',
   CALL_TIMEOUT: '写摘要等得太久，超时了。',

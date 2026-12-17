@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { NEW_MODEL_OUTPUT_TOKENS } from './output-budget';
+import { CANVAS_DURATION_MS, MAX_MODEL_OUTPUT_TOKENS, MODEL_TIMEOUT_MS } from './output-budget';
 import { ContentRefSchema, DiagnosticSchema, IdSchema, JsonInputGuardSchema, NonSensitiveJsonSchema, NonSensitiveObjectSchema, TimestampSchema, VERSIONS } from './common';
 import { BindingSpecSchema, CallRecordSchema, MessageSchema, ModelDeltaSchema, TokenUsageSchema } from './model';
 import { ProgramSchema } from './solution';
 
 export const LimitSpecSchema = z.strictObject({
-  // 每一关在这些天花板以内定自己的数。maxToolRequestsPerResponse 不写就是 2：第 1–5 关都不写，它会进方案身份。
+  // 每一关在这些天花板以内定自己的数。maxToolRequestsPerResponse 不写就是 2。
   maxSteps: z.number().int().positive().max(1024), maxModelCalls: z.number().int().nonnegative().max(64), maxToolCalls: z.number().int().nonnegative().max(64),
   maxToolRequestsPerResponse: z.number().int().positive().max(16).optional(),
   // 教学窗口：一次调用的真实输入超过它，这次运行就停下。只有教上下文管理的关卡写；写了才有压缩记录和用量记录。
@@ -17,11 +17,11 @@ export const LimitSpecSchema = z.strictObject({
 });
 export type LimitSpec = z.infer<typeof LimitSpecSchema>;
 export const PLATFORM_DEFAULTS = Object.freeze({ maxSteps: 256, maxModelCalls: 16, maxToolCalls: 16, maxDurationMs: 600_000, maxActivePerSession: 1, maxQueuedPerSession: 2, maxActivePerProcess: 2, sessionIdleMs: 1_800_000, sessionAbsoluteMs: 28_800_000, eventBufferBytes: 10 * 1024 * 1024, terminalRetentionMs: 1_800_000, localTraceCount: 50, localTraceBytes: 5 * 1024 * 1024, jsonBodyBytes: 512 * 1024, mutationsPerMinute: 20, autosaveDelayMs: 500, maxExtraAttemptsPerSlot: 2 });
-const commonLimits = { maxSteps: 256, maxModelCalls: 1, maxToolCalls: 0, maxDurationMs: 60_000, maxContextCodePoints: 24_000, maxInputCodePoints: 2_000, maxSystemCodePoints: 2_000, maxUserCodePoints: 2_000, maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, modelTimeoutMs: 60_000, toolTimeoutMs: 30_000, maxDownloadBytes: 2 * 1024 * 1024, maxDecodedBytes: 2 * 1024 * 1024, maxRedirects: 5 };
+const commonLimits = { maxSteps: 256, maxModelCalls: 1, maxToolCalls: 0, maxDurationMs: CANVAS_DURATION_MS, maxContextCodePoints: 24_000, maxInputCodePoints: 2_000, maxSystemCodePoints: 2_000, maxUserCodePoints: 2_000, maxOutputTokens: MAX_MODEL_OUTPUT_TOKENS, modelTimeoutMs: MODEL_TIMEOUT_MS, toolTimeoutMs: 30_000, maxDownloadBytes: 2 * 1024 * 1024, maxDecodedBytes: 2 * 1024 * 1024, maxRedirects: 5 };
 export const INITIAL_LEVEL_LIMITS: Readonly<Record<'connect-model' | 'compose-messages' | 'call-tools', Readonly<LimitSpec>>> = Object.freeze({
   'connect-model': Object.freeze({ ...commonLimits }),
-  'compose-messages': Object.freeze({ ...commonLimits, maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS }),
-  'call-tools': Object.freeze({ ...commonLimits, maxToolCalls: 1, maxDurationMs: 90_000 })
+  'compose-messages': Object.freeze({ ...commonLimits }),
+  'call-tools': Object.freeze({ ...commonLimits, maxToolCalls: 1 })
 });
 export const FixedInputSchema = z.strictObject({ inputVersion: z.literal('1.0.0'), task: NonSensitiveObjectSchema, messages: z.array(MessageSchema), conversationRevisionId: IdSchema.nullable(), conversationGeneration: z.number().int().nonnegative().nullable() });
 export type FixedInput = z.infer<typeof FixedInputSchema>;

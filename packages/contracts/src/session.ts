@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { NEW_MODEL_OUTPUT_TOKENS, SESSION_CURRENT_BUDGET, SESSION_LEGACY_BUDGET, SessionBudgetPolicySchema, type SessionBudgetPolicy } from './output-budget';
+import { MAX_MODEL_OUTPUT_TOKENS, MODEL_TIMEOUT_MS, SESSION_CURRENT_BUDGET, SESSION_DURATION_MS, SESSION_LEGACY_BUDGET, SessionBudgetPolicySchema, type SessionBudgetPolicy } from './output-budget';
 import { DiagnosticSchema, IdSchema, NonSensitiveObjectSchema, TimestampSchema, VersionSchema } from './common';
 import { BindingSpecSchema, CallRecordSchema, MessageSchema, ModelRequestSchema, ModelResponseSchema } from './model';
 import { LimitSpecSchema, RunReportSchema } from './runtime';
@@ -18,7 +18,7 @@ export const SESSION_CONTROL_BOUNDS = Object.freeze({ minModelCalls: 2, defaultM
 export const SESSION_CONTROL_CAPACITY = Object.freeze({ maxContextCodePoints: 290_816 });
 export function sessionControlLimits(maxModelCalls = 6, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET) {
   if (!Number.isInteger(maxModelCalls) || maxModelCalls < 2 || maxModelCalls > 8) throw new RangeError('Model calls must be an integer from 2 through 8');
-  return LimitSpecSchema.parse({ maxSteps: 256, maxModelCalls, maxToolCalls: 4, maxDurationMs: 600_000, maxContextCodePoints: SESSION_CONTROL_CAPACITY.maxContextCodePoints, maxInputCodePoints: 2000, maxSystemCodePoints: 2000, maxUserCodePoints: 2000, maxOutputTokens: SessionBudgetPolicySchema.parse(budgetPolicy) === SESSION_CURRENT_BUDGET ? NEW_MODEL_OUTPUT_TOKENS : 4096, modelTimeoutMs: 120_000, toolTimeoutMs: 30_000, maxDownloadBytes: 2 * 1024 * 1024, maxDecodedBytes: 2 * 1024 * 1024, maxRedirects: 5 });
+  return LimitSpecSchema.parse({ maxSteps: 256, maxModelCalls, maxToolCalls: 4, maxDurationMs: SESSION_DURATION_MS, maxContextCodePoints: SESSION_CONTROL_CAPACITY.maxContextCodePoints, maxInputCodePoints: 2000, maxSystemCodePoints: 2000, maxUserCodePoints: 2000, maxOutputTokens: SessionBudgetPolicySchema.parse(budgetPolicy) === SESSION_CURRENT_BUDGET ? MAX_MODEL_OUTPUT_TOKENS : 4096, modelTimeoutMs: MODEL_TIMEOUT_MS, toolTimeoutMs: 30_000, maxDownloadBytes: 2 * 1024 * 1024, maxDecodedBytes: 2 * 1024 * 1024, maxRedirects: 5 });
 }
 /** Full matching is required when restoring an authenticated historical configuration. */
 export function sessionPolicyForLimits(limits: z.infer<typeof LimitSpecSchema>): SessionBudgetPolicy {
@@ -69,7 +69,7 @@ export const SaveCheckpointSchema = SessionExecutionIdentitySchema.extend({ chec
   if (checkpoint.nextRevision !== checkpoint.expectedRevision + 1 || Object.keys(SessionExecutionIdentitySchema.shape).some(key => Reflect.get(checkpoint, key) !== Reflect.get(checkpoint.group, key))) ctx.addIssue({ code: 'custom', message: 'SESSION_CHECKPOINT_SCOPE: matching identity and sequential revision required' });
 });
 export type SaveCheckpoint = z.infer<typeof SaveCheckpointSchema>;
-/** connectionGeneration 只剩占位，固定写 1：它是 session.save 组件定义的一部分，组件定义算进方案指纹，去掉它会让学习者做好的作品都变成"旧方案"。 */
+/** connectionGeneration 只剩占位，固定写 1，已经没有用。 */
 export const SaveAcknowledgementSchema = SessionExecutionIdentitySchema.extend({ connectionGeneration: z.number().int().positive(), checkpointId: IdSchema, digest: DigestSchema, revision: z.number().int().positive(), persisted: z.literal(true) });
 export type SaveAcknowledgement = z.infer<typeof SaveAcknowledgementSchema>;
 export const NextTaskIntentSchema = SessionExecutionIdentitySchema.extend({ intentId: IdSchema, input: SessionInputSchema, savedRevision: z.number().int().nonnegative(), completedCallId: IdSchema, automaticTasksStarted: z.number().int().min(0).max(2) });

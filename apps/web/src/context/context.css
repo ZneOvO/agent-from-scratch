@@ -1,5 +1,5 @@
 /* 上下文页和用量。各部分的颜色和会话里的角色一致：用户蓝、模型紫、工具橙。 */
-.context-view,.usage-line { --part-system:var(--ink-disabled); --part-tools:var(--tone-result); --part-summary:var(--ink-2); --part-user:var(--tone-data); --part-assistant:var(--tone-control); --part-toolResult:var(--tone-tool); }
+.context-view,.usage-line { --part-system:var(--ink-disabled); --part-tools:var(--tone-result); --part-summary:var(--ink-2); --part-user:var(--tone-data); --part-assistant:var(--tone-control); --part-toolResult:var(--tone-tool); --part-reasoning:var(--ink-muted); }
 .context-view [data-part=system] { --part:var(--part-system); }
 /* 用 Skill 的关卡多两块，颜色跟着它们所在的那一块：清单在系统提示里，正文是工具结果。 */
 .context-view [data-part=skillList] { --part:var(--part-system); }
@@ -9,6 +9,7 @@
 .context-view [data-part=free] { --part:transparent; }
 .context-view [data-part=user] { --part:var(--part-user); }
 .context-view [data-part=assistant] { --part:var(--part-assistant); }
+.context-view [data-part=reasoning] { --part:var(--part-reasoning); }
 .context-view [data-part=toolResult] { --part:var(--part-toolResult); }
 
 .usage-line { margin:8px 0 0; color:var(--ink-muted); font-size:12px; font-variant-numeric:tabular-nums; }

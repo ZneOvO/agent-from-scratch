@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest';
-import { DraftSchema, SESSION_CURRENT_BUDGET, SolutionSpecSchema } from '@agent-learning/contracts';
+import { DraftSchema, MAX_MODEL_OUTPUT_TOKENS, SESSION_CURRENT_BUDGET, SolutionSpecSchema } from '@agent-learning/contracts';
 import { evidenceConfiguration } from '../../packages/authoring/src';
 import { advanceSessionSolution, importBuildLoopToSession, sessionControlLevel, sessionRoundReference } from '../../packages/levels/src';
 import { planBudgetMigration } from '../../apps/web/src/workspace/output-budget-migration';
@@ -29,10 +29,10 @@ it.each([8192, 512])('回复上限换成现行的预算以后，实际发出去�
   expect(solution.agents[0]!.flow.nodes.filter(node => node.kind === 'llm.call').every(node => node.config.maxOutputTokens === 8192)).toBe(true);
   call(solution).config.maxOutputTokens = tokens;
   const policy = { budgetPolicy: SESSION_CURRENT_BUDGET }, before = await page.control.compile(page.request()), after = await page.control.compile(page.request(solution, policy));
-  expect(after.configuration!.limits).toEqual({ ...before.configuration!.limits, maxOutputTokens: 8192 });
+  expect(after.configuration!.limits).toEqual({ ...before.configuration!.limits, maxOutputTokens: MAX_MODEL_OUTPUT_TOKENS });
   await page.control.create('A', 'mailing'); await page.runTask(await page.configure(solution, policy), '任务');
   expect(wire.bodies.map(body => body.max_tokens)).toEqual([tokens]);
-  const invalid = structuredClone(solution); call(invalid).config.maxOutputTokens = 8193; expect((await page.control.compile(page.request(invalid, policy))).result.ok).toBe(false);
+  const invalid = structuredClone(solution); call(invalid).config.maxOutputTokens = MAX_MODEL_OUTPUT_TOKENS + 1; expect((await page.control.compile(page.request(invalid, policy))).result.ok).toBe(false);
 });
 
 it.each([2, 6, 8])('预检不产生运行，也不发请求；启动用的就是预检算出来的那份配置（每次最多 %i 次模型）', async maxModelCalls => {
@@ -54,8 +54,9 @@ it('接线没接完、连接没填完：指出哪里不对，不给可用的指�
   const missing = await page.control.compile(page.request(half, { budgetPolicy: SESSION_CURRENT_BUDGET })); expect(missing).toMatchObject({ result: { ok: false }, configurationFingerprint: null, configuration: null }); expect(missing.result.diagnostics.some(item => item.nodeId === 'session-save-tool')).toBe(true);
   const unfinished = structuredClone(page.solution), model = unfinished.bindings.find(binding => binding.kind === 'model')!; if (model.kind !== 'model') throw Error('model'); model.endpoint = 'https://';
   const invalid = await page.control.compile(page.request(unfinished)); expect(invalid.result.ok).toBe(false); expect(invalid.result.diagnostics.some(item => item.path.includes('endpoint'))).toBe(true); expect(invalid.configurationFingerprint).toBeNull();
+  // 没试过的型号不拦，能不能用由服务商说了算。
   const unknown = structuredClone(page.solution), other = unknown.bindings.find(binding => binding.kind === 'model')!; if (other.kind !== 'model') throw Error('model'); other.model = 'unverified-model';
-  expect((await page.control.compile(page.request(unknown))).result.ok).toBe(false); await expect(page.control.compile(page.request(page.solution, { bindingRefs: [] }))).rejects.toMatchObject({ code: 'SESSION_SCOPE' });
+  expect((await page.control.compile(page.request(unknown))).result.ok).toBe(true); await expect(page.control.compile(page.request(page.solution, { bindingRefs: [] }))).rejects.toMatchObject({ code: 'SESSION_SCOPE' });
   // 每次运行调用模型几次，范围由这一关自己定：第五关是 2–8。
   for (const maxModelCalls of [1, 9]) await expect(page.control.compile(page.request(page.solution, { maxModelCalls })).then(value => { if (!value.result.ok) throw Error('refused'); })).rejects.toThrow(); expect(wire.requests).toEqual([]);
 });

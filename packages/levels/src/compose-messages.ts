@@ -44,7 +44,7 @@ export const composeMessagesLevel = LevelManifestSchema.parse({
     { slotId: 'endpoint', path: ['bindings', '0', 'endpoint'], label: '服务地址', control: 'text' }, { slotId: 'model-name', path: ['bindings', '0', 'model'], label: '模型名称', control: 'text' },
     { slotId: 'auto-history', nodeId: 'messages', path: ['config', 'autoHistory'], label: '自动历史配置', control: 'toggle' }
   ], limits: { ...INITIAL_LEVEL_LIMITS['compose-messages'] }, allowedBindingKinds: ['model'], allowedTools: [], maxAgents: 1 } },
-  challenge: { goal: '四轮逐步更新寄信登记单，第四轮同次回复满足纯 JSON 规则', restrictions: ['前三轮完整文本只推进教学，第 4 轮才正式评测', DESTINATION_RULE, DESTINATION_EXAMPLES, 'timesPerWeek = 数字 3；lettersPerTime = 数字 2', 'reminders 恰好三项非空字符串，提醒内容自由；额外字段不参与评分', '整段回复直接解析 JSON，不剥围栏、不自动修补、不额外评分调用', 'system 与新 user 各 2,000 字符，消息合计 24,000，输出 1,024 tokens，60 秒'], limits: { ...INITIAL_LEVEL_LIMITS['compose-messages'] } },
+  challenge: { goal: '四轮逐步更新寄信登记单，第四轮同次回复满足纯 JSON 规则', restrictions: ['前三轮完整文本只推进教学，第 4 轮才正式评测', DESTINATION_RULE, DESTINATION_EXAMPLES, 'timesPerWeek = 数字 3；lettersPerTime = 数字 2', 'reminders 恰好三项非空字符串，提醒内容自由；额外字段不参与评分', '整段回复直接解析 JSON，不剥围栏、不自动修补、不额外评分调用', 'system 与新 user 各 2,000 字符，消息合计 24,000，输出 8192 tokens，最多等 5 分钟'], limits: { ...INITIAL_LEVEL_LIMITS['compose-messages'] } },
   scenario: ref('model-input'), evaluator: ref('compose-messages-plan'), evaluation: { trials: 1, requiredSuccesses: 1 }, rewards: [ref('messages.build')], allowedPurposes: ['teaching', 'evaluation']
 });
 export const composeMessagesTeaching: TeachingContent = { ...ref('compose-messages-guide'), title: '四轮把消息组织起来', images: [], markdown: `# 模型这次看到了什么
@@ -67,7 +67,7 @@ export const composeMessagesTeaching: TeachingContent = { ...ref('compose-messag
 解锁消息组装和“自动拼装会话历史”，默认开启。它只影响之后启动的完整文本对，各加一次；完整但错误的 JSON 也可留作纠正。停止、超时或断连的部分回复不进入历史。开关不会补入旧记录，也不会自动发起下一次调用。可以关闭继续手动练习。
 原被测方案和消息永久保持当时内容，开关写入之后的草稿。第三关只继承非敏感模型配置与消息结构，用自己的任务输入，寄信登记的练习历史留在第二关。
 ## 限制与代码
-system 与每条新增 user 各最多 2,000 个 Unicode 字符，全部内容 24,000；输出 1,024 tokens，60 秒，一次点击一次请求。超限直接提示，不裁剪历史；实际 tokens 以服务返回为准。
+system 与每条新增 user 各最多 2,000 个 Unicode 字符，全部内容 24,000；输出 8192 tokens，最多等 5 分钟，一次点击一次请求。超限直接提示，不裁剪历史；实际 tokens 以服务返回为准。
 消息预览旁的代码关联显示同一 input.messages 如何进入 messages.build、llm.call 和 finish。点击“检查方案与代码”可查看正式编译产物与 SourceMap；可排列消息会原样进入请求。` };
 export const composeMessagesHints: TeachingContent[] = [
   { ...ref('compose-messages-hint-1'), title: '提示 1 · 找到缺少的消息', images: [], markdown: `# 先检查角色与顺序\nsystem 是持续要求，user 是你的输入，assistant 是模型真实回复。第一轮不需要历史；后续轮先显式加入真实回复，再加入新 user 输入。消息预览里还能找到码头镇、每次 2 封与每周三次吗？\n${DESTINATION_RULE}。${DESTINATION_EXAMPLES}` },

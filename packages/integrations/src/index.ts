@@ -13,7 +13,7 @@ export function createRealIntegrations(credentials: TransportCredentials, option
 }
 export { trackIntegrationSessionSources, verifyRealSessionSources } from './real-host';
 export type { RealSessionSources } from './real-host';
-export { describeChatBinding, DEEPSEEK_SAMPLE, serializeChatRequestBody } from './model';
+export { describeChatBinding, DEEPSEEK_SAMPLE, serializeModelRequestBody } from './model';
 export { READ_WEBPAGE_DECLARATION, READ_WEBPAGE_VERSION } from './webpage';
 export { READ_SKILL_DECLARATION, READ_SKILL_VERSION, skillDigest } from './skill';
 export { createMemoryAdapter, MEMORY_TOOL_DECLARATIONS, MEMORY_TOOL_VERSION } from './memory';

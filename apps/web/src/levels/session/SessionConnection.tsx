@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { NonSensitiveObjectSchema, NEW_MODEL_OUTPUT_TOKENS, SESSION_CURRENT_BUDGET, SessionBudgetPolicySchema, type SessionBudgetPolicy } from '@agent-learning/contracts';
+import { NonSensitiveObjectSchema, MAX_MODEL_OUTPUT_TOKENS, NEW_MODEL_OUTPUT_TOKENS, SESSION_CURRENT_BUDGET, SessionBudgetPolicySchema, type SessionBudgetPolicy } from '@agent-learning/contracts';
 import type { Draft, NodeSpec } from '@agent-learning/contracts';
 import { ModelConfig, stableJson } from '../../../../../packages/capabilities/src';
 import { CanvasCredentialPanel } from '../../components/CanvasCredentialPanel';
@@ -67,7 +67,7 @@ function SessionModelConnection(props: Props & { node: NodeSpec; handle: CanvasC
   const [base, setBase] = useState(() => structuredClone(props.node));
   const [tokens, setTokens] = useState(String(base.config.maxOutputTokens ?? ''));
   const [adoptDefault, setAdoptDefault] = useState(false), [saving, setSaving] = useState(false), [message, setMessage] = useState('');
-  const cap = adoptDefault ? NEW_MODEL_OUTPUT_TOKENS : props.maxOutputTokens;
+  const cap = adoptDefault ? MAX_MODEL_OUTPUT_TOKENS : props.maxOutputTokens;
   const [capabilities, setCapabilities] = useState(() => ModelConfig.parse(base.config).requiredCapabilities);
   const dialog = useRef<HTMLDialogElement>(null), live = useRef(true);
   const dev = useShowDevInfo();

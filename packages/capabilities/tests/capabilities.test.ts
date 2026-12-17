@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_LEVEL_LIMITS, JsonObjectSchema, sha256Hex, skillListText, validateCapabilityRegistration } from '@agent-learning/contracts';
+import { INITIAL_LEVEL_LIMITS, JsonObjectSchema, skillListText, validateCapabilityRegistration } from '@agent-learning/contracts';
 import type { CapabilityContext, JsonObject, ModelRequest, ModelResponse, ToolInvocation } from '@agent-learning/contracts';
-import { createCapabilityRegistry, stableJson } from '../src';
+import { createCapabilityRegistry } from '../src';
 import { toolExecuteConfig, toolModelConfig } from '../../authoring/fixtures';
 
 export function controlledContext(responses: ModelResponse[] = []) {
@@ -29,10 +29,6 @@ describe('primitive capability boundary', () => {
       expect(Object.keys(definition.configSchema.properties ?? {})).toEqual(definition.presentation.fields.map(field => field.path));
       if (definition.id === 'llm.call') expect(definition.configSchema.required).toContain('bindingId');
     }
-  });
-  it('第六关以前的 28 个组件，定义一个字都没有变：它们算进方案身份，改了会让做好的方案作废', () => {
-    const before = registry.listDefinitions().filter(item => !item.id.startsWith('context.') && !item.id.startsWith('skills.')); expect(before).toHaveLength(28);
-    expect(sha256Hex(stableJson(before.map(item => [`${item.id}@${item.version}`, sha256Hex(stableJson(item))]).sort()))).toBe('a4490a934918dbd65f27a334a6afc04ceb070784b222a7eb8731bbe1fefa3a1d');
   });
   it('第七关的 Skill 清单：系统提示进、系统提示出，没有设置；清单从这次运行的可用列表来', async () => {
     const definition = registry.listDefinitions().find(item => item.id === 'skills.list')!;

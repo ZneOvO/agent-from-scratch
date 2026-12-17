@@ -43,6 +43,21 @@ test('第一关从空画布做到通关，第二关解锁；刷新后进度还�
   }
 });
 
+test('选思考模式和强度；思考和回答分开显示，默认收起', async ({ page, model }) => {
+  const reasoning = '站长问的是寄信，先想想要带什么。'; model.answer = () => ({ reasoning, text: '写清收信人就行。' });
+  await openCourse(page); await buildFirstLevel(page); await openModelConnection(page);
+  await button(page, '新连接').click(); await page.getByText('模型参数（可选）', { exact: true }).click();
+  const thinking = page.getByLabel('思考模式', { exact: true }), effort = page.getByLabel('思考强度', { exact: true });
+  await expect(thinking).toHaveValue(''); await thinking.selectOption('disabled'); await expect(effort).toBeDisabled();
+  await thinking.selectOption('enabled'); await effort.selectOption('high');
+  await fillConnection(page); await closeModelConnection(page); await button(page, '运行').click();
+  await expect(button(page, '评测本次结果')).toBeEnabled({ timeout: 60_000 }); await openResults(page);
+  expect(model.requests.map(item => [item.thinking, item.effort])).toEqual([[{ type: 'enabled' }, 'high']]);
+  const results = page.locator('#workbench-results'), thoughts = results.getByText(reasoning);
+  await expect(results.getByText('写清收信人就行。').first()).toBeVisible(); await expect(thoughts).toBeHidden();
+  await results.getByText('思考过程', { exact: true }).click(); await expect(thoughts).toBeVisible();
+});
+
 test('记住连接：刷新后自动连上；删掉保存的连接就没有了', async ({ page }) => {
   await openCourse(page); await page.locator('[data-add="llm.call"]').click();
   await openModelConnection(page); await fillConnection(page, { remember: true }); await closeModelConnection(page);
@@ -57,7 +72,7 @@ test('记住连接：刷新后自动连上；删掉保存的连接就没有了',
 test('第 1–4 关依次解锁，第五关接过第四关的方案', async ({ page, model }) => {
   await openCourse(page); await passCanvasLevels(page);
   await expect(page.locator('#course-navigation .course-level[data-state=passed]')).toHaveCount(4);
-  await expect(page.locator('#course-navigation .course-level[data-state=upcoming]')).toHaveText([/第 7 关/, /第 8 关/, /第 9 关/, /第 10 关/, /第 11 关 · 综合挑战未开放/]);
+  await expect(page.locator('#course-navigation .course-level[data-state=upcoming]')).toHaveText([/第 8 关/, /第 9 关/, /第 10 关/, /第 11 关 · 综合挑战未开放/]);
   expect(model.requests.length).toBeGreaterThan(18);
   await openLevel(page, '会话与运行控制', 'session-control');
   await expect(page.getByRole('region', { name: '第五关工作区' })).toBeVisible();
@@ -72,6 +87,26 @@ test('在“模型服务”里选一家常用服务：地址自动填好，不�
   await expect(page.getByRole('region', { name: '信任服务地址' })).toHaveCount(0); await closeModelConnection(page);
   await runAndEvaluate(page);
   expect(model.requests.map(item => [item.url, item.model])).toEqual([['https://api.moonshot.cn/v1/chat/completions', 'e2e-kimi-model']]);
+});
+
+test('OpenAI 走 Responses 接口：能选思考强度，看得到思考摘要', async ({ page, context }) => {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, sent: { url: string; body: Record<string, unknown> }[] = [];
+  const item = { type: 'message', id: 'msg_1', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: '欢迎光临，这里是驿站。', annotations: [] }] };
+  const events = [{ type: 'response.reasoning_summary_text.delta', output_index: 0, summary_index: 0, delta: '开业第一天，要热情一点。' }, { type: 'response.output_item.done', output_index: 0, item: { type: 'reasoning', id: 'rs_1', summary: [], encrypted_content: 'gAAAA' } },
+    { type: 'response.output_text.delta', output_index: 1, delta: '欢迎光临，这里是驿站。' }, { type: 'response.output_item.done', output_index: 1, item }, { type: 'response.completed', response: { usage: { input_tokens: 20, output_tokens: 60, total_tokens: 80, output_tokens_details: { reasoning_tokens: 45 } } } }];
+  await context.route('https://api.openai.com/**', route => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    sent.push({ url: route.request().url(), body: route.request().postDataJSON() });
+    return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'text/event-stream' }, body: events.map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('') });
+  });
+  await openCourse(page); await buildFirstLevel(page); await openModelConnection(page); await button(page, '新连接').click();
+  await page.getByLabel('模型服务', { exact: true }).selectOption({ label: 'OpenAI' }); await page.getByLabel('模型名称', { exact: true }).fill('gpt-x');
+  await page.getByText('模型参数（可选）', { exact: true }).click(); await page.getByLabel('思考强度', { exact: true }).selectOption('high');
+  await fillConnection(page); await closeModelConnection(page); await button(page, '运行').click();
+  await expect(button(page, '评测本次结果')).toBeEnabled({ timeout: 60_000 }); await openResults(page);
+  expect(sent.map(request => [request.url, request.body.reasoning, request.body.store])).toEqual([['https://api.openai.com/v1/responses', { effort: 'high', summary: 'auto' }, false]]);
+  const results = page.locator('#workbench-results'); await expect(page.getByTestId('usage-line')).toContainText('其中思考 45');
+  await results.getByText('思考过程', { exact: true }).click(); await expect(results.getByText('开业第一天，要热情一点。')).toBeVisible();
 });
 
 test('自己填的服务地址：没有信任之前连不上，信任并重新加载以后才能连', async ({ page, context, model, blocked }) => {

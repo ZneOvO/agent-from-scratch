@@ -13,3 +13,5 @@ Skill 接入支持粘贴内容或上传 `SKILL.md`，在预览名称、用途与
 首版不承担本地 MCP 程序的安装运行和 Skill 自带脚本的执行。这个边界缩小了外部资源的兼容范围，换取更可控的运行环境与更简单的接入体验。
 
 2026-12-14 更新：课程改为只在浏览器里运行（[0005](0005-browser-only-runtime.md)）。模型接口和 Skill 的范围不变；远程 MCP 接入因为浏览器的跨域限制暂缓，不在当前计划内。可用的模型服务限于开放了 CORS 的服务商。
+
+2026-12-17 更新：模型接口多接一种，OpenAI 的 Responses，只给 OpenAI 官方地址用。它的新型号在 Chat Completions 上开着思考就不能用工具。其余服务仍走 Chat Completions。见[各家的思考模式](../research/thinking-mode.md)。

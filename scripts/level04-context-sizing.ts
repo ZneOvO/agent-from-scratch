@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { JsonValueSchema, measureContextCodePoints, PLATFORM_DEFAULTS, projectToolResult, serializeWireMessages, toolLoopLimits, type Message, type ModelRequest, type WebpageResult } from '../packages/contracts/src';
-import { DEEPSEEK_SAMPLE, READ_WEBPAGE_DECLARATION, serializeChatRequestBody } from '../packages/integrations/src';
+import { DEEPSEEK_SAMPLE, READ_WEBPAGE_DECLARATION, serializeModelRequestBody } from '../packages/integrations/src';
 
 const bytes = (value: unknown) => Buffer.byteLength(typeof value === 'string' ? value : JSON.stringify(value), 'utf8');
 export const SIZING_ALLOWANCES = Object.freeze({ systemCodePoints: 2_000, userCodePoints: 2_000, assistantCodePointsPerToolResponse: 8_192, additionalStructureCodePoints: 4_096, proportionalMargin: 0.2 });
@@ -37,7 +37,7 @@ export function measureLevel04Context(pages: readonly WebpageResult[]) {
       histories.push(structuredClone(messages));
     }
     const request: ModelRequest = { bindingId: 'sizing-model', messages, maxOutputTokens: 2_048, tools: [READ_WEBPAGE_DECLARATION], requiredCapabilities: ['toolCalls', 'jsonOutput'] };
-    const modelBody = serializeChatRequestBody({ bindingId: request.bindingId, kind: 'model', ...DEEPSEEK_SAMPLE }, request);
+    const modelBody = serializeModelRequestBody({ bindingId: request.bindingId, kind: 'model', ...DEEPSEEK_SAMPLE }, request);
     // FixedInput.messages in the actual start-run DTO is the relevant local API body
     // contribution. Solution/bindings/metadata receive a separately disclosed 64 KiB reserve.
     const localApiContentBytes = bytes({ inputVersion: '1.0.0', task: {}, messages, conversationRevisionId: 'sizing-conversation', conversationGeneration: 0 });

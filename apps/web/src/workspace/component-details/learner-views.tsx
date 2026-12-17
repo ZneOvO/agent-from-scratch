@@ -1,5 +1,6 @@
 import type { CanvasDocument } from '../../editor/sharedcanvas/state';
 import { componentTitle, portNames } from '../../editor/sharedcanvas/visual-model';
+import { Reasoning } from '../../components/Reasoning';
 import { StructuredValue } from './StructuredValue';
 import type { DetailActivation } from './run-detail-model';
 
@@ -41,6 +42,7 @@ function MessageItem({ message }: { message: Loose }) {
   const role = text(message.role), calls = Array.isArray(message.tool_calls) ? message.tool_calls.map(object) : [];
   return <li data-role={role}>
     <span className="detail-role">{roleNames[role] ?? role}</span>
+    <Reasoning text={text(message.reasoning_content) || text(message.reasoning)} />
     {text(message.content) ? <StructuredValue value={text(message.content)} /> : !calls.length && <p className="detail-muted">（没有文字）</p>}
     {calls.map((call, index) => <p key={index} className="detail-tool-request">请求工具 {text(object(call.function).name)}：{argumentsText(object(call.function).arguments)}</p>)}
   </li>;
@@ -58,7 +60,7 @@ export function Conversation({ call }: { call: DetailActivation['modelCalls'][nu
     <MessageList messages={object(call.request).messages} />
     <h3>模型的回复</h3>
     <MessageList messages={[reply]} empty="这次没有收到回复。" />
-    {cut && <p className="detail-notice">回复没有写完，可能被截断了。可以把这个组件的“单次回复上限”调大一些。</p>}
+    {cut && <p className="detail-notice">回复没有写完，可能被截断了。思考也算在“单次回复上限”里：可以把上限调大，或者把思考强度调低。</p>}
   </section>;
 }
 
