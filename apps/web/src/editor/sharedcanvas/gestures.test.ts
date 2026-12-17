@@ -11,11 +11,19 @@ it('uses screen-space nearest compatible ports, stable hysteresis and explicit i
   const d=fixture(), draft:ConnectionDraft={fixed:{nodeId:'a',port:'text',direction:'output'},moving:'input'};
   const b={nodeId:'b',port:'text',direction:'input' as const}, point=endpointPoint(d.graph,d.editorState.positions,b)!;
   for(const zoom of [.8,1,1.5,2]) {
-    const result=closestCompatiblePort(d.graph,d.editorState.positions,draft,{x:point.x-27/zoom,y:point.y},zoom);
+    const result=closestCompatiblePort(d.graph,d.editorState.positions,draft,{x:point.x-35/zoom,y:point.y},zoom);
     expect(result.target?.endpoint).toEqual(b);
-    expect(closestCompatiblePort(d.graph,d.editorState.positions,draft,{x:point.x-29/zoom,y:point.y},zoom).target).toBeNull();
-    expect(closestCompatiblePort(d.graph,d.editorState.positions,draft,{x:point.x-32/zoom,y:point.y},zoom,undefined,b).target?.endpoint).toEqual(b);
+    expect(closestCompatiblePort(d.graph,d.editorState.positions,draft,{x:point.x-37/zoom,y:point.y},zoom).target).toBeNull();
+    expect(closestCompatiblePort(d.graph,d.editorState.positions,draft,{x:point.x-45/zoom,y:point.y},zoom,undefined,b).target?.endpoint).toEqual(b);
+    expect(closestCompatiblePort(d.graph,d.editorState.positions,draft,{x:point.x-47/zoom,y:point.y},zoom,undefined,b).target).toBeNull();
   }
+  // Dropping on the card itself finds its nearest free port; a wired one still has to be aimed at.
+  const onCard={x:point.x+180,y:point.y-60};
+  expect(closestCompatiblePort(d.graph,d.editorState.positions,draft,onCard,1).target?.endpoint).toEqual(b);
+  const wired=structuredClone(d);wired.graph.edges=[{id:'old',kind:'data',from:{nodeId:'c',port:'text'},to:{nodeId:'b',port:'text'}}];
+  expect(closestCompatiblePort(wired.graph,wired.editorState.positions,draft,onCard,1).target).toBeNull();
+  expect(closestCompatiblePort(wired.graph,wired.editorState.positions,draft,{x:point.x-10,y:point.y},1).target?.endpoint).toEqual(b);
+  expect(closestCompatiblePort(wired.graph,wired.editorState.positions,{...draft,replacing:'old'},onCard,1).target?.endpoint).toEqual(b);
   expect(closestCompatiblePort(d.graph,d.editorState.positions,draft,point,1,{nodeId:'b',port:'messages',direction:'input'})).toEqual({target:null,rejected:true});
   expect(closestCompatiblePort(d.graph,d.editorState.positions,draft,point,1,{nodeId:'b',port:'text',direction:'output'}).rejected).toBe(true);
 });
