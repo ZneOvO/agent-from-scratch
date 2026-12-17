@@ -146,7 +146,10 @@ export function modelRequests(archive: SessionArchive, runId: string): Message[]
 /** 系统提示里清单的条数。没有清单是 0。 */
 export function skillListSize(messages: readonly Message[]): number {
   const system = messages.find(message => message.role === 'system')?.content ?? '', at = system.lastIndexOf(SKILL_LIST_INTRO);
-  return at < 0 ? 0 : system.slice(at + SKILL_LIST_INTRO.length).split('\n').filter(line => line.startsWith('- ')).length;
+  if (at < 0) return 0;
+  // 清单到第一行不是“- ”的地方为止：后面可能还接着“记忆”组件的一段。
+  const lines = system.slice(at + SKILL_LIST_INTRO.length).split('\n').slice(1), end = lines.findIndex(line => !line.startsWith('- '));
+  return end < 0 ? lines.length : end;
 }
 /** read_skill 读回来的正文：回传给模型时只有 skill 和 body 两项。是的话返回名称。 */
 export function skillBodyIn(message: Message): string | null {

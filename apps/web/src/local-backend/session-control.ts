@@ -6,7 +6,7 @@
 // - 存盘失败：这次运行到此为止，已经拿到的结果留在内存里，学习者点"重试保存"只重写它们，不会重新运行。
 // - 压缩是单独一次运行：只运行压缩组件群，不读输入，不进对话。整次运行正常结束才生效，中途出错或停止什么都不改。
 import { SkillSnapshotSchema } from '@agent-learning/contracts';
-import type { SkillSnapshot } from '@agent-learning/contracts';
+import type { MemoryAccess, MemoryNote, SkillSnapshot } from '@agent-learning/contracts';
 import { ModelResponseSchema, SESSION_CONTROL_BOUNDS, SESSION_CONTROL_VERSION, sessionContextView, SessionCheckpointBundleSchema, SessionInputTextSchema, sha256Hex } from '@agent-learning/contracts';
 import type { AgentSession, ArchivedEvidence, CompactionDraft, CompactionPurpose, CompactionRecord, CompactionTrigger, ContextUsage, Diagnostic, DraftSolution, EvidenceSource, InputConsumption, ModelRequest, NextTaskIntent, PreparedRun, RunReport, RuntimeDependencies, RuntimeService, SessionArchive, SessionCompilationRequest, SessionCompilationResponse, SessionConfigurationSnapshot, SessionDeliverySelection, SessionErrorCode, SessionExecutionIdentity, SessionInput, SessionPort, SessionRunState, SessionSubmissionResponse, SolutionSpec } from '@agent-learning/contracts';
 import { appendArchiveEvidence } from '../../../../packages/authoring/src/session-archive';
@@ -38,8 +38,8 @@ export interface SessionHooks { beforePrepared?(): Promise<void>; afterSupplemen
 /** 本地后端提供的东西，几个会话关卡共用。 */
 export interface SessionHost {
   readonly runtime: RuntimeService & { interrupt(runId: string): unknown }; readonly recorder: EvidenceRecorder; readonly hooks: SessionHooks;
-  /** input 是 null：只运行压缩组件群，不带任务。 */
-  prepare(configuration: StartConfiguration, topic: AgentSession['topic'], input: SessionInput | null): Promise<PreparedSession>;
+  /** input 是 null：只运行压缩组件群，不带任务。memory：用记忆的关卡才给，三个记忆工具改它。 */
+  prepare(configuration: StartConfiguration, topic: AgentSession['topic'], input: SessionInput | null, memory?: MemoryAccess): Promise<PreparedSession>;
   compile(request: SessionCompilationRequest): Promise<SessionCompilationResponse>;
   deliver(definition: SessionLevelDefinition, selection: SessionDeliverySelection, archives: readonly SessionArchive[], workspaceId: string): Promise<SessionSubmissionResponse>;
   noSecret(content: unknown): void;
@@ -48,8 +48,16 @@ export interface SessionHost {
   closed(): boolean;
   now(): number;
 }
-/** selectedSession：上次停在哪个会话。skills：用 Skill 的关卡才给，读现在的可用列表；每次启动读一次，存进这次运行。 */
-export interface SessionControlOptions { definition: SessionLevelDefinition; store: IndexedSessionStore; lease: SessionLease; presence?: SessionPresence | undefined; selectedSession?: string | undefined; skills?: (() => Promise<SkillSnapshot>) | undefined }
+/**
+ * 用记忆的关卡给的东西。notes：现在有效的记录，“记忆”组件走到时读一次。
+ * access：给一次运行用，message 是这次运行站长发的那条消息，三个记忆工具拿它核对原话。
+ */
+export interface SessionMemoryService { notes(): Promise<MemoryNote[]>; access(message: string): MemoryAccess }
+/**
+ * selectedSession：上次停在哪个会话。skills：用 Skill 的关卡才给，读现在的可用列表；每次启动读一次，存进这次运行。
+ * memory：用记忆的关卡才给。记忆不存进运行，每次都读浏览器里现在的那一份。
+ */
+export interface SessionControlOptions { definition: SessionLevelDefinition; store: IndexedSessionStore; lease: SessionLease; presence?: SessionPresence | undefined; selectedSession?: string | undefined; skills?: (() => Promise<SkillSnapshot>) | undefined; memory?: SessionMemoryService | undefined }
 
 export type SessionPhase = 'loading' | 'idle' | 'starting' | 'running' | 'stopping' | 'confirming' | 'saveFailed' | 'paused' | 'unknown';
 export interface SessionControlState {
@@ -386,7 +394,9 @@ export class SessionControl {
     return this.active = { sessionId, configuration, inputId, tasks, purpose, draft: null, record: null, identity: { workspaceId: this.workspaceId, agentSessionId: sessionId, runChainId, runId: `starting-${uuid()}`, runLeaseFence, configurationFingerprint: configuration.configurationFingerprint }, status: 'starting', flights: 0, stopped: false, terminal: false, finishing: false, auto: !purpose, supplementClosed: false, intent: null, requestProofs: new Map() };
   }
   private async launch(run: ActiveRun, input: SessionInput | null): Promise<void> {
-    const prepared = await this.host.prepare(run.configuration, this.archive(run.sessionId).session.topic, input);
+    // 站长这次发的那条消息：三个记忆工具只认这里面的原话。压缩不带任务，也就没有记忆工具可用。
+    const memory = this.options.memory && input ? this.options.memory.access(input.text) : undefined;
+    const prepared = await this.host.prepare(run.configuration, this.archive(run.sessionId).session.topic, input, memory);
     if (run.stopped || this.host.closed()) throw new SessionFault('SESSION_RUN_ENDED');
     run.prepared = prepared;
     const flight = async <T>(invoke: () => Promise<T>): Promise<T> => { run.flights++; try { return await invoke(); } finally { run.flights--; if (run.terminal) void this.finalize(run); } };
@@ -463,6 +473,7 @@ export class SessionControl {
       beforeDispatch: async (_identity, signal) => this.guard(run, signal),
       load: async (_identity, signal) => { this.guard(run, signal); return structuredClone(this.archive(run.sessionId).history); },
       ...(run.configuration.skills ? { skills: { list: async (_identity, signal) => { this.guard(run, signal); return structuredClone(run.configuration.skills!); } } } : {}),
+      ...(this.options.memory ? { memory: { notes: async (_identity, signal) => { this.guard(run, signal); const notes = await this.options.memory!.notes(); this.guard(run, signal); return notes; } } } : {}),
       takeSupplements: async (_identity, boundaryId, signal) => {
         this.guard(run, signal);
         const call = callRecords().find(item => boundaryId === `boundary-${item.callId}` && item.kind === 'model');
