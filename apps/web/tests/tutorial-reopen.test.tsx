@@ -143,8 +143,8 @@ it('closes an optional session when switching scope, then explicitly reopens fro
   const view = render(<Surface store={store} />); await advance(); await readIntro();
   const completedAt = store.getSnapshot(scope)!.progress.completedAt;
   fireEvent.click(screen.getByRole('button', { name: '更多教学' })); next();
-  view.rerender(<Surface store={store} levelId="connect-model" />); await advance();
-  expect(current()).toBe(getLevelTutorial('connect-model')!.intro[0]!.id);
+  view.rerender(<Surface store={store} levelId="call-tools" />); await advance();
+  expect(current()).toBe(getLevelTutorial('call-tools')!.intro[0]!.id);
   view.rerender(<Surface store={store} />); await advance();
   expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '更多教学' }));

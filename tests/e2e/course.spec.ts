@@ -1,10 +1,16 @@
 // 学习者自己的进度：填 key、做第一关、解锁、刷新、信任自己填的服务地址。模型的回复是假的，别的都是正式代码。
 import type { Page } from '@playwright/test';
-import { button, closeModelConnection, databases, expect, FAKE_KEY, fillConnection, openCourse, openLevel, openModelConnection, openResults, passCanvasLevels, stored, test } from './support';
+import { button, closeModelConnection, databases, expect, FAKE_KEY, fillConnection, openCourse, openLevel, openModelConnection, passCanvasLevels, stored, test } from './support';
 
-/** 从空画布开始，放三个组件、连两条线。 */
-async function buildFirstLevel(page: Page) {
-  for (const kind of ['input.current', 'llm.call', 'output']) await page.locator(`[data-add="${kind}"]`).click();
+const guide = (page: Page) => page.locator('.guide-rail');
+/** 任务 1：放上 LLM Call，按 connect 的做法连上模型。 */
+async function connectFirst(page: Page, connect: () => Promise<void>) {
+  await page.locator('[data-add="llm.call"]').click(); await openModelConnection(page); await connect(); await closeModelConnection(page);
+}
+/** 任务 2：放上另外两个组件，连两条线。 */
+async function buildRest(page: Page) {
+  await button(page, '下一个任务：回第一封信').click();
+  for (const kind of ['input.current', 'output']) await page.locator(`[data-add="${kind}"]`).click();
   await button(page, '适配画布').click(); await page.waitForTimeout(400);
   const id = (kind: string) => page.locator(`.canvas-node[data-node-id^="${kind.replaceAll('.', '-')}-"]`).getAttribute('data-node-id');
   const [input, model, output] = [await id('input.current'), await id('llm.call'), await id('output')];
@@ -14,27 +20,63 @@ async function buildFirstLevel(page: Page) {
   }
   await expect(page.locator('.react-flow__edge')).toHaveCount(2);
 }
-async function runAndEvaluate(page: Page) {
-  await button(page, '运行').click();
-  const evaluate = button(page, '评测本次结果'); await expect(evaluate).toBeEnabled({ timeout: 60_000 }); await evaluate.click();
+/** 从空画布到第一封信回好。 */
+async function firstLetter(page: Page, connect: () => Promise<void> = () => fillConnection(page)) {
+  await connectFirst(page, connect); await buildRest(page); await button(page, '运行').click();
+  await expect(guide(page)).toContainText('任务 2 完成', { timeout: 60_000 });
 }
+/** 设了 E2E_SHOTS 就把画面存下来，给人看。 */
+const shot = (page: Page, name: string) => process.env.E2E_SHOTS ? page.waitForTimeout(700).then(() => page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png` })) : Promise.resolve();
 
-test('第一关从空画布做到通关，第二关解锁；刷新后进度还在，没有记住的 key 不在', async ({ page, model }) => {
-  await openCourse(page); await buildFirstLevel(page);
-  await openModelConnection(page); await fillConnection(page); await closeModelConnection(page);
-  await runAndEvaluate(page);
-  for (let task = 0; task < 2; task++) {
-    const next = page.getByRole('button', { name: /^(开始做正式题|做下一题|下一题|继续)/ }).first();
-    await expect(next).toBeVisible(); await next.click(); await runAndEvaluate(page); await expect(page.getByText('本题通过').first()).toBeVisible();
-  }
-  // 第一关只显示用量，上下文页从第二关开始。
-  await page.keyboard.press('Escape'); await openResults(page);
-  await expect(page.getByTestId('usage-line')).toHaveText(/^输入 [\d,]+ token · 输出 [\d,]+ token/); await expect(page.getByRole('region', { name: '上下文', exact: true })).toHaveCount(0);
-  expect(model.requests).toHaveLength(3);
+test('第一关从头到尾：开场、选员工、401 再改对、两封信、收尾；第二关解锁；刷新后进度还在，没有记住的 key 不在', async ({ page, model }) => {
+  // 这个用例要看剧情和选人，先把准备好的记录清掉。
+  await page.addInitScript(() => { if (location.origin !== 'null' && !sessionStorage.getItem('fresh')) { sessionStorage.setItem('fresh', '1'); localStorage.clear(); } });
+  await page.goto('/');
+  const dialog = page.locator('dialog[open]'), rail = guide(page), strip = page.locator('.guide-strip'), says = page.locator('.guide-rail .employee-bubble');
+  await expect(dialog).toContainText('就会有人打来应聘'); await shot(page, '01-opening'); await button(page, '去接线').click();
+
+  // 任务 1。组件箱只有一个组件；打开设置，引导让成一条。
+  await expect(page.locator('[data-add]')).toHaveCount(1); await expect(rail).toContainText('把 LLM Call 放到画布上'); await expect(button(page, '运行')).toBeDisabled(); await shot(page, '02-task-1');
+  await page.locator('[data-add="llm.call"]').click(); await page.locator('.canvas-node header').dblclick();
+  await expect(strip).toContainText('第 3 / 4 步'); await expect(strip).toContainText('粘贴 API key'); await button(page, '新连接').click();
+  // 填了一半去翻引导，填的东西还在。
+  await page.getByLabel('API key', { exact: true }).fill(FAKE_KEY); await strip.click(); await expect(page.locator('.guide-over')).toContainText('还没有 key？'); await shot(page, '03-strip-open');
+  await page.keyboard.press('Escape'); await expect(page.locator('.guide-over')).toHaveCount(0); await expect(page.locator('.component-details')).toBeVisible(); await expect(page.getByLabel('API key', { exact: true })).toHaveValue(FAKE_KEY); await shot(page, '04-strip');
+  await page.locator('[data-action=save-component-connection]').click(); await expect(page.locator('.connection-message').first()).toContainText('第一次运行才知道');
+  await expect(dialog).toContainText('电话响了，有人来应聘'); await shot(page, '05-pick'); await page.locator('.staff-card').filter({ hasText: 'GPT' }).click(); await page.getByRole('textbox', { name: '叫什么？' }).fill('小白'); await button(page, '就是她了').click();
+  await expect(dialog).toContainText('站长，您好。我是小白。'); await button(page, '跳过').click();
+  await expect(page.locator('.component-details')).toHaveCount(0); await expect(rail).toContainText('任务 1 完成'); await expect(says).toContainText('第一通电话得您打过来'); await expect(page.locator('.employee-model')).toHaveText('正在用的模型：deepseek-flash'); await shot(page, '06-task-1-done');
+
+  // 任务 2。第一次往外打，key 不对。
+  await buildRest(page); await expect(rail).toContainText('点右上角的“运行”'); await shot(page, '07-task-2');
+  model.refuse = 401; await button(page, '运行').click();
+  await expect(rail.getByRole('alert')).toContainText('401，API key 不对'); await expect(says).toContainText('是不是电话卡不对'); await expect(page.locator('.canvas-node[data-node-id^=llm-call]')).toContainText('401 · key 不对'); await shot(page, '08-401');
+  await button(page, '打开 LLM Call 的设置').click(); await expect(page.locator('.connection-phase')).toHaveText('key 不对'); await expect(strip).toContainText('重新粘贴一次'); await shot(page, '09-401-details');
+  await button(page, '运行').click(); await expect(rail.getByRole('alert')).toContainText('去 DeepSeek 平台重新建一个 key'); await expect(says).toContainText('要不换一张新卡');
+  model.refuse = undefined; await button(page, '打开 LLM Call 的设置').click(); await page.getByLabel('API key', { exact: true }).fill(FAKE_KEY); await page.locator('[data-action=save-component-connection]').click(); await expect(page.locator('.connection-phase')).toHaveText('已连接');
+  await closeModelConnection(page); await expect(rail.getByRole('alert')).toHaveCount(0); await expect(says).toContainText('换好卡了');
+  await button(page, '运行').click(); await expect(strip).toContainText('任务 2 完成', { timeout: 60_000 }); await expect(page.locator('.letter-answer')).toContainText('模型的回复（deepseek-flash）'); await expect(page.locator('.letter-answer')).toContainText('信封'); await shot(page, '10-first-reply');
+  await strip.click(); await expect(page.locator('.guide-over')).toContainText('学到了：连线就是消息走的路');
+
+  // 任务 3 就是通关检验。模型只收到这一封信。
+  await button(page, '下一个任务：再来一封').click(); await expect(rail).toContainText('还是我，东西备齐了'); await expect(says).toContainText('线不用动'); await shot(page, '11-task-3');
+  await button(page, '运行').click(); await expect(strip).toContainText('看看模型这次收到了什么', { timeout: 60_000 }); await expect(strip).toContainText('“还是我”是哪位'); await expect(page.locator('.letter-results')).toContainText('token 是模型算长度的单位'); await shot(page, '12-second-reply');
+  expect(model.requests.at(-1)!.messages).toEqual([{ role: 'user', content: '还是我，东西备齐了。到了驿站怎么寄？请列出三个简短的步骤。' }]);
+  await expect(page.locator('#course-navigation .course-level').filter({ hasText: '组装消息' })).toHaveAttribute('data-state', 'open');
+  await button(page, '看模型收到了什么').click(); await expect(strip).toContainText('收好信，结束这一关'); await shot(page, '13-looked');
+  await strip.click(); await button(page, '收好信').click(); await expect(dialog).toContainText('我明天还来'); await shot(page, '14-closing');
+  await button(page, '继续').click(); await button(page, '继续').click(); await expect(dialog).toContainText('明天我还认得出来吗'); await button(page, '收工').click();
+  await expect(rail).toContainText('这一关通关了'); await expect(button(page, '进入第二关')).toBeVisible(); await expect(page.getByTestId('usage-line')).toHaveCount(0); await shot(page, '15-passed');
+
+  // 通关以后能写自己的信。
+  await page.locator('.canvas-node[data-node-id^=input-current] header').dblclick(); await button(page, '写自己的信').click(); await page.getByLabel('你的信', { exact: true }).fill('你是谁？'); await button(page, '关闭').click();
+  await button(page, '运行').click(); await expect(page.locator('.letter-results')).toContainText('你的信：你是谁？', { timeout: 60_000 }); expect(model.requests.at(-1)!.messages).toEqual([{ role: 'user', content: '你是谁？' }]);
+
+  expect(model.requests).toHaveLength(5);
   expect(model.requests.every(item => item.url === 'https://api.deepseek.com/chat/completions' && item.authorization === `Bearer ${FAKE_KEY}`)).toBe(true);
   await page.reload();
   await expect(page.locator('#course-navigation .course-level').filter({ hasText: '组装消息' })).toHaveAttribute('data-state', 'open');
-  await expect(page.locator('.react-flow__edge')).toHaveCount(2);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(2); await expect(dialog).toHaveCount(0); await expect(page.locator('.employee-name')).toHaveText('小白'); await expect(page.locator('.employee-model')).toHaveText('还没接上模型');
   await openModelConnection(page); await expect(page.locator('.connection-phase')).toHaveText('未连接');
   // 没有勾"记住"：key 不在浏览器的任何一个库里。
   for (const database of await databases(page)) {
@@ -45,13 +87,13 @@ test('第一关从空画布做到通关，第二关解锁；刷新后进度还�
 
 test('选思考模式和强度；思考和回答分开显示，默认收起', async ({ page, model }) => {
   const reasoning = '站长问的是寄信，先想想要带什么。'; model.answer = () => ({ reasoning, text: '写清收信人就行。' });
-  await openCourse(page); await buildFirstLevel(page); await openModelConnection(page);
-  await button(page, '新连接').click(); await page.getByText('模型参数（可选）', { exact: true }).click();
-  const thinking = page.getByLabel('思考模式', { exact: true }), effort = page.getByLabel('思考强度', { exact: true });
-  await expect(thinking).toHaveValue(''); await thinking.selectOption('disabled'); await expect(effort).toBeDisabled();
-  await thinking.selectOption('enabled'); await effort.selectOption('high');
-  await fillConnection(page); await closeModelConnection(page); await button(page, '运行').click();
-  await expect(button(page, '评测本次结果')).toBeEnabled({ timeout: 60_000 }); await openResults(page);
+  await openCourse(page);
+  await firstLetter(page, async () => {
+    await button(page, '新连接').click(); await page.getByText('模型参数（可选）', { exact: true }).click();
+    const thinking = page.getByLabel('思考模式', { exact: true }), effort = page.getByLabel('思考强度', { exact: true });
+    await expect(thinking).toHaveValue(''); await thinking.selectOption('disabled'); await expect(effort).toBeDisabled();
+    await thinking.selectOption('enabled'); await effort.selectOption('high'); await fillConnection(page);
+  });
   expect(model.requests.map(item => [item.thinking, item.effort])).toEqual([[{ type: 'enabled' }, 'high']]);
   const results = page.locator('#workbench-results'), thoughts = results.getByText(reasoning);
   await expect(results.getByText('写清收信人就行。').first()).toBeVisible(); await expect(thoughts).toBeHidden();
@@ -80,12 +122,13 @@ test('第 1–4 关依次解锁，第五关接过第四关的方案', async ({ p
 
 test('在“模型服务”里选一家常用服务：地址自动填好，不用信任就能连', async ({ page, context, model }) => {
   await context.route('https://api.moonshot.cn/**', route => model.handle(route));
-  await openCourse(page); await buildFirstLevel(page); await openModelConnection(page); await button(page, '新连接').click();
-  await page.getByLabel('模型服务', { exact: true }).selectOption({ label: 'Kimi' });
-  await expect(page.getByLabel('服务地址', { exact: true })).toHaveValue('https://api.moonshot.cn/v1');
-  await page.getByLabel('模型名称', { exact: true }).fill('e2e-kimi-model'); await fillConnection(page);
-  await expect(page.getByRole('region', { name: '信任服务地址' })).toHaveCount(0); await closeModelConnection(page);
-  await runAndEvaluate(page);
+  await openCourse(page);
+  await firstLetter(page, async () => {
+    await button(page, '新连接').click(); await page.getByLabel('模型服务', { exact: true }).selectOption({ label: 'Kimi' });
+    await expect(page.getByLabel('服务地址', { exact: true })).toHaveValue('https://api.moonshot.cn/v1');
+    await page.getByLabel('模型名称', { exact: true }).fill('e2e-kimi-model'); await fillConnection(page);
+    await expect(page.getByRole('region', { name: '信任服务地址' })).toHaveCount(0);
+  });
   expect(model.requests.map(item => [item.url, item.model])).toEqual([['https://api.moonshot.cn/v1/chat/completions', 'e2e-kimi-model']]);
 });
 
@@ -99,11 +142,11 @@ test('OpenAI 走 Responses 接口：能选思考强度，看得到思考摘要',
     sent.push({ url: route.request().url(), body: route.request().postDataJSON() });
     return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'text/event-stream' }, body: events.map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('') });
   });
-  await openCourse(page); await buildFirstLevel(page); await openModelConnection(page); await button(page, '新连接').click();
-  await page.getByLabel('模型服务', { exact: true }).selectOption({ label: 'OpenAI' }); await page.getByLabel('模型名称', { exact: true }).fill('gpt-x');
-  await page.getByText('模型参数（可选）', { exact: true }).click(); await page.getByLabel('思考强度', { exact: true }).selectOption('high');
-  await fillConnection(page); await closeModelConnection(page); await button(page, '运行').click();
-  await expect(button(page, '评测本次结果')).toBeEnabled({ timeout: 60_000 }); await openResults(page);
+  await openCourse(page);
+  await firstLetter(page, async () => {
+    await button(page, '新连接').click(); await page.getByLabel('模型服务', { exact: true }).selectOption({ label: 'OpenAI' }); await page.getByLabel('模型名称', { exact: true }).fill('gpt-x');
+    await page.getByText('模型参数（可选）', { exact: true }).click(); await page.getByLabel('思考强度', { exact: true }).selectOption('high'); await fillConnection(page);
+  });
   expect(sent.map(request => [request.url, request.body.reasoning, request.body.store])).toEqual([['https://api.openai.com/v1/responses', { effort: 'high', summary: 'auto' }, false]]);
   const results = page.locator('#workbench-results'); await expect(page.getByTestId('usage-line')).toContainText('其中思考 45');
   await results.getByText('思考过程', { exact: true }).click(); await expect(results.getByText('开业第一天，要热情一点。')).toBeVisible();
@@ -112,7 +155,7 @@ test('OpenAI 走 Responses 接口：能选思考强度，看得到思考摘要',
 test('自己填的服务地址：没有信任之前连不上，信任并重新加载以后才能连', async ({ page, context, model, blocked }) => {
   const outside: string[] = []; blocked.push('https://models.example', 'https://other.example');
   await context.route('https://models.example/**', route => { outside.push(route.request().url()); return model.handle(route); });
-  await openCourse(page); await buildFirstLevel(page);
+  await openCourse(page); await page.locator('[data-add="llm.call"]').click();
   await openModelConnection(page); await page.getByLabel('模型名称', { exact: true }).fill('my-model').catch(() => undefined);
   await fillConnection(page, { endpoint: 'https://models.example/v1', remember: true });
   const approval = page.getByRole('region', { name: '信任服务地址' }); await expect(approval).toContainText('https://models.example');
@@ -121,7 +164,7 @@ test('自己填的服务地址：没有信任之前连不上，信任并重新�
   expect(outside).toEqual([]);
   await Promise.all([page.waitForEvent('load'), approval.getByRole('button', { name: '信任这个地址并重新加载' }).click()]);
   await openModelConnection(page); await expect(page.locator('.connection-phase')).toHaveText('已连接'); await expect(approval).toHaveCount(0); await closeModelConnection(page);
-  await runAndEvaluate(page);
+  await buildRest(page); await button(page, '运行').click(); await expect(guide(page)).toContainText('任务 2 完成', { timeout: 60_000 });
   expect(outside).toEqual(['https://models.example/v1/chat/completions']);
   expect(await page.evaluate(() => fetch('https://other.example/').then(() => 'sent', () => 'blocked'))).toBe('blocked');
 });

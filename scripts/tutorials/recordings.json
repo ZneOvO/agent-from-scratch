@@ -3,62 +3,6 @@
   "owner": "learner-experience",
   "recordings": [
     {
-      "id": "l1-connection",
-      "status": "verified",
-      "reason": "纯网页版按新界面重录：真实页面和本地后端，模型回复来自演示脚本，示例 key 无效。",
-      "src": "/tutorials/video/v7/l1-connection.webm",
-      "poster": "/tutorials/video/v7/l1-connection-poster.png",
-      "sourceCommit": "2bc62725c548bfc0de2ef5dd25a805f64e33a23e",
-      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
-      "alt": "双击 LLM Call，粘贴 API key，保存并连接",
-      "fallbackSteps": [
-        "双击画布上的 LLM Call，选“新连接”。",
-        "模型服务、模型名称和服务地址已经填好，粘贴自己的 API key。",
-        "想下次免填就勾选“记住连接”，再点“保存并连接”。",
-        "看到“已连接”，就可以运行了。"
-      ],
-      "recordingEvidence": "scripts/tutorials/evidence/recording/l1-connection.json",
-      "posterPhase": "filled",
-      "recordingScript": "scripts/tutorials/recording/record.mjs"
-    },
-    {
-      "id": "l1-connection-independent",
-      "status": "verified",
-      "reason": "纯网页版按新界面重录：真实页面和本地后端，模型回复来自演示脚本，示例 key 无效。",
-      "src": "/tutorials/video/v7/l1-connection-independent.webm",
-      "poster": "/tutorials/video/v7/l1-connection-independent-poster.png",
-      "sourceCommit": "2bc62725c548bfc0de2ef5dd25a805f64e33a23e",
-      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
-      "alt": "两个 LLM Call 各自选择已保存的连接",
-      "fallbackSteps": [
-        "打开第一个 LLM Call，在“已保存连接”里选 alpha，保存。",
-        "打开第二个 LLM Call，选 beta，保存。",
-        "再把第二个改成也用 alpha，保存。",
-        "分别重新打开两个组件，各自的连接都没变。"
-      ],
-      "recordingEvidence": "scripts/tutorials/evidence/recording/l1-connection-independent.json",
-      "posterPhase": "b-beta",
-      "recordingScript": "scripts/tutorials/recording/record.mjs"
-    },
-    {
-      "id": "l1-connect",
-      "status": "stale",
-      "reason": "第 1–5 关换成驿站主线以后，这段录像里还看得到旧题面，等重录。重录以前这一页用图解。",
-      "src": "/tutorials/video/v7/l1-connect.webm",
-      "poster": "/tutorials/video/v7/l1-connect-poster.png",
-      "sourceCommit": "2bc62725c548bfc0de2ef5dd25a805f64e33a23e",
-      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
-      "alt": "把组件拖到画布上，再从输出拖到输入连线",
-      "fallbackSteps": [
-        "在组件箱里按住 LLM Call，拖到画布上松手。",
-        "从本轮用户消息右边的“文本”拖到 LLM Call 左边的“文本”。",
-        "再从 LLM Call 右边的“文本”拖到实际输出左边的“文本”。"
-      ],
-      "recordingEvidence": "scripts/tutorials/evidence/recording/l1-connect.json",
-      "posterPhase": "connected",
-      "recordingScript": "scripts/tutorials/recording/record.mjs"
-    },
-    {
       "id": "l2-history",
       "status": "stale",
       "reason": "第 1–5 关换成驿站主线以后，这段录像里还看得到旧题面，等重录。重录以前这一页用图解。",

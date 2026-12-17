@@ -21,7 +21,7 @@ import { CANVAS_ZOOM, CANVAS_FIT_OPTIONS, editableViewport, canvasPointFromScree
 import type { CanvasPoint, NodeGeometry } from './geometry';
 import { closestCompatiblePort, draftEdge, elementPort, endpointPoint, insideSurface, surfacePanVelocity } from './gestures';
 import type { ConnectionDraft, SelectedPort } from './gestures';
-import { insertRoutePoint, routeCanvas, visibleRoute } from './routing';
+import { canvasBounds, insertRoutePoint, routeCanvas, visibleRoute } from './routing';
 import type { RoutedEdge } from './routing';
 import { arrangeCanvas, availablePosition, hasCrowdedPorts, neighborhoodView } from './layout';
 import type { RuntimeProjection } from '../../workspace/runtime-projection';
@@ -62,6 +62,16 @@ export interface TeachingCanvasProps extends CanvasDocument {
   inspectedNodeId?: string | null;
   /** A panel is open beside the canvas. In a narrow window the shelf steps aside for it. */
   sidePanelOpen?: boolean;
+  /** 组件箱底下的一句话，不写就用这一关通用的。 */
+  shelfNote?: string;
+  /** 这一步刚放出来的组件，没用过之前带一个“新”字。 */
+  freshKinds?: readonly string[];
+  /** 引导里这一步要接的两个端口，按组件种类认，会亮起来。 */
+  hintWire?: { readonly from: { readonly kind: string; readonly port: string }; readonly to: { readonly kind: string; readonly port: string } } | undefined;
+  /** 某种组件现在要提醒的一句话，代替它平时的说明。 */
+  kindNotes?: Readonly<Record<string, string>>;
+  /** 点组件箱加进来的组件放哪：画布中间，或者某种组件的左边、右边。不写就找最近的空位。 */
+  placements?: Readonly<Record<string, 'center' | { readonly beside: string; readonly side: 'left' | 'right' }>>;
 }
 type Layer = 'all' | 'data' | 'control';
 const SHELF_GROUPS = [{ tone: 'data', label: '输入与数据' }, { tone: 'control', label: '模型' }, { tone: 'tool', label: '工具' }, { tone: 'result', label: '循环与输出' }] as const;
@@ -84,7 +94,7 @@ interface Interaction {
 }
 const InteractionContext = createContext<Interaction | null>(null);
 const useInteraction = () => useContext(InteractionContext)!;
-type TeachingNode = Node<Omit<NodeVisualModel, 'ports'> & { geometry: NodeGeometry; layer: Layer; note?: string | undefined }, 'teaching'>;
+type TeachingNode = Node<Omit<NodeVisualModel, 'ports'> & { geometry: NodeGeometry; layer: Layer; note?: string | undefined; hints: readonly string[] }, 'teaching'>;
 type TeachingEdge = Edge<{ route: RoutedEdge; manual: CanvasPoint[]; control: boolean; opacity: number; passed: boolean }, 'curve'>;
 const samePort = (a: SelectedPort | null, b: SelectedPort) => a?.nodeId === b.nodeId && a.port === b.port && a.direction === b.direction;
 
@@ -109,7 +119,7 @@ function CanvasNodeView({ id, data }: NodeProps<TeachingNode>) {
       const valid = interaction.pending && p.direction === interaction.pending.moving && !canvasConnectionError(interaction.graph, draftEdge(interaction.graph, interaction.pending, endpoint));
 
       const label = `${p.direction === 'input' ? '输入' : '输出'} · ${portNames[p.name] ?? p.name}${p.required ? ' · 必须连上' : ''}`;
-      return <div key={`${p.direction}:${p.name}`} className={`canvas-port ${p.direction} tone-${portTone(p)} ${p.type === 'control' ? 'control-port' : ''}`} style={{ left: p.x, top: p.y }} data-connected={connected} data-dimmed={data.layer !== 'all' && (p.type === 'control' ? 'control' : 'data') !== data.layer} data-compatible={Boolean(valid)} data-snapped={samePort(interaction.snap, endpoint)} data-invalid={samePort(interaction.invalid, endpoint)} data-landed={interaction.graph.edges.some(edge => edge.id === interaction.landedEdge && (p.direction === 'input' ? edge.to : edge.from).nodeId === id && (p.direction === 'input' ? edge.to : edge.from).port === p.name)}>
+      return <div key={`${p.direction}:${p.name}`} className={`canvas-port ${p.direction} tone-${portTone(p)} ${p.type === 'control' ? 'control-port' : ''}`} style={{ left: p.x, top: p.y }} data-connected={connected} data-dimmed={data.layer !== 'all' && (p.type === 'control' ? 'control' : 'data') !== data.layer} data-compatible={Boolean(valid)} data-hinted={data.hints.includes(`${p.direction}:${p.name}`)} data-snapped={samePort(interaction.snap, endpoint)} data-invalid={samePort(interaction.invalid, endpoint)} data-landed={interaction.graph.edges.some(edge => edge.id === interaction.landedEdge && (p.direction === 'input' ? edge.to : edge.from).nodeId === id && (p.direction === 'input' ? edge.to : edge.from).port === p.name)}>
         <Handle id={p.name} type={p.direction === 'input' ? 'target' : 'source'} position={p.direction === 'input' ? Position.Left : Position.Right} isConnectableStart={false} isConnectableEnd={false} aria-label={`${id} ${p.direction} ${p.name}`} title={label} data-port={`${id}:${p.direction}:${p.name}`} style={{ width: portTargetSize(zoom), height: portTargetSize(zoom), pointerEvents: 'auto' }} onPointerDown={event => interaction.startPort(event, endpoint)} />
         <button className="canvas-port-label nodrag nopan" style={{ minHeight: portTargetSize(zoom) }} disabled={interaction.locked} title={label} aria-pressed={samePort(interaction.pending?.fixed ?? null, endpoint)} aria-label={`${id} ${p.direction === 'input' ? '输入' : '输出'} ${p.name}`} onClick={() => interaction.port(endpoint)}>{portNames[p.name] ?? p.name}</button>
       </div>;
@@ -308,6 +318,26 @@ function CanvasInner(props: TeachingCanvasProps) {
     if (event) startWire(event, draft); else { clearWire(); setPending(draft); setNotice(`请选新的${moving === 'input' ? '输入端口' : '输出端口'}；按 Esc 取消。`); }
   };
   const sizeFor = (component: TeachingComponent) => nodeGeometry(component.ports.filter(p => (showControls || p.type !== 'control') && portTaught(component.kind, p, props.level)), component.title, viewport.zoom);
+  /** 关卡说好了放哪。那里已经有东西就不硬放。 */
+  const plannedPosition = (kind: string, size: { width: number; height: number }): CanvasPoint | undefined => {
+    const plan = props.placements?.[kind], { graph, editorState: { positions, viewport: view } } = value.current;
+    if (!plan) return undefined;
+    const bounds = canvasBounds(graph, positions, projection);
+    const free = (p: CanvasPoint) => bounds.every(b => p.x + size.width + 16 <= b.x || p.x >= b.x + b.width + 16 || p.y + size.height + 16 <= b.y || p.y >= b.y + b.height + 16);
+    if (plan === 'center') { const point = { x: (surfaceSize.width / 2 - view.x) / view.zoom - size.width / 2, y: (surfaceSize.height * .4 - view.y) / view.zoom - size.height / 2 }; return surfaceSize.width > 0 && free(point) ? point : undefined; }
+    const anchor = bounds.find(b => graph.nodes.find(n => n.id === b.id)?.kind === plan.beside);
+    if (!anchor) return undefined;
+    const point = { x: plan.side === 'left' ? anchor.x - size.width - 72 : anchor.x + anchor.width + 72, y: anchor.y };
+    return free(point) ? point : undefined;
+  };
+  /** 放完以后有一角在外面，就缩小到全都看得见。本来就看得见的不动。 */
+  const showAll = (boxes: readonly { x: number; y: number; width: number; height: number }[], view: { x: number; y: number; zoom: number }) => {
+    const left = Math.min(...boxes.map(b => b.x)), top = Math.min(...boxes.map(b => b.y)), right = Math.max(...boxes.map(b => b.x + b.width)), bottom = Math.max(...boxes.map(b => b.y + b.height));
+    const bottomLimit = surfaceSize.height - FIT_INSET.bottom;
+    if (!surfaceSize.width || left * view.zoom + view.x >= 16 && right * view.zoom + view.x <= surfaceSize.width - 16 && top * view.zoom + view.y >= 16 && bottom * view.zoom + view.y <= bottomLimit) return view;
+    const fitted = getViewportForBounds({ x: left, y: top, width: right - left, height: bottom - top }, surfaceSize.width, Math.max(1, bottomLimit), CANVAS_ZOOM.min, Math.min(1, view.zoom), CANVAS_FIT_OPTIONS.padding);
+    return fitted;
+  };
   const add = (component: TeachingComponent, position?: CanvasPoint) => {
     if (lockedRef.current) return;
     const quantity = teachingQuantity(value.current.graph, component.kind);
@@ -318,9 +348,10 @@ function CanvasInner(props: TeachingCanvasProps) {
     const origin = screenPoint({ x: (bounds?.left ?? 0) + 55, y: (bounds?.top ?? 0) + 45 });
     const node = { id, kind: component.kind, version: CANVAS_VERSION, config: props.createConfig?.(component) ?? defaultConfig(component.kind, current.graph.bindings.find(b => b.kind === 'model')?.bindingId) };
     const size = sizeFor(component), view = current.editorState.viewport;
-    const placed = position ?? availablePosition(current.graph, current.editorState.positions, component, origin, projection, size, (surfaceSize.width - 70) / view.zoom);
+    const planned = position ? undefined : plannedPosition(component.kind, size);
+    const placed = position ?? planned ?? availablePosition(current.graph, current.editorState.positions, component, origin, projection, size, (surfaceSize.width - 70) / view.zoom);
     const below = surfaceSize.height > 0 && (placed.y + size.height) * view.zoom + view.y > surfaceSize.height - 10;
-    const nextView = !position && below ? { ...view, x: (surfaceSize.width - size.width * view.zoom) / 2 - placed.x * view.zoom, y: (surfaceSize.height - size.height * view.zoom) / 2 - placed.y * view.zoom } : view;
+    const nextView = planned ? showAll([...canvasBounds(current.graph, current.editorState.positions, projection), { ...planned, ...size }], view) : !position && below ? { ...view, x: (surfaceSize.width - size.width * view.zoom) / 2 - placed.x * view.zoom, y: (surfaceSize.height - size.height * view.zoom) / 2 - placed.y * view.zoom } : view;
     emit({ ...addIndependentNode(current, node, 'new'), editorState: { ...current.editorState, viewport: nextView, positions: { ...current.editorState.positions, [id]: placed }, selectedNodeIds: [id], selectedEdgeIds: [] } }, 'add', true); setLanded({ node: id });
   };
   const duplicate = (nodeId: string) => {
@@ -430,12 +461,12 @@ function CanvasInner(props: TeachingCanvasProps) {
     const geometry = projection.get(n.id)!;
     const latest = nodeObservations(fallbackObservation, n.id).at(-1);
     const state = props.runtime?.nodes[n.id]?.state ?? (latest?.outputs != null ? 'completed' : 'idle');
-    const data = { compact, geometry, layer, kind: n.kind, title: props.editorState.displayNames[n.id] || componentTitle(n.kind), errors: (props.diagnostics ?? []).filter(d => d.nodeId === n.id).map(d => d.message), entry: n.id === props.graph.entryNodeId, state, note: n.kind === 'system.prompt' && !String(n.config.text ?? '').trim() ? '还没写规则，双击填写' : undefined };
+    const data = { compact, geometry, layer, kind: n.kind, title: props.editorState.displayNames[n.id] || componentTitle(n.kind), errors: (props.diagnostics ?? []).filter(d => d.nodeId === n.id).map(d => d.message), entry: n.id === props.graph.entryNodeId, state, note: props.kindNotes?.[n.kind] ?? (n.kind === 'system.prompt' && !String(n.config.text ?? '').trim() ? '还没写规则，双击填写' : undefined), hints: [...(props.hintWire?.from.kind === n.kind ? [`output:${props.hintWire.from.port}`] : []), ...(props.hintWire?.to.kind === n.kind ? [`input:${props.hintWire.to.port}`] : [])] };
     const signature = JSON.stringify(data), previous = visualCache.current.get(n.id);
     const stableData = previous?.signature === signature ? previous.data : data;
     visualCache.current.set(n.id, { signature, data: stableData });
     return { id: n.id, type: 'teaching', ...(measured.current.has(n.id) ? { measured: measured.current.get(n.id)! } : {}), className: [n.id === props.inspectedNodeId && 'inspected', n.id === landed.node && 'landed'].filter(Boolean).join(' '), style: { width: geometry.width, height: geometry.height }, position: props.editorState.positions[n.id] ?? { x: 40 + index * 280, y: 40 }, selected: props.editorState.selectedNodeIds.includes(n.id), dragHandle: '.canvas-drag', data: stableData };
-  }), [props.graph, props.editorState, fallbackObservation, props.runtime?.nodes, props.diagnostics, compact, projection, layer, props.inspectedNodeId, landed.node]);
+  }), [props.graph, props.editorState, fallbackObservation, props.runtime?.nodes, props.diagnostics, compact, projection, layer, props.inspectedNodeId, landed.node, props.hintWire, props.kindNotes]);
   useEffect(() => { const ids = new Set(props.graph.nodes.map(n => n.id)); for (const id of visualCache.current.keys()) if (!ids.has(id)) visualCache.current.delete(id); }, [props.graph.nodes]);
   const edges: TeachingEdge[] = useMemo(() => props.graph.edges.map(e => {
     const selected = props.editorState.selectedEdgeIds.includes(e.id), related = props.editorState.selectedNodeIds.includes(e.from.nodeId) || props.editorState.selectedNodeIds.includes(e.to.nodeId);
@@ -580,7 +611,7 @@ function CanvasInner(props: TeachingCanvasProps) {
         return members.length > 0 && <div className="canvas-shelf-group" key={group.tone}><h3>{group.label}</h3>{members.map(component => {
           const quantity = teachingQuantity(props.graph, component.kind);
           return <div className="canvas-shelf-item" key={component.kind}>
-            <button className={`canvas-shelf-part tone-${group.tone}`} disabled={locked || props.graph.nodes.length >= 128 || !quantity.canAdd} data-add={component.kind} title={quantity.reason || '点击或拖入画布'} onPointerDown={event => startShelf(event, component)} onClick={event => { if (event.detail === 0 || !suppressShelfClick.current) add(component); }}><span className="canvas-shelf-icon"><ComponentIcon kind={component.kind} /></span><span>{component.title}</span></button>
+            <button className={`canvas-shelf-part tone-${group.tone}`} disabled={locked || props.graph.nodes.length >= 128 || !quantity.canAdd} data-add={component.kind} title={quantity.reason || '点击或拖入画布'} onPointerDown={event => startShelf(event, component)} onClick={event => { if (event.detail === 0 || !suppressShelfClick.current) add(component); }}><span className="canvas-shelf-icon"><ComponentIcon kind={component.kind} /></span><span>{component.title}</span>{props.freshKinds?.includes(component.kind) && !props.graph.nodes.some(n => n.kind === component.kind) && <em className="canvas-shelf-fresh">新</em>}</button>
             {/* A placed single-instance component shows its count; the count itself locates the node. */}
             {quantity.singleton && quantity.count > 0 && <div className="canvas-shelf-existing">{quantity.count === 1
               ? <button data-locate-existing={quantity.nodeIds[0]} aria-label="定位已有组件" title="已放置 1/1，点击定位" onClick={() => { locateNode(quantity.nodeIds[0]!, true); }}><span>1/1</span></button>
@@ -588,7 +619,7 @@ function CanvasInner(props: TeachingCanvasProps) {
           </div>;
         })}</div>;
       })}</div>
-      <div className="canvas-shelf-foot"><p>{props.level >= 3 ? '本轮用户消息、工具定义和实际输出各放一个，其他组件可以放多个。' : '本轮用户消息和实际输出各放一个。'}</p><details className="canvas-shelf-tip"><summary>搭建小提示</summary><p>拖到画布上就加好了<br />选中后按 Delete 删除<br />双击组件打开设置{props.level === 4 && <><br />圆的端口传数据，方的端口决定先后顺序</>}</p></details></div></aside>
+      <div className="canvas-shelf-foot"><p>{props.shelfNote ?? (props.level >= 3 ? '本轮用户消息、工具定义和实际输出各放一个，其他组件可以放多个。' : '本轮用户消息和实际输出各放一个。')}</p><details className="canvas-shelf-tip"><summary>搭建小提示</summary><p>拖到画布上就加好了<br />选中后按 Delete 删除<br />双击组件打开设置{props.level === 4 && <><br />圆的端口传数据，方的端口决定先后顺序</>}</p></details></div></aside>
       <div ref={surface} data-editable-surface className={`canvas-surface${dropReady ? ' drop-ready' : ''}`} onAnimationEnd={event => { if (['canvas-ring', 'canvas-wire-land'].includes(event.animationName)) setLanded({}); }}>
         <ReactFlow<TeachingNode, TeachingEdge> nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} defaultViewport={viewport} viewport={viewport} onViewportChange={next => layout({ viewport: next }, 'viewport')} minZoom={CANVAS_ZOOM.min} maxZoom={CANVAS_ZOOM.max} deleteKeyCode={null} nodesConnectable={false} edgesReconnectable={false} nodeDragThreshold={5} elevateEdgesOnSelect={false} autoPanOnNodeDrag={false} autoPanOnConnect={false} nodesDraggable={!suspended} nodesFocusable={!suspended} edgesFocusable={!suspended} elementsSelectable={!suspended} panOnDrag={!suspended} zoomOnScroll={!suspended} zoomOnPinch={!suspended} zoomOnDoubleClick={false} preventScrolling={!suspended}
           onNodeDoubleClick={(_event, node) => { if (Date.now() - lastDrag.current > 250) inspectNode(node.id); }}

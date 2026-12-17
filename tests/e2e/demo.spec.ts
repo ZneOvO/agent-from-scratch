@@ -1,9 +1,19 @@
 // 演示：没有 key 也能看完第 1–5 关，而且不碰学习者自己的进度。
 import { button, databases, expect, openResults, test } from './support';
 
-const levels = [['connect-model', '连接模型'], ['compose-messages', '组装消息'], ['call-tools', '调用工具'], ['build-loop', '搭建循环']] as const;
+test('第一关演示：跟着任务走，运行完自动核对', async ({ page, model }) => {
+  await page.goto('/?demo=connect-model');
+  await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await button(page, '下一个任务：回第一封信').click(); await button(page, '运行').click();
+  await expect(page.locator('.guide-rail')).toContainText('任务 2 完成', { timeout: 60_000 });
+  await expect(page.getByTestId('usage-line')).toContainText('按字数估的');
+  expect(model.requests).toHaveLength(0);
+  expect((await databases(page)).filter(name => !name.startsWith('agent-learning-demo-') && !name.startsWith('agent-learning-canvas-runs-v1-test-'))).toEqual([]);
+});
+
+const levels = [['compose-messages', '组装消息'], ['call-tools', '调用工具'], ['build-loop', '搭建循环']] as const;
 for (const [id, title] of levels) {
-  test(`第 1–4 关演示：${title}`, async ({ page, model }) => {
+  test(`第 2–4 关演示：${title}`, async ({ page, model }) => {
     await page.goto(`/?demo=${id}`);
     await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('region', { name: `${title}工作台` })).toBeVisible();
@@ -15,7 +25,7 @@ for (const [id, title] of levels) {
     // 结果弹窗出来得晚一点，先等到它再关，不然它会盖住后面要点的按钮。
     const result = page.locator('dialog[data-feedback-dialog]'); await expect(result).toBeVisible(); await page.keyboard.press('Escape'); await expect(result).toBeHidden(); await openResults(page);
     await expect(page.getByTestId('usage-line')).toContainText('按字数估的');
-    const context = page.getByRole('region', { name: '上下文', exact: true }); await expect(context).toHaveCount(id === 'connect-model' ? 0 : 1);
+    const context = page.getByRole('region', { name: '上下文', exact: true }); await expect(context).toHaveCount(1);
     if (id === 'call-tools') await expect(context).toContainText('工具定义');
     if (id === 'build-loop') {
       await expect(context).toContainText('工具结果'); await context.getByRole('button', { name: '上一次' }).click();
@@ -52,7 +62,7 @@ test('第五关演示：五轮走完，A、B 两份作品通过检查，退出�
   await expect(page.getByRole('heading', { name: '两份作品都通过了' })).toBeVisible();
   expect(model.requests).toHaveLength(0);
   await page.getByRole('link', { name: '退出演示' }).first().click();
-  await expect(page).toHaveURL(url => !url.search.includes('demo')); await expect(page.locator('.tutorial-entry')).toHaveAttribute('data-level', 'connect-model');
+  await expect(page).toHaveURL(url => !url.search.includes('demo')); await expect(page.getByRole('region', { name: '连接模型工作台' })).toBeVisible();
   await expect(page.locator('#course-navigation .course-level').filter({ hasText: '组装消息' })).toHaveAttribute('data-state', 'locked');
 });
 

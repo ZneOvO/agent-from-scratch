@@ -132,7 +132,7 @@ export interface Employee extends Profile {
   defaultName: string;
 }
 
-const NOBODY: Employee = { id: null, name: '员工', defaultName: '员工', trait: '', ring: '', frames: {}, face: { x: .2, y: .08, size: .6 }, intro: [], chats: [] };
+const NOBODY: Employee = { id: null, name: '员工', defaultName: '员工', trait: '', ring: '', frames: {}, face: { x: 0, y: 0, size: 1 }, intro: [], chats: [] };
 
 export function employeeFor(choice: StaffChoice | null): Employee {
   if (!choice) return NOBODY;

@@ -36,7 +36,7 @@ async function panel(): Promise<CanvasCredentialPanelProps> {
   return { controller, registry: h.registry, commit: vi.fn<CanvasCredentialPanelProps['commit']>(async () => ({ ok: true, controller, isCurrent: () => true })), prepareImport: async () => controller, releaseImport: async target => { await target.cancelImport(); } };
 }
 it('offers the demo next to the API key field only where a demo exists and the learner is not already in it', async () => {
-  const props = await panel(), name = '没有 API key？先看演示';
+  const props = await panel(), name = '先看演示';
   // 桌面版和课程服务模式没有演示：不出现入口。
   const plain = render(<CanvasCredentialPanel {...props} />);
   expect(screen.getByLabelText('API key')).toBeTruthy();

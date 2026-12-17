@@ -1,0 +1,67 @@
+// 把工作台的真实状态变成引导要的样子：做到哪一步、哪里卡住了、员工该说哪句。不发请求，也不碰画布。
+import { useEffect, useRef, useState } from 'react';
+import type { CanvasGraph, Diagnostic, JsonObject } from '@agent-learning/contracts';
+import type { ReactionKey } from '../../story';
+import { useStaff } from '../../story';
+import type { CanvasRunView } from '../../workspace/canvas-api';
+import type { ComponentDetailsTab } from '../../editor/sharedcanvas';
+import { GUIDE_START, guideProgress, guideView } from './guide';
+import type { GuideProgress, GuideView, GuidedLevel } from './guide';
+import { rejectedTrouble, runTrouble, uncheckedTrouble } from './trouble';
+import type { Trouble, TroubleKind } from './trouble';
+
+export interface CanvasGuideInput {
+  level: GuidedLevel | undefined;
+  graph: CanvasGraph; teachingState: JsonObject;
+  connected: boolean;
+  /** 正在用的模型服务，例如 DeepSeek。 */
+  service: string;
+  /** 现在这次授权是第几代。重新填一次 key 就会变。 */
+  authorization: string;
+  inspected: { kind: string; tab: ComponentDetailsTab } | null;
+  /** 通过了几轮练习；这一关通关过没有。 */
+  completedRounds: number; cleared: boolean;
+  running: boolean; run: CanvasRunView | null;
+  /** run 的结果还对得上现在的方案。 */
+  current: boolean;
+  /** 自动核对没有做成。 */
+  unchecked: boolean;
+  explain(diagnostic: Diagnostic): string;
+  save(progress: GuideProgress): void;
+}
+export interface CanvasGuide { level: GuidedLevel; progress: GuideProgress; view: GuideView; trouble: Trouble | null; reaction: ReactionKey | null; passed: boolean }
+interface Failure { runId: string; kind: TroubleKind; authorization: string; again: boolean }
+const ENDED = ['completed', 'failed', 'cancelled', 'interrupted'];
+
+export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
+  const { level, run, running } = input, hired = useStaff() !== null;
+  const progress = level ? guideProgress(input.teachingState, level.tasks.length) : GUIDE_START;
+  // 只认这次打开期间亲眼看着失败的运行。刷新以后 key 没了，再说“key 不对”就是乱说。
+  const [failure, setFailure] = useState<Failure | null>(null), watching = useRef(false), diagnostics = run?.report?.diagnostics ?? [];
+  useEffect(() => {
+    if (running) { watching.current = true; return; }
+    if (!run || !ENDED.includes(run.status) || !watching.current) return;
+    // 服务商拒绝、断网这类外面的毛病记成 interrupted，不是 failed。两种都要说清楚。
+    if (run.status !== 'failed' && run.status !== 'interrupted') { watching.current = false; if (run.status === 'completed') setFailure(null); return; }
+    if (!run.report) return;
+    watching.current = false;
+    const { kind } = runTrouble(diagnostics, input.service, false, input.explain);
+    setFailure(old => ({ runId: run.runId, kind, authorization: input.authorization, again: old?.kind === kind }));
+  }, [running, run?.runId, run?.status, Boolean(run?.report)]);
+
+  const task = level?.tasks[progress.task - 1], passed = task?.run === 'final' ? input.cleared : typeof task?.run === 'number' && input.completedRounds >= task.run;
+  const looking = input.inspected?.kind === 'llm.call' && input.inspected.tab === 'latest';
+  useEffect(() => { if (level && task?.run === 'final' && passed && looking && !progress.looked) input.save({ ...progress, looked: true }); }, [looking, passed, progress.looked, progress.task]);
+  if (!level) return null;
+
+  const failed = !running && failure && failure.runId === run?.runId ? failure : null;
+  const fixed = Boolean(failed && (failed.kind === 'credential' || failed.kind === 'address') && failed.authorization !== input.authorization);
+  const judgment = !running && input.current ? run?.evaluation : null;
+  const trouble = running ? null
+    : failed && !fixed ? runTrouble(diagnostics, input.service, failed.again, input.explain)
+    : judgment?.outcome === 'failure' ? rejectedTrouble(judgment.summary)
+    : judgment?.outcome === 'inconclusive' ? { ...rejectedTrouble(judgment.summary), kind: 'unchecked' as const, title: uncheckedTrouble.title }
+    : input.unchecked ? uncheckedTrouble : null;
+  const view = guideView(level, progress, { graph: input.graph, connected: input.connected, hired, inspected: input.inspected?.kind ?? null, passed, looked: progress.looked, finished: progress.finished });
+  return { level, progress, view, trouble, passed, reaction: level.reaction({ task: progress.task, running, trouble: trouble?.kind ?? null, again: failed?.again ?? false, fixed, passed, finished: progress.finished }) };
+}

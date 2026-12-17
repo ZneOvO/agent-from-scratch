@@ -1,4 +1,5 @@
-// 第 1–4 关：每关的开场和收尾是哪一段，员工现在该说哪句话。只读状态，不改任何东西。
+// 第 1–4 关：每关的开场和收尾是哪一段；第 2–4 关员工现在该说哪句话。只读状态，不改任何东西。
+// 第一关跟着任务走，它的反应在 levels/canvas/level-01-story.ts。
 import type { ReactionKey, SceneKey } from '../story';
 
 export type CanvasStoryLevel = 1 | 2 | 3 | 4;
@@ -11,7 +12,7 @@ export const CANVAS_SCENES: Readonly<Record<CanvasStoryLevel, { opening: SceneKe
 
 /** 页面现在的样子。都来自真实的运行和评测，不看文字。 */
 export interface CanvasSituation {
-  level: CanvasStoryLevel;
+  level: Exclude<CanvasStoryLevel, 1>;
   /** 现在做的是正式题，不是练习。 */
   formal: boolean;
   /** 有一次运行正在进行。 */
@@ -28,10 +29,11 @@ export interface CanvasSituation {
   completed: boolean;
 }
 
-const START: Record<CanvasStoryLevel, ReactionKey> = { 1: 'level-01/start', 2: 'level-02/start', 3: 'level-03/start', 4: 'level-04/start' };
-const DONE: Record<CanvasStoryLevel, ReactionKey> = { 1: 'level-01/done', 2: 'level-02/done', 3: 'level-03/done', 4: 'level-04/done' };
-const REJECTED: Record<CanvasStoryLevel, ReactionKey> = { 1: 'level-01/rejected', 2: 'level-02/rejected', 3: 'level-03/rejected', 4: 'level-04/rejected' };
-const PASSED: Record<CanvasStoryLevel, ReactionKey> = { 1: 'level-01/passed', 2: 'level-02/passed', 3: 'level-03/passed', 4: 'level-04/passed' };
+type ReactingLevel = CanvasSituation['level'];
+const START: Record<ReactingLevel, ReactionKey> = { 2: 'level-02/start', 3: 'level-03/start', 4: 'level-04/start' };
+const DONE: Record<ReactingLevel, ReactionKey> = { 2: 'level-02/done', 3: 'level-03/done', 4: 'level-04/done' };
+const REJECTED: Record<ReactingLevel, ReactionKey> = { 2: 'level-02/rejected', 3: 'level-03/rejected', 4: 'level-04/rejected' };
+const PASSED: Record<ReactingLevel, ReactionKey> = { 2: 'level-02/passed', 3: 'level-03/passed', 4: 'level-04/passed' };
 
 /** 员工的反应：看最近发生的一件事。没有值得说的就不说。 */
 export function canvasReaction(now: CanvasSituation): ReactionKey | null {
@@ -41,8 +43,7 @@ export function canvasReaction(now: CanvasSituation): ReactionKey | null {
     if (level === 4 && now.modelCalls >= 2) return 'level-04/second-call';
     return START[level];
   }
-  // 第一关刚连上、还没运行过：她到岗了。没连上时没有人在岗，员工卡自己不出声。
-  if (!run) return level === 1 ? 'level-01/arrived' : null;
+  if (!run) return null;
   if (now.judgment === 'failure') return REJECTED[level];
   if (now.judgment === 'success') {
     if (now.completed) return PASSED[level];
@@ -50,6 +51,6 @@ export function canvasReaction(now: CanvasSituation): ReactionKey | null {
   }
   if (run.status === 'completed') return DONE[level];
   if (level === 4 && run.limitHit) return 'level-04/limit';
-  if (run.status === 'failed') return level === 1 ? 'level-01/failed' : level === 3 ? 'level-03/failed' : null;
+  if (run.status === 'failed') return level === 3 ? 'level-03/failed' : null;
   return null;
 }

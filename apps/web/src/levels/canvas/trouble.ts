@@ -1,0 +1,39 @@
+// 运行没成的时候怎么说。按错误代码分，不看文字。只有规则，界面在 GuideRail。
+import type { Diagnostic } from '@agent-learning/contracts';
+import { spaced } from './lookup';
+
+export type TroubleKind = 'credential' | 'balance' | 'busy' | 'address' | 'network' | 'other' | 'rejected' | 'unchecked';
+export interface Trouble {
+  readonly kind: TroubleKind;
+  readonly title: string; readonly text: string;
+  readonly steps: readonly string[];
+  /** 卡片上的按钮：打开 LLM Call 的设置，或者再核对一次。 */
+  readonly fix?: 'connection' | 'check';
+  /** 缩成顶条时的一句话。 */
+  readonly short: string;
+  /** 写在画布的 LLM Call 上。 */
+  readonly note?: string;
+}
+
+const KINDS: Record<string, TroubleKind> = {
+  CREDENTIAL_INVALID: 'credential', BALANCE_INSUFFICIENT: 'balance', PROVIDER_RATE_LIMIT: 'busy', MODEL_NOT_FOUND: 'address', PROVIDER_NOT_FOUND: 'address', NETWORK_INTERRUPTED: 'network',
+};
+/** 运行失败了。`service` 是正在用的模型服务，`again` 表示同样的毛病又来了一次。 */
+export function runTrouble(diagnostics: readonly Diagnostic[], service: string, again: boolean, explain: (diagnostic: Diagnostic) => string): Trouble {
+  const known = diagnostics.find(item => KINDS[item.code]), kind = known ? KINDS[known.code]! : 'other';
+  switch (kind) {
+    case 'credential': return {
+      kind, title: '这通没打通：401，API key 不对', short: '401：API key 不对，重新粘贴一次', note: '401 · key 不对', fix: 'connection',
+      text: '刚才连接时，只是把 key 收下，没有试过。这是第一次真的用它，服务商不认。没打通的电话不收钱。',
+      steps: ['打开 LLM Call 的设置。', '重新粘贴 key，看看有没有少复制一截、多带空格。', '点“保存并连接”，再点“运行”。', ...(again ? [`还不行，就去${spaced(service)}平台重新建一个 key。`] : [])],
+    };
+    case 'balance': return { kind, title: '这通没打通：402，没有余额了', short: `402：去${spaced(service)}平台充值`, note: '402 · 没有余额', text: 'key 是对的，只是账户里没有余额。', steps: [`去${spaced(service)}平台充值。`, '回来再点“运行”。key 不用重新填。'] };
+    case 'busy': return { kind, title: '这通没打通：429，太频繁了，或者额度用完', short: '429：等一会儿再点“运行”', note: '429 · 占线', text: '服务商说现在不能接。', steps: ['等一会儿，再点“运行”。', `还不行，就去${spaced(service)}平台看账单和额度。`] };
+    case 'address': return { kind, title: '找不到这个模型，或者地址不对', short: '核对模型名称和服务地址', note: '找不到这个模型', fix: 'connection', text: '电话打到了，可是没有这个号码。', steps: ['打开 LLM Call 的设置。', `照${spaced(service)}的 API 文档，核对模型名称和服务地址。`, '点“保存并连接”，再点“运行”。'] };
+    case 'network': return { kind, title: '网络断了', short: '检查网络，再点“运行”', note: '网络断了', text: '信没有送出去。', steps: ['检查网络。', '再点“运行”。'] };
+    default: return { kind, title: '这通没打成', short: '看看哪里卡住了', text: diagnostics[0] ? explain(diagnostics[0]) : '这次运行没有正常结束。', steps: ['照上面说的改好，再点“运行”。'] };
+  }
+}
+/** 运行完了，可是没送到。 */
+export const rejectedTrouble = (reason: string): Trouble => ({ kind: 'rejected', title: '这封信没有送到', short: '看看是哪段没接好', text: reason, steps: ['改好以后，再点“运行”。'] });
+export const uncheckedTrouble: Trouble = { kind: 'unchecked', title: '没核对成', short: '再核对一次', text: '这次运行的记录没有读全，还不知道算不算通过。核对不会再调用模型，不花钱。', steps: [], fix: 'check' };
