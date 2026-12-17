@@ -33,7 +33,7 @@ describe('session-control public artifact', () => {
     const final = artifact('mailing', 'self-test'); final.questions[2]!.prompt += ' changed'; expect(compareSessionArtifacts(artifact('mailing'), final)).toHaveLength(1);
   });
 });
-it('publishes seven levels and compiles each learned reference while keeping each new round half built', async () => {
+it('publishes eight levels and compiles each learned reference while keeping each new round half built', async () => {
   const completion = buildLoopCompletion(), initial = importBuildLoopToSession(completion);
   expect(initial.bindings).toEqual(completion.evaluationSnapshot.bindings);
   for (const node of completion.evaluationSnapshot.solution.agents[0]!.flow.nodes) { const actual = initial.agents[0]!.flow.nodes.find(item => item.id === node.id)!; expect(actual.inputs).toEqual(node.inputs); expect(actual.kind).toBe(node.kind); }
@@ -47,7 +47,7 @@ it('publishes seven levels and compiles each learned reference while keeping eac
     expect(scope.references.find(item => item.id === 'loop-response')?.ref).toEqual(half.agents[0]!.flow.nodes.find(node => node.kind === 'tools.execute')!.inputs.response); learned = reference;
   }
   const reward = sessionControlRewardTemplate(learned); const expanded = compile(reward, sessionControlRules(5, 6, learned), registry, { fixedInput: sessionFixedInput() }); expect(expanded.ok).toBe(true);
-  const registration = createCourseRegistration(); expect(registration.catalog.getCourse(VERSIONS.course)?.levels).toHaveLength(7); expect(registration.catalog.getLevel('context-and-compaction', '1.0.0')).toBeUndefined();
+  const registration = createCourseRegistration(); expect(registration.catalog.getCourse(VERSIONS.course)?.levels).toHaveLength(8); expect(registration.catalog.getLevel('context-and-compaction', '1.0.0')).toBeUndefined();
   expect(SESSION_ROUNDS).toHaveLength(5); expect(sessionControlTeaching).toHaveLength(6); expect(sessionRoundInput(5, 'timetable').initial.length).toBeLessThan(2000);
   const profile = registration.getExecutionProfile('session-control', '1.0.0')!; expect(profile.limits.maxModelCalls).toBe(6); expect(sessionControlLevel.challenge.limits.maxModelCalls).toBe(8);
   if (!expanded.ok) return;

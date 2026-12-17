@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_LEVEL_LIMITS, JsonObjectSchema, skillListText, validateCapabilityRegistration } from '@agent-learning/contracts';
+import { INITIAL_LEVEL_LIMITS, JsonObjectSchema, memoryText, skillListText, validateCapabilityRegistration } from '@agent-learning/contracts';
 import type { CapabilityContext, JsonObject, ModelRequest, ModelResponse, ToolInvocation } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../src';
 import { toolExecuteConfig, toolModelConfig } from '../../authoring/fixtures';
@@ -33,7 +33,7 @@ describe('primitive capability boundary', () => {
   it('第七关的 Skill 清单：系统提示进、系统提示出，没有设置；清单从这次运行的可用列表来', async () => {
     const definition = registry.listDefinitions().find(item => item.id === 'skills.list')!;
     expect([definition.version, definition.kind, definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`), definition.outputs.map(port => `${port.name}:${port.dataType}`), definition.exits, definition.presentation.fields]).toEqual(['1.0.0', 'primitive', ['system:string:false'], ['system:string'], ['next'], []]);
-    expect(registry.listDefinitions()).toHaveLength(35);
+    expect(registry.listDefinitions()).toHaveLength(37);
     const registration = registry.getRegistration('skills.list', '1.0.0')!, { context } = controlledContext();
     expect(registration.configValidator.safeParse({}).success).toBe(true); expect(registration.configValidator.safeParse({ skills: [] }).success).toBe(false);
     const skills = [{ name: 'notice-card', description: '把资料写成告示。', body: '# 写告示' }];
@@ -41,6 +41,20 @@ describe('primitive capability boundary', () => {
     expect((await registration.execute!({}, { system: '你是驿站的员工。' }, withList)).outputs).toEqual({ system: `你是驿站的员工。\n\n${skillListText(skills)}` });
     expect((await registration.execute!({}, {}, withList)).outputs).toEqual({ system: skillListText(skills) });
     await expect(registration.execute!({}, { system: '你是驿站的员工。' }, context)).rejects.toMatchObject({ diagnostic: { code: 'SKILLS_UNAVAILABLE', source: 'configuration' } });
+  });
+  it('第八关的记忆：系统提示进、系统提示出，没有设置；每次都读现在的有效记录', async () => {
+    const definition = registry.listDefinitions().find(item => item.id === 'memory.notes')!;
+    expect([definition.version, definition.kind, definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`), definition.outputs.map(port => `${port.name}:${port.dataType}`), definition.exits, definition.presentation.fields]).toEqual(['1.0.0', 'primitive', ['system:string:false'], ['system:string'], ['next'], []]);
+    const registration = registry.getRegistration('memory.notes', '1.0.0')!, { context } = controlledContext();
+    expect(registration.configValidator.safeParse({}).success).toBe(true); expect(registration.configValidator.safeParse({ notes: [] }).success).toBe(false);
+    let notes = [{ id: 'm1', content: '回信开头写“您好”。' }];
+    const withMemory: CapabilityContext = { ...context, session: { memory: { notes: async () => notes } } as unknown as NonNullable<CapabilityContext['session']> };
+    expect((await registration.execute!({}, { system: '你是驿站的员工。' }, withMemory)).outputs).toEqual({ system: `你是驿站的员工。\n\n${memoryText(notes)}` });
+    notes = [{ id: 'm1', content: '回信开头先写称呼，再写“您好”。' }];
+    expect((await registration.execute!({}, {}, withMemory)).outputs).toEqual({ system: memoryText(notes) });
+    notes = [];
+    expect((await registration.execute!({}, { system: '你是驿站的员工。' }, withMemory)).outputs).toEqual({ system: '你是驿站的员工。' });
+    await expect(registration.execute!({}, { system: '你是驿站的员工。' }, context)).rejects.toMatchObject({ diagnostic: { code: 'MEMORY_UNAVAILABLE', source: 'configuration' } });
   });
   it('上下文的四个组件：版本、端口、出口和设置范围', () => {
     const shape = registry.listDefinitions().filter(item => item.id.startsWith('context.') && item.kind === 'primitive').map(item => [item.id, item.version, item.inputs.map(port => `${port.name}:${port.dataType}`), item.outputs.map(port => `${port.name}:${port.dataType}`), item.exits]);

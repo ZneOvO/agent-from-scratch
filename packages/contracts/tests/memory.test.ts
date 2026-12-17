@@ -1,6 +1,6 @@
 // 记忆的格式和改动规则：记、改、划、清空，原话核对，像密码的判断，发给模型的写法。
 import { describe, expect, it } from 'vitest';
-import { activeMemories, applyMemoryAction, emptyMemoryBook, looksLikeCredential, MEMORY_ERROR, MEMORY_INTRO, MEMORY_LIMITS, MemoryBookSchema, memoryNotes, memoryText, projectToolResult, quoteInMessage, toolFailureDisposition, type MemoryAction, type MemoryBook, type MemorySource } from '../src';
+import { activeMemories, applyMemoryAction, emptyMemoryBook, looksLikeCredential, MEMORY_ERROR, MEMORY_INTRO, MEMORY_LIMITS, MemoryBookSchema, memoryNotes, memoryNotesIn, memoryText, projectToolResult, withMemory, quoteInMessage, toolFailureDisposition, type MemoryAction, type MemoryBook, type MemorySource } from '../src';
 
 const run = (quote: string, at = '2026-12-17T14:05:00.000Z'): MemorySource => ({ by: 'run', sessionId: 's2', runId: 'r1', quote, at });
 const panel = (at = '2026-12-17T15:00:00.000Z'): MemorySource => ({ by: 'panel', at });
@@ -112,7 +112,16 @@ describe('发给模型的写法', () => {
     const book = apply(remembered('回信开头写“您好”。', '一封回信不超过 80 个字。', '信里别写钱。'), { kind: 'forget', id: 'm3', source: run('钱的不要了') }).book;
     expect(memoryText(memoryNotes(book))).toBe(`${MEMORY_INTRO}\n- [m1] 回信开头写“您好”。\n- [m2] 一封回信不超过 80 个字。`);
   });
-  it('一条也没有就什么都不接', () => expect(memoryText([])).toBe(''));
+  it('一条也没有就什么都不接', () => { expect(memoryText([])).toBe(''); expect(withMemory('你是员工。', [])).toBe('你是员工。'); });
+  it('内容里有换行：发给模型时还是一行', () => expect(memoryText([{ id: 'm1', content: '开头写\n站长您好' }])).toBe(`${MEMORY_INTRO}\n- [m1] 开头写 站长您好`));
+  it('从请求里认回带了哪几条', () => {
+    const notes = [{ id: 'm1', content: '回信开头写“您好”。' }, { id: 'm4', content: '最后一行写出处。' }];
+    expect(memoryNotesIn([{ role: 'system', content: withMemory('你是员工。', notes) }, { role: 'user', content: '写信' }])).toEqual(notes);
+    expect(memoryNotesIn([{ role: 'system', content: memoryText(notes) }])).toEqual(notes);
+    expect(memoryNotesIn([{ role: 'system', content: '你是员工。' }])).toEqual([]); expect(memoryNotesIn([{ role: 'user', content: memoryText(notes) }])).toEqual([]);
+    // 学员自己在系统提示里写了这句话，后面不是记录，不算。
+    expect(memoryNotesIn([{ role: 'system', content: `${memoryText(notes)}\n\n最后再检查一遍。` }])).toEqual([]);
+  });
 });
 
 describe('工具结果交给模型的样子', () => {

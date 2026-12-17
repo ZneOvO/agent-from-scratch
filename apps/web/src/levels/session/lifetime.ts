@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { WorkspaceServices } from '../../WorkspaceApp';
 import type { SessionControl, SessionControlState } from '../../local-backend/session-control';
-import { skillSnapshot } from '@agent-learning/contracts';
+import { memoryNotes, skillSnapshot } from '@agent-learning/contracts';
 import { getSessionLevel } from '../../../../../packages/levels/src/session-levels';
 import { IndexedSessionStore } from '../../workspace/session-store';
+import { MemoryStore } from '../../workspace/memory-store';
 import { SkillStore } from '../../workspace/skill-store';
 import { webLocksPresence } from '../../workspace/session-presence';
 
@@ -12,6 +13,13 @@ const skillStores = new WeakMap<WorkspaceServices, SkillStore>();
 export function skillStoreFor(services: WorkspaceServices): SkillStore {
   const store = services.skillStore ?? skillStores.get(services) ?? new SkillStore(); skillStores.set(services, store); return store;
 }
+const memoryStores = new WeakMap<WorkspaceServices, MemoryStore>();
+/** 记忆存在哪。演示另给一个库名，不碰学习者自己的。 */
+export function memoryStoreFor(services: WorkspaceServices): MemoryStore {
+  const store = services.memoryStore ?? memoryStores.get(services) ?? new MemoryStore(); memoryStores.set(services, store); return store;
+}
+/** 这一关用不用记忆：规则里开放了“记忆”组件就用。 */
+const usesMemory = (levelId: string) => getSessionLevel(levelId)?.level.authoring.rules.availableCapabilities.some(item => item.id === 'memory.notes') ?? false;
 /** 这一关用不用 Skill：规则里开放了“Skill 清单”就用。 */
 const usesSkills = (levelId: string) => getSessionLevel(levelId)?.level.authoring.rules.availableCapabilities.some(item => item.id === 'skills.list') ?? false;
 const opened = new WeakMap<WorkspaceServices, Map<string, Promise<SessionControl>>>(), stores = new WeakMap<WorkspaceServices, IndexedSessionStore>();
@@ -25,7 +33,10 @@ export function sessionControlFor(services: WorkspaceServices, levelId: string):
     // 后端在页面里，要靠 Web Locks 才知道别的标签页还开不开着。
     // 用 Skill 的关卡：每次运行开始时读一遍可用列表，存进这次运行。
     const skills = usesSkills(levelId) ? async () => skillSnapshot(await skillStoreFor(services).list(workspaceId)) : undefined;
-    const control = await services.sessions!.open({ store, levelId, selectedSession, presence: webLocksPresence(workspaceId), skills });
+    // 用记忆的关卡：“记忆”组件走到时读一遍，三个工具改的也是这一份。
+    const memoryStore = usesMemory(levelId) ? memoryStoreFor(services) : null;
+    const memory = memoryStore ? { notes: async () => memoryNotes(await memoryStore.read(workspaceId)), access: (message: string) => memoryStore.forRun(workspaceId, message), book: () => memoryStore.read(workspaceId) } : undefined;
+    const control = await services.sessions!.open({ store, levelId, selectedSession, presence: webLocksPresence(workspaceId), skills, memory });
     control.subscribe(() => { const { phase, selectedSession } = control.getSnapshot(); if (phase === 'loading' || phase === 'unknown') return; if (selectedSession) localStorage.setItem(key, selectedSession); else localStorage.removeItem(key); });
     return control;
   })();

@@ -25,8 +25,11 @@ export interface SessionLevelRound {
   readonly runs: boolean;
   /** 除了跑完，这一轮还要用上哪种输入才算做过，例如"补充"。 */
   readonly needs?: SessionInputKind;
-  /** 这一轮怎样算做完，由关卡自己判断。不写就用框架的：用这一轮的方案跑完过一次。没有新组件的轮次必须写，框架分不出它和上一轮。 */
-  practised?(archive: SessionArchive): boolean;
+  /**
+   * 这一轮怎样算做完，由关卡自己判断。不写就用框架的：用这一轮的方案跑完过一次。没有新组件的轮次必须写，框架分不出它和上一轮。
+   * archives 是这个工作区里这一关的全部会话，要跨会话判断时用（第八关第 1 轮要两个对话）。
+   */
+  practised?(archive: SessionArchive, archives: readonly SessionArchive[]): boolean;
 }
 /** 作品里要选的一次运行。按做的先后排，最后一个是成品。 */
 export interface SessionDeliveryRun { readonly role: string; readonly title: string }
@@ -58,8 +61,8 @@ export interface SessionLevelDefinition {
   scope(solution: SolutionSpec, round: number): SessionRoundScope;
   /** 示例文字。 */
   inputs(round: number, topic: string): Record<SessionInputKind, string>;
-  /** 一轮里有好几步的关卡：看这个会话做到哪了，给出这一步的示例文字。不写就一直用 inputs 里的当前任务。 */
-  nextInput?(round: number, archive: SessionArchive): string;
+  /** 一轮里有好几步的关卡：看这个会话做到哪了，给出这一步的示例文字。不写就一直用 inputs 里的当前任务。archives 是这一关的全部会话，要跨会话看时用。 */
+  nextInput?(round: number, archive: SessionArchive, archives: readonly SessionArchive[]): string;
   /** 预检用的输入。 */
   fixedInput(topic: string, currentInput: string, maxModelCalls: number): FixedInput;
   /** 通关以后拿来展示、并交给下一关的方案。 */
@@ -98,9 +101,9 @@ export function completedRuns(archive: SessionArchive): { report: RunReport; sol
   return archive.reports.filter(report => report.status === 'completed').sort((a, b) => a.createdAt.localeCompare(b.createdAt)).flatMap(report => { const solution = solutionOfRun(archive, report); return solution ? [{ report, solution }] : []; });
 }
 /** 这个会话有没有把这一轮做过：关卡自己写了就听它的；没写就看有没有用这一轮的方案跑完过一次，该用的输入也真的生效了。不运行的轮次，存下一条输入就算。 */
-export function roundPractised(definition: SessionLevelDefinition, round: number, archive: SessionArchive): boolean {
+export function roundPractised(definition: SessionLevelDefinition, round: number, archive: SessionArchive, archives: readonly SessionArchive[] = [archive]): boolean {
   const wanted = sessionRound(definition, round);
-  if (wanted.practised) return wanted.practised(archive);
+  if (wanted.practised) return wanted.practised(archive, archives);
   if (!wanted.runs) return archive.history.groups.length === 0 && archive.inputs.some(input => input.acceptedAt !== null);
   // 页面每次刷新都会问，找到一次就停。
   return archive.reports.some(report => {

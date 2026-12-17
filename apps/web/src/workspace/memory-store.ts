@@ -1,6 +1,6 @@
 // 记忆：员工记下的站长的工作习惯。存在浏览器里，一个工作区一份，不跟着某一关的方案走，后面几关用的是同一份。
 // 单独一个数据库，不动学习者已有的库。演示另用一个库名。
-// 现在还没有关卡用它；第八关的记忆页和三个工具会从这里读写。细案见 docs/plans/browser-only/level-08-spec.md 第九节。
+// 第八关的记忆页和三个工具从这里读写，后面几关也用同一份。细案见 docs/plans/browser-only/level-08-spec.md 第九节。
 import { openDB } from 'idb';
 import { applyMemoryAction, emptyMemoryBook, MemoryBookSchema } from '@agent-learning/contracts';
 import type { MemoryAccess, MemoryAction, MemoryBook, MemoryOutcome } from '@agent-learning/contracts';

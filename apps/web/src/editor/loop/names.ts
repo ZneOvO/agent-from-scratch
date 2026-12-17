@@ -27,7 +27,9 @@ const byKind: Record<string, string> = {
   'context.check': '检查用量',
   'context.management': '上下文管理',
   'skills.list': 'Skill 清单',
+  'memory.notes': '记忆',
   'skills.resources': 'Skill',
+  'memory.longTerm': '长期记忆',
 };
 type Node = DraftSolution['agents'][number]['flow']['nodes'][number];
 function baseName(node: Node) {

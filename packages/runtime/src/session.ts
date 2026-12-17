@@ -1,4 +1,4 @@
-import { SkillSnapshotSchema } from '@agent-learning/contracts';
+import { MemoryNotesSchema, SkillSnapshotSchema } from '@agent-learning/contracts';
 import type { SkillSnapshot } from '@agent-learning/contracts';
 import { applyCompaction, CONTEXT_BOUNDS, CONTEXT_ERROR, estimateMessageTokens, InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, SessionHistorySchema, SessionMessageGroupSchema, projectToolResult, sha256Hex, thresholdTokens, usedTokens } from '@agent-learning/contracts';
 import type { CompactionDraft, CompactionSettings, ControlledContextHandle, ControlledSessionHandle, InputConsumption, Message, ModelRequest, ModelResponse, SessionExecutionIdentity, SessionContextPort, SessionContextView, SessionInput, SessionPort, TokenUsage, ToolResult } from '@agent-learning/contracts';
@@ -101,6 +101,8 @@ export class RunSession {
     return {
       ...(this.port.context && this.options.windowTokens !== undefined ? { context: this.contextHandle(this.port.context, this.options.windowTokens, signal) } : {}),
       ...(this.port.skills ? { skills: { list: async () => structuredClone(await (this.skills ??= this.port.skills!.list(this.identity, signal).then(value => SkillSnapshotSchema.parse(value)))) } } : {}),
+      // 记忆不存快照：组件每走一次就读一次。接在“消息组装”前面时，一次运行只走一次。
+      ...(this.port.memory ? { memory: { notes: async () => MemoryNotesSchema.parse(await this.port.memory!.notes(this.identity, signal)) } } : {}),
       load: async () => {
         const history = SessionHistorySchema.parse(await this.port.load(this.identity, signal));
         if (history.workspaceId !== this.identity.workspaceId || history.agentSessionId !== this.identity.agentSessionId) throw fault('SESSION_SCOPE', 'Loaded history belongs to a different session.', 'protocol');

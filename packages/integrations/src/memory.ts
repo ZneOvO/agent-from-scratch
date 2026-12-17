@@ -20,7 +20,7 @@ const declaration = (name: MemoryTool, description: string, properties: Record<s
 const QUOTE = text('照抄站长这次消息里的原话，证明是站长亲口说的。');
 /** 三个工具的“填入示例”。说明可以改，名称和参数固定。 */
 export const MEMORY_TOOL_DECLARATIONS: Readonly<Record<MemoryTool, ToolDeclaration>> = Object.freeze({
-  remember: declaration(MEMORY_TOOLS.remember, '把站长亲口交代的一条工作习惯记下来。quote 照抄站长的原话。', { content: text('要记的习惯，一句话说清。'), quote: QUOTE }),
+  remember: declaration(MEMORY_TOOLS.remember, '把站长亲口交代的一条工作习惯记下来。quote 照抄站长的原话。一次回复最多记两条，多的下次回复再记。', { content: text('要记的习惯，一句话说清。'), quote: QUOTE }),
   revise: declaration(MEMORY_TOOLS.revise, '站长改了主意时，改一条记录。旧的那一版留着，不再发给模型。', { id: text('要改的那一条的编号，例如 m3。'), content: text('改成什么。'), quote: QUOTE }),
   forget: declaration(MEMORY_TOOLS.forget, '站长说某条不要了时，划掉一条记录。划掉的不再发给模型。', { id: text('要划掉的那一条的编号，例如 m3。'), quote: QUOTE })
 });

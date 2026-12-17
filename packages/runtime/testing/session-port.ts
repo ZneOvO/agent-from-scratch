@@ -1,5 +1,5 @@
 import { InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, sessionContextView, SessionHistorySchema, SessionInputSchema } from '@agent-learning/contracts';
-import type { CallRecord, CompactionDraft, ContextUsage, InputConsumption, ModelRequest, NextTaskIntent, SaveAcknowledgement, SaveCheckpoint, SessionContextArchive, SessionContextPort, SessionExecutionIdentity, SessionHistory, SessionInput, SessionPort, SessionSkillsPort, SkillSnapshot } from '@agent-learning/contracts';
+import type { CallRecord, CompactionDraft, ContextUsage, InputConsumption, ModelRequest, NextTaskIntent, SaveAcknowledgement, SaveCheckpoint, SessionContextArchive, SessionContextPort, SessionExecutionIdentity, SessionHistory, SessionInput, SessionMemoryPort, SessionPort, SessionSkillsPort, SkillSnapshot, MemoryNote } from '@agent-learning/contracts';
 import { abortable, fault } from '../src/fault';
 import { sessionDigest } from '../src/session';
 
@@ -12,6 +12,8 @@ export interface MemorySessionPortOptions {
   history?: SessionHistory;
   /** 写了才有 Skill 可用列表。每次 list 都照现在的内容返回，测试可以中途改它。 */
   skills?: SkillSnapshot;
+  /** 写了才有记忆。每次 notes 都照现在的内容返回，测试可以中途改它。 */
+  memory?: MemoryNote[];
   automaticTasksStarted?: number;
   autoAcknowledge?: boolean;
   autoConfirmConsumption?: boolean;
@@ -44,6 +46,9 @@ export class MemorySessionPort implements SessionPort {
   readonly skills?: SessionSkillsPort;
   /** 运行问了几次可用列表。 */
   skillReads = 0;
+  readonly memory?: SessionMemoryPort;
+  /** 运行取了几次记忆。 */
+  memoryReads = 0;
   constructor(private readonly options: MemorySessionPortOptions) {
     this.identity = structuredClone(options.identity);
     if (options.initial) {
@@ -52,6 +57,7 @@ export class MemorySessionPort implements SessionPort {
       this.sequence = initial.sequence;
     }
     if (options.skills) this.skills = { list: async identity => { this.assert(identity); this.skillReads++; return structuredClone(options.skills!); } };
+    if (options.memory) this.memory = { notes: async identity => { this.assert(identity); this.memoryReads++; return structuredClone(options.memory!); } };
     let context = options.context;
     if (context) this.context = {
       read: async identity => { this.assert(identity); return structuredClone(sessionContextView({ session: this.identity, history: this.history, context })); },

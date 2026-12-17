@@ -1,10 +1,13 @@
 // 一次模型调用的上下文：由哪些部分组成，各占多少 token。只算给人看，不影响运行、判分和方案身份。
 // 服务商只返回总数，不说每一部分各占多少。所以总数用真实的，各部分按字数分摊。
-import { estimateTextTokens, reasoningText, SKILL_LIST_INTRO, SUMMARY_PREFIX, usageWithoutReasoning } from '@agent-learning/contracts';
+import { estimateTextTokens, isMemoryTool, MEMORY_INTRO, memoryNotesIn, reasoningText, SKILL_LIST_INTRO, SUMMARY_PREFIX, usageWithoutReasoning } from '@agent-learning/contracts';
 import type { Message, ModelRequest, ModelResponse } from '@agent-learning/contracts';
 
-/** skillList：系统提示里的 Skill 清单；skillBody：read_skill 读回来的正文。只有用 Skill 的关卡才会有这两块。 */
-export type ContextPartId = 'system' | 'skillList' | 'tools' | 'summary' | 'user' | 'reasoning' | 'assistant' | 'toolResult' | 'skillBody';
+/**
+ * skillList：系统提示里的 Skill 清单；skillBody：read_skill 读回来的正文。只有用 Skill 的关卡才会有这两块。
+ * memory：系统提示里站长的习惯；memoryTool：remember、revise、forget 的结果。只有用记忆的关卡才会有这两块。
+ */
+export type ContextPartId = 'system' | 'skillList' | 'memory' | 'tools' | 'summary' | 'user' | 'reasoning' | 'assistant' | 'toolResult' | 'skillBody' | 'memoryTool';
 export interface ContextPart {
   readonly id: ContextPartId;
   readonly label: string;
@@ -28,7 +31,8 @@ export interface ContextUsage {
 }
 export interface RunUsage { readonly inputTokens: number; readonly outputTokens: number; readonly reasoningTokens: number; readonly estimated: boolean; readonly calls: number }
 
-const labels: Record<ContextPartId, string> = { system: '系统提示', skillList: 'Skill 清单', tools: '工具定义', summary: '摘要', user: '用户消息', reasoning: '模型的思考', assistant: '模型回答', toolResult: '工具结果', skillBody: 'Skill 正文' };
+const labels: Record<ContextPartId, string> = { system: '系统提示', skillList: 'Skill 清单', memory: '站长的习惯', tools: '工具定义', summary: '摘要', user: '用户消息', reasoning: '模型的思考', assistant: '模型回答', toolResult: '工具结果', skillBody: 'Skill 正文', memoryTool: '记忆工具' };
+const MEMORY_TOOL_LABELS: Record<string, string> = { remember: '记一条', revise: '改一条', forget: '划一条' };
 const order = Object.keys(labels) as ContextPartId[];
 const byRole: Record<Message['role'], ContextPartId> = { system: 'system', user: 'user', assistant: 'assistant', tool: 'toolResult' };
 /** read_skill 的结果回传给模型时只有名称和正文两项（见 contracts 的 projectToolResult）。是的话返回名称。 */
@@ -41,25 +45,57 @@ export function skillBodyName(message: Message): string | null {
     return keys.length === 2 && typeof skill === 'string' && skill !== '' && typeof Reflect.get(value, 'body') === 'string' ? skill : null;
   } catch { return null; }
 }
+/** 每个工具请求的编号对应哪个工具，用来认出记忆工具的结果。 */
+function toolNames(messages: readonly Message[]): Map<string, string> {
+  return new Map(messages.flatMap(message => message.role === 'assistant' ? (message.tool_calls ?? []).map(call => [call.id, call.function.name] as const) : []));
+}
+/** 记忆工具的结果是哪个工具的。不是返回 null。 */
+export function memoryToolName(message: Message, names: ReadonlyMap<string, string>): string | null {
+  if (message.role !== 'tool') return null;
+  const name = names.get(message.tool_call_id);
+  return name !== undefined && isMemoryTool(name) ? name : null;
+}
 /** 摘要也是一条用户消息，靠固定的开头认出来。 */
-const partOf = (message: Message): ContextPartId => message.role === 'user' && message.content.startsWith(SUMMARY_PREFIX) ? 'summary' : skillBodyName(message) !== null ? 'skillBody' : byRole[message.role];
+const partOf = (message: Message, names: ReadonlyMap<string, string>): ContextPartId => message.role === 'user' && message.content.startsWith(SUMMARY_PREFIX) ? 'summary' : skillBodyName(message) !== null ? 'skillBody' : memoryToolName(message, names) !== null ? 'memoryTool' : byRole[message.role];
+/** 接在系统提示最后的一段：固定的一句开头，后面每项一行“- ”。认出来就返回前后两段。 */
+function splitTail(content: string, intro: string): { before: string; tail: string } | null {
+  const at = content.lastIndexOf(intro);
+  if (at < 0 || (at > 0 && !content.slice(0, at).endsWith('\n\n'))) return null;
+  const lines = content.slice(at + intro.length).split('\n');
+  if (lines[0] !== '' || lines.length < 2 || lines.slice(1).some(line => !line.startsWith('- '))) return null;
+  return { before: content.slice(0, Math.max(0, at - 2)), tail: content.slice(at) };
+}
+/** “记忆”组件把站长的习惯接在系统提示的最后（Skill 清单后面）。认出来就返回前后两段和条数。 */
+export function splitMemory(content: string): { before: string; memory: string; count: number } | null {
+  const split = splitTail(content, MEMORY_INTRO);
+  return split ? { before: split.before, memory: split.tail, count: memoryNotesIn([{ role: 'system', content: split.tail }]).length } : null;
+}
 /** “Skill 清单”组件把清单接在系统提示的最后：固定的一句开头，后面每份 Skill 一行。认出来就返回前后两段。 */
 export function splitSkillList(content: string): { before: string; list: string } | null {
-  const at = content.lastIndexOf(SKILL_LIST_INTRO);
-  if (at < 0 || (at > 0 && !content.slice(0, at).endsWith('\n\n'))) return null;
-  const lines = content.slice(at + SKILL_LIST_INTRO.length).split('\n');
-  if (lines[0] !== '' || lines.length < 2 || lines.slice(1).some(line => !line.startsWith('- '))) return null;
-  return { before: content.slice(0, Math.max(0, at - 2)), list: content.slice(at) };
+  const split = splitTail(content, SKILL_LIST_INTRO);
+  return split ? { before: split.before, list: split.tail } : null;
 }
-/** 每条消息归到哪一块。带清单的系统提示拆成两条：前面是系统提示，后面是 Skill 清单。 */
+/** 系统提示拆成几条：前面是系统提示，接着是 Skill 清单，最后是站长的习惯。没有的那块不出现。 */
+function splitSystem(message: Extract<Message, { role: 'system' }>): { id: ContextPartId; message: Message }[] {
+  const memory = splitMemory(message.content), rest = memory ? memory.before : message.content, list = splitSkillList(rest);
+  return [
+    ...(list ? [...list.before ? [{ id: 'system' as const, message: { ...message, content: list.before } }] : [], { id: 'skillList' as const, message: { ...message, content: list.list } }] : rest ? [{ id: 'system' as const, message: { ...message, content: rest } }] : []),
+    ...(memory ? [{ id: 'memory' as const, message: { ...message, content: memory.memory } }] : [])
+  ];
+}
+/** 每条消息归到哪一块。 */
 function sorted(messages: readonly Message[]): { id: ContextPartId; message: Message }[] {
-  return messages.flatMap(message => {
-    const split = message.role === 'system' ? splitSkillList(message.content) : null;
-    // 带着思考的模型消息也算两块：思考一块，回答一块。
-    if (!split) return [...thoughts(message) ? [{ id: 'reasoning' as const, message }] : [], { id: partOf(message), message }];
-    return [...split.before ? [{ id: 'system' as const, message: { ...message, content: split.before } }] : [], { id: 'skillList' as const, message: { ...message, content: split.list } }];
-  });
+  const names = toolNames(messages);
+  // 带着思考的模型消息算两块：思考一块，回答一块。
+  return messages.flatMap(message => message.role === 'system' ? splitSystem(message) : [...thoughts(message) ? [{ id: 'reasoning' as const, message }] : [], { id: partOf(message, names), message }]);
 }
+/** “记一条、划一条”：按出现的先后，同一种不止一次写次数。 */
+function memoryToolLabel(messages: readonly Message[], names: ReadonlyMap<string, string>): string {
+  const kinds = messages.map(message => MEMORY_TOOL_LABELS[memoryToolName(message, names) ?? ''] ?? labels.memoryTool);
+  return [...new Set(kinds)].map(kind => { const times = kinds.filter(item => item === kind).length; return times > 1 ? `${kind}（${times} 次）` : kind; }).join('、');
+}
+/** “站长的习惯（4 条）”。 */
+const memoryLabel = (messages: readonly Message[]) => `${labels.memory}（${messages.reduce((total, message) => total + (splitMemory(message.content ?? '')?.count ?? 0), 0)} 条）`;
 /** “Skill 正文：a、b”。同一份读了不止一次标“重复读取”；sent 给了而里面没有这条结果，标“尚未发送”。 */
 function skillBodyLabel(messages: readonly Message[], sent: Pick<ModelRequest, 'messages'> | null | undefined): string {
   const names = messages.map(message => skillBodyName(message)!), delivered = sent ? new Set(sent.messages.flatMap(message => message.role === 'tool' ? [message.tool_call_id] : [])) : null;
@@ -98,7 +134,7 @@ export function earlierMessages(firstRequest: Pick<ModelRequest, 'messages'>): r
  */
 export function contextUsage(request: Pick<ModelRequest, 'messages' | 'tools'>, usage: ModelResponse['usage'], firstRequest: Pick<ModelRequest, 'messages'> = request, sent?: Pick<ModelRequest, 'messages'> | null): ContextUsage {
   const toolText = request.tools.length ? JSON.stringify(request.tools) : '';
-  const pieces = sorted(request.messages), groups = order.map(id => ({ id, messages: pieces.filter(piece => piece.id === id).map(piece => piece.message) }));
+  const names = toolNames(request.messages), pieces = sorted(request.messages), groups = order.map(id => ({ id, messages: pieces.filter(piece => piece.id === id).map(piece => piece.message) }));
   const texts = groups.map(group => group.id === 'tools' ? toolText : group.messages.map(group.id === 'reasoning' ? thoughts : messageText).join(''));
   const weights = texts.map(characters), sum = weights.reduce((a, b) => a + b, 0);
   const real = usage?.inputTokens ?? null, inputTokens = real ?? texts.reduce((total, text) => total + estimateTextTokens(text), 0);
@@ -106,7 +142,7 @@ export function contextUsage(request: Pick<ModelRequest, 'messages' | 'tools'>, 
   const earlier = earlierMessages(firstRequest).reduce((total, message) => total + characters(messageText(message) + thoughts(message)), 0);
   return {
     inputTokens, estimated: real === null, outputTokens: usage?.outputTokens ?? null, reasoningTokens: usage?.reasoningTokens ?? 0,
-    parts: groups.flatMap((group, index) => weights[index] ? [{ id: group.id, label: group.id === 'skillBody' ? skillBodyLabel(group.messages, sent) : labels[group.id], tokens: tokens[index]!, share: weights[index]! / sum, messages: group.messages }] : []),
+    parts: groups.flatMap((group, index) => weights[index] ? [{ id: group.id, label: group.id === 'skillBody' ? skillBodyLabel(group.messages, sent) : group.id === 'memory' ? memoryLabel(group.messages) : group.id === 'memoryTool' ? memoryToolLabel(group.messages, names) : labels[group.id], tokens: tokens[index]!, share: weights[index]! / sum, messages: group.messages }] : []),
     earlierTokens: sum ? Math.round(inputTokens * Math.min(1, earlier / sum)) : 0,
   };
 }

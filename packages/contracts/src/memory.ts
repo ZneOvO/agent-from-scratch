@@ -156,12 +156,26 @@ export function applyMemoryAction(input: MemoryBook, action: MemoryAction): { bo
 /** 发给模型的一条：只有 id 和内容。来源太长，不发。 */
 export const MemoryNoteSchema = z.strictObject({ id: MemoryIdSchema, content: z.string().min(1) });
 export type MemoryNote = z.infer<typeof MemoryNoteSchema>;
+/** 一次读到的全部有效记录。 */
+export const MemoryNotesSchema = z.array(MemoryNoteSchema).max(MEMORY_LIMITS.maxActive);
 export const memoryNotes = (book: Pick<MemoryBook, 'entries'>): MemoryNote[] => activeMemories(book).map(({ id, content }) => ({ id, content }));
 /** 记忆接在系统提示后面时，开头固定的那一句。 */
 export const MEMORY_INTRO = '下面是站长以前亲口交代的工作习惯，干活时照着做。和这次任务的要求冲突时，照这次任务的要求。';
-/** “记忆”组件接上去的文字。一条也没有就什么都不接。 */
+/** “记忆”组件接上去的文字。一条也没有就什么都不接。每条占一行：内容里的换行换成空格。 */
 export function memoryText(notes: readonly MemoryNote[]): string {
-  return notes.length ? [MEMORY_INTRO, ...notes.map(note => `- [${note.id}] ${note.content}`)].join('\n') : '';
+  return notes.length ? [MEMORY_INTRO, ...notes.map(note => `- [${note.id}] ${note.content.replace(/\s*\n\s*/g, ' ')}`)].join('\n') : '';
+}
+/**
+ * 反过来：一次请求的系统提示里带了哪几条习惯（运行记录和判定用）。
+ * 认的是 memoryText 的写法，接在系统提示最后；没有就是空的。
+ */
+export function memoryNotesIn(messages: readonly { role: string; content?: string | null }[]): MemoryNote[] {
+  const system = messages.find(message => message.role === 'system')?.content ?? '', at = system.lastIndexOf(MEMORY_INTRO);
+  if (at < 0 || (at > 0 && !system.slice(0, at).endsWith('\n\n'))) return [];
+  const lines = system.slice(at + MEMORY_INTRO.length).split('\n');
+  if (lines[0] !== '') return [];
+  const notes = lines.slice(1).map(line => /^- \[(m[1-9]\d*)\] (.*)$/u.exec(line));
+  return notes.length && notes.every(match => match !== null) ? notes.map(match => ({ id: match![1]!, content: match![2]! })) : [];
 }
 
 /**
@@ -169,3 +183,7 @@ export function memoryText(notes: readonly MemoryNote[]): string {
  * apply 读、算、存在同一个事务里做，存不进去就抛错（工具结果报“没存上”）。
  */
 export interface MemoryAccess { readonly message: string; apply(action: MemoryAction): Promise<MemoryOutcome> }
+/** 系统提示（可能已经接了 Skill 清单）和记忆之间空一行。没接系统提示时只有记忆；一条也没有就原样返回。 */
+export function withMemory(system: string | undefined, notes: readonly MemoryNote[]): string {
+  return [system ?? '', memoryText(notes)].filter(part => part !== '').join('\n\n');
+}

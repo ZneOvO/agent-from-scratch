@@ -1,6 +1,6 @@
 // “Skill 清单”组件（第七关起用）：把这次运行的可用列表里每份 Skill 的名称和用途，接在系统提示后面。正文不在这里，要用 read_skill 读。
 // 和别的组件一样，自己不存东西：可用列表通过 runtime 给的 context.session.skills 拿，是运行开始时存下的那一份。
-// 没有设置。清单的写法是固定的，在 contracts 的 skill.ts 里。定义会算进方案身份：发布以后要改行为，就出新版本，不要改这里。
+// 没有设置。清单的写法是固定的，在 contracts 的 skill.ts 里。
 // 这里还有第七关的通关奖励“Skill”：只给人看、只能展开的复合组件。
 import { z } from 'zod';
 import { FlowSpecSchema, IdSchema, JsonObjectSchema, JsonValueSchema, SKILL_READ_ERROR, withSkillList } from '@agent-learning/contracts';
