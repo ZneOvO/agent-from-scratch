@@ -29,7 +29,7 @@ const PROFILES = {
   whale: {
     // 老实，实在，有点笨手笨脚。说短话，不绕弯，偶尔冒一句傻话。
     name: 'DeepSeek', trait: '憨厚可爱', ring: '喂喂？是驿站吗？我、我想来上班！',
-    frames: { idle: 1 }, face: { x: .21, y: .08, size: .51 },
+    frames: { idle: 4, talk: 4, work: 4, happy: 4, confused: 4 }, face: { x: .255, y: .085, size: .485 },
     intro: [
       '站长好！我是{员工}，往后这根线归我接。',
       '我不太会说漂亮话，念信可认真了。',
@@ -51,7 +51,7 @@ const PROFILES = {
   dragon: {
     // 不急不慢，有条理。不训人，也不卖弄。
     name: 'GPT', trait: '沉稳冷静', ring: '您好，我来应聘。现在方便说话吗？',
-    frames: { idle: 1 }, face: { x: .205, y: .07, size: .53 },
+    frames: { idle: 4, talk: 4, work: 4, happy: 4, confused: 4 }, face: { x: .235, y: .06, size: .52 },
     intro: [
       '站长，您好。我是{员工}。',
       '我的习惯是先列清单，再动手。',
@@ -73,7 +73,7 @@ const PROFILES = {
   cat: {
     // 爱闹，爱接话，用感叹号最多。闹归闹，提示要说对。
     name: 'Gemini', trait: '调皮活泼', ring: '喂喂？猜猜我是谁！……啊，我是来应聘的。',
-    frames: { idle: 1 }, face: { x: .22, y: .11, size: .52 },
+    frames: { idle: 4, talk: 4, work: 4, happy: 4, confused: 4 }, face: { x: .235, y: .105, size: .5 },
     intro: [
       '站长！我是{员工}，两只耳朵都竖着呢。',
       '有好玩的信先给我，不好玩的也给我。',
@@ -95,7 +95,7 @@ const PROFILES = {
   reader: {
     // 客气，从容，说话像写信。不用感叹号。
     name: 'Claude', trait: '成熟优雅', ring: '您好，冒昧打扰。请问驿站还招人吗？',
-    frames: { idle: 1 }, face: { x: .2, y: .04, size: .54 },
+    frames: { idle: 4, talk: 4, work: 4, happy: 4, confused: 4 }, face: { x: .235, y: .035, size: .515 },
     intro: [
       '站长，您好。我是{员工}，幸会。',
       '您慢慢说，我会听完再回。',

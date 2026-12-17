@@ -56,7 +56,7 @@ const arrival = useArrival({ model: modelName, ready });
 | `level-01.ts` | 第一关的台词，照抄[第一关细案](../../../../docs/plans/browser-only/level-01-redesign-spec.md) |
 | `level-02.ts`–`level-05.ts` | 第 2–5 关的台词，照抄[细案](../../../../docs/plans/browser-only/levels-01-05-storyline-spec.md)第五节 |
 | `level-06.ts`–`level-08.ts` | 第 6–8 关的台词，照抄各关的细案 |
-| `EmployeePortrait.tsx` | 人物：播放帧、缺图退回、剪影 |
+| `EmployeePortrait.tsx` | 人物：播放帧、换动作时等新图到齐、缺图退回、剪影 |
 | `EmployeeCard.tsx`、`EmployeeFace.tsx`、`StaffPicker.tsx`、`StoryDialog.tsx`、`LevelScenes.tsx`、`seen.ts`、`story.css` | 员工卡、选人的窗口、对话框、一关的开场和收尾、看过的记录、样式 |
 | `preview/` | 预览页，入口是 `apps/web/story-preview.html` |
 
@@ -72,9 +72,20 @@ const arrival = useArrival({ model: modelName, ready });
 2. 图放进 `apps/web/public/characters/<id>/`，文件名 `<id>-<状态>-<帧号>.webp`，帧号从 1 开始。
 3. 在 `apps/web/public/characters/manifest.json` 里登记每张图的来源、大小和 SHA-256。没登记或超过限额，测试会报。
 
-给已有的员工加动态帧，同样是放图、改 `frames` 里的帧数、登记。例如 `frames: { idle: 4, work: 4 }`。
+## 动态帧
 
-图的要求：560×560 透明底，人物高约 536px，脚底在 552px 处，同一状态的几帧位置和大小一致。
+四位员工的待机、说话、干活、高兴、困惑都有 4 帧，每帧 260 毫秒，循环播放。**桌子满了**和**整理**还没有帧：放待机的 4 帧，再加整体的抖动和摇摆。
+
+补一个动作：
+
+1. 放图，文件名同上。
+2. 在 `employees.ts` 里给这位员工的 `frames` 加一项，例如 `full: 4`。
+3. 在素材清单里登记。
+4. 打开预览页看头像。`face` 是头像裁哪里，一位员工的所有动作共用一个，头偏了就调它。
+
+换动作时，新图到齐以前先放原来的动作。“减少动态效果”只加载并显示第 1 帧。
+
+图的要求：560×560 透明底，人物高约 536px，脚底在 552px 处，同一状态的几帧位置和大小一致。一个状态不超过 300 KB，一个员工不超过 2 MB。画法见[员工形象提示词](../../../../docs/plans/learner-experience/character-art-prompts.md)。
 
 ## 加一关的台词
 
