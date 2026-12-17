@@ -181,7 +181,7 @@ function validateNodeBindings(node: NodeSpec, solution: SolutionSpec, rules: Bui
     if (config.tools.length && !config.requiredCapabilities.includes('toolCalls')) fail('MODEL_CAPABILITY_REQUIREMENT', node.id, ['config', 'requiredCapabilities'], 'Tool declarations require an explicit toolCalls capability requirement');
     const description = options.bindingDescriptions?.find(item => item.bindingId === config.bindingId);
     if (options.bindingDescriptions && !description) fail('BINDING_DESCRIPTION', node.id, ['config', 'bindingId'], 'No trusted capability description is supplied for this binding');
-    for (const capability of needed) if (description && description.capabilities[capability] !== 'known') fail('MODEL_CAPABILITY_UNSUPPORTED', node.id, ['config', 'bindingId'], `Binding does not have verified ${capability} support`);
+    for (const capability of needed) if (description?.capabilities[capability] === 'unsupported') fail('MODEL_CAPABILITY_UNSUPPORTED', node.id, ['config', 'bindingId'], `Binding does not support ${capability}`);
   } else if (node.kind === 'tools.execute') {
     const config = (node.version === '1.1.0' || node.version === '2.0.0' ? LoopToolsConfig : ToolsConfig).parse(node.config);
     const perResponse = node.version === '1.0.0' ? rules.limits.maxToolCalls : Math.min(rules.limits.maxToolCalls, toolRequestsPerResponse(rules.limits));

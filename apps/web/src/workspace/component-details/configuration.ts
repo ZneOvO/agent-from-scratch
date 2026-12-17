@@ -1,4 +1,4 @@
-import { CANVAS_CURRENT_BUDGET, CANVAS_LEGACY_BUDGET, CanvasBudgetPolicySchema, NEW_MODEL_OUTPUT_TOKENS, type CanvasBudgetPolicy } from '@agent-learning/contracts';
+import { CANVAS_CURRENT_BUDGET, CANVAS_LEGACY_BUDGET, CanvasBudgetPolicySchema, MAX_MODEL_OUTPUT_TOKENS, type CanvasBudgetPolicy } from '@agent-learning/contracts';
 import { CanvasNodeSchema } from '@agent-learning/contracts';
 import type { CanvasNode, LimitSpec, ModelBinding } from '@agent-learning/contracts';
 import { CanvasModelConfig, CanvasSystemConfig, LoopToolsConfig, stableJson } from '../../../../../packages/capabilities/src';
@@ -54,7 +54,7 @@ export function configurationRequest(documentKey: string, document: CanvasDocume
   }
   if (node.kind === 'llm.call') {
     const maxOutputTokens = Number(draft.maxOutputTokens);
-    if (draft.adoptOutputDefault) limits = { ...limits, maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS };
+    if (draft.adoptOutputDefault) limits = { ...limits, maxOutputTokens: MAX_MODEL_OUTPUT_TOKENS };
     if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > limits.maxOutputTokens) return `输出上限需要是 1–${limits.maxOutputTokens} 之间的整数。`;
     config = { ...config, maxOutputTokens, requiredCapabilities: [...draft.requiredCapabilities] };
     if (!CanvasModelConfig.safeParse(config).success) return '模型配置无效；工具定义必须来自输入端口。';

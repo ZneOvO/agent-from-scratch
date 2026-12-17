@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { type ModelBinding } from '@agent-learning/contracts';
-import { describeChatBinding, READ_WEBPAGE_DECLARATION, serializeChatRequestBody } from '../src';
+import { describeChatBinding, READ_WEBPAGE_DECLARATION, serializeModelRequestBody } from '../src';
 import { binding, FAKE_SECRET, harness, modelRequest, sse, textChunk, wire } from './fixtures';
 
 const commandCode: ModelBinding = { ...binding, endpoint: 'https://api.commandcode.ai/provider/v1', model: 'deepseek/deepseek-v4.1-flash', options: {} };
 const request = { ...modelRequest, maxOutputTokens: 4096, tools: [READ_WEBPAGE_DECLARATION], requiredCapabilities: ['streaming', 'toolCalls', 'jsonOutput'] as const };
 const makeRequest = () => ({ ...request, requiredCapabilities: [...request.requiredCapabilities] });
 
-describe('Command Code exact non-thinking Chat Completions support', () => {
-  it.each(['/provider/v1', '/provider/v1/', '/provider/v1/chat/completions'])('supports only the catalogued model on %s and explicitly disables thinking', async path => {
-    const selected = { ...commandCode, endpoint: `https://api.commandcode.ai${path}` };
+describe('Command Code Chat Completions', () => {
+  it.each(['/provider/v1', '/provider/v1/', '/provider/v1/chat/completions'])('sends the catalogued model on %s and turns thinking off with its own value', async path => {
+    const selected: ModelBinding = { ...commandCode, endpoint: `https://api.commandcode.ai${path}`, options: { thinking: 'disabled' } };
     const h = harness(() => wire(sse(textChunk('{"ok":true}', 'stop'), { choices: [], usage: { prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 } }, '[DONE]'), { chunkSize: 1 }), { modelBinding: selected });
     try {
       expect(describeChatBinding(selected)).toEqual({ bindingId: binding.bindingId, capabilities: { streaming: 'known', toolCalls: 'known', jsonOutput: 'known' }, diagnostics: [] });
@@ -20,35 +20,25 @@ describe('Command Code exact non-thinking Chat Completions support', () => {
       expect(sent.url.href).toBe('https://api.commandcode.ai/provider/v1/chat/completions');
       expect(sent.headers.authorization).toBe(`Bearer ${FAKE_SECRET}`);
       expect(JSON.parse(sent.body!)).toEqual({ model: commandCode.model, messages: [{ role: 'user', content: 'Explain an agent.' }], stream: true, stream_options: { include_usage: true }, max_tokens: 4096, tools: [READ_WEBPAGE_DECLARATION], response_format: { type: 'json_object' }, reasoning_effort: 'off' });
-      expect(sent.body).toBe(serializeChatRequestBody(selected, makeRequest()));
-      expect(sent.body).toBe(serializeChatRequestBody({ ...selected, options: { thinking: 'disabled' } }, makeRequest()));
+      expect(sent.body).toBe(serializeModelRequestBody(selected, makeRequest()));
       expect(h.records.every(record => record.origin === 'test')).toBe(true);
     } finally { h.vault.disposeSession('session-1'); }
   });
 
   it.each([
-    ['https://api.commandcode.ai', commandCode.model],
-    ['https://api.commandcode.ai/v1', commandCode.model],
-    ['https://api.commandcode.ai/provider/v1/other', commandCode.model],
-    ['https://api.commandcode.ai/provider/v1/chat/completions/', commandCode.model],
-    ['https://api.commandcode.ai/provider/v1?route=other', commandCode.model],
-    ['https://api.commandcode.ai/provider/v1#other', commandCode.model],
+    [commandCode.endpoint, 'deepseek/deepseek-v4-pro'],
     ['https://api.commandcode.ai.evil.example/provider/v1', commandCode.model],
-    ['http://api.commandcode.ai/provider/v1', commandCode.model],
-    [commandCode.endpoint, 'deepseek/deepseek-v4-flash'],
-    [commandCode.endpoint, 'deepseek/deepseek-v4.1-flash-fast'],
-    [commandCode.endpoint, 'deepseek-v4.1-flash'],
     ['https://compatible.example/provider/v1', commandCode.model],
-    ['https://api.deepseek.com/custom', binding.model]
-  ])('keeps unverified pair %s + %s unknown and does not inject provider options', (endpoint, model) => {
+    ['https://api.deepseek.com', 'deepseek-v4-pro'],
+  ])('untried pair %s + %s is described as unknown, not refused, and gets no option the learner did not choose', (endpoint, model) => {
     const selected = { ...commandCode, endpoint, model };
-    expect(describeChatBinding(selected).capabilities).toMatchObject({ toolCalls: 'unknown', jsonOutput: 'unknown' });
-    const body = JSON.parse(serializeChatRequestBody(selected, makeRequest()));
+    expect(describeChatBinding(selected)).toMatchObject({ capabilities: { toolCalls: 'unknown', jsonOutput: 'unknown' }, diagnostics: [] });
+    const body = JSON.parse(serializeModelRequestBody(selected, makeRequest()));
     expect(body).not.toHaveProperty('thinking'); expect(body).not.toHaveProperty('reasoning_effort');
-    expect(describeChatBinding({ ...selected, options: { thinking: 'disabled' } }).diagnostics).toContainEqual(expect.objectContaining({ code: expect.stringMatching(/^(PROVIDER_OPTION_UNKNOWN|MODEL_CONFIGURATION)$/) }));
   });
 
-  it('continues an SSE tool call using null assistant content and matching tool result without a reasoning replay', async () => {
+  it('continues an SSE tool call using null assistant content and matching tool result when thinking is off', async () => {
+    const off: ModelBinding = { ...commandCode, options: { thinking: 'disabled' } };
     let calls = 0;
     const h = harness(() => wire(calls++ === 0 ? sse(
       { choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call-page', type: 'function', function: { name: 'read_', arguments: '{"url":' } }] }, finish_reason: null }] },
@@ -56,10 +46,10 @@ describe('Command Code exact non-thinking Chat Completions support', () => {
     ) : sse(textChunk('{"summary":"page"}', 'stop'), '[DONE]'), { chunkSize: 1 }), { modelBinding: commandCode });
     const context = { ...h.context, contextMeasurement: 'wireMessages' as const, limits: { ...h.context.limits, maxOutputTokens: 4096 } };
     try {
-      const first = await h.model.callModel(commandCode, makeRequest(), context);
+      const first = await h.model.callModel(off, makeRequest(), context);
       expect(first.message).toEqual({ role: 'assistant', content: null, tool_calls: [{ id: 'call-page', type: 'function', function: { name: 'read_webpage', arguments: '{"url":"https://example.com"}' } }] });
       const messages = [...modelRequest.messages, { ...first.message, messageId: 'internal-assistant' }, { role: 'tool' as const, content: 'full page', tool_call_id: 'call-page', messageId: 'internal-tool' }];
-      expect(await h.model.callModel(commandCode, { ...makeRequest(), messages }, context)).toMatchObject({ completion: 'complete', finishReason: 'stop' });
+      expect(await h.model.callModel(off, { ...makeRequest(), messages }, context)).toMatchObject({ completion: 'complete', finishReason: 'stop' });
       expect(h.dispatch).toHaveBeenCalledTimes(2);
       const body = JSON.parse(h.dispatch.mock.calls[1]![0].body!);
       expect(body.messages).toEqual([{ role: 'user', content: 'Explain an agent.' }, first.message, { role: 'tool', content: 'full page', tool_call_id: 'call-page' }]);
@@ -67,13 +57,11 @@ describe('Command Code exact non-thinking Chat Completions support', () => {
     } finally { h.vault.disposeSession('session-1'); }
   });
 
-  it('rejects enabled thinking, excess tokens, unknown tools and unfixed origin before dispatch', async () => {
+  it('rejects excess tokens and unfixed origin before dispatch', async () => {
     const h = harness(() => wire(sse(textChunk('ok', 'stop'), '[DONE]')), { modelBinding: commandCode });
     const context = { ...h.context, limits: { ...h.context.limits, maxOutputTokens: 4096 } };
     try {
-      await expect(h.model.callModel({ ...commandCode, options: { thinking: 'enabled' } }, makeRequest(), context)).rejects.toMatchObject({ diagnostic: { code: 'THINKING_UNSUPPORTED' } });
       await expect(h.model.callModel(commandCode, { ...makeRequest(), maxOutputTokens: 4097 }, context)).rejects.toMatchObject({ diagnostic: { code: 'MODEL_REQUEST_LIMIT' } });
-      await expect(h.model.callModel({ ...commandCode, model: 'other' }, makeRequest(), context)).rejects.toMatchObject({ diagnostic: { code: 'MODEL_CAPABILITY_UNKNOWN' } });
       await expect(h.model.callModel(binding, modelRequest, context)).rejects.toMatchObject({ diagnostic: { code: 'CREDENTIAL_NOT_FIXED' } });
       expect(h.dispatch).not.toHaveBeenCalled();
     } finally { h.vault.disposeSession('session-1'); }

@@ -21,9 +21,9 @@ describe('tool loop shared wire and public contracts', () => {
     expect(ExecutionProfileSchema.shape.contextMeasurement.safeParse('wireMessages').success).toBe(true);
     expect(INITIAL_LEVEL_LIMITS['call-tools'].maxContextCodePoints).toBe(24_000);
     for (const value of [1, 7, 4.5]) expect(() => toolLoopLimits(value)).toThrow(RangeError);
-    for (const value of [2, 4, 6]) expect(toolLoopLimits(value)).toMatchObject({ maxModelCalls: value, maxContextCodePoints: 197_632, maxOutputTokens: 8_192, maxToolCalls: 4 });
+    for (const value of [2, 4, 6]) expect(toolLoopLimits(value)).toMatchObject({ maxModelCalls: value, maxContextCodePoints: 197_632, maxOutputTokens: 32_768, maxToolCalls: 4 });
     expect(canvasOutputBudget('build-loop')).toBe(2_048);
-    expect(canvasOutputBudget('build-loop', CANVAS_CURRENT_BUDGET)).toBe(8_192);
+    expect(canvasOutputBudget('build-loop', CANVAS_CURRENT_BUDGET)).toBe(32_768);
     expect(() => toolLoopLimits(0)).toThrow(RangeError);
   });
   it('does not confuse an associated tool error with authority to recover', () => {

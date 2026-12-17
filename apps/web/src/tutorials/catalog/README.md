@@ -16,7 +16,7 @@
 
 一个数组，六项，顺序就是课程顺序。每一项：
 
-- `levelId`、`title`；`contentVersion`，第一到第五关是 `2.2.0`，第六关是 `1.0.1`；`introRevision`，第一、二关是 `3`，第三到第五关是 `2`，第六关是 `1`。加一会让学习者重读这一关的入门导览；
+- `levelId`、`title`；`contentVersion`，第一到第三关是 `2.3.1`，第四、五关是 `2.3.2`，第六关是 `1.0.1`；`introRevision`，第一、二关是 `4`，第三到第五关是 `3`，第六关是 `1`。加一会让学习者重读这一关的入门导览；
 - `intro`：入门导览的页；`topics`：主题，每个有 `id`、`title`、`slides`。
 
 每一页：`id`、`title`、`body`（1–3 段）、`media`，可选 `layout`（`split` 或 `recording`）和 `notice`。`media` 有三种：`illustration`、`motion`、`video`，都带 `alt`、`fallbackSteps`、`source`。

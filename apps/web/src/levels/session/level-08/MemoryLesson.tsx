@@ -8,7 +8,7 @@ import { RawText } from '../../../components/ReadContent';
 import type { SessionWork } from '../page';
 import { outputVersionLabel, sessionOutputs } from '../presentation';
 import { LETTER_FORMAT } from './copy';
-import '../skill-panel.css';
+// 对比表的样式在 ../skill-panel.css，会话页（SessionWorkspace 里的 SkillPanel）已经加载。这里不能再引入：端到端测试要在 Node 里读这个页面。
 
 const PARAMETERS: Record<MemoryTool, string> = { remember: 'content、quote', revise: 'id、content、quote', forget: 'id、quote' };
 const USE: Record<MemoryTool, string> = { remember: '记一条站长亲口交代的习惯', revise: '改一条记录', forget: '划掉一条记录' };

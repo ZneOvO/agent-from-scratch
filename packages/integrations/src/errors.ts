@@ -57,6 +57,6 @@ export function providerFailure(status: number, knownCode?: string): Diagnostic 
   else if (status === 404) value = diagnostic('PROVIDER_NOT_FOUND', 'provider', '服务地址或资源不存在，请核对地址与型号。', ['endpoint']);
   else if (status === 429) value = diagnostic('PROVIDER_RATE_LIMIT', 'provider', '服务报告请求频率或额度限制，请稍后手动重试。', [], true);
   else if (status >= 500) value = diagnostic('PROVIDER_HTTP_ERROR', 'provider', '服务返回 HTTP 错误，本次请求未完成。', [], true);
-  else value = diagnostic('PROVIDER_REQUEST_REJECTED', 'provider', '服务拒绝请求，请核对参数与服务文档。', []);
+  else value = diagnostic('PROVIDER_REQUEST_REJECTED', 'provider', '服务拒绝了这次请求。常见原因：型号不支持现在的思考模式或思考强度，或者不支持工具。到连接的“模型参数”里换一个设置，再照服务商的文档核对型号。', []);
   return { ...value, providerStatus: status };
 }

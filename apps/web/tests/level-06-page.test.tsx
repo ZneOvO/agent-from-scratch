@@ -81,7 +81,7 @@ describe('跟着五轮走', () => {
   it('摘要没写成：说清原因，上下文没有变', async () => {
     const { page, at, run, compact } = await open([read([log.url], 440), say('日志整理', 3040), { text: '写到一半', finishReason: 'length' }]);
     await run(1); const before = page.control.contextStatus(solution(2))!.messages; await compact('compact', solution(2));
-    expect(reaction(at(2))).toBe('level-06/compact-failed'); expect(panel(page, 2).text()).toContain('没写完。上下文没有变，可以再试一次'); expect(page.control.contextStatus(solution(2))!.messages).toEqual(before);
+    expect(reaction(at(2))).toBe('level-06/compact-failed'); expect(panel(page, 2).text()).toContain('没写完。思考也算在里面，可以把思考强度调低。上下文没有变，可以再试一次'); expect(page.control.contextStatus(solution(2))!.messages).toEqual(before);
   }, 60_000);
 });
 it('运行失败的原因都是中文；模型服务自己的说明照用，不认识的不把英文给学习者看', () => {

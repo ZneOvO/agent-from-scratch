@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ModelResponseSchema, NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
+import { MAX_MODEL_OUTPUT_TOKENS, ModelResponseSchema } from '@agent-learning/contracts';
 import { binding, FAKE_SECRET, harness, modelRequest, sse, textChunk, vendorChunk, wire } from './fixtures';
-import { describeChatBinding, READ_WEBPAGE_DECLARATION, serializeChatRequestBody } from '../src';
+import { describeChatBinding, READ_WEBPAGE_DECLARATION, serializeModelRequestBody } from '../src';
 import { COMMON_MODEL_SERVICES, DEFAULT_MODEL_ORIGINS } from '../src/model-presets';
 
 describe('Chat Completions adapter', () => {
@@ -27,22 +27,13 @@ describe('Chat Completions adapter', () => {
     h.vault.disposeSession('session-1');
   });
 
-  it('keeps saved legacy Flash bindings on the disabled-thinking path', async () => {
-    const h = harness(() => wire(sse(textChunk('ok', 'stop'), '[DONE]')));
-    const legacy = { ...binding, model: 'deepseek-v4-flash' };
-    expect(h.model.describeBinding(legacy)).toMatchObject({ capabilities: { toolCalls: 'known', jsonOutput: 'known' }, diagnostics: [] });
-    await h.model.callModel(legacy, modelRequest, h.context);
-    expect(JSON.parse(h.dispatch.mock.calls[0]![0].body!)).toMatchObject({ model: 'deepseek-v4-flash', thinking: { type: 'disabled' } });
-    h.vault.disposeSession('session-1');
-  });
-
-  it('common services are plain https addresses that can run text-only requests', () => {
+  it('common services are plain https addresses that are described without being blocked', () => {
     expect(new Set(DEFAULT_MODEL_ORIGINS).size).toBe(DEFAULT_MODEL_ORIGINS.length);
     for (const { name, endpoint } of COMMON_MODEL_SERVICES) expect(describeChatBinding({ ...binding, endpoint, model: 'custom', options: {} }), name).toMatchObject({ capabilities: { streaming: 'known', toolCalls: 'unknown' }, diagnostics: [] });
   });
 
-  it.each([['https://api.openai.com/v1', 'max_completion_tokens', 'max_tokens'], ['https://api.xiaomimimo.com/v1', 'max_completion_tokens', 'max_tokens'], ['https://api.moonshot.cn/v1', 'max_tokens', 'max_completion_tokens']])('%s gets the output limit as %s', (endpoint, sent, absent) => {
-    const body = JSON.parse(serializeChatRequestBody({ ...binding, endpoint, model: 'custom', options: {} }, modelRequest));
+  it.each([['https://api.xiaomimimo.com/v1', 'max_completion_tokens', 'max_tokens'], ['https://api.moonshot.cn/v1', 'max_tokens', 'max_completion_tokens']])('%s gets the output limit as %s', (endpoint, sent, absent) => {
+    const body = JSON.parse(serializeModelRequestBody({ ...binding, endpoint, model: 'custom', options: {} }, modelRequest));
     expect(body[sent]).toBe(512); expect(body).not.toHaveProperty(absent);
   });
 
@@ -121,18 +112,13 @@ describe('Chat Completions adapter', () => {
     expect(h.dispatch.mock.calls.length).toBeLessThanOrEqual(1); h.vault.disposeSession('session-1');
   });
 
-  it('rejects unknown capability, wrong binding, excess tokens, unsupported thinking and invalid stream without probing', async () => {
+  it('rejects wrong binding, excess tokens and invalid stream without probing', async () => {
     const h = harness(() => wire('data: malicious non-json raw body\n\n'));
-    const custom = { ...binding, endpoint: 'https://compatible.example', model: 'custom', options: {} };
-    expect(h.model.describeBinding(custom).capabilities.toolCalls).toBe('unknown');
-    expect(h.dispatch).not.toHaveBeenCalled();
-    await expect(h.model.callModel(custom, { ...modelRequest, tools: [READ_WEBPAGE_DECLARATION] }, h.context)).rejects.toMatchObject({ diagnostic: { source: 'unsupported_capability' } });
     await expect(h.model.callModel(binding, { ...modelRequest, bindingId: 'wrong' }, h.context)).rejects.toMatchObject({ diagnostic: { source: 'solution' } });
-    expect(h.context.limits.maxOutputTokens).toBe(8192);
-    await expect(h.model.callModel(binding, { ...modelRequest, maxOutputTokens: 8193 }, h.context)).rejects.toMatchObject({ diagnostic: { source: 'limit' } });
+    expect(h.context.limits.maxOutputTokens).toBe(32768);
+    await expect(h.model.callModel(binding, { ...modelRequest, maxOutputTokens: 32769 }, h.context)).rejects.toMatchObject({ diagnostic: { source: 'limit' } });
     const legacyContext = { ...h.context, limits: { ...h.context.limits, maxOutputTokens: 512 } };
     await expect(h.model.callModel(binding, { ...modelRequest, maxOutputTokens: 513 }, legacyContext)).rejects.toMatchObject({ diagnostic: { source: 'limit' } });
-    await expect(h.model.callModel({ ...binding, options: { thinking: 'enabled' } }, modelRequest, h.context)).rejects.toMatchObject({ diagnostic: { source: 'unsupported_capability' } });
     expect(h.dispatch).not.toHaveBeenCalled();
     await expect(h.model.callModel(binding, modelRequest, h.context)).rejects.toMatchObject({ diagnostic: { code: 'MODEL_STREAM_JSON' } });
     expect(h.dispatch).toHaveBeenCalledTimes(1); h.vault.disposeSession('session-1');
@@ -157,17 +143,17 @@ describe('Chat Completions adapter', () => {
   });
 
   it('receives a reply that uses the whole output token limit, although its stream is larger than the webpage limit', async () => {
-    const stream = sse(...Array.from({ length: NEW_MODEL_OUTPUT_TOKENS }, () => vendorChunk('字')), vendorChunk('', 'stop'), '[DONE]');
+    const stream = sse(...Array.from({ length: MAX_MODEL_OUTPUT_TOKENS }, () => vendorChunk('字')), vendorChunk('', 'stop'), '[DONE]');
     const h = harness(() => wire(stream, { chunkSize: 16_384 }));
     // 前提：这条流确实比这次运行的网页大小上限大。
     expect(Buffer.byteLength(stream)).toBeGreaterThan(h.context.limits.maxDownloadBytes);
-    const result = await h.model.callModel(binding, { ...modelRequest, maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS }, h.context);
-    expect(result).toMatchObject({ completion: 'complete', finishReason: 'stop' }); expect(result.message.content).toBe('字'.repeat(NEW_MODEL_OUTPUT_TOKENS));
+    const result = await h.model.callModel(binding, { ...modelRequest, maxOutputTokens: MAX_MODEL_OUTPUT_TOKENS }, h.context);
+    expect(result).toMatchObject({ completion: 'complete', finishReason: 'stop' }); expect(result.message.content).toBe('字'.repeat(MAX_MODEL_OUTPUT_TOKENS));
     expect(h.records.at(-1)).toMatchObject({ status: 'completed', error: null }); h.vault.disposeSession('session-1');
   });
-  it('still stops a model reply whose stream exceeds 4 MiB', async () => {
+  it('still stops a model reply whose stream exceeds 16 MiB', async () => {
     const line = sse(vendorChunk('字')), repeat = (bytes: number) => line.repeat(Math.floor(bytes / Buffer.byteLength(line)));
-    const ending = sse(vendorChunk('', 'stop'), '[DONE]'), limit = 4 * 1024 * 1024;
+    const ending = sse(vendorChunk('', 'stop'), '[DONE]'), limit = 16 * 1024 * 1024;
     const within = harness(() => wire(repeat(limit - Buffer.byteLength(ending)) + ending, { chunkSize: 16_384 }));
     expect(await within.model.callModel(binding, modelRequest, within.context)).toMatchObject({ completion: 'complete' }); within.vault.disposeSession('session-1');
     const beyond = harness(() => wire(repeat(limit) + line + ending, { chunkSize: 16_384 }));

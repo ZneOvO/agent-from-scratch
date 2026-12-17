@@ -163,8 +163,8 @@
 | 每次运行最多调用模型 | 默认 6 次，可选 2–8 次 | `packages/contracts/src/session.ts`：`SESSION_CONTROL_BOUNDS` |
 | 每次运行最多调用工具；执行步数 | 4 次；256 步 | 同文件：`sessionControlLimits` |
 | 模型每次回复最多提工具请求 | 2 个 | `packages/contracts/src/tool-loop.ts`：`toolRequestsPerResponse`。这一关没写，取默认的 2 |
-| 超时 | 单次模型调用 120 秒；单次网页读取 30 秒；一次运行 600 秒 | `sessionControlLimits` |
-| 单次回复上限 | 8192 tokens（旧草稿的旧策略是 4096，页面会提示升级） | `sessionControlLimits`、`packages/contracts/src/output-budget.ts` |
+| 超时 | 单次模型调用 5 分钟；单次网页读取 30 秒；一次运行 30 分钟 | `sessionControlLimits` |
+| 单次回复上限 | 默认 8192 token，最多 32768，思考也算在内（旧草稿的旧策略是 4096，页面会提示升级） | `sessionControlLimits`、`packages/contracts/src/output-budget.ts` |
 | 单条系统提示、用户消息、输入 | 各 2000 字 | `sessionControlLimits` |
 | 一次请求的全部消息 | 290,816 字，超了直接失败，不裁剪 | `SESSION_CONTROL_CAPACITY` |
 | 网页 | 下载和解码各 2 MiB，最多跳转 5 次 | `sessionControlLimits` |
@@ -205,13 +205,13 @@
 - **评测不再调用模型，一次通过。** 这是机制教学关，查的是真实做出来的作品，不抽测稳定性。
 - **固定题用规则核验，自由题不声称验证。** 结构完整证明不了答案正确，所以每份放两道答案确定的题。
 - **提供"自动帮我发送"。** 模型回得太快时手动来不及，学习者仍能看到真实的排队和生效过程。
-- **页面文字和关卡自带的教学文字分开。** 后者算进配置指纹，改一个字就会让已做好的作品变成"旧方案"。所以学习者看到的文字放在前端 `levels/session/level-05/copy.ts`，关卡包里的那份不动。用语见[学习者用语标准](../plans/learner-experience/standards.md)，界面见[视觉与交互规范](../plans/ui-refresh-b/visual-spec.md)。
+- **页面文字和关卡自带的教学文字分开。** 后者算进配置指纹，学习者看到的文字放在前端 `levels/session/level-05/copy.ts`，关卡包里的那份不动。用语见[学习者用语标准](../plans/learner-experience/standards.md)，界面见[视觉与交互规范](../plans/ui-refresh-b/visual-spec.md)。
 
 ## 建在会话关卡框架上
 
 这一关是会话关卡框架上的第一关。框架负责控制运行、存档、刷新恢复、两个标签页、交付入口和页面骨架。这一关自己只有四样：关卡定义、服务端包、交付规则、页面文字和作品显示。怎么加一关见 [levels 的 README](../../packages/levels/README.md) “加一关会话关卡”。
 
-有两样东西改了会让学习者做好的作品变成“旧方案”，不能动：关卡包里的教学文字，和组件定义。`tests/architecture/solution-identity.test.ts` 守着。
+关卡包里的教学文字和组件定义会算进配置指纹，改了以后旧作品要重做。该改就改，见[以前的成绩可以作废](../architecture.md#以前的成绩可以作废)。
 
 ## 代码位置
 

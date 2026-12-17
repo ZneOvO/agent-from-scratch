@@ -1,8 +1,8 @@
 /** Every “?” explanation in one place, written for learners (docs/plans/learner-experience/standards.md, section 4).
  * At most three lines: what it is, what changing it does, and what to choose here. */
 export const helpText = {
-  outputTokens: { title: '单次回复上限', lines: ['模型一次回复最多写多长，单位是 token，大约一两个汉字算 1 个。', '设得太小，回答会被截断；设大一些不会多花钱，只按实际写出的长度计费。', '默认的 8192 就够用。'] },
-  tokenUsage: { title: 'token 用量', lines: ['token 是模型计算长度的单位，大约一两个汉字算 1 个。', '输入是发给模型的全部内容，输出是模型写的回答。服务商按这两个数收费。'] },
+  outputTokens: { title: '单次回复上限', lines: ['模型一次回复最多写多长，单位是 token，大约一两个汉字算 1 个。', '设得太小，回答会被截断；设大一些不会多花钱，只按实际写出的长度计费。', '思考也算在里面。默认的 8192 一般够用，思考强度很高时可以调大。'] },
+  tokenUsage: { title: 'token 用量', lines: ['token 是模型计算长度的单位，大约一两个汉字算 1 个。', '输入是发给模型的全部内容，输出是模型写的思考和回答。服务商按这两个数收费。'] },
   contextView: { title: '上下文', lines: ['上下文是这一次发给模型的全部内容。模型只看得到这些。', '总数由模型服务返回。它不说每部分各占多少，所以各部分按字数分，写着“约”。', '点一部分，可以看它的原文。'] },
   contextCompact: { title: '压缩', lines: ['再调用一次模型，把旧内容写成一份摘要。只运行压缩组件群，不做任务。', '写摘要要读完全部旧内容，所以这一次不受教学窗口限制。', '原文一直在会话里，随时可以撤销。'] },
   compactionInstructions: { title: '压缩要求', lines: ['写给模型看的：摘要里要留下什么。', '没提到的内容，模型可能就不写了。'] },
@@ -11,7 +11,8 @@ export const helpText = {
   compactionThreshold: { title: '自动压缩阈值', lines: ['每次运行开始时，上一次的用量超过它，就先自动压缩。', '调低压得早，留的余地大；调高压得晚，读一份长资料就可能超出窗口。'] },
   temperature: { title: 'temperature', lines: ['控制回答的随机程度，范围 0–2。', '调低更稳定，每次说法差不多；调高更发散，也更容易跑题。', '留空就用服务的默认值，一般不用改。'] },
   topP: { title: 'topP', lines: ['另一种控制随机程度的方式，范围 0–1：只从可能性最高的那部分词里挑。', '调低更保守，调高更多样。一般只改 temperature 和 topP 中的一个。', '留空就用服务的默认值。'] },
-  thinking: { title: '思考模式', lines: ['让支持推理的模型先“想一想”再回答。', '开启后回答可能更周到，但更慢，也更费 token。', '选“服务默认”就按服务商的设置来。'] },
+  thinking: { title: '思考模式', lines: ['模型先写一段思考，再回答。', '开启后往往更准，但更慢，也更费 token。', '“服务默认”按服务商的设置来，DeepSeek 默认开启。有的型号只能开着。'] },
+  reasoningEffort: { title: '思考强度', lines: ['模型在思考上花多少力气。', '调高更仔细，也更慢、更费 token。', '各家认的档位不同，运行报错就换一档，“高”最常见。'] },
   capStreaming: { title: '边生成边返回', lines: ['要求模型服务能一边生成，一边把文字传回来。', '保持勾选即可。'] },
   capToolCalls: { title: '能提出工具请求', lines: ['要求模型能提出“请帮我调用某个工具”的请求，比如读一个网页。', '第三关起必须勾选，否则模型不会请求工具。'] },
   capJson: { title: 'JSON 输出模式', lines: ['要求模型服务支持“只输出 JSON”的模式。', '本课程用系统提示约定格式，一般不用勾。'] },

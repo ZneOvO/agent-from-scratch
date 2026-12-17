@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { summaryMessage } from '@agent-learning/contracts';
-import type { Message, ModelRequest, ModelResponse } from '@agent-learning/contracts';
-import { contextUsage, formatShare, messageText, runUsage } from '../src/context/context-usage';
+import type { AssistantMessage, Message, ModelRequest, ModelResponse } from '@agent-learning/contracts';
+import { contextUsage, formatShare, messageText, runUsage, withoutReasoning } from '../src/context/context-usage';
 
 const declaration: ModelRequest['tools'][number] = { type: 'function', function: { name: 'read_webpage', description: '读取网页', parameters: { type: 'object' } } };
 const request = (messages: Message[], tools: ModelRequest['tools'] = []): ModelRequest => ({ bindingId: 'model', messages, maxOutputTokens: 100, tools, requiredCapabilities: [] });
@@ -50,11 +50,20 @@ describe('之前的对话', () => {
 describe('一次运行的用量', () => {
   const answer = (value: ModelResponse['usage']): ModelResponse => ({ callId: 'c', message: { role: 'assistant', content: '好的' }, completion: 'complete', finishReason: 'stop', usage: value });
   it('把每次调用加起来', () => {
-    expect(runUsage([{ request: request([user]), response: answer(usage(350, 51)) }, { request: request([user, call, page]), response: answer(usage(4857, 400)) }])).toEqual({ inputTokens: 5207, outputTokens: 451, estimated: false, calls: 2 });
+    expect(runUsage([{ request: request([user]), response: answer(usage(350, 51)) }, { request: request([user, call, page]), response: answer(usage(4857, 400)) }])).toEqual({ inputTokens: 5207, outputTokens: 451, reasoningTokens: 0, estimated: false, calls: 2 });
   });
   it('有一次没返回真实数，就标成估的；没调用过就不显示', () => {
-    expect(runUsage([{ request: request([user]), response: answer(null) }])).toEqual({ inputTokens: 23, outputTokens: 2, estimated: true, calls: 1 });
+    expect(runUsage([{ request: request([user]), response: answer(null) }])).toEqual({ inputTokens: 23, outputTokens: 2, reasoningTokens: 0, estimated: true, calls: 1 });
     expect(runUsage([])).toBeNull();
+  });
+  it('思考单独算一部分；教学窗口里去掉它，其余的数不受影响', () => {
+    const thinking: AssistantMessage = { role: 'assistant', content: '好'.repeat(40), reasoning_content: '想'.repeat(40) }, value = { inputTokens: 200, outputTokens: 90, totalTokens: 290, reasoningTokens: 60 };
+    expect(contextUsage(request([user, thinking]), value)).toMatchObject({ inputTokens: 200, reasoningTokens: 60 });
+    expect(contextUsage(request([user, thinking]), value).parts.map(part => [part.id, part.messages.length])).toEqual([['user', 1], ['reasoning', 1], ['assistant', 1]]);
+    expect(runUsage([{ request: request([user]), response: { ...answer(value), message: thinking } }])).toMatchObject({ outputTokens: 90, reasoningTokens: 60 });
+    // 40 个汉字的思考约 30 token。
+    const plain = withoutReasoning({ request: request([user, thinking]), usage: value, firstRequest: request([user, thinking]) }), shown = contextUsage(plain.request, plain.usage);
+    expect(shown).toMatchObject({ inputTokens: 170, outputTokens: 30, reasoningTokens: 0 }); expect(shown.parts.map(part => part.id)).toEqual(['user', 'assistant']);
   });
 });
 it('占比写法', () => { expect([formatShare(0.773), formatShare(0.0004), formatShare(1)]).toEqual(['77.3%', '<0.1%', '100.0%']); });

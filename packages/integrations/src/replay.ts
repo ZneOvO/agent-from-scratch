@@ -13,6 +13,8 @@ export interface ReplayRequest { messages: Message[]; tools: unknown[]; model: s
 export interface ReplayToolCall { name: string; arguments: JsonObject }
 /** 一次回复：一段文字，或者一组工具请求（两者都给时先出文字）。 */
 export interface ReplayReply { text?: string; toolCalls?: ReplayToolCall[];
+  /** 回答之前的思考，先于文字和工具请求到达。 */
+  reasoning?: string;
   /** 这次调用用了多少 token。不写就和没返回用量的服务一样。演示里的数是按字数算的，不是真实用量。 */
   usage?: { inputTokens: number; outputTokens: number } }
 /** 按请求内容给出这一次调用的回复。返回 undefined 表示脚本里没有这一步。 */
@@ -54,6 +56,7 @@ function parseRequest(body: unknown): ReplayRequest {
 }
 function frames(reply: ReplayReply, pace: ReplayPace, sequence: number): Uint8Array[] {
   const result: Uint8Array[] = [], calls = reply.toolCalls ?? [];
+  for (const piece of pieces(reply.reasoning ?? '', pace.chunkCharacters)) result.push(frame(delta({ reasoning_content: piece })));
   for (const piece of pieces(reply.text ?? '', pace.chunkCharacters)) result.push(frame(delta({ content: piece })));
   calls.forEach((call, index) => {
     // 和真实接口一样：先给出编号和工具名，参数再分几段到达。

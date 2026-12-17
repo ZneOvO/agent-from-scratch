@@ -1,4 +1,4 @@
-import { CANVAS_VERSION, CanvasGraphSchema, FixedInputSchema, MethodRevisionSchema } from '@agent-learning/contracts';
+import { CANVAS_DURATION_MS, CANVAS_VERSION, CanvasGraphSchema, FixedInputSchema, MethodRevisionSchema } from '@agent-learning/contracts';
 import type { BindingDescription, BuildRules, CanvasGraph, CanvasSourceMap, CompileResult, DependencySnapshot, Diagnostic, FixedInput, InputRef, JsonObject, LimitSpec, MethodRevision, NodeSpec, Program, CapabilityRegistry } from '@agent-learning/contracts';
 import { canvasConnectionError, teachingComponent, CanvasToolsConfig, stableJson } from '../../capabilities/src';
 import { compile, deepFreeze } from './compiler';
@@ -10,7 +10,7 @@ export interface CanvasCompileOptions { fixedInput: FixedInput; bindingDescripti
 export type CanvasCompileResult = { ok: false; diagnostics: Diagnostic[] } | { ok: true; graph: CanvasGraph; solution: Extract<CompileResult, { ok: true }>['solution']; program: Program; sourceMap: CanvasSourceMap; code: string; diagnostics: Diagnostic[] };
 export function canvasExplorationLimits(base: LimitSpec, maxModelCalls = 4): LimitSpec {
   if (!Number.isInteger(maxModelCalls) || maxModelCalls < 2 || maxModelCalls > 6) throw new RangeError('Exploration model limit must be 2–6');
-  return { ...base, maxModelCalls, maxToolCalls: 4, maxDurationMs: 300_000 };
+  return { ...base, maxModelCalls, maxToolCalls: 4, maxDurationMs: CANVAS_DURATION_MS };
 }
 
 /** Only this entry point authorizes free canvas graphs. Legacy starter/session compilation keeps its policy. */

@@ -81,13 +81,13 @@ it('shows no approval step for a verified service', async () => {
   const panel = await import('../src/components/CanvasCredentialPanel'), h = connectionFixture();
   render(<panel.CanvasCredentialPanel controller={h.controller} registry={h.registry} commit={async () => ({ ok: false, message: 'unused' })} prepareImport={async () => h.controller} releaseImport={async () => undefined} />);
   expect(screen.queryByRole('region', { name: '信任服务地址' })).toBeNull();
-  expect(screen.queryByText(/只能用在第一、二关/)).toBeNull();
+  expect(screen.queryByText(/还没有试过/)).toBeNull();
 });
 
-it('a common service needs no approval, but the panel says it only works in the first two levels', async () => {
+it('a common service needs no approval, and the panel says nobody has tried it yet', async () => {
   policy.applyConnectPolicy({ models: true });
   const panel = await import('../src/components/CanvasCredentialPanel'), h = connectionFixture({ ...officialConnection(), endpoint: 'https://api.moonshot.cn/v1', model: 'custom', options: {} });
   render(<panel.CanvasCredentialPanel controller={h.controller} registry={h.registry} commit={async () => ({ ok: false, message: 'unused' })} prepareImport={async () => h.controller} releaseImport={async () => undefined} />);
   expect(screen.queryByRole('region', { name: '信任服务地址' })).toBeNull();
-  expect(screen.getByText(/这个服务目前只能用在第一、二关/)).toBeTruthy();
+  expect(screen.getByText(/这个服务还没有试过/)).toBeTruthy();
 });

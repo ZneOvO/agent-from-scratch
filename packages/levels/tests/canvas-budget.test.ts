@@ -7,7 +7,7 @@ describe('scoped output budget whitelist', () => {
     for (const levelId of ['connect-model','compose-messages','call-tools','build-loop']) {
       for (const calls of [2,4,6]) {
         const legacy = canvasBudgetLimits(levelId,calls,CANVAS_LEGACY_BUDGET), current = canvasBudgetLimits(levelId,calls,CANVAS_CURRENT_BUDGET);
-        expect(current).toEqual({...legacy,maxOutputTokens:8192});
+        expect(current).toEqual({...legacy,maxOutputTokens:32768});
         expect(canvasPolicyForLimits(levelId,legacy)).toBe(CANVAS_LEGACY_BUDGET);
         expect(canvasPolicyForLimits(levelId,current)).toBe(CANVAS_CURRENT_BUDGET);
         for (const field of ['maxDurationMs','maxContextCodePoints','modelTimeoutMs','maxToolCalls'] as const) expect(()=>canvasPolicyForLimits(levelId,{...legacy,[field]:legacy[field]+1})).toThrow();

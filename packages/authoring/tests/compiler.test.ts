@@ -92,8 +92,9 @@ describe('deterministic authoring pipeline', () => {
     const limit = connectModelFixture();
     limit.agents[0]!.flow.nodes[1]!.config.maxOutputTokens = 1_000_000;
     expect(codes(limit)).toContain('OUTPUT_TOKEN_LIMIT');
-    const unsupported = compile(callToolsFixture(), rules, registry, { bindingDescriptions: [{ bindingId: 'model', capabilities: { toolCalls: 'unknown', streaming: 'unknown', jsonOutput: 'unknown' }, diagnostics: [] }] });
-    expect(unsupported.diagnostics.map(issue => issue.code)).toContain('MODEL_CAPABILITY_UNSUPPORTED');
+    // 没试过的型号照样能编译，确定不支持的才拦。
+    const described = (toolCalls: 'unknown' | 'unsupported') => compile(callToolsFixture(), rules, registry, { bindingDescriptions: [{ bindingId: 'model', capabilities: { toolCalls, streaming: 'unknown', jsonOutput: 'unknown' }, diagnostics: [] }] }).diagnostics.map(issue => issue.code);
+    expect(described('unsupported')).toContain('MODEL_CAPABILITY_UNSUPPORTED'); expect(described('unknown')).not.toContain('MODEL_CAPABILITY_UNSUPPORTED');
   });
   it('expands a composite into namespaced primitives and maps user slots and code lines', () => {
     const result = compileFixture(compositeFixture());

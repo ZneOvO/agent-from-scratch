@@ -33,9 +33,9 @@ describe('trusted persistent canvas Run and nine public tasks', () => {
         expect(result.judgment.externalCalls).toEqual({ model: 0, tool: 0 });
         const [a, b] = await Promise.all([h.evaluate(run.runId), h.evaluate(run.runId)]);
         expect(a.judgment).toEqual(result.judgment); expect(b.judgment).toEqual(result.judgment); expect(h.counts()).toEqual(before);
-        if (index + 1 < set.cases.length) expect(await h.service.lastPassed(h.sessionId, FIXTURE_WORKSPACE, levelId)).toBeNull();
+        if (index + 1 < set.cases.length) expect((await h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, levelId)).completion).toBeNull();
       }
-      const completion = await h.service.lastPassed(h.sessionId, FIXTURE_WORKSPACE, levelId);
+      const { completion } = await h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, levelId);
       expect(completion?.acceptedCases).toHaveLength(set.cases.length);
       expect(new Set(completion?.acceptedCases.map(c => c.methodHash)).size).toBe(1);
     }
@@ -48,7 +48,7 @@ describe('trusted persistent canvas Run and nine public tasks', () => {
     const last = await teach(h, 'connect-model');
     expect(last).toBeTruthy();
     const teaching = await h.service.teachingProgress('connect-model'); expect(teaching.readyForCases).toBe(true);
-    expect(await h.service.lastPassed(h.sessionId, FIXTURE_WORKSPACE, 'connect-model')).toBeNull();
+    expect((await h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'connect-model')).completion).toBeNull();
     expect((await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'compose-messages')).available).toBe(false);
   });
   it('keeps accepted cases on failure, separates methods, and restores the exact old method progress', async () => {

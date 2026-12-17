@@ -5,7 +5,7 @@ import { createTestIntegrations, type WireResponse, type Dispatcher, type WireRe
 import { DEEPSEEK_SAMPLE, READ_WEBPAGE_DECLARATION } from '../src';
 
 export const FAKE_SECRET = 'fixture-only-do-not-use-credential-123456';
-export const binding: ModelBinding = { bindingId: 'model-main', kind: 'model', ...DEEPSEEK_SAMPLE };
+export const binding: ModelBinding = { bindingId: 'model-main', kind: 'model', ...DEEPSEEK_SAMPLE, options: { thinking: 'disabled' } };
 export const modelRequest: ModelRequest = { bindingId: binding.bindingId, messages: [{ messageId: 'message-1', role: 'user', content: 'Explain an agent.' }], maxOutputTokens: 512, tools: [], requiredCapabilities: ['streaming'] };
 export const toolBinding: ToolBinding = { bindingId: 'webpage', kind: 'tool', tool: 'read_webpage', version: '1.0.0', schema: READ_WEBPAGE_DECLARATION.function.parameters };
 export const toolInvocation = (url = 'https://example.com/article'): ToolInvocation => ({ bindingId: 'webpage', request: { id: 'tool-1', type: 'function', function: { name: 'read_webpage', arguments: JSON.stringify({ url }) } } });

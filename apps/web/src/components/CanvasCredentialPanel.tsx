@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { ReasoningEffortSchema, type ReasoningEffort } from '@agent-learning/contracts';
 import { CanvasConnectionController, CanvasConnectionRegistry, officialConnection, sameConnection } from '../credentials/connection-controller';
 import { ConnectionSelectionSchema } from '../credentials/connection-metadata';
 import type { ConnectionSelection } from '../credentials/connection-metadata';
@@ -20,13 +21,14 @@ export interface CanvasCredentialPanelProps {
   /** 信任新地址以后重新加载页面。只给测试换掉。 */
   reload?(): void;
 }
+const effortNames: Record<ReasoningEffort, string> = { minimal: '最低', low: '低', medium: '中', high: '高', xhigh: '很高', max: '最高' };
 const services = [...VERIFIED_MODEL_SERVICES, ...COMMON_MODEL_SERVICES], CUSTOM_SERVICE = 'custom';
 /** 按来源认，不比较路径：同一家的地址写法不止一种，例如 DeepSeek 后面加不加 /v1 都行。 */
 const serviceAt = (endpoint: string) => { const origin = endpointOrigin(endpoint); return origin === null ? undefined : services.find(service => endpointOrigin(service.endpoint) === origin); };
-/** 选一个模型服务：地址自动填好，型号有默认的就填上。“思考模式”只对验证过的服务预设为关闭。 */
+/** 选一个模型服务：地址自动填好，型号有默认的就填上。各家的思考档位不同，换了服务就回到服务默认。 */
 function chooseService(fields: SavedConnection, provider: string): SavedConnection {
-  const service = services.find(item => item.provider === provider), { thinking: _previous, ...options } = fields.options;
-  return { ...fields, provider: service?.provider ?? CUSTOM_SERVICE, endpoint: service?.endpoint ?? '', model: service?.model ?? '', options: service && VERIFIED_MODEL_SERVICES.includes(service) ? { ...options, thinking: 'disabled' } : options };
+  const service = services.find(item => item.provider === provider), { thinking: _thinking, reasoningEffort: _effort, ...options } = fields.options;
+  return { ...fields, provider: service?.provider ?? CUSTOM_SERVICE, endpoint: service?.endpoint ?? '', model: service?.model ?? '', options };
 }
 /** 手改地址时名字跟着变，免得 Kimi 的地址还叫 deepseek。学习者以前自己起的名字不动。 */
 function changeEndpoint(fields: SavedConnection, endpoint: string): SavedConnection {
@@ -62,11 +64,9 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
     if (busy) return;
     const value = secret; setSecret(''); setWorking(true); setMessage('正在保存…');
     try {
-      let selected = intent === 'unbind' ? state.connection : intent === 'import' ? pending?.connection : mode === 'saved' ? saved.find(item => item.id === savedId) : fields;
+      const selected = intent === 'unbind' ? state.connection : intent === 'import' ? pending?.connection : mode === 'saved' ? saved.find(item => item.id === savedId) : fields;
       if (!selected) { finish('请选一个已保存的连接，或者填写新连接。'); return; }
       if (mode === 'new' && intent === 'save' && !selected.model.trim()) { finish('没有保存：还没有填模型名称。照这家服务的 API 文档填。'); return; }
-      // “思考模式”默认是关闭，这个参数只在验证过的服务上核实过。换成自己的服务时不带它，不然运行会被拒绝。
-      if (intent === 'save' && mode === 'new' && !VERIFIED_MODEL_ORIGINS.includes(endpointOrigin(selected.endpoint) ?? '') && selected.options.thinking === 'disabled') { const { thinking: _default, ...options } = selected.options; selected = { ...selected, options }; }
       const validation = ConnectionSelectionSchema.safeParse({ connection: selected, preference: { savedConnectionId: intent === 'unbind' ? state.preference.savedConnectionId : intent === 'import' ? null : mode === 'saved' ? savedId || null : sameConnection(fields, state.connection) ? state.preference.savedConnectionId : null, autoRestore: intent === 'unbind' || intent === 'import' ? false : mode === 'saved' ? true : remember } });
       if (!validation.success) { finish('没有保存：请检查模型服务、服务地址（要以 https:// 开头）、模型名称和模型参数。'); return; }
       const receipt = await props.commit(validation.data, intent === 'import' ? importing : undefined);
@@ -110,7 +110,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
   }
   const names = state.preference.savedConnectionId ? props.consumers?.(state.preference.savedConnectionId) ?? registry.consumers(state.preference.savedConnectionId) : [];
   const blockedEndpoint = demo?.active || endpointAllowed(state.connection.endpoint) ? null : endpointOrigin(state.connection.endpoint);
-  const shownOrigin = endpointOrigin(fields.endpoint), firstLevelsOnly = !demo?.active && !blockedEndpoint && shownOrigin !== null && !VERIFIED_MODEL_ORIGINS.includes(shownOrigin);
+  const shownOrigin = endpointOrigin(fields.endpoint), note = serviceAt(fields.endpoint)?.note, untried = !demo?.active && !blockedEndpoint && shownOrigin !== null && !VERIFIED_MODEL_ORIGINS.includes(shownOrigin);
   const phase = working || state.busy ? '处理中' : state.phase === 'failed' ? '没连上' : state.ready ? '已连接' : '未连接';
   return <section className="component-connection" aria-label="模型连接" data-binding-id={controller.bindingId}>
     <div className="connection-title"><h3>模型连接</h3><span className="connection-phase" data-phase={phase}>{phase}</span></div>
@@ -118,8 +118,8 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       <div className="connection-modes"><button aria-pressed={mode === 'saved'} onClick={() => { setMode('saved'); setSecret(''); }}>已保存连接</button><button aria-pressed={mode === 'new'} onClick={() => { setMode('new'); setSecret(''); }}>新连接</button></div>
       {mode === 'saved' && <label className="connection-wide">选择已保存连接<select aria-label="选择已保存连接" value={savedId} onChange={event => { const item = saved.find(item => item.id === event.target.value); setSavedId(event.target.value); if (item) setFields(item); setRemember(true); setSecret(''); }}><option value="">请选择保存项</option>{saved.map(item => <option key={item.id} value={item.id}>{item.id} · {item.provider} · {item.model}</option>)}</select></label>}
       <label>模型服务{mode === 'saved' ? <input aria-label="模型服务" readOnly value={fields.provider} /> : <select aria-label="模型服务" value={serviceAt(fields.endpoint)?.provider ?? CUSTOM_SERVICE} onChange={event => { setFields(chooseService(fields, event.target.value)); setSecret(''); }}>
-        <optgroup label="五关都能用">{VERIFIED_MODEL_SERVICES.map(service => <option key={service.provider} value={service.provider}>{service.name}</option>)}</optgroup>
-        <optgroup label="只能用在第一、二关">{COMMON_MODEL_SERVICES.map(service => <option key={service.provider} value={service.provider}>{service.name}</option>)}<option value={CUSTOM_SERVICE}>其他（自己填地址）</option></optgroup>
+        <optgroup label="试过，能用">{VERIFIED_MODEL_SERVICES.map(service => <option key={service.provider} value={service.provider}>{service.name}</option>)}</optgroup>
+        <optgroup label="还没试过">{COMMON_MODEL_SERVICES.map(service => <option key={service.provider} value={service.provider}>{service.name}</option>)}<option value={CUSTOM_SERVICE}>其他（自己填地址）</option></optgroup>
       </select>}</label>
       <label><span>模型名称<HelpTip topic="modelName" /></span><input aria-label="模型名称" readOnly={mode === 'saved'} value={fields.model} placeholder="照这家的 API 文档填" onChange={event => setFields({ ...fields, model: event.target.value })} /></label>
       <label className="connection-wide"><span>服务地址<HelpTip topic="endpoint" /></span><input aria-label="服务地址" readOnly={mode === 'saved'} value={fields.endpoint} placeholder="https://" onChange={event => setFields(changeEndpoint(fields, event.target.value))} /></label>
@@ -128,17 +128,17 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       <div className="connection-actions connection-wide"><span>保存不花钱，运行时才调用模型。</span><button className="detail-primary" data-action="save-component-connection" onClick={() => void save()}>保存并连接</button></div>
     </fieldset>
     <p className="connection-message" role="status">{message || state.message}</p>
-    {firstLevelsOnly && <p className="connection-message">这个服务目前只能用在第一、二关。第三关起要调用工具，只有 DeepSeek 和 Command Code 的指定模型可以。</p>}
+    {untried && <p className="connection-message">这个服务还没有试过。第三关起要用工具，请选支持工具调用的型号。运行报错时，先在“模型参数”里换一个思考模式或思考强度。{note}</p>}
     {blockedEndpoint && <section className="connection-endpoint" aria-label="信任服务地址">
       <h4>要信任这个服务地址吗？</h4>
       <p><code>{blockedEndpoint}</code></p>
       <p>你的 API key 会发到这个地址。为了不让 key 发到别处，页面默认只连名单里的常用模型服务，这个地址不在里面。请先核对地址没有填错，是你信得过的服务。点下面的按钮后，页面会重新加载{state.remembered ? '' : '；没有勾“记住连接”的 key 要重新填一次'}。</p>
-      <p>自己填的服务不一定能用：它要允许网页直接调用，而且目前只能用在第一、二关。第三关起要调用工具，只有 DeepSeek 和 Command Code 的指定模型可以。</p>
+      <p>自己填的服务不一定能用：它要允许网页直接调用；第三关起，型号还要支持工具调用。</p>
       <button disabled={busy} onClick={() => { if (approveEndpoint(blockedEndpoint)) (props.reload ?? (() => location.reload()))(); else setMessage('没有记下来：浏览器不让这个页面保存数据。'); }}>信任这个地址并重新加载</button>
     </section>}
     {state.errorCode === 'PERSISTENCE_FAILED' && state.ready && <button disabled={busy} onClick={() => void retryRemember()}>重试记住连接</button>}
     <details className="connection-advanced"><summary>模型参数（可选）</summary>
-      <fieldset disabled={busy}>{(['temperature', 'topP'] as const).map(option => <label key={option}><span>{option}<HelpTip topic={option} /></span><input type="number" aria-label={option} min={0} max={option === 'temperature' ? 2 : 1} step="0.1" disabled={mode === 'saved'} value={String(fields.options[option] ?? '')} placeholder="服务默认" onChange={event => { const options = { ...fields.options }; if (event.target.value) options[option] = Number(event.target.value); else delete options[option]; setFields({ ...fields, options }); }} /></label>)}<label><span>思考模式<HelpTip topic="thinking" /></span><select aria-label="思考模式" disabled={mode === 'saved'} value={String(fields.options.thinking ?? '')} onChange={event => { const options = { ...fields.options }; if (event.target.value) options.thinking = event.target.value; else delete options.thinking; setFields({ ...fields, options }); }}><option value="">服务默认</option><option value="disabled">关闭</option><option value="enabled">开启</option></select></label></fieldset>
+      <fieldset disabled={busy} className="connection-options"><label><span>思考模式<HelpTip topic="thinking" /></span><select aria-label="思考模式" disabled={mode === 'saved'} value={String(fields.options.thinking ?? '')} onChange={event => { const options = { ...fields.options }; if (event.target.value) options.thinking = event.target.value; else delete options.thinking; if (event.target.value === 'disabled') delete options.reasoningEffort; setFields({ ...fields, options }); }}><option value="">服务默认</option><option value="disabled">关闭</option><option value="enabled">开启</option></select></label><label><span>思考强度<HelpTip topic="reasoningEffort" /></span><select aria-label="思考强度" disabled={mode === 'saved' || fields.options.thinking === 'disabled'} value={String(fields.options.reasoningEffort ?? '')} onChange={event => { const options = { ...fields.options }; if (event.target.value) options.reasoningEffort = event.target.value; else delete options.reasoningEffort; setFields({ ...fields, options }); }}><option value="">服务默认</option>{ReasoningEffortSchema.options.map(effort => <option key={effort} value={effort}>{effortNames[effort]}（{effort}）</option>)}</select></label>{(['temperature', 'topP'] as const).map(option => <label key={option}><span>{option}<HelpTip topic={option} /></span><input type="number" aria-label={option} min={0} max={option === 'temperature' ? 2 : 1} step="0.1" disabled={mode === 'saved'} value={String(fields.options[option] ?? '')} placeholder="服务默认" onChange={event => { const options = { ...fields.options }; if (event.target.value) options[option] = Number(event.target.value); else delete options[option]; setFields({ ...fields, options }); }} /></label>)}</fieldset>
     </details>
     <details className="connection-advanced"><summary>管理连接</summary>
       <fieldset disabled={busy}><button onClick={() => { setMode('new'); setFields(officialConnection(controller.bindingId)); setSecret(''); }}>恢复 DeepSeek 默认设置</button><button onClick={() => void registry.list().catch(() => finish('读取失败，请再试一次。'))}>刷新已保存连接</button><button onClick={() => void save('unbind')}>断开这个组件</button></fieldset>

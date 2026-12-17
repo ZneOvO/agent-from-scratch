@@ -38,11 +38,11 @@ it('invalidates semantic edits permanently, including old history snapshots, but
   expect(planBudgetMigration(undone, 'workspace/level', 'connect-model')).toBeNull();
 });
 it('rejects inconsistent/unknown/illegal data without marking success; empty and already current are checked without changes', () => {
-  for (const tokens of [0, 8193, 1.5]) expect(() => planBudgetMigration(draft([tokens]), 'id', 'connect-model')).toThrow();
+  for (const tokens of [0, 32769, 1.5]) expect(() => planBudgetMigration(draft([tokens]), 'id', 'connect-model')).toThrow();
   const legacy = draft([1024]); delete legacy.budgetPolicy;
   expect(() => planBudgetMigration(legacy, 'id', 'connect-model')).toThrow('策略不一致'); expect(legacy.outputBudgetMigration).toBeUndefined();
   expect(() => planBudgetMigration({ ...legacy, budgetPolicy: 'unknown' } as never, 'id', 'connect-model')).toThrow();
-  for (const value of [draft([]), draft([8192])]) { const next = planBudgetMigration(value, 'id', 'connect-model')!; expect(next.graph).toEqual(value.graph); expect(next.outputBudgetMigration?.state).toBe('checked'); }
+  for (const value of [draft([]), draft([8192]), draft([32768])]) { const next = planBudgetMigration(value, 'id', 'connect-model')!; expect(next.graph).toEqual(value.graph); expect(next.outputBudgetMigration?.state).toBe('checked'); }
 });
 it('new inherited draft does not copy processed metadata; explicit restore keeps the user choice', () => {
   const original = draft([512]), processed = budgetChoice(original, 'source');

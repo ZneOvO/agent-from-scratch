@@ -4,7 +4,7 @@
 
 ## 它做什么
 
-- 把一次模型调用变成一条 Chat Completions 流式请求，把返回的流拼成完整的 `ModelResponse`。
+- 把一次模型调用变成一条流式请求，把返回的流拼成完整的 `ModelResponse`。接口有两种：OpenAI 用 Responses，其余用 Chat Completions。
 - 提供两个工具。`read_webpage`：给出网页的标题和正文，内容来自课程网页库的快照。`read_skill`（第七关起用）：按名称读一份 Skill 的正文，读的是这次运行开始时存下的可用列表，不上网。`remember`、`revise`、`forget`（第八关起用）：把站长亲口交代的工作习惯记进记忆、改一条、划一条，改的是浏览器里那一份，不上网。
 - 管住出站请求：只允许公网 https 地址，限制跳转、体积和等待时间；页面不允许连的地址不发。
 - 给每次调用留下调用记录和内容摘要，供判分读取。
@@ -20,7 +20,7 @@
 - `verifyRealSessionSources({ sessionId, model, tools, evidenceSource })`：核对这几个对象确实出自同一个正式工厂、同一个会话。只比对象身份，不发请求。
 - `trackIntegrationSessionSources(input, begin, end)`：给适配器包一层"调用开始 / 结束"的回调，不改变调用结果。
 - `describeChatBinding(binding)`：纯检查，说明这个连接已知支持哪些能力，不调用模型。
-- `serializeChatRequestBody(binding, request)`：生成请求体，适配器和容量测算共用。
+- `serializeModelRequestBody(binding, request)`：生成请求体，适配器和容量测算共用。
 - 网页库：`WebpageSnapshotSchema`、`WebpageLibraryIndexSchema`、`snapshotKey` 和类型 `WebpageLibrary`、`WebpageSnapshot`、`WebpageSource`。
 - 常量和类型：`DEEPSEEK_SAMPLE`、`READ_WEBPAGE_DECLARATION`、`READ_WEBPAGE_VERSION`、`IntegrationFault`、`TransportCredentials`、`EvidenceReader`、`PublicTransport`、`PublicRequest`、`PublicResponse`。
 
@@ -36,8 +36,11 @@
 | `src/index.ts` | 正式工厂；转出对外的常量和类型 |
 | `src/real-host.ts` | "正式来源"登记处：`registerRealHost`、`verifyRealSessionSources`、`trackIntegrationSessionSources`。只有 `src/index.ts` 可以导入它，边界检查会拦 |
 | `src/host.ts` | `createHost(origin, credentials, transport, webpages)`：把模型适配器、网页适配器和证据仓库装到一起。`transport` 发模型请求，`webpages` 决定网页正文从哪来 |
-| `src/model.ts` | Chat Completions 适配器：请求体、SSE 解析、能力说明 |
-| `src/model-presets.ts` | `DEEPSEEK_SAMPLE`；`VERIFIED_MODEL_SERVICES`：验证过的模型服务；`COMMON_MODEL_SERVICES`：常用的模型服务。连接面板的“模型服务”下拉框按这两份列出。`DEFAULT_MODEL_ORIGINS`：两者合起来的来源，页面默认只允许连它们。前端直接导入 |
+| `src/model.ts` | 模型适配器的外壳（检查、取 key、发请求、读流、留记录）和 Chat Completions 接口；能力说明 |
+| `src/responses.ts` | OpenAI 的 Responses 接口：请求体、事件、把原始输出传回去 |
+| `src/reply.ts` | 把分片拼成一条回复：脱敏、发事件、拼工具请求。两种接口共用 |
+| `src/thinking.ts` | 思考模式：各家的开关写法、思考怎么传回去、从正文里分出 `<think>` |
+| `src/model-presets.ts` | `DEEPSEEK_SAMPLE`；`VERIFIED_MODEL_SERVICES`：用真实 key 试过的模型服务；`COMMON_MODEL_SERVICES`：常用的模型服务。连接面板的“模型服务”下拉框按这两份列出。`DEFAULT_MODEL_ORIGINS`：两者合起来的来源，页面默认只允许连它们。前端直接导入 |
 | `src/replay.ts` | 演示用的回放宿主，来源为 `test`，模型请求不出网。没有从包的入口导出，只有 `apps/web/src/demo/` 直接导入 |
 | `src/transport.ts` | 传输层的公共部分：`PublicRequest`、`PublicResponse`、`PublicTransport`、地址检查 `normalizePublicUrl`、`header`、`readBytes`、`decodeUtf8` |
 | `src/fetch-transport.ts` | `createFetchTransport(fetchImpl?, allowed?)`：用 fetch 发请求的传输层 |
@@ -70,15 +73,27 @@
 
 ### 模型服务（`src/model.ts`）
 
-- 只支持 Chat Completions 的流式接口。服务地址后面自动补 `/chat/completions`，已经以它结尾就不补。
-- 请求固定带 `stream: true`、`stream_options.include_usage: true`、`max_tokens`（OpenAI 和小米 MiMo 换成 `max_completion_tokens`）。一次调用只发一条 POST，不重试，不跟随跳转。
-- **两个预设组合会明确关闭思考**（`nonThinkingParameters`）：
-  - `https://api.deepseek.com` + `deepseek-flash`（或旧名 `deepseek-v4-flash`）：发 `thinking: { type: 'disabled' }`。接口以 [DeepSeek 官方文档](https://api-docs.deepseek.com/zh-cn/)为准。
-  - `https://api.commandcode.ai/provider/v1` + `deepseek/deepseek-v4.1-flash`：发 `reasoning_effort: 'off'`。
-- **其他兼容服务**：流式文本标为已知，工具调用和 JSON 输出标为 `unknown`。请求里带了工具或要求 JSON 输出时，适配器在发出前就拒绝（`MODEL_CAPABILITY_UNKNOWN`）。也就是说，预设之外的服务现在只能做纯文本调用。`thinking: 'enabled'` 一律拒绝。
+- **两种接口，都是流式的。** `https://api.openai.com` 走 Responses，地址后面补 `/responses`；其余走 Chat Completions，补 `/chat/completions`。已经写全的不重复补。
+- Chat Completions 的请求固定带 `stream: true`、`stream_options.include_usage: true`、`max_tokens`（小米 MiMo 换成 `max_completion_tokens`）。
+- 一次调用只发一条 POST，不重试，不跟随跳转。**只有一个例外**：没有验证过组织的 OpenAI 账号要不到思考摘要，请求会被 400 拒绝，没有执行，也不收费。这时去掉摘要再发一次，记录还是一条。
+- **Responses 接口**（`src/responses.ts`）：
+  - 为什么要它：GPT-5.4 起，Chat Completions 上开着思考就不能用工具。
+  - `store: false`，不让 OpenAI 存对话，每次把整段对话带上。工具写 `strict: false`，不然接口会自己改参数说明。
+  - 这次回复的原始输出存在消息的 `output_items` 里，思考是加密的。以后按原来的顺序整组传回去：思考和后面的工具请求要成对，少一半会报错。
+  - 消息被改过、加密内容被脱敏动过、写到一半被截断，就不用原始输出，按文字和工具请求重新写。从别的服务换过来的消息也这样，不带别家的思考。
+  - 中途说明（`phase: commentary`）不是回答，和思考放在一起显示。
+  - `output_items`、`reasoning_tokens` 只发给这个接口，也不算进“发给模型的内容”的字数上限。
+- **不拦没试过的服务。** `describeChatBinding` 里，用真实 key 试过的“地址 + 型号”标 `known`，其余标 `unknown`，两种都能带工具、要求 JSON。只有 `unsupported` 才会在发出前拒绝，现在没有谁标它。能不能用，由服务商的回复说了算。
+- **思考模式**（`src/thinking.ts`，依据见[各家的思考模式](../../docs/research/thinking-mode.md)）：
+  - 学习者没选就什么都不发，按服务商的默认来。选了思考模式，按这家的写法发开关；选了强度，发 `reasoning_effort`。关了思考就不发强度。
+  - 思考放在 `reasoning_content`、`reasoning` 还是 `reasoning_details` 里，收到哪个就存哪个，和正文分开，事件种类是 `reasoning`。写在正文开头的 `<think>…</think>` 也分出来，存成 `reasoning`。
+  - 以后每条模型消息都带着原来的思考传回去（`chatMessages`）。DeepSeek 要求条条都有，缺的补空；Gemini 不收，去掉；关了思考也去掉。
+  - 工具请求上的 `extra_content`（Gemini 的签名）原样存、原样传回。
+  - 思考 token 写在 `usage.reasoningTokens`，服务商没给就没有这一项。
+- **工具请求的分片写法放得宽**：可以没有 `index`，可以每一片都重复完整的编号和名称，空字段当作没写。
 - 密钥只发往绑定的 HTTPS 来源，地址里不能带查询参数。
 - 单次回复上限和消息总长超过这次运行的上限时，发出前就报 `MODEL_REQUEST_LIMIT`，不裁剪。
-- **一次模型回复最多接收 4 MiB**（`src/model.ts` 的 `MODEL_STREAM_BYTES`），数的是整条流，超过就报 `DOWNLOAD_LIMIT`。DeepSeek 每个 token 的分片约 287 字节，写满 8192 个 token 约 2.35 MB。它和运行上限里的 `maxDownloadBytes`、`maxDecodedBytes` 无关：那两项是读取网页的大小（2 MiB），会进入方案身份。
+- **一次模型回复最多接收 16 MiB**（`src/model.ts` 的 `MODEL_STREAM_BYTES`），数的是整条流，超过就报 `DOWNLOAD_LIMIT`。DeepSeek 每个 token 的分片约 287 字节，写满 32768 个 token 约 9.4 MB，思考也算在内。它和运行上限里的 `maxDownloadBytes`、`maxDecodedBytes` 无关：那两项是读取网页的大小（2 MiB）。
 - 流没有给出结束原因就断了，记为 `incomplete`，不补全。用量字段缺哪项，哪项就是 `null`。
 - 服务报错只映射成固定的几类（`providerFailure`）：401 密钥、402 或余额不足、型号不存在、403、404、429、5xx。不透传服务商的原始报错文字。
 
@@ -86,9 +101,9 @@
 
 页面不用学习者确认就能连的地址，写在 `src/model-presets.ts`。
 
-**五关都能用**：DeepSeek（`https://api.deepseek.com`）和 Command Code（`https://api.commandcode.ai/provider/v1`），型号限上面那两个组合。
+**用真实 key 试过工具调用**：DeepSeek（`https://api.deepseek.com`，`deepseek-flash`）和 Command Code（`https://api.commandcode.ai/provider/v1`，`deepseek/deepseek-v4.1-flash`）。试的时候都关着思考，**开着思考还没有用真实 key 试过**。
 
-**只能用在第一、二关**：
+**还没试过**，每一关都能选：
 
 | 服务 | 服务地址 | 国际版地址 |
 | --- | --- | --- |
@@ -187,7 +202,6 @@
 
 ## 以后要知道的
 
-- 支持工具调用的只有 `src/model.ts` 里列出的"地址 + 型号"组合。其他服务只能做纯文本调用：请求一旦带工具，发出前就报 `MODEL_CAPABILITY_UNKNOWN`，也就是第三关起用不了。
-- 新增一个验证过的服务，要同时改 `src/model.ts`（参数和能力）和 `src/model-presets.ts` 的 `VERIFIED_MODEL_SERVICES`。
-- 新增一个常用服务，改 `COMMON_MODEL_SERVICES` 和上面的名单。加之前要查的三件事写在代码注释里。服务商随时可能改跨域设置。
+- 用真实 key 试过一个服务以后，把它挪进 `src/model-presets.ts` 的 `VERIFIED_MODEL_SERVICES`，连接面板会把它列在“试过，能用”里。
+- 新增一个常用服务，改 `COMMON_MODEL_SERVICES` 和上面的名单。加之前要查的三件事写在代码注释里，思考模式的写法加进 `src/thinking.ts`。服务商随时可能改跨域设置。
 - 回放适配器按请求内容找回复，不是按第几次调用，做法见[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.11 节。
