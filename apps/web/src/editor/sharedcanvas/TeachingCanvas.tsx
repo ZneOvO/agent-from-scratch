@@ -72,6 +72,8 @@ const NARROW_WINDOW = 1200;
 interface Interaction {
   graph: CanvasGraph; locked: boolean; pending: ConnectionDraft | null;
   snap: SelectedPort | null; invalid: SelectedPort | null;
+  /** The wire that was just joined, while its confirmation plays. */
+  landedEdge: string | null;
   port(endpoint: SelectedPort): void;
   startPort(event: ReactPointerEvent, endpoint: SelectedPort): void;
   inspectNode(nodeId: string, initialTab?: ComponentDetailsTab): void;
@@ -107,7 +109,7 @@ function CanvasNodeView({ id, data }: NodeProps<TeachingNode>) {
       const valid = interaction.pending && p.direction === interaction.pending.moving && !canvasConnectionError(interaction.graph, draftEdge(interaction.graph, interaction.pending, endpoint));
 
       const label = `${p.direction === 'input' ? '输入' : '输出'} · ${portNames[p.name] ?? p.name}${p.required ? ' · 必须连上' : ''}`;
-      return <div key={`${p.direction}:${p.name}`} className={`canvas-port ${p.direction} tone-${portTone(p)} ${p.type === 'control' ? 'control-port' : ''}`} style={{ left: p.x, top: p.y }} data-connected={connected} data-dimmed={data.layer !== 'all' && (p.type === 'control' ? 'control' : 'data') !== data.layer} data-compatible={Boolean(valid)} data-snapped={samePort(interaction.snap, endpoint)} data-invalid={samePort(interaction.invalid, endpoint)}>
+      return <div key={`${p.direction}:${p.name}`} className={`canvas-port ${p.direction} tone-${portTone(p)} ${p.type === 'control' ? 'control-port' : ''}`} style={{ left: p.x, top: p.y }} data-connected={connected} data-dimmed={data.layer !== 'all' && (p.type === 'control' ? 'control' : 'data') !== data.layer} data-compatible={Boolean(valid)} data-snapped={samePort(interaction.snap, endpoint)} data-invalid={samePort(interaction.invalid, endpoint)} data-landed={interaction.graph.edges.some(edge => edge.id === interaction.landedEdge && (p.direction === 'input' ? edge.to : edge.from).nodeId === id && (p.direction === 'input' ? edge.to : edge.from).port === p.name)}>
         <Handle id={p.name} type={p.direction === 'input' ? 'target' : 'source'} position={p.direction === 'input' ? Position.Left : Position.Right} isConnectableStart={false} isConnectableEnd={false} aria-label={`${id} ${p.direction} ${p.name}`} title={label} data-port={`${id}:${p.direction}:${p.name}`} style={{ width: portTargetSize(zoom), height: portTargetSize(zoom), pointerEvents: 'auto' }} onPointerDown={event => interaction.startPort(event, endpoint)} />
         <button className="canvas-port-label nodrag nopan" style={{ minHeight: portTargetSize(zoom) }} disabled={interaction.locked} title={label} aria-pressed={samePort(interaction.pending?.fixed ?? null, endpoint)} aria-label={`${id} ${p.direction === 'input' ? '输入' : '输出'} ${p.name}`} onClick={() => interaction.port(endpoint)}>{portNames[p.name] ?? p.name}</button>
       </div>;
@@ -195,6 +197,8 @@ function CanvasInner(props: TeachingCanvasProps) {
   const toastId = useRef(0);
   const setNotice = (text: string, repair = false) => { setFeedback({text, repair}); setToast(text ? { id: ++toastId.current, text, repair } : null); };
   const [pending, setPending] = useState<ConnectionDraft | null>(null), [snap, setSnap] = useState<SelectedPort | null>(null), [invalid, setInvalid] = useState<SelectedPort | null>(null);
+  // What was just added or joined. Only the learner's own action sets it, so opening a level or undoing stays quiet.
+  const [landed, setLanded] = useState<{ node?: string; edge?: string }>({});
   const [preview, setPreview] = useState<{ from: CanvasPoint; to: CanvasPoint; route?: CanvasPoint[] } | null>(null);
   const [inspect, setInspect] = useState<string | null>(null), [layer, setLayer] = useState<Layer>('all');
   const [showControls, setShowControls] = useState(props.level === 4), [dropReady, setDropReady] = useState(false);
@@ -242,7 +246,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     const error = canvasConnectionError(value.current.graph, edge);
     if (endpoint.direction !== draft.moving || error) { setInvalid(endpoint); setNotice(error === 'PORT_TYPE' ? '没连上：这两个端口类型不一样。' : '没连上：要从右边的输出拖到左边的输入。', true); return; }
     const occupied = value.current.graph.edges.some(e => e.id !== edge.id && e.to.nodeId === edge.to.nodeId && e.to.port === edge.to.port);
-    try { emit(connectDocument(value.current, edge, draft.replacing), draft.replacing ? 'reconnect' : 'connect', true); clearWire(); setNotice(occupied ? '已连接。这个输入原来的线换成了新线，可以撤销。' : '已连接，可以撤销。'); }
+    try { emit(connectDocument(value.current, edge, draft.replacing), draft.replacing ? 'reconnect' : 'connect', true); clearWire(); setLanded({ edge: edge.id }); setNotice(occupied ? '已连接。这个输入原来的线换成了新线，可以撤销。' : '已连接，可以撤销。'); }
     catch { setNotice('没连上：连线已经太多了（最多 512 条）。', true); }
   };
   const port = (endpoint: SelectedPort) => {
@@ -317,7 +321,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     const placed = position ?? availablePosition(current.graph, current.editorState.positions, component, origin, projection, size, (surfaceSize.width - 70) / view.zoom);
     const below = surfaceSize.height > 0 && (placed.y + size.height) * view.zoom + view.y > surfaceSize.height - 10;
     const nextView = !position && below ? { ...view, x: (surfaceSize.width - size.width * view.zoom) / 2 - placed.x * view.zoom, y: (surfaceSize.height - size.height * view.zoom) / 2 - placed.y * view.zoom } : view;
-    emit({ ...addIndependentNode(current, node, 'new'), editorState: { ...current.editorState, viewport: nextView, positions: { ...current.editorState.positions, [id]: placed }, selectedNodeIds: [id], selectedEdgeIds: [] } }, 'add', true);
+    emit({ ...addIndependentNode(current, node, 'new'), editorState: { ...current.editorState, viewport: nextView, positions: { ...current.editorState.positions, [id]: placed }, selectedNodeIds: [id], selectedEdgeIds: [] } }, 'add', true); setLanded({ node: id });
   };
   const duplicate = (nodeId: string) => {
     if (lockedRef.current || value.current.graph.nodes.length >= 128) return;
@@ -326,7 +330,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     const quantity = teachingQuantity(current.graph, source.kind);
     if (!quantity.canAdd) { setNotice(quantity.reason, true); return; }
     const id = `${source.kind.replaceAll('.', '-')}-${crypto.randomUUID().slice(0, 8)}`, pos = current.editorState.positions[source.id] ?? { x: 0, y: 0 };
-    emit({ ...addIndependentNode(current, { ...structuredClone(source), id }, 'copy'), editorState: { ...current.editorState, positions: { ...current.editorState.positions, [id]: { x: pos.x + 60, y: pos.y + 60 } }, selectedNodeIds: [id], selectedEdgeIds: [] } }, 'duplicate', true);
+    emit({ ...addIndependentNode(current, { ...structuredClone(source), id }, 'copy'), editorState: { ...current.editorState, positions: { ...current.editorState.positions, [id]: { x: pos.x + 60, y: pos.y + 60 } }, selectedNodeIds: [id], selectedEdgeIds: [] } }, 'duplicate', true); setLanded({ node: id });
   };
   /** Without a tab the owner decides: an open panel keeps its tab, a closed one opens on configuration. */
   const inspectNode = (id: string, initialTab?: ComponentDetailsTab) => { if (suspendedRef.current) return; if (props.onInspectNode) props.onInspectNode(id, initialTab); else setInspect(id); };
@@ -430,14 +434,14 @@ function CanvasInner(props: TeachingCanvasProps) {
     const signature = JSON.stringify(data), previous = visualCache.current.get(n.id);
     const stableData = previous?.signature === signature ? previous.data : data;
     visualCache.current.set(n.id, { signature, data: stableData });
-    return { id: n.id, type: 'teaching', ...(measured.current.has(n.id) ? { measured: measured.current.get(n.id)! } : {}), ...(n.id === props.inspectedNodeId ? { className: 'inspected' } : {}), style: { width: geometry.width, height: geometry.height }, position: props.editorState.positions[n.id] ?? { x: 40 + index * 280, y: 40 }, selected: props.editorState.selectedNodeIds.includes(n.id), dragHandle: '.canvas-drag', data: stableData };
-  }), [props.graph, props.editorState, fallbackObservation, props.runtime?.nodes, props.diagnostics, compact, projection, layer, props.inspectedNodeId]);
+    return { id: n.id, type: 'teaching', ...(measured.current.has(n.id) ? { measured: measured.current.get(n.id)! } : {}), className: [n.id === props.inspectedNodeId && 'inspected', n.id === landed.node && 'landed'].filter(Boolean).join(' '), style: { width: geometry.width, height: geometry.height }, position: props.editorState.positions[n.id] ?? { x: 40 + index * 280, y: 40 }, selected: props.editorState.selectedNodeIds.includes(n.id), dragHandle: '.canvas-drag', data: stableData };
+  }), [props.graph, props.editorState, fallbackObservation, props.runtime?.nodes, props.diagnostics, compact, projection, layer, props.inspectedNodeId, landed.node]);
   useEffect(() => { const ids = new Set(props.graph.nodes.map(n => n.id)); for (const id of visualCache.current.keys()) if (!ids.has(id)) visualCache.current.delete(id); }, [props.graph.nodes]);
   const edges: TeachingEdge[] = useMemo(() => props.graph.edges.map(e => {
     const selected = props.editorState.selectedEdgeIds.includes(e.id), related = props.editorState.selectedNodeIds.includes(e.from.nodeId) || props.editorState.selectedNodeIds.includes(e.to.nodeId);
     const opacity = selected ? 1 : layer !== 'all' && e.kind !== layer ? 0.22 : props.editorState.selectedNodeIds.length && !related ? 0.28 : 1;
-    return { id: e.id, type: 'curve', source: e.from.nodeId, target: e.to.nodeId, sourceHandle: e.from.port, targetHandle: e.to.port, selected, reconnectable: false, zIndex: 0, data: { control: e.kind === 'control', opacity, passed: (e.kind === 'control' ? props.runtime?.controlEdges : props.runtime?.dataEdges)?.includes(e.id) ?? false, route: routes.edges.get(e.id)!, manual: props.editorState.edgeCurves[e.id] ?? [] }, ariaLabel: `${e.kind === 'control' ? '控制' : '数据'} ${e.from.nodeId}.${e.from.port} 到 ${e.to.nodeId}.${e.to.port}` };
-  }), [props.graph.edges, props.editorState, routes, layer, props.runtime?.dataEdges, props.runtime?.controlEdges]);
+    return { id: e.id, type: 'curve', ...(e.id === landed.edge ? { className: 'landed' } : {}), source: e.from.nodeId, target: e.to.nodeId, sourceHandle: e.from.port, targetHandle: e.to.port, selected, reconnectable: false, zIndex: 0, data: { control: e.kind === 'control', opacity, passed: (e.kind === 'control' ? props.runtime?.controlEdges : props.runtime?.dataEdges)?.includes(e.id) ?? false, route: routes.edges.get(e.id)!, manual: props.editorState.edgeCurves[e.id] ?? [] }, ariaLabel: `${e.kind === 'control' ? '控制' : '数据'} ${e.from.nodeId}.${e.from.port} 到 ${e.to.nodeId}.${e.to.port}` };
+  }), [props.graph.edges, props.editorState, routes, layer, props.runtime?.dataEdges, props.runtime?.controlEdges, landed.edge]);
   const locateNode = (id: string, select = false) => {
     const view = neighborhoodView(id, value.current.graph, routes, value.current.editorState.viewport.zoom, surfaceSize.width, surfaceSize.height);
     if (view && !suspendedRef.current) {
@@ -466,7 +470,8 @@ function CanvasInner(props: TeachingCanvasProps) {
   useEffect(() => { if (keyboardEdge.current && props.editorState.selectedEdgeIds.includes(keyboardEdge.current)) { deleteAction.current?.focus(); keyboardEdge.current = null; } }, [props.editorState.selectedEdgeIds]);
   const selectedNode = props.graph.nodes.find(n => n.id === inspect);
   const observations = selectedNode ? nodeObservations(props.observation, selectedNode.id) : [];
-  const interaction: Interaction = { graph: props.graph, locked, pending, snap, invalid, port, startPort: (event, endpoint) => {
+  const landedEdge = landed.edge ?? null;
+  const interaction: Interaction = { graph: props.graph, locked, pending, snap, invalid, landedEdge, port, startPort: (event, endpoint) => {
     if (endpoint.direction === 'output') startWire(event, { fixed: endpoint, moving: 'input' });
     else if (pending) startWire(event, pending);
   }, inspectNode, deleteNode: id => remove([id], []), reconnect, dragCurve, curve: changeCurve };
@@ -475,7 +480,7 @@ function CanvasInner(props: TeachingCanvasProps) {
   const interactionActions = useRef(interaction);
   interactionActions.current = interaction;
   const stableInteraction = useMemo<Interaction>(() => ({
-    graph: props.graph, locked, pending, snap, invalid,
+    graph: props.graph, locked, pending, snap, invalid, landedEdge,
     port: (...args) => interactionActions.current.port(...args),
     startPort: (...args) => interactionActions.current.startPort(...args),
     inspectNode: (...args) => interactionActions.current.inspectNode(...args),
@@ -483,7 +488,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     reconnect: (...args) => interactionActions.current.reconnect(...args),
     dragCurve: (...args) => interactionActions.current.dragCurve(...args),
     curve: (...args) => interactionActions.current.curve(...args),
-  }), [props.graph, locked, pending, snap, invalid]);
+  }), [props.graph, locked, pending, snap, invalid, landedEdge]);
   const fitCanvas = () => {
     if (suspendedRef.current) return;
     if (!routes.bounds.length) return;
@@ -584,7 +589,7 @@ function CanvasInner(props: TeachingCanvasProps) {
         })}</div>;
       })}</div>
       <div className="canvas-shelf-foot"><p>{props.level >= 3 ? '本轮用户消息、工具定义和实际输出各放一个，其他组件可以放多个。' : '本轮用户消息和实际输出各放一个。'}</p><details className="canvas-shelf-tip"><summary>搭建小提示</summary><p>拖到画布上就加好了<br />选中后按 Delete 删除<br />双击组件打开设置{props.level === 4 && <><br />圆的端口传数据，方的端口决定先后顺序</>}</p></details></div></aside>
-      <div ref={surface} data-editable-surface className={`canvas-surface${dropReady ? ' drop-ready' : ''}`}>
+      <div ref={surface} data-editable-surface className={`canvas-surface${dropReady ? ' drop-ready' : ''}`} onAnimationEnd={event => { if (['canvas-ring', 'canvas-wire-land'].includes(event.animationName)) setLanded({}); }}>
         <ReactFlow<TeachingNode, TeachingEdge> nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} defaultViewport={viewport} viewport={viewport} onViewportChange={next => layout({ viewport: next }, 'viewport')} minZoom={CANVAS_ZOOM.min} maxZoom={CANVAS_ZOOM.max} deleteKeyCode={null} nodesConnectable={false} edgesReconnectable={false} nodeDragThreshold={5} elevateEdgesOnSelect={false} autoPanOnNodeDrag={false} autoPanOnConnect={false} nodesDraggable={!suspended} nodesFocusable={!suspended} edgesFocusable={!suspended} elementsSelectable={!suspended} panOnDrag={!suspended} zoomOnScroll={!suspended} zoomOnPinch={!suspended} zoomOnDoubleClick={false} preventScrolling={!suspended}
           onNodeDoubleClick={(_event, node) => { if (Date.now() - lastDrag.current > 250) inspectNode(node.id); }}
           // While a panel is open, one click moves it to another component. Ports and buttons keep their own meaning.

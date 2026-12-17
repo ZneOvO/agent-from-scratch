@@ -21,6 +21,7 @@ import { CredentialSession } from './credentials/session';
 import { WorkspaceHeader } from './components/WorkspaceLayout';
 import { Icon } from './ui/Icon';
 import { setShowDevInfo, useShowDevInfo } from './ui/dev-info';
+import { useExit } from './ui/motion';
 import { SecretGuard } from './workspace/privacy';
 import { DraftUpgradeRequired, IndexedWorkspace } from './workspace/store';
 import { DEMO_STORAGE, DemoContext, LEARNER_SELECTED_LEVEL } from './demo/entry';
@@ -45,7 +46,7 @@ const messageOf = (error: unknown) => error instanceof ApiFailure ? error.messag
 
 export function WorkspaceApp(props: WorkspaceAppProps) {
   const { api, store, credentials } = props.services;
-  const devInfo = useShowDevInfo();
+  const devInfo = useShowDevInfo(), backdropLeaving = useExit<HTMLDivElement>();
   const bridge = props.services.bridge;
   const [canvasStore] = useState(() => props.services.canvasStore ?? new CanvasWorkspaceStore());
   const demo = props.services.demo;
@@ -179,7 +180,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     {[...controls].map(([id, control]) => sessionStates.get(id)?.phase === 'unknown' && <div role="alert" key={id}><p>{sessionStates.get(id)?.error}</p><button onClick={() => { void control.recover().catch(() => undefined); }}>重新读取会话</button></div>)}
     {expired && <button disabled={connecting} onClick={() => { void load(true); }}>重新开始</button>}
     {!course && !expired && <button disabled={connecting} onClick={() => { void load(); }}>重新读取课程</button>}
-    <div className={`workspace-layout${navigationOpen ? ' navigation-open' : ''}${panelFullscreen ? ' panel-fullscreen' : ''}`}>{navigationOpen && !panelFullscreen && <div className="course-backdrop" onClick={closeNavigation} />}<nav id="course-navigation" aria-label="课程导航" aria-hidden={!navigationOpen || panelFullscreen} inert={!navigationOpen || panelFullscreen} className="course-navigation">
+    <div className={`workspace-layout${navigationOpen ? ' navigation-open' : ''}${panelFullscreen ? ' panel-fullscreen' : ''}`}>{navigationOpen && !panelFullscreen && <div ref={backdropLeaving} className="course-backdrop" onClick={closeNavigation} />}<nav id="course-navigation" aria-label="课程导航" aria-hidden={!navigationOpen || panelFullscreen} inert={!navigationOpen || panelFullscreen} className="course-navigation">
       <div className="course-heading"><div><strong>学习路线</strong><small>{course?.title}</small></div><button ref={navigationClose} className="icon-button navigation-close" aria-label="关闭目录" title="关闭目录" onClick={closeNavigation}><Icon name="close" /></button></div>
       <div className="course-levels">{levels.map((level, index) => {
         const open = levelOpen(level), passed = levelPassed(level, index), current = selected?.id === level.id;

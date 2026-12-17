@@ -5,6 +5,7 @@ import { LoopEditor } from './LoopEditor';
 import { createLoopEditorState, LoopEditorStateSchema } from './editor-state';
 import { testScope, testSolution } from './harness/fixture';
 import type { LoopEditorState } from './editor-state';
+import { endAnimation } from '../../../tests/animation-end';
 beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -22,8 +23,14 @@ describe('controlled loop presentation restoration', () => {
     expect(view.getByRole('status').textContent).not.toContain('类型对不上');
     fireEvent.click(view.getByRole('button', { name: 'execute output results' }));
     expect(onChange).not.toHaveBeenCalled(); expect(solution).toEqual(original);
+    const landed = () => [...view.container.querySelectorAll('.loop-port[data-landed=true]')].map(port => port.getAttribute('aria-label')).sort();
+    expect(landed()).toEqual([]);
     fireEvent.click(view.getByRole('button', { name: 'append input results' }));
     expect(onChange).toHaveBeenCalledTimes(1);
+    // Only a wire that was accepted lights up its two ports, and only until the animation ends.
+    expect(landed()).toEqual(['append input results', 'execute output results']);
+    endAnimation(view.getByRole('button', { name: 'append input results' }), 'loop-port-land');
+    expect(landed()).toEqual([]);
     expect(onChange.mock.lastCall![0].agents[0].flow.nodes.find((n: { id: string }) => n.id === 'append').inputs.results).toEqual({ kind: 'output', nodeId: 'execute', port: 'results' });
   });
   it('serializes layout and selection, restores across remount, and never edits solution until connecting', () => {

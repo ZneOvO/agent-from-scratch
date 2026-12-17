@@ -10,6 +10,7 @@ import { applyConfigurationCommit, configurationCommitIsSemantic, configurationD
 import { publishedPackages } from '../../../../../packages/levels/src';
 import { RuntimeProjector } from '../../workspace/runtime-projection';
 import { TEACHING_SINGLETON_KINDS } from '../../../../../packages/capabilities/src';
+import { endAnimation } from '../../../tests/animation-end';
 beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
 it.each(TEACHING_SINGLETON_KINDS)('%s shelf and both copy controls reject repeat activation, locate independently, and delete/undo restores', kind => {
@@ -28,6 +29,22 @@ it.each(TEACHING_SINGLETON_KINDS)('%s shelf and both copy controls reject repeat
   fireEvent.click(add); view.rerender(component(false)); expect(value.graph.nodes).toHaveLength(1);
   fireEvent.click(view.getByRole('button', { name: '撤销' })); view.rerender(component(false)); expect(value.graph.nodes).toHaveLength(0);
   fireEvent.click(view.getByRole('button', { name: '撤销' })); view.rerender(component(false)); expect(value.graph.nodes.map(n => n.id)).toEqual([id]);
+});
+it('marks what was just added or joined until its confirmation ends, and stays quiet when a document opens', () => {
+  let value = emptyCanvas();
+  const component = (key = 'landed') => <TeachingCanvas {...value} documentKey={key} level={1} onChange={next => { value = next; }} />;
+  const view = render(component()), landed = () => [...view.container.querySelectorAll<HTMLElement>('.react-flow__node.landed')].map(node => node.dataset.id);
+  const end = (animationName: string) => endAnimation(view.container.querySelector('.canvas-surface .react-flow')!, animationName);
+  const add = (kind: string) => { fireEvent.click(view.container.querySelector(`[data-add="${kind}"]`)!); view.rerender(component()); return value.graph.nodes.at(-1)!.id; };
+  const input = add('input.current'); expect(landed()).toEqual([input]);
+  const model = add('llm.call'); expect(landed()).toEqual([model]);
+  end('canvas-node-land'); expect(landed()).toEqual([model]); end('canvas-ring'); expect(landed()).toEqual([]);
+  fireEvent.click(view.getByLabelText(`${input} 输出 text`)); fireEvent.click(view.getByLabelText(`${model} 输入 text`)); view.rerender(component());
+  expect(value.graph.edges).toHaveLength(1);
+  const ports = () => [...view.container.querySelectorAll('.canvas-port[data-landed=true] [data-port]')].map(port => port.getAttribute('data-port'));
+  expect(ports()).toEqual([`${input}:output:text`, `${model}:input:text`]);
+  end('canvas-wire-land'); expect(ports()).toEqual([]);
+  add('output'); view.rerender(component('another-document')); expect(landed()).toEqual([]); expect(view.container.querySelectorAll('.react-flow__node')).toHaveLength(3);
 });
 it('Ctrl+Y redoes like Ctrl+Shift+Z, the toolbar carries host controls, and the inspected node is marked', () => {
   let value = emptyCanvas();

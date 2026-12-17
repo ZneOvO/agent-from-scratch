@@ -5,6 +5,7 @@ import type { TutorialProgress } from './progress';
 import type { TutorialPersistence } from './progress-store';
 import { TutorialMedia } from './TutorialMedia';
 import type { TutorialMediaEvent } from './TutorialMedia';
+import { setReduceMotion, useReduceMotionChoice } from '../ui/motion';
 import '../workshop-tokens.css';
 import './tutorials.css';
 
@@ -46,7 +47,8 @@ function PlayerSession(props: TutorialPlayerProps) {
   const [pageReadyId, setPageReadyId] = useState<string | null>(null);
   const [documentVisible, setDocumentVisible] = useState(() => document.visibilityState !== 'hidden');
   const [prefersReduced, setPrefersReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [reduceOverride, setReduceOverride] = useState<boolean | null>(null);
+  // The checkbox speaks for the whole page, not only for this player.
+  const reduceOverride = useReduceMotionChoice();
   const reducedMotion = reduceOverride ?? prefersReduced;
   const active = props.visible !== false && documentVisible;
   const topic = tutorial.topics.find(value => value.id === cursor.topicId) ?? tutorial.topics[0]!;
@@ -127,7 +129,7 @@ function PlayerSession(props: TutorialPlayerProps) {
         chooseTopic(tutorial.topics[next]!.id); event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
       }}>{tutorial.topics.map((value, i) => <button id={`${id}-tab-${value.id}`} key={value.id} role="tab" aria-selected={value.id === topic.id} aria-controls={`${id}-panel`} tabIndex={value.id === topic.id ? 0 : -1} onClick={() => chooseTopic(value.id)}><span>{String(i + 1).padStart(2, '0')}</span>{value.title}</button>)}</nav></div>}
       <section ref={pagePanel} className="tutorial-page" id={`${id}-panel`} role={mode === 'more' ? 'tabpanel' : 'region'} aria-labelledby={mode === 'more' ? `${id}-tab-${topic.id}` : `${id}-slide`} data-page-id={slide.id} data-layout={slide.layout ?? 'wide'}>
-        <div className="tutorial-page-title"><span>{mode === 'intro' ? `入门 ${index + 1}` : `操作 ${index + 1}`}</span><h3 id={`${id}-slide`}>{slide.title}</h3><label className="tutorial-reduce"><input type="checkbox" checked={reducedMotion} onChange={event => setReduceOverride(event.target.checked)} />减少动态效果</label></div>
+        <div className="tutorial-page-title"><span>{mode === 'intro' ? `入门 ${index + 1}` : `操作 ${index + 1}`}</span><h3 id={`${id}-slide`}>{slide.title}</h3><label className="tutorial-reduce"><input type="checkbox" checked={reducedMotion} onChange={event => setReduceMotion(event.target.checked)} />减少动态效果</label></div>
         <div className="tutorial-content"><div className="tutorial-reading"><TutorialMedia key={slide.id} media={slide.media} active={active} reducedMotion={reducedMotion} onReady={() => setPageReadyId(slide.id)} onEvent={event => callbacks.current.onMediaEvent?.({ ...event, pageId: slide.id })} />
         <div className="tutorial-explanation">{slide.body.map((paragraph, i) => { const colon = paragraph.indexOf('：'), labelled = slide.layout === 'split' && colon > 0 && colon < 9; return <p key={i}>{labelled ? <><strong>{paragraph.slice(0, colon)}</strong><span>{paragraph.slice(colon + 1)}</span></> : paragraph}</p>; })}</div></div>
         {slide.notice && <p className="tutorial-notice">{slide.notice}</p>}</div>

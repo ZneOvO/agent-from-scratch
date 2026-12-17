@@ -5,6 +5,8 @@
 .teaching-canvas button { cursor:pointer; border:1px solid var(--workshop-line); background:var(--workshop-node); border-radius:8px; padding:6px 10px; color:inherit; }
 .teaching-canvas button:hover { background:var(--bg-hover); }
 .teaching-canvas button:disabled { opacity:.45; cursor:default; }
+/* These are drag handles, sized and placed by the canvas: pressing must not move them. */
+.canvas-port-label,.canvas-curve,.canvas-reconnect { --press:1; }
 .teaching-canvas :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .sr-canvas-status { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap; }
 
@@ -78,6 +80,23 @@
 .canvas-component-preview .component-assembly { box-shadow:var(--shadow-pop); }
 .teaching-canvas[data-interaction-suspended=true] { cursor:default; }
 
+/* Confirmation (docs/plans/ui-refresh-b/visual-spec.md, section 2). TeachingCanvas marks what was just added or joined
+   and takes the mark off when the animation ends. Only the card moves: sockets are measured, so they only fade in. */
+.component-assembly { transition:border-color var(--dur-fast) var(--ease),box-shadow var(--dur-fast) var(--ease); }
+.react-flow__node.landed .component-assembly { animation:canvas-node-land var(--dur-confirm) var(--ease-pop); }
+.react-flow__node.landed .canvas-port { animation:canvas-port-arrive var(--dur-confirm) var(--ease); }
+.react-flow__node.landed .canvas-node::after { content:""; position:absolute; inset:0; border-radius:12px; pointer-events:none; animation:canvas-ring var(--dur-confirm) var(--ease) forwards; }
+@keyframes canvas-node-land { from { scale:1.07; box-shadow:var(--shadow-pop); } }
+@keyframes canvas-port-arrive { 0%,35% { opacity:0; } }
+@keyframes canvas-ring { from { box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent); } to { box-shadow:0 0 0 18px transparent; } }
+.teaching-canvas .react-flow__edge-path { transition:stroke-width var(--dur-fast) var(--ease),opacity var(--dur-fast) var(--ease); }
+.react-flow__edge.landed .react-flow__edge-path { animation:canvas-wire-land var(--dur-confirm) var(--ease); }
+@keyframes canvas-wire-land { 0%,20% { opacity:1; stroke:var(--success); stroke-width:6px; } }
+.canvas-port .react-flow__handle::after { transition:transform var(--dur) var(--ease-pop),background-color var(--dur-fast) var(--ease); }
+.canvas-port[data-snapped=true] .react-flow__handle::after { transform:translate(-50%,-50%) scale(1.5); }
+.canvas-port[data-landed=true] .react-flow__handle::after { animation:canvas-socket-land var(--dur-confirm) var(--ease); }
+@keyframes canvas-socket-land { from { transform:translate(-50%,-50%) scale(1.5); background:var(--success); box-shadow:0 0 0 0 color-mix(in srgb,var(--success) 60%,transparent); } to { box-shadow:0 0 0 12px transparent; } }
+
 /* Cards share geometry.ts: readable header, ports and a reserved status strip. */
 .component-assembly {
   position:absolute; inset:0 auto auto 0; display:block; overflow:hidden; box-sizing:border-box;
@@ -141,13 +160,19 @@
 /* The component box sits beside the surface (so drop, pan and fit geometry is unchanged) but is drawn as a floating panel. */
 .teaching-canvas[data-shelf=collapsed] { --shelf-inset:60px; }
 .canvas-workarea { display:flex; flex:1; min-height:0; position:relative; }
-.canvas-surface { flex:1; min-width:0; position:relative; }
+.canvas-surface { flex:1; min-width:0; position:relative; transition:box-shadow var(--dur-fast) var(--ease); }
 .teaching-canvas .react-flow__controls { display:none; }
 .teaching-canvas .icon-button { width:32px; height:32px; padding:0; border:0; border-radius:8px; background:transparent; }
 .teaching-canvas .icon-button:hover:enabled { background:var(--bg-hover); }
 
 /* Component box */
 .canvas-shelf { position:relative; z-index:4; display:flex; flex-direction:column; flex:none; width:212px; margin:12px 0 12px 12px; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); }
+/* Folding: the box changes width, and what it gains fades in. */
+.canvas-shelf { transition:width var(--dur) var(--ease); }
+.canvas-shelf h2 { white-space:nowrap; }
+.canvas-shelf :is(h2,h3,.canvas-locate,.canvas-shelf-existing,.canvas-shelf-foot) { transition:opacity var(--dur) var(--ease) var(--dur-fast); }
+@starting-style { .canvas-shelf :is(h2,h3,.canvas-locate,.canvas-shelf-existing,.canvas-shelf-foot) { opacity:0; } }
+.canvas-toolbar,.canvas-edge-actions,.canvas-toast { transition:left var(--dur) var(--ease); }
 .canvas-shelf-head { display:flex; align-items:center; justify-content:space-between; flex:none; padding:8px 8px 4px 14px; }
 .canvas-shelf h2 { margin:0; font-size:13px; font-weight:600; }
 .canvas-shelf .canvas-notice.repair,.canvas-shelf .canvas-route-warning { display:block; flex:none; margin:4px 10px 6px; padding:6px 8px; border-radius:var(--radius-sm); background:var(--warning-soft); color:var(--warning-ink); font-size:12px; }
@@ -155,12 +180,14 @@
 .canvas-shelf-list { flex:1; min-height:0; overflow-y:auto; padding:0 6px 8px; }
 .canvas-shelf-group h3 { margin:0; padding:10px 8px 4px; color:var(--ink-muted); font-size:12px; font-weight:600; }
 .canvas-shelf-item { display:flex; align-items:center; gap:4px; }
-.teaching-canvas .canvas-shelf-part { display:flex; align-items:center; gap:10px; flex:1; min-width:0; height:36px; padding:0 8px; border:0; border-radius:7px; background:transparent; font-size:13px; text-align:left; touch-action:none; user-select:none; }
+.teaching-canvas .canvas-shelf-part { --press:.975; display:flex; align-items:center; gap:10px; flex:1; min-width:0; height:36px; padding:0 8px; border:0; border-radius:7px; background:transparent; font-size:13px; text-align:left; touch-action:none; user-select:none; }
 .teaching-canvas .canvas-shelf-part:hover:enabled { background:var(--bg-hover); }
 .teaching-canvas .canvas-shelf-part:disabled { opacity:1; color:var(--ink-muted); }
 .canvas-shelf-part > span:last-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .canvas-shelf-icon { display:grid; place-items:center; flex:none; width:24px; height:24px; color:var(--component-accent); }
 .canvas-shelf-icon svg { width:17px; height:17px; }
+.canvas-shelf-icon { transition:scale var(--dur) var(--ease-pop); }
+.canvas-shelf-part:hover:enabled .canvas-shelf-icon { scale:1.18; }
 .canvas-shelf-part:disabled .canvas-shelf-icon { opacity:.55; }
 .canvas-shelf-existing { display:flex; align-items:center; flex:none; gap:4px; color:var(--ink-muted); font-size:12px; }
 .teaching-canvas .canvas-shelf-existing button { height:22px; padding:0 8px; border:0; border-radius:999px; background:var(--bg-hover); color:var(--ink-muted); font-size:12px; white-space:nowrap; }
@@ -223,11 +250,13 @@
 .teaching-canvas .canvas-toast.repair { background:var(--warning-ink); }
 @keyframes canvas-toast { 0% { opacity:0; translate:-50% 6px; } 6%,86% { opacity:1; translate:-50% 0; } 100% { opacity:0; translate:-50% 0; } }
 @media (prefers-reduced-motion:reduce) { .teaching-canvas .canvas-toast { animation-name:ui-toast-still; } }
+:root[data-reduce-motion] .teaching-canvas .canvas-toast { animation-name:ui-toast-still; }
 
 /* Whatever the workbench wants to float over the top-left of the surface */
 .canvas-guide-slot { position:absolute; z-index:5; left:12px; top:12px; max-width:calc(100% - 24px); }
 
 /* Node actions: a small bar above the node, shown for the selected, hovered or focused node. */
+.canvas-node-actions { transition:opacity var(--dur-fast) var(--ease); }
 .canvas-node-actions { position:absolute; z-index:5; left:50%; bottom:calc(100% + 8px); transform-origin:bottom center; display:flex; gap:2px; padding:3px; border:1px solid var(--line); border-radius:9px; background:var(--bg-surface); box-shadow:var(--shadow-pop); opacity:0; pointer-events:none; white-space:nowrap; }
 .canvas-node:hover .canvas-node-actions,.canvas-node:focus-within .canvas-node-actions,.react-flow__node.selected .canvas-node-actions { opacity:1; pointer-events:auto; }
 .teaching-canvas .canvas-node-actions button { display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 9px; border:0; border-radius:6px; background:transparent; color:var(--ink); font-size:12px; line-height:1; }

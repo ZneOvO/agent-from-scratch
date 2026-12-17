@@ -3,6 +3,7 @@ import { CanvasConnectionController, CanvasConnectionRegistry, officialConnectio
 import { ConnectionSelectionSchema } from '../credentials/connection-metadata';
 import type { ConnectionSelection } from '../credentials/connection-metadata';
 import { HelpTip } from '../ui/HelpTip';
+import { Done } from '../ui/Done';
 import { useDemo } from '../demo/entry';
 import type { SavedConnection } from '../workspace/page-bridge';
 import { COMMON_MODEL_SERVICES, VERIFIED_MODEL_ORIGINS, VERIFIED_MODEL_SERVICES } from '../../../../packages/integrations/src/model-presets';
@@ -45,6 +46,8 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
   const [mode, setMode] = useState<'saved' | 'new'>(state.preference.savedConnectionId ? 'saved' : 'new');
   const [savedId, setSavedId] = useState(state.preference.savedConnectionId ?? '');
   const [message, setMessage] = useState(''), [working, setWorking] = useState(false);
+  // Only a save made here is confirmed; a panel that opens on a working connection stays quiet.
+  const [joined, setJoined] = useState(false);
   const [approved, setApproved] = useState(approvedEndpoints);
   const [importing, setImporting] = useState<CanvasConnectionController>();
   const [pending, setPending] = useState<ReturnType<CanvasConnectionController['snapshot']>['pendingImport']>();
@@ -60,7 +63,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
   const finish = (text: string) => { if (live.current) setMessage(text); };
   async function save(intent: 'save' | 'unbind' | 'import' = 'save') {
     if (busy) return;
-    const value = secret; setSecret(''); setWorking(true); setMessage('正在保存…');
+    const value = secret; setSecret(''); setWorking(true); setMessage('正在保存…'); setJoined(false);
     try {
       let selected = intent === 'unbind' ? state.connection : intent === 'import' ? pending?.connection : mode === 'saved' ? saved.find(item => item.id === savedId) : fields;
       if (!selected) { finish('请选一个已保存的连接，或者填写新连接。'); return; }
@@ -75,6 +78,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       const target = receipt.controller;
       if (intent === 'import') {
         const result = await target.confirmImport(); activeImport.current = undefined; setPending(undefined); setImporting(undefined);
+        if (live.current) setJoined(result.ok);
         finish(result.ok ? '已连接。点“运行”时才会调用模型。' : '设置已保存，但没连上。请重新导入凭据文件再试。');
         return;
       }
@@ -85,6 +89,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       if (!configured.ok) { finish('设置已保存，但没连上。请再点一次“保存并连接”。'); return; }
       const result = intent === 'unbind' ? await target.unbind() : mode === 'saved' ? await target.restore() : value.trim() ? await target.bind(value, remember) : unchanged && remember !== target.snapshot().preference.autoRestore ? await target.remember(remember) : { ok: true as const };
       if (!receipt.isCurrent() || !live.current) return;
+      setJoined(intent !== 'unbind' && result.ok && target.snapshot().ready && Boolean(demo?.active || endpointAllowed(validation.data.connection.endpoint)));
       finish(intent === 'unbind' && result.ok ? '已断开这个组件的连接。保存的连接还在，别的组件不受影响。' : result.ok ? !demo?.active && !endpointAllowed(validation.data.connection.endpoint) ? '设置已保存。要先信任这个服务地址，才能运行。' : target.snapshot().ready ? '已连接。点“运行”时才会调用模型。' : '设置已保存。填上 API key 再保存，就能连上。' : target.snapshot().ready ? '已连接，但“记住连接”没保存成功。可以点“重试记住连接”。' : '设置已保存，但没连上。请再点一次“保存并连接”。');
     } catch { finish('没有连上，请再试一次。'); }
     finally { if (live.current) setWorking(false); }
@@ -112,6 +117,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
   const blockedEndpoint = demo?.active || endpointAllowed(state.connection.endpoint) ? null : endpointOrigin(state.connection.endpoint);
   const shownOrigin = endpointOrigin(fields.endpoint), firstLevelsOnly = !demo?.active && !blockedEndpoint && shownOrigin !== null && !VERIFIED_MODEL_ORIGINS.includes(shownOrigin);
   const phase = working || state.busy ? '处理中' : state.phase === 'failed' ? '没连上' : state.ready ? '已连接' : '未连接';
+  const confirmed = joined && phase === '已连接';
   return <section className="component-connection" aria-label="模型连接" data-binding-id={controller.bindingId}>
     <div className="connection-title"><h3>模型连接</h3><span className="connection-phase" data-phase={phase}>{phase}</span></div>
     <fieldset disabled={busy} className="connection-fields">
@@ -127,7 +133,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       <label className="connection-check connection-wide"><input type="checkbox" checked={remember} disabled={!controller.bridge || mode === 'saved'} onChange={event => setRemember(event.target.checked)} />记住连接<HelpTip topic="remember" /></label>
       <div className="connection-actions connection-wide"><span>保存不花钱，运行时才调用模型。</span><button className="detail-primary" data-action="save-component-connection" onClick={() => void save()}>保存并连接</button></div>
     </fieldset>
-    <p className="connection-message" role="status">{message || state.message}</p>
+    <p className="connection-message" role="status">{confirmed ? <Done>{message}</Done> : message || state.message}</p>
     {firstLevelsOnly && <p className="connection-message">这个服务目前只能用在第一、二关。第三关起要调用工具，只有 DeepSeek 和 Command Code 的指定模型可以。</p>}
     {blockedEndpoint && <section className="connection-endpoint" aria-label="信任服务地址">
       <h4>要信任这个服务地址吗？</h4>

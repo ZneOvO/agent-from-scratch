@@ -7,6 +7,7 @@
 .component-details h2,.component-details h3,.component-details p { margin: 0; }
 .component-details h3 { font-size: 14px; }
 .component-details button { font: inherit; color: inherit; border: 1px solid var(--workshop-line); border-radius: 9px; background: var(--workshop-node); padding: 7px 12px; cursor: pointer; min-height: 36px; }
+.component-details button:where(:hover:enabled) { background: var(--bg-hover); }
 .component-details button:disabled { opacity: .5; cursor: default; }
 .component-details :is(button,input,textarea,summary):focus-visible { outline: 2px solid var(--workshop-focus); outline-offset: 2px; }
 .component-details small,.detail-muted { color: var(--workshop-muted); font-size: 12px; }
@@ -76,6 +77,8 @@
 .detail-footer > span { color: var(--workshop-muted); font-size: 12px; }
 .detail-footer > div { display: flex; gap: 8px; flex: none; }
 .component-details .detail-primary { color: var(--ink-on-accent); border-color: var(--workshop-primary); background: var(--workshop-primary); font-weight: 650; }
+.component-details .detail-primary:hover:enabled { border-color: var(--accent-hover); background: var(--accent-hover); box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 30%, transparent); }
+.component-details .detail-primary:active:enabled { border-color: var(--accent-active); background: var(--accent-active); }
 .component-details .detail-danger { border-color: var(--danger-line); background: var(--danger-soft); color: var(--danger-ink); font-weight: 600; }
 .detail-leave > span { color: var(--warning-ink); font-weight: 600; }
 
@@ -110,7 +113,11 @@
 
 .component-connection { display: grid; gap: 10px; }
 .connection-title { display:flex; align-items:center; justify-content:space-between; }
-.connection-phase { color:var(--workshop-primary); font-size:12px; padding:3px 10px; background:var(--workshop-board); border-radius:20px; }
+.connection-phase { color:var(--workshop-primary); font-size:12px; padding:3px 10px; background:var(--workshop-board); border-radius:20px; transition:color var(--dur) var(--ease),background-color var(--dur) var(--ease); }
+.connection-phase[data-phase=已连接] { color:var(--success-ink); background:var(--success-soft); }
+/* Just connected: the badge pops and sends out one ring. */
+.component-connection:has(.ui-done[data-drawn=false]) .connection-phase { animation:connection-joined var(--dur-confirm) var(--ease-pop); }
+@keyframes connection-joined { from { scale:.8; box-shadow:0 0 0 0 color-mix(in srgb,var(--success) 50%,transparent); } to { box-shadow:0 0 0 10px transparent; } }
 .connection-fields { display:grid; grid-template-columns:1fr 1fr; gap:11px 16px; border:0; margin:0; padding:0; min-width:0; }
 .connection-fields label { display:flex; flex-direction:column; gap:5px; font-size:14px; }
 .connection-fields :is(input:not([type=checkbox]),select),.connection-advanced select { width:100%; min-width:0; font:inherit; color:var(--workshop-ink); background:var(--workshop-node); border:1px solid var(--workshop-line); border-radius:8px; padding:8px 10px; }

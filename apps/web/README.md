@@ -30,7 +30,7 @@
 | `credentials/` | 模型连接：`connection-controller.ts`（连接控制器）、`use-document-connections.ts`、`connection-metadata.ts`、`session.ts`（每个连接现在的授权状态，不含 key） |
 | `components/` | 连接面板 `CanvasCredentialPanel`、模型回复与内容阅读（`ModelReply`、`ReadContent`）、顶栏 `WorkspaceLayout`、`CompletionReward` |
 | `api/` | `client.ts`、`session-feedback.ts`（会话关卡操作没做成的提示）、`run-failure.ts`（一次运行为什么停下） |
-| `ui/` | `HelpTip`（问号说明）、`help-text.ts`（说明文字集中处）、`Icon`、`BarPortal`、`dev-info.ts`（“显示开发信息”开关） |
+| `ui/` | `HelpTip`（问号说明）、`help-text.ts`（说明文字集中处）、`Icon`、`BarPortal`、`dev-info.ts`（“显示开发信息”开关）、`motion.ts`（“减少动态效果”和退场动画）、`Done`（保存成功的对勾） |
 | `styles/tokens.css`、`workshop-tokens.css`、`style.css` | 设计令牌、旧变量名到令牌的别名、全局样式 |
 
 ## 用量和上下文页

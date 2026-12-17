@@ -7,12 +7,14 @@ import type { ContextCall } from '../context/ContextView';
 import { StructuredValue } from './component-details/StructuredValue';
 import { Icon } from '../ui/Icon';
 import { useShowDevInfo } from '../ui/dev-info';
+import { useExit } from '../ui/motion';
 
 /** The results panel takes its own column beside the canvas, so it never covers editable nodes.
  * Its toggle lives in the canvas toolbar; the owner decides when it is open. */
 export function ResultRail({ open, onClose, children }: { open: boolean; onClose(): void; children: ReactNode }) {
+  const leaving = useExit<HTMLElement>();
   if (!open) return null;
-  return <aside id="workbench-results" className="result-rail" aria-label="结果" data-open="true" data-panel="results" onKeyDown={event => {
+  return <aside ref={leaving} id="workbench-results" className="result-rail" aria-label="结果" data-open="true" data-panel="results" onKeyDown={event => {
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); }
   }}>
     <header className="result-rail-head"><h2>运行结果</h2><button className="icon-button" aria-label="收起结果" title="收起结果" onClick={onClose}><Icon name="close" /></button></header>

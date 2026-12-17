@@ -17,6 +17,8 @@ import '../../workspace/component-details/component-details.css';
 import { componentNames } from '../../editor/loop/names';
 import { HelpTip } from '../../ui/HelpTip';
 import { useShowDevInfo } from '../../ui/dev-info';
+import { Done } from '../../ui/Done';
+import { useExit } from '../../ui/motion';
 
 export function sessionConnectionSelections(draft: Draft): ConnectionSelections {
   const mapped = ConnectionSelectionsSchema.safeParse(draft.editorState.fieldValues.canvasConnections);
@@ -69,12 +71,13 @@ function SessionModelConnection(props: Props & { node: NodeSpec; handle: CanvasC
   const [adoptDefault, setAdoptDefault] = useState(false), [saving, setSaving] = useState(false), [message, setMessage] = useState('');
   const cap = adoptDefault ? NEW_MODEL_OUTPUT_TOKENS : props.maxOutputTokens;
   const [capabilities, setCapabilities] = useState(() => ModelConfig.parse(base.config).requiredCapabilities);
-  const dialog = useRef<HTMLDialogElement>(null), live = useRef(true);
+  const dialog = useRef<HTMLDialogElement>(null), live = useRef(true), leaving = useExit(dialog);
+  const [saved, setSaved] = useState(false);
   const dev = useShowDevInfo();
   useEffect(() => { live.current = true; dialog.current?.showModal(); return () => { live.current = false; dialog.current?.close(); }; }, []);
   const release = async (handle: CanvasConnectionController) => { await handle.cancelImport(); if (!props.current().draft.solution.bindings.some(binding => binding.bindingId === handle.bindingId)) { await props.connections.registry.remove(handle.bindingId); props.connections.handles.delete(handle.bindingId); } };
   const name = componentNames(props.draft.solution)[props.node.id] ?? 'LLM Call';
-  return <dialog ref={dialog} className="component-details tone-model" aria-label={`LLM Call · ${props.node.id}`} onCancel={event => { event.preventDefault(); props.onClose(); }}><div className="detail-shell"><header className="detail-heading"><div><h2>{name}{dev && ` · ${props.node.id}`}</h2><p>第五关 · 这个 LLM Call 的模型连接</p></div><button className="detail-close" aria-label="关闭组件详情" onClick={props.onClose}>×</button></header><section className="detail-body">
+  return <dialog ref={leaving} className="component-details tone-model" aria-label={`LLM Call · ${props.node.id}`} onCancel={event => { event.preventDefault(); props.onClose(); }}><div className="detail-shell"><header className="detail-heading"><div><h2>{name}{dev && ` · ${props.node.id}`}</h2><p>第五关 · 这个 LLM Call 的模型连接</p></div><button className="detail-close" aria-label="关闭组件详情" onClick={props.onClose}>×</button></header><section className="detail-body">
     <details open className="detail-instance-options"><summary>单次回复上限和请求能力</summary><fieldset disabled={props.disabled || saving} className="detail-fields"><label><span>单次回复上限<HelpTip topic="outputTokens" /></span><input aria-label="单次回复上限" type="number" min={1} max={cap} value={tokens} onChange={event => setTokens(event.target.value)} /></label><div><p>现在是 {String(props.node.config.maxOutputTokens)}，最多可以设到 {cap}。{dev && <small> 预算策略：{sessionBudgetPolicy(props.draft) === SESSION_CURRENT_BUDGET ? '8192' : '旧版'}</small>}</p><button type="button" onClick={() => { setTokens(String(NEW_MODEL_OUTPUT_TOKENS)); setAdoptDefault(true); }}>改用新的默认值 {NEW_MODEL_OUTPUT_TOKENS}</button>{adoptDefault && <p>点“应用”后生效。改了以后，A 和 B 的第 5 轮要重做，以前的记录会保留。</p>}</div><div>{([['streaming', '边生成边返回', 'capStreaming'], ['toolCalls', '能提出工具请求', 'capToolCalls'], ['jsonOutput', 'JSON 输出模式', 'capJson']] as const).map(([capability, label, topic]) => <label className="detail-check" key={capability}><input type="checkbox" checked={capabilities.includes(capability)} onChange={event => setCapabilities(event.target.checked ? [...capabilities, capability] : capabilities.filter(value => value !== capability))} />{label}<HelpTip topic={topic} /></label>)}</div></fieldset></details>
     <CanvasCredentialPanel controller={props.handle} registry={props.connections.registry} disabled={props.disabled || saving} consumers={savedId => props.draft.solution.agents[0]!.flow.nodes.filter(node => props.connections.registry.consumers(savedId).includes(String(node.config.bindingId))).map(node => node.id)} prepareImport={async () => {
       const shared = props.current().draft.solution.agents[0]!.flow.nodes.filter(node => node.kind === 'llm.call' && node.config.bindingId === base.config.bindingId).length > 1;
@@ -95,7 +98,8 @@ function SessionModelConnection(props: Props & { node: NodeSpec; handle: CanvasC
       return { ok: true, controller: target, isCurrent: () => live.current && props.connections.isCurrent() && !props.current().activationLocked && stableJson(props.current().draft.solution.agents[0]!.flow.nodes.find(value => value.id === node.id)) === stableJson(node) };
     }} />
     <p className="detail-muted">改了模型连接或这里的设置，A 和 B 的第 5 轮要重做。会话、对话和以前的记录都会保留。</p>
-    </section><footer className="detail-footer"><span role="status">{message || '保存设置不会开始运行。'}</span><button disabled={props.disabled || saving} onClick={async () => {
+    </section><footer className="detail-footer"><span role="status">{saved ? <Done>{message}</Done> : message || '保存设置不会开始运行。'}</span><button disabled={props.disabled || saving} onClick={async () => {
+      setSaved(false); setMessage('');
       const expected = props.current().draft, maximum = Number(tokens);
       if (!Number.isInteger(maximum) || maximum < 1 || maximum > cap) { setMessage(`单次回复上限要在 1 到 ${cap} 之间。`); return; }
       const next = structuredClone(expected), node = next.solution.agents[0]!.flow.nodes.find(n => n.id === base.id);
@@ -105,7 +109,7 @@ function SessionModelConnection(props: Props & { node: NodeSpec; handle: CanvasC
       setSaving(true);
       try {
         if (await props.persist(expected, next, () => live.current && !props.current().activationLocked)) {
-          setBase(structuredClone(node)); setAdoptDefault(false); setMessage('已保存这个 LLM Call 的设置，其他 LLM Call 不变。');
+          setBase(structuredClone(node)); setAdoptDefault(false); setMessage('已保存这个 LLM Call 的设置，其他 LLM Call 不变。'); setSaved(true);
         } else setMessage('没保存上，原来的设置没变。');
       } finally { if (live.current) setSaving(false); }
     }}>应用</button><button onClick={props.onClose}>回到接线</button></footer></div></dialog>;

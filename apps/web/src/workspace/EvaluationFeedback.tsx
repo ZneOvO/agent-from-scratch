@@ -4,6 +4,7 @@ import { nextOpenCase } from './evaluation-feedback';
 import type { CurrentFeedback } from './evaluation-feedback';
 import { Icon } from '../ui/Icon';
 import { useShowDevInfo } from '../ui/dev-info';
+import { useExit } from '../ui/motion';
 
 /** What finishing each level taught, in one sentence. */
 const takeaways: Record<string, string> = {
@@ -28,7 +29,7 @@ interface Props {
 
 /** Only mounted for a single current evaluation, after any other reader has closed. */
 export function EvaluationFeedback({ feedback, catalog, caseId, title, round, nextLevel, close, selectCase, openInputs, enterLevel }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null), leaving = useExit(dialog);
   const consumed = useRef(false);
   const devInfo = useShowDevInfo();
   useEffect(() => { dialog.current?.showModal(); }, []);
@@ -42,7 +43,7 @@ export function EvaluationFeedback({ feedback, catalog, caseId, title, round, ne
   const next = caseId ? nextOpenCase(catalog.taskSet.cases, caseId, progress) : undefined;
   const complete = Boolean(caseId && progress.methodCompleted);
   const publicReady = !caseId && round === catalog.teaching.totalRounds && catalog.teaching.readyForCases;
-  return <dialog ref={dialog} data-feedback-dialog data-run-id={feedback.runId} data-evaluate-action={feedback.requestId}
+  return <dialog ref={leaving} data-feedback-dialog data-run-id={feedback.runId} data-evaluate-action={feedback.requestId}
     className="workbench-result ui-dialog" aria-labelledby="workbench-result-heading" onCancel={event => { event.preventDefault(); finish(); }}>
     <div className="workbench-result-body">
       <span className="workbench-result-mark" aria-hidden="true"><Icon name="check" size={26} /></span>

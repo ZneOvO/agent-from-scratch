@@ -12,7 +12,7 @@
 | 文件 | 内容 |
 | --- | --- |
 | `TutorialGate.tsx` | 和工作区的接口。`useWorkspaceTutorial` 决定现在要不要弹出教学、能不能操作本关；`TutorialEntry` 是顶栏的“教学”菜单；`TutorialGate` 在需要时渲染播放器 |
-| `TutorialPlayer.tsx` | 播放器，一个模态 `<dialog>`：翻页、主题切换、键盘操作、焦点管理、“减少动态效果”开关 |
+| `TutorialPlayer.tsx` | 播放器，一个模态 `<dialog>`：翻页、主题切换、键盘操作、焦点管理、“减少动态效果”开关（勾选管整个页面，见 `ui/motion.ts`） |
 | `TutorialMedia.tsx` | 一页里的媒体：图解、动态图解、录像；暂停、重播、载入失败时的文字步骤 |
 | `progress.ts` | 阅读进度的规则，纯函数：哪一页算读过、能不能翻到某页、能不能完成 |
 | `progress-store.ts` | 阅读进度的保存：`TutorialProgressStore`（内存状态、串行写入、重试、`flush`）和 `IndexedDBTutorialBackend` |

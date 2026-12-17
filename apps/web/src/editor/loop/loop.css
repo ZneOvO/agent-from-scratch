@@ -36,6 +36,11 @@
 .loop-dot { display: block; flex: 0 0 7px; height: 7px; border: 1.5px solid var(--tone-control); border-radius: 50%; }
 .loop-port.exit .loop-dot,.loop-port.entry .loop-dot { border-radius: 2px; }
 .loop-port.pending { border-style: dashed; border-color: var(--accent); }
+/* Two ports were just joined: both light up, and the wire settles from thick green to its own colour. */
+.loop-editor .loop-port[data-landed=true] { animation: loop-port-land var(--dur-confirm) var(--ease); }
+.loop-wires > path[data-landed=true] { animation: loop-wire-land var(--dur-confirm) var(--ease); }
+@keyframes loop-port-land { 0%, 20% { border-color: var(--success); background: var(--success-soft); color: var(--success-ink); opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 45%, transparent); } to { box-shadow: 0 0 0 10px transparent; } }
+@keyframes loop-wire-land { 0%, 20% { stroke: var(--success); stroke-width: 6; opacity: 1; } }
 .loop-editor details { border-top: 1px solid var(--line-soft); margin-top: 10px; padding-top: 10px; font-size: 14px; }
 .loop-editor summary { cursor: pointer; }
 .loop-source-detail { display: grid; gap: 5px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); overflow-wrap: anywhere; }
