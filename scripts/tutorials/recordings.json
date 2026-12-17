@@ -3,24 +3,6 @@
   "owner": "learner-experience",
   "recordings": [
     {
-      "id": "l2-history",
-      "status": "stale",
-      "reason": "第 1–5 关换成驿站主线以后，这段录像里还看得到旧题面，等重录。重录以前这一页用图解。",
-      "src": "/tutorials/video/v6/l2-history.webm",
-      "poster": "/tutorials/video/v6/l2-history-poster.png",
-      "sourceCommit": "c4d3ebfb839a559a360db2344bd97f7f46b20985",
-      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
-      "alt": "练习通过后，把这次问答加入历史",
-      "fallbackSteps": [
-        "运行这一轮的问题，等结果保存好。",
-        "点“评测”。练习通过后，点“把这次问答加入历史”。",
-        "在“练习用的问题和历史”窗口里，点“把这次问答加入历史，进入下一轮”。",
-        "进入下一轮后点“查看任务”，能看到刚加进去的用户问题和模型回答。"
-      ],
-      "posterPhase": "real-history",
-      "recordingScript": "scripts/tutorials/recording/record.mjs"
-    },
-    {
       "id": "l3-results",
       "status": "stale",
       "reason": "第 1–5 关换成驿站主线以后，这段录像里还看得到旧题面，等重录。重录以前这一页用图解。",

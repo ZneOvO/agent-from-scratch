@@ -313,7 +313,7 @@ it('上一版默认的 8192 换成现在的默认值，自己改过的不动；�
 });
 
 it('budget undo preserves later real input and layout edits, while a later semantic edit visibly invalidates it', async () => {
-  const { view, load, openModel } = await openWorkbench('compose-messages', [512], true, true);
+  const { view, load, openModel } = await openWorkbench('call-tools', [512], true, true);
   await view.findByRole('button', { name: '改回原来的值' });
   fireEvent.click(view.getByRole('button', { name: '整理布局' }));
   fireEvent.click(view.getByRole('button', { name: '查看任务' }));

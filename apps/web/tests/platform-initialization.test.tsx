@@ -25,11 +25,11 @@ it('platform initialization never grants editor permissions over controller reco
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ workspaceId: 'a856331e-4904-4d23-a975-724ea947c761' })));
   vi.spyOn(canvasApi, 'workspace').mockResolvedValue({ workspaceId: 'a856331e-4904-4d23-a975-724ea947c761', origin: 'test' });
-  vi.spyOn(canvasApi, 'catalog').mockImplementation(async id => ({ taskSet: getCanvasTaskSet(id)!, available: id === 'connect-model' || id === 'compose-messages', passed: false, lockedReason: null, teaching: { completedRounds: 0, totalRounds: 1, currentRound: 1, readyForCases: false } }));
+  vi.spyOn(canvasApi, 'catalog').mockImplementation(async id => ({ taskSet: getCanvasTaskSet(id)!, available: id === 'connect-model' || id === 'compose-messages' || id === 'call-tools', passed: false, lockedReason: null, teaching: { completedRounds: 0, totalRounds: 1, currentRound: 1, readyForCases: false } }));
   vi.spyOn(canvasApi, 'lastPassed').mockResolvedValue({ completion: null, execution: null });
   vi.spyOn(canvasApi, 'latest').mockResolvedValue({ result: { ok: false, diagnostics: [], inputIdentity: undefined }, run: null });
-  // 第一关没有入场教学，所以从第二关打开。
-  localStorage.setItem(LEARNER_SELECTED_LEVEL, 'compose-messages');
+  // 第一、二关没有入场教学，所以从第三关打开。
+  localStorage.setItem(LEARNER_SELECTED_LEVEL, 'call-tools');
   const api = new HttpApiClient();
   vi.spyOn(api, 'getSession').mockRejectedValueOnce(new ApiFailure('SESSION_EXPIRED', 'missing', [], 'missing'));
   const create = vi.spyOn(api, 'createSession').mockResolvedValue(fixtureSessionResponse);
@@ -53,7 +53,7 @@ it('platform initialization never grants editor permissions over controller reco
   await act(async()=>{await new Promise(resolve=>setTimeout(resolve,30));}); expect(departures['initial-close']).toBeUndefined();
   await act(async()=>releaseRecovery()); await waitFor(()=>expect(departures['initial-close']).toBe(true));
   expect(authority.flush).toHaveBeenCalled(); // L5 is not mounted, yet its initial recovery participates in close.
-  const tutorial = getLevelTutorial('compose-messages')!;
+  const tutorial = getLevelTutorial('call-tools')!;
   for (const [index, page] of tutorial.intro.entries()) {
     expect(document.querySelector('.tutorial-page')?.getAttribute('data-page-id')).toBe(page.id);
     const video = document.querySelector('.tutorial-player video'); if (video) fireEvent.error(video);
@@ -62,7 +62,7 @@ it('platform initialization never grants editor permissions over controller reco
     await waitFor(() => expect(screen.getByRole('button', {name:label}).hasAttribute('disabled')).toBe(false));
     fireEvent.click(screen.getByRole('button', {name:label}));
   }
-  await screen.findByRole('region', { name: '组装消息工作台' });
+  await screen.findByRole('region', { name: '调用工具工作台' });
   await screen.findByRole('button',{name:'重试保存阅读进度'}); act(()=>leave('failed-close'));
   await waitFor(()=>expect(departures['failed-close']).toBe(false));
   writeFails=false; fireEvent.click(screen.getByRole('button',{name:'重试保存阅读进度'})); await waitFor(()=>expect(screen.queryByRole('button',{name:'重试保存阅读进度'})).toBeNull());

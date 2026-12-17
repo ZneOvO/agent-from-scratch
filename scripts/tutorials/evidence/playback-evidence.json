@@ -3,44 +3,6 @@
   "surface": "Headless Chromium, fresh isolated context per clip, all external routes blocked. Host visibility is exercised through the player prop; actual window minimise is not covered here.",
   "results": [
     {
-      "id": "l2-history",
-      "src": "/tutorials/video/v6/l2-history.webm",
-      "pageId": "l2-history-action",
-      "topicId": "append-real-history",
-      "levelId": "compose-messages",
-      "sha256": "629bfa9862a0e6fb8cc5e8c543a0119e3655fa764847419b960968cbd9bc251f",
-      "width": 960,
-      "height": 680,
-      "duration": 22.6,
-      "muted": true,
-      "volume": 0,
-      "paused": {
-        "paused": true,
-        "time": 0.0191
-      },
-      "currentTime": 0.1149,
-      "visibility": "visible",
-      "looped": true,
-      "naturalSamples": 87,
-      "naturalMaxTime": 22.5499,
-      "replay": {
-        "time": 0.1147,
-        "paused": false
-      },
-      "stopped": {
-        "paused": true,
-        "time": 0.1181
-      },
-      "unmounted": {
-        "connected": false,
-        "paused": true,
-        "src": null
-      },
-      "fallbackSteps": 4,
-      "errors": [],
-      "external": []
-    },
-    {
       "id": "l3-results",
       "src": "/tutorials/video/v6/l3-results.webm",
       "pageId": "l3-result-details",

@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { CanvasGraph } from '@agent-learning/contracts';
 import type { CanvasTransactionHandle, ComponentDetailsTab } from '../../editor/sharedcanvas';
-import { has } from './guide';
+import { removeElements } from '../../editor/sharedcanvas/state';
+import { has, writeText } from './guide';
 import type { GuideStep } from './guide';
 
 export interface StepHelpInput {
@@ -16,8 +17,10 @@ export interface StepHelpInput {
   blocked: boolean;
   /** 第一个还没连上模型的 LLM Call。 */
   loose: string | null;
+  /** 员工现在的名字，替换要写的字里的 `{员工}`。 */
+  staff: string;
   open(nodeId: string, tab: ComponentDetailsTab): void;
-  hire(): void; start(): void; finish(): void;
+  hire(): void; start(): void; finish(): void; remember(): void;
 }
 export interface StepHelp { busy: boolean; run(): void }
 const SAVE = '[data-action="save-component-connection"]';
@@ -43,6 +46,13 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
       case 'add': for (const kind of help.kinds) if (!has(graph, kind)) input.canvas.current?.add(kind); return;
       case 'wire': { const from = node(help.wire.from.kind), to = node(help.wire.to.kind); if (from && to) input.canvas.current?.connect({ nodeId: from, port: help.wire.from.port }, { nodeId: to, port: help.wire.to.port }); return; }
       case 'open': { const id = node(help.kind); if (id) input.open(id, help.tab); return; }
+      case 'unwire': {
+        const ids = graph.edges.filter(edge => edge.kind === 'data' && edge.to.port === help.port.port && graph.nodes.find(item => item.id === edge.to.nodeId)?.kind === help.port.kind).map(edge => edge.id);
+        if (ids.length) input.canvas.current?.commit(current => removeElements(current, [], ids), { reason: '删掉一根线', semantic: true });
+        return;
+      }
+      case 'write': { const text = help.text.replaceAll('{员工}', input.staff); input.canvas.current?.commit(current => ({ ...current, graph: writeText(current.graph, help.kind, text) }), { reason: '写进组件', semantic: true }); return; }
+      case 'remember': input.remember(); return;
       case 'connect': if (input.loose) { input.open(input.loose, 'configuration'); setPressing(true); } return;
       case 'hire': input.hire(); return;
       case 'run': input.start(); return;

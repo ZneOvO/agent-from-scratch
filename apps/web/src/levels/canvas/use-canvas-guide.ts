@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CanvasGraph, Diagnostic, JsonObject } from '@agent-learning/contracts';
 import type { ReactionKey } from '../../story';
-import { useStaff } from '../../story';
+import { useEmployee, useStaff } from '../../story';
 import type { CanvasRunView } from '../../workspace/canvas-api';
 import type { ComponentDetailsTab } from '../../editor/sharedcanvas';
-import { GUIDE_START, guideProgress, guideView } from './guide';
+import { GUIDE_START, guideProgress, guideView, systemText } from './guide';
 import type { GuideProgress, GuideView, GuidedLevel } from './guide';
 import { rejectedTrouble, runTrouble, uncheckedTrouble } from './trouble';
 import type { Trouble, TroubleKind } from './trouble';
@@ -13,6 +13,8 @@ import type { Trouble, TroubleKind } from './trouble';
 export interface CanvasGuideInput {
   level: GuidedLevel | undefined;
   graph: CanvasGraph; teachingState: JsonObject;
+  /** 聊天记录里有几条消息。 */
+  history: number;
   connected: boolean;
   /** 正在用的模型服务，例如 DeepSeek。 */
   service: string;
@@ -34,7 +36,7 @@ interface Failure { runId: string; kind: TroubleKind; authorization: string; aga
 const ENDED = ['completed', 'failed', 'cancelled', 'interrupted'];
 
 export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
-  const { level, run, running } = input, hired = useStaff() !== null;
+  const { level, run, running } = input, hired = useStaff() !== null, staff = useEmployee(false);
   const progress = level ? guideProgress(input.teachingState, level.tasks.length) : GUIDE_START;
   // 只认这次打开期间亲眼看着失败的运行。刷新以后 key 没了，再说“key 不对”就是乱说。
   const [failure, setFailure] = useState<Failure | null>(null), watching = useRef(false), diagnostics = run?.report?.diagnostics ?? [];
@@ -50,8 +52,9 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
   }, [running, run?.runId, run?.status, Boolean(run?.report)]);
 
   const task = level?.tasks[progress.task - 1], passed = task?.run === 'final' ? input.cleared : typeof task?.run === 'number' && input.completedRounds >= task.run;
-  const looking = input.inspected?.kind === 'llm.call' && input.inspected.tab === 'latest';
-  useEffect(() => { if (level && task?.run === 'final' && passed && looking && !progress.looked) input.save({ ...progress, looked: true }); }, [looking, passed, progress.looked, progress.task]);
+  // 有“看看模型收到了什么”这一步的任务，跑通以后打开“本轮详情”就算看过。
+  const looking = input.inspected?.kind === 'llm.call' && input.inspected.tab === 'latest', looks = Boolean(task?.steps.some(step => step.id === 'look'));
+  useEffect(() => { if (level && looks && passed && looking && !progress.looked) input.save({ ...progress, looked: true }); }, [looking, passed, progress.looked, progress.task]);
   if (!level) return null;
 
   const failed = !running && failure && failure.runId === run?.runId ? failure : null;
@@ -59,9 +62,9 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
   const judgment = !running && input.current ? run?.evaluation : null;
   const trouble = running ? null
     : failed && !fixed ? runTrouble(diagnostics, input.service, failed.again, input.explain)
-    : judgment?.outcome === 'failure' ? rejectedTrouble(judgment.summary)
+    : judgment?.outcome === 'failure' ? rejectedTrouble(judgment.summary, task?.stuck)
     : judgment?.outcome === 'inconclusive' ? { ...rejectedTrouble(judgment.summary), kind: 'unchecked' as const, title: uncheckedTrouble.title }
     : input.unchecked ? uncheckedTrouble : null;
-  const view = guideView(level, progress, { graph: input.graph, connected: input.connected, hired, inspected: input.inspected?.kind ?? null, passed, looked: progress.looked, finished: progress.finished });
+  const view = guideView(level, progress, { graph: input.graph, connected: input.connected, hired, inspected: input.inspected?.kind ?? null, passed, looked: progress.looked, finished: progress.finished, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history });
   return { level, progress, view, trouble, passed, reaction: level.reaction({ task: progress.task, running, trouble: trouble?.kind ?? null, again: failed?.again ?? false, fixed, passed, finished: progress.finished }) };
 }

@@ -1,8 +1,8 @@
 // 第一关的引导：步骤怎么算、缺了东西怎么插步、草稿怎么对齐、打不通怎么说、员工说哪句。都是纯函数。
 import { expect, it } from 'vitest';
-import type { CanvasGraph, Diagnostic, JsonObject } from '@agent-learning/contracts';
-import { CONNECT_LETTERS, getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
-import { alignTaskPosition, guidedLevel } from './index';
+import type { CanvasGraph, Diagnostic, JsonObject, Message } from '@agent-learning/contracts';
+import { COMPOSE_LETTERS, CONNECT_LETTERS, getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
+import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, taskTarget, withAnswer } from './index';
 import { GUIDE_START, guideProgress, guideView } from './guide';
 import type { GuideProgress, GuideSituation } from './guide';
 import { levelOneReaction } from './level-01-story';
@@ -14,7 +14,7 @@ const node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, con
 const wire = (from: string, to: string, port = 'text') => ({ id: `${from}-${to}`, kind: 'data' as const, from: { nodeId: from, port: 'text' }, to: { nodeId: to, port } });
 const graph = (kinds: string[], edges: ReturnType<typeof wire>[] = []): CanvasGraph => ({ version: '2.0.0', nodes: kinds.map(node), edges, entryNodeId: null, bindings: [] });
 const ALL = ['input.current', 'llm.call', 'output'], WIRES = [wire('input.current', 'llm.call'), wire('llm.call', 'output')];
-const now = (change: Partial<GuideSituation> = {}): GuideSituation => ({ graph: graph([]), connected: false, hired: false, inspected: null, passed: false, looked: false, finished: false, ...change });
+const now = (change: Partial<GuideSituation> = {}): GuideSituation => ({ graph: graph([]), connected: false, hired: false, inspected: null, passed: false, looked: false, finished: false, system: '', staff: '', history: 0, ...change });
 const at = (task: number, change: Partial<GuideProgress> = {}): GuideProgress => ({ ...GUIDE_START, task, ...change });
 const current = (progress: GuideProgress, situation: GuideSituation) => { const view = guideView(level, progress, situation); return view.steps[view.at]?.step.id ?? 'done'; };
 
@@ -57,7 +57,7 @@ it('每个任务写全了：来信、学到了什么、盖什么章；引导里�
   expect(JSON.stringify(level)).not.toContain('{员工}');
 });
 
-const draft = (teachingState: JsonObject, rest = {}) => ({ caseId: null, round: 1, currentInput: CONNECT_LETTERS.first.text, teachingState, ...rest });
+const draft = (teachingState: JsonObject, rest = {}) => ({ caseId: null, round: 1, currentInput: CONNECT_LETTERS.first.text, history: [] as Message[], teachingState, ...rest });
 it('打开旧草稿：停在已经没有的题上、写着旧题面，都换成第一封信，从任务 1 算起', () => {
   const old = draft({}, { caseId: 'connect-steps', currentInput: '今天驿站开业。请用两句话跟第一位客人打个招呼。' }), aligned = alignTaskPosition(old, 'connect-model', set);
   expect(aligned).toEqual(draft({ guide: { task: 1, looked: false, finished: false } })); expect(alignTaskPosition(aligned, 'connect-model', set)).toBe(aligned);
@@ -69,8 +69,8 @@ it('最后一个任务对着通关的那道题，没做过前一个也能停在�
   const own = draft({ guide: { task: 3, looked: true, finished: true } }, { currentInput: '你是谁？' }); expect(alignTaskPosition(own, 'connect-model', set)).toBe(own);
 });
 it('别的关只管一件事：题没有了就回到练习', () => {
-  const other = getCanvasTaskSet('compose-messages')!, good = draft({}, { caseId: other.cases[0]!.caseId }); expect(alignTaskPosition(good, 'compose-messages', other)).toBe(good);
-  expect(alignTaskPosition(draft({}, { caseId: 'gone', round: 9 }), 'compose-messages', other)).toMatchObject({ caseId: null, round: 4 });
+  const other = getCanvasTaskSet('call-tools')!, good = draft({}, { caseId: other.cases[0]!.caseId }); expect(alignTaskPosition(good, 'call-tools', other)).toBe(good);
+  expect(alignTaskPosition(draft({}, { caseId: 'gone', round: 9 }), 'call-tools', other)).toMatchObject({ caseId: null, round: 1 });
 });
 it.each([[undefined, 1], ['坏的', 1], [{ task: 99 }, 3], [{ task: 0 }, 1], [{ task: 2.5 }, 1], [{ task: 2, looked: 'yes' }, 2]])('进度坏了也能接着用：%j', (guide, task) => {
   expect(guideProgress((guide === undefined ? {} : { guide }) as JsonObject, 3)).toEqual({ task, looked: false, finished: false });
@@ -88,6 +88,7 @@ it('打不通按错误代码说，写明去哪家平台；同样的毛病第二�
 });
 it('随手查和申请 key 的说明写的是正在用的那家', () => {
   expect(lookupEntries('DeepSeek').map(item => item.title)).toEqual(['申请 API key', '电话打不通怎么办', '花多少钱', '换别家模型', '记住连接和凭据文件', '画布怎么用']);
+  expect(lookupEntries('DeepSeek', 'compose-messages').map(item => item.title).slice(-2)).toEqual(['消息的角色', '上下文是什么']);
   expect(keyHelp('DeepSeek')).toContain('platform.deepseek.com'); expect(keyHelp('Kimi')).toMatch(/^到 Kimi 的开放平台登录/); expect(keyHelp('Kimi')).not.toContain('deepseek');
 });
 
@@ -96,4 +97,68 @@ it('员工说哪句只看真实状态：运行、打不通、修好了、任务�
   expect([mood({ task: 1 }), mood(), mood({ running: true, trouble: 'credential' }), mood({ passed: true }), mood({ task: 3 }), mood({ task: 3, passed: true }), mood({ task: 3, passed: true, finished: true })]).toEqual(['level-01/arrived', 'level-01/letter', 'level-01/start', 'level-01/done', 'level-01/second-letter', 'level-01/who', 'level-01/passed']);
   expect([mood({ trouble: 'credential' }), mood({ trouble: 'credential', again: true }), mood({ fixed: true }), mood({ trouble: 'balance' }), mood({ trouble: 'busy' }), mood({ trouble: 'address' }), mood({ trouble: 'network' }), mood({ trouble: 'other' }), mood({ trouble: 'rejected' }), mood({ trouble: 'unchecked' })])
     .toEqual(['level-01/card', 'level-01/card-again', 'level-01/fixed', 'level-01/balance', 'level-01/busy', 'level-01/address', 'level-01/network', 'level-01/failed', 'level-01/rejected', null]);
+});
+
+// 第二关：工牌、递聊天记录、按格式写登记单、换一位客人。
+const two = guidedLevel('compose-messages')!, twoSet = getCanvasTaskSet('compose-messages')!;
+const SIX = ['input.current', 'system.prompt', 'input.history', 'messages.build', 'llm.call', 'output'];
+const edge = (from: string, fromPort: string, to: string, toPort: string) => ({ id: `${from}.${fromPort}-${to}.${toPort}`, kind: 'data' as const, from: { nodeId: from, port: fromPort }, to: { nodeId: to, port: toPort } });
+const BADGE = edge('system.prompt', 'text', 'messages.build', 'system'), LETTER = edge('input.current', 'text', 'messages.build', 'currentInput'), PAST = edge('input.history', 'messages', 'messages.build', 'history');
+const STACK = edge('messages.build', 'messages', 'llm.call', 'messages'), ANSWER = edge('llm.call', 'text', 'output', 'text'), OLD = edge('input.current', 'text', 'llm.call', 'text');
+const at2 = (task: number, situation: GuideSituation) => { const view = guideView(two, at(task), situation); return view.steps[view.at]?.step.id ?? 'done'; };
+const on = { connected: true, hired: true, staff: '小满', system: '你叫小满，在 AI 驿站接待客人。' };
+
+it('第二关任务 1：放组件、写名字、接两根线、删掉旧线、接到电话线、运行', () => {
+  const five = SIX.filter(kind => kind !== 'input.history');
+  const steps = [
+    now({ ...on, system: '', graph: graph(['input.current', 'llm.call', 'output'], [OLD, ANSWER]) }),
+    now({ ...on, system: '', graph: graph(five, [OLD, ANSWER]) }),
+    now({ ...on, graph: graph(five, [OLD, ANSWER]) }),
+    now({ ...on, graph: graph(five, [OLD, ANSWER, BADGE]) }),
+    now({ ...on, graph: graph(five, [OLD, ANSWER, BADGE, LETTER]) }),
+    now({ ...on, graph: graph(five, [ANSWER, BADGE, LETTER]) }),
+    now({ ...on, graph: graph(five, [ANSWER, BADGE, LETTER, STACK]) }),
+    now({ ...on, graph: graph(five, [ANSWER, BADGE, LETTER, STACK]), passed: true }),
+  ];
+  expect(steps.map(item => at2(1, item))).toEqual(['add-parts', 'name', 'wire-badge', 'wire-letter', 'unwire-old', 'wire-stack', 'run', 'done']);
+  // 没选员工、或者工牌上写的不是她的名字，都不算写好了。
+  expect(at2(1, now({ ...on, staff: '', graph: graph(five, [ANSWER]) }))).toBe('name');
+  expect(at2(1, now({ ...on, system: '你叫阿禾。', graph: graph(five, [ANSWER]) }))).toBe('name');
+});
+it('第二关任务 2、3：聊天记录没放全先补；格式要求按字段认，不认具体的值', () => {
+  const ready = { ...on, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST]) };
+  expect(at2(2, now({ ...ready, history: 0 }))).toBe('repair-remember-1');
+  expect(at2(2, now({ ...ready, history: 2, graph: graph(SIX.filter(kind => kind !== 'input.history'), [ANSWER, BADGE, LETTER, STACK]) }))).toBe('add-history');
+  expect(at2(2, now({ ...ready, history: 2 }))).toBe('run');
+  expect(at2(3, now({ ...ready, history: 2 }))).toBe('repair-remember-2');
+  expect(at2(3, now({ ...ready, history: 4 }))).toBe('format');
+  expect(at2(3, now({ ...ready, history: 4, system: 'destination timesPerWeek lettersPerTime reminders' }))).toBe('run');
+  // 到了任务 4，聊天记录是题目给的，不再要“放进去”；格式丢了就补回来。
+  expect(at2(4, now({ ...ready, history: 0 }))).toBe('repair-format');
+  expect(at2(4, now({ ...ready, history: 0, system: 'destination timesPerWeek lettersPerTime reminders' }))).toBe('run');
+  // 旧线又接回去了：从任务 2 起插一步删掉。
+  expect(at2(2, now({ ...ready, history: 2, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST, OLD]) }))).toBe('repair-old');
+});
+it('第二关的格式要求和正式题都不写死某一位客人的值', () => {
+  const format = two.tasks[2]!.steps[0]!.sample!;
+  for (const word of ['码头镇', '山脚村', '3', '2', '5']) expect(format).not.toContain(word);
+  expect(twoSet.teachingRounds).toBe(3); expect(twoSet.cases.map(item => item.caseId)).toEqual(['compose-transfer']);
+  expect(two.tasks.map(task => task.run)).toEqual([1, 2, 3, 'final']);
+});
+it('第二关的任务对着哪道题：前三个是练习第 1 到 3 轮，各用自己的信；最后一个是阿禾那道题', () => {
+  expect([1, 2, 3, 4].map(task => taskTarget(two, task, twoSet))).toEqual([
+    { caseId: null, round: 1, currentInput: COMPOSE_LETTERS.badge.text },
+    { caseId: null, round: 2, currentInput: COMPOSE_LETTERS.count.text },
+    { caseId: null, round: 3, currentInput: COMPOSE_LETTERS.form.text },
+    { caseId: 'compose-transfer', round: 3, currentInput: COMPOSE_LETTERS.transfer.text },
+  ]);
+  // 头一回按任务走，以前练习留下的聊天记录清掉；之后不动。
+  const old = draft({}, { round: 4, currentInput: '旧的', history: [{ role: 'user', content: '旧' }] }), aligned = alignTaskPosition(old, 'compose-messages', twoSet);
+  expect(aligned).toMatchObject({ round: 1, currentInput: COMPOSE_LETTERS.badge.text, history: [] }); expect(alignTaskPosition(aligned, 'compose-messages', twoSet)).toBe(aligned);
+});
+it('存下的问答按轮次接成聊天记录，缺一轮就不接', () => {
+  const pair = (n: number): Message[] => [{ role: 'user', content: `信 ${n}` }, { role: 'assistant', content: `回信 ${n}` }];
+  const state = withAnswer(withAnswer({}, 1, pair(1)), 2, pair(2));
+  expect(historyThrough(savedAnswers(state), 2)).toEqual([...pair(1), ...pair(2)]);
+  expect(historyThrough(savedAnswers(state), 3)).toBeNull(); expect(historyThrough(savedAnswers({ answers: { 1: ['坏的'] } } as JsonObject), 1)).toBeNull();
 });

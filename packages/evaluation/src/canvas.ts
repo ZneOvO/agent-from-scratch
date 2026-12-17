@@ -54,7 +54,7 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
   const output = [...e.activations].reverse().find(a => kind(a) === 'output' && a.outputs !== null);
   if (!output || !same(output.outputs?.result, report.outputs.result)) add('ACTUAL_OUTPUT_PATH', '实际输出没有收到这次的结果：检查连到实际输出的线。', output);
   const level = s.levelId, teaching = s.target.kind === 'teaching', round = s.target.kind === 'teaching' ? s.target.round : null;
-  const wantsPlan = level === 'compose-messages' && (!teaching || round === 4);
+  const wantsPlan = level === 'compose-messages' && (!teaching || round === 3);
   const wantsTools = level === 'call-tools' || level === 'build-loop';
   if (level !== 'build-loop' && (models.length !== 1 || fullCalls.filter(c => c.record.kind === 'model').length !== 1)) add('SINGLE_MODEL_REQUIRED', '这一关每道题只能调用模型一次，现在调用了不止一次。练习时可以多试，正式题要改成只调用一次。', firstA);
   if (['connect-model', 'compose-messages'].includes(level) && e.toolCalls.length) add('NO_TOOLS_REQUIRED', '这一关不用工具，画布上不要接工具。');

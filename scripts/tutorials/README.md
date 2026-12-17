@@ -2,8 +2,8 @@
 
 这里是教学页的内容源文件，以及生成图解、录像和素材清单的工具。产品只读取生成好的目录和随包素材，运行时不依赖这个目录。
 
-- 现在的规模：5 关（第二到第六关），30 页入场教学，27 个主题共 64 页，合计 94 页；登记了 5 段录像，现在用着 1 段，另外 4 段等重录（见第三节）。`contentVersion` 第二、三关是 2.3.1，第四、五关是 2.3.3，第六关是 1.1.0；`introRevision` 第二关是 4，第三到第五关是 3，第六关是 1。
-- 第一关没有教学页，讲解写在 `apps/web/src/levels/canvas/`。原来的内容和 3 段录像 2026-12-17 删了。
+- 现在的规模：4 关（第三到第六关），24 页入场教学，22 个主题共 54 页，合计 78 页；登记了 4 段录像，现在用着 1 段，另外 3 段等重录（见第三节）。`contentVersion` 第三关是 2.3.1，第四、五关是 2.3.3，第六关是 1.1.0；`introRevision` 第三到第五关是 3，第六关是 1。
+- 第一、二关没有教学页，讲解写在 `apps/web/src/levels/canvas/`。第一关原来的内容和 3 段录像、第二关原来的内容和 1 段录像（`l2-history`），2026-12-17 删了。
 - 产物：目录 `apps/web/src/tutorials/catalog/tutorials.json`；素材 `apps/web/public/tutorials/`（图解 `diagrams/v4`，录像 `video/v6`、`video/v7`，清单 `media-manifest.json`）。
 
 ## 文件
@@ -16,7 +16,7 @@
 | `generate-diagrams.mjs`、`render-diagrams.mjs` | 生成图解和目录。前者是入口，经 tsx 加载后者 |
 | `capture-session-cards.mjs`、`source-captures/v4/` | 第五关四类卡片的截图脚本和截图 |
 | `make-manifest.mjs` | 重建素材清单 |
-| `recordings.json` | 5 段录像的登记表 |
+| `recordings.json` | 4 段录像的登记表 |
 | `recording/`、`encode-recording.mjs` | 录像流程：`record.mjs`、`publish.mjs`、`verify-playback.mjs`。`encode-recording.mjs` 把帧编码成视频，`record.mjs` 在用 |
 | `evidence/`、`evidence.mjs` | 核对记录和它的默认位置 |
 | `verify-dist.mjs` | 构建后核对 `dist/web` 里的素材和清单与源文件逐字节一致 |
@@ -76,9 +76,9 @@
 
 ## 三、重录录像
 
-8 段录像都是真实界面的实录，模型的回复来自演示的回放脚本，示例 key 是无效的。
+登记的录像都是真实界面的实录，模型的回复来自演示的回放脚本，示例 key 是无效的。
 
-第 1–5 关换成驿站主线以后（2026-12-16），有 4 段录像里还看得到旧题面：`l2-history`、`l3-results`、`l5-sessions`、`l5-model-connection`。它们在 `recordings.json` 里标成了 `stale`，文件已经从 `public/tutorials/video/` 删掉，对应的页面先用图解。重录并核对以后把状态改回 `verified`。`l4-layers` 看不到旧题面，还在用。第五关的 4 张卡片截图也要在有浏览器的电脑上重新生成（第二节的 `generate-diagrams.mjs`）。
+第 1–5 关换成驿站主线以后（2026-12-16），有 3 段录像里还看得到旧题面：`l3-results`、`l5-sessions`、`l5-model-connection`。它们在 `recordings.json` 里标成了 `stale`，文件已经从 `public/tutorials/video/` 删掉，对应的页面先用图解。重录并核对以后把状态改回 `verified`。`l4-layers` 看不到旧题面，还在用。第五关的 4 张卡片截图也要在有浏览器的电脑上重新生成（第二节的 `generate-diagrams.mjs`）。
 每次发布换一个新的版本目录（`publish.mjs` 里的 `version`，现在是 `v7`），浏览器缓存里的旧录像就不会被当成新的。
 
 | 环境变量 | 含义 |

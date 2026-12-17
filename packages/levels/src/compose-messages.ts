@@ -2,9 +2,13 @@ import { NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
 import { z } from 'zod';
 import { INITIAL_LEVEL_LIMITS, LevelManifestSchema } from '@agent-learning/contracts';
 import type { ConversationRevision, FixedInput, Message, TeachingContent } from '@agent-learning/contracts';
+import { COMPOSE_LETTERS } from './canvas-tasks';
 import { EMPTY_ENDPOINT, EMPTY_MODEL, ref } from './connect-model';
 
-export const COMPOSE_INPUTS = ['我想给码头镇的奶奶寄信，帮我登记一下。', '每次寄 2 封。', '改成每周寄三次，寄到哪里和每次几封保持不变。', '请按规定格式写出最新的登记单。'] as const;
+/** 第二关三轮练习的来信，和 canvas-tasks.ts 里的 COMPOSE_LETTERS 是同一份。 */
+export const COMPOSE_INPUTS = [COMPOSE_LETTERS.badge.text, COMPOSE_LETTERS.count.text, COMPOSE_LETTERS.form.text] as const;
+/** 第二关任务 3 填进工牌的格式要求。只写字段和类型，不写哪位客人、几次几封：换一位客人，同一张工牌还要能用。 */
+export const COMPOSE_FORMAT = '只输出一个 JSON 对象，不要代码块，不要解释。字段：destination（寄到哪里，文字），timesPerWeek（每周寄几次，数字），lettersPerTime（每次寄几封，数字），reminders（三条寄信提醒，文字）。按聊天记录和最新的信，写最新的情况。';
 export const DESTINATION_RULE = 'destination 为字符串，去除首尾空白后包含“码头镇”三个字';
 export const DESTINATION_EXAMPLES = '例如 码头镇、寄往码头镇、码头镇的奶奶家 均可；空白、只写“码头”或写成山脚村不可。这里只检查有没有这三个字，不判断整句的意思。';
 export function hasDestination(value: string): boolean { return value.trim().includes('码头镇'); }
@@ -71,6 +75,6 @@ system 与每条新增 user 各最多 2,000 个 Unicode 字符，全部内容 24
 消息预览旁的代码关联显示同一 input.messages 如何进入 messages.build、llm.call 和 finish。点击“检查方案与代码”可查看正式编译产物与 SourceMap；可排列消息会原样进入请求。` };
 export const composeMessagesHints: TeachingContent[] = [
   { ...ref('compose-messages-hint-1'), title: '提示 1 · 找到缺少的消息', images: [], markdown: `# 先检查角色与顺序\nsystem 是持续要求，user 是你的输入，assistant 是模型真实回复。第一轮不需要历史；后续轮先显式加入真实回复，再加入新 user 输入。消息预览里还能找到码头镇、每次 2 封与每周三次吗？\n${DESTINATION_RULE}。${DESTINATION_EXAMPLES}` },
-  { ...ref('compose-messages-hint-2'), title: '提示 2 · 第四轮的格式要求', images: [], markdown: `# 第四轮才补充格式\n在第四轮解锁的“输出格式”Tab 的 system 中添加：${JSON_INSTRUCTION}\n${DESTINATION_EXAMPLES}\n仅添加格式，不要把参考答案写成假 assistant 历史。JSON 不通过时查看具体字段，再检查是否遗漏了历史要求。` },
-  { ...ref('compose-messages-hint-3'), title: '提示 3 · 完整操作参考', images: [], markdown: `# 逐轮操作\n1. system 写“你是驿站登记台的员工”，user 写“${COMPOSE_INPUTS[0]}”，运行并显式加入真实回复。\n2. 新 user 写“${COMPOSE_INPUTS[1]}”，运行并显式加入真实回复。\n3. 新 user 写“${COMPOSE_INPUTS[2]}”，运行并显式加入真实回复。\n4. system 增加“${JSON_INSTRUCTION}”，新 user 写“${COMPOSE_INPUTS[3]}”，运行并评测。\n允许的结果形状：{ "destination": "码头镇", "timesPerWeek": 3, "lettersPerTime": 2, "reminders": ["信封上写清收信人", "每封不超过 20 克", "傍晚五点前交到登记台"] }。${DESTINATION_EXAMPLES} 提醒可完全不同；不要把此示例冒充真实旧回复。` }
+  { ...ref('compose-messages-hint-2'), title: '提示 2 · 第三轮的格式要求', images: [], markdown: `# 第三轮才补充格式\n在第三轮解锁的“输出格式”Tab 的 system 中添加：${JSON_INSTRUCTION}\n${DESTINATION_EXAMPLES}\n仅添加格式，不要把参考答案写成假 assistant 历史。JSON 不通过时查看具体字段，再检查是否遗漏了历史要求。` },
+  { ...ref('compose-messages-hint-3'), title: '提示 3 · 完整操作参考', images: [], markdown: `# 逐轮操作\n1. system 写“你是驿站登记台的员工”，user 写“${COMPOSE_INPUTS[0]}”，运行并显式加入真实回复。\n2. 新 user 写“${COMPOSE_INPUTS[1]}”，运行并显式加入真实回复。\n3. system 增加“${JSON_INSTRUCTION}”，新 user 写“${COMPOSE_INPUTS[2]}”，运行并评测。\n允许的结果形状：{ "destination": "码头镇", "timesPerWeek": 3, "lettersPerTime": 2, "reminders": ["信封上写清收信人", "每封不超过 20 克", "傍晚五点前交到登记台"] }。${DESTINATION_EXAMPLES} 提醒可完全不同；不要把此示例冒充真实旧回复。` }
 ];
