@@ -1,6 +1,6 @@
 // 第 1–4 关的画布服务：编译、启动运行、保存证据、评测、进度和解锁。
 // 解锁和通关要求记录的来源等于当前后端的来源（正式模式是 real，演示是 test）。
-import { CanvasEditorStateSchema, CanvasFault, PreparedRunSchema, PLATFORM_DEFAULTS, utf8ByteLength } from '@agent-learning/contracts';
+import { CanvasEditorStateSchema, CanvasFault, MODEL_REQUEST_BYTES, PreparedRunSchema, utf8ByteLength } from '@agent-learning/contracts';
 import type { BuildRules, CanvasCompileRequest, CanvasCompletion, CanvasEditorState, CanvasEvaluateRequest, CanvasEvaluationResponse, CanvasLastPassedResponse, CanvasLatestAttemptRequest, CanvasProgress, CanvasRunView, CanvasStartRequest, CanvasTeachingProgress, Diagnostic, FixedInput, JsonValue, RuntimeDependencies } from '@agent-learning/contracts';
 import { canvasInputDigest, compileCanvasForExecution, createMethodRevision } from '../../../../packages/authoring/src';
 import { createCapabilityRegistry, stableJson as canonical, teachingComponentsForLevel, teachingQuantityDiagnostics } from '../../../../packages/capabilities/src';
@@ -140,7 +140,7 @@ export class CanvasService {
         if (!localFlights) { for (const resolve of localWaiters) resolve(); localWaiters.clear(); }
         if (!this.transports) { for (const resolve of this.transportWaiters) resolve(); this.transportWaiters.clear(); }
       });
-      const dependencies: RuntimeDependencies = { sessionId, capabilities: this.capabilities, model: tracked.model, tools: tracked.tools, authorize: (id, kind) => adapters.authorize(id, kind), redact: value => this.options.vault.transport.redactor(sessionId).redact(value), validateModelContext: (binding, request) => utf8ByteLength(serializeModelRequestBody(binding, request)) <= PLATFORM_DEFAULTS.jsonBodyBytes ? { ok: true, value: null } : { ok: false, diagnostics: [errorDiagnostic('MODEL_REQUEST_BODY_LIMIT', '完整模型请求体超过 512 KiB；不会裁剪或外发。')] } };
+      const dependencies: RuntimeDependencies = { sessionId, capabilities: this.capabilities, model: tracked.model, tools: tracked.tools, authorize: (id, kind) => adapters.authorize(id, kind), redact: value => this.options.vault.transport.redactor(sessionId).redact(value), validateModelContext: (binding, request) => utf8ByteLength(serializeModelRequestBody(binding, request)) <= MODEL_REQUEST_BYTES ? { ok: true, value: null } : { ok: false, diagnostics: [errorDiagnostic('MODEL_REQUEST_BODY_LIMIT', '要发给模型的内容太大，超过了 8 MiB，这次没有发出去。')] } };
       const result = this.runtime.start(prepared, dependencies);
       if (!result.ok) { throw new CanvasFault('CANVAS_START', '这次运行没能启动。', 400, result.diagnostics); }
       const runId = result.value.runId;

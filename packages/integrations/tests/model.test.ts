@@ -115,8 +115,8 @@ describe('Chat Completions adapter', () => {
   it('rejects wrong binding, excess tokens and invalid stream without probing', async () => {
     const h = harness(() => wire('data: malicious non-json raw body\n\n'));
     await expect(h.model.callModel(binding, { ...modelRequest, bindingId: 'wrong' }, h.context)).rejects.toMatchObject({ diagnostic: { source: 'solution' } });
-    expect(h.context.limits.maxOutputTokens).toBe(32768);
-    await expect(h.model.callModel(binding, { ...modelRequest, maxOutputTokens: 32769 }, h.context)).rejects.toMatchObject({ diagnostic: { source: 'limit' } });
+    expect(h.context.limits.maxOutputTokens).toBe(131072);
+    await expect(h.model.callModel(binding, { ...modelRequest, maxOutputTokens: 131073 }, h.context)).rejects.toMatchObject({ diagnostic: { source: 'limit' } });
     const legacyContext = { ...h.context, limits: { ...h.context.limits, maxOutputTokens: 512 } };
     await expect(h.model.callModel(binding, { ...modelRequest, maxOutputTokens: 513 }, legacyContext)).rejects.toMatchObject({ diagnostic: { source: 'limit' } });
     expect(h.dispatch).not.toHaveBeenCalled();
@@ -141,6 +141,38 @@ describe('Chat Completions adapter', () => {
       expect(h.dispatch).toHaveBeenCalledTimes(1);
     } finally { h.vault.disposeSession('session-1'); vi.useRealTimers(); }
   });
+  it('一直有新内容就不算超时，保持连接的空行也算；停下来满了时间才算', async () => {
+    vi.useFakeTimers();
+    const wait = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); }), progress = vi.fn();
+    const silent = (signal: AbortSignal) => new Promise<never>((_resolve, reject) => { signal.addEventListener('abort', () => reject(signal.reason as Error), { once: true }); });
+    const reply = (stops: boolean) => harness(input => ({ ...wire(''), body: { async *[Symbol.asyncIterator]() {
+      for (let i = 0; i < 5; i++) { await wait(10_000); yield Buffer.from(i % 2 ? ': keep-alive\n\n' : sse(textChunk('字'))); }
+      if (stops) await silent(input.signal);
+      yield Buffer.from(sse(textChunk('', 'stop'), '[DONE]'));
+    } } }));
+    try {
+      // 一共 50 秒，远超 12 秒，但每次只隔 10 秒。
+      const steady = reply(false), limits = { ...steady.context.limits, modelTimeoutMs: 12_000 }, done = steady.model.callModel(binding, modelRequest, { ...steady.context, limits, progress });
+      await vi.advanceTimersByTimeAsync(50_000); expect(await done).toMatchObject({ completion: 'complete', message: { content: '字字字' } }); expect(progress.mock.calls.length).toBeGreaterThanOrEqual(6); steady.vault.disposeSession('session-1');
+      const stuck = reply(true), failed = expect(stuck.model.callModel(binding, modelRequest, { ...stuck.context, limits })).rejects.toMatchObject({ diagnostic: { code: 'EXTERNAL_TIMEOUT' } });
+      await vi.advanceTimersByTimeAsync(62_000); await failed; stuck.vault.disposeSession('session-1');
+    } finally { vi.useRealTimers(); }
+  });
+  it.each([
+    ['OpenAI 的写法', 400, { code: 'invalid_value', param: 'max_tokens', message: 'max_tokens is too large: 32768. This model supports at most 16384 completion tokens, whereas you provided 32768.' }, 'MODEL_OUTPUT_CAP'],
+    ['阿里云百炼的写法', 400, { code: 'invalid_parameter_error', param: null, message: 'Range of max_tokens should be [1, 8192]' }, 'MODEL_OUTPUT_CAP'],
+    ['对话装不下', 400, { code: 'context_length_exceeded', param: 'messages', message: "This model's maximum context length is 131072 tokens." }, 'MODEL_CONTEXT_FULL'],
+    ['没有错误码，只有说明', 400, { message: "This model's maximum context length is 65536 tokens. However, you requested 70000 tokens." }, 'MODEL_CONTEXT_FULL'],
+    ['余额不够预扣', 402, { code: 402, message: 'This request requires more credits, or fewer max_tokens.' }, 'BALANCE_INSUFFICIENT'],
+    ['不认识这个参数名，不是长度的问题', 400, { code: 'unsupported_parameter', param: 'max_tokens', message: "Unsupported parameter: 'max_tokens' is not supported with this model." }, 'PROVIDER_REQUEST_REJECTED'],
+    ['别的原因', 400, { code: 'invalid_request_error', message: 'Invalid value for reasoning_effort.' }, 'PROVIDER_REQUEST_REJECTED'],
+  ] as const)('服务商说太长了，就告诉学习者改哪里：%s', async (_name, status, error, code) => {
+    const h = harness(() => wire(JSON.stringify({ error }), { status, headers: { 'content-type': 'application/json' } }));
+    const failure = await h.model.callModel(binding, modelRequest, h.context).then(() => null, (reason: { diagnostic: { code: string; message: string } }) => reason.diagnostic);
+    expect(failure?.code).toBe(code); expect(failure?.message.includes('单次回复上限')).toBe(code !== 'PROVIDER_REQUEST_REJECTED');
+    // 服务商的原文不留。
+    expect(JSON.stringify([failure, h.records])).not.toContain(error.message); expect(h.dispatch).toHaveBeenCalledTimes(1); h.vault.disposeSession('session-1');
+  });
 
   it('receives a reply that uses the whole output token limit, although its stream is larger than the webpage limit', async () => {
     const stream = sse(...Array.from({ length: MAX_MODEL_OUTPUT_TOKENS }, () => vendorChunk('字')), vendorChunk('', 'stop'), '[DONE]');
@@ -151,9 +183,9 @@ describe('Chat Completions adapter', () => {
     expect(result).toMatchObject({ completion: 'complete', finishReason: 'stop' }); expect(result.message.content).toBe('字'.repeat(MAX_MODEL_OUTPUT_TOKENS));
     expect(h.records.at(-1)).toMatchObject({ status: 'completed', error: null }); h.vault.disposeSession('session-1');
   });
-  it('still stops a model reply whose stream exceeds 16 MiB', async () => {
+  it('still stops a model reply whose stream exceeds 64 MiB', async () => {
     const line = sse(vendorChunk('字')), repeat = (bytes: number) => line.repeat(Math.floor(bytes / Buffer.byteLength(line)));
-    const ending = sse(vendorChunk('', 'stop'), '[DONE]'), limit = 16 * 1024 * 1024;
+    const ending = sse(vendorChunk('', 'stop'), '[DONE]'), limit = 64 * 1024 * 1024;
     const within = harness(() => wire(repeat(limit - Buffer.byteLength(ending)) + ending, { chunkSize: 16_384 }));
     expect(await within.model.callModel(binding, modelRequest, within.context)).toMatchObject({ completion: 'complete' }); within.vault.disposeSession('session-1');
     const beyond = harness(() => wire(repeat(limit) + line + ending, { chunkSize: 16_384 }));

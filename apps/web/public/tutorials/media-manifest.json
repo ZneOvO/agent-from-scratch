@@ -1,8 +1,8 @@
 {
   "schemaVersion": "2.0.0",
-  "contentVersion": "2.3.1 / 2.3.2 / 1.1.0",
+  "contentVersion": "2.3.1 / 2.3.3 / 1.1.0",
   "uiSourceCommit": "3e71367ce0911076311dc99d394726771b9f8189",
-  "catalogSha256": "70a3aed64ac8ea68d4d7c33f86dfa0790b291ef97b1ec8963e9e3cb30da4052a",
+  "catalogSha256": "e47eddd685bd6b03a84ebb67e9ec906cae569d964d15e24e381cf4590ef8b304",
   "counts": {
     "levels": 5,
     "introPages": 30,

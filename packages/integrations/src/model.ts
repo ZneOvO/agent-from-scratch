@@ -6,7 +6,7 @@ import type { EvidenceWriter } from './evidence';
 import type { PublicResponse, PublicTransport } from './transport';
 import { decodeUtf8, header, normalizePublicUrl, readBytes } from './transport';
 import { createCall, timedSignal } from './call';
-import { diagnostic, fault, IntegrationFault, providerFailure, safeFailure } from './errors';
+import { diagnostic, fault, IntegrationFault, lengthComplaint, providerFailure, safeFailure, type LengthComplaint } from './errors';
 import { createReply, type Reply } from './reply';
 import { responsesBody, responsesReader, usesResponses } from './responses';
 import { chatMessages, thinkingParameters } from './thinking';
@@ -48,7 +48,8 @@ const ChunkSchema = z.object({
     completion_tokens_details: z.object({ reasoning_tokens: count.nullable().optional() }).nullable().optional().catch(undefined) }).nullable().optional()
 });
 
-async function* serverEvents(response: PublicResponse): AsyncGenerator<string> {
+/** onBytes：每收到一段就调用一次，包括保持连接用的空行和注释。 */
+async function* serverEvents(response: PublicResponse, onBytes: () => void): AsyncGenerator<string> {
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let pending = ''; let data: string[] = [];
   function line(value: string): string | undefined {
@@ -57,6 +58,7 @@ async function* serverEvents(response: PublicResponse): AsyncGenerator<string> {
     return undefined;
   }
   for await (const chunk of response.body) {
+    onBytes();
     pending += decoder.decode(chunk, { stream: true });
     for (;;) {
       const at = pending.search(/[\r\n]/); if (at < 0) break;
@@ -73,9 +75,9 @@ async function* serverEvents(response: PublicResponse): AsyncGenerator<string> {
 
 /**
  * 一次模型回复最多接收多少字节，数的是整条流，不只是正文。DeepSeek 每个 token 的分片约 287 字节，
- * 写满 32768 个 token（思考也算在内）约 9.4 MB。它和运行上限里的 maxDownloadBytes 无关，那一项是读取网页的大小。
+ * 写满 131072 个 token（思考也算在内）约 38 MB。它和运行上限里的 maxDownloadBytes 无关，那一项是读取网页的大小。
  */
-const MODEL_STREAM_BYTES = 16 * 1024 * 1024;
+const MODEL_STREAM_BYTES = 64 * 1024 * 1024;
 const streamInvalid = () => fault('MODEL_STREAM_FORMAT', 'protocol', '模型流不符合支持的分片格式。');
 /** 读 Chat Completions 的一个分片。它自己不说什么时候收完，以 [DONE] 或断流为准。 */
 function chatReader(reply: Reply): (event: unknown) => boolean {
@@ -97,12 +99,14 @@ function chatReader(reply: Reply): (event: unknown) => boolean {
     return false;
   };
 }
-/** 服务商报的错，只取错误码和出错的参数名。原文不留，也不给学习者看。 */
-async function rejection(response: PublicResponse): Promise<{ code: string | undefined; param: string | undefined }> {
+const optionalText = z.string().nullable().optional().catch(undefined);
+/** 服务商报的错，只取错误码、出错的参数名，和是不是在说长度。原文不留，也不给学习者看。 */
+async function rejection(response: PublicResponse): Promise<{ code: string | undefined; param: string | undefined; about: LengthComplaint | undefined }> {
   try {
-    const parsed = z.object({ error: z.object({ code: z.string().nullable().optional().catch(undefined), param: z.string().nullable().optional().catch(undefined) }) }).safeParse(JSON.parse(decodeUtf8(await readBytes(response.body))));
-    return { code: parsed.data?.error.code ?? undefined, param: parsed.data?.error.param ?? undefined };
-  } catch { return { code: undefined, param: undefined }; }
+    const parsed = z.object({ error: z.object({ code: optionalText, param: optionalText, message: optionalText }) }).safeParse(JSON.parse(decodeUtf8(await readBytes(response.body))));
+    const code = parsed.data?.error.code ?? undefined, param = parsed.data?.error.param ?? undefined;
+    return { code, param, about: lengthComplaint({ code, param, message: parsed.data?.error.message ?? undefined }) };
+  } catch { return { code: undefined, param: undefined, about: undefined }; }
 }
 export function createChatAdapter(dependencies: { origin: 'real' | 'test'; transport: PublicTransport; credentials: TransportCredentials; authorizations: readonly CredentialAuthorization[]; writer: EvidenceWriter }): ModelAdapter {
   const authorizations = structuredClone(dependencies.authorizations);
@@ -124,22 +128,23 @@ export function createChatAdapter(dependencies: { origin: 'real' | 'test'; trans
       const acquired = dependencies.credentials.acquire(authorization);
       if (!acquired.ok) throw new IntegrationFault(acquired.diagnostics[0]!);
       timing = timedSignal(context.signal, context.limits.modelTimeoutMs, acquired.value.signal, context.contextMeasurement === 'wireMessages');
+      const waiting = timing, progress = () => { context.progress?.(); waiting.restart(); };
       const path = responses ? '/responses' : '/chat/completions';
       if (!endpoint.pathname.endsWith(path)) endpoint.pathname = `${endpoint.pathname.replace(/\/(?:chat\/completions)?\/?$/, '')}${path}`;
       const { signal } = timing, send = (body: string) => dependencies.transport.open({ url: endpoint.href, method: 'POST', body, headers: { authorization: `Bearer ${acquired.value.secret}`, 'content-type': 'application/json', accept: 'text/event-stream' }, secretOrigin: authorization.origin, signal,
         maxDownloadBytes: MODEL_STREAM_BYTES, maxDecodedBytes: MODEL_STREAM_BYTES, maxRedirects: 0, onSent: call.sent });
-      response = await send(serializeModelRequestBody(binding, request));
+      response = await send(serializeModelRequestBody(binding, request)); progress();
       let refused = response.status < 200 || response.status >= 300 ? await rejection(response) : null;
       // 没有验证过组织的 OpenAI 账号要不到思考摘要，请求会直接被拒绝，没有执行，也不收费。去掉摘要再发一次。
       // 除了这一种情况，一次调用只发一次请求，从不重试。
       if (responses && response.status === 400 && refused?.param === 'reasoning.summary') {
-        await response.close().catch(() => {}); response = await send(responsesBody(binding, request, false));
+        await response.close().catch(() => {}); response = await send(responsesBody(binding, request, false)); progress();
         refused = response.status < 200 || response.status >= 300 ? await rejection(response) : null;
       }
-      if (refused) throw new IntegrationFault(providerFailure(response.status, refused.code));
+      if (refused) throw new IntegrationFault(providerFailure(response.status, refused.code, refused.about));
       if (!/^text\/event-stream(?:;|$)/i.test(header(response.headers, 'content-type') ?? '')) throw fault('MODEL_CONTENT_TYPE', 'protocol', '模型没有一边生成一边返回（SSE 流）。', ['endpoint']);
       const read = responses ? responsesReader(reply, redactor, streamInvalid) : chatReader(reply);
-      for await (const event of serverEvents(response)) {
+      for await (const event of serverEvents(response, progress)) {
         signal.throwIfAborted();
         if (event === '[DONE]') break;
         let value: unknown; try { value = JSON.parse(event); } catch { throw fault('MODEL_STREAM_JSON', 'protocol', '模型流包含无效 JSON。'); }

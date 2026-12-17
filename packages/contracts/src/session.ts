@@ -15,9 +15,8 @@ import { MemoryBookSchema } from './memory';
 
 export const SESSION_CONTROL_VERSION = '1.0.0';
 export const SESSION_CONTROL_BOUNDS = Object.freeze({ minModelCalls: 2, defaultModelCalls: 6, maxModelCalls: 8, maxPendingSupplements: 3, maxPendingTasks: 3, maxInputCodePoints: 2000, maxAutomaticTasks: 3 });
-/** 2026-10-02 complete-page/synthetic-answer sample peak232079 +25%, rounded to1024.
- * This is a measured candidate; g01 must calibrate actual model messages/tokens/window. */
-export const SESSION_CONTROL_CAPACITY = Object.freeze({ maxContextCodePoints: 290_816 });
+/** 一次请求的全部消息最多多少字，思考不算。防失控用的；装不装得下由型号自己的上下文窗口决定，超了服务商会报错。 */
+export const SESSION_CONTROL_CAPACITY = Object.freeze({ maxContextCodePoints: 1_000_000 });
 export function sessionControlLimits(maxModelCalls = 6, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET) {
   if (!Number.isInteger(maxModelCalls) || maxModelCalls < 2 || maxModelCalls > 8) throw new RangeError('Model calls must be an integer from 2 through 8');
   return LimitSpecSchema.parse({ maxSteps: 256, maxModelCalls, maxToolCalls: 4, maxDurationMs: SESSION_DURATION_MS, maxContextCodePoints: SESSION_CONTROL_CAPACITY.maxContextCodePoints, maxInputCodePoints: 2000, maxSystemCodePoints: 2000, maxUserCodePoints: 2000, maxOutputTokens: SessionBudgetPolicySchema.parse(budgetPolicy) === SESSION_CURRENT_BUDGET ? MAX_MODEL_OUTPUT_TOKENS : 4096, modelTimeoutMs: MODEL_TIMEOUT_MS, toolTimeoutMs: 30_000, maxDownloadBytes: 2 * 1024 * 1024, maxDecodedBytes: 2 * 1024 * 1024, maxRedirects: 5 });

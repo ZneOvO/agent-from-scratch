@@ -93,9 +93,10 @@
 - **工具请求的分片写法放得宽**：可以没有 `index`，可以每一片都重复完整的编号和名称，空字段当作没写。
 - 密钥只发往绑定的 HTTPS 来源，地址里不能带查询参数。
 - 单次回复上限和消息总长超过这次运行的上限时，发出前就报 `MODEL_REQUEST_LIMIT`，不裁剪。
-- **一次模型回复最多接收 16 MiB**（`src/model.ts` 的 `MODEL_STREAM_BYTES`），数的是整条流，超过就报 `DOWNLOAD_LIMIT`。DeepSeek 每个 token 的分片约 287 字节，写满 32768 个 token 约 9.4 MB，思考也算在内。它和运行上限里的 `maxDownloadBytes`、`maxDecodedBytes` 无关：那两项是读取网页的大小（2 MiB）。
+- **一次模型回复最多接收 64 MiB**（`src/model.ts` 的 `MODEL_STREAM_BYTES`），数的是整条流，超过就报 `DOWNLOAD_LIMIT`。DeepSeek 每个 token 的分片约 287 字节，写满 131072 个 token 约 38 MB，思考也算在内。它和运行上限里的 `maxDownloadBytes`、`maxDecodedBytes` 无关：那两项是读取网页的大小（2 MiB）。
 - 流没有给出结束原因就断了，记为 `incomplete`，不补全。用量字段缺哪项，哪项就是 `null`。
 - 服务报错只映射成固定的几类（`providerFailure`）：401 密钥、402 或余额不足、型号不存在、403、404、429、5xx。不透传服务商的原始报错文字。
+- **太长了会说清楚改哪里**（`lengthComplaint`）：报 `MODEL_OUTPUT_CAP`（单次回复上限超过型号的能力）或 `MODEL_CONTEXT_FULL`（对话装不下）。各家错误码不统一，所以要看参数名和原文里的说法，看完就丢。
 
 ### 默认名单
 

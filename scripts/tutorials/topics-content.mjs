@@ -535,7 +535,7 @@ export const topicCatalog=[
   {
     "levelId": "build-loop",
     "title": "第四关 · 搭建循环",
-    "contentVersion": "2.3.2",
+    "contentVersion": "2.3.3",
     "introRevision": 3,
     "topics": [
       {
@@ -745,7 +745,7 @@ export const topicCatalog=[
             "title": "运行上限防的是停不下来",
             "body": [
               "循环转几圈，由模型决定：它不再请求工具，循环就结束。运行上限防的是循环停不下来。",
-              "这一关每次运行最多调用工具 4 次，模型每次回复最多提 2 个工具请求，最长运行 15 分钟。",
+              "这一关每次运行最多调用工具 4 次，模型每次回复最多提 2 个工具请求，最长运行 60 分钟。",
               "模型调用次数默认 4 次，可以在“运行设置”里改成 2–6 次。用完上限还没结束，运行会停下，这次不能评测。"
             ],
             "template": "compare",
@@ -882,7 +882,7 @@ export const topicCatalog=[
   {
     "levelId": "session-control",
     "title": "第五关 · 会话与运行控制",
-    "contentVersion": "2.3.2",
+    "contentVersion": "2.3.3",
     "introRevision": 3,
     "topics": [
       {
@@ -1158,7 +1158,7 @@ export const topicCatalog=[
             "title": "每次运行都有自己的运行上限",
             "body": [
               "运行上限防的是运行停不下来。“运行设置”里的“每次运行最多调用模型”默认 6 次，可以改成 2–8 次。改了它，A 和 B 的第 5 轮都要重做。",
-              "每次运行最多调用工具 4 次，模型每次回复最多提 2 个工具请求，最长运行 30 分钟。",
+              "每次运行最多调用工具 4 次，模型每次回复最多提 2 个工具请求，最长运行 60 分钟。",
               "补充算在这次运行里，用同一份上限。下一任务新开一次运行，上限重新算。每个会话最多同时有 3 条没读到的补充和 3 个没开始的下一任务。每条最多 2000 字。"
             ],
             "template": "compare",

@@ -23,7 +23,7 @@ export const loopTeaching: CanvasTeachingPlugin = {
     <p>{lessons[context.draft.round - 1]}</p>
     <label>本轮用户消息<textarea aria-label="本轮用户消息" disabled={context.locked} value={context.draft.currentInput} onChange={e => context.update({ currentInput: e.target.value })} /></label>
     {context.draft.round === 2 && <p>{context.draft.teachingState.sourceRunId ? '第 2 轮会自动读入第 1 轮通过时的完整对话，不用复制网页内容，也不会重新读网页。运行后，双击历史消息就能看到读进来的对话。' : '还没有通过第 1 轮，所以没有可以接着问的对话。'}</p>}
-    <p>进入下一轮时，只换问题和可用的组件，你的画布原样保留。每次运行最多调用工具 4 次，每次回复最多 2 条工具请求，最长 15 分钟，可以随时停止。</p>
+    <p>进入下一轮时，只换问题和可用的组件，你的画布原样保留。每次运行最多调用工具 4 次，每次回复最多 2 条工具请求，最长 60 分钟，可以随时停止。</p>
     {context.draft.round < 3 && <button disabled={context.locked || !context.run?.evaluation?.teachingPassed || context.run.target.kind !== 'teaching' || context.run.target.round !== context.draft.round} onClick={() => loopAdvance(context)}>保留画布，进入第 {context.draft.round + 1} 轮</button>}
   </>,
 };

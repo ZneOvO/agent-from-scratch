@@ -55,7 +55,7 @@ export const callToolsLevel = LevelManifestSchema.parse({
       { slotId: 'binding-url-description', path: ['bindings', '1', 'schema', 'properties', 'url', 'description'], label: '绑定参数说明', control: 'textarea' }
     ], limits: { ...INITIAL_LEVEL_LIMITS['call-tools'] }, allowedBindingKinds: ['model', 'tool'], allowedTools: [ref('read_webpage')], maxAgents: 1
   } },
-    challenge: { goal: '通过模型的一次工具请求，真正读取指定网页并取得非空标题与正文', restrictions: ['固定 read_webpage；亲手填写用途、选择 url 字符串类型并确认必填、填写参数说明', 'URL 实际值由模型从任务理解后提出，不写在参数 schema 中', '完整响应才校验：无调用、未知、参数错误或多个调用都失败；多调用全部零执行', '每次最多模型一次 / 5 分钟 / 8192 tokens，网页一次 / 30 秒；整体 90 秒', '因输出上限结束（length）本次失败，即使参数恰好完整', 'HTML 网络实体和解压内容各 2 MiB，最多 5 次受控重定向；不截断通过', '只显示读取结果，不自动回传模型、不总结；再次点击是独立尝试'], limits: { ...INITIAL_LEVEL_LIMITS['call-tools'] } },
+    challenge: { goal: '通过模型的一次工具请求，真正读取指定网页并取得非空标题与正文', restrictions: ['固定 read_webpage；亲手填写用途、选择 url 字符串类型并确认必填、填写参数说明', 'URL 实际值由模型从任务理解后提出，不写在参数 schema 中', '完整响应才校验：无调用、未知、参数错误或多个调用都失败；多调用全部零执行', '每次最多模型一次 / 5 分钟没有新内容算超时 / 32768 tokens，网页一次 / 30 秒；整体 60 分钟', '因输出上限结束（length）本次失败，即使参数恰好完整', 'HTML 网络实体和解压内容各 2 MiB，最多 5 次受控重定向；不截断通过', '只显示读取结果，不自动回传模型、不总结；再次点击是独立尝试'], limits: { ...INITIAL_LEVEL_LIMITS['call-tools'] } },
   scenario: ref('model-input'), evaluator: ref('call-tools-source'), evaluation: { trials: 1, requiredSuccesses: 1 }, rewards: [ref('tools.requests'), ref('tools.execute')], allowedPurposes: ['evaluation']
 });
 export const callToolsTeaching: TeachingContent = { ...ref('call-tools-guide'), title: '从声明到真正读取', images: [], markdown: `# 工具让程序执行模型提出的请求
@@ -76,7 +76,7 @@ export const callToolsTeaching: TeachingContent = { ...ref('call-tools-guide'), 
 实际请求必须是任务指定 URL。scheme/host 大小写、默认端口和片段不影响匹配，path 和 query 保留意义。允许工具在受控公开地址间重定向，但另一个网页不算完成。判定使用后端可信记录关联这次模型请求与网页调用，并要求非空标题和正文；标题可能随网站更新，不按固定字符串评分。
 工具仅解析静态 HTML，不运行页面脚本。正文按段落、列表和代码块展示。HTTP 错误、非 HTML、没有正文、超限均给失败原因；主动停止或明确外部中断是未完成，迟到结果不能改写终态。
 ## 限制与观察
-一次模型请求，最多等 5 分钟，输出 8192 tokens；一次网页读取，30 秒。HTML 网络实体与解压内容各最多 2 MiB，最多 5 次重定向，整体 90 秒。system 与新 user 各 2,000 Unicode 字符，全部消息上限 24,000；超限不裁剪。模型因输出上限结束（length）时，本次失败，即使参数恰好完整；部分工具参数也不能通过。实际 token 用量以服务返回为准。
+一次模型请求，5 分钟没有新内容算超时，输出 32768 tokens；一次网页读取，30 秒。HTML 网络实体与解压内容各最多 2 MiB，最多 5 次重定向，整体 60 分钟。system 与新 user 各 2,000 Unicode 字符，全部消息上限 24,000；超限不裁剪。模型因输出上限结束（length）时，本次失败，即使参数恰好完整；部分工具参数也不能通过。实际 token 用量以服务返回为准。
 ## 这里结束，不自动总结
 当前骨架是消息 → 单次模型 → 提取请求 → 单次工具执行 → 显示结果。没有把结果追加后再调用模型的边，所以不会自动总结，也不会额外收费。通关保存你实际通过的工具定义、绑定与消息结构，解锁工具请求与单次工具执行，供后续版本导入。
 通关后可以进入第四关“构建循环”，显式把工具结果回传给模型，再搭建自动循环。前三关运行方式保持不变。` };

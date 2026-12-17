@@ -53,7 +53,7 @@
   - 回复被截断（`finishReason` 为 `length`）时报 `MODEL_OUTPUT_LENGTH`，运行失败（`:547`）。
 - **上限**（都来自 `prepared.limits`，超出即 `failed`）：`STEP_LIMIT`、`MODEL_CALL_LIMIT`、`TOOL_CALL_LIMIT`、`DURATION_LIMIT`、`INPUT_LIMIT`、`SYSTEM_LIMIT`、`USER_LIMIT`、`CONTEXT_LIMIT`、`OUTPUT_LIMIT`。执行证据超过 32 MiB 报 `EVIDENCE_LIMIT`（`:212`）。
 - **次数是预留**：通过检查后先占次数，再同步调用适配器。发出去的调用不退还。**计时**：从进入 `running` 开始算，排队时间不算。到点由定时器结束运行（`:332`），每一步之前还会用 `now()` 比一次（`:306`）。没有暂停计时的机制。
-- **单次调用超时**（`:623`）：`modelTimeoutMs` / `toolTimeoutMs`，报 `CALL_TIMEOUT`。`contextMeasurement` 为 `'wireMessages'` 时来源记为 `limit`，否则记为 `network`。
+- **单次调用超时**（`external`）：`modelTimeoutMs` / `toolTimeoutMs`，报 `CALL_TIMEOUT`。模型算的是多久没有新内容，适配器每收到一段就调用 `context.progress()` 重新计时；工具算的是总时间。`contextMeasurement` 为 `'wireMessages'` 时来源记为 `limit`，否则记为 `network`。
 - **终态怎么定**（`:407`）：来源是 `cancellation` → `cancelled`；`network`、`protocol`、`provider`、`platform`、`environment` → `interrupted`；其余 → `failed`。
 - **回边**（`:397`）：区域迭代数加 1，清掉区域内节点的可见输出，子区域迭代数清零。跨迭代的数据只能放在 state 里。
 - **步骤提交**：节点返回的结果先过校验（出口已声明、端口合法、没有未等完的外部调用），再一次性写入 state 和输出。

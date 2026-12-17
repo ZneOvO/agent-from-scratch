@@ -660,8 +660,9 @@ export class MemoryRuntimeService implements RuntimeService {
     const onAbort = () => controller.abort(activation.controller.signal.reason);
     activation.controller.signal.addEventListener('abort', onAbort, { once: true });
     const timeoutMs = kind === 'model' ? run.prepared.limits.modelTimeoutMs : run.prepared.limits.toolTimeoutMs;
-    const timeout = setTimeout(() => controller.abort(fault('CALL_TIMEOUT', `${kind} call exceeded its configured timeout.`, run.prepared.contextMeasurement === 'wireMessages' ? 'limit' : 'network')), timeoutMs);
-    unrefTimer(timeout);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const wait = () => { clearTimeout(timeout); timeout = setTimeout(() => controller.abort(fault('CALL_TIMEOUT', `${kind} call exceeded its configured timeout.`, run.prepared.contextMeasurement === 'wireMessages' ? 'limit' : 'network')), timeoutMs); unrefTimer(timeout); };
+    wait();
     activation.pending++;
     const context: ExternalCallContext = {
       sessionId: run.dependencies.sessionId, runId: run.id, agentId: run.agentId, activationId: activation.id,
@@ -670,7 +671,9 @@ export class MemoryRuntimeService implements RuntimeService {
         if (terminal(run.status) || !activation.open || controller.signal.aborted) return;
         run.journal.append({ ...this.identity(run, activation), type: 'model.delta', payload: { callId, delta: ModelDeltaSchema.parse(delta) } });
       },
-      recordCall: record => this.recordCall(run, activation, bindingId, kind, record, controller.signal.aborted)
+      recordCall: record => this.recordCall(run, activation, bindingId, kind, record, controller.signal.aborted),
+      // 模型有新内容就重新等。思考强度高时一次回复可能要写十几分钟，总时间由 maxDurationMs 管。工具不重新计时。
+      ...(kind === 'model' ? { progress: () => { if (!controller.signal.aborted) wait(); } } : {})
     };
     try {
       this.ensureRunning(run, activation);

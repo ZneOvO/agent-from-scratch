@@ -40,6 +40,18 @@
 - **Kimi、MiniMax、Fireworks、OpenRouter、Together**：都要求或建议把整条消息原样传回。
 - **OpenAI**（Responses 接口）：带着工具请求的思考要和工具结果一起传回。我们不让它存对话，所以把加密的思考原样带上，顺序不能变。
 
+## 一次要留多少 token
+
+2026-12-17 查的。思考用多少由型号和强度决定，差得很多，所以上限不能按某一个型号量。
+
+- Artificial Analysis 测 GPT-5 的四档强度，最低和最高的 token 用量[差 23 倍](https://artificialanalysis.ai/articles/gpt-5-benchmarks-and-analysis)。
+- OpenAI 说一次思考从几百到几万 token 不等，[建议至少给思考和回答留 25,000](https://developers.openai.com/api/docs/guides/reasoning)。
+- Kimi [建议 `max_tokens` 至少 16,000](https://platform.kimi.ai/docs/guide/use-thinking-models)。
+- OpenRouter 按 `max_tokens` 的比例[分给思考](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)：max 和 xhigh 约 95%，high 约 80%，medium 约 50%。所以上限调大，思考也会跟着变长。
+- DeepSeek 一次最多能写 [384K](https://api-docs.deepseek.com/quick_start/pricing)。别家有的型号小得多，`max_tokens` 超过型号的上限时，阿里云百炼会[直接报错](https://www.alibabacloud.com/help/en/model-studio/error-code)。
+
+我们的默认值是 32768，最多能调到 131072。课程里的各项上限怎么定的，见[实施计划 9.18](../plans/browser-only/implementation-plan.md)。
+
 ## 另外要知道的
 
 - **OpenAI 为什么单独走 Responses 接口**（2026-12-17 加上）：

@@ -29,7 +29,7 @@ import { canvasApi, canvasRequest } from './canvas-api';
 import type { CanvasCatalog, CanvasCompilation, CanvasCompileRequest, CanvasEvaluationResponse, CanvasProgress, CanvasRunView } from './canvas-api';
 import { CanvasWorkspaceStore, newCanvasLearningDraft } from './canvas-store';
 import type { CanvasLearningDraft } from './canvas-store';
-import { budgetChoice, planBudgetMigration, retainBudgetMigration, undoBudgetMigration } from './output-budget-migration';
+import { budgetChecked, budgetChoice, planBudgetMigration, retainBudgetMigration, undoBudgetMigration } from './output-budget-migration';
 import { OutputBudgetNotice } from './OutputBudgetNotice';
 import { canvasOutputTokenLimit, invalidOutputTokenNodes } from './CanvasOutputTokenSettings';
 import { ComponentDetails, RunDetailReader, applyConfigurationCommit, configurationCommitIsSemantic, attemptScope, scopeKey, buildRunDetailModel } from './component-details';
@@ -299,7 +299,7 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
     } finally { migrationSavingRef.current = false; setMigrationSaving(false); props.onTutorialTransaction?.(false); }
   };
   useEffect(() => {
-    if (draft && !draft.outputBudgetMigration && !migrationBlocked && !migrationError) void migrateBudget();
+    if (draft && !budgetChecked(draft) && !migrationBlocked && !migrationError) void migrateBudget();
   }, [draft, migrationBlocked, migrationAttempt, migrationError]);
   useEffect(() => {
     if (!draft || !target) return;

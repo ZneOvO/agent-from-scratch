@@ -9,6 +9,10 @@ describe('tool loop shared wire and public contracts', () => {
     expect(serializeWireMessages(messages)).toBe(wire);
     expect(measureContextCodePoints(messages, 'wireMessages')).toBe([...wire].length);
     expect(measureContextCodePoints(messages)).toBe(5);
+    // 思考写多长都不算，不管放在哪个字段；真正发出去的消息里照样有。
+    const thought = '想'.repeat(5000), thinking = messages.map((message): Message => message.role !== 'assistant' ? message : { ...message, reasoning_content: thought, reasoning: thought, reasoning_details: [{ type: 'text', text: thought }], ...(message.tool_calls ? { tool_calls: message.tool_calls.map(call => ({ ...call, extra_content: { google: { thought_signature: thought } } })) } : {}) });
+    expect(thinking.some(message => message.role === 'assistant')).toBe(true);
+    expect(measureContextCodePoints(thinking, 'wireMessages')).toBe([...wire].length); expect(serializeWireMessages(thinking).length).toBeGreaterThan(15_000);
     expect(toWireMessages(messages)).not.toBe(messages);
     expect(messages[0]!.messageId).toBe('internal-id');
   });
@@ -21,9 +25,9 @@ describe('tool loop shared wire and public contracts', () => {
     expect(ExecutionProfileSchema.shape.contextMeasurement.safeParse('wireMessages').success).toBe(true);
     expect(INITIAL_LEVEL_LIMITS['call-tools'].maxContextCodePoints).toBe(24_000);
     for (const value of [1, 7, 4.5]) expect(() => toolLoopLimits(value)).toThrow(RangeError);
-    for (const value of [2, 4, 6]) expect(toolLoopLimits(value)).toMatchObject({ maxModelCalls: value, maxContextCodePoints: 197_632, maxOutputTokens: 32_768, maxToolCalls: 4 });
+    for (const value of [2, 4, 6]) expect(toolLoopLimits(value)).toMatchObject({ maxModelCalls: value, maxContextCodePoints: 197_632, maxOutputTokens: 131_072, maxToolCalls: 4 });
     expect(canvasOutputBudget('build-loop')).toBe(2_048);
-    expect(canvasOutputBudget('build-loop', CANVAS_CURRENT_BUDGET)).toBe(32_768);
+    expect(canvasOutputBudget('build-loop', CANVAS_CURRENT_BUDGET)).toBe(131_072);
     expect(() => toolLoopLimits(0)).toThrow(RangeError);
   });
   it('does not confuse an associated tool error with authority to recover', () => {

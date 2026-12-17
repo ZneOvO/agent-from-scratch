@@ -35,10 +35,10 @@ export function RunSettings(p: {
       <details className="run-settings-advanced"><summary>其他上限<HelpTip topic="runAdvanced" /></summary>
         <dl className="run-settings-limits">
           <dt>单次回复上限</dt><dd>{p.limits.maxOutputTokens} token</dd>
-          <dt>发给模型的内容</dt><dd>最多 {p.limits.maxContextCodePoints.toLocaleString()} 字</dd>
+          <dt>发给模型的内容，不算思考</dt><dd>最多 {p.limits.maxContextCodePoints.toLocaleString()} 字</dd>
           <dt>系统提示</dt><dd>最多 {p.limits.maxSystemCodePoints.toLocaleString()} 字</dd>
           <dt>用户消息</dt><dd>最多 {p.limits.maxUserCodePoints.toLocaleString()} 字</dd>
-          <dt>等待一次模型回复</dt><dd>最多 {duration(p.limits.modelTimeoutMs)}</dd>
+          <dt>等待模型的新内容</dt><dd>最多 {duration(p.limits.modelTimeoutMs)}</dd>
           <dt>等待一次工具结果</dt><dd>最多 {duration(p.limits.toolTimeoutMs)}</dd>
           <dt>读取的网页大小</dt><dd>最多 {megabytes(p.limits.maxDownloadBytes)}</dd>
           <dt>网页跳转</dt><dd>最多 {p.limits.maxRedirects} 次</dd>

@@ -83,6 +83,7 @@ it('打不通按错误代码说，写明去哪家平台；同样的毛病第二�
   expect(trouble('CREDENTIAL_INVALID')).toMatchObject({ title: '这通没打通：401，API key 不对', fix: 'connection', note: '401 · key 不对' }); expect(trouble('CREDENTIAL_INVALID').steps).toHaveLength(3);
   expect(trouble('CREDENTIAL_INVALID', 'DeepSeek', true).steps.at(-1)).toBe('还不行，就去 DeepSeek 平台重新建一个 key。');
   expect(trouble('BALANCE_INSUFFICIENT', '阿里云百炼').steps[0]).toBe('去阿里云百炼平台充值。');
+  for (const code of ['MODEL_OUTPUT_CAP', 'MODEL_CONTEXT_FULL']) { expect(trouble(code)).toMatchObject({ kind: 'other', title: '这个型号写不了这么长', fix: 'connection' }); expect(trouble(code).steps[1]).toContain('单次回复上限'); }
   expect(runTrouble([diagnostic('SOMETHING', '回复被截断了。')], 'DeepSeek', false, item => item.message).text).toBe('回复被截断了。'); expect(runTrouble([], 'DeepSeek', false, String).text).toBe('这次运行没有正常结束。');
 });
 it('随手查和申请 key 的说明写的是正在用的那家', () => {
