@@ -175,7 +175,7 @@ export interface SessionGuideProgress {
   readonly finished: boolean;
 }
 const SIGHTS: readonly string[] = ['kernel', 'skills', 'memory', 'sessions', 'delivery', 'context', 'browse', 'requests', 'inputs', 'history', 'compare'];
-/** 读草稿里的进度（teachingState.sessionGuide）。没有、坏了或者落在方案轮次前面，都从这一轮的任务开始。先跑的那几次另记在 teachingState.trials。 */
+/** 读草稿里的进度（fieldValues.sessionGuide，会话关的草稿没有 teachingState）。没有、坏了或者落在方案轮次前面，都从这一轮的任务开始。先跑的那几次另记在 fieldValues.trials。 */
 export function sessionGuideProgress(state: JsonObject, level: SessionGuidedLevel, round: number): SessionGuideProgress {
   const value = state.sessionGuide as JsonValue | undefined, floor = firstTaskOfRound(level, round);
   const fresh: SessionGuideProgress = { task: floor, looked: [], skipped: [], finished: false };
@@ -187,6 +187,15 @@ export function sessionGuideProgress(state: JsonObject, level: SessionGuidedLeve
   return { task, looked, skipped, finished: value.finished === true };
 }
 export const withSessionGuide = (state: JsonObject, guide: SessionGuideProgress): JsonObject => ({ ...state, sessionGuide: { task: guide.task, looked: [...guide.looked], skipped: [...guide.skipped], finished: guide.finished } });
+/** 方案已经放上了第几轮的新组件（fieldValues.sessionAdvanced）。没记过的旧草稿：做到第几轮就算放到第几轮，第一轮算还没放。 */
+export const advancedRound = (fields: JsonObject, round: number): number => typeof fields.sessionAdvanced === 'number' ? fields.sessionAdvanced : round > 1 ? round : 0;
+/**
+ * 这个任务的新组件现在该放上了：任务有新组件、还没放，而且开头要先照旧跑的那一次已经跑过或者跳过。
+ * 先跑的那次要用上一个任务接好的方案：半接好的新组件放上去，方案就跑不起来了。
+ */
+export function advanceDue(task: Pick<SessionGuideTask, 'opens' | 'round' | 'steps'>, fields: JsonObject, round: number, trials: Readonly<Record<string, Trial>>): boolean {
+  return task.opens.length > 0 && task.round <= round && advancedRound(fields, round) < task.round && task.steps.every(step => !step.trial || step.trial.key in trials);
+}
 /** 换到下一个任务：看过的、跳过的都清掉。 */
 export const nextSessionTask = (guide: SessionGuideProgress): SessionGuideProgress => ({ task: guide.task + 1, looked: [], skipped: [], finished: false });
 

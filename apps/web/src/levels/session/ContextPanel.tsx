@@ -29,14 +29,16 @@ interface Props {
   /** 正在运行、正在保存、看教学时都不能动。 */
   disabled: boolean;
   onCompact(): void; onUndo(): void; onTry(options: CompactionOptions): void; onChoose(record: CompactionRecord): void;
+  /** 前后翻了一次。 */
+  onMove?(): void;
 }
-export function ContextPanel({ archive, calls, status, attempt, lesson, round, disabled, onCompact, onUndo, onTry, onChoose }: Props) {
+export function ContextPanel({ archive, calls, status, attempt, lesson, round, disabled, onCompact, onUndo, onTry, onChoose, onMove }: Props) {
   const now = useMemo(() => currentContext(archive, status), [archive, status]), all = useMemo(() => [...calls.map(call => ({ ...call, read: () => { const content = call.read(); return content && withoutReasoning(content); } })), now], [calls, now]);
   const thinks = useMemo(() => archive.history.messages.some(message => message.role === 'assistant' && reasoningText(message) !== ''), [archive]);
   const { compaction, usedTokens, windowTokens, threshold, remainingTokens, willCompact } = status;
   const here = attempt?.sessionId === archive.session.agentSessionId ? attempt : undefined, empty = archive.history.groups.length === 0;
   if (empty && calls.length === 0) return null;
-  return <ContextView calls={all} window={{ tokens: windowTokens, threshold }}>
+  return <ContextView calls={all} window={{ tokens: windowTokens, threshold }} {...(onMove ? { onMove } : {})}>
     {usedTokens !== null && usedTokens > windowTokens && <p className="context-next" data-tone="danger">放不下了：再接着运行，还会超出教学窗口停下来。先压缩。</p>}
     {thinks && <p className="context-note">模型的思考不算在教学窗口里，这里没有列出来。</p>}
     {threshold && <p className="context-next">下次运行：{willCompact ? <><strong>会先自动压缩</strong>（上次用了 {formatTokens(usedTokens!)} token，超过 {formatTokens(threshold.tokens)}）</> : <><strong>不会自动压缩</strong>{remainingTokens !== null ? `（离阈值还差 ${formatTokens(remainingTokens)} token）` : '（刚压缩过，还没有新的用量）'}</>}</p>}

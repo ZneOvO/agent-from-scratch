@@ -6,7 +6,7 @@ import { memoryDefinition } from '../../../../../packages/levels/src/memory-leve
 import { sessionControlDefinition } from '../../../../../packages/levels/src/session-control';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
 import { skillsDefinition } from '../../../../../packages/levels/src/skills-level';
-import { firstTaskOfRound, nextSessionTask, sessionGuideProgress, sessionGuideView, sessionTaskCount, sessionTaskName, wiredUp, withSessionGuide } from './guide';
+import { advanceDue, advancedRound, firstTaskOfRound, nextSessionTask, sessionGuideProgress, sessionGuideView, sessionTaskCount, sessionTaskName, wiredUp, withSessionGuide } from './guide';
 import type { SessionGuidedLevel, SessionGuideNow } from './guide';
 import { levelFiveGuide } from './level-05/tasks';
 import { levelSixGuide } from './level-06/tasks';
@@ -135,5 +135,29 @@ it('最后一个任务都由页面判断：评测通过、收好信；有对照�
     expect(last.complete, guide.levelId).toBeDefined();
     expect(last.learned).toBeUndefined();
     for (const task of guide.tasks) if (task.compare) expect(task.compare.before && task.compare.after, task.title).toBeTruthy();
+  }
+});
+
+it('放新组件：任务有新组件、还没放才放；开头要先照旧跑的，跑过或跳过以后再放；旧草稿做到第几轮就算放到第几轮', () => {
+  expect(advancedRound({}, 1)).toBe(0);
+  expect(advancedRound({}, 3)).toBe(3);
+  expect(advancedRound({ sessionAdvanced: 2 }, 3)).toBe(2);
+  const plain = { opens: ['skills.list'], round: 1, steps: [{ id: 'wire', text: '', hint: '' }] };
+  const first = { opens: ['memory.notes'], round: 3, steps: [{ id: 'trial', text: '', hint: '', trial: { key: 'notebook' } }, { id: 'wire', text: '', hint: '' }] };
+  expect(advanceDue(plain, {}, 1, {})).toBe(true);
+  expect(advanceDue(plain, { sessionAdvanced: 1 }, 1, {})).toBe(false);
+  expect(advanceDue({ ...plain, opens: [] }, {}, 1, {})).toBe(false);
+  expect(advanceDue(first, { sessionAdvanced: 2 }, 3, {})).toBe(false);
+  expect(advanceDue(first, { sessionAdvanced: 2 }, 3, { notebook: { skipped: true } })).toBe(true);
+  expect(advanceDue(first, { sessionAdvanced: 2 }, 3, { notebook: { runId: 'run-1', text: '' } })).toBe(true);
+  // 轮次还没改过去，不放。
+  expect(advanceDue(first, { sessionAdvanced: 2 }, 2, { notebook: { skipped: true } })).toBe(false);
+});
+
+it('四关里每个有新组件的任务，各占一轮，放的都是那一轮新出现的组件', () => {
+  for (const [guide, definition] of LEVELS) {
+    const opened = guide.tasks.filter(task => task.opens.length > 0);
+    expect(opened.map(task => task.round)).toEqual([...new Set(opened.map(task => task.round))]);
+    for (const task of opened) expect(definition.rounds[task.round - 1]!.opens).toEqual(expect.arrayContaining([...task.opens]));
   }
 });
