@@ -48,19 +48,27 @@ test('自己已经搭了一半：带回来默认不换，勾了才换，还能�
   await expect(page.locator('.canvas-node')).toHaveCount(1); await page.reload(); await expect(page.locator('.canvas-node')).toHaveCount(1);
 });
 
-test('第二关演示：从第一关搭好的三样开始，一路“帮我做这一步”到通关', async ({ page, model }) => {
+test('第二关演示：从第一关搭好的三样开始，先听听她怎么答，再一路“帮我做这一步”到通关', async ({ page, model }) => {
   await page.goto('/?demo=compose-messages');
   await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 }); await expect(page.locator('.canvas-node')).toHaveCount(3);
   await page.locator('.guide-announce').waitFor({ state: 'attached' });
   const help = async (step: string) => { await expect(page.locator('.guide-announce')).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };
-  const done = async (task: number, next: string) => { await expect(page.locator('.guide-announce')).toContainText(`任务 ${task} 完成`, { timeout: 60_000 }); await page.locator('.guide-strip').click(); await button(page, next).click(); };
-  await help('放上“系统提示”和“消息组装”'); await help('在工牌上写她的名字'); await help('把工牌接到组装上'); await help('把信接到组装上'); await help('删掉上一关那根直通的线'); await help('把叠好的消息交给电话线'); await help('点“运行”，读回信');
-  await done(1, '把这封信和回信放进聊天记录');
-  await help('放上“历史消息”'); await help('把聊天记录接到组装上'); await help('点“运行”'); await help('看看她这次收到了什么');
-  await done(2, '把这封信和回信放进聊天记录');
-  await help('把登记单的格式写进工牌'); await help('点“运行”');
-  await done(3, '下一个任务：换一位客人');
+  const done = async (task: string, next: string) => { await expect(page.locator('.guide-announce')).toContainText(`${task} 完成`, { timeout: 60_000 }); await page.locator('.guide-strip').click(); await button(page, next).click(); };
+  // 导入：没有工牌、没有聊天记录时，回放里她自称 AI 助手，也不知道寄到哪里。
+  await help('点“运行”，听听她怎么介绍自己'); await expect(page.locator('.letter-results')).toContainText('AI 助手', { timeout: 60_000 });
+  await help('换下一封，再点“运行”'); await help('换下一封，再点“运行”'); await help('看看她这次收到了什么');
+  await done('导入', '下一个任务：工牌');
+  await expect(page.getByRole('region', { name: '问题清单' })).toContainText('她不知道自己是谁、在哪上班');
+  await help('放上“系统提示”和“消息组装”'); await help('在工牌上写她的名字'); await help('把工牌接到组装上'); await help('把信接到组装上'); await help('删掉上一关那根直通的线'); await help('把叠好的消息交给电话线'); await help('再点“运行”，和导入那次比一比');
+  await expect(page.getByRole('region', { name: '前后对照' })).toContainText('加工牌之前', { timeout: 60_000 }); await help('看看她这次收到了什么');
+  await done('任务 1', '把这封信和回信放进聊天记录');
+  await help('放上“历史消息”'); await help('把聊天记录接到组装上'); await help('再点“运行”，和导入那次比一比'); await help('看看她这次收到了什么');
+  await done('任务 2', '把这封信和回信放进聊天记录');
+  await help('先点“运行”，看她自己写的登记单'); await help('把登记单的格式写进工牌'); await help('再点“运行”，和第一次比一比');
+  await expect(page.getByRole('region', { name: '前后对照' })).toContainText('写格式之后', { timeout: 60_000 });
+  await done('任务 3', '下一个任务：换一位客人');
   await help('点“运行”，回这封信'); await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
+  await expect(page.getByRole('region', { name: '问题清单' })).toContainText('都解决了');
   expect(model.requests).toHaveLength(0);
 });
 
