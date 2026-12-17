@@ -22,7 +22,7 @@
 - `RuntimeOptions`：缩小排队容量、事件缓冲、保留时间，以及注入时钟 `now`。
 - `EventJournal`：单次运行的事件缓冲，可单独使用。`RuntimeFault`：带结构化诊断的错误。
 
-`testing/index.ts`：`MemorySessionPort`，会话端口的内存替身。目前只有本包的 `tests/session.test.ts` 和 `tests/skills.test.ts` 在用。
+`testing/index.ts`：`MemorySessionPort`，会话端口的内存替身，可以带 Skill 可用列表和记忆。目前只有本包的 `tests/session.test.ts`、`tests/skills.test.ts` 和 `tests/memory.test.ts` 在用。
 
 ## 主要文件
 
@@ -30,7 +30,7 @@
 | --- | --- |
 | `src/runtime.ts` | `MemoryRuntimeService`：启动检查、排队、执行循环、输入解析、上限、模型和工具调用、工具批次、报告 |
 | `src/events.ts` | `EventJournal`：脱敏、序号、缓冲淘汰、大内容引用 |
-| `src/session.ts` | `RunSession`：会话输入消费、存盘点、补充、续接任务；上下文的读取、划分、更新和检查；Skill 可用列表（会话端口有 `skills` 才有，一次运行只问一次）；`sessionDigest` |
+| `src/session.ts` | `RunSession`：会话输入消费、存盘点、补充、续接任务；上下文的读取、划分、更新和检查；Skill 可用列表（会话端口有 `skills` 才有，一次运行只问一次）；记忆（会话端口有 `memory` 才有，每次问都重新读）；`sessionDigest` |
 | `src/fault.ts` | `RuntimeFault`、`failureDiagnostic`、`abortable` |
 | `testing/session-port.ts` | `MemorySessionPort` |
 | `tests/fixtures.ts` | 测试用的依赖、程序和适配器替身。authoring、environments 的测试也导入它 |
@@ -69,7 +69,7 @@
 
 ## 测试
 
-- 位置：`tests/`，9 个测试文件：`runtime`、`events`、`tool-loop`、`canvas-input`、`session`、`context`、`skills`、`continuation`、`wait-for-user`。只跑这个包：`corepack pnpm exec vitest run packages/runtime`。
+- 位置：`tests/`，10 个测试文件：`runtime`、`events`、`tool-loop`、`canvas-input`、`session`、`context`、`skills`、`memory`、`continuation`、`wait-for-user`。只跑这个包：`corepack pnpm exec vitest run packages/runtime`。
 - 全部通过。`continuation.test.ts` 原有一个重放三轮续跑的用例，读的夹具文件不在仓库里，2026-12-14 已删除（见[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.9 节）。
 - 测试用可控的 Promise 和注入的时钟，不联网。部分测试用 `typescript` 转译生成的代码，并用到 authoring 的 `fixtures/` 和 `packages/contracts/fixtures`。
 

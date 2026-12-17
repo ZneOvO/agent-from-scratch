@@ -20,7 +20,7 @@
 | `local-backend/` | 页面里的本地后端、页面桥接的实现、允许连哪些地址，见 [local-backend/README.md](src/local-backend/README.md) |
 | `demo/` | 演示（体验模式），见下面“演示” |
 | `WorkspaceApp.tsx` | 应用外壳：建立平台会话、读课程目录、课程导航、按关卡挂载工作台或第五关页面、挂教学页 |
-| `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、Skill 的可用列表 `skill-store.ts`（第七关用）、记忆 `memory-store.ts`（第八关用，还没接进关卡）、运行进度 `canvas-runtime-observer.ts`；会话关卡的 `session-start.ts`（第一份草稿从哪来）、`session-store.ts`、`session-lease.ts`、`session-presence.ts`；页面桥接的接口 `page-bridge.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
+| `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、Skill 的可用列表 `skill-store.ts`（第七关用）、记忆 `memory-store.ts`（第八关用，会话已经接上，关卡还没有）、运行进度 `canvas-runtime-observer.ts`；会话关卡的 `session-start.ts`（第一份草稿从哪来）、`session-store.ts`、`session-lease.ts`、`session-presence.ts`；页面桥接的接口 `page-bridge.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
 | `context/` | 用量和上下文页：`context-usage.ts` 算每部分占多少，`ContextView.tsx` 显示。见下面“用量和上下文页” |
 | `editor/sharedcanvas/` | 画布组件 `TeachingCanvas`（基于 `@xyflow/react`）：节点外观、端口中文名（`visual-model.ts`）、连线、手势、布局 |
 | `editor/loop/`、`editor/session/` | 第五关起的内核编辑器：`SessionKernelEditor` 里面用 `LoopEditor` |
@@ -41,6 +41,7 @@
 - 服务商没返回用量时（演示也是），总数按字数估：一个汉字 0.6 token，一个英文字符 0.3 token，并写明是估的。比例来自 DeepSeek 文档。
 - “之前的对话”指这次任务前面的消息，系统提示不算，按这次运行的第一次调用认。
 - 用 Skill 的请求多两块（第七关起用，还没有关卡接上）：系统提示最后的清单单独算“Skill 清单”；`read_skill` 读回来的结果算“Skill 正文：名称”，不混进工具结果。同一份读了不止一次标“重复读取”。“现在”那一张里，已经读到、还没随请求发给模型的标“尚未发送”。不用 Skill 的请求分得和以前一样。
+- 用记忆的请求也多两块（第八关起用，还没有关卡接上）：系统提示最后站长的习惯单独算“站长的习惯（N 条）”，放在 Skill 清单后面；`remember`、`revise`、`forget` 的结果按工具标“记一条”“改一条”“划一条”，同一种不止一次写次数，不混进工具结果。
 
 ## 怎么连后端
 
@@ -73,7 +74,7 @@
 | `agent-learning-workspace-v2` | 3 | 14 张通用表：`drafts`、`draftConflicts`、`legacyDrafts`、`completionSnapshots`、`progress`、`conversationRevisions`、`conversationHeads`、`teachingVisits`、`runs`、`events`、`reportSummaries`、`evaluationViews`、`credentialFileHandles`、`loopAttempts`；13 张第五关的表：`workspaceIdentity`、`agentSessions`、`sessionHeads`、`sessionGroups`、`sessionInputs`、`sessionConsumptions`、`sessionEvidence`、`sessionBlobs`、`sessionCheckpoints`、`sessionCommands`、`sessionRuns`、`sessionSubmissions`、`workspaceLeases` | `workspace/store.ts`、`session-store.ts`（表名在 `STORAGE_TABLES`、`session-db.ts` 的 `SESSION_TABLES`） |
 | `agent-learning-workbench-v2` | 1 | `drafts`，键是 `画布工作区ID/关卡ID` | `workspace/canvas-store.ts` |
 | `agent-learning-skills-v1` | 1 | `shelves`，键是工作区 ID，值是这个工作区的可用列表（最多 4 份 Skill） | `workspace/skill-store.ts`。第七关的 Skill 页和运行读它 |
-| `agent-learning-memory-v1` | 1 | `books`，键是工作区 ID，值是这个工作区的记忆本子（有效记录最多 20 条，旧版本和划掉的也留着） | `workspace/memory-store.ts`。第八关用，现在还没有关卡读它；记忆页是 `levels/session/level-08/MemoryPanel.tsx` |
+| `agent-learning-memory-v1` | 1 | `books`，键是工作区 ID，值是这个工作区的记忆本子（有效记录最多 20 条，旧版本和划掉的也留着） | `workspace/memory-store.ts`。第八关用，会话控制已经接上（`levels/session/lifetime.ts` 只在关卡开放“记忆”组件时传进去），现在还没有关卡开放；记忆页是 `levels/session/level-08/MemoryPanel.tsx` |
 | `agent-learning-tutorial-progress-v1` | 1 | `progress` | `tutorials/progress-store.ts` |
 | `agent-learning-canvas-runs-v1-<来源>-<工作区ID>` | 1 | `metadata`、`runs`、`judgments`、`accepted`、`completions`、`lastPassed`、`teaching` | 本地后端：第 1–4 关的运行记录、成绩和通关记录（`local-backend/store.ts`） |
 | `agent-learning-connections-v1` | 1 | `connections` | 本地后端：勾选“记住”的模型连接，含明文 key（`local-backend/browser-bridge.ts`） |

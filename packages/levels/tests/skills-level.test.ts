@@ -1,6 +1,6 @@
 // 第七关的定义：接线怎么推进、read_skill 怎么加、示例文字，和问答的每条要求。
 import { describe, expect, it } from 'vitest';
-import { SKILL_LIST_INTRO } from '@agent-learning/contracts';
+import { MEMORY_INTRO, SKILL_LIST_INTRO } from '@agent-learning/contracts';
 import type { SolutionSpec } from '@agent-learning/contracts';
 import { canvasExplorationLimits, compile, compileCanvasForExecution } from '../../authoring/src';
 import { fixtureRules } from '../../authoring/fixtures';
@@ -70,6 +70,8 @@ describe('每一轮怎样算做完', () => {
   it('清单和正文从发给模型的请求里认', () => {
     expect(skillListSize([{ role: 'system', content: `你是驿站的员工。\n\n${SKILL_LIST_INTRO}\n- notice-card：写告示\n- faq-card：出问答` }])).toBe(2);
     expect(skillListSize([{ role: 'system', content: '你是驿站的员工。' }])).toBe(0);
+    // 后面接着“记忆”组件的一段时，那几行不算进清单。
+    expect(skillListSize([{ role: 'system', content: `${SKILL_LIST_INTRO}\n- notice-card：写告示\n\n${MEMORY_INTRO}\n- [m1] 开头写站长您好` }])).toBe(1);
     expect(skillsInContext({ evidence: [], history: { groups: [] } } as never, 'run')).toEqual([]);
   });
 });

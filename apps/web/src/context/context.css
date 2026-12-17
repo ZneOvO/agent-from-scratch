@@ -4,6 +4,8 @@
 /* 用 Skill 的关卡多两块，颜色跟着它们所在的那一块：清单在系统提示里，正文是工具结果。 */
 .context-view [data-part=skillList] { --part:var(--part-system); }
 .context-view [data-part=skillBody] { --part:var(--part-toolResult); }
+.context-view [data-part=memory] { --part:var(--part-system); }
+.context-view [data-part=memoryTool] { --part:var(--part-toolResult); }
 .context-view [data-part=tools] { --part:var(--part-tools); }
 .context-view [data-part=summary] { --part:var(--part-summary); }
 .context-view [data-part=free] { --part:transparent; }
