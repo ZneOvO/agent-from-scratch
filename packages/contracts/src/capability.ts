@@ -80,6 +80,8 @@ export interface ExternalCallContext {
   readonly contextMeasurement?: ContextMeasurement;
   emitDelta(callId: string, delta: ModelDelta): void;
   recordCall(record: CallRecord): void;
+  /** 模型服务有动静就报一次，等待重新计时。不能用 emitDelta 代替：有的服务思考时只发保持连接的空行，没有内容。 */
+  progress?(): void;
 }
 export interface ModelAdapter { readonly origin: 'real' | 'test'; describeBinding(binding: ModelBinding): BindingDescription; callModel(binding: ModelBinding, request: ModelRequest, context: ExternalCallContext): Promise<ModelResponse> }
 export interface ToolAdapter { readonly origin: 'real' | 'test'; invokeTool(binding: ToolBinding, request: ToolInvocation, context: ExternalCallContext): Promise<ToolResult> }

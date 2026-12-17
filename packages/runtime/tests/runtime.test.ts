@@ -356,8 +356,8 @@ describe('shared pre-dispatch budget, authorization and cancellation', () => {
     const tooLong = start(runtime, prepared([node('call')], [], { maxContextCodePoints: 6 }), makeDeps());
     expect((await runtime.wait(tooLong)).diagnostics.at(-1)?.code).toBe('CONTEXT_LIMIT');
     // 超过这次运行的上限就不发：默认的上限和更小的上限都一样。
-    expect(prepared([node('call')]).limits.maxOutputTokens).toBe(32768);
-    for (const cap of [32768, 512]) {
+    expect(prepared([node('call')]).limits.maxOutputTokens).toBe(131072);
+    for (const cap of [131072, 512]) {
       const tooManyTokens = start(runtime, prepared([node('call')], [], { maxOutputTokens: cap }), makeDeps({ ...modelRequest, maxOutputTokens: cap + 1 }));
       expect((await runtime.wait(tooManyTokens)).diagnostics.at(-1)?.code).toBe('OUTPUT_LIMIT');
       expect(runtime.getReport(tooManyTokens)!.budget.modelCalls).toBe(0);
@@ -454,6 +454,24 @@ describe('shared pre-dispatch budget, authorization and cancellation', () => {
       expect(callReport.budget.modelCalls).toBe(1);
       expect(callReport.calls[0]?.status).toBe('incomplete');
       expect(contexts[1]!.signal.aborted).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('模型一直有新内容就不算超时，停下来才算；整次运行的时间照样管着', async () => {
+    vi.useFakeTimers();
+    try {
+      const runtime = createRuntimeService(), contexts: ExternalCallContext[] = [];
+      const deps = dependencies({ call: async (_c, _i, context) => { await context.model.callModel(modelRequest); return result(); } });
+      deps.model.callModel = async (_b, _r, context) => { contexts.push(context); record(context, `progress-${contexts.length}`, 'sent'); return deferred<ModelResponse>().promise; };
+      const writing = start(runtime, prepared([node('call')], [], { maxDurationMs: 1000, modelTimeoutMs: 100 }), deps); await flush();
+      for (let i = 0; i < 5; i++) { await vi.advanceTimersByTimeAsync(80); contexts[0]!.progress!(); }
+      expect(runtime.getReport(writing)!.status).toBe('running');
+      await vi.advanceTimersByTimeAsync(101);
+      expect((await runtime.wait(writing)).diagnostics.at(-1)?.code).toBe('CALL_TIMEOUT');
+      contexts[0]!.progress!(); // 已经结束的调用再报动静，什么都不做。
+      const endless = start(runtime, prepared([node('call')], [], { maxDurationMs: 300, modelTimeoutMs: 100 }), deps); await flush();
+      for (let i = 0; i < 4; i++) { await vi.advanceTimersByTimeAsync(80); contexts[1]!.progress!(); }
+      expect((await runtime.wait(endless)).diagnostics.at(-1)?.code).toBe('DURATION_LIMIT');
     } finally { vi.useRealTimers(); }
   });
 

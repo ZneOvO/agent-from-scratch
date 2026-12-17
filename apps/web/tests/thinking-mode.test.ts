@@ -8,6 +8,8 @@ import { BUILD_LOOP_URLS } from '../../../packages/levels/src/build-loop';
 import { CANVAS_LEVEL_IDS } from '../../../packages/levels/src/canvas-tasks';
 import { fixtureDispatcher, fixtureModel } from '../../../tests/fixtures/canvas';
 import { sessionPage, sessionSolution, sessionWire } from '../../../tests/fixtures/level05/page';
+import { compactionOptions, withCompactionOptions } from '../../../packages/authoring/src';
+import { compactionDefinition, compactionPackage, compactionReference, compactionRule } from '../../../tests/fixtures/session-level/compaction';
 import { dummySecret, fixtureConnection, localBackendFixture } from './local-backend-fixture';
 import { modelCallTexts } from '../src/components/ModelReply';
 
@@ -16,7 +18,9 @@ afterEach(async () => { for (const close of closers.splice(0).reverse()) await c
 
 const THOUGHT = '先看看任务要什么，再决定要不要读资料。';
 interface StrictBody { messages: (Message & { reasoning_content?: string })[]; tools?: unknown[]; thinking?: { type: string }; reasoning_effort?: string }
-function strict(inner: Dispatcher) {
+/** 思考强度很高时的一次思考：约 3 万 token 的英文，10 万字。 */
+const LONG = 'think '.repeat(16_667);
+function strict(inner: Dispatcher, thought = THOUGHT) {
   const bodies: StrictBody[] = [], refused: StrictBody[] = [], encoder = new TextEncoder();
   const dispatch: Dispatcher = async request => {
     if (request.method !== 'POST') return inner(request);
@@ -28,7 +32,7 @@ function strict(inner: Dispatcher) {
     }
     const response = await inner(request);
     return { ...response, body: { async *[Symbol.asyncIterator]() {
-      for (const reasoning_content of THOUGHT) yield encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { role: 'assistant', content: null, reasoning_content }, finish_reason: null }] })}\n\n`);
+      for (const reasoning_content of thought.length > 100 ? [thought] : thought) yield encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { role: 'assistant', content: null, reasoning_content }, finish_reason: null }] })}\n\n`);
       yield* response.body;
     } } };
   };
@@ -70,4 +74,31 @@ describe('开着思考模式', () => {
     // 打开思考以前的那一条补成空的，别的原样。
     expect(wire.bodies.at(-1)!.messages.filter(message => message.role === 'assistant').map(message => message.reasoning_content)).toEqual(['', THOUGHT, THOUGHT]);
   }, 60_000);
+  it('第四关：每次都想 10 万字，也能读完资料通过', async () => {
+    const wire = strict(fixtureDispatcher().dispatch, '想'.repeat(100_000)), options = fixtureModel.options as ModelBinding['options'], before = { ...options };
+    Object.assign(options, thinkingOptions);
+    try {
+      const h = await localBackendFixture({ backend: { host: credentials => createTestIntegrations(credentials, { dispatch: wire.dispatch }) } }); closers.push(h.close);
+      await h.connect(dummySecret, { ...fixtureConnection, options: { ...thinkingOptions } as never });
+      for (const levelId of CANVAS_LEVEL_IDS) expect((await h.pass(levelId)).judgment).toMatchObject({ outcome: 'success', methodCompleted: true });
+      expect(Math.max(...wire.bodies.map(body => new TextEncoder().encode(JSON.stringify(body)).length))).toBeGreaterThan(512 * 1024);
+    } finally { for (const key of Object.keys(options)) Reflect.deleteProperty(options, key); Object.assign(options, before); }
+  }, 120_000);
+  it('会话里攒了 100 万字思考，照样能接着聊，也能压缩；写摘要时只带用过工具的那几条思考', async () => {
+    const steps = [...Array.from({ length: 5 }, () => [{ urls: [BUILD_LOOP_URLS.mailing], reasoning: LONG }, { text: '读完了', reasoning: LONG }]).flat(), { text: '都读过了' }, { text: '接着说', reasoning: LONG }];
+    const wire = sessionWire({ steps }), base = compactionReference(sessionSolution(), 2), solution = withCompactionOptions(base, { ...compactionOptions(base)!, keepRecentTokens: 0 });
+    for (const binding of solution.bindings) if (binding.kind === 'model') binding.options = { ...thinkingOptions };
+    const page = await sessionPage({ wire, extraLevel: { definition: compactionDefinition, package: compactionPackage, rule: compactionRule }, levelId: 'test-compaction', solution }); closers.push(() => page.close());
+    await page.control.create('公告', 'notice'); const configuration = await page.configure(solution);
+    for (let at = 0; at < 5; at++) { await page.runTask(configuration, `第 ${at + 1} 件事`); expect(page.run()!.status).toBe('completed'); }
+    const thoughts = (messages: readonly Message[]) => messages.flatMap(message => message.role === 'assistant' && message.reasoning_content ? [message] : []);
+    expect(thoughts(page.archive().history.messages).map(message => message.reasoning_content!.length).reduce((a, b) => a + b)).toBeGreaterThan(1_000_000);
+    await page.control.compact(configuration); await page.settle();
+    expect(page.control.getSnapshot().compaction).toMatchObject({ status: 'completed', reason: null });
+    const summary = wire.requests.at(-1)!; expect(thoughts(summary)).toHaveLength(5); expect(thoughts(summary).every(message => message.tool_calls?.length)).toBe(true);
+    expect(summary.filter(message => message.role === 'assistant')).toHaveLength(10);
+    // 原来的对话一个字没动，压缩以后发的只剩摘要。
+    expect(thoughts(page.archive().history.messages)).toHaveLength(10);
+    await page.runTask(configuration, '接着说'); expect(page.run()!.status).toBe('completed'); expect(thoughts(wire.requests.at(-1)!)).toEqual([]);
+  }, 120_000);
 });

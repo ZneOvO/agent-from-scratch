@@ -50,7 +50,7 @@ import './session-page.css';
 import { SessionTaskCard } from './SessionTaskCard';
 import { visibleRunNotice } from '../../workspace/current-task';
 import { useRuntimeDecoration } from '../../editor/use-runtime-decoration';
-import { budgetChoice, planBudgetMigration, retainBudgetMigration, undoBudgetMigration } from '../../workspace/output-budget-migration';
+import { budgetChecked, budgetChoice, planBudgetMigration, retainBudgetMigration, undoBudgetMigration } from '../../workspace/output-budget-migration';
 import { OutputBudgetNotice } from '../../workspace/OutputBudgetNotice';
 
 export interface SessionPreflight { result: CompileResult; configuration: StartConfiguration | null }
@@ -212,7 +212,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     } finally { migrationSaving.current = false; setMigrationBusy(false); }
   };
   useEffect(() => {
-    if (!draft.outputBudgetMigration && !migrationBlocked && !migrationError) void migrateBudget();
+    if (!budgetChecked(draft) && !migrationBlocked && !migrationError) void migrateBudget();
   }, [draft, migrationBlocked, migrationAttempt, migrationError]);
   useEffect(() => {
     const flush = async () => {

@@ -163,10 +163,10 @@
 | 每次运行最多调用模型 | 默认 6 次，可选 2–8 次 | `packages/contracts/src/session.ts`：`SESSION_CONTROL_BOUNDS` |
 | 每次运行最多调用工具；执行步数 | 4 次；256 步 | 同文件：`sessionControlLimits` |
 | 模型每次回复最多提工具请求 | 2 个 | `packages/contracts/src/tool-loop.ts`：`toolRequestsPerResponse`。这一关没写，取默认的 2 |
-| 超时 | 单次模型调用 5 分钟；单次网页读取 30 秒；一次运行 30 分钟 | `sessionControlLimits` |
-| 单次回复上限 | 默认 8192 token，最多 32768，思考也算在内（旧草稿的旧策略是 4096，页面会提示升级） | `sessionControlLimits`、`packages/contracts/src/output-budget.ts` |
+| 超时 | 模型 5 分钟没有新内容；单次网页读取 30 秒；一次运行 60 分钟 | `sessionControlLimits` |
+| 单次回复上限 | 默认 32768 token，最多 131072，思考也算在内（更早的草稿是 4096 或 8192，打开时自动调上来） | `sessionControlLimits`、`packages/contracts/src/output-budget.ts` |
 | 单条系统提示、用户消息、输入 | 各 2000 字 | `sessionControlLimits` |
-| 一次请求的全部消息 | 290,816 字，超了直接失败，不裁剪 | `SESSION_CONTROL_CAPACITY` |
+| 一次请求的全部消息 | 1,000,000 字，不算思考；超了直接失败，不裁剪 | `SESSION_CONTROL_CAPACITY` |
 | 网页 | 下载和解码各 2 MiB，最多跳转 5 次 | `sessionControlLimits` |
 | 没读取的补充、没开始的下一任务 | 各 3 条 | `SESSION_CONTROL_BOUNDS` |
 | 一次"开始运行"后自动续跑 | 最多 3 次 | 同上 |
@@ -174,7 +174,7 @@
 
 - 调用次数、工具请求数、消息长度或总时长超限时，这次运行记为失败，排队的任务暂停。回复被单次回复上限截断时也一样。
 - 补充不重置计数和计时。下一任务是新的一次运行，重新计。
-- 290,816 字是按实测样本留余量定的候选值。它和模型自己的上下文窗口是两回事；窗口够不够目前没有校验，运行开始时只记一条"未验证"的提示。
+- 1,000,000 字只是防失控，不是按某个型号量的。它和模型自己的上下文窗口是两回事：窗口够不够事先没有校验，运行开始时只记一条"未验证"的提示；真装不下时服务商会报错，页面提示把单次回复上限改小、压缩或者新建会话。
 
 ## 存档与恢复
 

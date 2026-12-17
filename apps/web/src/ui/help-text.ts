@@ -1,7 +1,7 @@
 /** Every “?” explanation in one place, written for learners (docs/plans/learner-experience/standards.md, section 4).
  * At most three lines: what it is, what changing it does, and what to choose here. */
 export const helpText = {
-  outputTokens: { title: '单次回复上限', lines: ['模型一次回复最多写多长，单位是 token，大约一两个汉字算 1 个。', '设得太小，回答会被截断；设大一些不会多花钱，只按实际写出的长度计费。', '思考也算在里面。默认的 8192 一般够用，思考强度很高时可以调大。'] },
+  outputTokens: { title: '单次回复上限', lines: ['模型一次回复最多写多长，单位是 token，大约一两个汉字算 1 个。', '设得太小，回答会被截断；设大一些不会多花钱，只按实际写出的长度计费。', '思考也算在里面。默认的 32768 一般够用，思考强度很高时可以调大。', '有的型号写不了这么长，运行时会报错，到时把它改小。'] },
   tokenUsage: { title: 'token 用量', lines: ['token 是模型计算长度的单位，大约一两个汉字算 1 个。', '输入是发给模型的全部内容，输出是模型写的思考和回答。服务商按这两个数收费。'] },
   contextView: { title: '上下文', lines: ['上下文是这一次发给模型的全部内容。模型只看得到这些。', '总数由模型服务返回。它不说每部分各占多少，所以各部分按字数分，写着“约”。', '点一部分，可以看它的原文。'] },
   contextCompact: { title: '压缩', lines: ['再调用一次模型，把旧内容写成一份摘要。只运行压缩组件群，不做任务。', '写摘要要读完全部旧内容，所以这一次不受教学窗口限制。', '原文一直在会话里，随时可以撤销。'] },

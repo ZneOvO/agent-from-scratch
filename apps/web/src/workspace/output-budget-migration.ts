@@ -3,7 +3,11 @@ import type { Draft, OutputBudgetMigration } from '@agent-learning/contracts';
 import { ModelConfig, stableJson } from '../../../../packages/capabilities/src';
 import type { CanvasLearningDraft } from './canvas-store';
 
-export const BUDGET_MIGRATION_VERSION = 'working-output-8192-v1' as const;
+export const BUDGET_MIGRATION_VERSION = 'working-output-32768-v1' as const;
+/** 上一版的默认值。按上一版检查过的草稿里，等于它的就当作没改过，换成现在的默认值。 */
+const PREVIOUS_DEFAULT = 8192;
+/** 这份草稿按现在的默认值检查过没有。没检查过的要走一遍 planBudgetMigration。 */
+export const budgetChecked = (value: { outputBudgetMigration?: OutputBudgetMigration | undefined }): boolean => value.outputBudgetMigration?.version === BUDGET_MIGRATION_VERSION;
 type Working = CanvasLearningDraft | Draft;
 const canvas = (value: Working): value is CanvasLearningDraft => 'graph' in value;
 const nodes = (value: Working) => canvas(value) ? value.graph.nodes : value.solution.agents.flatMap(agent => agent.flow.nodes);
@@ -24,16 +28,22 @@ export function retainBudgetMigration<T extends Working>(previous: T, next: T): 
   const prior = previous.outputBudgetMigration;
   const proposed = next.outputBudgetMigration;
   // Old editor-history snapshots must not resurrect a consumed/expired inverse patch.
-  const migration = prior && prior.state !== 'upgraded' && proposed?.state !== 'chosen' ? prior : proposed ?? prior;
+  // 一个是按上一版检查的、一个是按现在检查的，只认现在的。
+  const migration = prior && proposed && budgetChecked(previous) !== budgetChecked(next) ? budgetChecked(next) ? proposed : prior : prior && prior.state !== 'upgraded' && proposed?.state !== 'chosen' ? prior : proposed ?? prior;
   if (!migration) return next;
   return { ...next, outputBudgetMigration: migration.state === 'upgraded' && migration.expectedSemantic !== budgetSemantic(next) ? { ...migration, state: 'invalidated' } : migration };
 }
+/**
+ * 检查一份草稿的单次回复上限，是旧默认值的换成新的。每份草稿只做一次，返回 null 就是做过了。
+ * 学习者自己改过的数不动，从上一关带过来的也不动：型号写不了那么长时，他会特意改小。
+ */
 export function planBudgetMigration<T extends Working>(value: T, identity: string, levelId: string): T | null {
   if (value.outputBudgetMigration) {
     if (value.outputBudgetMigration.identity !== identity) throw new Error('预算迁移身份与当前草稿不符，原数据已保留。');
-    return null;
+    if (budgetChecked(value)) return null;
   }
-  const originalPolicy = policy(value);
+  const before = value.outputBudgetMigration, originalPolicy = policy(value), current = originalPolicy === (canvas(value) ? CANVAS_CURRENT_BUDGET : SESSION_CURRENT_BUDGET);
+  const outdated = (tokens: number) => before ? before.state !== 'undone' && tokens === PREVIOUS_DEFAULT : !current && tokens < NEW_MODEL_OUTPUT_TOKENS;
   const cap = canvas(value) ? canvasOutputBudget(levelId, CanvasBudgetPolicySchema.parse(originalPolicy ?? CANVAS_LEGACY_BUDGET))
     : SessionBudgetPolicySchema.parse(originalPolicy ?? SESSION_LEGACY_BUDGET) === SESSION_CURRENT_BUDGET ? MAX_MODEL_OUTPUT_TOKENS : 4096;
   const models = nodes(value).filter(node => node.kind === 'llm.call');
@@ -41,7 +51,7 @@ export function planBudgetMigration<T extends Working>(value: T, identity: strin
   for (const node of models) {
     const parsed = ModelConfig.safeParse(node.config);
     if (!parsed.success || parsed.data.maxOutputTokens > cap) throw new Error(`组件 ${node.id} 的实际参数与预算策略不一致，未自动更改；请打开组件诊断。`);
-    if (parsed.data.maxOutputTokens < NEW_MODEL_OUTPUT_TOKENS) changes.push({ nodeId: node.id, tokens: parsed.data.maxOutputTokens });
+    if (outdated(parsed.data.maxOutputTokens)) changes.push({ nodeId: node.id, tokens: parsed.data.maxOutputTokens });
   }
   const next = structuredClone(value);
   if (changes.length) {

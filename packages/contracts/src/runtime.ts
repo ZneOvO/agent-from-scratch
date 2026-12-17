@@ -10,8 +10,11 @@ export const LimitSpecSchema = z.strictObject({
   maxToolRequestsPerResponse: z.number().int().positive().max(16).optional(),
   // 教学窗口：一次调用的真实输入超过它，这次运行就停下。只有教上下文管理的关卡写；写了才有压缩记录和用量记录。
   contextWindowTokens: z.number().int().positive().optional(),
-  maxDurationMs: z.number().int().positive().max(1_800_000), maxContextCodePoints: z.number().int().positive(),
+  maxDurationMs: z.number().int().positive().max(3_600_000),
+  // 一次请求的全部消息最多多少字。思考不算（measureContextCodePoints）。
+  maxContextCodePoints: z.number().int().positive(),
   maxInputCodePoints: z.number().int().positive(), maxSystemCodePoints: z.number().int().positive(), maxUserCodePoints: z.number().int().positive(),
+  // modelTimeoutMs：模型这么久没有动静就算超时，收到新内容会重新计时。toolTimeoutMs：一次工具调用总共最多多久。
   maxOutputTokens: z.number().int().positive(), modelTimeoutMs: z.number().int().positive(), toolTimeoutMs: z.number().int().positive(),
   maxDownloadBytes: z.number().int().positive(), maxDecodedBytes: z.number().int().positive(), maxRedirects: z.number().int().nonnegative().max(5)
 });

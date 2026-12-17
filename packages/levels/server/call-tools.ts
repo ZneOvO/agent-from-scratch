@@ -17,7 +17,7 @@ export function createCallToolsPackage(): BackendLevelPackage {
     if (problems.some(item => ['NETWORK_INTERRUPTED', 'BODY_INTERRUPTED', 'MODEL_STREAM_INCOMPLETE', 'PROVIDER_HTTP_ERROR'].includes(item.code))) return verdict('inconclusive', 'TOOL_EXTERNAL_INTERRUPTION', '外部请求没有完整结束；保留本次证据，可手动重新尝试。');
     const modelCalls = calls.filter(call => call.kind === 'model'); const model = modelCalls[0];
     const response = evidence.modelResponses.find(item => item.callId === model?.callId);
-    if (response?.finishReason === 'length') return verdict('failure', 'TOOL_MODEL_LENGTH', '模型达到 512 tokens 输出上限；本次工具响应不作为完整可通过的请求。');
+    if (response?.finishReason === 'length') return verdict('failure', 'TOOL_MODEL_LENGTH', '模型写到了单次回复上限；本次工具响应不作为完整可通过的请求。');
     if (problems.length) return verdict('failure', problems[0]!.code, problems.map(item => item.message).join('；'));
     if (report.status !== 'completed' || modelCalls.length !== 1 || model?.status !== 'completed' || response?.completion !== 'complete') return verdict('failure', 'TOOL_MODEL_RESPONSE', '没有得到同次唯一、完整的模型工具响应。');
     const requests = response.message.tool_calls ?? [];

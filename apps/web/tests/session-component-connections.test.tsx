@@ -102,15 +102,15 @@ it('L5 stages/cancels/adopts one model, rejects failed persistence, undoes the c
   fireEvent.click(ui.getByRole('tab',{name:'接线'}));
   const original=await read(),originalTokens=original.solution.agents[0]!.flow.nodes.filter(n=>n.kind==='llm.call').map(n=>n.config.maxOutputTokens);
   const open=async()=>{fireEvent.click(ui.container.querySelector('[data-configure-model="call"]')!);await ui.findByRole('dialog');};
-  await open();fireEvent.click(ui.getByRole('button',{name:'改用新的默认值 8192'}));fireEvent.click(ui.getByRole('button',{name:'回到接线'}));
+  await open();fireEvent.click(ui.getByRole('button',{name:'改用新的默认值 32768'}));fireEvent.click(ui.getByRole('button',{name:'回到接线'}));
   expect((await read()).solution).toEqual(original.solution);expect((await read()).editorState.fieldValues.budgetPolicy).toBeUndefined();
-  await open();fireEvent.click(ui.getByRole('button',{name:'改用新的默认值 8192'}));
+  await open();fireEvent.click(ui.getByRole('button',{name:'改用新的默认值 32768'}));
   vi.spyOn(services.store,'saveDraft').mockResolvedValueOnce({status:'failed',diagnostics:[]});
   fireEvent.click(ui.getByRole('button',{name:'应用'}));await ui.findByText('没保存上，原来的设置没变。');
   expect((await read()).solution).toEqual(original.solution);expect((await read()).editorState.fieldValues.budgetPolicy).toBeUndefined();
   fireEvent.click(ui.getByRole('button',{name:'应用'}));
   await waitFor(async()=>expect((await read()).editorState.fieldValues.budgetPolicy).toBe(SESSION_CURRENT_BUDGET));
-  expect((await read()).solution.agents[0]!.flow.nodes.filter(n=>n.kind==='llm.call').map(n=>n.config.maxOutputTokens)).toEqual([8192,...originalTokens.slice(1)]);
+  expect((await read()).solution.agents[0]!.flow.nodes.filter(n=>n.kind==='llm.call').map(n=>n.config.maxOutputTokens)).toEqual([32768,...originalTokens.slice(1)]);
   fireEvent.click(ui.getByRole('button',{name:'回到接线'}));fireEvent.click(ui.getByRole('button',{name:'撤销上次组件配置'}));
   await waitFor(async()=>expect((await read()).editorState.fieldValues.budgetPolicy).toBeUndefined());expect((await read()).solution).toEqual(original.solution);
   expect(await sessionStore.read(controller.workspaceId,a.agentSessionId)).toEqual(archive);expect(wire.requests).toHaveLength(0);
@@ -128,7 +128,7 @@ it('L5 cannot undo an older component transaction over a later saved call-budget
   await waitFor(() => expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(2));
   fireEvent.click(ui.getByRole('tab', { name: '接线' }));
   fireEvent.click(ui.container.querySelector('[data-configure-model="call"]')!); await ui.findByRole('dialog');
-  fireEvent.click(ui.getByRole('button', { name: '改用新的默认值 8192' })); fireEvent.click(ui.getByRole('button', { name: '应用' }));
+  fireEvent.click(ui.getByRole('button', { name: '改用新的默认值 32768' })); fireEvent.click(ui.getByRole('button', { name: '应用' }));
   await waitFor(async () => expect((await read()).editorState.fieldValues.budgetPolicy).toBe(SESSION_CURRENT_BUDGET));
   fireEvent.click(ui.getByRole('button', { name: '回到接线' }));
   const undo = ui.getByRole('button', { name: '撤销上次组件配置' }) as HTMLButtonElement;
@@ -139,7 +139,7 @@ it('L5 cannot undo an older component transaction over a later saved call-budget
   await act(async () => { fireEvent.click(undo); });
   await waitFor(() => expect(undo.disabled).toBe(true));
   expect(await read()).toEqual(afterBudgetEdit);
-  expect((await read()).solution.agents[0]!.flow.nodes.find(n => n.id === 'call')!.config.maxOutputTokens).toBe(8192);
+  expect((await read()).solution.agents[0]!.flow.nodes.find(n => n.id === 'call')!.config.maxOutputTokens).toBe(32768);
   expect((ui.getByLabelText('每次运行最多调用模型') as HTMLSelectElement).value).toBe('3');
   expect(wire.requests).toHaveLength(0);
 });
@@ -158,7 +158,7 @@ it('L5 automatically migrates after tutorial unlock, exposes parameters, reopens
   expect((await read()).outputBudgetMigration).toBeUndefined(); expect((await read()).solution).toEqual(original.solution);
   ui.rerender(<SessionWorkspace page={levelFivePage} {...props} />);
   await ui.findByRole('button', { name: '改回原来的值' });
-  expect((await read()).solution.agents[0]!.flow.nodes.filter(n => n.kind === 'llm.call').map(n => n.config.maxOutputTokens)).toEqual([8192, 8192]);
+  expect((await read()).solution.agents[0]!.flow.nodes.filter(n => n.kind === 'llm.call').map(n => n.config.maxOutputTokens)).toEqual([32768, 32768]);
   fireEvent.click(ui.getByRole('tab', { name: '接线' })); fireEvent.click(ui.container.querySelector('[data-configure-model="call"]')!);
   await ui.findByRole('dialog'); expect(ui.getByLabelText('单次回复上限').closest('details')!.open).toBe(true);
   fireEvent.click(ui.getByRole('button', { name: '回到接线' }));
@@ -204,7 +204,7 @@ it('L5 waits for a real controller run and its durable stop, then migrates witho
   await act(async () => { await controller.stop(); held.release(); await page.settle(); });
   const stopped = await sessionStore.read(controller.workspaceId, session.agentSessionId);
   await ui.findByRole('button', { name: '改回原来的值' });
-  expect((await read()).solution.agents[0]!.flow.nodes.filter(n => n.kind === 'llm.call').map(n => n.config.maxOutputTokens)).toEqual([8192, 8192]);
+  expect((await read()).solution.agents[0]!.flow.nodes.filter(n => n.kind === 'llm.call').map(n => n.config.maxOutputTokens)).toEqual([32768, 32768]);
   expect(await sessionStore.read(controller.workspaceId, session.agentSessionId)).toEqual(stopped);
   expect(controller.getSnapshot().run?.connection.runId).toBe(runId); expect(wire.requests).toHaveLength(calls);
 });

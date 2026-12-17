@@ -17,7 +17,7 @@ describe('versioned session contracts preserve old families', () => {
   });
   it('counts Unicode code points, retains level-four bounds and accepts any N-of-M rule', () => {
     expect(SessionInputTextSchema.safeParse('🌏'.repeat(2000)).success).toBe(true); expect(SessionInputTextSchema.safeParse('🌏'.repeat(2001)).success).toBe(false);
-    expect(sessionControlLimits().maxModelCalls).toBe(6); expect(sessionControlLimits(8).maxOutputTokens).toBe(32768); expect(() => sessionControlLimits(9)).toThrow();
+    expect(sessionControlLimits().maxModelCalls).toBe(6); expect(sessionControlLimits(8).maxOutputTokens).toBe(131072); expect(() => sessionControlLimits(9)).toThrow();
     expect(toolLoopLimits().maxModelCalls).toBe(4); expect(() => toolLoopLimits(8)).toThrow();
     expect(SessionAdjustableModelCallsSchema.safeParse({ field: 'maxModelCalls', minimum: 2, maximum: 8, default: 6 }).success).toBe(true);
     expect(BuildRulesSchema.safeParse({ availableCapabilities: [], editableSlots: [], allowedBindingKinds: [], allowedTools: [], maxAgents: 1, limits: sessionControlLimits(), adjustableModelCalls: { field: 'maxModelCalls', minimum: 2, maximum: 8, default: 6 } }).success).toBe(true);

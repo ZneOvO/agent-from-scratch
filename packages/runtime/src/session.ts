@@ -1,6 +1,6 @@
 import { MemoryNotesSchema, SkillSnapshotSchema } from '@agent-learning/contracts';
 import type { SkillSnapshot } from '@agent-learning/contracts';
-import { applyCompaction, CONTEXT_BOUNDS, CONTEXT_ERROR, estimateMessageTokens, InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, SessionHistorySchema, SessionMessageGroupSchema, projectToolResult, sha256Hex, thresholdTokens, usedTokens } from '@agent-learning/contracts';
+import { applyCompaction, CONTEXT_BOUNDS, CONTEXT_ERROR, estimateMessageTokens, InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, SessionHistorySchema, SessionMessageGroupSchema, projectToolResult, sha256Hex, thresholdTokens, usedTokens, withoutOldReasoning } from '@agent-learning/contracts';
 import type { CompactionDraft, CompactionSettings, ControlledContextHandle, ControlledSessionHandle, InputConsumption, Message, ModelRequest, ModelResponse, SessionExecutionIdentity, SessionContextPort, SessionContextView, SessionInput, SessionPort, TokenUsage, ToolResult } from '@agent-learning/contracts';
 import { stableJson } from '../../capabilities/src/schema';
 import { fault } from './fault';
@@ -71,8 +71,10 @@ export class RunSession {
     const groupIds: string[] = [];
     for (const group of this.loadedGroups) {
       let included = false;
+      // 写摘要的那次调用，旧对话里去掉了一部分思考，也算带上了这一段。
+      const forms = [stableJson(group.messages), stableJson(withoutOldReasoning(group.messages))];
       request.messages.forEach((_message, index) => {
-        if (stableJson(request.messages.slice(index, index + group.messages.length)) === stableJson(group.messages)) {
+        if (forms.includes(stableJson(request.messages.slice(index, index + group.messages.length)))) {
           included = true;
           group.messages.forEach((_item, offset) => historicalPositions.add(index + offset));
         }
@@ -192,7 +194,7 @@ export class RunSession {
         while (start > 0) { size += estimateMessageTokens(view.groups[start - 1]!.messages); if (size > settings.keepRecentTokens) break; start--; }
         const replaced = view.groups.slice(0, start), recent = view.groups.slice(start).flatMap(group => structuredClone(group.messages));
         if (!replaced.length) throw fault(CONTEXT_ERROR.nothingOld, '没有可以整理的旧内容：对话还没有，或者全都算近期内容。', 'configuration');
-        const old = messages.slice(0, messages.length - recent.length);
+        const old = withoutOldReasoning(messages.slice(0, messages.length - recent.length));
         // 以前留下的用户原话还在上下文里，接着留。
         const userMessages = settings.keepUserMessages ? [...view.compaction?.userMessages ?? [], ...replaced.flatMap(group => group.messages.flatMap(message => message.role === 'user' ? [message.content] : []))] : [];
         this.splits.push({ view, old: structuredClone(old), recent, userMessages, summarizedGroupIds: [...view.compaction?.summarizedGroupIds ?? [], ...replaced.map(group => group.messageGroupId)], settings: { ...settings } });

@@ -2,7 +2,7 @@
 // 依据见 docs/research/thinking-mode.md。不让 OpenAI 存对话（store: false），每次把整段对话带上。
 import { z } from 'zod';
 import type { JsonObject, Message, ModelBinding, ModelRequest } from '@agent-learning/contracts';
-import { IntegrationFault, providerFailure } from './errors';
+import { IntegrationFault, lengthComplaint, providerFailure } from './errors';
 import type { Redactor } from './redaction';
 import type { Reply } from './reply';
 
@@ -59,7 +59,7 @@ const events = {
 };
 /** 流里报的错没有 HTTP 状态码，按错误码归到已有的几类。 */
 function streamFailure(code: string | null | undefined): IntegrationFault {
-  return new IntegrationFault(providerFailure(code === 'rate_limit_exceeded' ? 429 : !code || code === 'server_error' ? 500 : 400, code ?? undefined));
+  return new IntegrationFault(providerFailure(code === 'rate_limit_exceeded' ? 429 : !code || code === 'server_error' ? 500 : 400, code ?? undefined, lengthComplaint({ code: code ?? undefined })));
 }
 /** 读一次回复。每个事件调用一次，返回 true 就是收完了。不认识的事件跳过：接口会不断加新的。 */
 export function responsesReader(reply: Reply, redactor: Redactor, invalid: () => Error): (event: unknown) => boolean {

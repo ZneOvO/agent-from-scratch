@@ -14,7 +14,7 @@ describe('capacity calculation (test fixtures, never real measurement evidence)'
     expect(report.pages.every(stats => stats.codeBlocksWithNewlines > 0)).toBe(true);
     expect(report.proposedContextCodePoints).toBeGreaterThan(report.maximumSampleCodePoints);
     expect(report.platformBounds.jsonBodyBytes).toBe(512 * 1024);
-    expect(report.fixedLimits.maxDurationMs).toBe(900_000);
+    expect(report.fixedLimits.maxDurationMs).toBe(3_600_000);
     expect(report.fixedLimits.maxContextCodePoints).toBe(report.proposedContextCodePoints);
   });
   it('chooses split summaries and three copies of the longer page for the worst default context', () => {

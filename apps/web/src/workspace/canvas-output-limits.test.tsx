@@ -15,7 +15,8 @@ import { emptyCanvas, defaultConfig } from '../editor/sharedcanvas';
 import { CanvasWorkbench } from './CanvasWorkbench';
 import { canvasApi } from './canvas-api';
 import { CanvasWorkspaceStore, newCanvasLearningDraft } from './canvas-store';
-import { budgetChoice } from './output-budget-migration';
+import type { CanvasLearningDraft } from './canvas-store';
+import { budgetChoice, budgetSemantic } from './output-budget-migration';
 
 const levels = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'];
 const registry = createCapabilityRegistry();
@@ -53,13 +54,14 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-async function openWorkbench(levelId: string, tokens: number[], legacy = false, automatic = false, suspended = false) {
+async function openWorkbench(levelId: string, tokens: number[], legacy = false, automatic = false, suspended = false, checked?: CanvasLearningDraft['outputBudgetMigration']) {
   const store = new CanvasWorkspaceStore(), h = connectionFixture(officialConnection(), [officialConnection()]);
   const upstream = inheritedDocument(tokens), before = structuredClone(upstream);
   const draft = newCanvasLearningDraft(officialConnection(), 'hello', upstream);
   if (legacy) delete draft.budgetPolicy;
   draft.tool.confirmed = true;
   if (!automatic) draft.outputBudgetMigration = budgetChoice(draft, `${workspaceId}/${levelId}`).outputBudgetMigration!;
+  if (checked) draft.outputBudgetMigration = { ...checked, expectedSemantic: budgetSemantic(draft) };
   await store.save(workspaceId, levelId, draft);
   vi.spyOn(canvasApi, 'workspace').mockResolvedValue({ workspaceId, origin: 'test' });
   const api = Object.assign(new HttpApiClient(), h.api); vi.stubGlobal('fetch', h.transport);
@@ -73,7 +75,7 @@ async function openWorkbench(levelId: string, tokens: number[], legacy = false, 
 }
 
 it.each(['connect-model', 'compose-messages', 'call-tools', 'build-loop'] as const)('%s uses the compiler cap for the field and the default for a newly added LLM', async levelId => {
-  const expectedCap = 32768, expectedDefault = 8192;
+  const expectedCap = 131072, expectedDefault = 32768;
   const { view, load, openModel } = await openWorkbench(levelId, []);
   fireEvent.click(view.container.querySelector('[data-add="llm.call"]')!);
   await waitFor(async () => expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')?.config.maxOutputTokens).toBe(expectedDefault));
@@ -232,16 +234,16 @@ it('a document switch after disk commit rolls back only the originating draft, n
 it('stages, cancels, adopts and undoes exactly one old instance and its policy, then survives reopening', async () => {
   const {view,props,load,store,openModel} = await openWorkbench('connect-model',[256,128],true);
   await openModel('model-0'); const original = await load();
-  fireEvent.click(view.getByRole('button',{name:'恢复默认值（8192）'}));
-  expect((view.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('8192');
+  fireEvent.click(view.getByRole('button',{name:'恢复默认值（32768）'}));
+  expect((view.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('32768');
   expect((await load()).graph).toEqual(original.graph);
   fireEvent.click(view.getByRole('button',{name:'关闭'}));
   await openModel('model-0');
   expect((view.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('256');
-  fireEvent.click(view.getByRole('button',{name:'恢复默认值（8192）'}));
+  fireEvent.click(view.getByRole('button',{name:'恢复默认值（32768）'}));
   fireEvent.click(view.getByRole('button',{name:'保存修改'}));
   await waitFor(async()=>expect((await load()).budgetPolicy).toBe(CANVAS_CURRENT_BUDGET));
-  expect((await load()).graph.nodes.filter(n=>n.kind==='llm.call').map(n=>n.config.maxOutputTokens)).toEqual([8192,128]);
+  expect((await load()).graph.nodes.filter(n=>n.kind==='llm.call').map(n=>n.config.maxOutputTokens)).toEqual([32768,128]);
   fireEvent.click(view.getByRole('button',{name:'关闭组件详情'}));
   fireEvent.click(view.getByRole('button',{name:'撤销'}));
   await waitFor(async()=>expect((await load()).budgetPolicy).toBe(CANVAS_LEGACY_BUDGET));
@@ -253,12 +255,12 @@ it('stages, cancels, adopts and undoes exactly one old instance and its policy, 
   expect((await load()).graph).toEqual(original.graph);
 });
 
-it('adds 8192 to an old document in one undoable policy transaction and rolls both back on failed autosave', async () => {
+it('adds the default to an old document in one undoable policy transaction and rolls both back on failed autosave', async () => {
   const {view,load,store} = await openWorkbench('connect-model',[256],true);
   const original = await load();
   fireEvent.click(view.container.querySelector('[data-add="llm.call"]')!);
   await waitFor(async()=>expect((await load()).budgetPolicy).toBe(CANVAS_CURRENT_BUDGET));
-  expect((await load()).graph.nodes.filter(n=>n.kind==='llm.call').map(n=>n.config.maxOutputTokens)).toEqual([256,8192]);
+  expect((await load()).graph.nodes.filter(n=>n.kind==='llm.call').map(n=>n.config.maxOutputTokens)).toEqual([256,32768]);
   fireEvent.click(view.getByRole('button',{name:'撤销'}));
   await waitFor(async()=>expect((await load()).budgetPolicy).toBe(CANVAS_LEGACY_BUDGET));
   expect((await load()).graph).toEqual(original.graph);
@@ -272,7 +274,7 @@ it('rejects an adopted configuration on failed save without changing values, pol
   const {view,load,store,openModel,h} = await openWorkbench('connect-model',[256,128],true);
   await openModel('model-0'); await store.flush(); const original = await load(), calls = [...h.calls];
   vi.spyOn(store,'save').mockRejectedValueOnce(Error('adoption-save-failed'));
-  fireEvent.click(view.getByRole('button',{name:'恢复默认值（8192）'})); fireEvent.click(view.getByRole('button',{name:'保存修改'}));
+  fireEvent.click(view.getByRole('button',{name:'恢复默认值（32768）'})); fireEvent.click(view.getByRole('button',{name:'保存修改'}));
   await view.findByText('adoption-save-failed');
   expect((await load()).budgetPolicy).toBe(original.budgetPolicy); expect((await load()).graph).toEqual(original.graph); expect(h.calls).toEqual(calls);
 });
@@ -280,7 +282,7 @@ it('rejects an adopted configuration on failed save without changing values, pol
 it.each([['connect-model', 512], ['compose-messages', 1024], ['call-tools', 512], ['build-loop', 2048]] as const)('automatically migrates %s after recovery and persists a reopenable inverse patch', async (level, tokens) => {
   const { view, props, load, store } = await openWorkbench(level, [tokens], true, true);
   await view.findByRole('button', { name: '改回原来的值' });
-  await waitFor(async () => expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(8192));
+  await waitFor(async () => expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(32768));
   expect((await load()).outputBudgetMigration?.state).toBe('upgraded'); await store.flush(); view.unmount();
   const reopened = render(<CanvasWorkbench {...props} />);
   const undo = await reopened.findByRole('button', { name: '改回原来的值' });
@@ -293,8 +295,20 @@ it.each([['connect-model', 512], ['compose-messages', 1024], ['call-tools', 512]
   expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(tokens);
 });
 
+it('上一版默认的 8192 换成现在的默认值，自己改过的不动；上一版关掉过提示，这次照样说一声', async () => {
+  const identity = `${workspaceId}/connect-model`;
+  localStorage.setItem(`agent-learning-budget-notice-dismissed:${identity}:upgraded`, '1');
+  const { view, load } = await openWorkbench('connect-model', [8192, 4096], false, true, false, { version: 'working-output-8192-v1', identity, state: 'upgraded', changes: [], previousPolicy: null, expectedSemantic: '' });
+  await view.findByText(/单次回复上限已调到 32768/);
+  const tokens = async () => (await load()).graph.nodes.filter(n => n.kind === 'llm.call').map(n => n.config.maxOutputTokens);
+  await waitFor(async () => expect(await tokens()).toEqual([32768, 4096]));
+  fireEvent.click(view.getByRole('button', { name: '整理布局' }));
+  const undo = view.getByRole('button', { name: '改回原来的值' }); await waitFor(() => expect(undo.hasAttribute('disabled')).toBe(false)); fireEvent.click(undo);
+  await waitFor(async () => expect(await tokens()).toEqual([8192, 4096]));
+});
+
 it('budget undo preserves later real input and layout edits, while a later semantic edit visibly invalidates it', async () => {
-  const { view, load, openModel } = await openWorkbench('connect-model', [512], false, true);
+  const { view, load, openModel } = await openWorkbench('connect-model', [512], true, true);
   await view.findByRole('button', { name: '改回原来的值' });
   fireEvent.click(view.getByRole('button', { name: '整理布局' }));
   fireEvent.click(view.getByRole('button', { name: '查看任务' }));

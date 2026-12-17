@@ -19,9 +19,10 @@ export function createCall(context: ExternalCallContext, bindingId: string, kind
   };
 }
 
-export function timedSignal(parent: AbortSignal, timeoutMs: number, credential?: AbortSignal, publicBoundary = false): { signal: AbortSignal; close(): void } {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(fault('EXTERNAL_TIMEOUT', publicBoundary ? 'limit' : 'network', '外部请求超过公开等待时间，本次未完成。', [], !publicBoundary)), timeoutMs);
-  unrefTimer(timer);
-  return { signal: AbortSignal.any([parent, controller.signal, ...(credential ? [credential] : [])]), close: () => clearTimeout(timer) };
+/** restart：重新计时。模型每来一点新内容调用一次；工具不用它，算的就是总时间。 */
+export function timedSignal(parent: AbortSignal, timeoutMs: number, credential?: AbortSignal, publicBoundary = false): { signal: AbortSignal; restart(): void; close(): void } {
+  const controller = new AbortController(); let timer: ReturnType<typeof setTimeout> | undefined, closed = false;
+  const start = () => { timer = setTimeout(() => controller.abort(fault('EXTERNAL_TIMEOUT', publicBoundary ? 'limit' : 'network', '外部请求超过公开等待时间，本次未完成。', [], !publicBoundary)), timeoutMs); unrefTimer(timer); };
+  start();
+  return { signal: AbortSignal.any([parent, controller.signal, ...(credential ? [credential] : [])]), restart() { if (closed) return; clearTimeout(timer); start(); }, close() { closed = true; clearTimeout(timer); } };
 }
