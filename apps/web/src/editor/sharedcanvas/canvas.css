@@ -69,9 +69,22 @@
 .canvas-port[data-dimmed=true] { opacity:.4; }
 .canvas-port[data-snapped=true] { opacity:1; }
 .canvas-port[data-snapped=true] .react-flow__handle::after { background:var(--workshop-result); box-shadow:0 0 0 7px color-mix(in srgb,var(--success) 33%,transparent); }
-.canvas-wire-halo { fill:none; stroke:var(--workshop-board); stroke-width:7px; pointer-events:none; }
+.canvas-wire-halo { fill:none; stroke:var(--workshop-board); stroke-width:6px; pointer-events:none; }
 .canvas-wire-preview { position:absolute; width:1px; height:1px; overflow:visible; pointer-events:none; }
-.canvas-wire-preview .canvas-preview-path { fill:none; stroke:var(--accent); stroke-width:2px; stroke-dasharray:5 4; stroke-linecap:round; }
+/* The wire in hand: the colour of what it carries, green once a port has caught it, red over one that cannot take it. */
+.canvas-wire-preview > g { --wire:var(--tone-data); transition:opacity var(--dur-fast) var(--ease-exit); }
+.canvas-wire-preview > g[data-control=true] { --wire:var(--tone-control); }
+.canvas-wire-preview > g[data-state=snapped] { --wire:var(--success); }
+.canvas-wire-preview > g[data-state=invalid] { --wire:var(--danger); }
+.canvas-wire-preview > g[data-state=retract] { opacity:0; }
+.canvas-wire-preview :is(.canvas-preview-path,.canvas-preview-arrow) { fill:none; stroke:var(--wire); stroke-width:2.5px; stroke-linecap:round; stroke-linejoin:round; transition:stroke var(--dur-fast) var(--ease); }
+.canvas-wire-preview .canvas-preview-arrow { stroke-width:1.6px; }
+.canvas-wire-preview .canvas-preview-plug { fill:var(--wire); stroke:var(--bg-surface); stroke-width:2px; transition:fill var(--dur-fast) var(--ease),r var(--dur-fast) var(--ease); }
+.canvas-wire-preview > g[data-state=snapped] .canvas-preview-plug { r:0; stroke-width:0; }
+.canvas-wire-preview > g[data-moving=input]:not([data-state=snapped]) .canvas-preview-arrow { opacity:0; }
+/* While a wire is in hand, only the ports that can take it stay lit. */
+.teaching-canvas[data-wiring=true] .canvas-port:not([data-compatible=true],[data-fixed=true]) { opacity:.3; }
+.teaching-canvas[data-wiring=true] :is(.react-flow__pane,.canvas-drag) { cursor:crosshair; }
 .teaching-canvas .canvas-reconnect { position:absolute; transform:translate(-50%,-50%); padding:0; pointer-events:all; z-index:1001; border:2px solid var(--workshop-primary); background:var(--workshop-paper); border-radius:50%; color:var(--workshop-primary); cursor:crosshair; touch-action:none; line-height:1; }
 .canvas-curve { z-index:1000; }
 .canvas-route-warning { color:var(--workshop-error); }
@@ -93,9 +106,12 @@
 .react-flow__edge.landed .react-flow__edge-path { animation:canvas-wire-land var(--dur-confirm) var(--ease); }
 @keyframes canvas-wire-land { 0%,20% { opacity:1; stroke:var(--success); stroke-width:6px; } }
 .canvas-port .react-flow__handle::after { transition:transform var(--dur) var(--ease-pop),background-color var(--dur-fast) var(--ease); }
-.canvas-port[data-snapped=true] .react-flow__handle::after { transform:translate(-50%,-50%) scale(1.5); }
+.canvas-port:hover .react-flow__handle::after,.canvas-port[data-fixed=true] .react-flow__handle::after { transform:translate(-50%,-50%) scale(1.35); }
+.canvas-port[data-snapped=true] .react-flow__handle::after { transform:translate(-50%,-50%) scale(1.7); }
+.canvas-port { transition:opacity var(--dur-fast) var(--ease); }
+.canvas-port .react-flow__handle { cursor:crosshair; }
 .canvas-port[data-landed=true] .react-flow__handle::after { animation:canvas-socket-land var(--dur-confirm) var(--ease); }
-@keyframes canvas-socket-land { from { transform:translate(-50%,-50%) scale(1.5); background:var(--success); box-shadow:0 0 0 0 color-mix(in srgb,var(--success) 60%,transparent); } to { box-shadow:0 0 0 12px transparent; } }
+@keyframes canvas-socket-land { from { transform:translate(-50%,-50%) scale(1.7); background:var(--success); box-shadow:0 0 0 0 color-mix(in srgb,var(--success) 60%,transparent); } to { box-shadow:0 0 0 12px transparent; } }
 
 /* Cards share geometry.ts: readable header, ports and a reserved status strip. */
 .component-assembly {

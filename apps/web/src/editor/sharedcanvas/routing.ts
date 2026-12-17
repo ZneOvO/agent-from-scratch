@@ -2,24 +2,25 @@ import type { CanvasGraph, CanvasEditorState } from '@agent-learning/contracts';
 import type { GeometryMap } from './geometry';
 import { projectNodes, nodePortAnchor, PORT_SOCKET_RADIUS, WIRE_SOCKET_GAP_PX, ARROW_STROKE_WIDTH } from './geometry';
 import type { CanvasPoint } from './geometry';
+import { cable, clearOf, curvePath, flatten, joined, rounded, segmentCrossesBox, straight, through, trimCurve } from './curves';
+import type { Curve } from './curves';
 
 export interface NodeBounds { id: string; x: number; y: number; width: number; height: number }
-export interface RoutedEdge { points: CanvasPoint[]; path: string; degraded: boolean; reason?: string }
+/** `curve` is what is drawn; `points` is the same line sampled, for measuring, fitting and hit positions. */
+export interface RoutedEdge { curve: Curve; points: CanvasPoint[]; path: string; degraded: boolean; reason?: string }
 export interface RoutingResult { edges: Map<string, RoutedEdge>; bounds: NodeBounds[]; expansions: number }
-const CLEARANCE = 14, STUB = 22;
+/** CLEARANCE keeps the planned corridor off the cards; the drawn curve may lean a little closer, never past WIRE_CLEARANCE. */
+const CLEARANCE = 14, STUB = 22, WIRE_CLEARANCE = 6;
+/** The short level stretch beside each socket. */
+export const WIRE_LEAD = 16;
 const equal = (a: CanvasPoint, b: CanvasPoint) => a.x === b.x && a.y === b.y;
 const distance = (a: CanvasPoint, b: CanvasPoint) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 export function canvasBounds(graph: CanvasGraph, positions: CanvasEditorState['positions'], projection = projectNodes(graph)): NodeBounds[] {
   return graph.nodes.map((node, i) => ({ id: node.id, ...(positions[node.id] ?? { x: 40 + i * 280, y: 40 }), ...projection.get(node.id)! }));
 }
-const expanded = (r: NodeBounds): NodeBounds => ({ id: r.id, x: r.x - CLEARANCE, y: r.y - CLEARANCE, width: r.width + CLEARANCE * 2, height: r.height + CLEARANCE * 2 });
+const inflate = (r: NodeBounds, by: number): NodeBounds => ({ id: r.id, x: r.x - by, y: r.y - by, width: r.width + by * 2, height: r.height + by * 2 });
+const expanded = (r: NodeBounds) => inflate(r, CLEARANCE);
 const inside = (p: CanvasPoint, r: NodeBounds) => p.x > r.x + 0.01 && p.x < r.x + r.width - 0.01 && p.y > r.y + 0.01 && p.y < r.y + r.height - 0.01;
-export function segmentCrossesBox(a: CanvasPoint, b: CanvasPoint, r: NodeBounds) {
-  if (a.x === b.x) return a.x > r.x + 0.01 && a.x < r.x + r.width - 0.01 && Math.max(a.y, b.y) > r.y + 0.01 && Math.min(a.y, b.y) < r.y + r.height - 0.01;
-  if (a.y === b.y) return a.y > r.y + 0.01 && a.y < r.y + r.height - 0.01 && Math.max(a.x, b.x) > r.x + 0.01 && Math.min(a.x, b.x) < r.x + r.width - 0.01;
-  return true; // Routes are rectilinear; an accidental diagonal is never counted safe.
-}
-const safe = (points: CanvasPoint[], boxes: NodeBounds[]) => points.slice(1).every((p, i) => !boxes.some(r => segmentCrossesBox(points[i]!, p, r)));
 export function simplifyPoints(points: CanvasPoint[]) {
   const result: CanvasPoint[] = [];
   for (const p of points) {
@@ -28,19 +29,6 @@ export function simplifyPoints(points: CanvasPoint[]) {
     result.push(p);
   }
   return result;
-}
-export function roundedPath(points: CanvasPoint[], radius = 8) {
-  if (!points.length) return '';
-  let path = `M ${points[0]!.x},${points[0]!.y}`;
-  for (let i = 1; i < points.length; i++) {
-    const p = points[i]!, next = points[i + 1], prior = points[i - 1]!;
-    if (!next) { path += ` L ${p.x},${p.y}`; continue; }
-    const before = Math.min(radius, distance(prior, p) / 2), after = Math.min(radius, distance(p, next) / 2);
-    const enter = { x: p.x + Math.sign(prior.x - p.x) * before, y: p.y + Math.sign(prior.y - p.y) * before };
-    const leave = { x: p.x + Math.sign(next.x - p.x) * after, y: p.y + Math.sign(next.y - p.y) * after };
-    path += ` L ${enter.x},${enter.y} Q ${p.x},${p.y} ${leave.x},${leave.y}`;
-  }
-  return path;
 }
 type HeapEntry = { id: number; score: number };
 class MinHeap {
@@ -88,98 +76,111 @@ export function routeOverlapLength(path: CanvasPoint[], used: CanvasPoint[][]) {
   }
   return cost;
 }
-function routeSegment(start: CanvasPoint, end: CanvasPoint, boxes: NodeBounds[], lane: number, budget: Budget, used: CanvasPoint[][], outerY?: number): CanvasPoint[] | undefined {
+function routeSegment(start: CanvasPoint, end: CanvasPoint, boxes: NodeBounds[], lane: number, budget: Budget, used: CanvasPoint[][]): CanvasPoint[] | undefined {
   const candidates: CanvasPoint[][] = [];
-  if (outerY !== undefined) candidates.push([start, { x: start.x, y: outerY }, { x: end.x, y: outerY }, end]);
-  else {
-    const mid = (start.x + end.x) / 2 + lane;
-    candidates.push([start, { x: mid, y: start.y }, { x: mid, y: end.y }, end], [start, { x: end.x, y: start.y }, end], [start, { x: start.x, y: end.y }, end]);
-    for (const ratio of [0.25, 0.5, 0.75]) { const x = start.x + (end.x - start.x) * ratio; candidates.push([start, { x, y: start.y }, { x, y: end.y }, end]); }
-    const channels = [...new Set(boxes.flatMap(r => [r.y - lane, r.y + r.height + lane]))].sort((a,b) => Math.abs(a-start.y)+Math.abs(a-end.y)-Math.abs(b-start.y)-Math.abs(b-end.y)).slice(0, 32);
-    for (const y of channels) candidates.push([start, { x: start.x, y }, { x: end.x, y }, end]);
+  const mid = (start.x + end.x) / 2 + lane;
+  candidates.push([start, { x: mid, y: start.y }, { x: mid, y: end.y }, end], [start, { x: end.x, y: start.y }, end], [start, { x: start.x, y: end.y }, end]);
+  for (const ratio of [0.25, 0.5, 0.75]) { const x = start.x + (end.x - start.x) * ratio; candidates.push([start, { x, y: start.y }, { x, y: end.y }, end]); }
+  const channels = [...new Set(boxes.flatMap(r => [r.y - lane, r.y + r.height + lane]))].sort((a,b) => Math.abs(a-start.y)+Math.abs(a-end.y)-Math.abs(b-start.y)-Math.abs(b-end.y)).slice(0, 32);
+  for (const y of channels) candidates.push([start, { x: start.x, y }, { x: end.x, y }, end]);
+  // The middle of an open gap between rows looks best: prefer it to hugging either card. Later wires sit a few pixels off it.
+  const left = Math.min(start.x, end.x), right = Math.max(start.x, end.x), across = boxes.filter(r => r.x < right && r.x + r.width > left);
+  const rows = across.flatMap(r => [r.y, r.y + r.height]).sort((a, b) => a - b), middles = new Set<number>();
+  for (let i = 1; i < rows.length; i++) {
+    const y = (rows[i - 1]! + rows[i]!) / 2, spare = (rows[i]! - rows[i - 1]!) / 2;
+    if (spare < 3 || middles.size >= 16 || across.some(r => y > r.y && y < r.y + r.height)) continue;
+    const shifted = y + Math.max(-spare, Math.min(spare, ((lane - 6) % 48) * (lane % 2 ? 1 : -1)));
+    middles.add(shifted); candidates.push([start, { x: start.x, y: shifted }, { x: end.x, y: shifted }, end]);
   }
-  const valid = candidates.map(simplifyPoints).filter(path => safe(path, boxes));
-  const cost = (path: CanvasPoint[]) => path.slice(1).reduce((n,p,i)=>n+distance(path[i]!,p),0) + path.length*10 + routeOverlapLength(path,used)*4;
+  const valid = candidates.map(simplifyPoints).filter(path => clearOf(path, boxes));
+  const cost = (path: CanvasPoint[]) => path.slice(1).reduce((n,p,i)=>n+distance(path[i]!,p),0) + path.length*10 + routeOverlapLength(path,used)*4 - (path.length === 4 && middles.has(path[1]!.y) && path[1]!.y === path[2]!.y ? 24 : 0);
   if (valid.length) return valid.map(path=>({path,cost:cost(path)})).sort((a,b)=>a.cost-b.cost)[0]!.path;
-  if (outerY !== undefined) {
-    const waypoint = { x: (start.x + end.x) / 2, y: outerY };
-    const first = search(start, waypoint, boxes, budget), second = first && search(waypoint, end, boxes, budget);
-    return first && second ? simplifyPoints([...first, ...second]) : undefined;
-  }
   return search(start, end, boxes, budget);
 }
-/** Every real edge produces one route, including stable visible degradation for overlaps. */
+/** Pull the planned corridor taut: keep only the corners a straight wire could not skip. */
+function taut(points: CanvasPoint[], boxes: NodeBounds[]) {
+  const result = [points[0]!];
+  for (let i = 0; i < points.length - 1;) {
+    let next = points.length - 1;
+    while (next > i + 1 && !clearOf([points[i]!, points[next]!], boxes)) next--;
+    result.push(points[next]!); i = next;
+  }
+  return result;
+}
+const pick = (candidates: Iterable<Curve>, boxes: NodeBounds[]) => { for (const curve of candidates) if (clearOf(flatten(curve), boxes)) return curve; return undefined; };
+/** Every real edge produces one route, including stable visible degradation for overlaps.
+ * A wire is a soft cable: straight across when nothing is in the way, otherwise bent around the cards along a planned corridor. */
 export function routeCanvas(graph: CanvasGraph, editor: Pick<CanvasEditorState, 'positions' | 'edgeCurves'>, projection: GeometryMap = projectNodes(graph)): RoutingResult {
-  const bounds = canvasBounds(graph, editor.positions, projection), boxes = bounds.map(expanded), byId = new Map(bounds.map(r => [r.id, r]));
+  const bounds = canvasBounds(graph, editor.positions, projection), boxes = bounds.map(expanded), walls = bounds.map(r => inflate(r, WIRE_CLEARANCE)), byId = new Map(bounds.map(r => [r.id, r]));
   const result = new Map<string, RoutedEdge>(), budget = { remaining: 32_000, used: 0 }, used: CanvasPoint[][] = [];
-  const top = Math.min(0, ...boxes.map(r => r.y)), bottom = Math.max(0, ...boxes.map(r => r.y + r.height));
   const groups = new Map<string, number>(), outgoing = new Map<string, number>(), incoming = new Map<string, number>(); let backLane = 0;
+  const route = (id: string, curve: Curve, reason?: string) => { result.set(id, { curve, points: flatten(curve), path: curvePath(curve), degraded: Boolean(reason), ...(reason ? { reason } : {}) }); };
   for (const edge of [...graph.edges].sort((a,b)=>a.id.localeCompare(b.id))) {
     const source = byId.get(edge.from.nodeId), target = byId.get(edge.to.nodeId);
     const from = source && nodePortAnchor(source, projection.get(source.id)!, edge.from.port, 'output');
     const to = target && nodePortAnchor(target, projection.get(target.id)!, edge.to.port, 'input');
-    if (!from || !to) { const points = [from ?? source ?? {x:0,y:0}, to ?? target ?? {x:50,y:50}]; result.set(edge.id,{ points, path:roundedPath(points), degraded:true, reason:'端口不可用，请检查组件接线' }); continue; }
+    if (!from || !to) { route(edge.id, cable(from ?? source ?? {x:0,y:0}, to ?? target ?? {x:50,y:50}), '端口不可用，请检查组件接线'); continue; }
     const group = `${source!.id}:${target!.id}`, ordinal = groups.get(group) ?? 0; groups.set(group,ordinal+1);
-    const lane = 6 + ordinal * 7;
+    const back = to.x <= from.x, lane = 6 + ordinal * 7 + (back ? backLane++ % 6 * 8 : 0);
     const sourceLane = outgoing.get(source!.id) ?? 0, targetLane = incoming.get(target!.id) ?? 0;
     outgoing.set(source!.id,sourceLane+1); incoming.set(target!.id,targetLane+1);
+    const room = (point: CanvasPoint, own: string, direction: 1 | -1) => Math.min(Infinity, ...bounds.filter(box => box.id !== own && point.y > box.y && point.y < box.y + box.height)
+      .map(box => direction === 1 ? box.x - point.x : point.x - box.x - box.width).filter(gap => gap >= 0));
+    const manual = (editor.edgeCurves[edge.id] ?? []).slice(0,8);
+    // A short straight lead keeps the arrow level and the wire square to its socket.
+    const ahead = room(from, source!.id, 1), behind = room(to, target!.id, -1);
+    const leadOut = Math.min(WIRE_LEAD, ahead / 4), leadIn = Math.min(WIRE_LEAD, behind / 4), out = { x: from.x + leadOut, y: from.y }, into = { x: to.x - leadIn, y: to.y };
+    // Cards almost touching leave a lead shorter than the usual clearance: keep their own walls behind it.
+    const near = walls.map((wall, i) => wall.id === source!.id || wall.id === target!.id ? inflate(bounds[i]!, Math.max(0, Math.min(WIRE_CLEARANCE, leadOut - 0.5, leadIn - 0.5))) : wall);
+    const leads = (curve: Curve) => joined(straight(from, out), curve, straight(into, to));
+    const simple = manual.length ? pick([1, 0.7, 0.4].map(tension => through([out, ...manual, into], tension)), near) : pick([1, 0.72, 1.4, 0.5, 0.3].map(reach => cable(out, into, reach)), near);
+    if (simple) { route(edge.id, leads(simple)); continue; }
+
+    // Something is in the way. Plan a corridor along the cards first, then lay the cable in it.
     // Separate fan-in/fan-out as well as same-node pairs. Cap lanes for hostile
     // maximum graphs; geometric degradation stays visible and computation bounded.
-    // Wider readable cards can leave a narrow but usable historical corridor.
-    // Bound fan-out stubs by the nearest obstacle instead of crossing a neighbor
-    // before the router gets a chance to use that corridor. Positions stay intact.
-    const stub = (point: CanvasPoint, own: string, direction: 1 | -1, laneIndex: number) => {
-      const room = boxes.filter(box => box.id !== own && point.y > box.y && point.y < box.y + box.height)
-        .map(box => direction === 1 ? box.x - point.x : point.x - box.x - box.width).filter(gap => gap >= 0);
-      const available = Math.min(Infinity, ...room);
-      if (available < STUB + 9 * 8) {
-        // Leave the corridor itself to routeSegment's independent lane search.
-        // Long fixed rays can falsely merge an opposite port at the same y.
-        return Math.min(CLEARANCE, available);
-      }
-      return STUB + laneIndex % 10 * 8;
-    };
-    const start = { x: from.x + stub(from, source!.id, 1, sourceLane), y: from.y }, end = { x: to.x - stub(to, target!.id, -1, targetLane), y: to.y };
+    // In a narrow gap between two cards the wires share the middle, a few pixels apart.
+    const stub = (available: number, laneIndex: number) => available - CLEARANCE < STUB + 9 * 8 ? Math.max(0, Math.min(available - CLEARANCE, Math.max(CLEARANCE, available / 2 + (laneIndex % 5 - 2) * 5))) : STUB + laneIndex % 10 * 8;
+    const start = { x: from.x + stub(ahead, sourceLane), y: from.y }, end = { x: to.x - stub(behind, targetLane), y: to.y };
     // A fixed fan-in ray can otherwise merge into a different port's wire.
     if (routeOverlapLength([from, start], used)) start.x = from.x + Math.min(CLEARANCE, start.x - from.x);
     if (routeOverlapLength([end, to], used)) end.x = to.x - Math.min(CLEARANCE, to.x - end.x);
-    const manual = (editor.edgeCurves[edge.id] ?? []).slice(0,8);
-    const back = !manual.length && to.x <= from.x;
-    const margin = 26 + (back ? ++backLane * 10 : 0);
-    const nearerTop = start.y + end.y - 2 * top < 2 * bottom - start.y - end.y;
-    const outerY = back ? (nearerTop ? top - margin : bottom + margin) : undefined;
-    let points: CanvasPoint[] = [from, start], degraded = !safe([from,start], boxes.filter(r=>r.id!==source!.id)) || !safe([end,to],boxes.filter(r=>r.id!==target!.id));
-    const goals = [...manual, end]; let cursor = start;
-    for (const goal of goals) {
+    let points: CanvasPoint[] = [start], bends: CanvasPoint[] = [out], blocked = !clearOf([from,start], boxes.filter(r=>r.id!==source!.id)) || !clearOf([end,to],boxes.filter(r=>r.id!==target!.id));
+    for (const goal of [...manual, end]) {
       // The bounded recent-path set covers the full reference and 30/60 gate.
-      let path = routeSegment(cursor, goal, boxes, lane, budget, used.slice(-80), outerY);
-      if (!path) { degraded = true; path = [cursor,{x:cursor.x,y:goal.y},goal]; }
-      points.push(...path.slice(1)); cursor = goal;
+      const path = routeSegment(points.at(-1)!, goal, boxes, lane, budget, used.slice(-80));
+      if (!path) { blocked = true; break; }
+      points.push(...path.slice(1));
+      // The wire may skip corners, never a point the learner placed.
+      bends.push(...taut([bends.at(-1)!, ...path, ...(goal === end ? [into] : [])], boxes).slice(1));
     }
-    points.push(to); points=simplifyPoints(points); used.push(points);
-    result.set(edge.id,{ points, path:roundedPath(points), degraded, ...(degraded?{reason:manual.length?'手动拐点与组件冲突，请调整拐点或重置路线':'组件重叠或路线受限，请移动组件；连线仍保留'}:{}) });
+    if (blocked) { route(edge.id, leads(manual.length ? through([out, ...manual, into]) : cable(out, into)), manual.length ? '手动拐点与组件冲突，请调整拐点或重置路线' : '组件重叠或路线受限，请移动组件；连线仍保留'); continue; }
+    points = simplifyPoints(points); used.push([from, ...points, to]);
+    const full = simplifyPoints([from, ...points, to]), others = [...walls.filter(r => r.id !== source!.id && r.id !== target!.id), source!, target!];
+    bends = bends.filter((p, i) => !i || !equal(p, bends[i - 1]!));
+    const soft = pick([1, 0.75, 0.5].map(tension => through(bends, tension)), near);
+    route(edge.id, soft ? leads(soft) : pick([110, 80, 56, 36, 22, 12].map(radius => rounded(full, radius)), others) ?? rounded(full, 8));
   }
   return { edges: result, bounds, expansions: budget.used };
 }
 /** Insert a manual constraint in traversal order, not in screen left-to-right order. */
 export function insertRoutePoint(manual: CanvasPoint[], path: CanvasPoint[], point: CanvasPoint): CanvasPoint[] {
-  const progress = (p: CanvasPoint) => { let travelled=0, best=Infinity, at=0; for(let i=1;i<path.length;i++){const a=path[i-1]!,b=path[i]!,length=distance(a,b); const projected={x:Math.max(Math.min(a.x,b.x),Math.min(Math.max(a.x,b.x),p.x)),y:Math.max(Math.min(a.y,b.y),Math.min(Math.max(a.y,b.y),p.y))}; const delta=distance(p,projected); if(delta<best){best=delta;at=travelled+distance(a,projected);} travelled+=length;} return at; };
+  const progress = (p: CanvasPoint) => {
+    let travelled = 0, best = Infinity, at = 0;
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1]!, dx = path[i]!.x - a.x, dy = path[i]!.y - a.y, length = Math.hypot(dx, dy);
+      const t = length ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / length ** 2)) : 0, delta = Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y);
+      if (delta < best) { best = delta; at = travelled + length * t; }
+      travelled += length;
+    }
+    return at;
+  };
   const next=[...manual], index=next.findIndex(p=>progress(p)>progress(point)); next.splice(index<0?next.length:index,0,point); return next.slice(0,8);
 }
 
 /** Rendering only: logical route endpoints remain socket centers for snapping/reconnection.
- * Trim along the polyline, including short/degraded segments, without rewriting manual constraints. */
-export function visibleRoute(points: readonly CanvasPoint[], zoom: number, startSocket = true, endSocket = true) {
-  const trim = (path: CanvasPoint[], amount: number): CanvasPoint[] => {
-    while (path.length > 1 && amount > 0) {
-      const a = path[0]!, b = path[1]!, length = Math.hypot(b.x - a.x, b.y - a.y);
-      if (length <= amount) { amount -= length; path.shift(); }
-      else { path[0] = { x: a.x + (b.x - a.x) * amount / length, y: a.y + (b.y - a.y) * amount / length }; break; }
-    }
-    return path;
-  };
-  let visible = points.map(p => ({ ...p }));
-  if (startSocket) visible = trim(visible, PORT_SOCKET_RADIUS);
-  if (endSocket) visible = trim(visible.reverse(), PORT_SOCKET_RADIUS + ARROW_STROKE_WIDTH / 2 + WIRE_SOCKET_GAP_PX / Math.max(zoom, 0.2)).reverse();
-  return { points: visible, path: visible.length > 1 ? roundedPath(visible, 18) : '' };
+ * The wire starts at the socket's edge and its arrow stops two screen pixels short of the next one. */
+export function visibleCurve(curve: Curve, zoom: number, startSocket = true, endSocket = true) {
+  const visible = trimCurve(curve, startSocket ? PORT_SOCKET_RADIUS : 0, endSocket ? PORT_SOCKET_RADIUS + ARROW_STROKE_WIDTH / 2 + WIRE_SOCKET_GAP_PX / Math.max(zoom, 0.2) : 0);
+  return { curve: visible, path: curvePath(visible) };
 }
