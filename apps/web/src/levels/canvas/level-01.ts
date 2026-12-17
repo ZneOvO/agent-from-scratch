@@ -1,0 +1,66 @@
+// 第一关“开业第一天”：接通电话线、回第一封信、再来一封。文字照抄 docs/plans/browser-only/level-01-redesign-spec.md 第四节，要改先改那里。
+// 这里是引导，不是台词：说到机制一律写“模型”，不用员工的名字。
+import { CONNECT_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
+import { has, wired } from './guide';
+import type { GuideWire, GuidedLevel } from './guide';
+import { levelOneReaction } from './level-01-story';
+
+const INPUT = 'input.current', MODEL = 'llm.call', OUTPUT = 'output';
+const letterIn: GuideWire = { from: { kind: INPUT, port: 'text' }, to: { kind: MODEL, port: 'text' } };
+const answerOut: GuideWire = { from: { kind: MODEL, port: 'text' }, to: { kind: OUTPUT, port: 'text' } };
+
+export const levelOne: GuidedLevel = {
+  levelId: 'connect-model',
+  reaction: levelOneReaction,
+  placements: { [MODEL]: 'center', [INPUT]: { beside: MODEL, side: 'left' }, [OUTPUT]: { beside: MODEL, side: 'right' } },
+  shelfNote: task => task === 1 ? '后面的任务会多出别的组件。' : '这一关就这三样。',
+  tasks: [
+    {
+      title: '接通电话线', stamp: ['线通了'],
+      teach: 'LLM Call 就是这根电话线：你的话从左边进去，回答从右边出来。电话那头是大语言模型（LLM），会读会写的程序，DeepSeek、GPT 都是。',
+      learned: 'LLM Call 把你的话交给模型，再把回答拿回来。接线不花钱，打电话才花。',
+      opens: [MODEL], fresh: [],
+      figure: ({ graph, connected }) => [{ box: '你的话', on: false }, { arrow: '→', on: connected }, { box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: connected }, { box: '回答', on: false }],
+      steps: [
+        { id: 'add-model', text: '把 LLM Call 放到画布上', hint: '在左边的组件箱里点一下它，或者拖到画布上。', done: ({ graph }) => has(graph, MODEL) },
+        { id: 'open-model', text: '双击 LLM Call，打开设置', hint: '设置在右边打开。这份引导会让出位置，不会消失。', done: ({ inspected, connected }) => inspected === MODEL || connected },
+        {
+          id: 'connect', text: '粘贴 API key，点“保存并连接”', hint: 'API key 是你的电话卡：话费记在你账上，别给别人看。其余几项已经填好，不用改。',
+          more: ['还没有 key？', '打开 platform.deepseek.com，登录，在 API keys 页面新建一个，复制下来。账户里要先有余额。不想现在办，就先去演示里走一遍，搭好的能带回来。'],
+          done: ({ connected }) => connected,
+        },
+        { id: 'hire', text: '接电话，选一位员工', hint: '线一通，就有人打来应聘。挑一位，名字也能改。', action: { label: '接电话', does: 'ring' }, done: ({ hired }) => hired },
+      ],
+    },
+    {
+      title: '回第一封信', stamp: ['回信', '寄出'], run: 1, letter: CONNECT_LETTERS.first,
+      teach: '连线就是消息走的路。信从“本轮用户消息”出发，经过 LLM Call，回答落到“实际输出”。哪一段没接，消息就停在哪里。',
+      learned: '连线就是消息走的路。一段不缺，回答才到得了你手上。',
+      opens: [INPUT, MODEL, OUTPUT], fresh: [INPUT, OUTPUT],
+      figure: ({ graph }) => [{ box: '客人的信', on: has(graph, INPUT) }, { arrow: '→', on: wired(graph, letterIn) }, { box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: wired(graph, answerOut) }, { box: '回信', on: has(graph, OUTPUT) }],
+      steps: [
+        { id: 'add-ends', text: '放上“本轮用户消息”和“实际输出”', hint: '客人的信已经装在“本轮用户消息”里。“实际输出”是回信的出口。', done: ({ graph }) => has(graph, INPUT) && has(graph, OUTPUT) },
+        { id: 'wire-in', text: '把信接到电话线上', hint: '按住“本轮用户消息”右边的“文本”，拖到 LLM Call 左边的“文本”上松手。接错了按 Ctrl+Z。', wire: letterIn, done: ({ graph }) => wired(graph, letterIn) },
+        { id: 'wire-out', text: '把回答接到出口', hint: '再从 LLM Call 右边的“文本”，拖到“实际输出”左边的“文本”。', wire: answerOut, done: ({ graph }) => wired(graph, answerOut) },
+        { id: 'run', text: '点右上角的“运行”，读回信', hint: '运行就是打一次电话，这时才花钱。', done: ({ passed }) => passed },
+      ],
+    },
+    {
+      title: '再来一封', stamp: ['开业', '大吉'], run: 'final', letter: CONNECT_LETTERS.second,
+      teach: '线不用动。换一封信，走的还是同一条路。',
+      learned: '模型只看得到这一次递过去的话。上一通说过什么，这次没带，它就不知道。',
+      opens: [INPUT, MODEL, OUTPUT], fresh: [],
+      // 运行以后才出现：上一封信不在这一通电话里。
+      figure: ({ passed }) => passed ? [{ box: '第一封信', on: false }, { arrow: '✕', on: false }, { box: '这一通电话', on: true }, { arrow: '←', on: true }, { box: '第二封信', on: true }] : [],
+      steps: [
+        { id: 'run', text: '点“运行”，回这封信', hint: '新来的信已经放进“本轮用户消息”。', done: ({ passed }) => passed },
+        { id: 'look', text: '看看模型这次收到了什么', hint: '双击 LLM Call，点“本轮详情”。找一找：上一封信在不在里面？', skip: { label: '不看了，收好信', does: 'finish' }, done: ({ looked, finished }) => looked || finished },
+        { id: 'finish', text: '收好信，结束这一关', hint: '这一关在运行成功时就已经通过了。看够了再收。', action: { label: '收好信', does: 'finish' }, done: ({ finished }) => finished },
+      ],
+    },
+  ],
+  repairs: [
+    { id: 'repair-model', text: '把 LLM Call 放回画布', hint: '它不在画布上了，电话线断了。', needed: ({ graph }) => !has(graph, MODEL), done: () => false },
+    { id: 'repair-connection', text: '重新接上电话线', hint: '双击 LLM Call，填上你的 API key，点“保存并连接”。画布上的线都还在。', needed: ({ connected }) => !connected, done: () => false },
+  ],
+};

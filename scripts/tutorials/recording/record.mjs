@@ -150,45 +150,7 @@ async function record(id, state, size, initialTarget, posterPhase, action) {
   await writeFile(join(dir, 'recording.json'), JSON.stringify({ id, sourceCommit, output, encoded, posterPhase, phases, regions, requests: state.requests, errors: state.errors, external: state.external }, null, 2)); await state.context.close(); console.log(JSON.stringify({ id, frames: frames.length, duration: encoded.duration, output }));
 }
 
-const emptyGraph = draft => { draft.graph.nodes = []; draft.graph.edges = []; draft.editorState.positions = {}; draft.editorState.displayNames = {}; draft.editorState.selectedNodeIds = []; draft.editorState.selectedEdgeIds = []; draft.editorState.edgeCurves = {}; draft.editorState.viewport = { x: 0, y: 0, zoom: 1 }; };
 const jobs = {
-  'l1-connect': async () => {
-    const state = await open('connect-model', emptyGraph), p = state.page; const box = await p.locator('[data-editable-surface]').boundingBox(), y = box.y + 400, xs = [box.x + 190, box.x + 560, box.x + 930]; // low enough to keep the guide card out of the close shot
-    const drop = async (kind, x, dwell = 0) => { const source = await center(p.locator(`[data-add="${kind}"]`)); await move(state, source); await p.mouse.down(); await move(state, { x: source.x + 24, y: source.y + 12 }); await p.waitForTimeout(dwell); await move(state, { x, y }); await p.waitForTimeout(dwell); await p.mouse.up(); await p.waitForTimeout(600); return p.locator(`.canvas-node[data-node-id^="${kind.replaceAll('.', '-')}-"]`).getAttribute('data-node-id'); };
-    const input = await drop('input.current', xs[0]), output = await drop('output', xs[2]);
-    await p.locator('.canvas-surface').click({ position: { x: 40, y: box.height - 120 } }); // clear the selection ring before filming
-    await record('l1-connect', state, [1120, 520], '.canvas-shelf-item,.canvas-node[data-node-id]', 'connected', async ({ page, mark, frameRegion, transition }) => {
-      const model = await drop('llm.call', xs[1], 750); await mark('placed');
-      await transition(() => frameRegion('.canvas-node[data-node-id]', 'three components and their sockets', 60));
-      for (const [from, to] of [[input, model], [model, output]]) { const a = await center(page.locator(`[data-port="${from}:output:text"]`)), b = await center(page.locator(`[data-port="${to}:input:text"]`)); await move(state, a); await page.mouse.down(); await move(state, b); await page.waitForTimeout(700); await page.mouse.up(); await page.waitForTimeout(1100); }
-      await expect(page.locator('.react-flow__edge')).toHaveCount(2); await mark('connected');
-    });
-  },
-  'l1-connection': async () => {
-    const state = await open('connect-model', emptyGraph), p = state.page; await p.locator('[data-add="llm.call"]').click(); await button(p, '适配画布').click(); await p.waitForTimeout(500);
-    const id = await p.locator('.canvas-node[data-node-id]').getAttribute('data-node-id'), node = p.locator(`.canvas-node[data-node-id="${id}"] header`);
-    await record('l1-connection', state, [960, 680], `.canvas-node[data-node-id="${id}"]`, 'filled', async ({ page, mark, form }) => {
-      // New connection: the service, model name and address come filled in; the learner pastes a key.
-      await tap(state, node, true); await expect(page.locator('.component-details')).toBeVisible(); await tap(state, button(page, '新连接')); await form(); await mark('full-form');
-      await expect(page.getByLabel('模型名称', { exact: true })).toHaveValue('deepseek-flash');
-      await type(state, 'API key', 'demo-key-not-valid');
-      await tap(state, page.locator('.connection-check input')); await expect(page.locator('.connection-check input')).toBeChecked(); await form(); await mark('filled');
-      await tap(state, button(page, '保存并连接')); await expect(page.locator('.connection-phase')).toHaveText('已连接'); await expect(page.locator('.connection-message')).toContainText('已连接'); await form(); await mark('connected');
-    });
-  },
-  'l1-connection-independent': async () => {
-    const state = await open('connect-model', draft => { const a = draft.graph.nodes.find(n => n.kind === 'llm.call'), b = structuredClone(a); a.id = 'first'; a.config.bindingId = 'first-model'; b.id = 'second'; b.config.bindingId = 'second-model'; draft.graph.nodes = [a, b]; draft.graph.edges = []; draft.graph.bindings = ['first-model', 'second-model'].map(bindingId => ({ ...structuredClone(draft.graph.bindings[0]), bindingId })); draft.connectionSelections = Object.fromEntries(draft.graph.bindings.map(binding => [binding.bindingId, { connection: { ...draft.connection, id: binding.bindingId, options: binding.options }, preference: { savedConnectionId: null, autoRestore: false } }])); draft.editorState.positions = { first: { x: 130, y: 200 }, second: { x: 480, y: 200 } }; draft.editorState.displayNames = { first: 'LLM A', second: 'LLM B' }; draft.editorState.viewport = { x: 0, y: 0, zoom: 1 }; draft.editorState.selectedNodeIds = []; draft.editorState.edgeCurves = {}; });
-    await record('l1-connection-independent', state, [960, 680], '.canvas-node[data-node-id]', 'b-beta', async ({ page, mark, form }) => {
-      const close = () => tap(state, button(page, '关闭组件详情'));
-      async function inspect(id) { await tap(state, page.locator(`.canvas-node[data-node-id="${id}"] header`), true); await expect(page.locator('.component-details .detail-heading h2')).toHaveText(id === 'first' ? 'LLM A' : 'LLM B'); await form(); }
-      async function select(saved) { await tap(state, button(page, '已保存连接')); await choose(state, '选择已保存连接', saved); await form(); await tap(state, button(page, '保存并连接')); await expect(page.locator('.connection-phase')).toHaveText('已连接'); await form(); }
-      await inspect('first'); await select('alpha'); await mark('a-alpha'); const aBinding = await page.locator('.component-connection').getAttribute('data-binding-id'); await close();
-      await inspect('second'); await select('beta'); await mark('b-beta'); const bBinding = await page.locator('.component-connection').getAttribute('data-binding-id'); expect(aBinding).not.toBe(bBinding); await close();
-      await inspect('first'); await expect(page.getByLabel('选择已保存连接')).toHaveValue('alpha'); await expect(page.getByLabel('模型名称', { exact: true })).toHaveValue('deepseek-flash'); await mark('a-unchanged'); await close();
-      await inspect('second'); await expect(page.getByLabel('选择已保存连接')).toHaveValue('beta'); await select('alpha'); await mark('b-reuses-alpha'); await close();
-      for (const id of ['first', 'second']) { await inspect(id); await expect(page.getByLabel('选择已保存连接')).toHaveValue('alpha'); await expect(page.getByLabel('模型名称', { exact: true })).toHaveValue('deepseek-flash'); await expect(page.locator('.connection-phase')).toHaveText('已连接'); await mark(id === 'first' ? 'reopened-a' : 'reopened-b'); if (id === 'first') await close(); }
-    });
-  },
   'l2-history': async () => {
     const state = await open('compose-messages'); await bindDefault(state); const p = state.page; await button(p, '适配画布').click(); await p.waitForTimeout(500);
     await record('l2-history', state, [960, 680], '.workbench-guide,.canvas-node[data-node-id]', 'real-history', async ({ page, mark, frameRegion }) => {

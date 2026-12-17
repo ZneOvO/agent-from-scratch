@@ -62,7 +62,7 @@ async function openMorePage(tutorial: LevelTutorial, pageId: string) {
 
 
 it('pauses the same video on host minimize, resumes only allowed motion, and gives no hidden page credit', async () => {
-  const h = host(), progress = store(), level = 'connect-model', tutorial = getLevelTutorial(level)!;
+  const h = host(), progress = store(), level = 'build-loop', tutorial = getLevelTutorial(level)!;
   render(<Surface bridge={h.bridge} store={progress} level={level} />); await advance();
   for (const image of document.querySelectorAll('.tutorial-player img')) fireEvent.load(image);
   await advance();
@@ -75,7 +75,7 @@ it('pauses the same video on host minimize, resumes only allowed motion, and giv
   expect(progress.getSnapshot(scope)!.progress.visitedPageIds).toEqual(tutorial.intro.map(page => page.id));
   expect(progress.getSnapshot(scope)!.progress.completedAt).not.toBeNull();
   act(() => h.visibility(false)); await advance();
-  const page = await openMorePage(tutorial, 'l1-connection-fields');
+  const page = await openMorePage(tutorial, 'l4-layers');
   expect(page.media.kind).toBe('video');
   const video = document.querySelector('video')!;
   fireEvent.loadedData(video); await advance();
@@ -125,9 +125,9 @@ it('freezes and resumes the same motion frame without resetting pause or reduced
 });
 
 it('leaves ordinary browser media active without a native bridge', async () => {
-  render(<Surface store={store()} level="connect-model" />); await advance();
-  const tutorial = getLevelTutorial('connect-model')!;
+  render(<Surface store={store()} level="build-loop" />); await advance();
+  const tutorial = getLevelTutorial('build-loop')!;
   await readIntro(tutorial);
-  expect((await openMorePage(tutorial, 'l1-connection-fields')).media.kind).toBe('video');
+  expect((await openMorePage(tutorial, 'l4-layers')).media.kind).toBe('video');
   expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
 });

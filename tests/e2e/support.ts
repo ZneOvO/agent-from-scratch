@@ -19,6 +19,8 @@ export class FakeModel {
   private gate: Promise<void> | undefined;
   private open: (() => void) | undefined;
   answer: ((request: ModelRequest) => ReplayReply | undefined) | undefined;
+  /** 写了就直接拒绝，例如 401。 */
+  refuse: number | undefined;
   /** 之后的请求都等着，直到 release()。 */
   hold() { this.gate = new Promise(resolve => { this.open = resolve; }); }
   release() { this.open?.(); this.gate = undefined; this.open = undefined; }
@@ -28,6 +30,7 @@ export class FakeModel {
     const body = request.postDataJSON();
     const seen: ModelRequest = { messages: body.messages, tools: body.tools ?? [], model: body.model, maxTokens: body.max_tokens, authorization: await request.headerValue('authorization') ?? '', url: request.url(), thinking: body.thinking, effort: body.reasoning_effort };
     this.requests.push(seen); await this.gate;
+    if (this.refuse) return route.fulfill({ status: this.refuse, headers: { ...cors, 'content-type': 'application/json' }, body: '{"error":{"message":"refused"}}' });
     const reply = this.answer?.(seen) ?? demoScript({ messages: seen.messages, tools: seen.tools, model: seen.model }) ?? { text: `没有准备好的回复：${String(seen.messages.at(-1)?.content).slice(0, 80)}` };
     const calls = reply.toolCalls?.map((call, index) => ({ index, id: `e2e-${this.requests.length}-${index}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.arguments) } }));
     const frames = [...reply.reasoning ? [{ delta: { reasoning_content: reply.reasoning }, finish_reason: null }] : [], { delta: calls ? { content: null, tool_calls: calls } : { content: reply.text }, finish_reason: null }, { delta: {}, finish_reason: calls ? 'tool_calls' : 'stop' }];

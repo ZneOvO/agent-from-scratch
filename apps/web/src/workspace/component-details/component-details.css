@@ -114,6 +114,8 @@
 .component-connection { display: grid; gap: 10px; }
 .connection-title { display:flex; align-items:center; justify-content:space-between; }
 .connection-phase { color:var(--workshop-primary); font-size:12px; padding:3px 10px; background:var(--workshop-board); border-radius:20px; transition:color var(--dur) var(--ease),background-color var(--dur) var(--ease); }
+.connection-phase[data-phase="key 不对"] { color:var(--danger-ink); background:var(--danger-soft); }
+.connection-key-help { display:block; margin-top:4px; color:var(--ink-2); line-height:1.6; }
 .connection-phase[data-phase=已连接] { color:var(--success-ink); background:var(--success-soft); }
 /* Just connected: the badge pops and sends out one ring. */
 .component-connection:has(.ui-done[data-drawn=false]) .connection-phase { animation:connection-joined var(--dur-confirm) var(--ease-pop); }
@@ -151,8 +153,9 @@
 .detail-capabilities { display: flex; flex-direction: column; gap: 6px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .detail-capabilities legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 .detail-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--workshop-muted); font-size: 12px; }
-.detail-link, .connection-help-link { padding: 0; min-height: 0; border: 0; background: transparent; color: var(--accent-ink); font-size: 12px; text-decoration: underline; cursor: pointer; }
-.connection-help-link { margin-left: auto; font-weight: 400; }
+.detail-link, .component-details .connection-help-link { padding: 0; min-height: 0; border: 0; background: transparent; color: var(--accent-ink); font-size: 12px; text-decoration: underline; cursor: pointer; }
+.component-details .connection-help-link { margin-left: auto; font-weight: 400; }
+.component-details .connection-help-link + .connection-help-link { margin-left: 10px; }
 .detail-wires { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
 .detail-wires li + li { margin-top: 4px; }
 .component-details textarea::placeholder { color: var(--ink-disabled); font-style: italic; }

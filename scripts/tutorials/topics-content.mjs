@@ -2,336 +2,6 @@
 import { automaticCheckWiring, compactionGroupWiring, historySourceWiring } from './level-06-wirings.mjs';
 export const topicCatalog=[
   {
-    "levelId": "connect-model",
-    "title": "第一关 · 连接模型",
-    "contentVersion": "2.3.1",
-    "introRevision": 4,
-    "topics": [
-      {
-        "id": "get-api-key",
-        "title": "获取 API key",
-        "slides": [
-          {
-            "id": "l1-key-route",
-            "title": "去哪里申请 API key",
-            "body": [
-              "API key 是一串像密码一样的字符。程序拿着它调用模型服务，服务按用量收费。",
-              "本课程默认用 DeepSeek：打开 platform.deepseek.com，登录自己的账号，在 API keys 页面按提示创建一个 key，复制下来保存好。"
-            ],
-            "template": "flow",
-            "labels": [
-              "打开平台|platform.deepseek.com",
-              "登录|用自己的账号",
-              "API keys|创建并复制 key"
-            ],
-            "steps": [
-              "打开 platform.deepseek.com。",
-              "登录自己的账号。",
-              "在 API keys 页面创建 key，复制保存。"
-            ],
-            "kind": "motion"
-          },
-          {
-            "id": "l1-key-secret",
-            "title": "key 要自己保管好",
-            "body": [
-              "API key 和网页聊天的会员是两回事：会员给人在网页上聊天用，key 给程序调用用，费用也分开算。",
-              "key 就像你的密码。只把它填在 LLM Call 的“API key”一栏，不要写进问题、截图或公开的代码里。"
-            ],
-            "template": "compare",
-            "labels": [
-              "API key|给程序调用用",
-              "聊天会员|给人在网页上聊天用",
-              "保管|只填在“API key”一栏"
-            ],
-            "steps": [
-              "双击 LLM Call，打开它的设置。",
-              "把 key 粘贴到“API key”一栏。",
-              "不要把 key 发给别人，也不要写进代码。"
-            ],
-            "kind": "illustration"
-          },
-          {
-            "id": "l1-key-balance",
-            "title": "调用要花钱，先充值",
-            "body": [
-              "调用模型按用量扣费，账户里要先有余额。余额在 DeepSeek 平台上查看和充值。",
-              "运行出错时先看错误码：401 是 key 不对，检查有没有填错；402 是余额不足，去平台充值；429 是请求太频繁，等一会儿再试。"
-            ],
-            "template": "compare",
-            "labels": [
-              "401|key 不对",
-              "402|余额不足",
-              "429|请求太频繁"
-            ],
-            "steps": [
-              "运行出错时，先看错误码。",
-              "401 检查 key，402 去平台充值。",
-              "429 等一会儿再运行。"
-            ],
-            "kind": "illustration"
-          }
-        ]
-      },
-      {
-        "id": "model-connection",
-        "title": "连接模型",
-        "slides": [
-          {
-            "id": "l1-connection-fields",
-            "title": "双击 LLM Call，填好连接",
-            "body": [
-              "双击画布上的 LLM Call，选“新连接”。模型服务、模型名称和服务地址已经按 DeepSeek 填好，你只需要粘贴自己的 API key，再点“保存并连接”。",
-              "看到“已连接”，就可以运行了。勾选“记住连接”，下次打开不用再填。"
-            ],
-            "template": "form",
-            "labels": [
-              "模型服务 / 模型名称|deepseek / deepseek-flash",
-              "服务地址|https://api.deepseek.com",
-              "API key|粘贴你自己的 key"
-            ],
-            "steps": [
-              "双击 LLM Call，选“新连接”。",
-              "粘贴自己的 API key。",
-              "点“保存并连接”，看到“已连接”。"
-            ],
-            "kind": "motion",
-            "recording": "l1-connection",
-            "layout": "recording"
-          },
-          {
-            "id": "l1-connection-preset",
-            "title": "模型名称要填 API 里的名字",
-            "body": [
-              "“模型名称”要填 API 文档里的名字，例如 deepseek-flash，不是网页上看到的产品名。默认已经填好，一般不用改。",
-              "运行一次，能拿到回答，就说明连接没问题。"
-            ],
-            "template": "form",
-            "labels": [
-              "模型服务|DeepSeek",
-              "模型名称|deepseek-flash",
-              "服务地址|https://api.deepseek.com"
-            ],
-            "steps": [
-              "模型名称照 API 文档填。",
-              "默认值一般不用改。",
-              "运行一次，拿到回答就说明连好了。"
-            ],
-            "kind": "illustration"
-          },
-          {
-            "id": "l1-connection-storage",
-            "title": "记住连接和凭据文件",
-            "body": [
-              "key 默认只留在这个页面里，刷新或关掉页面就没了。勾选“记住连接”后，key 会保存在这个浏览器里，下次打开直接能用。保存时没有加密，公用电脑上不要勾。",
-              "“导出凭据文件”会把 key 以明文写进文件，方便换电脑用，要自己保管好。“断开这个组件”只影响这个组件；“删除保存的连接”会删掉浏览器里保存的那份。"
-            ],
-            "template": "compare",
-            "labels": [
-              "记住连接|保存在这个浏览器，没有加密",
-              "导出文件|key 是明文，自己保管",
-              "断开 / 删除|只断开组件 / 删掉保存的连接"
-            ],
-            "steps": [
-              "想下次免填，就勾选“记住连接”。",
-              "换电脑时，可以导出再导入凭据文件。",
-              "“断开这个组件”只断开组件，“删除保存的连接”才会删掉 key。"
-            ],
-            "kind": "illustration"
-          },
-          {
-            "id": "l1-connection-reuse",
-            "title": "两个 LLM Call 各连各的",
-            "body": [
-              "后面的关卡里，画布上可能有两个 LLM Call。它们各自连接模型，可以选同一个已保存的连接，也可以选不同的。",
-              "改其中一个，另一个不受影响。"
-            ],
-            "template": "compare",
-            "labels": [
-              "LLM Call A|选已保存的连接 alpha",
-              "LLM Call B|选 beta，或者也选 alpha",
-              "互不影响|各改各的"
-            ],
-            "steps": [
-              "打开第一个 LLM Call，选一个已保存的连接。",
-              "打开第二个，选另一个或同一个。",
-              "分别重新打开，确认各自没变。"
-            ],
-            "kind": "motion",
-            "recording": "l1-connection-independent",
-            "layout": "recording"
-          }
-        ]
-      },
-      {
-        "id": "canvas-connect",
-        "title": "拖入组件并连线",
-        "slides": [
-          {
-            "id": "l1-canvas-drag",
-            "title": "把组件拖到画布上",
-            "body": [
-              "在左边的组件箱里按住一个组件，拖到画布上松手，就加好了。直接点一下组件箱里的组件也行。",
-              "拖到一半想放弃，按 Esc，或者在画布外面松手。"
-            ],
-            "template": "flow",
-            "labels": [
-              "组件箱|按住一个组件",
-              "拖动|组件跟着鼠标走",
-              "画布上松手|组件加好了"
-            ],
-            "steps": [
-              "在组件箱里按住一个组件。",
-              "拖到画布上松手。",
-              "想放弃就按 Esc。"
-            ],
-            "kind": "motion",
-            "recording": "l1-connect",
-            "layout": "recording"
-          },
-          {
-            "id": "l1-canvas-ports",
-            "title": "从输出拖到输入，线就连上了",
-            "body": [
-              "在一个组件右边的端口按住，拖到下一个组件左边的端口上松手，线就连上了。",
-              "这一关连两根线：本轮用户消息的“文本”连到 LLM Call 的“文本”；LLM Call 的“文本”再连到实际输出的“文本”。连不上，说明两个端口类型不配。"
-            ],
-            "template": "flow",
-            "labels": [
-              "本轮用户消息|文本 →",
-              "LLM Call|→ 文本 … 文本 →",
-              "实际输出|→ 文本"
-            ],
-            "steps": [
-              "在右边的端口按住，往外拖。",
-              "拖到下一个组件左边的端口上。",
-              "松手，线就连好了。"
-            ],
-            "kind": "illustration"
-          },
-          {
-            "id": "l1-canvas-delete",
-            "title": "删错了可以撤销",
-            "body": [
-              "选中组件或连线，按 Delete 键，或者点它上面的 × 删除。组件上的线会一起删掉。",
-              "删错了就撤销（Ctrl+Z），组件和线都会回来。"
-            ],
-            "template": "compare",
-            "labels": [
-              "删除|Delete 键或 ×",
-              "连线|跟着组件一起删",
-              "撤销|Ctrl+Z 找回来"
-            ],
-            "steps": [
-              "选中要删的组件或连线。",
-              "按 Delete 键，或者点 ×。",
-              "删错了按 Ctrl+Z 撤销。"
-            ],
-            "kind": "illustration"
-          }
-        ]
-      },
-      {
-        "id": "run-read-evaluate",
-        "title": "运行、看结果、评测",
-        "slides": [
-          {
-            "id": "l1-run-stages",
-            "title": "运行、看结果、评测",
-            "body": [
-              "点“运行”，问题会发给模型。运行结束后，回答显示在右侧的“运行结果”里。",
-              "读完回答，点“评测”。评测检查这次结果是否达标，不会再调用模型，也不花钱。",
-              "练习和两道正式题，都要各自运行一次、评测一次。"
-            ],
-            "template": "flow",
-            "labels": [
-              "运行|把问题发给模型",
-              "看结果|读模型的回答",
-              "评测|检查是否达标"
-            ],
-            "steps": [
-              "点“运行”，等它结束。",
-              "在“运行结果”里读回答。",
-              "点“评测”，看是否通过。"
-            ],
-            "kind": "motion"
-          },
-          {
-            "id": "l1-run-details",
-            "title": "想看模型收到了什么",
-            "body": [
-              "双击 LLM Call，切到“本轮详情”，能看到这次发给模型的消息和模型的回答。",
-              "换了题要重新运行，上一题的结果不能拿来评测这一题。"
-            ],
-            "template": "flow",
-            "labels": [
-              "运行结果|这次的回答",
-              "本轮详情|发了什么，回了什么",
-              "换题|重新运行"
-            ],
-            "steps": [
-              "运行以后，双击 LLM Call。",
-              "切到“本轮详情”，看发出的消息和回答。",
-              "换题以后重新运行，再评测。"
-            ],
-            "kind": "illustration"
-          }
-        ]
-      },
-      {
-        "id": "token-usage",
-        "title": "token 和用量",
-        "slides": [
-          {
-            "id": "l1-token-line",
-            "title": "看懂“输入”和“输出”",
-            "body": [
-              "想知道一次运行用了多少，就看“运行结果”。回答下面有一行小字，写着输入和输出各多少 token。",
-              "输入是发给模型的全部内容，这一关就是你的问题。输出是模型写出的回答。问题越长，输入越多；回答越长，输出越多。",
-              "token 是模型计算长度的单位，大约一两个汉字算 1 个。每个模型切得不一样，准确的数由服务商返回。"
-            ],
-            "template": "usage",
-            "sample": [
-              "请用两句话跟第一位客人打个招呼。",
-              "欢迎光临 AI 驿站。寄信、取包裹，都可以到登记台找我。"
-            ],
-            "labels": [
-              "输入|发给模型的全部内容，这一关就是你的问题",
-              "输出|模型写出的回答"
-            ],
-            "steps": [
-              "点“运行”，等回答出来。",
-              "看“输入”：发给模型的问题有多少 token。",
-              "看“输出”：模型写的回答有多少 token。"
-            ],
-            "kind": "motion"
-          },
-          {
-            "id": "l1-token-cost",
-            "title": "服务商按 token 收费",
-            "body": [
-              "服务商按 token 收费，输入和输出分开计价。价格在服务商的网站上查。",
-              "点“运行”才会用掉 token。连接模型、改方案和评测都不用。",
-              "想少用一点，就在问题里写清要多长，例如“用两句话回答”。LLM Call 的“单次回复上限”也能限制输出。设得太小，回答会被截断。"
-            ],
-            "template": "compare",
-            "labels": [
-              "输入|发给模型的内容",
-              "输出|模型写出的回答",
-              "不用 token|连接、改方案、评测"
-            ],
-            "steps": [
-              "运行以后，看输入和输出各多少。",
-              "在问题里写清要多长，回答就不会太长。",
-              "价格到服务商的网站上查。"
-            ],
-            "kind": "illustration"
-          }
-        ]
-      }
-    ]
-  },
-  {
     "levelId": "compose-messages",
     "title": "第二关 · 组装消息",
     "contentVersion": "2.3.1",
@@ -1648,7 +1318,7 @@ export const topicCatalog=[
   {
     "levelId": "context-management",
     "title": "第六关 · 上下文管理与压缩",
-    "contentVersion": "1.0.1",
+    "contentVersion": "1.1.0",
     "introRevision": 1,
     "topics": [
       {
@@ -1771,6 +1441,26 @@ export const topicCatalog=[
             "wiring": compactionGroupWiring,
             "show": [[0, 1], [2, 3], [4, 5]],
             "notice": "压缩要求是这次调用要做的事，所以接“本轮输入”，排在旧内容后面。“消息组装 · 压缩”的“系统提示”端口空着就行。"
+          },
+          {
+            "id": "l6-compact-models",
+            "title": "两个 LLM Call 各连各的",
+            "body": [
+              "画布上现在有两个 LLM Call：一个回答任务，一个写摘要。它们各自连接模型，可以选同一个已保存的连接，也可以选不同的。",
+              "改其中一个，另一个不受影响。"
+            ],
+            "template": "compare",
+            "labels": [
+              "LLM Call|回答任务",
+              "LLM Call · 压缩|写摘要",
+              "互不影响|各改各的"
+            ],
+            "steps": [
+              "打开回答任务的 LLM Call，选一个已保存的连接。",
+              "打开写摘要的那个，选另一个或同一个。",
+              "分别重新打开，确认各自没变。"
+            ],
+            "kind": "illustration"
           },
           {
             "id": "l6-compact-button",

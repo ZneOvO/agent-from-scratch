@@ -54,21 +54,20 @@ it('opens the demo without a key, shows the reference solution of level 1 and re
   expect(exits.length).toBe(2);
   for (const link of exits) expect(link.getAttribute('href')).toBe('/learn/');
   expect(screen.queryByRole('link', { name: '看演示' })).toBeNull();
-  // 入场教学已经算读过，不会挡在前面；成绩标明是测试环境。
+  // 没有弹窗挡在前面，右边是和平时一样的引导。
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(document.body.textContent).toContain('测试');
+  expect(screen.getByRole('complementary', { name: '引导' }).textContent).toContain('接通电话线');
 
-  // 不用填 key：准备阶段的占位连接已经沿用过来，"运行"可以直接点。
+  // 不用填 key：准备阶段的占位连接已经沿用过来，到了任务 2，"运行"可以直接点。
+  fireEvent.click(await screen.findByRole('button', { name: '下一个任务：回第一封信' }, { timeout: 20_000 }));
   const run = await waitFor(() => { const button = screen.getByRole('button', { name: '运行' }); expect(button.hasAttribute('disabled')).toBe(false); return button; }, { timeout: 20_000 });
   fireEvent.click(run);
   await waitFor(() => expect(requests.some(item => item.startsWith('POST') && item.endsWith('/api/v1/runs'))).toBe(true), { timeout: 20_000 });
   await waitFor(() => expect(document.body.textContent).toContain('准备一个写好收信人名字和地址的信封'), { timeout: 20_000 });
-  // 回放出来的结果照常评测：点"评测"，判定通过，但只记成测试成绩。
-  const evaluate = await waitFor(() => { const button = screen.getByRole('button', { name: '评测本次结果' }); expect(button.hasAttribute('disabled')).toBe(false); return button; }, { timeout: 20_000 });
-  fireEvent.click(evaluate);
+  // 回放出来的结果照常自动核对，没有“评测”按钮。
+  expect(screen.queryByRole('button', { name: '评测本次结果' })).toBeNull();
   await waitFor(() => expect(requests.some(item => item.startsWith('POST') && item.endsWith('/evaluate'))).toBe(true), { timeout: 20_000 });
-  await waitFor(() => expect(document.querySelector('.workbench-accepted')?.textContent).toContain('本题通过'), { timeout: 20_000 });
-  await waitFor(() => expect(document.querySelector('.workbench-progress')?.textContent).toContain('本关完成（测试）'), { timeout: 20_000 });
+  await screen.findByText('任务 2 完成', {}, { timeout: 20_000 });
   api.mockRestore();
 
   // 演示只动自己的那份记录：学习者上次停在哪一关没有被改。

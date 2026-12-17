@@ -41,17 +41,22 @@ button.employee-figure:hover { background: transparent; }
 
 /* 窄窗口只留头像。反应那句话读屏软件仍然能读到；点头像，闲聊浮在右侧，说完收起。 */
 @media (max-width: 1100px) {
-  .employee-card { width: 48px; min-height: 48px; }
-  .employee-figure { width: 48px; height: 48px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--bg-surface); }
-  button.employee-figure:hover { background: var(--bg-hover); }
-  .employee-figure .employee-portrait { width: calc(100% * var(--face-size)); translate: calc(46px * var(--face-x)) calc(46px * var(--face-y)); }
-  .employee-side { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .employee-card:not([data-full=true]) { width: 48px; min-height: 48px; }
+  .employee-card:not([data-full=true]) .employee-figure { width: 48px; height: 48px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--bg-surface); }
+  .employee-card:not([data-full=true]) button.employee-figure:hover { background: var(--bg-hover); }
+  .employee-card:not([data-full=true]) .employee-figure .employee-portrait { width: calc(100% * var(--face-size)); translate: calc(46px * var(--face-x)) calc(46px * var(--face-y)); }
+  .employee-card:not([data-full=true]) .employee-side { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   /* 看不见的时候也不能被 Tab 到；点头像、气泡出来以后才有。 */
-  .employee-card[data-chatting=false] .employee-change { display: none; }
-  .employee-card[data-chatting=true] .employee-side { z-index: 5; top: 50%; left: calc(100% + 10px); translate: 0 -50%; width: max-content; max-width: min(360px, 70vw); height: auto; padding: 8px 12px; overflow: visible; clip-path: none; border: 1px solid var(--line-strong); border-radius: 14px 14px 14px 4px; background: var(--bg-surface); box-shadow: var(--shadow-pop); }
-  .employee-bubble { padding: 0; border: 0; }
-  .employee-bubble::before { display: none; }
+  .employee-card:not([data-full=true])[data-chatting=false] .employee-change { display: none; }
+  .employee-card:not([data-full=true])[data-chatting=true] .employee-side { z-index: 5; top: 50%; left: calc(100% + 10px); translate: 0 -50%; width: max-content; max-width: min(360px, 70vw); height: auto; padding: 8px 12px; overflow: visible; clip-path: none; border: 1px solid var(--line-strong); border-radius: 14px 14px 14px 4px; background: var(--bg-surface); box-shadow: var(--shadow-pop); }
+  .employee-card:not([data-full=true]) .employee-bubble { padding: 0; border: 0; }
+  .employee-card:not([data-full=true]) .employee-bubble::before { display: none; }
 }
+
+/* ---------- 圆头像和一句话，缩成一条的地方用 ---------- */
+.employee-face { position: relative; display: block; flex: none; width: 38px; height: 38px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--bg-surface); }
+.employee-face .employee-portrait { width: calc(100% * var(--face-size)); translate: calc(36px * var(--face-x)) calc(36px * var(--face-y)); animation: none; }
+.employee-says-line { font-size: 13px; line-height: 1.5; }
 
 /* ---------- 选员工 ---------- */
 .staff-dialog { width: min(860px, calc(100vw - 32px)); max-height: 90vh; }

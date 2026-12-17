@@ -21,7 +21,7 @@ import { CredentialSession } from './credentials/session';
 import { WorkspaceHeader } from './components/WorkspaceLayout';
 import { Icon } from './ui/Icon';
 import { setShowDevInfo, useShowDevInfo } from './ui/dev-info';
-import { useExit } from './ui/motion';
+import { setReduceMotion, useExit, useMotionReduced } from './ui/motion';
 import { SecretGuard } from './workspace/privacy';
 import { DraftUpgradeRequired, IndexedWorkspace } from './workspace/store';
 import { DEMO_STORAGE, DemoContext, LEARNER_SELECTED_LEVEL } from './demo/entry';
@@ -47,7 +47,7 @@ const messageOf = (error: unknown) => error instanceof ApiFailure ? error.messag
 
 export function WorkspaceApp(props: WorkspaceAppProps) {
   const { api, store, credentials } = props.services;
-  const devInfo = useShowDevInfo(), backdropLeaving = useExit<HTMLDivElement>();
+  const devInfo = useShowDevInfo(), reduceMotion = useMotionReduced(), backdropLeaving = useExit<HTMLDivElement>();
   const bridge = props.services.bridge;
   const [canvasStore] = useState(() => props.services.canvasStore ?? new CanvasWorkspaceStore());
   const demo = props.services.demo;
@@ -197,7 +197,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
           <small>未开放 · {item.description}</small>
         </div>)}</div>
       {demo && !demo.active && <a className="course-demo" href={demo.enter()}>没有 API key？先看演示</a>}
-      <div className="course-version"><span>版本 v{VERSIONS.product}</span><label className="course-dev-info"><input type="checkbox" checked={devInfo} onChange={event => setShowDevInfo(event.target.checked)} />显示开发信息</label></div>
+      <div className="course-version"><span>版本 v{VERSIONS.product}</span><label className="course-dev-info"><input type="checkbox" checked={reduceMotion} onChange={event => setReduceMotion(event.target.checked)} />减少动态效果</label><label className="course-dev-info"><input type="checkbox" checked={devInfo} onChange={event => setShowDevInfo(event.target.checked)} />显示开发信息</label></div>
     </nav>
     <div className={`workspace-content${selected && isCanvasLevel(selected.authoring.view.kind) ? ' graphical-workspace' : ''}`}>{upgrade && <section><h2>草稿版本需要迁移</h2><p>{upgrade.message}（{upgrade.version}）</p><button disabled={!props.migrations} onClick={() => { if (!props.migrations) return; void store.migrateDraftCopy(upgrade.draftId, props.migrations).then(result => { if (result.ok) setUpgrade(undefined); else setMessage(result.diagnostics.map(item => item.message).join('\n')); }); }}>创建当前版本副本</button>{!props.migrations && <p>当前发布没有注册此版本迁移；原稿保持不变。</p>}</section>}
     {sessionLocked && busyLevel && selected?.id !== busyLevel.id && <p className="session-readonly">第 {levels.indexOf(busyLevel) + 1} 关还有任务在运行，或者有结果没保存。它结束之前，这一关只能看，不能改。<button onClick={() => { void openLevel(busyLevel); }}>去看那个会话</button></p>}

@@ -19,12 +19,14 @@ interface Props {
   state?: EmployeeState;
   /** 第一关用：还没选过员工时画剪影。别的关先由第一位顶上。 */
   vacant?: boolean;
+  /** 放在右侧引导里用：宽度是固定的，窄窗口也不缩成头像。 */
+  full?: boolean;
   /** 单独控制“减少动态效果”，预览页用；不传就跟着系统设置和页面的勾选。 */
   reduceMotion?: boolean;
 }
 
 /** 任务旁边的员工：人物，名字，正在用的模型，和一个气泡，一次一句。点她随机说一句闲聊。窄窗口只留头像。 */
-export function EmployeeCard({ model, reaction = null, state = 'idle', vacant = false, reduceMotion }: Props) {
+export function EmployeeCard({ model, reaction = null, state = 'idle', vacant = false, full = false, reduceMotion }: Props) {
   const employee = useEmployee(vacant), still = useStill(reduceMotion);
   const key = !employee.id ? null : model ? reaction : 'staff/offline';
   // 闲聊只在同一位员工、同一句反应期间有效：来了新的反应，马上让位。
@@ -41,7 +43,7 @@ export function EmployeeCard({ model, reaction = null, state = 'idle', vacant = 
   const line = chatting ?? react?.text ?? null;
   const portrait = <EmployeePortrait key={employee.id} employee={employee} state={chatting ? 'talk' : react?.state ?? state} still={still} />;
   const talk = () => { const text = chatFor(employee, chat?.text ?? null); if (text) setChat({ text, context }); };
-  return <div className="employee-card" data-employee={employee.id ?? 'nobody'} data-chatting={chatting !== null}>
+  return <div className="employee-card" data-employee={employee.id ?? 'nobody'} data-chatting={chatting !== null} data-full={full}>
     {employee.id
       ? <button type="button" className="employee-figure" aria-label={`和 ${employee.name} 聊一句`} title={`和 ${employee.name} 聊一句`} onClick={talk}>{portrait}</button>
       : <span className="employee-figure">{portrait}</span>}

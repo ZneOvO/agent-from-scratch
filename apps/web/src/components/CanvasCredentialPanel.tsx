@@ -6,6 +6,7 @@ import type { ConnectionSelection } from '../credentials/connection-metadata';
 import { HelpTip } from '../ui/HelpTip';
 import { Done } from '../ui/Done';
 import { useDemo } from '../demo/entry';
+import { keyHelp } from '../levels/canvas/lookup';
 import type { SavedConnection } from '../workspace/page-bridge';
 import { COMMON_MODEL_SERVICES, VERIFIED_MODEL_ORIGINS, VERIFIED_MODEL_SERVICES } from '../../../../packages/integrations/src/model-presets';
 import { approveEndpoint, approvedEndpoints, endpointAllowed, endpointOrigin, withdrawEndpoint } from '../local-backend/endpoint-policy';
@@ -17,15 +18,18 @@ export interface CanvasCredentialPanelProps {
   prepareImport(): Promise<CanvasConnectionController>;
   releaseImport(handle: CanvasConnectionController): Promise<void>;
   consumers?(savedId: string): string[];
-  /** Opens the teaching page on getting an API key. */
-  onHelpApiKey?(): void;
+  /** 上次运行服务商不认这个 key。重新连一次以后由外面收回。 */
+  rejected?: boolean;
   /** 信任新地址以后重新加载页面。只给测试换掉。 */
   reload?(): void;
 }
+const CONNECTED = '已连接。key 能不能用，第一次运行才知道。', REJECTED = '上次运行报了 401：key 不对。重新粘贴一次，再点“保存并连接”。';
 const effortNames: Record<ReasoningEffort, string> = { minimal: '最低', low: '低', medium: '中', high: '高', xhigh: '很高', max: '最高' };
 const services = [...VERIFIED_MODEL_SERVICES, ...COMMON_MODEL_SERVICES], CUSTOM_SERVICE = 'custom';
 /** 按来源认，不比较路径：同一家的地址写法不止一种，例如 DeepSeek 后面加不加 /v1 都行。 */
 const serviceAt = (endpoint: string) => { const origin = endpointOrigin(endpoint); return origin === null ? undefined : services.find(service => endpointOrigin(service.endpoint) === origin); };
+/** 这个地址是哪家的。认不出来就说“这家服务”。 */
+export const serviceNameAt = (endpoint: string): string => serviceAt(endpoint)?.name ?? '这家服务';
 /** 选一个模型服务：地址自动填好，型号有默认的就填上。各家的思考档位不同，换了服务就回到服务默认。 */
 function chooseService(fields: SavedConnection, provider: string): SavedConnection {
   const service = services.find(item => item.provider === provider), { thinking: _thinking, reasoningEffort: _effort, ...options } = fields.options;
@@ -50,6 +54,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
   const [message, setMessage] = useState(''), [working, setWorking] = useState(false);
   // Only a save made here is confirmed; a panel that opens on a working connection stays quiet.
   const [joined, setJoined] = useState(false);
+  const [helping, setHelping] = useState(false);
   const [approved, setApproved] = useState(approvedEndpoints);
   const [importing, setImporting] = useState<CanvasConnectionController>();
   const [pending, setPending] = useState<ReturnType<CanvasConnectionController['snapshot']>['pendingImport']>();
@@ -79,7 +84,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       if (intent === 'import') {
         const result = await target.confirmImport(); activeImport.current = undefined; setPending(undefined); setImporting(undefined);
         if (live.current) setJoined(result.ok);
-        finish(result.ok ? '已连接。点“运行”时才会调用模型。' : '设置已保存，但没连上。请重新导入凭据文件再试。');
+        finish(result.ok ? CONNECTED : '设置已保存，但没连上。请重新导入凭据文件再试。');
         return;
       }
       // A pure instance-option/display edit keeps an unchanged authorization.
@@ -90,7 +95,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       const result = intent === 'unbind' ? await target.unbind() : mode === 'saved' ? await target.restore() : value.trim() ? await target.bind(value, remember) : unchanged && remember !== target.snapshot().preference.autoRestore ? await target.remember(remember) : { ok: true as const };
       if (!receipt.isCurrent() || !live.current) return;
       setJoined(intent !== 'unbind' && result.ok && target.snapshot().ready && Boolean(demo?.active || endpointAllowed(validation.data.connection.endpoint)));
-      finish(intent === 'unbind' && result.ok ? '已断开这个组件的连接。保存的连接还在，别的组件不受影响。' : result.ok ? !demo?.active && !endpointAllowed(validation.data.connection.endpoint) ? '设置已保存。要先信任这个服务地址，才能运行。' : target.snapshot().ready ? '已连接。点“运行”时才会调用模型。' : '设置已保存。填上 API key 再保存，就能连上。' : target.snapshot().ready ? '已连接，但“记住连接”没保存成功。可以点“重试记住连接”。' : '设置已保存，但没连上。请再点一次“保存并连接”。');
+      finish(intent === 'unbind' && result.ok ? '已断开这个组件的连接。保存的连接还在，别的组件不受影响。' : result.ok ? !demo?.active && !endpointAllowed(validation.data.connection.endpoint) ? '设置已保存。要先信任这个服务地址，才能运行。' : target.snapshot().ready ? CONNECTED : '设置已保存。填上 API key 再保存，就能连上。' : target.snapshot().ready ? '已连接，但“记住连接”没保存成功。可以点“重试记住连接”。' : '设置已保存，但没连上。请再点一次“保存并连接”。');
     } catch { finish('没有连上，请再试一次。'); }
     finally { if (live.current) setWorking(false); }
   }
@@ -116,7 +121,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
   const names = state.preference.savedConnectionId ? props.consumers?.(state.preference.savedConnectionId) ?? registry.consumers(state.preference.savedConnectionId) : [];
   const blockedEndpoint = demo?.active || endpointAllowed(state.connection.endpoint) ? null : endpointOrigin(state.connection.endpoint);
   const shownOrigin = endpointOrigin(fields.endpoint), note = serviceAt(fields.endpoint)?.note, untried = !demo?.active && !blockedEndpoint && shownOrigin !== null && !VERIFIED_MODEL_ORIGINS.includes(shownOrigin);
-  const phase = working || state.busy ? '处理中' : state.phase === 'failed' ? '没连上' : state.ready ? '已连接' : '未连接';
+  const phase = working || state.busy ? '处理中' : props.rejected ? 'key 不对' : state.phase === 'failed' ? '没连上' : state.ready ? '已连接' : '未连接';
   const confirmed = joined && phase === '已连接';
   return <section className="component-connection" aria-label="模型连接" data-binding-id={controller.bindingId}>
     <div className="connection-title"><h3>模型连接</h3><span className="connection-phase" data-phase={phase}>{phase}</span></div>
@@ -129,11 +134,11 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       </select>}</label>
       <label><span>模型名称<HelpTip topic="modelName" /></span><input aria-label="模型名称" readOnly={mode === 'saved'} value={fields.model} placeholder="照这家的 API 文档填" onChange={event => setFields({ ...fields, model: event.target.value })} /></label>
       <label className="connection-wide"><span>服务地址<HelpTip topic="endpoint" /></span><input aria-label="服务地址" readOnly={mode === 'saved'} value={fields.endpoint} placeholder="https://" onChange={event => setFields(changeEndpoint(fields, event.target.value))} /></label>
-      {mode === 'new' && <label className="connection-wide"><span>API key<HelpTip topic="apiKey" />{props.onHelpApiKey && <button type="button" className="connection-help-link" onClick={event => { event.preventDefault(); props.onHelpApiKey?.(); }}>还没有 API key？</button>}{demo && !demo.active && <a className="connection-help-link" href={demo.enter()}>没有 API key？先看演示</a>}</span><input aria-label="API key" type="password" autoComplete="off" value={secret} onChange={event => setSecret(event.target.value)} placeholder={state.ready ? '已连接；要换 key，就在这里填新的' : '粘贴你的 API key'} /></label>}
+      {mode === 'new' && <label className="connection-wide"><span>API key<HelpTip topic="apiKey" /><button type="button" className="connection-help-link" aria-expanded={helping} onClick={event => { event.preventDefault(); setHelping(value => !value); }}>还没有 API key？</button>{demo && !demo.active && <a className="connection-help-link" href={demo.enter()}>先看演示</a>}</span><input aria-label="API key" type="password" autoComplete="off" value={secret} onChange={event => setSecret(event.target.value)} placeholder={state.ready && !props.rejected ? '已连接；要换 key，就在这里填新的' : '粘贴你的 API key'} />{helping && <small className="connection-key-help">{keyHelp(serviceNameAt(fields.endpoint))}</small>}</label>}
       <label className="connection-check connection-wide"><input type="checkbox" checked={remember} disabled={!controller.bridge || mode === 'saved'} onChange={event => setRemember(event.target.checked)} />记住连接<HelpTip topic="remember" /></label>
       <div className="connection-actions connection-wide"><span>保存不花钱，运行时才调用模型。</span><button className="detail-primary" data-action="save-component-connection" onClick={() => void save()}>保存并连接</button></div>
     </fieldset>
-    <p className="connection-message" role="status">{confirmed ? <Done>{message}</Done> : message || state.message}</p>
+    <p className="connection-message" role="status">{confirmed ? <Done>{message}</Done> : message || (props.rejected ? REJECTED : state.message)}</p>
     {untried && <p className="connection-message">这个服务还没有试过。第三关起要用工具，请选支持工具调用的型号。运行报错时，先在“模型参数”里换一个思考模式或思考强度。{note}</p>}
     {blockedEndpoint && <section className="connection-endpoint" aria-label="信任服务地址">
       <h4>要信任这个服务地址吗？</h4>

@@ -153,6 +153,9 @@
 @keyframes runtime-breathe { from { opacity:.45; } to { opacity:1; } }
 .canvas-port .react-flow__handle::after { box-sizing:border-box; width:10px; height:10px; border:1.5px solid var(--workshop-node); outline:1px solid var(--component-accent); outline-offset:-1px; box-shadow:none; }
 .canvas-port[data-compatible=true] .react-flow__handle::after,.react-flow__handle.connectingto.valid::after,.canvas-port[data-snapped=true] .react-flow__handle::after { box-shadow:inset 0 0 0 1px var(--workshop-result); background:var(--workshop-result); }
+/* 引导里这一步要接的端口。 */
+.canvas-port[data-hinted=true] .react-flow__handle::after { box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 24%,transparent); }
+.canvas-port[data-hinted=true] .canvas-port-label { color:var(--accent-ink); font-weight:600; }
 .canvas-port[data-invalid=true] .react-flow__handle::after { box-shadow:inset 0 0 0 1px var(--workshop-error); background:var(--workshop-error); }
 .teaching-canvas .canvas-port-label,.canvas-component-preview .canvas-port-label { position:absolute; top:0; transform:translateY(-50%); display:flex; align-items:center; white-space:nowrap; max-width:122px; min-height:24px; box-sizing:border-box; padding:3px 2px; border:0; border-radius:4px; background:transparent; color:var(--workshop-ink); font-size:19px; line-height:1.4; }
 .canvas-port.input .canvas-port-label { left:var(--label-inset,17px); }
@@ -199,7 +202,7 @@
 .teaching-canvas .canvas-shelf-part { --press:.975; display:flex; align-items:center; gap:10px; flex:1; min-width:0; height:36px; padding:0 8px; border:0; border-radius:7px; background:transparent; font-size:13px; text-align:left; touch-action:none; user-select:none; }
 .teaching-canvas .canvas-shelf-part:hover:enabled { background:var(--bg-hover); }
 .teaching-canvas .canvas-shelf-part:disabled { opacity:1; color:var(--ink-muted); }
-.canvas-shelf-part > span:last-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.canvas-shelf-part > span:not(.canvas-shelf-icon) { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .canvas-shelf-icon { display:grid; place-items:center; flex:none; width:24px; height:24px; color:var(--component-accent); }
 .canvas-shelf-icon svg { width:17px; height:17px; }
 .canvas-shelf-icon { transition:scale var(--dur) var(--ease-pop); }
@@ -218,7 +221,9 @@
 .canvas-shelf[data-collapsed=true] .canvas-shelf-head { justify-content:center; padding:8px 0 4px; }
 .canvas-shelf[data-collapsed=true] .canvas-shelf-part { justify-content:center; padding:0; }
 /* The title stays in the accessibility tree: it is the button's name. */
-.canvas-shelf[data-collapsed=true] .canvas-shelf-part > span:last-child { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.canvas-shelf-fresh { flex:none; margin-left:auto; padding:0 6px; border-radius:999px; background:var(--accent-soft); color:var(--accent-ink); font-size:11px; font-style:normal; font-weight:600; line-height:18px; }
+.canvas-shelf[data-collapsed=true] .canvas-shelf-fresh { display:none; }
+.canvas-shelf[data-collapsed=true] .canvas-shelf-part > span:not(.canvas-shelf-icon) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 
 /* Toolbar: a pill centred under the surface */
 .canvas-toolbar { position:absolute; z-index:6; left:calc((100% + var(--shelf-inset)) / 2); bottom:16px; transform:translateX(-50%); display:flex; align-items:center; gap:2px; padding:4px; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-pop); font-size:12px; white-space:nowrap; }

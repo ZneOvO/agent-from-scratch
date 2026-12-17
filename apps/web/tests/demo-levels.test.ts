@@ -35,7 +35,7 @@ describe('演示回放：第 1–4 关', () => {
     await seedDemo({ transport: h.transport });
     const { workspaceId } = await h.ok('/canvas/workspace');
     for (const levelId of CANVAS_LEVEL_IDS) for (const task of getCanvasTaskSet(levelId)!.cases) {
-      const scope = { canvasVersion: '2.0.0', workspaceId, levelId, scope: { kind: 'case', taskSetVersion: '3.0.0', caseId: task.caseId } };
+      const scope = { canvasVersion: '2.0.0', workspaceId, levelId, scope: { kind: 'case', taskSetVersion: '4.0.0', caseId: task.caseId } };
       const latest = await h.ok<{ run: CanvasRunView | null }>('/canvas/latest-attempt', scope);
       expect(latest.run?.status, `${levelId}/${task.caseId}`).toBe('completed');
       expect(latest.run?.evaluation?.outcome, `${levelId}/${task.caseId}`).toBe('success');
@@ -61,7 +61,9 @@ describe('演示回放：第 1–4 关', () => {
       expect(draft?.outputBudgetMigration?.state, levelId).toBe('checked');
       expect(Object.keys(draft!.editorState.positions).sort(), levelId).toEqual(draft!.graph.nodes.map(node => node.id).sort());
     }
-    for (const levelId of [...CANVAS_LEVEL_IDS, 'session-control']) {
+    // 第一关没有入场教学。
+    expect(getLevelTutorial('connect-model')).toBeUndefined();
+    for (const levelId of [...CANVAS_LEVEL_IDS.slice(1), 'session-control']) {
       const tutorial = getLevelTutorial(levelId)!;
       const snapshot = await tutorials.load({ workspaceId: first.workspaceId, origin: 'test', levelId, introRevision: tutorial.introRevision }, tutorial);
       expect(snapshot.progress.completedAt, levelId).toBeTruthy();

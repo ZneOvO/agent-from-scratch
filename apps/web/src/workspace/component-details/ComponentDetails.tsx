@@ -13,6 +13,7 @@ import type { ComponentDetailsTab } from '../../editor/sharedcanvas/visual-model
 import { applyConfigurationCommit, configurationDraft, configurationRequest, withConnectionCommit } from './configuration';
 import type { ConfigurationCommitRequest, ConfigurationCommitResult, ConfigurationDraft, SharedConfigurationSummary, SharedSettingsSection } from './configuration';
 import { Icon } from '../../ui/Icon';
+import { guidedLevel } from '../../levels/canvas';
 import { Done } from '../../ui/Done';
 import { useExit } from '../../ui/motion';
 import type { DetailActivation, DetailContentResponse, RunDetailModel } from './run-detail-model';
@@ -47,6 +48,8 @@ export interface ComponentDetailsProps {
   onTabChange?(tab: ComponentDetailsTab): void;
   /** Panel only: whether the fields differ from what is saved. */
   onDirtyChange?(dirty: boolean): void;
+  /** 跟着任务走的关卡：本轮用户消息里装着哪封信。写了就代替“这次的问题”。 */
+  letter?: { title: string; scope: string; text: string; write?: { label: string; run(): void } };
   /** Panel only: asks before unapplied edits are dropped in favour of something else. */
   leavePrompt?: { discard(): void; stay(): void } | null;
   connection?: Omit<CanvasCredentialPanelProps, 'disabled' | 'commit'> & {
@@ -147,7 +150,8 @@ function DetailsSelection(props: ComponentDetailsProps) {
           {props.allowEntryEditing !== false && <label className="detail-check"><input type="checkbox" checked={draft.entry} onChange={e => update({ entry: e.target.checked })} />从这里开始运行<HelpTip topic="entry" /></label>}
         </fieldset>}
         <div className="detail-source-list">
-          {(node.kind === 'input.current' || node.kind === 'input.history') && <SourceCard title={node.kind === 'input.current' ? '这次的问题' : '之前的对话'} scope={props.shared.target.kind === 'case' ? '正式题的内容是固定的' : '练习时可以修改'}>
+          {node.kind === 'input.current' && props.letter ? <SourceCard title={props.letter.title} scope={props.letter.scope}><StructuredValue value={props.letter.text} />{props.letter.write && <button disabled={busy} onClick={props.letter.write.run}>{props.letter.write.label}</button>}</SourceCard>
+          : (node.kind === 'input.current' || node.kind === 'input.history') && <SourceCard title={node.kind === 'input.current' ? '这次的问题' : '之前的对话'} scope={props.shared.target.kind === 'case' ? '正式题的内容是固定的' : '练习时可以修改'}>
             {props.shared.target.kind === 'teaching' ? node.kind === 'input.current' ? <StructuredValue value={props.shared.target.currentInput} /> : <MessageList messages={props.shared.target.history} empty="还没有历史消息。" /> : <p>点“查看任务”可以看到这道题的全文。</p>}
             {props.shared.target.kind === 'teaching' && props.onRequestSharedSettings && <button disabled={busy} onClick={() => openShared('input')}>{node.kind === 'input.current' ? '修改问题' : '查看和修改历史'}</button>}
           </SourceCard>}
@@ -203,7 +207,7 @@ function RunDetails({ view, readContent }: { view: RunDetailModel; readContent?:
   // A model call reads best as the conversation it was; its raw ports stay in the developer view.
   const conversational = Boolean(activation && !devInfo && (activation.modelCalls.length || activation.toolCalls.length));
   return <>
-    {run && <div className="detail-run-meta"><strong className={`detail-run-status status-${run.status}`}>{runStatuses[run.status]}</strong><span>{run.target.kind === 'teaching' ? `练习 · 第 ${run.target.round} 轮` : devInfo ? `正式题 · ${run.target.caseId}` : '正式题'}</span><span>{new Date(run.createdAt).toLocaleString('zh-CN', { hour12: false })}</span>{view.activations.length > 1 && <span>执行了 {view.activations.length} 次</span>}</div>}
+    {run && <div className="detail-run-meta"><strong className={`detail-run-status status-${run.status}`}>{runStatuses[run.status]}</strong>{!guidedLevel(run.levelId) && <span>{run.target.kind === 'teaching' ? `练习 · 第 ${run.target.round} 轮` : devInfo ? `正式题 · ${run.target.caseId}` : '正式题'}</span>}<span>{new Date(run.createdAt).toLocaleString('zh-CN', { hour12: false })}</span>{view.activations.length > 1 && <span>执行了 {view.activations.length} 次</span>}</div>}
     {view.difference === 'different' && <p className="detail-notice">这是修改之前那次运行的记录。</p>}
     {devInfo && run && view.difference === 'unknown' && <p className="detail-muted">当前方法或输入身份尚未完整核对。旧快照仅供阅读，评测资格由工作台单独检查。</p>}
     {view.status !== 'executed' && <div className="detail-empty" role="status"><strong>{view.status === 'loading' ? '正在读取' : view.status === 'no-run' ? '还没运行' : view.status === 'unavailable' ? '读不到运行记录' : '这次运行没有执行到这个组件'}</strong><p>{view.message}</p></div>}

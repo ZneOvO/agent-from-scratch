@@ -24,6 +24,7 @@
 | `context/` | 用量和上下文页：`context-usage.ts` 算每部分占多少，`ContextView.tsx` 显示。见下面“用量和上下文页” |
 | `editor/sharedcanvas/` | 画布组件 `TeachingCanvas`（基于 `@xyflow/react`）：节点外观、端口中文名（`visual-model.ts`）、连线、手势、布局 |
 | `editor/loop/`、`editor/session/` | 第五关起的内核编辑器：`SessionKernelEditor` 里面用 `LoopEditor` |
+| `levels/canvas/` | 画布关卡的任务和引导。规则在 `guide.ts`，第一关的三个任务在 `level-01.ts`，右侧引导 `GuideRail.tsx`，运行结果 `LetterResults.tsx`，打不通的卡片 `trouble.ts`，随手查 `lookup.ts`，把工作台的状态接过来的 `use-canvas-guide.ts`。第 2–4 关改成新形式时在 `index.ts` 登记 |
 | `levels/session/` | 会话关卡的页面骨架 `SessionWorkspace`（四个标签：`lesson`、`kernel`、`sessions`、`delivery`）、任务卡、输入列表、连接。一关的页面定义写法在 `page.ts`，登记在 `pages.ts`，每关自己的文字和作品显示在 `level-05/` 到 `level-08/`。第八关的标签多一个“记忆”（`level-08/MemoryPanel.tsx`），课程页有工具设置和对照（`level-08/MemoryLesson.tsx`）。`ContextPanel.tsx` 是上下文面板：教学窗口、压缩、撤销、试两种设置、压缩设置 |
 | `levels/course.tsx` | `initializeCourseDraft`，由 `main.tsx` 传入。现在只在打开第五关时被调用，而它只处理第一、三关的草稿，所以实际不改任何东西 |
 | `tutorials/` | 教学页，见 [tutorials/README.md](src/tutorials/README.md) |
@@ -103,7 +104,7 @@
 
 没有 API key 也能看第 1–5 关怎么跑。做法记在[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.11 节。2026-12-17 定了要改成自己动手走完整流程（9.17 节），代码还没改。
 
-- **入口**：连接面板和课程导航有“没有 API key？先看演示”，每关顶栏有“看演示”。都是普通链接，打开同一个页面加 `?demo`（或 `?demo=<关卡 id>`）。“退出演示”回到不带 `?demo` 的地址。
+- **入口**：连接面板的“还没有 API key？”里有“先看演示”，课程导航有“没有 API key？先看演示”，每关顶栏有“看演示”，第一关的引导里有“去演示”。都是普通链接，打开同一个页面加 `?demo`（或 `?demo=<关卡 id>`）。“退出演示”回到不带 `?demo` 的地址。
 - **和学习时的区别只有三处**：模型的回复来自回放脚本；数据另存一份；成绩记成 `test`，不算通关，不解锁。工具、预检、判分、存档都照常执行。演示里页面不允许连任何模型服务。
 - **文件**（`src/demo/`）：
 
@@ -111,7 +112,7 @@
 | --- | --- |
 | `entry.ts` | 地址怎么认（`demoRequest`）、进出演示的链接（`demoEntry`）、演示用的存储名字（`DEMO_STORAGE`）、给界面组件用的 `DemoContext` |
 | `start.tsx` | `createDemoRuntime()`：装上带回放的本地后端和演示自己的存储；`DemoApp`：先显示准备进度，准备好以后渲染平时的 `WorkspaceApp` |
-| `director.ts` | `seedDemo()`：用参考方案把第 1–4 关的练习和正式题各跑一遍（18 次运行），写草稿，把入场教学标成读过，绑占位连接。跑过的不重跑，看演示的人改过的草稿不覆盖 |
+| `director.ts` | `seedDemo()`：用参考方案把第 1–4 关的练习和正式题各跑一遍（17 次运行），写草稿，把入场教学标成读过，绑占位连接。跑过的不重跑，看演示的人改过的草稿不覆盖 |
 | `graphs.ts` | 各关的参考方案（画布图）和第二关各轮练习的图。端到端测试和教学录像也用 |
 | `lost-and-found.ts` | 第八关的回放。只看这次收到的消息：系统提示里带了哪几条站长的习惯、声明了哪几个工具、资料读回来没有。所以“记忆”没接上，新对话里的回信真的不照习惯写；记习惯一次回复两条 |
 | `rain-night.ts` | 第六关的回放。只看这次真正收到的消息来回答，所以压缩时丢了的要求，公告里真的会漏；用量按字数模拟 |

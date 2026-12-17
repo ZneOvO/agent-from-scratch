@@ -1,0 +1,64 @@
+// 右侧一栏：引导、组件详情、运行结果怎么让位。
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { guidedLevel } from '../src/levels/canvas';
+import { GuideRail } from '../src/levels/canvas/GuideRail';
+import type { GuideRailProps } from '../src/levels/canvas/GuideRail';
+import { guideView } from '../src/levels/canvas/guide';
+import type { GuideProgress, GuideSituation } from '../src/levels/canvas/guide';
+import { runTrouble } from '../src/levels/canvas/trouble';
+
+const level = guidedLevel('connect-model')!, node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, config: {} });
+const situation: GuideSituation = { graph: { version: '2.0.0', nodes: [node('llm.call')], edges: [], entryNodeId: null, bindings: [] }, connected: false, hired: false, inspected: 'llm.call', passed: false, looked: false, finished: false };
+const view = (task = 1, change: Partial<GuideSituation> = {}, progress: Partial<GuideProgress> = {}) => guideView(level, { task, looked: false, finished: false, ...progress }, { ...situation, ...change });
+const spies = () => ({ act: vi.fn(), next: vi.fn(), fix: vi.fn(), replayOpening: vi.fn(), onHidden: vi.fn() });
+const props = (change: Partial<GuideRailProps> = {}): GuideRailProps => ({ level, view: view(), trouble: null, model: null, service: 'DeepSeek', reaction: null, running: false, panel: null, nextLevel: '进入第二关', ...spies(), ...change });
+const details = <aside data-testid="details"><input aria-label="API key" /></aside>;
+const strip = () => document.querySelector<HTMLElement>('.guide-strip'), overlay = () => document.querySelector('.guide-over'), press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const bad = runTrouble([{ code: 'CREDENTIAL_INVALID', message: '', severity: 'error', source: 'provider', path: [], retryable: false }], 'DeepSeek', false, String);
+
+beforeEach(() => { localStorage.clear(); HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; }; });
+afterEach(cleanup);
+
+it('平时整栏是引导；打开详情就让成一条，写着当前这一步的整句话；关掉又回来', () => {
+  const ui = render(<GuideRail {...props()} />);
+  expect(screen.getByRole('heading', { name: '接通电话线' })).toBeTruthy(); expect(strip()).toBeNull(); expect(document.querySelector('li[aria-current=step] strong')?.textContent).toBe('粘贴 API key，点“保存并连接”');
+  ui.rerender(<GuideRail {...props({ panel: details })} />);
+  expect(strip()?.textContent).toContain('任务 1 · 第 3 / 4 步粘贴 API key，点“保存并连接”'); expect(screen.queryByRole('heading', { name: '接通电话线' })).toBeNull(); expect(screen.getByTestId('details')).toBeTruthy();
+  ui.rerender(<GuideRail {...props()} />); expect(strip()).toBeNull(); expect(screen.getByRole('heading', { name: '接通电话线' })).toBeTruthy();
+});
+it('点顶条，完整的引导盖在上面，详情没有重新挂载，填了一半的东西还在；Esc、点别处、再点一下都收回去', () => {
+  const ui = render(<><button>画布</button><GuideRail {...props({ panel: details })} /></>), field = screen.getByLabelText('API key') as HTMLInputElement;
+  fireEvent.change(field, { target: { value: '填了一半' } }); fireEvent.click(strip()!);
+  expect(overlay()?.textContent).toContain('接通电话线'); expect(strip()?.getAttribute('aria-expanded')).toBe('true'); expect(screen.getByLabelText('API key')).toBe(field); expect(field.value).toBe('填了一半');
+  const escaped = vi.fn(); document.body.addEventListener('keydown', escaped); fireEvent.keyDown(field, { key: 'Escape' }); expect(overlay()).toBeNull(); expect(escaped).not.toHaveBeenCalled(); expect(document.activeElement).toBe(strip()); document.body.removeEventListener('keydown', escaped);
+  fireEvent.click(strip()!); fireEvent.pointerDown(screen.getByRole('button', { name: '画布' })); expect(overlay()).toBeNull();
+  fireEvent.click(strip()!); fireEvent.click(strip()!); expect(overlay()).toBeNull(); ui.unmount();
+});
+it('打不通时顶条变红，引导最上面是卡住了的卡片；按钮去改设置', () => {
+  localStorage.setItem('agent-learning-staff', '{"id":"dragon","name":""}');
+  const given = props({ view: view(2, { connected: true }), trouble: bad, reaction: 'level-01/card', model: 'deepseek-flash' }), ui = render(<GuideRail {...given} panel={details} />);
+  expect(strip()?.dataset.tone).toBe('bad'); expect(strip()?.textContent).toContain('401：API key 不对'); expect(strip()?.textContent).toContain('是不是电话卡不对');
+  ui.rerender(<GuideRail {...given} />); expect(screen.getByRole('alert').textContent).toContain('这通没打通：401，API key 不对'); press('打开 LLM Call 的设置'); expect(given.fix).toHaveBeenCalledWith('connection');
+});
+it('做完一个任务：顶条变绿，展开有章、学到了什么和下一个任务；最后一个任务去下一关', () => {
+  const done = props({ view: view(1, { connected: true, hired: true }) }), ui = render(<GuideRail {...done} panel={details} />);
+  expect(strip()?.dataset.tone).toBe('done'); expect(strip()?.textContent).toContain('读完了，点这里继续'); fireEvent.click(strip()!); expect(overlay()?.textContent).toContain('学到了：LLM Call 把你的话交给模型'); expect(document.querySelector('.guide-stamp')?.textContent).toBe('线通了');
+  press('下一个任务：回第一封信'); expect(done.next).toHaveBeenCalledTimes(1); expect(overlay()).toBeNull();
+  const last = props({ view: view(3, { connected: true, hired: true, passed: true, looked: true, finished: true }) }); ui.rerender(<GuideRail {...last} />); expect(document.querySelector<HTMLElement>('.guide-stamp')?.dataset.big).toBe('true'); press('进入第二关'); expect(last.next).toHaveBeenCalledTimes(1);
+});
+it('步骤上的按钮：接电话；最后一个任务能跳过不看', () => {
+  const first = props({ view: view(1, { connected: true }) }), ui = render(<GuideRail {...first} />); press('接电话'); expect(first.act).toHaveBeenCalledWith('ring');
+  const last = props({ view: view(3, { connected: true, hired: true, passed: true }) }); ui.rerender(<GuideRail {...last} />); press('不看了，收好信'); expect(last.act).toHaveBeenCalledWith('finish');
+});
+it('收起以后只留一个小标签，打开详情也不出顶条；出了错亮一个点；记得住', () => {
+  const given = props(), ui = render(<GuideRail {...given} />); press('收起引导');
+  expect(given.onHidden).toHaveBeenLastCalledWith(true); expect(document.querySelector('.guide-tab')?.textContent).toBe('引导 1/3'); expect(document.querySelector('.guide-dot')).toBeNull();
+  ui.rerender(<GuideRail {...given} panel={details} />); expect(strip()).toBeNull(); expect(screen.getByTestId('details')).toBeTruthy();
+  ui.rerender(<GuideRail {...given} trouble={bad} />); expect(document.querySelector('.guide-dot')).toBeTruthy();
+  ui.unmount(); render(<GuideRail {...props()} />); expect(document.querySelector('.guide-tab')).toBeTruthy(); press(/展开引导/); expect(screen.getByRole('heading', { name: '接通电话线' })).toBeTruthy();
+});
+it('做完的任务能翻回去看，不影响现在做到哪', () => {
+  render(<GuideRail {...props({ view: view(2, { connected: true }) })} />); press('1 接通电话线'); expect(screen.getByRole('heading', { name: '接通电话线' })).toBeTruthy(); press('回到现在的任务'); expect(screen.getByRole('heading', { name: '回第一封信' })).toBeTruthy();
+});

@@ -28,7 +28,7 @@ it('只有这次保存连上了才打对勾；打开一个早就连好的面板�
   const h = await fixture(), done = () => document.querySelector('.ui-done'); const view = render(<CanvasCredentialPanel {...h.props} />);
   expect(done()).toBeNull();
   fireEvent.change(screen.getByLabelText('API key'), { target: { value: dummy } }); fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));
-  await waitFor(() => expect(done()?.textContent).toBe('已连接。点“运行”时才会调用模型。'));
+  await waitFor(() => expect(done()?.textContent).toBe('已连接。key 能不能用，第一次运行才知道。'));
   view.unmount(); render(<CanvasCredentialPanel {...h.props} />); expect(document.querySelector('.connection-phase')!.textContent).toBe('已连接'); expect(done()).toBeNull();
   h.commit.mockResolvedValue({ ok: false, message: 'fixture 保存失败' }); fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));
   await screen.findByText('fixture 保存失败'); expect(done()).toBeNull();

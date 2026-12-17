@@ -1,0 +1,16 @@
+// 随手查：要用的时候才翻的几条。一条两三句。
+/** 服务的名字夹在汉字中间：英文名字两边空一格，中文名字不空。 */
+export const spaced = (name: string): string => `${/^[a-z\d]/i.test(name) ? ' ' : ''}${name}${/[a-z\d]$/i.test(name) ? ' ' : ''}`;
+export interface LookupEntry { readonly title: string; readonly text: string }
+/** 怎么申请 key。连接面板和随手查都用这一份。 */
+export const keyHelp = (service: string): string => service === 'DeepSeek'
+  ? '打开 platform.deepseek.com，登录，在 API keys 页面新建一个，复制下来。账户里要先有余额。key 像密码，只填在 LLM Call 里，别写进信里、截图里或公开的代码里。'
+  : `到${spaced(service)}的开放平台登录，新建一个 API key，复制下来。账户里要先有余额。key 像密码，只填在 LLM Call 里，别写进信里、截图里或公开的代码里。`;
+export const lookupEntries = (service: string): readonly LookupEntry[] => [
+  { title: '申请 API key', text: keyHelp(service) },
+  { title: '电话打不通怎么办', text: `401 是 key 不对，重新粘贴一次。402 是没有余额，去${spaced(service)}平台充值。429 是太频繁，等一会儿。连不上就检查网络。` },
+  { title: '花多少钱', text: '按 token 收费，输入和输出分开算，价格在服务商的网站上查。只有点“运行”才花钱；连接、改画布和核对都不花。想省一点，就在信里写清要多长。' },
+  { title: '换别家模型', text: '双击 LLM Call，在“模型服务”里选一家，地址会自动填好。模型名称要照那家的 API 文档填，不是网页上看到的产品名。' },
+  { title: '记住连接和凭据文件', text: 'key 默认只留在这个页面里，刷新就没了。勾“记住连接”会存在这个浏览器里，没有加密，公用电脑别勾。“导出凭据文件”里的 key 是明文，自己保管好。' },
+  { title: '画布怎么用', text: '点一下或拖动组件箱里的组件，就加到画布上。从右边的端口拖到左边的端口，就连上线。选中以后按 Delete 删除，Ctrl+Z 撤销。' },
+];
