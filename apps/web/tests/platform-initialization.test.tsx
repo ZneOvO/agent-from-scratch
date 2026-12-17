@@ -14,6 +14,12 @@ import { canvasApi } from '../src/workspace/canvas-api';
 import { LEARNER_SELECTED_LEVEL } from '../src/demo/entry';
 import { getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
 const authority = vi.hoisted(() => ({ state: { phase: 'unknown', sessions: [], activeSession: null, canEdit: false, canStart: false, canDeliver: false, error: 'controlled test recovery pending' }, recover: vi.fn(async (): Promise<void> => undefined), flush: vi.fn(async () => undefined) }));
+// 第一到第四关没有入场教学。门禁和阅读进度的保存用样例教学来测：第四关借用它，不另造教学文件。
+vi.mock('../src/tutorials/catalog', async importOriginal => {
+  const actual = await importOriginal<typeof import('../src/tutorials/catalog')>();
+  const { fixtureTutorial } = await import('../src/tutorials/harness/fixture');
+  return { ...actual, getLevelTutorial: (levelId: string) => levelId === 'build-loop' ? fixtureTutorial : actual.getLevelTutorial(levelId) };
+});
 vi.mock('../src/levels/session/lifetime', () => ({ sessionControlFor: async () => ({ recover: authority.recover, flush: authority.flush }), useSessionStates: () => new Map([['session-control', authority.state]]) }));
 const closes: (() => Promise<void>)[] = [];
 afterEach(async () => { cleanup(); await Promise.all(closes.splice(0).map(close => close())); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -22,13 +28,16 @@ it('platform initialization never grants editor permissions over controller reco
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; };
+  // 样例教学里有录像页，jsdom 不会播放。
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ workspaceId: 'a856331e-4904-4d23-a975-724ea947c761' })));
   vi.spyOn(canvasApi, 'workspace').mockResolvedValue({ workspaceId: 'a856331e-4904-4d23-a975-724ea947c761', origin: 'test' });
   vi.spyOn(canvasApi, 'catalog').mockImplementation(async id => ({ taskSet: getCanvasTaskSet(id)!, available: id === 'connect-model' || id === 'compose-messages' || id === 'call-tools' || id === 'build-loop', passed: false, lockedReason: null, teaching: { completedRounds: 0, totalRounds: 1, currentRound: 1, readyForCases: false } }));
   vi.spyOn(canvasApi, 'lastPassed').mockResolvedValue({ completion: null, execution: null });
   vi.spyOn(canvasApi, 'latest').mockResolvedValue({ result: { ok: false, diagnostics: [], inputIdentity: undefined }, run: null });
-  // 第一到第三关没有入场教学，所以从第四关打开。
+  // 从借用了样例教学的第四关打开。
   localStorage.setItem(LEARNER_SELECTED_LEVEL, 'build-loop');
   const api = new HttpApiClient();
   vi.spyOn(api, 'getSession').mockRejectedValueOnce(new ApiFailure('SESSION_EXPIRED', 'missing', [], 'missing'));

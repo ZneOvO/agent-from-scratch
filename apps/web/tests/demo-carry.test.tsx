@@ -24,7 +24,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it('只记跟着任务走的关；画布清空了就不记；记录坏了当没有', () => {
-  noteCarry('build-loop', { ...built(), graph: demoGraph('build-loop') }); expect(readCarry()).toBeNull();
+  noteCarry('session-control', { ...built(), graph: demoGraph('build-loop') }); expect(readCarry()).toBeNull();
   noteCarry(LEVEL, built()); expect(readCarry()).toMatchObject({ wanted: false, levels: { [LEVEL]: { task: 3, finished: true } } });
   // 记下来的只有方案和走到哪，没有连接、记录和占位 key。
   expect(Object.keys(JSON.parse(localStorage.getItem(DEMO_STORAGE.carry)!).levels[LEVEL]).sort()).toEqual(['budgetPolicy', 'editorState', 'finished', 'graph', 'maxModelCalls', 'task']);

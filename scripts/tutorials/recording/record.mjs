@@ -41,7 +41,7 @@ await mkdir(root, { recursive: true });
 const button = (p, name) => p.getByRole('button', { name, exact: true });
 const tab = (p, name) => p.getByRole('tab', { name, exact: true });
 
-async function open(level, prepareDraft) {
+async function open(level) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } }), page = await context.newPage(), errors = [], external = [], requests = [];
   await context.route(url => url.origin !== origin, async route => {
     const request = route.request(), url = new URL(request.url());
@@ -58,9 +58,8 @@ async function open(level, prepareDraft) {
   const api = async (path, body) => page.evaluate(async ({ path, body }) => { const answer = await window.fetch('/api/v1' + path, body === undefined ? { method: 'GET' } : { method: 'POST', body: JSON.stringify(body) }); if (!answer.ok) throw Error(path + ' ' + answer.status + ' ' + await answer.text()); return answer.json(); }, { path, body });
   // 第一关从头开始录；后面的关卡先把前面的题真的做完，这段不录。
   const { workspaceId } = level === 'connect-model' ? await api('/canvas/workspace') : await passLevels(api, { secret: saved[0].secret, lastLoop: twoModelLoop() });
-  // 草稿用演示的参考方案，由页面自己的代码生成；片段可以再改成它要的开场。
+  // 草稿用演示的参考方案，由页面自己的代码生成。
   const drafts = await page.evaluate(async workspaceId => { const { demoDraft } = await import('/src/demo/director.ts'); /* 演示草稿认一个存好的占位连接，录像里没有存，去掉它。 */ return Object.fromEntries(['connect-model', 'compose-messages', 'call-tools', 'build-loop'].map(id => { const { connectionSelections: _placeholder, ...draft } = demoDraft(workspaceId, id); return [id, draft]; })); }, workspaceId);
-  if (prepareDraft) prepareDraft(drafts[level]);
   await page.evaluate(async ({ drafts, workspaceId, level, saved }) => {
     const put = (name, store, rows, keyPath) => new Promise((resolve, reject) => { const r = indexedDB.open(name); r.onupgradeneeded = () => r.result.createObjectStore(store, keyPath ? { keyPath } : undefined); r.onerror = () => reject(r.error); r.onsuccess = () => { const db = r.result, tx = db.transaction(store, 'readwrite'); for (const [key, value] of rows) tx.objectStore(store).put(value, ...(keyPath ? [] : [key])); tx.oncomplete = () => { db.close(); resolve(); }; }; });
     await put('agent-learning-workbench-v2', 'drafts', Object.entries(drafts).map(([id, draft]) => [workspaceId + '/' + id, draft]));
@@ -143,16 +142,6 @@ async function record(id, state, size, initialTarget, posterPhase, action) {
 }
 
 const jobs = {
-  'l4-layers': async () => {
-    // The level 4 graph is too large to read whole. The initial viewport (layout only, not a change to the
-    // work) puts two connected components just above the toolbar, so the layer buttons and the ports share a shot.
-    let focus = [];
-    const state = await open('build-loop', draft => { focus = ['history.loop', 'llm.call'].map(kind => draft.graph.nodes.find(n => n.kind === kind).id); const at = focus.map(id => draft.editorState.positions[id]), zoom = .9, left = Math.min(...at.map(a => a.x)), right = Math.max(...at.map(a => a.x)) + 264, bottom = Math.max(...at.map(a => a.y)) + 280; draft.editorState.viewport = { x: 590 - (left + right) / 2 * zoom, y: 742 - bottom * zoom, zoom }; draft.editorState.selectedNodeIds = []; draft.editorState.selectedEdgeIds = []; }), p = state.page;
-    await p.locator('.canvas-view-menu > summary').click(); await p.getByLabel('显示执行端口', { exact: true }).uncheck(); await p.locator('.canvas-view-menu').evaluate(menu => { menu.open = false; }); await p.waitForTimeout(400);
-    await record('l4-layers', state, [1120, 620], '.canvas-toolbar,' + focus.map(id => `.canvas-node[data-node-id="${id}"]`).join(','), 'control', async ({ page, mark }) => {
-      await tap(state, button(page, '数据')); await mark('data'); await tap(state, button(page, '执行')); await expect(page.locator('.canvas-port.control-port')).not.toHaveCount(0); await mark('control'); await tap(state, button(page, '全部')); await mark('both');
-    });
-  },
   'l5-sessions': async () => {
     const state = await open('session-control'), p = state.page; await tab(p, '会话').click();
     await record('l5-sessions', state, [1120, 620], '.session-list h3,.session-list button,.session-main', 'back-to-a', async ({ page, mark, frameRegion }) => {

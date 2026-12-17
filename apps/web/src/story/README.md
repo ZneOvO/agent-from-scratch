@@ -2,7 +2,7 @@
 
 “AI 驿站”里员工的形象、气泡、剧情对话框和全部台词。设定见[主线设定](../../../../docs/plans/browser-only/storyline.md)，写台词的规矩见[学习体验规范](../../../../docs/plans/learner-experience/standards.md)第十二节，样子见[视觉与交互规范](../../../../docs/plans/ui-refresh-b/visual-spec.md)第 7 节。
 
-第 1–8 关都接上了。第一到三关在右侧引导最上面（`levels/canvas/GuideRail.tsx`，什么时候说哪句在 `levels/canvas/level-01-story.ts`、`level-02-story.ts`、`level-03-story.ts`）；第 4 关在画布左上角的引导上方（`workspace/CanvasWorkbench.tsx`，什么时候说哪句在 `workspace/canvas-story.ts`）；第 5–8 关在右侧任务卡上方（`levels/session/level-0*/progress.ts`）。
+第 1–8 关都接上了。第一到四关在右侧引导最上面（`levels/canvas/GuideRail.tsx`，什么时候说哪句在 `levels/canvas/level-01-story.ts` 到 `level-04-story.ts`）；第 5–8 关在右侧任务卡上方（`levels/session/level-0*/progress.ts`）。
 
 ## 先看一眼
 

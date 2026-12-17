@@ -95,31 +95,34 @@ test('第三关演示：从第二关搭好的六样开始，先听听她怎么�
   expect(model.requests).toHaveLength(0);
 });
 
-const levels = [['build-loop', '搭建循环']] as const;
-for (const [id, title] of levels) {
-  test(`第 4 关演示：${title}`, async ({ page, model }) => {
-    await page.goto(`/?demo=${id}`);
-    await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole('region', { name: `${title}工作台` })).toBeVisible();
-    await expect(page.locator('dialog.tutorial-player')).toHaveCount(0);
-    await button(page, '运行').click();
-    const evaluate = button(page, '评测本次结果'); await expect(evaluate).toBeEnabled({ timeout: 60_000 }); await evaluate.click();
-    await expect(page.getByText('本题通过').first()).toBeVisible();
-    // 回放没有真实用量，按字数估，写明“约”。有上下文页；第四关一次运行调用好几次，可以往前翻。
-    // 结果弹窗出来得晚一点，先等到它再关，不然它会盖住后面要点的按钮。
-    const result = page.locator('dialog[data-feedback-dialog]'); await expect(result).toBeVisible(); await page.keyboard.press('Escape'); await expect(result).toBeHidden(); await openResults(page);
-    await expect(page.getByTestId('usage-line')).toContainText('按字数估的');
-    const context = page.getByRole('region', { name: '上下文', exact: true }); await expect(context).toHaveCount(1);
-    if (id === 'build-loop') {
-      await expect(context).toContainText('工具结果'); await context.getByRole('button', { name: '上一次' }).click();
-      while (await context.getByRole('button', { name: '上一次' }).isEnabled()) await context.getByRole('button', { name: '上一次' }).click();
-      await expect(context).toContainText('第 1 次调用'); await expect(context).not.toContainText('工具结果');
-    }
-    // 模型的回复来自回放：一个请求都没有发给模型服务，学习者自己的库也没有建出来。
-    expect(model.requests).toHaveLength(0);
-    expect((await databases(page)).filter(name => !name.startsWith('agent-learning-demo-') && !name.startsWith('agent-learning-canvas-runs-v1-test-'))).toEqual([]);
-  });
-}
+test('第四关演示：从第三关搭好的八样开始，先听听她怎么答，再一路“帮我做这一步”到通关', async ({ page, model }) => {
+  await page.goto('/?demo=build-loop');
+  await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 }); await expect(page.locator('.canvas-node')).toHaveCount(8);
+  await expect(page.locator('dialog.tutorial-player')).toHaveCount(0);
+  const announce = page.locator('.guide-announce'); await announce.waitFor({ state: 'attached' });
+  const help = async (step: string) => { await expect(announce).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };
+  // 执行线一步接一根，同一句话要按好几次，直到换成下一步。
+  const again = async (step: string) => { await expect(announce).toContainText(step, { timeout: 60_000 }); for (let i = 0; i < 12 && (await announce.textContent())?.includes(step); i++) { await button(page, '帮我做这一步').first().click(); await page.waitForTimeout(200); } await expect(announce).not.toContainText(step); };
+  const done = async (task: string, next: string) => { await expect(announce).toContainText(`${task} 完成`, { timeout: 60_000 }); await page.locator('.guide-strip').click(); await button(page, next).click(); };
+  // 导入：第三关的方案，跑腿的只取回一份就停了，资料原样放到出口。
+  await help('点“运行”，听听她怎么答'); await help('看看她被叫了几次');
+  await done('导入', '下一个任务：递回她手上');
+  await expect(page.getByRole('region', { name: '问题清单' })).toContainText('一趟不够');
+  await help('放上“历史回传”'); await help('接上原来的消息'); await help('接上她的回复'); await help('接上取回的资料'); await help('删掉取回的资料直通出口的线'); await help('把新的消息放到出口');
+  await help('定起点'); await again('接执行线'); await help('点“运行”，看看出口这回放了什么');
+  await done('任务 1', '下一个任务：看完再回');
+  await help('放上“是否有工具请求”'); await help('放上“循环历史”'); await help('把原来的消息交给循环历史'); await help('从循环历史交给电话线'); await help('从循环历史交给历史回传');
+  await help('把接好资料的消息交回循环历史'); await help('让判断看她填没填单子'); await help('删掉历史回传连到出口的线'); await help('把她的回信放到出口');
+  await again('把循环历史和判断接进执行线'); await help('让历史回传转回循环历史'); await help('点“运行”，看看出口这回放了什么');
+  await done('任务 2', '下一个任务：查完再查');
+  await help('点“运行”，这回要两份资料'); await help('看看她被叫了几次');
+  await done('任务 3', '下一个任务：三件事的资料卡');
+  await help('点“运行”，和导入那次比一比'); await expect(page.getByRole('region', { name: '前后对照' })).toContainText('导入那次', { timeout: 60_000 });
+  await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
+  // 模型的回复来自回放：一个请求都没有发给模型服务，学习者自己的库也没有建出来。
+  expect(model.requests).toHaveLength(0);
+  expect((await databases(page)).filter(name => !name.startsWith('agent-learning-demo-') && !name.startsWith('agent-learning-canvas-runs-v1-test-'))).toEqual([]);
+});
 
 test('第五关演示：五轮走完，A、B 两份作品通过检查，退出后自己的进度不变', async ({ page, model }) => {
   test.setTimeout(400_000); // 回放是一小段一小段给的，五轮两个会话大约要三分钟。

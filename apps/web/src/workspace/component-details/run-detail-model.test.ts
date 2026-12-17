@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
+import { LOOP_TWO_PAGES } from '../../../../../packages/levels/src/canvas-tasks';
+import { BUILD_LOOP_PROMPTS } from '../../../../../packages/levels/src/build-loop';
 import { fixtureCanvasService, fixtureCanvas, fixtureEditor, teachFixtureCanvas, FIXTURE_WORKSPACE, canvasNode } from '../../../../../tests/fixtures/canvas';
 import type { FixtureBehavior } from '../../../../../tests/fixtures/canvas';
 import type { CanvasEvidenceView } from '../canvas-api';
@@ -14,13 +15,13 @@ function model(view: CanvasEvidenceView, nodeId = 'call') { return buildRunDetai
 beforeAll(async () => {
   h = await fixtureCanvasService({ behavior });
   await teachFixtureCanvas(h, 'build-loop');
-  const success = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '6.0.0', caseId: 'loop-three-pages' }));
+  const success = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '7.0.0', caseId: 'loop-three-pages' }));
   completed = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, success.runId);
   const failureGraph = fixtureCanvas('build-loop'); failureGraph.nodes.find(n => n.id === 'tool')!.config.maxRequests = 1;
-  const failure = await h.run(h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(getCanvasTaskSet('build-loop')!.cases[1]!.input.task.currentInput), history: [] }, failureGraph));
+  const failure = await h.run(h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_TWO_PAGES.input.task.currentInput), history: [] }, failureGraph));
   failed = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, failure.runId);
   let release!: () => void; behavior.hold = new Promise<void>(resolve => { release = resolve; });
-  const before = h.counts().model, start = await h.service.start(h.sessionId, h.request('build-loop', { kind: 'case', taskSetVersion: '6.0.0', caseId: 'loop-two-pages' }));
+  const before = h.counts().model, start = await h.service.start(h.sessionId, h.request('build-loop', { kind: 'teaching', round: 1, currentInput: BUILD_LOOP_PROMPTS[1], history: [] }));
   for (let i = 0; i < 100 && h.counts().model === before; i++) await new Promise(resolve => setTimeout(resolve, 5));
   const stopping = h.service.cancel(h.sessionId, FIXTURE_WORKSPACE, start.handle.runId); await new Promise(resolve => setTimeout(resolve, 20)); release(); await stopping; delete behavior.hold;
   cancelled = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, start.handle.runId);

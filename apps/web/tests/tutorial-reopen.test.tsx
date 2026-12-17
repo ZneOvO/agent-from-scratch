@@ -7,6 +7,13 @@ import { TutorialGate, useWorkspaceTutorial } from '../src/tutorials/TutorialGat
 import type { WorkspaceTutorial } from '../src/tutorials/TutorialGate';
 import { TutorialProgressStore } from '../src/tutorials/progress-store';
 import type { TutorialProgress, TutorialScope } from '../src/tutorials/progress';
+import { fixtureTutorial } from '../src/tutorials/harness/fixture';
+// 门禁只认目录里有的关卡。用样例教学，不依赖正式目录里还剩哪一关。
+vi.mock('../src/tutorials/catalog', async importOriginal => {
+  const actual = await importOriginal<typeof import('../src/tutorials/catalog')>();
+  const { fixtureTutorial } = await import('../src/tutorials/harness/fixture');
+  return { ...actual, getLevelTutorial: (levelId: string) => levelId === fixtureTutorial.levelId ? fixtureTutorial : actual.getLevelTutorial(levelId) };
+});
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -18,7 +25,7 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-const tutorial = getLevelTutorial('build-loop')!;
+const tutorial = fixtureTutorial;
 const scope: TutorialScope = { workspaceId: 'reopen-fixture', origin: 'test', levelId: tutorial.levelId, introRevision: tutorial.introRevision };
 let gate: WorkspaceTutorial;
 function Surface({ store, levelId = tutorial.levelId, workspaceId = scope.workspaceId, entry = 0 }: { store: TutorialProgressStore; levelId?: string; workspaceId?: string; entry?: number }) {

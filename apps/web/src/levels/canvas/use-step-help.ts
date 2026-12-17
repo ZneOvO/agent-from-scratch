@@ -4,7 +4,7 @@ import type { RefObject } from 'react';
 import type { CanvasGraph } from '@agent-learning/contracts';
 import type { CanvasTransactionHandle, ComponentDetailsTab } from '../../editor/sharedcanvas';
 import { removeElements } from '../../editor/sharedcanvas/state';
-import { has, helpText, withCapability } from './guide';
+import { has, helpText, nextWire, withCapability } from './guide';
 import type { GuideStep } from './guide';
 
 export interface StepHelpInput {
@@ -46,7 +46,13 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
     const { help } = step;
     switch (help.does) {
       case 'add': for (const kind of help.kinds) if (!has(graph, kind)) input.canvas.current?.add(kind); return;
-      case 'wire': { const from = node(help.wire.from.kind), to = node(help.wire.to.kind); if (from && to) input.canvas.current?.connect({ nodeId: from, port: help.wire.from.port }, { nodeId: to, port: help.wire.to.port }); return; }
+      case 'wire': case 'chain': {
+        const wire = help.does === 'wire' ? help.wire : nextWire(graph, help.wires);
+        const from = wire && node(wire.from.kind), to = wire && node(wire.to.kind);
+        if (wire && from && to) input.canvas.current?.connect({ nodeId: from, port: wire.from.port }, { nodeId: to, port: wire.to.port });
+        return;
+      }
+      case 'entry': { const id = node(help.kind); if (id) input.canvas.current?.commit(current => ({ ...current, graph: { ...current.graph, entryNodeId: id } }), { reason: '定起点', semantic: true }); return; }
       case 'open': { const id = node(help.kind); if (id) input.open(id, help.tab); return; }
       case 'unwire': {
         const ids = graph.edges.filter(edge => edge.kind === 'data' && edge.to.port === help.port.port && graph.nodes.find(item => item.id === edge.to.nodeId)?.kind === help.port.kind).map(edge => edge.id);

@@ -2,9 +2,9 @@
 
 这里是教学页的内容源文件，以及生成图解、录像和素材清单的工具。产品只读取生成好的目录和随包素材，运行时不依赖这个目录。
 
-- 现在的规模：3 关（第四到第六关），20 页入场教学，17 个主题共 44 页，合计 64 页；登记了 3 段录像，现在用着 1 段，另外 2 段等重录（见第三节）。`contentVersion` 第四、五关是 2.3.3，第六关是 1.1.0；`introRevision` 第四、五关是 3，第六关是 1。
-- 第一到第三关没有教学页，讲解写在 `apps/web/src/levels/canvas/`。第一关原来的内容和 3 段录像、第二关原来的内容和 1 段录像（`l2-history`）、第三关原来的内容和 1 段录像（`l3-results`），2026-12-17 删了。
-- 产物：目录 `apps/web/src/tutorials/catalog/tutorials.json`；素材 `apps/web/public/tutorials/`（图解 `diagrams/v4`，录像 `video/v6`、`video/v7`，清单 `media-manifest.json`）。
+- 现在的规模：2 关（第五、六关），15 页入场教学，11 个主题共 31 页，合计 46 页；登记了 2 段录像，都等重录（见第三节），现在没有在用的录像。`contentVersion` 第五关是 2.3.3，第六关是 1.1.0；`introRevision` 第五关是 3，第六关是 1。
+- 第一到第四关没有教学页，讲解写在 `apps/web/src/levels/canvas/`。第一关原来的内容和 3 段录像、第二关原来的内容和 1 段录像（`l2-history`）、第三关原来的内容和 1 段录像（`l3-results`）、第四关原来的内容和 1 段录像（`l4-layers`），2026-12-17 删了。
+- 产物：目录 `apps/web/src/tutorials/catalog/tutorials.json`；素材 `apps/web/public/tutorials/`（图解 `diagrams/v4`，清单 `media-manifest.json`；现在没有录像文件，重录的发布到 `video/v7`）。
 
 ## 文件
 
@@ -16,7 +16,7 @@
 | `generate-diagrams.mjs`、`render-diagrams.mjs` | 生成图解和目录。前者是入口，经 tsx 加载后者 |
 | `capture-session-cards.mjs`、`source-captures/v4/` | 第五关四类卡片的截图脚本和截图 |
 | `make-manifest.mjs` | 重建素材清单 |
-| `recordings.json` | 3 段录像的登记表 |
+| `recordings.json` | 2 段录像的登记表 |
 | `recording/`、`encode-recording.mjs` | 录像流程：`record.mjs`、`publish.mjs`、`verify-playback.mjs`。`encode-recording.mjs` 把帧编码成视频，`record.mjs` 在用 |
 | `evidence/`、`evidence.mjs` | 核对记录和它的默认位置 |
 | `verify-dist.mjs` | 构建后核对 `dist/web` 里的素材和清单与源文件逐字节一致 |
@@ -78,7 +78,7 @@
 
 登记的录像都是真实界面的实录，模型的回复来自演示的回放脚本，示例 key 是无效的。
 
-第 1–5 关换成驿站主线以后（2026-12-16），有 3 段录像里还看得到旧题面：`l3-results`、`l5-sessions`、`l5-model-connection`，`l3-results` 后来随第三关的教学页一起删了。它们在 `recordings.json` 里标成了 `stale`，文件已经从 `public/tutorials/video/` 删掉，对应的页面先用图解。重录并核对以后把状态改回 `verified`。`l4-layers` 看不到旧题面，还在用。第五关的 4 张卡片截图也要在有浏览器的电脑上重新生成（第二节的 `generate-diagrams.mjs`）。
+第 1–5 关换成驿站主线以后（2026-12-16），有 3 段录像里还看得到旧题面：`l3-results`、`l5-sessions`、`l5-model-connection`，`l3-results` 后来随第三关的教学页一起删了。它们在 `recordings.json` 里标成了 `stale`，文件已经从 `public/tutorials/video/` 删掉，对应的页面先用图解。重录并核对以后把状态改回 `verified`。`l4-layers` 看不到旧题面，一直在用，2026-12-17 随第四关的教学页一起删了。第五关的 4 张卡片截图也要在有浏览器的电脑上重新生成（第二节的 `generate-diagrams.mjs`）。
 每次发布换一个新的版本目录（`publish.mjs` 里的 `version`，现在是 `v7`），浏览器缓存里的旧录像就不会被当成新的。
 
 | 环境变量 | 含义 |
@@ -97,4 +97,4 @@
 6. **核对播放**：`node scripts/tutorials/recording/verify-playback.mjs`。它在真实的 `TutorialPlayer` 里不拖动进度地播放每一段，直到自然循环；再检查暂停、重播、页面隐藏时停止、减少动态效果、卸载，以及加载失败后的文字回退。
 7. **重建清单**：`TUTORIAL_PRUNE=1` 加 `node scripts/tutorials/make-manifest.mjs`。被换掉的旧录像会一起删除。
 
-2026-12-15 按纯网页版重录过第五关的模型连接，等再录；`l4-layers` 的画面不受影响，仍是 `v6`。
+2026-12-15 按纯网页版重录过第五关的模型连接，等再录。
