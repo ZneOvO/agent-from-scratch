@@ -6,6 +6,7 @@ import { buildLoopHints, buildLoopLevel, buildLoopTeaching } from './build-loop'
 import { callToolsHints, callToolsLevel, callToolsTeaching } from './call-tools';
 import { sessionControlLevel, sessionControlTeaching, sessionControlHints } from './session-control';
 import { contextManagementHints, contextManagementLevel, contextManagementTeaching } from './context-management';
+import { skillsHints, skillsLevel, skillsTeaching } from './skills-level';
 export * from './session-control';
 export * from './session-artifact';
 export * from './rain-night';
@@ -13,6 +14,8 @@ export * from './rain-notice';
 export * from './station-cabinet';
 export * from './example-skills';
 export * from './context-management';
+export * from './skills-level';
+export * from './parcels-faq';
 export * from './session-level';
 export * from './session-levels';
 export * from './compose-messages';
@@ -22,16 +25,15 @@ export * from './canvas-tasks';
 export { connectModelLevel, connectModelInput, connectModelInputProblem, DEFAULT_QUESTION, EMPTY_ENDPOINT, EMPTY_MODEL } from './connect-model';
 
 export interface PublicLevelPackage { level: LevelManifest; teaching: TeachingContent[]; hints: TeachingContent[] }
-export const publishedPackages: readonly PublicLevelPackage[] = [{ level: connectModelLevel, teaching: [connectModelTeaching], hints: connectModelHints }, { level: composeMessagesLevel, teaching: [composeMessagesTeaching], hints: composeMessagesHints }, { level: callToolsLevel, teaching: [callToolsTeaching], hints: callToolsHints }, { level: buildLoopLevel, teaching: [buildLoopTeaching], hints: buildLoopHints }, { level: sessionControlLevel, teaching: sessionControlTeaching, hints: sessionControlHints }, { level: contextManagementLevel, teaching: contextManagementTeaching, hints: contextManagementHints }];
+export const publishedPackages: readonly PublicLevelPackage[] = [{ level: connectModelLevel, teaching: [connectModelTeaching], hints: connectModelHints }, { level: composeMessagesLevel, teaching: [composeMessagesTeaching], hints: composeMessagesHints }, { level: callToolsLevel, teaching: [callToolsTeaching], hints: callToolsHints }, { level: buildLoopLevel, teaching: [buildLoopTeaching], hints: buildLoopHints }, { level: sessionControlLevel, teaching: sessionControlTeaching, hints: sessionControlHints }, { level: contextManagementLevel, teaching: contextManagementTeaching, hints: contextManagementHints }, { level: skillsLevel, teaching: skillsTeaching, hints: skillsHints }];
 /** 还没开放的关卡，按课程顺序。一关做好以后，从这里删掉，登记到 publishedPackages。名字和 docs/curriculum.md 一致。 */
 export const UPCOMING_LEVELS: CourseManifest['futureRoute'] = [
-  { title: 'Skill 与项目资源', description: '需要时才去读说明文件，再照着完成任务' },
   { title: '长期记忆', description: '记住跨会话的事，能更正，也能删掉' },
   { title: '编程工具与权限', description: '让 Agent 改文件、跑代码，并决定哪些事要先问你' },
   { title: '子 Agent：委托与并行', description: '把任务交给别的 Agent，再把结果合起来' },
   { title: '综合挑战', description: '用前十关学到的，完成一个跨会话的代码任务' },
 ];
-export const courseMetadata: Omit<CourseManifest, 'levels'> = { id: 'agent-learning', version: '1.3.0', productVersion: '0.6.0', title: '从零开始的 Agent 学习', futureRoute: UPCOMING_LEVELS };
+export const courseMetadata: Omit<CourseManifest, 'levels'> = { id: 'agent-learning', version: '1.3.0', productVersion: '0.7.0', title: '从零开始的 Agent 学习', futureRoute: UPCOMING_LEVELS };
 /** Explicit local injection for new published packages or isolated architecture tests. */
 export function createLevelCatalog(packages: readonly PublicLevelPackage[] = publishedPackages, metadata = courseMetadata): PublicLevelCatalog {
   const levels = new Map<string, LevelManifest>(); const teaching = new Map<string, TeachingContent>(); const hints = new Map<string, TeachingContent>();

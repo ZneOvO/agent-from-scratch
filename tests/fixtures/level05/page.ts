@@ -21,9 +21,9 @@ import { IndexedWorkspace } from '../../../apps/web/src/workspace/store';
 
 export const sessionDummySecret = ['dummy', 'session', 'never-real'].join('-');
 /** usage：服务商返回的真实用量，不写就是没返回。status：请求直接被拒绝。 */
-export type WireStep = { text?: string; urls?: string[]; finishReason?: 'stop' | 'length'; usage?: { input: number; output?: number }; status?: number };
-export interface WireOptions { steps?: WireStep[]; beforeModel?: () => Promise<void> | void; beforeTool?: () => Promise<void> | void; toolStatus?: number }
-/** 假线路：按顺序回答模型请求，网页请求一律给同一页内容。刷新（换后端）以后接着原来的顺序答。 */
+export type WireStep = { text?: string; urls?: string[]; /** 第七关起：按名字读 Skill（read_skill）。 */ skills?: string[]; finishReason?: 'stop' | 'length'; usage?: { input: number; output?: number }; status?: number };
+export interface WireOptions { /** 指定网址给指定的页面内容，别的网址还是同一页。 */ pages?: Record<string, string>; steps?: WireStep[]; beforeModel?: () => Promise<void> | void; beforeTool?: () => Promise<void> | void; toolStatus?: number }
+/** 假线路：按顺序回答模型请求，网页请求除了 pages 里指定的，一律给同一页内容。刷新（换后端）以后接着原来的顺序答。 */
 export function sessionWire(options: WireOptions = {}) {
   const requests: Message[][] = [], bodies: { model: string; max_tokens: number }[] = [], toolRequests: string[] = [], encoder = new TextEncoder();
   let index = 0;
@@ -34,11 +34,12 @@ export function sessionWire(options: WireOptions = {}) {
       const step = options.steps?.[index] ?? { text: `answer-${index}` }; index++;
       if (step.status) return { status: step.status, headers: { 'content-type': 'application/json' }, body: { async *[Symbol.asyncIterator]() { yield encoder.encode('{}'); } }, close: async () => {} };
       const usage = step.usage ? `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: step.usage.input, completion_tokens: step.usage.output ?? 0, total_tokens: step.usage.input + (step.usage.output ?? 0) } })}\n\n` : '';
-      const tool_calls = step.urls?.map((url, i) => ({ index: i, id: `request-${index}-${i}`, type: 'function', function: { name: 'read_webpage', arguments: JSON.stringify({ url }) } }));
+      const calls = [...(step.urls ?? []).map(url => ({ name: 'read_webpage', arguments: JSON.stringify({ url }) })), ...(step.skills ?? []).map(name => ({ name: 'read_skill', arguments: JSON.stringify({ name }) }))];
+      const tool_calls = calls.length ? calls.map((call, i) => ({ index: i, id: `request-${index}-${i}`, type: 'function', function: call })) : undefined;
       return { status: 200, headers: { 'content-type': 'text/event-stream' }, body: { async *[Symbol.asyncIterator]() { yield encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: tool_calls ? { tool_calls } : { content: step.text }, finish_reason: null }] })}\n\ndata: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: tool_calls ? 'tool_calls' : step.finishReason ?? 'stop' }] })}\n\n${usage}data: [DONE]\n\n`); } }, close: async () => {} };
     }
     toolRequests.push(request.url.href); await options.beforeTool?.();
-    return { status: options.toolStatus ?? 200, headers: { 'content-type': 'text/html' }, body: { async *[Symbol.asyncIterator]() { yield encoder.encode(`<html><head><title>Actual material</title></head><body><article>${'<p>Station mailing and timetable content.</p>'.repeat(50)}</article></body></html>`); } }, close: async () => {} };
+    return { status: options.toolStatus ?? 200, headers: { 'content-type': 'text/html' }, body: { async *[Symbol.asyncIterator]() { yield encoder.encode(options.pages?.[request.url.href] ?? `<html><head><title>Actual material</title></head><body><article>${'<p>Station mailing and timetable content.</p>'.repeat(50)}</article></body></html>`); } }, close: async () => {} };
   };
   return { requests, bodies, toolRequests, dispatch };
 }
@@ -115,7 +116,9 @@ export async function sessionPage(options: SessionPageOptions) {
   const store = new IndexedSessionStore(workspace);
   const control = await backend.sessions.open({ store, levelId, presence: browser.tabs.presence, ...(options.ownerId ? { ownerId: options.ownerId } : {}), ...(options.skills ? { skills: options.skills } : {}) });
   await control.recover().catch(() => undefined);
-  const request = (value = solution, patch: Partial<SessionCompilationRequest> = {}) => ({ levelVersion: '1.0.0', solution: value, bindingRefs, maxModelCalls: 6, currentInput: '预检用的文字', ...patch });
+  /** 方案里每个绑定一条：模型用授权得到的代数，工具是 0。第七关第 2 轮起方案会多一个工具绑定。 */
+  const refsOf = (value: SolutionSpec) => value === solution ? bindingRefs : value.bindings.map(item => ({ bindingId: item.bindingId, generation: item.kind === 'model' ? binding.generation : 0 }));
+  const request = (value = solution, patch: Partial<SessionCompilationRequest> = {}) => ({ levelVersion: '1.0.0', solution: value, bindingRefs: refsOf(value), maxModelCalls: 6, currentInput: '预检用的文字', ...patch });
   /** 走一遍预检，拿到启动要用的配置。 */
   async function configure(value = solution, patch: Partial<SessionCompilationRequest> = {}): Promise<StartConfiguration> {
     const { currentInput: _preview, ...body } = request(value, patch), response = await control.compile(request(value, patch));

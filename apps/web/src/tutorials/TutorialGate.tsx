@@ -31,7 +31,7 @@ export function useWorkspaceTutorial(store: TutorialProgressStore, identity: { w
   const token = `${key}:${entry}`;
   // Leaving a scope closes its optional reading session; returning never reopens an old modal.
   useEffect(() => { setOptional(undefined); }, [key]);
-  const required = !!levelId && !snapshot?.progress.completedAt;
+  const required = !!tutorial && !snapshot?.progress.completedAt;
   const mandatoryOpen = required && !!snapshot && !deferRequired && exited !== token;
   const chosen = optional?.key === key ? optional : undefined;
   const modalOpen = !!tutorial && !!snapshot && (mandatoryOpen || !!chosen);

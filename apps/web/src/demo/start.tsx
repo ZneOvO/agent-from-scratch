@@ -15,6 +15,7 @@ import { IndexedSessionStore } from '../workspace/session-store';
 import { DEMO_SEED_RUNS, seedDemo } from './director';
 import type { DemoSeedResult } from './director';
 import { DEMO_STORAGE, demoEntry } from './entry';
+import { SkillStore } from '../workspace/skill-store';
 import { demoScript } from './script';
 
 export interface DemoOptions {
@@ -54,7 +55,7 @@ export function createDemoRuntime(options: DemoOptions): DemoRuntime {
   });
   const canvasStore = new CanvasWorkspaceStore(names.drafts);
   const tutorialStore = new TutorialProgressStore(new IndexedDBTutorialBackend(names.tutorials));
-  const services: WorkspaceServices = { ...createBrowserWorkspace({ databaseName: names.workspace }), bridge: installed.bridge, sessions: installed.backend.sessions, canvasStore, tutorialStore, demo: demoEntry(true, options.path) };
+  const services: WorkspaceServices = { ...createBrowserWorkspace({ databaseName: names.workspace }), bridge: installed.bridge, sessions: installed.backend.sessions, canvasStore, tutorialStore, skillStore: new SkillStore(names.skills), demo: demoEntry(true, options.path) };
   holder.current = services;
   return {
     services, installed,

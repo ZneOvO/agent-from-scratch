@@ -66,7 +66,7 @@ const ref = (id: string) => ({ id, version: '1.0.0' });
 const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeId, port });
 const node = (id: string, kind: string, config: NodeSpec['config'] = {}, version = '1.0.0'): NodeSpec => ({ id, kind, version, inputs: {}, config });
 /** 压缩组件群，按执行先后排。执行线预先接好。 */
-const GROUP = ['compact-read', 'compact-split', 'compact-prompt', 'compact-messages', 'compact-call', 'compact-update'];
+export const GROUP: readonly string[] = ['compact-read', 'compact-split', 'compact-prompt', 'compact-messages', 'compact-call', 'compact-update'];
 /** 学习者第 2 轮在组件群里接的 6 条数据线。 */
 const GROUP_WIRES: Readonly<Record<string, NodeSpec['inputs']>> = {
   'compact-split': { context: out('compact-read', 'context') },
@@ -80,7 +80,7 @@ const CHECK_NODES = ['session-load', 'context-check', 'compact-update'];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const setEdge = (flow: FlowSpec, from: string, to: string, exit = 'next') => { flow.edges = flow.edges.filter(edge => edge.from !== from || edge.exit !== exit); flow.edges.push({ from, to, exit }); };
 /** 主流程里的消息组装：历史接着“载入会话”或“读取上下文”的那个。通关奖励是一个收起来的组件，里面的消息组装不在这一层。 */
-function findMainMessages(flow: FlowSpec): NodeSpec | undefined {
+export function findMainMessages(flow: FlowSpec): NodeSpec | undefined {
   const all = flow.nodes.filter(item => item.kind === 'messages.build' && !GROUP.includes(item.id));
   return all.find(item => same(item.inputs.history, out('session-load', 'history')) || same(item.inputs.history, CONTEXT_WIRE)) ?? all[0];
 }
@@ -146,7 +146,7 @@ export function contextRoundScope(solution: SolutionSpec, round: number): Sessio
 export const CONTEXT_MODEL_CALLS = Object.freeze({ minimum: 2, maximum: 8, default: 6 });
 const CONTEXT_COMPONENTS = ['context.read', 'context.split', 'context.update'];
 export const contextLimits = (maxModelCalls: number, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): LimitSpec => LimitSpecSchema.parse({ ...sessionControlLimits(maxModelCalls, budgetPolicy), contextWindowTokens: TEACHING_WINDOW_TOKENS });
-function contextRules(round: number, maxModelCalls: number, solution?: SolutionSpec, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): BuildRules {
+export function contextRules(round: number, maxModelCalls: number, solution?: SolutionSpec, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): BuildRules {
   const base = sessionControlRules(5, maxModelCalls, solution, budgetPolicy);
   return { ...base, availableCapabilities: [...base.availableCapabilities, ...round >= 2 ? CONTEXT_COMPONENTS.map(ref) : [], ...round >= 4 ? [ref('context.check')] : []], limits: contextLimits(maxModelCalls, budgetPolicy), adjustableModelCalls: { field: 'maxModelCalls', ...CONTEXT_MODEL_CALLS } };
 }

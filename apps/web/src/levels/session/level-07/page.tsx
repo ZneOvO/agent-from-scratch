@@ -1,0 +1,35 @@
+// 第七关“客人的要求五花八门”的页面：文字在 copy.ts，下一步和员工的反应在 progress.ts，问答怎么显示在 Faq.tsx。
+// Skill 页、设置里的 read_skill 和对照表在 ../SkillPanel.tsx。
+import type { SessionArchive } from '@agent-learning/contracts';
+import { EXAMPLE_SKILLS } from '../../../../../../packages/levels/src/example-skills';
+import { PARCELS_FAQ_PROMPT } from '../../../../../../packages/levels/src/parcels-faq';
+import { onlyRun, skillsDefinition, SKILLS_INPUTS } from '../../../../../../packages/levels/src/skills-level';
+import type { SessionLevelPage, SessionWork } from '../page';
+import { sessionOutputs } from '../presentation';
+import { FAQ_FORMAT, GENERAL_HELP, ROUND_COPY } from './copy';
+import { FaqView } from './Faq';
+import { isFaq, nextStep, reaction } from './progress';
+
+const usedInput = (archive: SessionArchive, runId: string, text: string) => archive.inputs.some(input => input.consumedByRunId === runId && input.text.trim() === text);
+/** 哪些回答算问答：用给定原文要来的，或者写成了问答格式的。前两轮的回答不算。 */
+export function readFaqs(archive: SessionArchive): SessionWork[] {
+  return sessionOutputs(archive).filter(output => isFaq(output.raw) || usedInput(archive, output.runId, PARCELS_FAQ_PROMPT)).map(output => ({ ...output, role: 'faq' }));
+}
+/** 对照表的一列：最近一次用这段文字、而且正常完成的运行。 */
+const latest = (text: string, fresh: boolean) => (archives: readonly SessionArchive[]) => {
+  const found = archives.flatMap(archive => sessionOutputs(archive).filter(output => output.report.status === 'completed' && usedInput(archive, output.runId, text) && (!fresh || onlyRun(archive, output.runId))).map(output => ({ archive, runId: output.runId, output: output.raw, at: output.report.createdAt })))
+    .sort((a, b) => a.at.localeCompare(b.at)).at(-1);
+  return found ? { archive: found.archive, runId: found.runId, output: found.output } : null;
+};
+export const levelSevenPage: SessionLevelPage = {
+  definition: skillsDefinition, number: 7,
+  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, referenceLabels: {},
+  tutorialTopics: { 1: 'skills-list', 2: 'skills-read', 3: 'skills-switch' },
+  inherited: '这是你第六关通过的方案，没有带上第六关的对话。',
+  format: { fromRound: 3, title: '问答的格式', summary: FAQ_FORMAT, detail: () => EXAMPLE_SKILLS.find(item => item.name === 'faq-card')!.file },
+  works: { read: readFaqs, View: FaqView },
+  skills: { examples: EXAMPLE_SKILLS, readFromRound: 2, compareRound: 3, compare: [{ title: '糖糖的告示', find: latest(SKILLS_INPUTS.notice, false) }, { title: '周老师的问答', find: latest(PARCELS_FAQ_PROMPT, true) }] },
+  story: { opening: 'level-07/opening', closing: 'level-07/closing', reaction },
+  nextStep,
+  rewards: ['Skill'],
+};

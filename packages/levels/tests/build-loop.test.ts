@@ -10,9 +10,9 @@ import { correctCards, solvedBuildLoop } from '../../../tests/fixtures/level04/s
 
 const capabilities = createCapabilityRegistry();
 describe('build-loop public course boundary', () => {
-  it('preserves old level and execution/storage versions in the six-level course', () => {
-    expect(getCourse(VERSIONS.course)?.levels.map(level => level.id)).toEqual(['connect-model', 'compose-messages', 'call-tools', 'build-loop', 'session-control', 'context-management']);
-    expect(VERSIONS).toMatchObject({ product: '0.6.0', course: '1.3.0', level: '1.0.0', capability: '1.0.0', storage: '1.0.0', solutionSchema: '1.0.0', api: '1.0.0' });
+  it('preserves old level and execution/storage versions in the seven-level course', () => {
+    expect(getCourse(VERSIONS.course)?.levels.map(level => level.id)).toEqual(['connect-model', 'compose-messages', 'call-tools', 'build-loop', 'session-control', 'context-management', 'skills-resources']);
+    expect(VERSIONS).toMatchObject({ product: '0.7.0', course: '1.3.0', level: '1.0.0', capability: '1.0.0', storage: '1.0.0', solutionSchema: '1.0.0', api: '1.0.0' });
     const registration = createCourseRegistration();
     expect(registration.getExecutionProfile('build-loop', '1.0.0')).toMatchObject({ contextMeasurement: 'wireMessages', limits: { ...TOOL_LOOP_FIXED_LIMITS }, adjustableModelCalls: { minimum: 2, maximum: 6, default: 4 } });
     for (const id of ['connect-model', 'compose-messages', 'call-tools']) expect(registration.catalog.getLevel(id, '1.0.0')?.version).toBe('1.0.0');

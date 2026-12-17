@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'react';
 import type { WorkspaceServices } from '../../WorkspaceApp';
 import type { SessionControl, SessionControlState } from '../../local-backend/session-control';
+import { skillSnapshot } from '@agent-learning/contracts';
+import { getSessionLevel } from '../../../../../packages/levels/src/session-levels';
 import { IndexedSessionStore } from '../../workspace/session-store';
+import { SkillStore } from '../../workspace/skill-store';
 import { webLocksPresence } from '../../workspace/session-presence';
 
+const skillStores = new WeakMap<WorkspaceServices, SkillStore>();
+/** 可用列表存在哪。演示另给一个库名，不碰学习者自己的。 */
+export function skillStoreFor(services: WorkspaceServices): SkillStore {
+  const store = services.skillStore ?? skillStores.get(services) ?? new SkillStore(); skillStores.set(services, store); return store;
+}
+/** 这一关用不用 Skill：规则里开放了“Skill 清单”就用。 */
+const usesSkills = (levelId: string) => getSessionLevel(levelId)?.level.authoring.rules.availableCapabilities.some(item => item.id === 'skills.list') ?? false;
 const opened = new WeakMap<WorkspaceServices, Map<string, Promise<SessionControl>>>(), stores = new WeakMap<WorkspaceServices, IndexedSessionStore>();
 /** 一关的会话控制。整个页面存活期间只有一份，切换关卡不会影响正在进行的运行。 */
 export function sessionControlFor(services: WorkspaceServices, levelId: string): Promise<SessionControl> {
@@ -13,7 +23,9 @@ export function sessionControlFor(services: WorkspaceServices, levelId: string):
     const store = stores.get(services) ?? new IndexedSessionStore(services.store); stores.set(services, store);
     const workspaceId = await store.workspaceId(), key = `agent-session-selection:${workspaceId}${levelId === 'session-control' ? '' : `:${levelId}`}`, selectedSession = localStorage.getItem(key) ?? undefined;
     // 后端在页面里，要靠 Web Locks 才知道别的标签页还开不开着。
-    const control = await services.sessions!.open({ store, levelId, selectedSession, presence: webLocksPresence(workspaceId) });
+    // 用 Skill 的关卡：每次运行开始时读一遍可用列表，存进这次运行。
+    const skills = usesSkills(levelId) ? async () => skillSnapshot(await skillStoreFor(services).list(workspaceId)) : undefined;
+    const control = await services.sessions!.open({ store, levelId, selectedSession, presence: webLocksPresence(workspaceId), skills });
     control.subscribe(() => { const { phase, selectedSession } = control.getSnapshot(); if (phase === 'loading' || phase === 'unknown') return; if (selectedSession) localStorage.setItem(key, selectedSession); else localStorage.removeItem(key); });
     return control;
   })();

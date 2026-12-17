@@ -1,0 +1,20 @@
+/* 第七关的 Skill 页、设置里的 read_skill 和第 3 轮的对比表。颜色只用视觉规范里的变量。 */
+.skill-panel { max-width:1040px; padding:18px 22px 24px; line-height:1.7; }
+.skill-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; }
+.skill-columns > section,.skill-import { margin:0; padding:12px 14px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); }
+.skill-import { margin-top:16px; }
+.skill-panel h3 { margin:0 0 8px; font-size:14px; font-weight:600; }
+.skill-card { margin:0 0 10px; padding:10px 12px; border:1px solid var(--line-soft); border-radius:var(--radius-md); background:var(--bg-subtle); }
+.skill-card h4 { margin:0 0 4px; font-size:13px; font-weight:600; }
+.skill-card p { margin:0 0 6px; }
+.skill-card details { margin:6px 0; }
+.skill-note,.skill-count { color:var(--ink-2); font-size:12px; }
+.skill-state { color:var(--accent-ink); font-size:12px; }
+.skill-message { color:var(--ink-2); }
+.skill-editor { display:grid; gap:8px; }
+.skill-editor textarea,.skill-import textarea,.read-skill-settings textarea { width:100%; resize:vertical; }
+.skill-file input { margin-left:6px; }
+.read-skill-settings { display:grid; gap:8px; margin:0 0 12px; }
+.skill-comparison { width:100%; margin:8px 0 14px; border-collapse:collapse; font-size:13px; }
+.skill-comparison th,.skill-comparison td { padding:6px 8px; border-bottom:1px solid var(--line-soft); text-align:left; vertical-align:top; }
+.skill-comparison thead th { color:var(--ink-2); font-weight:600; }

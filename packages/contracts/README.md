@@ -51,7 +51,7 @@
 
 ## 关键规则与上限
 
-- **版本号**（`common.ts:3`）：`VERSIONS.product` 是 `'0.6.0'`，`course` 是 `'1.3.0'`，其余都是 `'1.0.0'`。`CourseManifestSchema` 要求 `productVersion` 等于 `VERSIONS.product`，改产品版本号要改这里。另有 `TOOL_LOOP_VERSION = '1.1.0'`、`SESSION_CONTROL_VERSION = '1.0.0'`、`CANVAS_VERSION = '2.0.0'`。
+- **版本号**（`common.ts:3`）：`VERSIONS.product` 是 `'0.7.0'`，`course` 是 `'1.3.0'`，其余都是 `'1.0.0'`。`CourseManifestSchema` 要求 `productVersion` 等于 `VERSIONS.product`，改产品版本号要改这里。另有 `TOOL_LOOP_VERSION = '1.1.0'`、`SESSION_CONTROL_VERSION = '1.0.0'`、`CANVAS_VERSION = '2.0.0'`。
 - **标识符**（`common.ts:5`）：1–160 个字符，字母或数字开头，只能含字母、数字和 `. _ : / -`。
 - **敏感字段**（`common.ts:35`）：`NonSensitiveJsonSchema` 拒绝名为 `apiKey`、`secret`、`password`、`authorization`、各类 `token`、`cookie` 的键。方案、配置、事件、报告都过这道检查。
 - **`__proto__`**：`JsonInputGuardSchema` 拒绝对象自身带 `__proto__` 键。
