@@ -16,7 +16,7 @@ test('第六关：第五关通过后解锁；五轮走完，公告漏了要求�
   }
   await deliver(page); await expect(page.getByRole('heading', { name: '两份作品都通过了' })).toBeVisible();
 
-  // 开场先放剧情。模型连接沿用第五关的，员工按模型名称出场。
+  // 开场先放剧情。模型连接沿用第五关的，员工是学习者选的那位。
   await openLevel(page, '上下文管理与压缩', LEVEL);
   const story = page.getByRole('dialog', { name: /暴雨夜/ }); await expect(story).toBeVisible(); await story.getByRole('button', { name: '跳过' }).click(); await expect(story).toHaveCount(0);
   const employee = page.locator('.employee-card:visible'); await expect(employee).toContainText('DeepSeek');
@@ -57,7 +57,7 @@ test('第六关：第五关通过后解锁；五轮走完，公告漏了要求�
   await expect(page.getByRole('heading', { name: '作品通过了' })).toBeVisible(); await expect(entry).toHaveAttribute('data-state', 'passed');
   const completion = (await stored<CompletionSnapshot>(page, 'completionSnapshots')).find(item => item.levelId === LEVEL); expect(completion?.evaluationSnapshot.sessionSubmission?.works).toHaveLength(1);
 
-  // 刷新以后，会话、压缩和通关记录都在；开场不再放；key 不在了，员工就还没到岗。
-  await page.reload(); await tab(page, '会话'); await expect(context).toContainText('已整理：约'); await expect(page.locator('dialog[open]')).toHaveCount(0); await expect(employee).toContainText('员工还没到岗');
+  // 刷新以后，会话、压缩和通关记录都在；开场不再放；key 不在了，员工还在，只是联系不上。
+  await page.reload(); await tab(page, '会话'); await expect(context).toContainText('已整理：约'); await expect(page.locator('dialog[open]')).toHaveCount(0); await expect(employee).toContainText('还没接上模型');
   expect((await stored<SessionInput & { levelId?: string }>(page, 'sessionInputs')).filter(item => item.text.startsWith('按我提过的最新要求'))).toHaveLength(2);
 });

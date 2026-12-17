@@ -1,37 +1,47 @@
+// @vitest-environment jsdom
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
-import { expect, it } from 'vitest';
-import { EMPLOYEE_STATES, artwork, employeeFor, knownEmployees } from '../src/story/employees';
-import { REACTION_KEYS, SCENE_KEYS, chatFor, reactionFor, sceneFor, seenName } from '../src/story/lines';
+import { expect, it, vi } from 'vitest';
+import { EMPLOYEE_STATES, allEmployees, artwork, employeeFor } from '../src/story/employees';
+import type { StaffId } from '../src/story/employees';
+import { cleanName, createStaffStore } from '../src/story/staff';
+import { REACTION_KEYS, SCENE_KEYS, chatFor, reactionFor, sceneFor } from '../src/story/lines';
 import type { ReactionKey } from '../src/story/lines';
 
-it.each([
-  ['deepseek-chat', 'deepseek', 'DeepSeek'], ['DeepSeek-V4', 'deepseek', 'DeepSeek'], ['gpt-5.5', 'gpt', 'GPT'], ['openai/GPT-OSS', 'gpt', 'GPT'],
-  ['claude-opus-5-5', 'claude', 'Claude'], ['glm-5', 'glm', 'GLM'], ['kimi-k3', 'kimi', 'Kimi'], ['moonshot-v1-8k', 'kimi', 'Kimi'],
-  // 两个关键词都有时，表里靠前的算数。
-  ['gpt-distill-deepseek', 'deepseek', 'DeepSeek'],
-])('%s 是 %s', (model, id, name) => {
-  expect(employeeFor(model)).toMatchObject({ id, name, present: true });
+const named = (id: StaffId, name = '') => employeeFor({ id, name });
+
+it('四位员工，默认名字和性格是定好的；改了名就用新名字，默认名字还记得', () => {
+  expect(allEmployees().map(({ id, name, trait }) => [id, name, trait])).toEqual([['whale', 'DeepSeek', '憨厚可爱'], ['dragon', 'GPT', '沉稳冷静'], ['cat', 'Gemini', '调皮活泼'], ['reader', 'Claude', '成熟优雅']]);
+  expect(named('cat', '小铃铛')).toMatchObject({ id: 'cat', name: '小铃铛', defaultName: 'Gemini' });
 });
-it('对不上的模型直接用填写的名称；没连接时没人在岗；两种都是剪影', () => {
-  expect(employeeFor(' my-model-v2 ')).toMatchObject({ id: null, name: 'my-model-v2', present: true });
-  for (const model of [null, '', '  ']) expect(employeeFor(model)).toMatchObject({ id: null, name: '员工', present: false });
-  for (const model of ['my-model-v2', null, 'claude-opus-5-5']) expect(artwork(employeeFor(model), 'idle')).toBeNull();
+it('还没选人时画剪影', () => {
+  expect(employeeFor(null)).toMatchObject({ id: null, name: '员工' }); expect(artwork(employeeFor(null), 'idle')).toBeNull();
+});
+it('名字去掉首尾空格和换行，最多 12 个字符；选择存得住，坏了当没选过，存不了也能用', () => {
+  expect([cleanName('  小 \n 铃  '), cleanName('   '), [...cleanName('一二三四五六七八九十一二三四')].length]).toEqual(['小 铃', '', 12]);
+  const store = createStaffStore('staff-test'); expect(store.get()).toBeNull();
+  let calls = 0; const stop = store.subscribe(() => { calls++; });
+  store.set({ id: 'reader', name: ' 阿书 ' }); stop(); store.set({ id: 'reader', name: '阿书' });
+  expect(calls).toBe(1); expect(createStaffStore('staff-test').get()).toEqual({ id: 'reader', name: '阿书' }); expect(store.get()).toBe(store.get());
+  for (const broken of ['{坏的', '{"id":"toString"}', '[]', '"whale"']) { localStorage.setItem('staff-test', broken); expect(createStaffStore('staff-test').get(), broken).toBeNull(); }
+  vi.stubGlobal('localStorage', { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } });
+  const blocked = createStaffStore('staff-test'); expect(blocked.get()).toBeNull(); blocked.set({ id: 'cat', name: '' }); expect(blocked.get()).toEqual({ id: 'cat', name: '' });
+  vi.unstubAllGlobals();
 });
 
 it('缺图先退回待机图，再退回剪影；加载失败也一样', () => {
-  const employee = { ...employeeFor('deepseek'), frames: { idle: 1, work: 4 } };
-  expect(artwork(employee, 'work')).toEqual({ state: 'work', frames: [1, 2, 3, 4].map(n => `/characters/deepseek/deepseek-work-${n}.webp`) });
-  expect(artwork(employee, 'full')).toEqual({ state: 'idle', frames: ['/characters/deepseek/deepseek-idle-1.webp'] });
-  const broken = new Set(['/characters/deepseek/deepseek-work-3.webp']);
+  const employee = { ...named('whale'), frames: { idle: 1, work: 4 } };
+  expect(artwork(employee, 'work')).toEqual({ state: 'work', frames: [1, 2, 3, 4].map(n => `/characters/whale/whale-work-${n}.webp`) });
+  expect(artwork(employee, 'full')).toEqual({ state: 'idle', frames: ['/characters/whale/whale-idle-1.webp'] });
+  const broken = new Set(['/characters/whale/whale-work-3.webp']);
   expect(artwork(employee, 'work', broken)?.state).toBe('idle');
-  expect(artwork(employee, 'work', broken.add('/characters/deepseek/deepseek-idle-1.webp'))).toBeNull();
+  expect(artwork(employee, 'work', broken.add('/characters/whale/whale-idle-1.webp'))).toBeNull();
 });
 
 it('用到的图都在，都登记了来源，大小在限额内', async () => {
   const root = 'apps/web/public/characters';
   const { assets } = JSON.parse(await readFile(`${root}/manifest.json`, 'utf8')) as { assets: { file: string; employee: string; state: string; bytes: number; sha256: string; source: string }[] };
-  const used = knownEmployees().flatMap(employee => EMPLOYEE_STATES.flatMap(state => { const art = artwork(employee, state); return art?.state === state ? art.frames : []; })).map(src => src.replace('/characters/', ''));
+  const used = allEmployees().flatMap(employee => EMPLOYEE_STATES.flatMap(state => { const art = artwork(employee, state); return art?.state === state ? art.frames : []; })).map(src => src.replace('/characters/', ''));
   expect(assets.map(asset => asset.file).sort()).toEqual([...used].sort());
   const onDisk = (await readdir(root, { recursive: true })).map(name => name.replaceAll('\\', '/')).filter(name => name.endsWith('.webp'));
   expect(onDisk.sort()).toEqual([...used].sort());
@@ -46,8 +56,8 @@ it('用到的图都在，都登记了来源，大小在限额内', async () => {
 });
 
 it('台词守规矩：一句不超过 30 个字，名字都换好了，回话最多两个选项', () => {
-  for (const employee of [...knownEmployees(), employeeFor('my-model-v2'), employeeFor(null)]) {
-    const spoken = [...REACTION_KEYS.map(key => reactionFor(key, employee)!.text), ...employee.chats, ...SCENE_KEYS.flatMap(key => sceneFor(key, employee).steps.flatMap(step => {
+  for (const employee of [...allEmployees(), named('whale', '小鲸'), employeeFor(null)]) {
+    const spoken = [...REACTION_KEYS.map(key => reactionFor(key, employee)!.text), ...employee.chats, employee.ring, ...SCENE_KEYS.flatMap(key => sceneFor(key, employee).steps.flatMap(step => {
       if (step.kind === 'say') return [step.text];
       if (step.kind === 'letter') return [...step.lines];
       expect(step.options.length).toBeLessThanOrEqual(2);
@@ -55,25 +65,23 @@ it('台词守规矩：一句不超过 30 个字，名字都换好了，回话最
     }))];
     for (const text of spoken) { expect(text).not.toMatch(/[{}]/); expect([...text].length, text).toBeLessThanOrEqual(30); }
   }
-  expect(sceneFor('employee/intro', employeeFor('deepseek')).steps[0]).toEqual({ kind: 'say', text: '站长好！我是 DeepSeek，今天起在驿站上班。' });
-  expect(sceneFor('employee/intro', employeeFor('某模型')).steps).toEqual([{ kind: 'say', text: '站长好，我是某模型，今天来驿站上班。' }]);
+  const intro = (name: string) => sceneFor('employee/intro', named('whale', name));
+  // 汉字和英文名字挨着要空一格，标点前后不空。
+  expect([intro('').title, intro('小鲸').title]).toEqual(['认识一下 DeepSeek', '认识一下小鲸']);
+  expect([intro('').steps[0], intro('小鲸').steps[0]]).toEqual([{ kind: 'say', text: '站长好！我是 DeepSeek，往后这根线归我接。' }, { kind: 'say', text: '站长好！我是小鲸，往后这根线归我接。' }]);
+});
+it('每个人的自我介绍都说了两件事：每通电话都是新的；第一通要站长打过来', () => {
+  for (const { name, intro } of allEmployees()) { expect(intro.join(''), name).toMatch(/每通电话都(?:像头一回|是新的)|电话一放下/); expect(intro.at(-1), name).toMatch(/^第一通/); }
 });
 
-it('两位有图的员工各有 8 句闲聊，没有一句相同；不连着说同一句', () => {
-  const [a, b] = [employeeFor('deepseek'), employeeFor('gpt')];
-  expect([a.chats.length, b.chats.length]).toEqual([8, 8]);
-  expect(new Set([...a.chats, ...b.chats]).size).toBe(16);
-  for (const random of [0, .5, .999]) expect(chatFor(a, a.chats[0]!, () => random)).not.toBe(a.chats[0]);
-  expect(chatFor(employeeFor('my-model-v2'), null)).toBeNull();
+it('四位员工各有 8 句闲聊，没有一句相同；不连着说同一句', () => {
+  const all = allEmployees(), chats = all.flatMap(item => item.chats), [first] = all;
+  expect(all.map(item => item.chats.length)).toEqual([8, 8, 8, 8]); expect(new Set(chats).size).toBe(32);
+  for (const random of [0, .5, .999]) expect(chatFor(first!, first!.chats[0]!, () => random)).not.toBe(first!.chats[0]);
+  expect(chatFor(employeeFor(null), null)).toBeNull();
 });
 
 it('不认识的键不会被当成台词念出来', () => {
-  expect(reactionFor('模型说：我是真的回复' as ReactionKey, employeeFor('gpt'))).toBeNull();
-  expect(reactionFor('toString' as ReactionKey, employeeFor('gpt'))).toBeNull();
-});
-
-it('自我介绍每位员工各记一次，别的剧情换了员工也只记一次', () => {
-  const [a, b] = [employeeFor('deepseek'), employeeFor('gpt')];
-  expect(seenName('employee/intro', a)).not.toBe(seenName('employee/intro', b));
-  expect(seenName('level-06/opening', a)).toBe(seenName('level-06/opening', b));
+  expect(reactionFor('模型说：我是真的回复' as ReactionKey, named('dragon'))).toBeNull();
+  expect(reactionFor('toString' as ReactionKey, named('dragon'))).toBeNull();
 });

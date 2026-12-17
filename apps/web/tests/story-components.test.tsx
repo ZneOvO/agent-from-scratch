@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { EmployeeCard, LevelScenes, StoryDialog, createStorySeen, useScene } from '../src/story';
+import { EmployeeCard, LevelScenes, StaffPicker, StaffProvider, StoryDialog, createStaffStore, createStorySeen, useArrival, useScene } from '../src/story';
 import { EmployeePortrait } from '../src/story/EmployeePortrait';
 import { employeeFor } from '../src/story/employees';
+import type { StaffId } from '../src/story/employees';
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
@@ -12,6 +13,8 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 const bubble = () => screen.getByRole('status').querySelector('.employee-bubble > span')?.textContent ?? null;
+/** 先选好一位员工。 */
+const hire = (id: StaffId, name = '') => localStorage.setItem('agent-learning-staff', JSON.stringify({ id, name }));
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 it('员工卡说登记过的反应，带“台词”标签；没有反应就不说话', () => {
@@ -30,28 +33,73 @@ it('组件的类型不收文字，硬塞进去也不显示', () => {
 });
 it('点员工说一句闲聊，8 秒后回到刚才的反应；来了新的反应立刻让位', () => {
   vi.useFakeTimers();
-  const ui = render(<EmployeeCard model="gpt-5.5" reaction="level-06/start" />), chats = employeeFor('gpt').chats;
+  hire('dragon');
+  const ui = render(<EmployeeCard model="deepseek-flash" reaction="level-06/start" />), chats = employeeFor({ id: 'dragon', name: '' }).chats;
   press('和 GPT 聊一句');
   const first = bubble(); expect(chats).toContain(first);
   press('和 GPT 聊一句'); expect(chats).toContain(bubble()); expect(bubble()).not.toBe(first);
   act(() => { vi.advanceTimersByTime(8000); });
   expect(bubble()).toBe('来了，我先看看桌上有什么。');
   press('和 GPT 聊一句');
-  ui.rerender(<EmployeeCard model="gpt-5.5" reaction="level-06/passed" />);
+  ui.rerender(<EmployeeCard model="deepseek-flash" reaction="level-06/passed" />);
   expect(bubble()).toBe('贴出去了。都记着呢，一条没落。');
 });
-it('没连接模型时是剪影，没人说话，也点不了；表里没有的模型显示填写的名称', () => {
-  const ui = render(<EmployeeCard model={null} reaction="level-06/start" />);
-  expect(ui.container.textContent).toContain('员工还没到岗'); expect(bubble()).toBeNull();
+it('名字是学习者起的，正在用的模型另起一行；模型断了说一句，人还在', () => {
+  hire('dragon', '小白');
+  const ui = render(<EmployeeCard model="deepseek-flash" reaction="level-06/start" />), text = () => ui.container.textContent;
+  expect(ui.container.querySelector('.employee-name')?.textContent).toBe('小白'); expect(ui.container.querySelector('.employee-model')?.textContent).toBe('正在用的模型：deepseek-flash');
+  ui.rerender(<EmployeeCard model={null} reaction="level-06/start" />);
+  expect(text()).toContain('还没接上模型'); expect(bubble()).toBe('线断了。接上就能找到我。'); expect(ui.container.querySelector('img')).toBeTruthy();
+});
+it('第一关还没选人时是剪影，没人说话，也点不了；别的关由第一位顶上', () => {
+  const ui = render(<EmployeeCard vacant model="deepseek-flash" reaction="level-01/start" />);
+  expect(ui.container.textContent).toContain('电话那头还没有人'); expect(bubble()).toBeNull();
   expect(ui.container.querySelector('.employee-silhouette')).toBeTruthy(); expect(screen.queryByRole('button')).toBeNull();
-  ui.rerender(<EmployeeCard model="my-model-v2" reaction="level-06/start" />);
-  expect(ui.container.textContent).toContain('my-model-v2'); expect(bubble()).toBe('来了，我先看看桌上有什么。');
-  expect(ui.container.querySelector('.employee-silhouette')).toBeTruthy();
+  ui.rerender(<EmployeeCard model="deepseek-flash" reaction="level-06/start" />);
+  expect(ui.container.textContent).toContain('DeepSeek'); expect(bubble()).toBe('来了，我先看看桌上有什么。');
+});
+
+const picked = () => JSON.parse(localStorage.getItem('agent-learning-staff') ?? 'null') as unknown;
+it('选人：四张卡片，写明回信的是接上的模型；选完放她的自我介绍', () => {
+  const onClose = vi.fn(); render(<StaffPicker model="deepseek-flash" onClose={onClose} />);
+  expect(screen.getAllByRole('radio').map(item => item.getAttribute('aria-label'))).toEqual(['DeepSeek，憨厚可爱', 'GPT，沉稳冷静', 'Gemini，调皮活泼', 'Claude，成熟优雅']);
+  expect(document.querySelector('.staff-note')?.textContent).toBe('名字只用在台词里，空着就用默认名字。不管选谁，回信的都是你接上的模型：deepseek-flash。');
+  fireEvent.click(screen.getByRole('radio', { name: /Claude/ })); expect(screen.getByPlaceholderText('Claude')).toBeTruthy();
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: ' 阿书 ' } }); press('就是她了');
+  expect(picked()).toEqual({ id: 'reader', name: '阿书' }); expect(onClose).not.toHaveBeenCalled();
+  expect(screen.getByRole('dialog').querySelector('h2')?.textContent).toBe('认识一下阿书'); expect(document.querySelector('.story-text')?.textContent).toBe('站长，您好。我是阿书，幸会。');
+  press('跳过'); expect(onClose).toHaveBeenCalledTimes(1);
+});
+it('选人能先放着；名字没改就跟着默认名字走', () => {
+  const onClose = vi.fn(), ui = render(<StaffPicker model={null} onClose={onClose} />);
+  press('等会儿再选'); expect(onClose).toHaveBeenCalledTimes(1); expect(picked()).toBeNull();
+  fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true })); expect(onClose).toHaveBeenCalledTimes(2);
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'DeepSeek' } }); press('就是她了'); expect(picked()).toEqual({ id: 'whale', name: '' }); ui.unmount();
+});
+it('员工卡上能换人、改名，改完就生效，不再放自我介绍', () => {
+  hire('whale'); const ui = render(<EmployeeCard model="deepseek-flash" />);
+  press('换人 / 改名'); fireEvent.click(screen.getByRole('radio', { name: /Gemini/ })); fireEvent.change(screen.getByRole('textbox'), { target: { value: '铃铛' } }); press('就这样');
+  expect(screen.queryByRole('dialog')).toBeNull(); expect(ui.container.querySelector('.employee-name')?.textContent).toBe('铃铛'); expect(ui.container.querySelector('img')?.getAttribute('src')).toBe('/characters/cat/cat-idle-1.webp');
+});
+it('第一次接通模型，停 0.8 秒才响铃；先不选就不再自己响，还能再接；选过就不响', () => {
+  vi.useFakeTimers();
+  const Level = ({ model, ready = true }: { model: string | null; ready?: boolean }) => { const arrival = useArrival({ model, ready }); return <><button onClick={arrival.ring}>接电话</button>{arrival.dialog}</>; };
+  const title = () => screen.queryByRole('dialog')?.querySelector('h2')?.textContent ?? null, wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+  const ui = render(<Level model={null} />); wait(5000); expect(title()).toBeNull();
+  ui.rerender(<Level model="deepseek-flash" ready={false} />); wait(5000); expect(title()).toBeNull();
+  ui.rerender(<Level model="deepseek-flash" />); wait(700); expect(title()).toBeNull(); wait(200); expect(title()).toBe('电话响了，有人来应聘');
+  press('等会儿再选'); wait(5000); expect(title()).toBeNull(); press('接电话'); expect(title()).toBe('电话响了，有人来应聘'); press('就是她了'); press('跳过'); expect(title()).toBeNull();
+  ui.unmount(); render(<Level model="deepseek-flash" />); wait(5000); expect(title()).toBeNull();
+});
+it('演示里选的人和学习者选的分开记', () => {
+  hire('whale'); render(<StaffProvider store={createStaffStore('agent-learning-demo-staff')}><StaffPicker change model={null} onClose={() => {}} /></StaffProvider>);
+  fireEvent.click(screen.getByRole('radio', { name: /GPT/ })); press('就这样');
+  expect(picked()).toEqual({ id: 'whale', name: '' }); expect(localStorage.getItem('agent-learning-demo-staff')).toBe('{"id":"dragon","name":""}');
 });
 
 it('有动态帧就循环播放；减少动态效果时只加载并显示第 1 帧', () => {
   vi.useFakeTimers();
-  const employee = { ...employeeFor('deepseek'), frames: { idle: 1, work: 3 } };
+  const employee = { ...employeeFor({ id: 'whale', name: '' }), frames: { idle: 1, work: 3 } };
   const ui = render(<EmployeePortrait employee={employee} state="work" still={false} />);
   const current = () => ui.container.querySelector('img[data-current=true]')?.getAttribute('src')?.match(/work-\d/)?.[0];
   const played = Array.from({ length: 4 }, () => { const now = current(); act(() => { vi.advanceTimersByTime(260); }); return now; });
@@ -73,7 +121,7 @@ it('图加载失败就换成剪影', () => {
 
 const line = () => document.querySelector('.story-text')?.textContent;
 it.each([['先别急，有多少？', '日志、来信、线路记录，三大摞。'], ['你还好吗？', '还行，就是桌子不太行。']])('开场逐句往下走，回“%s”只影响下一句', (choice, reply) => {
-  const onClose = vi.fn(); render(<StoryDialog scene="level-06/opening" model="deepseek-chat" onClose={onClose} />);
+  const onClose = vi.fn(); render(<StoryDialog scene="level-06/opening" onClose={onClose} />);
   expect(line()).toBe('站长，早……不对，我一夜没睡。'); expect(document.activeElement?.textContent).toBe('继续');
   press('继续'); press('继续');
   expect(screen.queryByRole('button', { name: '继续' })).toBeNull(); expect(document.activeElement?.textContent).toBe('先别急，有多少？');
@@ -84,7 +132,7 @@ it.each([['先别急，有多少？', '日志、来信、线路记录，三大�
 });
 it('能从头再看，能跳过，按 Esc 等于跳过；关掉以后焦点回到原处', () => {
   const opener = document.body.appendChild(document.createElement('button')); opener.focus();
-  const onClose = vi.fn(), ui = render(<StoryDialog scene="level-06/opening" model={null} onClose={onClose} />);
+  const onClose = vi.fn(), ui = render(<StoryDialog scene="level-06/opening" vacant onClose={onClose} />);
   expect(document.querySelector('.story-speaker strong')?.textContent).toBe('员工');
   press('继续'); press('从头再看'); expect(line()).toBe('站长，早……不对，我一夜没睡。');
   press('跳过'); expect(onClose).toHaveBeenCalledTimes(1);
@@ -92,18 +140,18 @@ it('能从头再看，能跳过，按 Esc 等于跳过；关掉以后焦点回�
   ui.unmount(); expect(document.activeElement).toBe(opener); opener.remove();
 });
 it('Tab 在对话框里转圈', () => {
-  render(<StoryDialog scene="level-06/opening" model="gpt-5.5" onClose={() => {}} />);
+  render(<StoryDialog scene="level-06/opening" onClose={() => {}} />);
   fireEvent.keyDown(document.activeElement!, { key: 'Tab' }); expect(document.activeElement?.textContent).toBe('跳过');
   fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true }); expect(document.activeElement?.textContent).toBe('继续');
 });
 it('收尾先给感谢信，再由员工说一句', () => {
-  render(<StoryDialog scene="level-06/closing" model="gpt-5.5" onClose={() => {}} />);
+  render(<StoryDialog scene="level-06/closing" onClose={() => {}} />);
   expect(document.querySelector('.story-letter')?.textContent).toContain('谢谢没写我的名字。');
   press('继续'); expect(line()).toBe('下次下雨，我先把桌子收好。'); screen.getByRole('button', { name: '收好信' });
 });
 
 it('没看过就自动打开，关掉以后记住；重看不受影响', () => {
-  const seen = createStorySeen(), view = renderHook(({ ready }) => useScene('level-06/opening', { model: 'gpt-5.5', seen, ready }), { initialProps: { ready: false } });
+  const seen = createStorySeen(), view = renderHook(({ ready }) => useScene('level-06/opening', { seen, ready }), { initialProps: { ready: false } });
   expect(view.result.current.open).toBe(false);
   view.rerender({ ready: true }); expect(view.result.current.open).toBe(true);
   act(() => view.result.current.close()); expect(view.result.current.open).toBe(false);
@@ -124,7 +172,7 @@ it('浏览器不让存也能用，这次打开期间仍然记得', () => {
 });
 
 it('一关的开场等页面准备好才放，收尾等通过才放；能重看开场，演示另记一份', () => {
-  const scenes = { opening: 'level-01/opening', closing: 'level-01/closing', model: 'deepseek-chat' } as const, title = () => screen.queryByRole('dialog')?.querySelector('h2')?.textContent ?? null;
+  const scenes = { opening: 'level-01/opening', closing: 'level-01/closing', vacant: true } as const, title = () => screen.queryByRole('dialog')?.querySelector('h2')?.textContent ?? null;
   const ui = render(<LevelScenes {...scenes} ready={false} passed={false} replays={0} />);
   expect(title()).toBeNull();
   ui.rerender(<LevelScenes {...scenes} ready passed={false} replays={0} />); expect(title()).toBe('第一关 · 开业第一天');

@@ -1,5 +1,5 @@
 // 演示模式的入口：地址怎么写、数据存在哪、页面怎么知道自己在演示里。
-// 演示和学习者的数据完全分开：工作区、画布草稿、教学进度、保存的连接、Skill 可用列表、记忆、记住的关卡都另起一套名字。
+// 演示和学习者的数据完全分开：工作区、画布草稿、教学进度、保存的连接、Skill 可用列表、记忆、记住的关卡、选的员工都另起一套名字。
 import { createContext, useContext } from 'react';
 
 export const DEMO_STORAGE = {
@@ -10,6 +10,7 @@ export const DEMO_STORAGE = {
   skills: 'agent-learning-demo-skills-v1',
   memory: 'agent-learning-demo-memory-v1',
   selectedLevel: 'agent-learning-demo-selected-level',
+  staff: 'agent-learning-demo-staff',
 } as const;
 /** 学习者自己上次打开的关卡记在这里。演示不碰它。 */
 export const LEARNER_SELECTED_LEVEL = 'agent-learning-selected-level';

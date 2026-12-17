@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<!--
+  一次性原型，不是正式代码。第一关打样做好就删掉。
+  要回答的问题：右侧一栏里，引导和组件详情、运行结果怎么让位。
+  三种做法在同一页切换：?variant=A 顶条 / B 标签页 / C 上下分屏。底部黑条是原型自己的开关，不属于产品。
+  细案：level-01-redesign-spec.md。没有网络请求，不存任何东西，刷新就重来。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>原型：第一关的右侧引导</title>
+<style>
+:root{--bg-canvas:#f3f4f6;--bg-surface:#fff;--bg-subtle:#f9fafb;--bg-hover:#f3f4f6;--line:#e3e6eb;--line-soft:#eef0f3;--line-strong:#d0d5dd;--ink:#111827;--ink-2:#374151;--ink-muted:#5b6472;--ink-disabled:#8a919c;--accent:#3451d1;--accent-hover:#2b44b8;--accent-soft:#e8ecfb;--accent-ink:#23389b;--data:#2f7dd1;--control:#7a5af8;--result:#0f9d76;--success-soft:#e7f6f1;--success-ink:#0b7a5c;--warning-soft:#fdf1e3;--warning-ink:#a85608;--danger-soft:#fdecea;--danger-ink:#b42318;--danger-line:#f0c8c2;--shadow-node:0 1px 3px rgb(17 24 39/8%);--shadow-panel:0 4px 16px rgb(17 24 39/6%);--shadow-pop:0 8px 24px rgb(17 24 39/14%);--shadow-dialog:0 24px 60px rgb(17 24 39/28%);--ease:cubic-bezier(.2,.6,.2,1);--mono:"Cascadia Code",Consolas,monospace}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;overflow:hidden;background:var(--bg-canvas);color:var(--ink);font:13px/1.55 "Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif}
+p,h1,h2,h3{margin:0}
+button{font:inherit;color:inherit;cursor:pointer;white-space:nowrap;border:1px solid var(--line);border-radius:8px;background:var(--bg-surface);padding:5px 12px;min-height:32px}
+button:hover:enabled{background:var(--bg-hover)}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover:enabled{background:var(--accent-hover)}
+button.link{border:0;background:none;padding:0;min-height:0;color:var(--accent);font-weight:600}
+button.link:hover{text-decoration:underline}
+button.icon{display:grid;place-items:center;width:32px;height:32px;padding:0;border-color:transparent;background:transparent;color:var(--ink-muted);flex:none}
+:is(button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+small{font-size:12px;color:var(--ink-muted)}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* 顶栏 */
+header.bar{display:flex;align-items:center;gap:12px;flex:none;height:48px;padding:0 12px;background:var(--bg-surface);border-bottom:1px solid var(--line)}
+.bar h1{font-size:14px;font-weight:600}
+.bar .crumb{color:var(--ink-muted);white-space:nowrap}
+.bars{display:flex;gap:3px}.bars i{width:22px;height:4px;border-radius:2px;background:var(--line-strong)}.bars i.on{background:var(--accent)}.bars i.done{background:var(--result)}
+.bar .status{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-muted)}
+.bar .status b{color:var(--ink);font-weight:600}
+.bar .status b.bad{color:var(--danger-ink)}
+.notice{display:flex;gap:8px;align-items:center;flex:none;padding:6px 14px;background:var(--warning-soft);color:var(--warning-ink);font-size:12px}
+
+/* 工作区 */
+.body{flex:1;min-height:0;display:flex;position:relative}
+.shelf{flex:none;width:176px;margin:12px 0 12px 12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg-surface);box-shadow:var(--shadow-panel);display:flex;flex-direction:column;gap:8px}
+.shelf h2{font-size:13px;font-weight:600}
+.part{white-space:normal;display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:7px 8px;min-height:40px}
+.part b{font-weight:600;font-size:12.5px;line-height:1.3}
+.part .new{margin-left:auto;font-size:11px;color:var(--accent);font-weight:600}
+.mark{display:grid;place-items:center;width:24px;height:24px;border-radius:6px;color:#fff;flex:none}
+.shelf small{margin-top:auto}
+.canvas{flex:1;min-width:0;position:relative;overflow:hidden;background-image:radial-gradient(#d7dbe2 1px,transparent 1px);background-size:22px 22px}
+.canvas svg.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink-disabled);pointer-events:none}
+.node{position:absolute;width:184px;border:1px solid var(--line-strong);border-radius:12px;background:var(--bg-surface);box-shadow:var(--shadow-node);user-select:none;touch-action:none;cursor:grab}
+.node.sel{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.node.live{border-color:var(--accent);animation:pulse 1s infinite}
+.node.bad{border-color:#d92d20}
+@keyframes pulse{50%{box-shadow:0 0 0 6px var(--accent-soft)}}
+.node header{display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid var(--line-soft)}
+.node header b{font-weight:600}
+.node .text{padding:7px 12px;font-size:12px;color:var(--ink-muted);min-height:34px}
+.node .text.err{color:var(--danger-ink)}
+.ports{display:flex;justify-content:space-between;padding:0 0 9px;font-size:12px;color:var(--ink-2);min-height:27px}
+.port{position:relative;padding:3px 14px;border:0;background:none;min-height:0;font-size:12px;border-radius:0;cursor:crosshair}
+.port::before{content:"";position:absolute;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;border:2px solid var(--data);background:#fff}
+.port.in::before{left:-7px}.port.out::before{right:-7px}.port.out{margin-left:auto}
+.port.wired::before{background:var(--data)}
+.port.hint::before{box-shadow:0 0 0 5px rgb(47 125 209/22%)}
+
+/* 右侧一栏 */
+.rail{flex:none;width:clamp(300px,26vw,360px);margin:12px 12px 12px 0;min-height:0;display:flex;flex-direction:column;gap:8px;position:relative}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--bg-surface);box-shadow:var(--shadow-panel);min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.card.grow{flex:1}
+.scroll{overflow:auto;overscroll-behavior:contain;padding:14px 16px 16px;min-height:0;flex:1}
+.panel-head{display:flex;align-items:center;gap:8px;flex:none;padding:8px 8px 8px 16px;border-bottom:1px solid var(--line-soft)}
+.panel-head h2{font-size:14px;font-weight:600;flex:1}
+.edge{position:absolute;right:0;top:50%;transform:translateY(-50%);writing-mode:vertical-rl;padding:14px 6px;border-radius:10px 0 0 10px;border-right:0;box-shadow:var(--shadow-panel);letter-spacing:2px;z-index:5}
+.edge .dot,.tabs .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#d92d20}
+.drop{animation:drop .18s var(--ease)}@keyframes drop{from{transform:translateY(-6px)}}
+
+/* 顶条 */
+.strip .open,.finish button{white-space:normal}.strip{flex:none;border:1px solid var(--line);border-radius:12px;background:var(--bg-surface);box-shadow:var(--shadow-panel)}.strip .open{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:12px;background:none}.strip .assist{margin:0 10px 10px 56px}
+.strip .words{flex:1;min-width:0}.strip .words small{display:block;line-height:1.35}.strip .words b{display:block;font-weight:600;line-height:1.4}
+.strip .spoken{display:block;margin-top:4px;padding-top:4px;border-top:1px solid rgb(17 24 39/8%);color:var(--ink-2);font-size:12.5px}
+.strip.ok{border-color:#a9dccb;background:var(--success-soft)}.strip.ok b{color:var(--success-ink)}
+.strip.bad{border-color:var(--danger-line);background:var(--danger-soft)}.strip.bad b{color:var(--danger-ink)}
+.under{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}.over{position:absolute;left:0;right:0;top:0;max-height:92%;z-index:6;box-shadow:var(--shadow-pop)}
+.avatar{width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--bg-canvas);position:relative;flex:none}
+.avatar img{position:absolute;object-fit:contain;max-width:none}
+.ghost{display:grid;place-items:center;color:var(--ink-disabled)}
+
+/* 员工 */
+.staff{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-bottom:1px solid var(--line-soft);flex:none;background:var(--bg-subtle)}
+.staff .who{flex:1;min-width:0}
+.figure{width:76px;height:76px;flex:none;display:grid;place-items:center}
+button.figure{border:0;background:none;padding:0}.model{display:block;line-height:1.4}.figure img{width:100%;height:100%;object-fit:contain}
+.figure.move img{animation:bob 2.4s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-3px)}}
+.name{display:flex;align-items:baseline;gap:6px}.name b{font-size:14px;font-weight:600}.name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bubble{position:relative;margin-top:6px;padding:7px 10px;border:1px solid var(--line);border-radius:14px;background:#fff;font-size:13px}
+.bubble::before{content:"";position:absolute;left:-5px;top:12px;width:8px;height:8px;border-left:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;transform:rotate(45deg)}
+.tag{display:inline-block;padding:0 5px;border:1px solid var(--line);border-radius:5px;font-size:11px;color:var(--ink-muted);line-height:16px;white-space:nowrap}
+
+/* 引导正文 */
+.trail{display:flex;gap:6px;margin-bottom:12px}
+.trail span{flex:1;padding:4px 0 0;border-top:3px solid var(--line-strong);font-size:12px;color:var(--ink-disabled);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trail .now{border-color:var(--accent);color:var(--ink);font-weight:600}.trail .done{border-color:var(--result);color:var(--success-ink)}
+.guide h3{font-size:16px;font-weight:600;margin-bottom:6px}
+.letter{margin:8px 0 12px;padding:10px 12px;border:1px solid #eadfc7;border-left:3px solid #d9a441;border-radius:8px;background:#fffbf2}
+.letter footer{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px;color:var(--ink-muted)}
+.teach{margin:0 0 12px;color:var(--ink-2)}
+.flow{display:flex;align-items:center;gap:4px;margin:8px 0 14px;font-size:12px}
+.flow span{flex:1;text-align:center;padding:6px 4px;border:1px dashed var(--line-strong);border-radius:8px;color:var(--ink-muted);background:#fff}
+.flow span.on{border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.flow i{flex:none;font-style:normal;color:var(--line-strong)}.flow i.on{color:var(--accent)}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.steps li{display:flex;gap:10px;padding:6px 8px;border-radius:8px;color:var(--ink-disabled)}
+.steps li>i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line-strong);font-style:normal;font-size:11px;flex:none}
+.steps li.done{color:var(--ink-muted)}.steps li.done>i{border-color:var(--result);background:var(--result);color:#fff}
+.steps li.now{padding:10px;background:var(--accent-soft);color:var(--ink)}.steps li.now>i{border-color:var(--accent);background:var(--accent);color:#fff}
+.steps li.now b{font-weight:600;font-size:14px}
+.steps li>div{min-width:0;flex:1}
+.steps li p{margin-top:3px;color:var(--ink-2)}
+.steps .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.steps details{margin-top:6px}.steps summary,.look summary{cursor:pointer;color:var(--accent);font-weight:600}
+.assist{border-color:#e3c48d;background:#fff8ea;color:#8a5a00;font-weight:600}
+.stuck{margin:0 0 12px;padding:10px 12px;border:1px solid var(--danger-line);border-radius:10px;background:var(--danger-soft)}
+.stuck b{color:var(--danger-ink);font-weight:600}.stuck ol{margin:6px 0 8px;padding-left:18px}
+.finish{position:relative;margin-top:12px;padding:12px;border:1px solid #a9dccb;border-radius:10px;background:var(--success-soft)}
+.finish .stamp{position:absolute;right:10px;top:-14px;width:62px;height:62px;border:2.5px solid #b4432f;border-radius:50%;display:grid;place-items:center;color:#b4432f;font-weight:700;font-size:13px;line-height:1.15;text-align:center;transform:rotate(-12deg);opacity:.85;background:rgb(255 255 255/55%)}
+.finish .stamp.hit{animation:stamp .28s var(--ease)}@keyframes stamp{from{transform:rotate(-12deg) scale(1.8);opacity:0}}
+.finish p{margin:4px 70px 10px 0}
+.look{margin-top:16px;padding-top:12px;border-top:1px solid var(--line-soft)}
+.look details{padding:3px 0}.look details p{padding:2px 0 4px 14px;color:var(--ink-2)}
+
+/* 标签页、分屏 */
+.tabs{display:flex;flex:none;border-bottom:1px solid var(--line-soft);padding:0 6px}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:10px 10px 8px;color:var(--ink-muted)}
+.tabs button[aria-selected=true]{color:var(--accent);border-color:var(--accent);font-weight:600}
+.half{flex:0 1 44%;min-height:190px}
+
+/* 详情、结果 */
+.sub{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line-soft);flex:none}
+.sub button{border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px;background:none;color:var(--ink-muted)}
+.sub button[aria-selected=true]{color:var(--accent);border-color:var(--accent);font-weight:600}
+.field{display:block;margin-bottom:10px;color:var(--ink-2)}
+.field input,.field select{display:block;width:100%;height:34px;margin-top:3px;padding:0 10px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;font:inherit;color:var(--ink)}
+.field input[readonly]{background:var(--bg-subtle);color:var(--ink-muted)}
+.phase{padding:1px 8px;border-radius:99px;background:var(--bg-canvas);font-size:12px;color:var(--ink-muted)}.phase.no{background:var(--danger-soft);color:var(--danger-ink);font-weight:600}.phase.ok{background:var(--success-soft);color:var(--success-ink);font-weight:600}
+.say{margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;white-space:pre-wrap}
+.say small{display:block;margin-bottom:2px}
+.reply{font-size:15px;line-height:1.7;border-color:#c9d3f6;background:#fbfcff}
+
+/* 弹窗 */
+dialog{border:0;border-radius:14px;padding:0;box-shadow:var(--shadow-dialog);color:var(--ink);width:min(680px,calc(100vw - 32px));max-height:calc(100vh - 32px)}
+dialog::backdrop{background:rgb(17 24 39/45%)}
+dialog>header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line-soft)}
+dialog h2{font-size:16px;font-weight:600}
+dialog>footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--line-soft)}
+.scene{display:flex;gap:20px;align-items:center;padding:20px 22px;min-height:220px}
+.scene img{width:180px;height:180px;object-fit:contain;flex:none}
+.scene .paper{flex:1;padding:16px 20px;border:1px solid #eadfc7;border-radius:8px;background:#fffbf2;font-size:16px;line-height:1.9}
+.scene .paper footer{text-align:right;color:var(--ink-muted);font-size:14px}
+.scene .line{font-size:16px;line-height:1.8}
+.pick{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:16px 18px 8px}
+.pick button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px;text-align:center;border-width:2px;white-space:normal}
+.pick button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.pick img{width:128px;height:128px;object-fit:contain}.pick b{font-size:15px;font-weight:600}
+dialog:has(.pick){width:min(860px,calc(100vw - 32px))}
+.rename{display:flex;align-items:center;gap:10px;padding:8px 18px 14px}
+.rename input{height:34px;padding:0 10px;border:1px solid var(--line-strong);border-radius:8px;font:inherit;width:150px}
+.take{padding:16px 22px}.take ul{margin:8px 0;padding-left:20px}
+
+/* 原型自己的开关 */
+.proto{flex:none;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 14px;padding:7px 12px;background:#111827;color:#e5e7eb;font-size:12px}
+.proto button{background:#1f2937;border-color:#374151;color:#e5e7eb;min-height:26px;padding:2px 10px;border-radius:6px}
+.proto button:hover:enabled{background:#374151}
+.proto button[aria-pressed=true]{background:#facc15;border-color:#facc15;color:#111827;font-weight:600}
+.proto .grp{display:flex;gap:4px;align-items:center}
+.proto label{display:flex;gap:5px;align-items:center;cursor:pointer}
+@media (max-width:1199px){.shelf{width:56px;padding:8px}.shelf h2,.part b,.part .new,.shelf small{display:none}.part{justify-content:center;padding:6px}.node{width:164px}.figure{width:52px;height:52px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="bar" id="bar"></header>
+<div id="notice"></div>
+<div class="body">
+  <aside class="shelf" id="shelf" aria-label="组件箱"></aside>
+  <main class="canvas" id="canvas" aria-label="画布"></main>
+  <div id="rail" style="display:contents"></div>
+</div>
+<div class="proto" id="proto" aria-label="原型开关"></div>
+<dialog id="dialog"></dialog>
+<script>
+'use strict';
+const ART = { whale: '../../../apps/web/public/characters/deepseek/deepseek-idle-1.webp', dragon: '../../../apps/web/public/characters/gpt/gpt-idle-1.webp', cat: '../../work-products/characters/reference/cat.webp', reader: '../../work-products/characters/reference/reader.webp' };
+// 默认名字和性格是负责人定的，台词照抄细案第五节。选谁和连接哪个模型没有关系。
+const MODEL = 'deepseek-flash', SERVICE = 'DeepSeek';
+const STAFF = {
+  whale: { name: 'DeepSeek', trait: '憨厚可爱', ring: '喂喂？是驿站吗？我、我想来上班！', face: [0.21,0.08,0.51],
+    intro: ['站长好！我是{员工}，往后这根线归我接。', '我不太会说漂亮话，念信可认真了。', '就是记性不牢，每通电话都像头一回。', '您要是听见扑通一声，那是我的尾巴。', '第一通得您打过来，我就守在电话边上。'],
+    chats: ['今天浪不大，适合多送几封信。', '尾巴刚才扫倒一摞信……已经捡回来了！', '要什么格式您直说，我老老实实照着写。', '您没写进信里的事，我是真不知道。', '您叫我先查，我就先查，一步一步来。', '做完别急着走，运行记录里都写着呢。', '夜班我不怕，鲸鱼睡觉只睡半边脑子。', '下雨不用给我送伞，我不怕湿。'] },
+  dragon: { name: 'GPT', trait: '沉稳冷静', ring: '您好，我来应聘。现在方便说话吗？', face: [0.205,0.07,0.53],
+    intro: ['站长，您好。我是{员工}。', '我的习惯是先列清单，再动手。', '要求越具体，我交的东西越准。', '每通电话都是新的，上一通我不会记得。', '第一通请您打过来。我会接。'],
+    chats: ['信按时间排，不按心情排。', '一次只改一处，才知道是哪处起了作用。', '“写好一点”不好量，“三条以内”就清楚了。', '让我写明出处，您核对起来也快。', '没通过不要紧。先看记录，再改方案。', '我没有生气，只是在想事情。', '别急，一件一件来，都会办完。', '今天三件事，办完两件。第三件是喝茶。'] },
+  cat: { name: 'Gemini', trait: '调皮活泼', ring: '喂喂？猜猜我是谁！……啊，我是来应聘的。', face: [0.23,0.07,0.5],
+    intro: ['站长！我是{员工}，两只耳朵都竖着呢。', '有好玩的信先给我，不好玩的也给我。', '您一次说清几件事，我就按几件办。', '不过每通电话都是新的，上一通记不住啦。', '第一通您打过来，看我接得多快！'],
+    chats: ['左眼看信，右眼看钟。开玩笑的。', '那根线我没咬，是它自己晃的。', '您问得越细，我答得越准。不信试试？', '一封信问三件事？编上号，我就不容易漏。', '您没给的资料我看不见，翻口袋也没有。', '想知道我收到了什么？运行记录里都有。', '尾巴竖起来，就是有新信了。', '刚才那声喵不是我。……好吧，是我。'] },
+  reader: { name: 'Claude', trait: '成熟优雅', ring: '您好，冒昧打扰。请问驿站还招人吗？', face: [0.24,0.06,0.5],
+    intro: ['站长，您好。我是{员工}，幸会。', '您慢慢说，我会听完再回。', '给我的材料，我会从头读到尾。', '只是电话一放下，方才的话就不记得了。', '第一通请您打来，我随时恭候。'],
+    chats: ['信我会读两遍。一遍看字，一遍看意思。', '先想，再写。多等一会儿，往往值得。', '要几条，请写明几条。说清楚也是体贴。', '同一句话换个问法，答案可能就不一样。', '我也会记错。要紧的数，请对一遍原文。', '花开了。夹一朵在书里，当书签。', '雨天适合读信，晴天适合回信。', '不必着急。茶还热着，信也还在。'] },
+};
+const LETTER = {
+  2: { from: '第一位客人', text: '你好，我第一次寄信。要准备哪些东西？请用两句话告诉我。' },
+  3: { from: '第一位客人', text: '还是我，东西备齐了。到了驿站怎么寄？请列出三个简短的步骤。' },
+};
+const REPLY = {
+  2: { text: '准备一个写好收信人名字和地址的信封，左上角写上您自己的名字，再把信装进去。带上 1 元，傍晚五点前交到登记台就行。', tokens: [19, 41] },
+  3: { text: '1. 把信装进信封，正面写收信人，左上角写寄信人。\n2. 到登记台称重，按重量付钱。\n3. 把信交给登记台，跟下一班车出发。', tokens: [22, 48] },
+};
+const PART = { input: { name: '本轮用户消息', tone: 'var(--data)', i: 'M4 6h16v10H9l-5 4z' }, llm: { name: 'LLM Call', tone: 'var(--control)', i: 'M6 3h4l2 5-2.5 1.5a11 11 0 0 0 5 5L16 12l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 4 5a2 2 0 0 1 2-2' }, output: { name: '实际输出', tone: 'var(--result)', i: 'M4 5h16v14H4zM4 7l8 6 8-6' } };
+const svg = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const I = { down: 'm6 9 6 6 6-6', up: 'm6 15 6-6 6 6', close: 'M18 6 6 18M6 6l12 12', hide: 'm13 17 5-5-5-5M6 17l5-5-5-5', play: 'M7 4.5v15l12-7.5z', person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6' };
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+const params = new URLSearchParams(location.search);
+let variant = ['A', 'B', 'C'].includes(params.get('variant')) ? params.get('variant') : 'A';
+let S;
+function fresh(over = {}) {
+  return { task: 1, nodes: {}, wires: {}, opened: null, tab: 'set', results: false, railTab: 'guide', peek: false, hidden: false, connected: false, wrongKey: false, fails: 0, key: '', run: 'idle', live: null, replied: null, looked: false, finished: false, staff: null, demo: false, badKey: false, undo: [], done: {}, stampNew: false, dot: false, ...over };
+}
+
+// ---------- 任务：步骤都按现在的状态算，不记“做过没有” ----------
+const TASKS = {
+  1: { title: '接通电话线', stamp: '线通了', teach: 'LLM Call 就是这根电话线：你的话从左边进去，回答从右边出来。电话那头是大语言模型（LLM），会读会写的程序，DeepSeek、GPT 都是。',
+    learned: 'LLM Call 把你的话交给模型，再把回答拿回来。接线不花钱，打电话才花。',
+    steps: [
+      { text: '把 LLM Call 放到画布上', hint: '在左边的组件箱里点一下它，或者拖到画布上。', done: s => s.nodes.llm, help: () => addPart('llm') },
+      { text: '双击 LLM Call，打开设置', hint: '设置在右边打开。这份引导会让出位置，不会消失。', done: s => s.opened === 'llm' || s.connected, help: () => openNode('llm') },
+      { text: '粘贴 API key，点“保存并连接”', hint: 'API key 是你的电话卡：话费记在你账上，别给别人看。其余几项已经填好，不用改。',
+        more: ['还没有 key？', '打开 platform.deepseek.com，登录，在 API keys 页面新建一个，复制下来。账户里要先有余额。不想现在办，就先去演示里走一遍，搭好的能带回来。'], done: s => s.connected, help: () => { S.key = '演示用的电话卡'; connect(); } },
+      { text: '接电话，选一位员工', hint: '线一通，就有人打来应聘。挑一位，名字也能改。', button: ['接电话', () => ringDialog()], done: s => s.staff, help: () => { hire('whale'); meet('whale'); } },
+    ] },
+  2: { title: '回第一封信', stamp: '回信\n寄出', teach: '连线就是消息走的路。信从“本轮用户消息”出发，经过 LLM Call，回答落到“实际输出”。哪一段没接，消息就停在哪里。',
+    learned: '连线就是消息走的路。一段不缺，回答才到得了你手上。',
+    steps: [
+      { text: '放上“本轮用户消息”和“实际输出”', hint: '客人的信已经装在“本轮用户消息”里。“实际输出”是回信的出口。', done: s => s.nodes.input && s.nodes.output, help: () => { addPart('input'); addPart('output'); } },
+      { text: '把信接到电话线上', hint: '按住“本轮用户消息”右边的“文本”，拖到 LLM Call 左边的“文本”上松手。接错了按 Ctrl+Z。', done: s => s.wires.a, help: () => wire('a') },
+      { text: '把回答接到出口', hint: '再从 LLM Call 右边的“文本”，拖到“实际输出”左边的“文本”。', done: s => s.wires.b, help: () => wire('b') },
+      { text: '点右上角的“运行”，读回信', hint: '运行就是打一次电话，这时才花钱。', done: s => s.done[2], help: () => run() },
+    ] },
+  3: { title: '再来一封', stamp: '开业\n大吉', teach: '线不用动。换一封信，走的还是同一条路。', learned: '模型只看得到这一次递过去的话。上一通说过什么，这次没带，它就不知道。',
+    steps: [
+      { text: '点“运行”，回这封信', hint: '新来的信已经放进“本轮用户消息”。', done: s => s.done[3], help: () => run() },
+      { text: '看看模型这次收到了什么', hint: '双击 LLM Call，点“本轮详情”。找一找：上一封信在不在里面？', skip: ['不看了，收好信', () => closing()], done: s => s.looked, help: () => { openNode('llm', 'log'); } },
+      { text: '收好信，结束这一关', hint: '这一关在运行成功时就已经通过了。看够了再收。', button: ['收好信', () => closing()], done: s => s.finished, help: () => closing() },
+    ] },
+};
+const who = () => S.staff?.name ?? '员工';
+const han = c => /\p{Script=Han}/u.test(c ?? '');
+const named = t => t.replaceAll('{员工}', (_, at) => { const n = who(), latin = /^[a-z\d]/i.test(n); return (latin && han(t[at - 1]) ? ' ' : '') + n + (latin && han(t[at + 4]) ? ' ' : ''); });
+function steps() {
+  const own = TASKS[S.task].steps, list = [];
+  // 前面任务做好的东西后来缺了：不退回上一个任务，在最前面插一步。
+  if (S.task > 1 && !S.nodes.llm) list.push({ text: '把 LLM Call 放回画布', hint: '它不在画布上了，电话线断了。', done: () => false, help: () => addPart('llm') });
+  else if (S.task > 1 && !S.connected) list.push({ text: '重新接上电话线', hint: '双击 LLM Call，填上你的 API key，点“保存并连接”。画布上的线都还在。', done: () => false, help: () => { openNode('llm'); S.key = '演示用的电话卡'; connect(); } });
+  return [...list, ...own];
+}
+const at = () => steps().findIndex(s => !s.done(S));
+const taskDone = () => at() < 0;
+
+// ---------- 员工说什么：只看真实状态 ----------
+function line() {
+  if (!S.staff) return null;
+  if (S.run === 'running') return '电话响了，我来接。';
+  if (S.run === 'failed') return S.fails > 1 ? '还是没响。要不换一张新卡？' : '站长？我这边没响。是不是电话卡不对？';
+  if (S.fixed) return '换好卡了？再打一次试试。';
+  if (!S.connected) return '线断了。接上就能找到我。';
+  if (S.finished) return '两封都回了。开业第一天，顺利！';
+  if (S.task === 1) return '到岗了！第一通电话得您打过来。';
+  if (S.task === 2) return S.done[2] ? '回好了。您看看写得行不行。' : '有信来了？线接好，我就听得见。';
+  return S.done[3] ? '回好了。不过，“还是我”是哪位？' : '又有信？线不用动，打过来就行。';
+}
+function face(id, size) { const [x, y, w] = STAFF[id].face, full = size / w; return `<img alt="" src="${ART[id]}" style="width:${full}px;height:${full}px;left:${-x * full}px;top:${-y * full}px">`; }
+const avatar = () => S.staff ? `<span class="avatar">${face(S.staff.id, 36)}</span>` : `<span class="avatar ghost">${svg(I.person)}</span>`;
+function staffCard() {
+  return `<div class="staff">${S.staff ? `<button class="figure move" data-do="chat" title="和 ${esc(S.staff.name)} 聊一句"><img alt="" src="${ART[S.staff.id]}"></button>` : `<span class="figure ghost">${svg(I.person).replace('class="i"', 'class="i" style="width:44px;height:44px"')}</span>`}
+    <div class="who"><div class="name"><b>${S.staff ? esc(S.staff.name) : '电话那头还没有人'}</b>${S.staff ? '<button class="link" data-do="restaff" style="margin-left:auto;font-size:12px">换人 / 改名</button>' : ''}</div>${S.staff ? `<small class="model">${S.connected ? `正在用的模型：${MODEL}` : '还没接上模型'}</small>` : ''}
+    ${line() ? `<div class="bubble" role="status">${esc(S.chat ?? line())} <span class="tag">台词</span></div>` : '<small>接通电话线，就会有人打来应聘。</small>'}</div></div>`;
+}
+
+// ---------- 引导 ----------
+function stuckCard() {
+  if (S.run !== 'failed') return '';
+  return `<div class="stuck"><b>这通没打通：401，API key 不对</b><p>刚才连接时，只是把 key 收下，没有试过。这是第一次真的用它，服务商不认。没打通的电话不收钱。</p>
+    <ol><li>打开 LLM Call 的设置。</li><li>重新粘贴 key，看看有没有少复制一截、多带空格。</li><li>点“保存并连接”，再点“运行”。</li></ol>
+    <button data-do="fix">打开 LLM Call 的设置</button>${S.fails > 1 ? ` <small>还不行，就去 ${SERVICE} 平台重新建一个 key。</small>` : ''}</div>`;
+}
+function flow() {
+  const on = (v, t) => `<span class="${v ? 'on' : ''}">${t}</span>`, ar = v => `<i class="${v ? 'on' : ''}">→</i>`;
+  if (S.task === 1) return `<div class="flow">${on(0, '你的话')}${ar(S.connected)}${on(S.nodes.llm, 'LLM Call')}${ar(S.connected)}${on(0, '回答')}</div>`;
+  if (S.task === 2) return `<div class="flow">${on(S.nodes.input, '客人的信')}${ar(S.wires.a)}${on(S.nodes.llm, 'LLM Call')}${ar(S.wires.b)}${on(S.nodes.output, '回信')}</div>`;
+  return S.done[3] ? `<div class="flow">${on(0, '第一封信')}<i>✕</i>${on(1, '这一通电话')}<i class="on">←</i>${on(1, '第二封信')}</div>` : '';
+}
+function stepList() {
+  const now = at();
+  return `<ol class="steps">${steps().map((s, n) => {
+    const done = s.done(S), cur = n === now;
+    return `<li class="${done ? 'done' : cur ? 'now' : ''}" ${cur ? 'aria-current="step"' : ''}><i>${done ? '✓' : n + 1}</i><div><b style="${cur ? '' : 'font-weight:400'}">${esc(named(s.text))}</b>${cur ? `<p>${esc(named(s.hint))}</p>${s.more && !S.demo ? `<details><summary>${s.more[0]}</summary><p>${s.more[1]}</p></details>` : ''}${s.button || s.skip || S.demo ? `<div class="row">${s.skip ? `<button class="link" data-skip="${n}">${s.skip[0]}</button>` : ''}${s.button ? `<button class="primary" data-step-button="${n}">${s.button[0]}</button>` : ''}${S.demo ? `<button class="assist" data-assist="${n}">帮我做这一步</button>` : ''}</div>` : ''}` : ''}</div></li>`;
+  }).join('')}</ol>`;
+}
+function finishCard() {
+  if (!taskDone()) return '';
+  const t = TASKS[S.task], next = TASKS[S.task + 1];
+  const html = `<div class="finish"><span class="stamp ${S.stampNew ? 'hit' : ''}">${t.stamp.replace('\n', '<br>')}</span><b>任务 ${S.task} 完成</b><p>${t.learned}</p><button class="primary" data-do="next">${next ? `下一个任务：${next.title}` : '进入第二关'}</button></div>`;
+  return html;
+}
+const LOOKUP = [['申请 API key', 'platform.deepseek.com → 登录 → API keys → 新建并复制。key 像密码，只填在 LLM Call 里。'], ['电话打不通怎么办', '401：key 不对。402：没有余额，去 DeepSeek 平台充值。429：太频繁，等一会儿。连不上网：检查网络再试。'], ['花多少钱', '按 token 收费，输入和输出分开算，价格看服务商网站。只有点“运行”才花钱。'], ['换别家模型', '在“模型服务”里选一家，模型名称照那家的 API 文档填。'], ['记住连接和凭据文件', '默认刷新就忘。勾“记住连接”会存在这个浏览器里，没有加密，公用电脑别勾。'], ['画布怎么用', '拖组件、拖端口连线。选中按 Delete 删除，Ctrl+Z 撤销。']];
+const lookup = () => `<div class="look"><strong>随手查</strong>${LOOKUP.map(([a, b]) => `<details><summary>${a}</summary><p>${b}</p></details>`).join('')}<p style="margin-top:6px"><button class="link" data-do="opening">重看开场</button></p></div>`;
+function guideBody(compact = false) {
+  const t = TASKS[S.task], letter = LETTER[S.task];
+  return `<div class="scroll guide">
+    <div class="trail">${[1, 2, 3].map(n => `<span class="${n < S.task || (n === S.task && taskDone()) ? 'done' : n === S.task ? 'now' : ''}" title="${TASKS[n].title}">${n} ${TASKS[n].title}</span>`).join('')}</div>
+    ${compact ? '' : `<h3>${t.title}</h3>`}
+    ${taskDone() ? finishCard() + '<div style="height:12px"></div>' : ''}
+    ${stuckCard()}
+    ${letter && !compact ? `<div class="letter">${esc(letter.text)}<footer><span class="tag">来信 · 会交给模型</span><span>—— ${letter.from}</span></footer></div>` : ''}
+    ${compact ? '' : `<p class="teach">${t.teach}</p>${flow()}`}
+    ${stepList()}${compact ? '' : lookup()}</div>`;
+}
+function guideCard(extra = '', head = '') { return `<section class="card grow ${extra}" aria-label="引导">${head}${staffCard()}${guideBody()}</section>`; }
+const hideButton = () => `<button class="icon" data-do="hide" title="收起引导" aria-label="收起引导">${svg(I.hide)}</button>`;
+function strip() {
+  const n = at(), bad = S.run === 'failed', ok = taskDone(), list = steps();
+  const small = bad ? '卡住了' : ok ? `任务 ${S.task} 完成` : `任务 ${S.task} · 第 ${n + 1} / ${list.length} 步`;
+  const text = bad ? '401：API key 不对，重新粘贴一次' : ok ? '读完了，点这里继续' : named(list[n].text);
+  const spoken = S.staff && (bad || S.run === 'running' || S.replied) ? `<span class="spoken" role="status">${esc(line())} <span class="tag">台词</span></span>` : '';
+  return `<div class="strip ${bad ? 'bad' : ok ? 'ok' : ''}"><button class="open" data-do="peek" aria-expanded="${S.peek}" title="展开引导">${avatar()}<span class="words"><small>${small}</small><b>${esc(text)}</b>${spoken}</span>${svg(S.peek ? I.up : I.down)}</button>${S.demo && !ok && !S.peek ? `<button class="assist" data-assist="${n}">帮我做这一步</button>` : ''}</div>`;
+}
+
+// ---------- 组件详情和运行结果 ----------
+function llmSettings() {
+  return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-weight:600">模型连接</b><span class="phase ${S.run === 'failed' ? 'no' : S.connected ? 'ok' : ''}">${S.run === 'failed' ? 'key 不对' : S.connected ? '已连接' : '未连接'}</span></div>
+    <label class="field">模型服务<select><option>DeepSeek</option></select></label><label class="field">模型名称<input readonly value="deepseek-flash"></label><label class="field">服务地址<input readonly value="https://api.deepseek.com"></label>
+    <label class="field">API key<input id="key" autocomplete="off" spellcheck="false" ${S.demo ? 'readonly value="演示用的电话卡，已经填好"' : `value="${esc(S.key)}" placeholder="${S.connected ? '已连接；要换 key，就在这里填新的' : '原型里随便填几个字，不要填真的 key'}"`}></label>
+    <label style="display:flex;gap:6px;margin-bottom:12px"><input type="checkbox" ${S.demo ? 'disabled' : ''}>记住连接</label>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><small>保存不花钱，运行时才调用模型。</small><button class="primary" data-do="connect">保存并连接</button></div>
+    <p id="keymsg" role="status" style="margin-top:10px;color:var(--ink-muted)">${S.run === 'failed' ? '上次运行报了 401。重新粘贴 key，再点“保存并连接”。' : S.connected ? '已连接。key 能不能用，第一次运行才知道。' : ''}</p>`;
+}
+function detailBody() {
+  const id = S.opened, letter = LETTER[Math.max(2, S.task)], r = S.replied && REPLY[S.replied];
+  if (id === 'llm') return `<div class="sub" role="tablist"><button role="tab" aria-selected="${S.tab === 'set'}" data-tab="set">设置</button><button role="tab" aria-selected="${S.tab === 'log'}" data-tab="log">本轮详情</button></div><div class="scroll">${S.tab === 'set' ? llmSettings() : r ? `<b style="font-weight:600">发给模型的消息</b><div class="say"><small>用户</small>${esc(LETTER[S.replied].text)}</div><p style="color:var(--ink-muted)">只有这一条。${S.replied === 3 ? '上一封信和上一次的回答都不在里面。' : ''}</p><br><b style="font-weight:600">模型的回复（${MODEL}）</b><div class="say">${esc(r.text)}</div><small>输入 ${r.tokens[0]} token · 输出 ${r.tokens[1]} token</small>` : '<p>还没运行。运行以后，这里显示模型收到和送出的内容。</p>'}</div>`;
+  if (id === 'input') return `<div class="scroll"><b style="font-weight:600">这次的来信</b><div class="say">${esc(letter.text)}</div><small>右边的“文本”把它送出去。</small></div>`;
+  return `<div class="scroll"><b style="font-weight:600">收到的内容</b><div class="say">${r ? esc(r.text) : '还没有。运行以后，回答会到这里。'}</div></div>`;
+}
+const resultBody = () => { const r = S.replied && REPLY[S.replied]; return `<div class="scroll">${r ? `<small>来信</small><p style="margin:2px 0 10px;color:var(--ink-2)">${esc(LETTER[S.replied].text)}</p><div class="say reply"><small>回信 · 模型的回复（${MODEL}）</small>${esc(r.text)}</div><small>输入 ${r.tokens[0]} token · 输出 ${r.tokens[1]} token</small>${S.replied === 3 || S.task === 3 ? '<p style="margin-top:8px;color:var(--ink-muted)">token 是模型算长度的单位，大约一两个汉字算 1 个。话费就按它算。</p>' : ''}<p style="margin-top:14px"><button data-do="log">看模型收到了什么</button></p>` : '<p>还没有结果。点“运行”以后，这里显示模型的回答。</p>'}</div>`; };
+const panelTitle = () => S.opened ? PART[S.opened].name : '运行结果';
+const panelOpen = () => Boolean(S.opened || S.results);
+const panelCard = () => `<section class="card grow" aria-label="${panelTitle()}"><div class="panel-head"><h2>${panelTitle()}</h2><button class="icon" data-do="close-panel" aria-label="关闭" title="关闭">${svg(I.close)}</button></div>${S.opened ? detailBody() : resultBody()}</section>`;
+
+function rail() {
+  const open = panelOpen(), edge = `<button class="edge" data-do="show" title="展开引导">引导 ${S.task}/3 ${S.dot || S.run === 'failed' ? '<span class="dot"></span>' : ''}</button>`;
+  if (S.hidden) return open ? `<aside class="rail">${panelCard()}</aside>` : edge;
+  const head = `<div class="panel-head"><h2>引导</h2>${hideButton()}</div>`;
+  if (variant === 'A') return `<aside class="rail">${!open ? guideCard('', head) : `${strip()}<div class="under">${S.peek ? `<section class="card over drop" aria-label="引导">${guideBody()}</section>` : ''}${panelCard()}</div>`}</aside>`;
+  if (variant === 'B') {
+    const tab = open ? S.railTab : 'guide';
+    const b = (id, label, dot) => `<button role="tab" aria-selected="${tab === id}" data-rail="${id}">${label}${dot ? ' <span class="dot"></span>' : ''}</button>`;
+    return `<aside class="rail"><section class="card grow"><div class="tabs" role="tablist">${b('guide', '引导', S.dot)}${S.opened ? b('panel', PART[S.opened].name) : ''}${S.replied || S.results ? b('results', '运行结果') : ''}<span style="flex:1"></span>${hideButton()}</div>${tab === 'guide' ? staffCard() + guideBody() : tab === 'panel' && S.opened ? detailBody() : resultBody()}</section></aside>`;
+  }
+  return `<aside class="rail">${!open ? guideCard('', head) : `<section class="card half" aria-label="引导">${guideBody(true)}</section>${panelCard()}`}</aside>`;
+}
+
+// ---------- 画布 ----------
+const pos = {};
+function place(id) {
+  if (pos[id]) return pos[id];
+  const w = $('#canvas').clientWidth, h = $('#canvas').clientHeight, nw = innerWidth < 1200 ? 164 : 184, col = { input: 0, llm: 1, output: 2 }[id];
+  const gap = Math.max(16, Math.min(96, (w - nw * 3) / 4)), start = (w - nw * 3 - gap * 2) / 2;
+  return { x: Math.max(8, start + col * (nw + gap)), y: h * .36 };
+}
+function canvas() {
+  const r = S.replied && REPLY[S.replied], first = steps()[at()]?.text ?? '';
+  const node = (id, text, ports, cls = '') => { const p = place(id); return `<div class="node ${S.opened === id ? 'sel' : ''} ${S.live === id ? 'live' : ''} ${cls}" tabindex="0" data-node="${id}" style="left:${p.x}px;top:${p.y}px"><header><span class="mark" style="background:${PART[id].tone}">${svg(PART[id].i)}</span><b>${PART[id].name}</b></header><div class="text ${cls === 'bad' ? 'err' : ''}">${text}</div><div class="ports">${ports}</div></div>`; };
+  const port = (id, dir, wired, hint) => `<button class="port ${dir} ${wired ? 'wired' : ''} ${hint ? 'hint' : ''}" data-port="${id}" aria-label="${dir === 'in' ? '左边' : '右边'}的文本端口">文本</button>`;
+  const ha = first.startsWith('把信接到'), hb = first.startsWith('把回答接到'), N = S.nodes;
+  $('#canvas').innerHTML = `${Object.keys(N).some(k => N[k]) ? '' : '<div class="empty">画布是空的</div>'}<svg class="wires"></svg>
+    ${N.input ? node('input', S.task >= 2 ? `来信：${LETTER[S.task].text.slice(0, 12)}…` : '客人的信', port('input.out', 'out', S.wires.a, ha)) : ''}
+    ${N.llm ? node('llm', S.run === 'failed' ? '401 · key 不对' : S.connected ? '已连接 · deepseek-flash' : '还没接线：双击设置', port('llm.in', 'in', S.wires.a, ha) + port('llm.out', 'out', S.wires.b, hb), S.run === 'failed' ? 'bad' : '') : ''}
+    ${N.output ? node('output', r ? '收到回信了' : '等着回信', port('output.in', 'in', S.wires.b, hb)) : ''}`;
+  drawWires();
+}
+function portAt(id) { const el = document.querySelector(`[data-port="${id}"]`); if (!el) return null; const a = el.getBoundingClientRect(), c = $('#canvas').getBoundingClientRect(); return { x: (id.endsWith('out') ? a.right : a.left) - c.left, y: a.top + a.height / 2 - c.top }; }
+const curve = (a, b) => `M${a.x} ${a.y} C${a.x + 50} ${a.y} ${b.x - 50} ${b.y} ${b.x} ${b.y}`;
+function drawWires(temp) {
+  const out = [], add = (f, t) => { const a = portAt(f), b = portAt(t); if (a && b) out.push(`<path d="${curve(a, b)}" fill="none" stroke="#2f7dd1" stroke-width="2.5"/>${S.run === 'running' ? `<circle r="5" fill="#3451d1"><animateMotion dur="1s" repeatCount="indefinite" path="${curve(a, b)}"/></circle>` : ''}`); };
+  if (S.wires.a) add('input.out', 'llm.in'); if (S.wires.b) add('llm.out', 'output.in');
+  if (temp) out.push(`<path d="${curve(temp.a, temp.b)}" fill="none" stroke="#2f7dd1" stroke-width="2.5" stroke-dasharray="6 5"/>`);
+  $('svg.wires').innerHTML = out.join('');
+}
+
+// ---------- 外框 ----------
+function shelf() {
+  const open = S.task === 1 ? ['llm'] : ['input', 'llm', 'output'];
+  $('#shelf').innerHTML = `<h2>组件箱</h2>${open.map(id => `<button class="part" draggable="true" data-part="${id}" ${S.nodes[id] ? 'disabled' : ''} title="${PART[id].name}"><span class="mark" style="background:${PART[id].tone}">${svg(PART[id].i)}</span><b>${PART[id].name}</b>${!S.nodes[id] && (S.task === 2) && id !== 'llm' ? '<span class="new">新</span>' : ''}</button>`).join('')}<small>${S.task === 1 ? '后面的任务会多出别的组件。' : '这一关就这三样。'}</small>`;
+}
+function bar() {
+  const ready = S.wires.a && S.wires.b && S.connected && S.run !== 'running';
+  const st = S.run === 'running' ? '<b>运行中…</b>' : S.run === 'failed' ? '<b class="bad">没打通 · 401</b>' : S.finished ? '<b>这一关通关了</b>' : S.done[S.task] ? '<b>回信到了</b>' : '';
+  $('#bar').innerHTML = `<span class="crumb">第 1 关 ›</span><h1>连接模型</h1><span class="bars" aria-hidden="true">${[1, 2, 3].map(n => `<i class="${n < S.task || (n === S.task && taskDone()) ? 'done' : n === S.task ? 'on' : ''}"></i>`).join('')}</span><small>任务 ${S.task}/3</small><span class="status" role="status">${st}</span>
+    <button data-do="results" aria-pressed="${S.results}">结果</button><button class="primary" data-do="run" ${ready ? '' : 'disabled'} title="${ready ? '运行' : S.connected ? '线还没接好' : '先接通电话线'}">▶ 运行</button>${S.demo ? '<button data-do="leave">退出演示</button>' : '<button data-do="demo">看演示</button>'}`;
+  $('#notice').innerHTML = S.demo ? '<p class="notice"><b>这是演示</b>模型的回复是事先写好的，不用 API key。自己动手，不想做的步骤点“帮我做这一步”。成绩不算数。</p>' : '';
+}
+function proto() {
+  const v = { A: '顶条（选定）', B: '标签页', C: '上下分屏' };
+  $('#proto').innerHTML = `<span>原型开关，不属于产品</span><span class="grp">让位方式：${Object.entries(v).map(([k, n]) => `<button data-variant="${k}" aria-pressed="${variant === k}">${k} ${n}</button>`).join('')}</span>
+    <label><input type="checkbox" id="bad" ${S.badKey ? 'checked' : ''}>假装 key 填错了（看 401）</label><span class="grp">跳到：${[1, 2, 3].map(n => `<button data-jump="${n}">任务 ${n}</button>`).join('')}</span><button data-do="reset">从头来</button>`;
+}
+let wasDone = false;
+function render() {
+  const keep = document.activeElement?.id === 'key', scroll = $('.rail .scroll')?.scrollTop ?? 0, sameStep = render.last === `${S.task}/${at()}/${S.opened}/${S.results}/${S.peek}`;
+  const done = taskDone(); S.stampNew = done && !wasDone; wasDone = done;
+  bar(); shelf(); $('#rail').innerHTML = rail(); canvas(); proto();
+  render.last = `${S.task}/${at()}/${S.opened}/${S.results}/${S.peek}`;
+  const box = $('.rail .scroll'); if (box && sameStep) box.scrollTop = scroll;
+  if (keep) $('#key')?.focus();
+}
+
+// ---------- 动作 ----------
+const snap = () => S.undo.push(JSON.stringify([S.nodes, S.wires]));
+function addPart(id) { if (S.nodes[id]) return; snap(); S.nodes = { ...S.nodes, [id]: true }; render(); }
+function wire(id) { if (S.wires[id]) return; const need = id === 'a' ? ['input', 'llm'] : ['llm', 'output']; if (!need.every(n => S.nodes[n])) return; snap(); S.wires = { ...S.wires, [id]: true }; render(); }
+function openNode(id, tab = 'set') { S.opened = id; S.tab = tab; S.results = false; S.peek = false; S.railTab = 'panel'; if (id === 'llm' && tab === 'log' && S.done[3]) S.looked = true; render(); }
+function closePanel() { S.opened = null; S.results = false; S.peek = false; S.railTab = 'guide'; render(); }
+function connect() {
+  if (!S.demo && !S.key.trim()) { $('#keymsg').textContent = '先填上 key。原型里随便填几个字就行。'; $('#key')?.focus(); return; }
+  const again = S.run === 'failed';
+  S.wrongKey = S.badKey && !S.demo; S.connected = true; S.key = ''; S.fixed = again; if (again) S.run = 'idle';
+  render();
+  if (!S.staff) setTimeout(() => { if (S.connected && !S.staff && !$('#dialog').open) ringDialog(); }, 800);
+}
+function run() {
+  if (!(S.wires.a && S.wires.b && S.connected) || S.run === 'running') return;
+  S.run = 'running'; S.chat = null; S.fixed = false; S.replied = null; S.results = false; S.live = 'input'; S.peek = false; render();
+  const mine = S, next = (f, ms) => setTimeout(() => { if (S === mine) f(); }, ms);
+  next(() => { S.live = 'llm'; render(); }, 600);
+  if (S.wrongKey) return next(() => { S.run = 'failed'; S.fails++; S.live = null; S.opened = null; S.dot = true; render(); }, 1500);
+  next(() => { S.live = 'output'; render(); }, 1900);
+  next(() => { S.run = 'idle'; S.live = null; S.fails = 0; S.replied = S.task; S.done = { ...S.done, [S.task]: true }; S.opened = null; S.results = true; S.railTab = 'results'; S.dot = true; render(); }, 2500);
+}
+function nextTask() { if (S.task === 3) { alert('原型到这里为止。正式的第二关会接着演：“站长，早。……这位客人我见过吗？”'); return; } S.task++; S.run = 'idle'; S.replied = null; S.dot = false; wasDone = false; closePanel(); }
+function hire(id, name) { S.staff = { id, name: name || STAFF[id].name }; S.opened = null; S.railTab = 'guide'; render(); }
+
+// ---------- 弹窗 ----------
+function show(html, onKey) { const d = $('#dialog'); d.innerHTML = html; if (!d.open) d.showModal(); d.oncancel = onKey ?? null; d.querySelector('[data-focus]')?.focus(); return d; }
+const shut = () => { $('#dialog').close(); render(); };
+function letterScene(title, lines, sign, button, then) { const d = show(`<header><h2>${title}</h2><button data-x>跳过</button></header><div class="scene"><div class="paper">${lines.map(l => `<p>${l}</p>`).join('')}<footer>—— ${sign}</footer></div></div><footer><button class="primary" data-ok data-focus>${button}</button></footer>`); d.querySelector('[data-x]').onclick = () => { shut(); then?.(true); }; d.querySelector('[data-ok]').onclick = () => { then ? then(false) : shut(); }; }
+function opening() { letterScene('第一关 · 开业第一天', ['站长：', '驿站今天开业，钥匙放在门垫底下。', '员工都住得远，靠一根电话线上班。', '线还没接。接通了，就会有人打来应聘。'], '老站长', '去接线'); }
+function talk(title, texts, button, then) {
+  let n = 0; const draw = () => { const d = show(`<header><h2>${esc(title)}</h2><button data-x>跳过</button></header><div class="scene"><img alt="" src="${ART[S.staff.id]}"><div><p><b>${esc(who())}</b> <span class="tag">台词</span></p><p class="line">${esc(named(texts[n]))}</p></div></div><footer><small style="margin-right:auto">${n + 1} / ${texts.length}</small><button class="primary" data-ok data-focus>${n === texts.length - 1 ? button : '继续'}</button></footer>`); d.querySelector('[data-x]').onclick = () => { shut(); then?.(); }; d.querySelector('[data-ok]').onclick = () => { if (++n < texts.length) draw(); else { shut(); then?.(); } }; }; draw();
+}
+const meet = id => talk(named('认识一下{员工}'), STAFF[id].intro, '开工', closePanel);
+function ringDialog(change = false) {
+  let id = S.staff?.id ?? 'whale', name = S.staff?.name ?? '';
+  const draw = () => {
+    const d = show(`<header><h2>${change ? '换人，或者改个名字' : '电话响了，有人来应聘'}</h2><button data-x>${change ? '关闭' : '等会儿再选'}</button></header>
+      <div class="pick">${Object.entries(STAFF).map(([k, p]) => `<button data-pick="${k}" aria-pressed="${k === id}"><img alt="" src="${ART[k]}"><b>${p.name}</b><small>${p.trait}</small><span>“${p.ring}”</span></button>`).join('')}</div>
+      <div class="rename"><label>叫什么？ <input id="nm" maxlength="12" value="${esc(name)}" placeholder="${STAFF[id].name}"></label><small>名字只用在台词里。不管选谁，回信的都是你接上的模型：${MODEL}。</small></div>
+      <footer><button class="primary" data-ok data-focus>${change ? '就这样' : '就是她了'}</button></footer>`);
+    d.querySelector('[data-x]').onclick = shut;
+    d.querySelector('#nm').oninput = e => { name = e.target.value; };
+    d.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { if (Object.values(STAFF).some(p => p.name === name)) name = ''; id = b.dataset.pick; draw(); d.querySelector(`[data-pick="${id}"]`).focus(); });
+    d.querySelector('[data-ok]').onclick = () => { hire(id, name.trim()); if (change) shut(); else meet(id); };
+  }; draw();
+}
+function closing() { letterScene('第一位客人的回信', ['站长：', '三步都照做了，信已经寄出去。', '开业大吉，我明天还来。'], '第一位客人', '继续', skipped => { const end = () => { S.finished = true; S.looked = true; closePanel(); }; skipped ? end() : talk('收工', ['有人说明天还来呢。', '可是站长，明天我还认得出来吗？'], '收工', end); }); }
+function leaveDemo() {
+  const made = S.done[2], d = show(`<header><h2>把演示里搭好的带走吗？</h2><button data-x>先不退出</button></header><div class="take"><p>带走的：</p><ul><li>第 1 关的画布：组件、连线、位置</li>${S.staff ? `<li>员工：${esc(who())}</li>` : ''}</ul><p>不带走：成绩、运行记录、演示用的电话卡。</p><p style="margin-top:8px">${made ? '回去以后，填上自己的 key，把最后一个任务跑一次，就算通关。' : '回去以后，从没做完的那个任务接着做。'}</p></div><footer><button data-no>不带走，直接退出</button><button class="primary" data-ok data-focus>带走并退出</button></footer>`);
+  d.querySelector('[data-x]').onclick = shut;
+  d.querySelector('[data-no]').onclick = () => { S = fresh(); shut(); };
+  d.querySelector('[data-ok]').onclick = () => { S = fresh({ nodes: S.nodes, wires: S.wires, staff: S.staff, task: made ? 3 : S.task, done: {} }); wasDone = false; shut(); };
+}
+
+// ---------- 事件 ----------
+const DO = { run, connect, chat: () => { const pool = STAFF[S.staff.id].chats.filter(t => t !== S.chat), mine = S; S.chat = pool[Math.floor(Math.random() * pool.length)]; render(); clearTimeout(DO.timer); DO.timer = setTimeout(() => { if (S === mine) { S.chat = null; render(); } }, 8000); }, results: () => { const on = !S.results; S.results = on; S.opened = null; S.peek = false; S.railTab = on ? 'results' : 'guide'; render(); }, 'close-panel': closePanel, peek: () => { S.peek = !S.peek; render(); }, hide: () => { S.hidden = true; S.dot = false; render(); }, show: () => { S.hidden = false; S.dot = false; render(); }, next: nextTask, fix: () => openNode('llm'), log: () => openNode('llm', 'log'), opening, restaff: () => ringDialog(true), demo: () => { S = fresh({ demo: true }); for (const k in pos) delete pos[k]; render(); opening(); }, leave: leaveDemo, reset: () => { S = fresh({ badKey: S.badKey }); for (const k in pos) delete pos[k]; render(); opening(); } };
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t || t.closest('dialog')) return; const d = t.dataset;
+  if (d.do) DO[d.do](); else if (d.part) addPart(d.part);
+  else if (d.tab) { S.tab = d.tab; if (d.tab === 'log' && S.done[3]) S.looked = true; render(); }
+  else if (d.rail) { S.railTab = d.rail; if (d.rail === 'guide') S.dot = false; if (d.rail === 'results') { S.results = true; S.opened = null; } render(); }
+  else if (d.stepButton) steps()[+d.stepButton].button[1]();
+  else if (d.skip) steps()[+d.skip].skip[1]();
+  else if (d.assist) { S.peek = false; steps()[+d.assist].help(); }
+  else if (d.variant) { variant = d.variant; params.set('variant', variant); try { history.replaceState(null, '', `?${params}`); } catch { /* 本地文件改不了地址，没关系。 */ } render(); }
+  else if (d.jump) jump(+d.jump);
+});
+function jump(n) {
+  const base = { demo: S.demo, badKey: S.badKey };
+  S = fresh(n === 1 ? base : { ...base, task: n, connected: true, wrongKey: S.badKey && !S.demo, staff: S.staff ?? { id: 'whale', name: STAFF.whale.name }, nodes: n === 2 ? { llm: true } : { input: true, llm: true, output: true }, wires: n === 3 ? { a: true, b: true } : {}, done: n === 3 ? { 2: true } : {} }); wasDone = false; render();
+}
+document.addEventListener('change', e => { if (e.target.id === 'bad') { S.badKey = e.target.checked; S.wrongKey = S.badKey && S.connected && !S.demo; render(); } });
+document.addEventListener('input', e => { if (e.target.id === 'key') S.key = e.target.value; });
+document.addEventListener('dblclick', e => { const n = e.target.closest('[data-node]'); if (n && !e.target.closest('[data-port]')) openNode(n.dataset.node); });
+document.addEventListener('keydown', e => {
+  if ($('#dialog').open) return;
+  const typing = e.target.closest?.('input,textarea,select');
+  if (e.key === 'Escape') { if (S.peek) { S.peek = false; render(); } else if (panelOpen()) closePanel(); }
+  if (e.key === 'Enter' && e.target.id === 'key') connect();
+  if (e.key === 'Enter' && e.target.matches?.('[data-node]')) openNode(e.target.dataset.node);
+  if (typing) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && S.undo.length) { [S.nodes, S.wires] = JSON.parse(S.undo.pop()); e.preventDefault(); render(); }
+  if (e.key === 'Delete' && e.target.matches?.('[data-node]')) { const id = e.target.dataset.node; snap(); S.nodes = { ...S.nodes, [id]: false }; S.wires = { a: S.wires.a && id === 'output', b: S.wires.b && id === 'input' }; if (S.opened === id) S.opened = null; render(); }
+});
+$('#shelf').addEventListener('dragstart', e => { const p = e.target.closest('[data-part]'); if (p) e.dataTransfer.setData('text/plain', p.dataset.part); });
+$('#canvas').addEventListener('dragover', e => e.preventDefault());
+$('#canvas').addEventListener('drop', e => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); if (!PART[id] || S.nodes[id]) return; const c = $('#canvas').getBoundingClientRect(); pos[id] = { x: e.clientX - c.left - 90, y: e.clientY - c.top - 20 }; addPart(id); });
+// 连线：从一个端口拖到另一个端口；挪组件：拖组件本身。
+$('#canvas').addEventListener('pointerdown', e => {
+  const c = $('#canvas').getBoundingClientRect(), port = e.target.closest('[data-port]'), node = e.target.closest('[data-node]');
+  if (port) {
+    e.preventDefault(); const from = port.dataset.port, a = portAt(from);
+    const move = m => drawWires(from.endsWith('out') ? { a, b: { x: m.clientX - c.left, y: m.clientY - c.top } } : { a: { x: m.clientX - c.left, y: m.clientY - c.top }, b: a });
+    const up = m => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); const to = document.elementFromPoint(m.clientX, m.clientY)?.closest('[data-port],[data-node]'); const ends = [from, to?.dataset.port ?? (to?.dataset.node ? `${to.dataset.node}.${from.endsWith('out') ? 'in' : 'out'}` : '')].sort().join('|'); const id = { 'input.out|llm.in': 'a', 'llm.out|output.in': 'b' }[ends]; if (id) wire(id); else drawWires(); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up); return;
+  }
+  if (!node) return;
+  const id = node.dataset.node, start = { x: node.offsetLeft, y: node.offsetTop }, x = e.clientX, y = e.clientY;
+  const move = m => { if (!pos[id] && Math.hypot(m.clientX - x, m.clientY - y) < 4) return; pos[id] = { x: start.x + m.clientX - x, y: start.y + m.clientY - y }; node.style.left = `${pos[id].x}px`; node.style.top = `${pos[id].y}px`; drawWires(); };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up);
+});
+$('#canvas').addEventListener('click', () => { if (S.peek) { S.peek = false; $('#rail').innerHTML = rail(); } });
+addEventListener('resize', () => canvas());
+S = fresh(); render(); opening();
+</script>
+</body>
+</html>

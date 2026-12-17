@@ -1,5 +1,6 @@
 // 全部公用台词的登记处。组件只认这里的键，不收文字：模型的回复没有办法从组件里说出来。
 import type { Employee, EmployeeState } from './employees';
+import { commonReactions } from './common';
 import { levelOneReactions, levelOneScenes } from './level-01';
 import { levelTwoReactions, levelTwoScenes } from './level-02';
 import { levelThreeReactions, levelThreeScenes } from './level-03';
@@ -20,7 +21,7 @@ export type Step =
 /** 一段剧情。`done` 是最后一句的按钮文字。 */
 export interface Scene { title: string; done: string; steps: readonly Step[] }
 
-const REACTIONS = { ...levelOneReactions, ...levelTwoReactions, ...levelThreeReactions, ...levelFourReactions, ...levelFiveReactions, ...levelSixReactions, ...levelSevenReactions, ...levelEightReactions };
+const REACTIONS = { ...commonReactions, ...levelOneReactions, ...levelTwoReactions, ...levelThreeReactions, ...levelFourReactions, ...levelFiveReactions, ...levelSixReactions, ...levelSevenReactions, ...levelEightReactions };
 const SCENES = { ...levelOneScenes, ...levelTwoScenes, ...levelThreeScenes, ...levelFourScenes, ...levelFiveScenes, ...levelSixScenes, ...levelSevenScenes, ...levelEightScenes };
 /** 自我介绍的内容跟着员工走，所以不在 SCENES 里。 */
 const INTRO = 'employee/intro';
@@ -30,8 +31,12 @@ export type SceneKey = keyof typeof SCENES | typeof INTRO;
 export const REACTION_KEYS = Object.keys(REACTIONS) as ReactionKey[];
 export const SCENE_KEYS = [...Object.keys(SCENES), INTRO] as SceneKey[];
 
-/** 台词里的 `{员工}` 换成她的名字。汉字后面接英文名字时空一格，和界面其他地方一样。 */
-const named = (text: string, employee: Employee) => text.replaceAll('{员工}', (_, at: number) => (/\p{Script=Han}$/u.test(text.slice(0, at)) && /^[a-z\d]/i.test(employee.name) ? ' ' : '') + employee.name);
+const han = /\p{Script=Han}/u, latin = /[a-z\d]/i;
+/** 台词里的 `{员工}` 换成她的名字。汉字和英文名字挨着时空一格，和界面其他地方一样。 */
+const named = (text: string, { name }: Employee) => text.replaceAll('{员工}', (mark, at: number) => {
+  const before = han.test(text[at - 1] ?? '') && latin.test(name[0] ?? ''), after = han.test(text[at + mark.length] ?? '') && latin.test(name.at(-1) ?? '');
+  return `${before ? ' ' : ''}${name}${after ? ' ' : ''}`;
+});
 
 /** 键不在登记处时返回 null，不把传进来的东西当台词念。 */
 export function reactionFor(key: ReactionKey, employee: Employee): Reaction | null {
@@ -61,6 +66,3 @@ export function chatFor(employee: Employee, previous: string | null, random: () 
   const pool = fresh.length ? fresh : all;
   return pool[Math.floor(random() * pool.length)] ?? null;
 }
-
-/** “看没看过”记在哪个名字下。自我介绍每位员工各记一次。 */
-export const seenName = (key: SceneKey, employee: Employee): string => key === INTRO ? `${key}:${employee.id ?? employee.name}` : key;
