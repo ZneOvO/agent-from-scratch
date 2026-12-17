@@ -17,7 +17,8 @@ function allSeen(): TutorialProgress {
   return progress;
 }
 describe('intro state boundaries', () => {
-  it.each(productionTutorials)('requires every actual revision-2 page and explicit Start in $levelId', current => {
+  // 样例教学放在最前面：正式目录哪天空了，这个用例也照样有东西可测。
+  it.each([tutorial, ...productionTutorials])('requires every actual revision-2 page and explicit Start in $levelId', current => {
     let progress = initialTutorialProgress(current);
     for (const [index, page] of current.intro.entries()) {
       if (index) progress = navigateIntro(current, progress, page.id, 'step');

@@ -57,6 +57,9 @@
 .guide-letter { margin:6px 0 12px; padding:10px 12px; border:1px solid var(--line-strong); border-left:3px solid var(--warning); border-radius:var(--radius-md); background:var(--bg-subtle); font-size:14px; }
 .guide-letter footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; margin-top:6px; color:var(--ink-muted); font-size:12px; }
 .guide-letter-tag { padding:0 6px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); background:var(--bg-surface); }
+.guide-letter-format { margin-top:6px; color:var(--ink-muted); font-size:12px; }
+.guide-letter-format summary { cursor:pointer; }
+.guide-letter-format p { margin:4px 0 0; }
 .guide-teach { margin-bottom:12px !important; color:var(--ink-2); }
 .guide-figure { display:flex; align-items:center; gap:4px; margin:0 0 14px; font-size:12px; }
 .guide-figure span { flex:1; padding:6px 4px; border:1px dashed var(--line-strong); border-radius:var(--radius-md); color:var(--ink-muted); text-align:center; }

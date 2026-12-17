@@ -132,7 +132,9 @@ function GuideBody(p: GuideRailProps) {
 }
 
 function Letter({ letter }: { letter: NonNullable<GuideTask['letter']> }) {
-  return <blockquote className="guide-letter"><p>{letter.text}</p><footer><span className="guide-letter-tag">来信 · 会交给模型</span><span>—— {letter.from}</span></footer></blockquote>;
+  // 格式要求在信的开头，显示时挪到信下面单独一行。交给模型的还是原文。
+  const body = letter.format && letter.text.startsWith(letter.format) ? letter.text.slice(letter.format.length) : letter.text;
+  return <blockquote className="guide-letter"><p>{body}</p>{body !== letter.text && <details className="guide-letter-format"><summary>附：资料卡格式</summary><p>{letter.format}</p></details>}<footer><span className="guide-letter-tag">来信 · 会交给模型</span><span>—— {letter.from}</span></footer></blockquote>;
 }
 function Figure({ parts }: { parts: GuideView['figure'] }) {
   return parts.length ? <div className="guide-figure" aria-hidden="true">{parts.map((part, index) => <Fragment key={index}>{'box' in part ? <span data-on={part.on}>{part.box}</span> : <i data-on={part.on}>{part.arrow}</i>}</Fragment>)}</div> : null;

@@ -1,6 +1,5 @@
-// 演示工作区的准备工作。不运行任何东西：第一关从空画布开始，第二关从第一关搭好的三样开始，自己搭，或者点“帮我做这一步”。
-// 还没换成新形式的关（第 3、4 关）没有“帮我做这一步”，所以先摆好参考方案，点运行就能看回放。
-import { CANVAS_LEVEL_IDS, COMPOSE_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
+// 演示工作区的准备工作。不运行任何东西：第一关从空画布开始，后面每关从上一关搭好的方案开始，自己搭，或者点“帮我做这一步”。
+import { CANVAS_LEVEL_IDS, COMPOSE_LETTERS, LOOP_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
 import type { CanvasLevelId } from '../../../../packages/levels/src/canvas-tasks';
 import { SESSION_LEVELS } from '../../../../packages/levels/src/session-levels';
 import type { CanvasGraph } from '@agent-learning/contracts';
@@ -25,25 +24,31 @@ export interface DemoPreparation {
   saveConnection(connection: SavedConnection, secret: string): Promise<unknown>;
 }
 /** 第一次进演示就备好草稿的关。第一关不在里面：它从空画布开始。 */
-export const DEMO_READY_LEVELS = CANVAS_LEVEL_IDS.filter(id => id !== 'connect-model');
+export const DEMO_READY_LEVELS = CANVAS_LEVEL_IDS.filter((id): id is Exclude<CanvasLevelId, 'connect-model'> => id !== 'connect-model');
 
 /** 画布上摆好位置的参考方案。 */
 export function demoDocument(graph: CanvasGraph) {
   const { editorState } = emptyCanvas();
   return { graph, editorState: { ...editorState, positions: arrangeCanvas(graph, {}) } };
 }
-/** 演示里这一关打开时的草稿：参考方案已经连好，停在第一道正式题上，模型用保存好的演示连接。 */
-export function demoDraft(workspaceId: string, levelId: CanvasLevelId): CanvasLearningDraft {
-  const set = getCanvasTaskSet(levelId)!, first = set.cases[0]!, connection = officialConnection();
-  // 第二、三关跟着任务走：画布上是上一关搭好的方案，停在任务 1 的那封信上，下面自己搭，或者点“帮我做这一步”。
-  // 这里不导入引导的代码：它连着台词，演示脚本这一边不能碰。任务 1 对着练习第 1 轮，和 levels/canvas 的 taskTarget 算的一样。
+/** 演示里这一关打开时的草稿：画布上是上一关搭好的方案，停在导入那封信上，模型用保存好的演示连接。 */
+export function demoDraft(workspaceId: string, levelId: Exclude<CanvasLevelId, 'connect-model'>): CanvasLearningDraft {
+  const connection = officialConnection();
+  // 这里不导入引导的代码：它连着台词，演示脚本这一边不能碰。导入借练习第 1 轮的位置，和 levels/canvas 的 taskTarget 算的一样。
   // 第三关的工具定义要在任务 2 里填好再确认，所以开头不算确认过。
-  const previous = levelId === 'compose-messages' ? 'connect-model' : levelId === 'call-tools' ? 'compose-messages' : null;
-  const letter = levelId === 'compose-messages' ? COMPOSE_LETTERS.badge.text : TOOL_LETTERS.mailing.text;
-  const start = previous ? { round: 1, caseId: null, currentInput: letter } : { round: set.teachingRounds, caseId: first.caseId, currentInput: String(first.input.task.currentInput) };
-  const draft = newCanvasLearningDraft(connection, start.currentInput, demoDocument(demoGraph(previous ?? levelId)));
-  const ready: CanvasLearningDraft = { ...draft, round: start.round, caseId: start.caseId, ...(previous ? { teachingState: { ...draft.teachingState, guide: { task: 1, looked: false, finished: false } } } : {}), tool: { ...draft.tool, confirmed: levelId !== 'call-tools' }, connectionSelections: { model: { connection, preference: { savedConnectionId: connection.id, autoRestore: true } } } };
+  const previous = CANVAS_LEVEL_IDS[CANVAS_LEVEL_IDS.indexOf(levelId) - 1]!;
+  const letter = levelId === 'compose-messages' ? COMPOSE_LETTERS.badge.text : levelId === 'call-tools' ? TOOL_LETTERS.mailing.text : LOOP_LETTERS.three.text;
+  const draft = newCanvasLearningDraft(connection, letter, demoDocument(demoGraph(previous)));
+  const ready: CanvasLearningDraft = { ...draft, round: 1, caseId: null, teachingState: { ...draft.teachingState, guide: { task: 1, looked: false, finished: false } }, tool: { ...draft.tool, confirmed: levelId !== 'call-tools' }, connectionSelections: { model: { connection, preference: { savedConnectionId: connection.id, autoRestore: true } } } };
   // 标明输出上限已经检查过。不标的话，页面第一次打开草稿会再检查一遍。
+  return planBudgetMigration(ready, `${workspaceId}/${levelId}`, levelId) ?? ready;
+}
+
+/** 这一关做完时的样子：参考方案已经连好，停在那道题上。第五关在演示里接着第四关往下做时用它。 */
+export function demoReferenceDraft(workspaceId: string, levelId: CanvasLevelId): CanvasLearningDraft {
+  const set = getCanvasTaskSet(levelId)!, first = set.cases[0]!, connection = officialConnection();
+  const draft = newCanvasLearningDraft(connection, String(first.input.task.currentInput), demoDocument(demoGraph(levelId)));
+  const ready: CanvasLearningDraft = { ...draft, round: set.teachingRounds, caseId: first.caseId, connectionSelections: { model: { connection, preference: { savedConnectionId: connection.id, autoRestore: true } } } };
   return planBudgetMigration(ready, `${workspaceId}/${levelId}`, levelId) ?? ready;
 }
 

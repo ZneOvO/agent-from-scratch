@@ -1,11 +1,12 @@
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { openDB } from 'idb';
+import { LOOP_TWO_PAGES } from '../../../packages/levels/src/canvas-tasks';
 import { fixtureCanvas, fixtureCanvasService, FIXTURE_WORKSPACE, teachFixtureCanvas } from '../../../tests/fixtures/canvas';
 import type { CanvasCompletion } from '@agent-learning/contracts';
 import type { CanvasStoredRun } from '../src/local-backend/store';
 
 let h: Awaited<ReturnType<typeof fixtureCanvasService>>;
-let completion: CanvasCompletion, first: CanvasStoredRun, last: CanvasStoredRun, explored: CanvasStoredRun;
+let completion: CanvasCompletion, first: CanvasStoredRun, last: CanvasStoredRun, explored: CanvasStoredRun, taught: CanvasStoredRun;
 let validRead: typeof h.store.get;
 const digest = (value: unknown) => JSON.stringify(value);
 /** 对不上现在的课程，就当没有通过：不报错，页面照常打开。 */
@@ -14,25 +15,25 @@ const restore = () => h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPA
 
 beforeAll(async () => {
   h = await fixtureCanvasService();
-  // 用第四关：它有两道正式题，才看得出“前一道用的是同一个方案”。
-  await teachFixtureCanvas(h, 'build-loop');
+  // 每关只剩一道正式题：同一个方案先通过一次，再换一套连线编号通过一次。通关记录只认第一次。
+  const teachingRunId = await teachFixtureCanvas(h, 'build-loop');
   const original = fixtureCanvas('build-loop');
-  const a = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '6.0.0', caseId: 'loop-two-pages' }, original));
+  const a = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '7.0.0', caseId: 'loop-three-pages' }, original));
   expect((await h.evaluate(a.runId)).judgment.outcome).toBe('success');
-  // 另一个方案：系统提示改了，方案的指纹就不一样。
+  // 另一个方案：系统提示改了，方案的指纹就不一样。拿它做一轮练习，不碰正式题，免得它自己通关。
   const exploration = structuredClone(original);
   exploration.nodes.find(node => node.id === 'system')!.config.text = 'a different valid method';
-  const failed = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '6.0.0', caseId: 'loop-two-pages' }, exploration));
+  const failed = await h.run(h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_TWO_PAGES.input.task.currentInput), history: [] }, exploration));
   await h.evaluate(failed.runId);
   expect(failed.method.methodHash).not.toBe(a.method.methodHash);
   const repaired = structuredClone(original);
   repaired.edges.find(edge => edge.id === 'results-append')!.id = 'results-rebuilt';
-  const b = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '6.0.0', caseId: 'loop-three-pages' }, repaired));
+  const b = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '7.0.0', caseId: 'loop-three-pages' }, repaired));
   const accepted = await h.evaluate(b.runId);
   expect(accepted.judgment.methodCompleted).toBe(true);
   completion = accepted.completion!;
   first = (await h.store.get(a.runId))!; last = (await h.store.get(b.runId))!;
-  explored = (await h.store.get(failed.runId))!;
+  explored = (await h.store.get(failed.runId))!; taught = (await h.store.get(teachingRunId!))!;
   validRead = h.store.get.bind(h.store);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -40,34 +41,35 @@ afterAll(async () => {
   await h?.close(); await h?.remove();
 });
 
-it('restores rebuilt edge IDs from the matching completion Run while accepting prior semantic-equivalent cases', async () => {
+it('restores the first accepted Run exactly; a later pass of the same method with rebuilt edge IDs does not replace it', async () => {
+  expect(completion.acceptedCases.map(item => item.runId)).toEqual([first.runId]);
   expect(first.snapshot.method.methodHash).toBe(last.snapshot.method.methodHash);
   expect(first.snapshot.method).not.toEqual(last.snapshot.method);
   expect(first.snapshot.sourceMap).not.toEqual(last.snapshot.sourceMap);
   const beforeCalls = h.counts(), beforeSnapshots = digest([first, last]);
   const restored = await restore();
-  const expected = await h.service.compile(h.sessionId, h.request('build-loop', last.snapshot.target, last.snapshot.method.canonicalSolution));
+  const expected = await h.service.compile(h.sessionId, h.request('build-loop', first.snapshot.target, first.snapshot.method.canonicalSolution));
   expect(expected.ok).toBe(true); if (!expected.ok) throw Error('compile restored graph');
   expect(restored.completion).toEqual(completion);
-  expect(restored.execution).toEqual({ solution: expected.solution, program: last.snapshot.prepared.program, sourceMap: last.snapshot.sourceMap });
-  expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).toContain('results-rebuilt');
-  expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).not.toContain('results-append');
+  expect(restored.execution).toEqual({ solution: expected.solution, program: first.snapshot.prepared.program, sourceMap: first.snapshot.sourceMap });
+  expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).toContain('results-append');
+  expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).not.toContain('results-rebuilt');
   expect(digest([await validRead(first.runId!), await validRead(last.runId!)])).toBe(beforeSnapshots);
   expect(h.counts()).toEqual(beforeCalls);
 });
 
 it('refuses a completion with no exact graph/sourceMap source even if its methodHash is unchanged', async () => {
   const absent = structuredClone(completion);
-  absent.method.canonicalSolution.edges.find(edge => edge.id === 'results-rebuilt')!.id = 'never-executed-edge';
+  absent.method.canonicalSolution.edges.find(edge => edge.id === 'results-append')!.id = 'never-executed-edge';
   // Fault injection after the authenticated completion boundary; no signature is rewritten.
   vi.spyOn(h.store, 'lastPassed').mockResolvedValue(absent);
   expect(await restore()).toEqual(nothing);
 });
 
-it.each(['different valid method', 'different valid case'] as const)('rejects a fully authenticated Run associated with the %s', async mismatch => {
+it.each(['different valid method', 'teaching round'] as const)('rejects a fully authenticated Run associated with the %s', async mismatch => {
   const linked = structuredClone(completion);
-  // 换掉第一道题那条记录的运行：换成另一个方案的运行，或者另一道题的运行。
-  linked.acceptedCases.find(item => item.runId === first.runId)!.runId = mismatch === 'different valid method' ? explored.runId! : last.runId!;
+  // 换掉正式题那条记录的运行：换成另一个方案的运行，或者一次练习的运行。
+  linked.acceptedCases.find(item => item.runId === first.runId)!.runId = mismatch === 'different valid method' ? explored.runId! : taught.runId!;
   vi.spyOn(h.store, 'lastPassed').mockResolvedValue(linked);
   expect(await restore()).toEqual(nothing);
 });
@@ -87,12 +89,9 @@ it.each([
   ['level ownership', (run: CanvasStoredRun) => { run.snapshot.levelId = 'connect-model'; }],
   ['origin ownership', (run: CanvasStoredRun) => { run.snapshot.origin = 'real'; }],
   ['workspace ownership', (run: CanvasStoredRun) => { run.snapshot.workspaceId = 'dec8b76f-27d2-4bd2-ac92-464ea76426ed'; }],
-] as const)('still strictly authenticates the earlier accepted Run: %s', async (name, mutate) => {
-  // The earlier Run is deliberately NOT the selected exact-completion source.
-  // Exercise the post-authentication recompilation/association boundary independently
-  // of the storage tests below. The saved rows stay intact.
-  // Visit the matching source FIRST, proving selection cannot short-circuit checks.
-  vi.spyOn(h.store, 'lastPassed').mockResolvedValue({ ...completion, acceptedCases: [...completion.acceptedCases].reverse() });
+] as const)('still strictly authenticates the accepted Run: %s', async (name, mutate) => {
+  // 每次恢复都重新核对正式题那条运行；存着的记录本身不改。
+  vi.spyOn(h.store, 'lastPassed').mockResolvedValue(completion);
   vi.spyOn(h.store, 'get').mockImplementation(async id => {
     const run = await validRead(id);
     if (run && id === first.runId) mutate(run);

@@ -69,9 +69,10 @@ it('最后一个任务对着通关的那道题，没做过前一个也能停在�
   expect(guideProgress(last.teachingState, 3).task).toBe(3); expect(alignTaskPosition(last, 'connect-model', set)).toBe(last);
   const own = draft({ guide: { task: 3, looked: true, finished: true } }, { currentInput: '你是谁？' }); expect(alignTaskPosition(own, 'connect-model', set)).toBe(own);
 });
-it('别的关只管一件事：题没有了就回到练习', () => {
-  const other = getCanvasTaskSet('build-loop')!, good = draft({}, { caseId: other.cases[0]!.caseId }); expect(alignTaskPosition(good, 'build-loop', other)).toBe(good);
-  expect(alignTaskPosition(draft({}, { caseId: 'gone', round: 9 }), 'build-loop', other)).toMatchObject({ caseId: null, round: other.teachingRounds });
+it('没有任务引导的关只管一件事：题没有了就回到练习', () => {
+  // 画布的四关都跟着任务走了；这里借第四关的题目表，假装它没有引导。
+  const other = getCanvasTaskSet('build-loop')!, good = draft({}, { caseId: other.cases[0]!.caseId }); expect(alignTaskPosition(good, 'no-guide', other)).toBe(good);
+  expect(alignTaskPosition(draft({}, { caseId: 'gone', round: 9 }), 'no-guide', other)).toMatchObject({ caseId: null, round: other.teachingRounds });
 });
 it.each([[undefined, 1], ['坏的', 1], [{ task: 99 }, 3], [{ task: 0 }, 1], [{ task: 2.5 }, 1], [{ task: 2, looked: 'yes' }, 2]])('进度坏了也能接着用：%j', (guide, task) => {
   expect(guideProgress((guide === undefined ? {} : { guide }) as JsonObject, 3)).toEqual({ task, looked: false, finished: false });

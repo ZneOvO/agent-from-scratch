@@ -6,16 +6,27 @@ import { TutorialProgressStore } from '../src/tutorials';
 import type { TutorialProgress } from '../src/tutorials';
 import { sessionTutorialReady, TutorialGate, useWorkspaceTutorial } from '../src/tutorials/TutorialGate';
 import type { SessionControlState } from '../src/local-backend/session-control';
+import { fixtureTutorial } from '../src/tutorials/harness/fixture';
+// 门禁只认目录里有的关卡。用样例教学，不依赖正式目录里还剩哪一关。
+vi.mock('../src/tutorials/catalog', async importOriginal => {
+  const actual = await importOriginal<typeof import('../src/tutorials/catalog')>();
+  const { fixtureTutorial } = await import('../src/tutorials/harness/fixture');
+  return { ...actual, getLevelTutorial: (levelId: string) => levelId === fixtureTutorial.levelId ? fixtureTutorial : actual.getLevelTutorial(levelId) };
+});
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([new DOMRect(0, 0, 800, 600)] as unknown as DOMRectList);
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; };
+  // 样例教学里有录像页，jsdom 不会播放。
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function Surface({ store, workspace = 'A' }: { store: TutorialProgressStore; workspace?: string }) {
   const ref = useRef<HTMLButtonElement>(null);
-  const gate = useWorkspaceTutorial(store, { workspaceId: workspace, origin: 'test' }, 'build-loop', 0, false, () => {});
+  const gate = useWorkspaceTutorial(store, { workspaceId: workspace, origin: 'test' }, fixtureTutorial.levelId, 0, false, () => {});
   return <><button ref={ref}>目录</button><button disabled={gate.suspended}>编辑图</button><TutorialGate gate={gate} directoryRef={ref} /></>;
 }
 async function read() {
@@ -23,6 +34,7 @@ async function read() {
   const pages = document.querySelectorAll('.tutorial-dots button').length;
   for (let index = 0; index < pages; index++) {
     for (const image of document.querySelectorAll('.tutorial-player img')) fireEvent.load(image);
+    const video = document.querySelector('.tutorial-player video'); if (video) fireEvent.loadedData(video);
     const label = index === pages - 1 ? '开始搭建' : '下一页 →';
     await waitFor(() => expect(screen.getByRole('button', { name: label }).hasAttribute('disabled')).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: label }));

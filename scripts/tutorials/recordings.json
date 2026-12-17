@@ -3,23 +3,6 @@
   "owner": "learner-experience",
   "recordings": [
     {
-      "id": "l4-layers",
-      "status": "verified",
-      "reason": "学习体验改版后按新界面重录：真实渲染器、隔离服务、无效示例数据。",
-      "src": "/tutorials/video/v6/l4-layers.webm",
-      "poster": "/tutorials/video/v6/l4-layers-poster.png",
-      "sourceCommit": "c4d3ebfb839a559a360db2344bd97f7f46b20985",
-      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
-      "alt": "切换“数据 / 执行 / 全部”视图，认识圆的和方的端口",
-      "fallbackSteps": [
-        "在画布工具栏选“数据”，只看传内容的线和圆的端口。",
-        "切到“执行”，会显示方的执行端口和决定先后顺序的线。",
-        "切回“全部”，两种线一起看；切换视图不会改动连线。"
-      ],
-      "posterPhase": "control",
-      "recordingScript": "scripts/tutorials/recording/record.mjs"
-    },
-    {
       "id": "l5-sessions",
       "status": "stale",
       "reason": "第 1–5 关换成驿站主线以后，这段录像里还看得到旧题面，等重录。重录以前这一页用图解。",

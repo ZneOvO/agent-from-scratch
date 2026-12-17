@@ -52,6 +52,10 @@ export type GuideHelp =
   | { readonly does: 'tool' }
   /** 在 LLM Call 的“需要模型支持”里勾上这一项。 */
   | { readonly does: 'capability'; readonly capability: string }
+  /** 把这种组件定成起点（“从这里开始运行”）。 */
+  | { readonly does: 'entry'; readonly kind: string }
+  /** 执行线：按顺序接上这一串里第一根还没接的线。一次只接一根。 */
+  | { readonly does: 'chain'; readonly wires: readonly GuideWire[] }
   /** 按“保存并连接”；选第一位员工；按“运行”；收好信；放回聊天记录。 */
   | { readonly does: 'connect' | 'hire' | 'run' | 'finish' | 'remember' };
 export interface GuideStep {
@@ -210,7 +214,22 @@ export function withCapability(graph: CanvasGraph, capability: string): CanvasGr
 }
 /** 画布上第一个系统提示写的字。 */
 export const systemText = (graph: CanvasGraph): string => { const text = graph.nodes.find(node => node.kind === 'system.prompt')?.config.text; return typeof text === 'string' ? text : ''; };
+/** 这根线在。数据线和执行线都算，端口的名字分得开。 */
 export function wired(graph: CanvasGraph, { from, to }: GuideWire): boolean {
   const kind = (id: string) => graph.nodes.find(node => node.id === id)?.kind;
-  return graph.edges.some(edge => edge.kind === 'data' && edge.from.port === from.port && edge.to.port === to.port && kind(edge.from.nodeId) === from.kind && kind(edge.to.nodeId) === to.kind);
+  return graph.edges.some(edge => edge.from.port === from.port && edge.to.port === to.port && kind(edge.from.nodeId) === from.kind && kind(edge.to.nodeId) === to.kind);
 }
+/** 起点是这种组件。 */
+export const entered = (graph: CanvasGraph, kind: string): boolean => graph.nodes.find(node => node.id === graph.entryNodeId)?.kind === kind;
+/** 一串执行线里第一根还没接的。都接上了是 undefined。 */
+export const nextWire = (graph: CanvasGraph, wires: readonly GuideWire[]): GuideWire | undefined => wires.find(wire => !wired(graph, wire));
+/** 有起点，从起点沿执行线走得到画布上每个组件，也走得到实际输出。不管接的先后。 */
+export function flows(graph: CanvasGraph): boolean {
+  const start = graph.nodes.find(node => node.id === graph.entryNodeId);
+  if (!start) return false;
+  const seen = new Set([start.id]), queue = [start.id];
+  while (queue.length) { const id = queue.shift()!; for (const edge of graph.edges) if (edge.kind === 'control' && edge.from.nodeId === id && !seen.has(edge.to.nodeId)) { seen.add(edge.to.nodeId); queue.push(edge.to.nodeId); } }
+  return graph.nodes.every(node => seen.has(node.id)) && graph.nodes.some(node => node.kind === 'output');
+}
+/** 这一步该发亮的那根线：写死的，或者执行线里下一根还没接的。 */
+export const stepWire = (step: GuideStep | undefined, graph: CanvasGraph): GuideWire | undefined => step?.wire ?? (step?.help.does === 'chain' ? nextWire(graph, step.help.wires) : undefined);

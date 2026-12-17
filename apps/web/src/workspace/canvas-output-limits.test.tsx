@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { CANVAS_CURRENT_BUDGET, CANVAS_LEGACY_BUDGET, type CanvasGraph } from '@agent-learning/contracts';
 import { connectionFixture, workspaceId } from '../../tests/connection-fixture';
 import { markStorySeen } from '../../tests/story-seen';
@@ -62,6 +62,8 @@ async function openWorkbench(levelId: string, tokens: number[], legacy = false, 
   draft.tool.confirmed = true;
   // 第一关跟着任务走，到任务 2 才有运行。
   if (levelId === 'connect-model') Object.assign(draft, { currentInput: CONNECT_LETTERS.first.text, teachingState: { guide: { task, looked: false, finished: false } } });
+  // 第四关的两个测试要写自己的信：从通关以后开始。
+  if (levelId === 'build-loop') Object.assign(draft, { teachingState: { guide: { task: 5, looked: true, finished: true } } });
   if (!automatic) draft.outputBudgetMigration = budgetChoice(draft, `${workspaceId}/${levelId}`).outputBudgetMigration!;
   if (checked) draft.outputBudgetMigration = { ...checked, expectedSemantic: budgetSemantic(draft) };
   await store.save(workspaceId, levelId, draft);
@@ -160,18 +162,18 @@ it('preserves inherited invalid values until each instance is explicitly edited,
 it('shared declaration form follows the real restored graph after undo instead of stale draft metadata', async () => {
   const { view, load } = await openWorkbench('build-loop', [512]);
   fireEvent.click(view.container.querySelector('[data-add="tools.define"]')!);
-  fireEvent.click(view.getByRole('button', { name:'查看任务' }));
-  fireEvent.click(view.getByRole('button', { name: /^编辑工具定义/ }));
+  // 跟着任务走的关没有“查看任务”：从工具定义组件的详情里打开同一张表。
+  const declaration = async () => { const id = (await load()).graph.nodes.find(n => n.kind === 'tools.define')!.id; fireEvent.click(view.container.querySelector(`[data-node-id="${id}"] .canvas-node-inspect`)!); fireEvent.click(await view.findByRole('button', { name: /^编辑工具定义/ })); };
+  await declaration();
   const field = view.getByLabelText('工具用途', { exact: true });
   fireEvent.change(field, { target: { value: 'before undo' } });
   await waitFor(async () => expect((await load()).graph.nodes.find(n=>n.kind==='tools.define')!.config.tools).toEqual(expect.arrayContaining([expect.objectContaining({function:expect.objectContaining({description:'before undo'})})])));
   fireEvent.change(field, { target: { value: 'after edit' } });
   await waitFor(() => expect((field as HTMLTextAreaElement).value).toBe('after edit'));
-  fireEvent.click(view.getByRole('button', { name: '关闭' }));
-  fireEvent.click(view.getByRole('button', { name:'返回画布' }));
+  fireEvent.click(within(view.container.querySelector('.task-settings-dialog')!).getByRole('button', { name: '关闭' }));
+  fireEvent.click(view.getByRole('button', { name: '关闭组件详情' }));
   fireEvent.click(view.getByRole('button', { name:'撤销' }));
-  fireEvent.click(view.getByRole('button', { name:'查看任务' }));
-  fireEvent.click(view.getByRole('button', { name: /^编辑工具定义/ }));
+  await declaration();
   await waitFor(() => expect((view.getByLabelText('工具用途', { exact: true }) as HTMLTextAreaElement).value).toBe('before undo'));
   expect((await load()).graph.nodes.find(n=>n.kind==='tools.define')!.config.tools).toEqual(expect.arrayContaining([expect.objectContaining({function:expect.objectContaining({description:'before undo'})})]));
 });
@@ -316,11 +318,12 @@ it('budget undo preserves later real input and layout edits, while a later seman
   const { view, load, openModel } = await openWorkbench('build-loop', [512], true, true);
   await view.findByRole('button', { name: '改回原来的值' });
   fireEvent.click(view.getByRole('button', { name: '整理布局' }));
-  fireEvent.click(view.getByRole('button', { name: '查看任务' }));
-  fireEvent.click(view.getByRole('button', { name: '修改问题和历史' }));
-  fireEvent.change(view.getByLabelText('本轮用户消息'), { target: { value: 'later real input' } });
-  fireEvent.click(view.getByRole('button', { name: '关闭' }));
-  fireEvent.click(view.getByRole('button', { name: '返回画布' }));
+  // 通关以后从输入组件的详情里写自己的信。
+  fireEvent.click(view.container.querySelector('[data-node-id="user"] .canvas-node-inspect')!);
+  fireEvent.click(await view.findByRole('button', { name: '写自己的信' }));
+  fireEvent.change(view.getByLabelText('你的信'), { target: { value: 'later real input' } });
+  fireEvent.click(within(view.container.querySelector('.task-settings-dialog')!).getByRole('button', { name: '关闭' }));
+  fireEvent.click(view.getByRole('button', { name: '关闭组件详情' }));
   const later = await load();
   await waitFor(() => expect(view.getByRole('button', { name: '改回原来的值' }).hasAttribute('disabled')).toBe(false));
   fireEvent.click(view.getByRole('button', { name: '改回原来的值' }));

@@ -7,6 +7,13 @@ import { getLevelTutorial, TutorialProgressStore } from '../src/tutorials';
 import type { LevelTutorial } from '../src/tutorials';
 import { TutorialGate, useWorkspaceTutorial } from '../src/tutorials/TutorialGate';
 import { setReduceMotion } from '../src/ui/motion';
+import { fixtureTutorial } from '../src/tutorials/harness/fixture';
+// 门禁只认目录里有的关卡。用样例教学：它有录像页和动态图解页，不依赖正式目录里还剩哪一关。
+vi.mock('../src/tutorials/catalog', async importOriginal => {
+  const actual = await importOriginal<typeof import('../src/tutorials/catalog')>();
+  const { fixtureTutorial } = await import('../src/tutorials/harness/fixture');
+  return { ...actual, getLevelTutorial: (levelId: string) => levelId === fixtureTutorial.levelId ? fixtureTutorial : actual.getLevelTutorial(levelId) };
+});
 
 /** 假的桥接，只有"页面看得见吗"这一项。 */
 function host(initial = false) {
@@ -62,7 +69,7 @@ async function openMorePage(tutorial: LevelTutorial, pageId: string) {
 
 
 it('pauses the same video on host minimize, resumes only allowed motion, and gives no hidden page credit', async () => {
-  const h = host(), progress = store(), level = 'build-loop', tutorial = getLevelTutorial(level)!;
+  const h = host(), progress = store(), level = fixtureTutorial.levelId, tutorial = getLevelTutorial(level)!;
   render(<Surface bridge={h.bridge} store={progress} level={level} />); await advance();
   for (const image of document.querySelectorAll('.tutorial-player img')) fireEvent.load(image);
   await advance();
@@ -74,8 +81,10 @@ it('pauses the same video on host minimize, resumes only allowed motion, and giv
   await readIntro(tutorial);
   expect(progress.getSnapshot(scope)!.progress.visitedPageIds).toEqual(tutorial.intro.map(page => page.id));
   expect(progress.getSnapshot(scope)!.progress.completedAt).not.toBeNull();
+  // 入场教学里也有录像页，那次播放不算在下面的次数里。
+  vi.mocked(HTMLMediaElement.prototype.play).mockClear();
   act(() => h.visibility(false)); await advance();
-  const page = await openMorePage(tutorial, 'l4-layers');
+  const page = await openMorePage(tutorial, 'messages-flow');
   expect(page.media.kind).toBe('video');
   const video = document.querySelector('video')!;
   fireEvent.loadedData(video); await advance();
@@ -103,13 +112,13 @@ it('pauses the same video on host minimize, resumes only allowed motion, and giv
 });
 
 it('freezes and resumes the same motion frame without resetting pause or reduced-motion preferences', async () => {
-  const h = host(), level = 'build-loop', tutorial = getLevelTutorial(level)!;
+  const h = host(), level = fixtureTutorial.levelId, tutorial = getLevelTutorial(level)!;
   h.visibility(true);
   render(<Surface bridge={h.bridge} store={store()} level={level} />); await advance();
   await readIntro(tutorial);
   act(() => h.visibility(false)); await advance();
-  const { media } = await openMorePage(tutorial, 'l4-append-inputs');
-  if (media.kind !== 'motion') throw Error('The tool-result wiring page must demonstrate motion');
+  const { media } = await openMorePage(tutorial, 'messages-source');
+  if (media.kind !== 'motion') throw Error('The message-source page must demonstrate motion');
   const image = document.querySelector('.tutorial-media-stage img')!;
   fireEvent.load(image); const first = image.getAttribute('src'); await advance(4000);
   expect(image.getAttribute('src')).toBe(first);
@@ -125,9 +134,10 @@ it('freezes and resumes the same motion frame without resetting pause or reduced
 });
 
 it('leaves ordinary browser media active without a native bridge', async () => {
-  render(<Surface store={store()} level="build-loop" />); await advance();
-  const tutorial = getLevelTutorial('build-loop')!;
+  render(<Surface store={store()} level={fixtureTutorial.levelId} />); await advance();
+  const tutorial = getLevelTutorial(fixtureTutorial.levelId)!;
   await readIntro(tutorial);
-  expect((await openMorePage(tutorial, 'l4-layers')).media.kind).toBe('video');
+  vi.mocked(HTMLMediaElement.prototype.play).mockClear();
+  expect((await openMorePage(tutorial, 'messages-flow')).media.kind).toBe('video');
   expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
 });

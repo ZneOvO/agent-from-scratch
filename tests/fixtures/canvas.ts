@@ -8,7 +8,7 @@ import { CanvasStore, type CanvasStoreOptions } from '../../apps/web/src/local-b
 import { createTestIntegrations } from '../../packages/integrations/testing';
 import type { Dispatcher, WireResponse } from '../../packages/integrations/testing';
 import { READ_WEBPAGE_DECLARATION } from '../../packages/integrations/src';
-import { getCanvasTaskSet, CANVAS_LEVEL_IDS, TOOL_LETTERS } from '../../packages/levels/src/canvas-tasks';
+import { getCanvasTaskSet, CANVAS_LEVEL_IDS, TOOL_LETTERS, LOOP_TWO_PAGES } from '../../packages/levels/src/canvas-tasks';
 import { BUILD_LOOP_PROMPTS } from '../../packages/levels/src/build-loop';
 import { COMPOSE_INPUTS } from '../../packages/levels/src/compose-messages';
 
@@ -73,7 +73,7 @@ export function fixtureDispatcher(behavior: FixtureBehavior = {}) {
       if (pending.length) return sse(null, pending.slice(0, 2).map(url => ({ id: `fixture-tool-${++sequence}`, type: 'function', function: { name: 'read_webpage', arguments: JSON.stringify({ url }) } })));
     }
     if (urls.length > 1) {
-      const task = getCanvasTaskSet('build-loop')!.cases.find(task => task.caseId === (urls.length === 3 ? 'loop-three-pages' : 'loop-two-pages'))!;
+      const task = urls.length === 3 ? getCanvasTaskSet('build-loop')!.cases[0]! : LOOP_TWO_PAGES;
       const pages = task.expected.pages as JsonObject[];
       return sse(JSON.stringify({ cards: pages.map(page => ({ topic: page.topic, title: `Fixture ${String(page.topic)}`, sourceUrl: page.url, notes: 'Read the complete fixture page.', answers: page.answers })) }));
     }
@@ -104,13 +104,14 @@ export async function unlockFixturePrerequisites(h: CanvasFixture, levelId: stri
   const previous = CANVAS_LEVEL_IDS[index - 1]!;
   if (await h.store.lastPassed(previous)) return;
   await teachFixtureCanvas(h, previous);
-  for (const task of getCanvasTaskSet(previous)!.cases) { const run = await h.run(h.request(previous, { kind: 'case', taskSetVersion: '6.0.0', caseId: task.caseId })); const result = await h.evaluate(run.runId); if (result.judgment.outcome !== 'success') throw Error(JSON.stringify(result.judgment)); }
+  for (const task of getCanvasTaskSet(previous)!.cases) { const run = await h.run(h.request(previous, { kind: 'case', taskSetVersion: '7.0.0', caseId: task.caseId })); const result = await h.evaluate(run.runId); if (result.judgment.outcome !== 'success') throw Error(JSON.stringify(result.judgment)); }
 }
 export async function teachFixtureCanvas(h: CanvasFixture, levelId: string): Promise<string | undefined> {
   await unlockFixturePrerequisites(h, levelId);
   let sourceRunId: string | undefined; const history: Message[] = [];
   const progress = await h.service.teachingProgress(levelId);
-  if (progress.readyForCases) return undefined;
+  // 第四关不先练习也能做正式题，但三轮练习还是一轮一轮解锁：要用练习的测试照样把三轮走完。
+  if (progress.readyForCases && (levelId !== 'build-loop' || progress.completedRounds >= progress.totalRounds)) return undefined;
   for (let round = 1; round <= getCanvasTaskSet(levelId)!.teachingRounds; round++) {
     const prompt = levelId === 'compose-messages' ? COMPOSE_INPUTS[round - 1]! : levelId === 'build-loop' ? BUILD_LOOP_PROMPTS[round as 1 | 2 | 3] : levelId === 'call-tools' ? TOOL_LETTERS.mailing.text : String(getCanvasTaskSet(levelId)!.cases[0]!.input.task.currentInput);
     const graph = levelId === 'build-loop' && round === 1 ? fixtureReturnGraph() : levelId === 'build-loop' && round === 2 ? fixtureContinuationGraph() : fixtureCanvas(levelId);

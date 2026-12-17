@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openDB } from 'idb';
 import { fixtureCanvasService, fixtureCanvas, fixtureUnrolledGraph, fixtureEditor, canvasNode, canvasEdge, FIXTURE_WORKSPACE, teachFixtureCanvas, unlockFixturePrerequisites } from '../../../tests/fixtures/canvas';
 import type { CanvasStartRequest } from '@agent-learning/contracts';
-import { CANVAS_LEVEL_IDS, TOOL_LETTERS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
+import { CANVAS_LEVEL_IDS, LOOP_TWO_PAGES, TOOL_LETTERS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
 import { STATION_CABINET } from '../../../packages/levels/src/station-cabinet';
 import { gradeCanvasRun } from '../../../packages/evaluation/src/canvas';
 import type { FixtureBehavior } from '../../../tests/fixtures/canvas';
@@ -12,10 +12,10 @@ const fixtures: Harness[] = [];
 afterEach(async () => { for (const h of fixtures.splice(0)) { await h.close(); await h.remove(); } });
 async function setup(options: Parameters<typeof fixtureCanvasService>[0] = {}) { const h = await fixtureCanvasService(options); fixtures.push(h); return h; }
 const teach = teachFixtureCanvas;
-const caseRequest = (h: Harness, levelId: string, caseId: string, value = fixtureCanvas(levelId)) => h.request(levelId, { kind: 'case', taskSetVersion: '6.0.0', caseId }, value);
+const caseRequest = (h: Harness, levelId: string, caseId: string, value = fixtureCanvas(levelId)) => h.request(levelId, { kind: 'case', taskSetVersion: '7.0.0', caseId }, value);
 
-describe('trusted persistent canvas Run and five public tasks', () => {
-  it('runs all 1/1/1/2 tasks, accumulates only this method and evaluates with zero external calls', async () => {
+describe('trusted persistent canvas Run and four public tasks', () => {
+  it('runs all 1/1/1/1 tasks, accumulates only this method and evaluates with zero external calls', async () => {
     const h = await setup();
     for (const levelId of CANVAS_LEVEL_IDS) {
       await teach(h, levelId);
@@ -40,12 +40,13 @@ describe('trusted persistent canvas Run and five public tasks', () => {
       expect(new Set(completion?.acceptedCases.map(c => c.methodHash)).size).toBe(1);
     }
     const db = await openDB(h.databaseName);
-    expect(await db.count('accepted')).toBe(5); expect(await db.count('completions')).toBe(4); db.close();
+    expect(await db.count('accepted')).toBe(4); expect(await db.count('completions')).toBe(4); db.close();
   });
-  it('gates tasks behind trusted teaching and never unlocks on the final teaching round', async () => {
-    // 只有第四关还要先做完练习。
+  it('unlocks practice rounds one by one, lets the final task go first, and never unlocks on the final teaching round', async () => {
+    // 第四关也不用先做完练习；但三轮练习还是一轮一轮来。
     const h = await setup(); await unlockFixturePrerequisites(h, 'build-loop');
-    await expect(h.service.start(h.sessionId, caseRequest(h, 'build-loop', 'loop-two-pages'))).rejects.toMatchObject({ code: 'TEACHING_REQUIRED' });
+    expect((await h.service.teachingProgress('build-loop')).readyForCases).toBe(true);
+    await expect(h.service.start(h.sessionId, h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_TWO_PAGES.input.task.currentInput), history: [] }))).rejects.toMatchObject({ code: 'TEACHING_ROUND_LOCKED' });
     await teach(h, 'build-loop');
     expect((await h.service.teachingProgress('build-loop')).readyForCases).toBe(true);
     expect((await h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'build-loop')).completion).toBeNull();
@@ -89,7 +90,8 @@ describe('trusted persistent canvas Run and five public tasks', () => {
   });
   it('makes start idempotent, checks expected identities, and keeps layout and task selection outside method identity', async () => {
     const h = await setup(); await teach(h, 'build-loop');
-    const body = caseRequest(h, 'build-loop', 'loop-two-pages'), before = h.counts();
+    // 第三轮练习（两份资料）和正式题（三份资料）用同一张图：方案相同，输入不同。
+    const body = h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_TWO_PAGES.input.task.currentInput), history: [] }), before = h.counts();
     const [a, b] = await Promise.all([h.service.start(h.sessionId, body), h.service.start(h.sessionId, body)]); await h.service.drain();
     expect(a.handle.runId).toBe(b.handle.runId);
     const run = await h.service.getRun(h.sessionId, FIXTURE_WORKSPACE, a.handle.runId);
@@ -99,23 +101,23 @@ describe('trusted persistent canvas Run and five public tasks', () => {
     const second = await h.service.compile(h.sessionId, caseRequest(h, 'build-loop', 'loop-three-pages'));
     if (!second.ok) throw Error('compile'); expect(second.method.methodHash).toBe(run.method.methodHash); expect(second.inputIdentity).not.toEqual(run.input);
     expect((await h.service.latest(h.sessionId, FIXTURE_WORKSPACE, caseRequest(h, 'build-loop', 'loop-three-pages'))).run).toBeNull();
-    expect((await h.service.latest(h.sessionId, FIXTURE_WORKSPACE, caseRequest(h, 'build-loop', 'loop-two-pages'))).run?.runId).toBe(run.runId);
+    expect((await h.service.latest(h.sessionId, FIXTURE_WORKSPACE, body)).run?.runId).toBe(run.runId);
     await expect(h.service.evaluate(h.sessionId, run.runId, { canvasVersion: '2.0.0', workspaceId: FIXTURE_WORKSPACE, methodHash: run.method.methodHash, input: second.inputIdentity, requestId: crypto.randomUUID(), editorState: fixtureEditor })).rejects.toMatchObject({ code: 'INPUT_MISMATCH' });
     const editor = { ...fixtureEditor, positions: { current: { x: 100, y: 200 } } };
     expect((await h.evaluate(run.runId, editor)).judgment.outcome).toBe('success');
     const secondRun = await h.run(caseRequest(h, 'build-loop', 'loop-three-pages')); const completed = await h.evaluate(secondRun.runId, editor);
     expect(completed.completion?.editorState).toEqual(editor);
-    const stale = { ...body, target: { kind: 'case', taskSetVersion: '1.0.0', caseId: 'loop-two-pages' } } satisfies CanvasStartRequest;
+    const stale = { ...body, target: { kind: 'case', taskSetVersion: '1.0.0', caseId: 'loop-three-pages' } } satisfies CanvasStartRequest;
     await expect(h.service.start(h.sessionId, stale)).rejects.toMatchObject({ code: 'TASK_VERSION_MISMATCH' });
   });
-  it('rejects wrong answers or missing mechanisms in each of the five public cases without evaluation calls', async () => {
+  it('rejects wrong answers or missing mechanisms in each of the four public cases without evaluation calls', async () => {
     const behavior: FixtureBehavior = {};
     const h = await setup({ behavior });
     for (const levelId of CANVAS_LEVEL_IDS) {
       behavior.answer = undefined; delete behavior.toolUrl; await teach(h, levelId);
       for (const task of getCanvasTaskSet(levelId)!.cases) {
         let value = fixtureCanvas(levelId);
-        if (levelId === 'build-loop') value = fixtureUnrolledGraph(task.caseId === 'loop-two-pages' ? 2 : 3);
+        if (levelId === 'build-loop') value = fixtureUnrolledGraph(3);
         else if (levelId === 'call-tools') behavior.toolUrl = STATION_CABINET.mailing.url;
         else behavior.answer = () => levelId === 'connect-model' ? '' : JSON.stringify({ destination: '河湾', timesPerWeek: 3, lettersPerTime: 2, reminders: ['a', 'b', 'c'] });
         const run = await h.run(caseRequest(h, levelId, task.caseId, value));
@@ -144,7 +146,7 @@ describe('trusted persistent canvas Run and five public tasks', () => {
   });
   it('detects forged call associations and absent transport proof, while persistent authentication rejects uploaded edits', async () => {
     const h = await setup(); await teach(h, 'build-loop');
-    const run = await h.run(caseRequest(h, 'build-loop', 'loop-two-pages'));
+    const run = await h.run(caseRequest(h, 'build-loop', 'loop-three-pages'));
     const saved = await h.store.get(run.runId); if (!saved?.payload) throw Error('payload');
     const forged = structuredClone(saved.payload); forged.evidence.toolCalls[0]!.result.tool_call_id = 'invented-tool-call';
     expect(gradeCanvasRun(forged, getCanvasTaskSet('build-loop')!.cases[0]!).diagnostics.map(d => d.code)).toContain('TOOL_SOURCE_INVALID');
