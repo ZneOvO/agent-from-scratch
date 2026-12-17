@@ -16,6 +16,8 @@ export interface CanvasGuideInput {
   graph: CanvasGraph; teachingState: JsonObject;
   /** 聊天记录里有几条消息。 */
   history: number;
+  /** 工具定义填好、确认过了。 */
+  tool: boolean;
   connected: boolean;
   /** 正在用的模型服务，例如 DeepSeek。 */
   service: string;
@@ -54,7 +56,7 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
 
   const task = level?.tasks[progress.task - 1], passed = task?.run === 'final' ? input.cleared : typeof task?.run === 'number' && input.completedRounds >= task.run;
   const trials = readTrials(input.teachingState);
-  const view = level ? guideView(level, progress, { graph: input.graph, connected: input.connected, hired, inspected: input.inspected?.kind ?? null, passed, looked: progress.looked, finished: progress.finished, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, tried: Object.keys(trials) }) : null;
+  const view = level ? guideView(level, progress, { graph: input.graph, connected: input.connected, hired, inspected: input.inspected?.kind ?? null, passed, looked: progress.looked, finished: progress.finished, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, tried: Object.keys(trials), tool: input.tool }) : null;
   const step = view?.steps[view.at]?.step;
   // 走到“看看她收到了什么”这一步时，打开那个组件的“本轮详情”就算看过。
   const lookAt = step?.id === 'look' && step.help.does === 'open' ? step.help.kind : null;

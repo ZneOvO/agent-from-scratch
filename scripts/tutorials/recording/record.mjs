@@ -80,14 +80,6 @@ async function move(state, to) { const from = { ...state.pointer }; for (let i =
 async function tap(state, locator, double = false) { await move(state, await center(locator)); await state.page.waitForTimeout(180); if (double) await state.page.mouse.dblclick(state.pointer.x, state.pointer.y, { delay: 130 }); else await state.page.mouse.click(state.pointer.x, state.pointer.y, { delay: 100 }); if (state.cameraAfterTap) await state.cameraAfterTap(); await state.page.waitForTimeout(350); }
 async function type(state, label, value) { const input = state.page.getByLabel(label, { exact: true }); await tap(state, input); await input.press('ControlOrMeta+A'); await input.pressSequentially(value, { delay: 45 }); await state.page.waitForTimeout(400); }
 async function choose(state, label, value) { const input = state.page.getByLabel(label); await tap(state, input); await input.selectOption(value); await input.press('Escape'); await state.page.waitForTimeout(450); }
-/** Connects the level's model to the saved example connection, through run settings and the real component panel. Not recorded. */
-async function bindDefault(state) {
-  const p = state.page;
-  await button(p, '运行设置').click(); await p.locator('[data-settings="limits"] .run-settings-models button').first().click(); await expect(p.locator('.component-details')).toBeVisible();
-  if ((await p.locator('.connection-phase').textContent()) !== '已连接') { await button(p, '已保存连接').click(); await p.getByLabel('选择已保存连接').selectOption('alpha'); await button(p, '保存并连接').click(); await expect(p.locator('.connection-phase')).toHaveText('已连接'); }
-  await button(p, '关闭组件详情').click(); await expect(p.locator('.component-details')).toHaveCount(0);
-  if (await p.locator('dialog[open]').count()) await p.keyboard.press('Escape');
-}
 
 /** 把每一帧按当时的镜头裁出来，缩放到成片大小。裁剪在 Chromium 的画布里做，不重画界面。 */
 async function focusFrames(frames, [width, height], directory) {
@@ -151,26 +143,6 @@ async function record(id, state, size, initialTarget, posterPhase, action) {
 }
 
 const jobs = {
-  'l3-results': async () => {
-    const state = await open('call-tools'); await bindDefault(state); const p = state.page; await button(p, '适配画布').click(); await p.waitForTimeout(500);
-    await record('l3-results', state, [960, 680], '.canvas-node[data-node-id="tool"],.canvas-node[data-node-id="output"]', 'source-url', async ({ page, mark, frameRegion }) => {
-      state.manualCamera = true; const details = page.locator('.component-details');
-      await frameRegion('.workbench-status,.workbench-actions', 'run the connected tool graph', 16, 'top'); await tap(state, button(page, '运行'));
-      await expect(page.locator('.workbench-output>details>summary').first()).toContainText('可以评测了'); if (await page.locator('.result-rail').count()) await tap(state, button(page, '收起结果'));
-      await frameRegion('.canvas-node[data-node-id="tool"],.canvas-node[data-node-id="output"]', 'tool results reach the actual output', 40); await mark('run-complete');
-      await tap(state, page.locator('.canvas-node[data-node-id="tool"] header'), true); await expect(details).toBeVisible(); await tap(state, tab(page, '本轮详情'));
-      // The panel is a narrow column: each shot frames the part being read, not the whole column.
-      const call = details.locator('.detail-conversation').first(); await expect(call).toContainText('工具请求：read_webpage');
-      await frameRegion('.component-details .detail-heading,.component-details .detail-tabs,.component-details .detail-conversation', 'the request the model made: which page to read', 12, 'top'); await mark('tool-request');
-      const content = call.locator('summary').filter({ hasText: /^内容/ }).first(); await content.scrollIntoViewIfNeeded(); if (await content.locator('..').getAttribute('open') === null) await tap(state, content);
-      await details.locator('.detail-property').filter({ has: page.getByText('title', { exact: true }) }).last().scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
-      await frameRegion('.component-details .detail-conversation .detail-property:has(> strong:text-is("requestedUrl")),.component-details .detail-conversation .detail-property:has(> strong:text-is("finalUrl")),.component-details .detail-conversation .detail-property:has(> strong:text-is("title"))', 'the page that was read', 24); await mark('source-url');
-      await frameRegion('.component-details .detail-heading,.canvas-toolbar', 'close the details', 12); await tap(state, button(page, '关闭组件详情')); await frameRegion('.canvas-toolbar', 'open the results from the toolbar', 40, 'bottom'); await tap(state, page.locator('[data-action=toggle-results]')); await expect(page.locator('.result-rail')).toBeVisible(); await frameRegion('.result-rail-head,.workbench-output > details:first-of-type', 'the same content in the results', 12, 'top');
-      for (let round = 0; round < 3; round++) for (const summary of await page.locator('.workbench-output > details:first-of-type details:not([open]) > summary').all()) { if (!/^(收到的结果|result|0|value|第 1 项)/.test((await summary.textContent()) ?? '')) continue; await summary.scrollIntoViewIfNeeded(); await page.waitForTimeout(200); await tap(state, summary); }
-      await page.locator('.workbench-output .detail-property').filter({ has: page.getByText('title', { exact: true }) }).last().scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
-      await frameRegion('.workbench-output .detail-property:has(> strong:text-is("requestedUrl")),.workbench-output .detail-property:has(> strong:text-is("finalUrl")),.workbench-output .detail-property:has(> strong:text-is("title"))', 'the actual output received the same page', 24); await mark('output-same');
-    });
-  },
   'l4-layers': async () => {
     // The level 4 graph is too large to read whole. The initial viewport (layout only, not a change to the
     // work) puts two connected components just above the toolbar, so the layer buttons and the ports share a shot.

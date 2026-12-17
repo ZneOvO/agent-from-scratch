@@ -1,6 +1,7 @@
 import { MessageSchema, ModelRequestSchema, ModelResponseSchema, WebpageResultSchema, projectToolResult, sha256Hex, toolRequestsPerResponse, utf8ByteLength } from '@agent-learning/contracts';
 import type { CallRecord, CanvasSourceMap, Diagnostic, ExecutionEvidence, FixedInput, JsonObject, JsonValue, MethodRevision, ModelResponse, PreparedRun, RunReport } from '@agent-learning/contracts';
 import { getCanvasTask, type CanvasTask } from '../../levels/src/canvas-tasks';
+import { STATION_CABINET } from '../../levels/src/station-cabinet';
 
 const same = (a: unknown, b: unknown): boolean => stable(a) === stable(b);
 function stable(value: unknown): string { if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`; if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable(Reflect.get(value, key))}`).join(',')}}`; return JSON.stringify(value); }
@@ -51,9 +52,11 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
   if (!first || !firstA || !last || !lastA) return { outcome: 'failure', summary: '这次运行没有调用模型：检查 LLM Call 有没有连好。', diagnostics: [problem('MODEL_REQUIRED', '要真的调用一次模型。')] };
   const actualCurrent = ancestors(firstA).find(a => kind(a) === 'input.current' && a.sources.text?.ref.kind === 'input' && same(a.sources.text.ref.path, ['task', 'currentInput']) && a.inputs.text === s.input.task.currentInput && a.outputs?.text === s.input.task.currentInput);
   if (!actualCurrent || !first.request.messages.some(m => m.role === 'user' && m.content === s.input.task.currentInput)) add('CURRENT_INPUT_PATH', '这道题的问题没有经过连线送到 LLM Call：检查从本轮用户消息出发的线。', firstA, ['messages']);
-  const output = [...e.activations].reverse().find(a => kind(a) === 'output' && a.outputs !== null);
-  if (!output || !same(output.outputs?.result, report.outputs.result)) add('ACTUAL_OUTPUT_PATH', '实际输出没有收到这次的结果：检查连到实际输出的线。', output);
   const level = s.levelId, teaching = s.target.kind === 'teaching', round = s.target.kind === 'teaching' ? s.target.round : null;
+  // 第三关练习第 1 轮只看她填的单子：没人去取，实际输出空着也算。
+  const requestOnly = level === 'call-tools' && teaching && round === 1;
+  const output = [...e.activations].reverse().find(a => kind(a) === 'output' && a.outputs !== null);
+  if (!requestOnly && (!output || !same(output.outputs?.result, report.outputs.result))) add('ACTUAL_OUTPUT_PATH', '实际输出没有收到这次的结果：检查连到实际输出的线。', output);
   const wantsPlan = level === 'compose-messages' && (!teaching || round === 3);
   const wantsTools = level === 'call-tools' || level === 'build-loop';
   if (level !== 'build-loop' && (models.length !== 1 || fullCalls.filter(c => c.record.kind === 'model').length !== 1)) add('SINGLE_MODEL_REQUIRED', '这一关每道题只能调用模型一次，现在调用了不止一次。练习时可以多试，正式题要改成只调用一次。', firstA);
@@ -81,9 +84,17 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
     if (!a || kind(a) !== 'tools.execute' || !response || !original || original.activationId !== response.activationId || !isLinked(a, 'toolRequests', original, 'toolRequests') || !same(a.inputs.toolRequests, response.response) || call.invocation.request.function.name !== 'read_webpage' || call.result.tool_call_id !== call.invocation.request.id || !row || row.record.kind !== 'tool' || row.record.activationId !== call.activationId || !same(transport?.request, call.invocation) || !same(transport?.binding, s.prepared.bindings.find(b => b.bindingId === call.invocation.bindingId)) || !same(row.response, call.result) || !page?.success || !page.data.title.trim() || !page.data.textContent.trim() || page.data.callId !== call.result.callId || normalize(url) !== normalize(page.data.requestedUrl) || page.data.contentDigest !== sha256Hex(JSON.stringify({ title: page.data.title, textContent: page.data.textContent, blocks: page.data.blocks }))) add('TOOL_SOURCE_INVALID', 'Tool Use 要执行模型这次提出的请求，并成功读到网页：检查 LLM Call 的“工具请求”有没有连到 Tool Use。', a);
     else pages.push({ page: page.data, activation: a, response: response.response });
   }
-  if (level === 'call-tools') {
+  if (requestOnly) {
+    // 第 1 轮练习的信给的是《寄信须知》的网址。
+    const requests = first.response.message.tool_calls ?? [];
+    let url: unknown;
+    try { url = JSON.parse(requests[0]?.function.arguments ?? '').url; } catch { /* Report below. */ }
+    if (requests.length !== 1 || requests[0]!.function.name !== 'read_webpage') add('TOOL_REQUEST_REQUIRED', '这一次要她填一张借阅单：模型的回复里正好一条 read_webpage 请求。检查工具定义有没有接到 LLM Call，LLM Call 有没有勾上“能提出工具请求”。', firstA);
+    else if (typeof url !== 'string' || normalize(url) !== normalize(STATION_CABINET.mailing.url)) add('TOOL_TARGET_URL', `单子上的网址是 ${String(url)}，信里给的是 ${STATION_CABINET.mailing.url}。检查网址参数的说明，让模型从信里取网址。`, firstA, ['url']);
+  } else if (level === 'call-tools') {
+    const targetUrl = task ? task.expected.url : teaching ? STATION_CABINET.mailing.url : undefined;
     if (e.toolCalls.length !== 1 || pages.length !== 1 || (first.response.message.tool_calls?.length ?? 0) !== 1) add('SINGLE_TOOL_REQUIRED', '这一关要求：模型调用一次，提出一条读网页的请求，程序读取一次网页。');
-    if (task && pages[0] && normalize(pages[0].page.requestedUrl) !== normalize(task.expected.url)) add('TOOL_TARGET_URL', `这次读的是 ${pages[0].page.requestedUrl}，这道题要读的是 ${String(task.expected.url)}。检查工具用途和网址参数说明，让模型从问题里取对网址。`, pages[0].activation, ['url']);
+    if (targetUrl && pages[0] && normalize(pages[0].page.requestedUrl) !== normalize(targetUrl)) add('TOOL_TARGET_URL', `这次读的是 ${pages[0].page.requestedUrl}，这道题要读的是 ${String(targetUrl)}。检查工具用途和网址参数说明，让模型从问题里取对网址。`, pages[0].activation, ['url']);
     if (output && (!pages[0] || !isLinked(output, 'value', pages[0].activation, 'results') || !same(report.outputs.result, pages[0].activation.outputs?.results))) add('TOOL_OUTPUT_PATH', '实际输出要接收 Tool Use 的“工具结果”。', output);
   } else if (!wantsTools || !teaching || round !== 1) {
     if (output && (!isLinked(output, 'value', lastA, 'text') || typeof report.outputs.result !== 'string' || !report.outputs.result.trim() || report.outputs.result !== last.response.message.content)) add('MODEL_OUTPUT_PATH', '模型的回答要经过连线到达实际输出。', output);

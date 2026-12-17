@@ -3,44 +3,6 @@
   "surface": "Headless Chromium, fresh isolated context per clip, all external routes blocked. Host visibility is exercised through the player prop; actual window minimise is not covered here.",
   "results": [
     {
-      "id": "l3-results",
-      "src": "/tutorials/video/v6/l3-results.webm",
-      "pageId": "l3-result-details",
-      "topicId": "tool-results",
-      "levelId": "call-tools",
-      "sha256": "acce1a2cd91a116ab02926beb5f8fb3fc7255ce4fc940bb476f37afc6554c8d9",
-      "width": 960,
-      "height": 680,
-      "duration": 25,
-      "muted": true,
-      "volume": 0,
-      "paused": {
-        "paused": true,
-        "time": 0.0195
-      },
-      "currentTime": 0.1161,
-      "visibility": "visible",
-      "looped": true,
-      "naturalSamples": 96,
-      "naturalMaxTime": 24.8901,
-      "replay": {
-        "time": 0.114,
-        "paused": false
-      },
-      "stopped": {
-        "paused": true,
-        "time": 0.1161
-      },
-      "unmounted": {
-        "connected": false,
-        "paused": true,
-        "src": null
-      },
-      "fallbackSteps": 3,
-      "errors": [],
-      "external": []
-    },
-    {
       "id": "l4-layers",
       "src": "/tutorials/video/v6/l4-layers.webm",
       "pageId": "l4-layers",

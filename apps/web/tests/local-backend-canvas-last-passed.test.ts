@@ -10,24 +10,24 @@ let validRead: typeof h.store.get;
 const digest = (value: unknown) => JSON.stringify(value);
 /** 对不上现在的课程，就当没有通过：不报错，页面照常打开。 */
 const nothing = { completion: null, execution: null };
-const restore = () => h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'call-tools');
+const restore = () => h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'build-loop');
 
 beforeAll(async () => {
   h = await fixtureCanvasService();
-  // 用第三关：它有两道正式题，才看得出“前一道用的是同一个方案”。
-  await teachFixtureCanvas(h, 'call-tools');
-  const original = fixtureCanvas('call-tools');
-  const a = await h.run(h.request('call-tools', { kind: 'case', taskSetVersion: '5.0.0', caseId: 'tool-mailing-rules' }, original));
+  // 用第四关：它有两道正式题，才看得出“前一道用的是同一个方案”。
+  await teachFixtureCanvas(h, 'build-loop');
+  const original = fixtureCanvas('build-loop');
+  const a = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '6.0.0', caseId: 'loop-two-pages' }, original));
   expect((await h.evaluate(a.runId)).judgment.outcome).toBe('success');
   // 另一个方案：系统提示改了，方案的指纹就不一样。
   const exploration = structuredClone(original);
   exploration.nodes.find(node => node.id === 'system')!.config.text = 'a different valid method';
-  const failed = await h.run(h.request('call-tools', { kind: 'case', taskSetVersion: '5.0.0', caseId: 'tool-mailing-rules' }, exploration));
+  const failed = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '6.0.0', caseId: 'loop-two-pages' }, exploration));
   await h.evaluate(failed.runId);
   expect(failed.method.methodHash).not.toBe(a.method.methodHash);
   const repaired = structuredClone(original);
-  repaired.edges.find(edge => edge.id === 'tool-output')!.id = 'output-rebuilt';
-  const b = await h.run(h.request('call-tools', { kind: 'case', taskSetVersion: '5.0.0', caseId: 'tool-timetable' }, repaired));
+  repaired.edges.find(edge => edge.id === 'results-append')!.id = 'results-rebuilt';
+  const b = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '6.0.0', caseId: 'loop-three-pages' }, repaired));
   const accepted = await h.evaluate(b.runId);
   expect(accepted.judgment.methodCompleted).toBe(true);
   completion = accepted.completion!;
@@ -46,19 +46,19 @@ it('restores rebuilt edge IDs from the matching completion Run while accepting p
   expect(first.snapshot.sourceMap).not.toEqual(last.snapshot.sourceMap);
   const beforeCalls = h.counts(), beforeSnapshots = digest([first, last]);
   const restored = await restore();
-  const expected = await h.service.compile(h.sessionId, h.request('call-tools', last.snapshot.target, last.snapshot.method.canonicalSolution));
+  const expected = await h.service.compile(h.sessionId, h.request('build-loop', last.snapshot.target, last.snapshot.method.canonicalSolution));
   expect(expected.ok).toBe(true); if (!expected.ok) throw Error('compile restored graph');
   expect(restored.completion).toEqual(completion);
   expect(restored.execution).toEqual({ solution: expected.solution, program: last.snapshot.prepared.program, sourceMap: last.snapshot.sourceMap });
-  expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).toContain('output-rebuilt');
-  expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).not.toContain('tool-output');
+  expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).toContain('results-rebuilt');
+  expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).not.toContain('results-append');
   expect(digest([await validRead(first.runId!), await validRead(last.runId!)])).toBe(beforeSnapshots);
   expect(h.counts()).toEqual(beforeCalls);
 });
 
 it('refuses a completion with no exact graph/sourceMap source even if its methodHash is unchanged', async () => {
   const absent = structuredClone(completion);
-  absent.method.canonicalSolution.edges.find(edge => edge.id === 'output-rebuilt')!.id = 'never-executed-edge';
+  absent.method.canonicalSolution.edges.find(edge => edge.id === 'results-rebuilt')!.id = 'never-executed-edge';
   // Fault injection after the authenticated completion boundary; no signature is rewritten.
   vi.spyOn(h.store, 'lastPassed').mockResolvedValue(absent);
   expect(await restore()).toEqual(nothing);
@@ -66,7 +66,8 @@ it('refuses a completion with no exact graph/sourceMap source even if its method
 
 it.each(['different valid method', 'different valid case'] as const)('rejects a fully authenticated Run associated with the %s', async mismatch => {
   const linked = structuredClone(completion);
-  linked.acceptedCases[0]!.runId = mismatch === 'different valid method' ? explored.runId! : last.runId!;
+  // 换掉第一道题那条记录的运行：换成另一个方案的运行，或者另一道题的运行。
+  linked.acceptedCases.find(item => item.runId === first.runId)!.runId = mismatch === 'different valid method' ? explored.runId! : last.runId!;
   vi.spyOn(h.store, 'lastPassed').mockResolvedValue(linked);
   expect(await restore()).toEqual(nothing);
 });
@@ -102,7 +103,7 @@ it.each([
   else {
     expect(await restore()).toEqual(nothing);
     // 下一关跟着锁上，等重新通过。
-    expect(await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'call-tools')).toMatchObject({ available: false });
+    expect(await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'build-loop')).toMatchObject({ available: false });
   }
   expect(h.counts()).toEqual(before);
 });

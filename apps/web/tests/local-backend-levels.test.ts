@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { webpageDigest } from '../../../packages/integrations/src/webpage';
-import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
+import { CANVAS_LEVEL_IDS, TOOL_LETTERS } from '../../../packages/levels/src/canvas-tasks';
 import { ORIGINAL_WEBPAGES } from '../../../packages/levels/src/course-webpages';
 import { fixtureDispatcher, fixtureModel } from '../../../tests/fixtures/canvas';
 import { sse, vendorChunk } from '../../../packages/integrations/tests/fixtures';
@@ -70,15 +70,14 @@ it('fails the run with a plain reason when the model reads a webpage that is not
   const h = await setup({ realHost: true, backend: { webpageLibraryUrl: network.library } }); await h.connect();
   await h.pass('compose-messages');
   // 第三关练习：模型要读的网址库里没有。工具调用失败，按现行规则这次运行算失败，不能评测。
-  const task = String(getCanvasTaskSet('call-tools')!.cases[0]!.input.task.currentInput);
-  const finished = await h.run(h.request('call-tools', { kind: 'teaching', round: 1, currentInput: task, history: [] }));
+  const finished = await h.run(h.request('call-tools', { kind: 'teaching', round: 1, currentInput: TOOL_LETTERS.mailing.text, history: [] }));
   expect(finished).toMatchObject({ status: 'failed', eligibility: { eligible: false, code: 'CALL_EVIDENCE_INCOMPLETE' } });
   expect(finished.report?.calls.find(call => call.kind === 'tool')).toMatchObject({ status: 'incomplete', error: { code: 'WEBPAGE_HTTP_ERROR' } });
   // 学习者看到的原因说的是工具调用没成功，而不是"记录没保存"。
   expect(finished.eligibility.message).toContain('有一次工具调用没有成功'); expect(finished.report?.diagnostics.at(-1)?.message).toContain('有一次工具调用没有成功');
   // 库里没有就是没有：不会为这个网址联网。
   expect(network.seen.some(item => item.url.includes('not-in-the-library'))).toBe(false);
-  expect((await h.catalog('call-tools')).teaching).toMatchObject({ completedRounds: 0, readyForCases: false });
+  expect((await h.catalog('call-tools')).teaching).toMatchObject({ completedRounds: 0 });
 }, 120_000);
 
 it('runs, stores and evaluates a reply that uses the whole output token limit, without changing the limits saved with the run', async () => {

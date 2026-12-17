@@ -12,6 +12,11 @@ const BY_LEVEL: Readonly<Record<string, readonly LookupEntry[]>> = {
     { title: '消息的角色', text: '交给模型的每条消息都标着是谁说的。system 是工牌上的话，user 是客人的信，assistant 是之前的回信。消息组装按工牌、聊天记录、新的信这个顺序叠好。' },
     { title: '上下文是什么', text: '模型这一次能看到的全部内容，就是上下文：工牌、聊天记录、新的信。没递进去的，它就不知道。递得越多，花的钱也越多。' },
   ],
+  'call-tools': [
+    { title: '消息的角色', text: '交给模型的每条消息都标着是谁说的。system 是工牌上的话，user 是客人的信，assistant 是之前的回信。消息组装按工牌、聊天记录、新的信这个顺序叠好。' },
+    { title: '上下文是什么', text: '模型这一次能看到的全部内容，就是上下文：工牌、聊天记录、新的信。借阅单也跟着一起递进去，同样占地方、花钱。没递进去的，它就不知道。' },
+    { title: '工具定义怎么写', text: '名字说是什么工具，用途说它能做什么、什么时候用，参数说要填什么、从哪里取。模型只看这几句来决定填不填单子、怎么填，写得越清楚，填得越准。' },
+  ],
 };
 export const lookupEntries = (service: string, levelId = 'connect-model'): readonly LookupEntry[] => [
   { title: '申请 API key', text: keyHelp(service) },

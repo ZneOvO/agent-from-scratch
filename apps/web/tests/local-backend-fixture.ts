@@ -100,7 +100,7 @@ export async function localBackendFixture(options: LocalFixtureOptions = {}) {
     await teach(levelId);
     let last: CanvasEvaluationResponse | undefined;
     for (const task of getCanvasTaskSet(levelId)!.cases) {
-      const finished = await run(request(levelId, { kind: 'case', taskSetVersion: '5.0.0', caseId: task.caseId }));
+      const finished = await run(request(levelId, { kind: 'case', taskSetVersion: '6.0.0', caseId: task.caseId }));
       last = await evaluate(finished.runId);
       if (last.judgment.outcome !== 'success') throw Error(`${levelId} ${task.caseId}: ${JSON.stringify(last.judgment)}`);
     }

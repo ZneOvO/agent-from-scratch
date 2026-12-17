@@ -1,9 +1,10 @@
 // 第一关的引导：步骤怎么算、缺了东西怎么插步、草稿怎么对齐、打不通怎么说、员工说哪句。都是纯函数。
 import { expect, it } from 'vitest';
 import type { CanvasGraph, Diagnostic, JsonObject, Message } from '@agent-learning/contracts';
-import { COMPOSE_LETTERS, CONNECT_LETTERS, getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
+import { COMPOSE_LETTERS, CONNECT_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
 import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, taskTarget, withAnswer } from './index';
-import { GUIDE_START, guideProgress, guideView, taskCount, taskName } from './guide';
+import { GUIDE_START, capable, guideProgress, guideView, taskCount, taskName, withCapability } from './guide';
+import { PLAIN_BADGE, formatCleared } from './level-03';
 import type { GuideProgress, GuideSituation } from './guide';
 import { levelOneReaction } from './level-01-story';
 import { keyHelp, lookupEntries } from './lookup';
@@ -14,7 +15,7 @@ const node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, con
 const wire = (from: string, to: string, port = 'text') => ({ id: `${from}-${to}`, kind: 'data' as const, from: { nodeId: from, port: 'text' }, to: { nodeId: to, port } });
 const graph = (kinds: string[], edges: ReturnType<typeof wire>[] = []): CanvasGraph => ({ version: '2.0.0', nodes: kinds.map(node), edges, entryNodeId: null, bindings: [] });
 const ALL = ['input.current', 'llm.call', 'output'], WIRES = [wire('input.current', 'llm.call'), wire('llm.call', 'output')];
-const now = (change: Partial<GuideSituation> = {}): GuideSituation => ({ graph: graph([]), connected: false, hired: false, inspected: null, passed: false, looked: false, finished: false, system: '', staff: '', history: 0, tried: [], ...change });
+const now = (change: Partial<GuideSituation> = {}): GuideSituation => ({ graph: graph([]), connected: false, hired: false, inspected: null, passed: false, looked: false, finished: false, system: '', staff: '', history: 0, tried: [], tool: false, ...change });
 const at = (task: number, change: Partial<GuideProgress> = {}): GuideProgress => ({ ...GUIDE_START, task, ...change });
 const current = (progress: GuideProgress, situation: GuideSituation) => { const view = guideView(level, progress, situation); return view.steps[view.at]?.step.id ?? 'done'; };
 
@@ -69,8 +70,8 @@ it('最后一个任务对着通关的那道题，没做过前一个也能停在�
   const own = draft({ guide: { task: 3, looked: true, finished: true } }, { currentInput: '你是谁？' }); expect(alignTaskPosition(own, 'connect-model', set)).toBe(own);
 });
 it('别的关只管一件事：题没有了就回到练习', () => {
-  const other = getCanvasTaskSet('call-tools')!, good = draft({}, { caseId: other.cases[0]!.caseId }); expect(alignTaskPosition(good, 'call-tools', other)).toBe(good);
-  expect(alignTaskPosition(draft({}, { caseId: 'gone', round: 9 }), 'call-tools', other)).toMatchObject({ caseId: null, round: 1 });
+  const other = getCanvasTaskSet('build-loop')!, good = draft({}, { caseId: other.cases[0]!.caseId }); expect(alignTaskPosition(good, 'build-loop', other)).toBe(good);
+  expect(alignTaskPosition(draft({}, { caseId: 'gone', round: 9 }), 'build-loop', other)).toMatchObject({ caseId: null, round: other.teachingRounds });
 });
 it.each([[undefined, 1], ['坏的', 1], [{ task: 99 }, 3], [{ task: 0 }, 1], [{ task: 2.5 }, 1], [{ task: 2, looked: 'yes' }, 2]])('进度坏了也能接着用：%j', (guide, task) => {
   expect(guideProgress((guide === undefined ? {} : { guide }) as JsonObject, 3)).toEqual({ task, looked: false, finished: false });
@@ -186,4 +187,83 @@ it('第二关问题清单：导入以后出现两条，工牌划掉第一条、�
   expect(list(4, now(ready))).toEqual(['who:solved', 'forgets:solved']);
   expect(list(4, now({ ...ready, tried: ['form'] }))).toEqual(['who:solved', 'forgets:solved', 'form:open']);
   expect(list(5, now(ready))).toEqual(['who:solved', 'forgets:solved', 'form:solved']);
+});
+
+// 第三关：导入，然后借阅单、她填单子、替她去取、换一份资料。任务从 1 数，导入是第 1 个。
+const three = guidedLevel('call-tools')!, threeSet = getCanvasTaskSet('call-tools')!;
+const EIGHT = [...SIX, 'tools.define', 'tools.execute'], SEVEN = EIGHT.slice(0, 7);
+const FORM = edge('tools.define', 'tools', 'llm.call', 'tools'), REQUEST = edge('llm.call', 'toolRequests', 'tools.execute', 'toolRequests'), RESULT = edge('tools.execute', 'results', 'output', 'toolResults');
+const able = (g: CanvasGraph): CanvasGraph => withCapability(g, 'toolCalls');
+const at3 = (task: number, situation: GuideSituation) => { const view = guideView(three, at(task), situation); return view.steps[view.at]?.step.id ?? 'done'; };
+const plain = PLAIN_BADGE.replace('{员工}', '小满'), before = { ...on, system: plain, history: 0, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST]) };
+
+it('第三关导入：先删登记单格式、跑一次寄信须知、看本轮详情；跳过也算跑过', () => {
+  const steps = [
+    now({ ...before, system: '你叫小满。请按 JSON 格式回复登记单。' }),
+    now(before),
+    now({ ...before, tried: ['mailing'] }),
+    now({ ...before, tried: ['mailing'], looked: true }),
+  ];
+  expect(steps.map(item => at3(1, item))).toEqual(['clear-format', 'try-mailing', 'look', 'done']);
+  expect(three.tasks[0]!.intro?.skip).toBe('跳过导入'); expect(taskName(three, 2)).toBe('任务 1'); expect(taskCount(three)).toBe(4);
+  expect(formatCleared(now({ system: '按 JSON 写' }))).toBe(false); expect(formatCleared(now({ system: plain }))).toBe(true);
+});
+it('第三关任务 1：放工具定义、确认、接到电话线、勾上能提出工具请求', () => {
+  const steps = [
+    now(before),
+    now({ ...before, graph: graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST]) }),
+    now({ ...before, tool: true, graph: graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST]) }),
+    now({ ...before, tool: true, graph: graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST, FORM]) }),
+    now({ ...before, tool: true, graph: able(graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST, FORM])) }),
+  ];
+  expect(steps.map(item => at3(2, item))).toEqual(['add-form', 'confirm-form', 'wire-form', 'capability', 'done']);
+  expect(capable(steps[4]!.graph, 'toolCalls')).toBe(true); expect(withCapability(steps[4]!.graph, 'toolCalls')).toBe(steps[4]!.graph);
+});
+it('第三关任务 2、3：先跑出一张单子，再放跑腿的、删掉回答那根线、接上取回的资料', () => {
+  const form = { ...before, tool: true, graph: able(graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST, FORM])) };
+  expect([now(form), now({ ...form, passed: true }), now({ ...form, passed: true, looked: true })].map(item => at3(3, item))).toEqual(['run', 'look', 'done']);
+  const wires = [ANSWER, BADGE, LETTER, STACK, PAST, FORM];
+  const steps = [
+    now(form),
+    now({ ...form, graph: able(graph(EIGHT, wires)) }),
+    now({ ...form, graph: able(graph(EIGHT, [...wires, REQUEST])) }),
+    now({ ...form, graph: able(graph(EIGHT, [...wires.slice(1), REQUEST])) }),
+    now({ ...form, graph: able(graph(EIGHT, [...wires.slice(1), REQUEST, RESULT])) }),
+    now({ ...form, graph: able(graph(EIGHT, [...wires.slice(1), REQUEST, RESULT])), passed: true }),
+  ];
+  expect(steps.map(item => at3(4, item))).toEqual(['add-use', 'wire-request', 'unwire-answer', 'wire-result', 'run', 'look']);
+});
+it('第三关插步：任务 1 起登记单格式又写回去要删；任务 2 起借阅单没确认、没勾能力要补；任务 2 起回答不用接回出口', () => {
+  const form = { ...before, tool: true, graph: able(graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST, FORM])) };
+  expect(at3(2, now({ ...form, system: '按 JSON 写' }))).toBe('repair-format');
+  expect(at3(3, now({ ...form, tool: false }))).toBe('repair-confirm');
+  expect(at3(3, now({ ...form, graph: graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST, FORM]) }))).toBe('repair-capability');
+  expect(at3(2, now({ ...form, graph: able(graph(SEVEN, [BADGE, LETTER, STACK, PAST, FORM])) }))).toBe('repair-answer');
+  expect(at3(4, now({ ...form, graph: able(graph(EIGHT, [BADGE, LETTER, STACK, PAST, FORM])) }))).toBe('wire-request');
+});
+it('第三关的任务对着哪道题：导入和任务 1 借第 1 轮，任务 2、3 是练习第 1、2 轮，都用寄信须知；最后一个换成线路时刻表', () => {
+  expect(threeSet.teachingRounds).toBe(2); expect(threeSet.teachingFirst).toBe(false); expect(threeSet.cases.map(item => item.caseId)).toEqual(['tool-timetable']);
+  expect(three.tasks.map(task => task.run)).toEqual([undefined, undefined, 1, 2, 'final']);
+  expect([1, 2, 3, 4, 5].map(task => taskTarget(three, task, threeSet))).toEqual([
+    { caseId: null, round: 1, currentInput: TOOL_LETTERS.mailing.text },
+    { caseId: null, round: 1, currentInput: TOOL_LETTERS.mailing.text },
+    { caseId: null, round: 1, currentInput: TOOL_LETTERS.mailing.text },
+    { caseId: null, round: 2, currentInput: TOOL_LETTERS.mailing.text },
+    { caseId: 'tool-timetable', round: 2, currentInput: TOOL_LETTERS.timetable.text },
+  ]);
+  expect(three.tasks.map(task => task.compare?.letter ?? null)).toEqual([null, null, 'mailing', 'mailing', null]);
+});
+it('第三关问题清单：导入以后出现“没看过资料”，任务 2 跑出单子以后出现“没人去取”，任务 3 跑完出现第三条，留到第四关', () => {
+  const form = { ...before, tool: true, graph: able(graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST, FORM])) };
+  const list = (task: number, situation: GuideSituation, done = false) => guideView(three, at(task, { looked: done, finished: done }), situation).problems.map(item => `${item.problem.id}:${item.state}`);
+  expect(list(1, now(before))).toEqual([]);
+  expect(list(1, now({ ...before, tried: ['mailing'], looked: true }), true)).toEqual(['unread:open']);
+  expect(list(3, now(form))).toEqual(['unread:open']);
+  expect(list(3, now({ ...form, passed: true }))).toEqual(['unread:open', 'fetch:open']);
+  expect(list(4, now(form))).toEqual(['unread:solved', 'fetch:open']);
+  expect(list(5, now(form))).toEqual(['unread:solved', 'fetch:solved', 'unseen:later']);
+  expect(three.problems?.find(item => item.id === 'unseen')?.later).toBe('第四关再说');
+});
+it('第三关右栏的“查一查”：消息的角色、上下文是什么、工具定义怎么写', () => {
+  expect(lookupEntries('DeepSeek', 'call-tools').map(entry => entry.title).slice(-3)).toEqual(['消息的角色', '上下文是什么', '工具定义怎么写']);
 });

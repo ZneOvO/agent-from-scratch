@@ -1,6 +1,6 @@
 // 演示工作区的准备工作。不运行任何东西：第一关从空画布开始，第二关从第一关搭好的三样开始，自己搭，或者点“帮我做这一步”。
 // 还没换成新形式的关（第 3、4 关）没有“帮我做这一步”，所以先摆好参考方案，点运行就能看回放。
-import { CANVAS_LEVEL_IDS, COMPOSE_LETTERS, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
+import { CANVAS_LEVEL_IDS, COMPOSE_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
 import type { CanvasLevelId } from '../../../../packages/levels/src/canvas-tasks';
 import { SESSION_LEVELS } from '../../../../packages/levels/src/session-levels';
 import type { CanvasGraph } from '@agent-learning/contracts';
@@ -35,11 +35,14 @@ export function demoDocument(graph: CanvasGraph) {
 /** 演示里这一关打开时的草稿：参考方案已经连好，停在第一道正式题上，模型用保存好的演示连接。 */
 export function demoDraft(workspaceId: string, levelId: CanvasLevelId): CanvasLearningDraft {
   const set = getCanvasTaskSet(levelId)!, first = set.cases[0]!, connection = officialConnection();
-  // 第二关跟着任务走：画布上是第一关搭好的三样，停在任务 1 的那封信上，下面自己搭，或者点“帮我做这一步”。
+  // 第二、三关跟着任务走：画布上是上一关搭好的方案，停在任务 1 的那封信上，下面自己搭，或者点“帮我做这一步”。
   // 这里不导入引导的代码：它连着台词，演示脚本这一边不能碰。任务 1 对着练习第 1 轮，和 levels/canvas 的 taskTarget 算的一样。
-  const guided = levelId === 'compose-messages', start = guided ? { round: 1, caseId: null, currentInput: COMPOSE_LETTERS.badge.text } : { round: set.teachingRounds, caseId: first.caseId, currentInput: String(first.input.task.currentInput) };
-  const draft = newCanvasLearningDraft(connection, start.currentInput, demoDocument(demoGraph(guided ? 'connect-model' : levelId)));
-  const ready: CanvasLearningDraft = { ...draft, round: start.round, caseId: start.caseId, ...(guided ? { teachingState: { ...draft.teachingState, guide: { task: 1, looked: false, finished: false } } } : {}), tool: { ...draft.tool, confirmed: true }, connectionSelections: { model: { connection, preference: { savedConnectionId: connection.id, autoRestore: true } } } };
+  // 第三关的工具定义要在任务 2 里填好再确认，所以开头不算确认过。
+  const previous = levelId === 'compose-messages' ? 'connect-model' : levelId === 'call-tools' ? 'compose-messages' : null;
+  const letter = levelId === 'compose-messages' ? COMPOSE_LETTERS.badge.text : TOOL_LETTERS.mailing.text;
+  const start = previous ? { round: 1, caseId: null, currentInput: letter } : { round: set.teachingRounds, caseId: first.caseId, currentInput: String(first.input.task.currentInput) };
+  const draft = newCanvasLearningDraft(connection, start.currentInput, demoDocument(demoGraph(previous ?? levelId)));
+  const ready: CanvasLearningDraft = { ...draft, round: start.round, caseId: start.caseId, ...(previous ? { teachingState: { ...draft.teachingState, guide: { task: 1, looked: false, finished: false } } } : {}), tool: { ...draft.tool, confirmed: levelId !== 'call-tools' }, connectionSelections: { model: { connection, preference: { savedConnectionId: connection.id, autoRestore: true } } } };
   // 标明输出上限已经检查过。不标的话，页面第一次打开草稿会再检查一遍。
   return planBudgetMigration(ready, `${workspaceId}/${levelId}`, levelId) ?? ready;
 }

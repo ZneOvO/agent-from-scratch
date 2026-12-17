@@ -3,7 +3,7 @@
 import type { CanvasEvaluationResponse, CanvasGraph, CanvasRunView, CanvasTarget, Message } from '@agent-learning/contracts';
 import { demoGraph, demoTeachingGraph } from '../../apps/web/src/demo/graphs';
 import { BUILD_LOOP_PROMPTS } from '../../packages/levels/src/build-loop';
-import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, getCanvasTaskSet } from '../../packages/levels/src/canvas-tasks';
+import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, TOOL_LETTERS, getCanvasTaskSet } from '../../packages/levels/src/canvas-tasks';
 import { COMPOSE_INPUTS } from '../../packages/levels/src/compose-messages';
 
 export type ApiCall = <T>(path: string, body?: unknown) => Promise<T>;
@@ -37,7 +37,7 @@ export async function passLevels(call: ApiCall, options: PassOptions): Promise<{
   for (const levelId of CANVAS_LEVEL_IDS) {
     const set = getCanvasTaskSet(levelId)!, history: Message[] = []; let sourceRunId: string | undefined;
     for (let round = 1; round <= set.teachingRounds; round++) {
-      const currentInput = levelId === 'compose-messages' ? COMPOSE_INPUTS[round - 1]! : levelId === 'build-loop' ? BUILD_LOOP_PROMPTS[round as 1 | 2 | 3] : String(set.cases[0]!.input.task.currentInput);
+      const currentInput = levelId === 'compose-messages' ? COMPOSE_INPUTS[round - 1]! : levelId === 'build-loop' ? BUILD_LOOP_PROMPTS[round as 1 | 2 | 3] : levelId === 'call-tools' ? TOOL_LETTERS.mailing.text : String(set.cases[0]!.input.task.currentInput);
       const view = await run(levelId, { kind: 'teaching', round, currentInput, history: [...history], ...(sourceRunId && levelId === 'build-loop' && round === 2 ? { sourceRunId } : {}) }, demoTeachingGraph(levelId, round));
       if (round === 1) sourceRunId = view.runId;
       if (levelId === 'compose-messages') history.push({ role: 'user', content: currentInput }, { role: 'assistant', content: String(view.report?.outputs.result) });

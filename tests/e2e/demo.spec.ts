@@ -72,9 +72,32 @@ test('第二关演示：从第一关搭好的三样开始，先听听她怎么�
   expect(model.requests).toHaveLength(0);
 });
 
-const levels = [['call-tools', '调用工具'], ['build-loop', '搭建循环']] as const;
+test('第三关演示：从第二关搭好的六样开始，先听听她怎么答，再一路“帮我做这一步”到通关', async ({ page, model }) => {
+  await page.goto('/?demo=call-tools');
+  await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 }); await expect(page.locator('.canvas-node')).toHaveCount(6);
+  await page.locator('.guide-announce').waitFor({ state: 'attached' });
+  const help = async (step: string) => { await expect(page.locator('.guide-announce')).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };
+  const done = async (task: string, next: string) => { await expect(page.locator('.guide-announce')).toContainText(`${task} 完成`, { timeout: 60_000 }); await page.locator('.guide-strip').click(); await button(page, next).click(); };
+  // 导入：没有借阅单，回放里她说自己打不开链接，只能凭印象答。
+  await help('把工牌上登记单的格式要求删掉'); await help('点“运行”，听听她怎么答'); await expect(page.locator('.letter-results')).toContainText('打不开链接', { timeout: 60_000 });
+  await help('看看她这次收到了什么');
+  await done('导入', '下一个任务：借阅单');
+  await expect(page.getByRole('region', { name: '问题清单' })).toContainText('她没看过资料就答');
+  await help('放上“工具定义”'); await help('填好借阅单，点“确认工具定义”'); await help('把借阅单交给电话线'); await help('让她能填单子');
+  await done('任务 1', '下一个任务：她填单子');
+  await help('再点“运行”，和导入那次比一比'); await expect(page.getByRole('region', { name: '前后对照' })).toContainText('印单子之前', { timeout: 60_000 }); await help('看看她填的单子');
+  await done('任务 2', '下一个任务：替她去取');
+  await help('放上“Tool Use”'); await help('把借阅单交给跑腿的'); await help('删掉回答连到出口的线'); await help('把取回的资料放到出口'); await help('点“运行”，和导入那次比一比');
+  await expect(page.getByRole('region', { name: '前后对照' })).toContainText('取回的原文', { timeout: 60_000 }); await help('看看取回了什么');
+  await done('任务 3', '下一个任务：换一份资料');
+  await help('点“运行”'); await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
+  await expect(page.getByRole('region', { name: '问题清单' })).toContainText('第四关再说');
+  expect(model.requests).toHaveLength(0);
+});
+
+const levels = [['build-loop', '搭建循环']] as const;
 for (const [id, title] of levels) {
-  test(`第 3、4 关演示：${title}`, async ({ page, model }) => {
+  test(`第 4 关演示：${title}`, async ({ page, model }) => {
     await page.goto(`/?demo=${id}`);
     await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('region', { name: `${title}工作台` })).toBeVisible();
@@ -87,7 +110,6 @@ for (const [id, title] of levels) {
     const result = page.locator('dialog[data-feedback-dialog]'); await expect(result).toBeVisible(); await page.keyboard.press('Escape'); await expect(result).toBeHidden(); await openResults(page);
     await expect(page.getByTestId('usage-line')).toContainText('按字数估的');
     const context = page.getByRole('region', { name: '上下文', exact: true }); await expect(context).toHaveCount(1);
-    if (id === 'call-tools') await expect(context).toContainText('工具定义');
     if (id === 'build-loop') {
       await expect(context).toContainText('工具结果'); await context.getByRole('button', { name: '上一次' }).click();
       while (await context.getByRole('button', { name: '上一次' }).isEnabled()) await context.getByRole('button', { name: '上一次' }).click();

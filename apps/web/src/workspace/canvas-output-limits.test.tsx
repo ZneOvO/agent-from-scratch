@@ -158,7 +158,7 @@ it('preserves inherited invalid values until each instance is explicitly edited,
 });
 
 it('shared declaration form follows the real restored graph after undo instead of stale draft metadata', async () => {
-  const { view, load } = await openWorkbench('call-tools', [512]);
+  const { view, load } = await openWorkbench('build-loop', [512]);
   fireEvent.click(view.container.querySelector('[data-add="tools.define"]')!);
   fireEvent.click(view.getByRole('button', { name:'查看任务' }));
   fireEvent.click(view.getByRole('button', { name: /^编辑工具定义/ }));
@@ -313,7 +313,7 @@ it('上一版默认的 8192 换成现在的默认值，自己改过的不动；�
 });
 
 it('budget undo preserves later real input and layout edits, while a later semantic edit visibly invalidates it', async () => {
-  const { view, load, openModel } = await openWorkbench('call-tools', [512], true, true);
+  const { view, load, openModel } = await openWorkbench('build-loop', [512], true, true);
   await view.findByRole('button', { name: '改回原来的值' });
   fireEvent.click(view.getByRole('button', { name: '整理布局' }));
   fireEvent.click(view.getByRole('button', { name: '查看任务' }));

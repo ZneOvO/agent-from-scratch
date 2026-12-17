@@ -3,23 +3,6 @@
   "owner": "learner-experience",
   "recordings": [
     {
-      "id": "l3-results",
-      "status": "stale",
-      "reason": "第 1–5 关换成驿站主线以后，这段录像里还看得到旧题面，等重录。重录以前这一页用图解。",
-      "src": "/tutorials/video/v6/l3-results.webm",
-      "poster": "/tutorials/video/v6/l3-results-poster.png",
-      "sourceCommit": "c4d3ebfb839a559a360db2344bd97f7f46b20985",
-      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
-      "alt": "在本轮详情里查看工具请求和读到的内容",
-      "fallbackSteps": [
-        "确认 Tool Use 的“工具结果”连到了实际输出，再运行。",
-        "双击 Tool Use，打开“本轮详情”，看模型要读的网址和读到的内容。",
-        "再看右侧“运行结果”，确认实际输出收到的是同一份内容。"
-      ],
-      "posterPhase": "source-url",
-      "recordingScript": "scripts/tutorials/recording/record.mjs"
-    },
-    {
       "id": "l4-layers",
       "status": "verified",
       "reason": "学习体验改版后按新界面重录：真实渲染器、隔离服务、无效示例数据。",

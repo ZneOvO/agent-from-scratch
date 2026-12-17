@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openDB } from 'idb';
 import { fixtureCanvasService, fixtureCanvas, fixtureUnrolledGraph, fixtureEditor, canvasNode, canvasEdge, FIXTURE_WORKSPACE, teachFixtureCanvas, unlockFixturePrerequisites } from '../../../tests/fixtures/canvas';
 import type { CanvasStartRequest } from '@agent-learning/contracts';
-import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
+import { CANVAS_LEVEL_IDS, TOOL_LETTERS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
 import { STATION_CABINET } from '../../../packages/levels/src/station-cabinet';
 import { gradeCanvasRun } from '../../../packages/evaluation/src/canvas';
 import type { FixtureBehavior } from '../../../tests/fixtures/canvas';
@@ -12,10 +12,10 @@ const fixtures: Harness[] = [];
 afterEach(async () => { for (const h of fixtures.splice(0)) { await h.close(); await h.remove(); } });
 async function setup(options: Parameters<typeof fixtureCanvasService>[0] = {}) { const h = await fixtureCanvasService(options); fixtures.push(h); return h; }
 const teach = teachFixtureCanvas;
-const caseRequest = (h: Harness, levelId: string, caseId: string, value = fixtureCanvas(levelId)) => h.request(levelId, { kind: 'case', taskSetVersion: '5.0.0', caseId }, value);
+const caseRequest = (h: Harness, levelId: string, caseId: string, value = fixtureCanvas(levelId)) => h.request(levelId, { kind: 'case', taskSetVersion: '6.0.0', caseId }, value);
 
-describe('trusted persistent canvas Run and six public tasks', () => {
-  it('runs all 1/1/2/2 tasks, accumulates only this method and evaluates with zero external calls', async () => {
+describe('trusted persistent canvas Run and five public tasks', () => {
+  it('runs all 1/1/1/2 tasks, accumulates only this method and evaluates with zero external calls', async () => {
     const h = await setup();
     for (const levelId of CANVAS_LEVEL_IDS) {
       await teach(h, levelId);
@@ -40,15 +40,16 @@ describe('trusted persistent canvas Run and six public tasks', () => {
       expect(new Set(completion?.acceptedCases.map(c => c.methodHash)).size).toBe(1);
     }
     const db = await openDB(h.databaseName);
-    expect(await db.count('accepted')).toBe(6); expect(await db.count('completions')).toBe(4); db.close();
+    expect(await db.count('accepted')).toBe(5); expect(await db.count('completions')).toBe(4); db.close();
   });
   it('gates tasks behind trusted teaching and never unlocks on the final teaching round', async () => {
-    const h = await setup(); await unlockFixturePrerequisites(h, 'call-tools');
-    await expect(h.service.start(h.sessionId, caseRequest(h, 'call-tools', 'tool-mailing-rules'))).rejects.toMatchObject({ code: 'TEACHING_REQUIRED' });
-    await teach(h, 'call-tools');
-    expect((await h.service.teachingProgress('call-tools')).readyForCases).toBe(true);
-    expect((await h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'call-tools')).completion).toBeNull();
-    expect((await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'build-loop')).available).toBe(false);
+    // 只有第四关还要先做完练习。
+    const h = await setup(); await unlockFixturePrerequisites(h, 'build-loop');
+    await expect(h.service.start(h.sessionId, caseRequest(h, 'build-loop', 'loop-two-pages'))).rejects.toMatchObject({ code: 'TEACHING_REQUIRED' });
+    await teach(h, 'build-loop');
+    expect((await h.service.teachingProgress('build-loop')).readyForCases).toBe(true);
+    expect((await h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'build-loop')).completion).toBeNull();
+    expect((await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'build-loop')).passed).toBe(false);
   });
   it('lets a level of the new form go straight to its final task, as a solution carried back from the demo does', async () => {
     const h = await setup();
@@ -87,25 +88,27 @@ describe('trusted persistent canvas Run and six public tasks', () => {
     expect((await h.evaluate(ignoredRun.runId)).judgment.diagnostics.map(d => d.code)).toContain('HISTORY_ASSEMBLY_PATH');
   });
   it('makes start idempotent, checks expected identities, and keeps layout and task selection outside method identity', async () => {
-    const h = await setup(); await teach(h, 'call-tools');
-    const body = caseRequest(h, 'call-tools', 'tool-mailing-rules'), before = h.counts();
+    const h = await setup(); await teach(h, 'build-loop');
+    const body = caseRequest(h, 'build-loop', 'loop-two-pages'), before = h.counts();
     const [a, b] = await Promise.all([h.service.start(h.sessionId, body), h.service.start(h.sessionId, body)]); await h.service.drain();
-    expect(a.handle.runId).toBe(b.handle.runId); expect(h.counts().model - before.model).toBe(1);
+    expect(a.handle.runId).toBe(b.handle.runId);
     const run = await h.service.getRun(h.sessionId, FIXTURE_WORKSPACE, a.handle.runId);
+    // 两次开始只跑了一次：模型调用的次数就是这一次运行自己的。
+    expect(h.counts().model - before.model).toBe(run.report!.calls.filter(call => call.kind === 'model').length);
     await expect(h.service.evaluate(h.sessionId, run.runId, { canvasVersion: '2.0.0', workspaceId: FIXTURE_WORKSPACE, methodHash: `sha256:${'0'.repeat(64)}`, input: run.input, requestId: crypto.randomUUID(), editorState: fixtureEditor })).rejects.toMatchObject({ code: 'METHOD_MISMATCH' });
-    const second = await h.service.compile(h.sessionId, caseRequest(h, 'call-tools', 'tool-timetable'));
+    const second = await h.service.compile(h.sessionId, caseRequest(h, 'build-loop', 'loop-three-pages'));
     if (!second.ok) throw Error('compile'); expect(second.method.methodHash).toBe(run.method.methodHash); expect(second.inputIdentity).not.toEqual(run.input);
-    expect((await h.service.latest(h.sessionId, FIXTURE_WORKSPACE, caseRequest(h, 'call-tools', 'tool-timetable'))).run).toBeNull();
-    expect((await h.service.latest(h.sessionId, FIXTURE_WORKSPACE, caseRequest(h, 'call-tools', 'tool-mailing-rules'))).run?.runId).toBe(run.runId);
+    expect((await h.service.latest(h.sessionId, FIXTURE_WORKSPACE, caseRequest(h, 'build-loop', 'loop-three-pages'))).run).toBeNull();
+    expect((await h.service.latest(h.sessionId, FIXTURE_WORKSPACE, caseRequest(h, 'build-loop', 'loop-two-pages'))).run?.runId).toBe(run.runId);
     await expect(h.service.evaluate(h.sessionId, run.runId, { canvasVersion: '2.0.0', workspaceId: FIXTURE_WORKSPACE, methodHash: run.method.methodHash, input: second.inputIdentity, requestId: crypto.randomUUID(), editorState: fixtureEditor })).rejects.toMatchObject({ code: 'INPUT_MISMATCH' });
     const editor = { ...fixtureEditor, positions: { current: { x: 100, y: 200 } } };
     expect((await h.evaluate(run.runId, editor)).judgment.outcome).toBe('success');
-    const secondRun = await h.run(caseRequest(h, 'call-tools', 'tool-timetable')); const completed = await h.evaluate(secondRun.runId, editor);
+    const secondRun = await h.run(caseRequest(h, 'build-loop', 'loop-three-pages')); const completed = await h.evaluate(secondRun.runId, editor);
     expect(completed.completion?.editorState).toEqual(editor);
-    const stale = { ...body, target: { kind: 'case', taskSetVersion: '1.0.0', caseId: 'tool-mailing-rules' } } satisfies CanvasStartRequest;
+    const stale = { ...body, target: { kind: 'case', taskSetVersion: '1.0.0', caseId: 'loop-two-pages' } } satisfies CanvasStartRequest;
     await expect(h.service.start(h.sessionId, stale)).rejects.toMatchObject({ code: 'TASK_VERSION_MISMATCH' });
   });
-  it('rejects wrong answers or missing mechanisms in each of the six public cases without evaluation calls', async () => {
+  it('rejects wrong answers or missing mechanisms in each of the five public cases without evaluation calls', async () => {
     const behavior: FixtureBehavior = {};
     const h = await setup({ behavior });
     for (const levelId of CANVAS_LEVEL_IDS) {
@@ -113,7 +116,7 @@ describe('trusted persistent canvas Run and six public tasks', () => {
       for (const task of getCanvasTaskSet(levelId)!.cases) {
         let value = fixtureCanvas(levelId);
         if (levelId === 'build-loop') value = fixtureUnrolledGraph(task.caseId === 'loop-two-pages' ? 2 : 3);
-        else if (levelId === 'call-tools') behavior.toolUrl = task.caseId === 'tool-mailing-rules' ? STATION_CABINET.timetable.url : STATION_CABINET.mailing.url;
+        else if (levelId === 'call-tools') behavior.toolUrl = STATION_CABINET.mailing.url;
         else behavior.answer = () => levelId === 'connect-model' ? '' : JSON.stringify({ destination: '河湾', timesPerWeek: 3, lettersPerTime: 2, reminders: ['a', 'b', 'c'] });
         const run = await h.run(caseRequest(h, levelId, task.caseId, value));
         expect(run.status, JSON.stringify(run.report?.diagnostics)).toBe('completed');
@@ -121,6 +124,23 @@ describe('trusted persistent canvas Run and six public tasks', () => {
         if (levelId === 'build-loop') { expect(result.judgment.diagnostics.map(d => d.code)).toContain('LOOP_BACKEDGE_REQUIRED'); expect(run.report?.outputs.result).toContain('cards'); }
       }
     }
+  });
+  it('checks only the filled-in request in the third level\'s first practice round, where nobody fetches yet', async () => {
+    // 第三关任务 2：借阅单接上了，还没有 Tool Use，回答照旧接到出口。
+    const behavior: FixtureBehavior = {};
+    const h = await setup({ behavior }); await unlockFixturePrerequisites(h, 'call-tools');
+    const formOnly = fixtureCanvas('call-tools');
+    formOnly.nodes = formOnly.nodes.filter(node => node.kind !== 'tools.execute');
+    formOnly.edges = [...formOnly.edges.filter(edge => edge.from.nodeId !== 'tool' && edge.to.nodeId !== 'tool'), canvasEdge('call-output', 'call', 'text', 'output', 'text')];
+    const practice = (graph = formOnly) => h.request('call-tools', { kind: 'teaching', round: 1, currentInput: TOOL_LETTERS.mailing.text, history: [] }, graph);
+    const codes = async (graph = formOnly) => { const run = await h.run(practice(graph)); return (await h.evaluate(run.runId)).judgment; };
+    behavior.toolUrl = 'https://example.com/elsewhere';
+    expect((await codes()).diagnostics.map(d => d.code)).toContain('TOOL_TARGET_URL');
+    const plain = structuredClone(formOnly); plain.edges = plain.edges.filter(edge => edge.from.nodeId !== 'definitions');
+    delete behavior.toolUrl;
+    expect((await codes(plain)).diagnostics.map(d => d.code)).toContain('TOOL_REQUEST_REQUIRED');
+    const passed = await codes();
+    expect(passed.outcome, JSON.stringify(passed.diagnostics)).toBe('success'); expect(passed.teachingPassed).toBe(true);
   });
   it('detects forged call associations and absent transport proof, while persistent authentication rejects uploaded edits', async () => {
     const h = await setup(); await teach(h, 'build-loop');

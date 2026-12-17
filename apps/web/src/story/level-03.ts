@@ -1,4 +1,5 @@
-// 第三关“她够不着资料柜”的台词。照抄 docs/plans/browser-only/levels-01-05-storyline-spec.md 第五节，要改先改那里。
+// 第三关“调用工具”的台词：她没看过资料就答。开场、收尾和任务里的台词照抄 docs/plans/browser-only/levels-02-04-redesign-spec.md 第四节，
+// 其余照抄 levels-01-05-storyline-spec.md 第五节，要改先改那里。打不通电话时说的话和第一关共用。
 import type { Reaction, Scene } from './lines';
 
 export const levelThreeReactions = {
@@ -7,29 +8,37 @@ export const levelThreeReactions = {
   'level-03/done': { text: '资料取回来了，原样放在这儿。', state: 'talk' },
   'level-03/failed': { text: '这次没取成。看看单子送到柜子没有。', state: 'confused' },
   'level-03/rejected': { text: '没通过。看看取回来的是不是那一份。', state: 'confused' },
-  'level-03/passed': { text: '两份都取对了。以后查资料不用猜。', state: 'happy' },
+  'level-03/passed': { text: '两份都取对了。查过的才算数。', state: 'happy' },
+  // 跟着导入和四个任务走的台词。导入时不预告她会怎么答，模型说什么都对得上。
+  'level-03/intro': { text: '我就照平常那样答了，您听听。', state: 'talk' },
+  'level-03/intro-done': { text: '网址就在信里，可我打不开。您得先告诉我，怎么跟您借资料。', state: 'confused' },
+  'level-03/form': { text: '借阅单长什么样？您给我看看。', state: 'confused' },
+  'level-03/form-ready': { text: '单子我看懂了。下回再有网址，我填单子找您借。', state: 'happy' },
+  'level-03/fill': { text: '这回我不乱答了。我填张单子。', state: 'work' },
+  'level-03/errand': { text: '单子在这儿，您跑一趟吧。', state: 'talk' },
+  'level-03/returned': { text: '资料取回来了，原样放在这儿。……不过，我自己还没看过。', state: 'talk' },
+  'level-03/timetable': { text: '又一张单子。这回要时刻表。', state: 'idle' },
 } satisfies Record<string, Reaction>;
 
 export const levelThreeScenes = {
   'level-03/opening': {
-    title: '第三关 · 够不着资料柜', done: '开始干活',
+    title: '第三关 · 调用工具', done: '听听她怎么答',
     steps: [
-      { kind: 'say', text: '站长，客人问一封信最重能寄多少。' },
-      { kind: 'say', text: '答案在资料柜里。可我够不着。' },
+      { kind: 'say', text: '站长，上周有位客人问一封信最重能寄多少，我张口就答了。' },
+      { kind: 'say', text: '客人追问“这是哪儿写的”，我说不上来。' },
+      { kind: 'say', text: '寄信的规矩都在驿站的资料柜里。可我在电话那头，够不着。' },
       { kind: 'choose', options: [
-        { text: '你不能自己去拿吗？', reply: '不能。我只会说话，手伸不出这张桌子。' },
-        { text: '要我怎么帮？', reply: '我填借阅单，您替我去取。' },
+        { text: '那你怎么还答了？', reply: '我只会照着听过的说。说得再像，也没看过原文。' },
+        { text: '要我怎么帮？', reply: '您先听听我现在会怎么答，就知道缺什么了。' },
       ] },
-      { kind: 'say', text: '先告诉我柜子里有什么、单子怎么填。' },
-      { kind: 'say', text: '我在单子上写清要哪一份。' },
-      { kind: 'say', text: '您取回来，我才算真的读过。' },
+      { kind: 'say', text: '今天这位客人连网址都给了。您先听听。' },
     ],
   },
   'level-03/closing': {
-    title: '客人的来信', done: '收好信',
+    title: '赶船的客人的来信', done: '收好信',
     steps: [
-      { kind: 'letter', lines: ['站长：', '原来超过二十克要加钱，幸好先问了。', '你们查过再答，我信得过。'], signature: '一位寄厚信的客人' },
-      { kind: 'say', text: '没查过的事，我不乱说。' },
+      { kind: 'letter', lines: ['站长：', '码头线一天三班，我赶上了早班。', '你们查过再答，我信得过。'], signature: '赶船的客人' },
+      { kind: 'say', text: '没查过的事，我不乱说。……就是取回来的东西，我还没亲眼看过。' },
     ],
   },
 } satisfies Record<string, Scene>;
