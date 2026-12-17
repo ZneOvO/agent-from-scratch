@@ -8,9 +8,10 @@ import type { GuideRailProps } from '../src/levels/canvas/GuideRail';
 import { guideView } from '../src/levels/canvas/guide';
 import type { GuideProgress, GuideSituation } from '../src/levels/canvas/guide';
 import { runTrouble } from '../src/levels/canvas/trouble';
+import { BeforeAfter } from '../src/levels/guide/BeforeAfter';
 
 const level = guidedLevel('connect-model')!, node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, config: {} });
-const situation: GuideSituation = { graph: { version: '2.0.0', nodes: [node('llm.call')], edges: [], entryNodeId: null, bindings: [] }, connected: false, hired: false, inspected: 'llm.call', passed: false, looked: false, finished: false, system: '', staff: '', history: 0 };
+const situation: GuideSituation = { graph: { version: '2.0.0', nodes: [node('llm.call')], edges: [], entryNodeId: null, bindings: [] }, connected: false, hired: false, inspected: 'llm.call', passed: false, looked: false, finished: false, system: '', staff: '', history: 0, tried: [] };
 const view = (task = 1, change: Partial<GuideSituation> = {}, progress: Partial<GuideProgress> = {}) => guideView(level, { task, looked: false, finished: false, ...progress }, { ...situation, ...change });
 const spies = () => ({ act: vi.fn(), next: vi.fn(), keep: vi.fn(), fix: vi.fn(), replayOpening: vi.fn(), onHidden: vi.fn() });
 const props = (change: Partial<GuideRailProps> = {}): GuideRailProps => ({ level, view: view(), trouble: null, model: null, service: 'DeepSeek', reaction: null, running: false, panel: null, nextLevel: '进入第二关', ...spies(), ...change });
@@ -61,4 +62,28 @@ it('收起以后只留一个小标签，打开详情也不出顶条；出了错�
 });
 it('做完的任务能翻回去看，不影响现在做到哪', () => {
   render(<GuideRail {...props({ view: view(2, { connected: true }) })} />); press('1 接通电话线'); expect(screen.getByRole('heading', { name: '接通电话线' })).toBeTruthy(); press('回到现在的任务'); expect(screen.getByRole('heading', { name: '回第一封信' })).toBeTruthy();
+});
+
+it('有导入的关：第一个叫“导入”，后面从任务 1 数；导入可以跳过；问题清单在最上面，划掉的打线', () => {
+  localStorage.setItem('agent-learning-staff', '{"id":"dragon","name":"小龙"}');
+  const run = (key: string) => ({ id: `try-${key}`, text: `跑一次 ${key}`, hint: '', trial: { key }, help: { does: 'run' as const }, done: ({ tried }: GuideSituation) => tried.includes(key) });
+  const intro = { ...level.tasks[0]!, title: '先听听她怎么答', stamp: [], learned: '', intro: { skip: '跳过导入' }, steps: [run('a')] };
+  const withIntro = { ...level, tasks: [intro, ...level.tasks], problems: [{ id: 'who', text: '{员工}不知道自己是谁', appears: { after: 1 }, solvedBy: 2 }] };
+  const first = guideView(withIntro, { task: 1, looked: false, finished: false }, situation), act = vi.fn();
+  const ui = render(<GuideRail {...props({ level: withIntro, view: first, act })} />);
+  expect(document.querySelector('.guide-trail')?.textContent).toBe('导入1 接通电话线2 回第一封信3 再来一封');
+  expect(document.querySelector('.problem-list')).toBeNull();
+  press('跳过导入'); expect(act).toHaveBeenCalledWith('skip-intro');
+  const later = guideView(withIntro, { task: 2, looked: false, finished: false }, situation);
+  ui.rerender(<GuideRail {...props({ level: withIntro, view: later, panel: details })} />);
+  expect(strip()?.textContent).toContain('任务 1 · 第');
+  ui.rerender(<GuideRail {...props({ level: withIntro, view: later })} />);
+  expect(document.querySelector('.problem-list')?.textContent).toBe('问题清单 还有 1 件①小龙不知道自己是谁');
+  ui.rerender(<GuideRail {...props({ level: withIntro, view: guideView(withIntro, { task: 3, looked: false, finished: false }, situation) })} />);
+  expect(document.querySelector('.problem-list s')?.textContent).toBe('小龙不知道自己是谁'); expect(document.querySelector('.problem-list h3')?.textContent).toBe('问题清单 都解决了');
+});
+
+it('前后对照：两栏并排，先前没试就写没试', () => {
+  render(<BeforeAfter before={{ label: '加工牌之前', content: null, missing: '导入时没试' }} after={{ label: '加工牌之后', content: <pre>我叫小龙</pre> }} />);
+  expect(screen.getByRole('region', { name: '前后对照' }).textContent).toBe('加工牌之前导入时没试加工牌之后我叫小龙');
 });

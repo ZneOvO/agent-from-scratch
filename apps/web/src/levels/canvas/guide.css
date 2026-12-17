@@ -115,3 +115,6 @@
 /* 可以照抄的一段字，例如填进工牌的格式要求。 */
 .guide-sample { margin:6px 0 8px; padding:8px 10px; border:1px solid var(--line-strong); border-radius:var(--radius-md); background:var(--bg-subtle); font:inherit; font-size:13px; white-space:pre-wrap; user-select:text; }
 .guide-finished > button + button { margin-left:8px; }
+
+/* 导入标题旁边的“跳过”。 */
+.guide-body h3 .guide-skip { float:right; margin-top:2px; font-size:13px; font-weight:400; }

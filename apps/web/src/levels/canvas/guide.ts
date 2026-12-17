@@ -4,6 +4,8 @@ import type { CanvasGraph, JsonObject, JsonValue } from '@agent-learning/contrac
 import type { GuestLetter } from '../../../../../packages/levels/src/canvas-tasks';
 import type { ReactionKey } from '../../story';
 import type { TroubleKind } from './trouble';
+import { problemStates } from '../guide/problems';
+import type { GuideProblem, ProblemState } from '../guide/problems';
 
 /** 页面现在的样子。步骤做没做到全看它，不记“做过没有”。 */
 export interface GuideSituation {
@@ -24,9 +26,14 @@ export interface GuideSituation {
   readonly staff: string;
   /** 聊天记录里有几条消息。 */
   readonly history: number;
+  /** 先照现在的样子跑过（或者跳过）的那几封信。见 ../guide/trials.ts。 */
+  readonly tried: readonly string[];
 }
-/** 步骤上的按钮。做什么由页面决定。remember 把前面任务的问答放回聊天记录；fill 把这一步的示例写进组件。 */
-export type GuideAction = 'ring' | 'finish' | 'remember' | 'fill';
+/**
+ * 步骤上的按钮。做什么由页面决定。remember 把前面任务的问答放回聊天记录；fill 把这一步的示例写进组件；
+ * letter 换成这一步要跑的那封信；skip-trial 跳过这一步的“先跑一次”；skip-intro 跳过整个导入。
+ */
+export type GuideAction = 'ring' | 'finish' | 'remember' | 'fill' | 'letter' | 'skip-trial' | 'skip-intro';
 /** 演示里“帮我做这一步”做什么。走的是学习者自己动手时的同一条路，一次只做一步。 */
 export type GuideHelp =
   /** 放上画布上还没有的那几种组件。 */
@@ -54,6 +61,11 @@ export interface GuideStep {
   readonly sample?: string;
   /** 画布上哪两个端口该接起来，做这一步时会发亮。 */
   readonly wire?: GuideWire;
+  /**
+   * 先照现在的样子跑一次：这次运行不核对，跑出什么都算做到，记下来留给后面对照。
+   * key 是记在哪封信名下；letter 是要跑的那封信，不写就是任务自己的信。可以配一个 skip-trial 的跳过。
+   */
+  readonly trial?: { readonly key: string; readonly letter?: GuestLetter };
   readonly help: GuideHelp;
   done(now: GuideSituation): boolean;
 }
@@ -78,8 +90,22 @@ export interface GuideTask {
   readonly keep?: string;
   /** 核对没通过时，加在改法最前面的一句。 */
   readonly stuck?: string;
+  /** 这是一关开头的导入：先听听她怎么答。不核对、不算分，可以跳过，这里是跳过按钮上的字。只能放在第一个。 */
+  readonly intro?: { readonly skip: string };
+  /** 运行结果里的前后对照：这封信先前跑过的那次放左边，这次放右边。 */
+  readonly compare?: TaskCompare;
   figure(now: GuideSituation): readonly FigurePart[];
   readonly steps: readonly GuideStep[];
+}
+/** 前后对照怎么写。letter 是先前那次记在哪封信名下（见 GuideStep.trial）。 */
+export interface TaskCompare {
+  readonly letter: string;
+  /** 两栏的栏头，例如“加工牌之前”“加工牌之后”。 */
+  readonly before: string; readonly after: string;
+  /** 先前那次没跑或者跳过了，左栏写的话。不写就是“导入时没试”。 */
+  readonly missing?: string;
+  /** 这次的回答是空的时候，右栏写的话。 */
+  readonly empty?: string;
 }
 export interface GuidedLevel {
   readonly levelId: string;
@@ -92,6 +118,8 @@ export interface GuidedLevel {
   readonly placements: Readonly<Record<string, GuidePlacement | readonly GuidePlacement[]>>;
   /** 员工现在该说哪句。 */
   reaction(now: GuideMood): ReactionKey | null;
+  /** 引导顶上的问题清单。任务从 1 数，导入也算一个。 */
+  readonly problems?: readonly GuideProblem[];
 }
 /** 员工说哪句话要看的状态，都来自真实的运行。 */
 export interface GuideMood {
@@ -124,16 +152,27 @@ export interface GuideView {
   /** 当前这一步是第几个，从 0 数。都做完了是 -1。 */
   readonly at: number;
   readonly figure: readonly FigurePart[];
+  /** 问题清单上现在有的几条。 */
+  readonly problems: readonly ProblemState[];
 }
+/** 任务在页面上叫什么：有导入的关，第一个叫“导入”，后面的从任务 1 数起。 */
+export function taskName(level: Pick<GuidedLevel, 'tasks'>, number: number): string {
+  return level.tasks[0]?.intro ? number === 1 ? '导入' : `任务 ${number - 1}` : `任务 ${number}`;
+}
+/** 页面上数的任务个数，导入不算。 */
+export const taskCount = (level: Pick<GuidedLevel, 'tasks'>): number => level.tasks.length - (level.tasks[0]?.intro ? 1 : 0);
 export function guideView(level: GuidedLevel, progress: GuideProgress, now: GuideSituation): GuideView {
   const task = level.tasks[progress.task - 1]!;
   // 这个任务已经跑通了，就算做完。后来线断了、组件删了，等到下一个任务再补。
   const ran = now.passed ? task.steps.findIndex(step => step.id === 'run') : -1;
   const repair = ran >= 0 || progress.task === level.tasks.length && progress.finished ? undefined : level.repairs.find(step => progress.task >= step.from && progress.task <= (step.until ?? Infinity) && step.needed(now));
   const steps = [...(repair ? [{ step: repair, done: false }] : []), ...task.steps.map((step, index) => ({ step, done: index <= ran || step.done(now) }))];
-  return { task, number: progress.task, steps, at: steps.findIndex(item => !item.done), figure: task.figure(now) };
+  const at = steps.findIndex(item => !item.done), ticked = new Set(steps.filter(item => item.done).map(item => item.step.id));
+  return { task, number: progress.task, steps, at, figure: task.figure(now), problems: problemStates(level.problems ?? [], { task: progress.task, done: at < 0, ticked }) };
 }
 
+/** 这封信先照现在的样子跑过（或者跳过）了。 */
+export const tried = (key: string) => ({ tried }: GuideSituation): boolean => tried.includes(key);
 export const has = (graph: CanvasGraph, kind: string): boolean => graph.nodes.some(node => node.kind === kind);
 /** 这种组件的这个输入端口上接着线。 */
 export function fed(graph: CanvasGraph, { kind, port }: GuidePort): boolean {

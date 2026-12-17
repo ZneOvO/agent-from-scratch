@@ -8,6 +8,7 @@ import type { ComponentDetailsTab } from '../../editor/sharedcanvas';
 import { GUIDE_START, guideProgress, guideView, systemText } from './guide';
 import type { GuideProgress, GuideView, GuidedLevel } from './guide';
 import { rejectedTrouble, runTrouble, uncheckedTrouble } from './trouble';
+import { readTrials } from '../guide/trials';
 import type { Trouble, TroubleKind } from './trouble';
 
 export interface CanvasGuideInput {
@@ -52,19 +53,24 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
   }, [running, run?.runId, run?.status, Boolean(run?.report)]);
 
   const task = level?.tasks[progress.task - 1], passed = task?.run === 'final' ? input.cleared : typeof task?.run === 'number' && input.completedRounds >= task.run;
-  // 有“看看模型收到了什么”这一步的任务，跑通以后打开“本轮详情”就算看过。
-  const looking = input.inspected?.kind === 'llm.call' && input.inspected.tab === 'latest', looks = Boolean(task?.steps.some(step => step.id === 'look'));
-  useEffect(() => { if (level && looks && passed && looking && !progress.looked) input.save({ ...progress, looked: true }); }, [looking, passed, progress.looked, progress.task]);
-  if (!level) return null;
+  const trials = readTrials(input.teachingState);
+  const view = level ? guideView(level, progress, { graph: input.graph, connected: input.connected, hired, inspected: input.inspected?.kind ?? null, passed, looked: progress.looked, finished: progress.finished, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, tried: Object.keys(trials) }) : null;
+  const step = view?.steps[view.at]?.step;
+  // 走到“看看她收到了什么”这一步时，打开那个组件的“本轮详情”就算看过。
+  const lookAt = step?.id === 'look' && step.help.does === 'open' ? step.help.kind : null;
+  const looking = lookAt !== null && input.inspected?.kind === lookAt && input.inspected.tab === 'latest';
+  useEffect(() => { if (level && looking && !progress.looked) input.save({ ...progress, looked: true }); }, [looking, progress.looked, progress.task]);
+  if (!level || !view) return null;
 
   const failed = !running && failure && failure.runId === run?.runId ? failure : null;
   const fixed = Boolean(failed && (failed.kind === 'credential' || failed.kind === 'address') && failed.authorization !== input.authorization);
-  const judgment = !running && input.current ? run?.evaluation : null;
+  // 先照现在的样子跑的那几次不核对：没通过也不说，等补好了再跑。
+  const trying = Boolean(step?.trial) || Object.values(trials).some(trial => 'runId' in trial && trial.runId === run?.runId);
+  const judgment = !running && input.current && !trying ? run?.evaluation : null;
   const trouble = running ? null
     : failed && !fixed ? runTrouble(diagnostics, input.service, failed.again, input.explain)
     : judgment?.outcome === 'failure' ? rejectedTrouble(judgment.summary, task?.stuck)
     : judgment?.outcome === 'inconclusive' ? { ...rejectedTrouble(judgment.summary), kind: 'unchecked' as const, title: uncheckedTrouble.title }
-    : input.unchecked ? uncheckedTrouble : null;
-  const view = guideView(level, progress, { graph: input.graph, connected: input.connected, hired, inspected: input.inspected?.kind ?? null, passed, looked: progress.looked, finished: progress.finished, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history });
+    : input.unchecked && !trying ? uncheckedTrouble : null;
   return { level, progress, view, trouble, passed, reaction: level.reaction({ task: progress.task, running, trouble: trouble?.kind ?? null, again: failed?.again ?? false, fixed, passed, finished: progress.finished }) };
 }
