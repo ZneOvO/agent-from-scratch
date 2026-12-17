@@ -6,7 +6,7 @@ import { materialReads, RAIN_NIGHT_INPUTS } from '../../../../../../packages/lev
 import { RAIN_NOTICE_PROMPT } from '../../../../../../packages/levels/src/rain-notice';
 import { completedRuns } from '../../../../../../packages/levels/src/session-level';
 import type { SessionGuidedLevel, SessionGuideNow } from '../guide';
-import { practisedByAll, practisedIn } from '../guide';
+import { lastRun, practisedByAll, practisedIn } from '../guide';
 
 const OVERFLOW = 'CONTEXT_WINDOW_EXCEEDED';
 const here = (now: SessionGuideNow) => now.archive;
@@ -20,6 +20,13 @@ const MAIN_HISTORY = { kind: 'messages.build', except: ['compact-messages'], por
 
 export const levelSixGuide: SessionGuidedLevel = {
   levelId: 'context-management',
+  problems: [
+    { id: 'full', text: '桌子摆满了，就放不下新的', appears: { after: 0 }, notes: [{ after: 1, text: '每跑一次，旧东西都整个再递一遍。' }], solvedBy: 3 },
+    // 试完甲才冒出来。
+    { id: 'short', text: '便签写太短，嘱咐会丢', appears: { task: 4, step: 'trial-a' }, solvedBy: 4 },
+    // 任务 5 开始时添。
+    { id: 'watch', text: '每次都要您盯着收桌子', appears: { after: 4 }, solvedBy: 5 },
+  ],
   tasks: [
     {
       title: '看懂上下文', stamp: '看清桌面', round: 1, opens: [], page: 'sessions',
@@ -36,11 +43,10 @@ export const levelSixGuide: SessionGuidedLevel = {
     {
       title: '装满了', stamp: '装满了', round: 2, opens: [], page: 'sessions',
       teach: '先照现在的样子，让她再读两份资料，看会怎么样。',
-      seen: '放不下了，这次运行停下，那次回答没有保存。读到的资料已经存进会话，所以再试一次还是放不下。',
       learned: '上下文有上限，满了就停；再试也没用，旧东西都还在。',
       complete: now => now.round > 2 || overflowed(now) || practisedByAll(now, 2),
       steps: [
-        { id: 'fill', text: '用示例文字让她再读两份资料', hint: '', go: 'sessions', done: overflowed },
+        { id: 'fill', text: '用示例文字让她再读两份资料', hint: '', go: 'sessions', said: '放不下了，这次运行停下，那次回答没有保存。读到的资料已经存进会话，所以再试一次还是放不下。', done: overflowed },
         { id: 'retry', text: '再点一次“开始运行”，看是不是还放不下', hint: '可以跳过。', go: 'sessions', skippable: true, done: now => { const archive = here(now), full = overflowOf(archive); return !!full && archive!.reports.some(report => report.createdAt > full.createdAt); } },
         { id: 'look', text: '看看“上下文”里谁占得最多', hint: '', go: 'sessions', look: 'context' },
       ],
@@ -73,6 +79,14 @@ export const levelSixGuide: SessionGuidedLevel = {
     },
     {
       title: '自动压缩', stamp: '自己收桌子', round: 4, opens: ['context.check'], page: 'kernel',
+      // 对照：任务 2 那次满了就停，这次先自动收桌子再开工。
+      compare: {
+        before: '任务 2 那次', after: '这次', missing: '任务 2 那次的记录没有了',
+        runs: now => {
+          const full = now.archives.flatMap(archive => { const report = overflowOf(archive); return report ? [{ agentSessionId: archive.session.agentSessionId, runId: report.runId, at: report.createdAt }] : []; }).sort((x, y) => x.at.localeCompare(y.at))[0];
+          return { before: full ? { agentSessionId: full.agentSessionId, runId: full.runId } : null, after: lastRun(now, (archive, runId) => compactions(archive, 'automatic').some(record => record.runId === runId)) };
+        },
+      },
       teach: '真实的产品都留一段余地，用量超过阈值就自动压缩。每次运行开始时看上一次真实用量的组件叫检查用量：超过就先走压缩组件群，没超过就照常。',
       learned: '靠人盯着会忘；检查用量在快满时自动压缩。',
       steps: [
