@@ -14,15 +14,20 @@ export function endpointPoint(graph: CanvasGraph, positions: CanvasEditorState['
   const index=graph.nodes.findIndex(n=>n.id===endpoint.nodeId), node=graph.nodes[index];
   return node && nodePortAnchor(positions[node.id] ?? { x:40+index*280,y:40 }, projection.get(node.id)!,endpoint.port,endpoint.direction);
 }
+/** How near the pointer must come, in screen pixels, and how far it may drift before a caught port lets go. */
+export const SNAP_PX = 36, HOLD_PX = 46;
 const same = (a: SelectedPort, b: SelectedPort) => a.nodeId===b.nodeId && a.port===b.port && a.direction===b.direction;
-/** Screen-pixel tolerance; an explicitly hit incompatible socket vetoes nearby alternatives. */
+/** Screen-pixel tolerance; an explicitly hit incompatible socket vetoes nearby alternatives.
+ * Anywhere on a card also counts: the wire goes to that card's nearest free port that fits. Replacing a wire still takes aim. */
 export function closestCompatiblePort(graph: CanvasGraph, positions: CanvasEditorState['positions'], draft: ConnectionDraft, point: CanvasPoint, zoom: number, direct?: SelectedPort, previous?: SelectedPort, projection: GeometryMap = projectNodes(graph)): { target: SnapTarget | null; rejected: boolean } {
   const matches=(endpoint:SelectedPort)=>endpoint.direction===draft.moving && !canvasConnectionError(graph,draftEdge(graph,draft,endpoint));
   const candidate=(endpoint:SelectedPort):SnapTarget|undefined=>{const anchor=endpointPoint(graph,positions,endpoint,projection);return anchor?{endpoint,point:anchor,distance:Math.hypot(anchor.x-point.x,anchor.y-point.y)*zoom}:undefined;};
   if(direct){if(!matches(direct))return{target:null,rejected:true};return{target:candidate(direct)??null,rejected:false};}
-  const found=graph.nodes.flatMap(n=>(projection.get(n.id)?.ports??[]).filter(p=>p.direction===draft.moving).map(p=>({nodeId:n.id,port:p.name,direction:p.direction}))).filter(matches).map(candidate).filter((v):v is SnapTarget=>Boolean(v)&&v!.distance<=28).sort((a,b)=>a.distance-b.distance||a.endpoint.nodeId.localeCompare(b.endpoint.nodeId)||a.endpoint.port.localeCompare(b.endpoint.port));
-  const nearest=found[0];
-  if(previous && matches(previous)){const prior=candidate(previous);if(prior&&prior.distance<=33&&(!nearest||same(prior.endpoint,nearest.endpoint)||prior.distance-nearest.distance<5))return{target:prior,rejected:false};}
+  const under=graph.nodes.findLast((node,index)=>{const card=projection.get(node.id),at=positions[node.id]??{x:40+index*280,y:40};return node.id!==draft.fixed.nodeId&&card&&point.x>=at.x&&point.x<=at.x+card.width&&point.y>=at.y&&point.y<=at.y+card.height;})?.id;
+  const free=(endpoint:SelectedPort)=>endpoint.direction==='output'||!graph.edges.some(edge=>edge.id!==draft.replacing&&edge.to.nodeId===endpoint.nodeId&&edge.to.port===endpoint.port);
+  const all=graph.nodes.flatMap(n=>(projection.get(n.id)?.ports??[]).filter(p=>p.direction===draft.moving).map(p=>({nodeId:n.id,port:p.name,direction:p.direction}))).filter(matches).map(candidate).filter((v):v is SnapTarget=>Boolean(v)).sort((a,b)=>a.distance-b.distance||a.endpoint.nodeId.localeCompare(b.endpoint.nodeId)||a.endpoint.port.localeCompare(b.endpoint.port));
+  const nearest=all.find(v=>v.distance<=SNAP_PX)??all.find(v=>v.endpoint.nodeId===under&&free(v.endpoint));
+  if(previous && matches(previous)){const prior=candidate(previous);if(prior&&(prior.distance<=HOLD_PX||previous.nodeId===under&&free(previous))&&(!nearest||same(prior.endpoint,nearest.endpoint)||prior.distance-nearest.distance<5))return{target:prior,rejected:false};}
   return{target:nearest??null,rejected:false};
 }
 export function elementPort(element: Element | null): SelectedPort | undefined {
