@@ -83,8 +83,15 @@
   --shadow-dialog: 0 24px 60px rgb(17 24 39 / 28%);
   --scrim: rgb(17 24 39 / 45%);
 
-  /* Motion */
+  /* Motion: -fast for hover, press and leaving; plain for arriving; -confirm for "that worked". */
   --ease: cubic-bezier(.2, .6, .2, 1);
+  --ease-exit: cubic-bezier(.4, 0, 1, 1);
+  --ease-pop: cubic-bezier(.3, 1.6, .5, 1);
   --dur-fast: 120ms;
   --dur: 180ms;
+  --dur-confirm: 480ms;
 }
+
+/* "Reduce motion": the system setting, or the page's own checkbox (ui/motion.ts). Everything timed by a token stops here. */
+@media (prefers-reduced-motion: reduce) { :root { --dur-fast: 0s; --dur: 0s; --dur-confirm: 0s; } }
+:root[data-reduce-motion] { --dur-fast: 0s; --dur: 0s; --dur-confirm: 0s; }

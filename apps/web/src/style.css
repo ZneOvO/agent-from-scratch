@@ -23,6 +23,9 @@ button, input, textarea { font: inherit; }
 button { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 7px 13px; background: var(--bg-surface); color: var(--ink); cursor: pointer; }
 button:hover { background: var(--bg-hover); }
 button:disabled { opacity: .5; cursor: not-allowed; }
+/* Hover and press. --press is how far a button gives; wide rows give less, drag handles on the canvas not at all. */
+button, summary, .demo-link { transition: var(--dur-fast) var(--ease); transition-property: background-color, border-color, color, box-shadow, opacity, scale; }
+button:active:enabled { scale: var(--press, .96); }
 input, textarea { width: 100%; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px; background: var(--bg-surface); color: var(--ink); }
 textarea { resize: vertical; min-height: 80px; }
 input[type=checkbox] { width: auto; }
@@ -32,12 +35,20 @@ section { margin-bottom: 18px; padding: 22px; border: 1px solid var(--line); bor
 section section { margin-bottom: 12px; padding: 0; border: 0; }
 details { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 summary { margin-bottom: 12px; font-weight: 600; cursor: pointer; }
+/* Opening and closing: the content grows to its own height. A browser without these features just switches. */
+@supports (interpolate-size: allow-keywords) {
+  details { interpolate-size: allow-keywords; }
+  details::details-content { block-size: 0; overflow: clip; transition: block-size var(--dur-fast) var(--ease), content-visibility var(--dur-fast) allow-discrete; }
+  /* Clipped only while it grows, so focus rings and menus inside are never cut off. */
+  details[open]::details-content { block-size: auto; overflow: visible; transition: block-size var(--dur) var(--ease), content-visibility var(--dur) allow-discrete, overflow var(--dur) step-end allow-discrete; }
+}
 dialog { color: var(--ink); background: var(--bg-surface); border-color: var(--line); }
 
 /* ---------- Shared building blocks ---------- */
 button.primary, .primary, button.primary:hover, .primary:hover, button.primary:focus-visible, .primary:focus-visible, button.primary:active, .primary:active { color: var(--ink-on-accent); }
 button.primary, .primary { background: var(--accent); border-color: var(--accent); }
 button.primary:hover, .primary:hover, button.primary:focus-visible, .primary:focus-visible { background: var(--accent-hover); border-color: var(--accent-hover); }
+.primary:hover:enabled { box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 30%, transparent); }
 button.primary:active, .primary:active { background: var(--accent-active); border-color: var(--accent-active); }
 .danger { color: var(--danger-ink); border-color: var(--danger-line); }
 .field { display: block; margin-bottom: 15px; }
@@ -87,15 +98,20 @@ button.primary:active, .primary:active { background: var(--accent-active); borde
 
 /* Course directory: a drawer over the workspace. */
 .course-backdrop { position: fixed; z-index: 40; inset: 0; background: var(--scrim); }
-.course-navigation { position: fixed; z-index: 41; top: 0; bottom: 0; left: 0; display: none; flex-direction: column; width: 320px; max-width: 85vw; border-radius: 0 14px 14px 0; background: var(--bg-surface); box-shadow: var(--shadow-dialog); }
-.navigation-open .course-navigation { display: flex; }
+.course-navigation { position: fixed; z-index: 41; top: 0; bottom: 0; left: 0; display: none; flex-direction: column; width: 320px; max-width: 85vw; border-radius: 0 14px 14px 0; background: var(--bg-surface); box-shadow: var(--shadow-dialog); translate: -100% 0; pointer-events: none; transition: translate var(--dur-fast) var(--ease-exit), display var(--dur-fast) allow-discrete; }
+.navigation-open .course-navigation { display: flex; translate: none; pointer-events: auto; transition: translate var(--dur) var(--ease), display var(--dur) allow-discrete; }
+.course-backdrop { transition: opacity var(--dur) var(--ease); }
+@starting-style {
+  .navigation-open .course-navigation { translate: -100% 0; }
+  .course-backdrop { opacity: 0; }
+}
 .panel-fullscreen .course-navigation { display: none; }
 .course-heading { display: flex; align-items: center; gap: 10px; flex: none; padding: 16px 12px 12px 20px; }
 .course-heading > div { flex: 1; min-width: 0; line-height: 1.35; }
 .course-heading strong { display: block; font-size: 16px; font-weight: 600; }
 .course-heading small { font-size: 12px; }
 .course-levels { display: flex; flex: 1; flex-direction: column; gap: 2px; min-height: 0; overflow: auto; padding: 4px 10px 12px; }
-.course-level { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 12px; align-items: center; flex: none; padding: 10px; border: 0; border-radius: var(--radius-lg); background: transparent; text-align: left; }
+.course-level { --press: .985; display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 12px; align-items: center; flex: none; padding: 10px; border: 0; border-radius: var(--radius-lg); background: transparent; text-align: left; }
 .course-level:hover:enabled { background: var(--bg-hover); }
 .course-level:disabled { opacity: 1; }
 .course-level-mark { display: grid; place-items: center; grid-row: span 2; width: 30px; height: 30px; border-radius: 50%; font-weight: 600; }
@@ -168,7 +184,16 @@ button.primary:active, .primary:active { background: var(--accent-active); borde
   .workspace-content { padding: 20px; }
 }
 @media (pointer: coarse) { button { min-height: 44px; } input, textarea { font-size: 16px; } }
+/* Reduce motion, from the system or from the page's own checkbox. The tokens are already zero (tokens.css);
+   this also stops whatever keeps its own time, such as breathing lights. Zero seconds, not "none": the end event
+   still fires, and it is what takes the marks off. A toast does not move any more, but stays long enough to be read. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
+  .ui-toast { animation-duration: 3.6s !important; }
+  button:active:enabled, .canvas-shelf-icon { scale: none !important; }
   .celebrate { animation: none; }
 }
+:root[data-reduce-motion] *, :root[data-reduce-motion] *::before, :root[data-reduce-motion] *::after { scroll-behavior: auto !important; animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
+:root[data-reduce-motion] .ui-toast { animation-duration: 3.6s !important; }
+:root[data-reduce-motion] :is(button:active:enabled, .canvas-shelf-icon) { scale: none !important; }
+:root[data-reduce-motion] .celebrate { animation: none; }

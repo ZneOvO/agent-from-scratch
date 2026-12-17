@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { canvasApi } from './canvas-api';
 import { MessageSchema } from '@agent-learning/contracts';
 import { MessageList } from './component-details/learner-views';
+import { useExit } from '../ui/motion';
 
 /** Read the same retained output used by the server to resolve loop teaching round two. */
 export function SourceHistory({ runId, workspaceId, origin }: {runId: string; workspaceId: string; origin: string}) {
@@ -27,13 +28,13 @@ export function TaskReader({ title, context, goal, input, requirements, expected
   title: string; context: string; goal: string; input: ReactNode; requirements: readonly string[];
   expected: unknown; hint: string; actions: ReactNode; onClose(): void;
 }) {
-  const id = useId(), dialog = useRef<HTMLDialogElement>(null);
+  const id = useId(), dialog = useRef<HTMLDialogElement>(null), leaving = useExit(dialog);
   useEffect(() => {
     const modal = dialog.current!;
     modal.showModal();
     return () => modal.close();
   }, []);
-  return <dialog className="task-reader ui-dialog" ref={dialog} aria-labelledby={id} onCancel={event => { event.preventDefault(); onClose(); }}
+  return <dialog className="task-reader ui-dialog" ref={leaving} aria-labelledby={id} onCancel={event => { event.preventDefault(); onClose(); }}
     onKeyDown={event => {
       if (event.key !== 'Tab') return;
       const items = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),[tabindex="0"]')];

@@ -24,6 +24,15 @@ it('keeps the full form and save in the instance, persists before bind, clears k
   expect(h.commit).toHaveBeenCalledOnce(); expect((screen.getByLabelText('API key') as HTMLInputElement).value).toBe('');
   expect(document.body.textContent).not.toContain(dummy); expect(h.calls.some(path => path.includes('/runs'))).toBe(false);
 });
+it('只有这次保存连上了才打对勾；打开一个早就连好的面板、或者保存失败，都不打', async () => {
+  const h = await fixture(), done = () => document.querySelector('.ui-done'); const view = render(<CanvasCredentialPanel {...h.props} />);
+  expect(done()).toBeNull();
+  fireEvent.change(screen.getByLabelText('API key'), { target: { value: dummy } }); fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));
+  await waitFor(() => expect(done()?.textContent).toBe('已连接。点“运行”时才会调用模型。'));
+  view.unmount(); render(<CanvasCredentialPanel {...h.props} />); expect(document.querySelector('.connection-phase')!.textContent).toBe('已连接'); expect(done()).toBeNull();
+  h.commit.mockResolvedValue({ ok: false, message: 'fixture 保存失败' }); fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));
+  await screen.findByText('fixture 保存失败'); expect(done()).toBeNull();
+});
 it('a failed persistence barrier has no configure/bind/restore authorization side effects', async () => {
   const h = await fixture(); h.commit.mockResolvedValue({ ok: false, message: 'fixture 保存失败' }); render(<CanvasCredentialPanel {...h.props} />);
   const before = [...h.calls]; fireEvent.change(screen.getByLabelText('API key'), { target: { value: dummy } }); fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));

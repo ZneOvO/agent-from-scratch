@@ -56,7 +56,9 @@ export function LoopEditor({ solution, scope, diagnostics, onChange, editorState
   const [notice, setNotice] = useState(idle);
   const canvas = useRef<HTMLDivElement>(null);
   const endpoints = useRef(new Map<string, HTMLButtonElement>());
-  const [paths, setPaths] = useState<{ d: string; data: boolean }[]>([]);
+  const [paths, setPaths] = useState<{ d: string; data: boolean; from: string; to: string }[]>([]);
+  /** The two ports just joined, while their confirmation plays. A data reference has no port of its own. */
+  const [landed, setLanded] = useState<{ from: string | null; to: string } | null>(null);
   const uid = useId();
   const flow = solution.agents[0]?.flow;
   const names = useMemo(() => ({ ...componentNames(solution), ...scope.labels }), [solution, scope.labels]);
@@ -69,7 +71,7 @@ export function LoopEditor({ solution, scope, diagnostics, onChange, editorState
     if (!el) return;
     const measure = () => {
       const box = el.getBoundingClientRect();
-      const result: { d: string; data: boolean }[] = [];
+      const result: typeof paths = [];
       const add = (a: Port, b: Port, data: boolean) => {
         const from = endpoints.current.get(portKey(a))?.getBoundingClientRect();
         const to = endpoints.current.get(portKey(b))?.getBoundingClientRect();
@@ -77,7 +79,7 @@ export function LoopEditor({ solution, scope, diagnostics, onChange, editorState
         const x1 = from.right - box.left, y1 = from.top + from.height / 2 - box.top;
         const x2 = to.left - box.left, y2 = to.top + to.height / 2 - box.top;
         const bend = Math.max(24, Math.abs(y2 - y1) / 8);
-        result.push({ data, d: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}` });
+        result.push({ data, from: portKey(a), to: portKey(b), d: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}` });
       };
       for (const edge of flow?.edges ?? []) add({ nodeId: edge.from, kind: 'exit', port: edge.exit }, { nodeId: edge.to, kind: 'entry', port: 'enter' }, false);
       if (showData) for (const node of flow?.nodes ?? []) for (const [port, ref] of Object.entries(node.inputs)) if (ref.kind === 'output') add({ nodeId: ref.nodeId, kind: 'output', port: ref.port }, { nodeId: node.id, kind: 'input', port }, true);
@@ -91,9 +93,9 @@ export function LoopEditor({ solution, scope, diagnostics, onChange, editorState
   }, [flow, scope, order, showData]);
   const cancel = () => { setDismissed(presentation); changePresentation({ selected: null, replace: false }); setNotice('已取消。'); };
   const edit = (operation: () => DraftSolution) => {
-    if (locked) return;
-    try { onChange(operation()); changePresentation({ selected: null, replace: false }); setNotice('已改好。开始运行前会再检查一遍。'); }
-    catch (error) { setNotice(error instanceof Error ? error.message : '这两个端口接不上。'); }
+    if (locked) return false;
+    try { onChange(operation()); changePresentation({ selected: null, replace: false }); setNotice('已改好。开始运行前会再检查一遍。'); return true; }
+    catch (error) { setNotice(error instanceof Error ? error.message : '这两个端口接不上。'); return false; }
   };
   const pick = (port: Port) => {
     if (locked) return;
@@ -102,7 +104,7 @@ export function LoopEditor({ solution, scope, diagnostics, onChange, editorState
       if (!source) return;
       changePresentation({ selected: source }); setNotice(`已选“${names[port.nodeId]}”的“${label(port.nodeId, port.port)}”。再点要接到的端口；点别的输出端口可以改选。`);
     }
-    else if (selected) edit(() => connect(solution, scope, selected, port, replace));
+    else if (selected) { if (edit(() => connect(solution, scope, selected, port, replace))) setLanded({ from: 'referenceId' in selected ? null : portKey(selected), to: portKey(port) }); }
     else setNotice('先点输出端口或方的出口，再点这里。');
   };
   const portButton = (p: Port, detail?: string) => {
@@ -113,19 +115,19 @@ export function LoopEditor({ solution, scope, diagnostics, onChange, editorState
     const note = [dev ? `${p.port}${detail ? ` · ${detail}` : ''}` : '', pending ? '待接线' : ''].filter(Boolean).join(' · ');
     return <button type="button" className={`loop-port ${p.kind} ${pending ? 'pending' : ''}`} key={portKey(p)}
       ref={el => { if (el) endpoints.current.set(portKey(p), el); else endpoints.current.delete(portKey(p)); }}
-      disabled={locked || !canEdit(scope, p)} aria-pressed={Boolean(active)} aria-label={`${p.nodeId} ${p.kind} ${p.port}`}
+      disabled={locked || !canEdit(scope, p)} aria-pressed={Boolean(active)} data-landed={landed?.from === portKey(p) || landed?.to === portKey(p)} aria-label={`${p.nodeId} ${p.kind} ${p.port}`}
       onClick={() => pick(p)}><span className="loop-dot" /><span>{label(p.nodeId, p.port)}{note && <small>{note}</small>}</span></button>;
   };
   const remove = (p: Port) => <button type="button" disabled={locked || !canEdit(scope, p)} aria-label={`断开 ${p.nodeId}.${p.port}`} onClick={() => edit(() => disconnect(solution, scope, p))}>断开</button>;
   const selectedName = selected && ('referenceId' in selected ? scope.references?.find(r => r.id === selected.referenceId)?.label : `“${names[selected.nodeId]}”的“${label(selected.nodeId, selected.port)}”`);
-  return <section className="loop-editor" data-decoration={decoration} aria-label={title} onKeyDown={event => { if (event.key === 'Escape' && (selected || replace)) { event.stopPropagation(); cancel(); } }}>
+  return <section className="loop-editor" data-decoration={decoration} aria-label={title} onAnimationEnd={event => { if (event.animationName === 'loop-port-land') setLanded(null); }} onKeyDown={event => { if (event.key === 'Escape' && (selected || replace)) { event.stopPropagation(); cancel(); } }}>
     <header className="loop-header"><div><h2>{title}</h2></div><span className="loop-badge">{running ? '运行中，不能编辑' : readOnly ? '只能查看' : '没接完也会自动保存'}</span></header>
     <div className="loop-toolbar"><label><input type="checkbox" checked={showData} onChange={e => changePresentation({ showData: e.target.checked })} />显示数据线</label><span>实线是执行线，虚线是数据线</span><button type="button" disabled={locked || !selected} onClick={cancel}>取消选择（Esc）</button><label><input type="checkbox" disabled={locked} checked={replace} onChange={e => changePresentation({ replace: e.target.checked })} />更换已有连接</label></div>
     <p className="loop-status" role="status" aria-live="polite">{locked ? '现在不能编辑，可以查看所有连线。' : notice}</p>
     {!locked && selected && <p className="loop-selection">已选：{selectedName}。<button type="button" onClick={cancel}>取消选择（Esc）</button></p>}
     {!!scope.references?.length && <div className="loop-sources" aria-label="允许的数据来源">{scope.references.map(r => <button key={r.id} disabled={locked} type="button" aria-pressed={selected && 'referenceId' in selected ? selected.referenceId === r.id : false} onClick={() => { changePresentation({ selected: { referenceId: r.id } }); setNotice(`已选“${r.label}”。再点要接到的数据输入端口。`); }}>{r.label}{dev && <small>{describeRef(r.ref)}</small>}</button>)}</div>}
     <div className="loop-layout"><div className="loop-canvas" ref={canvas}>
-      <svg className="loop-wires" aria-hidden="true"><defs><marker id={`${uid}-arrow`} markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" style={{ fill: 'var(--tone-control)' }} /></marker></defs>{paths.map((p, i) => <path key={i} d={p.d} className={p.data ? 'is-data' : ''} markerEnd={`url(#${uid}-arrow)`} />)}</svg>
+      <svg className="loop-wires" aria-hidden="true"><defs><marker id={`${uid}-arrow`} markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" style={{ fill: 'var(--tone-control)' }} /></marker></defs>{paths.map((p, i) => <path key={i} d={p.d} className={p.data ? 'is-data' : ''} data-landed={landed?.from === p.from && landed.to === p.to} markerEnd={`url(#${uid}-arrow)`} />)}</svg>
       {nodes.map((node, index) => {
         const def = definitionFor(solution, scope, node.id);
         const errors = diagnostics.filter(d => d.nodeId === node.id);

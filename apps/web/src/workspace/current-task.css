@@ -23,7 +23,7 @@
 .task-settings-dialog [data-settings] textarea { padding:8px 10px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink); font:inherit; }
 .task-settings-dialog [data-settings] textarea[readonly] { background:var(--bg-subtle); }
 /* Each model component is a row that opens its own details. */
-.task-settings-dialog [data-settings=limits] > button { display:block; width:100%; margin:0 0 6px; padding:8px 12px; text-align:left; }
+.task-settings-dialog [data-settings=limits] > button { --press:.985; display:block; width:100%; margin:0 0 6px; padding:8px 12px; text-align:left; }
 .task-settings-dialog [data-testid=output-token-errors] { margin:0 0 12px; padding:10px 12px; border:1px solid var(--danger-line); border-radius:var(--radius-lg); background:var(--danger-soft); }
 .task-settings-dialog [data-testid=output-token-errors] p { color:var(--danger-ink); }
 .task-settings-dialog [data-testid=output-token-errors] button { display:block; width:100%; margin-top:6px; text-align:left; }
