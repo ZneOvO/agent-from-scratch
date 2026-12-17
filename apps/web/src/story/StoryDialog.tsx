@@ -4,6 +4,7 @@ import { EmployeePortrait, useStill } from './EmployeePortrait';
 import { employeeFor } from './employees';
 import { sceneFor } from './lines';
 import type { SceneKey } from './lines';
+import { playExit } from '../ui/motion';
 import '../ui/ui.css';
 
 interface Props {
@@ -27,7 +28,8 @@ export function StoryDialog({ scene: key, model, reduceMotion, onClose }: Props)
   useLayoutEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null, modal = dialog.current;
     modal?.showModal();
-    return () => { modal?.close(); if (opener?.isConnected) opener.focus({ preventScroll: true }); };
+    // 焦点要等弹窗关了才放得回去，所以退场的副本在关之前留。
+    return () => { if (modal) playExit(modal); modal?.close(); if (opener?.isConnected) opener.focus({ preventScroll: true }); };
   }, []);
   // 每换一句，焦点落在下一步要按的按钮上，一路按回车就能看完。
   useEffect(() => { dialog.current?.querySelector<HTMLElement>('[data-story-next]')?.focus(); }, [at, picked]);

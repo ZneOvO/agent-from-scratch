@@ -15,7 +15,7 @@ interface Props {
   reaction?: ReactionKey | null;
   /** 没有反应时的样子，默认待机。 */
   state?: EmployeeState;
-  /** 页面自己的“减少动态效果”开关；不传就跟着系统设置。 */
+  /** 单独控制“减少动态效果”，预览页用；不传就跟着系统设置和页面的勾选。 */
   reduceMotion?: boolean;
 }
 

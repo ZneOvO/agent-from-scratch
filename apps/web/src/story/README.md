@@ -35,7 +35,7 @@ const opening = useScene('level-06/opening', { model: modelName, seen, ready });
 | `createStorySeen` | “看没看过”的记录，存在 `localStorage`。演示里传它自己的名字（`agent-learning-demo-` 开头） |
 | `employeeFor` | 按模型名称找员工 |
 
-- 页面有自己的“减少动态效果”开关时，传 `reduceMotion`；不传就跟着系统设置。
+- “减少动态效果”默认跟着系统设置和页面的勾选（`ui/motion.ts`），不用传。只有预览页这样要单独控制的地方才传 `reduceMotion`。
 - 开场要等教学页关掉再放，用 `ready` 控制，免得两个弹窗叠在一起。
 
 ## 文件

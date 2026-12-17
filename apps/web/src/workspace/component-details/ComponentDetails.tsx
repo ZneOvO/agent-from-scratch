@@ -13,6 +13,8 @@ import type { ComponentDetailsTab } from '../../editor/sharedcanvas/visual-model
 import { applyConfigurationCommit, configurationDraft, configurationRequest, withConnectionCommit } from './configuration';
 import type { ConfigurationCommitRequest, ConfigurationCommitResult, ConfigurationDraft, SharedConfigurationSummary, SharedSettingsSection } from './configuration';
 import { Icon } from '../../ui/Icon';
+import { Done } from '../../ui/Done';
+import { useExit } from '../../ui/motion';
 import type { DetailActivation, DetailContentResponse, RunDetailModel } from './run-detail-model';
 import { visibleBinding } from './run-detail-model';
 import { StructuredValue } from './StructuredValue';
@@ -65,6 +67,7 @@ function DetailsSelection(props: ComponentDetailsProps) {
   const [tab, setTab] = useState<ComponentDetailsTab>(props.initialTab ?? 'configuration');
   const [saving, setSaving] = useState(false), [message, setMessage] = useState('');
   const dialog = useRef<HTMLDialogElement>(null), firstTab = useRef<HTMLButtonElement>(null), secondTab = useRef<HTMLButtonElement>(null);
+  const leavingPanel = useExit<HTMLElement>(), leavingDialog = useExit(dialog);
   const live = useRef(true), id = useId(), busy = props.locked || saving || !currentNode;
   const panel = props.presentation === 'panel';
   const devInfo = useShowDevInfo();
@@ -114,7 +117,7 @@ function DetailsSelection(props: ComponentDetailsProps) {
       if (!result.ok) { setMessage(result.message); return; }
       const applied = applyConfigurationCommit(props.documentKey, base, request, false);
       setBase(applied); setDraft(configurationDraft(applied, applied.graph.nodes.find(n => n.id === request.nodeId)!));
-      setMessage('已保存。');
+      setMessage(SAVED);
     } catch { if (live.current) setMessage('没有保存成功，请关掉这个组件再打开试试。'); }
     finally { if (live.current) setSaving(false); }
   }
@@ -167,13 +170,13 @@ function DetailsSelection(props: ComponentDetailsProps) {
       </section>
       {props.leavePrompt
         ? <footer className="detail-footer detail-leave"><span role="alert">这个组件还有没保存的修改。</span><div><button onClick={props.leavePrompt.stay}>继续编辑</button><button className="detail-danger" onClick={props.leavePrompt.discard}>放弃修改</button></div></footer>
-        : <footer className="detail-footer"><span role="status" data-dirty={panel && dirty && !message}>{tab === 'configuration' ? message || (dirty ? '有修改还没保存' : '') : '运行记录只能查看'}</span><div>{currentNode && props.onLocateNode && <button onClick={() => { if (!panel) props.onClose(); props.onLocateNode?.(node.id); }}>在画布上找到它</button>}<button onClick={props.onClose}>关闭</button>{tab === 'configuration' && <button className="detail-primary" disabled={busy} onClick={() => void apply()}>{saving ? '正在保存…' : '保存修改'}</button>}</div></footer>}
+        : <footer className="detail-footer"><span role="status" data-dirty={panel && dirty && !message}>{tab === 'configuration' ? message === SAVED ? <Done>{SAVED}</Done> : message || (dirty ? '有修改还没保存' : '') : '运行记录只能查看'}</span><div>{currentNode && props.onLocateNode && <button onClick={() => { if (!panel) props.onClose(); props.onLocateNode?.(node.id); }}>在画布上找到它</button>}<button onClick={props.onClose}>关闭</button>{tab === 'configuration' && <button className="detail-primary" disabled={busy} onClick={() => void apply()}>{saving ? '正在保存…' : '保存修改'}</button>}</div></footer>}
     </div>;
-  if (panel) return <aside className={`component-details component-panel tone-${appearance.tone}`} data-panel="inspector" aria-labelledby={`${id}-title`} onKeyDown={event => {
+  if (panel) return <aside ref={leavingPanel} className={`component-details component-panel tone-${appearance.tone}`} data-panel="inspector" aria-labelledby={`${id}-title`} onKeyDown={event => {
     event.stopPropagation();
     if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); props.onClose(); }
   }}>{shell}</aside>;
-  return <dialog ref={dialog} className={`component-details tone-${appearance.tone}`} aria-labelledby={`${id}-title`} onCancel={event => { event.preventDefault(); props.onClose(); }} onKeyDown={event => {
+  return <dialog ref={leavingDialog} className={`component-details tone-${appearance.tone}`} aria-labelledby={`${id}-title`} onCancel={event => { event.preventDefault(); props.onClose(); }} onKeyDown={event => {
     event.stopPropagation();
     if (event.key !== 'Tab') return;
     const elements = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,[tabindex="0"]')].filter(el => !el.closest('[hidden]') && el.getClientRects().length > 0);
@@ -182,6 +185,7 @@ function DetailsSelection(props: ComponentDetailsProps) {
     else if (!event.shiftKey && globalThis.document.activeElement === last) { event.preventDefault(); first?.focus(); }
   }}>{shell}</dialog>;
 }
+const SAVED = '已保存。';
 /** Capability order is not a change. */
 const draftKey = (draft: ConfigurationDraft) => JSON.stringify({ ...draft, requiredCapabilities: [...draft.requiredCapabilities].sort() });
 /** Everything a configuration commit compares before it writes. */

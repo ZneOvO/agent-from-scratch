@@ -74,11 +74,13 @@
 @media (max-width:1100px) { .workbench-story .employee-card { min-height:48px; } .workbench-story .employee-figure { width:48px; height:48px; } .workbench-story .employee-bubble { box-shadow:none; } }
 .workbench-guide-stage { display:grid; place-items:center; flex:none; min-width:34px; height:34px; padding:0 6px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-size:12px; font-weight:600; }
 .workbench-guide-text { display:flex; flex-direction:column; flex:1; min-width:0; line-height:1.4; }
+.workbench-guide-text { transition:opacity var(--dur) var(--ease); }
+@starting-style { .workbench-guide-text { opacity:0; } }
 .workbench-guide-text strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
 .workbench-guide-text span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink-muted); font-size:12px; }
 .teaching-canvas .workbench-guide .workbench-quiet { flex:none; height:30px; padding:0 10px; border:0; border-radius:7px; background:var(--accent-soft); color:var(--accent); font-weight:600; }
 .workbench-diagnostics[open]>div { position:absolute; left:0; right:0; max-height:30vh; overflow:auto; display:flex; flex-direction:column; gap:5px; background:var(--workshop-paper); border:1px solid var(--workshop-line); box-shadow:var(--workshop-shadow); padding:10px; }
-.workbench-diagnostics button { text-align:left; }
+.workbench-diagnostics button { --press:.985; text-align:left; }
 .workbench-diagnostics small { display:block; }
 /* The verdict after an evaluation that passed. */
 .workbench-result { width:min(440px,90vw); max-height:85vh; }
@@ -103,6 +105,13 @@
 .workbench-observation { display:flex; align-items:center; gap:10px; flex:none; margin:6px 12px 0; padding:5px 10px; border-radius:7px; background:var(--warning-soft); color:var(--warning-ink); font-size:12px; }
 /* The column beside the canvas: component details or run results, one at a time. It mirrors the shelf on the left. */
 .workbench-body > aside { display:flex; flex-direction:column; flex:none; width:clamp(300px,26vw,360px); min-height:0; margin:12px 12px 12px 0; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); }
+/* Panels slide in from the edge they sit on. When one replaces another, only the old one fades. */
+.workbench-body > aside { transition:opacity var(--dur) var(--ease),translate var(--dur) var(--ease); }
+@starting-style { .workbench-body > aside { opacity:0; translate:20px 0; } }
+.workbench-body > [data-leaving] ~ aside { transition:none; }
+.workbench-body > aside[data-leaving] { animation-name:panel-leave !important; }
+.workbench-body > aside[data-leaving]:has(~ aside) { animation-name:ui-leave !important; }
+@keyframes panel-leave { to { opacity:0; translate:20px 0; } }
 .result-rail-head { display:flex; align-items:center; justify-content:space-between; flex:none; padding:10px 8px 10px 16px; border-bottom:1px solid var(--line-soft); }
 .result-rail-head h2 { margin:0; font-size:14px; font-weight:600; }
 .result-rail-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:14px 16px 16px; }

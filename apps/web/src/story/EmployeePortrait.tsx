@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { useMotionReduced } from '../ui/motion';
 import { artwork } from './employees';
 import type { Employee, EmployeeState } from './employees';
 import './story.css';
@@ -7,16 +8,10 @@ import './story.css';
 /** 动态帧每帧停多久。 */
 const FRAME_MS = 260;
 
-/** 系统设置了减少动效就是 true。`override` 给页面自己的开关用。 */
+/** 系统设置或页面的勾选要求减少动效，就是 true。`override` 给预览页单独控制用。 */
 export function useStill(override?: boolean): boolean {
-  const query = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const [system, setSystem] = useState(() => query()?.matches ?? false);
-  useEffect(() => {
-    const media = query(), update = () => setSystem(media?.matches ?? false);
-    media?.addEventListener('change', update);
-    return () => media?.removeEventListener('change', update);
-  }, []);
-  return override ?? system;
+  const reduced = useMotionReduced();
+  return override ?? reduced;
 }
 
 function Silhouette() {

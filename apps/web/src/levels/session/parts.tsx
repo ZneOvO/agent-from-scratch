@@ -7,10 +7,11 @@ import type { SessionArchive } from '@agent-learning/contracts';
 import type { ReactNode } from 'react';
 import { capturedRequestMessages } from './presentation';
 import { useShowDevInfo } from '../../ui/dev-info';
+import { useExit } from '../../ui/motion';
 export function SessionDialog({ title, children, close }: { title: string; children: ReactNode; close(): void }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useRef<HTMLDialogElement>(null), leaving = useExit(ref);
   useEffect(() => { const previous = document.activeElement as HTMLElement; ref.current?.showModal(); return () => { ref.current?.close(); previous?.focus(); }; }, []);
-  return <dialog ref={ref} className="session-dialog ui-dialog" aria-label={title} onCancel={close}><header><h2>{title}</h2><button onClick={close}>关闭</button></header><div className="session-dialog-body">{children}</div></dialog>;
+  return <dialog ref={leaving} className="session-dialog ui-dialog" aria-label={title} onCancel={close}><header><h2>{title}</h2><button onClick={close}>关闭</button></header><div className="session-dialog-body">{children}</div></dialog>;
 }
 const roleNames: Record<string, string> = { system: '系统提示', user: '用户', assistant: '模型', tool: '工具结果' };
 export function CapturedRequest({ content, callId }: { content: SessionArchive['evidence'][number]['content']; callId: string }) {

@@ -6,6 +6,7 @@ import type { PageBridge } from '../src/workspace/page-bridge';
 import { getLevelTutorial, TutorialProgressStore } from '../src/tutorials';
 import type { LevelTutorial } from '../src/tutorials';
 import { TutorialGate, useWorkspaceTutorial } from '../src/tutorials/TutorialGate';
+import { setReduceMotion } from '../src/ui/motion';
 
 /** 假的桥接，只有"页面看得见吗"这一项。 */
 function host(initial = false) {
@@ -23,7 +24,8 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) { fireEvent.pause(this); });
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+// “减少动态效果”的勾选管整个页面，不随教学窗口关掉，所以每个用例之后要放回去。
+afterEach(() => { cleanup(); setReduceMotion(null); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const advance = async (ms = 50) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 function Surface({ bridge, level, store }: { bridge?: PageBridge; level: string; store: TutorialProgressStore }) {
   const directory = useRef<HTMLButtonElement>(null);
@@ -97,6 +99,7 @@ it('pauses the same video on host minimize, resumes only allowed motion, and giv
   act(() => h.visibility(false)); act(() => h.visibility(true)); await advance();
   expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(calls);
   expect(screen.getByRole('checkbox', { name: '减少动态效果' })).toHaveProperty('checked', true);
+  expect(document.documentElement.hasAttribute('data-reduce-motion')).toBe(true);
 });
 
 it('freezes and resumes the same motion frame without resetting pause or reduced-motion preferences', async () => {

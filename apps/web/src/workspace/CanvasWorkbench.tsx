@@ -3,6 +3,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Icon } from '../ui/Icon';
 import { useShowDevInfo } from '../ui/dev-info';
+import { useExit } from '../ui/motion';
 import { RunSettings } from './RunSettings';
 import { diagnosticText, leftoverWireHint, MessageList } from './component-details/learner-views';
 import { HelpTip } from '../ui/HelpTip';
@@ -492,7 +493,7 @@ function WorkbenchView(p: ViewProps) {
   const decoration = useRuntimeDecoration(p.bridge);
   const root = useRef<HTMLElement>(null);
   const [settings, setSettings] = useState<'input' | 'limits' | 'tools' | null>(null);
-  const settingsDialog = useRef<HTMLDialogElement>(null);
+  const settingsDialog = useRef<HTMLDialogElement>(null), settingsLeaving = useExit(settingsDialog);
   const settingsOpener = useRef<HTMLElement | null>(null);
   const taskTrigger = useRef<HTMLButtonElement>(null);
   const settingsTrigger = useRef<HTMLButtonElement>(null);
@@ -702,7 +703,7 @@ function WorkbenchView(p: ViewProps) {
         {p.onTutorial && <button data-reader-action="tutorial" disabled={p.tutorialBlocked} onClick={() => { setReading(false); returnToTask.current = 'tutorial'; p.onTutorial?.(topic); }}>查看这一步的教学</button>}
         <button data-reader-action="story" disabled={p.tutorialBlocked} onClick={() => { closeTask(); setReplays(count => count + 1); }}>重看开场</button>
       </>} />}
-    {settings && <dialog ref={settingsDialog} className="task-settings-dialog ui-dialog" onCancel={event => { event.preventDefault(); closeSettings(); }}><header><h2>{settings === 'input' ? (task ? '这道题的问题和历史（只读）' : '练习用的问题和历史') : settings === 'tools' ? '工具定义' : '运行设置'}</h2><button onClick={closeSettings}>关闭</button></header>
+    {settings && <dialog ref={settingsLeaving} className="task-settings-dialog ui-dialog" onCancel={event => { event.preventDefault(); closeSettings(); }}><header><h2>{settings === 'input' ? (task ? '这道题的问题和历史（只读）' : '练习用的问题和历史') : settings === 'tools' ? '工具定义' : '运行设置'}</h2><button onClick={closeSettings}>关闭</button></header>
       {settings === 'limits' && <RunSettings limits={limits} maxModelCalls={p.draft.maxModelCalls} locked={p.locked} models={modelNodes.map(node => ({ id: node.id, name: modelName(node.id), ready: Boolean(p.connections.handles.get(String(node.config.bindingId))?.snapshot().ready) }))} openModel={id => { setSettings(null); inspect(id); }} outputErrors={outputTokenReason ? invalidOutputTokenNodes(p.draft.graph, outputTokenLimit).map(node => ({ id: node.id, name: modelName(node.id), current: String(node.config.maxOutputTokens) })) : []} outputLimit={outputTokenLimit} connectionMessage={p.connections.message} connectionsReady={p.connections.ready} retryConnections={p.connections.retry} changeModelCalls={value => p.update({ maxModelCalls: value })} />}
       {settings === 'input' && <div data-settings="input">{p.plugin && !task ? p.plugin.render(p.context) : <><label>本轮用户消息<textarea aria-label="本轮用户消息" readOnly={Boolean(task)} disabled={p.locked} value={task ? String(task.input.task.currentInput) : p.draft.currentInput} onChange={e => p.update({ currentInput: e.target.value })} /></label>{number >= 2 && <details><summary>{task ? '题目给出的之前的对话（只读）' : `之前加入的对话 · ${p.draft.history.length} 条`}</summary>{task ? <MessageList messages={task.input.task.history} empty="这道题没有之前的对话。" /> : !p.draft.history.length && <p>还没有加入对话。练习通过后，点下面的按钮把这次问答加进来。</p>}{!task && p.draft.history.map((message, index) => <label key={index}>{message.role === 'user' ? '用户' : message.role === 'assistant' ? '模型' : message.role}<textarea aria-label={`历史消息 ${index + 1}`} disabled={p.locked} value={message.content ?? ''} onChange={e => p.update({ history: p.draft.history.map((m, i) => i === index ? { ...m, content: e.target.value } : m) })} /></label>)}</details>}{!task && number === 2 && <><p>这一轮可以这样问：{COMPOSE_INPUTS[p.draft.round - 1]}</p>{p.draft.round === 4 && <details><summary>JSON 格式要求（要你写进系统提示）</summary><p>{generalJsonGuide}</p>{(() => { const prompts = p.draft.graph.nodes.filter(n => n.kind === 'system.prompt'), done = prompts.length > 0 && prompts.every(n => String(n.config.text ?? '').includes(generalJsonGuide)); return <p className="settings-inline-action"><button type="button" disabled={p.locked || !prompts.length || done} onClick={() => { if (p.inspection && prompts.some(n => n.id === p.inspection!.nodeId)) p.closeInspection(); p.update({ graph: { ...p.draft.graph, nodes: p.draft.graph.nodes.map(n => n.kind !== 'system.prompt' ? n : { ...n, config: { ...n.config, text: [String(n.config.text ?? '').trim(), generalJsonGuide].filter(Boolean).join('\n') } }) } }); }}>{done ? '已填进系统提示' : '把这段要求填进系统提示'}</button>{!prompts.length && <small>画布上还没有系统提示，先从组件箱加一个。</small>}</p>; })()}<p>这一轮的目标：寄往码头镇，每周 3 次、每次 2 封。三道正式题会给出各自之前的对话和新条件，回答要两者都照顾到。</p></details>}<button disabled={!appendReady || p.locked} onClick={() => {
         const call = p.evidence?.modelCalls[0]; const message = call?.response?.message;
