@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -25,31 +26,16 @@ function realPorts(kind: string): string[] {
  const definition=registrations.find(r => r.definition.id === kind)?.definition;
  return definition?['<enter:control',...definition.inputs.map(p => `<${p.name}:${p.dataType}`),...definition.outputs.map(p => `>${p.name}:${p.dataType}`),...definition.exits.map(p => `>${p}:control`)]:[];
 }
-describe('current tutorial coverage and truthful local media', () => {
- it('provides 15 component/task/idea introductions and preserves all diagnostic topics', () => {
-  expect([...tutorialRegistry.keys()]).toEqual(['session-control','context-management']);
-  expect(productionTutorials.map(t => t.intro.length)).toEqual([7,8]);
-  expect(productionTutorials.map(t => t.introRevision)).toEqual([3,1]);
-  expect(productionTutorials.map(t => t.topics.map(x => x.id))).toEqual([
-   ['session-ab','session-save-load','session-supplements','session-next-task','session-stop-recover-deliver','context-view'],
-   ['context-parts','context-compact','context-tradeoff','context-auto','context-notice'],
-  ]);
-  const slides=productionTutorials.flatMap(t => [...t.intro,...t.topics.flatMap(topic => topic.slides)]);
-  expect(new Set(slides.map(s => s.id)).size).toBe(slides.length);
-  for(const t of productionTutorials) {
-   // Every level leads with why and ends with the task.
-   expect(t.intro[0]!.id).toMatch(/intro-idea$/);expect(t.intro.at(-1)!.id).toMatch(/intro-task$/);
-   for(const topic of t.topics) expect(topic.slides.some(s => s.media.kind !== 'illustration')).toBe(true);
-  }
-  expect(JSON.stringify(slides)).not.toMatch(/连接与共同设置|应用连接配置|绑定当前会话|撤销并忘记|messages\.resume/);
-  // Learners never see internal component ids or the duplicated text-steps fold in captions.
-  expect(JSON.stringify(slides)).not.toMatch(/的真实端口与数据示例|隔离示例/);
+describe('tutorial catalog with no teaching pages, and truthful local media', () => {
+ it('ships no tutorial: levels 1-4 teach through the task list and lookup, levels 5-8 through the right-side guide', () => {
+  expect([...tutorialRegistry.keys()]).toEqual([]);
+  expect(productionTutorials).toEqual([]);
+  expect(source.levels).toEqual([]);
  });
  it('ships exactly the pages of the content source, with the same titles and text', () => {
   const shipped=productionTutorials.flatMap(t => [...t.intro,...t.topics.flatMap(topic => topic.slides)]);
   expect(shipped.map(s => s.id)).toEqual(sourceSlides.map(s => s.id));
   expect(shipped.map(s => [s.title,s.body])).toEqual(sourceSlides.map(s => [s.title,s.body]));
-  expect(map.pages.filter(p => p.component).length).toBeGreaterThan(0);
  });
  it('draws only real current component ports and includes every Session primitive port', () => {
   for(const page of map.pages.filter(p => p.component)) {
@@ -62,7 +48,6 @@ describe('current tutorial coverage and truthful local media', () => {
  });
  it('joins only real ports in the wiring diagrams', () => {
   const wirings=sourceSlides.flatMap(slide => slide.wiring?[slide.wiring]:[]);
-  expect(wirings.map(w => w.wires.length)).toEqual([6,2,4]);
   for(const { nodes, wires } of wirings) {
    for(const node of nodes) for(const port of node.ports) expect(realPorts(node.kind),node.kind).toContain(port);
    const typeOf=(end: string, sign: string)=>{const [id,port]=end.split('.');return nodes.find(n => n.id === id)?.ports.find(p => p.startsWith(`${sign}${port}:`))?.split(':')[1];};
@@ -73,7 +58,7 @@ describe('current tutorial coverage and truthful local media', () => {
    }
   }
  });
- it('ships every referenced local asset, with no autonomous or network-backed SVG', () => {
+ it('ships every referenced local asset and nothing else, with no autonomous or network-backed SVG', () => {
   const assets=new Set<string>();
   for(const t of productionTutorials) for(const s of [...t.intro,...t.topics.flatMap(topic=>topic.slides)]) {
    expect(s.media.fallbackSteps.length).toBeGreaterThanOrEqual(3);
@@ -85,5 +70,10 @@ describe('current tutorial coverage and truthful local media', () => {
    const bytes=readFileSync(file);expect(bytes.length).toBeGreaterThan(100);
    if(asset.endsWith('.svg'))expect(bytes.toString()).not.toMatch(/<(?:animate|set|script)\b|(?:href|src)=["'](?:https?:|data:)/i);
   }
+  // The media manifest lists exactly the referenced assets and was made from this catalog.
+  const manifest=JSON.parse(readFileSync(resolve('apps/web/public/tutorials/media-manifest.json'),'utf8')) as { catalogSha256: string; assets: { path: string }[]; counts: { levels: number; assets: number } };
+  expect(manifest.assets.map(a => a.path).sort()).toEqual([...assets].sort());
+  expect(manifest.counts).toMatchObject({ levels: productionTutorials.length, assets: assets.size });
+  expect(manifest.catalogSha256).toBe(createHash('sha256').update(readFileSync(resolve('apps/web/src/tutorials/catalog/tutorials.json'))).digest('hex'));
  });
 });

@@ -1,6 +1,6 @@
 # catalog：正式教学内容
 
-第五、六关教学页的全部文字和媒体引用。第一到第四关没有教学页：讲解在右侧引导里（`levels/canvas/`）。播放器和阅读进度见[上一级的 README](../README.md)。
+正式教学页的文字和媒体引用。现在哪一关都没有教学页，`tutorials.json` 是空数组：第一到第四关的讲解在右侧引导里（`levels/canvas/`），第五到第八关在会话页右侧的引导里（`levels/session/`）。播放器和阅读进度见[上一级的 README](../README.md)。
 
 ## 文件
 
@@ -9,14 +9,14 @@
 | `tutorials.json` | 教学内容。**由脚本生成，不要手改** |
 | `index.ts` | 用 `levelTutorialSchema` 校验 `tutorials.json`，导出 `productionTutorials`、`tutorialRegistry`、`getLevelTutorial(levelId)` |
 | `catalog.test.ts` | 内容检查，见最后一节 |
-| `harness.tsx` | 用正式内容单独打开播放器，入口是 `apps/web/tutorial-content.html`（参数 `level`、`page`） |
+| `harness.tsx` | 用正式内容单独打开播放器，入口是 `apps/web/tutorial-content.html`（参数 `level`、`page`）。目录空着时没有内容可开 |
 | `.gitattributes` | `* -text`：不做换行转换。`media-manifest.json` 里记了 `tutorials.json` 的 SHA-256 |
 
 ## tutorials.json 的结构
 
-一个数组，两项，顺序就是课程顺序。每一项：
+一个数组，顺序就是课程顺序，现在是空的。每一项：
 
-- `levelId`、`title`；`contentVersion`，第五关是 `2.3.3`，第六关是 `1.1.0`；`introRevision`，第五关是 `3`，第六关是 `1`。加一会让学习者重读这一关的入门导览；
+- `levelId`、`title`；`contentVersion`；`introRevision`，加一会让学习者重读这一关的入门导览；
 - `intro`：入门导览的页；`topics`：主题，每个有 `id`、`title`、`slides`。
 
 每一页：`id`、`title`、`body`（1–3 段）、`media`，可选 `layout`（`split` 或 `recording`）和 `notice`。`media` 有三种：`illustration`、`motion`、`video`，都带 `alt`、`fallbackSteps`、`source`。
@@ -25,18 +25,15 @@
 
 | 关卡 | 入门导览页 | 主题 | 主题页 |
 | --- | --- | --- | --- |
-| `session-control` | 7 | 6 | 17 |
-| `context-management` | 8 | 5 | 14 |
-| 合计 | 15 | 11 | 31 |
+| 合计 | 0 | 0 | 0 |
 
-- 共 46 页：14 页图解、32 页动态图解，没有录像页。每关的入门导览第一页是 `…-intro-idea`（为什么），最后一页是 `…-intro-task`（任务）。
+- 共 0 页。有教学页的关，入门导览第一页是 `…-intro-idea`（为什么），最后一页是 `…-intro-task`（任务）。
 - 每个主题至少有一页不是静态图解。每页至少 3 条文字步骤。
 - 主题 id 被界面用来直接打开某个主题，改名前先搜调用处。
-- 第五关有 `context-view`，讲这一关的上下文。第六关的五个主题一轮一个：`context-parts`、`context-compact`、`context-tradeoff`、`context-auto`、`context-notice`。
 
 ## 内容从哪里来
 
-源头在 `scripts/tutorials/`，完整流程见[那里的 README](../../../../../scripts/tutorials/README.md)。脚本要用 Playwright 的浏览器或本机的 Edge。
+源头在 `scripts/tutorials/`，完整流程见[那里的 README](../../../../../scripts/tutorials/README.md)。录像的脚本要用 Playwright 的浏览器或本机的 Edge。
 
 1. `intro-content.mjs`（入门导览）和 `topics-content.mjs`（各主题）：文字和图解模板。`content-data.mjs` 把两份合成一份目录。
 2. `generate-diagrams.mjs`（实际逻辑在 `render-diagrams.mjs`）：
@@ -47,17 +44,19 @@
 
 ## 媒体资源
 
-- 都在 `apps/web/public/tutorials/` 下，页面里用 `/tutorials/...` 引用。现在 150 个文件，都在 `diagrams/v4/`：146 个 SVG、4 个 PNG。没有录像文件。
-- 目录名里的 `v4` 是版本。界面变了要重做素材时换一个新的版本目录，避免用到缓存里的旧文件。
+- 都在 `apps/web/public/tutorials/` 下，页面里用 `/tutorials/...` 引用。现在没有素材文件，只有清单 `media-manifest.json`。
+- 图解写进 `diagrams/v4/`，录像发布到 `video/v7/`。目录名里的 `v4`、`v7` 是版本。界面变了要重做素材时换一个新的版本目录，避免用到缓存里的旧文件。
 
 ## catalog.test.ts 检查什么
 
 五个用例：
 
-- 关卡顺序、每关页数、主题 id 和禁用的旧说法；
+- 目录是空的：`tutorialRegistry` 里没有关卡，内容源 `content-data.mjs` 的 `levels` 也是空的；
 - `tutorials.json` 的页面顺序、标题和正文与内容源一致；
 - 图解里画的端口都是组件真实存在的端口；
-- 第六关的接线图里，每条线两头都是真实的端口，执行线只接执行端口；
-- 引用的每个媒体文件都存在，SVG 里没有脚本、动画标签和外部链接。
+- 接线图只连真实的端口；
+- 引用的每个媒体文件都存在，SVG 里没有脚本、动画标签和外部链接；素材清单列的正好是这些文件，`catalogSha256` 是这份 `tutorials.json` 的。
+
+目录空着时，后四条在空列表上照样跑。阅读进度、入口和重看的测试用 `apps/web/src/tutorials/harness/fixture.ts` 里的示例教学，不依赖正式内容。
 
 "每页画了哪个组件、哪些端口"直接取自内容源 `scripts/tutorials/content-data.mjs`。`scripts/tutorials/` 下的内容源文件现在被测试导入，改名或挪位置前先看这个测试。

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CanvasRunView } from '@agent-learning/contracts';
 import { CANVAS_LEVEL_IDS, COMPOSE_LETTERS, LOOP_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
+import { SESSION_LEVELS } from '../../../packages/levels/src/session-levels';
 import { DEMO_READY_LEVELS, prepareDemo } from '../src/demo/director';
 import { demoSecret } from '../src/demo/entry';
 import { demoGraph } from '../src/demo/graphs';
@@ -54,12 +55,8 @@ describe('演示回放：第 1–4 关', () => {
       expect(draft?.outputBudgetMigration?.state, levelId).toBe('checked'); expect(draft?.connectionSelections?.model?.preference, levelId).toEqual({ savedConnectionId: 'model', autoRestore: true });
       expect(Object.keys(draft!.editorState.positions).sort(), levelId).toEqual(draft!.graph.nodes.map(node => node.id).sort());
     }
-    // 前四关都没有入场教学，后面的关都算读过。
-    for (const levelId of CANVAS_LEVEL_IDS) expect(getLevelTutorial(levelId), levelId).toBeUndefined();
-    for (const levelId of ['session-control', 'context-management'].filter(id => getLevelTutorial(id))) {
-      const tutorial = getLevelTutorial(levelId)!, snapshot = await options.tutorials.load({ workspaceId, origin: 'test', levelId, introRevision: tutorial.introRevision }, tutorial);
-      expect(snapshot.progress.completedAt, levelId).toBeTruthy();
-    }
+    // 哪一关都没有入场教学了：前四关用任务和速查，第五到第八关用右侧引导。
+    for (const levelId of [...CANVAS_LEVEL_IDS, ...SESSION_LEVELS.map(item => item.level.id)]) expect(getLevelTutorial(levelId), levelId).toBeUndefined();
     await options.drafts.save(workspaceId, 'build-loop', { ...(await options.drafts.load(workspaceId, 'build-loop'))!, currentInput: '我自己改过的输入' });
     await prepareDemo(options);
     expect((await options.drafts.load(workspaceId, 'build-loop'))?.currentInput).toBe('我自己改过的输入');
