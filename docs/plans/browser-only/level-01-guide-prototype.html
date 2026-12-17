@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  一次性原型，不是正式代码。细案确认后删掉。
+  一次性原型，不是正式代码。第一关打样做好就删掉。
   要回答的问题：右侧一栏里，引导和组件详情、运行结果怎么让位。
   三种做法在同一页切换：?variant=A 顶条 / B 标签页 / C 上下分屏。底部黑条是原型自己的开关，不属于产品。
   细案：level-01-redesign-spec.md。没有网络请求，不存任何东西，刷新就重来。
@@ -412,7 +412,7 @@ function bar() {
   $('#notice').innerHTML = S.demo ? '<p class="notice"><b>这是演示</b>模型的回复是事先写好的，不用 API key。自己动手，不想做的步骤点“帮我做这一步”。成绩不算数。</p>' : '';
 }
 function proto() {
-  const v = { A: '顶条（建议）', B: '标签页', C: '上下分屏' };
+  const v = { A: '顶条（选定）', B: '标签页', C: '上下分屏' };
   $('#proto').innerHTML = `<span>原型开关，不属于产品</span><span class="grp">让位方式：${Object.entries(v).map(([k, n]) => `<button data-variant="${k}" aria-pressed="${variant === k}">${k} ${n}</button>`).join('')}</span>
     <label><input type="checkbox" id="bad" ${S.badKey ? 'checked' : ''}>假装 key 填错了（看 401）</label><span class="grp">跳到：${[1, 2, 3].map(n => `<button data-jump="${n}">任务 ${n}</button>`).join('')}</span><button data-do="reset">从头来</button>`;
 }
