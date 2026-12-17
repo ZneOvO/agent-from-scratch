@@ -6,7 +6,7 @@
 // - 存盘失败：这次运行到此为止，已经拿到的结果留在内存里，学习者点"重试保存"只重写它们，不会重新运行。
 // - 压缩是单独一次运行：只运行压缩组件群，不读输入，不进对话。整次运行正常结束才生效，中途出错或停止什么都不改。
 import { SkillSnapshotSchema } from '@agent-learning/contracts';
-import type { MemoryAccess, MemoryNote, SkillSnapshot } from '@agent-learning/contracts';
+import type { MemoryAccess, MemoryBook, MemoryNote, SkillSnapshot } from '@agent-learning/contracts';
 import { ModelResponseSchema, SESSION_CONTROL_BOUNDS, SESSION_CONTROL_VERSION, sessionContextView, SessionCheckpointBundleSchema, SessionInputTextSchema, sha256Hex } from '@agent-learning/contracts';
 import type { AgentSession, ArchivedEvidence, CompactionDraft, CompactionPurpose, CompactionRecord, CompactionTrigger, ContextUsage, Diagnostic, DraftSolution, EvidenceSource, InputConsumption, ModelRequest, NextTaskIntent, PreparedRun, RunReport, RuntimeDependencies, RuntimeService, SessionArchive, SessionCompilationRequest, SessionCompilationResponse, SessionConfigurationSnapshot, SessionDeliverySelection, SessionErrorCode, SessionExecutionIdentity, SessionInput, SessionPort, SessionRunState, SessionSubmissionResponse, SolutionSpec } from '@agent-learning/contracts';
 import { appendArchiveEvidence } from '../../../../packages/authoring/src/session-archive';
@@ -41,7 +41,7 @@ export interface SessionHost {
   /** input 是 null：只运行压缩组件群，不带任务。memory：用记忆的关卡才给，三个记忆工具改它。 */
   prepare(configuration: StartConfiguration, topic: AgentSession['topic'], input: SessionInput | null, memory?: MemoryAccess): Promise<PreparedSession>;
   compile(request: SessionCompilationRequest): Promise<SessionCompilationResponse>;
-  deliver(definition: SessionLevelDefinition, selection: SessionDeliverySelection, archives: readonly SessionArchive[], workspaceId: string): Promise<SessionSubmissionResponse>;
+  deliver(definition: SessionLevelDefinition, selection: SessionDeliverySelection, archives: readonly SessionArchive[], workspaceId: string, memory?: MemoryBook): Promise<SessionSubmissionResponse>;
   noSecret(content: unknown): void;
   /** 画布关有运行或评测在进行。两边共用模型连接，所以这时不能启动。 */
   canvasActive(): boolean;
@@ -52,7 +52,7 @@ export interface SessionHost {
  * 用记忆的关卡给的东西。notes：现在有效的记录，“记忆”组件走到时读一次。
  * access：给一次运行用，message 是这次运行站长发的那条消息，三个记忆工具拿它核对原话。
  */
-export interface SessionMemoryService { notes(): Promise<MemoryNote[]>; access(message: string): MemoryAccess }
+export interface SessionMemoryService { notes(): Promise<MemoryNote[]>; access(message: string): MemoryAccess; /** 整个本子，交付时固定进快照。 */ book(): Promise<MemoryBook> }
 /**
  * selectedSession：上次停在哪个会话。skills：用 Skill 的关卡才给，读现在的可用列表；每次启动读一次，存进这次运行。
  * memory：用记忆的关卡才给。记忆不存进运行，每次都读浏览器里现在的那一份。
@@ -656,7 +656,8 @@ export class SessionControl {
   async deliver(selection: SessionDeliverySelection): Promise<SessionSubmissionResponse> {
     if (this.state.otherTab) throw new SessionFault('SESSION_OTHER_TAB');
     if (!this.state.canDeliver) throw new SessionFault('SESSION_WORKSPACE_ACTIVE');
-    const submission = await this.host.deliver(this.definition, selection, this.state.archives, this.workspaceId);
+    const memory = this.options.memory ? await this.options.memory.book() : undefined;
+    const submission = await this.host.deliver(this.definition, selection, this.state.archives, this.workspaceId, memory);
     await this.write(() => this.store.saveSubmission(submission));
     this.publish({ submissions: [...this.state.submissions, submission] }); return submission;
   }

@@ -1,7 +1,7 @@
 // 会话关卡的交付检查入口：按选中的运行从存档里取材料，核对记录自身对得上，固定成一份快照，再交给这一关的检查规则。
 // 选哪几次运行由关卡定义说明（packages/levels/src/session-level.ts），规则在 packages/evaluation。不调用模型。
 import { ArchivedCallSchema, ArchivedReportSchema, ArchivedRequestSchema, ModelRequestSchema, ModelResponseSchema, SessionSubmissionResponseSchema, SubmissionSnapshotSchema } from '@agent-learning/contracts';
-import type { SessionArchive, SessionDeliverySelection, SessionSubmissionResponse, SessionSubmissionService, SubmissionSnapshot } from '@agent-learning/contracts';
+import type { MemoryBook, SessionArchive, SessionDeliverySelection, SessionSubmissionResponse, SessionSubmissionService, SubmissionSnapshot } from '@agent-learning/contracts';
 import { configurationFingerprint, deepFreeze, expandArchiveEvidence } from '../../../../packages/authoring/src';
 import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
 import type { EvidenceRecorder } from './session-evidence';
@@ -36,14 +36,14 @@ export function createSessionDelivery(recorder: EvidenceRecorder, service: Sessi
     }
     return { configuration: configurations[0]!, work: { topic: picked.topic, agentSessionId: archive.session.agentSessionId, configurationFingerprint: fingerprint, runs, history: { ...archive.history, unverifiableGroupIds: verified.unverifiableGroupIds }, evidence } };
   }
-  return async (definition: SessionLevelDefinition, selection: SessionDeliverySelection, archives: readonly SessionArchive[], workspaceId: string): Promise<SessionSubmissionResponse> => {
+  return async (definition: SessionLevelDefinition, selection: SessionDeliverySelection, archives: readonly SessionArchive[], workspaceId: string, memory?: MemoryBook): Promise<SessionSubmissionResponse> => {
     const roles = definition.delivery.runs.map(run => run.role);
     const works = await Promise.all(definition.topics.map(topic => {
       const picked = selection.works.find(item => item.topic === topic.id), archive = archives.find(item => item.session.agentSessionId === picked?.agentSessionId);
       if (!picked || !archive) throw new SessionFault('SESSION_SCOPE', 404); return work(selection, picked, archive, roles);
     }));
     const { configuration } = works[0]!;
-    const snapshot: SubmissionSnapshot = SubmissionSnapshotSchema.parse({ schemaVersion: '1.0.0', submissionId: crypto.randomUUID(), workspaceId, levelId: configuration.levelId, configurationFingerprint: selection.configurationFingerprint, solution: configuration.solution, program: configuration.program, bindings: configuration.solution.bindings, limits: configuration.limits, createdAt: new Date().toISOString(), works: works.map(item => item.work) });
+    const snapshot: SubmissionSnapshot = SubmissionSnapshotSchema.parse({ schemaVersion: '1.0.0', submissionId: crypto.randomUUID(), workspaceId, levelId: configuration.levelId, configurationFingerprint: selection.configurationFingerprint, solution: configuration.solution, program: configuration.program, bindings: configuration.solution.bindings, limits: configuration.limits, createdAt: new Date().toISOString(), works: works.map(item => item.work), ...(memory ? { memory } : {}) });
     return SessionSubmissionResponseSchema.parse({ schemaVersion: '1.0.0', snapshot, ...await service.check(deepFreeze(structuredClone(snapshot))) });
   };
 }

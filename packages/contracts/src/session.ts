@@ -11,6 +11,7 @@ import { SessionContextArchiveSchema } from './session-context';
 import type { CompactionPurpose, ControlledContextHandle, SessionContextPort } from './session-context';
 import type { SkillSnapshot } from './skill';
 import type { MemoryNote } from './memory';
+import { MemoryBookSchema } from './memory';
 
 export const SESSION_CONTROL_VERSION = '1.0.0';
 export const SESSION_CONTROL_BOUNDS = Object.freeze({ minModelCalls: 2, defaultModelCalls: 6, maxModelCalls: 8, maxPendingSupplements: 3, maxPendingTasks: 3, maxInputCodePoints: 2000, maxAutomaticTasks: 3 });
@@ -171,7 +172,9 @@ export function upgradeSubmissionWorks(value: unknown): unknown {
   };
   return { ...rest, works: [work(arithmetic), work(conditionals)] };
 }
-export const SubmissionSnapshotSchema = z.preprocess(upgradeSubmissionWorks, z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), submissionId: IdSchema, commandId: IdSchema.optional(), workspaceId: IdSchema, levelId: IdSchema, configurationFingerprint: ConfigurationFingerprintSchema, solution: SolutionSpecSchema, program: ProgramSchema, bindings: z.array(BindingSpecSchema), limits: LimitSpecSchema, createdAt: TimestampSchema, works: z.array(SubmissionWorkSchema).min(1) }).superRefine((snapshot, ctx) => {
+export const SubmissionSnapshotSchema = z.preprocess(upgradeSubmissionWorks, z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), submissionId: IdSchema, commandId: IdSchema.optional(), workspaceId: IdSchema, levelId: IdSchema, configurationFingerprint: ConfigurationFingerprintSchema, solution: SolutionSpecSchema, program: ProgramSchema, bindings: z.array(BindingSpecSchema), limits: LimitSpecSchema, createdAt: TimestampSchema, works: z.array(SubmissionWorkSchema).min(1),
+  /** 用记忆的关卡才有：交付那一刻的记忆本子。判定要看有效的记录和它们的来源。 */
+  memory: MemoryBookSchema.optional() }).superRefine((snapshot, ctx) => {
   const unique = (values: string[]) => new Set(values).size === values.length;
   if (!unique(snapshot.works.map(work => work.topic)) || !unique(snapshot.works.map(work => work.agentSessionId)) || snapshot.works.some(work => work.configurationFingerprint !== snapshot.configurationFingerprint || !unique(work.runs.map(run => run.role)))) ctx.addIssue({ code: 'custom', message: 'SUBMISSION_WORK_SCOPE: distinct topic sessions with one actual configuration' });
 }));

@@ -1,6 +1,6 @@
 // 第八关的记忆页：本子上记着的站长的工作习惯。细案第十节（docs/plans/browser-only/level-08-spec.md）。
 // 每条显示内容、来源和状态；能改、能划掉，改过的能看以前的每一版，划掉的收在“已作废”里；最下面能全部清空。运行中锁住。
-// 本子存在浏览器里（workspace/memory-store.ts），三个工具和这一页改的是同一份。现在还没有关卡挂这一页。
+// 本子存在浏览器里（workspace/memory-store.ts），三个工具和这一页改的是同一份。第八关的“记忆”页挂的就是它。
 import { useCallback, useEffect, useState } from 'react';
 import { activeMemories, MEMORY_LIMITS } from '@agent-learning/contracts';
 import type { MemoryAction, MemoryBook, MemoryEntry, MemorySource } from '@agent-learning/contracts';
@@ -32,8 +32,8 @@ function History({ entry, label }: { entry: MemoryEntry; label(sessionId: string
   </details>;
 }
 
-export interface MemoryPanelProps { store: MemoryStore; workspaceId: string; locked: boolean; sessionLabel?(sessionId: string): string | null; now?(): string }
-export function MemoryPanel({ store, workspaceId, locked, sessionLabel = () => null, now = () => new Date().toISOString() }: MemoryPanelProps) {
+export interface MemoryPanelProps { store: MemoryStore; workspaceId: string; locked: boolean; sessionLabel?(sessionId: string): string | null; /** 点来源，去看记下它的那个对话。 */ onOpenSession?(sessionId: string): void; now?(): string }
+export function MemoryPanel({ store, workspaceId, locked, sessionLabel = () => null, onOpenSession, now = () => new Date().toISOString() }: MemoryPanelProps) {
   const [book, setBook] = useState<MemoryBook | null>(null), [editing, setEditing] = useState<string | null>(null);
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [confirming, setConfirming] = useState(false);
   useEffect(() => { let live = true; void store.read(workspaceId).then(next => { if (live) setBook(next); }); return () => { live = false; }; }, [store, workspaceId]);
@@ -57,7 +57,7 @@ export function MemoryPanel({ store, workspaceId, locked, sessionLabel = () => n
       {active.map(entry => <article key={entry.id} className="memory-card" data-memory={entry.id}>
         <h4><code>{entry.id}</code> <span className="memory-status">有效</span></h4>
         {editing === entry.id ? <MemoryEditor entry={entry} disabled={disabled} onCancel={() => setEditing(null)} onSave={async content => { if (await change({ kind: 'revise', id: entry.id, content, source: source() })) setEditing(null); }} />
-          : <><p>{entry.content}</p><p className="memory-note">{memorySourceText(entry.source, sessionLabel)}</p>
+          : <><p>{entry.content}</p><p className="memory-note">{memorySourceText(entry.source, sessionLabel)}{onOpenSession && entry.source.by === 'run' && <> <button type="button" onClick={() => { if (entry.source.by === 'run') onOpenSession(entry.source.sessionId); }}>去看那个对话</button></>}</p>
             <div className="actions"><button disabled={disabled} onClick={() => setEditing(entry.id)}>改</button><button disabled={disabled} onClick={() => void change({ kind: 'forget', id: entry.id, source: source() })}>划掉</button></div></>}
         <History entry={entry} label={sessionLabel} />
       </article>)}

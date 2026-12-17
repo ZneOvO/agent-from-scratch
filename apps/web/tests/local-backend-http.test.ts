@@ -10,7 +10,7 @@ async function setup(options: Parameters<typeof localBackendFixture>[0] = {}) { 
 const teaching = { kind: 'teaching' as const, round: 1, currentInput: 'fixture question', history: [] };
 const codes = (body: { error: { diagnostics: { code: string }[] } }) => body.error.diagnostics.map(item => item.code);
 
-it('answers session, course and level requests in the shapes the page client already parses, listing the seven connected levels', async () => {
+it('answers session, course and level requests in the shapes the page client already parses, listing the eight connected levels', async () => {
   const h = await setup();
   const health = await h.send('/health');
   expect(health.body).toEqual({ status: 'ok', productVersion: VERSIONS.product, protocolVersion: VERSIONS.api });
@@ -21,9 +21,9 @@ it('answers session, course and level requests in the shapes the page client alr
   expect(session).toMatchObject({ activeRuns: [], activeEvaluations: [], credentials: [] });
   expect(await h.ok('/canvas/workspace')).toEqual({ canvasVersion: '2.0.0', workspaceId: h.workspaceId, origin: 'test' });
   const { course } = await h.api.getCourse(VERSIONS.course);
-  // 第 1–7 关都已经接通；第 8–11 关登记为还没开放，没有接口可以调用。
-  expect(course.levels.map(level => level.id)).toEqual(['connect-model', 'compose-messages', 'call-tools', 'build-loop', 'session-control', 'context-management', 'skills-resources']);
-  expect(course.futureRoute.map(item => item.title)).toEqual(['长期记忆', '编程工具与权限', '子 Agent：委托与并行', '综合挑战']);
+  // 第 1–8 关都已经接通；第 9–11 关登记为还没开放，没有接口可以调用。
+  expect(course.levels.map(level => level.id)).toEqual(['connect-model', 'compose-messages', 'call-tools', 'build-loop', 'session-control', 'context-management', 'skills-resources', 'long-term-memory']);
+  expect(course.futureRoute.map(item => item.title)).toEqual(['编程工具与权限', '子 Agent：委托与并行', '综合挑战']);
   for (const ref of course.levels) expect((await h.api.getLevel(ref.id, ref.version)).level.id).toBe(ref.id);
   await expect(h.api.getLevel('no-such-level', '1.0.0')).rejects.toMatchObject({ code: 'NOT_FOUND' });
   await expect(h.api.getCourse('9.9.9')).rejects.toBeInstanceOf(ApiFailure);
