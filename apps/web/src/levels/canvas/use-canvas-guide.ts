@@ -72,5 +72,5 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
     : judgment?.outcome === 'failure' ? rejectedTrouble(judgment.summary, task?.stuck)
     : judgment?.outcome === 'inconclusive' ? { ...rejectedTrouble(judgment.summary), kind: 'unchecked' as const, title: uncheckedTrouble.title }
     : input.unchecked && !trying ? uncheckedTrouble : null;
-  return { level, progress, view, trouble, passed, reaction: level.reaction({ task: progress.task, running, trouble: trouble?.kind ?? null, again: failed?.again ?? false, fixed, passed, finished: progress.finished }) };
+  return { level, progress, view, trouble, passed, reaction: level.reaction({ task: progress.task, running, trouble: trouble?.kind ?? null, again: failed?.again ?? false, fixed, passed, finished: progress.finished, done: view.at < 0 }) };
 }

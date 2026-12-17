@@ -70,9 +70,9 @@ function composeMessages(current: View): ReplayReply | undefined {
     return { text: JSON.stringify({ destination: place, timesPerWeek: times, lettersPerTime: letters, reminders: ['信封正面写清收信人的名字和地址', '每封信不超过 20 克', '傍晚五点前交到登记台'] }) };
   }
   if (current.task.includes('帮我登记')) {
-    // 工牌上写了名字才说得出来。
+    // 工牌上写了名字才说得出来。没有工牌时自称 AI 助手，演示里导入那次就看得到。
     const name = system.match(/你叫([^，,。\s]+)/)?.[1];
-    return { text: `${name ? `您好，我叫${name}。` : '您好，我是这里的接待员，还没有名字。'}好的，${place ? `寄往${place}` : '我来登记'}。要写好登记单，我还需要知道两件事：每次寄几封，每周寄几次。` };
+    return { text: `${name ? `您好，我叫${name}。` : '您好，我是一个 AI 助手。'}好的，${place ? `寄往${place}` : '我来登记'}。要写好登记单，我还需要知道两件事：每次寄几封，每周寄几次。` };
   }
   if (/每次\s*寄?\s*(\d+|[一两二三四五六七])\s*封/.test(current.task)) return { text: place ? `已记下：寄往${place}，每次 ${letters ?? 2} 封。再告诉我每周寄几次，就能写出登记单。` : `已记下：每次 ${letters ?? 2} 封。不过我在这次收到的消息里没有看到要寄到哪里，能再说一遍吗？` };
   return undefined;

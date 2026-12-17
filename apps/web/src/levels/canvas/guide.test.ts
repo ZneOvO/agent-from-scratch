@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import type { CanvasGraph, Diagnostic, JsonObject, Message } from '@agent-learning/contracts';
 import { COMPOSE_LETTERS, CONNECT_LETTERS, getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
 import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, taskTarget, withAnswer } from './index';
-import { GUIDE_START, guideProgress, guideView } from './guide';
+import { GUIDE_START, guideProgress, guideView, taskCount, taskName } from './guide';
 import type { GuideProgress, GuideSituation } from './guide';
 import { levelOneReaction } from './level-01-story';
 import { keyHelp, lookupEntries } from './lookup';
@@ -93,13 +93,13 @@ it('随手查和申请 key 的说明写的是正在用的那家', () => {
 });
 
 it('员工说哪句只看真实状态：运行、打不通、修好了、任务走到哪', () => {
-  const mood = (change = {}) => levelOneReaction({ task: 2, running: false, trouble: null, again: false, fixed: false, passed: false, finished: false, ...change });
+  const mood = (change = {}) => levelOneReaction({ task: 2, running: false, trouble: null, again: false, fixed: false, passed: false, finished: false, done: false, ...change });
   expect([mood({ task: 1 }), mood(), mood({ running: true, trouble: 'credential' }), mood({ passed: true }), mood({ task: 3 }), mood({ task: 3, passed: true }), mood({ task: 3, passed: true, finished: true })]).toEqual(['level-01/arrived', 'level-01/letter', 'level-01/start', 'level-01/done', 'level-01/second-letter', 'level-01/who', 'level-01/passed']);
   expect([mood({ trouble: 'credential' }), mood({ trouble: 'credential', again: true }), mood({ fixed: true }), mood({ trouble: 'balance' }), mood({ trouble: 'busy' }), mood({ trouble: 'address' }), mood({ trouble: 'network' }), mood({ trouble: 'other' }), mood({ trouble: 'rejected' }), mood({ trouble: 'unchecked' })])
     .toEqual(['level-01/card', 'level-01/card-again', 'level-01/fixed', 'level-01/balance', 'level-01/busy', 'level-01/address', 'level-01/network', 'level-01/failed', 'level-01/rejected', null]);
 });
 
-// 第二关：工牌、递聊天记录、按格式写登记单、换一位客人。
+// 第二关：导入，然后工牌、递聊天记录、按格式写登记单、换一位客人。任务从 1 数，导入是第 1 个。
 const two = guidedLevel('compose-messages')!, twoSet = getCanvasTaskSet('compose-messages')!;
 const SIX = ['input.current', 'system.prompt', 'input.history', 'messages.build', 'llm.call', 'output'];
 const edge = (from: string, fromPort: string, to: string, toPort: string) => ({ id: `${from}.${fromPort}-${to}.${toPort}`, kind: 'data' as const, from: { nodeId: from, port: fromPort }, to: { nodeId: to, port: toPort } });
@@ -119,34 +119,38 @@ it('第二关任务 1：放组件、写名字、接两根线、删掉旧线、�
     now({ ...on, graph: graph(five, [ANSWER, BADGE, LETTER]) }),
     now({ ...on, graph: graph(five, [ANSWER, BADGE, LETTER, STACK]) }),
     now({ ...on, graph: graph(five, [ANSWER, BADGE, LETTER, STACK]), passed: true }),
+    now({ ...on, graph: graph(five, [ANSWER, BADGE, LETTER, STACK]), passed: true, looked: true }),
   ];
-  expect(steps.map(item => at2(1, item))).toEqual(['add-parts', 'name', 'wire-badge', 'wire-letter', 'unwire-old', 'wire-stack', 'run', 'done']);
+  expect(steps.map(item => at2(2, item))).toEqual(['add-parts', 'name', 'wire-badge', 'wire-letter', 'unwire-old', 'wire-stack', 'run', 'look', 'done']);
   // 没选员工、或者工牌上写的不是她的名字，都不算写好了。
-  expect(at2(1, now({ ...on, staff: '', graph: graph(five, [ANSWER]) }))).toBe('name');
-  expect(at2(1, now({ ...on, system: '你叫阿禾。', graph: graph(five, [ANSWER]) }))).toBe('name');
+  expect(at2(2, now({ ...on, staff: '', graph: graph(five, [ANSWER]) }))).toBe('name');
+  expect(at2(2, now({ ...on, system: '你叫阿禾。', graph: graph(five, [ANSWER]) }))).toBe('name');
 });
 it('第二关任务 2、3：聊天记录没放全先补；格式要求按字段认，不认具体的值', () => {
   const ready = { ...on, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST]) };
-  expect(at2(2, now({ ...ready, history: 0 }))).toBe('repair-remember-1');
-  expect(at2(2, now({ ...ready, history: 2, graph: graph(SIX.filter(kind => kind !== 'input.history'), [ANSWER, BADGE, LETTER, STACK]) }))).toBe('add-history');
-  expect(at2(2, now({ ...ready, history: 2 }))).toBe('run');
-  expect(at2(3, now({ ...ready, history: 2 }))).toBe('repair-remember-2');
-  expect(at2(3, now({ ...ready, history: 4 }))).toBe('format');
-  expect(at2(3, now({ ...ready, history: 4, system: 'destination timesPerWeek lettersPerTime reminders' }))).toBe('run');
+  expect(at2(3, now({ ...ready, history: 0 }))).toBe('repair-remember-1');
+  expect(at2(3, now({ ...ready, history: 2, graph: graph(SIX.filter(kind => kind !== 'input.history'), [ANSWER, BADGE, LETTER, STACK]) }))).toBe('add-history');
+  expect(at2(3, now({ ...ready, history: 2 }))).toBe('run');
+  expect(at2(4, now({ ...ready, history: 2 }))).toBe('repair-remember-2');
+  // 任务 3 先照现在的样子跑一次，跑过或者跳过才写格式。
+  expect(at2(4, now({ ...ready, history: 4 }))).toBe('try-form');
+  expect(at2(4, now({ ...ready, history: 4, tried: ['form'] }))).toBe('format');
+  expect(at2(4, now({ ...ready, history: 4, tried: ['form'], system: 'destination timesPerWeek lettersPerTime reminders' }))).toBe('run');
   // 到了任务 4，聊天记录是题目给的，不再要“放进去”；格式丢了就补回来。
-  expect(at2(4, now({ ...ready, history: 0 }))).toBe('repair-format');
-  expect(at2(4, now({ ...ready, history: 0, system: 'destination timesPerWeek lettersPerTime reminders' }))).toBe('run');
+  expect(at2(5, now({ ...ready, history: 0 }))).toBe('repair-format');
+  expect(at2(5, now({ ...ready, history: 0, system: 'destination timesPerWeek lettersPerTime reminders' }))).toBe('run');
   // 旧线又接回去了：从任务 2 起插一步删掉。
-  expect(at2(2, now({ ...ready, history: 2, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST, OLD]) }))).toBe('repair-old');
+  expect(at2(3, now({ ...ready, history: 2, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST, OLD]) }))).toBe('repair-old');
 });
 it('第二关的格式要求和正式题都不写死某一位客人的值', () => {
-  const format = two.tasks[2]!.steps[0]!.sample!;
+  const format = two.tasks[3]!.steps.find(step => step.id === 'format')!.sample!;
   for (const word of ['码头镇', '山脚村', '3', '2', '5']) expect(format).not.toContain(word);
   expect(twoSet.teachingRounds).toBe(3); expect(twoSet.cases.map(item => item.caseId)).toEqual(['compose-transfer']);
-  expect(two.tasks.map(task => task.run)).toEqual([1, 2, 3, 'final']);
+  expect(two.tasks.map(task => task.run)).toEqual([undefined, 1, 2, 3, 'final']);
 });
-it('第二关的任务对着哪道题：前三个是练习第 1 到 3 轮，各用自己的信；最后一个是阿禾那道题', () => {
-  expect([1, 2, 3, 4].map(task => taskTarget(two, task, twoSet))).toEqual([
+it('第二关的任务对着哪道题：导入借第 1 轮跑第一封信；前三个是练习第 1 到 3 轮，各用自己的信；最后一个是阿禾那道题', () => {
+  expect([1, 2, 3, 4, 5].map(task => taskTarget(two, task, twoSet))).toEqual([
+    { caseId: null, round: 1, currentInput: COMPOSE_LETTERS.badge.text },
     { caseId: null, round: 1, currentInput: COMPOSE_LETTERS.badge.text },
     { caseId: null, round: 2, currentInput: COMPOSE_LETTERS.count.text },
     { caseId: null, round: 3, currentInput: COMPOSE_LETTERS.form.text },
@@ -161,4 +165,25 @@ it('存下的问答按轮次接成聊天记录，缺一轮就不接', () => {
   const state = withAnswer(withAnswer({}, 1, pair(1)), 2, pair(2));
   expect(historyThrough(savedAnswers(state), 2)).toEqual([...pair(1), ...pair(2)]);
   expect(historyThrough(savedAnswers(state), 3)).toBeNull(); expect(historyThrough(savedAnswers({ answers: { 1: ['坏的'] } } as JsonObject), 1)).toBeNull();
+});
+
+it('第二关导入：跑第一封、换下一封再跑、看本轮详情；跳过也算跑过；不插前面任务的步', () => {
+  const start = { ...on, system: '', staff: '小满', graph: graph(['input.current', 'llm.call', 'output'], [OLD, ANSWER]) };
+  expect([now(start), now({ ...start, tried: ['badge'] }), now({ ...start, tried: ['badge', 'count'] }), now({ ...start, tried: ['badge', 'count'], looked: true })].map(item => at2(1, item))).toEqual(['try-badge', 'try-count', 'look', 'done']);
+  expect(two.tasks[0]!.intro?.skip).toBe('跳过导入'); expect(taskName(two, 1)).toBe('导入'); expect(taskName(two, 2)).toBe('任务 1'); expect(taskCount(two)).toBe(4);
+  const second = two.tasks[0]!.steps[1]!;
+  expect(second.trial).toEqual({ key: 'count', letter: COMPOSE_LETTERS.count }); expect(second.action?.does).toBe('letter');
+  // 对照：工牌对导入的第一封，聊天记录对第二封，格式对任务 3 第一步。
+  expect(two.tasks.map(task => task.compare?.letter ?? null)).toEqual([null, 'badge', 'count', 'form', null]);
+});
+it('第二关问题清单：导入以后出现两条，工牌划掉第一条、聊天记录划掉第二条；第三条在任务 3 先跑一次以后才出现', () => {
+  const ready = { ...on, history: 4, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST]) };
+  const list = (task: number, situation: GuideSituation, done = false) => guideView(two, at(task, { looked: done, finished: done }), situation).problems.map(item => `${item.problem.id}:${item.state}`);
+  const first = { ...on, system: '', graph: graph(['input.current', 'llm.call', 'output'], [OLD, ANSWER]) };
+  expect(list(1, now(first))).toEqual([]);
+  expect(list(1, now({ ...first, tried: ['badge', 'count'], looked: true }), true)).toEqual(['who:open', 'forgets:open']);
+  expect(list(3, now(ready))).toEqual(['who:solved', 'forgets:open']);
+  expect(list(4, now(ready))).toEqual(['who:solved', 'forgets:solved']);
+  expect(list(4, now({ ...ready, tried: ['form'] }))).toEqual(['who:solved', 'forgets:solved', 'form:open']);
+  expect(list(5, now(ready))).toEqual(['who:solved', 'forgets:solved', 'form:solved']);
 });

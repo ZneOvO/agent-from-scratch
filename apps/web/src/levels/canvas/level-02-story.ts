@@ -4,6 +4,7 @@ import type { GuideMood } from './guide';
 import { phoneReaction } from './level-01-story';
 
 const BY_TASK: readonly (readonly [waiting: ReactionKey, passed: ReactionKey])[] = [
+  ['level-02/intro', 'level-02/intro-done'],
   ['level-02/badge', 'level-02/named'],
   ['level-02/forgot', 'level-02/remembered'],
   ['level-02/format', 'level-02/formatted'],
@@ -14,5 +15,6 @@ export function levelTwoReaction(now: GuideMood): ReactionKey | null {
   if (phone !== undefined) return phone;
   if (now.finished) return 'level-02/passed';
   const [waiting, passed] = BY_TASK[now.task - 1] ?? BY_TASK[0]!;
-  return now.passed ? passed : waiting;
+  // 导入不核对，做完了就算。
+  return now.passed || now.task === 1 && now.done ? passed : waiting;
 }

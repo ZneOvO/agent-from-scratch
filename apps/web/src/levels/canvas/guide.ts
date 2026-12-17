@@ -132,6 +132,8 @@ export interface GuideMood {
   /** 这个任务的运行通过了。 */
   readonly passed: boolean;
   readonly finished: boolean;
+  /** 这个任务的步骤都做到了。不核对的导入看它。 */
+  readonly done: boolean;
 }
 
 /** 学习者走到哪了。存在这一关的草稿里。 */
