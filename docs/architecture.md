@@ -1,6 +1,6 @@
 # 架构说明
 
-2026-12-15，按 0.5.0 的代码写，2026-12-16 补上第六关（0.6.0）和第七关（0.7.0）。为什么只在浏览器里运行，见 [ADR 0005](adr/0005-browser-only-runtime.md)；以后要怎么改，见[实施计划](plans/browser-only/implementation-plan.md)。
+2026-12-15，按 0.5.0 的代码写，2026-12-16 补上第六关（0.6.0）和第七关（0.7.0），2026-12-17 补上第八关（0.8.0）。为什么只在浏览器里运行，见 [ADR 0005](adr/0005-browser-only-runtime.md)；以后要怎么改，见[实施计划](plans/browser-only/implementation-plan.md)。
 
 ## 整体
 

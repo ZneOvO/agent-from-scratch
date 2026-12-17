@@ -35,7 +35,7 @@ export function sessionControlFor(services: WorkspaceServices, levelId: string):
     const skills = usesSkills(levelId) ? async () => skillSnapshot(await skillStoreFor(services).list(workspaceId)) : undefined;
     // 用记忆的关卡：“记忆”组件走到时读一遍，三个工具改的也是这一份。
     const memoryStore = usesMemory(levelId) ? memoryStoreFor(services) : null;
-    const memory = memoryStore ? { notes: async () => memoryNotes(await memoryStore.read(workspaceId)), access: (message: string) => memoryStore.forRun(workspaceId, message) } : undefined;
+    const memory = memoryStore ? { notes: async () => memoryNotes(await memoryStore.read(workspaceId)), access: (message: string) => memoryStore.forRun(workspaceId, message), book: () => memoryStore.read(workspaceId) } : undefined;
     const control = await services.sessions!.open({ store, levelId, selectedSession, presence: webLocksPresence(workspaceId), skills, memory });
     control.subscribe(() => { const { phase, selectedSession } = control.getSnapshot(); if (phase === 'loading' || phase === 'unknown') return; if (selectedSession) localStorage.setItem(key, selectedSession); else localStorage.removeItem(key); });
     return control;

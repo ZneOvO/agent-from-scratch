@@ -2,7 +2,7 @@
 // 轮次、主题、接线范围、交付要选哪几次运行，都在关卡定义里（packages/levels/src/session-level.ts），这里不重复。
 // 页面的骨架（课程、接线、会话、作品与评测四页）由 SessionWorkspace 统一提供。
 import type { ComponentType } from 'react';
-import type { Message, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
+import type { MemoryTool, Message, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import type { ExampleSkill } from '../../../../../packages/levels/src/example-skills';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
@@ -37,6 +37,8 @@ export interface SessionProgress {
   readonly report: SubmissionReport | null;
   /** 接线页上现在的方案，还没运行过也算。 */
   readonly solution?: SolutionSpec;
+  /** 这一关的全部会话。要跨会话看时用。 */
+  readonly archives?: readonly SessionArchive[];
 }
 /** 教上下文管理的关卡才有：哪一轮起有什么，拿来比较的设置，和整理以后逐条核对的要求。 */
 export interface ContextLesson {
@@ -50,6 +52,11 @@ export interface SkillLesson {
   readonly readFromRound: number; readonly compareRound: number;
   /** 对照表的两列：从存档里找出这一列用的那次运行。 */
   readonly compare: readonly { readonly title: string; find(archives: readonly SessionArchive[]): { archive: SessionArchive; runId: string; output: string | null } | null }[];
+}
+/** 用记忆的关卡才有：多一个“记忆”页，设置里每轮能加哪几个记忆工具，课程页上这一轮的对照。 */
+export interface MemoryLesson {
+  toolsOfRound(round: number): readonly MemoryTool[];
+  readonly Compare: ComponentType<{ round: number; archives: readonly SessionArchive[]; sessionLabel(sessionId: string): string | null }>;
 }
 /** 有剧情的关卡才有。台词在 src/story，这里只说什么时候放哪一句。 */
 export interface LevelStory { readonly opening: SceneKey; readonly closing: SceneKey; reaction(progress: SessionProgress): ReactionKey | null }
@@ -75,6 +82,7 @@ export interface SessionLevelPage {
   };
   readonly context?: ContextLesson;
   readonly skills?: SkillLesson;
+  readonly memory?: MemoryLesson;
   readonly story?: LevelStory;
   /** 一轮里有好几步的关卡：比框架更具体的下一步。返回 null 就用框架的。没有会话、正在运行时不会问。 */
   nextStep?(progress: SessionProgress): string | null;

@@ -20,7 +20,7 @@
 
 别的包还直接导入 `src/schema`（`stableJson`、`javascriptLiteral`、`parseArguments`、配置校验器）和 `src/teaching`。其中 `javascriptLiteral`、`parseArguments` 没有从 `src/index.ts` 导出。
 
-## 已注册的组件（共 36 项）
+## 已注册的组件（共 37 项）
 
 | 版本 | 基础组件 | 复合组件 |
 | --- | --- | --- |
@@ -28,7 +28,7 @@
 | 1.0.0（会话） | `session.load`、`session.save`、`session.takeSupplements`、`session.nextTask` | `session.control` |
 | 1.0.0（上下文） | `context.read`、`context.split`、`context.update`、`context.check` | `context.management` |
 | 1.0.0（Skill） | `skills.list` | `skills.resources` |
-| 1.0.0（记忆） | `memory.notes` | — |
+| 1.0.0（记忆） | `memory.notes` | `memory.longTerm` |
 | 1.1.0（工具循环） | `tools.requests`、`tools.execute`、`messages.appendToolResults` | `tool.loop` |
 | 2.0.0（画布） | `input.current`、`input.history`、`system.prompt`、`messages.build`、`tools.define`、`llm.call`、`tools.execute`、`messages.appendToolResults`、`history.read`、`branch.tools` | — |
 
@@ -46,7 +46,7 @@
 | `src/session.ts` | 四个 `session.*` 组件和 `session.control` |
 | `src/context.ts` | 四个 `context.*` 组件和 `context.management` |
 | `src/skills.ts` | `skills.list`（Skill 清单）和第七关的通关奖励 `skills.resources` |
-| `src/memory.ts` | `memory.notes`（记忆，第八关起用） |
+| `src/memory.ts` | `memory.notes`（记忆）和第八关的通关奖励 `memory.longTerm` |
 | `src/teaching.ts` | 教学组件清单和端口、连线检查、2.0.0 组件的注册 |
 | `src/teaching-quantity.ts` | "每张画布只能有一个"的组件清单和诊断 |
 

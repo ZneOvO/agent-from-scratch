@@ -30,7 +30,7 @@
 | `src/credentials.ts` | `SecureEndpointSchema`、`CredentialFile`、`CredentialBindingStatus`、`CredentialService` / `CredentialResolver` 接口 |
 | `src/api.ts` | `API_PREFIX`（`/api/v1`）、`API_ROUTES`、请求和响应结构、`ApiClient` 接口 |
 | `src/tool-loop.ts` | `TOOL_LOOP_BOUNDS`、`TOOL_LOOP_FIXED_LIMITS`、`toolLoopLimits`、`toolFailureDisposition`、`projectToolResult` |
-| `src/session.ts` | 会话关卡：第五关的 `SESSION_CONTROL_BOUNDS`、`SESSION_CONTROL_CAPACITY`、`sessionControlLimits`；会话、输入、存盘点、存档、`SessionPort` 的结构（用 Skill、用记忆的关卡另有 `skills`、`memory` 两个口）；交付的结构（`SubmissionSnapshot` 里是作品列表，`upgradeSubmissionWorks` 把 0.5.0 的旧写法换成它） |
+| `src/session.ts` | 会话关卡：第五关的 `SESSION_CONTROL_BOUNDS`、`SESSION_CONTROL_CAPACITY`、`sessionControlLimits`；会话、输入、存盘点、存档、`SessionPort` 的结构（用 Skill、用记忆的关卡另有 `skills`、`memory` 两个口）；交付的结构（`SubmissionSnapshot` 里是作品列表，用记忆的关卡还带着交付时的记忆本子 `memory`；`upgradeSubmissionWorks` 把 0.5.0 的旧写法换成它） |
 | `src/session-context.ts` | 上下文管理与压缩：`CONTEXT_BOUNDS`、`CONTEXT_ERROR`、压缩记录 `CompactionRecord`、用量 `ContextUsage`、上下文存档 `SessionContextArchive`、接口 `SessionContextPort`；纯函数 `sessionContextView`（拼出现在的上下文）、`applyCompaction`、`overThreshold`、`estimateTextTokens` |
 | `src/memory.ts` | 记忆（第八关起用）：`MEMORY_LIMITS`、`MemoryBookSchema`（整个本子）、`MemoryEntrySchema`、`MemorySourceSchema`、`MEMORY_TOOLS`、三个工具的参数、`MEMORY_ERROR`、`MemoryToolResultSchema`；纯函数 `applyMemoryAction`（记、改、划、清空怎么算）、`quoteInMessage`（原话核对）、`looksLikeCredential`、`memoryNotes`、`memoryText` 和 `withMemory`（“记忆”组件接上去的写法）、`memoryNotesIn`（反过来认一次请求带了哪几条）；`MemoryAccess`（一次运行里三个工具用的接口） |
 | `src/skill.ts` | Skill（第七关起用）：`SkillSchema`、`SKILL_LIMITS`、`SKILL_ISSUE`、`SKILL_NOTICE`；纯函数 `parseSkillFile`（读一份 `SKILL.md`，不用 YAML 库）、`formatSkillFile`（写回去）、`checkSkill`、`checkSkillList`、`skillNotices`、`tidySkill`。运行时用的：`SkillSnapshotSchema`（一次运行存下的可用列表）、`skillListText` 和 `withSkillList`（清单的写法）、`READ_SKILL_TOOL`、`SkillReadResultSchema`、`SKILL_READ_ERROR`、`skillBodyReadable` |
@@ -52,7 +52,7 @@
 
 ## 关键规则与上限
 
-- **版本号**（`common.ts:3`）：`VERSIONS.product` 是 `'0.7.0'`，`course` 是 `'1.3.0'`，其余都是 `'1.0.0'`。`CourseManifestSchema` 要求 `productVersion` 等于 `VERSIONS.product`，改产品版本号要改这里。另有 `TOOL_LOOP_VERSION = '1.1.0'`、`SESSION_CONTROL_VERSION = '1.0.0'`、`CANVAS_VERSION = '2.0.0'`。
+- **版本号**（`common.ts:3`）：`VERSIONS.product` 是 `'0.8.0'`，`course` 是 `'1.3.0'`，其余都是 `'1.0.0'`。`CourseManifestSchema` 要求 `productVersion` 等于 `VERSIONS.product`，改产品版本号要改这里。另有 `TOOL_LOOP_VERSION = '1.1.0'`、`SESSION_CONTROL_VERSION = '1.0.0'`、`CANVAS_VERSION = '2.0.0'`。
 - **标识符**（`common.ts:5`）：1–160 个字符，字母或数字开头，只能含字母、数字和 `. _ : / -`。
 - **敏感字段**（`common.ts:35`）：`NonSensitiveJsonSchema` 拒绝名为 `apiKey`、`secret`、`password`、`authorization`、各类 `token`、`cookie` 的键。方案、配置、事件、报告都过这道检查。
 - **`__proto__`**：`JsonInputGuardSchema` 拒绝对象自身带 `__proto__` 键。
