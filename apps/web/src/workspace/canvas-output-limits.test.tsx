@@ -45,7 +45,7 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   vi.spyOn(canvasApi, 'catalog').mockImplementation(async levelId => {
     const taskSet = getCanvasTaskSet(levelId)!;
-    return { taskSet, available: true, lockedReason: null, teaching: { completedRounds: 0, totalRounds: taskSet.teachingRounds, currentRound: 1, readyForCases: false } };
+    return { taskSet, available: true, passed: false, lockedReason: null, teaching: { completedRounds: 0, totalRounds: taskSet.teachingRounds, currentRound: 1, readyForCases: false } };
   });
   vi.spyOn(canvasApi, 'lastPassed').mockResolvedValue({ completion: null, execution: null });
   vi.spyOn(canvasApi, 'compile').mockImplementation(async request => ({ ...compile(request.levelId, request.graph), inputIdentity: undefined }));

@@ -18,6 +18,8 @@ export interface CanvasLearningDraft extends CanvasDocument {
   passedConnectionSelections?: Record<string, ConnectionSelections>;
   runConnectionSelections?: Record<string, ConnectionSelections>;
   tool: { description: string; parameterType: 'string' | 'number'; required: boolean; parameterDescription: string; confirmed: boolean };
+  /** 从演示带方案过来时，被换下的那一份。换回来以后就没有了。 */
+  beforeCarry?: Pick<CanvasLearningDraft, 'graph' | 'editorState' | 'budgetPolicy' | 'connectionSelections' | 'maxModelCalls' | 'teachingState'>;
 }
 /** Separate namespace: old starter templates and local progress never enter this store. */
 export class CanvasWorkspaceStore {

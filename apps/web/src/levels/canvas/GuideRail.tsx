@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { DemoLink } from '../../demo/DemoLink';
 import { useDemo } from '../../demo/entry';
 import { EmployeeCard, EmployeeFace, EmployeeSays } from '../../story';
 import type { ReactionKey } from '../../story';
@@ -7,6 +8,7 @@ import { Icon } from '../../ui/Icon';
 import { lookupEntries } from './lookup';
 import type { GuideAction, GuideTask, GuideView, GuidedLevel } from './guide';
 import type { Trouble } from './trouble';
+import type { StepHelp } from './use-step-help';
 import './guide.css';
 
 const HIDDEN_KEY = 'agent-learning-guide-hidden';
@@ -21,6 +23,8 @@ export interface GuideRailProps {
   service: string;
   reaction: ReactionKey | null;
   running: boolean;
+  /** 演示里替人做当前这一步。平时学习没有。 */
+  help?: StepHelp | null;
   /** 组件详情或者运行结果。开着的时候，引导缩成顶上一条。 */
   panel: ReactNode;
   /** 最后一个任务做完以后的按钮文字，例如“进入第二关”。 */
@@ -57,6 +61,7 @@ export function GuideRail(p: GuideRailProps) {
   const small = trouble ? '卡住了' : done ? `任务 ${view.number} 完成` : `任务 ${view.number} · 第 ${view.at + 1} / ${view.steps.length} 步`;
   const line = trouble ? trouble.short : done ? '读完了，点这里继续' : step!.text;
   const body = <GuideBody {...p} act={action => { setOpen(false); p.act(action); }} next={() => { setOpen(false); p.next(); }} fix={kind => { setOpen(false); p.fix(kind); }} />;
+  const helper = p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={() => { setOpen(false); p.help!.run(); }}>帮我做这一步</button>;
   // 读屏软件只听当前这一步，别的不念。
   const announce = <p className="guide-announce" role="status">{small}。{line}</p>;
   if (hidden) return <>{announce}{panelOpen ? <div className="guide-rail" data-hidden="true">{p.panel}</div> : <button type="button" className="guide-tab" title="展开引导" aria-label={`展开引导，任务 ${view.number} / ${p.level.tasks.length}`} onClick={() => hide(false)}>引导 {view.number}/{p.level.tasks.length}{missed && <i className="guide-dot" />}</button>}</>;
@@ -70,6 +75,7 @@ export function GuideRail(p: GuideRailProps) {
     <button ref={stripButton} type="button" className="guide-strip" data-tone={trouble ? 'bad' : done ? 'done' : 'step'} aria-expanded={open} {...(open ? { 'aria-controls': overlay } : {})} title={open ? '收起引导' : '展开引导'} onClick={() => setOpen(value => !value)}>
       <EmployeeFace vacant reaction={p.reaction} /><span className="guide-strip-words"><small>{small}</small><strong>{line}</strong>{speaks && <EmployeeSays vacant reaction={p.reaction} />}</span><Icon name={open ? 'chevronUp' : 'chevronDown'} size={16} />
     </button>
+    {!open && helper}
     <div className="guide-under">{open && <section id={overlay} className="guide-card guide-over" aria-label="完整的引导">{body}</section>}{p.panel}</div>
   </aside>;
 }
@@ -101,8 +107,8 @@ function GuideBody(p: GuideRailProps) {
           <i aria-hidden="true">{ticked ? <Icon name="check" size={12} /> : index + 1}</i>
           <div><strong>{step.text}</strong>{ticked && <span className="guide-ticked">（做到了）</span>}
             {now && <><p>{step.hint}</p>
-              {step.more && <details><summary>{step.more[0]}</summary><p>{step.more[1]}</p>{demo && !demo.active && <p><a href={demo.enter(p.level.levelId)}>去演示</a></p>}</details>}
-              {(step.action || step.skip) && <div className="guide-step-actions">{step.action && <button type="button" className="primary" onClick={() => p.act(step.action!.does)}>{step.action.label}</button>}{step.skip && <button type="button" className="guide-link" onClick={() => p.act(step.skip!.does)}>{step.skip.label}</button>}</div>}
+              {step.more && !demo?.active && <details><summary>{step.more[0]}</summary><p>{step.more[1]}</p>{demo && !demo.active && <p><DemoLink to={demo.enter(p.level.levelId)}>去演示</DemoLink></p>}</details>}
+              {(step.action || step.skip || p.help) && <div className="guide-step-actions">{step.action && <button type="button" className="primary" onClick={() => p.act(step.action!.does)}>{step.action.label}</button>}{step.skip && <button type="button" className="guide-link" onClick={() => p.act(step.skip!.does)}>{step.skip.label}</button>}{p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={p.help.run}>帮我做这一步</button>}</div>}
             </>}
           </div>
         </li>;

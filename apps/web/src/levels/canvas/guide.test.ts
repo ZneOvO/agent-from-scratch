@@ -42,6 +42,11 @@ it('做完的任务不退回：后来缺了东西就在最前面插一步，通�
   expect(current(at(2), now({ ...ready, connected: false }))).toBe('repair-connection');
   expect(current(at(3), now({ ...ready, graph: graph(['input.current']), connected: false }))).toBe('repair-model');
   expect(guideView(level, at(2), now({ ...ready, connected: false })).steps).toHaveLength(5);
+  // 已经跑通的任务，断了线也还是做完了。
+  expect(current(at(2), now({ connected: false, hired: true, graph: graph(['llm.call']), passed: true }))).toBe('done');
+  // 任务 3 里缺了任务 2 搭的东西，也一步一步补；在任务 2 里那本来就是步骤，不重复插。
+  expect([graph(['llm.call', 'output']), graph(ALL), graph(ALL, WIRES.slice(0, 1)), graph(ALL, WIRES)].map(value => current(at(3), now({ ...ready, graph: value })))).toEqual(['repair-ends', 'repair-wire-in', 'repair-wire-out', 'run']);
+  expect(guideView(level, at(2), now({ ...ready, graph: graph(ALL) })).steps).toHaveLength(4);
   expect(current(at(1), now({ connected: false }))).toBe('add-model');
   expect(current(at(3, { looked: true, finished: true }), now({ ...ready, connected: false, passed: true, looked: true, finished: true }))).toBe('done');
 });
@@ -54,18 +59,18 @@ it('每个任务写全了：来信、学到了什么、盖什么章；引导里�
 
 const draft = (teachingState: JsonObject, rest = {}) => ({ caseId: null, round: 1, currentInput: CONNECT_LETTERS.first.text, teachingState, ...rest });
 it('打开旧草稿：停在已经没有的题上、写着旧题面，都换成第一封信，从任务 1 算起', () => {
-  const old = draft({}, { caseId: 'connect-steps', currentInput: '今天驿站开业。请用两句话跟第一位客人打个招呼。' }), aligned = alignTaskPosition(old, 'connect-model', set, true);
-  expect(aligned).toEqual(draft({ guide: { task: 1, looked: false, finished: false } })); expect(alignTaskPosition(aligned, 'connect-model', set, true)).toBe(aligned);
+  const old = draft({}, { caseId: 'connect-steps', currentInput: '今天驿站开业。请用两句话跟第一位客人打个招呼。' }), aligned = alignTaskPosition(old, 'connect-model', set);
+  expect(aligned).toEqual(draft({ guide: { task: 1, looked: false, finished: false } })); expect(alignTaskPosition(aligned, 'connect-model', set)).toBe(aligned);
 });
-it('最后一个任务对着通关的那道题；前面没过就退到能做的地方；通关以后写自己的信不动', () => {
-  const last = alignTaskPosition(draft({ guide: { task: 3, looked: false, finished: false } }), 'connect-model', set, true);
+it('最后一个任务对着通关的那道题，没做过前一个也能停在这（从演示带来的就是这样）；通关以后写自己的信不动', () => {
+  const last = alignTaskPosition(draft({ guide: { task: 3, looked: false, finished: false } }), 'connect-model', set);
   expect(last.caseId).toBe('connect-second-letter');
-  expect(guideProgress(alignTaskPosition(last, 'connect-model', set, false).teachingState, 3).task).toBe(2);
-  const own = draft({ guide: { task: 3, looked: true, finished: true } }, { currentInput: '你是谁？' }); expect(alignTaskPosition(own, 'connect-model', set, true)).toBe(own);
+  expect(guideProgress(last.teachingState, 3).task).toBe(3); expect(alignTaskPosition(last, 'connect-model', set)).toBe(last);
+  const own = draft({ guide: { task: 3, looked: true, finished: true } }, { currentInput: '你是谁？' }); expect(alignTaskPosition(own, 'connect-model', set)).toBe(own);
 });
 it('别的关只管一件事：题没有了就回到练习', () => {
-  const other = getCanvasTaskSet('compose-messages')!, good = draft({}, { caseId: other.cases[0]!.caseId }); expect(alignTaskPosition(good, 'compose-messages', other, true)).toBe(good);
-  expect(alignTaskPosition(draft({}, { caseId: 'gone', round: 9 }), 'compose-messages', other, true)).toMatchObject({ caseId: null, round: 4 });
+  const other = getCanvasTaskSet('compose-messages')!, good = draft({}, { caseId: other.cases[0]!.caseId }); expect(alignTaskPosition(good, 'compose-messages', other)).toBe(good);
+  expect(alignTaskPosition(draft({}, { caseId: 'gone', round: 9 }), 'compose-messages', other)).toMatchObject({ caseId: null, round: 4 });
 });
 it.each([[undefined, 1], ['坏的', 1], [{ task: 99 }, 3], [{ task: 0 }, 1], [{ task: 2.5 }, 1], [{ task: 2, looked: 'yes' }, 2]])('进度坏了也能接着用：%j', (guide, task) => {
   expect(guideProgress((guide === undefined ? {} : { guide }) as JsonObject, 3)).toEqual({ task, looked: false, finished: false });

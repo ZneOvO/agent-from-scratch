@@ -78,6 +78,9 @@
 .guide-ticked { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .guide-steps details { margin-top:6px; }
 .guide-body summary { color:var(--accent); font-weight:600; cursor:pointer; }
+/* 只在演示里有。 */
+.guide-help { border-style:dashed; border-color:var(--accent); background:var(--bg-surface); color:var(--accent-ink); font-weight:600; }
+.guide-rail > .guide-help { flex:none; width:100%; }
 .guide-step-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:8px; }
 
 .guide-trouble { margin:0 0 12px; padding:10px 12px; border:1px solid var(--danger-line); border-radius:var(--radius-lg); background:var(--danger-soft); }

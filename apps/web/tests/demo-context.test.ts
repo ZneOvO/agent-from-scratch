@@ -6,7 +6,6 @@ import { withCompactionOptions } from '../../../packages/authoring/src';
 import { COMPACTION_TRIALS, contextManagementDefinition as level, keptRequirements, nextRainInput } from '../../../packages/levels/src/context-management';
 import { roundPractised } from '../../../packages/levels/src/session-level';
 import { checkRainNotice, parseRainNotice, RAIN_NOTICE_PROMPT } from '../../../packages/levels/src/rain-notice';
-import { seedDemo } from '../src/demo/director';
 import { readNotices } from '../src/levels/session/level-06/page';
 import { exactSolution } from '../src/levels/session/presentation';
 import { CanvasWorkspaceStore } from '../src/workspace/canvas-store';
@@ -23,7 +22,7 @@ afterEach(async () => { for (const close of cleanup.reverse()) await close(); cl
 describe('演示回放：第六关', () => {
   it('没做第五关也能进；照示例文字走五轮，装满、压缩、自动压缩都发生，公告通过评测', async () => {
     const h = demoBackend(); cleanup.push(() => h.close()); vi.stubGlobal('fetch', h.transport);
-    const seeded = await seedDemo({ transport: h.transport }), workspace = new IndexedWorkspace(crypto.randomUUID()), canvasStore = new CanvasWorkspaceStore(crypto.randomUUID());
+    const binding = await h.connect(), workspace = new IndexedWorkspace(crypto.randomUUID()), canvasStore = new CanvasWorkspaceStore(crypto.randomUUID());
     await (await workspace.db).put('workspaceIdentity', { key: 'primary', workspaceId: demoWorkspace });
     const stores = { store: workspace, canvasStore };
     // 正式页面要先通过第五关；演示里直接从第五关的参考方案开始。
@@ -35,7 +34,7 @@ describe('演示回放：第六关', () => {
     cleanup.push(async () => { control.shutdown(); await workspace.close(); });
     const settle = () => until(() => control.getSnapshot(), state => state.canStart);
     async function configure(value: SolutionSpec): Promise<StartConfiguration> {
-      const base = { levelVersion: '1.0.0', solution: value, bindingRefs: value.bindings.map(item => ({ bindingId: item.bindingId, generation: item.kind === 'model' ? seeded.binding.generation : 0 })), maxModelCalls: 6, budgetPolicy: SESSION_CURRENT_BUDGET };
+      const base = { levelVersion: '1.0.0', solution: value, bindingRefs: value.bindings.map(item => ({ bindingId: item.bindingId, generation: item.kind === 'model' ? binding.generation : 0 })), maxModelCalls: 6, budgetPolicy: SESSION_CURRENT_BUDGET };
       const response = await control.compile({ ...base, currentInput: 'initial' });
       if (!response.result.ok || !response.configurationFingerprint) throw Error(JSON.stringify(response.result));
       return { levelId: 'context-management', ...base, configurationFingerprint: response.configurationFingerprint };

@@ -32,6 +32,10 @@ export interface CanvasLocation { nodeId: string; port?: string }
 /** External configuration uses the same synchronous transaction and undo history as gestures. */
 export interface CanvasTransactionHandle {
   commit(transform: (current: CanvasDocument) => CanvasDocument, change: CanvasChange): void;
+  /** 和在组件箱里点一下一样：放在关卡说好的位置，能撤销。 */
+  add(kind: string): void;
+  /** 和从输出端口拖到输入端口一样，能撤销。输入端口上原来的线会被换掉。 */
+  connect(from: { nodeId: string; port: string }, to: { nodeId: string; port: string }): void;
 }
 export interface TeachingCanvasProps extends CanvasDocument {
   level: 1 | 2 | 3 | 4;
@@ -242,7 +246,11 @@ function CanvasInner(props: TeachingCanvasProps) {
     if (suspendedRef.current) throw new Error('教学打开时画布只读。');
     if (change.semantic && lockedRef.current) throw new Error('运行中配置只读。');
     emit(transform(value.current), change.reason, change.semantic);
-  } }));
+  },
+  add(kind) { const component = TEACHING_COMPONENTS.find(item => item.kind === kind); // 马上画出来：接着再加一个时，位置要照着刚放下的这个算。
+    if (component && !suspendedRef.current) flushSync(() => add(component)); },
+  connect(from, to) { if (!suspendedRef.current) commitWire({ fixed: { ...from, direction: 'output' }, moving: 'input' }, { ...to, direction: 'input' }); },
+  }));
   const layout = (patch: Partial<CanvasDocument['editorState']>, reason: string, record = false) => emit({ ...value.current, editorState: { ...value.current.editorState, ...patch } }, reason, false, record);
   useLayoutEffect(() => {
     // Wait for the actual surface to anchor a legacy view before its first paint.

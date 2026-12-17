@@ -66,14 +66,15 @@ export function RunResults(p: {
 }
 
 /** 清空画布，或者换回上次通过的方案。都先问一句。 */
-export function CanvasReset({ locked, clear, restore }: { locked: boolean; clear(): void; restore(): void }) {
-  const [confirm, setConfirm] = useState<'clear' | 'restore' | null>(null);
+export function CanvasReset({ locked, clear, restore, undoCarry }: { locked: boolean; clear(): void; restore(): void; /** 从演示带方案过来时换下过一份，才有这个。 */ undoCarry?: (() => void) | undefined }) {
+  const [confirm, setConfirm] = useState<'clear' | 'restore' | 'undoCarry' | null>(null);
   return <div className={`canvas-reset${confirm ? ' ui-confirm' : ''}`}>{confirm ? <>
-      <p>{confirm === 'clear' ? '清空画布上所有组件和连线？之后可以撤销。' : '用上次通过的方案替换现在的画布？'}</p>
-      <button disabled={locked} onClick={() => { if (confirm === 'clear') clear(); else restore(); setConfirm(null); }}>{confirm === 'clear' ? '清空' : '恢复'}</button>
+      <p>{confirm === 'clear' ? '清空画布上所有组件和连线？之后可以撤销。' : confirm === 'restore' ? '用上次通过的方案替换现在的画布？' : '换回你带走演示方案以前自己搭的那份？现在画布上的不留。'}</p>
+      <button disabled={locked} onClick={() => { if (confirm === 'clear') clear(); else if (confirm === 'restore') restore(); else undoCarry?.(); setConfirm(null); }}>{confirm === 'clear' ? '清空' : confirm === 'restore' ? '恢复' : '换回来'}</button>
       <button onClick={() => setConfirm(null)}>取消</button>
     </> : <>
       <button disabled={locked} onClick={() => setConfirm('clear')}>清空画布重新搭</button>
       <button disabled={locked} onClick={() => setConfirm('restore')}>恢复上次通过的方案</button>
+      {undoCarry && <button disabled={locked} onClick={() => setConfirm('undoCarry')}>换回带走以前的方案</button>}
     </>}</div>;
 }

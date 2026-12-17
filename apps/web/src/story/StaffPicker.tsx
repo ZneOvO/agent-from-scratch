@@ -52,14 +52,15 @@ export function StaffPicker({ model, change = false, onClose }: Props) {
 
 /** 接通以后停一下，让人看清“已连接”，再响铃。 */
 const RING_MS = 800;
-/** 第一关用：第一次接通模型，就有人打来应聘。先不选也行，`ring` 随时再接。 */
-export function useArrival({ model, ready }: { model: string | null; ready: boolean }): { open: boolean; ring(): void; dialog: ReactNode } {
-  const staff = useStaff(), [open, setOpen] = useState(false), [rung, setRung] = useState(false);
+/** 第一关用：第一次接通模型，就有人打来应聘。先不选也行，`ring` 随时再接。`hire` 给演示的“帮我做这一步”用：直接选第一位，用默认名字，自我介绍照常放。 */
+export function useArrival({ model, ready }: { model: string | null; ready: boolean }): { open: boolean; ring(): void; hire(): void; dialog: ReactNode } {
+  const store = useStaffStore(), staff = useStaff(), [shown, setShown] = useState<'picker' | 'intro' | null>(null), [rung, setRung] = useState(false), open = shown !== null;
   const due = !staff && !rung && !open && ready && model !== null;
   useEffect(() => {
     if (!due) return;
-    const timer = setTimeout(() => { setRung(true); setOpen(true); }, RING_MS);
+    const timer = setTimeout(() => { setRung(true); setShown('picker'); }, RING_MS);
     return () => clearTimeout(timer);
   }, [due]);
-  return { open, ring: () => setOpen(true), dialog: open ? <StaffPicker model={model} onClose={() => setOpen(false)} /> : null };
+  const close = () => setShown(null);
+  return { open, ring: () => setShown('picker'), hire: () => { store.set({ id: DEFAULT_STAFF.id, name: '' }); setShown('intro'); }, dialog: shown === 'picker' ? <StaffPicker model={model} onClose={close} /> : shown ? <StoryDialog scene="employee/intro" onClose={close} /> : null };
 }

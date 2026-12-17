@@ -6,7 +6,6 @@ import { checkLetter } from '../../../packages/levels/src/memory-letter';
 import { MEMORY_INPUTS, memoryDefinition as level, nextMemoryInput } from '../../../packages/levels/src/memory-level';
 import { roundPractised } from '../../../packages/levels/src/session-level';
 import { STATION_CABINET } from '../../../packages/levels/src/station-cabinet';
-import { seedDemo } from '../src/demo/director';
 import { DEMO_HABITS, lostAndFound } from '../src/demo/lost-and-found';
 import { exactSolution } from '../src/levels/session/presentation';
 import { CanvasWorkspaceStore } from '../src/workspace/canvas-store';
@@ -23,7 +22,7 @@ afterEach(async () => { for (const close of cleanup.reverse()) await close(); cl
 describe('演示回放：第八关', () => {
   it('没做第七关也能进；四轮照示例文字走，新对话带上习惯，改过以后只带新版本，回信通过评测', async () => {
     const h = demoBackend(); cleanup.push(() => h.close()); vi.stubGlobal('fetch', h.transport);
-    const seeded = await seedDemo({ transport: h.transport }), workspace = new IndexedWorkspace(crypto.randomUUID()), canvasStore = new CanvasWorkspaceStore(crypto.randomUUID());
+    const binding = await h.connect(), workspace = new IndexedWorkspace(crypto.randomUUID()), canvasStore = new CanvasWorkspaceStore(crypto.randomUUID());
     await (await workspace.db).put('workspaceIdentity', { key: 'primary', workspaceId: demoWorkspace });
     const stores = { store: workspace, canvasStore };
     expect(await sessionLevelAvailable(level, workspace)).toBe(false); expect(await sessionLevelAvailable(level, workspace, true)).toBe(true);
@@ -33,7 +32,7 @@ describe('演示回放：第八关', () => {
     cleanup.push(async () => { control.shutdown(); await workspace.close(); });
     const settle = () => until(() => control.getSnapshot(), state => state.canStart);
     async function configure(value: SolutionSpec): Promise<StartConfiguration> {
-      const base = { levelVersion: '1.0.0', solution: value, bindingRefs: value.bindings.map(item => ({ bindingId: item.bindingId, generation: item.kind === 'model' ? seeded.binding.generation : 0 })), maxModelCalls: 6, budgetPolicy: SESSION_CURRENT_BUDGET };
+      const base = { levelVersion: '1.0.0', solution: value, bindingRefs: value.bindings.map(item => ({ bindingId: item.bindingId, generation: item.kind === 'model' ? binding.generation : 0 })), maxModelCalls: 6, budgetPolicy: SESSION_CURRENT_BUDGET };
       const response = await control.compile({ ...base, currentInput: 'initial' });
       if (!response.result.ok || !response.configurationFingerprint) throw Error(JSON.stringify(response.result));
       return { levelId: 'long-term-memory', ...base, configurationFingerprint: response.configurationFingerprint };

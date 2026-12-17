@@ -1,6 +1,6 @@
 // 别处只从这里导入。台词的文字不从这里出去，外面只拿得到键和组件。
 export { EmployeeCard } from './EmployeeCard';
-export { EmployeeFace, EmployeeSays } from './EmployeeFace';
+export { EmployeeFace, EmployeeSays, StaffName } from './EmployeeFace';
 export { StoryDialog } from './StoryDialog';
 export { LevelScenes, useLevelScenes } from './LevelScenes';
 export { StaffPicker, useArrival } from './StaffPicker';

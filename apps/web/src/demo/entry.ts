@@ -3,14 +3,17 @@
 import { createContext, useContext } from 'react';
 
 export const DEMO_STORAGE = {
-  workspace: 'agent-learning-demo-workspace-v1',
-  drafts: 'agent-learning-demo-workbench-v1',
+  // v2：演示改成从头自己搭，以前摆好参考方案的那份不再打开。
+  workspace: 'agent-learning-demo-workspace-v2',
+  drafts: 'agent-learning-demo-workbench-v2',
   tutorials: 'agent-learning-demo-tutorial-progress-v1',
   connections: 'agent-learning-demo-connections-v1',
   skills: 'agent-learning-demo-skills-v1',
   memory: 'agent-learning-demo-memory-v1',
   selectedLevel: 'agent-learning-demo-selected-level',
   staff: 'agent-learning-demo-staff',
+  /** 演示里搭好的方案，等着带回学习页面。 */
+  carry: 'agent-learning-demo-carry',
 } as const;
 /** 学习者自己上次打开的关卡记在这里。演示不碰它。 */
 export const LEARNER_SELECTED_LEVEL = 'agent-learning-selected-level';
@@ -22,7 +25,11 @@ export interface DemoEntry {
   enter(levelId?: string): string;
   /** 退出演示、回到自己学习进度的地址。 */
   exit: string;
+  /** 进出演示先问一句再走。页面外壳给；没给就是普通链接。 */
+  go?(href: string): void;
 }
+/** 演示用的占位密钥：现场随机生成，不是任何服务的 key。回放宿主不会把它发出去。 */
+export const demoSecret = () => `demo-${crypto.randomUUID()}`;
 /** 地址里带 `?demo` 就是演示；`?demo=关卡编号` 表示直接打开那一关。 */
 export function demoRequest(search: string): { levelId: string | null } | null {
   const params = new URLSearchParams(search);

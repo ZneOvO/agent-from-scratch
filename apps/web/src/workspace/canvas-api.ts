@@ -1,11 +1,11 @@
-import type { ContentRef, Diagnostic, JsonValue, MethodRevision, RunReceipt } from '@agent-learning/contracts';
+import type { CanvasSourceMap, ContentRef, Diagnostic, JsonValue, MethodRevision, RunReceipt, SolutionSpec } from '@agent-learning/contracts';
 type RunInputIdentity = RunReceipt['input'];
 import type { CanvasCompileRequest, CanvasEvidenceView, CanvasEvaluationResponse, CanvasLastPassedResponse, CanvasLatestAttemptRequest, CanvasProgress, CanvasRunView, CanvasTeachingProgress } from '@agent-learning/contracts';
 import type { CanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
 import { ApiFailure } from '../api/client';
 
-export interface CanvasCatalog { taskSet: CanvasTaskSet; available: boolean; lockedReason: string | null; teaching: CanvasTeachingProgress }
-export interface CanvasCompilation { ok: boolean; diagnostics: Diagnostic[]; method?: MethodRevision; inputIdentity?: RunInputIdentity | undefined }
+export interface CanvasCatalog { taskSet: CanvasTaskSet; available: boolean; /** 这一关通关过。演示里每关都开着，所以不能靠“下一关开没开”来看。 */ passed: boolean; lockedReason: string | null; teaching: CanvasTeachingProgress }
+export interface CanvasCompilation { ok: boolean; diagnostics: Diagnostic[]; method?: MethodRevision; inputIdentity?: RunInputIdentity | undefined; /** 编译出来的方案和它对应画布上的哪些组件。会话关卡从第四关的方案开始时用。 */ solution?: SolutionSpec; sourceMap?: CanvasSourceMap }
 export async function canvasRequest<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/v1${path}`, { method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const value = await response.json();
