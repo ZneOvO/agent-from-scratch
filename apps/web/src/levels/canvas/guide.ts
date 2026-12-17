@@ -21,6 +21,16 @@ export interface GuideSituation {
 }
 /** 步骤上的按钮。做什么由页面决定。 */
 export type GuideAction = 'ring' | 'finish';
+/** 演示里“帮我做这一步”做什么。走的是学习者自己动手时的同一条路，一次只做一步。 */
+export type GuideHelp =
+  /** 放上画布上还没有的那几种组件。 */
+  | { readonly does: 'add'; readonly kinds: readonly string[] }
+  /** 接上这一根线。输入端口上原来接着别的，就换掉。 */
+  | { readonly does: 'wire'; readonly wire: GuideWire }
+  /** 打开这种组件的详情。 */
+  | { readonly does: 'open'; readonly kind: string; readonly tab: 'configuration' | 'latest' }
+  /** 按“保存并连接”；选第一位员工；按“运行”；收好信。 */
+  | { readonly does: 'connect' | 'hire' | 'run' | 'finish' };
 export interface GuideStep {
   readonly id: string;
   /** 一步只写一个动作。 */
@@ -32,6 +42,7 @@ export interface GuideStep {
   readonly skip?: { readonly label: string; readonly does: GuideAction };
   /** 画布上哪两个端口该接起来，做这一步时会发亮。 */
   readonly wire?: GuideWire;
+  readonly help: GuideHelp;
   done(now: GuideSituation): boolean;
 }
 export type GuidePlacement = 'center' | { readonly beside: string; readonly side: 'left' | 'right' };
@@ -58,7 +69,7 @@ export interface GuidedLevel {
   readonly levelId: string;
   readonly tasks: readonly GuideTask[];
   /** 前面任务做好的东西后来缺了，就在最前面插这些步。 */
-  readonly repairs: readonly (GuideStep & { needed(now: GuideSituation): boolean })[];
+  readonly repairs: readonly (GuideStep & { /** 从第几个任务起才算缺。 */ readonly from: number; needed(now: GuideSituation): boolean })[];
   /** 组件箱底下的一句话。 */
   shelfNote(task: number): string;
   /** 点组件箱加进来的组件放哪：画布中间，或者某种组件的左边、右边。顺着消息走的方向摆，线不绕弯。 */
@@ -100,8 +111,10 @@ export interface GuideView {
 }
 export function guideView(level: GuidedLevel, progress: GuideProgress, now: GuideSituation): GuideView {
   const task = level.tasks[progress.task - 1]!;
-  const repair = progress.task > 1 && !(progress.task === level.tasks.length && progress.finished) ? level.repairs.find(step => step.needed(now)) : undefined;
-  const steps = [...(repair ? [repair] : []), ...task.steps].map(step => ({ step, done: step.done(now) }));
+  // 这个任务已经跑通了，就算做完。后来线断了、组件删了，等到下一个任务再补。
+  const ran = now.passed ? task.steps.findIndex(step => step.id === 'run') : -1;
+  const repair = ran >= 0 || progress.task === level.tasks.length && progress.finished ? undefined : level.repairs.find(step => progress.task >= step.from && step.needed(now));
+  const steps = [...(repair ? [{ step: repair, done: false }] : []), ...task.steps.map((step, index) => ({ step, done: index <= ran || step.done(now) }))];
   return { task, number: progress.task, steps, at: steps.findIndex(item => !item.done), figure: task.figure(now) };
 }
 

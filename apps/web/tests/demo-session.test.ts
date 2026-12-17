@@ -1,16 +1,15 @@
 // 体验模式：第五关的演示回放。五轮练习按页面的做法走一遍，最后交付并通过评测。
-// 方案来自演示工作区里第四关的通过版，每一轮用这一轮的参考接线；模型的回复来自手写脚本。
+// 方案来自第四关的参考方案（没做过第四关也能进），每一轮用这一轮的参考接线；模型的回复来自手写脚本。
 import { SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
-import { afterEach, describe, expect, it } from 'vitest';
-import type { CanvasLastPassedResponse, SessionDeliverySelection, SolutionSpec } from '@agent-learning/contracts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SessionDeliverySelection, SolutionSpec } from '@agent-learning/contracts';
 import { parseSessionArtifact, compareSessionArtifacts } from '../../../packages/levels/src/session-artifact';
 import { sessionControlDefinition, sessionRoundInput, sessionRoundReference } from '../../../packages/levels/src/session-control';
 import type { SessionRound } from '../../../packages/levels/src/session-control';
-import { officialConnection } from '../src/credentials/connection-controller';
-import { seedDemo } from '../src/demo/director';
 import { demoArtifact } from '../src/demo/script';
 import { exactSolution } from '../src/levels/session/presentation';
-import { canvasSessionAvailable, canvasSessionDraft } from '../src/workspace/session-start';
+import { CanvasWorkspaceStore } from '../src/workspace/canvas-store';
+import { sessionLevelAvailable, sessionLevelDraft } from '../src/workspace/session-start';
 import type { StartConfiguration } from '../src/workspace/session-db';
 import { IndexedSessionStore } from '../src/workspace/session-store';
 import { IndexedWorkspace } from '../src/workspace/store';
@@ -18,7 +17,7 @@ import { demoBackend, demoWorkspace } from './demo-fixture';
 import { presenceDouble, until } from '../../../tests/fixtures/level05/page';
 
 let cleanup: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const close of cleanup.reverse()) await close(); cleanup = []; });
+afterEach(async () => { for (const close of cleanup.reverse()) await close(); cleanup = []; vi.unstubAllGlobals(); });
 
 describe('演示回放：第五关', () => {
   it('手写的练习卷和自测卷能通过正式的作品检查，题目前后一致', () => {
@@ -33,21 +32,20 @@ describe('演示回放：第五关', () => {
   it('五轮练习走完，A、B 两个会话交付的作品通过评测', async () => {
     // 模型回复稍微慢一点，第四轮的补充才来得及在运行中途送到。
     const h = demoBackend({ pace: { firstDelayMs: 60, chunkDelayMs: 0, chunkCharacters: 400 } });
-    cleanup.push(() => h.close());
-    const seeded = await seedDemo({ transport: h.transport });
-    const saved = await h.ok<CanvasLastPassedResponse>('/canvas/levels/build-loop/last-passed');
-    expect(canvasSessionAvailable(saved, { workspaceId: demoWorkspace, origin: 'test' }, 'build-loop')).toBe(true);
-    const base = exactSolution(canvasSessionDraft(sessionControlDefinition, saved, [officialConnection()]));
-
-    const tabs = presenceDouble(), workspace = new IndexedWorkspace(crypto.randomUUID());
+    cleanup.push(() => h.close()); vi.stubGlobal('fetch', h.transport);
+    const binding = await h.connect(), tabs = presenceDouble(), workspace = new IndexedWorkspace(crypto.randomUUID()), stores = { store: workspace, canvasStore: new CanvasWorkspaceStore(crypto.randomUUID()) };
     await (await workspace.db).put('workspaceIdentity', { key: 'primary', workspaceId: demoWorkspace });
+    // 正式页面要先通过第四关；演示里直接从第四关的参考方案开始。
+    expect(await sessionLevelAvailable(sessionControlDefinition, workspace)).toBe(false); await expect(sessionLevelDraft(sessionControlDefinition, stores)).rejects.toThrow('需要先完整通过前一关'); expect(await sessionLevelAvailable(sessionControlDefinition, workspace, true)).toBe(true);
+    const start = await sessionLevelDraft(sessionControlDefinition, stores, true), base = exactSolution(start);
+    expect(start.editorState.fieldValues.canvasConnections).toMatchObject({ model: { preference: { savedConnectionId: 'model', autoRestore: true } } });
     const controller = await h.backend.sessions.open({ store: new IndexedSessionStore(workspace), levelId: 'session-control', presence: tabs.presence }); await controller.recover();
     cleanup.push(async () => { controller.shutdown(); await workspace.close(); });
     const settle = () => until(() => controller.getSnapshot(), state => state.canStart);
     const solutions = new Map<SessionRound, SolutionSpec>();
     const solution = (round: SessionRound) => { if (!solutions.has(round)) solutions.set(round, sessionRoundReference(round === 1 ? base : solution((round - 1) as SessionRound), round)); return solutions.get(round)!; };
     async function configure(round: SessionRound): Promise<StartConfiguration> {
-      const value = solution(round), bindingRefs = value.bindings.map(item => ({ bindingId: item.bindingId, generation: item.kind === 'model' ? seeded.binding.generation : 0 }));
+      const value = solution(round), bindingRefs = value.bindings.map(item => ({ bindingId: item.bindingId, generation: item.kind === 'model' ? binding.generation : 0 }));
       const response = await controller.compile({ levelVersion: '1.0.0', solution: value, bindingRefs, maxModelCalls: 6, budgetPolicy: SESSION_CURRENT_BUDGET, currentInput: 'initial' });
       if (!response.result.ok || !response.configurationFingerprint) throw Error(`第 ${round} 轮预检：${JSON.stringify(response.result)}`);
       return { levelId: 'session-control', levelVersion: '1.0.0', bindingRefs, solution: value, maxModelCalls: 6, budgetPolicy: SESSION_CURRENT_BUDGET, configurationFingerprint: response.configurationFingerprint };

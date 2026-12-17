@@ -32,6 +32,8 @@ export interface LocalBackendOptions {
   host?: (credentials: TransportCredentials) => IntegrationHost;
   store?: Pick<CanvasStoreOptions, 'databaseName' | 'claim' | 'maxEvidenceBytes'>;
   now?: () => number;
+  /** 只给体验模式用：第 1–4 关都打开，不用先通过前一关，也不用先做练习。 */
+  everyLevelOpen?: boolean;
   /** 只给测试和体验模式用：换掉交付检查，或者在调度的节点上停一下。 */
   sessions?: { submissionService?: SessionSubmissionService; hooks?: SessionHooks; extraLevels?: readonly { definition: SessionLevelDefinition; package: BackendLevelPackage }[] };
 }
@@ -103,7 +105,7 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
   const open = () => ready ??= (async () => {
     const workspaceId = typeof options.workspaceId === 'string' ? options.workspaceId : await options.workspaceId();
     const store = await CanvasStore.open({ ...options.store, workspaceId, origin: host.origin });
-    return { workspaceId, canvas: canvasNow = new CanvasService({ store, host, vault, now }) };
+    return { workspaceId, canvas: canvasNow = new CanvasService({ store, host, vault, now, ...(options.everyLevelOpen ? { everyLevelOpen: true } : {}) }) };
   })();
   const services = async () => {
     try { return await open(); }

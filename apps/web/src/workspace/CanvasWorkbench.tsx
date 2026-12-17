@@ -56,6 +56,8 @@ import type { GuideAction, GuideProgress } from '../levels/canvas/guide';
 import { GuideRail } from '../levels/canvas/GuideRail';
 import { LetterResults } from '../levels/canvas/LetterResults';
 import { useCanvasGuide } from '../levels/canvas/use-canvas-guide';
+import { useStepHelp } from '../levels/canvas/use-step-help';
+import { undoCarry } from '../demo/carry';
 import { serviceNameAt } from '../components/CanvasCredentialPanel';
 
 const ids = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'];
@@ -107,7 +109,8 @@ export interface CanvasWorkbenchProps {
   /** Where the app shell wants this level's bar controls. Without it they render inside the workbench. */
   barSlot?: HTMLElement | null;
   store: CanvasWorkspaceStore; tutorialEntry?: ReactNode; tutorialBlocked?: boolean; externalLocked?: boolean; interactionSuspended?: boolean; onTutorial?(topicId?: string): void; onTutorialTransaction?(pending: boolean): void; plugin?: CanvasTeachingPlugin;
-  onAvailable(levels: string[]): void; onLocked(locked: boolean): void; onNext(levelId: string): void;
+  /** 第 1–4 关里哪几关能进，哪几关通关了。 */
+  onAvailable(levels: string[], passed: string[]): void; onLocked(locked: boolean): void; onNext(levelId: string): void;
 }
 export function CanvasWorkbench(props: CanvasWorkbenchProps) {
   const [draft, setDraft] = useState<CanvasLearningDraft>();
@@ -202,7 +205,7 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
   };
   const refreshCatalog = async (level = levelRef.current) => {
     const catalogs = await Promise.all(ids.map(id => canvasApi.catalog(id)));
-    props.onAvailable(catalogs.filter(c => c.available).map(c => c.taskSet.levelId));
+    const having = (key: 'available' | 'passed') => catalogs.filter(c => c[key]).map(c => c.taskSet.levelId); props.onAvailable(having('available'), having('passed'));
     const current = catalogs.find(c => c.taskSet.levelId === level)!; if (levelRef.current === level) setCatalog(current); return current;
   };
   useEffect(() => { props.onLocked(businessLocked || connections.busy); }, [businessLocked, connections.busy, connections.ready]);
@@ -232,7 +235,7 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
         await props.store.save(workspace.workspaceId, level, value);
       }
       if (disposed) return;
-      const aligned = alignTaskPosition(value, level, loadedCatalog.taskSet, loadedCatalog.teaching.readyForCases || Boolean(historical.completion));
+      const aligned = alignTaskPosition(value, level, loadedCatalog.taskSet);
       if (aligned !== value) { value = aligned; await props.store.save(workspace.workspaceId, level, value); if (disposed) return; }
       latestDocuments.current.set(`${workspace.workspaceId}/${level}`, value);
       ref.current = value; setDraft(value); setDraftLevel(level); setGeneration(n => n + 1);
@@ -444,6 +447,7 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
     setCompilation(undefined); setProgress(undefined); setDiagnostics([]); const savedDraft = await persist(budgetChoice({ ...ref.current!, ...restored, connectionSelections, tool: restoredTool(restored, ref.current!.tool) }, `${workspaceRef.current}/${levelRef.current}`)); revision.current++; setGeneration(n => n + 1); if (savedDraft) setNotice('已恢复最后全部通过的方法、原预算和布局。');
     } finally { props.onTutorialTransaction?.(false); }
   });
+  const uncarry = () => act(async () => { setCompilation(undefined); setProgress(undefined); setDiagnostics([]); revision.current++; await persist(alignTaskPosition(undoCarry(ref.current!), props.levelId, catalog!.taskSet)); setGeneration(n => n + 1); });
   const detailKey = `${key}:${generation}`;
   const commitConfiguration = async (commit: ConfigurationCommitRequest, guard?: { controller: CanvasConnectionController; snapshot: Readonly<ConnectionSnapshot> }) => {
     if (connectionSavingRef.current) return { ok: false as const, message: '配置正在保存，请稍候。' };
@@ -486,7 +490,7 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
   const displayedDraft = { ...draft, tool: { ...currentTool, confirmed: draft.tool.confirmed && currentTool.confirmed } };
   return <WorkbenchView migrationSaving={migrationSaving} budgetNotice={inspectNode => <OutputBudgetNotice migration={draft.outputBudgetMigration} pending={migrationBlocked && !migrationSaving} busy={migrationSaving} error={migrationError} undo={() => void migrateBudget(true)} retry={() => { setMigrationError(''); retryMigration(value => value + 1); }} inspect={nodeId => { setLocation({ nodeId }); inspectNode(nodeId); }} />} retryObservation={() => { void reader.refresh().then(() => setObservationRevision(n => n + 1)); }} runtime={runtime?.runId === run?.runId && runtime?.scope.methodId === observedMethod ? runtime : null} key={`${workspaceId}:${props.levelId}`} {...props} draft={displayedDraft} connections={connections} sessionId={props.sessionId} catalog={catalog} context={context!} progress={progress} historicalCompletion={historicalCompletion} run={run} pendingRunId={pendingRunId} evidence={evidence} compilation={compilation} diagnostics={diagnostics} notice={notice} saving={saving} locked={locked} generation={generation} location={location} workspaceId={workspaceId} feedback={feedback?.scopeKey === key && feedback.revision === revision.current && feedback.runId === run?.runId && !evaluationBarrier(run, compilation, false, read) ? feedback : null} scope={scope} target={target} read={read} selection={selection} reader={reader} detailKey={detailKey} inspection={inspection} inspect={(nodeId, tab = 'configuration', old = false) => setInspection({ nodeId, tab, old })} closeInspection={() => setInspection(null)} commitConfiguration={commitConfiguration} commitConnection={commitConnection} canvasTransaction={canvasTransaction} evaluationButton={evaluationButton}
     update={update} onChange={(document, semantic, reason) => applyUpdate({ ...pendingPatch.current, ...document }, semantic, !semantic && ['move-cancel', 'curve-cancel'].includes(reason ?? ''))} start={() => void start()} evaluate={() => void evaluate()} stop={() => void act(async () => { const id = pendingRunId ?? run?.runId, selectedKey = key; if (!id) return; await canvasRequest(`/runs/${id}/cancel`, { protocolVersion: VERSIONS.api, requestId: crypto.randomUUID() }); if (scopeRef.current !== selectedKey) return; await reader.refresh(); if (scopeRef.current !== selectedKey) return; setPendingRunId(null); setNotice('运行已停止；本次不计成绩，已通过题目保留。'); }, true)}
-    uncheckedRun={uncheckedRun} check={() => { if (run) check(run.runId); }} evaluateHistory={evaluateHistory} restore={() => void restore()} locate={setLocation} closeResult={() => setFeedback(null)}
+    uncheckedRun={uncheckedRun} check={() => { if (run) check(run.runId); }} evaluateHistory={evaluateHistory} restore={() => void restore()} uncarry={() => void uncarry()} locate={setLocation} closeResult={() => setFeedback(null)}
     clear={() => update(removeElements(documentNow(), draft.graph.nodes.map(node => node.id), draft.graph.edges.map(edge => edge.id)))} />;
 }
 
@@ -507,7 +511,7 @@ interface ViewProps extends CanvasWorkbenchProps {
   /** 自动核对没有做成的那次运行；再核对一次。 */
   uncheckedRun: string; check(): void;
   update(change: Partial<CanvasLearningDraft>, semantic?: boolean): void; onChange(document: CanvasDocument, semantic: boolean, reason?: string): void;
-  start(): void; evaluate(): void; evaluateHistory(): void; stop(): void; restore(): void; clear(): void; locate(location: CanvasLocation): void; closeResult(): void;
+  start(): void; evaluate(): void; evaluateHistory(): void; stop(): void; restore(): void; uncarry(): void; clear(): void; locate(location: CanvasLocation): void; closeResult(): void;
 }
 function WorkbenchView(p: ViewProps) {
   const decoration = useRuntimeDecoration(p.bridge);
@@ -719,9 +723,14 @@ function WorkbenchView(p: ViewProps) {
   const beforeRun = guided && (ownLetter && !p.draft.currentInput.trim() ? '信还是空的，先写几句' : guided.view.task.run === undefined ? '先接通电话线' : guided.view.at >= 0 && guided.view.at < guided.view.steps.findIndex(item => item.step.id === 'run') ? `先做这一步：${guided.view.steps[guided.view.at]!.step.text}` : '');
   const saveTrouble = p.saving !== '已保存' && p.saving !== '保存中…';
   const guidedStatus = !guided ? null : saveTrouble ? p.saving : running ? '运行中…' : guided.trouble ? guided.trouble.note ? `没打通 · ${guided.trouble.note.split(' · ')[0]}` : guided.trouble.title : insufficient ? '运行记录读不全' : p.selection?.phase === 'not-started' || p.selection?.phase === 'unknown' ? p.notice : guided.progress.finished ? '这一关通关了' : guided.passed ? '回信到了' : '';
+  const stepHelp = useStepHelp({
+    step: demo?.active && guided ? guided.view.steps[guided.view.at]?.step : undefined, graph: p.draft.graph, root, canvas: p.canvasTransaction,
+    blocked: p.locked || running || connection.busy || scenes.open || arrival.open, loose: modelNodes.find(node => !p.connections.handles.get(String(node.config.bindingId))?.snapshot().ready)?.id ?? null,
+    open: (nodeId, tab) => { setResultsOpen(false); inspect(nodeId, tab); }, hire: arrival.hire, start: p.start, finish: () => guideAct('finish'),
+  });
   // 没运行过之前，问题只列编译时查出来的；运行以后的毛病由引导来说，不重复列。
   const shownDiagnostics = guided && p.selection?.phase !== 'not-started' ? quantityDiagnostics : visibleDiagnostics;
-  const letterResults = <LetterResults run={outputRun} label={ownLetter ? '你的信' : '来信'} letter={currentLetter} model={outputRun?.method.canonicalSolution.bindings.find(b => b.kind === 'model')?.model ?? null} {...(outputRun && p.evidence ? { modelCalls: p.evidence.modelCalls } : {})} running={running} explainTokens={guided?.view.task.run === 'final'} inspectModel={() => openModel('latest')}><CanvasReset locked={p.locked || connection.busy || p.saving === '保存中…'} clear={p.clear} restore={p.restore} /></LetterResults>;
+  const letterResults = <LetterResults run={outputRun} label={ownLetter ? '你的信' : '来信'} letter={currentLetter} model={outputRun?.method.canonicalSolution.bindings.find(b => b.kind === 'model')?.model ?? null} {...(outputRun && p.evidence ? { modelCalls: p.evidence.modelCalls } : {})} running={running} explainTokens={guided?.view.task.run === 'final'} inspectModel={() => openModel('latest')}><CanvasReset locked={p.locked || connection.busy || p.saving === '保存中…'} clear={p.clear} restore={p.restore} undoCarry={p.draft.beforeCarry ? p.uncarry : undefined} /></LetterResults>;
   const details = p.inspection && detailView && <ComponentDetails presentation="panel" request={p.inspection} onTabChange={tab => { panelTab.current = tab; setShownTab(tab); }} onDirtyChange={dirty => { detailsDirty.current = dirty; }} leavePrompt={leave ? { discard: () => { detailsDirty.current = false; setLeave(null); leave.run(); }, stay: () => setLeave(null) } : null} allowEntryEditing={number === 4} documentKey={p.detailKey} nodeId={p.inspection.nodeId} document={{ ...p.draft, connectionSelections: selections }} shared={{ limits, target: p.target, inputSourceLabel: task ? '正式题' : '练习', toolDeclarationSource: 'shared' }} locked={p.locked || connection.busy} view={detailView} initialTab={p.inspection.tab} {...(guided ? { letter: { title: ownLetter ? '你写的信' : '这次的来信', scope: guided.progress.finished ? '通关了，可以写自己的信' : '客人写的，不能改', text: currentLetter, ...(guided.progress.finished ? { write: { label: '写自己的信', run: () => openShared('input') } } : {}) } } : {})} {...(p.inspection.old ? { readContext: '这是以前的一次运行记录。' } : {})} {...(inspectedHandle && inspectedNode && p.connections.ready ? { connection: { controller: inspectedHandle, registry: p.connections.registry, commit: p.commitConnection, rejected: guided?.trouble?.kind === 'credential', consumers: (savedId: string) => p.draft.graph.nodes.filter(node => p.connections.registry.consumers(savedId).includes(String(node.config.bindingId))).map(node => modelName(node.id)), prepareImport: async () => {
       const id = String(inspectedNode.config.bindingId), shared = p.draft.graph.nodes.filter(node => node.kind === 'llm.call' && node.config.bindingId === id).length > 1;
       if (!shared) return inspectedHandle;
@@ -752,7 +761,7 @@ function WorkbenchView(p: ViewProps) {
     {(p.read.phase === 'error' || p.read.evidenceState === 'error') && <p className="workbench-observation" role="status">读取运行记录失败。<button onClick={p.retryObservation}>重新读取运行状态</button></p>}
     {p.read.phase !== 'error' && p.read.evidenceState !== 'error' && p.runtime && p.runtime.connection !== 'connected' && <p className="workbench-observation" role="status">{p.runtime.connection === 'disconnected' ? '暂时看不到运行进度。' : '正在重新连接运行进度…'}{p.runtime.connection === 'disconnected' && <button onClick={p.retryObservation}>重新读取运行状态</button>}</p>}
     <div className="workbench-canvas" onPointerDownCapture={closeReaders} onFocusCapture={closeReaders}><TeachingCanvas {...(guided ? { shelfNote: guided.level.shelfNote(guided.view.number), freshKinds: guided.view.task.fresh, hintWire: guided.view.steps[guided.view.at]?.step.wire, kindNotes: guided.trouble?.note ? { 'llm.call': guided.trouble.note } : connected ? {} : { 'llm.call': '还没接线，双击设置' }, placements: guided.level.placements, unlockedKinds: guided.view.task.opens } : { guide, guideInset: STORY_GUIDE_INSET })} toolbarEnd={resultsToggle} inspectedNodeId={detailsShown ? p.inspection!.nodeId : null} sidePanelOpen={detailsShown || resultsShown || Boolean(guided && !guideHidden)} decorationVisible={decoration} {...(p.runtime ? { runtime: p.runtime } : {})} interactionSuspended={Boolean(p.interactionSuspended || p.migrationSaving)} transactionRef={p.canvasTransaction} onInspectNode={inspect} documentKey={`${p.workspaceId}:${p.levelId}:${p.generation}`} level={number} {...(p.plugin?.unlockedKinds ? { unlockedKinds: p.plugin.unlockedKinds(p.context) } : {})} budgetPolicy={p.draft.budgetPolicy ?? CANVAS_LEGACY_BUDGET} graph={p.draft.graph} editorState={p.draft.editorState} connectionSelections={selections} semanticLocked={p.locked || connection.busy} diagnostics={visibleDiagnostics} {...(p.location ? { location: p.location } : {})} {...(p.runtime && p.run && p.evidence ? { observation: { runId: p.run.runId, status: p.run.status, sourceMap: p.run.sourceMap, evidence: p.evidence } } : {})} onChange={(next, change) => p.onChange(next, change.semantic, change.reason)} createConfig={component => component.kind === 'tools.define' ? { tools: [toolParts(p.draft).declaration] } : component.kind === 'tools.execute' ? { bindings: [{ name: 'read_webpage', bindingId: 'webpage', parameters: toolParts(p.draft).schema }], maxRequests: 2 } : component.kind === 'llm.call' ? { ...defaultConfig(component.kind, p.draft.graph.bindings.find(binding => binding.kind === 'model')?.bindingId), maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, requiredCapabilities: number >= 3 ? ['streaming', 'toolCalls'] : ['streaming'] } : defaultConfig(component.kind, p.draft.graph.bindings.find(binding => binding.kind === 'model')?.bindingId)} /></div>
-    </main>{guided ? <GuideRail level={guided.level} view={guided.view} trouble={guided.trouble} model={connectedModel} service={service} reaction={guided.reaction} running={running} nextLevel={`进入第${'一二三四五'[number]}关`} act={guideAct} next={guideNext} fix={kind => { if (kind === 'connection') openModel('configuration'); else p.check(); }} replayOpening={() => setReplays(count => count + 1)} onHidden={setGuideHidden} panel={detailsShown ? details : resultsShown ? <ResultRail open onClose={closeResults}>{letterResults}</ResultRail> : null} /> : <><ResultRail open={resultsShown} onClose={closeResults}><RunResults key={scopeKey(p.scope)} run={outputRun} {...(outputRun && p.evidence ? { modelCalls: p.evidence.modelCalls } : {})} showContext={number >= 2} question={task ? String(task.input.task.currentInput) : p.draft.currentInput} phase={p.run && !outputRun ? '问题改了，需要重新运行' : phaseLabel}
+    </main>{guided ? <GuideRail level={guided.level} view={guided.view} trouble={guided.trouble} model={connectedModel} service={service} reaction={guided.reaction} running={running} help={stepHelp} nextLevel={`进入第${'一二三四五'[number]}关`} act={guideAct} next={guideNext} fix={kind => { if (kind === 'connection') openModel('configuration'); else p.check(); }} replayOpening={() => setReplays(count => count + 1)} onHidden={setGuideHidden} panel={detailsShown ? details : resultsShown ? <ResultRail open onClose={closeResults}>{letterResults}</ResultRail> : null} /> : <><ResultRail open={resultsShown} onClose={closeResults}><RunResults key={scopeKey(p.scope)} run={outputRun} {...(outputRun && p.evidence ? { modelCalls: p.evidence.modelCalls } : {})} showContext={number >= 2} question={task ? String(task.input.task.currentInput) : p.draft.currentInput} phase={p.run && !outputRun ? '问题改了，需要重新运行' : phaseLabel}
       reason={evaluateReason} historical={historical} historyReason={historyReason} evaluateHistory={p.evaluateHistory}
       readOld={noAttempt || !resultIsCurrent} inspect={inspectRunOutput}
       locked={p.locked || connection.busy || p.saving === '保存中…'} clear={p.clear} restore={p.restore} /></ResultRail>{details}</>}

@@ -25,7 +25,7 @@ it('platform initialization never grants editor permissions over controller reco
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ workspaceId: 'a856331e-4904-4d23-a975-724ea947c761' })));
   vi.spyOn(canvasApi, 'workspace').mockResolvedValue({ workspaceId: 'a856331e-4904-4d23-a975-724ea947c761', origin: 'test' });
-  vi.spyOn(canvasApi, 'catalog').mockImplementation(async id => ({ taskSet: getCanvasTaskSet(id)!, available: id === 'connect-model' || id === 'compose-messages', lockedReason: null, teaching: { completedRounds: 0, totalRounds: 1, currentRound: 1, readyForCases: false } }));
+  vi.spyOn(canvasApi, 'catalog').mockImplementation(async id => ({ taskSet: getCanvasTaskSet(id)!, available: id === 'connect-model' || id === 'compose-messages', passed: false, lockedReason: null, teaching: { completedRounds: 0, totalRounds: 1, currentRound: 1, readyForCases: false } }));
   vi.spyOn(canvasApi, 'lastPassed').mockResolvedValue({ completion: null, execution: null });
   vi.spyOn(canvasApi, 'latest').mockResolvedValue({ result: { ok: false, diagnostics: [], inputIdentity: undefined }, run: null });
   // 第一关没有入场教学，所以从第二关打开。

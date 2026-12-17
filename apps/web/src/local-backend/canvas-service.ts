@@ -17,6 +17,8 @@ import { canvasDigest, type CanvasSnapshot, type CanvasStore, type CanvasStoredR
 export interface CanvasServiceOptions {
   store: CanvasStore; host: IntegrationHost; vault: CredentialVault;
   now?: () => number;
+  /** 演示用：每一关都打开，也不用先做练习。成绩照样只是 test。 */
+  everyLevelOpen?: boolean;
 }
 const terminal = (status: string) => !['running', 'queued'].includes(status);
 const errorDiagnostic = (code: string, message: string): Diagnostic => ({ code, message, severity: 'error', source: 'platform', path: [], retryable: false });
@@ -39,15 +41,16 @@ export class CanvasService {
   async teachingProgress(levelId: string): Promise<CanvasTeachingProgress> {
     const set = getCanvasTaskSet(levelId); if (!set) throw new CanvasFault('CANVAS_LEVEL', '画布课程里没有这一关。', 404);
     const completedRounds = await this.options.store.teaching(levelId);
-    return { completedRounds, totalRounds: set.teachingRounds, currentRound: Math.min(completedRounds + 1, set.teachingRounds), readyForCases: completedRounds >= set.teachingRounds };
+    return { completedRounds, totalRounds: set.teachingRounds, currentRound: Math.min(completedRounds + 1, set.teachingRounds), readyForCases: Boolean(this.options.everyLevelOpen) || !set.teachingFirst || completedRounds >= set.teachingRounds };
   }
   async levelState(sessionId: string, workspaceId: string, levelId: string) {
     this.owned(sessionId, workspaceId); const index = CANVAS_LEVEL_IDS.findIndex(id => id === levelId);
     if (index < 0) throw new CanvasFault('CANVAS_LEVEL', '画布课程里没有这一关。', 404);
     const prerequisite = index > 0 ? CANVAS_LEVEL_IDS[index - 1]! : null, previous = prerequisite ? (await this.lastPassedExecution(sessionId, workspaceId, prerequisite)).completion : null;
     const set = prerequisite ? getCanvasTaskSet(prerequisite)! : null;
-    const available = !prerequisite || !!previous && previous.taskSetVersion === CANVAS_TASKSET_VERSION && previous.acceptedCases.length === set!.cases.length && set!.cases.every(task => previous.acceptedCases.some(c => c.case.caseId === task.caseId && c.evaluatorVersion === CANVAS_EVALUATOR_VERSION && c.origin === this.options.host.origin));
-    return { available, prerequisite, lockedReason: available ? null : 'PREREQUISITE_N_OF_N_REQUIRED', teaching: await this.teachingProgress(levelId) };
+    const available = Boolean(this.options.everyLevelOpen) || !prerequisite || !!previous && previous.taskSetVersion === CANVAS_TASKSET_VERSION && previous.acceptedCases.length === set!.cases.length && set!.cases.every(task => previous.acceptedCases.some(c => c.case.caseId === task.caseId && c.evaluatorVersion === CANVAS_EVALUATOR_VERSION && c.origin === this.options.host.origin));
+    const passed = (await this.lastPassedExecution(sessionId, workspaceId, levelId)).completion !== null;
+    return { available, passed, prerequisite, lockedReason: available ? null : 'PREREQUISITE_N_OF_N_REQUIRED', teaching: await this.teachingProgress(levelId) };
   }
   private async resolveInput(body: CanvasCompileRequest): Promise<{ input: FixedInput; target: CanvasStartRequest['target'] }> {
     const set = getCanvasTaskSet(body.levelId); if (!set) throw new CanvasFault('CANVAS_LEVEL', '画布只支持前四关。', 404);
@@ -110,7 +113,7 @@ export class CanvasService {
     if (!compiled.ok) throw new CanvasFault('CANVAS_COMPILE', '画布还不能运行，请先按提示把问题改好。', 400, compiled.diagnostics);
     const teaching = await this.teachingProgress(body.levelId);
     if (body.target.kind === 'case' && !teaching.readyForCases) throw new CanvasFault('TEACHING_REQUIRED', '请先做完这一关的练习，再做正式题。', 409);
-    if (body.target.kind === 'teaching' && body.target.round > teaching.currentRound) throw new CanvasFault('TEACHING_ROUND_LOCKED', '请先通过当前这一轮练习。', 409);
+    if (body.target.kind === 'teaching' && !this.options.everyLevelOpen && body.target.round > teaching.currentRound) throw new CanvasFault('TEACHING_ROUND_LOCKED', '请先通过当前这一轮练习。', 409);
     validateEditor(body.editorState, body.graph);
     const prepared = PreparedRunSchema.parse({ preparedRunId: crypto.randomUUID(), program: compiled.program, bindings: compiled.program.bindings, input: compiled.input, limits: compiled.method.limits, contextMeasurement: 'wireMessages', environmentId: crypto.randomUUID(), evidenceOrigin: this.options.host.origin });
     const snapshot: CanvasSnapshot = { version: '2.0.0', workspaceId: body.workspaceId, intentId: crypto.randomUUID(), levelId: body.levelId, origin: this.options.host.origin, createdAt: this.time(), method: compiled.method, input: compiled.input, inputIdentity: compiled.inputIdentity, target: compiled.target, editorState: body.editorState, prepared, sourceMap: compiled.sourceMap };

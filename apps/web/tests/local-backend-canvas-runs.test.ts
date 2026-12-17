@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDB } from 'idb';
-import { fixtureCanvasService, fixtureCanvas, fixtureUnrolledGraph, fixtureEditor, canvasNode, canvasEdge, FIXTURE_WORKSPACE, teachFixtureCanvas } from '../../../tests/fixtures/canvas';
+import { fixtureCanvasService, fixtureCanvas, fixtureUnrolledGraph, fixtureEditor, canvasNode, canvasEdge, FIXTURE_WORKSPACE, teachFixtureCanvas, unlockFixturePrerequisites } from '../../../tests/fixtures/canvas';
 import type { CanvasStartRequest } from '@agent-learning/contracts';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
 import { STATION_CABINET } from '../../../packages/levels/src/station-cabinet';
@@ -43,13 +43,20 @@ describe('trusted persistent canvas Run and eight public tasks', () => {
     expect(await db.count('accepted')).toBe(8); expect(await db.count('completions')).toBe(4); db.close();
   });
   it('gates tasks behind trusted teaching and never unlocks on the final teaching round', async () => {
+    const h = await setup(); await unlockFixturePrerequisites(h, 'compose-messages');
+    await expect(h.service.start(h.sessionId, caseRequest(h, 'compose-messages', 'compose-carry'))).rejects.toMatchObject({ code: 'TEACHING_REQUIRED' });
+    await teach(h, 'compose-messages');
+    expect((await h.service.teachingProgress('compose-messages')).readyForCases).toBe(true);
+    expect((await h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'compose-messages')).completion).toBeNull();
+    expect((await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'call-tools')).available).toBe(false);
+  });
+  it('lets a level of the new form go straight to its final task, as a solution carried back from the demo does', async () => {
     const h = await setup();
-    await expect(h.service.start(h.sessionId, caseRequest(h, 'connect-model', 'connect-second-letter'))).rejects.toMatchObject({ code: 'TEACHING_REQUIRED' });
-    const last = await teach(h, 'connect-model');
-    expect(last).toBeTruthy();
-    const teaching = await h.service.teachingProgress('connect-model'); expect(teaching.readyForCases).toBe(true);
-    expect((await h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'connect-model')).completion).toBeNull();
-    expect((await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'compose-messages')).available).toBe(false);
+    expect(await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'connect-model')).toMatchObject({ passed: false, teaching: { completedRounds: 0, readyForCases: true } });
+    const result = await h.evaluate((await h.run(caseRequest(h, 'connect-model', 'connect-second-letter'))).runId);
+    expect(result.judgment.methodCompleted).toBe(true); expect(result.completion).toBeTruthy();
+    expect((await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'connect-model')).passed).toBe(true);
+    expect((await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'compose-messages')).available).toBe(true);
   });
   it('keeps accepted cases on failure, separates methods, and restores the exact old method progress', async () => {
     const behavior: { answer?: (body: unknown) => string } = {};
