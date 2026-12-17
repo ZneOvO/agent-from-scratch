@@ -57,6 +57,7 @@ import { GuideRail } from '../levels/canvas/GuideRail';
 import { LetterResults } from '../levels/canvas/LetterResults';
 import { useCanvasGuide } from '../levels/canvas/use-canvas-guide';
 import { useStepHelp } from '../levels/canvas/use-step-help';
+import { outputText, readTrials, trialRun, withTrial } from '../levels/guide/trials';
 import { undoCarry } from '../demo/carry';
 import { serviceNameAt } from '../components/CanvasCredentialPanel';
 
@@ -723,9 +724,23 @@ function WorkbenchView(p: ViewProps) {
   };
   /** 前面最近一个要运行的任务是第几轮。 */
   const roundsBefore = () => { const runs = guided?.level.tasks.slice(0, guided.progress.task - 1).map(task => task.run).filter((run): run is number => typeof run === 'number') ?? []; return runs.length ? Math.max(...runs) : 0; };
+  // 走到“先照现在的样子跑一次”那一步时，跑完的那次记下来，留给后面对照。只认用这一步的信跑的。
+  const trialStep = guided?.view.steps[guided.view.at]?.step.trial;
+  const trialLetter = trialStep ? trialStep.letter?.text ?? guided?.view.task.letter?.text ?? p.draft.currentInput : null;
+  useEffect(() => {
+    const run = outputRun;
+    if (!trialStep || !run || run.status !== 'completed' || !run.report || run.target.kind !== 'teaching' || run.target.currentInput !== trialLetter) return;
+    if (readTrials(p.draft.teachingState)[trialStep.key]) return;
+    p.update({ teachingState: withTrial(p.draft.teachingState, trialStep.key, { runId: run.runId, text: outputText(run.report.outputs) }) }, false);
+  }, [outputRun?.runId, outputRun?.status, Boolean(outputRun?.report), trialStep?.key]);
+  /** 把这个任务里“先跑一次”的几封信都记成跳过。 */
+  const skipTrials = (steps: readonly { step: { trial?: { key: string } } }[]) => steps.reduce((state, { step }) => step.trial ? withTrial(state, step.trial.key, { skipped: true }) : state, p.draft.teachingState);
   const guideAct = (action: GuideAction) => {
     if (!guided) return;
     if (action === 'ring') arrival.ring();
+    else if (action === 'letter') { if (trialLetter !== null) p.update({ caseId: null, currentInput: trialLetter }, true); }
+    else if (action === 'skip-trial') { if (trialStep) p.update({ teachingState: withTrial(p.draft.teachingState, trialStep.key, { skipped: true }) }, false); }
+    else if (action === 'skip-intro') guideNext({ teachingState: skipTrials(guided.view.steps) });
     else if (action === 'remember') { const change = remembered(roundsBefore()); p.update(change, true); }
     else if (action === 'fill') { const help = guided.view.steps[guided.view.at]?.step.help; if (help?.does === 'write') p.canvasTransaction.current?.commit(current => ({ ...current, graph: writeText(current.graph, help.kind, help.text.replaceAll('{员工}', staffName)) }), { reason: '写进组件', semantic: true }); }
     else { saveGuide({ ...guided.progress, looked: true, finished: true }); clearRail(); }
@@ -743,17 +758,21 @@ function WorkbenchView(p: ViewProps) {
   const ownLetter = Boolean(guided?.progress.finished && !p.draft.caseId);
   const currentLetter = task ? String(task.input.task.currentInput) : p.draft.currentInput;
   // 当前任务里排在“运行”前面、还没做到的那一步。有的话先别运行。
-  const beforeRun = guided && (ownLetter && !p.draft.currentInput.trim() ? '信还是空的，先写几句' : guided.view.task.run === undefined ? '先接通电话线' : guided.view.at >= 0 && guided.view.at < guided.view.steps.findIndex(item => item.step.id === 'run') ? `先做这一步：${guided.view.steps[guided.view.at]!.step.text}` : '');
+  const beforeRun = guided && (ownLetter && !p.draft.currentInput.trim() ? '信还是空的，先写几句' : trialStep ? trialLetter !== p.draft.currentInput ? `先做这一步：${guided.view.steps[guided.view.at]!.step.text}` : '' : guided.view.task.run === undefined ? '先接通电话线' : guided.view.at >= 0 && guided.view.at < guided.view.steps.findIndex(item => item.step.id === 'run') ? `先做这一步：${guided.view.steps[guided.view.at]!.step.text}` : '');
   const saveTrouble = p.saving !== '已保存' && p.saving !== '保存中…';
-  const guidedStatus = !guided ? null : saveTrouble ? p.saving : running ? '运行中…' : guided.trouble ? guided.trouble.note ? `没打通 · ${guided.trouble.note.split(' · ')[0]}` : guided.trouble.title : insufficient ? '运行记录读不全' : p.selection?.phase === 'not-started' || p.selection?.phase === 'unknown' ? p.notice : guided.progress.finished ? '这一关通关了' : guided.passed ? '回信到了' : '';
+  const guidedStatus = !guided ? null : saveTrouble ? p.saving : running ? '运行中…' : guided.trouble ? guided.trouble.note ? `没打通 · ${guided.trouble.note.split(' · ')[0]}` : guided.trouble.title : insufficient ? '运行记录读不全' : p.selection?.phase === 'not-started' || p.selection?.phase === 'unknown' ? p.notice : outputRun && Object.values(readTrials(p.draft.teachingState)).some(trial => 'runId' in trial && trial.runId === outputRun.runId) ? '跑完了，这一次不核对' : guided.progress.finished ? '这一关通关了' : guided.passed ? '回信到了' : '';
   const stepHelp = useStepHelp({
     step: demo?.active && guided ? guided.view.steps[guided.view.at]?.step : undefined, graph: p.draft.graph, root, canvas: p.canvasTransaction,
     blocked: p.locked || running || connection.busy || scenes.open || arrival.open, loose: modelNodes.find(node => !p.connections.handles.get(String(node.config.bindingId))?.snapshot().ready)?.id ?? null,
-    staff: staffName, open: (nodeId, tab) => { setResultsOpen(false); inspect(nodeId, tab); }, hire: arrival.hire, start: p.start, finish: () => guideAct('finish'), remember: () => guideAct('remember'),
+    staff: staffName, open: (nodeId, tab) => { setResultsOpen(false); inspect(nodeId, tab); }, hire: arrival.hire, start: () => { if (trialLetter !== null && trialLetter !== p.draft.currentInput) guideAct('letter'); else p.start(); }, finish: () => guideAct('finish'), remember: () => guideAct('remember'),
   });
   // 没运行过之前，问题只列编译时查出来的；运行以后的毛病由引导来说，不重复列。
   const shownDiagnostics = guided && p.selection?.phase !== 'not-started' ? quantityDiagnostics : visibleDiagnostics;
-  const letterResults = <LetterResults run={outputRun} label={ownLetter ? '你的信' : '来信'} letter={currentLetter} model={outputRun?.method.canonicalSolution.bindings.find(b => b.kind === 'model')?.model ?? null} {...(outputRun && p.evidence ? { modelCalls: p.evidence.modelCalls } : {})} running={running} explainTokens={guided?.view.task.run === 'final'} inspectModel={() => openModel('latest')}><CanvasReset locked={p.locked || connection.busy || p.saving === '保存中…'} clear={p.clear} restore={p.restore} undoCarry={p.draft.beforeCarry ? p.uncarry : undefined} /></LetterResults>;
+  // 前后对照：这封信先前跑过的那次，和这一次。先前那次就是这一次的话不对照。
+  const compareSpec = guided?.view.task.compare, comparedLetter = guided?.view.task.letter?.text;
+  const before = compareSpec ? trialRun(p.draft.teachingState, compareSpec.letter) : null;
+  const compare = compareSpec && outputRun && before?.runId !== outputRun.runId && (outputRun.target.kind !== 'teaching' || !comparedLetter || outputRun.target.currentInput === comparedLetter) ? { before: compareSpec.before, after: compareSpec.after, was: before?.text ?? null, missing: compareSpec.missing ?? '导入时没试', ...(compareSpec.empty ? { empty: compareSpec.empty } : {}) } : undefined;
+  const letterResults = <LetterResults {...(compare ? { compare } : {})} run={outputRun} label={ownLetter ? '你的信' : '来信'} letter={currentLetter} model={outputRun?.method.canonicalSolution.bindings.find(b => b.kind === 'model')?.model ?? null} {...(outputRun && p.evidence ? { modelCalls: p.evidence.modelCalls } : {})} running={running} explainTokens={guided?.view.task.run === 'final'} inspectModel={() => openModel('latest')}><CanvasReset locked={p.locked || connection.busy || p.saving === '保存中…'} clear={p.clear} restore={p.restore} undoCarry={p.draft.beforeCarry ? p.uncarry : undefined} /></LetterResults>;
   const details = p.inspection && detailView && <ComponentDetails presentation="panel" request={p.inspection} onTabChange={tab => { panelTab.current = tab; setShownTab(tab); }} onDirtyChange={dirty => { detailsDirty.current = dirty; }} leavePrompt={leave ? { discard: () => { detailsDirty.current = false; setLeave(null); leave.run(); }, stay: () => setLeave(null) } : null} allowEntryEditing={number === 4} documentKey={p.detailKey} nodeId={p.inspection.nodeId} document={{ ...p.draft, connectionSelections: selections }} shared={{ limits, target: p.target, inputSourceLabel: task ? '正式题' : '练习', toolDeclarationSource: 'shared' }} locked={p.locked || connection.busy} view={detailView} initialTab={p.inspection.tab} {...(guided ? { letter: { title: ownLetter ? '你写的信' : '这次的来信', scope: guided.progress.finished ? '通关了，可以写自己的信' : '客人写的，不能改', text: currentLetter, ...(guided.progress.finished ? { write: { label: '写自己的信', run: () => openShared('input') } } : {}) } } : {})} {...(p.inspection.old ? { readContext: '这是以前的一次运行记录。' } : {})} {...(inspectedHandle && inspectedNode && p.connections.ready ? { connection: { controller: inspectedHandle, registry: p.connections.registry, commit: p.commitConnection, rejected: guided?.trouble?.kind === 'credential', consumers: (savedId: string) => p.draft.graph.nodes.filter(node => p.connections.registry.consumers(savedId).includes(String(node.config.bindingId))).map(node => modelName(node.id)), prepareImport: async () => {
       const id = String(inspectedNode.config.bindingId), shared = p.draft.graph.nodes.filter(node => node.kind === 'llm.call' && node.config.bindingId === id).length > 1;
       if (!shared) return inspectedHandle;

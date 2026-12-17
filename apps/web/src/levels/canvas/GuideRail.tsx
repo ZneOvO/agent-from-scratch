@@ -6,6 +6,8 @@ import { EmployeeCard, EmployeeFace, EmployeeSays, useEmployee } from '../../sto
 import type { ReactionKey } from '../../story';
 import { Icon } from '../../ui/Icon';
 import { lookupEntries } from './lookup';
+import { ProblemList } from '../guide/ProblemList';
+import { taskCount, taskName } from './guide';
 import type { GuideAction, GuideTask, GuideView, GuidedLevel } from './guide';
 import type { Trouble } from './trouble';
 import type { StepHelp } from './use-step-help';
@@ -61,13 +63,14 @@ export function GuideRail(p: GuideRailProps) {
   }, [open]);
 
   const named = useNamed();
-  const small = trouble ? '卡住了' : done ? `任务 ${view.number} 完成` : `任务 ${view.number} · 第 ${view.at + 1} / ${view.steps.length} 步`;
+  const name = taskName(p.level, view.number), intro = Boolean(p.level.tasks[0]?.intro), position = intro && view.number === 1 ? '导入' : `${view.number - (intro ? 1 : 0)}/${taskCount(p.level)}`;
+  const small = trouble ? '卡住了' : done ? `${name} 完成` : `${name} · 第 ${view.at + 1} / ${view.steps.length} 步`;
   const line = trouble ? trouble.short : done ? '读完了，点这里继续' : named(step!.text);
   const body = <GuideBody {...p} act={action => { setOpen(false); p.act(action); }} next={() => { setOpen(false); p.next(); }} keep={() => { setOpen(false); p.keep(); }} fix={kind => { setOpen(false); p.fix(kind); }} />;
   const helper = p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={() => { setOpen(false); p.help!.run(); }}>帮我做这一步</button>;
   // 读屏软件只听当前这一步，别的不念。
   const announce = <p className="guide-announce" role="status">{small}。{line}</p>;
-  if (hidden) return <>{announce}{panelOpen ? <div className="guide-rail" data-hidden="true">{p.panel}</div> : <button type="button" className="guide-tab" title="展开引导" aria-label={`展开引导，任务 ${view.number} / ${p.level.tasks.length}`} onClick={() => hide(false)}>引导 {view.number}/{p.level.tasks.length}{missed && <i className="guide-dot" />}</button>}</>;
+  if (hidden) return <>{announce}{panelOpen ? <div className="guide-rail" data-hidden="true">{p.panel}</div> : <button type="button" className="guide-tab" title="展开引导" aria-label={`展开引导，${name}`} onClick={() => hide(false)}>引导 {position}{missed && <i className="guide-dot" />}</button>}</>;
   if (!panelOpen) return <aside ref={rail} className="guide-rail" aria-label="引导">{announce}<div className="guide-card">
     <header className="guide-head"><h2>引导</h2><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></header>
     <div className="guide-staff"><EmployeeCard full vacant model={p.model} reaction={p.reaction} /></div>
@@ -87,7 +90,8 @@ export function GuideRail(p: GuideRailProps) {
 function useNamed() { const { name } = useEmployee(false); return (text: string) => text.replaceAll('{员工}', name); }
 
 function GuideBody(p: GuideRailProps) {
-  const { view, trouble } = p, { tasks } = p.level, done = view.at < 0, demo = useDemo(), named = useNamed();
+  const { view, trouble } = p, { tasks } = p.level, done = view.at < 0, demo = useDemo(), named = useNamed(), { name: staff } = useEmployee(false);
+  const label = (number: number) => tasks[0]?.intro ? number === 1 ? '导入' : String(number - 1) : String(number);
   // 做完的任务能翻回去看。只是看，不影响现在做到哪。
   const [past, setPast] = useState<number | null>(null);
   useEffect(() => { setPast(null); }, [view.number]);
@@ -96,13 +100,14 @@ function GuideBody(p: GuideRailProps) {
   useEffect(() => { scroller.current?.scrollTo?.({ top: 0 }); }, [view.number, done, trouble?.kind]);
   useEffect(() => { current.current?.scrollIntoView?.({ block: 'nearest' }); }, [view.at]);
   return <div ref={scroller} className="guide-body">
+    <ProblemList problems={view.problems} name={staff} />
     <ol className="guide-trail" aria-label="这一关的任务">{tasks.map((task, index) => {
       const number = index + 1, state = number < view.number || number === view.number && done ? 'done' : number === view.number ? 'now' : 'later';
-      return <li key={task.title} data-state={state}>{number < view.number ? <button type="button" aria-pressed={past === number} title={`回头看“${task.title}”`} onClick={() => setPast(past === number ? null : number)}>{number} {task.title}</button> : <span {...(number === view.number ? { 'aria-current': 'step' as const } : {})}>{number} {task.title}</span>}</li>;
+      return <li key={task.title} data-state={state}>{number < view.number ? <button type="button" aria-pressed={past === number} title={`回头看“${task.title}”`} onClick={() => setPast(past === number ? null : number)}>{task.intro ? label(number) : `${label(number)} ${task.title}`}</button> : <span {...(number === view.number ? { 'aria-current': 'step' as const } : {})}>{task.intro ? label(number) : `${label(number)} ${task.title}`}</span>}</li>;
     })}</ol>
     {looking ? <PastTask task={looking} back={() => setPast(null)} /> : <>
-      <h3>{view.task.title}</h3>
-      {done && <Finished task={view.task} number={view.number} label={tasks[view.number] ? `下一个任务：${tasks[view.number]!.title}` : p.nextLevel} next={p.next} keep={p.keep} last={!tasks[view.number]} />}
+      <h3>{view.task.title}{view.task.intro && !done && <button type="button" className="guide-link guide-skip" onClick={() => p.act('skip-intro')}>{view.task.intro.skip}</button>}</h3>
+      {done && <Finished task={view.task} name={taskName(p.level, view.number)} label={tasks[view.number] ? `下一个任务：${tasks[view.number]!.title}` : p.nextLevel} next={p.next} keep={p.keep} last={!tasks[view.number]} />}
       {trouble && <TroubleCard trouble={trouble} fix={p.fix} />}
       {view.task.letter && <Letter letter={view.task.letter} />}
       <p className="guide-teach">{view.task.teach}</p>
@@ -138,12 +143,12 @@ function TroubleCard({ trouble, fix }: { trouble: Trouble; fix: GuideRailProps['
     {trouble.fix && <button type="button" onClick={() => fix(trouble.fix!)}>{trouble.fix === 'connection' ? '打开 LLM Call 的设置' : '再核对一次'}</button>}</section>;
 }
 function Stamp({ lines, big }: { lines: readonly string[]; big: boolean }) { return <span className="guide-stamp" data-big={big} aria-hidden="true">{lines.map(text => <span key={text}>{text}</span>)}</span>; }
-function Finished({ task, number, label, next, keep, last }: { task: GuideTask; number: number; label: string; next(): void; keep(): void; last: boolean }) {
-  return <section className="guide-finished"><Stamp lines={task.stamp} big={last} /><strong>{last ? '这一关通关了' : `任务 ${number} 完成`}</strong><p><b>学到了：</b>{task.learned}</p>
+function Finished({ task, name, label, next, keep, last }: { task: GuideTask; name: string; label: string; next(): void; keep(): void; last: boolean }) {
+  return <section className="guide-finished">{task.stamp.length > 0 && <Stamp lines={task.stamp} big={last} />}<strong>{last ? '这一关通关了' : `${name} 完成`}</strong>{task.learned && <p><b>学到了：</b>{task.learned}</p>}
     {task.keep && <button type="button" className="primary" onClick={keep}>{task.keep}</button>}
     <button type="button" className={task.keep ? undefined : 'primary'} onClick={next}>{label}</button>
     {last && <p className="guide-free">还想聊两句？双击“本轮用户消息”，写一封自己的信，随便试，不影响成绩。</p>}</section>;
 }
 function PastTask({ task, back }: { task: GuideTask; back(): void }) {
-  return <><h3>{task.title}</h3>{task.letter && <Letter letter={task.letter} />}<p className="guide-teach">{task.teach}</p><p className="guide-teach"><b>学到了：</b>{task.learned}</p><button type="button" onClick={back}>回到现在的任务</button></>;
+  return <><h3>{task.title}</h3>{task.letter && <Letter letter={task.letter} />}<p className="guide-teach">{task.teach}</p>{task.learned && <p className="guide-teach"><b>学到了：</b>{task.learned}</p>}<button type="button" onClick={back}>回到现在的任务</button></>;
 }

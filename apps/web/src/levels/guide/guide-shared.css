@@ -1,0 +1,20 @@
+@import '../../styles/tokens.css';
+
+/* 问题清单和前后对照，画布关和会话关共用。颜色只用 docs/plans/ui-refresh-b/visual-spec.md 里的。 */
+.problem-list { margin:0 0 12px; padding:10px 12px; border:1px solid var(--line); border-left:3px solid var(--warning); border-radius:var(--radius-md); background:var(--bg-subtle); }
+.problem-list h3 { margin:0 0 4px !important; font-size:13px !important; font-weight:600; }
+.problem-list h3 small { margin-left:6px; color:var(--ink-muted); font-weight:400; }
+.problem-list ol { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+.problem-list li { display:flex; gap:6px; color:var(--ink); }
+.problem-list li i { flex:none; font-style:normal; }
+.problem-list li small { display:block; color:var(--ink-muted); font-size:12px; }
+.problem-list li[data-state=solved] { color:var(--success-ink); }
+.problem-list li[data-state=later] { color:var(--ink-muted); }
+.problem-list .problem-done { margin-left:4px; font-size:12px; }
+
+.before-after { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0; }
+.before-after-side { min-width:0; padding:8px 10px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); }
+.before-after-side[data-side=before] { background:var(--bg-subtle); }
+.before-after-side small { display:block; margin-bottom:4px; color:var(--ink-muted); font-size:12px; font-weight:600; }
+.before-after-side pre { margin:0; white-space:pre-wrap; word-break:break-word; font:inherit; }
+.before-after-missing { margin:0; color:var(--ink-muted); }
