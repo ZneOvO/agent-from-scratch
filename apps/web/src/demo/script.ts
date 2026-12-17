@@ -1,4 +1,4 @@
-// 第 1–6 关的回放脚本：演示里"模型"说的每一句话都写在这里，手写，不联网。
+// 第 1–6、8 关的回放脚本（第七关还没有）：演示里"模型"说的每一句话都写在这里，手写，不联网。
 // 脚本按这次真正发给模型的消息决定回什么：看任务是哪一个、已经读回了哪些网页、有没有收到补充要求。
 // 所以方案连对了，回复就和调用顺序对得上；把线拆掉，回复也会像真模型那样缺东西。
 // 这里的文字只是演示内容，不是判分依据。判分仍然由正式的评测代码来做。
@@ -9,6 +9,7 @@ import { normalizeTaskUrl } from '../../../../packages/levels/src/call-tools';
 import { SESSION_PUBLIC_QUESTIONS } from '../../../../packages/levels/src/session-artifact';
 import { STATION_CABINET_MATERIALS } from '../../../../packages/levels/src/station-cabinet';
 import type { SessionArtifact, SessionTopic } from '../../../../packages/levels/src/session-artifact';
+import { lostAndFound } from './lost-and-found';
 import { rainNight } from './rain-night';
 
 interface PageFacts { topic: string; title: string; notes: string; answers: Record<string, number | boolean> }
@@ -160,8 +161,10 @@ function sessionControl(current: View): ReplayReply | undefined {
   return undefined;
 }
 
-/** 第 1–6 关的回放脚本。第六关在 rain-night.ts。脚本里没有的请求返回 undefined，由回放宿主回一句固定的话。 */
+/** 第 1–6、8 关的回放脚本。第六关在 rain-night.ts，第八关在 lost-and-found.ts。脚本里没有的请求返回 undefined，由回放宿主回一句固定的话。 */
 export const demoScript: ReplayScript = request => {
+  // 第八关的资料网址也在 yizhan.example 上，要在第六关前面认。
+  const letters = lostAndFound(request); if (letters) return letters;
   const storm = rainNight(request); if (storm) return storm;
   const current = view(request);
   if (!current) return undefined;
