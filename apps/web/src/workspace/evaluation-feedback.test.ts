@@ -10,7 +10,7 @@ afterAll(async () => { await fixture.close(); await fixture.remove(); });
 it('matches the signed Run, judgment, case identity and method progress from the service', async () => {
   await teachFixtureCanvas(fixture,'call-tools');
   const examples = getCanvasTaskSet('call-tools')!.cases;
-  const run = await fixture.run(fixture.request('call-tools',{kind:'case',caseId:examples[1]!.caseId,taskSetVersion:'5.0.0'}));
+  const run = await fixture.run(fixture.request('call-tools',{kind:'case',caseId:examples[0]!.caseId,taskSetVersion:'6.0.0'}));
   const result = await fixture.evaluate(run.runId);
   const restored = await fixture.service.getRun(fixture.sessionId,run.workspaceId,run.runId);
   expect(matchesEvaluation(restored,result)).toBe(true);
@@ -19,7 +19,8 @@ it('matches the signed Run, judgment, case identity and method progress from the
     expect(matchesEvaluation(restored,{...result,progress:{...result.progress,...change}})).toBe(false);
   }
   expect(matchesEvaluation({...restored,runId:'older-attempt'},result)).toBe(false);
-  expect(nextOpenCase(examples,examples[1]!.caseId,result.progress)).toEqual(examples[0]);
+  // 第三关只有一道正式题，做完就没有下一道了。
+  expect(nextOpenCase(examples,examples[0]!.caseId,result.progress)).toBeUndefined();
   // 现在没有三道正式题的关，拿第三关的题改个编号凑三道。
   const otherCases = ['first','second','third'].map(caseId => ({...examples[0]!,caseId}));
   const entry = result.progress.acceptedCases[0]!;

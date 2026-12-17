@@ -11,8 +11,9 @@ import { BarPortal } from '../ui/BarPortal';
 import { ToolDeclarationSchema, VERSIONS, CANVAS_LEGACY_BUDGET, NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
 import type { ApiClient, Diagnostic, ExecutionEvidence, JsonObject } from '@agent-learning/contracts';
 import type { CanvasTarget, Message } from '@agent-learning/contracts';
-import { CANVAS_TASKSET_VERSION, COMPOSE_LETTERS, CONNECT_LETTERS, SESSION_LEVELS, TOOL_TASK_PROMPT, canvasBudgetLimits, canvasPolicyForLimits } from '../../../../packages/levels/src';
+import { CANVAS_TASKSET_VERSION, COMPOSE_LETTERS, CONNECT_LETTERS, SESSION_LEVELS, TOOL_LETTERS, canvasBudgetLimits, canvasPolicyForLimits } from '../../../../packages/levels/src';
 import { teachingQuantityDiagnostics } from '../../../../packages/capabilities/src';
+import { READ_WEBPAGE_DECLARATION } from '../../../../packages/integrations/src';
 import { officialConnection } from '../credentials/connection-controller';
 import type { CanvasConnectionController, ConnectionSnapshot } from '../credentials/connection-controller';
 import { connectionFor, selectionFor, newBindingId, retainConnectionHistory, metadataForMethod } from '../credentials/connection-metadata';
@@ -51,7 +52,7 @@ import { EmployeeCard, useArrival, useEmployee, useLevelScenes } from '../story'
 import { CANVAS_SCENES, canvasReaction } from './canvas-story';
 import { useDemo } from '../demo/entry';
 import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, taskTarget, withAnswer } from '../levels/canvas';
-import { withGuide, writeText } from '../levels/canvas/guide';
+import { helpText, withGuide } from '../levels/canvas/guide';
 import type { GuideAction, GuideProgress } from '../levels/canvas/guide';
 import { GuideRail } from '../levels/canvas/GuideRail';
 import { LetterResults } from '../levels/canvas/LetterResults';
@@ -64,7 +65,9 @@ import { serviceNameAt } from '../components/CanvasCredentialPanel';
 const ids = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'];
 const titles = ['连接模型', '组装消息', '调用工具', '搭建循环'];
 const goals = ['把你的问题交给模型，再把回答拿回来。', '把系统提示、之前的对话和这次的问题一起交给模型，四轮对话后得到一份寄信登记单。', '让模型提出“读网页”的请求，由程序真正去读，再把读到的内容显示出来。', '让模型自己决定还要不要读网页，读完接着问，直到任务完成。'];
-const initialInput = (id: string) => id === 'compose-messages' ? COMPOSE_LETTERS.badge.text : id === 'call-tools' ? TOOL_TASK_PROMPT : CONNECT_LETTERS.first.text;
+const initialInput = (id: string) => id === 'compose-messages' ? COMPOSE_LETTERS.badge.text : id === 'call-tools' ? TOOL_LETTERS.mailing.text : CONNECT_LETTERS.first.text;
+/** 演示里“帮我做这一步”填的工具定义，和演示的参考方案是同一份。 */
+const REFERENCE_TOOL = { description: READ_WEBPAGE_DECLARATION.function.description, url: String((READ_WEBPAGE_DECLARATION.function.parameters.properties as { url: { description: string } }).url.description) };
 const safeError = (error: unknown) => error instanceof ApiFailure ? error.message : '没有保存成功，请再试一次。';
 /** 引导上方多了员工卡以后，画布自动摆放时要让开的高度：员工卡 80，间距 8，引导一行 50，上下各留一点。 */
 const STORY_GUIDE_INSET = 172;
@@ -639,14 +642,14 @@ function WorkbenchView(p: ViewProps) {
   const visibleDiagnostics = [...quantityDiagnostics, ...p.diagnostics.filter(d => d.code !== 'TEACHING_SINGLETON'), ...(p.runtime ? p.run?.report?.diagnostics ?? [] : []).map(d => ({ ...d, ...(d.nodeId ? { nodeId: p.run?.sourceMap.nodes.find(n => n.runtimeNodeId === d.nodeId)?.userNodeId ?? d.nodeId } : {}) }))];
   const unconnectedModel = !connection.ready && p.draft.graph.nodes.some(n => n.kind === 'llm.call');
   const hint = leftoverWireHint(p.draft) ?? (p.plugin ? p.plugin.hint(p.context) : !p.draft.graph.nodes.length ? '从左边的组件箱加入本轮用户消息、LLM Call 和实际输出，再把它们连起来。' : (p.diagnostics[0] ? diagnosticText(p.diagnostics[0], p.draft) : undefined) ?? (unconnectedModel ? '双击 LLM Call，填上你的 API key，点“保存并连接”。' : number === 3 && !p.draft.tool.confirmed ? '先打开工具定义，写清工具用途和网址参数，再点确认。' : task ? `现在做正式题“${task.title}”：点“运行”，读完结果后点“评测”。` : '点“运行”，读完结果后点“评测”。'));
-  const changeTool = (change: Partial<CanvasLearningDraft['tool']>) => {
-    const next = { ...p.draft, tool: { ...p.draft.tool, ...change, confirmed: false } }; const parts = toolParts(next);
+  const changeTool = (change: Partial<CanvasLearningDraft['tool']>, confirmed = false) => {
+    const next = { ...p.draft, tool: { ...p.draft.tool, ...change, confirmed } }; const parts = toolParts(next);
     p.update({ tool: next.tool, graph: { ...next.graph, bindings: [...next.graph.bindings.filter(b => b.bindingId !== 'webpage'), { bindingId: 'webpage', kind: 'tool', tool: 'read_webpage', version: '1.0.0', schema: parts.schema }], nodes: next.graph.nodes.map(n => n.kind === 'tools.define' ? { ...n, config: { tools: [parts.declaration] } as JsonObject } : n.kind === 'tools.execute' ? { ...n, config: { ...n.config, bindings: [{ name: 'read_webpage', bindingId: 'webpage', parameters: parts.schema }] } as JsonObject } : n) } });
   };
   const taskContext = `第 ${number} 关 · ${task ? `${titles[number - 1]} · 正式题 ${p.catalog.taskSet.cases.indexOf(task) + 1}/${required}` : `练习 ${p.draft.round}/${p.catalog.teaching.totalRounds}`}`;
   const taskTitle = task ? task.title : titles[number - 1]!;
   // 第一、二关跟着任务走，没有这一套。
-  const topic = number === 3 ? (!p.draft.tool.confirmed ? 'tool-description' : 'tool-results') : 'branch-and-memory';
+  const topic = 'branch-and-memory';
   const sourceRunId = p.target.kind === 'teaching' ? p.target.sourceRunId : undefined;
   const running = active(p.run) || Boolean(p.pendingRunId);
   // A run that finishes here brings its output into view; one that was already there on arrival does not.
@@ -684,7 +687,7 @@ function WorkbenchView(p: ViewProps) {
   const authorization = p.draft.graph.bindings.map(b => b.kind === 'model' ? p.connections.handles.get(b.bindingId)?.snapshot().binding?.generation ?? '' : '').join('|');
   const saveGuide = (progress: GuideProgress, change: Partial<CanvasLearningDraft> = {}) => p.update({ ...change, teachingState: withGuide(change.teachingState ?? p.draft.teachingState, progress) }, Object.keys(change).length > 0);
   const guided = useCanvasGuide({
-    level: guidedLevel(p.levelId), graph: p.draft.graph, teachingState: p.draft.teachingState, history: p.draft.history.length, connected, service, authorization,
+    level: guidedLevel(p.levelId), graph: p.draft.graph, teachingState: p.draft.teachingState, history: p.draft.history.length, tool: p.draft.tool.confirmed, connected, service, authorization,
     inspected: inspectedNode && !p.inspection?.old ? { kind: inspectedNode.kind, tab: shownTab } : null,
     completedRounds: p.catalog.teaching.completedRounds, cleared: p.historicalCompletion !== null, running, run: outputRun, current: resultIsCurrent,
     unchecked: p.uncheckedRun !== '' && p.uncheckedRun === outputRun?.runId, explain: d => diagnosticText(d, p.draft), save: saveGuide,
@@ -742,7 +745,7 @@ function WorkbenchView(p: ViewProps) {
     else if (action === 'skip-trial') { if (trialStep) p.update({ teachingState: withTrial(p.draft.teachingState, trialStep.key, { skipped: true }) }, false); }
     else if (action === 'skip-intro') guideNext({ teachingState: skipTrials(guided.view.steps) });
     else if (action === 'remember') { const change = remembered(roundsBefore()); p.update(change, true); }
-    else if (action === 'fill') { const help = guided.view.steps[guided.view.at]?.step.help; if (help?.does === 'write') p.canvasTransaction.current?.commit(current => ({ ...current, graph: writeText(current.graph, help.kind, help.text.replaceAll('{员工}', staffName)) }), { reason: '写进组件', semantic: true }); }
+    else if (action === 'fill') { const help = guided.view.steps[guided.view.at]?.step.help; if (help?.does === 'write') p.canvasTransaction.current?.commit(current => ({ ...current, graph: helpText(current.graph, help, help.text.replaceAll('{员工}', staffName)) }), { reason: '写进组件', semantic: true }); }
     else { saveGuide({ ...guided.progress, looked: true, finished: true }); clearRail(); }
   };
   const guideNext = (extra: Partial<CanvasLearningDraft> = {}) => {
@@ -765,6 +768,7 @@ function WorkbenchView(p: ViewProps) {
     step: demo?.active && guided ? guided.view.steps[guided.view.at]?.step : undefined, graph: p.draft.graph, root, canvas: p.canvasTransaction,
     blocked: p.locked || running || connection.busy || scenes.open || arrival.open, loose: modelNodes.find(node => !p.connections.handles.get(String(node.config.bindingId))?.snapshot().ready)?.id ?? null,
     staff: staffName, open: (nodeId, tab) => { setResultsOpen(false); inspect(nodeId, tab); }, hire: arrival.hire, start: () => { if (trialLetter !== null && trialLetter !== p.draft.currentInput) guideAct('letter'); else p.start(); }, finish: () => guideAct('finish'), remember: () => guideAct('remember'),
+    defineTool: () => changeTool({ description: REFERENCE_TOOL.description, parameterType: 'string', required: true, parameterDescription: REFERENCE_TOOL.url }, true),
   });
   // 没运行过之前，问题只列编译时查出来的；运行以后的毛病由引导来说，不重复列。
   const shownDiagnostics = guided && p.selection?.phase !== 'not-started' ? quantityDiagnostics : visibleDiagnostics;
@@ -790,7 +794,7 @@ function WorkbenchView(p: ViewProps) {
       <label className="workbench-task"><span>任务</span><select disabled={p.locked || connection.busy} aria-label="选择任务" value={p.draft.caseId ?? 'teaching'} onChange={e => p.update({ caseId: e.target.value === 'teaching' ? null : e.target.value })}><option value="teaching">练习</option>{p.catalog.taskSet.cases.map(c => <option key={c.caseId} value={c.caseId} disabled={!p.catalog.teaching.readyForCases}>{c.title} {p.progress?.acceptedCases.some(a => a.case.caseId === c.caseId) ? '✓' : ''}</option>)}</select></label>
       <div className="workbench-progress" aria-live="polite"><strong>已通过 {passed}/{required} 题</strong><span>{p.progress?.methodCompleted ? (p.progress.origin === 'test' ? '✓ 本关完成（测试）' : '✓ 本关通关') : p.historicalCompletion ? '有上次通过的方案' : '还没过关'}</span><small>{p.saving}</small></div>
       <div className="workbench-status" role="status" aria-live="polite"><strong>{insufficient ? '运行记录不完整，无法评测' : phaseLabel}</strong>{p.run?.evaluation && <span className={p.run.evaluation.outcome === 'success' ? 'workbench-accepted' : 'workbench-rejected'}>{savedJudgmentLabel(p.run.evaluation.outcome, resultIsCurrent, Boolean(task))}</span>}<span className="workbench-notice" title={outputTokenReason || displayedNotice}>{outputTokenReason || displayedNotice}</span></div>
-      <div className="workbench-actions">{running ? <button className="workbench-stop" onClick={p.stop}><Icon name="stop" size={13} />停止</button> : <button ref={runButton} className="primary" title={runReason || (unconnectedModel ? '先双击 LLM Call 连接模型' : number === 3 && !p.draft.tool.confirmed ? '先确认工具定义' : '运行（Ctrl+Enter）')} disabled={Boolean(runReason) || p.locked || connection.busy || !connection.ready || (number === 3 && !p.draft.tool.confirmed) || Boolean(p.plugin?.canRun?.(p.context)) || (number === 4 && !p.plugin)} onClick={p.start}><Icon name="play" size={13} />运行</button>}<button ref={p.evaluationButton} aria-label="评测本次结果" disabled={Boolean(evaluateReason)} title={evaluateReason || '检查这次结果是否达标（不会再调用模型）'} onClick={p.evaluate}>评测</button></div>
+      <div className="workbench-actions">{running ? <button className="workbench-stop" onClick={p.stop}><Icon name="stop" size={13} />停止</button> : <button ref={runButton} className="primary" title={runReason || (unconnectedModel ? '先双击 LLM Call 连接模型' : number === 3 && !guided && !p.draft.tool.confirmed ? '先确认工具定义' : '运行（Ctrl+Enter）')} disabled={Boolean(runReason) || p.locked || connection.busy || !connection.ready || (number === 3 && !guided && !p.draft.tool.confirmed) || Boolean(p.plugin?.canRun?.(p.context)) || (number === 4 && !p.plugin)} onClick={p.start}><Icon name="play" size={13} />运行</button>}<button ref={p.evaluationButton} aria-label="评测本次结果" disabled={Boolean(evaluateReason)} title={evaluateReason || '检查这次结果是否达标（不会再调用模型）'} onClick={p.evaluate}>评测</button></div>
       </>}
       <button ref={settingsTrigger} className="icon-button" data-open-settings="limits" aria-label="运行设置" title="运行设置" onClick={() => openShared('limits')}><Icon name="sliders" /></button>
       {p.tutorialEntry}

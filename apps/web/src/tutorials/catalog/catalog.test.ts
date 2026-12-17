@@ -26,12 +26,11 @@ function realPorts(kind: string): string[] {
  return definition?['<enter:control',...definition.inputs.map(p => `<${p.name}:${p.dataType}`),...definition.outputs.map(p => `>${p.name}:${p.dataType}`),...definition.exits.map(p => `>${p}:control`)]:[];
 }
 describe('current tutorial coverage and truthful local media', () => {
- it('provides 24 component/task/idea introductions and preserves all diagnostic topics', () => {
-  expect([...tutorialRegistry.keys()]).toEqual(['call-tools','build-loop','session-control','context-management']);
-  expect(productionTutorials.map(t => t.intro.length)).toEqual([4,5,7,8]);
-  expect(productionTutorials.map(t => t.introRevision)).toEqual([3,3,3,1]);
+ it('provides 20 component/task/idea introductions and preserves all diagnostic topics', () => {
+  expect([...tutorialRegistry.keys()]).toEqual(['build-loop','session-control','context-management']);
+  expect(productionTutorials.map(t => t.intro.length)).toEqual([5,7,8]);
+  expect(productionTutorials.map(t => t.introRevision)).toEqual([3,3,1]);
   expect(productionTutorials.map(t => t.topics.map(x => x.id))).toEqual([
-   ['tool-description','tool-wiring','tool-results','tool-new-page','context-view'],
    ['data-and-control','append-tool-messages','branch-and-memory','finish-and-stop','loop-two-three-pages','context-view'],
    ['session-ab','session-save-load','session-supplements','session-next-task','session-stop-recover-deliver','context-view'],
    ['context-parts','context-compact','context-tradeoff','context-auto','context-notice'],

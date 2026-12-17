@@ -18,7 +18,7 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-const tutorial = getLevelTutorial('call-tools')!;
+const tutorial = getLevelTutorial('build-loop')!;
 const scope: TutorialScope = { workspaceId: 'reopen-fixture', origin: 'test', levelId: tutorial.levelId, introRevision: tutorial.introRevision };
 let gate: WorkspaceTutorial;
 function Surface({ store, levelId = tutorial.levelId, workspaceId = scope.workspaceId, entry = 0 }: { store: TutorialProgressStore; levelId?: string; workspaceId?: string; entry?: number }) {
@@ -143,8 +143,8 @@ it('closes an optional session when switching scope, then explicitly reopens fro
   const view = render(<Surface store={store} />); await advance(); await readIntro();
   const completedAt = store.getSnapshot(scope)!.progress.completedAt;
   fireEvent.click(screen.getByRole('button', { name: '更多教学' })); next();
-  view.rerender(<Surface store={store} levelId="build-loop" />); await advance();
-  expect(current()).toBe(getLevelTutorial('build-loop')!.intro[0]!.id);
+  view.rerender(<Surface store={store} levelId="session-control" />); await advance();
+  expect(current()).toBe(getLevelTutorial('session-control')!.intro[0]!.id);
   view.rerender(<Surface store={store} />); await advance();
   expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '更多教学' }));

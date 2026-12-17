@@ -28,6 +28,8 @@ export interface GuideSituation {
   readonly history: number;
   /** 先照现在的样子跑过（或者跳过）的那几封信。见 ../guide/trials.ts。 */
   readonly tried: readonly string[];
+  /** 工具定义填好、确认过了。第三关起才有。 */
+  readonly tool: boolean;
 }
 /**
  * 步骤上的按钮。做什么由页面决定。remember 把前面任务的问答放回聊天记录；fill 把这一步的示例写进组件；
@@ -44,8 +46,12 @@ export type GuideHelp =
   | { readonly does: 'open'; readonly kind: string; readonly tab: 'configuration' | 'latest' }
   /** 删掉接在这个输入端口上的线。 */
   | { readonly does: 'unwire'; readonly port: GuidePort }
-  /** 把这段字写进这种组件，已经有了就不再写。`{员工}` 换成员工的名字。 */
-  | { readonly does: 'write'; readonly kind: string; readonly text: string }
+  /** 把这段字写进这种组件，已经有了就不再写；replace 是把原来的字整个换掉。`{员工}` 换成员工的名字。 */
+  | { readonly does: 'write'; readonly kind: string; readonly text: string; readonly replace?: boolean }
+  /** 填好工具定义的参考写法，再点“确认工具定义”。 */
+  | { readonly does: 'tool' }
+  /** 在 LLM Call 的“需要模型支持”里勾上这一项。 */
+  | { readonly does: 'capability'; readonly capability: string }
   /** 按“保存并连接”；选第一位员工；按“运行”；收好信；放回聊天记录。 */
   | { readonly does: 'connect' | 'hire' | 'run' | 'finish' | 'remember' };
 export interface GuideStep {
@@ -185,6 +191,22 @@ export function writeText(graph: CanvasGraph, kind: string, text: string): Canva
   const node = graph.nodes.find(item => item.kind === kind), old = typeof node?.config.text === 'string' ? node.config.text : '';
   if (!node || old.includes(text)) return graph;
   return { ...graph, nodes: graph.nodes.map(item => item === node ? { ...item, config: { ...item.config, text: old.trim() ? `${old.trimEnd()}\n${text}` : text } } : item) };
+}
+/** 把这种组件（第一个）的字整个换成这段。已经是这段、或者画布上没有这种组件，原样返回。 */
+export function replaceText(graph: CanvasGraph, kind: string, text: string): CanvasGraph {
+  const node = graph.nodes.find(item => item.kind === kind);
+  if (!node || node.config.text === text) return graph;
+  return { ...graph, nodes: graph.nodes.map(item => item === node ? { ...item, config: { ...item.config, text } } : item) };
+}
+/** 演示里“帮我做这一步”写字：按 help 说的接在后面或者整个换掉。 */
+export const helpText = (graph: CanvasGraph, help: { kind: string; text: string; replace?: boolean }, text = help.text): CanvasGraph => help.replace ? replaceText(graph, help.kind, text) : writeText(graph, help.kind, text);
+/** 画布上有一个 LLM Call 在“需要模型支持”里勾了这一项。 */
+export const capable = (graph: CanvasGraph, capability: string): boolean => graph.nodes.some(node => node.kind === 'llm.call' && Array.isArray(node.config.requiredCapabilities) && node.config.requiredCapabilities.includes(capability));
+/** 第一个 LLM Call 勾上这一项。已经勾了原样返回。 */
+export function withCapability(graph: CanvasGraph, capability: string): CanvasGraph {
+  const node = graph.nodes.find(item => item.kind === 'llm.call'), old = Array.isArray(node?.config.requiredCapabilities) ? node.config.requiredCapabilities : [];
+  if (!node || old.includes(capability)) return graph;
+  return { ...graph, nodes: graph.nodes.map(item => item === node ? { ...item, config: { ...item.config, requiredCapabilities: [...old, capability] } } : item) };
 }
 /** 画布上第一个系统提示写的字。 */
 export const systemText = (graph: CanvasGraph): string => { const text = graph.nodes.find(node => node.kind === 'system.prompt')?.config.text; return typeof text === 'string' ? text : ''; };

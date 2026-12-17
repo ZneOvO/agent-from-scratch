@@ -12,7 +12,7 @@ beforeAll(async () => {
   const a = await h.run(h.request('connect-model', { kind: 'teaching', round: 1, currentInput: 'first real fixture input', history: [] })); await h.evaluate(a.runId);
   first = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, a.runId);
   const b = await h.run(h.request('connect-model', { kind: 'teaching', round: 1, currentInput: 'second real fixture input', history: [] })); second = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, b.runId);
-  const c = await h.run(h.request('connect-model', { kind: 'case', taskSetVersion: '5.0.0', caseId: 'connect-second-letter' })); task = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, c.runId);
+  const c = await h.run(h.request('connect-model', { kind: 'case', taskSetVersion: '6.0.0', caseId: 'connect-second-letter' })); task = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, c.runId);
 });
 afterAll(async () => { await h?.close(); await h?.remove(); });
 function api(): DetailReadApi { return {

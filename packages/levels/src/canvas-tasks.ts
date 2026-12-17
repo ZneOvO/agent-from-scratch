@@ -1,10 +1,11 @@
 import type { FixedInput, JsonObject, Message } from '@agent-learning/contracts';
 import { STATION_CABINET, type StationCabinetMaterial } from './station-cabinet';
 
+// 6.0.0：第三关改成四个剧情任务，两轮练习加一道题，第 1 轮只看她填的单子。
 // 5.0.0：第二关改成四个剧情任务，三轮练习加一道题，JSON 核对挪到第 3 轮。
 // 4.0.0：第一关改成三个剧情任务，最后一个当通关检验。3.0.0 是换成“AI 驿站”主线，2.0.0 是换主线以前的 Python 学习题。
-export const CANVAS_TASKSET_VERSION = '5.0.0' as const;
-export const CANVAS_EVALUATOR_VERSION = '5.0.0' as const;
+export const CANVAS_TASKSET_VERSION = '6.0.0' as const;
+export const CANVAS_EVALUATOR_VERSION = '6.0.0' as const;
 export const CANVAS_LEVEL_IDS = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'] as const;
 export type CanvasLevelId = typeof CANVAS_LEVEL_IDS[number];
 export interface CanvasTask {
@@ -44,6 +45,11 @@ export const COMPOSE_LETTERS = {
   form: { from: '码头镇的小满', text: '改成每周寄三次，寄到哪里和每次几封不变。请按规定格式写出最新的登记单。' },
   transfer: { from: '山脚村的阿禾', text: '调整为每周 5 次，其他不变；按统一的登记单格式写出来。' },
 } satisfies Record<string, GuestLetter>;
+/** 第三关的信：寄厚信的客人那封给了网址，练习两轮都用它；时刻表那封就是那道题。 */
+export const TOOL_LETTERS = {
+  mailing: { from: '一位寄厚信的客人', text: `请问一封信最重能寄多少？《${mailing.name}》在这里：${mailing.url}` },
+  timetable: { from: '赶船的客人', text: String(readTask(timetable).task.currentInput) },
+} satisfies Record<string, GuestLetter>;
 const sets: CanvasTaskSet[] = [
   // 第一关有三个任务：接通电话线（不运行）、回第一封信（练习第 1 轮）、再来一封（通关检验，只有这一道）。
   { levelId: 'connect-model', taskSetId: 'canvas-connect-model', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 1, teachingFirst: false, cases: [
@@ -53,9 +59,9 @@ const sets: CanvasTaskSet[] = [
   { levelId: 'compose-messages', taskSetId: 'canvas-compose-messages', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 3, teachingFirst: false, cases: [
     { caseId: 'compose-transfer', title: '换一位客人', input: input(COMPOSE_LETTERS.transfer.text, history('我要往山脚村寄信，每周 2 次，每次 3 封。', '已记下：寄往山脚村，每周 2 次，每次 3 封。')), requirements: [...common, ...form], expected: { destination: '山脚村', timesPerWeek: 5, lettersPerTime: 3 } },
   ] },
-  { levelId: 'call-tools', taskSetId: 'canvas-call-tools', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 1, teachingFirst: true, cases: [
-    { caseId: 'tool-mailing-rules', title: '读取《寄信须知》', input: readTask(mailing), requirements: tool, expected: { url: mailing.url } },
-    { caseId: 'tool-timetable', title: '读取《线路时刻表》', input: readTask(timetable), requirements: tool, expected: { url: timetable.url } },
+  // 第三关有四个任务：借阅单（不运行）、她填单子（练习第 1 轮）、替她去取（练习第 2 轮）、换一份资料（通关检验，只有这一道）。
+  { levelId: 'call-tools', taskSetId: 'canvas-call-tools', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 2, teachingFirst: false, cases: [
+    { caseId: 'tool-timetable', title: '换一份资料', input: input(TOOL_LETTERS.timetable.text), requirements: tool, expected: { url: timetable.url } },
   ] },
   { levelId: 'build-loop', taskSetId: 'canvas-build-loop', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 3, teachingFirst: true, cases: [
     { caseId: 'loop-two-pages', title: '两件事的资料卡', input: input(`${cardsHead}《${mailing.name}》${mailing.url} → topic mailing：answers.maxLetterGrams 是一封平信最重多少克，数字；answers.liquidAllowed 表示信封里能不能装液体，布尔值。《${timetable.name}》${timetable.url} → topic timetable：answers.harborRunsPerDay 是码头线每天发几班，数字；answers.foothillRunsOnSunday 表示山脚线周日发不发车，布尔值。`), requirements: loop, expected: { pages: [page(mailing), page(timetable)] } },

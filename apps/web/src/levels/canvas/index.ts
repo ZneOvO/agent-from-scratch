@@ -1,12 +1,13 @@
-// 跟着任务走的画布关卡。第三、四关还是“练习加正式题”的老样子，改一关就在这里登记一关。
+// 跟着任务走的画布关卡。第四关还是“练习加正式题”的老样子，改一关就在这里登记一关。
 import type { JsonObject, Message } from '@agent-learning/contracts';
 import type { CanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
 import { guideProgress, withGuide } from './guide';
 import type { GuidedLevel } from './guide';
 import { levelOne } from './level-01';
 import { levelTwo } from './level-02';
+import { levelThree } from './level-03';
 
-const LEVELS: readonly GuidedLevel[] = [levelOne, levelTwo];
+const LEVELS: readonly GuidedLevel[] = [levelOne, levelTwo, levelThree];
 export const guidedLevel = (levelId: string): GuidedLevel | undefined => LEVELS.find(item => item.levelId === levelId);
 
 /** 草稿里和题目有关的几样。 */

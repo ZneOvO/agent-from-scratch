@@ -8,7 +8,7 @@ import { CanvasStore, type CanvasStoreOptions } from '../../apps/web/src/local-b
 import { createTestIntegrations } from '../../packages/integrations/testing';
 import type { Dispatcher, WireResponse } from '../../packages/integrations/testing';
 import { READ_WEBPAGE_DECLARATION } from '../../packages/integrations/src';
-import { getCanvasTaskSet, CANVAS_LEVEL_IDS } from '../../packages/levels/src/canvas-tasks';
+import { getCanvasTaskSet, CANVAS_LEVEL_IDS, TOOL_LETTERS } from '../../packages/levels/src/canvas-tasks';
 import { BUILD_LOOP_PROMPTS } from '../../packages/levels/src/build-loop';
 import { COMPOSE_INPUTS } from '../../packages/levels/src/compose-messages';
 
@@ -104,7 +104,7 @@ export async function unlockFixturePrerequisites(h: CanvasFixture, levelId: stri
   const previous = CANVAS_LEVEL_IDS[index - 1]!;
   if (await h.store.lastPassed(previous)) return;
   await teachFixtureCanvas(h, previous);
-  for (const task of getCanvasTaskSet(previous)!.cases) { const run = await h.run(h.request(previous, { kind: 'case', taskSetVersion: '5.0.0', caseId: task.caseId })); const result = await h.evaluate(run.runId); if (result.judgment.outcome !== 'success') throw Error(JSON.stringify(result.judgment)); }
+  for (const task of getCanvasTaskSet(previous)!.cases) { const run = await h.run(h.request(previous, { kind: 'case', taskSetVersion: '6.0.0', caseId: task.caseId })); const result = await h.evaluate(run.runId); if (result.judgment.outcome !== 'success') throw Error(JSON.stringify(result.judgment)); }
 }
 export async function teachFixtureCanvas(h: CanvasFixture, levelId: string): Promise<string | undefined> {
   await unlockFixturePrerequisites(h, levelId);
@@ -112,7 +112,7 @@ export async function teachFixtureCanvas(h: CanvasFixture, levelId: string): Pro
   const progress = await h.service.teachingProgress(levelId);
   if (progress.readyForCases) return undefined;
   for (let round = 1; round <= getCanvasTaskSet(levelId)!.teachingRounds; round++) {
-    const prompt = levelId === 'compose-messages' ? COMPOSE_INPUTS[round - 1]! : levelId === 'build-loop' ? BUILD_LOOP_PROMPTS[round as 1 | 2 | 3] : String(getCanvasTaskSet(levelId)!.cases[0]!.input.task.currentInput);
+    const prompt = levelId === 'compose-messages' ? COMPOSE_INPUTS[round - 1]! : levelId === 'build-loop' ? BUILD_LOOP_PROMPTS[round as 1 | 2 | 3] : levelId === 'call-tools' ? TOOL_LETTERS.mailing.text : String(getCanvasTaskSet(levelId)!.cases[0]!.input.task.currentInput);
     const graph = levelId === 'build-loop' && round === 1 ? fixtureReturnGraph() : levelId === 'build-loop' && round === 2 ? fixtureContinuationGraph() : fixtureCanvas(levelId);
     const request = h.request(levelId, { kind: 'teaching', round, currentInput: prompt, history: levelId === 'compose-messages' ? structuredClone(history) : [], ...(sourceRunId && levelId === 'build-loop' && round === 2 ? { sourceRunId } : {}) }, graph);
     const run = await h.run(request), result = await h.evaluate(run.runId);

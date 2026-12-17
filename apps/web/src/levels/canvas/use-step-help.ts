@@ -4,7 +4,7 @@ import type { RefObject } from 'react';
 import type { CanvasGraph } from '@agent-learning/contracts';
 import type { CanvasTransactionHandle, ComponentDetailsTab } from '../../editor/sharedcanvas';
 import { removeElements } from '../../editor/sharedcanvas/state';
-import { has, writeText } from './guide';
+import { has, helpText, withCapability } from './guide';
 import type { GuideStep } from './guide';
 
 export interface StepHelpInput {
@@ -21,6 +21,8 @@ export interface StepHelpInput {
   staff: string;
   open(nodeId: string, tab: ComponentDetailsTab): void;
   hire(): void; start(): void; finish(): void; remember(): void;
+  /** 填好工具定义的参考写法并确认。 */
+  defineTool(): void;
 }
 export interface StepHelp { busy: boolean; run(): void }
 const SAVE = '[data-action="save-component-connection"]';
@@ -51,7 +53,9 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
         if (ids.length) input.canvas.current?.commit(current => removeElements(current, [], ids), { reason: '删掉一根线', semantic: true });
         return;
       }
-      case 'write': { const text = help.text.replaceAll('{员工}', input.staff); input.canvas.current?.commit(current => ({ ...current, graph: writeText(current.graph, help.kind, text) }), { reason: '写进组件', semantic: true }); return; }
+      case 'write': { const text = help.text.replaceAll('{员工}', input.staff); input.canvas.current?.commit(current => ({ ...current, graph: helpText(current.graph, help, text) }), { reason: '写进组件', semantic: true }); return; }
+      case 'capability': input.canvas.current?.commit(current => ({ ...current, graph: withCapability(current.graph, help.capability) }), { reason: '勾上模型能力', semantic: true }); return;
+      case 'tool': input.defineTool(); return;
       case 'remember': input.remember(); return;
       case 'connect': if (input.loose) { input.open(input.loose, 'configuration'); setPressing(true); } return;
       case 'hire': input.hire(); return;
