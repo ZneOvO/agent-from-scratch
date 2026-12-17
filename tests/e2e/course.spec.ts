@@ -58,6 +58,31 @@ test('选思考模式和强度；思考和回答分开显示，默认收起', as
   await results.getByText('思考过程', { exact: true }).click(); await expect(thoughts).toBeVisible();
 });
 
+test('接线的几种手势：拖到卡片上、点一下拿起再点、从输入口反着拉；空白处松手就收回，拔起的线不会丢', async ({ page }) => {
+  await openCourse(page);
+  for (const kind of ['input.current', 'llm.call', 'output']) await page.locator(`[data-add="${kind}"]`).click();
+  await button(page, '适配画布').click(); await page.waitForTimeout(400);
+  const spot = async (kind: string, side: 'input' | 'output') => { const id = await page.locator(`.canvas-node[data-node-id^="${kind.replaceAll('.', '-')}-"]`).getAttribute('data-node-id'), box = (await page.locator(`[data-port="${id}:${side}:text"]`).boundingBox())!; return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; };
+  const question = await spot('input.current', 'output'), call = await spot('llm.call', 'input'), reply = await spot('llm.call', 'output'), answer = await spot('output', 'input');
+  const wires = page.locator('.react-flow__edge'), hand = page.locator('.canvas-wire-preview > g'), surface = (await page.locator('.canvas-surface').boundingBox())!, blank = { x: surface.x + surface.width - 90, y: surface.y + surface.height - 130 };
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => { await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 10 }); };
+
+  // 空白处松手：线收回来，什么都没接。
+  await drag(question, blank); await expect(hand).toHaveAttribute('data-state', 'free'); await page.mouse.up(); await expect(hand).toHaveCount(0); await expect(wires).toHaveCount(0);
+  // 不用瞄准端口，拖到卡片中间就行。
+  await drag(question, { x: call.x + 90, y: call.y - 40 }); await expect(hand).toHaveAttribute('data-state', 'snapped'); await page.mouse.up(); await expect(wires).toHaveCount(1); await expect(hand).toHaveCount(0);
+  // 点一下拿起来，线跟着指针走，再点一下放下。Esc 也能放下。
+  await page.mouse.click(reply.x, reply.y); await page.mouse.move(blank.x, blank.y, { steps: 6 }); await expect(hand).toHaveAttribute('data-state', 'free'); await page.keyboard.press('Escape'); await expect(hand).toHaveCount(0); await expect(wires).toHaveCount(1);
+  await page.mouse.click(reply.x, reply.y); await page.mouse.move(answer.x - 12, answer.y, { steps: 6 }); await expect(hand).toHaveAttribute('data-state', 'snapped'); await page.mouse.click(answer.x - 12, answer.y); await expect(wires).toHaveCount(2);
+  // 从输入口反着拉，接上同一根。
+  await page.keyboard.press('Control+z'); await expect(wires).toHaveCount(1);
+  await drag(answer, reply); await expect(hand).toHaveAttribute('data-state', 'snapped'); await page.mouse.up(); await expect(wires).toHaveCount(2);
+  // 已经接着线的输入口：拔起来，放到空白处，原来的线还在。
+  await drag(answer, blank); await expect(hand).toHaveAttribute('data-state', 'free'); await page.mouse.up(); await expect(hand).toHaveCount(0); await expect(wires).toHaveCount(2);
+  // 画出来的是曲线，不是折线。
+  for (const path of await page.locator('.react-flow__edge-path').all()) { const d = (await path.getAttribute('d'))!; expect(d).toMatch(/ C /); expect(d).not.toMatch(/[LQHV]/); }
+});
+
 test('记住连接：刷新后自动连上；删掉保存的连接就没有了', async ({ page }) => {
   await openCourse(page); await page.locator('[data-add="llm.call"]').click();
   await openModelConnection(page); await fillConnection(page, { remember: true }); await closeModelConnection(page);

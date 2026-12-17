@@ -22,6 +22,12 @@ export function setReduceMotion(value: boolean | null): void {
 }
 export const motionReduced = (): boolean => choice === true || (system()?.matches ?? false);
 
+/** 脚本里的动画也用令牌的时长。减少动态效果时令牌是 0，自然就不动了。读不到（测试里没有样式）也当 0。 */
+export function tokenMs(name: '--dur-fast' | '--dur' | '--dur-confirm'): number {
+  const value = globalThis.document ? getComputedStyle(document.documentElement).getPropertyValue(name).trim() : '', amount = Number.parseFloat(value);
+  return Number.isFinite(amount) ? value.endsWith('ms') ? amount : amount * 1000 : 0;
+}
+
 function subscribe(listener: () => void) {
   const media = system();
   listeners.add(listener); media?.addEventListener('change', listener);
