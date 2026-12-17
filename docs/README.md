@@ -16,7 +16,7 @@
 | [第六关细案](plans/browser-only/level-06-spec.md) | 已实现：为什么这样设计、三份资料、台词、用量推算。现在的行为看 `levels/06` |
 | [第六关校准记录](plans/browser-only/phase7-checklist.md) | 用真实模型量到的用量，和据此改了什么 |
 | [第七关细案](plans/browser-only/level-07-spec.md) | 已确认（2026-12-16）：任务换成驿站的事、两份示例 Skill、判定、界面、台词；四件事都按建议做 |
-| [第八关细案](plans/browser-only/level-08-spec.md) | 待确认（2026-12-16 写）：任务换成驿站的事、熟客卡片、三个记忆工具、判定、界面、台词；有五件事要项目负责人定 |
+| [第八关细案](plans/browser-only/level-08-spec.md) | 待确认（2026-12-17 改）：员工记住站长的工作习惯、记事本、三个记忆工具、判定、界面、台词；有五件事要项目负责人定 |
 | [后续关卡重新设计](plans/browser-only/later-levels.md) | 第 6–11 关相对旧设计改了什么、为什么 |
 
 ## 代码怎么组织
