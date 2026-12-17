@@ -14,7 +14,7 @@
 | [主线设定：AI 驿站](plans/browser-only/storyline.md) | 十一关的剧情、员工、台词规矩、形象素材要求 |
 | [第 1–5 关换主线的细案](plans/browser-only/levels-01-05-storyline-spec.md) | 已确认（2026-12-16）：前五关换成驿站主线后的题面、五份资料、台词 |
 | [第一关新形式细案](plans/browser-only/level-01-redesign-spec.md) | 已做完（2026-12-17）：剧情、教学、任务合成一条线。后面各关照着改 |
-| [第 2–4 关新形式细案](plans/browser-only/levels-02-04-redesign-spec.md) | 已确认（2026-12-17）：每关几个剧情任务、来信、步骤、台词、演示、旧教学去向；九件大方向和三件小事都按建议做 |
+| [第 2–4 关新形式细案](plans/browser-only/levels-02-04-redesign-spec.md) | 改版待确认（2026-12-17）：每关先导入、看员工出事，再一个任务补一样，前后对照；剧情任务、来信、步骤、台词、演示、旧教学去向。九件大方向和三件小事已定，新加的三件做法待定 |
 | [第六关细案](plans/browser-only/level-06-spec.md) | 已实现：为什么这样设计、三份资料、台词、用量推算。现在的行为看 `levels/06` |
 | [第六关校准记录](plans/browser-only/phase7-checklist.md) | 用真实模型量到的用量，和据此改了什么 |
 | [第七关细案](plans/browser-only/level-07-spec.md) | 已确认（2026-12-16）：任务换成驿站的事、两份示例 Skill、判定、界面、台词；四件事都按建议做 |
