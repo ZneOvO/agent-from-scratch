@@ -1,7 +1,7 @@
 import { MemoryNotesSchema, SkillSnapshotSchema } from '@agent-learning/contracts';
 import type { SkillSnapshot } from '@agent-learning/contracts';
 import { applyCompaction, CONTEXT_BOUNDS, CONTEXT_ERROR, estimateMessageTokens, InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, SessionHistorySchema, SessionMessageGroupSchema, projectToolResult, sha256Hex, thresholdTokens, usedTokens } from '@agent-learning/contracts';
-import type { CompactionDraft, CompactionSettings, ControlledContextHandle, ControlledSessionHandle, InputConsumption, Message, ModelRequest, ModelResponse, SessionExecutionIdentity, SessionContextPort, SessionContextView, SessionInput, SessionPort, ToolResult } from '@agent-learning/contracts';
+import type { CompactionDraft, CompactionSettings, ControlledContextHandle, ControlledSessionHandle, InputConsumption, Message, ModelRequest, ModelResponse, SessionExecutionIdentity, SessionContextPort, SessionContextView, SessionInput, SessionPort, TokenUsage, ToolResult } from '@agent-learning/contracts';
 import { stableJson } from '../../capabilities/src/schema';
 import { fault } from './fault';
 
@@ -58,9 +58,9 @@ export class RunSession {
   }
   request(response: ModelResponse, request: ModelRequest) { this.requests.set(response.callId, structuredClone(request)); if (this.port.context) this.responses.push(structuredClone(response)); }
   /** 一次普通调用返回了：先存下真实用量，再做别的。没开教学窗口的关卡不记。 */
-  async usage(response: ModelResponse, request: ModelRequest, signal: AbortSignal) {
+  async usage(callId: string, usage: Pick<TokenUsage, 'inputTokens' | 'outputTokens'>, request: ModelRequest, signal: AbortSignal) {
     if (!this.port.context) return;
-    try { await this.port.context.recordUsage(this.identity, { callId: response.callId, inputTokens: response.usage?.inputTokens ?? null, outputTokens: response.usage?.outputTokens ?? null, estimatedInputTokens: estimateMessageTokens(request.messages) }, signal); }
+    try { await this.port.context.recordUsage(this.identity, { callId, ...usage, estimatedInputTokens: estimateMessageTokens(request.messages) }, signal); }
     catch (error) { this.blocked = true; throw error; }
   }
   requestProof(request: ModelRequest): { inputIds: string[]; groupIds: string[] } {

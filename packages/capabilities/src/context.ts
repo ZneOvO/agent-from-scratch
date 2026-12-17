@@ -1,6 +1,5 @@
 // 上下文管理的四个组件：读取上下文、划分历史、更新上下文、检查用量。
 // 和别的组件一样，自己不存东西、不调用模型，只通过 runtime 给的 context.session.context 做事。
-// 定义（端口、出口、配置、说明文字）会算进方案身份：发布以后要改行为，就出新版本，不要改这里。
 import { z } from 'zod';
 import { CompactionSettingsSchema, CONTEXT_BOUNDS, CONTEXT_ERROR, ContextCheckSchema, FlowSpecSchema, IdSchema, JsonObjectSchema, JsonValueSchema, MessageSchema, overThreshold } from '@agent-learning/contracts';
 import type { CapabilityContext, CapabilityRegistration, ControlledContextHandle } from '@agent-learning/contracts';

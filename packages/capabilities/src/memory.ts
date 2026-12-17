@@ -1,6 +1,6 @@
 // “记忆”组件（第八关起用）：把现在有效的记录接在系统提示后面（一般接在 Skill 清单后面）。组件每走一次就重新读一次。
 // 和别的组件一样，自己不存东西：记录通过 runtime 给的 context.session.memory 拿，每次都重新读。
-// 没有设置。接上去的写法是固定的，在 contracts 的 memory.ts 里。定义会算进方案身份：发布以后要改行为，就出新版本，不要改这里。
+// 没有设置。接上去的写法是固定的，在 contracts 的 memory.ts 里。
 // 这里还有第八关的通关奖励“长期记忆”：只给人看、只能展开的复合组件。
 import { z } from 'zod';
 import { FlowSpecSchema, IdSchema, JsonObjectSchema, JsonValueSchema, MEMORY_ERROR, withMemory } from '@agent-learning/contracts';

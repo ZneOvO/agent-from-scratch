@@ -21,8 +21,8 @@ import { IndexedWorkspace } from '../../../apps/web/src/workspace/store';
 import { MemoryStore } from '../../../apps/web/src/workspace/memory-store';
 
 export const sessionDummySecret = ['dummy', 'session', 'never-real'].join('-');
-/** usage：服务商返回的真实用量，不写就是没返回。status：请求直接被拒绝。 */
-export type WireStep = { text?: string; urls?: string[]; /** 第七关起：按名字读 Skill（read_skill）。 */ skills?: string[]; /** 第八关起：别的工具调用，照原样发给后端（比如 remember）。 */ tools?: { name: string; arguments: Record<string, unknown> }[]; finishReason?: 'stop' | 'length'; usage?: { input: number; output?: number }; status?: number };
+/** usage：服务商返回的真实用量，不写就是没返回。reasoning：回答之前先写的思考。status：请求直接被拒绝。 */
+export type WireStep = { text?: string; reasoning?: string; urls?: string[]; /** 第七关起：按名字读 Skill（read_skill）。 */ skills?: string[]; /** 第八关起：别的工具调用，照原样发给后端（比如 remember）。 */ tools?: { name: string; arguments: Record<string, unknown> }[]; finishReason?: 'stop' | 'length'; usage?: { input: number; output?: number; reasoning?: number }; status?: number };
 export interface WireOptions { /** 指定网址给指定的页面内容，别的网址还是同一页。 */ pages?: Record<string, string>; steps?: WireStep[]; beforeModel?: () => Promise<void> | void; beforeTool?: () => Promise<void> | void; toolStatus?: number }
 /** 假线路：按顺序回答模型请求，网页请求除了 pages 里指定的，一律给同一页内容。刷新（换后端）以后接着原来的顺序答。 */
 export function sessionWire(options: WireOptions = {}) {
@@ -34,10 +34,10 @@ export function sessionWire(options: WireOptions = {}) {
       const body = JSON.parse(request.body!); bodies.push(body); requests.push(body.messages); await options.beforeModel?.();
       const step = options.steps?.[index] ?? { text: `answer-${index}` }; index++;
       if (step.status) return { status: step.status, headers: { 'content-type': 'application/json' }, body: { async *[Symbol.asyncIterator]() { yield encoder.encode('{}'); } }, close: async () => {} };
-      const usage = step.usage ? `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: step.usage.input, completion_tokens: step.usage.output ?? 0, total_tokens: step.usage.input + (step.usage.output ?? 0) } })}\n\n` : '';
+      const usage = step.usage ? `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: step.usage.input, completion_tokens: step.usage.output ?? 0, total_tokens: step.usage.input + (step.usage.output ?? 0), ...(step.usage.reasoning === undefined ? {} : { completion_tokens_details: { reasoning_tokens: step.usage.reasoning } }) } })}\n\n` : '';
       const calls = [...(step.urls ?? []).map(url => ({ name: 'read_webpage', arguments: JSON.stringify({ url }) })), ...(step.skills ?? []).map(name => ({ name: 'read_skill', arguments: JSON.stringify({ name }) })), ...(step.tools ?? []).map(call => ({ name: call.name, arguments: JSON.stringify(call.arguments) }))];
       const tool_calls = calls.length ? calls.map((call, i) => ({ index: i, id: `request-${index}-${i}`, type: 'function', function: call })) : undefined;
-      return { status: 200, headers: { 'content-type': 'text/event-stream' }, body: { async *[Symbol.asyncIterator]() { yield encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: tool_calls ? { tool_calls } : { content: step.text }, finish_reason: null }] })}\n\ndata: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: tool_calls ? 'tool_calls' : step.finishReason ?? 'stop' }] })}\n\n${usage}data: [DONE]\n\n`); } }, close: async () => {} };
+      return { status: 200, headers: { 'content-type': 'text/event-stream' }, body: { async *[Symbol.asyncIterator]() { if (step.reasoning) yield encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { reasoning_content: step.reasoning }, finish_reason: null }] })}\n\n`); yield encoder.encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: tool_calls ? { tool_calls } : { content: step.text }, finish_reason: null }] })}\n\ndata: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: tool_calls ? 'tool_calls' : step.finishReason ?? 'stop' }] })}\n\n${usage}data: [DONE]\n\n`); } }, close: async () => {} };
     }
     toolRequests.push(request.url.href); await options.beforeTool?.();
     return { status: options.toolStatus ?? 200, headers: { 'content-type': 'text/html' }, body: { async *[Symbol.asyncIterator]() { yield encoder.encode(options.pages?.[request.url.href] ?? `<html><head><title>Actual material</title></head><body><article>${'<p>Station mailing and timetable content.</p>'.repeat(50)}</article></body></html>`); } }, close: async () => {} };
@@ -108,10 +108,10 @@ export async function sessionPage(options: SessionPageOptions) {
   const model = solution.bindings.find(binding => binding.kind === 'model')!;
   if (model.kind !== 'model') throw Error('fixture binding');
   /** 像页面那样走"选连接 → 填 key"两步，把模型连接授权好。 */
-  async function connect(selectionVersion = 1): Promise<CredentialBindingStatus> {
+  async function connect(selectionVersion = 1, chosen = model): Promise<CredentialBindingStatus> {
     const scope = await ok('/canvas/connection-scope', { workspaceId, sessionId: session.sessionId, documentKey: 'session-fixture' });
-    const target = { ...scope, bindingId: model.bindingId, selectionVersion };
-    const connection = { id: 'model', provider: 'deepseek', endpoint: model.endpoint, model: model.model, options: { ...model.options } };
+    const target = { ...scope, bindingId: chosen.bindingId, selectionVersion };
+    const connection = { id: 'model', provider: 'deepseek', endpoint: chosen.endpoint, model: chosen.model, options: { ...chosen.options } };
     await ok('/canvas/connection', { target, connection });
     return (await ok<{ binding: CredentialBindingStatus }>('/canvas/connection-bind', { target, connection, secret: sessionDummySecret })).binding;
   }

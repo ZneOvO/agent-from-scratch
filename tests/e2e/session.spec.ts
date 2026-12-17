@@ -11,7 +11,7 @@ async function openSession(page: Page) {
 test('五轮都自己接线、运行，A、B 两份作品通过检查；改坏 A 就不通过，重做就通过', async ({ page, model }) => {
   test.setTimeout(400_000);
   await openSession(page); await connectModels(page); await tab(page, '会话');
-  for (const [name, topic] of [['A 寄信', 'mailing'], ['B 线路', 'timetable']] as const) { await create(page, name, topic); await useExample(page, '当前任务'); await button(page, '保存输入，先不运行').click(); }
+  for (const [name, topic] of [['A 寄信小测', 'mailing'], ['B 线路小测', 'timetable']] as const) { await create(page, name, topic); await useExample(page, '当前任务'); await button(page, '保存输入，先不运行').click(); }
   const before = model.requests.length;
   for (const round of [2, 3, 4, 5] as const) {
     await tab(page, '课程'); await button(page, `进入第 ${round} 轮`).click(); await wireRound(page, round);

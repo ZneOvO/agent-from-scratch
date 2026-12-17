@@ -48,6 +48,7 @@
 | 文档 | 内容 |
 | --- | --- |
 | [research/level-01-model-providers.md](research/level-01-model-providers.md) | 第一关选模型服务商时的资料核查 |
+| [research/thinking-mode.md](research/thinking-mode.md) | 各家思考模式的开关、强度、字段和传回要求 |
 | [research/level-03-webpage-reading.md](research/level-03-webpage-reading.md) | 第三关网页读取的调研 |
 | [research/level-04-*.md](research/) | 第四关的上下文容量、文档选择、工具结果消息 |
 | [新用户首次体验走查（2026-12-01）](plans/learner-experience/first-run-walkthrough-2026-12-01.md) | H1–H4 已处理；中、低优先级的问题还没处理，是现成的待办 |

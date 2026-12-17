@@ -355,9 +355,9 @@ describe('shared pre-dispatch budget, authorization and cancellation', () => {
     };
     const tooLong = start(runtime, prepared([node('call')], [], { maxContextCodePoints: 6 }), makeDeps());
     expect((await runtime.wait(tooLong)).diagnostics.at(-1)?.code).toBe('CONTEXT_LIMIT');
-    // Current requests reject 8193; an explicitly persisted legacy cap still rejects 513.
-    expect(prepared([node('call')]).limits.maxOutputTokens).toBe(8192);
-    for (const cap of [8192, 512]) {
+    // 超过这次运行的上限就不发：默认的上限和更小的上限都一样。
+    expect(prepared([node('call')]).limits.maxOutputTokens).toBe(32768);
+    for (const cap of [32768, 512]) {
       const tooManyTokens = start(runtime, prepared([node('call')], [], { maxOutputTokens: cap }), makeDeps({ ...modelRequest, maxOutputTokens: cap + 1 }));
       expect((await runtime.wait(tooManyTokens)).diagnostics.at(-1)?.code).toBe('OUTPUT_LIMIT');
       expect(runtime.getReport(tooManyTokens)!.budget.modelCalls).toBe(0);
@@ -372,7 +372,7 @@ describe('shared pre-dispatch budget, authorization and cancellation', () => {
   it('refuses unsupported binding capabilities before dispatch without probing a model', async () => {
     const runtime = createRuntimeService();
     const deps = dependencies({ call: async (_c, _i, context) => { await context.model.callModel({ ...modelRequest, requiredCapabilities: ['toolCalls'] }); return result(); } });
-    deps.model.describeBinding = binding => ({ bindingId: binding.bindingId, capabilities: { streaming: 'known', toolCalls: 'unknown', jsonOutput: 'unsupported' }, diagnostics: [] });
+    deps.model.describeBinding = binding => ({ bindingId: binding.bindingId, capabilities: { streaming: 'known', toolCalls: 'unsupported', jsonOutput: 'unknown' }, diagnostics: [] });
     deps.model.callModel = vi.fn();
     const id = start(runtime, prepared([node('call')]), deps);
     const report = await runtime.wait(id);

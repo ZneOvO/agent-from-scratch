@@ -37,7 +37,7 @@ const fail = (code: string, message: string, path: string[] = []): Result<never>
 /**
  * 课程目录在方案身份里的样子，固定成 0.5.0 的内容。
  * 目录文字和产品版本号不影响方案怎么运行，但第五关开放时已经把它们算进了配置指纹。
- * 固定住以后，登记新关卡、升版本号都不会让学习者做好的作品变成"旧方案"。不要改这里。
+ * 固定住以后，登记新关卡、升版本号不会平白让指纹变掉。
  */
 const COURSE_IDENTITY = { id: 'agent-learning', version: '1.2.0', productVersion: '0.5.0', title: '从零开始的 Agent 学习', futureRoute: [{ title: '已开放 · 前五关', description: '连接模型 → 组装消息 → 调用工具 → 搭建循环 → 会话与运行控制。' }, { title: '第六至十一关 · 尚未开放', description: '上下文管理与压缩 → Skill 与项目资源 → 长期记忆 → 编程工具与权限 → 子 Agent → 综合挑战。' }], levels: ['connect-model', 'compose-messages', 'call-tools', 'build-loop', 'session-control'].map(id => ({ id, version: '1.0.0' })) };
 export function dependency(kind: DependencySnapshot['kind'], ref: VersionedRef, value: unknown): DependencySnapshot {

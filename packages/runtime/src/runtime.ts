@@ -1,11 +1,11 @@
 import {
   CallRecordSchema, DiagnosticSchema, ExecutionEvidenceSchema, JsonValueSchema, ModelDeltaSchema, ModelRequestSchema, ModelResponseSchema,
   CANVAS_VERSION, CONTEXT_ERROR, PLATFORM_DEFAULTS, PreparedRunSchema, RunReportSchema, StepResultSchema, ToolInvocationSchema,
-  ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_VERSION, toolRequestsPerResponse, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, utf8ByteLength
+  ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_VERSION, toolRequestsPerResponse, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, usageWithoutReasoning, utf8ByteLength
 } from '@agent-learning/contracts';
 import type {
   ActivationOutput, BudgetUsage, CallRecord, CapabilityContext, CapabilityRegistration, ComponentGroup, ContentRef,
-  Diagnostic, ExternalCallContext, InputRef, JsonObject, JsonValue, ModelRequest, ModelResponse,
+  Diagnostic, ExternalCallContext, InputRef, JsonObject, JsonValue, ModelBinding, ModelRequest, ModelResponse,
   NodeSpec, PreparedRun, Result, RunHandle, RunObservation, RunReport, RunStatus, RuntimeDependencies, ExecutionEvidence,
   RuntimeService, TerminalRunStatus, ToolInvocation, ToolResult, Message, ToolExecutionBinding, ToolRequest
 } from '@agent-learning/contracts';
@@ -553,7 +553,7 @@ export class MemoryRuntimeService implements RuntimeService {
     if (window && !window.ok) throw new RuntimeFault(window.diagnostics[0] ?? diagnostic('SESSION_MODEL_WINDOW', 'Known model context-window fit failed.', 'unsupported_capability'));
     fixed.requiredCapabilities = [...new Set([...fixed.requiredCapabilities, ...registration.definition.requiredModelCapabilities, ...(fixed.tools.length ? ['toolCalls' as const] : [])])];
     const description = run.dependencies.model.describeBinding(structuredClone(binding));
-    for (const capability of fixed.requiredCapabilities) if (description.capabilities[capability] !== 'known') throw fault('MODEL_CAPABILITY', `Binding has no verified ${capability} support.`, 'unsupported_capability');
+    for (const capability of fixed.requiredCapabilities) if (description.capabilities[capability] === 'unsupported') throw fault('MODEL_CAPABILITY', `Binding does not support ${capability}.`, 'unsupported_capability');
     // No await occurs between authorization, budget reservation and adapter dispatch.
     this.reserveCall(run, activation, 'model');
     run.activationRequests.set(activation.id, structuredClone(fixed));
@@ -567,17 +567,18 @@ export class MemoryRuntimeService implements RuntimeService {
     const evidence = { activationId: activation.id, request: structuredClone(fixed), response: structuredClone(valid.data) };
     this.retainEvidence(run, evidence); run.evidence.modelCalls.push(evidence);
     run.session?.request(valid.data, fixed);
-    await this.checkWindow(run, activation, valid.data, fixed);
+    await this.checkWindow(run, activation, valid.data, fixed, binding);
     return valid.data;
   }
 
-  /** 教学窗口。先存下真实用量，再判断；超过就停，这次回答还没交给后面的组件，所以不会保存。写摘要的调用要读完整段旧内容，不受它限制，也不算“上一次的用量”。 */
-  private async checkWindow(run: Run, activation: Activation, response: ModelResponse, request: ModelRequest): Promise<void> {
+  /** 教学窗口。先存下真实用量，再判断；超过就停，这次回答还没交给后面的组件，所以不会保存。写摘要的调用要读完整段旧内容，不受它限制，也不算“上一次的用量”。思考不算在内。 */
+  private async checkWindow(run: Run, activation: Activation, response: ModelResponse, request: ModelRequest, binding: ModelBinding): Promise<void> {
     const window = run.prepared.limits.contextWindowTokens;
     if (window === undefined || run.prepared.program.groups?.some(group => group.nodeIds.includes(activation.node.id))) return;
-    await run.session?.usage(response, request, activation.controller.signal);
+    const counted = usageWithoutReasoning(binding, request.messages, response.usage);
+    await run.session?.usage(response.callId, counted, request, activation.controller.signal);
     this.ensureRunning(run, activation);
-    const input = response.usage?.inputTokens ?? null;
+    const input = counted.inputTokens;
     if (input !== null && input > window) this.exhaust(run, CONTEXT_ERROR.window, `这次发给模型 ${input} token，超过了教学窗口 ${window} token。运行停下了，这次的回答没有保存。`);
   }
 
@@ -723,6 +724,8 @@ export class MemoryRuntimeService implements RuntimeService {
       const value = usage[key];
       run.tokenUsage[key] = previous === null || value === null ? null : previous + value;
     }
+    const reasoning = [run.tokenUsage.reasoningTokens, usage.reasoningTokens];
+    if (reasoning.some(value => value != null)) run.tokenUsage.reasoningTokens = (reasoning[0] ?? 0) + (reasoning[1] ?? 0);
   }
 
   private addDiagnostic(run: Run, detail: Diagnostic, activation?: Activation): void {

@@ -3,7 +3,8 @@
 import { z } from 'zod';
 import { IdSchema, TimestampSchema } from './common';
 import { ModelRequestSchema, TokenUsageSchema } from './model';
-import type { Message } from './model';
+import { reasoningText } from './model';
+import type { Message, ModelBinding, TokenUsage } from './model';
 import { RunReportSchema } from './runtime';
 import type { SessionExecutionIdentity, SessionMessageGroup } from './session';
 
@@ -38,8 +39,22 @@ function wide(character: string): boolean {
   // 中文标点、全角字符，加上中日韩文字。
   return (code >= 0x3000 && code <= 0x303f) || (code >= 0xff00 && code <= 0xffef) || /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(character);
 }
+/** 不含思考：划分近期内容时，思考开没开，留下的对话都一样多。 */
 export function estimateMessageTokens(messages: readonly Message[]): number {
   return messages.reduce((sum, message) => sum + estimateTextTokens((message.content ?? '') + (message.role === 'assistant' ? (message.tool_calls ?? []).map(call => call.function.name + call.function.arguments).join('') : '')), 0);
+}
+
+/**
+ * 教学窗口看的用量：去掉思考。思考写多长，各家、各档强度差得很多，算进去，这一关的数字就对不上了。
+ * 服务商只给输入的总数，其中传回去的思考按字数估；输出里的思考用它返回的数。
+ * OpenAI 传回去的思考是加密的，没法按字数估，用当时报的 token 数。它多数型号只看这一轮里的思考，更早的不算。
+ */
+export function usageWithoutReasoning(binding: Pick<ModelBinding, 'options'>, messages: readonly Message[], usage: TokenUsage | null): Pick<TokenUsage, 'inputTokens' | 'outputTokens'> {
+  const turn = messages.findLastIndex(message => message.role === 'user');
+  const tokensOf = (message: Message, at: number) => message.role !== 'assistant' ? 0 : message.output_items ? (at > turn ? message.reasoning_tokens ?? 0 : 0) : estimateTextTokens(reasoningText(message));
+  const returned = binding.options.thinking === 'disabled' ? 0 : messages.reduce((sum, message, at) => sum + tokensOf(message, at), 0);
+  const less = (total: number | null | undefined, part: number) => total == null ? null : Math.max(0, total - part);
+  return { inputTokens: less(usage?.inputTokens, returned), outputTokens: less(usage?.outputTokens, usage?.reasoningTokens ?? 0) };
 }
 
 const tokens = z.number().int().nonnegative();

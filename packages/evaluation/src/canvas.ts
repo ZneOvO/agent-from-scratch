@@ -35,7 +35,7 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
   if (report.runId !== e.runId || fullCalls.length !== report.calls.length || new Set(fullCalls.map(c => c.record.callId)).size !== fullCalls.length) add('CALL_EVIDENCE_MISSING', '没找到这次运行完整的调用记录，请重新运行。');
   for (const call of fullCalls) {
     const c = call.record;
-    if (!same(c, report.calls.find(item => item.callId === c.callId)) || c.runId !== report.runId || c.origin !== s.origin || c.status !== 'completed' || !c.completedAt || !c.resultRef || c.error || c.finishReason === 'length') add('CALL_NOT_COMPLETE', c.kind === 'tool' && c.error ? '有一次工具调用没有成功，所以这次运行不能评测。请重新运行；如果是读网页失败，请确认要读的是课程里给出的网址。' : '这次调用没有完整结束，回复可能被截断了。请重新运行；回复太长时，把 LLM Call 的单次回复上限调大一些。');
+    if (!same(c, report.calls.find(item => item.callId === c.callId)) || c.runId !== report.runId || c.origin !== s.origin || c.status !== 'completed' || !c.completedAt || !c.resultRef || c.error || c.finishReason === 'length') add('CALL_NOT_COMPLETE', c.kind === 'tool' && c.error ? '有一次工具调用没有成功，所以这次运行不能评测。请重新运行；如果是读网页失败，请确认要读的是课程里给出的网址。' : '这次调用没有完整结束，回复可能被截断了。请重新运行；还是不行，就把 LLM Call 的单次回复上限调大，或者把思考强度调低。');
     for (const [value, ref] of [[call.request, c.requestRef], [call.response, c.resultRef]] as const) if (!ref || sha256Hex(JSON.stringify(value)) !== ref.digest || utf8ByteLength(JSON.stringify(value)) !== ref.byteLength) add('CALL_CONTENT_INVALID', '这次调用的记录对不上，请重新运行。');
   }
   for (const call of e.modelCalls) {

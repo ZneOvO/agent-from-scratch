@@ -22,9 +22,9 @@
 
 ## 现状
 
-- **代码是 0.8.0：纯网页版。** 没有服务器，没有安装包，构建出来是一组静态文件。第 1–8 关可以学完（第七、八关还没有入场教学页和演示），另有不需要 API key 的演示（地址后面加 `?demo`）。
+- **代码是 0.8.0：纯网页版。** 没有服务器，没有安装包，构建出来是一组静态文件。第 1–8 关可以学完（第七、八关还没有入场教学页，第七关也还没有演示），另有不需要 API key 的演示（地址后面加 `?demo`）。
 - **验证到什么程度**：第 1–6 关和演示都有端到端测试，第七、八关只有单元和集成测试，在真实的 Edge 里通过，模型回复是假的。第 1–3 关用真实模型通关过；第六关用真实模型走通过五轮，数字按实测调过（[记录](docs/plans/browser-only/phase7-checklist.md)）；第四、五关还没有，等项目负责人用自己的 key 走一遍（[清单](docs/plans/browser-only/phase3-checklist.md)）。
-- **接下来**：第 1–5 关已经换成“AI 驿站”主线，题目、资料、台词和员工卡都接上了（[设定](docs/plans/browser-only/storyline.md)，[细案](docs/plans/browser-only/levels-01-05-storyline-spec.md)）；第七关照[细案](docs/plans/browser-only/level-07-spec.md)做好了关卡本身，还差入场教学页和演示回放；第八关照[细案](docs/plans/browser-only/level-08-spec.md)做好了关卡本身，也还差入场教学页和演示回放。第 6–11 关都建在会话关卡的通用框架上，每关动手前先写一页关卡细案，确认以后再写代码。进度见[实施计划](docs/plans/browser-only/implementation-plan.md)第 10 节。
+- **接下来**：第 1–5 关已经换成“AI 驿站”主线，题目、资料、台词和员工卡都接上了（[设定](docs/plans/browser-only/storyline.md)，[细案](docs/plans/browser-only/levels-01-05-storyline-spec.md)）；第七关照[细案](docs/plans/browser-only/level-07-spec.md)做好了关卡本身，还差入场教学页和演示回放；第八关照[细案](docs/plans/browser-only/level-08-spec.md)做好了关卡本身，演示回放也做了，还差入场教学页。第 6–11 关都建在会话关卡的通用框架上，每关动手前先写一页关卡细案，确认以后再写代码。进度见[实施计划](docs/plans/browser-only/implementation-plan.md)第 10 节。
 - 还没有部署到公网，要等域名备案。旧的桌面版（0.4.0）在 git 历史里。
 
 ## 接手开发，从这里开始
@@ -115,7 +115,7 @@ corepack pnpm test:e2e
 - API key 默认只留在页面内存里，刷新或关掉页面就没了。勾选“记住连接”后存进这个浏览器的 IndexedDB，**没有加密**，公用电脑上不要勾。
 - key 只由浏览器直接发给你选的模型服务，不写进草稿、运行记录和日志。
 - 页面默认只能连本站和[名单里的模型服务](packages/integrations/README.md#默认名单)：DeepSeek、Command Code，以及 Kimi、阿里云百炼、OpenAI 等常用服务。别的地址要先点“信任这个地址并重新加载”。
-- 每一关都能用的只有 DeepSeek 和 Command Code 的指定模型。其他服务只能用在第一、二关。
+- 名单里的服务每一关都能用，也都能选思考模式和思考强度。只有 DeepSeek 和 Command Code 用真实 key 试过工具调用，别的还没试过。第三关起要用工具，请选支持工具调用的型号。
 - 导出的凭据文件含明文密钥，自己保管好，不要提交到 Git。
 - 0.4.0 桌面版的数据不迁移。
 

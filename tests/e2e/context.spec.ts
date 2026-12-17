@@ -19,7 +19,7 @@ test('第六关：第五关通过后解锁；五轮走完，公告漏了要求�
   // 开场先放剧情。模型连接沿用第五关的，员工按模型名称出场。
   await openLevel(page, '上下文管理与压缩', LEVEL);
   const story = page.getByRole('dialog', { name: /暴雨夜/ }); await expect(story).toBeVisible(); await story.getByRole('button', { name: '跳过' }).click(); await expect(story).toHaveCount(0);
-  const employee = page.locator('.employee-card'); await expect(employee).toContainText('DeepSeek');
+  const employee = page.locator('.employee-card:visible'); await expect(employee).toContainText('DeepSeek');
   const context = page.getByRole('region', { name: '上下文', exact: true }), card = page.locator('.current-task-card:visible');
   const run = async () => { await useExample(page, '当前任务'); await button(page, '开始运行').click(); await finished(page); };
   const enter = async (round: number) => { await tab(page, '课程'); await button(page, `进入第 ${round} 轮`).click(); };

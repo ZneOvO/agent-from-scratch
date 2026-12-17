@@ -68,22 +68,35 @@ const field = (label: string) => (screen.getByLabelText(label) as HTMLInputEleme
 const choose = (service: string) => fireEvent.change(screen.getByLabelText('模型服务'), { target: { value: service } });
 it('choosing a service fills in its address, asks for the model name and drops a key typed for another service', async () => {
   const h = await fixture(); render(<CanvasCredentialPanel {...h.props} />);
-  expect(field('模型服务')).toBe('deepseek'); expect(screen.queryByText(/这个服务目前只能用在第一、二关/)).toBeNull();
+  expect(field('模型服务')).toBe('deepseek'); expect(screen.queryByText(/这个服务还没有试过/)).toBeNull();
   fireEvent.change(screen.getByLabelText('API key'), { target: { value: dummy } });
   choose('Kimi');
   expect([field('服务地址'), field('模型名称'), field('API key')]).toEqual(['https://api.moonshot.cn/v1', '', '']);
-  expect(screen.getByText(/这个服务目前只能用在第一、二关/)).toBeTruthy();
+  expect(screen.getByText(/这个服务还没有试过/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText('API key'), { target: { value: dummy } }); fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));
   await screen.findByText(/还没有填模型名称/); expect(h.commit).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText('模型名称'), { target: { value: 'kimi-model' } }); fireEvent.change(screen.getByLabelText('API key'), { target: { value: dummy } }); fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));
   await waitFor(() => expect(h.controller.snapshot().ready).toBe(true));
   expect(h.commit.mock.lastCall![0].connection).toMatchObject({ provider: 'Kimi', endpoint: 'https://api.moonshot.cn/v1', model: 'kimi-model', options: {} });
 });
+it('picks a thinking mode and effort for any service; turning thinking off or changing service clears the effort', async () => {
+  const h = await fixture(); render(<CanvasCredentialPanel {...h.props} />);
+  const effort = () => screen.getByLabelText('思考强度') as HTMLSelectElement, pick = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  expect([field('思考模式'), field('思考强度')]).toEqual(['', '']); expect([...effort().options].map(option => option.value)).toEqual(['', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
+  pick('思考强度', 'high'); pick('思考模式', 'disabled'); expect(effort().value).toBe(''); expect(effort().disabled).toBe(true);
+  pick('思考模式', 'enabled'); pick('思考强度', 'max'); choose('OpenAI'); expect([field('思考模式'), field('思考强度')]).toEqual(['', '']);
+  // OpenAI 有一条自己的提醒。
+  expect(screen.getByText(/只给摘要/)).toBeTruthy();
+  choose('Kimi'); expect(screen.queryByText(/只给摘要/)).toBeNull(); pick('思考模式', 'enabled'); pick('思考强度', 'high');
+  pick('模型名称', 'kimi-model'); pick('API key', dummy); fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));
+  await waitFor(() => expect(h.controller.snapshot().ready).toBe(true));
+  expect(h.commit.mock.lastCall![0].connection.options).toEqual({ thinking: 'enabled', reasoningEffort: 'high' });
+});
 it('both verified services come back complete, and going back to DeepSeek is the same connection as before', async () => {
   const h = await fixture(); render(<CanvasCredentialPanel {...h.props} />);
   choose('commandcode');
-  expect([field('服务地址'), field('模型名称'), field('思考模式')]).toEqual(['https://api.commandcode.ai/provider/v1', 'deepseek/deepseek-v4.1-flash', 'disabled']);
-  choose('Kimi'); expect(field('思考模式')).toBe(''); choose('deepseek');
+  expect([field('服务地址'), field('模型名称'), field('思考模式')]).toEqual(['https://api.commandcode.ai/provider/v1', 'deepseek/deepseek-v4.1-flash', '']);
+  choose('Kimi'); choose('deepseek');
   fireEvent.change(screen.getByLabelText('API key'), { target: { value: dummy } }); fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));
   await waitFor(() => expect(h.controller.snapshot().ready).toBe(true));
   expect(h.commit.mock.lastCall![0].connection).toEqual(officialConnection('account-a'));

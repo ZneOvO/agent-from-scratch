@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { reasoningText } from '@agent-learning/contracts';
 import type { ModelRequest, ModelResponse } from '@agent-learning/contracts';
 import { HelpTip } from '../ui/HelpTip';
 import { MessageList, ToolSummary } from '../workspace/component-details/learner-views';
@@ -13,7 +14,7 @@ export function UsageLine({ calls }: { calls: readonly Call[] }) {
   const usage = useMemo(() => runUsage(calls), [calls]);
   if (!usage) return null;
   const about = usage.estimated ? '约 ' : '';
-  return <p className="usage-line" data-testid="usage-line">输入 {about}{formatTokens(usage.inputTokens)} token · 输出 {about}{formatTokens(usage.outputTokens)} token{usage.calls > 1 && `（${usage.calls} 次调用）`}<HelpTip topic="tokenUsage" />{usage.estimated && <small>模型服务没有返回用量，这是按字数估的。</small>}</p>;
+  return <p className="usage-line" data-testid="usage-line">输入 {about}{formatTokens(usage.inputTokens)} token · 输出 {about}{formatTokens(usage.outputTokens)} token{usage.reasoningTokens > 0 && `，其中思考 ${formatTokens(usage.reasoningTokens)}`}{usage.calls > 1 && `（${usage.calls} 次调用）`}<HelpTip topic="tokenUsage" />{usage.estimated && <small>模型服务没有返回用量，这是按字数估的。</small>}</p>;
 }
 
 export interface ContextCall {
@@ -47,7 +48,7 @@ export function ContextView({ calls, window, children }: { calls: readonly Conte
     {!usage ? <p role="alert">这条旧记录里没有能读的消息。</p> : <>
       {window
         ? <p className="context-total"><strong>已用 {Math.round(total / window.tokens * 100)}%</strong><span>{about}{formatTokens(total)} / {formatTokens(window.tokens)} token</span></p>
-        : <p className="context-total"><strong>{about}{formatTokens(total)} token</strong> 发给模型{usage.outputTokens !== null && `，收到 ${formatTokens(usage.outputTokens)} token`}</p>}
+        : <p className="context-total"><strong>{about}{formatTokens(total)} token</strong> 发给模型{usage.outputTokens !== null && `，收到 ${formatTokens(usage.outputTokens)} token${usage.reasoningTokens ? `（其中思考 ${formatTokens(usage.reasoningTokens)}）` : ''}`}</p>}
       <div className="context-meter">
         <div className="context-bar" role="img" aria-label={[...usage.parts.map(part => `${part.label} ${share(part.tokens, part.share)}`), ...over ? ['超出窗口'] : []].join('，')}>{usage.parts.map(part => <span key={part.id} data-part={part.id} style={{ flexGrow: part.tokens }} />)}{width > total && <span data-part="free" style={{ flexGrow: width - total }} />}</div>
         {window?.threshold && <i className="context-threshold" style={{ left: `${window.threshold.tokens / width * 100}%` }}><small>{window.threshold.percent}% 自动压缩</small></i>}
@@ -66,6 +67,6 @@ function Part({ part, share, tools }: { part: ContextPart; share: string; tools:
   const [open, setOpen] = useState(false);
   return <details data-part={part.id} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary><i aria-hidden="true" data-part={part.id} /><span>{part.label}</span><span>约 {formatTokens(part.tokens)}</span><span>{share}</span></summary>
-    {open && <div className="context-source" role="region" aria-label={`${part.label}的原文`} tabIndex={0}>{part.id === 'tools' ? <ToolSummary value={tools} /> : <MessageList messages={part.messages} />}</div>}
+    {open && <div className="context-source" role="region" aria-label={`${part.label}的原文`} tabIndex={0}>{part.id === 'tools' ? <ToolSummary value={tools} /> : part.id === 'reasoning' ? part.messages.map((message, index) => <pre key={index} className="detail-text">{message.role === 'assistant' && reasoningText(message)}</pre>) : <MessageList messages={part.messages} />}</div>}
   </details>;
 }

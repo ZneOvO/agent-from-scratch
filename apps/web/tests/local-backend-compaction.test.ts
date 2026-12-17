@@ -163,6 +163,15 @@ describe('教学窗口', () => {
   it('刚好等于窗口不算超', async () => {
     const { page } = await open([say('正好', 1000)]); await page.control.create('公告', 'notice'); await page.runTask(await configure(page, 4), '问一'); expect(page.run()!.status).toBe('completed');
   });
+  it('思考不算进窗口：传回去的按字数去掉，回答里的按服务商报的数去掉', async () => {
+    // 400 个汉字的思考，估 300 token。第二次报 1,200，去掉它是 900，放得下。
+    const steps = [{ ...say('回答一', 100, 320), reasoning: '想'.repeat(400), usage: { input: 100, output: 320, reasoning: 300 } }, { ...say('回答二'), reasoning: '再想', usage: { input: 1200, output: 60, reasoning: 50 } }];
+    const thinking = solution(4); for (const binding of thinking.bindings) if (binding.kind === 'model') binding.options = { thinking: 'enabled' };
+    const { page, wire } = await open(steps); await page.control.create('公告', 'notice'); const configuration = await configure(page, thinking);
+    await page.runTask(configuration, '问一'); expect(status(page, 4)).toMatchObject({ lastUsage: { inputTokens: 100, outputTokens: 20 }, usedTokens: 120 });
+    await page.runTask(configuration, '问二'); expect(page.run()!.status).toBe('completed'); expect(status(page, 4)).toMatchObject({ lastUsage: { inputTokens: 900, outputTokens: 10 }, usedTokens: 910 });
+    expect(wire.requests[1]!.find(message => message.role === 'assistant')).toEqual({ role: 'assistant', content: '回答一', reasoning_content: '想'.repeat(400) });
+  });
   it('服务商没返回用量：不拦，也不自动压缩', async () => {
     const { page, wire } = await open([{ text: '没有用量' }, { text: '还是没有' }]); await page.control.create('公告', 'notice'); await page.runTask(await configure(page, 4), '问一');
     expect(status(page, 4)).toMatchObject({ usedTokens: null, willCompact: false, remainingTokens: null, lastUsage: { inputTokens: null } }); expect(status(page, 4).lastUsage!.estimatedInputTokens).toBeGreaterThan(0);

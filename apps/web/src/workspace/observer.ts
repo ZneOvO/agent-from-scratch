@@ -3,7 +3,7 @@ import type { ApiClient, DisplayEvent, RunReport } from '@agent-learning/contrac
 import { ApiFailure } from '../api/client';
 import type { IndexedWorkspace, LocalTrace, RequestedModel, RunSummary } from './store';
 
-export function describeEvent(event: DisplayEvent): { text: string; delta: string; contentId?: string } {
+export function describeEvent(event: DisplayEvent): { text: string; delta: string; reasoning?: string; contentId?: string } {
   if (event.payload && typeof event.payload === 'object' && !Array.isArray(event.payload) && 'contentRef' in event.payload) {
     const ref = ContentRefSchema.safeParse(event.payload['contentRef']);
     if (ref.success) return { text: String(event.payload['summary'] ?? '大内容已单独保存'), delta: '', contentId: ref.data.contentId };
@@ -11,6 +11,7 @@ export function describeEvent(event: DisplayEvent): { text: string; delta: strin
   const parsed = RunEventSchema.safeParse(event);
   if (!parsed.success) return { text: `暂不支持的展示事件 ${event.type} / ${event.schemaVersion}\n${JSON.stringify(event.payload, null, 2)}`, delta: '' };
   if (parsed.data.type === 'model.delta' && parsed.data.payload.delta.kind === 'text') return { text: parsed.data.payload.delta.text, delta: parsed.data.payload.delta.text };
+  if (parsed.data.type === 'model.delta' && parsed.data.payload.delta.kind === 'reasoning') return { text: parsed.data.payload.delta.text, delta: '', reasoning: parsed.data.payload.delta.text };
   return { text: JSON.stringify(parsed.data.payload, null, 2), delta: '' };
 }
 export interface ObservationView { source?: 'live' | 'history'; connection?: 'connecting' | 'connected' | 'disconnected' | 'stopping'; trace: LocalTrace; report?: RunReport; summary?: RunSummary; models?: RequestedModel[]; message: string; active: boolean }

@@ -2,12 +2,12 @@
 // 数字和“下次会不会自动压缩”都来自 controller.contextStatus()，和运行时用的是同一套规则。
 import { useMemo, useState } from 'react';
 import type { CompactionRecord, SessionArchive } from '@agent-learning/contracts';
-import { applyCompaction, CONTEXT_BOUNDS, ModelRequestSchema } from '@agent-learning/contracts';
+import { applyCompaction, CONTEXT_BOUNDS, ModelRequestSchema, reasoningText } from '@agent-learning/contracts';
 import { compactionOptionsOf } from '../../../../../packages/authoring/src';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import { ContextView } from '../../context/ContextView';
 import type { ContextCall } from '../../context/ContextView';
-import { formatTokens } from '../../context/context-usage';
+import { formatTokens, withoutReasoning } from '../../context/context-usage';
 import type { CompactionAttempt, SessionContextStatus } from '../../local-backend/context-status';
 import { HelpTip } from '../../ui/HelpTip';
 import type { ContextLesson } from './page';
@@ -19,7 +19,9 @@ function currentContext(archive: SessionArchive, status: SessionContextStatus): 
     const last = archive.evidence.filter(item => item.envelope.payload.kind === 'request').map(item => ModelRequestSchema.safeParse(item.content.request)).findLast(item => item.success)?.data;
     const messages = [...last?.messages.filter(message => message.role === 'system') ?? [], ...status.messages];
     // 上一次的真实用量量的就是现在这份上下文时才用它；刚压缩完就只能估。
-    return { request: { messages, tools: last?.tools ?? [] }, usage: status.usedTokens === null ? null : { inputTokens: status.usedTokens, outputTokens: null, totalTokens: null }, firstRequest: { messages }, lastSent: last ?? null };
+    // 已用量存下来时就去掉了思考，这里只把消息里的思考去掉，不能再减一遍。
+    const plain = withoutReasoning({ request: { messages, tools: last?.tools ?? [] }, usage: null, firstRequest: { messages } });
+    return { ...plain, usage: status.usedTokens === null ? null : { inputTokens: status.usedTokens, outputTokens: null, totalTokens: null }, lastSent: last ?? null };
   } };
 }
 interface Props {
@@ -29,12 +31,14 @@ interface Props {
   onCompact(): void; onUndo(): void; onTry(options: CompactionOptions): void; onChoose(record: CompactionRecord): void;
 }
 export function ContextPanel({ archive, calls, status, attempt, lesson, round, disabled, onCompact, onUndo, onTry, onChoose }: Props) {
-  const now = useMemo(() => currentContext(archive, status), [archive, status]), all = useMemo(() => [...calls, now], [calls, now]);
+  const now = useMemo(() => currentContext(archive, status), [archive, status]), all = useMemo(() => [...calls.map(call => ({ ...call, read: () => { const content = call.read(); return content && withoutReasoning(content); } })), now], [calls, now]);
+  const thinks = useMemo(() => archive.history.messages.some(message => message.role === 'assistant' && reasoningText(message) !== ''), [archive]);
   const { compaction, usedTokens, windowTokens, threshold, remainingTokens, willCompact } = status;
   const here = attempt?.sessionId === archive.session.agentSessionId ? attempt : undefined, empty = archive.history.groups.length === 0;
   if (empty && calls.length === 0) return null;
   return <ContextView calls={all} window={{ tokens: windowTokens, threshold }}>
     {usedTokens !== null && usedTokens > windowTokens && <p className="context-next" data-tone="danger">放不下了：再接着运行，还会超出教学窗口停下来。先压缩。</p>}
+    {thinks && <p className="context-note">模型的思考不算在教学窗口里，这里没有列出来。</p>}
     {threshold && <p className="context-next">下次运行：{willCompact ? <><strong>会先自动压缩</strong>（上次用了 {formatTokens(usedTokens!)} token，超过 {formatTokens(threshold.tokens)}）</> : <><strong>不会自动压缩</strong>{remainingTokens !== null ? `（离阈值还差 ${formatTokens(remainingTokens)} token）` : '（刚压缩过，还没有新的用量）'}</>}</p>}
     {round >= lesson.compactFromRound && <div className="context-actions">
       <button className="primary" disabled={disabled || empty} onClick={onCompact}>压缩</button>

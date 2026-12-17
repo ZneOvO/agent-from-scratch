@@ -4,7 +4,7 @@
 // - 浏览器不等页面把数据写完，只能在页面被切走或关闭时尽量写。
 import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
-import { CanvasFault, ConnectionTargetSchema } from '@agent-learning/contracts';
+import { CanvasFault, ConnectionTargetSchema, ReasoningEffortSchema } from '@agent-learning/contracts';
 import type { ConnectionTarget } from '@agent-learning/contracts';
 import { stableJson } from '../../../../packages/capabilities/src';
 import { PageBridgeError } from '../workspace/page-bridge';
@@ -69,6 +69,7 @@ export function parseCredentialFile(file: unknown): Pick<Reference, 'connection'
   const options = record(item.options);
   for (const [key, value] of Object.entries(options)) {
     if (key === 'thinking') { if (value !== 'enabled' && value !== 'disabled') fail(); }
+    else if (key === 'reasoningEffort') { if (!ReasoningEffortSchema.safeParse(value).success) fail(); }
     else if (key === 'temperature' || key === 'topP') { if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > (key === 'topP' ? 1 : 2)) fail(); }
     else fail();
   }

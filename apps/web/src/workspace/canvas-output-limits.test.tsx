@@ -72,14 +72,15 @@ async function openWorkbench(levelId: string, tokens: number[], legacy = false, 
   return { view, api, store, workspaceId, upstream, before, openModel, saveModel, props, h, load: async () => (await store.load(workspaceId, levelId))! };
 }
 
-it.each([['connect-model', 8192], ['compose-messages', 8192], ['call-tools', 8192], ['build-loop', 8192]] as const)('%s uses the compiler cap for the field and newly added LLM', async (levelId, expectedCap) => {
+it.each(['connect-model', 'compose-messages', 'call-tools', 'build-loop'] as const)('%s uses the compiler cap for the field and the default for a newly added LLM', async levelId => {
+  const expectedCap = 32768, expectedDefault = 8192;
   const { view, load, openModel } = await openWorkbench(levelId, []);
   fireEvent.click(view.container.querySelector('[data-add="llm.call"]')!);
-  await waitFor(async () => expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')?.config.maxOutputTokens).toBe(expectedCap));
+  await waitFor(async () => expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')?.config.maxOutputTokens).toBe(expectedDefault));
   const current = await load(); await openModel(current.graph.nodes.find(n => n.kind === 'llm.call')!.id);
   expect(view.getByLabelText('单次回复上限').getAttribute('max')).toBe(String(expectedCap));
   // Complete a minimal legal exploration with the exact config produced by the UI.
-  const graph = inheritedDocument([expectedCap]).graph;
+  const graph = inheritedDocument([expectedDefault]).graph;
   graph.nodes.find(n => n.kind === 'llm.call')!.config = current.graph.nodes.find(n => n.kind === 'llm.call')!.config; graph.bindings = current.graph.bindings;
   expect(compile(levelId, graph).ok).toBe(true);
   graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens = expectedCap + 1;

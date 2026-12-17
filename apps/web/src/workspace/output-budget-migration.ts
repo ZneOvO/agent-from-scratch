@@ -1,4 +1,4 @@
-import { CANVAS_CURRENT_BUDGET, CANVAS_LEGACY_BUDGET, CanvasBudgetPolicySchema, NEW_MODEL_OUTPUT_TOKENS, SESSION_CURRENT_BUDGET, SESSION_LEGACY_BUDGET, SessionBudgetPolicySchema, canvasOutputBudget } from '@agent-learning/contracts';
+import { CANVAS_CURRENT_BUDGET, CANVAS_LEGACY_BUDGET, CanvasBudgetPolicySchema, MAX_MODEL_OUTPUT_TOKENS, NEW_MODEL_OUTPUT_TOKENS, SESSION_CURRENT_BUDGET, SESSION_LEGACY_BUDGET, SessionBudgetPolicySchema, canvasOutputBudget } from '@agent-learning/contracts';
 import type { Draft, OutputBudgetMigration } from '@agent-learning/contracts';
 import { ModelConfig, stableJson } from '../../../../packages/capabilities/src';
 import type { CanvasLearningDraft } from './canvas-store';
@@ -35,7 +35,7 @@ export function planBudgetMigration<T extends Working>(value: T, identity: strin
   }
   const originalPolicy = policy(value);
   const cap = canvas(value) ? canvasOutputBudget(levelId, CanvasBudgetPolicySchema.parse(originalPolicy ?? CANVAS_LEGACY_BUDGET))
-    : SessionBudgetPolicySchema.parse(originalPolicy ?? SESSION_LEGACY_BUDGET) === SESSION_CURRENT_BUDGET ? NEW_MODEL_OUTPUT_TOKENS : 4096;
+    : SessionBudgetPolicySchema.parse(originalPolicy ?? SESSION_LEGACY_BUDGET) === SESSION_CURRENT_BUDGET ? MAX_MODEL_OUTPUT_TOKENS : 4096;
   const models = nodes(value).filter(node => node.kind === 'llm.call');
   const changes: OutputBudgetMigration['changes'] = [];
   for (const node of models) {
