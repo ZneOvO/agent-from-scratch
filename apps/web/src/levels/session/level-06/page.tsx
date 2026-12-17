@@ -4,7 +4,7 @@ import { COMPACTION_TRIALS, contextManagementDefinition, keptRequirements } from
 import { parseRainNotice, RAIN_NOTICE_PROMPT } from '../../../../../../packages/levels/src/rain-notice';
 import type { SessionLevelPage, SessionWork } from '../page';
 import { sessionOutputs } from '../presentation';
-import { GENERAL_HELP, NOTICE_FORMAT, ROUND_COPY } from './copy';
+import { GENERAL_HELP, LOOKUP, NOTICE_FORMAT, ROUND_COPY } from './copy';
 import { NoticeView } from './Notice';
 import { nextStep, reaction } from './progress';
 
@@ -14,7 +14,7 @@ export function readNotices(archive: SessionArchive): SessionWork[] {
 }
 export const levelSixPage: SessionLevelPage = {
   definition: contextManagementDefinition, number: 6,
-  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, referenceLabels: {},
+  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},
   tutorialTopics: { 1: 'context-parts', 2: 'context-compact', 3: 'context-tradeoff', 4: 'context-auto', 5: 'context-notice' },
   inherited: '这是你第五关通过的方案，没有带上第五关的对话。',
   format: { fromRound: 5, title: '公告的格式', summary: NOTICE_FORMAT, detail: () => RAIN_NOTICE_PROMPT },

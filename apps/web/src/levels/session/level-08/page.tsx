@@ -4,7 +4,7 @@ import type { SessionArchive } from '@agent-learning/contracts';
 import { MEMORY_PROMPT, memoryDefinition, memoryToolsOfRound } from '../../../../../../packages/levels/src/memory-level';
 import type { SessionLevelPage, SessionWork } from '../page';
 import { sessionOutputs } from '../presentation';
-import { GENERAL_HELP, ROUND_COPY } from './copy';
+import { GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
 import { LetterView, MemoryComparison } from './MemoryLesson';
 import { nextStep, reaction } from './progress';
 
@@ -15,7 +15,7 @@ export function readLetters(archive: SessionArchive): SessionWork[] {
 }
 export const levelEightPage: SessionLevelPage = {
   definition: memoryDefinition, number: 8,
-  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, referenceLabels: {},
+  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},
   tutorialTopics: { 1: 'memory-gap', 2: 'memory-write', 3: 'memory-context', 4: 'memory-revise' },
   inherited: '这是你第七关通过的方案，带着 Skill 可用列表，没有带上第七关的对话。',
   works: { read: readLetters, View: LetterView },

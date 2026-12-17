@@ -124,27 +124,34 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
   expect((await databases(page)).filter(name => !name.startsWith('agent-learning-demo-') && !name.startsWith('agent-learning-canvas-runs-v1-test-'))).toEqual([]);
 });
 
-test('第五关演示：五轮走完，A、B 两份作品通过检查，退出后自己的进度不变', async ({ page, model }) => {
+test('第五关演示：跟着右边的引导走完六个任务，A、B 两份作品通过检查，退出后自己的进度不变', async ({ page, model }) => {
   test.setTimeout(400_000); // 回放是一小段一小段给的，五轮两个会话大约要三分钟。
   await page.goto('/?demo=session-control');
   await expect(page.getByRole('region', { name: '第五关工作区' })).toBeVisible({ timeout: 60_000 });
-  const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click();
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click(), guide = page.locator('.session-guide');
+  const pick = async (name: string) => { await page.locator('.session-list').getByRole('button', { name: new RegExp(name) }).click(); await expect(page.locator('.session-main h3').first()).toHaveText(name); };
+  // 课程页去掉了，没有“进入第 N 轮”。
+  await expect(page.getByRole('tab', { name: '课程', exact: true })).toHaveCount(0);
   await tab('会话');
   for (const [name, topic] of [['A 寄信', 'mailing'], ['B 线路', 'timetable']] as const) {
     await button(page, '新建会话').click(); const dialog = page.getByRole('dialog', { name: '新建会话' });
     await dialog.getByLabel('会话名称').fill(name); await dialog.getByLabel('主题').selectOption(topic); await dialog.getByRole('button', { name: '确定', exact: true }).click(); await expect(dialog).not.toBeVisible();
-    await button(page, '保存输入，先不运行').click(); // 第 1 轮只认识会话，不运行
+    await button(page, '保存输入，先不运行').click(); // 任务 1 只准备输入，不运行
   }
-  for (const round of [2, 3, 4, 5]) {
-    await tab('课程'); await button(page, `进入第 ${round} 轮`).click(); await tab('会话');
+  await pick('A 寄信');
+  // 任务 2–5：每个任务第一步先照旧跑的那次跳过，新组件在演示里替你接好，A、B 各跑一次。
+  for (const title of ['记进登记簿', '接着上次办', '客人补一句', '再排一件']) {
+    await guide.getByRole('button', { name: `下一个任务：${title}` }).click();
+    await guide.getByRole('button', { name: '跳过这一步' }).click();
     for (const name of ['A 寄信', 'B 线路']) {
-      await page.locator('.session-list').getByRole('button', { name: new RegExp(name) }).click(); await expect(page.locator('.session-main h3').first()).toHaveText(name);
+      await pick(name);
       await button(page, '开始运行').click();
       await expect(button(page, '停止当前工作区任务')).toBeVisible(); await expect(button(page, '停止当前工作区任务')).toHaveCount(0, { timeout: 90_000 });
       await expect(page.locator('.session-status')).toContainText(/空闲|运行完成/);
     }
   }
-  await tab('作品与评测'); await button(page, '选择作品并评测').click(); await page.getByRole('dialog', { name: '选择作品并评测' }).getByRole('button', { name: '开始评测' }).click();
+  await guide.getByRole('button', { name: '下一个任务：交付小测' }).click();
+  await button(page, '选择作品并评测').click(); await page.getByRole('dialog', { name: '选择作品并评测' }).getByRole('button', { name: '开始评测' }).click();
   await expect(page.getByRole('heading', { name: '两份作品都通过了' })).toBeVisible();
   expect(model.requests).toHaveLength(0);
   await page.getByRole('link', { name: '退出演示' }).first().click();
@@ -152,25 +159,32 @@ test('第五关演示：五轮走完，A、B 两份作品通过检查，退出�
   await expect(page.locator('#course-navigation .course-level').filter({ hasText: '组装消息' })).toHaveAttribute('data-state', 'locked');
 });
 
-test('第六关演示：不用先过第五关，五轮走完，装满、压缩、自动压缩都发生，公告通过', async ({ page, model }) => {
+test('第六关演示：不用先过第五关，跟着引导走完六个任务，装满、压缩、自动压缩都发生，公告通过', async ({ page, model }) => {
   test.setTimeout(400_000);
   await page.goto('/?demo=context-management');
   const story = page.getByRole('dialog', { name: /暴雨夜/ }); await expect(story).toBeVisible({ timeout: 60_000 }); await story.getByRole('button', { name: '跳过' }).click();
-  await expect(page.locator('.employee-card')).toContainText('DeepSeek');
+  await expect(page.locator('.employee-card').first()).toContainText('DeepSeek');
   const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click(), context = page.getByRole('region', { name: '上下文', exact: true }), stop = button(page, '停止当前工作区任务');
+  const guide = page.locator('.session-guide');
   const idle = async () => { await expect(stop).toHaveCount(0, { timeout: 90_000 }); await expect(page.locator('.session-status')).toContainText(/空闲|运行完成|运行失败/); };
   // 演示里输入框跟着进度填好下一条示例，直接点运行。
   const run = async () => { await expect(page.getByRole('textbox', { name: '当前任务文本' })).not.toHaveValue(''); await button(page, '开始运行').click(); await expect(stop).toBeVisible(); await idle(); };
-  const enter = async (round: number) => { await tab('课程'); await button(page, `进入第 ${round} 轮`).click(); await tab('会话'); };
+  // 进下一个任务；页面会跳到那个任务默认的那一页，这里都回到“会话”。
+  const next = async (title: string) => { await guide.getByRole('button', { name: `下一个任务：${title}` }).click(); await tab('会话'); };
   await tab('会话'); await button(page, '新建会话').click(); await page.getByRole('dialog', { name: '新建会话' }).getByRole('button', { name: '确定', exact: true }).click();
   await run(); await run();
-  await enter(2); await run(); await expect(context).toContainText('超出窗口'); await context.getByRole('button', { name: '压缩', exact: true }).click(); await expect(context).toContainText('已整理：约', { timeout: 60_000 }); await idle(); await run();
-  await enter(3); await context.getByRole('button', { name: '撤销这次压缩' }).click();
+  await next('装满了'); await run(); await expect(context).toContainText('超出窗口');
+  // 写便签：演示里压缩组件群替你接好了。
+  await next('写便签'); await context.getByRole('button', { name: '压缩', exact: true }).click(); await expect(context).toContainText('已整理：约', { timeout: 60_000 }); await idle(); await run();
+  await next('取舍'); await context.getByRole('button', { name: '撤销这次压缩' }).click();
   for (const name of ['甲：尽量短', '乙：尽量稳']) { const trial = context.getByRole('region', { name }); await trial.getByRole('button', { name: '试一次' }).click(); await expect(trial.getByRole('button', { name: '用这份' })).toBeVisible({ timeout: 60_000 }); await idle(); }
   await context.getByRole('region', { name: '乙：尽量稳' }).getByRole('button', { name: '用这份' }).click(); await expect(button(page, '正在用这份')).toBeVisible();
-  await enter(4); await run(); await expect(context).toContainText('会先自动压缩'); await run(); await expect(context).toContainText('不会自动压缩');
-  await enter(5); await run();
+  await next('自动压缩'); await run(); await expect(context).toContainText('会先自动压缩'); await run(); await expect(context).toContainText('不会自动压缩');
+  await next('交付公告'); await run();
   await tab('作品与评测'); await button(page, '选择作品并评测').click(); await page.getByRole('dialog', { name: '选择作品并评测' }).getByRole('button', { name: '开始评测' }).click();
-  await expect(page.getByRole('dialog', { name: /感谢信/ })).toBeVisible(); await page.getByRole('button', { name: '跳过' }).click(); await expect(page.getByRole('heading', { name: '作品通过了' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '作品通过了' })).toBeVisible();
+  // 收好信才算通关，感谢信这时才来。
+  await guide.getByRole('button', { name: '收好信' }).click();
+  await expect(page.getByRole('dialog', { name: /感谢信/ })).toBeVisible(); await page.getByRole('button', { name: '跳过' }).click();
   expect(model.requests).toHaveLength(0);
 });

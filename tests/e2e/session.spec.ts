@@ -1,20 +1,23 @@
 // 第五关的学习流程：五轮接线和运行、A/B 交付、刷新页面、两个标签页。模型的回复是假的，别的都是正式代码。
 import type { Page } from '@playwright/test';
 import type { CompletionSnapshot, SessionInput } from '@agent-learning/contracts';
-import { connectModels, create, deliver, finished, jumpToLastRound, running, select, tab, useExample, wireRound } from './session-page';
+import { connectModels, create, deliver, draft, finished, jumpToLastRound, running, select, tab, useExample, wireRound } from './session-page';
 import { button, expect, openCourse, openLevel, passCanvasLevels, stored, test } from './support';
 
 async function openSession(page: Page) {
   await openCourse(page); await passCanvasLevels(page); await openLevel(page, '会话与运行控制', 'session-control');
   await expect(page.getByRole('region', { name: '第五关工作区' })).toBeVisible();
 }
-test('五轮都自己接线、运行，A、B 两份作品通过检查；改坏 A 就不通过，重做就通过', async ({ page, model }) => {
+test('跟着右边的引导，每个任务都自己接线、运行，A、B 两份作品通过检查；改坏 A 就不通过，重做就通过', async ({ page, model }) => {
   test.setTimeout(400_000);
   await openSession(page); await connectModels(page); await tab(page, '会话');
   for (const [name, topic] of [['A 寄信小测', 'mailing'], ['B 线路小测', 'timetable']] as const) { await create(page, name, topic); await useExample(page, '当前任务'); await button(page, '保存输入，先不运行').click(); }
-  const before = model.requests.length;
-  for (const round of [2, 3, 4, 5] as const) {
-    await tab(page, '课程'); await button(page, `进入第 ${round} 轮`).click(); await wireRound(page, round);
+  await select(page, 'A 寄信小测'); // 任务 1 最后一步：切回 A
+  const before = model.requests.length, guide = page.locator('.session-guide');
+  for (const [round, title] of [[2, '记进登记簿'], [3, '接着上次办'], [4, '客人补一句'], [5, '再排一件']] as const) {
+    // 每个任务第一步先照旧跑的那次，这里跳过；页面随后放上半接好的新组件，再自己接线。
+    await guide.getByRole('button', { name: `下一个任务：${title}` }).click(); await guide.getByRole('button', { name: '跳过这一步' }).click();
+    await expect.poll(async () => (await draft(page)).editorState.fieldValues.sessionAdvanced).toBe(round); await wireRound(page, round);
     for (const name of ['A 寄信小测', 'B 线路小测']) {
       await select(page, name);
       if (!await page.getByRole('textbox', { name: '当前任务文本' }).inputValue()) await useExample(page, '当前任务');
@@ -34,6 +37,7 @@ test('五轮都自己接线、运行，A、B 两份作品通过检查；改坏 A
   }
   expect(model.requests.length).toBeGreaterThan(before); expect(model.requests.every(item => item.url === 'https://api.deepseek.com/chat/completions')).toBe(true);
 
+  await guide.getByRole('button', { name: '下一个任务：交付小测' }).click();
   const calls = model.requests.length; await deliver(page);
   await expect(page.getByRole('heading', { name: '两份作品都通过了' })).toBeVisible(); expect(model.requests).toHaveLength(calls);
   const completion = (await stored<CompletionSnapshot>(page, 'completionSnapshots')).find(item => item.levelId === 'session-control');

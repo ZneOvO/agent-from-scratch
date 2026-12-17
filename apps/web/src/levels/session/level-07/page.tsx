@@ -6,7 +6,7 @@ import { PARCELS_FAQ_PROMPT } from '../../../../../../packages/levels/src/parcel
 import { onlyRun, skillsDefinition, SKILLS_INPUTS } from '../../../../../../packages/levels/src/skills-level';
 import type { SessionLevelPage, SessionWork } from '../page';
 import { sessionOutputs } from '../presentation';
-import { FAQ_FORMAT, GENERAL_HELP, ROUND_COPY } from './copy';
+import { FAQ_FORMAT, GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
 import { FaqView } from './Faq';
 import { isFaq, nextStep, reaction } from './progress';
 
@@ -23,7 +23,7 @@ const latest = (text: string, fresh: boolean) => (archives: readonly SessionArch
 };
 export const levelSevenPage: SessionLevelPage = {
   definition: skillsDefinition, number: 7,
-  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, referenceLabels: {},
+  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},
   tutorialTopics: { 1: 'skills-list', 2: 'skills-read', 3: 'skills-switch' },
   inherited: '这是你第六关通过的方案，没有带上第六关的对话。',
   format: { fromRound: 3, title: '问答的格式', summary: FAQ_FORMAT, detail: () => EXAMPLE_SKILLS.find(item => item.name === 'faq-card')!.file },
