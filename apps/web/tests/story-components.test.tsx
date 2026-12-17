@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { EmployeeCard, LevelScenes, StaffPicker, StaffProvider, StoryDialog, createStaffStore, createStorySeen, useArrival, useScene } from '../src/story';
 import { EmployeePortrait } from '../src/story/EmployeePortrait';
 import { employeeFor } from '../src/story/employees';
-import type { StaffId } from '../src/story/employees';
+import type { EmployeeState, StaffId } from '../src/story/employees';
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
@@ -108,15 +108,31 @@ it('有动态帧就循环播放；减少动态效果时只加载并显示第 1 �
   expect(ui.container.querySelectorAll('img')).toHaveLength(1);
   act(() => { vi.advanceTimersByTime(1000); }); expect(current()).toBe('work-1');
 });
+it('换动作时，新图到齐以前先放着原来的，不会空着', () => {
+  const employee = { ...employeeFor({ id: 'whale', name: '' }), frames: { idle: 1, work: 2 } }, at = (state: EmployeeState) => <EmployeePortrait employee={employee} state={state} still={false} />;
+  const ui = render(at('idle')), load = (name: string) => fireEvent.load(ui.container.querySelector(`img[src$="${name}.webp"]`)!), current = () => ui.container.querySelector('img[data-current=true]')?.getAttribute('src');
+  load('idle-1'); ui.rerender(at('work')); expect(current()).toBe('/characters/whale/whale-idle-1.webp');
+  load('work-1'); expect(current()).toBe('/characters/whale/whale-idle-1.webp');
+  load('work-2'); expect(current()).toBe('/characters/whale/whale-work-1.webp'); expect(ui.container.querySelectorAll('img')).toHaveLength(2);
+  ui.rerender(at('idle')); expect(current()).toBe('/characters/whale/whale-idle-1.webp');
+});
+it('这个状态没有自己的帧时，放待机的帧，整体的小动作还在', () => {
+  const employee = employeeFor({ id: 'whale', name: '' }), shown = (state: EmployeeState) => {
+    const { art, motion } = render(<EmployeePortrait employee={employee} state={state} still={false} />).container.querySelector<HTMLElement>('.employee-portrait')!.dataset;
+    return [art, motion];
+  };
+  expect((['idle', 'work', 'full', 'tidy'] as const).map(shown)).toEqual([['idle', 'frames'], ['work', 'frames'], ['idle', 'drift'], ['idle', 'drift']]);
+});
 it('系统设置为减少动效时自动停下', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   const ui = render(<EmployeeCard model="deepseek-chat" />);
   expect(ui.container.querySelector('.employee-portrait')?.getAttribute('data-motion')).toBe('none');
 });
-it('图加载失败就换成剪影', () => {
+it('图加载失败先换成待机图，再失败才换成剪影', () => {
   const ui = render(<EmployeeCard model="deepseek-chat" reaction="level-06/start" />);
-  fireEvent.error(ui.container.querySelector('img')!);
-  expect(ui.container.querySelector('.employee-silhouette')).toBeTruthy(); expect(bubble()).toBe('来了，我先看看桌上有什么。');
+  const image = () => ui.container.querySelector('img');
+  fireEvent.error(image()!); expect(image()?.getAttribute('src')).toBe('/characters/whale/whale-idle-1.webp');
+  fireEvent.error(image()!); expect(ui.container.querySelector('.employee-silhouette')).toBeTruthy(); expect(bubble()).toBe('来了，我先看看桌上有什么。');
 });
 
 const line = () => document.querySelector('.story-text')?.textContent;
