@@ -92,7 +92,7 @@ header.bar{display:flex;align-items:center;gap:12px;flex:none;height:48px;paddin
 .staff{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-bottom:1px solid var(--line-soft);flex:none;background:var(--bg-subtle)}
 .staff .who{flex:1;min-width:0}
 .figure{width:76px;height:76px;flex:none;display:grid;place-items:center}
-.figure img{width:100%;height:100%;object-fit:contain}
+button.figure{border:0;background:none;padding:0}.model{display:block;line-height:1.4}.figure img{width:100%;height:100%;object-fit:contain}
 .figure.move img{animation:bob 2.4s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-3px)}}
 .name{display:flex;align-items:baseline;gap:6px}.name b{font-size:14px;font-weight:600}.name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bubble{position:relative;margin-top:6px;padding:7px 10px;border:1px solid var(--line);border-radius:14px;background:#fff;font-size:13px}
@@ -193,16 +193,21 @@ dialog:has(.pick){width:min(860px,calc(100vw - 32px))}
 <script>
 'use strict';
 const ART = { whale: '../../../apps/web/public/characters/deepseek/deepseek-idle-1.webp', dragon: '../../../apps/web/public/characters/gpt/gpt-idle-1.webp', cat: '../../work-products/characters/reference/cat.webp', reader: '../../work-products/characters/reference/reader.webp' };
-// 名字是暂定的，等负责人定。
+// 默认名字和性格是负责人定的，台词照抄细案第五节。选谁和连接哪个模型没有关系。
+const MODEL = 'deepseek-flash', SERVICE = 'DeepSeek';
 const STAFF = {
-  whale: { name: '阿汐', trait: '热心，嘴快，手脚勤', ring: '喂？是驿站吗？听说你们缺人！', face: [.21, .08, .51],
-    intro: ['站长好！我是{员工}，往后这根线就归我接。', '念信、查资料都交给我，我嘴快手也快。', '就是记性不牢，每通电话都像头一回。', '杂音别介意，是我的尾巴在扫地。', '第一通得您打过来。来信了就叫我。'] },
-  dragon: { name: '霜白', trait: '冷静，话少，讲究条理', ring: '您好，我来应聘。履历已按日期排好。', face: [.205, .07, .53],
-    intro: ['{员工}，今日到岗。站长，请多关照。', '我的习惯是先列清单，再动手。', '要求越具体，我交的东西越准。', '第一通请您打过来。我会接。'] },
-  cat: { name: '琉璃', trait: '机灵，好奇，爱一心二用', ring: '喂喂？这条线是新拉的吧，好清楚！', face: [.23, .07, .5],
-    intro: ['站长好，我是{员工}。两只耳朵都竖着呢。', '您一次说清几件事，我就按几件办。', '什么新鲜事都想看一眼，先办正事再看。', '不过每通电话都是新的，上一通我记不住。', '第一通您打过来，我保准接。'] },
-  reader: { name: '阿棠', trait: '安静，认真，想清楚再说', ring: '您好。请问……驿站还缺人吗？', face: [.24, .06, .5],
-    intro: ['站长好，我是{员工}。请多指教。', '我说话慢，想清楚了才开口。', '您给的材料，我会从头读到尾。', '只是放下电话，刚才的话就记不住了。', '第一通请您打来。我在听。'] },
+  whale: { name: 'DeepSeek', trait: '憨厚可爱', ring: '喂喂？是驿站吗？我、我想来上班！', face: [0.21,0.08,0.51],
+    intro: ['站长好！我是{员工}，往后这根线归我接。', '我不太会说漂亮话，念信可认真了。', '就是记性不牢，每通电话都像头一回。', '您要是听见扑通一声，那是我的尾巴。', '第一通得您打过来，我就守在电话边上。'],
+    chats: ['今天浪不大，适合多送几封信。', '尾巴刚才扫倒一摞信……已经捡回来了！', '要什么格式您直说，我老老实实照着写。', '您没写进信里的事，我是真不知道。', '您叫我先查，我就先查，一步一步来。', '做完别急着走，运行记录里都写着呢。', '夜班我不怕，鲸鱼睡觉只睡半边脑子。', '下雨不用给我送伞，我不怕湿。'] },
+  dragon: { name: 'GPT', trait: '沉稳冷静', ring: '您好，我来应聘。现在方便说话吗？', face: [0.205,0.07,0.53],
+    intro: ['站长，您好。我是{员工}。', '我的习惯是先列清单，再动手。', '要求越具体，我交的东西越准。', '每通电话都是新的，上一通我不会记得。', '第一通请您打过来。我会接。'],
+    chats: ['信按时间排，不按心情排。', '一次只改一处，才知道是哪处起了作用。', '“写好一点”不好量，“三条以内”就清楚了。', '让我写明出处，您核对起来也快。', '没通过不要紧。先看记录，再改方案。', '我没有生气，只是在想事情。', '别急，一件一件来，都会办完。', '今天三件事，办完两件。第三件是喝茶。'] },
+  cat: { name: 'Gemini', trait: '调皮活泼', ring: '喂喂？猜猜我是谁！……啊，我是来应聘的。', face: [0.23,0.07,0.5],
+    intro: ['站长！我是{员工}，两只耳朵都竖着呢。', '有好玩的信先给我，不好玩的也给我。', '您一次说清几件事，我就按几件办。', '不过每通电话都是新的，上一通记不住啦。', '第一通您打过来，看我接得多快！'],
+    chats: ['左眼看信，右眼看钟。开玩笑的。', '那根线我没咬，是它自己晃的。', '您问得越细，我答得越准。不信试试？', '一封信问三件事？编上号，我就不容易漏。', '您没给的资料我看不见，翻口袋也没有。', '想知道我收到了什么？运行记录里都有。', '尾巴竖起来，就是有新信了。', '刚才那声喵不是我。……好吧，是我。'] },
+  reader: { name: 'Claude', trait: '成熟优雅', ring: '您好，冒昧打扰。请问驿站还招人吗？', face: [0.24,0.06,0.5],
+    intro: ['站长，您好。我是{员工}，幸会。', '您慢慢说，我会听完再回。', '给我的材料，我会从头读到尾。', '只是电话一放下，方才的话就不记得了。', '第一通请您打来，我随时恭候。'],
+    chats: ['信我会读两遍。一遍看字，一遍看意思。', '先想，再写。多等一会儿，往往值得。', '要几条，请写明几条。说清楚也是体贴。', '同一句话换个问法，答案可能就不一样。', '我也会记错。要紧的数，请对一遍原文。', '花开了。夹一朵在书里，当书签。', '雨天适合读信，晴天适合回信。', '不必着急。茶还热着，信也还在。'] },
 };
 const LETTER = {
   2: { from: '第一位客人', text: '你好，我第一次寄信。要准备哪些东西？请用两句话告诉我。' },
@@ -247,12 +252,13 @@ const TASKS = {
   3: { title: '再来一封', stamp: '开业\n大吉', teach: '线不用动。换一封信，走的还是同一条路。', learned: '模型只看得到这一次递过去的话。上一通说过什么，这次没带，它就不知道。',
     steps: [
       { text: '点“运行”，回这封信', hint: '新来的信已经放进“本轮用户消息”。', done: s => s.done[3], help: () => run() },
-      { text: '看看{员工}这次收到了什么', hint: '双击 LLM Call，点“本轮详情”。找一找：上一封信在不在里面？', skip: ['不看了，收好信', () => closing()], done: s => s.looked, help: () => { openNode('llm', 'log'); } },
+      { text: '看看模型这次收到了什么', hint: '双击 LLM Call，点“本轮详情”。找一找：上一封信在不在里面？', skip: ['不看了，收好信', () => closing()], done: s => s.looked, help: () => { openNode('llm', 'log'); } },
       { text: '收好信，结束这一关', hint: '这一关在运行成功时就已经通过了。看够了再收。', button: ['收好信', () => closing()], done: s => s.finished, help: () => closing() },
     ] },
 };
 const who = () => S.staff?.name ?? '员工';
-const named = t => t.replaceAll('{员工}', /^[a-z\d]/i.test(who()) ? ` ${who()} ` : who());
+const han = c => /\p{Script=Han}/u.test(c ?? '');
+const named = t => t.replaceAll('{员工}', (_, at) => { const n = who(), latin = /^[a-z\d]/i.test(n); return (latin && han(t[at - 1]) ? ' ' : '') + n + (latin && han(t[at + 4]) ? ' ' : ''); });
 function steps() {
   const own = TASKS[S.task].steps, list = [];
   // 前面任务做好的东西后来缺了：不退回上一个任务，在最前面插一步。
@@ -278,9 +284,9 @@ function line() {
 function face(id, size) { const [x, y, w] = STAFF[id].face, full = size / w; return `<img alt="" src="${ART[id]}" style="width:${full}px;height:${full}px;left:${-x * full}px;top:${-y * full}px">`; }
 const avatar = () => S.staff ? `<span class="avatar">${face(S.staff.id, 36)}</span>` : `<span class="avatar ghost">${svg(I.person)}</span>`;
 function staffCard() {
-  return `<div class="staff">${S.staff ? `<span class="figure move"><img alt="" src="${ART[S.staff.id]}"></span>` : `<span class="figure ghost">${svg(I.person).replace('class="i"', 'class="i" style="width:44px;height:44px"')}</span>`}
-    <div class="who"><div class="name"><b>${S.staff ? esc(S.staff.name) : '电话那头还没有人'}</b>${S.staff ? `<small title="现在连的模型">deepseek-flash</small><button class="link" data-do="restaff" style="margin-left:auto;font-size:12px">换人 / 改名</button>` : ''}</div>
-    ${line() ? `<div class="bubble" role="status">${esc(line())} <span class="tag">台词</span></div>` : '<small>接通电话线，就会有人打来应聘。</small>'}</div></div>`;
+  return `<div class="staff">${S.staff ? `<button class="figure move" data-do="chat" title="和 ${esc(S.staff.name)} 聊一句"><img alt="" src="${ART[S.staff.id]}"></button>` : `<span class="figure ghost">${svg(I.person).replace('class="i"', 'class="i" style="width:44px;height:44px"')}</span>`}
+    <div class="who"><div class="name"><b>${S.staff ? esc(S.staff.name) : '电话那头还没有人'}</b>${S.staff ? '<button class="link" data-do="restaff" style="margin-left:auto;font-size:12px">换人 / 改名</button>' : ''}</div>${S.staff ? `<small class="model">${S.connected ? `正在用的模型：${MODEL}` : '还没接上模型'}</small>` : ''}
+    ${line() ? `<div class="bubble" role="status">${esc(S.chat ?? line())} <span class="tag">台词</span></div>` : '<small>接通电话线，就会有人打来应聘。</small>'}</div></div>`;
 }
 
 // ---------- 引导 ----------
@@ -288,7 +294,7 @@ function stuckCard() {
   if (S.run !== 'failed') return '';
   return `<div class="stuck"><b>这通没打通：401，API key 不对</b><p>刚才连接时，只是把 key 收下，没有试过。这是第一次真的用它，服务商不认。没打通的电话不收钱。</p>
     <ol><li>打开 LLM Call 的设置。</li><li>重新粘贴 key，看看有没有少复制一截、多带空格。</li><li>点“保存并连接”，再点“运行”。</li></ol>
-    <button data-do="fix">打开 LLM Call 的设置</button>${S.fails > 1 ? ' <small>还不行，就去平台重新建一个 key。</small>' : ''}</div>`;
+    <button data-do="fix">打开 LLM Call 的设置</button>${S.fails > 1 ? ` <small>还不行，就去 ${SERVICE} 平台重新建一个 key。</small>` : ''}</div>`;
 }
 function flow() {
   const on = (v, t) => `<span class="${v ? 'on' : ''}">${t}</span>`, ar = v => `<i class="${v ? 'on' : ''}">→</i>`;
@@ -309,7 +315,7 @@ function finishCard() {
   const html = `<div class="finish"><span class="stamp ${S.stampNew ? 'hit' : ''}">${t.stamp.replace('\n', '<br>')}</span><b>任务 ${S.task} 完成</b><p>${t.learned}</p><button class="primary" data-do="next">${next ? `下一个任务：${next.title}` : '进入第二关'}</button></div>`;
   return html;
 }
-const LOOKUP = [['申请 API key', 'platform.deepseek.com → 登录 → API keys → 新建并复制。key 像密码，只填在 LLM Call 里。'], ['电话打不通怎么办', '401：key 不对。402：没有余额，去平台充值。429：太频繁，等一会儿。连不上网：检查网络再试。'], ['花多少钱', '按 token 收费，输入和输出分开算，价格看服务商网站。只有点“运行”才花钱。'], ['换别家模型', '在“模型服务”里选一家，模型名称照那家的 API 文档填。'], ['记住连接和凭据文件', '默认刷新就忘。勾“记住连接”会存在这个浏览器里，没有加密，公用电脑别勾。'], ['画布怎么用', '拖组件、拖端口连线。选中按 Delete 删除，Ctrl+Z 撤销。']];
+const LOOKUP = [['申请 API key', 'platform.deepseek.com → 登录 → API keys → 新建并复制。key 像密码，只填在 LLM Call 里。'], ['电话打不通怎么办', '401：key 不对。402：没有余额，去 DeepSeek 平台充值。429：太频繁，等一会儿。连不上网：检查网络再试。'], ['花多少钱', '按 token 收费，输入和输出分开算，价格看服务商网站。只有点“运行”才花钱。'], ['换别家模型', '在“模型服务”里选一家，模型名称照那家的 API 文档填。'], ['记住连接和凭据文件', '默认刷新就忘。勾“记住连接”会存在这个浏览器里，没有加密，公用电脑别勾。'], ['画布怎么用', '拖组件、拖端口连线。选中按 Delete 删除，Ctrl+Z 撤销。']];
 const lookup = () => `<div class="look"><strong>随手查</strong>${LOOKUP.map(([a, b]) => `<details><summary>${a}</summary><p>${b}</p></details>`).join('')}<p style="margin-top:6px"><button class="link" data-do="opening">重看开场</button></p></div>`;
 function guideBody(compact = false) {
   const t = TASKS[S.task], letter = LETTER[S.task];
@@ -343,11 +349,11 @@ function llmSettings() {
 }
 function detailBody() {
   const id = S.opened, letter = LETTER[Math.max(2, S.task)], r = S.replied && REPLY[S.replied];
-  if (id === 'llm') return `<div class="sub" role="tablist"><button role="tab" aria-selected="${S.tab === 'set'}" data-tab="set">设置</button><button role="tab" aria-selected="${S.tab === 'log'}" data-tab="log">本轮详情</button></div><div class="scroll">${S.tab === 'set' ? llmSettings() : r ? `<b style="font-weight:600">发给模型的消息</b><div class="say"><small>用户</small>${esc(LETTER[S.replied].text)}</div><p style="color:var(--ink-muted)">只有这一条。${S.replied === 3 ? '上一封信和上一次的回答都不在里面。' : ''}</p><br><b style="font-weight:600">模型的回复</b><div class="say">${esc(r.text)}</div><small>输入 ${r.tokens[0]} token · 输出 ${r.tokens[1]} token</small>` : '<p>还没运行。运行以后，这里显示模型收到和送出的内容。</p>'}</div>`;
+  if (id === 'llm') return `<div class="sub" role="tablist"><button role="tab" aria-selected="${S.tab === 'set'}" data-tab="set">设置</button><button role="tab" aria-selected="${S.tab === 'log'}" data-tab="log">本轮详情</button></div><div class="scroll">${S.tab === 'set' ? llmSettings() : r ? `<b style="font-weight:600">发给模型的消息</b><div class="say"><small>用户</small>${esc(LETTER[S.replied].text)}</div><p style="color:var(--ink-muted)">只有这一条。${S.replied === 3 ? '上一封信和上一次的回答都不在里面。' : ''}</p><br><b style="font-weight:600">模型的回复（${MODEL}）</b><div class="say">${esc(r.text)}</div><small>输入 ${r.tokens[0]} token · 输出 ${r.tokens[1]} token</small>` : '<p>还没运行。运行以后，这里显示模型收到和送出的内容。</p>'}</div>`;
   if (id === 'input') return `<div class="scroll"><b style="font-weight:600">这次的来信</b><div class="say">${esc(letter.text)}</div><small>右边的“文本”把它送出去。</small></div>`;
   return `<div class="scroll"><b style="font-weight:600">收到的内容</b><div class="say">${r ? esc(r.text) : '还没有。运行以后，回答会到这里。'}</div></div>`;
 }
-const resultBody = () => { const r = S.replied && REPLY[S.replied]; return `<div class="scroll">${r ? `<small>来信</small><p style="margin:2px 0 10px;color:var(--ink-2)">${esc(LETTER[S.replied].text)}</p><div class="say reply"><small>回信 · 模型的回复</small>${esc(r.text)}</div><small>输入 ${r.tokens[0]} token · 输出 ${r.tokens[1]} token</small>${S.replied === 3 || S.task === 3 ? '<p style="margin-top:8px;color:var(--ink-muted)">token 是模型算长度的单位，大约一两个汉字算 1 个。话费就按它算。</p>' : ''}<p style="margin-top:14px"><button data-do="log">看模型收到了什么</button></p>` : '<p>还没有结果。点“运行”以后，这里显示模型的回答。</p>'}</div>`; };
+const resultBody = () => { const r = S.replied && REPLY[S.replied]; return `<div class="scroll">${r ? `<small>来信</small><p style="margin:2px 0 10px;color:var(--ink-2)">${esc(LETTER[S.replied].text)}</p><div class="say reply"><small>回信 · 模型的回复（${MODEL}）</small>${esc(r.text)}</div><small>输入 ${r.tokens[0]} token · 输出 ${r.tokens[1]} token</small>${S.replied === 3 || S.task === 3 ? '<p style="margin-top:8px;color:var(--ink-muted)">token 是模型算长度的单位，大约一两个汉字算 1 个。话费就按它算。</p>' : ''}<p style="margin-top:14px"><button data-do="log">看模型收到了什么</button></p>` : '<p>还没有结果。点“运行”以后，这里显示模型的回答。</p>'}</div>`; };
 const panelTitle = () => S.opened ? PART[S.opened].name : '运行结果';
 const panelOpen = () => Boolean(S.opened || S.results);
 const panelCard = () => `<section class="card grow" aria-label="${panelTitle()}"><div class="panel-head"><h2>${panelTitle()}</h2><button class="icon" data-do="close-panel" aria-label="关闭" title="关闭">${svg(I.close)}</button></div>${S.opened ? detailBody() : resultBody()}</section>`;
@@ -435,7 +441,7 @@ function connect() {
 }
 function run() {
   if (!(S.wires.a && S.wires.b && S.connected) || S.run === 'running') return;
-  S.run = 'running'; S.fixed = false; S.replied = null; S.results = false; S.live = 'input'; S.peek = false; render();
+  S.run = 'running'; S.chat = null; S.fixed = false; S.replied = null; S.results = false; S.live = 'input'; S.peek = false; render();
   const mine = S, next = (f, ms) => setTimeout(() => { if (S === mine) f(); }, ms);
   next(() => { S.live = 'llm'; render(); }, 600);
   if (S.wrongKey) return next(() => { S.run = 'failed'; S.fails++; S.live = null; S.opened = null; S.dot = true; render(); }, 1500);
@@ -459,7 +465,7 @@ function ringDialog(change = false) {
   const draw = () => {
     const d = show(`<header><h2>${change ? '换人，或者改个名字' : '电话响了，有人来应聘'}</h2><button data-x>${change ? '关闭' : '等会儿再选'}</button></header>
       <div class="pick">${Object.entries(STAFF).map(([k, p]) => `<button data-pick="${k}" aria-pressed="${k === id}"><img alt="" src="${ART[k]}"><b>${p.name}</b><small>${p.trait}</small><span>“${p.ring}”</span></button>`).join('')}</div>
-      <div class="rename"><label>叫什么？ <input id="nm" maxlength="8" value="${esc(name)}" placeholder="${STAFF[id].name}"></label><small>最多 8 个字，以后还能改。名字只用在台词里，模型不知道。</small></div>
+      <div class="rename"><label>叫什么？ <input id="nm" maxlength="12" value="${esc(name)}" placeholder="${STAFF[id].name}"></label><small>名字只用在台词里。不管选谁，回信的都是你接上的模型：${MODEL}。</small></div>
       <footer><button class="primary" data-ok data-focus>${change ? '就这样' : '就是她了'}</button></footer>`);
     d.querySelector('[data-x]').onclick = shut;
     d.querySelector('#nm').oninput = e => { name = e.target.value; };
@@ -476,7 +482,7 @@ function leaveDemo() {
 }
 
 // ---------- 事件 ----------
-const DO = { run, connect, results: () => { const on = !S.results; S.results = on; S.opened = null; S.peek = false; S.railTab = on ? 'results' : 'guide'; render(); }, 'close-panel': closePanel, peek: () => { S.peek = !S.peek; render(); }, hide: () => { S.hidden = true; S.dot = false; render(); }, show: () => { S.hidden = false; S.dot = false; render(); }, next: nextTask, fix: () => openNode('llm'), log: () => openNode('llm', 'log'), opening, restaff: () => ringDialog(true), demo: () => { S = fresh({ demo: true }); for (const k in pos) delete pos[k]; render(); opening(); }, leave: leaveDemo, reset: () => { S = fresh({ badKey: S.badKey }); for (const k in pos) delete pos[k]; render(); opening(); } };
+const DO = { run, connect, chat: () => { const pool = STAFF[S.staff.id].chats.filter(t => t !== S.chat), mine = S; S.chat = pool[Math.floor(Math.random() * pool.length)]; render(); clearTimeout(DO.timer); DO.timer = setTimeout(() => { if (S === mine) { S.chat = null; render(); } }, 8000); }, results: () => { const on = !S.results; S.results = on; S.opened = null; S.peek = false; S.railTab = on ? 'results' : 'guide'; render(); }, 'close-panel': closePanel, peek: () => { S.peek = !S.peek; render(); }, hide: () => { S.hidden = true; S.dot = false; render(); }, show: () => { S.hidden = false; S.dot = false; render(); }, next: nextTask, fix: () => openNode('llm'), log: () => openNode('llm', 'log'), opening, restaff: () => ringDialog(true), demo: () => { S = fresh({ demo: true }); for (const k in pos) delete pos[k]; render(); opening(); }, leave: leaveDemo, reset: () => { S = fresh({ badKey: S.badKey }); for (const k in pos) delete pos[k]; render(); opening(); } };
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t || t.closest('dialog')) return; const d = t.dataset;
   if (d.do) DO[d.do](); else if (d.part) addPart(d.part);
@@ -490,7 +496,7 @@ document.addEventListener('click', e => {
 });
 function jump(n) {
   const base = { demo: S.demo, badKey: S.badKey };
-  S = fresh(n === 1 ? base : { ...base, task: n, connected: true, wrongKey: S.badKey && !S.demo, staff: S.staff ?? { id: 'whale', name: '阿汐' }, nodes: n === 2 ? { llm: true } : { input: true, llm: true, output: true }, wires: n === 3 ? { a: true, b: true } : {}, done: n === 3 ? { 2: true } : {} }); wasDone = false; render();
+  S = fresh(n === 1 ? base : { ...base, task: n, connected: true, wrongKey: S.badKey && !S.demo, staff: S.staff ?? { id: 'whale', name: STAFF.whale.name }, nodes: n === 2 ? { llm: true } : { input: true, llm: true, output: true }, wires: n === 3 ? { a: true, b: true } : {}, done: n === 3 ? { 2: true } : {} }); wasDone = false; render();
 }
 document.addEventListener('change', e => { if (e.target.id === 'bad') { S.badKey = e.target.checked; S.wrongKey = S.badKey && S.connected && !S.demo; render(); } });
 document.addEventListener('input', e => { if (e.target.id === 'key') S.key = e.target.value; });
