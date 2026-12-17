@@ -25,12 +25,18 @@ function Silhouette() {
   </svg>;
 }
 
-/** 员工的样子：有帧就循环播放，缺图或加载失败就退回待机图，再没有就画剪影。纯装饰，名字由旁边的文字给出。 */
+/** 员工的样子：有帧就循环播放；缺图或加载失败就放待机的图，再加上这个状态的整体小动作；再没有就画剪影。纯装饰，名字由旁边的文字给出。 */
 export function EmployeePortrait({ employee, state, still }: { employee: Employee; state: EmployeeState; still: boolean }) {
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
+  const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set());
   const [tick, setTick] = useState(0);
-  const art = artwork(employee, state, broken);
-  const frames = still ? art?.frames.slice(0, 1) ?? [] : art?.frames ?? [];
+  const wanted = artwork(employee, state, broken), [held, hold] = useState<typeof wanted>(null);
+  const playing = (art: typeof wanted) => still ? art?.frames.slice(0, 1) ?? [] : art?.frames ?? [];
+  // 换动作时，新图到齐以前先放着原来的，不然人会消失一下。
+  const next = playing(wanted), ready = next.every(src => loaded.has(src));
+  if (ready && held?.frames[0] !== wanted?.frames[0]) hold(wanted);
+  const art = ready ? wanted : held ?? wanted;
+  const frames = ready || !held ? next : playing(held).filter(src => loaded.has(src));
   const moving = frames.length > 1;
   useEffect(() => {
     if (!moving) return;
@@ -38,8 +44,8 @@ export function EmployeePortrait({ employee, state, still }: { employee: Employe
     return () => clearInterval(timer);
   }, [moving]);
   const { x, y, size } = employee.face;
-  return <span className="employee-portrait" data-state={state} data-art={art?.state ?? 'silhouette'} data-motion={still ? 'none' : moving ? 'frames' : 'drift'}
+  return <span className="employee-portrait" data-state={state} data-art={art?.state ?? 'silhouette'} data-motion={still ? 'none' : moving && wanted?.state === state ? 'frames' : 'drift'}
     style={{ '--face-size': 1 / size, '--face-x': -x / size, '--face-y': -y / size } as CSSProperties}>
-    {art ? frames.map((src, index) => <img key={src} src={src} alt="" draggable={false} data-current={index === tick % frames.length} onError={() => setBroken(old => new Set(old).add(src))} />) : <Silhouette />}
+    {art ? [...new Set([...frames, ...next])].map(src => <img key={src} src={src} alt="" draggable={false} data-current={src === frames[tick % frames.length]} onLoad={() => setLoaded(old => new Set(old).add(src))} onError={() => setBroken(old => new Set(old).add(src))} />) : <Silhouette />}
   </span>;
 }

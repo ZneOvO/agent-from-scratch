@@ -1,26 +1,26 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { LineTag } from './EmployeeCard';
 import { EmployeePortrait, useStill } from './EmployeePortrait';
-import { employeeFor } from './employees';
+import { LineTag } from './LineTag';
 import { sceneFor } from './lines';
 import type { SceneKey } from './lines';
+import { useEmployee } from './staff';
 import { playExit } from '../ui/motion';
 import '../ui/ui.css';
 
 interface Props {
   /** 放哪一段。只收登记过的键，不收文字。 */
   scene: SceneKey;
-  /** 当前连接的模型名称。没连接传 null。 */
-  model: string | null;
+  /** 第一关用：还没选过员工时，人物画剪影。 */
+  vacant?: boolean;
   reduceMotion?: boolean;
   /** 看完、跳过、按 Esc 都走这里。 */
   onClose(): void;
 }
 
 /** 剧情对话框：一次一句。需要时才挂载，卸载时焦点回到原处。 */
-export function StoryDialog({ scene: key, model, reduceMotion, onClose }: Props) {
+export function StoryDialog({ scene: key, vacant = false, reduceMotion, onClose }: Props) {
   const id = useId(), dialog = useRef<HTMLDialogElement>(null), still = useStill(reduceMotion);
-  const employee = employeeFor(model), scene = sceneFor(key, employee);
+  const employee = useEmployee(vacant), scene = sceneFor(key, employee);
   const [{ at, picked }, go] = useState<{ at: number; picked: number | null }>({ at: 0, picked: null });
   const step = scene.steps[at]!, last = at === scene.steps.length - 1;
   const choosing = step.kind === 'choose' && picked === null;
@@ -42,7 +42,7 @@ export function StoryDialog({ scene: key, model, reduceMotion, onClose }: Props)
     }}>
     <header><div><small>剧情</small><h2 id={`${id}-title`}>{scene.title}</h2></div><button type="button" onClick={onClose}>跳过</button></header>
     <div className="story-body">
-      <div className="story-figure"><EmployeePortrait key={employee.name} employee={employee} state={step.kind === 'letter' ? 'idle' : 'talk'} still={still} /></div>
+      <div className="story-figure"><EmployeePortrait key={employee.id} employee={employee} state={step.kind === 'letter' ? 'idle' : 'talk'} still={still} /></div>
       <div className="story-words">
         <div id={`${id}-line`} aria-live="polite"><div className="story-line" key={`${at}:${picked}`}>
           {step.kind === 'letter'

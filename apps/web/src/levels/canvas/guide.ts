@@ -1,0 +1,125 @@
+// 画布关卡的任务和步骤：一关分几个任务，每个任务加一样新东西。这里只有规则，不画界面，不发请求。
+// 第一关先用，第 2–4 关照着做。怎么设计的见 docs/plans/browser-only/level-01-redesign-spec.md。
+import type { CanvasGraph, JsonObject, JsonValue } from '@agent-learning/contracts';
+import type { GuestLetter } from '../../../../../packages/levels/src/canvas-tasks';
+import type { ReactionKey } from '../../story';
+import type { TroubleKind } from './trouble';
+
+/** 页面现在的样子。步骤做没做到全看它，不记“做过没有”。 */
+export interface GuideSituation {
+  readonly graph: CanvasGraph;
+  /** 画布上的 LLM Call 都连上模型了。 */
+  readonly connected: boolean;
+  /** 选好员工了。 */
+  readonly hired: boolean;
+  /** 现在开着哪种组件的详情。没开是 null。 */
+  readonly inspected: string | null;
+  /** 这个任务的运行核对通过了。不用运行的任务一直是 false。 */
+  readonly passed: boolean;
+  /** 最后一个任务：看过模型收到了什么；收好信了。 */
+  readonly looked: boolean; readonly finished: boolean;
+}
+/** 步骤上的按钮。做什么由页面决定。 */
+export type GuideAction = 'ring' | 'finish';
+/** 演示里“帮我做这一步”做什么。走的是学习者自己动手时的同一条路，一次只做一步。 */
+export type GuideHelp =
+  /** 放上画布上还没有的那几种组件。 */
+  | { readonly does: 'add'; readonly kinds: readonly string[] }
+  /** 接上这一根线。输入端口上原来接着别的，就换掉。 */
+  | { readonly does: 'wire'; readonly wire: GuideWire }
+  /** 打开这种组件的详情。 */
+  | { readonly does: 'open'; readonly kind: string; readonly tab: 'configuration' | 'latest' }
+  /** 按“保存并连接”；选第一位员工；按“运行”；收好信。 */
+  | { readonly does: 'connect' | 'hire' | 'run' | 'finish' };
+export interface GuideStep {
+  readonly id: string;
+  /** 一步只写一个动作。 */
+  readonly text: string; readonly hint: string;
+  /** 折叠着的补充：标题和内容。 */
+  readonly more?: readonly [summary: string, text: string];
+  readonly action?: { readonly label: string; readonly does: GuideAction };
+  /** 不想做这一步，可以跳过去。 */
+  readonly skip?: { readonly label: string; readonly does: GuideAction };
+  /** 画布上哪两个端口该接起来，做这一步时会发亮。 */
+  readonly wire?: GuideWire;
+  readonly help: GuideHelp;
+  done(now: GuideSituation): boolean;
+}
+export type GuidePlacement = 'center' | { readonly beside: string; readonly side: 'left' | 'right' };
+export interface GuideWire { readonly from: GuidePort; readonly to: GuidePort }
+export interface GuidePort { readonly kind: string; readonly port: string }
+/** 引导里的小图：几个格子，中间是箭头。做到哪亮到哪。 */
+export type FigurePart = { readonly box: string; readonly on: boolean } | { readonly arrow: '→' | '←' | '✕'; readonly on: boolean };
+export interface GuideTask {
+  readonly title: string;
+  /** 做完盖的章，一行最多三四个字。 */
+  readonly stamp: readonly string[];
+  /** 客人的来信。它是题面，会交给模型。 */
+  readonly letter?: GuestLetter;
+  readonly teach: string;
+  readonly learned: string;
+  /** 这个任务里组件箱有哪些组件，其中哪些是新来的。 */
+  readonly opens: readonly string[]; readonly fresh: readonly string[];
+  /** 这个任务怎么算跑通：第几轮练习，或者最后的通关检验。不用运行的任务不写。 */
+  readonly run?: number | 'final';
+  figure(now: GuideSituation): readonly FigurePart[];
+  readonly steps: readonly GuideStep[];
+}
+export interface GuidedLevel {
+  readonly levelId: string;
+  readonly tasks: readonly GuideTask[];
+  /** 前面任务做好的东西后来缺了，就在最前面插这些步。 */
+  readonly repairs: readonly (GuideStep & { /** 从第几个任务起才算缺。 */ readonly from: number; needed(now: GuideSituation): boolean })[];
+  /** 组件箱底下的一句话。 */
+  shelfNote(task: number): string;
+  /** 点组件箱加进来的组件放哪：画布中间，或者某种组件的左边、右边。顺着消息走的方向摆，线不绕弯。 */
+  readonly placements: Readonly<Record<string, GuidePlacement>>;
+  /** 员工现在该说哪句。 */
+  reaction(now: GuideMood): ReactionKey | null;
+}
+/** 员工说哪句话要看的状态，都来自真实的运行。 */
+export interface GuideMood {
+  readonly task: number; readonly running: boolean;
+  readonly trouble: TroubleKind | null;
+  /** 同样的毛病又来了一次。 */
+  readonly again: boolean;
+  /** 打不通以后重新连过模型，还没再试。 */
+  readonly fixed: boolean;
+  /** 这个任务的运行通过了。 */
+  readonly passed: boolean;
+  readonly finished: boolean;
+}
+
+/** 学习者走到哪了。存在这一关的草稿里。 */
+export interface GuideProgress { readonly task: number; readonly looked: boolean; readonly finished: boolean }
+export const GUIDE_START: GuideProgress = { task: 1, looked: false, finished: false };
+/** 读草稿里的进度。没有、坏了或者超出范围，都从能接上的地方开始。 */
+export function guideProgress(state: JsonObject, tasks: number): GuideProgress {
+  const value = state.guide as JsonValue | undefined;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return GUIDE_START;
+  const task = Number.isInteger(value.task) ? Math.min(Math.max(Number(value.task), 1), tasks) : 1;
+  return { task, looked: value.looked === true, finished: value.finished === true };
+}
+export const withGuide = (state: JsonObject, guide: GuideProgress): JsonObject => ({ ...state, guide: { ...guide } });
+
+export interface GuideView {
+  readonly task: GuideTask; readonly number: number;
+  readonly steps: readonly { readonly step: GuideStep; readonly done: boolean }[];
+  /** 当前这一步是第几个，从 0 数。都做完了是 -1。 */
+  readonly at: number;
+  readonly figure: readonly FigurePart[];
+}
+export function guideView(level: GuidedLevel, progress: GuideProgress, now: GuideSituation): GuideView {
+  const task = level.tasks[progress.task - 1]!;
+  // 这个任务已经跑通了，就算做完。后来线断了、组件删了，等到下一个任务再补。
+  const ran = now.passed ? task.steps.findIndex(step => step.id === 'run') : -1;
+  const repair = ran >= 0 || progress.task === level.tasks.length && progress.finished ? undefined : level.repairs.find(step => progress.task >= step.from && step.needed(now));
+  const steps = [...(repair ? [{ step: repair, done: false }] : []), ...task.steps.map((step, index) => ({ step, done: index <= ran || step.done(now) }))];
+  return { task, number: progress.task, steps, at: steps.findIndex(item => !item.done), figure: task.figure(now) };
+}
+
+export const has = (graph: CanvasGraph, kind: string): boolean => graph.nodes.some(node => node.kind === kind);
+export function wired(graph: CanvasGraph, { from, to }: GuideWire): boolean {
+  const kind = (id: string) => graph.nodes.find(node => node.id === id)?.kind;
+  return graph.edges.some(edge => edge.kind === 'data' && edge.from.port === from.port && edge.to.port === to.port && kind(edge.from.nodeId) === from.kind && kind(edge.to.nodeId) === to.kind);
+}

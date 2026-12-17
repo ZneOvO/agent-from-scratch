@@ -1,9 +1,56 @@
 // 演示：没有 key 也能看完第 1–5 关，而且不碰学习者自己的进度。
-import { button, databases, expect, openResults, test } from './support';
+import type { Page } from '@playwright/test';
+import { button, closeModelConnection, databases, expect, FAKE_KEY, fillConnection, openCourse, openModelConnection, openResults, test } from './support';
 
-const levels = [['connect-model', '连接模型'], ['compose-messages', '组装消息'], ['call-tools', '调用工具'], ['build-loop', '搭建循环']] as const;
+/** 每个库里存的东西，拼成一段文字，用来找不该出现的内容。 */
+const everything = (page: Page) => page.evaluate(async () => {
+  const parts = [JSON.stringify({ ...localStorage })];
+  for (const { name } of await indexedDB.databases()) { const db = await new Promise<IDBDatabase>(resolve => { const open = indexedDB.open(name!); open.onsuccess = () => resolve(open.result); }); for (const table of db.objectStoreNames) parts.push(JSON.stringify(await new Promise(resolve => { const all = db.transaction(table).objectStore(table).getAll(); all.onsuccess = () => resolve(all.result); }))); db.close(); }
+  return parts.join('\n');
+});
+/** 演示第一关：一路点“帮我做这一步”，直到盖上大章。 */
+async function walkFirstLevel(page: Page) {
+  const help = async (step: string) => { await expect(page.locator('.guide-announce')).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };
+  await help('把 LLM Call 放到画布上'); await help('双击 LLM Call'); await help('粘贴 API key');
+  await expect(page.locator('.guide-announce')).toContainText('任务 1 完成'); await page.locator('.guide-strip').click(); await button(page, '下一个任务：回第一封信').click();
+  await help('放上“本轮用户消息”'); await help('把信接到电话线上'); await help('把回答接到出口'); await help('点右上角的“运行”');
+  await expect(page.locator('.guide-announce')).toContainText('任务 2 完成', { timeout: 60_000 }); await page.locator('.guide-strip').click(); await button(page, '下一个任务：再来一封').click();
+  await help('回这封信'); await help('看看模型这次收到了什么'); await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
+}
+test('第一关演示：从空画布开始，一路“帮我做这一步”到通关；带走以后填上自己的 key，运行一次就算通关', async ({ page, model }) => {
+  await page.goto('/?demo=connect-model');
+  await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 }); await expect(page.locator('.canvas-node')).toHaveCount(0);
+  await page.locator('.guide-announce').waitFor({ state: 'attached' });
+  await walkFirstLevel(page);
+  // 三个组件从左到右摆成一排，没有叠在一起。
+  const left = async (kind: string) => (await page.locator(`.canvas-node[data-node-id^="${kind}-"]`).boundingBox())!.x; expect(await left('input-current')).toBeLessThan(await left('llm-call')); expect(await left('llm-call')).toBeLessThan(await left('output'));
+  expect(model.requests).toHaveLength(0);
+  expect((await databases(page)).filter(name => !name.startsWith('agent-learning-demo-') && !name.startsWith('agent-learning-canvas-runs-v1-test-'))).toEqual([]);
+  // 演示里通关不算数：回去以后第二关还锁着。
+  await page.getByRole('link', { name: '退出演示' }).first().click(); await expect(page.getByRole('dialog', { name: '把演示里搭好的带走吗？' })).toContainText('3 个组件、2 根线'); await button(page, '带走').click();
+  await expect(page).toHaveURL(url => !url.search.includes('demo')); await expect(page.getByText('演示里搭好的已经放进来了')).toBeVisible();
+  await expect(page.locator('.react-flow__edge')).toHaveCount(2); await expect(page.locator('.guide-announce')).toContainText('任务 3 · 第 1 / 4 步。重新接上电话线'); await expect(button(page, '运行')).toBeDisabled();
+  const second = page.locator('#course-navigation .course-level').filter({ hasText: '组装消息' }); await expect(second).toHaveAttribute('data-state', 'locked');
+  await openModelConnection(page); await expect(page.locator('.connection-phase')).toHaveText('未连接'); await fillConnection(page); await closeModelConnection(page);
+  await button(page, '运行').click(); await expect(page.locator('.guide-strip')).toContainText('看看模型这次收到了什么', { timeout: 60_000 }); await expect(second).toHaveAttribute('data-state', 'open');
+  expect(model.requests).toHaveLength(1); expect(model.requests[0]!.authorization).toBe(`Bearer ${FAKE_KEY}`); expect(await everything(page)).not.toContain(FAKE_KEY);
+});
+test('自己已经搭了一半：带回来默认不换，勾了才换，还能换回去；去看演示前提醒 key 会没', async ({ page }) => {
+  await openCourse(page); await page.locator('[data-add="llm.call"]').click(); await openModelConnection(page); await fillConnection(page); await closeModelConnection(page);
+  await page.getByRole('link', { name: '看演示', exact: true }).click(); await expect(page.getByRole('dialog', { name: '回来以后要重新填 key' })).toBeVisible(); await button(page, '去看演示').click();
+  await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 }); await walkFirstLevel(page);
+  await page.getByRole('link', { name: '退出演示' }).first().click(); await button(page, '带走').click();
+  await expect(page.getByRole('dialog', { name: '演示里搭的，要换进来吗？' })).toBeVisible({ timeout: 60_000 }); await expect(page.locator('.canvas-node')).toHaveCount(1); await button(page, '留着现在的').click();
+  await expect(page.locator('.canvas-node')).toHaveCount(1);
+  // 当时没换，还能从课程目录里再带。
+  await button(page, '打开目录').click(); await button(page, '把演示里搭好的带过来').click(); await page.getByRole('checkbox', { name: '换成演示里的' }).check(); await button(page, '换进来').click();
+  await expect(page.locator('.canvas-node')).toHaveCount(3); await openResults(page); await button(page, '换回带走以前的方案').click(); await button(page, '换回来').click();
+  await expect(page.locator('.canvas-node')).toHaveCount(1); await page.reload(); await expect(page.locator('.canvas-node')).toHaveCount(1);
+});
+
+const levels = [['compose-messages', '组装消息'], ['call-tools', '调用工具'], ['build-loop', '搭建循环']] as const;
 for (const [id, title] of levels) {
-  test(`第 1–4 关演示：${title}`, async ({ page, model }) => {
+  test(`第 2–4 关演示：${title}`, async ({ page, model }) => {
     await page.goto(`/?demo=${id}`);
     await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('region', { name: `${title}工作台` })).toBeVisible();
@@ -15,7 +62,7 @@ for (const [id, title] of levels) {
     // 结果弹窗出来得晚一点，先等到它再关，不然它会盖住后面要点的按钮。
     const result = page.locator('dialog[data-feedback-dialog]'); await expect(result).toBeVisible(); await page.keyboard.press('Escape'); await expect(result).toBeHidden(); await openResults(page);
     await expect(page.getByTestId('usage-line')).toContainText('按字数估的');
-    const context = page.getByRole('region', { name: '上下文', exact: true }); await expect(context).toHaveCount(id === 'connect-model' ? 0 : 1);
+    const context = page.getByRole('region', { name: '上下文', exact: true }); await expect(context).toHaveCount(1);
     if (id === 'call-tools') await expect(context).toContainText('工具定义');
     if (id === 'build-loop') {
       await expect(context).toContainText('工具结果'); await context.getByRole('button', { name: '上一次' }).click();
@@ -52,7 +99,7 @@ test('第五关演示：五轮走完，A、B 两份作品通过检查，退出�
   await expect(page.getByRole('heading', { name: '两份作品都通过了' })).toBeVisible();
   expect(model.requests).toHaveLength(0);
   await page.getByRole('link', { name: '退出演示' }).first().click();
-  await expect(page).toHaveURL(url => !url.search.includes('demo')); await expect(page.locator('.tutorial-entry')).toHaveAttribute('data-level', 'connect-model');
+  await expect(page).toHaveURL(url => !url.search.includes('demo')); await expect(page.getByRole('region', { name: '连接模型工作台' })).toBeVisible();
   await expect(page.locator('#course-navigation .course-level').filter({ hasText: '组装消息' })).toHaveAttribute('data-state', 'locked');
 });
 

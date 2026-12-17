@@ -149,12 +149,13 @@
 - `tests/fixtures/level05/page.ts`：会话关卡测试共用的夹具。一个“页面”是一份本地后端加一个会话控制；传同一个浏览器再建一个，就是刷新后的新页面。
 - `session-presence.test.ts`：Web Locks 那一层，用按规范行为写的替身。
 
-演示（`apps/web/src/demo/`）用的也是这个本地后端，只是换了三样：宿主换成回放（`createReplayIntegrations`，来源 `test`）、会话关卡交付检查认的来源换成 `test`、记住的连接存进演示自己的库。对应的测试：
+演示（`apps/web/src/demo/`）用的也是这个本地后端，只是换了四样：宿主换成回放（`createReplayIntegrations`，来源 `test`）、每一关都开着也不用先做练习（`everyLevelOpen`）、会话关卡交付检查认的来源换成 `test`、记住的连接存进演示自己的库。对应的测试：
 
-- `demo-levels.test.ts`：准备演示工作区（第 1–4 关 18 次运行全部通过并评测成功）、重复准备不重跑也不覆盖改过的草稿、工作区来源不是 `test` 时拒绝准备。
-- `demo-session.test.ts`：第五关用回放从第 1 轮走到 A/B 交付通过。
+- `demo-levels.test.ts`：参考方案配上回放，第 1–4 关的练习和正式题全部通过；每一关都开着；准备时不运行、不覆盖改过的草稿；工作区来源不是 `test` 时拒绝准备。
+- `demo-carry.test.tsx`（jsdom）：能带走什么、回来怎么放、怎么换回去；进出演示该问的都问。
+- `demo-session.test.ts`：没做过第四关也能进第五关，用回放从第 1 轮走到 A/B 交付通过。
 - `demo-context.test.ts`：第六关没做过第五关也能进，用回放走完五轮并交付；压缩时丢了要求，公告会漏。
-- `demo-page.test.tsx`（jsdom）：不填 key 打开演示页面，第一关运行并评测通过；按地址直接打开第五关；第五关照参考接线走到第 2 轮；学习页面上有进演示的入口；演示里不打开学习者的库。
+- `demo-page.test.tsx`（jsdom）：不填 key 打开演示页面，第一关从空画布一路“帮我做这一步”到通关；按地址直接打开第五关；第五关照参考接线走到第 2 轮；学习页面上有进演示的入口；演示里不打开学习者的库。
 - `demo-entry.test.tsx`：地址怎么认、进出演示的链接、连接面板上的入口。
 - `demo-fixture.ts`：共用夹具。
 

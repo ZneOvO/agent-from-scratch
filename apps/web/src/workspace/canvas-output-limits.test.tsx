@@ -8,7 +8,7 @@ import { connectionFixture, workspaceId } from '../../tests/connection-fixture';
 import { markStorySeen } from '../../tests/story-seen';
 import { canvasExplorationLimits, compileCanvasForExecution } from '../../../../packages/authoring/src';
 import { createCapabilityRegistry, teachingComponentsForLevel } from '../../../../packages/capabilities/src';
-import { canvasFixedInput, getCanvasTaskSet, publishedPackages } from '../../../../packages/levels/src';
+import { CONNECT_LETTERS, canvasFixedInput, getCanvasTaskSet, publishedPackages } from '../../../../packages/levels/src';
 import { HttpApiClient } from '../api/client';
 import { officialConnection } from '../credentials/connection-controller';
 import { emptyCanvas, defaultConfig } from '../editor/sharedcanvas';
@@ -46,7 +46,7 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   vi.spyOn(canvasApi, 'catalog').mockImplementation(async levelId => {
     const taskSet = getCanvasTaskSet(levelId)!;
-    return { taskSet, available: true, lockedReason: null, teaching: { completedRounds: 0, totalRounds: taskSet.teachingRounds, currentRound: 1, readyForCases: false } };
+    return { taskSet, available: true, passed: false, lockedReason: null, teaching: { completedRounds: 0, totalRounds: taskSet.teachingRounds, currentRound: 1, readyForCases: false } };
   });
   vi.spyOn(canvasApi, 'lastPassed').mockResolvedValue({ completion: null, execution: null });
   vi.spyOn(canvasApi, 'compile').mockImplementation(async request => ({ ...compile(request.levelId, request.graph), inputIdentity: undefined }));
@@ -54,12 +54,14 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-async function openWorkbench(levelId: string, tokens: number[], legacy = false, automatic = false, suspended = false, checked?: CanvasLearningDraft['outputBudgetMigration']) {
+async function openWorkbench(levelId: string, tokens: number[], legacy = false, automatic = false, suspended = false, task = 2, checked?: CanvasLearningDraft['outputBudgetMigration']) {
   const store = new CanvasWorkspaceStore(), h = connectionFixture(officialConnection(), [officialConnection()]);
   const upstream = inheritedDocument(tokens), before = structuredClone(upstream);
   const draft = newCanvasLearningDraft(officialConnection(), 'hello', upstream);
   if (legacy) delete draft.budgetPolicy;
   draft.tool.confirmed = true;
+  // 第一关跟着任务走，到任务 2 才有运行。
+  if (levelId === 'connect-model') Object.assign(draft, { currentInput: CONNECT_LETTERS.first.text, teachingState: { guide: { task, looked: false, finished: false } } });
   if (!automatic) draft.outputBudgetMigration = budgetChoice(draft, `${workspaceId}/${levelId}`).outputBudgetMigration!;
   if (checked) draft.outputBudgetMigration = { ...checked, expectedSemantic: budgetSemantic(draft) };
   await store.save(workspaceId, levelId, draft);
@@ -105,16 +107,19 @@ it('shows a legacy L3 draft value unchanged and restores its legacy warning when
   expect((await store.load(workspaceId, 'call-tools'))!.graph).toEqual(saved.graph);
 });
 
-it('第一关先放开场剧情，跳过以后引导卡上方有员工卡；任务里能重看开场', async () => {
+it('第一关先放开场剧情；连上模型以后有人打来应聘，选好了她就到岗；引导里能重看开场', async () => {
   localStorage.clear();
-  const { view } = await openWorkbench('connect-model', [256]);
+  const { view } = await openWorkbench('connect-model', [256], false, false, false, 1);
   const title = () => view.queryByRole('dialog')?.querySelector('h2')?.textContent ?? null;
   await waitFor(() => expect(title()).toBe('第一关 · 开业第一天'));
   fireEvent.click(view.getByRole('button', { name: '跳过' })); expect(view.queryByRole('dialog')).toBeNull();
-  const card = () => view.container.querySelector('.workbench-story .employee-card');
-  expect(card()?.querySelector('.employee-name')?.textContent).toBe('DeepSeek');
-  await waitFor(() => expect(card()?.querySelector('.employee-bubble > span')?.textContent).toBe('到岗了！站长，电话线很清楚。'));
-  fireEvent.click(view.getByRole('button', { name: '查看任务' })); fireEvent.click(view.container.querySelector('[data-reader-action="story"]')!);
+  const card = () => view.container.querySelector('.guide-staff .employee-card');
+  expect(card()?.querySelector('.employee-name')?.textContent).toBe('电话那头还没有人');
+  await waitFor(() => expect(title()).toBe('电话响了，有人来应聘'), { timeout: 3000 });
+  fireEvent.click(view.getByRole('radio', { name: /Gemini/ })); fireEvent.click(view.getByRole('button', { name: '就是她了' })); expect(title()).toBe('认识一下 Gemini');
+  fireEvent.click(view.getByRole('button', { name: '跳过' })); expect(card()?.querySelector('.employee-name')?.textContent).toBe('Gemini');
+  await waitFor(() => expect(card()?.querySelector('.employee-bubble > span')?.textContent).toBe('到岗了！第一通电话得您打过来。'));
+  expect(view.container.querySelector('.guide-finished')?.textContent).toContain('任务 1 完成'); fireEvent.click(view.getByRole('button', { name: '重看开场' }));
   await waitFor(() => expect(title()).toBe('第一关 · 开业第一天'));
 });
 
@@ -266,7 +271,7 @@ it('adds the default to an old document in one undoable policy transaction and r
   expect((await load()).graph).toEqual(original.graph);
   await store.flush(); vi.spyOn(store,'save').mockRejectedValueOnce(Error('atomic-add-failure'));
   fireEvent.click(view.container.querySelector('[data-add="llm.call"]')!);
-  await waitFor(()=>expect(view.container.querySelector('.workbench-progress small')?.textContent).toBe('已恢复原配置'));
+  await waitFor(()=>expect(view.container.querySelector('.workbench-status')?.textContent).toBe('已恢复原配置'));
   expect((await load()).budgetPolicy).toBe(CANVAS_LEGACY_BUDGET); expect((await load()).graph).toEqual(original.graph);
 });
 
@@ -298,7 +303,7 @@ it.each([['connect-model', 512], ['compose-messages', 1024], ['call-tools', 512]
 it('上一版默认的 8192 换成现在的默认值，自己改过的不动；上一版关掉过提示，这次照样说一声', async () => {
   const identity = `${workspaceId}/connect-model`;
   localStorage.setItem(`agent-learning-budget-notice-dismissed:${identity}:upgraded`, '1');
-  const { view, load } = await openWorkbench('connect-model', [8192, 4096], false, true, false, { version: 'working-output-8192-v1', identity, state: 'upgraded', changes: [], previousPolicy: null, expectedSemantic: '' });
+  const { view, load } = await openWorkbench('connect-model', [8192, 4096], false, true, false, 2, { version: 'working-output-8192-v1', identity, state: 'upgraded', changes: [], previousPolicy: null, expectedSemantic: '' });
   await view.findByText(/单次回复上限已调到 32768/);
   const tokens = async () => (await load()).graph.nodes.filter(n => n.kind === 'llm.call').map(n => n.config.maxOutputTokens);
   await waitFor(async () => expect(await tokens()).toEqual([32768, 4096]));
@@ -308,7 +313,7 @@ it('上一版默认的 8192 换成现在的默认值，自己改过的不动；�
 });
 
 it('budget undo preserves later real input and layout edits, while a later semantic edit visibly invalidates it', async () => {
-  const { view, load, openModel } = await openWorkbench('connect-model', [512], true, true);
+  const { view, load, openModel } = await openWorkbench('compose-messages', [512], true, true);
   await view.findByRole('button', { name: '改回原来的值' });
   fireEvent.click(view.getByRole('button', { name: '整理布局' }));
   fireEvent.click(view.getByRole('button', { name: '查看任务' }));

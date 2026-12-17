@@ -10,25 +10,27 @@ let validRead: typeof h.store.get;
 const digest = (value: unknown) => JSON.stringify(value);
 /** 对不上现在的课程，就当没有通过：不报错，页面照常打开。 */
 const nothing = { completion: null, execution: null };
-const restore = () => h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'connect-model');
+const restore = () => h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'compose-messages');
 
 beforeAll(async () => {
   h = await fixtureCanvasService();
-  await teachFixtureCanvas(h, 'connect-model');
-  const original = fixtureCanvas('connect-model');
-  const a = await h.run(h.request('connect-model', { kind: 'case', taskSetVersion: '3.0.0', caseId: 'connect-first-letter' }, original));
+  await teachFixtureCanvas(h, 'compose-messages');
+  const original = fixtureCanvas('compose-messages');
+  const a = await h.run(h.request('compose-messages', { kind: 'case', taskSetVersion: '4.0.0', caseId: 'compose-carry' }, original));
   expect((await h.evaluate(a.runId)).judgment.outcome).toBe('success');
   const exploration = structuredClone(original);
   exploration.nodes.push(canvasNode('second', 'llm.call', structuredClone(original.nodes.find(n => n.id === 'call')!.config)));
-  exploration.edges = exploration.edges.filter(edge => edge.id !== 'answer');
+  exploration.edges = exploration.edges.filter(edge => edge.id !== 'call-output');
   exploration.edges.push(canvasEdge('serial', 'call', 'text', 'second', 'text'), canvasEdge('second-answer', 'second', 'text', 'output', 'text'));
-  const failed = await h.run(h.request('connect-model', { kind: 'case', taskSetVersion: '3.0.0', caseId: 'connect-first-letter' }, exploration));
+  const failed = await h.run(h.request('compose-messages', { kind: 'case', taskSetVersion: '4.0.0', caseId: 'compose-carry' }, exploration));
   const rejected = await h.evaluate(failed.runId);
   expect(rejected.judgment.outcome).toBe('failure');
   expect(rejected.judgment.diagnostics.map(d => d.code)).toContain('SINGLE_MODEL_REQUIRED');
   const repaired = structuredClone(original);
-  repaired.edges.find(edge => edge.id === 'answer')!.id = 'answer-rebuilt';
-  const b = await h.run(h.request('connect-model', { kind: 'case', taskSetVersion: '3.0.0', caseId: 'connect-steps' }, repaired));
+  repaired.edges.find(edge => edge.id === 'call-output')!.id = 'output-rebuilt';
+  const middle = await h.run(h.request('compose-messages', { kind: 'case', taskSetVersion: '4.0.0', caseId: 'compose-override' }, original));
+  expect((await h.evaluate(middle.runId)).judgment.outcome).toBe('success');
+  const b = await h.run(h.request('compose-messages', { kind: 'case', taskSetVersion: '4.0.0', caseId: 'compose-transfer' }, repaired));
   const accepted = await h.evaluate(b.runId);
   expect(accepted.judgment.methodCompleted).toBe(true);
   completion = accepted.completion!;
@@ -47,19 +49,19 @@ it('restores rebuilt edge IDs from the matching completion Run while accepting p
   expect(first.snapshot.sourceMap).not.toEqual(last.snapshot.sourceMap);
   const beforeCalls = h.counts(), beforeSnapshots = digest([first, last]);
   const restored = await restore();
-  const expected = await h.service.compile(h.sessionId, h.request('connect-model', last.snapshot.target, last.snapshot.method.canonicalSolution));
+  const expected = await h.service.compile(h.sessionId, h.request('compose-messages', last.snapshot.target, last.snapshot.method.canonicalSolution));
   expect(expected.ok).toBe(true); if (!expected.ok) throw Error('compile restored graph');
   expect(restored.completion).toEqual(completion);
   expect(restored.execution).toEqual({ solution: expected.solution, program: last.snapshot.prepared.program, sourceMap: last.snapshot.sourceMap });
-  expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).toContain('answer-rebuilt');
-  expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).not.toContain('answer');
+  expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).toContain('output-rebuilt');
+  expect(restored.execution?.sourceMap.dataEdges.map(edge => edge.userEdgeId)).not.toContain('call-output');
   expect(digest([await validRead(first.runId!), await validRead(last.runId!)])).toBe(beforeSnapshots);
   expect(h.counts()).toEqual(beforeCalls);
 });
 
 it('refuses a completion with no exact graph/sourceMap source even if its methodHash is unchanged', async () => {
   const absent = structuredClone(completion);
-  absent.method.canonicalSolution.edges.find(edge => edge.id === 'answer-rebuilt')!.id = 'never-executed-edge';
+  absent.method.canonicalSolution.edges.find(edge => edge.id === 'output-rebuilt')!.id = 'never-executed-edge';
   // Fault injection after the authenticated completion boundary; no signature is rewritten.
   vi.spyOn(h.store, 'lastPassed').mockResolvedValue(absent);
   expect(await restore()).toEqual(nothing);
@@ -84,7 +86,7 @@ it.each([
   ['fixed input', (run: CanvasStoredRun) => { run.snapshot.input.task.currentInput = 'different'; }],
   ['prepared input', (run: CanvasStoredRun) => { run.snapshot.prepared.input.task.currentInput = 'different'; }],
   ['bindings', (run: CanvasStoredRun) => { run.snapshot.prepared.bindings[0]!.bindingId = 'different'; }],
-  ['level ownership', (run: CanvasStoredRun) => { run.snapshot.levelId = 'compose-messages'; }],
+  ['level ownership', (run: CanvasStoredRun) => { run.snapshot.levelId = 'connect-model'; }],
   ['origin ownership', (run: CanvasStoredRun) => { run.snapshot.origin = 'real'; }],
   ['workspace ownership', (run: CanvasStoredRun) => { run.snapshot.workspaceId = 'dec8b76f-27d2-4bd2-ac92-464ea76426ed'; }],
 ] as const)('still strictly authenticates the earlier accepted Run: %s', async (name, mutate) => {
@@ -103,7 +105,7 @@ it.each([
   else {
     expect(await restore()).toEqual(nothing);
     // 下一关跟着锁上，等重新通过。
-    expect(await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'compose-messages')).toMatchObject({ available: false });
+    expect(await h.service.levelState(h.sessionId, FIXTURE_WORKSPACE, 'call-tools')).toMatchObject({ available: false });
   }
   expect(h.counts()).toEqual(before);
 });

@@ -26,12 +26,11 @@ function realPorts(kind: string): string[] {
  return definition?['<enter:control',...definition.inputs.map(p => `<${p.name}:${p.dataType}`),...definition.outputs.map(p => `>${p.name}:${p.dataType}`),...definition.exits.map(p => `>${p}:control`)]:[];
 }
 describe('current tutorial coverage and truthful local media', () => {
- it('provides 36 component/task/idea introductions and preserves all diagnostic topics', () => {
-  expect([...tutorialRegistry.keys()]).toEqual(['connect-model','compose-messages','call-tools','build-loop','session-control','context-management']);
-  expect(productionTutorials.map(t => t.intro.length)).toEqual([6,6,4,5,7,8]);
-  expect(productionTutorials.map(t => t.introRevision)).toEqual([4,4,3,3,3,1]);
+ it('provides 30 component/task/idea introductions and preserves all diagnostic topics', () => {
+  expect([...tutorialRegistry.keys()]).toEqual(['compose-messages','call-tools','build-loop','session-control','context-management']);
+  expect(productionTutorials.map(t => t.intro.length)).toEqual([6,4,5,7,8]);
+  expect(productionTutorials.map(t => t.introRevision)).toEqual([4,3,3,3,1]);
   expect(productionTutorials.map(t => t.topics.map(x => x.id))).toEqual([
-   ['get-api-key','model-connection','canvas-connect','run-read-evaluate','token-usage'],
    ['roles-and-assembly','append-real-history','system-json','same-method-new-input','context-view'],
    ['tool-description','tool-wiring','tool-results','tool-new-page','context-view'],
    ['data-and-control','append-tool-messages','branch-and-memory','finish-and-stop','loop-two-three-pages','context-view'],

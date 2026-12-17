@@ -24,6 +24,7 @@
 | `context/` | 用量和上下文页：`context-usage.ts` 算每部分占多少，`ContextView.tsx` 显示。见下面“用量和上下文页” |
 | `editor/sharedcanvas/` | 画布组件 `TeachingCanvas`（基于 `@xyflow/react`）：节点外观、端口中文名（`visual-model.ts`）、连线、手势、布局 |
 | `editor/loop/`、`editor/session/` | 第五关起的内核编辑器：`SessionKernelEditor` 里面用 `LoopEditor` |
+| `levels/canvas/` | 画布关卡的任务和引导。规则在 `guide.ts`，第一关的三个任务在 `level-01.ts`，右侧引导 `GuideRail.tsx`，运行结果 `LetterResults.tsx`，打不通的卡片 `trouble.ts`，演示里替人做一步 `use-step-help.ts`，随手查 `lookup.ts`，把工作台的状态接过来的 `use-canvas-guide.ts`。第 2–4 关改成新形式时在 `index.ts` 登记 |
 | `levels/session/` | 会话关卡的页面骨架 `SessionWorkspace`（四个标签：`lesson`、`kernel`、`sessions`、`delivery`）、任务卡、输入列表、连接。一关的页面定义写法在 `page.ts`，登记在 `pages.ts`，每关自己的文字和作品显示在 `level-05/` 到 `level-08/`。第八关的标签多一个“记忆”（`level-08/MemoryPanel.tsx`），课程页有工具设置和对照（`level-08/MemoryLesson.tsx`）。`ContextPanel.tsx` 是上下文面板：教学窗口、压缩、撤销、试两种设置、压缩设置 |
 | `levels/course.tsx` | `initializeCourseDraft`，由 `main.tsx` 传入。现在只在打开第五关时被调用，而它只处理第一、三关的草稿，所以实际不改任何东西 |
 | `tutorials/` | 教学页，见 [tutorials/README.md](src/tutorials/README.md) |
@@ -101,17 +102,19 @@
 
 ## 演示
 
-没有 API key 也能看第 1–5 关怎么跑。做法记在[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.11 节，是默认做法，项目负责人还没有逐条确认。
+没有 API key 也能走一遍课程。做法记在[实施计划](../../docs/plans/browser-only/implementation-plan.md) 9.11 节。
 
-- **入口**：连接面板和课程导航有“没有 API key？先看演示”，每关顶栏有“看演示”。都是普通链接，打开同一个页面加 `?demo`（或 `?demo=<关卡 id>`）。“退出演示”回到不带 `?demo` 的地址。
-- **和学习时的区别只有三处**：模型的回复来自回放脚本；数据另存一份；成绩记成 `test`，不算通关，不解锁。工具、预检、判分、存档都照常执行。演示里页面不允许连任何模型服务。
+- **入口**：连接面板的“还没有 API key？”里有“先看演示”，课程导航有“没有 API key？先看演示”，每关顶栏有“看演示”，第一关的引导里有“去演示”。都用 `DemoLink`，打开同一个页面加 `?demo`（或 `?demo=<关卡 id>`）。“退出演示”回到不带 `?demo` 的地址。进出之前该不该问一句，由 `door.tsx` 决定。
+- **和学习时的区别**：模型的回复来自回放脚本；数据另存一份；每一关都开着（后端的 `everyLevelOpen`）；key 那一格锁着；第一关有“帮我做这一步”；成绩记成 `test`，不算通关，不解锁。工具、预检、判分、存档都照常执行。演示里页面不允许连任何模型服务。
 - **文件**（`src/demo/`）：
 
 | 文件 | 内容 |
 | --- | --- |
-| `entry.ts` | 地址怎么认（`demoRequest`）、进出演示的链接（`demoEntry`）、演示用的存储名字（`DEMO_STORAGE`）、给界面组件用的 `DemoContext` |
-| `start.tsx` | `createDemoRuntime()`：装上带回放的本地后端和演示自己的存储；`DemoApp`：先显示准备进度，准备好以后渲染平时的 `WorkspaceApp` |
-| `director.ts` | `seedDemo()`：用参考方案把第 1–4 关的练习和正式题各跑一遍（18 次运行），写草稿，把入场教学标成读过，绑占位连接。跑过的不重跑，看演示的人改过的草稿不覆盖 |
+| `entry.ts` | 地址怎么认（`demoRequest`）、进出演示的链接（`demoEntry`）、演示用的存储名字（`DEMO_STORAGE`）、占位 key、给界面组件用的 `DemoContext` |
+| `start.tsx` | `createDemoRuntime()`：装上带回放的本地后端和演示自己的存储；每次存画布都记一份能带走的；`DemoApp`：准备好以后渲染平时的 `WorkspaceApp` |
+| `director.ts` | `prepareDemo()`：第一次进来时给第 2–4 关摆好参考方案，把入场教学标成读过，存一个占位连接。不运行任何东西；看演示的人改过的草稿不覆盖 |
+| `carry.ts` | 能带走什么、带回来怎么放、怎么换回去。只有规则 |
+| `door.tsx`、`DemoLink.tsx` | 进出演示的窗口和链接：提醒 key 会没、问要不要带走、回来以后问要不要换 |
 | `graphs.ts` | 各关的参考方案（画布图）和第二关各轮练习的图。端到端测试和教学录像也用 |
 | `lost-and-found.ts` | 第八关的回放。只看这次收到的消息：系统提示里带了哪几条站长的习惯、声明了哪几个工具、资料读回来没有。所以“记忆”没接上，新对话里的回信真的不照习惯写；记习惯一次回复两条 |
 | `rain-night.ts` | 第六关的回放。只看这次真正收到的消息来回答，所以压缩时丢了的要求，公告里真的会漏；用量按字数模拟 |
@@ -119,5 +122,5 @@
 
 - **界面上跟着变的地方**：`WorkspaceApp` 顶部的说明条和“看演示 / 退出演示”链接；第五、六关 `SessionWorkspace` 在演示里把输入框预先填好示例文字、默认打开“自动帮我发送”、“进入第 N 轮”直接换成那一轮的参考接线。会话关卡在演示里都能直接进：前一关没做过，就用它的参考方案开始（`workspace/session-start.ts`）。
 - **存储**：演示的 IndexedDB 数据库和 localStorage 记录名字都以 `agent-learning-demo-` 开头，运行记录的库名里来源是 `test`。演示里不打开学习者的库。
-- **占位连接**：演示绑一个 `demo-` 开头的占位连接，里面不是 key，只是为了让页面认为“已经连上”。
+- **占位连接**：演示里的“key”是现场随机生成的 `demo-` 开头的文字，不是任何服务的 key。第二关起的草稿认一个存好的占位连接，打开就接上；第一关要自己点“保存并连接”。
 

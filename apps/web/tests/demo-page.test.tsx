@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 体验模式的页面级用例：不填 key，打开演示页面，看到第一关的参考方案并点"运行"看回放。
+// 体验模式的页面级用例：不填 key，打开演示页面，第一关从空画布开始，一路“帮我做这一步”走到通关。
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -12,6 +12,7 @@ import type { DemoRuntime } from '../src/demo/start';
 import { initializeCourseDraft } from '../src/levels/course';
 import { SAVED_CONNECTIONS_DATABASE } from '../src/local-backend/browser-bridge';
 import { diskLibrary } from './demo-fixture';
+import { readCarry } from '../src/demo/carry';
 import { markStorySeen } from './story-seen';
 
 let runtime: DemoRuntime | undefined;
@@ -38,12 +39,13 @@ function open(levelId: string | null = null) {
   return render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
 }
 
-it('opens the demo without a key, shows the reference solution of level 1 and replays a run', async () => {
+it('opens the demo without a key on an empty canvas, and the helper walks level 1 to the end', async () => {
   browserDoubles();
   localStorage.setItem(LEARNER_SELECTED_LEVEL, 'compose-messages');
+  localStorage.removeItem(DEMO_STORAGE.staff);
   const requests: string[] = [];
   open();
-  expect(screen.getByRole('status').textContent).toContain('正在准备演示');
+  expect(screen.getByRole('status').textContent).toContain('正在打开演示');
   await screen.findByRole('region', { name: '连接模型工作台' }, { timeout: 60_000 });
   const original = globalThis.fetch;
   const api = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => { requests.push(`${init?.method ?? 'GET'} ${String(input)}`); return original(input, init); });
@@ -54,21 +56,33 @@ it('opens the demo without a key, shows the reference solution of level 1 and re
   expect(exits.length).toBe(2);
   for (const link of exits) expect(link.getAttribute('href')).toBe('/learn/');
   expect(screen.queryByRole('link', { name: '看演示' })).toBeNull();
-  // 入场教学已经算读过，不会挡在前面；成绩标明是测试环境。
+  // 没有弹窗挡在前面，右边是和平时一样的引导。
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(document.body.textContent).toContain('测试');
+  expect(screen.getByRole('complementary', { name: '引导' }).textContent).toContain('接通电话线');
 
-  // 不用填 key：准备阶段的占位连接已经沿用过来，"运行"可以直接点。
-  const run = await waitFor(() => { const button = screen.getByRole('button', { name: '运行' }); expect(button.hasAttribute('disabled')).toBe(false); return button; }, { timeout: 20_000 });
-  fireEvent.click(run);
-  await waitFor(() => expect(requests.some(item => item.startsWith('POST') && item.endsWith('/api/v1/runs'))).toBe(true), { timeout: 20_000 });
+  expect(document.querySelectorAll('.canvas-node')).toHaveLength(0);
+
+  // 当前这一步写在读屏提示里；一步一步点“帮我做这一步”，每次都停下来等人看。
+  const now = () => document.querySelector('.guide-announce')?.textContent ?? '', step = (text: string) => waitFor(() => expect(now()).toContain(text), { timeout: 20_000 });
+  const help = async () => { const button = await waitFor(() => { const found = screen.getAllByRole('button', { name: '帮我做这一步' })[0]!; expect(found.hasAttribute('disabled')).toBe(false); return found; }, { timeout: 20_000 }); fireEvent.click(button); };
+  await step('把 LLM Call 放到画布上'); await help();
+  await step('双击 LLM Call，打开设置'); await help();
+  // key 那一格锁着，不让填，也不能导入凭据文件。
+  await step('粘贴 API key'); const key = screen.getByLabelText('API key') as HTMLInputElement; expect(key.disabled).toBe(true); expect(key.value).toBe('演示用的电话卡，已经填好'); expect(screen.queryByText('导入凭据文件')).toBeNull(); expect(screen.queryByText('已保存连接')).toBeNull(); await help();
+  await step('接电话，选一位员工'); await help(); fireEvent.click(await screen.findByRole('button', { name: '跳过' }));
+  await step('任务 1 完成'); fireEvent.click(await screen.findByRole('button', { name: '下一个任务：回第一封信' }));
+  for (const text of ['放上“本轮用户消息”和“实际输出”', '把信接到电话线上', '把回答接到出口']) { await step(text); await help(); }
+  await step('点右上角的“运行”'); await help();
   await waitFor(() => expect(document.body.textContent).toContain('准备一个写好收信人名字和地址的信封'), { timeout: 20_000 });
-  // 回放出来的结果照常评测：点"评测"，判定通过，但只记成测试成绩。
-  const evaluate = await waitFor(() => { const button = screen.getByRole('button', { name: '评测本次结果' }); expect(button.hasAttribute('disabled')).toBe(false); return button; }, { timeout: 20_000 });
-  fireEvent.click(evaluate);
-  await waitFor(() => expect(requests.some(item => item.startsWith('POST') && item.endsWith('/evaluate'))).toBe(true), { timeout: 20_000 });
-  await waitFor(() => expect(document.querySelector('.workbench-accepted')?.textContent).toContain('本题通过'), { timeout: 20_000 });
-  await waitFor(() => expect(document.querySelector('.workbench-progress')?.textContent).toContain('本关完成（测试）'), { timeout: 20_000 });
+  // 回放出来的结果照常自动核对，没有“评测”按钮。
+  expect(screen.queryByRole('button', { name: '评测本次结果' })).toBeNull();
+  await step('任务 2 完成'); expect(requests.filter(item => item.endsWith('/evaluate'))).toHaveLength(1);
+  fireEvent.click(document.querySelector('.guide-strip')!); fireEvent.click(screen.getByRole('button', { name: '下一个任务：再来一封' }));
+  await step('回这封信'); await help(); await step('看看模型这次收到了什么'); await help(); await step('收好信'); await help();
+  await step('任务 3 完成'); expect(requests.filter(item => item.startsWith('POST') && item.endsWith('/api/v1/runs'))).toHaveLength(2); expect(screen.queryByRole('button', { name: '帮我做这一步' })).toBeNull();
+  // 搭好的另外记了一份，等退出时问要不要带走。里面没有占位 key。
+  await waitFor(() => expect(readCarry()?.levels['connect-model']).toMatchObject({ task: 3, finished: true })); expect(localStorage.getItem(DEMO_STORAGE.carry)).not.toContain('demo-');
+  fireEvent.click(screen.getAllByRole('link', { name: '退出演示' })[0]!); expect((await screen.findByRole('dialog', { name: '把演示里搭好的带走吗？' })).textContent).toContain('3 个组件、2 根线');
   api.mockRestore();
 
   // 演示只动自己的那份记录：学习者上次停在哪一关没有被改。
@@ -79,7 +93,7 @@ it('opens the demo without a key, shows the reference solution of level 1 and re
   for (const name of ['agent-learning-workspace-v2', 'agent-learning-workbench-v2', 'agent-learning-tutorial-progress-v1', SAVED_CONNECTIONS_DATABASE]) expect(opened).not.toContain(name);
 }, 120_000);
 
-it('opens the level named in the address, including level 5 which is unlocked by the prepared runs', async () => {
+it('opens the level named in the address, including level 5 without doing level 4 first', async () => {
   browserDoubles();
   open('session-control');
   await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 60_000 });

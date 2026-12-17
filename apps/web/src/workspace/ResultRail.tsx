@@ -37,7 +37,6 @@ export function RunResults(p: {
   locked: boolean; clear(): void; restore(): void;
 }) {
   const {run, historical} = p;
-  const [confirm, setConfirm] = useState<'clear' | 'restore' | null>(null);
   const devInfo = useShowDevInfo();
   const calls = p.modelCalls ?? noCalls;
   const contextCalls = useMemo(() => calls.map((call): ContextCall => ({ id: call.response.callId, read: () => ({ request: call.request, usage: call.response.usage, firstRequest: calls[0]!.request }) })), [calls]);
@@ -62,13 +61,20 @@ export function RunResults(p: {
       {historical.evaluation && <span>评测结果：{historical.evaluation.summary}</span>}
     </details>}
     {p.readOld && historical && <button onClick={() => p.inspect(historical,true)}>查看以前的运行记录</button>}
-    <div className={confirm ? 'ui-confirm' : undefined}>{confirm ? <>
-      <p>{confirm === 'clear' ? '清空画布上所有组件和连线？之后可以撤销。' : '用上次通过的方案替换现在的画布？'}</p>
-      <button disabled={p.locked} onClick={() => { if (confirm === 'clear') p.clear(); else p.restore(); setConfirm(null); }}>{confirm === 'clear' ? '清空' : '恢复'}</button>
+    <CanvasReset locked={p.locked} clear={p.clear} restore={p.restore} />
+  </div>;
+}
+
+/** 清空画布，或者换回上次通过的方案。都先问一句。 */
+export function CanvasReset({ locked, clear, restore, undoCarry }: { locked: boolean; clear(): void; restore(): void; /** 从演示带方案过来时换下过一份，才有这个。 */ undoCarry?: (() => void) | undefined }) {
+  const [confirm, setConfirm] = useState<'clear' | 'restore' | 'undoCarry' | null>(null);
+  return <div className={`canvas-reset${confirm ? ' ui-confirm' : ''}`}>{confirm ? <>
+      <p>{confirm === 'clear' ? '清空画布上所有组件和连线？之后可以撤销。' : confirm === 'restore' ? '用上次通过的方案替换现在的画布？' : '换回你带走演示方案以前自己搭的那份？现在画布上的不留。'}</p>
+      <button disabled={locked} onClick={() => { if (confirm === 'clear') clear(); else if (confirm === 'restore') restore(); else undoCarry?.(); setConfirm(null); }}>{confirm === 'clear' ? '清空' : confirm === 'restore' ? '恢复' : '换回来'}</button>
       <button onClick={() => setConfirm(null)}>取消</button>
     </> : <>
-      <button disabled={p.locked} onClick={() => setConfirm('clear')}>清空画布重新搭</button>
-      <button disabled={p.locked} onClick={() => setConfirm('restore')}>恢复上次通过的方案</button>
-    </>}</div>
-  </div>;
+      <button disabled={locked} onClick={() => setConfirm('clear')}>清空画布重新搭</button>
+      <button disabled={locked} onClick={() => setConfirm('restore')}>恢复上次通过的方案</button>
+      {undoCarry && <button disabled={locked} onClick={() => setConfirm('undoCarry')}>换回带走以前的方案</button>}
+    </>}</div>;
 }

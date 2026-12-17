@@ -3,7 +3,7 @@
 import type { CanvasEvaluationResponse, CanvasGraph, CanvasRunView, CanvasTarget, Message } from '@agent-learning/contracts';
 import { demoGraph, demoTeachingGraph } from '../../apps/web/src/demo/graphs';
 import { BUILD_LOOP_PROMPTS } from '../../packages/levels/src/build-loop';
-import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../packages/levels/src/canvas-tasks';
+import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, getCanvasTaskSet } from '../../packages/levels/src/canvas-tasks';
 import { COMPOSE_INPUTS } from '../../packages/levels/src/compose-messages';
 
 export type ApiCall = <T>(path: string, body?: unknown) => Promise<T>;
@@ -33,7 +33,7 @@ export async function passLevels(call: ApiCall, options: PassOptions): Promise<{
     if (result.judgment.outcome !== 'success') throw new Error(`${levelId}: ${JSON.stringify(result.judgment)}`);
     return view;
   };
-  const formalTasks = async (levelId: string, graph: CanvasGraph) => { for (const task of getCanvasTaskSet(levelId)!.cases) await run(levelId, { kind: 'case', taskSetVersion: '3.0.0', caseId: task.caseId }, graph); };
+  const formalTasks = async (levelId: string, graph: CanvasGraph) => { for (const task of getCanvasTaskSet(levelId)!.cases) await run(levelId, { kind: 'case', taskSetVersion: CANVAS_TASKSET_VERSION, caseId: task.caseId }, graph); };
   for (const levelId of CANVAS_LEVEL_IDS) {
     const set = getCanvasTaskSet(levelId)!, history: Message[] = []; let sourceRunId: string | undefined;
     for (let round = 1; round <= set.teachingRounds; round++) {

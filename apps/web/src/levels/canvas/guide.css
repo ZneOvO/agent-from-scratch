@@ -1,0 +1,114 @@
+@import '../../styles/tokens.css';
+
+/* 右侧一栏的引导（docs/plans/ui-refresh-b/visual-spec.md 第 3 节）。它和组件详情、运行结果共用一栏：
+ * 没有别的东西时占满；有的时候缩成顶上一条，下面是详情或结果。 */
+.guide-rail { display:flex; flex-direction:column; gap:8px; flex:none; width:clamp(300px,26vw,360px); min-height:0; margin:12px 12px 12px 0; font-size:13px; line-height:1.6; }
+.guide-rail[data-hidden=true] { gap:0; }
+.guide-card,.guide-under > aside,.guide-rail[data-hidden=true] > aside { display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); }
+.guide-under > aside,.guide-rail[data-hidden=true] > aside { width:auto; max-height:none; margin:0; }
+.guide-under { position:relative; display:flex; flex-direction:column; flex:1; min-height:0; }
+/* 面板从它靠着的边滑进来；一个换另一个时，只有旧的淡出。和别的关右侧一栏一样。 */
+.guide-under > aside { transition:opacity var(--dur) var(--ease),translate var(--dur) var(--ease); }
+@starting-style { .guide-under > aside { opacity:0; translate:20px 0; } }
+.guide-under > [data-leaving] ~ aside { transition:none; }
+.guide-under > aside[data-leaving] { animation-name:panel-leave !important; }
+.guide-under > aside[data-leaving]:has(~ aside) { animation-name:ui-leave !important; }
+.guide-announce { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.guide-head { display:flex; align-items:center; justify-content:space-between; flex:none; padding:8px 8px 8px 16px; border-bottom:1px solid var(--line-soft); }
+.guide-head h2 { margin:0; font-size:14px; font-weight:600; }
+.guide-staff { flex:none; padding:10px 14px; border-bottom:1px solid var(--line-soft); background:var(--bg-subtle); }
+.guide-staff .employee-card { align-items:flex-start; min-height:80px; }
+.guide-staff .employee-figure { width:76px; height:76px; }
+.guide-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:14px 16px 18px; }
+.guide-body p { margin:0; }
+.guide-body h3 { margin:0 0 6px; font-size:16px; font-weight:600; line-height:1.4; letter-spacing:0; }
+.guide-rail .guide-link { min-height:0; height:auto; padding:0; border:0; background:none; color:var(--accent); font-weight:600; }
+.guide-rail .guide-link:hover { background:none; text-decoration:underline; }
+
+/* 收起以后留在右边缘的小标签。 */
+.workbench-body:has(.guide-tab) { position:relative; }
+.guide-tab { position:absolute; z-index:6; top:50%; right:0; translate:0 -50%; display:flex; align-items:center; gap:6px; height:auto; padding:14px 6px; border-right:0; border-radius:var(--radius-lg) 0 0 var(--radius-lg); background:var(--bg-surface); box-shadow:var(--shadow-panel); writing-mode:vertical-rl; letter-spacing:2px; }
+.guide-dot { width:8px; height:8px; border-radius:50%; background:var(--danger); }
+
+/* 顶条。字不截断，写得下两行。 */
+.guide-strip { --press:.99; display:flex; align-items:center; gap:10px; flex:none; width:100%; height:auto; padding:8px 10px; border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); text-align:left; white-space:normal; }
+.guide-strip-words { flex:1; min-width:0; }
+.guide-strip-words > * { display:block; }
+.guide-strip small { color:var(--ink-muted); font-size:12px; line-height:1.4; }
+.guide-strip strong { font-weight:600; line-height:1.45; }
+.guide-strip .employee-says-line { margin-top:4px; padding-top:4px; border-top:1px solid var(--line-soft); color:var(--ink-2); }
+.guide-strip .line-tag { display:inline-block; }
+.guide-strip[data-tone=done] { border-color:color-mix(in srgb,var(--success) 40%,transparent); background:var(--success-soft); }
+.guide-strip[data-tone=done] strong { color:var(--success-ink); }
+.guide-strip[data-tone=bad] { border-color:var(--danger-line); background:var(--danger-soft); }
+.guide-strip[data-tone=bad] strong { color:var(--danger-ink); }
+.guide-over { position:absolute; z-index:8; inset:0 0 auto; max-height:94%; box-shadow:var(--shadow-pop); transition:translate var(--dur) var(--ease); }
+@starting-style { .guide-over { translate:0 -8px; } }
+
+/* 任务进度 */
+.guide-trail { display:flex; gap:6px; margin:0 0 12px; padding:0; list-style:none; }
+.guide-trail li { flex:1; min-width:0; padding-top:4px; border-top:3px solid var(--line-strong); color:var(--ink-muted); font-size:12px; line-height:1.5; }
+.guide-trail li[data-state=now] { border-color:var(--accent); color:var(--ink); font-weight:600; }
+.guide-trail li[data-state=done] { border-color:var(--success); color:var(--success-ink); }
+.guide-trail button { display:block; width:100%; min-height:0; height:auto; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; white-space:normal; }
+.guide-trail button:hover { background:none; text-decoration:underline; }
+
+/* 来信是信纸，和员工的气泡分得开：来信会交给模型，台词不会。 */
+.guide-letter { margin:6px 0 12px; padding:10px 12px; border:1px solid var(--line-strong); border-left:3px solid var(--warning); border-radius:var(--radius-md); background:var(--bg-subtle); font-size:14px; }
+.guide-letter footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; margin-top:6px; color:var(--ink-muted); font-size:12px; }
+.guide-letter-tag { padding:0 6px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); background:var(--bg-surface); }
+.guide-teach { margin-bottom:12px !important; color:var(--ink-2); }
+.guide-figure { display:flex; align-items:center; gap:4px; margin:0 0 14px; font-size:12px; }
+.guide-figure span { flex:1; padding:6px 4px; border:1px dashed var(--line-strong); border-radius:var(--radius-md); color:var(--ink-muted); text-align:center; }
+.guide-figure span[data-on=true] { border:1px solid var(--accent); background:var(--accent-soft); color:var(--accent-ink); font-weight:600; }
+.guide-figure i { flex:none; color:var(--ink-disabled); font-style:normal; }
+.guide-figure i[data-on=true] { color:var(--accent); }
+
+/* 步骤 */
+.guide-steps { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+.guide-steps li { display:flex; gap:10px; padding:6px 8px; border-radius:var(--radius-md); color:var(--ink-muted); }
+.guide-steps li > i { display:grid; place-items:center; flex:none; width:20px; height:20px; margin-top:1px; border:1.5px solid var(--line-strong); border-radius:50%; font-size:11px; font-style:normal; }
+.guide-steps li > div { flex:1; min-width:0; }
+.guide-steps strong { font-weight:400; }
+.guide-steps li[data-state=done] > i { border-color:var(--success); background:var(--success); color:var(--ink-on-accent); }
+.guide-steps li[data-state=now] { padding:10px; background:var(--accent-soft); color:var(--ink); }
+.guide-steps li[data-state=now] > i { border-color:var(--accent); background:var(--accent); color:var(--ink-on-accent); }
+.guide-steps li[data-state=now] strong { font-size:14px; font-weight:600; }
+.guide-steps li[data-state=now] p { margin-top:3px; color:var(--ink-2); }
+.guide-ticked { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.guide-steps details { margin-top:6px; }
+.guide-body summary { color:var(--accent); font-weight:600; cursor:pointer; }
+/* 只在演示里有。 */
+.guide-help { border-style:dashed; border-color:var(--accent); background:var(--bg-surface); color:var(--accent-ink); font-weight:600; }
+.guide-rail > .guide-help { flex:none; width:100%; }
+.guide-step-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:8px; }
+
+.guide-trouble { margin:0 0 12px; padding:10px 12px; border:1px solid var(--danger-line); border-radius:var(--radius-lg); background:var(--danger-soft); }
+.guide-trouble > strong { color:var(--danger-ink); font-weight:600; }
+.guide-trouble ol { margin:6px 0 0; padding-left:20px; }
+.guide-trouble button { margin-top:8px; }
+
+/* 做完了：盖章。通关盖大的。 */
+.guide-finished { position:relative; margin:0 0 14px; padding:12px; border:1px solid color-mix(in srgb,var(--success) 40%,transparent); border-radius:var(--radius-lg); background:var(--success-soft); }
+.guide-finished > strong { color:var(--success-ink); font-weight:600; }
+.guide-finished > p { margin:4px 72px 10px 0; }
+.guide-finished > .guide-free { margin:10px 0 0; color:var(--ink-2); font-size:12px; }
+.guide-finished > button { white-space:normal; }
+.guide-stamp { position:absolute; top:-12px; right:10px; display:grid; align-content:center; width:62px; height:62px; border:2.5px solid currentColor; border-radius:50%; background:color-mix(in srgb,var(--bg-surface) 60%,transparent); color:var(--danger-ink); font-size:13px; font-weight:700; line-height:1.2; text-align:center; rotate:-12deg; opacity:.85; animation:guide-stamp var(--dur-confirm) var(--ease); }
+.guide-stamp[data-big=true] { top:-16px; width:74px; height:74px; font-size:16px; }
+@keyframes guide-stamp { from { scale:1.8; opacity:0; } }
+
+.guide-lookup { margin-top:16px; padding-top:12px; border-top:1px solid var(--line-soft); }
+.guide-lookup h3 { font-size:13px; }
+.guide-lookup details { margin:0; padding:2px 0; border:0; }
+.guide-lookup details p { padding:2px 0 4px 14px; color:var(--ink-2); }
+.guide-lookup .guide-link { margin-top:6px; }
+
+/* 运行结果里的回信：这是最值得看的东西，放最大。 */
+.letter-results { display:grid; gap:10px; overflow-wrap:anywhere; }
+.letter-results p { margin:0; }
+.letter-asked { color:var(--ink-muted); font-size:12px; }
+.letter-answer { padding:12px 14px; border:1px solid color-mix(in srgb,var(--accent) 35%,transparent); border-radius:var(--radius-lg); background:var(--bg-surface); }
+.letter-answer small { display:block; margin-bottom:4px; color:var(--ink-muted); font-size:12px; }
+.letter-answer pre { margin:0; max-height:none; padding:0; overflow:visible; background:none; font:inherit; font-size:15px; line-height:1.75; white-space:pre-wrap; }
+.letter-results .canvas-reset { margin-top:8px; padding-top:14px; border-top:1px solid var(--line-soft); }

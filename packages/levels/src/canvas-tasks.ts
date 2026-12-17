@@ -1,9 +1,9 @@
 import type { FixedInput, JsonObject, Message } from '@agent-learning/contracts';
 import { STATION_CABINET, type StationCabinetMaterial } from './station-cabinet';
 
-// 3.0.0：题面换成“AI 驿站”主线（寄信、登记单、驿站资料柜）。2.0.0 是换主线以前的 Python 学习题。
-export const CANVAS_TASKSET_VERSION = '3.0.0' as const;
-export const CANVAS_EVALUATOR_VERSION = '3.0.0' as const;
+// 4.0.0：第一关改成三个剧情任务，最后一个当通关检验。3.0.0 是换成“AI 驿站”主线，2.0.0 是换主线以前的 Python 学习题。
+export const CANVAS_TASKSET_VERSION = '4.0.0' as const;
+export const CANVAS_EVALUATOR_VERSION = '4.0.0' as const;
 export const CANVAS_LEVEL_IDS = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'] as const;
 export type CanvasLevelId = typeof CANVAS_LEVEL_IDS[number];
 export interface CanvasTask {
@@ -13,6 +13,8 @@ export interface CanvasTask {
 export interface CanvasTaskSet {
   taskSetId: string; taskSetVersion: typeof CANVAS_TASKSET_VERSION; levelId: CanvasLevelId;
   teachingRounds: number; cases: CanvasTask[];
+  /** 练习全部通过才能做正式题。从演示带着方案过来的人直接做最后一个任务，所以改成新形式的关卡不拦。 */
+  teachingFirst: boolean;
 }
 export function canvasFixedInput(currentInput: string, history: Message[] = []): FixedInput {
   return { inputVersion: '1.0.0', task: { currentInput, history: JSON.parse(JSON.stringify(history)) }, messages: [], conversationRevisionId: null, conversationGeneration: null };
@@ -27,21 +29,28 @@ const { mailing, timetable, prices, lostAndFound, parcels } = STATION_CABINET;
 const readTask = (material: StationCabinetMaterial) => input(`请调用 read_webpage 读取《${material.name}》：${material.url}，并把实际读取结果接到输出。`);
 const page = (material: StationCabinetMaterial) => ({ topic: material.topic, url: material.url, answers: Object.fromEntries(material.facts.map(fact => [fact.field, fact.answer])) });
 const cardsHead = '请实际读取以下全部资料，再只输出纯 JSON {"cards":[{"topic":"...","title":"...","sourceUrl":"...","notes":"...","answers":{}}]}。title、notes 非空，sourceUrl 对应本次工具来源；topic 恰好齐全且不重复。';
+/** 客人的来信。它是题面，原样交给模型，也原样显示给学习者看。 */
+export interface GuestLetter { from: string; text: string }
+/** 第一关的两封信。第二封故意接着第一封说：模型收不到上一封，这正是第二关要讲的。 */
+export const CONNECT_LETTERS = {
+  first: { from: '第一位客人', text: '你好，我第一次寄信。要准备哪些东西？请用两句话告诉我。' },
+  second: { from: '第一位客人', text: '还是我，东西备齐了。到了驿站怎么寄？请列出三个简短的步骤。' },
+} satisfies Record<string, GuestLetter>;
 const sets: CanvasTaskSet[] = [
-  { levelId: 'connect-model', taskSetId: 'canvas-connect-model', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 1, cases: [
-    { caseId: 'connect-first-letter', title: '第一次寄信', input: input('一位客人来信问：第一次寄信，要准备哪些东西？请用两句话回答。'), requirements: [...common, '模型调用一次，拿到不为空的回答就算通过；不给文笔打分，也不数句子。'], expected: {} },
-    { caseId: 'connect-steps', title: '寄信的三个步骤', input: input('给第一次寄信的客人列出三个简短的步骤。'), requirements: [...common, '模型调用一次，拿到不为空的回答就算通过。'], expected: {} },
+  // 第一关有三个任务：接通电话线（不运行）、回第一封信（练习第 1 轮）、再来一封（通关检验，只有这一道）。
+  { levelId: 'connect-model', taskSetId: 'canvas-connect-model', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 1, teachingFirst: false, cases: [
+    { caseId: 'connect-second-letter', title: '再来一封', input: input(CONNECT_LETTERS.second.text), requirements: [...common, '模型调用一次，拿到不为空的回答就算通过；不给文笔打分，也不数步骤。'], expected: {} },
   ] },
-  { levelId: 'compose-messages', taskSetId: 'canvas-compose-messages', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 4, cases: [
+  { levelId: 'compose-messages', taskSetId: 'canvas-compose-messages', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 4, teachingFirst: true, cases: [
     { caseId: 'compose-carry', title: '保留历史条件', input: input('每周寄 3 次，按统一的登记单格式写出来。', history('我要往码头镇寄信，每次寄 2 封。', '已记下：寄往码头镇，每次 2 封。')), requirements: [...common, ...form], expected: { destination: '码头镇', timesPerWeek: 3, lettersPerTime: 2 } },
     { caseId: 'compose-override', title: '覆盖次数和封数', input: input('改成每周 4 次，每次 1 封，寄到哪里不变；按统一的登记单格式写出来。', history('我要往码头镇寄信，每周 3 次，每次 2 封。', '已记下：寄往码头镇，每周 3 次，每次 2 封。')), requirements: [...common, ...form], expected: { destination: '码头镇', timesPerWeek: 4, lettersPerTime: 1 } },
     { caseId: 'compose-transfer', title: '换一位客人', input: input('调整为每周 5 次，其他不变；按统一的登记单格式写出来。', history('我要往山脚村寄信，每周 2 次，每次 3 封。', '已记下：寄往山脚村，每周 2 次，每次 3 封。')), requirements: [...common, ...form], expected: { destination: '山脚村', timesPerWeek: 5, lettersPerTime: 3 } },
   ] },
-  { levelId: 'call-tools', taskSetId: 'canvas-call-tools', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 1, cases: [
+  { levelId: 'call-tools', taskSetId: 'canvas-call-tools', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 1, teachingFirst: true, cases: [
     { caseId: 'tool-mailing-rules', title: '读取《寄信须知》', input: readTask(mailing), requirements: tool, expected: { url: mailing.url } },
     { caseId: 'tool-timetable', title: '读取《线路时刻表》', input: readTask(timetable), requirements: tool, expected: { url: timetable.url } },
   ] },
-  { levelId: 'build-loop', taskSetId: 'canvas-build-loop', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 3, cases: [
+  { levelId: 'build-loop', taskSetId: 'canvas-build-loop', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 3, teachingFirst: true, cases: [
     { caseId: 'loop-two-pages', title: '两件事的资料卡', input: input(`${cardsHead}《${mailing.name}》${mailing.url} → topic mailing：answers.maxLetterGrams 是一封平信最重多少克，数字；answers.liquidAllowed 表示信封里能不能装液体，布尔值。《${timetable.name}》${timetable.url} → topic timetable：answers.harborRunsPerDay 是码头线每天发几班，数字；answers.foothillRunsOnSunday 表示山脚线周日发不发车，布尔值。`), requirements: loop, expected: { pages: [page(mailing), page(timetable)] } },
     { caseId: 'loop-three-pages', title: '三件事的资料卡', input: input(`${cardsHead}《${prices.name}》${prices.url} → topic prices：answers.urgentLetterPrice 是一封加急信几元，数字；answers.receiptFree 表示回执是不是不收钱，布尔值。《${lostAndFound.name}》${lostAndFound.url} → topic lostAndFound：answers.keepDays 是失物保管多少天，数字；answers.feeCharged 表示领取失物收不收钱，布尔值。《${parcels.name}》${parcels.url} → topic parcels：answers.freeStorageDays 是包裹免费保管几天，数字；answers.proxyPickupAllowed 表示能不能托人代领，布尔值。`), requirements: loop, expected: { pages: [page(prices), page(lostAndFound), page(parcels)] } },
   ] },

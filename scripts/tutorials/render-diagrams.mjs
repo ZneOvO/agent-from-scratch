@@ -24,8 +24,8 @@ const sessionImages=new Map(await Promise.all(sessionCaptures.results.map(async 
 const tokens=Object.fromEntries([...(await readFile('apps/web/src/styles/tokens.css','utf8')).matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map(m=>[m[1],m[2].trim()]));
 const token=name=>{const value=tokens[name];if(!value)throw Error('Unknown design token: '+name);return value;};
 const resolveTokens=css=>css.replace(/var\((--[a-z0-9-]+)\)/g,(all,name)=>name==='--component-accent'?all:token(name));
-// Whole rules, not lines: the card rules span several lines.
-const cardCss=resolveTokens([...(await readFile('apps/web/src/editor/sharedcanvas/canvas.css','utf8')).matchAll(/^\.(?:component-assembly|component-heading|component-icon-tile|component-caption|component-status|assembly-)[^{]*\{[^}]*\}/gm)].map(m=>m[0].replace(/\s+/g,' ')).join('\n'));
+// Whole rules, not lines: the card rules span several lines. Motion rules are left out: a diagram never moves.
+const cardCss=resolveTokens([...(await readFile('apps/web/src/editor/sharedcanvas/canvas.css','utf8')).matchAll(/^\.(?:component-assembly|component-heading|component-icon-tile|component-caption|component-status|assembly-)[^{]*\{[^}]*\}/gm)].map(m=>m[0].replace(/\s+/g,' ')).filter(rule=>!/\{ ?(?:transition|animation):[^;]*;? ?\}/.test(rule)).join('\n'));
 if(!/\.component-assembly \{[^}]*border:/.test(cardCss))throw Error('Card styles were not found in canvas.css.');
 const C={ink:token('--ink'),muted:token('--ink-muted'),paper:token('--bg-surface'),board:token('--bg-subtle'),data:token('--tone-data'),result:token('--tone-result'),tool:token('--tone-tool'),control:token('--tone-control'),line:token('--line'),primary:token('--accent'),primarySoft:token('--accent-soft'),dataSoft:token('--tone-data-soft'),strong:token('--line-strong'),danger:token('--danger-ink'),inset:token('--bg-inset'),success:token('--success-ink'),threshold:token('--ink-2')};
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -66,11 +66,6 @@ function componentScene(s){
 }
 function taskScene(s,step){return s.labels.map((l,i)=>panel(l,35,36+i*151,610,132,step===i,i)).join('');}
 function flowScene(s,step){
- if(s.id==='l1-intro-idea'||s.id==='l1-canvas-ports'){
-  // Three nodes 245 wide with 65 between them, whatever the product's node width is.
-  const k=245/NODE_WIDTH,nodes=[place('input.current',['>text:text'],46,108,k),place('llm.call',['<text:text','>text:text'],356,108,k),place('output',['<text:text'],666,108,k)];
-  return nodes.map(n=>n.markup).join('')+[0,1].map(i=>{const a=nodes[i].port('text','output'),b=nodes[i+1].port('text','input');return wire(a.x+7,a.y,b.x-7,b.y,C.data)+text('文本',(a.x+b.x)/2,a.y-14,18,C.data,8,'middle');}).join('');
- }
  const n=s.labels.length,w=Math.min(286,(880-(n-1)*26)/n);return s.labels.map((l,i)=>panel(l,40+i*(w+26),88,w,238,step%n===i,i)).join('')+(s.template==='compare'?'':s.labels.slice(1).map((_,i)=>wire(40+(i+1)*w+i*26+2,355,40+(i+1)*(w+26)-3,355)).join(''));
 }
 function historyScene(s,step){return s.labels.map((l,i)=>panel(l,56+i*22,40+i*115,800-i*44,100,step%s.labels.length===i)).join('');}

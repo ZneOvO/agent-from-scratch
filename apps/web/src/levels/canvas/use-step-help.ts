@@ -1,0 +1,53 @@
+// 演示里的“帮我做这一步”：替人动手，走的还是学习者自己动手时的那条路，所以能撤销，也照样核对。
+import { useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import type { CanvasGraph } from '@agent-learning/contracts';
+import type { CanvasTransactionHandle, ComponentDetailsTab } from '../../editor/sharedcanvas';
+import { has } from './guide';
+import type { GuideStep } from './guide';
+
+export interface StepHelpInput {
+  /** 现在这一步。不在演示里、或者都做完了，是 undefined。 */
+  step: GuideStep | undefined;
+  graph: CanvasGraph;
+  root: RefObject<HTMLElement | null>;
+  canvas: RefObject<CanvasTransactionHandle | null>;
+  /** 正在运行、保存，或者有弹窗开着，先别动手。 */
+  blocked: boolean;
+  /** 第一个还没连上模型的 LLM Call。 */
+  loose: string | null;
+  open(nodeId: string, tab: ComponentDetailsTab): void;
+  hire(): void; start(): void; finish(): void;
+}
+export interface StepHelp { busy: boolean; run(): void }
+const SAVE = '[data-action="save-component-connection"]';
+
+export function useStepHelp(input: StepHelpInput): StepHelp | null {
+  const { step, graph } = input, latest = useRef(input); latest.current = input;
+  const [pressing, setPressing] = useState(false);
+  // 设置面板打开要一小会儿，等按钮能按了再按。等不到就算了，人还能自己按。
+  useEffect(() => {
+    if (!pressing) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      const button = latest.current.root.current?.querySelector<HTMLButtonElement>(SAVE);
+      if (button && !button.matches(':disabled')) { button.click(); setPressing(false); } else if (++tries > 60) setPressing(false);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [pressing]);
+  if (!step) return null;
+  const node = (kind: string) => graph.nodes.find(item => item.kind === kind)?.id;
+  const run = () => {
+    const { help } = step;
+    switch (help.does) {
+      case 'add': for (const kind of help.kinds) if (!has(graph, kind)) input.canvas.current?.add(kind); return;
+      case 'wire': { const from = node(help.wire.from.kind), to = node(help.wire.to.kind); if (from && to) input.canvas.current?.connect({ nodeId: from, port: help.wire.from.port }, { nodeId: to, port: help.wire.to.port }); return; }
+      case 'open': { const id = node(help.kind); if (id) input.open(id, help.tab); return; }
+      case 'connect': if (input.loose) { input.open(input.loose, 'configuration'); setPressing(true); } return;
+      case 'hire': input.hire(); return;
+      case 'run': input.start(); return;
+      case 'finish': input.finish();
+    }
+  };
+  return { busy: input.blocked || pressing, run };
+}

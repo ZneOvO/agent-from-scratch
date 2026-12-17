@@ -1,0 +1,99 @@
+// 第一关的引导：步骤怎么算、缺了东西怎么插步、草稿怎么对齐、打不通怎么说、员工说哪句。都是纯函数。
+import { expect, it } from 'vitest';
+import type { CanvasGraph, Diagnostic, JsonObject } from '@agent-learning/contracts';
+import { CONNECT_LETTERS, getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
+import { alignTaskPosition, guidedLevel } from './index';
+import { GUIDE_START, guideProgress, guideView } from './guide';
+import type { GuideProgress, GuideSituation } from './guide';
+import { levelOneReaction } from './level-01-story';
+import { keyHelp, lookupEntries } from './lookup';
+import { runTrouble } from './trouble';
+
+const level = guidedLevel('connect-model')!, set = getCanvasTaskSet('connect-model')!;
+const node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, config: {} });
+const wire = (from: string, to: string, port = 'text') => ({ id: `${from}-${to}`, kind: 'data' as const, from: { nodeId: from, port: 'text' }, to: { nodeId: to, port } });
+const graph = (kinds: string[], edges: ReturnType<typeof wire>[] = []): CanvasGraph => ({ version: '2.0.0', nodes: kinds.map(node), edges, entryNodeId: null, bindings: [] });
+const ALL = ['input.current', 'llm.call', 'output'], WIRES = [wire('input.current', 'llm.call'), wire('llm.call', 'output')];
+const now = (change: Partial<GuideSituation> = {}): GuideSituation => ({ graph: graph([]), connected: false, hired: false, inspected: null, passed: false, looked: false, finished: false, ...change });
+const at = (task: number, change: Partial<GuideProgress> = {}): GuideProgress => ({ ...GUIDE_START, task, ...change });
+const current = (progress: GuideProgress, situation: GuideSituation) => { const view = guideView(level, progress, situation); return view.steps[view.at]?.step.id ?? 'done'; };
+
+it('任务 1：放组件、打开设置、连接、选人，按现在的状态走；关掉设置会退回上一步', () => {
+  const model = graph(['llm.call']);
+  expect([now(), now({ graph: model }), now({ graph: model, inspected: 'llm.call' }), now({ graph: model }), now({ graph: model, connected: true }), now({ graph: model, connected: true, hired: true })].map(item => current(at(1), item)))
+    .toEqual(['add-model', 'open-model', 'connect', 'open-model', 'hire', 'done']);
+  // 先选好人再来接线也行：做到哪勾到哪。
+  expect(guideView(level, at(1), now({ hired: true })).steps.map(item => item.done)).toEqual([false, false, false, true]);
+});
+it('任务 2：两个组件、两根线、运行；线接错了端口不算', () => {
+  const on = { connected: true, hired: true }, steps = [now({ ...on, graph: graph(['llm.call', 'input.current']) }), now({ ...on, graph: graph(ALL) }), now({ ...on, graph: graph(ALL, [wire('input.current', 'llm.call', 'messages')]) }), now({ ...on, graph: graph(ALL, WIRES.slice(0, 1)) }), now({ ...on, graph: graph(ALL, WIRES) }), now({ ...on, graph: graph(ALL, WIRES), passed: true })];
+  expect(steps.map(item => current(at(2), item))).toEqual(['add-ends', 'wire-in', 'wire-in', 'wire-out', 'run', 'done']);
+  const view = guideView(level, at(2), steps[3]!);
+  expect(view.steps[view.at]!.step.wire).toEqual({ from: { kind: 'llm.call', port: 'text' }, to: { kind: 'output', port: 'text' } });
+  expect(view.figure.map(part => part.on)).toEqual([true, true, true, false, true]);
+});
+it('任务 3：运行就通关，看不看都能收信；图要等运行以后才出现', () => {
+  const ready = now({ connected: true, hired: true, graph: graph(ALL, WIRES) });
+  expect([ready, { ...ready, passed: true }, { ...ready, passed: true, looked: true }, { ...ready, passed: true, finished: true }].map(item => current(at(3), item))).toEqual(['run', 'look', 'finish', 'done']);
+  expect(guideView(level, at(3), ready).figure).toEqual([]); expect(guideView(level, at(3), { ...ready, passed: true }).figure).toHaveLength(5);
+});
+it('做完的任务不退回：后来缺了东西就在最前面插一步，通关以后不再插', () => {
+  const ready = { connected: true, hired: true, graph: graph(ALL, WIRES) };
+  expect(current(at(2), now({ ...ready, connected: false }))).toBe('repair-connection');
+  expect(current(at(3), now({ ...ready, graph: graph(['input.current']), connected: false }))).toBe('repair-model');
+  expect(guideView(level, at(2), now({ ...ready, connected: false })).steps).toHaveLength(5);
+  // 已经跑通的任务，断了线也还是做完了。
+  expect(current(at(2), now({ connected: false, hired: true, graph: graph(['llm.call']), passed: true }))).toBe('done');
+  // 任务 3 里缺了任务 2 搭的东西，也一步一步补；在任务 2 里那本来就是步骤，不重复插。
+  expect([graph(['llm.call', 'output']), graph(ALL), graph(ALL, WIRES.slice(0, 1)), graph(ALL, WIRES)].map(value => current(at(3), now({ ...ready, graph: value })))).toEqual(['repair-ends', 'repair-wire-in', 'repair-wire-out', 'run']);
+  expect(guideView(level, at(2), now({ ...ready, graph: graph(ALL) })).steps).toHaveLength(4);
+  expect(current(at(1), now({ connected: false }))).toBe('add-model');
+  expect(current(at(3, { looked: true, finished: true }), now({ ...ready, connected: false, passed: true, looked: true, finished: true }))).toBe('done');
+});
+it('每个任务写全了：来信、学到了什么、盖什么章；引导里不出现员工的名字', () => {
+  expect(level.tasks.map(task => [task.title, task.stamp.join(''), task.letter?.text])).toEqual([['接通电话线', '线通了', undefined], ['回第一封信', '回信寄出', CONNECT_LETTERS.first.text], ['再来一封', '开业大吉', CONNECT_LETTERS.second.text]]);
+  expect(set.cases.map(item => item.input.task.currentInput)).toEqual([CONNECT_LETTERS.second.text]); expect(set.teachingRounds).toBe(1);
+  expect(level.tasks.map(task => task.opens.length)).toEqual([1, 3, 3]);
+  expect(JSON.stringify(level)).not.toContain('{员工}');
+});
+
+const draft = (teachingState: JsonObject, rest = {}) => ({ caseId: null, round: 1, currentInput: CONNECT_LETTERS.first.text, teachingState, ...rest });
+it('打开旧草稿：停在已经没有的题上、写着旧题面，都换成第一封信，从任务 1 算起', () => {
+  const old = draft({}, { caseId: 'connect-steps', currentInput: '今天驿站开业。请用两句话跟第一位客人打个招呼。' }), aligned = alignTaskPosition(old, 'connect-model', set);
+  expect(aligned).toEqual(draft({ guide: { task: 1, looked: false, finished: false } })); expect(alignTaskPosition(aligned, 'connect-model', set)).toBe(aligned);
+});
+it('最后一个任务对着通关的那道题，没做过前一个也能停在这（从演示带来的就是这样）；通关以后写自己的信不动', () => {
+  const last = alignTaskPosition(draft({ guide: { task: 3, looked: false, finished: false } }), 'connect-model', set);
+  expect(last.caseId).toBe('connect-second-letter');
+  expect(guideProgress(last.teachingState, 3).task).toBe(3); expect(alignTaskPosition(last, 'connect-model', set)).toBe(last);
+  const own = draft({ guide: { task: 3, looked: true, finished: true } }, { currentInput: '你是谁？' }); expect(alignTaskPosition(own, 'connect-model', set)).toBe(own);
+});
+it('别的关只管一件事：题没有了就回到练习', () => {
+  const other = getCanvasTaskSet('compose-messages')!, good = draft({}, { caseId: other.cases[0]!.caseId }); expect(alignTaskPosition(good, 'compose-messages', other)).toBe(good);
+  expect(alignTaskPosition(draft({}, { caseId: 'gone', round: 9 }), 'compose-messages', other)).toMatchObject({ caseId: null, round: 4 });
+});
+it.each([[undefined, 1], ['坏的', 1], [{ task: 99 }, 3], [{ task: 0 }, 1], [{ task: 2.5 }, 1], [{ task: 2, looked: 'yes' }, 2]])('进度坏了也能接着用：%j', (guide, task) => {
+  expect(guideProgress((guide === undefined ? {} : { guide }) as JsonObject, 3)).toEqual({ task, looked: false, finished: false });
+});
+
+const diagnostic = (code: string, message = '服务商的说明'): Diagnostic => ({ code, message, severity: 'error', source: 'provider', path: [], retryable: false });
+const trouble = (code: string, service = 'DeepSeek', again = false) => runTrouble([diagnostic('NOTE'), diagnostic(code)], service, again, item => item.message);
+it('打不通按错误代码说，写明去哪家平台；同样的毛病第二次多一句', () => {
+  expect(['CREDENTIAL_INVALID', 'BALANCE_INSUFFICIENT', 'PROVIDER_RATE_LIMIT', 'MODEL_NOT_FOUND', 'PROVIDER_NOT_FOUND', 'NETWORK_INTERRUPTED', 'PROVIDER_HTTP_ERROR'].map(code => trouble(code).kind)).toEqual(['credential', 'balance', 'busy', 'address', 'address', 'network', 'other']);
+  expect(trouble('CREDENTIAL_INVALID')).toMatchObject({ title: '这通没打通：401，API key 不对', fix: 'connection', note: '401 · key 不对' }); expect(trouble('CREDENTIAL_INVALID').steps).toHaveLength(3);
+  expect(trouble('CREDENTIAL_INVALID', 'DeepSeek', true).steps.at(-1)).toBe('还不行，就去 DeepSeek 平台重新建一个 key。');
+  expect(trouble('BALANCE_INSUFFICIENT', '阿里云百炼').steps[0]).toBe('去阿里云百炼平台充值。');
+  for (const code of ['MODEL_OUTPUT_CAP', 'MODEL_CONTEXT_FULL']) { expect(trouble(code)).toMatchObject({ kind: 'other', title: '这个型号写不了这么长', fix: 'connection' }); expect(trouble(code).steps[1]).toContain('单次回复上限'); }
+  expect(runTrouble([diagnostic('SOMETHING', '回复被截断了。')], 'DeepSeek', false, item => item.message).text).toBe('回复被截断了。'); expect(runTrouble([], 'DeepSeek', false, String).text).toBe('这次运行没有正常结束。');
+});
+it('随手查和申请 key 的说明写的是正在用的那家', () => {
+  expect(lookupEntries('DeepSeek').map(item => item.title)).toEqual(['申请 API key', '电话打不通怎么办', '花多少钱', '换别家模型', '记住连接和凭据文件', '画布怎么用']);
+  expect(keyHelp('DeepSeek')).toContain('platform.deepseek.com'); expect(keyHelp('Kimi')).toMatch(/^到 Kimi 的开放平台登录/); expect(keyHelp('Kimi')).not.toContain('deepseek');
+});
+
+it('员工说哪句只看真实状态：运行、打不通、修好了、任务走到哪', () => {
+  const mood = (change = {}) => levelOneReaction({ task: 2, running: false, trouble: null, again: false, fixed: false, passed: false, finished: false, ...change });
+  expect([mood({ task: 1 }), mood(), mood({ running: true, trouble: 'credential' }), mood({ passed: true }), mood({ task: 3 }), mood({ task: 3, passed: true }), mood({ task: 3, passed: true, finished: true })]).toEqual(['level-01/arrived', 'level-01/letter', 'level-01/start', 'level-01/done', 'level-01/second-letter', 'level-01/who', 'level-01/passed']);
+  expect([mood({ trouble: 'credential' }), mood({ trouble: 'credential', again: true }), mood({ fixed: true }), mood({ trouble: 'balance' }), mood({ trouble: 'busy' }), mood({ trouble: 'address' }), mood({ trouble: 'network' }), mood({ trouble: 'other' }), mood({ trouble: 'rejected' }), mood({ trouble: 'unchecked' })])
+    .toEqual(['level-01/card', 'level-01/card-again', 'level-01/fixed', 'level-01/balance', 'level-01/busy', 'level-01/address', 'level-01/network', 'level-01/failed', 'level-01/rejected', null]);
+});

@@ -10,7 +10,7 @@ describe('current task projection uses authoritative sources', () => {
     const set = getCanvasTaskSet(level)!;
     for (const task of set.cases) {
       const draft = { ...newCanvasLearningDraft(officialConnection(), ''), caseId: task.caseId, currentInput: 'unrelated draft' };
-      const view = canvasTaskPresentation(level, draft, { taskSet: set, available: true, lockedReason: null, teaching: { totalRounds: set.teachingRounds, readyForCases: true, completedRounds: set.teachingRounds, currentRound: set.teachingRounds } });
+      const view = canvasTaskPresentation(level, draft, { taskSet: set, available: true, passed: false, lockedReason: null, teaching: { totalRounds: set.teachingRounds, readyForCases: true, completedRounds: set.teachingRounds, currentRound: set.teachingRounds } });
       expect(view.input).toEqual(task.input.task.currentInput);
       expect(view.requirements).toEqual(task.requirements);
       expect(view.expected).toEqual(task.expected);

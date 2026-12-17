@@ -6,6 +6,9 @@ import { createSessionDeliveryService } from '../../../packages/evaluation/src/s
 import { createReplayIntegrations, REPLAY_INSTANT } from '../../../packages/integrations/src/replay';
 import type { ReplayPace, ReplayRequest } from '../../../packages/integrations/src/replay';
 import { createHttpWebpageLibrary } from '../../../packages/integrations/src/webpage-library';
+import type { CredentialBindingStatus } from '@agent-learning/contracts';
+import { officialConnection } from '../src/credentials/connection-controller';
+import { demoSecret } from '../src/demo/entry';
 import { createLocalBackend } from '../src/local-backend/backend';
 import { demoScript } from '../src/demo/script';
 
@@ -22,6 +25,7 @@ export function demoBackend(options: { databaseName?: string; pace?: ReplayPace 
   const backend = createLocalBackend({
     workspaceId: demoWorkspace,
     host: credentials => createReplayIntegrations(credentials, { script: request => { requests.push(structuredClone(request)); return demoScript(request); }, library: diskLibrary(), pace: options.pace ?? REPLAY_INSTANT }),
+    everyLevelOpen: true,
     store: { databaseName, claim: async () => true },
     sessions: { submissionService: createSessionDeliveryService({ requiredOrigin: 'test' }) },
   });
@@ -32,5 +36,12 @@ export function demoBackend(options: { databaseName?: string; pace?: ReplayPace 
     if (response.status !== 200) throw Error(`${path}: ${response.status} ${JSON.stringify(value)}`);
     return value;
   }
-  return { backend, databaseName, transport, ok, requests, close: () => backend.close() };
+  /** 开一个会话，用占位 key 连上参考方案里的模型。 */
+  async function connect() {
+    const { sessionId } = await ok<{ sessionId: string }>('/sessions', { protocolVersion: (await ok('/health')).protocolVersion }), { workspaceId } = await ok<{ workspaceId: string }>('/canvas/workspace');
+    const target = { ...await ok<object>('/canvas/connection-scope', { workspaceId, sessionId, documentKey: 'demo-test' }), bindingId: 'model', selectionVersion: 1 }, connection = officialConnection();
+    await ok('/canvas/connection', { target, connection });
+    return (await ok<{ binding: CredentialBindingStatus }>('/canvas/connection-bind', { target, connection, secret: demoSecret() })).binding;
+  }
+  return { backend, databaseName, transport, ok, connect, requests, close: () => backend.close() };
 }
