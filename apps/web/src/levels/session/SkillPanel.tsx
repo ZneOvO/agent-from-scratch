@@ -36,9 +36,10 @@ function SkillEditor({ skill, disabled, onSave, onCancel }: { skill: StoredSkill
   </form>;
 }
 
-export interface SkillPanelProps { store: SkillStore; workspaceId: string; examples: readonly ExampleSkill[]; archive: SessionArchive | null; locked: boolean }
-export function SkillPanel({ store, workspaceId, examples, archive, locked }: SkillPanelProps) {
+export interface SkillPanelProps { store: SkillStore; workspaceId: string; examples: readonly ExampleSkill[]; archive: SessionArchive | null; locked: boolean; /** 可用列表读到了或者改了：引导用它数有几份。 */ onChange?(skills: readonly StoredSkill[]): void }
+export function SkillPanel({ store, workspaceId, examples, archive, locked, onChange }: SkillPanelProps) {
   const [skills, setSkills] = useState<StoredSkill[] | null>(null), [editing, setEditing] = useState<string | null>(null);
+  useEffect(() => { if (skills) onChange?.(skills); }, [skills]);
   const [message, setMessage] = useState(''), [pasted, setPasted] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => { let live = true; void store.list(workspaceId).then(list => { if (live) setSkills(list); }); return () => { live = false; }; }, [store, workspaceId]);
   const change = useCallback(async (work: () => Promise<StoredSkill[]>, done: string) => {

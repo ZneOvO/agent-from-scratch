@@ -29,14 +29,14 @@ export interface ContextCall {
 /** 教学窗口：有了它，各部分按窗口算占比，多出“空闲”。thresholdTokens 是自动压缩的阈值，没接就是 null。 */
 export interface ContextWindow { readonly tokens: number; readonly threshold: { readonly percent: number; readonly tokens: number } | null }
 /** 上下文页：一次模型调用带了什么、各占多少。可以前后翻看。 */
-export function ContextView({ calls, window, children }: { calls: readonly ContextCall[]; window?: ContextWindow; children?: ReactNode }) {
+export function ContextView({ calls, window, children, onMove }: { calls: readonly ContextCall[]; window?: ContextWindow; children?: ReactNode; /** 翻了一次：引导用它记“前后翻过了”。 */ onMove?(): void }) {
   // 没翻过就一直停在最新的一次；翻过以后停在选中的那一次。
   const [chosen, setChosen] = useState<string | null>(null);
   const found = chosen === null ? -1 : calls.findIndex(call => call.id === chosen), index = found < 0 ? calls.length - 1 : found, call = calls[index];
   const content = useMemo(() => call?.read() ?? null, [call]), usage = useMemo(() => content && contextUsage(content.request, content.usage, content.firstRequest, content.lastSent), [content]);
   if (!call) return null;
   const about = usage?.estimated ? '约 ' : '', inRun = calls.filter(item => !item.label && item.run === call.run);
-  const move = (step: number) => { const next = index + step; setChosen(next === calls.length - 1 ? null : calls[next]!.id); };
+  const move = (step: number) => { const next = index + step; setChosen(next === calls.length - 1 ? null : calls[next]!.id); onMove?.(); };
   // 占比的分母：有窗口按窗口，没有就按这次的总数。超出窗口时横条按总数画，不然画不下。
   const total = usage?.inputTokens ?? 0, base = window ? window.tokens : total, width = Math.max(base, total, 1), over = !!window && total > window.tokens;
   const share = (tokens: number, plain: number) => formatShare(window ? tokens / window.tokens : plain);

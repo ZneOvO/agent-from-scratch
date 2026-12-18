@@ -1,0 +1,163 @@
+// 会话关的引导：进度怎么读、步骤怎么打勾、导入和先跑一次、问题清单，和四关的任务表对不对得上。都是纯函数。
+import { expect, it } from 'vitest';
+import type { JsonObject, SolutionSpec } from '@agent-learning/contracts';
+import { contextManagementDefinition } from '../../../../../packages/levels/src/context-management';
+import { memoryDefinition } from '../../../../../packages/levels/src/memory-level';
+import { sessionControlDefinition } from '../../../../../packages/levels/src/session-control';
+import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
+import { skillsDefinition } from '../../../../../packages/levels/src/skills-level';
+import { advanceDue, advancedRound, firstTaskOfRound, nextSessionTask, sessionGuideProgress, sessionGuideView, sessionTaskCount, sessionTaskName, wiredUp, withSessionGuide } from './guide';
+import type { SessionGuidedLevel, SessionGuideNow } from './guide';
+import { levelFiveGuide } from './level-05/tasks';
+import { levelSixGuide } from './level-06/tasks';
+import { levelSevenGuide } from './level-07/tasks';
+import { levelEightGuide } from './level-08/tasks';
+
+const LEVELS: [SessionGuidedLevel, SessionLevelDefinition][] = [[levelFiveGuide, sessionControlDefinition], [levelSixGuide, contextManagementDefinition], [levelSevenGuide, skillsDefinition], [levelEightGuide, memoryDefinition]];
+/** 一个主题、还没有会话：后端的判定一个都不成立，只看引导自己的规则。 */
+const level: SessionGuidedLevel = {
+  levelId: 'demo',
+  problems: [
+    { id: 'first', text: '一开始就有', appears: { after: 0 }, solvedBy: 2 },
+    { id: 'later', text: '跑完才冒出来', appears: { task: 2, step: 'run' }, solvedBy: 3 },
+  ],
+  tasks: [
+    { title: '导入', stamp: '', round: 1, opens: [], page: 'sessions', intro: { skip: '跳过导入' }, teach: '先听听', seen: '递给她的东西里没有手册。', complete: now => 'try' in now.trials, steps: [
+      { id: 'trial', text: '先跑一次', hint: '', trial: { key: 'try' } },
+      { id: 'look', text: '看上下文', hint: '', look: 'context' },
+    ] },
+    { title: '接线', stamp: '接上了', round: 1, opens: [], page: 'kernel', teach: '接上它', steps: [
+      { id: 'wire', text: '接上', hint: '', wire: ['list', { kind: 'messages.build', except: ['compact-messages'], port: 'system' }] },
+      { id: 'run', text: '跑一次', hint: '旧提示', hintNow: now => now.skipped.includes('x') ? '照记录写的' : null, done: now => now.passed },
+      { id: 'maybe', text: '可以跳过', hint: '', skippable: true, done: () => false },
+    ] },
+    { title: '最后', stamp: '完', round: 2, opens: [], page: 'delivery', teach: '交付', complete: now => now.passed && now.finished, steps: [
+      { id: 'finish', text: '收好信', hint: '', done: now => now.finished },
+    ] },
+  ],
+  repairs: [{ id: 'fix', text: '补上', hint: '', from: 3, needed: now => now.pending.length > 0 }],
+};
+const definition = { topics: [{ id: 'only', title: '只有一个' }] } as unknown as SessionLevelDefinition;
+const solution = { agents: [{ flow: { nodes: [{ id: 'list', kind: 'skills.list' }, { id: 'messages', kind: 'messages.build' }, { id: 'compact-messages', kind: 'messages.build' }] } }] } as unknown as SolutionSpec;
+const now = (change: Partial<SessionGuideNow> = {}): SessionGuideNow => ({ definition, round: 1, archive: null, archives: [], solution, pending: [], fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false, ...change });
+const view = (task: number, situation: SessionGuideNow) => sessionGuideView(level, { task, looked: [], skipped: [], finished: false }, situation);
+const current = (task: number, situation: SessionGuideNow) => { const shown = view(task, situation); return shown.steps[shown.at]?.step.id ?? 'done'; };
+
+it('导入是第一个任务：页面上叫“导入”，后面从任务 1 数，个数不算导入', () => {
+  expect([1, 2, 3].map(number => sessionTaskName(level, number))).toEqual(['导入', '任务 1', '任务 2']);
+  expect(sessionTaskCount(level)).toBe(2);
+  expect(view(1, now())).toMatchObject({ name: '导入', total: 2, teach: '先听听', seen: null });
+});
+
+it('先跑一次：跑过或者跳过就打勾；跑过才说那句一定成立的话，跳过不说', () => {
+  expect(current(1, now())).toBe('trial');
+  expect(current(1, now({ trials: { try: { skipped: true } } }))).toBe('done');
+  expect(view(1, now({ trials: { try: { skipped: true } } })).seen).toBeNull();
+  expect(view(1, now({ trials: { try: { runId: 'r1', text: '告示' } } })).seen).toBe('递给她的东西里没有手册。');
+});
+
+it('接线的一步：要接的端口都接上、“需要修改”里也没有它们才打勾；摘要组里的消息组装不算', () => {
+  expect(current(2, now({ pending: [{ nodeId: 'messages', kind: 'input', port: 'system' }] }))).toBe('wire');
+  expect(current(2, now({ pending: [{ nodeId: 'compact-messages', kind: 'input', port: 'system' }] }))).toBe('run');
+  expect(current(2, now({ fixes: ['list'] }))).toBe('wire');
+  expect(wiredUp(now({ fixes: ['messages'] }), ['list'])).toBe(true);
+});
+
+it('照记录写的提示优先，算不出来还用原来的；可以跳过的步骤跳过就打勾', () => {
+  expect(view(2, now()).steps.find(item => item.step.id === 'run')?.hint).toBe('旧提示');
+  expect(view(2, now({ skipped: ['x'] })).steps.find(item => item.step.id === 'run')?.hint).toBe('照记录写的');
+  expect(current(2, now({ passed: true }))).toBe('maybe');
+  expect(current(2, now({ passed: true, skipped: ['maybe'] }))).toBe('done');
+});
+
+it('问题清单：看任务进度出现和划掉，做中途冒出来的看这一步打没打勾', () => {
+  const brief = (task: number, situation: SessionGuideNow) => view(task, situation).problems.map(item => `${item.problem.id}:${item.state}`);
+  expect(brief(1, now())).toEqual(['first:open']);
+  expect(brief(2, now())).toEqual(['first:open']);
+  expect(brief(2, now({ passed: true }))).toEqual(['first:open', 'later:open']);
+  expect(brief(3, now())).toEqual(['first:solved', 'later:open']);
+  expect(brief(3, now({ passed: true, finished: true }))).toEqual(['first:solved', 'later:solved']);
+});
+
+it('前面做好的东西缺了，就在当前任务前面插一步；做完的任务不插', () => {
+  const broken = now({ pending: [{ nodeId: 'list', kind: 'input', port: 'system' }] });
+  expect(current(3, broken)).toBe('fix');
+  expect(current(2, broken)).toBe('wire');
+  expect(current(3, { ...broken, passed: true, finished: true })).toBe('done');
+});
+
+it('进度：没有、坏了或者落在方案轮次前面，都从这一轮的第一个任务开始；看过的、跳过的换任务就清掉', () => {
+  expect(sessionGuideProgress({}, level, 1).task).toBe(1);
+  expect(sessionGuideProgress({}, level, 2).task).toBe(3);
+  expect(sessionGuideProgress({ sessionGuide: { task: 1, looked: ['context'], skipped: [], finished: false } }, level, 2)).toEqual({ task: 3, looked: [], skipped: [], finished: false });
+  expect(sessionGuideProgress({ sessionGuide: 'bad' }, level, 1).task).toBe(1);
+  const saved = withSessionGuide({ other: 1 } as JsonObject, { task: 2, looked: ['context', 'compare'], skipped: ['maybe'], finished: false });
+  expect(saved.other).toBe(1);
+  expect(sessionGuideProgress(saved, level, 1)).toEqual({ task: 2, looked: ['context', 'compare'], skipped: ['maybe'], finished: false });
+  expect(nextSessionTask({ task: 2, looked: ['context'], skipped: ['maybe'], finished: false })).toEqual({ task: 3, looked: [], skipped: [], finished: false });
+});
+
+it('四关的任务表：任务个数照细案，每一轮都有任务，轮次不往回走，旧进度落在对应的任务上', () => {
+  expect(LEVELS.map(([guide]) => [guide.levelId, sessionTaskCount(guide), guide.tasks.length])).toEqual([['session-control', 6, 6], ['context-management', 6, 6], ['skills-resources', 3, 4], ['long-term-memory', 5, 5]]);
+  for (const [guide, rules] of LEVELS) {
+    expect(guide.levelId).toBe(rules.level.id);
+    const rounds = guide.tasks.map(task => task.round);
+    expect(rounds).toEqual([...rounds].sort((a, b) => a - b));
+    expect([...new Set(rounds)]).toEqual(rules.rounds.map(round => round.round));
+    // 方案做到第 n 轮，就落在那一轮的第一个任务上。
+    for (const { round } of rules.rounds) expect(guide.tasks[firstTaskOfRound(guide, round) - 1]!.round).toBe(round);
+  }
+});
+
+it('四关的步骤：标识不重复，一步只认一种打勾方式，导入只在第一个，问题清单指向的任务和步骤都在', () => {
+  for (const [guide] of LEVELS) {
+    guide.tasks.forEach((task, index) => {
+      const ids = task.steps.map(step => step.id);
+      expect(new Set(ids).size, `${guide.levelId} ${task.title}`).toBe(ids.length);
+      if (task.intro) expect(index).toBe(0);
+      for (const step of task.steps) expect([step.trial, step.look, step.wire].filter(Boolean).length, `${task.title} ${step.id}`).toBeLessThanOrEqual(1);
+      // 换成 after 的话，要有一步先跑一次。
+      if (task.after) expect(task.steps.some(step => step.trial), task.title).toBe(true);
+    });
+    const keys = guide.tasks.flatMap(task => task.steps.flatMap(step => step.trial ? [step.trial.key] : []));
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const problem of guide.problems ?? []) {
+      if (problem.solvedBy !== undefined) expect(problem.solvedBy).toBeLessThanOrEqual(guide.tasks.length);
+      if ('task' in problem.appears) { const { task, step } = problem.appears; expect(guide.tasks[task - 1]?.steps.map(item => item.id), problem.id).toContain(step); }
+    }
+    for (const repair of guide.repairs) expect(repair.from).toBeLessThanOrEqual(guide.tasks.length);
+  }
+});
+
+it('最后一个任务都由页面判断：评测通过、收好信；有对照的任务两栏都有栏头', () => {
+  for (const [guide] of LEVELS) {
+    const last = guide.tasks.at(-1)!;
+    expect(last.complete, guide.levelId).toBeDefined();
+    expect(last.learned).toBeUndefined();
+    for (const task of guide.tasks) if (task.compare) expect(task.compare.before && task.compare.after, task.title).toBeTruthy();
+  }
+});
+
+it('放新组件：任务有新组件、还没放才放；开头要先照旧跑的，跑过或跳过以后再放；旧草稿做到第几轮就算放到第几轮', () => {
+  expect(advancedRound({}, 1)).toBe(0);
+  expect(advancedRound({}, 3)).toBe(3);
+  expect(advancedRound({ sessionAdvanced: 2 }, 3)).toBe(2);
+  const plain = { opens: ['skills.list'], round: 1, steps: [{ id: 'wire', text: '', hint: '' }] };
+  const first = { opens: ['memory.notes'], round: 3, steps: [{ id: 'trial', text: '', hint: '', trial: { key: 'notebook' } }, { id: 'wire', text: '', hint: '' }] };
+  expect(advanceDue(plain, {}, 1, {})).toBe(true);
+  expect(advanceDue(plain, { sessionAdvanced: 1 }, 1, {})).toBe(false);
+  expect(advanceDue({ ...plain, opens: [] }, {}, 1, {})).toBe(false);
+  expect(advanceDue(first, { sessionAdvanced: 2 }, 3, {})).toBe(false);
+  expect(advanceDue(first, { sessionAdvanced: 2 }, 3, { notebook: { skipped: true } })).toBe(true);
+  expect(advanceDue(first, { sessionAdvanced: 2 }, 3, { notebook: { runId: 'run-1', text: '' } })).toBe(true);
+  // 轮次还没改过去，不放。
+  expect(advanceDue(first, { sessionAdvanced: 2 }, 2, { notebook: { skipped: true } })).toBe(false);
+});
+
+it('四关里每个有新组件的任务，各占一轮，放的都是那一轮新出现的组件', () => {
+  for (const [guide, definition] of LEVELS) {
+    const opened = guide.tasks.filter(task => task.opens.length > 0);
+    expect(opened.map(task => task.round)).toEqual([...new Set(opened.map(task => task.round))]);
+    for (const task of opened) expect(definition.rounds[task.round - 1]!.opens).toEqual(expect.arrayContaining([...task.opens]));
+  }
+});

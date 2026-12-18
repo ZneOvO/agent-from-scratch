@@ -32,9 +32,10 @@ function History({ entry, label }: { entry: MemoryEntry; label(sessionId: string
   </details>;
 }
 
-export interface MemoryPanelProps { store: MemoryStore; workspaceId: string; locked: boolean; sessionLabel?(sessionId: string): string | null; /** 点来源，去看记下它的那个对话。 */ onOpenSession?(sessionId: string): void; now?(): string }
-export function MemoryPanel({ store, workspaceId, locked, sessionLabel = () => null, onOpenSession, now = () => new Date().toISOString() }: MemoryPanelProps) {
+export interface MemoryPanelProps { store: MemoryStore; workspaceId: string; locked: boolean; sessionLabel?(sessionId: string): string | null; /** 点来源，去看记下它的那个对话。 */ onOpenSession?(sessionId: string): void; now?(): string; /** 本子读到了或者改了：引导用它看记了什么。 */ onChange?(book: MemoryBook): void }
+export function MemoryPanel({ store, workspaceId, locked, sessionLabel = () => null, onOpenSession, now = () => new Date().toISOString(), onChange }: MemoryPanelProps) {
   const [book, setBook] = useState<MemoryBook | null>(null), [editing, setEditing] = useState<string | null>(null);
+  useEffect(() => { if (book) onChange?.(book); }, [book]);
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [confirming, setConfirming] = useState(false);
   useEffect(() => { let live = true; void store.read(workspaceId).then(next => { if (live) setBook(next); }); return () => { live = false; }; }, [store, workspaceId]);
   // 运行开始时收起正在改的和“再点一次确认”，运行中这一页只能看。

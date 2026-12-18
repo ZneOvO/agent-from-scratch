@@ -84,6 +84,8 @@ export interface SessionLevelPage {
   readonly skills?: SkillLesson;
   readonly memory?: MemoryLesson;
   readonly story?: LevelStory;
+  /** 引导里“随手查”这一关自己的几条。第一关那几条和格式说明不用写。 */
+  readonly lookup?: readonly { readonly title: string; readonly text: string }[];
   /** 一轮里有好几步的关卡：比框架更具体的下一步。返回 null 就用框架的。没有会话、正在运行时不会问。 */
   nextStep?(progress: SessionProgress): string | null;
   /** 通关奖励的名字。 */
