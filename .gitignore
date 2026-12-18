@@ -16,4 +16,3 @@ docs/work-products/
 # 教学素材脚本每次都会重写的中间记录；make-manifest.mjs 要读的 playback-evidence.json 和 recording/ 保留。
 scripts/tutorials/evidence/page-media-map.json
 scripts/tutorials/evidence/media-summary.json
-scripts/tutorials/evidence/session-card-capture.json

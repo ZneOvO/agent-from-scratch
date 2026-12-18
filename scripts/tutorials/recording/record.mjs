@@ -1,4 +1,4 @@
-/* global window, document, indexedDB, localStorage, Buffer, structuredClone, Image */
+/* global window, document, indexedDB, localStorage, Buffer, Image */
 // 录教学录像：对着真实界面，用真实的指针和键盘事件操作，截取 Chromium 实际产生的帧，按量出来的区域裁剪后编码。
 // 画面上只多一个跟着真实指针走的标记，不替换任何控件或内容。模型请求由这里拦截，用演示的回放脚本回答，不联网。
 //
@@ -11,7 +11,6 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { readTutorial } from '../../../tests/e2e/read-tutorial.mjs';
 import { passLevels } from '../../../tests/e2e/pass-levels.ts';
-import { demoGraph } from '../../../apps/web/src/demo/graphs.ts';
 import { demoScript } from '../../../apps/web/src/demo/script.ts';
 import { encodeRecording, ffmpeg } from '../encode-recording.mjs';
 
@@ -21,25 +20,13 @@ if (execFileSync('git', ['status', '--porcelain', '--', 'apps/web/src', 'package
 const root = process.env.TUTORIAL_RECORD_ROOT;
 if (!root) throw Error('先设 TUTORIAL_RECORD_ROOT（录制输出目录）。');
 const origin = process.env.TUTORIAL_BASE_URL ?? 'http://127.0.0.1:5173';
-/** 两个示例连接，key 都是无效的。地址用验证过的服务，画面上不会出现"信任这个地址"那一步。 */
+/** 示例连接，key 是无效的。地址用验证过的服务，画面上不会出现"信任这个地址"那一步。 */
 const saved = [
   { connection: { id: 'alpha', provider: 'deepseek', endpoint: 'https://api.deepseek.com', model: 'deepseek-flash', options: { thinking: 'disabled' } }, secret: 'dummy-fixture-alpha' },
-  { connection: { id: 'beta', provider: 'commandcode', endpoint: 'https://api.commandcode.ai/provider/v1', model: 'deepseek/deepseek-v4.1-flash', options: {} }, secret: 'dummy-fixture-beta' },
 ];
-/** 第四关的方案里放两个 LLM Call，第五关的内核里就有两个模型入口。 */
-function twoModelLoop() {
-  const graph = structuredClone(demoGraph('build-loop')), review = 'review', beta = saved[1].connection;
-  graph.nodes.push({ id: review, kind: 'llm.call', version: '2.0.0', config: { ...graph.nodes.find(node => node.id === 'call').config, bindingId: 'review-model', requiredCapabilities: ['streaming'] } });
-  graph.bindings.push({ bindingId: 'review-model', kind: 'model', endpoint: beta.endpoint, model: beta.model, options: beta.options });
-  graph.edges = graph.edges.filter(edge => !(edge.kind === 'control' && edge.from.nodeId === 'compose' && edge.to.nodeId === 'definitions'));
-  const edge = (id, kind, from, out, to, port) => ({ id, kind, from: { nodeId: from, port: out }, to: { nodeId: to, port } });
-  graph.edges.push(edge('review-input', 'data', 'compose', 'messages', review, 'messages'), edge('review-enter', 'control', 'compose', 'next', review, 'enter'), edge('review-exit', 'control', review, 'next', 'definitions', 'enter'));
-  return graph;
-}
 const browser = await chromium.launch({ headless: true, ...(process.env.TUTORIAL_BROWSER_CHANNEL ? { channel: process.env.TUTORIAL_BROWSER_CHANNEL } : {}) });
 await mkdir(root, { recursive: true });
 const button = (p, name) => p.getByRole('button', { name, exact: true });
-const tab = (p, name) => p.getByRole('tab', { name, exact: true });
 
 async function open(level) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } }), page = await context.newPage(), errors = [], external = [], requests = [];
@@ -57,7 +44,7 @@ async function open(level) {
   page.on('pageerror', e => errors.push(e.message)); await page.goto(origin); await readTutorial(page, 'connect-model');
   const api = async (path, body) => page.evaluate(async ({ path, body }) => { const answer = await window.fetch('/api/v1' + path, body === undefined ? { method: 'GET' } : { method: 'POST', body: JSON.stringify(body) }); if (!answer.ok) throw Error(path + ' ' + answer.status + ' ' + await answer.text()); return answer.json(); }, { path, body });
   // 第一关从头开始录；后面的关卡先把前面的题真的做完，这段不录。
-  const { workspaceId } = level === 'connect-model' ? await api('/canvas/workspace') : await passLevels(api, { secret: saved[0].secret, lastLoop: twoModelLoop() });
+  const { workspaceId } = level === 'connect-model' ? await api('/canvas/workspace') : await passLevels(api, { secret: saved[0].secret });
   // 草稿用演示的参考方案，由页面自己的代码生成。
   const drafts = await page.evaluate(async workspaceId => { const { demoDraft } = await import('/src/demo/director.ts'); /* 演示草稿认一个存好的占位连接，录像里没有存，去掉它。 */ return Object.fromEntries(['connect-model', 'compose-messages', 'call-tools', 'build-loop'].map(id => { const { connectionSelections: _placeholder, ...draft } = demoDraft(workspaceId, id); return [id, draft]; })); }, workspaceId);
   await page.evaluate(async ({ drafts, workspaceId, level, saved }) => {
@@ -69,7 +56,7 @@ async function open(level) {
     localStorage.setItem('agent-learning-story-seen', JSON.stringify([1, 2, 3, 4, 5].flatMap(n => ['level-0' + n + '/opening', 'level-0' + n + '/closing'])));
   }, { drafts, workspaceId, level, saved });
   await page.reload(); await readTutorial(page, level); await expect(button(page, '打开目录')).toBeEnabled();
-  if (level !== 'session-control') await expect(page.locator('.canvas-node[data-node-id]')).toHaveCount(drafts[level].graph.nodes.length);
+  await expect(page.locator('.canvas-node[data-node-id]')).toHaveCount(drafts[level].graph.nodes.length);
   await installPointer(page);
   return { context, page, errors, external, requests, pointer: { x: 720, y: 450 } };
 }
@@ -77,8 +64,6 @@ async function installPointer(page) { await page.evaluate(() => { const p = docu
 async function center(locator) { await locator.scrollIntoViewIfNeeded(); const b = await locator.boundingBox(); if (!b) throw Error('Missing action target'); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }
 async function move(state, to) { const from = { ...state.pointer }; for (let i = 1; i <= 14; i++) { const p = { x: from.x + (to.x - from.x) * i / 14, y: from.y + (to.y - from.y) * i / 14 }; await state.page.mouse.move(p.x, p.y); await state.page.waitForTimeout(22); } state.pointer = to; }
 async function tap(state, locator, double = false) { await move(state, await center(locator)); await state.page.waitForTimeout(180); if (double) await state.page.mouse.dblclick(state.pointer.x, state.pointer.y, { delay: 130 }); else await state.page.mouse.click(state.pointer.x, state.pointer.y, { delay: 100 }); if (state.cameraAfterTap) await state.cameraAfterTap(); await state.page.waitForTimeout(350); }
-async function type(state, label, value) { const input = state.page.getByLabel(label, { exact: true }); await tap(state, input); await input.press('ControlOrMeta+A'); await input.pressSequentially(value, { delay: 45 }); await state.page.waitForTimeout(400); }
-async function choose(state, label, value) { const input = state.page.getByLabel(label); await tap(state, input); await input.selectOption(value); await input.press('Escape'); await state.page.waitForTimeout(450); }
 
 /** 把每一帧按当时的镜头裁出来，缩放到成片大小。裁剪在 Chromium 的画布里做，不重画界面。 */
 async function focusFrames(frames, [width, height], directory) {
@@ -117,11 +102,10 @@ async function record(id, state, size, initialTarget, posterPhase, action) {
   await frameRegion(initialTarget, 'entry context');
   // After each tap the camera follows whatever now holds the interaction: the component details, a dialog, or the entry view again.
   let followed = false; state.cameraAfterTap = async () => {
-    const connection = page.locator('.component-details .component-connection'), settings = page.locator('dialog.task-settings-dialog[open]'), verdict = page.locator('dialog.workbench-result[open]'), session = page.locator('dialog.session-dialog[open]');
+    const connection = page.locator('.component-details .component-connection'), settings = page.locator('dialog.task-settings-dialog[open]'), verdict = page.locator('dialog.workbench-result[open]');
     if (state.manualCamera) return;
     if (await verdict.count()) { followed = true; await frameRegion('dialog.workbench-result', 'evaluation verdict', 40); }
     else if (await settings.count()) { followed = true; await frameRegion('dialog.task-settings-dialog', 'shared settings dialog', 16); }
-    else if (await session.count()) { followed = true; await frameRegion('dialog.session-dialog', 'session dialog', 16); }
     else if (await connection.count()) { followed = true; await form(); }
     else if (followed) { followed = false; await frameRegion(initialTarget, 'return to entry context'); }
   };
@@ -141,38 +125,7 @@ async function record(id, state, size, initialTarget, posterPhase, action) {
   await writeFile(join(dir, 'recording.json'), JSON.stringify({ id, sourceCommit, output, encoded, posterPhase, phases, regions, requests: state.requests, errors: state.errors, external: state.external }, null, 2)); await state.context.close(); console.log(JSON.stringify({ id, frames: frames.length, duration: encoded.duration, output }));
 }
 
-const jobs = {
-  'l5-sessions': async () => {
-    const state = await open('session-control'), p = state.page; await tab(p, '会话').click();
-    await record('l5-sessions', state, [1120, 620], '.session-list h3,.session-list button,.session-main', 'back-to-a', async ({ page, mark, frameRegion }) => {
-      state.manualCamera = true; const identity = () => frameRegion('.session-list h3,.session-list button,.session-main > .session-toolbar,.session-main > p,.session-chat', 'which session is selected', 16, 'top');
-      async function create(name, topic) { await identity(); await tap(state, button(page, '新建会话')); await frameRegion('dialog.session-dialog', 'create a session', 16); await type(state, '会话名称', name); await choose(state, '主题', topic); await tap(state, page.getByRole('dialog', { name: '新建会话' }).getByRole('button', { name: '确定', exact: true })); await expect(page.locator('.session-main h3').first()).toHaveText(name); await identity(); await mark(name.startsWith('A') ? 'created-a' : 'created-b'); }
-      // The example text fills the box; saving keeps it in this session without running.
-      async function prepared(subject) { await page.locator('.session-inputs').scrollIntoViewIfNeeded(); await frameRegion('.session-inputs', 'this session\'s current task', 16); await tap(state, button(page, '使用示例文字：当前任务')); await frameRegion('dialog.session-dialog', 'the example text', 16); await tap(state, button(page, '填入输入框')); await frameRegion('.session-inputs', 'save the task without running', 16); await expect(page.getByLabel('当前任务文本', { exact: true })).toHaveValue(new RegExp(subject)); await tap(state, button(page, '保存输入，先不运行')); await expect(page.locator('.session-pending')).toContainText(subject); await page.locator('.session-pending').scrollIntoViewIfNeeded(); await frameRegion('[aria-label="输入操作账本"]', 'the saved input waits in this session', 20); }
-      await create('A 寄信', 'mailing'); await prepared('寄信'); await mark('prepared-a');
-      await page.locator('.session-tab-content').evaluate(panel => { panel.scrollTop = 0; });
-      await create('B 线路', 'timetable'); await prepared('线路'); await mark('prepared-b');
-      await page.locator('.session-tab-content').evaluate(panel => { panel.scrollTop = 0; }); await identity();
-      await tap(state, page.locator('.session-list button').filter({ hasText: 'A 寄信' })); await expect(page.locator('.session-main h3').first()).toHaveText('A 寄信'); await identity(); await mark('back-to-a');
-      await expect(page.locator('.session-pending')).toContainText('寄信'); await expect(page.locator('.session-pending')).not.toContainText('线路'); await page.locator('.session-pending').scrollIntoViewIfNeeded(); await frameRegion('[aria-label="输入操作账本"]', 'A keeps its own saved input', 20); await mark('a-input-retained');
-    });
-  },
-  'l5-model-connection': async () => {
-    const state = await open('session-control'), p = state.page; await tab(p, '接线').click();
-    // Both LLM Calls start from a saved choice, connected through the real dialog (not recorded).
-    for (const [id, saved] of [['call', 'alpha'], ['review', 'beta']]) { await p.locator(`[data-configure-model="${id}"]`).click(); await button(p, '已保存连接').click(); await p.getByLabel('选择已保存连接').selectOption(saved); await button(p, '保存并连接').click(); await expect(p.locator('.connection-phase')).toHaveText('已连接'); await button(p, '回到接线').click(); }
-    const before = state.requests.length, entries = '.session-tabs,.session-model-connections > button';
-    await record('l5-model-connection', state, [960, 680], entries, 'call-full-form', async ({ page, mark, form, frameRegion }) => {
-      // The first LLM Call switches to a new connection with a pasted key; the second keeps its own saved one.
-      for (const [id, saved] of [['call', 'alpha'], ['review', 'beta']]) {
-        await tap(state, page.locator(`[data-configure-model="${id}"]`)); await expect(page.locator('dialog.component-details .detail-heading h2')).toHaveText(/^LLM Call/); await expect(page.getByLabel('选择已保存连接')).toHaveValue(saved); await form(); await mark(id + '-saved-choice');
-        if (id === 'call') { await tap(state, button(page, '新连接')); await form(); await mark(id + '-full-form'); await type(state, 'API key', 'demo-' + id + '-key-not-valid'); await form(); }
-        await tap(state, button(page, '保存并连接')); await expect(page.locator('.connection-phase')).toHaveText('已连接'); await form(); await mark(id + '-connected');
-        state.manualCamera = true; await frameRegion('.detail-footer', 'back to the wiring', 10, 'bottom'); await mark(id + '-return-action'); await tap(state, button(page, '回到接线')); state.manualCamera = false;
-        await expect(tab(page, '接线')).toHaveAttribute('aria-selected', 'true'); await expect(page.locator('.session-model-connections > button')).toHaveCount(2); await frameRegion(entries, 'the wiring after ' + id, 20); await mark(id + '-returned');
-      }
-      expect(state.requests).toHaveLength(before); // 换连接不调用模型
-    });
-  },
-};
+// 现在哪一关都没有教学录像，所以没有片段。要录新片段，就在 jobs 里加一项：open 打开关卡，tap 点控件，record 录下来。
+const jobs = {};
+export { open, record, tap };
 try { const chosen = process.argv[2]?.split(',') ?? Object.keys(jobs); for (const id of chosen) { if (!jobs[id]) throw Error('Unknown clip ' + id); await jobs[id](); } } finally { await browser.close(); }

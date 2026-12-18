@@ -229,6 +229,6 @@
 | 前端：本地存储、占用标记、输入状态、第一份草稿 | `apps/web/src/workspace/session-*.ts` |
 | 前端：页面骨架、任务卡、输入列表；接线编辑器 | `apps/web/src/levels/session/`、`apps/web/src/editor/session/` |
 | 前端：这一关的文字和作品显示 | `apps/web/src/levels/session/level-05/` |
-| 教学页 | `apps/web/src/tutorials/catalog/tutorials.json` 里的 `session-control` |
+| 右侧引导和随手查（这一关没有教学页） | `apps/web/src/levels/session/` 下的 `guide.ts`、`lookup.ts`；这一关的任务在 `level-05/tasks.ts`，随手查条目在 `level-05/copy.ts` 的 `LOOKUP` |
 | 单元和联调测试 | `apps/web/tests/session-*.test.ts(x)`、`local-backend-session*.test.ts`，`tests/integration/level05*`、`session-level-framework.test.ts` |
 | 端到端测试（`pnpm test:e2e`） | `tests/e2e/session.spec.ts`；演示在 `tests/e2e/demo.spec.ts` |

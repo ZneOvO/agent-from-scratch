@@ -2,7 +2,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useRef } from 'react';
-import { getLevelTutorial } from '../src/tutorials/catalog';
 import { TutorialGate, useWorkspaceTutorial } from '../src/tutorials/TutorialGate';
 import type { WorkspaceTutorial } from '../src/tutorials/TutorialGate';
 import { TutorialProgressStore } from '../src/tutorials/progress-store';
@@ -150,8 +149,9 @@ it('closes an optional session when switching scope, then explicitly reopens fro
   const view = render(<Surface store={store} />); await advance(); await readIntro();
   const completedAt = store.getSnapshot(scope)!.progress.completedAt;
   fireEvent.click(screen.getByRole('button', { name: '更多教学' })); next();
-  view.rerender(<Surface store={store} levelId="session-control" />); await advance();
-  expect(current()).toBe(getLevelTutorial('session-control')!.intro[0]!.id);
+  // 正式目录里没有别的教学，换范围就换一个工作区：那里还没读过，入门导览从第一页开。
+  view.rerender(<Surface store={store} workspaceId="reopen-other" />); await advance();
+  expect(current()).toBe(tutorial.intro[0]!.id);
   view.rerender(<Surface store={store} />); await advance();
   expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '更多教学' }));

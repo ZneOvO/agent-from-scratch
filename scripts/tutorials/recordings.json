@@ -1,44 +1,5 @@
 {
   "schemaVersion": "1.0.0",
   "owner": "learner-experience",
-  "recordings": [
-    {
-      "id": "l5-sessions",
-      "status": "stale",
-      "reason": "第 1–5 关换成驿站主线以后，这段录像里还看得到旧题面，等重录。重录以前这一页用图解。",
-      "src": "/tutorials/video/v6/l5-sessions.webm",
-      "poster": "/tutorials/video/v6/l5-sessions-poster.png",
-      "sourceCommit": "c4d3ebfb839a559a360db2344bd97f7f46b20985",
-      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
-      "alt": "新建会话 A 和 B，各存好当前任务，先不运行",
-      "fallbackSteps": [
-        "在“会话”里点“新建会话”，填会话名称，主题选“A · 寄信”。",
-        "在 A 的“当前任务”里点“使用示例文字”，再点“保存输入，先不运行”。",
-        "再点“新建会话”，主题选“B · 线路”，同样保存 B 的当前任务。",
-        "在“正在查看”里切回 A，A 的当前任务还在。"
-      ],
-      "posterPhase": "back-to-a",
-      "recordingScript": "scripts/tutorials/recording/record.mjs"
-    },
-    {
-      "id": "l5-model-connection",
-      "status": "stale",
-      "reason": "第 1–5 关换成驿站主线以后，这段录像里还看得到旧题面，等重录。重录以前这一页用图解。",
-      "src": "/tutorials/video/v7/l5-model-connection.webm",
-      "poster": "/tutorials/video/v7/l5-model-connection-poster.png",
-      "sourceCommit": "2bc62725c548bfc0de2ef5dd25a805f64e33a23e",
-      "playbackEvidence": "scripts/tutorials/evidence/playback-evidence.json",
-      "alt": "在“接线”里给每个 LLM Call 连接模型",
-      "fallbackSteps": [
-        "在“接线”里点第一个“连接模型”按钮，按钮上写着组件名。",
-        "在“已保存连接”里选一个，或者选“新连接”，粘贴 API key。",
-        "点“保存并连接”，看到“已连接”后关掉窗口，回到“接线”。",
-        "再点第二个 LLM Call 的“连接模型”，选它自己的连接，保存后回来。",
-        "保存连接不花钱，在“会话”里点“开始运行”时才会调用模型。"
-      ],
-      "recordingEvidence": "scripts/tutorials/evidence/recording/l5-model-connection.json",
-      "posterPhase": "call-full-form",
-      "recordingScript": "scripts/tutorials/recording/record.mjs"
-    }
-  ]
+  "recordings": []
 }
