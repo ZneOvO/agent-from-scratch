@@ -185,7 +185,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     {selected && tutorial.required && !tutorial.modalOpen && tutorial.snapshot && (tutorial.deferred
       ? <p className="app-notice" role="status">先处理活动任务或恢复状态；空闲后阅读本关入场教学。</p>
       : <p className="app-notice" role="status">本关的入场教学还没有读完，读完后才能操作本关。<button onClick={tutorial.openIntro}>继续入场教学</button></p>)}
-    {demo?.active && <p className="app-notice demo-notice" role="status"><strong>这是演示</strong><span>模型的回复是事先写好的，不会调用真实模型，也不需要 API key。{sessionSelected ? '新组件的接线已经替你接好，照右边引导的步骤建会话、点运行就行。' : guidedSelected ? '自己动手搭；不想动手，就点“帮我做这一步”。' : '画布上是本关的参考方案，点“运行”看它怎么跑。'}成绩不算数。{selected && getSessionPage(selected.id)?.context && '用量是按字数模拟的。'}</span><DemoLink to={demo.exit}>退出演示</DemoLink></p>}
+    {demo?.active && <p className="app-notice demo-notice" role="status"><strong>这是演示</strong><span>模型的回复是事先写好的，不会调用真实模型，也不需要 API key。{sessionSelected ? '自己动手接线、建会话、点运行；不想动手，就点“帮我做这一步”。' : guidedSelected ? '自己动手搭；不想动手，就点“帮我做这一步”。' : '画布上是本关的参考方案，点“运行”看它怎么跑。'}成绩不算数。{selected && getSessionPage(selected.id)?.context && '用量是按字数模拟的。'}</span><DemoLink to={demo.exit}>退出演示</DemoLink></p>}
     {carry.notice}
     <TutorialGate compact gate={tutorial} directoryRef={navigationTrigger} {...(bridge ? { bridge } : {})} />
     {(!selected || sessionSelected || expired) && message && <p className="banner" role="status">{message}</p>}

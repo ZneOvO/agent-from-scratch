@@ -63,6 +63,12 @@ it('接线的一步：要接的端口都接上、“需要修改”里也没有�
   expect(wiredUp(now({ fixes: ['messages'] }), ['list'])).toBe(true);
 });
 
+it('接线的一步：组件还没放上（先照旧跑的那次还没跑完），没有要接的端口也不算接好', () => {
+  expect(wiredUp(now(), ['session-next'])).toBe(false);
+  expect(wiredUp(now(), [{ node: 'session-next', port: 'next' }])).toBe(false);
+  expect(current(2, now({ solution: { agents: [{ flow: { nodes: [] } }] } as unknown as SolutionSpec }))).toBe('wire');
+});
+
 it('照记录写的提示优先，算不出来还用原来的；可以跳过的步骤跳过就打勾', () => {
   expect(view(2, now()).steps.find(item => item.step.id === 'run')?.hint).toBe('旧提示');
   expect(view(2, now({ skipped: ['x'] })).steps.find(item => item.step.id === 'run')?.hint).toBe('照记录写的');

@@ -1,6 +1,7 @@
 // 学习者自己的进度：填 key、做第一关、解锁、刷新、信任自己填的服务地址。模型的回复是假的，别的都是正式代码。
 import type { Page } from '@playwright/test';
 import { button, closeModelConnection, databases, expect, FAKE_KEY, fillConnection, openCourse, openLevel, openModelConnection, passCanvasLevels, stored, test } from './support';
+import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../packages/levels/src/canvas-tasks';
 
 const guide = (page: Page) => page.locator('.guide-rail');
 /** 任务 1：放上 LLM Call，按 connect 的做法连上模型。 */
@@ -141,7 +142,9 @@ test('第 1–4 关依次解锁，第五关接过第四关的方案', async ({ p
   await openCourse(page); await passCanvasLevels(page);
   await expect(page.locator('#course-navigation .course-level[data-state=passed]')).toHaveCount(4);
   await expect(page.locator('#course-navigation .course-level[data-state=upcoming]')).toHaveText([/第 9 关/, /第 10 关/, /第 11 关 · 综合挑战未开放/]);
-  expect(model.requests.length).toBeGreaterThan(18);
+  // 每次运行至少问一次模型，第四关在循环里还要多问几次。次数跟着题目走，不写死。
+  const runs = CANVAS_LEVEL_IDS.reduce((sum, id) => { const set = getCanvasTaskSet(id)!; return sum + set.teachingRounds + set.cases.length; }, 0);
+  expect(model.requests.length).toBeGreaterThan(runs);
   await openLevel(page, '会话与运行控制', 'session-control');
   await expect(page.getByRole('region', { name: '第五关工作区' })).toBeVisible();
 });
