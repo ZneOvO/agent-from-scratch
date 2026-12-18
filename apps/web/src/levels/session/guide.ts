@@ -170,8 +170,15 @@ export function wireTargets(now: Pick<SessionGuideNow, 'solution'>, wire: readon
   const kind = now.solution?.agents[0]?.flow.nodes.find(node => node.id === port.nodeId)?.kind;
   return wire.some(target => typeof target === 'string' ? target === port.nodeId : target.port === port.port && (target.node ? target.node === port.nodeId : target.kind === kind && !target.except?.includes(port.nodeId)));
 }
-/** 接线的一步做完没有：要接的端口都接上了，写了标识的组件也不在“需要修改”里。 */
-export const wiredUp = (now: SessionGuideNow, wire: readonly SessionWireTarget[]): boolean => !now.pending.some(port => wireTargets(now, wire, port)) && !now.fixes.some(node => wire.includes(node));
+/**
+ * 接线的一步做完没有：写了标识的组件已经放上了，要接的端口都接上了，这些组件也不在“需要修改”里。
+ * 新组件要等先照旧跑的那次跑完才放上；还没放的时候没有要接的端口，不能因此算接好。
+ */
+export const wiredUp = (now: SessionGuideNow, wire: readonly SessionWireTarget[]): boolean => {
+  const nodes = now.solution?.agents[0]?.flow.nodes ?? [];
+  const placed = wire.every(target => { const id = typeof target === 'string' ? target : target.node; return !id || nodes.some(node => node.id === id); });
+  return placed && !now.pending.some(port => wireTargets(now, wire, port)) && !now.fixes.some(node => wire.includes(node));
+};
 /** 记在这个名下的一次跑过或者跳过了。 */
 export const tried = (now: Pick<SessionGuideNow, 'trials'>, key: string): boolean => key in now.trials;
 /** 记在这个名下跑的那次在哪个会话里。跳过了、没跑过、会话删了都是 null。 */

@@ -97,7 +97,7 @@ it('opens the level named in the address, including level 5 without doing level 
   browserDoubles();
   open('session-control');
   await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 60_000 });
-  expect(screen.getByText('这是演示').parentElement!.textContent).toContain('新组件的接线已经替你接好');
+  expect(screen.getByText('这是演示').parentElement!.textContent).toContain('自己动手接线、建会话、点运行；不想动手，就点“帮我做这一步”。');
   expect(screen.queryByRole('dialog')).toBeNull();
 }, 120_000);
 
