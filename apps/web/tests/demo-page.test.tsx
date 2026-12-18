@@ -101,7 +101,7 @@ it('opens the level named in the address, including level 5 without doing level 
   expect(screen.queryByRole('dialog')).toBeNull();
 }, 120_000);
 
-it('walks level 5 in the demo: example text is prefilled, and the next task in the guide comes with the reference wiring', async () => {
+it('walks level 5 in the demo: example text is prefilled, and after skipping the first run of the next task the replay still answers', async () => {
   browserDoubles();
   open('session-control');
   await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 60_000 });
@@ -118,7 +118,7 @@ it('walks level 5 in the demo: example text is prefilled, and the next task in t
     fireEvent.click(await enabled('保存输入，先不运行'));
     await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(''), { timeout: 20_000 });
   }
-  // 任务 2：没有“课程”页了，从右边引导进下一个任务；先照旧跑的那次跳过，演示里新组件随后替你接好。
+  // 任务 2：没有“课程”页了，从右边引导进下一个任务；先照旧跑的那次跳过，再点“开始运行”。演示不再直接摆参考接线，一路替做见端到端测试。
   expect(screen.queryByRole('tab', { name: '课程' })).toBeNull();
   fireEvent.click(await enabled('下一个任务：记进登记簿'));
   fireEvent.click(await enabled('跳过这一步'));

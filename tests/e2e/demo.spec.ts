@@ -1,4 +1,4 @@
-// 演示：没有 key 也能看完第 1–5 关，而且不碰学习者自己的进度。
+// 演示：没有 key 也能看完第 1–8 关，而且不碰学习者自己的进度。
 import type { Page } from '@playwright/test';
 import { button, closeModelConnection, databases, expect, FAKE_KEY, fillConnection, openCourse, openModelConnection, openResults, test } from './support';
 
@@ -134,15 +134,17 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
  * 会话关演示：一路点右边的“帮我做这一步”，直到右边说这个任务做完了，或者写着 stop 的那一步已经到了、停下。
  * “看一看”的步骤，页面开着那一页时会自己打勾、直接跳过去，所以停下看的是那一步到没到，不是现在是不是它。
  * 先跑的那一次也替做，不跳过。每点一次都等这一步打勾、换到下一步：按了没反应，就是替做坏了。
+ * “对照”的一步替做时打开对照窗口，看过就关上，不然它挡着后面的按钮。
  */
 async function helpThrough(page: Page, stop?: string) {
   const guide = page.locator('.session-guide'), announce = guide.locator('.guide-announce'), helper = guide.getByRole('button', { name: '帮我做这一步' });
-  const target = stop ? guide.locator('.guide-steps > li').filter({ hasText: stop }) : null;
+  const target = stop ? guide.locator('.guide-steps > li').filter({ hasText: stop }) : null, compare = page.getByRole('dialog', { name: '对照', exact: true });
   for (let clicks = 0; clicks < 30; clicks++) {
     const said = (await announce.textContent()) ?? '';
     if (said.includes('这个任务做完了') || (target && await target.count() && await target.first().getAttribute('data-state') !== 'later')) return;
     await expect(helper, `这一步没有能按的“帮我做这一步”：${said}`).toBeEnabled({ timeout: 120_000 }); await helper.click();
     await expect(announce, `点了“帮我做这一步”，这一步没做完：${said}`).not.toHaveText(said, { timeout: 120_000 });
+    if (await compare.isVisible()) { await compare.getByRole('button', { name: '关闭' }).click(); await expect(compare).toHaveCount(0); }
   }
   throw new Error('一个任务点了 30 次“帮我做这一步”还没做完');
 }
@@ -206,5 +208,45 @@ test('第六关演示：不用先过第五关，一路点“帮我做这一步�
   // 收好信才算通关，感谢信这时才来。
   await helpThrough(page); await expect(guide).toContainText('这一关通关了');
   await expect(page.getByRole('dialog', { name: /感谢信/ })).toBeVisible(); await page.getByRole('button', { name: '跳过' }).click();
+  expect(model.requests).toHaveLength(0);
+});
+
+test('第七关演示：不用先过第六关，一路点“帮我做这一步”走完导入和三个任务：先只念目录，再读正文，新对话里换一份手册，问答通过', async ({ page, model }) => {
+  test.setTimeout(600_000);
+  await page.goto('/?demo=skills-resources');
+  const story = page.getByRole('dialog', { name: /第七关/ }); await expect(story).toBeVisible({ timeout: 60_000 }); await story.getByRole('button', { name: '跳过' }).click();
+  const guide = page.locator('.session-guide'), context = page.getByRole('region', { name: '上下文', exact: true });
+  // 导入：照上一关的方案先写一张告示，递给她的东西里没有手册。
+  await helpThrough(page); await expect(context).toContainText('工具结果'); await expect(context).not.toContainText('Skill');
+  // 只念目录：加两份示例 Skill，把清单接在系统提示和消息组装中间。清单里只有名称和用途，没有正文。
+  await nextSessionTask(page, '只念目录'); await helpThrough(page); await expect(context).toContainText('Skill 清单'); await expect(context).not.toContainText('Skill 正文');
+  // 要正文：写上、勾上 read_skill，告示那份的正文作为工具结果进来。
+  await nextSessionTask(page, '要正文'); await helpThrough(page); await expect(context).toContainText('Skill 正文：notice-card');
+  // 交问答：新对话里用给定的原文，她自己去读问答那份。
+  await nextSessionTask(page, '交问答'); await helpThrough(page, '选择作品并评测'); await expect(context).toContainText('Skill 正文：faq-card'); await expect(context).not.toContainText('notice-card');
+  await deliver(page, '作品通过了');
+  await helpThrough(page); await expect(guide).toContainText('这一关通关了');
+  await expect(page.getByRole('dialog', { name: /周老师的来信/ })).toBeVisible(); await page.getByRole('button', { name: '跳过' }).click();
+  expect(model.requests).toHaveLength(0);
+});
+
+test('第八关演示：不用先过第七关，一路点“帮我做这一步”走完五个任务：新对话里她全忘了，记下来，先念本子，改主意，回信通过', async ({ page, model }) => {
+  test.setTimeout(600_000);
+  await page.goto('/?demo=long-term-memory');
+  const story = page.getByRole('dialog', { name: /第八关/ }); await expect(story).toBeVisible({ timeout: 60_000 }); await story.getByRole('button', { name: '跳过' }).click();
+  const guide = page.locator('.session-guide'), context = page.getByRole('region', { name: '上下文', exact: true });
+  // 新对话里她全忘了：一个对话里说习惯，另一个新对话里回信，递给她的没有习惯。
+  await helpThrough(page); await expect(context).toContainText('工具结果'); await expect(context).not.toContainText('站长的习惯');
+  // 记下来：写上、勾上 remember，再说一遍习惯，她记了 4 条。
+  await nextSessionTask(page, '记下来'); await helpThrough(page); await expect(context).toContainText('记一条（4 次）');
+  // 先念本子：接上“记忆”，新对话里第一次请求就带着本子。
+  await nextSessionTask(page, '先念本子'); await helpThrough(page); await expect(context).toContainText('站长的习惯（4 条）');
+  // 改主意：加上 revise 和 forget，改一条、划一条。
+  await nextSessionTask(page, '改主意'); await helpThrough(page); await expect(context).toContainText('改一条、划一条');
+  // 交付回信：新对话里用给定的原文，划掉的那条不再递给她。
+  await nextSessionTask(page, '交付回信'); await helpThrough(page, '选择作品并评测'); await expect(context).toContainText('站长的习惯（3 条）');
+  await deliver(page, '作品通过了');
+  await helpThrough(page); await expect(guide).toContainText('这一关通关了');
+  await expect(page.getByRole('dialog', { name: /李阿姨的来信/ })).toBeVisible(); await page.getByRole('button', { name: '跳过' }).click();
   expect(model.requests).toHaveLength(0);
 });
