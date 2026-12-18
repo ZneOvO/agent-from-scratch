@@ -47,7 +47,7 @@ export const levelSevenGuide: SessionGuidedLevel = {
       // 跑过或者跳过就算完。导入那次的请求里没有清单，第 1 轮的判定不会把它算上。
       complete: now => tried(now, NOTICE) || now.round > 1 || practisedByAll(now, 1),
       steps: [
-        { id: 'new', text: '到“会话”新建一个会话', hint: '', go: 'sessions', done: now => now.archives.length > 0 },
+        { id: 'new', text: '到“会话”新建一个会话', hint: '', go: 'sessions', help: { does: 'create' }, done: now => now.archives.length > 0 },
         { id: 'trial', text: '用这封信跑一次', hint: '点“使用示例文字”，选糖糖那封。', go: 'sessions', trial: { key: NOTICE, letter: SKILLS_INPUTS.notice } },
         { id: 'context', text: '看看她收到了什么', hint: '打开“上下文”：里面没有任何一份手册。', go: 'sessions', look: 'context' },
       ],
@@ -57,9 +57,9 @@ export const levelSevenGuide: SessionGuidedLevel = {
       teach: '她不知道有哪些手册。手册叫 Skill：写给模型的岗位手册，遇到哪种事、按什么步骤做、交出什么样的东西。手册多了全塞进系统提示放不下，所以开始时只递一份目录，叫 Skill 清单，里面只有每份的名称和用途，她靠它判断该用哪一份。',
       learned: '不递目录，她不知道有手册；目录只放名称和用途，省地方，她靠它挑。',
       steps: [
-        { id: 'add', text: '到“Skill”，预览两份示例，都加入可用列表', hint: '', go: 'skills', done: now => (now.skills ?? 0) >= 2 },
+        { id: 'add', text: '到“Skill”，预览两份示例，都加入可用列表', hint: '', go: 'skills', help: { does: 'skills' }, done: now => (now.skills ?? 0) >= 2 },
         { id: 'wire', text: '把清单接在系统提示和消息组装中间', hint: '“系统提示”的“文本”→“Skill 清单”的“系统提示”；勾上“更换已有连接”，把“消息组装”的“系统提示”改接“Skill 清单”的“系统提示”。', go: 'kernel', wire: [SKILL_LIST_NODE, MAIN_SYSTEM] },
-        { id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '这封信只问她有哪些 Skill、该用哪一份，先不动手写。', go: 'sessions', trouble: ROUND_COPY[1].help, done: now => practisedByAll(now, 1) },
+        { id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '这封信只问她有哪些 Skill、该用哪一份，先不动手写。', go: 'sessions', help: { does: 'run', fresh: true, letter: SKILLS_INPUTS.list }, trouble: ROUND_COPY[1].help, done: now => practisedByAll(now, 1) },
         { id: 'context', text: '看“上下文”里的“Skill 清单”，找找有没有正文', hint: '只有名称和用途。', go: 'sessions', look: 'context' },
       ],
     },
@@ -69,9 +69,9 @@ export const levelSevenGuide: SessionGuidedLevel = {
       teach: '知道该用哪本，还得拿到正文。给她一个工具 read_skill，按名称读一份正文。这是第三、四关学过的两处：工具定义里写上它，执行工具里勾上它。第四关接好的循环不用动。正文作为工具结果递回去，从下一次请求起，她才看得到步骤和格式。',
       learned: '只有目录，她只知道有哪本；用到哪本读哪本的正文，才照得着做。',
       steps: [
-        { id: 'declare', text: '在“工具定义：read_skill”里点“填入示例”，再点“保存工具定义”', hint: '', go: 'kernel', done: now => !!now.solution && !!readSkillDeclaration(now.solution) },
-        { id: 'enable', text: '勾上“在执行工具里勾上 read_skill”', hint: '', go: 'kernel', done: now => !!now.solution && readSkillEnabled(now.solution) },
-        { id: 'run', text: '回“会话”，用示例文字跑一次', hint: '还是糖糖那封。', go: 'sessions', trouble: ROUND_COPY[2].help, done: now => practisedByAll(now, 2) },
+        { id: 'declare', text: '在“工具定义：read_skill”里点“填入示例”，再点“保存工具定义”', hint: '', go: 'kernel', help: { does: 'declare', tool: 'read_skill' }, done: now => !!now.solution && !!readSkillDeclaration(now.solution) },
+        { id: 'enable', text: '勾上“在执行工具里勾上 read_skill”', hint: '', go: 'kernel', help: { does: 'enable', tools: ['read_skill'] }, done: now => !!now.solution && readSkillEnabled(now.solution) },
+        { id: 'run', text: '回“会话”，用示例文字跑一次', hint: '还是糖糖那封。', go: 'sessions', help: { does: 'run', letter: SKILLS_INPUTS.notice }, trouble: ROUND_COPY[2].help, done: now => practisedByAll(now, 2) },
         { id: 'browse', text: '在“上下文”里一次一次往后翻，找到正文从哪一次进来', hint: '', go: 'sessions', look: 'browse' },
         { id: 'compare', text: '和导入那次比一比', hint: '点“对照”：导入那次的告示，和这次照手册格式写的告示。', go: 'sessions', look: 'compare' },
       ],
@@ -82,8 +82,8 @@ export const levelSevenGuide: SessionGuidedLevel = {
       teach: '同样的目录、同样的工具，周老师要的是问答。要开一个新对话：旧对话里还留着告示的正文，看不出她会不会自己去找。任务用给定的原文，一个字都不能改。格式写在 Skill 里，不在任务里。',
       complete: now => now.passed && now.finished,
       steps: [
-        { id: 'new', text: '到“会话”新建一个会话', hint: '', go: 'sessions', done: now => now.archives.some(archive => archive.reports.length === 0) || practisedByAll(now, 3) },
-        { id: 'run', text: '点“使用示例文字”，不要改，开始运行', hint: '', go: 'sessions', trouble: ROUND_COPY[3].help, done: now => practisedByAll(now, 3) },
+        { id: 'new', text: '到“会话”新建一个会话', hint: '', go: 'sessions', help: { does: 'create' }, done: now => now.archives.some(archive => archive.reports.length === 0) || practisedByAll(now, 3) },
+        { id: 'run', text: '点“使用示例文字”，不要改，开始运行', hint: '', go: 'sessions', help: { does: 'run', fresh: true, letter: PARCELS_FAQ_PROMPT }, trouble: ROUND_COPY[3].help, done: now => practisedByAll(now, 3) },
         { id: 'compare', text: '看两次读的是不是不同的两份', hint: '点“对照”：任务 2 读的是告示那份，这次读的是问答那份。', go: 'sessions', look: 'compare', hintNow: whichRead },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },
@@ -93,6 +93,6 @@ export const levelSevenGuide: SessionGuidedLevel = {
   // 后面的任务要用的东西被拆了：清单没接上，或者 read_skill 没了。from 从 1 数，导入也算：任务 2 起要清单，任务 3 起要 read_skill。
   repairs: [
     { id: 'rewire-list', text: '“Skill 清单”的线断了，先接回去', hint: '“系统提示”的“文本”→“Skill 清单”的“系统提示”；“消息组装”的“系统提示”接“Skill 清单”的“系统提示”。', go: 'kernel', wire: [SKILL_LIST_NODE, MAIN_SYSTEM], from: 3, needed: now => now.pending.some(port => port.nodeId === SKILL_LIST_NODE || port.port === 'system') },
-    { id: 'reenable', text: 'read_skill 没了，先在执行工具里勾回来', hint: '工具定义要保存着，执行工具里也要勾上。', go: 'kernel', from: 4, needed: now => !!now.solution && !(readSkillDeclaration(now.solution) && readSkillEnabled(now.solution)), done: now => !!now.solution && !!readSkillDeclaration(now.solution) && readSkillEnabled(now.solution) },
+    { id: 'reenable', text: 'read_skill 没了，先在执行工具里勾回来', hint: '工具定义要保存着，执行工具里也要勾上。', go: 'kernel', help: { does: 'enable', tools: ['read_skill'] }, from: 4, needed: now => !!now.solution && !(readSkillDeclaration(now.solution) && readSkillEnabled(now.solution)), done: now => !!now.solution && !!readSkillDeclaration(now.solution) && readSkillEnabled(now.solution) },
   ],
 };

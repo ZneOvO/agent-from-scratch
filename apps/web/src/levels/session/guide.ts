@@ -19,6 +19,25 @@ export interface SessionPortRef { readonly nodeId: string; readonly kind: 'entry
  * 写 node 指定组件；学习者从第四关带来的组件标识不固定，写 kind 认组件种类，except 排除同种类的别的组件。
  */
 export type SessionWireTarget = string | { readonly node?: string; readonly kind?: string; readonly except?: readonly string[]; readonly port: string };
+/** 第七、八关在设置里加的工具。 */
+export type SessionHelpTool = 'read_skill' | 'remember' | 'revise' | 'forget';
+/**
+ * 演示里“帮我做这一步”替学习者做什么（细案第十节）：走学习者自己动手的同一条路，一次一步。
+ * 不写的步骤照步骤本身推断：接线的一步接这一组，先跑的一次用指定的信跑，看的一步打开那里，见 ./help.ts。
+ * topic 是哪个主题的会话；fresh 是要在一个还没跑过的新会话上跑；letter 是用哪封信，不写就是“使用示例文字”填的那封。
+ */
+export type SessionHelp =
+  | { readonly does: 'create'; readonly topic?: string }
+  | { readonly does: 'select'; readonly topic: string }
+  | { readonly does: 'save'; readonly topic?: string }
+  | { readonly does: 'run'; readonly topic?: string; readonly fresh?: true; readonly letter?: string }
+  | { readonly does: 'skills' }
+  | { readonly does: 'declare'; readonly tool: SessionHelpTool }
+  | { readonly does: 'enable'; readonly tools: readonly SessionHelpTool[] }
+  | { readonly does: 'compact' } | { readonly does: 'undo' } | { readonly does: 'try'; readonly index: number } | { readonly does: 'choose' }
+  | { readonly does: 'wire'; readonly wire: readonly SessionWireTarget[] }
+  | { readonly does: 'look'; readonly sight: SessionSight }
+  | { readonly does: 'deliver' } | { readonly does: 'finish' };
 /** 哪个会话的哪次运行。“对照”拿它取发给模型的消息。 */
 export interface SessionRunRef { readonly agentSessionId: string; readonly runId: string }
 
@@ -74,6 +93,8 @@ export interface SessionGuideStep {
   readonly letter?: string;
   /** 这一步做到以后，引导接着写的一句：一定成立的事。 */
   readonly said?: string;
+  /** 演示里“帮我做这一步”做什么。不写就照步骤推断，推断不出来的步骤没有这个按钮。 */
+  readonly help?: SessionHelp;
   /** 提示要照记录写的步骤：算得出来就换掉 hint，算不出来还用 hint。 */
   hintNow?(now: SessionGuideNow): string | null;
   /** 怎样算做到。不写的步骤只写字，靠任务完成一起打勾。 */
@@ -127,6 +148,22 @@ export function practisedByAll(now: SessionGuideNow, round: number): boolean {
 /** 这个主题的会话。同一个主题有好几个，挑做得最远的那个。 */
 export function sessionOfTopic(now: SessionGuideNow, topic: string): SessionArchive | null {
   return now.archives.filter(archive => archive.session.topic === topic).sort((a, b) => b.reports.length - a.reports.length)[0] ?? null;
+}
+/**
+ * 这一轮还没接上的端口：作用域标着要接的，去掉这一轮参考方案也空着的输入（故意不接的可选端口不算要做）；
+ * 再加上参考方案接了线、现在一条线都没有的出口和入口：作用域不一定标出来（第五关只标输入），引导要知道执行线接了没有。
+ * 方案特别、算不出参考方案时，照作用域的原样。
+ */
+export function guidePendingPorts(definition: SessionLevelDefinition, solution: SolutionSpec, round: number): readonly SessionPortRef[] {
+  const pending = definition.scope(solution, round).pendingPorts;
+  try {
+    const reference = definition.reference(solution, round).agents[0]!.flow, flow = solution.agents[0]!.flow, placed = new Set(flow.nodes.map(node => node.id));
+    const inputs = pending.filter(port => port.kind !== 'input' || reference.nodes.find(node => node.id === port.nodeId)?.inputs[port.port]);
+    const exits = reference.edges.filter(edge => placed.has(edge.from) && !flow.edges.some(item => item.from === edge.from && item.exit === edge.exit)).map(edge => ({ nodeId: edge.from, kind: 'exit' as const, port: edge.exit }));
+    const entries = reference.edges.filter(edge => placed.has(edge.to) && !flow.edges.some(item => item.to === edge.to)).map(edge => ({ nodeId: edge.to, kind: 'entry' as const, port: 'enter' }));
+    const key = (port: SessionPortRef) => `${port.nodeId}:${port.kind}:${port.port}`, seen = new Set(inputs.map(key));
+    return [...inputs, ...[...exits, ...entries].filter(port => !seen.has(key(port)) && (seen.add(key(port)), true))];
+  } catch { return pending; }
 }
 /** 这个端口是不是这一步要接的。 */
 export function wireTargets(now: Pick<SessionGuideNow, 'solution'>, wire: readonly SessionWireTarget[], port: SessionPortRef): boolean {

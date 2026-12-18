@@ -25,6 +25,8 @@ export interface SessionGuideRailProps {
   blocked: string | null;
   /** 正在运行、正在保存这类时候，按钮先不让按。 */
   busy: boolean;
+  /** 演示里的“帮我做这一步”。不在演示里、这一步没法替做，是 null。 */
+  help?: { readonly busy: boolean; run(): void } | null;
   go(page: SessionPage): void;
   /** 跳过先跑的那一步，或者别的可以跳过的步骤。 */
   skip(step: SessionGuideStep): void;
@@ -107,7 +109,8 @@ function StepNow({ step, hint, ...p }: SessionGuideRailProps & { step: SessionGu
     {step.trial && <p className="session-guide-free">这一次不核对，跑出什么样都行。</p>}
     {step.trouble && <details><summary>卡住了</summary><p>{named(step.trouble)}</p></details>}
     {step.more && <details><summary>{step.more[0]}</summary><p>{named(step.more[1])}</p></details>}
-    {(go || compare || finish || skippable) && <div className="guide-step-actions">
+    {(go || compare || finish || skippable || p.help) && <div className="guide-step-actions">
+      {p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={p.help.run}>帮我做这一步</button>}
       {finish && <button type="button" className="primary" disabled={p.busy} onClick={p.finish}>收好信</button>}
       {compare && <button type="button" className="primary" onClick={p.compare}>对照</button>}
       {go && <button type="button" className={finish || compare ? undefined : 'primary'} onClick={() => p.go(go)}>去{SESSION_PAGE_NAMES[go]}</button>}
