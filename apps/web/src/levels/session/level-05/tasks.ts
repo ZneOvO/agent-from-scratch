@@ -1,6 +1,7 @@
 // 第五关“两位客人同时来”的六个任务。文字照抄 docs/plans/browser-only/levels-05-08-redesign-spec.md 第四节，要改先改那里。
 // 任务 1–5 对着后端第 1–5 轮，判定不改；任务 6 “交付小测”由页面判断：评测通过、收好信。
 // 任务 2–5 的第一步先在 A 上照现在的样子跑一次（trial），任务 3、4 的“对照”拿它和接好以后的一次并排放。
+// help 是演示里“帮我做这一步”替做什么；接线和先跑的那一次不用写，照步骤推断（../help.ts）。
 import type { SessionArchive } from '@agent-learning/contracts';
 import type { SessionGuidedLevel, SessionGuideNow, SessionGuideStep } from '../guide';
 import { lastRun, practisedIn, sessionOfTopic, trialRun } from '../guide';
@@ -10,7 +11,7 @@ const a = (now: SessionGuideNow) => sessionOfTopic(now, A), b = (now: SessionGui
 /** 存了输入、还没运行过：第 1 轮的样子。 */
 const prepared = (archive: SessionArchive | null) => !!archive && archive.history.groups.length === 0 && archive.inputs.some(input => input.acceptedAt !== null);
 /** “在 A 上再跑一次”“再对 B 做一遍”：这个会话用这一轮的接法跑完过，判定和后端一样。 */
-const ranOn = (round: number, topic: 'A' | 'B', id: string, text: string, hint: string): SessionGuideStep => ({ id, text, hint, go: 'sessions', done: now => practisedIn(now, round, topic === 'A' ? a(now) : b(now)) });
+const ranOn = (round: number, topic: 'A' | 'B', id: string, text: string, hint: string): SessionGuideStep => ({ id, text, hint, go: 'sessions', help: { does: 'run', topic: topic === 'A' ? A : B }, done: now => practisedIn(now, round, topic === 'A' ? a(now) : b(now)) });
 /** 先在 A 上照现在的样子跑一次。key 是记在谁名下，对照拿它当“之前”。 */
 const trial = (key: string, text: string, hint: string): SessionGuideStep => ({ id: 'trial', text, hint, go: 'sessions', trial: { key, topic: A } });
 /** 对照：A 上先跑的那次，和 A 用这一轮的接法跑完的最近一次。 */
@@ -32,10 +33,10 @@ export const levelFiveGuide: SessionGuidedLevel = {
       teach: '两位客人的事记在一张纸上会串。给每位客人一本登记簿，叫会话。一个会话记着自己的对话、输入和作品，别的会话看不到。这个任务只准备输入，先不运行。',
       learned: '没有会话，两位客人的事混在一起；一个会话一本登记簿，各记各的。',
       steps: [
-        { id: 'new-a', text: '新建会话 A，主题选“A · 寄信”', hint: '到“会话”点“新建会话”，名称写 A。', go: 'sessions', done: now => !!a(now) },
-        { id: 'save-a', text: '给 A 存一条输入，先不运行', hint: '在“当前任务”里写要做的事，或点“使用示例文字”，再点“保存输入，先不运行”。', go: 'sessions', trouble: 'A 和 B 都要有一条已保存的输入，而且都还没运行过。输入写错了，可以在“已发送的输入”里修改或撤回。', done: now => prepared(a(now)) },
-        { id: 'new-b', text: '新建会话 B，主题选“B · 线路”，也存一条', hint: '', go: 'sessions', done: now => prepared(b(now)) },
-        { id: 'back-a', text: '切回 A，看看 B 的输入在不在', hint: 'A 的输入还在，B 的不在这里。', go: 'sessions', done: now => now.archive?.session.topic === A && prepared(b(now)) },
+        { id: 'new-a', text: '新建会话 A，主题选“A · 寄信”', hint: '到“会话”点“新建会话”，名称写 A。', go: 'sessions', help: { does: 'create', topic: A }, done: now => !!a(now) },
+        { id: 'save-a', text: '给 A 存一条输入，先不运行', hint: '在“当前任务”里写要做的事，或点“使用示例文字”，再点“保存输入，先不运行”。', go: 'sessions', trouble: 'A 和 B 都要有一条已保存的输入，而且都还没运行过。输入写错了，可以在“已发送的输入”里修改或撤回。', help: { does: 'save', topic: A }, done: now => prepared(a(now)) },
+        { id: 'new-b', text: '新建会话 B，主题选“B · 线路”，也存一条', hint: '', go: 'sessions', help: { does: 'save', topic: B }, done: now => prepared(b(now)) },
+        { id: 'back-a', text: '切回 A，看看 B 的输入在不在', hint: 'A 的输入还在，B 的不在这里。', go: 'sessions', help: { does: 'select', topic: A }, done: now => now.archive?.session.topic === A && prepared(b(now)) },
       ],
     },
     {
@@ -74,7 +75,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
       learned: '没人读补充，客人中途说的话就落空；读取补充在每段话说完时看一眼，有就带上。',
       steps: [
         trial('supplement', '先在 A 上跑一次，运行中发一条补充', '怕来不及，开始前勾上“自动帮我发送”。可以跳过。'),
-        { id: 'wire-tool', text: '接上“读取补充 · 工具这一圈”', hint: '“保存会话 · 工具这一圈”的“继续”接到“读取补充 · 工具这一圈”。它左边的“消息列表”接“历史回传”的“消息列表”，“原始响应”接 LLM Call 的“原始响应”。它的“有补充”和“无补充”都接到“循环历史 · 存入更新历史”，右边的“消息列表”接到“循环历史 · 存入更新历史”的“数据”。', go: 'kernel', wire: ['session-take-tool', { kind: 'state.write', port: 'value' }] },
+        { id: 'wire-tool', text: '接上“读取补充 · 工具这一圈”', hint: '“保存会话 · 工具这一圈”的“继续”接到“读取补充 · 工具这一圈”。它左边的“消息列表”接“历史回传”的“消息列表”，“原始响应”接 LLM Call 的“原始响应”。它的“有补充”和“无补充”都接到“循环历史 · 存入更新历史”，右边的“消息列表”接到“循环历史 · 存入更新历史”的“数据”。', go: 'kernel', wire: ['session-take-tool', { kind: 'state.write', except: ['session-write-supplements'], port: 'value' }] },
         { id: 'wire-answer', text: '接上“读取补充 · 最终回答”和“写回消息”', hint: '“保存会话 · 最终回答”的“继续”接到“读取补充 · 最终回答”。它的“消息列表”接“循环历史”的“消息列表”，“原始响应”接 LLM Call 的“原始响应”。它的“无补充”接到“实际输出”；“有补充”接到“写回消息”。“写回消息”的“数据”接它右边的“消息列表”，“继续”接回“循环历史”。', go: 'kernel', wire: ['session-take-answer', 'session-write-supplements'] },
         { ...ranOn(4, 'A', 'run-a', '在 A 上再跑一次，再发这条补充', '跑完在“已发送的输入”里看：这回是“已生效”。点“对照”看是哪一次请求带上的。'), trouble: '补充一直显示“已接受”，没有“已生效”？要在运行还没结束时发送。也可以在开始前勾上“自动帮我发送”。' },
         ranOn(4, 'B', 'run-b', '再对 B 做一遍', ''),
@@ -104,7 +105,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
     },
   ],
   repairs: [
-    { id: 'rebuild-a', from: 2, text: '把会话 A 建回来', hint: '到“会话”点“新建会话”，主题选“A · 寄信”。', go: 'sessions', needed: now => !a(now) },
-    { id: 'rebuild-b', from: 2, text: '把会话 B 建回来', hint: '到“会话”点“新建会话”，主题选“B · 线路”。', go: 'sessions', needed: now => !b(now) },
+    { id: 'rebuild-a', from: 2, text: '把会话 A 建回来', hint: '到“会话”点“新建会话”，主题选“A · 寄信”。', go: 'sessions', help: { does: 'create', topic: A }, needed: now => !a(now) },
+    { id: 'rebuild-b', from: 2, text: '把会话 B 建回来', hint: '到“会话”点“新建会话”，主题选“B · 线路”。', go: 'sessions', help: { does: 'create', topic: B }, needed: now => !b(now) },
   ],
 };

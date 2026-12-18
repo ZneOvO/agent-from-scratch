@@ -11,6 +11,7 @@ import { formatTokens, withoutReasoning } from '../../context/context-usage';
 import type { CompactionAttempt, SessionContextStatus } from '../../local-backend/context-status';
 import { HelpTip } from '../../ui/HelpTip';
 import type { ContextLesson } from './page';
+import { sameCompactionOptions } from './help';
 import './context-panel.css';
 
 /** “现在”：下次运行会带上的内容。系统提示和工具定义沿用最近一次调用的。 */
@@ -57,7 +58,6 @@ function SummaryText({ record }: { record: CompactionRecord }) {
   return <details><summary>看摘要</summary>{record.userMessages.length > 0 && <><small>留下的用户原话，{record.userMessages.length} 条</small>{record.userMessages.map((text, index) => <pre key={index} className="detail-text">{text}</pre>)}</>}<small>模型写的摘要</small><pre className="detail-text">{record.summary}</pre></details>;
 }
 
-const sameOptions = (a: CompactionOptions, b: CompactionOptions) => a.instructions === b.instructions && a.keepRecentTokens === b.keepRecentTokens && a.keepUserMessages === b.keepUserMessages;
 /** 同一段历史，用两种设置各整理一次，并排看大小和丢了什么。 */
 function CompareTrials({ archive, status, lesson, disabled, open, onTry, onChoose }: { archive: SessionArchive; status: SessionContextStatus; lesson: ContextLesson; disabled: boolean; open: boolean; onTry(options: CompactionOptions): void; onChoose(record: CompactionRecord): void }) {
   const [options, setOptions] = useState(() => lesson.trials.map(trial => ({ ...trial.options })));
@@ -66,7 +66,7 @@ function CompareTrials({ archive, status, lesson, disabled, open, onTry, onChoos
     {status.compaction && status.compaction.trigger !== 'trial' && <p>现在的上下文已经整理过。先点“撤销这次压缩”，让两种设置整理同一段对话。</p>}
     <p>各试一次，比一比大小，再看站长的要求还在不在。试的结果不影响现在的上下文。</p>
     <div className="context-trials">{lesson.trials.map((trial, index) => {
-      const value = options[index]!, record = status.trials.findLast(item => sameOptions(compactionOptionsOf(item), value)), chosen = !!record && status.compaction?.compactionId === record.compactionId;
+      const value = options[index]!, record = status.trials.findLast(item => sameCompactionOptions(compactionOptionsOf(item), value)), chosen = !!record && status.compaction?.compactionId === record.compactionId;
       return <section key={trial.title} aria-label={trial.title} data-chosen={chosen}>
         <h4>{trial.title}</h4>
         <CompactionFields value={value} disabled={disabled} name={trial.title} onChange={patch => change(index, patch)} />
@@ -95,7 +95,7 @@ export function CompactionFields({ value, disabled, name, onChange }: { value: C
 export function CompactionSettingsForm({ options, threshold, disabled, onSave }: { options: CompactionOptions; threshold: number | null; disabled: boolean; onSave(options: CompactionOptions, threshold: number | null): void }) {
   // 先改在这里，点“保存设置”才写进方案：每次写方案都会锁住页面一下，边打字边写会打断输入。
   const [value, setValue] = useState(options), [percent, setPercent] = useState(threshold);
-  const dirty = !sameOptions(value, options) || percent !== threshold;
+  const dirty = !sameCompactionOptions(value, options) || percent !== threshold;
   const steps = Array.from({ length: (CONTEXT_BOUNDS.maxThresholdPercent - CONTEXT_BOUNDS.minThresholdPercent) / 5 + 1 }, (_, index) => CONTEXT_BOUNDS.minThresholdPercent + index * 5);
   return <section className="session-detail" aria-label="压缩设置"><h3>压缩设置</h3>
     <CompactionFields value={value} disabled={disabled} onChange={patch => setValue(previous => ({ ...previous, ...patch }))} />
