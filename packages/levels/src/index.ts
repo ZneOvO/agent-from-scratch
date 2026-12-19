@@ -58,3 +58,4 @@ export const getTeaching = catalog.getTeaching;
 export const getHint = catalog.getHint;
 
 export * from './canvas-budget';
+export * from './overfit-check';
