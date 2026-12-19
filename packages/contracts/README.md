@@ -12,7 +12,7 @@
 ## 对外入口
 
 - 导入方式：`import { ... } from '@agent-learning/contracts'`。别名在根目录 `tsconfig.json`、`vite.config.ts`、`vitest.config.ts` 里指向 `src/index.ts`。各包没有自己的 `package.json`。
-- `src/index.ts` 把下表 25 个文件的导出全部转出，没有别的内容。
+- `src/index.ts` 把下表 26 个文件的导出全部转出，没有别的内容。
 - `fixtures/index.ts`：测试用的样例数据（`fixtureSolution`、`fixtureProgram`、`fixturePreparedRun`、`fixtureRunReport`、`fixtureDraft`、`invalidFixtures` 等）。不经 `src/index.ts` 导出，测试用相对路径导入。
 
 ## 主要文件
@@ -44,6 +44,7 @@
 | `src/sha256.ts` | 同步 SHA-256：`sha256Hex`、`sha256Bytes`。不依赖任何库，浏览器和 Node 结果一致 |
 | `src/platform.ts` | `utf8Bytes`、`utf8ByteLength`、`unrefTimer`：代替 `Buffer` 和计时器的 `.unref()` |
 | `src/sandbox.ts` | 第九关的测试沙箱：主站和沙箱 iframe 之间的消息（`SandboxRequestSchema`、`SandboxResponseSchema`）、测试结果 `SandboxTestResultSchema`、`SANDBOX_LIMITS`、`isSandboxPath`。沙箱本身见 `apps/sandbox` |
+| `src/project.ts` | 第九关的派件程序：`ProjectStateSchema`（存着的项目：底稿、文件、改了几次）、`PROJECT_DRAFT_IDS` 和 `PROJECT_DRAFT_NAMES`（三份底稿）、`PROJECT_TOOLS` 和 `PROJECT_TOOL_KIND`、五个工具的参数、`PROJECT_LIMITS`、`PROJECT_ERROR`、`ProjectToolResultSchema`；纯函数 `projectPath`（平台边界：路径规范化，认出项目外的）、`listProjectFiles`、`readProjectFile`、`applyProjectChange`（改一段、删一个文件怎么算）、`testCounts`、`testOutputForModel`、`sameUnder`、`withBaselineTests`（换回底稿里的原测试）；`ProjectAccess`（一次运行里五个工具用的接口） |
 
 ## 依赖谁、被谁依赖
 
@@ -68,6 +69,7 @@
 - **教学窗口**：`LimitSpec.contextWindowTokens`，不写就是没有。它是上下文管理的总开关：写了，会话才记用量、才能压缩。第 1–5 关都不写。**思考不算进窗口**：`usageWithoutReasoning` 把它从用量里去掉，开不开思考，这一关的数字都一样。
 - **压缩**（`session-context.ts`）：摘要最多 1 200 字；保留最近 0–3 000 token，默认 600；阈值 50%–95%，默认 80%。
 - **记忆**（`memory.ts`）：有效记录最多 20 条，一条内容 1–100 个字，原话 4–100 个字。编号是 `m1`、`m2`……，改过以后不变，清空也不从头编。改过的旧版本收在 `history` 里，划掉的标 `forgotten` 留着，都不再发给模型。原话核对不看空格、标点和符号。像密码或 key：有以 `sk-` 开头的一串、24 个以上连着的字母和数字，或者有“密码”“口令”。一模一样的内容不新建，返回原来那条。三个工具的结果回传给模型时只有那一句话，例如“记好了：m3”（`projectToolResult`）；除了 `MEMORY_UNAVAILABLE`，错误都回传给模型，运行继续。
+- **派件程序**（`project.ts`）：路径只认项目里的相对路径，`./` 和多余的斜杠去掉，`..` 走出项目、以 `/`、`\`、`~` 或盘符开头的都算项目外。`read_file` 一次最多 200 行，每行前面是“行号 | ”。`edit_file` 只换唯一的一段，换完的文件最多 64 000 个字符。测试输出给模型最多 2 000 字，超了留头尾。结果回传给模型时只有那一段话（`projectToolResult`）；除了 `PROJECT_UNAVAILABLE`，错误都回传给模型，运行继续。权限的两种错误跟着门禁一起加。
 - **Skill**（`skill.ts`）：名称 1–64 个字符，只用小写字母、数字和连字符；用途 1–1 024 个字符；正文最多 3 000 字；可用列表最多 4 份。名称和用途照 Agent Skills 规范，后两个是课程自己定的。清单的写法是固定的：一句开头，后面每份一行“`- 名称：用途`”，没有正文；可用列表是空的就什么都不写。`read_skill` 读到的结果回传给模型时只有名称和正文（`tool-loop.ts` 的 `projectToolResult`）；名称不对（`SKILL_NOT_FOUND`）和正文读不出（`SKILL_UNREADABLE`）是能改的错误，回传给模型，运行继续（`toolFailureDisposition`）。
 - **真实 token 和估算分开**：窗口和阈值只看服务商返回的数。`estimateTextTokens` 按字数估（中文 0.6，其余 0.3），只用来划分近期内容和显示“约”。
 - **组件群**：`Program.groups` 列出能单独运行的组件群，没有就不写这一项；`PreparedRun.groupId` 说明这次只运行哪一组。
@@ -81,7 +83,7 @@
 
 ## 测试
 
-- 位置：`tests/`，9 个文件，覆盖校验器的接受和拒绝、JSON 保真、会话和工具循环的结构，以及 SHA-256 和 `node:crypto` 的对照。
+- 位置：`tests/`，14 个文件，覆盖校验器的接受和拒绝、JSON 保真、会话和工具循环的结构，以及 SHA-256 和 `node:crypto` 的对照。
 - 只跑这个包：`corepack pnpm exec vitest run packages/contracts`（或 `corepack pnpm test:contracts`）。
 
 ## 后面几个阶段要改的地方
