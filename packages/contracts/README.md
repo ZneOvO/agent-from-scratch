@@ -12,7 +12,7 @@
 ## 对外入口
 
 - 导入方式：`import { ... } from '@agent-learning/contracts'`。别名在根目录 `tsconfig.json`、`vite.config.ts`、`vitest.config.ts` 里指向 `src/index.ts`。各包没有自己的 `package.json`。
-- `src/index.ts` 把下表 22 个文件的导出全部转出，没有别的内容。
+- `src/index.ts` 把下表 25 个文件的导出全部转出，没有别的内容。
 - `fixtures/index.ts`：测试用的样例数据（`fixtureSolution`、`fixtureProgram`、`fixturePreparedRun`、`fixtureRunReport`、`fixtureDraft`、`invalidFixtures` 等）。不经 `src/index.ts` 导出，测试用相对路径导入。
 
 ## 主要文件
@@ -43,6 +43,7 @@
 | `src/registration.ts` | `ApplicationRegistration`、`AuthoringBoundary`、`RetainedAttempt`：课程包向后端登记目录、环境和判分器的接口。只有类型 |
 | `src/sha256.ts` | 同步 SHA-256：`sha256Hex`、`sha256Bytes`。不依赖任何库，浏览器和 Node 结果一致 |
 | `src/platform.ts` | `utf8Bytes`、`utf8ByteLength`、`unrefTimer`：代替 `Buffer` 和计时器的 `.unref()` |
+| `src/sandbox.ts` | 第九关的测试沙箱：主站和沙箱 iframe 之间的消息（`SandboxRequestSchema`、`SandboxResponseSchema`）、测试结果 `SandboxTestResultSchema`、`SANDBOX_LIMITS`、`isSandboxPath`。沙箱本身见 `apps/sandbox` |
 
 ## 依赖谁、被谁依赖
 

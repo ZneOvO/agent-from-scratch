@@ -62,19 +62,21 @@ corepack pnpm dev
 
 打开 `http://127.0.0.1:5173`，按 Ctrl+C 停止。在页面上填自己的 API key，或者点“没有 API key？先看演示”。
 
-构建静态文件（输出在 `dist/web`）：
+第九关跑测试用的沙箱会同时开在下一个端口 `http://127.0.0.1:5174`，不用单独启动。开发时可以打开 `http://127.0.0.1:5173/sandbox-check.html` 看沙箱的自检。
+
+构建静态文件（输出在 `dist/web`，测试沙箱在旁边的 `dist/web-sandbox`）：
 
 ```powershell
 corepack pnpm build
 ```
 
-在本地看构建后的页面，地址 `http://127.0.0.1:4173`：
+在本地看构建后的页面，地址 `http://127.0.0.1:4173`（沙箱在 4174）：
 
 ```powershell
 corepack pnpm preview
 ```
 
-`dist/web` 可以放到任何静态网站服务上，要放在域名的根路径。
+`dist/web` 可以放到任何静态网站服务上，要放在域名的根路径。第九关的测试沙箱要放在另一个域名（比如子域名）的根路径，构建前设好 `VITE_SANDBOX_ORIGIN`，见 [apps/sandbox](apps/sandbox/README.md)。
 
 ## 检查
 
@@ -97,6 +99,7 @@ corepack pnpm test:e2e
 | 位置 | 内容 |
 | --- | --- |
 | [`apps/web`](apps/web/README.md) | 整个应用：画布工作台、第五关起的内核编辑与会话页、剧情、教学页、演示，和页面里的[本地后端](apps/web/src/local-backend/README.md) |
+| [`apps/sandbox`](apps/sandbox/README.md) | 第九关的测试沙箱：另一个来源的页面，用 Pyodide 跑项目的测试，读不到主站的数据，也不能联网 |
 | [`packages/contracts`](packages/contracts/README.md) | 共享的类型和数据校验 |
 | [`packages/levels`](packages/levels/README.md) | 课程与各关的定义 |
 | [`packages/capabilities`](packages/capabilities/README.md) | 能力组件：消息组装、模型调用、工具执行等 |

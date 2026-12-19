@@ -24,6 +24,7 @@
     "@xyflow/react": "12.10.2",
     "idb": "8.0.3",
     "ipaddr.js": "2.5.0",
+    "pyodide": "314.0.8",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "react-markdown": "10.1.0",

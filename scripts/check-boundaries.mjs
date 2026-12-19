@@ -33,7 +33,7 @@ for (const file of await files('packages/contracts/src')) {
 
 // 2
 const packages = (await readdir('packages', { withFileTypes: true })).filter(e => e.isDirectory()).map(e => e.name);
-const browserRoots = [...packages.map(name => `packages/${name}/src`), 'packages/levels/server', 'apps/web/src'];
+const browserRoots = [...packages.map(name => `packages/${name}/src`), 'packages/levels/server', 'apps/web/src', 'apps/sandbox/src'];
 // apps/web/src 里的测试、端到端用例和验证脚手架在 Node 里跑，不进浏览器包。
 const nodeSideInWeb = file => /\.(?:test|spec)\.[a-z]+$/.test(file) || /\/(?:harness|e2e)\//.test(file);
 const nodePackages = new Set(['undici', 'jsdom', 'tsx', 'vite', 'vitest', 'playwright', '@playwright/test', '@mozilla/readability', ...builtinModules]);
