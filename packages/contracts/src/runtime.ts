@@ -73,7 +73,9 @@ export const RunReportSchema = z.strictObject({
   outputs: NonSensitiveObjectSchema, agentStates: JsonInputGuardSchema.pipe(z.record(IdSchema, NonSensitiveObjectSchema)), budget: BudgetUsageSchema,
   calls: z.array(CallRecordSchema), diagnostics: z.array(DiagnosticSchema), usage: TokenUsageSchema.nullable(), lastSeq: z.number().int().nonnegative(),
   /** 第十关：这一趟派过的帮手，一张派活单一条。没派过就没有这一项。 */
-  helpers: z.array(HelperRunSchema).optional()
+  helpers: z.array(HelperRunSchema).optional(),
+  /** 第十一关：这次运行没人在旁边，询问都按拒绝处理了。有人在旁边的运行没有这一项。 */
+  unattended: z.literal(true).optional()
 }).superRefine((report, ctx) => {
   const terminal = !['queued', 'running'].includes(report.status);
   if (terminal !== (report.endedAt !== null)) ctx.addIssue({ code: 'custom', path: ['endedAt'], message: 'RUN_TERMINAL: only a terminal report has endedAt' });

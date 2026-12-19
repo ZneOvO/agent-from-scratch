@@ -11,6 +11,8 @@ import type { AnniversarySetId, MemoryAccess, MemoryAction, MemoryBook, MemoryOu
  * 下面 read、apply、forRun、clear 的 workspace 都可以换成它。
  */
 export const anniversaryBook = (workspace: string, setId: AnniversarySetId): string => `${workspace}::anniversary:${setId}`;
+/** 彩排和评测每次用一本新的空本子，不动练习的那本；runKey 是这次彩排或这份题这一跑的编号。留着，对照时还看得到。 */
+export const trialBook = (workspace: string, setId: AnniversarySetId, purpose: 'rehearsal' | 'evaluation', runKey: string): string => `${anniversaryBook(workspace, setId)}:${purpose}:${runKey}`;
 
 export class MemoryStore {
   private readonly db;

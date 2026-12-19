@@ -113,6 +113,11 @@ export interface RuntimeDependencies {
   askPermission?(question: PermissionQuestion, signal: AbortSignal): Promise<PermissionAnswer>;
   /** 第十关：改程序的帮手的工作副本（这一趟有项目时才有）。没有这一项，帮手直接改她这边的项目。 */
   workspaces?: HelperWorkspaces;
+  /**
+   * 第十一关：没人在旁边。她和帮手的询问不停下、不弹卡，直接按拒绝（UNATTENDED_DENIED），有 askPermission 也不问。
+   * 运行报告里记 unattended: true。彩排和评测一定打开。
+   */
+  unattended?: boolean;
 }
 export interface RuntimeService {
   start(prepared: PreparedRun, dependencies: RuntimeDependencies): Result<RunHandle>;

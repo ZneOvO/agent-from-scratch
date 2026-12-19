@@ -1,5 +1,5 @@
 // 第九关的权限页和确认卡要显示的话。判断都用 contracts 的 decidePermission，这里只把结果排成页面上的样子。细案第七节。
-import { decidePermission, PERMISSION_EFFECT_LABEL, PERMISSION_KINDS, PERMISSION_MODE_INFO, PERMISSION_MODES, permissionCheckup, permissionDecisionText, permissionPattern, permissionRequest, permissionRequestText, PROJECT_TOOL_KIND, PROJECT_TOOLS } from '@agent-learning/contracts';
+import { decidePermission, PERMISSION_EFFECT_LABEL, PERMISSION_KINDS, PERMISSION_MODE_INFO, PERMISSION_MODES, permissionCheckup, permissionDecisionText, permissionPattern, permissionRequest, permissionRequestText, PROJECT_TOOL_KIND, PROJECT_TOOLS, unattendedDecisionText, unattendedEffect } from '@agent-learning/contracts';
 import type { PermissionEffect, PermissionMode, PermissionRule, PermissionSettings, ProjectTool, ProjectToolKind } from '@agent-learning/contracts';
 
 /** 平台边界那两行，锁着改不了。 */
@@ -31,12 +31,15 @@ export function previewFiles(paths: readonly string[]): { value: string; label: 
   return [...[...paths].sort().map(path => ({ value: path, label: path })), { value: PREVIEW_OUTSIDE, label: `项目外：${PREVIEW_OUTSIDE}` }];
 }
 export interface PreviewView { effect: PermissionEffect; text: string }
-/** 预演一件。settings 是 null：权限设置没接上，只有平台边界。不调用模型，不花钱。 */
-export function previewDecision(settings: PermissionSettings | null, tool: ProjectTool, path: string): PreviewView {
+/**
+ * 预演一件。settings 是 null：权限设置没接上，只有平台边界。不调用模型，不花钱。
+ * unattended：第十一关预演打开了“没人在旁边”，询问显示成“拒绝 · 没人在旁边”。
+ */
+export function previewDecision(settings: PermissionSettings | null, tool: ProjectTool, path: string, unattended = false): PreviewView {
   const needsPath = PREVIEW_TOOLS.find(item => item.tool === tool)?.needsPath ?? true;
   const request = permissionRequest(tool, needsPath ? { path } : {}) ?? { tool, kind: PROJECT_TOOL_KIND[tool], path: needsPath ? path : null };
-  const decision = decidePermission(settings, request);
-  return { effect: decision.effect, text: permissionDecisionText(decision, request) };
+  const decision = decidePermission(settings, request), text = permissionDecisionText(decision, request);
+  return unattended ? { effect: unattendedEffect(decision.effect), text: unattendedDecisionText(decision.effect, text) } : { effect: decision.effect, text };
 }
 
 // ---- 权限体检 ----

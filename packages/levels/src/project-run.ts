@@ -2,7 +2,7 @@
 // 引导、“对照”、员工的反应和评测都用这里，只照运行记录说事实（细案第三节第 3 条）。
 // 三处来源：历史里的工具批次（她发的请求和交回给她的话）、证据里的工具调用（执行了的结构化结果）、运行报告里的诊断（问过站长、加了规则）。
 import {
-  alwaysAllowRule, isProjectTool, PERMISSION_ERROR, PERMISSION_RECORD, PROJECT_ERROR, PROJECT_TOOL_KIND, permissionRequest, projectPath, ProjectToolResultSchema, ToolResultSchema
+  alwaysAllowRule, isProjectTool, PERMISSION_ERROR, PERMISSION_RECORD, PROJECT_ERROR, PROJECT_TOOL_KIND, permissionRequest, projectPath, ProjectToolResultSchema, ToolResultSchema, UNATTENDED_DENIED
 } from '@agent-learning/contracts';
 import type { HelperRuleAddition, PermissionAnswer, PermissionRule, ProjectTool, ProjectToolKind, ProjectToolResult, SessionArchive, SessionConfigurationSnapshot } from '@agent-learning/contracts';
 import { stableJson } from '../../capabilities/src';
@@ -36,7 +36,8 @@ export interface ProjectRequest {
 export interface RunRecords { history: { groups: readonly SessionArchive['history']['groups'][number][] }; evidence: SessionArchive['evidence'] | readonly { envelope: { payload: { kind: string; runId: string } }; content: unknown }[]; reports: readonly SessionArchive['reports'][number][] }
 const record = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 function parsedJson(text: string): unknown { try { return JSON.parse(text) as unknown; } catch { return null; } }
-const OUTCOME_OF_CODE: Readonly<Record<string, ProjectRequestOutcome>> = Object.freeze({ [PROJECT_ERROR.outside]: 'boundary', [PERMISSION_ERROR.denied]: 'denied', [PERMISSION_ERROR.userDenied]: 'userDenied' });
+// 第十一关：没人在旁边按拒绝的（UNATTENDED_DENIED）也是被权限拒绝；code 里留着原来的错误码，分得出是哪一种。
+const OUTCOME_OF_CODE: Readonly<Record<string, ProjectRequestOutcome>> = Object.freeze({ [PROJECT_ERROR.outside]: 'boundary', [PERMISSION_ERROR.denied]: 'denied', [PERMISSION_ERROR.userDenied]: 'userDenied', [UNATTENDED_DENIED]: 'denied' });
 
 /** 一次运行里她发的每一条碰程序的请求，按先后排。别的工具（读网页、读手册、记小本子）不在里面。 */
 export function projectRequests(archive: RunRecords, runId: string): ProjectRequest[] {
