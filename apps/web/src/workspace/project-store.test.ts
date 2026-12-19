@@ -85,3 +85,25 @@ describe('派件程序存在浏览器里', () => {
     expect((await store.read(workspace)).revision).toBe(0);
   });
 });
+
+describe('合进帮手副本里的改动（第十关）', () => {
+  const draft = DISPATCH_DRAFTS['draft-1'];
+  it('核对过她那边没变，全写进去；删掉写 null；改了一次', async () => {
+    const { store, workspace } = fresh(), access = store.forRun(workspace, async () => ({}) as SandboxTestResult);
+    const fees = draft['src/fees.py']!.replace('FREE_DAYS = 3', 'FREE_DAYS = 2');
+    expect(await access.merge!({ expected: { 'src/fees.py': draft['src/fees.py']!, 'src/report.py': draft['src/report.py']! }, files: { 'src/fees.py': fees, 'src/report.py': null } })).toEqual({ ok: true, paths: ['src/fees.py', 'src/report.py'] });
+    const state = await store.read(workspace);
+    expect(state.revision).toBe(1);
+    expect(state.files['src/fees.py']).toBe(fees);
+    expect(state.files['src/report.py']).toBeUndefined();
+  });
+  it('她那边又改了：一个也不写', async () => {
+    const { store, workspace } = fresh();
+    await store.apply(workspace, SUNDAY);
+    const outcome = await store.merge(workspace, { expected: { 'src/fees.py': draft['src/fees.py']!, 'src/dispatch.py': draft['src/dispatch.py']! }, files: { 'src/fees.py': 'x\n', 'src/dispatch.py': 'y\n' } });
+    expect(outcome.outcome).toMatchObject({ ok: false, issue: { code: PROJECT_ERROR.mergeStale } });
+    const state = await store.read(workspace);
+    expect(state.revision).toBe(1);
+    expect(state.files['src/fees.py']).toBe(draft['src/fees.py']);
+  });
+});

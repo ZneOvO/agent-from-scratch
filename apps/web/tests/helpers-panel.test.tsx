@@ -10,6 +10,8 @@ import { HELPER_EXAMPLES } from '../../../packages/levels/src/roster-settings';
 import { PermissionCard } from '../src/levels/session/level-09/PermissionCard';
 import { HelperRuns, DelegateReturnView, ToolRequestLine } from '../src/levels/session/level-10/HelperRuns';
 import { HelpersPanel } from '../src/levels/session/level-10/HelpersPanel';
+import { CopiesView } from '../src/levels/session/level-10/CopiesView';
+import { copyRuns } from '../src/levels/session/level-10/copy-view';
 import { delegateReturn, helperRowNames, runBudget, runTimeline } from '../src/levels/session/level-10/helper-runs';
 import { helperDraft, keyOptions, LOOSER_NOTE, NEW_HELPER, savedRoster, STACK_NOTE, stackedPreview, withExamples } from '../src/levels/session/level-10/helpers-view';
 
@@ -137,7 +139,8 @@ describe('会话页上的帮手', () => {
     expect(runBudget(REPORT, { maxModelCalls: 12, maxToolCalls: 20 })).toMatchObject({ limit: 12, toolLimit: 20, reserved: 2, usedModelCalls: 5, usedToolCalls: 2, segments: [{ name: '她', modelCalls: 2, toolCalls: 1 }, { name: '「读书的」', modelCalls: 2, toolCalls: 1 }, { name: '「读书的」第 2 次', modelCalls: 1, toolCalls: 0 }] });
   });
   it('交回读得出来：办完、没办成和做过', () => {
-    expect(delegateReturn(JSON.stringify({ 帮手: '修周报的', 状态: '没办成', 原因: '电话次数用完', 做过: ['读了 src/report.py'], 用了: { 电话: 6, 工具: 3 } }))).toEqual({ helper: '修周报的', done: false, text: '电话次数用完', did: ['读了 src/report.py'], used: { calls: 6, tools: 3 }, maxInputTokens: null });
+    expect(delegateReturn(JSON.stringify({ 帮手: '修周报的', 状态: '没办成', 原因: '电话次数用完', 做过: ['读了 src/report.py'], 用了: { 电话: 6, 工具: 3 } }))).toEqual({ helper: '修周报的', done: false, text: '电话次数用完', did: ['读了 src/report.py'], used: { calls: 6, tools: 3 }, maxInputTokens: null, changed: [], merge: null });
+    expect(delegateReturn(JSON.stringify({ 帮手: '修周报的', 状态: '没办成', 原因: '超时', 做过: [], 用了: { 电话: 2, 工具: 1 }, 改过: ['src/report.py'] }))).toMatchObject({ changed: ['src/report.py'], merge: null });
     expect(delegateReturn('{"ok":true}')).toBeNull();
     expect(delegateReturn('不是 JSON')).toBeNull();
   });
@@ -166,8 +169,39 @@ describe('会话页上的帮手', () => {
     expect(slip.textContent).toContain('读第一本');
     expect(slip.textContent).toContain('带上的记忆：站长不爱看长段');
     expect(screen.getByText('请求工具 read_file：{"path":"a"}')).toBeTruthy();
-    render(<DelegateReturnView value={{ helper: '修周报的', done: false, text: '超时', did: ['读了 src/report.py'], used: null, maxInputTokens: null }} />);
-    expect(screen.getByRole('group', { name: '「修周报的」交回：没办成' }).textContent).toContain('做过：读了 src/report.py');
+    render(<DelegateReturnView value={{ helper: '修周报的', done: false, text: '超时', did: ['读了 src/report.py'], used: null, maxInputTokens: null, changed: ['src/report.py'], merge: null }} />);
+    const failed = screen.getByRole('group', { name: '「修周报的」交回：没办成' }).textContent;
+    expect(failed).toContain('做过：读了 src/report.py');
+    expect(failed).toContain('在副本里改过：src/report.py（副本丢掉了，没合并）');
+    render(<DelegateReturnView value={delegateReturn(JSON.stringify({ 帮手: '修保管费的', 状态: '办完', 交回: '好了', 用了: { 电话: 2, 工具: 1 }, 改了: ['src/fees.py'], 合并: '已合并' }))!} />);
+    expect(screen.getByRole('group', { name: '「修保管费的」交回：办完' }).textContent).toContain('改了：src/fees.py · 合并：已合并');
+  });
+});
+
+describe('项目页的副本和合并', () => {
+  const change = (path: string, lines: [number, number] | null, after: string | null = 'x') => ({ path, before: 'a', after, lines });
+  const COPIES = { ...REPORT, runId: 'run-2', createdAt: at(60_000), helpers: [
+    helperRun('helper-c', '修保管费的', { copy: { takenAt: 1200, mergedAt: 5000, merge: 'merged', changes: [change('src/fees.py', [15, 18])], conflicts: [] } }),
+    helperRun('helper-d', '修周报的', { copy: { takenAt: 1250, mergedAt: 6000, merge: 'conflict', changes: [change('src/fees.py', [15, 15]), change('src/report.py', [9, 9])], conflicts: [{ path: 'src/fees.py', lines: [15, 18], ours: '    return total\n', theirs: '    return sum(...)\n' }] } }),
+    helperRun('helper-e', '读书的'),
+  ] } as unknown as RunReport;
+  it('每个改程序的帮手一行：哪一刻拷的、改了哪些行、合进来没有；冲突并排显示两边', () => {
+    const runs = copyRuns([REPORT, COPIES]);
+    expect(runs.map(run => [run.runId, run.rows.map(row => [row.helper, row.taken, row.label])])).toEqual([['run-2', [['修保管费的', '这一趟开始后 1.2 秒拷的', '已合并'], ['修周报的', '这一趟开始后 1.3 秒拷的', '冲突，一处也没合']]]]);
+    render(<CopiesView runs={runs} />);
+    expect(screen.getByRole('article', { name: '「修保管费的」的副本' }).textContent).toContain('src/fees.py 改了第 15–18 行');
+    const conflict = screen.getByRole('group', { name: '冲突：src/fees.py 第 15–18 行' });
+    expect(within(conflict).getByText('她这边')).toBeTruthy();
+    expect(within(conflict).getByText('「修周报的」的副本')).toBeTruthy();
+    expect(conflict.textContent).toContain('return sum(...)');
+  });
+  it('没有改程序的帮手：说明副本是怎么来的', () => {
+    render(<CopiesView runs={copyRuns([REPORT])} />);
+    expect(screen.getByText(/还没有帮手改过程序/)).toBeTruthy();
+  });
+  it('删掉文件的写“删掉了这个文件”', () => {
+    const runs = copyRuns([{ ...COPIES, helpers: [helperRun('helper-f', '清理的', { copy: { takenAt: 0, mergedAt: null, merge: 'discarded', changes: [change('src/old.py', null, null)], conflicts: [] } })] } as unknown as RunReport]);
+    expect(runs[0]!.rows[0]).toMatchObject({ label: '副本丢掉了', changes: [{ path: 'src/old.py', text: '删掉了这个文件' }] });
   });
 });
 

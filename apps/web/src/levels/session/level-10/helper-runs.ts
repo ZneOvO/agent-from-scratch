@@ -146,6 +146,8 @@ export interface DelegateReturn {
   did: string[];
   used: { calls: number; tools: number } | null;
   maxInputTokens: number | null;
+  /** 改程序的帮手：办完时改了哪些文件、“合并”那一项；没办成时副本里改过哪些文件。别的帮手没有。 */
+  changed: string[]; merge: string | null;
 }
 /** 她收到的一条工具结果，是帮手交回的就读出来。 */
 export function delegateReturn(content: string): DelegateReturn | null {
@@ -154,12 +156,14 @@ export function delegateReturn(content: string): DelegateReturn | null {
   const record = object(value), helper = record?.['帮手'], state = record?.['状态'];
   if (!record || typeof helper !== 'string' || (state !== '办完' && state !== '没办成')) return null;
   const used = object(record['用了']), calls = used?.['电话'], tools = used?.['工具'], did = record['做过'], most = record['工作台最多'];
-  const text = state === '办完' ? record['交回'] : record['原因'];
+  const text = state === '办完' ? record['交回'] : record['原因'], changed = state === '办完' ? record['改了'] : record['改过'], merge = record['合并'];
   return {
     helper, done: state === '办完', text: typeof text === 'string' ? text : '',
     did: Array.isArray(did) ? did.filter((item): item is string => typeof item === 'string') : [],
     used: typeof calls === 'number' && typeof tools === 'number' ? { calls, tools } : null,
     maxInputTokens: typeof most === 'number' ? most : null,
+    changed: Array.isArray(changed) ? changed.filter((item): item is string => typeof item === 'string') : [],
+    merge: typeof merge === 'string' ? merge : null,
   };
 }
 

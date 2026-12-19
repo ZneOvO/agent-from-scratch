@@ -112,7 +112,7 @@ export function createSessionService(options: SessionServiceOptions) {
       if (host.origin === 'real' && !verifyRealSessionSources({ sessionId: principal, model: adapters.model, tools: adapters.tools, evidenceSource: evidence })) throw new SessionFault('SESSION_EVIDENCE_INVALID');
       await options.hooks?.beforePrepared?.();
       const prepared = PreparedRunSchema.parse({ preparedRunId: crypto.randomUUID(), program: result.program, bindings: result.program.bindings, input, limits: group ? { ...profile.limits, maxModelCalls: 1, maxToolCalls: 0 } : profile.limits, ...(group ? { groupId: group.groupId } : {}), contextMeasurement: profile.contextMeasurement ?? 'wireMessages', environmentId: crypto.randomUUID(), evidenceOrigin: host.origin });
-      const dependencies: RuntimeDependencies = { sessionId: principal, capabilities, model: adapters.model, tools: adapters.tools, authorize: (bindingId, kind) => options.closed() ? { ok: false, diagnostics: [issue('SESSION_EXPIRED', 'Local credential session has expired.')] } : adapters.authorize(bindingId, kind), redact: value => vault.transport.redactor(principal).redact(value) };
+      const dependencies: RuntimeDependencies = { sessionId: principal, capabilities, model: adapters.model, tools: adapters.tools, authorize: (bindingId, kind) => options.closed() ? { ok: false, diagnostics: [issue('SESSION_EXPIRED', 'Local credential session has expired.')] } : adapters.authorize(bindingId, kind), redact: value => vault.transport.redactor(principal).redact(value), ...(adapters.workspaces ? { workspaces: adapters.workspaces } : {}) };
       return { prepared, dependencies, snapshot, evidence };
     },
   };

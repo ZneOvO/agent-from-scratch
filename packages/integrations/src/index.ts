@@ -19,6 +19,10 @@ export { READ_SKILL_DECLARATION, READ_SKILL_VERSION, skillDigest } from './skill
 export { createMemoryAdapter, MEMORY_TOOL_DECLARATIONS, MEMORY_TOOL_VERSION } from './memory';
 export { createProjectAdapter, PROJECT_TOOL_DECLARATIONS, PROJECT_TOOL_VERSION } from './project';
 export { createDelegateAdapter } from './delegate';
+export { changedLines, copyChanges, createWorkingCopies, planMerge } from './working-copies';
+export type { WorkingCopies } from './working-copies';
+export { lineCount, mergeText, splitLines } from './merge-text';
+export type { TextConflict, TextMergeResult } from './merge-text';
 export { IntegrationFault } from './errors';
 export type { IntegrationHost, RunResources } from './host';
 export type { TransportCredentials } from './credential-access';

@@ -166,12 +166,50 @@ export function helperActionText(tool: string, args: unknown): string {
   return typeof target === 'string' ? `${tool} ${target.trim()}` : tool;
 }
 export interface HelperUsage { 电话: number; 工具: number }
-/** 办完交回的那一条工具结果。 */
-export const helperDoneValue = (helper: string, text: string, used: HelperUsage, maxInputTokens: number | null) =>
-  ({ 帮手: helper, 状态: '办完', 交回: text, 用了: { ...used }, ...(maxInputTokens === null ? {} : { 工作台最多: maxInputTokens }) });
-/** 没办成交回的那一条。没有帮手自己写的话，平台只照记录写它做过什么。 */
-export const helperFailedValue = (helper: string, failure: HelperFailure, done: readonly string[], used: HelperUsage) =>
-  ({ 帮手: helper, 状态: '没办成', 原因: helperFailureText(failure), 做过: [...done], 用了: { ...used } });
+/** 办完交回的那一条工具结果。改程序的帮手多两项：改了哪些文件、合进来没有（细案第六节）。 */
+export const helperDoneValue = (helper: string, text: string, used: HelperUsage, maxInputTokens: number | null, copy: HelperCopyOutcome | null = null) =>
+  ({ 帮手: helper, 状态: '办完', 交回: text, 用了: { ...used }, ...(maxInputTokens === null ? {} : { 工作台最多: maxInputTokens }), ...(copy ? { 改了: copy.changes.map(change => change.path), 合并: helperMergeText(copy) } : {}) });
+/** 没办成交回的那一条。没有帮手自己写的话，平台只照记录写它做过什么。改程序的帮手副本丢掉，写它在副本里改过哪些文件。 */
+export const helperFailedValue = (helper: string, failure: HelperFailure, done: readonly string[], used: HelperUsage, copy: HelperCopyOutcome | null = null) =>
+  ({ 帮手: helper, 状态: '没办成', 原因: helperFailureText(failure), 做过: [...done], 用了: { ...used }, ...(copy && copy.changes.length ? { 改过: copy.changes.map(change => change.path) } : {}) });
+
+// ---- 工作副本和合并（细案第七节） ----
+
+const LinesSchema = z.tuple([z.number().int().positive(), z.number().int().positive()]);
+/** 副本里改了的一个文件：派活那一刻的样子、交回时的样子、改的是副本里第几行到第几行（删掉的文件没有行）。 */
+export const HelperCopyChangeSchema = z.strictObject({ path: z.string().min(1), before: z.string().nullable(), after: z.string().nullable(), lines: LinesSchema.nullable() });
+export type HelperCopyChange = z.infer<typeof HelperCopyChangeSchema>;
+/** 合不上的一处：她这边现在的第几行，她这边和副本里各是什么样（null 表示这一边把文件删了）。 */
+export const HelperCopyConflictSchema = z.strictObject({ path: z.string().min(1), lines: LinesSchema.nullable(), ours: z.string().nullable(), theirs: z.string().nullable() });
+export type HelperCopyConflict = z.infer<typeof HelperCopyConflictSchema>;
+/** open：帮手还在副本里干活。merged：全合进来了。conflict：有合不上的，一处也没合。none：副本没改。discarded：没办成或被停下，副本丢掉。 */
+export const HelperCopyMergeSchema = z.enum(['open', 'merged', 'conflict', 'none', 'discarded']);
+export type HelperCopyMerge = z.infer<typeof HelperCopyMergeSchema>;
+export const HELPER_COPY_MERGE_LABEL: Readonly<Record<HelperCopyMerge, string>> = Object.freeze({ open: '还在改', merged: '已合并', conflict: '冲突，没合并', none: '没有改动', discarded: '副本丢掉了' });
+/** 一个改程序的帮手的工作副本：哪一刻拷的（这一趟开始后的毫秒数）、什么时候合的、改了什么、合进来没有。 */
+export const HelperCopySchema = z.strictObject({
+  takenAt: z.number().nonnegative(), mergedAt: z.number().nonnegative().nullable(), merge: HelperCopyMergeSchema,
+  changes: z.array(HelperCopyChangeSchema), conflicts: z.array(HelperCopyConflictSchema)
+});
+export type HelperCopy = z.infer<typeof HelperCopySchema>;
+export type HelperCopyOutcome = Pick<HelperCopy, 'merge' | 'changes' | 'conflicts'>;
+const linesText = (lines: readonly [number, number] | null) => lines === null ? '整个文件' : lines[0] === lines[1] ? `第 ${lines[0]} 行` : `第 ${lines[0]}–${lines[1]} 行`;
+/** 交回结果里“合并”那一项。 */
+export function helperMergeText(copy: HelperCopyOutcome): string {
+  if (copy.merge === 'conflict') return `冲突，没合并：${copy.conflicts.map(item => `${item.path} ${linesText(item.lines)}两边都改了`).join('；')}`;
+  if (copy.merge === 'merged') return '已合并';
+  if (copy.merge === 'none') return '没有改动';
+  return HELPER_COPY_MERGE_LABEL[copy.merge];
+}
+/**
+ * 运行引擎用的工作副本（宿主给）。钥匙里有项目工具的帮手，派活那一刻 open 拷一份；帮手的项目工具都在副本里读、改、跑测试。
+ * 办完交回时 merge 做三方合并：一个帮手全合或全不合，合并一个接一个做。没办成、被停下就 discard，副本丢掉。
+ */
+export interface HelperWorkspaces {
+  open(agentId: string): Promise<void>;
+  merge(agentId: string): Promise<HelperCopyOutcome>;
+  discard(agentId: string): HelperCopyOutcome | null;
+}
 
 // ---- 运行记录 ----
 
@@ -190,6 +228,8 @@ export const HelperRunSchema = z.strictObject({
   usedModelCalls: z.number().int().nonnegative(), usedToolCalls: z.number().int().nonnegative(), maxModelCalls: z.number().int().positive(),
   maxInputTokens: z.number().int().nonnegative().nullable(), windowTokens: z.number().int().positive().nullable(),
   done: z.array(z.string()), result: z.string().nullable(), addedRules: z.array(PermissionRuleSchema),
+  /** 改程序的帮手才有：工作副本和合并。 */
+  copy: HelperCopySchema.optional(),
 });
 export type HelperRun = z.infer<typeof HelperRunSchema>;
 /** 站长在帮手的确认卡上点了“以后都允许”：写进哪张卡、加哪一条。 */

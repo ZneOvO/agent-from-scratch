@@ -14,6 +14,7 @@ import { createCall, timedSignal } from './call';
 import { fault, safeFailure } from './errors';
 import { jsonData } from './redaction';
 import { matchesSchema } from './schema';
+import type { WorkingCopies } from './working-copies';
 
 export { PROJECT_TOOL_DECLARATIONS, PROJECT_TOOL_VERSION } from '@agent-learning/contracts';
 const SCHEMAS: Record<ProjectTool, z.ZodType<{ path?: string; old_text?: string; new_text?: string }>> = {
@@ -31,10 +32,10 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   return Promise.race([work, aborted]).finally(() => signal.removeEventListener('abort', stop));
 }
 
-/** project：这次运行用的项目。null 表示这一关没有项目。 */
-export function createProjectAdapter(dependencies: { origin: 'real' | 'test'; project: ProjectAccess | null; credentials: Pick<TransportCredentials, 'redactor'>; writer: EvidenceWriter }): ToolAdapter {
-  const project = dependencies.project;
+/** project：这次运行用的项目。null 表示这一关没有项目。copies：改程序的帮手的工作副本（第十关），帮手的工具读改它自己那一份。 */
+export function createProjectAdapter(dependencies: { origin: 'real' | 'test'; project: ProjectAccess | null; copies?: WorkingCopies; credentials: Pick<TransportCredentials, 'redactor'>; writer: EvidenceWriter }): ToolAdapter {
   return { origin: dependencies.origin, async invokeTool(binding, request, context) {
+    const project = dependencies.project === null ? null : dependencies.copies ? dependencies.copies.projectFor(context.agentId) : dependencies.project;
     const redactor = dependencies.credentials.redactor(context.sessionId);
     const call = createCall(context, binding.bindingId, 'tool', dependencies.origin, { binding, request }, dependencies.writer, redactor);
     const timing = timedSignal(context.signal, context.limits.toolTimeoutMs, undefined, context.contextMeasurement === 'wireMessages');
