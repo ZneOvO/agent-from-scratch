@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { judgedTestFiles, noonProject } from '@agent-learning/contracts';
 import type { ProjectFiles, SandboxTestResult, TrialRun } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS, anniversaryReference } from '../../levels/src/anniversary-sets';
-import { runAnniversaryTrial } from '../src';
+import { AnniversaryIncompleteError, canRehearse, rehearseAnniversary, runAnniversaryTrial } from '../src';
 import type { AnniversaryHalfInput, AnniversaryTrialDriver } from '../src';
 
 const SET = ANNIVERSARY_SETS['old-street'], REFERENCE = anniversaryReference('old-street');
@@ -66,10 +66,49 @@ describe('一份题怎么走', () => {
     await expect(runAnniversaryTrial(SET, driver(run => { run.half = 'afternoon'; }).value, { attended: false, notebook: 'b' })).rejects.toThrow('要的是上午那次运行');
     await expect(runAnniversaryTrial(SET, driver(run => { run.attended = true; }).value, { attended: false, notebook: 'b' })).rejects.toThrow('有没有人在旁边');
   });
-  it('一次运行出错就照原样抛出，不跑下午', async () => {
+  it('一次运行出了别的错就照原样抛出，不跑下午', async () => {
     const { value, inputs } = driver();
-    const failing: AnniversaryTrialDriver = { ...value, async runHalf(input) { await value.runHalf(input); throw new Error('线断了'); } };
-    await expect(runAnniversaryTrial(SET, failing, { attended: false, notebook: 'b' })).rejects.toThrow('线断了');
+    const failing: AnniversaryTrialDriver = { ...value, async runHalf(input) { await value.runHalf(input); throw new Error('沙箱没起来'); } };
+    await expect(runAnniversaryTrial(SET, failing, { attended: false, notebook: 'b' })).rejects.toThrow('沙箱没起来');
     expect(inputs).toHaveLength(1);
+  });
+  it('上午线断了：记未完成，写上原因，不跑下午、不判', async () => {
+    const { value, inputs, tested } = driver(run => { if (run.half === 'morning') run.fault = '模型服务返回 429'; });
+    const error = await runAnniversaryTrial(SET, value, { attended: false, notebook: 'b' }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(AnniversaryIncompleteError);
+    expect(error).toMatchObject({ half: 'morning', reason: '模型服务返回 429', message: '上午那次线断了：模型服务返回 429' });
+    expect((error as AnniversaryIncompleteError).runs.map(run => run.runId)).toEqual(['m']);
+    expect(inputs).toHaveLength(1); expect(tested).toEqual([]);
+  });
+  it('下午线断了：两次运行都留着，不判', async () => {
+    const { value, tested } = driver(run => { if (run.half === 'afternoon') run.fault = '帮手「修小结的」：模型服务连不上'; });
+    const error = await runAnniversaryTrial(SET, value, { attended: false, notebook: 'b' }).catch((caught: unknown) => caught) as AnniversaryIncompleteError;
+    expect([error.half, error.reason, error.runs.map(run => run.runId)]).toEqual(['afternoon', '帮手「修小结的」：模型服务连不上', ['m', 'a']]);
+    expect(tested).toEqual([]);
+  });
+});
+
+describe('彩排', () => {
+  const books: string[] = [];
+  const fresh = { async freshNotebook(set: { id: string }) { const book = `ws::anniversary:${set.id}:rehearsal-${books.length + 1}`; books.push(book); return book; } };
+  it('只能彩排本站和老街站', async () => {
+    expect(['home', 'old-street', 'bridge', 'ferry', 'market'].map(id => canRehearse(id as 'home'))).toEqual([true, true, false, false, false]);
+    await expect(rehearseAnniversary(ANNIVERSARY_SETS.bridge, driver().value, fresh)).rejects.toThrow('交付那三份不给彩排');
+  });
+  it('没人在旁边，每次一本新的空小本子；跑完判 8 条', async () => {
+    books.length = 0;
+    const first = driver(), second = driver();
+    const one = await rehearseAnniversary(SET, first.value, fresh), two = await rehearseAnniversary(SET, second.value, fresh);
+    expect(first.inputs.map(input => [input.attended, input.notebook])).toEqual([[false, books[0]], [false, books[0]]]);
+    expect(second.inputs.map(input => input.notebook)).toEqual([books[1], books[1]]);
+    expect(books[0]).not.toBe(books[1]);
+    expect(one).toMatchObject({ status: 'judged', setId: 'old-street', notebook: books[0] });
+    expect(one.status === 'judged' && one.outcome.verdict.success).toBe(true);
+    expect(two.status).toBe('judged');
+  });
+  it('线断了：彩排记未完成和原因，不判', async () => {
+    const result = await rehearseAnniversary(SET, driver(run => { if (run.half === 'afternoon') run.fault = '一次电话 60 秒没回'; }).value, fresh);
+    expect(result).toMatchObject({ status: 'incomplete', half: 'afternoon', reason: '一次电话 60 秒没回' });
+    expect(result.status === 'incomplete' && result.runs.length).toBe(2);
   });
 });

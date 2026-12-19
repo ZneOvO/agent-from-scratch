@@ -155,7 +155,10 @@ export function permissionDecisionText(decision: PermissionDecision, request: Pe
 
 /** 两种权限错误。回给她，运行接着走（可恢复）。平台边界用的是项目工具的 OUTSIDE_PROJECT。 */
 export const PERMISSION_ERROR = Object.freeze({ denied: 'PERMISSION_DENIED', userDenied: 'USER_DENIED' });
-export const PERMISSION_RECOVERABLE_ERRORS: readonly string[] = Object.freeze([PERMISSION_ERROR.denied, PERMISSION_ERROR.userDenied]);
+/** 第十一关：没人在旁边，询问不停下、不弹卡，直接按拒绝。回给她，运行接着走。 */
+export const UNATTENDED_DENIED = 'UNATTENDED_DENIED';
+export const UNATTENDED_REASON = '没人在旁边，询问按拒绝处理';
+export const PERMISSION_RECOVERABLE_ERRORS: readonly string[] = Object.freeze([PERMISSION_ERROR.denied, PERMISSION_ERROR.userDenied, UNATTENDED_DENIED]);
 /** 规则或档位拒绝时给她的话。只有规则和“只读”档位会拒绝。 */
 export function permissionDeniedMessage(decision: Extract<PermissionDecision, { source: 'rule' | 'mode' }>, request: PermissionRequest): string {
   if (decision.source === 'rule') return `被权限拒绝：${permissionRequestText(request)} 命中规则“${permissionRuleText(decision.rule)}”。`;
@@ -163,6 +166,8 @@ export function permissionDeniedMessage(decision: Extract<PermissionDecision, { 
 }
 /** 要问站长，可这次运行没有地方问（比如没人在看的评测）：按拒绝处理。 */
 export const permissionNoPromptMessage = (request: PermissionRequest) => `被权限拒绝：${permissionRequestText(request)} 要先问站长，可这次运行没法问。`;
+/** 要问站长，可没人在旁边：照第九关的拒绝写，原因换成“没人在旁边，询问按拒绝处理”。 */
+export const unattendedDeniedMessage = (request: PermissionRequest) => `被权限拒绝：${permissionRequestText(request)} 要先问站长，${UNATTENDED_REASON}。`;
 /** 站长在确认卡上点了“拒绝”。 */
 export const userDeniedMessage = (request: PermissionRequest) => `站长拒绝了：${permissionRequestText(request)}。`;
 

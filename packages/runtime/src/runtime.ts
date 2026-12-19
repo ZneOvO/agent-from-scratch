@@ -5,7 +5,8 @@ import {
   decidePermission, PERMISSION_ERROR, PERMISSION_RECORD, PermissionAnswerSchema, PermissionSettingsSchema, permissionAskedMessage, permissionDeniedMessage, permissionNoPromptMessage,
   permissionQuestion, permissionRequest, permissionRuleAddedMessage, TOOL_USE_PERMISSION_VERSION, userDeniedMessage, withAddedRules, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, usageWithoutReasoning, utf8ByteLength,
   DELEGATE_ERROR, DELEGATE_TOOL, HELPER_AGENT_PREFIX, delegateArguments, delegateErrorMessage, helperActionText, helperAskedMessage, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages,
-  helperNoPromptMessage, helperPermissionQuestion, helperReturnText, isProjectTool, PROJECT_ERROR, helperRuleAddedMessage, helperUserDeniedMessage, RosterSchema, stackedPermission, SUBAGENT_LIMITS, TOOL_USE_DELEGATE_VERSION
+  helperNoPromptMessage, helperPermissionQuestion, helperReturnText, isProjectTool, PROJECT_ERROR, helperRuleAddedMessage, helperUserDeniedMessage, RosterSchema, stackedPermission, SUBAGENT_LIMITS, TOOL_USE_DELEGATE_VERSION,
+  helperUnattendedMessage, UNATTENDED_DENIED, unattendedDeniedMessage
 } from '@agent-learning/contracts';
 import type {
   ActivationOutput, BudgetUsage, CallRecord, CapabilityContext, CapabilityRegistration, ComponentGroup, ContentRef,
@@ -952,6 +953,7 @@ export class MemoryRuntimeService implements RuntimeService {
     if (decision.source === 'boundary' || decision.effect === 'allow') return invoke();
     const denied = (code: string, message: string): ToolResult => ({ status: 'error', tool_call_id: request.id, error: { ...diagnostic(code, message), path: ['requests', request.id] } });
     if (decision.effect === 'deny') return denied(PERMISSION_ERROR.denied, helperDeniedMessage(name, decision, asked));
+    if (run.dependencies.unattended) return denied(UNATTENDED_DENIED, helperUnattendedMessage(name, asked));
     const ask = run.dependencies.askPermission;
     if (!ask) return denied(PERMISSION_ERROR.denied, helperNoPromptMessage(name, asked));
     const question = helperPermissionQuestion(run.id, request.id, name, asked, decision, card);
@@ -993,6 +995,7 @@ export class MemoryRuntimeService implements RuntimeService {
     if (decision.source === 'boundary' || decision.source === 'unwired' || decision.effect === 'allow') return invoke();
     const denied = (code: string, message: string): ToolResult => ({ status: 'error', tool_call_id: request.id, error: { ...diagnostic(code, message), path: ['requests', request.id] } });
     if (decision.effect === 'deny') return denied(PERMISSION_ERROR.denied, permissionDeniedMessage(decision, asked));
+    if (run.dependencies.unattended) return denied(UNATTENDED_DENIED, unattendedDeniedMessage(asked));
     const ask = run.dependencies.askPermission;
     if (!ask) return denied(PERMISSION_ERROR.denied, permissionNoPromptMessage(asked));
     const question = permissionQuestion(run.id, request.id, asked, decision, effective);
@@ -1149,7 +1152,8 @@ export class MemoryRuntimeService implements RuntimeService {
       outputs: safeObject(run.outputs), agentStates: { [run.agentId]: safeObject(run.state) }, budget: this.budget(run),
       calls: [...run.calls.values()], diagnostics: run.diagnostics,
       usage: run.modelResponses === run.usage.modelCalls ? run.tokenUsage : null, lastSeq: run.journal.lastSeq,
-      ...(run.helpers.length ? { helpers: run.journal.sanitize(run.helpers.map(helper => structuredClone(helper.record))) } : {})
+      ...(run.helpers.length ? { helpers: run.journal.sanitize(run.helpers.map(helper => structuredClone(helper.record))) } : {}),
+      ...(run.dependencies.unattended ? { unattended: true as const } : {})
     });
   }
 
