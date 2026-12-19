@@ -15,3 +15,5 @@ export { AnniversaryIncompleteError, runAnniversaryTrial } from './anniversary-t
 export type { AnniversaryHalfInput, AnniversaryTrialDriver, AnniversaryTrialOutcome } from './anniversary-trial';
 export { canRehearse, rehearseAnniversary, REHEARSAL_ONLY_PRACTICE } from './anniversary-rehearsal';
 export type { AnniversaryRehearsal, AnniversaryRehearsalOptions } from './anniversary-rehearsal';
+export { anniversaryEvaluationReport, roundConclusionText, ROUND_TEXT, runAnniversaryRound } from './anniversary-round';
+export type { AnniversaryReportMaterial, AnniversaryRoundOptions } from './anniversary-round';
