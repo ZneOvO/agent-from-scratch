@@ -18,6 +18,7 @@ export * from './context-management';
 export * from './skills-level';
 export * from './memory-level';
 export * from './memory-letter';
+export * from './dispatch-program';
 export * from './parcels-faq';
 export * from './session-level';
 export * from './session-levels';

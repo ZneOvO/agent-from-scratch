@@ -16,3 +16,6 @@ docs/work-products/
 # 教学素材脚本每次都会重写的中间记录；make-manifest.mjs 要读的 playback-evidence.json 和 recording/ 保留。
 scripts/tutorials/evidence/page-media-map.json
 scripts/tutorials/evidence/media-summary.json
+
+# 在 packages/levels/materials/dispatch-program/ 里用本机的 Python 跑测试会留下这些。
+__pycache__/
