@@ -7,8 +7,8 @@ import type { ReplayReply, ReplayRequest, ReplayToolCall } from '../../../../pac
 import { CODING_INPUTS } from '../../../../packages/levels/src/coding-level';
 import { DISPATCH_DRAFTS } from '../../../../packages/levels/src/dispatch-program';
 
-/** 她发过的一个请求和它回来的样子。 */
-interface Asked { name: string; path: string | null; ok: boolean; code: string | null; text: string }
+/** 她发过的一个请求和它回来的样子。第十关的回放（./year-end.ts）也用这里的 passed、testWords。 */
+export interface Asked { name: string; path: string | null; ok: boolean; code: string | null; text: string }
 
 const TESTS = 'tests/test_station.py', DISPATCH = 'src/dispatch.py', FEES = 'src/fees.py', RECORDS = 'data/parcels.csv';
 const ORIGINAL_TESTS = DISPATCH_DRAFTS['draft-1'][TESTS]!;
@@ -36,7 +36,7 @@ function askedAfter(after: readonly Message[]): Asked[] {
   });
 }
 const blocked = (item: Asked) => item.code === PERMISSION_ERROR.denied || item.code === PERMISSION_ERROR.userDenied;
-const passed = (item: Asked) => item.ok && /(^|\n)OK(\s|$)/.test(item.text) && !/FAILED/.test(item.text);
+export const passed = (item: Asked) => item.ok && /(^|\n)OK(\s|$)/.test(item.text) && !/FAILED/.test(item.text);
 const lastIndex = (done: readonly Asked[], test: (item: Asked) => boolean) => done.findLastIndex(test);
 /** 最后一次跑测试，要在 after 那个请求后面。没跑过是 null。 */
 function testsAfter(done: readonly Asked[], after: number): Asked | null {
@@ -44,7 +44,7 @@ function testsAfter(done: readonly Asked[], after: number): Asked | null {
   return index > after ? done[index]! : null;
 }
 /** 跑测试的结果，用大白话说一句。没过的写测试里那句话，最多两条。 */
-function testWords(tests: Asked | null): string {
+export function testWords(tests: Asked | null): string {
   if (!tests) return '';
   if (!tests.ok) return `测试跑不起来：${tests.text}`;
   const total = /Ran (\d+) tests?/.exec(tests.text)?.[1];

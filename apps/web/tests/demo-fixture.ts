@@ -19,7 +19,8 @@ export const diskLibrary = () => createHttpWebpageLibrary('https://library.inval
   catch { return new Response('', { status: 404 }); }
 });
 export const demoWorkspace = '7d0c0a1e-4b6f-4f0e-9a39-0d2a6c9d5b11';
-export function demoBackend(options: { databaseName?: string; pace?: ReplayPace } = {}) {
+/** pace 可以是函数：每次打电话时现取，测试里只把某一趟放慢（比如等帮手开始干活再点停止）。 */
+export function demoBackend(options: { databaseName?: string; pace?: ReplayPace | (() => ReplayPace) } = {}) {
   const requests: ReplayRequest[] = [];
   const databaseName = options.databaseName ?? `demo-test-${crypto.randomUUID()}`;
   const backend = createLocalBackend({

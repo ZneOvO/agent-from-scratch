@@ -1,12 +1,16 @@
-// 演示里会话关（第 5–9 关）的“帮我做这一步”：这一步替学习者做什么，和接线一步怎样照参考方案接上。只有规则，不画界面，不发请求。
+// 演示里会话关（第 5–10 关）的“帮我做这一步”：这一步替学习者做什么，和接线一步怎样照参考方案接上。只有规则，不画界面，不发请求。
 // 规矩照第一关（细案第十节）：一次一步，走学习者自己动手的同一条路。接线一步接一组，填工具定义直接填示例，要输入的直接用示例文字。
 // 页面怎么做见 ./SessionWorkspace.tsx 里的 stepHelp。
-import type { CompactionRecord, EdgeSpec, Message, SolutionSpec } from '@agent-learning/contracts';
+import { DELEGATE_DESCRIPTION, SUBAGENT_LIMITS } from '@agent-learning/contracts';
+import type { CompactionRecord, EdgeSpec, HelperCard, Message, SolutionSpec } from '@agent-learning/contracts';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import { readSkillDeclaration, READ_SKILL_EXAMPLE, withReadSkillDeclaration, withReadSkillEnabled } from '../../../../../packages/levels/src/skills-level';
 import { MEMORY_TOOL_EXAMPLES, memoryToolDeclaration, withMemoryToolDeclaration, withMemoryToolEnabled } from '../../../../../packages/levels/src/memory-level';
 import { PROJECT_TOOL_EXAMPLES, PROJECT_TOOL_GROUPS, projectToolDeclaration, withProjectToolDeclaration, withProjectToolEnabled } from '../../../../../packages/levels/src/coding-level';
+import { HELPER_EXAMPLES, rosterPlacement, withRosterSettings } from '../../../../../packages/levels/src/roster-settings';
 import type { ProjectToolGroup, SessionGuideStep, SessionHelp, SessionHelpTool, SessionWireTarget } from './guide';
+import { readerIndex, withExamples, withRestoredExamples } from './level-10/helpers-view';
+import { delegateDeclaration, withDelegateDeclaration, withDelegateOn } from './level-10/SubagentsLesson';
 
 /**
  * 这一步的“帮我做这一步”做什么。步骤写了 help 就照它，用哪封信没写就用步骤上写的那封；
@@ -14,7 +18,7 @@ import type { ProjectToolGroup, SessionGuideStep, SessionHelp, SessionHelpTool, 
  */
 export function sessionHelp(step: SessionGuideStep): SessionHelp | null {
   const letter = step.trial?.letter ?? step.letter;
-  if (step.help) return step.help.does === 'run' && !step.help.letter && letter ? { ...step.help, letter } : step.help;
+  if (step.help) return (step.help.does === 'run' || step.help.does === 'stop') && !step.help.letter && letter ? { ...step.help, letter } : step.help;
   if (step.wire) return { does: 'wire', wire: step.wire };
   if (step.trial) return { does: 'run', ...step.trial.topic ? { topic: step.trial.topic } : {}, ...letter ? { letter } : {} };
   if (step.look) return { does: 'look', sight: step.look };
@@ -70,6 +74,25 @@ export const declareProjectTools = (solution: SolutionSpec, group: ProjectToolGr
 /** 第九关：一组项目工具都在执行工具里勾上。还没定义的先填示例定义。 */
 export const enableProjectTools = (solution: SolutionSpec, group: ProjectToolGroup): SolutionSpec =>
   groupTools(group).reduce((current, tool) => withProjectToolEnabled(current, tool, true), declareProjectTools(solution, group));
+
+// ---- 第十关：帮手页和“派活” ----
+
+/** 帮手页“填入示例”再保存。fix：插步“先填回示例”，名字一样的卡换回示例，抢同一个文件的卡删掉。方案里没有名册就原样返回。 */
+export const fillHelpers = (solution: SolutionSpec, examples: readonly HelperCard[], fix = false): SolutionSpec =>
+  withRosterSettings(solution, (fix ? withRestoredExamples : withExamples)(rosterPlacement(solution).roster, examples));
+/** “工具定义：派活”点“填入示例”、“保存工具定义”，再勾上。已经写好的定义不动，只勾上。 */
+export const enableDelegate = (solution: SolutionSpec): SolutionSpec => withDelegateOn(delegateDeclaration(solution) ? solution : withDelegateDeclaration(solution, DELEGATE_DESCRIPTION), true);
+/** 名册上“同时几个”改成最多的 3 个。 */
+export const fullConcurrency = (solution: SolutionSpec): SolutionSpec => withRosterSettings(solution, { ...rosterPlacement(solution).roster, concurrency: SUBAGENT_LIMITS.maxConcurrency });
+/** 「读书的」的电话次数。没有这张卡是 null。 */
+export const readerCalls = (solution: SolutionSpec): number | null => { const { roster } = rosterPlacement(solution); return roster.helpers[readerIndex(roster, HELPER_EXAMPLES.reader)]?.maxModelCalls ?? null; };
+/** 把「读书的」的电话次数改成几次，保存。没有这张卡就原样返回。 */
+export function withReaderCalls(solution: SolutionSpec, calls: number): SolutionSpec {
+  const roster = structuredClone(rosterPlacement(solution).roster), card = roster.helpers[readerIndex(roster, HELPER_EXAMPLES.reader)];
+  if (!card) return solution;
+  card.maxModelCalls = calls;
+  return withRosterSettings(solution, roster);
+}
 
 /** 两份压缩设置是不是同一种。“试两种设置”拿它认哪次试的是哪一种。 */
 export const sameCompactionOptions = (a: CompactionOptions, b: CompactionOptions): boolean => a.instructions === b.instructions && a.keepRecentTokens === b.keepRecentTokens && a.keepUserMessages === b.keepUserMessages;

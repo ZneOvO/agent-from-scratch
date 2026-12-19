@@ -49,6 +49,23 @@ export function withExamples(roster: Roster, examples: readonly HelperCard[]): R
   for (const card of examples) if (helpers.length < SUBAGENT_LIMITS.maxHelpers && !helpers.some(item => item.name === card.name)) helpers.push(structuredClone(card));
   return { ...roster, helpers };
 }
+/**
+ * 插步“先填回示例”（细案第九节“插步”）：名字和示例一样的卡换回示例；示例里有改程序的卡时，名册里另有钥匙里有改文件、却不是示例的卡，
+ * 会和示例抢同一个文件，删掉；再把还没有的示例加进去。
+ */
+export function withRestoredExamples(roster: Roster, examples: readonly HelperCard[]): Roster {
+  const fixers = examples.some(card => card.keys.includes('edit_file'));
+  const helpers = roster.helpers.flatMap(card => {
+    const example = examples.find(item => item.name === card.name);
+    return example ? [structuredClone(example)] : fixers && card.keys.includes('edit_file') ? [] : [card];
+  });
+  return withExamples({ ...roster, helpers }, examples);
+}
+/** 「读书的」那张卡在名册里第几张：名字是示例的那张，没有就是第一张钥匙里有读网页的。没有是 -1。 */
+export function readerIndex(roster: Roster, reader: HelperCard): number {
+  const named = roster.helpers.findIndex(card => card.name === reader.name);
+  return named >= 0 ? named : roster.helpers.findIndex(card => card.keys.includes('read_webpage'));
+}
 
 // ---- 预演 ----
 
