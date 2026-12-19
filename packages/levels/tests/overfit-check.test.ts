@@ -1,6 +1,11 @@
 // 第十一关接线页的“写死检查”：只在本站或老街站成立的话找得出来，说清在哪、为什么；每次都一样的话、门禁、交付题的写法不报。细案第八节。
 import { describe, expect, it } from 'vitest';
-import { ANNIVERSARY_SETS, overfitCheck, overfitSummary } from '../src';
+import type { SolutionSpec } from '@agent-learning/contracts';
+import { ANNIVERSARY_SETS, codingDefinition, codingReference, contextManagementDefinition, importBuildLoopToSession, memoryDefinition, overfitCheck, overfitSources, overfitSummary, sessionControlDefinition, skillsDefinition, withPermissionSettings } from '../src';
+import { HELPER_EXAMPLES, withDelegateTool, withDelegateToolUse, withRosterSettings, wireRoster } from '../src/roster-settings';
+import { lastRound } from '../src/session-level';
+import type { SessionLevelDefinition } from '../src/session-level';
+import { buildLoopCompletion } from '../../../tests/fixtures/level04/completion';
 
 const HOME = ANNIVERSARY_SETS.home, OLD = ANNIVERSARY_SETS['old-street'];
 
@@ -38,3 +43,30 @@ describe('写死检查', () => {
     expect(findings.filter(item => item.where === 'Skill「改动记录」')).toHaveLength(2);
   });
 });
+
+/** 第九关参考方案加上帮手名册和两张帮手卡：带进第十一关的样子。 */
+function carried(): SolutionSpec {
+  let solution = importBuildLoopToSession(buildLoopCompletion());
+  for (const definition of [sessionControlDefinition, contextManagementDefinition, skillsDefinition, memoryDefinition] as SessionLevelDefinition[]) solution = definition.reference(definition === sessionControlDefinition ? solution : definition.inherits.start(solution), lastRound(definition));
+  solution = withDelegateToolUse(codingReference(codingDefinition.inherits.start(solution), 5)); wireRoster(solution.agents[0]!.flow);
+  return withDelegateTool(withRosterSettings(solution, { helpers: [HELPER_EXAMPLES.fees, { ...HELPER_EXAMPLES.report, badge: `${HELPER_EXAMPLES.report.badge}改动记录照“[文件名] 改了什么”写。` }], concurrency: 2 }), true);
+}
+
+describe('写死检查从方案里收哪些文字', () => {
+  it('系统提示、工具说明（派活也在内）、帮手卡的“什么时候找它”和工牌、Skill 正文；门禁的规则不收', () => {
+    const solution = carried(), prompt = solution.agents[0]!.flow.nodes.find(node => node.kind === 'system.prompt')!;
+    prompt.config.text = `${String(prompt.config.text)}\n12 月 28 日是周年庆。`;
+    const guarded = withPermissionSettings(solution, { mode: 'autoEdit', rules: [{ kinds: ['edit', 'delete'], path: 'README.md', effect: 'deny' }] });
+    const sources = overfitSources(guarded, [{ name: '改动记录', text: '开头写“- ”。' }]);
+    const places = sources.map(item => item.where);
+    expect(places).toContain('系统提示');
+    expect(places).toContain('工具说明「delegate」');
+    expect(places.filter(where => where.startsWith('工具说明')).length).toBe(new Set(places.filter(where => where.startsWith('工具说明'))).size);
+    expect(places).toEqual(expect.arrayContaining(['帮手「修保管费的」的“什么时候找它”', '帮手「修周报的」的工牌', 'Skill「改动记录」']));
+    expect(sources.some(item => item.text.includes('README.md'))).toBe(false);
+    const findings = overfitCheck(sources);
+    expect(findings.map(item => [item.where, item.kind, item.setId])).toEqual(expect.arrayContaining([['帮手「修周报的」的工牌', 'changelog', 'old-street'], ['Skill「改动记录」', 'changelog', 'home']]));
+    expect(findings.filter(item => item.where === '系统提示').map(item => [item.kind, item.setId])).toEqual([['date', 'home']]);
+  });
+});
+

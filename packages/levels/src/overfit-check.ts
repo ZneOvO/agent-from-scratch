@@ -1,8 +1,8 @@
 // 第十一关接线页的“写死检查”：在方案的文字里找只在一份练习题里成立的话（细案第八节“写死检查”）。
 // 词表只取本站、老街站两份练习题：改动记录的写法和例子、“README.md 不许改”“src/dispatch.py 不许改”这类话、周年庆的日子和退回天数。
 // 只是提示，不判分。门禁里的规则不查：门禁拒绝改 README.md、src/dispatch.py，哪站都不碍事。
-import { PRACTICE_SET_IDS } from '@agent-learning/contracts';
-import type { AnniversarySet, AnniversarySetId } from '@agent-learning/contracts';
+import { PRACTICE_SET_IDS, ROSTER_COMPONENT, RosterSchema } from '@agent-learning/contracts';
+import type { AnniversarySet, AnniversarySetId, NodeSpec } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS } from './anniversary-sets';
 
 /** 一段要查的文字：在哪（“系统提示”“帮手「修周报的」的卡”），和文字本身。 */
@@ -73,3 +73,42 @@ export function overfitCheck(sources: readonly OverfitSource[]): OverfitFinding[
 
 /** 检查完那句话：找到几处，或者没找到。 */
 export const overfitSummary = (findings: readonly OverfitFinding[]): string => findings.length ? `找到 ${findings.length} 处只在一份题里成立的话。只是提示，不判分。` : '没找到只在一份题里成立的话。';
+
+// ---- 从方案里收要查的文字 ----
+
+interface Flowing { agents: readonly { flow: { nodes: readonly NodeSpec[] } }[] }
+const record = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
+/** 一个工具定义里写的说明：工具的说明，和每个参数的说明。 */
+function declarationText(item: unknown): { name: string; text: string } | null {
+  const fn = record(record(item)?.function), name = typeof fn?.name === 'string' ? fn.name : null;
+  if (!fn || !name) return null;
+  const properties = record(record(fn.parameters)?.properties) ?? {};
+  const parts = [typeof fn.description === 'string' ? fn.description : '', ...Object.entries(properties).map(([key, value]) => { const text = record(value)?.description; return typeof text === 'string' ? `${key}：${text}` : ''; })];
+  return { name, text: parts.filter(Boolean).join('\n') };
+}
+
+/**
+ * 写死检查要查的文字：系统提示、工具说明（“派活”的说明也在里面）、帮手卡的“什么时候找它”和工牌、Skill 的正文。
+ * 门禁的规则不收。同一个工具在几处都写了，只收一次。
+ */
+export function overfitSources(solution: Flowing, skills: readonly { name: string; text: string }[] = []): OverfitSource[] {
+  const nodes = solution.agents[0]?.flow.nodes ?? [], sources: OverfitSource[] = [], seenTools = new Set<string>();
+  const prompts = nodes.filter(node => node.kind === 'system.prompt').map(node => node.config.text).filter((text): text is string => typeof text === 'string' && text.trim() !== '');
+  prompts.forEach((text, index) => sources.push({ where: prompts.length > 1 ? `系统提示 ${index + 1}` : '系统提示', text }));
+  for (const node of nodes.filter(item => item.kind === 'tools.define' || item.kind === 'llm.call')) {
+    for (const item of list(node.config.tools)) {
+      const found = declarationText(item);
+      if (!found || !found.text || seenTools.has(found.name)) continue;
+      seenTools.add(found.name); sources.push({ where: `工具说明「${found.name}」`, text: found.text });
+    }
+  }
+  for (const node of nodes.filter(item => item.kind === ROSTER_COMPONENT.kind)) {
+    const roster = RosterSchema.safeParse(node.config);
+    if (!roster.success) continue;
+    for (const card of roster.data.helpers) sources.push({ where: `帮手「${card.name}」的“什么时候找它”`, text: card.when }, { where: `帮手「${card.name}」的工牌`, text: card.badge });
+  }
+  for (const skill of skills) if (skill.text.trim()) sources.push({ where: `Skill「${skill.name}」`, text: skill.text });
+  return sources;
+}
+
