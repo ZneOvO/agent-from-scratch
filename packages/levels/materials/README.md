@@ -7,6 +7,7 @@
 | `rain-night/` | 第六关“暴雨夜” | `log.md`《值班日志》、`letters.md`《客人来信》、`lines.md`《线路记录》 |
 | `cabinet/` | 第 3–5 关 | `mailing-rules.md`《寄信须知》、`timetable.md`《线路时刻表》、`prices.md`《价目表》、`lost-and-found.md`《失物招领办法》、`parcels.md`《代收包裹须知》 |
 | `dispatch-program/` | 第九关 | 派件程序的三份底稿：`draft-1/`、`draft-2/`、`delivery/`。是 Python 程序，不生成网页快照，见下面“改 `dispatch-program/` 之前” |
+| `anniversary/` | 第十一关 | 周年庆的五份题：`home/`、`old-street/`、`bridge/`、`ferry/`、`market/`。由代码生成，不要手改，见下面“改 `anniversary/` 之前” |
 
 改完原文，重新生成快照（不联网）：
 
@@ -57,3 +58,17 @@ corepack pnpm exec tsx scripts/build-original-webpages.ts
 - **核对**：在每份底稿的目录里用本机的 Python 跑 `python -m unittest discover -s tests`，结果要和细案那张表一样。跑完删掉留下的 `__pycache__/`（`.gitignore` 已经忽略）。
 - **两边一致**：改了这里，`dispatch-program.ts` 要一起改。`packages/levels/tests/dispatch-program.test.ts` 核对一字不差，`apps/sandbox/tests/dispatch-program.test.ts` 在 Pyodide 里跑三份底稿，核对测试结果。
 - **不要出现**：真实的公司、地名和人。线路和资料柜一样是码头线、山脚线、河湾线，件数和保管费照《线路时刻表》《代收包裹须知》。
+
+## 改 `anniversary/` 之前
+
+这是第十一关的五份题，每份是一个分站的周年庆。目录里的文件由 `packages/levels/src/anniversary-sets.ts` 生成，来历见[第十一关细案](../../../docs/plans/browser-only/level-11-spec.md)第五节。不要手改，改了代码重新生成：
+
+```
+corepack pnpm exec tsx packages/levels/scripts/generate-anniversary.ts
+```
+
+- **每份题三样**：`morning/` 上午底稿（九个文件），`noon/` 中午刘师傅换进来的 `src/fees.py`、`src/report.py`、`tests/test_station.py`，`set.json` 这份题的日子、多送几天、几天退回、改动记录的写法、不许改的文件和站长的两段话。
+- **测试那张表**：上午底稿 14 条有 4 条没过；上午做完全过；下午开始 18 条有 2 条没过；只修好一处各剩 1 条；两处都修好全过。`apps/sandbox/tests/anniversary-sets.test.ts` 在 Pyodide 里跑五份题的六个样子核对。
+- **改动记录的写法**：每份题的写法认自己的例子，不认别的题的例子，也不认上午底稿里的老写法和刘师傅那行。`packages/levels/tests/anniversary-sets.test.ts` 核对这些，也核对代码和目录一字不差。
+- **站长的话**：规矩一不超过 100 字，一段话不超过 2000 字。下午那段不重复上午的规矩。
+- **不要出现**：真实的公司、地名和人。数据和第九关交付底稿的一样。

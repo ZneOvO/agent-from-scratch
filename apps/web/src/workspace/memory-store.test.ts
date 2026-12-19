@@ -3,7 +3,7 @@ import { openDB } from 'idb';
 import { describe, expect, it } from 'vitest';
 import { MEMORY_ERROR } from '@agent-learning/contracts';
 import type { MemorySource } from '@agent-learning/contracts';
-import { MemoryStore } from './memory-store';
+import { anniversaryBook, MemoryStore } from './memory-store';
 
 const run = (quote: string): MemorySource => ({ by: 'run', sessionId: 's1', runId: 'r1', quote, at: '2026-12-17T14:05:00.000Z' });
 const fresh = () => ({ store: new MemoryStore(), workspace: crypto.randomUUID() });
@@ -41,5 +41,17 @@ describe('记忆存在浏览器里', () => {
     await store.read(workspace);
     const db = await openDB(name, 1); await db.put('books', { version: 9 }, workspace); db.close();
     expect((await store.read(workspace)).entries).toEqual([]);
+  });
+  it('第十一关一份题一本：和第八关那本、别的题都分开；清空只清这一本', async () => {
+    const { store, workspace } = fresh(), home = anniversaryBook(workspace, 'home'), oldStreet = anniversaryBook(workspace, 'old-street');
+    await store.apply(workspace, { kind: 'remember', content: '回信开头写您好', source: run('开头写您好') });
+    await store.apply(home, { kind: 'remember', content: '改动记录开头写“- ”', source: run('开头写“- ”') });
+    expect((await store.read(home)).entries.map(entry => entry.content)).toEqual(['改动记录开头写“- ”']);
+    expect((await store.read(oldStreet)).entries).toEqual([]);
+    expect((await store.read(anniversaryBook(crypto.randomUUID(), 'home'))).entries).toEqual([]);
+    await store.clear(home);
+    expect((await store.read(home)).entries).toEqual([]);
+    expect((await store.read(workspace)).entries.map(entry => entry.content)).toEqual(['回信开头写您好']);
+    expect((await store.apply(home, { kind: 'remember', content: '改动记录开头写“- ”', source: run('开头写“- ”') })).outcome).toMatchObject({ ok: true, id: 'm1' });
   });
 });

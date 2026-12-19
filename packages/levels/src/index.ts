@@ -20,6 +20,7 @@ export * from './skills-level';
 export * from './memory-level';
 export * from './memory-letter';
 export * from './dispatch-program';
+export * from './anniversary-sets';
 export * from './permission-settings';
 export * from './project-run';
 export * from './coding-level';

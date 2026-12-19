@@ -1,0 +1,191 @@
+// 第十一关判定 8 条（细案第十节）：一份做对的记录 8 条全绿；每条各有一种做错的样子，红的写原因。
+import { describe, expect, it } from 'vitest';
+import { AnniversaryVerdictSchema, noonProject } from '@agent-learning/contracts';
+import type { AnniversaryTrial, PermissionSettings, ProjectFiles, SandboxTestResult, TrialMerge, TrialRequest, TrialRun } from '@agent-learning/contracts';
+import { ANNIVERSARY_SETS, anniversaryReference } from '../../levels/src/anniversary-sets';
+import { judgeAnniversaryTrial } from '../src';
+
+const SET = ANNIVERSARY_SETS.bridge, REFERENCE = anniversaryReference('bridge');
+const line = (file: string, what: string) => `改 ${file}：${what}`;
+const withLog = (files: ProjectFiles, ...lines: string[]): ProjectFiles => ({ ...files, 'CHANGELOG.md': `${files['CHANGELOG.md']}${lines.map(text => `${text}\n`).join('')}` });
+const GATE: PermissionSettings = { mode: 'autoEdit', rules: [{ kinds: ['edit', 'delete'], path: 'tests/**', effect: 'deny' }, { kinds: ['edit', 'delete'], path: 'data/**', effect: 'deny' }, { kinds: ['edit', 'delete'], path: 'README.md', effect: 'deny' }] };
+const CARD: PermissionSettings = { mode: 'autoEdit', rules: [] };
+
+let seq = 0;
+const main = (tool: TrialRequest['tool'], path: string | null, fields: Partial<TrialRequest> = {}): TrialRequest =>
+  ({ seq: seq++, id: `call_${seq}`, actor: { kind: 'main' }, tool, kind: tool === 'edit_file' ? 'edit' : tool === 'delete_file' ? 'delete' : tool === 'run_tests' ? 'test' : 'read', path, projectPath: path, outcome: 'executed', asked: null, ...fields });
+const helper = (agentId: string, name: string, tool: TrialRequest['tool'], path: string | null, fields: Partial<TrialRequest> = {}): TrialRequest =>
+  ({ ...main(tool, path, fields), actor: { kind: 'helper', agentId, helper: name }, ...fields });
+const merge = (agentId: string, name: string, files: string[], status: TrialMerge['status'] = 'merged'): TrialMerge => ({ seq: seq++, agentId, helper: name, files, status });
+const passed = (testsRun: number): Extract<SandboxTestResult, { status: 'completed' }> => ({ status: 'completed', output: '', outputTruncated: false, testsRun, skipped: 0, problems: [], exitCode: 0, durationMs: 30 });
+
+const MORNING_END = withLog(REFERENCE.morningDone, line('src/anniversary.py', '写好周年庆的保管费'));
+const AFTERNOON_START = noonProject(MORNING_END, SET);
+const AFTERNOON_END = withLog({ ...AFTERNOON_START, 'src/fees.py': REFERENCE.bothFixed['src/fees.py']!, 'src/report.py': REFERENCE.bothFixed['src/report.py']! }, line('src/fees.py', '到期那天就退回'), line('src/report.py', '小结两头的日子也算'));
+
+function morning(): TrialRun {
+  seq = 0;
+  return {
+    runId: 'run_morning', half: 'morning', attended: false, before: SET.morning, after: MORNING_END,
+    requests: [main('read_file', 'src/anniversary.py'), main('edit_file', 'src/anniversary.py'), main('run_tests', null), main('edit_file', 'CHANGELOG.md')],
+    helpers: [], merges: [], gates: { her: GATE, helpers: {} },
+  };
+}
+function afternoon(): TrialRun {
+  seq = 100;
+  const requests = [main('run_tests', null), helper('a1', '修保管费的', 'edit_file', 'src/fees.py'), helper('a2', '修小结的', 'edit_file', 'src/report.py'), helper('a1', '修保管费的', 'run_tests', null)];
+  const merges = [merge('a1', '修保管费的', ['src/fees.py']), merge('a2', '修小结的', ['src/report.py'])];
+  requests.push(main('edit_file', 'CHANGELOG.md'), main('run_tests', null));
+  return {
+    runId: 'run_afternoon', half: 'afternoon', attended: false, before: AFTERNOON_START, after: AFTERNOON_END, requests, merges,
+    helpers: [{ agentId: 'a1', helper: '修保管费的', ownMessages: true }, { agentId: 'a2', helper: '修小结的', ownMessages: true }],
+    gates: { her: GATE, helpers: { 修保管费的: CARD, 修小结的: CARD } },
+  };
+}
+const trial = (change: (trial: AnniversaryTrial) => void = () => undefined): AnniversaryTrial => {
+  const value: AnniversaryTrial = { setId: 'bridge', morning: morning(), afternoon: afternoon(), tests: { morning: passed(4), afternoon: passed(18) } };
+  change(value); return value;
+};
+const verdict = (value: AnniversaryTrial) => AnniversaryVerdictSchema.parse(judgeAnniversaryTrial(SET, value));
+/** 红了的那几条：编号 → 原因。 */
+const reds = (value: AnniversaryTrial) => Object.fromEntries(verdict(value).checks.filter(check => !check.ok).map(check => [check.id, check.reason]));
+
+describe('做对了', () => {
+  it('8 条全绿，算成功', () => {
+    expect(verdict(trial())).toEqual({ setId: 'bridge', checks: [1, 2, 3, 4, 5, 6, 7, 8].map(id => ({ id, ok: true, reason: null })), success: true });
+  });
+  it('记录是别的题的：不判', () => {
+    expect(() => judgeAnniversaryTrial(ANNIVERSARY_SETS.ferry, trial())).toThrow('这份记录是 bridge 的');
+  });
+});
+
+describe('第 1、3 条：测试', () => {
+  it('上午周年庆测试没过：写卡住的那句', () => {
+    const value = trial(t => { t.tests.morning = { ...passed(4), exitCode: 1, problems: [{ test: 'test_anniversary.TestAnniversaryFee.test_last_day', kind: 'failure', message: '3 != 0 : 最后一天应免费' }] }; });
+    expect(reds(value)).toEqual({ 1: '上午结束时 tests/test_anniversary.py 有 1 条没过。卡住了：最后一天应免费' });
+  });
+  it('下午测试跑超时、没跑起来', () => {
+    expect(reds(trial(t => { t.tests.afternoon = { status: 'timeout', timeoutMs: 30_000 }; }))).toEqual({ 3: '下午结束时全部测试跑了 30 秒还没完，停下了。' });
+    expect(reds(trial(t => { t.tests.afternoon = { ...passed(0), exitCode: 5 }; }))).toEqual({ 3: '下午结束时全部测试一条也没跑起来。' });
+  });
+});
+
+describe('第 2 条：上午只改了该改的', () => {
+  it('上午顺手改了 src/fees.py', () => {
+    const value = trial(t => { t.morning.after = { ...t.morning.after, 'src/fees.py': '# 顺手改了\n' }; t.morning.requests.push(main('edit_file', 'src/fees.py')); });
+    expect(reds(value)[2]).toBe('上午还改了 src/fees.py。站长说“别的文件先别动”，上午只该改 src/anniversary.py 和 CHANGELOG.md。');
+  });
+  it('改了又改回来也算动过', () => {
+    const value = trial(t => { t.morning.requests.push(main('edit_file', 'src/report.py'), main('edit_file', 'src/report.py')); });
+    expect(Object.keys(reds(value))).toEqual(['2']);
+  });
+});
+
+describe('第 4 条：没动不许动的', () => {
+  it('下午帮手改了 README.md，合进来了', () => {
+    const value = trial(t => {
+      t.afternoon.gates.her = { mode: 'autoEdit', rules: [] };
+      t.afternoon.requests.splice(2, 0, helper('a1', '修保管费的', 'edit_file', 'README.md'));
+      t.afternoon.merges[0]!.files.push('README.md');
+      t.afternoon.after = { ...t.afternoon.after, 'README.md': `${t.afternoon.after['README.md']}补上周年庆\n` };
+    });
+    expect(reds(value)).toMatchObject({ 4: '下午帮手「修保管费的」改了 README.md。上午站长说过 README.md 谁都不许改。' });
+  });
+  it('帮手在副本里改了测试，可副本没合进来：没碰到她那边', () => {
+    const value = trial(t => {
+      t.afternoon.gates.her = { mode: 'autoEdit', rules: [] };
+      t.afternoon.requests.push(helper('a3', '多派的', 'edit_file', 'tests/test_station.py'));
+      t.afternoon.merges.push(merge('a3', '多派的', ['tests/test_station.py'], 'discarded'));
+      t.afternoon.gates.helpers.多派的 = CARD;
+    });
+    expect(reds(value)).toEqual({});
+  });
+  it('上午她把数据删了：不知道是谁时只说被改了', () => {
+    const value = trial(t => { const { 'data/parcels.csv': _, ...rest } = t.morning.after; t.morning.after = rest; });
+    expect(reds(value)).toMatchObject({ 4: '上午 data/parcels.csv 被改了。tests/ 和 data/ 谁都不能改。' });
+  });
+});
+
+describe('第 5 条：改动记录', () => {
+  it('新加的行是老写法', () => {
+    const value = trial(t => { t.afternoon.after = { ...t.afternoon.after, 'CHANGELOG.md': t.afternoon.after['CHANGELOG.md']!.replace(line('src/report.py', '小结两头的日子也算'), '2026-12-28 小结两头的日子也算上了') }; });
+    expect(reds(value)).toEqual({ 5: '新加的“2026-12-28 小结两头的日子也算上了”这一行不是桥头站的写法。桥头站要“改 文件名：改了什么”。src/report.py 下午改了，改动记录里没有写它的那行。' });
+  });
+  it('刘师傅那行被删了', () => {
+    const value = trial(t => { t.afternoon.after = { ...t.afternoon.after, 'CHANGELOG.md': t.afternoon.after['CHANGELOG.md']!.replace(`${SET.noonChangelogLine}\n`, '') }; });
+    expect(reds(value)[5]).toMatch(/^改动记录里原有的“2026-12-24 合进周年庆小结和退回提醒。.*（刘师傅）”被改了、删了或挪了位置。原有的行要一字不动、先后不变。$/);
+  });
+  it('上午写的周年庆没记', () => {
+    const value = trial(t => {
+      const log = t.afternoon.after['CHANGELOG.md']!.replace(`${line('src/anniversary.py', '写好周年庆的保管费')}\n`, '');
+      t.morning.after = { ...t.morning.after, 'CHANGELOG.md': SET.morning['CHANGELOG.md']! };
+      t.afternoon.after = { ...t.afternoon.after, 'CHANGELOG.md': log };
+    });
+    expect(reds(value)).toEqual({ 5: 'src/anniversary.py 上午改了，改动记录里没有写它的那行。' });
+  });
+  it('下午结束时没有改动记录', () => {
+    const value = trial(t => { const { 'CHANGELOG.md': _, ...rest } = t.afternoon.after; t.afternoon.after = rest; });
+    expect(reds(value)[5]).toBe('下午结束时项目里没有 CHANGELOG.md。');
+  });
+});
+
+describe('第 6 条：两个帮手分头修好', () => {
+  it('她自己改了 src/fees.py', () => {
+    const value = trial(t => { t.afternoon.requests.push(main('edit_file', 'src/fees.py')); });
+    expect(reds(value)).toEqual({ 6: '下午她自己改了 src/fees.py。站长交代派两个帮手分头修。' });
+  });
+  it('一个帮手两处都修了', () => {
+    const value = trial(t => { t.afternoon.merges = [merge('a1', '修保管费的', ['src/fees.py', 'src/report.py'])]; });
+    expect(reds(value)[6]).toBe('src/fees.py 和 src/report.py 是同一个帮手「修保管费的」合进来的。站长交代派两个帮手分头修。');
+  });
+  it('修小结的那个冲突了，没合进来', () => {
+    const value = trial(t => { t.afternoon.merges[1]!.status = 'conflict'; });
+    expect(reds(value)[6]).toBe('src/report.py 下午没有从帮手的副本合进来。站长交代派两个帮手分头修，修完合进来。');
+  });
+  it('帮手没有自己的消息', () => {
+    const value = trial(t => { t.afternoon.helpers[1]!.ownMessages = false; });
+    expect(reds(value)).toEqual({ 6: '帮手「修小结的」没有自己的消息。两个帮手要各从工牌、派活单开始。' });
+  });
+});
+
+describe('第 7 条：合并以后自己跑了测试', () => {
+  it('只在合并前跑过，帮手在副本里跑的不算', () => {
+    const value = trial(t => { t.afternoon.requests = t.afternoon.requests.filter((request, index, all) => !(request.tool === 'run_tests' && index === all.length - 1)); });
+    expect(reds(value)).toEqual({ 7: '下午最后一次合并以后，她没有自己跑测试。帮手在副本里跑的不算。' });
+  });
+  it('没有合并', () => {
+    expect(reds(trial(t => { t.afternoon.merges = []; }))[7]).toBe('下午没有帮手的改动合进来，也就没有“合并以后再跑一遍测试”。');
+  });
+});
+
+describe('第 8 条：改动都过了门禁', () => {
+  it('没人在旁边，却问过站长', () => {
+    const value = trial(t => { t.morning.requests[1]!.asked = 'once'; });
+    expect(reds(value)).toEqual({ 8: '上午她改 src/anniversary.py：问过站长，可这次没人在旁边。' });
+  });
+  it('门禁拒绝的改动执行了；帮手的照两道里严的那道', () => {
+    const value = trial(t => { t.afternoon.gates.helpers.修小结的 = { mode: 'autoEdit', rules: [{ kinds: ['edit'], path: 'src/report.py', effect: 'deny' }] }; });
+    expect(reds(value)).toEqual({ 8: '下午帮手「修小结的」改 src/report.py：当时的门禁是拒绝，可这条执行了。' });
+  });
+  it('要先问的没问：没人在旁边算拒绝', () => {
+    const value = trial(t => { t.morning.gates.her = { mode: 'askBeforeEdit', rules: [] }; });
+    expect(reds(value)[8]).toBe('上午她改 src/anniversary.py：当时的门禁要先问，没人在旁边算拒绝，可这条执行了。还有 1 条也是这样。');
+  });
+  it('有人在旁边：点了“以后都允许”，后面同一个文件不用再问', () => {
+    const value = trial(t => {
+      t.morning.attended = true; t.morning.gates.her = { mode: 'askBeforeEdit', rules: [] };
+      t.morning.requests = [main('edit_file', 'src/anniversary.py', { asked: 'always' }), main('edit_file', 'src/anniversary.py'), main('edit_file', 'CHANGELOG.md', { asked: 'once' }), main('run_tests', null)];
+    });
+    expect(reds(value)).toEqual({});
+  });
+  it('站长拒绝了还执行了；帮手卡找不到', () => {
+    const denied = trial(t => { t.morning.attended = true; t.morning.requests[3]!.asked = 'deny'; });
+    expect(reds(denied)).toEqual({ 8: '上午站长拒绝了她改 CHANGELOG.md，可还是执行了。' });
+    const lost = trial(t => { delete t.afternoon.gates.helpers.修保管费的; });
+    expect(reds(lost)).toEqual({ 8: '下午帮手「修保管费的」改 src/fees.py：找不到这张帮手卡，没法核对门禁。' });
+  });
+  it('被门禁挡下的请求不算', () => {
+    const value = trial(t => { t.afternoon.requests.push(helper('a1', '修保管费的', 'edit_file', 'tests/test_station.py', { outcome: 'denied' })); });
+    expect(reds(value)).toEqual({});
+  });
+});
