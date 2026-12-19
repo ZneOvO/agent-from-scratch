@@ -126,6 +126,8 @@ export interface SessionLevelPage {
   readonly story?: LevelStory;
   /** 引导里“看”的一步打开的窗口，按看的是什么找。 */
   readonly views?: Partial<Record<SessionSight, SessionView>>;
+  /** 演示里确认卡出来时，“帮我做这一步”替您点哪个。不写是“拒绝”（第九关）；第十关「修周报的」来问，替您点“只允许这一次”。 */
+  readonly demoAnswer?: 'deny' | 'once';
   /** 引导里“随手查”这一关自己的几条。第一关那几条和格式说明不用写。 */
   readonly lookup?: readonly { readonly title: string; readonly text: string }[];
   /** 一轮里有好几步的关卡：比框架更具体的下一步。返回 null 就用框架的。没有会话、正在运行时不会问。 */

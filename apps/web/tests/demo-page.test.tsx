@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // 体验模式的页面级用例：不填 key，打开演示页面，第一关从空画布开始，一路“帮我做这一步”走到通关。
 import 'fake-indexeddb/auto';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { REPLAY_INSTANT } from '../../../packages/integrations/src/replay';
 import { sessionRoundInput } from '../../../packages/levels/src/session-control';
@@ -99,6 +99,19 @@ it('opens the level named in the address, including level 5 without doing level 
   await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 60_000 });
   expect(screen.getByText('这是演示').parentElement!.textContent).toContain('自己动手接线、建会话、点运行；不想动手，就点“帮我做这一步”。');
   expect(screen.queryByRole('dialog')).toBeNull();
+}, 120_000);
+
+it('opens level 10 from the address without doing level 9: after the opening, the first help opens the three books', async () => {
+  browserDoubles();
+  open('subagents');
+  // 第十关的开场没记成看过：先跳过。
+  const story = await screen.findByRole('dialog', { name: /第十关/ }, { timeout: 60_000 }); fireEvent.click(within(story).getByRole('button', { name: '跳过' }));
+  await screen.findByRole('region', { name: '第十关工作区' }, { timeout: 60_000 });
+  await waitFor(() => expect(document.querySelector('.guide-announce')?.textContent).toContain('打开一本意见簿看看'), { timeout: 20_000 });
+  const help = await waitFor(() => { const found = screen.getByRole('button', { name: '帮我做这一步' }); expect(found.hasAttribute('disabled')).toBe(false); return found; }, { timeout: 20_000 });
+  fireEvent.click(help);
+  expect((await screen.findByRole('dialog', { name: '三本意见簿' })).textContent).toContain('码头线');
+  await waitFor(() => expect(document.querySelector('.guide-announce')?.textContent).toContain('新建一个会话，用示例文字跑一次'), { timeout: 20_000 });
 }, 120_000);
 
 it('walks level 5 in the demo: example text is prefilled, and after skipping the first run of the next task the replay still answers', async () => {

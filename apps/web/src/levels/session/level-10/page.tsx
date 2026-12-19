@@ -27,5 +27,7 @@ export const levelTenPage: SessionLevelPage = {
     books: { label: '看意见簿', title: '三本意见簿', View: YearEndBooks },
     replay: { label: '看回放', title: '回放：两个帮手钥匙一样大', View: ConflictReplayView },
   },
+  // 演示里「修周报的」改 src/report.py 来问时，替您点“只允许这一次”（细案第十二节）。
+  demoAnswer: 'once',
   rewards: ['帮手：委托与并行'],
 };
