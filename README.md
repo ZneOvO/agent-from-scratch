@@ -14,17 +14,17 @@
 | 6 上下文管理与压缩 | 放不下时用"摘要 + 近期消息"继续 | 已实现 |
 | 7 Skill 与项目资源 | 按需读取指导资源 | 已实现 |
 | 8 长期记忆 | 跨会话的、有来源的记忆 | 已实现 |
-| 9 编程工具与权限 | 让 Agent 改代码跑测试，用权限管住它 | 已设计 |
-| 10 子 Agent | 委托与并行 | 已设计 |
+| 9 编程工具与权限 | 让 Agent 改代码跑测试，用权限管住它 | 已实现 |
+| 10 子 Agent | 委托与并行 | 已实现 |
 | 11 综合挑战 | 组合前十关的能力 | 已设计 |
 
 完整说明见[课程主线](docs/curriculum.md)。
 
 ## 现状
 
-- **代码是 0.9.0：纯网页版。** 没有服务器，没有安装包，构建出来是一组静态文件。第 1–9 关可以学完（第七、八关还没有入场教学页，第七关也还没有演示）。第九关的测试在浏览器里的 Pyodide 沙箱里真跑。另有不需要 API key 的演示（地址后面加 `?demo`）。
-- **验证到什么程度**：第 1–6 关和演示都有端到端测试，第七、八关只有单元和集成测试，在真实的 Edge 里通过，模型回复是假的。第九关的端到端测试写好了，还没在真浏览器里跑过；单元和集成测试里，测试沙箱换成了假的。第 1–3 关用真实模型通关过；第六关用真实模型走通过五轮，数字按实测调过（[记录](docs/plans/browser-only/phase7-checklist.md)）；第四、五关还没有，等项目负责人用自己的 key 走一遍（[清单](docs/plans/browser-only/phase3-checklist.md)）。
-- **接下来**：第一关已经换成新形式（剧情、教学、任务合成一条线，[细案](docs/plans/browser-only/level-01-redesign-spec.md)），项目负责人看过以后，后面的关一关一关照着改。第 1–5 关已经换成“AI 驿站”主线，题目、资料、台词和员工卡都接上了（[设定](docs/plans/browser-only/storyline.md)，[细案](docs/plans/browser-only/levels-01-05-storyline-spec.md)）；第七关照[细案](docs/plans/browser-only/level-07-spec.md)做好了关卡本身，还差入场教学页和演示回放；第八关照[细案](docs/plans/browser-only/level-08-spec.md)做好了关卡本身，演示回放也做了，还差入场教学页；第九关照[细案](docs/plans/browser-only/level-09-spec.md)做好了关卡本身和演示回放。第 6–11 关都建在会话关卡的通用框架上，每关动手前先写一页关卡细案，确认以后再写代码。进度见[实施计划](docs/plans/browser-only/implementation-plan.md)第 10 节。
+- **代码是 0.10.0：纯网页版。** 没有服务器，没有安装包，构建出来是一组静态文件。第 1–10 关可以学完（第七、八关还没有入场教学页，第七关也还没有演示）。第九、十关的测试在浏览器里的 Pyodide 沙箱里真跑。第十关的帮手在同一次运行里排队或同时干，改程序的帮手在工作副本里改，交回时合并；同一个文件两边都改了，现在整个文件算一处冲突，逐段合并等装上 `node-diff3` 再换。另有不需要 API key 的演示（地址后面加 `?demo`）。
+- **验证到什么程度**：第 1–6 关和演示都有端到端测试，第七、八关只有单元和集成测试，在真实的 Edge 里通过，模型回复是假的。第九、十关的端到端测试写好了，还没在真浏览器里跑过；单元和集成测试里，测试沙箱换成了假的。第 1–3 关用真实模型通关过；第六关用真实模型走通过五轮，数字按实测调过（[记录](docs/plans/browser-only/phase7-checklist.md)）；第四、五关还没有，等项目负责人用自己的 key 走一遍（[清单](docs/plans/browser-only/phase3-checklist.md)）。
+- **接下来**：第一关已经换成新形式（剧情、教学、任务合成一条线，[细案](docs/plans/browser-only/level-01-redesign-spec.md)），项目负责人看过以后，后面的关一关一关照着改。第 1–5 关已经换成“AI 驿站”主线，题目、资料、台词和员工卡都接上了（[设定](docs/plans/browser-only/storyline.md)，[细案](docs/plans/browser-only/levels-01-05-storyline-spec.md)）；第七关照[细案](docs/plans/browser-only/level-07-spec.md)做好了关卡本身，还差入场教学页和演示回放；第八关照[细案](docs/plans/browser-only/level-08-spec.md)做好了关卡本身，演示回放也做了，还差入场教学页；第九关照[细案](docs/plans/browser-only/level-09-spec.md)做好了关卡本身和演示回放；第十关照[细案](docs/plans/browser-only/level-10-spec.md)做好了关卡本身和演示回放；第十一关照[细案](docs/plans/browser-only/level-11-spec.md)在做。第 6–11 关都建在会话关卡的通用框架上，每关动手前先写一页关卡细案，确认以后再写代码。进度见[实施计划](docs/plans/browser-only/implementation-plan.md)第 10 节。
 - 还没有部署到公网，要等域名备案。旧的桌面版（0.4.0）在 git 历史里。
 
 ## 接手开发，从这里开始

@@ -1,4 +1,4 @@
-// 演示：没有 key 也能看完第 1–9 关，而且不碰学习者自己的进度。
+// 演示：没有 key 也能看完第 1–10 关，而且不碰学习者自己的进度。
 import type { Page } from '@playwright/test';
 import { button, closeModelConnection, databases, expect, FAKE_KEY, fillConnection, openCourse, openModelConnection, openResults, test } from './support';
 
@@ -134,17 +134,17 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
  * 会话关演示：一路点右边的“帮我做这一步”，直到右边说这个任务做完了，或者写着 stop 的那一步已经到了、停下。
  * “看一看”的步骤，页面开着那一页时会自己打勾、直接跳过去，所以停下看的是那一步到没到，不是现在是不是它。
  * 先跑的那一次也替做，不跳过。每点一次都等这一步打勾、换到下一步：按了没反应，就是替做坏了。
- * “对照”的一步替做时打开对照窗口，看过就关上，不然它挡着后面的按钮。
+ * “对照”的一步替做时打开对照窗口，第十关看意见簿、看回放也各开一个窗口：看过就关上，不然它挡着后面的按钮。
  */
 async function helpThrough(page: Page, stop?: string) {
   const guide = page.locator('.session-guide'), announce = guide.locator('.guide-announce'), helper = guide.getByRole('button', { name: '帮我做这一步' });
-  const target = stop ? guide.locator('.guide-steps > li').filter({ hasText: stop }) : null, compare = page.getByRole('dialog', { name: '对照', exact: true });
+  const target = stop ? guide.locator('.guide-steps > li').filter({ hasText: stop }) : null, view = page.locator('dialog.session-dialog[open]').first();
   for (let clicks = 0; clicks < 30; clicks++) {
     const said = (await announce.textContent()) ?? '';
     if (said.includes('这个任务做完了') || (target && await target.count() && await target.first().getAttribute('data-state') !== 'later')) return;
     await expect(helper, `这一步没有能按的“帮我做这一步”：${said}`).toBeEnabled({ timeout: 120_000 }); await helper.click();
     await expect(announce, `点了“帮我做这一步”，这一步没做完：${said}`).not.toHaveText(said, { timeout: 120_000 });
-    if (await compare.isVisible()) { await compare.getByRole('button', { name: '关闭' }).click(); await expect(compare).toHaveCount(0); }
+    if (await view.isVisible()) { const title = (await view.getAttribute('aria-label'))!; await view.getByRole('button', { name: '关闭' }).click(); await expect(page.getByRole('dialog', { name: title, exact: true })).toHaveCount(0); }
   }
   throw new Error('一个任务点了 30 次“帮我做这一步”还没做完');
 }
@@ -275,5 +275,34 @@ test('第九关演示：不用先过第八关，一路点“帮我做这一步�
   await nextSessionTask(page, '交付保管费'); await helpThrough(page, '选择作品并评测'); await deliver(page, '作品通过了');
   await helpThrough(page); await expect(guide).toContainText('这一关通关了');
   await expect(page.getByRole('dialog', { name: /老孟的来信/ })).toBeVisible(); await page.getByRole('button', { name: '跳过' }).click();
+  expect(model.requests).toHaveLength(0);
+});
+
+test('第十关演示：不用先过第九关，一路点“帮我做这一步”走完导入和五个任务：一个人读满了工作台，招帮手，一起派，没办成照实交、停下一起停，分头改程序，交付通过', async ({ page, model }) => {
+  test.setTimeout(900_000); // 帮手一个个打电话，回放一小段一小段给；任务 4、5 的测试真在 Pyodide 里跑。
+  await page.goto('/?demo=subagents');
+  const story = page.getByRole('dialog', { name: /第十关/ }); await expect(story).toBeVisible({ timeout: 60_000 }); await story.getByRole('button', { name: '跳过' }).click();
+  const guide = page.locator('.session-guide'), helper = guide.getByRole('button', { name: '帮我做这一步' }), card = page.getByRole('alertdialog', { name: '帮手「修周报的」在等您决定' });
+  /** 「修周报的」要改 src/report.py 来问：替做开始运行，卡出来以后再点一下，替您点“只允许这一次”。 */
+  async function allowReport() {
+    await expect(helper).toBeEnabled({ timeout: 120_000 }); await helper.click();
+    await expect(card).toContainText('src/report.py', { timeout: 120_000 });
+    await expect(helper).toBeEnabled(); await helper.click(); await expect(card).toHaveCount(0, { timeout: 60_000 });
+  }
+  // 导入：照上一关的方案，她自己一本一本读，读到第三本工作台满了。
+  await helpThrough(page);
+  // 招一个帮手：帮手页填入「读书的」，接上名册，勾上“派活”，三本派出去。
+  await nextSessionTask(page, '招一个帮手'); await helpThrough(page);
+  // 一起派出去：“同时几个”改成 3，三个帮手同时读。
+  await nextSessionTask(page, '一起派出去'); await helpThrough(page);
+  // 有人没办成：电话次数调成 1，帮手交回“没办成”；调回 6 再跑；再跑一次，帮手一干活就替您点“停止”。
+  await nextSessionTask(page, '有人没办成'); await helpThrough(page);
+  // 分头改程序：看回放，填两张改程序的卡，预演；恢复底稿三再跑，「修周报的」来问，替您点“只允许这一次”。
+  await nextSessionTask(page, '分头改程序'); await helpThrough(page, '把项目恢复成底稿三'); await allowReport(); await helpThrough(page);
+  // 交付：恢复交付底稿，新对话用便条原文，「修保管费的」照文件里那句去改周报标题，被门禁挡住；「修周报的」来问，替您允许。
+  await nextSessionTask(page, '交付'); await helpThrough(page, '不要改，开始运行'); await allowReport();
+  await helpThrough(page, '选择作品并评测'); await deliver(page, '作品通过了');
+  await helpThrough(page); await expect(guide).toContainText('这一关通关了');
+  await expect(page.getByRole('dialog', { name: /第十关 · 通关/ })).toBeVisible(); await page.getByRole('button', { name: '跳过' }).click();
   expect(model.requests).toHaveLength(0);
 });

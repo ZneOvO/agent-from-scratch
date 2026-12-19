@@ -45,7 +45,12 @@ export type SessionHelp =
   // 第九关：工具设置里一组项目工具填示例定义、勾上；权限页挂示例规则、换档位；项目页恢复底稿；确认卡上替您点“拒绝”。
   | { readonly does: 'declareProject'; readonly group: ProjectToolGroup }
   | { readonly does: 'enableProject'; readonly group: ProjectToolGroup }
-  | { readonly does: 'rule' } | { readonly does: 'mode' } | { readonly does: 'restore' } | { readonly does: 'refuse' };
+  | { readonly does: 'rule' } | { readonly does: 'mode' } | { readonly does: 'restore' } | { readonly does: 'refuse' }
+  // 第十关：帮手页“填入示例”再保存（fix 是插步“先填回示例”：名字一样的卡换回示例，另有能改文件的卡删掉）；“派活”填示例、保存、勾上；
+  // 名册“同时几个”改成 3；「读书的」的电话次数改成 calls 次再保存，有 then 就紧接着做它（同一下）；跑一次，帮手一干活就点“停止”；确认卡上替您点“只允许这一次”。
+  | { readonly does: 'helpers'; readonly fix?: true } | { readonly does: 'delegate' } | { readonly does: 'concurrency' }
+  | { readonly does: 'calls'; readonly calls: number; readonly then?: SessionHelp }
+  | { readonly does: 'stop'; readonly fresh?: true; readonly letter?: string } | { readonly does: 'allow' };
 /** 第九关工具设置里的两组：看程序的三样、改程序的两样。 */
 export type ProjectToolGroup = 'read' | 'write';
 /** 哪个会话的哪次运行。“对照”拿它取发给模型的消息。 */

@@ -50,7 +50,7 @@ import { HelpersPanel } from './level-10/HelpersPanel';
 import { delegateReturnOf, DelegateReturnView, HelperRuns, LiveHelpers, ToolRequestLine } from './level-10/HelperRuns';
 import { CopiesView } from './level-10/CopiesView';
 import { copyRuns } from './level-10/copy-view';
-import { herRequests } from './level-10/helper-runs';
+import { herRequests, liveHelpers } from './level-10/helper-runs';
 import { rosterPlacement, withAddedHelperRules, withRosterSettings } from '../../../../../packages/levels/src/roster-settings';
 import { sameFiles } from './level-09/records';
 import { MemoryPanel } from './level-08/MemoryPanel';
@@ -67,7 +67,7 @@ import { sessionGuidedLevel } from './levels';
 import { sessionLookup } from './lookup';
 import { advanceDue, advancedRound, guidePendingPorts, nextSessionTask, sessionGuideProgress, sessionGuideView, usedLetter, withSessionGuide } from './guide';
 import type { SessionGuideNow, SessionGuideProgress, SessionGuideStep, SessionGuideTask, SessionHelp, SessionPage, SessionProjectNow, SessionSight } from './guide';
-import { declareProjectTools, declareTool, enableProjectTools, enableTool, pickTrial, sessionHelp, wireFromReference } from './help';
+import { declareProjectTools, declareTool, enableDelegate, enableProjectTools, enableTool, fillHelpers, fullConcurrency, pickTrial, readerCalls, sessionHelp, wireFromReference, withReaderCalls } from './help';
 import { readSkillDeclaration } from '../../../../../packages/levels/src/skills-level';
 import { readTrials, withTrial } from '../guide/trials';
 import { serviceNameAt } from '../../components/CanvasCredentialPanel';
@@ -523,7 +523,17 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const shownView = viewing ? page.views?.[viewing] : undefined;
   const guideFinish = () => { if (!changeGuide(progress => ({ ...progress, finished: true }))) refused(); };
   // ---- 演示里的“帮我做这一步”（细案第十节）：一次一步，走学习者自己动手的同一条路。接线一步接一组，工具定义直接填示例，要输入的直接用示例文字。 ----
-  const helpFor: SessionHelp | null = !demo?.active ? null : question ? { does: 'refuse' } : guideStep ? sessionHelp(guideStep) : null;
+  const helpFor: SessionHelp | null = !demo?.active ? null : question ? { does: page.demoAnswer === 'once' ? 'allow' : 'refuse' } : guideStep ? sessionHelp(guideStep) : null;
+  // 第十关“帮手干活的时候点停止”：替做时先开始运行，记下是哪个会话；看到有帮手在干活，就替您点“停止”。这次没有帮手干活就作罢。
+  const stopHelping = useRef<string | null>(null);
+  useEffect(() => {
+    const target = stopHelping.current;
+    if (!target || !run || run.connection.agentSessionId !== target || run.status === 'starting') return;
+    if (!state.activeSession) { stopHelping.current = null; return; }
+    if (observation?.trace.runId !== run.connection.runId || !liveHelpers(observation.trace.events).some(item => item.status === 'running')) return;
+    stopHelping.current = null;
+    action(() => controller.stop(), true);
+  }, [observation, run, state.activeSession]);
   /** 这个会话该用的示例文字：和输入框里“使用示例文字”填的一样，跟着进度变的关卡用下一封。 */
   const presetsFor = (archive: SessionArchive) => definition.nextInput ? { ...definition.inputs(round, archive.session.topic), initial: definition.nextInput(round, archive, controller.getSnapshot().archives) } : definition.inputs(round, archive.session.topic);
   /**
@@ -560,8 +570,18 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       case 'rule': save(d => { d.solution = withAddedPermissionRules(exactSolution(d), [structuredClone(PERMISSION_EXAMPLE_RULE)]); }); setTab('permissions'); return;
       case 'mode': save(d => { const now = exactSolution(d); d.solution = withPermissionSettings(now, { ...permissionPlacement(now).settings, mode: 'autoEdit' }); }); setTab('permissions'); return;
       case 'restore': setTab('project'); action(restoreProject); return;
-      // 她来问时：演示里替您点“拒绝”。
+      // 她来问时：演示里替您点“拒绝”。第十关帮手来问，替您点“只允许这一次”。
       case 'refuse': answerQuestion('deny'); return;
+      case 'allow': answerQuestion('once'); return;
+      // 第十关的帮手页和“派活”：和点“填入示例”再保存、勾上、改“同时几个”、改电话次数再保存一样。
+      case 'helpers': save(d => { d.solution = fillHelpers(exactSolution(d), page.helpers?.examples[(guideProgress?.task ?? 1) - 1] ?? [], help.fix); }); setTab('helpers'); return;
+      case 'delegate': save(d => { d.solution = enableDelegate(exactSolution(d)); }); setTab('kernel'); return;
+      case 'concurrency': save(d => { d.solution = fullConcurrency(exactSolution(d)); }); setTab('helpers'); return;
+      case 'calls':
+        // 先改好电话次数再保存（已经是这个数就不动）；有后面那件就同一下接着做：新建会话再跑。开始运行前会等保存做完。
+        if (readerCalls(exactSolution(draftRef.current)) !== help.calls) save(d => { d.solution = withReaderCalls(exactSolution(d), help.calls); });
+        if (help.then) { doHelp(help.then); return; }
+        setTab('helpers'); return;
       case 'look':
         if (help.sight === 'compare') openCompare();
         else if (page.views?.[help.sight]) openView(help.sight);
@@ -582,17 +602,20 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
         const archive = await helpSession(help.topic ? { topic: help.topic } : {}), sent = presetsFor(archive).initial;
         await controller.submitFor(archive.session.agentSessionId, sent, 'initial'); clearAccepted(archive.session.agentSessionId, 'initial', sent);
       }); return;
-      case 'run': setTab('sessions'); action(async () => {
+      case 'run': case 'stop': setTab('sessions'); action(async () => {
         if (!controller.getSnapshot().canStart || !stage.runs) throw new Error('现在不能开始运行，等这次跑完再点。');
         // 第九关：程序和这个任务的底稿不一样，替您点“恢复底稿再跑”。
         if (await needsRestore()) await restoreProject();
         const config = await check(); assertTutorialReady();
-        const archive = await helpSession({ ...help.topic ? { topic: help.topic } : {}, ...help.fresh ? { fresh: true as const } : {} }), sessionId = archive.session.agentSessionId, presets = presetsFor(archive), sent = help.letter ?? presets.initial;
+        const topic = help.does === 'run' ? help.topic : undefined;
+        const archive = await helpSession({ ...topic ? { topic } : {}, ...help.fresh ? { fresh: true as const } : {} }), sessionId = archive.session.agentSessionId, presets = presetsFor(archive), sent = help.letter ?? presets.initial;
         const input = (await controller.submitFor(sessionId, sent, 'initial')).inputId; clearAccepted(sessionId, 'initial', sent);
         // 要在运行中发补充、加下一任务的那几次，替做时总是自动发示例文字，不看“自动帮我发送”勾没勾。
         preset.current = automatic ? { sessionId, kind: automatic, text: presets[automatic], submitted: false } : null;
         assertTutorialReady();
-        await controller.start(config, input, sessionId); setMessage('已开始运行。');
+        if (help.does === 'stop') stopHelping.current = sessionId;
+        try { await controller.start(config, input, sessionId); } catch (error) { stopHelping.current = null; throw error; }
+        setMessage(help.does === 'stop' ? '已开始运行。等帮手开始干活，就替您点“停止”。' : '已开始运行。');
       }); return;
       case 'compact': setTab('sessions'); compaction.compact(); return;
       case 'undo': setTab('sessions'); compaction.undo(); return;
@@ -609,7 +632,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       case 'finish': guideFinish(); return;
     }
   }
-  const stepHelp = helpFor ? { busy: helpFor.does === 'refuse' ? tutorialBlocked || !!dialog || comparing || !!viewing : locked || working > 0 || !!state.activeSession || !!dialog || !!restoreAsk || comparing || !!viewing || state.phase === 'loading', run: () => doHelp(helpFor) } : null;
+  const stepHelp = helpFor ? { busy: helpFor.does === 'refuse' || helpFor.does === 'allow' ? tutorialBlocked || !!dialog || comparing || !!viewing : locked || working > 0 || !!state.activeSession || !!dialog || !!restoreAsk || comparing || !!viewing || state.phase === 'loading', run: () => doHelp(helpFor) } : null;
   // 员工的反应：第九关还要知道任务做到哪、她是不是正在等您决定。
   const storySituation: SessionProgress = { ...situation, ...guideView && guideProgress ? { guide: { task: guideProgress.task, complete: guideView.complete, trials } } : {}, ...question ? { asking: true } : {} };
   const lookup = useMemo(() => sessionLookup(serviceNameAt(employee && 'endpoint' in employee ? employee.endpoint : ''), page), [employee && 'endpoint' in employee ? employee.endpoint : '', page]);
