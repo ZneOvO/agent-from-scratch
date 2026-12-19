@@ -13,6 +13,7 @@ import { getSessionLevel } from '../../../../packages/levels/src/session-levels'
 import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
 import { createRuntimeService } from '../../../../packages/runtime/src';
 import type { CredentialVault } from './credential-vault';
+import type { PermissionPrompts } from './permission-prompt';
 import { SessionControl, SessionFault } from './session-control';
 import type { SessionHooks, SessionHost, SessionMemoryService } from './session-control';
 import { createEvidenceRecorder } from './session-evidence';
@@ -38,8 +39,9 @@ export interface SessionServiceOptions {
   extraLevels?: readonly SessionLevelDefinition[];
 }
 export type { SessionHooks, SessionMemoryService } from './session-control';
-/** skills：用 Skill 的关卡才给，读现在的可用列表。memory：用记忆的关卡才给，读写浏览器里的记忆。 */
-export interface OpenSessionOptions { store: IndexedSessionStore; levelId: string; presence?: SessionPresence | undefined; ownerId?: string; selectedSession?: string | undefined; skills?: (() => Promise<SkillSnapshot>) | undefined; memory?: SessionMemoryService | undefined }
+/** skills：用 Skill 的关卡才给，读现在的可用列表。memory：用记忆的关卡才给，读写浏览器里的记忆。
+ * permissions：第九关才给，门禁要问站长时确认卡挂在这里。 */
+export interface OpenSessionOptions { store: IndexedSessionStore; levelId: string; presence?: SessionPresence | undefined; ownerId?: string; selectedSession?: string | undefined; skills?: (() => Promise<SkillSnapshot>) | undefined; memory?: SessionMemoryService | undefined; permissions?: PermissionPrompts | undefined }
 const issue = (code: string, message: string): Diagnostic => ({ code, message, source: 'configuration', severity: 'error', path: [], retryable: false });
 function unwrap<T>(result: Result<T>): T {
   if (result.ok) return result.value;
@@ -116,10 +118,10 @@ export function createSessionService(options: SessionServiceOptions) {
   let shared: { lease: SessionLease; store: IndexedSessionStore } | undefined;
   return {
     /** 打开一关的会话。同一个页面里每关打开一次。 */
-    async open({ store, levelId, presence, selectedSession, skills, memory, ownerId = crypto.randomUUID() }: OpenSessionOptions): Promise<SessionControl> {
+    async open({ store, levelId, presence, selectedSession, skills, memory, permissions, ownerId = crypto.randomUUID() }: OpenSessionOptions): Promise<SessionControl> {
       const definition = getSessionLevel(levelId) ?? options.extraLevels?.find(item => item.level.id === levelId); if (!definition) throw new SessionFault('SESSION_SCOPE', 404);
       if (!shared || shared.store !== store) { shared = { store, lease: new SessionLease(store, await store.workspaceId(), ownerId) }; presence?.announce(shared.lease.ownerId); }
-      const control = SessionControl.open(sessionHost, { definition, store, lease: shared.lease, presence, selectedSession, skills, memory }); controls.add(control); return control;
+      const control = SessionControl.open(sessionHost, { definition, store, lease: shared.lease, presence, selectedSession, skills, memory, permissions }); controls.add(control); return control;
     },
     /**
      * 页面看运行过程用的三样：报告、事件、调用内容。它们和第 1–4 关走同一组 `/runs/...` 接口。

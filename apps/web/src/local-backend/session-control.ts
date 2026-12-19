@@ -6,7 +6,7 @@
 // - 存盘失败：这次运行到此为止，已经拿到的结果留在内存里，学习者点"重试保存"只重写它们，不会重新运行。
 // - 压缩是单独一次运行：只运行压缩组件群，不读输入，不进对话。整次运行正常结束才生效，中途出错或停止什么都不改。
 import { SkillSnapshotSchema } from '@agent-learning/contracts';
-import type { MemoryAccess, MemoryBook, MemoryNote, SkillSnapshot } from '@agent-learning/contracts';
+import type { MemoryAccess, MemoryBook, MemoryNote, PermissionQuestion, SkillSnapshot } from '@agent-learning/contracts';
 import { ModelResponseSchema, SESSION_CONTROL_BOUNDS, SESSION_CONTROL_VERSION, sessionContextView, SessionCheckpointBundleSchema, SessionInputTextSchema, sha256Hex } from '@agent-learning/contracts';
 import type { AgentSession, ArchivedEvidence, CompactionDraft, CompactionPurpose, CompactionRecord, CompactionTrigger, ContextUsage, Diagnostic, DraftSolution, EvidenceSource, InputConsumption, ModelRequest, NextTaskIntent, PreparedRun, RunReport, RuntimeDependencies, RuntimeService, SessionArchive, SessionCompilationRequest, SessionCompilationResponse, SessionConfigurationSnapshot, SessionDeliverySelection, SessionErrorCode, SessionExecutionIdentity, SessionInput, SessionPort, SessionRunState, SessionSubmissionResponse, SolutionSpec } from '@agent-learning/contracts';
 import { appendArchiveEvidence } from '../../../../packages/authoring/src/session-archive';
@@ -22,6 +22,7 @@ import type { IndexedSessionStore } from '../workspace/session-store';
 import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
 import { compactionReason, contextStatus } from './context-status';
 import type { CompactionAttempt, SessionContextStatus } from './context-status';
+import type { PermissionPrompts } from './permission-prompt';
 import { asContent } from './session-evidence';
 import type { ArchiveContent, EvidenceRecorder } from './session-evidence';
 
@@ -57,7 +58,7 @@ export interface SessionMemoryService { notes(): Promise<MemoryNote[]>; access(m
  * selectedSession：上次停在哪个会话。skills：用 Skill 的关卡才给，读现在的可用列表；每次启动读一次，存进这次运行。
  * memory：用记忆的关卡才给。记忆不存进运行，每次都读浏览器里现在的那一份。
  */
-export interface SessionControlOptions { definition: SessionLevelDefinition; store: IndexedSessionStore; lease: SessionLease; presence?: SessionPresence | undefined; selectedSession?: string | undefined; skills?: (() => Promise<SkillSnapshot>) | undefined; memory?: SessionMemoryService | undefined }
+export interface SessionControlOptions { definition: SessionLevelDefinition; store: IndexedSessionStore; lease: SessionLease; presence?: SessionPresence | undefined; selectedSession?: string | undefined; skills?: (() => Promise<SkillSnapshot>) | undefined; memory?: SessionMemoryService | undefined; /** 第九关才给：门禁要问站长时，确认卡挂在这里。 */ permissions?: PermissionPrompts | undefined }
 
 export type SessionPhase = 'loading' | 'idle' | 'starting' | 'running' | 'stopping' | 'confirming' | 'saveFailed' | 'paused' | 'unknown';
 export interface SessionControlState {
@@ -403,6 +404,8 @@ export class SessionControl {
     const dependencies: RuntimeDependencies = { ...prepared.dependencies, sessionPort: this.port(run),
       model: { ...prepared.dependencies.model, callModel: (binding, request, context) => flight(() => prepared.dependencies.model.callModel(binding, request, context)) },
       tools: { ...prepared.dependencies.tools, invokeTool: (binding, request, context) => flight(() => prepared.dependencies.tools.invokeTool(binding, request, context)) },
+      // 等站长点确认卡不算一次外部调用：不进 flight，停止信号一到卡就撤掉。
+      ...(this.options.permissions ? { askPermission: (question: PermissionQuestion, signal: AbortSignal) => this.options.permissions!.ask(question, signal) } : {}),
     };
     const started = this.host.runtime.start(prepared.prepared, dependencies);
     if (!started.ok) throw new SessionFault('SESSION_WORKSPACE_ACTIVE');

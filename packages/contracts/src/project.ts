@@ -71,7 +71,7 @@ export const DeleteFileArgumentsSchema = z.strictObject({ path: z.string() });
 
 /**
  * 工具结果里的错误。除了 unavailable（这一关没有项目，运行停下），都回传给模型，运行继续（第四关学过的“出错也要有结果”）。
- * 权限的两种（PERMISSION_DENIED、USER_DENIED）跟着门禁一起加。
+ * 门禁的两种（PERMISSION_DENIED、USER_DENIED）在 permissions.ts，也回传给模型。
  */
 export const PROJECT_ERROR = Object.freeze({
   fileNotFound: 'FILE_NOT_FOUND', textNotFound: 'TEXT_NOT_FOUND', textNotUnique: 'TEXT_NOT_UNIQUE', tooLarge: 'FILE_TOO_LARGE',
