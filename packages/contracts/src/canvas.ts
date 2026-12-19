@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CanvasBudgetPolicySchema } from './output-budget';
-import { DependencySnapshotSchema, IdSchema, JsonInputGuardSchema, NonSensitiveObjectSchema, TimestampSchema, VersionedRefSchema, VersionSchema } from './common';
-import { BindingSpecSchema, ModelRequestSchema, ModelResponseSchema, ToolInvocationSchema, ToolResultSchema } from './model';
+import { DependencySnapshotSchema, IdSchema, JsonInputGuardSchema, NonSensitiveJsonSchema, NonSensitiveObjectSchema, TimestampSchema, VersionedRefSchema, VersionSchema } from './common';
+import { BindingSpecSchema, MessageSchema, ModelRequestSchema, ModelResponseSchema, ToolInvocationSchema, ToolResultSchema } from './model';
 import { FixedInputSchema, LimitSpecSchema, RunStatusSchema } from './runtime';
 import { InputRefSchema } from './solution';
 
@@ -61,6 +61,17 @@ export const ExecutionEvidenceSchema = z.strictObject({
   activations: z.array(z.strictObject({ activationId: IdSchema, nodeId: IdSchema, inputs: NonSensitiveObjectSchema, sources: JsonInputGuardSchema.pipe(z.record(IdSchema, z.strictObject({ ref: InputRefSchema, producerActivationId: IdSchema.nullable() }))), outputs: NonSensitiveObjectSchema.nullable(), exit: IdSchema.nullable(), regionIterations: z.record(IdSchema, z.number().int().nonnegative()) })),
   controlEdges: z.array(z.strictObject({ fromActivationId: IdSchema, from: IdSchema, exit: IdSchema, to: IdSchema, backEdge: z.boolean() })),
   modelCalls: z.array(z.strictObject({ activationId: IdSchema, request: ModelRequestSchema, response: ModelResponseSchema })),
-  toolCalls: z.array(z.strictObject({ activationId: IdSchema, invocation: ToolInvocationSchema, result: ToolResultSchema }))
+  toolCalls: z.array(z.strictObject({ activationId: IdSchema, invocation: ToolInvocationSchema, result: ToolResultSchema })),
+  /**
+   * 第十关：每个帮手（一张派活单一个）自己的完整记录。帮手的调用不放进上面的 modelCalls、toolCalls：
+   * 那两项只记方案里组件的调用。activationId 是帮手这次干活的编号，report.calls 里帮手的调用用的也是它。
+   */
+  helpers: z.array(z.strictObject({
+    agentId: IdSchema, activationId: IdSchema, parentActivationId: IdSchema, toolCallId: IdSchema, helper: z.string().min(1),
+    messages: z.array(MessageSchema), modelCalls: z.array(z.strictObject({ request: ModelRequestSchema, response: ModelResponseSchema })),
+    toolCalls: z.array(z.strictObject({ invocation: ToolInvocationSchema, result: ToolResultSchema })),
+    /** 交回的那一份（办完或没办成），被停下的是 null。交给她时由派活工具记一次调用，在上面的 toolCalls 里。 */
+    result: NonSensitiveJsonSchema.nullable()
+  })).optional()
 });
 export type ExecutionEvidence = z.infer<typeof ExecutionEvidenceSchema>;

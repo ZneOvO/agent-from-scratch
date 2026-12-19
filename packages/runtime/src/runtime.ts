@@ -3,13 +3,16 @@ import {
   CANVAS_VERSION, CONTEXT_ERROR, PLATFORM_DEFAULTS, PreparedRunSchema, RunReportSchema, StepResultSchema, ToolInvocationSchema,
   ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_VERSION, toolRequestsPerResponse,
   decidePermission, PERMISSION_ERROR, PERMISSION_RECORD, PermissionAnswerSchema, PermissionSettingsSchema, permissionAskedMessage, permissionDeniedMessage, permissionNoPromptMessage,
-  permissionQuestion, permissionRequest, permissionRuleAddedMessage, TOOL_USE_PERMISSION_VERSION, userDeniedMessage, withAddedRules, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, usageWithoutReasoning, utf8ByteLength
+  permissionQuestion, permissionRequest, permissionRuleAddedMessage, TOOL_USE_PERMISSION_VERSION, userDeniedMessage, withAddedRules, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, usageWithoutReasoning, utf8ByteLength,
+  DELEGATE_ERROR, DELEGATE_TOOL, delegateArguments, delegateErrorMessage, helperActionText, helperAskedMessage, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages,
+  helperNoPromptMessage, helperPermissionQuestion, helperReturnText, helperRuleAddedMessage, helperUserDeniedMessage, RosterSchema, stackedPermission, SUBAGENT_LIMITS, TOOL_USE_DELEGATE_VERSION
 } from '@agent-learning/contracts';
 import type {
   ActivationOutput, BudgetUsage, CallRecord, CapabilityContext, CapabilityRegistration, ComponentGroup, ContentRef,
   Diagnostic, ExternalCallContext, InputRef, JsonObject, JsonValue, ModelBinding, ModelRequest, ModelResponse,
   NodeSpec, PreparedRun, Result, RunHandle, RunObservation, RunReport, RunStatus, RuntimeDependencies, ExecutionEvidence,
-  RuntimeService, TerminalRunStatus, ToolInvocation, ToolResult, Message, ToolExecutionBinding, ToolRequest, PermissionRule, PermissionSettings
+  RuntimeService, TerminalRunStatus, ToolInvocation, ToolResult, Message, ToolExecutionBinding, ToolRequest, PermissionRule, PermissionSettings,
+  HelperCard, HelperFailure, HelperRun, MemoryNote, Roster
 } from '@agent-learning/contracts';
 import { parseArguments, stableJson } from '../../capabilities/src/schema';
 import { teachingComponent } from '../../capabilities/src/teaching';
@@ -25,6 +28,8 @@ export interface RuntimeOptions {
   largeContentBytes?: number;
   terminalRetentionMs?: number;
   now?: () => number;
+  /** 第十关：一个帮手最长干多久。不写是 3 分钟；测试里可以调小。 */
+  helperTimeoutMs?: number;
 }
 
 interface Activation {
@@ -34,7 +39,35 @@ interface Activation {
   open: boolean;
   pending: number;
   controller: AbortController;
+  /** 第十关：帮手干活时的那一份。帮手不是方案里的组件，借她那一步 Tool Use 的节点，身份是帮手自己的。 */
+  helper?: HelperInstance;
 }
+
+/** 一张派活单开出来的帮手：记录（进运行报告）、完整证据、帮手卡、自己的停止开关和计时。 */
+interface HelperInstance {
+  record: HelperRun;
+  evidence: NonNullable<ExecutionEvidence['helpers']>[number];
+  card: HelperCard;
+  activation: Activation;
+  /** 帮手干了多久。等站长回答确认卡的时间不算。 */
+  clock: { startedAt: number | null; waitedMs: number; waitingSince: number | null; timer?: ReturnType<typeof setTimeout> };
+  timedOut: boolean;
+  /** 正在用的工具。出错时写进原因。 */
+  tool: string | null;
+}
+/** 没办成交回里出错的不是工具、是模型调用时写的名字。 */
+const HELPER_MODEL = '模型调用';
+/** 同时几个：一批派活请求共用一个队，多出来的等前面的交回。 */
+function helperQueue(limit: number) {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    if (active >= limit) await new Promise<void>(resolve => waiting.push(resolve));
+    active++;
+    try { return await task(); } finally { active--; waiting.shift()?.(); }
+  };
+}
+type HelperQueue = ReturnType<typeof helperQueue>;
 
 type TokenUsage = NonNullable<ModelResponse['usage']>;
 
@@ -77,6 +110,12 @@ interface Run {
   stateWriters: Map<string, string>;
   /** 第九关：这次运行里站长点“以后都允许”加的规则。本次运行接下来的请求照新规则办。 */
   permissionRules: PermissionRule[];
+  /** 第十关：这一趟派过的帮手，一张派活单一个。 */
+  helpers: HelperInstance[];
+  /** 第十关：站长在帮手的确认卡上点“以后都允许”加的规则，按帮手卡的名字记。本次运行同一张卡的帮手照新规则办。 */
+  helperRules: Map<string, PermissionRule[]>;
+  /** 确认卡一次只出一张：她和帮手同时要问，后来的排在后面。 */
+  asking: Promise<void>;
 }
 
 function terminal(status: RunStatus): status is TerminalRunStatus { return status !== 'queued' && status !== 'running'; }
@@ -160,7 +199,8 @@ export class MemoryRuntimeService implements RuntimeService {
       iterations: Object.fromEntries(fixed.program.loopRegions.map(region => [region.regionId, 0])),
       usage: { steps: 0, modelCalls: 0, toolCalls: 0, elapsedMs: 0, contextCodePoints: 0 }, tokenUsage: null, modelResponses: 0,
       calls: new Map(), responses: new Map(), batches: new Map(), diagnostics: [], reportId: `report-${crypto.randomUUID()}`, completion, resolveCompletion, activationRequests: new Map(),
-      evidence: { version: '2.0.0', runId: id, activations: [], controlEdges: [], modelCalls: [], toolCalls: [] }, evidenceBytes: 0, stateWriters: new Map(), permissionRules: []
+      evidence: { version: '2.0.0', runId: id, activations: [], controlEdges: [], modelCalls: [], toolCalls: [] }, evidenceBytes: 0, stateWriters: new Map(), permissionRules: [],
+      helpers: [], helperRules: new Map(), asking: Promise.resolve()
     };
     if (dependencies.sessionPort) run.session = new RunSession(dependencies.sessionPort, id, run.controller.signal, (response, results, messages) => {
       this.assertToolResponse(run, response);
@@ -352,7 +392,11 @@ export class MemoryRuntimeService implements RuntimeService {
   }
 
   private identity(run: Run, activation?: Activation) {
-    return { agentId: run.agentId, agentSpecId: run.prepared.program.entryAgentId, ...(activation ? { nodeId: activation.node.id, activationId: activation.id, parentEventId: activation.parentEventId } : {}) };
+    const helper = activation?.helper;
+    return {
+      agentId: helper ? helper.record.agentId : run.agentId, agentSpecId: run.prepared.program.entryAgentId, ...(helper ? { parentAgentId: run.agentId } : {}),
+      ...(activation ? { nodeId: activation.node.id, activationId: activation.id, parentEventId: activation.parentEventId } : {})
+    };
   }
 
   private async execute(run: Run): Promise<void> {
@@ -494,7 +538,7 @@ export class MemoryRuntimeService implements RuntimeService {
       model: { callModel: request => this.callModel(run, activation, registration, request) },
       tools: {
         invokeTool: request => this.invokeTool(run, activation, request),
-        executeBatch: (response, requests, bindings, maxRequests, permissions) => this.executeToolBatch(run, activation, response, requests ?? [], bindings, maxRequests, permissions ?? null),
+        executeBatch: (response, requests, bindings, maxRequests, permissions, roster) => this.executeToolBatch(run, activation, response, requests ?? [], bindings, maxRequests, permissions ?? null, roster ?? null),
         appendResults: (response, messages, results) => this.appendResults(run, activation, response, messages, results)
       },
       emit: event => {
@@ -566,7 +610,7 @@ export class MemoryRuntimeService implements RuntimeService {
     if (!valid.success) throw fault('MODEL_RESPONSE', 'Adapter returned an invalid model response.', 'protocol');
     this.ensureRunning(run, activation);
     this.accumulateUsage(run, valid.data.usage);
-    if (run.responses.has(valid.data.callId) && run.prepared.program.agents[0]!.flow.nodes.some(node => [TOOL_LOOP_VERSION, '2.0.0', TOOL_USE_PERMISSION_VERSION].includes(node.version) && ['llm.call', 'tools.requests', 'tools.execute', 'messages.appendToolResults'].includes(node.kind))) throw fault('MODEL_CALL_ID_COLLISION', 'Model response reused another call identity.', 'protocol');
+    if (run.responses.has(valid.data.callId) && run.prepared.program.agents[0]!.flow.nodes.some(node => [TOOL_LOOP_VERSION, '2.0.0', TOOL_USE_PERMISSION_VERSION, TOOL_USE_DELEGATE_VERSION].includes(node.version) && ['llm.call', 'tools.requests', 'tools.execute', 'messages.appendToolResults'].includes(node.kind))) throw fault('MODEL_CALL_ID_COLLISION', 'Model response reused another call identity.', 'protocol');
     run.responses.set(valid.data.callId, structuredClone(valid.data));
     const evidence = { activationId: activation.id, request: structuredClone(fixed), response: structuredClone(valid.data) };
     this.retainEvidence(run, evidence); run.evidence.modelCalls.push(evidence);
@@ -592,12 +636,15 @@ export class MemoryRuntimeService implements RuntimeService {
     if (response.completion !== 'complete') throw fault('MODEL_RESPONSE_INCOMPLETE', 'Incomplete model response cannot form a tool batch.', 'protocol');
   }
 
-  private async executeToolBatch(run: Run, activation: Activation, response: ModelResponse, requests: ToolRequest[], bindings: ToolExecutionBinding[], maxRequests: number, permissions: PermissionSettings | null = null): Promise<ToolResult[]> {
+  private async executeToolBatch(run: Run, activation: Activation, response: ModelResponse, requests: ToolRequest[], bindings: ToolExecutionBinding[], maxRequests: number, permissions: PermissionSettings | null = null, helpers: Roster | null = null): Promise<ToolResult[]> {
     this.ensureRunning(run, activation);
-    if (activation.node.kind !== 'tools.execute' || ![TOOL_LOOP_VERSION, '2.0.0', TOOL_USE_PERMISSION_VERSION].includes(activation.node.version)) throw fault('TOOL_BATCH_CAPABILITY', 'Batch processing requires a versioned tools.execute capability.');
-    // 门禁只在 Tool Use 2.1.0 上，而且接了权限设置才有；没接时只有平台边界（在项目工具里挡）。
-    if (permissions !== null && activation.node.version !== TOOL_USE_PERMISSION_VERSION) throw fault('TOOL_BATCH_CAPABILITY', 'Only Tool Use 2.1.0 accepts permission settings.');
+    if (activation.helper || activation.node.kind !== 'tools.execute' || ![TOOL_LOOP_VERSION, '2.0.0', TOOL_USE_PERMISSION_VERSION, TOOL_USE_DELEGATE_VERSION].includes(activation.node.version)) throw fault('TOOL_BATCH_CAPABILITY', 'Batch processing requires a versioned tools.execute capability.');
+    // 门禁只在 Tool Use 2.1.0 起才有，而且接了权限设置才有；没接时只有平台边界（在项目工具里挡）。
+    const delegating = activation.node.version === TOOL_USE_DELEGATE_VERSION;
+    if (permissions !== null && activation.node.version !== TOOL_USE_PERMISSION_VERSION && !delegating) throw fault('TOOL_BATCH_CAPABILITY', 'Only Tool Use 2.1.0 and later accept permission settings.');
+    if (helpers !== null && !delegating) throw fault('TOOL_BATCH_CAPABILITY', 'Only Tool Use 2.2.0 accepts a helper roster.');
     const settings = permissions === null ? null : PermissionSettingsSchema.parse(permissions);
+    const roster = helpers === null ? null : RosterSchema.parse(helpers);
     this.assertToolResponse(run, response);
     const original = response.message.tool_calls ?? [];
     if (!original.length || stableJson(original) !== stableJson(requests) || new Set(requests.map(request => request.id)).size !== requests.length) throw fault('TOOL_BATCH_PROTOCOL', 'Batch requests must match every original assistant request in order.', 'protocol');
@@ -607,21 +654,291 @@ export class MemoryRuntimeService implements RuntimeService {
     // Claim before dispatch: duplicate nodes cannot process this response twice.
     const batch = { results: [] as ToolResult[] };
     run.batches.set(response.callId, batch);
+    // 第十关：派活请求一起开始（超过“同时几个”的排队），别的工具照顺序执行；整批回来了，按原来的顺序一起交给她。
+    const slots: (ToolResult | Promise<ToolResult | null>)[] = [];
+    const queue = delegating && roster ? helperQueue(Math.min(roster.concurrency, run.prepared.limits.maxConcurrentHelpers ?? SUBAGENT_LIMITS.maxConcurrency)) : null;
     for (const request of requests) {
       if (run.session) await run.session.guard(activation.controller.signal);
       this.ensureRunning(run, activation);
       run.usage.toolCalls++;
       this.recordBudget(run, activation);
       const binding = bindings.find(item => item.name === request.function.name);
+      if (delegating && binding && this.isDelegate(run, binding)) {
+        // 派活请求本身不过门禁：它不碰文件。帮手干活时，它的每个请求过门禁。
+        const outcome = await this.delegate(run, activation, response, request, roster, settings, bindings, queue);
+        if ('now' in outcome) slots.push(outcome.now);
+        else { outcome.later.catch(() => undefined); slots.push(outcome.later); }
+        continue;
+      }
       let result: ToolResult;
       if (!binding || parseArguments(request.function.arguments, binding.parameters) === undefined) {
         result = { status: 'error', tool_call_id: request.id, error: { ...diagnostic(binding ? 'TOOL_ARGUMENTS' : 'UNKNOWN_TOOL', binding ? 'Arguments do not match the declared tool schema.' : 'Requested tool is not declared.'), path: ['requests', request.id] } };
       } else if (settings === null) result = await this.invokeTool(run, activation, { bindingId: binding.bindingId, request }, true);
       else result = await this.gatedTool(run, activation, binding, request, settings);
       if (result.status === 'error' && toolFailureDisposition(result.error) !== 'recoverable') throw new RuntimeFault(result.error);
-      batch.results.push(structuredClone(result));
+      slots.push(result);
+    }
+    // 她这时在等帮手，不打电话。帮手被停下（null）只会是这一趟在停。
+    for (const slot of slots) {
+      const value = await abortable(Promise.resolve(slot), activation.controller.signal);
+      this.ensureRunning(run, activation);
+      if (value === null) throw run.controller.signal.reason ?? fault('RUN_CANCELLED', 'Run was stopped.', 'cancellation');
+      batch.results.push(structuredClone(value));
     }
     return structuredClone(batch.results);
+  }
+
+  /** 派活工具：名单里叫 delegate、固定绑定也是 delegate 的那一个。运行引擎自己办，不交给工具适配器。 */
+  private isDelegate(run: Run, binding: ToolExecutionBinding): boolean {
+    const fixed = run.prepared.bindings.find(candidate => candidate.bindingId === binding.bindingId && candidate.kind === 'tool');
+    return binding.name === DELEGATE_TOOL && fixed?.kind === 'tool' && fixed.tool === DELEGATE_TOOL;
+  }
+
+  /** 确认卡一次只出一张：她和帮手同时要问，后来的排在后面。前一张的结果不影响后一张。 */
+  private askInTurn<T>(run: Run, ask: () => Promise<T>): Promise<T> {
+    const turn = run.asking.then(ask);
+    run.asking = turn.then(() => undefined, () => undefined);
+    return turn;
+  }
+
+  /**
+   * 一张派活单（细案第五、六节）。先查单子本身：没名册、名字不对、单子太长、记忆太多或没有这条、派到上限、电话不够，
+   * 直接回一条可恢复的错误，帮手不开始。单子成立就开一个帮手，排进这一批的队，交回时再把结果放回原来的位置。
+   */
+  private async delegate(run: Run, activation: Activation, response: ModelResponse, request: ToolRequest, roster: Roster | null, settings: PermissionSettings | null, bindings: ToolExecutionBinding[], queue: HelperQueue | null): Promise<{ now: ToolResult } | { later: Promise<ToolResult | null> }> {
+    const refuse = (code: string, message: string): { now: ToolResult } => ({ now: { status: 'error', tool_call_id: request.id, error: { ...diagnostic(code, message), path: ['requests', request.id] } } });
+    if (!roster || !queue) return refuse(DELEGATE_ERROR.noRoster, delegateErrorMessage.noRoster());
+    const args = delegateArguments(request.function.arguments);
+    if (!args) return refuse('TOOL_ARGUMENTS', '派活要写 helper（帮手的名字）和 task（派活单），可以带 memories（记忆编号的列表）。');
+    const card = roster.helpers.find(item => item.name === args.helper);
+    if (!card) return refuse(DELEGATE_ERROR.unknownHelper, delegateErrorMessage.unknownHelper(args.helper, roster.helpers.map(item => item.name)));
+    if ([...args.task].length > SUBAGENT_LIMITS.taskCodePoints) return refuse(DELEGATE_ERROR.taskTooLong, delegateErrorMessage.taskTooLong());
+    if (args.memories.length > SUBAGENT_LIMITS.maxMemories) return refuse(DELEGATE_ERROR.tooManyMemories, delegateErrorMessage.tooManyMemories());
+    let memories: MemoryNote[] = [];
+    if (args.memories.length) {
+      const book = run.session?.handle(activation.controller.signal).memory;
+      const notes = book ? await book.notes() : [];
+      this.ensureRunning(run, activation);
+      const missing = args.memories.find(id => !notes.some(note => note.id === id));
+      if (missing !== undefined) return refuse(DELEGATE_ERROR.memoryNotFound, delegateErrorMessage.memoryNotFound(missing));
+      memories = args.memories.map(id => notes.find(note => note.id === id)!);
+    }
+    const limits = run.prepared.limits;
+    if (run.helpers.length >= (limits.maxDelegations ?? SUBAGENT_LIMITS.maxDelegations)) return refuse(DELEGATE_ERROR.helperLimit, delegateErrorMessage.helperLimit());
+    if (run.usage.modelCalls >= limits.maxModelCalls - this.reservedMain(run)) return refuse(DELEGATE_ERROR.noBudget, delegateErrorMessage.noBudget());
+    const origin = run.evidence.modelCalls.find(call => call.response.callId === response.callId);
+    if (!origin) throw fault('TOOL_BATCH_RESPONSE', 'The delegating response has no recorded request.', 'protocol');
+    const agentId = `helper-${crypto.randomUUID()}`, activationId = `activation-${crypto.randomUUID()}`;
+    const record: HelperRun = {
+      agentId, parentAgentId: run.agentId, parentActivationId: activation.id, toolCallId: request.id, responseCallId: response.callId,
+      helper: card.name, task: args.task, memories: memories.map(note => note.id), status: 'queued', reason: null,
+      queuedAt: this.elapsed(run), startedAt: null, endedAt: null, usedModelCalls: 0, usedToolCalls: 0, maxModelCalls: card.maxModelCalls,
+      maxInputTokens: null, windowTokens: limits.contextWindowTokens ?? null, done: [], result: null, addedRules: []
+    };
+    const evidence: NonNullable<ExecutionEvidence['helpers']>[number] = { agentId, activationId, parentActivationId: activation.id, toolCallId: request.id, helper: card.name, messages: helperFirstMessages(card, args.task, memories), modelCalls: [], toolCalls: [], result: null };
+    // 帮手借她这一步的节点，开自己的停止开关：她这一步结束、这一趟停下，帮手跟着停。
+    const scope: Activation = { id: activationId, node: activation.node, parentEventId: activation.parentEventId, open: true, pending: 0, controller: new AbortController() };
+    const helper: HelperInstance = { record, evidence, card, activation: scope, clock: { startedAt: null, waitedMs: 0, waitingSince: null }, timedOut: false, tool: null };
+    scope.helper = helper;
+    const follow = () => scope.controller.abort(activation.controller.signal.reason);
+    if (activation.controller.signal.aborted) follow(); else activation.controller.signal.addEventListener('abort', follow, { once: true });
+    this.retainEvidence(run, evidence);
+    run.helpers.push(helper);
+    (run.evidence.helpers ??= []).push(evidence);
+    this.helperChanged(run, helper);
+    const declarations = origin.request.tools.filter(tool => tool.function.name !== DELEGATE_TOOL && card.keys.includes(tool.function.name));
+    const keys = bindings.filter(binding => binding.name !== DELEGATE_TOOL && card.keys.includes(binding.name) && declarations.some(tool => tool.function.name === binding.name));
+    const binding = bindings.find(item => item.name === DELEGATE_TOOL)!;
+    // 帮手交回了，就由她的派活工具记一次调用、原样交给她：会话保存和评测都只认调用记录。被停下的不交。
+    const later = queue(() => this.runHelper(run, helper, origin.request, declarations, keys, settings))
+      .then(async value => {
+        if (value === null) return null;
+        const result = await this.invokeTool(run, activation, { bindingId: binding.bindingId, request }, true, value);
+        if (result.status !== 'success' || stableJson(result.value) !== stableJson(value)) throw fault('DELEGATE_RESULT', 'The delegate tool must hand back the helper result unchanged.', 'protocol');
+        return result;
+      })
+      .finally(() => activation.controller.signal.removeEventListener('abort', follow));
+    return { later };
+  }
+
+  /** 最后几次电话留给她收尾。帮手不能用。 */
+  private reservedMain(run: Run): number {
+    return run.prepared.limits.reservedMainModelCalls ?? SUBAGENT_LIMITS.reservedMainModelCalls;
+  }
+
+  private helperChanged(run: Run, helper: HelperInstance): void {
+    if (terminal(run.status)) return;
+    run.journal.append({ ...this.identity(run, helper.activation), type: 'helper.updated', payload: structuredClone(helper.record) });
+  }
+
+  /** 帮手干了多久。等站长回答确认卡的时间不算。 */
+  private helperElapsed(helper: HelperInstance): number {
+    const clock = helper.clock;
+    if (clock.startedAt === null) return 0;
+    const waiting = clock.waitingSince === null ? 0 : Math.max(0, this.now() - clock.waitingSince);
+    return Math.max(0, this.now() - clock.startedAt - clock.waitedMs - waiting);
+  }
+  private helperTimer(run: Run, helper: HelperInstance): void {
+    const limit = this.options.helperTimeoutMs ?? SUBAGENT_LIMITS.helperTimeoutMs;
+    if (helper.clock.timer) clearTimeout(helper.clock.timer);
+    helper.clock.timer = setTimeout(() => {
+      if (terminal(run.status) || helper.record.status !== 'running') return;
+      helper.timedOut = true;
+      helper.activation.controller.abort(fault('HELPER_TIMEOUT', 'The helper exceeded its time limit.', 'limit'));
+    }, Math.max(0, limit - this.helperElapsed(helper)));
+    unrefTimer(helper.clock.timer);
+  }
+
+  /**
+   * 一个帮手干活（细案第五节）：平台写好的标准循环。消息一开始只有工牌、派活单、点名带上的记忆；
+   * 每一轮先看次数和工作台，再打电话；有工具请求就过两道门禁执行，结果接回去；不再要工具时，最后一次回复就是交回的话。
+   * 交回 null 表示被停下：这一趟在停，结果不交给她。
+   */
+  private async runHelper(run: Run, helper: HelperInstance, origin: ModelRequest, declarations: ModelRequest['tools'], keys: ToolExecutionBinding[], settings: PermissionSettings | null): Promise<JsonValue | null> {
+    const { record, activation, card } = helper, limits = run.prepared.limits;
+    const binding = run.prepared.bindings.find(candidate => candidate.bindingId === origin.bindingId && candidate.kind === 'model');
+    const stopped = () => terminal(run.status) || record.status === 'stopped' || (activation.controller.signal.aborted && !helper.timedOut);
+    const used = () => ({ 电话: record.usedModelCalls, 工具: record.usedToolCalls });
+    const end = (status: 'done' | 'failed', value: JsonValue, reason: string | null): JsonValue => {
+      record.status = status; record.reason = reason; record.endedAt = this.elapsed(run);
+      record.result = projectToolResult({ status: 'success', tool_call_id: record.toolCallId, callId: record.agentId, value });
+      helper.evidence.result = structuredClone(value);
+      this.helperChanged(run, helper);
+      return value;
+    };
+    const fail = (failure: HelperFailure) => end('failed', helperFailedValue(card.name, failure, record.done, used()), helperFailureText(failure));
+    let messages = structuredClone(helper.evidence.messages);
+    try {
+      if (stopped()) return null;
+      this.ensureRunning(run, activation);
+      if (!binding || binding.kind !== 'model') throw fault('MODEL_BINDING', 'Model binding is not part of this PreparedRun.', 'configuration');
+      record.status = 'running'; record.startedAt = this.elapsed(run);
+      helper.clock.startedAt = this.now();
+      this.helperTimer(run, helper);
+      this.helperChanged(run, helper);
+      for (;;) {
+        this.ensureRunning(run, activation);
+        if (record.usedModelCalls >= card.maxModelCalls) return fail({ kind: 'ownCalls', limit: card.maxModelCalls });
+        if (run.usage.modelCalls >= limits.maxModelCalls - this.reservedMain(run)) return fail({ kind: 'totalCalls' });
+        if (measureContextCodePoints(messages, run.prepared.contextMeasurement) > limits.maxContextCodePoints) return fail({ kind: 'window' });
+        const request: ModelRequest = { bindingId: origin.bindingId, messages: structuredClone(messages), maxOutputTokens: origin.maxOutputTokens, tools: structuredClone(declarations), requiredCapabilities: declarations.length ? ['toolCalls'] : [] };
+        helper.tool = HELPER_MODEL;
+        const response = await this.helperCallModel(run, helper, binding, request);
+        if (response === 'window') return fail({ kind: 'window' });
+        helper.tool = null;
+        if (response.finishReason === 'length') return fail({ kind: 'error', tool: HELPER_MODEL, code: 'MODEL_OUTPUT_LENGTH' });
+        if (response.completion !== 'complete') return fail({ kind: 'error', tool: HELPER_MODEL, code: 'MODEL_RESPONSE_INCOMPLETE' });
+        const counted = usageWithoutReasoning(binding, request.messages, response.usage).inputTokens;
+        if (counted !== null) record.maxInputTokens = Math.max(record.maxInputTokens ?? 0, counted);
+        if (counted !== null && limits.contextWindowTokens !== undefined && counted > limits.contextWindowTokens) return fail({ kind: 'window' });
+        const calls = response.message.tool_calls ?? [];
+        if (!calls.length) return end('done', helperDoneValue(card.name, helperReturnText(response.message.content ?? '', limits.maxHelperReturnCodePoints ?? SUBAGENT_LIMITS.returnCodePoints), used(), record.maxInputTokens), null);
+        if (calls.length > toolRequestsPerResponse(limits)) return fail({ kind: 'error', tool: HELPER_MODEL, code: 'TOOL_BATCH_LIMIT' });
+        if (run.usage.toolCalls + calls.length > limits.maxToolCalls) return fail({ kind: 'totalCalls' });
+        const results: ToolResult[] = [];
+        for (const call of calls) {
+          if (run.session) await run.session.guard(activation.controller.signal);
+          this.ensureRunning(run, activation);
+          run.usage.toolCalls++; record.usedToolCalls++;
+          this.recordBudget(run, activation);
+          const key = keys.find(item => item.name === call.function.name);
+          let result: ToolResult;
+          if (!key || parseArguments(call.function.arguments, key.parameters) === undefined) {
+            result = { status: 'error', tool_call_id: call.id, error: { ...diagnostic(key ? 'TOOL_ARGUMENTS' : 'UNKNOWN_TOOL', key ? 'Arguments do not match the declared tool schema.' : 'Requested tool is not declared.'), path: ['requests', call.id] } };
+          } else {
+            helper.tool = key.name;
+            result = await this.helperTool(run, helper, key, call, settings);
+            helper.tool = null;
+            if (!(result.status === 'error' && ([PERMISSION_ERROR.denied, PERMISSION_ERROR.userDenied] as string[]).includes(result.error.code))) record.done.push(helperActionText(key.name, parseArguments(call.function.arguments, key.parameters)));
+          }
+          this.helperChanged(run, helper);
+          if (result.status === 'error' && toolFailureDisposition(result.error) !== 'recoverable') return fail({ kind: 'error', tool: call.function.name, code: result.error.code });
+          results.push(result);
+        }
+        messages = [...messages, structuredClone(response.message), ...results.map(result => ({ role: 'tool' as const, tool_call_id: result.tool_call_id, content: projectToolResult(result) }))];
+        helper.evidence.messages = structuredClone(messages);
+      }
+    } catch (error) {
+      if (stopped()) return null;
+      if (helper.timedOut) return fail({ kind: 'timeout' });
+      return fail({ kind: 'error', tool: helper.tool ?? HELPER_MODEL, code: failureDiagnostic(error).code });
+    } finally {
+      if (helper.clock.timer) clearTimeout(helper.clock.timer);
+      activation.open = false;
+      activation.controller.abort(fault('ACTIVATION_CLOSED', 'Helper activation has ended.', 'cancellation'));
+    }
+  }
+
+  /**
+   * 帮手打一次电话。和她的 callModel 一样先授权、先记次数再发出去，但不碰她的消息记录：
+   * 证据记在帮手自己那里，也不进会话（会话只保存她和站长的对话）。工作台装不下回 'window'，不停这一趟。
+   */
+  private async helperCallModel(run: Run, helper: HelperInstance, binding: ModelBinding, request: ModelRequest): Promise<ModelResponse | 'window'> {
+    const activation = helper.activation;
+    if (run.session) await run.session.guard(activation.controller.signal);
+    this.ensureRunning(run, activation);
+    const fixed = ModelRequestSchema.parse(request);
+    this.authorize(run, activation, binding.bindingId, 'model');
+    const window = run.dependencies.validateModelContext?.(structuredClone(binding), structuredClone(fixed));
+    if (window && !window.ok) return 'window';
+    const description = run.dependencies.model.describeBinding(structuredClone(binding));
+    for (const capability of fixed.requiredCapabilities) if (description.capabilities[capability] === 'unsupported') throw fault('MODEL_CAPABILITY', `Binding does not support ${capability}.`, 'unsupported_capability');
+    // 授权、记次数、发出去之间没有 await：和她的电话一样，次数先占上。
+    this.ensureRunning(run, activation);
+    run.usage.modelCalls++; helper.record.usedModelCalls++;
+    run.usage.contextCodePoints = Math.max(run.usage.contextCodePoints, measureContextCodePoints(fixed.messages, run.prepared.contextMeasurement));
+    this.recordBudget(run, activation);
+    const response = await this.external(run, activation, binding.bindingId, 'model', context => run.dependencies.model.callModel(structuredClone(binding), fixed, context));
+    const valid = ModelResponseSchema.safeParse(response);
+    if (!valid.success) throw fault('MODEL_RESPONSE', 'Adapter returned an invalid model response.', 'protocol');
+    this.ensureRunning(run, activation);
+    this.accumulateUsage(run, valid.data.usage);
+    const evidence = { request: structuredClone(fixed), response: structuredClone(valid.data) };
+    this.retainEvidence(run, evidence); helper.evidence.modelCalls.push(evidence);
+    return valid.data;
+  }
+
+  /**
+   * 帮手的一个工具请求过门禁（细案第七节）：平台边界先挡，再叠她的和帮手卡上的，取更严的。
+   * 要问的照样出确认卡，卡上写明是哪个帮手；问的时候帮手的计时停下。“以后都允许”加进这张帮手卡（本次运行先照办，运行结束后写进卡里）。
+   */
+  private async helperTool(run: Run, helper: HelperInstance, binding: ToolExecutionBinding, request: ToolRequest, settings: PermissionSettings | null): Promise<ToolResult> {
+    const activation = helper.activation, name = helper.card.name;
+    const invoke = () => this.invokeTool(run, activation, { bindingId: binding.bindingId, request }, true);
+    const fixed = run.prepared.bindings.find(candidate => candidate.bindingId === binding.bindingId && candidate.kind === 'tool');
+    const asked = permissionRequest(fixed?.kind === 'tool' ? fixed.tool : request.function.name, parseArguments(request.function.arguments, binding.parameters));
+    if (!asked) return invoke();
+    const her = settings === null ? null : withAddedRules(settings, run.permissionRules);
+    const card = withAddedRules(helper.card.permissions, run.helperRules.get(name) ?? []);
+    const decision = stackedPermission(her, card, asked);
+    if (decision.source === 'boundary' || decision.effect === 'allow') return invoke();
+    const denied = (code: string, message: string): ToolResult => ({ status: 'error', tool_call_id: request.id, error: { ...diagnostic(code, message), path: ['requests', request.id] } });
+    if (decision.effect === 'deny') return denied(PERMISSION_ERROR.denied, helperDeniedMessage(name, decision, asked));
+    const ask = run.dependencies.askPermission;
+    if (!ask) return denied(PERMISSION_ERROR.denied, helperNoPromptMessage(name, asked));
+    const question = helperPermissionQuestion(run.id, request.id, name, asked, decision, card);
+    const clock = helper.clock;
+    clock.waitingSince = this.now();
+    if (clock.timer) clearTimeout(clock.timer);
+    let answer: unknown;
+    try {
+      answer = await abortable(this.askInTurn(run, () => this.waitForUser(run, activation, signal => ask(structuredClone(question), signal))), activation.controller.signal);
+    } finally {
+      if (clock.waitingSince !== null) clock.waitedMs += Math.max(0, this.now() - clock.waitingSince);
+      clock.waitingSince = null;
+    }
+    this.ensureRunning(run, activation);
+    this.helperTimer(run, helper);
+    const parsed = PermissionAnswerSchema.safeParse(answer);
+    if (!parsed.success || parsed.data === 'always' && !question.alwaysRule) throw fault('PERMISSION_ANSWER', 'The permission answer is not one of the choices on this card.', 'protocol');
+    this.recordPermission(run, activation, request, PERMISSION_RECORD.asked, helperAskedMessage(name, asked, parsed.data));
+    if (parsed.data === 'deny') return denied(PERMISSION_ERROR.userDenied, helperUserDeniedMessage(name, asked));
+    if (parsed.data === 'always' && question.alwaysRule) {
+      run.helperRules.set(name, [...run.helperRules.get(name) ?? [], structuredClone(question.alwaysRule)]);
+      helper.record.addedRules.push(structuredClone(question.alwaysRule));
+      this.recordPermission(run, activation, request, PERMISSION_RECORD.ruleAdded, helperRuleAddedMessage(name, question.alwaysRule));
+    }
+    return invoke();
   }
 
   /**
@@ -641,7 +958,7 @@ export class MemoryRuntimeService implements RuntimeService {
     const ask = run.dependencies.askPermission;
     if (!ask) return denied(PERMISSION_ERROR.denied, permissionNoPromptMessage(asked));
     const question = permissionQuestion(run.id, request.id, asked, decision, effective);
-    const parsed = PermissionAnswerSchema.safeParse(await this.waitForUser(run, activation, signal => ask(structuredClone(question), signal)));
+    const parsed = PermissionAnswerSchema.safeParse(await this.askInTurn(run, () => this.waitForUser(run, activation, signal => ask(structuredClone(question), signal))));
     this.ensureRunning(run, activation);
     if (!parsed.success || parsed.data === 'always' && !question.alwaysRule) throw fault('PERMISSION_ANSWER', 'The permission answer is not one of the choices on this card.', 'protocol');
     this.recordPermission(run, activation, request, PERMISSION_RECORD.asked, permissionAskedMessage(asked, parsed.data));
@@ -676,7 +993,7 @@ export class MemoryRuntimeService implements RuntimeService {
     return structuredClone(batch.appended);
   }
 
-  private async invokeTool(run: Run, activation: Activation, request: ToolInvocation, alreadyProcessed = false): Promise<ToolResult> {
+  private async invokeTool(run: Run, activation: Activation, request: ToolInvocation, alreadyProcessed = false, delegation?: JsonValue): Promise<ToolResult> {
     if (run.session) await run.session.guard(activation.controller.signal);
     this.ensureRunning(run, activation);
     const parsed = ToolInvocationSchema.safeParse(request);
@@ -687,16 +1004,19 @@ export class MemoryRuntimeService implements RuntimeService {
     if (binding.tool !== fixed.request.function.name) throw fault('TOOL_BINDING', 'Tool request name does not match the fixed binding.');
     this.authorize(run, activation, binding.bindingId, 'tool');
     if (!alreadyProcessed) this.reserveCall(run, activation, 'tool');
-    const result = await this.external(run, activation, binding.bindingId, 'tool', context => run.dependencies.tools.invokeTool(structuredClone(binding), fixed, context));
+    const result = await this.external(run, activation, binding.bindingId, 'tool', context => run.dependencies.tools.invokeTool(structuredClone(binding), fixed, context), delegation);
     const valid = ToolResultSchema.safeParse(result);
     if (!valid.success || valid.data.tool_call_id !== fixed.request.id) throw fault('TOOL_RESPONSE', 'Adapter returned an invalid or unassociated tool result.', 'protocol');
     this.ensureRunning(run, activation);
     const evidence = { activationId: activation.id, invocation: structuredClone(fixed), result: structuredClone(valid.data) };
-    this.retainEvidence(run, evidence); run.evidence.toolCalls.push(evidence);
+    this.retainEvidence(run, evidence);
+    // 帮手的调用记在帮手自己的证据里：evidence.toolCalls 只记方案里组件的调用。
+    if (activation.helper) activation.helper.evidence.toolCalls.push({ invocation: evidence.invocation, result: evidence.result });
+    else run.evidence.toolCalls.push(evidence);
     return valid.data;
   }
 
-  private async external<T>(run: Run, activation: Activation, bindingId: string, kind: 'model' | 'tool', invoke: (context: ExternalCallContext) => Promise<T>): Promise<T> {
+  private async external<T>(run: Run, activation: Activation, bindingId: string, kind: 'model' | 'tool', invoke: (context: ExternalCallContext) => Promise<T>, delegation?: JsonValue): Promise<T> {
     const controller = new AbortController();
     const onAbort = () => controller.abort(activation.controller.signal.reason);
     activation.controller.signal.addEventListener('abort', onAbort, { once: true });
@@ -706,7 +1026,7 @@ export class MemoryRuntimeService implements RuntimeService {
     wait();
     activation.pending++;
     const context: ExternalCallContext = {
-      sessionId: run.dependencies.sessionId, runId: run.id, agentId: run.agentId, activationId: activation.id,
+      sessionId: run.dependencies.sessionId, runId: run.id, agentId: activation.helper?.record.agentId ?? run.agentId, activationId: activation.id,
       signal: controller.signal, limits: Object.freeze(structuredClone(run.prepared.limits)), ...(run.prepared.contextMeasurement ? { contextMeasurement: run.prepared.contextMeasurement } : {}),
       emitDelta: (callId, delta) => {
         if (terminal(run.status) || !activation.open || controller.signal.aborted) return;
@@ -714,7 +1034,8 @@ export class MemoryRuntimeService implements RuntimeService {
       },
       recordCall: record => this.recordCall(run, activation, bindingId, kind, record, controller.signal.aborted),
       // 模型有新内容就重新等。思考强度高时一次回复可能要写十几分钟，总时间由 maxDurationMs 管。工具不重新计时。
-      ...(kind === 'model' ? { progress: () => { if (!controller.signal.aborted) wait(); } } : {})
+      ...(kind === 'model' ? { progress: () => { if (!controller.signal.aborted) wait(); } } : {}),
+      ...(delegation === undefined ? {} : { delegation: structuredClone(delegation) })
     };
     try {
       this.ensureRunning(run, activation);
@@ -733,7 +1054,7 @@ export class MemoryRuntimeService implements RuntimeService {
     // finalized report and scheduler state are immutable. Expired runs retain nothing.
     if (this.runs.get(run.id) !== run) return;
     const origin = kind === 'model' ? run.dependencies.model.origin : run.dependencies.tools.origin;
-    const parsed = CallRecordSchema.safeParse(run.journal.sanitize({ ...record, runId: run.id, agentId: run.agentId, activationId: activation.id, bindingId, kind, origin }));
+    const parsed = CallRecordSchema.safeParse(run.journal.sanitize({ ...record, runId: run.id, agentId: activation.helper?.record.agentId ?? run.agentId, activationId: activation.id, bindingId, kind, origin }));
     if (!parsed.success) {
       this.addDiagnostic(run, diagnostic('CALL_RECORD_INVALID', 'Adapter supplied an invalid call record.', 'protocol'), activation);
       return;
@@ -789,7 +1110,8 @@ export class MemoryRuntimeService implements RuntimeService {
       createdAt: new Date(run.createdAt).toISOString(), startedAt: run.startedAt === null ? null : new Date(run.startedAt).toISOString(), endedAt: run.endedAt === null ? null : new Date(run.endedAt).toISOString(),
       outputs: safeObject(run.outputs), agentStates: { [run.agentId]: safeObject(run.state) }, budget: this.budget(run),
       calls: [...run.calls.values()], diagnostics: run.diagnostics,
-      usage: run.modelResponses === run.usage.modelCalls ? run.tokenUsage : null, lastSeq: run.journal.lastSeq
+      usage: run.modelResponses === run.usage.modelCalls ? run.tokenUsage : null, lastSeq: run.journal.lastSeq,
+      ...(run.helpers.length ? { helpers: run.journal.sanitize(run.helpers.map(helper => structuredClone(helper.record))) } : {})
     });
   }
 
@@ -801,6 +1123,13 @@ export class MemoryRuntimeService implements RuntimeService {
     run.endedAt = this.now();
     if (run.deadline) clearTimeout(run.deadline);
     const reason = new RuntimeFault(detail ?? diagnostic('RUN_ENDED', 'Run has ended.', 'cancellation'));
+    // 停止向下传递：没交回的帮手一起停，排队的不再开始。记录里写“被停下”；停下以后才回来的结果不再交给她。
+    for (const helper of run.helpers) if (helper.record.status === 'queued' || helper.record.status === 'running') {
+      helper.record.status = 'stopped'; helper.record.endedAt = run.endedAt;
+      if (helper.clock.timer) clearTimeout(helper.clock.timer);
+      helper.activation.controller.abort(reason);
+      run.journal.append({ ...this.identity(run, helper.activation), type: 'helper.updated', payload: structuredClone(helper.record) });
+    }
     run.controller.abort(reason);
     for (const [id, call] of run.calls) if (call.status === 'sent') {
       const incomplete: CallRecord = { ...call, completedAt: new Date(run.endedAt).toISOString(), status: 'incomplete', error: detail ? failureDiagnostic(reason) : diagnostic('CALL_INCOMPLETE', 'Call completion was not observed.', 'platform') };

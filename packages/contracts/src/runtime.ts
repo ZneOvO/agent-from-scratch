@@ -3,6 +3,7 @@ import { CANVAS_DURATION_MS, MAX_MODEL_OUTPUT_TOKENS, MODEL_TIMEOUT_MS } from '.
 import { ContentRefSchema, DiagnosticSchema, IdSchema, JsonInputGuardSchema, NonSensitiveJsonSchema, NonSensitiveObjectSchema, TimestampSchema, VERSIONS } from './common';
 import { BindingSpecSchema, CallRecordSchema, MessageSchema, ModelDeltaSchema, TokenUsageSchema } from './model';
 import { ProgramSchema } from './solution';
+import { HelperRunSchema } from './subagents';
 
 export const LimitSpecSchema = z.strictObject({
   // 每一关在这些天花板以内定自己的数。maxToolRequestsPerResponse 不写就是 2。
@@ -16,7 +17,10 @@ export const LimitSpecSchema = z.strictObject({
   maxInputCodePoints: z.number().int().positive(), maxSystemCodePoints: z.number().int().positive(), maxUserCodePoints: z.number().int().positive(),
   // modelTimeoutMs：模型这么久没有动静就算超时，收到新内容会重新计时。toolTimeoutMs：一次工具调用总共最多多久。
   maxOutputTokens: z.number().int().positive(), modelTimeoutMs: z.number().int().positive(), toolTimeoutMs: z.number().int().positive(),
-  maxDownloadBytes: z.number().int().positive(), maxDecodedBytes: z.number().int().positive(), maxRedirects: z.number().int().nonnegative().max(5)
+  maxDownloadBytes: z.number().int().positive(), maxDecodedBytes: z.number().int().positive(), maxRedirects: z.number().int().nonnegative().max(5),
+  // 第十关的帮手（不写就照 SUBAGENT_LIMITS）：最多同时几个、一趟最多几张派活单、最后几次模型调用留给她、帮手交回最多多少字。
+  maxConcurrentHelpers: z.number().int().min(1).max(3).optional(), maxDelegations: z.number().int().min(1).max(8).optional(),
+  reservedMainModelCalls: z.number().int().min(0).max(8).optional(), maxHelperReturnCodePoints: z.number().int().min(100).max(4000).optional()
 });
 export type LimitSpec = z.infer<typeof LimitSpecSchema>;
 export const PLATFORM_DEFAULTS = Object.freeze({ maxSteps: 256, maxModelCalls: 16, maxToolCalls: 16, maxDurationMs: 600_000, maxActivePerSession: 1, maxQueuedPerSession: 2, maxActivePerProcess: 2, sessionIdleMs: 1_800_000, sessionAbsoluteMs: 28_800_000, eventBufferBytes: 10 * 1024 * 1024, terminalRetentionMs: 1_800_000, localTraceCount: 50, localTraceBytes: 5 * 1024 * 1024, jsonBodyBytes: 512 * 1024, mutationsPerMinute: 20, autosaveDelayMs: 500, maxExtraAttemptsPerSlot: 2 });
@@ -52,6 +56,8 @@ export const RunEventSchema = z.discriminatedUnion('type', [
   envelope.extend({ type: z.literal('budget.updated'), payload: BudgetUsageSchema }),
   envelope.extend({ type: z.literal('diagnostic'), payload: DiagnosticSchema }),
   envelope.extend({ type: z.literal('content.available'), payload: ContentRefSchema }),
+  /** 第十关：一个帮手排上队、开始、用了一次电话或工具、交回、没办成、被停下。身份里的 agentId 是帮手的，parentAgentId 是她的。 */
+  envelope.extend({ type: z.literal('helper.updated'), payload: HelperRunSchema }),
   envelope.extend({ type: z.literal('run.completed'), payload: z.strictObject({ status: z.enum(['completed', 'failed', 'cancelled', 'interrupted']), reportId: IdSchema }) })
 ]);
 export type RunEvent = z.infer<typeof RunEventSchema>;
@@ -65,7 +71,9 @@ export const RunReportSchema = z.strictObject({
   runId: IdSchema, reportId: IdSchema, preparedRunId: IdSchema, status: RunStatusSchema,
   createdAt: TimestampSchema, startedAt: TimestampSchema.nullable(), endedAt: TimestampSchema.nullable(),
   outputs: NonSensitiveObjectSchema, agentStates: JsonInputGuardSchema.pipe(z.record(IdSchema, NonSensitiveObjectSchema)), budget: BudgetUsageSchema,
-  calls: z.array(CallRecordSchema), diagnostics: z.array(DiagnosticSchema), usage: TokenUsageSchema.nullable(), lastSeq: z.number().int().nonnegative()
+  calls: z.array(CallRecordSchema), diagnostics: z.array(DiagnosticSchema), usage: TokenUsageSchema.nullable(), lastSeq: z.number().int().nonnegative(),
+  /** 第十关：这一趟派过的帮手，一张派活单一条。没派过就没有这一项。 */
+  helpers: z.array(HelperRunSchema).optional()
 }).superRefine((report, ctx) => {
   const terminal = !['queued', 'running'].includes(report.status);
   if (terminal !== (report.endedAt !== null)) ctx.addIssue({ code: 'custom', path: ['endedAt'], message: 'RUN_TERMINAL: only a terminal report has endedAt' });
