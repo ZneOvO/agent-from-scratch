@@ -4,7 +4,7 @@
 
 ## 它做什么
 
-- 提供课程目录：已发布九关（`connect-model`、`compose-messages`、`call-tools`、`build-loop`、`session-control`、`context-management`、`skills-resources`、`long-term-memory`、`coding-permissions`）的关卡清单、先修关系和课程版本（课程 `1.3.0`，产品 `0.8.0`；加第七到九关没有改课程版本，前几关的方案指纹不变）。第 10–11 关列在 `UPCOMING_LEVELS`，只有名字和一句话，页面标“未开放”。
+- 提供课程目录：已发布九关（`connect-model`、`compose-messages`、`call-tools`、`build-loop`、`session-control`、`context-management`、`skills-resources`、`long-term-memory`、`coding-permissions`）的关卡清单、先修关系和课程版本（课程 `1.3.0`，产品 `0.9.0`；加第七到九关没有改课程版本，前几关的方案指纹不变）。第 10–11 关列在 `UPCOMING_LEVELS`，只有名字和一句话，页面标“未开放”。
 - 提供第 1–4 关画布用的练习轮数和正式题。
 - 提供会话关卡的定义写法和登记表，以及第五到九关的定义：五轮方案推进、参考接线、示例输入、作品格式和固定题。
 - 提供关与关之间的方案继承：把上一关通过的方案变成下一关的起点，不带对话和密钥。
