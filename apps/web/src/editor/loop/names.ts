@@ -28,8 +28,10 @@ const byKind: Record<string, string> = {
   'context.management': '上下文管理',
   'skills.list': 'Skill 清单',
   'memory.notes': '记忆',
+  'tools.permissions': '权限设置',
   'skills.resources': 'Skill',
   'memory.longTerm': '长期记忆',
+  'coding.guarded': '编程工具与门禁',
 };
 type Node = DraftSolution['agents'][number]['flow']['nodes'][number];
 function baseName(node: Node) {

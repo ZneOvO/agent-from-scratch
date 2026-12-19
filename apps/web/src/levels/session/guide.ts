@@ -1,8 +1,9 @@
-// 会话关卡（第 5–8 关）的任务和步骤：一轮一个任务，有几关多拆出一个由页面判断的任务。这里只有规则，不画界面，不发请求。
+// 会话关卡（第 5–9 关）的任务和步骤：一轮一个任务，有几关多拆出一个由页面判断的任务。这里只有规则，不画界面，不发请求。
 // 怎么设计的见 docs/plans/browser-only/levels-05-08-redesign-spec.md 第二、三节。叫法照画布关（../canvas/guide.ts）：
 // 导入是任务列表的第一个，标 intro；“先照现在的样子跑一次”标 trial，记在 ../guide/trials.ts；问题清单用 ../guide/problems.ts。
 // 规矩照第一关：步骤看现在的状态，不记做过没有。先跑的那一次是例外，记在草稿里，“对照”靠它找“之前”那次。
-import type { JsonObject, JsonValue, MemoryEntry, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import type { JsonObject, JsonValue, MemoryEntry, ProjectState, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import type { ProjectSnapshot } from '../../workspace/project-store';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
 import { roundPractised } from '../../../../../packages/levels/src/session-level';
 import { problemStates } from '../guide/problems';
@@ -10,9 +11,9 @@ import type { GuideProblem, ProblemState } from '../guide/problems';
 import type { Trial } from '../guide/trials';
 
 /** 会话关的几页。去掉了“课程”页，它的内容进了引导和随手查。 */
-export type SessionPage = 'kernel' | 'skills' | 'memory' | 'sessions' | 'delivery';
-/** 打开过就算看过的地方：几页，加上会话页里能展开的几块，和“对照”。 */
-export type SessionSight = SessionPage | 'context' | 'browse' | 'requests' | 'inputs' | 'history' | 'compare';
+export type SessionPage = 'kernel' | 'skills' | 'memory' | 'project' | 'permissions' | 'sessions' | 'delivery';
+/** 打开过就算看过的地方：几页，加上会话页里能展开的几块，和“对照”；第九关加上项目页的“改动”和权限页的“预演”。 */
+export type SessionSight = SessionPage | 'context' | 'browse' | 'requests' | 'inputs' | 'history' | 'compare' | 'changes' | 'preview';
 export interface SessionPortRef { readonly nodeId: string; readonly kind: 'entry' | 'exit' | 'input' | 'output'; readonly port: string }
 /**
  * 接线的一步要接哪里。写一个标识，就是这个组件的全部端口；写对象，就是一个端口：
@@ -37,7 +38,13 @@ export type SessionHelp =
   | { readonly does: 'compact' } | { readonly does: 'undo' } | { readonly does: 'try'; readonly index: number } | { readonly does: 'choose' }
   | { readonly does: 'wire'; readonly wire: readonly SessionWireTarget[] }
   | { readonly does: 'look'; readonly sight: SessionSight }
-  | { readonly does: 'deliver' } | { readonly does: 'finish' };
+  | { readonly does: 'deliver' } | { readonly does: 'finish' }
+  // 第九关：工具设置里一组项目工具填示例定义、勾上；权限页挂示例规则、换档位；项目页恢复底稿；确认卡上替您点“拒绝”。
+  | { readonly does: 'declareProject'; readonly group: ProjectToolGroup }
+  | { readonly does: 'enableProject'; readonly group: ProjectToolGroup }
+  | { readonly does: 'rule' } | { readonly does: 'mode' } | { readonly does: 'restore' } | { readonly does: 'refuse' };
+/** 第九关工具设置里的两组：看程序的三样、改程序的两样。 */
+export type ProjectToolGroup = 'read' | 'write';
 /** 哪个会话的哪次运行。“对照”拿它取发给模型的消息。 */
 export interface SessionRunRef { readonly agentSessionId: string; readonly runId: string }
 
@@ -66,6 +73,13 @@ export interface SessionGuideNow {
   readonly skills?: number | null;
   /** 第八关：记忆本子上的记录，划掉的也在。还没读到是 null。 */
   readonly notes?: readonly MemoryEntry[] | null;
+  /** 第九关：派件程序现在的样子，和每次运行前后的快照。还没读到是 null。 */
+  readonly project?: SessionProjectNow | null;
+}
+export interface SessionProjectNow {
+  readonly state: ProjectState;
+  /** 每次运行开始、结束时存的项目，最近的几十次。 */
+  readonly snapshots: readonly ProjectSnapshot[];
 }
 
 export interface SessionGuideStep {
@@ -89,10 +103,14 @@ export interface SessionGuideStep {
   readonly look?: SessionSight;
   /** 卡住了：这一步最常见的毛病。 */
   readonly trouble?: string;
+  /** 卡住了要照记录写的步骤：算得出来就换掉 trouble。 */
+  troubleNow?(now: SessionGuideNow): string | null;
   /** 这一步“使用示例文字”填哪一封。不写就是后端这一轮给的那封。 */
   readonly letter?: string;
   /** 这一步做到以后，引导接着写的一句：一定成立的事。 */
   readonly said?: string;
+  /** 做到以后要照记录写的那句（第九关）：算得出来就换掉 said。 */
+  saidNow?(now: SessionGuideNow): string | null;
   /** 演示里“帮我做这一步”做什么。不写就照步骤推断，推断不出来的步骤没有这个按钮。 */
   readonly help?: SessionHelp;
   /** 提示要照记录写的步骤：算得出来就换掉 hint，算不出来还用 hint。 */
@@ -116,6 +134,8 @@ export interface SessionGuideTask {
   readonly teach: string; readonly after?: string;
   /** 先跑的那次跑完，引导先说一句一定成立的事：这次递给她的消息里有什么、没有什么。跳过了不说。 */
   readonly seen?: string;
+  /** 先跑的那次跑完要照记录写的那句（第九关）：算得出来就换掉 seen。 */
+  seenNow?(now: SessionGuideNow): string | null;
   /** 这是一关开头的导入：先听听她怎么做。不核对、不算分，可以跳过，这里是跳过按钮上的字。只能放在第一个。 */
   readonly intro?: { readonly skip: string };
   readonly compare?: SessionCompare;
@@ -218,7 +238,7 @@ export interface SessionGuideProgress {
   readonly looked: readonly SessionSight[]; readonly skipped: readonly string[];
   readonly finished: boolean;
 }
-const SIGHTS: readonly string[] = ['kernel', 'skills', 'memory', 'sessions', 'delivery', 'context', 'browse', 'requests', 'inputs', 'history', 'compare'];
+const SIGHTS: readonly string[] = ['kernel', 'skills', 'memory', 'project', 'permissions', 'sessions', 'delivery', 'context', 'browse', 'requests', 'inputs', 'history', 'compare', 'changes', 'preview'];
 /** 读草稿里的进度（fieldValues.sessionGuide，会话关的草稿没有 teachingState）。没有、坏了或者落在方案轮次前面，都从这一轮的任务开始。先跑的那几次另记在 fieldValues.trials。 */
 export function sessionGuideProgress(state: JsonObject, level: SessionGuidedLevel, round: number): SessionGuideProgress {
   const value = state.sessionGuide as JsonValue | undefined, floor = firstTaskOfRound(level, round);
@@ -250,7 +270,7 @@ export interface SessionGuideView {
   /** 现在该显示的开头的话，和先跑那次以后的那句。 */
   readonly teach: string; readonly seen: string | null;
   /** hint 是这一步现在该显示的提示：照记录算出来的优先。 */
-  readonly steps: readonly { readonly step: SessionGuideStep; readonly done: boolean; readonly hint: string }[];
+  readonly steps: readonly { readonly step: SessionGuideStep; readonly done: boolean; readonly hint: string; readonly said: string | null; readonly trouble: string | null }[];
   /** 现在该做哪一步。都做完是 -1。 */
   readonly at: number;
   /** 这个任务做完了：收尾、盖章、“下一个任务”。 */
@@ -266,12 +286,13 @@ export function sessionGuideView(level: SessionGuidedLevel, progress: SessionGui
   const repair = complete ? undefined : level.repairs.find(step => number >= step.from && number <= (step.until ?? Infinity) && step.needed(now));
   const tick = (step: SessionGuideStep) => complete || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id)) || (step.look ? now.looked.includes(step.look) : step.wire ? wiredUp(now, step.wire) : step.done?.(now) ?? false);
   const hint = (step: SessionGuideStep) => step.hintNow?.(now) ?? step.hint;
-  const steps = [...(repair ? [{ step: repair as SessionGuideStep, done: false, hint: hint(repair) }] : []), ...task.steps.map(step => ({ step, done: tick(step), hint: hint(step) }))];
+  const item = (step: SessionGuideStep, done: boolean) => ({ step, done, hint: hint(step), said: done ? step.saidNow?.(now) ?? step.said ?? null : null, trouble: step.troubleNow?.(now) ?? step.trouble ?? null });
+  const steps = [...(repair ? [item(repair, false)] : []), ...task.steps.map(step => item(step, tick(step)))];
   const trial = task.steps.find(step => step.trial)?.trial, ran = trial ? now.trials[trial.key] : undefined;
   const at = steps.findIndex(item => !item.done), ticked = new Set(steps.filter(item => item.done).map(item => item.step.id));
   return {
     task, number, name: sessionTaskName(level, number), total: sessionTaskCount(level),
-    teach: ran && task.after ? task.after : task.teach, seen: ran && 'runId' in ran ? task.seen ?? null : null,
+    teach: ran && task.after ? task.after : task.teach, seen: ran && 'runId' in ran ? task.seenNow?.(now) ?? task.seen ?? null : null,
     steps, at, complete,
     problems: problemStates(level.problems ?? [], { task: number, done: complete, ticked }),
   };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_LEVEL_LIMITS, JsonObjectSchema, memoryText, skillListText, validateCapabilityRegistration } from '@agent-learning/contracts';
-import type { CapabilityContext, JsonObject, ModelRequest, ModelResponse, ToolInvocation } from '@agent-learning/contracts';
+import { DEFAULT_PERMISSION_SETTINGS, INITIAL_LEVEL_LIMITS, JsonObjectSchema, memoryText, PERMISSION_EXAMPLE_RULE, TOOL_USE_PERMISSION_VERSION, skillListText, validateCapabilityRegistration } from '@agent-learning/contracts';
+import type { CapabilityContext, JsonObject, ModelRequest, ModelResponse, PermissionSettings, ToolInvocation } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../src';
 import { toolExecuteConfig, toolModelConfig } from '../../authoring/fixtures';
 
@@ -33,7 +33,7 @@ describe('primitive capability boundary', () => {
   it('第七关的 Skill 清单：系统提示进、系统提示出，没有设置；清单从这次运行的可用列表来', async () => {
     const definition = registry.listDefinitions().find(item => item.id === 'skills.list')!;
     expect([definition.version, definition.kind, definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`), definition.outputs.map(port => `${port.name}:${port.dataType}`), definition.exits, definition.presentation.fields]).toEqual(['1.0.0', 'primitive', ['system:string:false'], ['system:string'], ['next'], []]);
-    expect(registry.listDefinitions()).toHaveLength(37);
+    expect(registry.listDefinitions()).toHaveLength(40);
     const registration = registry.getRegistration('skills.list', '1.0.0')!, { context } = controlledContext();
     expect(registration.configValidator.safeParse({}).success).toBe(true); expect(registration.configValidator.safeParse({ skills: [] }).success).toBe(false);
     const skills = [{ name: 'notice-card', description: '把资料写成告示。', body: '# 写告示' }];
@@ -131,5 +131,38 @@ describe('primitive capability boundary', () => {
     await expect(execute('llm.call', toolModelConfig, { messages: [] }, handles.context)).rejects.toBe(fault);
     handles.context.tools.invokeTool = async () => { throw fault; };
     await expect(execute('tools.execute', toolExecuteConfig, JsonObjectSchema.parse({ requests: [request()] }), handles.context)).rejects.toBe(fault);
+  });
+});
+
+describe('第九关的门禁组件', () => {
+  it('权限设置：没有输入，交出一份设置；默认完全放行，规则写法不对就不收', async () => {
+    const definition = registry.listDefinitions().find(item => item.id === 'tools.permissions')!;
+    expect([definition.version, definition.kind, definition.inputs, definition.outputs.map(port => `${port.name}:${port.dataType}:${port.required}`), definition.exits, definition.presentation.fields.map(field => field.label)]).toEqual(['1.0.0', 'primitive', [], ['permissions:json:true'], ['next'], ['档位', '规则']]);
+    const registration = registry.getRegistration('tools.permissions', '1.0.0')!;
+    const valid = (config: unknown) => registration.configValidator.safeParse(config).success;
+    expect([valid(DEFAULT_PERMISSION_SETTINGS), valid({ mode: 'autoEdit', rules: [PERMISSION_EXAMPLE_RULE] }), valid({ mode: 'auto', rules: [] }), valid({ mode: 'bypass', rules: [{ kinds: ['edit'], path: 'tests/*', effect: 'deny' }] }), valid({ mode: 'bypass', rules: [{ kinds: [], path: '**', effect: 'deny' }] }), valid({ mode: 'bypass' })]).toEqual([true, true, false, false, false, false]);
+    const settings = { mode: 'autoEdit', rules: [PERMISSION_EXAMPLE_RULE] };
+    expect((await registration.execute!(settings, {}, controlledContext().context)).outputs).toEqual({ permissions: settings });
+  });
+  it('Tool Use 2.1.0：多一个可以不接的“权限”，一次回复最多 4 个请求；2.0.0 一个字不改', async () => {
+    const old = registry.getRegistration('tools.execute', '2.0.0')!.definition, next = registry.getRegistration('tools.execute', TOOL_USE_PERMISSION_VERSION)!;
+    expect(old.inputs.map(port => port.name)).toEqual(['toolRequests']);
+    expect(next.definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`)).toEqual(['toolRequests:modelResponse:true', 'permissions:json:false']);
+    expect(next.definition.outputs.map(port => `${port.name}:${port.dataType}`)).toEqual(['results:toolResults']);
+    expect(next.definition.presentation.fields.map(field => field.path)).toEqual(old.presentation.fields.map(field => field.path));
+    expect([0, 1, 4, 5].map(maxRequests => next.configValidator.safeParse({ bindings: [], maxRequests }).success)).toEqual([false, true, true, false]);
+    expect([1, 2, 3].map(maxRequests => registry.getRegistration('tools.execute', '2.0.0')!.configValidator.safeParse({ bindings: [], maxRequests }).success)).toEqual([true, true, false]);
+  });
+  it('Tool Use 2.1.0 把权限交给批次处理；没接权限就交 null', async () => {
+    const calls: [number, PermissionSettings | null | undefined][] = [];
+    const { context } = controlledContext();
+    context.tools.executeBatch = async (_response, requests, _bindings, maxRequests, permissions) => { calls.push([maxRequests, permissions]); return (requests ?? []).map(item => ({ status: 'success', tool_call_id: item.id, callId: 'call', value: 'ok' })); };
+    const response = { callId: 'model-1', completion: 'complete', finishReason: 'tool_calls', usage: null, message: { role: 'assistant', content: null, tool_calls: [request('r1', 'read_file', '{"path":"src/fees.py"}')] } };
+    const registration = registry.getRegistration('tools.execute', TOOL_USE_PERMISSION_VERSION)!, config = { bindings: [], maxRequests: 4 };
+    const settings = { mode: 'readOnly', rules: [] };
+    expect((await registration.execute!(config, { toolRequests: response, permissions: settings }, context)).outputs.results).toEqual([{ status: 'success', tool_call_id: 'r1', callId: 'call', value: 'ok' }]);
+    await registration.execute!(config, { toolRequests: response }, context);
+    expect(calls).toEqual([[4, settings], [4, null]]);
+    await expect(registration.execute!(config, { toolRequests: response, permissions: { mode: 'whatever', rules: [] } }, context)).rejects.toThrow();
   });
 });

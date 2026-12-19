@@ -2,7 +2,7 @@
 
 “AI 驿站”里员工的形象、气泡、剧情对话框和全部台词。设定见[主线设定](../../../../docs/plans/browser-only/storyline.md)，写台词的规矩见[学习体验规范](../../../../docs/plans/learner-experience/standards.md)第十二节，样子见[视觉与交互规范](../../../../docs/plans/ui-refresh-b/visual-spec.md)第 7 节。
 
-第 1–8 关都接上了。第一到四关在右侧引导最上面（`levels/canvas/GuideRail.tsx`，什么时候说哪句在 `levels/canvas/level-01-story.ts` 到 `level-04-story.ts`）；第 5–8 关在右侧引导最上面（`levels/session/SessionGuideRail.tsx`，什么时候说哪句在 `levels/session/level-0*/progress.ts`）。
+第 1–9 关都接上了。第一到四关在右侧引导最上面（`levels/canvas/GuideRail.tsx`，什么时候说哪句在 `levels/canvas/level-01-story.ts` 到 `level-04-story.ts`）；第 5–9 关在右侧引导最上面（`levels/session/SessionGuideRail.tsx`，什么时候说哪句在 `levels/session/level-0*/progress.ts`）。
 
 ## 先看一眼
 
@@ -55,7 +55,7 @@ const arrival = useArrival({ model: modelName, ready });
 | `common.ts` | 哪一关都可能说的话 |
 | `level-01.ts` | 第一关的台词，照抄[第一关细案](../../../../docs/plans/browser-only/level-01-redesign-spec.md) |
 | `level-02.ts`–`level-05.ts` | 第 2–5 关的台词，照抄[细案](../../../../docs/plans/browser-only/levels-01-05-storyline-spec.md)第五节 |
-| `level-06.ts`–`level-08.ts` | 第 6–8 关的台词，照抄各关的细案 |
+| `level-06.ts`–`level-09.ts` | 第 6–9 关的台词，照抄各关的细案 |
 | `EmployeePortrait.tsx` | 人物：播放帧、换动作时等新图到齐、缺图退回、剪影 |
 | `EmployeeCard.tsx`、`EmployeeFace.tsx`、`StaffPicker.tsx`、`StoryDialog.tsx`、`LevelScenes.tsx`、`seen.ts`、`story.css` | 员工卡、选人的窗口、对话框、一关的开场和收尾、看过的记录、样式 |
 | `preview/` | 预览页，入口是 `apps/web/story-preview.html` |

@@ -15,6 +15,11 @@ type ArchivedBody = ArchivedCallBody | ArchivedGroupBody | ArchivedRequestBody |
 export type ArchiveContent = z.infer<typeof AuthenticatedArchiveContentSchema>;
 const bytesDigest = (value: unknown) => sha256Hex(JSON.stringify(value));
 export function asContent(value: unknown): JsonObject { return AuthenticatedArchiveContentSchema.shape.content.parse(value); }
+/** 没调用就被挡下的请求交回给模型的那条消息：只有一个错误，带错误码。 */
+function refusedWithoutCall(content: unknown): boolean {
+  if (typeof content !== 'string') return false;
+  try { const value: unknown = JSON.parse(content); return !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 1 && typeof (Reflect.get(value, 'error') as { code?: unknown } | undefined)?.code === 'string'; } catch { return false; }
+}
 
 /** 记录器。origin 是这台后端的来源标记：真实模型是 real，演示和测试替身是 test。 */
 export function createEvidenceRecorder(origin: 'real' | 'test') {
@@ -89,9 +94,16 @@ export function createEvidenceRecorder(origin: 'real' | 'test') {
             const response = ModelResponseSchema.parse(actual.response);
             const assistant = group.messages.find(message => message.role === 'assistant');
             if (actual.record.status !== 'completed' || stableJson(response.message) !== stableJson(assistant)) throw Error('Group assistant differs from the actual response');
-            const tools = group.messages.filter(message => message.role === 'tool');
-            if (tools.length !== group.sourceCallIds.length) throw Error('Tool group is incomplete');
-            group.sourceCallIds.forEach((callId, index) => { const result = ToolResultSchema.parse(findCall(callId).response); if (tools[index]!.tool_call_id !== result.tool_call_id || tools[index]!.content !== projectToolResult(result)) throw Error('Tool message differs from its actual result'); });
+            // 每条真调用了的结果按顺序对上一条工具消息。没调用就被挡下的请求（第九关的门禁拒绝、超出上限之类）没有调用记录，
+            // 它的工具消息只能是一条错误：说“没做”不会让哪件事看起来做过了，判分看做了什么都只认调用记录。
+            const tools = group.messages.filter(message => message.role === 'tool'), sourced = group.sourceCallIds.map(callId => ToolResultSchema.parse(findCall(callId).response));
+            let next = 0;
+            for (const message of tools) {
+              const result = sourced[next];
+              if (result && message.tool_call_id === result.tool_call_id) { if (message.content !== projectToolResult(result)) throw Error('Tool message differs from its actual result'); next++; }
+              else if (!refusedWithoutCall(message.content)) throw Error('Tool message has no actual call');
+            }
+            if (next !== sourced.length) throw Error('Tool group is incomplete');
           }
         } catch { sources = false; }
         if (!parents || !groups || !sources) { verified.delete(id); invalid.add(id); changed = true; }

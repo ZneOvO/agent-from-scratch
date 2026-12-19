@@ -8,6 +8,7 @@ import { sessionControlLevel, sessionControlTeaching, sessionControlHints } from
 import { contextManagementHints, contextManagementLevel, contextManagementTeaching } from './context-management';
 import { skillsHints, skillsLevel, skillsTeaching } from './skills-level';
 import { memoryHints, memoryLevel, memoryTeaching } from './memory-level';
+import { codingHints, codingLevel, codingTeaching } from './coding-level';
 export * from './session-control';
 export * from './session-artifact';
 export * from './rain-night';
@@ -18,6 +19,10 @@ export * from './context-management';
 export * from './skills-level';
 export * from './memory-level';
 export * from './memory-letter';
+export * from './dispatch-program';
+export * from './permission-settings';
+export * from './project-run';
+export * from './coding-level';
 export * from './parcels-faq';
 export * from './session-level';
 export * from './session-levels';
@@ -28,10 +33,9 @@ export * from './canvas-tasks';
 export { connectModelLevel, connectModelInput, connectModelInputProblem, DEFAULT_QUESTION, EMPTY_ENDPOINT, EMPTY_MODEL } from './connect-model';
 
 export interface PublicLevelPackage { level: LevelManifest; teaching: TeachingContent[]; hints: TeachingContent[] }
-export const publishedPackages: readonly PublicLevelPackage[] = [{ level: connectModelLevel, teaching: [connectModelTeaching], hints: connectModelHints }, { level: composeMessagesLevel, teaching: [composeMessagesTeaching], hints: composeMessagesHints }, { level: callToolsLevel, teaching: [callToolsTeaching], hints: callToolsHints }, { level: buildLoopLevel, teaching: [buildLoopTeaching], hints: buildLoopHints }, { level: sessionControlLevel, teaching: sessionControlTeaching, hints: sessionControlHints }, { level: contextManagementLevel, teaching: contextManagementTeaching, hints: contextManagementHints }, { level: skillsLevel, teaching: skillsTeaching, hints: skillsHints }, { level: memoryLevel, teaching: memoryTeaching, hints: memoryHints }];
+export const publishedPackages: readonly PublicLevelPackage[] = [{ level: connectModelLevel, teaching: [connectModelTeaching], hints: connectModelHints }, { level: composeMessagesLevel, teaching: [composeMessagesTeaching], hints: composeMessagesHints }, { level: callToolsLevel, teaching: [callToolsTeaching], hints: callToolsHints }, { level: buildLoopLevel, teaching: [buildLoopTeaching], hints: buildLoopHints }, { level: sessionControlLevel, teaching: sessionControlTeaching, hints: sessionControlHints }, { level: contextManagementLevel, teaching: contextManagementTeaching, hints: contextManagementHints }, { level: skillsLevel, teaching: skillsTeaching, hints: skillsHints }, { level: memoryLevel, teaching: memoryTeaching, hints: memoryHints }, { level: codingLevel, teaching: codingTeaching, hints: codingHints }];
 /** 还没开放的关卡，按课程顺序。一关做好以后，从这里删掉，登记到 publishedPackages。名字和 docs/curriculum.md 一致。 */
 export const UPCOMING_LEVELS: CourseManifest['futureRoute'] = [
-  { title: '编程工具与权限', description: '让 Agent 改文件、跑代码，并决定哪些事要先问你' },
   { title: '子 Agent：委托与并行', description: '把任务交给别的 Agent，再把结果合起来' },
   { title: '综合挑战', description: '用前十关学到的，完成一个跨会话的代码任务' },
 ];

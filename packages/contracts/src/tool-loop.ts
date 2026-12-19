@@ -4,6 +4,8 @@ import { IdSchema, JsonSchemaSchema, type Diagnostic } from './common';
 import { WebpageResultSchema, type ToolResult } from './model';
 import { SKILL_READ_ERROR, SkillReadResultSchema } from './skill';
 import { MEMORY_RECOVERABLE_ERRORS, MemoryToolResultSchema } from './memory';
+import { PROJECT_RECOVERABLE_ERRORS, ProjectToolResultSchema } from './project';
+import { PERMISSION_RECOVERABLE_ERRORS } from './permissions';
 import type { LimitSpec } from './runtime';
 
 export const TOOL_LOOP_VERSION = '1.1.0';
@@ -26,8 +28,8 @@ export type ToolExecutionBinding = z.infer<typeof ToolExecutionBindingSchema>;
 export function toolFailureDisposition(error: Diagnostic): 'recoverable' | 'limit' | 'cancelled' | 'interrupted' | 'failed' {
   if (error.source === 'limit') return 'limit';
   if (error.source === 'cancellation') return 'cancelled';
-  const recoverable = error.source === 'solution' && ['TOOL_ARGUMENTS', 'UNKNOWN_TOOL', 'TOOL_ARGUMENTS_JSON', 'TOOL_DECLARATION_ARGUMENTS', 'TOOL_ARGUMENTS_INVALID'].includes(error.code)
-    || error.source === 'environment' && ['WEBPAGE_HTTP_ERROR', 'WEBPAGE_NOT_HTML', 'WEBPAGE_EMPTY', 'WEBPAGE_JS_REQUIRED', 'WEBPAGE_TITLE_MISSING', 'WEBPAGE_PARSE_FAILED', SKILL_READ_ERROR.notFound, SKILL_READ_ERROR.unreadable, ...MEMORY_RECOVERABLE_ERRORS].includes(error.code);
+  const recoverable = error.source === 'solution' && ['TOOL_ARGUMENTS', 'UNKNOWN_TOOL', 'TOOL_ARGUMENTS_JSON', 'TOOL_DECLARATION_ARGUMENTS', 'TOOL_ARGUMENTS_INVALID', ...PERMISSION_RECOVERABLE_ERRORS].includes(error.code)
+    || error.source === 'environment' && ['WEBPAGE_HTTP_ERROR', 'WEBPAGE_NOT_HTML', 'WEBPAGE_EMPTY', 'WEBPAGE_JS_REQUIRED', 'WEBPAGE_TITLE_MISSING', 'WEBPAGE_PARSE_FAILED', SKILL_READ_ERROR.notFound, SKILL_READ_ERROR.unreadable, ...MEMORY_RECOVERABLE_ERRORS, ...PROJECT_RECOVERABLE_ERRORS].includes(error.code);
   if (recoverable) return 'recoverable';
   return ['network', 'protocol', 'provider', 'platform', 'environment'].includes(error.source) ? 'interrupted' : 'failed';
 }
@@ -40,6 +42,9 @@ export function projectToolResult(result: ToolResult): string {
   // 记、改、划：只把那一句话交给模型。
   const memory = webpage.success ? null : MemoryToolResultSchema.safeParse(result.value);
   if (memory?.success) return JSON.stringify({ result: memory.data.message });
+  // 五个项目工具：只把那段话交给模型（文件列表、带行号的全文、测试输出、“改好了……”）。
+  const project = webpage.success ? null : ProjectToolResultSchema.safeParse(result.value);
+  if (project?.success) return JSON.stringify({ result: project.data.text });
   if (!webpage.success) return JSON.stringify(result.value);
   return JSON.stringify({ sourceUrl: webpage.data.finalUrl, title: webpage.data.title, textContent: webpage.data.textContent });
 }

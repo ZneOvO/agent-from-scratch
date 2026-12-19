@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `rain-night/` | 第六关“暴雨夜” | `log.md`《值班日志》、`letters.md`《客人来信》、`lines.md`《线路记录》 |
 | `cabinet/` | 第 3–5 关 | `mailing-rules.md`《寄信须知》、`timetable.md`《线路时刻表》、`prices.md`《价目表》、`lost-and-found.md`《失物招领办法》、`parcels.md`《代收包裹须知》 |
+| `dispatch-program/` | 第九关 | 派件程序的三份底稿：`draft-1/`、`draft-2/`、`delivery/`。是 Python 程序，不生成网页快照，见下面“改 `dispatch-program/` 之前” |
 
 改完原文，重新生成快照（不联网）：
 
@@ -47,3 +48,12 @@ corepack pnpm exec tsx scripts/build-original-webpages.ts
 - **互相照应**：平信“20 克以内 1 元”在《寄信须知》和《价目表》里各写了一遍；登记台“傍晚五点关门”三份资料都提到。改一处要连着改。
 - **和第六关一个世界**：线路是码头线、山脚线、河湾线，糖糖开奶茶店。不要写出和《线路记录》矛盾的事。
 - 每份开头写“虚构资料，仅供课程练习”。不写真实的公司、地名和人，也不出现“Python”。
+
+## 改 `dispatch-program/` 之前
+
+这是第九关员工读、改、跑测试的派件程序，不是给模型读的网页。数据在 `packages/levels/src/dispatch-program.ts`，来历见[第九关细案](../../../docs/plans/browser-only/level-09-spec.md)第五节。
+
+- **三份底稿**：底稿一 `src/dispatch.py` 第 17 行 `range(6)`，一周只数到周六；底稿二只比底稿一多 README 末尾那段话；交付底稿周日修好了，`src/fees.py` 第 9 行少了 `+ 1`。行号写在细案和关卡台词里，改代码时别挪动这两行。
+- **核对**：在每份底稿的目录里用本机的 Python 跑 `python -m unittest discover -s tests`，结果要和细案那张表一样。跑完删掉留下的 `__pycache__/`（`.gitignore` 已经忽略）。
+- **两边一致**：改了这里，`dispatch-program.ts` 要一起改。`packages/levels/tests/dispatch-program.test.ts` 核对一字不差，`apps/sandbox/tests/dispatch-program.test.ts` 在 Pyodide 里跑三份底稿，核对测试结果。
+- **不要出现**：真实的公司、地名和人。线路和资料柜一样是码头线、山脚线、河湾线，件数和保管费照《线路时刻表》《代收包裹须知》。

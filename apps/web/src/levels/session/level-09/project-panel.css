@@ -1,0 +1,30 @@
+/* 第九关的项目页。颜色只用视觉规范里的变量。 */
+.project-panel { max-width:980px; padding:18px 22px 24px; line-height:1.7; }
+.project-lead { margin:0 0 12px; }
+.project-toolbar { align-items:center; flex-wrap:wrap; margin:0 0 10px; }
+.project-confirm { color:var(--danger-ink); font-size:13px; }
+.project-note,.project-message { color:var(--ink-2); font-size:12px; }
+.project-tests { margin:0 0 14px; padding:12px 14px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); }
+.project-tests-pair { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; }
+.project-tests-result h4 { margin:0 0 4px; font-size:13px; font-weight:600; }
+.project-tests-headline { margin:0 0 4px; font-weight:600; }
+.project-tests-result[data-tone="passed"] .project-tests-headline { color:var(--success-ink); }
+.project-tests-result[data-tone="failed"] .project-tests-headline,.project-tests-result[data-tone="broken"] .project-tests-headline { color:var(--danger-ink); }
+.project-tests-result ul { margin:0; padding-left:20px; }
+.project-tests-result pre { margin:4px 0 0; padding:6px 8px; border-radius:var(--radius-md); background:var(--bg-subtle); font-size:12px; white-space:pre-wrap; }
+.project-tabs { display:flex; gap:4px; margin:0 0 8px; border-bottom:1px solid var(--line); }
+.project-tabs button { border:none; border-bottom:2px solid transparent; border-radius:0; background:none; }
+.project-tabs button[aria-selected="true"] { border-bottom-color:var(--accent-ink); color:var(--accent-ink); font-weight:600; }
+.project-files { display:grid; grid-template-columns:minmax(160px, 220px) 1fr; gap:12px; align-items:start; }
+.project-file-list { margin:0; padding:0; list-style:none; }
+.project-file-list button { width:100%; border:none; background:none; text-align:left; font-family:var(--font-mono); font-size:12px; }
+.project-file-list button[aria-pressed="true"] { background:var(--bg-inset); font-weight:600; }
+.project-code,.project-diff { margin:0; padding:8px 0; overflow-x:auto; border:1px solid var(--line-soft); border-radius:var(--radius-md); background:var(--bg-subtle); font-family:var(--font-mono); font-size:12px; line-height:1.6; }
+.project-code-line,.project-diff-line { display:block; padding:0 10px 0 0; white-space:pre; }
+.project-number { display:inline-block; min-width:3em; margin-right:10px; padding-right:6px; color:var(--ink-muted); text-align:right; user-select:none; }
+.project-sign { display:inline-block; width:1.2em; }
+.project-diff-line[data-kind="removed"] { background:var(--danger-soft); color:var(--danger-ink); }
+.project-diff-line[data-kind="added"] { background:var(--success-soft); color:var(--success-ink); }
+.project-change { margin:0 0 12px; }
+.project-change h4 { margin:0 0 4px; font-size:13px; font-weight:600; }
+.project-change p { margin:0 0 6px; }

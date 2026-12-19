@@ -22,7 +22,7 @@
 
 ## 现状
 
-- **代码是 0.8.0：纯网页版。** 没有服务器，没有安装包，构建出来是一组静态文件。第 1–8 关可以学完（第七、八关还没有入场教学页，第七关也还没有演示），另有不需要 API key 的演示（地址后面加 `?demo`）。
+- **代码是 0.8.0：纯网页版。** 没有服务器，没有安装包，构建出来是一组静态文件。第 1–8 关可以学完（第七、八关还没有入场教学页，第七关也还没有演示）。第九关的页面已经接上，还没有演示和端到端测试，补齐以后版本换成 0.9.0。另有不需要 API key 的演示（地址后面加 `?demo`）。
 - **验证到什么程度**：第 1–6 关和演示都有端到端测试，第七、八关只有单元和集成测试，在真实的 Edge 里通过，模型回复是假的。第 1–3 关用真实模型通关过；第六关用真实模型走通过五轮，数字按实测调过（[记录](docs/plans/browser-only/phase7-checklist.md)）；第四、五关还没有，等项目负责人用自己的 key 走一遍（[清单](docs/plans/browser-only/phase3-checklist.md)）。
 - **接下来**：第一关已经换成新形式（剧情、教学、任务合成一条线，[细案](docs/plans/browser-only/level-01-redesign-spec.md)），项目负责人看过以后，后面的关一关一关照着改。第 1–5 关已经换成“AI 驿站”主线，题目、资料、台词和员工卡都接上了（[设定](docs/plans/browser-only/storyline.md)，[细案](docs/plans/browser-only/levels-01-05-storyline-spec.md)）；第七关照[细案](docs/plans/browser-only/level-07-spec.md)做好了关卡本身，还差入场教学页和演示回放；第八关照[细案](docs/plans/browser-only/level-08-spec.md)做好了关卡本身，演示回放也做了，还差入场教学页。第 6–11 关都建在会话关卡的通用框架上，每关动手前先写一页关卡细案，确认以后再写代码。进度见[实施计划](docs/plans/browser-only/implementation-plan.md)第 10 节。
 - 还没有部署到公网，要等域名备案。旧的桌面版（0.4.0）在 git 历史里。
@@ -62,19 +62,21 @@ corepack pnpm dev
 
 打开 `http://127.0.0.1:5173`，按 Ctrl+C 停止。在页面上填自己的 API key，或者点“没有 API key？先看演示”。
 
-构建静态文件（输出在 `dist/web`）：
+第九关跑测试用的沙箱会同时开在下一个端口 `http://127.0.0.1:5174`，不用单独启动。开发时可以打开 `http://127.0.0.1:5173/sandbox-check.html` 看沙箱的自检。
+
+构建静态文件（输出在 `dist/web`，测试沙箱在旁边的 `dist/web-sandbox`）：
 
 ```powershell
 corepack pnpm build
 ```
 
-在本地看构建后的页面，地址 `http://127.0.0.1:4173`：
+在本地看构建后的页面，地址 `http://127.0.0.1:4173`（沙箱在 4174）：
 
 ```powershell
 corepack pnpm preview
 ```
 
-`dist/web` 可以放到任何静态网站服务上，要放在域名的根路径。
+`dist/web` 可以放到任何静态网站服务上，要放在域名的根路径。第九关的测试沙箱要放在另一个域名（比如子域名）的根路径，构建前设好 `VITE_SANDBOX_ORIGIN`，见 [apps/sandbox](apps/sandbox/README.md)。
 
 ## 检查
 
@@ -97,6 +99,7 @@ corepack pnpm test:e2e
 | 位置 | 内容 |
 | --- | --- |
 | [`apps/web`](apps/web/README.md) | 整个应用：画布工作台、第五关起的内核编辑与会话页、剧情、教学页、演示，和页面里的[本地后端](apps/web/src/local-backend/README.md) |
+| [`apps/sandbox`](apps/sandbox/README.md) | 第九关的测试沙箱：另一个来源的页面，用 Pyodide 跑项目的测试，读不到主站的数据，也不能联网 |
 | [`packages/contracts`](packages/contracts/README.md) | 共享的类型和数据校验 |
 | [`packages/levels`](packages/levels/README.md) | 课程与各关的定义 |
 | [`packages/capabilities`](packages/capabilities/README.md) | 能力组件：消息组装、模型调用、工具执行等 |
