@@ -2,8 +2,8 @@
 // 单独一个数据库，不动学习者已有的库。演示另用一个库名。
 // 项目页和五个项目工具都从这里读写；每次运行开始和结束各存一份快照，“对照”和项目页用。细案见 docs/plans/browser-only/level-09-spec.md 第五、八节。
 import { openDB } from 'idb';
-import { applyProjectChange, ProjectDraftIdSchema, ProjectFilesSchema, ProjectStateSchema } from '@agent-learning/contracts';
-import type { ProjectAccess, ProjectChange, ProjectDraftId, ProjectFiles, ProjectOutcome, ProjectState, SandboxTestResult } from '@agent-learning/contracts';
+import { applyProjectChange, applyProjectMerge, ProjectDraftIdSchema, ProjectFilesSchema, ProjectStateSchema } from '@agent-learning/contracts';
+import type { ProjectAccess, ProjectChange, ProjectDraftId, ProjectFiles, ProjectMerge, ProjectMergeOutcome, ProjectOutcome, ProjectState, SandboxTestResult } from '@agent-learning/contracts';
 import { dispatchDraft, initialProject } from '../../../../packages/levels/src/dispatch-program';
 
 /** 一次运行前后的项目。after 在运行结束时补上；运行中途关了页面就没有 after。baseline：运行开始时项目是从哪份底稿来的。 */
@@ -28,6 +28,13 @@ export class ProjectStore {
       return { state: next.outcome.ok ? { ...current, files: next.files, revision: current.revision + 1 } : current, outcome: next.outcome };
     });
   }
+  /** 合进一个帮手副本里的改动（第十关）。和 apply 一样在一个事务里读、核对、写：她那边又改了就不写，全写或全不写。 */
+  async merge(workspace: string, merge: ProjectMerge): Promise<{ state: ProjectState; outcome: ProjectMergeOutcome }> {
+    return this.update(workspace, current => {
+      const next = applyProjectMerge(current.files, merge);
+      return { state: next.outcome.ok && next.outcome.paths.length ? { ...current, files: next.files, revision: current.revision + 1 } : current, outcome: next.outcome };
+    });
+  }
   /** 恢复底稿：把程序换成那一份底稿原来的样子，现在的改动都丢掉。 */
   async restore(workspace: string, draft: ProjectDraftId): Promise<ProjectState> {
     return (await this.update(workspace, current => ({ state: { version: 1, baseline: draft, files: dispatchDraft(draft), revision: current.revision + 1 }, outcome: null }))).state;
@@ -47,7 +54,7 @@ export class ProjectStore {
   }
   /** 给一次运行用：五个工具通过它读、改程序，跑测试交给 runTests（沙箱）。 */
   forRun(workspace: string, runTests: (files: ProjectFiles) => Promise<SandboxTestResult>): ProjectAccess {
-    return { files: async () => (await this.read(workspace)).files, apply: async change => (await this.apply(workspace, change)).outcome, runTests };
+    return { files: async () => (await this.read(workspace)).files, apply: async change => (await this.apply(workspace, change)).outcome, merge: async merge => (await this.merge(workspace, merge)).outcome, runTests };
   }
 
   private async update<T>(workspace: string, change: (current: ProjectState) => { state: ProjectState; outcome: T }): Promise<{ state: ProjectState; outcome: T }> {

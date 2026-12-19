@@ -1,7 +1,7 @@
 // 第十关的帮手：帮手卡的上限和不能给的钥匙、名册接在系统提示后面的样子、派活单怎么读、帮手开头的消息、交回的格式、两道门禁怎么叠。
 import { describe, expect, it } from 'vitest';
 import {
-  delegateArguments, HelperCardSchema, helperActionText, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages, helperOffersAlwaysAllow, helperPermissionQuestion,
+  delegateArguments, HelperCardSchema, HelperCopySchema, helperActionText, helperMergeText, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages, helperOffersAlwaysAllow, helperPermissionQuestion,
   helperReturnText, helperRuleAdditions, RosterSchema, rosterKeyProblems, rosterText, stackedPermission, SUBAGENT_LIMITS, toolFailureDisposition, withRoster
 } from '../src/index';
 import type { HelperCard, HelperRun, PermissionRequest, PermissionSettings } from '../src/index';
@@ -68,6 +68,25 @@ describe('帮手干活和交回', () => {
   it('“以后都允许”加的规则按帮手卡归拢，运行结束后写进卡里', () => {
     const rule = { kinds: ['edit' as const], path: 'src/report.py', effect: 'allow' as const };
     expect(helperRuleAdditions([{ helper: '修周报的', addedRules: [rule] }, { helper: '查账的', addedRules: [] }] as unknown as HelperRun[])).toEqual([{ helper: '修周报的', rule }]);
+  });
+});
+
+describe('工作副本和合并写进结果', () => {
+  const changes = [{ path: 'src/fees.py', before: 'a', after: 'b', lines: [15, 18] as [number, number] }];
+  it('办完多“改了”“合并”；没办成写“改过”；读书的帮手没有这几项', () => {
+    expect(helperDoneValue('修保管费的', '好了', { 电话: 2, 工具: 1 }, null, { merge: 'merged', changes, conflicts: [] })).toEqual({ 帮手: '修保管费的', 状态: '办完', 交回: '好了', 用了: { 电话: 2, 工具: 1 }, 改了: ['src/fees.py'], 合并: '已合并' });
+    expect(helperDoneValue('修保管费的', '好了', { 电话: 1, 工具: 0 }, null, { merge: 'none', changes: [], conflicts: [] })).toMatchObject({ 改了: [], 合并: '没有改动' });
+    expect(helperDoneValue('读书的', '好了', { 电话: 1, 工具: 0 }, null)).not.toHaveProperty('合并');
+    expect(helperFailedValue('修保管费的', { kind: 'timeout' }, [], { 电话: 1, 工具: 1 }, { merge: 'discarded', changes, conflicts: [] })).toMatchObject({ 改过: ['src/fees.py'] });
+    expect(helperFailedValue('修保管费的', { kind: 'timeout' }, [], { 电话: 1, 工具: 0 }, { merge: 'discarded', changes: [], conflicts: [] })).not.toHaveProperty('改过');
+  });
+  it('冲突写文件和行；一行写“第 n 行”，整个文件写“整个文件”', () => {
+    expect(helperMergeText({ merge: 'conflict', changes, conflicts: [{ path: 'src/fees.py', lines: [15, 18], ours: 'x', theirs: 'y' }] })).toBe('冲突，没合并：src/fees.py 第 15–18 行两边都改了');
+    expect(helperMergeText({ merge: 'conflict', changes, conflicts: [{ path: 'a.py', lines: [3, 3], ours: 'x', theirs: 'y' }, { path: 'b.py', lines: null, ours: null, theirs: 'y' }] })).toBe('冲突，没合并：a.py 第 3 行两边都改了；b.py 整个文件两边都改了');
+  });
+  it('运行记录里的副本照格式检查', () => {
+    expect(HelperCopySchema.safeParse({ takenAt: 0, mergedAt: null, merge: 'open', changes: [], conflicts: [] }).success).toBe(true);
+    expect(HelperCopySchema.safeParse({ takenAt: 0, mergedAt: null, merge: 'half', changes: [], conflicts: [] }).success).toBe(false);
   });
 });
 

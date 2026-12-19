@@ -27,6 +27,8 @@ export function DelegateReturnView({ value }: { value: DelegateReturn }) {
     <p className="delegate-slip-head"><strong>「{value.helper}」交回 · {value.done ? '办完' : '没办成'}</strong>{value.used && <span className="delegate-slip-note"> · 用了 {value.used.calls} 次电话、{value.used.tools} 次工具</span>}</p>
     {value.done ? <RawText text={value.text} label="交回原文" /> : <p>原因：{value.text}</p>}
     {!value.done && value.did.length > 0 && <p className="delegate-slip-note">做过：{value.did.join('；')}</p>}
+    {value.done && value.merge !== null && <p className="delegate-slip-note">改了：{value.changed.length ? value.changed.join('、') : '没改文件'} · 合并：{value.merge}</p>}
+    {!value.done && value.changed.length > 0 && <p className="delegate-slip-note">在副本里改过：{value.changed.join('、')}（副本丢掉了，没合并）</p>}
   </div>;
 }
 /** 会话里的一个工具请求：派活显示成派活单，别的照旧一行。 */

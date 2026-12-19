@@ -103,3 +103,49 @@ describe('第十关第 2 步：派活从页面一路跑通', () => {
     expect(rosterPlacement(written).roster.helpers[0]!.permissions.rules).toEqual([{ kinds: ['edit'], path: 'src/dispatch.py', effect: 'allow' }]);
   });
 });
+
+describe('第十关第 3 步：改程序的帮手各在工作副本里改，交回时合并', () => {
+  const fixer = (name: string) => card({ name, keys: ['read_file', 'edit_file', 'run_tests'], permissions: { mode: 'autoEdit', rules: [] } });
+  const DISPATCH = { path: 'src/dispatch.py', old_text: 'range(6)', new_text: 'range(7)' };
+  const FEES = { path: 'src/fees.py', old_text: 'FREE_DAYS = 3', new_text: 'FREE_DAYS = 2' };
+
+  it('两个帮手各改一个文件：改在自己的副本里，交回时都合进来，她再跑一遍测试', async () => {
+    const { page, wire, projects, workspaceId } = await open([
+      ask(['delegate', { helper: '修派件的', task: '把一周改成 7 天。' }], ['delegate', { helper: '修保管费的', task: '免费天数改成 2 天。' }]),
+      ask(['edit_file', DISPATCH]), ask(['read_file', { path: 'src/fees.py' }]), say('改好了。'),
+      ask(['edit_file', FEES]), say('改好了。'),
+      ask(['run_tests', {}]), say('两处都合进来了，测试全过。'),
+    ]);
+    const runId = await run(page, withHelpers(passed(), roster(fixer('修派件的'), fixer('修保管费的'))), '派两个帮手分头改。');
+    const report = page.archive().reports.find(item => item.runId === runId)!;
+    expect(report.status).toBe('completed');
+    // 「修派件的」读 src/fees.py 时还是派活那一刻的样子：另一个帮手的改动在它自己的副本里。
+    expect(JSON.stringify(wire.requests[3])).toContain('FREE_DAYS = 3');
+    expect(report.helpers!.map(item => [item.helper, item.copy?.merge, item.copy?.changes.map(change => [change.path, change.lines])])).toEqual([
+      ['修派件的', 'merged', [['src/dispatch.py', [17, 17]]]], ['修保管费的', 'merged', [['src/fees.py', [3, 3]]]]
+    ]);
+    expect(report.helpers!.map(item => JSON.parse(item.result!))).toMatchObject([{ 改了: ['src/dispatch.py'], 合并: '已合并' }, { 改了: ['src/fees.py'], 合并: '已合并' }]);
+    const files = (await projects.read(workspaceId)).files;
+    expect(files['src/dispatch.py']).toContain('range(7)');
+    expect(files['src/fees.py']).toContain('FREE_DAYS = 2');
+    expect((await createEvidenceRecorder('test').verify(page.archive())).unverifiableEnvelopeIds).toEqual([]);
+  });
+
+  it('两个帮手改了同一处、改得不一样：后交回的冲突，它的改动一处也不合', async () => {
+    const { page, projects, workspaceId } = await open([
+      ask(['delegate', { helper: '修派件的', task: '把一周改成 7 天。' }], ['delegate', { helper: '修保管费的', task: '顺手也看看一周几天。' }]),
+      ask(['edit_file', DISPATCH]), say('改好了。'),
+      ask(['edit_file', { path: 'src/dispatch.py', old_text: 'range(6)', new_text: 'range(0, 7)' }], ['edit_file', FEES]), say('改好了。'),
+      say('有一个帮手没合进来。'),
+    ]);
+    const runId = await run(page, withHelpers(passed(), roster(fixer('修派件的'), fixer('修保管费的'))), '派两个帮手。');
+    const report = page.archive().reports.find(item => item.runId === runId)!;
+    const [first, second] = report.helpers!;
+    expect(first!.copy!.merge).toBe('merged');
+    expect(second!.copy).toMatchObject({ merge: 'conflict', conflicts: [{ path: 'src/dispatch.py' }] });
+    expect(JSON.parse(second!.result!).合并).toMatch(/^冲突，没合并：src\/dispatch\.py /);
+    const files = (await projects.read(workspaceId)).files;
+    expect(files['src/dispatch.py']).toContain('range(7)');
+    expect(files['src/fees.py']).toContain('FREE_DAYS = 3');
+  });
+});
