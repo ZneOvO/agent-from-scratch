@@ -10,7 +10,7 @@ import type { SessionContextStatus } from '../../local-backend/context-status';
 import type { SessionControlState } from '../../local-backend/session-control';
 import type { ReactionKey, SceneKey } from '../../story';
 import type { Trial } from '../guide/trials';
-import type { SessionGuideNow, SessionRunRef } from './guide';
+import type { SessionGuideNow, SessionRunRef, SessionSight } from './guide';
 import type { SessionOutput } from './presentation';
 
 /** 学习者在一轮里读到的文字。写法见学习者用语标准（docs/plans/learner-experience/standards.md）。 */
@@ -43,7 +43,7 @@ export interface SessionProgress {
   readonly archives?: readonly SessionArchive[];
   /** 有任务表的关：做到第几个任务（从 1 数，导入也算）、做完没有、先跑的那几次。员工的反应按任务说。 */
   readonly guide?: { readonly task: number; readonly complete: boolean; readonly trials: Readonly<Record<string, Trial>> };
-  /** 第九关：运行停在询问，确认卡开着。 */
+  /** 第九关起：运行停在询问，确认卡开着。 */
   readonly asking?: boolean;
 }
 /** 教上下文管理的关卡才有：哪一轮起有什么，拿来比较的设置，和整理以后逐条核对的要求。 */
@@ -85,6 +85,17 @@ export interface HelperLesson {
   readonly fromRound: number;
   readonly examples: readonly (readonly HelperCard[])[];
 }
+/**
+ * 引导里“看”的一步打开的窗口（第十关：三本意见簿、冲突回放）。步骤上多一个按钮，点了打开，打开就算看过；
+ * “对照”的 beforeView 也拿它放在左栏。只读，不发请求。
+ */
+export interface SessionView {
+  /** 步骤上按钮的字。 */
+  readonly label: string;
+  /** 窗口的标题。 */
+  readonly title: string;
+  readonly View: ComponentType<{ now: SessionGuideNow }>;
+}
 /** 有剧情的关卡才有。台词在 src/story，这里只说什么时候放哪一句。 */
 export interface LevelStory { readonly opening: SceneKey; readonly closing: SceneKey; reaction(progress: SessionProgress): ReactionKey | null }
 export interface SessionLevelPage {
@@ -113,6 +124,8 @@ export interface SessionLevelPage {
   readonly project?: ProjectLesson;
   readonly helpers?: HelperLesson;
   readonly story?: LevelStory;
+  /** 引导里“看”的一步打开的窗口，按看的是什么找。 */
+  readonly views?: Partial<Record<SessionSight, SessionView>>;
   /** 引导里“随手查”这一关自己的几条。第一关那几条和格式说明不用写。 */
   readonly lookup?: readonly { readonly title: string; readonly text: string }[];
   /** 一轮里有好几步的关卡：比框架更具体的下一步。返回 null 就用框架的。没有会话、正在运行时不会问。 */

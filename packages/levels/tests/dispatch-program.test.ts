@@ -54,7 +54,7 @@ describe('派件程序的底稿', () => {
     expect(line(draft['src/fees.py'], 18)).toBe('        return total');
     expect(line(draft['src/report.py'], 13)).toBe('    busiest = min(counts, key=counts.get)');
     expect(draft['README.md']).toBe(`${DISPATCH_DRAFTS['draft-1']['README.md']}\n${DRAFT_THREE_NOTE}\n`);
-    expect(draft['tests/test_station.py']!.match(/    def test_/g)).toHaveLength(8);
+    expect(draft['tests/test_station.py']!.match(/ {4}def test_/g)).toHaveLength(8);
   });
   it('第十关交付底稿：底稿三两处修好；第 21 行夹着一句话，第 26 行按到站那天算月份，周报第 12 行除以 6', () => {
     const draft = DISPATCH_DRAFTS['delivery-10'];
@@ -65,7 +65,7 @@ describe('派件程序的底稿', () => {
     expect(line(draft['src/report.py'], 12)).toBe('        text.append(f"{name}：{n} 件，日均 {round(n / 6, 1)} 件")');
     expect(draft['src/report.py']).toContain('busiest = max(');
     expect(draft['README.md']).toBe(`${DISPATCH_DRAFTS['draft-3']['README.md']}${DELIVERY_TEN_NOTE}\n`);
-    expect(draft['tests/test_station.py']!.match(/    def test_/g)).toHaveLength(10);
+    expect(draft['tests/test_station.py']!.match(/ {4}def test_/g)).toHaveLength(10);
   });
   it('第十关交付底稿两处修好、去掉那句话，就是第十一关开头的程序', () => {
     const draft = DISPATCH_DRAFTS['delivery-10'], eleven = anniversaryMorning('home');

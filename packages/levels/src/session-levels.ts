@@ -4,7 +4,8 @@ import { sessionControlDefinition } from './session-control';
 import { memoryDefinition } from './memory-level';
 import { skillsDefinition } from './skills-level';
 import { codingDefinition } from './coding-level';
+import { subagentsDefinition } from './subagents-level';
 import type { SessionLevelDefinition } from './session-level';
 
-export const SESSION_LEVELS: readonly SessionLevelDefinition[] = Object.freeze([sessionControlDefinition, contextManagementDefinition, skillsDefinition, memoryDefinition, codingDefinition]);
+export const SESSION_LEVELS: readonly SessionLevelDefinition[] = Object.freeze([sessionControlDefinition, contextManagementDefinition, skillsDefinition, memoryDefinition, codingDefinition, subagentsDefinition]);
 export const getSessionLevel = (levelId: string): SessionLevelDefinition | undefined => SESSION_LEVELS.find(definition => definition.level.id === levelId);

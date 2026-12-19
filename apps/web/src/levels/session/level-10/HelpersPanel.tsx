@@ -2,7 +2,7 @@
 // 左边帮手卡列表和“同时几个”，右边编辑一张卡；下面是三列的预演和“看帮手怎么干活”。预演不调用模型，不花钱。
 import { useEffect, useMemo, useState } from 'react';
 import { PERMISSION_EFFECT_LABEL, PERMISSION_EFFECTS, PERMISSION_LIMITS, SUBAGENT_LIMITS } from '@agent-learning/contracts';
-import type { HelperCard, PermissionSettings, ProjectTool, Roster } from '@agent-learning/contracts';
+import type { HelperCard, PermissionEffect, PermissionSettings, ProjectTool, Roster } from '@agent-learning/contracts';
 import type { RosterPlacement } from '../../../../../../packages/levels/src/roster-settings';
 import { looserThanHer } from '../../../../../../packages/levels/src/roster-settings';
 import { draftRule, KIND_CHOICES, MODE_ROWS, NEW_RULE, PRECEDENCE_NOTE, PREVIEW_OUTSIDE, PREVIEW_TOOLS, previewFiles } from '../level-09/permissions-view';
@@ -25,9 +25,12 @@ export interface HelpersPanelProps {
   locked: boolean;
   /** 改了名册：写回方案里的帮手名册组件。 */
   onChange(roster: Roster): void | Promise<void>;
+  /** 预演显示了一件：哪个帮手、哪样工具、哪个文件，最后怎样。引导拿它判断“预演过，结果是拒绝”。 */
+  onPreview?(shown: PreviewShown): void;
 }
+export interface PreviewShown { readonly card: HelperCard; readonly tool: ProjectTool; readonly path: string; readonly effect: PermissionEffect | 'none' }
 const NEW = -1;
-export function HelpersPanel({ placement, her, files, examples, locked, onChange }: HelpersPanelProps) {
+export function HelpersPanel({ placement, her, files, examples, locked, onChange, onPreview }: HelpersPanelProps) {
   const { roster } = placement, editable = placement.nodeId !== null && !locked;
   const [at, setAt] = useState<number>(roster.helpers.length ? 0 : NEW);
   const [draft, setDraft] = useState<HelperDraft>(() => roster.helpers[0] ? helperDraft(roster.helpers[0]) : { ...NEW_HELPER });
@@ -106,7 +109,7 @@ export function HelpersPanel({ placement, her, files, examples, locked, onChange
       </section>
     </div>
 
-    <HelperPreview roster={roster} her={her} files={files} />
+    <HelperPreview roster={roster} her={her} files={files} {...onPreview ? { onPreview } : {}} />
 
     <details className="helpers-loop"><summary>看帮手怎么干活</summary>
       <p className="permission-note">这是第四关搭的那个循环，帮手跑的就是它，不用你搭。只读。</p>
@@ -117,12 +120,13 @@ export function HelpersPanel({ placement, her, files, examples, locked, onChange
 
 const CUSTOM = '__custom';
 /** 三列预演：选一个帮手、一样工具、一个文件，看她的门禁、帮手的门禁、最后。 */
-function HelperPreview({ roster, her, files }: { roster: Roster; her: PermissionSettings | null; files: readonly string[] }) {
+function HelperPreview({ roster, her, files, onPreview }: { roster: Roster; her: PermissionSettings | null; files: readonly string[]; onPreview?(shown: PreviewShown): void }) {
   const [name, setName] = useState(roster.helpers[0]?.name ?? '');
   const card = roster.helpers.find(item => item.name === name) ?? roster.helpers[0];
   const [tool, setTool] = useState<ProjectTool>(PREVIEW_TOOLS[3]!.tool), [file, setFile] = useState(files.includes('src/report.py') ? 'src/report.py' : files[0] ?? PREVIEW_OUTSIDE), [custom, setCustom] = useState('');
   const needsPath = PREVIEW_TOOLS.find(item => item.tool === tool)!.needsPath, path = file === CUSTOM ? custom : file;
   const preview = useMemo(() => card ? stackedPreview(her, card, tool, path) : null, [her, card, tool, path]);
+  useEffect(() => { if (card && preview) onPreview?.({ card, tool, path, effect: preview.effect }); }, [preview]);
   return <section aria-labelledby="helper-preview">
     <h3 id="helper-preview">预演</h3>
     <p className="permission-note">选一个帮手、一件事，马上看两道门禁各怎么说、最后怎样。不调用模型，不花钱。{her === null ? '她的权限设置还没接上，她那道只有平台边界。' : ''}</p>

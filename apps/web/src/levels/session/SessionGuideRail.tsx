@@ -6,7 +6,7 @@ import type { ReactionKey } from '../../story';
 import { Icon } from '../../ui/Icon';
 import { ProblemList } from '../guide/ProblemList';
 import type { LookupEntry } from '../canvas/lookup';
-import type { SessionGuidedLevel, SessionGuideStep, SessionGuideTask, SessionGuideView, SessionPage } from './guide';
+import type { SessionGuidedLevel, SessionGuideStep, SessionGuideTask, SessionGuideView, SessionPage, SessionSight } from './guide';
 import '../canvas/guide.css';
 
 const HIDDEN_KEY = 'agent-learning-guide-hidden';
@@ -32,7 +32,10 @@ export interface SessionGuideRailProps {
   skip(step: SessionGuideStep): void;
   skipIntro(): void;
   compare(): void;
-  /** 最后一个任务：收好信。 */
+  /** 看的一步打开页面给的窗口（第十关：三本意见簿、冲突回放）：按钮上的字，按看的是什么找。 */
+  views?: Partial<Record<SessionSight, string>>;
+  openView?(sight: SessionSight): void;
+  /** 最后一个任务：收好信（第十关是“收工”，字在 level.finish）。 */
   finish(): void;
   next(): void;
   replayOpening(): void;
@@ -104,16 +107,18 @@ function GuideBody(p: SessionGuideRailProps) {
 function StepNow({ step, hint, trouble, ...p }: SessionGuideRailProps & { step: SessionGuideStep; hint: string; trouble: string | null }) {
   const named = useNamed(), skippable = Boolean(step.trial || step.skippable);
   const go = step.go && step.go !== p.page ? step.go : null, compare = step.look === 'compare', finish = step.id === 'finish' && p.view.number === p.level.tasks.length;
+  const sight = step.look && p.views?.[step.look] && p.openView ? step.look : null;
   return <>
     {hint && <p>{named(hint)}</p>}
     {step.trial && <p className="session-guide-free">这一次不核对，跑出什么样都行。</p>}
     {trouble && <details><summary>卡住了</summary><p>{named(trouble)}</p></details>}
     {step.more && <details><summary>{step.more[0]}</summary><p>{named(step.more[1])}</p></details>}
-    {(go || compare || finish || skippable || p.help) && <div className="guide-step-actions">
+    {(go || compare || finish || sight || skippable || p.help) && <div className="guide-step-actions">
       {p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={p.help.run}>帮我做这一步</button>}
-      {finish && <button type="button" className="primary" disabled={p.busy} onClick={p.finish}>收好信</button>}
+      {finish && <button type="button" className="primary" disabled={p.busy} onClick={p.finish}>{p.level.finish ?? '收好信'}</button>}
       {compare && <button type="button" className="primary" onClick={p.compare}>对照</button>}
-      {go && <button type="button" className={finish || compare ? undefined : 'primary'} onClick={() => p.go(go)}>去{SESSION_PAGE_NAMES[go]}</button>}
+      {sight && <button type="button" className="primary" onClick={() => p.openView!(sight)}>{p.views![sight]}</button>}
+      {go && <button type="button" className={finish || compare || sight ? undefined : 'primary'} onClick={() => p.go(go)}>去{SESSION_PAGE_NAMES[go]}</button>}
       {skippable && <button type="button" className="guide-link" disabled={p.busy} onClick={() => p.skip(step)}>跳过这一步</button>}
     </div>}
   </>;

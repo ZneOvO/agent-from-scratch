@@ -12,8 +12,11 @@ import type { Trial } from '../guide/trials';
 
 /** 会话关的几页。去掉了“课程”页，它的内容进了引导和随手查。 */
 export type SessionPage = 'kernel' | 'skills' | 'memory' | 'project' | 'permissions' | 'helpers' | 'sessions' | 'delivery';
-/** 打开过就算看过的地方：几页，加上会话页里能展开的几块，和“对照”；第九关加上项目页的“改动”和权限页的“预演”。 */
-export type SessionSight = SessionPage | 'context' | 'browse' | 'requests' | 'inputs' | 'history' | 'compare' | 'changes' | 'preview';
+/**
+ * 打开过就算看过的地方：几页，加上会话页里能展开的几块，和“对照”；第九关加上项目页的“改动”和权限页的“预演”；
+ * 第十关加上三本意见簿、会话页的时间线、任务 4 的冲突回放（意见簿和回放是页面给的窗口，见 page.ts 的 views）。
+ */
+export type SessionSight = SessionPage | 'context' | 'browse' | 'requests' | 'inputs' | 'history' | 'compare' | 'changes' | 'preview' | 'books' | 'timeline' | 'replay';
 export interface SessionPortRef { readonly nodeId: string; readonly kind: 'entry' | 'exit' | 'input' | 'output'; readonly port: string }
 /**
  * 接线的一步要接哪里。写一个标识，就是这个组件的全部端口；写对象，就是一个端口：
@@ -124,6 +127,8 @@ export interface SessionCompare {
   readonly before: string; readonly after: string;
   /** 之前那次没跑或者跳过了，左栏写的话。不写就是“没试”。 */
   readonly missing?: string;
+  /** 之前那次不是一次运行，是页面给的一个窗口（第十关任务 4 的冲突回放）：左栏放它。 */
+  readonly beforeView?: SessionSight;
   runs(now: SessionGuideNow): { readonly before: SessionRunRef | null; readonly after: SessionRunRef | null };
 }
 export interface SessionGuideTask {
@@ -155,6 +160,8 @@ export interface SessionGuidedLevel {
   readonly tasks: readonly SessionGuideTask[];
   /** 引导顶上的问题清单。任务从 1 数，导入也算一个。 */
   readonly problems?: readonly GuideProblem[];
+  /** 最后一个任务收尾那一步按钮上的字。不写是“收好信”（第十关没有来信，是“收工”）。 */
+  readonly finish?: string;
   /** 前面任务做好的东西后来缺了，就在当前任务前面插这些步。 */
   readonly repairs: readonly (SessionGuideStep & { /** 从第几个任务起才算缺，到第几个任务为止。 */ readonly from: number; readonly until?: number; needed(now: SessionGuideNow): boolean })[];
 }
@@ -238,7 +245,7 @@ export interface SessionGuideProgress {
   readonly looked: readonly SessionSight[]; readonly skipped: readonly string[];
   readonly finished: boolean;
 }
-const SIGHTS: readonly string[] = ['kernel', 'skills', 'memory', 'project', 'permissions', 'helpers', 'sessions', 'delivery', 'context', 'browse', 'requests', 'inputs', 'history', 'compare', 'changes', 'preview'];
+const SIGHTS: readonly string[] = ['kernel', 'skills', 'memory', 'project', 'permissions', 'helpers', 'sessions', 'delivery', 'context', 'browse', 'requests', 'inputs', 'history', 'compare', 'changes', 'preview', 'books', 'timeline', 'replay'];
 /** 读草稿里的进度（fieldValues.sessionGuide，会话关的草稿没有 teachingState）。没有、坏了或者落在方案轮次前面，都从这一轮的任务开始。先跑的那几次另记在 fieldValues.trials。 */
 export function sessionGuideProgress(state: JsonObject, level: SessionGuidedLevel, round: number): SessionGuideProgress {
   const value = state.sessionGuide as JsonValue | undefined, floor = firstTaskOfRound(level, round);
