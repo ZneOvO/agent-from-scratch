@@ -12,7 +12,7 @@ export { subagentsRule } from './subagents-submission';
 export type { DeliveryCheckOptions, DeliveryRule, WorkInspection } from './delivery-check';
 export { gradeCanvasRun, canvasReturnedHistory } from './canvas';
 export type { CanvasGrade, CanvasGradePayload } from './canvas';
-export { judgeAnniversaryTrial } from './anniversary-judge';
+export { judgeAnniversaryMorning, judgeAnniversaryTrial } from './anniversary-judge';
 export { AnniversaryIncompleteError, runAnniversaryTrial } from './anniversary-trial';
 export type { AnniversaryHalfInput, AnniversaryTrialDriver, AnniversaryTrialOutcome } from './anniversary-trial';
 export { canRehearse, rehearseAnniversary, REHEARSAL_ONLY_PRACTICE } from './anniversary-rehearsal';

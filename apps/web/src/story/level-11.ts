@@ -46,4 +46,10 @@ export const levelElevenScenes = {
       { kind: 'say', text: '先彩排一遍吧，看看哪里会断。' },
     ],
   },
+  'level-11/closing': {
+    title: '第十一关 · 毕业', done: '毕业',
+    steps: [
+      { kind: 'say', text: '周年庆办完了。站长，以后的活您尽管派。' },
+    ],
+  },
 } satisfies Record<string, Scene>;

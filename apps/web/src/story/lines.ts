@@ -11,6 +11,7 @@ import { levelSevenReactions, levelSevenScenes } from './level-07';
 import { levelEightReactions, levelEightScenes } from './level-08';
 import { levelNineReactions, levelNineScenes } from './level-09';
 import { levelTenReactions, levelTenScenes } from './level-10';
+import { levelElevenReactions, levelElevenScenes } from './level-11';
 
 /** 干活时的反应：一句话，和说这句话时的样子。 */
 export interface Reaction { text: string; state: EmployeeState }
@@ -23,8 +24,8 @@ export type Step =
 /** 一段剧情。`done` 是最后一句的按钮文字。 */
 export interface Scene { title: string; done: string; steps: readonly Step[] }
 
-const REACTIONS = { ...commonReactions, ...levelOneReactions, ...levelTwoReactions, ...levelThreeReactions, ...levelFourReactions, ...levelFiveReactions, ...levelSixReactions, ...levelSevenReactions, ...levelEightReactions, ...levelNineReactions, ...levelTenReactions };
-const SCENES = { ...levelOneScenes, ...levelTwoScenes, ...levelThreeScenes, ...levelFourScenes, ...levelFiveScenes, ...levelSixScenes, ...levelSevenScenes, ...levelEightScenes, ...levelNineScenes, ...levelTenScenes };
+const REACTIONS = { ...commonReactions, ...levelOneReactions, ...levelTwoReactions, ...levelThreeReactions, ...levelFourReactions, ...levelFiveReactions, ...levelSixReactions, ...levelSevenReactions, ...levelEightReactions, ...levelNineReactions, ...levelTenReactions, ...levelElevenReactions };
+const SCENES = { ...levelOneScenes, ...levelTwoScenes, ...levelThreeScenes, ...levelFourScenes, ...levelFiveScenes, ...levelSixScenes, ...levelSevenScenes, ...levelEightScenes, ...levelNineScenes, ...levelTenScenes, ...levelElevenScenes };
 /** 自我介绍的内容跟着员工走，所以不在 SCENES 里。 */
 const INTRO = 'employee/intro';
 

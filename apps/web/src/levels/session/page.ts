@@ -2,7 +2,11 @@
 // 轮次、主题、接线范围、交付要选哪几次运行，都在关卡定义里（packages/levels/src/session-level.ts），这里不重复。
 // 页面的骨架（课程、接线、会话、作品与评测四页）由 SessionWorkspace 统一提供。
 import type { ComponentType } from 'react';
-import type { HelperCard, MemoryTool, Message, ProjectDraftId, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
+import type { AnniversaryRound, HelperCard, MemoryTool, Message, ProjectDraftId, RoundLock, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
+import type { WorkspaceServices } from '../../WorkspaceApp';
+import type { SessionControl } from '../../local-backend/session-control';
+import type { StartConfiguration } from '../../workspace/session-db';
+import type { AnniversaryBoard, BoardState } from './level-11/board';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import type { ExampleSkill } from '../../../../../packages/levels/src/example-skills';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
@@ -10,7 +14,7 @@ import type { SessionContextStatus } from '../../local-backend/context-status';
 import type { SessionControlState } from '../../local-backend/session-control';
 import type { ReactionKey, SceneKey } from '../../story';
 import type { Trial } from '../guide/trials';
-import type { SessionGuideNow, SessionRunRef, SessionSight } from './guide';
+import type { SessionGuideNow, SessionPage, SessionRunRef, SessionSight } from './guide';
 import type { SessionOutput } from './presentation';
 
 /** 学习者在一轮里读到的文字。写法见学习者用语标准（docs/plans/learner-experience/standards.md）。 */
@@ -96,6 +100,44 @@ export interface SessionView {
   readonly title: string;
   readonly View: ComponentType<{ now: SessionGuideNow }>;
 }
+/** 第十一关的几块拿到的东西：那块板、现在的方案、怎么预检、怎么锁、怎么记通关。页面统一给。 */
+export interface AnniversaryHost {
+  readonly services: WorkspaceServices; readonly workspaceId: string; readonly control: SessionControl;
+  readonly board: AnniversaryBoard; readonly now: BoardState;
+  readonly solution: SolutionSpec; readonly archives: readonly SessionArchive[];
+  /** 这一页现在不能动：只读、正在保存、教程挡着，或者正在彩排、评测、练习。 */
+  readonly locked: boolean;
+  /** 练习的一次正在跑。 */
+  readonly running: boolean;
+  /** 用现在的方案预检，电话次数换成 maxModelCalls。 */
+  configure(maxModelCalls: number): Promise<StartConfiguration>;
+  /** 会话页上调的一次运行最多打几次电话。 */
+  maxModelCalls(): number;
+  /** 开始评测时锁住的方案和模型（照现在的方案和模型算）。 */
+  lock(): Promise<RoundLock>;
+  /** 评测途中再问：方案、模型还是不是开始时那样。 */
+  lockNow(locked: RoundLock): RoundLock;
+  look(sight: SessionSight): void;
+  go(page: SessionPage): void;
+  /** 做一件事：出错时在页面上写一句。 */
+  act(work: () => Promise<void>): void;
+  /** 新开一个练习的会话并选中。 */
+  open(name: string, topic: string): Promise<void>;
+  /** 交付通过（真的模型跑的）：写正式记录、存通关。 */
+  passed(round: AnniversaryRound): Promise<void>;
+}
+/** 第十一关才有：题目页、会话页上方、项目页的三个样子、接线页的写死检查、帮手页“没人在旁边那组”、交付页。 */
+export interface AnniversaryLesson {
+  board(services: WorkspaceServices, workspaceId: string): AnniversaryBoard;
+  /** 项目页看哪一格：练习那份。 */
+  projectKey(workspaceId: string): string;
+  readonly Questions: ComponentType<{ host: AnniversaryHost }>;
+  readonly Sessions: ComponentType<{ host: AnniversaryHost }>;
+  readonly Project: ComponentType<{ host: AnniversaryHost; refreshKey?: unknown }>;
+  readonly Kernel: ComponentType<{ host: AnniversaryHost }>;
+  readonly Helpers: ComponentType<{ host: AnniversaryHost }>;
+  readonly Delivery: ComponentType<{ host: AnniversaryHost }>;
+}
 /** 有剧情的关卡才有。台词在 src/story，这里只说什么时候放哪一句。 */
 export interface LevelStory { readonly opening: SceneKey; readonly closing: SceneKey; reaction(progress: SessionProgress): ReactionKey | null }
 export interface SessionLevelPage {
@@ -123,6 +165,9 @@ export interface SessionLevelPage {
   readonly memory?: MemoryLesson;
   readonly project?: ProjectLesson;
   readonly helpers?: HelperLesson;
+  readonly anniversary?: AnniversaryLesson;
+  /** 这一关自己叫法不同的几页（第十一关的“交付”）。 */
+  readonly pageNames?: Partial<Record<SessionPage, string>>;
   readonly story?: LevelStory;
   /** 引导里“看”的一步打开的窗口，按看的是什么找。 */
   readonly views?: Partial<Record<SessionSight, SessionView>>;

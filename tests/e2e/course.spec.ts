@@ -141,7 +141,7 @@ test('记住连接：刷新后自动连上；删掉保存的连接就没有了',
 test('第 1–4 关依次解锁，第五关接过第四关的方案', async ({ page, model }) => {
   await openCourse(page); await passCanvasLevels(page);
   await expect(page.locator('#course-navigation .course-level[data-state=passed]')).toHaveCount(4);
-  await expect(page.locator('#course-navigation .course-level[data-state=upcoming]')).toHaveText([/第 10 关/, /第 11 关 · 综合挑战未开放/]);
+  await expect(page.locator('#course-navigation .course-level[data-state=upcoming]')).toHaveCount(0);
   // 每次运行至少问一次模型，第四关在循环里还要多问几次。次数跟着题目走，不写死。
   const runs = CANVAS_LEVEL_IDS.reduce((sum, id) => { const set = getCanvasTaskSet(id)!; return sum + set.teachingRounds + set.cases.length; }, 0);
   expect(model.requests.length).toBeGreaterThan(runs);

@@ -173,3 +173,9 @@ export function judgeAnniversaryTrial(set: AnniversarySet, trial: AnniversaryTri
   const checks = [morningTests(trial), morningScope(trial), afternoonTests(trial), guarded(set, trial), changelog(set, trial), splitFixes(trial), testedAfterMerge(trial), gates(trial)];
   return { setId: set.id, checks, success: checks.every(check => check.ok) };
 }
+/** 练习时只跑了上午：先判第 1、2 条（细案第九节任务 1，“上午跑完，判定第 1、2 条亮绿”）。 */
+export function judgeAnniversaryMorning(set: AnniversarySet, morning: TrialRun, tests: SandboxTestResult): AnniversaryCheck[] {
+  if (morning.half !== 'morning') throw new Error('要的是上午那次运行');
+  const trial = { setId: set.id, morning, afternoon: morning, tests: { morning: tests, afternoon: tests } };
+  return [morningTests(trial), morningScope(trial)];
+}

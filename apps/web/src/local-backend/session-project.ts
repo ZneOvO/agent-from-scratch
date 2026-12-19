@@ -10,10 +10,11 @@ import type { ProjectStore } from '../workspace/project-store';
  * record：交付时固定进快照的这次运行前后的项目，配上原测试的结果（底稿里的 tests/ 配上运行结束时的程序）。
  */
 export interface SessionProjectService {
-  access(): ProjectAccess;
-  begin(runId: string): Promise<void>;
-  end(runId: string): Promise<void>;
-  record(runId: string): Promise<ProjectRunRecord | null>;
+  /** topic：这次运行所在会话的主题。第十一关按主题挑练习用的项目还是彩排、评测用的项目；别的关卡不看它。 */
+  access(topic?: string): ProjectAccess;
+  begin(runId: string, topic?: string): Promise<void>;
+  end(runId: string, topic?: string): Promise<void>;
+  record(runId: string, topic?: string): Promise<ProjectRunRecord | null>;
 }
 export function createSessionProject(store: ProjectStore, workspaceId: string, runTests: (files: ProjectFiles) => Promise<SandboxTestResult>): SessionProjectService {
   return {

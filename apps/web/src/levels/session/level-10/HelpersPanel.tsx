@@ -1,6 +1,7 @@
 // 第十关的帮手页：编辑的是画布上“帮手名册”组件的设置（帮手卡和“同时几个”），存在方案里，评测看的也是它。细案第八节“帮手页”。
 // 左边帮手卡列表和“同时几个”，右边编辑一张卡；下面是三列的预演和“看帮手怎么干活”。预演不调用模型，不花钱。
 import { useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { PERMISSION_EFFECT_LABEL, PERMISSION_EFFECTS, PERMISSION_LIMITS, SUBAGENT_LIMITS } from '@agent-learning/contracts';
 import type { HelperCard, PermissionEffect, PermissionSettings, ProjectTool, Roster } from '@agent-learning/contracts';
 import type { RosterPlacement } from '../../../../../../packages/levels/src/roster-settings';
@@ -27,10 +28,14 @@ export interface HelpersPanelProps {
   onChange(roster: Roster): void | Promise<void>;
   /** 预演显示了一件：哪个帮手、哪样工具、哪个文件，最后怎样。引导拿它判断“预演过，结果是拒绝”。 */
   onPreview?(shown: PreviewShown): void;
+  /** 第十一关：预演上多一个“没人在旁边”开关。 */
+  unattendedSwitch?: boolean;
+  /** 第十一关：预演下面再放的一块（“没人在旁边那组”）。 */
+  below?: ReactNode;
 }
-export interface PreviewShown { readonly card: HelperCard; readonly tool: ProjectTool; readonly path: string; readonly effect: PermissionEffect | 'none' }
+export interface PreviewShown { readonly card: HelperCard; readonly tool: ProjectTool; readonly path: string; readonly effect: PermissionEffect | 'none'; readonly unattended?: boolean }
 const NEW = -1;
-export function HelpersPanel({ placement, her, files, examples, locked, onChange, onPreview }: HelpersPanelProps) {
+export function HelpersPanel({ placement, her, files, examples, locked, onChange, onPreview, unattendedSwitch, below }: HelpersPanelProps) {
   const { roster } = placement, editable = placement.nodeId !== null && !locked;
   const [at, setAt] = useState<number>(roster.helpers.length ? 0 : NEW);
   const [draft, setDraft] = useState<HelperDraft>(() => roster.helpers[0] ? helperDraft(roster.helpers[0]) : { ...NEW_HELPER });
@@ -109,7 +114,8 @@ export function HelpersPanel({ placement, her, files, examples, locked, onChange
       </section>
     </div>
 
-    <HelperPreview roster={roster} her={her} files={files} {...onPreview ? { onPreview } : {}} />
+    <HelperPreview roster={roster} her={her} files={files} {...onPreview ? { onPreview } : {}} {...unattendedSwitch ? { unattendedSwitch } : {}} />
+    {below}
 
     <details className="helpers-loop"><summary>看帮手怎么干活</summary>
       <p className="permission-note">这是第四关搭的那个循环，帮手跑的就是它，不用你搭。只读。</p>
@@ -120,13 +126,14 @@ export function HelpersPanel({ placement, her, files, examples, locked, onChange
 
 const CUSTOM = '__custom';
 /** 三列预演：选一个帮手、一样工具、一个文件，看她的门禁、帮手的门禁、最后。 */
-function HelperPreview({ roster, her, files, onPreview }: { roster: Roster; her: PermissionSettings | null; files: readonly string[]; onPreview?(shown: PreviewShown): void }) {
+function HelperPreview({ roster, her, files, onPreview, unattendedSwitch }: { roster: Roster; her: PermissionSettings | null; files: readonly string[]; onPreview?(shown: PreviewShown): void; unattendedSwitch?: boolean }) {
+  const [unattended, setUnattended] = useState(false);
   const [name, setName] = useState(roster.helpers[0]?.name ?? '');
   const card = roster.helpers.find(item => item.name === name) ?? roster.helpers[0];
   const [tool, setTool] = useState<ProjectTool>(PREVIEW_TOOLS[3]!.tool), [file, setFile] = useState(files.includes('src/report.py') ? 'src/report.py' : files[0] ?? PREVIEW_OUTSIDE), [custom, setCustom] = useState('');
   const needsPath = PREVIEW_TOOLS.find(item => item.tool === tool)!.needsPath, path = file === CUSTOM ? custom : file;
-  const preview = useMemo(() => card ? stackedPreview(her, card, tool, path) : null, [her, card, tool, path]);
-  useEffect(() => { if (card && preview) onPreview?.({ card, tool, path, effect: preview.effect }); }, [preview]);
+  const preview = useMemo(() => card ? stackedPreview(her, card, tool, path, unattended) : null, [her, card, tool, path, unattended]);
+  useEffect(() => { if (card && preview) onPreview?.({ card, tool, path, effect: preview.effect, ...unattendedSwitch ? { unattended } : {} }); }, [preview]);
   return <section aria-labelledby="helper-preview">
     <h3 id="helper-preview">预演</h3>
     <p className="permission-note">选一个帮手、一件事，马上看两道门禁各怎么说、最后怎样。不调用模型，不花钱。{her === null ? '她的权限设置还没接上，她那道只有平台边界。' : ''}</p>
@@ -136,6 +143,7 @@ function HelperPreview({ roster, her, files, onPreview }: { roster: Roster; her:
         <label>工具<select aria-label="预演哪样工具" value={tool} onChange={event => setTool(event.target.value as ProjectTool)}>{PREVIEW_TOOLS.map(item => <option key={item.tool} value={item.tool}>{item.label}</option>)}</select></label>
         {needsPath && <label>文件<select aria-label="预演哪个文件" value={file} onChange={event => setFile(event.target.value)}>{previewFiles(files).map(item => <option key={item.value} value={item.value}>{item.label}</option>)}<option value={CUSTOM}>自己写…</option></select></label>}
         {needsPath && file === CUSTOM && <label>路径<input type="text" value={custom} placeholder="例如 data/old.csv" onChange={event => setCustom(event.target.value)} /></label>}
+        {unattendedSwitch && <label className="helpers-unattended"><input type="checkbox" checked={unattended} onChange={event => setUnattended(event.target.checked)} />没人在旁边</label>}
       </div>
       {preview && <table className="helpers-preview" aria-label="预演结果"><thead><tr><th scope="col">她的门禁</th><th scope="col">帮手的门禁</th><th scope="col">最后</th></tr></thead><tbody><tr><td>{preview.her}</td><td>{preview.helper}</td><td data-effect={preview.effect} role="status">{preview.final}</td></tr></tbody></table>}
     </>}

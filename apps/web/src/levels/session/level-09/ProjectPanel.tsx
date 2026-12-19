@@ -73,8 +73,13 @@ export interface ProjectPanelProps {
   openChanges?: unknown;
   /** 第十关：“副本和合并”一栏。count 是记录里改程序的帮手有几个。不给就没有这一栏（第九关）。 */
   copies?: { count: number; view: ReactNode };
+  /**
+   * 第十一关：项目不是派件程序的底稿，是一份题的几个样子（上午底稿、上午做完、下午开始）。
+   * 改动照这个样子比；“恢复底稿”换成 toolbar 里的几个按钮；below 放在文件下面（改动记录标对错）。
+   */
+  stage?: { name: string; baseline: ProjectFiles; toolbar: ReactNode; below?: ReactNode };
 }
-export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refreshKey, onChange, onTested, onView, openChanges, copies }: ProjectPanelProps) {
+export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refreshKey, onChange, onTested, onView, openChanges, copies, stage }: ProjectPanelProps) {
   const [state, setState] = useState<ProjectState | null>(null), [view, setView] = useState<'files' | 'changes' | 'copies'>(openChanges ? 'changes' : 'files');
   useEffect(() => { if (openChanges) setView('changes'); }, [openChanges]);
   useEffect(() => { if (view !== 'copies') onView?.(view); }, [view]);
@@ -84,10 +89,10 @@ export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refr
   useEffect(() => { let live = true; void store.read(workspaceId).then(next => { if (live) setState(next); }); return () => { live = false; }; }, [store, workspaceId, locked, refreshKey]);
   // 运行开始时收起“再点一次确认”，运行中这一页只能看。
   useEffect(() => { if (locked) setConfirming(false); }, [locked]);
-  const baseline = DISPATCH_DRAFTS[draft], draftName = PROJECT_DRAFT_NAMES[draft];
+  const baseline = stage?.baseline ?? DISPATCH_DRAFTS[draft], draftName = stage?.name ?? PROJECT_DRAFT_NAMES[draft];
   const changes = useMemo(() => state ? projectChanges(baseline, state.files) : [], [baseline, state]);
   const shown = state && selected !== null && state.files[selected] !== undefined ? selected
-    : state ? (state.files['src/dispatch.py'] !== undefined ? 'src/dispatch.py' : Object.keys(state.files).sort()[0] ?? null) : null;
+    : state ? (state.files['src/dispatch.py'] !== undefined && !stage ? 'src/dispatch.py' : state.files['CHANGELOG.md'] !== undefined ? 'CHANGELOG.md' : Object.keys(state.files).sort()[0] ?? null) : null;
   const pristine = state !== null && state.baseline === draft && !changes.length;
 
   const test = useCallback(async () => {
@@ -109,13 +114,13 @@ export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refr
 
   const disabled = locked || busy || testing || !state;
   return <div className="project-panel">
-    <p className="project-lead"><strong>这是派件程序。这里只能看，不能改；改程序的是员工。</strong></p>
+    <p className="project-lead"><strong>{stage ? '这是周年庆要改的程序。' : '这是派件程序。'}这里只能看，不能改；改程序的是员工。</strong></p>
     {locked && <p className="session-readonly">正在运行，程序暂时不能动。</p>}
     <div className="actions project-toolbar">
       <button type="button" className="primary" disabled={disabled || !runTests} onClick={() => void test()}>{testing ? '正在跑测试…' : '跑测试'}</button>
-      {confirming ? <><span className="project-confirm">现在的改动会丢掉。</span><button type="button" className="danger" disabled={disabled} onClick={() => void restore()}>确认恢复</button><button type="button" disabled={busy} onClick={() => setConfirming(false)}>不恢复了</button></>
+      {stage ? stage.toolbar : confirming ? <><span className="project-confirm">现在的改动会丢掉。</span><button type="button" className="danger" disabled={disabled} onClick={() => void restore()}>确认恢复</button><button type="button" disabled={busy} onClick={() => setConfirming(false)}>不恢复了</button></>
         : <button type="button" disabled={disabled || pristine} onClick={() => setConfirming(true)}>恢复底稿</button>}
-      <span className="project-note">当前任务的底稿：{draftName}</span>
+      <span className="project-note">{stage ? `改动照这个样子比：${draftName}` : `当前任务的底稿：${draftName}`}</span>
     </div>
     {!runTests && <p className="project-note">这次打开的页面连不上测试沙箱，跑不了测试。</p>}
     {runTests && !tested && <p className="project-note">跑测试最多等 {TEST_SECONDS} 秒。第一次要先加载 Python，会慢一些。</p>}
@@ -131,6 +136,7 @@ export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refr
     {state && <div role="tabpanel" className="project-view">
       {view === 'files' ? <Files files={state.files} selected={shown} onSelect={setSelected} /> : view === 'copies' && copies ? copies.view : <Changes changes={changes} draftName={draftName} />}
     </div>}
+    {stage?.below}
     {message && <p className="project-message" role="status">{message}</p>}
   </div>;
 }

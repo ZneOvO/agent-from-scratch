@@ -11,7 +11,7 @@ import '../canvas/guide.css';
 
 const HIDDEN_KEY = 'agent-learning-guide-hidden';
 const storedHidden = () => { try { return globalThis.localStorage.getItem(HIDDEN_KEY) === '1'; } catch { return false; } };
-export const SESSION_PAGE_NAMES: Readonly<Record<SessionPage, string>> = { kernel: '接线', skills: 'Skill', memory: '记忆', project: '项目', permissions: '权限', helpers: '帮手', sessions: '会话', delivery: '作品与评测' };
+export const SESSION_PAGE_NAMES: Readonly<Record<SessionPage, string>> = { kernel: '接线', skills: 'Skill', memory: '记忆', project: '项目', permissions: '权限', helpers: '帮手', sessions: '会话', delivery: '作品与评测', questions: '题目' };
 
 export interface SessionGuideRailProps {
   level: SessionGuidedLevel; view: SessionGuideView;
@@ -34,6 +34,8 @@ export interface SessionGuideRailProps {
   compare(): void;
   /** 看的一步打开页面给的窗口（第十关：三本意见簿、冲突回放）：按钮上的字，按看的是什么找。 */
   views?: Partial<Record<SessionSight, string>>;
+  /** 这一关自己叫法不同的几页（第十一关的“交付”）。 */
+  pageNames?: Partial<Record<SessionPage, string>>;
   openView?(sight: SessionSight): void;
   /** 最后一个任务：收好信（第十关是“收工”，字在 level.finish）。 */
   finish(): void;
@@ -118,7 +120,7 @@ function StepNow({ step, hint, trouble, ...p }: SessionGuideRailProps & { step: 
       {finish && <button type="button" className="primary" disabled={p.busy} onClick={p.finish}>{p.level.finish ?? '收好信'}</button>}
       {compare && <button type="button" className="primary" onClick={p.compare}>对照</button>}
       {sight && <button type="button" className="primary" onClick={() => p.openView!(sight)}>{p.views![sight]}</button>}
-      {go && <button type="button" className={finish || compare || sight ? undefined : 'primary'} onClick={() => p.go(go)}>去{SESSION_PAGE_NAMES[go]}</button>}
+      {go && <button type="button" className={finish || compare || sight ? undefined : 'primary'} onClick={() => p.go(go)}>去{p.pageNames?.[go] ?? SESSION_PAGE_NAMES[go]}</button>}
       {skippable && <button type="button" className="guide-link" disabled={p.busy} onClick={() => p.skip(step)}>跳过这一步</button>}
     </div>}
   </>;
