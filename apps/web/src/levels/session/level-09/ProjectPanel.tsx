@@ -2,6 +2,7 @@
 // 文件只能看不能改（学习者不写代码）；改动和当前任务的底稿比；跑测试在另一个来源的沙箱里跑；恢复底稿先确认一次。运行中锁住。
 // 程序存在浏览器里（workspace/project-store.ts），五个项目工具和这一页看的是同一份。
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { PROJECT_DRAFT_NAMES, sameUnder, withBaselineTests } from '@agent-learning/contracts';
 import type { ProjectDraftId, ProjectFiles, ProjectState, SandboxTestResult } from '@agent-learning/contracts';
 import { DISPATCH_DRAFTS } from '../../../../../../packages/levels/src/dispatch-program';
@@ -70,11 +71,13 @@ export interface ProjectPanelProps {
   onView?(view: 'files' | 'changes'): void;
   /** 换一个不为空的值，就翻到“改动”。演示里“帮我做这一步”用。 */
   openChanges?: unknown;
+  /** 第十关：“副本和合并”一栏。count 是记录里改程序的帮手有几个。不给就没有这一栏（第九关）。 */
+  copies?: { count: number; view: ReactNode };
 }
-export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refreshKey, onChange, onTested, onView, openChanges }: ProjectPanelProps) {
-  const [state, setState] = useState<ProjectState | null>(null), [view, setView] = useState<'files' | 'changes'>(openChanges ? 'changes' : 'files');
+export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refreshKey, onChange, onTested, onView, openChanges, copies }: ProjectPanelProps) {
+  const [state, setState] = useState<ProjectState | null>(null), [view, setView] = useState<'files' | 'changes' | 'copies'>(openChanges ? 'changes' : 'files');
   useEffect(() => { if (openChanges) setView('changes'); }, [openChanges]);
-  useEffect(() => { onView?.(view); }, [view]);
+  useEffect(() => { if (view !== 'copies') onView?.(view); }, [view]);
   const [selected, setSelected] = useState<string | null>(null), [tested, setTested] = useState<Tested | null>(null);
   const [testing, setTesting] = useState(false), [busy, setBusy] = useState(false), [confirming, setConfirming] = useState(false), [message, setMessage] = useState('');
   useEffect(() => { if (state) onChange?.(state); }, [state]);
@@ -123,9 +126,10 @@ export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refr
     <div className="project-tabs" role="tablist" aria-label="项目">
       <button type="button" role="tab" aria-selected={view === 'files'} onClick={() => setView('files')}>文件</button>
       <button type="button" role="tab" aria-selected={view === 'changes'} onClick={() => setView('changes')}>改动（{changes.length}）</button>
+      {copies && <button type="button" role="tab" aria-selected={view === 'copies'} onClick={() => setView('copies')}>副本和合并（{copies.count}）</button>}
     </div>
     {state && <div role="tabpanel" className="project-view">
-      {view === 'files' ? <Files files={state.files} selected={shown} onSelect={setSelected} /> : <Changes changes={changes} draftName={draftName} />}
+      {view === 'files' ? <Files files={state.files} selected={shown} onSelect={setSelected} /> : view === 'copies' && copies ? copies.view : <Changes changes={changes} draftName={draftName} />}
     </div>}
     {message && <p className="project-message" role="status">{message}</p>}
   </div>;

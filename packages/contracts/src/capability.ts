@@ -4,7 +4,7 @@ import type { Diagnostic, JsonObject, JsonValue, Result, Validator } from './com
 import type { BindingDescription, CallRecord, Message, ModelBinding, ModelDelta, ModelRequest, ModelResponse, ToolBinding, ToolInvocation, ToolResult } from './model';
 import type { ToolExecutionBinding } from './tool-loop';
 import type { PermissionAnswer, PermissionQuestion, PermissionSettings } from './permissions';
-import type { Roster } from './subagents';
+import type { HelperWorkspaces, Roster } from './subagents';
 import type { ContextMeasurement } from './wire-messages';
 import type { BudgetUsage, LimitSpec, PreparedRun, RunEventInput, RunHandle, RunObservation, RunReport, RunStatus, StepResult } from './runtime';
 import type { FlowSpec, NodeSpec, Program, SourceMap } from './solution';
@@ -111,6 +111,8 @@ export interface RuntimeDependencies {
    * 没有这一项（比如没人在看的运行）时，要问的请求按拒绝处理。
    */
   askPermission?(question: PermissionQuestion, signal: AbortSignal): Promise<PermissionAnswer>;
+  /** 第十关：改程序的帮手的工作副本（这一趟有项目时才有）。没有这一项，帮手直接改她这边的项目。 */
+  workspaces?: HelperWorkspaces;
 }
 export interface RuntimeService {
   start(prepared: PreparedRun, dependencies: RuntimeDependencies): Result<RunHandle>;

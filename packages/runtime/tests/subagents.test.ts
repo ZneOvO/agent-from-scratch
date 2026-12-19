@@ -5,7 +5,7 @@ import {
   DELEGATE_DECLARATION, DELEGATE_ERROR, DELEGATE_PARAMETERS, DELEGATE_TOOL, HELPER_MEMORY_INTRO, PERMISSION_ERROR, PERMISSION_RECORD, PreparedRunSchema, PROJECT_TOOLS, TOOL_USE_DELEGATE_VERSION
 } from '@agent-learning/contracts';
 import type {
-  CapabilityExecutor, CapabilityRegistry, HelperCard, InputRef, JsonObject, ModelRequest, ModelResponse, NodeSpec, PermissionAnswer, PermissionQuestion, PermissionSettings,
+  CapabilityExecutor, CapabilityRegistry, HelperCard, HelperCopyOutcome, HelperWorkspaces, InputRef, JsonObject, ModelRequest, ModelResponse, NodeSpec, PermissionAnswer, PermissionQuestion, PermissionSettings,
   RunReport, Roster, RunEvent, ToolRequest, ToolResult
 } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../../capabilities/src';
@@ -44,6 +44,7 @@ interface Options {
   limits?: Record<string, number>;
   helperTimeoutMs?: number;
   usage?: (agentId: string) => ModelResponse['usage'];
+  workspaces?: HelperWorkspaces;
 }
 /** “她打电话 → Tool Use 2.2.0 → 记下结果”，跑几批就重复几轮。Tool Use 用的是正式注册的那个，名册从常量接进来。 */
 function start(options: Options) {
@@ -95,6 +96,7 @@ function start(options: Options) {
       executed.push({ agent: context.agentId, id });
       return options.tool ? options.tool(invocation.request, context.agentId) : { status: 'success', tool_call_id: id, callId: `tool-${context.agentId}-${id}`, value: `内容：${id}` };
     } },
+    ...(options.workspaces ? { workspaces: options.workspaces } : {}),
     ...(options.ask ? { askPermission: async (question: PermissionQuestion, signal: AbortSignal) => { questions.push(question); return options.ask!(question, signal); } } : {})
   });
   if (!started.ok) throw Error(JSON.stringify(started.diagnostics));
@@ -350,5 +352,77 @@ describe('门禁怎么叠', () => {
     answers[1]!.resolve('once');
     await run.done;
     expect(run.questions.map(item => item.helper).sort()).toEqual(['修周报的', '改账的']);
+  });
+});
+
+describe('改程序的帮手在工作副本里改，交回时合并（细案第七节）', () => {
+  const EDITOR = card('修保管费的', { keys: [PROJECT_TOOLS.readFile, PROJECT_TOOLS.editFile], permissions: { mode: 'autoEdit', rules: [] } });
+  const READER = card('读意见簿的', { keys: [] });
+  const MERGED: HelperCopyOutcome = { merge: 'merged', changes: [{ path: 'src/fees.py', before: 'a\n', after: 'b\n', lines: [1, 1] }], conflicts: [] };
+  /** 记下运行引擎什么时候开副本、合并、丢掉。 */
+  function copies(outcome: HelperCopyOutcome | Error = MERGED, open?: () => Promise<void>) {
+    const log: string[] = [];
+    const workspaces: HelperWorkspaces = {
+      async open(agentId) { log.push(`open ${agentId.slice(0, 7)}`); await open?.(); },
+      async merge(agentId) { log.push(`merge ${agentId.slice(0, 7)}`); if (outcome instanceof Error) throw outcome; return structuredClone(outcome); },
+      discard(agentId) { log.push(`discard ${agentId.slice(0, 7)}`); return { merge: 'discarded', changes: structuredClone(MERGED.changes), conflicts: [] }; }
+    };
+    return { workspaces, log };
+  }
+  const roster: Roster = { helpers: [EDITOR, READER], concurrency: 2 };
+
+  it('钥匙里有改文件的工具：派活时开副本，办完合并，结果多“改了”“合并”两项', async () => {
+    const { workspaces, log } = copies();
+    const run = start({ roster, workspaces, batches: [[send('d1', '修保管费的', '修 src/fees.py。'), send('d2', '读意见簿的')]], helper: (name, _request, round) => name === '修保管费的' && round === 0 ? wants(edit('e1', 'src/fees.py')) : answer('修好了。') });
+    const report = await run.done;
+    expect(log).toEqual(['open helper-', 'merge helper-']);
+    expect(values(run.results[0]!)).toEqual([
+      { 帮手: '修保管费的', 状态: '办完', 交回: '修好了。', 用了: { 电话: 2, 工具: 1 }, 改了: ['src/fees.py'], 合并: '已合并' },
+      { 帮手: '读意见簿的', 状态: '办完', 交回: '修好了。', 用了: { 电话: 1, 工具: 0 } }
+    ]);
+    const [editor, reader] = report.helpers!;
+    expect(editor!.copy).toMatchObject({ merge: 'merged', changes: MERGED.changes, conflicts: [] });
+    expect(editor!.copy!.mergedAt).not.toBeNull();
+    expect(reader!.copy).toBeUndefined();
+  });
+  it('合不上：结果写冲突的文件和行，记录里一处也没合', async () => {
+    const conflict: HelperCopyOutcome = { merge: 'conflict', changes: MERGED.changes, conflicts: [{ path: 'src/fees.py', lines: [15, 18], ours: 'x', theirs: 'y' }] };
+    const run = start({ roster, workspaces: copies(conflict).workspaces, batches: [[send('d1', '修保管费的')]] });
+    const report = await run.done;
+    expect(values(run.results[0]!)[0]).toMatchObject({ 状态: '办完', 改了: ['src/fees.py'], 合并: '冲突，没合并：src/fees.py 第 15–18 行两边都改了' });
+    expect(report.helpers![0]!.copy!.merge).toBe('conflict');
+  });
+  it('没办成：副本丢掉，不合并；结果写它在副本里改过哪些文件', async () => {
+    const { workspaces, log } = copies();
+    const run = start({ roster: { helpers: [{ ...EDITOR, maxModelCalls: 1 }], concurrency: 1 }, workspaces, batches: [[send('d1', '修保管费的')]], helper: () => wants(edit('e1', 'src/fees.py')) });
+    const report = await run.done;
+    expect(log).toEqual(['open helper-', 'discard helper-']);
+    expect(values(run.results[0]!)[0]).toEqual({ 帮手: '修保管费的', 状态: '没办成', 原因: '电话次数用完（1 次）', 做过: ['edit_file src/fees.py'], 用了: { 电话: 1, 工具: 1 }, 改过: ['src/fees.py'] });
+    expect(report.helpers![0]!.copy).toMatchObject({ merge: 'discarded', changes: MERGED.changes, mergedAt: null });
+  });
+  it('合并时出错：交回“没办成”，出错的是合并', async () => {
+    const run = start({ roster, workspaces: copies(Object.assign(new Error('写不进去'), { code: 'PROJECT_STORAGE' })).workspaces, batches: [[send('d1', '修保管费的')]] });
+    await run.done;
+    expect(values(run.results[0]!)[0]).toMatchObject({ 状态: '没办成', 原因: expect.stringMatching(/^出错：合并 /) });
+  });
+  it('拷不出副本：派活单直接回错误，帮手不开始', async () => {
+    const run = start({ roster, workspaces: copies(MERGED, () => Promise.reject(new Error('读不出来'))).workspaces, batches: [[send('d1', '修保管费的')]] });
+    const report = await run.done;
+    expect(values(run.results[0]!)).toEqual([{ code: 'PROJECT_STORAGE', message: '没拷出工作副本：浏览器读不出项目，帮手没开始。' }]);
+    expect(run.helperRequests).toEqual([]);
+    expect(report.helpers ?? []).toEqual([]);
+  });
+  it('停下：没交回的帮手副本丢掉，排队的也丢掉，不再合并', async () => {
+    const { workspaces, log } = copies();
+    const late = deferred<ModelResponse['message']>();
+    const run = start({ roster: { helpers: [EDITOR], concurrency: 1 }, workspaces, batches: [[send('d1', '修保管费的'), send('d2', '修保管费的')]], helper: () => late.promise });
+    await vi.waitFor(() => expect(run.helperRequests).toHaveLength(1));
+    run.runtime.cancel(run.runId);
+    late.resolve(answer('修好了。'));
+    const report = await run.done;
+    expect(report.status).toBe('cancelled');
+    expect(log.filter(line => line.startsWith('merge'))).toEqual([]);
+    expect(log.filter(line => line.startsWith('discard'))).toHaveLength(2);
+    expect(report.helpers!.map(item => [item.status, item.copy?.merge])).toEqual([['stopped', 'discarded'], ['stopped', 'discarded']]);
   });
 });

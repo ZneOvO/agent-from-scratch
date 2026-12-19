@@ -92,7 +92,7 @@ export const DeleteFileArgumentsSchema = z.strictObject({ path: z.string() });
  */
 export const PROJECT_ERROR = Object.freeze({
   fileNotFound: 'FILE_NOT_FOUND', textNotFound: 'TEXT_NOT_FOUND', textNotUnique: 'TEXT_NOT_UNIQUE', tooLarge: 'FILE_TOO_LARGE',
-  testsTimeout: 'TESTS_TIMEOUT', testsUnavailable: 'TESTS_UNAVAILABLE', outside: 'OUTSIDE_PROJECT', storage: 'PROJECT_STORAGE', unavailable: 'PROJECT_UNAVAILABLE'
+  testsTimeout: 'TESTS_TIMEOUT', testsUnavailable: 'TESTS_UNAVAILABLE', outside: 'OUTSIDE_PROJECT', storage: 'PROJECT_STORAGE', unavailable: 'PROJECT_UNAVAILABLE', mergeStale: 'MERGE_STALE'
 });
 export const PROJECT_RECOVERABLE_ERRORS: readonly string[] = Object.freeze([PROJECT_ERROR.fileNotFound, PROJECT_ERROR.textNotFound, PROJECT_ERROR.textNotUnique, PROJECT_ERROR.tooLarge, PROJECT_ERROR.testsTimeout, PROJECT_ERROR.testsUnavailable, PROJECT_ERROR.outside, PROJECT_ERROR.storage]);
 export interface ProjectIssue { code: string; message: string }
@@ -166,6 +166,29 @@ export function applyProjectChange(files: ProjectFiles, change: ProjectChange): 
   return { files: { ...files, [change.path]: after }, outcome: { ok: true, kind: 'edit', path: change.path, lines, message: `改好了：${change.path} ${lineText(lines)}。` } };
 }
 
+// ---- 第十关：把帮手副本里的改动合进来 ----
+
+/**
+ * 一次合并。files：要写成什么样，null 是删掉。expected：算合并时她这边这几个文件的样子（null 是没有这个文件）。
+ * 写之前再看一眼：现在的程序和 expected 对不上（中间又被改了），就一处也不写。细案第七节“工作副本和合并”。
+ */
+export interface ProjectMerge { expected: Readonly<Record<string, string | null>>; files: Readonly<Record<string, string | null>> }
+export type ProjectMergeOutcome = { ok: true; paths: string[] } | { ok: false; issue: ProjectIssue };
+/** 全写或全不写。 */
+export function applyProjectMerge(files: ProjectFiles, merge: ProjectMerge): { files: ProjectFiles; outcome: ProjectMergeOutcome } {
+  const refuse = (problem: ProjectIssue) => ({ files, outcome: { ok: false as const, issue: problem } });
+  const paths = Object.keys(merge.files).sort();
+  for (const path of paths) {
+    if (!isSandboxPath(path)) return refuse(outsideProject(path));
+    if ((files[path] ?? null) !== (merge.expected[path] ?? null)) return refuse(issue(PROJECT_ERROR.mergeStale, `合并时 ${path} 又被改了，这次没合。`));
+    const text = merge.files[path];
+    if (text != null && count(text) > SANDBOX_LIMITS.maxFileCodePoints) return refuse(issue(PROJECT_ERROR.tooLarge, `合并后 ${path} 就超过 ${SANDBOX_LIMITS.maxFileCodePoints.toLocaleString('en-US')} 个字了，没合。`));
+  }
+  const next = { ...files };
+  for (const path of paths) { const text = merge.files[path]; if (text == null) delete next[path]; else next[path] = text; }
+  return { files: next, outcome: { ok: true, paths } };
+}
+
 // ---- 跑测试 ----
 
 /** 测试的结果数一数：一共几条、过了几条、没过几条、跳过几条；测试文件根本没导入进来时 loadFailed 为真。 */
@@ -221,7 +244,11 @@ export type ProjectToolResult = z.infer<typeof ProjectToolResultSchema>;
  * 一次运行里五个工具用的项目。files 读现在的程序；apply 读、算、存在同一个事务里做，存不进去就抛错；
  * runTests 在沙箱里跑给定的文件，不抛错，沙箱出问题时回 crashed。
  */
-export interface ProjectAccess { files(): Promise<ProjectFiles>; apply(change: ProjectChange): Promise<ProjectOutcome>; runTests(files: ProjectFiles): Promise<SandboxTestResult> }
+export interface ProjectAccess {
+  files(): Promise<ProjectFiles>; apply(change: ProjectChange): Promise<ProjectOutcome>; runTests(files: ProjectFiles): Promise<SandboxTestResult>;
+  /** 第十关：把一个帮手副本里的改动合进来，和 apply 一样在一个事务里读、核对、写。没有这一项就合不了（帮手的改动丢掉）。 */
+  merge?(merge: ProjectMerge): Promise<ProjectMergeOutcome>;
+}
 
 // ---- 每次运行前后的项目 ----
 

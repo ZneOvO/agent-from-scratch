@@ -5,14 +5,14 @@ import {
   decidePermission, PERMISSION_ERROR, PERMISSION_RECORD, PermissionAnswerSchema, PermissionSettingsSchema, permissionAskedMessage, permissionDeniedMessage, permissionNoPromptMessage,
   permissionQuestion, permissionRequest, permissionRuleAddedMessage, TOOL_USE_PERMISSION_VERSION, userDeniedMessage, withAddedRules, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, usageWithoutReasoning, utf8ByteLength,
   DELEGATE_ERROR, DELEGATE_TOOL, HELPER_AGENT_PREFIX, delegateArguments, delegateErrorMessage, helperActionText, helperAskedMessage, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages,
-  helperNoPromptMessage, helperPermissionQuestion, helperReturnText, helperRuleAddedMessage, helperUserDeniedMessage, RosterSchema, stackedPermission, SUBAGENT_LIMITS, TOOL_USE_DELEGATE_VERSION
+  helperNoPromptMessage, helperPermissionQuestion, helperReturnText, isProjectTool, PROJECT_ERROR, helperRuleAddedMessage, helperUserDeniedMessage, RosterSchema, stackedPermission, SUBAGENT_LIMITS, TOOL_USE_DELEGATE_VERSION
 } from '@agent-learning/contracts';
 import type {
   ActivationOutput, BudgetUsage, CallRecord, CapabilityContext, CapabilityRegistration, ComponentGroup, ContentRef,
   Diagnostic, ExternalCallContext, InputRef, JsonObject, JsonValue, ModelBinding, ModelRequest, ModelResponse,
   NodeSpec, PreparedRun, Result, RunHandle, RunObservation, RunReport, RunStatus, RuntimeDependencies, ExecutionEvidence,
   RuntimeService, TerminalRunStatus, ToolInvocation, ToolResult, Message, ToolExecutionBinding, ToolRequest, PermissionRule, PermissionSettings,
-  HelperCard, HelperFailure, HelperRun, MemoryNote, Roster
+  HelperCard, HelperCopyOutcome, HelperFailure, HelperRun, MemoryNote, Roster
 } from '@agent-learning/contracts';
 import { parseArguments, stableJson } from '../../capabilities/src/schema';
 import { teachingComponent } from '../../capabilities/src/teaching';
@@ -57,6 +57,8 @@ interface HelperInstance {
 }
 /** 没办成交回里出错的不是工具、是模型调用时写的名字。 */
 const HELPER_MODEL = '模型调用';
+/** 交回时合并副本出错，“没办成”里写的那一项。 */
+const HELPER_MERGE = '合并';
 /** 同时几个：一批派活请求共用一个队，多出来的等前面的交回。 */
 function helperQueue(limit: number) {
   let active = 0;
@@ -728,12 +730,21 @@ export class MemoryRuntimeService implements RuntimeService {
     if (run.usage.modelCalls >= limits.maxModelCalls - this.reservedMain(run)) return refuse(DELEGATE_ERROR.noBudget, delegateErrorMessage.noBudget());
     const origin = run.evidence.modelCalls.find(call => call.response.callId === response.callId);
     if (!origin) throw fault('TOOL_BATCH_RESPONSE', 'The delegating response has no recorded request.', 'protocol');
+    const declarations = origin.request.tools.filter(tool => tool.function.name !== DELEGATE_TOOL && card.keys.includes(tool.function.name));
+    const keys = bindings.filter(binding => binding.name !== DELEGATE_TOOL && card.keys.includes(binding.name) && declarations.some(tool => tool.function.name === binding.name));
     const agentId = `${HELPER_AGENT_PREFIX}${crypto.randomUUID()}`, activationId = `activation-${crypto.randomUUID()}`;
+    // 钥匙里有项目工具的帮手，派活这一刻拷一份工作副本（细案第七节）。拷不出来，帮手不开始。
+    const workspaces = keys.some(key => isProjectTool(key.name)) ? run.dependencies.workspaces ?? null : null;
+    if (workspaces) {
+      try { await workspaces.open(agentId); } catch { return refuse(PROJECT_ERROR.storage, '没拷出工作副本：浏览器读不出项目，帮手没开始。'); }
+      try { this.ensureRunning(run, activation); } catch (error) { workspaces.discard(agentId); throw error; }
+    }
     const record: HelperRun = {
       agentId, parentAgentId: run.agentId, parentActivationId: activation.id, toolCallId: request.id, responseCallId: response.callId,
       helper: card.name, task: args.task, memories: memories.map(note => note.id), status: 'queued', reason: null,
       queuedAt: this.elapsed(run), startedAt: null, endedAt: null, usedModelCalls: 0, usedToolCalls: 0, maxModelCalls: card.maxModelCalls,
-      maxInputTokens: null, windowTokens: limits.contextWindowTokens ?? null, done: [], result: null, addedRules: []
+      maxInputTokens: null, windowTokens: limits.contextWindowTokens ?? null, done: [], result: null, addedRules: [],
+      ...(workspaces ? { copy: { takenAt: this.elapsed(run), mergedAt: null, merge: 'open' as const, changes: [], conflicts: [] } } : {})
     };
     const evidence: NonNullable<ExecutionEvidence['helpers']>[number] = { agentId, activationId, parentActivationId: activation.id, toolCallId: request.id, helper: card.name, messages: helperFirstMessages(card, args.task, memories), modelCalls: [], toolCalls: [], result: null };
     // 帮手借她这一步的节点，开自己的停止开关：她这一步结束、这一趟停下，帮手跟着停。
@@ -746,8 +757,6 @@ export class MemoryRuntimeService implements RuntimeService {
     run.helpers.push(helper);
     (run.evidence.helpers ??= []).push(evidence);
     this.helperChanged(run, helper);
-    const declarations = origin.request.tools.filter(tool => tool.function.name !== DELEGATE_TOOL && card.keys.includes(tool.function.name));
-    const keys = bindings.filter(binding => binding.name !== DELEGATE_TOOL && card.keys.includes(binding.name) && declarations.some(tool => tool.function.name === binding.name));
     const binding = bindings.find(item => item.name === DELEGATE_TOOL)!;
     // 帮手交回了，就由她的派活工具记一次调用、原样交给她：会话保存和评测都只认调用记录。被停下的不交。
     const later = queue(() => this.runHelper(run, helper, origin.request, declarations, keys, settings))
@@ -764,6 +773,29 @@ export class MemoryRuntimeService implements RuntimeService {
   /** 最后几次电话留给她收尾。帮手不能用。 */
   private reservedMain(run: Run): number {
     return run.prepared.limits.reservedMainModelCalls ?? SUBAGENT_LIMITS.reservedMainModelCalls;
+  }
+
+  /**
+   * 办完交回时合并副本（细案第七节）：一个帮手全合或全不合，结果记在帮手的记录里。
+   * 合之前这一趟已经停了就不合（抛出，由帮手的循环照“被停下”处理）。合的时候出错照常抛出，帮手交回“没办成”。
+   */
+  private async mergeCopy(run: Run, helper: HelperInstance): Promise<HelperCopyOutcome | null> {
+    const workspaces = run.dependencies.workspaces, record = helper.record;
+    if (!workspaces || record.copy?.merge !== 'open') return null;
+    this.ensureRunning(run, helper.activation);
+    helper.tool = HELPER_MERGE;
+    const outcome = await workspaces.merge(record.agentId);
+    helper.tool = null;
+    record.copy = { ...record.copy, ...structuredClone(outcome), mergedAt: this.elapsed(run) };
+    return outcome;
+  }
+  /** 没办成、被停下：副本丢掉，记下它在副本里改过什么。 */
+  private dropCopy(run: Run, helper: HelperInstance): HelperCopyOutcome | null {
+    const record = helper.record;
+    if (record.copy?.merge !== 'open') return null;
+    const outcome = run.dependencies.workspaces?.discard(record.agentId) ?? null;
+    record.copy = { ...record.copy, merge: 'discarded', ...(outcome ? { changes: structuredClone(outcome.changes) } : {}) };
+    return outcome;
   }
 
   private helperChanged(run: Run, helper: HelperInstance): void {
@@ -806,7 +838,7 @@ export class MemoryRuntimeService implements RuntimeService {
       this.helperChanged(run, helper);
       return value;
     };
-    const fail = (failure: HelperFailure) => end('failed', helperFailedValue(card.name, failure, record.done, used()), helperFailureText(failure));
+    const fail = (failure: HelperFailure) => end('failed', helperFailedValue(card.name, failure, record.done, used(), this.dropCopy(run, helper)), helperFailureText(failure));
     let messages = structuredClone(helper.evidence.messages);
     try {
       if (stopped()) return null;
@@ -832,7 +864,12 @@ export class MemoryRuntimeService implements RuntimeService {
         if (counted !== null) record.maxInputTokens = Math.max(record.maxInputTokens ?? 0, counted);
         if (counted !== null && limits.contextWindowTokens !== undefined && counted > limits.contextWindowTokens) return fail({ kind: 'window' });
         const calls = response.message.tool_calls ?? [];
-        if (!calls.length) return end('done', helperDoneValue(card.name, helperReturnText(response.message.content ?? '', limits.maxHelperReturnCodePoints ?? SUBAGENT_LIMITS.returnCodePoints), used(), record.maxInputTokens), null);
+        if (!calls.length) {
+          const text = helperReturnText(response.message.content ?? '', limits.maxHelperReturnCodePoints ?? SUBAGENT_LIMITS.returnCodePoints);
+          const copy = await this.mergeCopy(run, helper);
+          if (stopped()) return null;
+          return end('done', helperDoneValue(card.name, text, used(), record.maxInputTokens, copy), null);
+        }
         if (calls.length > toolRequestsPerResponse(limits)) return fail({ kind: 'error', tool: HELPER_MODEL, code: 'TOOL_BATCH_LIMIT' });
         if (run.usage.toolCalls + calls.length > limits.maxToolCalls) return fail({ kind: 'totalCalls' });
         const results: ToolResult[] = [];
@@ -864,6 +901,7 @@ export class MemoryRuntimeService implements RuntimeService {
       return fail({ kind: 'error', tool: helper.tool ?? HELPER_MODEL, code: failureDiagnostic(error).code });
     } finally {
       if (helper.clock.timer) clearTimeout(helper.clock.timer);
+      if (this.dropCopy(run, helper)) this.helperChanged(run, helper);
       activation.open = false;
       activation.controller.abort(fault('ACTIVATION_CLOSED', 'Helper activation has ended.', 'cancellation'));
     }
@@ -1127,6 +1165,8 @@ export class MemoryRuntimeService implements RuntimeService {
     for (const helper of run.helpers) if (helper.record.status === 'queued' || helper.record.status === 'running') {
       helper.record.status = 'stopped'; helper.record.endedAt = run.endedAt;
       if (helper.clock.timer) clearTimeout(helper.clock.timer);
+      // 停下以后才交回的不合并：副本丢掉。正在合的那一个照它合完的样子记。
+      if (helper.tool !== HELPER_MERGE) this.dropCopy(run, helper);
       helper.activation.controller.abort(reason);
       run.journal.append({ ...this.identity(run, helper.activation), type: 'helper.updated', payload: structuredClone(helper.record) });
     }
