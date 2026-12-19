@@ -1,6 +1,6 @@
 // 第十关帮手页要显示的话：钥匙能勾哪些、帮手卡写到一半能不能存、三列的预演。细案第七节“帮手卡”“门禁怎么叠”、第八节“帮手页”。
 // 门禁怎么叠用 contracts 的 stackedPermission，这里只把结果排成页面上的样子。
-import { DELEGATE_TOOL, HelperCardSchema, helperForbiddenReason, PERMISSION_EFFECT_LABEL, permissionDecisionText, permissionRequest, PROJECT_TOOL_KIND, rosterKeyProblems, RosterSchema, stackedPermission, SUBAGENT_LIMITS } from '@agent-learning/contracts';
+import { DELEGATE_TOOL, HelperCardSchema, helperForbiddenReason, PERMISSION_EFFECT_LABEL, permissionDecisionText, permissionRequest, PROJECT_TOOL_KIND, rosterKeyProblems, RosterSchema, stackedPermission, SUBAGENT_LIMITS, unattendedDecisionText, unattendedEffect } from '@agent-learning/contracts';
 import type { HelperCard, PermissionEffect, PermissionMode, PermissionSettings, ProjectTool, Roster } from '@agent-learning/contracts';
 import { draftRule, PREVIEW_TOOLS, ruleDraft } from '../level-09/permissions-view';
 import type { RuleDraft } from '../level-09/permissions-view';
@@ -74,15 +74,19 @@ export interface StackedPreview {
   /** 最后的结果。帮手没有这把钥匙是 none。 */
   effect: PermissionEffect | 'none'; final: string;
 }
-/** 预演一件：三列，她的门禁、帮手的门禁、最后。her 是 null：她的权限设置没接上，她那道只有平台边界。不调用模型，不花钱。 */
-export function stackedPreview(her: PermissionSettings | null, card: HelperCard, tool: ProjectTool, path: string): StackedPreview {
+/**
+ * 预演一件：三列，她的门禁、帮手的门禁、最后。her 是 null：她的权限设置没接上，她那道只有平台边界。不调用模型，不花钱。
+ * unattended（第十一关）：没人在旁边，最后是“询问”的按拒绝。
+ */
+export function stackedPreview(her: PermissionSettings | null, card: HelperCard, tool: ProjectTool, path: string, unattended = false): StackedPreview {
   const needsPath = PREVIEW_TOOLS.find(item => item.tool === tool)?.needsPath ?? true;
   const request = permissionRequest(tool, needsPath ? { path } : {}) ?? { tool, kind: PROJECT_TOOL_KIND[tool], path: needsPath ? path : null };
   const decision = stackedPermission(her, card.permissions, request);
   const columns = { her: permissionDecisionText(decision.her, request), helper: permissionDecisionText(decision.helper, request) };
   if (!card.keys.includes(tool)) return { ...columns, effect: 'none', final: `用不了 · 帮手卡的钥匙里没有${toolLabel(tool)}` };
   if (decision.source === 'boundary') return { ...columns, effect: 'deny', final: `${PERMISSION_EFFECT_LABEL.deny} · 平台边界：在项目外面` };
-  return { ...columns, effect: decision.effect, final: `${PERMISSION_EFFECT_LABEL[decision.effect]} · ${decision.whose === 'her' ? '以她的门禁为准' : '以帮手卡为准'}` };
+  const final = `${PERMISSION_EFFECT_LABEL[decision.effect]} · ${decision.whose === 'her' ? '以她的门禁为准' : '以帮手卡为准'}`;
+  return unattended ? { ...columns, effect: unattendedEffect(decision.effect), final: unattendedDecisionText(decision.effect, final) } : { ...columns, effect: decision.effect, final };
 }
 
 /** “看帮手怎么干活”那张只读的图：第四关的循环，标出帮手的消息从哪来、交回什么。 */

@@ -39,7 +39,7 @@ const pending = (solution: SolutionSpec, round: number) => subagentsRoundScope(s
 
 describe('第十关的清单和登记', () => {
   it('定义过了框架的检查，登记在会话关卡、课程目录和服务端包里', () => {
-    expect(SESSION_LEVELS.at(-1)).toBe(subagentsDefinition);
+    expect(SESSION_LEVELS).toContain(subagentsDefinition);
     expect(getSessionLevel('subagents')).toBe(subagentsDefinition);
     expect(subagentsDefinition.rounds.map(round => round.round)).toEqual([1, 2, 3, 4, 5]);
     expect(subagentsDefinition.rounds[0]!.opens).toEqual([ROSTER_COMPONENT.kind]);
@@ -47,12 +47,12 @@ describe('第十关的清单和登记', () => {
     expect(subagentsDefinition.delivery.runs.map(run => run.role)).toEqual(['split-fix']);
     expect(subagentsLevel.prerequisites).toEqual(['coding-permissions']);
     expect(subagentsDefinition.inherits.levelId).toBe('coding-permissions');
-    expect(publishedPackages.at(-1)!.level.id).toBe('subagents');
+    expect(publishedPackages.some(item => item.level.id === 'subagents')).toBe(true);
     const registration = createCourseRegistration(), profile = registration.getExecutionProfile('subagents', '1.0.0')!;
     expect(profile.allowedPurposes).toEqual(['session']);
     expect(profile.adjustableModelCalls).toMatchObject({ minimum: 4, maximum: 40, default: 30 });
     expect(profile.limits).toMatchObject({ maxModelCalls: 30, maxToolCalls: 60, maxToolRequestsPerResponse: 4, contextWindowTokens: 20_000, maxConcurrentHelpers: SUBAGENT_LIMITS.maxConcurrency, maxDelegations: 8, reservedMainModelCalls: 2 });
-    expect(registration.catalog.getCourse('1.3.0')!.futureRoute.map(item => item.title)).toEqual(['综合挑战']);
+    expect(registration.catalog.getCourse('1.3.0')!.futureRoute).toEqual([]);
   });
   it('五封信：前三封读书、第四封分头改、第五封是便条原文', () => {
     expect(new Set(Object.values(SUBAGENTS_INPUTS)).size).toBe(4);

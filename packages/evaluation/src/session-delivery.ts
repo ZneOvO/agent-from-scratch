@@ -4,12 +4,13 @@ import { createDeliveryCheck } from './delivery-check';
 import type { DeliveryCheckOptions, DeliveryRule } from './delivery-check';
 import { codingRule } from './coding-submission';
 import { contextManagementRule } from './context-submission';
+import { integratedRule } from './integrated-submission';
 import { memoryRule } from './memory-submission';
 import { skillsRule } from './skills-submission';
 import { sessionControlRule } from './session-submission';
 import { subagentsRule } from './subagents-submission';
 
-export const DELIVERY_RULES: readonly DeliveryRule[] = [sessionControlRule, contextManagementRule, skillsRule, memoryRule, codingRule, subagentsRule];
+export const DELIVERY_RULES: readonly DeliveryRule[] = [sessionControlRule, contextManagementRule, skillsRule, memoryRule, codingRule, subagentsRule, integratedRule];
 /** 正式的检查只认真实来源；演示用 requiredOrigin: 'test'，成绩不算数。rules 只给测试用：加上测试自己的关卡。 */
 export function createSessionDeliveryService(options: DeliveryCheckOptions = {}, rules: readonly DeliveryRule[] = DELIVERY_RULES): SessionSubmissionService {
   return { check(snapshot) {

@@ -58,12 +58,13 @@ export interface SessionHost {
 export interface SessionRunResources { memory?: MemoryAccess; project?: ProjectAccess }
 /** 交付时一起固定进快照的东西：记忆本子（第八关起）、这次运行前后的项目（第九关）。 */
 export interface SessionDeliveryExtras { memory?: MemoryBook; project?: ProjectRunRecord }
-export interface SessionMemoryService { notes(): Promise<MemoryNote[]>; access(message: string): MemoryAccess; /** 整个本子，交付时固定进快照。 */ book(): Promise<MemoryBook> }
+/** topic：这次运行所在会话的主题。第十一关每份题一本小本子，按主题挑；别的关卡不看它。 */
+export interface SessionMemoryService { notes(topic?: string): Promise<MemoryNote[]>; access(message: string, topic?: string): MemoryAccess; /** 整个本子，交付时固定进快照。 */ book(topic?: string): Promise<MemoryBook> }
 /**
  * selectedSession：上次停在哪个会话。skills：用 Skill 的关卡才给，读现在的可用列表；每次启动读一次，存进这次运行。
  * memory：用记忆的关卡才给。记忆不存进运行，每次都读浏览器里现在的那一份。
  */
-export interface SessionControlOptions { definition: SessionLevelDefinition; store: IndexedSessionStore; lease: SessionLease; presence?: SessionPresence | undefined; selectedSession?: string | undefined; skills?: (() => Promise<SkillSnapshot>) | undefined; memory?: SessionMemoryService | undefined; /** 第九关才给：门禁要问站长时，确认卡挂在这里。 */ permissions?: PermissionPrompts | undefined; /** 第九关才给：派件程序。 */ project?: SessionProjectService | undefined }
+export interface SessionControlOptions { definition: SessionLevelDefinition; store: IndexedSessionStore; lease: SessionLease; presence?: SessionPresence | undefined; selectedSession?: string | undefined; skills?: (() => Promise<SkillSnapshot>) | undefined; memory?: SessionMemoryService | undefined; /** 第九关才给：门禁要问站长时，确认卡挂在这里。 */ permissions?: PermissionPrompts | undefined; /** 第九关才给：派件程序。 */ project?: SessionProjectService | undefined; /** 第十一关才给：这个主题的运行有没有人在旁边，没人时门禁的“先问”一律按拒绝。 */ unattended?: ((topic: string) => boolean) | undefined }
 
 export type SessionPhase = 'loading' | 'idle' | 'starting' | 'running' | 'stopping' | 'confirming' | 'saveFailed' | 'paused' | 'unknown';
 export interface SessionControlState {
@@ -401,8 +402,9 @@ export class SessionControl {
   }
   private async launch(run: ActiveRun, input: SessionInput | null): Promise<void> {
     // 站长这次发的那条消息：三个记忆工具只认这里面的原话。压缩不带任务，也就没有记忆工具和项目工具可用。
-    const memory = this.options.memory && input ? this.options.memory.access(input.text) : undefined, project = this.options.project && input ? this.options.project.access() : undefined;
-    const prepared = await this.host.prepare(run.configuration, this.archive(run.sessionId).session.topic, input, memory || project ? { ...(memory ? { memory } : {}), ...(project ? { project } : {}) } : undefined);
+    const topic = this.archive(run.sessionId).session.topic;
+    const memory = this.options.memory && input ? this.options.memory.access(input.text, topic) : undefined, project = this.options.project && input ? this.options.project.access(topic) : undefined;
+    const prepared = await this.host.prepare(run.configuration, topic, input, memory || project ? { ...(memory ? { memory } : {}), ...(project ? { project } : {}) } : undefined);
     if (run.stopped || this.host.closed()) throw new SessionFault('SESSION_RUN_ENDED');
     run.prepared = prepared;
     const flight = async <T>(invoke: () => Promise<T>): Promise<T> => { run.flights++; try { return await invoke(); } finally { run.flights--; if (run.terminal) void this.finalize(run); } };
@@ -411,6 +413,8 @@ export class SessionControl {
       tools: { ...prepared.dependencies.tools, invokeTool: (binding, request, context) => flight(() => prepared.dependencies.tools.invokeTool(binding, request, context)) },
       // 等站长点确认卡不算一次外部调用：不进 flight，停止信号一到卡就撤掉。
       ...(this.options.permissions ? { askPermission: (question: PermissionQuestion, signal: AbortSignal) => this.options.permissions!.ask(question, signal) } : {}),
+      // 第十一关：没人在旁边。确认卡不弹，要先问的请求直接拒绝。
+      ...(this.options.unattended?.(topic) ? { unattended: true } : {}),
     };
     const started = this.host.runtime.start(prepared.prepared, dependencies);
     if (!started.ok) throw new SessionFault('SESSION_WORKSPACE_ACTIVE');
@@ -477,13 +481,13 @@ export class SessionControl {
         if (run.inputId === null) { await this.durable(run, () => this.store.saveRun(this.storedRun(run, this.host.runtime.getReport(runId) ?? null))); this.guard(run, signal); return this.consume(run, [], `compaction-${runId}`); }
         const input = this.findInput(run.inputId); if (!['pending', 'paused'].includes(input.state)) throw new SessionFault('SESSION_INPUT_CONSUMED');
         // 第九关：开始碰程序之前，先存一份运行开始时的项目。“对照”和交付检查都看它。
-        if (this.options.project) { await this.options.project.begin(runId); this.guard(run, signal); }
+        if (this.options.project) { await this.options.project.begin(runId, this.archive(run.sessionId).session.topic); this.guard(run, signal); }
         return this.consume(run, [input], `initial-${runId}`);
       },
       beforeDispatch: async (_identity, signal) => this.guard(run, signal),
       load: async (_identity, signal) => { this.guard(run, signal); return structuredClone(this.archive(run.sessionId).history); },
       ...(run.configuration.skills ? { skills: { list: async (_identity, signal) => { this.guard(run, signal); return structuredClone(run.configuration.skills!); } } } : {}),
-      ...(this.options.memory ? { memory: { notes: async (_identity, signal) => { this.guard(run, signal); const notes = await this.options.memory!.notes(); this.guard(run, signal); return notes; } } } : {}),
+      ...(this.options.memory ? { memory: { notes: async (_identity, signal) => { this.guard(run, signal); const notes = await this.options.memory!.notes(this.archive(run.sessionId).session.topic); this.guard(run, signal); return notes; } } } : {}),
       takeSupplements: async (_identity, boundaryId, signal) => {
         this.guard(run, signal);
         const call = callRecords().find(item => boundaryId === `boundary-${item.callId}` && item.kind === 'model');
@@ -582,7 +586,7 @@ export class SessionControl {
       this.returnUnsentTask(run, report);
       const inputs = run.auto ? [] : this.pause(run.sessionId);
       // 第九关：运行结束时的项目，先于运行记录存下。重试保存时再存一遍也一样。
-      await this.options.project?.end(run.identity.runId);
+      await this.options.project?.end(run.identity.runId, this.archive(run.sessionId).session.topic);
       await this.store.persistRunEnd(this.storedRun(run, report), report, item, [...inputs, ...this.archive(run.sessionId).inputs.filter(input => input.consumedByRunId === run.identity.runId)]);
       this.change(run.sessionId, archive => this.withEvidence({ ...archive, reports: [...archive.reports.filter(old => old.runId !== report.runId), report] }, [item!]));
     };
@@ -675,10 +679,10 @@ export class SessionControl {
   async deliver(selection: SessionDeliverySelection): Promise<SessionSubmissionResponse> {
     if (this.state.otherTab) throw new SessionFault('SESSION_OTHER_TAB');
     if (!this.state.canDeliver) throw new SessionFault('SESSION_WORKSPACE_ACTIVE');
-    const memory = this.options.memory ? await this.options.memory.book() : undefined;
+    const topic = selection.works[0]?.topic, memory = this.options.memory ? await this.options.memory.book(topic) : undefined;
     // 第九关：成品那次运行前后的项目，配上原测试的结果。只有一个主题，成品是最后一种运行。
     const finalRole = this.definition.delivery.runs.at(-1)?.role, finalRun = finalRole ? selection.works[0]?.runs[finalRole] : undefined;
-    const project = this.options.project && finalRun ? await this.options.project.record(finalRun) : null;
+    const project = this.options.project && finalRun ? await this.options.project.record(finalRun, topic) : null;
     const submission = await this.host.deliver(this.definition, selection, this.state.archives, this.workspaceId, { ...(memory ? { memory } : {}), ...(project ? { project } : {}) });
     await this.write(() => this.store.saveSubmission(submission));
     this.publish({ submissions: [...this.state.submissions, submission] }); return submission;

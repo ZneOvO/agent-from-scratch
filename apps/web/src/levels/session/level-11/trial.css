@@ -1,0 +1,42 @@
+/* 第十一关的题目卡、中午卡、开场四栏、改动记录标对错。颜色只用视觉规范里的变量。 */
+.trial-note { color:var(--ink-2); font-size:12px; margin:4px 0; }
+.trial-warning { color:var(--danger-ink); font-size:13px; }
+.anniversary-questions { display:flex; flex-direction:column; gap:6px; }
+.question-card { padding:8px 12px; border:1px solid var(--line-soft); border-radius:var(--radius-md); }
+.question-card summary { cursor:pointer; }
+.question-card h4 { margin:10px 0 4px; font-size:13px; }
+.question-card blockquote { margin:0; padding:6px 10px; border-left:3px solid var(--line); background:var(--bg-inset); font-size:13px; white-space:pre-wrap; }
+.noon-card { padding:8px 12px; border:1px dashed var(--line); border-radius:var(--radius-md); background:var(--bg-inset); font-size:13px; }
+.noon-card summary { cursor:pointer; font-weight:600; }
+.noon-file h5 { margin:8px 0 2px; font-size:12px; }
+.noon-file pre,.opening-columns pre { max-height:220px; overflow:auto; margin:0; padding:6px 8px; border:1px solid var(--line-soft); border-radius:var(--radius-md); font-family:var(--font-mono); font-size:12px; white-space:pre-wrap; }
+.opening-panel h4 { margin:0 0 6px; font-size:13px; }
+.opening-columns { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; }
+.opening-columns > div { padding:8px; border:1px solid var(--line-soft); border-radius:var(--radius-md); font-size:13px; }
+.opening-columns h5 { margin:0 0 4px; font-size:12px; }
+.opening-columns ul { margin:0; padding-left:18px; }
+.opening-columns li small { display:block; color:var(--ink-2); font-size:12px; }
+.changelog-marks ol { margin:0; padding-left:20px; font-size:13px; }
+.changelog-marks li { display:flex; flex-wrap:wrap; gap:8px; align-items:baseline; }
+.changelog-marks li small { font-size:12px; color:var(--ink-2); }
+.changelog-marks li[data-kind="ok"] small { color:var(--success-ink); }
+.changelog-marks li[data-kind="wrong"] small { color:var(--danger-ink); }
+
+/* 第十一关关卡页：会话页上方、题目页、写死检查、没人在旁边那组、引导里的窗口。 */
+.anniversary-page { display:flex; flex-direction:column; gap:8px; }
+.anniversary-sessions { display:flex; flex-direction:column; gap:8px; padding:10px 12px; margin-bottom:10px; border:1px solid var(--line-soft); border-radius:var(--radius-md); }
+.anniversary-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.anniversary-row label { display:flex; align-items:center; gap:6px; font-size:13px; }
+.anniversary-switch input { margin:0; }
+.anniversary-results { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; }
+.anniversary-results h4 { margin:0 0 4px; font-size:13px; }
+.anniversary-checks { margin:0; padding-left:20px; font-size:13px; }
+.anniversary-checks li[data-ok="false"] { color:var(--danger-ink); }
+.anniversary-checks small { display:block; color:var(--ink-2); }
+.anniversary-overfit ul,.anniversary-facts { margin:6px 0; padding-left:20px; font-size:13px; }
+.anniversary-group table td[data-ok="false"],.anniversary-group tr[data-ok="false"] td:last-child { color:var(--danger-ink); }
+.anniversary-view { display:flex; flex-direction:column; gap:6px; font-size:13px; }
+.anniversary-view h4 { margin:8px 0 2px; font-size:13px; }
+.anniversary-view pre { margin:0; padding:6px 8px; border:1px solid var(--line-soft); border-radius:var(--radius-md); font-family:var(--font-mono); font-size:12px; white-space:pre-wrap; }
+.anniversary-view small { display:block; color:var(--ink-2); }
+.anniversary-compare { margin-top:6px; font-size:13px; }

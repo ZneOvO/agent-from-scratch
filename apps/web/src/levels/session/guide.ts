@@ -2,7 +2,8 @@
 // 怎么设计的见 docs/plans/browser-only/levels-05-08-redesign-spec.md 第二、三节。叫法照画布关（../canvas/guide.ts）：
 // 导入是任务列表的第一个，标 intro；“先照现在的样子跑一次”标 trial，记在 ../guide/trials.ts；问题清单用 ../guide/problems.ts。
 // 规矩照第一关：步骤看现在的状态，不记做过没有。先跑的那一次是例外，记在草稿里，“对照”靠它找“之前”那次。
-import type { JsonObject, JsonValue, MemoryEntry, ProjectState, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import type { AnniversaryRound, JsonObject, JsonValue, MemoryBook, MemoryEntry, ProjectState, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import type { PracticeRecord, RehearsalRecord } from '../../workspace/anniversary-ledger';
 import type { ProjectSnapshot } from '../../workspace/project-store';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
 import { roundPractised } from '../../../../../packages/levels/src/session-level';
@@ -11,12 +12,12 @@ import type { GuideProblem, ProblemState } from '../guide/problems';
 import type { Trial } from '../guide/trials';
 
 /** 会话关的几页。去掉了“课程”页，它的内容进了引导和随手查。 */
-export type SessionPage = 'kernel' | 'skills' | 'memory' | 'project' | 'permissions' | 'helpers' | 'sessions' | 'delivery';
+export type SessionPage = 'kernel' | 'skills' | 'memory' | 'project' | 'permissions' | 'helpers' | 'sessions' | 'delivery' | 'questions';
 /**
  * 打开过就算看过的地方：几页，加上会话页里能展开的几块，和“对照”；第九关加上项目页的“改动”和权限页的“预演”；
  * 第十关加上三本意见簿、会话页的时间线、任务 4 的冲突回放（意见簿和回放是页面给的窗口，见 page.ts 的 views）。
  */
-export type SessionSight = SessionPage | 'context' | 'browse' | 'requests' | 'inputs' | 'history' | 'compare' | 'changes' | 'preview' | 'books' | 'timeline' | 'replay';
+export type SessionSight = SessionPage | 'context' | 'browse' | 'requests' | 'inputs' | 'history' | 'compare' | 'changes' | 'preview' | 'books' | 'timeline' | 'replay' | 'opening' | 'notebook' | 'verdict' | 'group' | 'overfit' | 'rules';
 export interface SessionPortRef { readonly nodeId: string; readonly kind: 'entry' | 'exit' | 'input' | 'output'; readonly port: string }
 /**
  * 接线的一步要接哪里。写一个标识，就是这个组件的全部端口；写对象，就是一个端口：
@@ -83,6 +84,20 @@ export interface SessionGuideNow {
   readonly notes?: readonly MemoryEntry[] | null;
   /** 第九关：派件程序现在的样子，和每次运行前后的快照。还没读到是 null。 */
   readonly project?: SessionProjectNow | null;
+  /** 第十一关：练习时每次上午、下午判的那几条，每次彩排的判定八条，最近一轮评测。还没读到是 null。 */
+  readonly anniversary?: SessionAnniversaryNow | null;
+}
+export interface SessionAnniversaryNow {
+  readonly practice: readonly PracticeRecord[];
+  readonly rehearsals: readonly RehearsalRecord[];
+  readonly round: AnniversaryRound | null;
+  /** 正在彩排或评测。 */
+  readonly busy: boolean;
+  readonly workspaceId: string;
+  /** 已经读好的几本小本子：两份练习题各自那本、每份练习题最近一次彩排那本。键见 workspace/memory-store 的 anniversaryBook、trialBook。 */
+  readonly books: Readonly<Record<string, MemoryBook>>;
+  /** 读一本小本子（彩排、练习的都行）。只读。 */
+  book(key: string): Promise<MemoryBook>;
 }
 export interface SessionProjectNow {
   readonly state: ProjectState;
@@ -107,7 +122,7 @@ export interface SessionGuideStep {
   readonly trial?: { readonly key: string; readonly letter?: string; readonly topic?: string };
   /** 别的可以跳过的步骤。 */
   readonly skippable?: true;
-  /** 看的一步：打开过这里就打勾，不挡路。 */
+  /** 看的一步：打开过这里就打勾，不挡路。同时写了 done 的，看过、done 也成立才打勾（第十一关“那组全对”）。 */
   readonly look?: SessionSight;
   /** 卡住了：这一步最常见的毛病。 */
   readonly trouble?: string;
@@ -250,7 +265,7 @@ export interface SessionGuideProgress {
   readonly looked: readonly SessionSight[]; readonly skipped: readonly string[];
   readonly finished: boolean;
 }
-const SIGHTS: readonly string[] = ['kernel', 'skills', 'memory', 'project', 'permissions', 'helpers', 'sessions', 'delivery', 'context', 'browse', 'requests', 'inputs', 'history', 'compare', 'changes', 'preview', 'books', 'timeline', 'replay'];
+const SIGHTS: readonly string[] = ['kernel', 'skills', 'memory', 'project', 'permissions', 'helpers', 'sessions', 'delivery', 'context', 'browse', 'requests', 'inputs', 'history', 'compare', 'changes', 'preview', 'books', 'timeline', 'replay', 'questions', 'opening', 'notebook', 'verdict', 'group', 'overfit', 'rules'];
 /** 读草稿里的进度（fieldValues.sessionGuide，会话关的草稿没有 teachingState）。没有、坏了或者落在方案轮次前面，都从这一轮的任务开始。先跑的那几次另记在 fieldValues.trials。 */
 export function sessionGuideProgress(state: JsonObject, level: SessionGuidedLevel, round: number): SessionGuideProgress {
   const value = state.sessionGuide as JsonValue | undefined, floor = firstTaskOfRound(level, round);
@@ -296,7 +311,7 @@ export function sessionGuideView(level: SessionGuidedLevel, progress: SessionGui
   const complete = taskComplete(task, now);
   // 做完的任务不退回。还没做完时，前面任务做好的东西缺了，就先补上。
   const repair = complete ? undefined : level.repairs.find(step => number >= step.from && number <= (step.until ?? Infinity) && step.needed(now));
-  const tick = (step: SessionGuideStep) => complete || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id)) || (step.look ? now.looked.includes(step.look) : step.wire ? wiredUp(now, step.wire) : step.done?.(now) ?? false);
+  const tick = (step: SessionGuideStep) => complete || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id)) || (step.look ? now.looked.includes(step.look) && (step.done?.(now) ?? true) : step.wire ? wiredUp(now, step.wire) : step.done?.(now) ?? false);
   const hint = (step: SessionGuideStep) => step.hintNow?.(now) ?? step.hint;
   const item = (step: SessionGuideStep, done: boolean) => ({ step, done, hint: hint(step), said: done ? step.saidNow?.(now) ?? step.said ?? null : null, trouble: step.troubleNow?.(now) ?? step.trouble ?? null });
   const steps = [...(repair ? [item(repair, false)] : []), ...task.steps.map(step => item(step, tick(step)))];

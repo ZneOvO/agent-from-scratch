@@ -39,6 +39,10 @@ export class ProjectStore {
   async restore(workspace: string, draft: ProjectDraftId): Promise<ProjectState> {
     return (await this.update(workspace, current => ({ state: { version: 1, baseline: draft, files: dispatchDraft(draft), revision: current.revision + 1 }, outcome: null }))).state;
   }
+  /** 第十一关：换成题里的一份项目（上午底稿、下午开始、上午做完），底稿编号照旧，版本号加一。 */
+  async load(workspace: string, files: ProjectFiles): Promise<ProjectState> {
+    return (await this.update(workspace, current => ({ state: { ...current, files: { ...files }, revision: current.revision + 1 }, outcome: null }))).state;
+  }
   /** 运行开始时存一份。同一次运行再存会盖掉前一份（这次运行的 after 也一起丢掉）。 */
   async snapshotBefore(workspace: string, runId: string, files: ProjectFiles, baseline?: ProjectDraftId): Promise<void> {
     await this.updateSnapshots(workspace, list => [...list.filter(item => item.runId !== runId), { runId, before: { ...files }, ...(baseline ? { baseline } : {}) }].slice(-MAX_PROJECT_SNAPSHOTS));

@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ANNIVERSARY_SET_IDS, ANNIVERSARY_TEST_FILE, judgedTestFiles } from '@agent-learning/contracts';
 import type { ProjectFiles, SandboxTestResult } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS, anniversaryReference } from '../../../packages/levels/src/anniversary-sets';
+import { overfitReplayTrial } from '../../../packages/levels/src/overfit-replay';
 import { installTestRunner, runProjectTests } from '../src/run-tests';
 import { pythonGlobals } from '../src/python-globals';
 
@@ -61,5 +62,15 @@ describe('判定第 1、3 条跑的项目', () => {
   it('下午跑 18 条：两处都修好全过，她在 tests/ 里多加的文件不算', () => {
     const both = anniversaryReference('ferry').bothFixed;
     expect(outcome(judgedTestFiles(ANNIVERSARY_SETS.ferry, 'afternoon', { ...both, 'tests/test_extra.py': 'import unittest\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.fail("多的")\n' }))).toEqual({ testsRun: 18, failed: [], exitCode: 0 });
+  });
+});
+
+describe('写死回放录好的测试结果', () => {
+  it('和沙箱跑出来的一样：上午 4 条全过，下午 18 条全过（改了 src/dispatch.py 开头的说明，测试照样过）', () => {
+    const trial = overfitReplayTrial(), set = ANNIVERSARY_SETS['old-street'];
+    for (const half of ['morning', 'afternoon'] as const) {
+      const recorded = completed(trial.tests[half]);
+      expect(outcome(judgedTestFiles(set, half, trial[half].after))).toEqual({ testsRun: recorded.testsRun, failed: [], exitCode: recorded.exitCode });
+    }
   });
 });
