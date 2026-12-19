@@ -14,7 +14,7 @@ import type { YearEndSlug } from '../../../../packages/levels/src/year-end';
 import { passed, testWords } from './dispatch';
 
 /** 一个请求和交回来的样子。value 是交回的那段 JSON：派活交回的是平台照记录写的帮手结果。 */
-interface Done { id: string; name: string; args: Record<string, unknown>; path: string | null; ok: boolean; code: string | null; text: string; value: Record<string, unknown> | null }
+export interface Done { id: string; name: string; args: Record<string, unknown>; path: string | null; ok: boolean; code: string | null; text: string; value: Record<string, unknown> | null }
 type Part = 'fees' | 'report';
 type Letter = 'split' | 'delivery';
 const PARTS: readonly Part[] = ['fees', 'report'];
@@ -57,16 +57,16 @@ const WEEKLY_REPORT = '派件周报（12月14日起）\n码头线：31 件，日
 
 const parse = (value: string | null | undefined): unknown => { try { return JSON.parse(value ?? ''); } catch { return null; } };
 const object = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
-const text = (message: Message | undefined) => typeof message?.content === 'string' ? message.content.trim() : '';
-const call = (name: string, args: JsonObject = {}): ReplayToolCall => ({ name, arguments: args });
-const edit = (path: string, oldText: string, newText: string) => call('edit_file', { path, old_text: oldText, new_text: newText });
-const delegate = (helper: string, task: string) => call(DELEGATE_TOOL, { helper, task });
-const declaredTools = (request: ReplayRequest) => new Set(request.tools.map(tool => object(object(tool)?.function)?.name).filter((name): name is string => typeof name === 'string'));
-const only = (declared: ReadonlySet<string>, calls: readonly ReplayToolCall[]) => calls.filter(item => declared.has(item.name));
+export const text = (message: Message | undefined) => typeof message?.content === 'string' ? message.content.trim() : '';
+export const call = (name: string, args: JsonObject = {}): ReplayToolCall => ({ name, arguments: args });
+export const edit = (path: string, oldText: string, newText: string) => call('edit_file', { path, old_text: oldText, new_text: newText });
+export const delegate = (helper: string, task: string) => call(DELEGATE_TOOL, { helper, task });
+export const declaredTools = (request: ReplayRequest) => new Set(request.tools.map(tool => object(object(tool)?.function)?.name).filter((name): name is string => typeof name === 'string'));
+export const only = (declared: ReadonlySet<string>, calls: readonly ReplayToolCall[]) => calls.filter(item => declared.has(item.name));
 const unique = <T>(items: readonly T[]) => [...new Set(items)];
 
 /** 这件活开始以后发过的请求，照顺序，每个带着交回来的那段。还没交回的不算。 */
-function doneAfter(after: readonly Message[]): Done[] {
+export function doneAfter(after: readonly Message[]): Done[] {
   const results = new Map(after.flatMap(message => message.role === 'tool' ? [[message.tool_call_id, parse(message.content)] as const] : []));
   return after.flatMap(message => message.role === 'assistant' ? message.tool_calls ?? [] : []).flatMap(request => {
     if (!results.has(request.id)) return [];
@@ -78,7 +78,7 @@ function doneAfter(after: readonly Message[]): Done[] {
 const blockedByGate = (item: Done) => item.code === PERMISSION_ERROR.denied;
 const blockedByYou = (item: Done) => item.code === PERMISSION_ERROR.userDenied;
 /** after 那个请求以后最后一次跑测试。没跑过是 null。 */
-function testsAfter(done: readonly Done[], after: number): Done | null {
+export function testsAfter(done: readonly Done[], after: number): Done | null {
   const index = done.findLastIndex(item => item.name === 'run_tests');
   return index > after ? done[index]! : null;
 }
@@ -99,20 +99,20 @@ function rosterCards(messages: readonly Message[]): { name: string; when: string
   return system.slice(at + ROSTER_INTRO.length).split('\n').flatMap(line => { const found = /^- (.+?)：(.*)$/.exec(line.trim()); return found ? [{ name: found[1]!, when: found[2]! }] : []; });
 }
 /** 派给谁：名册里有示例那张就用它；没有就挑说明对得上的；名册上一个也看不到，就写示例的名字（派错了平台会回“名册里没有”）。 */
-function helperName(messages: readonly Message[], example: HelperCard, fits: (card: { name: string; when: string }) => boolean): string {
+export function helperName(messages: readonly Message[], example: HelperCard, fits: (card: { name: string; when: string }) => boolean): string {
   const cards = rosterCards(messages);
   return cards.find(card => card.name === example.name)?.name ?? cards.find(fits)?.name ?? example.name;
 }
 
 /** 派活交回的帮手结果里的几项。 */
-const status = (item: Done) => typeof item.value?.['状态'] === 'string' ? item.value['状态'] as string : null;
-const returned = (item: Done) => typeof item.value?.['交回'] === 'string' ? item.value['交回'] as string : '';
-const reason = (item: Done) => typeof item.value?.['原因'] === 'string' ? item.value['原因'] as string : '';
+export const status = (item: Done) => typeof item.value?.['状态'] === 'string' ? item.value['状态'] as string : null;
+export const returned = (item: Done) => typeof item.value?.['交回'] === 'string' ? item.value['交回'] as string : '';
+export const reason = (item: Done) => typeof item.value?.['原因'] === 'string' ? item.value['原因'] as string : '';
 const taskOf = (item: Done) => typeof item.args.task === 'string' ? item.args.task : '';
-const helperOf = (item: Done) => typeof item.args.helper === 'string' ? item.args.helper : '';
+export const helperOf = (item: Done) => typeof item.args.helper === 'string' ? item.args.helper : '';
 /** 派活单本身不成立、帮手没开始的那几种（名册没接、名字不对）：这种她就自己读。 */
 const setupRefused = (item: Done) => item.code === DELEGATE_ERROR.noRoster || item.code === DELEGATE_ERROR.unknownHelper;
-const usageOf = (request: ReplayRequest, reply: ReplayReply) => ({ inputTokens: estimateMessageTokens(request.messages) + estimateTextTokens(JSON.stringify(request.tools)), outputTokens: estimateTextTokens(reply.text ?? JSON.stringify(reply.toolCalls)) });
+export const usageOf = (request: ReplayRequest, reply: ReplayReply) => ({ inputTokens: estimateMessageTokens(request.messages) + estimateTextTokens(JSON.stringify(request.tools)), outputTokens: estimateTextTokens(reply.text ?? JSON.stringify(reply.toolCalls)) });
 
 // ---- 她：读三本意见簿（导入、任务 1–3） ----
 

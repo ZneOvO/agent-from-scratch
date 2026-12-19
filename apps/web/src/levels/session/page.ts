@@ -2,11 +2,12 @@
 // 轮次、主题、接线范围、交付要选哪几次运行，都在关卡定义里（packages/levels/src/session-level.ts），这里不重复。
 // 页面的骨架（课程、接线、会话、作品与评测四页）由 SessionWorkspace 统一提供。
 import type { ComponentType } from 'react';
-import type { AnniversaryRound, HelperCard, MemoryTool, Message, ProjectDraftId, RoundLock, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
+import type { AnniversaryRound, AnniversarySetId, HelperCard, MemoryTool, Message, ProjectDraftId, RoundLock, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
 import type { WorkspaceServices } from '../../WorkspaceApp';
 import type { SessionControl } from '../../local-backend/session-control';
 import type { StartConfiguration } from '../../workspace/session-db';
 import type { AnniversaryBoard, BoardState } from './level-11/board';
+import type { GraduationProps } from './level-11/GraduationPanel';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import type { ExampleSkill } from '../../../../../packages/levels/src/example-skills';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
@@ -105,6 +106,8 @@ export interface AnniversaryHost {
   readonly services: WorkspaceServices; readonly workspaceId: string; readonly control: SessionControl;
   readonly board: AnniversaryBoard; readonly now: BoardState;
   readonly solution: SolutionSpec; readonly archives: readonly SessionArchive[];
+  /** 在演示里：评测的成绩记为 test，不记通关；不能自由试运行。 */
+  readonly demo: boolean;
   /** 这一页现在不能动：只读、正在保存、教程挡着，或者正在彩排、评测、练习。 */
   readonly locked: boolean;
   /** 练习的一次正在跑。 */
@@ -137,6 +140,15 @@ export interface AnniversaryLesson {
   readonly Kernel: ComponentType<{ host: AnniversaryHost }>;
   readonly Helpers: ComponentType<{ host: AnniversaryHost }>;
   readonly Delivery: ComponentType<{ host: AnniversaryHost }>;
+  /** 毕业以后：毕业页（作品卡在里面）、自由试运行。 */
+  readonly Graduation: ComponentType<GraduationProps>;
+  readonly FreeRun: ComponentType<{ host: AnniversaryHost }>;
+  /** 演示里“帮我做这一步”：和点“开上午/下午的对话”“彩排”“开始评测”一样。开对话的返回那个对话的主题。 */
+  practice(host: AnniversaryHost, setId: AnniversarySetId, half: 'morning' | 'afternoon'): Promise<string>;
+  rehearse(host: AnniversaryHost, setId: AnniversarySetId): Promise<void>;
+  evaluate(host: AnniversaryHost): Promise<void>;
+  /** 这一轮评测算不算毕业了（演示里 test 的也算，只是不记通关）。 */
+  graduated(round: AnniversaryRound | null, demo: boolean): boolean;
 }
 /** 有剧情的关卡才有。台词在 src/story，这里只说什么时候放哪一句。 */
 export interface LevelStory { readonly opening: SceneKey; readonly closing: SceneKey; reaction(progress: SessionProgress): ReactionKey | null }

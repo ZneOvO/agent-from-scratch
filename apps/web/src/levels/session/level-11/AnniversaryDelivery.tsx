@@ -16,6 +16,8 @@ export interface AnniversaryDeliveryProps {
   onStop: () => void;
   /** 评测说明展开过（任务 4 第 1 步“打开过”）。 */
   onRulesOpened?: () => void;
+  /** 开始按钮下面多说的一句（演示里说成绩记为 test）。 */
+  note?: string;
 }
 
 function Attempt({ attempt, index }: { attempt: RoundAttempt; index: number }) {
@@ -36,7 +38,7 @@ function Row({ row, set }: { row: SetRow; set: AnniversarySet }) {
   </details>;
 }
 
-export function AnniversaryDelivery({ round, sets, blocked, onStart, onStop, onRulesOpened }: AnniversaryDeliveryProps) {
+export function AnniversaryDelivery({ round, sets, blocked, onStart, onStop, onRulesOpened, note }: AnniversaryDeliveryProps) {
   const rows = setRows(round, sets), running = round?.status === 'running';
   return <section className="anniversary-delivery" aria-label="交付">
     <details className="delivery-rules" open={!round || undefined} onToggle={event => { if ((event.currentTarget as HTMLDetailsElement).open) onRulesOpened?.(); }}>
@@ -47,6 +49,7 @@ export function AnniversaryDelivery({ round, sets, blocked, onStart, onStop, onR
       {running ? <button className="danger" onClick={onStop}>停下评测</button> : <button className="primary" disabled={blocked !== null} onClick={onStart}>{round ? '重新评测' : '开始评测'}</button>}
       <small>{running ? '停了这一轮作废，不出结果，方案解锁。' : blocked ?? START_NOTE}</small>
     </div>
+    {note && <p className="delivery-note">{note}</p>}
     <p className="delivery-summary" role="status" data-conclusion={round?.conclusion ?? round?.status ?? 'none'}>{roundSummary(round, sets)}</p>
     {running && <p className="delivery-note">评测时方案页、帮手页、权限页只能看不能改。</p>}
     <div className="delivery-rows">{rows.map(row => <Row key={row.setId} row={row} set={sets[row.setId]} />)}</div>
