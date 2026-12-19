@@ -129,7 +129,8 @@ export function skillsRules(_round: number, maxModelCalls: number, solution?: So
 /** 页面上的存档里，一条调用记录的内容。配置快照单独存着，这里不带，所以只认记录、请求和响应三样。 */
 const ArchivedCallContentSchema = z.looseObject({ record: CallRecordSchema, request: z.unknown(), response: z.unknown().nullable() });
 /** 一次运行里某一类调用的内容，按发生的先后。 */
-export function runCalls(archive: SessionArchive, runId: string, kind: 'model' | 'tool'): { request: unknown; response: unknown }[] {
+/** 只读证据。会话存档和交付快照里的作品都能传。 */
+export function runCalls(archive: { evidence: readonly { envelope: { payload: { kind: string; runId: string } }; content: unknown }[] }, runId: string, kind: 'model' | 'tool'): { request: unknown; response: unknown }[] {
   return archive.evidence.flatMap(item => {
     if (item.envelope.payload.kind !== 'call' || item.envelope.payload.runId !== runId) return [];
     const call = ArchivedCallContentSchema.safeParse(item.content);

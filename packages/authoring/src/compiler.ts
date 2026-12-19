@@ -1,6 +1,7 @@
-import { BuildRulesSchema, FixedInputSchema, ProgramSchema, SolutionSpecSchema, toolRequestsPerResponse, validateCapabilityRegistration, VERSIONS } from '@agent-learning/contracts';
+import { BuildRulesSchema, FixedInputSchema, ProgramSchema, SolutionSpecSchema, TOOL_USE_PERMISSION_VERSION, toolRequestsPerResponse, validateCapabilityRegistration, VERSIONS } from '@agent-learning/contracts';
 import type { BindingDescription, BuildRules, CapabilityRegistry, CompileResult, DependencySnapshot, Diagnostic, FixedInput, FlowSpec, InputRef, JsonObject, JsonValue, NodeSpec, Program, SolutionSpec } from '@agent-learning/contracts';
 import { BranchConfig, ConversationConfig, LoopToolsConfig, MessagesConfig, ModelConfig, StateConfig, ToolsConfig, stableJson } from '../../capabilities/src/schema';
+import { PermissionToolsConfig } from '../../capabilities/src/permissions';
 import { checkGroupWires, detachedGroupNodes, findCompactionGroup, groupIssue } from './component-group';
 import { expandFlow } from './expand';
 import { analyzeFlow, diagnostic } from './graph';
@@ -183,7 +184,7 @@ function validateNodeBindings(node: NodeSpec, solution: SolutionSpec, rules: Bui
     if (options.bindingDescriptions && !description) fail('BINDING_DESCRIPTION', node.id, ['config', 'bindingId'], 'No trusted capability description is supplied for this binding');
     for (const capability of needed) if (description?.capabilities[capability] === 'unsupported') fail('MODEL_CAPABILITY_UNSUPPORTED', node.id, ['config', 'bindingId'], `Binding does not support ${capability}`);
   } else if (node.kind === 'tools.execute') {
-    const config = (node.version === '1.1.0' || node.version === '2.0.0' ? LoopToolsConfig : ToolsConfig).parse(node.config);
+    const config = (node.version === TOOL_USE_PERMISSION_VERSION ? PermissionToolsConfig : node.version === '1.1.0' || node.version === '2.0.0' ? LoopToolsConfig : ToolsConfig).parse(node.config);
     const perResponse = node.version === '1.0.0' ? rules.limits.maxToolCalls : Math.min(rules.limits.maxToolCalls, toolRequestsPerResponse(rules.limits));
     if (config.maxRequests > perResponse) fail('TOOL_CALL_LIMIT', node.id, ['config', 'maxRequests'], 'Tool batch allowance exceeds the published limit');
     for (const item of config.bindings) {

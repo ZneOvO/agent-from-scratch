@@ -45,6 +45,7 @@ const appearances: Record<string, { shape: ComponentShape; tone: ComponentTone; 
   'context.check': { shape: 'branch', tone: 'tool', caption: '看上一次的用量超没超阈值' },
   'skills.list': { shape: 'message', tone: 'control', caption: '把可用 Skill 的名字和说明接在系统提示后面' },
   'memory.notes': { shape: 'message', tone: 'control', caption: '把站长交代过的习惯接在系统提示后面' },
+  'tools.permissions': { shape: 'tool', tone: 'control', caption: '门上的规则和档位：哪些能做、哪些先问、哪些不行' },
   'agent.basic': { shape: 'assemble', tone: 'control', caption: '展开查看消息与模型调用' },
 };
 export function componentAppearance(kind: string) { return appearances[kind] ?? { shape: 'assemble' as const, tone: 'data' as const, caption: '教学组件' }; }
@@ -76,6 +77,8 @@ export const componentPortNames: Record<string, Record<string, string>> = {
   'context.check': { usage: '用量', over: '超过', under: '没超过' },
   'skills.list': { system: '系统提示' },
   'memory.notes': { system: '系统提示' },
+  'tools.permissions': { permissions: '权限' },
+  'tools.execute': { permissions: '权限' },
 };
 export function portName(kind: string | undefined, port: string) { return (kind ? componentPortNames[kind]?.[port] : undefined) ?? portNames[port] ?? port; }
 export function portTone(port: CanvasPort): ComponentTone { return port.type === 'control' ? 'control' : port.type === 'toolDefinitions' || port.type === 'toolRequests' ? 'tool' : port.type === 'toolResults' ? 'result' : 'data'; }

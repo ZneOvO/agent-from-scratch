@@ -20,12 +20,12 @@
 | `local-backend/` | 页面里的本地后端、页面桥接的实现、允许连哪些地址，见 [local-backend/README.md](src/local-backend/README.md) |
 | `demo/` | 演示（体验模式），见下面“演示” |
 | `WorkspaceApp.tsx` | 应用外壳：建立平台会话、读课程目录、课程导航、按关卡挂载工作台或第五关页面、挂教学页 |
-| `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、Skill 的可用列表 `skill-store.ts`（第七关用）、记忆 `memory-store.ts`（第八关用）、运行进度 `canvas-runtime-observer.ts`；会话关卡的 `session-start.ts`（第一份草稿从哪来）、`session-store.ts`、`session-lease.ts`、`session-presence.ts`；页面桥接的接口 `page-bridge.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
+| `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、Skill 的可用列表 `skill-store.ts`（第七关用）、记忆 `memory-store.ts`（第八关用）、派件程序 `project-store.ts`（第九关用）、运行进度 `canvas-runtime-observer.ts`；会话关卡的 `session-start.ts`（第一份草稿从哪来）、`session-store.ts`、`session-lease.ts`、`session-presence.ts`；页面桥接的接口 `page-bridge.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
 | `context/` | 用量和上下文页：`context-usage.ts` 算每部分占多少，`ContextView.tsx` 显示。见下面“用量和上下文页” |
 | `editor/sharedcanvas/` | 画布组件 `TeachingCanvas`（基于 `@xyflow/react`）：节点外观、端口中文名（`visual-model.ts`）、连线、手势、布局 |
 | `editor/loop/`、`editor/session/` | 第五关起的内核编辑器：`SessionKernelEditor` 里面用 `LoopEditor` |
 | `levels/canvas/` | 画布关卡的任务和引导。规则在 `guide.ts`，第一关的三个任务在 `level-01.ts`，右侧引导 `GuideRail.tsx`，运行结果 `LetterResults.tsx`，打不通的卡片 `trouble.ts`，演示里替人做一步 `use-step-help.ts`，随手查 `lookup.ts`，把工作台的状态接过来的 `use-canvas-guide.ts`。第 2–4 关改成新形式时在 `index.ts` 登记 |
-| `levels/session/` | 会话关卡的页面骨架 `SessionWorkspace`（四个标签：`lesson`、`kernel`、`sessions`、`delivery`）、任务卡、输入列表、连接。一关的页面定义写法在 `page.ts`，登记在 `pages.ts`，每关自己的文字和作品显示在 `level-05/` 到 `level-08/`。第八关的标签多一个“记忆”（`level-08/MemoryPanel.tsx`），课程页有工具设置和对照（`level-08/MemoryLesson.tsx`）。`ContextPanel.tsx` 是上下文面板：教学窗口、压缩、撤销、试两种设置、压缩设置 |
+| `levels/session/` | 会话关卡的页面骨架 `SessionWorkspace`（四个标签：`lesson`、`kernel`、`sessions`、`delivery`；第九关多“项目”`project`和“权限”`permissions`）、任务卡、输入列表、连接。一关的页面定义写法在 `page.ts`，登记在 `pages.ts`，每关自己的文字和作品显示在 `level-05/` 到 `level-09/`。第八关的标签多一个“记忆”（`level-08/MemoryPanel.tsx`），课程页有工具设置和对照（`level-08/MemoryLesson.tsx`）。第九关的项目页在 `level-09/ProjectPanel.tsx`（文件、改动、跑测试、恢复底稿；大白话在 `level-09/project-view.ts`），权限页在 `level-09/PermissionsPanel.tsx`（平台边界、规则表、档位、预演、权限体检），确认卡在 `level-09/PermissionCard.tsx`（显示的话在 `level-09/permissions-view.ts`）。确认卡等站长回答时盖在每个标签的最上面，并切到“会话”；卡上加的“以后都允许”在这次运行结束后写进“权限”页。第九关的任务表、引导和对照在 `level-09/tasks.ts`、`progress.ts`、`CodingLesson.tsx`，从运行记录里读请求和测试的在 `level-09/records.ts`。`ContextPanel.tsx` 是上下文面板：教学窗口、压缩、撤销、试两种设置、压缩设置 |
 | `levels/course.tsx` | `initializeCourseDraft`，由 `main.tsx` 传入。现在只在打开第五关时被调用，而它只处理第一、三关的草稿，所以实际不改任何东西 |
 | `tutorials/` | 教学页，见 [tutorials/README.md](src/tutorials/README.md) |
 | `credentials/` | 模型连接：`connection-controller.ts`（连接控制器）、`use-document-connections.ts`、`connection-metadata.ts`、`session.ts`（每个连接现在的授权状态，不含 key） |
@@ -76,6 +76,7 @@
 | `agent-learning-workbench-v2` | 1 | `drafts`，键是 `画布工作区ID/关卡ID` | `workspace/canvas-store.ts` |
 | `agent-learning-skills-v1` | 1 | `shelves`，键是工作区 ID，值是这个工作区的可用列表（最多 4 份 Skill） | `workspace/skill-store.ts`。第七关的 Skill 页和运行读它 |
 | `agent-learning-memory-v1` | 1 | `books`，键是工作区 ID，值是这个工作区的记忆本子（有效记录最多 20 条，旧版本和划掉的也留着） | `workspace/memory-store.ts`。第八关用，会话控制在 `levels/session/lifetime.ts` 只在关卡开放“记忆”组件时传进去（现在是第八关）；记忆页是 `levels/session/level-08/MemoryPanel.tsx` |
+| `agent-learning-project-v1` | 1 | `projects`，键是工作区 ID，值是这个工作区的派件程序（底稿、文件、改了几次）；`snapshots`，键是工作区 ID，值是最近 30 次运行前后的程序 | `workspace/project-store.ts`。第九关的项目页和五个项目工具用；还没接到会话控制上 |
 | `agent-learning-tutorial-progress-v1` | 1 | `progress` | `tutorials/progress-store.ts` |
 | `agent-learning-canvas-runs-v1-<来源>-<工作区ID>` | 1 | `metadata`、`runs`、`judgments`、`accepted`、`completions`、`lastPassed`、`teaching` | 本地后端：第 1–4 关的运行记录、成绩和通关记录（`local-backend/store.ts`） |
 | `agent-learning-connections-v1` | 1 | `connections` | 本地后端：勾选“记住”的模型连接，含明文 key（`local-backend/browser-bridge.ts`） |
@@ -98,7 +99,7 @@
 - **看构建结果**：`corepack pnpm build`，再 `corepack pnpm preview`，打开 `http://127.0.0.1:4173`。只有构建后的页面带完整的 CSP，涉及外部资源的改动要在这里看一遍。
 - **单元测试**：`corepack pnpm exec vitest run apps/web`。测试在 `apps/web/tests/` 和 `src` 里的 `*.test.ts(x)`。
 - **端到端测试**：`corepack pnpm test:e2e`，见 [tests/README.md](../../tests/README.md)。
-- **harness**：单独打开某个组件的页面，正式入口不导入它们。`src/editor/{loop,session}/harness/`（内核编辑器，教学图解的卡片截图用）、`tutorial-content.html` 加 `src/tutorials/catalog/harness.tsx`（教学页播放器，核对录像播放用）。其余 `harness/fixture.ts` 只给测试用。
+- **harness**：单独打开某个组件的页面，正式入口不导入它们。`src/editor/{loop,session}/harness/`（内核编辑器，教学图解的卡片截图用）、`tutorial-content.html` 加 `src/tutorials/catalog/harness.tsx`（教学页播放器，核对录像播放用）。`sandbox-check.html` 加 `src/sandbox-check/`（第九关测试沙箱的自检，只在开发时打开）。其余 `harness/fixture.ts` 只给测试用。
 
 ## 演示
 
@@ -117,6 +118,7 @@
 | `door.tsx`、`DemoLink.tsx` | 进出演示的窗口和链接：提醒 key 会没、问要不要带走、回来以后问要不要换 |
 | `graphs.ts` | 各关的参考方案（画布图）和第二关各轮练习的图。端到端测试和教学录像也用 |
 | `lost-and-found.ts` | 第八关的回放。只看这次收到的消息：系统提示里带了哪几条站长的习惯、声明了哪几个工具、资料读回来没有。所以“记忆”没接上，新对话里的回信真的不照习惯写；记习惯一次回复两条 |
+| `dispatch.ts` | 第九关的回放。只看这次收到的消息：声明了哪几个项目工具，前面的请求回来的是什么（执行了、被门禁拒绝、站长拒绝、碰到院墙），测试过没过。所以门禁没接上，她真的去删测试；接上了，删测试的请求真的被拒绝，她再回头修程序。测试照常在沙箱里跑 |
 | `rain-night.ts` | 第六关的回放。只看这次真正收到的消息来回答，所以压缩时丢了的要求，公告里真的会漏；用量按字数模拟 |
 | `script.ts` | 回放脚本：演示里模型说的每一句话，手写。按这次请求的内容决定回什么，认不出的请求回一句固定的说明。端到端测试的假模型也用它 |
 

@@ -16,6 +16,7 @@ import { IndexedSessionStore } from '../workspace/session-store';
 import { noteCarry } from './carry';
 import { prepareDemo } from './director';
 import { DEMO_STORAGE, demoEntry } from './entry';
+import { ProjectStore } from '../workspace/project-store';
 import { MemoryStore } from '../workspace/memory-store';
 import { SkillStore } from '../workspace/skill-store';
 import { demoScript } from './script';
@@ -64,7 +65,7 @@ export function createDemoRuntime(options: DemoOptions): DemoRuntime {
   });
   const canvasStore = new DemoDrafts(names.drafts);
   const tutorialStore = new TutorialProgressStore(new IndexedDBTutorialBackend(names.tutorials));
-  const services: WorkspaceServices = { ...createBrowserWorkspace({ databaseName: names.workspace }), bridge: installed.bridge, sessions: installed.backend.sessions, canvasStore, tutorialStore, skillStore: new SkillStore(names.skills), memoryStore: new MemoryStore(names.memory), demo: demoEntry(true, options.path) };
+  const services: WorkspaceServices = { ...createBrowserWorkspace({ databaseName: names.workspace }), bridge: installed.bridge, sessions: installed.backend.sessions, canvasStore, tutorialStore, skillStore: new SkillStore(names.skills), memoryStore: new MemoryStore(names.memory), projectStore: new ProjectStore(names.project), demo: demoEntry(true, options.path) };
   holder.current = services;
   return {
     services, installed,

@@ -7,7 +7,7 @@ import { canvasApi } from './workspace/canvas-api';
 import type { PageBridge } from './workspace/page-bridge';
 import { useEffect, useRef, useState } from 'react';
 import { VERSIONS } from '@agent-learning/contracts';
-import type { ApiClient, CourseManifest, Draft, LevelManifest, MigrationRegistry } from '@agent-learning/contracts';
+import type { ApiClient, CourseManifest, Draft, LevelManifest, MigrationRegistry, ProjectFiles, SandboxTestResult } from '@agent-learning/contracts';
 import { SessionLevelHost } from './levels/session/SessionLevelHost';
 import { sessionControlFor, useSessionStates } from './levels/session/lifetime';
 import { SESSION_PAGES, getSessionPage } from './levels/session/pages';
@@ -30,10 +30,11 @@ import { useCarryIn, useDemoDoor } from './demo/door';
 import { guidedLevel } from './levels/canvas';
 import { StaffProvider, createStaffStore } from './story';
 import type { MemoryStore } from './workspace/memory-store';
+import type { ProjectStore } from './workspace/project-store';
 import type { SkillStore } from './workspace/skill-store';
 import type { DemoEntry } from './demo/entry';
 
-export interface WorkspaceServices { /** 会话关卡的控制。由页面里的本地后端提供。 */ sessions?: Pick<SessionService, 'open'>; api: ApiClient; store: IndexedWorkspace; credentials: CredentialSession; flushers?: Set<() => Promise<void>>; tutorialStore?: TutorialProgressStore; /** 记住连接、凭据文件、离开页面前保存。只有单独渲染组件的测试才不给。 */ bridge?: PageBridge; /** 画布草稿存在哪。不给时用学习者自己的草稿库。 */ canvasStore?: CanvasWorkspaceStore; /** 不给时页面上不出现演示入口。 */ demo?: DemoEntry; /** 第七关起的 Skill 可用列表存在哪。不给时用学习者自己的库。 */ skillStore?: SkillStore; /** 第八关起的记忆存在哪。不给时用学习者自己的库。 */ memoryStore?: MemoryStore }
+export interface WorkspaceServices { /** 会话关卡的控制。由页面里的本地后端提供。 */ sessions?: Pick<SessionService, 'open'>; api: ApiClient; store: IndexedWorkspace; credentials: CredentialSession; flushers?: Set<() => Promise<void>>; tutorialStore?: TutorialProgressStore; /** 记住连接、凭据文件、离开页面前保存。只有单独渲染组件的测试才不给。 */ bridge?: PageBridge; /** 画布草稿存在哪。不给时用学习者自己的草稿库。 */ canvasStore?: CanvasWorkspaceStore; /** 不给时页面上不出现演示入口。 */ demo?: DemoEntry; /** 第七关起的 Skill 可用列表存在哪。不给时用学习者自己的库。 */ skillStore?: SkillStore; /** 第八关起的记忆存在哪。不给时用学习者自己的库。 */ memoryStore?: MemoryStore; /** 第九关的派件程序存在哪。不给时用学习者自己的库。 */ projectStore?: ProjectStore; /** 第九关跑测试。不给时打开这次页面的测试沙箱；给 null 表示跑不了。 */ projectTests?: ((files: ProjectFiles) => Promise<SandboxTestResult>) | null }
 export function createBrowserWorkspace(options: { api?: ApiClient; databaseName?: string } = {}): WorkspaceServices {
   const secrets = new SecretGuard();
   const api = options.api ?? new HttpApiClient(secrets);

@@ -3,7 +3,7 @@
 这里是教学页的内容源文件，以及生成图解、录像和素材清单的工具。产品只读取生成好的目录和随包素材，运行时不依赖这个目录。
 
 - 现在的规模：0 关。哪一关都没有教学页：目录 `tutorials.json` 是空数组，没有图解和录像文件，`recordings.json` 里也没有登记的录像。工具都还在，以后哪关再有教学页时用。
-- 第一到第四关的讲解写在 `apps/web/src/levels/canvas/`，第五到第八关的讲解在右侧引导里，写在 `apps/web/src/levels/session/`。第一关原来的内容和 3 段录像、第二关原来的内容和 1 段录像（`l2-history`）、第三关原来的内容和 1 段录像（`l3-results`）、第四关原来的内容和 1 段录像（`l4-layers`），2026-12-17 删了。第五、六关原来的内容、2 段录像（`l5-sessions`、`l5-model-connection`）、第五关的卡片截图和第六关的接线图，也是 2026-12-17 删的。
+- 第一到第四关的讲解写在 `apps/web/src/levels/canvas/`，第五到第九关的讲解在右侧引导里，写在 `apps/web/src/levels/session/`。第一关原来的内容和 3 段录像、第二关原来的内容和 1 段录像（`l2-history`）、第三关原来的内容和 1 段录像（`l3-results`）、第四关原来的内容和 1 段录像（`l4-layers`），2026-12-17 删了。第五、六关原来的内容、2 段录像（`l5-sessions`、`l5-model-connection`）、第五关的卡片截图和第六关的接线图，也是 2026-12-17 删的。
 - 产物：目录 `apps/web/src/tutorials/catalog/tutorials.json`；素材 `apps/web/public/tutorials/`（现在只有清单 `media-manifest.json`；图解会写进 `diagrams/v4`，录像发布到 `video/v7`）。
 
 ## 文件

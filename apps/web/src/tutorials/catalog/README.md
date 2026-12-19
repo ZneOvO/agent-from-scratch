@@ -1,6 +1,6 @@
 # catalog：正式教学内容
 
-正式教学页的文字和媒体引用。现在哪一关都没有教学页，`tutorials.json` 是空数组：第一到第四关的讲解在右侧引导里（`levels/canvas/`），第五到第八关在会话页右侧的引导里（`levels/session/`）。播放器和阅读进度见[上一级的 README](../README.md)。
+正式教学页的文字和媒体引用。现在哪一关都没有教学页，`tutorials.json` 是空数组：第一到第四关的讲解在右侧引导里（`levels/canvas/`），第五到第九关在会话页右侧的引导里（`levels/session/`）。播放器和阅读进度见[上一级的 README](../README.md)。
 
 ## 文件
 

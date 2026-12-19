@@ -1,11 +1,12 @@
-// 演示里会话关（第 5–8 关）的“帮我做这一步”：这一步替学习者做什么，和接线一步怎样照参考方案接上。只有规则，不画界面，不发请求。
+// 演示里会话关（第 5–9 关）的“帮我做这一步”：这一步替学习者做什么，和接线一步怎样照参考方案接上。只有规则，不画界面，不发请求。
 // 规矩照第一关（细案第十节）：一次一步，走学习者自己动手的同一条路。接线一步接一组，填工具定义直接填示例，要输入的直接用示例文字。
 // 页面怎么做见 ./SessionWorkspace.tsx 里的 stepHelp。
 import type { CompactionRecord, EdgeSpec, Message, SolutionSpec } from '@agent-learning/contracts';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import { readSkillDeclaration, READ_SKILL_EXAMPLE, withReadSkillDeclaration, withReadSkillEnabled } from '../../../../../packages/levels/src/skills-level';
 import { MEMORY_TOOL_EXAMPLES, memoryToolDeclaration, withMemoryToolDeclaration, withMemoryToolEnabled } from '../../../../../packages/levels/src/memory-level';
-import type { SessionGuideStep, SessionHelp, SessionHelpTool, SessionWireTarget } from './guide';
+import { PROJECT_TOOL_EXAMPLES, PROJECT_TOOL_GROUPS, projectToolDeclaration, withProjectToolDeclaration, withProjectToolEnabled } from '../../../../../packages/levels/src/coding-level';
+import type { ProjectToolGroup, SessionGuideStep, SessionHelp, SessionHelpTool, SessionWireTarget } from './guide';
 
 /**
  * 这一步的“帮我做这一步”做什么。步骤写了 help 就照它，用哪封信没写就用步骤上写的那封；
@@ -61,6 +62,14 @@ export const declareTool = (solution: SolutionSpec, tool: SessionHelpTool): Solu
 export const enableTool = (solution: SolutionSpec, tool: SessionHelpTool): SolutionSpec => tool === 'read_skill'
   ? withReadSkillEnabled(readSkillDeclaration(solution) ? solution : declareTool(solution, tool), true)
   : withMemoryToolEnabled(memoryToolDeclaration(solution, tool) ? solution : declareTool(solution, tool), tool, true);
+
+const groupTools = (group: ProjectToolGroup) => PROJECT_TOOL_GROUPS.find(item => item.id === group)!.tools;
+/** 第九关：一组项目工具都填示例定义，和点“填入示例”再点“保存工具定义”一样。已经写好的不动。 */
+export const declareProjectTools = (solution: SolutionSpec, group: ProjectToolGroup): SolutionSpec =>
+  groupTools(group).reduce((current, tool) => projectToolDeclaration(current, tool) ? current : withProjectToolDeclaration(current, tool, structuredClone(PROJECT_TOOL_EXAMPLES[tool])), solution);
+/** 第九关：一组项目工具都在执行工具里勾上。还没定义的先填示例定义。 */
+export const enableProjectTools = (solution: SolutionSpec, group: ProjectToolGroup): SolutionSpec =>
+  groupTools(group).reduce((current, tool) => withProjectToolEnabled(current, tool, true), declareProjectTools(solution, group));
 
 /** 两份压缩设置是不是同一种。“试两种设置”拿它认哪次试的是哪一种。 */
 export const sameCompactionOptions = (a: CompactionOptions, b: CompactionOptions): boolean => a.instructions === b.instructions && a.keepRecentTokens === b.keepRecentTokens && a.keepUserMessages === b.keepUserMessages;

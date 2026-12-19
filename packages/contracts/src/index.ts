@@ -23,3 +23,6 @@ export * from './session-archive';
 export * from './registration';
 export * from './sha256';
 export * from './platform';
+export * from './sandbox';
+export * from './project';
+export * from './permissions';

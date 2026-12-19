@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const VERSIONS = Object.freeze({ product: '0.8.0', course: '1.3.0', level: '1.0.0', capability: '1.0.0', solutionSchema: '1.0.0', program: '1.0.0', event: '1.0.0', api: '1.0.0', config: '1.0.0', storage: '1.0.0' } as const);
+export const VERSIONS = Object.freeze({ product: '0.9.0', course: '1.3.0', level: '1.0.0', capability: '1.0.0', solutionSchema: '1.0.0', program: '1.0.0', event: '1.0.0', api: '1.0.0', config: '1.0.0', storage: '1.0.0' } as const);
 export const VersionSchema = z.string().regex(/^\d+\.\d+\.\d+$/, 'Expected an explicit semantic version');
 export const IdSchema = z.string().min(1).max(160).regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/, 'Invalid stable identifier');
 export const TimestampSchema = z.iso.datetime();

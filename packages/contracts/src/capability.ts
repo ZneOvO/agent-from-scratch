@@ -3,6 +3,7 @@ import { IdSchema, JsonSchemaSchema, VersionSchema } from './common';
 import type { Diagnostic, JsonObject, JsonValue, Result, Validator } from './common';
 import type { BindingDescription, CallRecord, Message, ModelBinding, ModelDelta, ModelRequest, ModelResponse, ToolBinding, ToolInvocation, ToolResult } from './model';
 import type { ToolExecutionBinding } from './tool-loop';
+import type { PermissionAnswer, PermissionQuestion, PermissionSettings } from './permissions';
 import type { ContextMeasurement } from './wire-messages';
 import type { BudgetUsage, LimitSpec, PreparedRun, RunEventInput, RunHandle, RunObservation, RunReport, RunStatus, StepResult } from './runtime';
 import type { FlowSpec, NodeSpec, Program, SourceMap } from './solution';
@@ -25,8 +26,11 @@ export type PortDefinition = z.infer<typeof PortDefinitionSchema>;
 export interface ControlledModelHandle { callModel(request: ModelRequest): Promise<ModelResponse> }
 export interface ControlledToolHandle {
   invokeTool(request: ToolInvocation): Promise<ToolResult>;
-  /** Version 1.1: runtime owns response identity, request processing quota, dispatch and group deduplication. */
-  executeBatch?(response: ModelResponse, requests: ModelResponse['message']['tool_calls'], bindings: ToolExecutionBinding[], maxRequests: number): Promise<ToolResult[]>;
+  /**
+   * Version 1.1: runtime owns response identity, request processing quota, dispatch and group deduplication.
+   * permissions：第九关 Tool Use 新版本接上的权限设置。不给或 null 就只有平台边界；给了，每条请求先过门禁。
+   */
+  executeBatch?(response: ModelResponse, requests: ModelResponse['message']['tool_calls'], bindings: ToolExecutionBinding[], maxRequests: number, permissions?: PermissionSettings | null): Promise<ToolResult[]>;
   appendResults?(response: ModelResponse, messages: Message[], results: ToolResult[]): Message[];
 }
 export interface CapabilityContext {
@@ -95,6 +99,11 @@ export interface RuntimeDependencies {
   authorize(bindingId: string, kind: 'model' | 'tool'): Result<null>;
   /** Redaction occurs before any event/error is buffered. */
   redact(value: JsonValue): JsonValue;
+  /**
+   * 第九关：门禁要问站长时，把确认卡交给页面，等站长选。等的时间不算进运行时长；点停止时 signal 带着原因结束。
+   * 没有这一项（比如没人在看的运行）时，要问的请求按拒绝处理。
+   */
+  askPermission?(question: PermissionQuestion, signal: AbortSignal): Promise<PermissionAnswer>;
 }
 export interface RuntimeService {
   start(prepared: PreparedRun, dependencies: RuntimeDependencies): Result<RunHandle>;
