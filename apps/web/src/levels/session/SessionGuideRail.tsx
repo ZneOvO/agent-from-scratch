@@ -11,7 +11,7 @@ import '../canvas/guide.css';
 
 const HIDDEN_KEY = 'agent-learning-guide-hidden';
 const storedHidden = () => { try { return globalThis.localStorage.getItem(HIDDEN_KEY) === '1'; } catch { return false; } };
-export const SESSION_PAGE_NAMES: Readonly<Record<SessionPage, string>> = { kernel: '接线', skills: 'Skill', memory: '记忆', project: '项目', permissions: '权限', sessions: '会话', delivery: '作品与评测' };
+export const SESSION_PAGE_NAMES: Readonly<Record<SessionPage, string>> = { kernel: '接线', skills: 'Skill', memory: '记忆', project: '项目', permissions: '权限', helpers: '帮手', sessions: '会话', delivery: '作品与评测' };
 
 export interface SessionGuideRailProps {
   level: SessionGuidedLevel; view: SessionGuideView;

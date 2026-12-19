@@ -1,6 +1,7 @@
-import { isMemoryTool, isProjectTool, READ_SKILL_TOOL } from '@agent-learning/contracts';
+import { DELEGATE_TOOL, isMemoryTool, isProjectTool, READ_SKILL_TOOL } from '@agent-learning/contracts';
 import type { CredentialAuthorization, MemoryAccess, ModelAdapter, ProjectAccess, Result, SkillSnapshot, ToolAdapter } from '@agent-learning/contracts';
 import type { TransportCredentials } from './credential-access';
+import { createDelegateAdapter } from './delegate';
 import { createEvidenceRepository, type EvidenceReader } from './evidence';
 import { createMemoryAdapter } from './memory';
 import { createChatAdapter } from './model';
@@ -29,8 +30,9 @@ export function createHost(origin: 'real' | 'test', credentials: TransportCreden
     const skill = createSkillAdapter({ origin, skills: resources?.skills ?? null, credentials, writer: repository.writer });
     const memory = createMemoryAdapter({ origin, memory: resources?.memory ?? null, credentials, writer: repository.writer });
     const project = createProjectAdapter({ origin, project: resources?.project ?? null, credentials, writer: repository.writer });
-    // 按固定绑定里的工具名分给对应的适配器。别的名称照旧交给 read_webpage 的适配器，由它报“未注册”。
-    const route = (tool: string): ToolAdapter => tool === READ_SKILL_TOOL ? skill : isMemoryTool(tool) ? memory : isProjectTool(tool) ? project : webpage;
+    const delegate = createDelegateAdapter({ origin, credentials, writer: repository.writer });
+    // 按固定绑定里的工具名分给对应的适配器。delegate 只记调用、交回运行引擎给的帮手结果。别的名称照旧交给 read_webpage 的适配器，由它报“未注册”。
+    const route = (tool: string): ToolAdapter => tool === READ_SKILL_TOOL ? skill : isMemoryTool(tool) ? memory : isProjectTool(tool) ? project : tool === DELEGATE_TOOL ? delegate : webpage;
     const tools: ToolAdapter = { origin, invokeTool: (binding, request, context) => route(binding.tool).invokeTool(binding, request, context) };
     return {
       model: { ...model, async callModel(binding, request, context) { if (context.sessionId !== sessionId) throw new Error('Session identity mismatch.'); return model.callModel(binding, request, context); } },

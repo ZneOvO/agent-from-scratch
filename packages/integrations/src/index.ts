@@ -18,6 +18,7 @@ export { READ_WEBPAGE_DECLARATION, READ_WEBPAGE_VERSION } from './webpage';
 export { READ_SKILL_DECLARATION, READ_SKILL_VERSION, skillDigest } from './skill';
 export { createMemoryAdapter, MEMORY_TOOL_DECLARATIONS, MEMORY_TOOL_VERSION } from './memory';
 export { createProjectAdapter, PROJECT_TOOL_DECLARATIONS, PROJECT_TOOL_VERSION } from './project';
+export { createDelegateAdapter } from './delegate';
 export { IntegrationFault } from './errors';
 export type { IntegrationHost, RunResources } from './host';
 export type { TransportCredentials } from './credential-access';

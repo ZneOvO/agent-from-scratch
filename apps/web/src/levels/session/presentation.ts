@@ -1,4 +1,4 @@
-import { ModelResponseSchema, ModelRequestSchema, SolutionSpecSchema, SessionBudgetPolicySchema, SESSION_LEGACY_BUDGET } from '@agent-learning/contracts';
+import { isHelperAgent, ModelResponseSchema, ModelRequestSchema, SolutionSpecSchema, SessionBudgetPolicySchema, SESSION_LEGACY_BUDGET } from '@agent-learning/contracts';
 import type { Draft, RunReport, SessionArchive } from '@agent-learning/contracts';
 import { compile } from '../../../../../packages/authoring/src';
 import { createCapabilityRegistry } from '../../../../../packages/capabilities/src';
@@ -20,7 +20,8 @@ export interface SessionOutput { session: SessionArchive['session']; runId: stri
 /** 存档里每次运行的最后回答，按时间排。只读已经存下的记录。 */
 export function sessionOutputs(archive: SessionArchive): SessionOutput[] {
   return [...archive.reports].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).flatMap(report => {
-    const call = [...report.calls].reverse().find(item => item.kind === 'model' && item.status === 'completed');
+    // 帮手的电话不算：最后的回答是她自己说的那一句。
+    const call = [...report.calls].reverse().find(item => item.kind === 'model' && item.status === 'completed' && !isHelperAgent(item.agentId));
     const proof = call && archive.evidence.find(item => item.envelope.payload.kind === 'call' && item.envelope.payload.callId === call.callId), response = ModelResponseSchema.safeParse(proof?.content.response);
     if (!response.success || !response.data.message.content) return [];
     return [{ session: archive.session, runId: report.runId, callId: call!.callId, raw: response.data.message.content, fingerprint: proof!.envelope.payload.configurationFingerprint, origin: proof!.envelope.payload.origin, report }];
@@ -31,9 +32,11 @@ export function capturedRequestMessages(content: SessionArchive['evidence'][numb
   const captured = ModelRequestSchema.safeParse(content.request);
   return captured.success ? captured.data.messages : null;
 }
+const recordAgent = (record: unknown) => { const id = record && typeof record === 'object' && !Array.isArray(record) ? Reflect.get(record, 'agentId') : null; return typeof id === 'string' ? id : null; };
 /** 这个会话里每次调用模型时的上下文，按发送先后排，跨多次运行。翻到哪一次才读哪一次的内容。 */
 export function sessionContextCalls(archive: SessionArchive): ContextCall[] {
-  const requests = archive.evidence.filter(item => item.envelope.payload.kind === 'request' && item.envelope.payload.callId !== null);
+  // 第十关：帮手的电话有自己的消息和工作台，不算在她的上下文里（会话页的“帮手”那一块单独看）。
+  const requests = archive.evidence.filter(item => item.envelope.payload.kind === 'request' && item.envelope.payload.callId !== null && !isHelperAgent(recordAgent(item.content.record)));
   const runs = [...new Set(requests.map(item => item.envelope.payload.runId))];
   const requestOf = (item: SessionArchive['evidence'][number]) => { const parsed = ModelRequestSchema.safeParse(item.content.request); return parsed.success ? parsed.data : null; };
   return requests.map(item => {

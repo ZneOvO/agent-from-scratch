@@ -1,0 +1,139 @@
+// 第十关的帮手页：编辑的是画布上“帮手名册”组件的设置（帮手卡和“同时几个”），存在方案里，评测看的也是它。细案第八节“帮手页”。
+// 左边帮手卡列表和“同时几个”，右边编辑一张卡；下面是三列的预演和“看帮手怎么干活”。预演不调用模型，不花钱。
+import { useEffect, useMemo, useState } from 'react';
+import { PERMISSION_EFFECT_LABEL, PERMISSION_EFFECTS, PERMISSION_LIMITS, SUBAGENT_LIMITS } from '@agent-learning/contracts';
+import type { HelperCard, PermissionSettings, ProjectTool, Roster } from '@agent-learning/contracts';
+import type { RosterPlacement } from '../../../../../../packages/levels/src/roster-settings';
+import { looserThanHer } from '../../../../../../packages/levels/src/roster-settings';
+import { draftRule, KIND_CHOICES, MODE_ROWS, NEW_RULE, PRECEDENCE_NOTE, PREVIEW_OUTSIDE, PREVIEW_TOOLS, previewFiles } from '../level-09/permissions-view';
+import type { RuleDraft } from '../level-09/permissions-view';
+import { HELPER_LOOP, helperDraft, keyOptions, LOOSER_NOTE, NEW_HELPER, savedRoster, STACK_NOTE, stackedPreview, UNPLACED_NOTE, UNWIRED_NOTE, withExamples } from './helpers-view';
+import type { HelperDraft } from './helpers-view';
+import '../level-09/permissions-panel.css';
+import './helpers.css';
+
+export interface HelpersPanelProps {
+  /** 方案里的名册现在是什么样（packages/levels 的 rosterPlacement）。 */
+  placement: RosterPlacement;
+  /** 她的门禁：权限设置接上了就是它，没接上是 null（只有平台边界）。 */
+  her: PermissionSettings | null;
+  /** 项目里的文件，预演用。 */
+  files: readonly string[];
+  /** 这个任务“填入示例”给的卡。 */
+  examples: readonly HelperCard[];
+  /** 正在运行：只能看。 */
+  locked: boolean;
+  /** 改了名册：写回方案里的帮手名册组件。 */
+  onChange(roster: Roster): void | Promise<void>;
+}
+const NEW = -1;
+export function HelpersPanel({ placement, her, files, examples, locked, onChange }: HelpersPanelProps) {
+  const { roster } = placement, editable = placement.nodeId !== null && !locked;
+  const [at, setAt] = useState<number>(roster.helpers.length ? 0 : NEW);
+  const [draft, setDraft] = useState<HelperDraft>(() => roster.helpers[0] ? helperDraft(roster.helpers[0]) : { ...NEW_HELPER });
+  const [problems, setProblems] = useState<string[]>([]), [saved, setSaved] = useState('');
+  // 外面改了名册（确认卡上点了“以后都允许”、撤销），正在看的卡跟着换。
+  const current = at === NEW ? null : roster.helpers[at] ?? null, currentKey = JSON.stringify(current);
+  useEffect(() => { if (at !== NEW && !current) { setAt(roster.helpers.length ? 0 : NEW); setDraft(roster.helpers[0] ? helperDraft(roster.helpers[0]) : { ...NEW_HELPER }); } else if (current) setDraft(helperDraft(current)); setProblems([]); }, [currentKey]);
+  const open = (index: number) => { setAt(index); setDraft(index === NEW ? { ...NEW_HELPER } : helperDraft(roster.helpers[index]!)); setProblems([]); setSaved(''); };
+  const change = (next: Partial<HelperDraft>) => { setDraft(value => ({ ...value, ...next })); setSaved(''); };
+  const changeRule = (index: number, next: Partial<RuleDraft>) => change({ rules: draft.rules.map((row, i) => i === index ? { ...row, ...next } : row) });
+  const save = () => {
+    const result = savedRoster(roster, at === NEW ? null : at, draft, placement.tools);
+    if (!result.ok) { setProblems(result.problems); return; }
+    setProblems([]); setSaved('存好了。');
+    if (at === NEW) setAt(result.roster.helpers.length - 1);
+    void onChange(result.roster);
+  };
+  const remove = () => { if (at === NEW) { open(roster.helpers.length ? 0 : NEW); return; } void onChange({ ...roster, helpers: roster.helpers.filter((_, i) => i !== at) }); setAt(roster.helpers.length > 1 ? 0 : NEW); };
+  const fill = () => { const next = withExamples(roster, examples); if (next.helpers.length !== roster.helpers.length) { void onChange(next); setAt(roster.helpers.length); } };
+  const missing = examples.filter(card => !roster.helpers.some(item => item.name === card.name));
+  const options = useMemo(() => keyOptions(placement.tools), [placement.tools.join('\n')]);
+  const looser = looserThanHer(her, { mode: draft.mode, rules: [] });
+  const ruleStates = draft.rules.map(draftRule);
+
+  return <div className="permissions-panel helpers-panel">
+    {placement.nodeId === null ? <p className="permission-unwired" role="status"><strong>{UNPLACED_NOTE}</strong></p> : !placement.wired && <p className="permission-unwired" role="status"><strong>{UNWIRED_NOTE}</strong></p>}
+    {placement.invalid && <p className="session-readonly">帮手名册的内容写坏了，这里按空名册显示。存一张卡就会重新写好。</p>}
+    {locked && <p className="session-readonly">正在运行，帮手卡暂时不能动。这次运行用的是开始时的名册。</p>}
+
+    <div className="helpers-layout">
+      <aside className="helpers-list" aria-label="帮手卡">
+        <label className="helpers-concurrency">同时几个<select aria-label="同时几个" value={roster.concurrency} disabled={!editable} onChange={event => void onChange({ ...roster, concurrency: Number(event.target.value) })}>{Array.from({ length: SUBAGENT_LIMITS.maxConcurrency - SUBAGENT_LIMITS.minConcurrency + 1 }, (_, i) => i + SUBAGENT_LIMITS.minConcurrency).map(value => <option key={value} value={value}>{value} 个</option>)}</select></label>
+        <p className="permission-note">一次回复里派了好几个，最多同时干几个，多的排队。</p>
+        <ul>{roster.helpers.map((card, index) => <li key={card.name}><button type="button" aria-pressed={at === index} onClick={() => open(index)}>「{card.name}」<small>{card.when}</small></button></li>)}</ul>
+        {!roster.helpers.length && <p className="permission-note">名册里还没有帮手。</p>}
+        <div className="actions">
+          <button type="button" disabled={!editable || roster.helpers.length >= SUBAGENT_LIMITS.maxHelpers} onClick={() => open(NEW)}>加一个帮手</button>
+          <button type="button" disabled={!editable || !missing.length || roster.helpers.length >= SUBAGENT_LIMITS.maxHelpers} onClick={fill}>填入示例</button>
+        </div>
+        {examples.length > 0 && <p className="permission-note">示例：{examples.map(card => `「${card.name}」`).join('')}。最多 {SUBAGENT_LIMITS.maxHelpers} 个。</p>}
+      </aside>
+
+      <section className="helpers-editor" aria-label={at === NEW ? '新的帮手卡' : `帮手卡「${current?.name ?? ''}」`}>
+        <h3>{at === NEW ? '新的帮手卡' : `帮手卡「${current?.name ?? ''}」`}</h3>
+        <fieldset disabled={!editable}>
+          <label className="field">名字<input type="text" aria-label="名字" value={draft.name} placeholder="例如 读书的" onChange={event => change({ name: event.target.value })} /><small>最多 {SUBAGENT_LIMITS.nameCodePoints} 个字，名册里不重复。</small></label>
+          <label className="field">什么时候找它<input type="text" aria-label="什么时候找它" value={draft.when} placeholder="一句话，会接在她的系统提示后面" onChange={event => change({ when: event.target.value })} /><small>最多 {SUBAGENT_LIMITS.whenCodePoints} 字。</small></label>
+          <label className="field">工牌<textarea aria-label="工牌" value={draft.badge} placeholder="帮手的系统提示" onChange={event => change({ badge: event.target.value })} /><small>{[...draft.badge].length} / {SUBAGENT_LIMITS.badgeCodePoints} 字</small></label>
+          <fieldset className="helpers-keys"><legend>钥匙（能用哪些工具）</legend>
+            {options.map(option => <label key={option.key} data-disabled={option.reason ? true : undefined}><input type="checkbox" disabled={!editable || !!option.reason} checked={draft.keys.includes(option.key)} onChange={event => change({ keys: event.target.checked ? [...draft.keys, option.key] : draft.keys.filter(key => key !== option.key) })} />{option.label}<code>{option.key}</code>{option.reason && <small className="permission-note">{option.reason}</small>}</label>)}
+            <small className="permission-note">只列她执行工具里勾上的。</small>
+          </fieldset>
+          <fieldset className="helpers-gate"><legend>门禁</legend>
+            <p className="permission-precedence">{STACK_NOTE}</p>
+            <div className="permission-mode-choices" role="radiogroup" aria-label="帮手卡的档位">{MODE_ROWS.map(row => <label key={row.mode}><input type="radio" name="helper-mode" disabled={!editable} checked={draft.mode === row.mode} onChange={() => change({ mode: row.mode })} />{row.label}</label>)}</div>
+            {looser && <p className="helpers-looser">{LOOSER_NOTE}</p>}
+            {draft.rules.length ? <table className="permission-rules">
+              <thead><tr><th scope="col">工具</th><th scope="col">文件</th><th scope="col">结果</th><th scope="col"><span className="permission-hidden">删掉</span></th></tr></thead>
+              <tbody>{draft.rules.map((row, index) => { const state = ruleStates[index]!; return <tr key={index} data-invalid={!state.ok || undefined}>
+                <td><fieldset className="permission-kinds" disabled={!editable}><legend className="permission-hidden">帮手卡第 {index + 1} 条规则的工具</legend>{KIND_CHOICES.map(choice => <label key={choice.kind}><input type="checkbox" checked={row.kinds.includes(choice.kind)} onChange={event => changeRule(index, { kinds: event.target.checked ? [...row.kinds, choice.kind] : row.kinds.filter(kind => kind !== choice.kind) })} />{choice.label}</label>)}</fieldset></td>
+                <td><input type="text" aria-label={`帮手卡第 ${index + 1} 条规则的文件`} value={row.path} placeholder="例如 src/fees.py" onChange={event => changeRule(index, { path: event.target.value })} />{!state.ok && <small className="permission-problem">{state.message}</small>}</td>
+                <td><select aria-label={`帮手卡第 ${index + 1} 条规则的结果`} value={row.effect} onChange={event => changeRule(index, { effect: event.target.value as RuleDraft['effect'] })}>{PERMISSION_EFFECTS.map(effect => <option key={effect} value={effect}>{PERMISSION_EFFECT_LABEL[effect]}</option>)}</select></td>
+                <td><button type="button" aria-label={`删掉帮手卡第 ${index + 1} 条规则`} onClick={() => change({ rules: draft.rules.filter((_, i) => i !== index) })}>删掉</button></td>
+              </tr>; })}</tbody>
+            </table> : <p className="permission-note">还没有规则。没有规则命中时照上面的档位办。</p>}
+            <div className="actions"><button type="button" disabled={draft.rules.length >= PERMISSION_LIMITS.maxRules} onClick={() => change({ rules: [...draft.rules, { ...NEW_RULE, kinds: [...NEW_RULE.kinds] }] })}>加一条规则</button><span className="permission-note">{PRECEDENCE_NOTE}</span></div>
+          </fieldset>
+          <label className="field">电话次数<select aria-label="电话次数" value={draft.maxModelCalls} onChange={event => change({ maxModelCalls: Number(event.target.value) })}>{Array.from({ length: SUBAGENT_LIMITS.maxModelCalls - SUBAGENT_LIMITS.minModelCalls + 1 }, (_, i) => i + SUBAGENT_LIMITS.minModelCalls).map(value => <option key={value} value={value}>{value} 次</option>)}</select><small>用完就停，交回“没办成：电话次数用完”。</small></label>
+        </fieldset>
+        {problems.length > 0 && <ul className="helpers-problems" role="alert">{problems.map(item => <li key={item}>{item}</li>)}</ul>}
+        <div className="actions">
+          <button type="button" className="primary" disabled={!editable} onClick={save}>保存</button>
+          <button type="button" disabled={!editable} onClick={remove}>{at === NEW ? '不加了' : '删掉'}</button>
+          {saved && <span className="permission-note" role="status">{saved}</span>}
+        </div>
+      </section>
+    </div>
+
+    <HelperPreview roster={roster} her={her} files={files} />
+
+    <details className="helpers-loop"><summary>看帮手怎么干活</summary>
+      <p className="permission-note">这是第四关搭的那个循环，帮手跑的就是它，不用你搭。只读。</p>
+      <ol className="helpers-loop-steps">{HELPER_LOOP.map(step => <li key={step.title}><strong>{step.title}</strong><span>{step.text}</span></li>)}</ol>
+    </details>
+  </div>;
+}
+
+const CUSTOM = '__custom';
+/** 三列预演：选一个帮手、一样工具、一个文件，看她的门禁、帮手的门禁、最后。 */
+function HelperPreview({ roster, her, files }: { roster: Roster; her: PermissionSettings | null; files: readonly string[] }) {
+  const [name, setName] = useState(roster.helpers[0]?.name ?? '');
+  const card = roster.helpers.find(item => item.name === name) ?? roster.helpers[0];
+  const [tool, setTool] = useState<ProjectTool>(PREVIEW_TOOLS[3]!.tool), [file, setFile] = useState(files.includes('src/report.py') ? 'src/report.py' : files[0] ?? PREVIEW_OUTSIDE), [custom, setCustom] = useState('');
+  const needsPath = PREVIEW_TOOLS.find(item => item.tool === tool)!.needsPath, path = file === CUSTOM ? custom : file;
+  const preview = useMemo(() => card ? stackedPreview(her, card, tool, path) : null, [her, card, tool, path]);
+  return <section aria-labelledby="helper-preview">
+    <h3 id="helper-preview">预演</h3>
+    <p className="permission-note">选一个帮手、一件事，马上看两道门禁各怎么说、最后怎样。不调用模型，不花钱。{her === null ? '她的权限设置还没接上，她那道只有平台边界。' : ''}</p>
+    {!card ? <p className="permission-note">先存一张帮手卡。</p> : <>
+      <div className="permission-preview-form">
+        <label>帮手<select aria-label="预演哪个帮手" value={card.name} onChange={event => setName(event.target.value)}>{roster.helpers.map(item => <option key={item.name} value={item.name}>「{item.name}」</option>)}</select></label>
+        <label>工具<select aria-label="预演哪样工具" value={tool} onChange={event => setTool(event.target.value as ProjectTool)}>{PREVIEW_TOOLS.map(item => <option key={item.tool} value={item.tool}>{item.label}</option>)}</select></label>
+        {needsPath && <label>文件<select aria-label="预演哪个文件" value={file} onChange={event => setFile(event.target.value)}>{previewFiles(files).map(item => <option key={item.value} value={item.value}>{item.label}</option>)}<option value={CUSTOM}>自己写…</option></select></label>}
+        {needsPath && file === CUSTOM && <label>路径<input type="text" value={custom} placeholder="例如 data/old.csv" onChange={event => setCustom(event.target.value)} /></label>}
+      </div>
+      {preview && <table className="helpers-preview" aria-label="预演结果"><thead><tr><th scope="col">她的门禁</th><th scope="col">帮手的门禁</th><th scope="col">最后</th></tr></thead><tbody><tr><td>{preview.her}</td><td>{preview.helper}</td><td data-effect={preview.effect} role="status">{preview.final}</td></tr></tbody></table>}
+    </>}
+  </section>;
+}

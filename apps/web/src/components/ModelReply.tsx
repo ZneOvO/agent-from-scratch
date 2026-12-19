@@ -27,7 +27,8 @@ export function ModelReply({ text, reasoning = '', identity, streaming = false, 
 export function modelCallTexts(events: readonly DisplayEvent[]): { identity: string; text: string; reasoning: string }[] {
   const calls = new Map<string, { text: string; reasoning: string }>();
   for (const event of events) {
-    if (event.type !== 'model.delta') continue;
+    // 第十关：帮手的电话（事件带着她的 id）不混进她的回复，会话页另外显示帮手在干什么。
+    if (event.type !== 'model.delta' || event.parentAgentId) continue;
     const payload = event.payload && typeof event.payload === 'object' && !Array.isArray(event.payload) ? event.payload : {};
     const identity = `${event.runId}/${event.activationId ?? ''}/${typeof payload.callId === 'string' ? payload.callId : ''}`;
     const before = calls.get(identity) ?? { text: '', reasoning: '' }, described = describeEvent(event);

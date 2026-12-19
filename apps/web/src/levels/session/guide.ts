@@ -11,7 +11,7 @@ import type { GuideProblem, ProblemState } from '../guide/problems';
 import type { Trial } from '../guide/trials';
 
 /** 会话关的几页。去掉了“课程”页，它的内容进了引导和随手查。 */
-export type SessionPage = 'kernel' | 'skills' | 'memory' | 'project' | 'permissions' | 'sessions' | 'delivery';
+export type SessionPage = 'kernel' | 'skills' | 'memory' | 'project' | 'permissions' | 'helpers' | 'sessions' | 'delivery';
 /** 打开过就算看过的地方：几页，加上会话页里能展开的几块，和“对照”；第九关加上项目页的“改动”和权限页的“预演”。 */
 export type SessionSight = SessionPage | 'context' | 'browse' | 'requests' | 'inputs' | 'history' | 'compare' | 'changes' | 'preview';
 export interface SessionPortRef { readonly nodeId: string; readonly kind: 'entry' | 'exit' | 'input' | 'output'; readonly port: string }
@@ -238,7 +238,7 @@ export interface SessionGuideProgress {
   readonly looked: readonly SessionSight[]; readonly skipped: readonly string[];
   readonly finished: boolean;
 }
-const SIGHTS: readonly string[] = ['kernel', 'skills', 'memory', 'project', 'permissions', 'sessions', 'delivery', 'context', 'browse', 'requests', 'inputs', 'history', 'compare', 'changes', 'preview'];
+const SIGHTS: readonly string[] = ['kernel', 'skills', 'memory', 'project', 'permissions', 'helpers', 'sessions', 'delivery', 'context', 'browse', 'requests', 'inputs', 'history', 'compare', 'changes', 'preview'];
 /** 读草稿里的进度（fieldValues.sessionGuide，会话关的草稿没有 teachingState）。没有、坏了或者落在方案轮次前面，都从这一轮的任务开始。先跑的那几次另记在 fieldValues.trials。 */
 export function sessionGuideProgress(state: JsonObject, level: SessionGuidedLevel, round: number): SessionGuideProgress {
   const value = state.sessionGuide as JsonValue | undefined, floor = firstTaskOfRound(level, round);

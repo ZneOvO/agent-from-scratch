@@ -183,6 +183,8 @@ export const PermissionQuestionSchema = z.strictObject({
   text: z.string(), rule: PermissionRuleSchema.nullable(), alwaysRule: PermissionRuleSchema.nullable(),
   /** 第十关：是哪个帮手要的。她自己要的没有这一项。“以后都允许”写进这张帮手卡，不写进她的权限设置。 */
   helper: z.string().min(1).optional(),
+  /** 第十关：要问的那条规则写在帮手卡上（不是她的权限设置）。卡上说去帮手页改。 */
+  helperRule: z.boolean().optional(),
 });
 export type PermissionQuestion = z.infer<typeof PermissionQuestionSchema>;
 export function permissionQuestion(runId: string, toolCallId: string, request: PermissionRequest, decision: PermissionDecision, settings: PermissionSettings): PermissionQuestion {
