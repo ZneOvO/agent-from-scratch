@@ -49,6 +49,28 @@ function trialDriver(host: AnniversaryHost, purpose: 'rehearsal' | 'evaluation')
   });
 }
 
+// ---- 会话页、交付页上的几个按钮做的事（演示里“帮我做这一步”也走这里） ----
+
+/** “开上午/下午的对话”：项目换成这份题那个样子，新开一个练习的对话并选中。返回对话的主题。 */
+export async function openPractice(host: AnniversaryHost, setId: AnniversarySetId, half: 'morning' | 'afternoon'): Promise<string> {
+  host.board.select(setId);
+  await host.board.loadStage(setId, half === 'morning' ? 'morning-draft' : 'afternoon-start');
+  const topic = practiceTopic(setId, half);
+  await host.open(`${station(setId)} · ${half === 'morning' ? '上午' : '下午'}`, topic);
+  return topic;
+}
+/** “彩排”这一份题。 */
+export async function startRehearsal(host: AnniversaryHost, setId: AnniversarySetId): Promise<void> {
+  host.board.select(setId);
+  await host.board.rehearse(setId, trialDriver(host, 'rehearsal'));
+}
+/** “开始评测”：锁住方案和模型，三份交付题一份接一份跑。真的模型跑通过了才记通关；演示的成绩记为 test，不记。 */
+export async function startEvaluation(host: AnniversaryHost): Promise<void> {
+  const lock = await host.lock();
+  const round = await host.board.evaluate({ driver: trialDriver(host, 'evaluation'), currentLock: () => host.lockNow(lock), origin: host.demo ? 'test' : 'real' });
+  if (!host.demo && round.status === 'completed' && round.conclusion === 'passed') await host.passed(round);
+}
+
 // ---- 题目页 ----
 
 export function AnniversaryQuestions({ host }: { host: AnniversaryHost }) {
@@ -68,10 +90,7 @@ export function AnniversarySessions({ host }: { host: AnniversaryHost }) {
   const [clearing, setClearing] = useState(false);
   const morning = latestPractice(now, setId, 'morning'), afternoon = latestPractice(now, setId, 'afternoon'), rehearsal = latestRehearsal(now, setId);
   const idle = !host.locked && !now.busy;
-  const open = (half: 'morning' | 'afternoon') => host.act(async () => {
-    await board.loadStage(setId, half === 'morning' ? 'morning-draft' : 'afternoon-start');
-    await host.open(`${set.station} · ${half === 'morning' ? '上午' : '下午'}`, practiceTopic(setId, half));
-  });
+  const open = (half: 'morning' | 'afternoon') => host.act(async () => { await openPractice(host, setId, half); });
   return <section className="anniversary-sessions" aria-label="周年庆">
     <div className="anniversary-row">
       <label>练哪份题<select aria-label="练哪份题" value={setId} disabled={now.busy} onChange={event => board.select(event.target.value as AnniversarySetId)}>
@@ -80,7 +99,7 @@ export function AnniversarySessions({ host }: { host: AnniversaryHost }) {
       <button type="button" disabled={!idle} onClick={() => open('morning')}>开上午的对话</button>
       <button type="button" disabled={!idle || !morning} title={morning ? undefined : '先跑完一次上午'} onClick={() => open('afternoon')}>开下午的对话</button>
       {now.rehearsing ? <button type="button" className="danger" onClick={() => board.stopRehearsal()}>停下彩排</button>
-        : <button type="button" className="primary" disabled={!idle} onClick={() => host.act(async () => { await board.rehearse(setId, trialDriver(host, 'rehearsal')); })}>彩排</button>}
+        : <button type="button" className="primary" disabled={!idle} onClick={() => host.act(() => startRehearsal(host, setId))}>彩排</button>}
     </div>
     <p className="trial-note">“开上午的对话”把项目换成{set.station}的上午底稿，新开一个对话；“开下午的对话”先照最近一次上午做完的样子换进中午那三个文件。都用示例文字跑。彩排：上午、中午、下午平台自己跑一遍，没人在旁边，约 {ANNIVERSARY_REHEARSAL_ESTIMATE.modelCalls} 次电话，跑完判 8 条，不算成绩。</p>
     {now.rehearsing && <p className="session-readonly" role="status">正在彩排{station(now.rehearsing)}，方案暂时不能改。</p>}
@@ -158,11 +177,8 @@ export function AnniversaryDeliveryPage({ host }: { host: AnniversaryHost }) {
   const { board, now } = host;
   const blocked = now.rehearsing ? '正在彩排，彩排完再开始。' : host.running ? '正在跑一次练习，跑完再开始。' : host.locked && !now.busy ? '方案正在保存，或者教学窗口开着，等一下再开始。' : null;
   return <AnniversaryDelivery round={now.round} sets={SETS} blocked={blocked}
-    onStart={() => host.act(async () => {
-      const lock = await host.lock();
-      const round = await board.evaluate({ driver: trialDriver(host, 'evaluation'), currentLock: () => host.lockNow(lock), origin: 'real' });
-      if (round.status === 'completed' && round.conclusion === 'passed') await host.passed(round);
-    })}
+    {...host.demo ? { note: '这是演示：评测照样一份接一份跑、真判，成绩记为 test，不毕业。' } : {}}
+    onStart={() => host.act(() => startEvaluation(host))}
     onStop={() => board.stopEvaluation()} onRulesOpened={() => host.look('rules')} />;
 }
 

@@ -22,6 +22,7 @@ import { DISPATCH_DRAFTS } from '../../../../../packages/levels/src/dispatch-pro
 import { lastRound, roundPractised, sessionRound as roundOf } from '../../../../../packages/levels/src/session-level';
 import { sessionTexts } from './page';
 import { runFailure } from '../../api/run-failure';
+import type { CourseLevel } from './level-11/GraduationPanel';
 import type { AnniversaryHost, SessionLevelPage, SessionProgress, SessionWork } from './page';
 import { anniversaryEvaluationReport } from '../../../../../packages/evaluation/src/anniversary-round';
 import { findConfiguration } from './level-11/board';
@@ -91,6 +92,10 @@ export interface SessionWorkspaceProps {
   finalLevel?: boolean;
   preflight(draft: Draft, bindingRefs?: StartConfiguration['bindingRefs']): Promise<SessionPreflight>;
   onCompletion(): void; onNavigation(): void;
+  /** 第十一关的毕业页：课程里每一关的名字、章、通关那天。 */
+  course?: () => Promise<readonly CourseLevel[]>;
+  /** 第十一关：从课程目录点“自由试运行”，打开这一关的自由试运行页（每点一次数加一）。 */
+  freeRun?: number;
 }
 type InputKind = 'initial' | 'supplement' | 'followUp';
 const phaseTitle = { idle: '空闲', starting: '正在启动', running: '正在运行', stopping: '正在停止，等当前这次调用结束', confirming: '正在保存结果', loading: sessionRefreshCopy.loading, saveFailed: '结果没保存，已暂停', paused: '空闲，结果都已保存', unknown: sessionRefreshCopy.unknown };
@@ -133,7 +138,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const [saving, setSaving] = useState(false), [message, setMessage] = useState(''), queue = useRef(Promise.resolve());
   // 第 5–9 关有任务表：右边是引导，没有“课程”页，一进来停在当前任务的那一页。
   const guided = sessionGuidedLevel(props.level.id);
-  const [tab, setTab] = useState<'lesson' | SessionPage>(() => guided ? guided.tasks[sessionGuideProgress(props.initialDraft.editorState.fieldValues, guided, draftRound(definition, props.initialDraft)).task - 1]?.page ?? 'sessions' : 'lesson');
+  const [tab, setTab] = useState<'lesson' | SessionPage | 'graduation' | 'free'>(() => guided ? guided.tasks[sessionGuideProgress(props.initialDraft.editorState.fieldValues, guided, draftRound(definition, props.initialDraft)).task - 1]?.page ?? 'sessions' : 'lesson');
   const [observationRevision, setObservationRevision] = useState(0);
   const [observation, setObservation] = useState<ObservationView>();
   const [inspected, setInspected] = useState<{ configuration: import('@agent-learning/contracts').SessionConfigurationSnapshot; runId: string }>();
@@ -457,7 +462,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const passedNow = [...state.submissions, ...submission ? [submission] : []].some(item => item.evaluationReport?.status === 'completed' && item.evaluationReport.conclusion === 'passed');
   // 第十一关：交付通过是那一轮真的模型跑出来的结论。
   const anniversaryNow: SessionAnniversaryNow | null = board && boardNow ? { practice: boardNow.practice, rehearsals: boardNow.rehearsals, round: boardNow.round, busy: boardNow.busy, workspaceId: state.workspaceId, books: boardNow.books, book: key => board.book(key) } : null;
-  const roundPassed = boardNow?.round?.status === 'completed' && boardNow.round.conclusion === 'passed' && boardNow.round.origin === 'real';
+  // 演示里评测（test）通过了也往下走，看得到毕业页，只是不记通关。
+  const roundPassed = !!lesson && !!boardNow && lesson.graduated(boardNow.round, !!demo?.active);
   const guideNow: SessionGuideNow | null = guided && guideProgress ? { definition, round, archive: selected ?? null, archives, solution: exactSolution(draft), pending: guidePending, fixes: guideFixes, looked: guideProgress.looked, skipped: guideProgress.skipped, trials, passed: passedNow || roundPassed, finished: guideProgress.finished, skills: skillCount, notes, ...page.project ? { project: projectNow } : {}, ...lesson ? { anniversary: anniversaryNow } : {} } : null;
   const guideView = guided && guideProgress && guideNow ? sessionGuideView(guided, guideProgress, guideNow) : null;
   const guideStep = guideView && guideView.at >= 0 ? guideView.steps[guideView.at]!.step : null;
@@ -520,6 +526,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       before?.(fields);
       fields.sessionAdvanced = advancedRound(fields, at);
       if (nextTask.round > at) fields.sessionRound = nextTask.round;
+      // 第十一关没有新组件：演示里进下一轮直接换上录好的方案（参考方案），“帮我做这一步”不替您改方案。
+      if (lesson && demo?.active && nextTask.round > at) d.solution = definition.reference(exactSolution(d), nextTask.round);
       Object.assign(fields, withSessionGuide(fields, nextSessionTask(sessionGuideProgress(fields, guided, at))));
     });
     setHint(0); setTab(nextTask.page);
@@ -567,7 +575,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   }
   const anniversaryHost: AnniversaryHost | null = board && boardNow ? {
     services, workspaceId: state.workspaceId, control: controller, board, now: boardNow, solution: exactSolution(draft), archives,
-    locked, running: !!state.activeSession && !boardNow.busy,
+    demo: !!demo?.active, locked, running: !!state.activeSession && !boardNow.busy,
     configure: configureFor, maxModelCalls: () => sessionBudget(definition, draftRef.current),
     lock: async () => {
       const config = await check(), model = modelOf(draftRef.current);
@@ -586,7 +594,12 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     },
     passed: anniversaryPassed,
   } : null;
-  const guideFinish = () => { if (!changeGuide(progress => ({ ...progress, finished: true }))) refused(); };
+  // 第十一关：结束这一关就打开毕业页。
+  const guideFinish = () => { if (!changeGuide(progress => ({ ...progress, finished: true }))) refused(); else if (lesson) setTab('graduation'); };
+  // 第十一关毕业以后：毕业页、自由试运行两页。从课程目录点“自由试运行”就打开那一页。
+  const graduated = !!lesson && (roundPassed || passedNow) && (!guided || !!guideProgress?.finished);
+  useEffect(() => { if (props.freeRun && lesson) setTab('free'); }, [props.freeRun]);
+  const cardConnection = employee && 'model' in employee ? { provider: serviceNameAt('endpoint' in employee ? employee.endpoint : ''), model: employee.model } : null;
   // ---- 演示里的“帮我做这一步”（细案第十节）：一次一步，走学习者自己动手的同一条路。接线一步接一组，工具定义直接填示例，要输入的直接用示例文字。 ----
   const helpFor: SessionHelp | null = !demo?.active ? null : question ? { does: page.demoAnswer === 'once' ? 'allow' : 'refuse' } : guideStep ? sessionHelp(guideStep) : null;
   // 第十关“帮手干活的时候点停止”：替做时先开始运行，记下是哪个会话；看到有帮手在干活，就替您点“停止”。这次没有帮手干活就作罢。
@@ -618,6 +631,21 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     }
     if (target.fresh) return current && !current.reports.length && !current.history.groups.length ? current : make(current?.session.topic ?? topics[0]!);
     return current ?? make(topics[0]!);
+  }
+  /** 替您点“开始运行”：在哪个会话上跑见 helpSession，用哪封信不写就是示例文字。stop 是跑起来以后等帮手一干活就点“停止”。 */
+  async function helpRun(target: { readonly topic?: string; readonly fresh?: true; readonly letter?: string }, stop = false) {
+    if (!controller.getSnapshot().canStart || !stage.runs) throw new Error('现在不能开始运行，等这次跑完再点。');
+    // 第九关：程序和这个任务的底稿不一样，替您点“恢复底稿再跑”。
+    if (await needsRestore()) await restoreProject();
+    const config = await check(); assertTutorialReady();
+    const archive = await helpSession({ ...target.topic ? { topic: target.topic } : {}, ...target.fresh ? { fresh: true as const } : {} }), sessionId = archive.session.agentSessionId, presets = presetsFor(archive), sent = target.letter ?? presets.initial;
+    const input = (await controller.submitFor(sessionId, sent, 'initial')).inputId; clearAccepted(sessionId, 'initial', sent);
+    // 要在运行中发补充、加下一任务的那几次，替做时总是自动发示例文字，不看“自动帮我发送”勾没勾。
+    preset.current = automatic ? { sessionId, kind: automatic, text: presets[automatic], submitted: false } : null;
+    assertTutorialReady();
+    if (stop) stopHelping.current = sessionId;
+    try { await controller.start(config, input, sessionId); } catch (error) { stopHelping.current = null; throw error; }
+    setMessage(stop ? '已开始运行。等帮手开始干活，就替您点“停止”。' : '已开始运行。');
   }
   function doHelp(help: SessionHelp) {
     if (tutorialBlockedRef.current) return;
@@ -669,21 +697,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
         const archive = await helpSession(help.topic ? { topic: help.topic } : {}), sent = presetsFor(archive).initial;
         await controller.submitFor(archive.session.agentSessionId, sent, 'initial'); clearAccepted(archive.session.agentSessionId, 'initial', sent);
       }); return;
-      case 'run': case 'stop': setTab('sessions'); action(async () => {
-        if (!controller.getSnapshot().canStart || !stage.runs) throw new Error('现在不能开始运行，等这次跑完再点。');
-        // 第九关：程序和这个任务的底稿不一样，替您点“恢复底稿再跑”。
-        if (await needsRestore()) await restoreProject();
-        const config = await check(); assertTutorialReady();
-        const topic = help.does === 'run' ? help.topic : undefined;
-        const archive = await helpSession({ ...topic ? { topic } : {}, ...help.fresh ? { fresh: true as const } : {} }), sessionId = archive.session.agentSessionId, presets = presetsFor(archive), sent = help.letter ?? presets.initial;
-        const input = (await controller.submitFor(sessionId, sent, 'initial')).inputId; clearAccepted(sessionId, 'initial', sent);
-        // 要在运行中发补充、加下一任务的那几次，替做时总是自动发示例文字，不看“自动帮我发送”勾没勾。
-        preset.current = automatic ? { sessionId, kind: automatic, text: presets[automatic], submitted: false } : null;
-        assertTutorialReady();
-        if (help.does === 'stop') stopHelping.current = sessionId;
-        try { await controller.start(config, input, sessionId); } catch (error) { stopHelping.current = null; throw error; }
-        setMessage(help.does === 'stop' ? '已开始运行。等帮手开始干活，就替您点“停止”。' : '已开始运行。');
-      }); return;
+      case 'run': case 'stop': setTab('sessions'); action(() => helpRun({ ...help.does === 'run' && help.topic ? { topic: help.topic } : {}, ...help.fresh ? { fresh: true as const } : {}, ...help.letter ? { letter: help.letter } : {} }, help.does === 'stop')); return;
       case 'compact': setTab('sessions'); compaction.compact(); return;
       case 'undo': setTab('sessions'); compaction.undo(); return;
       case 'try': { const trial = page.context?.trials[help.index]; if (!trial) return; setTab('sessions'); compaction.trial(trial.options); return; }
@@ -697,6 +711,10 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       // 和点“选择作品并评测”一样：先检查方案，再打开选作品的窗口，评测还是你自己点。
       case 'deliver': setTab('delivery'); if (!lesson) action(async () => { await check(); setDialog('deliver'); }); return;
       case 'finish': guideFinish(); return;
+      // 第十一关：和点“开上午/下午的对话”一样，再用示例文字跑；和点“彩排”“开始评测”一样。
+      case 'practice': setTab('sessions'); if (lesson && anniversaryHost) { const host = anniversaryHost; action(async () => { const topic = await lesson.practice(host, help.setId, help.half); await helpRun({ topic }); }); } return;
+      case 'rehearse': setTab('sessions'); if (lesson && anniversaryHost) { const host = anniversaryHost; action(() => lesson.rehearse(host, help.setId)); } return;
+      case 'evaluate': setTab('delivery'); if (lesson && anniversaryHost) { const host = anniversaryHost; action(() => lesson.evaluate(host)); } return;
     }
   }
   const stepHelp = helpFor ? { busy: helpFor.does === 'refuse' || helpFor.does === 'allow' ? tutorialBlocked || !!dialog || comparing || !!viewing : locked || working > 0 || !!state.activeSession || !!dialog || !!restoreAsk || comparing || !!viewing || state.phase === 'loading', run: () => doHelp(helpFor) } : null;
@@ -736,7 +754,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     <div className="session-body"><main className="session-center">
     {/* One row: where you are (the four entries) on the left, what is being looked at and checked on the right. */}
     <div className="session-switch">
-    <nav className="session-tabs" aria-label={`${words.level}入口`} role="tablist">{([...guided ? [] : ['lesson'] as const, ...lesson ? ['questions'] as const : [], 'kernel', ...page.skills ? ['skills'] as const : [], ...page.memory ? ['memory'] as const : [], ...page.project ? ['project'] as const : [], ...page.project && round >= page.project.permissionsFromRound ? ['permissions'] as const : [], ...page.helpers && round >= page.helpers.fromRound ? ['helpers'] as const : [], 'sessions', 'delivery'] as const).map(value => <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)}>{({ lesson: '课程', kernel: '接线', skills: 'Skill', memory: '记忆', project: '项目', permissions: '权限', helpers: '帮手', sessions: '会话', delivery: page.pageNames?.delivery ?? '作品与评测', questions: '题目' })[value]}</button>)}</nav>
+    <nav className="session-tabs" aria-label={`${words.level}入口`} role="tablist">{([...guided ? [] : ['lesson'] as const, ...lesson ? ['questions'] as const : [], 'kernel', ...page.skills ? ['skills'] as const : [], ...page.memory ? ['memory'] as const : [], ...page.project ? ['project'] as const : [], ...page.project && round >= page.project.permissionsFromRound ? ['permissions'] as const : [], ...page.helpers && round >= page.helpers.fromRound ? ['helpers'] as const : [], 'sessions', 'delivery', ...graduated || tab === 'graduation' ? ['graduation'] as const : [], ...graduated || tab === 'free' ? ['free'] as const : []] as const).map(value => <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)}>{({ lesson: '课程', kernel: '接线', skills: 'Skill', memory: '记忆', project: '项目', permissions: '权限', helpers: '帮手', sessions: '会话', delivery: page.pageNames?.delivery ?? '作品与评测', questions: '题目', graduation: '毕业', free: '自由试运行' })[value]}</button>)}</nav>
     <div className="session-current-actions"><label>正在查看<select aria-label="选择查看会话" value={selectedId} disabled={tutorialBlocked} onChange={event => action(() => controller.select(event.target.value), true)}><option value="" disabled>尚未选择会话</option>{state.sessions.map(item => <option key={item.agentSessionId} value={item.agentSessionId}>{item.name}{item.agentSessionId === state.activeSession ? ' · 正在运行' : ''}</option>)}</select></label><button disabled={working > 0 || locked} onClick={() => action(check)}>检查方案</button>{lesson ? <button onClick={() => setTab('delivery')}>去{page.pageNames?.delivery ?? '交付'}</button> : <button disabled={!state.canDeliver || round !== rounds || saving} onClick={() => { setTab('delivery'); action(async () => { await check(); setDialog('deliver'); }); }}>评测作品</button>}</div>
     </div>
     <div className={`session-tab-content session-tab-${tab}`}>
@@ -775,8 +793,10 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     {tab === 'sessions' && lesson && anniversaryHost && <lesson.Sessions host={anniversaryHost} />}
     {tab === 'sessions' && <div className="session-stage"><aside className="session-list"><h3>会话</h3>{state.sessions.map(session => <button key={session.agentSessionId} aria-pressed={selectedId === session.agentSessionId} onClick={() => action(() => controller.select(session.agentSessionId), true)}>{session.name}<small>{topics.length > 1 && ` · ${words.shortTopic(session.topic)}`}{state.activeSession === session.agentSessionId ? ' · 正在运行' : ''}</small></button>)}<button disabled={tutorialBlocked || state.otherTab} onClick={() => { if (tutorialBlockedRef.current) return; setName(definition.topics.length === 1 ? definition.topics[0]!.title : ''); setDialog('create'); }}>新建会话</button></aside><div className="session-main">{!selected ? <div className="empty"><h3>{words.noSession.title}</h3><p>{words.noSession.body}</p></div> : <><div className="session-toolbar"><h3>{selected.session.name}</h3><div className="actions"><button disabled={tutorialBlocked || state.activeSession === selectedId} onClick={() => { setName(selected.session.name); setDialog('rename'); }}>改名</button><button disabled={tutorialBlocked || state.activeSession === selectedId} onClick={() => setDialog('delete')}>删除会话</button><button onClick={() => setTab('kernel')}>去接线</button></div></div><p>已保存 {selected.history.groups.length} 段对话{dev && ` · revision ${selected.history.revision}`}</p>{selected.history.unverifiableGroupIds.length > 0 && <p role="alert">有几段对话的资料来源查不到了。可以照常阅读，做作品时请让模型重新读网页。</p>}<div className="session-chat" aria-label="已保存的对话">{selected.history.messages.length === 0 ? <p>这里还没有保存的对话。运行完成、保存好之后，对话会出现在这里。</p> : selected.history.messages.map((item, index) => <Fragment key={item.messageId ?? index}>{index === summarizedUntil && <p className="session-divider">以上已整理成摘要，原文还在</p>}<article data-role={item.role}><strong>{roleName[item.role] ?? item.role}</strong>{item.role === 'assistant' && typeof item.content !== 'string' && <Reasoning text={reasoningText(item)} />}{item.role === 'assistant' && typeof item.content === 'string' ? <ModelReply text={item.content} reasoning={reasoningText(item)} identity={item.messageId ?? String(index)} /> : delegateReturnOf(item.role, item.content) ? <DelegateReturnView value={delegateReturnOf(item.role, item.content)!} /> : typeof item.content === 'string' ? <RawText text={item.content} label={(roleName[item.role] ?? item.role) + ' 原文'} /> : dev ? <JsonInspector value={item} /> : null}{item.role === 'assistant' && 'tool_calls' in item && Array.isArray(item.tool_calls) && item.tool_calls.map((call, i) => <ToolRequestLine key={i} name={call.function.name} args={call.function.arguments} fallback={toolArgument(call.function.arguments)} />)}{dev && item.role === 'assistant' && 'tool_calls' in item && <details><summary>助手工具调用协议</summary><JsonInspector value={item} /></details>}</article></Fragment>)}{summarizedUntil === selected.history.messages.length && <p className="session-divider">以上已整理成摘要，原文还在</p>}</div>{page.helpers && <HelperRuns key={selectedId} archive={selected} />}{failure && <p role="alert" className="session-failure"><strong>这次没跑完：</strong>{failure.reason}{failure.next}</p>}{observation && observation.trace.runId === run?.connection.runId && selectedId === run.connection.agentSessionId && state.configuration && JSON.stringify(state.configuration.solution) === JSON.stringify(exactSolution(draft)) && state.configuration.maxModelCalls === budget && <section className="session-detail" aria-label="当前 Run 实时观察"><p>{observation.message.replace(/[。；]$/, '')}。运行结束、保存好之后，才会出现在上面的对话里。</p>{page.helpers && <LiveHelpers events={observation.trace.events} />}<ModelCalls events={observation.trace.events} streaming={Boolean(observation.active)} /></section>}{contextState && page.context && <ContextPanel key={selectedId} archive={selected} calls={contextCalls} status={contextState} attempt={state.compaction} lesson={page.context} round={round} disabled={tutorialBlocked || working > 0 || saving || !state.canStart} onCompact={compaction.compact} onUndo={compaction.undo} onTry={compaction.trial} onChoose={compaction.choose} onMove={() => look('browse')} />}<div className="session-inputs">{stage.inputs.map(kind => <section className="session-detail" key={kind}><label className="field">{({ initial: '当前任务', supplement: '补充', followUp: '下一任务' })[kind]}<textarea disabled={tutorialBlocked} aria-label={kind === 'initial' ? '当前任务文本' : kind === 'supplement' ? '补充文本' : '后续任务文本'} placeholder={kind === 'initial' ? '写下要它做的事，或点“使用示例文字”' : kind === 'supplement' ? '运行开始后，在这里写要追加的要求' : '运行开始后，在这里写做完后接着做的事'} value={text(kind)} onChange={event => changeText(kind, event.target.value)} /></label><button aria-label={`使用示例文字：${({ initial: '当前任务', supplement: '补充', followUp: '下一任务' })[kind]}`} hidden={!presets[kind]} disabled={tutorialBlocked} onClick={() => { if (tutorialBlockedRef.current) return; setTemplate({ sessionId: selectedId, round, kind, value: presets[kind] }); }}>使用示例文字</button><small>{[...text(kind)].length} / {SESSION_CONTROL_BOUNDS.maxInputCodePoints} 字</small><div className="actions"><button disabled={tutorialBlocked || working > 0 || state.hasUnsavedResults || !text(kind).trim() || [...text(kind)].length > SESSION_CONTROL_BOUNDS.maxInputCodePoints || (kind !== 'initial' && !activeHere)} onClick={() => action(() => submit(kind))}>{kind === 'initial' ? '保存输入，先不运行' : kind === 'supplement' ? '发送补充' : '加入下一任务'}</button>{kind === 'initial' && stage.runs && <button className="primary" disabled={tutorialBlocked || working > 0 || !state.canStart || saving || !text(kind).trim() || [...text(kind)].length > SESSION_CONTROL_BOUNDS.maxInputCodePoints || !compilation?.ok} onClick={() => action(() => start())}>开始运行</button>}</div>{kind !== 'initial' && !activeHere && <small>这个会话开始运行后才能发送。</small>}</section>)}</div>{automatic && <div className="session-setting-row"><label><input type="checkbox" checked={presetEnabled} disabled={tutorialBlocked || !state.canStart} onChange={event => { if (!tutorialBlockedRef.current) setPresetEnabled(event.target.checked); }} />自动帮我发送：第一次调用模型后，自动发出写好的{automatic === 'supplement' ? '补充' : '下一任务'}</label><HelpTip topic="sessionAutoSend" /></div>}<p>每个会话最多同时等着 {SESSION_CONTROL_BOUNDS.maxPendingSupplements} 条补充、{SESSION_CONTROL_BOUNDS.maxPendingTasks} 个下一任务。点一次“开始运行”，后面最多自动接着做 {SESSION_CONTROL_BOUNDS.maxAutomaticTasks} 个下一任务。</p><SessionInputLedger readOnly={tutorialBlocked} state={state} controller={controller} working={working > 0} runs={stage.runs} onAction={action} onContinue={inputId => { if (tutorialBlockedRef.current) return; setPreviewInput(inputId); setDialog('continue'); }} />{contextCalls.length > 0 && !contextState && <ContextView key={selectedId} calls={contextCalls} onMove={() => look('browse')} />}<LazyDetails className="session-detail" title="查看每次发给模型的消息">{() => <>{dev && selected.history.groups.map(group => <details key={group.messageGroupId}><summary>{group.kind === 'toolBatch' ? '完整工具组' : '完整回答'} · {group.runId}</summary><JsonInspector value={group} label="完整历史组协议" /></details>)}{herRequests(selected).map((item, index) => <LazyDetails key={item.envelope.payload.envelopeId} title={`第 ${index + 1} 次调用模型${dev ? ` · ${item.envelope.payload.callId}` : ''}`}>{() => <><CapturedRequest content={item.content} callId={item.envelope.payload.callId ?? item.envelope.payload.envelopeId} /><button onClick={() => { const parsed = SessionConfigurationSnapshotSchema.safeParse(evidenceConfiguration(selected, item)); if (!parsed.success) { setMessage('这条旧记录里没有当时用的方案。'); return; } setLocation(undefined); setInspected({ configuration: parsed.data, runId: item.envelope.payload.runId }); action(async () => { const trace = await services.store.trace(item.envelope.payload.runId); const record = item.content.record; const activation = record && typeof record === 'object' && !Array.isArray(record) ? record.activationId : null; const event = trace.events.find(event => event.activationId === activation && event.nodeId); const node = parsed.data.program.sourceMap.entries.find(entry => entry.nodeId === event?.nodeId); if (node) setLocation({ nodeId: node.userNodeId }); }); setTab('kernel'); }}>在“接线”里看这次用的方案</button></>}</LazyDetails>)}{dev && selected.reports.map(report => <details key={report.runId}><summary>实际 Run / 未完成记录 · {report.status}</summary><JsonInspector value={report} label="实际 Run 协议" /></details>)}</>}</LazyDetails></> }</div></div>}
     {tab === 'delivery' && lesson && anniversaryHost && <lesson.Delivery host={anniversaryHost} />}
+    {tab === 'graduation' && lesson && anniversaryHost && (graduated ? <lesson.Graduation host={anniversaryHost} levelId={props.level.id} course={props.course} connection={cardConnection} onFreeRun={() => setTab('free')} onLevels={props.onNavigation} /> : <p className="trial-note">交付通过、结束这一关以后，这里是毕业页。</p>)}
+    {tab === 'free' && lesson && anniversaryHost && (graduated ? <lesson.FreeRun host={anniversaryHost} /> : <p className="trial-note">毕业以后才能自由试运行。</p>)}
     {tab === 'delivery' && !lesson && <div className="session-work"><h3>作品与评测</h3><p>{words.worksIntro}</p><button className="primary" disabled={!state.canDeliver || round !== rounds || saving} onClick={() => action(async () => { await check(); setDialog('deliver'); })}>选择作品并评测</button>{round !== rounds && <small>{words.worksLocked}</small>}{artifacts.map(value => <div id={'artifact-' + value.runId} key={value.runId}><page.works.View value={value} preferred={value.role === definition.delivery.runs.at(-1)!.role && chosen(value.session.topic, value.role)?.runId === value.runId} /></div>)}{displayed && <section aria-label="作品评测结果"><h3>{displayed.report.status === 'passed' ? words.passed : displayed.report.status === 'incomplete' ? '作品不全，还评不了' : '还没通过'}</h3>{dev && <p>版本 {displayed.snapshot.submissionId} · 指纹 {displayed.snapshot.configurationFingerprint}</p>}{displayed.report.works.map(work => <div key={work.topic}><strong>{topicTitle(work.topic)}：{reportStatus[work.status] ?? work.status}</strong>{work.diagnostics.map((d, i) => <p key={i}>{dev && `${d.code}：`}{/[一-鿿]/.test(d.message) ? d.message : '这份作品有问题。打开“显示开发信息”可以看到原始说明。'}</p>)}{work.status !== 'passed' && <button onClick={() => action(async () => { await controller.select(work.agentSessionId); setTab('sessions'); })}>去这个会话修改</button>}</div>)}{displayed.report.status !== 'passed' && <p>{words.repair}</p>}{dev && <LazyDetails title="不可变交付快照与来源">{() => <JsonInspector value={displayed} label="不可变交付快照原始 JSON" />}</LazyDetails>}{displayed.evaluationReport?.conclusion === 'passed' && <><CompletionReward fresh={!!submission} identity={displayed.snapshot.submissionId} finalLevel={props.finalLevel ?? true} rewards={[...page.rewards]} onContinue={() => setTab('kernel')} onLog={() => setTab('sessions')} onNavigation={props.onNavigation} onAnimationEnd={() => {}} /><details><summary>查看你通过的方案</summary><SessionKernelEditor solution={definition.reward(displayed.snapshot.solution)} definitions={definitions} scope={definition.scope(definition.reward(displayed.snapshot.solution), rounds)} round={rounds} diagnostics={[]} readOnly onCommand={() => {}} expandComposite={expandComposite} /><p>{(props.finalLevel ?? true) && '后面的关卡还没开放。'}{words.kept}</p></details><button onClick={() => action(async () => { const result = await services.store.applyCompletion(displayed.evaluationReport!, props.level.rewards); if (!result.ok) throw new Error('通关记录还是没保存上，请再试一次。'); props.onCompletion(); setMessage('通关记录已保存。'); })}>重新保存通关记录</button></>}</section>}{state.submissions.length > 0 && <details><summary>以前的评测记录</summary>{state.submissions.map(item => <button key={item.snapshot.submissionId} onClick={() => setSubmission(item)}>{reportStatus[item.report.status] ?? item.report.status} · {new Date(item.snapshot.createdAt).toLocaleString()}</button>)}</details>}</div>}
-    </div></main>{guided && guideView ? <SessionGuideRail level={guided} view={guideView} model={modelName} reaction={page.story ? page.story.reaction(storySituation) : null} lookup={lookup} page={tab === 'lesson' ? 'sessions' : tab} blocked={guideBlocked} busy={locked} help={stepHelp} go={value => setTab(value)} {...page.pageNames ? { pageNames: page.pageNames } : {}} skip={guideSkip} skipIntro={guideSkipIntro} compare={openCompare} {...views ? { views, openView } : {}} finish={guideFinish} next={() => enterNext()} replayOpening={() => setReplays(count => count + 1)} /> : <SideColumn story={page.story && <EmployeeCard model={modelName} reaction={page.story.reaction(storySituation)} />}><SessionTaskCard state={state} page={page} words={words} round={round} text={text} next={nextStep} progress={progress} onInput={() => setTab('sessions')} {...(props.onTutorial && taskTopic ? { onTutorial: () => props.onTutorial?.(taskTopic) } : {})} /></SideColumn>}</div>
+    </div></main>{guided && guideView ? <SessionGuideRail level={guided} view={guideView} model={modelName} reaction={page.story ? page.story.reaction(storySituation) : null} lookup={lookup} page={tab === 'lesson' || tab === 'free' ? 'sessions' : tab === 'graduation' ? 'delivery' : tab} blocked={guideBlocked} busy={locked} help={stepHelp} go={value => setTab(value)} {...page.pageNames ? { pageNames: page.pageNames } : {}} skip={guideSkip} skipIntro={guideSkipIntro} compare={openCompare} {...views ? { views, openView } : {}} finish={guideFinish} next={() => enterNext()} replayOpening={() => setReplays(count => count + 1)} /> : <SideColumn story={page.story && <EmployeeCard model={modelName} reaction={page.story.reaction(storySituation)} />}><SessionTaskCard state={state} page={page} words={words} round={round} text={text} next={nextStep} progress={progress} onInput={() => setTab('sessions')} {...(props.onTutorial && taskTopic ? { onTutorial: () => props.onTutorial?.(taskTopic) } : {})} /></SideColumn>}</div>
     {comparing && guideView?.task.compare && guideNow && <SessionCompareDialog compare={guideView.task.compare} now={guideNow} close={() => setComparing(false)} {...page.project ? { Extra: page.project.CompareExtra } : {}} {...guideView.task.compare.beforeView && page.views?.[guideView.task.compare.beforeView] ? { Before: page.views[guideView.task.compare.beforeView]!.View } : {}} />}
     {shownView && guideNow && <SessionDialog title={shownView.title} close={() => setViewing(null)}><shownView.View now={guideNow} /></SessionDialog>}
     {page.story && <LevelScenes opening={page.story.opening} closing={page.story.closing} ready={!tutorialBlocked} passed={guided ? !!guideProgress?.finished : situation.report?.status === 'passed'} replays={replays} storageKey={demo?.active ? 'agent-learning-demo-story-seen' : undefined} />}

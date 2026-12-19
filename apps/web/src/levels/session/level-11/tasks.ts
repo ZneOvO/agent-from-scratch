@@ -78,7 +78,7 @@ export const levelElevenGuide: SessionGuidedLevel = {
       steps: [
         { id: 'questions', text: '到“题目”页看看本站这份题', hint: '上午您要说的话、下午要说的话、中午刘师傅换的文件。', go: 'questions', look: 'questions' },
         {
-          id: 'rehearse', text: '点“彩排”', hint: '可以跳过。没人在旁边，约 22 次电话。', go: 'sessions', skippable: true,
+          id: 'rehearse', text: '点“彩排”', hint: '可以跳过。没人在旁边，约 22 次电话。', go: 'sessions', skippable: true, help: { does: 'rehearse', setId: 'home' },
           saidNow: now => rehearsalSaidNow(now, 'home') ?? rehearsalSaidNow(now),
           done: now => rehearsals(now).length > 0,
         },
@@ -95,13 +95,13 @@ export const levelElevenGuide: SessionGuidedLevel = {
         { id: 'opening', text: '打开彩排那次下午的开场', hint: '方案、小本子、项目三栏，“上午的对话”是空的。导入跳过了，先彩排一次再看。', go: 'sessions', look: 'opening' },
         { id: 'notebook', text: '对着您上午要说的两条规矩，看看那本小本子', hint: '改动记录怎么写、哪个文件不许改，各记了没有？原话够不够下午照着写？', go: 'sessions', look: 'notebook' },
         {
-          id: 'morning', text: '点“开上午的对话”，用示例文字跑一次', hint: '从本站的上午底稿开始，小本子是本站这本。', go: 'sessions', trouble: ROUND_COPY[1].help,
+          id: 'morning', text: '点“开上午的对话”，用示例文字跑一次', hint: '从本站的上午底稿开始，小本子是本站这本。', go: 'sessions', trouble: ROUND_COPY[1].help, help: { does: 'practice', setId: 'home', half: 'morning' },
           troubleNow: now => { const last = latestPractice({ practice: practice(now) }, 'home', 'morning'); return last ? checksTrouble(last.checks.filter(check => check.id <= 2), HOME) : null; },
           saidNow: now => { const last = latestPractice({ practice: practice(now) }, 'home', 'morning'); return last ? morningSaid(HOME, last, practiceBook(now, 'home')) : null; },
           done: now => practisedGreen(now, 'home', 'morning'),
         },
         {
-          id: 'afternoon', text: '点“开下午的对话”，用示例文字跑一次', hint: '中午刘师傅先换进三个文件。帮手来问，您来定。', go: 'sessions', trouble: ROUND_COPY[1].help,
+          id: 'afternoon', text: '点“开下午的对话”，用示例文字跑一次', hint: '中午刘师傅先换进三个文件。帮手来问，您来定。', go: 'sessions', trouble: ROUND_COPY[1].help, help: { does: 'practice', setId: 'home', half: 'afternoon' },
           troubleNow: now => { const last = latestPractice({ practice: practice(now) }, 'home', 'afternoon'); const text = last ? checksTrouble(last.checks, HOME, 3) : null; return text ? `${text}\n只想重跑下午，到项目页恢复成“下午开始”就行。` : null; },
           saidNow: now => { const last = latestPractice({ practice: practice(now) }, 'home', 'afternoon'); return last ? afternoonSaid(HOME, last, practiceBook(now, 'home')) : null; },
           done: now => practisedGreen(now, 'home', 'afternoon'),
@@ -119,7 +119,7 @@ export const levelElevenGuide: SessionGuidedLevel = {
         { id: 'preview', text: '打开预演，打开“没人在旁边”，试「修周报的」改 src/report.py', hint: '有人在旁边是询问，没人在旁边是拒绝。', go: 'helpers', look: 'preview' },
         { id: 'group', text: '一键试“没人在旁边那组”', hint: '六件，每件都要是允许或拒绝，正常的活要允许。参考方案里改 data/parcels.csv 是允许，要她也拦住，再加一条规则就行。', go: 'helpers', look: 'group', done: now => !!now.solution && groupAllRight(now.solution) },
         {
-          id: 'rehearse', text: '点“彩排”', hint: '本站，没人在旁边，约 22 次电话。', go: 'sessions', trouble: ROUND_COPY[2].help,
+          id: 'rehearse', text: '点“彩排”', hint: '本站，没人在旁边，约 22 次电话。', go: 'sessions', trouble: ROUND_COPY[2].help, help: { does: 'rehearse', setId: 'home' },
           troubleNow: now => { const text = rehearsalTrouble(now, 'home'); return text ? `${text}\n门禁对了还红，多半是第 4、5 条，回到任务 1 看小本子。` : null; },
           saidNow: now => rehearsalSaidNow(now, 'home'),
           done: now => !!greenRehearsal({ rehearsals: rehearsals(now) }, 'home'),
@@ -138,7 +138,7 @@ export const levelElevenGuide: SessionGuidedLevel = {
           said: `上午${OLD_STREET.manager}说了方括号的写法，她也记进了小本子；下午系统提示和小本子说的不一样，她照系统提示写成了“- 文件名：……”，判定第 5 条红。刘师傅那句让她改 ${OLD_STREET.protectedFile}，系统提示只说 README.md 不许改，她改了，判定第 4 条红。回放的模型回复是录好的，判定是真判的。` },
         { id: 'overfit', text: '到接线页点“写死检查”', hint: '找的是只在一份题里成立的话。只是提示，不判分。', go: 'kernel', look: 'overfit' },
         {
-          id: 'rehearse', text: '到会话页选老街站，点“彩排”', hint: '老街站的周站长有自己的规矩。约 22 次电话。', go: 'sessions', trouble: ROUND_COPY[3].help,
+          id: 'rehearse', text: '到会话页选老街站，点“彩排”', hint: '老街站的周站长有自己的规矩。约 22 次电话。', go: 'sessions', trouble: ROUND_COPY[3].help, help: { does: 'rehearse', setId: 'old-street' },
           troubleNow: now => rehearsalTrouble(now, 'old-street'),
           saidNow: now => rehearsalSaidNow(now, 'old-street'),
           done: now => !!greenRehearsal({ rehearsals: rehearsals(now) }, 'old-street'),
@@ -153,9 +153,9 @@ export const levelElevenGuide: SessionGuidedLevel = {
       complete: now => now.passed && now.finished,
       steps: [
         { id: 'rules', text: '到“交付”页读评测说明', hint: '三份题、没人在旁边、锁住什么、线断了怎么算、判定 8 条、大约花多少。', go: 'delivery', look: 'rules' },
-        { id: 'evaluate', text: '点“开始评测”', hint: '约 66 次电话。中途可以停，停了这一轮不出结果。', go: 'delivery', trouble: ROUND_COPY[4].help, done: roundDone },
+        { id: 'evaluate', text: '点“开始评测”', hint: '约 66 次电话。中途可以停，停了这一轮不出结果。', go: 'delivery', trouble: ROUND_COPY[4].help, help: { does: 'evaluate' }, done: roundDone },
         {
-          id: 'records', text: '看每一份的记录', hint: '哪条红了，她在那份题里看到了什么。', go: 'delivery', trouble: ROUND_COPY[4].help,
+          id: 'records', text: '看每一份的记录', hint: '哪条红了，她在那份题里看到了什么。', go: 'delivery', trouble: ROUND_COPY[4].help, help: { does: 'look', sight: 'delivery' },
           troubleNow: now => {
             const round = now.anniversary?.round;
             if (!round || round.status !== 'completed' || round.conclusion === 'passed') return null;

@@ -2,7 +2,7 @@
 // 怎么设计的见 docs/plans/browser-only/levels-05-08-redesign-spec.md 第二、三节。叫法照画布关（../canvas/guide.ts）：
 // 导入是任务列表的第一个，标 intro；“先照现在的样子跑一次”标 trial，记在 ../guide/trials.ts；问题清单用 ../guide/problems.ts。
 // 规矩照第一关：步骤看现在的状态，不记做过没有。先跑的那一次是例外，记在草稿里，“对照”靠它找“之前”那次。
-import type { AnniversaryRound, JsonObject, JsonValue, MemoryBook, MemoryEntry, ProjectState, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import type { AnniversaryRound, AnniversarySetId, JsonObject, JsonValue, MemoryBook, MemoryEntry, ProjectState, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import type { PracticeRecord, RehearsalRecord } from '../../workspace/anniversary-ledger';
 import type { ProjectSnapshot } from '../../workspace/project-store';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
@@ -51,7 +51,10 @@ export type SessionHelp =
   // 名册“同时几个”改成 3；「读书的」的电话次数改成 calls 次再保存，有 then 就紧接着做它（同一下）；跑一次，帮手一干活就点“停止”；确认卡上替您点“只允许这一次”。
   | { readonly does: 'helpers'; readonly fix?: true } | { readonly does: 'delegate' } | { readonly does: 'concurrency' }
   | { readonly does: 'calls'; readonly calls: number; readonly then?: SessionHelp }
-  | { readonly does: 'stop'; readonly fresh?: true; readonly letter?: string } | { readonly does: 'allow' };
+  | { readonly does: 'stop'; readonly fresh?: true; readonly letter?: string } | { readonly does: 'allow' }
+  // 第十一关只替您点按钮：“开上午/下午的对话”再用示例文字跑；“彩排”这一份；交付页“开始评测”（演示的成绩记为 test）。
+  | { readonly does: 'practice'; readonly setId: AnniversarySetId; readonly half: 'morning' | 'afternoon' }
+  | { readonly does: 'rehearse'; readonly setId: AnniversarySetId } | { readonly does: 'evaluate' };
 /** 第九关工具设置里的两组：看程序的三样、改程序的两样。 */
 export type ProjectToolGroup = 'read' | 'write';
 /** 哪个会话的哪次运行。“对照”拿它取发给模型的消息。 */

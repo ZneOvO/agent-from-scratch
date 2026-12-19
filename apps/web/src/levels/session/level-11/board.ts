@@ -220,4 +220,8 @@ export class AnniversaryBoard {
   }
   /** 停下评测：这一轮作废，不出结果。 */
   stopEvaluation(): void { this.delivery?.stop(); }
+  /** 毕业那一轮：最近一轮通过的评测（演示里 test 的也算）。毕业以后再评测没过，毕业页和作品卡照旧用这一轮。 */
+  async graduationRound(demo: boolean): Promise<AnniversaryRound | null> {
+    return (await this.options.rounds.list(this.options.workspaceId)).find(round => round.status === 'completed' && round.conclusion === 'passed' && (round.origin === 'real' || demo)) ?? null;
+  }
 }

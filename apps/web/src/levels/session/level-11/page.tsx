@@ -7,8 +7,9 @@ import type { SessionLevelPage } from '../page';
 import { SubagentsCompareExtra, SubagentsSettings } from '../level-10/SubagentsLesson';
 import {
   AnniversaryCompareExtra, AnniversaryDeliveryPage, AnniversaryHelpers, AnniversaryKernel, AnniversaryProject, AnniversaryQuestions, AnniversarySessions,
-  NotebookView, OpeningView, ReplayView, VerdictView,
+  NotebookView, OpeningView, openPractice, ReplayView, startEvaluation, startRehearsal, VerdictView,
 } from './AnniversaryLesson';
+import { AnniversaryFreeRun, AnniversaryGraduation, roundGraduated } from './GraduationPanel';
 import { anniversaryBoardFor } from '../lifetime';
 import { GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
 import { reaction } from './progress';
@@ -34,6 +35,8 @@ export const levelElevenPage: SessionLevelPage = {
     board: anniversaryBoardFor, projectKey: practiceProject,
     Questions: AnniversaryQuestions, Sessions: AnniversarySessions, Project: AnniversaryProject,
     Kernel: AnniversaryKernel, Helpers: AnniversaryHelpers, Delivery: AnniversaryDeliveryPage,
+    Graduation: AnniversaryGraduation, FreeRun: AnniversaryFreeRun,
+    practice: openPractice, rehearse: startRehearsal, evaluate: startEvaluation, graduated: roundGraduated,
   },
   pageNames: { delivery: '交付' },
   story: { opening: 'level-11/opening', closing: 'level-11/closing', reaction },

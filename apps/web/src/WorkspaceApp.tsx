@@ -28,6 +28,7 @@ import { DemoLink } from './demo/DemoLink';
 import { readCarry } from './demo/carry';
 import { useCarryIn, useDemoDoor } from './demo/door';
 import { guidedLevel } from './levels/canvas';
+import { courseLevels } from './levels/course-stamps';
 import { StaffProvider, createStaffStore } from './story';
 import type { MemoryStore } from './workspace/memory-store';
 import type { ProjectStore } from './workspace/project-store';
@@ -111,6 +112,8 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
   const levelName = (id: string) => { const index = levels.findIndex(level => level.id === id); return index < 0 ? id : `第 ${index + 1} 关 · ${levels[index]!.title}`; };
   const door = useDemoDoor({ demo, api, bridge, levelName });
   const [canvasReload, setCanvasReload] = useState(0);
+  // 第十一关毕业以后：从目录点“自由试运行”，打开第十一关的那一页。每点一次加一。
+  const [freeRun, setFreeRun] = useState(0);
   const carry = useCarryIn({ active: Boolean(demo && !demo.active), store: canvasStore, staff, levelName, passed: async id => isCanvasLevel(id) && (await canvasApi.catalog(id)).passed, changed: () => setCanvasReload(value => value + 1) });
   const closeNavigation = () => { setNavigationOpen(false); navigationTrigger.current?.focus(); };
   const refreshProgress = async () => setProgress((await store.progress()).filter(item => item.completedSnapshotIds.length).map(item => item.levelId));
@@ -177,6 +180,13 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
   // 第 1–4 关通没通关，后端说了算。会话关卡看下一关开没开；演示里每关都开着，所以看自己的记录。
   const levelPassed = (level: LevelManifest, index: number) => { if (isCanvasLevel(level.id)) return canvasPassed.includes(level.id); const next = levels[index + 1]; return next && !demo?.active ? levelOpen(next) : progress.includes(level.id); };
   const directoryLabel = navigationOpen ? '关闭目录' : '打开目录';
+  // 毕业页要的课程：每关的章和通关那天。画布关的通关时间问画布那边。
+  const courseOf = async () => {
+    const canvas = await Promise.all(levels.filter(level => isCanvasLevel(level.id) && canvasPassed.includes(level.id)).map(async level => [level.id, (await canvasApi.lastPassed(level.id).catch(() => null))?.completion?.completedAt ?? null] as const));
+    return courseLevels(levels, await store.snapshots(), Object.fromEntries(canvas));
+  };
+  // 最后一关（第十一关）通关以后，目录最后多一条“自由试运行”。演示里没有。
+  const graduationLevel = levels.find(level => getSessionPage(level.id)?.anniversary), freeOpen = Boolean(graduationLevel && !demo?.active && progress.includes(graduationLevel.id));
   const demoLink = !demo ? null : demo.active
     ? <DemoLink className="demo-link" to={demo.exit} title="回到你自己的学习进度">退出演示</DemoLink>
     : <DemoLink className="demo-link" to={demo.enter(selected?.id)} title="不用 API key，先在演示里走一遍。演示的成绩不算数。">看演示</DemoLink>;
@@ -206,7 +216,11 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
           <span className="course-level-mark">{levels.length + index + 1}</span>
           <strong>第 {levels.length + index + 1} 关 · {item.title}</strong>
           <small>未开放 · {item.description}</small>
-        </div>)}</div>
+        </div>)}{freeOpen && graduationLevel && <button className="course-level course-free" data-state="open" disabled={canvasLocked} onClick={() => { void openLevel(graduationLevel).then(() => setFreeRun(value => value + 1)); }}>
+          <span className="course-level-mark"><Icon name="play" size={14} /></span>
+          <strong>自由试运行</strong>
+          <small>毕业以后，拿毕业时的方案随便试，不计成绩</small>
+        </button>}</div>
       {demo && !demo.active && <DemoLink className="course-demo" to={demo.enter()}>没有 API key？先看演示</DemoLink>}
       {carried && tutorialIdentity && Object.keys(carried.levels).some(id => !canvasPassed.includes(id)) && <button type="button" className="course-demo" disabled={canvasLocked} onClick={() => { closeNavigation(); void canvasStore.flush().then(() => carry.receive(tutorialIdentity.workspaceId, true)).catch(() => setMessage('没有放进来，请再试一次。')); }}>把演示里搭好的带过来</button>}
       <div className="course-version"><span>版本 v{VERSIONS.product}</span><label className="course-dev-info"><input type="checkbox" checked={reduceMotion} onChange={event => setReduceMotion(event.target.checked)} />减少动态效果</label><label className="course-dev-info"><input type="checkbox" checked={devInfo} onChange={event => setShowDevInfo(event.target.checked)} />显示开发信息</label></div>
@@ -218,7 +232,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     </fieldset>
     {levels.map(level => {
       const page = getSessionPage(level.id), draft = sessionDrafts[level.id], control = controls.get(level.id), active = selected?.id === level.id;
-      return page && draft && control && <SessionLevelHost key={level.id} page={page} level={level} initialDraft={draft} controller={control} api={api} active={active} barSlot={active ? barSlot : null} tutorialEntry={active ? levelEntry : null} tutorialRequired={tutorial.required} interactionSuspended={tutorial.modalOpen} onTutorial={tutorial.openMore} sessionId={sessionId} {...(bridge ? { bridge } : {})} services={props.services} finalLevel={!levels.some(item => getSessionPage(item.id)?.definition.inherits.levelId === level.id)} onCompletion={() => { void refreshProgress(); void refreshSessionAvailability().catch(() => undefined); }} onNavigation={() => setNavigationOpen(true)} />;
+      return page && draft && control && <SessionLevelHost key={level.id} page={page} level={level} initialDraft={draft} controller={control} api={api} active={active} barSlot={active ? barSlot : null} tutorialEntry={active ? levelEntry : null} tutorialRequired={tutorial.required} interactionSuspended={tutorial.modalOpen} onTutorial={tutorial.openMore} sessionId={sessionId} {...(bridge ? { bridge } : {})} services={props.services} {...getSessionPage(level.id)?.anniversary ? { course: courseOf, freeRun } : {}} finalLevel={!levels.some(item => getSessionPage(item.id)?.definition.inherits.levelId === level.id)} onCompletion={() => { void refreshProgress(); void refreshSessionAvailability().catch(() => undefined); }} onNavigation={() => setNavigationOpen(true)} />;
     })}
     {!selected && <section className="empty"><h2>正在打开课程…</h2><p>如果一直停在这里，请刷新页面。</p></section>}</div></div>
     {door.dialog}{carry.dialog}
