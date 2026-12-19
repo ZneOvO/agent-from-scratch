@@ -36,6 +36,8 @@ export const ANNIVERSARY_HALF_NAMES: Readonly<Record<AnniversaryHalf, string>> =
  * callStallMs：一次电话多久没回算线断了；inputCodePoints：站长一段话最多几个字。
  */
 export const ANNIVERSARY_LIMITS = Object.freeze({ runMs: 20 * 60_000, trialModelCalls: 60, roundModelCalls: 180, maxConsecutiveIncomplete: 3, callStallMs: 60_000, inputCodePoints: 2_000 });
+/** 彩排按钮上写的大约花多少（细案第七节）：约 22 次电话、约 12 万输入 token。 */
+export const ANNIVERSARY_REHEARSAL_ESTIMATE = Object.freeze({ modelCalls: 22, inputTokens: 120_000 });
 
 /** 中午刘师傅换掉的三个文件。上午做的 src/anniversary.py 不动。 */
 export const NOON_FILES = Object.freeze(['src/fees.py', 'src/report.py', 'tests/test_station.py'] as const);
@@ -184,6 +186,8 @@ export const TrialRunSchema = z.strictObject({
   before: ProjectFilesSchema, after: ProjectFilesSchema,
   requests: z.array(TrialRequestSchema), helpers: z.array(TrialHelperSchema), merges: z.array(TrialMergeSchema),
   gates: z.strictObject({ her: PermissionSettingsSchema.nullable(), helpers: z.record(z.string(), PermissionSettingsSchema) }),
+  /** 线断了（见 runExternalFault）：原因，比如“模型服务返回 429”。这一份记未完成，不判 8 条。没断线就没有这一项。 */
+  fault: z.string().min(1).optional(),
 });
 export type TrialRun = z.infer<typeof TrialRunSchema>;
 /** 一份题的记录：上午、下午两次运行，和判定第 1、3 条在沙箱里跑的结果（见 judgedTestFiles）。 */

@@ -111,6 +111,11 @@ export interface RuntimeDependencies {
    * 没有这一项（比如没人在看的运行）时，要问的请求按拒绝处理。
    */
   askPermission?(question: PermissionQuestion, signal: AbortSignal): Promise<PermissionAnswer>;
+  /**
+   * 第十一关：没人在旁边。她和帮手的询问不停下、不弹卡，直接按拒绝（UNATTENDED_DENIED），有 askPermission 也不问。
+   * 运行报告里记 unattended: true。彩排和评测一定打开。
+   */
+  unattended?: boolean;
 }
 export interface RuntimeService {
   start(prepared: PreparedRun, dependencies: RuntimeDependencies): Result<RunHandle>;

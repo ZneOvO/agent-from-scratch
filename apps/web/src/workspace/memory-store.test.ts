@@ -3,7 +3,7 @@ import { openDB } from 'idb';
 import { describe, expect, it } from 'vitest';
 import { MEMORY_ERROR } from '@agent-learning/contracts';
 import type { MemorySource } from '@agent-learning/contracts';
-import { anniversaryBook, MemoryStore } from './memory-store';
+import { anniversaryBook, MemoryStore, trialBook } from './memory-store';
 
 const run = (quote: string): MemorySource => ({ by: 'run', sessionId: 's1', runId: 'r1', quote, at: '2026-12-17T14:05:00.000Z' });
 const fresh = () => ({ store: new MemoryStore(), workspace: crypto.randomUUID() });
@@ -53,5 +53,15 @@ describe('记忆存在浏览器里', () => {
     expect((await store.read(home)).entries).toEqual([]);
     expect((await store.read(workspace)).entries.map(entry => entry.content)).toEqual(['回信开头写您好']);
     expect((await store.apply(home, { kind: 'remember', content: '改动记录开头写“- ”', source: run('开头写“- ”') })).outcome).toMatchObject({ ok: true, id: 'm1' });
+  });
+  it('彩排、评测每次一本新的空本子：不带练习那本记的，两次彩排也不通', async () => {
+    const { store, workspace } = fresh(), home = anniversaryBook(workspace, 'home');
+    await store.apply(home, { kind: 'remember', content: '改动记录开头写“- ”', source: run('开头写“- ”') });
+    const first = trialBook(workspace, 'home', 'rehearsal', 'r1'), second = trialBook(workspace, 'home', 'rehearsal', 'r2');
+    expect(new Set([home, first, second, trialBook(workspace, 'home', 'evaluation', 'r1')]).size).toBe(4);
+    expect((await store.read(first)).entries).toEqual([]);
+    await store.apply(first, { kind: 'remember', content: '改动记录开头写“- ”', source: run('开头写“- ”') });
+    expect((await store.read(second)).entries).toEqual([]);
+    expect((await store.read(home)).entries).toHaveLength(1);
   });
 });

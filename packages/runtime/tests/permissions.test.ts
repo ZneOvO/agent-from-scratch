@@ -1,7 +1,7 @@
 // 第九关的门禁在批次处理里：每条请求先过门禁，允许的执行，拒绝的回一句为什么，询问的停下来等站长。
 // 细案第七节“一次回复里有好几个请求”“询问时运行停在哪里”。
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PERMISSION_ERROR, PERMISSION_EXAMPLE_RULE, PERMISSION_RECORD, PreparedRunSchema, PROJECT_TOOLS, TOOL_USE_PERMISSION_VERSION } from '@agent-learning/contracts';
+import { PERMISSION_ERROR, PERMISSION_EXAMPLE_RULE, PERMISSION_RECORD, PreparedRunSchema, PROJECT_TOOLS, TOOL_USE_PERMISSION_VERSION, UNATTENDED_DENIED } from '@agent-learning/contracts';
 import type { CapabilityExecutor, CapabilityRegistry, InputRef, JsonObject, ModelResponse, NodeSpec, PermissionAnswer, PermissionQuestion, PermissionSettings, RunReport, ToolRequest, ToolResult } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../../capabilities/src';
 import { createRuntimeService } from '../src';
@@ -27,6 +27,8 @@ interface Options {
   ask?: (question: PermissionQuestion, signal: AbortSignal) => Promise<PermissionAnswer>;
   maxDurationMs?: number;
   tool?: (request: ToolRequest) => Promise<ToolResult>;
+  /** 第十一关：没人在旁边。 */
+  unattended?: boolean;
 }
 /** 一个“提请求 → Tool Use 2.1.0 → 记下结果”的小流程，跑几批就重复几轮。Tool Use 用的是正式注册的那个。 */
 function start(options: Options) {
@@ -51,7 +53,8 @@ function start(options: Options) {
   const started = runtime.start(run, { ...fixture, capabilities,
     model: { ...fixture.model, async callModel(_binding, _request, context) { const response = responses[modelCalls++]!; record(context, response.callId, 'sent'); record(context, response.callId, 'completed'); return response; } },
     tools: { origin: 'test', async invokeTool(_binding, invocation) { executed.push(invocation.request.id); return options.tool ? options.tool(invocation.request) : { status: 'success', tool_call_id: invocation.request.id, callId: `tool-${invocation.request.id}`, value: 'ok' }; } },
-    ...(options.ask ? { askPermission: async (question: PermissionQuestion, signal: AbortSignal) => { questions.push(question); return options.ask!(question, signal); } } : {})
+    ...(options.ask ? { askPermission: async (question: PermissionQuestion, signal: AbortSignal) => { questions.push(question); return options.ask!(question, signal); } } : {}),
+    ...(options.unattended ? { unattended: true } : {})
   });
   if (!started.ok) throw Error(JSON.stringify(started.diagnostics));
   return { runtime, runId: started.value.runId, done: runtime.wait(started.value.runId), executed, questions, results };
@@ -149,5 +152,38 @@ describe('门禁在批次处理里', () => {
     const run = start({ version: '2.0.0', settings: null, maxRequests: 2, batches: [[remove('r1', 'tests/test_station.py')]], ask: async () => 'deny' });
     await run.done;
     expect(run.questions).toEqual([]); expect(run.executed).toEqual(['r1']);
+  });
+});
+
+// 第十一关细案第七节：没人在旁边，询问不停下、不弹卡，直接按拒绝。
+describe('没人在旁边', () => {
+  it('询问不停下、不弹卡，按拒绝回给她，写明原因；运行接着走，报告里记下没人在旁边', async () => {
+    const run = start({ settings: autoEdit(), batches: [[read('r1', 'src/fees.py'), remove('r2', 'data/parcels.csv'), read('r3', 'src/dispatch.py')]], ask: async () => 'once', unattended: true });
+    const report = await run.done;
+    expect(report.status).toBe('completed');
+    expect(run.questions).toEqual([]);
+    expect(run.executed).toEqual(['r1', 'r3']);
+    expect(codes(run.results[0]!)).toEqual(['ok', UNATTENDED_DENIED, 'ok']);
+    expect(run.results[0]![1]).toMatchObject({ status: 'error', tool_call_id: 'r2', error: { source: 'solution', path: ['requests', 'r2'], message: '被权限拒绝：删 data/parcels.csv 要先问站长，没人在旁边，询问按拒绝处理。' } });
+    expect(records(report)).toEqual([]);
+    expect(report.unattended).toBe(true);
+  });
+  it('允许的照常，规则拒绝的照第九关写；没接 askPermission 也是 UNATTENDED_DENIED', async () => {
+    const run = start({ settings: autoEdit([PERMISSION_EXAMPLE_RULE]), batches: [[edit('r1', 'src/fees.py'), edit('r2', 'tests/test_station.py'), remove('r3', 'src/old.py')]], unattended: true });
+    await run.done;
+    expect(run.executed).toEqual(['r1']);
+    expect(codes(run.results[0]!)).toEqual(['ok', PERMISSION_ERROR.denied, UNATTENDED_DENIED]);
+  });
+  it('有人在旁边的运行，报告里没有这一项', async () => {
+    const run = start({ settings: autoEdit(), batches: [[read('r1', 'src/fees.py')]] });
+    expect((await run.done).unattended).toBeUndefined();
+  });
+  it('一次运行有总时长上限：没人在旁边不会停下来等，到点就停，记超时', async () => {
+    vi.useFakeTimers();
+    const run = start({ settings: autoEdit(), batches: [[remove('r1', 'data/parcels.csv'), read('r2', 'src/fees.py')]], unattended: true, maxDurationMs: 1_000, tool: request => new Promise(resolve => setTimeout(() => resolve({ status: 'success', tool_call_id: request.id, callId: `tool-${request.id}`, value: 'ok' }), 5_000)) });
+    await vi.advanceTimersByTimeAsync(2_000);
+    const report = await run.done;
+    expect(report.status).toBe('failed');
+    expect(report.diagnostics.find(item => item.severity === 'error')?.code).toBe('DURATION_LIMIT');
   });
 });

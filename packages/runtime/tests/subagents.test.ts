@@ -2,7 +2,7 @@
 // 细案第五节“帮手怎么干活”、第六节“派活工具”、第七节“门禁怎么叠”、第十一节“次数和停止”。
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  DELEGATE_DECLARATION, DELEGATE_ERROR, DELEGATE_PARAMETERS, DELEGATE_TOOL, HELPER_MEMORY_INTRO, PERMISSION_ERROR, PERMISSION_RECORD, PreparedRunSchema, PROJECT_TOOLS, TOOL_USE_DELEGATE_VERSION
+  DELEGATE_DECLARATION, DELEGATE_ERROR, DELEGATE_PARAMETERS, DELEGATE_TOOL, HELPER_MEMORY_INTRO, PERMISSION_ERROR, PERMISSION_RECORD, PreparedRunSchema, PROJECT_TOOLS, runExternalFault, TOOL_USE_DELEGATE_VERSION, UNATTENDED_DENIED
 } from '@agent-learning/contracts';
 import type {
   CapabilityExecutor, CapabilityRegistry, HelperCard, InputRef, JsonObject, ModelRequest, ModelResponse, NodeSpec, PermissionAnswer, PermissionQuestion, PermissionSettings,
@@ -44,6 +44,8 @@ interface Options {
   limits?: Record<string, number>;
   helperTimeoutMs?: number;
   usage?: (agentId: string) => ModelResponse['usage'];
+  /** 第十一关：没人在旁边。 */
+  unattended?: boolean;
 }
 /** “她打电话 → Tool Use 2.2.0 → 记下结果”，跑几批就重复几轮。Tool Use 用的是正式注册的那个，名册从常量接进来。 */
 function start(options: Options) {
@@ -95,7 +97,8 @@ function start(options: Options) {
       executed.push({ agent: context.agentId, id });
       return options.tool ? options.tool(invocation.request, context.agentId) : { status: 'success', tool_call_id: id, callId: `tool-${context.agentId}-${id}`, value: `内容：${id}` };
     } },
-    ...(options.ask ? { askPermission: async (question: PermissionQuestion, signal: AbortSignal) => { questions.push(question); return options.ask!(question, signal); } } : {})
+    ...(options.ask ? { askPermission: async (question: PermissionQuestion, signal: AbortSignal) => { questions.push(question); return options.ask!(question, signal); } } : {}),
+    ...(options.unattended ? { unattended: true } : {})
   });
   if (!started.ok) throw Error(JSON.stringify(started.diagnostics));
   const runId = started.value.runId;
@@ -334,6 +337,28 @@ describe('门禁怎么叠', () => {
     await run.done;
     expect(run.executed).toEqual([]);
     expect(run.helperRequests[1]!.request.messages.at(-1)).toMatchObject({ content: expect.stringContaining('帮手「修周报的」要改 src/report.py，要先问站长，可这次运行没法问。') });
+  });
+  // 第十一关：没人在旁边，帮手来问也不弹卡，按拒绝。
+  it('没人在旁边：帮手要问的不弹卡，按拒绝（UNATTENDED_DENIED），帮手接着干；报告里记下没人在旁边', async () => {
+    const run = start({ settings: { mode: 'autoEdit', rules: [] }, roster: { helpers: [editor({ mode: 'askBeforeEdit', rules: [] })], concurrency: 1 }, batches: [[send('d1', '修周报的')]], helper: (_name, _request, round) => editing(round), ask: async () => 'once', unattended: true });
+    const report = await run.done;
+    expect(run.questions).toEqual([]);
+    expect(run.executed).toEqual([]);
+    expect(run.helperRequests[1]!.request.messages.at(-1)).toMatchObject({ content: expect.stringContaining(UNATTENDED_DENIED) });
+    expect(run.helperRequests[1]!.request.messages.at(-1)).toMatchObject({ content: expect.stringContaining('被权限拒绝：帮手「修周报的」要改 src/report.py，要先问站长，没人在旁边，询问按拒绝处理。') });
+    expect(values(run.results[0]!)[0]).toMatchObject({ 状态: '办完' });
+    expect(report.unattended).toBe(true);
+  });
+  it('帮手打电话时线断了：交回“没办成”，原因认得出是线断了（第十一关记未完成）', async () => {
+    const run = start({ batches: [[send('d1', '读意见簿的')]], helper: () => { throw { diagnostic: { code: 'NETWORK_INTERRUPTED', source: 'network', message: '网络请求未完成。', severity: 'error', path: [], retryable: true } }; } });
+    const report = await run.done;
+    expect(helpersOf(report)).toEqual([['读意见簿的', 'failed', '出错：模型调用 NETWORK_INTERRUPTED']]);
+    expect(runExternalFault(report)).toBe('帮手「读意见簿的」：模型服务连不上');
+  });
+  it('没人在旁边：帮手卡允许的照常执行', async () => {
+    const run = start({ settings: { mode: 'autoEdit', rules: [] }, roster: { helpers: [editor({ mode: 'readOnly', rules: [{ kinds: ['edit'], path: 'src/report.py', effect: 'allow' }] })], concurrency: 1 }, batches: [[send('d1', '修周报的')]], helper: (_name, _request, round) => editing(round), unattended: true });
+    await run.done;
+    expect(run.executed.map(item => item.id)).toEqual(['h0']);
   });
   it('两个帮手同时要问：确认卡一次一张', async () => {
     const answers: ReturnType<typeof deferred<PermissionAnswer>>[] = [];
