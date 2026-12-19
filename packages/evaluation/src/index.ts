@@ -10,3 +10,6 @@ export { codingRule, originalTestsProblem } from './coding-submission';
 export type { DeliveryCheckOptions, DeliveryRule, WorkInspection } from './delivery-check';
 export { gradeCanvasRun, canvasReturnedHistory } from './canvas';
 export type { CanvasGrade, CanvasGradePayload } from './canvas';
+export { judgeAnniversaryTrial } from './anniversary-judge';
+export { runAnniversaryTrial } from './anniversary-trial';
+export type { AnniversaryHalfInput, AnniversaryTrialDriver, AnniversaryTrialOutcome } from './anniversary-trial';
