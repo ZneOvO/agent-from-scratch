@@ -14,9 +14,8 @@ import { wireTargets } from '../guide';
 import { ROSTER_WIRING } from '../level-10/copy';
 import { delegateDeclaration } from '../level-10/SubagentsLesson';
 import { ROSTER_WIRE } from '../level-10/tasks';
-import { LEVEL_ELEVEN_QUESTIONS, LEVEL_ELEVEN_STAMPS } from '../../../story/level-11';
 import { checksGreen, greenRehearsal, latestPractice, latestRehearsal } from './board';
-import { ROUND_COPY } from './copy';
+import { LEVEL_ELEVEN_QUESTIONS, LEVEL_ELEVEN_STAMPS, ROUND_COPY } from './copy';
 import { groupAllRight, runRef } from './lesson-view';
 import { afternoonSaid, checksTrouble, morningSaid, rehearsalSaid } from './records';
 

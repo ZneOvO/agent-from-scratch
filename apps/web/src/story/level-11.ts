@@ -20,16 +20,6 @@ export const levelElevenReactions = {
   'level-11/set-failure': { text: '这一站没办好，记录在这。', state: 'confused' },
 } satisfies Record<string, Reaction>;
 
-/** 问题清单的三条（细案第十一节），导入添 ①，后面看到一条添一条，解决了就划掉。 */
-export const LEVEL_ELEVEN_QUESTIONS = Object.freeze({
-  carry: '下午换了新对话，上午您说的话我一句都没有',
-  unattended: '没人在旁边，帮手来问，没人答',
-  stations: '换一个分站，规矩和日子都不一样',
-} as const);
-
-/** 盖章的四个字（细案第十一节）。 */
-export const LEVEL_ELEVEN_STAMPS = Object.freeze({ carry: '接得上', unattended: '没人也能干', stations: '哪站都行', graduated: '毕业' } as const);
-
 export const levelElevenScenes = {
   'level-11/opening': {
     title: '第十一关 · 驿站周年庆', done: '开始干活',

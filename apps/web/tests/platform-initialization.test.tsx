@@ -20,7 +20,7 @@ vi.mock('../src/tutorials/catalog', async importOriginal => {
   const { fixtureTutorial } = await import('../src/tutorials/harness/fixture');
   return { ...actual, getLevelTutorial: (levelId: string) => levelId === 'build-loop' ? fixtureTutorial : actual.getLevelTutorial(levelId) };
 });
-vi.mock('../src/levels/session/lifetime', () => ({ sessionControlFor: async () => ({ recover: authority.recover, flush: authority.flush }), useSessionStates: () => new Map([['session-control', authority.state]]) }));
+vi.mock('../src/levels/session/lifetime', () => ({ sessionControlFor: async () => ({ recover: authority.recover, flush: authority.flush }), useSessionStates: () => new Map([['session-control', authority.state]]), anniversaryBoardFor: () => { throw new Error('这个测试不开第十一关'); } }));
 const closes: (() => Promise<void>)[] = [];
 afterEach(async () => { cleanup(); await Promise.all(closes.splice(0).map(close => close())); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 it('platform initialization never grants editor permissions over controller recovery, cleanup or save barriers', async () => {

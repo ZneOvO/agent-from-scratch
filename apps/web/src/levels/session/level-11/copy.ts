@@ -61,3 +61,13 @@ export const LOOKUP: readonly { title: string; text: string }[] = Object.freeze(
   { title: '交付那三份题在哪看', text: '跑完才显示。题目放在仓库里，本来就是公开的；页面不提前给，是请您别对着题调方案。' },
   { title: '毕业以后还能做什么', text: '自由试运行：用自己的方案和自己的任务接着跑，不计成绩。' },
 ]);
+
+/** 问题清单的三条（细案第十一节），导入添 ①，后面看到一条添一条，解决了就划掉。 */
+export const LEVEL_ELEVEN_QUESTIONS = Object.freeze({
+  carry: '下午换了新对话，上午您说的话我一句都没有',
+  unattended: '没人在旁边，帮手来问，没人答',
+  stations: '换一个分站，规矩和日子都不一样',
+} as const);
+
+/** 盖章的四个字（细案第十一节）。 */
+export const LEVEL_ELEVEN_STAMPS = Object.freeze({ carry: '接得上', unattended: '没人也能干', stations: '哪站都行', graduated: '毕业' } as const);
