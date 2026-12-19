@@ -1,7 +1,7 @@
 // 会话关卡在本地后端里的装配：可信编译、启动前的准备、交付检查，和每一关的会话控制（session-control.ts）。
 // 运行记录的来源跟着宿主走：真实宿主写 real，演示的宿主写 test。交付检查只认 real，所以演示能跑，但成绩不算数。
 import { PreparedRunSchema, SessionCompilationResponseSchema, SolutionSpecSchema } from '@agent-learning/contracts';
-import type { MemoryAccess, SkillSnapshot } from '@agent-learning/contracts';
+import type { SkillSnapshot } from '@agent-learning/contracts';
 import type { CompileResult, Diagnostic, ExecutionProfile, FixedInput, LevelManifest, Result, RuntimeDependencies, SessionCompilationRequest, SessionCompilationResponse, SessionConfigurationSnapshot, SessionSubmissionService } from '@agent-learning/contracts';
 import { COMPACTION_GROUP, compileSessionForExecution, configurationFingerprint } from '../../../../packages/authoring/src';
 import { createCapabilityRegistry, stableJson as canonical } from '../../../../packages/capabilities/src';
@@ -13,8 +13,10 @@ import { getSessionLevel } from '../../../../packages/levels/src/session-levels'
 import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
 import { createRuntimeService } from '../../../../packages/runtime/src';
 import type { CredentialVault } from './credential-vault';
+import type { PermissionPrompts } from './permission-prompt';
 import { SessionControl, SessionFault } from './session-control';
-import type { SessionHooks, SessionHost, SessionMemoryService } from './session-control';
+import type { SessionHooks, SessionHost, SessionMemoryService, SessionRunResources } from './session-control';
+import type { SessionProjectService } from './session-project';
 import { createEvidenceRecorder } from './session-evidence';
 import { createSessionDelivery } from './session-submissions';
 import { SessionLease } from '../workspace/session-lease';
@@ -38,8 +40,10 @@ export interface SessionServiceOptions {
   extraLevels?: readonly SessionLevelDefinition[];
 }
 export type { SessionHooks, SessionMemoryService } from './session-control';
-/** skills：用 Skill 的关卡才给，读现在的可用列表。memory：用记忆的关卡才给，读写浏览器里的记忆。 */
-export interface OpenSessionOptions { store: IndexedSessionStore; levelId: string; presence?: SessionPresence | undefined; ownerId?: string; selectedSession?: string | undefined; skills?: (() => Promise<SkillSnapshot>) | undefined; memory?: SessionMemoryService | undefined }
+export type { SessionProjectService } from './session-project';
+/** skills：用 Skill 的关卡才给，读现在的可用列表。memory：用记忆的关卡才给，读写浏览器里的记忆。
+ * permissions：第九关才给，门禁要问站长时确认卡挂在这里。project：第九关才给，派件程序。 */
+export interface OpenSessionOptions { store: IndexedSessionStore; levelId: string; presence?: SessionPresence | undefined; ownerId?: string; selectedSession?: string | undefined; skills?: (() => Promise<SkillSnapshot>) | undefined; memory?: SessionMemoryService | undefined; permissions?: PermissionPrompts | undefined; project?: SessionProjectService | undefined }
 const issue = (code: string, message: string): Diagnostic => ({ code, message, source: 'configuration', severity: 'error', path: [], retryable: false });
 function unwrap<T>(result: Result<T>): T {
   if (result.ok) return result.value;
@@ -53,7 +57,7 @@ export function createSessionService(options: SessionServiceOptions) {
   const runtime = createRuntimeService();
   const recorder = createEvidenceRecorder(host.origin);
   /** 预检和启动共用：只按登记的关卡和本地的连接说明来编译，不产生运行，也不发请求。 */
-  async function compileTrustedSession(body: SessionCompilationRequest, skills?: SkillSnapshot, memory?: MemoryAccess): Promise<TrustedSessionCompilation> {
+  async function compileTrustedSession(body: SessionCompilationRequest, skills?: SkillSnapshot, resources: SessionRunResources = {}): Promise<TrustedSessionCompilation> {
     if (options.closed()) throw new SessionFault('SESSION_RUN_ENDED');
     options.noSecret(body);
     const published = options.level(body.levelId, body.levelVersion);
@@ -79,8 +83,9 @@ export function createSessionService(options: SessionServiceOptions) {
       if (authorization.generation !== ref.generation) throw new SessionFault('SESSION_SCOPE', 400, 'Existing credential binding generation has changed.');
       return [authorization];
     });
-    // skills 是这次运行开始时存下的可用列表，read_skill 读的就是它；memory 是三个记忆工具改的那一份。预检都不带，也不发请求。
-    const adapters = host.forRun(principal, authorizations, skills || memory ? { ...(skills ? { skills } : {}), ...(memory ? { memory } : {}) } : undefined);
+    // skills 是这次运行开始时存下的可用列表，read_skill 读的就是它；memory 是三个记忆工具改的那一份；project 是五个项目工具读改的派件程序。预检都不带，也不发请求。
+    const { memory, project } = resources;
+    const adapters = host.forRun(principal, authorizations, skills || memory || project ? { ...(skills ? { skills } : {}), ...(memory ? { memory } : {}), ...(project ? { project } : {}) } : undefined);
     const result = compileSessionForExecution({ solution: body.solution, baseline: authoring.baseline, rules: authoring.rules, capabilities, bindingDescriptions: solution.bindings.flatMap(binding => binding.kind === 'model' ? [adapters.model.describeBinding(binding)] : []), fixedInput: input, profile });
     if (!result.ok) return { result };
     const snapshot: SessionConfigurationSnapshot = { schemaVersion: '1.0.0', levelId: manifest.id, levelVersion: manifest.version, solution: result.solution, program: result.program, limits: profile.limits };
@@ -94,9 +99,9 @@ export function createSessionService(options: SessionServiceOptions) {
     runtime, recorder, hooks: options.hooks ?? {}, compile,
     noSecret: content => options.noSecret(content), canvasActive: () => options.canvasActive(), closed: () => options.closed(), now: options.now ?? Date.now,
     deliver: createSessionDelivery(recorder, options.submissionService ?? createSessionDeliveryService()),
-    async prepare(configuration, topic, selectedInput, memory) {
+    async prepare(configuration, topic, selectedInput, resources) {
       // 压缩不带任务：组件群不能读任务，编译时已经查过，这里填空文字。
-      const compiled = await compileTrustedSession({ levelId: configuration.levelId, levelVersion: configuration.levelVersion, solution: configuration.solution, bindingRefs: configuration.bindingRefs, maxModelCalls: configuration.maxModelCalls, ...(configuration.budgetPolicy ? { budgetPolicy: configuration.budgetPolicy } : {}), topic, currentInput: selectedInput?.text ?? '' }, configuration.skills, memory);
+      const compiled = await compileTrustedSession({ levelId: configuration.levelId, levelVersion: configuration.levelVersion, solution: configuration.solution, bindingRefs: configuration.bindingRefs, maxModelCalls: configuration.maxModelCalls, ...(configuration.budgetPolicy ? { budgetPolicy: configuration.budgetPolicy } : {}), topic, currentInput: selectedInput?.text ?? '' }, configuration.skills, resources);
       if (!('snapshot' in compiled)) throw new SessionFault('SESSION_SCOPE', 400, compiled.result.diagnostics.map(item => item.message).join('; '));
       const { result, snapshot, input, profile, adapters } = compiled;
       if (compiled.fingerprint !== configuration.configurationFingerprint) throw new SessionFault('SESSION_SCOPE', 400, 'Configuration fingerprint does not match the trusted compile.');
@@ -116,10 +121,10 @@ export function createSessionService(options: SessionServiceOptions) {
   let shared: { lease: SessionLease; store: IndexedSessionStore } | undefined;
   return {
     /** 打开一关的会话。同一个页面里每关打开一次。 */
-    async open({ store, levelId, presence, selectedSession, skills, memory, ownerId = crypto.randomUUID() }: OpenSessionOptions): Promise<SessionControl> {
+    async open({ store, levelId, presence, selectedSession, skills, memory, permissions, project, ownerId = crypto.randomUUID() }: OpenSessionOptions): Promise<SessionControl> {
       const definition = getSessionLevel(levelId) ?? options.extraLevels?.find(item => item.level.id === levelId); if (!definition) throw new SessionFault('SESSION_SCOPE', 404);
       if (!shared || shared.store !== store) { shared = { store, lease: new SessionLease(store, await store.workspaceId(), ownerId) }; presence?.announce(shared.lease.ownerId); }
-      const control = SessionControl.open(sessionHost, { definition, store, lease: shared.lease, presence, selectedSession, skills, memory }); controls.add(control); return control;
+      const control = SessionControl.open(sessionHost, { definition, store, lease: shared.lease, presence, selectedSession, skills, memory, permissions, project }); controls.add(control); return control;
     },
     /**
      * 页面看运行过程用的三样：报告、事件、调用内容。它们和第 1–4 关走同一组 `/runs/...` 接口。

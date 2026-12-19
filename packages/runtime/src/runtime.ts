@@ -1,13 +1,15 @@
 import {
   CallRecordSchema, DiagnosticSchema, ExecutionEvidenceSchema, JsonValueSchema, ModelDeltaSchema, ModelRequestSchema, ModelResponseSchema,
   CANVAS_VERSION, CONTEXT_ERROR, PLATFORM_DEFAULTS, PreparedRunSchema, RunReportSchema, StepResultSchema, ToolInvocationSchema,
-  ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_VERSION, toolRequestsPerResponse, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, usageWithoutReasoning, utf8ByteLength
+  ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_VERSION, toolRequestsPerResponse,
+  decidePermission, PERMISSION_ERROR, PERMISSION_RECORD, PermissionAnswerSchema, PermissionSettingsSchema, permissionAskedMessage, permissionDeniedMessage, permissionNoPromptMessage,
+  permissionQuestion, permissionRequest, permissionRuleAddedMessage, TOOL_USE_PERMISSION_VERSION, userDeniedMessage, withAddedRules, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, usageWithoutReasoning, utf8ByteLength
 } from '@agent-learning/contracts';
 import type {
   ActivationOutput, BudgetUsage, CallRecord, CapabilityContext, CapabilityRegistration, ComponentGroup, ContentRef,
   Diagnostic, ExternalCallContext, InputRef, JsonObject, JsonValue, ModelBinding, ModelRequest, ModelResponse,
   NodeSpec, PreparedRun, Result, RunHandle, RunObservation, RunReport, RunStatus, RuntimeDependencies, ExecutionEvidence,
-  RuntimeService, TerminalRunStatus, ToolInvocation, ToolResult, Message, ToolExecutionBinding, ToolRequest
+  RuntimeService, TerminalRunStatus, ToolInvocation, ToolResult, Message, ToolExecutionBinding, ToolRequest, PermissionRule, PermissionSettings
 } from '@agent-learning/contracts';
 import { parseArguments, stableJson } from '../../capabilities/src/schema';
 import { teachingComponent } from '../../capabilities/src/teaching';
@@ -73,6 +75,8 @@ interface Run {
   evidence: ExecutionEvidence;
   evidenceBytes: number;
   stateWriters: Map<string, string>;
+  /** 第九关：这次运行里站长点“以后都允许”加的规则。本次运行接下来的请求照新规则办。 */
+  permissionRules: PermissionRule[];
 }
 
 function terminal(status: RunStatus): status is TerminalRunStatus { return status !== 'queued' && status !== 'running'; }
@@ -156,7 +160,7 @@ export class MemoryRuntimeService implements RuntimeService {
       iterations: Object.fromEntries(fixed.program.loopRegions.map(region => [region.regionId, 0])),
       usage: { steps: 0, modelCalls: 0, toolCalls: 0, elapsedMs: 0, contextCodePoints: 0 }, tokenUsage: null, modelResponses: 0,
       calls: new Map(), responses: new Map(), batches: new Map(), diagnostics: [], reportId: `report-${crypto.randomUUID()}`, completion, resolveCompletion, activationRequests: new Map(),
-      evidence: { version: '2.0.0', runId: id, activations: [], controlEdges: [], modelCalls: [], toolCalls: [] }, evidenceBytes: 0, stateWriters: new Map()
+      evidence: { version: '2.0.0', runId: id, activations: [], controlEdges: [], modelCalls: [], toolCalls: [] }, evidenceBytes: 0, stateWriters: new Map(), permissionRules: []
     };
     if (dependencies.sessionPort) run.session = new RunSession(dependencies.sessionPort, id, run.controller.signal, (response, results, messages) => {
       this.assertToolResponse(run, response);
@@ -490,7 +494,7 @@ export class MemoryRuntimeService implements RuntimeService {
       model: { callModel: request => this.callModel(run, activation, registration, request) },
       tools: {
         invokeTool: request => this.invokeTool(run, activation, request),
-        executeBatch: (response, requests, bindings, maxRequests) => this.executeToolBatch(run, activation, response, requests ?? [], bindings, maxRequests),
+        executeBatch: (response, requests, bindings, maxRequests, permissions) => this.executeToolBatch(run, activation, response, requests ?? [], bindings, maxRequests, permissions ?? null),
         appendResults: (response, messages, results) => this.appendResults(run, activation, response, messages, results)
       },
       emit: event => {
@@ -562,7 +566,7 @@ export class MemoryRuntimeService implements RuntimeService {
     if (!valid.success) throw fault('MODEL_RESPONSE', 'Adapter returned an invalid model response.', 'protocol');
     this.ensureRunning(run, activation);
     this.accumulateUsage(run, valid.data.usage);
-    if (run.responses.has(valid.data.callId) && run.prepared.program.agents[0]!.flow.nodes.some(node => (node.version === TOOL_LOOP_VERSION || node.version === '2.0.0') && ['llm.call', 'tools.requests', 'tools.execute', 'messages.appendToolResults'].includes(node.kind))) throw fault('MODEL_CALL_ID_COLLISION', 'Model response reused another call identity.', 'protocol');
+    if (run.responses.has(valid.data.callId) && run.prepared.program.agents[0]!.flow.nodes.some(node => [TOOL_LOOP_VERSION, '2.0.0', TOOL_USE_PERMISSION_VERSION].includes(node.version) && ['llm.call', 'tools.requests', 'tools.execute', 'messages.appendToolResults'].includes(node.kind))) throw fault('MODEL_CALL_ID_COLLISION', 'Model response reused another call identity.', 'protocol');
     run.responses.set(valid.data.callId, structuredClone(valid.data));
     const evidence = { activationId: activation.id, request: structuredClone(fixed), response: structuredClone(valid.data) };
     this.retainEvidence(run, evidence); run.evidence.modelCalls.push(evidence);
@@ -588,9 +592,12 @@ export class MemoryRuntimeService implements RuntimeService {
     if (response.completion !== 'complete') throw fault('MODEL_RESPONSE_INCOMPLETE', 'Incomplete model response cannot form a tool batch.', 'protocol');
   }
 
-  private async executeToolBatch(run: Run, activation: Activation, response: ModelResponse, requests: ToolRequest[], bindings: ToolExecutionBinding[], maxRequests: number): Promise<ToolResult[]> {
+  private async executeToolBatch(run: Run, activation: Activation, response: ModelResponse, requests: ToolRequest[], bindings: ToolExecutionBinding[], maxRequests: number, permissions: PermissionSettings | null = null): Promise<ToolResult[]> {
     this.ensureRunning(run, activation);
-    if (activation.node.kind !== 'tools.execute' || ![TOOL_LOOP_VERSION, '2.0.0'].includes(activation.node.version)) throw fault('TOOL_BATCH_CAPABILITY', 'Batch processing requires a versioned tools.execute capability.');
+    if (activation.node.kind !== 'tools.execute' || ![TOOL_LOOP_VERSION, '2.0.0', TOOL_USE_PERMISSION_VERSION].includes(activation.node.version)) throw fault('TOOL_BATCH_CAPABILITY', 'Batch processing requires a versioned tools.execute capability.');
+    // 门禁只在 Tool Use 2.1.0 上，而且接了权限设置才有；没接时只有平台边界（在项目工具里挡）。
+    if (permissions !== null && activation.node.version !== TOOL_USE_PERMISSION_VERSION) throw fault('TOOL_BATCH_CAPABILITY', 'Only Tool Use 2.1.0 accepts permission settings.');
+    const settings = permissions === null ? null : PermissionSettingsSchema.parse(permissions);
     this.assertToolResponse(run, response);
     const original = response.message.tool_calls ?? [];
     if (!original.length || stableJson(original) !== stableJson(requests) || new Set(requests.map(request => request.id)).size !== requests.length) throw fault('TOOL_BATCH_PROTOCOL', 'Batch requests must match every original assistant request in order.', 'protocol');
@@ -609,11 +616,45 @@ export class MemoryRuntimeService implements RuntimeService {
       let result: ToolResult;
       if (!binding || parseArguments(request.function.arguments, binding.parameters) === undefined) {
         result = { status: 'error', tool_call_id: request.id, error: { ...diagnostic(binding ? 'TOOL_ARGUMENTS' : 'UNKNOWN_TOOL', binding ? 'Arguments do not match the declared tool schema.' : 'Requested tool is not declared.'), path: ['requests', request.id] } };
-      } else result = await this.invokeTool(run, activation, { bindingId: binding.bindingId, request }, true);
+      } else if (settings === null) result = await this.invokeTool(run, activation, { bindingId: binding.bindingId, request }, true);
+      else result = await this.gatedTool(run, activation, binding, request, settings);
       if (result.status === 'error' && toolFailureDisposition(result.error) !== 'recoverable') throw new RuntimeFault(result.error);
       batch.results.push(structuredClone(result));
     }
     return structuredClone(batch.results);
+  }
+
+  /**
+   * 一条请求过门禁（细案第七节）：平台边界 → 规则 → 档位。
+   * 允许的照常执行；拒绝的回一句为什么；询问的停下来等站长，等待不计时；停止或刷新时这条不执行。
+   * 平台边界不在这里回结果：交给项目工具，由它回 OUTSIDE_PROJECT，同一种错只有一个出处。
+   */
+  private async gatedTool(run: Run, activation: Activation, binding: ToolExecutionBinding, request: ToolRequest, settings: PermissionSettings): Promise<ToolResult> {
+    const invoke = () => this.invokeTool(run, activation, { bindingId: binding.bindingId, request }, true);
+    const fixed = run.prepared.bindings.find(candidate => candidate.bindingId === binding.bindingId && candidate.kind === 'tool');
+    const asked = permissionRequest(fixed?.kind === 'tool' ? fixed.tool : request.function.name, parseArguments(request.function.arguments, binding.parameters));
+    if (!asked) return invoke();
+    const effective = withAddedRules(settings, run.permissionRules), decision = decidePermission(effective, asked);
+    if (decision.source === 'boundary' || decision.source === 'unwired' || decision.effect === 'allow') return invoke();
+    const denied = (code: string, message: string): ToolResult => ({ status: 'error', tool_call_id: request.id, error: { ...diagnostic(code, message), path: ['requests', request.id] } });
+    if (decision.effect === 'deny') return denied(PERMISSION_ERROR.denied, permissionDeniedMessage(decision, asked));
+    const ask = run.dependencies.askPermission;
+    if (!ask) return denied(PERMISSION_ERROR.denied, permissionNoPromptMessage(asked));
+    const question = permissionQuestion(run.id, request.id, asked, decision, effective);
+    const parsed = PermissionAnswerSchema.safeParse(await this.waitForUser(run, activation, signal => ask(structuredClone(question), signal)));
+    this.ensureRunning(run, activation);
+    if (!parsed.success || parsed.data === 'always' && !question.alwaysRule) throw fault('PERMISSION_ANSWER', 'The permission answer is not one of the choices on this card.', 'protocol');
+    this.recordPermission(run, activation, request, PERMISSION_RECORD.asked, permissionAskedMessage(asked, parsed.data));
+    if (parsed.data === 'deny') return denied(PERMISSION_ERROR.userDenied, userDeniedMessage(asked));
+    if (parsed.data === 'always' && question.alwaysRule) {
+      run.permissionRules.push(structuredClone(question.alwaysRule));
+      this.recordPermission(run, activation, request, PERMISSION_RECORD.ruleAdded, permissionRuleAddedMessage(question.alwaysRule));
+    }
+    return invoke();
+  }
+  /** 问过站长、站长加了规则：info 级别的诊断，跟着运行报告存下来，运行记录里能看到。 */
+  private recordPermission(run: Run, activation: Activation, request: ToolRequest, code: string, message: string): void {
+    this.addDiagnostic(run, { ...diagnostic(code, message, 'environment'), severity: 'info', path: ['requests', request.id] }, activation);
   }
 
   private appendResults(run: Run, activation: Activation, response: ModelResponse, messages: Message[], results: ToolResult[]): Message[] {

@@ -5,7 +5,7 @@
 ## 它做什么
 
 - 把一次模型调用变成一条流式请求，把返回的流拼成完整的 `ModelResponse`。接口有两种：OpenAI 用 Responses，其余用 Chat Completions。
-- 提供两个工具。`read_webpage`：给出网页的标题和正文，内容来自课程网页库的快照。`read_skill`（第七关起用）：按名称读一份 Skill 的正文，读的是这次运行开始时存下的可用列表，不上网。`remember`、`revise`、`forget`（第八关起用）：把站长亲口交代的工作习惯记进记忆、改一条、划一条，改的是浏览器里那一份，不上网。
+- 提供两个工具。`read_webpage`：给出网页的标题和正文，内容来自课程网页库的快照。`read_skill`（第七关起用）：按名称读一份 Skill 的正文，读的是这次运行开始时存下的可用列表，不上网。`remember`、`revise`、`forget`（第八关起用）：把站长亲口交代的工作习惯记进记忆、改一条、划一条，改的是浏览器里那一份，不上网。`list_files`、`read_file`、`run_tests`、`edit_file`、`delete_file`（第九关起用）：看、改派件程序，跑它的测试。改的是浏览器里那一份，测试在另一个来源的沙箱里跑，都不上网。
 - 管住出站请求：只允许公网 https 地址，限制跳转、体积和等待时间；页面不允许连的地址不发。
 - 给每次调用留下调用记录和内容摘要，供判分读取。
 - 在内容进入记录、事件和报错之前，把密钥抹掉。
@@ -16,7 +16,7 @@
 ### `src/index.ts`
 
 - `createRealIntegrations(credentials, { webpageLibraryUrl?, endpointAllowed? })`：正式工厂，返回 `IntegrationHost`。模型请求走 fetch，`read_webpage` 读 `webpageLibraryUrl` 这个目录下的快照；不填时网页库是空的。`endpointAllowed` 说明页面现在能不能连某个地址，不能连的在发出之前就报 `ENDPOINT_NOT_ALLOWED`。不能注入网络、来源或模型替身。
-- `IntegrationHost`：`forRun(sessionId, authorizations, resources?)` 返回这次运行用的 `{ model, tools, authorize }`。`resources.skills` 是这次运行的可用列表，用 Skill 的关卡才给；不给的时候 `read_skill` 报 `SKILLS_UNAVAILABLE`。`resources.memory` 是这次运行用的记忆（带着站长这次的消息），不给的时候三个记忆工具报 `MEMORY_UNAVAILABLE`。`evidence` 提供 `forSession`、`getContent`、`disposeSession`。
+- `IntegrationHost`：`forRun(sessionId, authorizations, resources?)` 返回这次运行用的 `{ model, tools, authorize }`。`resources.skills` 是这次运行的可用列表，用 Skill 的关卡才给；不给的时候 `read_skill` 报 `SKILLS_UNAVAILABLE`。`resources.memory` 是这次运行用的记忆（带着站长这次的消息），不给的时候三个记忆工具报 `MEMORY_UNAVAILABLE`。`resources.project` 是这次运行用的派件程序（读、改、跑测试），不给的时候五个项目工具报 `PROJECT_UNAVAILABLE`。`evidence` 提供 `forSession`、`getContent`、`disposeSession`。
 - `verifyRealSessionSources({ sessionId, model, tools, evidenceSource })`：核对这几个对象确实出自同一个正式工厂、同一个会话。只比对象身份，不发请求。
 - `trackIntegrationSessionSources(input, begin, end)`：给适配器包一层"调用开始 / 结束"的回调，不改变调用结果。
 - `describeChatBinding(binding)`：纯检查，说明这个连接已知支持哪些能力，不调用模型。
@@ -46,6 +46,7 @@
 | `src/fetch-transport.ts` | `createFetchTransport(fetchImpl?, allowed?)`：用 fetch 发请求的传输层 |
 | `src/webpage.ts` | `read_webpage` 适配器：检查参数、记录证据、脱敏、算内容摘要。正文来自注入的 `WebpageSource` |
 | `src/memory.ts` | `remember`、`revise`、`forget` 适配器：`MEMORY_TOOL_DECLARATIONS`（三个工具的“填入示例”）、`MEMORY_TOOL_VERSION`、`createMemoryAdapter`。检查参数、核对原话、拦像密码的、记录证据、脱敏 |
+| `src/project.ts` | 五个项目工具的适配器：`PROJECT_TOOL_DECLARATIONS`（“填入示例”）、`PROJECT_TOOL_VERSION`、`createProjectAdapter`。检查参数、平台边界（只能碰项目里的文件）、记录证据、脱敏。权限设置还没接上 |
 | `src/skill.ts` | `read_skill` 适配器：`READ_SKILL_DECLARATION`、`READ_SKILL_VERSION`、`skillDigest`。检查参数、记录证据、脱敏、算内容摘要，和网页适配器一样。正文来自 `forRun` 给的可用列表 |
 | `src/webpage-library.ts` | 课程网页库：快照和索引的结构、`createSnapshotWebpageSource`（读快照）、`createHttpWebpageLibrary`（从一个目录取快照文件） |
 | `src/blocks.ts` | 把提取出的正文转成标题、段落、代码、列表四种文字块，以及由文字块得到正文。只用 DOM 接口 |
@@ -144,7 +145,7 @@
 - 名称不在列表里：`SKILL_NOT_FOUND`，回话里列出可用的名称。存着的正文是空的或超过 3 000 字：`SKILL_UNREADABLE`。这两种是能改的错误，回传给模型，运行继续。
 - 重复读同一份，每次都返回正文，每次各有一条调用记录，都算一次工具调用。
 - 结果里有名称、用途、正文、内容摘要（名称、用途、正文一起算）和调用编号。回传给模型的只有名称和正文。
-- `host.ts` 按绑定里的工具名分路：`read_skill` 走这里，三个记忆工具走 `memory.ts`，其余走网页适配器。
+- `host.ts` 按绑定里的工具名分路：`read_skill` 走这里，三个记忆工具走 `memory.ts`，五个项目工具走 `project.ts`，其余走网页适配器。
 
 ### 记忆的三个工具（`src/memory.ts`）
 
@@ -153,6 +154,16 @@
 - 怎么记、怎么改、满了、编号不对、重复，都照 `contracts` 的 `applyMemoryAction` 算。来源记着这次的对话、运行、原话和时间。
 - 存不进浏览器：`MEMORY_STORAGE`，“没存上：浏览器拒绝了写入。”。存进去以后不再看超时，存上了就照实说存上了。
 - `host.ts` 按工具名分路：这三个走这里。
+
+### 派件程序的五个工具（`src/project.ts`）
+
+- 工具名 `list_files`、`read_file`（参数 `path`）、`run_tests`、`edit_file`（`path`、`old_text`、`new_text`）、`delete_file`（`path`），版本都是 `1.0.0`。先按学习者写的工具声明检查参数，再按固定参数检查。没有参数的两个，参数写成空字符串也当 `{}`。
+- 平台边界：路径先规范化（去掉 `./`、多余的斜杠），以 `/`、`\`、`~`、盘符开头，或者 `..` 走出了项目，都报 `OUTSIDE_PROJECT`，“被平台边界拒绝：…在项目外面，只能碰项目里的文件。”。它不靠权限设置，门禁接上以前也照样挡。
+- 读、改都照 `contracts` 的 `project.ts` 算：`read_file` 带行号、最多 200 行；`edit_file` 把唯一的一段换掉，找不到报 `TEXT_NOT_FOUND`，出现不止一次报 `TEXT_NOT_UNIQUE`；没有这个文件报 `FILE_NOT_FOUND`。`old_text` 是空的、和 `new_text` 一样：参数不对。
+- `run_tests` 把现在的程序交给 `resources.project.runTests`（页面里是测试沙箱）。超时报 `TESTS_TIMEOUT`，沙箱出问题报 `TESTS_UNAVAILABLE`；运行停下或工具超时就不再等沙箱。测试输出超过 2 000 字，留头尾，中间截掉。
+- 存不进浏览器：`PROJECT_STORAGE`，“没存上：浏览器拒绝了写入。”。改进去以后不再看超时，改上了就照实说改上了。
+- 结果回传给模型时只有那一段话（`contracts` 的 `projectToolResult`）。除了 `PROJECT_UNAVAILABLE`，错误都回传给模型，运行继续。
+- 第一次跑测试要先在沙箱里加载 Python，可能比现在的工具等待时间（30 秒）长。第九关接上时要调大这一关的工具等待时间。
 
 ### 网页读取：两种来源共用的规则（`src/webpage.ts`）
 

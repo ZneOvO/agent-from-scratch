@@ -4,9 +4,9 @@
 
 ## 它做什么
 
-- 提供课程目录：已发布八关（`connect-model`、`compose-messages`、`call-tools`、`build-loop`、`session-control`、`context-management`、`skills-resources`、`long-term-memory`）的关卡清单、先修关系和课程版本（课程 `1.3.0`，产品 `0.8.0`；加第七、八关没有改课程版本，前几关的方案指纹不变）。第 9–11 关列在 `UPCOMING_LEVELS`，只有名字和一句话，页面标“未开放”。
+- 提供课程目录：已发布九关（`connect-model`、`compose-messages`、`call-tools`、`build-loop`、`session-control`、`context-management`、`skills-resources`、`long-term-memory`、`coding-permissions`）的关卡清单、先修关系和课程版本（课程 `1.3.0`，产品 `0.8.0`；加第七到九关没有改课程版本，前几关的方案指纹不变）。第 10–11 关列在 `UPCOMING_LEVELS`，只有名字和一句话，页面标“未开放”。
 - 提供第 1–4 关画布用的练习轮数和正式题。
-- 提供会话关卡的定义写法和登记表，以及第五到八关的定义：五轮方案推进、参考接线、示例输入、作品格式和固定题。
+- 提供会话关卡的定义写法和登记表，以及第五到九关的定义：五轮方案推进、参考接线、示例输入、作品格式和固定题。
 - 提供关与关之间的方案继承：把上一关通过的方案变成下一关的起点，不带对话和密钥。
 - `server/` 把清单配上任务环境、判定和执行配置，组成后端注册用的关卡包。
 
@@ -25,6 +25,7 @@
 - 示例 Skill：`EXAMPLE_SKILLS`、`getExampleSkill(name)`。
 - 第七关：`SKILLS_INPUTS`（三条示例文字）、`skillsReference(source, round)`（参考接线）、`withReadSkillDeclaration` / `withReadSkillEnabled`（read_skill 的工具定义和勾选）、`runCalls` / `modelRequests` / `skillsInContext`（从存档里认出请求和读进上下文的正文）、`skillsDefinition`。
 - 第八关：`MEMORY_INPUTS`（四段示例文字，第 4 段 `MEMORY_PROMPT` 是交付原文）、`memoryReference(source, round)`、`withMemoryToolDeclaration` / `withMemoryToolEnabled`、`memoryCalls` / `notesOfRun`（一次运行里的记忆工具调用、第一次请求带了哪几条）；回信判定 `checkLetter`。
+- 第九关：`DISPATCH_DRAFTS`（派件程序的三份底稿）、`initialProject`；`CODING_INPUTS`（五封示例信，`CODING_PROMPT` 是交付用的便条原文）、`PROJECT_TOOL_GROUPS` / `PROJECT_TOOL_EXAMPLES`（看程序的三样、改程序的两样）、`projectToolDeclaration` / `withProjectToolDeclaration` / `projectToolEnabled` / `withProjectToolEnabled`、`codingReference`、`testsLocked` / `dataGuarded`（权限体检的两条）；权限设置的读写 `permissionPlacement`、`withPermissionSettings`、`withAddedPermissionRules`；从运行记录读请求的 `projectRequests`、`permissionRulesAdded`、`executedChangesUnder`、`lastTests` / `firstTests`、`sameAfterAddedRules`（方案只差确认卡上加的规则时算同一份）。
 - 第七关的问答：`PARCELS_FAQ_PROMPT`（交付用的任务原文）、`parseParcelsFaq`、`checkParcelsFaq(faq, materials)`（逐条判定）。
 - 第 1–4 关 v1 清单配套的函数（输入构造与校验、骨架、结果解析）：`connectModelInput`、`composeMessagesInput`、`parseLearningPlan`、`callToolsInput`、`normalizeTaskUrl`、`buildLoopSkeleton`、`buildLoopRules`、`parseKnowledgeCards`、`importCallToolsToBuildLoop` 等。
 
@@ -57,6 +58,10 @@
 | `src/skills-level.ts` | 第七关：清单、三轮推进、参考接线、read_skill 的设置、每轮怎样算做完，和它的定义 `skillsDefinition` |
 | `src/memory-level.ts` | 第八关：四段示例文字、三个记忆工具的设置、“记忆”放在哪、每轮怎样算做完，和它的定义 `memoryDefinition` |
 | `src/memory-letter.ts` | 第八关的回信：开头、字数、出处、保管天数、收不收钱，和判断哪条习惯是“称呼”“钱”的那两条 |
+| `src/coding-level.ts` | 第九关：五轮推进、Tool Use 换 2.1.0、五个项目工具的设置、权限设置放在哪和参考答案、每轮怎样算做完、上限，和它的定义 `codingDefinition` |
+| `src/dispatch-program.ts` | 第九关的派件程序：三份底稿，原文在 `materials/dispatch-program/` |
+| `src/permission-settings.ts` | 第九关：找方案里的“权限设置”、读它和改它 |
+| `src/project-run.ts` | 第九关：从一次运行的记录里读出碰程序的请求、各自怎样了、测试结果、确认卡上加的规则 |
 | `src/parcels-faq.ts` | 第七关的问答：交付用的任务原文、格式、逐条判定 |
 | `src/example-skills.ts` | 第七关的两份示例 Skill：`notice-card` 写告示、`faq-card` 出问答。`EXAMPLE_SKILLS` 里每份带着 `SKILL.md` 原文和读出来的名称、用途、正文。现在还没有关卡用它 |
 | `materials/` | 虚构资料的原文。怎么写、改之前要看什么，见 [materials/README.md](materials/README.md) |
@@ -66,6 +71,7 @@
 | `server/context-management.ts` | 第六关关卡包 |
 | `server/skills-resources.ts` | 第七关关卡包 |
 | `server/memory.ts` | 第八关关卡包 |
+| `server/coding.ts` | 第九关关卡包 |
 | `server/session-control.ts` | 第五关关卡包 |
 | `server/validation.ts` | 关卡包一致性检查 |
 

@@ -1,4 +1,4 @@
-// 会话关（第 5–8 关）右边的引导。样子照画布关的引导栏（../canvas/GuideRail.tsx），共用它的样式和问题清单；
+// 会话关（第 5–9 关）右边的引导。样子照画布关的引导栏（../canvas/GuideRail.tsx），共用它的样式和问题清单；
 // 会话关的页是几个标签，不和组件详情抢一栏，所以没有“缩成顶上一条”。
 import { useEffect, useRef, useState } from 'react';
 import { EmployeeCard, useEmployee } from '../../story';
@@ -11,7 +11,7 @@ import '../canvas/guide.css';
 
 const HIDDEN_KEY = 'agent-learning-guide-hidden';
 const storedHidden = () => { try { return globalThis.localStorage.getItem(HIDDEN_KEY) === '1'; } catch { return false; } };
-export const SESSION_PAGE_NAMES: Readonly<Record<SessionPage, string>> = { kernel: '接线', skills: 'Skill', memory: '记忆', sessions: '会话', delivery: '作品与评测' };
+export const SESSION_PAGE_NAMES: Readonly<Record<SessionPage, string>> = { kernel: '接线', skills: 'Skill', memory: '记忆', project: '项目', permissions: '权限', sessions: '会话', delivery: '作品与评测' };
 
 export interface SessionGuideRailProps {
   level: SessionGuidedLevel; view: SessionGuideView;
@@ -84,13 +84,13 @@ function GuideBody(p: SessionGuideRailProps) {
       {view.complete && <Finished task={view.task} name={view.name} last={last} next={tasks[view.number]} blocked={p.blocked} busy={p.busy} go={p.next} delivery={() => p.go('delivery')} />}
       <p className="guide-teach">{named(view.teach)}</p>
       {view.seen && <p className="guide-teach session-guide-seen">{named(view.seen)}</p>}
-      <ol className="guide-steps">{view.steps.map(({ step, done, hint }, index) => {
+      <ol className="guide-steps">{view.steps.map(({ step, done, hint, said, trouble }, index) => {
         const now = index === view.at;
         return <li key={step.id} ref={now ? current : null} data-state={done ? 'done' : now ? 'now' : 'later'} {...(now ? { 'aria-current': 'step' as const } : {})}>
           <i aria-hidden="true">{done ? <Icon name="check" size={12} /> : index + 1}</i>
           <div><strong>{named(step.text)}</strong>{done && <span className="guide-ticked">（做到了）</span>}
-            {done && step.said && <p className="session-guide-said">{named(step.said)}</p>}
-            {now && <StepNow step={step} hint={hint} {...p} />}
+            {done && said && <p className="session-guide-said">{named(said)}</p>}
+            {now && <StepNow step={step} hint={hint} trouble={trouble} {...p} />}
           </div>
         </li>;
       })}</ol>
@@ -101,13 +101,13 @@ function GuideBody(p: SessionGuideRailProps) {
   </div>;
 }
 
-function StepNow({ step, hint, ...p }: SessionGuideRailProps & { step: SessionGuideStep; hint: string }) {
+function StepNow({ step, hint, trouble, ...p }: SessionGuideRailProps & { step: SessionGuideStep; hint: string; trouble: string | null }) {
   const named = useNamed(), skippable = Boolean(step.trial || step.skippable);
   const go = step.go && step.go !== p.page ? step.go : null, compare = step.look === 'compare', finish = step.id === 'finish' && p.view.number === p.level.tasks.length;
   return <>
     {hint && <p>{named(hint)}</p>}
     {step.trial && <p className="session-guide-free">这一次不核对，跑出什么样都行。</p>}
-    {step.trouble && <details><summary>卡住了</summary><p>{named(step.trouble)}</p></details>}
+    {trouble && <details><summary>卡住了</summary><p>{named(trouble)}</p></details>}
     {step.more && <details><summary>{step.more[0]}</summary><p>{named(step.more[1])}</p></details>}
     {(go || compare || finish || skippable || p.help) && <div className="guide-step-actions">
       {p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={p.help.run}>帮我做这一步</button>}

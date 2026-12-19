@@ -14,6 +14,8 @@ import { solvedBuildLoop } from '../level04/solved';
 import { createLocalBackend } from '../../../apps/web/src/local-backend/backend';
 import type { LocalBackendOptions } from '../../../apps/web/src/local-backend/backend';
 import type { SessionHooks } from '../../../apps/web/src/local-backend/session-control';
+import type { PermissionPrompts } from '../../../apps/web/src/local-backend/permission-prompt';
+import type { SessionProjectService } from '../../../apps/web/src/local-backend/session-project';
 import type { StartConfiguration } from '../../../apps/web/src/workspace/session-db';
 import type { SessionPresence } from '../../../apps/web/src/workspace/session-presence';
 import { IndexedSessionStore } from '../../../apps/web/src/workspace/session-store';
@@ -84,6 +86,9 @@ export interface SessionPageOptions {
   skills?: () => Promise<SkillSnapshot>;
   /** 用记忆的关卡才给：页面那份记忆（第八关起）。 */
   memory?: MemoryStore;
+  /** 第九关才给：派件程序，和挂确认卡的地方。 */
+  project?: SessionProjectService;
+  permissions?: PermissionPrompts;
 }
 /** 一个"页面"：一份本地后端加第五关的会话控制。再调用一次、传同一个 browser，就是刷新后的新页面。 */
 export async function sessionPage(options: SessionPageOptions) {
@@ -120,7 +125,7 @@ export async function sessionPage(options: SessionPageOptions) {
   const workspace = new IndexedWorkspace(browser.workspaceDatabase);
   await (await workspace.db).put('workspaceIdentity', { key: 'primary', workspaceId });
   const store = new IndexedSessionStore(workspace);
-  const control = await backend.sessions.open({ store, levelId, presence: browser.tabs.presence, ...(options.ownerId ? { ownerId: options.ownerId } : {}), ...(options.skills ? { skills: options.skills } : {}), ...(options.memory ? { memory: memoryService(options.memory, workspaceId) } : {}) });
+  const control = await backend.sessions.open({ store, levelId, presence: browser.tabs.presence, ...(options.ownerId ? { ownerId: options.ownerId } : {}), ...(options.skills ? { skills: options.skills } : {}), ...(options.memory ? { memory: memoryService(options.memory, workspaceId) } : {}), ...(options.project ? { project: options.project } : {}), ...(options.permissions ? { permissions: options.permissions } : {}) });
   await control.recover().catch(() => undefined);
   /** 方案里每个绑定一条：模型用授权得到的代数，工具是 0。第七关第 2 轮起方案会多一个工具绑定。 */
   const refsOf = (value: SolutionSpec) => value === solution ? bindingRefs : value.bindings.map(item => ({ bindingId: item.bindingId, generation: item.kind === 'model' ? binding.generation : 0 }));
