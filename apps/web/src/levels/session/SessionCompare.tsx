@@ -15,12 +15,14 @@ export function lastRequest(archives: readonly SessionArchive[], ref: SessionRun
   return found ? { content: found.content, callId: found.envelope.payload.callId! } : null;
 }
 
-export function SessionCompareDialog({ compare, now, close, Extra }: { compare: Compare; now: SessionGuideNow; close(): void; Extra?: ComponentType<{ now: SessionGuideNow; run: SessionRunRef }> | undefined }) {
+/** Before：之前那次不是运行，是页面给的窗口（第十关任务 4 的冲突回放），左栏放它。 */
+export function SessionCompareDialog({ compare, now, close, Extra, Before }: { compare: Compare; now: SessionGuideNow; close(): void; Extra?: ComponentType<{ now: SessionGuideNow; run: SessionRunRef }> | undefined; Before?: ComponentType<{ now: SessionGuideNow }> | undefined }) {
   const runs = compare.runs(now), before = lastRequest(now.archives, runs.before), after = lastRequest(now.archives, runs.after);
   const side = (run: SessionRunRef | null, request: typeof before) => request && run && <>{Extra && <Extra now={now} run={run} />}<CapturedRequest content={request.content} callId={request.callId} /></>;
+  const left = side(runs.before, before) || (!runs.before && Before ? <Before now={now} /> : null);
   return <SessionDialog title="对照" close={close}>
     <p>两次运行里，{Extra ? '她做了什么，和' : ''}最后一回递给她的消息。左边是{compare.before}，右边是{compare.after}。</p>
-    <BeforeAfter title="对照" before={{ label: compare.before, content: side(runs.before, before), missing: compare.missing ?? '没试' }}
+    <BeforeAfter title="对照" before={{ label: compare.before, content: left, missing: compare.missing ?? '没试' }}
       after={{ label: compare.after, content: side(runs.after, after), missing: '还没有跑完的一次' }} />
   </SessionDialog>;
 }

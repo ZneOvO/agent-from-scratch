@@ -129,12 +129,12 @@ export function skillsRules(_round: number, maxModelCalls: number, solution?: So
 /** 页面上的存档里，一条调用记录的内容。配置快照单独存着，这里不带，所以只认记录、请求和响应三样。 */
 const ArchivedCallContentSchema = z.looseObject({ record: CallRecordSchema, request: z.unknown(), response: z.unknown().nullable() });
 /** 一次运行里某一类调用的内容，按发生的先后。 */
-/** 只读证据。会话存档和交付快照里的作品都能传。 */
-export function runCalls(archive: { evidence: readonly { envelope: { payload: { kind: string; runId: string } }; content: unknown }[] }, runId: string, kind: 'model' | 'tool'): { request: unknown; response: unknown }[] {
+/** 只读证据。会话存档和交付快照里的作品都能传。who：只要哪些人的调用（第十关分得出她和帮手），不写就是全部。 */
+export function runCalls(archive: { evidence: readonly { envelope: { payload: { kind: string; runId: string } }; content: unknown }[] }, runId: string, kind: 'model' | 'tool', who?: (agentId: string) => boolean): { agentId: string; request: unknown; response: unknown }[] {
   return archive.evidence.flatMap(item => {
     if (item.envelope.payload.kind !== 'call' || item.envelope.payload.runId !== runId) return [];
     const call = ArchivedCallContentSchema.safeParse(item.content);
-    return call.success && call.data.record.kind === kind ? [{ request: call.data.request, response: call.data.response }] : [];
+    return call.success && call.data.record.kind === kind && (!who || who(call.data.record.agentId)) ? [{ agentId: call.data.record.agentId, request: call.data.request, response: call.data.response }] : [];
   });
 }
 /** 一次运行里发给模型的每一次请求。写摘要的调用也算在里面，它不带清单，不影响判断。 */

@@ -2,9 +2,9 @@
 // 引导、“对照”、员工的反应和评测都用这里，只照运行记录说事实（细案第三节第 3 条）。
 // 三处来源：历史里的工具批次（她发的请求和交回给她的话）、证据里的工具调用（执行了的结构化结果）、运行报告里的诊断（问过站长、加了规则）。
 import {
-  alwaysAllowRule, isProjectTool, PERMISSION_ERROR, PERMISSION_RECORD, PROJECT_ERROR, PROJECT_TOOL_KIND, permissionRequest, projectPath, ProjectToolResultSchema, ToolResultSchema, UNATTENDED_DENIED
+  alwaysAllowRule, isHelperAgent, isProjectTool, PERMISSION_ERROR, PERMISSION_RECORD, PROJECT_ERROR, PROJECT_TOOL_KIND, permissionRequest, projectPath, ProjectToolResultSchema, ToolResultSchema, UNATTENDED_DENIED
 } from '@agent-learning/contracts';
-import type { HelperRuleAddition, PermissionAnswer, PermissionRule, ProjectTool, ProjectToolKind, ProjectToolResult, SessionArchive, SessionConfigurationSnapshot } from '@agent-learning/contracts';
+import type { HelperRun, HelperRuleAddition, PermissionAnswer, PermissionRule, ProjectTool, ProjectToolKind, ProjectToolResult, SessionArchive, SessionConfigurationSnapshot } from '@agent-learning/contracts';
 import { stableJson } from '../../capabilities/src';
 import { withAddedPermissionRules } from './permission-settings';
 import { withAddedHelperRules } from './roster-settings';
@@ -30,6 +30,8 @@ export interface ProjectRequest {
   result: ProjectToolResult | null;
   /** 问过站长时，站长选了什么。没问过是 null。 */
   asked: PermissionAnswer | null;
+  /** 在这次运行的第几批工具请求里（从 0 数）。第十关拿它分先后：她这批测试是不是在帮手合进来以后跑的。 */
+  batch: number;
 }
 
 /** 读得出请求的记录：会话存档，或者交付快照里的一份作品（history、evidence 照抄，reports 是选中运行的报告）。 */
@@ -42,7 +44,8 @@ const OUTCOME_OF_CODE: Readonly<Record<string, ProjectRequestOutcome>> = Object.
 /** 一次运行里她发的每一条碰程序的请求，按先后排。别的工具（读网页、读手册、记小本子）不在里面。 */
 export function projectRequests(archive: RunRecords, runId: string): ProjectRequest[] {
   const results = new Map<string, ProjectToolResult>();
-  for (const call of runCalls(archive, runId, 'tool')) {
+  // 帮手的工具调用也在证据里，编号可能和她的撞上，只看她自己的。
+  for (const call of runCalls(archive, runId, 'tool', agentId => !isHelperAgent(agentId))) {
     const parsed = ToolResultSchema.safeParse(call.response);
     if (!parsed.success || parsed.data.status !== 'success') continue;
     const value = ProjectToolResultSchema.safeParse(parsed.data.value);
@@ -51,8 +54,10 @@ export function projectRequests(archive: RunRecords, runId: string): ProjectRequ
   const report = archive.reports.find(item => item.runId === runId), notes = report?.diagnostics ?? [];
   const noted = (code: string, id: string) => notes.some(item => item.code === code && item.path?.[0] === 'requests' && item.path[1] === id);
   const requests: ProjectRequest[] = [];
+  let batch = -1;
   for (const group of archive.history.groups) {
     if (group.runId !== runId || group.kind !== 'toolBatch') continue;
+    batch += 1;
     const replies = new Map(group.messages.flatMap(message => message.role === 'tool' ? [[message.tool_call_id, message.content] as const] : []));
     for (const message of group.messages) {
       if (message.role !== 'assistant') continue;
@@ -65,7 +70,7 @@ export function projectRequests(archive: RunRecords, runId: string): ProjectRequ
         const text = typeof reply?.result === 'string' ? reply.result : typeof error?.message === 'string' ? error.message : '';
         const resolved = asked?.path === null || asked?.path === undefined ? null : projectPath(asked.path);
         const answer: PermissionAnswer | null = !noted(PERMISSION_RECORD.asked, call.id) ? null : outcome === 'userDenied' ? 'deny' : noted(PERMISSION_RECORD.ruleAdded, call.id) ? 'always' : 'once';
-        requests.push({ id: call.id, tool, kind: PROJECT_TOOL_KIND[tool], path: asked?.path ?? null, projectPath: resolved?.ok ? resolved.path : null, outcome, code, text, result: outcome === 'executed' ? results.get(call.id) ?? null : null, asked: answer });
+        requests.push({ id: call.id, tool, kind: PROJECT_TOOL_KIND[tool], path: asked?.path ?? null, projectPath: resolved?.ok ? resolved.path : null, outcome, code, text, result: outcome === 'executed' ? results.get(call.id) ?? null : null, asked: answer, batch });
       }
     }
   }
@@ -95,4 +100,44 @@ export function sameAfterAddedRules(run: SessionConfigurationSnapshot, added: re
   if ((!added.length && !helperAdded.length) || run.levelId !== current.levelId || run.levelVersion !== current.levelVersion || stableJson(run.limits) !== stableJson(current.limits)) return false;
   // 第十关：帮手的确认卡上点的“以后都允许”写进了那张帮手卡，一起加上再比。
   return stableJson(withAddedHelperRules(withAddedPermissionRules(run.solution, added), helperAdded)) === stableJson(current.solution);
+}
+
+// ---- 第十关：帮手 ----
+
+/** 这次运行派过的帮手（运行报告里的记录）。 */
+export const runHelpers = (archive: Pick<RunRecords, 'reports'>, runId: string): HelperRun[] => archive.reports.find(item => item.runId === runId)?.helpers ?? [];
+
+/** 帮手在副本里执行成功的一次改、删：哪个帮手、改还是删、哪个文件。从证据里帮手的工具调用读（帮手的消息不在她的历史里）。 */
+export interface HelperChange { agentId: string; helper: string; tool: ProjectTool; kind: 'edit' | 'delete'; path: string }
+export function helperChanges(archive: RunRecords, runId: string): HelperChange[] {
+  const names = new Map(runHelpers(archive, runId).map(run => [run.agentId, run.helper]));
+  return runCalls(archive, runId, 'tool', isHelperAgent).flatMap(call => {
+    const request = record(call.request), binding = record(request?.binding), invocation = record(request?.request), fn = record(record(invocation?.request)?.function);
+    const tool = binding?.tool, result = ToolResultSchema.safeParse(call.response);
+    if (typeof tool !== 'string' || !isProjectTool(tool) || !result.success || result.data.status !== 'success') return [];
+    const kind = PROJECT_TOOL_KIND[tool];
+    if (kind !== 'edit' && kind !== 'delete') return [];
+    const args = record(parsedJson(typeof fn?.arguments === 'string' ? fn.arguments : '')), path = typeof args?.path === 'string' ? projectPath(args.path) : null;
+    return path?.ok ? [{ agentId: call.agentId, helper: names.get(call.agentId) ?? '', tool, kind, path: path.path }] : [];
+  });
+}
+
+/** 合进来的帮手（副本里的改动全合进来了）。 */
+export const mergedHelpers = (helpers: readonly HelperRun[]) => helpers.filter(run => run.copy?.merge === 'merged');
+/**
+ * 她在最后一次合并以后自己跑的测试：最后一个合进来的帮手是她哪一批派活单派出去的，那一批的帮手都交回了她才往下走，
+ * 所以排在那一批后面的测试，一定在合并以后。同一批里一起写的测试不算（不知道先后）。没有合进来的帮手是 null。
+ * 返回那几次测试里最后一次的结果；没跑过是 { tests: null }。
+ */
+export function testsAfterMerges(archive: RunRecords, runId: string): { tests: ReturnType<typeof lastTests> } | null {
+  const merged = new Set(mergedHelpers(runHelpers(archive, runId)).map(run => run.toolCallId));
+  if (!merged.size) return null;
+  let batch = -1, lastMerge = -1;
+  for (const group of archive.history.groups) {
+    if (group.runId !== runId || group.kind !== 'toolBatch') continue;
+    batch += 1;
+    if (group.messages.some(message => message.role === 'assistant' && (message.tool_calls ?? []).some(call => merged.has(call.id)))) lastMerge = batch;
+  }
+  if (lastMerge < 0) return null;
+  return { tests: lastTests(projectRequests(archive, runId).filter(item => item.batch > lastMerge)) };
 }

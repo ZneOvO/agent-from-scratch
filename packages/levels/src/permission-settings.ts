@@ -1,11 +1,11 @@
 // 第九关：从方案里找“权限设置”组件、读它的设置、改它的设置。权限页、确认卡的“以后都允许”和权限体检都用这里。
 // 判断一条请求的结果不在这里，在 contracts 的 decidePermission。细案第七节。
-import { DEFAULT_PERMISSION_SETTINGS, PERMISSION_COMPONENT, PERMISSION_LIMITS, PERMISSION_PORT, PermissionSettingsSchema, TOOL_USE_PERMISSION_VERSION } from '@agent-learning/contracts';
+import { DEFAULT_PERMISSION_SETTINGS, PERMISSION_COMPONENT, PERMISSION_LIMITS, PERMISSION_PORT, PermissionSettingsSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION } from '@agent-learning/contracts';
 import type { JsonObject, NodeSpec, PermissionRule, PermissionSettings } from '@agent-learning/contracts';
 
 interface Flowing { agents: readonly { flow: { nodes: readonly NodeSpec[] } }[] }
 
-/** 方案里的门禁现在是什么样。wired：Tool Use 2.1.0 的“权限”接到了这个权限设置组件上。 */
+/** 方案里的门禁现在是什么样。wired：Tool Use 2.1.0（第十关起 2.2.0）的“权限”接到了这个权限设置组件上。 */
 export interface PermissionPlacement {
   /** 权限设置组件的 id。方案里没有就是 null。 */
   nodeId: string | null;
@@ -19,7 +19,8 @@ export interface PermissionPlacement {
 
 const nodesOf = (solution: Flowing) => solution.agents[0]?.flow.nodes ?? [];
 const isSettings = (node: NodeSpec) => node.kind === PERMISSION_COMPONENT.kind && node.version === PERMISSION_COMPONENT.version;
-const isToolUse = (node: NodeSpec) => node.kind === 'tools.execute' && node.version === TOOL_USE_PERMISSION_VERSION;
+// 第十关的 Tool Use 2.2.0 也有“权限”这个输入，接法一样。
+const isToolUse = (node: NodeSpec) => node.kind === 'tools.execute' && (node.version === TOOL_USE_PERMISSION_VERSION || node.version === TOOL_USE_DELEGATE_VERSION);
 
 export function permissionPlacement(solution: Flowing): PermissionPlacement {
   const nodes = nodesOf(solution), settingsNodes = nodes.filter(isSettings);

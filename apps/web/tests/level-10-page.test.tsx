@@ -1,0 +1,320 @@
+// @vitest-environment jsdom
+// 第十关的页面：登记、引导的文字和打勾、“派活”的设置、员工反应、冲突回放、引导照记录写的话、对照多出来的几块、作品。
+// 打勾和插步用真的方案（第九关通过的方案按第十关走到第几轮）；分头改程序那一趟用真的本地后端和真的项目存储，
+// 只有模型是假线路（按工牌认出是谁在打电话），测试沙箱换成按底稿三里那两处错答的假沙箱。
+import 'fake-indexeddb/auto';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { skillSnapshot } from '@agent-learning/contracts';
+import type { HelperRun, Message, PermissionAnswer, ProjectFiles, Roster, RunReport, SandboxTestResult, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import { codingReference } from '../../../packages/levels/src/coding-level';
+import { contextReference } from '../../../packages/levels/src/context-management';
+import { DISPATCH_DRAFTS, DRAFT_THREE_FEES_LINE } from '../../../packages/levels/src/dispatch-program';
+import { EXAMPLE_SKILLS } from '../../../packages/levels/src/example-skills';
+import { memoryReference } from '../../../packages/levels/src/memory-level';
+import { delegateToolEnabled, HELPER_EXAMPLES, rosterPlacement, withRosterSettings } from '../../../packages/levels/src/roster-settings';
+import { skillsReference } from '../../../packages/levels/src/skills-level';
+import { advanceSubagentsSolution, SUBAGENTS_INPUTS, SUBAGENTS_PROMPT, subagentsDefinition, subagentsReference } from '../../../packages/levels/src/subagents-level';
+import { PermissionPrompts } from '../src/local-backend/permission-prompt';
+import { createSessionProject } from '../src/local-backend/session-project';
+import { ProjectStore } from '../src/workspace/project-store';
+import { sessionBrowser, sessionMemory, sessionPage, sessionSolution, sessionWire } from '../../../tests/fixtures/level05/page';
+import type { SessionPage, WireStep } from '../../../tests/fixtures/level05/page';
+import { REACTION_KEYS, SCENE_KEYS, reactionFor, sceneFor } from '../src/story/lines';
+import { employeeFor } from '../src/story/employees';
+import { guidePendingPorts, sessionGuideView } from '../src/levels/session/guide';
+import type { SessionGuideNow } from '../src/levels/session/guide';
+import { sessionGuidedLevel } from '../src/levels/session/levels';
+import { getSessionPage } from '../src/levels/session/pages';
+import { ConflictReplayView } from '../src/levels/session/level-10/ConflictReplay';
+import { reaction } from '../src/levels/session/level-10/progress';
+import { levelTenPage } from '../src/levels/session/level-10/page';
+import { stopSaid, togetherRunSaid } from '../src/levels/session/level-10/records';
+import { conflictReplay } from '../src/levels/session/level-10/replay';
+import { delegateDeclaration, readSubagentsWorks, SubagentsCompareExtra, SubagentsSettings, SubagentsWorkView, withDelegateOn } from '../src/levels/session/level-10/SubagentsLesson';
+import { levelTenGuide, RESTORE_PROMPT, TASK_DRAFTS } from '../src/levels/session/level-10/tasks';
+import { YearEndBooks } from '../src/levels/session/level-10/YearEndBooks';
+
+const pages: SessionPage[] = [];
+afterEach(async () => { cleanup(); for (const page of pages.splice(0).reverse()) await page.close(); });
+/** 第九关通过的方案。 */
+const passed = (): SolutionSpec => codingReference(memoryReference(skillsReference(contextReference(sessionSolution(5), 5), 3), 4), 5);
+const solution = (round: number) => subagentsReference(passed(), round);
+const FEES = HELPER_EXAMPLES.fees.name, REPORT = HELPER_EXAMPLES.report.name, READER = HELPER_EXAMPLES.reader.name;
+const DRAFT_3 = DISPATCH_DRAFTS['draft-3'];
+const withRoster = (value: SolutionSpec, change: (roster: Roster) => void) => { const roster = structuredClone(rosterPlacement(value).roster); change(roster); return withRosterSettings(value, roster); };
+
+/** 不跑模型的引导状态：方案是哪份，就照它算要接的端口。 */
+function nowOf(value: SolutionSpec, round: number, extra: Partial<SessionGuideNow> = {}): SessionGuideNow {
+  return { definition: subagentsDefinition, round, archive: null, archives: [], solution: value, pending: guidePendingPorts(subagentsDefinition, value, round), fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false, ...extra };
+}
+const view = (task: number, now: SessionGuideNow) => sessionGuideView(levelTenGuide, { task, looked: now.looked, skipped: now.skipped, finished: now.finished }, now);
+const ticks = (task: number, now: SessionGuideNow) => Object.fromEntries(view(task, now).steps.map(item => [item.step.id, item.done]));
+
+/** 拼一个帮手的记录：时间是这一趟开始以后的毫秒。 */
+const helperRun = (agentId: string, over: Partial<HelperRun> = {}): HelperRun => ({
+  agentId, parentAgentId: 'main', parentActivationId: 'activation-1', toolCallId: `call-${agentId}`, responseCallId: 'reply-1', helper: READER, task: '读《码头线意见簿》', memories: [],
+  status: 'done', reason: null, queuedAt: 0, startedAt: 0, endedAt: 4000, usedModelCalls: 2, usedToolCalls: 1, maxModelCalls: 6, maxInputTokens: 8000, windowTokens: 20000, done: [], result: null, addedRules: [], ...over,
+});
+const runReport = (runId: string, over: Partial<RunReport> = {}): RunReport => ({
+  runId, reportId: `report-${runId}`, preparedRunId: `prepared-${runId}`, status: 'completed', createdAt: '2026-12-19T10:00:00.000Z', startedAt: '2026-12-19T10:00:00.000Z', endedAt: '2026-12-19T10:00:10.000Z',
+  outputs: {}, agentStates: {}, budget: { modelCalls: 0, toolCalls: 0, inputTokens: 0, outputTokens: 0 } as unknown as RunReport['budget'], calls: [], diagnostics: [], usage: null, lastSeq: 0, ...over,
+});
+/** 只有运行报告的会话：停下、员工的反应只看报告。 */
+const archiveWith = (reports: RunReport[]) => ({ session: { agentSessionId: 'session-1', topic: 'year-end', name: '年底的活' }, reports, inputs: [], history: { groups: [], messages: [] }, evidence: [] }) as unknown as SessionArchive;
+
+describe('第十关的页面', () => {
+  it('登记好了：第 10 关、五轮；导入加五个任务，每个任务都写了底稿、开始前要不要先问、“填入示例”给哪几张卡', () => {
+    expect(getSessionPage('subagents')).toBe(levelTenPage);
+    expect(sessionGuidedLevel('subagents')).toBe(levelTenGuide);
+    expect(levelTenPage.number).toBe(10); expect(Object.keys(levelTenPage.rounds)).toEqual(['1', '2', '3', '4', '5']);
+    expect(levelTenGuide.tasks).toHaveLength(6);
+    expect(TASK_DRAFTS).toEqual(['draft-3', 'draft-3', 'draft-3', 'draft-3', 'draft-3', 'delivery-10']);
+    expect(RESTORE_PROMPT).toEqual([false, false, false, false, true, true]);
+    expect(levelTenPage.project).toMatchObject({ drafts: TASK_DRAFTS, restorePrompt: RESTORE_PROMPT, permissionsFromRound: 1 });
+    expect(levelTenPage.helpers!.fromRound).toBe(1);
+    expect(levelTenPage.helpers!.examples.map(cards => cards.map(card => card.name))).toEqual([[READER], [READER], [READER], [READER], [READER, FEES, REPORT], [READER, FEES, REPORT]]);
+    expect(Object.keys(levelTenPage.views!)).toEqual(['books', 'replay']);
+    expect(levelTenPage.lookup).toHaveLength(10);
+    expect(levelTenPage.rewards).toEqual(['帮手：委托与并行']);
+  });
+
+  it('引导的文字照细案：问题清单、盖章、导入三步、回放看完那句、收工；任务 4 的对照左栏放回放', () => {
+    expect(levelTenGuide.problems!.map(item => [item.text, item.appears, item.solvedBy])).toEqual([
+      ['三本书都得我自己读，工作台摆不下', { after: 1 }, 2], ['帮手一个一个去，我干等着', { after: 2 }, 3], ['帮手要是没办成，我拿什么交差', { after: 3 }, 4], ['两个帮手改一份程序，会撞车', { task: 5, step: 'replay' }, 5],
+    ]);
+    expect(levelTenGuide.tasks.map(task => task.stamp)).toEqual(['', '招到帮手', '分头去读', '照实交差', '分头修好', '第十关通关']);
+    expect(levelTenGuide.tasks[0]!.steps.map(step => [step.text, step.hint])).toEqual([
+      ['打开一本意见簿看看', '引导里有三本的链接。一本约 6,800 token，她的窗口是 20,000。'], ['新建一个会话，用示例文字跑一次', '可以跳过。'], ['看看这次发给模型的消息', '看看工作台满到哪了。'],
+    ]);
+    expect(levelTenGuide.tasks[0]!.steps[1]!.trial).toEqual({ key: 'alone', letter: SUBAGENTS_INPUTS.books });
+    expect(levelTenGuide.tasks[4]!.steps[0]!.said).toContain('一个帮手的改动要么全合、要么全不合，它改对的 src/report.py 也没合进来，她跑测试还有一条没过。冲突只演示，不考：这关的办法是让钥匙别重叠。');
+    expect(levelTenGuide.tasks[4]!.compare).toMatchObject({ before: '回放那次', after: '这次', beforeView: 'replay' });
+    expect(levelTenGuide.finish).toBe('收工');
+    expect(levelTenGuide.tasks[5]!.steps.at(-1)).toMatchObject({ id: 'finish', text: '收工，结束这一关' });
+    // 看的那几步：意见簿和回放是页面给的窗口，步骤上有按钮。
+    const sights = levelTenGuide.tasks.flatMap(task => task.steps.flatMap(step => step.look ? [step.look] : []));
+    expect(sights).toEqual(['books', 'context', 'compare', 'timeline', 'compare', 'compare', 'replay', 'preview', 'compare']);
+  });
+
+  it('台词都登记了：每个任务开始、收尾那句和三句随时说的都在，开场有两个选项，收尾就是通关那句', () => {
+    const keys = ['intro-start', 'overflow', 'intro-done', 'hire-start', 'hire-done', 'together-start', 'together-done', 'failed-start', 'failed-done', 'split-start', 'split-done', 'delivery-start', 'passed', 'helper-asking', 'helper-failed', 'conflict'].map(key => `level-10/${key}`);
+    expect(REACTION_KEYS).toEqual(expect.arrayContaining(keys));
+    const employee = employeeFor({ id: 'whale', name: '' });
+    expect(reactionFor('level-10/helper-asking', employee)?.text).toBe('帮手想改文件，您来定。');
+    expect(reactionFor('level-10/conflict', employee)?.text).toBe('两个帮手改到一块去了，我没敢合。');
+    expect(SCENE_KEYS).toEqual(expect.arrayContaining(['level-10/opening', 'level-10/closing']));
+    expect(sceneFor('level-10/opening', employee).steps.find(step => step.kind === 'choose')).toEqual({ kind: 'choose', options: [{ text: '三本很多吗？', reply: '一本就有九千多字。' }, { text: '你一个人行吗？', reply: '我想试试。可我就一张工作台。' }] });
+    expect(sceneFor('level-10/closing', employee)).toMatchObject({ done: '收工', steps: [{ kind: 'say', text: '年底的活忙完了。周年庆那天，大家一起上。' }] });
+  });
+
+  it('任务 1–4 的设置步骤照方案打勾：卡、名册的线、“派活”、同时几个、电话次数、两张改程序的卡', () => {
+    // 刚进任务 1：名册放上了，线没接，没有卡，也没写“派活”。
+    const fresh = advanceSubagentsSolution(passed(), 1);
+    expect(ticks(2, nowOf(fresh, 1))).toMatchObject({ card: false, wire: false, delegate: false, run: false });
+    expect(ticks(2, nowOf(solution(1), 1))).toMatchObject({ card: true, wire: true, delegate: true, run: false });
+    expect(ticks(3, nowOf(solution(1), 2)).concurrency).toBe(false);
+    expect(ticks(3, nowOf(solution(2), 2)).concurrency).toBe(true);
+    const short = withRoster(solution(3), roster => { roster.helpers.find(card => card.name === READER)!.maxModelCalls = 1; });
+    expect(ticks(4, nowOf(solution(3), 3)).calls).toBe(false);
+    expect(ticks(4, nowOf(short, 3)).calls).toBe(true);
+    expect(ticks(5, nowOf(solution(3), 4)).cards).toBe(false);
+    expect(ticks(5, nowOf(solution(4), 4)).cards).toBe(true);
+  });
+
+  it('插步：任务 2 起“派活”没勾上、名册的线断了、「读书的」不见了就插一步；交付时两张改程序的卡能改同一个文件也插', () => {
+    const repair = (task: number, value: SolutionSpec, round: number) => view(task, nowOf(value, round)).steps[0]!.step.id;
+    expect(repair(3, withDelegateOn(solution(2), false), 2)).toBe('reenable-delegate');
+    expect(repair(3, withRoster(solution(2), roster => { roster.helpers = []; }), 2)).toBe('reader-card');
+    expect(repair(3, solution(2), 2)).toBe('concurrency');
+    // 「修周报的」也能改 src/fees.py：两张卡改得到同一个文件。
+    const overlapping = withRoster(solution(5), roster => { roster.helpers.find(card => card.name === REPORT)!.permissions.rules.push({ kinds: ['edit'], path: 'src/fees.py', effect: 'allow' }); });
+    expect(repair(6, overlapping, 5)).toBe('fixer-cards');
+    expect(repair(6, solution(5), 5)).toBe('restore');
+    // 做完的任务不退回：任务 1 里不插。
+    expect(repair(2, withDelegateOn(solution(1), false), 1)).toBe('card');
+  });
+
+  it('“派活”的设置：没保存时勾不上；填入示例、保存、勾上；取消勾选，定义还留着', () => {
+    let current = advanceSubagentsSolution(passed(), 1);
+    const onChange = vi.fn((next: (value: SolutionSpec) => SolutionSpec) => { current = next(current); });
+    const shown = render(<SubagentsSettings round={1} solution={current} disabled={false} onChange={onChange} />);
+    // 第九关带来的两组项目工具还在。
+    expect(screen.getAllByRole('group').map(item => item.querySelector('legend')?.textContent)).toEqual(['工具定义：看程序的三样', '工具定义：改程序的两样', '工具定义：派活']);
+    const check = () => screen.getByRole('checkbox', { name: '在执行工具里勾上“派活”' }) as HTMLInputElement;
+    expect(check().disabled).toBe(true);
+    const group = screen.getAllByRole('group')[2]!;
+    fireEvent.click(group.querySelector('button')!);
+    fireEvent.click([...group.querySelectorAll('button')].find(item => item.textContent === '保存工具定义')!);
+    expect(delegateDeclaration(current)?.function.name).toBe('delegate');
+    expect(delegateToolEnabled(current)).toBe(false);
+    shown.rerender(<SubagentsSettings round={1} solution={current} disabled={false} onChange={onChange} />);
+    fireEvent.click(check());
+    expect(delegateToolEnabled(current)).toBe(true);
+    shown.rerender(<SubagentsSettings round={1} solution={current} disabled={false} onChange={onChange} />);
+    fireEvent.click(check());
+    expect(delegateToolEnabled(current)).toBe(false);
+    expect(delegateDeclaration(current)?.function.description).toContain('几件互不相干的活，在同一次回复里一起派');
+  });
+
+  it('冲突回放：「修保管费的」合进来了，「修周报的」在 src/fees.py 上冲突、src/report.py 也没合，测试还有 test_report_busiest 没过', async () => {
+    const replay = await conflictReplay();
+    expect(replay.letter).toBe(`${SUBAGENTS_INPUTS.split}修周报的顺手看看保管费合计。`);
+    const [fees, report] = replay.helpers;
+    expect([fees.helper, fees.copy.merge, fees.copy.changes.map(item => item.path)]).toEqual([FEES, 'merged', ['src/fees.py']]);
+    expect([report.helper, report.copy.merge, report.copy.changes.map(item => item.path).sort()]).toEqual([REPORT, 'conflict', ['src/fees.py', 'src/report.py']]);
+    expect(report.copy.conflicts.map(item => item.path)).toEqual(['src/fees.py']);
+    // 一个帮手的改动要么全合、要么全不合：src/report.py 还是底稿三的样子。
+    expect(replay.files['src/report.py']).toBe(DRAFT_3['src/report.py']);
+    expect(replay.files['src/fees.py']).toBe(DRAFT_3['src/fees.py']!.replace(DRAFT_THREE_FEES_LINE, '    return total'));
+    expect(replay.tests).toEqual({ total: 8, failed: [{ test: 'test_report_busiest', file: 'src/report.py', why: '周报的“最忙”写反了' }] });
+    // 每次放出来都一样。
+    expect(await conflictReplay()).toEqual(replay);
+
+    render(<ConflictReplayView now={nowOf(solution(4), 4)} />);
+    await screen.findByText(/她跑测试：一共 8 条/);
+    const text = document.body.textContent!;
+    expect(text).toContain('还有 1 条没过：test_report_busiest（src/report.py，周报的“最忙”写反了）');
+    expect(text).toContain('合并冲突，它的改动一处也没合');
+    expect(screen.getByRole('article', { name: `「${FEES}」的副本` }).textContent).toContain('已合并');
+    expect(screen.getByRole('article', { name: `「${REPORT}」的副本` }).textContent).toContain('冲突，一处也没合');
+  });
+
+  it('三本意见簿：一次看一本，写着网址和字数', () => {
+    render(<YearEndBooks />);
+    expect(screen.getAllByRole('tab').map(item => item.textContent)).toEqual(['《码头线意见簿》', '《山脚线意见簿》', '《河湾线意见簿》']);
+    expect(screen.getByRole('tabpanel').textContent).toContain('https://yizhan.example/year-end/matou-book');
+    fireEvent.click(screen.getByRole('tab', { name: '《河湾线意见簿》' }));
+    expect(screen.getByRole('tabpanel', { name: '《河湾线意见簿》' }).textContent).toContain('https://yizhan.example/year-end/hewan-book');
+  });
+
+  it('照记录写的话：一起去的几个帮手哪几段重叠、用了多久；停下时几个在干活、几个在排队', () => {
+    const together = runReport('run-2', { helpers: [
+      helperRun('h1', { startedAt: 0, endedAt: 4000 }), helperRun('h2', { startedAt: 100, endedAt: 5000, task: '读《山脚线意见簿》' }), helperRun('h3', { startedAt: 200, endedAt: 6000, task: '读《河湾线意见簿》' }),
+    ] });
+    const before = runReport('run-1', { endedAt: '2026-12-19T10:00:20.000Z' });
+    const said = togetherRunSaid(together, before);
+    expect(said).toContain('她在 1 次回复里派了 3 张单子。');
+    expect(said).toContain('重叠的有：');
+    expect(said).toContain('这一趟用了 10 秒，任务 1 那次 20 秒。');
+    expect(said).not.toContain('每次回复只派了一张');
+    const stopped = runReport('run-3', { status: 'cancelled', helpers: [helperRun('h1', { status: 'stopped', endedAt: 2000 }), helperRun('h2', { status: 'stopped', startedAt: null, endedAt: null })] });
+    expect(stopSaid(stopped)).toBe('停下时 1 个帮手在干活、1 个在排队，记录里都标着“被停下”，排队的没开始。被停下的帮手没有交回结果：电话那头后来再有回音，也不合进来，不交给她。');
+    // 任务 3 第 4 步照这次停下打勾。
+    const now = nowOf(solution(3), 3, { archives: [archiveWith([stopped])] });
+    expect(ticks(4, now).stop).toBe(true);
+    expect(view(4, now).steps.find(item => item.step.id === 'stop')!.said).toBe(stopSaid(stopped));
+  });
+
+  it('员工的反应：帮手来问、有帮手没办成、合并冲突、工作台满了停下，任务做完说收尾那句', () => {
+    const progressOf = (report: RunReport, extra: object = {}) => {
+      const archive = archiveWith([report]);
+      return { round: 3, archive, archives: [archive], wiringDone: true, report: null, status: null, state: { run: { connection: { agentSessionId: 'session-1', runId: report.runId }, status: 'completed' } }, guide: { task: 4, complete: false, trials: {} }, ...extra } as unknown as Parameters<typeof reaction>[0];
+    };
+    const failed = runReport('run-1', { helpers: [helperRun('h1', { status: 'failed', reason: '电话次数用完' })] });
+    expect(reaction(progressOf(failed))).toBe('level-10/helper-failed');
+    expect(reaction(progressOf(failed, { asking: true }))).toBe('level-10/helper-asking');
+    expect(reaction(progressOf(failed, { guide: { task: 4, complete: true, trials: {} } }))).toBe('level-10/failed-done');
+    const conflict = runReport('run-2', { helpers: [helperRun('h1', { helper: REPORT, copy: { takenAt: 0, mergedAt: 10, merge: 'conflict', changes: [], conflicts: [] } })] });
+    expect(reaction(progressOf(conflict, { guide: { task: 5, complete: false, trials: {} } }))).toBe('level-10/conflict');
+    const full = runReport('run-3', { status: 'failed', diagnostics: [{ code: 'CONTEXT_WINDOW_EXCEEDED', message: '超出窗口', severity: 'error' }] as RunReport['diagnostics'] });
+    expect(reaction(progressOf(full, { guide: { task: 1, complete: false, trials: {} } }))).toBe('level-10/overflow');
+    expect(reaction(progressOf(runReport('run-4'), { guide: { task: 2, complete: false, trials: {} } }))).toBe('level-10/hire-start');
+  });
+});
+
+// ---- 分头改程序：真的后端跑一趟 ----
+
+const TEST_FILE = 'tests/test_station.py';
+/** 假沙箱：底稿三的 8 条测试，两处错修没修。 */
+async function fakeTests(files: ProjectFiles): Promise<SandboxTestResult> {
+  const fees = files['src/fees.py'] ?? '', report = files['src/report.py'] ?? '', problems = [];
+  if (files[TEST_FILE] !== DRAFT_3[TEST_FILE]) return { status: 'completed', output: 'OK', outputTruncated: false, testsRun: 8, skipped: 0, problems: [], exitCode: 0, durationMs: 3 };
+  if (/\n {8}return total/.test(fees)) problems.push({ test: 'test_station.TestFees.test_total_fees', kind: 'failure' as const, message: '5 != 6 : 三件包裹的保管费合计应为 6 元' });
+  if (report.includes('min(counts')) problems.push({ test: 'test_station.TestReport.test_report_busiest', kind: 'failure' as const, message: '本周最忙的是码头线' });
+  return { status: 'completed', output: problems.length ? `FAILED (failures=${problems.length})` : 'OK', outputTruncated: false, testsRun: 8, skipped: 0, problems, exitCode: problems.length ? 1 : 0, durationMs: 4 };
+}
+const say = (text: string): WireStep => ({ text, usage: { input: 1500, output: 120 } });
+const ask = (...calls: [string, Record<string, unknown>][]): WireStep => ({ tools: calls.map(([name, args]) => ({ name, arguments: args })), usage: { input: 1600, output: 60 } });
+const delegate = (helper: string, task: string): [string, Record<string, unknown>] => ['delegate', { helper, task }];
+/** 她、「修保管费的」、「修周报的」各照各的剧本答：按请求里第一条消息（工牌）认出是谁。 */
+function route(scripts: { her: WireStep[]; fees: WireStep[]; report: WireStep[] }) {
+  const queues = { her: [...scripts.her], fees: [...scripts.fees], report: [...scripts.report] };
+  return (messages: Message[]): WireStep => {
+    const badge = messages[0]?.role === 'system' ? messages[0].content : null;
+    const who = badge === HELPER_EXAMPLES.fees.badge ? 'fees' : badge === HELPER_EXAMPLES.report.badge ? 'report' : 'her';
+    return queues[who].shift() ?? say(`（${who} 的剧本用完了）`);
+  };
+}
+async function open(scripts: Parameters<typeof route>[0], answers: PermissionAnswer[] = []) {
+  const browser = sessionBrowser(), projects = new ProjectStore(`project-${crypto.randomUUID()}`), permissions = new PermissionPrompts(), asked = new Set<string>();
+  permissions.subscribe(() => { const question = permissions.current(); if (question && !asked.has(question.toolCallId)) { asked.add(question.toolCallId); permissions.answer(question.runId, question.toolCallId, answers.shift() ?? 'deny'); } });
+  const page = await sessionPage({ wire: sessionWire({ route: route(scripts) }), browser, levelId: 'subagents', solution: solution(5), skills: async () => skillSnapshot(EXAMPLE_SKILLS.map(item => item.skill)), memory: sessionMemory(), project: createSessionProject(projects, browser.workspaceId, fakeTests), permissions }); pages.push(page);
+  const run = async (value: SolutionSpec, draft: 'draft-3' | 'delivery-10', text: string, title: string) => {
+    await projects.restore(browser.workspaceId, draft);
+    await page.control.select((await page.control.create(title, 'year-end')).agentSessionId);
+    return page.runTask(await page.configure(value, { maxModelCalls: 30 }), text);
+  };
+  return { page, projects, workspaceId: browser.workspaceId, run };
+}
+const FEES_FIX: [string, Record<string, unknown>] = ['edit_file', { path: 'src/fees.py', old_text: DRAFT_THREE_FEES_LINE, new_text: '    return total' }];
+const BUSIEST_FIX: [string, Record<string, unknown>] = ['edit_file', { path: 'src/report.py', old_text: 'busiest = min(counts', new_text: 'busiest = max(counts' }];
+
+describe('第十关：分头改程序那一趟', () => {
+  it('两个帮手各修一处、都合进来、她合并以后跑了测试：任务 4 做完，引导照记录写，对照放时间线、副本和合并，左栏是回放', async () => {
+    const { page, projects, workspaceId, run } = await open({
+      her: [ask(delegate(FEES, '修 src/fees.py 里的保管费合计，改完跑测试。'), delegate(REPORT, '修 src/report.py 里周报的“最忙”，改完跑测试。')), ask(['run_tests', {}]), say('两处都修好了，合在一起跑了一遍，8 条全过。')],
+      fees: [ask(FEES_FIX), ask(['run_tests', {}]), say('src/fees.py 改好了。test_report_busiest 不归我。')],
+      report: [ask(BUSIEST_FIX), say('src/report.py 改好了。')],
+    }, ['once']);
+    const value = solution(4), runId = await run(value, 'draft-3', SUBAGENTS_INPUTS.split, '分头改程序');
+    const archive = page.archive(), report = archive.reports.find(item => item.runId === runId)!;
+    expect(report.status).toBe('completed');
+    expect(report.helpers!.map(item => [item.helper, item.copy?.merge])).toEqual([[FEES, 'merged'], [REPORT, 'merged']]);
+
+    const archives = page.control.getSnapshot().archives;
+    const now = nowOf(value, 4, { archive, archives, looked: ['replay'], project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } });
+    const shown = view(5, now), step = shown.steps.find(item => item.step.id === 'run')!;
+    expect(step.done).toBe(true);
+    expect(shown.complete).toBe(true);
+    expect(step.said).toContain(`她派了「${FEES}」和「${REPORT}」，在同一次回复里。`);
+    expect(step.said).toContain('合进来了');
+    expect(step.said).toContain('帮手来问了您 1 次');
+    expect(step.said).toContain('她在最后一次合并以后跑了测试：8 条测试全过了。');
+    expect(step.said).toContain('每个帮手只看得到自己那处，自己那处改对了不等于整体过了');
+    // 问题清单：回放看过以后添 ④，任务 4 做完划掉。
+    expect(shown.problems.find(item => item.problem.id === 'collide')?.state).toBe('solved');
+
+    render(<SubagentsCompareExtra now={now} run={{ agentSessionId: archive.session.agentSessionId, runId }} />);
+    expect(screen.getByRole('region', { name: '时间线' })).toBeTruthy();
+    expect(screen.getByRole('article', { name: `「${FEES}」的副本` }).textContent).toContain('已合并');
+    expect(document.body.textContent).toContain('她发出的请求');
+    expect(document.body.textContent).toContain('8 条测试全过了。');
+    cleanup();
+
+    // “对照”的左栏：回放不是一次运行，放的是回放窗口。
+    const { SessionCompareDialog } = await import('../src/levels/session/SessionCompare');
+    HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute('open', ''); };
+    HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute('open'); };
+    render(<SessionCompareDialog compare={levelTenGuide.tasks[4]!.compare!} now={now} close={() => {}} Extra={SubagentsCompareExtra} Before={ConflictReplayView} />);
+    await waitFor(() => expect(document.body.textContent).toContain('她跑测试：一共 8 条'));
+  }, 120_000);
+
+  it('作品：用便条原文要来的回复才算，带着派出去的帮手和合并以后的测试', async () => {
+    const { page, run } = await open({
+      her: [say('这封不算作品。'), ask(delegate(FEES, '修按月的保管费合计。'), delegate(REPORT, '修周报的日均。')), ask(['run_tests', {}]), say('两处都修好了。')],
+      fees: [ask(['edit_file', { path: 'src/fees.py', old_text: 'if arrived.year == year and arrived.month == month:', new_text: 'if picked.year == year and picked.month == month:' }]), say('改好了。')],
+      report: [ask(['edit_file', { path: 'src/report.py', old_text: 'round(n / 6, 1)', new_text: 'round(n / 7, 1)' }]), say('改好了。')],
+    }, ['once']);
+    await run(solution(5), 'delivery-10', SUBAGENTS_INPUTS.books, '不是便条');
+    expect(readSubagentsWorks(page.archive())).toEqual([]);
+    const runId = await run(solution(5), 'delivery-10', SUBAGENTS_PROMPT, '刘师傅的便条');
+    const works = readSubagentsWorks(page.archive());
+    expect(works.map(item => [item.runId, item.role, item.helpers.map(helper => helper.helper)])).toEqual([[runId, 'split-fix', [FEES, REPORT]]]);
+    render(<SubagentsWorkView value={works[0]!} preferred />);
+    const text = document.body.textContent!;
+    expect(text).toContain('分头修程序');
+    expect(text).toContain(`帮手「${FEES}」：办完 · 合进来了（src/fees.py）`);
+    expect(text).toContain('评测时会用交付底稿里原来的测试再跑一遍。');
+  }, 120_000);
+});

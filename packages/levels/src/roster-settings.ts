@@ -114,20 +114,28 @@ export function withDelegateTool(source: SolutionSpec, on: boolean): SolutionSpe
   return next;
 }
 
-/** 放上“帮手名册”：执行线插在“记忆”和消息组装之间，空名册、同时 1 个，数据线不接，留给学习者接。 */
+/** 放上“帮手名册”：空名册、同时 1 个，执行线和数据线都不接，留给学习者接（细案第九节任务 1 第 2 步）。 */
 export function placeRoster(flow: FlowSpec): NodeSpec {
   const existing = flow.nodes.find(item => item.id === ROSTER_NODE); if (existing) return existing;
-  const messages = findMainMessages(flow); if (!messages) throw new Error('方案里没有消息组装。');
+  if (!findMainMessages(flow)) throw new Error('方案里没有消息组装。');
   const roster: NodeSpec = { id: ROSTER_NODE, kind: ROSTER_COMPONENT.kind, version: ROSTER_COMPONENT.version, inputs: {}, config: structuredClone(EMPTY_ROSTER) as unknown as JsonObject };
   flow.nodes.push(roster);
-  for (const edge of flow.edges) if (edge.to === messages.id) edge.to = ROSTER_NODE;
-  if (flow.entryNodeId === messages.id) flow.entryNodeId = ROSTER_NODE;
-  flow.edges.push({ from: ROSTER_NODE, to: messages.id, exit: 'next' });
   return roster;
 }
-/** 接好：记忆.system → 名册.system → 消息组装.system；名册.帮手 → 每个 Tool Use.帮手。 */
+/** 名册在消息组装前面的执行线上：前一段 ─继续→ 名册 ─继续→ 消息组装。 */
+export function rosterOnLine(flow: FlowSpec): boolean {
+  const messages = findMainMessages(flow);
+  return !!messages && flow.edges.some(edge => edge.from === ROSTER_NODE && edge.exit === 'next' && edge.to === messages.id) && flow.edges.some(edge => edge.to === ROSTER_NODE);
+}
+/** 接好：执行线插在消息组装前面（记忆那一段后面）；记忆.system → 名册.system → 消息组装.system；名册.帮手 → 每个 Tool Use.帮手。 */
 export function wireRoster(flow: FlowSpec): void {
   const roster = placeRoster(flow), messages = findMainMessages(flow)!;
+  if (!rosterOnLine(flow)) {
+    for (const edge of flow.edges) if (edge.to === messages.id && edge.from !== ROSTER_NODE) edge.to = ROSTER_NODE;
+    if (flow.entryNodeId === messages.id) flow.entryNodeId = ROSTER_NODE;
+    flow.edges = flow.edges.filter(edge => !(edge.from === ROSTER_NODE && edge.exit === 'next'));
+    flow.edges.push({ from: ROSTER_NODE, to: messages.id, exit: 'next' });
+  }
   const from = flow.nodes.some(item => item.id === MEMORY_NODE) ? out(MEMORY_NODE, 'system') : messages.inputs.system;
   if (from && !(from.kind === 'output' && from.nodeId === ROSTER_NODE)) roster.inputs.system = structuredClone(from);
   messages.inputs.system = out(ROSTER_NODE, 'system');

@@ -2,7 +2,7 @@
 // 只读存档，不调用模型。算法在 helper-runs.ts。
 import { useMemo, useState } from 'react';
 import { HELPER_STATUS_LABEL } from '@agent-learning/contracts';
-import type { DelegateArguments, DisplayEvent, SessionArchive } from '@agent-learning/contracts';
+import type { DelegateArguments, DisplayEvent, RunReport, SessionArchive } from '@agent-learning/contracts';
 import { RawText } from '../../../components/ReadContent';
 import { CapturedRequest, LazyDetails } from '../parts';
 import { delegateReturn, delegateSlip, helperReports, helperRequestContent, helperRequests, liveHelpers, runBudget, runLimits, runTimeline, runWorkbench } from './helper-runs';
@@ -102,19 +102,27 @@ function Workbench({ archive, report }: { archive: SessionArchive; report: Param
   </section>;
 }
 
-/** 会话页上“帮手”那一块：选一趟派过帮手的运行，看时间线、次数条和工作台。 */
-export function HelperRuns({ archive }: { archive: SessionArchive }) {
-  const reports = useMemo(() => helperReports(archive), [archive]);
-  const [picked, setPicked] = useState<string | null>(null), [open, setOpen] = useState<string | null>(null);
-  const report = reports.find(item => item.runId === picked) ?? reports[0];
-  const timeline = useMemo(() => report ? runTimeline(report) : null, [report]);
-  if (!report || !timeline) return null;
-  const row = timeline.rows.find(item => item.id === open && item.run);
-  return <section className="helper-runs session-detail" aria-label="帮手">
-    <div className="helper-runs-head"><h3>帮手</h3>{reports.length > 1 && <label>看哪一趟<select aria-label="看哪一趟运行的帮手" value={report.runId} onChange={event => { setPicked(event.target.value); setOpen(null); }}>{reports.map((item, index) => <option key={item.runId} value={item.runId}>{index === 0 ? '最近一趟' : `往前第 ${index} 趟`} · {item.helpers!.map(run => run.helper).join('、')}</option>)}</select></label>}</div>
-    <Timeline timeline={timeline} open={row ? row.id : null} onOpen={setOpen} />
+/** 一趟运行的帮手：时间线（点帮手那行看它的消息）、次数条、各人工作台。会话页和“对照”都用它；没派帮手的那趟没有时间线。 */
+export function HelperRunDetail({ archive, report }: { archive: SessionArchive; report: RunReport }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const timeline = useMemo(() => runTimeline(report), [report]);
+  const row = timeline?.rows.find(item => item.id === open && item.run);
+  return <>
+    {timeline && <Timeline timeline={timeline} open={row ? row.id : null} onOpen={setOpen} />}
     {row && <HelperMessages archive={archive} row={row} />}
     <Budget archive={archive} runId={report.runId} report={report} />
     <Workbench archive={archive} report={report} />
+  </>;
+}
+
+/** 会话页上“帮手”那一块：选一趟派过帮手的运行，看时间线、次数条和工作台。 */
+export function HelperRuns({ archive }: { archive: SessionArchive }) {
+  const reports = useMemo(() => helperReports(archive), [archive]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const report = reports.find(item => item.runId === picked) ?? reports[0];
+  if (!report) return null;
+  return <section className="helper-runs session-detail" aria-label="帮手">
+    <div className="helper-runs-head"><h3>帮手</h3>{reports.length > 1 && <label>看哪一趟<select aria-label="看哪一趟运行的帮手" value={report.runId} onChange={event => setPicked(event.target.value)}>{reports.map((item, index) => <option key={item.runId} value={item.runId}>{index === 0 ? '最近一趟' : `往前第 ${index} 趟`} · {item.helpers!.map(run => run.helper).join('、')}</option>)}</select></label>}</div>
+    <HelperRunDetail key={report.runId} archive={archive} report={report} />
   </section>;
 }
