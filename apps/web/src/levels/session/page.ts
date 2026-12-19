@@ -2,7 +2,7 @@
 // 轮次、主题、接线范围、交付要选哪几次运行，都在关卡定义里（packages/levels/src/session-level.ts），这里不重复。
 // 页面的骨架（课程、接线、会话、作品与评测四页）由 SessionWorkspace 统一提供。
 import type { ComponentType } from 'react';
-import type { MemoryTool, Message, ProjectDraftId, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
+import type { HelperCard, MemoryTool, Message, ProjectDraftId, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import type { ExampleSkill } from '../../../../../packages/levels/src/example-skills';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
@@ -77,6 +77,14 @@ export interface ProjectLesson {
   readonly Settings: ComponentType<{ round: number; solution: SolutionSpec; disabled: boolean; onChange(next: (solution: SolutionSpec) => SolutionSpec): void }>;
   readonly CompareExtra: ComponentType<{ now: SessionGuideNow; run: SessionRunRef }>;
 }
+/**
+ * 有帮手的关卡才有（第十关）：从哪一轮起多一个“帮手”页，帮手页“填入示例”每个任务给哪几张卡（任务从 1 数，导入也算）。
+ * 会话页的时间线、次数条、各人工作台和派活单都跟着它出来。
+ */
+export interface HelperLesson {
+  readonly fromRound: number;
+  readonly examples: readonly (readonly HelperCard[])[];
+}
 /** 有剧情的关卡才有。台词在 src/story，这里只说什么时候放哪一句。 */
 export interface LevelStory { readonly opening: SceneKey; readonly closing: SceneKey; reaction(progress: SessionProgress): ReactionKey | null }
 export interface SessionLevelPage {
@@ -103,6 +111,7 @@ export interface SessionLevelPage {
   readonly skills?: SkillLesson;
   readonly memory?: MemoryLesson;
   readonly project?: ProjectLesson;
+  readonly helpers?: HelperLesson;
   readonly story?: LevelStory;
   /** 引导里“随手查”这一关自己的几条。第一关那几条和格式说明不用写。 */
   readonly lookup?: readonly { readonly title: string; readonly text: string }[];

@@ -4,7 +4,7 @@ import {
   ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_VERSION, toolRequestsPerResponse,
   decidePermission, PERMISSION_ERROR, PERMISSION_RECORD, PermissionAnswerSchema, PermissionSettingsSchema, permissionAskedMessage, permissionDeniedMessage, permissionNoPromptMessage,
   permissionQuestion, permissionRequest, permissionRuleAddedMessage, TOOL_USE_PERMISSION_VERSION, userDeniedMessage, withAddedRules, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, usageWithoutReasoning, utf8ByteLength,
-  DELEGATE_ERROR, DELEGATE_TOOL, delegateArguments, delegateErrorMessage, helperActionText, helperAskedMessage, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages,
+  DELEGATE_ERROR, DELEGATE_TOOL, HELPER_AGENT_PREFIX, delegateArguments, delegateErrorMessage, helperActionText, helperAskedMessage, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages,
   helperNoPromptMessage, helperPermissionQuestion, helperReturnText, helperRuleAddedMessage, helperUserDeniedMessage, RosterSchema, stackedPermission, SUBAGENT_LIMITS, TOOL_USE_DELEGATE_VERSION
 } from '@agent-learning/contracts';
 import type {
@@ -728,7 +728,7 @@ export class MemoryRuntimeService implements RuntimeService {
     if (run.usage.modelCalls >= limits.maxModelCalls - this.reservedMain(run)) return refuse(DELEGATE_ERROR.noBudget, delegateErrorMessage.noBudget());
     const origin = run.evidence.modelCalls.find(call => call.response.callId === response.callId);
     if (!origin) throw fault('TOOL_BATCH_RESPONSE', 'The delegating response has no recorded request.', 'protocol');
-    const agentId = `helper-${crypto.randomUUID()}`, activationId = `activation-${crypto.randomUUID()}`;
+    const agentId = `${HELPER_AGENT_PREFIX}${crypto.randomUUID()}`, activationId = `activation-${crypto.randomUUID()}`;
     const record: HelperRun = {
       agentId, parentAgentId: run.agentId, parentActivationId: activation.id, toolCallId: request.id, responseCallId: response.callId,
       helper: card.name, task: args.task, memories: memories.map(note => note.id), status: 'queued', reason: null,

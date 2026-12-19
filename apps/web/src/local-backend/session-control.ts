@@ -7,7 +7,7 @@
 // - 压缩是单独一次运行：只运行压缩组件群，不读输入，不进对话。整次运行正常结束才生效，中途出错或停止什么都不改。
 import { SkillSnapshotSchema } from '@agent-learning/contracts';
 import type { MemoryAccess, MemoryBook, MemoryNote, PermissionQuestion, ProjectAccess, ProjectRunRecord, SkillSnapshot } from '@agent-learning/contracts';
-import { ModelResponseSchema, SESSION_CONTROL_BOUNDS, SESSION_CONTROL_VERSION, sessionContextView, SessionCheckpointBundleSchema, SessionInputTextSchema, sha256Hex } from '@agent-learning/contracts';
+import { isHelperAgent, ModelResponseSchema, SESSION_CONTROL_BOUNDS, SESSION_CONTROL_VERSION, sessionContextView, SessionCheckpointBundleSchema, SessionInputTextSchema, sha256Hex } from '@agent-learning/contracts';
 import type { AgentSession, ArchivedEvidence, CompactionDraft, CompactionPurpose, CompactionRecord, CompactionTrigger, ContextUsage, Diagnostic, DraftSolution, EvidenceSource, InputConsumption, ModelRequest, NextTaskIntent, PreparedRun, RunReport, RuntimeDependencies, RuntimeService, SessionArchive, SessionCompilationRequest, SessionCompilationResponse, SessionConfigurationSnapshot, SessionDeliverySelection, SessionErrorCode, SessionExecutionIdentity, SessionInput, SessionPort, SessionRunState, SessionSubmissionResponse, SolutionSpec } from '@agent-learning/contracts';
 import { appendArchiveEvidence } from '../../../../packages/authoring/src/session-archive';
 import { stableJson } from '../../../../packages/capabilities/src/schema';
@@ -511,6 +511,13 @@ export class SessionControl {
         }
         const earlier = archive.evidence.filter(item => item.envelope.payload.kind === 'group' && checkpoint.group.parentGroupIds.includes(item.envelope.payload.messageGroupId ?? '')).map(item => item.envelope.payload.envelopeId);
         await issue('group', { group: checkpoint.group }, { groupId: checkpoint.group.messageGroupId, callId: checkpoint.group.callId, parents: [...evidence.map(item => item.envelope.payload.envelopeId), ...earlier] });
+        // 第十关：帮手的电话和工具不进她的消息，跟这一组一起存下原样的请求和结果，会话页点帮手那一行时看。存过的不再存。
+        for (const record of callRecords()) {
+          if (!isHelperAgent(record.agentId) || !record.completedAt || !record.requestRef || archive.evidence.some(item => item.envelope.payload.kind === 'call' && item.envelope.payload.callId === record.callId)) continue;
+          const request = run.prepared!.evidence.readContent(record.requestRef), response = record.resultRef ? run.prepared!.evidence.readContent(record.resultRef) : null;
+          if (request === undefined || response === undefined) continue;
+          await issue('call', { record, request, response }, { callId: record.callId });
+        }
         this.guard(run, signal);
         const bundle = SessionCheckpointBundleSchema.parse({ checkpoint, evidence, archiveDigest: digest({ checkpoint, evidence }) });
         this.publishRun('confirming');

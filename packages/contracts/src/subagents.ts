@@ -20,6 +20,11 @@ export const ROSTER_COMPONENT = Object.freeze({ kind: 'agents.roster', version: 
 export const ROSTER_PORT = 'helpers';
 /** 派活工具的名字。 */
 export const DELEGATE_TOOL = 'delegate';
+/** 派活工具的版本。工具本身只记一次调用，把运行引擎交给它的帮手结果原样交回。 */
+export const DELEGATE_TOOL_VERSION = '1.0.0';
+/** 帮手实例的 id 都以它开头（她的 id 不会）。页面靠它把帮手的调用记录和她的分开。 */
+export const HELPER_AGENT_PREFIX = 'helper-';
+export const isHelperAgent = (agentId: string | null | undefined): boolean => typeof agentId === 'string' && agentId.startsWith(HELPER_AGENT_PREFIX);
 /** 第十关的通关奖励：只给人看、只能展开的复合组件。 */
 export const DELEGATED_REWARD = 'agents.delegated';
 
@@ -230,5 +235,6 @@ export function helperPermissionQuestion(runId: string, toolCallId: string, name
   return {
     runId, toolCallId, tool: request.tool, kind: request.kind, path: request.path, text: `帮手「${name}」想${permissionRequestText(request)}。`,
     rule: governing.source === 'rule' ? structuredClone(governing.rule) : null, alwaysRule: helperOffersAlwaysAllow(decision, card) ? alwaysAllowRule(request) : null, helper: name,
+    ...(governing.source === 'rule' && governing === decision.helper ? { helperRule: true } : {}),
   };
 }

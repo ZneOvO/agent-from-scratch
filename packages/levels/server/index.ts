@@ -1,4 +1,4 @@
-import { MEMORY_TOOL_NAMES, PROJECT_TOOL_NAMES, PROJECT_TOOL_VERSION, NonSensitiveJsonSchema, SESSION_LEGACY_BUDGET, SessionBudgetPolicySchema, sha256Hex, type SessionBudgetPolicy } from '@agent-learning/contracts';
+import { DELEGATE_TOOL, DELEGATE_TOOL_VERSION, MEMORY_TOOL_NAMES, PROJECT_TOOL_NAMES, PROJECT_TOOL_VERSION, NonSensitiveJsonSchema, SESSION_LEGACY_BUDGET, SessionBudgetPolicySchema, sha256Hex, type SessionBudgetPolicy } from '@agent-learning/contracts';
 import type { ApplicationRegistration, CapabilityRegistry, CasePlan, CourseManifest, DependencySnapshot, ExecutionProfile, FixedInput, Judge, Result, RunPurpose, TaskEnvironment, VersionedRef } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../../capabilities/src';
 import { createEnvironmentRegistry, createModelInputEnvironment } from '../../environments/src';
@@ -82,7 +82,7 @@ export function createCourseRegistration(options: { packages?: readonly BackendL
   const environments = createEnvironmentRegistry(unique(entries.map(item => item.environment)));
   const judges = createJudgeRegistry(unique(entries.map(item => item.judge)));
   for (const entry of entries) {
-    const result = validatePackage(entry.public.level, entry.profile, { catalog, environments, judges, capabilities: options.capabilities ?? createCapabilityRegistry(), views: options.views ?? [{ id: 'connect-model', version: '1.0.0' }, { id: 'compose-messages', version: '1.0.0' }, { id: 'call-tools', version: '1.0.0' }, { id: 'build-loop', version: '1.0.0' }, { id: 'session', version: '1.0.0' }], tools: options.tools ?? [{ id: 'read_webpage', version: '1.0.0' }, { id: 'read_skill', version: READ_SKILL_VERSION }, ...MEMORY_TOOL_NAMES.map(id => ({ id, version: MEMORY_TOOL_VERSION })), ...PROJECT_TOOL_NAMES.map(id => ({ id, version: PROJECT_TOOL_VERSION }))] });
+    const result = validatePackage(entry.public.level, entry.profile, { catalog, environments, judges, capabilities: options.capabilities ?? createCapabilityRegistry(), views: options.views ?? [{ id: 'connect-model', version: '1.0.0' }, { id: 'compose-messages', version: '1.0.0' }, { id: 'call-tools', version: '1.0.0' }, { id: 'build-loop', version: '1.0.0' }, { id: 'session', version: '1.0.0' }], tools: options.tools ?? [{ id: 'read_webpage', version: '1.0.0' }, { id: 'read_skill', version: READ_SKILL_VERSION }, ...MEMORY_TOOL_NAMES.map(id => ({ id, version: MEMORY_TOOL_VERSION })), ...PROJECT_TOOL_NAMES.map(id => ({ id, version: PROJECT_TOOL_VERSION })), { id: DELEGATE_TOOL, version: DELEGATE_TOOL_VERSION }] });
     if (!result.ok) throw new Error(result.diagnostics.map(item => `${item.code}: ${item.message}`).join('\n'));
   }
   const find = (id: string, version: string, budgetPolicy?: SessionBudgetPolicy) => {

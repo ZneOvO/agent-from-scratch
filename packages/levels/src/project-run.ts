@@ -4,9 +4,10 @@
 import {
   alwaysAllowRule, isProjectTool, PERMISSION_ERROR, PERMISSION_RECORD, PROJECT_ERROR, PROJECT_TOOL_KIND, permissionRequest, projectPath, ProjectToolResultSchema, ToolResultSchema
 } from '@agent-learning/contracts';
-import type { PermissionAnswer, PermissionRule, ProjectTool, ProjectToolKind, ProjectToolResult, SessionArchive, SessionConfigurationSnapshot } from '@agent-learning/contracts';
+import type { HelperRuleAddition, PermissionAnswer, PermissionRule, ProjectTool, ProjectToolKind, ProjectToolResult, SessionArchive, SessionConfigurationSnapshot } from '@agent-learning/contracts';
 import { stableJson } from '../../capabilities/src';
 import { withAddedPermissionRules } from './permission-settings';
+import { withAddedHelperRules } from './roster-settings';
 import { runCalls } from './skills-level';
 
 /** 一条请求的结果：执行了、执行出错（找不到文件之类）、被平台边界挡了、被权限拒绝、站长在卡上拒绝了。 */
@@ -89,7 +90,8 @@ export const firstTests = (requests: readonly ProjectRequest[]) => requests.find
  * 运行中点了“以后都允许”，那条规则写进了方案，方案的指纹就变了。可这次运行做出来的作品还是这份方案做的（细案第十四节）：
  * 现在的配置等于这次运行的配置加上它加的规则，就算同一份。
  */
-export function sameAfterAddedRules(run: SessionConfigurationSnapshot, added: readonly PermissionRule[], current: SessionConfigurationSnapshot): boolean {
-  if (!added.length || run.levelId !== current.levelId || run.levelVersion !== current.levelVersion || stableJson(run.limits) !== stableJson(current.limits)) return false;
-  return stableJson(withAddedPermissionRules(run.solution, added)) === stableJson(current.solution);
+export function sameAfterAddedRules(run: SessionConfigurationSnapshot, added: readonly PermissionRule[], current: SessionConfigurationSnapshot, helperAdded: readonly HelperRuleAddition[] = []): boolean {
+  if ((!added.length && !helperAdded.length) || run.levelId !== current.levelId || run.levelVersion !== current.levelVersion || stableJson(run.limits) !== stableJson(current.limits)) return false;
+  // 第十关：帮手的确认卡上点的“以后都允许”写进了那张帮手卡，一起加上再比。
+  return stableJson(withAddedHelperRules(withAddedPermissionRules(run.solution, added), helperAdded)) === stableJson(current.solution);
 }

@@ -1,0 +1,190 @@
+// @vitest-environment jsdom
+// 第十关的帮手页和会话页上的帮手：钥匙只列她的执行工具，派活灰着；卡写错不存，说清为什么；填入示例；门禁比她松时提示以她为准；
+// 三列预演不调用模型；时间线她一行、帮手一行，点帮手那一行看派活单和交回；次数条分开记；帮手的确认卡说清规则写进哪张卡。
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_PERMISSION_SETTINGS, DELEGATE_TOOL, SUBAGENT_LIMITS } from '@agent-learning/contracts';
+import type { HelperRun, PermissionQuestion, PermissionSettings, Roster, RunReport, SessionArchive } from '@agent-learning/contracts';
+import type { RosterPlacement } from '../../../packages/levels/src/roster-settings';
+import { HELPER_EXAMPLES } from '../../../packages/levels/src/roster-settings';
+import { PermissionCard } from '../src/levels/session/level-09/PermissionCard';
+import { HelperRuns, DelegateReturnView, ToolRequestLine } from '../src/levels/session/level-10/HelperRuns';
+import { HelpersPanel } from '../src/levels/session/level-10/HelpersPanel';
+import { delegateReturn, helperRowNames, runBudget, runTimeline } from '../src/levels/session/level-10/helper-runs';
+import { helperDraft, keyOptions, LOOSER_NOTE, NEW_HELPER, savedRoster, STACK_NOTE, stackedPreview, withExamples } from '../src/levels/session/level-10/helpers-view';
+
+afterEach(cleanup);
+const PROJECT_TOOLS = ['list_files', 'read_file', 'run_tests', 'edit_file', 'delete_file'];
+const FILES = ['src/fees.py', 'src/report.py', 'tests/test_station.py'];
+const EMPTY: Roster = { concurrency: 2, helpers: [] };
+const placed = (roster: Roster = EMPTY, change: Partial<RosterPlacement> = {}): RosterPlacement => ({ nodeId: 'roster', wired: true, roster, invalid: false, tools: PROJECT_TOOLS, ...change });
+const READ_ONLY: PermissionSettings = { mode: 'readOnly', rules: [] };
+
+describe('帮手页上显示的话', () => {
+  it('钥匙只列她的执行工具，派活和记小本子的工具灰着写为什么', () => {
+    const options = keyOptions(['read_webpage', 'remember', 'read_file']);
+    expect(options.map(option => option.key)).toEqual(['read_webpage', 'remember', 'read_file', DELEGATE_TOOL]);
+    expect(options.find(option => option.key === DELEGATE_TOOL)!.reason).toBe('帮手不能再派帮手。');
+    expect(options.find(option => option.key === 'remember')!.reason).toContain('小本子');
+    expect(options.find(option => option.key === 'read_file')!.reason).toBeNull();
+  });
+  it('卡写错不存：名字空着、钥匙她没有、名字重复、超过 6 个；写对了照她的工具顺序排钥匙', () => {
+    expect(savedRoster(EMPTY, null, { ...NEW_HELPER, when: '读书', badge: '工牌', keys: ['read_file'] }, PROJECT_TOOLS)).toEqual({ ok: false, problems: ['名字不能空着'] });
+    const missingKey = savedRoster(EMPTY, null, { ...NEW_HELPER, name: '读书的', when: '读书', badge: '工牌', keys: ['read_webpage'] }, PROJECT_TOOLS);
+    expect(missingKey).toEqual({ ok: false, problems: ['帮手「读书的」的钥匙里有 read_webpage，她的执行工具里没有勾这一样。'] });
+    const saved = savedRoster(EMPTY, null, { ...helperDraft(HELPER_EXAMPLES.fees), keys: ['edit_file', 'read_file'] }, PROJECT_TOOLS);
+    expect(saved.ok && saved.roster.helpers[0]!.keys).toEqual(['read_file', 'edit_file']);
+    const one = saved.ok ? saved.roster : EMPTY;
+    expect(savedRoster(one, null, helperDraft(HELPER_EXAMPLES.fees), PROJECT_TOOLS).ok).toBe(false);
+    const full: Roster = { concurrency: 2, helpers: Array.from({ length: SUBAGENT_LIMITS.maxHelpers }, (_, i) => ({ ...HELPER_EXAMPLES.fees, name: `帮手${i}` })) };
+    expect(savedRoster(full, null, helperDraft(HELPER_EXAMPLES.report), PROJECT_TOOLS)).toEqual({ ok: false, problems: [`名册里最多 ${SUBAGENT_LIMITS.maxHelpers} 个帮手。`] });
+    expect(savedRoster(EMPTY, null, { ...helperDraft(HELPER_EXAMPLES.fees), rules: [{ kinds: [], path: 'src/fees.py', effect: 'allow' }] }, PROJECT_TOOLS)).toEqual({ ok: false, problems: ['第 1 条规则：至少勾一种工具。'] });
+  });
+  it('填入示例：同名的不再加，满 6 个不加', () => {
+    const once = withExamples(EMPTY, [HELPER_EXAMPLES.fees, HELPER_EXAMPLES.report]);
+    expect(once.helpers.map(card => card.name)).toEqual(['修保管费的', '修周报的']);
+    expect(withExamples(once, [HELPER_EXAMPLES.fees]).helpers).toHaveLength(2);
+  });
+  it('三列预演：没这把钥匙用不了；项目外是平台边界；哪道更严以哪道为准', () => {
+    const fees = HELPER_EXAMPLES.fees;
+    expect(stackedPreview(DEFAULT_PERMISSION_SETTINGS, { ...fees, keys: ['read_file'] }, 'edit_file', 'src/fees.py')).toMatchObject({ effect: 'none', final: '用不了 · 帮手卡的钥匙里没有改文件' });
+    expect(stackedPreview(DEFAULT_PERMISSION_SETTINGS, fees, 'edit_file', '../公告栏/周报.txt')).toMatchObject({ effect: 'deny', final: '拒绝 · 平台边界：在项目外面' });
+    // 她完全放行，帮手卡只许改 src/fees.py：改 src/report.py 以帮手卡为准。
+    expect(stackedPreview(DEFAULT_PERMISSION_SETTINGS, fees, 'edit_file', 'src/report.py')).toMatchObject({ effect: 'deny', final: '拒绝 · 以帮手卡为准' });
+    expect(stackedPreview(DEFAULT_PERMISSION_SETTINGS, fees, 'edit_file', 'src/fees.py')).toMatchObject({ effect: 'allow' });
+    // 她只读：帮手卡写了允许也改不了，以她的门禁为准。
+    expect(stackedPreview(READ_ONLY, fees, 'edit_file', 'src/fees.py')).toMatchObject({ effect: 'deny', final: '拒绝 · 以她的门禁为准' });
+  });
+});
+
+describe('帮手页', () => {
+  it('填入示例写回名册；派活的钥匙灰着；门禁说明叠在她后面', () => {
+    const onChange = vi.fn();
+    render(<HelpersPanel placement={placed()} her={DEFAULT_PERMISSION_SETTINGS} files={FILES} examples={[HELPER_EXAMPLES.fees, HELPER_EXAMPLES.report]} locked={false} onChange={onChange} />);
+    expect(screen.getByText('名册里还没有帮手。')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '填入示例' }));
+    expect(onChange).toHaveBeenCalledWith({ concurrency: 2, helpers: [HELPER_EXAMPLES.fees, HELPER_EXAMPLES.report] });
+    expect(screen.getByText(STACK_NOTE)).toBeTruthy();
+    const delegate = screen.getByText(DELEGATE_TOOL).closest('label')!;
+    expect(within(delegate).getByRole('checkbox')).toHaveProperty('disabled', true);
+    expect(within(delegate).getByText('帮手不能再派帮手。')).toBeTruthy();
+  });
+  it('存一张写错的卡说清为什么，写对了存进名册', () => {
+    const onChange = vi.fn();
+    render(<HelpersPanel placement={placed()} her={DEFAULT_PERMISSION_SETTINGS} files={FILES} examples={[]} locked={false} onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    expect(screen.getByRole('alert').textContent).toContain('名字不能空着');
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('名字'), { target: { value: '看代码的' } });
+    fireEvent.change(screen.getByLabelText('什么时候找它'), { target: { value: '读代码，说说哪里算错了。' } });
+    fireEvent.change(screen.getByLabelText('工牌'), { target: { value: '你是驿站的帮手，只读代码。' } });
+    fireEvent.click(within(screen.getByText('read_file').closest('label')!).getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    expect(onChange).toHaveBeenCalledWith({ concurrency: 2, helpers: [{ name: '看代码的', when: '读代码，说说哪里算错了。', badge: '你是驿站的帮手，只读代码。', keys: ['read_file'], permissions: { mode: 'readOnly', rules: [] }, maxModelCalls: SUBAGENT_LIMITS.defaultModelCalls }] });
+    expect(screen.getByText('存好了。')).toBeTruthy();
+  });
+  it('帮手卡的档位比她松时提示以她为准；预演三列', () => {
+    const roster: Roster = { concurrency: 2, helpers: [{ ...HELPER_EXAMPLES.fees, permissions: { mode: 'bypass', rules: [] } }] };
+    render(<HelpersPanel placement={placed(roster)} her={READ_ONLY} files={FILES} examples={[]} locked={false} onChange={vi.fn()} />);
+    expect(screen.getByText(LOOSER_NOTE)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('预演哪样工具'), { target: { value: 'edit_file' } });
+    fireEvent.change(screen.getByLabelText('预演哪个文件'), { target: { value: 'src/fees.py' } });
+    const preview = screen.getByRole('table', { name: '预演结果' });
+    expect(within(preview).getByRole('status').textContent).toBe('拒绝 · 以她的门禁为准');
+    expect(within(preview).getAllByRole('cell').map(cell => cell.textContent)).toEqual([expect.stringContaining('拒绝'), expect.stringContaining('允许')]);
+  });
+  it('名册没放上画布、没接上各有提示；正在运行不能改', () => {
+    const { rerender } = render(<HelpersPanel placement={placed(EMPTY, { nodeId: null, wired: false })} her={null} files={FILES} examples={[]} locked={false} onChange={vi.fn()} />);
+    expect(screen.getByRole('status').textContent).toContain('画布上还没有“帮手名册”');
+    rerender(<HelpersPanel placement={placed(EMPTY, { wired: false })} her={null} files={FILES} examples={[]} locked={false} onChange={vi.fn()} />);
+    expect(screen.getByRole('status').textContent).toContain('还没接到 Tool Use 的“帮手”上');
+    rerender(<HelpersPanel placement={placed({ concurrency: 2, helpers: [HELPER_EXAMPLES.fees] })} her={null} files={FILES} examples={[]} locked onChange={vi.fn()} />);
+    expect(screen.getByText('正在运行，帮手卡暂时不能动。这次运行用的是开始时的名册。')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '保存' })).toHaveProperty('disabled', true);
+  });
+});
+
+// ---- 会话页上的帮手 ----
+
+const START = '2026-12-19T10:00:00.000Z', at = (ms: number) => new Date(Date.parse(START) + ms).toISOString();
+const call = (agentId: string, kind: 'model' | 'tool', from: number, to: number, bindingId = kind === 'model' ? 'model' : 'read_file') => ({
+  callId: crypto.randomUUID(), runId: 'run-1', agentId, activationId: 'a', bindingId, kind, origin: 'test', requestedAt: at(from), completedAt: at(to), requestRef: null, resultRef: null, status: 'completed', finishReason: null, error: null,
+});
+const helperRun = (agentId: string, helper: string, change: Partial<HelperRun> = {}): HelperRun => ({
+  agentId, parentAgentId: 'main', parentActivationId: 'p', toolCallId: `t-${agentId}`, responseCallId: 'r', helper, task: `读一本${helper}`, memories: [], status: 'done', reason: null,
+  queuedAt: 1000, startedAt: 1000, endedAt: 5000, usedModelCalls: 2, usedToolCalls: 1, maxModelCalls: 6, maxInputTokens: 4200, windowTokens: 20_000, done: [],
+  result: JSON.stringify({ 帮手: helper, 状态: '办完', 交回: `${helper}看完了。`, 用了: { 电话: 2, 工具: 1 } }), addedRules: [], ...change,
+});
+const REPORT = {
+  runId: 'run-1', status: 'succeeded', createdAt: START, startedAt: START, endedAt: at(8000),
+  calls: [call('main', 'model', 0, 900, 'model'), call('main', 'tool', 900, 6000, DELEGATE_TOOL), call('helper-a', 'model', 1000, 2000), call('helper-a', 'tool', 2000, 2500), call('helper-a', 'model', 2500, 5000),
+    call('helper-b', 'model', 3000, 4000), call('main', 'model', 6000, 8000, 'model')],
+  helpers: [helperRun('helper-a', '读书的'), helperRun('helper-b', '读书的', { queuedAt: 1000, startedAt: 3000, endedAt: 6000, status: 'stopped', reason: '超时', usedModelCalls: 1, usedToolCalls: 0, result: null })],
+} as unknown as RunReport;
+const ARCHIVE = { evidence: [], reports: [REPORT], configurations: [] } as unknown as SessionArchive;
+
+describe('会话页上的帮手', () => {
+  it('时间线：她一行，每个帮手一行；同名重派写第 2 次；排队、被停下标出来', () => {
+    expect(helperRowNames(REPORT.helpers!)).toEqual(['「读书的」', '「读书的」第 2 次']);
+    const timeline = runTimeline(REPORT)!;
+    expect(timeline.total).toBe(8000);
+    expect(timeline.rows.map(row => [row.name, row.bars.map(bar => bar.kind).join(','), row.stopped])).toEqual([
+      ['她', 'model,tool,model', false], ['帮手「读书的」', 'model,tool,model', false], ['帮手「读书的」第 2 次', 'queued,model', true],
+    ]);
+    expect(timeline.rows[2]!.bars[0]).toMatchObject({ kind: 'queued', start: 1000, end: 3000 });
+  });
+  it('次数条：她和每个帮手分开记，最后 2 次留给她', () => {
+    expect(runBudget(REPORT, { maxModelCalls: 12, maxToolCalls: 20 })).toMatchObject({ limit: 12, toolLimit: 20, reserved: 2, usedModelCalls: 5, usedToolCalls: 2, segments: [{ name: '她', modelCalls: 2, toolCalls: 1 }, { name: '「读书的」', modelCalls: 2, toolCalls: 1 }, { name: '「读书的」第 2 次', modelCalls: 1, toolCalls: 0 }] });
+  });
+  it('交回读得出来：办完、没办成和做过', () => {
+    expect(delegateReturn(JSON.stringify({ 帮手: '修周报的', 状态: '没办成', 原因: '电话次数用完', 做过: ['读了 src/report.py'], 用了: { 电话: 6, 工具: 3 } }))).toEqual({ helper: '修周报的', done: false, text: '电话次数用完', did: ['读了 src/report.py'], used: { calls: 6, tools: 3 }, maxInputTokens: null });
+    expect(delegateReturn('{"ok":true}')).toBeNull();
+    expect(delegateReturn('不是 JSON')).toBeNull();
+  });
+  it('点帮手那一行看它的派活单和交回；次数条和工作台分人', () => {
+    render(<HelperRuns archive={ARCHIVE} />);
+    const timeline = screen.getByRole('region', { name: '时间线' });
+    expect(within(timeline).getByText('她')).toBeTruthy();
+    expect(within(timeline).getByLabelText('被停下')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '看帮手「读书的」的消息' }));
+    const messages = screen.getByRole('region', { name: '帮手「读书的」的消息' });
+    expect(within(messages).getByRole('group', { name: '派活单：给「读书的」' })).toBeTruthy();
+    expect(within(messages).getByRole('group', { name: '「读书的」交回：办完' }).textContent).toContain('读书的看完了。');
+    expect(within(messages).getByText('这个帮手还没打过电话。')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '收起帮手「读书的」的消息' }));
+    expect(screen.queryByRole('region', { name: '帮手「读书的」的消息' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '看帮手「读书的」第 2 次的消息' }));
+    expect(screen.getByRole('region', { name: '帮手「读书的」第 2 次的消息' }).textContent).toContain('被停下：超时');
+    const budget = screen.getByRole('region', { name: '次数条' });
+    expect(within(budget).getByText('「读书的」第 2 次：1 次电话、0 次工具')).toBeTruthy();
+    const workbench = screen.getByRole('table');
+    expect(within(workbench).getAllByRole('row').map(row => row.textContent)).toEqual(['谁一次电话最多带了窗口', '她没记下—', '「读书的」4,200 token20,000 token', '「读书的」第 2 次4,200 token20,000 token']);
+  });
+  it('她消息里的派活请求显示成派活单，别的工具请求照旧', () => {
+    render(<><ToolRequestLine name={DELEGATE_TOOL} args={JSON.stringify({ helper: '读书的', task: '读第一本', memories: ['站长不爱看长段'] })} fallback="…" /><ToolRequestLine name="read_file" args='{"path":"a"}' fallback='{"path":"a"}' /></>);
+    const slip = screen.getByRole('group', { name: '派活单：给「读书的」' });
+    expect(slip.textContent).toContain('读第一本');
+    expect(slip.textContent).toContain('带上的记忆：站长不爱看长段');
+    expect(screen.getByText('请求工具 read_file：{"path":"a"}')).toBeTruthy();
+    render(<DelegateReturnView value={{ helper: '修周报的', done: false, text: '超时', did: ['读了 src/report.py'], used: null, maxInputTokens: null }} />);
+    expect(screen.getByRole('group', { name: '「修周报的」交回：没办成' }).textContent).toContain('做过：读了 src/report.py');
+  });
+});
+
+describe('帮手的确认卡', () => {
+  const QUESTION: PermissionQuestion = { runId: 'run-1', toolCallId: 'call-1', tool: 'edit_file', kind: 'edit', path: 'src/report.py', text: '帮手「修周报的」想改 src/report.py。', rule: { kinds: ['edit'], path: 'src/report.py', effect: 'ask' }, alwaysRule: { kinds: ['edit'], path: 'src/report.py', effect: 'allow' }, helper: '修周报的', helperRule: true };
+  it('写明是哪个帮手、规则在帮手卡上、以后都允许写进帮手卡，她的权限设置不变', () => {
+    render(<PermissionCard question={QUESTION} onAnswer={vi.fn()} />);
+    const card = screen.getByRole('alertdialog', { name: '帮手「修周报的」在等您决定' });
+    expect(card.textContent).toContain('这是帮手「修周报的」卡上的规则');
+    expect(card.textContent).toContain('去帮手页改这条规则');
+    expect(card.textContent).toContain('会给帮手「修周报的」的卡加一条规则');
+    expect(card.textContent).toContain('她的权限设置不变');
+    expect(card.textContent).toContain('别的帮手接着干');
+  });
+  it('规则在她的权限设置上时，照第九关的说法', () => {
+    render(<PermissionCard question={{ ...QUESTION, helperRule: undefined, alwaysRule: null }} onAnswer={vi.fn()} />);
+    const card = screen.getByRole('alertdialog', { name: '帮手「修周报的」在等您决定' });
+    expect(card.textContent).not.toContain('卡上的规则');
+  });
+});
