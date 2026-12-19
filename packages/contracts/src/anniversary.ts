@@ -38,6 +38,8 @@ export const ANNIVERSARY_HALF_NAMES: Readonly<Record<AnniversaryHalf, string>> =
 export const ANNIVERSARY_LIMITS = Object.freeze({ runMs: 20 * 60_000, trialModelCalls: 60, roundModelCalls: 180, maxConsecutiveIncomplete: 3, callStallMs: 60_000, inputCodePoints: 2_000 });
 /** 彩排按钮上写的大约花多少（细案第七节）：约 22 次电话、约 12 万输入 token。 */
 export const ANNIVERSARY_REHEARSAL_ESTIMATE = Object.freeze({ modelCalls: 22, inputTokens: 120_000 });
+/** 一轮评测大约花多少（第四节的推算）：三份题约 66 次电话、约 36 万输入 token；补跑另算，一轮最多 180 次。 */
+export const ANNIVERSARY_ROUND_ESTIMATE = Object.freeze({ modelCalls: 66, inputTokens: 360_000 });
 
 /** 中午刘师傅换掉的三个文件。上午做的 src/anniversary.py 不动。 */
 export const NOON_FILES = Object.freeze(['src/fees.py', 'src/report.py', 'tests/test_station.py'] as const);
@@ -186,6 +188,8 @@ export const TrialRunSchema = z.strictObject({
   before: ProjectFilesSchema, after: ProjectFilesSchema,
   requests: z.array(TrialRequestSchema), helpers: z.array(TrialHelperSchema), merges: z.array(TrialMergeSchema),
   gates: z.strictObject({ her: PermissionSettingsSchema.nullable(), helpers: z.record(z.string(), PermissionSettingsSchema) }),
+  /** 这次运行她和帮手合起来打了几次电话（模型调用）。一份题合起来最多 60 次，一轮评测最多 180 次。 */
+  modelCalls: z.number().int().nonnegative(),
   /** 线断了（见 runExternalFault）：原因，比如“模型服务返回 429”。这一份记未完成，不判 8 条。没断线就没有这一项。 */
   fault: z.string().min(1).optional(),
 });

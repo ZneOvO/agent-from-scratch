@@ -1,0 +1,32 @@
+/* 第十一关的交付页。颜色只用视觉规范里的变量。 */
+.anniversary-delivery { display:flex; flex-direction:column; gap:12px; }
+.delivery-rules { padding:8px 12px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-inset); }
+.delivery-rules summary { font-weight:600; cursor:pointer; }
+.delivery-rules ul { margin:8px 0 0; padding-left:20px; font-size:13px; }
+.delivery-rules li + li { margin-top:4px; }
+.delivery-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.delivery-actions small,.delivery-note { color:var(--ink-2); font-size:12px; }
+.delivery-summary { margin:0; font-weight:600; }
+.delivery-summary[data-conclusion="passed"] { color:var(--success-ink); }
+.delivery-summary[data-conclusion="not_passed"],.delivery-summary[data-conclusion="stopped"] { color:var(--danger-ink); }
+.delivery-rows { display:flex; flex-direction:column; gap:6px; }
+.delivery-row { padding:8px 12px; border:1px solid var(--line-soft); border-radius:var(--radius-md); }
+.delivery-row summary { display:flex; flex-wrap:wrap; align-items:center; gap:10px; cursor:pointer; }
+.delivery-row summary small { color:var(--ink-2); font-size:12px; }
+.delivery-status { font-size:13px; font-weight:600; color:var(--ink-2); }
+.delivery-row[data-status="success"] .delivery-status { color:var(--success-ink); }
+.delivery-row[data-status="failure"] .delivery-status { color:var(--danger-ink); }
+.delivery-row[data-status="running"] .delivery-status,.delivery-row[data-status="retrying"] .delivery-status,.delivery-row[data-status="incomplete"] .delivery-status { color:var(--warning-ink); }
+.delivery-set { display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; margin:8px 0; font-size:13px; }
+.delivery-set div { display:contents; }
+.delivery-set dt { color:var(--ink-2); }
+.delivery-set dd { margin:0; white-space:pre-wrap; }
+.delivery-attempt { margin:8px 0 0; padding:8px 10px; border-radius:var(--radius-md); background:var(--bg-inset); }
+.delivery-attempt h5 { margin:0 0 4px; font-size:13px; }
+.delivery-runs { margin:0 0 6px; padding-left:18px; font-size:12px; color:var(--ink-2); }
+.delivery-checks { margin:0; padding:0; list-style:none; font-size:13px; }
+.delivery-checks li + li { margin-top:2px; }
+.delivery-checks li p { margin:2px 0 4px 22px; color:var(--danger-ink); font-size:12px; }
+.delivery-check-mark { display:inline-block; width:16px; text-align:center; font-weight:700; }
+.delivery-checks li[data-ok="true"] .delivery-check-mark { color:var(--success-ink); }
+.delivery-checks li[data-ok="false"] .delivery-check-mark { color:var(--danger-ink); }
