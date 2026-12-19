@@ -4,6 +4,7 @@ import type { Diagnostic, JsonObject, JsonValue, Result, Validator } from './com
 import type { BindingDescription, CallRecord, Message, ModelBinding, ModelDelta, ModelRequest, ModelResponse, ToolBinding, ToolInvocation, ToolResult } from './model';
 import type { ToolExecutionBinding } from './tool-loop';
 import type { PermissionAnswer, PermissionQuestion, PermissionSettings } from './permissions';
+import type { Roster } from './subagents';
 import type { ContextMeasurement } from './wire-messages';
 import type { BudgetUsage, LimitSpec, PreparedRun, RunEventInput, RunHandle, RunObservation, RunReport, RunStatus, StepResult } from './runtime';
 import type { FlowSpec, NodeSpec, Program, SourceMap } from './solution';
@@ -29,8 +30,9 @@ export interface ControlledToolHandle {
   /**
    * Version 1.1: runtime owns response identity, request processing quota, dispatch and group deduplication.
    * permissions：第九关 Tool Use 新版本接上的权限设置。不给或 null 就只有平台边界；给了，每条请求先过门禁。
+   * roster：第十关 Tool Use 2.2.0 接上的帮手名册。派活请求要它；不给或 null，派活回 NO_ROSTER。
    */
-  executeBatch?(response: ModelResponse, requests: ModelResponse['message']['tool_calls'], bindings: ToolExecutionBinding[], maxRequests: number, permissions?: PermissionSettings | null): Promise<ToolResult[]>;
+  executeBatch?(response: ModelResponse, requests: ModelResponse['message']['tool_calls'], bindings: ToolExecutionBinding[], maxRequests: number, permissions?: PermissionSettings | null, roster?: Roster | null): Promise<ToolResult[]>;
   appendResults?(response: ModelResponse, messages: Message[], results: ToolResult[]): Message[];
 }
 export interface CapabilityContext {
@@ -86,6 +88,11 @@ export interface ExternalCallContext {
   recordCall(record: CallRecord): void;
   /** 模型服务有动静就报一次，等待重新计时。不能用 emitDelta 代替：有的服务思考时只发保持连接的空行，没有内容。 */
   progress?(): void;
+  /**
+   * 第十关：派活工具（delegate）交回时才有。帮手是运行引擎带着干的，干完把交回的结果放在这里；
+   * 派活工具的适配器不再做别的，照它记一次调用（证据和会话都认调用记录），把它原样交回。
+   */
+  readonly delegation?: JsonValue;
 }
 export interface ModelAdapter { readonly origin: 'real' | 'test'; describeBinding(binding: ModelBinding): BindingDescription; callModel(binding: ModelBinding, request: ModelRequest, context: ExternalCallContext): Promise<ModelResponse> }
 export interface ToolAdapter { readonly origin: 'real' | 'test'; invokeTool(binding: ToolBinding, request: ToolInvocation, context: ExternalCallContext): Promise<ToolResult> }

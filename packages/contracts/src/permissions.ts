@@ -181,6 +181,8 @@ export const PermissionQuestionSchema = z.strictObject({
   tool: z.enum([PROJECT_TOOLS.listFiles, PROJECT_TOOLS.readFile, PROJECT_TOOLS.runTests, PROJECT_TOOLS.editFile, PROJECT_TOOLS.deleteFile]),
   kind: z.enum(['read', 'test', 'edit', 'delete']), path: z.string().nullable(),
   text: z.string(), rule: PermissionRuleSchema.nullable(), alwaysRule: PermissionRuleSchema.nullable(),
+  /** 第十关：是哪个帮手要的。她自己要的没有这一项。“以后都允许”写进这张帮手卡，不写进她的权限设置。 */
+  helper: z.string().min(1).optional(),
 });
 export type PermissionQuestion = z.infer<typeof PermissionQuestionSchema>;
 export function permissionQuestion(runId: string, toolCallId: string, request: PermissionRequest, decision: PermissionDecision, settings: PermissionSettings): PermissionQuestion {

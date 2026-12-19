@@ -10,6 +10,7 @@ import { memoryRegistrations } from './memory';
 import { skillRegistrations } from './skills';
 import { teachingRegistrations } from './teaching';
 import { permissionRegistrations } from './permissions';
+import { subagentRegistrations } from './subagents';
 
 type Port = [string, PortDefinition['dataType'], boolean, Validator<unknown>, JsonSchema?];
 const json = JsonValueSchema;
@@ -71,7 +72,7 @@ export function builtinRegistrations(): CapabilityRegistration[] {
     const config = ToolLoopConfig.parse(raw);
     return { flow: structuredClone(config.flow), inputTargets: {}, outputSources: { result: { nodeId: config.resultNodeId, port: 'result' } }, exitSources: { done: [{ nodeId: config.resultNodeId, exit: 'done' }] } };
   };
-  return [...definitions, composite, loopRequests, loopExecute, loopAppend, loop, ...sessionRegistrations(), ...contextRegistrations(), ...skillRegistrations(), ...memoryRegistrations(), ...teachingRegistrations(primitive), ...permissionRegistrations(primitive)];
+  return [...definitions, composite, loopRequests, loopExecute, loopAppend, loop, ...sessionRegistrations(), ...contextRegistrations(), ...skillRegistrations(), ...memoryRegistrations(), ...teachingRegistrations(primitive), ...permissionRegistrations(primitive), ...subagentRegistrations(primitive)];
 }
 
 /** Mutable registration occurs only at construction; production has no test fixture registrations. */

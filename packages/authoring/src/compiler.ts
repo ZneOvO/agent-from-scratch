@@ -1,4 +1,4 @@
-import { BuildRulesSchema, FixedInputSchema, ProgramSchema, SolutionSpecSchema, TOOL_USE_PERMISSION_VERSION, toolRequestsPerResponse, validateCapabilityRegistration, VERSIONS } from '@agent-learning/contracts';
+import { BuildRulesSchema, DELEGATE_TOOL, FixedInputSchema, ProgramSchema, ROSTER_COMPONENT, ROSTER_PORT, RosterSchema, rosterKeyProblems, SolutionSpecSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION, toolRequestsPerResponse, validateCapabilityRegistration, VERSIONS } from '@agent-learning/contracts';
 import type { BindingDescription, BuildRules, CapabilityRegistry, CompileResult, DependencySnapshot, Diagnostic, FixedInput, FlowSpec, InputRef, JsonObject, JsonValue, NodeSpec, Program, SolutionSpec } from '@agent-learning/contracts';
 import { BranchConfig, ConversationConfig, LoopToolsConfig, MessagesConfig, ModelConfig, StateConfig, ToolsConfig, stableJson } from '../../capabilities/src/schema';
 import { PermissionToolsConfig } from '../../capabilities/src/permissions';
@@ -121,6 +121,13 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
       }
     }
     validateNodeBindings(node, solution, rules, options, fail);
+    // 第十关：帮手卡的钥匙只能从她执行工具里勾上的挑（派活和记小本子的工具，帮手卡自己就存不了）。
+    const helpers = node.kind === 'tools.execute' && node.version === TOOL_USE_DELEGATE_VERSION ? node.inputs[ROSTER_PORT] : undefined;
+    const producer = helpers?.kind === 'output' ? nodes.get(helpers.nodeId) : undefined;
+    if (producer?.kind === ROSTER_COMPONENT.kind) {
+      const roster = RosterSchema.safeParse(producer.config), tools = PermissionToolsConfig.safeParse(node.config);
+      if (roster.success && tools.success) for (const problem of rosterKeyProblems(roster.data, tools.data.bindings.map(binding => binding.name).filter(name => name !== DELEGATE_TOOL))) fail('HELPER_KEYS', producer.id, ['config', 'helpers'], problem.message);
+    }
   }
   checkGroupWires(flow, fail);
   const located = () => locateDiagnostics([...diagnostics, ...warnings], expanded.sourceMap);
@@ -184,7 +191,7 @@ function validateNodeBindings(node: NodeSpec, solution: SolutionSpec, rules: Bui
     if (options.bindingDescriptions && !description) fail('BINDING_DESCRIPTION', node.id, ['config', 'bindingId'], 'No trusted capability description is supplied for this binding');
     for (const capability of needed) if (description?.capabilities[capability] === 'unsupported') fail('MODEL_CAPABILITY_UNSUPPORTED', node.id, ['config', 'bindingId'], `Binding does not support ${capability}`);
   } else if (node.kind === 'tools.execute') {
-    const config = (node.version === TOOL_USE_PERMISSION_VERSION ? PermissionToolsConfig : node.version === '1.1.0' || node.version === '2.0.0' ? LoopToolsConfig : ToolsConfig).parse(node.config);
+    const config = (node.version === TOOL_USE_PERMISSION_VERSION || node.version === TOOL_USE_DELEGATE_VERSION ? PermissionToolsConfig : node.version === '1.1.0' || node.version === '2.0.0' ? LoopToolsConfig : ToolsConfig).parse(node.config);
     const perResponse = node.version === '1.0.0' ? rules.limits.maxToolCalls : Math.min(rules.limits.maxToolCalls, toolRequestsPerResponse(rules.limits));
     if (config.maxRequests > perResponse) fail('TOOL_CALL_LIMIT', node.id, ['config', 'maxRequests'], 'Tool batch allowance exceeds the published limit');
     for (const item of config.bindings) {
