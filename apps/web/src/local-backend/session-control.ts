@@ -6,7 +6,7 @@
 // - 存盘失败：这次运行到此为止，已经拿到的结果留在内存里，学习者点"重试保存"只重写它们，不会重新运行。
 // - 压缩是单独一次运行：只运行压缩组件群，不读输入，不进对话。整次运行正常结束才生效，中途出错或停止什么都不改。
 import { SkillSnapshotSchema } from '@agent-learning/contracts';
-import type { MemoryAccess, MemoryBook, MemoryNote, PermissionQuestion, SkillSnapshot } from '@agent-learning/contracts';
+import type { MemoryAccess, MemoryBook, MemoryNote, PermissionQuestion, ProjectAccess, ProjectRunRecord, SkillSnapshot } from '@agent-learning/contracts';
 import { ModelResponseSchema, SESSION_CONTROL_BOUNDS, SESSION_CONTROL_VERSION, sessionContextView, SessionCheckpointBundleSchema, SessionInputTextSchema, sha256Hex } from '@agent-learning/contracts';
 import type { AgentSession, ArchivedEvidence, CompactionDraft, CompactionPurpose, CompactionRecord, CompactionTrigger, ContextUsage, Diagnostic, DraftSolution, EvidenceSource, InputConsumption, ModelRequest, NextTaskIntent, PreparedRun, RunReport, RuntimeDependencies, RuntimeService, SessionArchive, SessionCompilationRequest, SessionCompilationResponse, SessionConfigurationSnapshot, SessionDeliverySelection, SessionErrorCode, SessionExecutionIdentity, SessionInput, SessionPort, SessionRunState, SessionSubmissionResponse, SolutionSpec } from '@agent-learning/contracts';
 import { appendArchiveEvidence } from '../../../../packages/authoring/src/session-archive';
@@ -23,6 +23,7 @@ import type { SessionLevelDefinition } from '../../../../packages/levels/src/ses
 import { compactionReason, contextStatus } from './context-status';
 import type { CompactionAttempt, SessionContextStatus } from './context-status';
 import type { PermissionPrompts } from './permission-prompt';
+import type { SessionProjectService } from './session-project';
 import { asContent } from './session-evidence';
 import type { ArchiveContent, EvidenceRecorder } from './session-evidence';
 
@@ -39,10 +40,10 @@ export interface SessionHooks { beforePrepared?(): Promise<void>; afterSupplemen
 /** 本地后端提供的东西，几个会话关卡共用。 */
 export interface SessionHost {
   readonly runtime: RuntimeService & { interrupt(runId: string): unknown }; readonly recorder: EvidenceRecorder; readonly hooks: SessionHooks;
-  /** input 是 null：只运行压缩组件群，不带任务。memory：用记忆的关卡才给，三个记忆工具改它。 */
-  prepare(configuration: StartConfiguration, topic: AgentSession['topic'], input: SessionInput | null, memory?: MemoryAccess): Promise<PreparedSession>;
+  /** input 是 null：只运行压缩组件群，不带任务。resources：memory 是用记忆的关卡才给的，三个记忆工具改它；project 是第九关的派件程序，五个项目工具读改它。 */
+  prepare(configuration: StartConfiguration, topic: AgentSession['topic'], input: SessionInput | null, resources?: SessionRunResources): Promise<PreparedSession>;
   compile(request: SessionCompilationRequest): Promise<SessionCompilationResponse>;
-  deliver(definition: SessionLevelDefinition, selection: SessionDeliverySelection, archives: readonly SessionArchive[], workspaceId: string, memory?: MemoryBook): Promise<SessionSubmissionResponse>;
+  deliver(definition: SessionLevelDefinition, selection: SessionDeliverySelection, archives: readonly SessionArchive[], workspaceId: string, extras?: SessionDeliveryExtras): Promise<SessionSubmissionResponse>;
   noSecret(content: unknown): void;
   /** 画布关有运行或评测在进行。两边共用模型连接，所以这时不能启动。 */
   canvasActive(): boolean;
@@ -53,12 +54,16 @@ export interface SessionHost {
  * 用记忆的关卡给的东西。notes：现在有效的记录，“记忆”组件走到时读一次。
  * access：给一次运行用，message 是这次运行站长发的那条消息，三个记忆工具拿它核对原话。
  */
+/** 一次运行用的东西：记忆（第八关起）、派件程序（第九关）。 */
+export interface SessionRunResources { memory?: MemoryAccess; project?: ProjectAccess }
+/** 交付时一起固定进快照的东西：记忆本子（第八关起）、这次运行前后的项目（第九关）。 */
+export interface SessionDeliveryExtras { memory?: MemoryBook; project?: ProjectRunRecord }
 export interface SessionMemoryService { notes(): Promise<MemoryNote[]>; access(message: string): MemoryAccess; /** 整个本子，交付时固定进快照。 */ book(): Promise<MemoryBook> }
 /**
  * selectedSession：上次停在哪个会话。skills：用 Skill 的关卡才给，读现在的可用列表；每次启动读一次，存进这次运行。
  * memory：用记忆的关卡才给。记忆不存进运行，每次都读浏览器里现在的那一份。
  */
-export interface SessionControlOptions { definition: SessionLevelDefinition; store: IndexedSessionStore; lease: SessionLease; presence?: SessionPresence | undefined; selectedSession?: string | undefined; skills?: (() => Promise<SkillSnapshot>) | undefined; memory?: SessionMemoryService | undefined; /** 第九关才给：门禁要问站长时，确认卡挂在这里。 */ permissions?: PermissionPrompts | undefined }
+export interface SessionControlOptions { definition: SessionLevelDefinition; store: IndexedSessionStore; lease: SessionLease; presence?: SessionPresence | undefined; selectedSession?: string | undefined; skills?: (() => Promise<SkillSnapshot>) | undefined; memory?: SessionMemoryService | undefined; /** 第九关才给：门禁要问站长时，确认卡挂在这里。 */ permissions?: PermissionPrompts | undefined; /** 第九关才给：派件程序。 */ project?: SessionProjectService | undefined }
 
 export type SessionPhase = 'loading' | 'idle' | 'starting' | 'running' | 'stopping' | 'confirming' | 'saveFailed' | 'paused' | 'unknown';
 export interface SessionControlState {
@@ -395,9 +400,9 @@ export class SessionControl {
     return this.active = { sessionId, configuration, inputId, tasks, purpose, draft: null, record: null, identity: { workspaceId: this.workspaceId, agentSessionId: sessionId, runChainId, runId: `starting-${uuid()}`, runLeaseFence, configurationFingerprint: configuration.configurationFingerprint }, status: 'starting', flights: 0, stopped: false, terminal: false, finishing: false, auto: !purpose, supplementClosed: false, intent: null, requestProofs: new Map() };
   }
   private async launch(run: ActiveRun, input: SessionInput | null): Promise<void> {
-    // 站长这次发的那条消息：三个记忆工具只认这里面的原话。压缩不带任务，也就没有记忆工具可用。
-    const memory = this.options.memory && input ? this.options.memory.access(input.text) : undefined;
-    const prepared = await this.host.prepare(run.configuration, this.archive(run.sessionId).session.topic, input, memory);
+    // 站长这次发的那条消息：三个记忆工具只认这里面的原话。压缩不带任务，也就没有记忆工具和项目工具可用。
+    const memory = this.options.memory && input ? this.options.memory.access(input.text) : undefined, project = this.options.project && input ? this.options.project.access() : undefined;
+    const prepared = await this.host.prepare(run.configuration, this.archive(run.sessionId).session.topic, input, memory || project ? { ...(memory ? { memory } : {}), ...(project ? { project } : {}) } : undefined);
     if (run.stopped || this.host.closed()) throw new SessionFault('SESSION_RUN_ENDED');
     run.prepared = prepared;
     const flight = async <T>(invoke: () => Promise<T>): Promise<T> => { run.flights++; try { return await invoke(); } finally { run.flights--; if (run.terminal) void this.finalize(run); } };
@@ -471,6 +476,8 @@ export class SessionControl {
         // 不读输入，所以没有“读了哪条”可存。先存下这次运行本身，存好才往下走：刷新以后才知道有过这次压缩。
         if (run.inputId === null) { await this.durable(run, () => this.store.saveRun(this.storedRun(run, this.host.runtime.getReport(runId) ?? null))); this.guard(run, signal); return this.consume(run, [], `compaction-${runId}`); }
         const input = this.findInput(run.inputId); if (!['pending', 'paused'].includes(input.state)) throw new SessionFault('SESSION_INPUT_CONSUMED');
+        // 第九关：开始碰程序之前，先存一份运行开始时的项目。“对照”和交付检查都看它。
+        if (this.options.project) { await this.options.project.begin(runId); this.guard(run, signal); }
         return this.consume(run, [input], `initial-${runId}`);
       },
       beforeDispatch: async (_identity, signal) => this.guard(run, signal),
@@ -567,6 +574,8 @@ export class SessionControl {
       if (!this.continues(run, report)) run.auto = false;
       this.returnUnsentTask(run, report);
       const inputs = run.auto ? [] : this.pause(run.sessionId);
+      // 第九关：运行结束时的项目，先于运行记录存下。重试保存时再存一遍也一样。
+      await this.options.project?.end(run.identity.runId);
       await this.store.persistRunEnd(this.storedRun(run, report), report, item, [...inputs, ...this.archive(run.sessionId).inputs.filter(input => input.consumedByRunId === run.identity.runId)]);
       this.change(run.sessionId, archive => this.withEvidence({ ...archive, reports: [...archive.reports.filter(old => old.runId !== report.runId), report] }, [item!]));
     };
@@ -660,7 +669,10 @@ export class SessionControl {
     if (this.state.otherTab) throw new SessionFault('SESSION_OTHER_TAB');
     if (!this.state.canDeliver) throw new SessionFault('SESSION_WORKSPACE_ACTIVE');
     const memory = this.options.memory ? await this.options.memory.book() : undefined;
-    const submission = await this.host.deliver(this.definition, selection, this.state.archives, this.workspaceId, memory);
+    // 第九关：成品那次运行前后的项目，配上原测试的结果。只有一个主题，成品是最后一种运行。
+    const finalRole = this.definition.delivery.runs.at(-1)?.role, finalRun = finalRole ? selection.works[0]?.runs[finalRole] : undefined;
+    const project = this.options.project && finalRun ? await this.options.project.record(finalRun) : null;
+    const submission = await this.host.deliver(this.definition, selection, this.state.archives, this.workspaceId, { ...(memory ? { memory } : {}), ...(project ? { project } : {}) });
     await this.write(() => this.store.saveSubmission(submission));
     this.publish({ submissions: [...this.state.submissions, submission] }); return submission;
   }

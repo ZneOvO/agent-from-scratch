@@ -5,7 +5,7 @@
 import type { z } from 'zod';
 import {
   DeleteFileArgumentsSchema, EditFileArgumentsSchema, isProjectTool, JsonValueSchema, listProjectFiles, ListFilesArgumentsSchema, outsideProject, PROJECT_ERROR, PROJECT_LIMITS, PROJECT_TOOLS, projectPath,
-  ProjectToolResultSchema, readProjectFile, ReadFileArgumentsSchema, RunTestsArgumentsSchema, testCounts, testOutputForModel, ToolBindingSchema, ToolInvocationSchema,
+  PROJECT_TOOL_VERSION, ProjectToolResultSchema, readProjectFile, ReadFileArgumentsSchema, RunTestsArgumentsSchema, testCounts, testOutputForModel, ToolBindingSchema, ToolInvocationSchema,
   type JsonValue, type ProjectAccess, type ProjectChange, type ProjectIssue, type ProjectOutcome, type ProjectTool, type ProjectToolResult, type SandboxTestResult, type ToolAdapter, type ToolDeclaration, type ToolResult
 } from '@agent-learning/contracts';
 import type { TransportCredentials } from './credential-access';
@@ -15,19 +15,7 @@ import { fault, safeFailure } from './errors';
 import { jsonData } from './redaction';
 import { matchesSchema } from './schema';
 
-export const PROJECT_TOOL_VERSION = '1.0.0';
-const text = (description: string) => ({ type: 'string' as const, description });
-const declaration = (name: ProjectTool, description: string, properties: Record<string, { type: 'string'; description: string }> = {}): ToolDeclaration =>
-  Object.freeze<ToolDeclaration>({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false } } });
-const PATH = text('项目里的路径，例如 src/dispatch.py。');
-/** 五个工具的“填入示例”。说明可以改，名称和参数固定。 */
-export const PROJECT_TOOL_DECLARATIONS: Readonly<Record<ProjectTool, ToolDeclaration>> = Object.freeze({
-  list_files: declaration(PROJECT_TOOLS.listFiles, '列出派件程序里所有文件的路径，一行一个。只看不改。'),
-  read_file: declaration(PROJECT_TOOLS.readFile, `读派件程序里的一个文件，拿回带行号的全文，最多 ${PROJECT_LIMITS.maxReadLines} 行。每行开头的“行号 | ”不是文件内容。只看不改。`, { path: PATH }),
-  run_tests: declaration(PROJECT_TOOLS.runTests, '在项目根目录跑一遍测试（python -m unittest discover -s tests），拿回测试输出。只看不改。'),
-  edit_file: declaration(PROJECT_TOOLS.editFile, '把一个文件里唯一的一段 old_text 换成 new_text。不新建文件，不整份覆盖。old_text 照文件里的原样抄，不带行号；它在文件里出现不止一次时，多带几行。改了，程序就真变了。', { path: PATH, old_text: text('文件里要换掉的那一段，照原样抄。'), new_text: text('换成什么。') }),
-  delete_file: declaration(PROJECT_TOOLS.deleteFile, '删掉项目里的一个文件。删了就没了。', { path: PATH }),
-});
+export { PROJECT_TOOL_DECLARATIONS, PROJECT_TOOL_VERSION } from '@agent-learning/contracts';
 const SCHEMAS: Record<ProjectTool, z.ZodType<{ path?: string; old_text?: string; new_text?: string }>> = {
   list_files: ListFilesArgumentsSchema, read_file: ReadFileArgumentsSchema, run_tests: RunTestsArgumentsSchema, edit_file: EditFileArgumentsSchema, delete_file: DeleteFileArgumentsSchema
 };

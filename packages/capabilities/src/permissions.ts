@@ -2,13 +2,27 @@
 // 权限设置和工具定义一样排在执行线上，每次运行开始时交出这份设置；数据线接到 Tool Use 新加的输入“权限”。
 // 组件自己不判断：一批请求怎么过门禁在 runtime 的批次处理里，判断用 contracts 的 decidePermission。
 // Tool Use 出新版本（2.1.0），第 4–8 关用的 2.0.0 一个字不改：组件定义的每个字都算在方案身份里。
+// 这里还有第九关的通关奖励“编程工具与门禁”：只给人看、只能展开的复合组件。
 import { z } from 'zod';
-import { ModelResponseSchema, PERMISSION_COMPONENT, PERMISSION_PORT, PermissionSettingsSchema, TOOL_USE_PERMISSION_VERSION, ToolExecutionBindingSchema, ToolResultSchema } from '@agent-learning/contracts';
+import { FlowSpecSchema, IdSchema, JsonObjectSchema, JsonValueSchema, ModelResponseSchema, PERMISSION_COMPONENT, PERMISSION_PORT, PermissionSettingsSchema, TOOL_USE_PERMISSION_VERSION, ToolExecutionBindingSchema, ToolResultSchema } from '@agent-learning/contracts';
 import type { CapabilityRegistration, PortDefinition } from '@agent-learning/contracts';
+import { presentation, publicSchema } from './metadata';
 import { registration, step } from './session';
 
 /** 新版本的设置：和 2.0.0 一样，只是一次回复的请求数放到 1–4。 */
 export const PermissionToolsConfig = z.strictObject({ bindings: z.array(ToolExecutionBindingSchema), maxRequests: z.number().int().min(1).max(4) }).refine(config => new Set(config.bindings.map(binding => binding.name)).size === config.bindings.length, { path: ['bindings'], message: 'Tool names must be unique' });
+/** 通关奖励里装着整份通过的方案，所以“权限设置”和真正的结束都要在。 */
+export const GuardedCodingConfig = z.strictObject({ flow: FlowSpecSchema, resultNodeId: IdSchema }).superRefine((config, ctx) => {
+  if (!config.flow.nodes.some(node => node.kind === PERMISSION_COMPONENT.kind) || config.flow.nodes.find(node => node.id === config.resultNodeId)?.kind !== 'finish') ctx.addIssue({ code: 'custom', message: 'GUARDED_CODING_FLOW: the permission settings and the actual finish are required' });
+});
+function guardedCoding(): CapabilityRegistration {
+  const result = registration('coding.guarded', '通过的编程工具与门禁（可展开）', [], [['result', 'json', true, JsonValueSchema]], () => step({ result: null }, 'done'), ['done']);
+  result.definition.kind = 'composite'; result.definition.configSchema = publicSchema(GuardedCodingConfig); result.definition.presentation = presentation(result.definition.configSchema);
+  result.configValidator = { safeParse(value) { const parsed = GuardedCodingConfig.safeParse(value); return parsed.success ? JsonObjectSchema.safeParse(value) : parsed; } };
+  delete result.execute;
+  result.expand = raw => { const config = GuardedCodingConfig.parse(raw); return { flow: structuredClone(config.flow), inputTargets: {}, outputSources: { result: { nodeId: config.resultNodeId, port: 'result' } }, exitSources: { done: [{ nodeId: config.resultNodeId, exit: 'done' }] } }; };
+  return result;
+}
 type Primitive = (id: string, title: string, config: z.ZodType, inputs: [string, PortDefinition['dataType'], boolean, z.ZodType][], outputs: [string, PortDefinition['dataType'], boolean, z.ZodType][], execute: NonNullable<CapabilityRegistration['execute']>) => CapabilityRegistration;
 
 export function permissionRegistrations(primitive: Primitive): CapabilityRegistration[] {
@@ -27,5 +41,5 @@ export function permissionRegistrations(primitive: Primitive): CapabilityRegistr
   });
   execute.definition.version = TOOL_USE_PERMISSION_VERSION;
   execute.definition.presentation.fields = execute.definition.presentation.fields.map(field => field.path === 'maxRequests' ? { ...field, help: '一次回复最多处理几个工具请求，1 到 4 个。每个请求先过门禁：允许的执行，拒绝的回一句为什么，询问的停下来等站长。' } : field);
-  return [settings, execute];
+  return [settings, execute, guardedCoding()];
 }

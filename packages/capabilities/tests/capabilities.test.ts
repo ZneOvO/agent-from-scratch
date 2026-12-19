@@ -33,7 +33,7 @@ describe('primitive capability boundary', () => {
   it('第七关的 Skill 清单：系统提示进、系统提示出，没有设置；清单从这次运行的可用列表来', async () => {
     const definition = registry.listDefinitions().find(item => item.id === 'skills.list')!;
     expect([definition.version, definition.kind, definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`), definition.outputs.map(port => `${port.name}:${port.dataType}`), definition.exits, definition.presentation.fields]).toEqual(['1.0.0', 'primitive', ['system:string:false'], ['system:string'], ['next'], []]);
-    expect(registry.listDefinitions()).toHaveLength(39);
+    expect(registry.listDefinitions()).toHaveLength(40);
     const registration = registry.getRegistration('skills.list', '1.0.0')!, { context } = controlledContext();
     expect(registration.configValidator.safeParse({}).success).toBe(true); expect(registration.configValidator.safeParse({ skills: [] }).success).toBe(false);
     const skills = [{ name: 'notice-card', description: '把资料写成告示。', body: '# 写告示' }];

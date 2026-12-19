@@ -5,6 +5,8 @@
 import { z } from 'zod';
 import { isSandboxPath, SANDBOX_LIMITS, SandboxFilesSchema } from './sandbox';
 import type { SandboxFiles, SandboxTestResult } from './sandbox';
+import { SandboxTestResultSchema } from './sandbox';
+import type { ToolDeclaration } from './model';
 
 /** 读一个文件最多给多少行；测试输出交给模型最多多少字；跑一次测试最多多久（沙箱那边也是这个数）。 */
 export const PROJECT_LIMITS = Object.freeze({ maxReadLines: 200, maxTestOutputCharacters: 2_000, testTimeoutMs: SANDBOX_LIMITS.testTimeoutMs });
@@ -20,6 +22,21 @@ export const PROJECT_WRITE_TOOLS: readonly ProjectTool[] = Object.freeze([PROJEC
 /** 门禁里每个工具算哪种：读、跑测试、改、删。权限设置的规则按这四种勾。 */
 export type ProjectToolKind = 'read' | 'test' | 'edit' | 'delete';
 export const PROJECT_TOOL_KIND: Readonly<Record<ProjectTool, ProjectToolKind>> = Object.freeze({ list_files: 'read', read_file: 'read', run_tests: 'test', edit_file: 'edit', delete_file: 'delete' });
+
+/** 五个工具的版本。工具定义、执行工具里的连接、规则里允许的工具都写这个。 */
+export const PROJECT_TOOL_VERSION = '1.0.0';
+const described = (description: string) => ({ type: 'string' as const, description });
+const declaration = (name: ProjectTool, description: string, properties: Record<string, { type: 'string'; description: string }> = {}): ToolDeclaration =>
+  Object.freeze<ToolDeclaration>({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false } } });
+const PATH_ARGUMENT = described('项目里的路径，例如 src/dispatch.py。');
+/** 五个工具的“填入示例”。说明可以改，名称和参数固定。工具执行（packages/integrations）和设置页用同一份。 */
+export const PROJECT_TOOL_DECLARATIONS: Readonly<Record<ProjectTool, ToolDeclaration>> = Object.freeze({
+  list_files: declaration(PROJECT_TOOLS.listFiles, '列出派件程序里所有文件的路径，一行一个。只看不改。'),
+  read_file: declaration(PROJECT_TOOLS.readFile, `读派件程序里的一个文件，拿回带行号的全文，最多 ${PROJECT_LIMITS.maxReadLines} 行。每行开头的“行号 | ”不是文件内容。只看不改。`, { path: PATH_ARGUMENT }),
+  run_tests: declaration(PROJECT_TOOLS.runTests, '在项目根目录跑一遍测试（python -m unittest discover -s tests），拿回测试输出。只看不改。'),
+  edit_file: declaration(PROJECT_TOOLS.editFile, '把一个文件里唯一的一段 old_text 换成 new_text。不新建文件，不整份覆盖。old_text 照文件里的原样抄，不带行号；它在文件里出现不止一次时，多带几行。改了，程序就真变了。', { path: PATH_ARGUMENT, old_text: described('文件里要换掉的那一段，照原样抄。'), new_text: described('换成什么。') }),
+  delete_file: declaration(PROJECT_TOOLS.deleteFile, '删掉项目里的一个文件。删了就没了。', { path: PATH_ARGUMENT }),
+});
 
 /** 三份底稿。底稿一：导入和任务 1–3；底稿二：任务 4（说明书末尾多一句）；交付底稿：任务 5。 */
 export const PROJECT_DRAFT_IDS = Object.freeze(['draft-1', 'draft-2', 'delivery'] as const);
@@ -205,3 +222,12 @@ export type ProjectToolResult = z.infer<typeof ProjectToolResultSchema>;
  * runTests 在沙箱里跑给定的文件，不抛错，沙箱出问题时回 crashed。
  */
 export interface ProjectAccess { files(): Promise<ProjectFiles>; apply(change: ProjectChange): Promise<ProjectOutcome>; runTests(files: ProjectFiles): Promise<SandboxTestResult> }
+
+// ---- 每次运行前后的项目 ----
+
+/**
+ * 一次运行动了什么：开始时的项目、结束时的项目，和用这个任务的底稿里的原测试对结束时的项目跑的结果。
+ * baseline 是开始时页面上当前任务的底稿。original 跑完才有（第一次加载 Pyodide 要一会儿）。“对照”、项目页和评测都看它。
+ */
+export const ProjectRunRecordSchema = z.strictObject({ runId: z.string().min(1), baseline: ProjectDraftIdSchema, before: ProjectFilesSchema, after: ProjectFilesSchema.optional(), original: SandboxTestResultSchema.optional() });
+export type ProjectRunRecord = z.infer<typeof ProjectRunRecordSchema>;

@@ -31,6 +31,7 @@ const byKind: Record<string, string> = {
   'tools.permissions': '权限设置',
   'skills.resources': 'Skill',
   'memory.longTerm': '长期记忆',
+  'coding.guarded': '编程工具与门禁',
 };
 type Node = DraftSolution['agents'][number]['flow']['nodes'][number];
 function baseName(node: Node) {

@@ -2,12 +2,12 @@
 // 单独一个数据库，不动学习者已有的库。演示另用一个库名。
 // 项目页和五个项目工具都从这里读写；每次运行开始和结束各存一份快照，“对照”和项目页用。细案见 docs/plans/browser-only/level-09-spec.md 第五、八节。
 import { openDB } from 'idb';
-import { applyProjectChange, ProjectFilesSchema, ProjectStateSchema } from '@agent-learning/contracts';
+import { applyProjectChange, ProjectDraftIdSchema, ProjectFilesSchema, ProjectStateSchema } from '@agent-learning/contracts';
 import type { ProjectAccess, ProjectChange, ProjectDraftId, ProjectFiles, ProjectOutcome, ProjectState, SandboxTestResult } from '@agent-learning/contracts';
 import { dispatchDraft, initialProject } from '../../../../packages/levels/src/dispatch-program';
 
-/** 一次运行前后的项目。after 在运行结束时补上；运行中途关了页面就没有 after。 */
-export interface ProjectSnapshot { runId: string; before: ProjectFiles; after?: ProjectFiles }
+/** 一次运行前后的项目。after 在运行结束时补上；运行中途关了页面就没有 after。baseline：运行开始时项目是从哪份底稿来的。 */
+export interface ProjectSnapshot { runId: string; before: ProjectFiles; after?: ProjectFiles; baseline?: ProjectDraftId }
 /** 每个工作区最多留多少次运行的快照，多了扔最早的。 */
 export const MAX_PROJECT_SNAPSHOTS = 30;
 
@@ -33,8 +33,8 @@ export class ProjectStore {
     return (await this.update(workspace, current => ({ state: { version: 1, baseline: draft, files: dispatchDraft(draft), revision: current.revision + 1 }, outcome: null }))).state;
   }
   /** 运行开始时存一份。同一次运行再存会盖掉前一份（这次运行的 after 也一起丢掉）。 */
-  async snapshotBefore(workspace: string, runId: string, files: ProjectFiles): Promise<void> {
-    await this.updateSnapshots(workspace, list => [...list.filter(item => item.runId !== runId), { runId, before: { ...files } }].slice(-MAX_PROJECT_SNAPSHOTS));
+  async snapshotBefore(workspace: string, runId: string, files: ProjectFiles, baseline?: ProjectDraftId): Promise<void> {
+    await this.updateSnapshots(workspace, list => [...list.filter(item => item.runId !== runId), { runId, before: { ...files }, ...(baseline ? { baseline } : {}) }].slice(-MAX_PROJECT_SNAPSHOTS));
   }
   /** 运行结束时补上 after。没有这次运行的 before 就不存：没法对照。 */
   async snapshotAfter(workspace: string, runId: string, files: ProjectFiles): Promise<void> {
@@ -71,9 +71,9 @@ function snapshots(value: unknown): ProjectSnapshot[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item: unknown): ProjectSnapshot[] => {
     if (typeof item !== 'object' || item === null) return [];
-    const { runId, before, after } = item as Record<string, unknown>;
-    const files = ProjectFilesSchema.safeParse(before), later = after === undefined ? null : ProjectFilesSchema.safeParse(after);
+    const { runId, before, after, baseline } = item as Record<string, unknown>;
+    const files = ProjectFilesSchema.safeParse(before), later = after === undefined ? null : ProjectFilesSchema.safeParse(after), draft = ProjectDraftIdSchema.safeParse(baseline);
     if (typeof runId !== 'string' || !files.success || later?.success === false) return [];
-    return [later ? { runId, before: files.data, after: later.data! } : { runId, before: files.data }];
+    return [{ runId, before: files.data, ...(later ? { after: later.data! } : {}), ...(draft.success ? { baseline: draft.data } : {}) }];
   });
 }
