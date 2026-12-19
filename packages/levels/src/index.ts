@@ -39,7 +39,7 @@ export const UPCOMING_LEVELS: CourseManifest['futureRoute'] = [
   { title: '子 Agent：委托与并行', description: '把任务交给别的 Agent，再把结果合起来' },
   { title: '综合挑战', description: '用前十关学到的，完成一个跨会话的代码任务' },
 ];
-export const courseMetadata: Omit<CourseManifest, 'levels'> = { id: 'agent-learning', version: '1.3.0', productVersion: '0.8.0', title: '从零开始的 Agent 学习', futureRoute: UPCOMING_LEVELS };
+export const courseMetadata: Omit<CourseManifest, 'levels'> = { id: 'agent-learning', version: '1.3.0', productVersion: '0.9.0', title: '从零开始的 Agent 学习', futureRoute: UPCOMING_LEVELS };
 /** Explicit local injection for new published packages or isolated architecture tests. */
 export function createLevelCatalog(packages: readonly PublicLevelPackage[] = publishedPackages, metadata = courseMetadata): PublicLevelCatalog {
   const levels = new Map<string, LevelManifest>(); const teaching = new Map<string, TeachingContent>(); const hints = new Map<string, TeachingContent>();

@@ -55,7 +55,7 @@ describe('演示回放：第 1–4 关', () => {
       expect(draft?.outputBudgetMigration?.state, levelId).toBe('checked'); expect(draft?.connectionSelections?.model?.preference, levelId).toEqual({ savedConnectionId: 'model', autoRestore: true });
       expect(Object.keys(draft!.editorState.positions).sort(), levelId).toEqual(draft!.graph.nodes.map(node => node.id).sort());
     }
-    // 哪一关都没有入场教学了：前四关用任务和速查，第五到第八关用右侧引导。
+    // 哪一关都没有入场教学了：前四关用任务和速查，第五到第九关用右侧引导。
     for (const levelId of [...CANVAS_LEVEL_IDS, ...SESSION_LEVELS.map(item => item.level.id)]) expect(getLevelTutorial(levelId), levelId).toBeUndefined();
     await options.drafts.save(workspaceId, 'build-loop', { ...(await options.drafts.load(workspaceId, 'build-loop'))!, currentInput: '我自己改过的输入' });
     await prepareDemo(options);
