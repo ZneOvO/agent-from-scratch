@@ -73,3 +73,11 @@
 .delegate-slip-head { margin:0 0 4px; }
 .delegate-slip-note { color:var(--ink-2); font-size:12px; }
 @media (max-width: 760px) { .helpers-layout { grid-template-columns:1fr; } }
+
+/* 导入的三本意见簿、任务 4 的冲突回放。 */
+.year-end-tabs { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+.year-end-tabs button[aria-selected="true"] { border-color:var(--accent); background:var(--accent-soft); }
+.conflict-replay h4 { margin:12px 0 4px; font-size:13px; font-weight:600; }
+.conflict-replay-letter { margin:0; padding:8px 12px; border-left:3px solid var(--line); background:var(--bg-inset); }
+.conflict-replay-steps { margin:8px 0; padding-left:20px; }
+.conflict-replay-steps li + li { margin-top:4px; }

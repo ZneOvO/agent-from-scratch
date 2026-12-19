@@ -1,5 +1,6 @@
 import { RAIN_NIGHT_MATERIALS } from './rain-night';
 import { STATION_CABINET_MATERIALS } from './station-cabinet';
+import { YEAR_END_MATERIALS, YEAR_END_SLUGS } from './year-end';
 
 // 课程题目让模型读取的真实网页。第 1–5 关换成驿站主线以后，课程不再读真实网页，这张表是空的。
 // 以后要读真实网页，把网址加在这里，并在能访问那个网站的机器上生成快照：corepack pnpm webpage-library:build。
@@ -14,5 +15,7 @@ export const ORIGINAL_WEBPAGES: readonly OriginalWebpage[] = Object.freeze([
   { url: RAIN_NIGHT_MATERIALS.letters.url, material: 'rain-night/letters.md', writtenOn: '2026-12-15' },
   { url: RAIN_NIGHT_MATERIALS.lines.url, material: 'rain-night/lines.md', writtenOn: '2026-12-15' },
   // 驿站资料柜的五份资料：第 3–5 关读它们。
-  ...STATION_CABINET_MATERIALS.map(({ url, material }) => ({ url, material, writtenOn: '2026-12-16' }))
+  ...STATION_CABINET_MATERIALS.map(({ url, material }) => ({ url, material, writtenOn: '2026-12-16' })),
+  // 第十关的三本意见簿。原文由 packages/levels/scripts/generate-year-end.ts 写出。
+  ...YEAR_END_SLUGS.map(slug => ({ url: YEAR_END_MATERIALS[slug].url, material: `year-end/${slug}.md`, writtenOn: '2026-12-19' }))
 ]);

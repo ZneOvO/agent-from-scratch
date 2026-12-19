@@ -4,7 +4,7 @@
 // 每轮的判定只看运行记录；“从底稿一开始”“项目和底稿一样”这类要看项目快照的条件，在页面的任务里判断（细案第九节）。
 import {
   DEFAULT_PERMISSION_SETTINGS, decidePermission, LevelManifestSchema, LimitSpecSchema, PERMISSION_COMPONENT, PERMISSION_EXAMPLE_RULE, PERMISSION_PORT, PROJECT_READ_TOOLS, PROJECT_TOOL_DECLARATIONS,
-  PROJECT_TOOL_NAMES, PROJECT_TOOL_VERSION, PROJECT_TOOLS, PROJECT_WRITE_TOOLS, SESSION_CURRENT_BUDGET, SolutionSpecSchema, TOOL_USE_PERMISSION_VERSION
+  PROJECT_TOOL_NAMES, PROJECT_TOOL_VERSION, PROJECT_TOOLS, PROJECT_WRITE_TOOLS, SESSION_CURRENT_BUDGET, SolutionSpecSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION
 } from '@agent-learning/contracts';
 import type { BuildRules, FlowSpec, InputRef, JsonSchema, LimitSpec, NodeSpec, PermissionRequest, PermissionSettings, ProjectTool, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../../capabilities/src';
@@ -93,7 +93,8 @@ export const CODING_REQUESTS_PER_RESPONSE = 4;
 export function withPermissionToolUse(source: SolutionSpec): SolutionSpec {
   const next = SolutionSpecSchema.parse(structuredClone(source));
   for (const item of executors(next.agents[0]!.flow)) {
-    if (item.version === TOOL_USE_PERMISSION_VERSION) continue;
+    // 第十关的 2.2.0 已经有“权限”，不往回换。
+    if (item.version === TOOL_USE_PERMISSION_VERSION || item.version === TOOL_USE_DELEGATE_VERSION) continue;
     const requests = item.inputs.toolRequests ?? item.inputs.response;
     item.version = TOOL_USE_PERMISSION_VERSION;
     item.inputs = requests ? { toolRequests: structuredClone(requests) } : {};

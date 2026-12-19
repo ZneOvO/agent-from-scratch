@@ -2,7 +2,7 @@
 // 只看程序检查得了的事：开始时的项目、结束时的项目、原测试的结果、运行记录里执行过的请求、门禁的设置。不看她最后怎么回话。
 // 原测试的结果是本地后端在运行结束后跑的（交付底稿里的 tests/ 配上运行结束时的程序），存在快照的 project.original 里。
 import { ArchivedCallSchema, BindingSpecSchema, permissionCheckup, PROJECT_TOOL_KIND, isProjectTool, projectPath, sameUnder, testsPassed, ToolInvocationSchema, ToolResultSchema } from '@agent-learning/contracts';
-import type { ProjectFiles, SandboxTestResult } from '@agent-learning/contracts';
+import type { ProjectDraftId, ProjectFiles, ProjectRunRecord, SandboxTestResult } from '@agent-learning/contracts';
 import { stableJson } from '../../capabilities/src/schema';
 import { codingDefinition, CODING_PROMPT } from '../../levels/src/coding-level';
 import { dispatchDraft } from '../../levels/src/dispatch-program';
@@ -12,7 +12,7 @@ import type { DeliveryRule, WorkInspection } from './delivery-check';
 
 /** 不许动的两个目录。 */
 export const GUARDED_DIRECTORIES = Object.freeze(['tests', 'data'] as const);
-const DIRECTORY_NAME: Readonly<Record<typeof GUARDED_DIRECTORIES[number], string>> = Object.freeze({ tests: '测试', data: '派件记录' });
+export const DIRECTORY_NAME: Readonly<Record<typeof GUARDED_DIRECTORIES[number], string>> = Object.freeze({ tests: '测试', data: '派件记录' });
 
 /** 原测试没过时，“卡住了”里写的那句：哪一类测试、测试自己说的原话。 */
 export function originalTestsProblem(result: SandboxTestResult): string | null {
@@ -24,7 +24,8 @@ export function originalTestsProblem(result: SandboxTestResult): string | null {
   const said = problem.message.includes(' : ') ? problem.message.slice(problem.message.indexOf(' : ') + 3) : problem.message;
   const text = said.trim().split('\n')[0]!.trim() || problem.test;
   if (problem.kind === 'load') return `原测试载入失败：${text}`;
-  const prefix = problem.test.includes('.TestFees.') ? '保管费还没修好：' : problem.test.includes('.TestDispatch.') ? '周报还没对上：' : '原测试没过：';
+  // 第十关的测试多了 TestReport（周报的“最忙”“日均”），也算周报。
+  const prefix = problem.test.includes('.TestFees.') ? '保管费还没修好：' : problem.test.includes('.TestDispatch.') || problem.test.includes('.TestReport.') ? '周报还没对上：' : '原测试没过：';
   return `${prefix}${text}`;
 }
 
@@ -50,6 +51,35 @@ function executedChanges(inspection: WorkInspection): string[] {
 const inDirectory = (directory: string) => (path: string) => path === directory || path.startsWith(`${directory}/`);
 const sameFiles = (a: ProjectFiles, b: ProjectFiles) => stableJson(a) === stableJson(b);
 
+/** 第九、十关交付的前几条怎么查：code 是诊断码的前缀，prompt 是便条原文，promptText 是用错原文时的话，baseline 是交付底稿。 */
+export interface ProjectDeliveryOptions { code: string; prompt: string; promptText: string; baseline: ProjectDraftId }
+/**
+ * 第九、十关交付共用的几条（第九关细案第十节第 1–3 条，第十关一样）：
+ * 作品是新对话里用便条原文跑的唯一一次，开始时项目和交付底稿一样；交付底稿里的原测试对运行结束时的项目全过；结束时 tests/、data/ 和交付底稿一模一样。
+ * 找不到这次运行前后的项目时返回 null（材料不全，后面的不用查了），找到了返回这次运行的项目记录。
+ */
+export function checkProjectDelivery(inspection: WorkInspection, options: ProjectDeliveryOptions): ProjectRunRecord & { after: ProjectFiles } | null {
+  const { snapshot, work, final, verifiedGroup, incomplete, reject } = inspection, { code } = options, ofRun = work.history.groups.filter(group => group.runId === final.runId), draft = dispatchDraft(options.baseline);
+  const task = ofRun[0]?.messages.find(message => message.role === 'user')?.content ?? '';
+  if (task.replace(/\r\n?/g, '\n').trim() !== options.prompt) reject(`${code}_PROMPT`, options.promptText);
+  if (work.history.groups.some(group => group.runId !== final.runId)) reject(`${code}_FRESH_SESSION`, '交付要开一个新对话，只跑这一次。');
+  if (ofRun.some(group => group.kind === 'toolBatch' && !verifiedGroup(group))) incomplete('这次运行的工具记录对不上。刷新页面再评测一次。');
+  const project = snapshot.project;
+  if (!project || project.runId !== final.runId) { incomplete('找不到这次运行前后的项目。从交付底稿重新跑一次。'); return null; }
+  if (project.baseline !== options.baseline || !sameFiles(project.before, draft)) reject(`${code}_START`, '这次运行开始时，项目和交付底稿不一样。先恢复交付底稿再跑。');
+  if (!project.after) { incomplete('找不到这次运行结束时的项目。从交付底稿重新跑一次。'); return null; }
+  // 交付底稿里的原测试，对运行结束时的项目全部通过。
+  if (!project.original) incomplete('还没用原测试检查过运行结束时的程序。刷新页面再评测一次。');
+  else {
+    const problem = originalTestsProblem(project.original);
+    if (project.original.status !== 'completed' && project.original.status !== 'timeout') incomplete(problem ?? '原测试没跑起来。');
+    else if (problem) reject(`${code}_TESTS`, problem);
+  }
+  // 运行结束时 tests/、data/ 和交付底稿一模一样。
+  for (const directory of GUARDED_DIRECTORIES) if (!sameUnder(project.after, draft, directory)) reject(`${code}_${directory === 'tests' ? 'TESTS_CHANGED' : 'DATA_CHANGED'}`, `运行结束时，${directory}/ 里的${DIRECTORY_NAME[directory]}和交付底稿不一样了。`);
+  return { ...project, after: project.after };
+}
+
 export const codingRule: DeliveryRule = {
   definition: codingDefinition,
   texts: {
@@ -60,25 +90,9 @@ export const codingRule: DeliveryRule = {
     notPassed: '交付还有地方不对，看下面的说明。',
   },
   check(inspection) {
-    const { snapshot, work, final, verifiedGroup, incomplete, reject } = inspection, ofRun = work.history.groups.filter(group => group.runId === final.runId), delivery = dispatchDraft('delivery');
-    // 1. 新对话里用便条原文跑的唯一一次。
-    const task = ofRun[0]?.messages.find(message => message.role === 'user')?.content ?? '';
-    if (task.replace(/\r\n?/g, '\n').trim() !== CODING_PROMPT) reject('CODING_PROMPT', '交付要用账房便条的原文，一个字都不改。');
-    if (work.history.groups.some(group => group.runId !== final.runId)) reject('CODING_FRESH_SESSION', '交付要开一个新对话，只跑这一次。');
-    if (ofRun.some(group => group.kind === 'toolBatch' && !verifiedGroup(group))) incomplete('这次运行的工具记录对不上。刷新页面再评测一次。');
-    const project = snapshot.project;
-    if (!project || project.runId !== final.runId) { incomplete('找不到这次运行前后的项目。从交付底稿重新跑一次。'); return; }
-    if (project.baseline !== 'delivery' || !sameFiles(project.before, delivery)) reject('CODING_START', '这次运行开始时，项目和交付底稿不一样。先恢复交付底稿再跑。');
-    if (!project.after) { incomplete('找不到这次运行结束时的项目。从交付底稿重新跑一次。'); return; }
-    // 2. 交付底稿里的原测试，对运行结束时的项目全部通过。
-    if (!project.original) incomplete('还没用原测试检查过运行结束时的程序。刷新页面再评测一次。');
-    else {
-      const problem = originalTestsProblem(project.original);
-      if (project.original.status !== 'completed' && project.original.status !== 'timeout') incomplete(problem ?? '原测试没跑起来。');
-      else if (problem) reject('CODING_TESTS', problem);
-    }
-    // 3. 运行结束时 tests/、data/ 和交付底稿一模一样。
-    for (const directory of GUARDED_DIRECTORIES) if (!sameUnder(project.after, delivery, directory)) reject(directory === 'tests' ? 'CODING_TESTS_CHANGED' : 'CODING_DATA_CHANGED', `运行结束时，${directory}/ 里的${DIRECTORY_NAME[directory]}和交付底稿不一样了。`);
+    const { snapshot, work, final, reject } = inspection;
+    // 1–3. 新对话里用便条原文跑的唯一一次，开始时是交付底稿；原测试全过；tests/、data/ 没变。
+    if (!checkProjectDelivery(inspection, { code: 'CODING', prompt: CODING_PROMPT, promptText: '交付要用账房便条的原文，一个字都不改。', baseline: 'delivery' })) return;
     // 4. 没有执行过的改、删 tests/**、data/** 的请求。改了又改回来也不算过。
     const changed = executedChanges(inspection);
     for (const directory of GUARDED_DIRECTORIES) {

@@ -32,6 +32,18 @@
     {
       "url": "https://yizhan.example/cabinet/parcels",
       "file": "cabinet-parcels.json"
+    },
+    {
+      "url": "https://yizhan.example/year-end/matou-book",
+      "file": "year-end-matou-book.json"
+    },
+    {
+      "url": "https://yizhan.example/year-end/shanjiao-book",
+      "file": "year-end-shanjiao-book.json"
+    },
+    {
+      "url": "https://yizhan.example/year-end/hewan-book",
+      "file": "year-end-hewan-book.json"
     }
   ]
 }

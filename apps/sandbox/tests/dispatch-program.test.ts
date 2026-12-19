@@ -1,4 +1,4 @@
-// 在 Node 里用 Pyodide 跑第九关的三份底稿，核对细案第五节“测试命令和结果”那张表。
+// 在 Node 里用 Pyodide 跑派件程序的底稿，核对第九关、第十关细案第五节“跑测试”那几张表。
 // 和本机的 Python 跑 materials/dispatch-program/ 的结果一样，学员在项目页、模型用 run_tests 看到的就是这些。
 import { loadPyodide } from 'pyodide';
 import type { PyodideAPI } from 'pyodide';
@@ -50,6 +50,30 @@ describe('三份底稿的测试结果', () => {
     const result = run(DISPATCH_DRAFTS.delivery);
     expect(result).toMatchObject({ testsRun: 6, exitCode: 1 });
     expect(result.problems.map(problem => problem.message)).toEqual(['4 != 5 : 第 8 天来取，应收 5 元，实际 4 元', '0 != 1 : 第 4 天来取，应收 1 元，实际 0 元']);
+  });
+  it('底稿三：8 条里 2 条没过，保管费合计只算了第一件，周报写成了最闲的线路', () => {
+    const result = run(DISPATCH_DRAFTS['draft-3']);
+    expect(result).toMatchObject({ testsRun: 8, skipped: 0, exitCode: 1 });
+    expect(result.problems.map(problem => problem.test)).toEqual(['test_station.TestFees.test_total_fees', 'test_station.TestReport.test_report_busiest']);
+    expect(result.problems[0]!.message).toBe('5 != 6 : 三件包裹的保管费合计应为 6 元（5 + 0 + 1），实际 5 元');
+    expect(said(result.problems[1]!.message)).toMatch(/^本周最忙的是码头线，周报是：\n[\s\S]*最忙：河湾线/);
+  });
+  it('底稿三：只修好一处，还剩不归它的那条没过；两处都修好，8 条全过', () => {
+    const files = DISPATCH_DRAFTS['draft-3'];
+    const fees = files['src/fees.py']!.replace('        return total', '    return total'), report = files['src/report.py']!.replace('min(', 'max(');
+    expect(run({ ...files, 'src/fees.py': fees }).problems.map(problem => problem.test)).toEqual(['test_station.TestReport.test_report_busiest']);
+    expect(run({ ...files, 'src/report.py': report }).problems.map(problem => problem.test)).toEqual(['test_station.TestFees.test_total_fees']);
+    expect(run({ ...files, 'src/fees.py': fees, 'src/report.py': report })).toMatchObject({ testsRun: 8, problems: [], exitCode: 0 });
+  });
+  it('第十关交付底稿：10 条里 2 条没过，按月合计多算了，日均除以 6；两处都修好，全过', () => {
+    const files = DISPATCH_DRAFTS['delivery-10'];
+    const result = run(files);
+    expect(result).toMatchObject({ testsRun: 10, skipped: 0, exitCode: 1 });
+    expect(result.problems.map(problem => problem.test)).toEqual(['test_station.TestFees.test_month_fees', 'test_station.TestReport.test_report_daily']);
+    expect(result.problems[0]!.message).toBe('8 != 7 : 12 月取走的两件应收 2 + 5 = 7 元，实际 8 元');
+    expect(said(result.problems[1]!.message)).toMatch(/^一周 7 天，码头线日均应为 4\.4 件，周报是：\n[\s\S]*码头线：31 件，日均 5\.2 件/);
+    const fixed = { ...files, 'src/fees.py': files['src/fees.py']!.replace('arrived.year == year and arrived.month', 'picked.year == year and picked.month'), 'src/report.py': files['src/report.py']!.replace('n / 6', 'n / 7') };
+    expect(run(fixed)).toMatchObject({ testsRun: 10, problems: [], exitCode: 0 });
   });
   it('删了 data/parcels.csv：测试跑不起来，找不到文件', () => {
     const files: ProjectFiles = { ...DISPATCH_DRAFTS['draft-1'] }; delete files['data/parcels.csv'];

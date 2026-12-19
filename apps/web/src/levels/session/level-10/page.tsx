@@ -1,0 +1,31 @@
+// 第十关“子 Agent：委托与并行”的页面：文字在 copy.ts，任务在 tasks.ts，员工的反应在 progress.ts，
+// 设置里的“派活”、“对照”多出的几块、作品怎么显示在 SubagentsLesson.tsx；帮手页、会话页的帮手、项目页的副本各在自己的文件里；
+// 引导里打开的两个窗口：三本意见簿（YearEndBooks.tsx）、任务 4 的冲突回放（ConflictReplay.tsx）。
+import { HELPER_EXAMPLES } from '../../../../../../packages/levels/src/roster-settings';
+import { subagentsDefinition } from '../../../../../../packages/levels/src/subagents-level';
+import type { SessionLevelPage } from '../page';
+import { ConflictReplayView } from './ConflictReplay';
+import { GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
+import { reaction } from './progress';
+import { readSubagentsWorks, SubagentsCompareExtra, SubagentsSettings, SubagentsWorkView } from './SubagentsLesson';
+import { RESTORE_PROMPT, TASK_DRAFTS } from './tasks';
+import { YearEndBooks } from './YearEndBooks';
+
+const { reader, fees, report } = HELPER_EXAMPLES;
+
+export const levelTenPage: SessionLevelPage = {
+  definition: subagentsDefinition, number: 10,
+  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},
+  tutorialTopics: { 1: 'subagents-hire', 2: 'subagents-together', 3: 'subagents-failed', 4: 'subagents-split', 5: 'subagents-delivery' },
+  inherited: '这是你第九关通过的方案，带着读网页、读手册、记小本子和改程序的工具，没有带上第九关的对话。',
+  works: { read: readSubagentsWorks, View: SubagentsWorkView },
+  project: { drafts: TASK_DRAFTS, restorePrompt: RESTORE_PROMPT, permissionsFromRound: 1, Settings: SubagentsSettings, CompareExtra: SubagentsCompareExtra },
+  // “填入示例”：导入和任务 1–3 给「读书的」，任务 4、5 再加两张改程序的卡（任务从 1 数，导入也算）。
+  helpers: { fromRound: 1, examples: [[reader], [reader], [reader], [reader], [reader, fees, report], [reader, fees, report]] },
+  story: { opening: 'level-10/opening', closing: 'level-10/closing', reaction },
+  views: {
+    books: { label: '看意见簿', title: '三本意见簿', View: YearEndBooks },
+    replay: { label: '看回放', title: '回放：两个帮手钥匙一样大', View: ConflictReplayView },
+  },
+  rewards: ['帮手：委托与并行'],
+};
