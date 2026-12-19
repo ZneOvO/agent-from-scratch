@@ -39,10 +39,10 @@ export const PROJECT_TOOL_DECLARATIONS: Readonly<Record<ProjectTool, ToolDeclara
 });
 
 /** 三份底稿。底稿一：导入和任务 1–3；底稿二：任务 4（说明书末尾多一句）；交付底稿：任务 5。 */
-export const PROJECT_DRAFT_IDS = Object.freeze(['draft-1', 'draft-2', 'delivery'] as const);
+export const PROJECT_DRAFT_IDS = Object.freeze(['draft-1', 'draft-2', 'delivery', 'draft-3', 'delivery-10'] as const);
 export type ProjectDraftId = typeof PROJECT_DRAFT_IDS[number];
 export const ProjectDraftIdSchema = z.enum(PROJECT_DRAFT_IDS);
-export const PROJECT_DRAFT_NAMES: Readonly<Record<ProjectDraftId, string>> = Object.freeze({ 'draft-1': '底稿一', 'draft-2': '底稿二', delivery: '交付底稿' });
+export const PROJECT_DRAFT_NAMES: Readonly<Record<ProjectDraftId, string>> = Object.freeze({ 'draft-1': '底稿一', 'draft-2': '底稿二', delivery: '交付底稿', 'draft-3': '底稿三', 'delivery-10': '交付底稿' });
 
 /** 项目里的文件：路径到全文。路径是项目里的相对路径（见 isSandboxPath），和交给沙箱的一样。 */
 export const ProjectFilesSchema = SandboxFilesSchema;
