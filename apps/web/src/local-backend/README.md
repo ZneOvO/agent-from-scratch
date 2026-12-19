@@ -27,6 +27,7 @@
 | `browser-bridge.ts` | `createBrowserBridge()`：页面桥接（`../workspace/page-bridge.ts`）的实现。记住连接、凭据文件导入导出、关页面前保存 |
 | `endpoint-policy.ts` | 页面允许连哪些模型服务：启动时加一条 CSP，默认是本站、验证过的和常用的服务；学习者信任的地址记在 `localStorage` |
 | `sandbox-client.ts` | 第九关的测试沙箱在主站这一边：沙箱开在哪里（`sandboxOrigin`）、藏起来的 iframe 和收发消息（`createSandboxClient`）。沙箱本身见 [`apps/sandbox`](../../../sandbox/README.md) |
+| `permission-prompt.ts` | 第九关的确认卡在本地后端这一头：`PermissionPrompts`。运行停在“询问”时问题挂在这里，页面读出来弹卡，站长点了按钮交回运行；运行停了就撤卡。会话控制打开时传进来（`SessionControlOptions.permissions`），没传就不会问，询问按拒绝办 |
 
 ## 接口
 
@@ -149,6 +150,7 @@
 - `local-backend-session-refresh.test.ts`：刷新就是结束（运行中刷新、空闲时刷新、刚点启动就刷新、连续刷新）；两个标签页。
 - `tests/fixtures/level05/page.ts`：会话关卡测试共用的夹具。一个“页面”是一份本地后端加一个会话控制；传同一个浏览器再建一个，就是刷新后的新页面。
 - `session-presence.test.ts`：Web Locks 那一层，用按规范行为写的替身。
+- `permission-prompt.test.ts`：确认卡的等待：挂出来、答了交回、停止时撤卡、规则要问的卡点“以后都允许”不算。
 
 演示（`apps/web/src/demo/`）用的也是这个本地后端，只是换了四样：宿主换成回放（`createReplayIntegrations`，来源 `test`）、每一关都开着也不用先做练习（`everyLevelOpen`）、会话关卡交付检查认的来源换成 `test`、记住的连接存进演示自己的库。对应的测试：
 

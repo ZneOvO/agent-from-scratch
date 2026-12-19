@@ -1,0 +1,37 @@
+/* 第九关的权限页和确认卡。颜色只用视觉规范里的变量。 */
+.permissions-panel { max-width:980px; padding:18px 22px 24px; line-height:1.7; }
+.permissions-panel section { margin:0 0 18px; }
+.permissions-panel h3 { margin:0 0 6px; font-size:15px; font-weight:600; }
+.permissions-panel h4 { margin:14px 0 4px; font-size:13px; font-weight:600; }
+.permission-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.permission-note { color:var(--ink-2); font-size:12px; }
+.permission-problem { display:block; color:var(--danger-ink); font-size:12px; }
+.permission-unwired { margin:0 0 14px; padding:10px 14px; border-radius:var(--radius-md); background:var(--warning-soft); color:var(--warning-ink); }
+.permission-boundary { margin:0; padding:0; list-style:none; }
+.permission-boundary li { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--line-soft); border-radius:var(--radius-md); background:var(--bg-inset); }
+.permission-boundary li + li { margin-top:6px; }
+.permission-lock { color:var(--ink-muted); }
+.permission-rules,.permission-modes { width:100%; margin:6px 0; border-collapse:collapse; font-size:13px; }
+.permission-rules th,.permission-rules td,.permission-modes th,.permission-modes td { padding:6px 8px; border-bottom:1px solid var(--line-soft); text-align:left; vertical-align:top; }
+.permission-rules tr[data-invalid] td { background:var(--danger-soft); }
+.permission-rules input[type="text"] { width:100%; min-width:140px; font-family:var(--font-mono); font-size:12px; }
+.permission-kinds,.permission-mode-choices { display:flex; flex-wrap:wrap; gap:10px; margin:0; padding:0; border:none; }
+.permission-kinds label,.permission-mode-choices label { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
+.permission-precedence { margin:6px 0 0; padding:6px 10px; border-left:3px solid var(--accent-ink); background:var(--accent-soft); }
+.permission-modes tr[data-current] { background:var(--accent-soft); }
+.permission-modes tr[data-current] th { color:var(--accent-ink); }
+.permission-preview-form { display:flex; flex-wrap:wrap; gap:12px; align-items:end; }
+.permission-preview-form label { display:flex; flex-direction:column; gap:2px; font-size:12px; color:var(--ink-2); }
+.permission-preview-form input { font-family:var(--font-mono); font-size:12px; }
+.permission-preview-result { margin:8px 0 0; padding:8px 12px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); font-weight:600; }
+.permission-preview-result[data-effect="allow"] { color:var(--success-ink); }
+.permission-preview-result[data-effect="ask"] { color:var(--warning-ink); }
+.permission-preview-result[data-effect="deny"] { color:var(--danger-ink); }
+.permission-checkup { margin:0; padding:0; list-style:none; }
+.permission-checkup li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; padding:5px 10px; border-bottom:1px solid var(--line-soft); }
+.permission-checkup li[data-passed="true"] .permission-checkup-result { color:var(--success-ink); }
+.permission-checkup li[data-passed="false"] .permission-checkup-result { color:var(--danger-ink); }
+.permission-card { margin:10px 12px; padding:12px 14px; border:1px solid var(--warning-ink); border-radius:var(--radius-lg); background:var(--warning-soft); }
+.permission-card-question { margin:0 0 6px; font-size:15px; }
+.permission-card-note { margin:6px 0 0; color:var(--ink-2); font-size:12px; }
+.permission-card .actions { margin:8px 0 0; }
