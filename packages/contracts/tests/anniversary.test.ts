@@ -111,7 +111,7 @@ const runOf = (half: TrialRun['half'], runId: string): TrialRun => ({
   requests: [{ seq: 0, id: 'call_1', actor: { kind: 'helper', agentId: 'a1', helper: '修保管费的' }, tool: 'edit_file', kind: 'edit', path: './src/fees.py', projectPath: 'src/fees.py', outcome: 'executed', asked: null }],
   helpers: [{ agentId: 'a1', helper: '修保管费的', ownMessages: true }],
   merges: [{ seq: 1, agentId: 'a1', helper: '修保管费的', files: ['src/fees.py'], status: 'merged' }],
-  gates: { her: { mode: 'autoEdit', rules: [] }, helpers: { 修保管费的: { mode: 'autoEdit', rules: [] } } },
+  gates: { her: { mode: 'autoEdit', rules: [] }, helpers: { 修保管费的: { mode: 'autoEdit', rules: [] } } }, modelCalls: 7,
 });
 
 describe('一份题的记录', () => {

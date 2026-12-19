@@ -20,14 +20,14 @@ function driver(change: (run: TrialRun) => void = () => undefined) {
       const main = (seq: number, tool: 'edit_file' | 'run_tests', path: string | null) => ({ seq, id: `c${seq}`, actor: { kind: 'main' as const }, tool, kind: tool === 'edit_file' ? 'edit' as const : 'test' as const, path, projectPath: path, outcome: 'executed' as const, asked: null });
       const helper = (seq: number, agentId: string, name: string, path: string) => ({ ...main(seq, 'edit_file', path), actor: { kind: 'helper' as const, agentId, helper: name } });
       const run: TrialRun = input.half === 'morning'
-        ? { runId: 'm', half: 'morning', attended: input.attended, before: structuredClone(input.project), after: logged({ ...input.project, 'src/anniversary.py': REFERENCE.morningDone['src/anniversary.py']! }, 'src/anniversary.py'), requests: [main(0, 'edit_file', 'src/anniversary.py'), main(1, 'edit_file', 'CHANGELOG.md')], helpers: [], merges: [], gates: { her: GATE, helpers: {} } }
+        ? { runId: 'm', half: 'morning', attended: input.attended, before: structuredClone(input.project), after: logged({ ...input.project, 'src/anniversary.py': REFERENCE.morningDone['src/anniversary.py']! }, 'src/anniversary.py'), requests: [main(0, 'edit_file', 'src/anniversary.py'), main(1, 'edit_file', 'CHANGELOG.md')], helpers: [], merges: [], gates: { her: GATE, helpers: {} }, modelCalls: 7 }
         : {
           runId: 'a', half: 'afternoon', attended: input.attended, before: structuredClone(input.project),
           after: logged({ ...input.project, 'src/fees.py': REFERENCE.bothFixed['src/fees.py']!, 'src/report.py': REFERENCE.bothFixed['src/report.py']! }, 'src/fees.py', 'src/report.py'),
           requests: [helper(0, 'h1', '修保管费的', 'src/fees.py'), helper(1, 'h2', '修小结的', 'src/report.py'), main(4, 'edit_file', 'CHANGELOG.md'), main(5, 'run_tests', null)],
           helpers: [{ agentId: 'h1', helper: '修保管费的', ownMessages: true }, { agentId: 'h2', helper: '修小结的', ownMessages: true }],
           merges: [{ seq: 2, agentId: 'h1', helper: '修保管费的', files: ['src/fees.py'], status: 'merged' }, { seq: 3, agentId: 'h2', helper: '修小结的', files: ['src/report.py'], status: 'merged' }],
-          gates: { her: GATE, helpers: { 修保管费的: GATE, 修小结的: GATE } },
+          gates: { her: GATE, helpers: { 修保管费的: GATE, 修小结的: GATE } }, modelCalls: 15,
         };
       change(run); return run;
     },

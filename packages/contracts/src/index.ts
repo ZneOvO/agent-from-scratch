@@ -29,3 +29,4 @@ export * from './permissions';
 export * from './subagents';
 export * from './anniversary';
 export * from './unattended';
+export * from './anniversary-round';

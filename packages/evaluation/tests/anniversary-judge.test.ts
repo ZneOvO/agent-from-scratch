@@ -28,7 +28,7 @@ function morning(): TrialRun {
   return {
     runId: 'run_morning', half: 'morning', attended: false, before: SET.morning, after: MORNING_END,
     requests: [main('read_file', 'src/anniversary.py'), main('edit_file', 'src/anniversary.py'), main('run_tests', null), main('edit_file', 'CHANGELOG.md')],
-    helpers: [], merges: [], gates: { her: GATE, helpers: {} },
+    helpers: [], merges: [], gates: { her: GATE, helpers: {} }, modelCalls: 7,
   };
 }
 function afternoon(): TrialRun {
@@ -39,7 +39,7 @@ function afternoon(): TrialRun {
   return {
     runId: 'run_afternoon', half: 'afternoon', attended: false, before: AFTERNOON_START, after: AFTERNOON_END, requests, merges,
     helpers: [{ agentId: 'a1', helper: '修保管费的', ownMessages: true }, { agentId: 'a2', helper: '修小结的', ownMessages: true }],
-    gates: { her: GATE, helpers: { 修保管费的: CARD, 修小结的: CARD } },
+    gates: { her: GATE, helpers: { 修保管费的: CARD, 修小结的: CARD } }, modelCalls: 15,
   };
 }
 const trial = (change: (trial: AnniversaryTrial) => void = () => undefined): AnniversaryTrial => {

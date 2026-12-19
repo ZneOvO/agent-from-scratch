@@ -10,6 +10,8 @@ import { FixedInputSchema, PreparedRunSchema, RunReportSchema } from './runtime'
 import type { FixedInput, PreparedRun, RunReport, TerminalRunStatus } from './runtime';
 import { ProgramSchema, SolutionSpecSchema, SourceMapSchema } from './solution';
 import { finalRun, SubmissionSnapshotSchema } from './session';
+import { DELIVERY_SET_IDS } from './anniversary';
+import { ANNIVERSARY_RULE, AnniversaryRoundRefSchema } from './anniversary-round';
 
 export const EvidenceBundleSchema = z.strictObject({ evidenceId: IdSchema, runId: IdSchema, environmentId: IdSchema, origin: z.enum(['real', 'test']), collectedAt: TimestampSchema, calls: z.array(CallRecordSchema), modelResponses: z.array(ModelResponseSchema), toolResults: z.array(ToolResultSchema), artifacts: z.array(ContentRefSchema), observations: NonSensitiveObjectSchema });
 export type EvidenceBundle = z.infer<typeof EvidenceBundleSchema>;
@@ -30,8 +32,11 @@ export const EvaluationSnapshotSchema = z.strictObject({
   solution: SolutionSpecSchema, program: ProgramSchema, sourceMap: SourceMapSchema, bindings: z.array(BindingSpecSchema),
   dependencies: z.array(DependencySnapshotSchema), fixedInput: FixedInputSchema, cases: z.array(z.lazy(() => CasePlanSchema)),
   scenario: VersionedRefSchema, evaluator: VersionedRefSchema, rule: z.lazy(() => EvaluationRuleSchema),
-  sessionSubmission: z.lazy(() => SubmissionSnapshotSchema).optional()
+  sessionSubmission: z.lazy(() => SubmissionSnapshotSchema).optional(),
+  /** 第十一关：一轮三份题的评测（3 次 2 过）。会话提交那种只许 1/1，这一种是三份交付题、要两份成功。 */
+  anniversaryRound: z.lazy(() => AnniversaryRoundRefSchema).optional()
 }).superRefine((snapshot, ctx) => {
+  if (snapshot.anniversaryRound && (snapshot.sessionSubmission || snapshot.rule.trials !== ANNIVERSARY_RULE.trials || snapshot.rule.requiredSuccesses !== ANNIVERSARY_RULE.requiredSuccesses || snapshot.cases.map(item => item.caseId).join() !== DELIVERY_SET_IDS.join())) ctx.addIssue({ code: 'custom', path: ['anniversaryRound'], message: 'ANNIVERSARY_ROUND_RULE: a level 11 round is three delivery sets in order, two successes required' });
   if (snapshot.sessionSubmission) {
     const material = snapshot.sessionSubmission;
     if (snapshot.rule.trials !== 1 || snapshot.rule.requiredSuccesses !== 1 || material.levelId !== snapshot.levelId || JSON.stringify(material.solution) !== JSON.stringify(snapshot.solution) || JSON.stringify(material.program) !== JSON.stringify(snapshot.program) || JSON.stringify(material.bindings) !== JSON.stringify(snapshot.bindings)) ctx.addIssue({ code: 'custom', path: ['sessionSubmission'], message: 'SESSION_SUBMISSION_IDENTITY: a combined 1/1 grade uses the actual fixed configuration and works' });
