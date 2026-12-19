@@ -66,9 +66,15 @@ export interface ProjectPanelProps {
   onChange?(state: ProjectState): void;
   /** 学习者在这一页跑完一次测试。 */
   onTested?(result: SandboxTestResult): void;
+  /** 现在看的是“文件”还是“改动”。引导用它看“看过改动没有”。 */
+  onView?(view: 'files' | 'changes'): void;
+  /** 换一个不为空的值，就翻到“改动”。演示里“帮我做这一步”用。 */
+  openChanges?: unknown;
 }
-export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refreshKey, onChange, onTested }: ProjectPanelProps) {
-  const [state, setState] = useState<ProjectState | null>(null), [view, setView] = useState<'files' | 'changes'>('files');
+export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refreshKey, onChange, onTested, onView, openChanges }: ProjectPanelProps) {
+  const [state, setState] = useState<ProjectState | null>(null), [view, setView] = useState<'files' | 'changes'>(openChanges ? 'changes' : 'files');
+  useEffect(() => { if (openChanges) setView('changes'); }, [openChanges]);
+  useEffect(() => { onView?.(view); }, [view]);
   const [selected, setSelected] = useState<string | null>(null), [tested, setTested] = useState<Tested | null>(null);
   const [testing, setTesting] = useState(false), [busy, setBusy] = useState(false), [confirming, setConfirming] = useState(false), [message, setMessage] = useState('');
   useEffect(() => { if (state) onChange?.(state); }, [state]);

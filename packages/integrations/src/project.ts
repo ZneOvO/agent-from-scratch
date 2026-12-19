@@ -4,9 +4,9 @@
 // 权限设置（门禁）还没接上：这一步只有平台边界。
 import type { z } from 'zod';
 import {
-  DeleteFileArgumentsSchema, EditFileArgumentsSchema, isProjectTool, JsonValueSchema, listProjectFiles, ListFilesArgumentsSchema, outsideProject, PROJECT_ERROR, PROJECT_LIMITS, PROJECT_TOOLS, projectPath,
+  DeleteFileArgumentsSchema, EditFileArgumentsSchema, isProjectTool, JsonValueSchema, listProjectFiles, ListFilesArgumentsSchema, outsideProject, PROJECT_ERROR, projectPath,
   PROJECT_TOOL_VERSION, ProjectToolResultSchema, readProjectFile, ReadFileArgumentsSchema, RunTestsArgumentsSchema, testCounts, testOutputForModel, ToolBindingSchema, ToolInvocationSchema,
-  type JsonValue, type ProjectAccess, type ProjectChange, type ProjectIssue, type ProjectOutcome, type ProjectTool, type ProjectToolResult, type SandboxTestResult, type ToolAdapter, type ToolDeclaration, type ToolResult
+  type JsonValue, type ProjectAccess, type ProjectChange, type ProjectIssue, type ProjectOutcome, type ProjectTool, type ProjectToolResult, type SandboxTestResult, type ToolAdapter, type ToolResult
 } from '@agent-learning/contracts';
 import type { TransportCredentials } from './credential-access';
 import type { EvidenceWriter } from './evidence';

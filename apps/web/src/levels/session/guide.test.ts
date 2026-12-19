@@ -1,7 +1,8 @@
-// 会话关的引导：进度怎么读、步骤怎么打勾、导入和先跑一次、问题清单，和四关的任务表对不对得上。都是纯函数。
+// 会话关的引导：进度怎么读、步骤怎么打勾、导入和先跑一次、问题清单，和第 5–9 关的任务表对不对得上。都是纯函数。
 import { expect, it } from 'vitest';
 import type { JsonObject, SolutionSpec } from '@agent-learning/contracts';
 import { contextManagementDefinition } from '../../../../../packages/levels/src/context-management';
+import { codingDefinition } from '../../../../../packages/levels/src/coding-level';
 import { memoryDefinition } from '../../../../../packages/levels/src/memory-level';
 import { sessionControlDefinition } from '../../../../../packages/levels/src/session-control';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
@@ -12,8 +13,9 @@ import { levelFiveGuide } from './level-05/tasks';
 import { levelSixGuide } from './level-06/tasks';
 import { levelSevenGuide } from './level-07/tasks';
 import { levelEightGuide } from './level-08/tasks';
+import { levelNineGuide } from './level-09/tasks';
 
-const LEVELS: [SessionGuidedLevel, SessionLevelDefinition][] = [[levelFiveGuide, sessionControlDefinition], [levelSixGuide, contextManagementDefinition], [levelSevenGuide, skillsDefinition], [levelEightGuide, memoryDefinition]];
+const LEVELS: [SessionGuidedLevel, SessionLevelDefinition][] = [[levelFiveGuide, sessionControlDefinition], [levelSixGuide, contextManagementDefinition], [levelSevenGuide, skillsDefinition], [levelEightGuide, memoryDefinition], [levelNineGuide, codingDefinition]];
 /** 一个主题、还没有会话：后端的判定一个都不成立，只看引导自己的规则。 */
 const level: SessionGuidedLevel = {
   levelId: 'demo',
@@ -103,8 +105,8 @@ it('进度：没有、坏了或者落在方案轮次前面，都从这一轮的�
   expect(nextSessionTask({ task: 2, looked: ['context'], skipped: ['maybe'], finished: false })).toEqual({ task: 3, looked: [], skipped: [], finished: false });
 });
 
-it('四关的任务表：任务个数照细案，每一轮都有任务，轮次不往回走，旧进度落在对应的任务上', () => {
-  expect(LEVELS.map(([guide]) => [guide.levelId, sessionTaskCount(guide), guide.tasks.length])).toEqual([['session-control', 6, 6], ['context-management', 6, 6], ['skills-resources', 3, 4], ['long-term-memory', 5, 5]]);
+it('五关的任务表：任务个数照细案，每一轮都有任务，轮次不往回走，旧进度落在对应的任务上', () => {
+  expect(LEVELS.map(([guide]) => [guide.levelId, sessionTaskCount(guide), guide.tasks.length])).toEqual([['session-control', 6, 6], ['context-management', 6, 6], ['skills-resources', 3, 4], ['long-term-memory', 5, 5], ['coding-permissions', 5, 6]]);
   for (const [guide, rules] of LEVELS) {
     expect(guide.levelId).toBe(rules.level.id);
     const rounds = guide.tasks.map(task => task.round);
@@ -115,7 +117,7 @@ it('四关的任务表：任务个数照细案，每一轮都有任务，轮次�
   }
 });
 
-it('四关的步骤：标识不重复，一步只认一种打勾方式，导入只在第一个，问题清单指向的任务和步骤都在', () => {
+it('五关的步骤：标识不重复，一步只认一种打勾方式，导入只在第一个，问题清单指向的任务和步骤都在', () => {
   for (const [guide] of LEVELS) {
     guide.tasks.forEach((task, index) => {
       const ids = task.steps.map(step => step.id);
@@ -160,7 +162,7 @@ it('放新组件：任务有新组件、还没放才放；开头要先照旧跑�
   expect(advanceDue(first, { sessionAdvanced: 2 }, 2, { notebook: { skipped: true } })).toBe(false);
 });
 
-it('四关里每个有新组件的任务，各占一轮，放的都是那一轮新出现的组件', () => {
+it('五关里每个有新组件的任务，各占一轮，放的都是那一轮新出现的组件', () => {
   for (const [guide, definition] of LEVELS) {
     const opened = guide.tasks.filter(task => task.opens.length > 0);
     expect(opened.map(task => task.round)).toEqual([...new Set(opened.map(task => task.round))]);

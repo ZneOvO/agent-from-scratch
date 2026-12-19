@@ -2,13 +2,15 @@
 // 轮次、主题、接线范围、交付要选哪几次运行，都在关卡定义里（packages/levels/src/session-level.ts），这里不重复。
 // 页面的骨架（课程、接线、会话、作品与评测四页）由 SessionWorkspace 统一提供。
 import type { ComponentType } from 'react';
-import type { MemoryTool, Message, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
+import type { MemoryTool, Message, ProjectDraftId, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import type { ExampleSkill } from '../../../../../packages/levels/src/example-skills';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
 import type { SessionContextStatus } from '../../local-backend/context-status';
 import type { SessionControlState } from '../../local-backend/session-control';
 import type { ReactionKey, SceneKey } from '../../story';
+import type { Trial } from '../guide/trials';
+import type { SessionGuideNow, SessionRunRef } from './guide';
 import type { SessionOutput } from './presentation';
 
 /** 学习者在一轮里读到的文字。写法见学习者用语标准（docs/plans/learner-experience/standards.md）。 */
@@ -39,6 +41,10 @@ export interface SessionProgress {
   readonly solution?: SolutionSpec;
   /** 这一关的全部会话。要跨会话看时用。 */
   readonly archives?: readonly SessionArchive[];
+  /** 有任务表的关：做到第几个任务（从 1 数，导入也算）、做完没有、先跑的那几次。员工的反应按任务说。 */
+  readonly guide?: { readonly task: number; readonly complete: boolean; readonly trials: Readonly<Record<string, Trial>> };
+  /** 第九关：运行停在询问，确认卡开着。 */
+  readonly asking?: boolean;
 }
 /** 教上下文管理的关卡才有：哪一轮起有什么，拿来比较的设置，和整理以后逐条核对的要求。 */
 export interface ContextLesson {
@@ -57,6 +63,19 @@ export interface SkillLesson {
 export interface MemoryLesson {
   toolsOfRound(round: number): readonly MemoryTool[];
   readonly Compare: ComponentType<{ round: number; archives: readonly SessionArchive[]; sessionLabel(sessionId: string): string | null }>;
+}
+/**
+ * 改程序的关卡才有（第九关）：多一个“项目”页，第几轮起多一个“权限”页，设置里加项目工具，
+ * 每个任务从哪份底稿开始、开始运行时要不要先问“恢复底稿再跑”，“对照”每边多放什么。
+ */
+export interface ProjectLesson {
+  /** 每个任务的底稿，任务从 1 数，导入也算。 */
+  readonly drafts: readonly ProjectDraftId[];
+  /** 每个任务开始运行时，程序和底稿不一样要不要先问。 */
+  readonly restorePrompt: readonly boolean[];
+  readonly permissionsFromRound: number;
+  readonly Settings: ComponentType<{ round: number; solution: SolutionSpec; disabled: boolean; onChange(next: (solution: SolutionSpec) => SolutionSpec): void }>;
+  readonly CompareExtra: ComponentType<{ now: SessionGuideNow; run: SessionRunRef }>;
 }
 /** 有剧情的关卡才有。台词在 src/story，这里只说什么时候放哪一句。 */
 export interface LevelStory { readonly opening: SceneKey; readonly closing: SceneKey; reaction(progress: SessionProgress): ReactionKey | null }
@@ -83,6 +102,7 @@ export interface SessionLevelPage {
   readonly context?: ContextLesson;
   readonly skills?: SkillLesson;
   readonly memory?: MemoryLesson;
+  readonly project?: ProjectLesson;
   readonly story?: LevelStory;
   /** 引导里“随手查”这一关自己的几条。第一关那几条和格式说明不用写。 */
   readonly lookup?: readonly { readonly title: string; readonly text: string }[];

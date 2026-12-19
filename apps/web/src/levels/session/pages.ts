@@ -3,7 +3,8 @@ import { levelFivePage } from './level-05/page';
 import { levelSixPage } from './level-06/page';
 import { levelSevenPage } from './level-07/page';
 import { levelEightPage } from './level-08/page';
+import { levelNinePage } from './level-09/page';
 import type { SessionLevelPage } from './page';
 
-export const SESSION_PAGES: readonly SessionLevelPage[] = [levelFivePage, levelSixPage, levelSevenPage, levelEightPage];
+export const SESSION_PAGES: readonly SessionLevelPage[] = [levelFivePage, levelSixPage, levelSevenPage, levelEightPage, levelNinePage];
 export const getSessionPage = (levelId: string): SessionLevelPage | undefined => SESSION_PAGES.find(page => page.definition.level.id === levelId);

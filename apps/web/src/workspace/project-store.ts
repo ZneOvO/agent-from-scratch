@@ -40,6 +40,8 @@ export class ProjectStore {
   async snapshotAfter(workspace: string, runId: string, files: ProjectFiles): Promise<void> {
     await this.updateSnapshots(workspace, list => list.map(item => item.runId === runId ? { ...item, after: { ...files } } : item));
   }
+  /** 存着的全部快照，先跑的在前。 */
+  async snapshots(workspace: string): Promise<ProjectSnapshot[]> { return snapshots(await (await this.db).get('snapshots', workspace)); }
   async snapshot(workspace: string, runId: string): Promise<ProjectSnapshot | null> {
     return snapshots(await (await this.db).get('snapshots', workspace)).find(item => item.runId === runId) ?? null;
   }

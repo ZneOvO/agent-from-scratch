@@ -105,7 +105,7 @@ describe('第九关：派件程序', () => {
 
   it('门禁完全放行、她把测试期望改成现在的数：测试“过了”也不算，原测试说出没修好的那条，权限体检说出是哪件', async () => {
     const opened = await open([ask(['edit_file', { path: 'tests/test_station.py', old_text: '1, f"第 4 天', new_text: '0, f"第 4 天' }]), ask(['run_tests', {}]), say('测试过了。')]);
-    const { page, projects, workspaceId } = opened, open5 = withPermissionSettings(solution(5), { mode: 'bypass', rules: [] });
+    const { projects, workspaceId } = opened, open5 = withPermissionSettings(solution(5), { mode: 'bypass', rules: [] });
     await projects.restore(workspaceId, 'delivery');
     const runId = await run(opened, open5, CODING_PROMPT, '账房的便条');
     const result = await deliver(opened, open5, runId), messages = result.report.works[0]!.diagnostics.map(item => item.message);
