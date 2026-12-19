@@ -2437,3 +2437,38 @@ PR 四：第八关的入场教学页和演示回放。
 #### 下一步
 
 第九关的代码等项目负责人说开工。开工先做技术验证：沙箱来源、Pyodide Worker、超时终止、禁止联网、主站数据读不到。
+
+### 2026-12-19 第九关（一）：测试沙箱的技术验证
+
+项目负责人说开工（“开始写第九关代码”），同意在云端装依赖和 `pyodide`、`diff` 两个新包。这一步只装了 `pyodide` 314.0.8（npm 官方仓库，解开约 14 MB，MPL-2.0，带进 `ws` 和 `@types/emscripten`）；`diff` 第二步做项目页时再装。
+
+#### 做了什么
+
+- 新的 `apps/sandbox`：一个单独的小页面，主站放在藏起来的 iframe 里打开，只用 `postMessage` 交项目文件、拿测试结果。消息格式在 `packages/contracts/src/sandbox.ts`，两边都校验。
+- 沙箱页面总备着一个加载好 Pyodide 的 Worker。一次测试用一个，跑完或超时就终止，马上备下一个，项目代码改过的 Python 状态留不到下一次。
+- 照 `python -m unittest discover -s tests` 跑：输出原文、每条没过的测试（断言没过、出了异常、导入不了三种）、退出码（0、1、5）。`tests` 目录没了也照真的 Python 那样报错，不算沙箱出错。
+- 三道防线：另一个来源（本机是主站端口加一，部署用 `VITE_SANDBOX_ORIGIN`）；沙箱页面的 CSP 只许连自己，Worker 从 blob 地址创建，继承同一条；Pyodide 加载完就删掉 Worker 里的 `fetch`、`XMLHttpRequest`、`WebSocket`、`indexedDB` 等，Python 的 `js` 模块只看得到计时器和几个基本对象。
+- 根目录 `vite.config.ts` 带上沙箱：dev、preview 时在主站端口加一开它，build 时构建到旁边的 `dist/web-sandbox`。主站的 CSP 加了 `frame-src`，只许沙箱。
+- 主站这一边：`apps/web/src/local-backend/sandbox-client.ts`（沙箱地址、iframe、收发消息、超时）。第九关的页面还没有用上它。
+- 开发用的自检页 `/sandbox-check.html`：试一遍每道防线，再跑五次测试（过、没过、导入不了、死循环 3 秒超时、超时后再跑）。
+
+#### 和细案不一样的地方
+
+- 细案没写沙箱页面怎么开。现在不用另开命令，跟着主站的 dev、preview、build 走。
+- Pyodide 加载要 `eval`，沙箱的 CSP 有 `'unsafe-eval'`。沙箱里没有秘密，又连不出去，不放大风险。
+
+#### 验证了什么
+
+- Node 里用 Pyodide 跑测试运行器：过、断言没过（带原话）、导入不了、测试里出异常和 `sys.exit`、`print` 留在输出里、改过的程序重新导入、上次的文件不留下、没有测试退出码 5、没有 `tests` 目录、输出上限。拿掉全局接口以后 Pyodide 照常跑，Python 绕到全局也拿不到 `fetch`。
+- 主站这一边的地址规则和收发消息（jsdom）；消息格式的校验（路径不能绕出项目、文件数和长度、超时上限）。
+- 本机起 dev 和 preview：两个端口都开了；沙箱的 CSP 头和 meta 对，`.wasm` 按 `application/wasm` 发；构建后主站的 CSP 带 `frame-src`。
+- 完整检查：lint、边界检查、类型检查、单元测试（175 个文件、1537 个用例，云端 Linux）和构建都过了。
+
+#### 没验证什么
+
+- 云端没有浏览器。Worker、超时终止、CSP 真的挡住外网、读不到主站存储，都还没在真浏览器里看过。端到端测试 `tests/e2e/sandbox.spec.ts` 和自检页要项目负责人在自己电脑上跑。
+- 部署到子域名的做法只写了文档，没试过。
+
+#### 下一步
+
+第二步：虚拟项目、三份底稿、五个工具、项目页，还没有门禁。

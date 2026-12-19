@@ -26,6 +26,7 @@
 | `session-submissions.ts` | 交付检查的入口：按关卡定义从存档里取材料 |
 | `browser-bridge.ts` | `createBrowserBridge()`：页面桥接（`../workspace/page-bridge.ts`）的实现。记住连接、凭据文件导入导出、关页面前保存 |
 | `endpoint-policy.ts` | 页面允许连哪些模型服务：启动时加一条 CSP，默认是本站、验证过的和常用的服务；学习者信任的地址记在 `localStorage` |
+| `sandbox-client.ts` | 第九关的测试沙箱在主站这一边：沙箱开在哪里（`sandboxOrigin`）、藏起来的 iframe 和收发消息（`createSandboxClient`）。沙箱本身见 [`apps/sandbox`](../../../sandbox/README.md) |
 
 ## 接口
 

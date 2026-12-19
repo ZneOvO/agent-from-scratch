@@ -98,7 +98,7 @@
 - **看构建结果**：`corepack pnpm build`，再 `corepack pnpm preview`，打开 `http://127.0.0.1:4173`。只有构建后的页面带完整的 CSP，涉及外部资源的改动要在这里看一遍。
 - **单元测试**：`corepack pnpm exec vitest run apps/web`。测试在 `apps/web/tests/` 和 `src` 里的 `*.test.ts(x)`。
 - **端到端测试**：`corepack pnpm test:e2e`，见 [tests/README.md](../../tests/README.md)。
-- **harness**：单独打开某个组件的页面，正式入口不导入它们。`src/editor/{loop,session}/harness/`（内核编辑器，教学图解的卡片截图用）、`tutorial-content.html` 加 `src/tutorials/catalog/harness.tsx`（教学页播放器，核对录像播放用）。其余 `harness/fixture.ts` 只给测试用。
+- **harness**：单独打开某个组件的页面，正式入口不导入它们。`src/editor/{loop,session}/harness/`（内核编辑器，教学图解的卡片截图用）、`tutorial-content.html` 加 `src/tutorials/catalog/harness.tsx`（教学页播放器，核对录像播放用）。`sandbox-check.html` 加 `src/sandbox-check/`（第九关测试沙箱的自检，只在开发时打开）。其余 `harness/fixture.ts` 只给测试用。
 
 ## 演示
 
