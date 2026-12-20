@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { EmployeeCard, useEmployee } from '../../story';
 import type { ReactionKey } from '../../story';
 import { Icon } from '../../ui/Icon';
+import { LookupMenu } from '../guide/LookupMenu';
 import { ProblemList } from '../guide/ProblemList';
 import type { LookupEntry } from '../canvas/lookup';
 import type { SessionGuidedLevel, SessionGuideStep, SessionGuideTask, SessionGuideView, SessionPage, SessionSight } from './guide';
@@ -17,7 +18,7 @@ export interface SessionGuideRailProps {
   level: SessionGuidedLevel; view: SessionGuideView;
   /** 员工用的模型名称。没连上是 null。 */
   model: string | null; reaction: ReactionKey | null;
-  /** 随手查的几条。 */
+  /** 随手查的几条，在引导头部的“随手查”里。 */
   lookup: readonly LookupEntry[];
   /** 现在开着哪一页。“去……”按钮在这一页时不显示。 */
   page: SessionPage;
@@ -60,7 +61,7 @@ export function SessionGuideRail(p: SessionGuideRailProps) {
   const announce = <p className="guide-announce" role="status">{small}。{line}</p>;
   if (hidden) return <>{announce}<button type="button" className="guide-tab" title="展开引导" aria-label={`展开引导，${view.name}`} onClick={() => hide(false)}>引导 {position}{missed && <i className="guide-dot" />}</button></>;
   return <aside className="guide-rail session-guide" aria-label="引导">{announce}<div className="guide-card">
-    <header className="guide-head"><h2>引导</h2><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></header>
+    <header className="guide-head"><h2>引导</h2><div className="guide-head-tools"><LookupMenu entries={p.lookup} replayOpening={p.replayOpening} /><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></div></header>
     <div className="guide-staff"><EmployeeCard full model={p.model} reaction={p.reaction} /></div>
     <GuideBody {...p} />
   </div></aside>;
@@ -103,8 +104,6 @@ function GuideBody(p: SessionGuideRailProps) {
       })}</ol>
       {view.task.compare && (view.complete || view.at > 0) && view.steps[view.at]?.step.look !== 'compare' && <p className="session-guide-compare"><button type="button" className="guide-link" onClick={p.compare}>对照：{view.task.compare.before}和{view.task.compare.after}</button></p>}
     </>}
-    <section className="guide-lookup" aria-label="随手查"><h3>随手查</h3>{p.lookup.map(entry => <details key={entry.title}><summary>{entry.title}</summary><p>{entry.text}</p></details>)}
-      <button type="button" className="guide-link" onClick={p.replayOpening}>重看开场</button></section>
   </div>;
 }
 
@@ -131,9 +130,10 @@ function StepNow({ step, hint, trouble, ...p }: SessionGuideRailProps & { step: 
 // 邮戳、学到了什么和前后对照在屏幕中间的完成页里（访谈记录意见 6）。这里只留要做的：下一步的按钮，和再打开完成页。
 function Finished({ task, name, last, next, blocked, busy, go, delivery, reopen }: { task: SessionGuideTask; name: string; last: boolean; next: SessionGuideTask | undefined; blocked: string | null; busy: boolean; go(): void; delivery(): void; reopen?: (() => void) | undefined }) {
   return <section className="guide-finished"><strong>{last ? '这一关通关了' : `${name} 完成`}</strong>{task.learned && <p><b>学到了：</b>{task.learned}</p>}
-    {next ? <><button type="button" className="primary" disabled={busy || blocked !== null} onClick={go}>下一个任务：{next.title}</button>{blocked && <p className="session-guide-blocked">{blocked}</p>}</>
+    <div className="guide-finished-actions">{next ? <button type="button" className="primary" disabled={busy || blocked !== null} onClick={go}>下一个任务：{next.title}</button>
       : <button type="button" onClick={delivery}>去作品与评测看通关奖励</button>}
-    {reopen && <button type="button" className="guide-link" onClick={reopen}>再看一遍完成页</button>}</section>;
+      {reopen && <button type="button" className="guide-link" onClick={reopen}>再看一遍完成页</button>}</div>
+    {next && blocked && <p className="session-guide-blocked">{blocked}</p>}</section>;
 }
 function PastTask({ task, back }: { task: SessionGuideTask; back(): void }) {
   const named = useNamed();

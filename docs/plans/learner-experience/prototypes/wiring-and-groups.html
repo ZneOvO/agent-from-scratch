@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>组件接线和合组 · 原型</title>
+<!-- 细案：../wiring-and-groups-spec.md。只画画面，不连编译和模型，组件位置写死。双击本文件用浏览器打开即可。 -->
+<style>
+  :root {
+    --exec: #d9822b; --exec-soft: #ebb67f; --data: #5b8def; --ink: #2b2b2b; --muted: #6b6b6b;
+    --line: #d8d2c6; --paper: #fbfaf7; --card: #ffffff; --flat: #f1f4f8; --flat-line: #d3dae3;
+    --group: #7a6ff0; --lit: #2fa86b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; color: var(--ink); background: var(--paper); }
+  header { padding: 14px 20px 6px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 20px; }
+  .bar .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+  button { font: inherit; font-size: 13px; padding: 5px 11px; border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; }
+  button:hover { border-color: #b9b0a0; }
+  button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button:disabled { opacity: .45; cursor: default; }
+  #msg { padding: 0 20px 6px; min-height: 22px; font-size: 13px; color: #8a4b0f; }
+  main { display: flex; gap: 12px; padding: 0 20px 20px; align-items: flex-start; }
+  #stage { flex: 1; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+  #stage svg { display: block; width: 100%; height: auto; user-select: none; }
+  aside { width: 300px; flex: none; font-size: 13px; line-height: 1.6; }
+  aside section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  aside h2 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+  .nums { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+  .nums b { font-size: 15px; }
+  .legend div { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .legend svg { flex: none; }
+  ol#log { margin: 0; padding-left: 20px; max-height: 260px; overflow: auto; }
+  ol#log li.now { color: var(--lit); font-weight: 600; }
+  /* 画布上的东西 */
+  .title { font-size: 12.5px; font-weight: 600; fill: var(--ink); }
+  .plabel { font-size: 11px; fill: #555; }
+  .card { cursor: pointer; }
+  .card .body { fill: var(--card); stroke: #bdb6a8; stroke-width: 1; }
+  .card.act .body { filter: url(#raise); stroke: #c9c2b5; }
+  .card.data .body { fill: var(--flat); stroke: var(--flat-line); }
+  .card.now .body { fill: #fff; stroke: #bdb6a8; }
+  .card.group .body { fill: #f6f4ff; stroke: var(--group); stroke-width: 1.5; }
+  .card.group .inner { fill: none; stroke: var(--group); stroke-width: .8; }
+  .card.blocknow .body { fill: #faf9f6; stroke: #a8a196; stroke-dasharray: 5 4; }
+  .card.grey { opacity: .42; }
+  .card.sel .body { stroke: var(--group); stroke-width: 2.2; stroke-dasharray: 6 3; }
+  .card.visited .body { stroke: #9ed3b6; stroke-width: 2; }
+  .card.lit .body { stroke: var(--lit); stroke-width: 3.2; }
+  .edge { fill: none; stroke-linejoin: round; }
+  .edge.data { stroke: var(--data); stroke-width: 1.5; opacity: .65; }
+  .edge.exec { stroke: var(--exec); stroke-width: 2.6; }
+  .edge.exec.pre { stroke: var(--exec-soft); stroke-width: 2; stroke-dasharray: 6 4; }
+  .frame { fill: rgba(122, 111, 240, .05); stroke: var(--group); stroke-width: 1.2; stroke-dasharray: 7 5; cursor: pointer; }
+  .frame.sel { stroke-width: 2.2; }
+  .framelabel { font-size: 12px; fill: var(--group); font-weight: 600; }
+  .link { font-size: 12px; fill: var(--group); cursor: pointer; text-decoration: underline; }
+  .tag rect { fill: var(--lit); }
+  .tag text { font-size: 11px; fill: #fff; font-weight: 600; }
+  .badge rect { fill: #fff3e3; stroke: var(--exec); }
+  .badge text { font-size: 11px; fill: #8a4b0f; font-weight: 600; }
+  .greynote { font-size: 11px; fill: #777; }
+</style>
+</head>
+<body>
+<header>
+  <h1>组件接线和合组 · 原型</h1>
+  <p>只画画面，不连编译和模型，位置写死。说明在细案 <code>docs/plans/learner-experience/wiring-and-groups-spec.md</code>。</p>
+</header>
+<div class="bar" id="scenes"></div>
+<div class="bar">
+  <button id="play">播放一次运行</button>
+  <span class="sep"></span>
+  <button id="preset">合成一组：叠好的消息</button>
+  <button id="merge">合成一组（选中的）</button>
+  <button id="rename">改名</button>
+  <button id="split">拆开</button>
+  <button id="reset">重来</button>
+</div>
+<div id="msg"></div>
+<main>
+  <div id="stage"><svg id="svg" viewBox="0 0 1300 640" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <aside>
+    <section><h2>这一张</h2><div id="note"></div></section>
+    <section><h2>数一数（画面上）</h2><div class="nums" id="nums"></div></section>
+    <section><h2>运行顺序</h2><ol id="log"><li style="color:#888;list-style:none;margin-left:-20px">点“播放一次运行”。</li></ol></section>
+    <section class="legend"><h2>图例</h2><div id="legend"></div></section>
+    <section><h2>怎么合组</h2>按住 Shift 点几张连在一起的卡片，再点“合成一组”。双击收起的组展开，框上点“收起”再收回去。点组或组的框选中它，可以改名、拆开。只在“改后”里能合。</section>
+  </aside>
+</main>
+<script>
+const P = (k, l) => ({ k, l });
+// 每样组件：名字、做不做事、端口。做事的组件默认有“进入”和“继续”。
+const KIND = {
+  input: { name: '本轮用户消息', act: false, outs: [P('text', '文本')] },
+  history: { name: '历史消息', act: false, outs: [P('messages', '消息列表')] },
+  system: { name: '系统提示', act: false, outs: [P('text', '文本')] },
+  compose: { name: '消息组装', act: false, ins: [P('system', '系统提示'), P('history', '历史消息'), P('currentInput', '本轮输入')], outs: [P('messages', '消息列表')] },
+  tools: { name: '工具定义', act: false, outs: [P('tools', '工具定义')] },
+  loop: { name: '循环历史', act: true, xins: [P('enter', '进入'), P('repeat', '再次执行')], ins: [P('initial', '初始历史'), P('update', '更新历史')], outs: [P('messages', '消息列表')] },
+  llm: { name: 'LLM Call', act: true, ins: [P('messages', '消息列表'), P('tools', '工具定义')], outs: [P('text', '文本'), P('response', '原始响应'), P('toolRequests', '工具请求')] },
+  branch: { name: '是否有工具请求', act: true, xouts: [P('true', '有请求'), P('false', '无请求')], ins: [P('toolRequests', '工具请求')] },
+  use: { name: 'Tool Use', act: true, ins: [P('toolRequests', '工具请求')], outs: [P('results', '工具结果')] },
+  append: { name: '历史回传', act: false, ins: [P('messages', '消息列表'), P('response', '原始响应'), P('results', '工具结果')], outs: [P('messages', '消息列表')] },
+  output: { name: '实际输出', act: true, xouts: [], ins: [P('text', '文本'), P('messages', '消息列表')] },
+  load: { name: '载入会话', act: false, outs: [P('history', '会话历史')] },
+  check: { name: '检查用量', act: true, xouts: [P('over', '超过'), P('under', '没超过')] },
+  cread: { name: '读取上下文', act: false, outs: [P('context', '上下文')] },
+  mcompose: { name: '消息组装', act: false, ins: [P('system', '系统提示'), P('history', '历史消息'), P('currentInput', '本轮输入')], outs: [P('messages', '消息列表')] },
+  ring: { name: '工具循环', nowName: '第五关那一圈（摊开的，这里画成一块）', act: true, block: true, w: 250, xins: [P('enter', '存入初始历史 · 进入')], ins: [P('initial', '存入初始历史 · 初始历史')], xouts: [P('done', '检查下一任务 · 没有下一任务')], outs: [P('text', 'LLM Call · 文本')] },
+  kread: { name: '读取上下文 · 压缩', act: false, outs: [P('context', '上下文')] },
+  split: { name: '划分历史', act: false, ins: [P('context', '上下文')], outs: [P('old', '旧内容'), P('recent', '近期内容')] },
+  kprompt: { name: '系统提示 · 压缩', act: false, outs: [P('text', '文本')] },
+  kcompose: { name: '消息组装 · 压缩', act: false, ins: [P('history', '历史消息'), P('currentInput', '本轮输入')], outs: [P('messages', '消息列表')] },
+  kllm: { name: 'LLM Call · 压缩', act: true, ins: [P('messages', '消息列表')], outs: [P('text', '文本')] },
+  kupdate: { name: '更新上下文', act: true, ins: [P('summary', '摘要'), P('recent', '近期内容')] },
+};
+const E = (f, fp, t, tp, x, learner) => ({ f, fp, t, tp, x, learner });
+const D = (f, fp, t, tp) => E(f, fp, t, tp, false, false);
+const X = (f, fp, t, tp) => E(f, fp, t, tp, true, true);      // 学习者自己接的执行线
+const XP = (f, fp, t, tp) => E(f, fp, t, tp, true, false);    // 现成接好的执行线
+const N = (from, to) => X(from, 'next', to, 'enter');
+const S = (n, tag = '', say = '') => ({ n, tag, say });
+
+const L4POS = {
+  input: [40, 40], history: [40, 150], system: [40, 260], compose: [250, 140], tools: [460, 30], loop: [460, 190],
+  llm: [680, 120], branch: [880, 30], use: [1110, 290], append: [680, 400], output: [1110, 140],
+};
+const L6POS = {
+  load: [30, 40], check: [30, 200], cread: [280, 60], mcompose: [490, 50], ring: [730, 50], output: [1100, 70],
+  kread: [250, 380], split: [460, 360], kprompt: [460, 500], kcompose: [680, 390], kllm: [890, 400], kupdate: [1100, 380],
+};
+const TASK1_DATA = [D('input', 'text', 'compose', 'currentInput'), D('system', 'text', 'compose', 'system'), D('history', 'messages', 'compose', 'history'), D('tools', 'tools', 'llm', 'tools'), D('compose', 'messages', 'llm', 'messages'), D('llm', 'toolRequests', 'use', 'toolRequests'), D('compose', 'messages', 'append', 'messages'), D('llm', 'response', 'append', 'response'), D('use', 'results', 'append', 'results'), D('append', 'messages', 'output', 'messages')];
+const FULL_DATA = [D('input', 'text', 'compose', 'currentInput'), D('system', 'text', 'compose', 'system'), D('history', 'messages', 'compose', 'history'), D('tools', 'tools', 'llm', 'tools'), D('compose', 'messages', 'loop', 'initial'), D('loop', 'messages', 'llm', 'messages'), D('loop', 'messages', 'append', 'messages'), D('llm', 'response', 'append', 'response'), D('llm', 'toolRequests', 'use', 'toolRequests'), D('llm', 'toolRequests', 'branch', 'toolRequests'), D('use', 'results', 'append', 'results'), D('append', 'messages', 'loop', 'update'), D('llm', 'text', 'output', 'text')];
+const L6_DATA = [D('cread', 'context', 'mcompose', 'history'), D('mcompose', 'messages', 'ring', 'initial'), D('ring', 'text', 'output', 'text'), D('kread', 'context', 'split', 'context'), D('split', 'old', 'kcompose', 'history'), D('kprompt', 'text', 'kcompose', 'currentInput'), D('kcompose', 'messages', 'kllm', 'messages'), D('kllm', 'text', 'kupdate', 'summary'), D('split', 'recent', 'kupdate', 'recent')];
+
+const SCENES = {
+  l4t1: {
+    title: '第四关任务 1：递回她手上', pos: L4POS, preset: true,
+    nodes: ['input', 'history', 'system', 'compose', 'tools', 'llm', 'use', 'append', 'output'],
+    data: () => TASK1_DATA,
+    exec: m => m === 'now' ? [N('input', 'history'), N('history', 'system'), N('system', 'compose'), N('compose', 'tools'), N('tools', 'llm'), N('llm', 'use'), N('use', 'append'), N('append', 'output')] : [],
+    start: m => m === 'now' ? { n: 'input', auto: false } : null,
+    grey: () => [],
+    play: m => m === 'now'
+      ? ['input', 'history', 'system', 'compose', 'tools', 'llm', 'use', 'append', 'output'].map(n => S(n))
+      : [S('input', '现做'), S('tools', '现做'), S('history', '现做'), S('system', '现做'), S('compose', '现做'), S('llm'), S('use'), S('append', '现做', '给实际输出'), S('output')],
+    note: m => m === 'now'
+      ? '现在：这一步要接 8 根执行线，按消息走的顺序一个接一个，还要把本轮用户消息勾成起点。'
+      : '改后：一根执行线都不用接。画布上没有执行线，就照数据线排先后，和第 1–3 关一样。播放时只给数据的组件标“现做”。',
+  },
+  l4full: {
+    title: '第四关搭完：看完再回、查完再查', pos: L4POS, preset: true,
+    nodes: ['input', 'history', 'system', 'compose', 'tools', 'loop', 'llm', 'branch', 'use', 'append', 'output'],
+    data: () => FULL_DATA,
+    exec: m => m === 'now'
+      ? [N('input', 'history'), N('history', 'system'), N('system', 'compose'), N('compose', 'tools'), N('tools', 'loop'), N('loop', 'llm'), N('llm', 'branch'), X('branch', 'true', 'use', 'enter'), X('branch', 'false', 'output', 'enter'), N('use', 'append'), X('append', 'next', 'loop', 'repeat')]
+      : [N('loop', 'llm'), N('llm', 'branch'), X('branch', 'true', 'use', 'enter'), X('branch', 'false', 'output', 'enter'), X('use', 'next', 'loop', 'repeat')],
+    start: m => m === 'now' ? { n: 'input', auto: false } : { n: 'loop', auto: true },
+    grey: () => [],
+    play: m => m === 'now'
+      ? [S('input'), S('history'), S('system'), S('compose'), S('tools'), S('loop', '', '存入初始历史'), S('llm'), S('branch', '', '有请求'), S('use'), S('append'), S('loop', '', '再次执行：存入更新历史'), S('llm'), S('branch', '', '无请求'), S('output')]
+      : [S('input', '现做', '给循环历史的初始历史'), S('history', '现做'), S('system', '现做'), S('compose', '现做'), S('loop', '', '起点：存入初始历史'), S('tools', '现做', '给 LLM Call'), S('llm'), S('branch', '', '有请求'), S('use'), S('append', '现做', '给循环历史的再次执行'), S('loop', '', '存入更新历史'), S('tools', '现做', '每圈重新做一份'), S('llm'), S('branch', '', '无请求'), S('output')],
+    note: m => m === 'now'
+      ? '现在：画布上 11 根执行线。学习者任务 1 接 8 根、任务 2 再接 6 根，只给数据的组件也排在线上。'
+      : '改后：只剩做事的五样之间 5 根。没有执行线接进循环历史的“进入”，起点就自动落在它身上。试试“合成一组：叠好的消息”，运行顺序不变。',
+  },
+  l6: {
+    title: '第六关：自动压缩', pos: L6POS, preset: false,
+    nodes: ['load', 'check', 'cread', 'mcompose', 'ring', 'output', 'kread', 'split', 'kprompt', 'kcompose', 'kllm', 'kupdate'],
+    data: () => L6_DATA,
+    exec: m => m === 'now'
+      ? [N('load', 'check'), X('check', 'under', 'cread', 'enter'), X('check', 'over', 'kread', 'enter'), N('kupdate', 'cread'),
+         XP('cread', 'next', 'ring', 'enter'), XP('ring', 'done', 'output', 'enter'), XP('kread', 'next', 'split', 'enter'), XP('split', 'next', 'kprompt', 'enter'), XP('kprompt', 'next', 'kcompose', 'enter'), XP('kcompose', 'next', 'kllm', 'enter'), XP('kllm', 'next', 'kupdate', 'enter')]
+      : [X('check', 'under', 'ring', 'enter'), X('check', 'over', 'kllm', 'enter'), N('kupdate', 'ring'), XP('kllm', 'next', 'kupdate', 'enter'), XP('ring', 'done', 'output', 'enter')],
+    start: m => m === 'now' ? { n: 'load', auto: false } : { n: 'check', auto: true },
+    grey: m => m === 'now' ? [] : ['load'],
+    play: m => m === 'now'
+      ? [S('load', '', '起点（勾的）'), S('check', '', '超过'), S('kread'), S('split'), S('kprompt'), S('kcompose'), S('kllm'), S('kupdate'), S('cread'), S('ring'), S('output')]
+      : [S('check', '', '起点（自动）：超过'), S('kread', '现做'), S('split', '现做', '给消息组装 · 压缩'), S('kprompt', '现做'), S('kcompose', '现做'), S('kllm'), S('kread', '现做', '第二份'), S('split', '现做', '第二份，给更新上下文的近期内容'), S('kupdate'), S('cread', '现做'), S('mcompose', '现做'), S('ring'), S('output')],
+    note: m => m === 'now'
+      ? '现在：学习者要接 4 根执行线（深色的），载入会话勾成起点。虚线是现成接好的。'
+      : '改后：学习者只接 3 根。载入会话的输出没人用，画成灰的，这次不跑；检查用量没人接进来，自己就是起点。第五关那一圈在写便签开头已经合成了“工具循环”。',
+  },
+};
+
+let scene = 'l4full', mode = 'after', groups = [], sel = new Set(), selGroup = null, msg = '';
+let play = null; // { steps, i, timer, visited:Set }
+let nextGroup = 1;
+const svg = document.getElementById('svg');
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+function nameOf(id) { const k = KIND[id]; return mode === 'now' && k.nowName ? k.nowName : k.name; }
+function isExecCard(id) { return mode === 'now' || KIND[id].act; }
+function portsOf(id) {
+  const k = KIND[id], exec = isExecCard(id);
+  const xins = exec ? (k.xins || [P('enter', '进入')]) : [], xouts = exec ? (k.xouts || [P('next', '继续')]) : [];
+  return { left: [...xins.map(p => ({ ...p, x: true })), ...(k.ins || []).map(p => ({ ...p, x: false }))], right: [...xouts.map(p => ({ ...p, x: true })), ...(k.outs || []).map(p => ({ ...p, x: false }))] };
+}
+function place(card, x, y, stack) {
+  const rows = stack ? card.left.length + card.right.length : Math.max(card.left.length, card.right.length, 1);
+  card.x = x; card.y = y; card.h = 30 + rows * 18 + 8;
+  card.left.forEach((p, i) => { p.py = y + 30 + 9 + i * 18; });
+  card.right.forEach((p, i) => { p.py = y + 30 + 9 + (stack ? card.left.length + i : i) * 18; });
+  return card;
+}
+function nodeCard(id) {
+  const [x, y] = SCENES[scene].pos[id], k = KIND[id], ports = portsOf(id);
+  return place({ id, name: nameOf(id), w: k.w || 170, left: ports.left, right: ports.right, stack: !!k.block }, x, y, !!k.block);
+}
+function allEdges() { const sc = SCENES[scene]; return [...sc.data(mode), ...sc.exec(mode)]; }
+function portLabel(id, side, key) { const ps = portsOf(id)[side]; return (ps.find(p => p.k === key) || { l: key }).l; }
+function groupCard(g) {
+  const members = new Set(g.members), left = [], right = [];
+  for (const e of allEdges()) {
+    if (members.has(e.t) && !members.has(e.f)) { const k = e.t + '.' + e.tp; if (!left.some(p => p.k === k && p.x === e.x)) left.push({ k, l: KIND[e.t].name + ' · ' + portLabel(e.t, 'left', e.tp), x: e.x }); }
+    if (members.has(e.f) && !members.has(e.t)) { const k = e.f + '.' + e.fp; if (!right.some(p => p.k === k && p.x === e.x)) right.push({ k, l: KIND[e.f].name + ' · ' + portLabel(e.f, 'right', e.fp), x: e.x }); }
+  }
+  left.sort((a, b) => b.x - a.x); right.sort((a, b) => b.x - a.x);
+  const cards = g.members.map(nodeCard), minX = Math.min(...cards.map(c => c.x)), minY = Math.min(...cards.map(c => c.y)), maxY = Math.max(...cards.map(c => c.y + c.h));
+  const card = { id: 'g:' + g.id, group: g, name: g.name, w: 240, left, right, stack: true };
+  place(card, minX, 0, true);
+  return place(card, minX, Math.max(10, Math.round((minY + maxY) / 2 - card.h / 2)), true);
+}
+function collapsedOf() { const m = {}; groups.filter(g => g.collapsed).forEach(g => g.members.forEach(id => { m[id] = g; })); return m; }
+function groupOf(id) { return groups.find(g => g.members.includes(id)); }
+
+function layout() {
+  const sc = SCENES[scene], hidden = collapsedOf(), cards = {};
+  sc.nodes.forEach(id => { if (!hidden[id]) cards[id] = nodeCard(id); });
+  groups.filter(g => g.collapsed).forEach(g => { cards['g:' + g.id] = groupCard(g); });
+  const edges = [];
+  for (const e of allEdges()) {
+    const fg = hidden[e.f], tg = hidden[e.t];
+    if (fg && fg === tg) continue;
+    const fc = fg ? cards['g:' + fg.id] : cards[e.f], tc = tg ? cards['g:' + tg.id] : cards[e.t];
+    const fk = fg ? e.f + '.' + e.fp : e.fp, tk = tg ? e.t + '.' + e.tp : e.tp;
+    const a = fc.right.find(p => p.k === fk && p.x === e.x), b = tc.left.find(p => p.k === tk && p.x === e.x);
+    if (!a || !b) continue;
+    edges.push({ ...e, x1: fc.x + fc.w, y1: a.py, x2: tc.x, y2: b.py, fc, tc });
+  }
+  return { cards, edges };
+}
+// 往前接的线画成弧线；往回接的线走直角：先往右出来，从两张卡片之间的空当（或者下面）绕回去。
+function route(e, cards, used) {
+  const { x1, y1, x2, y2, fc, tc } = e;
+  if (x2 >= x1 + 30) { const d = Math.max(50, (x2 - x1) / 2); return `M${x1},${y1} C${x1 + d},${y1} ${x2 - d},${y2} ${x2},${y2}`; }
+  const off = e.x ? 0 : 4, sTop = fc.y, sBot = fc.y + fc.h, tBot = tc.y + tc.h, all = Object.values(cards);
+  const lo = Math.min(x1, x2) - 20, hi = Math.max(x1, x2) + 20;
+  const free = y => !all.some(c => c.x < hi && c.x + c.w > lo && c.y < y + 8 && c.y + c.h > y - 8);
+  let ymid;
+  if (y2 < y1 && tBot + 25 < sTop) {
+    const above = all.filter(c => c.x < hi && c.x + c.w > lo && c.y + c.h < sTop);
+    ymid = Math.max(tBot, ...above.map(c => c.y + c.h)) + 22 + off;
+  } else {
+    // 从下面兜：碰到别的卡片就再往下挪。
+    ymid = Math.max(sBot, tBot) + 22 + off;
+    for (let i = 0; i < 4 && !free(ymid); i++) { const hit = all.find(c => c.x < hi && c.x + c.w > lo && c.y < ymid + 8 && c.y + c.h > ymid - 8); ymid = hit.y + hit.h + 18 + off; }
+  }
+  // 和已经画过的线错开一点，免得叠成一根。
+  for (let i = 0; i < 6 && used.y.some(v => Math.abs(v - ymid) < 4); i++) ymid += 6;
+  ymid = Math.min(ymid, 632);
+  let xa = x1 + 14, xb = x2 - 14;
+  for (let i = 0; i < 6 && used.x.some(v => Math.abs(v - xa) < 3); i++) xa += 5;
+  for (let i = 0; i < 6 && used.x.some(v => Math.abs(v - xb) < 3); i++) xb -= 5;
+  xa = Math.min(xa, 1296); xb = Math.max(xb, 4);
+  used.y.push(ymid); used.x.push(xa, xb);
+  return `M${x1},${y1} H${xa} V${ymid} H${xb} V${y2} H${x2}`;
+}
+function portMark(p, px) {
+  return p.x ? `<polygon points="${px - 5},${p.py - 5} ${px + 5},${p.py} ${px - 5},${p.py + 5}" fill="var(--exec)"/>` : `<circle cx="${px}" cy="${p.py}" r="4" fill="#fff" stroke="var(--data)" stroke-width="1.6"/>`;
+}
+function cardSvg(c, cls, extra) {
+  let s = `<g class="card ${cls}" ${c.group ? `data-group="${c.group.id}"` : `data-node="${c.id}"`}>`;
+  s += `<rect class="body" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="8"/>`;
+  if (c.group) s += `<rect class="inner" x="${c.x + 3}" y="${c.y + 3}" width="${c.w - 6}" height="${c.h - 6}" rx="6"/>`;
+  if (cls.includes('act')) s += `<rect x="${c.x}" y="${c.y}" width="6" height="${c.h}" rx="3" fill="var(--exec)"/>`;
+  s += `<text class="title" x="${c.x + 14}" y="${c.y + 19}">${esc(c.name)}</text>`;
+  if (c.group) s += `<text class="plabel" x="${c.x + c.w - 12}" y="${c.y + 19}" text-anchor="end">组 · ${c.group.members.length} 样</text>`;
+  if (c.blockGroup) s += `<text class="plabel" x="${c.x + c.w - 12}" y="${c.y + 19}" text-anchor="end">组</text>`;
+  c.left.forEach(p => { s += portMark(p, c.x) + `<text class="plabel" x="${c.x + 12}" y="${p.py + 4}">${esc(p.l)}</text>`; });
+  c.right.forEach(p => { s += portMark(p, c.x + c.w) + `<text class="plabel" x="${c.x + c.w - 12}" y="${p.py + 4}" text-anchor="end">${esc(p.l)}</text>`; });
+  return s + (extra || '') + '</g>';
+}
+function pill(x, y, text, cls) { const w = 14 + [...text].length * 11.5; return `<g class="${cls}"><rect x="${x}" y="${y}" width="${w}" height="18" rx="9"/><text x="${x + 7}" y="${y + 13}">${esc(text)}</text></g>`; }
+
+function render() {
+  const sc = SCENES[scene], { cards, edges } = layout(), grey = sc.grey(mode), start = sc.start(mode), hidden = collapsedOf();
+  const step = play && play.steps[play.i];
+  let s = `<defs><filter id="raise" x="-10%" y="-10%" width="130%" height="140%"><feDropShadow dx="0" dy="2.5" stdDeviation="2.5" flood-color="#000" flood-opacity=".18"/></filter></defs>`;
+  s += `<rect id="bg" x="0" y="0" width="1300" height="640" fill="transparent"/>`;
+  // 展开的组：浅框
+  groups.filter(g => !g.collapsed).forEach(g => {
+    const cs = g.members.map(nodeCard), x0 = Math.min(...cs.map(c => c.x)) - 14, y0 = Math.min(...cs.map(c => c.y)) - 30, x1 = Math.max(...cs.map(c => c.x + c.w)) + 14, y1 = Math.max(...cs.map(c => c.y + c.h)) + 14;
+    s += `<rect class="frame ${selGroup === g.id ? 'sel' : ''}" data-group="${g.id}" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="12"/>`;
+    s += `<text class="framelabel" x="${x0 + 10}" y="${y0 + 18}">${esc(g.name)}（组）</text><text class="link" data-act="collapse" data-gid="${g.id}" x="${x1 - 10}" y="${y0 + 18}" text-anchor="end">收起</text>`;
+  });
+  const used = { x: [], y: [] };
+  // 执行线先排，走最近的空当。
+  [...edges.filter(e => e.x), ...edges.filter(e => !e.x)].forEach(e => { s += `<path class="edge ${e.x ? 'exec' : 'data'} ${e.x && !e.learner ? 'pre' : ''}" d="${route(e, cards, used)}"/>`; });
+  Object.values(cards).forEach(c => {
+    let cls;
+    if (c.group) cls = 'group';
+    else if (KIND[c.id].block) cls = mode === 'now' ? 'blocknow' : 'group';
+    else cls = mode === 'now' ? 'now' : (KIND[c.id].act ? 'act' : 'data');
+    if (!c.group && KIND[c.id].block && mode !== 'now') c.blockGroup = true;
+    if (!c.group && grey.includes(c.id)) cls += ' grey';
+    if (c.group ? selGroup === c.group.id : sel.has(c.id)) cls += ' sel';
+    const ids = c.group ? c.group.members : [c.id];
+    if (play) { if (step && ids.includes(step.n)) cls += ' lit'; else if (ids.some(id => play.visited.has(id))) cls += ' visited'; }
+    let extra = '';
+    if (!c.group && grey.includes(c.id)) extra += `<text class="greynote" x="${c.x + 14}" y="${c.y + c.h + 15}">没人用，这次不跑</text>`;
+    s += cardSvg(c, cls, extra);
+  });
+  // 起点牌子
+  if (start) {
+    const c = hidden[start.n] ? cards['g:' + hidden[start.n].id] : cards[start.n];
+    if (c) s += pill(c.x, c.y - 22, start.auto ? '起点（自动）' : '勾了：从这里开始运行', 'badge');
+  }
+  // 现做
+  if (step && step.tag) {
+    const c = hidden[step.n] ? cards['g:' + hidden[step.n].id] : cards[step.n];
+    if (c) s += pill(c.x + c.w - 54, c.y - 22, hidden[step.n] ? '组里 · 现做' : '现做', 'tag');
+  }
+  svg.innerHTML = s;
+  // 侧栏
+  document.getElementById('note').textContent = sc.note(mode);
+  const execVisible = edges.filter(e => e.x).length, learner = sc.exec(mode).filter(e => e.learner).length, dataVisible = edges.filter(e => !e.x).length;
+  document.getElementById('nums').innerHTML = `<span>卡片</span><b>${Object.keys(cards).length} 张</b><span>执行线</span><b>${execVisible} 根</b><span>其中学习者自己接的</span><b>${learner} 根</b><span>数据线</span><b>${dataVisible} 根</b>` + (start && !start.auto ? `<span>还要勾起点</span><b>1 处</b>` : '');
+  document.getElementById('legend').innerHTML = legend();
+  document.getElementById('msg').textContent = msg;
+  const can = mode === 'after';
+  document.getElementById('preset').disabled = !can || !sc.preset || groups.some(g => g.name === '叠好的消息');
+  ['merge', 'rename', 'split'].forEach(id => { document.getElementById(id).disabled = !can; });
+  document.getElementById('play').textContent = play && play.timer ? '停下' : '播放一次运行';
+  renderScenes();
+}
+function legend() {
+  const box = (fill, stroke, shadow, strip) => `<svg width="34" height="20"><rect x="2" y="3" width="30" height="14" rx="3" fill="${fill}" stroke="${stroke}" ${shadow ? 'filter="url(#raise)"' : ''}/>${strip ? '<rect x="2" y="3" width="4" height="14" rx="2" fill="#d9822b"/>' : ''}</svg>`;
+  const ln = (stroke, w, dash) => `<svg width="34" height="20"><path d="M2,10 L32,10" stroke="${stroke}" stroke-width="${w}" ${dash ? 'stroke-dasharray="5 3"' : ''}/></svg>`;
+  const rows = mode === 'now'
+    ? [[box('#fff', '#bdb6a8'), '现在所有组件长得一样，都有“进入”和“继续”'], [ln('#d9822b', 2.6), '学习者自己接的执行线'], [ln('#ebb67f', 2, true), '现成接好的执行线'], [ln('#5b8def', 1.5), '数据线']]
+    : [[box('#fff', '#c9c2b5', true, true), '做事的：凸起，带执行色条，有执行端口'], [box('#f1f4f8', '#d3dae3'), '只给数据的：平的、浅色，没有执行端口'], [box('#f6f4ff', '#7a6ff0'), '组：收起来的几样'], [ln('#d9822b', 2.6), '学习者自己接的执行线'], [ln('#ebb67f', 2, true), '现成接好的执行线'], [ln('#5b8def', 1.5), '数据线']];
+  return rows.map(([g, t]) => `<div>${g}<span>${t}</span></div>`).join('');
+}
+function renderScenes() {
+  const bar = document.getElementById('scenes');
+  bar.innerHTML = Object.entries(SCENES).map(([id, sc]) => `<button data-scene="${id}" class="${scene === id ? 'on' : ''}">${sc.title}</button>`).join('') + '<span class="sep"></span>' + [['now', '现在'], ['after', '改后']].map(([m, t]) => `<button data-mode="${m}" class="${mode === m ? 'on' : ''}">${t}</button>`).join('');
+}
+function initGroups() {
+  groups = []; sel = new Set(); selGroup = null;
+  // 第六关“改后”：第五关那一圈在写便签开头已经合成“工具循环”，画成一张组卡片（原型里不展开）。
+}
+function stopPlay() { if (play && play.timer) clearInterval(play.timer); play = null; }
+function switchTo(s, m) { stopPlay(); scene = s; mode = m; initGroups(); msg = ''; resetLog(); render(); }
+function resetLog() { document.getElementById('log').innerHTML = '<li style="color:#888;list-style:none;margin-left:-20px">点“播放一次运行”。</li>'; }
+function writeLog() {
+  const log = document.getElementById('log');
+  log.innerHTML = play.steps.slice(0, play.i + 1).map((st, i) => `<li class="${i === play.i ? 'now' : ''}">${esc(KIND[st.n].name === '工具循环' && mode === 'now' ? '第五关那一圈' : KIND[st.n].name)}${st.tag ? ' · ' + st.tag : ''}${st.say ? '：' + esc(st.say) : ''}</li>`).join('');
+  log.scrollTop = log.scrollHeight;
+}
+
+document.getElementById('play').onclick = () => {
+  if (play && play.timer) { clearInterval(play.timer); play.timer = null; render(); return; }
+  const steps = SCENES[scene].play(mode);
+  play = { steps, i: 0, visited: new Set(), timer: null };
+  writeLog(); render();
+  play.timer = setInterval(() => {
+    play.visited.add(play.steps[play.i].n);
+    if (play.i >= play.steps.length - 1) { clearInterval(play.timer); play.timer = null; msg = '跑完了。'; render(); return; }
+    play.i++; writeLog(); render();
+  }, 850);
+  msg = ''; render();
+};
+function connected(ids) {
+  const set = new Set(ids), seen = new Set([ids[0]]), queue = [ids[0]], es = allEdges();
+  while (queue.length) { const a = queue.shift(); for (const e of es) { const b = e.f === a ? e.t : e.t === a ? e.f : null; if (b && set.has(b) && !seen.has(b)) { seen.add(b); queue.push(b); } } }
+  return seen.size === set.size;
+}
+function makeGroup(ids, name) {
+  if (ids.length < 2) { msg = '至少选两样才能合成一组。'; return false; }
+  const taken = ids.map(id => [id, groupOf(id)]).find(([, g]) => g);
+  if (taken) { msg = `${KIND[taken[0]].name}已经在“${taken[1].name}”组里了。一样组件只能在一个组里。`; return false; }
+  if (ids.some(id => KIND[id].block)) { msg = '“工具循环”已经是一组了，组里不再套组。'; return false; }
+  if (!connected(ids)) { msg = '选中的几样没连在一起，合不成一组。'; return false; }
+  groups.push({ id: 'g' + nextGroup++, name, members: ids, collapsed: true });
+  sel = new Set(); selGroup = null; msg = `合成了“${name}”。收起来以后只露出往外接的口。双击展开。`;
+  return true;
+}
+document.getElementById('preset').onclick = () => { makeGroup(['input', 'history', 'system', 'compose'], '叠好的消息'); render(); };
+document.getElementById('merge').onclick = () => {
+  const ids = [...sel];
+  if (selGroup) { msg = '组里不再套组。先点空白处，再按住 Shift 点卡片。'; render(); return; }
+  if (ids.length >= 2 && !groupOf(ids[0])) { const name = prompt('给这组起个名字', '新的组'); if (name === null) return; makeGroup(ids, name.trim() || '新的组'); }
+  else makeGroup(ids, '');
+  render();
+};
+document.getElementById('rename').onclick = () => {
+  const g = groups.find(x => x.id === selGroup); if (!g) { msg = '先点一下要改名的组。'; render(); return; }
+  const name = prompt('新名字', g.name); if (name && name.trim()) { g.name = name.trim(); msg = '改好了。只改画面，运行不变。'; } render();
+};
+document.getElementById('split').onclick = () => {
+  const g = groups.find(x => x.id === selGroup); if (!g) { msg = '先点一下要拆开的组。'; render(); return; }
+  groups = groups.filter(x => x !== g); selGroup = null; msg = `“${g.name}”拆开了，里面的组件原样摆着。`; render();
+};
+document.getElementById('reset').onclick = () => switchTo(scene, mode);
+document.getElementById('scenes').onclick = ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.scene) switchTo(b.dataset.scene, mode); else if (b.dataset.mode) switchTo(scene, b.dataset.mode);
+};
+svg.addEventListener('click', ev => {
+  const act = ev.target.closest('[data-act]');
+  if (act) { const g = groups.find(x => x.id === act.dataset.gid); if (g) { g.collapsed = true; selGroup = null; msg = ''; } render(); return; }
+  const node = ev.target.closest('[data-node]'), grp = ev.target.closest('[data-group]');
+  if (node) {
+    const id = node.dataset.node; selGroup = null;
+    if (ev.shiftKey) { sel.has(id) ? sel.delete(id) : sel.add(id); } else sel = new Set([id]);
+    msg = sel.size > 1 ? `选了 ${sel.size} 样。点“合成一组”。` : (mode === 'after' ? (KIND[id].act ? `${KIND[id].name}：做事的组件。` : `${KIND[id].name}：只给数据，谁要用就在谁动手前现做一份。`) : '');
+  } else if (grp) { selGroup = grp.dataset.group; sel = new Set(); msg = '选中了这组。可以改名、拆开，双击收起的组展开。'; }
+  else { sel = new Set(); selGroup = null; msg = ''; }
+  render();
+});
+svg.addEventListener('dblclick', ev => {
+  const grp = ev.target.closest('.card[data-group]'); if (!grp) return;
+  const g = groups.find(x => x.id === grp.dataset.group); if (g) { g.collapsed = false; msg = '展开了。框上点“收起”再收回去。'; render(); }
+});
+switchTo('l4full', 'after');
+</script>
+</body>
+</html>

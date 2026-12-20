@@ -131,7 +131,7 @@ it('第一关先放开场剧情，再介绍 LLM Call；连上模型以后有人�
   fireEvent.click(view.getByRole('button', { name: '看好了' })); expect(view.queryByRole('dialog')).toBeNull();
   expect(view.container.querySelector('.guide-finished')?.textContent).toContain('任务 1 完成');
   fireEvent.click(view.getByRole('button', { name: '再看一遍完成页' })); expect(title()).toBe('任务 1 完成'); fireEvent.click(view.getByRole('button', { name: '看好了' }));
-  fireEvent.click(view.getByRole('button', { name: '重看开场' }));
+  fireEvent.click(view.getByRole('button', { name: '随手查' })); fireEvent.click(view.getByRole('button', { name: '重看开场' }));
   await waitFor(() => expect(title()).toBe('第一关 · 开业第一天'));
 });
 

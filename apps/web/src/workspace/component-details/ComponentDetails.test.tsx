@@ -112,3 +112,11 @@ it('keeps display-name-only commits outside semantic identity, while config and 
   expect(configurationCommitIsSemantic({ ...named, next: { ...named.next, config: { ...named.next.config, maxOutputTokens: 1024 } } })).toBe(true);
   expect(configurationCommitIsSemantic({ ...named, next: { ...named.next, entryNodeId: 'call' } })).toBe(true);
 });
+it('跟着任务走的关卡里，历史消息只列出来看，没有“查看和修改历史”；旧形式还能改', () => {
+  const p = props('past'), shared = vi.fn(), history = [{ role: 'user' as const, content: '上一封信' }, { role: 'assistant' as const, content: '上一封回信' }];
+  const guided = { ...p, shared: { ...p.shared, target: { kind: 'teaching' as const, round: 2, currentInput: '这次的信', history } }, letter: { title: '这次的来信', scope: '客人写的，不能改', text: '这次的信' } };
+  const view = render(<ComponentDetails {...guided} onRequestSharedSettings={shared} />);
+  expect(view.getByText('上一封回信')).toBeTruthy(); expect(view.getByText('之前的信和回信，这里只能看')).toBeTruthy(); expect(view.queryByRole('button', { name: '查看和修改历史' })).toBeNull();
+  view.unmount();
+  const old = render(<ComponentDetails {...p} onRequestSharedSettings={shared} />); fireEvent.click(old.getByRole('button', { name: '查看和修改历史' })); expect(shared).toHaveBeenCalledWith('input');
+});
