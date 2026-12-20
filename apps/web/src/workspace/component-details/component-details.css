@@ -19,6 +19,8 @@
 .detail-emblem svg { width: 24px; height: 24px; }
 .component-details .detail-close { display: grid; place-items: center; flex: none; margin-left: auto; width: 38px; height: 38px; min-height: 0; padding: 0; border: 0; background: transparent; color: var(--ink-muted); }
 .component-details .detail-close:hover { background: var(--bg-hover); color: var(--ink); }
+.component-details .detail-meet { flex: none; margin-left: auto; min-height: 30px; padding: 4px 10px; font-size: 13px; }
+.component-details .detail-meet + .detail-close { margin-left: 0; }
 .detail-tabs { display: flex; gap: 7px; border-bottom: 1px solid var(--workshop-line); padding: 0 26px; flex: none; }
 .component-details .detail-tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; background: transparent; padding: 10px 20px; color: var(--workshop-muted); font-weight: 650; }
 .component-details .detail-tabs button[aria-selected=true] { color: var(--workshop-primary); border-bottom-color: var(--workshop-primary); background: color-mix(in srgb,var(--workshop-primary),transparent 95%); }

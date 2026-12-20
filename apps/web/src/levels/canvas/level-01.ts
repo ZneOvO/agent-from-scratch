@@ -19,7 +19,7 @@ export const levelOne: GuidedLevel = {
       title: '接通电话线', stamp: ['线通了'],
       teach: 'LLM Call 就是这根电话线：你的话从左边进去，回答从右边出来。电话那头是大语言模型（LLM），会读会写的程序，DeepSeek、GPT 都是。',
       learned: 'LLM Call 把你的话交给模型，再把回答拿回来。接线不花钱，打电话才花。',
-      opens: [MODEL], fresh: [],
+      opens: [MODEL], fresh: [], meet: [MODEL],
       figure: ({ graph, connected }) => [{ box: '你的话', on: false }, { arrow: '→', on: connected }, { box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: connected }, { box: '回答', on: false }],
       steps: [
         { id: 'add-model', text: '把 LLM Call 放到画布上', hint: '在左边的组件箱里点一下它，或者拖到画布上。', help: { does: 'add', kinds: [MODEL] }, done: ({ graph }) => has(graph, MODEL) },

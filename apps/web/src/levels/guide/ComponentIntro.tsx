@@ -1,0 +1,99 @@
+import { useMemo, useState } from 'react';
+import { CenterDialog } from '../../ui/CenterDialog';
+import { ComponentIcon } from '../../editor/sharedcanvas/ComponentGraphic';
+import { componentAppearance, portName, portTaught } from '../../editor/sharedcanvas/visual-model';
+import { TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
+import { COMPONENT_INTROS, createComponentsMet } from './component-intros';
+import type { IntroPort } from './component-intros';
+import './component-intro.css';
+
+/** 一个组件这一关看得见的端口。执行线的出口算输出，`control` 标出来，画法不一样。 */
+export interface IntroPorts {
+  readonly inputs: readonly { name: string; control?: boolean }[];
+  readonly outputs: readonly { name: string; control?: boolean }[];
+}
+
+/** 画布关（第 1–4 关）：组件定义里的端口，去掉每个组件都有的“进入”“继续”，再去掉这一关还没教的。 */
+export function teachingIntroPorts(kind: string, level: number): IntroPorts {
+  const ports = TEACHING_COMPONENTS.find(item => item.kind === kind)?.ports.filter(port => port.name !== 'enter' && port.name !== 'next' && portTaught(kind, port, level)) ?? [];
+  const pick = (direction: 'input' | 'output') => ports.filter(port => port.direction === direction).map(port => ({ name: port.name, control: port.type === 'control' }));
+  return { inputs: pick('input'), outputs: pick('output') };
+}
+/** 会话关（第 5 关起）：能力定义里的数据端口，加上“继续”以外的出口。 */
+export function sessionIntroPorts(definitions: readonly { id: string; inputs: readonly { name: string }[]; outputs: readonly { name: string }[]; exits: readonly string[] }[], kind: string): IntroPorts {
+  const definition = definitions.find(item => item.id === kind);
+  return {
+    inputs: definition?.inputs.map(port => ({ name: port.name })) ?? [],
+    outputs: [...definition?.outputs.map(port => ({ name: port.name })) ?? [], ...definition?.exits.filter(exit => exit !== 'next').map(exit => ({ name: exit, control: true })) ?? []],
+  };
+}
+
+/** 示意图：组件在中间，左边是收的端口，右边是给的端口。只是画出来看，不能拖、不能接。 */
+export function IntroSpecimen({ kind, ports }: { kind: string; ports: IntroPorts }) {
+  const intro = COMPONENT_INTROS[kind], appearance = componentAppearance(kind);
+  const label = (name: string, list: readonly IntroPort[] | undefined) => list?.find(item => item.port === name)?.label ?? portName(kind, name);
+  return <figure className="intro-specimen" data-tone={appearance.tone} aria-label={`${intro?.title ?? kind}的样子`}>
+    <ul className="intro-ports" data-side="in" aria-label="收">{ports.inputs.map(port => <li key={port.name} data-control={port.control || undefined}>{label(port.name, intro?.takes)}</li>)}</ul>
+    <div className="intro-body"><span className="intro-icon" aria-hidden="true"><ComponentIcon kind={kind} /></span><strong>{intro?.title ?? kind}</strong><small>{appearance.caption}</small></div>
+    <ul className="intro-ports" data-side="out" aria-label="给">{ports.outputs.map(port => <li key={port.name} data-control={port.control || undefined}>{label(port.name, intro?.gives)}</li>)}</ul>
+  </figure>;
+}
+
+function PortList({ kind, heading, items, ports, none }: { kind: string; heading: string; items: readonly IntroPort[]; ports: IntroPorts['inputs']; none: string | undefined }) {
+  const shown = items.filter(item => ports.some(port => port.name === item.port));
+  if (!shown.length && !none) return null;
+  return <section><h3>{heading}</h3>{shown.length ? <ul>{shown.map(item => <li key={item.port}><strong>{item.label ?? portName(kind, item.port)}</strong>：{item.text}</li>)}</ul> : <p>{none}</p>}</section>;
+}
+
+/** 一个组件一页：长什么样、在驿站里比作什么、收什么、给什么。 */
+export function ComponentIntroPage({ kind, ports }: { kind: string; ports: IntroPorts }) {
+  const intro = COMPONENT_INTROS[kind];
+  if (!intro) return null;
+  return <div className="intro-page">
+    <IntroSpecimen kind={kind} ports={ports} />
+    <section className="intro-like"><h3>在驿站里</h3><p>{intro.like}</p></section>
+    <div className="intro-columns">
+      <PortList kind={kind} heading="收什么" items={intro.takes} ports={ports.inputs} none={intro.takesNone} />
+      <PortList kind={kind} heading="给什么" items={intro.gives} ports={ports.outputs} none={intro.givesNone} />
+    </div>
+  </div>;
+}
+
+interface IntroDialogProps { kinds: readonly string[]; ports(kind: string): IntroPorts; replay: boolean; close(): void }
+function ComponentIntroDialog({ kinds, ports, replay, close }: IntroDialogProps) {
+  const [at, setAt] = useState(0), kind = kinds[Math.min(at, kinds.length - 1)]!, last = at >= kinds.length - 1;
+  return <CenterDialog className="intro-dialog" kicker={replay ? '组件介绍' : kinds.length > 1 ? `新组件 ${at + 1} / ${kinds.length}` : '新组件'} title={COMPONENT_INTROS[kind]?.title ?? kind} close={close}
+    actions={<>{at > 0 && <button type="button" onClick={() => setAt(at - 1)}>上一个</button>}{last
+      ? <button type="button" className="primary" data-autofocus onClick={close}>{replay ? '看好了' : '知道了'}</button>
+      : <button type="button" className="primary" data-autofocus onClick={() => setAt(at + 1)}>下一个</button>}</>}>
+    <ComponentIntroPage key={kind} kind={kind} ports={ports(kind)} />
+  </CenterDialog>;
+}
+
+/**
+ * 新组件的介绍（访谈记录意见 5）。`due` 是这个任务新出现的组件；`ready` 时，没看过的自动一页一页放。
+ * 看完记成看过，交出 `flash`，让组件箱或画布上的新组件闪一下。`show` 是在组件详情里再看一页。
+ */
+export function useComponentIntros({ due, ready, storageKey, ports }: { due: readonly string[]; ready: boolean; storageKey?: string | undefined; ports(kind: string): IntroPorts }) {
+  const met = useMemo(() => createComponentsMet(storageKey), [storageKey]);
+  const [replaying, setReplaying] = useState<string | null>(null);
+  const [flash, setFlash] = useState<readonly string[]>([]);
+  // 只为让关掉以后重新算一遍：记成看过的东西在存储里。
+  const [, setClosed] = useState(0);
+  const pending = due.filter(kind => COMPONENT_INTROS[kind] && !met.has(kind));
+  const auto = ready && pending.length > 0, open = auto || replaying !== null;
+  const close = () => {
+    if (replaying !== null) { setReplaying(null); return; }
+    met.mark(pending); setFlash(pending); setClosed(count => count + 1);
+  };
+  return {
+    open,
+    dialog: open ? <ComponentIntroDialog key={replaying ?? pending.join(' ')} kinds={replaying !== null ? [replaying] : pending} replay={replaying !== null} ports={ports} close={close} /> : null,
+    /** 这个组件有没有介绍页。 */
+    has: (kind: string) => !!COMPONENT_INTROS[kind],
+    show: (kind: string) => { if (COMPONENT_INTROS[kind]) setReplaying(kind); },
+    flash,
+    /** 闪完了。 */
+    flashed: () => setFlash([]),
+  };
+}

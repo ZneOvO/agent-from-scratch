@@ -3,6 +3,7 @@ import { expect, test as base } from '@playwright/test';
 import type { Page, Route } from '@playwright/test';
 import type { Message } from '@agent-learning/contracts';
 import { demoScript } from '../../apps/web/src/demo/script';
+import { COMPONENTS_MET_KEY, DEMO_COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../../apps/web/src/levels/guide/component-intros';
 import type { ReplayReply } from '../../packages/integrations/src/replay';
 import { passLevels } from './pass-levels';
 import type { ApiCall } from './pass-levels';
@@ -48,7 +49,8 @@ export const test = base.extend<{ model: FakeModel; blocked: string[] }>({
   model: [async ({ context, baseURL, blocked }, use) => {
     const model = new FakeModel(), outside: string[] = [], problems: string[] = [];
     // 第 1–5 关的开场和收尾先记成看过，免得每个测试都要先关一次剧情对话框。要看剧情的测试自己清掉这条记录。
-    await context.addInitScript(names => {
+    // 新组件的介绍页也先记成看过。要看介绍的测试自己清掉这条记录。
+    await context.addInitScript(({ names, kinds, met }) => {
       // 打开网址之前的空白页不让读 localStorage。
       if (location.origin === 'null') return;
       // 员工先选好第一位，不然第一次接通模型会弹出选人的窗口。要测选人的用例自己清掉。
@@ -58,13 +60,16 @@ export const test = base.extend<{ model: FakeModel; blocked: string[] }>({
         try { seen = JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { /* 记录坏了就当没有。 */ }
         localStorage.setItem(key, JSON.stringify([...new Set([...(Array.isArray(seen) ? seen : []), ...names])]));
       }
-    }, STORY_SEEN);
+      for (const key of met) if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(kinds));
+    }, { names: STORY_SEEN, kinds: INTRODUCED_KINDS, met: [COMPONENTS_MET_KEY, DEMO_COMPONENTS_MET_KEY] });
     await context.route(url => url.origin !== new URL(baseURL!).origin, route => {
       const url = new URL(route.request().url());
       if (url.origin === 'https://api.deepseek.com' && url.pathname === '/chat/completions') return model.handle(route);
       outside.push(url.href); return route.abort();
     });
     context.on('page', page => {
+      // 任务完成弹的中心窗只是看的，看完关掉。它挡着后面的点击，所以出现了就先替学习者点“看好了”。
+      void page.addLocatorHandler(page.locator('dialog.task-done-dialog[open]'), async overlay => { await overlay.getByRole('button', { name: '看好了' }).click(); });
       page.on('pageerror', error => problems.push(error.message));
       page.on('console', message => { if (/Content Security Policy/i.test(message.text()) && !blocked.some(item => message.text().includes(item))) problems.push(message.text()); });
     });

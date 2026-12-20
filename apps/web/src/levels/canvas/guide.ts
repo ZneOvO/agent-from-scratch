@@ -97,6 +97,8 @@ export interface GuideTask {
   readonly learned: string;
   /** 这个任务里组件箱有哪些组件，其中哪些是新来的。 */
   readonly opens: readonly string[]; readonly fresh: readonly string[];
+  /** 进这个任务时要介绍的组件，一个一页（访谈记录意见 5）。不写就是 fresh；第一关第一个任务的 LLM Call 不算新来的，也要介绍。 */
+  readonly meet?: readonly string[];
   /** 这个任务怎么算跑通：第几轮练习，或者最后的通关检验。不用运行的任务不写。 */
   readonly run?: number | 'final';
   /** 做完以后多一个按钮：把这次的信和回信放进聊天记录，再进下一个任务。这里是按钮上的字。 */

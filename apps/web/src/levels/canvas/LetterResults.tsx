@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { CenterDialog } from '../../ui/CenterDialog';
 import { reasoningText } from '@agent-learning/contracts';
 import type { ExecutionEvidence } from '@agent-learning/contracts';
 import { Reasoning } from '../../components/Reasoning';
@@ -6,8 +8,22 @@ import { UsageLine } from '../../context/ContextView';
 import type { CanvasRunView } from '../../workspace/canvas-api';
 import { StructuredValue } from '../../workspace/component-details/StructuredValue';
 import { BeforeAfter } from '../guide/BeforeAfter';
+import '../guide/task-done.css';
 
 const noCalls: ExecutionEvidence['modelCalls'] = [];
+type Compare = { before: string; after: string; was: string | null; missing: string; empty?: string };
+
+/** 回信本身：有前后对照就两次并排放，没有就只放这一次的回信。右边的运行结果、“放大看”和任务完成页都用它。 */
+export function LetterReply(p: { run: CanvasRunView; model: string | null; modelCalls?: ExecutionEvidence['modelCalls'] | undefined; compare?: Compare | undefined }) {
+  const outputs = p.run.report?.outputs, entries = outputs && typeof outputs === 'object' ? Object.entries(outputs) : [];
+  const answer = entries.length === 1 && typeof entries[0]![1] === 'string' ? entries[0]![1] as string : null;
+  const reasoning = <Reasoning text={reasoningText(p.modelCalls?.at(-1)?.response.message ?? {})} />;
+  if (p.compare) return <>{reasoning}<BeforeAfter
+    before={{ label: p.compare.before, content: p.compare.was === null ? null : <pre>{p.compare.was || '（空）'}</pre>, missing: p.compare.missing }}
+    after={{ label: `${p.compare.after}${p.model ? `（${p.model}）` : ''}`, content: answer !== null ? <pre>{answer || p.compare.empty || '（空）'}</pre> : <StructuredValue key={p.run.runId} value={outputs ?? {}} label="收到的结果" expanded /> }} /></>;
+  return answer !== null ? <div className="letter-answer"><small>回信 · 模型的回复{p.model && `（${p.model}）`}</small>{reasoning}<pre>{answer || '（空）'}</pre></div> : <StructuredValue key={p.run.runId} value={outputs ?? {}} label="收到的结果" expanded />;
+}
+
 /** 跟着任务走的关卡用的运行结果：回信放最大，来信只是提一句。真实的回信只标模型，不标员工。 */
 export function LetterResults(p: {
   run: CanvasRunView | null;
@@ -21,22 +37,24 @@ export function LetterResults(p: {
   explainTokens: boolean;
   inspectModel(): void;
   /** 前后对照：这封信先前跑过的那次（was，没跑过是 null）和这一次并排放。 */
-  compare?: { before: string; after: string; was: string | null; missing: string; empty?: string };
+  compare?: Compare;
   children: ReactNode;
 }) {
-  const outputs = p.run?.report?.outputs, entries = outputs && typeof outputs === 'object' ? Object.entries(outputs) : [];
-  const answer = entries.length === 1 && typeof entries[0]![1] === 'string' ? entries[0]![1] as string : null;
+  // 右边一栏窄，回信和对照能放到屏幕中间看（访谈记录意见 6）。
+  const [big, setBig] = useState(false);
+  const run = p.run, outputs = run?.report?.outputs;
+  const reply = run && outputs ? <LetterReply run={run} model={p.model} modelCalls={p.modelCalls} compare={p.compare} /> : null;
   return <div className="letter-results">
-    {p.run && outputs ? <>
+    {reply ? <>
       <p className="letter-asked">{p.label}：{p.letter}</p>
-      {p.compare ? <><Reasoning text={reasoningText(p.modelCalls?.at(-1)?.response.message ?? {})} /><BeforeAfter
-        before={{ label: p.compare.before, content: p.compare.was === null ? null : <pre>{p.compare.was || '（空）'}</pre>, missing: p.compare.missing }}
-        after={{ label: `${p.compare.after}${p.model ? `（${p.model}）` : ''}`, content: answer !== null ? <pre>{answer || p.compare.empty || '（空）'}</pre> : <StructuredValue key={p.run.runId} value={outputs} label="收到的结果" expanded /> }} /></>
-      : answer !== null ? <div className="letter-answer"><small>回信 · 模型的回复{p.model && `（${p.model}）`}</small><Reasoning text={reasoningText(p.modelCalls?.at(-1)?.response.message ?? {})} /><pre>{answer || '（空）'}</pre></div> : <StructuredValue key={p.run.runId} value={outputs} label="收到的结果" expanded />}
+      {reply}
       <UsageLine calls={p.modelCalls ?? noCalls} />
       {p.explainTokens && <p className="letter-asked">token 是模型算长度的单位，大约一两个汉字算 1 个。话费就按它算。</p>}
-      <button type="button" onClick={p.inspectModel}>看模型收到了什么</button>
+      <div className="letter-actions"><button type="button" onClick={() => setBig(true)}>放大看</button><button type="button" onClick={p.inspectModel}>看模型收到了什么</button></div>
     </> : <div className="ui-empty"><strong>{p.running ? '正在等回信' : '还没有回信'}</strong><span>{p.running ? '回答到了就显示在这里。' : p.run ? '这次运行没有得到回答。' : '点“运行”后，这里会显示模型的回答。'}</span></div>}
+    {big && reply && <CenterDialog className="letter-big" kicker="运行结果" title="这次的回信" close={() => setBig(false)}>
+      <div className="letter-results"><p className="letter-asked">{p.label}：{p.letter}</p>{reply}</div>
+    </CenterDialog>}
     {p.children}
   </div>;
 }

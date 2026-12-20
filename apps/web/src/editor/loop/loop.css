@@ -27,6 +27,11 @@
 .loop-node:target { outline: 2px solid var(--accent); }
 .loop-node header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .loop-node header > div { min-width: 0; overflow-wrap: anywhere; }
+/* “看介绍”：再看一遍这个组件的介绍页（访谈记录意见 5）。 */
+.loop-node header .loop-meet { flex: none; margin-left: auto; min-height: 28px; padding: 3px 10px; font-size: 12px; }
+/* 介绍页看完，新放上的组件闪两下：一圈光往外散，和组件箱里的一样。减少动态效果时时长是 0。 */
+.loop-editor .loop-node[data-flash] { animation: loop-node-flash var(--dur-confirm) var(--ease) 2; }
+@keyframes loop-node-flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent), var(--shadow-node); } 100% { box-shadow: 0 0 0 12px transparent, var(--shadow-node); } }
 .loop-icon { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 12px; background: var(--tone-control-soft); color: var(--tone-control); font-size: 24px; }
 .loop-control { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
 .loop-port-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

@@ -1,0 +1,45 @@
+/* 新组件的介绍页（访谈记录意见 5），放在通用的中心弹窗里。 */
+.intro-dialog.center-dialog { width: min(600px, calc(100vw - 32px)); }
+.intro-page { display: grid; gap: 16px; }
+.intro-page h3 { margin: 0 0 4px; color: var(--ink-muted); font-size: 12px; font-weight: 600; }
+.intro-page p { margin: 0; }
+.intro-page ul { margin: 0; padding-left: 18px; }
+.intro-page li + li { margin-top: 2px; }
+.intro-like p { font-size: 15px; line-height: 1.7; }
+.intro-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; }
+.intro-columns section { min-width: 0; }
+
+/* 示意图：和画布上的组件一个意思，但不能拖、不能接。 */
+.intro-specimen { --intro-accent: var(--tone-data); --intro-soft: var(--tone-data-soft); --intro-ink: var(--tone-data-ink);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, auto) minmax(0, 1fr); align-items: center; margin: 0; padding: 18px 12px; border-radius: var(--radius-lg); background: var(--bg-subtle); }
+.intro-specimen[data-tone=tool] { --intro-accent: var(--tone-tool); --intro-soft: var(--tone-tool-soft); --intro-ink: var(--tone-tool-ink); }
+.intro-specimen[data-tone=control] { --intro-accent: var(--tone-control); --intro-soft: var(--tone-control-soft); --intro-ink: var(--tone-control-ink); }
+.intro-specimen[data-tone=result] { --intro-accent: var(--tone-result); --intro-soft: var(--tone-result-soft); --intro-ink: var(--tone-result-ink); }
+.intro-body { display: grid; justify-items: center; gap: 2px; padding: 12px 14px; border: 1.5px solid var(--intro-accent); border-radius: 12px; background: var(--bg-surface); box-shadow: var(--shadow-node); text-align: center; }
+.intro-body strong { font-size: 14px; }
+.intro-body small { max-width: 180px; color: var(--ink-muted); font-size: 12px; line-height: 1.4; }
+.intro-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--intro-soft); color: var(--intro-accent); }
+.intro-icon svg { width: 20px; height: 20px; }
+.intro-ports { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.intro-ports[data-side=in] { justify-items: end; }
+.intro-ports[data-side=out] { justify-items: start; }
+.intro-ports li { position: relative; max-width: 100%; padding: 1px 8px; border-radius: 999px; background: var(--bg-surface); color: var(--intro-ink); font-size: 12px; line-height: 20px; overflow-wrap: anywhere; }
+/* 端口连到组件上的那一小段线和圆点。 */
+.intro-ports li::after { content: ""; position: absolute; top: 50%; width: 12px; border-top: 1.5px solid var(--intro-accent); }
+.intro-ports li::before { content: ""; position: absolute; top: 50%; width: 8px; height: 8px; border: 1.5px solid var(--intro-accent); border-radius: 50%; background: var(--bg-surface); translate: 0 -50%; z-index: 1; }
+.intro-ports[data-side=in] li { margin-right: 14px; }
+.intro-ports[data-side=in] li::after { right: -14px; }
+.intro-ports[data-side=in] li::before { right: -19px; }
+.intro-ports[data-side=out] li { margin-left: 14px; }
+.intro-ports[data-side=out] li::after { left: -14px; }
+.intro-ports[data-side=out] li::before { left: -19px; }
+/* 执行线：实心的小三角，和数据端口分开。 */
+.intro-ports li[data-control] { color: var(--tone-control-ink); }
+.intro-ports li[data-control]::after { border-top-style: dashed; border-top-color: var(--tone-control); }
+.intro-ports li[data-control]::before { border-radius: 2px; border-color: var(--tone-control); background: var(--tone-control); rotate: 45deg; }
+@media (max-width: 520px) {
+  .intro-specimen { grid-template-columns: 1fr; gap: 10px; }
+  .intro-ports[data-side] { justify-items: center; }
+  .intro-ports li { margin: 0 !important; }
+  .intro-ports li::before, .intro-ports li::after { display: none; }
+}

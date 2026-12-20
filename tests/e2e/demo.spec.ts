@@ -144,7 +144,7 @@ async function helpThrough(page: Page, stop?: string) {
     if (said.includes('这个任务做完了') || (target && await target.count() && await target.first().getAttribute('data-state') !== 'later')) return;
     await expect(helper, `这一步没有能按的“帮我做这一步”：${said}`).toBeEnabled({ timeout: 120_000 }); await helper.click();
     await expect(announce, `点了“帮我做这一步”，这一步没做完：${said}`).not.toHaveText(said, { timeout: 120_000 });
-    if (await view.isVisible()) { const title = (await view.getAttribute('aria-label'))!; await view.getByRole('button', { name: '关闭' }).click(); await expect(page.getByRole('dialog', { name: title, exact: true })).toHaveCount(0); }
+    if (await view.isVisible()) { const title = (await view.locator('h2').textContent())!; await view.getByRole('button', { name: '关闭' }).click(); await expect(page.getByRole('dialog', { name: title, exact: true })).toHaveCount(0); }
   }
   throw new Error('一个任务点了 30 次“帮我做这一步”还没做完');
 }
