@@ -28,7 +28,7 @@ describe('演示回放：第 1–4 关', () => {
     for (const levelId of CANVAS_LEVEL_IDS) {
       expect((await h.ok(`/canvas/levels/${levelId}/tasks`)).passed, levelId).toBe(true);
       for (const task of getCanvasTaskSet(levelId)!.cases) {
-        const { run } = await h.ok<{ run: CanvasRunView | null }>('/canvas/latest-attempt', { canvasVersion: '2.0.0', workspaceId, levelId, scope: { kind: 'case', taskSetVersion: '7.0.0', caseId: task.caseId } });
+        const { run } = await h.ok<{ run: CanvasRunView | null }>('/canvas/latest-attempt', { canvasVersion: '2.0.0', workspaceId, levelId, scope: { kind: 'case', taskSetVersion: '8.0.0', caseId: task.caseId } });
         expect(run?.evaluation?.outcome, `${levelId}/${task.caseId}`).toBe('success'); expect(String(run?.report?.outputs.result ?? '').length).toBeGreaterThan(0);
       }
     }

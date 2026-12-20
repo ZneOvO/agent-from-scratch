@@ -85,6 +85,7 @@
 .guide-steps li[data-state=now] > i { border-color:var(--accent); background:var(--accent); color:var(--ink-on-accent); }
 .guide-steps li[data-state=now] strong { font-size:14px; font-weight:600; }
 .guide-steps li[data-state=now] p { margin-top:3px; color:var(--ink-2); }
+.guide-steps li[data-state=now] p.guide-step-lead { margin:0 0 8px; padding-bottom:8px; border-bottom:1px solid var(--line-soft); }
 .guide-ticked { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .guide-steps details { margin-top:6px; }
 .guide-body summary { color:var(--accent); font-weight:600; cursor:pointer; }

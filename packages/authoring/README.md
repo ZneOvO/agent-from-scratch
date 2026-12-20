@@ -71,11 +71,13 @@
 - **画布专用**（`canvas.ts`）：
   - 节点 id 不能含 `/`；必须有"实际输出"节点。
   - `llm.call` 的 `messages` 和 `text` 只能接一个；"实际输出"只能接一种输入；一个输入只能有一个来源；一个控制出口只能有一个去向。
-  - 图里有 `history.loop`、`branch.tools`、`messages.appendToolResults` 时，必须有学习者接的控制线（`EXPLICIT_CONTROL_REQUIRED`）。
+  - 只给数据的组件（`DATA_ONLY_KINDS`，见 `packages/capabilities/src/teaching.ts`）没有控制端口。图里有 `history.loop`、`branch.tools` 时，必须有学习者接的控制线（`EXPLICIT_CONTROL_REQUIRED`）。
+  - 有控制线时起点自动定：做事的组件里没有控制线接进 `enter` 的那一个（`canvasStarts`）。有两个报 `CANVAS_ENTRY_MULTIPLE`，一个都没有报 `CANVAS_ENTRY_CYCLE`。`entryNodeId` 字段留着，不再读。起点是 `history.loop` 时入口是它的 `/init`。
+  - 有控制线时，排数据组件（`arrange.ts` 的 `arrangeDataComponents`）把没接控制线的只给数据组件按数据线排好，插在每个用它的做事组件前面；两个做事组件都用，就复制一份，id 是 `原编号:用它的组件`；没人用的不编译。插进去的控制线在 sourceMap 里 `role` 是 `data-order`、`userEdgeId` 是 `null`。
   - 没有控制线时按数据依赖排序执行，只编译"实际输出"依赖到的节点，且只能有一个"实际输出"。
   - `history.loop` 翻译成两个 `state.write` 加一个 `history.read`；"实际输出"翻译成 `finish`。
 - **画布运行上限**（`canvas.ts:11`）：模型调用是 2–6 的整数，默认 4；工具调用固定 4 次；时长固定 300 000 毫秒。
-- **`methodHash`**（`canvas.ts:143`）：节点、连线、绑定排序后计算；连线 id 不参与；没有控制线时入口记为 `null`；编辑器状态和任务输入不参与。依赖快照、共享配置、上限参与。
+- **`methodHash`**（`canvas.ts:143`）：节点、连线、绑定排序后计算；连线 id 不参与；入口一律记为 `null`（起点由控制线推出来）；编辑器状态和任务输入不参与。依赖快照、共享配置、上限参与。
 - **配置指纹**（`session.ts:18`）：包含方案、展开后的程序（Agent、绑定、依赖快照的内容、循环区域、输入可用性）和上限；不含源码位置和依赖的 `digest`。`execution-profile/` 资源只取固定的 10 个字段，不含题目和判分配置。
 
 ## 测试

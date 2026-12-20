@@ -26,7 +26,7 @@ function bindings(tools: boolean): CanvasGraph['bindings'] {
 }
 // 输出上限用现在新建组件的默认值。用旧的小上限的话，页面打开草稿时会自动把它调大，方案就和准备阶段通过的那份对不上了。
 const llm = (tools: boolean) => ({ bindingId: 'model', maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, tools: [], requiredCapabilities: tools ? ['streaming', 'toolCalls'] : ['streaming'] });
-const graph = (nodes: CanvasNode[], edges: CanvasEdge[], tools: boolean, entryNodeId: string | null = null): CanvasGraph => ({ version: '2.0.0', nodes, edges, entryNodeId, bindings: bindings(tools) });
+const graph = (nodes: CanvasNode[], edges: CanvasEdge[], tools: boolean): CanvasGraph => ({ version: '2.0.0', nodes, edges, entryNodeId: null, bindings: bindings(tools) });
 
 function connectModel(): CanvasGraph {
   return graph([node('current', 'input.current'), node('call', 'llm.call', llm(false)), node('output', 'output')], [edge('input', 'current', 'text', 'call', 'text'), edge('answer', 'call', 'text', 'output', 'text')], false);
@@ -53,10 +53,9 @@ function callTools(): CanvasGraph {
 function loopReturn(): CanvasGraph {
   const parts = toolParts();
   parts.nodes.push(node('append', 'messages.appendToolResults'));
+  // 没有判断和循环，不接执行线：系统按数据线排先后。
   const edges = [...parts.edges.filter(item => item.id !== 'call-output'), edge('messages-append', 'compose', 'messages', 'append', 'messages'), edge('response-append', 'call', 'response', 'append', 'response'), edge('results-append', 'tool', 'results', 'append', 'results'), edge('append-output', 'append', 'messages', 'output', 'messages')];
-  const order = ['current', 'past', 'system', 'compose', 'definitions', 'call', 'tool', 'append', 'output'];
-  for (let index = 0; index < order.length - 1; index++) edges.push(control(`control-${index}`, order[index]!, 'next', order[index + 1]!));
-  return graph(parts.nodes, edges, true, 'current');
+  return graph(parts.nodes, edges, true);
 }
 /** 第四关的完整循环：有工具请求就执行并回传，再回到循环历史；没有请求就输出。 */
 function buildLoop(): CanvasGraph {
@@ -64,8 +63,9 @@ function buildLoop(): CanvasGraph {
   parts.nodes.push(node('history', 'history.loop'), node('predicate', 'branch.tools'), node('append', 'messages.appendToolResults'));
   return graph(parts.nodes, [...parts.edges.filter(item => item.id !== 'compose-call'),
     edge('initial', 'compose', 'messages', 'history', 'initial'), edge('history-call', 'history', 'messages', 'call', 'messages'), edge('call-predicate', 'call', 'toolRequests', 'predicate', 'toolRequests'), edge('history-append', 'history', 'messages', 'append', 'messages'), edge('response-append', 'call', 'response', 'append', 'response'), edge('results-append', 'tool', 'results', 'append', 'results'), edge('append-history', 'append', 'messages', 'history', 'update'),
-    control('c1', 'current', 'next', 'past'), control('c2', 'past', 'next', 'system'), control('c3', 'system', 'next', 'compose'), control('c4', 'compose', 'next', 'definitions'), control('c5', 'definitions', 'next', 'history'), control('c6', 'history', 'next', 'call'), control('c7', 'call', 'next', 'predicate'), control('yes', 'predicate', 'true', 'tool'), control('no', 'predicate', 'false', 'output'), control('c8', 'tool', 'next', 'append'), control('repeat', 'append', 'next', 'history', 'repeat'),
-  ], true, 'current');
+    // 执行线只接做事的五样；只给数据的组件谁要用，编译时就在谁前面现做一份。循环历史没人接进来，它就是起点。
+    control('c6', 'history', 'next', 'call'), control('c7', 'call', 'next', 'predicate'), control('yes', 'predicate', 'true', 'tool'), control('no', 'predicate', 'false', 'output'), control('repeat', 'tool', 'next', 'history', 'repeat'),
+  ], true);
 }
 
 /** 这一关正式题用的参考方案。 */

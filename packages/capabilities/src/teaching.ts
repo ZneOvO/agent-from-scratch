@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CANVAS_VERSION, MessageSchema, ModelResponseSchema, ToolDeclarationSchema, ToolResultSchema } from '@agent-learning/contracts';
+import { CANVAS_VERSION, PERMISSION_COMPONENT, ROSTER_COMPONENT, MessageSchema, ModelResponseSchema, ToolDeclarationSchema, ToolResultSchema } from '@agent-learning/contracts';
 import type { CanvasGraph, CanvasEdge, CanvasPort, TeachingComponent, CapabilityRegistration } from '@agent-learning/contracts';
 import { ModelConfig, EmptyConfig, LoopToolsConfig, StateConfig } from './schema';
 import { buildMessages, extractLoopRequests } from './primitives';
@@ -8,16 +8,25 @@ const data = (name: string, direction: CanvasPort['direction'], type: CanvasPort
 const input = (name: string, type: CanvasPort['type'], required = false) => data(name, 'input', type, required);
 const output = (name: string, type: CanvasPort['type']) => data(name, 'output', type);
 const control = [input('enter', 'control'), output('next', 'control')];
+/**
+ * 只给数据的组件：不调用模型、不用工具、不改状态、只有一个出口。它们没有执行端口，编译时谁要用就在谁动手前现做一份
+ * （packages/authoring 的“排数据组件”）。其余的组件都是“做事的”，执行线只接它们。画布和会话页共用这一张单子。
+ */
+export const DATA_ONLY_KINDS: readonly string[] = Object.freeze([
+  'input.current', 'input.history', 'system.prompt', 'messages.build', 'tools.define', 'messages.appendToolResults',
+  'session.load', 'context.read', 'context.split', 'skills.list', 'memory.notes', PERMISSION_COMPONENT.kind, ROSTER_COMPONENT.kind
+]);
+export const isDataOnlyKind = (kind: string): boolean => DATA_ONLY_KINDS.includes(kind);
 function component(kind: string, title: string, minimumLevel: TeachingComponent['minimumLevel'], ports: CanvasPort[]): TeachingComponent { return { kind, title, minimumLevel, version: CANVAS_VERSION, ports }; }
 export const TEACHING_COMPONENTS: readonly TeachingComponent[] = [
-  component('input.current', '本轮用户消息', 1, [output('text', 'text'), ...control]),
-  component('input.history', '历史消息', 2, [output('messages', 'messages'), ...control]),
-  component('system.prompt', '系统提示', 2, [output('text', 'text'), ...control]),
-  component('messages.build', '消息组装', 2, [input('system', 'text'), input('history', 'messages'), input('currentInput', 'text', true), output('messages', 'messages'), ...control]),
+  component('input.current', '本轮用户消息', 1, [output('text', 'text')]),
+  component('input.history', '历史消息', 2, [output('messages', 'messages')]),
+  component('system.prompt', '系统提示', 2, [output('text', 'text')]),
+  component('messages.build', '消息组装', 2, [input('system', 'text'), input('history', 'messages'), input('currentInput', 'text', true), output('messages', 'messages')]),
   component('llm.call', 'LLM Call', 1, [input('messages', 'messages'), input('text', 'text'), input('tools', 'toolDefinitions'), output('text', 'text'), output('response', 'response'), output('toolRequests', 'toolRequests'), ...control]),
-  component('tools.define', '工具定义', 3, [output('tools', 'toolDefinitions'), ...control]),
+  component('tools.define', '工具定义', 3, [output('tools', 'toolDefinitions')]),
   component('tools.execute', 'Tool Use', 3, [input('toolRequests', 'toolRequests', true), output('results', 'toolResults'), ...control]),
-  component('messages.appendToolResults', '历史回传', 4, [input('messages', 'messages', true), input('response', 'response', true), input('results', 'toolResults', true), output('messages', 'messages'), ...control]),
+  component('messages.appendToolResults', '历史回传', 4, [input('messages', 'messages', true), input('response', 'response', true), input('results', 'toolResults', true), output('messages', 'messages')]),
   component('history.loop', '循环历史', 4, [input('initial', 'messages', true), input('update', 'messages', true), output('messages', 'messages'), input('enter', 'control'), input('repeat', 'control'), output('next', 'control')]),
   component('branch.tools', '是否有工具请求', 4, [input('toolRequests', 'toolRequests', true), output('true', 'control'), output('false', 'control'), input('enter', 'control')]),
   component('output', '实际输出', 1, [input('text', 'text'), input('toolResults', 'toolResults'), input('messages', 'messages'), input('enter', 'control')])
@@ -27,6 +36,27 @@ export function teachingComponentsForLevel(level: 1 | 2 | 3 | 4): TeachingCompon
 export function canvasPort(graph: CanvasGraph, endpoint: CanvasEdge['from'], direction?: CanvasPort['direction']): CanvasPort | undefined {
   const node = graph.nodes.find(item => item.id === endpoint.nodeId);
   return node && teachingComponent(node.kind, node.version)?.ports.find(port => port.name === endpoint.port && (!direction || port.direction === direction));
+}
+/**
+ * 起点自动定：画布上有执行线时，做事的组件里没有执行线接进“进入”的就是起点（“再次执行”不算）。
+ * 正好一个才编得过；没有执行线时按数据线排先后，不找起点。编译和画布上的“起点”牌子用同一个算法。
+ */
+export function canvasStarts(graph: CanvasGraph): string[] {
+  if (!graph.edges.some(edge => edge.kind === 'control')) return [];
+  return graph.nodes.filter(node => !isDataOnlyKind(node.kind) && !graph.edges.some(edge => edge.kind === 'control' && edge.to.nodeId === node.id && edge.to.port === 'enter')).map(node => node.id);
+}
+/** 没人用的只给数据的组件：顺着数据线往下走不到任何做事的组件，这次不运行。 */
+export function unusedDataComponents(graph: CanvasGraph): string[] {
+  const used = new Set<string>(), kind = (id: string) => graph.nodes.find(node => node.id === id)?.kind ?? '';
+  const visit = (id: string) => { if (used.has(id)) return; used.add(id); for (const edge of graph.edges) if (edge.kind === 'data' && edge.to.nodeId === id && isDataOnlyKind(kind(edge.from.nodeId))) visit(edge.from.nodeId); };
+  for (const edge of graph.edges) if (edge.kind === 'data' && !isDataOnlyKind(kind(edge.to.nodeId)) && graph.nodes.some(node => node.id === edge.to.nodeId) && isDataOnlyKind(kind(edge.from.nodeId))) visit(edge.from.nodeId);
+  return graph.nodes.filter(node => isDataOnlyKind(node.kind) && !used.has(node.id)).map(node => node.id);
+}
+/** 旧画布打开时用：只给数据的组件已经没有执行端口，接在它们上面的执行线和旧的起点标记都去掉，其余的线照旧。 */
+export function dropStaleControl(graph: CanvasGraph): CanvasGraph {
+  const stale = (id: string) => isDataOnlyKind(graph.nodes.find(node => node.id === id)?.kind ?? '');
+  const edges = graph.edges.filter(edge => edge.kind !== 'control' || (!stale(edge.from.nodeId) && !stale(edge.to.nodeId)));
+  return edges.length === graph.edges.length && graph.entryNodeId === null ? graph : { ...graph, edges, entryNodeId: null };
 }
 /** Editing permits incomplete graphs; it rejects direction/type errors before storing an edge. */
 export function canvasConnectionError(graph: CanvasGraph, edge: CanvasEdge): string | null {

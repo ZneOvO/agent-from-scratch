@@ -1,4 +1,5 @@
 import type { NodeGeometry } from './geometry';
+import { isDataOnlyKind } from '../../../../../packages/capabilities/src';
 import { componentAppearance, componentTitle } from './visual-model';
 import { runtimeStateLabel } from '../../workspace/runtime-projection';
 import type { RuntimeNodeState } from '../../workspace/runtime-projection';
@@ -39,11 +40,12 @@ export function ComponentIcon({ kind }: { kind: string }) {
 }
 /** Fixed envelope: visual state never changes the body or the socket coordinates. */
 /** `note` replaces the caption with something the learner still has to do (e.g. an empty system prompt). */
-export function ComponentGraphic({ kind, geometry, title, state = 'idle', diagnostic = false, entry = false, note }: { kind: string; geometry?: NodeGeometry; title?: string; state?: RuntimeNodeState; diagnostic?: boolean; entry?: boolean; note?: string | undefined }) {
+/** 只给数据的组件画成平的，做事的立起来、左边一条执行线的颜色；`unused` 的状态条写这次不跑。 */
+export function ComponentGraphic({ kind, geometry, title, state = 'idle', diagnostic = false, unused = false, note }: { kind: string; geometry?: NodeGeometry; title?: string; state?: RuntimeNodeState; diagnostic?: boolean; unused?: boolean; note?: string | undefined }) {
   const { shape, tone, caption } = componentAppearance(kind);
   const graphic = <span className={`component-graphic shape-${shape} tone-${tone}`} aria-hidden="true"><ComponentIcon kind={kind} /></span>;
   if (!geometry) return graphic;
-  return <span className={`component-assembly assembly-${shape} tone-${tone}`} data-component-kind={kind} style={{ width: geometry.width, height: geometry.height }}>
+  return <span className={`component-assembly assembly-${shape} tone-${tone} ${isDataOnlyKind(kind) ? 'assembly-data' : 'assembly-act'}`} data-component-kind={kind} style={{ width: geometry.width, height: geometry.height }}>
     <span className="component-heading canvas-node-caption" style={{ height: geometry.headingHeight }}>
       <span className="component-icon-tile"><ComponentIcon kind={kind} /></span>
       <span className="component-heading-text">
@@ -51,6 +53,6 @@ export function ComponentGraphic({ kind, geometry, title, state = 'idle', diagno
         {note ? <span className="component-caption component-note">{note}</span> : <span className="component-caption">{caption}</span>}
       </span>
     </span>
-    <span className="component-status" data-diagnostic={diagnostic && state !== 'failed'}><span className="component-status-dot" aria-hidden="true" />{state === 'failed' ? runtimeStateLabel[state] : diagnostic ? '配置需检查' : runtimeStateLabel[state]}{entry && <small>入口</small>}</span>
+    <span className="component-status" data-diagnostic={diagnostic && state !== 'failed'}><span className="component-status-dot" aria-hidden="true" />{state === 'failed' ? runtimeStateLabel[state] : diagnostic ? '配置需检查' : unused && state === 'idle' ? '没人用，这次不跑' : runtimeStateLabel[state]}</span>
   </span>;
 }

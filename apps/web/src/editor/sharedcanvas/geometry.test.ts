@@ -21,7 +21,9 @@ it('each projected port lies on the body boundary with a separate 24 screen pixe
 });
 it('compacts unused controls, retains connected sockets, and reserves long-name space', () => {
   const doc = referenceDocument(), hidden = projectNodes(doc.graph, {}, false), all = projectNodes(doc.graph);
-  expect(hidden.get('user')!.height).toBeLessThan(all.get('user')!.height);
+  // 只给数据的组件没有执行端口，藏不藏都一样高；循环历史是起点，“进入”没接，藏起来就矮一截。
+  expect(hidden.get('user')!.height).toBe(all.get('user')!.height);
+  expect(hidden.get('memory')!.height).toBeLessThan(all.get('memory')!.height);
   for (const e of doc.graph.edges) {
     expect(hidden.get(e.from.nodeId)!.ports.some(p => p.direction === 'output' && p.name === e.from.port)).toBe(true);
     expect(hidden.get(e.to.nodeId)!.ports.some(p => p.direction === 'input' && p.name === e.to.port)).toBe(true);
