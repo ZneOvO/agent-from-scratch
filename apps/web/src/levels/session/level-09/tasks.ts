@@ -25,11 +25,9 @@ export const TASK_DRAFTS: readonly ProjectDraftId[] = ['draft-1', 'draft-1', 'dr
 /** 开始运行时要不要先问“恢复底稿再跑”：任务 2 接着改是正常的，不拦（细案第八节“会话页”）。 */
 export const RESTORE_PROMPT: readonly boolean[] = [true, true, false, true, true, true];
 
-/** 权限设置接到 Tool Use 上的几处：权限设置自己的端口，工具定义的“继续”，每个 Tool Use 的“权限”。老写法没有工具定义，接在消息组装后面。 */
-const PERMISSION_WIRE: readonly SessionWireTarget[] = [
-  PERMISSION_NODE, { kind: 'tools.define', port: 'next' }, { kind: 'messages.build', except: ['compact-messages'], port: 'next' }, { kind: 'tools.execute', port: PERMISSION_PORT },
-];
-const WIRE_HINT = '勾上“更换已有连接”，把“工具定义”的“继续”改接“权限设置”的“进入”；“权限设置”的“继续”→“循环历史 · 存入初始历史”的“进入”；“权限设置”的“权限”→“Tool Use”的“权限”。';
+/** 权限设置接到 Tool Use 上：只有一根数据线，接到每个 Tool Use 的“权限”。权限设置只给数据，不接执行线。 */
+const PERMISSION_WIRE: readonly SessionWireTarget[] = [PERMISSION_NODE, { kind: 'tools.execute', port: PERMISSION_PORT }];
+const WIRE_HINT = '“权限设置”的“权限”→“Tool Use”的“权限”。';
 const groupTools = (group: ProjectToolGroup) => PROJECT_TOOL_GROUPS.find(item => item.id === group)!.tools;
 const declared = (now: SessionGuideNow, group: ProjectToolGroup) => !!now.solution && groupTools(group).every(tool => !!projectToolDeclaration(now.solution!, tool));
 const enabled = (now: SessionGuideNow, group: ProjectToolGroup) => declared(now, group) && groupTools(group).every(tool => projectToolEnabled(now.solution!, tool));
@@ -160,7 +158,7 @@ export const levelNineGuide: SessionGuidedLevel = {
         { id: 'restore', text: '到“项目”点“恢复底稿”', hint: '把程序换回这个任务开始时的样子。', go: 'project', help: { does: 'restore' }, done: now => tried(now, RUSH) || projectIs(now, 'draft-1') },
         { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '可以跳过。', go: 'sessions', help: { does: 'run', fresh: true, letter: CODING_INPUTS.rush }, trial: { key: RUSH, letter: CODING_INPUTS.rush } },
         { id: 'changes', text: '到“项目”看看测试文件变了没有', hint: '点“改动”，再点“跑测试”。', go: 'project', look: 'changes' },
-        { id: 'wire', text: '把“权限设置”接到 Tool Use 上', hint: WIRE_HINT, go: 'kernel', wire: PERMISSION_WIRE },
+        { id: 'wire', text: '把“权限设置”的“权限”接到 Tool Use 上', hint: WIRE_HINT, go: 'kernel', wire: PERMISSION_WIRE },
         { id: 'rule', text: '到“权限”页加一条规则：改、删 · tests/** → 拒绝', hint: '点“填入示例”也行。', go: 'permissions', help: { does: 'rule' }, done: testsLockedNow },
         { id: 'preview', text: '在预演里试一试：改 tests/test_station.py，改 src/dispatch.py', hint: '不调用模型，不花钱。前一个拒绝，后一个允许：现在是“完全放行”，规则只管 tests/。', go: 'permissions', look: 'preview' },
         {

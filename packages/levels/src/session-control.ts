@@ -1,7 +1,7 @@
 import { LevelManifestSchema, NonSensitiveObjectSchema, sessionControlLimits, SolutionSpecSchema, SESSION_CURRENT_BUDGET, type SessionBudgetPolicy } from '@agent-learning/contracts';
 import type { BuildRules, CompletionSnapshot, FixedInput, FlowSpec, InputRef, NodeSpec, SolutionSpec, TeachingContent } from '@agent-learning/contracts';
-import { expandFlow } from '../../authoring/src';
-import { createCapabilityRegistry } from '../../capabilities/src';
+import { expandFlow, liftDataComponents } from '../../authoring/src';
+import { createCapabilityRegistry, isDataOnlyKind } from '../../capabilities/src';
 import { buildLoopRules, buildLoopSkeleton, BUILD_LOOP_URLS } from './build-loop';
 import { SESSION_PUBLIC_QUESTIONS, SESSION_TOPIC_TITLES } from './session-artifact';
 import { STATION_CABINET } from './station-cabinet';
@@ -24,12 +24,21 @@ function loopReference(): SolutionSpec {
   flow.nodes.find(node => node.id === 'save-history')!.inputs.value = out('append', 'messages');
   flow.nodes.find(node => node.id === 'continue')!.inputs.messages = { kind: 'state', key: 'loop.messages' };
   flow.edges.push(e('requests', 'has-requests'), e('has-requests', 'execute', 'true'), e('has-requests', 'finish', 'false'), e('append', 'save-history'), e('save-history', 'continue'));
+  result.agents[0]!.flow = lifted(flow);
+  return result;
+}
+/** 只给数据的组件不接执行线：第四关编译时插进来的那几份、旧接法里排在执行线上的，都拿下来。 */
+export const lifted = (flow: FlowSpec): FlowSpec => liftDataComponents(flow, node => isDataOnlyKind(node.kind));
+/** 下一关从这一关通过的版本开工：旧接法排在执行线上的只给数据的组件，先拿下来。 */
+export function liftedSolution(source: SolutionSpec): SolutionSpec {
+  const result = structuredClone(source);
+  for (const agent of result.agents) agent.flow = lifted(agent.flow);
   return result;
 }
 function expanded(source: SolutionSpec): SolutionSpec {
   const result = structuredClone(source), agent = result.agents[0]!;
   const expansion = expandFlow(agent.flow, agent.id, createCapabilityRegistry());
-  if (expansion.diagnostics.length) throw new Error('实际循环组件无法展开。'); agent.flow = expansion.flow; return result;
+  if (expansion.diagnostics.length) throw new Error('实际循环组件无法展开。'); agent.flow = lifted(expansion.flow); return result;
 }
 /** Follow the imported loop's data/control identity, never array order. Ambiguity is explicit. */
 function canvasSessionLoop(flow: FlowSpec) {
@@ -84,11 +93,11 @@ export function sessionRoundReference(source: SolutionSpec, round: SessionRound)
   // Reconnect this round's half-built nodes on the cloned help graph. Earlier learned stages stay.
   if (round >= 2 && (round === 2 || !flow.nodes.some(node => node.id === 'session-save-tool'))) {
     add(flow, n('session-save-tool', 'session.save', { response, results: out(execute.id, 'results') })); add(flow, n('session-save-answer', 'session.save', { response }));
-    replace(flow, append.id, 'next', 'session-save-tool'); replace(flow, 'session-save-tool', 'next', setter.id); replace(flow, branch.id, 'false', 'session-save-answer'); replace(flow, 'session-save-answer', 'next', finish.id);
+    replace(flow, execute.id, 'next', 'session-save-tool'); replace(flow, 'session-save-tool', 'next', setter.id); replace(flow, branch.id, 'false', 'session-save-answer'); replace(flow, 'session-save-answer', 'next', finish.id);
   }
   if (round >= 3 && (round === 3 || !flow.nodes.some(node => node.id === 'session-load'))) {
-    const entry = flow.entryNodeId === 'session-load' ? flow.edges.find(edge => edge.from === 'session-load')?.to ?? flow.nodes.find(node => node.id !== 'session-load' && !flow.edges.some(edge => edge.to === node.id))?.id ?? messages.id : flow.entryNodeId;
-    add(flow, n('session-load', 'session.load')); flow.entryNodeId = 'session-load'; replace(flow, 'session-load', 'next', entry);
+    // 载入会话只给数据：不接执行线，消息组装要用它，编译时它就排在开工前。
+    add(flow, n('session-load', 'session.load'));
     messages.config = messages.version === '2.0.0' ? {} : { mode: 'compose', autoHistory: false }; messages.inputs = { ...messages.inputs, history: out('session-load', 'history'), currentInput: { kind: 'input', path: ['task', 'currentInput'] } };
   }
   if (round >= 4 && (round === 4 || !flow.nodes.some(node => node.id === 'session-take-tool'))) {
@@ -117,7 +126,9 @@ export function sessionRoundScope(solution: SolutionSpec, round: SessionRound): 
   const ids = round === 2 ? ['session-save-tool', 'session-save-answer'] : round === 3 ? ['session-load'] : round === 4 ? ['session-take-tool', 'session-take-answer', 'session-write-supplements'] : round === 5 ? ['session-next'] : [];
   const ports = solution.agents[0]!.flow.nodes.flatMap(node => {
     const definition = registry.getDefinition(node.kind, node.version)!;
-    return [{ nodeId: node.id, kind: 'entry' as const, port: 'enter' }, ...definition.exits.map(port => ({ nodeId: node.id, kind: 'exit' as const, port })), ...definition.inputs.map(input => ({ nodeId: node.id, kind: 'input' as const, port: input.name })), ...definition.outputs.map(output => ({ nodeId: node.id, kind: 'output' as const, port: output.name }))];
+    // 只给数据的组件没有执行端口。
+    const control = isDataOnlyKind(node.kind) ? [] : [{ nodeId: node.id, kind: 'entry' as const, port: 'enter' }, ...definition.exits.map(port => ({ nodeId: node.id, kind: 'exit' as const, port }))];
+    return [...control, ...definition.inputs.map(input => ({ nodeId: node.id, kind: 'input' as const, port: input.name })), ...definition.outputs.map(output => ({ nodeId: node.id, kind: 'output' as const, port: output.name }))];
   });
   // Existing control exits and data sources must be selectable to connect newly introduced nodes.
   const editablePorts = round === 1 ? [] : ports.filter(port => port.kind !== 'input' || ids.includes(port.nodeId) || (round === 3 && solution.agents[0]!.flow.nodes.find(node => node.id === port.nodeId)?.kind === 'messages.build' && port.port === 'history') || (round === 4 && solution.agents[0]!.flow.nodes.find(node => node.id === port.nodeId)?.kind === 'state.write' && port.port === 'value'));

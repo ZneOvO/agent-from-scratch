@@ -37,8 +37,6 @@ function withSkills(source: SolutionSpec, options: { list?: boolean } = {}): Sol
   const compose = at('messages.build'), system = compose.inputs.system!;
   flow.nodes.push({ id: 'skill-list', kind: 'skills.list', version: '1.0.0', config: {}, inputs: { system } });
   compose.inputs.system = out('skill-list', 'system');
-  for (const edge of flow.edges) if (edge.to === compose.id) edge.to = 'skill-list';
-  flow.edges.push({ from: 'skill-list', exit: 'next', to: compose.id });
   return next;
 }
 const initial = () => SessionInputSchema.parse({ inputId: 'task', commandId: 'command', workspaceId: identity.workspaceId, agentSessionId: identity.agentSessionId, kind: 'initial', source: 'manual', text: '写一张告示', revision: 0, sequence: 1, state: 'pending', acceptedAt: '2026-12-16T00:00:00.000Z', runId: null, consumedByRunId: null, effectiveCallId: null });

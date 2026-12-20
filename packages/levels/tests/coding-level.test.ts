@@ -54,20 +54,19 @@ describe.each(SHAPES)('第九关的接线（%s）', (_name, passed) => {
     expect(compiles(first, 1).ok).toBe(true); expect(compiles(second, 2).ok).toBe(true);
     expect(advanceCodingSolution(second, 2)).toEqual(second);
   });
-  it('第 3 轮放上“权限设置”，是完全放行；线不接，三条留给学习者', () => {
+  it('第 3 轮放上“权限设置”，是完全放行；只给数据，不上执行线，权限那一根留给学习者', () => {
     const second = codingReference(codingDefinition.inherits.start(passed()), 2), third = advanceCodingSolution(second, 3);
     expect(flow(third).nodes.find(item => item.id === PERMISSION_NODE)).toMatchObject({ kind: 'tools.permissions', inputs: {}, config: DEFAULT_PERMISSION_SETTINGS });
     expect(flow(third).edges).toEqual(flow(second).edges);
     expect(flow(third).nodes.filter(item => item.id !== PERMISSION_NODE)).toEqual(flow(second).nodes);
     expect(permissionPlacement(third)).toMatchObject({ nodeId: PERMISSION_NODE, wired: false });
-    const holder = flow(third).nodes.find(item => item.kind === 'tools.define') ?? flow(third).nodes.find(item => item.kind === 'messages.build' && item.id !== 'compact-messages')!;
-    expect(pending(third, 3)).toEqual([`${holder.id}.exit.next`, `${PERMISSION_NODE}.exit.next`, ...executorsOf(third).map(item => `${item.id}.input.permissions`)].sort());
+    expect(pending(third, 3)).toEqual(executorsOf(third).map(item => `${item.id}.input.permissions`).sort());
     expect(codingRoundScope(second, 2)).toMatchObject({ editablePorts: [], pendingPorts: [] });
-    // 没接上之前编译不过：权限设置接不到入口。
-    expect(compiles(third, 3).ok).toBe(false);
+    // “权限”是可选的输入，没接上也编译得过；没接的线引导会指出来。
+    expect(compiles(third, 3).ok).toBe(true);
     expect(advanceCodingSolution(third, 3)).toEqual(third);
   });
-  it('第 3 轮参考答案接好三条线，挂上测试那条拒绝规则；第 4 轮档位换成自动编辑；都能编译', () => {
+  it('第 3 轮参考答案接好权限那一根，挂上测试那条拒绝规则；第 4 轮档位换成自动编辑；都能编译', () => {
     const third = codingReference(advanceCodingSolution(codingReference(codingDefinition.inherits.start(passed()), 2), 3), 3);
     expect(pending(third, 3)).toEqual([]);
     expect(permissionPlacement(third)).toMatchObject({ wired: true, settings: { mode: 'bypass', rules: [PERMISSION_EXAMPLE_RULE] } });
@@ -183,14 +182,11 @@ describe('每一轮怎样算做完', () => {
 
 describe('第十关：帮手卡的钥匙只能从她勾上的工具里挑', () => {
   const card = (keys: string[]) => ({ name: '看代码的', when: '要读代码的时候', badge: '你只读代码，不改。', keys, permissions: structuredClone(DEFAULT_PERMISSION_SETTINGS), maxModelCalls: 6 });
-  /** 把第九关的参考答案换成 Tool Use 2.2.0，在权限设置后面放一个帮手名册，接到每个 Tool Use 的“帮手”。 */
+  /** 把第九关的参考答案换成 Tool Use 2.2.0，放一个帮手名册（只给数据，不上执行线），接到每个 Tool Use 的“帮手”。 */
   function withRoster(keys: string[]): SolutionSpec {
     const solution = structuredClone(codingReference(codingDefinition.inherits.start(fixedPassed()), 5));
     for (const item of executorsOf(solution)) { item.version = TOOL_USE_DELEGATE_VERSION; item.inputs = { ...item.inputs, [ROSTER_PORT]: { kind: 'output', nodeId: 'roster', port: ROSTER_PORT } }; }
-    const into = flow(solution).edges.find(edge => edge.from === 'permissions' && edge.exit === 'next')!;
     flow(solution).nodes.push({ id: 'roster', kind: ROSTER_COMPONENT.kind, version: ROSTER_COMPONENT.version, inputs: {}, config: { helpers: [card(keys)], concurrency: 1 } });
-    flow(solution).edges.push({ from: 'roster', exit: 'next', to: into.to });
-    into.to = 'roster';
     return solution;
   }
   const compileWithRoster = (solution: SolutionSpec) => {

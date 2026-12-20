@@ -70,12 +70,13 @@ describe.each(SHAPES)('第十关的接线（%s）', (_name, passed) => {
     for (const item of executorsOf(start)) expect(item.version).toBe(TOOL_USE_DELEGATE_VERSION);
     expect(flow(start).nodes.filter(item => item.kind !== 'tools.execute')).toEqual(flow(before).nodes.filter(item => item.kind !== 'tools.execute'));
   });
-  it('第 1 轮放上空的帮手名册，线不接：执行线两段、两根 system、每个 Tool Use 的“帮手”留给学习者', () => {
+  it('第 1 轮放上空的帮手名册，线不接：只给数据，两根 system、每个 Tool Use 的“帮手”留给学习者', () => {
     const start = subagentsDefinition.inherits.start(passed()), half = advanceSubagentsSolution(start, 1);
     expect(rosterPlacement(half)).toMatchObject({ nodeId: 'roster', wired: false, roster: { helpers: [], concurrency: 1 } });
     expect(flow(half).edges).toEqual(flow(start).edges);
-    expect(pending(half, 1)).toEqual(['memory.exit.next', `${findMainMessages(flow(half))!.id}.input.system`, 'roster.exit.next', 'roster.input.system', ...executorsOf(half).map(item => `${item.id}.input.helpers`)].sort());
-    expect(compiles(half, 1).ok).toBe(false);
+    expect(pending(half, 1)).toEqual([`${findMainMessages(flow(half))!.id}.input.system`, 'roster.input.system', ...executorsOf(half).map(item => `${item.id}.input.helpers`)].sort());
+    // 名册只给数据，没接上也编译得过；没接的线引导会指出来。
+    expect(compiles(half, 1).ok).toBe(true);
     expect(advanceSubagentsSolution(half, 2)).toEqual(half);
   });
   it('五轮的参考答案都能编译，线都接好了；名册照轮次放示例卡', () => {

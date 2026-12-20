@@ -89,13 +89,12 @@ export const levelSixGuide: SessionGuidedLevel = {
           return { before: full ? { agentSessionId: full.agentSessionId, runId: full.runId } : null, after: lastRun(now, (archive, runId) => compactions(archive, 'automatic').some(record => record.runId === runId)) };
         },
       },
-      teach: '真实的产品都留一段余地，用量超过阈值就自动压缩。每次运行开始时看上一次真实用量的组件叫检查用量：超过就先走压缩组件群，没超过就照常。',
+      teach: '真实的产品都留一段余地，用量超过阈值就自动压缩。每次运行开始时看上一次真实用量的组件叫检查用量：没超过就直接开工，超过就先写便签再开工。',
       learned: '靠人盯着会忘；检查用量在快满时自动压缩。',
       steps: [
-        { id: 'wire-load', text: '“载入会话”的“继续”→“检查用量”', hint: '', go: 'kernel', wire: [{ node: 'session-load', port: 'next' }] },
-        { id: 'wire-under', text: '“检查用量”的“没超过”→ 主流程的“读取上下文”', hint: '', go: 'kernel', wire: [{ node: 'context-check', port: 'under' }] },
-        { id: 'wire-over', text: '“检查用量”的“超过”→“读取上下文 · 压缩”', hint: '', go: 'kernel', wire: [{ node: 'context-check', port: 'over' }] },
-        { id: 'wire-update', text: '“更新上下文”的“继续”→ 主流程的“读取上下文”', hint: '', go: 'kernel', wire: [{ node: 'compact-update', port: 'next' }] },
+        { id: 'wire-under', text: '“检查用量”的“没超过”→“循环历史 · 存入初始历史”', hint: '没超过就直接开工。“检查用量”没人接进来，它就是起点。', go: 'kernel', wire: [{ node: 'context-check', port: 'under' }] },
+        { id: 'wire-over', text: '“检查用量”的“超过”→“LLM Call · 压缩”', hint: '超过就先写便签。', go: 'kernel', wire: [{ node: 'context-check', port: 'over' }] },
+        { id: 'wire-update', text: '“更新上下文”的“继续”→“循环历史 · 存入初始历史”', hint: '便签写好再开工。', go: 'kernel', wire: [{ node: 'compact-update', port: 'next' }] },
         { id: 'reread', text: '用示例文字让她重读两份资料，核对原文', hint: '摘要里没有细节，只好把资料再借一遍。这就是压缩的代价。', go: 'sessions', help: { does: 'run', letter: RAIN_NIGHT_INPUTS.reread }, done: now => ranWith(here(now), RAIN_NIGHT_INPUTS.reread) },
         { id: 'look', text: '看“上下文”里写着下次会不会自动压缩', hint: '', go: 'sessions', look: 'context' },
         { id: 'auto', text: '用新的示例文字再跑一次', hint: '这次先自动收桌子再开工。点“对照”看任务 2 那次：满了就停。', go: 'sessions', help: RUN, trouble: '一直没有自动压缩？看“上下文”里离阈值还差多少，差一点就到“接线”把“自动压缩阈值”调低一些。', done: now => practisedIn(now, 4, here(now)) },

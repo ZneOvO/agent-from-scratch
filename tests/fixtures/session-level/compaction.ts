@@ -6,6 +6,7 @@ import { createCapabilityRegistry } from '../../../packages/capabilities/src';
 import { completedRuns, defineSessionLevel } from '../../../packages/levels/src/session-level';
 import type { SessionRoundScope } from '../../../packages/levels/src/session-level';
 import { sessionControlLevel, sessionControlRules } from '../../../packages/levels/src/session-control';
+import { mainStart } from '../../../packages/levels/src/context-management';
 import { createSessionLevelPackage } from '../../../packages/levels/server/session-level';
 import type { DeliveryRule } from '../../../packages/evaluation/src/delivery-check';
 
@@ -29,26 +30,26 @@ export function compactionReference(source: SolutionSpec, round: number): Soluti
   const compose = flow.nodes.find(item => item.kind === 'messages.build' && !GROUP.includes(item.id))!;
   if (round >= 2) {
     if (!flow.nodes.some(item => item.id === 'context-read')) {
-      const first = flow.edges.find(item => item.from === 'session-load')!.to;
       flow.nodes.push(node('context-read', 'context.read'), node('compact-read', 'context.read'), node('compact-split', 'context.split', {}, { keepRecentTokens: CONTEXT_BOUNDS.defaultKeepRecentTokens, keepUserMessages: false }), node('compact-prompt', 'system.prompt', {}, { text: COMPACTION_INSTRUCTIONS }, '2.0.0'), node('compact-messages', 'messages.build', {}, {}, '2.0.0'),
         node('compact-call', 'llm.call', {}, { bindingId: 'model', maxOutputTokens: 4096, tools: [], requiredCapabilities: [] }, '2.0.0'), node('compact-update', 'context.update'));
-      edge('session-load', 'context-read'); edge('context-read', first);
-      GROUP.slice(1).forEach((id, index) => edge(GROUP[index]!, id));
+      // 只给数据的组件不接执行线：组件群里只有写摘要到更新上下文这一根。
+      edge('compact-call', 'compact-update');
     }
     for (const [id, inputs] of Object.entries(GROUP_WIRES)) flow.nodes.find(item => item.id === id)!.inputs = structuredClone(inputs);
     compose.inputs.history = out('context-read', 'context');
   }
   if (round >= 4) {
     if (!flow.nodes.some(item => item.id === 'context-check')) flow.nodes.push(node('context-check', 'context.check', {}, { thresholdPercent: CONTEXT_BOUNDS.defaultThresholdPercent }));
-    edge('session-load', 'context-check'); edge('context-check', 'context-read', 'under'); edge('context-check', 'compact-read', 'over'); edge('compact-update', 'context-read');
+    const start = mainStart(flow);
+    flow.entryNodeId = 'context-check'; edge('context-check', start, 'under'); edge('context-check', 'compact-call', 'over'); edge('compact-update', start);
   }
   return next;
 }
-/** 进入这一轮：组件放好，线留着。第 2 轮执行线已经接好，只留数据线；主流程的历史还接着“载入会话”。 */
+/** 进入这一轮：组件放好，线留着。第 2 轮执行线已经接好，只留数据线；主流程的历史还接着“载入会话”。第 4 轮起点已经是“检查用量”，它的两个出口和更新上下文后面留着。 */
 export function compactionAdvance(source: SolutionSpec, round: number): SolutionSpec {
   const next = compactionReference(source, round), flow = next.agents[0]!.flow;
   if (round === 2) { for (const id of Object.keys(GROUP_WIRES)) flow.nodes.find(item => item.id === id)!.inputs = {}; flow.nodes.find(item => item.kind === 'messages.build' && !GROUP.includes(item.id))!.inputs.history = out('session-load', 'history'); }
-  if (round === 4) flow.edges = flow.edges.filter(item => !['session-load', 'context-check', 'compact-update'].includes(item.from));
+  if (round === 4) flow.edges = flow.edges.filter(item => !['context-check', 'compact-update'].includes(item.from));
   return next;
 }
 const registry = createCapabilityRegistry();

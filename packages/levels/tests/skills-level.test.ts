@@ -27,10 +27,10 @@ const node = (solution: SolutionSpec, id: string) => flow(solution).nodes.find(i
 const compiles = (solution: SolutionSpec, round: number) => compile(solution, skillsDefinition.rules(round, 6, solution), createCapabilityRegistry(), { fixedInput: skillsDefinition.fixedInput('parcels', '检查当前方案', 6) });
 
 describe('第七关的接线', () => {
-  it('第 1 轮：“Skill 清单”插在消息组装前面，执行线接好了，留两条数据线', () => {
+  it('第 1 轮放上“Skill 清单”：只给数据，不上执行线，留两条数据线', () => {
     const before = passed(), solution = advanceSkillsSolution(before, 1), messages = flow(solution).nodes.find(item => item.kind === 'messages.build' && item.id !== 'compact-messages')!;
     expect(node(solution, SKILL_LIST_NODE)).toMatchObject({ kind: 'skills.list', inputs: {} });
-    expect(flow(solution).edges.filter(edge => edge.to === messages.id).map(edge => edge.from)).toEqual([SKILL_LIST_NODE]);
+    expect(flow(solution).edges).toEqual(flow(before).edges);
     expect(pending(solution).sort()).toEqual([`${messages.id}.system`, `${SKILL_LIST_NODE}.system`].sort());
     // 原来的组件一个没改。
     expect(flow(solution).nodes.filter(item => item.id !== SKILL_LIST_NODE)).toEqual(flow(before).nodes);

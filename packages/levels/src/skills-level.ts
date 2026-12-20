@@ -8,6 +8,7 @@ import type { BuildRules, FlowSpec, InputRef, JsonSchema, Message, NodeSpec, Ses
 import { createCapabilityRegistry } from '../../capabilities/src';
 import { CONTEXT_MODEL_CALLS, contextFixedInput, contextLimits, contextManagementLevel, contextRules, findMainMessages, GROUP, TEACHING_WINDOW_TOKENS } from './context-management';
 import { PARCELS_FAQ_PROMPT } from './parcels-faq';
+import { liftedSolution } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
 import { STATION_CABINET } from './station-cabinet';
@@ -72,14 +73,11 @@ const LIST_WIRE = out(SKILL_LIST_NODE, 'system');
 /** 主流程的系统提示：第六关通过的方案里，接在消息组装 system 上的那个。老写法的方案没有。 */
 const systemPrompt = (flow: FlowSpec) => flow.nodes.find(item => item.kind === 'system.prompt' && !GROUP.includes(item.id));
 function mainMessages(flow: FlowSpec): NodeSpec { const found = findMainMessages(flow); if (!found) throw new Error('方案里没有消息组装。'); return found; }
-/** 放上“Skill 清单”：执行线插在消息组装前面，数据线不接。 */
+/** 放上“Skill 清单”：只给数据，不上执行线，数据线留给学习者接。 */
 function placeList(flow: FlowSpec): NodeSpec {
   const existing = flow.nodes.find(item => item.id === SKILL_LIST_NODE); if (existing) return existing;
-  const messages = mainMessages(flow), list: NodeSpec = { id: SKILL_LIST_NODE, kind: 'skills.list', version: '1.0.0', inputs: {}, config: {} };
+  const list: NodeSpec = { id: SKILL_LIST_NODE, kind: 'skills.list', version: '1.0.0', inputs: {}, config: {} };
   flow.nodes.push(list);
-  for (const edge of flow.edges) if (edge.to === messages.id) edge.to = SKILL_LIST_NODE;
-  if (flow.entryNodeId === messages.id) flow.entryNodeId = SKILL_LIST_NODE;
-  flow.edges.push({ from: SKILL_LIST_NODE, to: messages.id, exit: 'next' });
   return list;
 }
 export function skillsReference(source: SolutionSpec, round: number): SolutionSpec {
@@ -198,7 +196,7 @@ export const skillsReward = (source: SolutionSpec): SolutionSpec => {
 const round = (number: number, opens: string[] = []) => ({ round: number, opens, inputs: ['initial'] as const, runs: true, practised: practised[number]! });
 export const skillsDefinition = defineSessionLevel({
   level: skillsLevel,
-  inherits: { levelId: 'context-management', start: passed => structuredClone(passed) },
+  inherits: { levelId: 'context-management', start: passed => liftedSolution(passed) },
   topics: [{ id: 'parcels', title: '代收包裹' }],
   rounds: [round(1, ['skills.list']), round(2), round(3)],
   delivery: { runs: [{ role: 'faq', title: '问答' }] },

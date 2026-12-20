@@ -13,7 +13,7 @@ const control = [input('enter', 'control'), output('next', 'control')];
  * （packages/authoring 的“排数据组件”）。其余的组件都是“做事的”，执行线只接它们。画布和会话页共用这一张单子。
  */
 export const DATA_ONLY_KINDS: readonly string[] = Object.freeze([
-  'input.current', 'input.history', 'system.prompt', 'messages.build', 'tools.define', 'messages.appendToolResults',
+  'input.current', 'input.history', 'system.prompt', 'messages.build', 'tools.define', 'messages.appendToolResults', 'tools.requests',
   'session.load', 'context.read', 'context.split', 'skills.list', 'memory.notes', PERMISSION_COMPONENT.kind, ROSTER_COMPONENT.kind
 ]);
 export const isDataOnlyKind = (kind: string): boolean => DATA_ONLY_KINDS.includes(kind);

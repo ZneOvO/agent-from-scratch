@@ -1,9 +1,10 @@
 // 压缩组件群：从“读取上下文”开始、到“更新上下文”结束的一组组件。
 // 它可以和主流程不相连，这时只有点“压缩”才运行；也可以接进主流程，这时“压缩”照样只运行这一组。
-// 群是从接线里认出来的，方案里没有另外的声明：从“更新上下文”沿执行线往回走，走到“读取上下文”为止，经过的就是这一组。
+// 群是从接线里认出来的，方案里没有另外的声明：从“更新上下文”沿执行线往回走到写摘要的 LLM Call，再加上它们要用的只给数据组件，就是这一组。
 import type { CompactionRecord, ComponentGroup, Diagnostic, FlowSpec, NodeSpec, SolutionSpec, DraftSolution } from '@agent-learning/contracts';
 import { CompactionSettingsSchema } from '@agent-learning/contracts';
 import type { CompactionSettings } from '@agent-learning/contracts';
+import { isDataOnlyKind } from '../../capabilities/src/teaching';
 import { analyzeFlow, diagnostic } from './graph';
 
 export const COMPACTION_GROUP = 'compaction';
@@ -31,15 +32,28 @@ export function detachedGroupNodes(flow: FlowSpec): Set<string> {
   }
   return result;
 }
-/** 沿执行线从“更新上下文”往回走。entries：走到头的地方，正常只有一个“读取上下文”。 */
+/**
+ * 认组件群：从“更新上下文”沿执行线往回走，走到“检查用量”或者走不动为止；
+ * 再加上这些组件要用、还没排进执行线的只给数据组件（方案里它们不接执行线，编译时才插进来）。
+ * entries：执行线从群外进来、或者没有执行线进来的组件。编译排好以后正常只有一个，就是写摘要那串的头。
+ */
 function walkBack(flow: FlowSpec, exitNodeId: string): { members: Set<string>; entries: NodeSpec[] } {
-  const members = new Set<string>(), entries: NodeSpec[] = [], pending = [exitNodeId];
+  const byId = new Map(flow.nodes.map(node => [node.id, node]));
+  const passes = (node: NodeSpec) => node.kind !== 'context.check';
+  const walked = new Set<string>(), pending = [exitNodeId];
   while (pending.length) {
-    const id = pending.pop()!; if (members.has(id)) continue;
-    const node = flow.nodes.find(item => item.id === id); if (!node) continue; members.add(id);
-    const before = node.kind === 'context.read' ? [] : flow.edges.filter(edge => edge.to === id).map(edge => edge.from);
-    if (!before.length || id === flow.entryNodeId) entries.push(node);
-    pending.push(...before);
+    const id = pending.pop()!; if (walked.has(id)) continue;
+    const node = byId.get(id); if (!node || !passes(node)) continue; walked.add(id);
+    pending.push(...flow.edges.filter(edge => edge.to === id).map(edge => edge.from));
+  }
+  const entries = [...walked].filter(id => !flow.edges.some(edge => edge.to === id && walked.has(edge.from))).map(id => byId.get(id)!);
+  const touched = new Set(flow.edges.flatMap(edge => [edge.from, edge.to]));
+  const members = new Set(walked), producers = [...walked];
+  while (producers.length) {
+    for (const ref of Object.values(byId.get(producers.pop()!)!.inputs)) {
+      const producer = ref.kind === 'output' ? byId.get(ref.nodeId) : undefined;
+      if (producer && !members.has(producer.id) && !touched.has(producer.id) && isDataOnlyKind(producer.kind)) { members.add(producer.id); producers.push(producer.id); }
+    }
   }
   return { members, entries };
 }
@@ -51,7 +65,7 @@ export function findCompactionGroup(flow: FlowSpec, agentSpecId: string, fail: F
   let complete = true; const problem: Fail = (...args) => { complete = false; fail(...args); };
   if (another) { problem('GROUP_EXIT', another.id, [], 'A solution has one compaction group, ending at a single context.update'); return undefined; }
   const { members, entries } = walkBack(flow, exit.id), nodes = flow.nodes.filter(node => members.has(node.id)), [entry] = entries;
-  if (entries.length !== 1 || entry!.kind !== 'context.read') { problem('GROUP_ENTRY', (entries.find(node => node.kind !== 'context.read') ?? exit).id, [], 'The compaction group must be entered through exactly one context.read'); return undefined; }
+  if (entries.length !== 1 || !nodes.some(node => node.kind === 'context.read')) { problem('GROUP_ENTRY', (entries[1] ?? exit).id, [], 'The compaction group must be entered through exactly one place and read the context'); return undefined; }
   for (const edge of flow.edges) if (members.has(edge.from) && edge.from !== exit.id && !members.has(edge.to)) problem('GROUP_EXIT', edge.from, ['edges', edge.exit], 'Only context.update may lead out of the compaction group');
   const calls = nodes.filter(node => node.kind === 'llm.call');
   if (calls.length !== 1) problem('GROUP_MODEL_CALL', (calls[1] ?? exit).id, [], 'The compaction group calls the model exactly once');
@@ -65,11 +79,12 @@ export function findCompactionGroup(flow: FlowSpec, agentSpecId: string, fail: F
  */
 export function checkGroupWires(flow: FlowSpec, fail: Fail): void {
   const [exit] = updates(flow); if (!exit) return;
-  const { members } = walkBack(flow, exit.id);
+  const { members } = walkBack(flow, exit.id), writes = flow.nodes.some(node => members.has(node.id) && node.kind === 'llm.call');
   for (const node of flow.nodes) {
     if (!members.has(node.id)) continue;
     if (node.kind === 'llm.call' && node.version === '2.0.0' && !node.inputs.messages && !node.inputs.text) fail('MISSING_INPUT', node.id, ['inputs', 'messages'], 'Required input is not connected');
-    if (node.kind === 'context.split' && !flow.nodes.some(item => members.has(item.id) && Object.values(item.inputs).some(ref => ref.kind === 'output' && ref.nodeId === node.id && ref.port === 'old'))) fail('GROUP_OLD_CONTENT', node.id, ['outputs', 'old'], 'The old content is not passed to the model that writes the summary');
+    // 没有写摘要的模型时，说“少了模型调用”更有用，这一条不报。
+    if (node.kind === 'context.split' && writes && !flow.nodes.some(item => members.has(item.id) && Object.values(item.inputs).some(ref => ref.kind === 'output' && ref.nodeId === node.id && ref.port === 'old'))) fail('GROUP_OLD_CONTENT', node.id, ['outputs', 'old'], 'The old content is not passed to the model that writes the summary');
   }
 }
 /** 组件群里的问题不挡主流程，所以记成提醒。 */
@@ -97,6 +112,7 @@ export function withCompactionOptions<T extends AnySolution>(solution: T, option
 /** 主流程里接了“检查用量”的话，它的阈值是百分之几。没接进主流程就是 null：不会自动压缩。 */
 export function automaticThreshold(solution: AnySolution): number | null {
   const flow = solution.agents[0]?.flow; if (!flow) return null;
-  const main = reachableNodes(flow), percent = flow.nodes.find(node => node.kind === 'context.check' && main.has(node.id))?.config.thresholdPercent;
+  // 起点是“检查用量”、出口还没接，也不算接进了主流程。
+  const main = reachableNodes(flow), percent = flow.nodes.find(node => node.kind === 'context.check' && main.has(node.id) && flow.edges.some(edge => edge.from === node.id && edge.exit === 'over'))?.config.thresholdPercent;
   return typeof percent === 'number' ? percent : null;
 }

@@ -5,10 +5,10 @@ import { CONTEXT_BOUNDS, LevelManifestSchema, LimitSpecSchema, SESSION_CURRENT_B
 import type { BuildRules, CompactionRecord, FixedInput, FlowSpec, InputRef, LimitSpec, Message, NodeSpec, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent } from '@agent-learning/contracts';
 import { compactionOptionsOf } from '../../authoring/src';
 import type { CompactionOptions } from '../../authoring/src';
-import { createCapabilityRegistry } from '../../capabilities/src';
+import { createCapabilityRegistry, isDataOnlyKind } from '../../capabilities/src';
 import { RAIN_NIGHT_MATERIALS } from './rain-night';
 import { RAIN_NOTICE_PROMPT } from './rain-notice';
-import { sessionControlLevel, sessionControlRules } from './session-control';
+import { lifted, liftedSolution, sessionControlLevel, sessionControlRules } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
 
@@ -65,7 +65,7 @@ export function nextRainInput(round: number, archive: SessionArchive): string {
 const ref = (id: string) => ({ id, version: '1.0.0' });
 const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeId, port });
 const node = (id: string, kind: string, config: NodeSpec['config'] = {}, version = '1.0.0'): NodeSpec => ({ id, kind, version, inputs: {}, config });
-/** 压缩组件群，按执行先后排。执行线预先接好。 */
+/** 压缩组件群。只给数据的不接执行线，做事的两个（写摘要的 LLM Call → 更新上下文）之间的执行线预先接好。 */
 export const GROUP: readonly string[] = ['compact-read', 'compact-split', 'compact-prompt', 'compact-messages', 'compact-call', 'compact-update'];
 /** 学习者第 2 轮在组件群里接的 6 条数据线。 */
 const GROUP_WIRES: Readonly<Record<string, NodeSpec['inputs']>> = {
@@ -75,8 +75,8 @@ const GROUP_WIRES: Readonly<Record<string, NodeSpec['inputs']>> = {
   'compact-update': { summary: out('compact-call', 'text'), recent: out('compact-split', 'recent') },
 };
 const CONTEXT_WIRE = out('context-read', 'context');
-/** 第 4 轮由学习者接执行线的三个组件。 */
-const CHECK_NODES = ['session-load', 'context-check', 'compact-update'];
+/** 第 4 轮由学习者接执行线的两个组件。载入会话只给数据，不接执行线；检查用量没人接进来，自己就是起点。 */
+const CHECK_NODES = ['context-check', 'compact-update'];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const setEdge = (flow: FlowSpec, from: string, to: string, exit = 'next') => { flow.edges = flow.edges.filter(edge => edge.from !== from || edge.exit !== exit); flow.edges.push({ from, to, exit }); };
 /** 主流程里的消息组装：历史接着“载入会话”或“读取上下文”的那个。通关奖励是一个收起来的组件，里面的消息组装不在这一层。 */
@@ -85,12 +85,20 @@ export function findMainMessages(flow: FlowSpec): NodeSpec | undefined {
   return all.find(item => same(item.inputs.history, out('session-load', 'history')) || same(item.inputs.history, CONTEXT_WIRE)) ?? all[0];
 }
 function mainMessages(flow: FlowSpec): NodeSpec { const found = findMainMessages(flow); if (!found) throw new Error('方案里没有消息组装。'); return found; }
+/** 主流程开工的那个做事组件：把消息组装交出的消息存成初始历史的“循环历史 · 存入初始历史”。 */
+export function mainStart(flow: FlowSpec): string {
+  const messages = findMainMessages(flow), init = messages && flow.nodes.find(item => item.kind === 'state.write' && same(item.inputs.value, out(messages.id, 'messages')));
+  const start = init?.id ?? (flow.entryNodeId === 'context-check' ? undefined : flow.entryNodeId);
+  if (!start) throw new Error('找不到主流程从哪里开工。');
+  return start;
+}
 export function contextReference(source: SolutionSpec, round: number): SolutionSpec {
-  const result = SolutionSpecSchema.parse(structuredClone(source)), flow = result.agents[0]!.flow, has = (id: string) => flow.nodes.some(item => item.id === id);
+  const result = SolutionSpecSchema.parse(structuredClone(source)); result.agents[0]!.flow = lifted(result.agents[0]!.flow);
+  const flow = result.agents[0]!.flow, has = (id: string) => flow.nodes.some(item => item.id === id);
   if (round >= 2) {
     if (!has('context-read')) {
-      const model = flow.nodes.find(item => item.kind === 'llm.call'), first = flow.edges.find(edge => edge.from === 'session-load' && edge.exit === 'next')?.to;
-      if (!model || !first) throw new Error('需要先完成第五关的“载入会话”。');
+      const model = flow.nodes.find(item => item.kind === 'llm.call');
+      if (!model || !has('session-load')) throw new Error('需要先完成第五关的“载入会话”。');
       const capabilities = Array.isArray(model.config.requiredCapabilities) ? model.config.requiredCapabilities.filter(item => item === 'streaming') : [];
       flow.nodes.push(
         node('context-read', 'context.read'), node('compact-read', 'context.read'),
@@ -100,15 +108,15 @@ export function contextReference(source: SolutionSpec, round: number): SolutionS
         node('compact-call', 'llm.call', { bindingId: model.config.bindingId!, maxOutputTokens: model.config.maxOutputTokens!, tools: [], requiredCapabilities: capabilities }, '2.0.0'),
         node('compact-update', 'context.update'),
       );
-      setEdge(flow, 'session-load', 'context-read'); setEdge(flow, 'context-read', first);
-      GROUP.slice(1).forEach((id, index) => setEdge(flow, GROUP[index]!, id));
+      setEdge(flow, 'compact-call', 'compact-update');
     }
     for (const [id, inputs] of Object.entries(GROUP_WIRES)) { const target = flow.nodes.find(item => item.id === id); if (target) target.inputs = { ...target.inputs, ...structuredClone(inputs) }; }
     mainMessages(flow).inputs.history = structuredClone(CONTEXT_WIRE);
   }
   if (round >= 4) {
     if (!has('context-check')) flow.nodes.push(node('context-check', 'context.check', { thresholdPercent: CONTEXT_BOUNDS.defaultThresholdPercent }));
-    setEdge(flow, 'session-load', 'context-check'); setEdge(flow, 'context-check', 'context-read', 'under'); setEdge(flow, 'context-check', 'compact-read', 'over'); setEdge(flow, 'compact-update', 'context-read');
+    const start = mainStart(flow);
+    flow.entryNodeId = 'context-check'; setEdge(flow, 'context-check', start, 'under'); setEdge(flow, 'context-check', 'compact-call', 'over'); setEdge(flow, 'compact-update', start);
   }
   return result;
 }
@@ -129,7 +137,7 @@ export function contextRoundScope(solution: SolutionSpec, round: number): Sessio
   const wires = [...Object.entries(GROUP_WIRES).flatMap(([id, inputs]) => Object.keys(inputs).map(port => ({ nodeId: id, kind: 'input' as const, port }))), ...messages ? [{ nodeId: messages.id, kind: 'input' as const, port: 'history' }] : []].filter(port => nodes.some(item => item.id === port.nodeId));
   const exits = nodes.filter(item => CHECK_NODES.includes(item.id)).flatMap(item => registry.getDefinition(item.kind, item.version)!.exits.map(port => ({ nodeId: item.id, kind: 'exit' as const, port })));
   const outputs = nodes.flatMap(item => registry.getDefinition(item.kind, item.version)!.outputs.map(output => ({ nodeId: item.id, kind: 'output' as const, port: output.name })));
-  const entries = nodes.map(item => ({ nodeId: item.id, kind: 'entry' as const, port: 'enter' }));
+  const entries = nodes.filter(item => !isDataOnlyKind(item.kind)).map(item => ({ nodeId: item.id, kind: 'entry' as const, port: 'enter' }));
   const filled = (port: { nodeId: string; port: string }) => { const value = nodes.find(item => item.id === port.nodeId)!.inputs[port.port]; return port.nodeId === messages?.id ? same(value, CONTEXT_WIRE) : value !== undefined; };
   const focus = ['session-load', 'context-check', 'context-read', messages?.id, ...GROUP].filter((id): id is string => nodes.some(item => item.id === id));
   return {
@@ -183,7 +191,7 @@ export const contextReward = (source: SolutionSpec): SolutionSpec => {
 const round = (number: number, opens: string[] = []) => ({ round: number, opens, inputs: ['initial'] as const, runs: true, practised: practised[number]! });
 export const contextManagementDefinition = defineSessionLevel({
   level: contextManagementLevel,
-  inherits: { levelId: 'session-control', start: passed => structuredClone(passed) },
+  inherits: { levelId: 'session-control', start: passed => liftedSolution(passed) },
   topics: [{ id: 'rain-night', title: '暴雨夜' }],
   rounds: [round(1), round(2, CONTEXT_COMPONENTS), round(3), round(4, ['context.check']), round(5)],
   delivery: { runs: [{ role: 'notice', title: '公告' }] },

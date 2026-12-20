@@ -4,6 +4,7 @@ import { CANVAS_CURRENT_BUDGET, DraftSchema, SolutionSpecSchema, VERSIONS, SESSI
 import type { CanvasLastPassedResponse, CompletionSnapshot, Draft, JsonObject, SolutionSpec } from '@agent-learning/contracts';
 import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
 import type { CanvasLevelId } from '../../../../packages/levels/src/canvas-tasks';
+import { lifted } from '../../../../packages/levels/src/session-control';
 import { lastRound } from '../../../../packages/levels/src/session-level';
 import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
 import { getSessionLevel } from '../../../../packages/levels/src/session-levels';
@@ -78,4 +79,12 @@ export async function sessionLevelDraft(definition: SessionLevelDefinition, stor
   const previous = demo ? getSessionLevel(definition.inherits.levelId) : undefined; if (!previous) throw new Error('需要先完整通过前一关。');
   const start = await sessionLevelDraft(previous, stores, demo);
   return draftFrom(definition, previous.reference(SolutionSpecSchema.parse(start.solution), lastRound(previous)), null, start);
+}
+/**
+ * 旧接法存下的草稿：只给数据的组件排在执行线上。打开时拿下来，前后的执行线接上（关卡版本没变，草稿还是原来那份）。
+ * 已经是新接法的草稿原样返回。
+ */
+export function liftedDraft(draft: Draft): Draft {
+  const agents = draft.solution.agents.map(agent => ({ ...agent, flow: lifted(agent.flow) }));
+  return JSON.stringify(agents) === JSON.stringify(draft.solution.agents) ? draft : { ...draft, solution: { ...draft.solution, agents } };
 }

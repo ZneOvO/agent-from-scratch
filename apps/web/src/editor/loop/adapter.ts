@@ -1,4 +1,5 @@
 import type { CapabilityDefinition, DraftSolution, InputRef, JsonObject, PortDefinition } from '@agent-learning/contracts';
+import { isDataOnlyKind } from '../../../../../packages/capabilities/src';
 import { componentNames, endpointName } from './names';
 
 export type Port = { nodeId: string; kind: 'input' | 'output' | 'exit' | 'entry'; port: string };
@@ -26,6 +27,8 @@ export function definitionFor(solution: DraftSolution, scope: LoopScope, id: str
 }
 export function canEdit(scope: LoopScope, p: Port) { return scope.visibleNodeIds.includes(p.nodeId) && (!scope.visiblePorts || scope.visiblePorts.some(e => samePort(e, p))) && scope.editablePorts.some(e => samePort(e, p)); }
 function checkPort(solution: DraftSolution, scope: LoopScope, p: Port) {
+  const kind = solution.agents[0]?.flow.nodes.find(n => n.id === p.nodeId)?.kind;
+  if ((p.kind === 'entry' || p.kind === 'exit') && kind && isDataOnlyKind(kind)) throw new Error(`“${componentNames(solution)[p.nodeId] ?? p.nodeId}”只给数据，不接执行线。`);
   if (!canEdit(scope, p)) throw new Error(`${endpointName(solution, p.nodeId, p.port)}这一轮不用改。`);
   const d = definitionFor(solution, scope, p.nodeId);
   if (!d) throw new Error(`找不到组件“${componentNames(solution)[p.nodeId] ?? p.nodeId}”。`);

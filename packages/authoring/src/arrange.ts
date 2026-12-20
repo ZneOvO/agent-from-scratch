@@ -64,3 +64,47 @@ export function arrangeDataComponents(flow: FlowSpec, dataOnly: (node: NodeSpec)
   const unused = [...floating.keys()].filter(id => !users.has(id)).sort(compareText);
   return { flow: { entryNodeId: head.get(flow.entryNodeId) ?? flow.entryNodeId, nodes, edges }, copies, unused, inserted, diagnostics };
 }
+
+/**
+ * 排数据组件反过来做：把只给数据的组件从执行线上拿下来，前后的执行线接上；`原编号:用它的组件` 的几份合回一个。
+ * 第四关编译好的方案、旧接法的会话方案，都用它变成新接法（只给数据的组件不接执行线）。
+ */
+export function liftDataComponents(flow: FlowSpec, dataOnly: (node: NodeSpec) => boolean): FlowSpec {
+  const result = structuredClone(flow);
+  // 副本合回原编号：第一份改回原编号，其余的去掉，指向它们的数据线都改指原编号。
+  const rename = new Map<string, string>();
+  for (const node of result.nodes) {
+    const at = node.id.indexOf(':');
+    if (at > 0 && dataOnly(node)) rename.set(node.id, node.id.slice(0, at));
+  }
+  if (rename.size) {
+    const kept = new Set<string>(result.nodes.filter(node => !rename.has(node.id)).map(node => node.id));
+    result.nodes = result.nodes.flatMap(node => {
+      const original = rename.get(node.id);
+      if (!original) return [node];
+      if (kept.has(original)) return [];
+      kept.add(original);
+      return [{ ...node, id: original }];
+    });
+    for (const node of result.nodes) node.inputs = Object.fromEntries(Object.entries(node.inputs).map(([port, ref]): [string, InputRef] => [port, ref.kind === 'output' && rename.has(ref.nodeId) ? { ...ref, nodeId: rename.get(ref.nodeId)! } : ref]));
+    result.edges = result.edges.map(edge => ({ ...edge, from: rename.get(edge.from) ?? edge.from, to: rename.get(edge.to) ?? edge.to }));
+    if (rename.has(result.entryNodeId)) result.entryNodeId = rename.get(result.entryNodeId)!;
+    // 合并以后可能出现完全一样的线（两份副本各自接到同一个后面）。
+    result.edges = result.edges.filter((edge, index) => result.edges.findIndex(other => other.from === edge.from && other.exit === edge.exit && other.to === edge.to) === index);
+  }
+  const lifted = new Set(result.nodes.filter(dataOnly).map(node => node.id));
+  const after = (id: string): string | undefined => {
+    const seen = new Set<string>();
+    let next: string | undefined = id;
+    while (next !== undefined && lifted.has(next) && !seen.has(next)) { seen.add(next); const current: string = next; next = result.edges.find(edge => edge.from === current && edge.exit === 'next')?.to; }
+    return next !== undefined && lifted.has(next) ? undefined : next;
+  };
+  if (lifted.has(result.entryNodeId)) result.entryNodeId = after(result.entryNodeId) ?? result.entryNodeId;
+  result.edges = result.edges.flatMap(edge => {
+    if (lifted.has(edge.from)) return [];
+    if (!lifted.has(edge.to)) return [edge];
+    const to = after(edge.to);
+    return to === undefined ? [] : [{ ...edge, to }];
+  });
+  return result;
+}

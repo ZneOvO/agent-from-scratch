@@ -1,7 +1,7 @@
 export { compile, compileForExecution, validate, deepFreeze, messageHistoryPolicies, resolveFixedPath } from './compiler';
 export type { CompileOptions, ExecutionCompileOptions } from './compiler';
 export { expandFlow } from './expand';
-export { arrangeDataComponents } from './arrange';
+export { arrangeDataComponents, liftDataComponents } from './arrange';
 export type { ArrangedFlow } from './arrange';
 export { automaticThreshold, COMPACTION_GROUP, compactionNodeIds, compactionOptions, compactionOptionsOf, reachableNodes, withCompactionOptions } from './component-group';
 export type { CompactionOptions } from './component-group';
