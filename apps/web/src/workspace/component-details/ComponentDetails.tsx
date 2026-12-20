@@ -50,7 +50,8 @@ export interface ComponentDetailsProps {
   /** Panel only: whether the fields differ from what is saved. */
   onDirtyChange?(dirty: boolean): void;
   /** 跟着任务走的关卡：本轮用户消息里装着哪封信。写了就代替“这次的问题”。 */
-  letter?: { title: string; scope: string; text: string; write?: { label: string; run(): void } };
+  /** 跟着任务走的关卡里的这封信。history 是这封信之前的聊天记录，练习和正式题都直接列出来，不让学习者去别处找。 */
+  letter?: { title: string; scope: string; text: string; history?: unknown; write?: { label: string; run(): void } };
   /** Panel only: asks before unapplied edits are dropped in favour of something else. */
   leavePrompt?: { discard(): void; stay(): void } | null;
   connection?: Omit<CanvasCredentialPanelProps, 'disabled' | 'commit'> & {
@@ -152,7 +153,8 @@ function DetailsSelection(props: ComponentDetailsProps) {
         <div className="detail-source-list">
           {node.kind === 'input.current' && props.letter ? <SourceCard title={props.letter.title} scope={props.letter.scope}><StructuredValue value={props.letter.text} />{props.letter.write && <button disabled={busy} onClick={props.letter.write.run}>{props.letter.write.label}</button>}</SourceCard>
           : (node.kind === 'input.current' || node.kind === 'input.history') && <SourceCard title={node.kind === 'input.current' ? '这次的问题' : props.letter ? '聊天记录' : '之前的对话'} scope={props.letter ? '之前的信和回信，这里只能看' : props.shared.target.kind === 'case' ? '正式题的内容是固定的' : '练习时可以修改'}>
-            {props.shared.target.kind === 'teaching' ? node.kind === 'input.current' ? <StructuredValue value={props.shared.target.currentInput} /> : <MessageList messages={props.shared.target.history} empty="还没有历史消息。" /> : <p>点“查看任务”可以看到这道题的全文。</p>}
+            {props.letter && node.kind === 'input.history' ? <MessageList messages={props.letter.history} empty="这封信之前没有聊天记录。" />
+            : props.shared.target.kind === 'teaching' ? node.kind === 'input.current' ? <StructuredValue value={props.shared.target.currentInput} /> : <MessageList messages={props.shared.target.history} empty="还没有历史消息。" /> : <p>点“查看任务”可以看到这道题的全文。</p>}
             {/* 跟着任务走的关卡（有 letter）里聊天记录不让改，共用的问题弹窗只剩“写自己的信”，不给这个按钮（experience-interview.md 第四节第 6 条）。 */}
             {props.shared.target.kind === 'teaching' && props.onRequestSharedSettings && !props.letter && <button disabled={busy} onClick={() => openShared('input')}>{node.kind === 'input.current' ? '修改问题' : '查看和修改历史'}</button>}
           </SourceCard>}
