@@ -1,6 +1,6 @@
 // 右侧一栏：引导、组件详情、运行结果怎么让位。
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { guidedLevel } from '../src/levels/canvas';
 import { GuideRail } from '../src/levels/canvas/GuideRail';
@@ -37,6 +37,31 @@ it('点顶条，完整的引导盖在上面，详情没有重新挂载，填了�
   fireEvent.click(strip()!); fireEvent.pointerDown(screen.getByRole('button', { name: '画布' })); expect(overlay()).toBeNull();
   fireEvent.click(strip()!); fireEvent.click(strip()!); expect(overlay()).toBeNull(); ui.unmount();
 });
+it('展开引导时，下面的详情整个藏起来，收回再出现；藏着的时候不卸载，填了一半的还在', () => {
+  render(<GuideRail {...props({ panel: details })} />); const field = screen.getByLabelText('API key') as HTMLInputElement, under = () => document.querySelector<HTMLElement>('.guide-under')!;
+  fireEvent.change(field, { target: { value: '填了一半' } }); expect(under().dataset.over).toBe('false');
+  fireEvent.click(strip()!); expect(under().dataset.over).toBe('true'); expect(screen.getByLabelText('API key')).toBe(field);
+  fireEvent.click(strip()!); expect(under().dataset.over).toBe('false'); expect(screen.getByLabelText('API key')).toBe(field); expect(field.value).toBe('填了一半');
+});
+it('随手查在引导头部：点开是一个小面板，一条一行，一次展开一条，最后一行是重看开场；Esc、点别处都收起来', () => {
+  const given = props(); render(<><button>画布</button><GuideRail {...given} /></>);
+  const toggle = screen.getByRole('button', { name: '随手查' }), panel = () => screen.queryByRole('region', { name: '随手查' });
+  expect(toggle.closest('.guide-head')).toBeTruthy(); expect(document.querySelector('.guide-body')?.textContent).not.toContain('重看开场'); expect(panel()).toBeNull();
+  fireEvent.click(toggle); expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  const rows = [...panel()!.querySelectorAll('li > button')].map(row => row.textContent);
+  expect(rows[0]).toBe('申请 API key'); expect(rows.at(-1)).toBe('重看开场'); expect(rows).toContain('花多少钱');
+  press('申请 API key'); expect(panel()!.textContent).toContain('platform.deepseek.com');
+  press('花多少钱'); expect(panel()!.textContent).not.toContain('platform.deepseek.com'); expect(screen.getByRole('button', { name: '花多少钱' }).getAttribute('aria-expanded')).toBe('true');
+  fireEvent.keyDown(document.body, { key: 'Escape' }); expect(panel()).toBeNull(); expect(document.activeElement).toBe(toggle);
+  fireEvent.click(toggle); fireEvent.pointerDown(screen.getByRole('button', { name: '画布' })); expect(panel()).toBeNull();
+  fireEvent.click(toggle); press('重看开场'); expect(given.replayOpening).toHaveBeenCalledTimes(1); expect(panel()).toBeNull();
+});
+it('详情开着时展开的引导也有头部和随手查；Esc 一次退一层：先收随手查，再收引导', () => {
+  render(<GuideRail {...props({ panel: details })} />); fireEvent.click(strip()!);
+  fireEvent.click(within(overlay() as HTMLElement).getByRole('button', { name: '随手查' })); expect(screen.getByRole('region', { name: '随手查' })).toBeTruthy();
+  fireEvent.keyDown(document.body, { key: 'Escape' }); expect(screen.queryByRole('region', { name: '随手查' })).toBeNull(); expect(overlay()).toBeTruthy();
+  fireEvent.keyDown(document.body, { key: 'Escape' }); expect(overlay()).toBeNull(); expect(document.activeElement).toBe(strip());
+});
 it('打不通时顶条变红，引导最上面是卡住了的卡片；按钮去改设置', () => {
   localStorage.setItem('agent-learning-staff', '{"id":"dragon","name":""}');
   const given = props({ view: view(2, { connected: true }), trouble: bad, reaction: 'level-01/card', model: 'deepseek-flash' }), ui = render(<GuideRail {...given} panel={details} />);
@@ -46,6 +71,7 @@ it('打不通时顶条变红，引导最上面是卡住了的卡片；按钮去�
 it('做完一个任务：顶条变绿，展开有章、学到了什么和下一个任务；最后一个任务去下一关', () => {
   const done = props({ view: view(1, { connected: true, hired: true }) }), ui = render(<GuideRail {...done} panel={details} />);
   expect(strip()?.dataset.tone).toBe('done'); expect(strip()?.textContent).toContain('读完了，点这里继续'); fireEvent.click(strip()!); expect(overlay()?.textContent).toContain('学到了：LLM Call 把你的话交给模型'); expect(document.querySelector('.guide-stamp')?.textContent).toBe('线通了');
+  expect(screen.getByRole('button', { name: '下一个任务：回第一封信' }).parentElement?.className).toBe('guide-finished-actions');
   press('下一个任务：回第一封信'); expect(done.next).toHaveBeenCalledTimes(1); expect(overlay()).toBeNull();
   const last = props({ view: view(3, { connected: true, hired: true, passed: true, looked: true, finished: true }) }); ui.rerender(<GuideRail {...last} />); expect(document.querySelector<HTMLElement>('.guide-stamp')?.dataset.big).toBe('true'); press('进入第二关'); expect(last.next).toHaveBeenCalledTimes(1);
 });

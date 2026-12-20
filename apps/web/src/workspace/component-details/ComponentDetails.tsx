@@ -151,9 +151,10 @@ function DetailsSelection(props: ComponentDetailsProps) {
         </fieldset>}
         <div className="detail-source-list">
           {node.kind === 'input.current' && props.letter ? <SourceCard title={props.letter.title} scope={props.letter.scope}><StructuredValue value={props.letter.text} />{props.letter.write && <button disabled={busy} onClick={props.letter.write.run}>{props.letter.write.label}</button>}</SourceCard>
-          : (node.kind === 'input.current' || node.kind === 'input.history') && <SourceCard title={node.kind === 'input.current' ? '这次的问题' : '之前的对话'} scope={props.shared.target.kind === 'case' ? '正式题的内容是固定的' : '练习时可以修改'}>
+          : (node.kind === 'input.current' || node.kind === 'input.history') && <SourceCard title={node.kind === 'input.current' ? '这次的问题' : props.letter ? '聊天记录' : '之前的对话'} scope={props.letter ? '之前的信和回信，这里只能看' : props.shared.target.kind === 'case' ? '正式题的内容是固定的' : '练习时可以修改'}>
             {props.shared.target.kind === 'teaching' ? node.kind === 'input.current' ? <StructuredValue value={props.shared.target.currentInput} /> : <MessageList messages={props.shared.target.history} empty="还没有历史消息。" /> : <p>点“查看任务”可以看到这道题的全文。</p>}
-            {props.shared.target.kind === 'teaching' && props.onRequestSharedSettings && <button disabled={busy} onClick={() => openShared('input')}>{node.kind === 'input.current' ? '修改问题' : '查看和修改历史'}</button>}
+            {/* 跟着任务走的关卡（有 letter）里聊天记录不让改，共用的问题弹窗只剩“写自己的信”，不给这个按钮（experience-interview.md 第四节第 6 条）。 */}
+            {props.shared.target.kind === 'teaching' && props.onRequestSharedSettings && !props.letter && <button disabled={busy} onClick={() => openShared('input')}>{node.kind === 'input.current' ? '修改问题' : '查看和修改历史'}</button>}
           </SourceCard>}
           {node.kind === 'llm.call' && !props.connection && <SourceCard title="模型连接" scope="正在准备"><p>连接正在准备，请稍后再打开这个组件。</p>{devInfo && <StructuredValue value={props.document.graph.bindings.filter(b => b.bindingId === node.config.bindingId).map(visibleBinding)} label="当前绑定" />}</SourceCard>}
           {(node.kind === 'tools.define' || node.kind === 'tools.execute') && <SourceCard title={node.kind === 'tools.define' ? '工具说明' : '执行哪个工具'} scope={node.kind === 'tools.define' ? '写给模型看，模型据此决定要不要用这个工具' : '网址来自模型的请求，不用在这里填'}>

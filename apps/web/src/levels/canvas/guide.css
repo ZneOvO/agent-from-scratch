@@ -14,8 +14,10 @@
 .guide-under > aside[data-leaving] { animation-name:panel-leave !important; }
 .guide-under > aside[data-leaving]:has(~ aside) { animation-name:ui-leave !important; }
 .guide-announce { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-.guide-head { display:flex; align-items:center; justify-content:space-between; flex:none; padding:8px 8px 8px 16px; border-bottom:1px solid var(--line-soft); }
+.guide-head { position:relative; z-index:3; display:flex; align-items:center; justify-content:space-between; flex:none; padding:8px 8px 8px 16px; border-bottom:1px solid var(--line-soft); }
 .guide-head h2 { margin:0; font-size:14px; font-weight:600; }
+/* 头部右边：随手查、收起。随手查的小面板挂在头部下面（样式在 ../guide/guide-shared.css）。 */
+.guide-head-tools { display:flex; align-items:center; gap:2px; }
 .guide-staff { flex:none; padding:10px 14px; border-bottom:1px solid var(--line-soft); background:var(--bg-subtle); }
 .guide-staff .employee-card { align-items:flex-start; min-height:80px; }
 .guide-staff .employee-figure { width:76px; height:76px; }
@@ -42,8 +44,13 @@
 .guide-strip[data-tone=done] strong { color:var(--success-ink); }
 .guide-strip[data-tone=bad] { border-color:var(--danger-line); background:var(--danger-soft); }
 .guide-strip[data-tone=bad] strong { color:var(--danger-ink); }
-.guide-over { position:absolute; z-index:8; inset:0 0 auto; max-height:94%; box-shadow:var(--shadow-pop); transition:translate var(--dur) var(--ease); }
+.guide-over { position:absolute; z-index:8; inset:0 0 auto; max-height:94%; margin:0; padding:0; box-shadow:var(--shadow-pop); transition:translate var(--dur) var(--ease); }
 @starting-style { .guide-over { translate:0 -8px; } }
+/* 展开引导时，下面的组件详情或运行结果整个藏起来，不两层叠着露边；收回引导再出现。
+ * 只是看不见，不卸载，没保存的修改还在（experience-interview.md 第七节意见 3）。 */
+.guide-under[data-over=true] > aside { visibility:hidden; }
+.guide-under[data-over=true] > .guide-over { max-height:100%; }
+.guide-over:has(.guide-lookup-panel) { height:100%; }
 
 /* 任务进度 */
 .guide-trail { display:flex; gap:6px; margin:0 0 12px; padding:0; list-style:none; }
@@ -94,18 +101,14 @@
 /* 做完了：盖章。通关盖大的。 */
 .guide-finished { position:relative; margin:0 0 14px; padding:12px; border:1px solid color-mix(in srgb,var(--success) 40%,transparent); border-radius:var(--radius-lg); background:var(--success-soft); }
 .guide-finished > strong { color:var(--success-ink); font-weight:600; }
-.guide-finished > p { margin:4px 72px 10px 0; }
+.guide-finished > p { margin:4px 72px 0 0; }
 .guide-finished > .guide-free { margin:10px 0 0; color:var(--ink-2); font-size:12px; }
-.guide-finished > button { white-space:normal; }
+/* 按钮另起一行。导入这类没有“学到了”的任务，标题和按钮原来挤在一行（experience-interview.md 第四节第 7 条）。 */
+.guide-finished-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
+.guide-finished-actions > button { white-space:normal; }
 .guide-stamp { position:absolute; top:-12px; right:10px; display:grid; align-content:center; width:62px; height:62px; border:2.5px solid currentColor; border-radius:50%; background:color-mix(in srgb,var(--bg-surface) 60%,transparent); color:var(--danger-ink); font-size:13px; font-weight:700; line-height:1.2; text-align:center; rotate:-12deg; opacity:.85; animation:guide-stamp var(--dur-confirm) var(--ease); }
 .guide-stamp[data-big=true] { top:-16px; width:74px; height:74px; font-size:16px; }
 @keyframes guide-stamp { from { scale:1.8; opacity:0; } }
-
-.guide-lookup { margin-top:16px; padding-top:12px; border-top:1px solid var(--line-soft); }
-.guide-lookup h3 { font-size:13px; }
-.guide-lookup details { margin:0; padding:2px 0; border:0; }
-.guide-lookup details p { padding:2px 0 4px 14px; color:var(--ink-2); }
-.guide-lookup .guide-link { margin-top:6px; }
 
 /* 运行结果里的回信：这是最值得看的东西，放最大。 */
 .letter-results { display:grid; gap:10px; overflow-wrap:anywhere; }
@@ -117,7 +120,6 @@
 .letter-results .canvas-reset { margin-top:8px; padding-top:14px; border-top:1px solid var(--line-soft); }
 /* 可以照抄的一段字，例如填进工牌的格式要求。 */
 .guide-sample { margin:6px 0 8px; padding:8px 10px; border:1px solid var(--line-strong); border-radius:var(--radius-md); background:var(--bg-subtle); font:inherit; font-size:13px; white-space:pre-wrap; user-select:text; }
-.guide-finished > button + button { margin-left:8px; }
 
 /* 导入标题旁边的“跳过”。 */
 .guide-body h3 .guide-skip { float:right; margin-top:2px; font-size:13px; font-weight:400; }
