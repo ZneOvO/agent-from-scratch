@@ -121,7 +121,7 @@ it('第一关先放开场剧情；连上模型以后有人打来应聘，选好�
   fireEvent.click(view.getByRole('radio', { name: /Gemini/ })); fireEvent.click(view.getByRole('button', { name: '就是她了' })); expect(title()).toBe('认识一下 Gemini');
   fireEvent.click(view.getByRole('button', { name: '跳过' })); expect(card()?.querySelector('.employee-name')?.textContent).toBe('Gemini');
   await waitFor(() => expect(card()?.querySelector('.employee-bubble > span')?.textContent).toBe('到岗了！第一通电话得您打过来。'));
-  expect(view.container.querySelector('.guide-finished')?.textContent).toContain('任务 1 完成'); fireEvent.click(view.getByRole('button', { name: '重看开场' }));
+  expect(view.container.querySelector('.guide-finished')?.textContent).toContain('任务 1 完成'); fireEvent.click(view.getByRole('button', { name: '随手查' })); fireEvent.click(view.getByRole('button', { name: '重看开场' }));
   await waitFor(() => expect(title()).toBe('第一关 · 开业第一天'));
 });
 

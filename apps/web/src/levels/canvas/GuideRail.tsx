@@ -6,6 +6,7 @@ import { EmployeeCard, EmployeeFace, EmployeeSays, useEmployee } from '../../sto
 import type { ReactionKey } from '../../story';
 import { Icon } from '../../ui/Icon';
 import { lookupEntries } from './lookup';
+import { LookupMenu } from '../guide/LookupMenu';
 import { ProblemList } from '../guide/ProblemList';
 import { taskCount, taskName } from './guide';
 import type { GuideAction, GuideTask, GuideView, GuidedLevel } from './guide';
@@ -41,7 +42,7 @@ export interface GuideRailProps {
   onHidden(hidden: boolean): void;
 }
 
-/** 右侧一栏：平时是引导；打开组件详情或运行结果时，引导让成顶上一条；也可以整个收起。 */
+/** 右侧一栏：平时是引导；打开组件详情或运行结果时，引导让成顶上一条，点开时盖住并藏起详情；也可以整个收起。 */
 export function GuideRail(p: GuideRailProps) {
   const [hidden, setHidden] = useState(storedHidden), [open, setOpen] = useState(false), [missed, setMissed] = useState(false);
   const rail = useRef<HTMLElement>(null), stripButton = useRef<HTMLButtonElement>(null), overlay = useId();
@@ -55,9 +56,9 @@ export function GuideRail(p: GuideRailProps) {
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(false);
-    // 去点画布或者别的地方，展开的引导就收回去。Esc 一次只退一层：先收它，再关详情。
+    // 去点画布或者别的地方，展开的引导就收回去。Esc 一次只退一层：先收随手查，再收它，再关详情。
     const outside = (event: PointerEvent) => { if (event.target instanceof Node && !rail.current?.contains(event.target)) close(); };
-    const escape = (event: KeyboardEvent) => { if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return; event.preventDefault(); event.stopPropagation(); close(); stripButton.current?.focus(); };
+    const escape = (event: KeyboardEvent) => { if (event.key !== 'Escape' || document.querySelector('dialog[open]') || rail.current?.querySelector('.guide-lookup-panel')) return; event.preventDefault(); event.stopPropagation(); close(); stripButton.current?.focus(); };
     window.addEventListener('pointerdown', outside, true); window.addEventListener('keydown', escape, true);
     return () => { window.removeEventListener('pointerdown', outside, true); window.removeEventListener('keydown', escape, true); };
   }, [open]);
@@ -67,12 +68,13 @@ export function GuideRail(p: GuideRailProps) {
   const small = trouble ? '卡住了' : done ? `${name} 完成` : `${name} · 第 ${view.at + 1} / ${view.steps.length} 步`;
   const line = trouble ? trouble.short : done ? '读完了，点这里继续' : named(step!.text);
   const body = <GuideBody {...p} act={action => { setOpen(false); p.act(action); }} next={() => { setOpen(false); p.next(); }} keep={() => { setOpen(false); p.keep(); }} fix={kind => { setOpen(false); p.fix(kind); }} />;
+  const head = <header className="guide-head"><h2>引导</h2><div className="guide-head-tools"><LookupMenu entries={lookupEntries(p.service, p.level.levelId)} replayOpening={() => { setOpen(false); p.replayOpening(); }} /><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></div></header>;
   const helper = p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={() => { setOpen(false); p.help!.run(); }}>帮我做这一步</button>;
   // 读屏软件只听当前这一步，别的不念。
   const announce = <p className="guide-announce" role="status">{small}。{line}</p>;
   if (hidden) return <>{announce}{panelOpen ? <div className="guide-rail" data-hidden="true">{p.panel}</div> : <button type="button" className="guide-tab" title="展开引导" aria-label={`展开引导，${name}`} onClick={() => hide(false)}>引导 {position}{missed && <i className="guide-dot" />}</button>}</>;
   if (!panelOpen) return <aside ref={rail} className="guide-rail" aria-label="引导">{announce}<div className="guide-card">
-    <header className="guide-head"><h2>引导</h2><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></header>
+    {head}
     <div className="guide-staff"><EmployeeCard full vacant model={p.model} reaction={p.reaction} /></div>
     {body}
   </div></aside>;
@@ -82,7 +84,7 @@ export function GuideRail(p: GuideRailProps) {
       <EmployeeFace vacant reaction={p.reaction} /><span className="guide-strip-words"><small>{small}</small><strong>{line}</strong>{speaks && <EmployeeSays vacant reaction={p.reaction} />}</span><Icon name={open ? 'chevronUp' : 'chevronDown'} size={16} />
     </button>
     {!open && helper}
-    <div className="guide-under">{open && <section id={overlay} className="guide-card guide-over" aria-label="完整的引导">{body}</section>}{p.panel}</div>
+    <div className="guide-under" data-over={open}>{open && <section id={overlay} className="guide-card guide-over" aria-label="完整的引导">{head}{body}</section>}{p.panel}</div>
   </aside>;
 }
 
@@ -126,8 +128,6 @@ function GuideBody(p: GuideRailProps) {
         </li>;
       })}</ol>
     </>}
-    <section className="guide-lookup" aria-label="随手查"><h3>随手查</h3>{lookupEntries(p.service, p.level.levelId).map(entry => <details key={entry.title}><summary>{entry.title}</summary><p>{entry.text}</p></details>)}
-      <button type="button" className="guide-link" onClick={p.replayOpening}>重看开场</button></section>
   </div>;
 }
 
@@ -147,8 +147,8 @@ function TroubleCard({ trouble, fix }: { trouble: Trouble; fix: GuideRailProps['
 function Stamp({ lines, big }: { lines: readonly string[]; big: boolean }) { return <span className="guide-stamp" data-big={big} aria-hidden="true">{lines.map(text => <span key={text}>{text}</span>)}</span>; }
 function Finished({ task, name, label, next, keep, last }: { task: GuideTask; name: string; label: string; next(): void; keep(): void; last: boolean }) {
   return <section className="guide-finished">{task.stamp.length > 0 && <Stamp lines={task.stamp} big={last} />}<strong>{last ? '这一关通关了' : `${name} 完成`}</strong>{task.learned && <p><b>学到了：</b>{task.learned}</p>}
-    {task.keep && <button type="button" className="primary" onClick={keep}>{task.keep}</button>}
-    <button type="button" className={task.keep ? undefined : 'primary'} onClick={next}>{label}</button>
+    <div className="guide-finished-actions">{task.keep && <button type="button" className="primary" onClick={keep}>{task.keep}</button>}
+      <button type="button" className={task.keep ? undefined : 'primary'} onClick={next}>{label}</button></div>
     {last && <p className="guide-free">还想聊两句？双击“本轮用户消息”，写一封自己的信，随便试，不影响成绩。</p>}</section>;
 }
 function PastTask({ task, back }: { task: GuideTask; back(): void }) {
