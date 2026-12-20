@@ -4,7 +4,9 @@ import type { RefObject } from 'react';
 import type { CanvasGraph } from '@agent-learning/contracts';
 import type { CanvasTransactionHandle, ComponentDetailsTab } from '../../editor/sharedcanvas';
 import { removeElements } from '../../editor/sharedcanvas/state';
-import { has, helpText, nextWire, withCapability } from './guide';
+import { groupWith, has, helpText, nextWire, withCapability } from './guide';
+import { groupProblem, mergeGroup, setCollapsed } from '../../editor/groups';
+import { canvasLinks } from '../../editor/sharedcanvas/group-display';
 import type { GuideStep } from './guide';
 
 export interface StepHelpInput {
@@ -60,6 +62,15 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
       }
       case 'write': { const text = help.text.replaceAll('{员工}', input.staff); input.canvas.current?.commit(current => ({ ...current, graph: helpText(current.graph, help, text) }), { reason: '写进组件', semantic: true }); return; }
       case 'capability': input.canvas.current?.commit(current => ({ ...current, graph: withCapability(current.graph, help.capability) }), { reason: '勾上模型能力', semantic: true }); return;
+      case 'group': input.canvas.current?.commit(current => {
+        const groups = current.editorState.groups ?? [], ids = help.kinds.map(kind => current.graph.nodes.find(item => item.kind === kind)?.id).filter((id): id is string => typeof id === 'string');
+        if (ids.length !== help.kinds.length || groupProblem(groups, ids, canvasLinks(current.graph))) return current;
+        return { ...current, editorState: { ...current.editorState, groups: mergeGroup(groups, ids, help.name), selectedNodeIds: [], selectedEdgeIds: [] } };
+      }, { reason: '合成一组', semantic: false }); return;
+      case 'peek': input.canvas.current?.commit(current => {
+        const groups = current.editorState.groups ?? [], group = groupWith(current.graph, groups, help.kinds);
+        return group ? { ...current, editorState: { ...current.editorState, groups: setCollapsed(groups, group.id, !(group.collapsed && !group.opened)) } } : current;
+      }, { reason: '展开或收起一组', semantic: false }); return;
       case 'tool': input.defineTool(); return;
       case 'remember': input.remember(); return;
       case 'connect': if (input.loose) { input.open(input.loose, 'configuration'); setPressing(true); } return;

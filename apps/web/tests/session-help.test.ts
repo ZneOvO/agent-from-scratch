@@ -8,11 +8,12 @@ import { lastRound } from '../../../packages/levels/src/session-level';
 import type { SessionLevelDefinition } from '../../../packages/levels/src/session-level';
 import { skillsDefinition } from '../../../packages/levels/src/skills-level';
 import { buildLoopCompletion } from '../../../tests/fixtures/level04/completion';
+import { flowLinks, groupProblem, mergeGroup } from '../src/editor/groups';
 import { guidePendingPorts, wiredUp } from '../src/levels/session/guide';
 import type { SessionGuidedLevel, SessionGuideNow, SessionGuideStep } from '../src/levels/session/guide';
 import { declareTool, enableTool, pickTrial, sessionHelp, wireFromReference } from '../src/levels/session/help';
 import { levelFiveGuide } from '../src/levels/session/level-05/tasks';
-import { levelSixGuide } from '../src/levels/session/level-06/tasks';
+import { levelSixGuide, toolLoopMembers } from '../src/levels/session/level-06/tasks';
 import { levelSevenGuide } from '../src/levels/session/level-07/tasks';
 import { levelEightGuide } from '../src/levels/session/level-08/tasks';
 
@@ -101,5 +102,26 @@ describe('帮我做这一步：做什么', () => {
     expect(pickTrial(trials, records, options, kept(['a1', 'b1']), checklist)?.compactionId).toBe('a1');
     expect(pickTrial(trials, records, options, kept([]), checklist)?.compactionId).toBe('b1');
     expect(pickTrial(trials, [], options, kept([]), checklist)).toBeNull();
+  });
+});
+
+describe('第六关写便签：先把工具循环合成一组', () => {
+  const [guide, definition] = LEVELS[1]!, task = guide.tasks.find(item => item.steps.some(step => step.id === 'group-loop'))!;
+  const solution = definition.advance(definition.reference(starts()[1]!, task.round - 1), task.round), pending = guidePendingPorts(definition, solution, task.round);
+  const step = task.steps[0]!, members = toolLoopMembers(solution, pending), at = { ...now(definition, solution, task.round), pending };
+  it('是写便签的第一步，替做合的是从存入初始历史到检查下一任务那一圈，实际输出、消息组装、压缩那几样都在外面', () => {
+    expect(step.id).toBe('group-loop');
+    expect(sessionHelp(step)).toMatchObject({ does: 'group', name: '工具循环' });
+    expect(members).toEqual(expect.arrayContaining(['initialize', 'call', 'execute', 'has-requests', 'session-next', 'requests', 'append']));
+    for (const id of ['finish', 'messages', 'session-load', 'context-read', 'compact-call', 'compact-update']) expect(members).not.toContain(id);
+    expect(definition.scope(solution, task.round).visibleNodeIds).toEqual(expect.arrayContaining([...members]));
+    expect(groupProblem([], members, flowLinks(solution.agents[0]!.flow, new Set(members)))).toBeUndefined();
+  });
+  it('合好了才打勾；混进实际输出不算；方案不变，后面的接线步骤照旧没打勾', () => {
+    expect(step.done!({ ...at, groups: [] })).toBe(false);
+    expect(step.done!({ ...at, groups: mergeGroup([], members, '工具循环') })).toBe(true);
+    expect(step.done!({ ...at, groups: mergeGroup([], [...members, 'finish'], '工具循环') })).toBe(false);
+    expect(step.done!({ ...at, groups: mergeGroup([], members.slice(0, 4), '工具循环') })).toBe(false);
+    expect(wiredUp(at, task.steps[1]!.wire!)).toBe(false);
   });
 });

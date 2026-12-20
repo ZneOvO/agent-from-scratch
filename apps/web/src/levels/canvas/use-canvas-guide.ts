@@ -1,11 +1,11 @@
 // 把工作台的真实状态变成引导要的样子：做到哪一步、哪里卡住了、员工该说哪句。不发请求，也不碰画布。
 import { useEffect, useRef, useState } from 'react';
-import type { CanvasGraph, Diagnostic, JsonObject } from '@agent-learning/contracts';
+import type { CanvasGraph, Diagnostic, EditorGroup, JsonObject } from '@agent-learning/contracts';
 import type { ReactionKey } from '../../story';
 import { useEmployee, useStaff } from '../../story';
 import type { CanvasRunView } from '../../workspace/canvas-api';
 import type { ComponentDetailsTab } from '../../editor/sharedcanvas';
-import { GUIDE_START, guideProgress, guideView, systemText } from './guide';
+import { GUIDE_START, guideProgress, guideView, peeked, systemText } from './guide';
 import type { GuideProgress, GuideView, GuidedLevel } from './guide';
 import { rejectedTrouble, runTrouble, uncheckedTrouble } from './trouble';
 import { readTrials } from '../guide/trials';
@@ -14,6 +14,8 @@ import type { Trouble, TroubleKind } from './trouble';
 export interface CanvasGuideInput {
   level: GuidedLevel | undefined;
   graph: CanvasGraph; teachingState: JsonObject;
+  /** 画布上的组，在编辑状态里。 */
+  groups: readonly EditorGroup[];
   /** 聊天记录里有几条消息。 */
   history: number;
   /** 工具定义填好、确认过了。 */
@@ -58,7 +60,7 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
 
   const task = level?.tasks[progress.task - 1], passed = task?.run === 'final' ? input.cleared : typeof task?.run === 'number' && input.completedRounds >= task.run;
   const trials = readTrials(input.teachingState);
-  const view = level ? guideView(level, progress, { graph: input.graph, connected: input.connected, hired, inspected: input.inspected?.kind ?? null, passed, looked: progress.looked, finished: progress.finished, refused: progress.refused === true, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, tried: Object.keys(trials), tool: input.tool }) : null;
+  const view = level ? guideView(level, progress, { groups: input.groups, grouped: progress.grouped === true, graph: input.graph, connected: input.connected, hired, inspected: input.inspected?.kind ?? null, passed, looked: progress.looked, finished: progress.finished, refused: progress.refused === true, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, tried: Object.keys(trials), tool: input.tool }) : null;
   const step = view?.steps[view.at]?.step;
   // 走到“看看她收到了什么”这一步时，打开那个组件的“本轮详情”就算看过。
   const lookAt = step?.id === 'look' && step.help.does === 'open' ? step.help.kind : null;
@@ -67,6 +69,9 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
   // 走到“先点运行试试”这一步时，看到编译说“先后得您来定”就算做到。只编译，不调用模型。
   const refusing = step?.id === 'refuse' && input.refused;
   useEffect(() => { if (level && refusing && !progress.refused) input.save({ ...progress, refused: true }); }, [refusing, progress.refused, progress.task]);
+  // 带着合的那一组合好、展开看过、又收起来，就记下合过了。以后拆了也不再插那两步。
+  const grouping = Boolean(level?.grouping && peeked(input.graph, input.groups, level.grouping));
+  useEffect(() => { if (level && grouping && !progress.grouped) input.save({ ...progress, grouped: true }); }, [grouping, progress.grouped, progress.task]);
   if (!level || !view) return null;
 
   const failed = !running && failure && failure.runId === run?.runId ? failure : null;

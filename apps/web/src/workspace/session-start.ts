@@ -10,6 +10,8 @@ import type { SessionLevelDefinition } from '../../../../packages/levels/src/ses
 import { getSessionLevel } from '../../../../packages/levels/src/session-levels';
 import { demoReferenceDraft } from '../demo/director';
 import { preserveCanvasForSession } from '../editor/sharedcanvas';
+import { createLoopEditorState, loopEditorJson, LoopEditorStateSchema } from '../editor/loop/editor-state';
+import { pruneGroups } from '../editor/groups';
 import type { CanvasDocument } from '../editor/sharedcanvas';
 import type { SavedConnection } from './page-bridge';
 import { metadataForMethod, selectionFor } from '../credentials/connection-metadata';
@@ -46,9 +48,13 @@ export function passedSessionDraft(definition: SessionLevelDefinition, passed: C
   return draftFrom(definition, passed.evaluationSnapshot.solution, passed.snapshotId, previous);
 }
 function draftFrom(definition: SessionLevelDefinition, solution: SolutionSpec, baseSnapshotId: string | null, previous?: Draft): Draft {
-  const connections = previous?.editorState.fieldValues.canvasConnections;
-  return DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: draftId(definition), levelId: definition.level.id, levelVersion: definition.level.version, solution: definition.inherits.start(structuredClone(solution)),
-    editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, fieldValues: { ...startFields(definition), ...(connections === undefined ? {} : { canvasConnections: structuredClone(connections) }) }, autoHistoryEnabled: false },
+  const connections = previous?.editorState.fieldValues.canvasConnections, started = definition.inherits.start(structuredClone(solution));
+  // 上一关合的组带过来（接线和合组细案第五节）：第六关的“工具循环”到第九、十关还收着。没有了的成员去掉，剩不到两样就散了。
+  const wiring = LoopEditorStateSchema.safeParse(previous?.editorState.fieldValues.sessionWiring);
+  const groups = wiring.success ? pruneGroups(wiring.data.groups ?? [], started.agents.flatMap(agent => agent.flow.nodes.map(node => node.id))) : [];
+  const carried = groups.length ? { sessionWiring: loopEditorJson({ ...createLoopEditorState(), groups: [...groups] }) } : {};
+  return DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: draftId(definition), levelId: definition.level.id, levelVersion: definition.level.version, solution: started,
+    editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, fieldValues: { ...startFields(definition), ...(connections === undefined ? {} : { canvasConnections: structuredClone(connections) }), ...carried }, autoHistoryEnabled: false },
     revision: 0, baseSnapshotId, teachingStateRef: null, updatedAt: new Date().toISOString() });
 }
 const latestPass = async (store: IndexedWorkspace, levelId: string) => (await store.snapshots()).filter(item => item.levelId === levelId && item.evaluationSnapshot.sessionSubmission).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];

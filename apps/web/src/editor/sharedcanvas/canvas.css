@@ -305,3 +305,19 @@
 
 /* Wires thicken under the pointer. Their inline width comes from React, hence the override. */
 .teaching-canvas .react-flow__edge:hover .react-flow__edge-path { stroke-width:3px !important; }
+
+/* 合组（接线和合组细案第五节）：收起的组是一张卡片，展开的组外面一圈浅框。只改画面。 */
+.canvas-group-card { --component-accent:var(--ink-muted); }
+.canvas-group-head { flex-direction:column; gap:4px; margin:0 6px; border:2px dashed color-mix(in srgb,var(--ink-muted),transparent 45%); border-radius:16px; background:color-mix(in srgb,var(--workshop-node),var(--ink) 4%); box-shadow:4px 4px 0 -1px var(--workshop-node),4px 4px 0 1px color-mix(in srgb,var(--ink-muted),transparent 70%); text-align:center; }
+.canvas-group-head strong { font-size:15px; color:var(--workshop-ink); }
+.canvas-group-head small { font-size:12px; color:var(--ink-muted); }
+.canvas-group-stack { width:22px; height:16px; border:2px solid var(--ink-muted); border-radius:4px; box-shadow:4px -4px 0 -2px var(--workshop-node),4px -4px 0 0 var(--ink-muted); }
+.teaching-canvas .canvas-group-port { cursor:default; border-style:dashed; }
+.react-flow__node-groupFrame { pointer-events:none !important; }
+.canvas-group-frame { position:relative; border:1.5px dashed color-mix(in srgb,var(--ink-muted),transparent 50%); border-radius:20px; background:color-mix(in srgb,var(--ink-muted),transparent 94%); }
+.canvas-group-frame header { position:absolute; left:14px; top:8px; display:flex; align-items:center; gap:6px; pointer-events:auto; font-size:12px; }
+.canvas-group-frame header strong { font-size:13px; color:var(--workshop-ink); margin-right:4px; }
+.teaching-canvas .canvas-group-frame header button { padding:2px 8px; font-size:12px; }
+.teaching-canvas .canvas-group-action { height:30px; padding:0 10px; font-size:12px; white-space:nowrap; }
+.canvas-group-naming label { display:flex; align-items:center; gap:6px; }
+.canvas-group-naming input { height:28px; width:12em; padding:0 8px; border:1px solid var(--line); border-radius:7px; background:var(--bg-surface); color:inherit; }

@@ -16,7 +16,10 @@ export type CanvasEndpoint = z.infer<typeof CanvasEndpointSchema>;
 export type CanvasEdge = z.infer<typeof CanvasEdgeSchema>;
 export type CanvasGraph = z.infer<typeof CanvasGraphSchema>;
 const point = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
-export const CanvasEditorStateSchema = z.strictObject({ version: z.literal(CANVAS_VERSION), positions: z.record(IdSchema, point), viewport: z.strictObject({ x: z.number().finite(), y: z.number().finite(), zoom: z.number().positive().max(8) }), edgeCurves: z.record(IdSchema, z.array(point).max(8)), selectedNodeIds: z.array(IdSchema), selectedEdgeIds: z.array(IdSchema), displayNames: z.record(IdSchema, z.string().max(200)) });
+/** 合组（接线和合组细案第五节）：只存在编辑状态里，不进方案，运行和成绩都不看它。opened 记下展开过没有，第三关的引导用。 */
+export const EditorGroupSchema = z.strictObject({ id: IdSchema, name: z.string().trim().min(1).max(40), nodeIds: z.array(IdSchema).min(2).max(128), collapsed: z.boolean(), opened: z.boolean().optional() });
+export type EditorGroup = z.infer<typeof EditorGroupSchema>;
+export const CanvasEditorStateSchema = z.strictObject({ version: z.literal(CANVAS_VERSION), positions: z.record(IdSchema, point), viewport: z.strictObject({ x: z.number().finite(), y: z.number().finite(), zoom: z.number().positive().max(8) }), edgeCurves: z.record(IdSchema, z.array(point).max(8)), selectedNodeIds: z.array(IdSchema), selectedEdgeIds: z.array(IdSchema), displayNames: z.record(IdSchema, z.string().max(200)), groups: z.array(EditorGroupSchema).max(64).optional() });
 export type CanvasEditorState = z.infer<typeof CanvasEditorStateSchema>;
 export const CanvasPortTypeSchema = z.enum(['text', 'messages', 'response', 'toolRequests', 'toolResults', 'toolDefinitions', 'control']);
 export type CanvasPortType = z.infer<typeof CanvasPortTypeSchema>;

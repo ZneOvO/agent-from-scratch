@@ -1,11 +1,12 @@
 // 第六关“暴雨夜”的六个任务。文字照抄 docs/plans/browser-only/levels-05-08-redesign-spec.md 第五节，要改先改那里。
 // 任务 1、3、4、5、6 对着后端第 1–5 轮，判定不改；任务 2 “装满了”由页面判断：有一次运行因为超出窗口停下。
-import type { SessionArchive } from '@agent-learning/contracts';
+import type { SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import { isDataOnlyKind } from '../../../../../../packages/capabilities/src';
 import { compactionOptionsOf } from '../../../../../../packages/authoring/src/component-group';
-import { materialReads, RAIN_NIGHT_INPUTS } from '../../../../../../packages/levels/src/context-management';
+import { GROUP, mainStart, materialReads, RAIN_NIGHT_INPUTS } from '../../../../../../packages/levels/src/context-management';
 import { RAIN_NOTICE_PROMPT } from '../../../../../../packages/levels/src/rain-notice';
 import { completedRuns } from '../../../../../../packages/levels/src/session-level';
-import type { SessionGuidedLevel, SessionGuideNow } from '../guide';
+import type { SessionGuidedLevel, SessionGuideNow, SessionPortRef } from '../guide';
 import { lastRun, practisedByAll, practisedIn } from '../guide';
 
 const OVERFLOW = 'CONTEXT_WINDOW_EXCEEDED';
@@ -19,6 +20,47 @@ const ranWith = (archive: SessionArchive | null, text: string) => !!archive && c
 const MAIN_HISTORY = { kind: 'messages.build', except: ['compact-messages'], port: 'history' } as const;
 /** 演示里“帮我做这一步”：在选中的会话上，用“使用示例文字”那封跑一次。 */
 const RUN = { does: 'run' } as const;
+
+/**
+ * 写便签开头要合的“工具循环”（组件接线细案第六节）：从“循环历史 · 存入初始历史”沿执行线走一圈，到“检查下一任务”再回来，
+ * 不走进实际输出和压缩那几样；再加上只给这一圈用的只给数据的组件。消息组装还有没接上的“历史消息”，用它的又在圈里，所以留在外面。
+ */
+function toolLoopRing(solution: SolutionSpec | null): readonly string[] {
+  const flow = solution?.agents[0]?.flow;
+  if (!flow) return [];
+  let start: string;
+  try { start = mainStart(flow); } catch { return []; }
+  const kinds = new Map(flow.nodes.map(node => [node.id, node.kind])), ring = new Set([start]), queue = [start];
+  while (queue.length) {
+    const id = queue.shift()!;
+    for (const edge of flow.edges) if (edge.from === id && !ring.has(edge.to) && !GROUP.includes(edge.to) && kinds.get(edge.to) !== 'finish') { ring.add(edge.to); queue.push(edge.to); }
+  }
+  return [...ring];
+}
+export function toolLoopMembers(solution: SolutionSpec | null, pending: readonly SessionPortRef[]): readonly string[] {
+  const flow = solution?.agents[0]?.flow, ring = new Set(toolLoopRing(solution));
+  if (!flow || !ring.size) return [];
+  const waiting = new Set(pending.map(port => port.nodeId));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const node of flow.nodes) {
+      if (ring.has(node.id) || GROUP.includes(node.id) || waiting.has(node.id) || !isDataOnlyKind(node.kind)) continue;
+      const users = flow.nodes.filter(user => Object.values(user.inputs).some(ref => ref.kind === 'output' && ref.nodeId === node.id));
+      if (users.length && users.every(user => ring.has(user.id))) { ring.add(node.id); grew = true; }
+    }
+  }
+  return flow.nodes.map(node => node.id).filter(id => ring.has(id));
+}
+/** 有一组把这一圈全包进去了，没混进实际输出和压缩那几样。 */
+function loopGrouped(now: SessionGuideNow): boolean {
+  const ring = toolLoopRing(now.solution), kinds = new Map(now.solution?.agents[0]?.flow.nodes.map(node => [node.id, node.kind]) ?? []);
+  return ring.length > 1 && (now.groups ?? []).some(group => ring.every(id => group.nodeIds.includes(id)) && !group.nodeIds.some(id => GROUP.includes(id) || kinds.get(id) === 'finish'));
+}
+const GROUP_LOOP = {
+  id: 'group-loop', text: '把工具循环合成一组', go: 'kernel', done: loopGrouped,
+  hint: '从第五关起这一圈就不用再改了。勾上从“循环历史 · 存入初始历史”到“检查下一任务”那一圈，实际输出留在外面，点“合成一组”，名字用“工具循环”。',
+  help: { does: 'group', name: '工具循环', members: toolLoopMembers },
+} as const;
 
 export const levelSixGuide: SessionGuidedLevel = {
   levelId: 'context-management',
@@ -58,6 +100,7 @@ export const levelSixGuide: SessionGuidedLevel = {
       teach: '桌子满了，就把旧内容写成一页摘要，以后带着摘要接着干，这叫压缩。用的还是学过的消息组装和 LLM Call，加三个新组件：“划分历史”分出旧内容和近期内容，“更新上下文”存下摘要，“读取上下文”拿到整理后的内容。',
       learned: '没有压缩，桌子满了只能停；压缩把旧内容写成摘要，原文还在会话里。',
       steps: [
+        GROUP_LOOP,
         { id: 'wire-split', text: '把上下文交给“划分历史”', hint: '“读取上下文 · 压缩”的“上下文”→“划分历史”的“上下文”。', go: 'kernel', wire: [{ node: 'compact-split', port: 'context' }] },
         { id: 'wire-old', text: '把旧内容交给压缩用的组装', hint: '“划分历史”的“旧内容”→“消息组装 · 压缩”的“历史消息”；“系统提示 · 压缩”的“文本”→ 它的“本轮输入”。', go: 'kernel', wire: [{ node: 'compact-messages', port: 'history' }, { node: 'compact-messages', port: 'currentInput' }] },
         { id: 'wire-summary', text: '让压缩用的电话线写摘要', hint: '“消息组装 · 压缩”的“消息列表”→“LLM Call · 压缩”；它的“文本”→“更新上下文”的“摘要”。', go: 'kernel', wire: [{ node: 'compact-call', port: 'messages' }, { node: 'compact-update', port: 'summary' }] },

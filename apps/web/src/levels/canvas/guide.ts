@@ -1,6 +1,6 @@
 // 画布关卡的任务和步骤：一关分几个任务，每个任务加一样新东西。这里只有规则，不画界面，不发请求。
 // 第一、二关已经用上，第三、四关照着做。怎么设计的见 docs/plans/browser-only/level-01-redesign-spec.md 和 levels-02-04-redesign-spec.md。
-import type { CanvasGraph, JsonObject, JsonValue } from '@agent-learning/contracts';
+import type { CanvasGraph, EditorGroup, JsonObject, JsonValue } from '@agent-learning/contracts';
 import { canvasStarts, isDataOnlyKind } from '../../../../../packages/capabilities/src';
 import type { GuestLetter } from '../../../../../packages/levels/src/canvas-tasks';
 import type { ReactionKey } from '../../story';
@@ -33,6 +33,8 @@ export interface GuideSituation {
   readonly tried: readonly string[];
   /** 工具定义填好、确认过了。第三关起才有。 */
   readonly tool: boolean;
+  /** 画布上的组（接线和合组细案第五节），和带着合过一次没有：合过、展开看过、又收起过，就算合过，拆了也算。 */
+  readonly groups: readonly EditorGroup[]; readonly grouped: boolean;
 }
 /**
  * 步骤上的按钮。做什么由页面决定。remember 把前面任务的问答放回聊天记录；fill 把这一步的示例写进组件；
@@ -55,6 +57,10 @@ export type GuideHelp =
   | { readonly does: 'tool' }
   /** 在 LLM Call 的“需要模型支持”里勾上这一项。 */
   | { readonly does: 'capability'; readonly capability: string }
+  /** 把这几种组件（每种第一个）合成一组，叫这个名字。 */
+  | { readonly does: 'group'; readonly kinds: readonly string[]; readonly name: string }
+  /** 装着这几种组件的组：还没展开过就展开，展开着就收起。一次只做一下。 */
+  | { readonly does: 'peek'; readonly kinds: readonly string[] }
   /** 执行线：按顺序接上这一串里第一根还没接的线。一次只接一根。 */
   | { readonly does: 'chain'; readonly wires: readonly GuideWire[] }
   /** 按“保存并连接”；选第一位员工；按“运行”；收好信；放回聊天记录。 */
@@ -135,6 +141,8 @@ export interface GuidedLevel {
   reaction(now: GuideMood): ReactionKey | null;
   /** 引导顶上的问题清单。任务从 1 数，导入也算一个。 */
   readonly problems?: readonly GuideProblem[];
+  /** 这一关带着合组：这几种组件合成一组、展开看过又收起，就记下“合过了”（细案第六节，只有第三关有）。 */
+  readonly grouping?: readonly string[];
 }
 /** 员工说哪句话要看的状态，都来自真实的运行。 */
 export interface GuideMood {
@@ -152,14 +160,14 @@ export interface GuideMood {
 }
 
 /** 学习者走到哪了。存在这一关的草稿里。refused 是这个任务里看到过“先后得您来定”的提示。 */
-export interface GuideProgress { readonly task: number; readonly looked: boolean; readonly finished: boolean; readonly refused?: boolean }
+export interface GuideProgress { readonly task: number; readonly looked: boolean; readonly finished: boolean; readonly refused?: boolean; /** 带着合过一次组（见 GuidedLevel.grouping），跨任务一直记着。 */ readonly grouped?: boolean }
 export const GUIDE_START: GuideProgress = { task: 1, looked: false, finished: false };
 /** 读草稿里的进度。没有、坏了或者超出范围，都从能接上的地方开始。 */
 export function guideProgress(state: JsonObject, tasks: number): GuideProgress {
   const value = state.guide as JsonValue | undefined;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return GUIDE_START;
   const task = Number.isInteger(value.task) ? Math.min(Math.max(Number(value.task), 1), tasks) : 1;
-  return { task, looked: value.looked === true, finished: value.finished === true, ...(value.refused === true ? { refused: true } : {}) };
+  return { task, looked: value.looked === true, finished: value.finished === true, ...(value.refused === true ? { refused: true } : {}), ...(value.grouped === true ? { grouped: true } : {}) };
 }
 export const withGuide = (state: JsonObject, guide: GuideProgress): JsonObject => ({ ...state, guide: { ...guide } });
 
@@ -188,6 +196,12 @@ export function guideView(level: GuidedLevel, progress: GuideProgress, now: Guid
   return { task, number: progress.task, steps, at, figure: task.figure(now), problems: problemStates(level.problems ?? [], { task: progress.task, done: at < 0, ticked }) };
 }
 
+/** 装着这几种组件（每种至少一个）的组。没有是 undefined。 */
+export function groupWith(graph: CanvasGraph, groups: readonly EditorGroup[], kinds: readonly string[]): EditorGroup | undefined {
+  return groups.find(group => kinds.every(kind => graph.nodes.some(node => node.kind === kind && group.nodeIds.includes(node.id))));
+}
+/** 带着合的那一组展开看过、又收起来了。 */
+export const peeked = (graph: CanvasGraph, groups: readonly EditorGroup[], kinds: readonly string[]): boolean => { const group = groupWith(graph, groups, kinds); return Boolean(group?.opened && group.collapsed); };
 /** 这封信先照现在的样子跑过（或者跳过）了。 */
 export const tried = (key: string) => ({ tried }: GuideSituation): boolean => tried.includes(key);
 export const has = (graph: CanvasGraph, kind: string): boolean => graph.nodes.some(node => node.kind === kind);

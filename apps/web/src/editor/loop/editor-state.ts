@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { DraftSolution } from '@agent-learning/contracts';
+import { EditorGroupSchema } from '@agent-learning/contracts';
+import type { DraftSolution, JsonObject } from '@agent-learning/contracts';
 import { canEdit, definitionFor } from './adapter';
 import type { LoopScope } from './adapter';
 
@@ -11,10 +12,17 @@ export const LoopEditorStateSchema = z.strictObject({
     z.strictObject({ referenceId: z.string() })
   ]).nullable(),
   replace: z.boolean(),
-  showData: z.boolean()
+  showData: z.boolean(),
+  /** 合组：只改会话页的样子，不进方案。 */
+  groups: z.array(EditorGroupSchema).max(64).optional()
 });
 export type LoopEditorState = z.infer<typeof LoopEditorStateSchema>;
 export const createLoopEditorState = (): LoopEditorState => ({ order: [], selected: null, replace: false, showData: false });
+/** 存进草稿 fieldValues 的样子：没有组就不写 groups，可选字段不留 undefined。 */
+export function loopEditorJson(state: LoopEditorState): JsonObject {
+  const { groups, ...rest } = state;
+  return { ...rest, ...(groups?.length ? { groups: groups.map(({ opened, ...group }) => ({ ...group, ...(opened ? { opened } : {}) })) } : {}) };
+}
 
 /** A stale saved selection never authorizes a connection in a new scope. No writes. */
 export function visibleSelection(state: LoopEditorState, solution: DraftSolution, scope: LoopScope): LoopEditorState['selected'] {

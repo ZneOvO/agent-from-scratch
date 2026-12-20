@@ -1,7 +1,7 @@
 // 第三关“调用工具”：先听听她怎么答（导入），再借阅单、她填单子、替她去取、换一份资料。文字照抄 docs/plans/browser-only/levels-02-04-redesign-spec.md 第四节，要改先改那里。
 // 这里是引导，不是台词：说到机制一律写“模型”；“她”指电话那头的员工。
 import { TOOL_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
-import { capable, fed, has, tried, wired } from './guide';
+import { capable, fed, groupWith, has, peeked, tried, wired } from './guide';
 import type { GuidePort, GuideSituation, GuideWire, GuidedLevel } from './guide';
 import { levelThreeReaction } from './level-03-story';
 
@@ -22,6 +22,12 @@ export const PLAIN_BADGE = '你叫{员工}，在 AI 驿站接待客人，回答�
 export const formatCleared = ({ system }: GuideSituation): boolean => !system.includes('JSON');
 const canRequest = ({ graph }: GuideSituation): boolean => capable(graph, 'toolCalls');
 const BEFORE = [INPUT, SYSTEM, HISTORY, COMPOSE, MODEL, OUTPUT], FORM_KINDS = [...BEFORE, TOOLS], ALL = [...FORM_KINDS, USE];
+/** 带着合的第一组（接线和合组细案第六节）：只管把消息叠好的四样，叫“叠好的消息”，不和里面的消息组装重名。 */
+const STACK = [INPUT, HISTORY, SYSTEM, COMPOSE], STACK_NAME = '叠好的消息';
+const stacked = (now: GuideSituation): boolean => now.grouped || Boolean(groupWith(now.graph, now.groups, STACK));
+const stackPeeked = (now: GuideSituation): boolean => now.grouped || peeked(now.graph, now.groups, STACK);
+const GROUP_STEP = { id: 'group', text: '把消息那一段合成一组', hint: '这一关还要放借阅单和跑腿的。本轮用户消息、历史消息、系统提示、消息组装只管把消息叠好，以后不常动。按住 Shift 点这四样，点“合成一组”，名字用“叠好的消息”。', help: { does: 'group', kinds: STACK, name: STACK_NAME } } as const;
+const PEEK_STEP = { id: 'peek', text: '双击这一组，看看里面，再收起来', hint: '里面原样都在。合不合，她收到的消息一个字都不差。', help: { does: 'peek', kinds: STACK } } as const;
 /** 任务的编号，导入算第 1 个。问题清单和插步都按它数。 */
 const INTRO = 1, FORM = 2, FILL = 3, FETCH = 4, FINAL = 5;
 
@@ -38,6 +44,7 @@ export const levelThree: GuidedLevel = {
     [USE]: [{ beside: MODEL, side: 'below' }, { beside: OUTPUT, side: 'below' }, { beside: OUTPUT, side: 'above' }],
   },
   shelfNote: task => task === INTRO ? '听完她怎么答，组件箱会多出新东西。' : task === FORM ? '下一个任务不加新组件。' : task === FILL ? '下一个任务会多出“Tool Use”。' : '这一关就这八样。',
+  grouping: STACK,
   problems: [
     { id: 'unread', text: '她没看过资料就答', appears: { after: INTRO }, solvedBy: FILL, notes: [{ after: FORM, text: '单子印好了，还得她会填。' }] },
     { id: 'fetch', text: '单子填了，没人去取', appears: { task: FILL, step: 'run' }, solvedBy: FETCH },
@@ -57,6 +64,9 @@ export const levelThree: GuidedLevel = {
           id: 'look', text: '看看她这次收到了什么', hint: '不管她答了什么，她都没打开过这个网址。双击 LLM Call，点“本轮详情”：里面只有工牌和客人的信，没有《寄信须知》的原文。她说的数是从哪来的，您没法知道。',
           help: { does: 'open', kind: MODEL, tab: 'latest' }, done: ({ looked }) => looked,
         },
+        // 跑完、看过以后先收拾画布：这一关还要再放两样（细案第六节）。合组不进问题清单，收尾不加章。
+        { ...GROUP_STEP, done: stacked },
+        { ...PEEK_STEP, done: stackPeeked },
       ],
     },
     {
@@ -142,5 +152,8 @@ export const levelThree: GuidedLevel = {
     { id: 'repair-request', from: FINAL, text: '把借阅单接回跑腿的', hint: 'LLM Call 的“工具请求”→ Tool Use 的“工具请求”。', wire: requestOut, help: { does: 'wire', wire: requestOut }, needed: ({ graph }) => !wired(graph, requestOut), done: () => false },
     { id: 'repair-unwire-answer', from: FINAL, text: '删掉回答连到出口的线', hint: '点一下连到实际输出“文本”的线，按 Delete。实际输出只接取回的资料。', help: { does: 'unwire', port: answerPort }, needed: ({ graph }) => fed(graph, answerPort), done: () => false },
     { id: 'repair-result', from: FINAL, text: '把取回的资料接回出口', hint: 'Tool Use 的“工具结果”→ 实际输出的“工具结果”。', wire: resultOut, help: { does: 'wire', wire: resultOut }, needed: ({ graph }) => !wired(graph, resultOut), done: () => false },
+    // 跳过了导入：任务 1 开头插上合组那两步。合过一次以后不再插，拆了也不插。
+    { ...GROUP_STEP, id: 'repair-group', from: FORM, until: FORM, needed: now => !stacked(now), done: () => false },
+    { ...PEEK_STEP, id: 'repair-peek', from: FORM, until: FORM, needed: now => !stackPeeked(now), done: () => false },
   ],
 };
