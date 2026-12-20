@@ -6,7 +6,7 @@ import { ConnectionHistorySchema, ConnectionSnapshotsSchema } from '../credentia
 import type { SavedConnection } from './page-bridge';
 import { emptyCanvas, parseCanvasDocument } from '../editor/sharedcanvas';
 import type { CanvasDocument } from '../editor/sharedcanvas';
-import { stableJson } from '../../../../packages/capabilities/src';
+import { dropStaleControl, stableJson } from '../../../../packages/capabilities/src';
 import { planBudgetMigration } from './output-budget-migration';
 
 export interface CanvasLearningDraft extends CanvasDocument {
@@ -51,6 +51,7 @@ export class CanvasWorkspaceStore {
 }
 export function newCanvasLearningDraft(connection: SavedConnection, currentInput: string, inherited?: CanvasDocument, identity?: { workspaceId: string; levelId: string }): CanvasLearningDraft {
   // Import only document fields: a source draft's processed marker belongs to its own identity.
-  const value: CanvasLearningDraft = { ...(inherited ? structuredClone(parseCanvasDocument(inherited)) : emptyCanvas()), budgetPolicy: CANVAS_CURRENT_BUDGET, connection, connectionHistory: [connection], currentInput, history: [], round: 1, caseId: null, maxModelCalls: 4, addedRunIds: [], seenCompletion: false, teachingState: {}, tool: { description: '', parameterType: 'string', required: false, parameterDescription: '', confirmed: false } };
+  const carried = inherited ? structuredClone(parseCanvasDocument(inherited)) : emptyCanvas();
+  const value: CanvasLearningDraft = { ...carried, graph: dropStaleControl(carried.graph), budgetPolicy: CANVAS_CURRENT_BUDGET, connection, connectionHistory: [connection], currentInput, history: [], round: 1, caseId: null, maxModelCalls: 4, addedRunIds: [], seenCompletion: false, teachingState: {}, tool: { description: '', parameterType: 'string', required: false, parameterDescription: '', confirmed: false } };
   return !inherited && identity ? planBudgetMigration(value, `${identity.workspaceId}/${identity.levelId}`, identity.levelId)! : value;
 }

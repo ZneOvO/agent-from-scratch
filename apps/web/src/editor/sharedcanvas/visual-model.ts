@@ -9,7 +9,12 @@ export type NodeVisualModel = {
   title: string;
   ports: CanvasPort[];
   errors: string[];
+  /** 起点：画布上有执行线时自动定的那一个，左上角挂牌子。 */
   entry: boolean;
+  /** 只给数据的组件：没有执行端口，画成平的。 */
+  dataOnly: boolean;
+  /** 只给数据、却没有做事的组件用它，这次不跑。 */
+  unused: boolean;
   compact: boolean;
   state: NodeVisualState;
 };

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { CanvasEdge, CanvasGraph, CanvasNode, FixedInput, JsonObject, ModelRequest, ModelResponse, PreparedRun } from '@agent-learning/contracts';
 import { CanvasDraftSchema, ExecutionEvidenceSchema, JsonObjectSchema } from '@agent-learning/contracts';
-import { createCapabilityRegistry, canvasConnectionError, connectCanvasEdge } from '../../capabilities/src';
+import { createCapabilityRegistry, canvasConnectionError, connectCanvasEdge, dropStaleControl } from '../../capabilities/src';
 import { createRuntimeService } from '../../runtime/src';
 import { dependencies, modelResponse, record } from '../../runtime/tests/fixtures';
 import { fixtureRules, modelConfig, solution, toolExecuteConfig, toolModelConfig } from '../fixtures';
-import { canvasExplorationLimits, canvasInputDigest, compile, compileCanvasForExecution, createMethodRevision, createProjectionHelpers } from '../src';
+import { arrangeDataComponents, canvasExplorationLimits, canvasInputDigest, compile, compileCanvasForExecution, createMethodRevision, createProjectionHelpers } from '../src';
 import ts from 'typescript';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -31,8 +31,9 @@ function chainGraph(): CanvasGraph { return graph([node('user', 'input.current')
 function loopGraph(): CanvasGraph {
   const value = graph([node('user', 'input.current'), node('compose', 'messages.build'), node('defs', 'tools.define', { tools: toolModelConfig.tools! }), node('history', 'history.loop'), node('call', 'llm.call', { ...toolModelConfig, tools: [] }), node('branch', 'branch.tools'), node('tool', 'tools.execute', toolExecuteConfig), node('append', 'messages.appendToolResults'), node('out', 'output')], [
     edge('u-c', 'user', 'text', 'compose', 'currentInput'), edge('c-h', 'compose', 'messages', 'history', 'initial'), edge('h-c', 'history', 'messages', 'call', 'messages'), edge('d-c', 'defs', 'tools', 'call', 'tools'), edge('c-b', 'call', 'toolRequests', 'branch', 'toolRequests'), edge('c-t', 'call', 'toolRequests', 'tool', 'toolRequests'), edge('h-a', 'history', 'messages', 'append', 'messages'), edge('c-a', 'call', 'response', 'append', 'response'), edge('t-a', 'tool', 'results', 'append', 'results'), edge('a-h', 'append', 'messages', 'history', 'update'), edge('c-o', 'call', 'text', 'out', 'text'),
-    edge('start', 'user', 'next', 'compose', 'enter', 'control'), edge('define', 'compose', 'next', 'defs', 'enter', 'control'), edge('initialize', 'defs', 'next', 'history', 'enter', 'control'), edge('invoke', 'history', 'next', 'call', 'enter', 'control'), edge('judge', 'call', 'next', 'branch', 'enter', 'control'), edge('yes', 'branch', 'true', 'tool', 'enter', 'control'), edge('no', 'branch', 'false', 'out', 'enter', 'control'), edge('return', 'tool', 'next', 'append', 'enter', 'control'), edge('repeat', 'append', 'next', 'history', 'repeat', 'control')
-  ], 'user');
+    // Only acting components take control edges; the data-only ones are made right before whoever uses them.
+    edge('invoke', 'history', 'next', 'call', 'enter', 'control'), edge('judge', 'call', 'next', 'branch', 'enter', 'control'), edge('yes', 'branch', 'true', 'tool', 'enter', 'control'), edge('no', 'branch', 'false', 'out', 'enter', 'control'), edge('repeat', 'tool', 'next', 'history', 'repeat', 'control')
+  ]);
   return value;
 }
 async function runGraph(value: CanvasGraph, respond: (request: ModelRequest, index: number) => ModelResponse = (_request, index) => ({ ...modelResponse(`m${index}`), message: { role: 'assistant', content: `answer-${index}` } }), projected = false) {
@@ -107,7 +108,7 @@ describe('free canvas executes learner wiring', () => {
     expect(result.evidence.toolCalls.map(call => call.invocation.request.id)).toEqual(['request-1', 'request-2']);
     expect(result.evidence.controlEdges.filter(edge => edge.backEdge)).toHaveLength(2);
     expect(result.evidence.controlEdges.at(-1)).toMatchObject({ from: 'branch', exit: 'false', to: 'out' });
-    expect(result.compiled.sourceMap.edges.find(edge => edge.userEdgeId === 'repeat')).toMatchObject({ runtimeTo: 'history/update' });
+    expect(result.compiled.sourceMap.edges.find(edge => edge.userEdgeId === 'repeat')).toMatchObject({ runtimeTo: 'append' }); // history return is made right before the update
     expect(result.runtime.observe(result.report.runId, 0)!.gap).not.toBeNull(); // full evidence survives display retention
   });
   it('rejects malformed loops and stops an actual runaway back edge at exploration budget', async () => {
@@ -140,9 +141,6 @@ describe('free canvas executes learner wiring', () => {
     value.nodes.push(node('past', 'input.history'));
     value.edges = value.edges.filter(edge => edge.id !== 'h-a');
     value.edges.push(edge('wrong-history', 'past', 'messages', 'append', 'messages'));
-    // The history source is visibly executed before loop initialization.
-    value.edges = value.edges.filter(edge => edge.id !== 'initialize');
-    value.edges.push(edge('past-enter', 'defs', 'next', 'past', 'enter', 'control'), edge('initialize', 'past', 'next', 'history', 'enter', 'control'));
     const result = await runGraph(value, (_request, index) => ({ ...modelResponse(`m${index}`), finishReason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'r1', type: 'function', function: { name: 'read_webpage', arguments: '{"url":"https://example.com/"}' } }] } }));
     expect(result.report.diagnostics.map(item => item.code)).toContain('TOOL_GROUP_HISTORY');
     expect(result.requests).toHaveLength(1);
@@ -171,5 +169,65 @@ describe('free canvas executes learner wiring', () => {
     expect((await createMethodRevision('build-loop', loop, [], {}, limits)).methodHash).not.toBe(originalLoop.methodHash);
     expect(() => canvasExplorationLimits(limits, 1)).toThrow();
     capture('method-hashes', { graph: value, original: revision.methodHash, restored: (await createMethodRevision('connect-model', restored, [], {}, limits)).methodHash, modelChanged: (await createMethodRevision('connect-model', modelChanged, [], {}, limits)).methodHash, topologyChanged: (await createMethodRevision('connect-model', topologyChanged, [], {}, limits)).methodHash, input: await canvasInputDigest(input), otherInput: await canvasInputDigest(moved.teachingInput), originalLoop: originalLoop.methodHash, toolSchemaAndPurposeChanged: (await createMethodRevision('build-loop', loop, [], {}, limits)).methodHash });
+  });
+});
+
+describe('data-only components and the automatic start', () => {
+  it('makes data-only components right before the acting component that uses them, inside the loop each round', () => {
+    const compiled = compileGraph(loopGraph());
+    expect(compiled.ok, JSON.stringify(compiled.diagnostics)).toBe(true);
+    if (!compiled.ok) return;
+    const flow = compiled.solution.agents[0]!.flow, next = (id: string, exit = 'next') => flow.edges.find(item => item.from === id && item.exit === exit)?.to;
+    // The loop history is the start; what its initial messages need is made first.
+    expect(flow.entryNodeId).toBe('user');
+    expect([next('user'), next('compose')]).toEqual(['compose', 'history/init']);
+    // Tool definitions are re-made in front of the model call; history return in front of the update.
+    expect([next('history'), next('defs')]).toEqual(['defs', 'call']);
+    expect([next('tool'), next('append')]).toEqual(['append', 'history/update']);
+    expect(compiled.sourceMap.edges.find(item => item.userEdgeId === 'invoke')).toMatchObject({ runtimeTo: 'defs' });
+    expect(compiled.sourceMap.edges.find(item => item.userEdgeId === 'repeat')).toMatchObject({ runtimeTo: 'append' });
+  });
+  it('names one start, or says which two components nobody reaches, or that the line is a circle', () => {
+    const two = loopGraph(); two.edges = two.edges.filter(item => item.id !== 'no');
+    const multiple = compileGraph(two);
+    expect(multiple.diagnostics.map(item => [item.code, item.nodeId, item.path.at(-1)])).toContainEqual(['CANVAS_ENTRY_MULTIPLE', 'history', 'out']);
+    const circle = loopGraph(); circle.edges.push(edge('back', 'out', 'enter', 'history', 'enter', 'control'));
+    circle.edges = circle.edges.filter(item => item.id !== 'back');
+    circle.edges.push(edge('closing', 'tool', 'next', 'history', 'enter', 'control'));
+    circle.edges = circle.edges.filter(item => item.id !== 'repeat');
+    expect(compileGraph(circle).diagnostics.map(item => item.code)).toContain('CANVAS_ENTRY_CYCLE');
+    expect(compileGraph(graph(loopGraph().nodes, loopGraph().edges.filter(item => item.kind === 'data'))).diagnostics.map(item => item.code)).toEqual(['EXPLICIT_CONTROL_REQUIRED']);
+  });
+  it('makes a second copy when two acting components use the same data-only component, and skips unused ones', async () => {
+    const value = graph([node('user', 'input.current'), node('system', 'system.prompt', { text: 'be brief' }), node('first', 'messages.build'), node('a', 'llm.call', modelConfig), node('b', 'llm.call', modelConfig), node('spare', 'system.prompt', { text: 'never used' }), node('out', 'output')], [
+      edge('u-f', 'user', 'text', 'first', 'currentInput'), edge('s-f', 'system', 'text', 'first', 'system'), edge('f-a', 'first', 'messages', 'a', 'messages'), edge('f-b', 'first', 'messages', 'b', 'messages'), edge('b-o', 'b', 'text', 'out', 'text'),
+      edge('ab', 'a', 'next', 'b', 'enter', 'control'), edge('bo', 'b', 'next', 'out', 'enter', 'control')
+    ]);
+    const result = await runGraph(value);
+    const ids = result.compiled.solution.agents[0]!.flow.nodes.map(item => item.id);
+    expect(ids).toEqual(expect.arrayContaining(['first:a', 'first:b', 'user:a', 'user:b', 'system:a', 'system:b']));
+    expect(ids).not.toContain('spare');
+    expect(result.requests).toHaveLength(2);
+    expect(result.compiled.sourceMap.nodes.filter(item => item.userNodeId === 'first').map(item => item.runtimeNodeId).sort()).toEqual(['first:a', 'first:b']);
+    expect(result.compiled.sourceMap.dataEdges.filter(item => item.userEdgeId === 'u-f').map(item => [item.producerNodeId, item.consumerNodeId])).toEqual([['user:a', 'first:a'], ['user:b', 'first:b']]);
+  });
+  it('reports a cycle among data-only components and leaves already wired session flows alone', () => {
+    const flow = { entryNodeId: 'call', nodes: [
+      { id: 'x', kind: 'messages.build', version: '2.0.0', config: {}, inputs: { currentInput: { kind: 'output' as const, nodeId: 'y', port: 'messages' } } },
+      { id: 'y', kind: 'messages.build', version: '2.0.0', config: {}, inputs: { currentInput: { kind: 'output' as const, nodeId: 'x', port: 'messages' } } },
+      { id: 'call', kind: 'llm.call', version: '2.0.0', config: {}, inputs: { messages: { kind: 'output' as const, nodeId: 'x', port: 'messages' } } }
+    ], edges: [] };
+    expect(arrangeDataComponents(flow, item => item.kind === 'messages.build').diagnostics.map(item => item.code)).toEqual(['DATA_CYCLE', 'DATA_CYCLE']);
+    const wired = { ...flow, entryNodeId: 'x', edges: [{ from: 'x', exit: 'next', to: 'y' }, { from: 'y', exit: 'next', to: 'call' }] };
+    expect(arrangeDataComponents(wired, item => item.kind === 'messages.build').flow).toBe(wired);
+  });
+  it('opens an old canvas by dropping control lines on data-only components and the old start marker', () => {
+    const old = loopGraph();
+    old.entryNodeId = 'user';
+    old.edges.push(edge('start', 'user', 'next', 'compose', 'enter', 'control'), edge('initialize', 'compose', 'next', 'history', 'enter', 'control'));
+    const opened = dropStaleControl(old);
+    expect(opened.entryNodeId).toBeNull();
+    expect(opened.edges.map(item => item.id)).toEqual(loopGraph().edges.map(item => item.id));
+    expect(dropStaleControl(loopGraph())).toEqual(loopGraph());
   });
 });

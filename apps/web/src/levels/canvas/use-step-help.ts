@@ -52,7 +52,6 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
         if (wire && from && to) input.canvas.current?.connect({ nodeId: from, port: wire.from.port }, { nodeId: to, port: wire.to.port });
         return;
       }
-      case 'entry': { const id = node(help.kind); if (id) input.canvas.current?.commit(current => ({ ...current, graph: { ...current.graph, entryNodeId: id } }), { reason: '定起点', semantic: true }); return; }
       case 'open': { const id = node(help.kind); if (id) input.open(id, help.tab); return; }
       case 'unwire': {
         const ids = graph.edges.filter(edge => edge.kind === 'data' && edge.to.port === help.port.port && graph.nodes.find(item => item.id === edge.to.nodeId)?.kind === help.port.kind).map(edge => edge.id);
