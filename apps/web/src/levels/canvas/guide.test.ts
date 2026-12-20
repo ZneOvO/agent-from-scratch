@@ -15,7 +15,7 @@ const node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, con
 const wire = (from: string, to: string, port = 'text') => ({ id: `${from}-${to}`, kind: 'data' as const, from: { nodeId: from, port: 'text' }, to: { nodeId: to, port } });
 const graph = (kinds: string[], edges: ReturnType<typeof wire>[] = []): CanvasGraph => ({ version: '2.0.0', nodes: kinds.map(node), edges, entryNodeId: null, bindings: [] });
 const ALL = ['input.current', 'llm.call', 'output'], WIRES = [wire('input.current', 'llm.call'), wire('llm.call', 'output')];
-const now = (change: Partial<GuideSituation> = {}): GuideSituation => ({ graph: graph([]), connected: false, hired: false, inspected: null, passed: false, looked: false, finished: false, system: '', staff: '', history: 0, tried: [], tool: false, ...change });
+const now = (change: Partial<GuideSituation> = {}): GuideSituation => ({ graph: graph([]), connected: false, hired: false, inspected: null, passed: false, looked: false, finished: false, refused: false, system: '', staff: '', history: 0, tried: [], tool: false, ...change });
 const at = (task: number, change: Partial<GuideProgress> = {}): GuideProgress => ({ ...GUIDE_START, task, ...change });
 const current = (progress: GuideProgress, situation: GuideSituation) => { const view = guideView(level, progress, situation); return view.steps[view.at]?.step.id ?? 'done'; };
 
@@ -89,7 +89,7 @@ it('打不通按错误代码说，写明去哪家平台；同样的毛病第二�
   expect(runTrouble([diagnostic('SOMETHING', '回复被截断了。')], 'DeepSeek', false, item => item.message).text).toBe('回复被截断了。'); expect(runTrouble([], 'DeepSeek', false, String).text).toBe('这次运行没有正常结束。');
 });
 it('随手查和申请 key 的说明写的是正在用的那家', () => {
-  expect(lookupEntries('DeepSeek').map(item => item.title)).toEqual(['申请 API key', '电话打不通怎么办', '花多少钱', '换别家模型', '记住连接和凭据文件', '画布怎么用']);
+  expect(lookupEntries('DeepSeek').map(item => item.title)).toEqual(['申请 API key', '电话打不通怎么办', '花多少钱', '换别家模型', '记住连接和凭据文件', '画布怎么用', '只给数据的组件', '执行线']);
   expect(lookupEntries('DeepSeek', 'compose-messages').map(item => item.title).slice(-2)).toEqual(['消息的角色', '上下文是什么']);
   expect(keyHelp('DeepSeek')).toContain('platform.deepseek.com'); expect(keyHelp('Kimi')).toMatch(/^到 Kimi 的开放平台登录/); expect(keyHelp('Kimi')).not.toContain('deepseek');
 });

@@ -103,14 +103,13 @@ it('never exposes credential fields or endpoint userinfo in structured readers',
   expect(safeDetailValue({ api_key: 'private', authorization: 'Bearer private', receipt_tag: 'private', okay: { maxOutputTokens: 123, secret: 'private' } })).toEqual({ okay: { maxOutputTokens: 123 } });
   expect(visibleBinding({ endpoint: 'https://user:private@localhost/model?api_key=private#private', model: 'test' })).toEqual({ endpoint: 'https://localhost/model', model: 'test' });
 });
-it('keeps display-name-only commits outside semantic identity, while config and entry edits are semantic', () => {
+it('keeps display-name-only commits outside semantic identity, while config edits are semantic', () => {
   const p = props(), node = p.document.graph.nodes.find(n => n.id === p.nodeId)!, draft = configurationDraft(p.document, node);
   const named = configurationRequest(p.documentKey, p.document, node, { ...draft, displayName: '名称变了' }, p.shared.limits);
   if (typeof named === 'string') throw Error(named);
   expect(configurationCommitIsSemantic(named)).toBe(false);
   expect(applyConfigurationCommit(p.documentKey, p.document, named, false).graph).toEqual(p.document.graph);
   expect(configurationCommitIsSemantic({ ...named, next: { ...named.next, config: { ...named.next.config, maxOutputTokens: 1024 } } })).toBe(true);
-  expect(configurationCommitIsSemantic({ ...named, next: { ...named.next, entryNodeId: 'call' } })).toBe(true);
 });
 it('跟着任务走的关卡里，历史消息只列出来看，没有“查看和修改历史”；旧形式还能改', () => {
   const p = props('past'), shared = vi.fn(), history = [{ role: 'user' as const, content: '上一封信' }, { role: 'assistant' as const, content: '上一封回信' }];

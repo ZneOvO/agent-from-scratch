@@ -118,7 +118,7 @@ function GuideBody(p: GuideRailProps) {
         const now = index === view.at;
         return <li key={step.id} ref={now ? current : null} data-state={ticked ? 'done' : now ? 'now' : 'later'} {...(now ? { 'aria-current': 'step' as const } : {})}>
           <i aria-hidden="true">{ticked ? <Icon name="check" size={12} /> : index + 1}</i>
-          <div><strong>{named(step.text)}</strong>{ticked && <span className="guide-ticked">（做到了）</span>}
+          <div>{now && step.lead && <p className="guide-step-lead">{named(step.lead)}</p>}<strong>{named(step.text)}</strong>{ticked && <span className="guide-ticked">（做到了）</span>}
             {now && <>{step.hint && <p>{named(step.hint)}</p>}
               {step.sample && <pre className="guide-sample">{step.sample}</pre>}
               {step.more && !demo?.active && <details><summary>{step.more[0]}</summary><p>{step.more[1]}</p>{demo && !demo.active && <p><DemoLink to={demo.enter(p.level.levelId)}>去演示</DemoLink></p>}</details>}

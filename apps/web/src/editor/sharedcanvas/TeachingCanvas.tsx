@@ -7,7 +7,7 @@ import { Background, BaseEdge, Controls, ControlButton, EdgeLabelRenderer, Handl
 import type { Edge, EdgeProps, Node, NodeProps } from '@xyflow/react';
 import { CANVAS_VERSION } from '@agent-learning/contracts';
 import type { CanvasGraph, Diagnostic, TeachingComponent } from '@agent-learning/contracts';
-import { canvasConnectionError, canvasPort, teachingComponentsForLevel, TEACHING_COMPONENTS, teachingQuantity } from '../../../../../packages/capabilities/src';
+import { canvasConnectionError, canvasPort, canvasStarts, isDataOnlyKind, teachingComponentsForLevel, TEACHING_COMPONENTS, teachingQuantity, unusedDataComponents } from '../../../../../packages/capabilities/src';
 import { CanvasHistory, addIndependentNode, connectDocument, defaultConfig, nodeObservations, removeElements } from './state';
 import type { CanvasDocument, CanvasObservation } from './state';
 import '@xyflow/react/dist/style.css';
@@ -84,6 +84,8 @@ export interface TeachingCanvasProps extends CanvasDocument {
 }
 type Layer = 'all' | 'data' | 'control';
 const SHELF_GROUPS = [{ tone: 'data', label: '输入与数据' }, { tone: 'control', label: '模型' }, { tone: 'tool', label: '工具' }, { tone: 'result', label: '循环与输出' }] as const;
+/** 组件箱先分“只给数据”和“做事”两栏，每栏里再按上面四组分。 */
+const SHELF_ROLES = [{ dataOnly: true, label: '只给数据', title: '不调用模型、不用工具；谁要用，就在谁动手前现做一份' }, { dataOnly: false, label: '做事', title: '调用模型、用工具、判断或转圈；有了判断和转圈，用执行线定先后' }] as const;
 const ZOOM_STEPS = [0.5, 0.65, 0.8, 1, 1.25, 1.5];
 /** Space kept clear of the floating guide (top) and toolbar (bottom) when fitting the graph. */
 const FIT_INSET = { top: 84, bottom: 76 };
@@ -114,9 +116,10 @@ function CanvasNodeView({ id, data }: NodeProps<TeachingNode>) {
   const updateInternals = useUpdateNodeInternals();
   useEffect(() => { updateInternals(id); }, [id, geometry, zoom, updateInternals]);
   const appearance = componentAppearance(data.kind);
-  return <article className={`canvas-node tone-${appearance.tone}`} data-node-id={id} data-state={data.state} data-diagnostic={Boolean(data.errors.length)} style={{ width: geometry.width, height: geometry.height, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
-    <header className="canvas-drag" style={{ height: geometry.bodyHeight }}><ComponentGraphic kind={data.kind} geometry={geometry} title={data.title} state={data.state} diagnostic={Boolean(data.errors.length)} entry={data.entry} note={data.note} />
+  return <article className={`canvas-node tone-${appearance.tone} ${data.dataOnly ? 'role-data' : 'role-act'}`} data-node-id={id} data-state={data.state} data-unused={data.unused} data-diagnostic={Boolean(data.errors.length)} style={{ width: geometry.width, height: geometry.height, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
+    <header className="canvas-drag" style={{ height: geometry.bodyHeight }}><ComponentGraphic kind={data.kind} geometry={geometry} title={data.title} state={data.state} diagnostic={Boolean(data.errors.length)} unused={data.unused} note={data.note} />
     </header>
+    {data.entry && <span className="canvas-start-badge" title="没有执行线接进它的“进入”，就从它开始">起点</span>}
     {/* Counter-scaled so the action bar keeps its size at any zoom. */}
     <div className="canvas-node-actions nodrag nopan" style={{ transform: `translateX(-50%) scale(${1 / zoom})` }}>
       <button className="canvas-node-inspect nodrag nopan" aria-label={`配置 ${data.title}`} title="打开设置（也可以双击组件；设置面板打开时，单击组件即可切换）" onClick={() => interaction.inspectNode(id, 'configuration')}><Icon name="sliders" size={14} /><span>配置</span></button>
@@ -494,16 +497,18 @@ function CanvasInner(props: TeachingCanvasProps) {
   useEffect(() => { window.addEventListener('blur', cancelAll); const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !globalThis.document.querySelector('dialog[open]') && !(event.target instanceof Element && event.target.closest('[data-panel]'))) cancelAll(); }; window.addEventListener('keydown', escape, true); return () => { window.removeEventListener('blur', cancelAll); window.removeEventListener('keydown', escape, true); }; });
   useEffect(() => { if (locked) cancelAll(); }, [locked, suspended]);
   const fallbackObservation = props.runtime ? undefined : props.observation;
+  // 起点自动定，正好一个时挂牌子；只给数据的组件顺着数据线找不到做事的组件，这次不跑，画成灰的。
+  const roles = useMemo(() => { const starts = canvasStarts(props.graph); return { start: starts.length === 1 ? starts[0]! : null, unused: new Set(unusedDataComponents(props.graph)) }; }, [props.graph]);
   const nodes: TeachingNode[] = useMemo(() => props.graph.nodes.map((n, index) => {
     const geometry = projection.get(n.id)!;
     const latest = nodeObservations(fallbackObservation, n.id).at(-1);
     const state = props.runtime?.nodes[n.id]?.state ?? (latest?.outputs != null ? 'completed' : 'idle');
-    const data = { compact, geometry, layer, kind: n.kind, title: props.editorState.displayNames[n.id] || componentTitle(n.kind), errors: (props.diagnostics ?? []).filter(d => d.nodeId === n.id).map(d => d.message), entry: n.id === props.graph.entryNodeId, state, note: props.kindNotes?.[n.kind] ?? (n.kind === 'system.prompt' && !String(n.config.text ?? '').trim() ? '还没写规则，双击填写' : undefined), hints: [...(props.hintWire?.from.kind === n.kind ? [`output:${props.hintWire.from.port}`] : []), ...(props.hintWire?.to.kind === n.kind ? [`input:${props.hintWire.to.port}`] : [])] };
+    const data = { compact, geometry, layer, kind: n.kind, title: props.editorState.displayNames[n.id] || componentTitle(n.kind), errors: (props.diagnostics ?? []).filter(d => d.nodeId === n.id).map(d => d.message), entry: n.id === roles.start, unused: roles.unused.has(n.id), dataOnly: isDataOnlyKind(n.kind), state, note: props.kindNotes?.[n.kind] ?? (n.kind === 'system.prompt' && !String(n.config.text ?? '').trim() ? '还没写规则，双击填写' : undefined), hints: [...(props.hintWire?.from.kind === n.kind ? [`output:${props.hintWire.from.port}`] : []), ...(props.hintWire?.to.kind === n.kind ? [`input:${props.hintWire.to.port}`] : [])] };
     const signature = JSON.stringify(data), previous = visualCache.current.get(n.id);
     const stableData = previous?.signature === signature ? previous.data : data;
     visualCache.current.set(n.id, { signature, data: stableData });
     return { id: n.id, type: 'teaching', ...(measured.current.has(n.id) ? { measured: measured.current.get(n.id)! } : {}), className: [n.id === props.inspectedNodeId && 'inspected', n.id === landed.node && 'landed'].filter(Boolean).join(' '), style: { width: geometry.width, height: geometry.height }, position: props.editorState.positions[n.id] ?? { x: 40 + index * 280, y: 40 }, selected: props.editorState.selectedNodeIds.includes(n.id), dragHandle: '.canvas-drag', data: stableData };
-  }), [props.graph, props.editorState, fallbackObservation, props.runtime?.nodes, props.diagnostics, compact, projection, layer, props.inspectedNodeId, landed.node, props.hintWire, props.kindNotes]);
+  }), [props.graph, props.editorState, fallbackObservation, props.runtime?.nodes, props.diagnostics, compact, projection, layer, props.inspectedNodeId, landed.node, props.hintWire, props.kindNotes, roles]);
   useEffect(() => { const ids = new Set(props.graph.nodes.map(n => n.id)); for (const id of visualCache.current.keys()) if (!ids.has(id)) visualCache.current.delete(id); }, [props.graph.nodes]);
   const edges: TeachingEdge[] = useMemo(() => props.graph.edges.map(e => {
     const selected = props.editorState.selectedEdgeIds.includes(e.id), related = props.editorState.selectedNodeIds.includes(e.from.nodeId) || props.editorState.selectedNodeIds.includes(e.to.nodeId);
@@ -647,9 +652,9 @@ function CanvasInner(props: TeachingCanvasProps) {
         const id = event.target.value;
         locateNode(id, true);
       }}><option value="" disabled>在画布上找组件…</option>{nodes.map(n => <option key={n.id} value={n.id}>{n.data.title}{devInfo ? ` · ${n.id}` : ''}</option>)}</select>}
-      <div className="canvas-shelf-list">{SHELF_GROUPS.map(group => {
-        const members = components.filter(component => componentAppearance(component.kind).tone === group.tone);
-        return members.length > 0 && <div className="canvas-shelf-group" key={group.tone}><h3>{group.label}</h3>{members.map(component => {
+      <div className="canvas-shelf-list">{SHELF_ROLES.map(role => components.some(component => isDataOnlyKind(component.kind) === role.dataOnly) && <section className="canvas-shelf-role" key={role.label} data-role={role.dataOnly ? 'data' : 'act'}><h3 title={role.title}>{role.label}</h3>{SHELF_GROUPS.map(group => {
+        const members = components.filter(component => isDataOnlyKind(component.kind) === role.dataOnly && componentAppearance(component.kind).tone === group.tone);
+        return members.length > 0 && <div className="canvas-shelf-group" key={group.tone}><h4>{group.label}</h4>{members.map(component => {
           const quantity = teachingQuantity(props.graph, component.kind);
           return <div className="canvas-shelf-item" key={component.kind}>
             <button className={`canvas-shelf-part tone-${group.tone}`} disabled={locked || props.graph.nodes.length >= 128 || !quantity.canAdd} data-add={component.kind} title={quantity.reason || '点击或拖入画布'} onPointerDown={event => startShelf(event, component)} onClick={event => { if (event.detail === 0 || !suppressShelfClick.current) add(component); }}><span className="canvas-shelf-icon"><ComponentIcon kind={component.kind} /></span><span>{component.title}</span>{props.freshKinds?.includes(component.kind) && !props.graph.nodes.some(n => n.kind === component.kind) && <em className="canvas-shelf-fresh">新</em>}</button>
@@ -659,8 +664,8 @@ function CanvasInner(props: TeachingCanvasProps) {
               : <><span>已放置 {quantity.count}/1</span>{quantity.nodeIds.map(id => <button key={id} data-locate-existing={id} onClick={() => { locateNode(id, true); }}>定位 {props.editorState.displayNames[id] || (devInfo ? id : `第 ${quantity.nodeIds.indexOf(id) + 1} 个`)}</button>)}</>}</div>}
           </div>;
         })}</div>;
-      })}</div>
-      <div className="canvas-shelf-foot"><p>{props.shelfNote ?? (props.level >= 3 ? '本轮用户消息、工具定义和实际输出各放一个，其他组件可以放多个。' : '本轮用户消息和实际输出各放一个。')}</p><details className="canvas-shelf-tip"><summary>搭建小提示</summary><p>拖到画布上就加好了<br />选中后按 Delete 删除<br />双击组件打开设置{props.level === 4 && <><br />圆的端口传数据，方的端口决定先后顺序</>}</p></details></div></aside>
+      })}</section>)}</div>
+      <div className="canvas-shelf-foot"><p>{props.shelfNote ?? (props.level >= 3 ? '本轮用户消息、工具定义和实际输出各放一个，其他组件可以放多个。' : '本轮用户消息和实际输出各放一个。')}</p><details className="canvas-shelf-tip"><summary>搭建小提示</summary><p>拖到画布上就加好了<br />选中后按 Delete 删除<br />双击组件打开设置<br />平的只给数据，立起来的做事{props.level === 4 && <><br />圆的端口传数据，方的端口接执行线</>}</p></details></div></aside>
       <div ref={surface} data-editable-surface className={`canvas-surface${dropReady ? ' drop-ready' : ''}`} onAnimationEnd={event => { if (['canvas-ring', 'canvas-wire-land'].includes(event.animationName)) setLanded({}); }}>
         <ReactFlow<TeachingNode, TeachingEdge> nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} defaultViewport={viewport} viewport={viewport} onViewportChange={next => layout({ viewport: next }, 'viewport')} minZoom={CANVAS_ZOOM.min} maxZoom={CANVAS_ZOOM.max} deleteKeyCode={null} nodesConnectable={false} edgesReconnectable={false} nodeDragThreshold={5} elevateEdgesOnSelect={false} autoPanOnNodeDrag={false} autoPanOnConnect={false} nodesDraggable={!suspended} nodesFocusable={!suspended} edgesFocusable={!suspended} elementsSelectable={!suspended} panOnDrag={!suspended} zoomOnScroll={!suspended} zoomOnPinch={!suspended} zoomOnDoubleClick={false} preventScrolling={!suspended}
           onNodeDoubleClick={(_event, node) => { if (Date.now() - lastDrag.current > 250) inspectNode(node.id); }}
@@ -697,7 +702,6 @@ function CanvasInner(props: TeachingCanvasProps) {
       </div>
       {selectedNode && !props.onInspectNode && <aside className="canvas-inspector" aria-label="节点属性和本次 I/O"><header><h2>{TEACHING_COMPONENTS.find(c => c.kind === selectedNode.kind)?.title}</h2><button aria-label="关闭详情" onClick={() => setInspect(null)}>×</button></header><details className="canvas-technical-id"><summary>技术身份</summary><small>{selectedNode.id}</small></details>
         <label>显示名称<input value={props.editorState.displayNames[selectedNode.id] ?? ''} onChange={event => layout({ displayNames: { ...value.current.editorState.displayNames, [selectedNode.id]: event.target.value } }, 'display-name')} /></label>
-        {props.level === 4 && <button disabled={locked} onClick={() => emit({ ...value.current, graph: { ...value.current.graph, entryNodeId: selectedNode.id } }, 'entry', true)}>设为控制入口</button>}
         <button disabled={locked || props.graph.nodes.length >= 128 || !teachingQuantity(props.graph, selectedNode.kind).canAdd} onClick={() => duplicate(selectedNode.id)}>复制此组件</button>
         {selectedNode.kind === 'system.prompt' && <label>系统提示<textarea aria-label="系统提示" disabled={locked} value={String(selectedNode.config.text ?? '')} onChange={event => emit({ ...value.current, graph: { ...value.current.graph, nodes: value.current.graph.nodes.map(n => n.id === selectedNode.id ? { ...n, config: { text: event.target.value } } : n) } }, 'config', true)} /></label>}
         <h3>本次实际 I/O</h3><p>{props.observation ? `Run ${props.observation.runId} · ${props.observation.status}` : '尚未选择运行'}</p>{observations.length === 0 ? <p>该组件在所选 Run 中没有可验证的实际 I/O。</p> : observations.map(activation => <details key={activation.activationId} open><summary>执行 {activation.activationId}</summary><pre>{JSON.stringify({ inputs: activation.inputs, sources: activation.sources, outputs: activation.outputs, ports: activation.ports, modelCalls: activation.modelCalls, toolCalls: activation.toolCalls }, null, 2)}</pre></details>)}
@@ -719,7 +723,7 @@ function ComponentDragPreview({ component, point, zoom, controlsVisible, level, 
     left: `clamp(${socketMargin}px, ${left}px, calc(100vw - ${geometry.width * zoom + socketMargin}px))`,
     top: `clamp(${margin}px, ${top}px, calc(100vh - ${geometry.height * zoom + margin}px))`,
   };
-  return <div className={`canvas-node canvas-component-preview tone-${appearance.tone}${compact ? ' canvas-compact' : ''}`} data-preview-kind={component.kind} aria-hidden="true" style={{ ...position, width: geometry.width, height: geometry.height, transform: `scale(${zoom})`, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
+  return <div className={`canvas-node canvas-component-preview tone-${appearance.tone} ${isDataOnlyKind(component.kind) ? 'role-data' : 'role-act'}${compact ? ' canvas-compact' : ''}`} data-preview-kind={component.kind} aria-hidden="true" style={{ ...position, width: geometry.width, height: geometry.height, transform: `scale(${zoom})`, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
     <header className="canvas-drag" style={{ height: geometry.bodyHeight }}><ComponentGraphic kind={component.kind} geometry={geometry} /></header>
     {geometry.ports.filter(p => (controlsVisible || p.type !== 'control') && portTaught(component.kind, p, level)).map(p => <div key={`${p.direction}:${p.name}`} className={`canvas-port ${p.direction} tone-${portTone(p)} ${p.type === 'control' ? 'control-port' : ''}`} style={{ left: p.x, top: p.y }}><span className="react-flow__handle" /><span className="canvas-port-label" style={{ minHeight: portTargetSize(zoom) }}>{portNames[p.name] ?? p.name}</span></div>)}
   </div>;

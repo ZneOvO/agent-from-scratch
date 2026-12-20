@@ -11,7 +11,7 @@ import { runTrouble } from '../src/levels/canvas/trouble';
 import { BeforeAfter } from '../src/levels/guide/BeforeAfter';
 
 const level = guidedLevel('connect-model')!, node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, config: {} });
-const situation: GuideSituation = { graph: { version: '2.0.0', nodes: [node('llm.call')], edges: [], entryNodeId: null, bindings: [] }, connected: false, hired: false, inspected: 'llm.call', passed: false, looked: false, finished: false, system: '', staff: '', history: 0, tried: [], tool: false };
+const situation: GuideSituation = { graph: { version: '2.0.0', nodes: [node('llm.call')], edges: [], entryNodeId: null, bindings: [] }, connected: false, hired: false, inspected: 'llm.call', passed: false, looked: false, finished: false, refused: false, system: '', staff: '', history: 0, tried: [], tool: false };
 const view = (task = 1, change: Partial<GuideSituation> = {}, progress: Partial<GuideProgress> = {}) => guideView(level, { task, looked: false, finished: false, ...progress }, { ...situation, ...change });
 const spies = () => ({ act: vi.fn(), next: vi.fn(), keep: vi.fn(), fix: vi.fn(), replayOpening: vi.fn(), onHidden: vi.fn() });
 const props = (change: Partial<GuideRailProps> = {}): GuideRailProps => ({ level, view: view(), trouble: null, model: null, service: 'DeepSeek', reaction: null, running: false, panel: null, nextLevel: '进入第二关', ...spies(), ...change });
@@ -28,6 +28,13 @@ it('平时整栏是引导；打开详情就让成一条，写着当前这一步�
   ui.rerender(<GuideRail {...props({ panel: details })} />);
   expect(strip()?.textContent).toContain('任务 1 · 第 3 / 4 步粘贴 API key，点“保存并连接”'); expect(screen.queryByRole('heading', { name: '接通电话线' })).toBeNull(); expect(screen.getByTestId('details')).toBeTruthy();
   ui.rerender(<GuideRail {...props()} />); expect(strip()).toBeNull(); expect(screen.getByRole('heading', { name: '接通电话线' })).toBeTruthy();
+});
+it('做到带开场白的那一步，开场白写在这一步最上面；做过去了就收起来', () => {
+  const first = level.tasks[0]!, led = { ...level, tasks: [{ ...first, steps: first.steps.map((step, at) => at === 2 ? { ...step, lead: '先说一句为什么要这一步。' } : step) }, ...level.tasks.slice(1)] };
+  const ui = render(<GuideRail {...props({ level: led, view: guideView(led, { task: 1, looked: false, finished: false }, situation) })} />);
+  expect(document.querySelector('li[aria-current=step] p.guide-step-lead')?.textContent).toBe('先说一句为什么要这一步。');
+  ui.rerender(<GuideRail {...props({ level: led, view: guideView(led, { task: 1, looked: false, finished: false }, { ...situation, connected: true }) })} />);
+  expect(document.querySelector('p.guide-step-lead')).toBeNull();
 });
 it('点顶条，完整的引导盖在上面，详情没有重新挂载，填了一半的东西还在；Esc、点别处、再点一下都收回去', () => {
   const ui = render(<><button>画布</button><GuideRail {...props({ panel: details })} /></>), field = screen.getByLabelText('API key') as HTMLInputElement;

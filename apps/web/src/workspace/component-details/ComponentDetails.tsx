@@ -29,7 +29,6 @@ export interface ComponentDetailsProps {
   documentKey: string; nodeId: string; document: CanvasDocument;
   shared: SharedConfigurationSummary; locked: boolean; view: RunDetailModel;
   initialTab?: ComponentDetailsTab;
-  allowEntryEditing?: boolean;
   /** Explicit old-record context after a preflight that produced no Run. */
   readContext?: string;
   /** One atomic request. The owner validates scope/lock/base and commits to its store/history. */
@@ -142,12 +141,11 @@ function DetailsSelection(props: ComponentDetailsProps) {
           if (result.ok && live.current) { const applied = result.document ?? applyConfigurationCommit(props.documentKey, currentBase, change, false); setBase(applied); setDraft(configurationDraft(applied, applied.graph.nodes.find(n => n.id === change.nodeId)!)); }
           return result;
         }} />}
-        {(node.kind === 'system.prompt' || node.kind === 'llm.call' || node.kind === 'tools.execute' || props.allowEntryEditing !== false) && <fieldset className="detail-fields" disabled={busy}>
+        {(node.kind === 'system.prompt' || node.kind === 'llm.call' || node.kind === 'tools.execute') && <fieldset className="detail-fields" disabled={busy}>
           {node.kind === 'llm.call' && <h3 className="detail-section-title">回复设置</h3>}
           {node.kind === 'system.prompt' && <label className="detail-wide"><span>系统提示<HelpTip topic="systemPrompt" /></span><small>最多 {props.shared.limits.maxSystemCodePoints} 字</small><textarea aria-label="系统提示" rows={6} value={draft.systemText} placeholder="（还没写，现在发给模型的系统提示是空的）&#10;可以参考：你是一位学习规划助手。只用一个 JSON 对象回答，不要加别的文字。" onChange={e => update({ systemText: e.target.value })} /></label>}
           {node.kind === 'llm.call' && <><label><span>单次回复上限<HelpTip topic="outputTokens" /></span><small>1–{draft.adoptOutputDefault ? MAX_MODEL_OUTPUT_TOKENS : props.shared.limits.maxOutputTokens} token</small><input type="number" aria-label="单次回复上限" min={1} max={draft.adoptOutputDefault ? MAX_MODEL_OUTPUT_TOKENS : props.shared.limits.maxOutputTokens} step={1} value={draft.maxOutputTokens} onChange={e => update({ maxOutputTokens: e.target.value })} /></label>{(base.budgetPolicy !== CANVAS_CURRENT_BUDGET || draft.maxOutputTokens !== String(NEW_MODEL_OUTPUT_TOKENS)) && <div className="detail-inline"><button type="button" onClick={() => update({ maxOutputTokens: String(NEW_MODEL_OUTPUT_TOKENS), adoptOutputDefault: true })}>恢复默认值（{NEW_MODEL_OUTPUT_TOKENS}）</button>{draft.adoptOutputDefault && <p role="status">保存后改为 8192。之前的运行记录不变。</p>}</div>}<fieldset className="detail-capabilities"><legend>需要模型支持</legend>{capabilities.map(([capability, label, topic]) => <label className="detail-check" key={capability}><input type="checkbox" checked={draft.requiredCapabilities.includes(capability)} onChange={e => update({ requiredCapabilities: e.target.checked ? [...draft.requiredCapabilities, capability] : draft.requiredCapabilities.filter(c => c !== capability) })} />{label}<HelpTip topic={topic} /></label>)}</fieldset></>}
           {node.kind === 'tools.execute' && <label><span>单次工具请求上限<HelpTip topic="maxRequests" /></span><small>1–2 条</small><input type="number" aria-label="单次工具请求上限" min={1} max={2} step={1} value={draft.maxRequests} onChange={e => update({ maxRequests: e.target.value })} /></label>}
-          {props.allowEntryEditing !== false && <label className="detail-check"><input type="checkbox" checked={draft.entry} onChange={e => update({ entry: e.target.checked })} />从这里开始运行<HelpTip topic="entry" /></label>}
         </fieldset>}
         <div className="detail-source-list">
           {node.kind === 'input.current' && props.letter ? <SourceCard title={props.letter.title} scope={props.letter.scope}><StructuredValue value={props.letter.text} />{props.letter.write && <button disabled={busy} onClick={props.letter.write.run}>{props.letter.write.label}</button>}</SourceCard>
@@ -194,7 +192,7 @@ const SAVED = '已保存。';
 /** Capability order is not a change. */
 const draftKey = (draft: ConfigurationDraft) => JSON.stringify({ ...draft, requiredCapabilities: [...draft.requiredCapabilities].sort() });
 /** Everything a configuration commit compares before it writes. */
-const savedKey = (document: CanvasDocument, nodeId: string) => JSON.stringify([document.graph.nodes.find(n => n.id === nodeId) ?? null, document.editorState.displayNames[nodeId] ?? '', document.graph.entryNodeId, document.budgetPolicy ?? null]);
+const savedKey = (document: CanvasDocument, nodeId: string) => JSON.stringify([document.graph.nodes.find(n => n.id === nodeId) ?? null, document.editorState.displayNames[nodeId] ?? '', document.budgetPolicy ?? null]);
 const capabilities: [string, string, HelpTopic][] = [['streaming', '边生成边返回', 'capStreaming'], ['toolCalls', '能提出工具请求', 'capToolCalls'], ['jsonOutput', 'JSON 输出模式', 'capJson']];
 function SourceCard({ title, scope, children }: { title: string; scope: string; children: React.ReactNode }) {
   return <section className="detail-source"><h3>{title}</h3><p className="detail-scope">{scope}</p>{children}</section>;

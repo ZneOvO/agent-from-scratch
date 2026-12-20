@@ -31,6 +31,8 @@ export interface CanvasGuideInput {
   current: boolean;
   /** 自动核对没有做成。 */
   unchecked: boolean;
+  /** 刚才点“运行”，编译说先后得学习者来定（有了判断和转圈，还没接执行线）。 */
+  refused: boolean;
   explain(diagnostic: Diagnostic): string;
   save(progress: GuideProgress): void;
 }
@@ -56,12 +58,15 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
 
   const task = level?.tasks[progress.task - 1], passed = task?.run === 'final' ? input.cleared : typeof task?.run === 'number' && input.completedRounds >= task.run;
   const trials = readTrials(input.teachingState);
-  const view = level ? guideView(level, progress, { graph: input.graph, connected: input.connected, hired, inspected: input.inspected?.kind ?? null, passed, looked: progress.looked, finished: progress.finished, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, tried: Object.keys(trials), tool: input.tool }) : null;
+  const view = level ? guideView(level, progress, { graph: input.graph, connected: input.connected, hired, inspected: input.inspected?.kind ?? null, passed, looked: progress.looked, finished: progress.finished, refused: progress.refused === true, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, tried: Object.keys(trials), tool: input.tool }) : null;
   const step = view?.steps[view.at]?.step;
   // 走到“看看她收到了什么”这一步时，打开那个组件的“本轮详情”就算看过。
   const lookAt = step?.id === 'look' && step.help.does === 'open' ? step.help.kind : null;
   const looking = lookAt !== null && input.inspected?.kind === lookAt && input.inspected.tab === 'latest';
   useEffect(() => { if (level && looking && !progress.looked) input.save({ ...progress, looked: true }); }, [looking, progress.looked, progress.task]);
+  // 走到“先点运行试试”这一步时，看到编译说“先后得您来定”就算做到。只编译，不调用模型。
+  const refusing = step?.id === 'refuse' && input.refused;
+  useEffect(() => { if (level && refusing && !progress.refused) input.save({ ...progress, refused: true }); }, [refusing, progress.refused, progress.task]);
   if (!level || !view) return null;
 
   const failed = !running && failure && failure.runId === run?.runId ? failure : null;

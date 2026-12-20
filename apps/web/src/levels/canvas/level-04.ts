@@ -1,6 +1,7 @@
 // 第四关“搭建循环”：先听听她怎么答（导入），再递回她手上、看完再回、查完再查、三件事的资料卡。文字照抄 docs/plans/browser-only/levels-02-04-redesign-spec.md 第五节，要改先改那里。
 // 这里是引导，不是台词：说到机制一律写“模型”；“她”指电话那头的员工。
 // 和细案不一样的一处：“是否有工具请求”和“循环历史”都在任务 2 里放。只有判断、没有循环，“有请求”那条路走不到头，画布编不过，所以两样一起上；任务 3 不加新组件，只看她转了几圈。
+// 执行线照 docs/plans/learner-experience/wiring-and-groups-spec.md 第七节：任务 1 只接数据线，系统自己排先后；任务 2 先运行一次看到“先后得您来定”，再给做事的组件接执行线。
 import { LOOP_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
 import { fed, flows, has, tried, wired } from './guide';
 import type { GuidePort, GuideWire, GuidedLevel } from './guide';
@@ -17,16 +18,14 @@ const formIn = line(TOOLS, 'tools', MODEL, 'tools'), requestOut = line(MODEL, 't
 const stackToAppend = line(COMPOSE, 'messages', APPEND, 'messages'), responseIn = line(MODEL, 'response', APPEND, 'response'), resultsIn = line(USE, 'results', APPEND, 'results');
 const appendOut = line(APPEND, 'messages', OUTPUT, 'messages');
 const next = (from: string, to: string): GuideWire => line(from, 'next', to, 'enter');
-/** 任务 1 的执行线：按消息走的顺序一个接一个，接到实际输出。 */
-export const RETURN_CHAIN: readonly GuideWire[] = [next(INPUT, HISTORY), next(HISTORY, SYSTEM), next(SYSTEM, COMPOSE), next(COMPOSE, TOOLS), next(TOOLS, MODEL), next(MODEL, USE), next(USE, APPEND), next(APPEND, OUTPUT)];
 // 任务 2：判断要不要再借，借了就转回去。
 const stackToLoop = line(COMPOSE, 'messages', LOOP, 'initial'), loopToModel = line(LOOP, 'messages', MODEL, 'messages'), loopToAppend = line(LOOP, 'messages', APPEND, 'messages');
 const appendBack = line(APPEND, 'messages', LOOP, 'update'), requestsToBranch = line(MODEL, 'toolRequests', BRANCH, 'toolRequests'), answerOut = line(MODEL, 'text', OUTPUT, 'text');
-/** 任务 2 换掉的执行线：循环历史插在电话线前面，判断插在电话线后面。 */
-export const LOOP_CHAIN: readonly GuideWire[] = [next(TOOLS, LOOP), next(LOOP, MODEL), next(MODEL, BRANCH), line(BRANCH, 'true', USE, 'enter'), line(BRANCH, 'false', OUTPUT, 'enter')];
-const repeat = line(APPEND, 'next', LOOP, 'repeat');
-/** 搭好以后整条执行线：前半截照任务 1，后半截照任务 2。 */
-const FULL_CHAIN: readonly GuideWire[] = [...RETURN_CHAIN.slice(0, 4), ...LOOP_CHAIN, next(USE, APPEND), repeat];
+/** 任务 2 的执行线：只接做事的组件。循环历史没人接进来，它就是起点。 */
+export const LOOP_CHAIN: readonly GuideWire[] = [next(LOOP, MODEL), next(MODEL, BRANCH), line(BRANCH, 'true', USE, 'enter'), line(BRANCH, 'false', OUTPUT, 'enter')];
+const repeat = line(USE, 'next', LOOP, 'repeat');
+/** 搭好以后整条执行线：四根加转回去的那根。 */
+const FULL_CHAIN: readonly GuideWire[] = [...LOOP_CHAIN, repeat];
 const BEFORE = [INPUT, SYSTEM, HISTORY, COMPOSE, MODEL, OUTPUT, TOOLS, USE], RETURN_KINDS = [...BEFORE, APPEND], ALL = [...RETURN_KINDS, BRANCH, LOOP];
 /** 任务的编号，导入算第 1 个。问题清单和插步都按它数。 */
 const INTRO = 1, RETURN = 2, REPLY = 3, AGAIN = 4;
@@ -70,10 +69,11 @@ export const levelFour: GuidedLevel = {
     },
     {
       title: '递回她手上', stamp: ['递回去了'], run: 1, letter: LOOP_LETTERS.return,
-      teach: '她没看过资料，是因为资料取回来就直接给了客人，没交回她手上。取回的资料要交回模型，它才看得到。把她填的单子和取回的资料接在原来的消息后面，这个组件叫历史回传。这一关开始有两种线：数据线管“把什么交给谁”，执行线管“接下来轮到谁”。',
+      teach: '她没看过资料，是因为资料取回来就直接给了客人，没交回她手上。取回的资料要交回模型，它才看得到。把她填的单子和取回的资料接在原来的消息后面，这个组件叫历史回传。',
       learned: '工具结果不接回消息里，模型就看不到；接回去，它下一次就能读。',
       opens: RETURN_KINDS, fresh: [APPEND],
-      figure: ({ graph }) => [{ box: '起点', on: Boolean(graph.entryNodeId) }, { arrow: '→', on: wired(graph, next(INPUT, HISTORY)) }, { box: 'LLM Call', on: wired(graph, next(TOOLS, MODEL)) }, { arrow: '→', on: wired(graph, next(MODEL, USE)) }, { box: 'Tool Use', on: wired(graph, next(MODEL, USE)) }, { arrow: '→', on: wired(graph, next(USE, APPEND)) }, { box: '历史回传', on: wired(graph, next(USE, APPEND)) }, { arrow: '→', on: wired(graph, next(APPEND, OUTPUT)) }, { box: '实际输出', on: wired(graph, next(APPEND, OUTPUT)) }],
+      // 原来的消息、她填的单子和取回的资料，都交给历史回传，接成一串放到出口。只有数据线，先后系统自己排。
+      figure: ({ graph }) => [{ box: '原来的消息', on: wired(graph, stackToAppend) }, { arrow: '→', on: wired(graph, stackToAppend) }, { box: '历史回传', on: has(graph, APPEND) }, { arrow: '←', on: wired(graph, responseIn) && wired(graph, resultsIn) }, { box: '单子和资料', on: wired(graph, responseIn) && wired(graph, resultsIn) }],
       steps: [
         { id: 'add-append', text: '放上“历史回传”', hint: '放在实际输出旁边。', help: { does: 'add', kinds: [APPEND] }, done: ({ graph }) => has(graph, APPEND) },
         wire('wire-stack', '接上原来的消息', '消息组装的“消息列表”→ 历史回传的“消息列表”。', stackToAppend),
@@ -81,22 +81,16 @@ export const levelFour: GuidedLevel = {
         wire('wire-results', '接上取回的资料', 'Tool Use 的“工具结果”→ 历史回传的“工具结果”。', resultsIn),
         { id: 'unwire-results', text: '删掉取回的资料直通出口的线', hint: '点一下 Tool Use 连到实际输出的线，按 Delete。实际输出只接一根线。', help: { does: 'unwire', port: port(OUTPUT, 'toolResults') }, done: ({ graph }) => !fed(graph, port(OUTPUT, 'toolResults')) },
         wire('wire-out', '把新的消息放到出口', '历史回传的“消息列表”→ 实际输出的“消息列表”。', appendOut),
-        { id: 'entry', text: '定起点', hint: '双击“本轮用户消息”，勾上“从这里开始运行”。', help: { does: 'entry', kind: INPUT }, done: ({ graph }) => Boolean(graph.entryNodeId) },
-        {
-          id: 'chain', text: '接执行线', hint: '从起点开始，按消息走的顺序，把每个组件的“继续”接到下一个的“进入”，一直接到实际输出。要接的那一根会发亮。',
-          more: ['执行线怎么接', '本轮用户消息 → 历史消息 → 系统提示 → 消息组装 → 工具定义 → LLM Call → Tool Use → 历史回传 → 实际输出。数据要先备好，才轮得到用它的组件。'],
-          help: { does: 'chain', wires: RETURN_CHAIN }, done: ({ graph }) => flows(graph),
-        },
         { id: 'run', text: '点“运行”，看看出口这回放了什么', hint: '实际输出里是一串消息：原来的信、她填的单子、取回的资料，一条接一条。', help: { does: 'run' }, done: ({ passed }) => passed },
       ],
     },
     {
       title: '看完再回', stamp: ['回信了'], run: 2, letter: LOOP_LETTERS.reply,
-      teach: '她看完了也不回信，是因为每次都只做“填单子、去取”这一件事。要让她自己判断：这次还要不要借？要借就去取，不用借就回信。做这个判断的组件叫是否有工具请求。去取的那条路走完，资料要回到她手上，她再判断一次。管这件事的组件叫循环历史：头一回给她原来的消息，以后给她接上资料的消息。这一封信接着上一个任务那次往下问，历史消息会自动读入那次的完整对话。',
+      teach: '这一关开始有两种线：数据线管“把什么交给谁”，执行线管“接下来轮到谁”。她看完了也不回信，是因为每次都只做“填单子、去取”这一件事。要让她自己判断：这次还要不要借？要借就去取，不用借就回信。做这个判断的组件叫是否有工具请求。去取的那条路走完，资料要回到她手上，她再判断一次。管这件事的组件叫循环历史：头一回给她原来的消息，以后给她接上资料的消息。这一封信接着上一个任务那次往下问，历史消息会自动读入那次的完整对话。',
       learned: '有没有工具请求，决定接下来是去取资料还是回信。没有这个判断，她只会一直填单子，或者一直不开口。',
       stuck: '历史消息读入的是上一个任务跑通的那次。上一个任务没跑通，这一封就接不上。',
       opens: ALL, fresh: [BRANCH, LOOP],
-      figure: ({ graph }) => [{ box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: wired(graph, LOOP_CHAIN[2]!) }, { box: '有请求？', on: has(graph, BRANCH) }, { arrow: '→', on: wired(graph, LOOP_CHAIN[3]!) }, { box: '去取、递回', on: wired(graph, repeat) }, { arrow: '←', on: wired(graph, repeat) }, { box: '循环历史', on: has(graph, LOOP) }],
+      figure: ({ graph }) => [{ box: '循环历史', on: has(graph, LOOP) }, { arrow: '→', on: wired(graph, LOOP_CHAIN[0]!) }, { box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: wired(graph, LOOP_CHAIN[1]!) }, { box: '有请求？', on: has(graph, BRANCH) }, { arrow: '→', on: wired(graph, LOOP_CHAIN[2]!) }, { box: 'Tool Use', on: has(graph, USE) }, { arrow: '↩', on: wired(graph, repeat) }, { box: '循环历史', on: wired(graph, repeat) }],
       steps: [
         { id: 'add-branch', text: '放上“是否有工具请求”', hint: '它看她这次填没填单子。放在 LLM Call 旁边。', help: { does: 'add', kinds: [BRANCH] }, done: ({ graph }) => has(graph, BRANCH) },
         { id: 'add-loop', text: '放上“循环历史”', hint: '它管每次交给她哪些消息。放在消息组装旁边。', help: { does: 'add', kinds: [LOOP] }, done: ({ graph }) => has(graph, LOOP) },
@@ -107,11 +101,14 @@ export const levelFour: GuidedLevel = {
         wire('wire-requests', '让判断看她填没填单子', 'LLM Call 的“工具请求”→ 是否有工具请求的“工具请求”。', requestsToBranch),
         { id: 'unwire-messages', text: '删掉历史回传连到出口的线', hint: '点一下历史回传连到实际输出的线，按 Delete。出口这回要放她的回信。', help: { does: 'unwire', port: port(OUTPUT, 'messages') }, done: ({ graph }) => !fed(graph, port(OUTPUT, 'messages')) },
         wire('wire-answer', '把她的回信放到出口', 'LLM Call 的“文本”→ 实际输出的“文本”。', answerOut),
+        // 这一关的“先出事”：只编译，不调用模型。接过执行线的老画布也算做到。
+        { id: 'refuse', text: '先点“运行”试试', hint: '不打电话，不花钱。', help: { does: 'run' }, done: ({ refused, graph }) => refused || graph.edges.some(edge => edge.kind === 'control') },
         {
-          id: 'chain-loop', text: '把循环历史和判断接进执行线', hint: '工具定义 → 循环历史 → LLM Call → 是否有工具请求；“有请求”接 Tool Use，“无请求”接实际输出。要接的那一根会发亮。',
+          id: 'chain-loop', text: '接执行线', hint: '循环历史 → LLM Call → 是否有工具请求；“有请求”接 Tool Use，“无请求”接实际输出。循环历史没人接进来，它就是起点。要接的那一根会发亮。',
+          lead: '到这里为止都只有数据线，接好了系统自己排先后。现在有了岔路，先后要您来定：这叫执行线，管‘接下来轮到谁’。只有做事的组件接执行线：LLM Call、是否有工具请求、Tool Use、循环历史、实际输出。叠好的消息、工具定义、历史回传只给数据，不用接，谁要用，它就在谁动手前现做一份。',
           help: { does: 'chain', wires: LOOP_CHAIN }, done: ({ graph }) => LOOP_CHAIN.every(item => wired(graph, item)),
         },
-        { id: 'chain-repeat', text: '让历史回传转回循环历史', hint: '历史回传的“继续”→ 循环历史的“再次执行”。取回的资料递回去，她再看一次。', wire: repeat, help: { does: 'wire', wire: repeat }, done: ({ graph }) => wired(graph, repeat) },
+        { id: 'chain-repeat', text: '让 Tool Use 转回循环历史', hint: 'Tool Use 的“继续”→ 循环历史的“再次执行”。取回的资料递回去，她再看一次。', wire: repeat, help: { does: 'wire', wire: repeat }, done: ({ graph }) => wired(graph, repeat) },
         { id: 'run', text: '点“运行”，看看出口这回放了什么', hint: '这回出口里是她写的回信了。她看着上次取回的资料写，没有再借。', help: { does: 'run' }, done: ({ passed }) => passed },
       ],
     },
@@ -160,7 +157,6 @@ export const levelFour: GuidedLevel = {
     { from: REPLY, ...wire('repair-response', '把她的回复接回历史回传', 'LLM Call 的“原始响应”→ 历史回传的“原始响应”。', responseIn), needed: ({ graph }) => !wired(graph, responseIn), done: () => false },
     { from: REPLY, ...wire('repair-results', '把取回的资料接回历史回传', 'Tool Use 的“工具结果”→ 历史回传的“工具结果”。', resultsIn), needed: ({ graph }) => !wired(graph, resultsIn), done: () => false },
     { id: 'repair-unwire-results', from: REPLY, text: '删掉取回的资料直通出口的线', hint: '点一下连到实际输出“工具结果”的线，按 Delete。', help: { does: 'unwire', port: port(OUTPUT, 'toolResults') }, needed: ({ graph }) => fed(graph, port(OUTPUT, 'toolResults')), done: () => false },
-    { id: 'repair-entry', from: REPLY, text: '定起点', hint: '起点没了。双击“本轮用户消息”，勾上“从这里开始运行”。', help: { does: 'entry', kind: INPUT }, needed: ({ graph }) => !graph.entryNodeId, done: () => false },
     // 任务 2 搭的判断和循环。
     { id: 'repair-branch', from: AGAIN, text: '把“是否有工具请求”和“循环历史”放回画布', hint: '少了它们，她转不了圈。', help: { does: 'add', kinds: [BRANCH, LOOP] }, needed: ({ graph }) => !has(graph, BRANCH) || !has(graph, LOOP), done: () => false },
     ...[stackToLoop, loopToModel, loopToAppend, appendBack, requestsToBranch, answerOut].map((item, index) => ({ from: AGAIN, ...wire(`repair-loop-${index}`, '把这根线接回去', '它是上一个任务接的。接哪两个端口，画布上会发亮。', item), needed: ({ graph }: { graph: Parameters<typeof wired>[0] }) => !wired(graph, item), done: () => false })),

@@ -1,6 +1,7 @@
 import { CANVAS_DURATION_MS, CANVAS_VERSION, CanvasGraphSchema, FixedInputSchema, MethodRevisionSchema } from '@agent-learning/contracts';
 import type { BindingDescription, BuildRules, CanvasGraph, CanvasSourceMap, CompileResult, DependencySnapshot, Diagnostic, FixedInput, InputRef, JsonObject, LimitSpec, MethodRevision, NodeSpec, Program, CapabilityRegistry } from '@agent-learning/contracts';
-import { canvasConnectionError, teachingComponent, CanvasToolsConfig, stableJson } from '../../capabilities/src';
+import { canvasConnectionError, canvasStarts, isDataOnlyKind, teachingComponent, CanvasToolsConfig, stableJson } from '../../capabilities/src';
+import { arrangeDataComponents } from './arrange';
 import { compile, deepFreeze } from './compiler';
 import { diagnostic } from './graph';
 import { renderCode } from './projection';
@@ -54,7 +55,7 @@ export function compileCanvasForExecution(raw: unknown, rules: BuildRules, regis
   if (!outputNodes.length) fail('CANVAS_OUTPUT', 'graph', '', 'Connect an actual output before running');
   if (errors.length) return { ok: false, diagnostics: errors };
   const explicit = graph.edges.some(edge => edge.kind === 'control');
-  if (!explicit && graph.nodes.some(node => ['history.loop', 'branch.tools', 'messages.appendToolResults'].includes(node.kind))) return { ok: false, diagnostics: [diagnostic('EXPLICIT_CONTROL_REQUIRED', [], 'Loop, branch and history return require learner-connected control edges')] };
+  if (!explicit && graph.nodes.some(node => ['history.loop', 'branch.tools'].includes(node.kind))) return { ok: false, diagnostics: [diagnostic('EXPLICIT_CONTROL_REQUIRED', [], 'Loop and branch require learner-connected control edges between acting components')] };
   const sourceMap: CanvasSourceMap = { version: CANVAS_VERSION, nodes: [], ports: [], edges: [], dataEdges: [] };
   const nodes: NodeSpec[] = [], edges: Program['agents'][number]['flow']['edges'] = [];
   const dataInput = (id: string, port: string): InputRef | undefined => {
@@ -82,21 +83,39 @@ export function compileCanvasForExecution(raw: unknown, rules: BuildRules, regis
       for (const id of [`${node.id}/init`, `${node.id}/update`]) { edges.push({ from: id, exit: 'next', to: node.id }); sourceMap.edges.push({ runtimeFrom: id, runtimeExit: 'next', runtimeTo: node.id, userEdgeId: null, role: 'loop-internal' }); }
     } else add({ ...node, inputs }, node.id);
   }
-  let entryNodeId: string;
+  let entryNodeId: string, copies: Record<string, string> = {};
   if (explicit) {
-    if (!graph.entryNodeId || !graph.nodes.some(node => node.id === graph.entryNodeId)) fail('CANVAS_ENTRY', 'graph', '', 'Explicit control requires an existing entry node');
-    const entry = graph.nodes.find(node => node.id === graph.entryNodeId);
-    entryNodeId = entry?.kind === 'history.loop' ? `${entry.id}/init` : graph.entryNodeId ?? '';
+    // 起点自动定：做事的组件里，没有执行线接进“进入”的那个（“再次执行”不算）。
+    const starts = canvasStarts(graph).map(id => graph.nodes.find(node => node.id === id)!);
+    if (starts.length > 1) errors.push({ ...diagnostic('CANVAS_ENTRY_MULTIPLE', ['nodes', starts[0]!.id, 'entry', starts[1]!.id], `Exactly one acting component may have no incoming control edge; found ${starts.map(node => node.id).join(', ')}`), nodeId: starts[0]!.id });
+    if (!starts.length) errors.push(diagnostic('CANVAS_ENTRY_CYCLE', [], 'Control edges form a cycle with no starting component'));
+    if (errors.length) return { ok: false, diagnostics: errors };
+    const entry = starts[0]!;
+    entryNodeId = entry.kind === 'history.loop' ? `${entry.id}/init` : entry.id;
     for (const edge of graph.edges.filter(edge => edge.kind === 'control')) {
       const target = graph.nodes.find(node => node.id === edge.to.nodeId)!;
       const to = target.kind === 'history.loop' ? `${target.id}/${edge.to.port === 'repeat' ? 'update' : 'init'}` : target.id;
       edges.push({ from: edge.from.nodeId, exit: edge.from.port, to });
       sourceMap.edges.push({ runtimeFrom: edge.from.nodeId, runtimeExit: edge.from.port, runtimeTo: to, userEdgeId: edge.id, role: 'control' });
     }
+    // 排数据组件：只给数据的组件插到要用它的做事组件前面，用到两处就做两份；没人用的这次不跑。
+    const arranged = arrangeDataComponents({ entryNodeId, nodes, edges }, node => isDataOnlyKind(node.kind));
+    if (arranged.diagnostics.length) return { ok: false, diagnostics: arranged.diagnostics };
+    copies = arranged.copies;
+    arranged.flow.edges.slice(0, sourceMap.edges.length).forEach((edge, index) => { sourceMap.edges[index]!.runtimeTo = edge.to; });
+    for (const edge of arranged.inserted) sourceMap.edges.push({ runtimeFrom: edge.from, runtimeExit: edge.exit, runtimeTo: edge.to, userEdgeId: null, role: 'data-order' });
+    for (const [copy, original] of Object.entries(copies)) if (copy !== original) {
+      const source = sourceMap.nodes.find(item => item.runtimeNodeId === original)!;
+      sourceMap.nodes.push({ runtimeNodeId: copy, userNodeId: source.userNodeId, role: source.role });
+      sourceMap.ports.push(...sourceMap.ports.filter(item => item.runtimeNodeId === original).map(item => ({ ...item, runtimeNodeId: copy })));
+    }
+    nodes.splice(0, nodes.length, ...arranged.flow.nodes); edges.splice(0, edges.length, ...arranged.flow.edges); entryNodeId = arranged.flow.entryNodeId;
     const terminating = new Set(nodes.filter(node => node.kind === 'finish').map(node => node.id));
     let changed = true;
     while (changed) { changed = false; for (const edge of edges) if (terminating.has(edge.to) && !terminating.has(edge.from)) { terminating.add(edge.from); changed = true; } }
-    for (const node of nodes) if (!terminating.has(node.id)) fail('NO_REACHABLE_END', sourceMap.nodes.find(item => item.runtimeNodeId === node.id)!.userNodeId, '', 'Every active path must have a reachable output/end');
+    // 只查做事的组件；只给数据的那一份跟着用它的组件走。
+    const stuck = new Set(nodes.filter(node => !terminating.has(node.id)).map(node => sourceMap.nodes.find(item => item.runtimeNodeId === node.id)!.userNodeId));
+    for (const id of stuck) if (!isDataOnlyKind(graph.nodes.find(node => node.id === id)!.kind)) fail('NO_REACHABLE_END', id, '', 'Every acting component must reach an actual output');
   } else {
     if (outputNodes.length !== 1) fail('CANVAS_OUTPUT', 'graph', '', 'Data-order execution needs one actual output');
     // Compile the output's dependency closure; disconnected decorations never execute or prove a mechanism.
@@ -116,8 +135,12 @@ export function compileCanvasForExecution(raw: unknown, rules: BuildRules, regis
   for (const edge of graph.edges.filter(edge => edge.kind === 'data')) {
     const target = graph.nodes.find(node => node.id === edge.to.nodeId)!;
     const consumerNodeId = target.kind === 'history.loop' ? `${target.id}/${edge.to.port === 'initial' ? 'init' : 'update'}` : target.id;
-    if (!nodes.some(node => node.id === consumerNodeId)) continue;
-    sourceMap.dataEdges.push({ userEdgeId: edge.id, producerNodeId: edge.from.nodeId, producerPort: edge.from.port, consumerNodeId, consumerPort: target.kind === 'history.loop' || target.kind === 'output' ? 'value' : edge.to.port });
+    const consumerPort = target.kind === 'history.loop' || target.kind === 'output' ? 'value' : edge.to.port;
+    // A data-only component used in two places runs as two copies; each copy keeps its own producer.
+    for (const consumer of nodes.filter(node => node.id === consumerNodeId || copies[node.id] === consumerNodeId)) {
+      const ref = consumer.inputs[consumerPort];
+      sourceMap.dataEdges.push({ userEdgeId: edge.id, producerNodeId: ref?.kind === 'output' ? ref.nodeId : edge.from.nodeId, producerPort: edge.from.port, consumerNodeId: consumer.id, consumerPort });
+    }
   }
   // Only visible capabilities are gated above. These are the explicitly documented projection primitives.
   const projectionRules: BuildRules = { ...rules, availableCapabilities: [...rules.availableCapabilities, ...nodes.map(node => ({ id: node.kind, version: node.version }))] };
@@ -144,7 +167,7 @@ export async function createMethodRevision(levelId: string, graphInput: CanvasGr
   const graph = CanvasGraphSchema.parse(graphInput);
   const canonicalSolution = { ...graph, nodes: [...graph.nodes].sort((a, b) => compareText(a.id, b.id)), edges: [...graph.edges].sort((a, b) => compareText(stableJson([a.kind, a.from, a.to]), stableJson([b.kind, b.from, b.to]))), bindings: [...graph.bindings].sort((a, b) => compareText(a.bindingId, b.bindingId)) };
   const dependencyVersions = [...dependencies].sort((a, b) => compareText(stableJson([a.kind, a.id, a.version]), stableJson([b.kind, b.id, b.version])));
-  const semanticGraph = { ...canonicalSolution, entryNodeId: graph.edges.some(edge => edge.kind === 'control') ? graph.entryNodeId : null, edges: canonicalSolution.edges.map(({ id: _id, ...edge }) => edge) };
+  const semanticGraph = { ...canonicalSolution, entryNodeId: null, edges: canonicalSolution.edges.map(({ id: _id, ...edge }) => edge) };
   const methodHash = await semanticDigest({ version: CANVAS_VERSION, levelId, graph: semanticGraph, dependencies: dependencyVersions, sharedConfig, limits });
   return deepFreeze(MethodRevisionSchema.parse({ version: CANVAS_VERSION, levelId, methodHash, canonicalSolution, dependencyVersions, modelBindingConfig: canonicalSolution.bindings, sharedConfig, limits }));
 }

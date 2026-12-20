@@ -14,7 +14,7 @@ const reopen = async (h: Harness) => { await h.close(); return setup({ databaseN
 const practice = (h: Harness, currentInput = 'fixture teaching') => h.run(h.request('connect-model', { kind: 'teaching', round: 1, currentInput, history: [] }));
 async function formalTask(h: Harness, caseId: string) {
   if (!(await h.service.teachingProgress('connect-model')).readyForCases) await h.evaluate((await practice(h)).runId);
-  return h.run(h.request('connect-model', { kind: 'case', taskSetVersion: '7.0.0', caseId }));
+  return h.run(h.request('connect-model', { kind: 'case', taskSetVersion: '8.0.0', caseId }));
 }
 
 it('evaluates a completed run after a reload with zero new calls, and repeats the same judgment after another reload', async () => {
