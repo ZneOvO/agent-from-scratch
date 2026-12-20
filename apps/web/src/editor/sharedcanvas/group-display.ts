@@ -1,0 +1,90 @@
+// 画布上的组怎么画（细案第五节）：收起的组换成一张卡片，穿过边界的线改接到卡片的口上，组里的线不画；
+// 展开的组外面围一圈浅框。只算画面，不改方案：路线、视野、碰撞都照这张“画出来的图”算。
+import { CANVAS_VERSION } from '@agent-learning/contracts';
+import type { CanvasEditorState, CanvasGraph, CanvasPort } from '@agent-learning/contracts';
+import { canvasPort } from '../../../../../packages/capabilities/src';
+import { boundaryPorts } from '../groups';
+import type { EditorGroup, GroupLink, GroupPort } from '../groups';
+import { nodeGeometry } from './geometry';
+import type { CanvasPoint, GeometryMap, NodeGeometry } from './geometry';
+
+export const GROUP_CARD_KIND = 'group';
+/** 收起的组卡片在画布上的标识。不进方案，只在画面里用。 */
+export const groupCardId = (groupId: string) => `group:${groupId}`;
+export interface GroupCardPort extends GroupPort { readonly name: string; readonly type: CanvasPort['type'] }
+export interface GroupCard { readonly id: string; readonly group: EditorGroup; readonly position: CanvasPoint; readonly geometry: NodeGeometry; readonly ports: readonly GroupCardPort[] }
+export interface GroupFrame { readonly group: EditorGroup; readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+export interface GroupDisplay {
+  /** 画出来的图：收起的组换成卡片，线改接卡片。 */
+  readonly graph: CanvasGraph;
+  readonly projection: GeometryMap;
+  readonly editor: Pick<CanvasEditorState, 'positions' | 'edgeCurves'>;
+  readonly cards: readonly GroupCard[]; readonly frames: readonly GroupFrame[];
+  /** 收在卡片里、这会儿不画的组件。 */
+  readonly hidden: ReadonlySet<string>;
+  /** 组件在哪张卡片里。 */
+  readonly cardOf: ReadonlyMap<string, string>;
+  /** 改接到卡片上的线。它们不能拖着重接。 */
+  readonly rerouted: ReadonlySet<string>;
+}
+export const canvasLinks = (graph: CanvasGraph): GroupLink[] => graph.edges.map(edge => ({ from: edge.from, to: edge.to, control: edge.kind === 'control' }));
+/** 和画布、路线一样的默认位置：没存位置的组件按顺序排在第一行。 */
+export const placed = (graph: CanvasGraph, positions: CanvasEditorState['positions']): CanvasEditorState['positions'] =>
+  Object.fromEntries(graph.nodes.map((node, index) => [node.id, positions[node.id] ?? { x: 40 + index * 280, y: 40 }]));
+/** 收起的卡片放在组里几样的左上角。 */
+export function cardOrigin(nodeIds: readonly string[], positions: CanvasEditorState['positions']): CanvasPoint {
+  const points = nodeIds.map(id => positions[id]).filter((point): point is CanvasPoint => Boolean(point));
+  return points.length ? { x: Math.min(...points.map(p => p.x)), y: Math.min(...points.map(p => p.y)) } : { x: 40, y: 40 };
+}
+
+/**
+ * label 给出卡片上一个口的字：“组件 · 端口”。只认 editorState.groups 里成员都还在的组。
+ * 没有组时原样返回，画布和以前一模一样。
+ */
+export function groupDisplay(graph: CanvasGraph, editor: Pick<CanvasEditorState, 'positions' | 'edgeCurves' | 'groups'>, projection: GeometryMap, zoom: number, label: (nodeId: string, port: string) => string): GroupDisplay {
+  const ids = new Set(graph.nodes.map(node => node.id));
+  const groups = (editor.groups ?? []).filter(group => group.nodeIds.filter(id => ids.has(id)).length >= 2).map(group => ({ ...group, nodeIds: group.nodeIds.filter(id => ids.has(id)) }));
+  if (!groups.length) return { graph, projection, editor, cards: [], frames: [], hidden: new Set(), cardOf: new Map(), rerouted: new Set() };
+  const positions = placed(graph, editor.positions), links = canvasLinks(graph);
+  const cards: GroupCard[] = [], frames: GroupFrame[] = [], cardOf = new Map<string, string>(), portName = new Map<string, string>();
+  for (const group of groups) {
+    if (!group.collapsed) {
+      const boxes = group.nodeIds.map(id => ({ ...positions[id]!, ...(projection.get(id) ?? { width: 0, height: 0 }) }));
+      const left = Math.min(...boxes.map(b => b.x)), top = Math.min(...boxes.map(b => b.y)), right = Math.max(...boxes.map(b => b.x + b.width)), bottom = Math.max(...boxes.map(b => b.y + b.height));
+      frames.push({ group, x: left - 18, y: top - 46, width: right - left + 36, height: bottom - top + 64 });
+      continue;
+    }
+    const id = groupCardId(group.id), { inputs, outputs } = boundaryPorts(group, links), used = new Set<string>();
+    const ports = [...inputs, ...outputs].map(port => {
+      const base = label(port.nodeId, port.port);
+      let name = base, index = 2;
+      while (used.has(`${port.direction}:${name}`)) name = `${base} ${index++}`;
+      used.add(`${port.direction}:${name}`);
+      portName.set(`${port.direction}:${port.nodeId}:${port.port}`, name);
+      const type = canvasPort(graph, { nodeId: port.nodeId, port: port.port }, port.direction)?.type ?? (port.control ? 'control' : 'text');
+      return { ...port, name, type };
+    });
+    for (const member of group.nodeIds) cardOf.set(member, id);
+    cards.push({ id, group, ports, position: cardOrigin(group.nodeIds, positions), geometry: nodeGeometry(ports.map(port => ({ name: port.name, direction: port.direction, type: port.type, required: false })), group.name, zoom) });
+  }
+  const hidden = new Set(cardOf.keys()), rerouted = new Set<string>();
+  const edges = graph.edges.flatMap(edge => {
+    const fromCard = cardOf.get(edge.from.nodeId), toCard = cardOf.get(edge.to.nodeId);
+    if (fromCard && fromCard === toCard) return [];
+    if (!fromCard && !toCard) return [edge];
+    rerouted.add(edge.id);
+    return [{
+      ...edge,
+      from: fromCard ? { nodeId: fromCard, port: portName.get(`output:${edge.from.nodeId}:${edge.from.port}`)! } : edge.from,
+      to: toCard ? { nodeId: toCard, port: portName.get(`input:${edge.to.nodeId}:${edge.to.port}`)! } : edge.to,
+    }];
+  });
+  const shown = new Map([...projection].filter(([id]) => !hidden.has(id)));
+  for (const card of cards) shown.set(card.id, card.geometry);
+  return {
+    graph: { ...graph, nodes: [...graph.nodes.filter(node => !hidden.has(node.id)), ...cards.map(card => ({ id: card.id, kind: GROUP_CARD_KIND, version: CANVAS_VERSION, config: {} }))], edges },
+    projection: shown,
+    editor: { positions: { ...positions, ...Object.fromEntries(cards.map(card => [card.id, card.position])) }, edgeCurves: Object.fromEntries(Object.entries(editor.edgeCurves).filter(([id]) => !rerouted.has(id))) },
+    cards, frames, hidden, cardOf, rerouted,
+  };
+}

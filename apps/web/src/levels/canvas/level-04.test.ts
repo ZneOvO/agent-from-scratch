@@ -14,7 +14,7 @@ import { LOOP_CHAIN } from './level-04';
 const four = guidedLevel('build-loop')!, set = getCanvasTaskSet('build-loop')!;
 const CONTROL = new Set(['enter', 'next', 'true', 'false', 'repeat']);
 const at = (task: number, change: Partial<GuideProgress> = {}): GuideProgress => ({ ...GUIDE_START, task, ...change });
-const now = (graph: CanvasGraph, change: Partial<GuideSituation> = {}): GuideSituation => ({ graph, connected: true, hired: true, inspected: null, passed: false, looked: false, finished: false, refused: false, system: '', staff: '小满', history: 0, tried: [], tool: true, ...change });
+const now = (graph: CanvasGraph, change: Partial<GuideSituation> = {}): GuideSituation => ({ graph, connected: true, hired: true, inspected: null, passed: false, looked: false, finished: false, refused: false, system: '', staff: '小满', history: 0, tried: [], tool: true, groups: [], grouped: false, ...change });
 const id = (graph: CanvasGraph, kind: string) => graph.nodes.find(node => node.kind === kind)!.id;
 const kindOf = (graph: CanvasGraph, nodeId: string) => graph.nodes.find(node => node.id === nodeId)?.kind;
 

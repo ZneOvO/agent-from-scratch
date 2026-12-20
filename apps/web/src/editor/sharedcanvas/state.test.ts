@@ -27,5 +27,17 @@ describe('canvas state boundary', () => {
     const before = structuredClone(previous), adapted = preserveCanvasForSession(canvas.graph, canvas.editorState, compiled.solution, compiled.sourceMap, previous);
     expect(adapted.solution).toEqual(compiled.solution); expect(adapted.editorState.positions.out).toEqual(previous.positions.out); expect(adapted.editorState.fieldValues.loopEditor).toEqual(previous.fieldValues.loopEditor); expect(adapted.editorState.selectedNodeId).toBe('save'); expect(adapted.editorState.autoHistoryEnabled).toBe(true); expect(preservedCanvasFromSession(adapted.editorState)).toEqual({ graph: canvas.graph, editorState: canvas.editorState }); expect(previous).toEqual(before);
   });
+  it('画布上合的组带到会话页：按来源表换成运行流程里的编号，剩不到两样的组散掉（接线和合组细案第五节）', () => {
+    const canvas = chain(), compiled = compileFixture(canvas.graph); expect(compiled.ok).toBe(true); if (!compiled.ok) throw new Error('compile');
+    canvas.editorState.groups = [{ id: 'group-1', name: '两头', nodeIds: ['input', 'out'], collapsed: true, opened: true }, { id: 'group-2', name: '散了', nodeIds: ['input', 'gone'], collapsed: true }];
+    const previous: EditorState = { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, fieldValues: {}, autoHistoryEnabled: false };
+    const runtime = (user: string) => compiled.sourceMap.nodes.filter(mapping => mapping.userNodeId === user).map(mapping => mapping.runtimeNodeId);
+    const adapted = preserveCanvasForSession(canvas.graph, canvas.editorState, compiled.solution, compiled.sourceMap, previous);
+    const wiring = adapted.editorState.fieldValues.sessionWiring as { groups: { nodeIds: string[] }[] };
+    expect(runtime('input').length).toBeGreaterThan(0); expect(runtime('out').length).toBeGreaterThan(0);
+    expect(wiring.groups).toEqual([{ id: 'group-1', name: '两头', nodeIds: [...new Set([...runtime('input'), ...runtime('out')])], collapsed: true, opened: true }]);
+    canvas.editorState.groups = [];
+    expect(preserveCanvasForSession(canvas.graph, canvas.editorState, compiled.solution, compiled.sourceMap, previous).editorState.fieldValues.sessionWiring).toBeUndefined();
+  });
   it('starts empty and never invents loop entry/repeat wiring', () => { const value = emptyCanvas(); expect(value.graph.nodes).toEqual([]); expect(value.graph.edges).toEqual([]); expect(value.graph.entryNodeId).toBeNull(); });
 });

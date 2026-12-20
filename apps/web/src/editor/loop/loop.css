@@ -91,3 +91,18 @@
 .loop-editor[data-decoration=true] .loop-node:is([data-state=running],[data-state=receiving]) .loop-activity-dot { background:currentColor; animation:loop-runtime-breathe 1.5s ease-in-out infinite alternate; }
 @keyframes loop-runtime-breathe { from { opacity:.45; } to { opacity:1; } }
 @media(prefers-reduced-motion:reduce) { .loop-editor .loop-activity-dot { animation:none!important; } }
+/* 合组（接线和合组细案第五节）：勾上几样合成一组。收起是一张卡片，只露出往外接的口；展开的组外面围一圈浅框。 */
+.loop-pick { flex: none; display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-muted); }
+.loop-editor .loop-group-merge { margin-left: auto; }
+.loop-group-naming { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: 0 24px 14px; padding: 12px 14px; border-radius: 9px; background: var(--accent-soft); }
+.loop-group-naming label { display: grid; gap: 4px; font-size: 12px; color: var(--ink-muted); }
+.loop-group-naming input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; min-width: 14em; }
+.loop-group { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); align-items: start; gap: 24px; padding: 14px; border: 1.5px dashed var(--line-strong); border-radius: 16px; background: color-mix(in srgb, var(--accent-soft) 35%, transparent); }
+.loop-group-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-muted); }
+.loop-group-head strong { color: var(--ink); font-size: 14px; }
+.loop-group-head button, .loop-group-actions button { font-size: 12px; padding: 4px 8px; }
+.loop-group-head > span { margin-right: auto; }
+.loop-group-card { border-width: 1.5px; box-shadow: 4px 4px 0 -1px var(--bg-surface), 4px 4px 0 0 var(--line), var(--shadow-node); }
+.loop-group-icon { background: var(--ink-muted); font-size: 15px; font-weight: 600; }
+.loop-group-members { font-size: 12px; color: var(--ink-muted); margin: -6px 0 10px !important; overflow-wrap: anywhere; }
+.loop-group-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }

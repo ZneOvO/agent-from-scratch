@@ -2,7 +2,7 @@
 // 怎么设计的见 docs/plans/browser-only/levels-05-08-redesign-spec.md 第二、三节。叫法照画布关（../canvas/guide.ts）：
 // 导入是任务列表的第一个，标 intro；“先照现在的样子跑一次”标 trial，记在 ../guide/trials.ts；问题清单用 ../guide/problems.ts。
 // 规矩照第一关：步骤看现在的状态，不记做过没有。先跑的那一次是例外，记在草稿里，“对照”靠它找“之前”那次。
-import type { AnniversaryRound, AnniversarySetId, JsonObject, JsonValue, MemoryBook, MemoryEntry, ProjectState, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import type { AnniversaryRound, AnniversarySetId, EditorGroup, JsonObject, JsonValue, MemoryBook, MemoryEntry, ProjectState, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import type { PracticeRecord, RehearsalRecord } from '../../workspace/anniversary-ledger';
 import type { ProjectSnapshot } from '../../workspace/project-store';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
@@ -54,7 +54,9 @@ export type SessionHelp =
   | { readonly does: 'stop'; readonly fresh?: true; readonly letter?: string } | { readonly does: 'allow' }
   // 第十一关只替您点按钮：“开上午/下午的对话”再用示例文字跑；“彩排”这一份；交付页“开始评测”（演示的成绩记为 test）。
   | { readonly does: 'practice'; readonly setId: AnniversarySetId; readonly half: 'morning' | 'afternoon' }
-  | { readonly does: 'rehearse'; readonly setId: AnniversarySetId } | { readonly does: 'evaluate' };
+  | { readonly does: 'rehearse'; readonly setId: AnniversarySetId } | { readonly does: 'evaluate' }
+  // 合组（组件接线细案第六节）：第六关替您把这几样合成一组，名字是 name。members 照现在的方案和还没接上的端口挑出要合的组件。
+  | { readonly does: 'group'; readonly name: string; members(solution: SolutionSpec | null, pending: readonly SessionPortRef[]): readonly string[] };
 /** 第九关工具设置里的两组：看程序的三样、改程序的两样。 */
 export type ProjectToolGroup = 'read' | 'write';
 /** 哪个会话的哪次运行。“对照”拿它取发给模型的消息。 */
@@ -89,6 +91,8 @@ export interface SessionGuideNow {
   readonly project?: SessionProjectNow | null;
   /** 第十一关：练习时每次上午、下午判的那几条，每次彩排的判定八条，最近一轮评测。还没读到是 null。 */
   readonly anniversary?: SessionAnniversaryNow | null;
+  /** 接线页上合好的组，只在画面上，不在方案里。不写就是还没有组。 */
+  readonly groups?: readonly EditorGroup[];
 }
 export interface SessionAnniversaryNow {
   readonly practice: readonly PracticeRecord[];

@@ -692,7 +692,7 @@ function WorkbenchView(p: ViewProps) {
   const authorization = p.draft.graph.bindings.map(b => b.kind === 'model' ? p.connections.handles.get(b.bindingId)?.snapshot().binding?.generation ?? '' : '').join('|');
   const saveGuide = (progress: GuideProgress, change: Partial<CanvasLearningDraft> = {}) => p.update({ ...change, teachingState: withGuide(change.teachingState ?? p.draft.teachingState, progress) }, Object.keys(change).length > 0);
   const guided = useCanvasGuide({
-    level: guidedLevel(p.levelId), graph: p.draft.graph, teachingState: p.draft.teachingState, history: p.draft.history.length, tool: p.draft.tool.confirmed, connected, service, authorization,
+    level: guidedLevel(p.levelId), graph: p.draft.graph, groups: p.draft.editorState.groups ?? [], teachingState: p.draft.teachingState, history: p.draft.history.length, tool: p.draft.tool.confirmed, connected, service, authorization,
     inspected: inspectedNode && !p.inspection?.old ? { kind: inspectedNode.kind, tab: shownTab } : null,
     completedRounds: p.catalog.teaching.completedRounds, cleared: p.historicalCompletion !== null, running, run: outputRun, current: resultIsCurrent,
     unchecked: p.uncheckedRun !== '' && p.uncheckedRun === outputRun?.runId, refused: p.diagnostics.some(d => d.code === 'EXPLICIT_CONTROL_REQUIRED'), explain: d => diagnosticText(d, p.draft), save: saveGuide,
@@ -774,7 +774,7 @@ function WorkbenchView(p: ViewProps) {
     // 第四关第 2 轮接着第 1 轮跑通的那次往下问，记下是哪一次。
     const source = p.levelId === 'build-loop' && guided.view.task.run === 1 && outputRun?.evaluation?.teachingPassed && outputRun.target.kind === 'teaching' && outputRun.target.round === 1 && outputRun.persistence === 'durable' ? outputRun.runId : null;
     const teachingState = source ? { ...kept, sourceRunId: source } : kept;
-    saveGuide({ task: next, looked: false, finished: false }, { ...extra, ...taskTarget(guided.level, next, p.catalog.taskSet), teachingState }); clearRail();
+    saveGuide({ task: next, looked: false, finished: false, ...(guided.progress.grouped ? { grouped: true } : {}) }, { ...extra, ...taskTarget(guided.level, next, p.catalog.taskSet), teachingState }); clearRail();
   };
   const guideKeep = () => { const run = guided?.view.task.run; guideNext(typeof run === 'number' ? remembered(run) : {}); };
   // 通关以后可以写自己的信。那时不再对着客人的信，核对照做，不影响成绩。
