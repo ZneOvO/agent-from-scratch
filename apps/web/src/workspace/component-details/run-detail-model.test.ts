@@ -15,7 +15,7 @@ function model(view: CanvasEvidenceView, nodeId = 'call') { return buildRunDetai
 beforeAll(async () => {
   h = await fixtureCanvasService({ behavior });
   await teachFixtureCanvas(h, 'build-loop');
-  const success = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '7.0.0', caseId: 'loop-three-pages' }));
+  const success = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '8.0.0', caseId: 'loop-three-pages' }));
   completed = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, success.runId);
   const failureGraph = fixtureCanvas('build-loop'); failureGraph.nodes.find(n => n.id === 'tool')!.config.maxRequests = 1;
   const failure = await h.run(h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_TWO_PAGES.input.task.currentInput), history: [] }, failureGraph));

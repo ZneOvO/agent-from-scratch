@@ -11,6 +11,7 @@ import { publishedPackages } from '../../../../../packages/levels/src';
 import { RuntimeProjector } from '../../workspace/runtime-projection';
 import { TEACHING_SINGLETON_KINDS } from '../../../../../packages/capabilities/src';
 import { endAnimation } from '../../../tests/animation-end';
+import { referenceDocument } from './harness/interaction-fixtures';
 beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
 it.each(TEACHING_SINGLETON_KINDS)('%s shelf and both copy controls reject repeat activation, locate independently, and delete/undo restores', kind => {
@@ -181,4 +182,16 @@ it('moves an open panel with one click on another component, but not from its ow
   // No tab is named: the owner keeps whichever tab the open panel shows.
   fireEvent.click(node('b')); expect(inspect).toHaveBeenCalledWith('b', undefined);
   inspect.mockClear(); view.rerender(ui(null)); fireEvent.click(node('b')); expect(inspect).not.toHaveBeenCalled();
+});
+it('两类组件一眼分得出：组件箱分“只给数据”和“做事”，起点自动挂牌子，没人用的只给数据组件是灰的', () => {
+  const value = referenceDocument();
+  value.graph.nodes.push({ id: 'spare', kind: 'system.prompt', version: '2.0.0', config: defaultConfig('system.prompt') }); value.editorState.positions.spare = { x: 40, y: 940 };
+  const view = render(<TeachingCanvas {...value} documentKey="roles" level={4} onChange={() => {}} />);
+  expect([...view.container.querySelectorAll('.canvas-shelf-role')].map(section => [section.getAttribute('data-role'), section.querySelector('h3')?.textContent])).toEqual([['data', '只给数据'], ['act', '做事']]);
+  const card = (id: string) => view.container.querySelector<HTMLElement>(`.canvas-node[data-node-id="${id}"]`)!;
+  expect(card('compose').classList.contains('role-data')).toBe(true); expect(card('llm').classList.contains('role-act')).toBe(true);
+  // 循环历史没人接进“进入”，它就是起点；只挂一块牌子。
+  expect([...view.container.querySelectorAll('.canvas-start-badge')].map(badge => badge.closest<HTMLElement>('.canvas-node')?.dataset.nodeId)).toEqual(['memory']);
+  expect(card('spare').dataset.unused).toBe('true'); expect(card('system').dataset.unused).toBe('false');
+  expect(card('spare').textContent).toContain('没人用，这次不跑');
 });

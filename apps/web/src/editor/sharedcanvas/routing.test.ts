@@ -19,8 +19,8 @@ function merged(a:CanvasPoint[],b:CanvasPoint[]) {
   let length=0;const near=(p:CanvasPoint)=>b.some((q,i)=>{const r=b[i+1];if(!r)return false;const dx=r.x-q.x,dy=r.y-q.y,t=Math.max(0,Math.min(1,((p.x-q.x)*dx+(p.y-q.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(q.x+dx*t-p.x,q.y+dy*t-p.y)<2;});
   for(let i=1;i<a.length;i++)if(near(a[i-1]!)&&near(a[i]!))length+=Math.hypot(a[i]!.x-a[i-1]!.x,a[i]!.y-a[i-1]!.y);return length;
 }
-it('routes the exact frozen 11/20 reference without intersecting any component, including its loop-backs',()=>{
-  const document=referenceDocument();expect(document.graph.nodes).toHaveLength(11);expect(document.graph.edges.filter(e=>e.kind==='data')).toHaveLength(13);expect(document.graph.edges.filter(e=>e.kind==='control')).toHaveLength(7);const result=assertClear(document);expect(routeCanvas(document.graph,document.editorState)).toEqual(result);
+it('routes the exact frozen 11/18 reference without intersecting any component, including its loop-backs',()=>{
+  const document=referenceDocument();expect(document.graph.nodes).toHaveLength(11);expect(document.graph.edges.filter(e=>e.kind==='data')).toHaveLength(13);expect(document.graph.edges.filter(e=>e.kind==='control')).toHaveLength(5);const result=assertClear(document);expect(routeCanvas(document.graph,document.editorState)).toEqual(result);
 });
 it('routes a 30-node / 60-edge type-correct graph and explicit arrangement without modifying semantics',()=>{
   const document=extendedDocument();const before=structuredClone(document.graph);assertClear(document);document.editorState.positions=arrangeCanvas(document.graph,document.editorState.positions);assertClear(document);expect(document.graph).toEqual(before);
@@ -37,7 +37,7 @@ it('bounds A* work in a staggered maximum graph rather than only exercising clea
   const started=performance.now(),result=routeCanvas(document.graph,document.editorState);expect(result.edges.size).toBe(512);expect(result.expansions).toBeGreaterThan(0);expect(result.expansions).toBeLessThanOrEqual(32000);expect(performance.now()-started).toBeLessThan(5000);expect([...result.edges.values()].filter(e=>e.degraded).every(e=>Boolean(e.reason))).toBe(true);
 });
 it('keeps manual constraints or visibly degrades on an overlapping user layout without moving anything',()=>{
-  const document=referenceDocument();const before=structuredClone(document.editorState.positions);document.editorState.edgeCurves['data-0']=[{x:300,y:-80},{x:330,y:-80}];let result=routeCanvas(document.graph,document.editorState);expect(result.edges.get('data-0')!.degraded).toBe(false);expect(document.editorState.positions).toEqual(before);document.editorState.edgeCurves['data-0']=[{x:document.editorState.positions.llm!.x+30,y:document.editorState.positions.llm!.y+30}];result=routeCanvas(document.graph,document.editorState);expect(result.edges.get('data-0')!.degraded).toBe(true);expect(result.edges.size).toBe(20);expect(document.editorState.positions).toEqual(before);
+  const document=referenceDocument();const before=structuredClone(document.editorState.positions);document.editorState.edgeCurves['data-0']=[{x:300,y:-80},{x:330,y:-80}];let result=routeCanvas(document.graph,document.editorState);expect(result.edges.get('data-0')!.degraded).toBe(false);expect(document.editorState.positions).toEqual(before);document.editorState.edgeCurves['data-0']=[{x:document.editorState.positions.llm!.x+30,y:document.editorState.positions.llm!.y+30}];result=routeCanvas(document.graph,document.editorState);expect(result.edges.get('data-0')!.degraded).toBe(true);expect(result.edges.size).toBe(18);expect(document.editorState.positions).toEqual(before);
 });
 
 it('is a smooth curve: level at both sockets, no corner anywhere, and one sweep when nothing is in the way', () => {

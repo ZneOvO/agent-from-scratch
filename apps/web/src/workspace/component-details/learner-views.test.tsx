@@ -16,9 +16,13 @@ function doc(nodes: [string, string][], edges: [string, string, string, string, 
 
 it('explains the missing control lines of level four in plain words', () => {
   const text = diagnosticText({ code: 'EXPLICIT_CONTROL_REQUIRED', message: 'Loop, branch and history return require learner-connected control edges' }, emptyCanvas());
-  expect(text).toContain('从这里开始运行');
-  expect(text).toContain('“继续”连到下一个组件的“进入”');
+  expect(text).toBe('有了判断和转圈，先去取资料还是先回信，得您来定。用执行线把做事的组件按先后接上。');
   expect(text).not.toMatch(/显示开发信息|[A-Za-z]{6,}/);
+  // 起点自动定：两个起点时点出是哪两个，转成圈时说找不到从哪开始。
+  const canvas = emptyCanvas();
+  canvas.graph.nodes = [{ id: 'call', kind: 'llm.call', version: '2.0.0', config: {} }, { id: 'tool', kind: 'tools.execute', version: '2.0.0', config: {} }];
+  expect(diagnosticText({ code: 'CANVAS_ENTRY_MULTIPLE', message: 'two starts', nodeId: 'call', path: ['nodes', 'call', 'entry', 'tool'] }, canvas)).toBe('有两个做事的组件都还没人轮到：LLM Call 和 Tool Use。用执行线把其中一个接到另一个后面。');
+  expect(diagnosticText({ code: 'CANVAS_ENTRY_CYCLE', message: 'cycle', path: [] }, canvas)).toContain('找不到从哪开始');
 });
 
 it('names the line left over from level one once the messages input is used', () => {

@@ -17,7 +17,9 @@ function textWidth(value: string, size: number) {
   return Math.ceil(Array.from(value).reduce((sum, char) => sum + (char.codePointAt(0)! > 255 ? 1 : 0.63), 0) * size);
 }
 export function nodeGeometry(ports: readonly CanvasPort[], title = '', zoom = 0.8): NodeGeometry {
-  const inputs = ports.filter(p => p.direction === 'input'), outputs = ports.filter(p => p.direction === 'output');
+  // 做事的组件，“进入”“继续”排在端口的第一行。
+  const byRow = (group: readonly CanvasPort[]) => [...group.filter(p => p.type === 'control'), ...group.filter(p => p.type !== 'control')];
+  const inputs = byRow(ports.filter(p => p.direction === 'input')), outputs = byRow(ports.filter(p => p.direction === 'output'));
   const target = portTargetSize(Math.min(0.8, zoom)), pitch = Math.max(38, Math.ceil(target) + 2);
   const labelInset = Math.max(18, Math.ceil(target / 2));
   const labelWidth = (group: CanvasPort[]) => Math.max(0, ...group.map(p => textWidth(portNames[p.name] ?? p.name, 19) + 8));

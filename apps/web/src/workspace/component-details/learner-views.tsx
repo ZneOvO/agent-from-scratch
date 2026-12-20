@@ -124,13 +124,14 @@ export function diagnosticText(d: { code: string; message: string; nodeId?: stri
     case 'MULTIPLE_INPUT_SOURCES': return `${name} 的“${port}”接了不止一根线，只留一根。`;
     case 'CONTROL_FANOUT': return `${name} 的“${port}”只能连到一个组件。`;
     case 'CANVAS_OUTPUT': return '画布上要有一个实际输出，并且连好线。';
-    case 'CANVAS_ENTRY': return '还没设置从哪里开始运行：在第一个组件的面板里勾上“从这里开始运行”。';
+    case 'CANVAS_ENTRY_MULTIPLE': { const other = typeof last === 'string' && document.graph.nodes.some(n => n.id === last) ? nodeName(document, last) : ''; return `有两个做事的组件都还没人轮到${name && other ? `：${name} 和 ${other}` : ''}。用执行线把其中一个接到另一个后面。`; }
+    case 'CANVAS_ENTRY_CYCLE': return '执行线转成了一个圈，找不到从哪开始。要有一个做事的组件没有执行线接进它的“进入”，系统就从它开始。';
     case 'NO_REACHABLE_END': return `从 ${name || '起点'} 出发，执行线走不到实际输出。检查每个“继续”是不是连到了下一个“进入”。`;
     case 'DATA_CYCLE': return '连线绕成了一个圈。要反复执行，请用循环历史，并把执行线连回它的“再次执行”。';
     case 'CAPABILITY_NOT_ALLOWED': return `${name} 在这一关还不能用，先把它删掉。`;
     case 'TOOL_NOT_ALLOWED': return `${name} 里有这一关不能用的工具。`;
     case 'CANVAS_COMPONENT': return `${name || '有个组件'} 是旧版本的组件，删掉后重新加一个。`;
-    case 'EXPLICIT_CONTROL_REQUIRED': return '画布上有历史回传、循环或分支，要自己接执行线：在第一个组件的面板里勾上“从这里开始运行”，再按先后顺序把每个组件的“继续”连到下一个组件的“进入”。';
+    case 'EXPLICIT_CONTROL_REQUIRED': return '有了判断和转圈，先去取资料还是先回信，得您来定。用执行线把做事的组件按先后接上。';
     case 'PORT_TYPE': return `${name} 的“${port}”接错了线：圆点只能连圆点，方块（执行线）只能连方块，两头的类型也要一样。`;
     case 'PORT_DIRECTION': return `${name} 的“${port}”方向接反了：线要从右边的输出连到左边的输入。`;
     case 'UNKNOWN_PORT': return `${name || '有个组件'} 上有一根线连到了不存在的端口，删掉这根线后重新连。`;

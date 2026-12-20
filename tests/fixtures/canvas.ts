@@ -35,21 +35,22 @@ export function fixtureCanvas(levelId: string): CanvasGraph {
   nodes.push(n('history', 'history.loop'), n('predicate', 'branch.tools'), n('append', 'messages.appendToolResults'));
   return graph(nodes, [...edges.filter(edge => edge.id !== 'compose-call'),
     e('initial', 'compose', 'messages', 'history', 'initial'), e('history-call', 'history', 'messages', 'call', 'messages'), e('call-predicate', 'call', 'toolRequests', 'predicate', 'toolRequests'), e('history-append', 'history', 'messages', 'append', 'messages'), e('response-append', 'call', 'response', 'append', 'response'), e('results-append', 'tool', 'results', 'append', 'results'), e('append-history', 'append', 'messages', 'history', 'update'),
-    e('c1', 'current', 'next', 'past', 'enter', 'control'), e('c2', 'past', 'next', 'system', 'enter', 'control'), e('c3', 'system', 'next', 'compose', 'enter', 'control'), e('c4', 'compose', 'next', 'definitions', 'enter', 'control'), e('c5', 'definitions', 'next', 'history', 'enter', 'control'), e('c6', 'history', 'next', 'call', 'enter', 'control'), e('c7', 'call', 'next', 'predicate', 'enter', 'control'), e('yes', 'predicate', 'true', 'tool', 'enter', 'control'), e('no', 'predicate', 'false', 'output', 'enter', 'control'), e('c8', 'tool', 'next', 'append', 'enter', 'control'), e('repeat', 'append', 'next', 'history', 'repeat', 'control'),
-  ], true, 'current');
+    // 执行线只接做事的组件：循环历史没人接进来，它就是起点。
+    e('c6', 'history', 'next', 'call', 'enter', 'control'), e('c7', 'call', 'next', 'predicate', 'enter', 'control'), e('yes', 'predicate', 'true', 'tool', 'enter', 'control'), e('no', 'predicate', 'false', 'output', 'enter', 'control'), e('repeat', 'tool', 'next', 'history', 'repeat', 'control'),
+  ], true);
 }
-export function fixtureReturnGraph() { const value = fixtureCanvas('call-tools'); value.nodes.push(n('append', 'messages.appendToolResults')); value.edges = value.edges.filter(edge => edge.id !== 'tool-output'); value.edges.push(e('messages-append', 'compose', 'messages', 'append', 'messages'), e('response-append', 'call', 'response', 'append', 'response'), e('results-append', 'tool', 'results', 'append', 'results'), e('append-output', 'append', 'messages', 'output', 'messages')); const order = ['current', 'past', 'system', 'compose', 'definitions', 'call', 'tool', 'append', 'output']; for (let i = 0; i < order.length - 1; i++) value.edges.push(e(`control-${i}`, order[i]!, 'next', order[i + 1]!, 'enter', 'control')); value.entryNodeId = 'current'; return value; }
+export function fixtureReturnGraph() { const value = fixtureCanvas('call-tools'); value.nodes.push(n('append', 'messages.appendToolResults')); value.edges = value.edges.filter(edge => edge.id !== 'tool-output'); value.edges.push(e('messages-append', 'compose', 'messages', 'append', 'messages'), e('response-append', 'call', 'response', 'append', 'response'), e('results-append', 'tool', 'results', 'append', 'results'), e('append-output', 'append', 'messages', 'output', 'messages')); return value; }
 export function fixtureContinuationGraph() { return fixtureCanvas('compose-messages'); }
 export function fixtureUnrolledGraph(pageCount: 2 | 3) {
   const value = fixtureReturnGraph(); value.nodes.find(node => node.id === 'call')!.config.maxOutputTokens = 2048;
-  value.edges = value.edges.filter(edge => edge.id !== 'append-output' && !(edge.kind === 'control' && edge.from.nodeId === 'append'));
+  value.edges = value.edges.filter(edge => edge.id !== 'append-output');
   let history = 'append';
   if (pageCount === 3) {
     value.nodes.push(n('second', 'llm.call', model(true)), n('second-tool', 'tools.execute', JSON.parse(JSON.stringify(toolConfig))), n('second-append', 'messages.appendToolResults'));
-    value.edges.push(e('a2', 'append', 'messages', 'second', 'messages'), e('d2', 'definitions', 'tools', 'second', 'tools'), e('t2', 'second', 'toolRequests', 'second-tool', 'toolRequests'), e('h2', 'append', 'messages', 'second-append', 'messages'), e('r2', 'second', 'response', 'second-append', 'response'), e('res2', 'second-tool', 'results', 'second-append', 'results'), e('c-second', 'append', 'next', 'second', 'enter', 'control'), e('c-tool2', 'second', 'next', 'second-tool', 'enter', 'control'), e('c-append2', 'second-tool', 'next', 'second-append', 'enter', 'control')); history = 'second-append';
+    value.edges.push(e('a2', 'append', 'messages', 'second', 'messages'), e('d2', 'definitions', 'tools', 'second', 'tools'), e('t2', 'second', 'toolRequests', 'second-tool', 'toolRequests'), e('h2', 'append', 'messages', 'second-append', 'messages'), e('r2', 'second', 'response', 'second-append', 'response'), e('res2', 'second-tool', 'results', 'second-append', 'results')); history = 'second-append';
   }
   value.nodes.push(n('final', 'llm.call', { ...model(), maxOutputTokens: 2048 }));
-  value.edges.push(e('last-messages', history, 'messages', 'final', 'messages'), e('last-output', 'final', 'text', 'output', 'text'), e('c-final', history, 'next', 'final', 'enter', 'control'), e('c-out', 'final', 'next', 'output', 'enter', 'control'));
+  value.edges.push(e('last-messages', history, 'messages', 'final', 'messages'), e('last-output', 'final', 'text', 'output', 'text'));
   return value;
 }
 export interface FixtureWireBody { messages: Message[]; tools?: unknown[] }
@@ -104,7 +105,7 @@ export async function unlockFixturePrerequisites(h: CanvasFixture, levelId: stri
   const previous = CANVAS_LEVEL_IDS[index - 1]!;
   if (await h.store.lastPassed(previous)) return;
   await teachFixtureCanvas(h, previous);
-  for (const task of getCanvasTaskSet(previous)!.cases) { const run = await h.run(h.request(previous, { kind: 'case', taskSetVersion: '7.0.0', caseId: task.caseId })); const result = await h.evaluate(run.runId); if (result.judgment.outcome !== 'success') throw Error(JSON.stringify(result.judgment)); }
+  for (const task of getCanvasTaskSet(previous)!.cases) { const run = await h.run(h.request(previous, { kind: 'case', taskSetVersion: '8.0.0', caseId: task.caseId })); const result = await h.evaluate(run.runId); if (result.judgment.outcome !== 'success') throw Error(JSON.stringify(result.judgment)); }
 }
 export async function teachFixtureCanvas(h: CanvasFixture, levelId: string): Promise<string | undefined> {
   await unlockFixturePrerequisites(h, levelId);

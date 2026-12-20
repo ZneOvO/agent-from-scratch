@@ -2,12 +2,13 @@ import type { FixedInput, JsonObject, Message } from '@agent-learning/contracts'
 import { STATION_CABINET, type StationCabinetMaterial } from './station-cabinet';
 import { BUILD_LOOP_PROMPTS } from './build-loop';
 
+// 8.0.0：只给数据的组件不接执行线，系统按数据线排先后，起点自动定（见 docs/plans/learner-experience/wiring-and-groups-spec.md）。第四关任务 1 只接数据线，任务 2 只给做事的组件接 5 根执行线。
 // 7.0.0：第四关改成四个剧情任务，三轮练习加一道题；“两件事的资料卡”不再是正式题，只留作第 3 轮的核对标准。
 // 6.0.0：第三关改成四个剧情任务，两轮练习加一道题，第 1 轮只看她填的单子。
 // 5.0.0：第二关改成四个剧情任务，三轮练习加一道题，JSON 核对挪到第 3 轮。
 // 4.0.0：第一关改成三个剧情任务，最后一个当通关检验。3.0.0 是换成“AI 驿站”主线，2.0.0 是换主线以前的 Python 学习题。
-export const CANVAS_TASKSET_VERSION = '7.0.0' as const;
-export const CANVAS_EVALUATOR_VERSION = '7.0.0' as const;
+export const CANVAS_TASKSET_VERSION = '8.0.0' as const;
+export const CANVAS_EVALUATOR_VERSION = '8.0.0' as const;
 export const CANVAS_LEVEL_IDS = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'] as const;
 export type CanvasLevelId = typeof CANVAS_LEVEL_IDS[number];
 export interface CanvasTask {
