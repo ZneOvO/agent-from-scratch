@@ -56,10 +56,11 @@ describe('教学窗口', () => {
   });
 });
 describe('只运行压缩组件群', () => {
-  it('从“读取上下文”到“更新上下文”就停，后面接着什么都不管；不读输入，不存对话', async () => {
+  it('从写摘要那一串开工、到“更新上下文”就停，后面接着什么都不管；不读输入，不存对话', async () => {
     for (const round of [2, 4]) {
       const result = await run({ group: true, round, history: history([user('问'), model('答')]), change: keep(0), responses: [answer('摘要')] });
-      expect(result.nodes).toEqual(['compact-read', 'compact-split', 'compact-prompt', 'compact-messages', 'compact-call', 'compact-update']); expect(result.report).toMatchObject({ status: 'completed', budget: { modelCalls: 1 } });
+      // 只给数据的组件在用它的组件动手前现做：写摘要和更新上下文各要一份“读取上下文”和“划分历史”。
+      expect(result.nodes).toEqual(['compact-prompt', 'compact-read:compact-call', 'compact-split:compact-call', 'compact-messages', 'compact-call', 'compact-read:compact-update', 'compact-split:compact-update', 'compact-update']); expect(result.report).toMatchObject({ status: 'completed', budget: { modelCalls: 1 } });
       expect(result.port.consumptions[0]!.inputs).toEqual([]); expect(result.port.readHistory().groups).toHaveLength(1); expect(result.port.compactions).toMatchObject([{ summary: '摘要', summarizedGroupIds: ['g1'], callId: 'm1' }]);
     }
   });
@@ -98,9 +99,10 @@ describe('更新上下文之前的核对', () => {
   it.each<[string, string, (solution: SolutionSpec) => SolutionSpec]>([
     ['摘要接了压缩要求', 'CONTEXT_SUMMARY_SOURCE', wire('compact-update', 'summary', 'compact-prompt', 'text')],
     // 旧内容接去了别处，所以编译时看不出来。
-    ['模型没读到旧内容', 'CONTEXT_SUMMARY_SOURCE', solution => { const next = wire('compact-messages', 'history', 'compact-split', 'recent')(solution), { flow } = next.agents[0]!; flow.nodes.push({ id: 'elsewhere', kind: 'state.write', version: '1.0.0', config: { key: 'old', operation: 'set' }, inputs: { value: { kind: 'output', nodeId: 'compact-split', port: 'old' } } }); flow.edges.find(edge => edge.from === 'compact-split')!.to = 'elsewhere'; flow.edges.push({ from: 'elsewhere', exit: 'next', to: 'compact-prompt' }); return next; }],
+    ['模型没读到旧内容', 'CONTEXT_SUMMARY_SOURCE', solution => { const next = wire('compact-messages', 'history', 'compact-split', 'recent')(solution), { flow } = next.agents[0]!; flow.nodes.push({ id: 'elsewhere', kind: 'state.write', version: '1.0.0', config: { key: 'old', operation: 'set' }, inputs: { value: { kind: 'output', nodeId: 'compact-split', port: 'old' } } }); flow.edges.push({ from: 'elsewhere', exit: 'next', to: 'compact-call' }); return next; }],
     ['近期内容接成了旧内容', 'CONTEXT_SPLIT', wire('compact-update', 'recent', 'compact-split', 'old')],
-    ['划分的不是现在的上下文', 'CONTEXT_SOURCE', solution => { const next = keep(5)(solution); next.agents[0]!.flow.nodes.find(node => node.id === 'compact-split')!.inputs.context = { kind: 'constant', value: [] }; return next; }],
+    // “读取上下文”没人用就不跑，所以这里让它接在执行线上照样读一次，“划分历史”却接了别的。
+    ['划分的不是现在的上下文', 'CONTEXT_SOURCE', solution => { const next = keep(5)(solution), { flow } = next.agents[0]!; flow.nodes.find(node => node.id === 'compact-split')!.inputs.context = { kind: 'constant', value: [] }; flow.edges.push({ from: 'compact-read', exit: 'next', to: 'compact-call' }); return next; }],
   ])('%s：说清楚哪条线不对，什么都不改', async (_name, code, change) => { const result = await run({ group: true, history: groups, change, responses: [answer('摘要')] }); expect(result.code).toBe(code); expect(result.report.diagnostics.at(-1)!.message).toMatch(/[一-鿿]/); expect(result.port.compactions).toEqual([]); });
   it('没写完的回复不能当摘要', async () => {
     for (const [patch, code] of [[{ finishReason: 'length' }, 'MODEL_OUTPUT_LENGTH'], [{ completion: 'incomplete', finishReason: null }, 'MODEL_RESPONSE_INCOMPLETE']] as const) { const result = await run({ group: true, history: groups, change: keep(0), responses: [answer('半截', null, patch)] }); expect(result.code).toBe(code); expect(result.port.compactions).toEqual([]); }

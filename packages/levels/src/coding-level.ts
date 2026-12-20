@@ -8,10 +8,11 @@ import {
 } from '@agent-learning/contracts';
 import type { BuildRules, FlowSpec, InputRef, JsonSchema, LimitSpec, NodeSpec, PermissionRequest, PermissionSettings, ProjectTool, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../../capabilities/src';
-import { contextFixedInput, findMainMessages, GROUP } from './context-management';
+import { contextFixedInput, GROUP } from './context-management';
 import { memoryLevel, memoryLimits, memoryRules } from './memory-level';
 import { effectivePermissions, permissionPlacement, withPermissionSettings } from './permission-settings';
 import { executedChangesUnder, lastTests, projectRequests } from './project-run';
+import { liftedSolution } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
 import { onlyRun } from './skills-level';
@@ -106,29 +107,16 @@ export function withPermissionToolUse(source: SolutionSpec): SolutionSpec {
 // ---- 权限设置 ----
 export const PERMISSION_NODE = 'permissions';
 const PERMISSION_WIRE = out(PERMISSION_NODE, PERMISSION_PORT);
-/** 权限设置接在谁后面：画布写法是“工具定义”（细案第七节）；老写法没有工具定义，接在消息组装后面。两处都在循环开始之前，每次运行走一次。 */
-function permissionHolder(flow: FlowSpec): NodeSpec | undefined {
-  return flow.nodes.find(item => item.kind === 'tools.define') ?? findMainMessages(flow);
-}
-const nextEdge = (flow: FlowSpec, from: string) => flow.edges.find(edge => edge.from === from && edge.exit === 'next');
-/** 放上“权限设置”：刚放上是“完全放行”，执行线和数据线都不接，留给学习者接。 */
+/** 放上“权限设置”：刚放上是“完全放行”，数据线不接，留给学习者接。 */
 function placePermissions(flow: FlowSpec): NodeSpec {
   const existing = flow.nodes.find(item => item.id === PERMISSION_NODE); if (existing) return existing;
   const node: NodeSpec = { id: PERMISSION_NODE, kind: PERMISSION_COMPONENT.kind, version: PERMISSION_COMPONENT.version, inputs: {}, config: structuredClone(DEFAULT_PERMISSION_SETTINGS) as unknown as NodeSpec['config'] };
   flow.nodes.push(node);
   return node;
 }
-/** 接好：工具定义 ─继续→ 权限设置 ─继续→ 原来工具定义后面那一个；权限设置.权限 → 每个 Tool Use.权限。 */
+/** 接好：权限设置.权限 → 每个 Tool Use.权限。权限设置只给数据，不上执行线（访谈记录意见 4 的细案）。 */
 function wirePermissions(flow: FlowSpec): void {
   placePermissions(flow);
-  const holder = permissionHolder(flow); if (!holder) throw new Error('方案里没有工具定义，也没有消息组装。');
-  const into = nextEdge(flow, holder.id);
-  if (into && into.to !== PERMISSION_NODE) {
-    const target = into.to;
-    into.to = PERMISSION_NODE;
-    const leaving = nextEdge(flow, PERMISSION_NODE);
-    if (leaving) leaving.to = target; else flow.edges.push({ from: PERMISSION_NODE, exit: 'next', to: target });
-  }
   for (const item of executors(flow)) item.inputs = { ...item.inputs, [PERMISSION_PORT]: structuredClone(PERMISSION_WIRE) };
 }
 /** 参考答案：第 1 轮起看的三样，第 2 轮起改的两样；第 3 轮接上权限设置，挂测试那条拒绝规则；第 4 轮起档位换成“自动编辑”。 */
@@ -152,23 +140,19 @@ export function advanceCodingSolution(previous: SolutionSpec, round: number): So
 const registry = createCapabilityRegistry();
 type Port = SessionRoundScope['editablePorts'][number];
 export function codingRoundScope(solution: SolutionSpec, round: number): SessionRoundScope {
-  const flow = solution.agents[0]!.flow, { nodes } = flow, permissions = nodes.find(item => item.id === PERMISSION_NODE), holder = permissionHolder(flow);
+  const flow = solution.agents[0]!.flow, { nodes } = flow, permissions = nodes.find(item => item.id === PERMISSION_NODE);
   const tools = nodes.filter(item => item.kind === 'tools.define' || item.kind === 'tools.execute').map(item => item.id);
-  if (round < 3 || !permissions || !holder) return { visibleNodeIds: nodes.map(item => item.id), focusNodeIds: tools, editablePorts: [], pendingPorts: [], references: [] };
-  const after = nextEdge(flow, PERMISSION_NODE)?.to ?? nextEdge(flow, holder.id)?.to;
-  const holderExit: Port = { nodeId: holder.id, kind: 'exit', port: 'next' }, permissionExit: Port = { nodeId: PERMISSION_NODE, kind: 'exit', port: 'next' };
+  if (round < 3 || !permissions) return { visibleNodeIds: nodes.map(item => item.id), focusNodeIds: tools, editablePorts: [], pendingPorts: [], references: [] };
   const inputs: Port[] = executors(flow).map(item => ({ nodeId: item.id, kind: 'input', port: PERMISSION_PORT }));
   const outputs = nodes.flatMap(item => registry.getDefinition(item.kind, item.version)!.outputs.map(output => ({ nodeId: item.id, kind: 'output' as const, port: output.name })));
-  const entries = nodes.map(item => ({ nodeId: item.id, kind: 'entry' as const, port: 'enter' }));
-  const filled = (port: Port) => port === holderExit ? nextEdge(flow, holder.id)?.to === PERMISSION_NODE : port === permissionExit ? !!nextEdge(flow, PERMISSION_NODE) : same(nodes.find(item => item.id === port.nodeId)!.inputs[PERMISSION_PORT], PERMISSION_WIRE);
-  const wires = [holderExit, permissionExit, ...inputs];
-  const focus = [holder.id, PERMISSION_NODE, after, ...tools].filter((id, index, all): id is string => !!id && all.indexOf(id) === index && nodes.some(item => item.id === id));
+  const filled = (port: Port) => same(nodes.find(item => item.id === port.nodeId)!.inputs[PERMISSION_PORT], PERMISSION_WIRE);
+  const focus = [PERMISSION_NODE, ...tools].filter((id, index, all) => all.indexOf(id) === index && nodes.some(item => item.id === id));
   return {
     visibleNodeIds: nodes.map(item => item.id),
-    // 主流程是前几关搭好的，这一关只动工具定义、权限设置、循环开头和 Tool Use 这一段。
+    // 主流程是前几关搭好的，这一关只动权限设置和 Tool Use：一根数据线。
     focusNodeIds: focus,
-    editablePorts: [...wires, ...outputs, ...entries],
-    pendingPorts: wires.filter(port => !filled(port)),
+    editablePorts: [...inputs, ...outputs],
+    pendingPorts: inputs.filter(port => !filled(port)),
     references: [],
   };
 }
@@ -253,7 +237,7 @@ export const codingReward = (source: SolutionSpec): SolutionSpec => {
 const round = (number: number, opens: string[] = []) => ({ round: number, opens, inputs: ['initial'] as const, runs: true, practised: practised[number]! });
 export const codingDefinition = defineSessionLevel({
   level: codingLevel,
-  inherits: { levelId: 'long-term-memory', start: passed => withPermissionToolUse(passed) },
+  inherits: { levelId: 'long-term-memory', start: passed => withPermissionToolUse(liftedSolution(passed)) },
   topics: [{ id: 'dispatch-program', title: '派件程序' }],
   rounds: [round(1), round(2), round(3, [PERMISSION_COMPONENT.kind]), round(4), round(5)],
   delivery: { runs: [{ role: 'fees', title: '修保管费' }] },

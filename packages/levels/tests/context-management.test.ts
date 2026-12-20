@@ -11,16 +11,16 @@ const passed = (): SolutionSpec => sessionRoundReference(solvedBuildLoop(3), 5),
 const pending = (solution: SolutionSpec, round: number) => contextRoundScope(solution, round).pendingPorts.map(port => `${port.nodeId}.${port.port}`);
 
 describe('第六关的接线', () => {
-  it('第 2 轮：组件群的执行线接好了，留 6 条数据线和主流程的历史；历史先还接着“载入会话”', () => {
+  it('第 2 轮：组件群里只接好“写摘要 → 更新上下文”这一条执行线，其余只给数据；留 6 条数据线和主流程的历史；历史先还接着“载入会话”', () => {
     const solution = advanceContextSolution(passed(), 2);
     expect(pending(solution, 2).filter(port => port.startsWith('compact-'))).toEqual(['compact-split.context', 'compact-messages.history', 'compact-messages.currentInput', 'compact-call.messages', 'compact-update.summary', 'compact-update.recent']);
-    expect(pending(solution, 2)).toHaveLength(7); expect(flow(solution).edges.filter(edge => edge.from.startsWith('compact-')).map(edge => edge.to)).toEqual(['compact-split', 'compact-prompt', 'compact-messages', 'compact-call', 'compact-update']);
+    expect(pending(solution, 2)).toHaveLength(7); expect(flow(solution).edges.filter(edge => edge.from.startsWith('compact-')).map(edge => edge.to)).toEqual(['compact-update']);
     const history = flow(solution).nodes.filter(node => node.kind === 'messages.build' && node.id !== 'compact-messages').map(node => node.inputs.history); expect(history).toEqual([{ kind: 'output', nodeId: 'session-load', port: 'history' }]);
     expect(pending(contextReference(solution, 2), 2)).toEqual([]);
   });
-  it('第 4 轮：留 4 条执行线；第 3、5 轮方案不动；第 1 轮什么都不能改', () => {
+  it('第 4 轮：留 3 条执行线，起点是“检查用量”；第 3、5 轮方案不动；第 1 轮什么都不能改', () => {
     const second = contextReference(passed(), 2), fourth = advanceContextSolution(second, 4);
-    expect(pending(fourth, 4).sort()).toEqual(['compact-update.next', 'context-check.over', 'context-check.under', 'session-load.next']);
+    expect(pending(fourth, 4).sort()).toEqual(['compact-update.next', 'context-check.over', 'context-check.under']); expect(flow(fourth).entryNodeId).toBe('context-check');
     expect(pending(contextReference(fourth, 4), 4)).toEqual([]); expect(advanceContextSolution(second, 3)).toEqual(second); expect(contextRoundScope(passed(), 1).editablePorts).toEqual([]);
   });
   it('写摘要沿用主流程的模型连接，不给工具；默认设置就是细案里的', () => {

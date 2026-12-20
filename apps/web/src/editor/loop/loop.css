@@ -38,6 +38,7 @@
 .loop-port-columns > div { min-width: 0; }
 .loop-editor .loop-port { display: flex; align-items: center; gap: 6px; text-align: left; min-width: 0; width: 100%; margin-bottom: 6px; font-size: 14px; padding: 7px; overflow-wrap: anywhere; }
 .loop-control .loop-port { width: auto; flex: 1 1 75px; }
+.loop-data-only { margin: 0; font-size: 12px; color: var(--ink-muted); }
 .loop-dot { display: block; flex: 0 0 7px; height: 7px; border: 1.5px solid var(--tone-control); border-radius: 50%; }
 .loop-port.exit .loop-dot,.loop-port.entry .loop-dot { border-radius: 2px; }
 .loop-port.pending { border-style: dashed; border-color: var(--accent); }

@@ -1,6 +1,6 @@
 import { TutorialProgressStore } from './tutorials';
 import { TutorialEntry, TutorialGate, sessionTutorialReady, useWorkspaceTutorial } from './tutorials/TutorialGate';
-import { sessionLevelAvailable, sessionLevelDraft } from './workspace/session-start';
+import { liftedDraft, sessionLevelAvailable, sessionLevelDraft } from './workspace/session-start';
 import { CanvasWorkbench } from './workspace/CanvasWorkbench';
 import { CanvasWorkspaceStore } from './workspace/canvas-store';
 import { canvasApi } from './workspace/canvas-api';
@@ -130,12 +130,16 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     try {
       const imported = await sessionLevelDraft(page.definition, { store, canvasStore }, demo?.active);
       const opened = await store.openDraft(level, [], imported);
-      const initialized = props.initializeDraft?.(level, structuredClone(opened)) ?? opened;
+      // 旧接法的草稿先把只给数据的组件从执行线上拿下来，再存回去。
+      const rewired = liftedDraft(structuredClone(opened));
+      const initialized = props.initializeDraft?.(level, rewired) ?? rewired;
+      let current = opened;
       if (JSON.stringify(initialized) !== JSON.stringify(opened)) {
         const saved = await store.saveDraft(initialized, opened.revision);
         if (saved.status !== 'saved') throw new Error('DRAFT_INITIALIZATION_FAILED');
+        current = saved.draft;
       }
-      setSessionDrafts(previous => previous[level.id] ? previous : { ...previous, [level.id]: opened });
+      setSessionDrafts(previous => previous[level.id] ? previous : { ...previous, [level.id]: current });
     }
     catch (error) { if (error instanceof DraftUpgradeRequired) setUpgrade(error); else setMessage('无法打开本地草稿，请检查浏览器存储权限。'); }
   };

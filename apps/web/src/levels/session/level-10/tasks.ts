@@ -4,7 +4,6 @@
 import { ROSTER_COMPONENT, ROSTER_PORT, sameUnder, SUBAGENT_LIMITS } from '@agent-learning/contracts';
 import type { HelperRun, ProjectDraftId, SessionArchive } from '@agent-learning/contracts';
 import { DISPATCH_DRAFTS } from '../../../../../../packages/levels/src/dispatch-program';
-import { MEMORY_NODE } from '../../../../../../packages/levels/src/memory-level';
 import { executedChangesUnder, projectRequests, testsAfterMerges } from '../../../../../../packages/levels/src/project-run';
 import { delegateToolEnabled, HELPER_EXAMPLES, rosterPlacement, ROSTER_NODE } from '../../../../../../packages/levels/src/roster-settings';
 import { completedRuns } from '../../../../../../packages/levels/src/session-level';
@@ -29,13 +28,11 @@ export const RESTORE_PROMPT: readonly boolean[] = [false, false, false, false, t
 
 const { books: BOOKS, urgent: URGENT, split: SPLIT } = SUBAGENTS_INPUTS;
 /**
- * 帮手名册接到哪几处：名册自己的端口；前一段（记忆）的“继续”；消息组装的“系统提示”和“进入”；每个 Tool Use 的“帮手”。
- * 和第七关的 Skill 清单一样插在系统提示那一段和消息组装中间，多一根“帮手”线。
+ * 帮手名册接到哪几处：名册自己的“系统提示”；消息组装的“系统提示”；每个 Tool Use 的“帮手”。三根都是数据线，名册只给数据，不接执行线。
+ * 和第七关的 Skill 清单一样接在系统提示那一段和消息组装中间，多一根“帮手”线。
  */
 export const ROSTER_WIRE: readonly SessionWireTarget[] = [
-  ROSTER_NODE, { node: MEMORY_NODE, port: 'next' },
-  { kind: 'messages.build', except: ['compact-messages'], port: 'system' }, { kind: 'messages.build', except: ['compact-messages'], port: 'enter' },
-  { kind: 'tools.execute', port: ROSTER_PORT },
+  ROSTER_NODE, { kind: 'messages.build', except: ['compact-messages'], port: 'system' }, { kind: 'tools.execute', port: ROSTER_PORT },
 ];
 const roster = (now: SessionGuideNow) => now.solution ? rosterPlacement(now.solution).roster : null;
 /** 名册里有一张钥匙里有读网页的卡（任务 1 第 1 步）。 */
@@ -118,7 +115,7 @@ export const levelTenGuide: SessionGuidedLevel = {
       learned: '子 Agent 有自己的上下文。她只交出一件活和必要的话，帮手在自己的消息里干完，只交回结果；她的上下文只多了这段结果。',
       steps: [
         { id: 'card', text: '到“帮手”页，点“填入示例”，保存「读书的」', hint: '卡上有名字、什么时候找它、工牌、钥匙（只有读网页）、电话次数。', go: 'helpers', help: { does: 'helpers' }, done: readerCard },
-        { id: 'wire', text: '把“帮手名册”接上：执行线插在系统提示那一段后面，数据线连到 Tool Use 的“帮手”', hint: '和第七关的 Skill 清单一样接，多一根线。', more: ['具体怎么接', ROSTER_WIRING.join('')], go: 'kernel', wire: ROSTER_WIRE },
+        { id: 'wire', text: '把“帮手名册”接上：系统提示那一段接进来，帮手接到 Tool Use', hint: '和第七关的 Skill 清单一样接，多一根线。名册只给数据，不接执行线。', more: ['具体怎么接', ROSTER_WIRING.join('')], go: 'kernel', wire: ROSTER_WIRE },
         { id: 'delegate', text: '在“工具定义：派活”里点“填入示例”，保存；在执行工具里勾上“派活”', hint: '', go: 'kernel', help: { does: 'delegate' }, done: delegateOn },
         {
           id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '还是那封信。', go: 'sessions', letter: BOOKS, help: { does: 'run', fresh: true, letter: BOOKS }, trouble: ROUND_COPY[1].help,

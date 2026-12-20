@@ -42,7 +42,8 @@ it('publishes eleven levels and compiles each learned reference while keeping ea
     const half = advanceSessionSolution(learned, round), reference = sessionRoundReference(learned, round);
     const rules = sessionControlRules(round, 6, reference);
     expect(compile(reference, rules, registry, { fixedInput: sessionFixedInput() }).ok).toBe(true);
-    if (round > 1) expect(compile(half, rules, registry, { fixedInput: sessionFixedInput() }).ok).toBe(false);
+    // 第 3 轮只差“历史消息”这一根数据线，它可以空着，编译得过；没接的线引导会指出来。
+    if (round > 1) expect(compile(half, rules, registry, { fixedInput: sessionFixedInput() }).ok).toBe(round === 3);
     const scope = sessionRoundScope(half, round); expect(scope.visibleNodeIds).toEqual(half.agents[0]!.flow.nodes.map(node => node.id));
     expect(scope.references.find(item => item.id === 'loop-response')?.ref).toEqual(half.agents[0]!.flow.nodes.find(node => node.kind === 'tools.execute')!.inputs.response); learned = reference;
   }
@@ -112,7 +113,8 @@ it.each([2, 3, 4, 5] as const)('completes round %s help from the actual half-bui
   learned.agents[0]!.flow.nodes.find(node => node.kind === 'messages.build')!.inputs.system = { kind: 'constant', value: '保留我的实际系统提示。' };
   for (const previous of [2, 3, 4] as const) if (previous < round) learned = sessionRoundReference(learned, previous);
   const half = advanceSessionSolution(learned, round), original = structuredClone(half), reference = sessionRoundReference(half, round), registry = createCapabilityRegistry(), rules = sessionControlRules(round, 6, reference);
-  expect(compile(half, rules, registry, { fixedInput: sessionFixedInput() }).ok).toBe(false);
+  // 第 3 轮只差“历史消息”这一根数据线，它可以空着，编译得过。
+  expect(compile(half, rules, registry, { fixedInput: sessionFixedInput() }).ok).toBe(round === 3);
   const compiled = compile(reference, rules, registry, { fixedInput: sessionFixedInput() }); expect(compiled.ok, JSON.stringify(compiled.diagnostics)).toBe(true);
   expect(half).toEqual(original); expect(reference.bindings).toEqual(learned.bindings); expect(sessionRoundReference(reference, round)).toEqual(reference);
   expect(reference.agents[0]!.flow.nodes.find(node => node.kind === 'messages.build')!.inputs.system).toEqual(learned.agents[0]!.flow.nodes.find(node => node.kind === 'messages.build')!.inputs.system);

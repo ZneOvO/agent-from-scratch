@@ -27,13 +27,11 @@ const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeI
 const SKILLS: SkillSnapshot = [{ name: 'notice-card', description: '把资料写成告示。', body: '# 写告示\n\n先读资料。' }];
 const NOTES: MemoryNote[] = [{ id: 'm1', content: '回复开头写“站长您好”。' }, { id: 'm2', content: '最后一行写“出处：”。' }];
 const parameters = READ_SKILL_DECLARATION.function.parameters;
-/** 在“消息组装”前面插一个组件，接住系统提示。 */
+/** 在“消息组装”的系统提示前面接一个组件。它只给数据，不接执行线，编译时排在消息组装前面。 */
 function insert(flow: SolutionSpec['agents'][number]['flow'], id: string, kind: string) {
   const compose = flow.nodes.find(node => node.kind === 'messages.build' && node.version === '2.0.0')!, system = compose.inputs.system!;
   flow.nodes.push({ id, kind, version: '1.0.0', config: {}, inputs: { system } });
   compose.inputs.system = out(id, 'system');
-  for (const edge of flow.edges) if (edge.to === compose.id) edge.to = id;
-  flow.edges.push({ from: id, exit: 'next', to: compose.id });
 }
 /** 第五关通过的方案，加上 read_skill（好让一次运行调两次模型），可选接“Skill 清单”和“记忆”。 */
 function solution(options: { list: boolean; memory: boolean }): SolutionSpec {

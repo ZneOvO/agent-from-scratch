@@ -24,13 +24,12 @@ const messagesOf = (solution: SolutionSpec) => flow(solution).nodes.find(item =>
 const compiles = (solution: SolutionSpec, round: number) => compile(solution, memoryDefinition.rules(round, 6, solution), createCapabilityRegistry(), { fixedInput: memoryDefinition.fixedInput('lost-and-found', '检查当前方案', 6) });
 
 describe('第八关的接线', () => {
-  it('第 1、2 轮不动方案；第 3 轮“记忆”插在消息组装前面，执行线接好了，留两条数据线', () => {
+  it('第 1、2 轮不动方案；第 3 轮放上“记忆”：只给数据，不上执行线，留两条数据线', () => {
     const before = passed();
     expect(advanceMemorySolution(before, 2)).toEqual(before);
     const solution = advanceMemorySolution(before, 3), messages = messagesOf(solution);
     expect(node(solution, MEMORY_NODE)).toMatchObject({ kind: 'memory.notes', inputs: {} });
-    expect(flow(solution).edges.filter(edge => edge.to === messages.id).map(edge => edge.from)).toEqual([MEMORY_NODE]);
-    expect(flow(solution).edges.filter(edge => edge.to === MEMORY_NODE).map(edge => edge.from)).toEqual([SKILL_LIST_NODE]);
+    expect(flow(solution).edges).toEqual(flow(before).edges);
     expect(pending(solution).sort()).toEqual([`${messages.id}.system`, `${MEMORY_NODE}.system`].sort());
     expect(memoryRoundScope(before, 1)).toMatchObject({ editablePorts: [], pendingPorts: [] });
     // 原来的组件一个没改。

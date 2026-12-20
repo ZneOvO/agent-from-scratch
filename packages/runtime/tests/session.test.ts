@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import ts from 'typescript';
-import { InputConsumptionSchema, PreparedRunSchema, SessionInputSchema, sessionControlLimits, type ModelRequest, type ModelResponse, type SessionInput, type ToolRequest } from '@agent-learning/contracts';
-import { compile, createProjectionHelpers } from '../../authoring/src';
+import { InputConsumptionSchema, PreparedRunSchema, SessionInputSchema, sessionControlLimits, type ModelRequest, type ModelResponse, type SolutionSpec, type SessionInput, type ToolRequest } from '@agent-learning/contracts';
+import { compile, createProjectionHelpers, liftDataComponents } from '../../authoring/src';
 import { fixtureRules } from '../../authoring/fixtures';
 import { sessionFixtureInput, sessionKernelFixture } from '../../authoring/fixtures/session';
-import { createCapabilityRegistry } from '../../capabilities/src';
+import { createCapabilityRegistry, isDataOnlyKind } from '../../capabilities/src';
 import { fixturePreparedRun } from '../../contracts/fixtures';
 import { createRuntimeService } from '../src';
 import { MemorySessionPort } from '../testing';
@@ -16,16 +16,16 @@ const identity = { workspaceId: 'workspace', agentSessionId: 'session-a', runCha
 function input(id = 'initial', kind: SessionInput['kind'] = 'initial', runId: string | null = null, text = id): SessionInput { return SessionInputSchema.parse({ inputId: id, commandId: `command-${id}`, workspaceId: identity.workspaceId, agentSessionId: identity.agentSessionId, kind, source: 'manual', text, revision: 0, sequence: 1, state: 'pending', acceptedAt: time, runId, consumedByRunId: null, effectiveCallId: null }); }
 const tool = (id: string): ToolRequest => ({ id, type: 'function', function: { name: 'read_webpage', arguments: '{"url":"https://docs.python.org/3/tutorial/introduction.html"}' } });
 const response = (id: string, calls?: ToolRequest[]): ModelResponse => ({ callId: id, completion: 'complete', finishReason: calls ? 'tool_calls' : 'stop', usage: null, message: { role: 'assistant', content: calls ? 'reading' : `answer-${id}`, ...(calls ? { tool_calls: calls } : {}) } });
-function prepare(options: Parameters<typeof sessionKernelFixture>[0] = {}, maxCalls = 6) {
-  const spec = sessionKernelFixture(options), rules = fixtureRules(true);
+function prepare(options: Parameters<typeof sessionKernelFixture>[0] = {}, maxCalls = 6, change: (spec: SolutionSpec) => SolutionSpec = spec => spec) {
+  const spec = change(sessionKernelFixture(options)), rules = fixtureRules(true);
   rules.availableCapabilities = registry.listDefinitions().map(definition => ({ id: definition.id, version: definition.version }));
   rules.limits = sessionControlLimits(maxCalls);
   const compiled = compile(spec, rules, registry, { fixedInput: sessionFixtureInput });
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.diagnostics));
   return { compiled, prepared: PreparedRunSchema.parse({ ...fixturePreparedRun, input: sessionFixtureInput, program: compiled.program, bindings: spec.bindings, limits: rules.limits, contextMeasurement: 'wireMessages' }) };
 }
-async function setup(options: { port?: MemorySessionPort; flow?: Parameters<typeof sessionKernelFixture>[0]; responses?: ModelResponse[]; onModel?: (index: number, runId: string) => void | Promise<void>; onTool?: (request: ToolRequest) => Promise<void>; maxCalls?: number; projected?: boolean; maxDurationMs?: number } = {}) {
-  const built = prepare(options.flow, options.maxCalls);
+async function setup(options: { port?: MemorySessionPort; flow?: Parameters<typeof sessionKernelFixture>[0]; change?: (spec: SolutionSpec) => SolutionSpec; responses?: ModelResponse[]; onModel?: (index: number, runId: string) => void | Promise<void>; onTool?: (request: ToolRequest) => Promise<void>; maxCalls?: number; projected?: boolean; maxDurationMs?: number } = {}) {
+  const built = prepare(options.flow, options.maxCalls, options.change);
   if (options.maxDurationMs !== undefined) built.prepared.limits.maxDurationMs = options.maxDurationMs;
   const port = options.port ?? new MemorySessionPort({ identity, initial: input() });
   const runtime = createRuntimeService();
@@ -119,6 +119,28 @@ describe('explicit controlled session execution', () => {
     expect(port.requests[0]!.groupIds).toEqual([history.groups[0]!.messageGroupId]);
     expect(port.readHistory().groups[1]!.inputIds).toEqual(['second']); expect(port.readHistory().groups[1]!.messageGroupId).not.toBe(history.groups[0]!.messageGroupId);
     const unloaded = await setup({ port: new MemorySessionPort({ identity, initial: input('third', 'initial', null, 'initial'), history }), flow: { load: false } }); await unloaded.runtime.wait(unloaded.runId); expect(unloaded.requests[0]!.messages).toEqual(sessionFixtureInput.messages);
+  });
+  it('载入会话用到两处就现做两份：一次运行里载入两回，保存时的版本号和请求核对都和载入一回一样', async () => {
+    // 载入会话、消息组装只给数据，不上执行线；再加一个要用会话历史的组件，编译时载入会话就排出两份。
+    const twice = (spec: SolutionSpec) => {
+      const next = structuredClone(spec), agent = next.agents[0]!;
+      agent.flow = liftDataComponents(agent.flow, node => isDataOnlyKind(node.kind));
+      const into = agent.flow.edges.find(edge => edge.from === 'init')!;
+      agent.flow.nodes.push({ id: 'keep-loaded', kind: 'state.write', version: '1.0.0', config: { key: 'loaded', operation: 'set' }, inputs: { value: { kind: 'output', nodeId: 'load', port: 'history' } } });
+      agent.flow.edges.push({ from: 'keep-loaded', exit: 'next', to: into.to }); into.to = 'keep-loaded';
+      return next;
+    };
+    const first = await setup(); await first.runtime.wait(first.runId);
+    const history = first.port.readHistory();
+    const once = new MemorySessionPort({ identity, initial: input('second', 'initial', null, 'initial'), history });
+    const single = await setup({ port: once }); expect((await single.runtime.wait(single.runId)).status).toBe('completed');
+    const port = new MemorySessionPort({ identity, initial: input('second', 'initial', null, 'initial'), history });
+    const double = await setup({ port, change: twice }); expect((await double.runtime.wait(double.runId)).status).toBe('completed');
+    expect(double.runtime.getExecutionEvidence(double.runId)!.activations.map(item => item.nodeId).filter(id => id.startsWith('load:'))).toEqual(['load:init', 'load:keep-loaded']);
+    expect(double.requests[0]!.messages).toEqual(single.requests[0]!.messages);
+    expect(port.requests.map(item => item.groupIds)).toEqual(once.requests.map(item => item.groupIds));
+    expect(port.readHistory().revision).toBe(once.readHistory().revision);
+    expect(port.readHistory().groups.map(group => group.inputIds)).toEqual(once.readHistory().groups.map(group => group.inputIds));
   });
   it('a slow save counts towards the original duration and never restarts its clock', async () => {
     vi.useFakeTimers();

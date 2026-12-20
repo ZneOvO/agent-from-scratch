@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compile } from '../../packages/authoring/src';
 import { createCapabilityRegistry } from '../../packages/capabilities/src';
-import { importBuildLoopExecution, sessionRoundReference, sessionControlRules, sessionFixedInput, advanceSessionSolution } from '../../packages/levels/src';
+import { importBuildLoopExecution, lifted, sessionRoundReference, sessionControlRules, sessionFixedInput, advanceSessionSolution } from '../../packages/levels/src';
 import type { SessionRound } from '../../packages/levels/src';
 import { fixtureCanvasService } from '../fixtures/canvas';
 import { compactionAdvance, compactionDefinition, compactionReference } from '../fixtures/session-level/compaction';
@@ -14,7 +14,8 @@ describe('verified Canvas projection to session teaching', () => {
     expect(projected.ok).toBe(true); if (!projected.ok) return;
     const imported = importBuildLoopExecution(projected.solution), registry = createCapabilityRegistry();
     expect(imported.bindings).toEqual(projected.solution.bindings);
-    expect(imported.agents[0]!.flow.edges).toEqual(projected.solution.agents[0]!.flow.edges);
+    // 会话页里只给数据的组件不上执行线：带过来的执行线去掉了经过它们的那几段，其余照旧。
+    expect(imported.agents[0]!.flow.edges).toEqual(lifted(projected.solution.agents[0]!.flow).edges);
     expect(imported.agents[0]!.flow.nodes.find(n => n.kind === 'input.history')?.inputs.messages).toEqual({ kind: 'constant', value: [] });
     let source = imported;
     for (const round of [1, 2, 3, 4, 5] as SessionRound[]) {
@@ -34,8 +35,8 @@ describe('verified Canvas projection to session teaching', () => {
     const projected = await h.service.compile(h.sessionId, h.request('build-loop', { kind: 'case', taskSetVersion: '8.0.0', caseId: 'loop-three-pages' })); if (!projected.ok) throw Error(JSON.stringify(projected));
     const passed = ([2, 3, 4, 5] as SessionRound[]).reduce((source, round) => sessionRoundReference(source, round), importBuildLoopExecution(projected.solution));
     const build = (solution: typeof passed) => { const result = compile(solution, compactionDefinition.rules(5, 6, solution), createCapabilityRegistry(), { fixedInput: compactionDefinition.fixedInput('notice', '任务', 6) }); if (!result.ok) throw Error(JSON.stringify(result.diagnostics)); return result; };
-    const half = build(compactionAdvance(passed, 2)); expect(half.program.groups).toBeUndefined(); expect(half.diagnostics).toHaveLength(6);
-    for (const round of [2, 4]) { const result = build(compactionReference(passed, round)); expect(result.diagnostics).toEqual([]); expect(result.program.groups).toMatchObject([{ entryNodeId: 'compact-read', exitNodeId: 'compact-update' }]); }
+    const half = build(compactionAdvance(passed, 2)); expect(half.program.groups).toBeUndefined(); expect(half.diagnostics.map(item => item.code)).toEqual(['MISSING_INPUT', 'MISSING_INPUT', 'MISSING_INPUT']);
+    for (const round of [2, 4]) { const result = build(compactionReference(passed, round)); expect(result.diagnostics).toEqual([]); expect(result.program.groups).toMatchObject([{ entryNodeId: 'compact-prompt', exitNodeId: 'compact-update' }]); }
   });
   it('keeps an earlier legal extra judgment intact and rejects an ambiguous return without mutating the source', async () => {
     const projected = await h.service.compile(h.sessionId, h.request('build-loop', { kind: 'case', taskSetVersion: '8.0.0', caseId: 'loop-three-pages' }));

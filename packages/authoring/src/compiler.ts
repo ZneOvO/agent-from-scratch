@@ -2,6 +2,8 @@ import { BuildRulesSchema, DELEGATE_TOOL, FixedInputSchema, ProgramSchema, ROSTE
 import type { BindingDescription, BuildRules, CapabilityRegistry, CompileResult, DependencySnapshot, Diagnostic, FixedInput, FlowSpec, InputRef, JsonObject, JsonValue, NodeSpec, Program, SolutionSpec } from '@agent-learning/contracts';
 import { BranchConfig, ConversationConfig, LoopToolsConfig, MessagesConfig, ModelConfig, StateConfig, ToolsConfig, stableJson } from '../../capabilities/src/schema';
 import { PermissionToolsConfig } from '../../capabilities/src/permissions';
+import { isDataOnlyKind } from '../../capabilities/src/teaching';
+import { arrangeDataComponents } from './arrange';
 import { checkGroupWires, detachedGroupNodes, findCompactionGroup, groupIssue } from './component-group';
 import { expandFlow } from './expand';
 import { analyzeFlow, diagnostic } from './graph';
@@ -72,7 +74,7 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
   }
   if (options.baseline) validateEditable(solution, options.baseline, rules, diagnostics);
   if (diagnostics.length) return { ok: false, diagnostics };
-  const expanded = expandFlow(agent.flow, agent.id, registry);
+  const unarranged = expandFlow(agent.flow, agent.id, registry), expanded = arrange(unarranged);
   diagnostics.push(...expanded.diagnostics);
   const flow = expanded.flow;
   const nodes = new Map(flow.nodes.map(node => [node.id, node]));
@@ -129,7 +131,8 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
       if (roster.success && tools.success) for (const problem of rosterKeyProblems(roster.data, tools.data.bindings.map(binding => binding.name).filter(name => name !== DELEGATE_TOOL))) fail('HELPER_KEYS', producer.id, ['config', 'helpers'], problem.message);
     }
   }
-  checkGroupWires(flow, fail);
+  // 排之前查：一份“划分历史”用到两处会各做一份，看的是学习者接的线。
+  checkGroupWires(unarranged.flow, fail);
   const located = () => locateDiagnostics([...diagnostics, ...warnings], expanded.sourceMap);
   if (diagnostics.length) return { ok: false, diagnostics: located() };
   const within = (ids: ReadonlySet<string>): FlowSpec => ({ entryNodeId: flow.entryNodeId, nodes: flow.nodes.filter(node => ids.has(node.id)), edges: flow.edges.filter(edge => ids.has(edge.from) && ids.has(edge.to)) });
@@ -170,6 +173,21 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
   const checked = ProgramSchema.safeParse(program);
   if (!checked.success) return { ok: false, diagnostics: checked.error.issues.map(issue => diagnostic('PROGRAM_SCHEMA', issue.path.map(String), issue.message)) };
   return deepFreeze({ ok: true, solution, program, sourceMap: program.sourceMap, code: projection.value.code, diagnostics: located() });
+}
+
+/**
+ * 排数据组件：方案里没接执行线的只给数据组件，插到要用它的做事组件前面，用到两处就各做一份，没人用的不跑。
+ * 展开组合组件以后、分析流程以前做。副本在来源表里指回原组件；原来的执行线换了指向，也还认得是不是组合组件的“结束后接着”。
+ */
+function arrange(expanded: ReturnType<typeof expandFlow>): ReturnType<typeof expandFlow> {
+  const arranged = arrangeDataComponents(expanded.flow, node => isDataOnlyKind(node.kind));
+  if (arranged.diagnostics.length) return { ...expanded, diagnostics: [...expanded.diagnostics, ...arranged.diagnostics] };
+  if (arranged.flow === expanded.flow) return expanded;
+  const finishContinuations = new Set(expanded.flow.edges.flatMap((edge, index) => expanded.finishContinuations.has(edge) ? [arranged.flow.edges[index]!] : []));
+  // 原组件的来源也留着：排之前查出的问题还写着原编号。
+  const entries = [...expanded.sourceMap.entries];
+  for (const [copy, original] of Object.entries(arranged.copies)) if (copy !== original) entries.push(...expanded.sourceMap.entries.filter(entry => entry.nodeId === original).map(entry => ({ ...entry, nodeId: copy })));
+  return { ...expanded, flow: arranged.flow, sourceMap: { entries }, finishContinuations };
 }
 
 function locateDiagnostics(diagnostics: Diagnostic[], sourceMap: Program['sourceMap']): Diagnostic[] {

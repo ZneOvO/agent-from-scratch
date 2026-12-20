@@ -6,6 +6,7 @@ import type { BuildRules, FlowSpec, InputRef, JsonSchema, LimitSpec, MemoryTool,
 import { LimitSpecSchema } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../../capabilities/src';
 import { contextFixedInput, findMainMessages, GROUP, TEACHING_WINDOW_TOKENS } from './context-management';
+import { liftedSolution } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
 import { modelRequests, onlyRun, runCalls, SKILL_LIST_NODE, skillsLevel, skillsLimits, SKILLS_MODEL_CALLS, skillsRules } from './skills-level';
@@ -90,14 +91,11 @@ function memorySource(flow: FlowSpec): InputRef | undefined {
   if (flow.nodes.some(item => item.id === SKILL_LIST_NODE)) return out(SKILL_LIST_NODE, 'system');
   const prompt = systemPrompt(flow); return prompt ? out(prompt.id, 'text') : undefined;
 }
-/** 放上“记忆”：执行线插在消息组装前面，数据线不接。 */
+/** 放上“记忆”：只给数据，不上执行线，数据线留给学习者接。 */
 function placeMemory(flow: FlowSpec): NodeSpec {
   const existing = flow.nodes.find(item => item.id === MEMORY_NODE); if (existing) return existing;
-  const messages = mainMessages(flow), memory: NodeSpec = { id: MEMORY_NODE, kind: 'memory.notes', version: '1.0.0', inputs: {}, config: {} };
+  const memory: NodeSpec = { id: MEMORY_NODE, kind: 'memory.notes', version: '1.0.0', inputs: {}, config: {} };
   flow.nodes.push(memory);
-  for (const edge of flow.edges) if (edge.to === messages.id) edge.to = MEMORY_NODE;
-  if (flow.entryNodeId === messages.id) flow.entryNodeId = MEMORY_NODE;
-  flow.edges.push({ from: MEMORY_NODE, to: messages.id, exit: 'next' });
   return memory;
 }
 export function memoryReference(source: SolutionSpec, round: number): SolutionSpec {
@@ -201,7 +199,7 @@ export const memoryReward = (source: SolutionSpec): SolutionSpec => {
 const round = (number: number, opens: string[] = []) => ({ round: number, opens, inputs: ['initial'] as const, runs: true, practised: practised[number]! });
 export const memoryDefinition = defineSessionLevel({
   level: memoryLevel,
-  inherits: { levelId: 'skills-resources', start: passed => structuredClone(passed) },
+  inherits: { levelId: 'skills-resources', start: passed => liftedSolution(passed) },
   topics: [{ id: 'lost-and-found', title: '失物招领' }],
   rounds: [round(1), round(2), round(3, ['memory.notes']), round(4)],
   delivery: { runs: [{ role: 'reply', title: '回信' }] },

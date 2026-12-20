@@ -15,6 +15,7 @@ import { MEMORY_NODE } from './memory-level';
 import { effectivePermissions } from './permission-settings';
 import { executedChangesUnder, mergedHelpers, projectRequests, testsAfterMerges } from './project-run';
 import { HELPER_EXAMPLES, placeRoster, rosterPlacement, ROSTER_NODE, withDelegateTool, withDelegateToolUse, withRosterSettings, wireRoster } from './roster-settings';
+import { liftedSolution } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
 import { onlyRun } from './skills-level';
@@ -63,37 +64,25 @@ export function advanceSubagentsSolution(previous: SolutionSpec, round: number):
 // ---- 接线页上开放哪几根线 ----
 const registry = createCapabilityRegistry();
 type Port = SessionRoundScope['editablePorts'][number];
-const nextEdge = (solution: SolutionSpec, from: string) => solution.agents[0]!.flow.edges.find(edge => edge.from === from && edge.exit === 'next');
-/** 名册前面那一段：执行线接进名册的那个；还没接就是接进消息组装的那个（记忆）。 */
-function rosterHolder(solution: SolutionSpec): NodeSpec | undefined {
-  const { nodes, edges } = solution.agents[0]!.flow, messages = findMainMessages(solution.agents[0]!.flow);
-  const into = (to: string | undefined) => edges.find(edge => edge.exit === 'next' && edge.to === to && edge.from !== ROSTER_NODE)?.from;
-  const id = into(ROSTER_NODE) ?? into(messages?.id) ?? (nodes.some(item => item.id === MEMORY_NODE) ? MEMORY_NODE : undefined);
-  return nodes.find(item => item.id === id);
-}
 export function subagentsRoundScope(solution: SolutionSpec, round: number): SessionRoundScope {
-  const flow = solution.agents[0]!.flow, { nodes } = flow, roster = nodes.find(item => item.id === ROSTER_NODE), messages = findMainMessages(flow), holder = rosterHolder(solution);
+  const flow = solution.agents[0]!.flow, { nodes } = flow, roster = nodes.find(item => item.id === ROSTER_NODE), messages = findMainMessages(flow);
   const tools = nodes.filter(item => item.kind === 'tools.define' || item.kind === 'tools.execute').map(item => item.id);
-  if (round < 1 || !roster || !messages || !holder) return { visibleNodeIds: nodes.map(item => item.id), focusNodeIds: tools, editablePorts: [], pendingPorts: [], references: [] };
-  const holderExit: Port = { nodeId: holder.id, kind: 'exit', port: 'next' }, rosterExit: Port = { nodeId: ROSTER_NODE, kind: 'exit', port: 'next' };
+  if (round < 1 || !roster || !messages) return { visibleNodeIds: nodes.map(item => item.id), focusNodeIds: tools, editablePorts: [], pendingPorts: [], references: [] };
   const rosterSystem: Port = { nodeId: ROSTER_NODE, kind: 'input', port: 'system' }, messagesSystem: Port = { nodeId: messages.id, kind: 'input', port: 'system' };
   const helperInputs: Port[] = executors(solution).map(item => ({ nodeId: item.id, kind: 'input', port: ROSTER_PORT }));
   const outputs = nodes.flatMap(item => registry.getDefinition(item.kind, item.version)?.outputs.map(output => ({ nodeId: item.id, kind: 'output' as const, port: output.name })) ?? []);
-  const entries = nodes.map(item => ({ nodeId: item.id, kind: 'entry' as const, port: 'enter' }));
   const filled = (port: Port) => {
-    if (port === holderExit) return nextEdge(solution, holder.id)?.to === ROSTER_NODE;
-    if (port === rosterExit) return nextEdge(solution, ROSTER_NODE)?.to === messages.id;
     if (port === rosterSystem) return roster.inputs.system !== undefined;
     if (port === messagesSystem) return same(messages.inputs.system, out(ROSTER_NODE, 'system'));
     return same(nodes.find(item => item.id === port.nodeId)!.inputs[ROSTER_PORT], out(ROSTER_NODE, ROSTER_PORT));
   };
-  const wires = [holderExit, rosterExit, rosterSystem, messagesSystem, ...helperInputs];
-  const focus = [holder.id, ROSTER_NODE, messages.id, ...tools].filter((id, index, all) => all.indexOf(id) === index && nodes.some(item => item.id === id));
+  const wires = [rosterSystem, messagesSystem, ...helperInputs];
+  const focus = [nodes.some(item => item.id === MEMORY_NODE) ? MEMORY_NODE : undefined, ROSTER_NODE, messages.id, ...tools].filter((id, index, all): id is string => !!id && all.indexOf(id) === index && nodes.some(item => item.id === id));
   return {
     visibleNodeIds: nodes.map(item => item.id),
-    // 主流程是前几关搭好的，这一关只动记忆后面、名册、消息组装和 Tool Use 这一段。
+    // 主流程是前几关搭好的，这一关只动记忆、名册、消息组装和 Tool Use 之间的数据线。
     focusNodeIds: focus,
-    editablePorts: [...wires, ...outputs, ...entries],
+    editablePorts: [...wires, ...outputs],
     pendingPorts: wires.filter(port => !filled(port)),
     references: [],
   };
@@ -239,7 +228,7 @@ export const subagentsReward = (source: SolutionSpec): SolutionSpec => {
 const round = (number: number, opens: string[] = []) => ({ round: number, opens, inputs: ['initial'] as const, runs: true, practised: practised[number]! });
 export const subagentsDefinition = defineSessionLevel({
   level: subagentsLevel,
-  inherits: { levelId: 'coding-permissions', start: passed => withDelegateToolUse(passed) },
+  inherits: { levelId: 'coding-permissions', start: passed => withDelegateToolUse(liftedSolution(passed)) },
   topics: [{ id: 'year-end', title: '年底的活' }],
   rounds: [round(1, [ROSTER_COMPONENT.kind]), round(2), round(3), round(4), round(5)],
   delivery: { runs: [{ role: 'split-fix', title: '分头修程序' }] },

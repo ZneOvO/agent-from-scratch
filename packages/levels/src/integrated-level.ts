@@ -11,6 +11,7 @@ import { ANNIVERSARY_SETS } from './anniversary-sets';
 import { contextFixedInput } from './context-management';
 import { permissionPlacement, withAddedPermissionRules } from './permission-settings';
 import { HELPER_EXAMPLES, rosterPlacement, withRosterSettings } from './roster-settings';
+import { liftedSolution } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
 import { subagentsLevel, subagentsLimits, subagentsReference, subagentsRoundScope, subagentsRules, SUBAGENTS_MODEL_CALLS, SUBAGENTS_TOOL_CALLS } from './subagents-level';
 
@@ -113,7 +114,7 @@ export const integratedReward = (source: SolutionSpec): SolutionSpec => {
 const round = (number: number) => ({ round: number, opens: [], inputs: ['initial'] as const, runs: true, practised: practised[number]! });
 export const integratedDefinition = defineSessionLevel({
   level: integratedLevel,
-  inherits: { levelId: 'subagents', start: passed => structuredClone(passed) },
+  inherits: { levelId: 'subagents', start: passed => liftedSolution(passed) },
   topics: [...PRACTICE_TOPICS, { id: INTEGRATED_TOPICS.rehearsal, title: '彩排' }, { id: INTEGRATED_TOPICS.evaluation, title: '评测' }, { id: INTEGRATED_TOPICS.free, title: '自由试运行' }],
   rounds: [round(1), round(2), round(3), round(4)],
   // 交付不选会话里的作品，走 3 次 2 过的评测（交付页）。这里登记的是一份题里拿去判的那次：下午。
