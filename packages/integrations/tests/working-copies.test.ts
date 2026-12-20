@@ -63,8 +63,20 @@ describe('工作副本', () => {
     expect(outcome.changes.map(change => change.path)).toEqual(['src/fees.py', 'src/report.py']);
     expect(outcome.conflicts.map(item => item.path)).toEqual(['src/fees.py']);
     expect(outcome.conflicts[0]!.theirs).toContain('return sum(');
+    // 逐段合并：冲突只指改到一块去的那几行（她这边第 2–5 行），不是整个文件。
+    expect(outcome.conflicts[0]!.lines).toEqual([2, 5]);
+    expect(outcome.conflicts[0]!.ours).toBe('    total = 0\n    for arrived, picked in pickups:\n        total += storage_fee(arrived, picked)\n    return total\n');
     expect(mine.now()['src/report.py']).toBe(REPORT);
     expect(mine.now()['src/fees.py']).toContain('\n    return total\n');
+  });
+  it('同一个文件、两边改的不是同一处：逐段合进来，两处都在', async () => {
+    const mine = project(), copies = createWorkingCopies(mine);
+    await copies.open('helper-a'); await copies.open('helper-b');
+    await copies.projectFor('helper-a').apply(fixFees);
+    await copies.projectFor('helper-b').apply({ kind: 'edit', path: 'src/fees.py', oldText: 'def total_fees(pickups):\n', newText: 'def total_fees(pickups):\n    """保管费合计。"""\n' });
+    expect((await copies.merge('helper-a')).merge).toBe('merged');
+    expect(await copies.merge('helper-b')).toMatchObject({ merge: 'merged', conflicts: [] });
+    expect(mine.now()['src/fees.py']).toBe('def total_fees(pickups):\n    """保管费合计。"""\n    total = 0\n    for arrived, picked in pickups:\n        total += storage_fee(arrived, picked)\n    return total\n');
   });
   it('两边改成一样：算合上了，不用再写', async () => {
     const mine = project(), copies = createWorkingCopies(mine);
@@ -132,5 +144,18 @@ describe('改了哪几行、文本合并', () => {
     expect(mergeText('a\n', 'a\n', 'b\n')).toEqual({ ok: true, text: 'b\n' });
     expect(mergeText('a\n', 'b\n', 'a\n')).toEqual({ ok: true, text: 'b\n' });
     expect(mergeText('a\n', 'b\n', 'b\n')).toEqual({ ok: true, text: 'b\n' });
+  });
+  it('两边都改了：改的不是同一处就逐段合上，最后一行没有换行符也照原样', () => {
+    expect(mergeText('a\nb\nc\nd\ne\n', 'A\nb\nc\nd\ne\n', 'a\nb\nc\nd\nE\n')).toEqual({ ok: true, text: 'A\nb\nc\nd\nE\n' });
+    expect(mergeText('a\nb\nc\nd\ne', 'a\nB\nc\nd\ne', 'a\nb\nc\nd\nE')).toEqual({ ok: true, text: 'a\nB\nc\nd\nE' });
+    // 两边有一处改得一样、另有一处只有一边改：也合得上。
+    expect(mergeText('a\nb\nc\nd\ne\n', 'a\nB\nc\nd\nE\n', 'a\nB\nc\nd\ne\n')).toEqual({ ok: true, text: 'a\nB\nc\nd\nE\n' });
+  });
+  it('改到同一处、改得不一样：每一处冲突写她这边第几行和两边的样子', () => {
+    expect(mergeText('a\nb\nc\nd\ne\n', 'a\nB\nc\nd\nE\n', 'a\nX\nc\nd\nY\n')).toEqual({ ok: false, conflicts: [
+      { lines: [2, 2], ours: 'B\n', theirs: 'X\n' }, { lines: [5, 5], ours: 'E\n', theirs: 'Y\n' },
+    ] });
+    // 她这边删掉了那一行、帮手改了它：冲突指在删掉的位置上。
+    expect(mergeText('a\nb\nc\n', 'a\nc\n', 'a\nX\nc\n')).toEqual({ ok: false, conflicts: [{ lines: [2, 2], ours: '', theirs: 'X\n' }] });
   });
 });
