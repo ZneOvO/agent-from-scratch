@@ -223,6 +223,11 @@
 /* The title stays in the accessibility tree: it is the button's name. */
 .canvas-shelf-fresh { flex:none; margin-left:auto; padding:0 6px; border-radius:999px; background:var(--accent-soft); color:var(--accent-ink); font-size:11px; font-style:normal; font-weight:600; line-height:18px; }
 .canvas-shelf[data-collapsed=true] .canvas-shelf-fresh { display:none; }
+/* 介绍页看完，新组件在组件箱里闪两下（动效第二层“操作确认”）。只闪这一回，不挡点击。 */
+.teaching-canvas .canvas-shelf-part[data-flash] { animation:canvas-shelf-flash var(--dur-confirm) var(--ease) 2; }
+.canvas-shelf-part[data-flash] .canvas-shelf-icon { animation:canvas-shelf-pop var(--dur-confirm) var(--ease-pop) 2; }
+@keyframes canvas-shelf-flash { 0% { background:var(--accent-soft); box-shadow:0 0 0 0 color-mix(in srgb,var(--component-accent,var(--accent)) 55%,transparent); } 100% { box-shadow:0 0 0 10px transparent; } }
+@keyframes canvas-shelf-pop { 40% { scale:1.3; } }
 .canvas-shelf[data-collapsed=true] .canvas-shelf-part > span:not(.canvas-shelf-icon) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 
 /* Toolbar: a pill centred under the surface */

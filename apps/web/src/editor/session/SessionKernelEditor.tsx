@@ -36,6 +36,10 @@ export interface SessionKernelEditorProps {
   renderSettings?(context: { readOnly: boolean }): ReactNode;
   /** This round's wiring, in words, shown above the editor. */
   hint?: readonly string[];
+  /** 介绍页看完要闪一下的组件，和“看介绍”。只给外层的图。 */
+  flashKinds?: readonly string[] | undefined;
+  onFlashed?: (() => void) | undefined;
+  intro?: { has(kind: string): boolean; show(kind: string): void } | undefined;
 }
 
 export function SessionKernelEditor(props: SessionKernelEditorProps) {
@@ -107,7 +111,7 @@ export function SessionKernelEditor(props: SessionKernelEditorProps) {
     {props.hint && <section className="session-explanation" aria-label="这一轮要接的线"><strong>这一轮要接的线</strong><ul>{props.hint.map(line => <li key={line}>{line}</li>)}</ul></section>}
     {notice && <p role="alert">{notice}</p>}
     {dev && runtime && <p className="session-path-evidence">{runtime.source === 'history' ? '历史运行 · ' : ''}{runtime.connection === 'connected' ? '节点状态来自运行事件。' : '观察连接暂不可用；节点活动待确认。'} 当前会话记录未提供精确路径证据，连线保持中性。</p>}
-    <LoopEditor interactionSuspended={props.interactionSuspended ?? false} solution={solution} scope={scope} diagnostics={diagnostics} readOnly={locked} running={Boolean(props.active)} runtime={runtime} decorationVisible={props.decorationVisible} title="循环和会话组件" {...(props.editorState ? { editorState: props.editorState } : {})} {...(props.onEditorStateChange ? { onEditorStateChange: props.onEditorStateChange } : {})} onChange={next => {
+    <LoopEditor interactionSuspended={props.interactionSuspended ?? false} solution={solution} scope={scope} diagnostics={diagnostics} readOnly={locked} running={Boolean(props.active)} runtime={runtime} decorationVisible={props.decorationVisible} title="循环和会话组件" flashKinds={props.flashKinds} onFlashed={props.onFlashed} intro={props.intro} {...(props.editorState ? { editorState: props.editorState } : {})} {...(props.onEditorStateChange ? { onEditorStateChange: props.onEditorStateChange } : {})} onChange={next => {
       if (locked) return;
       try { props.onCommand(wiringCommand(solution, next, scope)); setNotice(''); } catch (error) { setNotice(error instanceof Error ? error.message : '没保存上，请再试一次。'); }
     }} />

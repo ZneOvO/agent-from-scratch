@@ -75,6 +75,9 @@ export interface TeachingCanvasProps extends CanvasDocument {
   shelfNote?: string;
   /** 这一步刚放出来的组件，没用过之前带一个“新”字。 */
   freshKinds?: readonly string[];
+  /** 介绍页看完，这几种组件在组件箱里闪一下（访谈记录意见 5）。闪完调 onFlashed。 */
+  flashKinds?: readonly string[];
+  onFlashed?(): void;
   /** 引导里这一步要接的两个端口，按组件种类认，会亮起来。 */
   hintWire?: { readonly from: { readonly kind: string; readonly port: string }; readonly to: { readonly kind: string; readonly port: string } } | undefined;
   /** 某种组件现在要提醒的一句话，代替它平时的说明。 */
@@ -226,6 +229,13 @@ function CanvasInner(props: TeachingCanvasProps) {
   const compactKey = `agent-learning-canvas-compact:${props.level}`;
   const [compact, setCompact] = useState(() => { try { return localStorage.getItem(compactKey) !== 'false'; } catch { return true; } });
   const [shelfCollapsed, setShelfCollapsed] = useState(false);
+  // 要闪的组件先让组件箱打开、滚到看得见的地方。
+  const flashing = props.flashKinds?.join(' ') ?? '';
+  useEffect(() => {
+    if (!flashing) return;
+    setShelfCollapsed(false);
+    requestAnimationFrame(() => shelf.current?.querySelector('[data-flash]')?.scrollIntoView?.({ block: 'nearest' }));
+  }, [flashing]);
   // Below this window width a side panel and an open shelf leave too little surface.
   const steppedAside = useRef(false);
   useEffect(() => {
@@ -652,7 +662,7 @@ function CanvasInner(props: TeachingCanvasProps) {
         return members.length > 0 && <div className="canvas-shelf-group" key={group.tone}><h3>{group.label}</h3>{members.map(component => {
           const quantity = teachingQuantity(props.graph, component.kind);
           return <div className="canvas-shelf-item" key={component.kind}>
-            <button className={`canvas-shelf-part tone-${group.tone}`} disabled={locked || props.graph.nodes.length >= 128 || !quantity.canAdd} data-add={component.kind} title={quantity.reason || '点击或拖入画布'} onPointerDown={event => startShelf(event, component)} onClick={event => { if (event.detail === 0 || !suppressShelfClick.current) add(component); }}><span className="canvas-shelf-icon"><ComponentIcon kind={component.kind} /></span><span>{component.title}</span>{props.freshKinds?.includes(component.kind) && !props.graph.nodes.some(n => n.kind === component.kind) && <em className="canvas-shelf-fresh">新</em>}</button>
+            <button className={`canvas-shelf-part tone-${group.tone}`} disabled={locked || props.graph.nodes.length >= 128 || !quantity.canAdd} data-add={component.kind} data-flash={props.flashKinds?.includes(component.kind) || undefined} onAnimationEnd={event => { if (event.animationName === 'canvas-shelf-flash') props.onFlashed?.(); }} title={quantity.reason || '点击或拖入画布'} onPointerDown={event => startShelf(event, component)} onClick={event => { if (event.detail === 0 || !suppressShelfClick.current) add(component); }}><span className="canvas-shelf-icon"><ComponentIcon kind={component.kind} /></span><span>{component.title}</span>{props.freshKinds?.includes(component.kind) && !props.graph.nodes.some(n => n.kind === component.kind) && <em className="canvas-shelf-fresh">新</em>}</button>
             {/* A placed single-instance component shows its count; the count itself locates the node. */}
             {quantity.singleton && quantity.count > 0 && <div className="canvas-shelf-existing">{quantity.count === 1
               ? <button data-locate-existing={quantity.nodeIds[0]} aria-label="定位已有组件" title="已放置 1/1，点击定位" onClick={() => { locateNode(quantity.nodeIds[0]!, true); }}><span>1/1</span></button>

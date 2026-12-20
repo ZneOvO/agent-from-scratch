@@ -34,6 +34,11 @@
 :is(.workbench-menu, .canvas-view-menu, .workbench-diagnostics)[open]::details-content { opacity: 1; pointer-events: auto; transition: opacity var(--dur-fast) var(--ease), content-visibility var(--dur-fast) allow-discrete; }
 .ui-dialog > footer { display: flex; flex-wrap: wrap; gap: 8px; flex: none; padding: 12px 20px 14px; border-top: 1px solid var(--line-soft); }
 
+/* The center dialog (interview opinion 6): what is there to look at sits in the middle, what to do stays on the right. Each use sets its own width. */
+.center-dialog { width: min(640px, calc(100vw - 32px)); max-height: 85vh; }
+.center-dialog-body { flex: 1; min-width: 0; min-height: 0; padding: 16px 20px 20px; overflow: auto; overscroll-behavior: contain; }
+.center-dialog > footer { justify-content: flex-end; }
+
 /* A destructive step asks once, in place, always looking the same. */
 .ui-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--danger-line); border-radius: var(--radius-lg); background: var(--danger-soft); color: var(--danger-ink); font-size: 13px; }
 .ui-confirm > p { flex: 1 1 100%; margin: 0; }

@@ -139,11 +139,10 @@
 .session-tab-kernel .session-detail { margin:12px; }
 
 /* Dialogs of this page use the shared frame; this is their body. */
-.session-dialog { width:min(720px,calc(100vw - 32px)); max-height:85vh; }
-.session-dialog-body { flex:1; min-width:0; min-height:0; padding:16px 20px 20px; overflow:auto; overscroll-behavior:contain; }
-.session-dialog-body > p { margin:0 0 10px; color:var(--ink-muted); font-size:13px; }
-.session-dialog-body > section { min-width:0; margin:0 0 14px; }
-.session-dialog-body > button { margin:8px 8px 0 0; }
+.session-dialog.center-dialog { width:min(720px,calc(100vw - 32px)); }
+.session-dialog .center-dialog-body > p { margin:0 0 10px; color:var(--ink-muted); font-size:13px; }
+.session-dialog .center-dialog-body > section { min-width:0; margin:0 0 14px; }
+.session-dialog .center-dialog-body > button { margin:8px 8px 0 0; }
 .session-dialog .field { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; min-width:0; margin-bottom:12px; font-weight:600; }
 .session-dialog .field :is(input,select,textarea) { font-weight:400; }
 .session-dialog .field small { font-weight:400; }

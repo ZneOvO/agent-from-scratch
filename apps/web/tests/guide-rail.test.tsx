@@ -43,11 +43,12 @@ it('打不通时顶条变红，引导最上面是卡住了的卡片；按钮去�
   expect(strip()?.dataset.tone).toBe('bad'); expect(strip()?.textContent).toContain('401：API key 不对'); expect(strip()?.textContent).toContain('是不是电话卡不对');
   ui.rerender(<GuideRail {...given} />); expect(screen.getByRole('alert').textContent).toContain('这通没打通：401，API key 不对'); press('打开 LLM Call 的设置'); expect(given.fix).toHaveBeenCalledWith('connection');
 });
-it('做完一个任务：顶条变绿，展开有章、学到了什么和下一个任务；最后一个任务去下一关', () => {
-  const done = props({ view: view(1, { connected: true, hired: true }) }), ui = render(<GuideRail {...done} panel={details} />);
-  expect(strip()?.dataset.tone).toBe('done'); expect(strip()?.textContent).toContain('读完了，点这里继续'); fireEvent.click(strip()!); expect(overlay()?.textContent).toContain('学到了：LLM Call 把你的话交给模型'); expect(document.querySelector('.guide-stamp')?.textContent).toBe('线通了');
+it('做完一个任务：顶条变绿，展开有学到了什么、再看完成页和下一个任务；邮戳在完成页里；最后一个任务去下一关', () => {
+  const done = props({ view: view(1, { connected: true, hired: true }), reopenDone: vi.fn() }), ui = render(<GuideRail {...done} panel={details} />);
+  expect(strip()?.dataset.tone).toBe('done'); expect(strip()?.textContent).toContain('读完了，点这里继续'); fireEvent.click(strip()!); expect(overlay()?.textContent).toContain('学到了：LLM Call 把你的话交给模型'); expect(document.querySelector('.guide-stamp')).toBeNull();
+  press('再看一遍完成页'); expect(done.reopenDone).toHaveBeenCalledTimes(1); expect(overlay()).toBeNull(); fireEvent.click(strip()!);
   press('下一个任务：回第一封信'); expect(done.next).toHaveBeenCalledTimes(1); expect(overlay()).toBeNull();
-  const last = props({ view: view(3, { connected: true, hired: true, passed: true, looked: true, finished: true }) }); ui.rerender(<GuideRail {...last} />); expect(document.querySelector<HTMLElement>('.guide-stamp')?.dataset.big).toBe('true'); press('进入第二关'); expect(last.next).toHaveBeenCalledTimes(1);
+  const last = props({ view: view(3, { connected: true, hired: true, passed: true, looked: true, finished: true }) }); ui.rerender(<GuideRail {...last} />); expect(screen.getByText('这一关通关了')).toBeTruthy(); expect(screen.queryByRole('button', { name: '再看一遍完成页' })).toBeNull(); press('进入第二关'); expect(last.next).toHaveBeenCalledTimes(1);
 });
 it('步骤上的按钮：接电话；最后一个任务能跳过不看', () => {
   const first = props({ view: view(1, { connected: true }) }), ui = render(<GuideRail {...first} />); press('接电话'); expect(first.act).toHaveBeenCalledWith('ring');

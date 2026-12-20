@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Diagnostic, DraftSolution, SourceMap } from '@agent-learning/contracts';
 import { canEdit, connect, definitionFor, describeRef, disconnect, portKey, samePort, setPredicate } from './adapter';
 import type { LoopScope, Port } from './adapter';
@@ -31,10 +31,15 @@ export interface LoopEditorProps {
   title?: string;
   /** Supply only the projection compiled from this exact solution, never an older draft. */
   projection?: { code: string; sourceMap: SourceMap };
+  /** 介绍页看完，这几种组件在图上闪一下（访谈记录意见 5）。闪完调 onFlashed。 */
+  flashKinds?: readonly string[] | undefined;
+  onFlashed?: (() => void) | undefined;
+  /** 有介绍页的组件，标题旁放“看介绍”，再看一遍那一页。 */
+  intro?: { has(kind: string): boolean; show(kind: string): void } | undefined;
 }
 const idle = '先点一个输出端口或方的出口，再点要接到的输入端口或“进入”。';
 
-export function LoopEditor({ solution, scope, diagnostics, onChange, editorState, onEditorStateChange, readOnly = false, interactionSuspended = false, running = false, activities = {}, runtime, decorationVisible, title = '循环和会话组件', projection }: LoopEditorProps) {
+export function LoopEditor({ solution, scope, diagnostics, onChange, editorState, onEditorStateChange, readOnly = false, interactionSuspended = false, running = false, activities = {}, runtime, decorationVisible, title = '循环和会话组件', projection, flashKinds, onFlashed, intro }: LoopEditorProps) {
   const decoration = useRuntimeDecoration() && decorationVisible !== false;
   const dev = useShowDevInfo();
   const locked = readOnly || running || interactionSuspended;
@@ -63,6 +68,12 @@ export function LoopEditor({ solution, scope, diagnostics, onChange, editorState
   const flow = solution.agents[0]?.flow;
   const names = useMemo(() => ({ ...componentNames(solution), ...scope.labels }), [solution, scope.labels]);
   const kindOf = (nodeId: string) => flow?.nodes.find(n => n.id === nodeId)?.kind;
+  // 要闪的组件先滚到看得见的地方。
+  const flashing = flashKinds?.join(' ') ?? '';
+  useEffect(() => {
+    const node = flashing ? flow?.nodes.find(item => flashKinds!.includes(item.kind)) : undefined;
+    if (node) document.getElementById(`${uid}-${node.id}`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [flashing]);
   const label = (nodeId: string, port: string) => portName(kindOf(nodeId), port);
   const place = (ids: readonly string[] | undefined, id: string) => { const index = ids?.indexOf(id) ?? -1; return index < 0 ? 999 : index; };
   const nodes = [...(flow?.nodes ?? [])].filter(n => scope.visibleNodeIds.includes(n.id)).sort((a, b) => place(order, a.id) - place(order, b.id) || place(scope.order, a.id) - place(scope.order, b.id));
@@ -120,7 +131,7 @@ export function LoopEditor({ solution, scope, diagnostics, onChange, editorState
   };
   const remove = (p: Port) => <button type="button" disabled={locked || !canEdit(scope, p)} aria-label={`断开 ${p.nodeId}.${p.port}`} onClick={() => edit(() => disconnect(solution, scope, p))}>断开</button>;
   const selectedName = selected && ('referenceId' in selected ? scope.references?.find(r => r.id === selected.referenceId)?.label : `“${names[selected.nodeId]}”的“${label(selected.nodeId, selected.port)}”`);
-  return <section className="loop-editor" data-decoration={decoration} aria-label={title} onAnimationEnd={event => { if (event.animationName === 'loop-port-land') setLanded(null); }} onKeyDown={event => { if (event.key === 'Escape' && (selected || replace)) { event.stopPropagation(); cancel(); } }}>
+  return <section className="loop-editor" data-decoration={decoration} aria-label={title} onAnimationEnd={event => { if (event.animationName === 'loop-port-land') setLanded(null); else if (event.animationName === 'loop-node-flash') onFlashed?.(); }} onKeyDown={event => { if (event.key === 'Escape' && (selected || replace)) { event.stopPropagation(); cancel(); } }}>
     <header className="loop-header"><div><h2>{title}</h2></div><span className="loop-badge">{running ? '运行中，不能编辑' : readOnly ? '只能查看' : '没接完也会自动保存'}</span></header>
     <div className="loop-toolbar"><label><input type="checkbox" checked={showData} onChange={e => changePresentation({ showData: e.target.checked })} />显示数据线</label><span>实线是执行线，虚线是数据线</span><button type="button" disabled={locked || !selected} onClick={cancel}>取消选择（Esc）</button><label><input type="checkbox" disabled={locked} checked={replace} onChange={e => changePresentation({ replace: e.target.checked })} />更换已有连接</label></div>
     <p className="loop-status" role="status" aria-live="polite">{locked ? '现在不能编辑，可以查看所有连线。' : notice}</p>
@@ -134,8 +145,8 @@ export function LoopEditor({ solution, scope, diagnostics, onChange, editorState
         const appearance = componentAppearance(node.kind);
         const fact = runtime?.nodes[node.id];
         const state = fact?.state ?? (activities[node.id]?.length ? 'running' : 'idle');
-        return <article key={node.id} className={`loop-node tone-${appearance.tone} ${errors.length ? 'has-diagnostic' : ''}`} data-state={state} data-node-id={node.id} data-activation-ids={fact?.activations.filter(a => a.state === 'running' || a.state === 'receiving').map(a => a.activationId).join(' ') ?? activities[node.id]?.join(' ') ?? ''} data-observed-activations={fact?.activations.length ?? 0} id={`${uid}-${node.id}`}>
-          <header><span className="loop-icon" aria-hidden="true"><ComponentIcon kind={node.kind} /></span><div><h3>{names[node.id] ?? def?.title ?? node.kind}</h3><p className="loop-purpose">{appearance.caption}</p>{contextSettingText(node) && <p className="loop-purpose">{contextSettingText(node)}</p>}</div></header>
+        return <article key={node.id} className={`loop-node tone-${appearance.tone} ${errors.length ? 'has-diagnostic' : ''}`} data-state={state} data-node-id={node.id} data-activation-ids={fact?.activations.filter(a => a.state === 'running' || a.state === 'receiving').map(a => a.activationId).join(' ') ?? activities[node.id]?.join(' ') ?? ''} data-observed-activations={fact?.activations.length ?? 0} data-flash={flashKinds?.includes(node.kind) || undefined} id={`${uid}-${node.id}`}>
+          <header><span className="loop-icon" aria-hidden="true"><ComponentIcon kind={node.kind} /></span><div><h3>{names[node.id] ?? def?.title ?? node.kind}</h3><p className="loop-purpose">{appearance.caption}</p>{contextSettingText(node) && <p className="loop-purpose">{contextSettingText(node)}</p>}</div>{intro?.has(node.kind) && <button type="button" className="loop-meet" onClick={() => intro.show(node.kind)}>看介绍</button>}</header>
           <div className="loop-control">{portButton({ nodeId: node.id, kind: 'entry', port: 'enter' })}{def?.exits.map(exit => portButton({ nodeId: node.id, kind: 'exit', port: exit }))}</div>
           <div className="loop-port-columns"><div><h4>数据输入</h4>{def?.inputs.map(p => portButton({ nodeId: node.id, kind: 'input', port: p.name }, p.dataType))}</div><div><h4>数据输出</h4>{def?.outputs.map(p => portButton({ nodeId: node.id, kind: 'output', port: p.name }, p.dataType))}</div></div>
           {scope.predicates?.[node.id] && <label className="loop-condition">分支条件<select aria-label={`${node.id} 分支条件`} disabled={locked} value={scope.predicates[node.id]!.find(p => JSON.stringify(p.config) === JSON.stringify(node.config))?.id ?? ''} onChange={e => edit(() => setPredicate(solution, scope, node.id, e.target.value))}><option value="" disabled>选择条件</option>{scope.predicates[node.id]!.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>}

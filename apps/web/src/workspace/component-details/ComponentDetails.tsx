@@ -40,6 +40,8 @@ export interface ComponentDetailsProps {
   /** Panel only: disconnect one wire from the “连线” list. */
   onRemoveEdge?(edgeId: string): void;
   onClose(): void;
+  /** 这个组件有介绍页时，标题旁放“看介绍”，再看一遍导入时的那一页。 */
+  onIntro?(): void;
   /** 'dialog' holds the page (level 5). 'panel' sits beside an editable canvas and never traps focus. */
   presentation?: 'dialog' | 'panel';
   /** Panel only: a new identity moves to its tab without remounting the draft. */
@@ -125,7 +127,7 @@ function DetailsSelection(props: ComponentDetailsProps) {
     finally { if (live.current) setSaving(false); }
   }
   const shell = <div className="detail-shell">
-      <header className="detail-heading"><span className="detail-emblem"><ComponentIcon kind={node.kind} /></span><div><h2 id={`${id}-title`} title={title}>{title}</h2><p>{appearance.caption}</p></div><button className="detail-close" aria-label="关闭组件详情" title="关闭" onClick={props.onClose}><Icon name="close" /></button></header>
+      <header className="detail-heading"><span className="detail-emblem"><ComponentIcon kind={node.kind} /></span><div><h2 id={`${id}-title`} title={title}>{title}</h2><p>{appearance.caption}</p></div>{props.onIntro && <button type="button" className="detail-meet" onClick={props.onIntro}>看介绍</button>}<button className="detail-close" aria-label="关闭组件详情" title="关闭" onClick={props.onClose}><Icon name="close" /></button></header>
       <div className="detail-tabs" role="tablist" aria-label="组件详情" onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const next = tab === 'configuration' ? 'latest' : 'configuration'; chooseTab(next); (next === 'configuration' ? firstTab : secondTab).current?.focus(); } }}>
         <button ref={firstTab} id={`${id}-configuration-tab`} role="tab" tabIndex={tab === 'configuration' ? 0 : -1} aria-selected={tab === 'configuration'} aria-controls={`${id}-configuration`} onClick={() => chooseTab('configuration')}>配置</button>
         <button ref={secondTab} id={`${id}-latest-tab`} role="tab" tabIndex={tab === 'latest' ? 0 : -1} aria-selected={tab === 'latest'} aria-controls={`${id}-latest`} onClick={() => chooseTab('latest')}>本轮详情</button>

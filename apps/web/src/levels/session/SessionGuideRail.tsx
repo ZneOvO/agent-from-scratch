@@ -40,6 +40,8 @@ export interface SessionGuideRailProps {
   /** 最后一个任务：收好信（第十关是“收工”，字在 level.finish）。 */
   finish(): void;
   next(): void;
+  /** 再打开这个任务的完成页（中心弹窗）。做完、有完成页的任务才给。 */
+  reopenDone?(): void;
   replayOpening(): void;
 }
 
@@ -86,7 +88,7 @@ function GuideBody(p: SessionGuideRailProps) {
     })}</ol>
     {looking ? <PastTask task={looking} back={() => setPast(null)} /> : <>
       <h3>{view.task.title}{view.task.intro && !view.complete && <button type="button" className="guide-link guide-skip" disabled={p.busy} onClick={p.skipIntro}>{view.task.intro.skip}</button>}</h3>
-      {view.complete && <Finished task={view.task} name={view.name} last={last} next={tasks[view.number]} blocked={p.blocked} busy={p.busy} go={p.next} delivery={() => p.go('delivery')} />}
+      {view.complete && <Finished task={view.task} name={view.name} last={last} next={tasks[view.number]} blocked={p.blocked} busy={p.busy} go={p.next} delivery={() => p.go('delivery')} reopen={p.reopenDone} />}
       <p className="guide-teach">{named(view.teach)}</p>
       {view.seen && <p className="guide-teach session-guide-seen">{named(view.seen)}</p>}
       <ol className="guide-steps">{view.steps.map(({ step, done, hint, said, trouble }, index) => {
@@ -126,13 +128,12 @@ function StepNow({ step, hint, trouble, ...p }: SessionGuideRailProps & { step: 
   </>;
 }
 
-/** 章上的字：四个字以内一行，再长就折成两行。 */
-const stampLines = (text: string) => text.length <= 4 ? [text] : [text.slice(0, Math.ceil(text.length / 2)), text.slice(Math.ceil(text.length / 2))];
-function Stamp({ text, big }: { text: string; big: boolean }) { return text ? <span className="guide-stamp" data-big={big} aria-hidden="true">{stampLines(text).map(part => <span key={part}>{part}</span>)}</span> : null; }
-function Finished({ task, name, last, next, blocked, busy, go, delivery }: { task: SessionGuideTask; name: string; last: boolean; next: SessionGuideTask | undefined; blocked: string | null; busy: boolean; go(): void; delivery(): void }) {
-  return <section className="guide-finished"><Stamp text={task.stamp} big={last} /><strong>{last ? '这一关通关了' : `${name} 完成`}</strong>{task.learned && <p><b>学到了：</b>{task.learned}</p>}
+// 邮戳、学到了什么和前后对照在屏幕中间的完成页里（访谈记录意见 6）。这里只留要做的：下一步的按钮，和再打开完成页。
+function Finished({ task, name, last, next, blocked, busy, go, delivery, reopen }: { task: SessionGuideTask; name: string; last: boolean; next: SessionGuideTask | undefined; blocked: string | null; busy: boolean; go(): void; delivery(): void; reopen?: (() => void) | undefined }) {
+  return <section className="guide-finished"><strong>{last ? '这一关通关了' : `${name} 完成`}</strong>{task.learned && <p><b>学到了：</b>{task.learned}</p>}
     {next ? <><button type="button" className="primary" disabled={busy || blocked !== null} onClick={go}>下一个任务：{next.title}</button>{blocked && <p className="session-guide-blocked">{blocked}</p>}</>
-      : <button type="button" onClick={delivery}>去作品与评测看通关奖励</button>}</section>;
+      : <button type="button" onClick={delivery}>去作品与评测看通关奖励</button>}
+    {reopen && <button type="button" className="guide-link" onClick={reopen}>再看一遍完成页</button>}</section>;
 }
 function PastTask({ task, back }: { task: SessionGuideTask; back(): void }) {
   const named = useNamed();

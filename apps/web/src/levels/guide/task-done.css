@@ -1,0 +1,23 @@
+/* 任务完成的中心弹窗（访谈记录意见 6）。 */
+.task-done-dialog.center-dialog { width: min(620px, calc(100vw - 32px)); }
+.task-done { position: relative; display: grid; gap: 14px; }
+.task-done h3 { margin: 0 0 4px; color: var(--ink-muted); font-size: 12px; font-weight: 600; }
+.task-done p { margin: 0; }
+.task-done-learned p { font-size: 15px; line-height: 1.7; }
+/* 邮戳压在右上角，不挡字：给第一段让出右边的位置。 */
+.task-done > .done-stamp + section { padding-right: 84px; }
+.task-done-reply > pre, .task-done-reply > blockquote { max-height: 40vh; margin: 0; padding: 12px 14px; overflow: auto; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: var(--radius-lg); background: var(--bg-surface); font: inherit; font-size: 15px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; overscroll-behavior: contain; }
+.task-done-next { color: var(--ink-muted); font-size: 12px; }
+.task-done > .before-after { margin: 0; }
+
+/* 盖邮戳：落下时从大变小、从无到有，像一下按在纸上。减少动态效果时时长是 0，直接就在。 */
+.done-stamp { position: absolute; top: -4px; right: 4px; z-index: 1; display: grid; align-content: center; width: 68px; height: 68px; border: 2.5px solid currentColor; border-radius: 50%; background: color-mix(in srgb, var(--bg-surface) 60%, transparent); color: var(--danger-ink); font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center; rotate: -12deg; opacity: .85; pointer-events: none; animation: done-stamp var(--dur-confirm) var(--ease-pop) var(--dur) backwards; }
+.done-stamp[data-big=true] { width: 84px; height: 84px; font-size: 16px; }
+@keyframes done-stamp { from { scale: 1.8; opacity: 0; } }
+
+/* 运行结果的“放大看”：同一份回信，放到屏幕中间，字大一点。 */
+.letter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.letter-big.center-dialog { width: min(760px, calc(100vw - 32px)); }
+.letter-big .letter-asked { font-size: 13px; }
+.letter-big .letter-answer pre { font-size: 16px; }
+.task-done-reply .letter-asked { margin-bottom: 6px; }

@@ -1,0 +1,98 @@
+// 访谈记录意见 5、6：通用的中心弹窗、新组件的介绍页、任务完成页、运行结果的“放大看”。
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createCapabilityRegistry, TEACHING_COMPONENTS } from '../../../packages/capabilities/src';
+import { CenterDialog } from '../src/ui/CenterDialog';
+import { sessionIntroPorts, teachingIntroPorts, useComponentIntros } from '../src/levels/guide/ComponentIntro';
+import { COMPONENT_INTROS, COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../src/levels/guide/component-intros';
+import { stampLines, TaskDoneDialog } from '../src/levels/guide/TaskDone';
+import { LetterResults } from '../src/levels/canvas/LetterResults';
+import type { CanvasRunView } from '../src/workspace/canvas-api';
+import { levelOne } from '../src/levels/canvas/level-01';
+import { levelTwo } from '../src/levels/canvas/level-02';
+import { levelThree } from '../src/levels/canvas/level-03';
+import { levelFour } from '../src/levels/canvas/level-04';
+import { sessionGuidedLevels } from '../src/levels/session/levels';
+
+beforeEach(() => { localStorage.clear(); HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; }; });
+afterEach(cleanup);
+
+const definitions = createCapabilityRegistry().listDefinitions();
+const dialog = () => document.querySelector<HTMLDialogElement>('dialog[open]');
+
+it('中心弹窗：挂上就打开，标题上面有小字，关闭按钮和 Esc 都走 close，先给写了 data-autofocus 的按钮焦点', () => {
+  const close = vi.fn();
+  render(<CenterDialog kicker="新组件" title="LLM Call" close={close} actions={<button type="button" data-autofocus>知道了</button>}><p>正文</p></CenterDialog>);
+  expect(screen.getByRole('dialog', { name: 'LLM Call' }).textContent).toContain('新组件');
+  expect(document.activeElement?.textContent).toBe('知道了');
+  fireEvent.click(screen.getByRole('button', { name: '关闭' })); expect(close).toHaveBeenCalledTimes(1);
+  fireEvent(dialog()!, new Event('cancel', { cancelable: true })); expect(close).toHaveBeenCalledTimes(2);
+});
+
+it('每个任务新出现的组件都有介绍页；介绍里说的端口，组件上都有', () => {
+  const canvasKinds = [levelOne, levelTwo, levelThree, levelFour].flatMap(level => level.tasks.flatMap(task => task.meet ?? task.fresh));
+  const sessionKinds = sessionGuidedLevels().flatMap(level => level.tasks.flatMap(task => task.opens));
+  expect(canvasKinds.length).toBeGreaterThan(5); expect(sessionKinds.length).toBeGreaterThan(5);
+  for (const kind of [...canvasKinds, ...sessionKinds]) expect(INTRODUCED_KINDS, kind).toContain(kind);
+  for (const [kind, intro] of Object.entries(COMPONENT_INTROS)) {
+    const teaching = TEACHING_COMPONENTS.find(item => item.kind === kind), definition = definitions.find(item => item.id === kind);
+    const inputs = teaching ? teaching.ports.filter(port => port.direction === 'input').map(port => port.name) : [...definition!.inputs.map(port => port.name)];
+    const outputs = teaching ? teaching.ports.filter(port => port.direction === 'output').map(port => port.name) : [...definition!.outputs.map(port => port.name), ...definition!.exits];
+    for (const item of intro.takes) expect(inputs, `${kind} 收 ${item.port}`).toContain(item.port);
+    for (const item of intro.gives) expect(outputs, `${kind} 给 ${item.port}`).toContain(item.port);
+  }
+});
+
+it('介绍页的端口：画布关去掉“进入”“继续”和还没教的；会话关加上“继续”以外的出口，标成执行线', () => {
+  const tools = teachingIntroPorts('tools.execute', 4);
+  expect([...tools.inputs, ...tools.outputs].map(port => port.name)).not.toContain('enter');
+  expect([...tools.inputs, ...tools.outputs].map(port => port.name)).not.toContain('next');
+  expect(teachingIntroPorts('llm.call', 1).inputs.length).toBeLessThan(teachingIntroPorts('llm.call', 4).inputs.length);
+  const next = sessionIntroPorts(definitions, 'session.nextTask');
+  expect(next.inputs.map(port => port.name)).toEqual(['response']);
+  expect(next.outputs).toEqual([{ name: 'intent' }, { name: 'task', control: true }, { name: 'empty', control: true }]);
+});
+
+function Intros({ due, ready = true }: { due: readonly string[]; ready?: boolean }) {
+  const intros = useComponentIntros({ due, ready, ports: kind => teachingIntroPorts(kind, 4) });
+  return <>{intros.dialog}<output data-testid="flash">{intros.flash.join(' ')}</output><button type="button" onClick={() => intros.show('tools.define')}>再看</button><button type="button" onClick={intros.flashed}>闪完</button></>;
+}
+
+it('新组件一个一页地介绍：能前后翻，看完记成看过、交出要闪的组件；看过的不再自动放，能再看一页', () => {
+  const view = render(<Intros due={['tools.define', 'tools.execute']} ready={false} />);
+  expect(dialog()).toBeNull();
+  view.rerender(<Intros due={['tools.define', 'tools.execute']} />);
+  expect(dialog()?.textContent).toContain('新组件 1 / 2'); expect(dialog()?.querySelector('.intro-specimen')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '下一个' })); expect(dialog()?.textContent).toContain('新组件 2 / 2');
+  fireEvent.click(screen.getByRole('button', { name: '上一个' })); expect(dialog()?.textContent).toContain('新组件 1 / 2');
+  fireEvent.click(screen.getByRole('button', { name: '下一个' })); fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  expect(dialog()).toBeNull(); expect(screen.getByTestId('flash').textContent).toBe('tools.define tools.execute');
+  expect(JSON.parse(localStorage.getItem(COMPONENTS_MET_KEY)!)).toEqual(['tools.define', 'tools.execute']);
+  fireEvent.click(screen.getByRole('button', { name: '闪完' })); expect(screen.getByTestId('flash').textContent).toBe('');
+  view.unmount(); render(<Intros due={['tools.define', 'tools.execute']} />); expect(dialog()).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '再看' })); expect(dialog()?.textContent).toContain('组件介绍');
+  fireEvent.click(screen.getByRole('button', { name: '看好了' })); expect(dialog()).toBeNull(); expect(screen.getByTestId('flash').textContent).toBe('');
+});
+
+it('任务完成页：盖章（通关盖大的）、这次的回信、学到了什么，看好了就关', () => {
+  const close = vi.fn();
+  const view = render(<TaskDoneDialog title="任务 1 完成" stamp={['线通了']} last={false} reply={<pre>您好</pre>} learned="LLM Call 把你的话交给模型" close={close} />);
+  expect(screen.getByRole('dialog', { name: '任务 1 完成' }).textContent).toContain('任务完成');
+  expect(document.querySelector<HTMLElement>('.done-stamp')?.dataset.big).toBe('false');
+  expect(dialog()?.textContent).toContain('这次的回信'); expect(dialog()?.textContent).toContain('LLM Call 把你的话交给模型');
+  fireEvent.click(screen.getByRole('button', { name: '看好了' })); expect(close).toHaveBeenCalledTimes(1);
+  view.rerender(<TaskDoneDialog title="这一关通关了" stamp={stampLines('一件没落')} last close={close} />);
+  expect(document.querySelector<HTMLElement>('.done-stamp')?.dataset.big).toBe('true'); expect(dialog()?.textContent).not.toContain('学到了');
+  expect(stampLines('各办各的事情')).toEqual(['各办各', '的事情']);
+});
+
+it('运行结果能“放大看”：同一份回信放到屏幕中间', () => {
+  const run = { runId: 'run-1', report: { outputs: { text: '您好，第一天开业顺利！' } } } as unknown as CanvasRunView;
+  render(<LetterResults run={run} label="来信" letter="开业第一天" model="deepseek-chat" running={false} explainTokens={false} inspectModel={vi.fn()}><span /></LetterResults>);
+  expect(dialog()).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '放大看' }));
+  expect(screen.getByRole('dialog', { name: '这次的回信' }).textContent).toContain('您好，第一天开业顺利！');
+  expect(dialog()?.textContent).toContain('来信：开业第一天');
+  fireEvent.click(screen.getByRole('button', { name: '关闭' })); expect(dialog()).toBeNull();
+});

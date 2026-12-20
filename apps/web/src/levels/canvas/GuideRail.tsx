@@ -35,6 +35,8 @@ export interface GuideRailProps {
   next(): void;
   /** 做完的任务上“放进聊天记录”的按钮：放好再进下一个任务。 */
   keep(): void;
+  /** 再打开这个任务的完成页（中心弹窗）。做完、有完成页的任务才给。 */
+  reopenDone?(): void;
   fix(kind: NonNullable<Trouble['fix']>): void;
   replayOpening(): void;
   /** 收起或者展开以后告诉画布，窄窗口里组件箱要不要让位。 */
@@ -66,7 +68,7 @@ export function GuideRail(p: GuideRailProps) {
   const name = taskName(p.level, view.number), intro = Boolean(p.level.tasks[0]?.intro), position = intro && view.number === 1 ? '导入' : `${view.number - (intro ? 1 : 0)}/${taskCount(p.level)}`;
   const small = trouble ? '卡住了' : done ? `${name} 完成` : `${name} · 第 ${view.at + 1} / ${view.steps.length} 步`;
   const line = trouble ? trouble.short : done ? '读完了，点这里继续' : named(step!.text);
-  const body = <GuideBody {...p} act={action => { setOpen(false); p.act(action); }} next={() => { setOpen(false); p.next(); }} keep={() => { setOpen(false); p.keep(); }} fix={kind => { setOpen(false); p.fix(kind); }} />;
+  const body = <GuideBody {...p} act={action => { setOpen(false); p.act(action); }} next={() => { setOpen(false); p.next(); }} keep={() => { setOpen(false); p.keep(); }} fix={kind => { setOpen(false); p.fix(kind); }} {...(p.reopenDone ? { reopenDone: () => { setOpen(false); p.reopenDone!(); } } : {})} />;
   const helper = p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={() => { setOpen(false); p.help!.run(); }}>帮我做这一步</button>;
   // 读屏软件只听当前这一步，别的不念。
   const announce = <p className="guide-announce" role="status">{small}。{line}</p>;
@@ -107,7 +109,7 @@ function GuideBody(p: GuideRailProps) {
     })}</ol>
     {looking ? <PastTask task={looking} back={() => setPast(null)} /> : <>
       <h3>{view.task.title}{view.task.intro && !done && <button type="button" className="guide-link guide-skip" onClick={() => p.act('skip-intro')}>{view.task.intro.skip}</button>}</h3>
-      {done && <Finished task={view.task} name={taskName(p.level, view.number)} label={tasks[view.number] ? `下一个任务：${tasks[view.number]!.title}` : p.nextLevel} next={p.next} keep={p.keep} last={!tasks[view.number]} />}
+      {done && <Finished task={view.task} name={taskName(p.level, view.number)} label={tasks[view.number] ? `下一个任务：${tasks[view.number]!.title}` : p.nextLevel} next={p.next} keep={p.keep} last={!tasks[view.number]} reopen={p.reopenDone} />}
       {trouble && <TroubleCard trouble={trouble} fix={p.fix} />}
       {view.task.letter && <Letter letter={view.task.letter} />}
       <p className="guide-teach">{view.task.teach}</p>
@@ -144,11 +146,12 @@ function TroubleCard({ trouble, fix }: { trouble: Trouble; fix: GuideRailProps['
     {trouble.steps.length > 0 && <ol>{trouble.steps.map(step => <li key={step}>{step}</li>)}</ol>}
     {trouble.fix && <button type="button" onClick={() => fix(trouble.fix!)}>{trouble.fix === 'connection' ? '打开 LLM Call 的设置' : '再核对一次'}</button>}</section>;
 }
-function Stamp({ lines, big }: { lines: readonly string[]; big: boolean }) { return <span className="guide-stamp" data-big={big} aria-hidden="true">{lines.map(text => <span key={text}>{text}</span>)}</span>; }
-function Finished({ task, name, label, next, keep, last }: { task: GuideTask; name: string; label: string; next(): void; keep(): void; last: boolean }) {
-  return <section className="guide-finished">{task.stamp.length > 0 && <Stamp lines={task.stamp} big={last} />}<strong>{last ? '这一关通关了' : `${name} 完成`}</strong>{task.learned && <p><b>学到了：</b>{task.learned}</p>}
+// 邮戳、回信和对照在屏幕中间的完成页里（访谈记录意见 6）。这里只留要做的：下一步的按钮，和再打开完成页。
+function Finished({ task, name, label, next, keep, last, reopen }: { task: GuideTask; name: string; label: string; next(): void; keep(): void; last: boolean; reopen?: (() => void) | undefined }) {
+  return <section className="guide-finished"><strong>{last ? '这一关通关了' : `${name} 完成`}</strong>{task.learned && <p><b>学到了：</b>{task.learned}</p>}
     {task.keep && <button type="button" className="primary" onClick={keep}>{task.keep}</button>}
     <button type="button" className={task.keep ? undefined : 'primary'} onClick={next}>{label}</button>
+    {reopen && <button type="button" className="guide-link" onClick={reopen}>再看一遍完成页</button>}
     {last && <p className="guide-free">还想聊两句？双击“本轮用户消息”，写一封自己的信，随便试，不影响成绩。</p>}</section>;
 }
 function PastTask({ task, back }: { task: GuideTask; back(): void }) {
