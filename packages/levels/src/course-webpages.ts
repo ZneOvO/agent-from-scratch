@@ -1,5 +1,5 @@
 import { FORWARDING_CHAIN } from './forwarding-chain';
-import { RAIN_NIGHT_MATERIALS } from './rain-night';
+import { RAIN_NIGHT_MATERIALS, RAIN_NIGHT_PIECES, rainNightPieceMarkdown } from './rain-night';
 import { STATION_CABINET_MATERIALS } from './station-cabinet';
 import { YEAR_END_MATERIALS, YEAR_END_SLUGS } from './year-end';
 
@@ -10,8 +10,13 @@ export const COURSE_WEBPAGES: readonly string[] = Object.freeze([]);
 
 /** 课程自己写的虚构资料。原文是 packages/levels/materials/ 下的 Markdown，网址用保留域名 .example，永远不会指向真实网站。
  * 改了原文要重新生成快照：corepack pnpm exec tsx scripts/build-original-webpages.ts（不联网）。 */
-export interface OriginalWebpage { url: string; /** 原文，相对 packages/levels/materials/。 */ material: string; /** 写成的日期。 */ writtenOn: string }
+export interface OriginalWebpage { url: string; /** 原文，相对 packages/levels/materials/。 */ material: string; /** 写成的日期。 */ writtenOn: string; /** 网页只是原文的一段时，怎么从原文切出来。不写就是整份。 */ cut?: (markdown: string) => string }
+/** 这个网页的 Markdown。raw 是 material 那个文件的全文。 */
+export const originalMarkdown = (page: OriginalWebpage, raw: string): string => page.cut ? page.cut(raw) : raw;
 export const ORIGINAL_WEBPAGES: readonly OriginalWebpage[] = Object.freeze([
+  // 第六关“暴雨夜”：三份原文切成十三小份，一份引一份。原文不动，切法在 rain-night.ts。
+  ...RAIN_NIGHT_PIECES.map(piece => ({ url: piece.url, material: `rain-night/${piece.material}.md`, writtenOn: '2026-12-21', cut: (markdown: string) => rainNightPieceMarkdown(piece, markdown) })),
+  // 旧的三个整份网页。第六关改成读十三小份以后拿掉。
   { url: RAIN_NIGHT_MATERIALS.log.url, material: 'rain-night/log.md', writtenOn: '2026-12-15' },
   { url: RAIN_NIGHT_MATERIALS.letters.url, material: 'rain-night/letters.md', writtenOn: '2026-12-15' },
   { url: RAIN_NIGHT_MATERIALS.lines.url, material: 'rain-night/lines.md', writtenOn: '2026-12-15' },
