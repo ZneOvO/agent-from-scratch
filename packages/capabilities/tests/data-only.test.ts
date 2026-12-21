@@ -2,7 +2,7 @@
 // 规则见 docs/plans/learner-experience/wiring-and-groups-spec.md 第三、四、八节。
 import { describe, expect, it } from 'vitest';
 import type { CanvasGraph } from '@agent-learning/contracts';
-import { canvasStarts, dropStaleControl, isDataOnlyKind, TEACHING_COMPONENTS, unusedDataComponents } from '../src';
+import { canvasStarts, dropStaleControl, dropStaleRequestCap, isDataOnlyKind, TEACHING_COMPONENTS, unusedDataComponents } from '../src';
 
 const node = (id: string, kind: string) => ({ id, kind, version: '2.0.0' as const, config: {} });
 const data = (from: string, out: string, to: string, into: string) => ({ id: `${from}.${out}-${to}.${into}`, kind: 'data' as const, from: { nodeId: from, port: out }, to: { nodeId: to, port: into } });
@@ -43,5 +43,15 @@ describe('两类组件', () => {
     expect(dropStaleControl(old)).toEqual(graph(nodes, kept));
     const clean = graph(nodes, kept);
     expect(dropStaleControl(clean)).toBe(clean);
+  });
+
+  it('旧画布：Tool Use 里已经没有的“单次工具请求上限”拿掉，别的设置和别的组件不动；没有旧值的原样返回', () => {
+    const bindings = [{ name: 'read_webpage', bindingId: 'web', parameters: { type: 'object' } }];
+    const call = { ...node('call', 'llm.call'), config: { bindingId: 'model', maxRequests: 2 } };
+    const old = graph([call, { ...node('tool', 'tools.execute'), config: { bindings, maxRequests: 2 } }], []);
+    const opened = dropStaleRequestCap(old);
+    expect(opened.nodes).toEqual([call, { ...node('tool', 'tools.execute'), config: { bindings } }]);
+    expect(opened.nodes[0]).toBe(old.nodes[0]);
+    expect(dropStaleRequestCap(opened)).toBe(opened);
   });
 });

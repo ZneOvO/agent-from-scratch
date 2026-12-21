@@ -63,7 +63,6 @@ export function builtinRegistrations(): CapabilityRegistration[] {
   const versioned = (registration: CapabilityRegistration) => { registration.definition.version = TOOL_LOOP_VERSION; return registration; };
   const loopRequests = versioned(primitive('tools.requests', '检查完整模型响应并读取工具请求', EmptyConfig, [['response', 'modelResponse', true, ModelResponseSchema]], [['requests', 'toolRequests', true, toolRequests]], extractLoopRequests));
   const loopExecute = versioned(primitive('tools.execute', '按顺序处理本批工具请求', LoopToolsConfig, [['response', 'modelResponse', true, ModelResponseSchema], ['requests', 'toolRequests', true, toolRequests]], [['results', 'toolResults', true, toolResults]], executeLoopTools));
-  loopExecute.definition.presentation.fields = loopExecute.definition.presentation.fields.map(field => field.path === 'maxRequests' ? { ...field, help: '每响应最多两个，整次最多处理四个请求；可关联的参数错误也占一次额度。' } : field);
   const loopAppend = versioned(primitive('messages.appendToolResults', '一次回传原助手消息和完整正文结果', EmptyConfig, [['messages', 'messages', true, messageList], ['response', 'modelResponse', true, ModelResponseSchema], ['results', 'toolResults', true, toolResults]], [['messages', 'messages', true, messageList]], appendLoopToolResults));
   const loop = versioned(primitive('tool.loop', '实际通过的工具循环（可展开）', ToolLoopConfig, [], [['result', 'json', true, json]], finish, ['done']));
   loop.definition.kind = 'composite';

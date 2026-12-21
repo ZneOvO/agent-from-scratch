@@ -83,8 +83,8 @@ describe('build-loop public course boundary', () => {
     expect(reward.agents[0]!.flow.nodes[0]!.config).not.toHaveProperty('limits');
     expect(createCourseRegistration().catalog.getLevel('fifth-level', '1.0.0')).toBeUndefined();
   });
-  it('does not unlock identifiers, output budget or executor count through editable model fields', () => {
-    for (const change of [ (s: ReturnType<typeof solvedBuildLoop>) => { s.bindings[0]!.bindingId = 'other'; }, (s: ReturnType<typeof solvedBuildLoop>) => { s.agents[0]!.flow.nodes.find(node => node.id === 'call')!.config.maxOutputTokens = 9999; }, (s: ReturnType<typeof solvedBuildLoop>) => { s.agents[0]!.flow.nodes.find(node => node.id === 'execute')!.config.maxRequests = 9; } ]) {
+  it('does not unlock identifiers or output budget through editable model fields', () => {
+    for (const change of [ (s: ReturnType<typeof solvedBuildLoop>) => { s.bindings[0]!.bindingId = 'other'; }, (s: ReturnType<typeof solvedBuildLoop>) => { s.agents[0]!.flow.nodes.find(node => node.id === 'call')!.config.maxOutputTokens = 9999; } ]) {
       const solution = solvedBuildLoop(3); change(solution); expect(compile(solution, buildLoopRules(3), capabilities, { baseline: buildLoopSkeleton(3) }).ok).toBe(false);
     }
   });

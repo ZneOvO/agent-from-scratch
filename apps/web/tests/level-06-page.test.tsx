@@ -70,11 +70,12 @@ describe('跟着五轮走', () => {
     // 评测结果最优先。
     const report = (status: 'passed' | 'not_passed') => ({ status }) as SubmissionReport; expect(reaction(at(5, { report: report('passed') }))).toBe('level-06/passed'); expect(reaction(at(5, { report: report('not_passed') }))).toBe('level-06/rejected');
   }, 120_000);
-  it('选了甲以后资料都丢了，模型想一次重读三份：说清原因，建议换一份；换成乙以后接得上', async () => {
-    const { page, at, run, compact } = await open([read([log.url], 440), say('日志整理', 3040), say('提纲', 3480), read([letters.url, lines.url], 3920), say('会被丢掉', 15_540), { text: '一句话', usage: { input: 15_600 } }, { text: '稳的摘要', usage: { input: 15_600 } }, read([log.url, letters.url, lines.url], 548), say('接上了', 1500)]);
+  // 2026-12-21 去掉了每次回复的工具请求上限：一次重读三份不再让运行失败，“换一份留得多的”那句提示没有信号了，等第六关的新细案重写。
+  it('选了甲以后资料都丢了，模型一次重读三份：三份都读到，运行照常完成；换成乙以后也接得上', async () => {
+    const { page, at, run, compact } = await open([read([log.url], 440), say('日志整理', 3040), say('提纲', 3480), read([letters.url, lines.url], 3920), say('会被丢掉', 15_540), { text: '一句话', usage: { input: 15_600 } }, { text: '稳的摘要', usage: { input: 15_600 } }, read([log.url, letters.url, lines.url], 548), say('重读完了', 1500), say('接上了', 1500)]);
     await run(1); await run(1); await run(2); for (const { options } of COMPACTION_TRIALS) await compact('tryCompaction', withCompactionOptions(solution(2), options));
     const [short, steady] = page.control.contextStatus(solution(5))!.trials; await page.control.chooseCompaction(short!.compactionId); await run(5);
-    const failed = page.archive().reports.at(-1)!; expect(failed.status).toBe('failed'); expect(runFailure(failed.diagnostics)).toMatchObject({ code: 'TOOL_BATCH_LIMIT', reason: expect.stringContaining('每次回复最多用 2 个') }); expect(nextStep(at(5))).toContain('换一份留得多的');
+    const reread = page.archive().reports.at(-1)!; expect(reread).toMatchObject({ status: 'completed', budget: { toolCalls: 3 } }); expect(nextStep(at(5))).toContain('一个字都不改');
     await page.control.chooseCompaction(steady!.compactionId); expect(page.control.contextStatus(solution(5))!.compaction).toMatchObject({ summary: '稳的摘要' });
     await run(5); expect(page.run()!.status).toBe('completed'); expect(nextStep(at(5))).toContain('一个字都不改');
   }, 60_000);

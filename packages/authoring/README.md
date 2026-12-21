@@ -67,7 +67,7 @@
   - **没接好不挡主流程**：和主流程不相连的组件群有问题时，编译照样成功，问题记成 `severity: 'warning'` 放在结果的 `diagnostics` 里，程序里先不放这一组。所以结果 `ok` 时 `diagnostics` 不一定是空的。
   - 别的走不到的组件照常报 `UNREACHABLE_NODE`，包括没接上的 `context.check`。
 - **复合展开**（`expand.ts`）：子节点 id 是 `<用户节点 id>/<子节点 id>`；递归模板拒绝。
-- **不超过关卡上限**：`llm.call` 的 `maxOutputTokens` 不能超过 `rules.limits.maxOutputTokens`；`tools.execute` 的 `maxRequests` 不能超过 `rules.limits.maxToolCalls`（`compiler.ts:155`、`:163`）。
+- **不超过关卡上限**：`llm.call` 的 `maxOutputTokens` 不能超过 `rules.limits.maxOutputTokens`（`compiler.ts` 的 `validateNodeBindings`）。`tools.execute` 已经没有 `maxRequests`，这里不再检查它。
 - **画布专用**（`canvas.ts`）：
   - 节点 id 不能含 `/`；必须有"实际输出"节点。
   - `llm.call` 的 `messages` 和 `text` 只能接一个；"实际输出"只能接一种输入；一个输入只能有一个来源；一个控制出口只能有一个去向。

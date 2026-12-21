@@ -1,4 +1,4 @@
-import { BuildRulesSchema, DELEGATE_TOOL, FixedInputSchema, ProgramSchema, ROSTER_COMPONENT, ROSTER_PORT, RosterSchema, rosterKeyProblems, SolutionSpecSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION, toolRequestsPerResponse, validateCapabilityRegistration, VERSIONS } from '@agent-learning/contracts';
+import { BuildRulesSchema, DELEGATE_TOOL, FixedInputSchema, ProgramSchema, ROSTER_COMPONENT, ROSTER_PORT, RosterSchema, rosterKeyProblems, SolutionSpecSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION, validateCapabilityRegistration, VERSIONS } from '@agent-learning/contracts';
 import type { BindingDescription, BuildRules, CapabilityRegistry, CompileResult, DependencySnapshot, Diagnostic, FixedInput, FlowSpec, InputRef, JsonObject, JsonValue, NodeSpec, Program, SolutionSpec } from '@agent-learning/contracts';
 import { BranchConfig, ConversationConfig, LoopToolsConfig, MessagesConfig, ModelConfig, StateConfig, ToolsConfig, stableJson } from '../../capabilities/src/schema';
 import { PermissionToolsConfig } from '../../capabilities/src/permissions';
@@ -210,8 +210,6 @@ function validateNodeBindings(node: NodeSpec, solution: SolutionSpec, rules: Bui
     for (const capability of needed) if (description?.capabilities[capability] === 'unsupported') fail('MODEL_CAPABILITY_UNSUPPORTED', node.id, ['config', 'bindingId'], `Binding does not support ${capability}`);
   } else if (node.kind === 'tools.execute') {
     const config = (node.version === TOOL_USE_PERMISSION_VERSION || node.version === TOOL_USE_DELEGATE_VERSION ? PermissionToolsConfig : node.version === '1.1.0' || node.version === '2.0.0' ? LoopToolsConfig : ToolsConfig).parse(node.config);
-    const perResponse = node.version === '1.0.0' ? rules.limits.maxToolCalls : Math.min(rules.limits.maxToolCalls, toolRequestsPerResponse(rules.limits));
-    if (config.maxRequests > perResponse) fail('TOOL_CALL_LIMIT', node.id, ['config', 'maxRequests'], 'Tool batch allowance exceeds the published limit');
     for (const item of config.bindings) {
       const binding = solution.bindings.find(candidate => candidate.bindingId === item.bindingId);
       if (binding?.kind !== 'tool' || binding.tool !== item.name) fail('TOOL_BINDING', node.id, ['config', 'bindings'], 'Each tool name requires its matching fixed binding');

@@ -51,7 +51,7 @@ describe('第十关的清单和登记', () => {
     const registration = createCourseRegistration(), profile = registration.getExecutionProfile('subagents', '1.0.0')!;
     expect(profile.allowedPurposes).toEqual(['session']);
     expect(profile.adjustableModelCalls).toMatchObject({ minimum: 4, maximum: 40, default: 30 });
-    expect(profile.limits).toMatchObject({ maxModelCalls: 30, maxToolCalls: 60, maxToolRequestsPerResponse: 4, contextWindowTokens: 20_000, maxConcurrentHelpers: SUBAGENT_LIMITS.maxConcurrency, maxDelegations: 8, reservedMainModelCalls: 2 });
+    expect(profile.limits).toMatchObject({ maxModelCalls: 30, maxToolCalls: 60, contextWindowTokens: 20_000, maxConcurrentHelpers: SUBAGENT_LIMITS.maxConcurrency, maxDelegations: 8, reservedMainModelCalls: 2 });
     expect(registration.catalog.getCourse('1.3.0')!.futureRoute).toEqual([]);
   });
   it('五封信：前三封读书、第四封分头改、第五封是便条原文', () => {

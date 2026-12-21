@@ -34,7 +34,6 @@ const labels: Record<string, [string, string, CapabilityDefinition['presentation
   tools: ['给模型的工具声明', '只声明可请求的工具名称、说明与参数 schema，不执行工具。', 'json'],
   requiredCapabilities: ['所需模型能力', '显式要求 streaming、toolCalls 或 jsonOutput；不调用模型探测能力。', 'json'],
   bindings: ['工具执行绑定', '工具名称、稳定 bindingId 与本层参数 schema；固定执行器仍独立校验。', 'json'],
-  maxRequests: ['本批最多工具请求', '整批预检；超出上限或任一请求无效时全部不执行。', 'number'],
   key: ['状态键', '仅当前 Agent 的显式状态，不读取其他运行的历史。', 'text'],
   operation: ['状态操作', 'set 需要 value 输入；delete 删除指定状态键。', 'text'],
   predicate: ['分支条件', '有限谓词，仅使用 value 输入；不执行 JavaScript。', 'json'],
