@@ -52,12 +52,17 @@ export interface ComponentDetailsProps {
   /** 跟着任务走的关卡：本轮用户消息里装着哪封信。写了就代替“这次的问题”。 */
   /** 跟着任务走的关卡里的这封信。history 是这封信之前的聊天记录，练习和正式题都直接列出来，不让学习者去别处找。 */
   letter?: { title: string; scope: string; text: string; history?: unknown; write?: { label: string; run(): void } };
-  /** Panel only: asks before unapplied edits are dropped in favour of something else. */
-  leavePrompt?: { discard(): void; stay(): void } | null;
+  /** Panel only: 离开时自动保存没存上，留下来说原因，让学习者接着改或者不要这次修改。 */
+  leavePrompt?: { reason: string; discard(): void; stay(): void } | null;
+  /** Panel only: 外面要离开这个组件（关掉、换一个、点运行）之前，用它把改动存上。存上了给 ''，没存上给原因。 */
+  saver?: { current: (() => Promise<string>) | null };
+  /** 画布上给这个组件标了“需检查”或“执行失败”的那几条：是哪条、怎么改。两页都看得到。 */
+  issues?: readonly ComponentIssue[];
   connection?: Omit<CanvasCredentialPanelProps, 'disabled' | 'commit'> & {
     commit(request: ConfigurationCommitRequest, guard: { controller: CanvasConnectionController; snapshot: Readonly<ConnectionSnapshot> }): Promise<ConnectionCommitReceipt & { document?: CanvasDocument }>;
   };
 }
+export interface ComponentIssue { /** 运行时出的，不是画布检查查出来的。 */ run: boolean; title?: string; text: string; steps?: readonly string[] }
 /** Mount only when inspecting a node. Changing scope/node intentionally resets local drafts;
  * polling the same selection does not remount fields or steal focus. */
 export function ComponentDetails(props: ComponentDetailsProps) {
@@ -96,6 +101,10 @@ function DetailsSelection(props: ComponentDetailsProps) {
   const dirty = Boolean(draft && baseNode && draftKey(draft) !== draftKey(configurationDraft(base, baseNode)));
   useEffect(() => { props.onDirtyChange?.(dirty); }, [dirty]);
   useEffect(() => () => props.onDirtyChange?.(false), []);
+  // 每次渲染都换成最新的 apply；这个组件收起来时交还。
+  const saver = props.saver;
+  useEffect(() => { if (saver) saver.current = () => apply(true); });
+  useEffect(() => () => { if (saver) saver.current = null; }, [saver]);
   // The canvas stays editable beside a panel. While nothing is typed here, follow what it now holds.
   const liveKey = currentNode ? savedKey(props.document, currentNode.id) : '';
   useEffect(() => {
@@ -111,23 +120,31 @@ function DetailsSelection(props: ComponentDetailsProps) {
   const chooseTab = (next: ComponentDetailsTab) => { setTab(next); props.onTabChange?.(next); };
   // A modal must leave before another one opens; a panel can stay where it is.
   const openShared = (section: SharedSettingsSection) => { if (!panel) props.onClose(); props.onRequestSharedSettings?.(section); };
-  async function apply() {
-    if (busy || !baseNode || !draft) return;
+  /** 存上了给 ''，没存上给原因。`leaving` 是外面替学习者存的（关掉、换组件、点运行）：没存上就翻回“配置”页，让原因看得见。 */
+  async function apply(leaving = false): Promise<string> {
+    if (!baseNode || !draft || !currentNode) return '';
+    const refuse = (reason: string) => { if (live.current) { setMessage(reason); if (leaving) chooseTab('configuration'); } return reason; };
+    if (props.locked) return refuse('运行中，暂时不能修改。等这次运行结束再保存。');
+    if (saving) return '正在保存，请稍候。';
     const request = configurationRequest(props.documentKey, base, baseNode, draft, props.shared.limits);
-    if (typeof request === 'string') { setMessage(request); return; }
+    if (typeof request === 'string') return refuse(request);
     setSaving(true); setMessage('');
     try {
       const result = await props.onRequestCommit(request);
-      if (!live.current) return;
-      if (!result.ok) { setMessage(result.message); return; }
+      if (!result.ok) return refuse(result.message);
+      if (!live.current) return '';
       const applied = applyConfigurationCommit(props.documentKey, base, request, false);
       setBase(applied); setDraft(configurationDraft(applied, applied.graph.nodes.find(n => n.id === request.nodeId)!));
-      setMessage(SAVED);
-    } catch { if (live.current) setMessage('没有保存成功，请关掉这个组件再打开试试。'); }
+      setMessage(SAVED); return '';
+    } catch { return refuse('没有保存成功，请关掉这个组件再打开试试。'); }
     finally { if (live.current) setSaving(false); }
   }
   const shell = <div className="detail-shell">
       <header className="detail-heading"><span className="detail-emblem"><ComponentIcon kind={node.kind} /></span><div><h2 id={`${id}-title`} title={title}>{title}</h2><p>{appearance.caption}</p></div>{props.onIntro && <button type="button" className="detail-meet" onClick={props.onIntro}>看介绍</button>}<button className="detail-close" aria-label="关闭组件详情" title="关闭" onClick={props.onClose}><Icon name="close" /></button></header>
+      {props.issues && props.issues.length > 0 && <section className="detail-issues" role="alert" aria-label="这个组件要处理的问题" data-kind={props.issues.some(issue => issue.run) ? 'run' : 'check'}>
+        <strong>{props.issues.some(issue => issue.run) ? '这次运行在这个组件上出了问题' : `这个组件有 ${props.issues.length} 处要改，改好才能运行`}</strong>
+        <ul>{props.issues.map((issue, index) => <li key={index}>{issue.title && <b>{issue.title}。</b>}{issue.text}{issue.steps && issue.steps.length > 0 && <ol>{issue.steps.map(step => <li key={step}>{step}</li>)}</ol>}</li>)}</ul>
+      </section>}
       <div className="detail-tabs" role="tablist" aria-label="组件详情" onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const next = tab === 'configuration' ? 'latest' : 'configuration'; chooseTab(next); (next === 'configuration' ? firstTab : secondTab).current?.focus(); } }}>
         <button ref={firstTab} id={`${id}-configuration-tab`} role="tab" tabIndex={tab === 'configuration' ? 0 : -1} aria-selected={tab === 'configuration'} aria-controls={`${id}-configuration`} onClick={() => chooseTab('configuration')}>配置</button>
         <button ref={secondTab} id={`${id}-latest-tab`} role="tab" tabIndex={tab === 'latest' ? 0 : -1} aria-selected={tab === 'latest'} aria-controls={`${id}-latest`} onClick={() => chooseTab('latest')}>本轮详情</button>
@@ -176,8 +193,8 @@ function DetailsSelection(props: ComponentDetailsProps) {
         <RunDetails key={props.view.run?.runId ?? 'none'} view={props.view} {...(props.onReadContent ? { readContent: props.onReadContent } : {})} />
       </section>
       {props.leavePrompt
-        ? <footer className="detail-footer detail-leave"><span role="alert">这个组件还有没保存的修改。</span><div><button onClick={props.leavePrompt.stay}>继续编辑</button><button className="detail-danger" onClick={props.leavePrompt.discard}>放弃修改</button></div></footer>
-        : <footer className="detail-footer"><span role="status" data-dirty={panel && dirty && !message}>{tab === 'configuration' ? message === SAVED ? <Done>{SAVED}</Done> : message || (dirty ? '有修改还没保存' : '') : '运行记录只能查看'}</span><div>{currentNode && props.onLocateNode && <button onClick={() => { if (!panel) props.onClose(); props.onLocateNode?.(node.id); }}>在画布上找到它</button>}<button onClick={props.onClose}>关闭</button>{tab === 'configuration' && <button className="detail-primary" disabled={busy} onClick={() => void apply()}>{saving ? '正在保存…' : '保存修改'}</button>}</div></footer>}
+        ? <footer className="detail-footer detail-leave"><span role="alert">这处修改没存上：{props.leavePrompt.reason}</span><div><button onClick={props.leavePrompt.stay}>继续编辑</button><button className="detail-danger" onClick={props.leavePrompt.discard}>放弃修改</button></div></footer>
+        : <footer className="detail-footer"><span role="status">{tab === 'configuration' ? message === SAVED ? <Done>{SAVED}</Done> : message || (dirty ? panel ? '有修改，关掉时自动保存' : '有修改还没保存' : '') : '运行记录只能查看'}</span><div>{currentNode && props.onLocateNode && <button onClick={() => { if (!panel) props.onClose(); props.onLocateNode?.(node.id); }}>在画布上找到它</button>}<button onClick={props.onClose}>关闭</button>{tab === 'configuration' && <button className="detail-primary" disabled={busy} onClick={() => void apply()}>{saving ? '正在保存…' : '保存修改'}</button>}</div></footer>}
     </div>;
   if (panel) return <aside ref={leavingPanel} className={`component-details component-panel tone-${appearance.tone}`} data-panel="inspector" aria-labelledby={`${id}-title`} onKeyDown={event => {
     event.stopPropagation();

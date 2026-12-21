@@ -7,8 +7,10 @@ export interface Trouble {
   readonly kind: TroubleKind;
   readonly title: string; readonly text: string;
   readonly steps: readonly string[];
-  /** 卡片上的按钮：打开 LLM Call 的设置，或者再核对一次。 */
-  readonly fix?: 'connection' | 'check';
+  /** 卡片上的按钮：打开 LLM Call 的设置，打开出问题的那个组件，或者再核对一次。 */
+  readonly fix?: 'connection' | 'component' | 'check';
+  /** 出问题的那个组件在画布上的名字。画布上它是红的。 */
+  readonly where?: string;
   /** 缩成顶条时的一句话。 */
   readonly short: string;
   /** 写在画布的 LLM Call 上。 */
@@ -20,8 +22,20 @@ const KINDS: Record<string, TroubleKind> = {
 };
 /** 单次回复上限对这个型号来说太大。这一关只发一句话，装不下也只会是因为它。 */
 const TOO_LONG: readonly string[] = ['MODEL_OUTPUT_CAP', 'MODEL_CONTEXT_FULL'];
-/** 运行失败了。`service` 是正在用的模型服务，`again` 表示同样的毛病又来了一次。 */
-export function runTrouble(diagnostics: readonly Diagnostic[], service: string, again: boolean, explain: (diagnostic: Diagnostic) => string): Trouble {
+/** 运行引擎自己叫停的几种情况：停在哪件事上、为什么、怎么办。第 5 关起的说法在 api/run-failure.ts，那边讲的是“接线”页，这里讲画布。
+ * 一次回复里工具请求太多（TOOL_BATCH_LIMIT）不在这里：这个上限要去掉（experience-interview.md 第五节第 20 条）。 */
+const STOPS: Record<string, readonly [title: string, reason: string, next: string]> = {
+  MODEL_CALL_LIMIT: ['调用模型的次数用完了', '每次运行能调用模型的次数有上限。这次用完了，事情还没做完。', '看看执行线是不是一直在转圈、停不下来；真的不够用，就打开 LLM Call，点“运行设置”把次数调高。'],
+  TOOL_CALL_LIMIT: ['用工具的次数用完了', '每次运行能用工具的次数有上限。这次用完了，事情还没做完。', '看看她是不是在反复取同一份资料；真的不够用，就打开 Tool Use，点“运行设置”看上限。'],
+  TOOL_REQUEST_LIMIT: ['用工具的次数用完了', '每次运行能用工具的次数有上限。这次模型要的加起来超过了。', '看看她是不是在反复取同一份资料；真的不够用，就打开 Tool Use，点“运行设置”看上限。'],
+  MODEL_OUTPUT_LENGTH: ['回复写到一半就到上限了', '模型写到一半，就到了“单次回复上限”。思考也算在里面。', '打开 LLM Call 的设置，把“单次回复上限”调大。'],
+  CONTEXT_LIMIT: ['要发给模型的内容太长', '这次要发给模型的消息加起来，超过了这一关能发的长度。', '看看消息列表里是不是接进了太多东西，或者资料是不是被重复放进去了。'],
+  CALL_TIMEOUT: ['等得太久，超时了', '模型服务或者工具太久没有回应。', '过一会儿再点“运行”。'],
+  DURATION_LIMIT: ['这次运行太久，超时了', '从开始到现在超过了一次运行能用的时间。', '过一会儿再点“运行”；老是这样，看看执行线是不是一直在转圈。'],
+  MODEL_RESPONSE_INCOMPLETE: ['没有收到完整的回答', '模型的回答只收到一半就断了。', '再点“运行”。'],
+};
+/** 运行失败了。`service` 是正在用的模型服务，`again` 表示同样的毛病又来了一次，`where` 是出问题的那个组件的名字（找得到的话）。 */
+export function runTrouble(diagnostics: readonly Diagnostic[], service: string, again: boolean, explain: (diagnostic: Diagnostic) => string, where = ''): Trouble {
   const known = diagnostics.find(item => KINDS[item.code]), kind = known ? KINDS[known.code]! : 'other';
   switch (kind) {
     case 'credential': return {
@@ -33,12 +47,22 @@ export function runTrouble(diagnostics: readonly Diagnostic[], service: string, 
     case 'busy': return { kind, title: '这通没打通：429，太频繁了，或者额度用完', short: '429：等一会儿再点“运行”', note: '429 · 占线', text: '服务商说现在不能接。', steps: ['等一会儿，再点“运行”。', `还不行，就去${spaced(service)}平台看账单和额度。`] };
     case 'address': return { kind, title: '找不到这个模型，或者地址不对', short: '核对模型名称和服务地址', note: '找不到这个模型', fix: 'connection', text: '电话打到了，可是没有这个号码。', steps: ['打开 LLM Call 的设置。', `照${spaced(service)}的 API 文档，核对模型名称和服务地址。`, '点“保存并连接”，再点“运行”。'] };
     case 'network': return { kind, title: '网络断了', short: '检查网络，再点“运行”', note: '网络断了', text: '信没有送出去。', steps: ['检查网络。', '再点“运行”。'] };
-    default: if (diagnostics.some(item => TOO_LONG.includes(item.code))) return {
-      kind, title: '这个型号写不了这么长', short: '把“单次回复上限”改小', note: '单次回复上限太大', fix: 'connection',
-      text: '“单次回复上限”是允许它一次写多长。有的型号没有这么大的本事，服务商就不接。',
-      steps: ['打开 LLM Call 的设置。', '把“单次回复上限”改小，例如 8192。', '点“保存修改”，再点“运行”。'],
-    };
-    return { kind, title: '这通没打成', short: '看看哪里卡住了', text: diagnostics[0] ? explain(diagnostics[0]) : '这次运行没有正常结束。', steps: ['照上面说的改好，再点“运行”。'] };
+    default: {
+      if (diagnostics.some(item => TOO_LONG.includes(item.code))) return {
+        kind, title: '这个型号写不了这么长', short: '把“单次回复上限”改小', note: '单次回复上限太大', fix: 'connection',
+        text: '“单次回复上限”是允许它一次写多长。有的型号没有这么大的本事，服务商就不接。',
+        steps: ['打开 LLM Call 的设置。', '把“单次回复上限”改小，例如 8192。', '改好直接点“运行”，会自动保存。'],
+      };
+      // 别的毛病：说清楚停在哪个组件、为什么停，让学习者去那个组件里查（第 14 条）。
+      const main = diagnostics.find(item => STOPS[item.code]) ?? diagnostics.find(item => item.severity === 'error') ?? diagnostics[0], stop = main && STOPS[main.code];
+      const reason = stop ? stop[1] : main ? explain(main) : '运行中途停了，没有留下原因。';
+      return {
+        kind, title: stop ? `这次没跑完：${stop[0]}` : where ? `这次没跑完，停在了“${where}”` : '这次没跑完', short: where ? `停在了“${where}”，打开它看看` : stop ? stop[0] : '这次没跑完，再运行一次试试',
+        text: stop && where ? `停在了“${where}”。${reason}` : reason,
+        steps: [...(where ? [`画布上标红的“${where}”就是停下的地方。双击它，在“本轮详情”里看它收到了什么、做到了哪一步。`] : []), stop ? stop[2] : where ? '照上面说的改好，再点“运行”。' : '再点“运行”试一次。还是这样，就在课程目录底部打开“显示开发信息”，看原始说明。'],
+        ...(where ? { fix: 'component' as const, where } : {}),
+      };
+    }
   }
 }
 /** 运行完了，可是没送到。 */

@@ -191,6 +191,18 @@ it('shared declaration form follows the real restored graph after undo instead o
   expect((await load()).graph.nodes.find(n=>n.kind==='tools.define')!.config.tools).toEqual(expect.arrayContaining([expect.objectContaining({function:expect.objectContaining({description:'before undo'})})]));
 });
 
+it('pressing Run first saves an unsaved edit in the open details; an edit that cannot be saved stops the run and says why', async () => {
+  const { view, load, openModel, saveModel, h } = await openWorkbench('connect-model', [256]);
+  await openModel('model-0'); await saveModel();
+  const run = view.getByRole('button', { name: '运行' }); await waitFor(() => expect(run.hasAttribute('disabled')).toBe(false));
+  const tokens = async () => (await load()).graph.nodes.find(n => n.id === 'model-0')!.config.maxOutputTokens;
+  await openModel('model-0'); const calls = h.calls.length;
+  fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '0' } }); fireEvent.click(run);
+  await waitFor(() => expect(view.container.querySelector('aside[data-panel="inspector"] .detail-footer')?.textContent).toContain('1–')); expect(await tokens()).toBe(256); expect(h.calls.length).toBe(calls);
+  fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '128' } }); fireEvent.click(run);
+  await waitFor(async () => expect(await tokens()).toBe(128)); await waitFor(() => expect(h.calls.length).toBeGreaterThan(calls));
+});
+
 it('a rejected component persistence barrier changes neither graph nor authorization', async () => {
   const { view, store, load, openModel, h } = await openWorkbench('connect-model', [512, 512]);
   await openModel('model-0'); await store.flush(); const before = await load(), calls = [...h.calls];
@@ -257,7 +269,24 @@ it('stages, cancels, adopts and undoes exactly one old instance and its policy, 
   fireEvent.click(view.getByRole('button',{name:'恢复默认值（32768）'}));
   expect((view.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('32768');
   expect((await load()).graph).toEqual(original.graph);
+  // 关掉就自动保存，不用点“保存修改”（experience-interview.md 第四节第 11 条）。撤销能退回去。
   fireEvent.click(view.getByRole('button',{name:'关闭'}));
+  await waitFor(async()=>expect((await load()).budgetPolicy).toBe(CANVAS_CURRENT_BUDGET));
+  expect((await load()).graph.nodes.filter(n=>n.kind==='llm.call').map(n=>n.config.maxOutputTokens)).toEqual([32768,128]);
+  await waitFor(()=>expect(view.queryByRole('button',{name:'关闭组件详情'})).toBeNull());
+  fireEvent.click(view.getByRole('button',{name:'撤销'}));
+  await waitFor(async()=>expect((await load()).budgetPolicy).toBe(CANVAS_LEGACY_BUDGET));
+  expect((await load()).graph).toEqual(original.graph);
+  await openModel('model-0');
+  expect((view.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('256');
+  // 填的值存不上：留在详情里说原因，可以接着改，也可以不要这次修改。
+  fireEvent.change(view.getByLabelText('单次回复上限'),{target:{value:'0'}});
+  fireEvent.click(view.getByRole('button',{name:'关闭组件详情'}));
+  expect((await view.findByText(/^这处修改没存上：/)).textContent).toContain('1–');
+  fireEvent.click(view.getByRole('button',{name:'继续编辑'})); expect((view.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('0');
+  fireEvent.click(view.getByRole('button',{name:'关闭组件详情'})); await view.findByText(/^这处修改没存上：/);
+  fireEvent.click(view.getByRole('button',{name:'放弃修改'}));
+  await waitFor(()=>expect(view.queryByRole('button',{name:'关闭组件详情'})).toBeNull()); expect((await load()).graph).toEqual(original.graph);
   await openModel('model-0');
   expect((view.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('256');
   fireEvent.click(view.getByRole('button',{name:'恢复默认值（32768）'}));

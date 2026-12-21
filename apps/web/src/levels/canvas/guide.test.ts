@@ -86,7 +86,20 @@ it('打不通按错误代码说，写明去哪家平台；同样的毛病第二�
   expect(trouble('CREDENTIAL_INVALID', 'DeepSeek', true).steps.at(-1)).toBe('还不行，就去 DeepSeek 平台重新建一个 key。');
   expect(trouble('BALANCE_INSUFFICIENT', '阿里云百炼').steps[0]).toBe('去阿里云百炼平台充值。');
   for (const code of ['MODEL_OUTPUT_CAP', 'MODEL_CONTEXT_FULL']) { expect(trouble(code)).toMatchObject({ kind: 'other', title: '这个型号写不了这么长', fix: 'connection' }); expect(trouble(code).steps[1]).toContain('单次回复上限'); }
-  expect(runTrouble([diagnostic('SOMETHING', '回复被截断了。')], 'DeepSeek', false, item => item.message).text).toBe('回复被截断了。'); expect(runTrouble([], 'DeepSeek', false, String).text).toBe('这次运行没有正常结束。');
+  expect(runTrouble([diagnostic('SOMETHING', '回复被截断了。')], 'DeepSeek', false, item => item.message).text).toBe('回复被截断了。'); expect(runTrouble([], 'DeepSeek', false, String).text).toBe('运行中途停了，没有留下原因。');
+});
+it('别的毛病说清楚停在哪个组件、为什么停、怎么办，卡片上能直接打开那个组件（访谈记录第四节第 14 条）', () => {
+  const limit: Diagnostic = { code: 'MODEL_CALL_LIMIT', message: 'The run exhausted its model call budget.', severity: 'error', source: 'limit', path: [], retryable: false };
+  const stopped = runTrouble([limit], 'DeepSeek', false, () => '没有中文说明', 'LLM Call');
+  expect(stopped).toMatchObject({ kind: 'other', title: '这次没跑完：调用模型的次数用完了', fix: 'component', where: 'LLM Call', short: '停在了“LLM Call”，打开它看看' });
+  expect(stopped.text).toBe('停在了“LLM Call”。每次运行能调用模型的次数有上限。这次用完了，事情还没做完。'); expect(stopped.text).not.toContain('没有中文说明');
+  expect(stopped.steps[0]).toContain('画布上标红的“LLM Call”'); expect(stopped.steps[1]).toContain('运行设置');
+  // 不知道停在哪个组件：照样说原因，不给打开组件的按钮。
+  expect(runTrouble([limit], 'DeepSeek', false, String)).toMatchObject({ title: '这次没跑完：调用模型的次数用完了', short: '调用模型的次数用完了' }); expect(runTrouble([limit], 'DeepSeek', false, String).fix).toBeUndefined();
+  // 不认识的代码：用画布检查的说法，写上停在哪。
+  const unknown = runTrouble([{ ...limit, code: 'SOMETHING_NEW', source: 'platform' }], 'DeepSeek', false, item => `代码 ${item.code}`, 'Tool Use');
+  expect(unknown).toMatchObject({ title: '这次没跑完，停在了“Tool Use”', text: '代码 SOMETHING_NEW', fix: 'component' });
+  for (const text of [stopped, unknown].flatMap(item => [item.title, item.text, ...item.steps])) { expect(text).not.toContain('这里有个问题'); expect(text).not.toContain('这通没打成'); }
 });
 it('随手查和申请 key 的说明写的是正在用的那家', () => {
   expect(lookupEntries('DeepSeek').map(item => item.title)).toEqual(['申请 API key', '电话打不通怎么办', '花多少钱', '换别家模型', '记住连接和凭据文件', '画布怎么用', '只给数据的组件', '执行线']);

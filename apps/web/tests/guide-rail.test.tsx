@@ -75,6 +75,12 @@ it('打不通时顶条变红，引导最上面是卡住了的卡片；按钮去�
   expect(strip()?.dataset.tone).toBe('bad'); expect(strip()?.textContent).toContain('401：API key 不对'); expect(strip()?.textContent).toContain('是不是电话卡不对');
   ui.rerender(<GuideRail {...given} />); expect(screen.getByRole('alert').textContent).toContain('这通没打通：401，API key 不对'); press('打开 LLM Call 的设置'); expect(given.fix).toHaveBeenCalledWith('connection');
 });
+it('跑到一半停下时，卡片说停在哪个组件，按钮直接打开它的本轮详情', () => {
+  const stopped = runTrouble([{ code: 'MODEL_CALL_LIMIT', message: '', severity: 'error', source: 'limit', path: [], retryable: false }], 'DeepSeek', false, String, 'LLM Call');
+  const given = props({ view: view(2, { connected: true }), trouble: stopped }); render(<GuideRail {...given} />);
+  const card = screen.getByRole('alert').textContent ?? ''; expect(card).toContain('这次没跑完'); expect(card).toContain('停在了“LLM Call”'); expect(card).toContain('画布上标红的“LLM Call”');
+  press('打开“LLM Call”的本轮详情'); expect(given.fix).toHaveBeenCalledWith('component');
+});
 it('做完一个任务：顶条变绿，展开有学到了什么、再看完成页和下一个任务；邮戳在完成页里；最后一个任务去下一关', () => {
   const done = props({ view: view(1, { connected: true, hired: true }), reopenDone: vi.fn() }), ui = render(<GuideRail {...done} panel={details} />);
   expect(strip()?.dataset.tone).toBe('done'); expect(strip()?.textContent).toContain('读完了，点这里继续'); fireEvent.click(strip()!); expect(overlay()?.textContent).toContain('学到了：LLM Call 把你的话交给模型'); expect(document.querySelector('.guide-stamp')).toBeNull();

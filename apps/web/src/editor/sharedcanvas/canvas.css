@@ -151,7 +151,10 @@
 .canvas-node[data-state=completed] .component-status-dot { border-color:var(--success); background:var(--success); }
 .canvas-node[data-state=running] .component-status,.canvas-node[data-state=receiving] .component-status { color:var(--accent); background:var(--accent-soft); }
 .canvas-node[data-state=running] .component-assembly,.canvas-node[data-state=receiving] .component-assembly { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent); animation:none; }
-.canvas-node[data-state=failed] .component-status { color:var(--danger-ink); background:var(--danger-soft); }
+.canvas-node[data-state=failed] .component-status { color:var(--danger-ink); background:var(--danger-soft); font-weight:600; }
+/* 运行失败时出问题的那个组件：整个标红，老远就看得见（experience-interview.md 第四节第 14 条）。 */
+.canvas-node[data-state=failed] .component-assembly { border-color:var(--danger); box-shadow:0 0 0 3px color-mix(in srgb,var(--danger),transparent 72%),var(--shadow-node); }
+.canvas-node[data-state=failed] .component-assembly.assembly-act::before { background:var(--danger); }
 .component-status[data-diagnostic=true] { color:var(--warning-ink); background:var(--warning-soft); }
 .canvas-node[data-state=unknown] .component-status,.canvas-node[data-state=interrupted] .component-status { color:var(--warning-ink); background:var(--warning-soft); }
 .react-flow__node.selected .component-assembly { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent),0 0 0 5px color-mix(in srgb,var(--accent) 14%,transparent),0 8px 20px color-mix(in srgb,var(--ink) 10%,transparent); }
