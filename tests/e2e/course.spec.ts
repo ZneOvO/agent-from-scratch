@@ -108,7 +108,7 @@ test('接线的几种手势：拖到卡片上、点一下拿起再点、从输�
   await button(page, '适配画布').click(); await page.waitForTimeout(400);
   const spot = async (kind: string, side: 'input' | 'output') => { const id = await page.locator(`.canvas-node[data-node-id^="${kind.replaceAll('.', '-')}-"]`).getAttribute('data-node-id'), box = (await page.locator(`[data-port="${id}:${side}:text"]`).boundingBox())!; return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; };
   const question = await spot('input.current', 'output'), call = await spot('llm.call', 'input'), reply = await spot('llm.call', 'output'), answer = await spot('output', 'input');
-  const wires = page.locator('.react-flow__edge'), hand = page.locator('.canvas-wire-preview > g'), surface = (await page.locator('.canvas-surface').boundingBox())!, blank = { x: surface.x + surface.width - 90, y: surface.y + surface.height - 130 };
+  const wires = page.locator('.react-flow__edge'), hand = page.locator('.canvas-wire-preview > g'), surface = (await page.locator('.canvas-surface').boundingBox())!, rail = (await guide(page).boundingBox())!, blank = { x: rail.x - 90, y: surface.y + surface.height - 130 };
   const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => { await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 10 }); };
 
   // 空白处松手：线收回来，什么都没接。
