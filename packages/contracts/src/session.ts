@@ -18,16 +18,19 @@ export const SESSION_CONTROL_VERSION = '1.0.0';
 export const SESSION_CONTROL_BOUNDS = Object.freeze({ minModelCalls: 2, defaultModelCalls: 6, maxModelCalls: 8, maxPendingSupplements: 3, maxPendingTasks: 3, maxInputCodePoints: 2000, maxAutomaticTasks: 3 });
 /** 一次请求的全部消息最多多少字，思考不算。防失控用的；装不装得下由型号自己的上下文窗口决定，超了服务商会报错。 */
 export const SESSION_CONTROL_CAPACITY = Object.freeze({ maxContextCodePoints: 1_000_000 });
-export function sessionControlLimits(maxModelCalls = 6, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET) {
-  if (!Number.isInteger(maxModelCalls) || maxModelCalls < 2 || maxModelCalls > 8) throw new RangeError('Model calls must be an integer from 2 through 8');
-  return LimitSpecSchema.parse({ maxSteps: 256, maxModelCalls, maxToolCalls: 4, maxDurationMs: SESSION_DURATION_MS, maxContextCodePoints: SESSION_CONTROL_CAPACITY.maxContextCodePoints, maxInputCodePoints: 2000, maxSystemCodePoints: 2000, maxUserCodePoints: 2000, maxOutputTokens: SessionBudgetPolicySchema.parse(budgetPolicy) === SESSION_CURRENT_BUDGET ? MAX_MODEL_OUTPUT_TOKENS : 4096, modelTimeoutMs: MODEL_TIMEOUT_MS, toolTimeoutMs: 30_000, maxDownloadBytes: 2 * 1024 * 1024, maxDecodedBytes: 2 * 1024 * 1024, maxRedirects: 5 });
+/** 一次运行里的两个次数，每一关可以自己定。不写就是第五关的：叫模型 2–8 次，工具 4 次。 */
+export interface SessionCallBounds { minModelCalls: number; maxModelCalls: number; maxToolCalls: number }
+export function sessionControlLimits(maxModelCalls = 6, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET, own: Partial<SessionCallBounds> = {}) {
+  const minimum = own.minModelCalls ?? SESSION_CONTROL_BOUNDS.minModelCalls, maximum = own.maxModelCalls ?? SESSION_CONTROL_BOUNDS.maxModelCalls;
+  if (!Number.isInteger(maxModelCalls) || maxModelCalls < minimum || maxModelCalls > maximum) throw new RangeError(`Model calls must be an integer from ${minimum} through ${maximum}`);
+  return LimitSpecSchema.parse({ maxSteps: 256, maxModelCalls, maxToolCalls: own.maxToolCalls ?? 4, maxDurationMs: SESSION_DURATION_MS, maxContextCodePoints: SESSION_CONTROL_CAPACITY.maxContextCodePoints, maxInputCodePoints: 2000, maxSystemCodePoints: 2000, maxUserCodePoints: 2000, maxOutputTokens: SessionBudgetPolicySchema.parse(budgetPolicy) === SESSION_CURRENT_BUDGET ? MAX_MODEL_OUTPUT_TOKENS : 4096, modelTimeoutMs: MODEL_TIMEOUT_MS, toolTimeoutMs: 30_000, maxDownloadBytes: 2 * 1024 * 1024, maxDecodedBytes: 2 * 1024 * 1024, maxRedirects: 5 });
 }
-/** Full matching is required when restoring an authenticated historical configuration. */
+/** Full matching is required when restoring an authenticated historical configuration. 叫模型和工具的次数每一关自己定，不在这里比。 */
 export function sessionPolicyForLimits(limits: z.infer<typeof LimitSpecSchema>): SessionBudgetPolicy {
   const checked = LimitSpecSchema.parse(limits);
   for (const policy of [SESSION_LEGACY_BUDGET, SESSION_CURRENT_BUDGET]) {
-    const expected = sessionControlLimits(checked.maxModelCalls, policy);
-    if ((Object.keys(expected) as (keyof typeof expected)[]).every(key => expected[key] === checked[key])) return policy;
+    const expected = sessionControlLimits(SESSION_CONTROL_BOUNDS.defaultModelCalls, policy);
+    if ((Object.keys(expected) as (keyof typeof expected)[]).every(key => key === 'maxModelCalls' || key === 'maxToolCalls' || expected[key] === checked[key])) return policy;
   }
   throw new Error('Unsupported historical session budget');
 }

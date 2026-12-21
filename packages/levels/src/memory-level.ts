@@ -5,11 +5,11 @@ import { LevelManifestSchema, MEMORY_TOOL_NAMES, MEMORY_TOOLS, memoryNotesIn, SE
 import type { BuildRules, FlowSpec, InputRef, JsonSchema, LimitSpec, MemoryTool, NodeSpec, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
 import { LimitSpecSchema } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../../capabilities/src';
-import { contextFixedInput, findMainMessages, GROUP, TEACHING_WINDOW_TOKENS } from './context-management';
+import { contextFixedInput, findMainMessages, GROUP } from './context-management';
 import { liftedSolution } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
-import { modelRequests, onlyRun, runCalls, SKILL_LIST_NODE, skillsLevel, skillsLimits, SKILLS_MODEL_CALLS, skillsRules } from './skills-level';
+import { modelRequests, onlyRun, runCalls, SKILL_LIST_NODE, skillsLevel, skillsLimits, SKILLS_MODEL_CALLS, skillsRules, SKILLS_WINDOW_TOKENS } from './skills-level';
 import { STATION_CABINET } from './station-cabinet';
 
 const { lostAndFound } = STATION_CABINET;
@@ -186,7 +186,7 @@ export const memoryLevel = LevelManifestSchema.parse({
   teaching: { objective: '知道长期记忆是什么：记下站长亲口交代的习惯，带着来源；新对话开始时带上；改了主意就改、就划', instructions: ref('long-term-memory-guide'), hints: [ref('long-term-memory-hint-1')], firstVisitPrompt: '开一个新对话，员工还记得昨天站长交代的规矩吗？' },
   starter: { template: skillsLevel.starter.template, imports: [] },
   authoring: { view: { kind: 'session', version: '1.0.0' }, rules: memoryRules(4, MEMORY_MODEL_CALLS.maximum) },
-  challenge: { goal: '在一个新对话里，用给定的原文给李阿姨回信，照站长现在的习惯写', restrictions: [`教学窗口 ${TEACHING_WINDOW_TOKENS} token，沿用第六关`, '最后一次任务要用给定的原文，在一个新对话里运行', `有效的记忆最多 20 条；工具每次运行最多 ${MEMORY_TOOL_CALLS} 次`, '只检查交出来的回信和记忆，不检查调没调记忆工具'], limits: memoryLimits(MEMORY_MODEL_CALLS.maximum) },
+  challenge: { goal: '在一个新对话里，用给定的原文给李阿姨回信，照站长现在的习惯写', restrictions: [`教学窗口 ${SKILLS_WINDOW_TOKENS} token，沿用第七关`, '最后一次任务要用给定的原文，在一个新对话里运行', `有效的记忆最多 20 条；工具每次运行最多 ${MEMORY_TOOL_CALLS} 次`, '只检查交出来的回信和记忆，不检查调没调记忆工具'], limits: memoryLimits(MEMORY_MODEL_CALLS.maximum) },
   scenario: ref('lost-and-found-input'), evaluator: ref('memory-letter'), rewards: [ref('memory.longTerm')],
 });
 /** 通关以后拿来看的“长期记忆”组件，可以展开。下一关继承的是通过的方案本身，不是它。 */

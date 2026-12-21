@@ -1,12 +1,12 @@
 // 第七关“客人的要求五花八门”：Skill 与项目资源。细案见 docs/plans/browser-only/level-07-spec.md。
 // 这里是关卡定义：三轮怎么推进、留哪几条线给学习者接、每一轮的示例文字、每轮怎样算做完、上限。
 // 页面上的文字在 apps/web/src/levels/session/level-07/，交付检查在 packages/evaluation/src/skills-submission.ts。
-import { LevelManifestSchema, ModelRequestSchema, READ_SKILL_TOOL, SESSION_CURRENT_BUDGET, SKILL_LIST_INTRO, SolutionSpecSchema } from '@agent-learning/contracts';
+import { LevelManifestSchema, LimitSpecSchema, ModelRequestSchema, READ_SKILL_TOOL, SESSION_CURRENT_BUDGET, sessionControlLimits, SKILL_LIST_INTRO, SolutionSpecSchema } from '@agent-learning/contracts';
 import { z } from 'zod';
 import { CallRecordSchema } from '@agent-learning/contracts';
-import type { BuildRules, FlowSpec, InputRef, JsonSchema, Message, NodeSpec, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
+import type { BuildRules, FlowSpec, InputRef, JsonSchema, LimitSpec, Message, NodeSpec, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../../capabilities/src';
-import { CONTEXT_MODEL_CALLS, contextFixedInput, contextLimits, contextManagementLevel, contextRules, findMainMessages, GROUP, TEACHING_WINDOW_TOKENS } from './context-management';
+import { contextFixedInput, contextManagementLevel, contextRules, findMainMessages, GROUP } from './context-management';
 import { PARCELS_FAQ_PROMPT } from './parcels-faq';
 import { liftedSolution } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
@@ -115,12 +115,15 @@ export function skillsRoundScope(solution: SolutionSpec, _round: number): Sessio
 }
 
 // ---- 上限和规则 ----
-export const SKILLS_MODEL_CALLS = CONTEXT_MODEL_CALLS;
-export const skillsLimits = contextLimits;
-/** 在第六关的规则上，加“Skill 清单”和 read_skill。三轮都一样：后两轮没有新组件，认不出轮次。 */
+// 这一关自己写明，不跟着第六关走：第六关为了循环着读资料，窗口和次数都另外定了。
+/** 教学窗口。第八关沿用这一个。 */
+export const SKILLS_WINDOW_TOKENS = 14_000;
+export const SKILLS_MODEL_CALLS = Object.freeze({ minimum: 2, maximum: 8, default: 6 });
+export const skillsLimits = (maxModelCalls: number, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): LimitSpec => LimitSpecSchema.parse({ ...sessionControlLimits(maxModelCalls, budgetPolicy), contextWindowTokens: SKILLS_WINDOW_TOKENS });
+/** 在第六关的组件上，加“Skill 清单”和 read_skill；上限是这一关自己的。三轮都一样：后两轮没有新组件，认不出轮次。 */
 export function skillsRules(_round: number, maxModelCalls: number, solution?: SolutionSpec, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): BuildRules {
   const base = contextRules(5, maxModelCalls, solution, budgetPolicy);
-  return { ...base, availableCapabilities: [...base.availableCapabilities, ref('skills.list')], allowedTools: [...base.allowedTools ?? [], ref(READ_SKILL_TOOL, READ_SKILL_VERSION)] };
+  return { ...base, availableCapabilities: [...base.availableCapabilities, ref('skills.list')], allowedTools: [...base.allowedTools ?? [], ref(READ_SKILL_TOOL, READ_SKILL_VERSION)], limits: skillsLimits(maxModelCalls, budgetPolicy), adjustableModelCalls: { field: 'maxModelCalls', ...SKILLS_MODEL_CALLS } };
 }
 
 // ---- 每一轮怎样算做完 ----
@@ -183,7 +186,7 @@ export const skillsLevel = LevelManifestSchema.parse({
   teaching: { objective: '知道 Skill 是什么：开始时只给模型一份清单，用到哪份再读它的正文', instructions: ref('skills-resources-guide'), hints: [ref('skills-resources-hint-1')], firstVisitPrompt: '要模型照不同的规矩做事，规矩全写进系统提示，还是用到再给？' },
   starter: { template: contextManagementLevel.starter.template, imports: [] },
   authoring: { view: { kind: 'session', version: '1.0.0' }, rules: skillsRules(3, SKILLS_MODEL_CALLS.maximum) },
-  challenge: { goal: '同一套配置，开一个新对话，按给定的原文给周老师出三道问答，格式照 Skill 正文', restrictions: [`教学窗口 ${TEACHING_WINDOW_TOKENS} token，沿用第六关`, '最后一次任务要用给定的原文，在一个新对话里运行', '可用列表最多 4 份 Skill', '只检查交出来的问答，不检查读了哪一份 Skill'], limits: skillsLimits(SKILLS_MODEL_CALLS.maximum) },
+  challenge: { goal: '同一套配置，开一个新对话，按给定的原文给周老师出三道问答，格式照 Skill 正文', restrictions: [`教学窗口 ${SKILLS_WINDOW_TOKENS} token`, '最后一次任务要用给定的原文，在一个新对话里运行', '可用列表最多 4 份 Skill', '只检查交出来的问答，不检查读了哪一份 Skill'], limits: skillsLimits(SKILLS_MODEL_CALLS.maximum) },
   scenario: ref('parcels-input'), evaluator: ref('parcels-faq'), rewards: [ref('skills.resources')],
 });
 /** 通关以后拿来看的“Skill”组件，可以展开。下一关继承的是通过的方案本身，不是它。 */

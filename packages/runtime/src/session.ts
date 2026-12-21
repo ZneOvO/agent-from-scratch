@@ -1,6 +1,6 @@
 import { MemoryNotesSchema, SkillSnapshotSchema } from '@agent-learning/contracts';
 import type { SkillSnapshot } from '@agent-learning/contracts';
-import { applyCompaction, CONTEXT_BOUNDS, CONTEXT_ERROR, estimateMessageTokens, InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, SessionHistorySchema, SessionMessageGroupSchema, projectToolResult, sha256Hex, thresholdTokens, usedTokens, withoutOldReasoning } from '@agent-learning/contracts';
+import { applyCompaction, CONTEXT_BOUNDS, CONTEXT_ERROR, estimateMessageTokens, InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, SessionHistorySchema, SessionMessageGroupSchema, projectToolResult, recentStart, sha256Hex, thresholdTokens, usedTokens, withoutOldReasoning } from '@agent-learning/contracts';
 import type { CompactionDraft, CompactionSettings, ControlledContextHandle, ControlledSessionHandle, InputConsumption, Message, ModelRequest, ModelResponse, SessionExecutionIdentity, SessionContextPort, SessionContextView, SessionInput, SessionPort, TokenUsage, ToolResult } from '@agent-learning/contracts';
 import { stableJson } from '../../capabilities/src/schema';
 import { fault } from './fault';
@@ -29,8 +29,8 @@ export class RunSession {
   // 这次运行的可用列表。第一次读到以后就不再问：运行中途改 Skill 不影响这次运行。
   private skills: Promise<SkillSnapshot> | undefined;
 
-  /** taskless：只运行压缩组件群，不带任务。windowTokens：这一关的教学窗口，没开就不写。 */
-  constructor(private readonly port: SessionPort, runId: string, private readonly signal: AbortSignal, private readonly assertResponse: (response: ModelResponse, results?: ToolResult[], messages?: Message[]) => void, private readonly options: { taskless?: boolean; windowTokens?: number } = {}) { this.identity = { ...structuredClone(port.identity), runId }; }
+  /** taskless：只运行压缩组件群，不带任务。windowTokens：这一关的教学窗口，没开就不写。keepRecentTokens：方案里“划分历史”留多少近期内容，“检查用量”靠它知道有没有旧内容可以整理。 */
+  constructor(private readonly port: SessionPort, runId: string, private readonly signal: AbortSignal, private readonly assertResponse: (response: ModelResponse, results?: ToolResult[], messages?: Message[]) => void, private readonly options: { taskless?: boolean; windowTokens?: number; keepRecentTokens?: number } = {}) { this.identity = { ...structuredClone(port.identity), runId }; }
   private scope(value: SessionExecutionIdentity) {
     if (Object.keys(this.identity).some(key => Reflect.get(value, key) !== Reflect.get(this.identity, key))) throw fault('SESSION_SCOPE', 'Port returned a different session/run execution identity.', 'protocol');
   }
@@ -58,9 +58,10 @@ export class RunSession {
   }
   request(response: ModelResponse, request: ModelRequest) { this.requests.set(response.callId, structuredClone(request)); if (this.port.context) this.responses.push(structuredClone(response)); }
   /** 一次普通调用返回了：先存下真实用量，再做别的。没开教学窗口的关卡不记。 */
-  async usage(callId: string, usage: Pick<TokenUsage, 'inputTokens' | 'outputTokens'>, request: ModelRequest, signal: AbortSignal) {
+  async usage(response: ModelResponse, usage: Pick<TokenUsage, 'inputTokens' | 'outputTokens'>, request: ModelRequest, signal: AbortSignal) {
     if (!this.port.context) return;
-    try { await this.port.context.recordUsage(this.identity, { callId, ...usage, estimatedInputTokens: estimateMessageTokens(request.messages) }, signal); }
+    // 两个估算数每次都记：服务商没报用量时，教学窗口和“检查用量”按它们算。
+    try { await this.port.context.recordUsage(this.identity, { callId: response.callId, ...usage, estimatedInputTokens: estimateMessageTokens(request.messages), estimatedOutputTokens: estimateMessageTokens([response.message]) }, signal); }
     catch (error) { this.blocked = true; throw error; }
   }
   requestProof(request: ModelRequest): { inputIds: string[]; groupIds: string[] } {
@@ -189,9 +190,7 @@ export class RunSession {
       split: (messages, settings) => {
         const view = this.views.findLast(item => same(item.messages, messages));
         if (!view) throw fault(CONTEXT_ERROR.source, '“划分历史”的“上下文”要接“读取上下文”给出的内容。', 'configuration');
-        // 从最新一段往前留，放得下才留。一段就是存进会话的一组：工具请求和它的全部结果在同一组里。
-        let start = view.groups.length, size = 0;
-        while (start > 0) { size += estimateMessageTokens(view.groups[start - 1]!.messages); if (size > settings.keepRecentTokens) break; start--; }
+        const start = recentStart(view.groups, settings.keepRecentTokens);
         const replaced = view.groups.slice(0, start), recent = view.groups.slice(start).flatMap(group => structuredClone(group.messages));
         if (!replaced.length) throw fault(CONTEXT_ERROR.nothingOld, '没有可以整理的旧内容：对话还没有，或者全都算近期内容。', 'configuration');
         const old = withoutOldReasoning(messages.slice(0, messages.length - recent.length));
@@ -215,7 +214,11 @@ export class RunSession {
         try { await port.update(this.identity, draft, signal); } catch (error) { this.blocked = true; throw error; }
         return messages;
       },
-      check: async percent => ({ usedTokens: usedTokens((await port.read(this.identity, signal)).usage), thresholdTokens: thresholdTokens(windowTokens, percent), windowTokens }),
+      check: async percent => {
+        const view = await port.read(this.identity, signal), keep = this.options.keepRecentTokens;
+        // 方案里没有“划分历史”就不替它判断：照旧只看阈值。
+        return { usage: { usedTokens: usedTokens(view.usage), thresholdTokens: thresholdTokens(windowTokens, percent), windowTokens }, compactable: keep === undefined || recentStart(view.groups, keep) > 0 };
+      },
     };
   }
 }

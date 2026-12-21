@@ -85,7 +85,8 @@ describe('开着思考模式', () => {
     } finally { for (const key of Object.keys(options)) Reflect.deleteProperty(options, key); Object.assign(options, before); }
   }, 120_000);
   it('会话里攒了 100 万字思考，照样能接着聊，也能压缩；写摘要时只带用过工具的那几条思考', async () => {
-    const steps = [...Array.from({ length: 5 }, () => [{ urls: [BUILD_LOOP_URLS.mailing], reasoning: LONG }, { text: '读完了', reasoning: LONG }]).flat(), { text: '都读过了' }, { text: '接着说', reasoning: LONG }];
+    // 每一步都报一个小的用量：不报的话，教学窗口按字数估，五份资料早就放不下了。这里要看的是思考，不是窗口。
+    const usage = { input: 100, output: 10 }, steps = [...Array.from({ length: 5 }, () => [{ urls: [BUILD_LOOP_URLS.mailing], reasoning: LONG, usage }, { text: '读完了', reasoning: LONG, usage }]).flat(), { text: '都读过了' }, { text: '接着说', reasoning: LONG, usage }];
     const wire = sessionWire({ steps }), base = compactionReference(sessionSolution(), 2), solution = withCompactionOptions(base, { ...compactionOptions(base)!, keepRecentTokens: 0 });
     for (const binding of solution.bindings) if (binding.kind === 'model') binding.options = { ...thinkingOptions };
     const page = await sessionPage({ wire, extraLevel: { definition: compactionDefinition, package: compactionPackage, rule: compactionRule }, levelId: 'test-compaction', solution }); closers.push(() => page.close());
