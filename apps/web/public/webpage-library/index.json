@@ -54,18 +54,6 @@
       "file": "rain-night-v9rnrrdc.json"
     },
     {
-      "url": "https://yizhan.example/rain-night/log",
-      "file": "rain-night-log.json"
-    },
-    {
-      "url": "https://yizhan.example/rain-night/letters",
-      "file": "rain-night-letters.json"
-    },
-    {
-      "url": "https://yizhan.example/rain-night/lines",
-      "file": "rain-night-lines.json"
-    },
-    {
       "url": "https://yizhan.example/cabinet/mailing-rules",
       "file": "cabinet-mailing-rules.json"
     },

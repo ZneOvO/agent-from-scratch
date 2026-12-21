@@ -51,7 +51,7 @@ describe('手动压缩', () => {
   it('保留最近的对话：从最新一段往前留，放得下才留；工具请求和结果不拆开', async () => {
     const { page, wire } = await open([{ urls: [tutorial], usage: { input: 100 } }, say('读完了'), say('短回答'), { text: '摘要' }, say('接着')]);
     await page.control.create('公告', 'notice'); await page.runTask(await configure(page), '读资料'); await page.runTask(await configure(page), '再问一句');
-    // 默认 600：最近两段很短，放得下；读资料那一段太长，整段换成摘要。
+    // 这一关留 600：最近两段很短，放得下；读资料那一段太长，整段换成摘要。
     await compact(page); const old = wire.requests[3]!;
     expect(old.map(message => message.role)).toEqual(['user', 'assistant', 'tool', 'user']); expect(old[2]).toHaveProperty('tool_call_id', (old[1] as { tool_calls: { id: string }[] }).tool_calls[0]!.id);
     const context = [summaryMessage('摘要'), model('读完了'), user('再问一句'), model('短回答')]; expect(status(page).messages).toEqual(context);

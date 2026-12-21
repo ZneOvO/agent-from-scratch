@@ -18,7 +18,7 @@ beforeAll(async () => {
   await teachFixtureCanvas(h, 'build-loop');
   // 第一次回复除了信里那一份，还猜了一个不存在的网址：一次执行里有两条工具请求，一条读成、一条读不到。
   behavior.toolPlan = body => fixtureAskedUrls(body).length ? null : [FORWARDING.move.url, 'https://yizhan.example/notice/guess0000'];
-  const success = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '9.0.0', caseId: 'loop-chain-three' }));
+  const success = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '10.0.0', caseId: 'loop-chain-three' }));
   delete behavior.toolPlan;
   completed = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, success.runId);
   // 一次回复要 5 次，超过一次运行的工具总次数 4：整批不执行，运行失败。

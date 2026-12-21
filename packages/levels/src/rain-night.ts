@@ -2,7 +2,7 @@
 // 原文在 packages/levels/materials/rain-night/。改了原文里的时间，这里要一起改，反过来也一样；
 // packages/levels/tests/rain-night.test.ts 会核对两边一致。
 
-/** 三份资料。name 是公告里 source 要写的资料名。模型读到的不是整份，是下面切开的十三小份。 */
+/** 三份资料。name 是公告里 source 要写的资料名。模型读到的不是整份，是下面切开的十三小份；url 是整份的旧地址，网页库里已经没有，只有测试拼整份原文时用。 */
 export const RAIN_NIGHT_MATERIALS = Object.freeze({
   log: Object.freeze({ name: '值班日志', url: 'https://yizhan.example/rain-night/log' }),
   letters: Object.freeze({ name: '客人来信', url: 'https://yizhan.example/rain-night/letters' }),

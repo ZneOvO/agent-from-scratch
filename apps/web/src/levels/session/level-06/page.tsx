@@ -1,12 +1,13 @@
 // 第六关“暴雨夜”的页面：文字在 copy.ts，下一步和员工的反应在 progress.ts，公告怎么显示在 Notice.tsx。
 import type { SessionArchive } from '@agent-learning/contracts';
-import { COMPACTION_TRIALS, contextManagementDefinition, keptRequirements } from '../../../../../../packages/levels/src/context-management';
+import { COMPACTION_TRIALS, contextManagementDefinition, keptRequirements, unreadPieces } from '../../../../../../packages/levels/src/context-management';
 import { parseRainNotice, RAIN_NOTICE_PROMPT } from '../../../../../../packages/levels/src/rain-notice';
 import type { SessionLevelPage, SessionWork } from '../page';
 import { sessionOutputs } from '../presentation';
 import { GENERAL_HELP, LOOKUP, NOTICE_FORMAT, ROUND_COPY } from './copy';
 import { NoticeView } from './Notice';
 import { nextStep, reaction } from './progress';
+import { readLabel, runSentence } from './record';
 
 /** 哪些回答算公告：用给定原文要来的，或者写成了公告格式的。前面几轮的笔记和提纲不算。 */
 export function readNotices(archive: SessionArchive): SessionWork[] {
@@ -19,7 +20,7 @@ export const levelSixPage: SessionLevelPage = {
   inherited: '这是你第五关通过的方案，没有带上第五关的对话。',
   format: { fromRound: 5, title: '公告的格式', summary: NOTICE_FORMAT, detail: () => RAIN_NOTICE_PROMPT },
   works: { read: readNotices, View: NoticeView },
-  context: { compactFromRound: 2, compareRound: 3, thresholdFromRound: 4, trials: COMPACTION_TRIALS, checklist: keptRequirements },
+  context: { compactFromRound: 2, compareRound: 3, thresholdFromRound: 4, trials: COMPACTION_TRIALS, checklist: (messages, archive) => keptRequirements(messages, archive ? unreadPieces(archive)[0] ?? null : undefined), readLabel, runSentence },
   story: { opening: 'level-06/opening', closing: 'level-06/closing', reaction },
   nextStep,
   rewards: ['上下文管理'],

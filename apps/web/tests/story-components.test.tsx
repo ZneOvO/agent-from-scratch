@@ -136,14 +136,14 @@ it('图加载失败先换成待机图，再失败才换成剪影', () => {
 });
 
 const line = () => document.querySelector('.story-text')?.textContent;
-it.each([['先别急，有多少？', '日志、来信、线路记录，三大摞。'], ['你还好吗？', '还行，就是桌子不太行。']])('开场逐句往下走，回“%s”只影响下一句', (choice, reply) => {
+it.each([['先别急，有多少？', '日志、来信、线路记录，拆开了一共十三份，一份接着一份。'], ['你还好吗？', '还行，就是桌子不太行。']])('开场逐句往下走，回“%s”只影响下一句', (choice, reply) => {
   const onClose = vi.fn(); render(<StoryDialog scene="level-06/opening" onClose={onClose} />);
   expect(line()).toBe('站长，早……不对，我一夜没睡。'); expect(document.activeElement?.textContent).toBe('继续');
   press('继续'); press('继续');
   expect(screen.queryByRole('button', { name: '继续' })).toBeNull(); expect(document.activeElement?.textContent).toBe('先别急，有多少？');
   press(choice); expect(line()).toBe(reply); expect(document.activeElement?.textContent).toBe('继续');
   const rest: (string | null | undefined)[] = []; for (let i = 0; i < 4; i++) { press('继续'); rest.push(line()); }
-  expect(rest).toEqual(['您念给我的，都摆在我这边的桌上。', '桌子就这么大，摆满了就放不下新的。', '今天得写一份公告，跟大家说清楚。', '您提的要求我都记着。……只要还在桌上。']);
+  expect(rest).toEqual(['您念给我的，都摆在我这边的桌上。', '桌子就这么大，读一份摆一份，摆满了就放不下新的。', '今天得写一份公告，跟大家说清楚。', '您提的要求我都记着。……只要还在桌上。']);
   expect(onClose).not.toHaveBeenCalled(); press('开始干活'); expect(onClose).toHaveBeenCalledTimes(1);
 });
 it('能从头再看，能跳过，按 Esc 等于跳过；关掉以后焦点回到原处', () => {

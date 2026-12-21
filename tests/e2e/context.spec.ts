@@ -1,4 +1,4 @@
-// 第六关的学习流程：通过第五关后解锁，五轮自己接线、装满、压缩、试两种设置、自动压缩，交付公告。模型的回复和用量是假的，别的都是正式代码。
+// 第六关的学习流程：通过第五关后解锁，五轮自己接线、一份一份读到装满、压缩、试两种设置、半路自动压缩，交付公告。模型的回复和用量是假的，别的都是正式代码。
 import type { CompletionSnapshot, SessionInput } from '@agent-learning/contracts';
 import { connectModels, create, deliver, draft, finished, jumpToLastRound, select, tab, useExample, wireRound } from './session-page';
 import { button, expect, openCourse, openLevel, passCanvasLevels, stored, test } from './support';
@@ -26,13 +26,13 @@ test('第六关：第五关通过后解锁；跟着右边的引导走完六个�
   const next = async (title: string) => { await guide.getByRole('button', { name: `下一个任务：${title}` }).click(); };
   const placed = async (round: number) => { await expect.poll(async () => (await draft(page, LEVEL)).editorState.fieldValues.sessionAdvanced).toBe(round); };
 
-  // 任务 1：日志占大半；第二次没读资料，它还在。课程页去掉了。
+  // 任务 1：读第一份；第二次没读资料，它还在。课程页去掉了。
   await expect(page.getByRole('tab', { name: '课程', exact: true })).toHaveCount(0);
-  await tab(page, '会话'); await create(page, '暴雨夜'); await run(); await expect(context).toContainText('/ 14,000 token'); await expect(employee).toContainText('一本日志');
+  await tab(page, '会话'); await create(page, '暴雨夜'); await run(); await expect(context).toContainText('/ 12,000 token'); await expect(employee).toContainText('第一份摆上桌了');
   await run(); await expect(context).toContainText('工具结果'); await expect(context.getByRole('button', { name: '压缩', exact: true })).toHaveCount(0);
 
-  // 任务 2：先照旧装满。任务 3：接线、压缩，没接好时点“压缩”，会说清楚。
-  await next('装满了'); await tab(page, '会话'); await run(); await expect(context).toContainText('超出窗口'); await expect(page.locator('.session-failure:visible')).toContainText('超过了教学窗口 14000 token'); await expect(employee).toContainText('放不下了'); await expect(guide.getByRole('button', { name: '下一个任务：写便签' })).toBeVisible();
+  // 任务 2：顺着一份一份读，读到放不下，台阶里看得到哪一步满的。任务 3：接线、压缩，没接好时点“压缩”，会说清楚。
+  await next('装满了'); await tab(page, '会话'); await run(); await expect(context).toContainText('超出窗口'); await expect(page.locator('.session-failure:visible')).toContainText('超过了教学窗口 12000 token'); await expect(context).toContainText('这一趟的台阶'); await expect(employee).toContainText('放不下了'); await expect(guide.getByRole('button', { name: '下一个任务：写便签' })).toBeVisible();
   await next('写便签'); await placed(2); await tab(page, '会话');
   await context.getByRole('button', { name: '压缩', exact: true }).click(); await expect(page.getByText('压缩组件群还没接好').first()).toBeVisible();
   await wireRound(page, 2, LEVEL); await tab(page, '会话'); const calls = model.requests.length;
@@ -42,14 +42,14 @@ test('第六关：第五关通过后解锁；跟着右边的引导走完六个�
   // 任务 4：撤销，两种设置各试一次，选第二份。试的时候会话里的对话不变。
   await next('取舍'); await tab(page, '会话'); await context.getByRole('button', { name: '撤销这次压缩' }).click(); await expect(context).toContainText('超出窗口');
   const short = context.getByRole('region', { name: '甲：尽量短' }), steady = context.getByRole('region', { name: '乙：尽量稳' });
-  await short.getByRole('button', { name: '试一次' }).click(); await expect(short).toContainText('阿桂要匿名（丢了）'); await finished(page);
+  await short.getByRole('button', { name: '试一次' }).click(); await expect(short).toContainText('下一份资料的地址（丢了）'); await finished(page);
   await steady.getByRole('button', { name: '试一次' }).click(); await expect(steady.getByRole('button', { name: '用这份' })).toBeVisible(); await expect(steady).not.toContainText('丢了'); await finished(page);
   await steady.getByRole('button', { name: '用这份' }).click(); await expect(steady.getByRole('button', { name: '正在用这份' })).toBeVisible();
   await tab(page, '接线'); await expect(page.getByRole('region', { name: '压缩设置' }).getByRole('checkbox', { name: '保留用户原话' })).toBeChecked();
 
-  // 任务 5：接“检查用量”，重读资料以后，下一次运行先自动压缩。
-  await next('自动压缩'); await placed(4); await wireRound(page, 4, LEVEL); await tab(page, '会话'); await run(); await expect(context).toContainText('会先自动压缩');
-  await run(); await expect(context).toContainText('不会自动压缩'); await expect(guide.getByRole('button', { name: '下一个任务：交付公告' })).toBeVisible();
+  // 任务 5：把“检查用量”接到每次叫模型之前。重读十三份，读到快满她自己收一次桌子，接着读完。
+  await next('自动压缩'); await placed(4); await wireRound(page, 4, LEVEL); await tab(page, '会话'); await run(); await expect(context).toContainText('收桌子：约');
+  await expect(context).toContainText('下一次叫她之前不用收桌子'); await expect(guide.getByRole('button', { name: '下一个任务：交付公告' })).toBeVisible();
 
   // 任务 6：先交一份署名不对的，再重做。
   await next('交付公告'); await tab(page, '会话');

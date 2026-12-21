@@ -196,9 +196,9 @@ test('第六关演示：不用先过第五关，一路点“帮我做这一步�
   await expect(page.locator('.employee-card').first()).toContainText('DeepSeek');
   const context = page.getByRole('region', { name: '上下文', exact: true }), guide = page.locator('.session-guide');
   const next = (title: string) => nextSessionTask(page, title);
-  // 看懂上下文：建会话，读一次日志，再跑一次不读资料，翻看前后两次。
+  // 看懂上下文：建会话，读第一份资料，再跑一次不读资料，翻看前后两次。
   await helpThrough(page);
-  // 装满了：再读两份资料就放不下。
+  // 装满了：顺着一份一份往下读，读到放不下。
   await next('装满了'); await helpThrough(page, '看看“上下文”里谁占得最多'); await expect(context).toContainText('超出窗口'); await helpThrough(page);
   // 写便签：一组一组接上压缩组件群，点“压缩”，再接着干。
   await next('写便签'); await helpThrough(page, '用新的示例文字接着干'); await expect(context).toContainText('已整理：约'); await helpThrough(page);
@@ -206,9 +206,9 @@ test('第六关演示：不用先过第五关，一路点“帮我做这一步�
   await next('取舍'); await helpThrough(page, '比一比大小');
   for (const name of ['甲：尽量短', '乙：尽量稳']) await expect(context.getByRole('region', { name }).getByRole('button', { name: '用这份' })).toBeVisible();
   await helpThrough(page); await expect(button(page, '正在用这份')).toBeVisible();
-  // 自动压缩：接上检查用量；重读资料以后下次会先自动压缩，再跑一次就先压缩了。
-  await next('自动压缩'); await helpThrough(page, '看“上下文”里写着下次会不会自动压缩'); await expect(context).toContainText('会先自动压缩');
-  await helpThrough(page); await expect(context).toContainText('不会自动压缩');
+  // 自动压缩：把检查用量接到每次叫模型之前；重读十三份，读到快满她自己收一次桌子，接着读完。
+  await next('自动压缩'); await helpThrough(page, '点“对照”，看任务 2 那次'); await expect(context).toContainText('收桌子：约');
+  await helpThrough(page); await expect(context).toContainText('不用收桌子');
   await next('交付公告'); await helpThrough(page, '选择作品并评测'); await deliver(page, '作品通过了');
   // 收好信才算通关，感谢信这时才来。
   await helpThrough(page); await expect(guide).toContainText('这一关通关了');

@@ -14,7 +14,7 @@ export function YearEndBooks() {
   const [slug, setSlug] = useState<YearEndSlug>(YEAR_END_SLUGS[0]);
   const material = YEAR_END_MATERIALS[slug], text = useMemo(() => yearEndMarkdown(slug), [slug]);
   return <div className="year-end-books">
-    <p>三本意见簿在课程网页库里，她用第六关的读网页工具一本一本读。一本约 {thousands(BOOK_TOKENS)} token，她的窗口是 {thousands(CODING_WINDOW_TOKENS)}：两本摆得下，三本摆不下。</p>
+    <p>三本意见簿在课程网页库里，她用第六关的读网页工具一本一本读。照课程的估算，一本约 {thousands(BOOK_TOKENS)} token，她的窗口是 {thousands(CODING_WINDOW_TOKENS)}：一个人读着读着就摆不下了。token 是每个模型自己数的，读到第几本满，看这次真实的用量。</p>
     <div className="year-end-tabs" role="tablist" aria-label="三本意见簿">{YEAR_END_SLUGS.map(item => <button key={item} type="button" role="tab" aria-selected={item === slug} onClick={() => setSlug(item)}>《{YEAR_END_MATERIALS[item].name}》</button>)}</div>
     <section role="tabpanel" aria-label={`《${material.name}》`}>
       <p className="delegate-slip-note">{material.line} · <code>{material.url}</code> · {thousands([...text].length)} 字</p>

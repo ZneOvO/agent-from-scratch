@@ -2,7 +2,7 @@
 // 不检查有没有压缩过，也不评价文笔。
 import { contextManagementDefinition } from '../../levels/src/context-management';
 import { normalizeTaskUrl } from '../../levels/src/call-tools';
-import { RAIN_NIGHT_MATERIALS } from '../../levels/src/rain-night';
+import { RAIN_NIGHT_PIECES } from '../../levels/src/rain-night';
 import { checkRainNotice, parseRainNotice, RAIN_NOTICE_PROMPT } from '../../levels/src/rain-notice';
 import type { DeliveryRule } from './delivery-check';
 import { pagesRead } from './pages-read';
@@ -23,8 +23,8 @@ export const contextManagementRule: DeliveryRule = {
     // 任务在这次运行存下的第一段里。再读一遍资料也可以，那时它跟着工具请求一起存。
     const task = ofRun[0]?.messages.find(message => message.role === 'user')?.content ?? '';
     if (task.replace(/\r\n?/g, '\n').trim() !== RAIN_NOTICE_PROMPT) reject('NOTICE_PROMPT', '最后一次任务要用给定的原文，不然看不出它还记不记得。到“会话”点“使用示例文字”，不要改。');
-    const pages = new Set(pagesRead(inspection, work.history.groups)), unread = Object.values(RAIN_NIGHT_MATERIALS).filter(item => !pages.has(normalizeTaskUrl(item.url)!));
-    if (unread.length) reject('NOTICE_MATERIALS', `这个会话里还没读过：${unread.map(item => `《${item.name}》`).join('、')}。`);
+    const pages = new Set(pagesRead(inspection, work.history.groups)), unread = RAIN_NIGHT_PIECES.filter(item => !pages.has(normalizeTaskUrl(item.url)!));
+    if (unread.length) reject('NOTICE_MATERIALS', `这个会话里还没读过：${unread.map(item => `《${item.title}》`).join('')}。`);
     const notice = parseRainNotice(final.output); add(notice.ok ? checkRainNotice(notice.value, final.output) : notice.diagnostics);
   },
 };

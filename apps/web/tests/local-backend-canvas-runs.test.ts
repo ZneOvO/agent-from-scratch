@@ -13,7 +13,7 @@ const fixtures: Harness[] = [];
 afterEach(async () => { for (const h of fixtures.splice(0)) { await h.close(); await h.remove(); } });
 async function setup(options: Parameters<typeof fixtureCanvasService>[0] = {}) { const h = await fixtureCanvasService(options); fixtures.push(h); return h; }
 const teach = teachFixtureCanvas;
-const caseRequest = (h: Harness, levelId: string, caseId: string, value = fixtureCanvas(levelId)) => h.request(levelId, { kind: 'case', taskSetVersion: '9.0.0', caseId }, value);
+const caseRequest = (h: Harness, levelId: string, caseId: string, value = fixtureCanvas(levelId)) => h.request(levelId, { kind: 'case', taskSetVersion: '10.0.0', caseId }, value);
 
 describe('trusted persistent canvas Run and four public tasks', () => {
   it('runs all 1/1/1/1 tasks, accumulates only this method and evaluates with zero external calls', async () => {

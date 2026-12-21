@@ -10,7 +10,7 @@ afterAll(async () => { await fixture.close(); await fixture.remove(); });
 it('matches the signed Run, judgment, case identity and method progress from the service', async () => {
   await teachFixtureCanvas(fixture,'call-tools');
   const examples = getCanvasTaskSet('call-tools')!.cases;
-  const run = await fixture.run(fixture.request('call-tools',{kind:'case',caseId:examples[0]!.caseId,taskSetVersion: '9.0.0'}));
+  const run = await fixture.run(fixture.request('call-tools',{kind:'case',caseId:examples[0]!.caseId,taskSetVersion: '10.0.0'}));
   const result = await fixture.evaluate(run.runId);
   const restored = await fixture.service.getRun(fixture.sessionId,run.workspaceId,run.runId);
   expect(matchesEvaluation(restored,result)).toBe(true);
