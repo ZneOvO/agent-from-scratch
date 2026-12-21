@@ -11,6 +11,8 @@ const BY_TASK: readonly (readonly [waiting: ReactionKey, passed: ReactionKey])[]
   ['level-04/cards', 'level-04/passed'],
 ];
 export function levelFourReaction(now: GuideMood): ReactionKey | null {
+  // 次数用完了：不是打不通，是圈数不够。
+  if (!now.running && now.trouble === 'limit') return 'level-04/limit';
   const phone = phoneReaction(now, 'level-04/start', 'level-04/rejected');
   if (phone !== undefined) return phone;
   if (now.finished) return 'level-04/passed';

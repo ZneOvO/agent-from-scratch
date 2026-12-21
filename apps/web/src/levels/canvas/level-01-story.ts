@@ -4,7 +4,7 @@ import type { GuideMood } from './guide';
 import type { TroubleKind } from './trouble';
 
 const TROUBLE: Record<Exclude<TroubleKind, 'credential'>, ReactionKey | null> = {
-  balance: 'level-01/balance', busy: 'level-01/busy', address: 'level-01/address', network: 'level-01/network', other: 'level-01/failed', rejected: 'level-01/rejected',
+  balance: 'level-01/balance', busy: 'level-01/busy', address: 'level-01/address', network: 'level-01/network', other: 'level-01/failed', rejected: 'level-01/rejected', limit: 'level-01/failed',
   // 没核对成是页面自己的事，她不插嘴。
   unchecked: null,
 };

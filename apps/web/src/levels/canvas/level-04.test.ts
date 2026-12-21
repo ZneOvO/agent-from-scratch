@@ -1,20 +1,23 @@
 // 第四关的引导：照着每一步的“帮我做”从第三关的方案一路做到通关，每个任务结束时的图都要编得过；再看插步、问题清单和每个任务对着哪道题。
 import { expect, it } from 'vitest';
-import type { CanvasGraph } from '@agent-learning/contracts';
+import type { CanvasGraph, ExecutionEvidence } from '@agent-learning/contracts';
 import { canvasExplorationLimits, compileCanvasForExecution } from '../../../../../packages/authoring/src';
 import { createCapabilityRegistry, teachingComponentsForLevel } from '../../../../../packages/capabilities/src';
-import { LOOP_LETTERS, canvasFixedInput, getCanvasTaskSet, publishedPackages } from '../../../../../packages/levels/src';
+import { FORWARDING, LOOP_LETTERS, RENEWAL_LETTER, canvasFixedInput, getCanvasTaskSet, publishedPackages } from '../../../../../packages/levels/src';
 import { demoGraph } from '../../demo/graphs';
 import { defaultConfig } from '../../editor/sharedcanvas';
 import { GUIDE_START, flows, guideView, nextWire, stepWire, taskCount, taskName } from './guide';
 import type { GuideProgress, GuideSituation, GuideWire } from './guide';
 import { guidedLevel, taskTarget } from './index';
 import { LOOP_CHAIN } from './level-04';
+import { followNote, referenceNote } from './level-04-notes';
+import { runTrouble } from './trouble';
 
 const four = guidedLevel('build-loop')!, set = getCanvasTaskSet('build-loop')!;
 const CONTROL = new Set(['enter', 'next', 'true', 'false', 'repeat']);
 const at = (task: number, change: Partial<GuideProgress> = {}): GuideProgress => ({ ...GUIDE_START, task, ...change });
 const now = (graph: CanvasGraph, change: Partial<GuideSituation> = {}): GuideSituation => ({ graph, connected: true, hired: true, inspected: null, passed: false, looked: false, finished: false, refused: false, system: '', staff: '小满', history: 0, tried: [], tool: true, groups: [], grouped: false, ...change });
+const urls = (text: string) => text.match(/https:\/\/yizhan\.example\/[a-zA-Z0-9/_-]+/g) ?? [];
 const id = (graph: CanvasGraph, kind: string) => graph.nodes.find(node => node.kind === kind)!.id;
 const kindOf = (graph: CanvasGraph, nodeId: string) => graph.nodes.find(node => node.id === nodeId)?.kind;
 
@@ -35,7 +38,8 @@ function help(situation: GuideSituation, progress: GuideProgress): [GuideSituati
   // “先点运行试试”只编译：编译说先后得学习者来定，就算做到。
   if (h.does === 'run' && step.id === 'refuse') { expect(compiles(graph)).toContain('EXPLICIT_CONTROL_REQUIRED'); return [{ ...situation, refused: true }, step.id]; }
   if (h.does === 'run') return [step.trial ? { ...situation, tried: [...situation.tried, step.trial.key] } : { ...situation, passed: true }, step.id];
-  if (h.does === 'open') return [{ ...situation, looked: true }, step.id];
+  // 要亲眼看一处的步骤：记下看过哪一处；别的“看一看”照旧。
+  if (h.does === 'open') return [step.sight ? { ...situation, seen: [...(situation.seen ?? []), step.sight.id] } : { ...situation, looked: true }, step.id];
   if (h.does === 'finish') return [{ ...situation, finished: true }, step.id];
   throw Error(`第四关不该有这种帮忙：${h.does}`);
 }
@@ -54,18 +58,18 @@ function compiles(graph: CanvasGraph) {
 
 it('第四关“帮我做”：从第三关的方案出发，一步步做到通关；任务 1 只接数据线，任务 2 先看到“先后得您来定”，再给做事的组件接 5 根执行线', () => {
   let situation = now(demoGraph('call-tools')), steps: string[];
-  [situation, steps] = walk(1, situation); expect(steps).toEqual(['try-three', 'look']);
-  [situation, steps] = walk(2, { ...situation, passed: false, looked: false });
+  [situation, steps] = walk(1, situation); expect(steps).toEqual(['try-moving', 'find-reference', 'look']);
+  [situation, steps] = walk(2, { ...situation, passed: false, looked: false, seen: [] });
   expect(steps).toEqual(['add-append', 'wire-stack', 'wire-response', 'wire-results', 'unwire-results', 'wire-out', 'run']);
   expect(compiles(situation.graph)).toEqual([]); expect(situation.graph.edges.filter(edge => edge.kind === 'control')).toEqual([]); expect(situation.graph.entryNodeId).toBeNull();
-  [situation, steps] = walk(3, { ...situation, passed: false, looked: false });
+  [situation, steps] = walk(3, { ...situation, passed: false, looked: false, seen: [] });
   expect(steps).toEqual(['add-branch', 'add-loop', 'wire-initial', 'wire-loop-model', 'wire-loop-append', 'wire-update', 'wire-requests', 'unwire-messages', 'wire-answer', 'refuse', ...LOOP_CHAIN.map(() => 'chain-loop'), 'chain-repeat', 'run']);
   expect(compiles(situation.graph)).toEqual([]); expect(flows(situation.graph)).toBe(true);
   // 只有做事的组件接执行线：5 根，没有一根碰到只给数据的组件。
   const control = situation.graph.edges.filter(edge => edge.kind === 'control'), kind = (nodeId: string) => situation.graph.nodes.find(node => node.id === nodeId)!.kind;
   expect(control.map(edge => `${kind(edge.from.nodeId)}.${edge.from.port}>${kind(edge.to.nodeId)}.${edge.to.port}`).sort()).toEqual(['branch.tools.false>output.enter', 'branch.tools.true>tools.execute.enter', 'history.loop.next>llm.call.enter', 'llm.call.next>branch.tools.enter', 'tools.execute.next>history.loop.repeat']);
-  [situation, steps] = walk(4, { ...situation, passed: false, looked: false }); expect(steps).toEqual(['run', 'look']);
-  [situation, steps] = walk(5, { ...situation, passed: false, looked: false }); expect(steps).toEqual(['run', 'finish']);
+  [situation, steps] = walk(4, { ...situation, passed: false, looked: false, seen: [] }); expect(steps).toEqual(['run', 'see-second']);
+  [situation, steps] = walk(5, { ...situation, passed: false, looked: false, seen: [] }); expect(steps).toEqual(['run', 'finish']);
   expect(situation.graph.nodes.map(node => node.kind).sort()).toEqual(['branch.tools', 'history.loop', 'input.current', 'input.history', 'llm.call', 'messages.appendToolResults', 'messages.build', 'output', 'system.prompt', 'tools.define', 'tools.execute'].sort());
 });
 
@@ -100,26 +104,94 @@ it('执行线的小工具：只有一个起点、沿执行线走得到每个做�
   expect(nextWire(base, chain)).toBe(chain[0]); expect(nextWire({ ...base, edges: [control('llm.call', 'output')] }, chain)).toBeUndefined();
 });
 
-it('第四关的任务对着哪道题：导入借第 1 轮跑三件事的信，三个练习各用自己的信，通关检验是三件事的资料卡', () => {
-  expect(set.teachingRounds).toBe(3); expect(set.teachingFirst).toBe(false); expect(set.cases.map(item => item.caseId)).toEqual(['loop-three-pages']);
+it('第四关的任务对着哪道题：导入借第 1 轮跑搬家的信，三个练习各用自己的信，通关检验还是搬家那封信', () => {
+  expect(set.teachingRounds).toBe(3); expect(set.teachingFirst).toBe(false); expect(set.cases.map(item => item.caseId)).toEqual(['loop-chain-three']);
   expect(taskCount(four)).toBe(4); expect(taskName(four, 2)).toBe('任务 1'); expect(four.tasks[0]!.intro?.skip).toBe('跳过导入');
   expect(four.tasks.map(task => task.run)).toEqual([undefined, 1, 2, 3, 'final']);
   expect([1, 2, 3, 4, 5].map(task => taskTarget(four, task, set))).toEqual([
-    { caseId: null, round: 1, currentInput: LOOP_LETTERS.three.text },
+    { caseId: null, round: 1, currentInput: LOOP_LETTERS.moving.text },
     { caseId: null, round: 1, currentInput: LOOP_LETTERS.return.text },
     { caseId: null, round: 2, currentInput: LOOP_LETTERS.reply.text },
-    { caseId: null, round: 3, currentInput: LOOP_LETTERS.two.text },
-    { caseId: 'loop-three-pages', round: 3, currentInput: LOOP_LETTERS.three.text },
+    { caseId: null, round: 3, currentInput: LOOP_LETTERS.renewal.text },
+    { caseId: 'loop-chain-three', round: 3, currentInput: LOOP_LETTERS.moving.text },
   ]);
-  expect(set.cases[0]!.input.task.currentInput).toBe(LOOP_LETTERS.three.text);
-  expect(four.tasks.at(-1)!.compare).toEqual({ letter: 'three', before: '导入那次', after: '这一次' });
+  expect(set.cases[0]!.input.task.currentInput).toBe(LOOP_LETTERS.moving.text);
+  // 两封信都只给一份资料的网址：搬家的给第一份，续办的给第二份。
+  expect(urls(LOOP_LETTERS.moving.text)).toEqual([FORWARDING.move.url]); expect(urls(LOOP_LETTERS.renewal.text)).toEqual([FORWARDING.form.url]);
+  expect(four.tasks.at(-1)!.compare).toEqual({ letter: 'moving', before: '导入那次', after: '这一次' });
+  expect(four.tasks[3]!.compare).toBeUndefined();
 });
 
 it('第四关问题清单：导入以后三条都出现，三个练习依次划掉；第三条在任务 3 之后多一句', () => {
-  const graph = demoGraph('call-tools'), list = (task: number, done = false) => guideView(four, at(task, { looked: done, finished: done }), now(graph, { tried: ['three'], looked: done })).problems.map(item => `${item.problem.id}:${item.state}`);
+  const graph = demoGraph('call-tools'), list = (task: number, done = false) => guideView(four, at(task, { looked: done, finished: done }), now(graph, { tried: ['moving'], looked: done, seen: done ? ['output'] : [] })).problems.map(item => `${item.problem.id}:${item.state}`);
   expect(guideView(four, at(1), now(graph)).problems).toEqual([]);
   expect(list(1, true)).toEqual(['unseen:open', 'silent:open', 'once:open']);
   expect(list(3)).toEqual(['unseen:solved', 'silent:open', 'once:open']);
   expect(list(5)).toEqual(['unseen:solved', 'silent:solved', 'once:solved']);
   expect(four.problems?.find(item => item.id === 'once')?.notes?.[0]?.after).toBe(3);
+});
+
+// ---------- 从运行记录里摘出来的话、要亲眼看的那两处、次数用完的卡片 ----------
+const request = (id: string, url: string) => ({ id, type: 'function' as const, function: { name: 'read_webpage', arguments: JSON.stringify({ url }) } });
+const page = (id: string, url: string, textContent: string | null) => ({ activationId: `tool-${id}`, invocation: { request: request(id, url) }, result: textContent === null ? { status: 'error', tool_call_id: id, error: { code: 'WEBPAGE_HTTP_ERROR', message: '404' } } : { status: 'success', tool_call_id: id, callId: id, value: { requestedUrl: url, finalUrl: url, title: '', textContent } } });
+/** 一份运行记录：replies 是她每次回复里要的网址，pages 是取回来的正文（null 是没读成）。 */
+const record = (replies: string[][], pages: Record<string, string | null>) => {
+  let next = 0; const calls = replies.map(wanted => wanted.map(url => request(`call-${++next}`, url)));
+  return { version: '1', runId: 'run-1', activations: [], controlEdges: [],
+    modelCalls: calls.map((tool_calls, index) => ({ activationId: `model-${index}`, request: {}, response: { message: { role: 'assistant', content: tool_calls.length ? null : '{"cards":[]}', ...(tool_calls.length ? { tool_calls } : {}) } } })),
+    toolCalls: calls.flat().map(item => page(item.id, (JSON.parse(item.function.arguments) as { url: string }).url, pages[(JSON.parse(item.function.arguments) as { url: string }).url] ?? null)),
+  } as unknown as ExecutionEvidence;
+};
+const body = (material: { reference: string | null }) => `第一段，讲规矩。\n\n${material.reference ?? '最后一份，没有下一份。'}\n\n第三段。`;
+
+it('导入第 2 步摘的是这次取回的原文里写着下一份网址的那一段；没取回来换一句；记录没读到就不写', () => {
+  const got = referenceNote(record([[FORWARDING.move.url]], { [FORWARDING.move.url]: body(FORWARDING.move) }));
+  expect(got).toEqual({ quote: FORWARDING.move.reference, lines: ['下一步该查什么，写在这儿。可是没有人去取。'] });
+  expect(got!.quote).toContain(FORWARDING.form.url);
+  expect(referenceNote(record([[FORWARDING.move.url]], {}))).toEqual({ lines: ['这次她连第一份都没取回来；就算取回来，里面那句“见另一份”也没有人看。'] });
+  expect(referenceNote(null)).toBeNull();
+  // 摘录挂在做完的那一步底下：看过实际输出的本轮详情才算做到。
+  const graph = demoGraph('call-tools'), run = record([[FORWARDING.move.url]], { [FORWARDING.move.url]: body(FORWARDING.move) });
+  const before = guideView(four, at(1), now(graph, { tried: ['moving'], record: run })), after = guideView(four, at(1, { seen: ['output'] }), now(graph, { tried: ['moving'], seen: ['output'], record: run }));
+  expect(before.steps[before.at]!.step.id).toBe('find-reference'); expect(before.steps[1]!.note ?? null).toBeNull();
+  expect(after.steps[after.at]!.step.id).toBe('look'); expect(after.steps[1]!.note?.quote).toBe(FORWARDING.move.reference);
+  expect(four.tasks[0]!.steps[1]!.sight).toEqual({ id: 'output', kind: 'output' });
+});
+
+it('任务 3 第 2 步把三行并排摆出来：信里给的、第 1 次取回的资料里写着的、第 2 次她填的单子；她没顺着查就不写', () => {
+  const pages = { [FORWARDING.form.url]: body(FORWARDING.form), [FORWARDING.renewal.url]: body(FORWARDING.renewal) };
+  const note = followNote(record([[FORWARDING.form.url], [FORWARDING.renewal.url], []], pages), RENEWAL_LETTER.first)!;
+  expect(note.rows).toEqual([
+    { label: '信里给的', text: '《转寄单填写说明》的网址' },
+    { label: '第 1 次取回的资料里写着', text: FORWARDING.form.reference },
+    { label: '第 2 次她填的单子', text: `read_webpage ${FORWARDING.renewal.url}` },
+  ]);
+  expect(note.lines).toHaveLength(2); expect(note.lines[0]).toContain('只能读完一份，再去取下一份'); expect(note.lines[1]).toContain('不能把几个 LLM Call 排成一串');
+  // 第一次读失败、第二次重读才读到的：数的是她真的填单子的那两次。
+  const retried = followNote(record([[FORWARDING.form.url], [FORWARDING.form.url], [FORWARDING.renewal.url], []], pages), RENEWAL_LETTER.first)!;
+  expect(retried.rows!.map(row => row.label)).toEqual(['信里给的', '第 1 次取回的资料里写着', '第 3 次她填的单子']);
+  // 两份一起要的（第二份是猜的），没有哪张单子上的网址是读出来的。
+  expect(followNote(record([[FORWARDING.form.url, FORWARDING.renewal.url], []], pages), RENEWAL_LETTER.first)).toBeNull();
+  expect(followNote(null, RENEWAL_LETTER.first)).toBeNull();
+  // 这一步要切到“第 2 次”才算看过；“帮我做这一步”也翻到那一次。
+  const step = four.tasks[3]!.steps[1]!;
+  expect(step.sight).toEqual({ id: 'second-call', kind: 'llm.call', turn: 2 }); expect(step.help).toEqual({ does: 'open', kind: 'llm.call', tab: 'latest', turn: 2 });
+  const graph = demoGraph('build-loop'), unseen = guideView(four, at(4), now(graph, { passed: true, looked: true })), seen = guideView(four, at(4, { seen: ['second-call'] }), now(graph, { passed: true, seen: ['second-call'] }));
+  expect(unseen.steps[unseen.at]!.step.id).toBe('see-second'); expect(seen.steps.every(item => item.done)).toBe(true);
+});
+
+it('次数用完的卡片：任务 3、4 说清是哪条上限、去哪改；数字跟着运行设置走；前面的任务没有', () => {
+  const cards = four.failures!(5, 4);
+  expect(cards.MODEL_CALL_LIMIT).toMatchObject({ fix: 'limits', text: '这封信要叫她 4 次：三次取资料，一次回信。这一次她多取了一趟，4 次用完了，信还没回。在“运行设置”里把模型调用次数加到 5 或 6，再点“运行”。' });
+  expect(cards.TOOL_REQUEST_LIMIT!.text).toBe('这一趟一共只能取 4 次资料，读失败的也算。这一次她要的超过了剩下的次数，这一批都没去取。再点“运行”试一次。');
+  expect(cards.TOOL_CALL_LIMIT).toBe(cards.TOOL_REQUEST_LIMIT); expect(cards.TOOL_REQUEST_LIMIT!.fix).toBeUndefined();
+  expect(four.failures!(5, 3).MODEL_CALL_LIMIT!.text).toBe('这封信要叫她 4 次：三次取资料，一次回信。现在最多只叫她 3 次，不够，信还没回。在“运行设置”里把模型调用次数加到 4，再点“运行”。');
+  expect(four.failures!(5, 6).MODEL_CALL_LIMIT!.text).toContain('已经是最多的 6 次了');
+  expect(four.failures!(4, 4).MODEL_CALL_LIMIT!.text).toContain('这封信要叫她 3 次：两次取资料，一次回信。');
+  expect(four.failures!(2, 4)).toEqual({}); expect(four.failures!(1, 4)).toEqual({});
+  // 引导拿到这张卡：不是打不通，是圈数不够；按钮开的是运行设置。她说的是“圈数用完了”。
+  const limit = [{ code: 'MODEL_CALL_LIMIT', source: 'limit' as const, severity: 'error' as const, message: 'x', path: [], retryable: false }], trouble = runTrouble(limit, 'DeepSeek', false, () => '', cards);
+  expect(trouble).toMatchObject({ kind: 'limit', fix: 'limits', title: '圈数用完了，信还没回' });
+  expect(runTrouble(limit, 'DeepSeek', false, () => '').kind).not.toBe('limit');
+  expect(four.reaction({ task: 5, running: false, trouble: 'limit', again: false, fixed: false, passed: false, finished: false, done: false })).toBe('level-04/limit');
 });

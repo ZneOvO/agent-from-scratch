@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDB } from 'idb';
-import { fixtureCanvasService, fixtureCanvas, fixtureUnrolledGraph, fixtureEditor, canvasNode, canvasEdge, FIXTURE_WORKSPACE, teachFixtureCanvas, unlockFixturePrerequisites } from '../../../tests/fixtures/canvas';
+import { fixtureAskedUrls, fixtureCards, fixtureCanvasService, fixtureCanvas, fixtureUnrolledGraph, fixtureEditor, canvasNode, canvasEdge, FIXTURE_WORKSPACE, teachFixtureCanvas, unlockFixturePrerequisites } from '../../../tests/fixtures/canvas';
 import type { CanvasStartRequest } from '@agent-learning/contracts';
-import { CANVAS_LEVEL_IDS, LOOP_TWO_PAGES, TOOL_LETTERS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
+import { CANVAS_LEVEL_IDS, LOOP_CHAIN_TWO, TOOL_LETTERS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
+import { FORWARDING, FORWARDING_CHAIN } from '../../../packages/levels/src/forwarding-chain';
 import { STATION_CABINET } from '../../../packages/levels/src/station-cabinet';
 import { gradeCanvasRun } from '../../../packages/evaluation/src/canvas';
 import type { FixtureBehavior } from '../../../tests/fixtures/canvas';
@@ -12,7 +13,7 @@ const fixtures: Harness[] = [];
 afterEach(async () => { for (const h of fixtures.splice(0)) { await h.close(); await h.remove(); } });
 async function setup(options: Parameters<typeof fixtureCanvasService>[0] = {}) { const h = await fixtureCanvasService(options); fixtures.push(h); return h; }
 const teach = teachFixtureCanvas;
-const caseRequest = (h: Harness, levelId: string, caseId: string, value = fixtureCanvas(levelId)) => h.request(levelId, { kind: 'case', taskSetVersion: '8.0.0', caseId }, value);
+const caseRequest = (h: Harness, levelId: string, caseId: string, value = fixtureCanvas(levelId)) => h.request(levelId, { kind: 'case', taskSetVersion: '9.0.0', caseId }, value);
 
 describe('trusted persistent canvas Run and four public tasks', () => {
   it('runs all 1/1/1/1 tasks, accumulates only this method and evaluates with zero external calls', async () => {
@@ -46,7 +47,7 @@ describe('trusted persistent canvas Run and four public tasks', () => {
     // 第四关也不用先做完练习；但三轮练习还是一轮一轮来。
     const h = await setup(); await unlockFixturePrerequisites(h, 'build-loop');
     expect((await h.service.teachingProgress('build-loop')).readyForCases).toBe(true);
-    await expect(h.service.start(h.sessionId, h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_TWO_PAGES.input.task.currentInput), history: [] }))).rejects.toMatchObject({ code: 'TEACHING_ROUND_LOCKED' });
+    await expect(h.service.start(h.sessionId, h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_CHAIN_TWO.input.task.currentInput), history: [] }))).rejects.toMatchObject({ code: 'TEACHING_ROUND_LOCKED' });
     await teach(h, 'build-loop');
     expect((await h.service.teachingProgress('build-loop')).readyForCases).toBe(true);
     expect((await h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'build-loop')).completion).toBeNull();
@@ -91,23 +92,23 @@ describe('trusted persistent canvas Run and four public tasks', () => {
   it('makes start idempotent, checks expected identities, and keeps layout and task selection outside method identity', async () => {
     const h = await setup(); await teach(h, 'build-loop');
     // 第三轮练习（两份资料）和正式题（三份资料）用同一张图：方案相同，输入不同。
-    const body = h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_TWO_PAGES.input.task.currentInput), history: [] }), before = h.counts();
+    const body = h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_CHAIN_TWO.input.task.currentInput), history: [] }), before = h.counts();
     const [a, b] = await Promise.all([h.service.start(h.sessionId, body), h.service.start(h.sessionId, body)]); await h.service.drain();
     expect(a.handle.runId).toBe(b.handle.runId);
     const run = await h.service.getRun(h.sessionId, FIXTURE_WORKSPACE, a.handle.runId);
     // 两次开始只跑了一次：模型调用的次数就是这一次运行自己的。
     expect(h.counts().model - before.model).toBe(run.report!.calls.filter(call => call.kind === 'model').length);
     await expect(h.service.evaluate(h.sessionId, run.runId, { canvasVersion: '2.0.0', workspaceId: FIXTURE_WORKSPACE, methodHash: `sha256:${'0'.repeat(64)}`, input: run.input, requestId: crypto.randomUUID(), editorState: fixtureEditor })).rejects.toMatchObject({ code: 'METHOD_MISMATCH' });
-    const second = await h.service.compile(h.sessionId, caseRequest(h, 'build-loop', 'loop-three-pages'));
+    const second = await h.service.compile(h.sessionId, caseRequest(h, 'build-loop', 'loop-chain-three'));
     if (!second.ok) throw Error('compile'); expect(second.method.methodHash).toBe(run.method.methodHash); expect(second.inputIdentity).not.toEqual(run.input);
-    expect((await h.service.latest(h.sessionId, FIXTURE_WORKSPACE, caseRequest(h, 'build-loop', 'loop-three-pages'))).run).toBeNull();
+    expect((await h.service.latest(h.sessionId, FIXTURE_WORKSPACE, caseRequest(h, 'build-loop', 'loop-chain-three'))).run).toBeNull();
     expect((await h.service.latest(h.sessionId, FIXTURE_WORKSPACE, body)).run?.runId).toBe(run.runId);
     await expect(h.service.evaluate(h.sessionId, run.runId, { canvasVersion: '2.0.0', workspaceId: FIXTURE_WORKSPACE, methodHash: run.method.methodHash, input: second.inputIdentity, requestId: crypto.randomUUID(), editorState: fixtureEditor })).rejects.toMatchObject({ code: 'INPUT_MISMATCH' });
     const editor = { ...fixtureEditor, positions: { current: { x: 100, y: 200 } } };
     expect((await h.evaluate(run.runId, editor)).judgment.outcome).toBe('success');
-    const secondRun = await h.run(caseRequest(h, 'build-loop', 'loop-three-pages')); const completed = await h.evaluate(secondRun.runId, editor);
+    const secondRun = await h.run(caseRequest(h, 'build-loop', 'loop-chain-three')); const completed = await h.evaluate(secondRun.runId, editor);
     expect(completed.completion?.editorState).toEqual(editor);
-    const stale = { ...body, target: { kind: 'case', taskSetVersion: '1.0.0', caseId: 'loop-three-pages' } } satisfies CanvasStartRequest;
+    const stale = { ...body, target: { kind: 'case', taskSetVersion: '1.0.0', caseId: 'loop-chain-three' } } satisfies CanvasStartRequest;
     await expect(h.service.start(h.sessionId, stale)).rejects.toMatchObject({ code: 'TASK_VERSION_MISMATCH' });
   });
   it('rejects wrong answers or missing mechanisms in each of the four public cases without evaluation calls', async () => {
@@ -146,7 +147,7 @@ describe('trusted persistent canvas Run and four public tasks', () => {
   });
   it('detects forged call associations and absent transport proof, while persistent authentication rejects uploaded edits', async () => {
     const h = await setup(); await teach(h, 'build-loop');
-    const run = await h.run(caseRequest(h, 'build-loop', 'loop-three-pages'));
+    const run = await h.run(caseRequest(h, 'build-loop', 'loop-chain-three'));
     const saved = await h.store.get(run.runId); if (!saved?.payload) throw Error('payload');
     const forged = structuredClone(saved.payload); forged.evidence.toolCalls[0]!.result.tool_call_id = 'invented-tool-call';
     expect(gradeCanvasRun(forged, getCanvasTaskSet('build-loop')!.cases[0]!).diagnostics.map(d => d.code)).toContain('TOOL_SOURCE_INVALID');
@@ -154,9 +155,43 @@ describe('trusted persistent canvas Run and four public tasks', () => {
     expect(gradeCanvasRun(missing, getCanvasTaskSet('build-loop')!.cases[0]!).outcome).toBe('inconclusive');
     expect((await h.evaluate(run.runId)).judgment.outcome).toBe('success');
   });
-  it('retains complete long tool bodies for round-two continuation and all three-page loop context', async () => {
+  it('第四关顺着查：猜错一个网址不挡，卡上多写不扣；一次要齐、少读一份、卡写错都不过', async () => {
+    const behavior: FixtureBehavior = {}, h = await setup({ behavior }); await teach(h, 'build-loop');
+    const urls = FORWARDING_CHAIN.map(page => page.url), all = Object.fromEntries(FORWARDING_CHAIN.flatMap(page => page.facts.map(fact => [fact.field, fact.answer])));
+    const judge = async () => {
+      const run = await h.run(caseRequest(h, 'build-loop', 'loop-chain-three')); expect(run.status, JSON.stringify(run.report?.diagnostics)).toBe('completed');
+      const before = h.counts(), result = await h.evaluate(run.runId); expect(h.counts()).toEqual(before);
+      return { outcome: result.judgment.outcome, codes: result.judgment.diagnostics.map(d => d.code), messages: result.judgment.diagnostics.map(d => d.message), run };
+    };
+    const written = (cards: (asked: string[]) => unknown) => (body: Parameters<NonNullable<FixtureBehavior['answer']>>[0]) => { const asked = fixtureAskedUrls(body); return urls.every(url => asked.includes(url)) ? JSON.stringify({ cards: cards(asked) }) : null; };
+
+    // 一次就把三份一起要了（后两份是猜的）：三份都读到了，卡也对，可不是顺着查的。第 1 次回复 3 条请求，以前会被“每次最多两条”拦下，现在照样执行。
+    behavior.toolPlan = body => fixtureAskedUrls(body).length ? [] : urls;
+    const guessed = await judge(); expect(guessed.outcome).toBe('failure'); expect(guessed.codes).toEqual(['CHAIN_FOLLOW_REQUIRED', 'CHAIN_FOLLOW_REQUIRED']);
+    expect(guessed.messages[0]).toContain('《转寄单填写说明》的网址信里没有，要先读到《搬家转寄办法》才知道');
+    // 读了两份就回信：第三份没读到，卡也少一张。
+    behavior.toolPlan = body => fixtureAskedUrls(body).length >= 2 ? [] : null;
+    const short = await judge(); expect(short.outcome).toBe('failure'); expect(short.codes).toContain('CHAIN_PAGE_MISSING');
+    expect(short.messages.find(message => message.includes('《转寄续办办法》这次没有读到'))).toContain('它的网址写在《转寄单填写说明》里');
+    // 第一次除了信里那一份，还猜了一个不存在的网址：那一条读不到，运行不作废，后面照样顺着查，能过。4 次工具调用正好用完。
+    behavior.toolPlan = body => fixtureAskedUrls(body).length ? null : [urls[0]!, 'https://yizhan.example/notice/guess0000'];
+    const tolerant = await judge(); expect(tolerant.outcome, JSON.stringify(tolerant.messages)).toBe('success');
+    const saved = await h.store.get(tolerant.run.runId); expect(saved?.payload?.evidence.toolCalls.map(call => call.result.status)).toEqual(['success', 'error', 'success', 'success']);
+    delete behavior.toolPlan;
+    // 每张卡把六项都抄上：多写不扣，只核对这份资料自己的两项。
+    behavior.answer = written(asked => fixtureCards(asked).map(card => ({ ...card, answers: all })));
+    expect((await judge()).outcome).toBe('success');
+    // 第三份的卡把钱数写错。
+    behavior.answer = written(asked => fixtureCards(asked).map(card => card.sourceUrl === FORWARDING.renewal.url ? { ...card, answers: { ...card.answers, renewalFee: 3 } } : card));
+    const wrong = await judge(); expect(wrong.outcome).toBe('failure'); expect(wrong.codes).toEqual(['CARD_ANSWER']); expect(wrong.messages[0]).toContain('《转寄续办办法》这张卡的 answers.renewalFee 现在是 3，应该是 2');
+    // 卡片外面包了代码块：不是纯 JSON。
+    behavior.answer = written(asked => fixtureCards(asked)); const plain = behavior.answer;
+    behavior.answer = body => { const text = plain(body); return text === null ? null : '```json\n' + text + '\n```'; };
+    expect((await judge()).codes).toEqual(['CARDS_JSON']);
+  }, 120_000);
+  it('retains complete long tool bodies for round-two continuation and all three-page chain context', async () => {
     const h = await setup({ behavior: { pageTextCharacters: 45_000 } }); await teach(h, 'build-loop');
-    const run = await h.run(caseRequest(h, 'build-loop', 'loop-three-pages'));
+    const run = await h.run(caseRequest(h, 'build-loop', 'loop-chain-three'));
     expect(run.status, JSON.stringify(run.report?.diagnostics)).toBe('completed'); expect((await h.evaluate(run.runId)).judgment.outcome).toBe('success');
     const bodySizes = h.requests.filter(r => r.body).map(r => Buffer.byteLength(JSON.stringify(r.body)));
     expect(Math.max(...bodySizes)).toBeGreaterThan(130_000); expect(Math.max(...bodySizes)).toBeLessThan(512 * 1024);

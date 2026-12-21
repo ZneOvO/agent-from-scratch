@@ -37,7 +37,7 @@ export function demoDraft(workspaceId: string, levelId: Exclude<CanvasLevelId, '
   // 这里不导入引导的代码：它连着台词，演示脚本这一边不能碰。导入借练习第 1 轮的位置，和 levels/canvas 的 taskTarget 算的一样。
   // 第三关的工具定义要在任务 2 里填好再确认，所以开头不算确认过。
   const previous = CANVAS_LEVEL_IDS[CANVAS_LEVEL_IDS.indexOf(levelId) - 1]!;
-  const letter = levelId === 'compose-messages' ? COMPOSE_LETTERS.badge.text : levelId === 'call-tools' ? TOOL_LETTERS.mailing.text : LOOP_LETTERS.three.text;
+  const letter = levelId === 'compose-messages' ? COMPOSE_LETTERS.badge.text : levelId === 'call-tools' ? TOOL_LETTERS.mailing.text : LOOP_LETTERS.moving.text;
   const draft = newCanvasLearningDraft(connection, letter, demoDocument(demoGraph(previous)));
   const ready: CanvasLearningDraft = { ...draft, round: 1, caseId: null, teachingState: { ...draft.teachingState, guide: { task: 1, looked: false, finished: false } }, tool: { ...draft.tool, confirmed: levelId !== 'call-tools' }, connectionSelections: { model: { connection, preference: { savedConnectionId: connection.id, autoRestore: true } } } };
   // 标明输出上限已经检查过。不标的话，页面第一次打开草稿会再检查一遍。

@@ -4,6 +4,7 @@ import type { BuildRules, FixedInput, FlowSpec, InputRef, Message, NodeSpec, Run
 import { EMPTY_ENDPOINT, EMPTY_MODEL, ref } from './connect-model';
 import { normalizeTaskUrl, TOOL_PARAMETERS, webpageDeclaration } from './call-tools';
 import { STATION_CABINET } from './station-cabinet';
+import { RENEWAL_LETTER, forwardingLetterText } from './forwarding-chain';
 
 export type BuildLoopRound = 1 | 2 | 3;
 /** 第四关练习和第五关两个会话读的资料：《寄信须知》《线路时刻表》。键是主题名。 */
@@ -12,13 +13,19 @@ export const BUILD_LOOP_SYSTEM = '你是网页阅读助手。使用 read_webpage
 export const BUILD_LOOP_PROMPTS = Object.freeze({
   1: `请使用 read_webpage 读取《${STATION_CABINET.mailing.name}》：${BUILD_LOOP_URLS.mailing}，只提出一次工具请求。本轮只读取，不总结。`,
   2: '根据刚才实际返回的网页正文，写一段简短的寄信提醒，说清一封平信最重多少克、哪些东西不能装进信封。本轮不要再读取网页。',
-  3: `请实际读取《${STATION_CABINET.mailing.name}》${BUILD_LOOP_URLS.mailing} 和《${STATION_CABINET.timetable.name}》${BUILD_LOOP_URLS.timetable}，然后只输出纯 JSON：{"cards":[{"topic":"mailing","title":"实际标题","sourceUrl":"实际来源URL","notes":"非空简短笔记","answers":{"maxLetterGrams":一封平信最重多少克,"liquidAllowed":信封里能不能装液体}},{"topic":"timetable","title":"实际标题","sourceUrl":"实际来源URL","notes":"非空简短笔记","answers":{"harborRunsPerDay":码头线每天发几班,"foothillRunsOnSunday":山脚线周日发不发车}}]}。使用 JSON 数字和布尔值，不要代码围栏或解释。`
+  // 第 3 轮是续办的信：只给《转寄单填写说明》的网址，《转寄续办办法》的网址要读了才知道。
+  3: forwardingLetterText(RENEWAL_LETTER)
 });
 const nonempty = z.string().refine(value => Boolean(value.trim()), '必须非空');
-export const KnowledgeCardsSchema = z.strictObject({ cards: z.array(z.discriminatedUnion('topic', [
-  z.strictObject({ topic: z.literal('mailing'), title: z.string(), sourceUrl: z.url(), notes: nonempty, answers: z.strictObject({ maxLetterGrams: z.literal(20), liquidAllowed: z.literal(false) }) }),
-  z.strictObject({ topic: z.literal('timetable'), title: z.string(), sourceUrl: z.url(), notes: nonempty, answers: z.strictObject({ harborRunsPerDay: z.literal(3), foothillRunsOnSunday: z.literal(false) }) })
-])).length(2).refine(cards => new Set(cards.map(card => card.topic)).size === 2, '两张卡必须分别覆盖两 topic') });
+const sameUrl = (a: string, b: string) => normalizeTaskUrl(a) === normalizeTaskUrl(b);
+/** 第 3 轮的资料卡：一份资料一张，按 sourceUrl 认是哪一份；这份资料的两项答案要在这张卡里，多写的项不看。 */
+export const KnowledgeCardsSchema = z.object({ cards: z.array(z.object({ title: z.string(), sourceUrl: z.url(), notes: nonempty, answers: z.record(z.string(), z.unknown()) })).length(RENEWAL_LETTER.chain.length) }).superRefine((value, context) => {
+  for (const material of RENEWAL_LETTER.chain) {
+    const cards = value.cards.map((card, index) => ({ card, index })).filter(item => sameUrl(item.card.sourceUrl, material.url));
+    if (cards.length !== 1) { context.addIssue({ code: 'custom', path: ['cards'], message: `《${material.name}》要正好一张卡，sourceUrl 填它的网址` }); continue; }
+    for (const fact of material.facts) if (cards[0]!.card.answers[fact.field] !== fact.answer) context.addIssue({ code: 'custom', path: ['cards', cards[0]!.index, 'answers', fact.field], message: `应该是 ${JSON.stringify(fact.answer)}` });
+  }
+});
 export type KnowledgeCards = z.infer<typeof KnowledgeCardsSchema>;
 export function parseKnowledgeCards(text: string) {
   let value: unknown;
@@ -135,13 +142,13 @@ export function buildLoopProjectedGroup(inputMessages: Message[], response: Para
   return [...structuredClone(inputMessages), structuredClone(actual.message), ...(actual.message.tool_calls ?? []).map(request => ({ role: 'tool' as const, tool_call_id: request.id, content: projectToolResult(results.find(result => result.tool_call_id === request.id)!) }))];
 }
 export function knowledgeCardsForDisplay(cards: KnowledgeCards['cards'], pages: { requestedUrl: string; finalUrl: string; title: string }[]) {
-  return cards.map(card => ({ ...card, title: pages.find(page => normalizeTaskUrl(page.requestedUrl) === normalizeTaskUrl(BUILD_LOOP_URLS[card.topic]) && normalizeTaskUrl(page.finalUrl) === normalizeTaskUrl(card.sourceUrl))?.title ?? '' }));
+  return cards.map(card => ({ ...card, title: pages.find(page => sameUrl(page.requestedUrl, card.sourceUrl) || sameUrl(page.finalUrl, card.sourceUrl))?.title ?? '' }));
 }
 export const buildLoopLevel = LevelManifestSchema.parse({ id: 'build-loop', version: '1.0.0', contractVersion: '1.0.0', title: '搭建循环', prerequisites: ['call-tools'],
   teaching: { objective: '显式回传工具消息，并依据模型请求控制循环', instructions: ref('build-loop-guide'), hints: [ref('build-loop-hint-1'), ref('build-loop-hint-2'), ref('build-loop-hint-3')], firstVisitPrompt: '模型如何看到工具结果，何时继续、何时结束？' },
   starter: { template: buildLoopSkeleton(1), imports: [{ fromLevelId: 'call-tools', select: 'modelBindings', capabilityRefs: [] }, { fromLevelId: 'call-tools', select: 'messageStructure', capabilityRefs: [] }, { fromLevelId: 'call-tools', select: 'capabilities', capabilityRefs: [ref('tools.requests'), ref('tools.execute')] }] },
   authoring: { view: { kind: 'build-loop', version: '1.0.0' }, rules: buildLoopRules(3, 6) },
-  challenge: { goal: '本次真实读取两份驿站资料并输出两张正确资料卡', restrictions: ['前两轮只有教学，第三轮一次运行即评测，不额外评分模型调用', '两卡按 topic 区分；平信最重 20 克，信封里不能装液体，码头线每天 3 班，山脚线周日不发车；notes 非空', '模型调用默认 4，可调 2–6；一次运行工具总处理最多 4', `单模型最多 ${TOOL_LOOP_FIXED_LIMITS.modelTimeoutMs / 1000} 秒没有新内容/${TOOL_LOOP_FIXED_LIMITS.maxOutputTokens} tokens，单工具 ${TOOL_LOOP_FIXED_LIMITS.toolTimeoutMs / 1000} 秒，整体 ${TOOL_LOOP_FIXED_LIMITS.maxDurationMs / 1000} 秒；完整 wire messages ${TOOL_LOOP_FIXED_LIMITS.maxContextCodePoints} code points，超限不裁剪`, '正文 HTTP/Readability 完整回传；模型自述、跨 run 证据、旧教学来源不能替代本次读取'], limits: toolLoopLimits(6) },
+  challenge: { goal: '信里只给一份资料的网址，顺着资料里写的网址读到第二份，输出两张正确资料卡', restrictions: ['前两轮只有教学，第三轮一次运行即评测，不额外评分模型调用', '两卡按 sourceUrl 区分；转寄单要在搬家前 2 天交，不能托人代交，续办一次 2 元，过了期不能续办；notes 非空', '模型调用默认 4，可调 2–6；一次运行工具总处理最多 4', `单模型最多 ${TOOL_LOOP_FIXED_LIMITS.modelTimeoutMs / 1000} 秒没有新内容/${TOOL_LOOP_FIXED_LIMITS.maxOutputTokens} tokens，单工具 ${TOOL_LOOP_FIXED_LIMITS.toolTimeoutMs / 1000} 秒，整体 ${TOOL_LOOP_FIXED_LIMITS.maxDurationMs / 1000} 秒；完整 wire messages ${TOOL_LOOP_FIXED_LIMITS.maxContextCodePoints} code points，超限不裁剪`, '正文 HTTP/Readability 完整回传；模型自述、跨 run 证据、旧教学来源不能替代本次读取'], limits: toolLoopLimits(6) },
   scenario: ref('build-loop-input'), evaluator: ref('build-loop-cards'), evaluation: { trials: 1, requiredSuccesses: 1 }, rewards: [{ id: 'messages.appendToolResults', version: TOOL_LOOP_VERSION }, ref('state.write'), ref('branch'), { id: 'tool.loop', version: TOOL_LOOP_VERSION }], allowedPurposes: ['teaching', 'evaluation'] });
 export const buildLoopTeaching: TeachingContent = { ...ref('build-loop-guide'), title: '从回传到自动循环', images: [], markdown: `# 三轮搭建真实循环\n第一轮接 append 的 messages、response、results 数据线，保留原助手工具请求 ID，输出实际回传后的历史；自动历史开关不会补线。第二轮保存第一轮消息组后进入公开的 messages.resume 路径，接 continue.messages，观察发送的完整 messages，获得单页笔记；不会再执行第一轮工具。第三轮从全新两页任务开始，平台将一次性边界迁移为可见状态节点，复用已学模型、工具与回传。选择“模型响应是否包含工具请求”，连接有请求→执行→回传→保存→继续，无请求→结束。\n模型上限默认4，仅允许2–6；一次运行工具总处理4。完整 wire messages ${TOOL_LOOP_FIXED_LIMITS.maxContextCodePoints} Unicode code points，输出${TOOL_LOOP_FIXED_LIMITS.maxOutputTokens}tokens，单模型${TOOL_LOOP_FIXED_LIMITS.modelTimeoutMs / 1000}秒、工具${TOOL_LOOP_FIXED_LIMITS.toolTimeoutMs / 1000}秒、整体${TOOL_LOOP_FIXED_LIMITS.maxDurationMs / 1000}秒。依据 n01 的真实两页测量配置，不静默裁剪。\n第三轮完整 JSON 必须含 mailing 与 timetable 两张卡、非空 notes 和四个准确答案。卡片标题取可信网页标题；失败可手动重试新任务，旧轨迹保留。只有第三轮正式 evaluation 产生通关结果，同次判定不再调用模型。` };
 export const buildLoopHints: TeachingContent[] = [

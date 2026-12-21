@@ -1,6 +1,6 @@
-import { MessageSchema, ModelRequestSchema, ModelResponseSchema, WebpageResultSchema, projectToolResult, sha256Hex, utf8ByteLength } from '@agent-learning/contracts';
+import { MessageSchema, ModelRequestSchema, ModelResponseSchema, WebpageResultSchema, projectToolResult, sha256Hex, toolFailureDisposition, utf8ByteLength } from '@agent-learning/contracts';
 import type { CallRecord, CanvasSourceMap, Diagnostic, ExecutionEvidence, FixedInput, JsonObject, JsonValue, MethodRevision, ModelResponse, PreparedRun, RunReport } from '@agent-learning/contracts';
-import { LOOP_TWO_PAGES, type CanvasTask } from '../../levels/src/canvas-tasks';
+import { LOOP_CHAIN_TWO, type CanvasTask } from '../../levels/src/canvas-tasks';
 import { STATION_CABINET } from '../../levels/src/station-cabinet';
 
 const same = (a: unknown, b: unknown): boolean => stable(a) === stable(b);
@@ -32,11 +32,14 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
     visit(a); return [...found.values()];
   };
   const fullCalls = payload.calls;
+  // 第四关的第 3 轮和正式题：读失败的那次只要是能交回模型的那种失败（比如网址不在网页库里），就不挡核对；回执有没有交回给她，下面照查。
+  const chainRun = s.levelId === 'build-loop' && (s.target.kind === 'case' || s.target.round === 3);
+  const returnedFailure = (callId: string) => chainRun && e.toolCalls.some(call => call.result.callId === callId && call.result.status === 'error' && toolFailureDisposition(call.result.error) === 'recoverable');
   if (report.status !== 'completed') add('RUN_NOT_COMPLETED', '这次运行没有正常结束，结果不完整，请重新运行。');
   if (report.runId !== e.runId || fullCalls.length !== report.calls.length || new Set(fullCalls.map(c => c.record.callId)).size !== fullCalls.length) add('CALL_EVIDENCE_MISSING', '没找到这次运行完整的调用记录，请重新运行。');
   for (const call of fullCalls) {
     const c = call.record;
-    if (!same(c, report.calls.find(item => item.callId === c.callId)) || c.runId !== report.runId || c.origin !== s.origin || c.status !== 'completed' || !c.completedAt || !c.resultRef || c.error || c.finishReason === 'length') add('CALL_NOT_COMPLETE', c.kind === 'tool' && c.error ? '有一次工具调用没有成功，所以这次运行不能评测。请重新运行；如果是读网页失败，请确认要读的是课程里给出的网址。' : '这次调用没有完整结束，回复可能被截断了。请重新运行；还是不行，就把 LLM Call 的单次回复上限调大，或者把思考强度调低。');
+    if (!same(c, report.calls.find(item => item.callId === c.callId)) || c.runId !== report.runId || c.origin !== s.origin || !c.completedAt || !c.resultRef || (c.kind === 'tool' && returnedFailure(c.callId) ? !c.error : c.status !== 'completed' || c.error || c.finishReason === 'length')) add('CALL_NOT_COMPLETE', c.kind === 'tool' && c.error ? '有一次工具调用没有成功，所以这次运行不能评测。请重新运行；如果是读网页失败，请确认要读的是课程里给出的网址。' : '这次调用没有完整结束，回复可能被截断了。请重新运行；还是不行，就把 LLM Call 的单次回复上限调大，或者把思考强度调低。');
     for (const [value, ref] of [[call.request, c.requestRef], [call.response, c.resultRef]] as const) if (!ref || sha256Hex(JSON.stringify(value)) !== ref.digest || utf8ByteLength(JSON.stringify(value)) !== ref.byteLength) add('CALL_CONTENT_INVALID', '这次调用的记录对不上，请重新运行。');
   }
   for (const call of e.modelCalls) {
@@ -81,7 +84,10 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
     const transport = row?.request && typeof row.request === 'object' && !Array.isArray(row.request) ? row.request : null;
     let url: unknown;
     try { url = JSON.parse(call.invocation.request.function.arguments).url; } catch { /* Report below. */ }
-    if (!a || kind(a) !== 'tools.execute' || !response || !original || original.activationId !== response.activationId || !isLinked(a, 'toolRequests', original, 'toolRequests') || !same(a.inputs.toolRequests, response.response) || call.invocation.request.function.name !== 'read_webpage' || call.result.tool_call_id !== call.invocation.request.id || !row || row.record.kind !== 'tool' || row.record.activationId !== call.activationId || !same(transport?.request, call.invocation) || !same(transport?.binding, s.prepared.bindings.find(b => b.bindingId === call.invocation.bindingId)) || !same(row.response, call.result) || !page?.success || !page.data.title.trim() || !page.data.textContent.trim() || page.data.callId !== call.result.callId || normalize(url) !== normalize(page.data.requestedUrl) || page.data.contentDigest !== sha256Hex(JSON.stringify({ title: page.data.title, textContent: page.data.textContent, blocks: page.data.blocks }))) add('TOOL_SOURCE_INVALID', 'Tool Use 要执行模型这次提出的请求，并成功读到网页：检查 LLM Call 的“工具请求”有没有连到 Tool Use。', a);
+    if (!a || kind(a) !== 'tools.execute' || !response || !original || original.activationId !== response.activationId || !isLinked(a, 'toolRequests', original, 'toolRequests') || !same(a.inputs.toolRequests, response.response) || call.invocation.request.function.name !== 'read_webpage' || call.result.tool_call_id !== call.invocation.request.id || !row || row.record.kind !== 'tool' || row.record.activationId !== call.activationId || !same(transport?.request, call.invocation) || !same(transport?.binding, s.prepared.bindings.find(b => b.bindingId === call.invocation.bindingId)) || !same(row.response, call.result)) add('TOOL_SOURCE_INVALID', 'Tool Use 要执行模型这次提出的请求，并成功读到网页：检查 LLM Call 的“工具请求”有没有连到 Tool Use。', a);
+    // 读失败、回执能交回模型的那次：不算读到了网页，也不挡核对。
+    else if (call.result.callId && returnedFailure(call.result.callId)) continue;
+    else if (!page?.success || !page.data.title.trim() || !page.data.textContent.trim() || page.data.callId !== call.result.callId || normalize(url) !== normalize(page.data.requestedUrl) || page.data.contentDigest !== sha256Hex(JSON.stringify({ title: page.data.title, textContent: page.data.textContent, blocks: page.data.blocks }))) add('TOOL_SOURCE_INVALID', 'Tool Use 要执行模型这次提出的请求，并成功读到网页：检查 LLM Call 的“工具请求”有没有连到 Tool Use。', a);
     else pages.push({ page: page.data, activation: a, response: response.response });
   }
   if (requestOnly) {
@@ -142,29 +148,44 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
         if (!returned) add('LOOP_RETURN_HISTORY', '工具结果要经过历史回传交回给模型，并通过循环历史让下一次模型调用看到。', appended);
       }
       if (pages.length === 0 || models.length < 2 || models.length > s.method.limits.maxModelCalls || e.toolCalls.length > s.method.limits.maxToolCalls) add('LOOP_CALL_LIMITS', `循环里要真的执行工具、再调用模型，并且不超过上限：一次运行工具最多 ${s.method.limits.maxToolCalls} 次，模型次数不超过运行设置里的值。`);
-      const cardTask = task ?? (teaching && round === 3 ? LOOP_TWO_PAGES : null);
-      if (cardTask) gradeCards(cardTask.expected, report.outputs.result, pages.map(p => p.page), diagnostics, output && visible(output));
+      const cardTask = task ?? (teaching && round === 3 ? LOOP_CHAIN_TWO : null);
+      if (cardTask) {
+        const chain = chainPages(cardTask.expected);
+        // 顺着引用去查：除了第一份，后面每一份的网址都要是她从取回的资料里读到的。
+        for (const [at, item] of chain.entries()) {
+          const read = pages.find(p => normalize(p.page.requestedUrl) === normalize(item.url)), before = chain[at - 1];
+          if (!read) { add('CHAIN_PAGE_MISSING', before ? `《${item.name}》这次没有读到。它的网址写在《${before.name}》里。` : `《${item.name}》这次没有读到。它的网址就在信里。`, undefined, ['pages', at]); continue; }
+          if (!before) continue;
+          const asked = models.find(m => m.response.message.tool_calls?.some(t => { try { return normalize(JSON.parse(t.function.arguments).url) === normalize(item.url); } catch { return false; } }));
+          if (!asked || !asked.request.messages.some(message => message.role === 'tool' && typeof message.content === 'string' && message.content.includes(item.url))) add('CHAIN_FOLLOW_REQUIRED', `《${item.name}》的网址信里没有，要先读到《${before.name}》才知道。这一次她在读到之前就去取了。把系统提示里写的网址去掉，让她自己顺着查。`, asked && activation(asked.activationId), ['pages', at]);
+        }
+        gradeCards(chain, report.outputs.result, pages.map(p => p.page), diagnostics, output && visible(output));
+      }
     }
   }
   return diagnostics.length ? { outcome: 'failure', summary: diagnostics[0]!.message, diagnostics } : { outcome: 'success', summary: teaching ? '这一轮练习通过了。' : '这道题通过了。', diagnostics: [] };
 }
 function normalize(value: unknown): string | null { try { if (typeof value !== 'string') return null; const url = new URL(value); if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null; url.hash = ''; return url.href; } catch { return null; } }
 function parseObject(value: unknown): JsonObject | null { try { if (typeof value !== 'string') return null; const parsed: unknown = JSON.parse(value); return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as JsonObject : null; } catch { return null; } }
-function gradeCards(expected: JsonObject, text: JsonValue | undefined, pages: ReturnType<typeof WebpageResultSchema.parse>[], diagnostics: Diagnostic[], nodeId?: string) {
-  const object = parseObject(text), cards = object?.cards, requirements = Array.isArray(expected.pages) ? expected.pages : [];
-  if (!Array.isArray(cards) || cards.length !== requirements.length) { diagnostics.push(problem('CARDS_JSON', `回答要是一个 JSON 对象，cards 里正好 ${requirements.length} 张卡片，前后不能有别的文字。`, nodeId, ['cards'])); return; }
-  const topics = new Set<unknown>();
-  for (const [index, raw] of cards.entries()) {
-    const card = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
-    const required = requirements.find(item => item && typeof item === 'object' && !Array.isArray(item) && item.topic === card?.topic);
-    if (!card || !required || typeof required !== 'object' || Array.isArray(required) || topics.has(card.topic)) { diagnostics.push(problem('CARD_TOPIC', '每个主题要正好一张卡片：topic 不能缺，也不能重复。', nodeId, ['cards', index, 'topic'])); continue; }
-    topics.add(card.topic);
-    for (const field of ['title', 'notes']) if (typeof card[field] !== 'string' || !String(card[field]).trim()) diagnostics.push(problem('CARD_TEXT', `${field} 不能为空。`, nodeId, ['cards', index, field]));
-    const page = pages.find(page => normalize(page.requestedUrl) === normalize(required.url));
-    if (!page || ![normalize(page.requestedUrl), normalize(page.finalUrl)].includes(normalize(card.sourceUrl))) diagnostics.push(problem('CARD_SOURCE', 'sourceUrl 要填这次真的读到的网页地址。', nodeId, ['cards', index, 'sourceUrl']));
+interface ChainPage { name: string; url: string; answers: JsonObject }
+/** 题目里要读的几份资料，照引用的顺序。 */
+function chainPages(expected: JsonObject): ChainPage[] {
+  const pages = Array.isArray(expected.pages) ? expected.pages : [];
+  return pages.flatMap(item => item && typeof item === 'object' && !Array.isArray(item) && typeof item.name === 'string' && typeof item.url === 'string' && item.answers && typeof item.answers === 'object' && !Array.isArray(item.answers) ? [{ name: item.name, url: item.url, answers: item.answers }] : []);
+}
+/** 资料卡按 sourceUrl 认是哪份资料的：一份一张，这份资料的答案要在这张卡里，卡里多写的项不看。 */
+function gradeCards(chain: ChainPage[], text: JsonValue | undefined, pages: ReturnType<typeof WebpageResultSchema.parse>[], diagnostics: Diagnostic[], nodeId?: string) {
+  const object = parseObject(text), cards = object?.cards;
+  if (!Array.isArray(cards) || cards.length !== chain.length) { diagnostics.push(problem('CARDS_JSON', `回答要是一个 JSON 对象，cards 里正好 ${chain.length} 张卡片（读了几份就是几张），前后不能有别的文字。`, nodeId, ['cards'])); return; }
+  for (const item of chain) {
+    const page = pages.find(page => normalize(page.requestedUrl) === normalize(item.url));
+    const accepted = new Set([normalize(item.url), ...(page ? [normalize(page.requestedUrl), normalize(page.finalUrl)] : [])]);
+    const found = cards.flatMap((raw, index) => raw && typeof raw === 'object' && !Array.isArray(raw) && accepted.has(normalize(raw.sourceUrl)) ? [{ card: raw, index }] : []);
+    if (found.length !== 1) { diagnostics.push(problem('CARD_SOURCE', `《${item.name}》要正好一张卡，现在有 ${found.length} 张：这张卡的 sourceUrl 填这份资料的网址 ${item.url}。`, nodeId, ['cards'])); continue; }
+    const { card, index } = found[0]!;
+    for (const field of ['title', 'notes']) if (typeof card[field] !== 'string' || !String(card[field]).trim()) diagnostics.push(problem('CARD_TEXT', `《${item.name}》这张卡的 ${field} 不能为空。`, nodeId, ['cards', index, field]));
     const answers = card.answers && typeof card.answers === 'object' && !Array.isArray(card.answers) ? card.answers : null;
-    const expectedAnswers = required.answers && typeof required.answers === 'object' && !Array.isArray(required.answers) ? required.answers : {};
-    for (const [key, value] of Object.entries(expectedAnswers)) if (answers?.[key] !== value) diagnostics.push(problem('CARD_ANSWER', `${key} 现在是 ${JSON.stringify(answers?.[key])}，应该是 ${JSON.stringify(value)}（数字和 true/false 不要加引号）。`, nodeId, ['cards', index, 'answers', key]));
+    for (const [key, value] of Object.entries(item.answers)) if (answers?.[key] !== value) diagnostics.push(problem('CARD_ANSWER', `《${item.name}》这张卡的 answers.${key} 现在是 ${JSON.stringify(answers?.[key])}，应该是 ${JSON.stringify(value)}（数字和 true/false 不要加引号）。这个问题的答案写在《${item.name}》里，要写进它的卡。`, nodeId, ['cards', index, 'answers', key]));
   }
 }
 

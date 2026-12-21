@@ -44,9 +44,11 @@ export interface ComponentDetailsProps {
   /** 'dialog' holds the page (level 5). 'panel' sits beside an editable canvas and never traps focus. */
   presentation?: 'dialog' | 'panel';
   /** Panel only: a new identity moves to its tab without remounting the draft. */
-  request?: { tab: ComponentDetailsTab };
+  request?: { tab: ComponentDetailsTab; /** 本轮详情里直接翻到“第几次”；turnStamp 每请求一次变一次，同一次也能再翻回去。 */ turn?: number; turnStamp?: number };
   /** Panel only: the tab the learner chose, so moving to another component can keep it. */
   onTabChange?(tab: ComponentDetailsTab): void;
+  /** 本轮详情正摆着“第几次”；这次运行没执行到这个组件时是 null。引导用它知道学习者看没看到那一次。 */
+  onTurnChange?(ordinal: number | null): void;
   /** Panel only: whether the fields differ from what is saved. */
   onDirtyChange?(dirty: boolean): void;
   /** 跟着任务走的关卡：本轮用户消息里装着哪封信。写了就代替“这次的问题”。 */
@@ -172,7 +174,7 @@ function DetailsSelection(props: ComponentDetailsProps) {
       </section>
       <section className="detail-body" id={`${id}-latest`} role="tabpanel" aria-labelledby={`${id}-latest-tab`} hidden={tab !== 'latest'}>
         {props.readContext && <p className="detail-difference" role="status">{props.readContext}</p>}
-        <RunDetails key={props.view.run?.runId ?? 'none'} view={props.view} {...(props.onReadContent ? { readContent: props.onReadContent } : {})} />
+        <RunDetails key={props.view.run?.runId ?? 'none'} view={props.view} {...(props.request?.turn ? { turn: props.request.turn, turnStamp: props.request.turnStamp ?? 0 } : {})} {...(props.onTurnChange ? { onTurn: props.onTurnChange } : {})} {...(props.onReadContent ? { readContent: props.onReadContent } : {})} />
       </section>
       {props.leavePrompt
         ? <footer className="detail-footer detail-leave"><span role="alert">这个组件还有没保存的修改。</span><div><button onClick={props.leavePrompt.stay}>继续编辑</button><button className="detail-danger" onClick={props.leavePrompt.discard}>放弃修改</button></div></footer>
@@ -202,10 +204,15 @@ function SourceCard({ title, scope, children }: { title: string; scope: string; 
 }
 const runStatuses = { queued: '等待执行', running: '运行中', completed: '运行完成', failed: '运行失败', cancelled: '已停止', interrupted: '运行被中断' };
 const activationStatuses = { completed: '已完成', running: '执行中', failed: '执行失败', cancelled: '已停止', interrupted: '被中断了', partial: '记录不完整' };
-function RunDetails({ view, readContent }: { view: RunDetailModel; readContent?: ComponentDetailsProps['onReadContent'] }) {
+function RunDetails({ view, turn, turnStamp, onTurn, readContent }: { view: RunDetailModel; turn?: number; turnStamp?: number; onTurn?(ordinal: number | null): void; readContent?: ComponentDetailsProps['onReadContent'] }) {
   const [selected, setSelected] = useState<string | null>(null);
   const devInfo = useShowDevInfo();
+  // “帮我做这一步”要翻到第几次：请求一变就照它翻；学习者自己点的照样算数。
+  const wanted = turn === undefined ? undefined : view.activations.find(a => a.ordinal === turn)?.activationId;
+  useEffect(() => { if (wanted) setSelected(wanted); }, [wanted, turnStamp]);
   const run = view.run, activation = view.activations.find(a => a.activationId === selected) ?? view.activations[0];
+  const shown = activation?.ordinal ?? null;
+  useEffect(() => { onTurn?.(shown); }, [shown]);
   // A model call reads best as the conversation it was; its raw ports stay in the developer view.
   const conversational = Boolean(activation && !devInfo && (activation.modelCalls.length || activation.toolCalls.length));
   return <>

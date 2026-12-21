@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { openDB } from 'idb';
-import { LOOP_TWO_PAGES } from '../../../packages/levels/src/canvas-tasks';
+import { LOOP_CHAIN_TWO } from '../../../packages/levels/src/canvas-tasks';
 import { fixtureCanvas, fixtureCanvasService, FIXTURE_WORKSPACE, teachFixtureCanvas } from '../../../tests/fixtures/canvas';
 import type { CanvasCompletion } from '@agent-learning/contracts';
 import type { CanvasStoredRun } from '../src/local-backend/store';
@@ -18,17 +18,17 @@ beforeAll(async () => {
   // 每关只剩一道正式题：同一个方案先通过一次，再换一套连线编号通过一次。通关记录只认第一次。
   const teachingRunId = await teachFixtureCanvas(h, 'build-loop');
   const original = fixtureCanvas('build-loop');
-  const a = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '8.0.0', caseId: 'loop-three-pages' }, original));
+  const a = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '9.0.0', caseId: 'loop-chain-three' }, original));
   expect((await h.evaluate(a.runId)).judgment.outcome).toBe('success');
   // 另一个方案：系统提示改了，方案的指纹就不一样。拿它做一轮练习，不碰正式题，免得它自己通关。
   const exploration = structuredClone(original);
   exploration.nodes.find(node => node.id === 'system')!.config.text = 'a different valid method';
-  const failed = await h.run(h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_TWO_PAGES.input.task.currentInput), history: [] }, exploration));
+  const failed = await h.run(h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_CHAIN_TWO.input.task.currentInput), history: [] }, exploration));
   await h.evaluate(failed.runId);
   expect(failed.method.methodHash).not.toBe(a.method.methodHash);
   const repaired = structuredClone(original);
   repaired.edges.find(edge => edge.id === 'results-append')!.id = 'results-rebuilt';
-  const b = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '8.0.0', caseId: 'loop-three-pages' }, repaired));
+  const b = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '9.0.0', caseId: 'loop-chain-three' }, repaired));
   const accepted = await h.evaluate(b.runId);
   expect(accepted.judgment.methodCompleted).toBe(true);
   completion = accepted.completion!;

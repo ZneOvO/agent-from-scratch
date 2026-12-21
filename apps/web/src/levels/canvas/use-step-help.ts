@@ -21,7 +21,7 @@ export interface StepHelpInput {
   loose: string | null;
   /** 员工现在的名字，替换要写的字里的 `{员工}`。 */
   staff: string;
-  open(nodeId: string, tab: ComponentDetailsTab): void;
+  open(nodeId: string, tab: ComponentDetailsTab, turn?: number): void;
   hire(): void; start(): void; finish(): void; remember(): void;
   /** 填好工具定义的参考写法并确认。 */
   defineTool(): void;
@@ -54,7 +54,7 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
         if (wire && from && to) input.canvas.current?.connect({ nodeId: from, port: wire.from.port }, { nodeId: to, port: wire.to.port });
         return;
       }
-      case 'open': { const id = node(help.kind); if (id) input.open(id, help.tab); return; }
+      case 'open': { const id = node(help.kind); if (id) input.open(id, help.tab, help.turn); return; }
       case 'unwire': {
         const ids = graph.edges.filter(edge => edge.kind === 'data' && edge.to.port === help.port.port && graph.nodes.find(item => item.id === edge.to.nodeId)?.kind === help.port.kind).map(edge => edge.id);
         if (ids.length) input.canvas.current?.commit(current => removeElements(current, [], ids), { reason: '删掉一根线', semantic: true });

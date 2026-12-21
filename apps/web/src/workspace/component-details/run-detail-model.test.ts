@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { LOOP_TWO_PAGES } from '../../../../../packages/levels/src/canvas-tasks';
+import { LOOP_CHAIN_TWO } from '../../../../../packages/levels/src/canvas-tasks';
 import { BUILD_LOOP_PROMPTS } from '../../../../../packages/levels/src/build-loop';
-import { fixtureCanvasService, fixtureCanvas, fixtureEditor, teachFixtureCanvas, FIXTURE_WORKSPACE, canvasNode } from '../../../../../tests/fixtures/canvas';
+import { FORWARDING } from '../../../../../packages/levels/src/forwarding-chain';
+import { fixtureAskedUrls, fixtureCanvasService, fixtureCanvas, fixtureEditor, teachFixtureCanvas, FIXTURE_WORKSPACE, canvasNode } from '../../../../../tests/fixtures/canvas';
 import type { FixtureBehavior } from '../../../../../tests/fixtures/canvas';
 import type { CanvasEvidenceView } from '../canvas-api';
 import { buildRunDetailModel, attemptScope } from './run-detail-model';
@@ -15,11 +16,14 @@ function model(view: CanvasEvidenceView, nodeId = 'call') { return buildRunDetai
 beforeAll(async () => {
   h = await fixtureCanvasService({ behavior });
   await teachFixtureCanvas(h, 'build-loop');
-  const success = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '8.0.0', caseId: 'loop-three-pages' }));
+  // 第一次回复除了信里那一份，还猜了一个不存在的网址：一次执行里有两条工具请求，一条读成、一条读不到。
+  behavior.toolPlan = body => fixtureAskedUrls(body).length ? null : [FORWARDING.move.url, 'https://yizhan.example/notice/guess0000'];
+  const success = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '9.0.0', caseId: 'loop-chain-three' }));
+  delete behavior.toolPlan;
   completed = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, success.runId);
   // 一次回复要 5 次，超过一次运行的工具总次数 4：整批不执行，运行失败。
   behavior.toolRepeat = 5;
-  const failure = await h.run(h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_TWO_PAGES.input.task.currentInput), history: [] }));
+  const failure = await h.run(h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_CHAIN_TWO.input.task.currentInput), history: [] }));
   delete behavior.toolRepeat;
   failed = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, failure.runId);
   let release!: () => void; behavior.hold = new Promise<void>(resolve => { release = resolve; });
@@ -31,9 +35,9 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { await h?.close(); await h?.remove(); });
 describe('RunDetailModel from the real service/runtime fixture evidence', () => {
-  it('preserves three ordered model activations, projection roles and multiple tools by request ID', () => {
+  it('preserves four ordered model activations, projection roles and multiple tools by request ID', () => {
     expect(completed.run.status).toBe('completed'); const detail = model(completed);
-    expect(detail.activations).toHaveLength(3); expect(detail.activations.map(a => a.ordinal)).toEqual([1, 2, 3]);
+    expect(detail.activations).toHaveLength(4); expect(detail.activations.map(a => a.ordinal)).toEqual([1, 2, 3, 4]);
     for (const activation of detail.activations) {
       const actual = completed.evidence!.activations.find(a => a.activationId === activation.activationId)!;
       expect(activation.inputs).toEqual(actual.inputs); expect(activation.outputs).toEqual(actual.outputs);
@@ -41,7 +45,7 @@ describe('RunDetailModel from the real service/runtime fixture evidence', () => 
       expect(activation.records.every(c => c.activationId === actual.activationId && c.runId === completed.run.runId)).toBe(true);
     }
     const history = model(completed, 'history'); expect(new Set(history.activations.map(a => a.runtimeNodeId)).size).toBeGreaterThan(1); expect(new Set(history.activations.map(a => a.role)).size).toBeGreaterThan(1);
-    const tool = model(completed, 'tool'); expect(tool.activations).toHaveLength(2); expect(tool.activations[0]!.toolCalls).toHaveLength(2);
+    const tool = model(completed, 'tool'); expect(tool.activations).toHaveLength(3); expect(tool.activations.map(a => a.toolCalls.length)).toEqual([2, 1, 1]);
     for (const activation of tool.activations) for (const call of activation.toolCalls) expect(call.result?.tool_call_id).toBe(call.invocation.request.id);
   });
   it('distinguishes failed input without output, cancelled partial results, confirmed non-execution and unavailable evidence', () => {

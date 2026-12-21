@@ -1,14 +1,16 @@
 import type { FixedInput, JsonObject, Message } from '@agent-learning/contracts';
 import { STATION_CABINET, type StationCabinetMaterial } from './station-cabinet';
 import { BUILD_LOOP_PROMPTS } from './build-loop';
+import { MOVING_LETTER, RENEWAL_LETTER, forwardingLetterText, type ForwardingLetter } from './forwarding-chain';
 
+// 9.0.0：第四关换成“资料互相引用”：三份搬家转寄的资料一份引一份，信里只给第一份的网址；资料卡按 sourceUrl 认，不要 topic；读失败的那次不挡核对；Tool Use 每次回复的请求上限去掉了（见 docs/plans/browser-only/level-04-redesign-spec.md）。
 // 8.0.0：只给数据的组件不接执行线，系统按数据线排先后，起点自动定（见 docs/plans/learner-experience/wiring-and-groups-spec.md）。第四关任务 1 只接数据线，任务 2 只给做事的组件接 5 根执行线。
 // 7.0.0：第四关改成四个剧情任务，三轮练习加一道题；“两件事的资料卡”不再是正式题，只留作第 3 轮的核对标准。
 // 6.0.0：第三关改成四个剧情任务，两轮练习加一道题，第 1 轮只看她填的单子。
 // 5.0.0：第二关改成四个剧情任务，三轮练习加一道题，JSON 核对挪到第 3 轮。
 // 4.0.0：第一关改成三个剧情任务，最后一个当通关检验。3.0.0 是换成“AI 驿站”主线，2.0.0 是换主线以前的 Python 学习题。
-export const CANVAS_TASKSET_VERSION = '8.0.0' as const;
-export const CANVAS_EVALUATOR_VERSION = '8.0.0' as const;
+export const CANVAS_TASKSET_VERSION = '9.0.0' as const;
+export const CANVAS_EVALUATOR_VERSION = '9.0.0' as const;
 export const CANVAS_LEVEL_IDS = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'] as const;
 export type CanvasLevelId = typeof CANVAS_LEVEL_IDS[number];
 export interface CanvasTask {
@@ -29,11 +31,11 @@ const history = (user: string, assistant: string): Message[] => [{ role: 'user',
 const common = ['本轮用户消息要经过连线进入 LLM Call。', '模型的回答要经过连线到达实际输出。'];
 const form = ['整段回答是一个 JSON 对象：destination 包含寄到哪里；timesPerWeek 和 lettersPerTime 是要求的数字；reminders 是三条不为空的文字。', '题目给出的之前的对话和这次的问题，都经过消息组装交给模型，保留各自的角色和先后顺序；模型只调用一次。'];
 const tool = ['模型调用一次，提出一条 read_webpage 请求，网址就是题目里的网址；程序成功读取这个网页一次。', '把读到的结果接到实际输出，不用再让模型总结。'];
-const loop = ['每个网页都要真的读到：用“是否有工具请求”、Tool Use 和历史回传，再连一条回到循环历史“再次执行”的线，让之后的模型调用看得到之前的工具结果。', '从“无请求”出口输出一个 JSON 对象：{cards:[{topic,title,sourceUrl,notes,answers:{...}}]}。每个主题一张卡，不多不少；title 和 notes 不能为空；sourceUrl 要来自这次读到的网页；answers 里的数字和真假值（true/false）不要加引号。', '一次运行里工具一共最多调用 4 次，模型调用次数不超过运行设置里的上限（2–6 次）。'];
-const { mailing, timetable, prices, lostAndFound, parcels } = STATION_CABINET;
+const loop = ['信里只给一份资料的网址，别的要顺着资料里写的网址去读，每一份都要真的读到：用“是否有工具请求”、Tool Use 和历史回传，再连一条回到循环历史“再次执行”的线，让之后的模型调用看得到之前的工具结果。', '后面每一份的网址，都要是她从取回的资料里读到的，不能提前写在系统提示里。', '从“无请求”出口输出一个 JSON 对象：{cards:[{title,sourceUrl,notes,answers:{...}}]}。读了几份就是几张卡，一份一张；title 和 notes 不能为空；sourceUrl 是这份资料的网址；每个问题的答案写在写着它的那份资料的卡里，数字和真假值（true/false）不要加引号。', '一次运行里工具一共最多调用 4 次，读失败的也算；模型调用次数不超过运行设置里的上限（2–6 次）。'];
+const { mailing, timetable } = STATION_CABINET;
 const readTask = (material: StationCabinetMaterial) => input(`请调用 read_webpage 读取《${material.name}》：${material.url}，并把实际读取结果接到输出。`);
-const page = (material: StationCabinetMaterial) => ({ topic: material.topic, url: material.url, answers: Object.fromEntries(material.facts.map(fact => [fact.field, fact.answer])) });
-const cardsHead = '请实际读取以下全部资料，再只输出纯 JSON {"cards":[{"topic":"...","title":"...","sourceUrl":"...","notes":"...","answers":{}}]}。title、notes 非空，sourceUrl 对应本次工具来源；topic 恰好齐全且不重复。';
+/** 一条线的题：pages 照引用的顺序排，第一份的网址在信里，后面每一份的网址写在前一份里。 */
+const chainTask = (caseId: string, title: string, letter: ForwardingLetter): CanvasTask => ({ caseId, title, input: input(forwardingLetterText(letter)), requirements: loop, expected: { pages: letter.chain.map(material => ({ name: material.name, url: material.url, answers: Object.fromEntries(material.facts.map(fact => [fact.field, fact.answer])) })) } });
 /**
  * 客人的来信。它是题面，原样交给模型，也原样显示给学习者看。
  * format 是信开头那段格式要求：显示时挪到信下面，单独标一行“附：资料卡格式”，交给模型的还是 text 原文。
@@ -56,16 +58,16 @@ export const TOOL_LETTERS = {
   mailing: { from: '一位寄厚信的客人', text: `请问一封信最重能寄多少？《${mailing.name}》在这里：${mailing.url}` },
   timetable: { from: '赶船的客人', text: String(readTask(timetable).task.currentInput) },
 } satisfies Record<string, GuestLetter>;
-/** 第四关的通关题：三件事的资料卡。导入也用这封信。 */
-const LOOP_THREE_PAGES: CanvasTask = { caseId: 'loop-three-pages', title: '三件事的资料卡', input: input(`${cardsHead}《${prices.name}》${prices.url} → topic prices：answers.urgentLetterPrice 是一封加急信几元，数字；answers.receiptFree 表示回执是不是不收钱，布尔值。《${lostAndFound.name}》${lostAndFound.url} → topic lostAndFound：answers.keepDays 是失物保管多少天，数字；answers.feeCharged 表示领取失物收不收钱，布尔值。《${parcels.name}》${parcels.url} → topic parcels：answers.freeStorageDays 是包裹免费保管几天，数字；answers.proxyPickupAllowed 表示能不能托人代领，布尔值。`), requirements: loop, expected: { pages: [page(prices), page(lostAndFound), page(parcels)] } };
-/** 两件事的资料卡：不是正式题，第四关练习第 3 轮拿它当核对标准。 */
-export const LOOP_TWO_PAGES: CanvasTask = { caseId: 'loop-two-pages', title: '两件事的资料卡', input: input(`${cardsHead}《${mailing.name}》${mailing.url} → topic mailing：answers.maxLetterGrams 是一封平信最重多少克，数字；answers.liquidAllowed 表示信封里能不能装液体，布尔值。《${timetable.name}》${timetable.url} → topic timetable：answers.harborRunsPerDay 是码头线每天发几班，数字；answers.foothillRunsOnSunday 表示山脚线周日发不发车，布尔值。`), requirements: loop, expected: { pages: [page(mailing), page(timetable)] } };
-/** 第四关的信：导入和通关是同一封三件事的信；练习三轮用原来的三个问题。 */
+/** 第四关的通关题：搬家的信，信里只给第一份，要顺着查三份。导入也用这封信。 */
+const LOOP_CHAIN_THREE = chainTask('loop-chain-three', '顺着查到底', MOVING_LETTER);
+/** 续办的信：从第二份查到第三份。不是正式题，第四关练习第 3 轮拿它当核对标准。 */
+export const LOOP_CHAIN_TWO = chainTask('loop-chain-two', '查完再查', RENEWAL_LETTER);
+/** 第四关的信：导入和通关是同一封搬家的信；练习前两轮用原来的两个问题，第 3 轮是续办的信。 */
 export const LOOP_LETTERS = {
-  three: { from: '爱问问题的客人', text: String(LOOP_THREE_PAGES.input.task.currentInput), format: cardsHead },
+  moving: { from: MOVING_LETTER.from, text: forwardingLetterText(MOVING_LETTER), format: MOVING_LETTER.format },
   return: { from: '一位寄厚信的客人', text: BUILD_LOOP_PROMPTS[1] },
   reply: { from: '一位寄厚信的客人', text: BUILD_LOOP_PROMPTS[2] },
-  two: { from: '要两份资料的客人', text: BUILD_LOOP_PROMPTS[3] },
+  renewal: { from: RENEWAL_LETTER.from, text: BUILD_LOOP_PROMPTS[3], format: RENEWAL_LETTER.format },
 } satisfies Record<string, GuestLetter>;
 const sets: CanvasTaskSet[] = [
   // 第一关有三个任务：接通电话线（不运行）、回第一封信（练习第 1 轮）、再来一封（通关检验，只有这一道）。
@@ -80,8 +82,8 @@ const sets: CanvasTaskSet[] = [
   { levelId: 'call-tools', taskSetId: 'canvas-call-tools', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 2, teachingFirst: false, cases: [
     { caseId: 'tool-timetable', title: '换一份资料', input: input(TOOL_LETTERS.timetable.text), requirements: tool, expected: { url: timetable.url } },
   ] },
-  // 第四关有四个任务：递回她手上、看完再回、查完再查（练习第 1–3 轮），三件事的资料卡（通关检验，只有这一道）。
-  { levelId: 'build-loop', taskSetId: 'canvas-build-loop', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 3, teachingFirst: false, cases: [LOOP_THREE_PAGES] },
+  // 第四关有四个任务：递回她手上、看完再回、查完再查（练习第 1–3 轮），顺着查到底（通关检验，只有这一道）。
+  { levelId: 'build-loop', taskSetId: 'canvas-build-loop', taskSetVersion: CANVAS_TASKSET_VERSION, teachingRounds: 3, teachingFirst: false, cases: [LOOP_CHAIN_THREE] },
 ];
 export function getCanvasTaskSet(levelId: string): CanvasTaskSet | undefined { const set = sets.find(item => item.levelId === levelId); return set && structuredClone(set); }
 export function getCanvasTask(levelId: string, caseId: string): CanvasTask | undefined { return getCanvasTaskSet(levelId)?.cases.find(item => item.caseId === caseId); }

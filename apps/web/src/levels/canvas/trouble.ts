@@ -2,18 +2,22 @@
 import type { Diagnostic } from '@agent-learning/contracts';
 import { spaced } from './lookup';
 
-export type TroubleKind = 'credential' | 'balance' | 'busy' | 'address' | 'network' | 'other' | 'rejected' | 'unchecked';
+/** limit：一次运行的次数用完了（模型调用或者工具）。只有写了自己那张卡片的关卡才会说它，见 GuidedLevel.failures。 */
+export type TroubleKind = 'credential' | 'balance' | 'busy' | 'address' | 'network' | 'other' | 'rejected' | 'unchecked' | 'limit';
 export interface Trouble {
   readonly kind: TroubleKind;
   readonly title: string; readonly text: string;
   readonly steps: readonly string[];
-  /** 卡片上的按钮：打开 LLM Call 的设置，或者再核对一次。 */
-  readonly fix?: 'connection' | 'check';
+  /** 卡片上的按钮：打开 LLM Call 的设置，再核对一次，或者打开“运行设置”。 */
+  readonly fix?: 'connection' | 'check' | 'limits';
   /** 缩成顶条时的一句话。 */
   readonly short: string;
   /** 写在画布的 LLM Call 上。 */
   readonly note?: string;
 }
+
+/** 一关自己写的失败卡片：标题、说明、缩成顶条时的一句话，要不要带打开“运行设置”的按钮。 */
+export interface FailureCard { readonly title: string; readonly text: string; readonly short: string; readonly fix?: 'limits' }
 
 const KINDS: Record<string, TroubleKind> = {
   CREDENTIAL_INVALID: 'credential', BALANCE_INSUFFICIENT: 'balance', PROVIDER_RATE_LIMIT: 'busy', MODEL_NOT_FOUND: 'address', PROVIDER_NOT_FOUND: 'address', NETWORK_INTERRUPTED: 'network',
@@ -21,8 +25,11 @@ const KINDS: Record<string, TroubleKind> = {
 /** 单次回复上限对这个型号来说太大。这一关只发一句话，装不下也只会是因为它。 */
 const TOO_LONG: readonly string[] = ['MODEL_OUTPUT_CAP', 'MODEL_CONTEXT_FULL'];
 /** 运行失败了。`service` 是正在用的模型服务，`again` 表示同样的毛病又来了一次。 */
-export function runTrouble(diagnostics: readonly Diagnostic[], service: string, again: boolean, explain: (diagnostic: Diagnostic) => string): Trouble {
+export function runTrouble(diagnostics: readonly Diagnostic[], service: string, again: boolean, explain: (diagnostic: Diagnostic) => string, own: Readonly<Record<string, FailureCard>> = {}): Trouble {
   const known = diagnostics.find(item => KINDS[item.code]), kind = known ? KINDS[known.code]! : 'other';
+  // 这一关自己认得的失败（次数用完了）：照它写的卡片说。打不通电话的那几种还是先说。
+  const card = known ? undefined : diagnostics.map(item => own[item.code]).find(Boolean);
+  if (card) return { kind: 'limit', title: card.title, short: card.short, text: card.text, steps: [], ...(card.fix ? { fix: card.fix } : {}) };
   switch (kind) {
     case 'credential': return {
       kind, title: '这通没打通：401，API key 不对', short: '401：API key 不对，重新粘贴一次', note: '401 · key 不对', fix: 'connection',

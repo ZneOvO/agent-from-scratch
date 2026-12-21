@@ -1,3 +1,4 @@
+import { FORWARDING_CHAIN } from './forwarding-chain';
 import { RAIN_NIGHT_MATERIALS } from './rain-night';
 import { STATION_CABINET_MATERIALS } from './station-cabinet';
 import { YEAR_END_MATERIALS, YEAR_END_SLUGS } from './year-end';
@@ -16,6 +17,8 @@ export const ORIGINAL_WEBPAGES: readonly OriginalWebpage[] = Object.freeze([
   { url: RAIN_NIGHT_MATERIALS.lines.url, material: 'rain-night/lines.md', writtenOn: '2026-12-15' },
   // 驿站资料柜的五份资料：第 3–5 关读它们。
   ...STATION_CABINET_MATERIALS.map(({ url, material }) => ({ url, material, writtenOn: '2026-12-16' })),
+  // 第四关的三份“搬家转寄”资料：一份引一份，网址是猜不到的乱码。
+  ...FORWARDING_CHAIN.map(({ url, material }) => ({ url, material, writtenOn: '2026-12-21' })),
   // 第十关的三本意见簿。原文由 packages/levels/scripts/generate-year-end.ts 写出。
   ...YEAR_END_SLUGS.map(slug => ({ url: YEAR_END_MATERIALS[slug].url, material: `year-end/${slug}.md`, writtenOn: '2026-12-19' }))
 ]);

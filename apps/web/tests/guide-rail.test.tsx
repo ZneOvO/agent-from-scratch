@@ -2,6 +2,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { demoGraph } from '../src/demo/graphs';
 import { guidedLevel } from '../src/levels/canvas';
 import { GuideRail } from '../src/levels/canvas/GuideRail';
 import type { GuideRailProps } from '../src/levels/canvas/GuideRail';
@@ -120,4 +121,15 @@ it('有导入的关：第一个叫“导入”，后面从任务 1 数；导入�
 it('前后对照：两栏并排，先前没试就写没试', () => {
   render(<BeforeAfter before={{ label: '加工牌之前', content: null, missing: '导入时没试' }} after={{ label: '加工牌之后', content: <pre>我叫小龙</pre> }} />);
   expect(screen.getByRole('region', { name: '前后对照' }).textContent).toBe('加工牌之前导入时没试加工牌之后我叫小龙');
+});
+it('做完的一步底下留着从运行记录里摘出来的话；次数用完的卡片按钮去运行设置', () => {
+  const four = guidedLevel('build-loop')!, graph = demoGraph('call-tools');
+  const record = { version: '1', runId: 'r', activations: [], controlEdges: [], modelCalls: [], toolCalls: [{ activationId: 't', invocation: { request: { id: 'c', type: 'function', function: { name: 'read_webpage', arguments: '{}' } } }, result: { status: 'success', tool_call_id: 'c', callId: 'c', value: { textContent: '头一回办转寄不收钱。\n\n单子怎么填，写在《转寄单填写说明》里，网址是 https://yizhan.example/notice/h4w8t3bn' } } }] } as unknown as NonNullable<GuideSituation['record']>;
+  const now = { ...situation, graph, connected: true, hired: true, tool: true, tried: ['moving'], seen: ['output'], record };
+  const spy = spies(), trouble = runTrouble([{ code: 'MODEL_CALL_LIMIT', message: '', severity: 'error', source: 'limit', path: [], retryable: false }], 'DeepSeek', false, String, four.failures!(5, 4));
+  render(<GuideRail {...props({ level: four, view: guideView(four, { task: 1, looked: false, finished: false, seen: ['output'] }, now), trouble, ...spy })} />);
+  const note = document.querySelector('li[data-state=done] .guide-note')!;
+  expect(note.querySelector('blockquote')?.textContent).toBe('单子怎么填，写在《转寄单填写说明》里，网址是 https://yizhan.example/notice/h4w8t3bn'); expect(note.textContent).toContain('可是没有人去取');
+  expect(document.querySelector('li[aria-current=step] strong')?.textContent).toBe('看看她被叫了几次');
+  expect(screen.getByText('圈数用完了，信还没回')).toBeTruthy(); press('打开运行设置'); expect(spy.fix).toHaveBeenCalledWith('limits');
 });
