@@ -39,11 +39,11 @@ it('names the line left over from level one once the messages input is used', ()
   expect(hint).toContain('删除这根线');
 });
 
-it('tells which output line to keep: tool results in level three, messages in level four', () => {
+it('tells which output line to keep: tool results in level three, her reply in level four', () => {
   const three = doc([['call', 'llm.call'], ['tools', 'tools.execute'], ['out', 'output']], [['t', 'call', 'text', 'out', 'text'], ['r', 'tools', 'results', 'out', 'toolResults']]);
   expect(leftoverWireHint(three)).toMatch(/留“工具结果”.*连到 “文本”/);
-  const four = doc([['tools', 'tools.execute'], ['back', 'messages.appendToolResults'], ['out', 'output']], [['r', 'tools', 'results', 'out', 'toolResults'], ['m', 'back', 'messages', 'out', 'messages']]);
-  expect(leftoverWireHint(four)).toMatch(/留“消息列表”.*连到 “工具结果”/);
+  const four = doc([['call', 'llm.call'], ['tools', 'tools.execute'], ['back', 'messages.appendToolResults'], ['out', 'output']], [['r', 'tools', 'results', 'out', 'toolResults'], ['t', 'call', 'text', 'out', 'text']]);
+  expect(leftoverWireHint(four)).toMatch(/留“文本”.*连到 “工具结果”/);
 });
 
 it('lets the learner disconnect a wire from the component panel list', () => {

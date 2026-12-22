@@ -8,7 +8,7 @@ import type { RainNotice } from '../src';
 import { solvedBuildLoop } from '../../../tests/fixtures/level04/solved';
 import { playerSessionSolution } from '../../../tests/fixtures/level06/player';
 
-const passed = (): SolutionSpec => sessionRoundReference(solvedBuildLoop(3), 5), flow = (solution: SolutionSpec) => solution.agents[0]!.flow;
+const passed = (): SolutionSpec => sessionRoundReference(solvedBuildLoop(), 5), flow = (solution: SolutionSpec) => solution.agents[0]!.flow;
 const pending = (solution: SolutionSpec, round: number) => contextRoundScope(solution, round).pendingPorts.map(port => `${port.nodeId}.${port.port}`);
 
 describe('第六关的接线', () => {

@@ -1,7 +1,7 @@
 // 用页面自己的接口（/api/v1）把第 1–4 关的练习和正式题做完，方案用演示的参考方案。
 // 预检、运行、判分、解锁都是正式的，模型的回复由调用的人准备。端到端测试和教学录像都用它。
 import type { CanvasEvaluationResponse, CanvasGraph, CanvasRunView, CanvasTarget, Message } from '@agent-learning/contracts';
-import { demoGraph, demoTeachingGraph } from '../../apps/web/src/demo/graphs';
+import { demoGraph } from '../../apps/web/src/demo/graphs';
 import { BUILD_LOOP_PROMPTS } from '../../packages/levels/src/build-loop';
 import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, TOOL_LETTERS, getCanvasTaskSet } from '../../packages/levels/src/canvas-tasks';
 import { COMPOSE_INPUTS } from '../../packages/levels/src/compose-messages';
@@ -35,11 +35,10 @@ export async function passLevels(call: ApiCall, options: PassOptions): Promise<{
   };
   const formalTasks = async (levelId: string, graph: CanvasGraph) => { for (const task of getCanvasTaskSet(levelId)!.cases) await run(levelId, { kind: 'case', taskSetVersion: CANVAS_TASKSET_VERSION, caseId: task.caseId }, graph); };
   for (const levelId of CANVAS_LEVEL_IDS) {
-    const set = getCanvasTaskSet(levelId)!, history: Message[] = []; let sourceRunId: string | undefined;
+    const set = getCanvasTaskSet(levelId)!, history: Message[] = [];
     for (let round = 1; round <= set.teachingRounds; round++) {
-      const currentInput = levelId === 'compose-messages' ? COMPOSE_INPUTS[round - 1]! : levelId === 'build-loop' ? BUILD_LOOP_PROMPTS[round as 1 | 2 | 3] : levelId === 'call-tools' ? TOOL_LETTERS.mailing.text : String(set.cases[0]!.input.task.currentInput);
-      const view = await run(levelId, { kind: 'teaching', round, currentInput, history: [...history], ...(sourceRunId && levelId === 'build-loop' && round === 2 ? { sourceRunId } : {}) }, demoTeachingGraph(levelId, round));
-      if (round === 1) sourceRunId = view.runId;
+      const currentInput = levelId === 'compose-messages' ? COMPOSE_INPUTS[round - 1]! : levelId === 'build-loop' ? BUILD_LOOP_PROMPTS[round as 1 | 2] : levelId === 'call-tools' ? TOOL_LETTERS.mailing.text : String(set.cases[0]!.input.task.currentInput);
+      const view = await run(levelId, { kind: 'teaching', round, currentInput, history: [...history] }, demoGraph(levelId));
       if (levelId === 'compose-messages') history.push({ role: 'user', content: currentInput }, { role: 'assistant', content: String(view.report?.outputs.result) });
     }
     await formalTasks(levelId, demoGraph(levelId));

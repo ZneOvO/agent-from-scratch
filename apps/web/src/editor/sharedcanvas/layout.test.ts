@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { CanvasGraph } from '@agent-learning/contracts';
-import { demoGraph, demoTeachingGraph } from '../../demo/graphs';
+import { demoGraph } from '../../demo/graphs';
 import { FLOW_GAP, arrangeCanvas, roomOnLeft } from './layout';
 import { projectNodes } from './geometry';
 import { canvasBounds, routeCanvas } from './routing';
@@ -19,7 +19,7 @@ it('整理布局顺着线从左往右排：四关搭好的方案都是给数据�
   expect(columns(demoGraph('connect-model'), 1).ids).toEqual([['current'], ['call'], ['output']]);
   expect(columns(demoGraph('compose-messages'), 2).ids).toEqual([['system', 'past', 'current'], ['compose'], ['call'], ['output']]);
   expect(columns(demoGraph('call-tools'), 3).ids).toEqual([['system', 'past', 'current'], ['compose', 'definitions'], ['call'], ['tool'], ['output']]);
-  for (const [graph, level] of [[demoGraph('connect-model'), 2], [demoGraph('compose-messages'), 3], [demoGraph('call-tools'), 4], [demoTeachingGraph('build-loop', 1), 4], [demoGraph('build-loop'), 4]] as const) {
+  for (const [graph, level] of [[demoGraph('connect-model'), 2], [demoGraph('compose-messages'), 3], [demoGraph('call-tools'), 4], [demoGraph('build-loop'), 4]] as const) {
     const { boxes, routes } = columns(graph, level), at = new Map(boxes.map(b => [b.id, b]));
     for (const edge of graph.edges) {
       expect(routes.edges.get(edge.id)!.degraded, edge.id).toBe(false);

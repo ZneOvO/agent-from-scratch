@@ -18,7 +18,7 @@ const add = (flow: FlowSpec, node: NodeSpec) => { const existing = flow.nodes.fi
 const replace = (flow: FlowSpec, from: string, exit: string, to: string) => { flow.edges = flow.edges.filter(edge => edge.from !== from || edge.exit !== exit); flow.edges.push(e(from, to, exit)); };
 /** Public fallback reference only. Learners enter through importBuildLoopToSession(actual completion). */
 function loopReference(): SolutionSpec {
-  const result = buildLoopSkeleton(3), flow = result.agents[0]!.flow;
+  const result = buildLoopSkeleton(), flow = result.agents[0]!.flow;
   flow.nodes.find(node => node.id === 'has-requests')!.config.predicate = { kind: 'hasToolRequests', input: 'value' };
   flow.nodes.find(node => node.id === 'has-requests')!.inputs.value = out('requests', 'requests');
   flow.nodes.find(node => node.id === 'save-history')!.inputs.value = out('append', 'messages');
@@ -147,7 +147,7 @@ export function sessionRoundScope(solution: SolutionSpec, round: SessionRound): 
   return { visibleNodeIds: solution.agents[0]!.flow.nodes.map(node => node.id), editablePorts, pendingPorts: editablePorts.filter(port => port.kind === 'input' && !solution.agents[0]!.flow.nodes.find(node => node.id === port.nodeId)!.inputs[port.port]), references };
 }
 export function sessionControlRules(round: SessionRound = 5, maxModelCalls = 6, solution?: SolutionSpec, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): BuildRules {
-  const availableCapabilities = [...buildLoopRules(3).availableCapabilities, ...(['session.save', 'session.load', 'session.takeSupplements', 'session.nextTask'] as const).slice(0, Math.max(0, round - 1)).map(id => ref(id))];
+  const availableCapabilities = [...buildLoopRules().availableCapabilities, ...(['session.save', 'session.load', 'session.takeSupplements', 'session.nextTask'] as const).slice(0, Math.max(0, round - 1)).map(id => ref(id))];
   availableCapabilities.push(...['input.current', 'input.history', 'system.prompt', 'messages.build', 'llm.call', 'tools.define', 'tools.execute', 'messages.appendToolResults', 'history.read', 'branch.tools'].map(id => ref(id, '2.0.0')));
   if (solution) SolutionSpecSchema.parse(solution);
   if (round === 5) availableCapabilities.push(ref('session.control'));

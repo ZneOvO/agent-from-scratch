@@ -49,20 +49,12 @@ function callTools(badge?: string): CanvasGraph {
   const parts = toolParts(badge);
   return graph(parts.nodes, [...parts.edges.filter(item => item.id !== 'call-output'), edge('tool-output', 'tool', 'results', 'output', 'toolResults')], true);
 }
-/** 第四关第一轮：把工具结果接回消息，输出回传后的消息。 */
-function loopReturn(): CanvasGraph {
-  const parts = toolParts();
-  parts.nodes.push(node('append', 'messages.appendToolResults'));
-  // 没有判断和循环，不接执行线：系统按数据线排先后。
-  const edges = [...parts.edges.filter(item => item.id !== 'call-output'), edge('messages-append', 'compose', 'messages', 'append', 'messages'), edge('response-append', 'call', 'response', 'append', 'response'), edge('results-append', 'tool', 'results', 'append', 'results'), edge('append-output', 'append', 'messages', 'output', 'messages')];
-  return graph(parts.nodes, edges, true);
-}
-/** 第四关的完整循环：有工具请求就执行并回传，再回到循环历史；没有请求就输出。 */
+/** 第四关的完整循环：有工具请求就执行，把这一轮新增的几条接到循环历史后面，再叫她一次；没有请求就输出。 */
 function buildLoop(): CanvasGraph {
   const parts = toolParts();
   parts.nodes.push(node('history', 'history.loop'), node('predicate', 'branch.tools'), node('append', 'messages.appendToolResults'));
   return graph(parts.nodes, [...parts.edges.filter(item => item.id !== 'compose-call'),
-    edge('initial', 'compose', 'messages', 'history', 'initial'), edge('history-call', 'history', 'messages', 'call', 'messages'), edge('call-predicate', 'call', 'toolRequests', 'predicate', 'toolRequests'), edge('history-append', 'history', 'messages', 'append', 'messages'), edge('response-append', 'call', 'response', 'append', 'response'), edge('results-append', 'tool', 'results', 'append', 'results'), edge('append-history', 'append', 'messages', 'history', 'update'),
+    edge('initial', 'compose', 'messages', 'history', 'initial'), edge('history-call', 'history', 'messages', 'call', 'messages'), edge('call-predicate', 'call', 'toolRequests', 'predicate', 'toolRequests'), edge('response-append', 'call', 'response', 'append', 'response'), edge('results-append', 'tool', 'results', 'append', 'results'), edge('append-history', 'append', 'messages', 'history', 'update'),
     // 执行线只接做事的五样；只给数据的组件谁要用，编译时就在谁前面现做一份。循环历史没人接进来，它就是起点。
     control('c6', 'history', 'next', 'call'), control('c7', 'call', 'next', 'predicate'), control('yes', 'predicate', 'true', 'tool'), control('no', 'predicate', 'false', 'output'), control('repeat', 'tool', 'next', 'history', 'repeat'),
   ], true);
@@ -71,10 +63,4 @@ function buildLoop(): CanvasGraph {
 /** 这一关正式题用的参考方案。第二、三关可以换一块工牌：演示给直接点进后一关的人备画布时，写上员工现在的名字。 */
 export function demoGraph(levelId: CanvasLevelId, badge?: string): CanvasGraph {
   return levelId === 'connect-model' ? connectModel() : levelId === 'compose-messages' ? composeMessages(badge) : levelId === 'call-tools' ? callTools(badge) : buildLoop();
-}
-/** 某一轮练习用的参考方案。只有第四关的前两轮和正式题用的图不一样。 */
-export function demoTeachingGraph(levelId: CanvasLevelId, round: number): CanvasGraph {
-  if (levelId === 'build-loop' && round === 1) return loopReturn();
-  if (levelId === 'build-loop' && round === 2) { const parts = composeParts(DEMO_READER_SYSTEM, false); return graph(parts.nodes, parts.edges, false); }
-  return demoGraph(levelId);
 }

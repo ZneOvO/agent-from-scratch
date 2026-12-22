@@ -47,7 +47,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
       learned: '不保存，运行一结束回答就没了；保存会话把问题、读网页和回答记进登记簿。',
       steps: [
         trial('save', '先在 A 上跑一次，看看登记簿里留下什么', '到“会话”选 A，用示例文字点“开始运行”。可以跳过。'),
-        { id: 'wire-tool', text: '接上“保存会话 · 工具这一圈”', hint: '“Tool Use”的“继续”→ 它的“进入”，它的“继续”→“循环历史 · 存入更新历史”；“原始响应”接 LLM Call 的“原始响应”，“工具结果”接 Tool Use 的“工具结果”。', go: 'kernel', wire: ['session-save-tool'], trouble: '运行完成了，对话里却没有内容？检查两个“保存会话”的“进入”和“继续”是不是都接上了。' },
+        { id: 'wire-tool', text: '接上“保存会话 · 工具这一圈”', hint: '“Tool Use”的“继续”→ 它的“进入”，它的“继续”→“循环历史 · 存入新增上下文”；“原始响应”接 LLM Call 的“原始响应”，“工具结果”接 Tool Use 的“工具结果”。', go: 'kernel', wire: ['session-save-tool'], trouble: '运行完成了，对话里却没有内容？检查两个“保存会话”的“进入”和“继续”是不是都接上了。' },
         { id: 'wire-answer', text: '接上“保存会话 · 最终回答”', hint: '“是否有工具请求”的“无请求”→ 它的“进入”，它的“继续”→“实际输出”；“原始响应”接 LLM Call 的“原始响应”。', go: 'kernel', wire: ['session-save-answer'], trouble: '运行完成了，对话里却没有内容？检查两个“保存会话”的“进入”和“继续”是不是都接上了。' },
         ranOn(2, 'A', 'run-a', '在 A 上再跑一次，和第一次比一比', '这回 A 的对话里有您的问题、读网页的请求、读到的内容和回答。'),
         ranOn(2, 'B', 'run-b', '再对 B 做一遍', ''),
@@ -74,7 +74,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
       learned: '没人读补充，客人中途说的话就落空；读取补充在每段话说完时看一眼，有就带上。',
       steps: [
         trial('supplement', '先在 A 上跑一次，运行中发一条补充', '怕来不及，开始前勾上“自动帮我发送”。可以跳过。'),
-        { id: 'wire-tool', text: '接上“读取补充 · 工具这一圈”', hint: '“保存会话 · 工具这一圈”的“继续”接到“读取补充 · 工具这一圈”。它左边的“消息列表”接“历史回传”的“消息列表”，“原始响应”接 LLM Call 的“原始响应”。它的“有补充”和“无补充”都接到“循环历史 · 存入更新历史”，右边的“消息列表”接到“循环历史 · 存入更新历史”的“数据”。', go: 'kernel', wire: ['session-take-tool', { kind: 'state.write', except: ['session-write-supplements'], port: 'value' }] },
+        { id: 'wire-tool', text: '接上“读取补充 · 工具这一圈”', hint: '“保存会话 · 工具这一圈”的“继续”接到“读取补充 · 工具这一圈”。它左边的“消息列表”接“本轮新增上下文”的“新增上下文”，“原始响应”接 LLM Call 的“原始响应”。它的“有补充”和“无补充”都接到“循环历史 · 存入新增上下文”，右边的“消息列表”接到“循环历史 · 存入新增上下文”的“数据”。工具这一圈交出的是新添的几条，接在后面；最终回答交出的是整叠，整份换掉。', go: 'kernel', wire: ['session-take-tool', { kind: 'state.write', except: ['session-write-supplements'], port: 'value' }] },
         { id: 'wire-answer', text: '接上“读取补充 · 最终回答”和“写回消息”', hint: '“保存会话 · 最终回答”的“继续”接到“读取补充 · 最终回答”。它的“消息列表”接“循环历史”的“消息列表”，“原始响应”接 LLM Call 的“原始响应”。它的“无补充”接到“实际输出”；“有补充”接到“写回消息”。“写回消息”的“数据”接它右边的“消息列表”，“继续”接回“循环历史”。', go: 'kernel', wire: ['session-take-answer', 'session-write-supplements'] },
         { ...ranOn(4, 'A', 'run-a', '在 A 上再跑一次，再发这条补充', '跑完在“已发送的输入”里看：这回是“已生效”。点“对照”看是哪一次请求带上的。'), trouble: '补充一直显示“已接受”，没有“已生效”？要在运行还没结束时发送。也可以在开始前勾上“自动帮我发送”。' },
         ranOn(4, 'B', 'run-b', '再对 B 做一遍', ''),

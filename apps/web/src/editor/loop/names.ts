@@ -40,8 +40,8 @@ function baseName(node: Node) {
   if (twice && /tool/i.test(node.id)) return `${twice} · 工具这一圈`;
   if (twice && /answer/i.test(node.id)) return `${twice} · 最终回答`;
   // The level-four loop history compiles into a reader plus two writers named <id>/init and <id>/update.
-  if (node.kind === 'state.write' && node.id.endsWith('/init')) return '循环历史 · 存入初始历史';
-  if (node.kind === 'state.write' && node.id.endsWith('/update')) return '循环历史 · 存入更新历史';
+  if (node.kind === 'state.write' && node.id.endsWith('/init')) return '循环历史 · 存入历史上下文';
+  if (node.kind === 'state.write' && node.id.endsWith('/update')) return '循环历史 · 存入新增上下文';
   const title = componentTitle(node.kind);
   return title !== node.kind ? title : byKind[node.kind] ?? node.kind;
 }
@@ -70,7 +70,8 @@ export function loopDiagnosticText(d: { code: string; message: string; nodeId?: 
     case 'UNKNOWN_EXIT': return `${name}没有${port}这个出口，把这根执行线断开。`;
     case 'UNREACHABLE_NODE': return `从起点出发走不到${name}。检查有没有执行线接到它的“进入”。`;
     case 'INPUT_NOT_AVAILABLE': return `${name}的${port}接的数据，有的路线上还没产生。换一个每条路线都会经过的来源。`;
-    case 'STATE_NOT_AVAILABLE': return `${name}的${port}要读循环里的消息，但有的路线上还没存进去。`;
+    // 存入新增上下文是接在后面，路径指到组件的设置上，不是哪个端口。
+    case 'STATE_NOT_AVAILABLE': return d.path?.includes('config') ? `${name}要接在循环里的消息后面，但有的路线上还没存过。` : `${name}的${port}要读循环里的消息，但有的路线上还没存进去。`;
     case 'OUTPUT_NOT_GUARANTEED': return `${name}的${port}接的数据不是每次都有，换一个来源。`;
     case 'INPUT_TYPE': return `${name}的${port}接的数据类型不对。`;
     case 'OUTPUT_REFERENCE': return `${name}的${port}接的来源已经不在了，重新接一下。`;

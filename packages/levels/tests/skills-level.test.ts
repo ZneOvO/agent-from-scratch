@@ -46,7 +46,7 @@ describe('第七关的接线', () => {
     expect(compiles(second, 2).ok).toBe(true); expect(skillsReference(second, 3)).toEqual(second);
   });
   it('老写法的方案（没有系统提示组件）也能接上', () => {
-    for (const legacy of [contextReference(sessionSolution(5), 5), contextReference(sessionRoundReference(solvedBuildLoop(3), 5), 5)]) {
+    for (const legacy of [contextReference(sessionSolution(5), 5), contextReference(sessionRoundReference(solvedBuildLoop(), 5), 5)]) {
       expect(pending(advanceSkillsSolution(legacy, 1))).toEqual(['messages.system']);
       expect(compiles(skillsReference(legacy, 2), 2).ok).toBe(true);
     }

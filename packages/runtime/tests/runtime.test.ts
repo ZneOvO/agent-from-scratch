@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RunObservationSchema, RunReportSchema } from '@agent-learning/contracts';
-import type { CapabilityContext, ExternalCallContext, ModelResponse, PreparedRun, RuntimeDependencies } from '@agent-learning/contracts';
+import type { CapabilityContext, ExternalCallContext, ModelResponse, PreparedRun, RuntimeDependencies, StepResult } from '@agent-learning/contracts';
 import { createRuntimeService, RuntimeFault } from '../src';
 import { deferred, dependencies, flush, modelRequest, modelResponse, node, prepared, record, result, toolRequest } from './fixtures';
 
@@ -65,6 +65,19 @@ describe('single-Agent execution and activation visibility', () => {
     expect(bodyStarts.map(event => event.payload)).toEqual([
       { kind: 'test.body', regionIterations: { loop: 0 } }, { kind: 'test.body', regionIterations: { loop: 1 } }
     ]);
+  });
+
+  it('接在后面：前面存着一串才能接；没有存过、存的不是一串都报错，不当成空的', async () => {
+    const run = async (first: StepResult['stateChanges']) => {
+      const runtime = createRuntimeService(), input = prepared([node('first'), node('second')], [{ from: 'first', exit: 'next', to: 'second' }]);
+      const id = start(runtime, input, dependencies({ first: () => result(null, 'next', first), second: () => result(null, 'next', [{ operation: 'append', key: 'messages', value: ['新的一条', '又一条'] }]) }));
+      return await runtime.wait(id);
+    };
+    const appended = await run([{ operation: 'set', key: 'messages', value: ['原来的'] }]);
+    expect(appended.status).toBe('completed'); expect(Object.values(appended.agentStates)).toEqual([{ messages: ['原来的', '新的一条', '又一条'] }]);
+    for (const before of [[], [{ operation: 'set' as const, key: 'messages', value: '一段文字' }]]) {
+      const failed = await run(before); expect(failed.status).toBe('failed'); expect(failed.diagnostics.at(-1)?.code).toBe('STATE_APPEND');
+    }
   });
 
   it('rejects stale branch output in the next iteration, even if given a false availability proof', async () => {

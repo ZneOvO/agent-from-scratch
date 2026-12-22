@@ -13,7 +13,7 @@ import { sessionDigest } from '../src/session';
 import { MemorySessionPort } from '../testing';
 import { dependencies, record } from './fixtures';
 
-const registry = createCapabilityRegistry(), passed = sessionRoundReference(solvedBuildLoop(3), 5);
+const registry = createCapabilityRegistry(), passed = sessionRoundReference(solvedBuildLoop(), 5);
 const identity = { workspaceId: 'workspace', agentSessionId: 'session', runChainId: 'chain', runLeaseFence: 1, configurationFingerprint: 'a'.repeat(64) };
 const user = (content: string): Message => ({ role: 'user', content }), model = (content: string): Message => ({ role: 'assistant', content });
 const call = (id: string): ToolRequest => ({ id, type: 'function', function: { name: 'read_webpage', arguments: '{"url":"https://docs.python.org/3/tutorial/introduction.html"}' } });

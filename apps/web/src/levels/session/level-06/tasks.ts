@@ -60,7 +60,7 @@ const MAIN_HISTORY = { kind: 'messages.build', except: ['compact-messages'], por
 const RUN = { does: 'run' } as const;
 
 /**
- * 写便签开头要合的“工具循环”（组件接线细案第六节）：从“循环历史 · 存入初始历史”沿执行线走一圈，到“检查下一任务”再回来，
+ * 写便签开头要合的“工具循环”（组件接线细案第六节）：从“循环历史 · 存入历史上下文”沿执行线走一圈，到“检查下一任务”再回来，
  * 不走进实际输出和压缩那几样；再加上只给这一圈用的只给数据的组件。消息组装还有没接上的“历史消息”，用它的又在圈里，所以留在外面。
  */
 function toolLoopRing(solution: SolutionSpec | null): readonly string[] {
@@ -97,7 +97,7 @@ function loopGrouped(now: SessionGuideNow): boolean {
 }
 const GROUP_LOOP = {
   id: 'group-loop', text: '把工具循环合成一组', go: 'kernel', done: loopGrouped,
-  hint: '这一圈先收起来，任务 5 还要打开它接一处。勾上从“循环历史 · 存入初始历史”到“检查下一任务”那一圈，实际输出留在外面，点“合成一组”，名字用“工具循环”。',
+  hint: '这一圈先收起来，任务 5 还要打开它接一处。勾上从“循环历史 · 存入历史上下文”到“检查下一任务”那一圈，实际输出留在外面，点“合成一组”，名字用“工具循环”。',
   help: { does: 'group', name: '工具循环', members: toolLoopMembers },
 } as const;
 
@@ -188,7 +188,7 @@ export const levelSixGuide: SessionGuidedLevel = {
         { id: 'wire-loop', text: '让循环每转一圈都先过检查用量', hint: '勾上“更换已有连接”，把“循环历史”的“继续”改接“检查用量”。要接的端口在“工具循环”组里，先替您展开了。', go: 'kernel', wire: [{ kind: 'history.read', port: 'next' }, { kind: 'state.write', port: 'next' }] },
         { id: 'wire-under', text: '没超过，照常叫她', hint: '“检查用量”的“没超过”→“LLM Call”。', go: 'kernel', wire: [{ kind: 'context.check', port: 'under' }] },
         { id: 'wire-over', text: '超过，先写便签', hint: '“检查用量”的“超过”→“LLM Call · 压缩”。', go: 'kernel', wire: [{ kind: 'context.check', port: 'over' }] },
-        { id: 'wire-update', text: '便签写好，重新开工', hint: '“更新上下文”的“继续”→“循环历史 · 存入初始历史”。', go: 'kernel', wire: [{ node: 'compact-update', port: 'next' }] },
+        { id: 'wire-update', text: '便签写好，重新开工', hint: '“更新上下文”的“继续”→“循环历史 · 存入历史上下文”。', go: 'kernel', wire: [{ node: 'compact-update', port: 'next' }] },
         { id: 'reread', text: '用示例文字让她把十三份重读一遍，核对原文', hint: '摘要里没有细节，只好把资料再借一遍。这就是压缩的代价。看“这一趟的台阶”。', go: 'sessions', help: RUN, trouble: '一直没有自动压缩？看“上下文”里离阈值还差多少，差一点就到“接线”把“自动压缩阈值”调低一些。', done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => began(archive, report.runId, RAIN_NIGHT_INPUTS.reread)); } },
         {
           id: 'compare', text: '点“对照”，看任务 2 那次', hint: '同样是顺着读：那次读到一半放不下，停了；这次快满时她自己收了桌子。', go: 'sessions', look: 'compare',

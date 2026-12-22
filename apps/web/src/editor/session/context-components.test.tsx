@@ -11,7 +11,7 @@ import { compactionAdvance, compactionDefinition, compactionReference, GROUP_WIR
 import { componentNames, loopDiagnosticText } from '../loop/names';
 import { SessionKernelEditor, applySessionEditorCommand } from './index';
 
-const registry = createCapabilityRegistry(), definitions = registry.listDefinitions(), passed = sessionRoundReference(solvedBuildLoop(3), 5);
+const registry = createCapabilityRegistry(), definitions = registry.listDefinitions(), passed = sessionRoundReference(solvedBuildLoop(), 5);
 const check = (solution: SolutionSpec) => compile(solution, compactionDefinition.rules(5, 6, solution), registry, { fixedInput: compactionDefinition.fixedInput('notice', '任务', 6) });
 beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });

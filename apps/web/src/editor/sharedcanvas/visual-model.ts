@@ -64,7 +64,7 @@ const portLevels: Record<string, Record<string, number>> = {
 export function portTaught(kind: string, port: Pick<CanvasPort, 'direction' | 'name'>, level?: number) {
   return level === undefined || (portLevels[kind]?.[`${port.direction}:${port.name}`] ?? 1) <= level;
 }
-export const portNames: Record<string, string> = { text: '文本', messages: '消息列表', tools: '工具定义', response: '原始响应', toolRequests: '工具请求', results: '工具结果', toolResults: '工具结果', currentInput: '本轮输入', system: '系统提示', history: '历史消息', initial: '初始历史', update: '更新历史', enter: '进入', repeat: '再次执行', next: '继续', true: '有请求', false: '无请求' };
+export const portNames: Record<string, string> = { text: '文本', messages: '消息列表', tools: '工具定义', response: '原始响应', toolRequests: '工具请求', results: '工具结果', toolResults: '工具结果', currentInput: '本轮输入', system: '系统提示', history: '历史消息', initial: '历史上下文', update: '新增上下文', enter: '进入', repeat: '再次执行', next: '继续', true: '有请求', false: '无请求' };
 /** Level five's components and the inner parts of the level-four loop. Keyed by component kind. */
 export const componentPortNames: Record<string, Record<string, string>> = {
   'session.load': { history: '会话历史', head: '历史详情' },
@@ -84,6 +84,7 @@ export const componentPortNames: Record<string, Record<string, string>> = {
   'memory.notes': { system: '系统提示' },
   'tools.permissions': { permissions: '权限' },
   'tools.execute': { permissions: '权限' },
+  'messages.appendToolResults': { messages: '新增上下文' },
 };
 export function portName(kind: string | undefined, port: string) { return (kind ? componentPortNames[kind]?.[port] : undefined) ?? portNames[port] ?? port; }
 export function portTone(port: CanvasPort): ComponentTone { return port.type === 'control' ? 'control' : port.type === 'toolDefinitions' || port.type === 'toolRequests' ? 'tool' : port.type === 'toolResults' ? 'result' : 'data'; }

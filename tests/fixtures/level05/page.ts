@@ -64,7 +64,7 @@ export async function until<T>(read: () => Promise<T> | T, predicate: (value: T)
   throw Error('session fixture wait timed out');
 }
 export const sessionSolution = (round: 1 | 2 | 3 | 4 | 5 = 5): SolutionSpec => {
-  const solution = sessionRoundReference(solvedBuildLoop(3), round);
+  const solution = sessionRoundReference(solvedBuildLoop(), round);
   for (const node of solution.agents[0]!.flow.nodes) if (node.kind === 'llm.call') node.config.maxOutputTokens = 4096;
   return solution;
 };

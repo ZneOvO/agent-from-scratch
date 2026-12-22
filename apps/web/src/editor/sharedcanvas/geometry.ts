@@ -1,6 +1,6 @@
 import type { CanvasGraph, CanvasPort, CanvasEditorState } from '@agent-learning/contracts';
 import { TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
-import { portNames, portTaught } from './visual-model';
+import { portName, portTaught } from './visual-model';
 import { editableZoom } from './viewport';
 
 export const PORT_TARGET_PX = 24;
@@ -40,13 +40,13 @@ export function groupGeometry(ports: readonly CanvasPort[], name: string, member
   const width = Math.max(NODE_WIDTH, labelWidth(inputs) + labelWidth(outputs) + 2 * labelInset + 24, Math.min(380, textWidth(name, 22) + 128), Math.min(members, GROUP_ICON_LIMIT) * 38 + 28);
   return cardGeometry(inputs, outputs, width, GROUP_TITLE + GROUP_ICONS, labelInset, Math.max(50, Math.ceil(target) + 2));
 }
-export function nodeGeometry(ports: readonly CanvasPort[], title = '', zoom = 0.8): NodeGeometry {
+export function nodeGeometry(ports: readonly CanvasPort[], title = '', zoom = 0.8, kind?: string): NodeGeometry {
   // 做事的组件，“进入”“继续”排在端口的第一行。
   const byRow = (group: readonly CanvasPort[]) => [...group.filter(p => p.type === 'control'), ...group.filter(p => p.type !== 'control')];
   const inputs = byRow(ports.filter(p => p.direction === 'input')), outputs = byRow(ports.filter(p => p.direction === 'output'));
   const target = portTargetSize(Math.min(0.8, zoom)), pitch = Math.max(38, Math.ceil(target) + 2);
   const labelInset = Math.max(18, Math.ceil(target / 2));
-  const labelWidth = (group: CanvasPort[]) => Math.max(0, ...group.map(p => textWidth(portNames[p.name] ?? p.name, 19) + 8));
+  const labelWidth = (group: CanvasPort[]) => Math.max(0, ...group.map(p => textWidth(portName(kind, p.name), 19) + 8));
   const headingWidth = textWidth(title, 22) + 80;
   const width = Math.max(NODE_WIDTH, labelWidth(inputs) + labelWidth(outputs) + 2 * labelInset + 16, Math.min(334, headingWidth));
   const headingHeight = headingWidth > width ? 106 : 78;
@@ -59,7 +59,7 @@ export function projectNodes(graph: CanvasGraph, names: CanvasEditorState['displ
   return new Map(graph.nodes.map(n => {
     const c = TEACHING_COMPONENTS.find(c => c.kind === n.kind);
     const ports = (c?.ports ?? []).filter(p => wired.has(JSON.stringify([n.id, p.direction, p.name])) || ((controls || p.type !== 'control') && portTaught(n.kind, p, level)));
-    return [n.id, nodeGeometry(ports, names[n.id] || c?.title || n.kind, zoom)];
+    return [n.id, nodeGeometry(ports, names[n.id] || c?.title || n.kind, zoom, n.kind)];
   }));
 }
 /** Routing consumers add the node's position; these are never DOM/screen coordinates. */

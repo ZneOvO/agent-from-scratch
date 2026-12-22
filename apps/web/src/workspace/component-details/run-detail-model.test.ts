@@ -18,12 +18,12 @@ beforeAll(async () => {
   await teachFixtureCanvas(h, 'build-loop');
   // 第一次回复除了信里那一份，还猜了一个不存在的网址：一次执行里有两条工具请求，一条读成、一条读不到。
   behavior.toolPlan = body => fixtureAskedUrls(body).length ? null : [FORWARDING.move.url, 'https://yizhan.example/notice/guess0000'];
-  const success = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '10.0.0', caseId: 'loop-chain-three' }));
+  const success = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '11.0.0', caseId: 'loop-chain-three' }));
   delete behavior.toolPlan;
   completed = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, success.runId);
   // 一次回复要 5 次，超过一次运行的工具总次数 4：整批不执行，运行失败。
   behavior.toolRepeat = 5;
-  const failure = await h.run(h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_CHAIN_TWO.input.task.currentInput), history: [] }));
+  const failure = await h.run(h.request('build-loop', { kind: 'teaching', round: 2, currentInput: String(LOOP_CHAIN_TWO.input.task.currentInput), history: [] }));
   delete behavior.toolRepeat;
   failed = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, failure.runId);
   let release!: () => void; behavior.hold = new Promise<void>(resolve => { release = resolve; });
@@ -59,7 +59,7 @@ describe('RunDetailModel from the real service/runtime fixture evidence', () => 
   it('keeps the frozen snapshot after invalid graph/input edits and gives a new same-kind instance no old output', async () => {
     const frozen = JSON.stringify(completed.run), changed = fixtureCanvas('build-loop');
     changed.edges = []; changed.nodes.find(n => n.id === 'call')!.config.maxOutputTokens = 128; changed.nodes.push(canvasNode('new-call', 'llm.call', changed.nodes.find(n => n.id === 'call')!.config));
-    const input = { nodeId: 'call', document: { graph: changed, editorState: fixtureEditor }, scope: scopeFor(completed), read: read(completed), currentTarget: { kind: 'teaching' as const, round: 3, currentInput: 'changed', history: [] } };
+    const input = { nodeId: 'call', document: { graph: changed, editorState: fixtureEditor }, scope: scopeFor(completed), read: read(completed), currentTarget: { kind: 'teaching' as const, round: 2, currentInput: 'changed', history: [] } };
     const detail = buildRunDetailModel(input); expect(detail.difference).toBe('different'); expect(detail.configuration?.node?.config.maxOutputTokens).toBe(2048);
     expect(buildRunDetailModel({ ...input, nodeId: 'new-call' }).status).toBe('node-absent'); expect(JSON.stringify(completed.run)).toBe(frozen);
     const before = h.counts(), progress = await h.service.progress(h.sessionId, FIXTURE_WORKSPACE, 'build-loop', completed.run.method.methodHash);
