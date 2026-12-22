@@ -74,9 +74,10 @@ button.primary:active, .primary:active { background: var(--accent-active); borde
 .version { padding: 3px 12px; border-radius: 20px; background: var(--bg-inset); font-size: 12px; }
 .app > .banner { margin: 0; padding: 7px 24px; border-radius: 0; font-size: 12px; }
 .app-notice { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 16px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; }
-/* 演示模式：顶部一直挂着一条说明，顶栏里有进出演示的链接。 */
+/* 演示模式：顶部一直挂着一条说明，顶栏里有进出演示的链接。要紧的那几句用正文颜色，后面的提示用次要文字色。 */
 .demo-notice strong { flex: none; }
-.demo-notice span { flex: 1; min-width: 0; }
+.demo-notice-main { flex: 0 1 auto; min-width: 0; color: var(--ink); font-weight: 500; }
+.demo-notice-more { flex: 1 1 0; min-width: 160px; color: var(--ink-muted); font-size: 12px; }
 .demo-notice a { flex: none; color: inherit; font-weight: 600; }
 .demo-link { order: 7; flex: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-size: 13px; text-decoration: none; white-space: nowrap; }
 .demo-link:hover { background: var(--accent-soft); color: var(--accent-ink); }

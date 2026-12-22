@@ -30,7 +30,7 @@ export const levelSevenScenes = {
     ],
   },
   'level-07/closing': {
-    title: '周老师的来信', done: '收好信',
+    title: '周老师的来信', done: '收工',
     steps: [
       { kind: 'letter', lines: ['站长：', '问答收到了，三道都答得明白，还写了出处。', '孩子们抢着答，连取件条长什么样都问了。'], signature: '周老师' },
       { kind: 'say', text: '下次再有新花样，我先听目录。' },

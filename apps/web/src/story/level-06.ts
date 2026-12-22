@@ -36,7 +36,7 @@ export const levelSixScenes = {
     ],
   },
   'level-06/closing': {
-    title: '客人的感谢信', done: '收好信',
+    title: '客人的感谢信', done: '收工',
     steps: [
       { kind: 'letter', lines: ['站长：', '公告看到了，写得明白。谢谢没写我的名字。', '那晚我就是睡不着，多看了一眼窗外。'], signature: '一位客人' },
       { kind: 'say', text: '下次下雨，我先把桌子收好。' },
