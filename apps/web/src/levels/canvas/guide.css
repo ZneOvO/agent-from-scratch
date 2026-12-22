@@ -117,6 +117,7 @@
 .guide-note dt { color:var(--ink-muted); }
 .guide-note dd { margin:0; color:var(--ink); overflow-wrap:anywhere; }
 .guide-note p { margin:4px 0 0; }
+.task-done .guide-note { margin:0; font-size:14px; }
 .guide-ticked { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 /* 一步里要填的几栏，一栏一条。 */
 .guide-steps .guide-parts { display:grid; gap:4px; margin:4px 0 0; padding-left:18px; list-style:decimal; }
@@ -129,7 +130,9 @@
 .guide-step-actions:empty { display:none; }
 .guide-step-actions > button { white-space:normal; }
 /* 替学习者把字写进组件以后的一句话，在画布工具条上面。样子用 ui.css 里的轻提示。 */
-.guide-toast { position:absolute; z-index:7; left:0; bottom:72px; display:flex; justify-content:center; pointer-events:none; }
+.guide-toast { position:absolute; z-index:7; left:224px; bottom:72px; display:flex; justify-content:center; pointer-events:none; }
+/* 左边让开组件箱，和工具条对齐。宽度照 canvas.css 的 --shelf-inset。 */
+.workbench-body:has(.teaching-canvas[data-shelf=collapsed]) > .guide-toast { left:60px; }
 
 .guide-trouble { margin:0 0 12px; padding:10px 12px; border:1px solid var(--danger-line); border-radius:var(--radius-lg); background:var(--danger-soft); }
 .guide-trouble > strong { color:var(--danger-ink); font-weight:600; }
@@ -140,7 +143,8 @@
 .guide-finished { position:relative; margin:0 0 14px; padding:12px; border:1px solid color-mix(in srgb,var(--success) 40%,transparent); border-radius:var(--radius-lg); background:var(--success-soft); }
 .guide-finished > strong { color:var(--success-ink); font-weight:600; }
 .guide-finished > p { margin:4px 72px 0 0; }
-.guide-finished > .guide-free { margin:10px 0 0; color:var(--ink-2); font-size:12px; }
+.guide-free { color:var(--ink-2); font-size:12px; }
+.guide-finished > .guide-free { margin:10px 0 0; }
 /* 按钮另起一行。导入这类没有“学到了”的任务，标题和按钮原来挤在一行（experience-interview.md 第四节第 7 条）。 */
 .guide-finished-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
 .guide-finished-actions > button { white-space:normal; }

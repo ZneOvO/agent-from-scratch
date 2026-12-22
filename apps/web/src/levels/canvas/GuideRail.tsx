@@ -10,7 +10,7 @@ import { LookupMenu } from '../guide/LookupMenu';
 import { ProblemList } from '../guide/ProblemList';
 import { cardTitle } from '../guide/ConceptCard';
 import { onwardLabel, taskName, taskPosition } from './guide';
-import type { GuideAction, GuideCard, GuideStep, GuideTask, GuideView, GuidedLevel } from './guide';
+import type { GuideAction, GuideCard, GuideNote, GuideStep, GuideTask, GuideView, GuidedLevel } from './guide';
 import type { Trouble } from './trouble';
 import type { StepHelp } from './use-step-help';
 import './guide.css';
@@ -131,7 +131,7 @@ function GuideBody(p: GuideRailProps) {
         return <li key={step.id} ref={now ? current : null} data-state={ticked ? 'done' : now ? 'now' : 'later'} {...(now ? { 'aria-current': 'step' as const } : {})}>
           <i aria-hidden="true">{ticked ? <Icon name="check" size={12} /> : index + 1}</i>
           <div>{now && step.lead && <p className="guide-step-lead">{named(step.lead)}</p>}<strong>{named(step.text)}</strong>{ticked && <span className="guide-ticked">（做到了）</span>}
-            {note && <div className="guide-note">{note.quote && <blockquote>{note.quote}</blockquote>}{note.rows && <dl>{note.rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.text}</dd></div>)}</dl>}{note.lines.map(line => <p key={line}>{line}</p>)}</div>}
+            {note && <StepNote note={note} />}
             {now && <>{hint && <p>{named(hint)}</p>}
               {step.parts && <ol className="guide-parts">{step.parts.map(part => <li key={part}>{part}</li>)}</ol>}
               {step.sample && <pre className="guide-sample">{step.sample}</pre>}
@@ -145,6 +145,10 @@ function GuideBody(p: GuideRailProps) {
   </div>;
 }
 
+/** 从运行记录里摘出来的一段。引导里写在那一步下面，完成弹窗里也放一份：点一下就走以后，不展开引导也看得到。 */
+export function StepNote({ note }: { note: GuideNote }) {
+  return <div className="guide-note">{note.quote && <blockquote>{note.quote}</blockquote>}{note.rows && <dl>{note.rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.text}</dd></div>)}</dl>}{note.lines.map(line => <p key={line}>{line}</p>)}</div>;
+}
 /** 这一步的按钮。引导里和缩成的顶条上是同一排。 */
 function StepButtons({ step, act, showCard, help }: { step: GuideStep; act(action: GuideAction): void; showCard(card: GuideCard): void; help: StepHelp | null | undefined }) {
   return <>{step.action && <button type="button" className="primary" onClick={() => act(step.action!.does)}>{step.action.label}</button>}

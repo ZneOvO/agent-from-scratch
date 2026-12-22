@@ -8,6 +8,8 @@ import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../packages/levels/src
 import { STATION_CABINET } from '../../../packages/levels/src/station-cabinet';
 import { sessionRoundInput } from '../../../packages/levels/src/session-control';
 import { WorkspaceApp } from '../src/WorkspaceApp';
+import { unsetConnection } from '../src/credentials/connection-controller';
+import { modelBinding } from '../src/credentials/connection-metadata';
 import { demoReferenceDraft } from '../src/demo/director';
 import { DEMO_STORAGE, LEARNER_SELECTED_LEVEL, demoEntry } from '../src/demo/entry';
 import { DemoApp, createDemoRuntime } from '../src/demo/start';
@@ -248,3 +250,13 @@ it('shows the way into the demo on the normal page: a link in the level bar and 
   expect(fromList?.getAttribute('href')).toBe('/learn/?demo');
   expect(localStorage.getItem(DEMO_STORAGE.selectedLevel)).toBeNull();
 }, 120_000);
+
+it('从演示带回来的后一关，服务空着：打开时接着用前一关选的那家', async () => {
+  browserDoubles();
+  runtime = demoRuntime('compose-messages');
+  const { workspaceId } = await runtime.prepare(), store = runtime.services.canvasStore!, kimi = { id: 'model', provider: 'Kimi', endpoint: 'https://api.moonshot.cn/v1', model: 'kimi-model', options: {} };
+  const choose = (levelId: 'connect-model' | 'compose-messages', connection: typeof kimi) => { const draft = demoReferenceDraft(workspaceId, levelId); return { ...draft, connection, graph: { ...draft.graph, bindings: draft.graph.bindings.map(binding => binding.kind === 'model' ? modelBinding(binding.bindingId, connection) : binding) }, connectionSelections: { model: { connection, preference: { savedConnectionId: null, autoRestore: false } } } }; };
+  await store.save(workspaceId, 'connect-model', choose('connect-model', kimi)); await store.save(workspaceId, 'compose-messages', choose('compose-messages', unsetConnection()));
+  render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
+  await waitFor(async () => { await store.flush(); expect((await store.load(workspaceId, 'compose-messages'))!.graph.bindings[0]).toMatchObject({ endpoint: 'https://api.moonshot.cn/v1', model: 'kimi-model' }); }, { timeout: 30_000 });
+});

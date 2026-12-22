@@ -70,8 +70,8 @@ export const test = base.extend<{ model: FakeModel; blocked: string[] }>({
       outside.push(url.href); return route.abort();
     });
     context.on('page', page => {
-      // 任务完成弹的中心窗只是看的，看完关掉。它挡着后面的点击，所以出现了就先替学习者点“看好了”。
-      void page.addLocatorHandler(page.locator('dialog.task-done-dialog[open]'), async overlay => { await overlay.getByRole('button', { name: '看好了' }).click(); });
+      // 任务完成的中心窗挡着后面的点击，出现了就先替学习者点“先留在这里看看”，再从引导里往下走。要在弹窗里点一下就走的用例，先调 takeDoneDialog。
+      void page.addLocatorHandler(doneDialog(page), async overlay => { if (!ownDone.has(page)) await overlay.getByRole('button', { name: '先留在这里看看' }).click(); }, { noWaitAfter: true });
       page.on('pageerror', error => problems.push(error.message));
       page.on('console', message => { if (/Content Security Policy/i.test(message.text()) && !blocked.some(item => message.text().includes(item))) problems.push(message.text()); });
     });
@@ -82,6 +82,11 @@ export const test = base.extend<{ model: FakeModel; blocked: string[] }>({
 });
 export { expect };
 
+/** 任务完成的中心窗。 */
+export const doneDialog = (page: Page) => page.locator('dialog.task-done-dialog[open]');
+/** 这个用例自己点完成弹窗，不要替它关。 */
+export const takeDoneDialog = (page: Page) => { ownDone.add(page); };
+const ownDone = new WeakSet<Page>();
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 /** 直接读页面的 IndexedDB。 */
 export function stored<T>(page: Page, table: string, database = 'agent-learning-workspace-v2'): Promise<T[]> {

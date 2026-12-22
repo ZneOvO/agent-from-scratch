@@ -55,7 +55,7 @@ import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, skipsChec
 import { helpText, onwardLabel, stepWire, taskName, taskPosition, withGuide } from '../levels/canvas/guide';
 import { stepSpot } from '../levels/canvas/spotlight';
 import type { GuideAction, GuideProgress } from '../levels/canvas/guide';
-import { GuideRail } from '../levels/canvas/GuideRail';
+import { GuideRail, StepNote } from '../levels/canvas/GuideRail';
 import { LetterReply, LetterResults } from '../levels/canvas/LetterResults';
 import { useCanvasGuide } from '../levels/canvas/use-canvas-guide';
 import { runTrouble } from '../levels/canvas/trouble';
@@ -860,6 +860,7 @@ function WorkbenchView(p: ViewProps) {
   const answerModel = outputRun?.method.canonicalSolution.bindings.find(b => b.kind === 'model')?.model ?? null;
   const doneLast = Boolean(guided && !guided.level.tasks[guided.view.number]), nextLevel = `进入第${'一二三四五'[number]}关`;
   const doneDialog = guided && doneTask && doneReady && <TaskDoneDialog title={doneLast ? '这一关通关了' : `${taskName(guided.level, doneNumber)} 完成`} stamp={doneTask.stamp} last={doneLast} learned={doneTask.learned} onward={{ label: onwardLabel(guided.level, doneNumber, nextLevel), run: guideOnward }}
+    compare={<>{guided.view.steps.map(({ step, note }) => note && <section key={step.id}><h3>{step.text}</h3><StepNote note={note} /></section>)}{doneLast && <p className="guide-free">还想聊两句？先留在这里，双击“本轮用户消息”，写一封自己的信，随便试，不影响成绩。</p>}</>}
     {...(doneTask.run !== undefined && outputRun?.report?.outputs ? { reply: <><p className="letter-asked">{ownLetter ? '您的信' : '来信'}：{currentLetter}</p><LetterReply run={outputRun} model={answerModel} modelCalls={p.evidence?.modelCalls} compare={compare} /></> } : {})} close={() => setDoneOpen(null)} />;
   const letterResults = <LetterResults {...(compare ? { compare } : {})} run={outputRun} label={ownLetter ? '您的信' : '来信'} letter={currentLetter} model={answerModel} {...(outputRun && p.evidence ? { modelCalls: p.evidence.modelCalls } : {})} running={running} explainTokens={guided?.view.task.run === 'final'} inspectModel={() => openModel('latest')}><CanvasReset locked={p.locked || connection.busy || p.saving === '保存中…'} clear={p.clear} restore={p.restore} undoCarry={p.draft.beforeCarry ? p.uncarry : undefined} /></LetterResults>;
   // 画布上给这个组件标了“需检查”或“执行失败”的那几条，打开详情就列出来：是哪条、怎么改（experience-interview.md 第四节第 9 条）。
