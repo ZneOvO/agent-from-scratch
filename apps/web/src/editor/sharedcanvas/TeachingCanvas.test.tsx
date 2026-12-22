@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act as settle, cleanup, fireEvent, render } from '@testing-library/react';
 import { TeachingCanvas } from './TeachingCanvas';
 import { emptyCanvas, defaultConfig } from './state';
 import type { CanvasDocument } from './state';
@@ -17,8 +17,12 @@ import { routeCanvas } from './routing';
 import { projectNodes } from './geometry';
 import { wireMiddle } from './wire-pick';
 import { demoDraft } from '../../demo/director';
-beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
-afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
+import { paperPaths } from './PaperSheet';
+import { setReduceMotion } from '../../ui/motion';
+import { TURN_MS } from '../../workspace/runtime-projection';
+import type { RuntimeProjection, RuntimeStep } from '../../workspace/runtime-projection';
+beforeEach(() => { vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); vi.stubGlobal('DOMMatrixReadOnly', class { m22 = 1; }); });
+afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.useRealTimers(); setReduceMotion(null); });
 it.each(TEACHING_SINGLETON_KINDS)('%s shelf and both copy controls reject repeat activation, locate independently, and delete/undo restores', kind => {
   let value = emptyCanvas();
   const component = (external = true) => <TeachingCanvas {...value} documentKey="singletons" level={4} onChange={next => { value = next; }} {...(external ? { onInspectNode: vi.fn() } : {})} />;
@@ -224,6 +228,18 @@ it('引导叫学习者打开的组件在画布上圈出来；它收在组里就�
   const card = view.container.querySelector<HTMLElement>('.react-flow__node.spotlight')!; expect(card.querySelector('.canvas-group-card')).toBeTruthy(); expect(card.querySelector('.canvas-spot-tag')?.textContent).toContain('先双击展开');
   view.rerender(component(null)); expect(view.container.querySelector('.react-flow__node.spotlight')).toBeNull();
 });
+it('要一次选好几样：一起圈，点中一个少一个；直接点中的那一样也算第一样，按住 Shift 接着点不会把它放掉', () => {
+  let value: CanvasDocument = levelOneRow(); const names = value.graph.nodes.map(n => n.id), want = names.slice(0, 2);
+  const component = () => <TeachingCanvas {...value} documentKey="spots" level={3} onChange={next => { value = next; }} onInspectNode={vi.fn()} spotlight={want.filter(id => !value.editorState.selectedNodeIds.includes(id)).map(nodeId => ({ nodeId, label: '按住 Shift 点它', pick: true }))} />;
+  const view = render(component()), ringed = () => { view.rerender(component()); return [...view.container.querySelectorAll<HTMLElement>('.react-flow__node.spotlight')].map(node => [node.dataset.id, node.querySelector('.canvas-spot-tag')?.textContent]); };
+  const press = (id: string, shiftKey: boolean) => { if (shiftKey) fireEvent.keyDown(document, { key: 'Shift', code: 'ShiftLeft', shiftKey }); fireEvent.click(view.container.querySelector(`.react-flow__node[data-id="${id}"]`)!, { shiftKey }); if (shiftKey) fireEvent.keyUp(document, { key: 'Shift', code: 'ShiftLeft' }); };
+  expect(ringed()).toEqual(want.map(id => [id, '按住 Shift 点它']));
+  press(want[0]!, false); expect(ringed()).toEqual([[want[1], '按住 Shift 点它']]);
+  press(want[1]!, true); expect(value.editorState.selectedNodeIds).toEqual(want); expect(ringed()).toEqual([]);
+  // 其中一样收在别的组里：圈那张组卡片。
+  value = { ...value, editorState: { ...value.editorState, selectedNodeIds: [], groups: [{ id: 'g1', name: '一组', nodeIds: names.slice(1), collapsed: true }] } };
+  expect(ringed()).toEqual([[want[0], '按住 Shift 点它'], ['group:g1', '要点的组件在这一组里，先双击展开']]);
+});
 /** 第一关搭好的三样，排成一行。 */
 function levelOneRow() {
   const value = emptyCanvas();
@@ -349,4 +365,122 @@ it('收着的组展开时，旁边的让开；收起就放回原处；中间自�
   fireEvent.click(view.getByRole('button', { name: '撤销' })); view.rerender(component()); expect(value.editorState.positions).toEqual(start); expect(value.editorState.groups![0]!.collapsed).toBe(true);
   const apart = act('拆开'); expect(apart.groups).toEqual([]); expect(apart.positions.call).toEqual({ x: 672, y: 100 });
   fireEvent.click(view.getByRole('button', { name: '撤销' })); expect(value.editorState.positions).toEqual(start); expect(value.editorState.groups).toHaveLength(1);
+});
+it('只给数据的组件是一张折了右上角的纸，做事的还是矩形；端口的位置和线的走法和原来一样', () => {
+  const value = levelOneRow(), view = render(<TeachingCanvas {...value} documentKey="paper" level={1} onChange={() => {}} />), card = (id: string) => view.container.querySelector<HTMLElement>(`.canvas-node[data-node-id="${id}"]`)!;
+  expect(card('input').querySelector('.paper-sheet')).toBeTruthy(); for (const id of ['call', 'output']) expect(card(id).querySelector('.paper-sheet'), id).toBeNull();
+  // 纸和卡片一样大，折角只在右上角：左边整条是直的，右边从折角往下是直的，端口都在直边上。
+  const size = projectNodes(value.graph, {}, false, 1, 1).get('input')!, sheet = card('input').querySelector('.paper-sheet')!; expect([sheet.getAttribute('width'), sheet.getAttribute('height')]).toEqual([String(size.width), String(size.height)]);
+  expect(paperPaths(200, 120).outline).toContain('H168L200 32V114'); for (const port of size.ports) expect(port.y).toBeGreaterThan(32);
+  // 组件箱里跟着变：两组各用各的样子。
+  expect([...view.container.querySelectorAll('.canvas-shelf-role')].map(section => section.getAttribute('data-role'))).toEqual(['data', 'act']);
+});
+/** 按着修饰键点组件：和真的按键一样，先 keydown 再点。 */
+const pick = (view: ReturnType<typeof render>, id: string, key?: 'Shift' | 'Control' | 'Meta') => {
+  const from = document.activeElement ?? document.body, held = key && { shiftKey: key === 'Shift', ctrlKey: key === 'Control', metaKey: key === 'Meta' };
+  if (key) fireEvent.keyDown(from, { key, code: `${key}Left`, ...held });
+  fireEvent.click(view.container.querySelector(`.react-flow__node[data-id="${id}"]`)!, held);
+};
+it('右边开着详情也能按住 Shift 多选：详情不换；只是看过的那个先放掉；自己点中的算第一样', () => {
+  let value: CanvasDocument = levelOneRow(); const inspect = vi.fn();
+  const component = (inspected: string | null) => <TeachingCanvas {...value} documentKey="pick" level={3} onChange={next => { value = next; }} onInspectNode={inspect} inspectedNodeId={inspected} />;
+  const view = render(component(null));
+  for (const key of ['Shift', 'Control', 'Meta'] as const) {
+    // 双击 LLM Call 看详情，它还选着；接着按住 Shift 点另外两样。
+    value = { ...value, editorState: { ...value.editorState, selectedNodeIds: [] } }; view.rerender(component(null));
+    pick(view, 'call'); view.rerender(component(null)); fireEvent.doubleClick(view.container.querySelector('.react-flow__node[data-id="call"]')!); view.rerender(component('call')); expect(value.editorState.selectedNodeIds).toEqual(['call']); inspect.mockClear();
+    pick(view, 'input', key); view.rerender(component('call')); expect(value.editorState.selectedNodeIds, key).toEqual(['input']);
+    pick(view, 'output', key); view.rerender(component('call')); expect(value.editorState.selectedNodeIds, key).toEqual(['input', 'output']); expect(inspect).not.toHaveBeenCalled();
+    // 真想把它也选上，按着再点它一次就行。
+    pick(view, 'call', key); view.rerender(component('call')); expect(value.editorState.selectedNodeIds, key).toEqual(['input', 'output', 'call']);
+    fireEvent.keyUp(document.body, { key, code: `${key}Left` });
+  }
+  // 没开详情，先点一样，再按住 Shift 点第二样：两样都在。
+  value = { ...value, editorState: { ...value.editorState, selectedNodeIds: [] } }; view.rerender(component(null));
+  pick(view, 'input'); view.rerender(component(null)); pick(view, 'output', 'Shift'); view.rerender(component(null)); expect(value.editorState.selectedNodeIds).toEqual(['input', 'output']); fireEvent.keyUp(document.body, { key: 'Shift', code: 'ShiftLeft' });
+});
+it('要删的那根线，牌子就贴在线的正中间，盖住组件也不挪开；点牌子也是选中这根线，再按 Delete 删掉', async () => {
+  // 线要等组件量过大小才画出来；jsdom 不排版，替它报一个。
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(264); vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(160);
+  let value: CanvasDocument = levelOneRow(); const cut = { from: { kind: 'input.current', port: 'text' }, to: { kind: 'llm.call', port: 'text' }, cut: true };
+  const component = () => <TeachingCanvas {...value} documentKey="cut-tag" level={2} hintWire={cut} onChange={next => { value = next; }} />, view = render(component()), tag = () => view.container.querySelector<HTMLButtonElement>('.canvas-cut-tag')!;
+  const onWire = () => { const at = middleOf(value, 'old', 2); expect(tag().style.transform).toContain(`translate(${at.x}px, ${at.y}px)`); };
+  await vi.waitFor(() => expect(tag()).toBeTruthy()); onWire(); expect(tag().textContent).toBe('点这根，再按 Delete');
+  // 两张卡挨得很近，线只剩一小截；上面还压着别的组件：牌子还在线上。
+  value = { ...value, editorState: { ...value.editorState, positions: { ...value.editorState.positions, call: { x: 290, y: 100 }, output: { x: 200, y: -60 } } } }; view.rerender(component()); onWire();
+  fireEvent.click(tag()); view.rerender(component()); expect(value.editorState.selectedEdgeIds).toEqual(['old']); expect(value.editorState.selectedNodeIds).toEqual([]); expect(tag().textContent).toBe('选中了，按 Delete 删掉');
+  // 牌子的地方不再叠一个“加拐点”的把手。
+  expect(view.container.querySelector('.canvas-curve')).toBeNull();
+  fireEvent.keyDown(tag(), { key: 'Delete' }); expect(value.graph.edges.map(edge => edge.id)).toEqual(['answer']); vi.restoreAllMocks();
+});
+/** 第三关合好组的样子：三样消息收在一张卡片里，工具定义、Tool Use 在外面。 */
+function groupedMessages(extra: Partial<CanvasDocument['graph']> = {}) {
+  const value = levelOneRow();
+  for (const [id, kind] of [['badge', 'system.prompt'], ['compose', 'messages.build'], ['past', 'input.history']] as const) value.graph.nodes.push({ id, kind, version: '2.0.0', config: defaultConfig(kind) });
+  value.graph.edges = [{ id: 'a', kind: 'data', from: { nodeId: 'badge', port: 'text' }, to: { nodeId: 'compose', port: 'system' } }, { id: 'b', kind: 'data', from: { nodeId: 'input', port: 'text' }, to: { nodeId: 'compose', port: 'currentInput' } }, { id: 'c', kind: 'data', from: { nodeId: 'compose', port: 'messages' }, to: { nodeId: 'call', port: 'messages' } }, { id: 'answer', kind: 'data', from: { nodeId: 'call', port: 'text' }, to: { nodeId: 'output', port: 'text' } }];
+  value.graph = { ...value.graph, ...extra };
+  value.editorState = { ...value.editorState, positions: { input: { x: 0, y: 0 }, badge: { x: 0, y: 200 }, past: { x: 0, y: 400 }, compose: { x: 336, y: 0 }, call: { x: 800, y: 0 }, output: { x: 1136, y: 0 } }, groups: [{ id: 'g1', name: '叠好的消息', nodeIds: ['input', 'badge', 'past', 'compose'], collapsed: true }] };
+  return value;
+}
+it('组的卡片上露着的端口直接接：引导叫接它时不展开、在卡片上亮；从卡片上拿起线接到外面，接的是组里那个组件', () => {
+  vi.useFakeTimers();
+  // 消息组装 → LLM Call 的线还在（所以“消息列表”露在卡片上），再教接到 Tool Use 右边的另一个 LLM Call。
+  let value: CanvasDocument = groupedMessages(); value.graph.nodes.push({ id: 'second', kind: 'llm.call', version: '2.0.0', config: defaultConfig('llm.call') }); value.editorState.positions.second = { x: 800, y: 500 };
+  const hint = { from: { kind: 'messages.build', port: 'messages' }, to: { kind: 'llm.call', port: 'messages' } };
+  const component = () => <TeachingCanvas {...value} documentKey="on-card" level={3} hintWire={hint} onChange={next => { value = next; }} />, view = render(component());
+  settle(() => { vi.advanceTimersByTime(3000); }); view.rerender(component());
+  expect(value.editorState.groups![0]!.collapsed).toBe(true); expect(view.container.querySelector('.canvas-group-card')).toBeTruthy(); expect(view.getByRole('status').textContent).not.toContain('展开了');
+  const port = view.container.querySelector<HTMLElement>('.canvas-group-card .canvas-port.output')!; expect(port.dataset.hinted).toBe('true'); expect(port.dataset.member).toBe('compose');
+  fireEvent.click(view.getByLabelText('compose 输出 messages')); fireEvent.click(view.getByLabelText('second 输入 messages')); view.rerender(component());
+  expect(value.graph.edges.at(-1)).toMatchObject({ from: { nodeId: 'compose', port: 'messages' }, to: { nodeId: 'second', port: 'messages' } }); expect(value.editorState.groups![0]!.collapsed).toBe(true);
+  settle(() => { vi.advanceTimersByTime(3000); }); view.rerender(component()); expect(view.container.querySelector('.canvas-group-card')).toBeTruthy();
+});
+it('要接的端口没露在卡片上，才替他展开；接好以后自己收回去，让开的组件放回原处；撤销只撤那根线', () => {
+  vi.useFakeTimers();
+  let value: CanvasDocument = groupedMessages(); const start = structuredClone(value), hint = { from: { kind: 'input.history', port: 'messages' }, to: { kind: 'messages.build', port: 'history' } };
+  const component = (wire: typeof hint | null = hint) => <TeachingCanvas {...value} documentKey="buried" level={3} {...(wire ? { hintWire: wire } : {})} onChange={next => { value = next; }} />, view = render(component()); view.rerender(component());
+  expect(value.editorState.groups![0]).toMatchObject({ collapsed: false }); expect(value.editorState.groups![0]!.opened, '不算他自己展开看过').toBeUndefined(); expect(view.getByRole('status').textContent).toContain('接好会收回去');
+  // 还没接，等多久都开着。
+  settle(() => { vi.advanceTimersByTime(5000); }); view.rerender(component()); expect(value.editorState.groups![0]!.collapsed).toBe(false);
+  fireEvent.click(view.getByLabelText('past 输出 messages')); fireEvent.click(view.getByLabelText('compose 输入 history')); view.rerender(component(null)); expect(value.graph.edges).toHaveLength(5);
+  // 引导翻到下一步了；先留一会儿让他看清线接上了，再收。
+  expect(value.editorState.groups![0]!.collapsed).toBe(false); settle(() => { vi.advanceTimersByTime(800); }); view.rerender(component(null));
+  expect(value.editorState.groups![0]!.collapsed).toBe(true); expect(value.editorState.positions).toEqual(start.editorState.positions); expect(view.getByRole('status').textContent).toContain('“叠好的消息”收回去了');
+  fireEvent.click(view.getByRole('button', { name: '撤销' })); expect(value.graph.edges).toHaveLength(4);
+});
+it('他自己展开的组，引导不替他收；手里还拿着线的时候也先不收', () => {
+  vi.useFakeTimers();
+  let value: CanvasDocument = groupedMessages(); const hint = { from: { kind: 'input.history', port: 'messages' }, to: { kind: 'messages.build', port: 'history' } };
+  const component = (wire?: typeof hint) => <TeachingCanvas {...value} documentKey="own" level={3} hintWire={wire} onChange={next => { value = next; }} />, view = render(component());
+  const press = (name: string) => { fireEvent.click([...view.container.querySelectorAll('.canvas-group-card button, .canvas-group-tab button')].find(button => button.textContent === name)!); view.rerender(component()); };
+  press('展开'); view.rerender(component(hint)); view.rerender(component()); settle(() => { vi.advanceTimersByTime(3000); }); view.rerender(component()); expect(value.editorState.groups![0]!.collapsed).toBe(false);
+  // 收起来，换引导替他开：做完那一步时他正拿着另一根线，先等他放下。
+  press('收起'); view.rerender(component(hint)); view.rerender(component(hint)); expect(value.editorState.groups![0]!.collapsed).toBe(false);
+  fireEvent.click(view.getByLabelText('call 输出 text')); view.rerender(component()); settle(() => { vi.advanceTimersByTime(3000); }); view.rerender(component()); expect(value.editorState.groups![0]!.collapsed).toBe(false);
+  fireEvent.keyDown(view.getByLabelText('自由搭建画布'), { key: 'Escape' }); view.rerender(component()); settle(() => { vi.advanceTimersByTime(1500); }); view.rerender(component()); expect(value.editorState.groups![0]!.collapsed).toBe(true);
+});
+/** 一次运行的样子：按先后走过这些组件，最后一个停在 state。 */
+function runtimeOf(path: readonly string[], status: RuntimeProjection['status'], last: RuntimeStep['state'] = 'completed'): RuntimeProjection {
+  const steps = path.map((nodeId, i): RuntimeStep => ({ activationId: `run-${i}`, nodeId, state: i === path.length - 1 ? last : 'completed' }));
+  const nodes = Object.fromEntries(steps.map(({ activationId, nodeId, state }) => [nodeId, { state, activations: [{ activationId, runtimeNodeId: nodeId, state }] }]));
+  return { runId: 'run', scope: { workspaceId: 'w', documentId: 'd', sessionId: 's', methodId: 'm' }, source: 'live', cursor: path.length, status, connection: 'connected', continuity: 'continuous', pathEvidence: 'available', nodes, controlEdges: [], dataEdges: [], steps, edgeSteps: {} };
+}
+it('执行中一个接一个放，每个做事的组件至少 0.3 秒；结果先到，画面也照样放完；收在组里的由卡片替它亮', () => {
+  vi.useFakeTimers();
+  const value = groupedMessages(); value.editorState.groups = [{ id: 'g1', name: '出口', nodeIds: ['output', 'badge'], collapsed: true }];
+  const component = (runtime?: RuntimeProjection) => <TeachingCanvas {...value} documentKey="turns" level={3} {...(runtime ? { runtime } : {})} onChange={() => {}} />, view = render(component());
+  const lit = () => [...view.container.querySelectorAll<HTMLElement>('.canvas-node.role-act[data-state=running], .canvas-group-card[data-acting=true]')].map(node => node.dataset.nodeId ?? node.dataset.groupId);
+  view.rerender(component(runtimeOf(['call', 'output'], 'completed'))); expect(lit()).toEqual(['call']);
+  settle(() => { vi.advanceTimersByTime(TURN_MS - 10); }); expect(lit()).toEqual(['call']); settle(() => { vi.advanceTimersByTime(20); }); expect(lit()).toEqual(['g1']);
+  expect(view.container.querySelector('.canvas-group-foot')?.textContent).toBe('实际输出 执行中'); expect(view.container.querySelector('.canvas-group-icons > [data-acting=true]')?.getAttribute('title')).toBe('实际输出');
+  settle(() => { vi.advanceTimersByTime(TURN_MS + 10); }); expect(lit()).toEqual([]); expect(view.container.querySelector<HTMLElement>('.canvas-node[data-node-id="call"]')!.dataset.state).toBe('completed'); expect(view.container.querySelector('.canvas-group-foot')?.textContent).toBe('双击展开');
+});
+it('点“停止”和出错马上反映，不等动效；打开“减少动态效果”也看得出轮到谁', () => {
+  vi.useFakeTimers(); const value = levelOneRow(), component = (runtime?: RuntimeProjection) => <TeachingCanvas {...value} documentKey="stop" level={1} {...(runtime ? { runtime } : {})} onChange={() => {}} />, state = (view: ReturnType<typeof render>, id: string) => view.container.querySelector<HTMLElement>(`.canvas-node[data-node-id="${id}"]`)!.dataset.state;
+  const view = render(component()); view.rerender(component(runtimeOf(['call', 'output'], 'running', 'running'))); expect([state(view, 'call'), state(view, 'output')]).toEqual(['running', 'idle']);
+  view.rerender(component(runtimeOf(['call', 'output'], 'cancelled', 'interrupted'))); expect([state(view, 'call'), state(view, 'output')]).toEqual(['completed', 'interrupted']); view.unmount();
+  const broken = render(component()); broken.rerender(component(runtimeOf(['call', 'output'], 'running', 'running'))); broken.rerender(component(runtimeOf(['call', 'output'], 'failed', 'failed'))); expect([state(broken, 'call'), state(broken, 'output')]).toEqual(['completed', 'failed']); broken.unmount();
+  setReduceMotion(true);
+  const calm = render(component()); calm.rerender(component(runtimeOf(['call', 'output'], 'completed'))); expect(state(calm, 'call')).toBe('running'); expect(calm.getByLabelText('自由搭建画布').dataset.decoration).toBe('false');
+  settle(() => { vi.advanceTimersByTime(TURN_MS + 10); }); expect([state(calm, 'call'), state(calm, 'output')]).toEqual(['completed', 'running']);
 });

@@ -20,6 +20,12 @@
 .intro-body small { max-width: 180px; color: var(--ink-muted); font-size: 12px; line-height: 1.4; }
 .intro-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--intro-soft); color: var(--intro-accent); }
 .intro-icon svg { width: 20px; height: 20px; }
+/* 两种样子和画布上一样：做事的是浅紫色标题条，只给数据的是折了一个角的纸。 */
+.intro-specimen[data-role=act] .intro-body { overflow: hidden; padding-top: 0; border-color: color-mix(in srgb, var(--tone-control) 55%, var(--bg-surface)); border-radius: 8px; }
+.intro-specimen[data-role=act] .intro-icon { width: calc(100% + 28px); height: 42px; margin: 0 -14px 6px; border-radius: 0; background: color-mix(in srgb, var(--tone-control) 17%, var(--bg-surface)); }
+.intro-specimen[data-role=data] .intro-body { --fold: 24px; --fold-rim: color-mix(in srgb, var(--tone-data) 55%, var(--bg-surface)); position: relative; padding-top: 18px; border-color: var(--fold-rim); border-radius: 6px; background: color-mix(in srgb, var(--tone-data-soft) 62%, var(--bg-surface)); box-shadow: none; clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%); }
+.intro-specimen[data-role=data] .intro-body::before { content: ""; position: absolute; top: -1.5px; right: -1.5px; width: var(--fold); height: var(--fold); border-radius: 0 0 0 4px; background: linear-gradient(to top right, color-mix(in srgb, var(--tone-data) 30%, var(--bg-surface)) calc(50% - 1.5px), var(--fold-rim) calc(50% - 1.5px) 50%, transparent 50%); }
+.intro-specimen[data-role=data] .intro-icon { background: transparent; }
 .intro-ports { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .intro-ports[data-side=in] { justify-items: end; }
 .intro-ports[data-side=out] { justify-items: start; }

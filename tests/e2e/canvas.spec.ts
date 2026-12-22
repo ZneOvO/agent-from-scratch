@@ -36,6 +36,10 @@ test('第二关演示：三样排成一行；组装放到 LLM Call 左边；旧�
   // 没点准，差 20px 也算。
   const middle = await old.locator('.react-flow__edge-path').evaluate((path: SVGPathElement) => { const p = path.getPointAtLength(path.getTotalLength() / 2), m = path.getScreenCTM()!; return { x: p.x * m.a + m.e, y: p.y * m.d + m.f }; });
   await page.mouse.click(middle.x, middle.y + 20); expect(await chosen(page)).toEqual([name]); await expect(tag).toContainText('按 Delete 删掉');
+  await page.mouse.click(1000, 900); expect(await chosen(page)).toEqual([]);
+  // 牌子贴在这根线上：线从牌子的框里穿过去。点牌子也选中它。
+  const label = (await tag.boundingBox())!, through = await old.locator('.react-flow__edge-path').evaluate((path: SVGPathElement, box) => { const m = path.getScreenCTM()!, total = path.getTotalLength(); return Array.from({ length: 401 }, (_, i) => path.getPointAtLength(total * i / 400)).some(p => { const x = p.x * m.a + m.e, y = p.y * m.d + m.f; return x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height; }); }, label);
+  expect(through).toBe(true); await tag.click(); expect(await chosen(page)).toEqual([name]); await expect(tag).toContainText('按 Delete 删掉');
   await page.keyboard.press('Delete'); await expect(wires).toHaveCount(3); await expect(old).toHaveCount(0); await expect(page.locator('.canvas-node')).toHaveCount(5); await expect(page.locator('.guide-announce')).toContainText('把叠好的消息交给电话线');
 });
 test('第三关演示：合一组、整理、双击展开，旁边的让开，谁也不压着谁；标签在连线上面点得到，收起就放回原处', async ({ page }) => {
@@ -52,4 +56,14 @@ test('第三关演示：合一组、整理、双击展开，旁边的让开，�
 
   await tab.getByRole('button', { name: '收起' }).click(); await expect(folder).toBeVisible(); await page.waitForTimeout(300);
   for (const [id, before] of [['call', model], ['output', output]] as const) { const now = await card(page, id); expect(Math.abs(now.x - before.x)).toBeLessThan(1); expect(Math.abs(now.width - before.width)).toBeLessThan(1); }
+});
+test('第三关演示：详情开着，按住 Shift 照样一次选好几样、合成一组；右边的详情不换人，看过的 LLM Call 不会一起选上', async ({ page }) => {
+  await page.goto('/?demo=call-tools'); await expect(page.locator('.canvas-node')).toHaveCount(6, { timeout: 60_000 }); await page.waitForTimeout(500);
+  const pick = (id: string) => page.locator(`.canvas-node[data-node-id="${id}"] header`), title = page.locator('.component-details h2').first();
+  // 双击打开，再点一下：键盘焦点进了详情，以前到这一步 Shift 就不管用了。
+  await pick('call').dblclick(); await expect(title).toBeVisible(); const name = (await title.textContent())!; await pick('call').click();
+  for (const id of ['current', 'past', 'system', 'compose']) await pick(id).click({ modifiers: ['Shift'] });
+  expect((await page.locator('.react-flow__node.selected .canvas-node').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-node-id')))).sort()).toEqual(['compose', 'current', 'past', 'system']); await expect(title).toHaveText(name);
+  await button(page, '合成一组').click(); await page.locator('.canvas-group-naming input').fill('叠好的消息'); await page.locator('.canvas-group-naming button[type=submit]').click();
+  await expect(page.locator('.canvas-group-folder')).toContainText('叠好的消息'); await expect(page.locator('.canvas-group-folder .canvas-group-icons > span')).toHaveCount(4);
 });

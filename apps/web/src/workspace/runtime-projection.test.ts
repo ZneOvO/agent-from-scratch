@@ -2,7 +2,9 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { fixtureCanvasService, teachFixtureCanvas } from '../../../../tests/fixtures/canvas';
 import type { CanvasEvidenceView } from './canvas-api';
 import type { RunObservation } from '@agent-learning/contracts';
-import { RuntimeProjector } from './runtime-projection';
+import { isDataOnlyKind } from '../../../../packages/capabilities/src';
+import { advancePlayback, playbackView, RuntimeProjector, seenPlayback, TURN_MS } from './runtime-projection';
+import type { RuntimePlayback, RuntimeProjection } from './runtime-projection';
 import { CanvasRuntimeObserver } from './canvas-runtime-observer';
 
 let fixture: Awaited<ReturnType<typeof fixtureCanvasService>>;
@@ -160,4 +162,52 @@ it('separates configuration diagnostics, unknown Run failures and a proven node 
   const unknown = new RuntimeProjector(scope(loop), loop.run.runId, loop.run.sourceMap, 'running');
   unknown.setStatus('failed'); expect(unknown.snapshot().nodes).toEqual({});
   unknown.reconcile(null, 'failed', 0, [{ ...diagnostic.payload, nodeId: 'call' }]); expect(unknown.snapshot().nodes.call?.state).toBe('failed');
+});
+/** 夹具那张图里做事的组件。 */
+const actsOf = (view: CanvasEvidenceView) => new Set(view.run.method.canonicalSolution.nodes.filter(node => !isDataOnlyKind(node.kind)).map(node => node.id));
+const lit = (view: RuntimeProjection, acts: ReadonlySet<string>) => Object.entries(view.nodes).filter(([id, node]) => acts.has(id) && (node.state === 'running' || node.state === 'receiving')).map(([id]) => id);
+it('第 17 条：整轮一眨眼就跑完，画面也照先后一个一个放，每个做事的组件至少亮 0.3 秒，第二圈再来一遍', () => {
+  const acts = actsOf(loop), p = new RuntimeProjector(scope(loop), loop.run.runId, loop.run.sourceMap, 'running'); p.setConnection('connected');
+  p.ingest(loopEvents.events); p.reconcile(loop.evidence, 'completed'); const runtime = p.snapshot(); expect(runtime.status).toBe('completed');
+  expect(TURN_MS).toBeGreaterThanOrEqual(300);
+  let playback: RuntimePlayback = seenPlayback(undefined, acts), now = 1000; const shown: string[] = [];
+  for (let guard = 0; guard < 40; guard++) {
+    const step = advancePlayback(playback, runtime, acts, now); playback = step.playback;
+    if (step.wait === null) break;
+    const view = playbackView(playback, runtime, acts), on = lit(view, acts);
+    // 同一时间只有一个亮着；它没亮够，早一毫秒去看也不会换人。
+    expect(on).toHaveLength(1); expect(step.wait).toBe(TURN_MS); expect(advancePlayback(playback, runtime, acts, now + TURN_MS - 1).playback).toBe(playback);
+    expect(view.status).toBe('completed'); shown.push(on[0]!); now += step.wait;
+  }
+  // 循环历史存完就取，算轮到一次；工具用完回到它，第二圈的 LLM Call、判断再亮一遍，最后才是实际输出。
+  expect(shown).toEqual(['history', 'call', 'predicate', 'tool', 'history', 'call', 'predicate', 'output']);
+  expect(playbackView(playback, runtime, acts)).toBe(runtime);
+});
+it('还没轮到的组件和线先不变样，走到了才跟着变', () => {
+  const acts = actsOf(loop), p = new RuntimeProjector(scope(loop), loop.run.runId, loop.run.sourceMap, 'running'); p.setConnection('connected');
+  p.ingest(loopEvents.events); p.reconcile(loop.evidence, 'completed'); const runtime = p.snapshot(), at = (shown: number, held = true) => playbackView({ runId: runtime.runId, shown, since: 0, held }, runtime, acts);
+  const model = at(2); expect(lit(model, acts)).toEqual(['call']); expect(model.nodes.history?.state).toBe('completed'); expect(model.nodes.tool).toBeUndefined(); expect(model.nodes.output).toBeUndefined();
+  expect(model.controlEdges).not.toContain('yes'); expect(model.dataEdges).not.toContain('call-tool'); expect(model.dataEdges).not.toContain('call-output');
+  const tool = at(4); expect(lit(tool, acts)).toEqual(['tool']); expect(tool.nodes.call?.state).toBe('completed'); expect(tool.controlEdges).toContain('yes'); expect(tool.controlEdges).not.toContain('repeat'); expect(tool.dataEdges).toContain('call-tool');
+  expect(at(5).controlEdges).toContain('repeat'); expect(at(5).controlEdges).not.toContain('no'); expect(at(8).controlEdges).toContain('no'); expect(at(8).dataEdges).toContain('call-output');
+});
+it('真的还在跑的那个一直等着，跑完再往下；停止、出错、断线马上照实显示；旧记录和画布打开时已经有的不重放', () => {
+  const acts = actsOf(loop), p = new RuntimeProjector(scope(loop), loop.run.runId, loop.run.sourceMap, 'running'); p.setConnection('connected');
+  const firstCall = loopEvents.events.findIndex(event => event.type === 'node.started' && event.nodeId === 'call');
+  p.ingest(loopEvents.events.slice(0, firstCall + 1));
+  let playback = seenPlayback(undefined, acts); for (const now of [0, TURN_MS]) playback = advancePlayback(playback, p.snapshot(), acts, now).playback;
+  expect(lit(playbackView(playback, p.snapshot(), acts), acts)).toEqual(['call']);
+  const waiting = advancePlayback(playback, p.snapshot(), acts, TURN_MS * 30); expect(waiting.wait).toBeNull(); expect(lit(playbackView(waiting.playback, p.snapshot(), acts), acts)).toEqual(['call']);
+  // 早亮够了，一跑完就换下一个。
+  const second = loopEvents.events.findIndex((event, index) => index > firstCall && event.type === 'node.started' && event.nodeId === 'tool'); p.ingest(loopEvents.events.slice(0, second + 1));
+  const next = advancePlayback(waiting.playback, p.snapshot(), acts, TURN_MS * 30); expect(lit(playbackView(next.playback, p.snapshot(), acts), acts)).toEqual(['predicate']);
+  p.setConnection('disconnected'); expect(playbackView(next.playback, p.snapshot(), acts)).toBe(p.snapshot()); p.setConnection('connected');
+  for (const status of ['cancelled', 'failed'] as const) {
+    const stopped = new RuntimeProjector(scope(loop), loop.run.runId, loop.run.sourceMap, 'running'); stopped.setConnection('connected'); stopped.ingest(loopEvents.events.slice(0, second + 1)); stopped.setStatus(status);
+    expect(playbackView(next.playback, stopped.snapshot(), acts)).toBe(stopped.snapshot()); expect(advancePlayback(next.playback, stopped.snapshot(), acts, 0).wait).toBeNull(); expect(stopped.snapshot().nodes.tool?.state).toBe('interrupted');
+  }
+  const old = new RuntimeProjector(scope(loop), loop.run.runId, loop.run.sourceMap, 'completed', 'history'); old.reconcile(loop.evidence, 'completed'); old.setConnection('connected');
+  expect(playbackView(seenPlayback(undefined, acts), old.snapshot(), acts)).toBe(old.snapshot());
+  const done = new RuntimeProjector(scope(loop), loop.run.runId, loop.run.sourceMap, 'running'); done.setConnection('connected'); done.ingest(loopEvents.events);
+  expect(playbackView(seenPlayback(done.snapshot(), acts), done.snapshot(), acts)).toBe(done.snapshot());
 });
