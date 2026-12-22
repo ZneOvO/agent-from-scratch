@@ -69,7 +69,8 @@ export function createDeliveryCheck(rule: DeliveryRule, options: DeliveryCheckOp
     await rule.check({
       snapshot, work, topic, origin, final, finalRequest, find, incomplete, reject,
       run: role => { const run = work.runs.find(item => item.role === role); if (!run) throw new Error(`SESSION_SCOPE: ${role}`); return run; },
-      verifiedGroup: group => !work.history.unverifiableGroupIds.includes(group.messageGroupId) && work.evidence.some(item => { const data = ArchivedGroupSchema.safeParse(item.content); return item.envelope.payload.kind === 'group' && item.envelope.payload.messageGroupId === group.messageGroupId && data.success && stableJson(data.data.group) === stableJson(group); }),
+      // 先认编号，再校验内容。每段对话都把所有记录校验一遍，读过十几份资料的会话要卡好几秒。
+      verifiedGroup: group => !work.history.unverifiableGroupIds.includes(group.messageGroupId) && work.evidence.some(item => { if (item.envelope.payload.kind !== 'group' || item.envelope.payload.messageGroupId !== group.messageGroupId) return false; const data = ArchivedGroupSchema.safeParse(item.content); return data.success && stableJson(data.data.group) === stableJson(group); }),
       inFinalRequest: group => !!finalRequest && finalRequest.messages.some((_message, index) => stableJson(finalRequest.messages.slice(index, index + group.messages.length)) === stableJson(group.messages)),
       add: items => { failures.push(...items.map(item => ({ ...item, path: [topic, ...item.path] }))); },
     });
