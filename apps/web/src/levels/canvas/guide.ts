@@ -67,14 +67,16 @@ export type GuideHelp =
   | { readonly does: 'peek'; readonly kinds: readonly string[] }
   /** 执行线：按顺序接上这一串里第一根还没接的线。一次只接一根。 */
   | { readonly does: 'chain'; readonly wires: readonly GuideWire[] }
-  /** 按“保存并连接”；选第一位员工；按“运行”；收好信；放回聊天记录。 */
-  | { readonly does: 'connect' | 'hire' | 'run' | 'finish' | 'remember' };
+  /** 按“保存并连接”；选第一位员工；按“运行”；收好信；放回聊天记录；打开运行结果。 */
+  | { readonly does: 'connect' | 'hire' | 'run' | 'finish' | 'remember' | 'results' };
 export interface GuideStep {
   readonly id: string;
   /** 一步只写一个动作。 */
   readonly text: string; readonly hint: string;
   /** 演示里换成这句提示。正式模式里说花钱的话，演示里不成立。 */
   readonly demoHint?: string;
+  /** 引导缩成顶条时放得下的短句。提示超过 STRIP_HINT 个字才要写。 */
+  readonly brief?: string;
   /** 这一步里要填好几栏时，一栏一条。不单独打勾。 */
   readonly parts?: readonly string[];
   /** 折叠着的补充：标题和内容。 */
@@ -82,6 +84,10 @@ export interface GuideStep {
   /** 走到这一步时，步骤上面先讲的一段。讲这一步为什么要做，比提示长。 */
   readonly lead?: string;
   readonly action?: { readonly label: string; readonly does: GuideAction };
+  /** 做这一步之前先讲的一个新概念，屏幕中间一张卡片。第一次走到这里自动出，之后从这一步旁边能再打开。 */
+  readonly card?: GuideCard;
+  /** 要学习者看一眼的地方：走到这一步、那块东西露出来了，就贴着它出气泡，点“看完了”记下 id。done 用 saw(id) 判断。 */
+  readonly look?: GuideLook;
   /** 不想做这一步，可以跳过去。 */
   readonly skip?: { readonly label: string; readonly does: GuideAction };
   /** 可以照抄的一段字，显示在提示下面。 */
@@ -103,6 +109,16 @@ export interface GuideStep {
   readonly help: GuideHelp;
   done(now: GuideSituation): boolean;
 }
+/** 讲概念的卡片有哪几张。 */
+export type GuideCard = 'json';
+export interface GuideLook {
+  readonly id: string;
+  /** 在工作台里指着谁：CSS 选择器。 */
+  readonly at: string;
+  readonly title: string; readonly lines: readonly string[];
+}
+/** 顶条上的提示最多几个字，再长两行放不下。 */
+export const STRIP_HINT = 42;
 /** 引导卡里从运行记录摘出来的一段：原样引的一段话，或者并排的几行，下面接几句讲解。 */
 export interface GuideNote {
   readonly quote?: string;
@@ -130,7 +146,7 @@ export interface GuideTask {
   readonly meet?: readonly string[];
   /** 这个任务怎么算跑通：第几轮练习，或者最后的通关检验。不用运行的任务不写。 */
   readonly run?: number | 'final';
-  /** 做完以后多一个按钮：把这次的信和回信放进聊天记录，再进下一个任务。这里是按钮上的字。 */
+  /** 进下一个任务之前，先把这次的信和回信放进聊天记录。这里是按钮上的字，要写明会进下一个任务。 */
   readonly keep?: string;
   /** 核对没通过时，加在改法最前面的一句。 */
   readonly stuck?: string;
@@ -212,6 +228,16 @@ export function taskName(level: Pick<GuidedLevel, 'tasks'>, number: number): str
 }
 /** 页面上数的任务个数，导入不算。 */
 export const taskCount = (level: Pick<GuidedLevel, 'tasks'>): number => level.tasks.length - (level.tasks[0]?.intro ? 1 : 0);
+/** 现在做到第几个：“导入”，或者“1/4”。顶上、收起的小标签和完成时都这样数。 */
+export function taskPosition(level: Pick<GuidedLevel, 'tasks'>, number: number): string {
+  const intro = level.tasks[0]?.intro;
+  return intro && number === 1 ? '导入' : `${number - (intro ? 1 : 0)}/${taskCount(level)}`;
+}
+/** 做完这个任务以后那个按钮上的字。nextLevel 是最后一个任务用的，例如“进入第二关”。 */
+export function onwardLabel(level: Pick<GuidedLevel, 'tasks'>, number: number, nextLevel: string): string {
+  const next = level.tasks[number];
+  return level.tasks[number - 1]?.keep ?? (next ? `下一个任务：${next.title}` : nextLevel);
+}
 export function guideView(level: GuidedLevel, progress: GuideProgress, now: GuideSituation): GuideView {
   const task = level.tasks[progress.task - 1]!;
   // 这个任务已经跑通了，就算做完。后来线断了、组件删了，等到下一个任务再补。

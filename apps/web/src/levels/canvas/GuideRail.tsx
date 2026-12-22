@@ -8,8 +8,9 @@ import { Icon } from '../../ui/Icon';
 import { lookupEntries } from './lookup';
 import { LookupMenu } from '../guide/LookupMenu';
 import { ProblemList } from '../guide/ProblemList';
-import { taskCount, taskName } from './guide';
-import type { GuideAction, GuideTask, GuideView, GuidedLevel } from './guide';
+import { cardTitle } from '../guide/ConceptCard';
+import { onwardLabel, taskName, taskPosition } from './guide';
+import type { GuideAction, GuideCard, GuideNote, GuideStep, GuideTask, GuideView, GuidedLevel } from './guide';
 import type { Trouble } from './trouble';
 import type { StepHelp } from './use-step-help';
 import './guide.css';
@@ -33,9 +34,10 @@ export interface GuideRailProps {
   /** 最后一个任务做完以后的按钮文字，例如“进入第二关”。 */
   nextLevel: string;
   act(action: GuideAction): void;
-  next(): void;
-  /** 做完的任务上“放进聊天记录”的按钮：放好再进下一个任务。 */
-  keep(): void;
+  /** 做完以后往下走：该放进聊天记录的先放好，再进下一个任务或者下一关。 */
+  onward(): void;
+  /** 再打开讲概念的卡片。 */
+  showCard(card: GuideCard): void;
   /** 再打开这个任务的完成页（中心弹窗）。做完、有完成页的任务才给。 */
   reopenDone?(): void;
   fix(kind: NonNullable<Trouble['fix']>): void;
@@ -46,7 +48,7 @@ export interface GuideRailProps {
 
 /** 右侧一栏：平时是引导；打开组件详情或运行结果时，引导让成顶上一条，点开时盖住并藏起详情；也可以整个收起。 */
 export function GuideRail(p: GuideRailProps) {
-  const [hidden, setHidden] = useState(storedHidden), [open, setOpen] = useState(false), [missed, setMissed] = useState(false);
+  const [hidden, setHidden] = useState(storedHidden), [open, setOpen] = useState(false), [missed, setMissed] = useState(false), demo = useDemo();
   const rail = useRef<HTMLElement>(null), stripButton = useRef<HTMLButtonElement>(null), overlay = useId();
   const { view, trouble } = p, done = view.at < 0, step = view.steps[view.at]?.step, panelOpen = Boolean(p.panel);
   const hide = (value: boolean) => { setHidden(value); setOpen(false); setMissed(false); try { globalThis.localStorage.setItem(HIDDEN_KEY, value ? '1' : '0'); } catch { /* 记不住就只在这次打开期间有效。 */ } };
@@ -66,12 +68,17 @@ export function GuideRail(p: GuideRailProps) {
   }, [open]);
 
   const named = useNamed();
-  const name = taskName(p.level, view.number), intro = Boolean(p.level.tasks[0]?.intro), position = intro && view.number === 1 ? '导入' : `${view.number - (intro ? 1 : 0)}/${taskCount(p.level)}`;
+  const name = taskName(p.level, view.number), position = taskPosition(p.level, view.number);
   const small = trouble ? '卡住了' : done ? `${name} 完成` : `${name} · 第 ${view.at + 1} / ${view.steps.length} 步`;
-  const line = trouble ? trouble.short : done ? '读完了，点这里继续' : named(step!.text);
-  const body = <GuideBody {...p} act={action => { setOpen(false); p.act(action); }} next={() => { setOpen(false); p.next(); }} keep={() => { setOpen(false); p.keep(); }} fix={kind => { setOpen(false); p.fix(kind); }} {...(p.reopenDone ? { reopenDone: () => { setOpen(false); p.reopenDone!(); } } : {})} />;
+  const line = trouble ? trouble.short : done ? view.task.title : named(step!.text), hint = trouble || done ? '' : named(demo?.active && step!.demoHint || step!.brief || step!.hint);
+  const body = <GuideBody {...p} act={action => { setOpen(false); p.act(action); }} onward={() => { setOpen(false); p.onward(); }} showCard={card => { setOpen(false); p.showCard(card); }} fix={kind => { setOpen(false); p.fix(kind); }} {...(p.reopenDone ? { reopenDone: () => { setOpen(false); p.reopenDone!(); } } : {})} />;
   const head = <header className="guide-head"><h2>引导</h2><div className="guide-head-tools"><LookupMenu entries={lookupEntries(p.service, p.level.levelId)} replayOpening={() => { setOpen(false); p.replayOpening(); }} /><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></div></header>;
-  const helper = p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={() => { setOpen(false); p.help!.run(); }}>帮我做这一步</button>;
+  // 缩成顶条时，这一步要点的按钮也放上来，不用先展开再找。
+  const actions = [
+    trouble?.fix && <button key="fix" type="button" className="primary" onClick={() => p.fix(trouble.fix!)}>{fixLabel(trouble)}</button>,
+    done && <button key="onward" type="button" className="primary" onClick={p.onward}>{onwardLabel(p.level, view.number, p.nextLevel)}</button>,
+    !done && <StepButtons key="step" step={step!} act={p.act} showCard={p.showCard} help={p.help} />,
+  ];
   // 读屏软件只听当前这一步，别的不念。
   const announce = <p className="guide-announce" role="status">{small}。{line}</p>;
   if (hidden) return <>{announce}{panelOpen ? <div className="guide-rail" data-hidden="true">{p.panel}</div> : <button type="button" className="guide-tab" title="展开引导" aria-label={`展开引导，${name}`} onClick={() => hide(false)}>引导 {position}{missed && <i className="guide-dot" />}</button>}</>;
@@ -81,11 +88,14 @@ export function GuideRail(p: GuideRailProps) {
     {body}
   </div></aside>;
   const speaks = p.running || trouble !== null || done || view.steps.some(item => item.step.id === 'run' && item.done);
+  // 按钮以外的地方点哪里都能展开。真正的按钮是第一行，键盘和读屏软件用它。
   return <aside ref={rail} className="guide-rail" aria-label="引导和详情" data-panel-open="true">{announce}
-    <button ref={stripButton} type="button" className="guide-strip" data-tone={trouble ? 'bad' : done ? 'done' : 'step'} aria-expanded={open} {...(open ? { 'aria-controls': overlay } : {})} title={open ? '收起引导' : '展开引导'} onClick={() => setOpen(value => !value)}>
-      <EmployeeFace vacant reaction={p.reaction} /><span className="guide-strip-words"><small>{small}</small><strong>{line}</strong>{speaks && <EmployeeSays vacant reaction={p.reaction} />}</span><Icon name={open ? 'chevronUp' : 'chevronDown'} size={16} />
-    </button>
-    {!open && helper}
+    <div className="guide-strip" data-tone={trouble ? 'bad' : done ? 'done' : 'step'} onClick={event => { if (!(event.target instanceof Element && event.target.closest('button:not(.guide-strip-toggle)'))) setOpen(value => !value); }}>
+      <button ref={stripButton} type="button" className="guide-strip-toggle" aria-expanded={open} {...(open ? { 'aria-controls': overlay } : {})} title={open ? '收起引导' : '展开引导'}>
+        <EmployeeFace vacant reaction={p.reaction} /><span className="guide-strip-words"><small>{small}</small><strong>{line}</strong>{speaks && <EmployeeSays vacant reaction={p.reaction} />}</span><Icon name={open ? 'chevronUp' : 'chevronDown'} size={16} />
+      </button>
+      {!open && <>{hint && <p className="guide-strip-hint">{hint}</p>}<div className="guide-step-actions">{actions}</div></>}
+    </div>
     <div className="guide-under" data-over={open}>{open && <section id={overlay} className="guide-card guide-over" aria-label="完整的引导">{head}{body}</section>}{p.panel}</div>
   </aside>;
 }
@@ -111,7 +121,7 @@ function GuideBody(p: GuideRailProps) {
     })}</ol>
     {looking ? <PastTask task={looking} back={() => setPast(null)} /> : <>
       <h3>{view.task.title}{view.task.intro && !done && <button type="button" className="guide-link guide-skip" onClick={() => p.act('skip-intro')}>{view.task.intro.skip}</button>}</h3>
-      {done && <Finished task={view.task} name={taskName(p.level, view.number)} label={tasks[view.number] ? `下一个任务：${tasks[view.number]!.title}` : p.nextLevel} next={p.next} keep={p.keep} last={!tasks[view.number]} reopen={p.reopenDone} />}
+      {done && <Finished task={view.task} name={taskName(p.level, view.number)} label={onwardLabel(p.level, view.number, p.nextLevel)} onward={p.onward} last={!tasks[view.number]} reopen={p.reopenDone} />}
       {trouble && <TroubleCard trouble={trouble} fix={p.fix} />}
       {view.task.letter && <Letter letter={view.task.letter} />}
       <p className="guide-teach">{view.task.teach}</p>
@@ -121,12 +131,12 @@ function GuideBody(p: GuideRailProps) {
         return <li key={step.id} ref={now ? current : null} data-state={ticked ? 'done' : now ? 'now' : 'later'} {...(now ? { 'aria-current': 'step' as const } : {})}>
           <i aria-hidden="true">{ticked ? <Icon name="check" size={12} /> : index + 1}</i>
           <div>{now && step.lead && <p className="guide-step-lead">{named(step.lead)}</p>}<strong>{named(step.text)}</strong>{ticked && <span className="guide-ticked">（做到了）</span>}
-            {note && <div className="guide-note">{note.quote && <blockquote>{note.quote}</blockquote>}{note.rows && <dl>{note.rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.text}</dd></div>)}</dl>}{note.lines.map(line => <p key={line}>{line}</p>)}</div>}
+            {note && <StepNote note={note} />}
             {now && <>{hint && <p>{named(hint)}</p>}
               {step.parts && <ol className="guide-parts">{step.parts.map(part => <li key={part}>{part}</li>)}</ol>}
               {step.sample && <pre className="guide-sample">{step.sample}</pre>}
               {step.more && !demo?.active && <details><summary>{step.more[0]}</summary><p>{step.more[1]}</p>{demo && !demo.active && <p><DemoLink to={demo.enter(p.level.levelId)}>去演示</DemoLink></p>}</details>}
-              {(step.action || step.skip || p.help) && <div className="guide-step-actions">{step.action && <button type="button" className="primary" onClick={() => p.act(step.action!.does)}>{step.action.label}</button>}{step.skip && <button type="button" className="guide-link" onClick={() => p.act(step.skip!.does)}>{step.skip.label}</button>}{p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={p.help.run}>帮我做这一步</button>}</div>}
+              <div className="guide-step-actions"><StepButtons step={step} act={p.act} showCard={p.showCard} help={p.help} /></div>
             </>}
           </div>
         </li>;
@@ -135,6 +145,18 @@ function GuideBody(p: GuideRailProps) {
   </div>;
 }
 
+/** 从运行记录里摘出来的一段。引导里写在那一步下面，完成弹窗里也放一份：点一下就走以后，不展开引导也看得到。 */
+export function StepNote({ note }: { note: GuideNote }) {
+  return <div className="guide-note">{note.quote && <blockquote>{note.quote}</blockquote>}{note.rows && <dl>{note.rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.text}</dd></div>)}</dl>}{note.lines.map(line => <p key={line}>{line}</p>)}</div>;
+}
+/** 这一步的按钮。引导里和缩成的顶条上是同一排。 */
+function StepButtons({ step, act, showCard, help }: { step: GuideStep; act(action: GuideAction): void; showCard(card: GuideCard): void; help: StepHelp | null | undefined }) {
+  return <>{step.action && <button type="button" className="primary" onClick={() => act(step.action!.does)}>{step.action.label}</button>}
+    {step.skip && <button type="button" className="guide-link" onClick={() => act(step.skip!.does)}>{step.skip.label}</button>}
+    {step.card && <button type="button" className="guide-link" onClick={() => showCard(step.card!)}>{cardTitle(step.card)}</button>}
+    {help && <button type="button" className="guide-help" disabled={help.busy} onClick={help.run}>帮我做这一步</button>}</>;
+}
+const fixLabel = (trouble: Trouble): string => trouble.fix === 'connection' ? '打开 LLM Call 的设置' : trouble.fix === 'component' ? `打开“${trouble.where ?? '出问题的组件'}”的本轮详情` : trouble.fix === 'limits' ? '打开运行设置' : '再核对一次';
 function Letter({ letter }: { letter: NonNullable<GuideTask['letter']> }) {
   // 格式要求在信的开头，显示时挪到信下面单独一行。交给模型的还是原文。
   const body = letter.format && letter.text.startsWith(letter.format) ? letter.text.slice(letter.format.length) : letter.text;
@@ -146,13 +168,12 @@ function Figure({ parts }: { parts: GuideView['figure'] }) {
 function TroubleCard({ trouble, fix }: { trouble: Trouble; fix: GuideRailProps['fix'] }) {
   return <section className="guide-trouble" role="alert"><strong>{trouble.title}</strong><p>{trouble.text}</p>
     {trouble.steps.length > 0 && <ol>{trouble.steps.map(step => <li key={step}>{step}</li>)}</ol>}
-    {trouble.fix && <button type="button" onClick={() => fix(trouble.fix!)}>{trouble.fix === 'connection' ? '打开 LLM Call 的设置' : trouble.fix === 'component' ? `打开“${trouble.where ?? '出问题的组件'}”的本轮详情` : trouble.fix === 'limits' ? '打开运行设置' : '再核对一次'}</button>}</section>;
+    {trouble.fix && <button type="button" onClick={() => fix(trouble.fix!)}>{fixLabel(trouble)}</button>}</section>;
 }
 // 邮戳、回信和对照在屏幕中间的完成页里（访谈记录意见 6）。这里只留要做的：下一步的按钮，和再打开完成页。
-function Finished({ task, name, label, next, keep, last, reopen }: { task: GuideTask; name: string; label: string; next(): void; keep(): void; last: boolean; reopen?: (() => void) | undefined }) {
+function Finished({ task, name, label, onward, last, reopen }: { task: GuideTask; name: string; label: string; onward(): void; last: boolean; reopen?: (() => void) | undefined }) {
   return <section className="guide-finished"><strong>{last ? '这一关通关了' : `${name} 完成`}</strong>{task.learned && <p><b>学到了：</b>{task.learned}</p>}
-    <div className="guide-finished-actions">{task.keep && <button type="button" className="primary" onClick={keep}>{task.keep}</button>}
-      <button type="button" className={task.keep ? undefined : 'primary'} onClick={next}>{label}</button>
+    <div className="guide-finished-actions"><button type="button" className="primary" onClick={onward}>{label}</button>
       {reopen && <button type="button" className="guide-link" onClick={reopen}>再看一遍完成页</button>}</div>
     {last && <p className="guide-free">还想聊两句？双击“本轮用户消息”，写一封自己的信，随便试，不影响成绩。</p>}</section>;
 }

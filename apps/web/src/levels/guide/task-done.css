@@ -7,7 +7,8 @@
 /* 邮戳压在右上角，不挡字：给第一段让出右边的位置。 */
 .task-done > .done-stamp + section { padding-right: 84px; }
 .task-done-reply > pre, .task-done-reply > blockquote { max-height: 40vh; margin: 0; padding: 12px 14px; overflow: auto; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: var(--radius-lg); background: var(--bg-surface); font: inherit; font-size: 15px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; overscroll-behavior: contain; }
-.task-done-next { color: var(--ink-muted); font-size: 12px; }
+/* 下一个任务还进不去的原因，写在按钮左边。 */
+.task-done-blocked { flex: 1 1 200px; margin: 0; align-self: center; color: var(--ink-muted); font-size: 12px; }
 .task-done > .before-after { margin: 0; }
 
 /* 盖邮戳：落下时从大变小、从无到有，像一下按在纸上。减少动态效果时时长是 0，直接就在。 */

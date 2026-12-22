@@ -14,10 +14,10 @@ import { BeforeAfter } from '../src/levels/guide/BeforeAfter';
 const level = guidedLevel('connect-model')!, node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, config: {} });
 const situation: GuideSituation = { graph: { version: '2.0.0', nodes: [node('llm.call')], edges: [], entryNodeId: null, bindings: [] }, connected: false, hired: false, inspected: 'llm.call', passed: false, looked: false, finished: false, refused: false, system: '', staff: '', history: 0, tried: [], tool: false, groups: [], grouped: false };
 const view = (task = 1, change: Partial<GuideSituation> = {}, progress: Partial<GuideProgress> = {}) => guideView(level, { task, looked: false, finished: false, ...progress }, { ...situation, ...change });
-const spies = () => ({ act: vi.fn(), next: vi.fn(), keep: vi.fn(), fix: vi.fn(), replayOpening: vi.fn(), onHidden: vi.fn() });
+const spies = () => ({ act: vi.fn(), onward: vi.fn(), showCard: vi.fn(), fix: vi.fn(), replayOpening: vi.fn(), onHidden: vi.fn() });
 const props = (change: Partial<GuideRailProps> = {}): GuideRailProps => ({ level, view: view(), trouble: null, model: null, service: 'DeepSeek', reaction: null, running: false, panel: null, nextLevel: '进入第二关', ...spies(), ...change });
 const details = <aside data-testid="details"><input aria-label="API key" /></aside>;
-const strip = () => document.querySelector<HTMLElement>('.guide-strip'), overlay = () => document.querySelector('.guide-over'), press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const strip = () => document.querySelector<HTMLElement>('.guide-strip'), toggle = () => document.querySelector<HTMLElement>('.guide-strip-toggle'), overlay = () => document.querySelector('.guide-over'), press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const bad = runTrouble([{ code: 'CREDENTIAL_INVALID', message: '', severity: 'error', source: 'provider', path: [], retryable: false }], 'DeepSeek', false, String);
 
 beforeEach(() => { localStorage.clear(); HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; }; });
@@ -29,7 +29,7 @@ it('平时整栏是引导；打开详情就让成一条，写着当前这一步�
   // 这一步要填的几栏一栏一条，不单独打勾。
   expect([...document.querySelectorAll('li[aria-current=step] .guide-parts li')].map(item => item.textContent!.split('：')[0])).toEqual(['模型服务', '模型名称', '服务地址', 'API key']);
   ui.rerender(<GuideRail {...props({ panel: details })} />);
-  expect(strip()?.textContent).toContain('任务 1 · 第 3 / 4 步填好模型连接，点“保存并连接”'); expect(screen.queryByRole('heading', { name: '接通电话线' })).toBeNull(); expect(screen.getByTestId('details')).toBeTruthy();
+  expect(strip()?.textContent).toContain('任务 1 · 第 3 / 4 步填好模型连接，点“保存并连接”选模型服务，核对模型名称，粘贴 API key。'); expect(screen.queryByRole('heading', { name: '接通电话线' })).toBeNull(); expect(screen.getByTestId('details')).toBeTruthy();
   ui.rerender(<GuideRail {...props()} />); expect(strip()).toBeNull(); expect(screen.getByRole('heading', { name: '接通电话线' })).toBeTruthy();
 });
 it('做到带开场白的那一步，开场白写在这一步最上面；做过去了就收起来', () => {
@@ -42,8 +42,8 @@ it('做到带开场白的那一步，开场白写在这一步最上面；做过�
 it('点顶条，完整的引导盖在上面，详情没有重新挂载，填了一半的东西还在；Esc、点别处、再点一下都收回去', () => {
   const ui = render(<><button>画布</button><GuideRail {...props({ panel: details })} /></>), field = screen.getByLabelText('API key') as HTMLInputElement;
   fireEvent.change(field, { target: { value: '填了一半' } }); fireEvent.click(strip()!);
-  expect(overlay()?.textContent).toContain('接通电话线'); expect(strip()?.getAttribute('aria-expanded')).toBe('true'); expect(screen.getByLabelText('API key')).toBe(field); expect(field.value).toBe('填了一半');
-  const escaped = vi.fn(); document.body.addEventListener('keydown', escaped); fireEvent.keyDown(field, { key: 'Escape' }); expect(overlay()).toBeNull(); expect(escaped).not.toHaveBeenCalled(); expect(document.activeElement).toBe(strip()); document.body.removeEventListener('keydown', escaped);
+  expect(overlay()?.textContent).toContain('接通电话线'); expect(toggle()?.getAttribute('aria-expanded')).toBe('true'); expect(screen.getByLabelText('API key')).toBe(field); expect(field.value).toBe('填了一半');
+  const escaped = vi.fn(); document.body.addEventListener('keydown', escaped); fireEvent.keyDown(field, { key: 'Escape' }); expect(overlay()).toBeNull(); expect(escaped).not.toHaveBeenCalled(); expect(document.activeElement).toBe(toggle()); document.body.removeEventListener('keydown', escaped);
   fireEvent.click(strip()!); fireEvent.pointerDown(screen.getByRole('button', { name: '画布' })); expect(overlay()).toBeNull();
   fireEvent.click(strip()!); fireEvent.click(strip()!); expect(overlay()).toBeNull(); ui.unmount();
 });
@@ -70,7 +70,7 @@ it('详情开着时展开的引导也有头部和随手查；Esc 一次退一层
   render(<GuideRail {...props({ panel: details })} />); fireEvent.click(strip()!);
   fireEvent.click(within(overlay() as HTMLElement).getByRole('button', { name: '随手查' })); expect(screen.getByRole('region', { name: '随手查' })).toBeTruthy();
   fireEvent.keyDown(document.body, { key: 'Escape' }); expect(screen.queryByRole('region', { name: '随手查' })).toBeNull(); expect(overlay()).toBeTruthy();
-  fireEvent.keyDown(document.body, { key: 'Escape' }); expect(overlay()).toBeNull(); expect(document.activeElement).toBe(strip());
+  fireEvent.keyDown(document.body, { key: 'Escape' }); expect(overlay()).toBeNull(); expect(document.activeElement).toBe(toggle());
 });
 it('打不通时顶条变红，引导最上面是卡住了的卡片；按钮去改设置', () => {
   localStorage.setItem('agent-learning-staff', '{"id":"dragon","name":""}');
@@ -86,11 +86,27 @@ it('跑到一半停下时，卡片说停在哪个组件，按钮直接打开它�
 });
 it('做完一个任务：顶条变绿，展开有学到了什么、再看完成页和下一个任务；邮戳在完成页里；最后一个任务去下一关', () => {
   const done = props({ view: view(1, { connected: true, hired: true }), reopenDone: vi.fn() }), ui = render(<GuideRail {...done} panel={details} />);
-  expect(strip()?.dataset.tone).toBe('done'); expect(strip()?.textContent).toContain('读完了，点这里继续'); fireEvent.click(strip()!); expect(overlay()?.textContent).toContain('学到了：LLM Call 把您的话交给模型'); expect(document.querySelector('.guide-stamp')).toBeNull();
+  expect(strip()?.dataset.tone).toBe('done'); expect(strip()?.textContent).toBe('任务 1 完成接通电话线下一个任务：回第一封信'); press('下一个任务：回第一封信'); expect(done.onward).toHaveBeenCalledTimes(1); expect(overlay()).toBeNull(); fireEvent.click(strip()!); expect(overlay()?.textContent).toContain('学到了：LLM Call 把您的话交给模型'); expect(document.querySelector('.guide-stamp')).toBeNull();
   expect(screen.getByRole('button', { name: '下一个任务：回第一封信' }).parentElement?.className).toBe('guide-finished-actions');
   press('再看一遍完成页'); expect(done.reopenDone).toHaveBeenCalledTimes(1); expect(overlay()).toBeNull(); fireEvent.click(strip()!);
-  press('下一个任务：回第一封信'); expect(done.next).toHaveBeenCalledTimes(1); expect(overlay()).toBeNull();
-  const last = props({ view: view(3, { connected: true, hired: true, passed: true, looked: true, finished: true }) }); ui.rerender(<GuideRail {...last} />); expect(screen.getByText('这一关通关了')).toBeTruthy(); expect(screen.queryByRole('button', { name: '再看一遍完成页' })).toBeNull(); press('进入第二关'); expect(last.next).toHaveBeenCalledTimes(1);
+  press('下一个任务：回第一封信'); expect(done.onward).toHaveBeenCalledTimes(2); expect(overlay()).toBeNull();
+  const last = props({ view: view(3, { connected: true, hired: true, passed: true, looked: true, finished: true }) }); ui.rerender(<GuideRail {...last} />); expect(screen.getByText('这一关通关了')).toBeTruthy(); expect(screen.queryByRole('button', { name: '再看一遍完成页' })).toBeNull(); press('进入第二关'); expect(last.onward).toHaveBeenCalledTimes(1);
+});
+it('缩成顶条时，这一步的按钮就在条上，点了不展开；点条上别处才展开，展开以后按钮只在引导里', () => {
+  const letters = guidedLevel('compose-messages')!, at = (task: number, change: Partial<GuideSituation> = {}) => guideView(letters, { task, looked: false, finished: false }, { ...situation, graph: demoGraph('compose-messages'), connected: true, hired: true, history: 4, ...change });
+  const given = props({ level: letters, view: at(1, { tried: ['badge'] }), panel: details }), ui = render(<GuideRail {...given} />);
+  expect(strip()?.textContent).toBe('导入 · 第 2 / 3 步换下一封，再点“运行”小满接着来了第二封：“每次寄 2 封。”换下一封');
+  press('换下一封'); expect(given.act).toHaveBeenCalledWith('letter'); expect(overlay()).toBeNull();
+  fireEvent.click(document.querySelector('.guide-strip-hint')!); expect(overlay()).toBeTruthy(); expect(strip()?.textContent).not.toContain('小满'); expect(screen.getAllByRole('button', { name: '换下一封' })).toHaveLength(1); fireEvent.click(strip()!);
+  // 写格式这一步：填进工牌、再看一眼 JSON 是什么，演示里还有“帮我做这一步”。
+  const run = vi.fn(), format = props({ level: letters, view: guideView(letters, { task: 4, looked: false, finished: false, seen: ['form'] }, { ...situation, graph: demoGraph('compose-messages'), connected: true, hired: true, history: 4, tried: ['form'], seen: ['form'] }), panel: details, help: { busy: false, run } });
+  ui.rerender(<GuideRail {...format} />); expect([...strip()!.querySelectorAll('.guide-step-actions button')].map(item => item.textContent)).toEqual(['填进工牌', 'JSON 是什么', '帮我做这一步']);
+  press('填进工牌'); expect(format.act).toHaveBeenCalledWith('fill'); press('JSON 是什么'); expect(format.showCard).toHaveBeenCalledWith('json'); press('帮我做这一步'); expect(run).toHaveBeenCalledOnce();
+  // 要存聊天记录的任务，做完只有一个按钮。
+  ui.rerender(<GuideRail {...props({ level: letters, view: at(2, { passed: true, looked: true }), panel: details })} />); expect([...strip()!.querySelectorAll('.guide-step-actions button')].map(item => item.textContent)).toEqual(['放进聊天记录，去下一个任务']);
+});
+it('卡住了，要点的按钮也在顶条上', () => {
+  const given = props({ trouble: bad, panel: details }); render(<GuideRail {...given} />); press('打开 LLM Call 的设置'); expect(given.fix).toHaveBeenCalledWith('connection'); expect(overlay()).toBeNull();
 });
 it('步骤上的按钮：接电话；最后一个任务能跳过不看', () => {
   const first = props({ view: view(1, { connected: true }) }), ui = render(<GuideRail {...first} />); press('接电话'); expect(first.act).toHaveBeenCalledWith('ring');

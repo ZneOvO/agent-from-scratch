@@ -8,6 +8,8 @@ import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../packages/levels/src
 import { STATION_CABINET } from '../../../packages/levels/src/station-cabinet';
 import { sessionRoundInput } from '../../../packages/levels/src/session-control';
 import { WorkspaceApp } from '../src/WorkspaceApp';
+import { unsetConnection } from '../src/credentials/connection-controller';
+import { modelBinding } from '../src/credentials/connection-metadata';
 import { demoReferenceDraft } from '../src/demo/director';
 import { DEMO_STORAGE, LEARNER_SELECTED_LEVEL, demoEntry } from '../src/demo/entry';
 import { DemoApp, createDemoRuntime } from '../src/demo/start';
@@ -77,14 +79,16 @@ it('opens the demo without a key on an empty canvas, and the helper walks level 
   // key 那一格锁着，不让填，也不能导入凭据文件。
   await step('填好模型连接'); const key = screen.getByLabelText('API key') as HTMLInputElement; expect(key.disabled).toBe(true); expect(key.value).toBe('演示用的电话卡，已经填好'); expect(screen.queryByText('导入凭据文件')).toBeNull(); expect(screen.queryByText('已保存连接')).toBeNull(); await help();
   await step('接电话，选一位员工'); await help(); fireEvent.click(await screen.findByRole('button', { name: '跳过' }));
-  await step('任务 1 完成'); fireEvent.click(await screen.findByRole('button', { name: '下一个任务：回第一封信' }));
+  // 完成页上点一下就进下一个任务。
+  const onward = async (name: string) => fireEvent.click(await within(await screen.findByRole('dialog', { name: /完成$/ })).findByRole('button', { name }));
+  await step('任务 1 完成'); await onward('下一个任务：回第一封信');
   for (const text of ['放上“本轮用户消息”和“实际输出”', '把信接到电话线上', '把回答接到出口']) { await step(text); await help(); }
   await step('点右上角的“运行”'); await help();
   await waitFor(() => expect(document.body.textContent).toContain('准备一个写好收信人名字和地址的信封'), { timeout: 20_000 });
   // 回放出来的结果照常自动核对，没有“评测”按钮。
   expect(screen.queryByRole('button', { name: '评测本次结果' })).toBeNull();
   await step('任务 2 完成'); expect(requests.filter(item => item.endsWith('/evaluate'))).toHaveLength(1);
-  fireEvent.click(document.querySelector('.guide-strip')!); fireEvent.click(screen.getByRole('button', { name: '下一个任务：再来一封' }));
+  await onward('下一个任务：再来一封');
   await step('回这封信'); await help(); await step('看看模型这次收到了什么'); await help(); await step('收好信'); await help();
   await step('任务 3 完成'); expect(requests.filter(item => item.startsWith('POST') && item.endsWith('/api/v1/runs'))).toHaveLength(2); expect(screen.queryByRole('button', { name: '帮我做这一步' })).toBeNull();
   // 搭好的另外记了一份，等退出时问要不要带走。里面没有占位 key。
@@ -140,7 +144,7 @@ it('walks level 5 in the demo: example text is prefilled, and after skipping the
   }
   // 任务 2：没有“课程”页了，从右边引导进下一个任务；先照旧跑的那次跳过，再点“开始运行”。演示不再直接摆参考接线，一路替做见端到端测试。
   expect(screen.queryByRole('tab', { name: '课程' })).toBeNull();
-  fireEvent.click(await enabled('下一个任务：记进登记簿'));
+  fireEvent.click(await within(await screen.findByRole('dialog', { name: '任务 1 完成' })).findByRole('button', { name: '下一个任务：记进登记簿' }));
   fireEvent.click(await enabled('跳过这一步'));
   fireEvent.click(screen.getByRole('tab', { name: '会话' }));
   await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(sessionRoundInput(2, 'timetable').initial), { timeout: 20_000 });
@@ -175,7 +179,7 @@ it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，�
   const input = draft.graph.nodes.find(node => node.kind === 'input.current')!.id, inspect = () => document.querySelector(`[data-node-id="${input}"] .canvas-node-inspect`);
   await waitFor(() => expect(inspect()).toBeTruthy(), { timeout: 60_000 }); await enabledButton('运行');
   const checks = watchChecks(), saved = async () => { await store.flush(); return (await store.load(workspaceId, levelId))!; };
-  const write = async () => { if (!screen.queryByRole('button', { name: '写自己的信' })) fireEvent.click(inspect()!); fireEvent.click(await screen.findByRole('button', { name: '写自己的信' })); return waitFor(() => { const found = document.querySelector<HTMLTextAreaElement>('.task-settings-dialog[open] textarea[aria-label="你的信"]'); expect(found).toBeTruthy(); return found!; }); };
+  const write = async () => { if (!screen.queryByRole('button', { name: '写自己的信' })) fireEvent.click(inspect()!); fireEvent.click(await screen.findByRole('button', { name: '写自己的信' })); return waitFor(() => { const found = document.querySelector<HTMLTextAreaElement>('.task-settings-dialog[open] textarea[aria-label="您的信"]'); expect(found).toBeTruthy(); return found!; }); };
   const dialog = () => document.querySelector<HTMLElement>('.task-settings-dialog')!, close = () => fireEvent.click(within(dialog()).getByRole('button', { name: '关闭' }));
 
   // 打开时是空的，还没写就关掉，客人的信还在。演示里不说花钱。
@@ -189,7 +193,7 @@ it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，�
 
   const results = () => document.querySelector('.letter-results')?.textContent;
   fireEvent.click(await enabledButton('运行'));
-  await waitFor(() => expect(results()).toContain(`你的信：${letter}`), { timeout: 20_000 });
+  await waitFor(() => expect(results()).toContain(`您的信：${letter}`), { timeout: 20_000 });
   await waitFor(() => expect(results()).toContain(answer), { timeout: 20_000 });
   await settle();
   expect(checks()).toBe(0); expect(flagged()).toBe(0); expect(document.body.textContent).not.toContain('没有送到');
@@ -246,3 +250,13 @@ it('shows the way into the demo on the normal page: a link in the level bar and 
   expect(fromList?.getAttribute('href')).toBe('/learn/?demo');
   expect(localStorage.getItem(DEMO_STORAGE.selectedLevel)).toBeNull();
 }, 120_000);
+
+it('从演示带回来的后一关，服务空着：打开时接着用前一关选的那家', async () => {
+  browserDoubles();
+  runtime = demoRuntime('compose-messages');
+  const { workspaceId } = await runtime.prepare(), store = runtime.services.canvasStore!, kimi = { id: 'model', provider: 'Kimi', endpoint: 'https://api.moonshot.cn/v1', model: 'kimi-model', options: {} };
+  const choose = (levelId: 'connect-model' | 'compose-messages', connection: typeof kimi) => { const draft = demoReferenceDraft(workspaceId, levelId); return { ...draft, connection, graph: { ...draft.graph, bindings: draft.graph.bindings.map(binding => binding.kind === 'model' ? modelBinding(binding.bindingId, connection) : binding) }, connectionSelections: { model: { connection, preference: { savedConnectionId: null, autoRestore: false } } } }; };
+  await store.save(workspaceId, 'connect-model', choose('connect-model', kimi)); await store.save(workspaceId, 'compose-messages', choose('compose-messages', unsetConnection()));
+  render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
+  await waitFor(async () => { await store.flush(); expect((await store.load(workspaceId, 'compose-messages'))!.graph.bindings[0]).toMatchObject({ endpoint: 'https://api.moonshot.cn/v1', model: 'kimi-model' }); }, { timeout: 30_000 });
+});

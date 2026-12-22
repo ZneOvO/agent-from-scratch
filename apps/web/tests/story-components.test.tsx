@@ -63,7 +63,7 @@ const picked = () => JSON.parse(localStorage.getItem('agent-learning-staff') ?? 
 it('选人：四张卡片，写明回信的是接上的模型；选完放她的自我介绍', () => {
   const onClose = vi.fn(); render(<StaffPicker model="deepseek-flash" onClose={onClose} />);
   expect(screen.getAllByRole('radio').map(item => item.getAttribute('aria-label'))).toEqual(['DeepSeek，憨厚可爱', 'GPT，沉稳冷静', 'Gemini，调皮活泼', 'Claude，成熟优雅']);
-  expect(document.querySelector('.staff-note')?.textContent).toBe('名字只用在台词里，空着就用默认名字。不管选谁，回信的都是你接上的模型：deepseek-flash。');
+  expect(document.querySelector('.staff-note')?.textContent).toBe('名字只用在台词里，空着就用默认名字。不管选谁，回信的都是您接上的模型：deepseek-flash。');
   fireEvent.click(screen.getByRole('radio', { name: /Claude/ })); expect(screen.getByPlaceholderText('Claude')).toBeTruthy();
   fireEvent.change(screen.getByRole('textbox'), { target: { value: ' 阿书 ' } }); press('就是她了');
   expect(picked()).toEqual({ id: 'reader', name: '阿书' }); expect(onClose).not.toHaveBeenCalled();

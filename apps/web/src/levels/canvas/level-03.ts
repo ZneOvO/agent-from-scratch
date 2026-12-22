@@ -26,7 +26,7 @@ const BEFORE = [INPUT, SYSTEM, HISTORY, COMPOSE, MODEL, OUTPUT], FORM_KINDS = [.
 const STACK = [INPUT, HISTORY, SYSTEM, COMPOSE], STACK_NAME = '叠好的消息';
 const stacked = (now: GuideSituation): boolean => now.grouped || Boolean(groupWith(now.graph, now.groups, STACK));
 const stackPeeked = (now: GuideSituation): boolean => now.grouped || peeked(now.graph, now.groups, STACK);
-const GROUP_STEP = { id: 'group', text: '把消息那一段合成一组', hint: '这一关还要放借阅单和跑腿的。本轮用户消息、历史消息、系统提示、消息组装只管把消息叠好，以后不常动。按住 Shift 点这四样，点“合成一组”，名字用“叠好的消息”。', help: { does: 'group', kinds: STACK, name: STACK_NAME } } as const;
+const GROUP_STEP = { id: 'group', text: '把消息那一段合成一组', hint: '这一关还要放借阅单和跑腿的。本轮用户消息、历史消息、系统提示、消息组装只管把消息叠好，以后不常动。按住 Shift 点这四样，点“合成一组”，名字用“叠好的消息”。', brief: '按住 Shift 点消息那四样，再点“合成一组”。', help: { does: 'group', kinds: STACK, name: STACK_NAME } } as const;
 const PEEK_STEP = { id: 'peek', text: '双击这一组，看看里面，再收起来', hint: '里面原样都在。合不合，她收到的消息一个字都不差。', help: { does: 'peek', kinds: STACK } } as const;
 /** 任务的编号，导入算第 1 个。问题清单和插步都按它数。 */
 const INTRO = 1, FORM = 2, FILL = 3, FETCH = 4, FINAL = 5;
@@ -61,7 +61,7 @@ export const levelThree: GuidedLevel = {
         { id: 'clear-format', text: '把工牌上登记单的格式要求删掉', hint: '上一关的 JSON 要求还在，留着她会照格式乱写。可以改成下面这一句。', sample: PLAIN_BADGE, action: { label: '改成这一句', does: 'fill' }, help: { does: 'write', kind: SYSTEM, text: PLAIN_BADGE, replace: true }, done: formatCleared },
         { id: 'try-mailing', text: '点“运行”，听听她怎么答', hint: '客人把《寄信须知》的网址写在信里了。这一次不核对，跑完就算。', trial: { key: 'mailing' }, help: { does: 'run' }, done: tried('mailing') },
         {
-          id: 'look', text: '看看她这次收到了什么', hint: '不管她答了什么，她都没打开过这个网址。双击 LLM Call，点“本轮详情”：里面只有工牌和客人的信，没有《寄信须知》的原文。她说的数是从哪来的，您没法知道。',
+          id: 'look', text: '看看她这次收到了什么', hint: '不管她答了什么，她都没打开过这个网址。双击 LLM Call，点“本轮详情”：里面只有工牌和客人的信，没有《寄信须知》的原文。她说的数是从哪来的，您没法知道。', brief: '双击 LLM Call，点“本轮详情”。里面没有《寄信须知》的原文。',
           help: { does: 'open', kind: MODEL, tab: 'latest' }, done: ({ looked }) => looked,
         },
         // 跑完、看过以后先收拾画布：这一关还要再放两样（细案第六节）。合组不进问题清单，收尾不加章。
@@ -94,9 +94,9 @@ export const levelThree: GuidedLevel = {
       opens: FORM_KINDS, fresh: [],
       figure: () => [],
       steps: [
-        { id: 'run', text: '再点“运行”，和导入那次比一比', hint: '运行结果旁边有“印单子之前”“印单子之后”两栏。这回她不自己答了，实际输出是空的：单子在这儿，还没人去取。', help: { does: 'run' }, done: ({ passed }) => passed },
+        { id: 'run', text: '再点“运行”，和导入那次比一比', hint: '运行结果旁边有“印单子之前”“印单子之后”两栏。这回她不自己答了，实际输出是空的：单子在这儿，还没人去取。', brief: '跑完看“印单子之前”“印单子之后”两栏。', help: { does: 'run' }, done: ({ passed }) => passed },
         {
-          id: 'look', text: '看看她填的单子', hint: '双击 LLM Call，点“本轮详情”。“模型的回复”里有一行“请求工具 read_webpage”，网址就是信里那个。',
+          id: 'look', text: '看看她填的单子', hint: '双击 LLM Call，点“本轮详情”。“模型的回复”里有一行“请求工具 read_webpage”，网址就是信里那个。', brief: '双击 LLM Call，点“本轮详情”，找“请求工具 read_webpage”。',
           help: { does: 'open', kind: MODEL, tab: 'latest' }, done: ({ looked }) => looked,
         },
       ],
@@ -111,7 +111,7 @@ export const levelThree: GuidedLevel = {
       steps: [
         { id: 'add-use', text: '放上“Tool Use”', hint: '它就是替她跑腿的，放在 LLM Call 旁边。', help: { does: 'add', kinds: [USE] }, done: ({ graph }) => has(graph, USE) },
         { id: 'wire-request', text: '把借阅单交给跑腿的', hint: 'LLM Call 的“工具请求”→ Tool Use 的“工具请求”。', wire: requestOut, help: { does: 'wire', wire: requestOut }, done: ({ graph }) => wired(graph, requestOut) },
-        { id: 'unwire-answer', text: '删掉回答连到出口的线', hint: '点一下 LLM Call 连到实际输出“文本”的线，按 Delete。实际输出只接一根线。', help: { does: 'unwire', port: answerPort }, done: ({ graph }) => !fed(graph, answerPort) },
+        { id: 'unwire-answer', text: '删掉回答连到出口的线', hint: '点一下 LLM Call 连到实际输出“文本”的线，按 Delete。实际输出只接一根线。', brief: '点一下 LLM Call 连到实际输出的线，按 Delete。', help: { does: 'unwire', port: answerPort }, done: ({ graph }) => !fed(graph, answerPort) },
         { id: 'wire-result', text: '把取回的资料放到出口', hint: 'Tool Use 的“工具结果”→ 实际输出的“工具结果”。', wire: resultOut, help: { does: 'wire', wire: resultOut }, done: ({ graph }) => wired(graph, resultOut) },
         { id: 'run', text: '点“运行”，和导入那次比一比', hint: '对照栏里一边是她导入时说的，一边是取回的《寄信须知》原文。现在说得出是哪儿写的了。', help: { does: 'run' }, done: ({ passed }) => passed },
         { id: 'look', text: '看看取回了什么', hint: '双击 Tool Use，点“本轮详情”。', help: { does: 'open', kind: USE, tab: 'latest' }, done: ({ looked }) => looked },
@@ -132,7 +132,7 @@ export const levelThree: GuidedLevel = {
   ],
   repairs: [
     { id: 'repair-model', from: 1, text: '把 LLM Call 放回画布', hint: '它不在画布上了，电话线断了。', help: { does: 'add', kinds: [MODEL] }, needed: ({ graph }) => !has(graph, MODEL), done: () => false },
-    { id: 'repair-connection', from: 1, text: '重新接上电话线', hint: '双击 LLM Call，核对模型服务，填上您的 API key，点“保存并连接”。画布上的线都还在。', help: { does: 'connect' }, needed: ({ connected }) => !connected, done: () => false },
+    { id: 'repair-connection', from: 1, text: '重新接上电话线', hint: '双击 LLM Call，核对模型服务，填上您的 API key，点“保存并连接”。画布上的线都还在。', brief: '核对模型服务，填上您的 API key，点“保存并连接”。', help: { does: 'connect' }, needed: ({ connected }) => !connected, done: () => false },
     { id: 'repair-ends', from: 1, text: '把“本轮用户消息”和“实际输出”放回画布', hint: '少一个，信就没有来处，或者没有去处。', help: { does: 'add', kinds: [INPUT, OUTPUT] }, needed: ({ graph }) => !has(graph, INPUT) || !has(graph, OUTPUT), done: () => false },
     // 上一关搭好的工牌、组装。
     { id: 'repair-parts', from: 1, text: '把“系统提示”和“消息组装”放回画布', hint: '工牌和组装都要在。', help: { does: 'add', kinds: [SYSTEM, COMPOSE] }, needed: ({ graph }) => !has(graph, SYSTEM) || !has(graph, COMPOSE), done: () => false },

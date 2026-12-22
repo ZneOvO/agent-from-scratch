@@ -48,7 +48,12 @@
 .guide-dot { width:8px; height:8px; border-radius:50%; background:var(--danger); }
 
 /* 顶条。字不截断，写得下两行。 */
-.guide-strip { --press:.99; display:flex; align-items:center; gap:10px; flex:none; width:100%; height:auto; padding:8px 10px; border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); text-align:left; white-space:normal; }
+.guide-strip { flex:none; box-sizing:border-box; width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); cursor:pointer; }
+.guide-strip:hover { background:var(--bg-hover); }
+/* 第一行是展开的按钮，下面是这一步的提示和要点的按钮：收着也看得到，不用先展开。 */
+.guide-strip-toggle { --press:.99; display:flex; align-items:center; gap:10px; width:100%; height:auto; min-height:0; padding:0; border:0; border-radius:var(--radius-md); background:none; text-align:left; white-space:normal; }
+.guide-strip-toggle:hover { background:none; }
+.guide-strip-hint { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; margin:6px 0 0; overflow:hidden; color:var(--ink-2); }
 .guide-strip-words { flex:1; min-width:0; }
 .guide-strip-words > * { display:block; }
 .guide-strip small { color:var(--ink-muted); font-size:12px; line-height:1.4; }
@@ -57,7 +62,7 @@
 .guide-strip .line-tag { display:inline-block; }
 .guide-strip[data-tone=done] { border-color:color-mix(in srgb,var(--success) 40%,transparent); background:var(--success-soft); }
 .guide-strip[data-tone=done] strong { color:var(--success-ink); }
-/* 任务做完，要点这条才能继续：边框加粗，往外散几下，免得看漏（experience-interview.md 第四节第 13 条）。 */
+/* 任务做完，下一个任务的按钮在这条上：边框加粗，往外散几下，免得看漏（experience-interview.md 第四节第 13 条）。 */
 .guide-strip[data-tone=done] { border-width:2px; border-color:var(--success); animation:guide-strip-call 1.4s var(--ease) 3; }
 @keyframes guide-strip-call { from { box-shadow:0 0 0 0 color-mix(in srgb,var(--success) 55%,transparent),var(--shadow-panel); } to { box-shadow:0 0 0 14px transparent,var(--shadow-panel); } }
 @media (prefers-reduced-motion:reduce) { .guide-strip[data-tone=done] { animation:none; } }
@@ -112,6 +117,7 @@
 .guide-note dt { color:var(--ink-muted); }
 .guide-note dd { margin:0; color:var(--ink); overflow-wrap:anywhere; }
 .guide-note p { margin:4px 0 0; }
+.task-done .guide-note { margin:0; font-size:14px; }
 .guide-ticked { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 /* 一步里要填的几栏，一栏一条。 */
 .guide-steps .guide-parts { display:grid; gap:4px; margin:4px 0 0; padding-left:18px; list-style:decimal; }
@@ -120,8 +126,13 @@
 .guide-body summary { color:var(--accent); font-weight:600; cursor:pointer; }
 /* 只在演示里有。 */
 .guide-help { border-style:dashed; border-color:var(--accent); background:var(--bg-surface); color:var(--accent-ink); font-weight:600; }
-.guide-rail > .guide-help { flex:none; width:100%; }
 .guide-step-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:8px; }
+.guide-step-actions:empty { display:none; }
+.guide-step-actions > button { white-space:normal; }
+/* 替学习者把字写进组件以后的一句话，在画布工具条上面。样子用 ui.css 里的轻提示。 */
+.guide-toast { position:absolute; z-index:7; left:224px; bottom:72px; display:flex; justify-content:center; pointer-events:none; }
+/* 左边让开组件箱，和工具条对齐。宽度照 canvas.css 的 --shelf-inset。 */
+.workbench-body:has(.teaching-canvas[data-shelf=collapsed]) > .guide-toast { left:60px; }
 
 .guide-trouble { margin:0 0 12px; padding:10px 12px; border:1px solid var(--danger-line); border-radius:var(--radius-lg); background:var(--danger-soft); }
 .guide-trouble > strong { color:var(--danger-ink); font-weight:600; }
@@ -132,7 +143,8 @@
 .guide-finished { position:relative; margin:0 0 14px; padding:12px; border:1px solid color-mix(in srgb,var(--success) 40%,transparent); border-radius:var(--radius-lg); background:var(--success-soft); }
 .guide-finished > strong { color:var(--success-ink); font-weight:600; }
 .guide-finished > p { margin:4px 72px 0 0; }
-.guide-finished > .guide-free { margin:10px 0 0; color:var(--ink-2); font-size:12px; }
+.guide-free { color:var(--ink-2); font-size:12px; }
+.guide-finished > .guide-free { margin:10px 0 0; }
 /* 按钮另起一行。导入这类没有“学到了”的任务，标题和按钮原来挤在一行（experience-interview.md 第四节第 7 条）。 */
 .guide-finished-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
 .guide-finished-actions > button { white-space:normal; }

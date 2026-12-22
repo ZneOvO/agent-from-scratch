@@ -2,7 +2,7 @@
 // 这里是引导，不是台词：说到机制一律写“模型”；“她”指电话那头的员工。
 import { COMPOSE_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
 import { COMPOSE_FORMAT } from '../../../../../packages/levels/src/compose-messages';
-import { fed, has, tried, wired } from './guide';
+import { fed, has, saw, tried, wired } from './guide';
 import type { GuidePort, GuideSituation, GuideWire, GuidedLevel } from './guide';
 import { levelTwoReaction } from './level-02-story';
 
@@ -49,16 +49,16 @@ export const levelTwo: GuidedLevel = {
       figure: () => [],
       steps: [
         { id: 'try-badge', text: '点“运行”，听听她怎么介绍自己', hint: '这是小满的第一封信。这一次不核对，跑完就算。', trial: { key: 'badge' }, help: { does: 'run' }, done: tried('badge') },
-        { id: 'try-count', text: '换下一封，再点“运行”', hint: '您给她起的名字，这通电话里没人告诉过她。她在哪上班、该做什么，也没人说过。小满接着来了第二封：“每次寄 2 封。”', action: { label: '换下一封', does: 'letter' }, trial: { key: 'count', letter: COMPOSE_LETTERS.count }, help: { does: 'run' }, done: tried('count') },
+        { id: 'try-count', text: '换下一封，再点“运行”', hint: '您给她起的名字，这通电话里没人告诉过她。她在哪上班、该做什么，也没人说过。小满接着来了第二封：“每次寄 2 封。”', brief: '小满接着来了第二封：“每次寄 2 封。”', action: { label: '换下一封', does: 'letter' }, trial: { key: 'count', letter: COMPOSE_LETTERS.count }, help: { does: 'run' }, done: tried('count') },
         {
-          id: 'look', text: '看看她这次收到了什么', hint: '上一封信这次没递给她。“每次 2 封”是寄去哪里，她只能猜。双击 LLM Call，点“本轮详情”：只有一段字，没写是谁说的，也没有上一封信。',
+          id: 'look', text: '看看她这次收到了什么', hint: '上一封信这次没递给她。“每次 2 封”是寄去哪里，她只能猜。双击 LLM Call，点“本轮详情”：只有一段字，没写是谁说的，也没有上一封信。', brief: '双击 LLM Call，点“本轮详情”，看看有没有上一封信。',
           more: ['上下文是什么', '模型这一次能看到的全部内容，就叫上下文。没递进去的，它就不知道。'],
           help: { does: 'open', kind: MODEL, tab: 'latest' }, done: ({ looked }) => looked,
         },
       ],
     },
     {
-      title: '工牌', stamp: ['有工牌了'], run: 1, letter: COMPOSE_LETTERS.badge, keep: '把这封信和回信放进聊天记录',
+      title: '工牌', stamp: ['有工牌了'], run: 1, letter: COMPOSE_LETTERS.badge, keep: '放进聊天记录，去下一个任务',
       compare: { letter: 'badge', before: '加工牌之前', after: '加工牌之后' },
       teach: '她不知道自己是谁，是因为没人告诉过她。给她一张工牌：写着她是谁、在哪上班、守什么规矩。这张工牌叫系统提示，每通电话都先递给她，再递客人的信。递的时候，每样东西前面都标着是谁的：工牌标“系统”，客人的信标“用户”。把这几样标好、按顺序叠起来交给 LLM Call 的组件叫消息组装。',
       learned: '没有系统提示，模型不知道自己是谁；有了，它每次先读到这几句，再读客人的信。',
@@ -69,18 +69,18 @@ export const levelTwo: GuidedLevel = {
         { id: 'name', text: '在工牌上写她的名字', hint: `双击“系统提示”，写一句：${BADGE_LINE}`, help: { does: 'write', kind: SYSTEM, text: BADGE_LINE }, done: named },
         { id: 'wire-badge', text: '把工牌接到组装上', hint: '系统提示的“文本”→ 消息组装的“系统提示”。', wire: badgeIn, help: { does: 'wire', wire: badgeIn }, done: ({ graph }) => wired(graph, badgeIn) },
         { id: 'wire-letter', text: '把信接到组装上', hint: '本轮用户消息的“文本”→ 消息组装的“本轮输入”。', wire: letterIn, help: { does: 'wire', wire: letterIn }, done: ({ graph }) => wired(graph, letterIn) },
-        { id: 'unwire-old', text: '删掉上一关那根直通的线', hint: '点一下本轮用户消息连到 LLM Call“文本”的线，按 Delete。LLM Call 左边的“文本”和“消息列表”只能接一个。', help: { does: 'unwire', port: oldLine }, done: ({ graph }) => !fed(graph, oldLine) },
+        { id: 'unwire-old', text: '删掉上一关那根直通的线', hint: '点一下本轮用户消息连到 LLM Call“文本”的线，按 Delete。LLM Call 左边的“文本”和“消息列表”只能接一个。', brief: '点一下亮着的那根线，按 Delete。', help: { does: 'unwire', port: oldLine }, done: ({ graph }) => !fed(graph, oldLine) },
         { id: 'wire-stack', text: '把叠好的消息交给电话线', hint: '消息组装的“消息列表”→ LLM Call 的“消息列表”。', wire: stackIn, help: { does: 'wire', wire: stackIn }, done: ({ graph }) => wired(graph, stackIn) },
         { id: 'run', text: '再点“运行”，和导入那次比一比', hint: '回信旁边有“加工牌之前”“加工牌之后”两栏。', help: { does: 'run' }, done: ({ passed }) => passed },
         {
-          id: 'look', text: '看看她这次收到了什么', hint: '双击 LLM Call，点“本轮详情”。这回是两条消息，前面写着“系统”和“用户”。导入那次只有一段没标是谁的字。',
+          id: 'look', text: '看看她这次收到了什么', hint: '双击 LLM Call，点“本轮详情”。这回是两条消息，前面写着“系统”和“用户”。导入那次只有一段没标是谁的字。', brief: '双击 LLM Call，点“本轮详情”，数一数有几条消息。',
           more: ['消息的角色', '模型靠前面标的角色分清哪句是规矩、哪句是客人说的。系统是工牌上的话，用户是客人的信。'],
           help: { does: 'open', kind: MODEL, tab: 'latest' }, done: ({ looked }) => looked,
         },
       ],
     },
     {
-      title: '递聊天记录', stamp: ['记得了'], run: 2, letter: COMPOSE_LETTERS.count, keep: '把这封信和回信放进聊天记录',
+      title: '递聊天记录', stamp: ['记得了'], run: 2, letter: COMPOSE_LETTERS.count, keep: '放进聊天记录，去下一个任务',
       compare: { letter: 'count', before: '递记录之前', after: '递记录之后' },
       teach: '她记不住，是因为上一封信这次没递给她。模型不记得上一通电话，想让它知道之前聊过什么，就把聊天记录一起递过去。装聊天记录的组件叫历史消息，接到组装上，排在工牌后面、新信前面。客人说过的标“用户”，她自己答过的标“助手”。',
       learned: '模型自己不记事；把聊天记录每次一起递过去，它才接得上。',
@@ -91,7 +91,7 @@ export const levelTwo: GuidedLevel = {
         { id: 'wire-history', text: '把聊天记录接到组装上', hint: '历史消息的“消息列表”→ 消息组装的“历史消息”。', wire: pastIn, help: { does: 'wire', wire: pastIn }, done: ({ graph }) => wired(graph, pastIn) },
         { id: 'run', text: '再点“运行”，和导入那次比一比', hint: '回信旁边有“递记录之前”“递记录之后”两栏。', help: { does: 'run' }, done: ({ passed }) => passed },
         {
-          id: 'look', text: '看看她这次收到了什么', hint: '双击 LLM Call，点“本轮详情”。这回有四条：系统、用户、助手、用户。“助手”那条是她自己上次说的。',
+          id: 'look', text: '看看她这次收到了什么', hint: '双击 LLM Call，点“本轮详情”。这回有四条：系统、用户、助手、用户。“助手”那条是她自己上次说的。', brief: '双击 LLM Call，点“本轮详情”。这回有四条。',
           more: ['为什么要标是谁说的', '要是不标，“已记下：寄往码头镇”这句，她分不清是客人说的还是自己说的。模型这一次能看到的全部内容，就叫上下文：工牌、聊天记录、新的信。'],
           help: { does: 'open', kind: MODEL, tab: 'latest' }, done: ({ looked }) => looked,
         },
@@ -106,7 +106,12 @@ export const levelTwo: GuidedLevel = {
       figure: () => [],
       steps: [
         { id: 'try-form', text: '先点“运行”，看她自己写的登记单', hint: '工牌上还没写格式。这一次不核对，跑完就算。', trial: { key: 'form' }, skip: { label: '跳过这一步', does: 'skip-trial' }, help: { does: 'run' }, done: tried('form') },
-        { id: 'format', text: '把登记单的格式写进工牌', hint: '她不知道规定格式是什么样，只能自己编。程序要直接读这份登记单，所以整段只能是 JSON，前后不能有别的字。规矩写成通用的，换一位客人还能用。下面这段可以复制，也可以点“填进工牌”。', sample: COMPOSE_FORMAT, action: { label: '填进工牌', does: 'fill' }, help: { does: 'write', kind: SYSTEM, text: COMPOSE_FORMAT }, done: hasFormat },
+        {
+          id: 'read-form', text: '看看她自己写的登记单', hint: '看看她写成了什么样。结果关掉了，就点画布底下的“结果”。',
+          look: { id: 'form', at: '.letter-results .letter-answer', title: '她自己编的格式', lines: ['没人告诉过她登记单长什么样，她只能自己编。'] },
+          help: { does: 'results' }, done: saw('form'),
+        },
+        { id: 'format', text: '把登记单的格式写进工牌', hint: '她不知道规定格式是什么样，只能自己编。程序要直接读这份登记单，所以整段只能是 JSON，前后不能有别的字。规矩写成通用的，换一位客人还能用。下面这段可以复制，也可以点“填进工牌”。', brief: '整段只能是 JSON，规矩写成通用的。点“填进工牌”就行。', card: 'json', sample: COMPOSE_FORMAT, action: { label: '填进工牌', does: 'fill' }, help: { does: 'write', kind: SYSTEM, text: COMPOSE_FORMAT }, done: hasFormat },
         { id: 'run', text: '再点“运行”，和第一次比一比', hint: '回答整段是 JSON 才算对。', help: { does: 'run' }, done: ({ passed }) => passed },
       ],
     },
@@ -125,14 +130,14 @@ export const levelTwo: GuidedLevel = {
   ],
   repairs: [
     { id: 'repair-model', from: 1, text: '把 LLM Call 放回画布', hint: '它不在画布上了，电话线断了。', help: { does: 'add', kinds: [MODEL] }, needed: ({ graph }) => !has(graph, MODEL), done: () => false },
-    { id: 'repair-connection', from: 1, text: '重新接上电话线', hint: '双击 LLM Call，核对模型服务，填上您的 API key，点“保存并连接”。画布上的线都还在。', help: { does: 'connect' }, needed: ({ connected }) => !connected, done: () => false },
+    { id: 'repair-connection', from: 1, text: '重新接上电话线', hint: '双击 LLM Call，核对模型服务，填上您的 API key，点“保存并连接”。画布上的线都还在。', brief: '核对模型服务，填上您的 API key，点“保存并连接”。', help: { does: 'connect' }, needed: ({ connected }) => !connected, done: () => false },
     { id: 'repair-ends', from: 1, text: '把“本轮用户消息”和“实际输出”放回画布', hint: '少一个，信就没有来处，或者没有去处。', help: { does: 'add', kinds: [INPUT, OUTPUT] }, needed: ({ graph }) => !has(graph, INPUT) || !has(graph, OUTPUT), done: () => false },
     { id: 'repair-answer', from: 1, text: '把回答接回出口', hint: '从 LLM Call 右边的“文本”，拖到“实际输出”左边的“文本”。', wire: answerOut, help: { does: 'wire', wire: answerOut }, needed: ({ graph }) => !wired(graph, answerOut), done: () => false },
     // 下面这些是任务 1、2 搭的，从下一个任务起才会“缺”。导入不插这些步。
     { id: 'repair-parts', from: PAST, text: '把“系统提示”和“消息组装”放回画布', hint: '工牌和组装都要在。', help: { does: 'add', kinds: [SYSTEM, COMPOSE] }, needed: ({ graph }) => !has(graph, SYSTEM) || !has(graph, COMPOSE), done: () => false },
     { id: 'repair-badge', from: PAST, text: '把工牌接回组装上', hint: '系统提示的“文本”→ 消息组装的“系统提示”。', wire: badgeIn, help: { does: 'wire', wire: badgeIn }, needed: ({ graph }) => !wired(graph, badgeIn), done: () => false },
     { id: 'repair-letter', from: PAST, text: '把信接回组装上', hint: '本轮用户消息的“文本”→ 消息组装的“本轮输入”。', wire: letterIn, help: { does: 'wire', wire: letterIn }, needed: ({ graph }) => !wired(graph, letterIn), done: () => false },
-    { id: 'repair-old', from: PAST, text: '删掉直通 LLM Call“文本”的线', hint: '点一下连到 LLM Call 左边“文本”的线，按 Delete。消息已经由组装递过去了。', help: { does: 'unwire', port: oldLine }, needed: ({ graph }) => fed(graph, oldLine), done: () => false },
+    { id: 'repair-old', from: PAST, text: '删掉直通 LLM Call“文本”的线', hint: '点一下连到 LLM Call 左边“文本”的线，按 Delete。消息已经由组装递过去了。', brief: '点一下连到 LLM Call 左边“文本”的线，按 Delete。', help: { does: 'unwire', port: oldLine }, needed: ({ graph }) => fed(graph, oldLine), done: () => false },
     { id: 'repair-stack', from: PAST, text: '把叠好的消息接回电话线', hint: '消息组装的“消息列表”→ LLM Call 的“消息列表”。', wire: stackIn, help: { does: 'wire', wire: stackIn }, needed: ({ graph }) => !wired(graph, stackIn), done: () => false },
     { id: 'repair-remember-1', from: PAST, until: PAST, text: '把任务 1 的问答放进聊天记录', hint: '任务 1 的问答还没放进来。点下面的按钮补上。', action: { label: '放进聊天记录', does: 'remember' }, help: { does: 'remember' }, needed: ({ history }) => history < 2, done: () => false },
     { id: 'repair-history', from: FORM, text: '把“历史消息”放回画布', hint: '聊天记录在它里面。', help: { does: 'add', kinds: [HISTORY] }, needed: ({ graph }) => !has(graph, HISTORY), done: () => false },

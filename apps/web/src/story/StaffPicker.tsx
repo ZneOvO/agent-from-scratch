@@ -44,7 +44,7 @@ export function StaffPicker({ model, change = false, onClose }: Props) {
           <strong>{employee.name}</strong><small>{employee.trait}</small><span className="staff-ring">“{employee.ring}”</span>
         </label>)}</div>
         <label className="staff-name"><span>叫什么？</span><input value={name} maxLength={NAME_LIMIT} autoComplete="off" spellCheck={false} placeholder={employeeFor({ id, name: '' }).name} onChange={event => setName(event.target.value)} /></label>
-        <p className="staff-note">名字只用在台词里，空着就用默认名字。不管选谁，回信的都是你接上的模型{model ? `：${model}` : ''}。</p>
+        <p className="staff-note">名字只用在台词里，空着就用默认名字。不管选谁，回信的都是您接上的模型{model ? `：${model}` : ''}。</p>
     </form>
     <footer><button type="submit" form={`${title}-form`} className="primary">{change ? '就这样' : '就是她了'}</button></footer>
   </dialog>;

@@ -23,6 +23,8 @@ export interface StepHelpInput {
   staff: string;
   open(nodeId: string, tab: ComponentDetailsTab, turn?: number): void;
   hire(): void; start(): void; finish(): void; remember(): void;
+  /** 打开运行结果；已经开着就算看完了。 */
+  results(): void;
   /** 填好工具定义的参考写法并确认。 */
   defineTool(): void;
 }
@@ -70,6 +72,7 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
       case 'peek': { const group = groupWith(graph, input.canvas.current?.groups() ?? [], help.kinds); if (group) input.canvas.current?.openGroup(group.id, group.collapsed && !group.opened); return; }
       case 'tool': input.defineTool(); return;
       case 'remember': input.remember(); return;
+      case 'results': input.results(); return;
       case 'connect': if (input.loose) { input.open(input.loose, 'configuration'); setPressing(true); } return;
       case 'hire': input.hire(); return;
       case 'run': input.start(); return;

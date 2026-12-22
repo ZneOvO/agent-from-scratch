@@ -131,11 +131,14 @@ it('第一关先放开场剧情，再介绍 LLM Call；连上模型以后有人�
   await waitFor(() => expect(card()?.querySelector('.employee-bubble > span')?.textContent).toBe('到岗了！第一通电话得您打过来。'));
   // 任务做完，屏幕中间弹完成页，盖章；关了能从右边再打开。
   await waitFor(() => expect(title()).toBe('任务 1 完成')); expect(view.getByRole('dialog').querySelector('.done-stamp')?.textContent).toBe('线通了');
-  fireEvent.click(view.getByRole('button', { name: '看好了' })); expect(view.queryByRole('dialog')).toBeNull();
+  fireEvent.click(view.getByRole('button', { name: '先留在这里看看' })); expect(view.queryByRole('dialog')).toBeNull();
   expect(view.container.querySelector('.guide-finished')?.textContent).toContain('任务 1 完成');
-  fireEvent.click(view.getByRole('button', { name: '再看一遍完成页' })); expect(title()).toBe('任务 1 完成'); fireEvent.click(view.getByRole('button', { name: '看好了' }));
+  fireEvent.click(view.getByRole('button', { name: '再看一遍完成页' })); expect(title()).toBe('任务 1 完成'); fireEvent.click(view.getByRole('button', { name: '先留在这里看看' }));
   fireEvent.click(view.getByRole('button', { name: '随手查' })); fireEvent.click(view.getByRole('button', { name: '重看开场' }));
-  await waitFor(() => expect(title()).toBe('第一关 · 开业第一天'));
+  await waitFor(() => expect(title()).toBe('第一关 · 开业第一天')); fireEvent.click(view.getByRole('button', { name: '跳过' }));
+  // 完成页上点一下就进下一个任务，不用再去引导里点。
+  fireEvent.click(view.getByRole('button', { name: '再看一遍完成页' })); fireEvent.click(within(view.getByRole('dialog')).getByRole('button', { name: '下一个任务：回第一封信' }));
+  await waitFor(() => expect(view.container.querySelector('.guide-announce')?.textContent).toContain('任务 2 · 第'));
 });
 
 it('Ctrl+Enter presses Run, but not while typing in the details panel or while a dialog holds the page', async () => {
@@ -357,7 +360,7 @@ it('after the automatic migration, later input, layout and limit edits are the l
   // 通关以后从输入组件的详情里写自己的信。
   fireEvent.click(view.container.querySelector('[data-node-id="user"] .canvas-node-inspect')!);
   fireEvent.click(await view.findByRole('button', { name: '写自己的信' }));
-  fireEvent.change(view.getByLabelText('你的信'), { target: { value: 'later real input' } });
+  fireEvent.change(view.getByLabelText('您的信'), { target: { value: 'later real input' } });
   fireEvent.click(within(view.container.querySelector('.task-settings-dialog')!).getByRole('button', { name: '关闭' }));
   fireEvent.click(view.getByRole('button', { name: '关闭组件详情' }));
   await waitFor(async () => expect((await load()).currentInput).toBe('later real input'));
