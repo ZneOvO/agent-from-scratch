@@ -15,7 +15,7 @@ function EntryWords({ entry }: { entry: LookupEntry }) {
 /**
  * 引导头部的两个按钮：“随手查”和“重看开场”。画布关和会话关共用。
  * 随手查点开是一页，占满头部以下：先是分好组的目录，点一条翻到那一条，“全部条目”翻回来。
- * 样式是负责人 2026-12-22 从三种里选的（docs/plans/learner-experience/walkthrough-2-tasks.md 任务二）。
+ * 样式是负责人 2026-12-22 从三种里选的（docs/plans/learner-experience/experience-interview.md 第九节第 5 条）。
  * 点引导外面、按 Esc 或者再点一下按钮就收起来。
  */
 export function LookupMenu({ entries, replayOpening }: { entries: readonly LookupEntry[]; replayOpening(): void }) {
