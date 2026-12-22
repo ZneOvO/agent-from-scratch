@@ -12,6 +12,10 @@ import { RuntimeProjector } from '../../workspace/runtime-projection';
 import { TEACHING_SINGLETON_KINDS } from '../../../../../packages/capabilities/src';
 import { endAnimation } from '../../../tests/animation-end';
 import { referenceDocument } from './harness/interaction-fixtures';
+import { guidedLevel } from '../../levels/canvas';
+import { routeCanvas } from './routing';
+import { projectNodes } from './geometry';
+import { wireMiddle } from './wire-pick';
 beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
 it.each(TEACHING_SINGLETON_KINDS)('%s shelf and both copy controls reject repeat activation, locate independently, and delete/undo restores', kind => {
@@ -218,4 +222,68 @@ it('引导叫学习者打开的组件在画布上圈出来；它收在组里就�
   value = { ...value, editorState: { ...value.editorState, groups: [{ id: 'g1', name: '一组', nodeIds: [model, badge], collapsed: true }] } }; view.rerender(component(model, 312));
   const card = view.container.querySelector<HTMLElement>('.react-flow__node.spotlight')!; expect(card.querySelector('.canvas-group-card')).toBeTruthy(); expect(card.querySelector('.canvas-spot-tag')?.textContent).toContain('先双击展开');
   view.rerender(component(null)); expect(view.container.querySelector('.react-flow__node.spotlight')).toBeNull();
+});
+/** 第一关搭好的三样，排成一行。 */
+function levelOneRow() {
+  const value = emptyCanvas();
+  value.graph.nodes = [['input', 'input.current'], ['call', 'llm.call'], ['output', 'output']].map(([id, kind]) => ({ id: id!, kind: kind!, version: '2.0.0' as const, config: defaultConfig(kind!) }));
+  value.graph.edges = [{ id: 'old', kind: 'data', from: { nodeId: 'input', port: 'text' }, to: { nodeId: 'call', port: 'text' } }, { id: 'answer', kind: 'data', from: { nodeId: 'call', port: 'text' }, to: { nodeId: 'output', port: 'text' } }];
+  value.editorState.positions = { input: { x: 0, y: 100 }, call: { x: 336, y: 100 }, output: { x: 672, y: 100 } };
+  return value;
+}
+it.each(['compose-messages', 'call-tools', 'build-loop'])('%s：点一下“消息组装”，它落在 LLM Call 左边，右边的让开；撤销一次全都还原；自己拖上去的不挪别人', levelId => {
+  let value: CanvasDocument = levelOneRow(); value.editorState.edgeCurves = { answer: [{ x: 640, y: 60 }], old: [{ x: 300, y: 60 }] };
+  const before = structuredClone(value), component = () => <TeachingCanvas {...value} documentKey="room" level={4} placements={guidedLevel(levelId)!.placements} onChange={next => { value = next; }} />;
+  const view = render(component()); fireEvent.click(view.container.querySelector('[data-add="messages.build"]')!); view.rerender(component());
+  const { positions, edgeCurves } = value.editorState, compose = positions[value.graph.nodes.at(-1)!.id]!;
+  expect(compose).toEqual({ x: 336, y: 100 }); expect(positions).toMatchObject({ input: { x: 0, y: 100 }, call: { x: 672, y: 100 }, output: { x: 1008, y: 100 } });
+  // 两头都挪了的线，控制点跟着挪；只挪了一头的留在原处。
+  expect(edgeCurves).toEqual({ answer: [{ x: 976, y: 60 }], old: [{ x: 300, y: 60 }] }); expect(view.getByRole('status').textContent).toContain('往右让了让');
+  fireEvent.click(view.getByRole('button', { name: '撤销' })); expect(value.graph).toEqual(before.graph); expect(value.editorState.positions).toEqual(before.editorState.positions); expect(value.editorState.edgeCurves).toEqual(before.editorState.edgeCurves);
+});
+it('左边本来就空着，谁也不挪', () => {
+  let value: CanvasDocument = levelOneRow(); value.editorState.positions.input = { x: -400, y: 100 };
+  const view = render(<TeachingCanvas {...value} documentKey="free" level={2} placements={guidedLevel('compose-messages')!.placements} onChange={next => { value = next; }} />);
+  fireEvent.click(view.container.querySelector('[data-add="messages.build"]')!);
+  expect(value.editorState.positions).toMatchObject({ input: { x: -400, y: 100 }, call: { x: 336, y: 100 }, output: { x: 672, y: 100 } }); expect(value.editorState.positions[value.graph.nodes.at(-1)!.id]).toEqual({ x: 0, y: 100 });
+});
+/** 点线的测试用：按画布现在的样子算出每根线在哪。jsdom 里画布从 (0, 0) 开始，缩放是 1。 */
+const middleOf = (value: CanvasDocument, id: string, level: 1 | 2) => wireMiddle(routeCanvas(value.graph, value.editorState, projectNodes(value.graph, {}, false, 1, level)).edges.get(id)!.points);
+it('要删线的那一步：点在线附近就选中该删的那根，按 Delete 只删它；点它两头的端口也是选中，不会拿起一根新线，也不会选中组件', () => {
+  let value: CanvasDocument = levelOneRow();
+  const cut = { from: { kind: 'input.current', port: 'text' }, to: { kind: 'llm.call', port: 'text' }, cut: true };
+  const component = (hint: typeof cut | undefined = cut) => <TeachingCanvas {...value} documentKey="cut" level={2} hintWire={hint} onChange={next => { value = next; }} />;
+  const view = render(component()), pane = view.container.querySelector('.react-flow__pane')!, at = middleOf(value, 'old', 2);
+  // 亮的是线，两头的端口不亮（端口亮是叫人去接）。
+  expect(view.container.querySelectorAll('.canvas-port[data-hinted=true]')).toHaveLength(0);
+  fireEvent.click(pane, { detail: 1, clientX: at.x, clientY: at.y + 26 }); view.rerender(component()); expect(value.editorState.selectedEdgeIds).toEqual(['old']);
+  fireEvent.click(pane, { detail: 1, clientX: at.x, clientY: at.y + 300 }); view.rerender(component());
+  for (const name of ['input 输出 text', 'call 输入 text']) {
+    value = { ...value, editorState: { ...value.editorState, selectedEdgeIds: [] } }; view.rerender(component());
+    const port = view.getByLabelText(name); port.setPointerCapture = () => {};
+    fireEvent.pointerDown(port, { button: 0, pointerId: 1, clientX: 5, clientY: 5 }); fireEvent.pointerUp(window, { pointerId: 1, clientX: 5, clientY: 5 }); fireEvent.click(port, { detail: 1 }); view.rerender(component());
+    expect(value.editorState.selectedEdgeIds, name).toEqual(['old']); expect(value.editorState.selectedNodeIds, name).toEqual([]); expect(view.getByLabelText('自由搭建画布').dataset.wiring, name).toBe('false');
+  }
+  fireEvent.keyDown(pane, { key: 'Delete' }); expect(value.graph.edges.map(edge => edge.id)).toEqual(['answer']); expect(value.graph.nodes).toHaveLength(3);
+});
+it('平时线挤在一起：选离鼠标最近的，在同一个地方再点就换旁边那根，双击不换', () => {
+  let value: CanvasDocument = levelOneRow();
+  value.graph.nodes.push({ id: 'compose', kind: 'messages.build', version: '2.0.0', config: {} }); value.editorState.positions.compose = { x: 336, y: 400 };
+  value.graph.edges.push({ id: 'zz-new', kind: 'data', from: { nodeId: 'input', port: 'text' }, to: { nodeId: 'compose', port: 'currentInput' } });
+  const component = () => <TeachingCanvas {...value} documentKey="near" level={2} onChange={next => { value = next; }} />, view = render(component()), pane = view.container.querySelector('.react-flow__pane')!;
+  const click = (x: number, y: number, detail = 1) => { fireEvent.click(pane, { detail, clientX: x, clientY: y }); view.rerender(component()); return value.editorState.selectedEdgeIds; };
+  // 两根线从同一个端口出来，起头那一段叠在一起。
+  const start = routeCanvas(value.graph, value.editorState, projectNodes(value.graph, {}, false, 1, 2)).edges.get('old')!.points[0]!, x = start.x + 10, y = start.y;
+  const first = click(x, y), second = click(x, y); expect(first).toHaveLength(1); expect([...first, ...second].sort()).toEqual(['old', 'zz-new']); expect(click(x, y)).toEqual(first); expect(click(x, y, 2)).toEqual(first);
+  // 分开以后，离哪根近就选哪根。
+  for (const id of ['old', 'zz-new', 'answer']) { const at = middleOf(value, id, 2); expect(click(at.x, at.y), id).toEqual([id]); }
+  // 按着 Shift 是多选。
+  const at = middleOf(value, 'old', 2); fireEvent.click(pane, { detail: 1, clientX: at.x, clientY: at.y, shiftKey: true }); view.rerender(component()); expect(value.editorState.selectedEdgeIds).toEqual(['answer', 'old']);
+});
+it('“整理布局”带文字，顺着线排成一行，一步能撤销', () => {
+  let value: CanvasDocument = levelOneRow(); value.editorState.positions = { input: { x: 700, y: 500 }, call: { x: 20, y: 10 }, output: { x: 300, y: 300 } };
+  const component = () => <TeachingCanvas {...value} documentKey="tidy" level={1} onChange={next => { value = next; }} />, before = structuredClone(value), view = render(component()), tidy = view.getByRole('button', { name: '整理布局' });
+  expect(tidy.textContent).toBe('整理'); fireEvent.click(tidy);
+  const { input, call, output } = value.editorState.positions; expect(input!.x).toBeLessThan(call!.x); expect(call!.x).toBeLessThan(output!.x); expect(new Set([input!.y, call!.y, output!.y]).size).toBe(1);
+  view.rerender(component()); fireEvent.click(view.getByRole('button', { name: '撤销' })); expect(value.editorState.positions).toEqual(before.editorState.positions);
 });

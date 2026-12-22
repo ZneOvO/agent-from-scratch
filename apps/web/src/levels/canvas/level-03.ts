@@ -37,7 +37,7 @@ export const levelThree: GuidedLevel = {
   // 画布上已经有第二关的六样。借阅单放在 LLM Call 上面或者下面，跑腿的挨着出口。
   placements: {
     [MODEL]: 'center', [OUTPUT]: { beside: MODEL, side: 'right' }, [INPUT]: { beside: MODEL, side: 'left' },
-    [COMPOSE]: [{ beside: MODEL, side: 'left' }, { beside: MODEL, side: 'below' }],
+    [COMPOSE]: { beside: MODEL, side: 'left', makeRoom: true },
     [SYSTEM]: [{ beside: COMPOSE, side: 'left' }, { beside: INPUT, side: 'above' }, { beside: COMPOSE, side: 'above' }],
     [HISTORY]: [{ beside: COMPOSE, side: 'left' }, { beside: INPUT, side: 'below' }, { beside: COMPOSE, side: 'below' }],
     [TOOLS]: [{ beside: MODEL, side: 'above' }, { beside: MODEL, side: 'below' }, { beside: COMPOSE, side: 'above' }],
