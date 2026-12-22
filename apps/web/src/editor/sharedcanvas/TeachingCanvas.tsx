@@ -16,7 +16,7 @@ import { ComponentGraphic, ComponentIcon } from './ComponentGraphic';
 import { componentAppearance, componentTitle, portNames, portTaught, portTone } from './visual-model';
 import { useShowDevInfo } from '../../ui/dev-info';
 import type { ComponentDetailsTab, NodeVisualModel } from './visual-model';
-import { ARROW_STROKE_WIDTH, PORT_SOCKET_RADIUS, nodeGeometry, portTargetSize, projectNodes } from './geometry';
+import { ARROW_STROKE_WIDTH, GROUP_ICONS, GROUP_ICON_LIMIT, GROUP_TITLE, PORT_SOCKET_RADIUS, groupPortParts, nodeGeometry, portTargetSize, projectNodes } from './geometry';
 import { CANVAS_ZOOM, CANVAS_FIT_OPTIONS, editableViewport, canvasPointFromScreen } from './viewport';
 import type { CanvasPoint, NodeGeometry } from './geometry';
 import { closestCompatiblePort, draftEdge, elementPort, endpointPoint, insideSurface, surfacePanVelocity } from './gestures';
@@ -29,7 +29,7 @@ import type { WireAim } from './WirePreview';
 import { useSettledWire } from './use-settled-wire';
 import { arrangeCanvas, availablePosition, FLOW_GAP, hasCrowdedPorts, neighborhoodView, roomOnLeft } from './layout';
 import { wireLabelSpot, wireMiddle, wiresNear } from './wire-pick';
-import { canvasLinks, groupDisplay, placed } from './group-display';
+import { FRAME_TAB, canvasLinks, groupDisplay, placed } from './group-display';
 import type { GroupCard, GroupDisplay, GroupFrame } from './group-display';
 import { DEFAULT_GROUP_NAME, expandFor, groupProblem, mergeGroup, pruneGroups, renameGroup, setCollapsed, ungroup } from '../groups';
 import type { RuntimeProjection } from '../../workspace/runtime-projection';
@@ -131,7 +131,8 @@ interface Interaction {
 const InteractionContext = createContext<Interaction | null>(null);
 const useInteraction = () => useContext(InteractionContext)!;
 type TeachingNode = Node<Omit<NodeVisualModel, 'ports'> & { geometry: NodeGeometry; layer: Layer; note?: string | undefined; hints: readonly string[]; spot?: string | undefined }, 'teaching'>;
-type GroupCardNode = Node<{ card: GroupCard; layer: Layer; spot?: string | undefined }, 'group'>;
+/** 类型名不能叫 group：画布组件库给这个名字配了黑边、灰底和内边距，会套在我们的卡片外面。 */
+type GroupCardNode = Node<{ card: GroupCard; members: readonly { id: string; kind: string; title: string }[]; layer: Layer; spot?: string | undefined }, 'groupCard'>;
 type GroupFrameNode = Node<{ frame: GroupFrame }, 'groupFrame'>;
 type FlowNode = TeachingNode | GroupCardNode | GroupFrameNode;
 /** rerouted：这根线接在收起的组卡片上，不能拖着重接，也不能加拐点，要先展开。 */
@@ -201,13 +202,15 @@ function CurveEdge({ id, sourceX, sourceY, targetX, targetY, data, selected }: E
 function GroupCardView({ id, data }: NodeProps<GroupCardNode>) {
   const interaction = useInteraction();
   const { zoom } = useViewport();
-  const { card } = data, geometry = card.geometry;
+  const { card } = data, geometry = card.geometry, shown = data.members.length > GROUP_ICON_LIMIT ? GROUP_ICON_LIMIT - 1 : GROUP_ICON_LIMIT;
   const updateInternals = useUpdateNodeInternals();
   useEffect(() => { updateInternals(id); }, [id, geometry, zoom, updateInternals]);
   return <article className="canvas-node canvas-group-card" data-group-id={card.group.id} style={{ width: geometry.width, height: geometry.height, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
-    <header className="canvas-drag canvas-group-head" style={{ height: geometry.bodyHeight }} title="双击展开，看看组里的组件">
-      <span className="canvas-group-stack" aria-hidden="true" /><strong>{card.group.name}</strong><small>{card.group.nodeIds.length} 样组件 · 双击展开</small>
-    </header>
+    <div className="canvas-drag canvas-group-folder" style={{ height: geometry.height }} title="双击展开，看看组里的组件">
+      <header className="canvas-group-title" style={{ height: GROUP_TITLE }}><Icon name="folder" size={24} /><strong title={card.group.name}>{card.group.name}</strong><span>{card.group.nodeIds.length} 样</span></header>
+      <div className="canvas-group-icons" style={{ height: GROUP_ICONS }}>{data.members.slice(0, shown).map(member => <span key={member.id} className={`tone-${componentAppearance(member.kind).tone}`} title={member.title}><ComponentIcon kind={member.kind} /></span>)}{data.members.length > shown && <em>+{data.members.length - shown}</em>}</div>
+      <footer className="canvas-group-foot">双击展开</footer>
+    </div>
     {data.spot && <span className="canvas-spot-tag" style={{ scale: `${tagScale(zoom)}` }}>{data.spot}</span>}
     <div className="canvas-node-actions nodrag nopan" style={{ transform: `translateX(-50%) scale(${1 / zoom})` }}>
       <button className="nodrag nopan" onClick={() => interaction.openGroup(card.group.id, true)}>展开</button>
@@ -216,7 +219,7 @@ function GroupCardView({ id, data }: NodeProps<GroupCardNode>) {
     </div>
     {geometry.ports.map(p => <div key={`${p.direction}:${p.name}`} className={`canvas-port ${p.direction} tone-${portTone(p)} ${p.type === 'control' ? 'control-port' : ''}`} style={{ left: p.x, top: p.y }} data-connected="true" data-dimmed={data.layer !== 'all' && (p.type === 'control' ? 'control' : 'data') !== data.layer}>
       <Handle id={p.name} type={p.direction === 'input' ? 'target' : 'source'} position={p.direction === 'input' ? Position.Left : Position.Right} isConnectableStart={false} isConnectableEnd={false} aria-hidden="true" style={{ width: portTargetSize(zoom), height: portTargetSize(zoom), pointerEvents: 'none' }} />
-      <span className="canvas-port-label canvas-group-port" title={`${p.direction === 'input' ? '输入' : '输出'} · ${p.name}。要接线，先展开这一组。`}>{p.name}</span>
+      <span className="canvas-port-label canvas-group-port" title={`${p.direction === 'input' ? '输入' : '输出'} · ${p.name}。要接线，先展开这一组。`}><small>{groupPortParts(p.name).owner}</small>{groupPortParts(p.name).port}</span>
     </div>)}
   </article>;
 }
@@ -224,13 +227,13 @@ function GroupCardView({ id, data }: NodeProps<GroupCardNode>) {
 function GroupFrameView({ data }: NodeProps<GroupFrameNode>) {
   const interaction = useInteraction(), { group } = data.frame;
   return <div className="canvas-group-frame" data-group-id={group.id} style={{ width: data.frame.width, height: data.frame.height }}>
-    <header className="nodrag nopan"><strong>{group.name}</strong><button onClick={() => interaction.openGroup(group.id, false)}>收起</button><button onClick={() => interaction.renameGroup(group.id)}>改名</button><button onClick={() => interaction.ungroup(group.id)}>拆开</button></header>
+    <header className="nodrag nopan" style={{ height: FRAME_TAB }}><Icon name="folder" size={18} /><strong>{group.name}</strong><span>{group.nodeIds.length} 样</span><button onClick={() => interaction.openGroup(group.id, false)}>收起</button><button onClick={() => interaction.renameGroup(group.id)}>改名</button><button onClick={() => interaction.ungroup(group.id)}>拆开</button></header>
   </div>;
 }
 function OpenArrow({ id, color }: { id: string; color: string }) {
   return <defs><marker id={id} markerWidth="12" markerHeight="10" viewBox="-10 -5 12 10" refX="0" refY="0" orient="auto" markerUnits="userSpaceOnUse"><path d="M -8,-3 L 0,0 L -8,3" fill="none" style={{ stroke: color }} strokeWidth={ARROW_STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round" /></marker></defs>;
 }
-const nodeTypes = { teaching: CanvasNodeView, group: GroupCardView, groupFrame: GroupFrameView };
+const nodeTypes = { teaching: CanvasNodeView, groupCard: GroupCardView, groupFrame: GroupFrameView };
 const edgeTypes = { curve: CurveEdge };
 /** 画布外面的页面要告诉画布的两件事：右边浮着的一栏盖住多宽，引导正叫学习者双击打开哪个组件。
  * 页面在外面包一层就行，不用再往画布那一长串属性里加；直接写同名属性也可以，属性优先。 */
@@ -497,8 +500,8 @@ function CanvasInner(props: TeachingCanvasProps) {
     const across = surfaceSize.width - 2 * FIT_SIDE, down = Math.max(1, surfaceSize.height - FIT_INSET.bottom - 2 * FIT_SIDE), zoom = Math.max(CANVAS_ZOOM.min, Math.min(maxZoom, across / width, down / height));
     return { x: FIT_SIDE + Math.max(0, (across - width * zoom) / 2) - left * zoom, y: FIT_SIDE + Math.max(0, (down - height * zoom) / 2) - top * zoom, zoom };
   };
-  /** 画布上的卡片和线各占多大一块。线会绕到卡片外面，也要看得见。 */
-  const sceneBoxes = (scene: typeof routes): Box[] => [...scene.bounds, ...[...scene.edges.values()].map(({ points }) => { const xs = points.map(p => p.x), ys = points.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys); return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }; })];
+  /** 画布上的卡片、展开的组和线各占多大一块。线会绕到卡片外面，也要看得见；组的标签在框的上面。 */
+  const sceneBoxes = (scene: typeof routes, frames: readonly GroupFrame[]): Box[] => [...scene.bounds, ...frames.map(({ x, y, width, height }) => ({ x, y: y - FRAME_TAB, width, height: height + FRAME_TAB })), ...[...scene.edges.values()].map(({ points }) => { const xs = points.map(p => p.x), ys = points.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys); return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }; })];
   /** 放完以后有一角在外面，就缩小到全都看得见。本来就看得见的不动。 */
   const showAll = (boxes: readonly Box[], view: { x: number; y: number; zoom: number }) => {
     const left = Math.min(...boxes.map(b => b.x)), top = Math.min(...boxes.map(b => b.y)), right = Math.max(...boxes.map(b => b.x + b.width)), bottom = Math.max(...boxes.map(b => b.y + b.height));
@@ -692,8 +695,8 @@ function CanvasInner(props: TeachingCanvasProps) {
   const nodes: FlowNode[] = useMemo(() => [
     ...display.frames.map((frame): GroupFrameNode => ({ id: `frame:${frame.group.id}`, type: 'groupFrame', position: { x: frame.x, y: frame.y }, style: { width: frame.width, height: frame.height }, draggable: false, selectable: false, focusable: false, zIndex: -1, data: { frame } })),
     ...teachingNodes,
-    ...display.cards.map((card): GroupCardNode => ({ id: card.id, type: 'group', position: card.position, style: { width: card.geometry.width, height: card.geometry.height }, selected: card.group.nodeIds.every(id => props.editorState.selectedNodeIds.includes(id)), dragHandle: '.canvas-drag', ariaLabel: `组 ${card.group.name}，${card.group.nodeIds.length} 样组件，按 Enter 展开`, ...(spotCard(card) ? { className: 'spotlight' } : {}), data: { card, layer, spot: spotCard(card) ? '要看的组件在这一组里，先双击展开' : undefined } })),
-  ], [teachingNodes, display, props.editorState.selectedNodeIds, layer, props.spotlight?.nodeId]);
+    ...display.cards.map((card): GroupCardNode => ({ id: card.id, type: 'groupCard', position: card.position, style: { width: card.geometry.width, height: card.geometry.height }, selected: card.group.nodeIds.every(id => props.editorState.selectedNodeIds.includes(id)), dragHandle: '.canvas-drag', ariaLabel: `组 ${card.group.name}，${card.group.nodeIds.length} 样组件，按 Enter 展开`, ...(spotCard(card) ? { className: 'spotlight' } : {}), data: { card, members: card.group.nodeIds.flatMap(id => { const kind = props.graph.nodes.find(node => node.id === id)?.kind; return kind ? [{ id, kind, title: props.editorState.displayNames[id] || componentTitle(kind) }] : []; }), layer, spot: spotCard(card) ? '要看的组件在这一组里，先双击展开' : undefined } })),
+  ], [teachingNodes, display, props.editorState.selectedNodeIds, props.editorState.displayNames, props.graph.nodes, layer, props.spotlight?.nodeId]);
   useEffect(() => { const ids = new Set(props.graph.nodes.map(n => n.id)); for (const id of visualCache.current.keys()) if (!ids.has(id)) visualCache.current.delete(id); }, [props.graph.nodes]);
   // 该删的线放最后，画在别的线上面。
   const edges: TeachingEdge[] = useMemo(() => [...display.graph.edges].sort((a, b) => Number(a.id === cutEdge?.id) - Number(b.id === cutEdge?.id)).map(e => {
@@ -727,7 +730,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     if (suspended || !surfaceSize.width || !surfaceSize.height) return;
     openedFull.current ??= routes.bounds.length > 0;
     if (!routes.bounds.length || now.x !== own.x || now.y !== own.y || now.zoom !== own.zoom) return;
-    const view = openedFull.current ? fitAll(sceneBoxes(routes), 1) : showAll(routes.bounds, now);
+    const view = openedFull.current ? fitAll(sceneBoxes(routes, display.frames), 1) : showAll(routes.bounds, now);
     if (view === now) return;
     autoView.current = view; layout({ viewport: view }, 'locate'); void flow.setViewport(view);
   }, [surfaceSize, suspended]);
@@ -838,7 +841,7 @@ function CanvasInner(props: TeachingCanvasProps) {
         let positions = { ...value.current.editorState.positions, ...Object.fromEntries(Object.entries(arranged).filter(([id]) => !scene.cards.some(card => card.id === id))) };
         for (const card of scene.cards) if (arranged[card.id]) positions = moveCard(card.group.id, arranged[card.id]!, positions);
         const tidy = groupDisplay(value.current.graph, { ...value.current.editorState, positions }, projection, viewport.zoom, portLabel(value.current.graph, value.current.editorState.displayNames));
-        layout({ positions, viewport: fitAll(sceneBoxes(routeCanvas(tidy.graph, tidy.editor, tidy.projection)), 1) }, 'arrange', true); setNotice('已整理布局，可以撤销。连线没有变。');
+        layout({ positions, viewport: fitAll(sceneBoxes(routeCanvas(tidy.graph, tidy.editor, tidy.projection), tidy.frames), 1) }, 'arrange', true); setNotice('已整理布局，可以撤销。连线没有变。');
       }}><Icon name="layout" />整理</button>
       <button className="icon-button" aria-label="适配画布" title="在50%–150%内居中适配；大图可平移查看" onClick={fitCanvas}><Icon name="fit" /></button>
       <span className="canvas-toolbar-divider" />
@@ -886,7 +889,7 @@ function CanvasInner(props: TeachingCanvasProps) {
       <div className="canvas-shelf-foot"><p>{props.shelfNote ?? (props.level >= 3 ? '本轮用户消息、工具定义和实际输出各放一个，其他组件可以放多个。' : '本轮用户消息和实际输出各放一个。')}</p><details className="canvas-shelf-tip"><summary>搭建小提示</summary><p>拖到画布上就加好了<br />选中后按 Delete 删除<br />双击组件打开设置<br />平的只给数据，立起来的做事{props.level === 4 && <><br />圆的端口传数据，方的端口接执行线</>}</p></details></div></aside>
       <div ref={surface} data-editable-surface className={`canvas-surface${dropReady ? ' drop-ready' : ''}`} onClickCapture={pickWire} onPointerMove={aimWire} onPointerDown={() => aimWire(null)} onPointerLeave={() => aimWire(null)} onAnimationEnd={event => { if (['canvas-ring', 'canvas-wire-land'].includes(event.animationName)) setLanded({}); }}>
         <ReactFlow<FlowNode, TeachingEdge> nodes={nodes} multiSelectionKeyCode={MULTI_SELECT_KEYS} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} defaultViewport={viewport} viewport={viewport} onViewportChange={next => layout({ viewport: next }, 'viewport')} minZoom={CANVAS_ZOOM.min} maxZoom={CANVAS_ZOOM.max} deleteKeyCode={null} nodesConnectable={false} edgesReconnectable={false} nodeDragThreshold={5} elevateEdgesOnSelect={false} autoPanOnNodeDrag={false} autoPanOnConnect={false} nodesDraggable={!suspended} nodesFocusable={!suspended} edgesFocusable={!suspended} elementsSelectable={!suspended} panOnDrag={!suspended} zoomOnScroll={!suspended} zoomOnPinch={!suspended} zoomOnDoubleClick={false} preventScrolling={!suspended}
-          onNodeDoubleClick={(_event, node) => { if (Date.now() - lastDrag.current <= 250) return; if (node.type === 'group') openGroup(node.data.card.group.id, true); else if (node.type === 'teaching') inspectNode(node.id); }}
+          onNodeDoubleClick={(_event, node) => { if (Date.now() - lastDrag.current <= 250) return; if (node.type === 'groupCard') openGroup(node.data.card.group.id, true); else if (node.type === 'teaching') inspectNode(node.id); }}
           // While a panel is open, one click moves it to another component. Ports and buttons keep their own meaning.
           onNodeClick={(event, node) => { if (node.type !== 'teaching' || !props.inspectedNodeId || props.inspectedNodeId === node.id || Date.now() - lastDrag.current <= 250) return; if (event.target instanceof Element && event.target.closest('.canvas-port, .react-flow__handle, button, input, textarea, select')) return; inspectNode(node.id); }}
           onEdgeDoubleClick={(event, edge) => { event.preventDefault(); const id = picked.current?.id ?? edge.id; if (!displayRef.current.rerouted.has(id)) changeCurve(id, -1, screenPoint({ x: event.clientX, y: event.clientY })); }}

@@ -5,10 +5,13 @@ import type { CanvasEditorState, CanvasGraph, CanvasPort } from '@agent-learning
 import { canvasPort } from '../../../../../packages/capabilities/src';
 import { boundaryPorts } from '../groups';
 import type { EditorGroup, GroupLink, GroupPort } from '../groups';
-import { nodeGeometry } from './geometry';
+import { groupGeometry } from './geometry';
 import type { CanvasPoint, GeometryMap, NodeGeometry } from './geometry';
 
 export const GROUP_CARD_KIND = 'group';
+/** 展开的组：框的上边离组件多远（留给“起点”牌子），框外面那块标签多高。 */
+const FRAME_TOP = 38;
+export const FRAME_TAB = 38;
 /** 收起的组卡片在画布上的标识。不进方案，只在画面里用。 */
 export const groupCardId = (groupId: string) => `group:${groupId}`;
 export interface GroupCardPort extends GroupPort { readonly name: string; readonly type: CanvasPort['type'] }
@@ -51,7 +54,7 @@ export function groupDisplay(graph: CanvasGraph, editor: Pick<CanvasEditorState,
     if (!group.collapsed) {
       const boxes = group.nodeIds.map(id => ({ ...positions[id]!, ...(projection.get(id) ?? { width: 0, height: 0 }) }));
       const left = Math.min(...boxes.map(b => b.x)), top = Math.min(...boxes.map(b => b.y)), right = Math.max(...boxes.map(b => b.x + b.width)), bottom = Math.max(...boxes.map(b => b.y + b.height));
-      frames.push({ group, x: left - 18, y: top - 46, width: right - left + 36, height: bottom - top + 64 });
+      frames.push({ group, x: left - 20, y: top - FRAME_TOP, width: right - left + 40, height: bottom - top + FRAME_TOP + 20 });
       continue;
     }
     const id = groupCardId(group.id), { inputs, outputs } = boundaryPorts(group, links), used = new Set<string>();
@@ -65,7 +68,7 @@ export function groupDisplay(graph: CanvasGraph, editor: Pick<CanvasEditorState,
       return { ...port, name, type };
     });
     for (const member of group.nodeIds) cardOf.set(member, id);
-    cards.push({ id, group, ports, position: cardOrigin(group.nodeIds, positions), geometry: nodeGeometry(ports.map(port => ({ name: port.name, direction: port.direction, type: port.type, required: false })), group.name, zoom) });
+    cards.push({ id, group, ports, position: cardOrigin(group.nodeIds, positions), geometry: groupGeometry(ports.map(port => ({ name: port.name, direction: port.direction, type: port.type, required: false })), group.name, group.nodeIds.length, zoom) });
   }
   const hidden = new Set(cardOf.keys()), rerouted = new Set<string>();
   const edges = graph.edges.flatMap(edge => {

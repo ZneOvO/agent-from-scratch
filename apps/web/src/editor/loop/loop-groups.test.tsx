@@ -31,6 +31,9 @@ describe('会话页合组（接线和合组细案第五节）', () => {
     expect(view.container.querySelector('[data-node-id=init]')).toBeNull();
     const card = view.container.querySelector('[data-group-id=group-1]')!;
     expect(card.classList.contains('loop-group-card')).toBe(true);
+    // 和画布上一个样：标题栏写名字和几样，下面是里面那几样，带图标。
+    expect(card.querySelector('.loop-group-title')!.textContent).toBe('起头2 样组件');
+    expect(card.querySelectorAll('.loop-group-members > li svg')).toHaveLength(2);
     // 穿过边界的线：write 接回 call 的“进入”，call 的“继续”接到 requests。组里 init → call 那根不露出来。
     expect(card.querySelector('[aria-label="call entry enter"]')).not.toBeNull();
     expect(card.querySelector('[aria-label="call exit next"]')).not.toBeNull();

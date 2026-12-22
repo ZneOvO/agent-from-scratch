@@ -287,3 +287,22 @@ it('“整理布局”带文字，顺着线排成一行，一步能撤销', () =
   const { input, call, output } = value.editorState.positions; expect(input!.x).toBeLessThan(call!.x); expect(call!.x).toBeLessThan(output!.x); expect(new Set([input!.y, call!.y, output!.y]).size).toBe(1);
   view.rerender(component()); fireEvent.click(view.getByRole('button', { name: '撤销' })); expect(value.editorState.positions).toEqual(before.editorState.positions);
 });
+it('组是一个文件夹：收起时标题栏写名字和几样，下面一排里面那几样的图标，口的字写全；展开时标签上能收起、改名、拆开', () => {
+  let value: CanvasDocument = levelOneRow();
+  for (const [id, kind] of [['badge', 'system.prompt'], ['compose', 'messages.build']] as const) value.graph.nodes.push({ id, kind, version: '2.0.0', config: defaultConfig(kind) });
+  value.graph.edges = [{ id: 'a', kind: 'data', from: { nodeId: 'badge', port: 'text' }, to: { nodeId: 'compose', port: 'system' } }, { id: 'b', kind: 'data', from: { nodeId: 'input', port: 'text' }, to: { nodeId: 'compose', port: 'currentInput' } }, { id: 'c', kind: 'data', from: { nodeId: 'compose', port: 'messages' }, to: { nodeId: 'call', port: 'messages' } }];
+  value.editorState = { ...value.editorState, displayNames: { badge: '工牌' }, groups: [{ id: 'g1', name: '叠好的消息', nodeIds: ['input', 'badge', 'compose'], collapsed: true }] };
+  const component = () => <TeachingCanvas {...value} documentKey="folder" level={3} onChange={next => { value = next; }} />, view = render(component()), card = view.container.querySelector<HTMLElement>('.canvas-group-card')!;
+  expect(card.querySelector('.canvas-group-title')?.textContent).toBe('叠好的消息3 样'); expect([...card.querySelectorAll('.canvas-group-icons > span')].map(icon => [icon.getAttribute('title'), icon.className])).toEqual([['本轮用户消息', 'tone-data'], ['工牌', 'tone-control'], ['消息组装', 'tone-data']]);
+  expect([...card.querySelectorAll('.canvas-group-port')].map(port => [port.querySelector('small')?.textContent, port.lastChild?.textContent])).toEqual([['消息组装', '消息列表']]);
+  // 画布组件库给 group、input、output、default 这几个类型名配了黑边和内边距，我们的卡片不能叫这些名字。
+  for (const node of view.container.querySelectorAll('.react-flow__node')) expect(node.className).not.toMatch(/react-flow__node-(group|input|output|default)(\s|$)/);
+  fireEvent.doubleClick(card.closest('.react-flow__node')!); view.rerender(component());
+  const frame = view.container.querySelector<HTMLElement>('.canvas-group-frame')!; expect(view.container.querySelector('.canvas-group-card')).toBeNull(); expect(frame.querySelector('header')?.textContent).toBe('叠好的消息3 样收起改名拆开');
+  fireEvent.click([...frame.querySelectorAll('button')].find(button => button.textContent === '收起')!); view.rerender(component()); expect(view.container.querySelector('.canvas-group-card')).toBeTruthy();
+});
+it('组里装得多，图标只画前几个，后面写还有几样', () => {
+  const value = referenceDocument(); value.editorState.groups = [{ id: 'g1', name: '很多', nodeIds: value.graph.nodes.slice(0, 9).map(node => node.id), collapsed: true }];
+  const view = render(<TeachingCanvas {...value} documentKey="many" level={4} onChange={() => {}} />);
+  expect(view.container.querySelectorAll('.canvas-group-icons > span')).toHaveLength(6); expect(view.container.querySelector('.canvas-group-icons > em')?.textContent).toBe('+3');
+});
