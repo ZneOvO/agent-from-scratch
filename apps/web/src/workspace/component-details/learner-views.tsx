@@ -131,6 +131,7 @@ export function diagnosticText(d: { code: string; message: string; nodeId?: stri
     case 'CAPABILITY_NOT_ALLOWED': return `${name} 在这一关还不能用，先把它删掉。`;
     case 'TOOL_NOT_ALLOWED': return `${name} 里有这一关不能用的工具。`;
     case 'CANVAS_COMPONENT': return `${name || '有个组件'} 是旧版本的组件，删掉后重新加一个。`;
+    case 'TOOL_BATCH_PROTOCOL': return `${name || 'Tool Use'} 没有收到能执行的工具请求。多半是模型这次直接回答了，没有填单子：看看信里有没有写资料的网址。`;
     case 'EXPLICIT_CONTROL_REQUIRED': return '有了判断和转圈，先去取资料还是先回信，得您来定。用执行线把做事的组件按先后接上。';
     case 'PORT_TYPE': return `${name} 的“${port}”接错了线：圆点只能连圆点，方块（执行线）只能连方块，两头的类型也要一样。`;
     case 'PORT_DIRECTION': return `${name} 的“${port}”方向接反了：线要从右边的输出连到左边的输入。`;

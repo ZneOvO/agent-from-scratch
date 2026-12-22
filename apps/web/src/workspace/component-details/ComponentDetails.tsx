@@ -64,7 +64,7 @@ export interface ComponentDetailsProps {
     commit(request: ConfigurationCommitRequest, guard: { controller: CanvasConnectionController; snapshot: Readonly<ConnectionSnapshot> }): Promise<ConnectionCommitReceipt & { document?: CanvasDocument }>;
   };
 }
-export interface ComponentIssue { /** 运行时出的，不是画布检查查出来的。 */ run: boolean; title?: string; text: string; steps?: readonly string[] }
+export interface ComponentIssue { /** 运行时出的，不是画布检查查出来的。 */ run: boolean; /** 跑完以后核对出来的：不改也能再运行，只是还通不过。 */ judged?: boolean; title?: string; text: string; steps?: readonly string[] }
 /** Mount only when inspecting a node. Changing scope/node intentionally resets local drafts;
  * polling the same selection does not remount fields or steal focus. */
 export function ComponentDetails(props: ComponentDetailsProps) {
@@ -144,7 +144,7 @@ function DetailsSelection(props: ComponentDetailsProps) {
   const shell = <div className="detail-shell">
       <header className="detail-heading"><span className="detail-emblem"><ComponentIcon kind={node.kind} /></span><div><h2 id={`${id}-title`} title={title}>{title}</h2><p>{appearance.caption}</p></div>{props.onIntro && <button type="button" className="detail-meet" onClick={props.onIntro}>看介绍</button>}<button className="detail-close" aria-label="关闭组件详情" title="关闭" onClick={props.onClose}><Icon name="close" /></button></header>
       {props.issues && props.issues.length > 0 && <section className="detail-issues" role="alert" aria-label="这个组件要处理的问题" data-kind={props.issues.some(issue => issue.run) ? 'run' : 'check'}>
-        <strong>{props.issues.some(issue => issue.run) ? '这次运行在这个组件上出了问题' : `这个组件有 ${props.issues.length} 处要改，改好才能运行`}</strong>
+        <strong>{props.issues.some(issue => issue.run) ? '这次运行在这个组件上出了问题' : props.issues.every(issue => issue.judged) ? `这次没通过，这个组件有 ${props.issues.length} 处要改` : `这个组件有 ${props.issues.length} 处要改，改好才能运行`}</strong>
         <ul>{props.issues.map((issue, index) => <li key={index}>{issue.title && <b>{issue.title}。</b>}{issue.text}{issue.steps && issue.steps.length > 0 && <ol>{issue.steps.map(step => <li key={step}>{step}</li>)}</ol>}</li>)}</ul>
       </section>}
       <div className="detail-tabs" role="tablist" aria-label="组件详情" onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const next = tab === 'configuration' ? 'latest' : 'configuration'; chooseTab(next); (next === 'configuration' ? firstTab : secondTab).current?.focus(); } }}>

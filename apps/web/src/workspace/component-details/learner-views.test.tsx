@@ -25,6 +25,12 @@ it('explains the missing control lines of level four in plain words', () => {
   expect(diagnosticText({ code: 'CANVAS_ENTRY_CYCLE', message: 'cycle', path: [] }, canvas)).toContain('找不到从哪开始');
 });
 
+it('Tool Use 没收到工具请求时，说清是她没填单子，不说“还没有中文说明”', () => {
+  const canvas = doc([['tool', 'tools.execute']], []);
+  const text = diagnosticText({ code: 'TOOL_BATCH_PROTOCOL', message: 'Batch requests must match every original assistant request in order.', nodeId: 'tool' }, canvas);
+  expect(text).toContain('没有收到能执行的工具请求'); expect(text).toContain('资料的网址'); expect(text).not.toContain('还没有中文说明');
+});
+
 it('names the line left over from level one once the messages input is used', () => {
   const nodes: [string, string][] = [['input', 'input.current'], ['build', 'messages.build'], ['call', 'llm.call'], ['out', 'output']];
   expect(leftoverWireHint(doc(nodes, [['a', 'input', 'text', 'call', 'text'], ['b', 'call', 'text', 'out', 'text']]))).toBeUndefined();

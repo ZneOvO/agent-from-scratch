@@ -105,7 +105,11 @@ it('离开前外面可以替学习者存上（第 11 条）：存上了给空串
 it('画布上标了的问题，打开详情就列出来，两页都看得到（第 9、14 条）', () => {
   const p = props('call');
   const view = render(<ComponentDetails {...p} presentation="panel" issues={[{ run: false, text: 'LLM Call 左边的“消息列表”还没连线。' }]} />);
-  expect(view.getByRole('alert', { name: '这个组件要处理的问题' }).textContent).toContain('这个组件有 1 处要改');
+  expect(view.getByRole('alert', { name: '这个组件要处理的问题' }).textContent).toContain('这个组件有 1 处要改，改好才能运行');
+  // 跑完核对没通过的：已经运行过了，不说“改好才能运行”。
+  view.rerender(<ComponentDetails {...p} presentation="panel" issues={[{ run: false, judged: true, text: 'timesPerWeek 现在是 "3"，应该是数字 3。' }]} />);
+  expect(view.getByRole('alert', { name: '这个组件要处理的问题' }).textContent).toContain('这次没通过，这个组件有 1 处要改'); expect(view.getByRole('alert', { name: '这个组件要处理的问题' }).textContent).not.toContain('才能运行');
+  view.rerender(<ComponentDetails {...p} presentation="panel" issues={[{ run: false, text: 'LLM Call 左边的“消息列表”还没连线。' }]} />);
   expect(view.getByText('LLM Call 左边的“消息列表”还没连线。')).toBeTruthy();
   fireEvent.click(view.getByRole('tab', { name: '本轮详情' })); expect(view.getByText('LLM Call 左边的“消息列表”还没连线。')).toBeTruthy();
   view.rerender(<ComponentDetails {...p} presentation="panel" issues={[{ run: true, title: '这次没跑完：调用模型的次数用完了', text: '每次运行能调用模型的次数有上限。', steps: ['把次数调高。'] }]} />);
