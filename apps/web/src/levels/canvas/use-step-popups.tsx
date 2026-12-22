@@ -1,4 +1,4 @@
-// 步骤上的弹窗（docs/plans/browser-only/guide-popups-spec.md）：讲概念的卡片、“看这里”的气泡、要填的那一栏旁边的提醒、写进组件以后的一句反馈。
+// 步骤上的弹窗（docs/plans/browser-only/guide-popups-spec.md）：讲概念的卡片、“看这里”的气泡、要填的那一栏旁边的提醒、演示里替人写进组件以后的一句反馈。
 // 步骤里写了什么由 guide.ts 定，这里只管开和关。
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
@@ -70,7 +70,7 @@ function TipBubble({ tip, root, staff }: { tip: GuideTip; root: RefObject<HTMLEl
   </CoachBubble>;
 }
 
-/** 替学习者把字写进了组件：画布下方说一句，画布上把那个组件圈一会儿。不然组件没打开时，看着什么也没发生。 */
+/** 演示里“帮我做这一步”把字写进了组件：画布下方说一句，画布上把那个组件圈一会儿。不然组件没打开时，看着什么也没发生。 */
 const WRITTEN_MS = 3000;
 export function useWritten() {
   const [written, setWritten] = useState<{ nodeId: string; stamp: number } | null>(null), count = useRef(0);

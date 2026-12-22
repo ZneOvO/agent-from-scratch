@@ -16,6 +16,7 @@ import { guidedLevel } from '../../levels/canvas';
 import { routeCanvas } from './routing';
 import { projectNodes } from './geometry';
 import { wireMiddle } from './wire-pick';
+import { demoDraft } from '../../demo/director';
 beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
 it.each(TEACHING_SINGLETON_KINDS)('%s shelf and both copy controls reject repeat activation, locate independently, and delete/undo restores', kind => {
@@ -206,7 +207,7 @@ it('两类组件一眼分得出：组件箱分“只给数据”和“做事”�
   // 循环历史没人接进“进入”，它就是起点；只挂一块牌子。
   expect([...view.container.querySelectorAll('.canvas-start-badge')].map(badge => badge.closest<HTMLElement>('.canvas-node')?.dataset.nodeId)).toEqual(['memory']);
   expect(card('spare').dataset.unused).toBe('true'); expect(card('system').dataset.unused).toBe('false');
-  expect(card('spare').textContent).toContain('没人用，这次不跑');
+  expect(card('spare').textContent).toContain('还没接通');
 });
 it('引导叫学习者打开的组件在画布上圈出来；它收在组里就圈那一组；右边浮着的一栏盖住多宽也告诉画布', () => {
   let value = emptyCanvas();
@@ -231,6 +232,30 @@ function levelOneRow() {
   value.editorState.positions = { input: { x: 0, y: 100 }, call: { x: 336, y: 100 }, output: { x: 672, y: 100 } };
   return value;
 }
+it('灰的组件写“还没接通”：没接线的、接了一段但整条还没通的都是；接到做事的组件就不灰了', () => {
+  const value = levelOneRow(); value.graph.edges = value.graph.edges.filter(edge => edge.id !== 'old');
+  value.graph.nodes.push(...['system.prompt', 'messages.build'].map(kind => ({ id: kind, kind, version: '2.0.0' as const, config: defaultConfig(kind) }))); Object.assign(value.editorState.positions, { 'system.prompt': { x: -336, y: 400 }, 'messages.build': { x: 0, y: 400 } });
+  const ui = () => <TeachingCanvas {...value} documentKey="unused" level={2} onChange={() => {}} />, view = render(ui());
+  const gray = () => [...view.container.querySelectorAll<HTMLElement>('.canvas-node[data-unused="true"]')].map(item => { expect(item.querySelector('.component-status')?.textContent).toBe('还没接通'); return item.dataset.nodeId; });
+  expect(gray()).toEqual(['input', 'system.prompt', 'messages.build']);
+  value.graph = { ...value.graph, edges: [...value.graph.edges, { id: 'half', kind: 'data', from: { nodeId: 'system.prompt', port: 'text' }, to: { nodeId: 'messages.build', port: 'system' } }] }; view.rerender(ui()); expect(gray()).toEqual(['input', 'system.prompt', 'messages.build']);
+  value.graph = { ...value.graph, edges: [...value.graph.edges, { id: 'whole', kind: 'data', from: { nodeId: 'messages.build', port: 'messages' }, to: { nodeId: 'call', port: 'messages' } }] }; view.rerender(ui()); expect(gray()).toEqual(['input']);
+  expect(view.container.textContent).not.toContain('没人用');
+});
+it('“消息列表”晚点出现：先照第一关的样子，出现时卡片只往下长，谁的位置都不动，也不盖住别人；接了线就一直看得见', () => {
+  // 演示备好的第二关画布，和学习者从第一关带来的是同一排三样。
+  const value: CanvasDocument = demoDraft('canvas', 'compose-messages'), call = value.graph.nodes.find(node => node.kind === 'llm.call')!.id, change = vi.fn();
+  const ui = (portLevel?: number) => <TeachingCanvas {...value} documentKey="late" level={2} {...(portLevel ? { portLevel } : {})} onChange={change} />, view = render(ui(1));
+  const port = () => view.queryByLabelText(`${call} 输入 messages`), places = () => [...view.container.querySelectorAll<HTMLElement>('.react-flow__node')].map(node => [node.dataset.id, node.style.transform]);
+  const before = places(); expect(before).toHaveLength(3); expect(port()).toBeNull(); expect(view.getByLabelText(`${call} 输入 text`)).toBeTruthy();
+  view.rerender(ui(2)); expect(port()).toBeTruthy(); expect(places()).toEqual(before); expect(change).not.toHaveBeenCalled();
+  view.rerender(ui()); expect(port()).toBeTruthy();
+  const size = (level: number) => projectNodes(value.graph, value.editorState.displayNames, false, 0.8, level), small = size(1).get(call)!, tall = size(2).get(call)!; expect(tall.width).toBe(small.width); expect(tall.height).toBeGreaterThan(small.height);
+  const boxes = value.graph.nodes.map(node => ({ ...value.editorState.positions[node.id]!, ...size(2).get(node.id)! }));
+  for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
+  // 已经接上线的，不会因为翻回前面而藏起来。
+  value.graph = { ...value.graph, edges: [...value.graph.edges.filter(edge => edge.to.nodeId !== call), { id: 'stack', kind: 'data', from: { nodeId: value.graph.nodes[0]!.id, port: 'text' }, to: { nodeId: call, port: 'messages' } }] }; view.rerender(ui(1)); expect(port()).toBeTruthy();
+});
 it.each(['compose-messages', 'call-tools', 'build-loop'])('%s：点一下“消息组装”，它落在 LLM Call 左边，右边的让开；撤销一次全都还原；自己拖上去的不挪别人', levelId => {
   let value: CanvasDocument = levelOneRow(); value.editorState.edgeCurves = { answer: [{ x: 640, y: 60 }], old: [{ x: 300, y: 60 }] };
   const before = structuredClone(value), component = () => <TeachingCanvas {...value} documentKey="room" level={4} placements={guidedLevel(levelId)!.placements} onChange={next => { value = next; }} />;

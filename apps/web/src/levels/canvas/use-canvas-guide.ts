@@ -17,6 +17,8 @@ export interface CanvasGuideInput {
   groups: readonly EditorGroup[];
   /** 聊天记录里有几条消息。 */
   history: number;
+  /** “本轮用户消息”里现在装着的信。 */
+  letter: string;
   /** 工具定义填好、确认过了。 */
   tool: boolean;
   connected: boolean;
@@ -67,7 +69,7 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
 
   const task = level?.tasks[progress.task - 1], passed = task?.run === 'final' ? input.cleared : typeof task?.run === 'number' && input.completedRounds >= task.run;
   const trials = readTrials(input.teachingState);
-  const view = level ? guideView(level, progress, { groups: input.groups, grouped: progress.grouped === true, graph: input.graph, connected: input.connected, hired, inspected: input.inspected, passed, finished: progress.finished, refused: progress.refused === true, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, tried: Object.keys(trials), tool: input.tool, seen: progress.seen ?? [], record: input.record ?? null }) : null;
+  const view = level ? guideView(level, progress, { groups: input.groups, grouped: progress.grouped === true, graph: input.graph, connected: input.connected, hired, inspected: input.inspected, passed, finished: progress.finished, refused: progress.refused === true, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, letter: input.letter, tried: Object.keys(trials), tool: input.tool, seen: progress.seen ?? [], record: input.record ?? null }) : null;
   const step = view?.steps[view.at]?.step;
   // 走到“先点运行试试”这一步时，看到编译说“先后得您来定”就算做到。只编译，不调用模型。
   const refusing = step?.id === 'refuse' && input.refused;

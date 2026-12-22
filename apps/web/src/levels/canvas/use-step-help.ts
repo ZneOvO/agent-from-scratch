@@ -4,7 +4,7 @@ import type { RefObject } from 'react';
 import type { CanvasGraph } from '@agent-learning/contracts';
 import type { CanvasTransactionHandle, ComponentDetailsTab } from '../../editor/sharedcanvas';
 import { removeElements } from '../../editor/sharedcanvas/state';
-import { groupWith, has, helpText, nextWire, withCapability } from './guide';
+import { groupWith, has, nextWire, withCapability, writeText } from './guide';
 import { groupProblem, mergeGroup } from '../../editor/groups';
 import { canvasLinks } from '../../editor/sharedcanvas/group-display';
 import type { GuideStep } from './guide';
@@ -29,6 +29,10 @@ export interface StepHelpInput {
   read: (() => void) | null;
   /** 填好工具定义的参考写法并确认。 */
   defineTool(): void;
+  /** 设置面板里写了一半、还没存的先存上，再动手。不然替他写进去的和他正在写的会互相盖掉。 */
+  settle(run: () => void): void;
+  /** 把字写进了这个组件。它多半没打开，要说一声，不然看着什么也没发生。 */
+  wrote(nodeId: string): void;
 }
 export interface StepHelp { busy: boolean; run(): void }
 const SAVE = '[data-action="save-component-connection"]';
@@ -65,8 +69,15 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
         if (ids.length) input.canvas.current?.commit(current => removeElements(current, [], ids), { reason: '删掉一根线', semantic: true });
         return;
       }
-      case 'write': { const text = help.text.replaceAll('{员工}', input.staff); input.canvas.current?.commit(current => ({ ...current, graph: helpText(current.graph, help, text) }), { reason: '写进组件', semantic: true }); return; }
-      case 'capability': input.canvas.current?.commit(current => ({ ...current, graph: withCapability(current.graph, help.capability) }), { reason: '勾上模型能力', semantic: true }); return;
+      case 'write': {
+        const text = help.text.replaceAll('{员工}', input.staff), id = node(help.kind);
+        input.settle(() => {
+          input.canvas.current?.commit(current => ({ ...current, graph: writeText(current.graph, help.kind, text, help.strip) }), { reason: '写进组件', semantic: true });
+          if (id) input.wrote(id);
+        });
+        return;
+      }
+      case 'capability': input.settle(() => { input.canvas.current?.commit(current => ({ ...current, graph: withCapability(current.graph, help.capability) }), { reason: '勾上模型能力', semantic: true }); }); return;
       case 'group': input.canvas.current?.commit(current => {
         const groups = current.editorState.groups ?? [], ids = help.kinds.map(kind => current.graph.nodes.find(item => item.kind === kind)?.id).filter((id): id is string => typeof id === 'string');
         if (ids.length !== help.kinds.length || groupProblem(groups, ids, canvasLinks(current.graph))) return current;

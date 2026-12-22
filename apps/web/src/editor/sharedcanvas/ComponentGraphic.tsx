@@ -40,7 +40,7 @@ export function ComponentIcon({ kind }: { kind: string }) {
 }
 /** Fixed envelope: visual state never changes the body or the socket coordinates. */
 /** `note` replaces the caption with something the learner still has to do (e.g. an empty system prompt). */
-/** 只给数据的组件画成平的，做事的立起来、左边一条执行线的颜色；`unused` 的状态条写这次不跑。 */
+/** 只给数据的组件画成平的，做事的立起来、左边一条执行线的颜色；`unused` 是还没接到做事的组件：没接线，或者接了一段、整条还没通。状态条写还没接通。 */
 export function ComponentGraphic({ kind, geometry, title, state = 'idle', diagnostic = false, unused = false, note }: { kind: string; geometry?: NodeGeometry; title?: string; state?: RuntimeNodeState; diagnostic?: boolean; unused?: boolean; note?: string | undefined }) {
   const { shape, tone, caption } = componentAppearance(kind);
   const graphic = <span className={`component-graphic shape-${shape} tone-${tone}`} aria-hidden="true"><ComponentIcon kind={kind} /></span>;
@@ -53,6 +53,6 @@ export function ComponentGraphic({ kind, geometry, title, state = 'idle', diagno
         {note ? <span className="component-caption component-note">{note}</span> : <span className="component-caption">{caption}</span>}
       </span>
     </span>
-    <span className="component-status" data-diagnostic={diagnostic && state !== 'failed'}><span className="component-status-dot" aria-hidden="true" />{state === 'failed' ? `${runtimeStateLabel[state]} · 双击查看` : diagnostic ? '需检查 · 双击查看' : unused && state === 'idle' ? '没人用，这次不跑' : runtimeStateLabel[state]}</span>
+    <span className="component-status" data-diagnostic={diagnostic && state !== 'failed'}><span className="component-status-dot" aria-hidden="true" />{state === 'failed' ? `${runtimeStateLabel[state]} · 双击查看` : diagnostic ? '需检查 · 双击查看' : unused && state === 'idle' ? '还没接通' : runtimeStateLabel[state]}</span>
   </span>;
 }

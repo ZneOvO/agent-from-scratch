@@ -56,6 +56,8 @@ export interface CanvasTransactionHandle {
 }
 export interface TeachingCanvasProps extends CanvasDocument {
   level: 1 | 2 | 3 | 4;
+  /** 端口照第几关的样子露出来，不写就是这一关。这一关新教的端口要晚点出现时，先给上一关的数。 */
+  portLevel?: number;
   onChange(value: CanvasDocument, change: CanvasChange): void;
   diagnostics?: readonly Diagnostic[];
   observation?: CanvasObservation;
@@ -322,7 +324,8 @@ function CanvasInner(props: TeachingCanvasProps) {
   }, [props.sidePanelOpen]);
   useEffect(() => { try { localStorage.setItem(compactKey, String(compact)); } catch { /* View preferences cannot mutate documents. */ } }, [compactKey, compact]);
   useEffect(() => () => { wireGesture.current?.abort(); curveGesture.current?.abort(); nodeGesture.current?.controller.abort(); shelfGesture.current?.abort(); if (panFrame.current !== null) cancelAnimationFrame(panFrame.current); }, []);
-  const projection = useMemo(() => projectNodes(props.graph, props.editorState.displayNames, showControls, viewport.zoom, props.level), [props.graph.nodes, props.graph.edges, props.editorState.displayNames, showControls, viewport.zoom, props.level]);
+  const portLevel = props.portLevel ?? props.level;
+  const projection = useMemo(() => projectNodes(props.graph, props.editorState.displayNames, showControls, viewport.zoom, portLevel), [props.graph.nodes, props.graph.edges, props.editorState.displayNames, showControls, viewport.zoom, portLevel]);
   const liveProjection = useRef<typeof projection>(projection);
   // 合组只改画面：收起的组换成卡片，路线、碰撞、视野都照画出来的这张图算。
   const portLabel = (graph: CanvasGraph, names: CanvasDocument['editorState']['displayNames']) => (nodeId: string, port: string) => `${names[nodeId] || componentTitle(graph.nodes.find(node => node.id === nodeId)?.kind ?? '')} · ${portNames[port] ?? port}`;
@@ -482,7 +485,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     aimed.current?.removeAttribute('data-aimed'); next?.setAttribute('data-aimed', 'true'); aimed.current = next;
     surface.current?.toggleAttribute('data-aiming', Boolean(next));
   };
-  const sizeFor = (component: TeachingComponent) => nodeGeometry(component.ports.filter(p => (showControls || p.type !== 'control') && portTaught(component.kind, p, props.level)), component.title, viewport.zoom);
+  const sizeFor = (component: TeachingComponent) => nodeGeometry(component.ports.filter(p => (showControls || p.type !== 'control') && portTaught(component.kind, p, portLevel)), component.title, viewport.zoom);
   /** 关卡说好了放哪。那里已经有东西就不硬放；说了 makeRoom 的，让右边的先挪开。moved 是跟着挪的组件。 */
   interface Spot { point: CanvasPoint; moved: CanvasDocument['editorState']['positions']; shift: number }
   const plannedPosition = (kind: string, size: { width: number; height: number }): Spot | undefined => {
@@ -827,7 +830,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     if (view.zoom < viewport.zoom && view.zoom < 0.8) {
       // Below reading size the sockets need wider rows. Fit against their largest
       // possible envelope, so a second fit cannot expose a previously clipped wire.
-      const expanded = projectNodes(props.graph, props.editorState.displayNames, showControls, CANVAS_ZOOM.min, props.level);
+      const expanded = projectNodes(props.graph, props.editorState.displayNames, showControls, CANVAS_ZOOM.min, portLevel);
       const scene = groupDisplay(props.graph, props.editorState, expanded, CANVAS_ZOOM.min, portLabel(props.graph, props.editorState.displayNames));
       view = fit(routeCanvas(scene.graph, scene.editor, scene.projection), view.zoom);
     }
@@ -975,7 +978,7 @@ function CanvasInner(props: TeachingCanvasProps) {
       </aside>}
     </div>
 
-    {componentPreview && createPortal(<ComponentDragPreview component={componentPreview.component} point={componentPreview.point} zoom={viewport.zoom} controlsVisible={showControls} level={props.level} compact={compact} withinCanvas={dropReady} />, globalThis.document.body)}
+    {componentPreview && createPortal(<ComponentDragPreview component={componentPreview.component} point={componentPreview.point} zoom={viewport.zoom} controlsVisible={showControls} level={portLevel} compact={compact} withinCanvas={dropReady} />, globalThis.document.body)}
   </section></InteractionContext.Provider>;
 }
 

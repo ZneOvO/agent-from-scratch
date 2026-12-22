@@ -39,12 +39,15 @@ export interface GuideSituation {
   readonly seen?: readonly string[];
   /** 这个任务最近那次运行的记录：模型每次收到什么、回了什么，工具取回了什么。还没运行、或者记录没读到，是 null。 */
   readonly record?: ExecutionEvidence | null;
+  /** “本轮用户消息”里现在装着的那封信。换没换信看它。 */
+  readonly letter?: string;
 }
 /**
- * 步骤上的按钮。做什么由页面决定。remember 把前面任务的问答放回聊天记录；fill 把这一步的示例写进组件；
+ * 步骤上的按钮。做什么由页面决定。remember 把前面任务的问答放回聊天记录；
  * letter 换成这一步要跑的那封信；skip-trial 跳过这一步的“先跑一次”；skip-intro 跳过整个导入。
+ * 没有“替他填”：要写进组件的字，都由学习者自己打开设置写（见 GuideStep.tip）。
  */
-export type GuideAction = 'ring' | 'finish' | 'remember' | 'fill' | 'letter' | 'skip-trial' | 'skip-intro';
+export type GuideAction = 'ring' | 'finish' | 'remember' | 'letter' | 'skip-trial' | 'skip-intro';
 /** 演示里“帮我做这一步”做什么。走的是学习者自己动手时的同一条路，一次只做一步。 */
 export type GuideHelp =
   /** 放上画布上还没有的那几种组件。 */
@@ -55,8 +58,9 @@ export type GuideHelp =
   | { readonly does: 'open'; readonly kind: string; readonly tab: 'configuration' | 'latest'; /** 本轮详情里切到第几次。 */ readonly turn?: number }
   /** 删掉接在这个输入端口上的线。 */
   | { readonly does: 'unwire'; readonly port: GuidePort }
-  /** 把这段字写进这种组件，已经有了就不再写；replace 是把原来的字整个换掉。`{员工}` 换成员工的名字。 */
-  | { readonly does: 'write'; readonly kind: string; readonly text: string; readonly replace?: boolean }
+  /** 把这段字接在这种组件原来的字后面，已经有了就不再写。`{员工}` 换成员工的名字。
+   * strip 是写之前先从原来的字里去掉不要的那几句，别的一个字不动。不写就什么也不去掉。 */
+  | { readonly does: 'write'; readonly kind: string; readonly text: string; strip?(old: string): string }
   /** 填好工具定义的参考写法，再点“确认工具定义”。 */
   | { readonly does: 'tool' }
   /** 在 LLM Call 的“需要模型支持”里勾上这一项。 */
@@ -92,8 +96,6 @@ export interface GuideStep {
   readonly tip?: GuideTip;
   /** 不想做这一步，可以跳过去。 */
   readonly skip?: { readonly label: string; readonly does: GuideAction };
-  /** 可以照抄的一段字，显示在提示下面。 */
-  readonly sample?: string;
   /** 画布上哪两个端口该接起来，做这一步时会发亮。 */
   readonly wire?: GuideWire;
   /**
@@ -149,6 +151,7 @@ export interface GuideTask {
   readonly stamp: readonly string[];
   /** 客人的来信。它是题面，会交给模型。 */
   readonly letter?: GuestLetter;
+  /** 先讲的一段。按意思分成几小段，中间用 \n 隔开，页面上段和段之间空开。 */
   readonly teach: string;
   readonly learned: string;
   /** 这个任务里组件箱有哪些组件，其中哪些是新来的。 */
@@ -195,6 +198,8 @@ export interface GuidedLevel {
   failures?(task: number, maxModelCalls: number): Readonly<Record<string, FailureCard>>;
   /** 这一关带着合组：这几种组件合成一组、展开看过又收起，就记下“合过了”（细案第六节，只有第三关有）。 */
   readonly grouping?: readonly string[];
+  /** 这一关新露出来的端口，不在一进关就出现：从第 from 个任务起，看完 after 这个组件的介绍才出现。之前照上一关的样子。 */
+  readonly newPorts?: { readonly from: number; readonly after: string };
 }
 /** 员工说哪句话要看的状态，都来自真实的运行。 */
 export interface GuideMood {
@@ -226,7 +231,9 @@ export const withGuide = (state: JsonObject, guide: GuideProgress): JsonObject =
 
 export interface GuideView {
   readonly task: GuideTask; readonly number: number;
-  readonly steps: readonly { readonly step: GuideStep; readonly done: boolean; /** 做到以后写在这一步下面的那段。 */ readonly note?: GuideNote | null }[];
+  readonly steps: readonly { readonly step: GuideStep; readonly done: boolean; /** 做到以后写在这一步下面的那段。 */ readonly note?: GuideNote | null; /** 这一步的信已经换上了，还没跑：按钮收起来，写“已换好”。 */ readonly swapped?: boolean }[];
+  /** 现在摆着的那封来信：换过信就是换上来的那封，没换过是任务自己的信。 */
+  readonly letter?: GuestLetter;
   /** 当前这一步是第几个，从 0 数。都做完了是 -1。 */
   readonly at: number;
   readonly figure: readonly FigurePart[];
@@ -249,14 +256,27 @@ export function onwardLabel(level: Pick<GuidedLevel, 'tasks'>, number: number, n
   const next = level.tasks[number];
   return level.tasks[number - 1]?.keep ?? (next ? `下一个任务：${next.title}` : nextLevel);
 }
+/** 画布上的端口照第几关的样子露出来。这一关新教的端口还没轮到时，照上一关的。met 是看过介绍的组件。 */
+export function portLevel(level: Pick<GuidedLevel, 'newPorts'>, number: number, task: number, met: (kind: string) => boolean): number {
+  const later = level.newPorts;
+  return later && (task < later.from || task === later.from && !met(later.after)) ? number - 1 : number;
+}
+/** 要换信的步骤，信已经换上了：改说去点“运行”，按钮收掉，写上新来的是哪封。跑过以后又变回原来的那句，打上勾。 */
+function swappedStep({ action: _done, brief: _brief, ...step }: GuideStep, { text }: GuestLetter): GuideStep {
+  return { ...step, text: '点“运行”，看她怎么答这一封', hint: `新来的信：“${text}”` };
+}
 export function guideView(level: GuidedLevel, progress: GuideProgress, now: GuideSituation): GuideView {
   const task = level.tasks[progress.task - 1]!;
   // 这个任务已经跑通了，就算做完。后来线断了、组件删了，等到下一个任务再补。
   const ran = now.passed ? task.steps.findIndex(step => step.id === 'run') : -1;
   const repair = ran >= 0 || progress.task === level.tasks.length && progress.finished ? undefined : level.repairs.find(step => progress.task >= step.from && progress.task <= (step.until ?? Infinity) && step.needed(now));
-  const steps = [...(repair ? [{ step: repair, done: false }] : []), ...task.steps.map((step, index) => { const done = index <= ran || step.done(now); return { step, done, note: done ? step.note?.(now) ?? null : null }; })];
+  const steps = [...(repair ? [{ step: repair, done: false }] : []), ...task.steps.map((step, index) => {
+    const done = index <= ran || step.done(now), letter = !done && step.action?.does === 'letter' && step.trial?.letter?.text === now.letter ? step.trial?.letter : undefined;
+    return { step: letter ? swappedStep(step, letter) : step, done, note: done ? step.note?.(now) ?? null : null, ...(letter ? { swapped: true } : {}) };
+  })];
+  const letter = task.steps.find(step => step.action?.does === 'letter' && step.trial?.letter?.text === now.letter)?.trial?.letter ?? task.letter;
   const at = steps.findIndex(item => !item.done), ticked = new Set(steps.filter(item => item.done).map(item => item.step.id));
-  return { task, number: progress.task, steps, at, figure: task.figure(now), problems: problemStates(level.problems ?? [], { task: progress.task, done: at < 0, ticked }) };
+  return { task, number: progress.task, steps, at, ...(letter ? { letter } : {}), figure: task.figure(now), problems: problemStates(level.problems ?? [], { task: progress.task, done: at < 0, ticked }) };
 }
 
 /** 装着这几种组件（每种至少一个）的组。没有是 undefined。 */
@@ -274,20 +294,14 @@ export const has = (graph: CanvasGraph, kind: string): boolean => graph.nodes.so
 export function fed(graph: CanvasGraph, { kind, port }: GuidePort): boolean {
   return graph.edges.some(edge => edge.kind === 'data' && edge.to.port === port && graph.nodes.find(node => node.id === edge.to.nodeId)?.kind === kind);
 }
-/** 把一段字接在这种组件（第一个）原来的字后面。已经写过、或者画布上没有这种组件，原样返回。 */
-export function writeText(graph: CanvasGraph, kind: string, text: string): CanvasGraph {
-  const node = graph.nodes.find(item => item.kind === kind), old = typeof node?.config.text === 'string' ? node.config.text : '';
-  if (!node || old.includes(text)) return graph;
-  return { ...graph, nodes: graph.nodes.map(item => item === node ? { ...item, config: { ...item.config, text: old.trim() ? `${old.trimEnd()}\n${text}` : text } } : item) };
+/** 演示里“帮我做这一步”写字：接在这种组件（第一个）原来的字后面，另起一行。strip 先去掉不要的那几句，别的一个字不动。
+ * 已经写过、或者画布上没有这种组件，原样返回。 */
+export function writeText(graph: CanvasGraph, kind: string, text: string, strip: (old: string) => string = old => old): CanvasGraph {
+  const node = graph.nodes.find(item => item.kind === kind), old = typeof node?.config.text === 'string' ? node.config.text : '', kept = strip(old);
+  const next = kept.includes(text) ? kept : kept.trim() ? `${kept.trimEnd()}\n${text}` : text;
+  if (!node || next === old) return graph;
+  return { ...graph, nodes: graph.nodes.map(item => item === node ? { ...item, config: { ...item.config, text: next } } : item) };
 }
-/** 把这种组件（第一个）的字整个换成这段。已经是这段、或者画布上没有这种组件，原样返回。 */
-export function replaceText(graph: CanvasGraph, kind: string, text: string): CanvasGraph {
-  const node = graph.nodes.find(item => item.kind === kind);
-  if (!node || node.config.text === text) return graph;
-  return { ...graph, nodes: graph.nodes.map(item => item === node ? { ...item, config: { ...item.config, text } } : item) };
-}
-/** 演示里“帮我做这一步”写字：按 help 说的接在后面或者整个换掉。 */
-export const helpText = (graph: CanvasGraph, help: { kind: string; text: string; replace?: boolean }, text = help.text): CanvasGraph => help.replace ? replaceText(graph, help.kind, text) : writeText(graph, help.kind, text);
 /** 画布上有一个 LLM Call 在“需要模型支持”里勾了这一项。 */
 export const capable = (graph: CanvasGraph, capability: string): boolean => graph.nodes.some(node => node.kind === 'llm.call' && Array.isArray(node.config.requiredCapabilities) && node.config.requiredCapabilities.includes(capability));
 /** 第一个 LLM Call 勾上这一项。已经勾了原样返回。 */

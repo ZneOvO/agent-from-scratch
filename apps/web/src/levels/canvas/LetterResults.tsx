@@ -45,6 +45,8 @@ export function LetterResults(p: {
   model: string | null;
   modelCalls?: ExecutionEvidence['modelCalls'];
   running: boolean;
+  /** 这封信刚换上来，还没跑：没有回信的地方先摆出它。 */
+  arrived?: boolean;
   /** 讲不讲 token 是什么。讲到它的那个任务才写。 */
   explainTokens: boolean;
   inspectModel(): void;
@@ -64,7 +66,7 @@ export function LetterResults(p: {
       <UsageLine calls={p.modelCalls ?? noCalls} />
       {p.explainTokens && <p className="letter-asked">token 是模型算长度的单位，大约一两个汉字算 1 个。话费就按它算。</p>}
       <div className="letter-actions"><button type="button" onClick={() => setBig(true)}>放大看</button><button type="button" onClick={p.inspectModel}>看模型收到了什么</button></div>
-    </> : <div className="ui-empty"><strong>{p.running ? '正在等回信' : '还没有回信'}</strong><span>{p.running ? '回答到了就显示在这里。' : p.run ? '这次运行没有得到回答。' : '点“运行”后，这里会显示模型的回答。'}</span></div>}
+    </> : <>{p.arrived && <section className="letter-arrived" aria-label="新来的信"><strong>已换成新来的信</strong><GuestLetterText text={p.letter} format={p.format} /></section>}<div className="ui-empty"><strong>{p.running ? '正在等回信' : '还没有回信'}</strong><span>{p.running ? '回答到了就显示在这里。' : p.run ? '这次运行没有得到回答。' : '点“运行”后，这里会显示模型的回答。'}</span></div></>}
     {big && reply && <CenterDialog className="letter-big" kicker="运行结果" title="这次的回信" close={() => setBig(false)}>
       <div className="letter-results">{asked}{reply}</div>
     </CenterDialog>}

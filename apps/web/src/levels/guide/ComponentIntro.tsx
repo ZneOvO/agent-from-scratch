@@ -95,6 +95,8 @@ export function useComponentIntros({ due, agent = false, ready, ports }: { due: 
   return {
     open,
     dialog: open ? <ComponentIntroDialog key={replaying ?? pending.join(' ')} kinds={replaying !== null ? [replaying] : pending} agent={opening && replaying === null} replay={replaying !== null} ports={ports} close={close} /> : null,
+    /** 这个组件的介绍看过了。 */
+    met: (kind: string) => met.has(kind),
     /** 这个组件有没有介绍页。 */
     has: (kind: string) => !!COMPONENT_INTROS[kind],
     show: (kind: string) => { if (COMPONENT_INTROS[kind]) setReplaying(kind); },

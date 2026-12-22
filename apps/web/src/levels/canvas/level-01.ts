@@ -17,7 +17,7 @@ export const levelOne: GuidedLevel = {
   tasks: [
     {
       title: '接通电话线', stamp: ['线通了'],
-      teach: 'LLM Call 就是这根电话线：您的话从左边进去，回答从右边出来。电话那头是大语言模型（LLM），会读会写的程序，DeepSeek、GPT 都是。',
+      teach: 'LLM Call 就是这根电话线：您的话从左边进去，回答从右边出来。\n电话那头是大语言模型（LLM），会读会写的程序，DeepSeek、GPT 都是。',
       learned: 'LLM Call 把您的话交给模型，再把回答拿回来。接线不花钱，打电话才花。',
       opens: [MODEL], fresh: [], meet: [MODEL],
       figure: ({ graph, connected }) => [{ box: '您的话', on: false }, { arrow: '→', on: connected }, { box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: connected }, { box: '回答', on: false }],
@@ -40,7 +40,7 @@ export const levelOne: GuidedLevel = {
     },
     {
       title: '回第一封信', stamp: ['回信', '寄出'], run: 1, letter: CONNECT_LETTERS.first,
-      teach: '连线就是消息走的路。信从“本轮用户消息”出发，经过 LLM Call，回答落到“实际输出”。哪一段没接，消息就停在哪里。',
+      teach: '连线就是消息走的路。信从“本轮用户消息”出发，经过 LLM Call，回答落到“实际输出”。\n哪一段没接，消息就停在哪里。',
       learned: '连线就是消息走的路。一段不缺，回答才到得了您手上。',
       opens: [INPUT, MODEL, OUTPUT], fresh: [INPUT, OUTPUT],
       figure: ({ graph }) => [{ box: '客人的信', on: has(graph, INPUT) }, { arrow: '→', on: wired(graph, letterIn) }, { box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: wired(graph, answerOut) }, { box: '回信', on: has(graph, OUTPUT) }],

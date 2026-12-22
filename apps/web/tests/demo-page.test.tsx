@@ -4,6 +4,7 @@ import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { REPLAY_FALLBACK_TEXT, REPLAY_INSTANT } from '../../../packages/integrations/src/replay';
+import { COMPOSE_FORMAT } from '../../../packages/levels/src/compose-messages';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
 import { STATION_CABINET } from '../../../packages/levels/src/station-cabinet';
 import { sessionRoundInput } from '../../../packages/levels/src/session-control';
@@ -19,6 +20,7 @@ import { initializeCourseDraft } from '../src/levels/course';
 import { SAVED_CONNECTIONS_DATABASE } from '../src/local-backend/browser-bridge';
 import { diskLibrary } from './demo-fixture';
 import { readCarry } from '../src/demo/carry';
+import { COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../src/levels/guide/component-intros';
 import { markStorySeen } from './story-seen';
 
 let runtime: DemoRuntime | undefined;
@@ -204,7 +206,7 @@ it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，�
 }, 120_000);
 
 it.each([
-  ['compose-messages', ['点“运行”，听听她怎么介绍自己', '换下一封，再点“运行”', '换下一封，再点“运行”'], '看看她这次收到了什么'],
+  ['compose-messages', ['点“运行”，听听她怎么介绍自己', '换下一封，再点“运行”', '点“运行”，看她怎么答这一封'], '看看她这次收到了什么'],
   ['call-tools', ['把工牌上登记单的格式要求删掉', '点“运行”，听听她怎么答'], '看看她这次收到了什么'],
   ['build-loop', ['点“运行”，听听她怎么答'], '在取回的资料里找“见另一份”那句'],
 ] as const)('%s 的导入先照现在的样子跑：不核对，哪个组件都不标“需检查”', async (levelId, steps, after) => {
@@ -219,6 +221,49 @@ it.each([
   fireEvent.click(document.querySelector('.canvas-node[data-node-id="current"] .canvas-node-inspect')!); await screen.findByText('客人写的，不能改');
   expect(screen.queryByRole('button', { name: '写自己的信' })).toBeNull();
 }, 120_000);
+
+/** 一路点“帮我做这一步”用的几下。`help` 等到引导走到这一步再点；`read` 点掉“看这里”的气泡；`onward` 从完成页（导入在引导里）进下一个任务。 */
+function walker() {
+  const step = (text: string) => waitFor(() => expect(document.querySelector('.guide-announce')?.textContent).toContain(text), { timeout: 60_000 });
+  return {
+    step,
+    help: async (...texts: string[]) => { for (const text of texts) { await step(text); fireEvent.click(await enabledButton('帮我做这一步')); } },
+    read: async (title: string) => { await waitFor(() => expect(document.querySelector('.coach-bubble h4')?.textContent).toBe(title), { timeout: 20_000 }); fireEvent.click(await enabledButton('看完了')); },
+    onward: async (task: string, name: string) => { await step(`${task} 完成`); const from = task === '导入' ? document.querySelector<HTMLElement>('.guide-rail')! : await screen.findByRole('dialog', { name: /完成$/ }); fireEvent.click(await within(from).findByRole('button', { name })); },
+  };
+}
+const badgeText = () => { fireEvent.click(document.querySelector('.canvas-node[data-node-id^="system"] .canvas-node-inspect')!); return waitFor(() => { const found = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="系统提示"]'); expect(found).toBeTruthy(); return found!; }); };
+
+it('第二关演示从头走到通关：换信看得出换好了，“消息列表”进了工牌任务才出现，格式接在原来的话后面', async () => {
+  browserDoubles(); localStorage.setItem(COMPONENTS_MET_KEY, JSON.stringify(INTRODUCED_KINDS.filter(kind => kind !== 'system.prompt' && kind !== 'messages.build')));
+  open('compose-messages'); const { step, help, read, onward } = walker(), port = () => { expect(document.querySelector('[aria-label$=" 输入 text"]')).toBeTruthy(); return document.querySelector('[aria-label="call 输入 messages"]'); };
+  await step('点“运行”，听听她怎么介绍自己'); expect(port()).toBeNull(); await help('点“运行”，听听她怎么介绍自己');
+  // 换信：按钮收掉，写“已换好”，步骤改说去点“运行”；引导和结果里都是新来的那封。
+  await help('换下一封，再点“运行”'); await step('点“运行”，看她怎么答这一封'); const letter = guidedLevel('compose-messages')!.tasks[0]!.steps[1]!.trial!.letter!.text;
+  expect(screen.queryByRole('button', { name: '换下一封' })).toBeNull(); expect(document.querySelector('.guide-swapped')?.textContent).toContain('已换好'); expect(screen.getByRole('region', { name: '新来的信' }).textContent).toContain(letter);
+  await help('点“运行”，看她怎么答这一封', '看看她这次收到了什么'); await read('只有这一封信'); expect(port()).toBeNull(); await onward('导入', '下一个任务：工牌');
+  // 介绍还开着，端口没出现；看完“消息组装”那一页才露出来。
+  const intro = await screen.findByRole('dialog', { name: '系统提示' }); expect(port()).toBeNull(); fireEvent.click(within(intro).getByRole('button', { name: '下一个' })); fireEvent.click(within(await screen.findByRole('dialog', { name: '消息组装' })).getByRole('button', { name: '知道了' })); await waitFor(() => expect(port()).toBeTruthy());
+  await help('放上“系统提示”和“消息组装”', '在工牌上写她的名字', '把工牌接到组装上', '把信接到组装上', '删掉上一关那根直通的线', '把叠好的消息交给电话线', '再点“运行”，和导入那次比一比', '看看她这次收到了什么'); await read('这回是两条消息'); await onward('任务 1', '放进聊天记录，去下一个任务');
+  await help('放上“历史消息”', '把聊天记录接到组装上', '再点“运行”，和导入那次比一比', '看看她这次收到了什么'); await read('这回有四条'); await onward('任务 2', '放进聊天记录，去下一个任务');
+  await help('先点“运行”，看她自己写的登记单'); await read('她自己编的格式'); fireEvent.click(within(await screen.findByRole('dialog', { name: /JSON/ })).getByRole('button', { name: '知道了' }));
+  // 写格式：没有替他填的按钮；学习者先在工牌上加了一句自己的，代做也只接在后面。
+  await step('把登记单的格式写进工牌'); expect(screen.queryByRole('button', { name: '填进工牌' })).toBeNull(); let field = await badgeText(); const mine = `${field.value}\n说话客气一点，别用感叹号。`; fireEvent.change(field, { target: { value: mine } });
+  await waitFor(() => expect(document.querySelector('.coach-bubble')?.textContent).toContain('接在原来的话后面')); await help('把登记单的格式写进工牌'); await step('再点“运行”，和第一次比一比'); field = await badgeText(); expect(field.value).toBe(`${mine}\n${COMPOSE_FORMAT}`);
+  await help('再点“运行”，和第一次比一比'); await onward('任务 3', '下一个任务：换一位客人');
+  await help('点“运行”，回这封信', '收好信'); await waitFor(() => expect(document.querySelector('.guide-rail')?.textContent).toContain('这一关通关了'), { timeout: 20_000 });
+}, 180_000);
+
+it('第三关演示从头走到通关：去掉登记单的格式，学习者在工牌上写的别的话还在', async () => {
+  browserDoubles(); open('call-tools'); const { step, help, read, onward } = walker();
+  await step('把工牌上登记单的格式要求删掉'); expect(screen.queryByRole('button', { name: '改好工牌' })).toBeNull(); let field = await badgeText(); expect(field.value).toContain('JSON'); fireEvent.change(field, { target: { value: `${field.value}\n说话客气一点，别用感叹号。` } });
+  await waitFor(() => expect(document.querySelector('.coach-bubble')?.textContent).toContain('您自己加过别的规矩，就留着')); await help('把工牌上登记单的格式要求删掉'); await step('点“运行”，听听她怎么答'); field = await badgeText(); expect(field.value).not.toContain('JSON'); expect(field.value).toContain('说话客气一点，别用感叹号。');
+  await help('点“运行”，听听她怎么答', '看看她这次收到了什么'); await read('没有《寄信须知》的原文'); await help('把消息那一段合成一组', '双击这一组，看看里面，再收起来', '双击这一组，看看里面，再收起来'); await onward('导入', '下一个任务：借阅单');
+  await help('放上“工具定义”', '填好借阅单，点“确认工具定义”', '把借阅单交给电话线', '让她能填单子'); await onward('任务 1', '下一个任务：她填单子');
+  await help('再点“运行”，和导入那次比一比', '看看她填的单子'); await read('她填的单子'); await onward('任务 2', '下一个任务：替她去取');
+  await help('放上“Tool Use”', '把借阅单交给跑腿的', '删掉回答连到出口的线', '把取回的资料放到出口', '点“运行”，和导入那次比一比', '看看取回了什么'); await read('取回来的原文'); await onward('任务 3', '下一个任务：换一份资料');
+  await help('点“运行”', '收好信'); await waitFor(() => expect(document.querySelector('.guide-rail')?.textContent).toContain('这一关通关了'), { timeout: 20_000 });
+}, 180_000);
 
 it('客人的信真的没通过时照样标“需检查”，说的是“这次没通过”，不说“改好才能运行”', async () => {
   browserDoubles(); runtime = demoRuntime('compose-messages');

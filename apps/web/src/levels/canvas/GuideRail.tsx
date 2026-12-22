@@ -79,7 +79,7 @@ export function GuideRail(p: GuideRailProps) {
   const actions = [
     trouble?.fix && <button key="fix" type="button" className="primary" onClick={() => p.fix(trouble.fix!)}>{fixLabel(trouble)}</button>,
     done && <button key="onward" type="button" className="primary" onClick={p.onward}>{onwardLabel(p.level, view.number, p.nextLevel)}</button>,
-    !done && <StepButtons key="step" step={step!} act={p.act} showCard={p.showCard} help={p.help} />,
+    !done && <StepButtons key="step" step={step!} swapped={view.steps[view.at]!.swapped} act={p.act} showCard={p.showCard} help={p.help} />,
   ];
   // 读屏软件只听当前这一步，别的不念。
   const announce = <p className="guide-announce" role="status">{small}。{line}</p>;
@@ -125,10 +125,10 @@ function GuideBody(p: GuideRailProps) {
       <h3>{view.task.title}{view.task.intro && !done && <button type="button" className="guide-link guide-skip" onClick={() => p.act('skip-intro')}>{view.task.intro.skip}</button>}</h3>
       {done && <Finished task={view.task} name={taskName(p.level, view.number)} label={onwardLabel(p.level, view.number, p.nextLevel)} onward={p.onward} last={!tasks[view.number]} reopen={p.reopenDone} />}
       {trouble && <TroubleCard trouble={trouble} fix={p.fix} />}
-      {view.task.letter && <Letter letter={view.task.letter} />}
-      <p className="guide-teach">{view.task.teach}</p>
+      {view.letter && <Letter letter={view.letter} />}
+      <Teach text={view.task.teach} />
       <Figure parts={view.figure} />
-      <ol className="guide-steps">{view.steps.map(({ step, done: ticked, note }, index) => {
+      <ol className="guide-steps">{view.steps.map(({ step, done: ticked, note, swapped }, index) => {
         const now = index === view.at, hint = demo?.active && step.demoHint || step.hint;
         return <li key={step.id} ref={now ? current : null} data-state={ticked ? 'done' : now ? 'now' : 'later'} {...(now ? { 'aria-current': 'step' as const } : {})}>
           <i aria-hidden="true">{ticked ? <Icon name="check" size={12} /> : index + 1}</i>
@@ -136,9 +136,8 @@ function GuideBody(p: GuideRailProps) {
             {note && <StepNote note={note} />}
             {now && <>{hint && <p>{named(hint)}</p>}
               {step.parts && <ol className="guide-parts">{step.parts.map(part => <li key={part}>{part}</li>)}</ol>}
-              {step.sample && <pre className="guide-sample">{step.sample}</pre>}
               {step.more && !demo?.active && <details><summary>{step.more[0]}</summary><p>{step.more[1]}</p>{demo && !demo.active && <p><DemoLink to={demo.enter(p.level.levelId)}>去演示</DemoLink></p>}</details>}
-              <div className="guide-step-actions"><StepButtons step={step} act={p.act} showCard={p.showCard} help={p.help} /></div>
+              <div className="guide-step-actions"><StepButtons step={step} swapped={swapped} act={p.act} showCard={p.showCard} help={p.help} /></div>
             </>}
           </div>
         </li>;
@@ -151,9 +150,10 @@ function GuideBody(p: GuideRailProps) {
 export function StepNote({ note }: { note: GuideNote }) {
   return <div className="guide-note">{note.quote && <blockquote>{note.quote}</blockquote>}{note.rows && <dl>{note.rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.text}</dd></div>)}</dl>}{note.lines.map(line => <p key={line}>{line}</p>)}</div>;
 }
-/** 这一步的按钮。引导里和缩成的顶条上是同一排。 */
-function StepButtons({ step, act, showCard, help }: { step: GuideStep; act(action: GuideAction): void; showCard(card: GuideCard): void; help: StepHelp | null | undefined }) {
-  return <>{step.action && <button type="button" className="primary" onClick={() => act(step.action!.does)}>{step.action.label}</button>}
+/** 这一步的按钮。引导里和缩成的顶条上是同一排。信换好了，“换下一封”的地方写“已换好”。 */
+function StepButtons({ step, swapped, act, showCard, help }: { step: GuideStep; swapped?: boolean | undefined; act(action: GuideAction): void; showCard(card: GuideCard): void; help: StepHelp | null | undefined }) {
+  return <>{swapped && <span className="guide-swapped"><Icon name="check" size={13} />已换好</span>}
+    {step.action && <button type="button" className="primary" onClick={() => act(step.action!.does)}>{step.action.label}</button>}
     {step.skip && <button type="button" className="guide-link" onClick={() => act(step.skip!.does)}>{step.skip.label}</button>}
     {step.card && <button type="button" className="guide-link" onClick={() => showCard(step.card!)}>{cardTitle(step.card)}</button>}
     {help && <button type="button" className="guide-help" disabled={help.busy} onClick={help.run}>帮我做这一步</button>}</>;
@@ -161,6 +161,10 @@ function StepButtons({ step, act, showCard, help }: { step: GuideStep; act(actio
 const fixLabel = (trouble: Trouble): string => trouble.fix === 'connection' ? '打开 LLM Call 的设置' : trouble.fix === 'component' ? `打开“${trouble.where ?? '出问题的组件'}”的本轮详情` : trouble.fix === 'limits' ? '打开运行设置' : '再核对一次';
 function Letter({ letter }: { letter: NonNullable<GuideTask['letter']> }) {
   return <blockquote className="guide-letter"><GuestLetterText text={letter.text} format={letter.format} /><footer><span className="guide-letter-tag">来信 · 会交给模型</span><span>—— {letter.from}</span></footer></blockquote>;
+}
+/** 先讲的一段。写的时候按意思分了小段（\n），这里一段一个 p，段和段之间空开。 */
+function Teach({ text }: { text: string }) {
+  return <div className="guide-teach">{text.split('\n').map(part => <p key={part}>{part}</p>)}</div>;
 }
 function Figure({ parts }: { parts: GuideView['figure'] }) {
   return parts.length ? <div className="guide-figure" aria-hidden="true">{parts.map((part, index) => <Fragment key={index}>{'box' in part ? <span data-on={part.on}>{part.box}</span> : <i data-on={part.on}>{part.arrow}</i>}</Fragment>)}</div> : null;
@@ -178,5 +182,5 @@ function Finished({ task, name, label, onward, last, reopen }: { task: GuideTask
     {last && <p className="guide-free">还想聊两句？双击“本轮用户消息”，写一封自己的信，随便试，不影响成绩。</p>}</section>;
 }
 function PastTask({ task, back }: { task: GuideTask; back(): void }) {
-  return <><h3>{task.title}</h3>{task.letter && <Letter letter={task.letter} />}<p className="guide-teach">{task.teach}</p>{task.learned && <p className="guide-teach"><b>学到了：</b>{task.learned}</p>}<button type="button" onClick={back}>回到现在的任务</button></>;
+  return <><h3>{task.title}</h3>{task.letter && <Letter letter={task.letter} />}<Teach text={task.teach} />{task.learned && <p className="guide-teach"><b>学到了：</b>{task.learned}</p>}<button type="button" onClick={back}>回到现在的任务</button></>;
 }
