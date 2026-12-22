@@ -33,7 +33,7 @@ export const levelEightScenes = {
     ],
   },
   'level-08/closing': {
-    title: '李阿姨的来信', done: '收好信',
+    title: '李阿姨的来信', done: '收工',
     steps: [
       { kind: 'letter', lines: ['站长：', '伞领回来了，一分钱没花。', '回信短短几句，我一看就懂。'], signature: '李阿姨' },
       { kind: 'say', text: '您交代的，都记在您那边的小本子上了。' },

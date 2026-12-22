@@ -36,7 +36,7 @@ const arrival = useArrival({ model: modelName, ready });
 | `StaffPicker` | 选员工、起名字的窗口，选完放自我介绍。`change` 表示换人或改名 |
 | `useArrival` | 第一关用：第一次接通模型，停 0.8 秒响铃，打开选人的窗口。`ring` 随时再接 |
 | `StaffProvider`、`createStaffStore`、`useStaff` | 选了谁、叫什么，存在 `localStorage`，各关共用。演示里传它自己的名字 |
-| `StoryDialog` | 一段剧情。需要时才挂载；看完、跳过、按 Esc 都调用 `onClose` |
+| `StoryDialog` | 一段剧情。需要时才挂载；几句排在一页上，站长回话的地方才换页；看完、跳过、按 Esc 都调用 `onClose` |
 | `useScene` | 该不该开着：`ready` 以后没看过就自动打开，关掉就记住，`replay` 重看 |
 | `LevelScenes`、`useLevelScenes` | 一关的开场和收尾：开场先放，收尾在通过以后放一次。后者还告诉页面现在有没有剧情开着，别的弹窗可以等一等 |
 | `createStorySeen` | “看没看过”的记录，存在 `localStorage`。演示里传它自己的名字（`agent-learning-demo-` 开头） |
@@ -52,6 +52,7 @@ const arrival = useArrival({ model: modelName, ready });
 | `employees.ts` | 四位员工：默认名字、性格、每个状态几帧、头像裁哪里、电话第一句、自我介绍、闲聊。照抄[第一关细案](../../../../docs/plans/browser-only/level-01-redesign-spec.md)第五节 |
 | `staff.ts` | 学习者选了谁、叫什么 |
 | `lines.ts` | 公用台词的登记处，换名字，挑闲聊 |
+| `pages.ts` | 一段剧情怎么分页 |
 | `common.ts` | 哪一关都可能说的话 |
 | `level-01.ts` | 第一关的台词，照抄[第一关细案](../../../../docs/plans/browser-only/level-01-redesign-spec.md) |
 | `level-02.ts`–`level-05.ts` | 第 2–5 关的台词，照抄[细案](../../../../docs/plans/browser-only/levels-01-05-storyline-spec.md)第五节 |
@@ -90,3 +91,5 @@ const arrival = useArrival({ model: modelName, ready });
 ## 加一关的台词
 
 仿照 `level-06.ts` 写一个文件，导出反应和剧情，在 `lines.ts` 的 `REACTIONS` 和 `SCENES` 里各加一行。键以关卡名开头，例如 `level-07/start`。
+
+台词一句一句照顺序写就行，**不用管分页**：对话框把它们排在一页上，遇到 `choose` 才换页。`done` 是最后一页按钮上的字，开场写“开工”这类，收尾写“收工”。一页太长要滚动时，`apps/web/tests/story-pages.test.tsx` 会报，把台词写短一点。

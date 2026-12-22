@@ -1,8 +1,10 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { EmployeePortrait, useStill } from './EmployeePortrait';
 import { LineTag } from './LineTag';
 import { sceneFor } from './lines';
 import type { SceneKey } from './lines';
+import { pagesOf } from './pages';
+import type { Line } from './pages';
 import { useEmployee } from './staff';
 import { playExit } from '../ui/motion';
 import '../ui/ui.css';
@@ -17,23 +19,23 @@ interface Props {
   onClose(): void;
 }
 
-/** 剧情对话框：一次一句。需要时才挂载，卸载时焦点回到原处。 */
+/** 剧情对话框：一页一段对话，站长回话的地方才翻页。需要时才挂载，卸载时焦点回到原处。 */
 export function StoryDialog({ scene: key, vacant = false, reduceMotion, onClose }: Props) {
-  const id = useId(), dialog = useRef<HTMLDialogElement>(null), still = useStill(reduceMotion);
-  const employee = useEmployee(vacant), scene = sceneFor(key, employee);
-  const [{ at, picked }, go] = useState<{ at: number; picked: number | null }>({ at: 0, picked: null });
-  const step = scene.steps[at]!, last = at === scene.steps.length - 1;
-  const choosing = step.kind === 'choose' && picked === null;
-  const answer = step.kind === 'choose' && picked !== null ? step.options[picked] : undefined;
+  const id = useId(), dialog = useRef<HTMLDialogElement>(null), body = useRef<HTMLDivElement>(null), still = useStill(reduceMotion);
+  const employee = useEmployee(vacant), scene = sceneFor(key, employee), pages = pagesOf(scene.steps);
+  // `picked` 是翻到这一页时选的那句。
+  const [{ at, picked }, go] = useState({ at: 0, picked: 0 });
+  const { asked, lines, ask } = pages[at]!, answer = asked?.options[picked];
+  const shown: Line[] = answer ? [{ kind: 'say', text: answer.reply }, ...lines] : lines;
   useLayoutEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null, modal = dialog.current;
     modal?.showModal();
     // 焦点要等弹窗关了才放得回去，所以退场的副本在关之前留。
     return () => { if (modal) playExit(modal); modal?.close(); if (opener?.isConnected) opener.focus({ preventScroll: true }); };
   }, []);
-  // 每换一句，焦点落在下一步要按的按钮上，一路按回车就能看完。
-  useEffect(() => { dialog.current?.querySelector<HTMLElement>('[data-story-next]')?.focus(); }, [at, picked]);
-  return <dialog ref={dialog} className="story-dialog ui-dialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-line`} onCancel={event => { event.preventDefault(); onClose(); }}
+  // 每翻一页，焦点落在下一步要按的按钮上，一路按回车就能看完。窗口太矮要滚动时，仍然从第一句看起。
+  useEffect(() => { dialog.current?.querySelector<HTMLElement>('[data-story-next]')?.focus({ preventScroll: true }); if (body.current) body.current.scrollTop = 0; }, [at]);
+  return <dialog ref={dialog} className="story-dialog ui-dialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-page`} onCancel={event => { event.preventDefault(); onClose(); }}
     onKeyDown={event => {
       if (event.key !== 'Tab') return;
       const items = [...event.currentTarget.querySelectorAll<HTMLElement>('button')], start = items[0], end = items.at(-1);
@@ -41,25 +43,26 @@ export function StoryDialog({ scene: key, vacant = false, reduceMotion, onClose 
       if (!event.shiftKey && document.activeElement === end) { event.preventDefault(); start?.focus(); }
     }}>
     <header><div><small>剧情</small><h2 id={`${id}-title`}>{scene.title}</h2></div><button type="button" onClick={onClose}>跳过</button></header>
-    <div className="story-body">
-      <div className="story-figure"><EmployeePortrait key={employee.id} employee={employee} state={step.kind === 'letter' ? 'idle' : 'talk'} still={still} /></div>
+    <div ref={body} className="story-body">
+      <div className="story-figure"><EmployeePortrait key={employee.id} employee={employee} state={shown.some(line => line.kind === 'say') ? 'talk' : 'idle'} still={still} /></div>
       <div className="story-words">
-        <div id={`${id}-line`} aria-live="polite"><div className="story-line" key={`${at}:${picked}`}>
-          {step.kind === 'letter'
-            ? <blockquote className="story-letter">{step.lines.map(text => <p key={text}>{text}</p>)}<footer>—— {step.signature}</footer></blockquote>
-            : <>
-              {answer && <p className="story-answer">站长：{answer.text}</p>}
-              <p className="story-speaker"><strong>{choosing ? '站长' : employee.name}</strong> <LineTag /></p>
-              <p className="story-text">{choosing ? '怎么回？选一句。' : answer ? answer.reply : step.kind === 'say' && step.text}</p>
-            </>}
+        <div id={`${id}-page`} aria-live="polite"><div className="story-page" key={at}>
+          {answer && <p className="story-answer">站长：{answer.text}</p>}
+          {shown.map((line, index) => line.kind === 'letter'
+            ? <blockquote key={index} className="story-letter">{line.lines.map(text => <p key={text}>{text}</p>)}<footer>—— {line.signature}</footer></blockquote>
+            : <Fragment key={index}>
+              {shown[index - 1]?.kind !== 'say' && <p className="story-speaker"><strong>{employee.name}</strong> <LineTag /></p>}
+              <p className="story-text">{line.text}</p>
+            </Fragment>)}
+          {ask && <p id={`${id}-ask`} className="story-ask"><strong>站长</strong> 怎么回？选一句。</p>}
         </div></div>
-        {choosing && <div className="story-options">{step.options.map((option, index) => <button type="button" key={option.text} {...(index === 0 ? { 'data-story-next': true } : {})} onClick={() => go({ at, picked: index })}>{option.text}</button>)}</div>}
+        {ask && <div className="story-options" role="group" aria-labelledby={`${id}-ask`}>{ask.options.map((option, index) => <button type="button" key={option.text} {...(index === 0 ? { 'data-story-next': true } : {})} onClick={() => go({ at: at + 1, picked: index })}>{option.text}</button>)}</div>}
       </div>
     </div>
     <footer>
-      <span className="story-count">{at + 1} / {scene.steps.length}</span>
-      {at > 0 && <button type="button" onClick={() => go({ at: 0, picked: null })}>从头再看</button>}
-      {!choosing && <button type="button" className="primary" data-story-next onClick={() => last ? onClose() : go({ at: at + 1, picked: null })}>{last ? scene.done : '继续'}</button>}
+      {pages.length > 1 && <span className="story-count">{at + 1} / {pages.length}</span>}
+      {at > 0 && <button type="button" onClick={() => go({ at: 0, picked: 0 })}>从头再看</button>}
+      {!ask && <button type="button" className="primary" data-story-next onClick={onClose}>{scene.done}</button>}
     </footer>
   </dialog>;
 }

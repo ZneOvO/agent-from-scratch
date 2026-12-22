@@ -68,6 +68,7 @@ it('选人：四张卡片，写明回信的是接上的模型；选完放她的�
   fireEvent.change(screen.getByRole('textbox'), { target: { value: ' 阿书 ' } }); press('就是她了');
   expect(picked()).toEqual({ id: 'reader', name: '阿书' }); expect(onClose).not.toHaveBeenCalled();
   expect(screen.getByRole('dialog').querySelector('h2')?.textContent).toBe('认识一下阿书'); expect(document.querySelector('.story-text')?.textContent).toBe('站长，您好。我是阿书，幸会。');
+  expect(document.querySelectorAll('.story-text')).toHaveLength(5); screen.getByRole('button', { name: '开工' }); expect(document.querySelector('.story-count')).toBeNull();
   press('跳过'); expect(onClose).toHaveBeenCalledTimes(1);
 });
 it('选人能先放着；名字没改就跟着默认名字走', () => {
@@ -135,35 +136,54 @@ it('图加载失败先换成待机图，再失败才换成剪影', () => {
   fireEvent.error(image()!); expect(ui.container.querySelector('.employee-silhouette')).toBeTruthy(); expect(bubble()).toBe('来了，我先看看桌上有什么。');
 });
 
-const line = () => document.querySelector('.story-text')?.textContent;
-it.each([['先别急，有多少？', '日志、来信、线路记录，拆开了一共十三份，一份接着一份。'], ['你还好吗？', '还行，就是桌子不太行。']])('开场逐句往下走，回“%s”只影响下一句', (choice, reply) => {
+/** 这一页上员工说的话，从上到下。 */
+const said = () => [...document.querySelectorAll('.story-text')].map(item => item.textContent), portrait = () => document.querySelector('.story-figure .employee-portrait')?.getAttribute('data-state');
+it.each([['先别急，有多少？', '日志、来信、线路记录，拆开了一共十三份，一份接着一份。'], ['你还好吗？', '还行，就是桌子不太行。']])('开场两页：她先说，站长回一句，回“%s”只影响下一句', (choice, reply) => {
   const onClose = vi.fn(); render(<StoryDialog scene="level-06/opening" onClose={onClose} />);
-  expect(line()).toBe('站长，早……不对，我一夜没睡。'); expect(document.activeElement?.textContent).toBe('继续');
-  press('继续'); press('继续');
-  expect(screen.queryByRole('button', { name: '继续' })).toBeNull(); expect(document.activeElement?.textContent).toBe('先别急，有多少？');
-  press(choice); expect(line()).toBe(reply); expect(document.activeElement?.textContent).toBe('继续');
-  const rest: (string | null | undefined)[] = []; for (let i = 0; i < 4; i++) { press('继续'); rest.push(line()); }
-  expect(rest).toEqual(['您念给我的，都摆在我这边的桌上。', '桌子就这么大，读一份摆一份，摆满了就放不下新的。', '今天得写一份公告，跟大家说清楚。', '您提的要求我都记着。……只要还在桌上。']);
-  expect(onClose).not.toHaveBeenCalled(); press('开始干活'); expect(onClose).toHaveBeenCalledTimes(1);
+  expect(said()).toEqual(['站长，早……不对，我一夜没睡。', '昨晚暴雨，线路断了。客人的信堆了一大摞，都在您那边。']); expect(document.querySelector('.story-count')?.textContent).toBe('1 / 2');
+  // 选项和她的话在同一页，选完才能往下，焦点已经在第一个选项上。
+  expect(document.querySelector('footer .primary')).toBeNull(); expect(document.activeElement?.textContent).toBe('先别急，有多少？');
+  press(choice);
+  expect(document.querySelector('.story-answer')?.textContent).toBe(`站长：${choice}`);
+  expect(said()).toEqual([reply, '您念给我的，都摆在我这边的桌上。', '桌子就这么大，读一份摆一份，摆满了就放不下新的。', '今天得写一份公告，跟大家说清楚。', '您提的要求我都记着。……只要还在桌上。']);
+  // 连着说的几句只写一次名字和“台词”标签。
+  expect(document.querySelectorAll('.story-speaker')).toHaveLength(1); expect(screen.getByText('台词').title).toContain('不是模型的回复');
+  expect(document.activeElement?.textContent).toBe('开始干活'); expect(onClose).not.toHaveBeenCalled(); press('开始干活'); expect(onClose).toHaveBeenCalledTimes(1);
+});
+it('读屏软件一页念全：整页都在播报区里，选项那一组带着“怎么回？”', () => {
+  render(<StoryDialog scene="level-06/opening" onClose={() => {}} />);
+  const dialog = screen.getByRole('dialog'), live = document.getElementById(dialog.getAttribute('aria-describedby')!)!;
+  expect(live.getAttribute('aria-live')).toBe('polite'); expect(live.textContent).toContain('我一夜没睡'); expect(live.textContent).toContain('都在您那边。');
+  expect(screen.getByRole('group', { name: '站长 怎么回？选一句。' }).querySelectorAll('button')).toHaveLength(2);
+  press('你还好吗？'); expect(live.isConnected).toBe(true);
+  for (const text of ['站长：你还好吗？', '还行，就是桌子不太行。', '只要还在桌上。']) expect(live.textContent).toContain(text);
 });
 it('能从头再看，能跳过，按 Esc 等于跳过；关掉以后焦点回到原处', () => {
   const opener = document.body.appendChild(document.createElement('button')); opener.focus();
   const onClose = vi.fn(), ui = render(<StoryDialog scene="level-06/opening" vacant onClose={onClose} />);
-  expect(document.querySelector('.story-speaker strong')?.textContent).toBe('员工');
-  press('继续'); press('从头再看'); expect(line()).toBe('站长，早……不对，我一夜没睡。');
+  expect(document.querySelector('.story-speaker strong')?.textContent).toBe('员工'); expect(screen.queryByRole('button', { name: '从头再看' })).toBeNull();
+  press('你还好吗？'); press('从头再看'); expect(said()[0]).toBe('站长，早……不对，我一夜没睡。');
+  // 回到第一页，还能换一句回。
+  press('先别急，有多少？'); expect(said()[0]).toContain('一共十三份');
   press('跳过'); expect(onClose).toHaveBeenCalledTimes(1);
   expect(fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))).toBe(false); expect(onClose).toHaveBeenCalledTimes(2);
   ui.unmount(); expect(document.activeElement).toBe(opener); opener.remove();
 });
 it('Tab 在对话框里转圈', () => {
   render(<StoryDialog scene="level-06/opening" onClose={() => {}} />);
+  screen.getByRole('button', { name: '你还好吗？' }).focus();
   fireEvent.keyDown(document.activeElement!, { key: 'Tab' }); expect(document.activeElement?.textContent).toBe('跳过');
-  fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true }); expect(document.activeElement?.textContent).toBe('继续');
+  fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true }); expect(document.activeElement?.textContent).toBe('你还好吗？');
 });
-it('收尾先给感谢信，再由员工说一句', () => {
-  render(<StoryDialog scene="level-06/closing" onClose={() => {}} />);
-  expect(document.querySelector('.story-letter')?.textContent).toContain('谢谢没写我的名字。');
-  press('继续'); expect(line()).toBe('下次下雨，我先把桌子收好。'); screen.getByRole('button', { name: '收好信' });
+it('收尾一页：感谢信还是一封信，下面是员工说的话，按一下就收工', () => {
+  const onClose = vi.fn(); render(<StoryDialog scene="level-06/closing" onClose={onClose} />);
+  const letter = document.querySelector('.story-letter')!; expect(letter.textContent).toContain('谢谢没写我的名字。'); expect(letter.querySelector('footer')?.textContent).toBe('—— 一位客人');
+  expect(said()).toEqual(['下次下雨，我先把桌子收好。']); expect(letter.compareDocumentPosition(document.querySelector('.story-text')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING); expect(letter.querySelector('.story-text')).toBeNull();
+  expect(portrait()).toBe('talk'); expect(screen.queryByRole('button', { name: '收好信' })).toBeNull(); expect(document.activeElement?.textContent).toBe('收工'); press('收工'); expect(onClose).toHaveBeenCalledTimes(1);
+});
+it('只有一封信的时候没人说话：人物待着，也没有“台词”标签', () => {
+  render(<StoryDialog scene="level-01/opening" onClose={() => {}} />);
+  expect(portrait()).toBe('idle'); expect(screen.queryByText('台词')).toBeNull(); screen.getByRole('button', { name: '去接线' });
 });
 
 it('没看过就自动打开，关掉以后记住；重看不受影响', () => {
