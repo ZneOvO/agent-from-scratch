@@ -88,7 +88,6 @@ describe('primitive capability boundary', () => {
     expect((await execute('tools.requests', {}, { response })).outputs.requests).toEqual([]);
   });
   it.each([
-    [request(), request('request-2')],
     [request('request-1', 'unknown')],
     [request('request-1', 'read_webpage', '{"url":7}')],
     [request('request-1', 'read_webpage', '{"url":')]
@@ -98,12 +97,18 @@ describe('primitive capability boundary', () => {
     expect(handles.toolRequests).toEqual([]);
     expect(result.outputs.results).toEqual(batch.map(item => expect.objectContaining({ status: 'error', tool_call_id: item.id })));
   });
+  it('has no per-reply ceiling of its own: two valid requests in one batch both run', async () => {
+    const handles = controlledContext();
+    const result = await execute('tools.execute', toolExecuteConfig, { requests: [request(), request('request-2')] }, handles.context);
+    expect(handles.toolRequests.map(item => item.request.id)).toEqual(['request-1', 'request-2']);
+    expect(result.outputs.results).toHaveLength(2);
+  });
   it('preflights the whole batch including duplicates and does not execute valid siblings', async () => {
     const handles = controlledContext();
-    const result = await execute('tools.execute', { ...toolExecuteConfig, maxRequests: 2 }, { requests: [request(), request('request-2', 'unknown')] }, handles.context);
+    const result = await execute('tools.execute', toolExecuteConfig, { requests: [request(), request('request-2', 'unknown')] }, handles.context);
     expect(handles.toolRequests).toHaveLength(0);
     expect(result.outputs.results).toEqual([expect.objectContaining({ error: expect.objectContaining({ code: 'TOOL_BATCH_REJECTED' }) }), expect.objectContaining({ error: expect.objectContaining({ code: 'UNKNOWN_TOOL' }) })]);
-    const duplicate = await execute('tools.execute', { ...toolExecuteConfig, maxRequests: 2 }, { requests: [request(), request()] }, handles.context);
+    const duplicate = await execute('tools.execute', toolExecuteConfig, { requests: [request(), request()] }, handles.context);
     expect(JSON.stringify(duplicate)).toContain('DUPLICATE_TOOL_CALL_ID');
   });
   it('executes explicitly and appends the original assistant + results only in the append primitive', async () => {
@@ -144,25 +149,27 @@ describe('第九关的门禁组件', () => {
     const settings = { mode: 'autoEdit', rules: [PERMISSION_EXAMPLE_RULE] };
     expect((await registration.execute!(settings, {}, controlledContext().context)).outputs).toEqual({ permissions: settings });
   });
-  it('Tool Use 2.1.0：多一个可以不接的“权限”，一次回复最多 4 个请求；2.0.0 一个字不改', async () => {
+  it('Tool Use 2.1.0：多一个可以不接的“权限”；2.0.0 一个字不改；哪个版本都没有每次回复的请求上限', async () => {
     const old = registry.getRegistration('tools.execute', '2.0.0')!.definition, next = registry.getRegistration('tools.execute', TOOL_USE_PERMISSION_VERSION)!;
     expect(old.inputs.map(port => port.name)).toEqual(['toolRequests']);
     expect(next.definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`)).toEqual(['toolRequests:modelResponse:true', 'permissions:json:false']);
     expect(next.definition.outputs.map(port => `${port.name}:${port.dataType}`)).toEqual(['results:toolResults']);
     expect(next.definition.presentation.fields.map(field => field.path)).toEqual(old.presentation.fields.map(field => field.path));
-    expect([0, 1, 4, 5].map(maxRequests => next.configValidator.safeParse({ bindings: [], maxRequests }).success)).toEqual([false, true, true, false]);
-    expect([1, 2, 3].map(maxRequests => registry.getRegistration('tools.execute', '2.0.0')!.configValidator.safeParse({ bindings: [], maxRequests }).success)).toEqual([true, true, false]);
+    for (const version of ['1.0.0', '1.1.0', '2.0.0', TOOL_USE_PERMISSION_VERSION, TOOL_USE_DELEGATE_VERSION]) {
+      const validator = registry.getRegistration('tools.execute', version)!.configValidator;
+      expect([validator.safeParse({ bindings: [] }).success, validator.safeParse({ bindings: [], maxRequests: 2 }).success]).toEqual([true, false]);
+    }
   });
   it('Tool Use 2.1.0 把权限交给批次处理；没接权限就交 null', async () => {
-    const calls: [number, PermissionSettings | null | undefined][] = [];
+    const calls: (PermissionSettings | null | undefined)[] = [];
     const { context } = controlledContext();
-    context.tools.executeBatch = async (_response, requests, _bindings, maxRequests, permissions) => { calls.push([maxRequests, permissions]); return (requests ?? []).map(item => ({ status: 'success', tool_call_id: item.id, callId: 'call', value: 'ok' })); };
+    context.tools.executeBatch = async (_response, requests, _bindings, permissions) => { calls.push(permissions); return (requests ?? []).map(item => ({ status: 'success', tool_call_id: item.id, callId: 'call', value: 'ok' })); };
     const response = { callId: 'model-1', completion: 'complete', finishReason: 'tool_calls', usage: null, message: { role: 'assistant', content: null, tool_calls: [request('r1', 'read_file', '{"path":"src/fees.py"}')] } };
-    const registration = registry.getRegistration('tools.execute', TOOL_USE_PERMISSION_VERSION)!, config = { bindings: [], maxRequests: 4 };
+    const registration = registry.getRegistration('tools.execute', TOOL_USE_PERMISSION_VERSION)!, config = { bindings: [] };
     const settings = { mode: 'readOnly', rules: [] };
     expect((await registration.execute!(config, { toolRequests: response, permissions: settings }, context)).outputs.results).toEqual([{ status: 'success', tool_call_id: 'r1', callId: 'call', value: 'ok' }]);
     await registration.execute!(config, { toolRequests: response }, context);
-    expect(calls).toEqual([[4, settings], [4, null]]);
+    expect(calls).toEqual([settings, null]);
     await expect(registration.execute!(config, { toolRequests: response, permissions: { mode: 'whatever', rules: [] } }, context)).rejects.toThrow();
   });
   const helperCard = { name: '读意见簿的', when: '要读意见簿的时候', badge: '你是驿站的帮手，只读意见簿。', keys: ['read_file'], permissions: { mode: 'readOnly' as const, rules: [] }, maxModelCalls: 6 };
@@ -180,11 +187,11 @@ describe('第九关的门禁组件', () => {
     expect(next.definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`)).toEqual(['toolRequests:modelResponse:true', 'permissions:json:false', 'helpers:json:false']);
     const calls: [PermissionSettings | null | undefined, Roster | null | undefined][] = [];
     const { context } = controlledContext();
-    context.tools.executeBatch = async (_response, requests, _bindings, _maxRequests, permissions, roster) => { calls.push([permissions, roster]); return (requests ?? []).map(item => ({ status: 'success', tool_call_id: item.id, callId: 'call', value: 'ok' })); };
+    context.tools.executeBatch = async (_response, requests, _bindings, permissions, roster) => { calls.push([permissions, roster]); return (requests ?? []).map(item => ({ status: 'success', tool_call_id: item.id, callId: 'call', value: 'ok' })); };
     const response = { callId: 'model-1', completion: 'complete', finishReason: 'tool_calls', usage: null, message: { role: 'assistant', content: null, tool_calls: [request('r1', 'delegate', '{"helper":"读意见簿的","task":"读"}')] } };
     const roster = { helpers: [helperCard], concurrency: 1 };
-    await next.execute!({ bindings: [], maxRequests: 4 }, { toolRequests: response, helpers: roster }, context);
-    await next.execute!({ bindings: [], maxRequests: 4 }, { toolRequests: response }, context);
+    await next.execute!({ bindings: [] }, { toolRequests: response, helpers: roster }, context);
+    await next.execute!({ bindings: [] }, { toolRequests: response }, context);
     expect(calls).toEqual([[null, roster], [null, null]]);
   });
   it('第十关的通关奖励“子 Agent”：只能展开，里面要有帮手名册和真正的结束', () => {

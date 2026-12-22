@@ -22,7 +22,6 @@ const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeI
 interface Options {
   settings?: PermissionSettings | null;
   version?: string;
-  maxRequests?: number;
   batches: ToolRequest[][];
   ask?: (question: PermissionQuestion, signal: AbortSignal) => Promise<PermissionAnswer>;
   maxDurationMs?: number;
@@ -40,8 +39,8 @@ function start(options: Options) {
     keep: async (_config, inputs) => { results.push(inputs.value as unknown as ToolResult[]); return result(null, results.length < options.batches.length ? 'again' : 'next'); },
     done: async () => result()
   };
-  const execute: NodeSpec = { id: 'execute', kind: 'tools.execute', version: options.version ?? TOOL_USE_PERMISSION_VERSION, config: { bindings: NAMES.map(name => ({ name, bindingId: `project-${name}`, parameters: PARAMETERS[name]! })), maxRequests: options.maxRequests ?? 4 }, inputs: { toolRequests: out('ask', 'value'), ...(options.settings ? { permissions: { kind: 'constant' as const, value: options.settings } } : {}) } };
-  const base = prepared([node('ask'), execute, node('keep', { value: out('execute', 'results') }), node('done')], [{ from: 'ask', exit: 'next', to: 'execute' }, { from: 'execute', exit: 'next', to: 'keep' }, { from: 'keep', exit: 'again', to: 'ask' }, { from: 'keep', exit: 'next', to: 'done' }], { maxModelCalls: 8, maxToolCalls: 20, maxToolRequestsPerResponse: 4, maxSteps: 64, ...(options.maxDurationMs ? { maxDurationMs: options.maxDurationMs } : {}) });
+  const execute: NodeSpec = { id: 'execute', kind: 'tools.execute', version: options.version ?? TOOL_USE_PERMISSION_VERSION, config: { bindings: NAMES.map(name => ({ name, bindingId: `project-${name}`, parameters: PARAMETERS[name]! })) }, inputs: { toolRequests: out('ask', 'value'), ...(options.settings ? { permissions: { kind: 'constant' as const, value: options.settings } } : {}) } };
+  const base = prepared([node('ask'), execute, node('keep', { value: out('execute', 'results') }), node('done')], [{ from: 'ask', exit: 'next', to: 'execute' }, { from: 'execute', exit: 'next', to: 'keep' }, { from: 'keep', exit: 'again', to: 'ask' }, { from: 'keep', exit: 'next', to: 'done' }], { maxModelCalls: 8, maxToolCalls: 20, maxSteps: 64, ...(options.maxDurationMs ? { maxDurationMs: options.maxDurationMs } : {}) });
   const run = PreparedRunSchema.parse({ ...base, bindings: [...base.bindings, ...NAMES.map(name => ({ bindingId: `project-${name}`, kind: 'tool', tool: name, version: '1.0.0', schema: PARAMETERS[name] }))], program: { ...base.program, loopRegions: [] } });
   const fixture = dependencies(executors);
   const capabilities: CapabilityRegistry = {
@@ -143,13 +142,13 @@ describe('门禁在批次处理里', () => {
     await run.done;
     expect(run.questions).toEqual([]); expect(run.executed).toEqual(['r1', 'r2']);
   });
-  it('一次回复的请求数超过 Tool Use 的上限：照旧停在额度上，一条都不执行', async () => {
-    const run = start({ settings: autoEdit(), maxRequests: 2, batches: [[read('r1', 'a'), read('r2', 'b'), read('r3', 'c')]] });
+  it('一次回复要的比这次运行剩下的次数还多：照旧停在额度上，一条都不执行', async () => {
+    const run = start({ settings: autoEdit(), batches: [Array.from({ length: 21 }, (_, index) => read(`r${index + 1}`, `f${index + 1}`))] });
     const report = await run.done;
-    expect(report.status).toBe('failed'); expect(report.diagnostics.at(-1)).toMatchObject({ code: 'TOOL_BATCH_LIMIT', source: 'limit' }); expect(run.executed).toEqual([]);
+    expect(report.status).toBe('failed'); expect(report.diagnostics.at(-1)).toMatchObject({ code: 'TOOL_REQUEST_LIMIT', source: 'limit' }); expect(run.executed).toEqual([]);
   });
   it('第 4–8 关的 Tool Use 2.0.0 不收权限设置', async () => {
-    const run = start({ version: '2.0.0', settings: null, maxRequests: 2, batches: [[remove('r1', 'tests/test_station.py')]], ask: async () => 'deny' });
+    const run = start({ version: '2.0.0', settings: null, batches: [[remove('r1', 'tests/test_station.py')]], ask: async () => 'deny' });
     await run.done;
     expect(run.questions).toEqual([]); expect(run.executed).toEqual(['r1']);
   });

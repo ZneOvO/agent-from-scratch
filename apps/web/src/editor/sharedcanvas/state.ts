@@ -15,7 +15,7 @@ export function defaultConfig(kind: string, bindingId = 'model'): CanvasNode['co
   if (kind === 'llm.call') return { bindingId, maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, tools: [], requiredCapabilities: [] };
   if (kind === 'system.prompt') return { text: '' };
   if (kind === 'tools.define') return { tools: [] };
-  if (kind === 'tools.execute') return { bindings: [], maxRequests: 2 };
+  if (kind === 'tools.execute') return { bindings: [] };
   return {};
 }
 export function removeElements(value: CanvasDocument, nodeIds: readonly string[], edgeIds: readonly string[]): CanvasDocument {

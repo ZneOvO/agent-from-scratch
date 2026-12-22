@@ -41,7 +41,7 @@ function composeMessages(): CanvasGraph { const parts = composeParts(DEMO_PLAN_S
 /** 第三关在第二关的基础上加上工具声明和工具执行。 */
 function toolParts() {
   const parts = composeParts(DEMO_READER_SYSTEM, true);
-  parts.nodes.push(node('definitions', 'tools.define', { tools: json([READ_WEBPAGE_DECLARATION]) }), node('tool', 'tools.execute', { bindings: [{ name: 'read_webpage', bindingId: 'web', parameters: json(parameters) }], maxRequests: 2 }));
+  parts.nodes.push(node('definitions', 'tools.define', { tools: json([READ_WEBPAGE_DECLARATION]) }), node('tool', 'tools.execute', { bindings: [{ name: 'read_webpage', bindingId: 'web', parameters: json(parameters) }] }));
   parts.edges.push(edge('definitions-call', 'definitions', 'tools', 'call', 'tools'), edge('call-tool', 'call', 'toolRequests', 'tool', 'toolRequests'));
   return parts;
 }

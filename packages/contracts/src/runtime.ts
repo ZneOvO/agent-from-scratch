@@ -6,9 +6,8 @@ import { ProgramSchema } from './solution';
 import { HelperRunSchema } from './subagents';
 
 export const LimitSpecSchema = z.strictObject({
-  // 每一关在这些天花板以内定自己的数。maxToolRequestsPerResponse 不写就是 2。
+  // 每一关在这些天花板以内定自己的数。工具只管整次运行的总数（maxToolCalls），一次回复提几条不另设上限。
   maxSteps: z.number().int().positive().max(1024), maxModelCalls: z.number().int().nonnegative().max(64), maxToolCalls: z.number().int().nonnegative().max(64),
-  maxToolRequestsPerResponse: z.number().int().positive().max(16).optional(),
   // 教学窗口：一次调用的真实输入超过它，这次运行就停下。只有教上下文管理的关卡写；写了才有压缩记录和用量记录。
   contextWindowTokens: z.number().int().positive().optional(),
   maxDurationMs: z.number().int().positive().max(3_600_000),

@@ -44,7 +44,7 @@ export const extractLoopRequests: CapabilityExecutor = (_config, inputs) => {
 export const executeLoopTools: CapabilityExecutor = async (raw, inputs, context) => {
   const config = LoopToolsConfig.parse(raw);
   if (!context.tools.executeBatch) throw protocolFault('TOOL_BATCH_HANDLE', 'Controlled batch processing is unavailable.');
-  return step({ results: await context.tools.executeBatch(ModelResponseSchema.parse(inputs.response), requests.parse(inputs.requests), config.bindings, config.maxRequests) });
+  return step({ results: await context.tools.executeBatch(ModelResponseSchema.parse(inputs.response), requests.parse(inputs.requests), config.bindings) });
 };
 export const appendLoopToolResults: CapabilityExecutor = (_config, inputs, context) => {
   if (!context.tools.appendResults) throw protocolFault('TOOL_APPEND_HANDLE', 'Controlled result group append is unavailable.');
@@ -61,7 +61,6 @@ export const executeTools: CapabilityExecutor = async (raw, inputs, context) => 
   const duplicate = new Set(batch.map(request => request.id)).size !== batch.length;
   const preflight = batch.map(request => {
     const binding = config.bindings.find(candidate => candidate.name === request.function.name);
-    if (batch.length > config.maxRequests) return requestError(request.id, 'TOO_MANY_TOOL_REQUESTS', `At most ${config.maxRequests} tool request(s) are allowed`);
     if (duplicate) return requestError(request.id, 'DUPLICATE_TOOL_CALL_ID', 'Tool request IDs must be unique');
     if (!binding) return requestError(request.id, 'UNKNOWN_TOOL', `Unknown tool: ${request.function.name}`);
     if (parseArguments(request.function.arguments, binding.parameters) === undefined) return requestError(request.id, 'TOOL_ARGUMENTS', 'Arguments do not match the declared tool schema');

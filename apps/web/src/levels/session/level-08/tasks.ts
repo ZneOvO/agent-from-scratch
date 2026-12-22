@@ -57,7 +57,7 @@ export const levelEightGuide: SessionGuidedLevel = {
       steps: [
         { id: 'declare', text: '在“工具定义：remember”里点“填入示例”，再点“保存工具定义”', hint: '', go: 'kernel', help: { does: 'declare', tool: 'remember' }, done: now => !!now.solution && !!memoryToolDeclaration(now.solution, 'remember') },
         { id: 'enable', text: '勾上“在执行工具里勾上 remember”', hint: '', go: 'kernel', help: { does: 'enable', tools: ['remember'] }, done: now => toolReady(now, 'remember') },
-        { id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '一次回复最多记 2 条，4 条分两次记，次数够用。', go: 'sessions', letter: MEMORY_INPUTS.habits, help: FRESH, trouble: ROUND_COPY[2].help, done: now => practisedByAll(now, 2) },
+        { id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '4 条都记下来，次数够用。', go: 'sessions', letter: MEMORY_INPUTS.habits, help: FRESH, trouble: ROUND_COPY[2].help, done: now => practisedByAll(now, 2) },
         { id: 'memory', text: '到“记忆”页，看记下了哪几条，每条的来源是哪一句', hint: '', go: 'memory', look: 'memory' },
       ],
     },

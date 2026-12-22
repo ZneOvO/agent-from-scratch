@@ -1,4 +1,4 @@
-import { MessageSchema, ModelRequestSchema, ModelResponseSchema, WebpageResultSchema, projectToolResult, sha256Hex, toolRequestsPerResponse, utf8ByteLength } from '@agent-learning/contracts';
+import { MessageSchema, ModelRequestSchema, ModelResponseSchema, WebpageResultSchema, projectToolResult, sha256Hex, utf8ByteLength } from '@agent-learning/contracts';
 import type { CallRecord, CanvasSourceMap, Diagnostic, ExecutionEvidence, FixedInput, JsonObject, JsonValue, MethodRevision, ModelResponse, PreparedRun, RunReport } from '@agent-learning/contracts';
 import { LOOP_TWO_PAGES, type CanvasTask } from '../../levels/src/canvas-tasks';
 import { STATION_CABINET } from '../../levels/src/station-cabinet';
@@ -141,8 +141,7 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
         });
         if (!returned) add('LOOP_RETURN_HISTORY', '工具结果要经过历史回传交回给模型，并通过循环历史让下一次模型调用看到。', appended);
       }
-      const perResponse = toolRequestsPerResponse(s.method.limits);
-      if (pages.length === 0 || models.length < 2 || models.length > s.method.limits.maxModelCalls || e.toolCalls.length > s.method.limits.maxToolCalls || models.some(m => (m.response.message.tool_calls?.length ?? 0) > perResponse)) add('LOOP_CALL_LIMITS', `循环里要真的执行工具、再调用模型，并且不超过上限：每次回复最多 ${perResponse} 条工具请求，工具最多 ${s.method.limits.maxToolCalls} 次，模型次数不超过运行设置里的值。`);
+      if (pages.length === 0 || models.length < 2 || models.length > s.method.limits.maxModelCalls || e.toolCalls.length > s.method.limits.maxToolCalls) add('LOOP_CALL_LIMITS', `循环里要真的执行工具、再调用模型，并且不超过上限：一次运行工具最多 ${s.method.limits.maxToolCalls} 次，模型次数不超过运行设置里的值。`);
       const cardTask = task ?? (teaching && round === 3 ? LOOP_TWO_PAGES : null);
       if (cardTask) gradeCards(cardTask.expected, report.outputs.result, pages.map(p => p.page), diagnostics, output && visible(output));
     }

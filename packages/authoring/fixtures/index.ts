@@ -6,7 +6,7 @@ export const fixtureInput: FixedInput = { inputVersion: '1.0.0', task: { prompt:
 export const modelConfig: JsonObject = { bindingId: 'model', maxOutputTokens: 512, tools: [], requiredCapabilities: [] };
 export const toolSchema = { type: 'object', properties: { url: { type: 'string' } }, required: ['url'], additionalProperties: false } as const;
 export const toolModelConfig: JsonObject = { ...modelConfig, tools: [{ type: 'function', function: { name: 'read_webpage', description: 'Read the page at url', parameters: JsonObjectSchema.parse(toolSchema) } }], requiredCapabilities: ['toolCalls'] };
-export const toolExecuteConfig: JsonObject = { bindings: [{ name: 'read_webpage', bindingId: 'web', parameters: JsonObjectSchema.parse(toolSchema) }], maxRequests: 1 };
+export const toolExecuteConfig: JsonObject = { bindings: [{ name: 'read_webpage', bindingId: 'web', parameters: JsonObjectSchema.parse(toolSchema) }] };
 export function node(id: string, kind: string, config: JsonObject = {}, inputs: NodeSpec['inputs'] = {}): NodeSpec { return { id, kind, version: VERSIONS.capability, config: structuredClone(config), inputs }; }
 export function chain(nodes: NodeSpec[]): FlowSpec { return { entryNodeId: nodes[0]!.id, nodes, edges: nodes.slice(0, -1).map((item, index) => ({ from: item.id, exit: 'next', to: nodes[index + 1]!.id })) }; }
 export function solution(flow: FlowSpec, withTool = false): SolutionSpec {

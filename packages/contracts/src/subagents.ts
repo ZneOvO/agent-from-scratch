@@ -28,7 +28,7 @@ export const isHelperAgent = (agentId: string | null | undefined): boolean => ty
 /** 第十关的通关奖励：只给人看、只能展开的复合组件。 */
 export const DELEGATED_REWARD = 'agents.delegated';
 
-/** 细案第四节的数。总次数、工具次数、一次回复几个请求、窗口照关卡的 LimitSpec。 */
+/** 细案第四节的数。总次数、工具次数、窗口照关卡的 LimitSpec。 */
 export const SUBAGENT_LIMITS = Object.freeze({
   maxHelpers: 6, nameCodePoints: 12, whenCodePoints: 80, badgeCodePoints: 1000,
   minModelCalls: 1, maxModelCalls: 10, defaultModelCalls: 6,

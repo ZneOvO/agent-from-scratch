@@ -1,7 +1,7 @@
 import {
   CallRecordSchema, DiagnosticSchema, ExecutionEvidenceSchema, JsonValueSchema, ModelDeltaSchema, ModelRequestSchema, ModelResponseSchema,
   CANVAS_VERSION, CONTEXT_ERROR, PLATFORM_DEFAULTS, PreparedRunSchema, RunReportSchema, StepResultSchema, ToolInvocationSchema,
-  ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_VERSION, toolRequestsPerResponse,
+  ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_VERSION,
   decidePermission, PERMISSION_ERROR, PERMISSION_RECORD, PermissionAnswerSchema, PermissionSettingsSchema, permissionAskedMessage, permissionDeniedMessage, permissionNoPromptMessage,
   permissionQuestion, permissionRequest, permissionRuleAddedMessage, TOOL_USE_PERMISSION_VERSION, userDeniedMessage, withAddedRules, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, usageWithoutReasoning, utf8ByteLength,
   DELEGATE_ERROR, DELEGATE_TOOL, HELPER_AGENT_PREFIX, delegateArguments, delegateErrorMessage, helperActionText, helperAskedMessage, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages,
@@ -541,7 +541,7 @@ export class MemoryRuntimeService implements RuntimeService {
       model: { callModel: request => this.callModel(run, activation, registration, request) },
       tools: {
         invokeTool: request => this.invokeTool(run, activation, request),
-        executeBatch: (response, requests, bindings, maxRequests, permissions, roster) => this.executeToolBatch(run, activation, response, requests ?? [], bindings, maxRequests, permissions ?? null, roster ?? null),
+        executeBatch: (response, requests, bindings, permissions, roster) => this.executeToolBatch(run, activation, response, requests ?? [], bindings, permissions ?? null, roster ?? null),
         appendResults: (response, messages, results) => this.appendResults(run, activation, response, messages, results)
       },
       emit: event => {
@@ -639,7 +639,7 @@ export class MemoryRuntimeService implements RuntimeService {
     if (response.completion !== 'complete') throw fault('MODEL_RESPONSE_INCOMPLETE', 'Incomplete model response cannot form a tool batch.', 'protocol');
   }
 
-  private async executeToolBatch(run: Run, activation: Activation, response: ModelResponse, requests: ToolRequest[], bindings: ToolExecutionBinding[], maxRequests: number, permissions: PermissionSettings | null = null, helpers: Roster | null = null): Promise<ToolResult[]> {
+  private async executeToolBatch(run: Run, activation: Activation, response: ModelResponse, requests: ToolRequest[], bindings: ToolExecutionBinding[], permissions: PermissionSettings | null = null, helpers: Roster | null = null): Promise<ToolResult[]> {
     this.ensureRunning(run, activation);
     if (activation.helper || activation.node.kind !== 'tools.execute' || ![TOOL_LOOP_VERSION, '2.0.0', TOOL_USE_PERMISSION_VERSION, TOOL_USE_DELEGATE_VERSION].includes(activation.node.version)) throw fault('TOOL_BATCH_CAPABILITY', 'Batch processing requires a versioned tools.execute capability.');
     // 门禁只在 Tool Use 2.1.0 起才有，而且接了权限设置才有；没接时只有平台边界（在项目工具里挡）。
@@ -651,7 +651,6 @@ export class MemoryRuntimeService implements RuntimeService {
     this.assertToolResponse(run, response);
     const original = response.message.tool_calls ?? [];
     if (!original.length || stableJson(original) !== stableJson(requests) || new Set(requests.map(request => request.id)).size !== requests.length) throw fault('TOOL_BATCH_PROTOCOL', 'Batch requests must match every original assistant request in order.', 'protocol');
-    if (requests.length > Math.min(maxRequests, toolRequestsPerResponse(run.prepared.limits))) this.exhaust(run, 'TOOL_BATCH_LIMIT', 'A model response contains too many tool requests.');
     if (run.batches.has(response.callId)) throw fault('TOOL_BATCH_ALREADY_PROCESSED', 'This model response has already been processed.', 'protocol');
     if (run.usage.toolCalls + requests.length > run.prepared.limits.maxToolCalls) this.exhaust(run, 'TOOL_REQUEST_LIMIT', 'The run exhausted its processed tool request budget.');
     // Claim before dispatch: duplicate nodes cannot process this response twice.
@@ -871,7 +870,6 @@ export class MemoryRuntimeService implements RuntimeService {
           if (stopped()) return null;
           return end('done', helperDoneValue(card.name, text, used(), record.maxInputTokens, copy), null);
         }
-        if (calls.length > toolRequestsPerResponse(limits)) return fail({ kind: 'error', tool: HELPER_MODEL, code: 'TOOL_BATCH_LIMIT' });
         if (run.usage.toolCalls + calls.length > limits.maxToolCalls) return fail({ kind: 'totalCalls' });
         const results: ToolResult[] = [];
         for (const call of calls) {

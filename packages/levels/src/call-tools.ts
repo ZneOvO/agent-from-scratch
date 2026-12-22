@@ -41,7 +41,7 @@ export const callToolsLevel = LevelManifestSchema.parse({
       { id: 'messages', kind: 'messages.build', version: '1.0.0', config: { mode: 'provided', autoHistory: true }, inputs: { messages: { kind: 'input', path: ['messages'] } } },
       { id: 'call', kind: 'llm.call', version: '1.0.0', config: { bindingId: 'model', maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, tools: [declaration], requiredCapabilities: ['streaming', 'toolCalls'] }, inputs: { messages: { kind: 'output', nodeId: 'messages', port: 'messages' } } },
       { id: 'requests', kind: 'tools.requests', version: '1.0.0', config: {}, inputs: { response: { kind: 'output', nodeId: 'call', port: 'response' } } },
-      { id: 'execute', kind: 'tools.execute', version: '1.0.0', config: { bindings: [{ name: 'read_webpage', bindingId: 'webpage', parameters: TOOL_PARAMETERS }], maxRequests: 1 }, inputs: { requests: { kind: 'output', nodeId: 'requests', port: 'requests' } } },
+      { id: 'execute', kind: 'tools.execute', version: '1.0.0', config: { bindings: [{ name: 'read_webpage', bindingId: 'webpage', parameters: TOOL_PARAMETERS }] }, inputs: { requests: { kind: 'output', nodeId: 'requests', port: 'requests' } } },
       { id: 'finish', kind: 'finish', version: '1.0.0', config: {}, inputs: { value: { kind: 'output', nodeId: 'execute', port: 'results' } } }
     ], edges: [{ from: 'messages', exit: 'next', to: 'call' }, { from: 'call', exit: 'next', to: 'requests' }, { from: 'requests', exit: 'next', to: 'execute' }, { from: 'execute', exit: 'next', to: 'finish' }] } }]
   } },
@@ -82,6 +82,6 @@ export const callToolsTeaching: TeachingContent = { ...ref('call-tools-guide'), 
 通关后可以进入第四关“构建循环”，显式把工具结果回传给模型，再搭建自动循环。前三关运行方式保持不变。` };
 export const callToolsHints: TeachingContent[] = [
   { ...ref('call-tools-hint-1'), title: '提示 1 · 先看模型知道什么', images: [], markdown: '# 对照定义与任务\n工具用途有没有说明读取网页？url 的说明有没有让模型从当前任务取完整地址？地址在 user 输入中；schema 只有类型和含义。模型只回复普通文字时，先检查这里。' },
-  { ...ref('call-tools-hint-2'), title: '提示 2 · 检查实际请求', images: [], markdown: '# 一条完整请求\n工具名应为 read_webpage，arguments 应是完整 JSON 对象，含必填字符串 url。不要手改模型证据；修改定义或输入后亲手重试。多个请求会全部拒绝。' },
+  { ...ref('call-tools-hint-2'), title: '提示 2 · 检查实际请求', images: [], markdown: '# 一条完整请求\n工具名应为 read_webpage，arguments 应是完整 JSON 对象，含必填字符串 url。不要手改模型证据；修改定义或输入后亲手重试。这一关要正好一个请求，多了不算通过。' },
   { ...ref('call-tools-hint-3'), title: '提示 3 · 填写参考', images: [], markdown: `# 参考操作\n用途：“读取公开静态网页的标题、正文与来源信息”。url 类型选择 string，勾选必填，参数说明：“从用户任务中取出的完整公开网页 URL”。点击“确认工具声明”后到消息组装填写当前输入：“${TOOL_TASK_PROMPT}”。\n运行后核对模型实际 arguments 与 requestedUrl。代码块应保留缩进。读取结果只显示；没有第二次模型调用。` }
 ];

@@ -20,7 +20,7 @@ const n = canvasNode, e = canvasEdge;
 export const fixtureModel = { bindingId: 'model', kind: 'model' as const, endpoint: 'https://api.deepseek.com', model: 'deepseek-flash', options: { thinking: 'disabled' as const } };
 const model = (tools = false) => ({ bindingId: 'model', maxOutputTokens: tools ? 2048 : 512, tools: [], requiredCapabilities: tools ? ['streaming', 'toolCalls'] : ['streaming'] });
 const parameters = READ_WEBPAGE_DECLARATION.function.parameters;
-const toolConfig = { bindings: [{ name: 'read_webpage', bindingId: 'web', parameters }], maxRequests: 2 };
+const toolConfig = { bindings: [{ name: 'read_webpage', bindingId: 'web', parameters }] };
 const graph = (nodes: CanvasNode[], edges: CanvasEdge[], tools = false, entryNodeId: string | null = null): CanvasGraph => ({ version: '2.0.0', nodes, edges, entryNodeId, bindings: [fixtureModel, ...(tools ? [{ bindingId: 'web', kind: 'tool' as const, tool: 'read_webpage', version: '1.0.0', schema: parameters }] : [])] });
 export function fixtureCanvas(levelId: string): CanvasGraph {
   if (levelId === 'connect-model') return graph([n('current', 'input.current'), n('call', 'llm.call', model()), n('output', 'output')], [e('input', 'current', 'text', 'call', 'text'), e('answer', 'call', 'text', 'output', 'text')]);
@@ -54,7 +54,8 @@ export function fixtureUnrolledGraph(pageCount: 2 | 3) {
   return value;
 }
 export interface FixtureWireBody { messages: Message[]; tools?: unknown[] }
-export interface FixtureBehavior { answer?: ((body: FixtureWireBody) => string | null) | undefined; hold?: Promise<void>; pageTextCharacters?: number; toolUrl?: string }
+/** toolRepeat：一次回复把同一个网址要几遍，用来碰“一次运行的工具总次数”。 */
+export interface FixtureBehavior { answer?: ((body: FixtureWireBody) => string | null) | undefined; hold?: Promise<void>; pageTextCharacters?: number; toolUrl?: string; toolRepeat?: number }
 function sse(text: string | null, tools: ToolRequest[] = []): WireResponse {
   return { status: 200, headers: { 'content-type': 'text/event-stream' }, body: { async *[Symbol.asyncIterator]() { yield Buffer.from(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: text, ...(tools.length ? { tool_calls: tools.map((tool, index) => ({ ...tool, index })) } : {}) }, finish_reason: tools.length ? 'tool_calls' : 'stop' }] })}\n\ndata: [DONE]\n\n`); } }, close: async () => {} };
 }
@@ -71,7 +72,7 @@ export function fixtureDispatcher(behavior: FixtureBehavior = {}) {
     if (body.tools?.length) {
       const visited = body.messages.filter(message => message.role === 'tool').map(message => message.content).join('\n');
       const pending = (behavior.toolUrl ? [behavior.toolUrl] : urls).filter(url => !visited.includes(url));
-      if (pending.length) return sse(null, pending.slice(0, 2).map(url => ({ id: `fixture-tool-${++sequence}`, type: 'function', function: { name: 'read_webpage', arguments: JSON.stringify({ url }) } })));
+      if (pending.length) return sse(null, (behavior.toolRepeat ? Array.from({ length: behavior.toolRepeat }, () => pending[0]!) : pending.slice(0, 2)).map(url => ({ id: `fixture-tool-${++sequence}`, type: 'function', function: { name: 'read_webpage', arguments: JSON.stringify({ url }) } })));
     }
     if (urls.length > 1) {
       const task = urls.length === 3 ? getCanvasTaskSet('build-loop')!.cases[0]! : LOOP_TWO_PAGES;
