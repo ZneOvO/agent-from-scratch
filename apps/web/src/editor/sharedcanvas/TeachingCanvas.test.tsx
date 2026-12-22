@@ -67,10 +67,19 @@ it('renders historical execution failure separately from preflight configuration
   p.reconcile(null, 'failed', 0, [issue]);
   const props = { ...value, documentKey: 'failure-label', level: 1 as const, onChange: vi.fn(), diagnostics: [{ ...issue, nodeId: 'model' }] };
   const view = render(<TeachingCanvas {...props} runtime={p.snapshot()} />);
-  expect(view.container.querySelector('.component-status')?.textContent).toBe('执行失败');
+  expect(view.container.querySelector('.component-status')?.textContent).toBe('执行失败 · 双击查看');
   expect(view.container.querySelector('.component-status')?.getAttribute('data-diagnostic')).toBe('false');
+  // 运行时在它身上出的错，没有运行投影（比如报错是工作台按“停在哪个组件”挂上来的）也标成执行失败。
+  view.rerender(<TeachingCanvas {...props} />);
+  expect(view.container.querySelector<HTMLElement>('.canvas-node')?.dataset.state).toBe('failed');
   view.rerender(<TeachingCanvas {...props} diagnostics={[{ ...issue, nodeId: 'model', source: 'configuration' }]} />);
-  expect(view.container.querySelector('.component-status')?.textContent).toBe('配置需检查');
+  expect(view.container.querySelector('.component-status')?.textContent).toBe('需检查 · 双击查看');
+  // 只是提醒的不标（experience-interview.md 第四节第 9 条）。
+  for (const severity of ['warning', 'info'] as const) {
+    view.rerender(<TeachingCanvas {...props} diagnostics={[{ ...issue, nodeId: 'model', source: 'configuration', severity }, { ...issue, nodeId: 'model', severity }]} />);
+    expect(view.container.querySelector('.component-status')?.textContent).toBe('本轮未执行');
+    expect(view.container.querySelector<HTMLElement>('.canvas-node')?.dataset.diagnostic).toBe('false');
+  }
   const unknown = new RuntimeProjector(p.scope, 'unknown-failure', map, 'failed'); unknown.reconcile(null, 'failed', 0, [{ ...issue, nodeId: undefined }]);
   view.rerender(<TeachingCanvas {...props} diagnostics={[{ ...issue, nodeId: undefined }]} runtime={unknown.snapshot()} />);
   expect(view.container.querySelector('.component-status')?.textContent).toBe('本轮未执行');
@@ -194,4 +203,19 @@ it('两类组件一眼分得出：组件箱分“只给数据”和“做事”�
   expect([...view.container.querySelectorAll('.canvas-start-badge')].map(badge => badge.closest<HTMLElement>('.canvas-node')?.dataset.nodeId)).toEqual(['memory']);
   expect(card('spare').dataset.unused).toBe('true'); expect(card('system').dataset.unused).toBe('false');
   expect(card('spare').textContent).toContain('没人用，这次不跑');
+});
+it('引导叫学习者打开的组件在画布上圈出来；它收在组里就圈那一组；右边浮着的一栏盖住多宽也告诉画布', () => {
+  let value = emptyCanvas();
+  const component = (spot: string | null, inset = 0) => <TeachingCanvas {...value} documentKey="spotlight" level={2} onChange={next => { value = next; }} onInspectNode={vi.fn()} sideInset={inset} spotlight={spot ? { nodeId: spot, label: '双击这里，看本轮详情' } : null} />;
+  const view = render(component(null));
+  for (const kind of ['llm.call', 'system.prompt']) { fireEvent.click(view.container.querySelector(`[data-add="${kind}"]`)!); view.rerender(component(null)); }
+  const [model, badge] = value.graph.nodes.map(n => n.id) as [string, string], canvas = view.getByLabelText('自由搭建画布');
+  expect(view.container.querySelector('.react-flow__node.spotlight')).toBeNull(); expect(view.container.querySelector('.canvas-spot-tag')).toBeNull(); expect(canvas.style.getPropertyValue('--side-inset')).toBe('');
+  view.rerender(component(model, 312));
+  const marked = view.container.querySelectorAll<HTMLElement>('.react-flow__node.spotlight'); expect([...marked].map(n => n.dataset.id)).toEqual([model]);
+  expect(marked[0]!.querySelector('.canvas-spot-tag')?.textContent).toBe('双击这里，看本轮详情'); expect(canvas.style.getPropertyValue('--side-inset')).toBe('312px');
+  // 收起的组里：组件本身不在画布上，圈的是那张组卡片。
+  value = { ...value, editorState: { ...value.editorState, groups: [{ id: 'g1', name: '一组', nodeIds: [model, badge], collapsed: true }] } }; view.rerender(component(model, 312));
+  const card = view.container.querySelector<HTMLElement>('.react-flow__node.spotlight')!; expect(card.querySelector('.canvas-group-card')).toBeTruthy(); expect(card.querySelector('.canvas-spot-tag')?.textContent).toContain('先双击展开');
+  view.rerender(component(null)); expect(view.container.querySelector('.react-flow__node.spotlight')).toBeNull();
 });

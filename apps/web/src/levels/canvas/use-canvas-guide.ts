@@ -41,6 +41,8 @@ export interface CanvasGuideInput {
   /** 刚才点“运行”，编译说先后得学习者来定（有了判断和转圈，还没接执行线）。 */
   refused: boolean;
   explain(diagnostic: Diagnostic): string;
+  /** 这次运行失败时停在哪个组件：画布上的名字。找不到就是空的。 */
+  broken: string;
   save(progress: GuideProgress): void;
 }
 export interface CanvasGuide { level: GuidedLevel; progress: GuideProgress; view: GuideView; trouble: Trouble | null; reaction: ReactionKey | null; passed: boolean }
@@ -60,7 +62,7 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
     if (run.status !== 'failed' && run.status !== 'interrupted') { watching.current = false; if (run.status === 'completed') setFailure(null); return; }
     if (!run.report) return;
     watching.current = false;
-    const { kind } = runTrouble(diagnostics, input.service, false, input.explain, own);
+    const { kind } = runTrouble(diagnostics, input.service, false, input.explain, input.broken, own);
     setFailure(old => ({ runId: run.runId, kind, authorization: input.authorization, again: old?.kind === kind }));
   }, [running, run?.runId, run?.status, Boolean(run?.report)]);
 
@@ -90,7 +92,7 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
   const trying = Boolean(step?.trial) || Object.values(trials).some(trial => 'runId' in trial && trial.runId === run?.runId);
   const judgment = !running && input.current && !trying ? run?.evaluation : null;
   const trouble = running ? null
-    : failed && !fixed ? runTrouble(diagnostics, input.service, failed.again, input.explain, own)
+    : failed && !fixed ? runTrouble(diagnostics, input.service, failed.again, input.explain, input.broken, own)
     : judgment?.outcome === 'failure' ? rejectedTrouble(judgment.summary, task?.stuck)
     : judgment?.outcome === 'inconclusive' ? { ...rejectedTrouble(judgment.summary), kind: 'unchecked' as const, title: uncheckedTrouble.title }
     : input.unchecked && !trying ? uncheckedTrouble : null;

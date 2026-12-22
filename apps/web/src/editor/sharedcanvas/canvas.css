@@ -120,11 +120,14 @@
   background:var(--bg-surface); color:var(--component-accent);
   box-shadow:var(--shadow-node);
 }
-/* 两类组件叠在形状上：做事的立起来（阴影，左边一条执行线的颜色），只给数据的平的、浅底、没有阴影。 */
-.component-assembly.assembly-act { box-shadow:0 1px 2px rgb(17 24 39 / 10%),0 5px 12px rgb(17 24 39 / 10%); }
-.component-assembly.assembly-act::before { content:""; position:absolute; z-index:1; left:0; top:0; bottom:0; width:4px; background:var(--tone-control); pointer-events:none; }
-.component-assembly.assembly-data { border-color:var(--line-soft); background:var(--bg-subtle); box-shadow:none; }
-.assembly-data .component-heading { background:var(--bg-subtle); }
+/* 两类组件要一眼分得开（experience-interview.md 第四节第 16 条）。
+ * 在执行线上做事的：白底的实心卡，立起来（阴影重），四角方，边框和左边的粗条都是执行线的颜色。
+ * 只给数据的（消息这类）：数据线颜色的浅底，没有阴影和竖条，四角圆得多，像贴在画布上的一张纸条。 */
+.component-assembly.assembly-act { border-color:color-mix(in srgb,var(--tone-control) 40%,var(--line)); border-radius:8px; box-shadow:0 1px 2px rgb(17 24 39 / 10%),0 6px 14px rgb(17 24 39 / 13%); }
+.component-assembly.assembly-act::before { content:""; position:absolute; z-index:1; left:0; top:0; bottom:0; width:6px; background:var(--tone-control); pointer-events:none; }
+.component-assembly.assembly-data { border-color:color-mix(in srgb,var(--tone-data) 32%,var(--line)); border-radius:22px; background:color-mix(in srgb,var(--tone-data-soft) 62%,var(--bg-surface)); box-shadow:none; }
+.assembly-data .component-heading { background:transparent; }
+.assembly-data .component-status { border-top-color:color-mix(in srgb,var(--tone-data) 16%,transparent); background:color-mix(in srgb,var(--tone-data-soft) 88%,var(--bg-surface)); }
 .canvas-node[data-unused=true] .component-assembly { opacity:.55; filter:grayscale(.7); }
 .canvas-start-badge { position:absolute; z-index:2; left:0; top:-30px; padding:2px 10px; border-radius:999px; background:var(--tone-control); color:var(--ink-on-accent); font-size:15px; font-weight:600; line-height:1.4; pointer-events:none; }
 .component-heading {
@@ -151,7 +154,10 @@
 .canvas-node[data-state=completed] .component-status-dot { border-color:var(--success); background:var(--success); }
 .canvas-node[data-state=running] .component-status,.canvas-node[data-state=receiving] .component-status { color:var(--accent); background:var(--accent-soft); }
 .canvas-node[data-state=running] .component-assembly,.canvas-node[data-state=receiving] .component-assembly { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent); animation:none; }
-.canvas-node[data-state=failed] .component-status { color:var(--danger-ink); background:var(--danger-soft); }
+.canvas-node[data-state=failed] .component-status { color:var(--danger-ink); background:var(--danger-soft); font-weight:600; }
+/* 运行失败时出问题的那个组件：整个标红，老远就看得见（experience-interview.md 第四节第 14 条）。 */
+.canvas-node[data-state=failed] .component-assembly { border-color:var(--danger); box-shadow:0 0 0 3px color-mix(in srgb,var(--danger),transparent 72%),var(--shadow-node); }
+.canvas-node[data-state=failed] .component-assembly.assembly-act::before { background:var(--danger); }
 .component-status[data-diagnostic=true] { color:var(--warning-ink); background:var(--warning-soft); }
 .canvas-node[data-state=unknown] .component-status,.canvas-node[data-state=interrupted] .component-status { color:var(--warning-ink); background:var(--warning-soft); }
 .react-flow__node.selected .component-assembly { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent),0 0 0 5px color-mix(in srgb,var(--accent) 14%,transparent),0 8px 20px color-mix(in srgb,var(--ink) 10%,transparent); }
@@ -241,7 +247,7 @@
 .canvas-shelf[data-collapsed=true] .canvas-shelf-part > span:not(.canvas-shelf-icon) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 
 /* Toolbar: a pill centred under the surface */
-.canvas-toolbar { position:absolute; z-index:6; left:calc((100% + var(--shelf-inset)) / 2); bottom:16px; transform:translateX(-50%); display:flex; align-items:center; gap:2px; padding:4px; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-pop); font-size:12px; white-space:nowrap; }
+.canvas-toolbar { position:absolute; z-index:6; left:calc((100% + var(--shelf-inset) - var(--side-inset,0px)) / 2); bottom:16px; transform:translateX(-50%); display:flex; align-items:center; gap:2px; padding:4px; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-pop); font-size:12px; white-space:nowrap; }
 .canvas-toolbar-divider { flex:none; width:1px; height:20px; margin:0 4px; background:var(--line); }
 .canvas-layers { display:flex; flex:none; gap:2px; }
 .teaching-canvas .canvas-layers button { height:32px; padding:0 12px; border:0; border-radius:8px; background:transparent; }
@@ -274,14 +280,14 @@
 }
 
 /* Actions for the selected wire, just above the toolbar */
-.canvas-edge-actions { position:absolute; z-index:6; left:calc((100% + var(--shelf-inset)) / 2); bottom:72px; transform:translateX(-50%); display:flex; align-items:center; gap:6px; padding:4px 6px 4px 12px; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-pop); font-size:12px; white-space:nowrap; }
+.canvas-edge-actions { position:absolute; z-index:6; left:calc((100% + var(--shelf-inset) - var(--side-inset,0px)) / 2); bottom:72px; transform:translateX(-50%); display:flex; align-items:center; gap:6px; padding:4px 6px 4px 12px; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-pop); font-size:12px; white-space:nowrap; }
 .teaching-canvas .canvas-edge-actions button { height:28px; padding:0 10px; border:0; border-radius:7px; background:var(--bg-hover); }
 .canvas-edge-actions small { display:inline; color:var(--ink-muted); }
 .teaching-canvas .canvas-edge-actions button.canvas-edge-delete { background:var(--danger-soft); color:var(--danger-ink); }
 .teaching-canvas .canvas-edge-actions button.canvas-edge-delete:hover:not(:disabled) { background:var(--danger-line); }
 
 /* The latest notice, drawn for a moment above the toolbar (and above the wire actions when they show). */
-.teaching-canvas .canvas-toast { position:absolute; z-index:7; left:calc((100% + var(--shelf-inset)) / 2); bottom:72px; translate:-50% 0; max-width:calc(100% - var(--shelf-inset) - 24px); animation-name:canvas-toast; }
+.teaching-canvas .canvas-toast { position:absolute; z-index:7; left:calc((100% + var(--shelf-inset) - var(--side-inset,0px)) / 2); bottom:72px; translate:-50% 0; max-width:calc(100% - var(--shelf-inset) - var(--side-inset,0px) - 24px); animation-name:canvas-toast; }
 .teaching-canvas .canvas-edge-actions + .canvas-toast { bottom:118px; }
 .teaching-canvas .canvas-toast.repair { background:var(--warning-ink); }
 @keyframes canvas-toast { 0% { opacity:0; translate:-50% 6px; } 6%,86% { opacity:1; translate:-50% 0; } 100% { opacity:0; translate:-50% 0; } }
@@ -300,24 +306,39 @@
 .teaching-canvas .canvas-node-actions .canvas-node-inspect { background:var(--accent-soft); color:var(--accent); font-weight:600; }
 .teaching-canvas .canvas-node-actions .canvas-node-delete:hover:enabled { background:var(--danger-soft); color:var(--danger-ink); }
 
+/* 引导正叫学习者双击打开的组件（experience-interview.md 第四节第 13 条）：一圈强调色，一下一下往外散，上面挂一句“双击这里”。
+ * 关了动态效果就只留那一圈，不动。 */
+.react-flow__node.spotlight { z-index:5 !important; }
+.react-flow__node.spotlight :is(.component-assembly,.canvas-group-head) { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent),0 0 0 9px color-mix(in srgb,var(--accent) 22%,transparent),0 10px 24px color-mix(in srgb,var(--ink) 14%,transparent); }
+.react-flow__node.spotlight .canvas-node::after { content:""; position:absolute; inset:-3px; border-radius:16px; pointer-events:none; animation:canvas-spot 1.6s var(--ease) infinite; }
+@keyframes canvas-spot { from { box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent); } to { box-shadow:0 0 0 26px transparent; } }
+.canvas-spot-tag { position:absolute; z-index:3; right:0; top:-34px; padding:3px 12px; border-radius:999px; background:var(--accent); color:var(--ink-on-accent); font-size:16px; font-weight:600; line-height:1.4; white-space:nowrap; pointer-events:none; box-shadow:var(--shadow-node); }
+.canvas-spot-tag::after { content:""; position:absolute; right:22px; bottom:-5px; width:10px; height:10px; background:var(--accent); rotate:45deg; }
+@media (prefers-reduced-motion:reduce) { .react-flow__node.spotlight .canvas-node::after { animation:none; } }
+:root[data-reduce-motion] .react-flow__node.spotlight .canvas-node::after { animation:none; }
+
 /* A port without a wire is drawn hollow; connection feedback colours still take over while wiring. */
 .canvas-port[data-connected=false]:not([data-compatible=true]):not([data-snapped=true]):not([data-invalid=true]) .react-flow__handle::after { background:var(--bg-surface); border-color:var(--component-accent); outline-color:transparent; }
 
 /* Wires thicken under the pointer. Their inline width comes from React, hence the override. */
 .teaching-canvas .react-flow__edge:hover .react-flow__edge-path { stroke-width:3px !important; }
 
-/* 合组（接线和合组细案第五节）：收起的组是一张卡片，展开的组外面一圈浅框。只改画面。 */
+/* 合组（接线和合组细案第五节）：收起的组是一张卡片，展开的组外面一圈浅框。只改画面。
+ * 样式重做过（experience-interview.md 第四节第 16 条）：不用虚线，也不用大灰框。
+ * 收起：一叠实心的卡片，底下露出两层边，一看就知道里面还有几样。
+ * 展开：一块很浅的底色托着组里的组件，细实线，左上角一个小标签管收起、改名、拆开。 */
 .canvas-group-card { --component-accent:var(--ink-muted); }
-.canvas-group-head { flex-direction:column; gap:4px; margin:0 6px; border:2px dashed color-mix(in srgb,var(--ink-muted),transparent 45%); border-radius:16px; background:color-mix(in srgb,var(--workshop-node),var(--ink) 4%); box-shadow:4px 4px 0 -1px var(--workshop-node),4px 4px 0 1px color-mix(in srgb,var(--ink-muted),transparent 70%); text-align:center; }
+.canvas-group-head { flex-direction:column; gap:4px; margin:0 6px; border:1px solid var(--line-strong); border-radius:12px; background:var(--bg-surface); box-shadow:0 6px 0 -2px var(--bg-surface),0 6px 0 -1px var(--line-strong),0 12px 0 -5px var(--bg-surface),0 12px 0 -4px var(--line-strong),0 16px 18px -8px rgb(17 24 39 / 20%); text-align:center; }
 .canvas-group-head strong { font-size:15px; color:var(--workshop-ink); }
 .canvas-group-head small { font-size:12px; color:var(--ink-muted); }
-.canvas-group-stack { width:22px; height:16px; border:2px solid var(--ink-muted); border-radius:4px; box-shadow:4px -4px 0 -2px var(--workshop-node),4px -4px 0 0 var(--ink-muted); }
+.canvas-group-stack { width:22px; height:16px; border:2px solid var(--accent); border-radius:4px; background:var(--accent-soft); box-shadow:4px -4px 0 -2px var(--bg-surface),4px -4px 0 0 color-mix(in srgb,var(--accent) 55%,transparent); }
 .teaching-canvas .canvas-group-port { cursor:default; border-style:dashed; }
 .react-flow__node-groupFrame { pointer-events:none !important; }
-.canvas-group-frame { position:relative; border:1.5px dashed color-mix(in srgb,var(--ink-muted),transparent 50%); border-radius:20px; background:color-mix(in srgb,var(--ink-muted),transparent 94%); }
-.canvas-group-frame header { position:absolute; left:14px; top:8px; display:flex; align-items:center; gap:6px; pointer-events:auto; font-size:12px; }
+.canvas-group-frame { position:relative; border:1px solid color-mix(in srgb,var(--accent) 24%,transparent); border-radius:18px; background:color-mix(in srgb,var(--accent) 5%,transparent); }
+.canvas-group-frame header { position:absolute; left:12px; top:8px; display:flex; align-items:center; gap:2px; padding:2px 4px 2px 12px; border:1px solid var(--line); border-radius:999px; background:var(--bg-surface); box-shadow:var(--shadow-node); pointer-events:auto; font-size:12px; }
 .canvas-group-frame header strong { font-size:13px; color:var(--workshop-ink); margin-right:4px; }
-.teaching-canvas .canvas-group-frame header button { padding:2px 8px; font-size:12px; }
+.teaching-canvas .canvas-group-frame header button { height:24px; padding:0 8px; border:0; border-radius:999px; background:transparent; color:var(--accent-ink); font-size:12px; }
+.teaching-canvas .canvas-group-frame header button:hover:enabled { background:var(--accent-soft); }
 .teaching-canvas .canvas-group-action { height:30px; padding:0 10px; font-size:12px; white-space:nowrap; }
 .canvas-group-naming label { display:flex; align-items:center; gap:6px; }
 .canvas-group-naming input { height:28px; width:12em; padding:0 8px; border:1px solid var(--line); border-radius:7px; background:var(--bg-surface); color:inherit; }

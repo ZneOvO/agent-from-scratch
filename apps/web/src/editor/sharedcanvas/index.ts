@@ -1,4 +1,4 @@
-export { TeachingCanvas } from './TeachingCanvas';
+export { TeachingCanvas, CanvasSurroundings } from './TeachingCanvas';
 export type { TeachingCanvasProps, CanvasChange, CanvasLocation, CanvasPlacement, CanvasTransactionHandle } from './TeachingCanvas';
 export { emptyCanvas, parseCanvasDocument, defaultConfig, nodeObservations } from './state';
 export type { CanvasDocument, CanvasObservation } from './state';

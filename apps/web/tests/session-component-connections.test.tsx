@@ -157,24 +157,23 @@ it('L5 automatically migrates after tutorial unlock, exposes parameters, reopens
   await waitFor(() => expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(2));
   expect((await read()).outputBudgetMigration).toBeUndefined(); expect((await read()).solution).toEqual(original.solution);
   ui.rerender(<SessionWorkspace page={levelFivePage} {...props} />);
-  await ui.findByRole('button', { name: '改回原来的值' });
+  await waitFor(async () => expect((await read()).outputBudgetMigration?.state).toBe('upgraded'));
+  // 调好了不通知（experience-interview.md 第四节第 8 条）。
+  expect(ui.queryByText(/单次回复上限已调到/)).toBeNull(); expect(ui.queryByRole('region', { name: '回复上限调整提示' })).toBeNull();
   expect((await read()).solution.agents[0]!.flow.nodes.filter(n => n.kind === 'llm.call').map(n => n.config.maxOutputTokens)).toEqual([32768, 32768]);
   fireEvent.click(ui.getByRole('tab', { name: '接线' })); fireEvent.click(ui.container.querySelector('[data-configure-model="call"]')!);
   await ui.findByRole('dialog'); expect(ui.getByLabelText('单次回复上限').closest('details')!.open).toBe(true);
   fireEvent.click(ui.getByRole('button', { name: '回到接线' }));
   const migrated = await read(); ui.unmount();
   const reopened = render(<SessionWorkspace page={levelFivePage} {...props} initialDraft={migrated} />);
-  const undo = await reopened.findByRole('button', { name: '改回原来的值' });
-  await waitFor(() => expect(undo.hasAttribute('disabled')).toBe(false)); fireEvent.click(undo);
-  await waitFor(async () => expect((await read()).outputBudgetMigration?.state).toBe('undone'));
-  expect((await read()).solution).toEqual(original.solution); expect((await read()).editorState.fieldValues.budgetPolicy).toBeUndefined();
+  // 再打开不会重调一遍，也不通知；已有的会话存档不动。
+  await reopened.findByRole('tab', { name: '接线' }); await act(async () => { await Promise.resolve(); });
+  expect(reopened.queryByText(/单次回复上限已调到/)).toBeNull(); expect(await read()).toEqual(migrated);
   expect(await sessionStore.read(controller.workspaceId, a.agentSessionId)).toEqual(archive);
-  const undone = await read(); reopened.unmount(); const again = render(<SessionWorkspace page={levelFivePage} {...props} initialDraft={undone} />);
-  await again.findByText(/已改回原来的值/); expect((await read()).solution).toEqual(original.solution);
   expect(wire.requests).toHaveLength(0);
 });
 
-it('L5 budget save failure rolls back all fields; retry succeeds and later semantic edits permanently invalidate undo', async () => {
+it('L5 budget save failure rolls back all fields; retry succeeds and later semantic edits stay with the learner', async () => {
   const h = connectionFixture(officialConnection(), [officialConnection()]); vi.stubGlobal('fetch', h.transport);
   const { services, controller } = await opened(h);
   const original = draft(); delete original.outputBudgetMigration;
@@ -183,12 +182,12 @@ it('L5 budget save failure rolls back all fields; retry succeeds and later seman
   vi.spyOn(services.store, 'saveDraft').mockResolvedValueOnce({ status: 'failed', diagnostics: [] });
   const ui = render(<SessionWorkspace page={levelFivePage} services={services} level={getLevel('session-control', VERSIONS.level)!} initialDraft={saved.draft} controller={controller} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
   await ui.findByText('回复上限的调整没保存上，原来的设置没变。请重试。'); expect(await read()).toEqual(saved.draft);
-  fireEvent.click(ui.getByRole('button', { name: '重试调整回复上限' })); await ui.findByRole('button', { name: '改回原来的值' });
+  fireEvent.click(ui.getByRole('button', { name: '重试调整回复上限' })); await waitFor(async () => expect((await read()).outputBudgetMigration?.state).toBe('upgraded'));
+  expect(ui.queryByRole('button', { name: '重试调整回复上限' })).toBeNull();
   fireEvent.click(ui.getByRole('tab', { name: '接线' }));
   fireEvent.change(ui.getByLabelText('每次运行最多调用模型'), { target: { value: '3' } });
   await waitFor(async () => expect((await read()).outputBudgetMigration?.state).toBe('invalidated'));
-  // A later semantic edit makes the undo impossible; the notice then asks nothing and goes away.
-  expect(ui.queryByRole('button', { name: '改回原来的值' })).toBeNull(); expect((await read()).editorState.fieldValues.sessionBudget).toBe(3);
+  expect((await read()).editorState.fieldValues.sessionBudget).toBe(3);
 });
 
 it('L5 waits for a real controller run and its durable stop, then migrates without changing the old run or accepted inputs', async () => {
@@ -199,11 +198,11 @@ it('L5 waits for a real controller run and its durable stop, then migrates witho
   const runId = controller.getSnapshot().run!.connection.runId, calls = wire.requests.length;
   const read = async () => (await (await services.store.db).get('drafts', saved.draft.draftId))!;
   const ui = render(<SessionWorkspace page={levelFivePage} services={services} level={getLevel('session-control', VERSIONS.level)!} initialDraft={saved.draft} controller={controller} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
-  expect(controller.getSnapshot().canEdit).toBe(false); expect(ui.queryByRole('button', { name: '改回原来的值' })).toBeNull();
+  expect(controller.getSnapshot().canEdit).toBe(false); expect(ui.queryByRole('button', { name: '重试调整回复上限' })).toBeNull();
   expect(await read()).toEqual(saved.draft);
   await act(async () => { await controller.stop(); held.release(); await page.settle(); });
   const stopped = await sessionStore.read(controller.workspaceId, session.agentSessionId);
-  await ui.findByRole('button', { name: '改回原来的值' });
+  await waitFor(async () => expect((await read()).outputBudgetMigration?.state).toBe('upgraded'));
   expect((await read()).solution.agents[0]!.flow.nodes.filter(n => n.kind === 'llm.call').map(n => n.config.maxOutputTokens)).toEqual([32768, 32768]);
   expect(await sessionStore.read(controller.workspaceId, session.agentSessionId)).toEqual(stopped);
   expect(controller.getSnapshot().run?.connection.runId).toBe(runId); expect(wire.requests).toHaveLength(calls);

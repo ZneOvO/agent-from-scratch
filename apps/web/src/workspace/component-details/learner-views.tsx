@@ -136,7 +136,7 @@ export function diagnosticText(d: { code: string; message: string; nodeId?: stri
     case 'PORT_DIRECTION': return `${name} 的“${port}”方向接反了：线要从右边的输出连到左边的输入。`;
     case 'UNKNOWN_PORT': return `${name || '有个组件'} 上有一根线连到了不存在的端口，删掉这根线后重新连。`;
     case 'NODE_CONFIG': return `${name || '有个组件'} 里有多余的设置，删掉这个组件后重新加一个。`;
-    default: return /[一-鿿]/.test(d.message) ? d.message : `${name ? `${name}：` : ''}这里有个问题。打开“显示开发信息”可以看到原始说明。`;
+    default: return /[一-鿿]/.test(d.message) ? d.message : `${name ? `“${name}”` : '这里'}出了一个还没有中文说明的问题（代码 ${d.code}）。${name ? '双击它，核对它的设置和连线。' : '核对一下各个组件的设置和连线。'}`;
   }
 }
 
