@@ -10,42 +10,43 @@ export type JsonValue = null | boolean | number | string | JsonValue[] | { [key:
 export type JsonObject = { [key: string]: JsonValue };
 /** Run before Zod's JSON/record transforms, which otherwise silently skip own __proto__ keys. */
 export const JsonInputGuardSchema = z.unknown().superRefine((value, ctx) => {
-  const visited = new WeakSet<object>();
-  function visit(current: unknown, path: (string | number)[]): void {
+  const visited = new WeakSet<object>(), path: (string | number)[] = [];
+  function visit(current: unknown): void {
     if (current === null || typeof current !== 'object' || visited.has(current)) return;
     visited.add(current);
+    const list = Array.isArray(current);
     for (const key of Object.keys(current)) {
-      const field = Array.isArray(current) && /^(0|[1-9]\d*)$/.test(key) ? Number(key) : key;
-      const fieldPath = [...path, field];
-      if (key === '__proto__') {
-        ctx.addIssue({ code: 'custom', path: fieldPath, message: 'JSON_RESERVED_KEY: own __proto__ properties cannot be represented safely' });
-      } else {
-        const child: unknown = Object.getOwnPropertyDescriptor(current, key)?.value;
-        visit(child, fieldPath);
-      }
+      const child: unknown = key === '__proto__' ? undefined : Object.getOwnPropertyDescriptor(current, key)?.value;
+      if (key !== '__proto__' && (child === null || typeof child !== 'object')) continue;
+      path.push(list && /^(0|[1-9]\d*)$/.test(key) ? Number(key) : key);
+      if (key === '__proto__') ctx.addIssue({ code: 'custom', path: [...path], message: 'JSON_RESERVED_KEY: own __proto__ properties cannot be represented safely' });
+      else visit(child);
+      path.pop();
     }
   }
-  visit(value, []);
+  visit(value);
 });
 export const JsonValueSchema: z.ZodType<JsonValue> = JsonInputGuardSchema.pipe(z.json());
-export const JsonObjectSchema = JsonInputGuardSchema.pipe(z.record(z.string(), JsonValueSchema));
+/** The guard has already walked the whole tree, so the values only need the JSON check, not the guard again. */
+export const JsonObjectSchema = JsonInputGuardSchema.pipe(z.record(z.string(), z.json() as z.ZodType<JsonValue>));
 
 /** Serializable data is extensible only within the registered kind/version's validator. */
-export const NonSensitiveJsonSchema = JsonValueSchema.superRefine((value, ctx) => {
-  const forbidden = /^(?:api[_-]?key|secret|password|authorization|access[_-]?token|refresh[_-]?token|session[_-]?token|credential[_-]?ref|cookie|set-cookie)$/i;
-  function visit(current: JsonValue, path: (string | number)[]): void {
-    if (Array.isArray(current)) current.forEach((item, i) => visit(item, [...path, i]));
-    else if (current && typeof current === 'object') for (const [key, child] of Object.entries(current)) {
-      if (forbidden.test(key)) ctx.addIssue({ code: 'custom', path: [...path, key], message: 'SENSITIVE_FIELD: use the explicit credentials channel' });
-      visit(child, [...path, key]);
+const FORBIDDEN_KEY = /^(?:api[_-]?key|secret|password|authorization|access[_-]?token|refresh[_-]?token|session[_-]?token|credential[_-]?ref|cookie|set-cookie)$/i;
+/** The value is already checked JSON; this only looks for keys that may hold credentials. */
+function refuseSensitiveKeys(value: JsonValue, ctx: z.RefinementCtx): void {
+  const path: (string | number)[] = [];
+  function visit(current: JsonValue): void {
+    if (Array.isArray(current)) for (let i = 0; i < current.length; i++) { path.push(i); visit(current[i]!); path.pop(); }
+    else if (current && typeof current === 'object') for (const key of Object.keys(current)) {
+      path.push(key);
+      if (FORBIDDEN_KEY.test(key)) ctx.addIssue({ code: 'custom', path: [...path], message: 'SENSITIVE_FIELD: use the explicit credentials channel' });
+      visit(current[key]!); path.pop();
     }
   }
-  visit(value, []);
-});
-export const NonSensitiveObjectSchema = JsonObjectSchema.superRefine((value, ctx) => {
-  const parsed = NonSensitiveJsonSchema.safeParse(value);
-  if (!parsed.success) for (const issue of parsed.error.issues) ctx.addIssue({ code: 'custom', path: issue.path, message: issue.message });
-});
+  visit(value);
+}
+export const NonSensitiveJsonSchema = JsonValueSchema.superRefine(refuseSensitiveKeys);
+export const NonSensitiveObjectSchema = JsonObjectSchema.superRefine(refuseSensitiveKeys);
 export const EndpointSchema = z.url().superRefine((value, ctx) => {
   if (!URL.canParse(value)) return;
   const url = new URL(value);
