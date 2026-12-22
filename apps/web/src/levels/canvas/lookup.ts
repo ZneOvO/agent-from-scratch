@@ -73,7 +73,7 @@ export const lookupEntries = (service: string, levelId = 'connect-model'): reado
   { title: '申请 API key', group: '接上模型', text: keyHelp(service) },
   API_DOCS_ENTRY,
   { title: '电话打不通怎么办', group: '接上模型', text: `401 是 key 不对，重新粘贴一次。402 是没有余额，去${spaced(service)}平台充值。429 是太频繁，等一会儿。连不上就检查网络。` },
-  { title: '花多少钱', group: '花钱和 token', text: '按 token 收费，输入和输出分开算，价格在服务商的网站上查。只有点“运行”才花钱；连接、改画布和核对都不花。想省一点，就在信里写清要多长。' },
+  { title: '花多少钱', group: '花钱和 token', text: '按 token 收费，输入和输出分开算，价格在服务商的网站上查。点“运行”花钱；第一关接电话线时打的那次招呼，也花一点点。改画布和核对都不花。想省一点，就在信里写清要多长。' },
   SHORT_LETTER_TOKENS,
   { title: '换别家模型', group: '接上模型', text: '双击 LLM Call，在“模型服务”里选一家，地址会自动填好。模型名称要照那家的 API 文档填，不是网页上看到的产品名；文档的网址在“API 文档在哪看”里。' },
   { title: '记住连接和凭据文件', group: '接上模型', text: 'key 默认只留在这个页面里，刷新就没了。勾“记住连接”会存在这个浏览器里，没有加密，公用电脑别勾。“导出凭据文件”里的 key 是明文，自己保管好。' },

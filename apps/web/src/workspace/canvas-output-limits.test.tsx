@@ -54,6 +54,10 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+/** 打招呼的请求。 */
+const greets = (path: string) => path.endsWith('/connection-greet');
+/** 等一会儿：该出来的早就出来了。 */
+const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 1200)));
 /** 自动调整做完没有通知了，测试看存下来的记录。 */
 const upgraded = (load: () => Promise<CanvasLearningDraft>) => waitFor(async () => expect((await load()).outputBudgetMigration?.state).toBe('upgraded'));
 
@@ -114,7 +118,7 @@ it('shows a legacy L3 draft value unchanged and restores its legacy warning when
 
 it('第一关先放开场剧情，再介绍 LLM Call；连上模型以后有人打来应聘，选好了她就到岗，弹出完成页；引导里能重看完成页和开场', async () => {
   localStorage.clear();
-  const { view } = await openWorkbench('connect-model', [256], false, false, false, 1);
+  const { view, openModel, saveModel, h, load } = await openWorkbench('connect-model', [256], false, false, false, 1);
   const title = () => view.queryByRole('dialog')?.querySelector('h2')?.textContent ?? null;
   await waitFor(() => expect(title()).toBe('第一关 · 开业第一天'));
   fireEvent.click(view.getByRole('button', { name: '跳过' }));
@@ -126,7 +130,11 @@ it('第一关先放开场剧情，再介绍 LLM Call；连上模型以后有人�
   expect(view.container.querySelector('.canvas-shelf-part[data-flash]')?.getAttribute('data-add')).toBe('llm.call');
   const card = () => view.container.querySelector('.guide-staff .employee-card');
   expect(card()?.querySelector('.employee-name')?.textContent).toBe('电话那头还没有人');
-  await waitFor(() => expect(title()).toBe('电话响了，有人来应聘'), { timeout: 3000 });
+  // 连着还不算接通：打过招呼、收到回话，电话才响。回话照原样放在引导里，写着是哪个模型回的，也不进聊天记录。
+  await settle(); expect(title()).toBeNull(); expect(h.calls.filter(greets)).toHaveLength(0); expect(view.container.querySelector('.guide-announce')?.textContent).toContain('打开设置');
+  await openModel('model-0'); await saveModel(); expect(h.calls.filter(greets)).toHaveLength(1);
+  await waitFor(() => expect(view.container.querySelector('.guide-rail')?.textContent).toContain('听得到，您请说。')); expect(view.container.querySelector('.guide-rail')?.textContent).toContain('这是 fixture-model 回的。'); expect(title()).toBeNull(); expect((await load()).history).toEqual([]);
+  await waitFor(() => expect(title()).toBe('电话响了，有人来应聘'), { timeout: 6000 });
   fireEvent.click(view.getByRole('radio', { name: /Gemini/ })); fireEvent.click(view.getByRole('button', { name: '就是她了' })); expect(title()).toBe('认识一下 Gemini');
   fireEvent.click(view.getByRole('button', { name: '跳过' })); expect(card()?.querySelector('.employee-name')?.textContent).toBe('Gemini');
   await waitFor(() => expect(card()?.querySelector('.employee-bubble > span')?.textContent).toBe('到岗了！第一通电话得您打过来。'));
@@ -140,6 +148,23 @@ it('第一关先放开场剧情，再介绍 LLM Call；连上模型以后有人�
   // 完成页上点一下就进下一个任务，不用再去引导里点。
   fireEvent.click(view.getByRole('button', { name: '再看一遍完成页' })); fireEvent.click(within(view.getByRole('dialog')).getByRole('button', { name: '下一个任务：回第一封信' }));
   await waitFor(() => expect(view.container.querySelector('.guide-announce')?.textContent).toContain('任务 2 · 第'));
+});
+
+it('第一关任务 1 没打通：卡片说清怎么改，不盖章，也没人来应聘；改好再存，旧的红框先收掉，再打一次', async () => {
+  const { view, openModel, h } = await openWorkbench('connect-model', [256], false, false, false, 1), rail = () => view.container.querySelector('.guide-rail')?.textContent ?? '', phase = () => view.container.querySelector('.connection-phase')?.textContent, card = () => view.container.querySelector('.guide-trouble')?.textContent ?? '';
+  h.phone.answer = { ok: false, diagnostics: [{ code: 'CREDENTIAL_INVALID', message: '服务商不认这个 key。', source: 'provider', severity: 'error', path: [], retryable: false }] };
+  await openModel('model-0'); fireEvent.click(view.getByRole('button', { name: '保存并连接' })); await waitFor(() => expect(phase()).toBe('key 不对')); fireEvent.click(view.getByRole('button', { name: '关闭组件详情' }));
+  await waitFor(() => expect(card()).toContain('这通没打通：401，API key 不对')); expect(card()).toContain('保存并连接'); expect(rail()).not.toContain('线通了'); expect(rail()).toContain('卡住了。401：API key 不对'); expect(view.container.textContent).not.toContain('已连接');
+  await settle(); expect(view.queryByRole('dialog')).toBeNull();
+  // 同一个连接再存一次：打着的时候红框已经收了，打通了才说已连接。
+  h.phone.answer = { ok: true, reply: '在呢。', model: 'fixture-model' }; await openModel('model-0'); fireEvent.click(view.getByRole('button', { name: '保存并连接' })); await waitFor(() => expect(card()).toBe('')); expect(phase()).not.toBe('key 不对');
+  await waitFor(() => expect(phase()).toBe('已连接')); fireEvent.click(view.getByRole('button', { name: '关闭组件详情' })); expect(rail()).toContain('在呢。'); expect(h.calls.filter(greets)).toHaveLength(2);
+  await waitFor(() => expect(view.queryByRole('dialog', { name: '任务 1 完成' })).toBeTruthy(), { timeout: 8000 });
+}, 30_000);
+
+it.each([['connect-model', 2], ['compose-messages', 1], ['build-loop', 1]] as const)('%s 任务 %i 重新连接照旧只保存，不发消息', async (levelId, task) => {
+  const { openModel, saveModel, view, h } = await openWorkbench(levelId, [256], false, false, false, task);
+  await openModel('model-0'); expect(view.getByRole('region', { name: '模型连接' }).textContent).toContain('这里只保存，不发消息'); await saveModel(); expect(h.calls.filter(greets)).toHaveLength(0);
 });
 
 it('Ctrl+Enter presses Run, but not while typing in the details panel or while a dialog holds the page', async () => {

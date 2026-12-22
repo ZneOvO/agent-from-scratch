@@ -3,6 +3,7 @@
 import { TOOL_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
 import { COMPOSE_FORMAT } from '../../../../../packages/levels/src/compose-messages';
 import { ASKED, LATEST, SENT, capable, fed, groupWith, has, peeked, saw, tried, wired } from './guide';
+import { PLAIN_BADGE, STACK, STACK_NAME, withoutBadgeLine } from './handover';
 import type { GuidePort, GuideSituation, GuideTip, GuideWire, GuidedLevel } from './guide';
 import { BADGE_FIELD, FIELDS } from './level-02';
 import { levelThreeReaction } from './level-03-story';
@@ -19,7 +20,7 @@ const requestOut: GuideWire = { from: port(MODEL, 'toolRequests'), to: port(USE,
 const resultOut: GuideWire = { from: port(USE, 'results'), to: port(OUTPUT, 'toolResults') };
 const answerPort = port(OUTPUT, 'text');
 /** 导入时换掉登记单格式的那一句。演示里“帮我做这一步”填的就是它。 */
-export const PLAIN_BADGE = '你叫{员工}，在 AI 驿站接待客人，回答寄信的问题。';
+export { PLAIN_BADGE };
 const plain = (system: string): boolean => !system.includes('JSON');
 /** 工牌上没有上一关的登记单格式了。粗略看有没有“JSON”：上一关只有那段格式要求里有这个词。 */
 export const formatCleared = ({ system }: GuideSituation): boolean => plain(system);
@@ -28,19 +29,20 @@ export function withoutFormat(old: string): string {
   const about = ['JSON', '代码块', '代码围栏', ...FIELDS];
   return old.replaceAll(COMPOSE_FORMAT, '').split(/(?<=[。！？!?\n])/).filter(sentence => !about.some(word => sentence.includes(word))).join('');
 }
+/** 演示里替他换：上一关给的那一段格式和那句“你叫……”都换掉，他自己加的话留着。 */
+const cleared = (old: string): string => withoutBadgeLine(withoutFormat(old));
 /** 打开“系统提示”，贴着那一栏说怎么换。学习者自己换：说清换掉哪些，他自己写的留着。 */
 const PLAIN_TIP: GuideTip = {
   at: BADGE_FIELD, title: '换掉登记单的格式',
-  lines: [`用这句换掉原来的话：${PLAIN_BADGE}`, '您自己加过别的规矩，就留着，只删说 JSON 的那一段。', '改好关掉，会自动保存。'],
+  lines: [`用这句换掉原来的话：${PLAIN_BADGE}`, '您自己加过别的规矩，就留着，只删说 JSON 的那一段。'],
   copy: PLAIN_BADGE, filled: element => element instanceof HTMLTextAreaElement && element.value.trim() !== '' && plain(element.value),
 };
 const canRequest = ({ graph }: GuideSituation): boolean => capable(graph, 'toolCalls');
 const BEFORE = [INPUT, SYSTEM, HISTORY, COMPOSE, MODEL, OUTPUT], FORM_KINDS = [...BEFORE, TOOLS], ALL = [...FORM_KINDS, USE];
-/** 带着合的第一组（接线和合组细案第六节）：只管把消息叠好的四样，叫“叠好的消息”，不和里面的消息组装重名。 */
-const STACK = [INPUT, HISTORY, SYSTEM, COMPOSE], STACK_NAME = '叠好的消息';
+// 带着合的第一组是“叠好的消息”（接线和合组细案第六节），在 handover.ts。
 const stacked = (now: GuideSituation): boolean => now.grouped || Boolean(groupWith(now.graph, now.groups, STACK));
 const stackPeeked = (now: GuideSituation): boolean => now.grouped || peeked(now.graph, now.groups, STACK);
-const GROUP_STEP = { id: 'group', text: '把消息那一段合成一组', hint: '这一关还要放借阅单和跑腿的。本轮用户消息、历史消息、系统提示、消息组装只管把消息叠好，以后不常动。按住 Shift 点这四样，点“合成一组”，名字用“叠好的消息”。', brief: '按住 Shift 点消息那四样，再点“合成一组”。', help: { does: 'group', kinds: STACK, name: STACK_NAME } } as const;
+const GROUP_STEP = { id: 'group', text: '把消息那一段合成一组', hint: '这一关还要放借阅单和跑腿的。本轮用户消息、历史消息、系统提示、消息组装只管把消息叠好，以后不常动。按住 Shift 点这四样，点“合成一组”，名字用“叠好的消息”。', brief: '按住 Shift 点：本轮用户消息、历史消息、系统提示、消息组装，再点“合成一组”。', help: { does: 'group', kinds: STACK, name: STACK_NAME } } as const;
 const PEEK_STEP = { id: 'peek', text: '双击这一组，看看里面，再收起来', hint: '里面原样都在。合不合，她收到的消息一个字都不差。', help: { does: 'peek', kinds: STACK } } as const;
 /** 任务的编号，导入算第 1 个。问题清单和插步都按它数。 */
 const INTRO = 1, FORM = 2, FILL = 3, FETCH = 4, FINAL = 5;
@@ -59,6 +61,8 @@ export const levelThree: GuidedLevel = {
   },
   shelfNote: task => task === INTRO ? '听完她怎么答，组件箱会多出新东西。' : task === FORM ? '下一个任务不加新组件。' : task === FILL ? '下一个任务会多出“Tool Use”。' : '这一关就这八样。',
   grouping: STACK,
+  // LLM Call 上的两个新接口，讲到了才露出来：看完“工具定义”的介绍露出“工具定义”，看完 Tool Use 的介绍、或者到“她填单子”，再露出“工具请求”。
+  newPorts: [{ from: FORM, after: TOOLS }, { from: FORM, after: USE }],
   problems: [
     { id: 'unread', text: '她没看过资料就答', appears: { after: INTRO }, solvedBy: FILL, notes: [{ after: FORM, text: '单子印好了，还得她会填。' }] },
     { id: 'fetch', text: '单子填了，没人去取', appears: { task: FILL, step: 'run' }, solvedBy: FETCH },
@@ -72,7 +76,7 @@ export const levelThree: GuidedLevel = {
       opens: BEFORE, fresh: [],
       figure: () => [],
       steps: [
-        { id: 'clear-format', text: '把工牌上登记单的格式要求删掉', hint: '上一关的 JSON 要求还在，留着她会照格式乱写。双击“系统提示”，换成旁边给的那一句。', brief: '双击“系统提示”，换成旁边给的那一句。', tip: PLAIN_TIP, help: { does: 'write', kind: SYSTEM, text: PLAIN_BADGE, strip: withoutFormat }, done: formatCleared },
+        { id: 'clear-format', text: '把工牌上登记单的格式要求删掉', hint: '上一关的 JSON 要求还在，留着她会照格式乱写。双击“系统提示”，换成旁边给的那一句。', brief: '双击“系统提示”，换成旁边给的那一句。', tip: PLAIN_TIP, help: { does: 'write', kind: SYSTEM, text: PLAIN_BADGE, strip: cleared }, done: formatCleared },
         { id: 'try-mailing', text: '点“运行”，听听她怎么答', hint: '客人把《寄信须知》的网址写在信里了。这一次不核对，跑完就算。', trial: { key: 'mailing' }, help: { does: 'run' }, done: tried('mailing') },
         {
           id: 'look', text: '看看她这次收到了什么', hint: '不管她答了什么，她都没打开过这个网址。双击 LLM Call，点“本轮详情”：里面只有工牌和客人的信，没有《寄信须知》的原文。她说的数是从哪来的，您没法知道。', brief: '双击 LLM Call，点“本轮详情”。里面没有《寄信须知》的原文。',
@@ -100,7 +104,7 @@ export const levelThree: GuidedLevel = {
         { id: 'wire-form', text: '把借阅单交给电话线', hint: '工具定义的“工具定义”→ LLM Call 的“工具定义”。', wire: formIn, help: { does: 'wire', wire: formIn }, done: ({ graph }) => wired(graph, formIn) },
         {
           id: 'capability', text: '让她能填单子', hint: '双击 LLM Call，在“需要模型支持”里勾上“能提出工具请求”。',
-          tip: { at: '[data-coach="toolCalls"]', title: '勾上这一项', lines: ['不勾，模型不会填借阅单。勾好关掉，会自动保存。'], filled: element => element.querySelector('input')?.checked === true },
+          tip: { at: '[data-coach="toolCalls"]', title: '勾上这一项', lines: ['不勾，模型不会填借阅单。'], filled: element => element.querySelector('input')?.checked === true },
           help: { does: 'capability', capability: 'toolCalls' }, done: canRequest,
         },
       ],
@@ -136,7 +140,7 @@ export const levelThree: GuidedLevel = {
         { id: 'run', text: '点“运行”，和导入那次比一比', hint: '对照栏里一边是她导入时说的，一边是取回的《寄信须知》原文。现在说得出是哪儿写的了。', help: { does: 'run' }, done: ({ passed }) => passed },
         {
           id: 'look', text: '看看取回了什么', hint: '双击 Tool Use，点“本轮详情”。',
-          look: { id: 'look', at: `${LATEST}.detail-conversation`, title: '取回来的原文', lines: ['上面是单子，下面是取回的《寄信须知》。是程序去取的，她还没看过。', '想看全文：点开“内容”，再点“展开全文”。'] },
+          look: { id: 'look', at: `${LATEST}.detail-conversation`, title: '取回来的原文', lines: ['上面是单子，下面是取回的《寄信须知》。是程序去取的，她还没看过。', '这里先放了开头几段，想看全文就点“看全文”。'] },
           help: { does: 'open', kind: USE, tab: 'latest' }, done: saw('look'),
         },
       ],
@@ -165,7 +169,7 @@ export const levelThree: GuidedLevel = {
     { id: 'repair-stack', from: 1, text: '把叠好的消息接回电话线', hint: '消息组装的“消息列表”→ LLM Call 的“消息列表”。', wire: stackIn, help: { does: 'wire', wire: stackIn }, needed: ({ graph }) => !wired(graph, stackIn), done: () => false },
     // 任务 3 起回答不再接到出口，换成取回的资料。
     { id: 'repair-answer', from: 1, until: FILL, text: '把回答接回出口', hint: '从 LLM Call 右边的“文本”，拖到“实际输出”左边的“文本”。', wire: answerOut, help: { does: 'wire', wire: answerOut }, needed: ({ graph }) => !wired(graph, answerOut), done: () => false },
-    { id: 'repair-format', from: FORM, text: '把登记单的格式从工牌上删掉', hint: '工牌上又有了 JSON 要求。双击“系统提示”，换成旁边给的那一句。', tip: PLAIN_TIP, help: { does: 'write', kind: SYSTEM, text: PLAIN_BADGE, strip: withoutFormat }, needed: now => !formatCleared(now), done: () => false },
+    { id: 'repair-format', from: FORM, text: '把登记单的格式从工牌上删掉', hint: '工牌上又有了 JSON 要求。双击“系统提示”，换成旁边给的那一句。', tip: PLAIN_TIP, help: { does: 'write', kind: SYSTEM, text: PLAIN_BADGE, strip: cleared }, needed: now => !formatCleared(now), done: () => false },
     // 任务 1 搭的借阅单。
     { id: 'repair-form', from: FILL, text: '把“工具定义”放回画布', hint: '借阅单不在了，她不知道还能借东西。', help: { does: 'add', kinds: [TOOLS] }, needed: ({ graph }) => !has(graph, TOOLS), done: () => false },
     { id: 'repair-confirm', from: FILL, text: '重新确认工具定义', hint: '工具定义改过，还没确认。双击它，点“编辑工具定义”，四项填好再点“确认工具定义”。', help: { does: 'tool' }, needed: ({ tool }) => !tool, done: () => false },

@@ -21,7 +21,7 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   // 第一关
   'llm.call': {
     title: 'LLM Call',
-    like: '电话线。电话那头是大语言模型（LLM），会读会写的程序。您的话从左边进去，回答从右边出来。接线不花钱，打电话才花。',
+    like: '电话线。电话那头是大语言模型（LLM），会读会写的程序。您的话从左边进去，回答从右边出来。每打一次电话，都花一点话费。',
     takes: [
       { port: 'text', text: '要交给模型的一句话，比如客人的信。' },
       { port: 'messages', text: '叠好、标好谁说的一叠消息：工牌、聊天记录、新来的信。' },

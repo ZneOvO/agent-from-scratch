@@ -3,6 +3,7 @@
 import { COMPOSE_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
 import { COMPOSE_FORMAT } from '../../../../../packages/levels/src/compose-messages';
 import { SENT, fed, has, saw, tried, wired } from './guide';
+import { BADGE_LINE } from './handover';
 import type { GuidePort, GuideSituation, GuideTip, GuideWire, GuidedLevel } from './guide';
 import { levelTwoReaction } from './level-02-story';
 
@@ -15,7 +16,7 @@ const stackIn: GuideWire = { from: port(COMPOSE, 'messages'), to: port(MODEL, 'm
 const answerOut: GuideWire = { from: port(MODEL, 'text'), to: port(OUTPUT, 'text') };
 const oldLine = port(MODEL, 'text');
 /** 写好名字那一句。演示里“帮我做这一步”填的就是它。 */
-export const BADGE_LINE = '你叫{员工}，在 AI 驿站接待客人。';
+export { BADGE_LINE };
 /** 登记单的四个字段，写在格式要求里。第三关去掉这段格式时也认它们。 */
 export const FIELDS: readonly string[] = ['destination', 'timesPerWeek', 'lettersPerTime', 'reminders'];
 const formatted = (system: string): boolean => FIELDS.every(field => system.includes(field));
@@ -26,7 +27,7 @@ export const BADGE_FIELD = 'textarea[aria-label="系统提示"]';
 /** 打开“系统提示”，贴着那一栏说怎么写格式。学习者自己写：接在后面，原来的话一句不动。 */
 const FORMAT_TIP: GuideTip = {
   at: BADGE_FIELD, title: '把格式接在后面',
-  lines: ['接在原来的话后面，另起一行。原来写的都留着。', `照抄这段就行：${COMPOSE_FORMAT}`, '写好关掉，会自动保存。'],
+  lines: ['接在原来的话后面，另起一行。原来写的都留着。', `照抄这段就行：${COMPOSE_FORMAT}`],
   copy: COMPOSE_FORMAT, filled: element => element instanceof HTMLTextAreaElement && formatted(element.value),
 };
 const named = ({ system, staff }: GuideSituation) => staff !== '' && system.includes(staff);
@@ -45,7 +46,7 @@ export const levelTwo: GuidedLevel = {
     [HISTORY]: [{ beside: COMPOSE, side: 'left' }, { beside: INPUT, side: 'below' }, { beside: COMPOSE, side: 'below' }],
   },
   // LLM Call 的“消息列表”接的是消息组装：没介绍过组装，先不露出来。
-  newPorts: { from: BADGE, after: COMPOSE },
+  newPorts: [{ from: BADGE, after: COMPOSE }],
   shelfNote: task => task === INTRO ? '听完她怎么答，组件箱会多出新东西。' : task === BADGE ? '下一个任务会多出“历史消息”。' : '这一关就这六样。',
   problems: [
     { id: 'who', text: '她不知道自己是谁、在哪上班', appears: { after: INTRO }, solvedBy: BADGE },
@@ -80,7 +81,7 @@ export const levelTwo: GuidedLevel = {
         { id: 'add-parts', text: '放上“系统提示”和“消息组装”', hint: '组装放在 LLM Call 左边，信和工牌都先交给它。', help: { does: 'add', kinds: [SYSTEM, COMPOSE] }, done: ({ graph }) => has(graph, SYSTEM) && has(graph, COMPOSE) },
         {
           id: 'name', text: '在工牌上写她的名字', hint: `双击“系统提示”，写一句：${BADGE_LINE}`,
-          tip: { at: BADGE_FIELD, title: '写一句她是谁', lines: [`照抄这句就行：${BADGE_LINE}`, '写好关掉，会自动保存。'], copy: BADGE_LINE, filled: (element, staff) => element instanceof HTMLTextAreaElement && element.value.includes(staff) },
+          tip: { at: BADGE_FIELD, title: '写一句她是谁', lines: [`照抄这句就行：${BADGE_LINE}`], copy: BADGE_LINE, filled: (element, staff) => element instanceof HTMLTextAreaElement && element.value.includes(staff) },
           help: { does: 'write', kind: SYSTEM, text: BADGE_LINE }, done: named,
         },
         { id: 'wire-badge', text: '把工牌接到组装上', hint: '系统提示的“文本”→ 消息组装的“系统提示”。', wire: badgeIn, help: { does: 'wire', wire: badgeIn }, done: ({ graph }) => wired(graph, badgeIn) },

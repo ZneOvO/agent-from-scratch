@@ -22,7 +22,7 @@ async function read(page: Page, title: string) { const bubble = page.locator('.c
 async function walkFirstLevel(page: Page) {
   takeDoneDialog(page);
   const help = async (step: string) => { await expect(page.locator('.guide-announce')).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };
-  await help('把 LLM Call 放到画布上'); await help('双击 LLM Call'); await help('填好模型连接');
+  await help('把 LLM Call 放到画布上'); await help('双击 LLM Call'); await help('填好模型连接'); await expect(page.locator('.guide-rail')).toContainText('听得到，线路很清楚。您请说。');
   await nextCanvasTask(page, '任务 1', '下一个任务：回第一封信');
   await help('放上“本轮用户消息”'); await help('把信接到电话线上'); await help('把回答接到出口'); await help('点右上角的“运行”');
   await nextCanvasTask(page, '任务 2', '下一个任务：再来一封');
@@ -125,7 +125,8 @@ test('第三关演示：从第二关搭好的六样开始，先听听她怎么�
 
 test('第四关演示：从第三关搭好的八样开始，先听听她怎么答，再一路“帮我做这一步”到通关', async ({ page, model }) => {
   takeDoneDialog(page); await page.goto('/?demo=build-loop');
-  await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 }); await expect(page.locator('.canvas-node')).toHaveCount(8);
+  // 八样都在：消息那四样合成了一张卡，收着。
+  await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 }); await expect(page.locator('.canvas-node')).toHaveCount(5); await expect(page.locator('.canvas-group-card')).toContainText('叠好的消息');
   await expect(page.locator('dialog.tutorial-player')).toHaveCount(0);
   const announce = page.locator('.guide-announce'); await announce.waitFor({ state: 'attached' });
   const help = async (step: string) => { await expect(announce).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };

@@ -48,7 +48,7 @@ export function runTrouble(diagnostics: readonly Diagnostic[], service: string, 
   switch (kind) {
     case 'credential': return {
       kind, title: '这通没打通：401，API key 不对', short: '401：API key 不对，重新粘贴一次', note: '401 · key 不对', fix: 'connection',
-      text: '刚才连接时，只是把 key 收下，没有试过。这是第一次真的用它，服务商不认。没打通的电话不收钱。',
+      text: '服务商不认这个 key。可能是粘贴时少了一截，也可能是它在平台上被停用、删掉了。没打通的电话不收钱。',
       steps: ['打开 LLM Call 的设置。', '重新粘贴 key，看看有没有少复制一截、多带空格。', '点“保存并连接”，再点“运行”。', ...(again ? [`还不行，就去${spaced(service)}平台重新建一个 key。`] : [])],
     };
     case 'balance': return { kind, title: '这通没打通：402，没有余额了', short: `402：去${spaced(service)}平台充值`, note: '402 · 没有余额', text: 'key 是对的，只是账户里没有余额。', steps: [`去${spaced(service)}平台充值。`, '回来再点“运行”。key 不用重新填。'] };
@@ -59,7 +59,7 @@ export function runTrouble(diagnostics: readonly Diagnostic[], service: string, 
       if (diagnostics.some(item => TOO_LONG.includes(item.code))) return {
         kind, title: '这个型号写不了这么长', short: '把“单次回复上限”改小', note: '单次回复上限太大', fix: 'connection',
         text: '“单次回复上限”是允许它一次写多长。有的型号没有这么大的本事，服务商就不接。',
-        steps: ['打开 LLM Call 的设置。', '把“单次回复上限”改小，例如 8192。', '改好直接点“运行”，会自动保存。'],
+        steps: ['打开 LLM Call 的设置。', '把“单次回复上限”改小，例如 8192。', '改好直接点“运行”。'],
       };
       // 别的毛病：说清楚停在哪个组件、为什么停，让学习者去那个组件里查（第 14 条）。
       const main = diagnostics.find(item => STOPS[item.code]) ?? diagnostics.find(item => item.severity === 'error') ?? diagnostics[0], stop = main && STOPS[main.code];
@@ -70,6 +70,21 @@ export function runTrouble(diagnostics: readonly Diagnostic[], service: string, 
         steps: [...(where ? [`画布上标红的“${where}”就是停下的地方。双击它，在“本轮详情”里看它收到了什么、做到了哪一步。`] : []), stop ? stop[2] : where ? '照上面说的改好，再点“运行”。' : '再点“运行”试一次。还是这样，就在课程目录底部打开“显示开发信息”，看原始说明。'],
         ...(where ? { fix: 'component' as const, where } : {}),
       };
+    }
+  }
+}
+/** 第一关任务 1 打招呼没打通（level-01-redesign-spec.md 第八节）。标题和运行时的一样，怎么改换成“再点一次‘保存并连接’”。 */
+export function greetingTrouble(diagnostics: readonly Diagnostic[], service: string, again: boolean, explain: (diagnostic: Diagnostic) => string): Trouble {
+  const trouble = runTrouble(diagnostics, service, again, explain), fix = 'connection' as const, open = '打开 LLM Call 的设置。', redial = '再点一次“保存并连接”，会再打一次招呼。', kept = 'key 不用重新填。';
+  switch (trouble.kind) {
+    case 'credential': return { ...trouble, text: '服务商不认这个 key。没打通的电话不收钱。', steps: [open, '重新粘贴 key，看看有没有少复制一截、多带空格。', redial, ...(again ? [`还不行，就去${spaced(service)}平台重新建一个 key。`] : [])] };
+    case 'balance': return { ...trouble, fix, steps: [`去${spaced(service)}平台充值。`, `回来${redial}${kept}`] };
+    case 'busy': return { ...trouble, fix, short: '429：等一会儿再点“保存并连接”', steps: ['等一会儿。', `${redial}${kept}`, `还不行，就去${spaced(service)}平台看账单和额度。`] };
+    case 'address': return { ...trouble, steps: [open, `照${spaced(service)}的 API 文档，核对模型名称和服务地址。`, redial] };
+    case 'network': return { ...trouble, fix, short: '检查网络，再点“保存并连接”', text: '招呼没有送出去。', steps: ['检查网络。', `${redial}${kept}`] };
+    default: {
+      const main = diagnostics.find(item => STOPS[item.code]) ?? diagnostics[0], stop = main && STOPS[main.code];
+      return { kind: 'other', title: stop ? `招呼没打通：${stop[0]}` : '招呼没打通', short: '再点一次“保存并连接”试试', note: '没打通', fix, text: main ? stop ? stop[1] : explain(main) : '没有留下原因。', steps: ['打开 LLM Call 的设置，核对模型名称和模型参数。', redial] };
     }
   }
 }

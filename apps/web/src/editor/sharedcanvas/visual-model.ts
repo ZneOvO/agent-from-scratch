@@ -58,7 +58,7 @@ export function componentTitle(kind: string) { return TEACHING_COMPONENTS.find(c
 /** The level that first teaches a data port. Earlier levels hide it unless a wire already uses it,
  * so a learner meets each port when the level explains it. Unlisted ports show from level one. */
 const portLevels: Record<string, Record<string, number>> = {
-  'llm.call': { 'input:messages': 2, 'input:tools': 3, 'output:toolRequests': 3, 'output:response': 4 },
+  'llm.call': { 'input:messages': 2, 'input:tools': 2.5, 'output:toolRequests': 3, 'output:response': 4 },
   output: { 'input:toolResults': 3, 'input:messages': 4 },
 };
 export function portTaught(kind: string, port: Pick<CanvasPort, 'direction' | 'name'>, level?: number) {

@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CanvasCredentialPanel } from '../src/components/CanvasCredentialPanel';
 import { connectionFixture, dummy, workspaceId } from './connection-fixture';
 import { officialConnection } from '../src/credentials/connection-controller';
 import type { CanvasCredentialPanelProps } from '../src/components/CanvasCredentialPanel';
+import { GREETING } from '../src/credentials/greeting';
+import type { Greeting } from '../src/credentials/greeting';
+import { useGreeting } from '../src/levels/canvas/use-greeting';
+import { useState } from 'react';
 afterEach(cleanup);
 async function fixture(saved = false) {
   const initial = officialConnection('account-a'), h = connectionFixture(initial, saved ? [initial] : []);
@@ -28,7 +32,7 @@ it('只有这次保存连上了才打对勾；打开一个早就连好的面板�
   const h = await fixture(), done = () => document.querySelector('.ui-done'); const view = render(<CanvasCredentialPanel {...h.props} />);
   expect(done()).toBeNull();
   fireEvent.change(screen.getByLabelText('API key'), { target: { value: dummy } }); fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));
-  await waitFor(() => expect(done()?.textContent).toBe('已连接。key 能不能用，第一次运行才知道。'));
+  await waitFor(() => expect(done()?.textContent).toBe('已连接。这里只保存，没有发消息。key 对不对，下次运行就知道。'));
   view.unmount(); render(<CanvasCredentialPanel {...h.props} />); expect(document.querySelector('.connection-phase')!.textContent).toBe('已连接'); expect(done()).toBeNull();
   h.commit.mockResolvedValue({ ok: false, message: 'fixture 保存失败' }); fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));
   await screen.findByText('fixture 保存失败'); expect(done()).toBeNull();
@@ -156,4 +160,45 @@ it('closing the form while an ordinary binding is in flight does not cancel it',
   await waitFor(() => expect(h.canvas.bind).toHaveBeenCalledOnce()); view.unmount();
   await act(async () => { release(); await gate; }); await waitFor(() => expect(h.controller.snapshot().ready).toBe(true));
   expect(h.controller.snapshot().message).not.toContain('取消'); expect(h.bridge.cancelImport).not.toHaveBeenCalled();
+});
+
+// 第一关任务 1：“保存并连接”接着打一次招呼（level-01-redesign-spec.md 第四节）。别的任务、别的关只保存。
+describe('接电话线时打一次招呼', () => {
+  const trouble = (code: string) => ({ ok: false as const, diagnostics: [{ code, message: '服务商的说明', source: 'provider' as const, severity: 'error' as const, path: [], retryable: false }] });
+  async function desk(on = true) {
+    const h = await fixture(), saved: (Greeting | null)[] = [];
+    function Page() {
+      const [said, setSaid] = useState<Greeting | null>(null), { desk, missed, reading } = useGreeting({ on, said, demo: false, save: value => { saved.push(value); setSaid(value); } });
+      return <><CanvasCredentialPanel {...h.props} greeting={desk} /><p data-testid="missed">{missed ? `${missed.diagnostics[0]!.code}${missed.again ? ' 又一次' : ''}` : reading ? '在读回复' : ''}</p></>;
+    }
+    render(<Page />);
+    return { ...h, saved, phase: () => document.querySelector('.connection-phase')!.textContent, status: () => screen.getByRole('status').textContent, missed: () => screen.getByTestId('missed').textContent, calls: (path: string) => h.calls.filter(item => item.endsWith(path)).length };
+  }
+  const key = (value = dummy) => fireEvent.change(screen.getByLabelText('API key'), { target: { value } }), press = () => fireEvent.click(screen.getByRole('button', { name: '保存并连接' }));
+
+  it('点之前就说会打招呼、花一点点话费；打通了才算接通，显示模型真的回的话和是哪个型号', async () => {
+    const h = await desk(); expect(document.querySelector('.connection-actions')!.textContent).toContain(`点下去会打一次招呼：“${GREETING}”，花一点点话费。`);
+    key(); press(); await waitFor(() => expect(h.status()).toBe('打通了，对方回话了。'));
+    expect(h.calls('/connection-greet')).toBe(1); expect(h.phase()).toBe('已连接'); expect(document.querySelector('.ui-done')).toBeTruthy(); expect(h.missed()).toBe('在读回复');
+    expect(document.body.textContent).toContain('听得到，您请说。'); expect(document.body.textContent).toContain('这是 fixture-model 回的。'); expect(h.saved).toEqual([{ reply: '听得到，您请说。', model: 'fixture-model' }]);
+  });
+  it('key 不对：不说已连接，也不打对勾；重新填好再点一次，红的先收掉，再打一次', async () => {
+    const h = await desk(); h.phone.answer = trouble('CREDENTIAL_INVALID'); key(); press();
+    await waitFor(() => expect(h.phase()).toBe('key 不对')); expect(h.status()).toContain('没打通'); expect(document.querySelector('.ui-done')).toBeNull(); expect(document.body.textContent).not.toContain('已连接'); expect(h.missed()).toBe('CREDENTIAL_INVALID'); expect(h.saved).toEqual([]);
+    // 同样的毛病第二次，说一声“又一次”。
+    key('wrong-again'); press(); await waitFor(() => expect(h.missed()).toBe('CREDENTIAL_INVALID 又一次'));
+    let ring = () => {}; const gate = new Promise<void>(resolve => { ring = resolve; }), dial = h.canvas.greet; vi.spyOn(h.canvas, 'greet').mockImplementation(async target => { await gate; return dial(target); });
+    h.phone.answer = { ok: true, reply: '在的。', model: 'fixture-model' }; key('right-one'); press();
+    await waitFor(() => expect(h.status()).toBe('正在打招呼，等对方回话…')); expect(h.missed()).toBe(''); expect(h.phase()).toBe('处理中');
+    await act(async () => { ring(); }); await waitFor(() => expect(h.phase()).toBe('已连接')); expect(h.missed()).toBe('在读回复'); expect(document.body.textContent).toContain('在的。');
+  });
+  it('余额不够、忙、连不上：key 不用重新填，再点一次就再打一次；回过话以后重新保存，旧的回复先收掉', async () => {
+    const h = await desk(); h.phone.answer = trouble('BALANCE_INSUFFICIENT'); key(); press(); await waitFor(() => expect(h.phase()).toBe('没打通')); expect(h.calls('/connection-bind')).toBe(1);
+    h.phone.answer = { ok: true, reply: '在的。', model: 'fixture-model' }; press(); await waitFor(() => expect(h.phase()).toBe('已连接')); expect(h.calls('/connection-bind')).toBe(1); expect(h.calls('/connection-greet')).toBe(2);
+    h.phone.answer = trouble('PROVIDER_RATE_LIMIT'); press(); await waitFor(() => expect(h.phase()).toBe('没打通')); expect(document.body.textContent).not.toContain('在的。'); expect(h.saved).toEqual([{ reply: '在的。', model: 'fixture-model' }, null]);
+  });
+  it('过了任务 1 再重新连接：只保存，不发消息', async () => {
+    const h = await desk(false); expect(document.querySelector('.connection-actions')!.textContent).toContain('这里只保存，不发消息。'); key(); press();
+    await waitFor(() => expect(h.phase()).toBe('已连接')); expect(h.calls('/connection-greet')).toBe(0); expect(h.saved).toEqual([]);
+  });
 });

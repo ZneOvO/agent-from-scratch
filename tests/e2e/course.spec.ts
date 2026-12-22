@@ -1,6 +1,7 @@
 // 学习者自己的进度：填 key、做第一关、解锁、刷新、信任自己填的服务地址。模型的回复是假的，别的都是正式代码。
 import type { Page } from '@playwright/test';
 import { button, closeModelConnection, databases, expect, FAKE_KEY, fillConnection, openCourse, openLevel, openModelConnection, openResults, passCanvasLevels, stored, test } from './support';
+import { GREETING } from '../../apps/web/src/credentials/greeting';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../packages/levels/src/canvas-tasks';
 
 const guide = (page: Page) => page.locator('.guide-rail');
@@ -54,7 +55,10 @@ test('第一关从头到尾：开场、选员工、401 再改对、两封信、�
   // 填了一半去翻引导，填的东西还在。
   await page.getByLabel('API key', { exact: true }).fill(FAKE_KEY); await unfold.click(); await expect(page.locator('.guide-over')).toContainText('还没有 key？'); await shot(page, '03-strip-open');
   await page.keyboard.press('Escape'); await expect(page.locator('.guide-over')).toHaveCount(0); await expect(page.locator('.component-details')).toBeVisible(); await expect(page.getByLabel('API key', { exact: true })).toHaveValue(FAKE_KEY); await shot(page, '04-strip');
-  await page.locator('[data-action=save-component-connection]').click(); await expect(page.locator('.connection-message').first()).toContainText('第一次运行才知道');
+  // 点“保存并连接”会真的打一次招呼。没打通就不算接通，也没人来应聘；改好再点一次，再打一次。
+  model.refuse = 401; await page.locator('[data-action=save-component-connection]').click(); await expect(page.locator('.connection-phase')).toHaveText('key 不对'); await expect(dialog).toHaveCount(0); await shot(page, '04-greeting-401');
+  model.refuse = undefined; await page.getByLabel('API key', { exact: true }).fill(FAKE_KEY); await page.locator('[data-action=save-component-connection]').click(); await expect(page.locator('.connection-phase')).toHaveText('已连接'); await expect(page.locator('.connection-message').first()).toContainText('打通了，对方回话了'); await shot(page, '04-greeting');
+  expect(model.greetings.map(item => item.messages)).toEqual([[{ role: 'user', content: GREETING }], [{ role: 'user', content: GREETING }]]); expect(model.requests).toHaveLength(0);
   await expect(dialog).toContainText('电话响了，有人来应聘'); await shot(page, '05-pick'); await page.locator('.staff-card').filter({ hasText: 'GPT' }).click(); await page.getByRole('textbox', { name: '叫什么？' }).fill('小白'); await button(page, '就是她了').click();
   await expect(dialog).toContainText('站长，您好。我是小白。'); await button(page, '跳过').click();
   await expect(page.locator('.component-details')).toHaveCount(0); await expect(rail).toContainText('任务 1 完成'); await expect(says).toContainText('第一通电话得您打过来'); await expect(page.locator('.employee-model')).toHaveText('正在用的模型：deepseek-flash'); await shot(page, '06-task-1-done');
@@ -197,7 +201,9 @@ test('OpenAI 走 Responses 接口：能选思考强度，看得到思考摘要',
     await button(page, '新连接').click(); await page.getByLabel('模型服务', { exact: true }).selectOption({ label: 'OpenAI' }); await page.getByLabel('模型名称', { exact: true }).fill('gpt-x');
     await page.getByText('模型参数（可选）', { exact: true }).click(); await page.getByLabel('思考强度', { exact: true }).selectOption('high'); await fillConnection(page);
   });
-  expect(sent.map(request => [request.url, request.body.reasoning, request.body.store])).toEqual([['https://api.openai.com/v1/responses', { effort: 'high', summary: 'auto' }, false]]);
+  // 第一次是接电话线时打的招呼，走的也是这个接口、这份设置。
+  expect(sent).toHaveLength(2); expect(JSON.stringify(sent[0]!.body)).toContain(GREETING);
+  expect(sent.slice(1).map(request => [request.url, request.body.reasoning, request.body.store])).toEqual([['https://api.openai.com/v1/responses', { effort: 'high', summary: 'auto' }, false]]);
   const results = page.locator('#workbench-results'); await expect(page.getByTestId('usage-line')).toContainText('其中思考 45');
   await results.getByText('思考过程', { exact: true }).click(); await expect(results.getByText('开业第一天，要热情一点。')).toBeVisible();
 });
@@ -207,14 +213,16 @@ test('自己填的服务地址：没有信任之前连不上，信任并重新�
   await context.route('https://models.example/**', route => { outside.push(route.request().url()); return model.handle(route); });
   await openCourse(page); await page.locator('[data-add="llm.call"]').click();
   await openModelConnection(page); await page.getByLabel('模型名称', { exact: true }).fill('my-model').catch(() => undefined);
-  await fillConnection(page, { endpoint: 'https://models.example/v1', remember: true });
+  await fillConnection(page, { endpoint: 'https://models.example/v1', remember: true, phase: '还没打招呼' });
   const approval = page.getByRole('region', { name: '信任服务地址' }); await expect(approval).toContainText('https://models.example');
   // 绕过页面自己的检查也不行：浏览器按 CSP 拦下。
   expect(await page.evaluate(() => fetch('https://models.example/v1/anything').then(() => 'sent', () => 'blocked'))).toBe('blocked');
   expect(outside).toEqual([]);
   await Promise.all([page.waitForEvent('load'), approval.getByRole('button', { name: '信任这个地址并重新加载' }).click()]);
-  await openModelConnection(page); await expect(page.locator('.connection-phase')).toHaveText('已连接'); await expect(approval).toHaveCount(0); await closeModelConnection(page);
+  // 信任以前没有打招呼，这时再点一次“保存并连接”，打通才算接好。
+  await openModelConnection(page); await expect(page.locator('.connection-phase')).toHaveText('还没打招呼'); await expect(approval).toHaveCount(0); expect(outside).toEqual([]);
+  await page.locator('[data-action=save-component-connection]').click(); await expect(page.locator('.connection-phase')).toHaveText('已连接'); expect(model.greetings).toHaveLength(1); await closeModelConnection(page);
   await buildRest(page); await button(page, '运行').click(); await expect(guide(page)).toContainText('任务 2 完成', { timeout: 60_000 });
-  expect(outside).toEqual(['https://models.example/v1/chat/completions']);
+  expect(outside).toEqual(['https://models.example/v1/chat/completions', 'https://models.example/v1/chat/completions']);
   expect(await page.evaluate(() => fetch('https://other.example/').then(() => 'sent', () => 'blocked'))).toBe('blocked');
 });

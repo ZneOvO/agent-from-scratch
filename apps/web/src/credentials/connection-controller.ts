@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { ConnectionScopeSchema, CredentialBindingStatusSchema, ModelBindingSchema, SecureEndpointSchema } from '@agent-learning/contracts';
+import { ConnectionScopeSchema, CredentialBindingStatusSchema, DiagnosticSchema, ModelBindingSchema, SecureEndpointSchema } from '@agent-learning/contracts';
 import type { ApiClient, ConnectionScope, ConnectionTarget, CredentialBindingStatus } from '@agent-learning/contracts';
+import type { GreetingResult } from './greeting';
 import type { PageBridge, SavedConnection, CredentialReference, ImportResult } from '../workspace/page-bridge';
 import { DEEPSEEK_SAMPLE } from '../../../../packages/integrations/src/model-presets';
 
@@ -31,7 +32,10 @@ export interface CanvasConnectionApi {
   bind(target: ConnectionTarget, connection: SavedConnection, secret: string): Promise<CredentialBindingStatus>;
   status(target: ConnectionTarget): Promise<CredentialBindingStatus | null>;
   unbind(target: ConnectionTarget): Promise<void>;
+  /** 第一关任务 1：用这个连接真的发一条很短的消息。没打通也算正常回答，原因在 diagnostics 里。 */
+  greet(target: ConnectionTarget): Promise<GreetingResult>;
 }
+const greetingSchema = z.discriminatedUnion('ok', [z.object({ ok: z.literal(true), reply: z.string().min(1), model: z.string().min(1) }), z.object({ ok: z.literal(false), diagnostics: z.array(DiagnosticSchema).min(1) })]);
 class ConnectionFault extends Error { constructor(readonly code: string) { super(code); } }
 export function canvasConnectionApi(transport: typeof fetch = fetch): CanvasConnectionApi {
   async function request(path: string, body?: unknown): Promise<unknown> {
@@ -52,6 +56,7 @@ export function canvasConnectionApi(transport: typeof fetch = fetch): CanvasConn
     async bind(target, connection, secret) { return z.object({ binding: CredentialBindingStatusSchema }).parse(await request('connection-bind', { target, connection, secret })).binding; },
     async status(target) { return z.object({ binding: CredentialBindingStatusSchema.nullable() }).parse(await request('connection-status', target)).binding; },
     async unbind(target) { await request('connection-unbind', target); },
+    async greet(target) { return greetingSchema.parse(await request('connection-greet', target)); },
   };
 }
 const messages: Record<string, string> = {
@@ -188,6 +193,17 @@ export class CanvasConnectionController {
       if (remember) await this.saveNew(epoch);
       else { this.preference({ savedConnectionId: this.state.preference.savedConnectionId, autoRestore: false }); }
     });
+  }
+  /** 第一关任务 1：用刚接好的连接打一次招呼。等回复的时候一直算忙，不能改连接，也不能运行。
+   * 没打通时授权照旧留着：充值、等一会儿、网络好了以后再打一次，不用重新填 key。半路换了连接或者离开了，回 null。 */
+  async greet(): Promise<GreetingResult | null> {
+    let answer: GreetingResult | undefined;
+    const result = await this.run(async epoch => {
+      if (!this.target || !this.state.ready) throw new ConnectionFault('CONNECTION_OPERATION_FAILED');
+      const said = await this.canvas.greet(this.target); this.current(epoch); answer = said;
+    });
+    if (answer) return answer;
+    return !result.ok && this.state.errorCode === result.code && !this.disposed ? { ok: false, diagnostics: [{ code: 'GREETING_FAILED', message: messages[result.code] ?? '这次没有打通，请再试一次。', source: 'configuration', severity: 'error', path: [], retryable: true }] } : null;
   }
   private async saveNew(epoch: number) {
     if (!this.bridge || !this.state.ready) throw new ConnectionFault('CONNECTION_OPERATION_FAILED');

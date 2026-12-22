@@ -1,6 +1,7 @@
 // 第一关“开业第一天”：接通电话线、回第一封信、再来一封。文字照抄 docs/plans/browser-only/level-01-redesign-spec.md 第四节，要改先改那里。
 // 这里是引导，不是台词：说到机制一律写“模型”，不用员工的名字。
 import { CONNECT_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
+import { GREETING, greetedBy } from '../../credentials/greeting';
 import { SENT, has, saw, wired } from './guide';
 import type { GuideWire, GuidedLevel } from './guide';
 import { levelOneReaction } from './level-01-story';
@@ -14,18 +15,21 @@ export const levelOne: GuidedLevel = {
   reaction: levelOneReaction,
   placements: { [MODEL]: 'center', [INPUT]: { beside: MODEL, side: 'left' }, [OUTPUT]: { beside: MODEL, side: 'right' } },
   shelfNote: task => task === 1 ? '后面的任务会多出别的组件。' : '这一关就这三样。',
+  // 只有任务 1 真的打招呼，后面重新连接只保存。
+  greet: 1,
   tasks: [
     {
       title: '接通电话线', stamp: ['线通了'],
       teach: 'LLM Call 就是这根电话线：您的话从左边进去，回答从右边出来。\n电话那头是大语言模型（LLM），会读会写的程序，DeepSeek、GPT 都是。',
-      learned: 'LLM Call 把您的话交给模型，再把回答拿回来。接线不花钱，打电话才花。',
+      learned: 'LLM Call 把您的话交给模型，再把回答拿回来。每打一次电话，都花一点话费。',
       opens: [MODEL], fresh: [], meet: [MODEL],
       figure: ({ graph, connected }) => [{ box: '您的话', on: false }, { arrow: '→', on: connected }, { box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: connected }, { box: '回答', on: false }],
       steps: [
         { id: 'add-model', text: '把 LLM Call 放到画布上', hint: '在左边的组件箱里点一下它，或者拖到画布上。', help: { does: 'add', kinds: [MODEL] }, done: ({ graph }) => has(graph, MODEL) },
         { id: 'open-model', text: '双击 LLM Call，打开设置', hint: '选哪家的模型、用哪个 key，都在这里填。打开以后会一栏一栏地介绍。', help: { does: 'open', kind: MODEL, tab: 'configuration' }, done: ({ inspected, connected }) => inspected === MODEL || connected },
         {
-          id: 'connect', text: '填好模型连接，点“保存并连接”', hint: '', brief: '选模型服务，核对模型名称，粘贴 API key。',
+          id: 'connect', text: '填好模型连接，点“保存并连接”', hint: `点下去会真的打一次招呼：“${GREETING}”，花一点点话费。收到回复才算接通。`, demoHint: '点下去会打一次招呼。演示不花钱，回复是预设好的。',
+          brief: '选服务、核对型号、贴 key。点下去会打一次招呼，花一点点话费。',
           parts: [
             '模型服务：选您有账号的那家。',
             '模型名称：DeepSeek 和 Command Code 会自动填好。别家照它的 API 文档填。',
@@ -34,6 +38,7 @@ export const levelOne: GuidedLevel = {
           ],
           more: ['还没有 key？', '先选一家模型服务，再到它的开放平台登录，新建一个 API key，复制下来。账户里要先有余额。不想现在办，就先去演示里走一遍，搭好的能带回来。'],
           help: { does: 'connect' }, done: ({ connected }) => connected,
+          note: ({ greeting }) => greeting ? { quote: greeting.reply, lines: [greetedBy(greeting)] } : null,
         },
         { id: 'hire', text: '接电话，选一位员工', hint: '线一通，就有人打来应聘。挑一位，名字也能改。', action: { label: '接电话', does: 'ring' }, help: { does: 'hire' }, done: ({ hired }) => hired },
       ],
@@ -48,7 +53,7 @@ export const levelOne: GuidedLevel = {
         { id: 'add-ends', text: '放上“本轮用户消息”和“实际输出”', hint: '客人的信已经装在“本轮用户消息”里。“实际输出”是回信的出口。', help: { does: 'add', kinds: [INPUT, OUTPUT] }, done: ({ graph }) => has(graph, INPUT) && has(graph, OUTPUT) },
         { id: 'wire-in', text: '把信接到电话线上', hint: '按住“本轮用户消息”右边的“文本”，拖到 LLM Call 左边的“文本”上松手。接错了按 Ctrl+Z。', brief: '从右边的“文本”，拖到 LLM Call 左边的“文本”上松手。', wire: letterIn, help: { does: 'wire', wire: letterIn }, done: ({ graph }) => wired(graph, letterIn) },
         { id: 'wire-out', text: '把回答接到出口', hint: '再从 LLM Call 右边的“文本”，拖到“实际输出”左边的“文本”。', wire: answerOut, help: { does: 'wire', wire: answerOut }, done: ({ graph }) => wired(graph, answerOut) },
-        { id: 'run', text: '点右上角的“运行”，读回信', hint: '运行就是打一次电话，这时才花钱。', demoHint: '演示不花钱。正式模式里，点一次“运行”就是打一次电话，那时才花钱。', help: { does: 'run' }, done: ({ passed }) => passed },
+        { id: 'run', text: '点右上角的“运行”，读回信', hint: '运行就是打一次电话，花一次话费。', demoHint: '演示不花钱。正式模式里，点一次“运行”就是打一次电话，花一次话费。', help: { does: 'run' }, done: ({ passed }) => passed },
       ],
     },
     {

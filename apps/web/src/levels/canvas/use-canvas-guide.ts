@@ -6,7 +6,8 @@ import { useEmployee, useStaff } from '../../story';
 import type { CanvasRunView } from '../../workspace/canvas-api';
 import { GUIDE_START, guideProgress, guideView, peeked, systemText } from './guide';
 import type { GuideProgress, GuideView, GuidedLevel } from './guide';
-import { rejectedTrouble, runTrouble, uncheckedTrouble } from './trouble';
+import { greetingTrouble, rejectedTrouble, runTrouble, uncheckedTrouble } from './trouble';
+import type { MissedGreeting } from './use-greeting';
 import { readTrials } from '../guide/trials';
 import type { Trouble, TroubleKind } from './trouble';
 
@@ -22,6 +23,8 @@ export interface CanvasGuideInput {
   /** 工具定义填好、确认过了。 */
   tool: boolean;
   connected: boolean;
+  /** 打招呼没打通。只有第一关任务 1 会有，这时还没运行过。 */
+  missed?: MissedGreeting | null;
   /** 正在用的模型服务，例如 DeepSeek。 */
   service: string;
   /** 现在这次授权是第几代。重新填一次 key 就会变。 */
@@ -69,7 +72,7 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
 
   const task = level?.tasks[progress.task - 1], passed = task?.run === 'final' ? input.cleared : typeof task?.run === 'number' && input.completedRounds >= task.run;
   const trials = readTrials(input.teachingState);
-  const view = level ? guideView(level, progress, { groups: input.groups, grouped: progress.grouped === true, graph: input.graph, connected: input.connected, hired, inspected: input.inspected, passed, finished: progress.finished, refused: progress.refused === true, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, letter: input.letter, tried: Object.keys(trials), tool: input.tool, seen: progress.seen ?? [], record: input.record ?? null }) : null;
+  const view = level ? guideView(level, progress, { groups: input.groups, grouped: progress.grouped === true, graph: input.graph, connected: input.connected, greeting: progress.greeting ?? null, hired, inspected: input.inspected, passed, finished: progress.finished, refused: progress.refused === true, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, letter: input.letter, tried: Object.keys(trials), tool: input.tool, seen: progress.seen ?? [], record: input.record ?? null }) : null;
   const step = view?.steps[view.at]?.step;
   // 走到“先点运行试试”这一步时，看到编译说“先后得您来定”就算做到。只编译，不调用模型。
   const refusing = step?.id === 'refuse' && input.refused;
@@ -85,6 +88,7 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
   const trying = Boolean(step?.trial) || Object.values(trials).some(trial => 'runId' in trial && trial.runId === run?.runId);
   const judgment = !running && input.current && !trying ? run?.evaluation : null;
   const trouble = running ? null
+    : input.missed ? greetingTrouble(input.missed.diagnostics, input.service, input.missed.again, input.explain)
     : failed && !fixed ? runTrouble(diagnostics, input.service, failed.again, input.explain, input.broken, own)
     : judgment?.outcome === 'failure' ? rejectedTrouble(judgment.summary, task?.stuck)
     : judgment?.outcome === 'inconclusive' ? { ...rejectedTrouble(judgment.summary), kind: 'unchecked' as const, title: uncheckedTrouble.title }
