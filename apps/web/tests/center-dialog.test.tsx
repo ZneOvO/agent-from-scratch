@@ -142,5 +142,5 @@ it('来信开头有格式要求：运行结果和“放大看”里都折起来�
   render(<LetterResults run={run} label="来信" letter={text} format={format} model={null} running={false} explainTokens={false} inspectModel={vi.fn()}><span /></LetterResults>);
   fireEvent.click(screen.getByRole('button', { name: '放大看' })); const folds = [...document.querySelectorAll<HTMLDetailsElement>('.guide-letter-format')];
   expect(folds).toHaveLength(2); expect(dialog()?.contains(folds[1]!)).toBe(true); expect(folds.map(item => item.open)).toEqual([false, false]); expect(folds.map(item => item.querySelector('p')?.textContent)).toEqual([format, format]);
-  expect([...document.querySelectorAll('.letter-asked')].map(item => item.textContent)).toEqual(Array(2).fill(`来信：${text.slice(format!.length)}`));
+  expect([...document.querySelectorAll('.letter-asked')].map(item => item.textContent)).toEqual(Array(2).fill(`来信：${text.slice(format!.length).trimStart()}`));
 });

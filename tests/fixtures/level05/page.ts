@@ -132,7 +132,7 @@ export async function sessionPage(options: SessionPageOptions) {
   await control.recover().catch(() => undefined);
   /** 方案里每个绑定一条：模型用授权得到的代数，工具是 0。第七关第 2 轮起方案会多一个工具绑定。 */
   const refsOf = (value: SolutionSpec) => value === solution ? bindingRefs : value.bindings.map(item => ({ bindingId: item.bindingId, generation: item.kind === 'model' ? binding.generation : 0 }));
-  const request = (value = solution, patch: Partial<SessionCompilationRequest> = {}) => ({ levelVersion: '1.0.0', solution: value, bindingRefs: refsOf(value), maxModelCalls: 6, currentInput: '预检用的文字', ...patch });
+  const request = (value = solution, patch: Partial<SessionCompilationRequest> = {}) => ({ levelVersion: '2.0.0', solution: value, bindingRefs: refsOf(value), maxModelCalls: 6, currentInput: '预检用的文字', ...patch });
   /** 走一遍预检，拿到启动要用的配置。 */
   async function configure(value = solution, patch: Partial<SessionCompilationRequest> = {}): Promise<StartConfiguration> {
     const { currentInput: _preview, ...body } = request(value, patch), response = await control.compile(request(value, patch));

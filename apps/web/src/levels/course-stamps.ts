@@ -12,11 +12,11 @@ export function levelStamp(levelId: string): string {
 }
 
 /**
- * 课程里每一关：名字、章、通关那天。会话关看通关记录里最早的那一份；
+ * 课程里每一关：名字、章、通关那天。会话关看现在这一版的通关记录里最早的那一份；
  * 画布关（第 1–4 关）的记录在画布那边，由调用的人查好放进 canvasPassedAt。
  */
-export function courseLevels(levels: readonly Pick<LevelManifest, 'id' | 'title'>[], snapshots: readonly Pick<CompletionSnapshot, 'levelId' | 'createdAt'>[], canvasPassedAt: Readonly<Record<string, string | null>>): CourseLevel[] {
-  const first = new Map<string, string>();
-  for (const snapshot of snapshots) { const known = first.get(snapshot.levelId); if (!known || snapshot.createdAt < known) first.set(snapshot.levelId, snapshot.createdAt); }
+export function courseLevels(levels: readonly Pick<LevelManifest, 'id' | 'version' | 'title'>[], snapshots: readonly Pick<CompletionSnapshot, 'levelId' | 'levelVersion' | 'createdAt'>[], canvasPassedAt: Readonly<Record<string, string | null>>): CourseLevel[] {
+  const first = new Map<string, string>(), current = new Map(levels.map(level => [level.id, level.version]));
+  for (const snapshot of snapshots) if (snapshot.levelVersion === current.get(snapshot.levelId)) { const known = first.get(snapshot.levelId); if (!known || snapshot.createdAt < known) first.set(snapshot.levelId, snapshot.createdAt); }
   return levels.map(level => ({ id: level.id, title: level.title, stamp: levelStamp(level.id), passedAt: canvasPassedAt[level.id] ?? first.get(level.id) ?? null }));
 }

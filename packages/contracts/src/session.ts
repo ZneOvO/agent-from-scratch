@@ -40,7 +40,8 @@ export const ConfigurationFingerprintSchema = z.string().regex(/^[a-f0-9]{64}$/)
 export const DigestSchema = z.string().regex(/^[a-f0-9]{64}$/);
 /** 会话的主题。每一关在自己的定义里列出有哪些。 */
 export const SessionTopicSchema = IdSchema;
-export const AgentSessionSchema = z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), workspaceId: IdSchema, agentSessionId: IdSchema, levelId: IdSchema, name: z.string().min(1).max(100), topic: SessionTopicSchema, revision: z.number().int().nonnegative(), createdAt: TimestampSchema, updatedAt: TimestampSchema });
+/** levelVersion：这个会话是在这一关的哪一版里开的。以前存下的会话没有它，也就不会被现在的版本列出来。 */
+export const AgentSessionSchema = z.strictObject({ schemaVersion: z.literal(SESSION_CONTROL_VERSION), workspaceId: IdSchema, agentSessionId: IdSchema, levelId: IdSchema, levelVersion: VersionSchema.optional(), name: z.string().min(1).max(100), topic: SessionTopicSchema, revision: z.number().int().nonnegative(), createdAt: TimestampSchema, updatedAt: TimestampSchema });
 export type AgentSession = z.infer<typeof AgentSessionSchema>;
 export const SessionExecutionIdentitySchema = z.strictObject({ workspaceId: IdSchema, agentSessionId: IdSchema, runChainId: IdSchema, runId: IdSchema, runLeaseFence: z.number().int().positive(), configurationFingerprint: ConfigurationFingerprintSchema });
 export type SessionExecutionIdentity = z.infer<typeof SessionExecutionIdentitySchema>;

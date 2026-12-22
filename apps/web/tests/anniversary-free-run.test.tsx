@@ -60,10 +60,12 @@ describe('毕业页的一排章', () => {
     expect(levelStamp('not-a-level')).toBe('通关');
   });
 
-  it('通关日期：会话关取最早的一份通关记录，画布关用查好的时间', () => {
-    const levels = COURSE_IDS.slice(3, 6).map(id => ({ id, title: id }));
+  it('通关日期：会话关取现在这一版最早的一份通关记录，画布关用查好的时间', () => {
+    const levels = COURSE_IDS.slice(3, 6).map(id => ({ id, version: '2.0.0', title: id }));
     const list = courseLevels(levels, [
-      { levelId: levels[1]!.id, createdAt: '2026-12-18T09:00:00.000Z' }, { levelId: levels[1]!.id, createdAt: '2026-12-15T09:00:00.000Z' },
+      { levelId: levels[1]!.id, levelVersion: '2.0.0', createdAt: '2026-12-18T09:00:00.000Z' }, { levelId: levels[1]!.id, levelVersion: '2.0.0', createdAt: '2026-12-15T09:00:00.000Z' },
+      // 关卡升版以前的通关不算。
+      { levelId: levels[1]!.id, levelVersion: '1.0.0', createdAt: '2026-12-01T09:00:00.000Z' }, { levelId: levels[2]!.id, levelVersion: '1.0.0', createdAt: '2026-12-02T09:00:00.000Z' },
     ], { [levels[0]!.id]: '2026-12-10T09:00:00.000Z' });
     expect(list.map(level => level.passedAt)).toEqual(['2026-12-10T09:00:00.000Z', '2026-12-15T09:00:00.000Z', null]);
     expect(list[1]!.stamp).toBe('各办各的');

@@ -58,7 +58,8 @@ function draftFrom(definition: SessionLevelDefinition, solution: SolutionSpec, b
     editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, fieldValues: { ...startFields(definition), ...(connections === undefined ? {} : { canvasConnections: structuredClone(connections) }), ...carried }, autoHistoryEnabled: false },
     revision: 0, baseSnapshotId, teachingStateRef: null, updatedAt: new Date().toISOString() });
 }
-const latestPass = async (store: IndexedWorkspace, levelId: string) => (await store.snapshots()).filter(item => item.levelId === levelId && item.evaluationSnapshot.sessionSubmission).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+/** 继承的会话关现在这一版的通关快照。那一关升了版，以前的通关不算。 */
+const latestPass = async (store: IndexedWorkspace, levelId: string) => (await store.snapshots()).filter(item => item.levelId === levelId && item.levelVersion === getSessionLevel(levelId)?.level.version && item.evaluationSnapshot.sessionSubmission).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 /** 这一关现在能不能进：看它继承的那一关通过了没有。演示不受解锁限制，会话关卡都能进。 */
 export async function sessionLevelAvailable(definition: SessionLevelDefinition, store: IndexedWorkspace, demo = false): Promise<boolean> {
   const source = canvasLevel(definition.inherits.levelId);
@@ -80,7 +81,7 @@ export async function sessionLevelDraft(definition: SessionLevelDefinition, stor
     if (!compiled.solution || !compiled.sourceMap) throw new Error('演示的参考方案没有通过检查。');
     return draftFromCanvas(definition, { solution: compiled.solution, sourceMap: compiled.sourceMap }, reference, reference);
   }
-  const passed = await latestPass(stores.store, definition.inherits.levelId), before = await stores.store.latestDraft(definition.inherits.levelId);
+  const passed = await latestPass(stores.store, definition.inherits.levelId), before = await stores.store.latestDraft(definition.inherits.levelId, getSessionLevel(definition.inherits.levelId)?.level.version);
   if (passed) return passedSessionDraft(definition, passed, before);
   // 演示里前一关还没做过：用它最后一轮的参考方案开始。
   const previous = demo ? getSessionLevel(definition.inherits.levelId) : undefined; if (!previous) throw new Error('需要先完整通过前一关。');

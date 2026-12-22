@@ -48,7 +48,7 @@ describe('第十关的清单和登记', () => {
     expect(subagentsLevel.prerequisites).toEqual(['coding-permissions']);
     expect(subagentsDefinition.inherits.levelId).toBe('coding-permissions');
     expect(publishedPackages.some(item => item.level.id === 'subagents')).toBe(true);
-    const registration = createCourseRegistration(), profile = registration.getExecutionProfile('subagents', '1.0.0')!;
+    const registration = createCourseRegistration(), profile = registration.getExecutionProfile('subagents', '2.0.0')!;
     expect(profile.allowedPurposes).toEqual(['session']);
     expect(profile.adjustableModelCalls).toMatchObject({ minimum: 4, maximum: 40, default: 30 });
     expect(profile.limits).toMatchObject({ maxModelCalls: 30, maxToolCalls: 60, contextWindowTokens: 20_000, maxConcurrentHelpers: SUBAGENT_LIMITS.maxConcurrency, maxDelegations: 8, reservedMainModelCalls: 2 });

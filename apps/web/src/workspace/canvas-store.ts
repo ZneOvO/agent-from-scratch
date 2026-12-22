@@ -7,6 +7,7 @@ import type { SavedConnection } from './page-bridge';
 import { emptyCanvas, parseCanvasDocument } from '../editor/sharedcanvas';
 import type { CanvasDocument } from '../editor/sharedcanvas';
 import { dropStaleControl, dropStaleRequestCap, stableJson } from '../../../../packages/capabilities/src';
+import { canvasLevelEdition } from '../../../../packages/levels/src/canvas-tasks';
 import { planBudgetMigration } from './output-budget-migration';
 
 export interface CanvasLearningDraft extends CanvasDocument {
@@ -23,6 +24,8 @@ export interface CanvasLearningDraft extends CanvasDocument {
 }
 /** 轮到这次保存时，草稿已经变了，或者开始运行了：没写，也不用写，新的那份会自己存。不算“没存上”，不挡后面的运行和核对。 */
 class SupersededSave extends Error { constructor() { super('草稿或运行锁已变化，未保存旧配置。'); } }
+/** 草稿存在哪一格。重做过的关名字里带着第几版，旧的那份留着不动，也读不到。 */
+const draftKey = (workspace: string, level: string, edition = canvasLevelEdition(level)) => edition === 1 ? `${workspace}/${level}` : `${workspace}/${level}@${edition}`;
 /** Separate namespace: old starter templates and local progress never enter this store. */
 export class CanvasWorkspaceStore {
   private readonly db;
@@ -30,7 +33,13 @@ export class CanvasWorkspaceStore {
   constructor(databaseName = 'agent-learning-workbench-v2') { this.db = openDB(databaseName, 1, { upgrade(db) { db.createObjectStore('drafts'); } }); }
   private queue: Promise<void> = Promise.resolve();
   private failures = new Map<string, unknown>();
-  async load(workspace: string, level: string): Promise<CanvasLearningDraft | undefined> { await this.queue; return (await this.db).get('drafts', `${workspace}/${level}`); }
+  async load(workspace: string, level: string): Promise<CanvasLearningDraft | undefined> { await this.queue; return (await this.db).get('drafts', draftKey(workspace, level)); }
+  /** 这一关重做以前，有没有存过草稿。 */
+  async hasEarlier(workspace: string, level: string): Promise<boolean> {
+    await this.queue; const db = await this.db;
+    for (let edition = 1; edition < canvasLevelEdition(level); edition++) if (await db.getKey('drafts', draftKey(workspace, level, edition)) !== undefined) return true;
+    return false;
+  }
   save(workspace: string, level: string, value: CanvasLearningDraft, isCurrent: () => boolean = () => true, expected?: CanvasLearningDraft) {
     const snapshot = structuredClone({ ...value, ...parseCanvasDocument(value),
       ...(value.outputBudgetMigration ? { outputBudgetMigration: OutputBudgetMigrationSchema.parse(value.outputBudgetMigration) } : {}),
@@ -38,7 +47,7 @@ export class CanvasWorkspaceStore {
       ...(value.passedConnectionSelections ? { passedConnectionSelections: ConnectionSnapshotsSchema.parse(value.passedConnectionSelections) } : {}),
       ...(value.runConnectionSelections ? { runConnectionSelections: ConnectionSnapshotsSchema.parse(value.runConnectionSelections) } : {}),
     });
-    const key = `${workspace}/${level}`;
+    const key = draftKey(workspace, level);
     const saved = this.queue.catch(() => undefined).then(async () => { try {
       const db = await this.db;
       if (!isCurrent()) throw new SupersededSave();

@@ -65,7 +65,7 @@ it('带到下一关的方案保留学习者改小的值；明确恢复过的也�
 });
 it('L5 upgrades and reverses independent model values/policy without modifying current editor data or solution identity beyond tokens', () => {
   const solution = sessionKernelFixture();
-  const value = DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: 'draft', levelId: 'session-control', levelVersion: '1.0.0', solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: '2026-11-03T00:00:00Z', editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionBudget: 6, sessionRound: 5 } } });
+  const value = DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: 'draft', levelId: 'session-control', levelVersion: '2.0.0', solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: '2026-11-03T00:00:00Z', editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionBudget: 6, sessionRound: 5 } } });
   const next = planBudgetMigration(value, 'workspace/session-control/draft', 'session-control')!;
   expect(next.editorState.fieldValues.budgetPolicy).toBe(SESSION_CURRENT_BUDGET);
   next.editorState.positions['call'] = { x: 50, y: 20 }; next.editorState.fieldValues.sessionWiring = { view: 'later' };

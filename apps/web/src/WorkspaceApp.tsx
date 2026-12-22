@@ -27,6 +27,7 @@ import { DEMO_STORAGE, DemoContext, LEARNER_SELECTED_LEVEL } from './demo/entry'
 import { DemoLink } from './demo/DemoLink';
 import { readCarry } from './demo/carry';
 import { useCarryIn, useDemoDoor } from './demo/door';
+import { useRedesignNotice } from './workspace/redesign-notice';
 import { courseLevels } from './levels/course-stamps';
 import { StaffProvider, createStaffStore } from './story';
 import type { MemoryStore } from './workspace/memory-store';
@@ -114,8 +115,10 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
   // 第十一关毕业以后：从目录点“自由试运行”，打开第十一关的那一页。每点一次加一。
   const [freeRun, setFreeRun] = useState(0);
   const carry = useCarryIn({ active: Boolean(demo && !demo.active), store: canvasStore, staff, levelName, passed: async id => isCanvasLevel(id) && (await canvasApi.catalog(id)).passed, changed: () => setCanvasReload(value => value + 1) });
+  const redesign = useRedesignNotice({ demo: Boolean(demo?.active), store, canvasStore });
   const closeNavigation = () => { setNavigationOpen(false); navigationTrigger.current?.focus(); };
-  const refreshProgress = async () => setProgress((await store.progress()).filter(item => item.completedSnapshotIds.length).map(item => item.levelId));
+  // 会话关卡通没通关：只认关卡现在这一版的通关快照。
+  const refreshProgress = async () => setProgress([...new Set((await store.snapshots()).filter(item => item.levelVersion === getSessionPage(item.levelId)?.definition.level.version).map(item => item.levelId))]);
   const openLevel = async (level: LevelManifest) => {
     if (canvasLocked && !(getSessionPage(level.id) && sessionLocked)) return;
     const request = ++opening.current;
@@ -125,6 +128,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     setTutorialEntry(value => value + 1);
     localStorage.setItem(selectedLevelKey, level.id);
     setSelected(level); setUpgrade(undefined); closeNavigation(); setPanelFullscreen(false);
+    void redesign.opened(level.id).catch(() => undefined);
     const page = getSessionPage(level.id); if (!page) return;
     try {
       const imported = await sessionLevelDraft(page.definition, { store, canvasStore }, demo?.active);
@@ -238,6 +242,6 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
       return page && draft && control && <SessionLevelHost key={level.id} page={page} level={level} initialDraft={draft} controller={control} api={api} active={active} barSlot={active ? barSlot : null} tutorialEntry={active ? levelEntry : null} tutorialRequired={tutorial.required} interactionSuspended={tutorial.modalOpen} onTutorial={tutorial.openMore} sessionId={sessionId} {...(bridge ? { bridge } : {})} services={props.services} {...getSessionPage(level.id)?.anniversary ? { course: courseOf, freeRun } : {}} finalLevel={!levels.some(item => getSessionPage(item.id)?.definition.inherits.levelId === level.id)} onCompletion={() => { void refreshProgress(); void refreshSessionAvailability().catch(() => undefined); }} onNavigation={() => setNavigationOpen(true)} />;
     })}
     {!selected && <section className="empty"><h2>正在打开课程…</h2><p>如果一直停在这里，请刷新页面。</p></section>}</div></div>
-    {door.dialog}{carry.dialog}
+    {door.dialog}{carry.dialog}{tutorial.snapshot && !tutorial.modalOpen && !door.dialog && !carry.dialog && redesign.dialog}
   </main></StaffProvider></DemoContext.Provider>;
 }

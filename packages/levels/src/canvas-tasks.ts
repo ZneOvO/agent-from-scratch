@@ -14,6 +14,11 @@ export const CANVAS_TASKSET_VERSION = '11.0.0' as const;
 export const CANVAS_EVALUATOR_VERSION = '11.0.0' as const;
 export const CANVAS_LEVEL_IDS = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'] as const;
 export type CanvasLevelId = typeof CANVAS_LEVEL_IDS[number];
+/**
+ * 这一关的画布是第几版。重做到以前的方案接不上了，就加一：旧的草稿和练习进度留在浏览器里，不再读。
+ * 成绩算不算数另看 CANVAS_TASKSET_VERSION。第四关第 2 版：“历史回传”换成“本轮新增上下文”，前两个任务合成一个。
+ */
+export const canvasLevelEdition = (levelId: string): number => levelId === 'build-loop' ? 2 : 1;
 export interface CanvasTask {
   caseId: string; title: string; input: FixedInput; requirements: string[];
   expected: JsonObject;
