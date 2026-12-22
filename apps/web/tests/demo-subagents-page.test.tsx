@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 第十关的演示，页面上点：从地址直接进（没做第九关），一路“帮我做这一步”走完导入和任务 1–3。
+// 第十关的演示，页面上点：从地址直接进（没做第九关），一路“帮我做这一步”走完导入和任务 1–3。第九关只看打开时的第一步。
 // 任务 3 最后一步“帮手干活的时候点停止”只按一下：替做开始运行，看到帮手在干活就替您点“停止”，帮手一起停。
 // 任务 4、5 要在 Pyodide 里跑测试，jsdom 里没有，那两段见 demo-subagents.test.ts 和端到端测试。
 import 'fake-indexeddb/auto';
@@ -44,6 +44,19 @@ async function helpThrough(stop?: string) {
   }
   throw new Error('一个任务点了 30 次“帮我做这一步”还没做完');
 }
+
+it('第九关演示一打开就停在“项目”页：第一步“到‘项目’看看”自己打勾，不用切出去再回来', async () => {
+  browserDoubles();
+  runtime = createDemoRuntime({
+    path: '/learn/', levelId: 'coding-permissions', library: diskLibrary(), pace: PACE,
+    storage: { workspace: unique(), drafts: unique(), tutorials: unique(), connections: unique() },
+    store: { databaseName: unique(), claim: async () => true },
+  });
+  render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
+  const story = await screen.findByRole('dialog', { name: /第九关/ }, { timeout: 60_000 }); fireEvent.click(within(story).getByRole('button', { name: '跳过' }));
+  expect(screen.getByRole('tab', { name: '项目' }).getAttribute('aria-selected')).toBe('true');
+  await waitFor(() => expect(announce()).toContain('新建一个会话，用示例文字跑一次'), { timeout: 15_000 });
+}, 90_000);
 
 it('第十关演示：导入和任务 1–3 一路“帮我做这一步”；调回电话次数和再跑是一下，“停止”也只按一下', async () => {
   browserDoubles();

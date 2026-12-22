@@ -62,7 +62,9 @@ export const test = base.extend<{ model: FakeModel; blocked: string[] }>({
       }
       for (const key of met) if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(kinds));
     }, { names: STORY_SEEN, kinds: INTRODUCED_KINDS, met: [COMPONENTS_MET_KEY, DEMO_COMPONENTS_MET_KEY] });
-    await context.route(url => url.origin !== new URL(baseURL!).origin, route => {
+    // 测试沙箱开在主站端口加一，第九关起要用它跑 Python。它自己连不出去，由 sandbox.spec.ts 检查。
+    const site = new URL(baseURL!), sandbox = `${site.protocol}//${site.hostname}:${Number(site.port) + 1}`;
+    await context.route(url => url.origin !== site.origin && url.origin !== sandbox, route => {
       const url = new URL(route.request().url());
       if (url.origin === 'https://api.deepseek.com' && url.pathname === '/chat/completions') return model.handle(route);
       outside.push(url.href); return route.abort();

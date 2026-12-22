@@ -8,3 +8,5 @@
 /docs/levels/05-session-and-control.md -text
 /docs/levels/06-context-and-compaction.md -text
 /docs/levels/07-skills-and-resources.md -text
+# 题目资料要和代码里的原文一字不差（packages/levels/tests），Windows 上也不换行尾。
+/packages/levels/materials/** text eol=lf

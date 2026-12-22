@@ -2,7 +2,8 @@
 import type { Page } from '@playwright/test';
 import { DraftSchema, SolutionSpecSchema } from '@agent-learning/contracts';
 import { getSessionLevel, sessionRoundReference } from '../../packages/levels/src';
-import { getSessionPage } from '../../apps/web/src/levels/session/pages';
+// 只引文字，不引页面登记表：页面会带上样式文件，Playwright 读不了。第六关的端口没有另起名字。
+import { REFERENCE_LABELS } from '../../apps/web/src/levels/session/level-05/copy';
 import { button, expect, fillConnection, stored } from './support';
 
 export const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
@@ -27,7 +28,7 @@ export async function useExample(page: Page, kind: '当前任务' | '补充' | '
 /** 只用键盘，把这一轮缺的线一条条接上。已经接着别处的线，要先勾“更换已有连接”。 */
 export async function wireRound(page: Page, round: number, levelId = 'session-control') {
   await tab(page, '接线');
-  const level = getSessionLevel(levelId)!, labels = getSessionPage(levelId)!.referenceLabels;
+  const level = getSessionLevel(levelId)!, labels: Readonly<Record<string, string>> = levelId === 'session-control' ? REFERENCE_LABELS : {};
   const current = (await draft(page, levelId)).solution, solved = level.reference(SolutionSpecSchema.parse(current), round), scope = level.scope(solved, round);
   const panel = page.locator('.session-kernel:visible').last(), replace = panel.getByRole('checkbox', { name: '更换已有连接' });
   const wire = async (from: string, to: string, options: { reference?: boolean; occupied?: boolean } = {}) => {
@@ -43,7 +44,11 @@ export async function wireRound(page: Page, round: number, levelId = 'session-co
     if (value.kind === 'output') await wire(`${value.nodeId} output ${value.port}`, `${node.id} input ${port}`, { occupied });
     else { const ref = scope.references.find(item => JSON.stringify(item.ref) === JSON.stringify(value))!; await wire(labels[ref.id] ?? ref.label, `${node.id} input ${port}`, { reference: true, occupied }); }
   }
-  for (const edge of solved.agents[0]!.flow.edges) if (!before.edges.some(item => item.from === edge.from && item.exit === edge.exit && item.to === edge.to)) await wire(`${edge.from} exit ${edge.exit}`, `${edge.to} entry enter`);
+  // 一个出口只接一根执行线。这个出口已经接着别处，就是换个去处。
+  for (const edge of solved.agents[0]!.flow.edges) {
+    const same = before.edges.filter(item => item.from === edge.from && item.exit === edge.exit);
+    if (!same.some(item => item.to === edge.to)) await wire(`${edge.from} exit ${edge.exit}`, `${edge.to} entry enter`, { occupied: same.length > 0 });
+  }
   // 执行线的先后顺序不影响方案，按起点和出口排好再比。
   const sorted = (value: unknown) => { const copy = structuredClone(value) as typeof solved; copy.agents[0]!.flow.edges.sort((a, b) => `${a.from}:${a.exit}`.localeCompare(`${b.from}:${b.exit}`)); return copy; };
   await expect.poll(async () => sorted((await draft(page, levelId)).solution)).toEqual(sorted(solved));

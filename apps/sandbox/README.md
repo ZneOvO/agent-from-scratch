@@ -17,6 +17,8 @@
 | CSP | `connect-src 'self'`，只能连沙箱自己（取 Pyodide 的文件）。写在页面的 meta 里，Worker 从 blob 地址创建，继承同一条 |
 | 拿掉接口 | Pyodide 加载完、跑任何项目代码之前，Worker 里的 `fetch`、`XMLHttpRequest`、`WebSocket`、`indexedDB`、`importScripts` 等都删掉。Python 的 `js` 模块只看得到计时器和几个基本对象 |
 
+Worker 的脚本用动态 `import()` 引进来，不写静态 `import`：新版浏览器（见于 Edge 159）把 Worker 里静态引入的脚本也按 `worker-src` 查，我们只许 `blob:`，会被拦下，Python 就起不来。
+
 Pyodide 加载时要 `eval`，所以 CSP 里有 `'unsafe-eval'`。沙箱里没有秘密，又连不出去，这一条不放大风险。
 
 自检页 `http://127.0.0.1:5173/sandbox-check.html`（只在开发时有）把每一道防线试一遍：从页面、Worker、Python 的几种写法去连外网，看主站存的东西，再跑几次测试，包括死循环超时和超时以后接着跑。端到端测试 `tests/e2e/sandbox.spec.ts` 对构建后的页面做同样的检查。
