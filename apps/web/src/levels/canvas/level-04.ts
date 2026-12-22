@@ -70,7 +70,7 @@ export const levelFour: GuidedLevel = {
         {
           id: 'find-reference', text: '在取回的资料里找“见另一份”那句', hint: '双击实际输出。六个问题，这一份只答了两个。',
           lead: '客人问了六件事，她取回一份就停了。实际输出里只有取回的原文，没有她的回信。',
-          look: { id: 'output', at: `${LATEST}.detail-io-grid`, title: '找“见另一份”那句', lines: ['原文收在“送出”里：依次点开 result、0、value，再点“展开全文”。', '找写着下一份资料的名字和网址的那句。六个问题，这一份只答了两个，剩下的写在别的资料里。'] },
+          look: { id: 'output', at: `${LATEST}.detail-io-grid`, title: '找“见另一份”那句', lines: ['原文就在“送出”里，点“看全文”。', '找写着下一份资料的名字和网址的那句。六个问题，这一份只答了两个，剩下的写在别的资料里。'] },
           note: ({ record }) => referenceNote(record),
           help: { does: 'open', kind: OUTPUT, tab: 'latest' }, done: saw('output'),
         },
