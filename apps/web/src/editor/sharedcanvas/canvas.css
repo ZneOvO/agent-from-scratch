@@ -312,7 +312,7 @@
  * 关了动态效果就只留那一圈，不动。 */
 /* 比选中的组件（z-index 1000）高：下面那张卡的小工具条不会盖住这句话。 */
 .react-flow__node.spotlight { z-index:1001 !important; }
-.react-flow__node.spotlight :is(.component-assembly,.canvas-group-head) { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent),0 0 0 9px color-mix(in srgb,var(--accent) 22%,transparent),0 10px 24px color-mix(in srgb,var(--ink) 14%,transparent); }
+.react-flow__node.spotlight :is(.component-assembly,.canvas-group-folder) { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent),0 0 0 9px color-mix(in srgb,var(--accent) 22%,transparent),0 10px 24px color-mix(in srgb,var(--ink) 14%,transparent); }
 .react-flow__node.spotlight .canvas-node::after { content:""; position:absolute; inset:-3px; border-radius:16px; pointer-events:none; animation:canvas-spot 1.6s var(--ease) infinite; }
 @keyframes canvas-spot { from { box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent); } to { box-shadow:0 0 0 26px transparent; } }
 .canvas-spot-tag { position:absolute; z-index:3; left:50%; top:calc(100% + 16px); translate:-50% 0; transform-origin:top center; padding:3px 12px; border-radius:999px; background:var(--accent); color:var(--ink-on-accent); font-size:16px; font-weight:600; line-height:1.4; white-space:nowrap; pointer-events:none; box-shadow:var(--shadow-node); }
@@ -334,22 +334,33 @@
 @media(prefers-reduced-motion:reduce) { .canvas-wire-cut { animation:none; } }
 :root[data-reduce-motion] .canvas-wire-cut { animation:none; }
 
-/* 合组（接线和合组细案第五节）：收起的组是一张卡片，展开的组外面一圈浅框。只改画面。
- * 样式重做过（experience-interview.md 第四节第 16 条）：不用虚线，也不用大灰框。
- * 收起：一叠实心的卡片，底下露出两层边，一看就知道里面还有几样。
- * 展开：一块很浅的底色托着组里的组件，细实线，左上角一个小标签管收起、改名、拆开。 */
-.canvas-group-card { --component-accent:var(--ink-muted); }
-.canvas-group-head { flex-direction:column; gap:4px; margin:0 6px; border:1px solid var(--line-strong); border-radius:12px; background:var(--bg-surface); box-shadow:0 6px 0 -2px var(--bg-surface),0 6px 0 -1px var(--line-strong),0 12px 0 -5px var(--bg-surface),0 12px 0 -4px var(--line-strong),0 16px 18px -8px rgb(17 24 39 / 20%); text-align:center; }
-.canvas-group-head strong { font-size:15px; color:var(--workshop-ink); }
-.canvas-group-head small { font-size:12px; color:var(--ink-muted); }
-.canvas-group-stack { width:22px; height:16px; border:2px solid var(--accent); border-radius:4px; background:var(--accent-soft); box-shadow:4px -4px 0 -2px var(--bg-surface),4px -4px 0 0 color-mix(in srgb,var(--accent) 55%,transparent); }
-.teaching-canvas .canvas-group-port { cursor:default; border-style:dashed; }
+/* 合组（接线和合组细案第五节）：组是一个文件夹，普通组件都没有的样子。只改画面。
+ * 收起：深色的实底标题栏，下面一排里面那几样的图标，底下露出两层边。
+ * 展开：同一条深色变成文件夹的标签，挂在一张薄薄的白纸的左上角，托着里面的组件。底色比画布亮，不做成灰框。
+ * 颜色是中性的 --group，不和组件类别、选中的颜色混。 */
+.canvas-group-folder { position:relative; display:block; box-sizing:border-box; border:1.5px solid var(--group); border-radius:14px; background:var(--group-soft); box-shadow:0 7px 0 -2px var(--group-soft),0 7px 0 -.5px var(--group-line),0 14px 0 -5px var(--group-soft),0 14px 0 -3.5px var(--group-line),0 20px 22px -8px rgb(17 24 39 / 24%); }
+.canvas-group-title { box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:0 14px; border-radius:12px 12px 0 0; background:var(--group); color:var(--ink-on-accent); }
+.canvas-group-title .ui-icon,.canvas-group-tab .ui-icon { flex:none; opacity:.85; }
+.canvas-group-title strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:22px; font-weight:650; line-height:1.3; }
+.canvas-group-title span,.canvas-group-tab span { flex:none; padding:1px 9px; border-radius:999px; background:color-mix(in srgb,var(--ink-on-accent) 18%,transparent); font-size:14px; line-height:1.5; white-space:nowrap; }
+.canvas-group-title span { margin-left:auto; }
+.canvas-group-icons { box-sizing:border-box; display:flex; align-items:center; gap:8px; padding:6px 14px 0; }
+.canvas-group-icons span { flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:9px; background:var(--component-accent); color:var(--ink-on-accent); }
+.canvas-group-icons svg { width:20px; height:20px; }
+.canvas-group-icons em { color:var(--ink-muted); font-size:15px; font-style:normal; font-weight:600; }
+.canvas-group-foot { position:absolute; left:0; right:0; bottom:0; box-sizing:border-box; height:31px; display:flex; align-items:center; padding:0 14px; border-top:1px solid var(--group-line); color:var(--ink-muted); font-size:15.5px; line-height:1; }
+.react-flow__node.selected .canvas-group-folder { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent),0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 8px 20px color-mix(in srgb,var(--ink) 10%,transparent); }
+/* 口分两行：上面小字是哪个组件，下面是哪个端口。写全，不截断。 */
+.teaching-canvas .canvas-group-port { flex-direction:column; align-items:flex-start; justify-content:center; max-width:none; padding:0; cursor:default; line-height:1.2; }
+.teaching-canvas .canvas-port.output .canvas-group-port { align-items:flex-end; }
+.canvas-group-port small { color:var(--ink-muted); font-size:14px; line-height:1.2; }
 .react-flow__node-groupFrame { pointer-events:none !important; }
-.canvas-group-frame { position:relative; border:1px solid color-mix(in srgb,var(--accent) 24%,transparent); border-radius:18px; background:color-mix(in srgb,var(--accent) 5%,transparent); }
-.canvas-group-frame header { position:absolute; left:12px; top:8px; display:flex; align-items:center; gap:2px; padding:2px 4px 2px 12px; border:1px solid var(--line); border-radius:999px; background:var(--bg-surface); box-shadow:var(--shadow-node); pointer-events:auto; font-size:12px; }
-.canvas-group-frame header strong { font-size:13px; color:var(--workshop-ink); margin-right:4px; }
-.teaching-canvas .canvas-group-frame header button { height:24px; padding:0 8px; border:0; border-radius:999px; background:transparent; color:var(--accent-ink); font-size:12px; }
-.teaching-canvas .canvas-group-frame header button:hover:enabled { background:var(--accent-soft); }
+.canvas-group-frame { position:relative; box-sizing:border-box; border:1.5px solid var(--group-line); border-radius:0 16px 16px 16px; background:color-mix(in srgb,var(--bg-surface) 62%,transparent); box-shadow:var(--shadow-panel); }
+.canvas-group-tab { position:absolute; left:0; top:0; box-sizing:border-box; display:flex; align-items:center; gap:8px; padding:0 8px 0 12px; border-radius:12px 12px 0 0; background:var(--group); color:var(--ink-on-accent); pointer-events:auto; font-size:14px; white-space:nowrap; }
+.canvas-group-tab strong { font-size:17px; font-weight:650; }
+.canvas-group-tab span { font-size:13px; }
+.teaching-canvas .canvas-group-tab button { height:26px; padding:0 9px; border:0; border-radius:7px; background:transparent; color:var(--ink-on-accent); font-size:14px; }
+.teaching-canvas .canvas-group-tab button:hover:enabled { background:color-mix(in srgb,var(--ink-on-accent) 20%,transparent); }
 .teaching-canvas .canvas-group-action { height:30px; padding:0 10px; font-size:12px; white-space:nowrap; }
 .canvas-group-naming label { display:flex; align-items:center; gap:6px; }
 .canvas-group-naming input { height:28px; width:12em; padding:0 8px; border:1px solid var(--line); border-radius:7px; background:var(--bg-surface); color:inherit; }

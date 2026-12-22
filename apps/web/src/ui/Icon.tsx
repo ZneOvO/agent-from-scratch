@@ -26,6 +26,7 @@ const shapes = {
   sliders: <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />,
   book: <path d="M12 7v14M3 18V5a1 1 0 0 1 1-1h5a3 3 0 0 1 3 3 3 3 0 0 1 3-3h5a1 1 0 0 1 1 1v13h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />,
   refresh: <><path d="M20 11a8 8 0 0 0-14.3-4.3L3 9" /><path d="M3 4v5h5" /><path d="M4 13a8 8 0 0 0 14.3 4.3L21 15" /><path d="M21 20v-5h-5" /></>,
+  folder: <path d="M3 7a2 2 0 0 1 2-2h4l2.4 2.6H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
   alert: <><path d="M12 8v5M12 17h.01" /><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></>,
 } satisfies Record<string, ReactNode>;
 

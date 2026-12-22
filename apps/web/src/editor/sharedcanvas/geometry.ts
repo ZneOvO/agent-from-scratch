@@ -16,6 +16,30 @@ export type GeometryMap = ReadonlyMap<string, NodeGeometry>;
 function textWidth(value: string, size: number) {
   return Math.ceil(Array.from(value).reduce((sum, char) => sum + (char.codePointAt(0)! > 255 ? 1 : 0.63), 0) * size);
 }
+/** 端口从上到下排好：两边都贴着最下面一行往上排，最底下留 31 的状态条。 */
+function cardGeometry(inputs: readonly CanvasPort[], outputs: readonly CanvasPort[], width: number, headingHeight: number, labelInset: number, pitch: number): NodeGeometry {
+  const first = headingHeight + 6 + pitch / 2, rows = Math.max(1, inputs.length, outputs.length);
+  const bodyHeight = headingHeight + 6 + rows * pitch + 6, height = bodyHeight + 31;
+  const anchors = (group: readonly CanvasPort[]) => group.map((p, index) => ({
+    ...p, x: p.direction === 'input' ? 0 : width, y: first + (rows - group.length + index) * pitch,
+  }));
+  return { width, height, bodyHeight, headingHeight, labelInset, body: { x: 0, y: 0, width, height }, ports: [...anchors(inputs), ...anchors(outputs)] };
+}
+/** 收起的组：标题栏多高，下面那排组件图标多高，最多画几个图标。 */
+export const GROUP_TITLE = 54, GROUP_ICONS = 52, GROUP_ICON_LIMIT = 7;
+/** 组卡片的口叫“组件 · 端口”，分两行写：上面小字是哪个组件，下面是哪个端口。 */
+export function groupPortParts(name: string): { owner: string; port: string } {
+  const at = name.lastIndexOf(' · ');
+  return at < 0 ? { owner: '', port: name } : { owner: name.slice(0, at), port: name.slice(at + 3) };
+}
+/** 收起的组卡片。口的字写全，不截断；名字太长才截。 */
+export function groupGeometry(ports: readonly CanvasPort[], name: string, members: number, zoom = 0.8): NodeGeometry {
+  const inputs = ports.filter(p => p.direction === 'input'), outputs = ports.filter(p => p.direction === 'output');
+  const target = portTargetSize(Math.min(0.8, zoom)), labelInset = Math.max(18, Math.ceil(target / 2));
+  const labelWidth = (group: readonly CanvasPort[]) => Math.max(0, ...group.map(p => { const { owner, port } = groupPortParts(p.name); return Math.max(textWidth(owner, 14), textWidth(port, 19)) + 8; }));
+  const width = Math.max(NODE_WIDTH, labelWidth(inputs) + labelWidth(outputs) + 2 * labelInset + 24, Math.min(380, textWidth(name, 22) + 128), Math.min(members, GROUP_ICON_LIMIT) * 38 + 28);
+  return cardGeometry(inputs, outputs, width, GROUP_TITLE + GROUP_ICONS, labelInset, Math.max(50, Math.ceil(target) + 2));
+}
 export function nodeGeometry(ports: readonly CanvasPort[], title = '', zoom = 0.8): NodeGeometry {
   // 做事的组件，“进入”“继续”排在端口的第一行。
   const byRow = (group: readonly CanvasPort[]) => [...group.filter(p => p.type === 'control'), ...group.filter(p => p.type !== 'control')];
@@ -26,12 +50,7 @@ export function nodeGeometry(ports: readonly CanvasPort[], title = '', zoom = 0.
   const headingWidth = textWidth(title, 22) + 80;
   const width = Math.max(NODE_WIDTH, labelWidth(inputs) + labelWidth(outputs) + 2 * labelInset + 16, Math.min(334, headingWidth));
   const headingHeight = headingWidth > width ? 106 : 78;
-  const first = headingHeight + 6 + pitch / 2, rows = Math.max(1, inputs.length, outputs.length);
-  const bodyHeight = headingHeight + 6 + rows * pitch + 6, height = bodyHeight + 31;
-  const anchors = (group: CanvasPort[]) => group.map((p, index) => ({
-    ...p, x: p.direction === 'input' ? 0 : width, y: first + (rows - group.length + index) * pitch,
-  }));
-  return { width, height, bodyHeight, headingHeight, labelInset, body: { x: 0, y: 0, width, height }, ports: [...anchors(inputs), ...anchors(outputs)] };
+  return cardGeometry(inputs, outputs, width, headingHeight, labelInset, pitch);
 }
 /** Connected control sockets remain exposed when unused control ports are collapsed.
  * With a level, data ports that level has not taught yet are collapsed the same way. */

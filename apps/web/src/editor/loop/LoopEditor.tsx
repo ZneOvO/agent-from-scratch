@@ -7,6 +7,7 @@ import type { LoopEditorState } from './editor-state';
 import { componentNames, contextSettingText, loopDiagnosticText, sourceText } from './names';
 import './loop.css';
 import { ComponentIcon } from '../sharedcanvas/ComponentGraphic';
+import { Icon } from '../../ui/Icon';
 import { isDataOnlyKind } from '../../../../../packages/capabilities/src';
 import { componentAppearance, portName } from '../sharedcanvas/visual-model';
 import { runtimeStateLabel } from '../../workspace/runtime-projection';
@@ -217,8 +218,8 @@ export function LoopEditor({ solution, scope, diagnostics, onChange, editorState
     const errors = diagnostics.filter(d => d.nodeId && ids.includes(d.nodeId));
     const button = (port: GroupPort) => portButton(groupPort(port), undefined, nameOf(port.nodeId));
     return <article key={`group:${group.id}`} className={`loop-node loop-group-card ${errors.length ? 'has-diagnostic' : ''}`} data-state={state} data-group-id={group.id} aria-label={`组“${group.name}”，收起着`} onDoubleClick={event => { if (!(event.target as HTMLElement).closest('button, input, select')) openGroup(group, true); }}>
-      <header><span className="loop-icon loop-group-icon" aria-hidden="true">{members.length}</span><div><h3>{group.name}</h3><p className="loop-purpose">{members.length} 样组件 · 双击展开</p></div></header>
-      <p className="loop-group-members">{ids.map(nameOf).join('、')}</p>
+      <header className="loop-group-title"><Icon name="folder" size={20} /><h3>{group.name}</h3><span>{members.length} 样组件</span></header>
+      <ul className="loop-group-members" aria-label="组里的组件">{members.map(({ node }) => <li key={node.id} className={`tone-${componentAppearance(node.kind).tone}`}><span aria-hidden="true"><ComponentIcon kind={node.kind} /></span>{nameOf(node.id)}</li>)}</ul>
       <div className="loop-port-columns"><div><h4>接进来的</h4>{inputs.map(button)}</div><div><h4>接出去的</h4>{outputs.map(button)}</div></div>
       {!!errors.length && <p className="loop-error">组里有 {errors.length} 处需要修改，展开看看。</p>}
       <div className="loop-group-actions">{groupActions(group, false)}</div>
@@ -236,7 +237,7 @@ export function LoopEditor({ solution, scope, diagnostics, onChange, editorState
     <div className="loop-layout"><div className="loop-canvas" ref={canvas}>
       <svg className="loop-wires" aria-hidden="true"><defs><marker id={`${uid}-arrow`} markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" style={{ fill: 'var(--tone-control)' }} /></marker></defs>{paths.map((p, i) => <path key={i} d={p.d} className={p.data ? 'is-data' : ''} data-landed={landed?.from === p.from && landed.to === p.to} markerEnd={`url(#${uid}-arrow)`} />)}</svg>
       {blocks.map(block => block.kind === 'node' ? nodeCard(block.node, block.index) : block.group.collapsed ? groupCard(block.group, block.members) : <div key={`group:${block.group.id}`} className="loop-group" role="group" aria-label={`组“${block.group.name}”`} data-group-id={block.group.id}>
-        <div className="loop-group-head"><strong>{block.group.name}</strong><span>{block.members.length} 样组件</span>{groupActions(block.group, true)}</div>
+        <div className="loop-group-head"><Icon name="folder" size={18} /><strong>{block.group.name}</strong><span>{block.members.length} 样组件</span>{groupActions(block.group, true)}</div>
         {block.members.map(member => nodeCard(member.node, member.index))}
       </div>)}
       {!nodes.length && <p>这一轮没有可以显示的组件。</p>}

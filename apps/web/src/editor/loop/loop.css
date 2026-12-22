@@ -19,7 +19,7 @@
 .loop-toolbar label { display: flex; align-items: center; gap: 5px; }
 .loop-status { margin: 0 24px 14px !important; padding: 12px 14px; background: var(--bg-inset); border-radius: 9px; overflow-wrap: anywhere; }
 .loop-layout { display: grid; grid-template-columns: minmax(0, 1fr) 250px; border-top: 1px solid var(--line); }
-.loop-canvas { position: relative; min-width: 0; padding: 24px; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); align-items: start; gap: 32px; background-image: radial-gradient(var(--line-strong) 1px,transparent 1px); background-size: 18px 18px; }
+.loop-canvas { position: relative; isolation: isolate; min-width: 0; padding: 24px; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); align-items: start; gap: 32px; background-image: radial-gradient(var(--line-strong) 1px,transparent 1px); background-size: 18px 18px; }
 .loop-wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .loop-wires > path { fill: none; stroke: var(--tone-control); stroke-width: 2; opacity: .55; }
 .loop-wires > path.is-data { stroke: var(--tone-data); stroke-dasharray: 5 5; opacity: .45; }
@@ -97,12 +97,23 @@
 .loop-group-naming { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: 0 24px 14px; padding: 12px 14px; border-radius: 9px; background: var(--accent-soft); }
 .loop-group-naming label { display: grid; gap: 4px; font-size: 12px; color: var(--ink-muted); }
 .loop-group-naming input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; min-width: 14em; }
-.loop-group { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); align-items: start; gap: 24px; padding: 14px; border: 1.5px dashed var(--line-strong); border-radius: 16px; background: color-mix(in srgb, var(--accent-soft) 35%, transparent); }
-.loop-group-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-muted); }
-.loop-group-head strong { color: var(--ink); font-size: 14px; }
-.loop-group-head button, .loop-group-actions button { font-size: 12px; padding: 4px 8px; }
-.loop-group-head > span { margin-right: auto; }
-.loop-group-card { border-width: 1.5px; box-shadow: 4px 4px 0 -1px var(--bg-surface), 4px 4px 0 0 var(--line), var(--shadow-node); }
-.loop-group-icon { background: var(--ink-muted); font-size: 15px; font-weight: 600; }
-.loop-group-members { font-size: 12px; color: var(--ink-muted); margin: -6px 0 10px !important; overflow-wrap: anywhere; }
+/* 组和画布上一个样：一个文件夹。收起是深色标题栏加里面那几样的图标，展开是深色标签挂在一张白纸上（canvas.css 的合组那一段）。 */
+.loop-group { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,270px),1fr)); align-items: start; gap: 24px; margin-top: 38px; padding: 18px; }
+/* 白纸垫在连线下面，不盖住线。.loop-canvas 自成一层，它才不会掉到画布底色后面。 */
+.loop-group::before { content: ''; position: absolute; z-index: -1; inset: 0; border: 1.5px solid var(--group-line); border-radius: 0 16px 16px 16px; background: color-mix(in srgb, var(--bg-surface) 62%, transparent); box-shadow: var(--shadow-panel); }
+.loop-group-head { position: absolute; left: 0; bottom: 100%; display: flex; align-items: center; gap: 8px; height: 38px; max-width: 100%; box-sizing: border-box; padding: 0 8px 0 12px; border-radius: 12px 12px 0 0; background: var(--group); color: var(--ink-on-accent); font-size: 12px; white-space: nowrap; }
+.loop-group-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
+.loop-group-head > span, .loop-group-title > span { flex: none; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink-on-accent) 18%, transparent); font-size: 12px; }
+.loop-editor .loop-group-head button { min-height: 26px; padding: 3px 9px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-on-accent); font-size: 12px; }
+.loop-editor .loop-group-head button:hover:enabled { background: color-mix(in srgb, var(--ink-on-accent) 20%, transparent); }
+.loop-group-head .ui-icon, .loop-group-title .ui-icon { flex: none; opacity: .85; }
+.loop-group-card { border: 1.5px solid var(--group); background: var(--group-soft); box-shadow: 0 7px 0 -2px var(--group-soft), 0 7px 0 -.5px var(--group-line), 0 14px 0 -5px var(--group-soft), 0 14px 0 -3.5px var(--group-line), 0 20px 22px -8px rgb(17 24 39 / 24%); }
+.loop-node header.loop-group-title { gap: 9px; margin: -18px -16px 12px; padding: 11px 14px; border-radius: 12px 12px 0 0; background: var(--group); color: var(--ink-on-accent); }
+.loop-node .loop-group-title h3 { min-width: 0; margin: 0; color: inherit; line-height: 1.4; overflow-wrap: anywhere; }
+.loop-group-title > span { margin-left: auto; }
+.loop-group-members { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px !important; padding: 0; list-style: none; font-size: 12px; }
+.loop-group-members li { display: flex; align-items: center; gap: 6px; padding: 3px 9px 3px 3px; border: 1px solid var(--group-line); border-radius: 999px; background: var(--bg-surface); overflow-wrap: anywhere; }
+.loop-group-members li > span { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--component-accent); color: var(--ink-on-accent); }
+.loop-group-members svg { width: 14px; height: 14px; }
 .loop-group-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.loop-group-actions button { font-size: 12px; padding: 4px 8px; }
