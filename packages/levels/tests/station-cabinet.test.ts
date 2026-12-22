@@ -4,7 +4,7 @@ import { INITIAL_LEVEL_LIMITS, WebpageResultSchema, projectToolResult, type Exte
 import { createCredentialVault } from '../../../apps/web/src/local-backend/credential-vault';
 import { buildOriginalLibrary } from '../../integrations/node/library-original';
 import { createRealIntegrations, READ_WEBPAGE_DECLARATION, READ_WEBPAGE_VERSION, WebpageLibraryIndexSchema, WebpageSnapshotSchema } from '../../integrations/src';
-import { ORIGINAL_WEBPAGES } from '../src/course-webpages';
+import { ORIGINAL_WEBPAGES, originalMarkdown } from '../src/course-webpages';
 import { STATION_CABINET, STATION_CABINET_MATERIALS, STATION_QUIZ_QUESTIONS } from '../src/station-cabinet';
 
 const LIBRARY = 'apps/web/public/webpage-library';
@@ -25,7 +25,7 @@ describe('station cabinet materials', () => {
     }
   });
   it('ships snapshots that match the Markdown sources', () => {
-    const built = buildOriginalLibrary(ORIGINAL_WEBPAGES.map(page => ({ ...page, markdown: readFileSync(`packages/levels/materials/${page.material}`, 'utf8') })));
+    const built = buildOriginalLibrary(ORIGINAL_WEBPAGES.map(page => ({ url: page.url, writtenOn: page.writtenOn, markdown: originalMarkdown(page, readFileSync(`packages/levels/materials/${page.material}`, 'utf8')) })));
     // 失败说明改了原文没有重新生成：corepack pnpm exec tsx scripts/build-original-webpages.ts
     for (const material of STATION_CABINET_MATERIALS) {
       const [file, snapshot] = [...built.files].find(([, candidate]) => candidate.url === material.url)!;
