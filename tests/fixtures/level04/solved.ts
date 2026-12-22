@@ -1,5 +1,5 @@
 import type { SolutionSpec } from '@agent-learning/contracts';
-import { BUILD_LOOP_URLS, buildLoopSkeleton } from '../../../packages/levels/src';
+import { FORWARDING, buildLoopSkeleton } from '../../../packages/levels/src';
 import type { BuildLoopRound } from '../../../packages/levels/src';
 
 /** An explicit learner solution builder; production helpers never secretly connect these slots. */
@@ -22,8 +22,8 @@ export function solvedBuildLoop(round: BuildLoopRound, previous?: SolutionSpec):
   }
   return solution;
 }
-/** 第四关两道正式题都算对的知识卡片。 */
+/** 第四关第 3 轮（续办的信）算对的两张资料卡。 */
 export function correctCards(reverse = false) {
-  const cards = [ { topic: 'mailing', title: 'untrusted displayed title', sourceUrl: BUILD_LOOP_URLS.mailing, notes: '平信的重量和不能装的东西。', answers: { maxLetterGrams: 20, liquidAllowed: false } }, { topic: 'timetable', title: '', sourceUrl: BUILD_LOOP_URLS.timetable, notes: '码头线和山脚线的班次。', answers: { harborRunsPerDay: 3, foothillRunsOnSunday: false } } ];
+  const cards = [ { title: 'untrusted displayed title', sourceUrl: FORWARDING.form.url, notes: '转寄单什么时候交、谁来交。', answers: { formDaysAhead: 2, proxySubmitAllowed: false } as Record<string, unknown> }, { title: '', sourceUrl: FORWARDING.renewal.url, notes: '续办的钱和过期以后怎么办。', answers: { renewalFee: 2, renewAfterExpiryAllowed: false } as Record<string, unknown> } ];
   return { cards: reverse ? cards.reverse() : cards };
 }

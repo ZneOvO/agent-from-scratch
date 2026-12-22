@@ -4,6 +4,7 @@ import type { ApplicationRegistration, CasePlan, EvidenceBundle, RetainedAttempt
 import { createBuildLoopEnvironment, verifyEvidence } from '../../environments/src';
 import { BUILD_LOOP_URLS, buildLoopInput, buildLoopInputProblem, buildLoopLevel, buildLoopProjectedGroup, buildLoopResultText, buildLoopRules, buildLoopSavedMessages, buildLoopSkeleton, parseKnowledgeCards, publishedPackages, normalizeTaskUrl } from '../src';
 import type { BuildLoopRound } from '../src';
+import { FORWARDING_CHAIN, RENEWAL_LETTER } from '../src/forwarding-chain';
 import { dependency } from './index';
 import type { BackendLevelPackage } from './index';
 import { canonical } from '../../environments/src/support';
@@ -35,7 +36,8 @@ export function buildLoopTrustedPages(report: RunReport, evidence: EvidenceBundl
     const digest = sha256Hex(JSON.stringify({ title: page.data.title, textContent: page.data.textContent, blocks: page.data.blocks }));
     if (digest !== page.data.contentDigest || !call.resultRef || !evidence.artifacts.some(artifact => canonical(artifact) === canonical(call.resultRef))) continue;
     // Source URL is allowed to be the controlled redirect destination, but the requested task must be exact.
-    if (!Object.values(BUILD_LOOP_URLS).some(target => normalizeTaskUrl(target) === normalizeTaskUrl(page.data.requestedUrl))) continue;
+    // 前两轮读《寄信须知》，第 3 轮顺着读转寄的资料。别的网址不算课程资料。
+    if (![...Object.values(BUILD_LOOP_URLS), ...FORWARDING_CHAIN.map(material => material.url)].some(target => normalizeTaskUrl(target) === normalizeTaskUrl(page.data.requestedUrl))) continue;
     pages.push(page.data);
   }
   return pages;
@@ -53,9 +55,9 @@ export const buildLoopJudge: Judge = { id: 'build-loop-cards', version: '1.0.0',
   if (!parsed.ok) return verdict('failure', 'LOOP_CARDS', parsed.problems.map(problem => `${problem.field}：${problem.message}`).join('；'));
   const pages = buildLoopTrustedPages(report, evidence);
   for (const card of parsed.cards) {
-    if (!pages.some(page => normalizeTaskUrl(page.requestedUrl) === normalizeTaskUrl(BUILD_LOOP_URLS[card.topic]) && normalizeTaskUrl(page.finalUrl) === normalizeTaskUrl(card.sourceUrl))) return verdict('failure', 'LOOP_SOURCE', '每张知识卡都需要本运行对应目标页的可信成功调用、标题、完整正文及来源。');
+    if (!pages.some(page => RENEWAL_LETTER.chain.some(material => normalizeTaskUrl(material.url) === normalizeTaskUrl(page.requestedUrl)) && [normalizeTaskUrl(page.requestedUrl), normalizeTaskUrl(page.finalUrl)].includes(normalizeTaskUrl(card.sourceUrl)))) return verdict('failure', 'LOOP_SOURCE', '每张知识卡都需要本运行对应目标页的可信成功调用、标题、完整正文及来源。');
   }
-  return verdict('success', 'LOOP_PASSED', '本次循环真实读取了两篇目标网页，完整输出两 topic、非空笔记和四个准确答案；判定没有新增模型调用。');
+  return verdict('success', 'LOOP_PASSED', '本次循环顺着资料里的网址真实读取了两份资料，完整输出两张资料卡、非空笔记和四个准确答案；判定没有新增模型调用。');
 } };
 /** Same-session retention is owned by Application. This helper re-authenticates its immutable attempt. */
 export function verifyBuildLoopHistory(input: FixedInput, retained: RetainedAttempt | undefined): Result<null> {

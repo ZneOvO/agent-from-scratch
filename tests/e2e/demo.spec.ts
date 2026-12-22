@@ -111,7 +111,10 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
   const again = async (step: string) => { await expect(announce).toContainText(step, { timeout: 60_000 }); for (let i = 0; i < 12 && (await announce.textContent())?.includes(step); i++) { await button(page, '帮我做这一步').first().click(); await page.waitForTimeout(200); } await expect(announce).not.toContainText(step); };
   const done = (task: string, next: string) => nextCanvasTask(page, task, next);
   // 导入：第三关的方案，跑腿的只取回一份就停了，资料原样放到出口。
-  await help('点“运行”，听听她怎么答'); await help('看看她被叫了几次');
+  await help('点“运行”，听听她怎么答'); await help('在取回的资料里找“见另一份”那句');
+  // 摘录是从这次运行的记录里取的：取回的原文里写着下一份网址的那一段。
+  await expect(page.locator('.guide-note blockquote')).toContainText('《转寄单填写说明》');
+  await help('看看她被叫了几次');
   await done('导入', '下一个任务：递回她手上');
   await expect(page.getByRole('region', { name: '问题清单' })).toContainText('一趟不够');
   await help('放上“历史回传”'); await help('接上原来的消息'); await help('接上她的回复'); await help('接上取回的资料'); await help('删掉取回的资料直通出口的线'); await help('把新的消息放到出口');
@@ -121,8 +124,10 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
   await help('把接好资料的消息交回循环历史'); await help('让判断看她填没填单子'); await help('删掉历史回传连到出口的线'); await help('把她的回信放到出口');
   await again('把循环历史和判断接进执行线'); await help('让历史回传转回循环历史'); await help('点“运行”，看看出口这回放了什么');
   await done('任务 2', '下一个任务：查完再查');
-  await help('点“运行”，这回要两份资料'); await help('看看她被叫了几次');
-  await done('任务 3', '下一个任务：三件事的资料卡');
+  await help('点“运行”，这回信里只有一个网址'); await help('看看第二张单子上的网址是哪来的');
+  // 三行并排：信里给的、第 1 次取回的资料里写着的、第 2 次她填的单子。
+  await expect(page.locator('.guide-note dt')).toHaveText(['信里给的', '第 1 次取回的资料里写着', '第 2 次她填的单子']);
+  await done('任务 3', '下一个任务：顺着查到底');
   await help('点“运行”，和导入那次比一比'); await expect(page.getByRole('region', { name: '前后对照' })).toContainText('导入那次', { timeout: 60_000 });
   await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
   // 模型的回复来自回放：一个请求都没有发给模型服务，学习者自己的库也没有建出来。

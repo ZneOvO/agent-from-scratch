@@ -7,7 +7,8 @@ import type { ReplayReply, ReplayRequest, ReplayScript } from '../../../../packa
 import { BUILD_LOOP_URLS } from '../../../../packages/levels/src/build-loop';
 import { normalizeTaskUrl } from '../../../../packages/levels/src/call-tools';
 import { SESSION_PUBLIC_QUESTIONS } from '../../../../packages/levels/src/session-artifact';
-import { STATION_CABINET, STATION_CABINET_MATERIALS } from '../../../../packages/levels/src/station-cabinet';
+import { FORWARDING_CHAIN } from '../../../../packages/levels/src/forwarding-chain';
+import { STATION_CABINET } from '../../../../packages/levels/src/station-cabinet';
 import type { SessionArtifact, SessionTopic } from '../../../../packages/levels/src/session-artifact';
 import { anniversary } from './anniversary';
 import { dispatchProgram } from './dispatch';
@@ -16,12 +17,6 @@ import { parcelsNotice } from './parcels';
 import { rainNight } from './rain-night';
 import { yearEnd } from './year-end';
 
-interface PageFacts { topic: string; title: string; notes: string; answers: Record<string, number | boolean> }
-/** 资料卡的内容。数字和真假值来自驿站资料柜里对应的那份资料（packages/levels/src/station-cabinet.ts）。 */
-const PAGES: Record<string, PageFacts> = Object.fromEntries(STATION_CABINET_MATERIALS.map(material => [material.url, {
-  topic: material.topic, title: material.name, notes: material.facts.map(fact => fact.sentence).join(''),
-  answers: Object.fromEntries(material.facts.map(fact => [fact.field, fact.answer])),
-}]));
 const NO_TOOLS = '这次请求里没有声明任何工具，我没法读取网页。请先把工具声明接到模型调用上。';
 /** 第三关导入：没有借阅单，打不开链接，只好凭印象。 */
 const GUESS = '我打不开链接。一般平信是 20 克以内，再重可能要多付钱，具体您最好再问问驿站。';
@@ -85,15 +80,28 @@ function composeMessages(current: View): ReplayReply | undefined {
 }
 
 // ---------- 第三、四关 ----------
-function cards(current: View, urls: string[]): ReplayReply {
-  const pending = urls.filter(url => !returned(current.after, url));
-  if (pending.length) return current.hasTools ? { toolCalls: pending.slice(0, 2).map(url => ({ name: 'read_webpage', arguments: { url } })) } : { text: NO_TOOLS };
-  const known = urls.map(url => ({ url, page: Object.entries(PAGES).find(([key]) => same(key, url))?.[1] })).filter((item): item is { url: string; page: PageFacts } => item.page !== undefined);
-  return { text: JSON.stringify({ cards: known.map(({ url, page }) => ({ topic: page.topic, title: page.title, sourceUrl: url, notes: page.notes, answers: page.answers })) }) };
+/** 已经读回来的网页是哪几个。看工具结果自己报的网址，不看正文：正文里会写着下一份的网址，那一份还没读。 */
+function fetched(messages: Message[]): string[] {
+  return messages.flatMap(message => {
+    if (message.role !== 'tool') return [];
+    try { const source = (JSON.parse(text(message)) as { sourceUrl?: unknown }).sourceUrl; return typeof source === 'string' ? [source] : []; } catch { return []; }
+  });
+}
+/**
+ * 第四关的两封信：信里只给一份资料的网址，下一份的网址写在读回来的资料里。
+ * 每次只要一份：信里那一个和读回来的资料里写着的网址当中，还没读回来的第一个。全读回来了，就写资料卡。
+ * 所以没有历史回传时她看不到第一份，只会一直要第一份；没有循环时取回一份就停。
+ */
+function follow(current: View, first: string): ReplayReply {
+  const got = fetched(current.after), mentioned = [first, ...current.after.filter(message => message.role === 'tool').flatMap(message => urlsIn(text(message)))];
+  const next = mentioned.find(url => !got.some(done => same(done, url)));
+  if (next) return current.hasTools ? read(next) : { text: NO_TOOLS };
+  const pages = FORWARDING_CHAIN.filter(page => got.some(done => same(done, page.url)));
+  return { text: JSON.stringify({ cards: pages.map(page => ({ title: page.name, sourceUrl: page.url, notes: page.facts.map(fact => fact.sentence).join(''), answers: Object.fromEntries(page.facts.map(fact => [fact.field, fact.answer])) })) }) };
 }
 function tools(current: View): ReplayReply | undefined {
   const urls = urlsIn(current.task);
-  if (current.task.includes('cards') && urls.length > 1) return cards(current, urls);
+  if (current.task.includes('cards') && urls.length === 1 && urls[0]!.includes('/notice/')) return follow(current, urls[0]!);
   if (current.task.includes('寄信提醒') && current.task.includes('不要再读取')) {
     return current.all.some(message => message.role === 'tool') ? { text: '寄信提醒：一封平信最重 20 克，大约是四张信纸加一个信封，超过了要多付钱。信封里不能装液体、活物和碎了会伤人的东西；干花、照片、剪报可以装。信要在傍晚五点前交到登记台。' } : { text: NO_PAGE };
   }

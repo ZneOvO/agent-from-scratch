@@ -116,11 +116,12 @@ function GuideBody(p: GuideRailProps) {
       {view.task.letter && <Letter letter={view.task.letter} />}
       <p className="guide-teach">{view.task.teach}</p>
       <Figure parts={view.figure} />
-      <ol className="guide-steps">{view.steps.map(({ step, done: ticked }, index) => {
+      <ol className="guide-steps">{view.steps.map(({ step, done: ticked, note }, index) => {
         const now = index === view.at;
         return <li key={step.id} ref={now ? current : null} data-state={ticked ? 'done' : now ? 'now' : 'later'} {...(now ? { 'aria-current': 'step' as const } : {})}>
           <i aria-hidden="true">{ticked ? <Icon name="check" size={12} /> : index + 1}</i>
           <div>{now && step.lead && <p className="guide-step-lead">{named(step.lead)}</p>}<strong>{named(step.text)}</strong>{ticked && <span className="guide-ticked">（做到了）</span>}
+            {note && <div className="guide-note">{note.quote && <blockquote>{note.quote}</blockquote>}{note.rows && <dl>{note.rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.text}</dd></div>)}</dl>}{note.lines.map(line => <p key={line}>{line}</p>)}</div>}
             {now && <>{step.hint && <p>{named(step.hint)}</p>}
               {step.sample && <pre className="guide-sample">{step.sample}</pre>}
               {step.more && !demo?.active && <details><summary>{step.more[0]}</summary><p>{step.more[1]}</p>{demo && !demo.active && <p><DemoLink to={demo.enter(p.level.levelId)}>去演示</DemoLink></p>}</details>}
@@ -144,7 +145,7 @@ function Figure({ parts }: { parts: GuideView['figure'] }) {
 function TroubleCard({ trouble, fix }: { trouble: Trouble; fix: GuideRailProps['fix'] }) {
   return <section className="guide-trouble" role="alert"><strong>{trouble.title}</strong><p>{trouble.text}</p>
     {trouble.steps.length > 0 && <ol>{trouble.steps.map(step => <li key={step}>{step}</li>)}</ol>}
-    {trouble.fix && <button type="button" onClick={() => fix(trouble.fix!)}>{trouble.fix === 'connection' ? '打开 LLM Call 的设置' : trouble.fix === 'component' ? `打开“${trouble.where ?? '出问题的组件'}”的本轮详情` : '再核对一次'}</button>}</section>;
+    {trouble.fix && <button type="button" onClick={() => fix(trouble.fix!)}>{trouble.fix === 'connection' ? '打开 LLM Call 的设置' : trouble.fix === 'component' ? `打开“${trouble.where ?? '出问题的组件'}”的本轮详情` : trouble.fix === 'limits' ? '打开运行设置' : '再核对一次'}</button>}</section>;
 }
 // 邮戳、回信和对照在屏幕中间的完成页里（访谈记录意见 6）。这里只留要做的：下一步的按钮，和再打开完成页。
 function Finished({ task, name, label, next, keep, last, reopen }: { task: GuideTask; name: string; label: string; next(): void; keep(): void; last: boolean; reopen?: (() => void) | undefined }) {

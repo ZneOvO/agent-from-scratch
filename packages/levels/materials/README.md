@@ -5,7 +5,8 @@
 | 目录 | 用在 | 内容 |
 | --- | --- | --- |
 | `rain-night/` | 第六关“暴雨夜” | `log.md`《值班日志》、`letters.md`《客人来信》、`lines.md`《线路记录》 |
-| `cabinet/` | 第 3–5 关 | `mailing-rules.md`《寄信须知》、`timetable.md`《线路时刻表》、`prices.md`《价目表》、`lost-and-found.md`《失物招领办法》、`parcels.md`《代收包裹须知》 |
+| `cabinet/` | 第 3–5、7、8 关 | `mailing-rules.md`《寄信须知》、`timetable.md`《线路时刻表》、`prices.md`《价目表》、`lost-and-found.md`《失物招领办法》、`parcels.md`《代收包裹须知》 |
+| `forwarding/` | 第四关 | 一份引一份的三份转寄资料：`move.md`《搬家转寄办法》、`form.md`《转寄单填写说明》、`renewal.md`《转寄续办办法》 |
 | `dispatch-program/` | 第九关 | 派件程序的三份底稿：`draft-1/`、`draft-2/`、`delivery/`。是 Python 程序，不生成网页快照，见下面“改 `dispatch-program/` 之前” |
 | `anniversary/` | 第十一关 | 周年庆的五份题：`home/`、`old-street/`、`bridge/`、`ferry/`、`market/`。由代码生成，不要手改，见下面“改 `anniversary/` 之前” |
 
@@ -15,7 +16,7 @@
 corepack pnpm exec tsx scripts/build-original-webpages.ts
 ```
 
-原文、快照和判分数据对不上时，`packages/levels/tests/rain-night.test.ts`（第六关）或 `station-cabinet.test.ts`（资料柜）会失败。
+原文、快照和判分数据对不上时，`packages/levels/tests/rain-night.test.ts`（第六关）、`station-cabinet.test.ts`（资料柜）或 `forwarding-chain.test.ts`（转寄资料）会失败。
 
 ## 能用的写法
 
@@ -23,6 +24,7 @@ corepack pnpm exec tsx scripts/build-original-webpages.ts
 
 - 一段写在一行里，段和段之间空一行。
 - 加粗、行内代码、链接、引用、表格、HTML 都不能用：快照里只有纯文字，符号会露给模型。生成时会报错，并指出第几行。
+- 纯文字的网址（`https://…` 直接写在句子里）可以写，它不是链接语法。现在只有 `forwarding/` 的三份用：下一份资料的网址要让模型从正文里读到。
 - 列表的 `-` 和编号不进正文，所以正文里不要写“见第 3 条”。
 
 ## 改 `rain-night/` 之前
@@ -49,6 +51,18 @@ corepack pnpm exec tsx scripts/build-original-webpages.ts
 - **互相照应**：平信“20 克以内 1 元”在《寄信须知》和《价目表》里各写了一遍；登记台“傍晚五点关门”三份资料都提到。改一处要连着改。
 - **和第六关一个世界**：线路是码头线、山脚线、河湾线，糖糖开奶茶店。不要写出和《线路记录》矛盾的事。
 - 每份开头写“虚构资料，仅供课程练习”。不写真实的公司、地名和人，也不出现“Python”。
+
+## 改 `forwarding/` 之前
+
+这三份资料和第四关的判分连在一起。数据在 `packages/levels/src/forwarding-chain.ts`，来历见[第四关新细案](../../../docs/plans/browser-only/level-04-redesign-spec.md)第四节。
+
+- **一份引一份**：《搬家转寄办法》引《转寄单填写说明》，《转寄单填写说明》引《转寄续办办法》，《转寄续办办法》不引别的。第四关教的就是“读了这一份才知道下一份在哪”，这条线不能断，也不能多出别的引用。
+- **网址**：每份正文里最多一个网址，就是它引的那一份的，写在那一段的末尾；第三份没有网址。不要提没有引到的资料名，也不要提柜内的五份资料。
+- **网址猜不到**：`https://yizhan.example/notice/` 后面是一串没有含义的字母数字（`q7k2m9xd`、`h4w8t3bn`、`z6r1p5vc`）。不要改成看名字就能猜出来的写法，否则模型不用读上一份就能去取下一份。
+- **有标准答案的句子**：每份两条事实，`forwarding-chain.ts` 里的 `sentence` 要和原文一字不差。这两条只写在自己那一份里，别的两份不能出现同一个答案。
+- **长度**：每份 600–900 字，按快照的 `textContent` 数。
+- **只给第四关用**：第 3、5、7、8 关读的是 `cabinet/`，不要让它们引到这里。
+- 每份开头写“虚构资料，仅供课程练习”。不写真实的公司、地名和人。
 
 ## 改 `dispatch-program/` 之前
 

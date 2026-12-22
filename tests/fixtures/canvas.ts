@@ -8,7 +8,8 @@ import { CanvasStore, type CanvasStoreOptions } from '../../apps/web/src/local-b
 import { createTestIntegrations } from '../../packages/integrations/testing';
 import type { Dispatcher, WireResponse } from '../../packages/integrations/testing';
 import { READ_WEBPAGE_DECLARATION } from '../../packages/integrations/src';
-import { getCanvasTaskSet, CANVAS_LEVEL_IDS, TOOL_LETTERS, LOOP_TWO_PAGES } from '../../packages/levels/src/canvas-tasks';
+import { getCanvasTaskSet, CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, TOOL_LETTERS } from '../../packages/levels/src/canvas-tasks';
+import { FORWARDING_CHAIN } from '../../packages/levels/src/forwarding-chain';
 import { BUILD_LOOP_PROMPTS } from '../../packages/levels/src/build-loop';
 import { COMPOSE_INPUTS } from '../../packages/levels/src/compose-messages';
 
@@ -54,31 +55,43 @@ export function fixtureUnrolledGraph(pageCount: 2 | 3) {
   return value;
 }
 export interface FixtureWireBody { messages: Message[]; tools?: unknown[] }
-/** toolRepeat：一次回复把同一个网址要几遍，用来碰“一次运行的工具总次数”。 */
-export interface FixtureBehavior { answer?: ((body: FixtureWireBody) => string | null) | undefined; hold?: Promise<void>; pageTextCharacters?: number; toolUrl?: string; toolRepeat?: number }
+/** toolRepeat：一次回复把同一个网址要几遍，用来碰“一次运行的工具总次数”。
+ * toolPlan：这一次回复要哪几个网址，由测试说了算；返回 null 就照默认的来（一次要一个还没要过的），返回空数组就不再要了。 */
+export interface FixtureBehavior { answer?: ((body: FixtureWireBody) => string | null) | undefined; hold?: Promise<void>; pageTextCharacters?: number; toolUrl?: string; toolRepeat?: number; toolPlan?: ((body: FixtureWireBody) => string[] | null) | undefined }
 function sse(text: string | null, tools: ToolRequest[] = []): WireResponse {
   return { status: 200, headers: { 'content-type': 'text/event-stream' }, body: { async *[Symbol.asyncIterator]() { yield Buffer.from(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: text, ...(tools.length ? { tool_calls: tools.map((tool, index) => ({ ...tool, index })) } : {}) }, finish_reason: tools.length ? 'tool_calls' : 'stop' }] })}\n\ndata: [DONE]\n\n`); } }, close: async () => {} };
 }
+const FIXTURE_URL = /https:\/\/yizhan\.example\/[a-zA-Z0-9/_-]+/g;
+/** 这次请求之前，模型已经要过的网址。 */
+export const fixtureAskedUrls = (body: FixtureWireBody) => body.messages.flatMap(message => message.role === 'assistant' ? (message.tool_calls ?? []).map(call => { try { return String((JSON.parse(call.function.arguments) as { url?: unknown }).url); } catch { return ''; } }) : []);
+/** 假的资料卡：要过的每份转寄资料一张，答案照题库的写。 */
+export const fixtureCards = (asked: readonly string[]) => FORWARDING_CHAIN.filter(material => asked.includes(material.url)).map(material => ({ title: material.name, sourceUrl: material.url, notes: 'Read the complete fixture page.', answers: Object.fromEntries(material.facts.map(fact => [fact.field, fact.answer])) }));
 export function fixtureDispatcher(behavior: FixtureBehavior = {}) {
   const requests: { method: string; url: string; body?: FixtureWireBody }[] = []; let sequence = 0;
   const dispatch: Dispatcher = async request => {
     request.onSent();
-    if (request.method === 'GET') { requests.push({ method: 'GET', url: request.url.href }); const html = `<html><head><title>Fixture page ${request.url.pathname}</title></head><body><article><h1>Station reference</h1><p>${'Official static fixture body with complete source facts. '.repeat(Math.ceil((behavior.pageTextCharacters ?? 1200) / 54))}</p><pre>17 // 3 = 5\n17 % 3 = 2\nNone True False</pre></article></body></html>`; return { status: 200, headers: { 'content-type': 'text/html' }, body: { async *[Symbol.asyncIterator]() { yield Buffer.from(html); } }, close: async () => {} }; }
+    if (request.method === 'GET') {
+      requests.push({ method: 'GET', url: request.url.href });
+      // 转寄资料的假网页带着真的“见另一份”那一段，下一份的网址只有读了才看得到；不在题库里的 /notice/ 网址读不到。
+      const chained = FORWARDING_CHAIN.find(material => material.url === request.url.href);
+      if (!chained && request.url.pathname.startsWith('/notice/')) return { status: 404, headers: { 'content-type': 'text/html' }, body: { async *[Symbol.asyncIterator]() { yield Buffer.from('<html><body>Not found</body></html>'); } }, close: async () => {} };
+      const html = `<html><head><title>Fixture page ${request.url.pathname}</title></head><body><article><h1>Station reference</h1>${chained?.reference ? `<p>${chained.reference}</p>` : ''}<p>${'Official static fixture body with complete source facts. '.repeat(Math.ceil((behavior.pageTextCharacters ?? 1200) / 54))}</p><pre>17 // 3 = 5\n17 % 3 = 2\nNone True False</pre></article></body></html>`;
+      return { status: 200, headers: { 'content-type': 'text/html' }, body: { async *[Symbol.asyncIterator]() { yield Buffer.from(html); } }, close: async () => {} };
+    }
     const body: FixtureWireBody = JSON.parse(request.body!); requests.push({ method: 'POST', url: request.url.href, body });
     if (behavior.hold) await behavior.hold;
     const override = behavior.answer?.(body); if (override !== undefined && override !== null) return sse(override);
     const allUser = body.messages.filter(message => message.role === 'user').map(message => message.content).join('\n');
-    const urls = [...new Set(allUser.match(/https:\/\/yizhan\.example\/[a-zA-Z0-9/._-]+/g) ?? [])];
+    const asked = fixtureAskedUrls(body);
     if (body.tools?.length) {
-      const visited = body.messages.filter(message => message.role === 'tool').map(message => message.content).join('\n');
-      const pending = (behavior.toolUrl ? [behavior.toolUrl] : urls).filter(url => !visited.includes(url));
-      if (pending.length) return sse(null, (behavior.toolRepeat ? Array.from({ length: behavior.toolRepeat }, () => pending[0]!) : pending.slice(0, 2)).map(url => ({ id: `fixture-tool-${++sequence}`, type: 'function', function: { name: 'read_webpage', arguments: JSON.stringify({ url }) } })));
+      // 信里的网址，加上取回的资料里写着的网址：一次要一个还没要过的。
+      const returned = body.messages.filter(message => message.role === 'tool').map(message => message.content).join('\n');
+      const known = [...new Set([...(allUser.match(FIXTURE_URL) ?? []), ...(returned.match(FIXTURE_URL) ?? [])])];
+      const pending = (behavior.toolUrl ? [behavior.toolUrl] : known).filter(url => !asked.includes(url));
+      const wanted = behavior.toolPlan?.(body) ?? (behavior.toolRepeat && pending.length ? Array.from({ length: behavior.toolRepeat }, () => pending[0]!) : pending.slice(0, 1));
+      if (wanted.length) return sse(null, wanted.map(url => ({ id: `fixture-tool-${++sequence}`, type: 'function', function: { name: 'read_webpage', arguments: JSON.stringify({ url }) } })));
     }
-    if (urls.length > 1) {
-      const task = urls.length === 3 ? getCanvasTaskSet('build-loop')!.cases[0]! : LOOP_TWO_PAGES;
-      const pages = task.expected.pages as JsonObject[];
-      return sse(JSON.stringify({ cards: pages.map(page => ({ topic: page.topic, title: `Fixture ${String(page.topic)}`, sourceUrl: page.url, notes: 'Read the complete fixture page.', answers: page.answers })) }));
-    }
+    if (allUser.includes('"cards"')) return sse(JSON.stringify({ cards: fixtureCards(asked) }));
     if (allUser.includes('登记单格式') || allUser.includes('规定格式')) return sse(JSON.stringify({ destination: allUser.includes('山脚村') ? '寄往山脚村' : '寄往码头镇', timesPerWeek: allUser.includes('每周 5') ? 5 : allUser.includes('每周 4') ? 4 : 3, lettersPerTime: allUser.includes('每次 1 封') ? 1 : allUser.includes('每次 3 封') ? 3 : 2, reminders: ['写清收信人', '不要超重', '五点前交信'] }));
     return sse('Fixture complete answer.');
   };
@@ -106,7 +119,7 @@ export async function unlockFixturePrerequisites(h: CanvasFixture, levelId: stri
   const previous = CANVAS_LEVEL_IDS[index - 1]!;
   if (await h.store.lastPassed(previous)) return;
   await teachFixtureCanvas(h, previous);
-  for (const task of getCanvasTaskSet(previous)!.cases) { const run = await h.run(h.request(previous, { kind: 'case', taskSetVersion: '8.0.0', caseId: task.caseId })); const result = await h.evaluate(run.runId); if (result.judgment.outcome !== 'success') throw Error(JSON.stringify(result.judgment)); }
+  for (const task of getCanvasTaskSet(previous)!.cases) { const run = await h.run(h.request(previous, { kind: 'case', taskSetVersion: CANVAS_TASKSET_VERSION, caseId: task.caseId })); const result = await h.evaluate(run.runId); if (result.judgment.outcome !== 'success') throw Error(JSON.stringify(result.judgment)); }
 }
 export async function teachFixtureCanvas(h: CanvasFixture, levelId: string): Promise<string | undefined> {
   await unlockFixturePrerequisites(h, levelId);

@@ -1,10 +1,14 @@
-// 第四关“搭建循环”：先听听她怎么答（导入），再递回她手上、看完再回、查完再查、三件事的资料卡。文字照抄 docs/plans/browser-only/levels-02-04-redesign-spec.md 第五节，要改先改那里。
+// 第四关“搭建循环”：先听听她怎么答（导入），再递回她手上、看完再回、查完再查、顺着查到底。
+// 导入、任务 3、任务 4 的文字照抄 docs/plans/browser-only/level-04-redesign-spec.md 第六节；任务 1、2 照 levels-02-04-redesign-spec.md 第五节。要改先改那里。
 // 这里是引导，不是台词：说到机制一律写“模型”；“她”指电话那头的员工。
 // 和细案不一样的一处：“是否有工具请求”和“循环历史”都在任务 2 里放。只有判断、没有循环，“有请求”那条路走不到头，画布编不过，所以两样一起上；任务 3 不加新组件，只看她转了几圈。
 // 执行线照 docs/plans/learner-experience/wiring-and-groups-spec.md 第七节：任务 1 只接数据线，系统自己排先后；任务 2 先运行一次看到“先后得您来定”，再给做事的组件接执行线。
 import { LOOP_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
-import { fed, flows, has, tried, wired } from './guide';
+import { RENEWAL_LETTER } from '../../../../../packages/levels/src/forwarding-chain';
+import { fed, flows, has, saw, tried, wired } from './guide';
 import type { GuidePort, GuideWire, GuidedLevel } from './guide';
+import type { FailureCard } from './trouble';
+import { followNote, referenceNote } from './level-04-notes';
 import { levelFourReaction } from './level-04-story';
 
 const INPUT = 'input.current', SYSTEM = 'system.prompt', HISTORY = 'input.history', COMPOSE = 'messages.build', MODEL = 'llm.call', OUTPUT = 'output';
@@ -28,7 +32,7 @@ const repeat = line(USE, 'next', LOOP, 'repeat');
 const FULL_CHAIN: readonly GuideWire[] = [...LOOP_CHAIN, repeat];
 const BEFORE = [INPUT, SYSTEM, HISTORY, COMPOSE, MODEL, OUTPUT, TOOLS, USE], RETURN_KINDS = [...BEFORE, APPEND], ALL = [...RETURN_KINDS, BRANCH, LOOP];
 /** 任务的编号，导入算第 1 个。问题清单和插步都按它数。 */
-const INTRO = 1, RETURN = 2, REPLY = 3, AGAIN = 4;
+const INTRO = 1, RETURN = 2, REPLY = 3, AGAIN = 4, CHAIN = 5;
 const wire = (id: string, text: string, hint: string, value: GuideWire) => ({ id, text, hint, wire: value, help: { does: 'wire' as const, wire: value }, done: ({ graph }: { graph: Parameters<typeof wired>[0] }) => wired(graph, value) });
 
 export const levelFour: GuidedLevel = {
@@ -46,23 +50,31 @@ export const levelFour: GuidedLevel = {
     [BRANCH]: [{ beside: MODEL, side: 'right' }, { beside: OUTPUT, side: 'above' }, { beside: MODEL, side: 'above' }],
     [LOOP]: [{ beside: COMPOSE, side: 'below' }, { beside: MODEL, side: 'below' }, { beside: COMPOSE, side: 'above' }],
   },
-  shelfNote: task => task === INTRO ? '听完她怎么答，组件箱会多出新东西。' : task === RETURN ? '下一个任务会多出“是否有工具请求”和“循环历史”。' : task === REPLY ? '下一个任务不加新组件。' : '这一关就这十一样。',
+  shelfNote: task => task === INTRO ? '听完她怎么答，组件箱会多出新东西。' : task === RETURN ? '下一个任务会多出“是否有工具请求”和“循环历史”。' : task === REPLY ? '下一个任务不加新组件。' : task === AGAIN ? '这个任务不加新组件。' : '这一关就这十一样。',
+  // 次数用完了：说清是哪条上限、去哪改。任务 3、4 才会转圈，前面的任务用不上。
+  failures: (task, maxModelCalls) => task === AGAIN || task === CHAIN ? limitCards(task === CHAIN ? 3 : 2, maxModelCalls) : {},
   problems: [
     { id: 'unseen', text: '取回的资料她没看过', appears: { after: INTRO }, solvedBy: RETURN },
     { id: 'silent', text: '看完了也不回信', appears: { after: INTRO }, solvedBy: REPLY },
-    { id: 'once', text: '一趟不够，也不再去查', appears: { after: INTRO }, solvedBy: AGAIN, notes: [{ after: REPLY, text: '圈能转了，再给她一封要查两份的信。' }] },
+    { id: 'once', text: '一趟不够，也不再去查', appears: { after: INTRO }, solvedBy: AGAIN, notes: [{ after: REPLY, text: '圈能转了，再给她一封读了才知道下一份的信。' }] },
   ],
   tasks: [
     {
-      title: '先听听她怎么答', stamp: [], intro: { skip: '跳过导入' }, letter: LOOP_LETTERS.three,
-      teach: '画布是上一关的方案：她填单子，跑腿的取回来，原样放到出口。用这封三件事的信跑一次。',
+      title: '先听听她怎么答', stamp: [], intro: { skip: '跳过导入' }, letter: LOOP_LETTERS.moving,
+      teach: '画布是上一关的方案：她填单子，跑腿的取回来，原样放到出口。用这封搬家的信跑一次。',
       learned: '',
       opens: BEFORE, fresh: [],
       figure: () => [],
       steps: [
-        { id: 'try-three', text: '点“运行”，听听她怎么答', hint: '这封信问了三件事。这一次不核对，跑完就算。', trial: { key: 'three' }, help: { does: 'run' }, done: tried('three') },
+        { id: 'try-moving', text: '点“运行”，听听她怎么答', hint: '这封信问了六件事，只给了一份资料的网址。这一次不核对，跑完就算。', trial: { key: 'moving' }, help: { does: 'run' }, done: tried('moving') },
         {
-          id: 'look', text: '看看她被叫了几次', hint: '客人问了三件事，这一趟跑完就停了：实际输出里只有取回的原文，没有她的回信。双击 LLM Call，点“本轮详情”：只有“第 1 次”，取回的资料一份也没递回给她。',
+          id: 'find-reference', text: '在取回的资料里找“见另一份”那句', hint: '双击实际输出。六个问题，这一份只答了两个。',
+          lead: '客人问了六件事，她取回一份就停了。实际输出里只有取回的原文，没有她的回信。',
+          sight: { id: 'output', kind: OUTPUT }, note: ({ record }) => referenceNote(record),
+          help: { does: 'open', kind: OUTPUT, tab: 'latest' }, done: saw('output'),
+        },
+        {
+          id: 'look', text: '看看她被叫了几次', hint: '双击 LLM Call，点“本轮详情”。只有“第 1 次”，取回的资料没递回给她。',
           help: { does: 'open', kind: MODEL, tab: 'latest' }, done: ({ looked }) => looked,
         },
       ],
@@ -113,29 +125,31 @@ export const levelFour: GuidedLevel = {
       ],
     },
     {
-      title: '查完再查', stamp: ['转了两圈'], run: 3, letter: LOOP_LETTERS.two,
-      teach: '一趟不够，她就停了，是因为取回来的资料递回去以后，没有人再叫她一次。现在历史回传接回了循环历史：她看完一份还差，就再填一张单子，再转一圈。这一封信要两份资料，方案不用动。',
-      learned: '这就是 Agent 的循环。要查就再转一圈，不用查了就回信；没有循环，她只能查一趟。',
+      title: '查完再查', stamp: ['转了两圈'], run: 3, letter: LOOP_LETTERS.renewal,
+      teach: '一趟不够，她就停了，是因为取回来的资料递回去以后，没有人再叫她一次。现在 Tool Use 转回了循环历史：她看完一份，发现还要查另一份，就再填一张单子，再转一圈。这封信只给了一份资料的网址，方案不用动。',
+      learned: '这就是 Agent 的循环。下一步查什么，要看了上一步的结果才知道；所以要一圈一圈转，转到不用再查了才回信。',
       opens: ALL, fresh: [],
       figure: () => [],
       steps: [
-        { id: 'run', text: '点“运行”，这回要两份资料', hint: '跑完以后，出口里是两张资料卡。', help: { does: 'run' }, done: ({ passed }) => passed },
+        { id: 'run', text: '点“运行”，这回信里只有一个网址', hint: '跑完以后，出口里是两张资料卡。第二份是她自己顺着查到的。', help: { does: 'run' }, done: ({ passed }) => passed },
         {
-          id: 'look', text: '看看她被叫了几次', hint: '双击 LLM Call，点“本轮详情”，在“第 1 次”“第 2 次”之间切换：后一次比前一次多了取回的资料。导入那次只有“第 1 次”。',
-          help: { does: 'open', kind: MODEL, tab: 'latest' }, done: ({ looked }) => looked,
+          // 这一关最要紧的一步：第二张单子上的网址，信里没有，是她读了第一份才知道的。
+          id: 'see-second', text: '看看第二张单子上的网址是哪来的', hint: '双击 LLM Call，点“本轮详情”，切到“第 2 次”。这一次有“第 1 次”“第 2 次”“第 3 次”；导入那次只有“第 1 次”。',
+          sight: { id: 'second-call', kind: MODEL, turn: 2 }, note: ({ record }) => followNote(record, RENEWAL_LETTER.first),
+          help: { does: 'open', kind: MODEL, tab: 'latest', turn: 2 }, done: saw('second-call'),
         },
       ],
     },
     {
-      title: '三件事的资料卡', stamp: ['一件没落'], run: 'final', letter: LOOP_LETTERS.three,
-      compare: { letter: 'three', before: '导入那次', after: '这一次' },
-      teach: '方案不用动。还是导入那封三件事的信。三份资料，她可能一次都要，也可能分几圈读。圈数不够会停，在“运行设置”里能加。',
-      learned: '同一封信，从查一趟就停，到三件事都查完再回。',
-      stuck: '是不是圈数用完了？在“运行设置”里把模型调用次数加大一点。',
+      title: '顺着查到底', stamp: ['一件没落'], run: 'final', letter: LOOP_LETTERS.moving,
+      compare: { letter: 'moving', before: '导入那次', after: '这一次' },
+      teach: '方案不用动。还是导入那封搬家的信。这回要顺着查三份：第一份提到第二份，第二份又提到第三份。三次取资料，一次回信，她要被叫 4 次。圈数不够会停，在“运行设置”里能加。',
+      learned: '同一封信，从取回一份就停，到顺着查到底再回。',
+      stuck: '是不是圈数用完了？这封信要叫她 4 次：三次取资料，一次回信。她多取了一趟就不够，在“运行设置”里把模型调用次数加到 5 或 6。',
       opens: ALL, fresh: [],
       figure: () => [],
       steps: [
-        { id: 'run', text: '点“运行”，和导入那次比一比', hint: '对照栏里一边是导入时取回的一两份原文，一边是三张资料卡。', help: { does: 'run' }, done: ({ passed }) => passed },
+        { id: 'run', text: '点“运行”，和导入那次比一比', hint: '对照栏里一边是导入时取回的那一份原文，一边是三张资料卡。', help: { does: 'run' }, done: ({ passed }) => passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '这一关在运行成功时就已经通过了。看够了再收。', action: { label: '收好信', does: 'finish' }, help: { does: 'finish' }, done: ({ finished }) => finished },
       ],
     },
@@ -164,3 +178,20 @@ export const levelFour: GuidedLevel = {
     { id: 'repair-chain', from: AGAIN, text: '把执行线接回去', hint: '执行线断了，有的组件轮不到。要接的那一根会发亮。', help: { does: 'chain', wires: FULL_CHAIN }, needed: ({ graph }) => !flows(graph) || !wired(graph, repeat), done: () => false },
   ],
 };
+
+/**
+ * 次数用完时的两张卡片。reads 是这封信要取几份资料：要叫她 reads + 1 次（每份一次，回信一次）。
+ * 文字照细案第六节“任务 4”；运行设置里的次数不是 4 的时候，数字跟着换。
+ */
+function limitCards(reads: number, maxModelCalls: number): Readonly<Record<string, FailureCard>> {
+  const needed = reads + 1, count = '零一两三四'[reads]!, raise = maxModelCalls < needed ? `加到 ${needed}` : maxModelCalls >= 6 ? '' : maxModelCalls === 5 ? '加到 6' : `加到 ${maxModelCalls + 1} 或 ${Math.min(maxModelCalls + 2, 6)}`;
+  const why = maxModelCalls < needed ? `现在最多只叫她 ${maxModelCalls} 次，不够，信还没回。` : `这一次她多取了一趟，${maxModelCalls} 次用完了，信还没回。`;
+  const tools = { title: '取资料的次数用完了', short: '取资料的次数用完了，再点“运行”试一次', text: '这一趟一共只能取 4 次资料，读失败的也算。这一次她要的超过了剩下的次数，这一批都没去取。再点“运行”试一次。' };
+  return {
+    MODEL_CALL_LIMIT: {
+      title: '圈数用完了，信还没回', short: raise ? `在“运行设置”里把模型调用次数${raise}` : '圈数用完了，再点“运行”试一次', fix: 'limits',
+      text: `这封信要叫她 ${needed} 次：${count}次取资料，一次回信。${why}${raise ? `在“运行设置”里把模型调用次数${raise}，再点“运行”。` : '模型调用次数已经是最多的 6 次了，再点“运行”试一次。'}`,
+    },
+    TOOL_REQUEST_LIMIT: tools, TOOL_CALL_LIMIT: tools,
+  };
+}

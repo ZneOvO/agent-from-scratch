@@ -6,13 +6,14 @@ import { BUILD_LOOP_URLS } from '../src/build-loop';
 import { TOOL_TASK_URL } from '../src/call-tools';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../src/canvas-tasks';
 import { COURSE_WEBPAGES, ORIGINAL_WEBPAGES } from '../src/course-webpages';
+import { FORWARDING_CHAIN } from '../src/forwarding-chain';
 
 const LIBRARY = 'apps/web/public/webpage-library';
 const urlsIn = (text: string) => text.match(/https:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9/._-]+/g) ?? [];
 
 describe('course webpage list', () => {
   it('has a snapshot source for every page that the course tasks ask the model to read', () => {
-    const used = new Set<string>([TOOL_TASK_URL, ...Object.values(BUILD_LOOP_URLS)]);
+    const used = new Set<string>([TOOL_TASK_URL, ...Object.values(BUILD_LOOP_URLS), ...FORWARDING_CHAIN.map(material => material.url)]);
     // 题目输入整体转成文字再找网址：本轮消息和之前的对话都算在内。
     for (const levelId of CANVAS_LEVEL_IDS) for (const task of getCanvasTaskSet(levelId)!.cases) for (const url of urlsIn(JSON.stringify(task.input))) used.add(url);
     const listed = new Set([...COURSE_WEBPAGES, ...ORIGINAL_WEBPAGES.map(page => page.url)]);

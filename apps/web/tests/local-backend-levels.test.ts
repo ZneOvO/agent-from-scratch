@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { webpageDigest } from '../../../packages/integrations/src/webpage';
 import { CANVAS_LEVEL_IDS, TOOL_LETTERS } from '../../../packages/levels/src/canvas-tasks';
 import { ORIGINAL_WEBPAGES } from '../../../packages/levels/src/course-webpages';
+import { FORWARDING_CHAIN } from '../../../packages/levels/src/forwarding-chain';
 import { fixtureDispatcher, fixtureModel } from '../../../tests/fixtures/canvas';
 import { sse, vendorChunk } from '../../../packages/integrations/tests/fixtures';
 import { dummySecret, localBackendFixture } from './local-backend-fixture';
@@ -29,7 +30,9 @@ it('plays levels 1–4 from start to finish through the page-side backend, unloc
 // 页面上线后走的就是这条路，区别只是 fetch 是真的。
 function stubNetwork(wire: ReturnType<typeof fixtureDispatcher>, library = 'https://course.example/webpage-library/') {
   const pages = ORIGINAL_WEBPAGES.map(({ url }, index) => {
-    const body = { title: `Fixture snapshot ${index + 1}`, textContent: 'Official static fixture body with complete source facts. '.repeat(24).trim(), blocks: [] };
+    // 转寄资料的假快照带着真的“见另一份”那一段：下一份的网址只有读了才看得到。
+    const reference = FORWARDING_CHAIN.find(material => material.url === url)?.reference;
+    const body = { title: `Fixture snapshot ${index + 1}`, textContent: `${reference ? `${reference}\n\n` : ''}${'Official static fixture body with complete source facts. '.repeat(24).trim()}`, blocks: [] };
     return { url, file: `page-${index + 1}.json`, snapshot: { snapshotVersion: 1, source: 'placeholder', url, finalUrl: url, redirectChain: [], ...body, contentDigest: webpageDigest(body), capturedAt: '2026-01-01T00:00:00.000Z' } };
   });
   const seen: { url: string; authorization: string | null; credentials: string | undefined }[] = [];

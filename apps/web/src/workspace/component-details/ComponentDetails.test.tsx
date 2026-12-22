@@ -156,3 +156,17 @@ it('跟着任务走的关卡到了正式题，历史消息直接列出题目给�
   const empty = render(<ComponentDetails {...p} shared={{ ...p.shared, target: { kind: 'case', taskSetVersion: '7.0.0', caseId: 'case-a' } }} letter={{ title: '这次的来信', scope: '客人写的，不能改', text: '正式题的信', history: [] }} />);
   expect(empty.getByText('这封信之前没有聊天记录。')).toBeTruthy();
 });
+it('本轮详情报出正摆着第几次；请求里带着“第几次”就直接翻过去，学习者自己点的照样算', () => {
+  const activation = (ordinal: number) => ({ activationId: `a${ordinal}`, runtimeNodeId: 'call', ordinal, sequence: ordinal, role: 'component', status: 'completed' as const, inputs: {}, outputs: {}, sources: {}, exit: null, regionIterations: [], ports: {}, modelCalls: [], toolCalls: [], records: [] });
+  const run = { runId: 'run-1', status: 'completed', levelId: 'build-loop', target: { kind: 'teaching', round: 3 }, createdAt: '2026-12-21T00:00:00.000Z', report: null };
+  const p = { ...props(), presentation: 'panel' as const, initialTab: 'latest' as const, view: { status: 'executed', message: '', run, activations: [1, 2, 3].map(activation), configuration: null, difference: 'same' } as unknown as ComponentDetailsProps['view'] };
+  const turns: (number | null)[] = [], onTurnChange = (ordinal: number | null) => { turns.push(ordinal); };
+  const view = render(<ComponentDetails {...p} request={{ tab: 'latest' }} onTurnChange={onTurnChange} />), pressed = () => view.getAllByRole('button', { pressed: true }).map(item => item.textContent);
+  expect(turns.at(-1)).toBe(1); expect(pressed()).toEqual(['第 1 次 组件执行']);
+  view.rerender(<ComponentDetails {...p} request={{ tab: 'latest', turn: 2, turnStamp: 1 }} onTurnChange={onTurnChange} />);
+  expect(turns.at(-1)).toBe(2); expect(pressed()).toEqual(['第 2 次 组件执行']);
+  fireEvent.click(view.getByRole('button', { name: /第 3 次/ })); expect(turns.at(-1)).toBe(3);
+  // 同一个请求再来一次（学习者又点了“帮我做这一步”），翻回第 2 次。
+  view.rerender(<ComponentDetails {...p} request={{ tab: 'latest', turn: 2, turnStamp: 2 }} onTurnChange={onTurnChange} />);
+  expect(turns.at(-1)).toBe(2);
+});

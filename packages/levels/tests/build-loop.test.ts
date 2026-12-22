@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { VERSIONS, TOOL_LOOP_FIXED_LIMITS } from '@agent-learning/contracts';
 import { compile } from '../../authoring/src';
 import { createCapabilityRegistry } from '../../capabilities/src';
-import { buildLoopRewardTemplate, importCallToolsToBuildLoop, callToolsLevel, advanceBuildLoopSolution, BUILD_LOOP_URLS, buildLoopInput, buildLoopInputProblem, buildLoopLevel, buildLoopRules, buildLoopSkeleton, getCourse, knowledgeCardsForDisplay, parseKnowledgeCards } from '../src';
+import { buildLoopRewardTemplate, importCallToolsToBuildLoop, callToolsLevel, advanceBuildLoopSolution, BUILD_LOOP_PROMPTS, FORWARDING, RENEWAL_LETTER, buildLoopInput, buildLoopInputProblem, buildLoopLevel, buildLoopRules, buildLoopSkeleton, forwardingLetterText, getCourse, knowledgeCardsForDisplay, parseKnowledgeCards } from '../src';
 import { prepareEvaluation } from '../../evaluation/src';
 import { describeChatBinding } from '../../integrations/src';
 import { createCourseRegistration } from '../server';
@@ -90,17 +90,28 @@ describe('build-loop public course boundary', () => {
   });
   it('parses exact answers without array-order scoring and uses trusted page titles', () => {
     const parsed = parseKnowledgeCards(JSON.stringify(correctCards(true))); expect(parsed.ok).toBe(true);
-    if (parsed.ok) expect(knowledgeCardsForDisplay(parsed.cards, [{ requestedUrl: BUILD_LOOP_URLS.mailing, finalUrl: BUILD_LOOP_URLS.mailing, title: 'Actual document title' }]).find(card => card.topic === 'mailing')!.title).toBe('Actual document title');
+    if (parsed.ok) expect(knowledgeCardsForDisplay(parsed.cards, [{ requestedUrl: FORWARDING.form.url, finalUrl: FORWARDING.form.url, title: 'Actual document title' }]).find(card => card.sourceUrl === FORWARDING.form.url)!.title).toBe('Actual document title');
   });
-  it.each(['wrong-grams', 'wrong-liquid', 'wrong-runs', 'wrong-sunday', 'empty-notes', 'duplicate-topic', 'bad-json', 'fenced-json'])('rejects %s cards', kind => {
+  it('matches cards to materials by address and ignores extra answers', () => {
     const value = correctCards();
-    const mailing = value.cards[0]!.answers as Record<string, unknown>, timetable = value.cards[1]!.answers as Record<string, unknown>;
-    if (kind === 'wrong-grams') mailing.maxLetterGrams = 50;
-    if (kind === 'wrong-liquid') mailing.liquidAllowed = true;
-    if (kind === 'wrong-runs') timetable.harborRunsPerDay = 2;
-    if (kind === 'wrong-sunday') timetable.foothillRunsOnSunday = true;
+    // 她把四项都抄进了每张卡：属于这张卡的那两项对，就算对。
+    for (const card of value.cards) Object.assign(card.answers, { formDaysAhead: 2, proxySubmitAllowed: false, renewalFee: 2, renewAfterExpiryAllowed: false, extra: 'x' });
+    expect(parseKnowledgeCards(JSON.stringify(value)).ok).toBe(true);
+    expect(parseKnowledgeCards(JSON.stringify({ cards: value.cards.map(card => ({ ...card, topic: 'anything' })) })).ok).toBe(true);
+    expect(forwardingLetterText(RENEWAL_LETTER)).toBe(BUILD_LOOP_PROMPTS[3]);
+  });
+  it.each(['wrong-days', 'wrong-proxy', 'wrong-fee', 'wrong-expiry', 'quoted-number', 'answers-on-wrong-card', 'empty-notes', 'duplicate-source', 'other-source', 'bad-json', 'fenced-json'])('rejects %s cards', kind => {
+    const value = correctCards();
+    const form = value.cards[0]!.answers, renewal = value.cards[1]!.answers;
+    if (kind === 'wrong-days') form.formDaysAhead = 3;
+    if (kind === 'wrong-proxy') form.proxySubmitAllowed = true;
+    if (kind === 'wrong-fee') renewal.renewalFee = 3;
+    if (kind === 'wrong-expiry') renewal.renewAfterExpiryAllowed = true;
+    if (kind === 'quoted-number') renewal.renewalFee = '2';
+    if (kind === 'answers-on-wrong-card') [value.cards[0]!.answers, value.cards[1]!.answers] = [renewal, form];
     if (kind === 'empty-notes') value.cards[0]!.notes = '  ';
-    if (kind === 'duplicate-topic') value.cards[1] = value.cards[0]!;
+    if (kind === 'duplicate-source') value.cards[1] = value.cards[0]!;
+    if (kind === 'other-source') value.cards[1]!.sourceUrl = FORWARDING.move.url;
     const text = kind === 'bad-json' ? '{' : kind === 'fenced-json' ? '```json\n' + JSON.stringify(value) + '\n```' : JSON.stringify(value);
     expect(parseKnowledgeCards(text).ok).toBe(false);
   });

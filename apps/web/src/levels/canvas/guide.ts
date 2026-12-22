@@ -1,10 +1,10 @@
 // 画布关卡的任务和步骤：一关分几个任务，每个任务加一样新东西。这里只有规则，不画界面，不发请求。
 // 第一、二关已经用上，第三、四关照着做。怎么设计的见 docs/plans/browser-only/level-01-redesign-spec.md 和 levels-02-04-redesign-spec.md。
-import type { CanvasGraph, EditorGroup, JsonObject, JsonValue } from '@agent-learning/contracts';
+import type { CanvasGraph, EditorGroup, ExecutionEvidence, JsonObject, JsonValue } from '@agent-learning/contracts';
 import { canvasStarts, isDataOnlyKind } from '../../../../../packages/capabilities/src';
 import type { GuestLetter } from '../../../../../packages/levels/src/canvas-tasks';
 import type { ReactionKey } from '../../story';
-import type { TroubleKind } from './trouble';
+import type { FailureCard, TroubleKind } from './trouble';
 import { problemStates } from '../guide/problems';
 import type { GuideProblem, ProblemState } from '../guide/problems';
 
@@ -35,6 +35,10 @@ export interface GuideSituation {
   readonly tool: boolean;
   /** 画布上的组（接线和合组细案第五节），和带着合过一次没有：合过、展开看过、又收起过，就算合过，拆了也算。 */
   readonly groups: readonly EditorGroup[]; readonly grouped: boolean;
+  /** 这个任务里看过的几处，见 GuideStep.sight。没有就是一处都没看过。 */
+  readonly seen?: readonly string[];
+  /** 这个任务最近那次运行的记录：模型每次收到什么、回了什么，工具取回了什么。还没运行、或者记录没读到，是 null。 */
+  readonly record?: ExecutionEvidence | null;
 }
 /**
  * 步骤上的按钮。做什么由页面决定。remember 把前面任务的问答放回聊天记录；fill 把这一步的示例写进组件；
@@ -48,7 +52,7 @@ export type GuideHelp =
   /** 接上这一根线。输入端口上原来接着别的，就换掉。 */
   | { readonly does: 'wire'; readonly wire: GuideWire }
   /** 打开这种组件的详情。 */
-  | { readonly does: 'open'; readonly kind: string; readonly tab: 'configuration' | 'latest' }
+  | { readonly does: 'open'; readonly kind: string; readonly tab: 'configuration' | 'latest'; /** 本轮详情里切到第几次。 */ readonly turn?: number }
   /** 删掉接在这个输入端口上的线。 */
   | { readonly does: 'unwire'; readonly port: GuidePort }
   /** 把这段字写进这种组件，已经有了就不再写；replace 是把原来的字整个换掉。`{员工}` 换成员工的名字。 */
@@ -85,8 +89,21 @@ export interface GuideStep {
    * key 是记在哪封信名下；letter 是要跑的那封信，不写就是任务自己的信。可以配一个 skip-trial 的跳过。
    */
   readonly trial?: { readonly key: string; readonly letter?: GuestLetter };
+  /**
+   * 要学习者亲眼看一处：走到这一步时，打开这种组件的“本轮详情”（写了 turn 还要切到“第 turn 次”）就记下 id。
+   * 和 looked 分开记，一个任务里可以看好几处；done 用 saw(id) 判断。
+   */
+  readonly sight?: { readonly id: string; readonly kind: string; readonly turn?: number };
+  /** 这一步做到以后，写在它下面的一段：从这次运行的记录里摘的话。摘不到就返回 null，什么也不写。 */
+  note?(now: GuideSituation): GuideNote | null;
   readonly help: GuideHelp;
   done(now: GuideSituation): boolean;
+}
+/** 引导卡里从运行记录摘出来的一段：原样引的一段话，或者并排的几行，下面接几句讲解。 */
+export interface GuideNote {
+  readonly quote?: string;
+  readonly rows?: readonly { readonly label: string; readonly text: string }[];
+  readonly lines: readonly string[];
 }
 export type GuidePlacement = 'center' | { readonly beside: string; readonly side: 'left' | 'right' | 'above' | 'below' };
 export interface GuideWire { readonly from: GuidePort; readonly to: GuidePort }
@@ -141,6 +158,8 @@ export interface GuidedLevel {
   reaction(now: GuideMood): ReactionKey | null;
   /** 引导顶上的问题清单。任务从 1 数，导入也算一个。 */
   readonly problems?: readonly GuideProblem[];
+  /** 这一关自己说的运行失败：按错误代码给卡片，例如“模型调用次数用完了”。maxModelCalls 是运行设置里现在的值。没写的照通用的说。 */
+  failures?(task: number, maxModelCalls: number): Readonly<Record<string, FailureCard>>;
   /** 这一关带着合组：这几种组件合成一组、展开看过又收起，就记下“合过了”（细案第六节，只有第三关有）。 */
   readonly grouping?: readonly string[];
 }
@@ -160,20 +179,21 @@ export interface GuideMood {
 }
 
 /** 学习者走到哪了。存在这一关的草稿里。refused 是这个任务里看到过“先后得您来定”的提示。 */
-export interface GuideProgress { readonly task: number; readonly looked: boolean; readonly finished: boolean; readonly refused?: boolean; /** 带着合过一次组（见 GuidedLevel.grouping），跨任务一直记着。 */ readonly grouped?: boolean }
+export interface GuideProgress { readonly task: number; readonly looked: boolean; readonly finished: boolean; readonly refused?: boolean; /** 带着合过一次组（见 GuidedLevel.grouping），跨任务一直记着。 */ readonly grouped?: boolean; /** 这个任务里看过的几处（见 GuideStep.sight）。换任务就清掉。 */ readonly seen?: readonly string[] }
 export const GUIDE_START: GuideProgress = { task: 1, looked: false, finished: false };
 /** 读草稿里的进度。没有、坏了或者超出范围，都从能接上的地方开始。 */
 export function guideProgress(state: JsonObject, tasks: number): GuideProgress {
   const value = state.guide as JsonValue | undefined;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return GUIDE_START;
   const task = Number.isInteger(value.task) ? Math.min(Math.max(Number(value.task), 1), tasks) : 1;
-  return { task, looked: value.looked === true, finished: value.finished === true, ...(value.refused === true ? { refused: true } : {}), ...(value.grouped === true ? { grouped: true } : {}) };
+  const seen = Array.isArray(value.seen) ? value.seen.filter((item): item is string => typeof item === 'string') : [];
+  return { task, looked: value.looked === true, finished: value.finished === true, ...(value.refused === true ? { refused: true } : {}), ...(value.grouped === true ? { grouped: true } : {}), ...(seen.length ? { seen } : {}) };
 }
-export const withGuide = (state: JsonObject, guide: GuideProgress): JsonObject => ({ ...state, guide: { ...guide } });
+export const withGuide = (state: JsonObject, guide: GuideProgress): JsonObject => { const { seen, ...rest } = guide; return { ...state, guide: { ...rest, ...(seen?.length ? { seen: [...seen] } : {}) } }; };
 
 export interface GuideView {
   readonly task: GuideTask; readonly number: number;
-  readonly steps: readonly { readonly step: GuideStep; readonly done: boolean }[];
+  readonly steps: readonly { readonly step: GuideStep; readonly done: boolean; /** 做到以后写在这一步下面的那段。 */ readonly note?: GuideNote | null }[];
   /** 当前这一步是第几个，从 0 数。都做完了是 -1。 */
   readonly at: number;
   readonly figure: readonly FigurePart[];
@@ -191,7 +211,7 @@ export function guideView(level: GuidedLevel, progress: GuideProgress, now: Guid
   // 这个任务已经跑通了，就算做完。后来线断了、组件删了，等到下一个任务再补。
   const ran = now.passed ? task.steps.findIndex(step => step.id === 'run') : -1;
   const repair = ran >= 0 || progress.task === level.tasks.length && progress.finished ? undefined : level.repairs.find(step => progress.task >= step.from && progress.task <= (step.until ?? Infinity) && step.needed(now));
-  const steps = [...(repair ? [{ step: repair, done: false }] : []), ...task.steps.map((step, index) => ({ step, done: index <= ran || step.done(now) }))];
+  const steps = [...(repair ? [{ step: repair, done: false }] : []), ...task.steps.map((step, index) => { const done = index <= ran || step.done(now); return { step, done, note: done ? step.note?.(now) ?? null : null }; })];
   const at = steps.findIndex(item => !item.done), ticked = new Set(steps.filter(item => item.done).map(item => item.step.id));
   return { task, number: progress.task, steps, at, figure: task.figure(now), problems: problemStates(level.problems ?? [], { task: progress.task, done: at < 0, ticked }) };
 }
@@ -202,6 +222,8 @@ export function groupWith(graph: CanvasGraph, groups: readonly EditorGroup[], ki
 }
 /** 带着合的那一组展开看过、又收起来了。 */
 export const peeked = (graph: CanvasGraph, groups: readonly EditorGroup[], kinds: readonly string[]): boolean => { const group = groupWith(graph, groups, kinds); return Boolean(group?.opened && group.collapsed); };
+/** 这个任务里看过这一处了（见 GuideStep.sight）。 */
+export const saw = (id: string) => ({ seen }: GuideSituation): boolean => seen?.includes(id) ?? false;
 /** 这封信先照现在的样子跑过（或者跳过）了。 */
 export const tried = (key: string) => ({ tried }: GuideSituation): boolean => tried.includes(key);
 export const has = (graph: CanvasGraph, kind: string): boolean => graph.nodes.some(node => node.kind === kind);
