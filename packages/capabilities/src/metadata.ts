@@ -2,8 +2,16 @@ import { z } from 'zod';
 import { JsonSchemaSchema } from '@agent-learning/contracts';
 import type { CapabilityDefinition, JsonSchema, Validator } from '@agent-learning/contracts';
 
-/** Project the shared JSON Schema subset; remaining regex/recursive details stay explicit in descriptions. */
+const projected = new WeakMap<object, JsonSchema>();
+/** The projection only depends on the validator, and every page builds the same registry, so each validator is projected once.
+ * Callers get their own copy: registrations edit their definitions afterwards. */
 export function publicSchema(validator: Validator<unknown>): JsonSchema {
+  let schema = projected.get(validator);
+  if (!schema) projected.set(validator, schema = project(validator));
+  return structuredClone(schema);
+}
+/** Project the shared JSON Schema subset; remaining regex/recursive details stay explicit in descriptions. */
+function project(validator: Validator<unknown>): JsonSchema {
   if (!(validator instanceof z.ZodType)) return { description: 'Validated by the registered capability port validator' };
   const root = z.toJSONSchema(validator, { unrepresentable: 'any' });
   const convert = (raw: Record<string, unknown>, seen: Set<string>): JsonSchema => {

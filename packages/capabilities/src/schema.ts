@@ -47,8 +47,14 @@ export function matchesSchema(value: JsonValue, schema: JsonSchema): boolean {
 export function stableJson(value: unknown): string {
   function canonical(item: unknown): unknown {
     if (Array.isArray(item)) return item.map(canonical);
-    if (item && typeof item === 'object') return Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, child]) => [key, canonical(child)]));
-    return item;
+    if (!item || typeof item !== 'object') return item;
+    // Array.prototype.sort without a comparator orders strings by UTF-16 code units, the same as `<`.
+    const source = item as Record<string, unknown>, sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(source).sort()) {
+      if (key === '__proto__') Object.defineProperty(sorted, key, { value: canonical(source[key]), enumerable: true, configurable: true, writable: true });
+      else sorted[key] = canonical(source[key]);
+    }
+    return sorted;
   }
   return JSON.stringify(canonical(value));
 }

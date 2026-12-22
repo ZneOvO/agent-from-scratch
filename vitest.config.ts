@@ -11,6 +11,8 @@ export default defineConfig({
     testTimeout: 30_000,
     // Bound CPU/memory contention between compiler and DOM integration tests.
     maxWorkers: 2,
+    // maxWorkers 只管这一次运行。几个工作目录一起跑时，靠它在整台电脑上排队。
+    globalSetup: ['./tests/setup/queue.ts'],
     // Windows fork workers can stall while importing the integrated suites.
     pool: 'threads',
     restoreMocks: true
