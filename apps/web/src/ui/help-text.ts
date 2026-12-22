@@ -20,7 +20,6 @@ export const helpText = {
   modelName: { title: '模型名称', lines: ['填 API 文档里的模型名称，例如 deepseek-flash。', '不是网页上显示的产品名。DeepSeek 已经填好；换了别的服务，要照它的文档填。'] },
   endpoint: { title: '服务地址', lines: ['模型服务的 API 地址，DeepSeek 是 https://api.deepseek.com。', '在“模型服务”里选一家，地址会自动填好。', '名单以外的地址，要先确认信任它，页面才会连。'] },
   apiKey: { title: 'API key', lines: ['程序调用模型服务用的密钥，在服务商的网站上申请。', '只填在这里，不要写进问题或代码里。'] },
-  maxRequests: { title: '单次工具请求上限', lines: ['模型一次回复里最多能提几条工具请求。', '超过这个数时，这一批请求都不会执行。'] },
   systemPrompt: { title: '系统提示', lines: ['写给模型的总规则，每次调用都会带上，比如“只用 JSON 回答”。', '写所有题都适用的要求，不要写某一道题的答案。'] },
   toolDescription: { title: '工具用途', lines: ['写给模型看的说明：这个工具能做什么、什么时候该用。', '模型根据这段话决定要不要调用工具。'] },
   toolParamType: { title: '参数类型', lines: ['网址是一段文字，所以选“字符串”（string）。'] },

@@ -30,7 +30,7 @@ const declaration = (name: MemoryTool, description: string, properties: Record<s
   Object.freeze<ToolDeclaration>({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false } } });
 /** 设置里“填入示例”填的工具定义。和 packages/integrations 的 MEMORY_TOOL_DECLARATIONS 一样，测试守着两边一致。 */
 export const MEMORY_TOOL_EXAMPLES: Readonly<Record<MemoryTool, ToolDeclaration>> = Object.freeze({
-  remember: declaration(MEMORY_TOOLS.remember, '把站长亲口交代的一条工作习惯记下来。quote 照抄站长的原话。一次回复最多记两条，多的下次回复再记。', { content: text('要记的习惯，一句话说清。'), quote: QUOTE }),
+  remember: declaration(MEMORY_TOOLS.remember, '把站长亲口交代的一条工作习惯记下来。quote 照抄站长的原话。', { content: text('要记的习惯，一句话说清。'), quote: QUOTE }),
   revise: declaration(MEMORY_TOOLS.revise, '站长改了主意时，改一条记录。旧的那一版留着，不再发给模型。', { id: text('要改的那一条的编号，例如 m3。'), content: text('改成什么。'), quote: QUOTE }),
   forget: declaration(MEMORY_TOOLS.forget, '站长说某条不要了时，划掉一条记录。划掉的不再发给模型。', { id: text('要划掉的那一条的编号，例如 m3。'), quote: QUOTE }),
 });
@@ -135,7 +135,7 @@ export function memoryRoundScope(solution: SolutionSpec, _round: number): Sessio
 
 // ---- 上限和规则 ----
 export const MEMORY_MODEL_CALLS = SKILLS_MODEL_CALLS;
-/** 工具每次运行最多 6 次：第 2 轮要记 4 条。每次回复最多 2 个请求，是“执行工具”组件的上限，这一关不改组件。 */
+/** 工具每次运行最多 6 次：第 2 轮要记 4 条。 */
 export const MEMORY_TOOL_CALLS = 6;
 export const memoryLimits = (maxModelCalls: number, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): LimitSpec => LimitSpecSchema.parse({ ...skillsLimits(maxModelCalls, budgetPolicy), maxToolCalls: MEMORY_TOOL_CALLS });
 /** 在第七关的规则上，加“记忆”和三个工具。四轮都一样：认不出轮次。 */
@@ -186,7 +186,7 @@ export const memoryLevel = LevelManifestSchema.parse({
   teaching: { objective: '知道长期记忆是什么：记下站长亲口交代的习惯，带着来源；新对话开始时带上；改了主意就改、就划', instructions: ref('long-term-memory-guide'), hints: [ref('long-term-memory-hint-1')], firstVisitPrompt: '开一个新对话，员工还记得昨天站长交代的规矩吗？' },
   starter: { template: skillsLevel.starter.template, imports: [] },
   authoring: { view: { kind: 'session', version: '1.0.0' }, rules: memoryRules(4, MEMORY_MODEL_CALLS.maximum) },
-  challenge: { goal: '在一个新对话里，用给定的原文给李阿姨回信，照站长现在的习惯写', restrictions: [`教学窗口 ${TEACHING_WINDOW_TOKENS} token，沿用第六关`, '最后一次任务要用给定的原文，在一个新对话里运行', `有效的记忆最多 20 条；工具每次运行最多 ${MEMORY_TOOL_CALLS} 次，每次回复最多 2 个请求`, '只检查交出来的回信和记忆，不检查调没调记忆工具'], limits: memoryLimits(MEMORY_MODEL_CALLS.maximum) },
+  challenge: { goal: '在一个新对话里，用给定的原文给李阿姨回信，照站长现在的习惯写', restrictions: [`教学窗口 ${TEACHING_WINDOW_TOKENS} token，沿用第六关`, '最后一次任务要用给定的原文，在一个新对话里运行', `有效的记忆最多 20 条；工具每次运行最多 ${MEMORY_TOOL_CALLS} 次`, '只检查交出来的回信和记忆，不检查调没调记忆工具'], limits: memoryLimits(MEMORY_MODEL_CALLS.maximum) },
   scenario: ref('lost-and-found-input'), evaluator: ref('memory-letter'), rewards: [ref('memory.longTerm')],
 });
 /** 通关以后拿来看的“长期记忆”组件，可以展开。下一关继承的是通过的方案本身，不是它。 */

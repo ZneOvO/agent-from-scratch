@@ -129,7 +129,7 @@ export const levelFour: GuidedLevel = {
     {
       title: '三件事的资料卡', stamp: ['一件没落'], run: 'final', letter: LOOP_LETTERS.three,
       compare: { letter: 'three', before: '导入那次', after: '这一次' },
-      teach: '方案不用动。还是导入那封三件事的信。三份资料、每次最多两条请求，她至少要转两圈。圈数不够会停，在“运行设置”里能加。',
+      teach: '方案不用动。还是导入那封三件事的信。三份资料，她可能一次都要，也可能分几圈读。圈数不够会停，在“运行设置”里能加。',
       learned: '同一封信，从查一趟就停，到三件事都查完再回。',
       stuck: '是不是圈数用完了？在“运行设置”里把模型调用次数加大一点。',
       opens: ALL, fresh: [],

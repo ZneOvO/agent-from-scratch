@@ -21,7 +21,7 @@ export function createCallToolsPackage(): BackendLevelPackage {
     if (problems.length) return verdict('failure', problems[0]!.code, problems.map(item => item.message).join('；'));
     if (report.status !== 'completed' || modelCalls.length !== 1 || model?.status !== 'completed' || response?.completion !== 'complete') return verdict('failure', 'TOOL_MODEL_RESPONSE', '没有得到同次唯一、完整的模型工具响应。');
     const requests = response.message.tool_calls ?? [];
-    if (requests.length !== 1) return verdict('failure', requests.length ? 'TOO_MANY_TOOL_REQUESTS' : 'TOOL_REQUEST_MISSING', requests.length ? '模型提出多个工具调用，本批次全部不执行。修改说明后可独立重试。' : '模型没有提出工具调用。普通文字不表示已经读取网页；请检查工具用途和当前任务。');
+    if (requests.length !== 1) return verdict('failure', requests.length ? 'TOO_MANY_TOOL_REQUESTS' : 'TOOL_REQUEST_MISSING', requests.length ? '模型提出多个工具调用，这一关要正好一个。修改说明后可独立重试。' : '模型没有提出工具调用。普通文字不表示已经读取网页；请检查工具用途和当前任务。');
     const request = requests[0]!;
     if (request.function.name !== 'read_webpage') return verdict('failure', 'UNKNOWN_TOOL', '工具名称不是 read_webpage，本次未执行网页读取。');
     let args: unknown;

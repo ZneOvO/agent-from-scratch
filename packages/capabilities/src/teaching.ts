@@ -58,6 +58,15 @@ export function dropStaleControl(graph: CanvasGraph): CanvasGraph {
   const edges = graph.edges.filter(edge => edge.kind !== 'control' || (!stale(edge.from.nodeId) && !stale(edge.to.nodeId)));
   return edges.length === graph.edges.length && graph.entryNodeId === null ? graph : { ...graph, edges, entryNodeId: null };
 }
+/**
+ * 旧数据打开时用：Tool Use 的设置里以前有“单次工具请求上限”（maxRequests），2026-12-21 去掉了。
+ * 存下来的旧值拿掉，别的不动；没有旧值的原样返回。画布和会话关卡的方案都能用。
+ */
+export function dropStaleRequestCap<G extends { nodes: readonly { kind: string; config: Record<string, unknown> }[] }>(holder: G): G {
+  const stale = (node: G['nodes'][number]) => node.kind === 'tools.execute' && 'maxRequests' in node.config;
+  if (!holder.nodes.some(stale)) return holder;
+  return { ...holder, nodes: holder.nodes.map(node => stale(node) ? { ...node, config: Object.fromEntries(Object.entries(node.config).filter(([key]) => key !== 'maxRequests')) } : node) };
+}
 /** Editing permits incomplete graphs; it rejects direction/type errors before storing an edge. */
 export function canvasConnectionError(graph: CanvasGraph, edge: CanvasEdge): string | null {
   const from = canvasPort(graph, edge.from, 'output') ?? canvasPort(graph, edge.from), to = canvasPort(graph, edge.to, 'input') ?? canvasPort(graph, edge.to);
@@ -97,7 +106,7 @@ export function teachingRegistrations(primitive: (id: string, title: string, con
     create('tools.execute', '执行带模型响应身份的完整请求', LoopToolsConfig, [['toolRequests', 'modelResponse', true, ModelResponseSchema]], [['results', 'toolResults', true, results]], async (config, inputs, ctx) => {
       const response = ModelResponseSchema.parse(inputs.toolRequests), tools = LoopToolsConfig.parse(config);
       if (!ctx.tools.executeBatch) throw new Error('TOOL_BATCH_HANDLE');
-      return { outputs: { results: JSON.parse(JSON.stringify(await ctx.tools.executeBatch(response, response.message.tool_calls, tools.bindings, tools.maxRequests))) }, exit: 'next', stateChanges: [] };
+      return { outputs: { results: JSON.parse(JSON.stringify(await ctx.tools.executeBatch(response, response.message.tool_calls, tools.bindings))) }, exit: 'next', stateChanges: [] };
     }),
     create('messages.appendToolResults', '按原始身份回传历史', EmptyConfig, [['messages', 'messages', true, messages], ['response', 'modelResponse', true, ModelResponseSchema], ['results', 'toolResults', true, results]], [['messages', 'messages', true, messages]], (_config, inputs, ctx) => {
       if (!ctx.tools.appendResults) throw new Error('TOOL_APPEND_HANDLE');

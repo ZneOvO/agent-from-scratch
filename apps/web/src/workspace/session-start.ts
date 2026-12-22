@@ -4,6 +4,7 @@ import { CANVAS_CURRENT_BUDGET, DraftSchema, SolutionSpecSchema, VERSIONS, SESSI
 import type { CanvasLastPassedResponse, CompletionSnapshot, Draft, JsonObject, SolutionSpec } from '@agent-learning/contracts';
 import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
 import type { CanvasLevelId } from '../../../../packages/levels/src/canvas-tasks';
+import { dropStaleRequestCap } from '../../../../packages/capabilities/src';
 import { lifted } from '../../../../packages/levels/src/session-control';
 import { lastRound } from '../../../../packages/levels/src/session-level';
 import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
@@ -88,9 +89,10 @@ export async function sessionLevelDraft(definition: SessionLevelDefinition, stor
 }
 /**
  * 旧接法存下的草稿：只给数据的组件排在执行线上。打开时拿下来，前后的执行线接上（关卡版本没变，草稿还是原来那份）。
+ * Tool Use 里已经没有的“单次工具请求上限”也拿掉，不然这份草稿过不了检查，学习者又没有地方改。
  * 已经是新接法的草稿原样返回。
  */
 export function liftedDraft(draft: Draft): Draft {
-  const agents = draft.solution.agents.map(agent => ({ ...agent, flow: lifted(agent.flow) }));
+  const agents = draft.solution.agents.map(agent => ({ ...agent, flow: dropStaleRequestCap(lifted(agent.flow)) }));
   return JSON.stringify(agents) === JSON.stringify(draft.solution.agents) ? draft : { ...draft, solution: { ...draft.solution, agents } };
 }

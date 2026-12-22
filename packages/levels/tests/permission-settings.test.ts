@@ -4,7 +4,7 @@ import type { NodeSpec, PermissionSettings } from '@agent-learning/contracts';
 import { effectivePermissions, permissionPlacement, withAddedPermissionRules, withPermissionSettings } from '../src';
 
 const settingsNode = (config: unknown = DEFAULT_PERMISSION_SETTINGS, id = 'permissions'): NodeSpec => ({ id, kind: 'tools.permissions', version: '1.0.0', config: structuredClone(config) as NodeSpec['config'], inputs: {} });
-const toolUse = (wired: string | null, version = TOOL_USE_PERMISSION_VERSION): NodeSpec => ({ id: 'tool', kind: 'tools.execute', version, config: { bindings: [], maxRequests: 4 }, inputs: { toolRequests: { kind: 'output', nodeId: 'llm', port: 'response' }, ...(wired ? { permissions: { kind: 'output', nodeId: wired, port: 'permissions' } } : {}) } });
+const toolUse = (wired: string | null, version = TOOL_USE_PERMISSION_VERSION): NodeSpec => ({ id: 'tool', kind: 'tools.execute', version, config: { bindings: [] }, inputs: { toolRequests: { kind: 'output', nodeId: 'llm', port: 'response' }, ...(wired ? { permissions: { kind: 'output', nodeId: wired, port: 'permissions' } } : {}) } });
 const solution = (...nodes: NodeSpec[]) => ({ agents: [{ flow: { nodes } }] });
 const autoEdit: PermissionSettings = { mode: 'autoEdit', rules: [structuredClone(PERMISSION_EXAMPLE_RULE)] };
 

@@ -60,9 +60,8 @@ describe('第八关的接线', () => {
     // read_skill 还在。
     expect(removed.bindings.some(item => item.kind === 'tool' && item.tool === 'read_skill')).toBe(true);
   });
-  it('上限：工具每次运行 6 次，每次回复还是 2 个', () => {
+  it('上限：工具每次运行 6 次', () => {
     expect(memoryLevel.challenge.limits).toMatchObject({ maxToolCalls: 6, contextWindowTokens: 14_000 });
-    expect(memoryLevel.challenge.limits.maxToolRequestsPerResponse).toBeUndefined();
     expect(memoryDefinition.rules(4, 6).allowedTools?.map(item => item.id)).toEqual(expect.arrayContaining(['read_skill', 'remember', 'revise', 'forget']));
   });
   it('通关奖励能展开成通过的方案', () => {

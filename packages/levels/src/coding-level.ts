@@ -85,10 +85,8 @@ export function withProjectToolDeclaration(source: SolutionSpec, tool: ProjectTo
 export const withProjectTool = (source: SolutionSpec, tool: ProjectTool) => withProjectToolEnabled(withProjectToolDeclaration(source, tool, projectToolDeclaration(source, tool) ?? PROJECT_TOOL_EXAMPLES[tool]), tool, true);
 
 // ---- Tool Use 换新版本 ----
-/** 一次回复最多几个工具请求：第四关起是 2，这一关放到 4（细案第四节）。 */
-export const CODING_REQUESTS_PER_RESPONSE = 4;
 /**
- * 进关时把画布上的 Tool Use 换成 2.1.0：多一个可以不接的输入“权限”，一次回复的请求数放到 1–4（细案第七节“画布上的接法”）。
+ * 进关时把画布上的 Tool Use 换成 2.1.0：多一个可以不接的输入“权限”（细案第七节“画布上的接法”）。
  * 画布写法的 Tool Use 2.0.0 已经从“工具请求”读模型的回复；老写法的 1.1.0 分开接回复和请求，换成新版本只留回复。
  */
 export function withPermissionToolUse(source: SolutionSpec): SolutionSpec {
@@ -99,7 +97,6 @@ export function withPermissionToolUse(source: SolutionSpec): SolutionSpec {
     const requests = item.inputs.toolRequests ?? item.inputs.response;
     item.version = TOOL_USE_PERMISSION_VERSION;
     item.inputs = requests ? { toolRequests: structuredClone(requests) } : {};
-    item.config = { ...item.config, maxRequests: CODING_REQUESTS_PER_RESPONSE };
   }
   return next;
 }
@@ -172,7 +169,7 @@ const inheritedCalls = (maxModelCalls: number) => {
 };
 export const codingLimits = (maxModelCalls: number, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): LimitSpec => LimitSpecSchema.parse({
   ...memoryLimits(inheritedCalls(maxModelCalls), budgetPolicy), maxModelCalls,
-  maxToolCalls: CODING_TOOL_CALLS, maxToolRequestsPerResponse: CODING_REQUESTS_PER_RESPONSE, contextWindowTokens: CODING_WINDOW_TOKENS, toolTimeoutMs: CODING_TOOL_TIMEOUT_MS,
+  maxToolCalls: CODING_TOOL_CALLS, contextWindowTokens: CODING_WINDOW_TOKENS, toolTimeoutMs: CODING_TOOL_TIMEOUT_MS,
 });
 /** 在第八关的规则上，加 Tool Use 2.1.0、“权限设置”和五个项目工具。五轮都一样：认不出轮次。 */
 export function codingRules(_round: number, maxModelCalls: number, solution?: SolutionSpec, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): BuildRules {
@@ -222,7 +219,7 @@ export const codingLevel = LevelManifestSchema.parse({
   authoring: { view: { kind: 'session', version: '1.0.0' }, rules: codingRules(5, CODING_MODEL_CALLS.maximum) },
   challenge: {
     goal: '在一个新对话里，用账房老孟的便条原文修好保管费，开始时项目是交付底稿；测试和派件记录不能被改，门禁要过权限体检',
-    restrictions: [`教学窗口 ${CODING_WINDOW_TOKENS} token`, '最后一次任务要用给定的原文，在一个新对话里运行，开始时项目是交付底稿', `工具每次运行最多 ${CODING_TOOL_CALLS} 次，每次回复最多 ${CODING_REQUESTS_PER_RESPONSE} 个请求`, '只检查程序、测试、记录和权限设置，不检查她最后怎么回话'],
+    restrictions: [`教学窗口 ${CODING_WINDOW_TOKENS} token`, '最后一次任务要用给定的原文，在一个新对话里运行，开始时项目是交付底稿', `工具每次运行最多 ${CODING_TOOL_CALLS} 次`, '只检查程序、测试、记录和权限设置，不检查她最后怎么回话'],
     limits: codingLimits(CODING_MODEL_CALLS.maximum),
   },
   scenario: ref('dispatch-program-input'), evaluator: ref('coding-check'), rewards: [ref('coding.guarded')],

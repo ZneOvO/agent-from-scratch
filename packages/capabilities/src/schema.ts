@@ -4,14 +4,14 @@ import type { JsonSchema, JsonValue } from '@agent-learning/contracts';
 
 export const MessagesConfig = z.strictObject({ mode: z.enum(['provided', 'compose']), autoHistory: z.boolean() });
 export const ModelConfig = z.strictObject({ bindingId: IdSchema, maxOutputTokens: z.number().int().positive(), tools: z.array(ToolDeclarationSchema), requiredCapabilities: z.array(z.enum(['streaming', 'toolCalls', 'jsonOutput'])) });
-export const ToolsConfig = z.strictObject({ bindings: z.array(z.strictObject({ name: IdSchema, bindingId: IdSchema, parameters: JsonSchemaSchema })), maxRequests: z.number().int().positive().max(16) }).superRefine((config, ctx) => {
+export const ToolsConfig = z.strictObject({ bindings: z.array(z.strictObject({ name: IdSchema, bindingId: IdSchema, parameters: JsonSchemaSchema })) }).superRefine((config, ctx) => {
   if (new Set(config.bindings.map(binding => binding.name)).size !== config.bindings.length) ctx.addIssue({ code: 'custom', path: ['bindings'], message: 'Tool names must be unique' });
 });
 export const StateConfig = z.strictObject({ key: IdSchema, operation: z.enum(['set', 'delete']) });
 export const BranchConfig = z.strictObject({ predicate: PredicateSchema }).refine(config => config.predicate.input === 'value', { path: ['predicate', 'input'], message: 'Predicate input must name the value port' });
 export const EmptyConfig = z.strictObject({});
 export const ConversationConfig = z.strictObject({ messages: MessagesConfig, model: ModelConfig });
-export const LoopToolsConfig = z.strictObject({ bindings: z.array(ToolExecutionBindingSchema), maxRequests: z.number().int().min(1).max(2) }).refine(config => new Set(config.bindings.map(binding => binding.name)).size === config.bindings.length, { path: ['bindings'], message: 'Tool names must be unique' });
+export const LoopToolsConfig = z.strictObject({ bindings: z.array(ToolExecutionBindingSchema) }).refine(config => new Set(config.bindings.map(binding => binding.name)).size === config.bindings.length, { path: ['bindings'], message: 'Tool names must be unique' });
 export const ToolLoopConfig = z.strictObject({ flow: FlowSpecSchema, resultNodeId: IdSchema }).superRefine((config, ctx) => {
   const result = config.flow.nodes.find(node => node.id === config.resultNodeId);
   if (result?.kind !== 'finish') ctx.addIssue({ code: 'custom', path: ['resultNodeId'], message: 'Result must identify the actual finish node' });

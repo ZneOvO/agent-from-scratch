@@ -9,8 +9,8 @@ import type { CapabilityRegistration, PortDefinition } from '@agent-learning/con
 import { presentation, publicSchema } from './metadata';
 import { registration, step } from './session';
 
-/** 新版本的设置：和 2.0.0 一样，只是一次回复的请求数放到 1–4。 */
-export const PermissionToolsConfig = z.strictObject({ bindings: z.array(ToolExecutionBindingSchema), maxRequests: z.number().int().min(1).max(4) }).refine(config => new Set(config.bindings.map(binding => binding.name)).size === config.bindings.length, { path: ['bindings'], message: 'Tool names must be unique' });
+/** 新版本的设置：和 2.0.0 一样。 */
+export const PermissionToolsConfig = z.strictObject({ bindings: z.array(ToolExecutionBindingSchema) }).refine(config => new Set(config.bindings.map(binding => binding.name)).size === config.bindings.length, { path: ['bindings'], message: 'Tool names must be unique' });
 /** 通关奖励里装着整份通过的方案，所以“权限设置”和真正的结束都要在。 */
 export const GuardedCodingConfig = z.strictObject({ flow: FlowSpecSchema, resultNodeId: IdSchema }).superRefine((config, ctx) => {
   if (!config.flow.nodes.some(node => node.kind === PERMISSION_COMPONENT.kind) || config.flow.nodes.find(node => node.id === config.resultNodeId)?.kind !== 'finish') ctx.addIssue({ code: 'custom', message: 'GUARDED_CODING_FLOW: the permission settings and the actual finish are required' });
@@ -37,9 +37,8 @@ export function permissionRegistrations(primitive: Primitive): CapabilityRegistr
     // 不接“权限”就只有平台边界（在项目工具里挡）。
     const permissions = inputs[PERMISSION_PORT] === undefined ? null : PermissionSettingsSchema.parse(inputs[PERMISSION_PORT]);
     if (!context.tools.executeBatch) throw new Error('TOOL_BATCH_HANDLE');
-    return step({ results: await context.tools.executeBatch(response, response.message.tool_calls, tools.bindings, tools.maxRequests, permissions) });
+    return step({ results: await context.tools.executeBatch(response, response.message.tool_calls, tools.bindings, permissions) });
   });
   execute.definition.version = TOOL_USE_PERMISSION_VERSION;
-  execute.definition.presentation.fields = execute.definition.presentation.fields.map(field => field.path === 'maxRequests' ? { ...field, help: '一次回复最多处理几个工具请求，1 到 4 个。每个请求先过门禁：允许的执行，拒绝的回一句为什么，询问的停下来等站长。' } : field);
   return [settings, execute, guardedCoding()];
 }

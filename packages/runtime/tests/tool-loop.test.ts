@@ -16,7 +16,6 @@ function loop(): SolutionSpec {
   const spec = toolLoopFixture();
   const nodes = spec.agents[0]!.flow.nodes;
   for (const node of nodes) if (['tools.requests', 'tools.execute', 'messages.appendToolResults'].includes(node.kind)) node.version = '1.1.0';
-  nodes.find(node => node.id === 'execute')!.config.maxRequests = 2;
   nodes.find(node => node.id === 'execute')!.inputs.response = { kind: 'output', nodeId: 'call', port: 'response' };
   delete nodes.find(node => node.id === 'append')!.inputs.assistant;
   nodes.find(node => node.id === 'append')!.inputs.response = { kind: 'output', nodeId: 'call', port: 'response' };
@@ -97,19 +96,22 @@ describe('versioned controlled tool loop', () => {
     expect(observed.report.diagnostics.at(-1)?.code).toBe('MODEL_CALL_LIMIT');
     expect(observed.models).toHaveLength(max);
   });
-  it('rejects a third request before dispatch or partial selection', async () => {
-    const observed = await run([response('m1', [request('a'), request('b'), request('c')])]);
+  it('has no per-reply ceiling: one reply may ask for as many tools as the run still has left', async () => {
+    const observed = await run([response('m1', [request('a'), request('b'), request('c')]), response('m2')]);
+    expect(observed.report).toMatchObject({ status: 'completed', budget: { toolCalls: 3 } });
+    expect(observed.tools).toHaveLength(3);
+    // All four of the run total in one reply is fine too.
+    const all = await run([response('m1', ['a', 'b', 'c', 'd'].map(id => request(id))), response('m2')]);
+    expect(all.report).toMatchObject({ status: 'completed', budget: { toolCalls: 4 } });
+  });
+  it('rejects a reply that asks for more than the run has left, before dispatch or partial selection', async () => {
+    const observed = await run([response('m1', ['a', 'b', 'c', 'd', 'e'].map(id => request(id)))]);
     expect(observed.report.status).toBe('failed');
-    expect(observed.report.diagnostics.at(-1)?.code).toBe('TOOL_BATCH_LIMIT');
+    expect(observed.report.diagnostics.at(-1)?.code).toBe('TOOL_REQUEST_LIMIT');
     expect(observed.tools).toHaveLength(0);
     expect(observed.report.budget.toolCalls).toBe(0);
   });
-  it('takes both tool ceilings from the level: a stricter batch, and more than four calls in a run', async () => {
-    const strict = loop(); strict.agents[0]!.flow.nodes.find(node => node.id === 'execute')!.config.maxRequests = 1;
-    const batch = await run([response('m1', [request('a'), request('b')])], { spec: strict, limits: { maxToolRequestsPerResponse: 1 } });
-    expect(batch.report.diagnostics.at(-1)?.code).toBe('TOOL_BATCH_LIMIT'); expect(batch.tools).toHaveLength(0);
-    // A component that allows more per reply than the level does is refused when compiling.
-    expect(() => prepare(loop(), 4, { maxToolRequestsPerResponse: 1 })).toThrow('TOOL_CALL_LIMIT');
+  it('takes the run ceiling from the level: more than four calls in a run', async () => {
     const many = [1, 2, 3].map(n => response(`m${n}`, [request(`a${n}`), request(`b${n}`)]));
     const longer = await run([...many, response('m4')], { limits: { maxToolCalls: 6 } }); expect(longer.report).toMatchObject({ status: 'completed', budget: { toolCalls: 6 } });
     const over = await run([...many, response('m4', [request('seventh')])], { maxModelCalls: 6, limits: { maxToolCalls: 6 } }); expect(over.report.diagnostics.at(-1)?.code).toBe('TOOL_REQUEST_LIMIT'); expect(over.tools).toHaveLength(6);
