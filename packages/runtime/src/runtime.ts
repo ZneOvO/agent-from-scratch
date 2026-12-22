@@ -1,6 +1,6 @@
 import {
   CallRecordSchema, DiagnosticSchema, ExecutionEvidenceSchema, JsonValueSchema, ModelDeltaSchema, ModelRequestSchema, ModelResponseSchema,
-  CANVAS_VERSION, CONTEXT_ERROR, PLATFORM_DEFAULTS, PreparedRunSchema, RunReportSchema, StepResultSchema, ToolInvocationSchema,
+  CANVAS_VERSION, CompactionSettingsSchema, CONTEXT_ERROR, estimateMessageTokens, PLATFORM_DEFAULTS, PreparedRunSchema, RunReportSchema, StepResultSchema, ToolInvocationSchema,
   ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_VERSION,
   decidePermission, PERMISSION_ERROR, PERMISSION_RECORD, PermissionAnswerSchema, PermissionSettingsSchema, permissionAskedMessage, permissionDeniedMessage, permissionNoPromptMessage,
   permissionQuestion, permissionRequest, permissionRuleAddedMessage, TOOL_USE_PERMISSION_VERSION, userDeniedMessage, withAddedRules, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, usageWithoutReasoning, utf8ByteLength,
@@ -151,6 +151,11 @@ function newTaskSize(prepared: PreparedRun): number {
 /** 只运行一组组件时，是哪一组。 */
 function selectedGroup(prepared: PreparedRun): ComponentGroup | undefined { return prepared.groupId === undefined ? undefined : prepared.program.groups?.find(group => group.groupId === prepared.groupId); }
 function cloneObject(value: JsonObject): JsonObject { return structuredClone(value); }
+/** 方案里“划分历史”留多少近期内容。有几个就取最小的：只要有一个能整理出旧内容，“检查用量”就可以走“超过”。没有这个组件就不写。 */
+function keptRecent(program: PreparedRun['program']): { keepRecentTokens?: number } {
+  const kept = program.agents.flatMap(agent => agent.flow.nodes).flatMap(node => { const settings = node.kind === 'context.split' ? CompactionSettingsSchema.safeParse(node.config) : null; return settings?.success ? [settings.data.keepRecentTokens] : []; });
+  return kept.length ? { keepRecentTokens: Math.min(...kept) } : {};
+}
 
 /** An in-memory, single-Agent scheduler. Construct one service for a server process. */
 export class MemoryRuntimeService implements RuntimeService {
@@ -213,7 +218,7 @@ export class MemoryRuntimeService implements RuntimeService {
         const batch = run.batches.get(response.callId);
         if (!batch || batch.results.length !== calls.length || (results !== undefined && stableJson(results) !== stableJson(batch.results)) || (messages !== undefined && stableJson(messages) !== stableJson(batch.appended))) throw fault('SESSION_GROUP_INVALID', 'Session boundary requires the trusted complete ordered tool batch.', 'protocol');
       } else if (results?.length) throw fault('SESSION_GROUP_INVALID', 'Ordinary answer cannot include tool results.', 'protocol');
-    }, { taskless: fixed.groupId !== undefined, ...(fixed.limits.contextWindowTokens === undefined ? {} : { windowTokens: fixed.limits.contextWindowTokens }) });
+    }, { taskless: fixed.groupId !== undefined, ...(fixed.limits.contextWindowTokens === undefined ? {} : { windowTokens: fixed.limits.contextWindowTokens }), ...keptRecent(fixed.program) });
     this.runs.set(id, run);
     journal.append({ type: 'run.status', payload: { status: 'queued' } });
     this.queue.push(id);
@@ -627,10 +632,11 @@ export class MemoryRuntimeService implements RuntimeService {
     const window = run.prepared.limits.contextWindowTokens;
     if (window === undefined || run.prepared.program.groups?.some(group => group.nodeIds.includes(activation.node.id))) return;
     const counted = usageWithoutReasoning(binding, request.messages, response.usage);
-    await run.session?.usage(response.callId, counted, request, activation.controller.signal);
+    await run.session?.usage(response, counted, request, activation.controller.signal);
     this.ensureRunning(run, activation);
-    const input = counted.inputTokens;
-    if (input !== null && input > window) this.exhaust(run, CONTEXT_ERROR.window, `这次发给模型 ${input} token，超过了教学窗口 ${window} token。运行停下了，这次的回答没有保存。`);
+    // 服务商没报输入用了多少，就按课程的估算数判，话里写明是估的。
+    const input = counted.inputTokens ?? estimateMessageTokens(request.messages);
+    if (input > window) this.exhaust(run, CONTEXT_ERROR.window, counted.inputTokens === null ? `这个服务不报用量。按字数估，这次发给模型约 ${input} token，超过了教学窗口 ${window} token。运行停下了，这次的回答没有保存。` : `这次发给模型 ${input} token，超过了教学窗口 ${window} token。运行停下了，这次的回答没有保存。`);
   }
 
   private assertToolResponse(run: Run, response: ModelResponse): void {

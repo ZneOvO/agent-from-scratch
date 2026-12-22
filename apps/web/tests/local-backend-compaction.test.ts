@@ -128,15 +128,16 @@ describe('撤销和试压缩', () => {
     const browser = sessionBrowser(), wire = sessionWire({ steps: [say('答一', 700, 100), say('答二', 850, 50), { text: '短摘要' }, { text: '稳摘要' }, say('答三', 300)] }), options = { wire, browser, extraLevel, levelId: 'test-compaction', solution: solution(2) };
     const page = await sessionPage(options); pages.push(page);
     await page.control.create('公告', 'notice'); await page.runTask(await configure(page), '问一'); await page.runTask(await configure(page), '问二'); const full = status(page, 4).messages;
-    expect(status(page, 4)).toMatchObject({ usedTokens: 900, willCompact: true });
+    // 超过了阈值，可是这两句话都在“保留近期内容”以内，没有旧内容可以整理：不会自动压缩。把保留调成 0 才会。
+    expect(status(page, 4)).toMatchObject({ usedTokens: 900, estimated: false, willCompact: false }); expect(page.control.contextStatus(tuned({}, 4))).toMatchObject({ usedTokens: 900, willCompact: true });
     const short = await compact(page, 'tryCompaction', tuned({ instructions: '用一句话概括上面的对话' })), steady = await compact(page, 'tryCompaction', tuned({ keepUserMessages: true }));
     expect([short.trigger, steady.trigger]).toEqual(['trial', 'trial']); expect(wire.requests[2]!.at(-1)).toEqual(user('用一句话概括上面的对话')); expect(wire.requests[3]!.slice(0, -1)).toEqual(full);
-    const tried = status(page, 4); expect(tried.messages).toEqual(full); expect(tried).toMatchObject({ compaction: null, canUndo: false, usedTokens: 900, willCompact: true }); expect(tried.trials.map(record => record.summary)).toEqual(['短摘要', '稳摘要']);
+    const tried = status(page, 4); expect(tried.messages).toEqual(full); expect(tried).toMatchObject({ compaction: null, canUndo: false, usedTokens: 900, willCompact: false }); expect(page.control.contextStatus(tuned({}, 4))!.willCompact).toBe(true); expect(tried.trials.map(record => record.summary)).toEqual(['短摘要', '稳摘要']);
     expect(tried.trials[0]!.estimatedTokens.after).toBeLessThan(tried.trials[1]!.estimatedTokens.after); expect(tried.trials[0]!.estimatedTokens.before).toBe(tried.estimatedTokens);
     await page.control.chooseCompaction(steady.compactionId!); expect(status(page, 4)).toMatchObject({ canUndo: true, usedTokens: null, willCompact: false, messages: [user('问一'), user('问二'), summaryMessage('稳摘要')] });
     // 换成另一份；撤销回到刚才那份，再撤销回到没压缩。
     await page.control.chooseCompaction(short.compactionId!); await page.control.undoCompaction(); expect(status(page, 4).compaction!.compactionId).toBe(steady.compactionId); await page.control.undoCompaction();
-    expect(status(page, 4)).toMatchObject({ messages: full, usedTokens: 900, willCompact: true });
+    expect(status(page, 4)).toMatchObject({ messages: full, usedTokens: 900, willCompact: false }); expect(page.control.contextStatus(tuned({}, 4))!.willCompact).toBe(true);
     await expect(page.control.undoCompaction()).rejects.toMatchObject({ code: 'SESSION_COMPACTION_NONE' }); await expect(page.control.chooseCompaction('没有这份')).rejects.toMatchObject({ code: 'SESSION_COMPACTION_NONE' });
     await page.control.chooseCompaction(steady.compactionId!); const saved = page.archive().context; pages.splice(pages.indexOf(page), 1); await page.close();
     const next = await sessionPage(options); pages.push(next); expect(next.archive().context).toEqual(saved); expect(status(next).messages).toHaveLength(3);
@@ -172,10 +173,13 @@ describe('教学窗口', () => {
     await page.runTask(configuration, '问二'); expect(page.run()!.status).toBe('completed'); expect(status(page, 4)).toMatchObject({ lastUsage: { inputTokens: 900, outputTokens: 10 }, usedTokens: 910 });
     expect(wire.requests[1]!.find(message => message.role === 'assistant')).toEqual({ role: 'assistant', content: '回答一', reasoning_content: '想'.repeat(400) });
   });
-  it('服务商没返回用量：不拦，也不自动压缩', async () => {
-    const { page, wire } = await open([{ text: '没有用量' }, { text: '还是没有' }]); await page.control.create('公告', 'notice'); await page.runTask(await configure(page, 4), '问一');
-    expect(status(page, 4)).toMatchObject({ usedTokens: null, willCompact: false, remainingTokens: null, lastUsage: { inputTokens: null } }); expect(status(page, 4).lastUsage!.estimatedInputTokens).toBeGreaterThan(0);
+  it('服务商没返回用量：按课程的估算数判窗口和阈值，页面上标明是估的', async () => {
+    const { page, wire } = await open([{ text: '没有用量' }, { text: '还是没有' }, { text: '放不下了' }]); await page.control.create('公告', 'notice'); await page.runTask(await configure(page, 4), '问一');
+    const first = status(page, 4), usage = first.lastUsage!; expect(usage).toMatchObject({ inputTokens: null, outputTokens: null }); expect(usage.estimatedInputTokens).toBeGreaterThan(0);
+    expect(first).toMatchObject({ usedTokens: usage.estimatedInputTokens + usage.estimatedOutputTokens!, estimated: true, willCompact: false }); expect(first.remainingTokens).toBe(800 - first.usedTokens!);
     await page.runTask(await configure(page, 4), '问二'); expect(page.run()!.status).toBe('completed'); expect(wire.requests).toHaveLength(2);
+    // 估出来超过窗口，和真实数超过一样停下。
+    await page.runTask(await configure(page, 4), '雨'.repeat(1400)); expect(page.archive().reports.at(-1)).toMatchObject({ status: 'failed' }); expect(page.archive().reports.at(-1)!.diagnostics.at(-1)).toMatchObject({ code: 'CONTEXT_WINDOW_EXCEEDED', message: expect.stringContaining('按字数估') });
   });
 });
 

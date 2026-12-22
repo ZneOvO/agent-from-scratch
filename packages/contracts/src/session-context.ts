@@ -27,7 +27,7 @@ export const CONTEXT_ERROR = Object.freeze({
 /**
  * 按字数估 token：中日韩文字和全角标点每个 0.75，其余每个 0.3。
  * DeepSeek 文档给的是 0.6 和 0.3；2026-12-16 用第六关的资料实测，中文约 0.75。
- * 只用来划分近期内容，和给界面显示“约”。教学窗口和自动压缩只看服务商返回的真实数。
+ * 用来划分近期内容，和给界面显示“约”。教学窗口和自动压缩看服务商返回的真实数；服务商不报用量时，才按这个估算数判。
  */
 export function estimateTextTokens(text: string): number {
   let hundredths = 0;
@@ -59,10 +59,17 @@ export function usageWithoutReasoning(binding: Pick<ModelBinding, 'options'>, me
 
 const tokens = z.number().int().nonnegative();
 /** 一次普通调用（写摘要的不算）用了多少。compactionId：调用那时候用的是哪一份压缩，没压缩过就是 null。 */
-export const ContextUsageSchema = z.strictObject({ runId: IdSchema, callId: IdSchema, compactionId: IdSchema.nullable(), inputTokens: tokens.nullable(), outputTokens: tokens.nullable(), estimatedInputTokens: tokens, at: TimestampSchema });
+export const ContextUsageSchema = z.strictObject({ runId: IdSchema, callId: IdSchema, compactionId: IdSchema.nullable(), inputTokens: tokens.nullable(), outputTokens: tokens.nullable(), estimatedInputTokens: tokens, /** 这次回答按字数估的 token。以前存的记录没有这一项。 */ estimatedOutputTokens: tokens.optional(), at: TimestampSchema });
 export type ContextUsage = z.infer<typeof ContextUsageSchema>;
-/** 真实的“输入 + 输出”。服务商没返回输入就是 null，这时不判断。 */
-export const usedTokens = (usage: Pick<ContextUsage, 'inputTokens' | 'outputTokens'> | null): number | null => usage?.inputTokens == null ? null : usage.inputTokens + (usage.outputTokens ?? 0);
+type Measured = Pick<ContextUsage, 'inputTokens' | 'outputTokens'> & Partial<Pick<ContextUsage, 'estimatedInputTokens' | 'estimatedOutputTokens'>>;
+/** “输入 + 输出”。服务商报了输入就用真实数；没报，用课程按字数估的数。两样都没有才是 null，这时不判断。 */
+export const usedTokens = (usage: Measured | null): number | null => {
+  if (!usage) return null;
+  if (usage.inputTokens != null) return usage.inputTokens + (usage.outputTokens ?? 0);
+  return usage.estimatedInputTokens === undefined ? null : usage.estimatedInputTokens + (usage.outputTokens ?? usage.estimatedOutputTokens ?? 0);
+};
+/** 这次的用量是不是按字数估的：服务商没报输入。界面上要标“约”。 */
+export const usageEstimated = (usage: Pick<ContextUsage, 'inputTokens'> | null): boolean => usage !== null && usage.inputTokens == null;
 export const thresholdTokens = (windowTokens: number, percent: number): number => Math.round(windowTokens * percent / 100);
 /** “检查用量”看到的数。是它的输出端口，改结构等于改组件定义。 */
 export const ContextCheckSchema = z.strictObject({ usedTokens: tokens.nullable(), thresholdTokens: tokens, windowTokens: tokens });
@@ -104,6 +111,15 @@ export const SessionContextArchiveSchema = z.strictObject({ version: z.number().
 export type SessionContextArchive = z.infer<typeof SessionContextArchiveSchema>;
 
 type Group = Pick<SessionMessageGroup, 'messageGroupId' | 'messages'>;
+/**
+ * 划分历史：从最新一段往前留，放得下才留。一段就是存进会话的一组，工具请求和它的全部结果在同一组里。
+ * 返回留下的第一段是第几段；0 就是全都算近期内容，没有旧内容可以整理。
+ */
+export function recentStart(groups: readonly Pick<Group, 'messages'>[], keepRecentTokens: number): number {
+  let start = groups.length, size = 0;
+  while (start > 0) { size += estimateMessageTokens(groups[start - 1]!.messages); if (size > keepRecentTokens) break; start--; }
+  return start;
+}
 /** 把一份压缩套在会话原文上：用户原话、摘要、没换掉的对话。没有压缩就是全部对话。 */
 export function applyCompaction<T extends Group>(groups: readonly T[], compaction: Pick<CompactionDraft, 'summary' | 'userMessages' | 'summarizedGroupIds'> | null): { groups: T[]; messages: Message[] } {
   const replaced = new Set(compaction?.summarizedGroupIds), kept = groups.filter(group => !replaced.has(group.messageGroupId));
@@ -125,11 +141,13 @@ export function sessionContextView(archive: { session: { workspaceId: string; ag
   return { workspaceId: archive.session.workspaceId, agentSessionId: archive.session.agentSessionId, revision: archive.history.revision, compaction, groups, untrustedGroupIds: archive.history.unverifiableGroupIds, messages, usage: context?.usage && context.usage.compactionId === active ? context.usage : null };
 }
 
+/** 一次普通调用量到的数。别的几项（哪次运行、哪份压缩、什么时候）由存的那一边补上。 */
+export type MeasuredUsage = Pick<ContextUsage, 'callId' | 'inputTokens' | 'outputTokens' | 'estimatedInputTokens' | 'estimatedOutputTokens'>;
 /** 运行引擎通过它读写上下文。写入的规则和 SessionPort 一样：返回了就是已经存好；失败就封住这次运行。 */
 export interface SessionContextPort {
   read(identity: SessionExecutionIdentity, signal: AbortSignal): Promise<SessionContextView>;
   /** 一次普通调用返回以后马上记，在检查教学窗口之前。 */
-  recordUsage(identity: SessionExecutionIdentity, usage: Pick<ContextUsage, 'callId' | 'inputTokens' | 'outputTokens' | 'estimatedInputTokens'>, signal: AbortSignal): Promise<void>;
+  recordUsage(identity: SessionExecutionIdentity, usage: MeasuredUsage, signal: AbortSignal): Promise<void>;
   /** 压缩做好了。单独的压缩运行等整次运行正常结束才生效；自动压缩马上生效，后面的组件读到的就是新的上下文。 */
   update(identity: SessionExecutionIdentity, compaction: CompactionDraft, signal: AbortSignal): Promise<void>;
 }
@@ -138,5 +156,6 @@ export interface ControlledContextHandle {
   read(): Promise<Message[]>;
   split(messages: Message[], settings: CompactionSettings): { old: Message[]; recent: Message[] };
   update(summary: string, recent: Message[]): Promise<Message[]>;
-  check(thresholdPercent: number): Promise<ContextCheck>;
+  /** usage：上一次的用量和阈值。compactable：现在有没有旧内容可以整理；没有的话，超过阈值也照常往下走。 */
+  check(thresholdPercent: number): Promise<{ usage: ContextCheck; compactable: boolean }>;
 }

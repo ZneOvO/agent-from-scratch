@@ -1,18 +1,20 @@
-// 给页面看的上下文状态：上一次的真实用量、教学窗口、阈值、下次运行会不会先自动压缩、现在用的是哪份摘要。
+// 给页面看的上下文状态：上一次的用量、教学窗口、阈值、下一次叫模型之前会不会先自动压缩、现在用的是哪份摘要。
 // “会不会自动压缩”和运行时“检查用量”用的是同一组函数，所以页面提前写出来的和实际发生的一致。
-import { estimateMessageTokens, overThreshold, sessionContextView, thresholdTokens, usedTokens } from '@agent-learning/contracts';
+import { estimateMessageTokens, overThreshold, recentStart, sessionContextView, thresholdTokens, usageEstimated, usedTokens } from '@agent-learning/contracts';
 import type { CompactionRecord, CompactionTrigger, ContextUsage, Diagnostic, DraftSolution, Message, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
-import { automaticThreshold } from '../../../../packages/authoring/src';
+import { automaticThreshold, compactionOptions } from '../../../../packages/authoring/src';
 
 export interface SessionContextStatus {
   windowTokens: number;
-  /** 上一次普通调用（写摘要的不算）的真实用量。服务商没返回时 inputTokens 是 null，可以用 estimatedInputTokens 显示“约”。 */
+  /** 上一次普通调用（写摘要的不算）的用量。服务商没返回时 inputTokens 是 null，这时窗口和阈值按 estimatedInputTokens 判。 */
   lastUsage: ContextUsage | null;
   /** 上一次的“输入 + 输出”。只有它量的就是现在这份上下文时才有数；刚压缩完、刚换一份时是 null，这时不会自动压缩。 */
   usedTokens: number | null;
+  /** usedTokens 是不是按字数估的：服务商不报用量。界面上要标“约”。 */
+  estimated: boolean;
   /** 自动压缩的阈值。主流程里没接“检查用量”就是 null。 */
   threshold: { percent: number; tokens: number } | null;
-  /** 下次运行开始时会不会先压缩。 */
+  /** 下一次叫模型之前会不会先压缩：超过了阈值，而且有旧内容可以整理。 */
   willCompact: boolean;
   /** 离阈值还差多少 token。已经超过、或者不知道时是 null。 */
   remainingTokens: number | null;
@@ -26,9 +28,9 @@ export interface SessionContextStatus {
 }
 export function contextStatus(archive: SessionArchive, windowTokens: number, solution: SolutionSpec | DraftSolution): SessionContextStatus {
   const view = sessionContextView(archive), percent = automaticThreshold(solution), tokens = percent === null ? null : thresholdTokens(windowTokens, percent), used = usedTokens(view.usage);
-  const over = tokens !== null && overThreshold({ usedTokens: used, thresholdTokens: tokens, windowTokens });
+  const over = tokens !== null && overThreshold({ usedTokens: used, thresholdTokens: tokens, windowTokens }), keep = compactionOptions(solution)?.keepRecentTokens;
   return {
-    windowTokens, lastUsage: archive.context?.usage ?? null, usedTokens: used, threshold: percent === null ? null : { percent, tokens: tokens! }, willCompact: over, remainingTokens: tokens === null || used === null || over ? null : tokens - used,
+    windowTokens, lastUsage: archive.context?.usage ?? null, usedTokens: used, estimated: usageEstimated(view.usage), threshold: percent === null ? null : { percent, tokens: tokens! }, willCompact: over && (keep === undefined || recentStart(view.groups, keep) > 0), remainingTokens: tokens === null || used === null || over ? null : tokens - used,
     compaction: view.compaction, canUndo: view.compaction !== null, trials: (archive.context?.compactions ?? []).filter(record => record.trigger === 'trial').sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     messages: view.messages, estimatedTokens: estimateMessageTokens(view.messages),
   };

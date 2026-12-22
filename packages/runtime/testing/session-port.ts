@@ -1,5 +1,5 @@
 import { InputConsumptionSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SaveCheckpointSchema, sessionContextView, SessionHistorySchema, SessionInputSchema } from '@agent-learning/contracts';
-import type { CallRecord, CompactionDraft, ContextUsage, InputConsumption, ModelRequest, NextTaskIntent, SaveAcknowledgement, SaveCheckpoint, SessionContextArchive, SessionContextPort, SessionExecutionIdentity, SessionHistory, SessionInput, SessionMemoryPort, SessionPort, SessionSkillsPort, SkillSnapshot, MemoryNote } from '@agent-learning/contracts';
+import type { CallRecord, CompactionDraft, InputConsumption, MeasuredUsage, ModelRequest, NextTaskIntent, SaveAcknowledgement, SaveCheckpoint, SessionContextArchive, SessionContextPort, SessionExecutionIdentity, SessionHistory, SessionInput, SessionMemoryPort, SessionPort, SessionSkillsPort, SkillSnapshot, MemoryNote } from '@agent-learning/contracts';
 import { abortable, fault } from '../src/fault';
 import { sessionDigest } from '../src/session';
 
@@ -40,7 +40,7 @@ export class MemorySessionPort implements SessionPort {
   private saved = new Map<string, SaveAcknowledgement>();
   private savePromises = new Map<string, Promise<SaveAcknowledgement>>();
   private claimedIntent: NextTaskIntent | null = null;
-  readonly usages: Pick<ContextUsage, 'callId' | 'inputTokens' | 'outputTokens' | 'estimatedInputTokens'>[] = [];
+  readonly usages: MeasuredUsage[] = [];
   readonly compactions: CompactionDraft[] = [];
   readonly context?: SessionContextPort;
   readonly skills?: SessionSkillsPort;
@@ -61,7 +61,8 @@ export class MemorySessionPort implements SessionPort {
     let context = options.context;
     if (context) this.context = {
       read: async identity => { this.assert(identity); return structuredClone(sessionContextView({ session: this.identity, history: this.history, context })); },
-      recordUsage: async (identity, usage) => { this.assert(identity); this.usages.push(usage); },
+      // 和正式的存储一样：记下来的用量就是“上一次的用量”，同一次运行里后面的“检查用量”读得到。
+      recordUsage: async (identity, usage) => { this.assert(identity); this.usages.push(usage); context = { ...context!, usage: { ...usage, runId: identity.runId, compactionId: context!.applied.at(-1) ?? null, at: '2026-12-15T00:00:00.000Z' } }; },
       update: async (identity, draft) => { this.assert(identity); this.compactions.push(draft); context = { ...context!, applied: [...context!.applied, draft.compactionId], compactions: [...context!.compactions, { ...draft, trigger: 'automatic', createdAt: '2026-12-15T00:00:00.000Z' }] }; },
     };
     this.history = SessionHistorySchema.parse(options.history ?? { workspaceId: this.identity.workspaceId, agentSessionId: this.identity.agentSessionId, revision: 0, groups: [], messages: [], unverifiableGroupIds: [] });
