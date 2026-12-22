@@ -57,7 +57,7 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
     like: '工牌。写着她是谁、在哪上班、守什么规矩。每通电话都先递给她，再递客人的信。',
     takes: [],
     takesNone: '不用接。工牌上的字在它的设置里写。',
-    gives: [{ port: 'text', text: '工牌上写的话。交给组装时标作“系统”。' }],
+    gives: [{ port: 'text', text: '工牌上写的话。交给组装时标作“系统提示”。' }],
   },
   'messages.build': {
     title: '消息组装',
@@ -74,7 +74,7 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
     like: '聊天记录本。之前客人说过什么、她怎么答的，都记在里面。模型不记得上一通电话，要把记录一起递过去它才知道。',
     takes: [],
     takesNone: '不用接。跑完一次，可以把那封信和回信放进来。',
-    gives: [{ port: 'messages', text: '之前的对话：客人说的标“用户”，她答的标“助手”。' }],
+    gives: [{ port: 'messages', text: '之前的对话：客人说的标“用户”，她答的标“模型”。' }],
   },
   // 第三关
   'tools.define': {
@@ -233,9 +233,8 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
 export const INTRODUCED_KINDS: readonly string[] = Object.keys(COMPONENT_INTROS);
 
 export const COMPONENTS_MET_KEY = 'agent-learning-components-met';
-export const DEMO_COMPONENTS_MET_KEY = 'agent-learning-demo-components-met';
 
-/** 哪些组件的介绍看过了。和剧情一样只是方便：存不下时这次打开期间仍然记得。演示用自己的存储名字。 */
+/** 哪些组件的介绍看过了。和剧情一样只是方便：存不下时这次打开期间仍然记得。演示和正式模式共用一份。 */
 export interface ComponentsMet { has(kind: string): boolean; mark(kinds: readonly string[]): void }
 export function createComponentsMet(storageKey = COMPONENTS_MET_KEY): ComponentsMet {
   const thisVisit = new Set<string>();

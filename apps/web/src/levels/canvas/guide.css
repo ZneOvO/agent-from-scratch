@@ -129,6 +129,8 @@
 .guide-step-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:8px; }
 .guide-step-actions:empty { display:none; }
 .guide-step-actions > button { white-space:normal; }
+/* “编辑工具定义”窗口标题旁边的“逐栏介绍”，挨着“关闭”。 */
+.ui-dialog > header > .tool-tour { margin-left:auto; }
 /* 替学习者把字写进组件以后的一句话，在画布工具条上面。样子用 ui.css 里的轻提示。 */
 .guide-toast { position:absolute; z-index:7; left:224px; bottom:72px; display:flex; justify-content:center; pointer-events:none; }
 /* 左边让开组件箱，和工具条对齐。宽度照 canvas.css 的 --shelf-inset。 */
@@ -156,6 +158,8 @@
 .letter-results { display:grid; gap:10px; overflow-wrap:anywhere; }
 .letter-results p { margin:0; }
 .letter-asked { color:var(--ink-muted); font-size:12px; }
+.letter-results .guide-letter-format { margin-top:-4px; }
+.letter-results .guide-letter-format p { margin-top:4px; }
 .letter-answer { padding:12px 14px; border:1px solid color-mix(in srgb,var(--accent) 35%,transparent); border-radius:var(--radius-lg); background:var(--bg-surface); }
 .letter-answer small { display:block; margin-bottom:4px; color:var(--ink-muted); font-size:12px; }
 .letter-answer > pre { margin:0; max-height:none; padding:0; overflow:visible; background:none; font:inherit; font-size:15px; line-height:1.75; white-space:pre-wrap; }

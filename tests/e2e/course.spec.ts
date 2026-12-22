@@ -35,6 +35,7 @@ test('第一关从头到尾：开场、选员工、401 再改对、两封信、�
   await page.goto('/');
   const dialog = page.locator('dialog[open]'), rail = guide(page), strip = page.locator('.guide-strip'), unfold = page.locator('.guide-strip-toggle'), says = page.locator('.guide-rail .employee-bubble');
   await expect(dialog).toContainText('就会有人打来应聘'); await shot(page, '01-opening'); await button(page, '去接线').click();
+  await expect(dialog).toContainText('Agent 是能把一件事办完的 AI'); await expect(dialog).toContainText('1 / 2'); await shot(page, '01-agent'); await button(page, '下一个').click();
   await expect(dialog).toContainText('电话线。电话那头是大语言模型'); await button(page, '知道了').click();
   // 后面任务的新组件介绍，一页一页点过去。
   await page.addLocatorHandler(page.locator('dialog.intro-dialog[open]'), async overlay => { await overlay.locator('footer .primary').click(); }, { noWaitAfter: true });
@@ -74,7 +75,8 @@ test('第一关从头到尾：开场、选员工、401 再改对、两封信、�
   await button(page, '运行').click(); await expect(strip).toContainText('看看模型这次收到了什么', { timeout: 60_000 }); await expect(strip).toContainText('“还是我”是哪位'); await expect(page.locator('.letter-results')).toContainText('token 是模型算长度的单位'); await shot(page, '12-second-reply');
   expect(model.requests.at(-1)!.messages).toEqual([{ role: 'user', content: '还是我，东西备齐了。到了驿站怎么寄？请列出三个简短的步骤。' }]);
   await expect(page.locator('#course-navigation .course-level').filter({ hasText: '组装消息' })).toHaveAttribute('data-state', 'open');
-  await button(page, '看模型收到了什么').click(); await expect(strip).toContainText('收好信，结束这一关'); await shot(page, '13-looked');
+  // 打开不算看完，点了气泡上的“看完了”才算。
+  await button(page, '看模型收到了什么').click(); await expect(bubble).toContainText('只有一条消息'); await expect(strip).toContainText('看看模型这次收到了什么'); await shot(page, '13-look'); await button(page, '看完了').click(); await expect(strip).toContainText('收好信，结束这一关');
   // “收好信”就在顶条上，不用先展开。
   await strip.getByRole('button', { name: '收好信', exact: true }).click(); await expect(dialog).toContainText('我明天还来'); await shot(page, '14-closing');
   await button(page, '继续').click(); await button(page, '继续').click(); await expect(dialog).toContainText('明天我还认得出来吗'); await button(page, '收工').click();

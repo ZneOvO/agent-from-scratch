@@ -7,6 +7,8 @@ const KEEP_KEY = '账户里要先有余额。key 像密码，只填在 LLM Call 
 export const keyHelp = (service: string): string => !service ? `先选一家模型服务，再到它的开放平台登录，新建一个 API key，复制下来。${KEEP_KEY}` : service === 'DeepSeek'
   ? `打开 platform.deepseek.com，登录，在 API keys 页面新建一个，复制下来。${KEEP_KEY}`
   : `到${spaced(service)}的开放平台登录，新建一个 API key，复制下来。${KEEP_KEY}`;
+/** 第 1–4 关的随手查最前面那条。说法和第一关开头那张卡片一样（../guide/AgentMap.tsx）。 */
+export const AGENT_ENTRY: LookupEntry = { title: 'Agent 是什么', text: '聊天 AI 问一句答一句。Agent 是能把一件事办完的 AI：自己去查资料，看完再想下一步，办好了才回您。前四关一关搭一块：接上模型、递对消息、会用工具、自己转圈。' };
 /** 第二关起多出来的几条，按关加在最后。 */
 const BY_LEVEL: Readonly<Record<string, readonly LookupEntry[]>> = {
   'compose-messages': [

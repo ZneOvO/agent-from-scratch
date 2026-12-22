@@ -6,6 +6,8 @@ import { createCapabilityRegistry, TEACHING_COMPONENTS } from '../../../packages
 import { CenterDialog } from '../src/ui/CenterDialog';
 import { sessionIntroPorts, teachingIntroPorts, useComponentIntros } from '../src/levels/guide/ComponentIntro';
 import { COMPONENT_INTROS, COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../src/levels/guide/component-intros';
+import { guidedLevel } from '../src/levels/canvas';
+import { AgentProgress } from '../src/levels/guide/AgentMap';
 import { stampLines, TaskDoneDialog } from '../src/levels/guide/TaskDone';
 import { LetterResults } from '../src/levels/canvas/LetterResults';
 import type { CanvasRunView } from '../src/workspace/canvas-api';
@@ -54,11 +56,22 @@ it('介绍页的端口：画布关去掉“进入”“继续”和还没教的�
   expect(next.outputs).toEqual([{ name: 'intent' }, { name: 'task', control: true }, { name: 'empty', control: true }]);
 });
 
-function Intros({ due, ready = true }: { due: readonly string[]; ready?: boolean }) {
-  const intros = useComponentIntros({ due, ready, ports: kind => teachingIntroPorts(kind, 4) });
+function Intros({ due, agent = false, ready = true }: { due: readonly string[]; agent?: boolean; ready?: boolean }) {
+  const intros = useComponentIntros({ due, agent, ready, ports: kind => teachingIntroPorts(kind, 4) });
   return <>{intros.dialog}<output data-testid="flash">{intros.flash.join(' ')}</output><button type="button" onClick={() => intros.show('tools.define')}>再看</button><button type="button" onClick={intros.flashed}>闪完</button></>;
 }
 
+it('第一关一开头：“Agent 是什么”和 LLM Call 的介绍合在一个弹窗里翻两页；看过一次就不再放', () => {
+  const view = render(<Intros due={['llm.call']} agent />);
+  expect(dialog()?.textContent).toContain('开始之前 1 / 2'); expect(screen.getByRole('heading', { name: 'Agent 是什么' })).toBeTruthy(); expect(dialog()?.textContent).toContain('Agent 是能把一件事办完的 AI');
+  expect([...document.querySelectorAll('.agent-map li')].map(item => (item as HTMLElement).dataset.lit)).toEqual(['true', 'false', 'false', 'false']);
+  fireEvent.click(screen.getByRole('button', { name: '下一个' })); expect(dialog()?.textContent).toContain('新组件 2 / 2'); expect(screen.getByRole('heading', { name: 'LLM Call' })).toBeTruthy(); fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  expect(dialog()).toBeNull(); expect(screen.getByTestId('flash').textContent).toBe('llm.call'); view.unmount(); render(<Intros due={['llm.call']} agent />); expect(dialog()).toBeNull();
+});
+it('通关的弹窗里同一张图，搭好几块亮几块；第五关起没有', () => {
+  const lit = (level: number) => { cleanup(); render(<AgentProgress level={level} />); return document.querySelectorAll('.agent-map li[data-lit=true]').length; };
+  expect([1, 2, 3, 4, 5].map(lit)).toEqual([1, 2, 3, 4, 0]); lit(4); expect(document.body.textContent).toContain('四块都齐了'); expect(document.body.textContent).toContain('这就是 Agent');
+});
 it('新组件一个一页地介绍：能前后翻，看完记成看过、交出要闪的组件；看过的不再自动放，能再看一页', () => {
   const view = render(<Intros due={['tools.define', 'tools.execute']} ready={false} />);
   expect(dialog()).toBeNull();
@@ -114,5 +127,13 @@ it('运行结果能“放大看”：同一份回信放到屏幕中间', () => {
   fireEvent.click(screen.getByRole('button', { name: '放大看' }));
   expect(screen.getByRole('dialog', { name: '这次的回信' }).textContent).toContain('您好，第一天开业顺利！');
   expect(dialog()?.textContent).toContain('来信：开业第一天');
+  expect(document.querySelector('.guide-letter-format')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '关闭' })); expect(dialog()).toBeNull();
+});
+it('来信开头有格式要求：运行结果和“放大看”里都折起来，各自能点开', () => {
+  const { text, format } = guidedLevel('build-loop')!.tasks.at(-1)!.letter!, run = { runId: 'run-1', report: { outputs: { text: '{"cards":[]}' } } } as unknown as CanvasRunView;
+  render(<LetterResults run={run} label="来信" letter={text} format={format} model={null} running={false} explainTokens={false} inspectModel={vi.fn()}><span /></LetterResults>);
+  fireEvent.click(screen.getByRole('button', { name: '放大看' })); const folds = [...document.querySelectorAll<HTMLDetailsElement>('.guide-letter-format')];
+  expect(folds).toHaveLength(2); expect(dialog()?.contains(folds[1]!)).toBe(true); expect(folds.map(item => item.open)).toEqual([false, false]); expect(folds.map(item => item.querySelector('p')?.textContent)).toEqual([format, format]);
+  expect([...document.querySelectorAll('.letter-asked')].map(item => item.textContent)).toEqual(Array(2).fill(`来信：${text.slice(format!.length)}`));
 });

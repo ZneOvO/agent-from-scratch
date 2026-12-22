@@ -1,7 +1,7 @@
 // 第三关“调用工具”：先听听她怎么答（导入），再借阅单、她填单子、替她去取、换一份资料。文字照抄 docs/plans/browser-only/levels-02-04-redesign-spec.md 第四节，要改先改那里。
 // 这里是引导，不是台词：说到机制一律写“模型”；“她”指电话那头的员工。
 import { TOOL_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
-import { capable, fed, groupWith, has, peeked, tried, wired } from './guide';
+import { ASKED, LATEST, SENT, capable, fed, groupWith, has, peeked, saw, tried, wired } from './guide';
 import type { GuidePort, GuideSituation, GuideWire, GuidedLevel } from './guide';
 import { levelThreeReaction } from './level-03-story';
 
@@ -62,7 +62,8 @@ export const levelThree: GuidedLevel = {
         { id: 'try-mailing', text: '点“运行”，听听她怎么答', hint: '客人把《寄信须知》的网址写在信里了。这一次不核对，跑完就算。', trial: { key: 'mailing' }, help: { does: 'run' }, done: tried('mailing') },
         {
           id: 'look', text: '看看她这次收到了什么', hint: '不管她答了什么，她都没打开过这个网址。双击 LLM Call，点“本轮详情”：里面只有工牌和客人的信，没有《寄信须知》的原文。她说的数是从哪来的，您没法知道。', brief: '双击 LLM Call，点“本轮详情”。里面没有《寄信须知》的原文。',
-          help: { does: 'open', kind: MODEL, tab: 'latest' }, done: ({ looked }) => looked,
+          look: { id: 'look', at: SENT, title: '没有《寄信须知》的原文', lines: ['里面只有工牌和客人的信。她没打开过那个网址，却照样答了。'] },
+          help: { does: 'open', kind: MODEL, tab: 'latest' }, done: saw('look'),
         },
         // 跑完、看过以后先收拾画布：这一关还要再放两样（细案第六节）。合组不进问题清单，收尾不加章。
         { ...GROUP_STEP, done: stacked },
@@ -83,7 +84,11 @@ export const levelThree: GuidedLevel = {
           help: { does: 'tool' }, done: ({ tool }) => tool,
         },
         { id: 'wire-form', text: '把借阅单交给电话线', hint: '工具定义的“工具定义”→ LLM Call 的“工具定义”。', wire: formIn, help: { does: 'wire', wire: formIn }, done: ({ graph }) => wired(graph, formIn) },
-        { id: 'capability', text: '让她能填单子', hint: '双击 LLM Call，在“需要模型支持”里勾上“能提出工具请求”。', help: { does: 'capability', capability: 'toolCalls' }, done: canRequest },
+        {
+          id: 'capability', text: '让她能填单子', hint: '双击 LLM Call，在“需要模型支持”里勾上“能提出工具请求”。',
+          tip: { at: '[data-coach="toolCalls"]', title: '勾上这一项', lines: ['不勾，模型不会填借阅单。勾好关掉，会自动保存。'], filled: element => element.querySelector('input')?.checked === true },
+          help: { does: 'capability', capability: 'toolCalls' }, done: canRequest,
+        },
       ],
     },
     {
@@ -97,7 +102,8 @@ export const levelThree: GuidedLevel = {
         { id: 'run', text: '再点“运行”，和导入那次比一比', hint: '运行结果旁边有“印单子之前”“印单子之后”两栏。这回她不自己答了，实际输出是空的：单子在这儿，还没人去取。', brief: '跑完看“印单子之前”“印单子之后”两栏。', help: { does: 'run' }, done: ({ passed }) => passed },
         {
           id: 'look', text: '看看她填的单子', hint: '双击 LLM Call，点“本轮详情”。“模型的回复”里有一行“请求工具 read_webpage”，网址就是信里那个。', brief: '双击 LLM Call，点“本轮详情”，找“请求工具 read_webpage”。',
-          help: { does: 'open', kind: MODEL, tab: 'latest' }, done: ({ looked }) => looked,
+          look: { id: 'look', at: ASKED, title: '她填的单子', lines: ['“请求工具 read_webpage”就是她填的借阅单，网址是从信里取的。单子填了，还没人去取。'] },
+          help: { does: 'open', kind: MODEL, tab: 'latest' }, done: saw('look'),
         },
       ],
     },
@@ -114,7 +120,11 @@ export const levelThree: GuidedLevel = {
         { id: 'unwire-answer', text: '删掉回答连到出口的线', hint: '点一下 LLM Call 连到实际输出“文本”的线，按 Delete。实际输出只接一根线。', brief: '点一下 LLM Call 连到实际输出的线，按 Delete。', help: { does: 'unwire', port: answerPort }, done: ({ graph }) => !fed(graph, answerPort) },
         { id: 'wire-result', text: '把取回的资料放到出口', hint: 'Tool Use 的“工具结果”→ 实际输出的“工具结果”。', wire: resultOut, help: { does: 'wire', wire: resultOut }, done: ({ graph }) => wired(graph, resultOut) },
         { id: 'run', text: '点“运行”，和导入那次比一比', hint: '对照栏里一边是她导入时说的，一边是取回的《寄信须知》原文。现在说得出是哪儿写的了。', help: { does: 'run' }, done: ({ passed }) => passed },
-        { id: 'look', text: '看看取回了什么', hint: '双击 Tool Use，点“本轮详情”。', help: { does: 'open', kind: USE, tab: 'latest' }, done: ({ looked }) => looked },
+        {
+          id: 'look', text: '看看取回了什么', hint: '双击 Tool Use，点“本轮详情”。',
+          look: { id: 'look', at: `${LATEST}.detail-conversation`, title: '取回来的原文', lines: ['上面是单子，下面是取回的《寄信须知》。是程序去取的，她还没看过。', '想看全文：点开“内容”，再点“展开全文”。'] },
+          help: { does: 'open', kind: USE, tab: 'latest' }, done: saw('look'),
+        },
       ],
     },
     {

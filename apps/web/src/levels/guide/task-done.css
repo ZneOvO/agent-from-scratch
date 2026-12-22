@@ -19,6 +19,7 @@
 /* 运行结果的“放大看”：同一份回信，放到屏幕中间，字大一点。 */
 .letter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .letter-big.center-dialog { width: min(760px, calc(100vw - 32px)); }
-.letter-big .letter-asked { font-size: 13px; }
+.letter-big :is(.letter-asked, .guide-letter-format) { font-size: 13px; }
 .letter-big .letter-answer > pre, .letter-big .letter-answer > .model-markdown { font-size: 16px; }
 .task-done-reply .letter-asked { margin-bottom: 6px; }
+.task-done-reply .guide-letter-format { margin: 0 0 8px; }

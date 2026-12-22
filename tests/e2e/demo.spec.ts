@@ -1,5 +1,5 @@
 // 演示：没有 key 也能看完第 1–10 关，而且不碰学习者自己的进度。
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { button, closeModelConnection, databases, doneDialog, expect, FAKE_KEY, fillConnection, openCourse, openModelConnection, openResults, takeDoneDialog, test } from './support';
 
 /** 每个库里存的东西，拼成一段文字，用来找不该出现的内容。 */
@@ -15,6 +15,8 @@ async function nextCanvasTask(page: Page, task: string, next: string) {
   await expect(page.locator('.guide-announce')).toContainText(`${task} 完成`, { timeout: 60_000 });
   await (task === '导入' ? page.locator('.guide-rail') : doneDialog(page)).getByRole('button', { name: next, exact: true }).click();
 }
+/** “看这里”的气泡：说到这句，点“看完了”才算做到。 */
+async function read(page: Page, title: string) { const bubble = page.locator('.coach-bubble'); await expect(bubble.locator('h4')).toHaveText(title, { timeout: 60_000 }); await bubble.getByRole('button', { name: '看完了' }).click(); }
 /** 演示第一关：一路点“帮我做这一步”，直到盖上大章。 */
 async function walkFirstLevel(page: Page) {
   takeDoneDialog(page);
@@ -23,8 +25,8 @@ async function walkFirstLevel(page: Page) {
   await nextCanvasTask(page, '任务 1', '下一个任务：回第一封信');
   await help('放上“本轮用户消息”'); await help('把信接到电话线上'); await help('把回答接到出口'); await help('点右上角的“运行”');
   await nextCanvasTask(page, '任务 2', '下一个任务：再来一封');
-  await help('回这封信'); await help('看看模型这次收到了什么'); await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
-  await doneDialog(page).getByRole('button', { name: '先留在这里看看' }).click();
+  await help('回这封信'); await help('看看模型这次收到了什么'); await read(page, '只有一条消息'); await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
+  await expect(doneDialog(page)).toContainText('离 Agent 还差三块'); await doneDialog(page).getByRole('button', { name: '先留在这里看看' }).click();
 }
 test('第一关演示：从空画布开始，一路“帮我做这一步”到通关；带走以后填上自己的 key，运行一次就算通关', async ({ page, model }) => {
   await page.goto('/?demo=connect-model');
@@ -65,13 +67,13 @@ test('第二关演示：从第一关搭好的三样开始，先听听她怎么�
   const done = (task: string, next: string) => nextCanvasTask(page, task, next);
   // 导入：没有工牌、没有聊天记录时，回放里她自称 AI 助手，也不知道寄到哪里。
   await help('点“运行”，听听她怎么介绍自己'); await expect(page.locator('.letter-results')).toContainText('AI 助手', { timeout: 60_000 });
-  await help('换下一封，再点“运行”'); await help('换下一封，再点“运行”'); await help('看看她这次收到了什么');
+  await help('换下一封，再点“运行”'); await help('换下一封，再点“运行”'); await help('看看她这次收到了什么'); await read(page, '只有这一封信');
   await done('导入', '下一个任务：工牌');
   await expect(page.getByRole('region', { name: '问题清单' })).toContainText('她不知道自己是谁、在哪上班');
   await help('放上“系统提示”和“消息组装”'); await help('在工牌上写她的名字'); await help('把工牌接到组装上'); await help('把信接到组装上'); await help('删掉上一关那根直通的线'); await help('把叠好的消息交给电话线'); await help('再点“运行”，和导入那次比一比');
-  await expect(page.getByRole('region', { name: '前后对照' })).toContainText('加工牌之前', { timeout: 60_000 }); await help('看看她这次收到了什么');
+  await expect(page.getByRole('region', { name: '前后对照' })).toContainText('加工牌之前', { timeout: 60_000 }); await help('看看她这次收到了什么'); await expect(doneDialog(page)).toHaveCount(0); await read(page, '这回是两条消息');
   await done('任务 1', '放进聊天记录，去下一个任务');
-  await help('放上“历史消息”'); await help('把聊天记录接到组装上'); await help('再点“运行”，和导入那次比一比'); await help('看看她这次收到了什么');
+  await help('放上“历史消息”'); await help('把聊天记录接到组装上'); await help('再点“运行”，和导入那次比一比'); await help('看看她这次收到了什么'); await read(page, '这回有四条');
   await done('任务 2', '放进聊天记录，去下一个任务');
   await help('先点“运行”，看她自己写的登记单');
   // 先看她自己写的，点“看完了”才讲 JSON；讲完点“填进工牌”，说一句已经写进去。
@@ -94,17 +96,17 @@ test('第三关演示：从第二关搭好的六样开始，先听听她怎么�
   const done = (task: string, next: string) => nextCanvasTask(page, task, next);
   // 导入：没有借阅单，回放里她说自己打不开链接，只能凭印象答。
   await help('把工牌上登记单的格式要求删掉'); await help('点“运行”，听听她怎么答'); await expect(page.locator('.letter-results')).toContainText('打不开链接', { timeout: 60_000 });
-  await help('看看她这次收到了什么'); await help('把消息那一段合成一组'); await expect(page.locator('.canvas-group-card')).toContainText('叠好的消息');
+  await help('看看她这次收到了什么'); await read(page, '没有《寄信须知》的原文'); await help('把消息那一段合成一组'); await expect(page.locator('.canvas-group-card')).toContainText('叠好的消息');
   // 这一步替做两下：先展开看看，再收起来。
   await help('双击这一组，看看里面，再收起来'); await expect(page.locator('.canvas-group-frame')).toBeVisible(); await help('双击这一组，看看里面，再收起来');
   await done('导入', '下一个任务：借阅单');
   await expect(page.getByRole('region', { name: '问题清单' })).toContainText('她没看过资料就答');
   await help('放上“工具定义”'); await help('填好借阅单，点“确认工具定义”'); await help('把借阅单交给电话线'); await help('让她能填单子');
   await done('任务 1', '下一个任务：她填单子');
-  await help('再点“运行”，和导入那次比一比'); await expect(page.getByRole('region', { name: '前后对照' })).toContainText('印单子之前', { timeout: 60_000 }); await help('看看她填的单子');
+  await help('再点“运行”，和导入那次比一比'); await expect(page.getByRole('region', { name: '前后对照' })).toContainText('印单子之前', { timeout: 60_000 }); await help('看看她填的单子'); await read(page, '她填的单子');
   await done('任务 2', '下一个任务：替她去取');
   await help('放上“Tool Use”'); await help('把借阅单交给跑腿的'); await help('删掉回答连到出口的线'); await help('把取回的资料放到出口'); await help('点“运行”，和导入那次比一比');
-  await expect(page.getByRole('region', { name: '前后对照' })).toContainText('取回的原文', { timeout: 60_000 }); await help('看看取回了什么');
+  await expect(page.getByRole('region', { name: '前后对照' })).toContainText('取回的原文', { timeout: 60_000 }); await help('看看取回了什么'); await read(page, '取回来的原文');
   await done('任务 3', '下一个任务：换一份资料');
   await help('点“运行”'); await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
   await expect(page.getByRole('region', { name: '问题清单' })).toContainText('第四关再说');
@@ -121,10 +123,10 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
   const again = async (step: string) => { await expect(announce).toContainText(step, { timeout: 60_000 }); for (let i = 0; i < 12 && (await announce.textContent())?.includes(step); i++) { await button(page, '帮我做这一步').first().click(); await page.waitForTimeout(200); } await expect(announce).not.toContainText(step); };
   const done = (task: string, next: string) => nextCanvasTask(page, task, next);
   // 导入：第三关的方案，跑腿的只取回一份就停了，资料原样放到出口。
-  await help('点“运行”，听听她怎么答'); await help('在取回的资料里找“见另一份”那句');
+  await help('点“运行”，听听她怎么答'); await help('在取回的资料里找“见另一份”那句'); await read(page, '找“见另一份”那句');
   // 摘录是从这次运行的记录里取的：取回的原文里写着下一份网址的那一段。
   await unfoldGuide(page); await expect(page.locator('.guide-note blockquote')).toContainText('《转寄单填写说明》');
-  await help('看看她被叫了几次');
+  await help('看看她被叫了几次'); await read(page, '她只被叫了一次');
   await done('导入', '下一个任务：递回她手上');
   await expect(page.getByRole('region', { name: '问题清单' })).toContainText('一趟不够');
   await help('放上“历史回传”'); await help('接上原来的消息'); await help('接上她的回复'); await help('接上取回的资料'); await help('删掉取回的资料直通出口的线'); await help('把新的消息放到出口');
@@ -134,14 +136,24 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
   await help('放上“是否有工具请求”'); await help('放上“循环历史”'); await help('把原来的消息交给循环历史'); await help('从循环历史交给电话线'); await help('从循环历史交给历史回传');
   await help('把接好资料的消息交回循环历史'); await help('让判断看她填没填单子'); await help('删掉历史回传连到出口的线'); await help('把她的回信放到出口');
   // 有了岔路，先运行一次，编译说先后得自己定；再把执行线一根根接上。
-  await help('先点“运行”试试'); await again('接执行线'); await help('让 Tool Use 转回循环历史'); await help('点“运行”，看看出口这回放了什么');
+  await help('先点“运行”试试'); await expect(page.locator('dialog.concept-card[open]')).toContainText('有了岔路，先后要您来定'); await button(page, '知道了').click(); await again('接执行线'); await help('让 Tool Use 转回循环历史'); await help('点“运行”，看看出口这回放了什么');
   await done('任务 2', '下一个任务：查完再查');
-  await help('点“运行”，这回信里只有一个网址'); await help('看看第二张单子上的网址是哪来的');
+  await help('点“运行”，这回信里只有一个网址');
+  // 这一步自己双击打开：停在第 1 次，气泡先指着“第 2 次”，切过去才说单子上的网址。
+  await expect(announce).toContainText('看看第二张单子上的网址是哪来的', { timeout: 60_000 }); await page.locator('.canvas-node').filter({ hasText: 'LLM Call' }).locator('header').dblclick();
+  await expect(page.locator('.coach-bubble h4')).toHaveText('先点这里'); await expect(page.locator('.coach-bubble').getByRole('button')).toHaveCount(0);
+  await page.locator('.detail-activations button').nth(1).click(); await read(page, '第二张单子上的网址');
   // 三行并排：信里给的、第 1 次取回的资料里写着的、第 2 次她填的单子。
   await expect(doneDialog(page).locator('.guide-note dt')).toHaveText(['信里给的', '第 1 次取回的资料里写着', '第 2 次她填的单子']);
   await done('任务 3', '下一个任务：顺着查到底');
   await help('点“运行”，和导入那次比一比'); await expect(page.getByRole('region', { name: '前后对照' })).toContainText('导入那次', { timeout: 60_000 });
-  await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
+  // 来信前面那段格式要求，运行结果、“放大看”、完成弹窗里都收着，点开才看得到。
+  const folded = async (area: Locator) => {
+    const fold = area.locator('.guide-letter-format'), full = fold.locator('p'); await expect(area.locator('.letter-asked').first()).toHaveText(/^来信：我下个月搬家/); await expect(full).toBeHidden();
+    await fold.locator('summary').click(); await expect(full).toContainText('只输出纯 JSON');
+  };
+  await folded(page.locator('.letter-results').first()); await button(page, '放大看').click(); await folded(page.locator('dialog.letter-big')); await page.locator('dialog.letter-big').getByRole('button', { name: '关闭' }).click();
+  await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了'); await folded(doneDialog(page).locator('.task-done-reply'));
   // 模型的回复来自回放：一个请求都没有发给模型服务，学习者自己的库也没有建出来。
   expect(model.requests).toHaveLength(0);
   expect((await databases(page)).filter(name => !name.startsWith('agent-learning-demo-') && !name.startsWith('agent-learning-canvas-runs-v1-test-'))).toEqual([]);

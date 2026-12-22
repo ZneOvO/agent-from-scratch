@@ -5,6 +5,8 @@ import { componentAppearance, portName, portTaught } from '../../editor/sharedca
 import { TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
 import { COMPONENT_INTROS, createComponentsMet } from './component-intros';
 import type { IntroPort } from './component-intros';
+import { AgentPage } from './AgentMap';
+import { coachSeen, markCoachSeen } from '../../ui/coach-tour';
 import './component-intro.css';
 
 /** 一个组件这一关看得见的端口。执行线的出口算输出，`control` 标出来，画法不一样。 */
@@ -59,36 +61,40 @@ export function ComponentIntroPage({ kind, ports }: { kind: string; ports: Intro
   </div>;
 }
 
-interface IntroDialogProps { kinds: readonly string[]; ports(kind: string): IntroPorts; replay: boolean; close(): void }
-function ComponentIntroDialog({ kinds, ports, replay, close }: IntroDialogProps) {
-  const [at, setAt] = useState(0), kind = kinds[Math.min(at, kinds.length - 1)]!, last = at >= kinds.length - 1;
-  return <CenterDialog className="intro-dialog" kicker={replay ? '组件介绍' : kinds.length > 1 ? `新组件 ${at + 1} / ${kinds.length}` : '新组件'} title={COMPONENT_INTROS[kind]?.title ?? kind} close={close}
+/** agent：第一关一开头，组件介绍前面先放一页“Agent 是什么”。合在一个弹窗里翻，不关了又开。 */
+interface IntroDialogProps { kinds: readonly string[]; agent: boolean; ports(kind: string): IntroPorts; replay: boolean; close(): void }
+const AGENT = 'agent';
+function ComponentIntroDialog({ kinds, agent, ports, replay, close }: IntroDialogProps) {
+  const pages = agent ? [AGENT, ...kinds] : kinds, [at, setAt] = useState(0), kind = pages[Math.min(at, pages.length - 1)]!, last = at >= pages.length - 1, count = pages.length > 1 ? ` ${at + 1} / ${pages.length}` : '';
+  return <CenterDialog className="intro-dialog" kicker={replay ? '组件介绍' : `${kind === AGENT ? '开始之前' : '新组件'}${count}`} title={kind === AGENT ? 'Agent 是什么' : COMPONENT_INTROS[kind]?.title ?? kind} close={close}
     actions={<>{at > 0 && <button type="button" onClick={() => setAt(at - 1)}>上一个</button>}{last
       ? <button type="button" className="primary" data-autofocus onClick={close}>{replay ? '看好了' : '知道了'}</button>
       : <button type="button" className="primary" data-autofocus onClick={() => setAt(at + 1)}>下一个</button>}</>}>
-    <ComponentIntroPage key={kind} kind={kind} ports={ports(kind)} />
+    {kind === AGENT ? <AgentPage /> : <ComponentIntroPage key={kind} kind={kind} ports={ports(kind)} />}
   </CenterDialog>;
 }
 
 /**
  * 新组件的介绍（访谈记录意见 5）。`due` 是这个任务新出现的组件；`ready` 时，没看过的自动一页一页放。
  * 看完记成看过，交出 `flash`，让组件箱或画布上的新组件闪一下。`show` 是在组件详情里再看一页。
+ * 看过没有，演示和正式模式记在同一份里：刚在一边看过，另一边不再放（清单第 15 条）。
  */
-export function useComponentIntros({ due, ready, storageKey, ports }: { due: readonly string[]; ready: boolean; storageKey?: string | undefined; ports(kind: string): IntroPorts }) {
-  const met = useMemo(() => createComponentsMet(storageKey), [storageKey]);
+export function useComponentIntros({ due, agent = false, ready, ports }: { due: readonly string[]; /** 第一关一开头：前面加一页“Agent 是什么”。 */ agent?: boolean; ready: boolean; ports(kind: string): IntroPorts }) {
+  const met = useMemo(() => createComponentsMet(), []);
   const [replaying, setReplaying] = useState<string | null>(null);
   const [flash, setFlash] = useState<readonly string[]>([]);
   // 只为让关掉以后重新算一遍：记成看过的东西在存储里。
   const [, setClosed] = useState(0);
   const pending = due.filter(kind => COMPONENT_INTROS[kind] && !met.has(kind));
-  const auto = ready && pending.length > 0, open = auto || replaying !== null;
+  const opening = agent && !coachSeen('card-agent', false), auto = ready && (opening || pending.length > 0), open = auto || replaying !== null;
   const close = () => {
     if (replaying !== null) { setReplaying(null); return; }
+    if (opening) markCoachSeen('card-agent', false);
     met.mark(pending); setFlash(pending); setClosed(count => count + 1);
   };
   return {
     open,
-    dialog: open ? <ComponentIntroDialog key={replaying ?? pending.join(' ')} kinds={replaying !== null ? [replaying] : pending} replay={replaying !== null} ports={ports} close={close} /> : null,
+    dialog: open ? <ComponentIntroDialog key={replaying ?? pending.join(' ')} kinds={replaying !== null ? [replaying] : pending} agent={opening && replaying === null} replay={replaying !== null} ports={ports} close={close} /> : null,
     /** 这个组件有没有介绍页。 */
     has: (kind: string) => !!COMPONENT_INTROS[kind],
     show: (kind: string) => { if (COMPONENT_INTROS[kind]) setReplaying(kind); },

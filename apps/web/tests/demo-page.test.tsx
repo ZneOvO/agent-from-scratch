@@ -89,7 +89,7 @@ it('opens the demo without a key on an empty canvas, and the helper walks level 
   expect(screen.queryByRole('button', { name: '评测本次结果' })).toBeNull();
   await step('任务 2 完成'); expect(requests.filter(item => item.endsWith('/evaluate'))).toHaveLength(1);
   await onward('下一个任务：再来一封');
-  await step('回这封信'); await help(); await step('看看模型这次收到了什么'); await help(); await step('收好信'); await help();
+  await step('回这封信'); await help(); await step('看看模型这次收到了什么'); await help(); fireEvent.click(await screen.findByRole('button', { name: '看完了' })); await step('收好信'); await help();
   await step('任务 3 完成'); expect(requests.filter(item => item.startsWith('POST') && item.endsWith('/api/v1/runs'))).toHaveLength(2); expect(screen.queryByRole('button', { name: '帮我做这一步' })).toBeNull();
   // 搭好的另外记了一份，等退出时问要不要带走。里面没有占位 key。
   await waitFor(() => expect(readCarry()?.levels['connect-model']).toMatchObject({ task: 3, finished: true })); expect(localStorage.getItem(DEMO_STORAGE.carry)).not.toContain('demo-');
@@ -174,7 +174,7 @@ it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，�
   // 第三关的出口只放取回的资料，信里要有网址，她才有东西可取。别的关出口是她的回信。
   const fetches = levelId === 'call-tools', letter = fetches ? `帮我取一下：${STATION_CABINET.mailing.url}` : '怎么让奶奶笑？', answer = fetches ? '收到的结果' : REPLAY_FALLBACK_TEXT;
   const draft = demoReferenceDraft(workspaceId, levelId); draft.tool.confirmed = true;
-  await store.save(workspaceId, levelId, { ...draft, teachingState: { guide: { task: guidedLevel(levelId)!.tasks.length, looked: true, finished: true } } });
+  await store.save(workspaceId, levelId, { ...draft, teachingState: { guide: { task: guidedLevel(levelId)!.tasks.length, finished: true } } });
   render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
   const input = draft.graph.nodes.find(node => node.kind === 'input.current')!.id, inspect = () => document.querySelector(`[data-node-id="${input}"] .canvas-node-inspect`);
   await waitFor(() => expect(inspect()).toBeTruthy(), { timeout: 60_000 }); await enabledButton('运行');
@@ -225,7 +225,7 @@ it('客人的信真的没通过时照样标“需检查”，说的是“这次�
   const { workspaceId } = await runtime.prepare(), draft = demoReferenceDraft(workspaceId, 'compose-messages');
   // 工牌上的格式要求没了，她写出来的就不是 JSON。
   draft.graph.nodes.find(node => node.kind === 'system.prompt')!.config.text = '你在 AI 驿站接待客人。';
-  await runtime.services.canvasStore!.save(workspaceId, 'compose-messages', { ...draft, history: [], teachingState: { guide: { task: guidedLevel('compose-messages')!.tasks.length, looked: true, finished: true } } });
+  await runtime.services.canvasStore!.save(workspaceId, 'compose-messages', { ...draft, history: [], teachingState: { guide: { task: guidedLevel('compose-messages')!.tasks.length, finished: true } } });
   render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
   await screen.findByRole('region', { name: '组装消息工作台' }, { timeout: 60_000 }); fireEvent.click(await enabledButton('运行'));
   await waitFor(() => expect(flagged()).toBe(1), { timeout: 20_000 });

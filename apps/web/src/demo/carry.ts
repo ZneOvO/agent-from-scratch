@@ -66,7 +66,7 @@ export function carriedDraft(carried: CarriedLevel, levelId: string, existing?: 
   const graph = { ...solution.graph, bindings: solution.graph.bindings.map(binding => binding.kind === 'model' ? modelBinding(binding.bindingId, selections[binding.bindingId]!.connection) : binding) };
   const connection = models[0] ? selections[models[0].bindingId]!.connection : undefined;
   const base = existing ?? newCanvasLearningDraft(connection ?? unsetConnection(), ''), { beforeCarry: _before, ...kept } = base;
-  return { ...kept, ...solution, graph, caseId: null, round: 1, connectionSelections: selections, ...(connection ? { connection } : {}), teachingState: withGuide(base.teachingState, { task, looked: false, finished: false }),
+  return { ...kept, ...solution, graph, caseId: null, round: 1, connectionSelections: selections, ...(connection ? { connection } : {}), teachingState: withGuide(base.teachingState, { task, finished: false }),
     ...(existing?.graph.nodes.length ? { beforeCarry: { ...solutionOf(existing), connectionSelections: existing.connectionSelections ?? {}, teachingState: existing.teachingState } } : {}) };
 }
 /** 换回带走以前的方案。备份用掉就没有了。 */

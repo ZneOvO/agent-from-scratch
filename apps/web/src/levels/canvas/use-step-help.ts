@@ -23,8 +23,10 @@ export interface StepHelpInput {
   staff: string;
   open(nodeId: string, tab: ComponentDetailsTab, turn?: number): void;
   hire(): void; start(): void; finish(): void; remember(): void;
-  /** 打开运行结果；已经开着就算看完了。 */
+  /** 打开运行结果。 */
   results(): void;
+  /** 要看的已经摆在眼前，就差点“看完了”。没到是 null。替他做的第一下是打开，第二下是看完。 */
+  read: (() => void) | null;
   /** 填好工具定义的参考写法并确认。 */
   defineTool(): void;
 }
@@ -48,6 +50,7 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
   const node = (kind: string) => graph.nodes.find(item => item.kind === kind)?.id;
   const run = () => {
     const { help } = step;
+    if (input.read) { input.read(); return; }
     switch (help.does) {
       case 'add': for (const kind of help.kinds) if (!has(graph, kind)) input.canvas.current?.add(kind); return;
       case 'wire': case 'chain': {

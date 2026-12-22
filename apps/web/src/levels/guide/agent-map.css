@@ -1,0 +1,14 @@
+/* Agent 的四格图：一关一格，搭好的亮着。 */
+.agent-map { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:0; padding:0; list-style:none; }
+.agent-map li { min-width:0; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-subtle); color:var(--ink-muted); font-size:12px; line-height:1.5; }
+.agent-map small { font-size:12px; }
+.agent-map strong { display:block; margin:2px 0; font-size:14px; font-weight:600; }
+.agent-map li[data-lit=true] { border-color:var(--accent); background:var(--accent-soft); color:var(--ink-2); }
+.agent-map li[data-lit=true] strong { color:var(--accent-ink); }
+.agent-page p { margin:0 0 10px; font-size:15px; line-height:1.7; }
+.agent-page .agent-map { margin-top:16px; }
+/* 完成弹窗里邮戳压在右上角：字让开，四格图在下面铺满。 */
+.task-done > .done-stamp + .agent-progress { padding-right:0; }
+.agent-progress > p { min-height:3.4em; margin:0 100px 0 0; font-size:15px; line-height:1.7; }
+.agent-progress .agent-map { margin-top:24px; }
+@media (max-width:560px) { .agent-map { grid-template-columns:1fr 1fr; } }
