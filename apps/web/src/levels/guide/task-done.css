@@ -23,3 +23,23 @@
 .letter-big .letter-answer > pre, .letter-big .letter-answer > .model-markdown { font-size: 16px; }
 .task-done-reply .letter-asked { margin-bottom: 6px; }
 .task-done-reply .guide-letter-format { margin: 0 0 8px; }
+
+/* 资料卡（AnswerCards.tsx）：一份资料一张，标题、摘要，下面一行一个答案。 */
+.answer-cards { display: grid; gap: 8px; }
+.answer-cards > ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.answer-cards > ul > li { padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius-md); background: var(--bg-surface); }
+.answer-cards h4 { margin: 0 0 2px; color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.4; }
+.answer-cards p { margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.6; }
+.answer-cards dl { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid var(--line-soft); font-size: 14px; line-height: 1.7; }
+.answer-cards dl > div { display: flex; flex-wrap: wrap; }
+.answer-cards dt { color: var(--ink-2); }
+.answer-cards dd { margin: 0; color: var(--ink); font-weight: 600; }
+.answer-cards .answer-card-empty { margin-top: 6px; color: var(--ink-muted); }
+.answer-cards > details { color: var(--ink-muted); font-size: 12px; }
+.answer-cards > details > summary { padding: 5px 0; cursor: pointer; }
+.answer-cards > details > pre { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* 对照里放着原文或资料卡：右边那一栏窄，上下排；“放大看”和完成弹窗加宽，左右并排，一行能放二十来个字。 */
+.letter-results { container: letter-results / inline-size; }
+@container letter-results (max-width: 480px) { .before-after:has(.fetched-page, .answer-cards) { grid-template-columns: 1fr; } }
+:is(.task-done-dialog, .letter-big).center-dialog:has(.before-after :is(.fetched-page, .answer-cards)) { width: min(860px, calc(100vw - 32px)); }

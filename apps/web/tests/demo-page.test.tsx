@@ -4,6 +4,7 @@ import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { REPLAY_FALLBACK_TEXT, REPLAY_INSTANT } from '../../../packages/integrations/src/replay';
+import type { ReplayPace } from '../../../packages/integrations/src/replay';
 import { COMPOSE_FORMAT } from '../../../packages/levels/src/compose-messages';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
 import { STATION_CABINET } from '../../../packages/levels/src/station-cabinet';
@@ -38,9 +39,9 @@ function browserDoubles() {
   HTMLDialogElement.prototype.close = function () { this.open = false; };
 }
 const unique = () => `demo-page-${crypto.randomUUID()}`;
-function demoRuntime(levelId: string | null) {
+function demoRuntime(levelId: string | null, pace: ReplayPace = REPLAY_INSTANT) {
   return createDemoRuntime({
-    path: '/learn/', levelId, library: diskLibrary(), pace: REPLAY_INSTANT,
+    path: '/learn/', levelId, library: diskLibrary(), pace,
     storage: { workspace: unique(), drafts: unique(), tutorials: unique(), connections: unique() },
     store: { databaseName: unique(), claim: async () => true },
   });
@@ -195,7 +196,7 @@ it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，�
   runtime = demoRuntime(levelId);
   const { workspaceId } = await runtime.prepare(), store = runtime.services.canvasStore!, guest = getCanvasTaskSet(levelId)!.cases[0]!.caseId;
   // 第三关的出口只放取回的资料，信里要有网址，她才有东西可取。别的关出口是她的回信。
-  const fetches = levelId === 'call-tools', letter = fetches ? `帮我取一下：${STATION_CABINET.mailing.url}` : '怎么让奶奶笑？', answer = fetches ? '收到的结果' : REPLAY_FALLBACK_TEXT;
+  const fetches = levelId === 'call-tools', letter = fetches ? `帮我取一下：${STATION_CABINET.mailing.url}` : '怎么让奶奶笑？', answer = fetches ? '工具取回的资料' : REPLAY_FALLBACK_TEXT;
   const draft = demoReferenceDraft(workspaceId, levelId); draft.tool.confirmed = true;
   await store.save(workspaceId, levelId, { ...draft, teachingState: { guide: { task: guidedLevel(levelId)!.tasks.length, finished: true } } });
   // 只在正式模式里能写。借演示的后端当现成的后端，页面按正式模式来渲染。
@@ -224,6 +225,22 @@ it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，�
   // 换回客人的信，再运行照常核对。
   await write(); fireEvent.click(screen.getByRole('button', { name: '换回客人的信' })); expect((await saved()).caseId).toBe(guest); close();
   fireEvent.click(await enabledButton('运行')); await waitFor(() => expect(checks()).toBe(1), { timeout: 20_000 }); await settle();
+  // 第四关的回信画成资料卡，顺着查了几份就是几张；别的关没有。
+  expect([...document.querySelectorAll('.letter-results .answer-cards h4')].map(item => item.textContent)).toEqual(levelId === 'build-loop' ? ['搬家转寄办法', '转寄单填写说明', '转寄续办办法'] : []);
+}, 120_000);
+
+it('结果栏开着点“运行”，模型还没回：只说“正在等回信”，不拿客人的信当回信；回了才显示', async () => {
+  browserDoubles(); const pace = { ...REPLAY_INSTANT }; runtime = demoRuntime('connect-model', pace);
+  const { workspaceId } = await runtime.prepare(), draft = demoReferenceDraft(workspaceId, 'connect-model'), letter = getCanvasTaskSet('connect-model')!.cases[0]!.input.task.currentInput as string;
+  await runtime.services.canvasStore!.save(workspaceId, 'connect-model', { ...draft, teachingState: { guide: { task: guidedLevel('connect-model')!.tasks.length, finished: true } } });
+  render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
+  await screen.findByRole('region', { name: '连接模型工作台' }, { timeout: 60_000 });
+  const results = () => document.querySelector<HTMLElement>('.letter-results')!, reply = () => results().querySelector('.letter-answer');
+  // 先正常跑一次，留下一次回信；再扣住模型跑一次，旧的回信和刚交出来的信都不能冒充新的回信。
+  fireEvent.click(await enabledButton('运行')); await waitFor(() => expect(reply()).toBeTruthy(), { timeout: 20_000 }); expect(reply()!.textContent).not.toContain(letter);
+  await settle(); pace.firstDelayMs = 2500; fireEvent.click(await enabledButton('运行')); await waitFor(() => expect(results().textContent).toContain('正在等回信'), { timeout: 20_000 });
+  for (let at = 0; at < 20; at++) { await new Promise(resolve => setTimeout(resolve, 100)); expect(results().textContent).toContain('正在等回信'); expect(results().textContent).not.toContain(letter); expect(reply()).toBeNull(); }
+  await waitFor(() => expect(reply()).toBeTruthy(), { timeout: 20_000 }); expect(reply()!.textContent).toContain('模型的回复'); expect(reply()!.textContent).not.toContain(letter);
 }, 120_000);
 
 it.each([
@@ -284,7 +301,11 @@ it('第三关演示从头走到通关：去掉登记单的格式，学习者在�
   await help('点“运行”，听听她怎么答', '看看她这次收到了什么'); await read('没有《寄信须知》的原文'); await help('把消息那一段合成一组', '双击这一组，看看里面，再收起来', '双击这一组，看看里面，再收起来'); await onward('导入', '下一个任务：借阅单');
   await help('放上“工具定义”', '填好借阅单，点“确认工具定义”', '把借阅单交给电话线', '让她能填单子'); await onward('任务 1', '下一个任务：她填单子');
   await help('再点“运行”，和导入那次比一比', '看看她填的单子'); await read('她填的单子'); await onward('任务 2', '下一个任务：替她去取');
-  await help('放上“Tool Use”', '把借阅单交给跑腿的', '删掉回答连到出口的线', '把取回的资料放到出口', '点“运行”，和导入那次比一比', '看看取回了什么'); await read('取回来的原文'); await onward('任务 3', '下一个任务：换一份资料');
+  await help('放上“Tool Use”', '把借阅单交给跑腿的', '删掉回答连到出口的线', '把取回的资料放到出口', '点“运行”，和导入那次比一比');
+  // 对照的两边：她猜的那段话，和查到的原文。原文直接看得到，不用一层层点开。
+  await waitFor(() => expect(document.querySelector('.letter-results .fetched-page')).toBeTruthy(), { timeout: 20_000 }); const [guessed, found] = [...document.querySelectorAll('.letter-results .before-after-side')];
+  expect(guessed!.textContent).toContain('她猜的'); expect(guessed!.querySelector('.fetched-page')).toBeNull(); expect(found!.textContent).toContain('查到的'); expect(found!.querySelector('h4')!.textContent).toBe('寄信须知'); expect(found!.textContent).toContain('一封平信最重 20 克'); expect(found!.textContent).not.toContain('tool_call_id');
+  await help('看看取回了什么'); await read('取回来的原文'); await onward('任务 3', '下一个任务：换一份资料');
   await help('点“运行”', '收好信'); await waitFor(() => expect(document.querySelector('.guide-rail')?.textContent).toContain('这一关通关了'), { timeout: 20_000 });
 }, 180_000);
 

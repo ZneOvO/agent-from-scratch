@@ -1,0 +1,13 @@
+@import '../../styles/tokens.css';
+
+/* 工具取回的资料（learner-views.tsx 的 FetchedPage）：本轮详情、运行结果、“放大看”、完成弹窗的对照都用它。外面已经有框，自己不再画。 */
+.fetched-pages { display:grid; gap:12px; }
+.fetched-page { min-width:0; overflow-wrap:anywhere; }
+.fetched-page + .fetched-page { padding-top:12px; border-top:1px solid var(--line-soft); }
+.fetched-page h4 { margin:4px 0; color:var(--ink); font-size:15px; font-weight:600; line-height:1.4; }
+.fetched-page p { margin:4px 0; }
+.fetched-page-text { color:var(--ink); font-family:var(--font-ui); font-size:14px; line-height:1.7; white-space:pre-line; }
+.fetched-page-more { display:inline-flex; align-items:center; height:32px; margin-left:-8px; padding:0 8px; border:0; background:transparent; color:var(--accent); font-size:13px; font-weight:600; }
+.fetched-page-more:hover { background:var(--accent-soft); }
+.fetched-page-tech { color:var(--ink-muted); font-size:12px; }
+.fetched-page-tech > summary { padding:5px 0; cursor:pointer; }

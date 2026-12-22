@@ -1,6 +1,6 @@
 // 学习者自己的进度：填 key、做第一关、解锁、刷新、信任自己填的服务地址。模型的回复是假的，别的都是正式代码。
 import type { Page } from '@playwright/test';
-import { button, closeModelConnection, databases, expect, FAKE_KEY, fillConnection, openCourse, openLevel, openModelConnection, passCanvasLevels, stored, test } from './support';
+import { button, closeModelConnection, databases, expect, FAKE_KEY, fillConnection, openCourse, openLevel, openModelConnection, openResults, passCanvasLevels, stored, test } from './support';
 import { GREETING } from '../../apps/web/src/credentials/greeting';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../packages/levels/src/canvas-tasks';
 
@@ -76,7 +76,9 @@ test('第一关从头到尾：开场、选员工、401 再改对、两封信、�
 
   // 任务 3 就是通关检验。模型只收到这一封信。
   await button(page, '下一个任务：再来一封').click(); await expect(rail).toContainText('还是我，东西备齐了'); await expect(says).toContainText('线不用动'); await shot(page, '11-task-3');
-  await button(page, '运行').click(); await expect(strip).toContainText('看看模型这次收到了什么', { timeout: 60_000 }); await expect(strip).toContainText('“还是我”是哪位'); await expect(page.locator('.letter-results')).toContainText('token 是模型算长度的单位'); await shot(page, '12-second-reply');
+  // 结果栏开着、模型还没回：只说正在等，跑完的组件先交出来的东西（客人的信）不能当成回信。
+  await openResults(page); model.hold(); await button(page, '运行').click(); const results = page.locator('.letter-results'); await expect(results).toContainText('正在等回信'); await expect.poll(() => model.requests.length).toBe(4); await expect(results.locator('.letter-answer')).toHaveCount(0); await expect(results).not.toContainText('到了驿站怎么寄'); await shot(page, '11-waiting'); model.release();
+  await expect(strip).toContainText('看看模型这次收到了什么', { timeout: 60_000 }); await expect(strip).toContainText('“还是我”是哪位'); await expect(results.locator('.letter-answer')).toContainText('模型的回复（deepseek-flash）'); await expect(page.locator('.letter-results')).toContainText('token 是模型算长度的单位'); await shot(page, '12-second-reply');
   expect(model.requests.at(-1)!.messages).toEqual([{ role: 'user', content: '还是我，东西备齐了。到了驿站怎么寄？请列出三个简短的步骤。' }]);
   await expect(page.locator('#course-navigation .course-level').filter({ hasText: '组装消息' })).toHaveAttribute('data-state', 'open');
   // 打开不算看完，点了气泡上的“看完了”才算。

@@ -112,7 +112,11 @@ test('第三关演示：从第二关搭好的六样开始，先听听她怎么�
   await help('再点“运行”，和导入那次比一比'); await expect(page.getByRole('region', { name: '前后对照' })).toContainText('印单子之前', { timeout: 60_000 }); await help('看看她填的单子'); await read(page, '她填的单子');
   await done('任务 2', '下一个任务：替她去取');
   await help('放上“Tool Use”'); await help('把借阅单交给跑腿的'); await help('删掉回答连到出口的线'); await help('把取回的资料放到出口'); await help('点“运行”，和导入那次比一比');
-  await expect(page.getByRole('region', { name: '前后对照' })).toContainText('取回的原文', { timeout: 60_000 }); await help('看看取回了什么'); await read(page, '取回来的原文');
+  await expect(page.getByRole('region', { name: '前后对照' })).toContainText('取回的原文 · 查到的', { timeout: 60_000 });
+  // 两边看得出差别；原文的标题和正文直接看得到，长的点一下看全文，别的字段收着。
+  await expect(page.getByRole('region', { name: '前后对照' })).toContainText('查资料之前 · 她猜的'); const found = page.locator('.letter-results .fetched-page');
+  await expect(found.getByRole('heading', { name: '寄信须知' })).toBeVisible(); await expect(found).toContainText('一封平信最重 20 克'); await expect(found).not.toContainText('寄错了怎么办'); await expect(found).not.toContainText('requestedUrl');
+  await found.getByRole('button', { name: /^看全文/ }).click(); await expect(found).toContainText('寄错了怎么办'); await help('看看取回了什么'); await read(page, '取回来的原文');
   await done('任务 3', '下一个任务：换一份资料');
   await help('点“运行”'); await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
   await expect(page.getByRole('region', { name: '问题清单' })).toContainText('第四关再说');
@@ -154,6 +158,9 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
   await expect(doneDialog(page).locator('.guide-note dt')).toHaveText(['信里给的', '第 1 次取回的资料里写着', '第 2 次她填的单子']);
   await done('任务 3', '下一个任务：顺着查到底');
   await help('点“运行”，和导入那次比一比'); await expect(page.getByRole('region', { name: '前后对照' })).toContainText('导入那次', { timeout: 60_000 });
+  // 导入那次是取回的一份原文，这一次是三张资料卡；原始的 JSON 收着。
+  await expect(page.locator('.letter-results .fetched-page h4')).toHaveText(['搬家转寄办法']); const cards = page.locator('.letter-results .answer-cards'); await expect(cards.locator('h4')).toHaveText(['搬家转寄办法', '转寄单填写说明', '转寄续办办法']);
+  await expect(cards).toContainText('转寄单能不能托人代交：不可以'); await expect(cards.locator('pre')).toBeHidden();
   // 来信前面那段格式要求，运行结果、“放大看”、完成弹窗里都收着，点开才看得到。
   const folded = async (area: Locator) => {
     const fold = area.locator('.guide-letter-format'), full = fold.locator('p'); await expect(area.locator('.letter-asked').first()).toHaveText(/^来信：我下个月搬家/); await expect(full).toBeHidden();
