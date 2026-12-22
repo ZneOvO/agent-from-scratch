@@ -16,7 +16,7 @@ import { runTrouble } from './trouble';
 const four = guidedLevel('build-loop')!, set = getCanvasTaskSet('build-loop')!;
 const CONTROL = new Set(['enter', 'next', 'true', 'false', 'repeat']);
 const at = (task: number, change: Partial<GuideProgress> = {}): GuideProgress => ({ ...GUIDE_START, task, ...change });
-const now = (graph: CanvasGraph, change: Partial<GuideSituation> = {}): GuideSituation => ({ graph, connected: true, hired: true, inspected: null, passed: false, looked: false, finished: false, refused: false, system: '', staff: '小满', history: 0, tried: [], tool: true, groups: [], grouped: false, ...change });
+const now = (graph: CanvasGraph, change: Partial<GuideSituation> = {}): GuideSituation => ({ graph, connected: true, hired: true, inspected: null, passed: false, finished: false, refused: false, system: '', staff: '小满', history: 0, tried: [], tool: true, groups: [], grouped: false, ...change });
 const urls = (text: string) => text.match(/https:\/\/yizhan\.example\/[a-zA-Z0-9/_-]+/g) ?? [];
 const id = (graph: CanvasGraph, kind: string) => graph.nodes.find(node => node.kind === kind)!.id;
 const kindOf = (graph: CanvasGraph, nodeId: string) => graph.nodes.find(node => node.id === nodeId)?.kind;
@@ -39,7 +39,7 @@ function help(situation: GuideSituation, progress: GuideProgress): [GuideSituati
   if (h.does === 'run' && step.id === 'refuse') { expect(compiles(graph)).toContain('EXPLICIT_CONTROL_REQUIRED'); return [{ ...situation, refused: true }, step.id]; }
   if (h.does === 'run') return [step.trial ? { ...situation, tried: [...situation.tried, step.trial.key] } : { ...situation, passed: true }, step.id];
   // 要亲眼看一处的步骤：记下看过哪一处；别的“看一看”照旧。
-  if (h.does === 'open') return [step.sight ? { ...situation, seen: [...(situation.seen ?? []), step.sight.id] } : { ...situation, looked: true }, step.id];
+  if (h.does === 'open') return [{ ...situation, seen: [...(situation.seen ?? []), step.look!.id] }, step.id];
   if (h.does === 'finish') return [{ ...situation, finished: true }, step.id];
   throw Error(`第四关不该有这种帮忙：${h.does}`);
 }
@@ -59,23 +59,23 @@ function compiles(graph: CanvasGraph) {
 it('第四关“帮我做”：从第三关的方案出发，一步步做到通关；任务 1 只接数据线，任务 2 先看到“先后得您来定”，再给做事的组件接 5 根执行线', () => {
   let situation = now(demoGraph('call-tools')), steps: string[];
   [situation, steps] = walk(1, situation); expect(steps).toEqual(['try-moving', 'find-reference', 'look']);
-  [situation, steps] = walk(2, { ...situation, passed: false, looked: false, seen: [] });
+  [situation, steps] = walk(2, { ...situation, passed: false, seen: [] });
   expect(steps).toEqual(['add-append', 'wire-stack', 'wire-response', 'wire-results', 'unwire-results', 'wire-out', 'run']);
   expect(compiles(situation.graph)).toEqual([]); expect(situation.graph.edges.filter(edge => edge.kind === 'control')).toEqual([]); expect(situation.graph.entryNodeId).toBeNull();
-  [situation, steps] = walk(3, { ...situation, passed: false, looked: false, seen: [] });
+  [situation, steps] = walk(3, { ...situation, passed: false, seen: [] });
   expect(steps).toEqual(['add-branch', 'add-loop', 'wire-initial', 'wire-loop-model', 'wire-loop-append', 'wire-update', 'wire-requests', 'unwire-messages', 'wire-answer', 'refuse', ...LOOP_CHAIN.map(() => 'chain-loop'), 'chain-repeat', 'run']);
   expect(compiles(situation.graph)).toEqual([]); expect(flows(situation.graph)).toBe(true);
   // 只有做事的组件接执行线：5 根，没有一根碰到只给数据的组件。
   const control = situation.graph.edges.filter(edge => edge.kind === 'control'), kind = (nodeId: string) => situation.graph.nodes.find(node => node.id === nodeId)!.kind;
   expect(control.map(edge => `${kind(edge.from.nodeId)}.${edge.from.port}>${kind(edge.to.nodeId)}.${edge.to.port}`).sort()).toEqual(['branch.tools.false>output.enter', 'branch.tools.true>tools.execute.enter', 'history.loop.next>llm.call.enter', 'llm.call.next>branch.tools.enter', 'tools.execute.next>history.loop.repeat']);
-  [situation, steps] = walk(4, { ...situation, passed: false, looked: false, seen: [] }); expect(steps).toEqual(['run', 'see-second']);
-  [situation, steps] = walk(5, { ...situation, passed: false, looked: false, seen: [] }); expect(steps).toEqual(['run', 'finish']);
+  [situation, steps] = walk(4, { ...situation, passed: false, seen: [] }); expect(steps).toEqual(['run', 'see-second']);
+  [situation, steps] = walk(5, { ...situation, passed: false, seen: [] }); expect(steps).toEqual(['run', 'finish']);
   expect(situation.graph.nodes.map(node => node.kind).sort()).toEqual(['branch.tools', 'history.loop', 'input.current', 'input.history', 'llm.call', 'messages.appendToolResults', 'messages.build', 'output', 'system.prompt', 'tools.define', 'tools.execute'].sort());
 });
 
 it('第四关插步：任务 3 起历史回传丢了要补；任务 4 起执行线断了、循环那根线没了要接回去', () => {
   let situation = now(demoGraph('call-tools'));
-  for (const task of [1, 2, 3]) [situation] = walk(task, { ...situation, passed: false, looked: false });
+  for (const task of [1, 2, 3]) [situation] = walk(task, { ...situation, passed: false, seen: [] });
   const built = situation.graph, current = (task: number, graph: CanvasGraph) => { const view = guideView(four, at(task), now(graph)); return view.steps[view.at]?.step.id ?? 'done'; };
   expect(current(3, { ...built, nodes: built.nodes.filter(node => node.kind !== 'messages.appendToolResults'), edges: built.edges.filter(edge => !edge.from.nodeId.startsWith('messages.append') && !edge.to.nodeId.startsWith('messages.append')) })).toBe('repair-append');
   expect(four.repairs.some(step => step.id === 'repair-entry')).toBe(false);
@@ -123,7 +123,7 @@ it('第四关的任务对着哪道题：导入借第 1 轮跑搬家的信，三�
 });
 
 it('第四关问题清单：导入以后三条都出现，三个练习依次划掉；第三条在任务 3 之后多一句', () => {
-  const graph = demoGraph('call-tools'), list = (task: number, done = false) => guideView(four, at(task, { looked: done, finished: done }), now(graph, { tried: ['moving'], looked: done, seen: done ? ['output'] : [] })).problems.map(item => `${item.problem.id}:${item.state}`);
+  const graph = demoGraph('call-tools'), list = (task: number, done = false) => guideView(four, at(task, { finished: done }), now(graph, { tried: ['moving'], seen: done ? ['output', 'look'] : [] })).problems.map(item => `${item.problem.id}:${item.state}`);
   expect(guideView(four, at(1), now(graph)).problems).toEqual([]);
   expect(list(1, true)).toEqual(['unseen:open', 'silent:open', 'once:open']);
   expect(list(3)).toEqual(['unseen:solved', 'silent:open', 'once:open']);
@@ -155,7 +155,7 @@ it('导入第 2 步摘的是这次取回的原文里写着下一份网址的那�
   const before = guideView(four, at(1), now(graph, { tried: ['moving'], record: run })), after = guideView(four, at(1, { seen: ['output'] }), now(graph, { tried: ['moving'], seen: ['output'], record: run }));
   expect(before.steps[before.at]!.step.id).toBe('find-reference'); expect(before.steps[1]!.note ?? null).toBeNull();
   expect(after.steps[after.at]!.step.id).toBe('look'); expect(after.steps[1]!.note?.quote).toBe(FORWARDING.move.reference);
-  expect(four.tasks[0]!.steps[1]!.sight).toEqual({ id: 'output', kind: 'output' });
+  expect(four.tasks[0]!.steps[1]!).toMatchObject({ look: { id: 'output' }, help: { does: 'open', kind: 'output', tab: 'latest' } });
 });
 
 it('任务 3 第 2 步把三行并排摆出来：信里给的、第 1 次取回的资料里写着的、第 2 次她填的单子；她没顺着查就不写', () => {
@@ -175,8 +175,8 @@ it('任务 3 第 2 步把三行并排摆出来：信里给的、第 1 次取回�
   expect(followNote(null, RENEWAL_LETTER.first)).toBeNull();
   // 这一步要切到“第 2 次”才算看过；“帮我做这一步”也翻到那一次。
   const step = four.tasks[3]!.steps[1]!;
-  expect(step.sight).toEqual({ id: 'second-call', kind: 'llm.call', turn: 2 }); expect(step.help).toEqual({ does: 'open', kind: 'llm.call', tab: 'latest', turn: 2 });
-  const graph = demoGraph('build-loop'), unseen = guideView(four, at(4), now(graph, { passed: true, looked: true })), seen = guideView(four, at(4, { seen: ['second-call'] }), now(graph, { passed: true, seen: ['second-call'] }));
+  expect(step.look).toMatchObject({ id: 'second-call', turn: 2 }); expect(step.help).toEqual({ does: 'open', kind: 'llm.call', tab: 'latest', turn: 2 });
+  const graph = demoGraph('build-loop'), unseen = guideView(four, at(4), now(graph, { passed: true, seen: ['look'] })), seen = guideView(four, at(4, { seen: ['second-call'] }), now(graph, { passed: true, seen: ['second-call'] }));
   expect(unseen.steps[unseen.at]!.step.id).toBe('see-second'); expect(seen.steps.every(item => item.done)).toBe(true);
 });
 

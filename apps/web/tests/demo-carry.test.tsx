@@ -17,7 +17,7 @@ import type { CanvasLearningDraft } from '../src/workspace/canvas-store';
 import type { PageBridge } from '../src/workspace/page-bridge';
 
 const LEVEL = 'connect-model', WORKSPACE = 'learner';
-const built = (guide = { task: 3, looked: true, finished: true }, currentInput = '演示里的信'): CanvasLearningDraft => ({ ...newCanvasLearningDraft(officialConnection(), currentInput, demoDocument(demoGraph(LEVEL), 1)), teachingState: { guide } });
+const built = (guide = { task: 3, finished: true }, currentInput = '演示里的信'): CanvasLearningDraft => ({ ...newCanvasLearningDraft(officialConnection(), currentInput, demoDocument(demoGraph(LEVEL), 1)), teachingState: { guide } });
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; };
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
@@ -37,11 +37,11 @@ it('只记跟着任务走的关；画布清空了就不记；记录坏了当没�
 });
 it('带来的方案停在最后一个任务，等自己再跑一次；没做完的接着做；换下的那份能换回来', () => {
   noteCarry(LEVEL, built()); const done = readCarry()!.levels[LEVEL]!, fresh = carriedDraft(done, LEVEL);
-  expect(fresh.graph).toEqual(carriedGraph()); expect(isUnset(fresh.connection)).toBe(true); expect(fresh.teachingState.guide).toEqual({ task: 3, looked: false, finished: false }); expect(fresh.beforeCarry).toBeUndefined();
+  expect(fresh.graph).toEqual(carriedGraph()); expect(isUnset(fresh.connection)).toBe(true); expect(fresh.teachingState.guide).toEqual({ task: 3, finished: false }); expect(fresh.beforeCarry).toBeUndefined();
   // 占位连接不跟过来：没有存过的连接可以接。
   expect(fresh.connectionSelections).toMatchObject({ model: { preference: { savedConnectionId: null, autoRestore: false } } });
-  noteCarry(LEVEL, built({ task: 2, looked: false, finished: false })); expect(carriedDraft(readCarry()!.levels[LEVEL]!, LEVEL).teachingState.guide).toMatchObject({ task: 2 });
-  const mine = built({ task: 1, looked: false, finished: false }, '我的信'); mine.graph = { ...mine.graph, nodes: mine.graph.nodes.slice(0, 1), edges: [], bindings: [] };
+  noteCarry(LEVEL, built({ task: 2, finished: false })); expect(carriedDraft(readCarry()!.levels[LEVEL]!, LEVEL).teachingState.guide).toMatchObject({ task: 2 });
+  const mine = built({ task: 1, finished: false }, '我的信'); mine.graph = { ...mine.graph, nodes: mine.graph.nodes.slice(0, 1), edges: [], bindings: [] };
   const swapped = carriedDraft(done, LEVEL, mine); expect(swapped.graph.nodes).toHaveLength(3); expect(swapped.beforeCarry?.graph).toEqual(mine.graph);
   const back = undoCarry(swapped); expect(back.graph).toEqual(mine.graph); expect(back.teachingState).toEqual(mine.teachingState); expect(back.beforeCarry).toBeUndefined();
   expect(undoCarry(back)).toBe(back);
@@ -93,7 +93,7 @@ it('回到学习页面：空着就直接放进去，员工也带上；没说带�
   expect(home.changed).toHaveBeenCalledOnce(); expect(screen.getByRole('status').textContent).toContain('重新接上电话线'); expect(readCarry()).toBeNull();
 });
 it('自己已经搭了东西：默认留着；勾了才换，原来那份有备份；选过的员工不换', async () => {
-  const store = drafts(), home = arrive(store), mine = built({ task: 2, looked: false, finished: false }, '我的信'); mine.graph = { ...mine.graph, edges: [] };
+  const store = drafts(), home = arrive(store), mine = built({ task: 2, finished: false }, '我的信'); mine.graph = { ...mine.graph, edges: [] };
   await store.save(WORKSPACE, LEVEL, mine); home.staff.set({ id: 'whale', name: '' }); createStaffStore(DEMO_STORAGE.staff).set({ id: 'cat', name: '' });
   noteCarry(LEVEL, built()); wantCarry(true); await home.receive();
   fireEvent.click(screen.getByRole('button', { name: '留着现在的' })); expect((await store.load(WORKSPACE, LEVEL))!.graph.edges).toHaveLength(0); expect(screen.queryByRole('dialog')).toBeNull();

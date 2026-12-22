@@ -9,6 +9,7 @@ import { UsageLine } from '../../context/ContextView';
 import type { CanvasRunView } from '../../workspace/canvas-api';
 import { StructuredValue } from '../../workspace/component-details/StructuredValue';
 import { BeforeAfter } from '../guide/BeforeAfter';
+import { GuestLetterText } from './GuestLetterText';
 import '../guide/task-done.css';
 
 const noCalls: ExecutionEvidence['modelCalls'] = [];
@@ -38,6 +39,8 @@ export function LetterResults(p: {
   run: CanvasRunView | null;
   /** 这次运行回的是哪封信，前面写“来信”还是“您的信”。 */
   label: string; letter: string;
+  /** 信开头那段格式要求，折起来显示。没有就不写。 */
+  format?: string | undefined;
   /** 这次运行用的模型名称。 */
   model: string | null;
   modelCalls?: ExecutionEvidence['modelCalls'];
@@ -53,16 +56,17 @@ export function LetterResults(p: {
   const [big, setBig] = useState(false);
   const run = p.run, outputs = run?.report?.outputs;
   const reply = run && outputs ? <LetterReply run={run} model={p.model} modelCalls={p.modelCalls} compare={p.compare} /> : null;
+  const asked = <GuestLetterText label={p.label} text={p.letter} format={p.format} />;
   return <div className="letter-results">
     {reply ? <>
-      <p className="letter-asked">{p.label}：{p.letter}</p>
+      {asked}
       {reply}
       <UsageLine calls={p.modelCalls ?? noCalls} />
       {p.explainTokens && <p className="letter-asked">token 是模型算长度的单位，大约一两个汉字算 1 个。话费就按它算。</p>}
       <div className="letter-actions"><button type="button" onClick={() => setBig(true)}>放大看</button><button type="button" onClick={p.inspectModel}>看模型收到了什么</button></div>
     </> : <div className="ui-empty"><strong>{p.running ? '正在等回信' : '还没有回信'}</strong><span>{p.running ? '回答到了就显示在这里。' : p.run ? '这次运行没有得到回答。' : '点“运行”后，这里会显示模型的回答。'}</span></div>}
     {big && reply && <CenterDialog className="letter-big" kicker="运行结果" title="这次的回信" close={() => setBig(false)}>
-      <div className="letter-results"><p className="letter-asked">{p.label}：{p.letter}</p>{reply}</div>
+      <div className="letter-results">{asked}{reply}</div>
     </CenterDialog>}
     {p.children}
   </div>;

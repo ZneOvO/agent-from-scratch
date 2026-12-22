@@ -5,13 +5,14 @@ import { useDemo } from '../../demo/entry';
 import { EmployeeCard, EmployeeFace, EmployeeSays, useEmployee } from '../../story';
 import type { ReactionKey } from '../../story';
 import { Icon } from '../../ui/Icon';
-import { lookupEntries } from './lookup';
+import { AGENT_ENTRY, lookupEntries } from './lookup';
 import { LookupMenu } from '../guide/LookupMenu';
 import { ProblemList } from '../guide/ProblemList';
 import { cardTitle } from '../guide/ConceptCard';
 import { onwardLabel, taskName, taskPosition } from './guide';
 import type { GuideAction, GuideCard, GuideNote, GuideStep, GuideTask, GuideView, GuidedLevel } from './guide';
 import type { Trouble } from './trouble';
+import { GuestLetterText } from './GuestLetterText';
 import type { StepHelp } from './use-step-help';
 import './guide.css';
 
@@ -71,8 +72,9 @@ export function GuideRail(p: GuideRailProps) {
   const name = taskName(p.level, view.number), position = taskPosition(p.level, view.number);
   const small = trouble ? '卡住了' : done ? `${name} 完成` : `${name} · 第 ${view.at + 1} / ${view.steps.length} 步`;
   const line = trouble ? trouble.short : done ? view.task.title : named(step!.text), hint = trouble || done ? '' : named(demo?.active && step!.demoHint || step!.brief || step!.hint);
-  const body = <GuideBody {...p} act={action => { setOpen(false); p.act(action); }} onward={() => { setOpen(false); p.onward(); }} showCard={card => { setOpen(false); p.showCard(card); }} fix={kind => { setOpen(false); p.fix(kind); }} {...(p.reopenDone ? { reopenDone: () => { setOpen(false); p.reopenDone!(); } } : {})} />;
-  const head = <header className="guide-head"><h2>引导</h2><div className="guide-head-tools"><LookupMenu entries={lookupEntries(p.service, p.level.levelId)} replayOpening={() => { setOpen(false); p.replayOpening(); }} /><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></div></header>;
+  const body = <GuideBody {...p} act={action => { setOpen(false); p.act(action); }} onward={() => { setOpen(false); p.onward(); }} showCard={card => { setOpen(false); p.showCard(card); }} fix={kind => { setOpen(false); p.fix(kind); }} {...(p.reopenDone ? { reopenDone: () => { setOpen(false); p.reopenDone!(); } } : {})}
+    {...(p.help ? { help: { ...p.help, run: () => { setOpen(false); p.help!.run(); } } } : {})} />;
+  const head = <header className="guide-head"><h2>引导</h2><div className="guide-head-tools"><LookupMenu entries={[AGENT_ENTRY, ...lookupEntries(p.service, p.level.levelId)]} replayOpening={() => { setOpen(false); p.replayOpening(); }} /><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></div></header>;
   // 缩成顶条时，这一步要点的按钮也放上来，不用先展开再找。
   const actions = [
     trouble?.fix && <button key="fix" type="button" className="primary" onClick={() => p.fix(trouble.fix!)}>{fixLabel(trouble)}</button>,
@@ -158,9 +160,7 @@ function StepButtons({ step, act, showCard, help }: { step: GuideStep; act(actio
 }
 const fixLabel = (trouble: Trouble): string => trouble.fix === 'connection' ? '打开 LLM Call 的设置' : trouble.fix === 'component' ? `打开“${trouble.where ?? '出问题的组件'}”的本轮详情` : trouble.fix === 'limits' ? '打开运行设置' : '再核对一次';
 function Letter({ letter }: { letter: NonNullable<GuideTask['letter']> }) {
-  // 格式要求在信的开头，显示时挪到信下面单独一行。交给模型的还是原文。
-  const body = letter.format && letter.text.startsWith(letter.format) ? letter.text.slice(letter.format.length) : letter.text;
-  return <blockquote className="guide-letter"><p>{body}</p>{body !== letter.text && <details className="guide-letter-format"><summary>附：资料卡格式</summary><p>{letter.format}</p></details>}<footer><span className="guide-letter-tag">来信 · 会交给模型</span><span>—— {letter.from}</span></footer></blockquote>;
+  return <blockquote className="guide-letter"><GuestLetterText text={letter.text} format={letter.format} /><footer><span className="guide-letter-tag">来信 · 会交给模型</span><span>—— {letter.from}</span></footer></blockquote>;
 }
 function Figure({ parts }: { parts: GuideView['figure'] }) {
   return parts.length ? <div className="guide-figure" aria-hidden="true">{parts.map((part, index) => <Fragment key={index}>{'box' in part ? <span data-on={part.on}>{part.box}</span> : <i data-on={part.on}>{part.arrow}</i>}</Fragment>)}</div> : null;

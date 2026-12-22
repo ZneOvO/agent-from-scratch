@@ -6,6 +6,12 @@
 .concept-pair figcaption { margin-bottom:6px; color:var(--ink-muted); font-size:12px; font-weight:600; }
 .concept-pair p { margin:0; line-height:1.8; }
 .concept-pair pre { margin:0; padding:0; background:none; color:inherit; font-size:13px; line-height:1.8; }
+/* 两种线的样子：圆口实线、方口虚线，和画布上一样。 */
+.concept-pair figure[data-wire] figcaption { display:flex; align-items:center; gap:8px; color:var(--ink); font-size:14px; }
+.concept-pair figure[data-wire] figcaption::before { content:''; width:10px; height:10px; border-radius:50%; background:var(--tone-data); }
+.concept-pair figure[data-wire] figcaption::after { content:''; flex:1; border-top:2px solid var(--tone-data); }
+.concept-pair figure[data-wire=control] figcaption::before { border-radius:2px; background:var(--tone-control); }
+.concept-pair figure[data-wire=control] figcaption::after { border-top:2px dashed var(--tone-control); }
 .concept-names { display:grid; margin:0; }
 .concept-names > div { display:grid; grid-template-columns:140px 1fr; gap:12px; padding:6px 0; border-top:1px solid var(--line-soft); }
 .concept-names dt { color:var(--accent-ink); font-family:var(--font-mono); font-size:13px; }

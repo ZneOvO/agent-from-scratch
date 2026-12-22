@@ -11,6 +11,11 @@ interface Size { readonly width: number; readonly height: number }
 const GAP = 18, EDGE = 8, CORNER = 18;
 const between = (value: number, low: number, high: number) => Math.round(Math.max(low, Math.min(value, high)));
 
+/** 只算露在外面的那一截：内容比面板长、滚走了一部分，气泡还贴着看得见的地方，不跑到面板外面去。 */
+export function clipBox(target: Box, outer: Pick<Box, 'top' | 'bottom'>): Box {
+  const inside = (value: number) => Math.max(outer.top, Math.min(value, outer.bottom)), top = inside(target.top), bottom = inside(target.bottom);
+  return { left: target.left, width: target.width, top, bottom, height: bottom - top };
+}
 /** 先放左边，那里是画布，不挡要填的东西。左边放不下就放下面，下面也放不下放上面。 */
 export function placeCoach(target: Box, bubble: Size, view: Size): CoachPlace {
   const middle = target.top + target.height / 2;

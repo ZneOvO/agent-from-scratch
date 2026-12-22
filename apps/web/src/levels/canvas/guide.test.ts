@@ -15,7 +15,7 @@ const node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, con
 const wire = (from: string, to: string, port = 'text') => ({ id: `${from}-${to}`, kind: 'data' as const, from: { nodeId: from, port: 'text' }, to: { nodeId: to, port } });
 const graph = (kinds: string[], edges: ReturnType<typeof wire>[] = []): CanvasGraph => ({ version: '2.0.0', nodes: kinds.map(node), edges, entryNodeId: null, bindings: [] });
 const ALL = ['input.current', 'llm.call', 'output'], WIRES = [wire('input.current', 'llm.call'), wire('llm.call', 'output')];
-const now = (change: Partial<GuideSituation> = {}): GuideSituation => ({ graph: graph([]), connected: false, hired: false, inspected: null, passed: false, looked: false, finished: false, refused: false, system: '', staff: '', history: 0, tried: [], tool: false, groups: [], grouped: false, ...change });
+const now = (change: Partial<GuideSituation> = {}): GuideSituation => ({ graph: graph([]), connected: false, hired: false, inspected: null, passed: false, finished: false, refused: false, system: '', staff: '', history: 0, tried: [], tool: false, groups: [], grouped: false, ...change });
 const at = (task: number, change: Partial<GuideProgress> = {}): GuideProgress => ({ ...GUIDE_START, task, ...change });
 const current = (progress: GuideProgress, situation: GuideSituation) => { const view = guideView(level, progress, situation); return view.steps[view.at]?.step.id ?? 'done'; };
 
@@ -46,7 +46,7 @@ it('要删线的那几步说出是画布上的哪根线，二到四关都一样�
 });
 it('任务 3：运行就通关，看不看都能收信；图要等运行以后才出现', () => {
   const ready = now({ connected: true, hired: true, graph: graph(ALL, WIRES) });
-  expect([ready, { ...ready, passed: true }, { ...ready, passed: true, looked: true }, { ...ready, passed: true, finished: true }].map(item => current(at(3), item))).toEqual(['run', 'look', 'finish', 'done']);
+  expect([ready, { ...ready, passed: true }, { ...ready, passed: true, seen: ['look'] }, { ...ready, passed: true, finished: true }].map(item => current(at(3), item))).toEqual(['run', 'look', 'finish', 'done']);
   expect(guideView(level, at(3), ready).figure).toEqual([]); expect(guideView(level, at(3), { ...ready, passed: true }).figure).toHaveLength(5);
 });
 it('做完的任务不退回：后来缺了东西就在最前面插一步，通关以后不再插', () => {
@@ -60,7 +60,7 @@ it('做完的任务不退回：后来缺了东西就在最前面插一步，通�
   expect([graph(['llm.call', 'output']), graph(ALL), graph(ALL, WIRES.slice(0, 1)), graph(ALL, WIRES)].map(value => current(at(3), now({ ...ready, graph: value })))).toEqual(['repair-ends', 'repair-wire-in', 'repair-wire-out', 'run']);
   expect(guideView(level, at(2), now({ ...ready, graph: graph(ALL) })).steps).toHaveLength(4);
   expect(current(at(1), now({ connected: false }))).toBe('add-model');
-  expect(current(at(3, { looked: true, finished: true }), now({ ...ready, connected: false, passed: true, looked: true, finished: true }))).toBe('done');
+  expect(current(at(3, { finished: true }), now({ ...ready, connected: false, passed: true, finished: true }))).toBe('done');
 });
 it('每个任务写全了：来信、学到了什么、盖什么章；引导里不出现员工的名字', () => {
   expect(level.tasks.map(task => [task.title, task.stamp.join(''), task.letter?.text])).toEqual([['接通电话线', '线通了', undefined], ['回第一封信', '回信寄出', CONNECT_LETTERS.first.text], ['再来一封', '开业大吉', CONNECT_LETTERS.second.text]]);
@@ -72,21 +72,21 @@ it('每个任务写全了：来信、学到了什么、盖什么章；引导里�
 const draft = (teachingState: JsonObject, rest = {}) => ({ caseId: null, round: 1, currentInput: CONNECT_LETTERS.first.text, history: [] as Message[], teachingState, ...rest });
 it('打开旧草稿：停在已经没有的题上、写着旧题面，都换成第一封信，从任务 1 算起', () => {
   const old = draft({}, { caseId: 'connect-steps', currentInput: '今天驿站开业。请用两句话跟第一位客人打个招呼。' }), aligned = alignTaskPosition(old, 'connect-model', set);
-  expect(aligned).toEqual(draft({ guide: { task: 1, looked: false, finished: false } })); expect(alignTaskPosition(aligned, 'connect-model', set)).toBe(aligned);
+  expect(aligned).toEqual(draft({ guide: { task: 1, finished: false } })); expect(alignTaskPosition(aligned, 'connect-model', set)).toBe(aligned);
 });
 it('最后一个任务对着通关的那道题，没做过前一个也能停在这（从演示带来的就是这样）；通关以后写自己的信不动', () => {
-  const last = alignTaskPosition(draft({ guide: { task: 3, looked: false, finished: false } }), 'connect-model', set);
+  const last = alignTaskPosition(draft({ guide: { task: 3, finished: false } }), 'connect-model', set);
   expect(last.caseId).toBe('connect-second-letter');
   expect(guideProgress(last.teachingState, 3).task).toBe(3); expect(alignTaskPosition(last, 'connect-model', set)).toBe(last);
-  const own = draft({ guide: { task: 3, looked: true, finished: true } }, { currentInput: '你是谁？' }); expect(alignTaskPosition(own, 'connect-model', set)).toBe(own);
+  const own = draft({ guide: { task: 3, finished: true } }, { currentInput: '你是谁？' }); expect(alignTaskPosition(own, 'connect-model', set)).toBe(own);
 });
 it('没有任务引导的关只管一件事：题没有了就回到练习', () => {
   // 画布的四关都跟着任务走了；这里借第四关的题目表，假装它没有引导。
   const other = getCanvasTaskSet('build-loop')!, good = draft({}, { caseId: other.cases[0]!.caseId }); expect(alignTaskPosition(good, 'no-guide', other)).toBe(good);
   expect(alignTaskPosition(draft({}, { caseId: 'gone', round: 9 }), 'no-guide', other)).toMatchObject({ caseId: null, round: other.teachingRounds });
 });
-it.each([[undefined, 1], ['坏的', 1], [{ task: 99 }, 3], [{ task: 0 }, 1], [{ task: 2.5 }, 1], [{ task: 2, looked: 'yes' }, 2]])('进度坏了也能接着用：%j', (guide, task) => {
-  expect(guideProgress((guide === undefined ? {} : { guide }) as JsonObject, 3)).toEqual({ task, looked: false, finished: false });
+it.each([[undefined, 1], ['坏的', 1], [{ task: 99 }, 3], [{ task: 0 }, 1], [{ task: 2.5 }, 1], [{ task: 2, finished: 'yes' }, 2]])('进度坏了也能接着用：%j', (guide, task) => {
+  expect(guideProgress((guide === undefined ? {} : { guide }) as JsonObject, 3)).toEqual({ task, finished: false });
 });
 
 const diagnostic = (code: string, message = '服务商的说明'): Diagnostic => ({ code, message, severity: 'error', source: 'provider', path: [], retryable: false });
@@ -157,7 +157,7 @@ it('第二关任务 1：放组件、写名字、接两根线、删掉旧线、�
     now({ ...on, graph: graph(five, [ANSWER, BADGE, LETTER]) }),
     now({ ...on, graph: graph(five, [ANSWER, BADGE, LETTER, STACK]) }),
     now({ ...on, graph: graph(five, [ANSWER, BADGE, LETTER, STACK]), passed: true }),
-    now({ ...on, graph: graph(five, [ANSWER, BADGE, LETTER, STACK]), passed: true, looked: true }),
+    now({ ...on, graph: graph(five, [ANSWER, BADGE, LETTER, STACK]), passed: true, seen: ['look'] }),
   ];
   expect(steps.map(item => at2(2, item))).toEqual(['add-parts', 'name', 'wire-badge', 'wire-letter', 'unwire-old', 'wire-stack', 'run', 'look', 'done']);
   // 没选员工、或者工牌上写的不是她的名字，都不算写好了。
@@ -207,7 +207,7 @@ it('存下的问答按轮次接成聊天记录，缺一轮就不接', () => {
 
 it('第二关导入：跑第一封、换下一封再跑、看本轮详情；跳过也算跑过；不插前面任务的步', () => {
   const start = { ...on, system: '', staff: '小满', graph: graph(['input.current', 'llm.call', 'output'], [OLD, ANSWER]) };
-  expect([now(start), now({ ...start, tried: ['badge'] }), now({ ...start, tried: ['badge', 'count'] }), now({ ...start, tried: ['badge', 'count'], looked: true })].map(item => at2(1, item))).toEqual(['try-badge', 'try-count', 'look', 'done']);
+  expect([now(start), now({ ...start, tried: ['badge'] }), now({ ...start, tried: ['badge', 'count'] }), now({ ...start, tried: ['badge', 'count'], seen: ['look'] })].map(item => at2(1, item))).toEqual(['try-badge', 'try-count', 'look', 'done']);
   expect(two.tasks[0]!.intro?.skip).toBe('跳过导入'); expect(taskName(two, 1)).toBe('导入'); expect(taskName(two, 2)).toBe('任务 1'); expect(taskCount(two)).toBe(4);
   const second = two.tasks[0]!.steps[1]!;
   expect(second.trial).toEqual({ key: 'count', letter: COMPOSE_LETTERS.count }); expect(second.action?.does).toBe('letter');
@@ -216,10 +216,10 @@ it('第二关导入：跑第一封、换下一封再跑、看本轮详情；跳�
 });
 it('第二关问题清单：导入以后出现两条，工牌划掉第一条、聊天记录划掉第二条；第三条在任务 3 先跑一次以后才出现', () => {
   const ready = { ...on, history: 4, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST]) };
-  const list = (task: number, situation: GuideSituation, done = false) => guideView(two, at(task, { looked: done, finished: done }), situation).problems.map(item => `${item.problem.id}:${item.state}`);
+  const list = (task: number, situation: GuideSituation, done = false) => guideView(two, at(task, { finished: done }), situation).problems.map(item => `${item.problem.id}:${item.state}`);
   const first = { ...on, system: '', graph: graph(['input.current', 'llm.call', 'output'], [OLD, ANSWER]) };
   expect(list(1, now(first))).toEqual([]);
-  expect(list(1, now({ ...first, tried: ['badge', 'count'], looked: true }), true)).toEqual(['who:open', 'forgets:open']);
+  expect(list(1, now({ ...first, tried: ['badge', 'count'], seen: ['look'] }), true)).toEqual(['who:open', 'forgets:open']);
   expect(list(3, now(ready))).toEqual(['who:solved', 'forgets:open']);
   expect(list(4, now(ready))).toEqual(['who:solved', 'forgets:solved']);
   expect(list(4, now({ ...ready, tried: ['form'] }))).toEqual(['who:solved', 'forgets:solved', 'form:open']);
@@ -237,7 +237,7 @@ const plain = PLAIN_BADGE.replace('{员工}', '小满'), before = { ...on, syste
 const stacked = (collapsed: boolean, opened = false): EditorGroup[] => [{ id: 'group-1', name: '叠好的消息', nodeIds: ['input.current', 'input.history', 'system.prompt', 'messages.build'], collapsed, ...(opened ? { opened } : {}) }];
 
 it('第三关导入：先删登记单格式、跑一次寄信须知、看本轮详情，再把消息那一段合成一组、展开看过再收起；跳过也算跑过', () => {
-  const ran = { ...before, grouped: false, tried: ['mailing'], looked: true };
+  const ran = { ...before, grouped: false, tried: ['mailing'], seen: ['look'] };
   const steps = [
     now({ ...before, grouped: false, system: '你叫小满。请按 JSON 格式回复登记单。' }),
     now({ ...before, grouped: false }),
@@ -271,7 +271,7 @@ it('第三关任务 1：放工具定义、确认、接到电话线、勾上能�
 });
 it('第三关任务 2、3：先跑出一张单子，再放跑腿的、删掉回答那根线、接上取回的资料', () => {
   const form = { ...before, tool: true, graph: able(graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST, FORM])) };
-  expect([now(form), now({ ...form, passed: true }), now({ ...form, passed: true, looked: true })].map(item => at3(3, item))).toEqual(['run', 'look', 'done']);
+  expect([now(form), now({ ...form, passed: true }), now({ ...form, passed: true, seen: ['look'] })].map(item => at3(3, item))).toEqual(['run', 'look', 'done']);
   const wires = [ANSWER, BADGE, LETTER, STACK, PAST, FORM];
   const steps = [
     now(form),
@@ -296,7 +296,7 @@ it('第三关插步：任务 1 起登记单格式又写回去要删；任务 2 �
   expect(at3(2, now({ ...form, grouped: false, groups: stacked(true, true) }))).toBe('done');
   expect(at3(2, now({ ...form, grouped: true, groups: [] }))).toBe('done');
   expect(at3(3, now({ ...form, grouped: false }))).toBe('run');
-  expect(guideProgress({ guide: { task: 2, looked: false, finished: false, grouped: true } }, 5)).toEqual({ task: 2, looked: false, finished: false, grouped: true });
+  expect(guideProgress({ guide: { task: 2, finished: false, grouped: true } }, 5)).toEqual({ task: 2, finished: false, grouped: true });
 });
 it('第三关的任务对着哪道题：导入和任务 1 借第 1 轮，任务 2、3 是练习第 1、2 轮，都用寄信须知；最后一个换成线路时刻表', () => {
   expect(threeSet.teachingRounds).toBe(2); expect(threeSet.teachingFirst).toBe(false); expect(threeSet.cases.map(item => item.caseId)).toEqual(['tool-timetable']);
@@ -312,9 +312,9 @@ it('第三关的任务对着哪道题：导入和任务 1 借第 1 轮，任务 
 });
 it('第三关问题清单：导入以后出现“没看过资料”，任务 2 跑出单子以后出现“没人去取”，任务 3 跑完出现第三条，留到第四关', () => {
   const form = { ...before, tool: true, graph: able(graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST, FORM])) };
-  const list = (task: number, situation: GuideSituation, done = false) => guideView(three, at(task, { looked: done, finished: done }), situation).problems.map(item => `${item.problem.id}:${item.state}`);
+  const list = (task: number, situation: GuideSituation, done = false) => guideView(three, at(task, { finished: done }), situation).problems.map(item => `${item.problem.id}:${item.state}`);
   expect(list(1, now(before))).toEqual([]);
-  expect(list(1, now({ ...before, tried: ['mailing'], looked: true }), true)).toEqual(['unread:open']);
+  expect(list(1, now({ ...before, tried: ['mailing'], seen: ['look'] }), true)).toEqual(['unread:open']);
   expect(list(3, now(form))).toEqual(['unread:open']);
   expect(list(3, now({ ...form, passed: true }))).toEqual(['unread:open', 'fetch:open']);
   expect(list(4, now(form))).toEqual(['unread:solved', 'fetch:open']);

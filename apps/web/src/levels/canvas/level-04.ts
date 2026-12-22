@@ -5,7 +5,7 @@
 // 执行线照 docs/plans/learner-experience/wiring-and-groups-spec.md 第七节：任务 1 只接数据线，系统自己排先后；任务 2 先运行一次看到“先后得您来定”，再给做事的组件接执行线。
 import { LOOP_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
 import { RENEWAL_LETTER } from '../../../../../packages/levels/src/forwarding-chain';
-import { fed, flows, has, saw, tried, wired } from './guide';
+import { ASKED, LATEST, fed, flows, has, saw, tried, wired } from './guide';
 import type { GuidePort, GuideWire, GuidedLevel } from './guide';
 import type { FailureCard } from './trouble';
 import { followNote, referenceNote } from './level-04-notes';
@@ -70,12 +70,14 @@ export const levelFour: GuidedLevel = {
         {
           id: 'find-reference', text: '在取回的资料里找“见另一份”那句', hint: '双击实际输出。六个问题，这一份只答了两个。',
           lead: '客人问了六件事，她取回一份就停了。实际输出里只有取回的原文，没有她的回信。',
-          sight: { id: 'output', kind: OUTPUT }, note: ({ record }) => referenceNote(record),
+          look: { id: 'output', at: `${LATEST}.detail-io-grid`, title: '找“见另一份”那句', lines: ['原文收在“送出”里：依次点开 result、0、value，再点“展开全文”。', '找写着下一份资料的名字和网址的那句。六个问题，这一份只答了两个，剩下的写在别的资料里。'] },
+          note: ({ record }) => referenceNote(record),
           help: { does: 'open', kind: OUTPUT, tab: 'latest' }, done: saw('output'),
         },
         {
           id: 'look', text: '看看她被叫了几次', hint: '双击 LLM Call，点“本轮详情”。只有“第 1 次”，取回的资料没递回给她。',
-          help: { does: 'open', kind: MODEL, tab: 'latest' }, done: ({ looked }) => looked,
+          look: { id: 'look', at: `${LATEST}.detail-conversation`, title: '她只被叫了一次', lines: ['资料取回来了，没有递回给她，所以她没机会接着查。'] },
+          help: { does: 'open', kind: MODEL, tab: 'latest' }, done: saw('look'),
         },
       ],
     },
@@ -117,7 +119,7 @@ export const levelFour: GuidedLevel = {
         { id: 'refuse', text: '先点“运行”试试', hint: '不打电话，不花钱。', help: { does: 'run' }, done: ({ refused, graph }) => refused || graph.edges.some(edge => edge.kind === 'control') },
         {
           id: 'chain-loop', text: '接执行线', hint: '循环历史 → LLM Call → 是否有工具请求；“有请求”接 Tool Use，“无请求”接实际输出。循环历史没人接进来，它就是起点。要接的那一根会发亮。', brief: '照着发亮的那一根接，一次接一根。',
-          lead: '到这里为止都只有数据线，接好了系统自己排先后。现在有了岔路，先后要您来定：这叫执行线，管‘接下来轮到谁’。只有做事的组件接执行线：LLM Call、是否有工具请求、Tool Use、循环历史、实际输出。叠好的消息、工具定义、历史回传只给数据，不用接，谁要用，它就在谁动手前现做一份。',
+          card: 'wires',
           help: { does: 'chain', wires: LOOP_CHAIN }, done: ({ graph }) => LOOP_CHAIN.every(item => wired(graph, item)),
         },
         { id: 'chain-repeat', text: '让 Tool Use 转回循环历史', hint: 'Tool Use 的“继续”→ 循环历史的“再次执行”。取回的资料递回去，她再看一次。', brief: 'Tool Use 的“继续”→ 循环历史的“再次执行”。', wire: repeat, help: { does: 'wire', wire: repeat }, done: ({ graph }) => wired(graph, repeat) },
@@ -135,7 +137,8 @@ export const levelFour: GuidedLevel = {
         {
           // 这一关最要紧的一步：第二张单子上的网址，信里没有，是她读了第一份才知道的。
           id: 'see-second', text: '看看第二张单子上的网址是哪来的', hint: '双击 LLM Call，点“本轮详情”，切到“第 2 次”。这一次有“第 1 次”“第 2 次”“第 3 次”；导入那次只有“第 1 次”。', brief: '双击 LLM Call，点“本轮详情”，切到“第 2 次”。',
-          sight: { id: 'second-call', kind: MODEL, turn: 2 }, note: ({ record }) => followNote(record, RENEWAL_LETTER.first),
+          look: { id: 'second-call', at: ASKED, turn: 2, title: '第二张单子上的网址', lines: ['信里没有这个网址。是她读了第一份才知道的。'] },
+          note: ({ record }) => followNote(record, RENEWAL_LETTER.first),
           help: { does: 'open', kind: MODEL, tab: 'latest', turn: 2 }, done: saw('second-call'),
         },
       ],

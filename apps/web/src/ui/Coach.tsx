@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { placeCoach } from './coach-place';
+import { clipBox, placeCoach } from './coach-place';
 import type { CoachPlace } from './coach-place';
 import './coach.css';
 
@@ -13,8 +13,8 @@ export interface CoachBubbleProps {
   lines: readonly string[];
   /** 底下一排按钮。 */
   children?: ReactNode;
-  /** 按 Esc 走这里。 */
-  close(): void;
+  /** 按 Esc 走这里。不写就不拦 Esc。 */
+  close?(): void;
   /** 学习者自己点开的，焦点放到写了 data-autofocus 的按钮上。自动出来的不抢焦点，免得打断正在填的人。 */
   focus?: boolean;
 }
@@ -26,12 +26,17 @@ function shown(element: Element | null): element is Element {
   const top = [...document.querySelectorAll('dialog[open]:not([data-leaving])')].at(-1);
   return !top || top.contains(element) && !top.getAnimations?.().some(item => item.playState === 'running');
 }
-/** 只滚离它最近、能滚的那一层。用 scrollIntoView 会连画布外面的层一起推走。 */
+/** 离它最近、内容长了会滚的那一层。 */
+function scroller(element: Element): Element | null {
+  let box = element.parentElement; while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  return box;
+}
+/** 只滚离它最近、能滚的那一层。用 scrollIntoView 会连画布外面的层一起推走。比面板还长的，从头开始看。 */
 function bringIntoView(element: Element): void {
-  for (let box = element.parentElement; box; box = box.parentElement) {
-    if (box.scrollHeight <= box.clientHeight || !/auto|scroll/.test(getComputedStyle(box).overflowY)) continue;
+  for (let box = scroller(element); box; box = scroller(box)) {
+    if (box.scrollHeight <= box.clientHeight) continue;
     const inner = element.getBoundingClientRect(), outer = box.getBoundingClientRect();
-    if (inner.top < outer.top + 8 || inner.bottom > outer.bottom - 8) box.scrollTop += inner.top - outer.top - (outer.height - inner.height) / 2;
+    if (inner.top < outer.top + 8 || inner.bottom > outer.bottom - 8) box.scrollTop += inner.top - outer.top - Math.max(8, (outer.height - inner.height) / 2);
     return;
   }
 }
@@ -45,10 +50,10 @@ export function CoachBubble({ target, kicker, title, lines, children, close, foc
   latest.current = { target, close };
   const [place, setPlace] = useState<(CoachPlace & { host: Element }) | null>(null), visible = useRef(false); visible.current = place !== null;
   useLayoutEffect(() => {
-    let frame = 0, lit: Element | null = null, last = '', host: Element | null = null;
+    let frame = 0, lit: Element | null = null, panel: Element | null = null, last = '', host: Element | null = null;
     const light = (element: Element | null) => {
       if (lit === element) return;
-      lit?.removeAttribute('data-coached'); lit = element;
+      lit?.removeAttribute('data-coached'); lit = element; panel = element && scroller(element);
       if (element) { element.setAttribute('data-coached', ''); bringIntoView(element); }
     };
     // 面板会滑进来、会滚、窗口会变，挨个监听容易漏，所以每一帧量一次，变了才重画。
@@ -56,7 +61,7 @@ export function CoachBubble({ target, kicker, title, lines, children, close, foc
       const found = latest.current.target(), element = shown(found) ? found : null;
       light(element);
       if (!element) { if (last) { last = ''; host = null; setPlace(null); } return; }
-      const next = placeCoach(element.getBoundingClientRect(), { width: bubble.current?.offsetWidth ?? 0, height: bubble.current?.offsetHeight ?? 0 }, { width: window.innerWidth, height: window.innerHeight });
+      const whole = element.getBoundingClientRect(), next = placeCoach(panel ? clipBox(whole, panel.getBoundingClientRect()) : whole, { width: bubble.current?.offsetWidth ?? 0, height: bubble.current?.offsetHeight ?? 0 }, { width: window.innerWidth, height: window.innerHeight });
       const at = element.closest('dialog[open]') ?? document.body, key = JSON.stringify(next);
       if (key !== last || at !== host) { last = key; host = at; setPlace({ ...next, host: at }); }
     };
@@ -69,7 +74,7 @@ export function CoachBubble({ target, kicker, title, lines, children, close, foc
   useEffect(() => { if (focus && place) bubble.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true }); }, [focus, place !== null]);
   // Esc 一次只退一层：先收气泡，再关设置。
   useEffect(() => {
-    const escape = (event: KeyboardEvent) => { if (event.key !== 'Escape' || !visible.current) return; event.preventDefault(); event.stopPropagation(); latest.current.close(); };
+    const escape = (event: KeyboardEvent) => { if (event.key !== 'Escape' || !visible.current || !latest.current.close) return; event.preventDefault(); event.stopPropagation(); latest.current.close(); };
     window.addEventListener('keydown', escape, true); return () => window.removeEventListener('keydown', escape, true);
   }, []);
   if (!place) return null;

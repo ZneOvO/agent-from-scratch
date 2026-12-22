@@ -76,7 +76,6 @@ import { declareProjectTools, declareTool, enableDelegate, enableProjectTools, e
 import { readSkillDeclaration } from '../../../../../packages/levels/src/skills-level';
 import { readTrials, withTrial } from '../guide/trials';
 import { sessionIntroPorts, useComponentIntros } from '../guide/ComponentIntro';
-import { DEMO_COMPONENTS_MET_KEY } from '../guide/component-intros';
 import { stampLines, TaskDoneDialog } from '../guide/TaskDone';
 import { serviceNameAt } from '../../components/CanvasCredentialPanel';
 import { visibleRunNotice } from '../../workspace/current-task';
@@ -555,7 +554,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const scenes = useLevelScenes({ opening: page.story?.opening ?? 'employee/intro', closing: page.story?.closing ?? 'employee/intro', ready: !!page.story && !tutorialBlocked, passed: guided ? !!guideProgress?.finished : situation.report?.status === 'passed', replays, storageKey: demo?.active ? 'agent-learning-demo-story-seen' : undefined });
   // 进入有新组件的任务，组件放上接线图以后，先一个组件一页介绍它（访谈记录意见 5）。在“接线”这一页、别的窗口都关着才放；看完，新组件在图上闪一下。
   const introsDue = guideTask && guideView && !guideView.complete && guideTask.round <= round && advancedRound(values, round) >= guideTask.round ? guideTask.opens : [];
-  const intros = useComponentIntros({ due: introsDue, ready: tab === 'kernel' && !inspected && !tutorialBlocked && !scenes.open && !dialog && !comparing && !viewing && !restoreAsk && !template, storageKey: demo?.active ? DEMO_COMPONENTS_MET_KEY : undefined, ports: kind => sessionIntroPorts(definitions, kind) });
+  const intros = useComponentIntros({ due: introsDue, ready: tab === 'kernel' && !inspected && !tutorialBlocked && !scenes.open && !dialog && !comparing && !viewing && !restoreAsk && !template, ports: kind => sessionIntroPorts(definitions, kind) });
   // 任务做完，在屏幕中间弹完成页（访谈记录意见 6）。只在这次打开页面时刚做完才弹，导入不弹；剧情、介绍和别的窗口关了再弹。
   const taskDone = !!guideView?.complete, doneNumber = guideView?.number ?? 0;
   const [doneOpen, setDoneOpen] = useState<number | null>(null), wasDone = useRef<{ key: string; done: boolean } | null>(null);

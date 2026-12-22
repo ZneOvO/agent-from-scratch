@@ -3,7 +3,8 @@ import { expect, test as base } from '@playwright/test';
 import type { Page, Route } from '@playwright/test';
 import type { Message } from '@agent-learning/contracts';
 import { demoScript } from '../../apps/web/src/demo/script';
-import { COMPONENTS_MET_KEY, DEMO_COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../../apps/web/src/levels/guide/component-intros';
+import { COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../../apps/web/src/levels/guide/component-intros';
+import { COACH_SEEN_KEY } from '../../apps/web/src/ui/coach-tour';
 import type { ReplayReply } from '../../packages/integrations/src/replay';
 import { passLevels } from './pass-levels';
 import type { ApiCall } from './pass-levels';
@@ -49,8 +50,8 @@ export const test = base.extend<{ model: FakeModel; blocked: string[] }>({
   model: [async ({ context, baseURL, blocked }, use) => {
     const model = new FakeModel(), outside: string[] = [], problems: string[] = [];
     // 第 1–5 关的开场和收尾先记成看过，免得每个测试都要先关一次剧情对话框。要看剧情的测试自己清掉这条记录。
-    // 新组件的介绍页也先记成看过。要看介绍的测试自己清掉这条记录。
-    await context.addInitScript(({ names, kinds, met }) => {
+    // 新组件的介绍页和“Agent 是什么”也先记成看过。要看介绍的测试自己清掉这条记录。
+    await context.addInitScript(({ names, met }) => {
       // 打开网址之前的空白页不让读 localStorage。
       if (location.origin === 'null') return;
       // 员工先选好第一位，不然第一次接通模型会弹出选人的窗口。要测选人的用例自己清掉。
@@ -60,8 +61,8 @@ export const test = base.extend<{ model: FakeModel; blocked: string[] }>({
         try { seen = JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { /* 记录坏了就当没有。 */ }
         localStorage.setItem(key, JSON.stringify([...new Set([...(Array.isArray(seen) ? seen : []), ...names])]));
       }
-      for (const key of met) if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(kinds));
-    }, { names: STORY_SEEN, kinds: INTRODUCED_KINDS, met: [COMPONENTS_MET_KEY, DEMO_COMPONENTS_MET_KEY] });
+      for (const [key, value] of met) if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+    }, { names: STORY_SEEN, met: [[COMPONENTS_MET_KEY, JSON.stringify(INTRODUCED_KINDS)], [COACH_SEEN_KEY, JSON.stringify(['card-agent'])]] as const });
     // 测试沙箱开在主站端口加一，第九关起要用它跑 Python。它自己连不出去，由 sandbox.spec.ts 检查。
     const site = new URL(baseURL!), sandbox = `${site.protocol}//${site.hostname}:${Number(site.port) + 1}`;
     await context.route(url => url.origin !== site.origin && url.origin !== sandbox, route => {

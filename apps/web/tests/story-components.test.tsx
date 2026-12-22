@@ -187,7 +187,7 @@ it('浏览器不让存也能用，这次打开期间仍然记得', () => {
   seen.mark('level-06/opening'); expect(seen.has('level-06/opening')).toBe(true);
 });
 
-it('一关的开场等页面准备好才放，收尾等通过才放；能重看开场，演示另记一份', () => {
+it('一关的开场等页面准备好才放，收尾等通过才放；能重看开场。开场在哪边看过都算，收尾演示另记一份', () => {
   const scenes = { opening: 'level-01/opening', closing: 'level-01/closing', vacant: true } as const, title = () => screen.queryByRole('dialog')?.querySelector('h2')?.textContent ?? null;
   const ui = render(<LevelScenes {...scenes} ready={false} passed={false} replays={0} />);
   expect(title()).toBeNull();
@@ -197,6 +197,7 @@ it('一关的开场等页面准备好才放，收尾等通过才放；能重看�
   press('跳过'); expect(title()).toBeNull();
   ui.rerender(<LevelScenes {...scenes} ready passed replays={1} />); expect(title()).toBe('第一关 · 开业第一天');
   press('跳过'); ui.unmount();
-  render(<LevelScenes {...scenes} ready passed={false} replays={0} storageKey="agent-learning-demo-story-seen" />);
-  expect(title()).toBe('第一关 · 开业第一天');
+  // 演示里不再放刚看过的开场；感谢信各记各的，还会放一次。
+  render(<LevelScenes {...scenes} ready passed={false} replays={0} storageKey="agent-learning-demo-story-seen" />); expect(title()).toBeNull(); cleanup();
+  render(<LevelScenes {...scenes} ready passed replays={0} storageKey="agent-learning-demo-story-seen" />); expect(title()).toBe('第一位客人的回信');
 });

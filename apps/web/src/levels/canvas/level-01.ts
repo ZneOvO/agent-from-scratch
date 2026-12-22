@@ -1,7 +1,7 @@
 // 第一关“开业第一天”：接通电话线、回第一封信、再来一封。文字照抄 docs/plans/browser-only/level-01-redesign-spec.md 第四节，要改先改那里。
 // 这里是引导，不是台词：说到机制一律写“模型”，不用员工的名字。
 import { CONNECT_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
-import { has, wired } from './guide';
+import { SENT, has, saw, wired } from './guide';
 import type { GuideWire, GuidedLevel } from './guide';
 import { levelOneReaction } from './level-01-story';
 
@@ -60,7 +60,11 @@ export const levelOne: GuidedLevel = {
       figure: ({ passed }) => passed ? [{ box: '第一封信', on: false }, { arrow: '✕', on: false }, { box: '这一通电话', on: true }, { arrow: '←', on: true }, { box: '第二封信', on: true }] : [],
       steps: [
         { id: 'run', text: '点“运行”，回这封信', hint: '新来的信已经放进“本轮用户消息”。', help: { does: 'run' }, done: ({ passed }) => passed },
-        { id: 'look', text: '看看模型这次收到了什么', hint: '双击 LLM Call，点“本轮详情”。找一找：上一封信在不在里面？', skip: { label: '不看了，收好信', does: 'finish' }, help: { does: 'open', kind: MODEL, tab: 'latest' }, done: ({ looked, finished }) => looked || finished },
+        {
+          id: 'look', text: '看看模型这次收到了什么', hint: '双击 LLM Call，点“本轮详情”。找一找：上一封信在不在里面？', skip: { label: '不看了，收好信', does: 'finish' },
+          look: { id: 'look', at: SENT, title: '只有一条消息', lines: ['就是刚才这封信。上一封信不在里面，所以她问“还是我”是哪位。模型只看得到这一次递过去的话。'] },
+          help: { does: 'open', kind: MODEL, tab: 'latest' }, done: now => saw('look')(now) || now.finished,
+        },
         { id: 'finish', text: '收好信，结束这一关', hint: '这一关在运行成功时就已经通过了。看够了再收。', action: { label: '收好信', does: 'finish' }, help: { does: 'finish' }, done: ({ finished }) => finished },
       ],
     },

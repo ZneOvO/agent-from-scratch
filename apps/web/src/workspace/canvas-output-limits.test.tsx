@@ -64,9 +64,9 @@ async function openWorkbench(levelId: string, tokens: number[], legacy = false, 
   if (legacy) delete draft.budgetPolicy;
   draft.tool.confirmed = true;
   // 第一关跟着任务走，到任务 2 才有运行。
-  if (levelId === 'connect-model') Object.assign(draft, { currentInput: CONNECT_LETTERS.first.text, teachingState: { guide: { task, looked: false, finished: false } } });
+  if (levelId === 'connect-model') Object.assign(draft, { currentInput: CONNECT_LETTERS.first.text, teachingState: { guide: { task, finished: false } } });
   // 第四关的两个测试要写自己的信：从通关以后开始。
-  if (levelId === 'build-loop') Object.assign(draft, { teachingState: { guide: { task: 5, looked: true, finished: true } } });
+  if (levelId === 'build-loop') Object.assign(draft, { teachingState: { guide: { task: 5, finished: true } } });
   if (!automatic) draft.outputBudgetMigration = budgetChoice(draft, `${workspaceId}/${levelId}`).outputBudgetMigration!;
   if (checked) draft.outputBudgetMigration = { ...checked, expectedSemantic: budgetSemantic(draft) };
   await store.save(workspaceId, levelId, draft);
@@ -118,7 +118,8 @@ it('第一关先放开场剧情，再介绍 LLM Call；连上模型以后有人�
   const title = () => view.queryByRole('dialog')?.querySelector('h2')?.textContent ?? null;
   await waitFor(() => expect(title()).toBe('第一关 · 开业第一天'));
   fireEvent.click(view.getByRole('button', { name: '跳过' }));
-  // 剧情放完，先介绍这个任务要用的新组件，一个组件一页。看完记成看过，组件箱里的 LLM Call 闪一下。
+  // 剧情放完，先说 Agent 是什么，再翻一页介绍这个任务要用的新组件。看完记成看过，组件箱里的 LLM Call 闪一下。
+  expect(title()).toBe('Agent 是什么'); fireEvent.click(view.getByRole('button', { name: '下一个' }));
   expect(title()).toBe('LLM Call'); expect(view.getByRole('dialog').textContent).toContain('在驿站里');
   fireEvent.click(view.getByRole('button', { name: '知道了' })); expect(view.queryByRole('dialog')).toBeNull();
   expect(JSON.parse(localStorage.getItem('agent-learning-components-met') ?? '[]')).toEqual(['llm.call']);
