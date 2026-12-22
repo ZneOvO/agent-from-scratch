@@ -173,5 +173,8 @@
 .letter-answer > .model-markdown { font-size:15px; line-height:1.75; }
 .letter-results .canvas-reset { margin-top:8px; padding-top:14px; border-top:1px solid var(--line-soft); }
 
+/* 第一关打招呼没打通，连接面板的状态和“key 不对”一样标红。 */
+.connection-phase[data-phase="没打通"] { color:var(--danger-ink); background:var(--danger-soft); }
+
 /* 导入标题旁边的“跳过”。 */
 .guide-body h3 .guide-skip { float:right; margin-top:2px; font-size:13px; font-weight:400; }

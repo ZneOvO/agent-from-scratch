@@ -14,7 +14,7 @@ import { CanvasWorkspaceStore } from '../workspace/canvas-store';
 import type { CanvasLearningDraft } from '../workspace/canvas-store';
 import { IndexedSessionStore } from '../workspace/session-store';
 import { noteCarry } from './carry';
-import { prepareDemo } from './director';
+import { demoOpening, prepareDemo } from './director';
 import { DEMO_STORAGE, demoEntry } from './entry';
 import { ProjectStore } from '../workspace/project-store';
 import { MemoryStore } from '../workspace/memory-store';
@@ -65,14 +65,14 @@ export function createDemoRuntime(options: DemoOptions): DemoRuntime {
   });
   const canvasStore = new DemoDrafts(names.drafts);
   const tutorialStore = new TutorialProgressStore(new IndexedDBTutorialBackend(names.tutorials));
-  const services: WorkspaceServices = { ...createBrowserWorkspace({ databaseName: names.workspace }), bridge: installed.bridge, sessions: installed.backend.sessions, canvasStore, tutorialStore, skillStore: new SkillStore(names.skills), memoryStore: new MemoryStore(names.memory), projectStore: new ProjectStore(names.project), demo: demoEntry(true, options.path) };
+  const services: WorkspaceServices = { ...createBrowserWorkspace({ databaseName: names.workspace }), bridge: installed.bridge, sessions: installed.backend.sessions, canvasStore, tutorialStore, skillStore: new SkillStore(names.skills), memoryStore: new MemoryStore(names.memory), projectStore: new ProjectStore(names.project), demo: { ...demoEntry(true, options.path), opening: demoOpening } };
   holder.current = services;
   return {
     services, installed,
     async prepare() {
       const result = await prepareDemo({
         transport: (input, init) => installed.backend.fetch(input, init),
-        drafts: canvasStore, tutorials: tutorialStore,
+        tutorials: tutorialStore,
         // 占位连接只存一次。存过了就不再写，避免覆盖。
         saveConnection: async (connection, secret) => { if (!(await installed.bridge.listConnections()).some(item => item.id === connection.id)) await installed.bridge.saveConnection(connection, secret); },
       });

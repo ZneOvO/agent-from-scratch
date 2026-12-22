@@ -1,5 +1,5 @@
 import type { FixedInput, JsonObject, Message } from '@agent-learning/contracts';
-import { STATION_CABINET, type StationCabinetMaterial } from './station-cabinet';
+import { STATION_CABINET } from './station-cabinet';
 import { BUILD_LOOP_PROMPTS } from './build-loop';
 import { MOVING_LETTER, RENEWAL_LETTER, forwardingLetterText, type ForwardingLetter } from './forwarding-chain';
 
@@ -34,7 +34,6 @@ const form = ['整段回答是一个 JSON 对象：destination 包含寄到哪�
 const tool = ['模型调用一次，提出一条 read_webpage 请求，网址就是题目里的网址；程序成功读取这个网页一次。', '把读到的结果接到实际输出，不用再让模型总结。'];
 const loop = ['信里只给一份资料的网址，别的要顺着资料里写的网址去读，每一份都要真的读到：用“是否有工具请求”、Tool Use 和历史回传，再连一条回到循环历史“再次执行”的线，让之后的模型调用看得到之前的工具结果。', '后面每一份的网址，都要是她从取回的资料里读到的，不能提前写在系统提示里。', '从“无请求”出口输出一个 JSON 对象：{cards:[{title,sourceUrl,notes,answers:{...}}]}。读了几份就是几张卡，一份一张；title 和 notes 不能为空；sourceUrl 是这份资料的网址；每个问题的答案写在写着它的那份资料的卡里，数字和真假值（true/false）不要加引号。', '一次运行里工具一共最多调用 4 次，读失败的也算；模型调用次数不超过运行设置里的上限（2–6 次）。'];
 const { mailing, timetable } = STATION_CABINET;
-const readTask = (material: StationCabinetMaterial) => input(`请调用 read_webpage 读取《${material.name}》：${material.url}，并把实际读取结果接到输出。`);
 /** 一条线的题：pages 照引用的顺序排，第一份的网址在信里，后面每一份的网址写在前一份里。 */
 const chainTask = (caseId: string, title: string, letter: ForwardingLetter): CanvasTask => ({ caseId, title, input: input(forwardingLetterText(letter)), requirements: loop, expected: { pages: letter.chain.map(material => ({ name: material.name, url: material.url, answers: Object.fromEntries(material.facts.map(fact => [fact.field, fact.answer])) })) } });
 /**
@@ -54,10 +53,10 @@ export const COMPOSE_LETTERS = {
   form: { from: '码头镇的小满', text: '改成每周寄三次，寄到哪里和每次几封不变。请按规定格式写出最新的登记单。' },
   transfer: { from: '山脚村的阿禾', text: '调整为每周 5 次，其他不变；按统一的登记单格式写出来。' },
 } satisfies Record<string, GuestLetter>;
-/** 第三关的信：寄厚信的客人那封给了网址，练习两轮都用它；时刻表那封就是那道题。 */
+/** 第三关的信：寄厚信的客人那封给了网址，练习两轮都用它；时刻表那封就是那道题。信里只说想知道什么，不提工具；核对看的是真的取了哪一页。 */
 export const TOOL_LETTERS = {
   mailing: { from: '一位寄厚信的客人', text: `请问一封信最重能寄多少？《${mailing.name}》在这里：${mailing.url}` },
-  timetable: { from: '赶船的客人', text: String(readTask(timetable).task.currentInput) },
+  timetable: { from: '赶船的客人', text: `我要赶船，怕误了点。码头线一天几班，都几点发车？《${timetable.name}》在这里：${timetable.url}` },
 } satisfies Record<string, GuestLetter>;
 /** 第四关的通关题：搬家的信，信里只给第一份，要顺着查三份。导入也用这封信。 */
 const LOOP_CHAIN_THREE = chainTask('loop-chain-three', '顺着查到底', MOVING_LETTER);

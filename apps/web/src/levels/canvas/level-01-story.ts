@@ -16,6 +16,8 @@ export function phoneReaction(now: GuideMood, start: ReactionKey, rejected: Reac
   return undefined;
 }
 export function levelOneReaction(now: GuideMood): ReactionKey | null {
+  // 打招呼没打通的时候，还没有人来应聘。
+  if (now.task === 1 && now.trouble) return null;
   const phone = phoneReaction(now, 'level-01/start', 'level-01/rejected');
   if (phone !== undefined) return phone;
   if (now.finished) return 'level-01/passed';

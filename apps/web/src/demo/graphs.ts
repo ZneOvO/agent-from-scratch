@@ -37,16 +37,16 @@ function composeParts(system: string, tools: boolean) {
   const edges = [edge('current-compose', 'current', 'text', 'compose', 'currentInput'), edge('history-compose', 'past', 'messages', 'compose', 'history'), edge('system-compose', 'system', 'text', 'compose', 'system'), edge('compose-call', 'compose', 'messages', 'call', 'messages'), edge('call-output', 'call', 'text', 'output', 'text')];
   return { nodes, edges };
 }
-function composeMessages(): CanvasGraph { const parts = composeParts(DEMO_PLAN_SYSTEM, false); return graph(parts.nodes, parts.edges, false); }
+function composeMessages(badge = DEMO_PLAN_SYSTEM): CanvasGraph { const parts = composeParts(badge, false); return graph(parts.nodes, parts.edges, false); }
 /** 第三关在第二关的基础上加上工具声明和工具执行。 */
-function toolParts() {
-  const parts = composeParts(DEMO_READER_SYSTEM, true);
+function toolParts(badge = DEMO_READER_SYSTEM) {
+  const parts = composeParts(badge, true);
   parts.nodes.push(node('definitions', 'tools.define', { tools: json([READ_WEBPAGE_DECLARATION]) }), node('tool', 'tools.execute', { bindings: [{ name: 'read_webpage', bindingId: 'web', parameters: json(parameters) }] }));
   parts.edges.push(edge('definitions-call', 'definitions', 'tools', 'call', 'tools'), edge('call-tool', 'call', 'toolRequests', 'tool', 'toolRequests'));
   return parts;
 }
-function callTools(): CanvasGraph {
-  const parts = toolParts();
+function callTools(badge?: string): CanvasGraph {
+  const parts = toolParts(badge);
   return graph(parts.nodes, [...parts.edges.filter(item => item.id !== 'call-output'), edge('tool-output', 'tool', 'results', 'output', 'toolResults')], true);
 }
 /** 第四关第一轮：把工具结果接回消息，输出回传后的消息。 */
@@ -68,9 +68,9 @@ function buildLoop(): CanvasGraph {
   ], true);
 }
 
-/** 这一关正式题用的参考方案。 */
-export function demoGraph(levelId: CanvasLevelId): CanvasGraph {
-  return levelId === 'connect-model' ? connectModel() : levelId === 'compose-messages' ? composeMessages() : levelId === 'call-tools' ? callTools() : buildLoop();
+/** 这一关正式题用的参考方案。第二、三关可以换一块工牌：演示给直接点进后一关的人备画布时，写上员工现在的名字。 */
+export function demoGraph(levelId: CanvasLevelId, badge?: string): CanvasGraph {
+  return levelId === 'connect-model' ? connectModel() : levelId === 'compose-messages' ? composeMessages(badge) : levelId === 'call-tools' ? callTools(badge) : buildLoop();
 }
 /** 某一轮练习用的参考方案。只有第四关的前两轮和正式题用的图不一样。 */
 export function demoTeachingGraph(levelId: CanvasLevelId, round: number): CanvasGraph {

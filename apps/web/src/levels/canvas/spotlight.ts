@@ -1,3 +1,4 @@
+import type { CanvasGraph } from '@agent-learning/contracts';
 import type { GuideStep } from './guide';
 
 /** 这一步要学习者打开哪种组件的详情、看哪一页；不用打开组件的步骤是 null。
@@ -12,4 +13,10 @@ export function stepSpot(step: GuideStep | undefined): StepSpot | null {
   if (help.does === 'write') return spot(help.kind, 'configuration');
   if (help.does === 'connect' || help.does === 'capability') return spot('llm.call', 'configuration');
   return null;
+}
+/** 合组那一步要点的几样里，还没点中的。画布上圈出来，点中一个少一个（任务书 walkthrough-3-tasks.md 第五节第 4 条）。
+ * 画布的 spotlight 现在只圈得了一个，页面先圈排在最前面的；它能圈几个以后，把整串交给它就行。 */
+export function groupSpots(step: GuideStep | undefined, graph: CanvasGraph, selected: readonly string[]): readonly { readonly nodeId: string; readonly label: string }[] {
+  if (step?.help.does !== 'group') return [];
+  return step.help.kinds.flatMap(kind => { const node = graph.nodes.find(item => item.kind === kind); return node && !selected.includes(node.id) ? [{ nodeId: node.id, label: '按住 Shift 点它' }] : []; });
 }

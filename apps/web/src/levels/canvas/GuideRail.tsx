@@ -176,10 +176,12 @@ function TroubleCard({ trouble, fix }: { trouble: Trouble; fix: GuideRailProps['
 }
 // 邮戳、回信和对照在屏幕中间的完成页里（访谈记录意见 6）。这里只留要做的：下一步的按钮，和再打开完成页。
 function Finished({ task, name, label, onward, last, reopen }: { task: GuideTask; name: string; label: string; onward(): void; last: boolean; reopen?: (() => void) | undefined }) {
+  // “写自己的信”只在正式模式说：演示里只有预设的回复。
+  const demo = useDemo();
   return <section className="guide-finished"><strong>{last ? '这一关通关了' : `${name} 完成`}</strong>{task.learned && <p><b>学到了：</b>{task.learned}</p>}
     <div className="guide-finished-actions"><button type="button" className="primary" onClick={onward}>{label}</button>
       {reopen && <button type="button" className="guide-link" onClick={reopen}>再看一遍完成页</button>}</div>
-    {last && <p className="guide-free">还想聊两句？双击“本轮用户消息”，写一封自己的信，随便试，不影响成绩。</p>}</section>;
+    {last && !demo?.active && <p className="guide-free">还想聊两句？双击“本轮用户消息”，写一封自己的信，随便试，不影响成绩。</p>}</section>;
 }
 function PastTask({ task, back }: { task: GuideTask; back(): void }) {
   return <><h3>{task.title}</h3>{task.letter && <Letter letter={task.letter} />}<Teach text={task.teach} />{task.learned && <p className="guide-teach"><b>学到了：</b>{task.learned}</p>}<button type="button" onClick={back}>回到现在的任务</button></>;

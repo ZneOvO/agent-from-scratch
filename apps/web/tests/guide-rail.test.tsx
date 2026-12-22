@@ -42,7 +42,7 @@ it('平时整栏是引导；打开详情就让成一条，写着当前这一步�
   // 这一步要填的几栏一栏一条，不单独打勾。
   expect([...document.querySelectorAll('li[aria-current=step] .guide-parts li')].map(item => item.textContent!.split('：')[0])).toEqual(['模型服务', '模型名称', '服务地址', 'API key']);
   ui.rerender(<GuideRail {...props({ panel: details })} />);
-  expect(strip()?.textContent).toContain('任务 1 · 第 3 / 4 步填好模型连接，点“保存并连接”选模型服务，核对模型名称，粘贴 API key。'); expect(screen.queryByRole('heading', { name: '接通电话线' })).toBeNull(); expect(screen.getByTestId('details')).toBeTruthy();
+  expect(strip()?.textContent).toContain('任务 1 · 第 3 / 4 步填好模型连接，点“保存并连接”选服务、核对型号、贴 key。点下去会打一次招呼，花一点点话费。'); expect(screen.queryByRole('heading', { name: '接通电话线' })).toBeNull(); expect(screen.getByTestId('details')).toBeTruthy();
   ui.rerender(<GuideRail {...props()} />); expect(strip()).toBeNull(); expect(screen.getByRole('heading', { name: '接通电话线' })).toBeTruthy();
 });
 it('做到带开场白的那一步，开场白写在这一步最上面；做过去了就收起来', () => {

@@ -5,14 +5,16 @@ import { COMMON_MODEL_SERVICES, VERIFIED_MODEL_SERVICES } from '../../../../../p
 import { COMPOSE_LETTERS, CONNECT_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
 import { COMPOSE_FORMAT } from '../../../../../packages/levels/src/compose-messages';
 import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, taskTarget, withAnswer } from './index';
-import { GUIDE_START, STRIP_HINT, capable, guideProgress, guideView, onwardLabel, portLevel, stepWire, systemText, taskCount, taskName, taskPosition, withCapability, writeText } from './guide';
+import { GUIDE_START, STRIP_HINT, capable, guideProgress, guideView, onwardLabel, portLevel, stepWire, systemText, taskCount, taskName, taskPosition, withCapability, withGuide, writeText } from './guide';
 import { BADGE_LINE } from './level-02';
+import { isGivenBadge, withoutBadgeLine } from './handover';
+import { portTaught } from '../../editor/sharedcanvas/visual-model';
 import { PLAIN_BADGE, formatCleared, withoutFormat } from './level-03';
 import type { GuideProgress, GuideSituation } from './guide';
 import { levelOneReaction } from './level-01-story';
 import { API_DOCS, LOOKUP_GROUPS, groupLookup, keyHelp, lookupEntries } from './lookup';
 import type { LookupGroup } from './lookup';
-import { runTrouble } from './trouble';
+import { greetingTrouble, runTrouble } from './trouble';
 
 const level = guidedLevel('connect-model')!, set = getCanvasTaskSet('connect-model')!;
 const node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, config: {} });
@@ -102,6 +104,14 @@ it('打不通按错误代码说，写明去哪家平台；同样的毛病第二�
   expect(trouble('BALANCE_INSUFFICIENT', '阿里云百炼').steps[0]).toBe('去阿里云百炼平台充值。');
   for (const code of ['MODEL_OUTPUT_CAP', 'MODEL_CONTEXT_FULL']) { expect(trouble(code)).toMatchObject({ kind: 'other', title: '这个型号写不了这么长', fix: 'connection' }); expect(trouble(code).steps[1]).toContain('单次回复上限'); }
   expect(runTrouble([diagnostic('SOMETHING', '回复被截断了。')], 'DeepSeek', false, item => item.message).text).toBe('回复被截断了。'); expect(runTrouble([], 'DeepSeek', false, String).text).toBe('运行中途停了，没有留下原因。');
+});
+it('招呼没打通：原因和运行时一样，怎么改说的是再点一次“保存并连接”，不叫人去点“运行”；key 没问题就不用重新填', () => {
+  const missed = (code: string, again = false) => greetingTrouble([diagnostic(code)], 'DeepSeek', again, item => item.message), codes = ['CREDENTIAL_INVALID', 'BALANCE_INSUFFICIENT', 'PROVIDER_RATE_LIMIT', 'MODEL_NOT_FOUND', 'NETWORK_INTERRUPTED', 'GREETING_EMPTY'];
+  expect(codes.map(code => missed(code).kind)).toEqual(['credential', 'balance', 'busy', 'address', 'network', 'other']);
+  for (const code of codes) { const card = missed(code), words = [card.short, card.text, ...card.steps].join(''); expect(card.fix, code).toBe('connection'); expect(words, code).toContain('再点一次“保存并连接”'); expect(words, code).not.toContain('点“运行”'); expect(card.note, code).toBeTruthy(); }
+  expect(missed('CREDENTIAL_INVALID')).toMatchObject({ title: '这通没打通：401，API key 不对' }); expect(missed('CREDENTIAL_INVALID', true).steps.at(-1)).toContain('重新建一个 key');
+  for (const code of ['BALANCE_INSUFFICIENT', 'PROVIDER_RATE_LIMIT', 'NETWORK_INTERRUPTED']) expect(missed(code).steps.join('')).toContain('key 不用重新填');
+  expect(missed('GREETING_EMPTY').text).toBe('服务商的说明');
 });
 it('别的毛病说清楚停在哪个组件、为什么停、怎么办，卡片上能直接打开那个组件（访谈记录第四节第 14 条）', () => {
   const limit: Diagnostic = { code: 'MODEL_CALL_LIMIT', message: 'The run exhausted its model call budget.', severity: 'error', source: 'limit', path: [], retryable: false };
@@ -281,10 +291,35 @@ it('学习者自己写过的话不丢：接格式只加在后面，去格式只�
   expect(withoutFormat(mine)).toBe(mine); expect(formatCleared(now({ system: withoutFormat(`${mine}\n${COMPOSE_FORMAT}`) }))).toBe(true);
   expect(BADGE_LINE).toContain('{员工}');
 });
-it('第二关的“消息列表”晚点出现：导入时照第一关的样子，进了工牌任务、看完消息组装的介绍才露出来；别的关不变', () => {
+it('第三关换工牌时，第二关那句名字一起换掉，工牌上不会自我介绍两遍；自己写的话留着', () => {
+  const second = BADGE_LINE.replaceAll('{员工}', '小紫'), third = PLAIN_BADGE.replaceAll('{员工}', '小紫'), three = guidedLevel('call-tools')!, help = three.tasks[0]!.steps.find(item => item.id === 'clear-format')!.help;
+  const old = `${second}\n说话客气一点。\n${COMPOSE_FORMAT}`, before = { ...graph([]), nodes: [{ ...node('system.prompt'), config: { text: old } }] };
+  expect(help.does === 'write' && writeText(before, 'system.prompt', third, help.strip).nodes[0]!.config.text).toBe(`说话客气一点。\n${third}`);
+  expect(withoutBadgeLine(`${second}\n你叫小紫，爱笑。`)).toBe('你叫小紫，爱笑。'); expect(withoutBadgeLine(third)).toBe(third);
+  expect([second, third, `${second}\n${COMPOSE_FORMAT}`].map(isGivenBadge)).toEqual([true, true, true]); expect(['你叫小紫。', '', `欢迎。\n${second}`].map(isGivenBadge)).toEqual([false, false, false]);
+});
+it('第二关的“消息列表”晚点出现：导入时照第一关的样子，进了工牌任务、看完消息组装的介绍才露出来；没有晚露端口的关不变', () => {
   const met = (kinds: string[]) => (kind: string) => kinds.includes(kind), both = met(['system.prompt', 'messages.build']);
   expect([portLevel(two, 2, 1, met([])), portLevel(two, 2, 1, both), portLevel(two, 2, 2, met(['system.prompt'])), portLevel(two, 2, 2, both), portLevel(two, 2, 3, met([]))]).toEqual([1, 1, 1, 2, 2]);
-  expect([1, 3, 4].map(number => portLevel(guidedLevel(['connect-model', 'compose-messages', 'call-tools', 'build-loop'][number - 1]!)!, number, 1, met([])))).toEqual([1, 3, 4]);
+  expect([1, 4].map(number => portLevel(guidedLevel(['connect-model', 'compose-messages', 'call-tools', 'build-loop'][number - 1]!)!, number, 1, met([])))).toEqual([1, 4]);
+});
+it('第三关的两个新接口，讲到了才露出来：看完“工具定义”的介绍露出“工具定义”，看完 Tool Use 的介绍、或者到“她填单子”，才露出“工具请求”', () => {
+  const three = guidedLevel('call-tools')!, shown = (task: number, ...kinds: string[]) => { const at = portLevel(three, 3, task, kind => kinds.includes(kind)); return [['input', 'tools', '工具定义'], ['output', 'toolRequests', '工具请求']].filter(([direction, name]) => portTaught('llm.call', { direction: direction as 'input' | 'output', name: name! }, at)).map(item => item[2]); };
+  expect(three.tasks.map(task => task.title)).toEqual(['先听听她怎么答', '借阅单', '她填单子', '替她去取', '换一份资料']);
+  // 导入时一个也不露，看没看过介绍都一样；第二关教过的“消息列表”一直在。
+  expect([shown(1), shown(1, 'tools.define', 'tools.execute')]).toEqual([[], []]); expect(portTaught('llm.call', { direction: 'input', name: 'messages' }, portLevel(three, 3, 1, () => false))).toBe(true);
+  expect([shown(2), shown(2, 'tools.define'), shown(2, 'tools.define', 'tools.execute'), shown(3), shown(4), shown(5)]).toEqual([[], ['工具定义'], ['工具定义', '工具请求'], ['工具定义', '工具请求'], ['工具定义', '工具请求'], ['工具定义', '工具请求']]);
+});
+it('第一关任务 1 要打通招呼：标在关卡上，别的关没有；收到的回复跟着进度存，换任务就清掉', () => {
+  expect(['connect-model', 'compose-messages', 'call-tools', 'build-loop'].map(id => guidedLevel(id)!.greet)).toEqual([1, undefined, undefined, undefined]);
+  const greeting = { reply: '听得到。', model: 'fixture-model' }, state = withGuide({ answers: {} }, { task: 1, finished: false, greeting }); expect(guideProgress(state, 3).greeting).toEqual(greeting);
+  for (const broken of [{ reply: '', model: 'm' }, { reply: 3, model: 'm' }, { reply: '在' }, '在', ['在']]) expect(guideProgress({ guide: { task: 1, greeting: broken } } as JsonObject, 3).greeting).toBeUndefined();
+  const step = level.tasks[0]!.steps.find(item => item.id === 'connect')!, words = [step.hint, step.brief, step.demoHint].join('');
+  expect(words).toContain('打一次招呼'); expect(words).toContain('花一点点话费'); expect(step.note!(now({ greeting }))).toMatchObject({ quote: '听得到。', lines: ['这是 fixture-model 回的。'] }); expect(step.note!(now())).toBeNull();
+});
+it('引导、连接说明和随手查里不再说接线不花钱、第一次运行才知道 key 对不对，也不再讲自动保存', () => {
+  const four = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'], words = JSON.stringify([four.map(id => guidedLevel(id)), four.map(id => lookupEntries('DeepSeek', id))]);
+  for (const old of ['接线不花钱', '保存不花钱', '只有点“运行”才花钱', '第一次运行才知道', '自动保存']) expect(words, old).not.toContain(old);
 });
 it('先讲的一段按意思分小段：每段不超过三句，段里没有空行', () => {
   for (const levelId of ['connect-model', 'compose-messages', 'call-tools', 'build-loop']) for (const task of guidedLevel(levelId)!.tasks) {

@@ -1,5 +1,5 @@
 // 第一关“开业第一天”的台词。照抄 docs/plans/browser-only/level-01-redesign-spec.md 第四、八节，要改先改那里。
-// 员工在电话那头上班：应聘是她打进来的，第一次运行才是站长往外拨，所以 key 填错要到那时才知道。
+// 站长先打一次招呼，听到回话才算接通，key 填错当时就知道；线通了，电话响了，才有人来应聘。
 import type { Reaction, Scene } from './lines';
 
 export const levelOneReactions = {

@@ -1,6 +1,7 @@
 // 演示模式的入口：地址怎么写、数据存在哪、页面怎么知道自己在演示里。
 // 演示和学习者的数据完全分开：工作区、画布草稿、教学进度、保存的连接、Skill 可用列表、记忆、派件程序、记住的关卡、选的员工都另起一套名字。
 import { createContext, useContext } from 'react';
+import type { CanvasLearningDraft } from '../workspace/canvas-store';
 
 export const DEMO_STORAGE = {
   // v2：演示改成从头自己搭，以前摆好参考方案的那份不再打开。
@@ -19,6 +20,9 @@ export const DEMO_STORAGE = {
 /** 学习者自己上次打开的关卡记在这里。演示不碰它。 */
 export const LEARNER_SELECTED_LEVEL = 'agent-learning-selected-level';
 
+/** 打开第 1–4 关的一关时用哪张画布：`saved` 是这一关存着的，`passed` 是上一关做完了没有，`staff` 是员工现在的名字。返回 undefined 就和正式模式一样，把上一关自己搭的画布带过来。 */
+export type DemoOpening = (level: { workspaceId: string; levelId: string; saved: CanvasLearningDraft | undefined; passed: boolean; staff: string }) => CanvasLearningDraft | undefined;
+
 export interface DemoEntry {
   /** 现在是不是在演示里。 */
   active: boolean;
@@ -26,6 +30,8 @@ export interface DemoEntry {
   enter(levelId?: string): string;
   /** 退出演示、回到自己学习进度的地址。 */
   exit: string;
+  /** 演示里打开一关时用哪张画布。只有真的在演示里才给。 */
+  opening?: DemoOpening;
   /** 进出演示先问一句再走。页面外壳给；没给就是普通链接。 */
   go?(href: string): void;
 }

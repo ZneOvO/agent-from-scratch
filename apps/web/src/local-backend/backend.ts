@@ -18,6 +18,7 @@ import { SavedConnectionSchema } from './connection-schema';
 import type { LocalConnection } from './connection-schema';
 import { ConnectionSelections } from './connection-selections';
 import { createCredentialVault } from './credential-vault';
+import { greet } from './greeting';
 import { createSessionService } from './session-service';
 import type { SessionHooks, SessionService } from './session-service';
 import { CanvasStore } from './store';
@@ -202,6 +203,14 @@ export function createLocalBackend(options: LocalBackendOptions): LocalBackend {
   route('POST', '/canvas/connection-status', async call => {
     const target = parse(ConnectionTargetSchema, call.body); noSecret(target); connectionScope(target, (await services()).workspaceId);
     return { binding: selections.status(target, vault.service.describe(session.id, target.bindingId)) };
+  });
+  // 第一关任务 1 打招呼：真的调用一次模型。没打通也回 200，原因放在 diagnostics 里；授权照旧留着，充值、等一会儿以后不用重新填 key。
+  route('POST', '/canvas/connection-greet', async call => {
+    const target = parse(ConnectionTargetSchema, call.body); noSecret(target); connectionScope(target, (await services()).workspaceId); connectionUnlocked();
+    const { connection } = selections.require(target);
+    const authorization = unwrap(vault.service.authorize(session.id, target.bindingId, new URL(connection.endpoint).origin));
+    const result = await greet({ host, sessionId: session.id, authorization, connection, signal: call.signal ?? new AbortController().signal });
+    return result.ok ? { ...result, reply: vault.transport.redactor(session.id).redact(result.reply) } : { ...result, diagnostics: redacted(result.diagnostics) };
   });
   route('POST', '/canvas/connection-unbind', async call => {
     const target = parse(ConnectionTargetSchema, call.body); noSecret(target); connectionScope(target, (await services()).workspaceId); connectionUnlocked();
