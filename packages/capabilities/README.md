@@ -69,6 +69,8 @@
 - **工具请求数**：`tools.execute` 各个版本的设置里都没有“每次回复最多几条”这一项（2026-12-21 去掉了 `maxRequests`）。一次运行一共能处理几条由运行引擎按本关的 `maxToolCalls` 管。旧数据里存着的 `maxRequests` 用 `teaching.ts` 的 `dropStaleRequestCap` 在打开时拿掉。
 - **1.0.0 的 `tools.execute`**：先整批检查数量、重复 id、工具名、参数；有一条不合法，整批都不执行，全部返回错误结果。
 - **1.1.0 和 2.0.0 的 `tools.execute`、`messages.appendToolResults`**：自己不执行，转交 `context.tools.executeBatch` / `appendResults`。句柄不存在时报 `TOOL_BATCH_HANDLE` / `TOOL_APPEND_HANDLE`。
+- **`messages.appendToolResults`（2.0.0，画布上叫“本轮新增上下文”）**：只收 LLM Call 的“原始响应”和 Tool Use 的“工具结果”，只交出这一圈新增的几条：她的回复，后面是每条工具结果。1.1.0 的旧版本还多一个 `messages` 输入，交出的是整串。
+- **`state.write` 的三种做法**：`set` 整份换掉；`append` 把一串接在已经存着的那一串后面，没有存过就报错，不当成空的；`delete` 删掉。
 - **模型回复检查**（`primitives.ts:35`，1.1.0 的 `tools.requests` 和 2.0.0 的 `llm.call` 都会走）：被截断（`finishReason` 为 `length`）报 `MODEL_OUTPUT_LENGTH`，来源记为 `limit`；回复不完整报 `MODEL_RESPONSE_INCOMPLETE`；`finishReason` 只接受 `stop` 和 `tool_calls`。
 - **2.0.0 的 `llm.call`**：`messages` 和 `text` 必须恰好给一个；配置里的 `tools` 必须是空数组，工具从 `tools` 端口传入（`teaching.ts:46`、`:61`）。
 - **`llm.call`（1.0.0）**：只调用模型一次。不追加历史，不执行工具。

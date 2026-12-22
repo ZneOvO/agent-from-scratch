@@ -35,7 +35,7 @@ export function fixtureCanvas(levelId: string): CanvasGraph {
   if (levelId === 'call-tools') { edges.pop(); edges.push(e('call-tool', 'call', 'toolRequests', 'tool', 'toolRequests')); return graph(nodes, [...edges.filter(edge => edge.id !== 'call-output'), e('tool-output', 'tool', 'results', 'output', 'toolResults')], true); }
   nodes.push(n('history', 'history.loop'), n('predicate', 'branch.tools'), n('append', 'messages.appendToolResults'));
   return graph(nodes, [...edges.filter(edge => edge.id !== 'compose-call'),
-    e('initial', 'compose', 'messages', 'history', 'initial'), e('history-call', 'history', 'messages', 'call', 'messages'), e('call-predicate', 'call', 'toolRequests', 'predicate', 'toolRequests'), e('history-append', 'history', 'messages', 'append', 'messages'), e('response-append', 'call', 'response', 'append', 'response'), e('results-append', 'tool', 'results', 'append', 'results'), e('append-history', 'append', 'messages', 'history', 'update'),
+    e('initial', 'compose', 'messages', 'history', 'initial'), e('history-call', 'history', 'messages', 'call', 'messages'), e('call-predicate', 'call', 'toolRequests', 'predicate', 'toolRequests'), e('response-append', 'call', 'response', 'append', 'response'), e('results-append', 'tool', 'results', 'append', 'results'), e('append-history', 'append', 'messages', 'history', 'update'),
     // 执行线只接做事的组件：循环历史没人接进来，它就是起点。
     e('c6', 'history', 'next', 'call', 'enter', 'control'), e('c7', 'call', 'next', 'predicate', 'enter', 'control'), e('yes', 'predicate', 'true', 'tool', 'enter', 'control'), e('no', 'predicate', 'false', 'output', 'enter', 'control'), e('repeat', 'tool', 'next', 'history', 'repeat', 'control'),
   ], true);

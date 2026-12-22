@@ -43,7 +43,7 @@ const labels: Record<string, [string, string, CapabilityDefinition['presentation
   requiredCapabilities: ['所需模型能力', '显式要求 streaming、toolCalls 或 jsonOutput；不调用模型探测能力。', 'json'],
   bindings: ['工具执行绑定', '工具名称、稳定 bindingId 与本层参数 schema；固定执行器仍独立校验。', 'json'],
   key: ['状态键', '仅当前 Agent 的显式状态，不读取其他运行的历史。', 'text'],
-  operation: ['状态操作', 'set 需要 value 输入；delete 删除指定状态键。', 'text'],
+  operation: ['状态操作', 'set 需要 value 输入，整份换掉；append 需要 value 输入，接在已经存着的那一串后面；delete 删除指定状态键。', 'text'],
   predicate: ['分支条件', '有限谓词，仅使用 value 输入；不执行 JavaScript。', 'json'],
   messages: ['消息组件配置', '可展开查看 messages.build，包含消息来源与明确历史策略。', 'json'],
   model: ['模型调用配置', '可展开查看一次 llm.call；不追加工具回传或循环。', 'json'],

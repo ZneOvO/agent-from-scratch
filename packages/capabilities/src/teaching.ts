@@ -26,10 +26,10 @@ export const TEACHING_COMPONENTS: readonly TeachingComponent[] = [
   component('llm.call', 'LLM Call', 1, [input('messages', 'messages'), input('text', 'text'), input('tools', 'toolDefinitions'), output('text', 'text'), output('response', 'response'), output('toolRequests', 'toolRequests'), ...control]),
   component('tools.define', '工具定义', 3, [output('tools', 'toolDefinitions')]),
   component('tools.execute', 'Tool Use', 3, [input('toolRequests', 'toolRequests', true), output('results', 'toolResults'), ...control]),
-  component('messages.appendToolResults', '历史回传', 4, [input('messages', 'messages', true), input('response', 'response', true), input('results', 'toolResults', true), output('messages', 'messages')]),
+  component('messages.appendToolResults', '本轮新增上下文', 4, [input('response', 'response', true), input('results', 'toolResults', true), output('messages', 'messages')]),
   component('history.loop', '循环历史', 4, [input('initial', 'messages', true), input('update', 'messages', true), output('messages', 'messages'), input('enter', 'control'), input('repeat', 'control'), output('next', 'control')]),
   component('branch.tools', '是否有工具请求', 4, [input('toolRequests', 'toolRequests', true), output('true', 'control'), output('false', 'control'), input('enter', 'control')]),
-  component('output', '实际输出', 1, [input('text', 'text'), input('toolResults', 'toolResults'), input('messages', 'messages'), input('enter', 'control')])
+  component('output', '实际输出', 1, [input('text', 'text'), input('toolResults', 'toolResults'), input('enter', 'control')])
 ];
 export function teachingComponent(kind: string, version: string): TeachingComponent | undefined { return version === CANVAS_VERSION ? TEACHING_COMPONENTS.find(item => item.kind === kind) : undefined; }
 export function teachingComponentsForLevel(level: 1 | 2 | 3 | 4): TeachingComponent[] { return structuredClone(TEACHING_COMPONENTS.filter(item => item.minimumLevel <= level)); }
@@ -108,9 +108,9 @@ export function teachingRegistrations(primitive: (id: string, title: string, con
       if (!ctx.tools.executeBatch) throw new Error('TOOL_BATCH_HANDLE');
       return { outputs: { results: JSON.parse(JSON.stringify(await ctx.tools.executeBatch(response, response.message.tool_calls, tools.bindings))) }, exit: 'next', stateChanges: [] };
     }),
-    create('messages.appendToolResults', '按原始身份回传历史', EmptyConfig, [['messages', 'messages', true, messages], ['response', 'modelResponse', true, ModelResponseSchema], ['results', 'toolResults', true, results]], [['messages', 'messages', true, messages]], (_config, inputs, ctx) => {
+    create('messages.appendToolResults', '这一圈新增的几条消息', EmptyConfig, [['response', 'modelResponse', true, ModelResponseSchema], ['results', 'toolResults', true, results]], [['messages', 'messages', true, messages]], (_config, inputs, ctx) => {
       if (!ctx.tools.appendResults) throw new Error('TOOL_APPEND_HANDLE');
-      return { outputs: { messages: JSON.parse(JSON.stringify(ctx.tools.appendResults(ModelResponseSchema.parse(inputs.response), messages.parse(inputs.messages), results.parse(inputs.results)))) }, exit: 'next', stateChanges: [] };
+      return { outputs: { messages: JSON.parse(JSON.stringify(ctx.tools.appendResults(ModelResponseSchema.parse(inputs.response), results.parse(inputs.results)))) }, exit: 'next', stateChanges: [] };
     }),
     create('history.read', '读取显式循环历史', StateConfig, [['messages', 'messages', true, messages]], [['messages', 'messages', true, messages]], pass),
     create('branch.tools', '是否有工具请求', EmptyConfig, [['toolRequests', 'modelResponse', true, ModelResponseSchema]], [], (_config, inputs) => ({ outputs: {}, exit: (ModelResponseSchema.parse(inputs.toolRequests).message.tool_calls?.length ?? 0) > 0 ? 'true' : 'false', stateChanges: [] }), ['true', 'false'])

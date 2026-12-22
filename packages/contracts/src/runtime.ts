@@ -84,6 +84,8 @@ export const RunObservationSchema = z.strictObject({ runId: IdSchema, events: z.
 export type RunObservation = z.infer<typeof RunObservationSchema>;
 export const StateChangeSchema = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('set'), key: IdSchema, value: NonSensitiveJsonSchema }),
+  /** 接在已经存着的那一串后面。value 是要接上去的几条，不是整串。没有存过就不能接。 */
+  z.strictObject({ operation: z.literal('append'), key: IdSchema, value: z.array(NonSensitiveJsonSchema) }),
   z.strictObject({ operation: z.literal('delete'), key: IdSchema })
 ]);
 export type StateChange = z.infer<typeof StateChangeSchema>;

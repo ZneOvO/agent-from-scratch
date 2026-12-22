@@ -43,9 +43,14 @@ function expanded(source: SolutionSpec): SolutionSpec {
 /** Follow the imported loop's data/control identity, never array order. Ambiguity is explicit. */
 function canvasSessionLoop(flow: FlowSpec) {
   const one = (nodes: NodeSpec[], label: string) => { if (nodes.length !== 1) throw new Error(`无法唯一定位第四关${label}；请保留一个明确的可复用循环。`); return nodes[0]!; };
-  const append = one(flow.nodes.filter(node => node.kind === 'messages.appendToolResults'), '历史回传');
-  const results = append.inputs.results, response = append.inputs.response, history = append.inputs.messages;
+  const append = one(flow.nodes.filter(node => node.kind === 'messages.appendToolResults'), '本轮新增上下文');
+  // 顺着数据线倒着找：本轮新增上下文 ← Tool Use ← LLM Call ← 循环历史。每一步只能有一个来处。
+  const results = append.inputs.results, response = append.inputs.response;
   const execute = one(flow.nodes.filter(node => node.kind === 'tools.execute' && results?.kind === 'output' && results.nodeId === node.id), '工具执行');
+  const toolRequests = execute.inputs.toolRequests;
+  // 本轮新增上下文里的“原始响应”，也要是这一个 LLM Call 的。
+  const call = one(flow.nodes.filter(node => node.kind === 'llm.call' && toolRequests?.kind === 'output' && toolRequests.nodeId === node.id && response?.kind === 'output' && response.nodeId === node.id), '模型调用');
+  const history = call.inputs.messages;
   const reader = one(flow.nodes.filter(node => node.kind === 'history.read' && history?.kind === 'output' && history.nodeId === node.id), '循环历史');
   const messages = one(flow.nodes.filter(node => node.kind === 'messages.build' && flow.nodes.some(writer => writer.kind === 'state.write' && writer.config.key === reader.config.key && writer.inputs.value?.kind === 'output' && writer.inputs.value.nodeId === node.id)), '初始消息');
   const reachesTool = (start: string) => {
@@ -60,7 +65,7 @@ function canvasSessionLoop(flow: FlowSpec) {
   };
   const branch = one(flow.nodes.filter(node => node.kind === 'branch.tools' && JSON.stringify(node.inputs.toolRequests) === JSON.stringify(execute.inputs.toolRequests) && flow.edges.some(edge => edge.from === node.id && edge.exit === 'true' && reachesTool(edge.to))), '工具判断');
   const finish = one(flow.nodes.filter(node => node.kind === 'finish' && node.inputs.value?.kind === 'output' && response?.kind === 'output' && node.inputs.value.nodeId === response.nodeId), '文本结束出口');
-  return { append, execute, messages, branch, finish };
+  return { append, execute, messages, branch, finish, history: out(reader.id, 'messages') };
 }
 /** Copies the actual executable L04 graph/configuration. No historic messages or credentials travel. */
 export function importBuildLoopToSession(completion: CompletionSnapshot): SolutionSpec {
@@ -79,9 +84,9 @@ export function importBuildLoopExecution(solution: SolutionSpec): SolutionSpec {
 /** Reference wiring preserves all inherited loop nodes; session capabilities are explicitly added. */
 export function sessionRoundReference(source: SolutionSpec, round: SessionRound): SolutionSpec {
   const result = expanded(source), flow = result.agents[0]!.flow;
-  const { messages, append, execute, branch, finish } = flow.nodes.some(node => node.kind === 'history.read') ? canvasSessionLoop(flow) : { messages: flow.nodes.find(node => node.kind === 'messages.build')!, append: flow.nodes.find(node => node.kind === 'messages.appendToolResults')!, execute: flow.nodes.find(node => node.kind === 'tools.execute')!, branch: flow.nodes.find(node => node.kind === 'branch' && node.config.predicate && typeof node.config.predicate === 'object' && !Array.isArray(node.config.predicate) && node.config.predicate.kind === 'hasToolRequests')!, finish: flow.nodes.find(node => node.kind === 'finish')! };
-  if (!messages || !append || !execute || !branch || !finish) throw new Error('需先完成第四关真实工具循环。');
-  const response = (execute.inputs.response ?? execute.inputs.toolRequests)!, history = append.inputs.messages!;
+  const { messages, append, execute, branch, finish, history } = flow.nodes.some(node => node.kind === 'history.read') ? canvasSessionLoop(flow) : { messages: flow.nodes.find(node => node.kind === 'messages.build')!, append: flow.nodes.find(node => node.kind === 'messages.appendToolResults')!, execute: flow.nodes.find(node => node.kind === 'tools.execute')!, branch: flow.nodes.find(node => node.kind === 'branch' && node.config.predicate && typeof node.config.predicate === 'object' && !Array.isArray(node.config.predicate) && node.config.predicate.kind === 'hasToolRequests')!, finish: flow.nodes.find(node => node.kind === 'finish')!, history: flow.nodes.find(node => node.kind === 'messages.appendToolResults')?.inputs.messages };
+  if (!messages || !append || !execute || !branch || !finish || !history) throw new Error('需先完成第四关真实工具循环。');
+  const response = (execute.inputs.response ?? execute.inputs.toolRequests)!;
   const historyReader = history.kind === 'output' ? flow.nodes.find(node => node.id === history.nodeId && node.kind === 'history.read') : undefined;
   const stateKey = history.kind === 'state' ? history.key : historyReader?.config.key;
   const setter = flow.nodes.find(node => node.kind === 'state.write' && node.inputs.value?.kind === 'output' && [append.id, 'session-take-tool'].includes(node.inputs.value.nodeId))

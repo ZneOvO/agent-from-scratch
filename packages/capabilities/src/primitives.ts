@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AssistantMessageSchema, JsonObjectSchema, JsonValueSchema, MessageSchema, ModelResponseSchema, ToolRequestSchema, ToolResultSchema } from '@agent-learning/contracts';
 import type { CapabilityExecutor, JsonValue, StepResult, ToolResult } from '@agent-learning/contracts';
-import { BranchConfig, LoopToolsConfig, MessagesConfig, ModelConfig, parseArguments, StateConfig, ToolsConfig } from './schema';
+import { BranchConfig, LoopToolsConfig, MessagesConfig, ModelConfig, parseArguments, stableJson, StateConfig, ToolsConfig } from './schema';
 
 const messages = z.array(MessageSchema);
 const requests = z.array(ToolRequestSchema);
@@ -48,7 +48,10 @@ export const executeLoopTools: CapabilityExecutor = async (raw, inputs, context)
 };
 export const appendLoopToolResults: CapabilityExecutor = (_config, inputs, context) => {
   if (!context.tools.appendResults) throw protocolFault('TOOL_APPEND_HANDLE', 'Controlled result group append is unavailable.');
-  return step({ messages: context.tools.appendResults(ModelResponseSchema.parse(inputs.response), messages.parse(inputs.messages), results.parse(inputs.results)) });
+  // 1.1.0 这个旧版本交出整串：原来的消息后面接上这一圈新增的几条。已经接过这一圈，就不再接一遍。
+  const history = messages.parse(inputs.messages), added = context.tools.appendResults(ModelResponseSchema.parse(inputs.response), results.parse(inputs.results));
+  const already = history.length >= added.length && stableJson(history.slice(-added.length)) === stableJson(added);
+  return step({ messages: already ? history : [...history, ...added] });
 };
 
 function requestError(id: string, code: string, message: string): ToolResult {
@@ -91,8 +94,13 @@ export const appendToolResults: CapabilityExecutor = (_config, inputs) => {
 
 export const writeState: CapabilityExecutor = (raw, inputs) => {
   const config = StateConfig.parse(raw);
-  const value: JsonValue = config.operation === 'set' ? JsonValueSchema.parse(inputs.value) : null;
-  return { outputs: { value }, exit: 'next', stateChanges: [config.operation === 'set' ? { operation: 'set', key: config.key, value } : { operation: 'delete', key: config.key }] };
+  if (config.operation === 'delete') return { outputs: { value: null }, exit: 'next', stateChanges: [{ operation: 'delete', key: config.key }] };
+  if (config.operation === 'append') {
+    const value = z.array(JsonValueSchema).parse(inputs.value);
+    return { outputs: { value }, exit: 'next', stateChanges: [{ operation: 'append', key: config.key, value }] };
+  }
+  const value: JsonValue = JsonValueSchema.parse(inputs.value);
+  return { outputs: { value }, exit: 'next', stateChanges: [{ operation: 'set', key: config.key, value }] };
 };
 
 export const branch: CapabilityExecutor = (raw, inputs) => {
