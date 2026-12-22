@@ -54,6 +54,9 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+/** 自动调整做完没有通知了，测试看存下来的记录。 */
+const upgraded = (load: () => Promise<CanvasLearningDraft>) => waitFor(async () => expect((await load()).outputBudgetMigration?.state).toBe('upgraded'));
+
 async function openWorkbench(levelId: string, tokens: number[], legacy = false, automatic = false, suspended = false, task = 2, checked?: CanvasLearningDraft['outputBudgetMigration']) {
   const store = new CanvasWorkspaceStore(), h = connectionFixture(officialConnection(), [officialConnection()]);
   const upstream = inheritedDocument(tokens), before = structuredClone(upstream);
@@ -188,6 +191,18 @@ it('shared declaration form follows the real restored graph after undo instead o
   expect((await load()).graph.nodes.find(n=>n.kind==='tools.define')!.config.tools).toEqual(expect.arrayContaining([expect.objectContaining({function:expect.objectContaining({description:'before undo'})})]));
 });
 
+it('pressing Run first saves an unsaved edit in the open details; an edit that cannot be saved stops the run and says why', async () => {
+  const { view, load, openModel, saveModel, h } = await openWorkbench('connect-model', [256]);
+  await openModel('model-0'); await saveModel();
+  const run = view.getByRole('button', { name: '运行' }); await waitFor(() => expect(run.hasAttribute('disabled')).toBe(false));
+  const tokens = async () => (await load()).graph.nodes.find(n => n.id === 'model-0')!.config.maxOutputTokens;
+  await openModel('model-0'); const calls = h.calls.length;
+  fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '0' } }); fireEvent.click(run);
+  await waitFor(() => expect(view.container.querySelector('aside[data-panel="inspector"] .detail-footer')?.textContent).toContain('1–')); expect(await tokens()).toBe(256); expect(h.calls.length).toBe(calls);
+  fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '128' } }); fireEvent.click(run);
+  await waitFor(async () => expect(await tokens()).toBe(128)); await waitFor(() => expect(h.calls.length).toBeGreaterThan(calls));
+});
+
 it('a rejected component persistence barrier changes neither graph nor authorization', async () => {
   const { view, store, load, openModel, h } = await openWorkbench('connect-model', [512, 512]);
   await openModel('model-0'); await store.flush(); const before = await load(), calls = [...h.calls];
@@ -254,7 +269,24 @@ it('stages, cancels, adopts and undoes exactly one old instance and its policy, 
   fireEvent.click(view.getByRole('button',{name:'恢复默认值（32768）'}));
   expect((view.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('32768');
   expect((await load()).graph).toEqual(original.graph);
+  // 关掉就自动保存，不用点“保存修改”（experience-interview.md 第四节第 11 条）。撤销能退回去。
   fireEvent.click(view.getByRole('button',{name:'关闭'}));
+  await waitFor(async()=>expect((await load()).budgetPolicy).toBe(CANVAS_CURRENT_BUDGET));
+  expect((await load()).graph.nodes.filter(n=>n.kind==='llm.call').map(n=>n.config.maxOutputTokens)).toEqual([32768,128]);
+  await waitFor(()=>expect(view.queryByRole('button',{name:'关闭组件详情'})).toBeNull());
+  fireEvent.click(view.getByRole('button',{name:'撤销'}));
+  await waitFor(async()=>expect((await load()).budgetPolicy).toBe(CANVAS_LEGACY_BUDGET));
+  expect((await load()).graph).toEqual(original.graph);
+  await openModel('model-0');
+  expect((view.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('256');
+  // 填的值存不上：留在详情里说原因，可以接着改，也可以不要这次修改。
+  fireEvent.change(view.getByLabelText('单次回复上限'),{target:{value:'0'}});
+  fireEvent.click(view.getByRole('button',{name:'关闭组件详情'}));
+  expect((await view.findByText(/^这处修改没存上：/)).textContent).toContain('1–');
+  fireEvent.click(view.getByRole('button',{name:'继续编辑'})); expect((view.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('0');
+  fireEvent.click(view.getByRole('button',{name:'关闭组件详情'})); await view.findByText(/^这处修改没存上：/);
+  fireEvent.click(view.getByRole('button',{name:'放弃修改'}));
+  await waitFor(()=>expect(view.queryByRole('button',{name:'关闭组件详情'})).toBeNull()); expect((await load()).graph).toEqual(original.graph);
   await openModel('model-0');
   expect((view.getByLabelText('单次回复上限') as HTMLInputElement).value).toBe('256');
   fireEvent.click(view.getByRole('button',{name:'恢复默认值（32768）'}));
@@ -296,37 +328,31 @@ it('rejects an adopted configuration on failed save without changing values, pol
   expect((await load()).budgetPolicy).toBe(original.budgetPolicy); expect((await load()).graph).toEqual(original.graph); expect(h.calls).toEqual(calls);
 });
 
-it.each([['connect-model', 512], ['compose-messages', 1024], ['call-tools', 512], ['build-loop', 2048]] as const)('automatically migrates %s after recovery and persists a reopenable inverse patch', async (level, tokens) => {
+it.each([['connect-model', 512], ['compose-messages', 1024], ['call-tools', 512], ['build-loop', 2048]] as const)('automatically migrates %s after recovery, says nothing about it, and does not migrate again on reopening', async (level, tokens) => {
   const { view, props, load, store } = await openWorkbench(level, [tokens], true, true);
-  await view.findByRole('button', { name: '改回原来的值' });
-  await waitFor(async () => expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(32768));
-  expect((await load()).outputBudgetMigration?.state).toBe('upgraded'); await store.flush(); view.unmount();
+  await upgraded(load);
+  expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(32768);
+  expect((await load()).outputBudgetMigration?.changes).toEqual([{ nodeId: 'model-0', tokens }]);
+  // 调好了不通知（experience-interview.md 第四节第 8 条）。
+  expect(view.queryByText(/单次回复上限已调到/)).toBeNull(); expect(view.queryByRole('region', { name: '回复上限调整提示' })).toBeNull();
+  await store.flush(); const stored = await load(); view.unmount();
   const reopened = render(<CanvasWorkbench {...props} />);
-  const undo = await reopened.findByRole('button', { name: '改回原来的值' });
-  await waitFor(() => expect(undo.hasAttribute('disabled')).toBe(false));
-  fireEvent.click(undo);
-  await waitFor(async () => expect((await load()).outputBudgetMigration?.state).toBe('undone'));
-  expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(tokens);
-  reopened.unmount(); const again = render(<CanvasWorkbench {...props} />);
-  await again.findByText(/已改回原来的值/);
-  expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(tokens);
+  await waitFor(() => expect(reopened.container.querySelector('.canvas-workbench')).toBeTruthy());
+  await act(async () => { await Promise.resolve(); });
+  expect(reopened.queryByText(/单次回复上限已调到/)).toBeNull(); expect(await load()).toEqual(stored);
 });
 
-it('上一版默认的 8192 换成现在的默认值，自己改过的不动；上一版关掉过提示，这次照样说一声', async () => {
+it('上一版默认的 8192 换成现在的默认值，自己改过的不动，换好了不通知', async () => {
   const identity = `${workspaceId}/connect-model`;
-  localStorage.setItem(`agent-learning-budget-notice-dismissed:${identity}:upgraded`, '1');
   const { view, load } = await openWorkbench('connect-model', [8192, 4096], false, true, false, 2, { version: 'working-output-8192-v1', identity, state: 'upgraded', changes: [], previousPolicy: null, expectedSemantic: '' });
-  await view.findByText(/单次回复上限已调到 32768/);
   const tokens = async () => (await load()).graph.nodes.filter(n => n.kind === 'llm.call').map(n => n.config.maxOutputTokens);
   await waitFor(async () => expect(await tokens()).toEqual([32768, 4096]));
-  fireEvent.click(view.getByRole('button', { name: '整理布局' }));
-  const undo = view.getByRole('button', { name: '改回原来的值' }); await waitFor(() => expect(undo.hasAttribute('disabled')).toBe(false)); fireEvent.click(undo);
-  await waitFor(async () => expect(await tokens()).toEqual([8192, 4096]));
+  expect(view.queryByText(/单次回复上限已调到/)).toBeNull();
 });
 
-it('budget undo preserves later real input and layout edits, while a later semantic edit visibly invalidates it', async () => {
+it('after the automatic migration, later input, layout and limit edits are the learner\'s own and stay', async () => {
   const { view, load, openModel } = await openWorkbench('build-loop', [512], true, true);
-  await view.findByRole('button', { name: '改回原来的值' });
+  await upgraded(load);
   fireEvent.click(view.getByRole('button', { name: '整理布局' }));
   // 通关以后从输入组件的详情里写自己的信。
   fireEvent.click(view.container.querySelector('[data-node-id="user"] .canvas-node-inspect')!);
@@ -334,14 +360,12 @@ it('budget undo preserves later real input and layout edits, while a later seman
   fireEvent.change(view.getByLabelText('你的信'), { target: { value: 'later real input' } });
   fireEvent.click(within(view.container.querySelector('.task-settings-dialog')!).getByRole('button', { name: '关闭' }));
   fireEvent.click(view.getByRole('button', { name: '关闭组件详情' }));
-  const later = await load();
-  await waitFor(() => expect(view.getByRole('button', { name: '改回原来的值' }).hasAttribute('disabled')).toBe(false));
-  fireEvent.click(view.getByRole('button', { name: '改回原来的值' }));
-  await waitFor(async () => expect((await load()).outputBudgetMigration?.state).toBe('undone'));
-  expect((await load()).currentInput).toBe('later real input'); expect((await load()).editorState.positions).toEqual(later.editorState.positions);
+  await waitFor(async () => expect((await load()).currentInput).toBe('later real input'));
+  expect((await load()).outputBudgetMigration?.state).toBe('upgraded');
   await openModel('model-0'); fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '256' } });
   fireEvent.click(view.getByRole('button', { name: '保存修改' }));
   await waitFor(async () => expect((await load()).graph.nodes.find(n => n.id === 'model-0')!.config.maxOutputTokens).toBe(256));
+  expect((await load()).outputBudgetMigration?.state).toBe('invalidated');
 });
 
 it('defers under tutorial/startup-unknown and survives save failure without a successful marker', async () => {
@@ -355,7 +379,7 @@ it('defers under tutorial/startup-unknown and survives save failure without a su
   await act(async () => release({ run: null })); await view.findByText('migration-fixture-disk-failure');
   expect((await load()).outputBudgetMigration).toBeUndefined(); expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(512);
   fireEvent.click(view.getByRole('button', { name: '重试调整回复上限' }));
-  await view.findByRole('button', { name: '改回原来的值' }); expect((await load()).outputBudgetMigration?.state).toBe('upgraded');
+  await upgraded(load); expect(view.queryByRole('button', { name: '重试调整回复上限' })).toBeNull();
 });
 
 it('a late actual run lock rejects delayed automatic persistence; retry and ordinary canvas undo retain the processed marker', async () => {
@@ -373,7 +397,7 @@ it('a late actual run lock rejects delayed automatic persistence; retry and ordi
   await act(async () => release()); await view.findByText('草稿或运行锁已变化，未保存旧配置。');
   expect(await new CanvasWorkspaceStore().load(workspaceId, 'connect-model')).toEqual(original);
   view.rerender(<CanvasWorkbench {...props} interactionSuspended={false} />);
-  fireEvent.click(view.getByRole('button', { name: '重试调整回复上限' })); await view.findByRole('button', { name: '改回原来的值' });
+  fireEvent.click(view.getByRole('button', { name: '重试调整回复上限' })); await upgraded(load);
   await waitFor(() => expect(view.getByRole('button', { name: '撤销' }).hasAttribute('disabled')).toBe(false));
   const leavingAfterCommit = new Event('beforeunload', { cancelable: true });
   fireEvent(window, leavingAfterCommit); expect(leavingAfterCommit.defaultPrevented).toBe(false);
@@ -382,8 +406,8 @@ it('a late actual run lock rejects delayed automatic persistence; retry and ordi
   await waitFor(async () => expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(512));
   expect((await load()).budgetPolicy).toBe(CANVAS_LEGACY_BUDGET); expect((await load()).outputBudgetMigration?.state).toBe('invalidated');
   await store.flush(); view.unmount(); const reopened = render(<CanvasWorkbench {...props} interactionSuspended={false} />);
-  // The undo can no longer apply and asks nothing of the learner, so no notice comes back.
-  await waitFor(() => expect(reopened.container.querySelector('.canvas-workbench')).toBeTruthy()); expect(reopened.queryByRole('button', { name: '改回原来的值' })).toBeNull();
+  // 撤销过的不会再被自动调一次，也没有通知。
+  await waitFor(() => expect(reopened.container.querySelector('.canvas-workbench')).toBeTruthy()); expect(reopened.queryByRole('button', { name: '重试调整回复上限' })).toBeNull();
   expect((await load()).graph.nodes.find(n => n.kind === 'llm.call')!.config.maxOutputTokens).toBe(512);
 });
 
