@@ -8,10 +8,12 @@ const everything = (page: Page) => page.evaluate(async () => {
   for (const { name } of await indexedDB.databases()) { const db = await new Promise<IDBDatabase>(resolve => { const open = indexedDB.open(name!); open.onsuccess = () => resolve(open.result); }); for (const table of db.objectStoreNames) parts.push(JSON.stringify(await new Promise(resolve => { const all = db.transaction(table).objectStore(table).getAll(); all.onsuccess = () => resolve(all.result); }))); db.close(); }
   return parts.join('\n');
 });
+/** 开着组件详情时引导缩成一条，步骤下面摘出来的话、进下一个任务的按钮，都要展开才看得到。 */
+async function unfoldGuide(page: Page) { const strip = page.locator('.guide-strip'); if (await strip.count() && await strip.getAttribute('aria-expanded') !== 'true') await strip.click(); }
 /** 画布关做完一个任务，进下一个。开着组件详情时引导缩成顶上一条，要先点开它；没开详情时按钮就在引导里。 */
 async function nextCanvasTask(page: Page, task: string, next: string) {
   await expect(page.locator('.guide-announce')).toContainText(`${task} 完成`, { timeout: 60_000 });
-  const strip = page.locator('.guide-strip'); if (await strip.count()) await strip.click();
+  await unfoldGuide(page);
   await button(page, next).click();
 }
 /** 演示第一关：一路点“帮我做这一步”，直到盖上大章。 */
@@ -86,7 +88,9 @@ test('第三关演示：从第二关搭好的六样开始，先听听她怎么�
   const done = (task: string, next: string) => nextCanvasTask(page, task, next);
   // 导入：没有借阅单，回放里她说自己打不开链接，只能凭印象答。
   await help('把工牌上登记单的格式要求删掉'); await help('点“运行”，听听她怎么答'); await expect(page.locator('.letter-results')).toContainText('打不开链接', { timeout: 60_000 });
-  await help('看看她这次收到了什么');
+  await help('看看她这次收到了什么'); await help('把消息那一段合成一组'); await expect(page.locator('.canvas-group-card')).toContainText('叠好的消息');
+  // 这一步替做两下：先展开看看，再收起来。
+  await help('双击这一组，看看里面，再收起来'); await expect(page.locator('.canvas-group-frame')).toBeVisible(); await help('双击这一组，看看里面，再收起来');
   await done('导入', '下一个任务：借阅单');
   await expect(page.getByRole('region', { name: '问题清单' })).toContainText('她没看过资料就答');
   await help('放上“工具定义”'); await help('填好借阅单，点“确认工具定义”'); await help('把借阅单交给电话线'); await help('让她能填单子');
@@ -113,20 +117,22 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
   // 导入：第三关的方案，跑腿的只取回一份就停了，资料原样放到出口。
   await help('点“运行”，听听她怎么答'); await help('在取回的资料里找“见另一份”那句');
   // 摘录是从这次运行的记录里取的：取回的原文里写着下一份网址的那一段。
-  await expect(page.locator('.guide-note blockquote')).toContainText('《转寄单填写说明》');
+  await unfoldGuide(page); await expect(page.locator('.guide-note blockquote')).toContainText('《转寄单填写说明》');
   await help('看看她被叫了几次');
   await done('导入', '下一个任务：递回她手上');
   await expect(page.getByRole('region', { name: '问题清单' })).toContainText('一趟不够');
   await help('放上“历史回传”'); await help('接上原来的消息'); await help('接上她的回复'); await help('接上取回的资料'); await help('删掉取回的资料直通出口的线'); await help('把新的消息放到出口');
-  await help('定起点'); await again('接执行线'); await help('点“运行”，看看出口这回放了什么');
+  // 没有判断和转圈，只有数据线，一根执行线都不用接。
+  await help('点“运行”，看看出口这回放了什么');
   await done('任务 1', '下一个任务：看完再回');
   await help('放上“是否有工具请求”'); await help('放上“循环历史”'); await help('把原来的消息交给循环历史'); await help('从循环历史交给电话线'); await help('从循环历史交给历史回传');
   await help('把接好资料的消息交回循环历史'); await help('让判断看她填没填单子'); await help('删掉历史回传连到出口的线'); await help('把她的回信放到出口');
-  await again('把循环历史和判断接进执行线'); await help('让历史回传转回循环历史'); await help('点“运行”，看看出口这回放了什么');
+  // 有了岔路，先运行一次，编译说先后得自己定；再把执行线一根根接上。
+  await help('先点“运行”试试'); await again('接执行线'); await help('让 Tool Use 转回循环历史'); await help('点“运行”，看看出口这回放了什么');
   await done('任务 2', '下一个任务：查完再查');
   await help('点“运行”，这回信里只有一个网址'); await help('看看第二张单子上的网址是哪来的');
   // 三行并排：信里给的、第 1 次取回的资料里写着的、第 2 次她填的单子。
-  await expect(page.locator('.guide-note dt')).toHaveText(['信里给的', '第 1 次取回的资料里写着', '第 2 次她填的单子']);
+  await unfoldGuide(page); await expect(page.locator('.guide-note dt')).toHaveText(['信里给的', '第 1 次取回的资料里写着', '第 2 次她填的单子']);
   await done('任务 3', '下一个任务：顺着查到底');
   await help('点“运行”，和导入那次比一比'); await expect(page.getByRole('region', { name: '前后对照' })).toContainText('导入那次', { timeout: 60_000 });
   await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');

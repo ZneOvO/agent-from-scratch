@@ -501,7 +501,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     if (guideStep.look === 'changes' && tab === 'project' && projectView === 'changes') look('changes');
     // 第十关：会话页上看得到派过帮手的那一趟的时间线。
     if (guideStep.look === 'timeline' && timelineShown) look('timeline');
-  }, [tab, contextShown, timelineShown, projectView, guideStep?.look, guideView?.number, state.canEdit, tutorialBlocked]);
+    // 正在自动调整或者保存设置时记不上（saveGuide 直接退回）：存完了再看一次。不然一打开就停在要看的那一页，这一步永远不打勾。
+  }, [tab, contextShown, timelineShown, projectView, guideStep?.look, guideView?.number, state.canEdit, tutorialBlocked, migrationBusy, saving]);
   // 先照现在的样子跑一次：走到这一步以后，正常跑完的第一次记下来，留给后面对照。有指定的信就只认用这封信跑的。
   // 工作台满了停下的那次也算（第十关导入：她一个人读三本，读到第三本超出窗口，这趟停下，正是要看的）。
   const trialStep = guideStep?.trial ?? null;

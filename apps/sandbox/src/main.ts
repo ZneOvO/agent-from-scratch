@@ -11,10 +11,16 @@ const INDEX_URL = new URL(`${import.meta.env.BASE_URL}pyodide/`, location.href).
 interface Warm { worker: Worker; ready: Promise<string | null> }
 let warm: Warm | null = null;
 
+/**
+ * Worker 自己只有这几行，真正的脚本用动态 import() 引进来。
+ * 不写成静态 import：新版浏览器（见于 Edge 159）把 Worker 里静态引入的脚本也按 CSP 的 worker-src 查，我们只许 blob:，就被拦下了；
+ * 动态引入的按 script-src 查，沙箱自己的脚本本来就许。引入要等一会儿，这段时间来的消息先存着，脚本装好以后按先后交给它。
+ */
+const bootstrap = (url: string) => `const early = []; self.onmessage = event => early.push(event);
+import(${JSON.stringify(url)}).then(() => { for (const event of early) self.onmessage(event); }, error => self.postMessage({ kind: 'init-failed', message: String(error?.message ?? error) }));`;
 /** 新建一个 Worker 并开始加载。用 blob 地址创建，Worker 才会继承这个页面的 CSP。ready 给出加载失败的原因，成功是 null。 */
 function prepare(): Warm {
-  const source = `import ${JSON.stringify(new URL(workerUrl, location.href).href)};`;
-  const blobUrl = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+  const blobUrl = URL.createObjectURL(new Blob([bootstrap(new URL(workerUrl, location.href).href)], { type: 'text/javascript' }));
   const worker = new Worker(blobUrl, { type: 'module' });
   const ready = new Promise<string | null>(resolve => {
     worker.addEventListener('message', (event: MessageEvent<WorkerReply>) => {
