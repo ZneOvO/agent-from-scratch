@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { fixtureCanvas, fixtureEditor } from '../../../../../tests/fixtures/canvas';
 import { canvasBudgetLimits } from '../../../../../packages/levels/src';
 import { ComponentDetails } from './ComponentDetails';
@@ -70,19 +70,48 @@ it('as a panel it holds no modal, closes on Escape, and keeps itself open for lo
   // Focus that already moved elsewhere is not pulled back; focus left nowhere returns to the opener.
   view.unmount(); expect(document.activeElement).toBe(trigger); showModal.mockRestore(); trigger.remove();
 });
-it('as a panel it reports unapplied edits, asks before leaving them, and follows a tab request without losing them', () => {
-  const p = props('system'), dirty = vi.fn(), leave = { discard: vi.fn(), stay: vi.fn() };
+it('as a panel it reports unapplied edits, says why a save on leaving failed, and follows a tab request without losing them', () => {
+  const p = props('system'), dirty = vi.fn(), leave = { reason: '系统提示太长了。', discard: vi.fn(), stay: vi.fn() };
   const ui = (extra: Partial<ComponentDetailsProps> = {}) => <ComponentDetails {...p} presentation="panel" onDirtyChange={dirty} {...extra} />;
   const view = render(ui()); expect(dirty).toHaveBeenLastCalledWith(false);
   fireEvent.change(view.getByRole('textbox', { name: '系统提示' }), { target: { value: 'typed here' } });
-  expect(dirty).toHaveBeenLastCalledWith(true); expect(view.getByText('有修改还没保存')).toBeTruthy();
+  expect(dirty).toHaveBeenLastCalledWith(true); expect(view.getByText('有修改，关掉时自动保存')).toBeTruthy();
   view.rerender(ui({ request: { tab: 'latest' } })); expect(view.getByRole('tab', { name: '本轮详情' }).getAttribute('aria-selected')).toBe('true');
   view.rerender(ui({ request: { tab: 'configuration' }, leavePrompt: leave }));
   expect((view.getByRole('textbox', { name: '系统提示' }) as HTMLTextAreaElement).value).toBe('typed here');
-  expect(view.queryByRole('button', { name: '保存修改' })).toBeNull();
+  expect(view.queryByRole('button', { name: '保存修改' })).toBeNull(); expect(view.getByRole('alert').textContent).toBe('这处修改没存上：系统提示太长了。');
   fireEvent.click(view.getByRole('button', { name: '继续编辑' })); expect(leave.stay).toHaveBeenCalledTimes(1);
   fireEvent.click(view.getByRole('button', { name: '放弃修改' })); expect(leave.discard).toHaveBeenCalledTimes(1);
   view.unmount(); expect(dirty).toHaveBeenLastCalledWith(false);
+});
+it('离开前外面可以替学习者存上（第 11 条）：存上了给空串，存不上给原因并翻回配置页', async () => {
+  const p = props('call'), saver: NonNullable<ComponentDetailsProps['saver']> = { current: null }, commit = vi.fn(() => ({ ok: true as const }));
+  const view = render(<ComponentDetails {...p} presentation="panel" saver={saver} onRequestCommit={commit} />);
+  fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '0' } });
+  fireEvent.click(view.getByRole('tab', { name: '本轮详情' }));
+  let reason = ''; await act(async () => { reason = await saver.current!(); });
+  expect(reason).not.toBe(''); expect(commit).not.toHaveBeenCalled();
+  expect(view.getByRole('tab', { name: '配置' }).getAttribute('aria-selected')).toBe('true'); expect(view.getByText(reason)).toBeTruthy();
+  fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '1024' } });
+  await act(async () => { reason = await saver.current!(); });
+  expect(reason).toBe(''); expect(commit).toHaveBeenCalledTimes(1); expect(view.getByText('已保存。')).toBeTruthy();
+  // 运行中存不了，说清楚。
+  fireEvent.change(view.getByLabelText('单次回复上限'), { target: { value: '512' } });
+  view.rerender(<ComponentDetails {...p} presentation="panel" saver={saver} onRequestCommit={commit} locked />);
+  await act(async () => { reason = await saver.current!(); });
+  expect(reason).toContain('运行中'); expect(commit).toHaveBeenCalledTimes(1);
+  view.unmount(); expect(saver.current).toBeNull();
+});
+it('画布上标了的问题，打开详情就列出来，两页都看得到（第 9、14 条）', () => {
+  const p = props('call');
+  const view = render(<ComponentDetails {...p} presentation="panel" issues={[{ run: false, text: 'LLM Call 左边的“消息列表”还没连线。' }]} />);
+  expect(view.getByRole('alert', { name: '这个组件要处理的问题' }).textContent).toContain('这个组件有 1 处要改');
+  expect(view.getByText('LLM Call 左边的“消息列表”还没连线。')).toBeTruthy();
+  fireEvent.click(view.getByRole('tab', { name: '本轮详情' })); expect(view.getByText('LLM Call 左边的“消息列表”还没连线。')).toBeTruthy();
+  view.rerender(<ComponentDetails {...p} presentation="panel" issues={[{ run: true, title: '这次没跑完：调用模型的次数用完了', text: '每次运行能调用模型的次数有上限。', steps: ['把次数调高。'] }]} />);
+  const block = view.getByRole('alert', { name: '这个组件要处理的问题' });
+  expect(block.dataset.kind).toBe('run'); expect(block.textContent).toContain('这次运行在这个组件上出了问题'); expect(block.textContent).toContain('把次数调高。');
+  view.rerender(<ComponentDetails {...p} presentation="panel" issues={[]} />); expect(view.queryByRole('alert', { name: '这个组件要处理的问题' })).toBeNull();
 });
 it('as a panel it follows canvas changes to its node while nothing is typed, and never overwrites typed text', () => {
   const p = props('system'), view = render(<ComponentDetails {...p} presentation="panel" />);

@@ -1,5 +1,5 @@
 export { ComponentDetails } from './ComponentDetails';
-export type { ComponentDetailsProps } from './ComponentDetails';
+export type { ComponentDetailsProps, ComponentIssue } from './ComponentDetails';
 export { configurationDraft, configurationRequest, configurationCommitIsSemantic, applyConfigurationCommit } from './configuration';
 export type { ConfigurationCommitRequest, ConfigurationCommitResult, SharedConfigurationSummary, SharedSettingsSection } from './configuration';
 export { RunDetailReader } from './run-detail-reader';

@@ -67,10 +67,19 @@ it('renders historical execution failure separately from preflight configuration
   p.reconcile(null, 'failed', 0, [issue]);
   const props = { ...value, documentKey: 'failure-label', level: 1 as const, onChange: vi.fn(), diagnostics: [{ ...issue, nodeId: 'model' }] };
   const view = render(<TeachingCanvas {...props} runtime={p.snapshot()} />);
-  expect(view.container.querySelector('.component-status')?.textContent).toBe('执行失败');
+  expect(view.container.querySelector('.component-status')?.textContent).toBe('执行失败 · 双击查看');
   expect(view.container.querySelector('.component-status')?.getAttribute('data-diagnostic')).toBe('false');
+  // 运行时在它身上出的错，没有运行投影（比如报错是工作台按“停在哪个组件”挂上来的）也标成执行失败。
+  view.rerender(<TeachingCanvas {...props} />);
+  expect(view.container.querySelector<HTMLElement>('.canvas-node')?.dataset.state).toBe('failed');
   view.rerender(<TeachingCanvas {...props} diagnostics={[{ ...issue, nodeId: 'model', source: 'configuration' }]} />);
-  expect(view.container.querySelector('.component-status')?.textContent).toBe('配置需检查');
+  expect(view.container.querySelector('.component-status')?.textContent).toBe('需检查 · 双击查看');
+  // 只是提醒的不标（experience-interview.md 第四节第 9 条）。
+  for (const severity of ['warning', 'info'] as const) {
+    view.rerender(<TeachingCanvas {...props} diagnostics={[{ ...issue, nodeId: 'model', source: 'configuration', severity }, { ...issue, nodeId: 'model', severity }]} />);
+    expect(view.container.querySelector('.component-status')?.textContent).toBe('本轮未执行');
+    expect(view.container.querySelector<HTMLElement>('.canvas-node')?.dataset.diagnostic).toBe('false');
+  }
   const unknown = new RuntimeProjector(p.scope, 'unknown-failure', map, 'failed'); unknown.reconcile(null, 'failed', 0, [{ ...issue, nodeId: undefined }]);
   view.rerender(<TeachingCanvas {...props} diagnostics={[{ ...issue, nodeId: undefined }]} runtime={unknown.snapshot()} />);
   expect(view.container.querySelector('.component-status')?.textContent).toBe('本轮未执行');
