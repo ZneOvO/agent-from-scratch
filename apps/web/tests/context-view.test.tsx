@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Message, ModelRequest, ModelResponse } from '@agent-learning/contracts';
 import { ContextView, UsageLine } from '../src/context/ContextView';
 import type { ContextCall } from '../src/context/ContextView';
+import { SHORT_LETTER_TOKENS } from '../src/levels/canvas/lookup';
 
 afterEach(cleanup);
 const request = (messages: Message[]): ModelRequest => ({ bindingId: 'model', messages, maxOutputTokens: 100, tools: [], requiredCapabilities: [] });
@@ -54,5 +55,20 @@ describe('用量一行', () => {
   it('服务没返回用量时写“约”，并说明是估的', () => {
     render(<UsageLine calls={[{ request: request([user]), response: response(null) }]} />);
     expect(screen.getByTestId('usage-line').textContent).toMatch(/输入 约 3 token.*按字数估的/);
+  });
+});
+
+describe('“token 用量”的问号', () => {
+  const line = () => { HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; }; render(<UsageLine calls={[{ request: request([user]), response: { message: { role: 'assistant', content: '好' }, finishReason: 'stop', usage: usage(47, 202) } as unknown as ModelResponse }]} />); return screen.getByRole('button', { name: '说明：token 用量' }); };
+  const more = () => screen.queryByRole('button', { name: SHORT_LETTER_TOKENS.title }), answer = () => screen.queryByRole('dialog', { name: SHORT_LETTER_TOKENS.title });
+  it('底下的链接点开“信很短，怎么算几十个 token”，关掉以后说明不会又自己弹出来', () => {
+    const mark = line(); expect(more()).toBeNull(); fireEvent.click(mark); fireEvent.click(more()!);
+    expect(screen.queryByRole('tooltip')).toBeNull(); for (const words of [SHORT_LETTER_TOKENS.text, ...SHORT_LETTER_TOKENS.more!]) expect(answer()!.textContent).toContain(words);
+    fireEvent.click(within(answer()!).getByRole('button', { name: '知道了' })); expect(answer()).toBeNull(); expect(document.activeElement).toBe(mark); expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+  it('只用键盘也走得到：焦点移到链接上，说明不收；回车点开；按 Esc 收起说明', () => {
+    const mark = line(); act(() => mark.focus()); expect(screen.getByRole('tooltip').textContent).toContain('输入也常有几十个'); act(() => more()!.focus()); expect(more()).toBeTruthy();
+    fireEvent.keyDown(more()!, { key: 'Escape' }); expect(more()).toBeNull(); expect(document.activeElement).toBe(mark);
+    act(() => mark.blur()); act(() => mark.focus()); fireEvent.keyDown(more()!, { key: 'Enter' }); expect(answer()).toBeTruthy();
   });
 });

@@ -5,12 +5,15 @@ import { clipBox, placeCoach } from './coach-place';
 import type { CoachPlace } from './coach-place';
 import './coach.css';
 
+export interface CoachMore { readonly label: string; open(): void }
 export interface CoachBubbleProps {
   /** 指着谁。每次都现找，设置面板重画以后也认得。找不到、看不见，气泡就先收着。 */
   target(): Element | null;
   kicker?: string | undefined;
   title: string;
   lines: readonly string[];
+  /** 正文下面的一个链接，点了去看更长的那一篇。那一篇开着时气泡先收着，关了再出来。 */
+  more?: CoachMore | undefined;
   /** 底下一排按钮。 */
   children?: ReactNode;
   /** 按 Esc 走这里。不写就不拦 Esc。 */
@@ -45,7 +48,7 @@ function bringIntoView(element: Element): void {
  * 贴着某一栏的小气泡（docs/plans/browser-only/guide-popups-spec.md 第二节）：介绍这一栏，或者叫人看这一处。
  * 不挡页面，开着时照样能填。被指着的那一块描上边。画在 body 上；那一栏在模态弹窗里时，画在那个弹窗里，不然点不到。
  */
-export function CoachBubble({ target, kicker, title, lines, children, close, focus = false }: CoachBubbleProps) {
+export function CoachBubble({ target, kicker, title, lines, more, children, close, focus = false }: CoachBubbleProps) {
   const bubble = useRef<HTMLDivElement>(null), latest = useRef({ target, close }), tick = useRef(() => {});
   latest.current = { target, close };
   const [place, setPlace] = useState<(CoachPlace & { host: Element }) | null>(null), visible = useRef(false); visible.current = place !== null;
@@ -81,11 +84,12 @@ export function CoachBubble({ target, kicker, title, lines, children, close, foc
   return createPortal(<div ref={bubble} className="coach-bubble" role="dialog" aria-label={`介绍：${title}`} data-side={place.side} style={{ left: place.left, top: place.top, '--coach-arrow': `${place.arrow}px` } as React.CSSProperties}
     onKeyDown={event => event.stopPropagation()}>
     <div aria-live="polite" aria-atomic="true">{kicker && <small>{kicker}</small>}<h4>{title}</h4>{lines.map(line => <p key={line}>{line}</p>)}</div>
+    {more && <button type="button" className="coach-more" onClick={more.open}>{more.label}</button>}
     {children && <footer>{children}</footer>}
   </div>, place.host);
 }
 
-export interface CoachStop { readonly key: string; readonly title: string; readonly lines: readonly string[] }
+export interface CoachStop { readonly key: string; readonly title: string; readonly lines: readonly string[]; readonly more?: CoachMore }
 export interface CoachTourProps {
   stops: readonly CoachStop[];
   /** 现在介绍到第几个，从 0 数。 */
@@ -100,7 +104,7 @@ export interface CoachTourProps {
 export function CoachTour({ stops, at, find, go, finish, focus = false }: CoachTourProps) {
   const stop = stops[at]; if (!stop) return null;
   const last = at === stops.length - 1;
-  return <CoachBubble target={() => find(stop.key)} kicker={`${at + 1} / ${stops.length}`} title={stop.title} lines={stop.lines} close={finish} focus={focus}>
+  return <CoachBubble target={() => find(stop.key)} kicker={`${at + 1} / ${stops.length}`} title={stop.title} lines={stop.lines} more={stop.more} close={finish} focus={focus}>
     <button key="skip" type="button" className="coach-skip" onClick={finish}>不看了</button>
     {at > 0 && <button key="back" type="button" onClick={() => go(at - 1)}>上一栏</button>}
     <button key="next" type="button" className="primary" data-autofocus onClick={() => last ? finish() : go(at + 1)}>{last ? '知道了' : '下一栏'}</button>

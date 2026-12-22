@@ -11,6 +11,8 @@
 .coach-bubble h4 { margin:0 0 4px; font-size:16px; font-weight:600; line-height:1.4; }
 .coach-bubble p { margin:0; color:var(--ink-2); }
 .coach-bubble p + p { margin-top:6px; }
+.coach-bubble .coach-more { min-height:0; height:auto; margin-top:6px; padding:0; border:0; background:none; color:var(--accent); font-weight:600; }
+.coach-bubble .coach-more:hover { background:none; text-decoration:underline; }
 .coach-bubble footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; margin-top:12px; }
 .coach-bubble footer button { height:32px; padding:0 12px; }
 .coach-bubble .coach-skip { margin-right:auto; padding:0; border:0; background:none; color:var(--ink-muted); }

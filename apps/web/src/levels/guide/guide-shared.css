@@ -53,7 +53,11 @@
 .guide-lookup-back .ui-icon { rotate:180deg; }
 .guide-lookup-panel article > h3 { margin:6px 0 8px; font-size:16px; font-weight:600; line-height:1.4; }
 .guide-lookup-panel article > p { margin:0 0 10px; color:var(--ink-2); font-size:14px; line-height:1.75; }
-.guide-lookup-links { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.guide-lookup-links { margin:0; padding:0; list-style:none; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
 .guide-lookup-links a { display:flex; align-items:center; justify-content:space-between; gap:6px; box-sizing:border-box; height:100%; min-height:34px; padding:5px 10px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--accent); font-size:13px; font-weight:600; line-height:1.4; text-decoration:none; }
 .guide-lookup-links a:hover { border-color:var(--accent); background:var(--accent-soft); }
 .guide-lookup-links small { flex:none; color:var(--ink-muted); font-size:12px; font-weight:400; }
+/* 同一条，从问号、气泡的链接点开时放在屏幕中间（LookupDialog.tsx）。 */
+.lookup-dialog.center-dialog { width:min(560px,calc(100vw - 32px)); }
+.lookup-dialog .center-dialog-body > p { margin:0 0 10px; color:var(--ink-2); font-size:15px; line-height:1.75; }
+.lookup-dialog .guide-lookup-links { gap:8px; }

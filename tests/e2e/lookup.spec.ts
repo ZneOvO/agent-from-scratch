@@ -34,6 +34,21 @@ for (const { name, id, address, ready, groups } of [
   });
 }
 
+test('引导收成一条时，“模型名称”的气泡和“token 用量”的问号也能直接点开那一条；关掉还在原来的地方', async ({ page }) => {
+  const help = async (step: string) => { await expect(page.locator('.guide-announce')).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); }, entry = (name: string) => page.getByRole('dialog', { name });
+  await page.goto('/?demo=connect-model'); await help('把 LLM Call 放到画布上'); await help('双击 LLM Call');
+  const bubble = page.locator('.coach-bubble'); await bubble.getByRole('button', { name: '下一栏' }).click(); await expect(bubble.locator('h4')).toHaveText('模型名称'); await expect(button(page, '随手查')).toHaveCount(0); await shot(page, 'link-1-bubble');
+  await bubble.getByRole('button', { name: 'API 文档在哪看' }).click(); await expect(entry('API 文档在哪看').getByRole('link')).toHaveCount(API_DOCS.length); await expect(bubble).toHaveCount(0); await shot(page, 'link-2-docs');
+  // Esc 只关这一层：设置还开着，气泡回到第 2 栏。
+  await page.keyboard.press('Escape'); await expect(entry('API 文档在哪看')).toHaveCount(0); await expect(bubble.locator('h4')).toHaveText('模型名称'); await expect(page.getByLabel('模型名称', { exact: true })).toBeVisible();
+
+  await page.goto('/?demo=compose-messages'); await help('点“运行”，听听她怎么介绍自己'); const mark = button(page, '说明：token 用量'); await expect(mark).toBeVisible({ timeout: 60_000 });
+  // 只把鼠标移上去，不点问号：顺着往下移到链接，说明不会半路收掉。
+  await mark.hover(); const link = button(page, '信很短，怎么算几十个 token'); await expect(link).toBeVisible(); const from = (await mark.boundingBox())!, to = (await link.boundingBox())!;
+  await page.mouse.move(to.x + 12, to.y + to.height / 2, { steps: 24 }); await shot(page, 'link-3-token'); expect(from.y).toBeLessThan(to.y); await page.mouse.down(); await page.mouse.up();
+  await expect(entry('信很短，怎么算几十个 token')).toContainText('47 个 token'); await shot(page, 'link-4-why'); await page.keyboard.press('Escape'); await expect(entry('信很短，怎么算几十个 token')).toHaveCount(0); await expect(page.locator('.letter-results')).toBeVisible();
+});
+
 test('随手查里的网址：每家点一遍，都在新标签页打开，这一页还在原处', async ({ page, context }) => {
   // 测试不联网：这几个网址由测试自己应答，只看点了以后去的是不是那里。网址能不能打开，是人工逐个核对的。
   const opened: string[] = [];

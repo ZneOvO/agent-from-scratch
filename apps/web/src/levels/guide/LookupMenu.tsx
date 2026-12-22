@@ -5,7 +5,7 @@ import type { LookupEntry } from '../canvas/lookup';
 import './guide-shared.css';
 
 /** 一条的正文：几段话，最后是网址。网址在新标签页打开，随手查留在原处。 */
-function EntryWords({ entry }: { entry: LookupEntry }) {
+export function EntryWords({ entry }: { entry: LookupEntry }) {
   return <>
     {[entry.text, ...entry.more ?? []].map((words, index) => <p key={index}>{words}</p>)}
     {entry.links && <ul className="guide-lookup-links">{entry.links.map(link => <li key={link.href}><a href={link.href} target="_blank" rel="noreferrer"><span>{link.name}</span>{link.english && <small>英文</small>}</a></li>)}</ul>}

@@ -1,15 +1,17 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
+import type { CSSProperties, FocusEvent, KeyboardEvent, MouseEvent } from 'react';
 import { helpText } from './help-text';
 import type { HelpTopic } from './help-text';
 import './ui.css';
 
+export interface HelpMore { readonly label: string; open(): void }
 /** A circled “?” beside a field. Hover or focus shows the explanation; a click keeps it open.
  * It is a span, not a button, so a disabled fieldset around a locked form does not silence it,
- * and a click inside a <label> neither toggles nor focuses the field it explains. */
-export function HelpTip({ topic, label }: { topic: HelpTopic; label?: string }) {
+ * and a click inside a <label> neither toggles nor focuses the field it explains.
+ * `more` 是说明底下的一个链接，点了去看更长的那一篇；说明先收起来。它和问号一样用 span，锁住的表单里也点得动。 */
+export function HelpTip({ topic, label, more }: { topic: HelpTopic; label?: string; more?: HelpMore | undefined }) {
   const entry = helpText[topic];
-  const id = useId(), anchor = useRef<HTMLSpanElement>(null);
+  const id = useId(), anchor = useRef<HTMLSpanElement>(null), button = useRef<HTMLSpanElement>(null), returning = useRef(false);
   const [pinned, setPinned] = useState(false), [hovered, setHovered] = useState(false);
   const [place, setPlace] = useState<CSSProperties>({});
   const open = pinned || hovered;
@@ -25,14 +27,19 @@ export function HelpTip({ topic, label }: { topic: HelpTopic; label?: string }) 
     globalThis.document.addEventListener('mousedown', close);
     return () => globalThis.document.removeEventListener('mousedown', close);
   }, [pinned]);
-  const toggle = (event: MouseEvent | KeyboardEvent) => { event.preventDefault(); event.stopPropagation(); setPinned(value => !value); };
-  return <span ref={anchor} className="help-tip" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
-    <span role="button" tabIndex={0} className="help-tip-button" aria-label={`说明：${label ?? entry.title}`} aria-expanded={open} {...(open ? { 'aria-describedby': id } : {})}
-      onClick={toggle} onFocus={() => setHovered(true)} onBlur={() => { setHovered(false); setPinned(false); }}
-      onKeyDown={event => {
-        if (event.key === 'Enter' || event.key === ' ') toggle(event);
-        else if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); setPinned(false); setHovered(false); }
-      }}>?</span>
-    {open && <span role="tooltip" id={id} className="help-tip-bubble" style={place}>{entry.lines.map((line, index) => <span key={index}>{line}</span>)}</span>}
+  const stop = (event: MouseEvent | KeyboardEvent) => { event.preventDefault(); event.stopPropagation(); }, hide = () => { setPinned(false); setHovered(false); };
+  const toggle = (event: MouseEvent | KeyboardEvent) => { stop(event); setPinned(value => !value); };
+  // 看完关掉，焦点会回到问号上：那一次不再弹出说明。
+  const follow = (event: MouseEvent | KeyboardEvent) => { stop(event); button.current?.focus({ preventScroll: true }); hide(); returning.current = true; more?.open(); };
+  // 焦点从问号走到底下的链接，不算离开。
+  const left = (event: FocusEvent<HTMLElement>) => { if (!event.currentTarget.contains(event.relatedTarget)) hide(); };
+  return <span ref={anchor} className="help-tip" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onBlur={left}
+    onKeyDown={event => { if (event.key === 'Escape' && open) { stop(event); button.current?.focus({ preventScroll: true }); hide(); } }}>
+    <span ref={button} role="button" tabIndex={0} className="help-tip-button" aria-label={`说明：${label ?? entry.title}`} aria-expanded={open} {...(open ? { 'aria-describedby': id } : {})}
+      onClick={toggle} onFocus={() => { if (!returning.current) setHovered(true); returning.current = false; }} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') toggle(event); }}>?</span>
+    {open && <span className="help-tip-bubble" data-more={Boolean(more)} style={place}>
+      <span role="tooltip" id={id} className="help-tip-lines">{entry.lines.map((line, index) => <span key={index}>{line}</span>)}</span>
+      {more && <span role="button" tabIndex={0} className="help-tip-more" onMouseDown={event => event.preventDefault()} onClick={follow} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') follow(event); }}>{more.label}</span>}
+    </span>}
   </span>;
 }

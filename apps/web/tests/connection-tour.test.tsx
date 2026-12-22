@@ -6,10 +6,11 @@ import { CanvasCredentialPanel } from '../src/components/CanvasCredentialPanel';
 import type { CanvasCredentialPanelProps } from '../src/components/CanvasCredentialPanel';
 import { officialConnection, unsetConnection } from '../src/credentials/connection-controller';
 import { DemoContext, demoEntry } from '../src/demo/entry';
+import { API_DOCS } from '../src/levels/canvas/lookup';
 import { COACH_SEEN_KEY, DEMO_COACH_SEEN_KEY } from '../src/ui/coach-tour';
 import { connectionFixture, dummy, workspaceId } from './connection-fixture';
 
-beforeEach(() => { localStorage.clear(); });
+beforeEach(() => { localStorage.clear(); HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; }; });
 afterEach(cleanup);
 
 async function open({ chosen = false, demo = false } = {}) {
@@ -72,6 +73,14 @@ it('按 Esc 先收气泡，不传给外面的设置面板；再按才轮到它',
   const { onKeyDown } = await open();
   fireEvent.keyDown(field('API key'), { key: 'Escape' }); expect(bubble()).toBeNull(); expect(onKeyDown).not.toHaveBeenCalled();
   fireEvent.keyDown(field('API key'), { key: 'Escape' }); expect(onKeyDown).toHaveBeenCalledOnce();
+});
+it('“模型名称”的气泡和问号底下都能点开“API 文档在哪看”：在中间看，关掉回到原来那一栏，填了一半的还在；按 Esc 只关这一层', async () => {
+  const { onKeyDown } = await open(), docs = () => screen.queryByRole('dialog', { name: 'API 文档在哪看' }); type('模型服务', 'Kimi'); type('模型名称', 'kimi-');
+  expect(screen.queryByRole('button', { name: 'API 文档在哪看' })).toBeNull(); press('下一栏'); press('API 文档在哪看');
+  expect([...docs()!.querySelectorAll('a')].map(link => [link.getAttribute('href'), link.target])).toEqual(API_DOCS.map(link => [link.href, '_blank'])); await waitFor(() => expect(bubble()).toBeNull());
+  fireEvent.keyDown(docs()!, { key: 'Escape' }); expect(onKeyDown).not.toHaveBeenCalled(); press('知道了'); expect(docs()).toBeNull();
+  await waitFor(() => expect(bubble()?.textContent).toContain('2 / 5')); expect(field('模型名称').value).toBe('kimi-'); expect(seen(COACH_SEEN_KEY)).toEqual([]);
+  press('不看了'); fireEvent.click(screen.getByRole('button', { name: '说明：模型名称' })); press('API 文档在哪看'); expect(docs()).toBeTruthy(); expect(screen.queryByRole('tooltip')).toBeNull(); press('关闭'); expect(docs()).toBeNull();
 });
 it('介绍到一半就连上了，气泡自己收起来，也算看过；已经连着的人不自动出', async () => {
   const panel = await open({ chosen: true }); expect(bubble()).toBeTruthy();
