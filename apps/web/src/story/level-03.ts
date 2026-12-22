@@ -35,7 +35,7 @@ export const levelThreeScenes = {
     ],
   },
   'level-03/closing': {
-    title: '赶船的客人的来信', done: '收好信',
+    title: '赶船的客人的来信', done: '收工',
     steps: [
       { kind: 'letter', lines: ['站长：', '码头线一天三班，我赶上了早班。', '你们查过再答，我信得过。'], signature: '赶船的客人' },
       { kind: 'say', text: '没查过的事，我不乱说。……就是取回来的东西，我还没亲眼看过。' },

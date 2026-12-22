@@ -21,7 +21,7 @@ export type Step =
   /** 站长回话。最多两个选项，只影响紧接着的那一句。 */
   | { kind: 'choose'; options: readonly [Option] | readonly [Option, Option] }
   | { kind: 'letter'; lines: readonly string[]; signature: string };
-/** 一段剧情。`done` 是最后一句的按钮文字。 */
+/** 一段剧情。`done` 是最后一页的按钮文字。分页由对话框管（pages.ts）。 */
 export interface Scene { title: string; done: string; steps: readonly Step[] }
 
 const REACTIONS = { ...commonReactions, ...levelOneReactions, ...levelTwoReactions, ...levelThreeReactions, ...levelFourReactions, ...levelFiveReactions, ...levelSixReactions, ...levelSevenReactions, ...levelEightReactions, ...levelNineReactions, ...levelTenReactions, ...levelElevenReactions };

@@ -9,6 +9,7 @@ const CARDS: Record<GuideCard, { title: string; body: ReactNode }> = {
     title: 'JSON 是什么',
     body: <>
       <p>给程序看的登记单。每一格先写名字，再写内容，用冒号隔开。人看着别扭，程序一眼就能读准。</p>
+      <p>每一格的名字是定好的，程序照着名字去取，不会认错。人说的话每次写法都不一样，程序分不清哪句是地址。</p>
       <div className="concept-pair">
         <figure><figcaption>人写的登记单</figcaption><p>寄到：码头镇<br />每周：3 次<br />每次：2 封</p></figure>
         <figure><figcaption>同一张，写成 JSON</figcaption><pre>{'{ "destination": "码头镇",\n  "timesPerWeek": 3,\n  "lettersPerTime": 2 }'}</pre></figure>

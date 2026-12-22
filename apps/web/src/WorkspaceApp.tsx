@@ -27,7 +27,6 @@ import { DEMO_STORAGE, DemoContext, LEARNER_SELECTED_LEVEL } from './demo/entry'
 import { DemoLink } from './demo/DemoLink';
 import { readCarry } from './demo/carry';
 import { useCarryIn, useDemoDoor } from './demo/door';
-import { guidedLevel } from './levels/canvas';
 import { courseLevels } from './levels/course-stamps';
 import { StaffProvider, createStaffStore } from './story';
 import type { MemoryStore } from './workspace/memory-store';
@@ -194,13 +193,13 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
   const demoLink = !demo ? null : demo.active
     ? <DemoLink className="demo-link" to={demo.exit} title="回到你自己的学习进度">退出演示</DemoLink>
     : <DemoLink className="demo-link" to={demo.enter(selected?.id)} title="不用 API key，先在演示里走一遍。演示的成绩不算数。">看演示</DemoLink>;
-  const guidedSelected = Boolean(selected && guidedLevel(selected.id)), carried = navigationOpen && demo && !demo.active ? readCarry() : null;
+  const carried = navigationOpen && demo && !demo.active ? readCarry() : null;
   const levelEntry = <><TutorialEntry compact gate={tutorial} />{demoLink}</>;
   return <DemoContext.Provider value={door.entry}><StaffProvider store={staff}><main className={`app${panelFullscreen ? ' workspace-fullscreen' : ''}${workbenchLevel ? ' app-workbench' : ''}`}><WorkspaceHeader slotRef={setBarSlot} {...(workbenchLevel ? {} : { title: course?.title ?? '从零开始的 Agent 学习', subtitle: `当前关卡：${selected?.title ?? '正在连接'}` })} start={<button ref={navigationTrigger} className="icon-button" aria-label={directoryLabel} title={directoryLabel} aria-controls="course-navigation" aria-expanded={navigationOpen && !panelFullscreen} disabled={!selected || canvasLocked || panelFullscreen} onClick={() => setNavigationOpen(value => !value)}><Icon name="panel" size={17} /></button>}>{!workbenchLevel && <span className="version">v{VERSIONS.product}</span>}</WorkspaceHeader>
     {selected && tutorial.required && !tutorial.modalOpen && tutorial.snapshot && (tutorial.deferred
       ? <p className="app-notice" role="status">先处理活动任务或恢复状态；空闲后阅读本关入场教学。</p>
       : <p className="app-notice" role="status">本关的入场教学还没有读完，读完后才能操作本关。<button onClick={tutorial.openIntro}>继续入场教学</button></p>)}
-    {demo?.active && <p className="app-notice demo-notice" role="status"><strong>这是演示</strong><span>模型的回复是事先写好的，不会调用真实模型，也不需要 API key。{sessionSelected ? '自己动手接线、建会话、点运行；不想动手，就点“帮我做这一步”。' : guidedSelected ? '自己动手搭；不想动手，就点“帮我做这一步”。' : '画布上是本关的参考方案，点“运行”看它怎么跑。'}成绩不算数。{selected && getSessionPage(selected.id)?.context && '用量是按字数模拟的。'}</span><DemoLink to={demo.exit}>退出演示</DemoLink></p>}
+    {demo?.active && <p className="app-notice demo-notice" role="status"><strong>这是演示</strong><span className="demo-notice-main">回复是预设好的，不调用真实模型。您自己多写的要求，回复不会跟着变。想看真的效果，就退出演示，用自己的 key。</span><span className="demo-notice-more">不想动手，就点“帮我做这一步”。成绩不算数。{selected && getSessionPage(selected.id)?.context && '用量是按字数模拟的。'}</span><DemoLink to={demo.exit}>退出演示</DemoLink></p>}
     {carry.notice}
     <TutorialGate compact gate={tutorial} directoryRef={navigationTrigger} {...(bridge ? { bridge } : {})} />
     {(!selected || sessionSelected || expired) && message && <p className="banner" role="status">{message}</p>}

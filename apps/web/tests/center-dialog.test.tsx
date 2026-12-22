@@ -120,6 +120,11 @@ it('回信按格式显示，不露出星号；登记单这类带 JSON 的照原�
   for (const text of [form, `好的，登记单如下：\n${form}`, `\`\`\`json\n${form}\n\`\`\``, `登记单：${JSON.stringify(JSON.parse(form))}，请收好。`, form.slice(0, 30)]) expect(show(text).querySelector('.letter-answer > pre')?.textContent).toBe(text);
 });
 
+it('换了信、还没运行：结果里先摆出新来的这封，说已经换好了；没换的时候没有这一块', () => {
+  const ui = (arrived: boolean) => <LetterResults run={null} label="来信" letter="每次寄两封。" model={null} running={false} arrived={arrived} explainTokens={false} inspectModel={vi.fn()}><span /></LetterResults>;
+  const view = render(ui(false)); expect(screen.queryByRole('region', { name: '新来的信' })).toBeNull();
+  view.rerender(ui(true)); const said = screen.getByRole('region', { name: '新来的信' }).textContent; expect(said).toContain('已换成新来的信'); expect(said).toContain('每次寄两封。');
+});
 it('运行结果能“放大看”：同一份回信放到屏幕中间', () => {
   const run = { runId: 'run-1', report: { outputs: { text: '您好，第一天开业顺利！' } } } as unknown as CanvasRunView;
   render(<LetterResults run={run} label="来信" letter="开业第一天" model="deepseek-chat" running={false} explainTokens={false} inspectModel={vi.fn()}><span /></LetterResults>);

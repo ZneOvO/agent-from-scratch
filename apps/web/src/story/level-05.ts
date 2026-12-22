@@ -29,7 +29,7 @@ export const levelFiveScenes = {
     ],
   },
   'level-05/closing': {
-    title: '糖糖的来信', done: '收好信',
+    title: '糖糖的来信', done: '收工',
     steps: [
       { kind: 'letter', lines: ['站长：', '小测收到了，新来的店员都做对了三道。', '错的那道，我自己也记混过。'], signature: '糖糖' },
       { kind: 'say', text: '周老师那份也送到了。两本登记簿，您都收好了。' },

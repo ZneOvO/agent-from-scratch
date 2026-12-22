@@ -41,7 +41,7 @@ export const levelNineScenes = {
     ],
   },
   'level-09/closing': {
-    title: '账房老孟的来信', done: '收好信',
+    title: '账房老孟的来信', done: '收工',
     steps: [
       { kind: 'letter', lines: ['站长：', '保管费对上了，第 4 天起每天 1 元，一分不差。', '测试和派件记录一个字没动，我对账也放心。'], signature: '账房 老孟' },
       { kind: 'say', text: '钥匙您给的，门您守着，我改得踏实。' },

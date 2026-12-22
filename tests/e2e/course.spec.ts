@@ -78,8 +78,9 @@ test('第一关从头到尾：开场、选员工、401 再改对、两封信、�
   // 打开不算看完，点了气泡上的“看完了”才算。
   await button(page, '看模型收到了什么').click(); await expect(bubble).toContainText('只有一条消息'); await expect(strip).toContainText('看看模型这次收到了什么'); await shot(page, '13-look'); await button(page, '看完了').click(); await expect(strip).toContainText('收好信，结束这一关');
   // “收好信”就在顶条上，不用先展开。
-  await strip.getByRole('button', { name: '收好信', exact: true }).click(); await expect(dialog).toContainText('我明天还来'); await shot(page, '14-closing');
-  await button(page, '继续').click(); await button(page, '继续').click(); await expect(dialog).toContainText('明天我还认得出来吗'); await button(page, '收工').click();
+  await strip.getByRole('button', { name: '收好信', exact: true }).click(); await expect(dialog).toContainText('我明天还来');
+  // 信和员工说的话在同一页，按一下就收工。
+  await expect(dialog).toContainText('明天我还认得出来吗'); await shot(page, '14-closing'); await button(page, '收工').click();
   await expect(rail).toContainText('这一关通关了'); await expect(button(page, '进入第二关')).toBeVisible(); await expect(page.getByTestId('usage-line')).toHaveCount(0); await shot(page, '15-passed');
 
   // 通关以后能写自己的信。

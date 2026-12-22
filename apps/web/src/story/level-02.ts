@@ -36,7 +36,7 @@ export const levelTwoScenes = {
     ],
   },
   'level-02/closing': {
-    title: '阿禾的来信', done: '收好信',
+    title: '阿禾的来信', done: '收工',
     steps: [
       { kind: 'letter', lines: ['站长：', '登记单收到了，五次、每次三封，没错。', '家里人说，以后每周都能盼到信了。'], signature: '山脚村的阿禾' },
       { kind: 'say', text: '她的事我不会忘。只要您递给我。' },

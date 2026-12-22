@@ -92,6 +92,8 @@
 .guide-letter-format summary { cursor:pointer; }
 .guide-letter-format p { margin:4px 0 0; }
 .guide-teach { margin-bottom:12px !important; color:var(--ink-2); }
+/* 按意思分的小段，中间空开，一眼看得出有几件事。 */
+.guide-teach p + p { margin-top:8px; }
 .guide-figure { display:flex; align-items:center; gap:4px; margin:0 0 14px; font-size:12px; }
 .guide-figure span { flex:1; padding:6px 4px; border:1px dashed var(--line-strong); border-radius:var(--radius-md); color:var(--ink-muted); text-align:center; }
 .guide-figure span[data-on=true] { border:1px solid var(--accent); background:var(--accent-soft); color:var(--accent-ink); font-weight:600; }
@@ -128,10 +130,12 @@
 .guide-help { border-style:dashed; border-color:var(--accent); background:var(--bg-surface); color:var(--accent-ink); font-weight:600; }
 .guide-step-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:8px; }
 .guide-step-actions:empty { display:none; }
+/* 信换好了：“换下一封”收起来，原地写一句。 */
+.guide-swapped { display:inline-flex; align-items:center; gap:4px; color:var(--success-ink); font-weight:600; }
 .guide-step-actions > button { white-space:normal; }
 /* “编辑工具定义”窗口标题旁边的“逐栏介绍”，挨着“关闭”。 */
 .ui-dialog > header > .tool-tour { margin-left:auto; }
-/* 替学习者把字写进组件以后的一句话，在画布工具条上面。样子用 ui.css 里的轻提示。 */
+/* 演示里“帮我做这一步”把字写进组件以后的一句话，在画布工具条上面。样子用 ui.css 里的轻提示。 */
 .guide-toast { position:absolute; z-index:7; left:224px; bottom:72px; display:flex; justify-content:center; pointer-events:none; }
 /* 左边让开组件箱，和工具条对齐。宽度照 canvas.css 的 --shelf-inset。 */
 .workbench-body:has(.teaching-canvas[data-shelf=collapsed]) > .guide-toast { left:60px; }
@@ -158,6 +162,9 @@
 .letter-results { display:grid; gap:10px; overflow-wrap:anywhere; }
 .letter-results p { margin:0; }
 .letter-asked { color:var(--ink-muted); font-size:12px; }
+/* 刚换上来的信，还没有回信：和引导里的来信一样是信纸。 */
+.letter-arrived { padding:10px 12px; border:1px solid var(--line-strong); border-left:3px solid var(--warning); border-radius:var(--radius-md); background:var(--bg-subtle); font-size:14px; }
+.letter-arrived > strong { display:block; margin-bottom:4px; color:var(--success-ink); font-size:12px; font-weight:600; }
 .letter-results .guide-letter-format { margin-top:-4px; }
 .letter-results .guide-letter-format p { margin-top:4px; }
 .letter-answer { padding:12px 14px; border:1px solid color-mix(in srgb,var(--accent) 35%,transparent); border-radius:var(--radius-lg); background:var(--bg-surface); }
@@ -165,8 +172,6 @@
 .letter-answer > pre { margin:0; max-height:none; padding:0; overflow:visible; background:none; font:inherit; font-size:15px; line-height:1.75; white-space:pre-wrap; }
 .letter-answer > .model-markdown { font-size:15px; line-height:1.75; }
 .letter-results .canvas-reset { margin-top:8px; padding-top:14px; border-top:1px solid var(--line-soft); }
-/* 可以照抄的一段字，例如填进工牌的格式要求。 */
-.guide-sample { margin:6px 0 8px; padding:8px 10px; border:1px solid var(--line-strong); border-radius:var(--radius-md); background:var(--bg-subtle); font:inherit; font-size:13px; white-space:pre-wrap; user-select:text; }
 
 /* 导入标题旁边的“跳过”。 */
 .guide-body h3 .guide-skip { float:right; margin-top:2px; font-size:13px; font-weight:400; }

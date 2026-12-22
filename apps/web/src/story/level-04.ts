@@ -36,7 +36,7 @@ export const levelFourScenes = {
     ],
   },
   'level-04/closing': {
-    title: '客人的来信', done: '收好信',
+    title: '客人的来信', done: '收工',
     steps: [
       { kind: 'letter', lines: ['站长：', '六个问题都答了，还写了是哪份资料说的。', '转寄办好了，新家已经收到第一封信。'], signature: '爱问问题的客人' },
       { kind: 'say', text: '查清才回信。这是规矩。' },

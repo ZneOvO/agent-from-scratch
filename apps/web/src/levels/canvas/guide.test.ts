@@ -3,9 +3,11 @@ import { expect, it } from 'vitest';
 import type { CanvasGraph, Diagnostic, EditorGroup, JsonObject, Message } from '@agent-learning/contracts';
 import { COMMON_MODEL_SERVICES, VERIFIED_MODEL_SERVICES } from '../../../../../packages/integrations/src/model-presets';
 import { COMPOSE_LETTERS, CONNECT_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
+import { COMPOSE_FORMAT } from '../../../../../packages/levels/src/compose-messages';
 import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, taskTarget, withAnswer } from './index';
-import { GUIDE_START, STRIP_HINT, capable, guideProgress, guideView, onwardLabel, stepWire, taskCount, taskName, taskPosition, withCapability } from './guide';
-import { PLAIN_BADGE, formatCleared } from './level-03';
+import { GUIDE_START, STRIP_HINT, capable, guideProgress, guideView, onwardLabel, portLevel, stepWire, systemText, taskCount, taskName, taskPosition, withCapability, writeText } from './guide';
+import { BADGE_LINE } from './level-02';
+import { PLAIN_BADGE, formatCleared, withoutFormat } from './level-03';
 import type { GuideProgress, GuideSituation } from './guide';
 import { levelOneReaction } from './level-01-story';
 import { API_DOCS, LOOKUP_GROUPS, groupLookup, keyHelp, lookupEntries } from './lookup';
@@ -208,7 +210,8 @@ it('第二关任务 2、3：聊天记录没放全先补；格式要求按字段�
   expect(at2(3, now({ ...ready, history: 2, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST, OLD]) }))).toBe('repair-old');
 });
 it('第二关的格式要求和正式题都不写死某一位客人的值', () => {
-  const format = two.tasks[3]!.steps.find(step => step.id === 'format')!.sample!;
+  const format = two.tasks[3]!.steps.find(step => step.id === 'format')!.tip!.copy!;
+  expect(format).toBe(COMPOSE_FORMAT);
   for (const word of ['码头镇', '山脚村', '3', '2', '5']) expect(format).not.toContain(word);
   expect(twoSet.teachingRounds).toBe(3); expect(twoSet.cases.map(item => item.caseId)).toEqual(['compose-transfer']);
   expect(two.tasks.map(task => task.run)).toEqual([undefined, 1, 2, 3, 'final']);
@@ -240,6 +243,55 @@ it('第二关导入：跑第一封、换下一封再跑、看本轮详情；跳�
   expect(second.trial).toEqual({ key: 'count', letter: COMPOSE_LETTERS.count }); expect(second.action?.does).toBe('letter');
   // 对照：工牌对导入的第一封，聊天记录对第二封，格式对任务 3 第一步。
   expect(two.tasks.map(task => task.compare?.letter ?? null)).toEqual([null, 'badge', 'count', 'form', null]);
+});
+it('换信：换上以后按钮收掉，改说去点“运行”，来信换成新来的那封；没换和跑完了都不是这个样子', () => {
+  const start = { ...on, system: '', staff: '小满', graph: graph(['input.current', 'llm.call', 'output'], [OLD, ANSWER]), tried: ['badge'] }, { badge, count } = COMPOSE_LETTERS;
+  const waiting = guideView(two, at(1), now({ ...start, letter: badge.text })), step = waiting.steps[1]!;
+  expect([step.swapped, step.step.text, step.step.action?.label, waiting.letter]).toEqual([undefined, '换下一封，再点“运行”', '换下一封', badge]);
+  // 新来的信先不剧透。
+  expect(step.step.hint + step.step.brief).not.toContain(count.text);
+  const swapped = guideView(two, at(1), now({ ...start, letter: count.text })), next = swapped.steps[1]!;
+  expect(swapped.at).toBe(1); expect([next.swapped, next.step.text, next.step.action, next.step.hint, swapped.letter]).toEqual([true, '点“运行”，看她怎么答这一封', undefined, `新来的信：“${count.text}”`, count]);
+  expect(next.step.hint.length).toBeLessThanOrEqual(STRIP_HINT); expect(next.step.trial).toEqual({ key: 'count', letter: count }); expect(next.step.help).toEqual({ does: 'run' });
+  // 跑完打上勾，写回原来那句；上面摆着的还是刚跑的那封。
+  const ran = guideView(two, at(1), now({ ...start, letter: count.text, tried: ['badge', 'count'] }));
+  expect([ran.steps[1]!.done, ran.steps[1]!.swapped, ran.steps[1]!.step.text, ran.letter]).toEqual([true, undefined, '换下一封，再点“运行”', count]);
+  // 别的任务照旧摆自己的信。
+  expect(guideView(two, at(2), now({ ...start, letter: count.text })).letter).toBe(badge);
+  // 所有要换信的步骤都有自己的信，才认得出换没换。
+  for (const levelId of ['connect-model', 'compose-messages', 'call-tools', 'build-loop']) for (const task of guidedLevel(levelId)!.tasks) for (const item of task.steps) if (item.action?.does === 'letter') expect(item.trial?.letter?.text).toBeTruthy();
+});
+it('没有替他填的按钮：写工牌的步骤都贴着那一栏说清楚是接在后面还是换掉，给出整段话和“复制”', () => {
+  const all = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'].flatMap(levelId => { const one = guidedLevel(levelId)!; return [...one.tasks.flatMap(task => task.steps), ...one.repairs]; });
+  for (const step of all) { expect(step.action?.does).not.toBe('fill'); if (step.help.does === 'write') { expect(step.action).toBeUndefined(); expect(step.tip?.at).toBe('textarea[aria-label="系统提示"]'); expect(step.tip?.copy).toBe(step.help.text); expect(step.tip?.lines.join('')).toContain(step.help.text); expect(step.hint).toContain('双击“系统提示”'); } }
+  const tips = (levelId: string, ids: string[]) => { const one = guidedLevel(levelId)!; return ids.map(id => [...one.tasks.flatMap(task => task.steps), ...one.repairs].find(step => step.id === id)!.tip!); };
+  for (const tip of tips('compose-messages', ['format', 'repair-format'])) expect(tip.lines[0]).toContain('接在原来的话后面');
+  for (const tip of tips('call-tools', ['clear-format', 'repair-format'])) { expect(tip.lines[0]).toContain('换掉原来的话'); expect(tip.lines[1]).toContain('您自己加过别的规矩，就留着'); }
+});
+it('学习者自己写过的话不丢：接格式只加在后面，去格式只去掉格式那几句', () => {
+  const badge = (text: string): CanvasGraph => ({ ...graph(['system.prompt']), nodes: [{ ...node('system.prompt'), config: { text } }] }), written = (text: string, add: string, strip?: (old: string) => string) => systemText(writeText(badge(text), 'system.prompt', add, strip));
+  const mine = '你叫小满，在 AI 驿站接待客人。\n说话客气一点，别用感叹号！', plainBadge = PLAIN_BADGE.replace('{员工}', '小满');
+  expect(written(mine, COMPOSE_FORMAT)).toBe(`${mine}\n${COMPOSE_FORMAT}`);
+  // 已经写过就不再写第二遍；空的直接写上。
+  const once = badge(`${mine}\n${COMPOSE_FORMAT}`); expect(writeText(once, 'system.prompt', COMPOSE_FORMAT)).toBe(once); expect(written('', COMPOSE_FORMAT)).toBe(COMPOSE_FORMAT);
+  // 第三关：上一关给的那段整段去掉，自己写的两句一字不动，再接上这一关的。
+  expect(written(`${mine}\n${COMPOSE_FORMAT}`, plainBadge, withoutFormat)).toBe(`${mine}\n${plainBadge}`);
+  // 自己改写过的格式，按句子去；夹在中间的别的话留着。
+  expect(withoutFormat('你叫小满。客人要登记时只输出 JSON。回信要短。destination 写镇名！别加代码块。慢慢说。')).toBe('你叫小满。回信要短。慢慢说。');
+  expect(withoutFormat(mine)).toBe(mine); expect(formatCleared(now({ system: withoutFormat(`${mine}\n${COMPOSE_FORMAT}`) }))).toBe(true);
+  expect(BADGE_LINE).toContain('{员工}');
+});
+it('第二关的“消息列表”晚点出现：导入时照第一关的样子，进了工牌任务、看完消息组装的介绍才露出来；别的关不变', () => {
+  const met = (kinds: string[]) => (kind: string) => kinds.includes(kind), both = met(['system.prompt', 'messages.build']);
+  expect([portLevel(two, 2, 1, met([])), portLevel(two, 2, 1, both), portLevel(two, 2, 2, met(['system.prompt'])), portLevel(two, 2, 2, both), portLevel(two, 2, 3, met([]))]).toEqual([1, 1, 1, 2, 2]);
+  expect([1, 3, 4].map(number => portLevel(guidedLevel(['connect-model', 'compose-messages', 'call-tools', 'build-loop'][number - 1]!)!, number, 1, met([])))).toEqual([1, 3, 4]);
+});
+it('先讲的一段按意思分小段：每段不超过三句，段里没有空行', () => {
+  for (const levelId of ['connect-model', 'compose-messages', 'call-tools', 'build-loop']) for (const task of guidedLevel(levelId)!.tasks) {
+    const parts = task.teach.split('\n');
+    for (const part of parts) { expect(part.trim()).toBe(part); expect(part).not.toBe(''); expect(part.match(/[。！？]/g)!.length, part).toBeLessThanOrEqual(3); }
+    if (task.teach.length > 80) expect(parts.length, task.title).toBeGreaterThan(1);
+  }
 });
 it('第二关问题清单：导入以后出现两条，工牌划掉第一条、聊天记录划掉第二条；第三条在任务 3 先跑一次以后才出现', () => {
   const ready = { ...on, history: 4, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST]) };
