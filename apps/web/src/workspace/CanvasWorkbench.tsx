@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Icon } from '../ui/Icon';
@@ -22,7 +22,7 @@ import type { DocumentConnections } from '../credentials/use-document-connection
 import type { ConnectionCommitReceipt } from '../components/CanvasCredentialPanel';
 export { connectionFor } from '../credentials/connection-metadata';
 import type { PageBridge } from './page-bridge';
-import { TeachingCanvas, defaultConfig } from '../editor/sharedcanvas';
+import { CanvasSurroundings, TeachingCanvas, defaultConfig } from '../editor/sharedcanvas';
 import { removeElements } from '../editor/sharedcanvas/state';
 import type { CanvasDocument, CanvasLocation, CanvasTransactionHandle, ComponentDetailsTab } from '../editor/sharedcanvas';
 import { ApiFailure } from '../api/client';
@@ -53,6 +53,7 @@ import { CANVAS_SCENES, canvasReaction } from './canvas-story';
 import { useDemo } from '../demo/entry';
 import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, taskTarget, withAnswer } from '../levels/canvas';
 import { helpText, stepWire, taskName, withGuide } from '../levels/canvas/guide';
+import { stepSpot } from '../levels/canvas/spotlight';
 import type { GuideAction, GuideProgress } from '../levels/canvas/guide';
 import { GuideRail } from '../levels/canvas/GuideRail';
 import { LetterReply, LetterResults } from '../levels/canvas/LetterResults';
@@ -76,6 +77,12 @@ const safeError = (error: unknown) => error instanceof ApiFailure ? error.messag
 /** 引导上方多了员工卡以后，画布自动摆放时要让开的高度：员工卡 80，间距 8，引导一行 50，上下各留一点。 */
 const STORY_GUIDE_INSET = 172;
 const active = (run: CanvasRunView | null) => run?.status === 'running' || run?.status === 'queued';
+/** 右边浮在画布上的那一栏盖住多宽。和 levels/canvas/guide.css 里 .workbench-body > .guide-rail 的宽度是同一个算法，改一处要改另一处。 */
+function useRailInset(open: boolean) {
+  const [width, setWidth] = useState(() => window.innerWidth);
+  useEffect(() => { const resize = () => setWidth(window.innerWidth); window.addEventListener('resize', resize); return () => window.removeEventListener('resize', resize); }, []);
+  return open ? Math.round(Math.min(360, Math.max(300, width * .26))) + 12 : 0;
+}
 function toolParts(draft: CanvasLearningDraft) {
   const schema = { type: 'object' as const, properties: { url: { type: draft.tool.parameterType, description: draft.tool.parameterDescription } }, required: draft.tool.required ? ['url'] : [], additionalProperties: false };
   return { schema, declaration: { type: 'function', function: { name: 'read_webpage', description: draft.tool.description, parameters: schema } } };
@@ -562,8 +569,10 @@ function WorkbenchView(p: ViewProps) {
   };
   // The tab the open panel shows, so moving to another component keeps it (reading each node's I/O after a run).
   const panelTab = useRef<ComponentDetailsTab>('configuration'), [shownTab, setShownTab] = useState<ComponentDetailsTab>('configuration');
+  // 引导正叫学习者打开的组件和要看的那一页（下面算出来再填）。双击它直接到那一页，不用再找“本轮详情”。
+  const spotted = useRef<{ nodeId: string; tab: ComponentDetailsTab } | null>(null);
   const inspect = (nodeId: string, requested?: ComponentDetailsTab, old = false) => {
-    const tab = requested ?? (p.inspection ? panelTab.current : 'configuration');
+    const tab = requested ?? (spotted.current?.nodeId === nodeId ? spotted.current.tab : p.inspection ? panelTab.current : 'configuration');
     const open = () => { panelTab.current = tab; setShownTab(tab); p.inspect(nodeId, tab, old); };
     if (p.inspection?.nodeId === nodeId) { setLeave(null); open(); }
     else leaveDetails(open);
@@ -750,6 +759,14 @@ function WorkbenchView(p: ViewProps) {
   const wasArriving = useRef(false);
   useEffect(() => { if (wasArriving.current && !arrival.open) clearRail(); wasArriving.current = arrival.open; }, [arrival.open]);
   const [guideHidden, setGuideHidden] = useState(false);
+  // 右边的引导、详情、结果浮在画布上（experience-interview.md 第四节第 12 条）：告诉画布它盖住多宽，适配和定位好避开。
+  const railInset = useRailInset(Boolean(guided) && (detailsShown || resultsShown || !guideHidden));
+  // 这一步要打开某个组件的详情：在画布上把它圈出来（第 13 条）。已经打开了、正在运行、卡住了、任务做完了，就不圈。
+  const spotStep = guided && !running && !taskDone && !guided.trouble ? stepSpot(guided.view.steps[guided.view.at]?.step) : null;
+  const spotNodeId = spotStep ? p.draft.graph.nodes.find(node => node.kind === spotStep.kind)?.id : undefined;
+  const spot = spotStep && spotNodeId && !(detailsShown && p.inspection?.nodeId === spotNodeId) ? { nodeId: spotNodeId, tab: spotStep.tab, label: spotStep.label } : null;
+  spotted.current = spot;
+  const surroundings = useMemo(() => ({ sideInset: railInset, spotlight: spot ? { nodeId: spot.nodeId, label: spot.label } : null }), [railInset, spot?.nodeId, spot?.label]);
   const openModel = (tab: ComponentDetailsTab) => { const node = modelNodes[0]; if (node) { setResultsOpen(false); inspect(node.id, tab); } };
   // 这次跑通的练习里的信和回信。不是这个任务这一轮跑通的，就没有。
   const latestAnswer = (): Message[] | null => {
@@ -851,6 +868,7 @@ function WorkbenchView(p: ViewProps) {
       {p.tutorialEntry}
     </fieldset></header></BarPortal>
     {p.budgetNotice(nodeId => inspect(nodeId))}
+    <CanvasSurroundings.Provider value={surroundings}>
     <div className="workbench-body"><main className="workbench-main">
 
     {shownDiagnostics.length > 0 && <details className="workbench-diagnostics" open={diagnosticsOpen} onToggle={event => setDiagnosticsOpen(event.currentTarget.open)}><summary role="alert">{shownDiagnostics.length} 个问题，点一条可以定位到组件</summary><div>{shownDiagnostics.map((d, i) => <button key={i} data-singleton={d.code === 'TEACHING_SINGLETON' ? true : undefined} onClick={() => d.nodeId && (closeReaders(), p.locate({ nodeId: d.nodeId }), inspect(d.nodeId, 'latest'))}>{diagnosticText(d, p.draft)}{showDevInfo && <small>{d.code} · {d.nodeId} · {d.path.join('.')} · {d.message}</small>}</button>)}</div></details>}
@@ -863,6 +881,7 @@ function WorkbenchView(p: ViewProps) {
       readOld={noAttempt || !resultIsCurrent} inspect={inspectRunOutput}
       locked={p.locked || connection.busy || p.saving === '保存中…'} clear={p.clear} restore={p.restore} /></ResultRail>{details}</>}
     </div>
+    </CanvasSurroundings.Provider>
     {reading && !guided && !p.interactionSuspended && <TaskReader title={taskTitle} context={taskContext} goal={goals[number - 1]!} requirements={taskView.requirements} expected={taskView.expected} hint={hint} onClose={closeTask}
       input={<><small>{taskView.source}</small><pre data-task-input>{taskView.input || '还没有填写问题'}</pre>
         {Array.isArray(taskView.history) && <><small>{task ? '题目给出的之前的对话（固定）' : `之前加入的对话 · ${taskView.history.length} 条`}</small>{taskView.history.length ? <div data-task-history><MessageList messages={taskView.history} /></div> : <p>没有之前的对话。</p>}</>}

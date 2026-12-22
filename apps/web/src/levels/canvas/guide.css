@@ -7,6 +7,21 @@
 .guide-card,.guide-under > aside,.guide-rail[data-hidden=true] > aside { display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); }
 .guide-under > aside,.guide-rail[data-hidden=true] > aside { width:auto; max-height:none; margin:0; }
 .guide-under { position:relative; display:flex; flex-direction:column; flex:1; min-height:0; }
+/* 画布关里，这一栏浮在画布上（experience-interview.md 第四节第 12 条）：画布铺满整个宽度，从它旁边和底下露出来，
+ * 它不再自己占一块地方。原来那一整块白底是这一栏自己的：它是 .workbench-body 下面的 aside，
+ * 吃到了 canvas-workbench.css 里给右侧面板的白底、边框和阴影，里面的引导卡又拉到底。这里把栏本身的底、边、阴影都去掉，
+ * 引导卡有多少字就多高，字多了才在卡片里滚。组件详情和运行结果内容多，还是从顶到底。
+ * 栏本身不挡鼠标，卡片以外的地方照样能拖画布。
+ * 宽度和 CanvasWorkbench 里的 useRailInset 是同一个算法，改一处要改另一处。 */
+.workbench-body:has(> .guide-rail) { position:relative; }
+.workbench-body > .guide-rail { position:absolute; z-index:5; top:0; right:0; bottom:0; box-sizing:border-box; width:calc(clamp(300px,26vw,360px) + 12px); margin:0; padding:12px 12px 12px 0; overflow:visible; border:0; border-radius:0; background:none; box-shadow:none; pointer-events:none; }
+.workbench-body > .guide-rail > * { pointer-events:auto; }
+.workbench-body > .guide-rail > .guide-card { flex:0 1 auto; }
+.workbench-body > .guide-rail > .guide-card > .guide-body { flex:0 1 auto; }
+/* 随手查的小面板挂在头部下面，卡片矮了会被裁掉：开着的时候卡片拉到底。 */
+.workbench-body > .guide-rail > .guide-card:has(.guide-lookup-panel) { flex:1 1 auto; }
+/* 画布上面的问题条、提示条不伸到这一栏底下。 */
+.workbench-body:has(> .guide-rail) > .workbench-main > :not(.workbench-canvas) { margin-right:calc(clamp(300px,26vw,360px) + 24px); }
 /* 面板从它靠着的边滑进来；一个换另一个时，只有旧的淡出。和别的关右侧一栏一样。 */
 .guide-under > aside { transition:opacity var(--dur) var(--ease),translate var(--dur) var(--ease); }
 @starting-style { .guide-under > aside { opacity:0; translate:20px 0; } }
@@ -42,6 +57,10 @@
 .guide-strip .line-tag { display:inline-block; }
 .guide-strip[data-tone=done] { border-color:color-mix(in srgb,var(--success) 40%,transparent); background:var(--success-soft); }
 .guide-strip[data-tone=done] strong { color:var(--success-ink); }
+/* 任务做完，要点这条才能继续：边框加粗，往外散几下，免得看漏（experience-interview.md 第四节第 13 条）。 */
+.guide-strip[data-tone=done] { border-width:2px; border-color:var(--success); animation:guide-strip-call 1.4s var(--ease) 3; }
+@keyframes guide-strip-call { from { box-shadow:0 0 0 0 color-mix(in srgb,var(--success) 55%,transparent),var(--shadow-panel); } to { box-shadow:0 0 0 14px transparent,var(--shadow-panel); } }
+@media (prefers-reduced-motion:reduce) { .guide-strip[data-tone=done] { animation:none; } }
 .guide-strip[data-tone=bad] { border-color:var(--danger-line); background:var(--danger-soft); }
 .guide-strip[data-tone=bad] strong { color:var(--danger-ink); }
 .guide-over { position:absolute; z-index:8; inset:0 0 auto; max-height:94%; margin:0; padding:0; box-shadow:var(--shadow-pop); transition:translate var(--dur) var(--ease); }

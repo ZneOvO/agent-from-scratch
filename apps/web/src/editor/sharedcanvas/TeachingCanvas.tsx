@@ -74,6 +74,10 @@ export interface TeachingCanvasProps extends CanvasDocument {
   inspectedNodeId?: string | null;
   /** A panel is open beside the canvas. In a narrow window the shelf steps aside for it. */
   sidePanelOpen?: boolean;
+  /** 右边浮在画布上的那一栏盖住的宽度（像素）。画布铺到它底下，适配、定位、居中只算它左边看得见的部分（experience-interview.md 第四节第 12 条）。 */
+  sideInset?: number;
+  /** 引导正叫学习者双击打开的组件：在画布上圈出来，旁边写一句（第 13 条）。它收在组里时，圈那一组。 */
+  spotlight?: { nodeId: string; label: string } | null;
   /** 组件箱底下的一句话，不写就用这一关通用的。 */
   shelfNote?: string;
   /** 这一步刚放出来的组件，没用过之前带一个“新”字。 */
@@ -117,8 +121,8 @@ interface Interaction {
 }
 const InteractionContext = createContext<Interaction | null>(null);
 const useInteraction = () => useContext(InteractionContext)!;
-type TeachingNode = Node<Omit<NodeVisualModel, 'ports'> & { geometry: NodeGeometry; layer: Layer; note?: string | undefined; hints: readonly string[] }, 'teaching'>;
-type GroupCardNode = Node<{ card: GroupCard; layer: Layer }, 'group'>;
+type TeachingNode = Node<Omit<NodeVisualModel, 'ports'> & { geometry: NodeGeometry; layer: Layer; note?: string | undefined; hints: readonly string[]; spot?: string | undefined }, 'teaching'>;
+type GroupCardNode = Node<{ card: GroupCard; layer: Layer; spot?: string | undefined }, 'group'>;
 type GroupFrameNode = Node<{ frame: GroupFrame }, 'groupFrame'>;
 type FlowNode = TeachingNode | GroupCardNode | GroupFrameNode;
 /** rerouted：这根线接在收起的组卡片上，不能拖着重接，也不能加拐点，要先展开。 */
@@ -136,6 +140,7 @@ function CanvasNodeView({ id, data }: NodeProps<TeachingNode>) {
     <header className="canvas-drag" style={{ height: geometry.bodyHeight }}><ComponentGraphic kind={data.kind} geometry={geometry} title={data.title} state={data.state} diagnostic={Boolean(data.errors.length)} unused={data.unused} note={data.note} />
     </header>
     {data.entry && <span className="canvas-start-badge" title="没有执行线接进它的“进入”，就从它开始">起点</span>}
+    {data.spot && <span className="canvas-spot-tag">{data.spot}</span>}
     {/* Counter-scaled so the action bar keeps its size at any zoom. */}
     <div className="canvas-node-actions nodrag nopan" style={{ transform: `translateX(-50%) scale(${1 / zoom})` }}>
       <button className="canvas-node-inspect nodrag nopan" aria-label={`配置 ${data.title}`} title="打开设置（也可以双击组件；设置面板打开时，单击组件即可切换）" onClick={() => interaction.inspectNode(id, 'configuration')}><Icon name="sliders" size={14} /><span>配置</span></button>
@@ -194,6 +199,7 @@ function GroupCardView({ id, data }: NodeProps<GroupCardNode>) {
     <header className="canvas-drag canvas-group-head" style={{ height: geometry.bodyHeight }} title="双击展开，看看组里的组件">
       <span className="canvas-group-stack" aria-hidden="true" /><strong>{card.group.name}</strong><small>{card.group.nodeIds.length} 样组件 · 双击展开</small>
     </header>
+    {data.spot && <span className="canvas-spot-tag">{data.spot}</span>}
     <div className="canvas-node-actions nodrag nopan" style={{ transform: `translateX(-50%) scale(${1 / zoom})` }}>
       <button className="nodrag nopan" onClick={() => interaction.openGroup(card.group.id, true)}>展开</button>
       <button className="nodrag nopan" onClick={() => interaction.renameGroup(card.group.id)}>改名</button>
@@ -217,7 +223,10 @@ function OpenArrow({ id, color }: { id: string; color: string }) {
 }
 const nodeTypes = { teaching: CanvasNodeView, group: GroupCardView, groupFrame: GroupFrameView };
 const edgeTypes = { curve: CurveEdge };
-export function TeachingCanvas(props: TeachingCanvasProps) { return <ReactFlowProvider key={props.documentKey}><CanvasInner {...props} /></ReactFlowProvider>; }
+/** 画布外面的页面要告诉画布的两件事：右边浮着的一栏盖住多宽，引导正叫学习者双击打开哪个组件。
+ * 页面在外面包一层就行，不用再往画布那一长串属性里加；直接写同名属性也可以，属性优先。 */
+export const CanvasSurroundings = createContext<Pick<TeachingCanvasProps, 'sideInset' | 'spotlight'>>({});
+export function TeachingCanvas(props: TeachingCanvasProps) { const around = useContext(CanvasSurroundings); return <ReactFlowProvider key={props.documentKey}><CanvasInner {...around} {...props} /></ReactFlowProvider>; }
 
 function CanvasInner(props: TeachingCanvasProps) {
   const devInfo = useShowDevInfo();
@@ -230,7 +239,10 @@ function CanvasInner(props: TeachingCanvasProps) {
   const visualCache = useRef(new Map<string, { signature: string; data: TeachingNode['data'] }>());
   const history = useRef(new CanvasHistory());
   const root = useRef<HTMLElement>(null), shelf = useRef<HTMLElement>(null), surface = useRef<HTMLDivElement>(null);
-  const [surfaceSize, setSurfaceSize] = useState({ width: 0, height: 0 });
+  const [measuredSurface, setSurfaceSize] = useState({ width: 0, height: 0 });
+  // 右边浮着的一栏盖住的那一条不算：下面所有“看得见的画布有多宽”都用这个数。
+  const sideInset = Math.max(0, props.sideInset ?? 0);
+  const surfaceSize = useMemo(() => sideInset && measuredSurface.width ? { width: Math.max(1, measuredSurface.width - sideInset), height: measuredSurface.height } : measuredSurface, [measuredSurface, sideInset]);
   useLayoutEffect(() => {
     const element = surface.current;
     if (!element) return;
@@ -611,17 +623,18 @@ function CanvasInner(props: TeachingCanvasProps) {
     // 只有挡住运行的问题才标在组件上，提醒不标（experience-interview.md 第四节第 9 条）。运行时在它身上出的错，把它标成“执行失败”（第 14 条）。
     const issues = (props.diagnostics ?? []).filter(d => d.nodeId === n.id && d.severity === 'error');
     const state = issues.some(d => d.source !== 'configuration' && d.source !== 'solution') ? 'failed' : props.runtime?.nodes[n.id]?.state ?? (latest?.outputs != null ? 'completed' : 'idle');
-    const data = { compact, geometry, layer, kind: n.kind, title: props.editorState.displayNames[n.id] || componentTitle(n.kind), errors: issues.map(d => d.message), entry: n.id === roles.start, unused: roles.unused.has(n.id), dataOnly: isDataOnlyKind(n.kind), state, note: props.kindNotes?.[n.kind] ?? (n.kind === 'system.prompt' && !String(n.config.text ?? '').trim() ? '还没写规则，双击填写' : undefined), hints: [...(props.hintWire?.from.kind === n.kind ? [`output:${props.hintWire.from.port}`] : []), ...(props.hintWire?.to.kind === n.kind ? [`input:${props.hintWire.to.port}`] : [])] };
+    const data = { compact, geometry, layer, kind: n.kind, title: props.editorState.displayNames[n.id] || componentTitle(n.kind), errors: issues.map(d => d.message), entry: n.id === roles.start, unused: roles.unused.has(n.id), dataOnly: isDataOnlyKind(n.kind), state, note: props.kindNotes?.[n.kind] ?? (n.kind === 'system.prompt' && !String(n.config.text ?? '').trim() ? '还没写规则，双击填写' : undefined), hints: [...(props.hintWire?.from.kind === n.kind ? [`output:${props.hintWire.from.port}`] : []), ...(props.hintWire?.to.kind === n.kind ? [`input:${props.hintWire.to.port}`] : [])], spot: props.spotlight?.nodeId === n.id ? props.spotlight.label : undefined };
     const signature = JSON.stringify(data), previous = visualCache.current.get(n.id);
     const stableData = previous?.signature === signature ? previous.data : data;
     visualCache.current.set(n.id, { signature, data: stableData });
-    return { id: n.id, type: 'teaching', ...(measured.current.has(n.id) ? { measured: measured.current.get(n.id)! } : {}), className: [n.id === props.inspectedNodeId && 'inspected', n.id === landed.node && 'landed'].filter(Boolean).join(' '), style: { width: geometry.width, height: geometry.height }, position: props.editorState.positions[n.id] ?? { x: 40 + index * 280, y: 40 }, selected: props.editorState.selectedNodeIds.includes(n.id), dragHandle: '.canvas-drag', data: stableData };
-  })()]), [props.graph, props.editorState, fallbackObservation, props.runtime?.nodes, props.diagnostics, compact, projection, layer, props.inspectedNodeId, landed.node, props.hintWire, props.kindNotes, roles, display.hidden]);
+    return { id: n.id, type: 'teaching', ...(measured.current.has(n.id) ? { measured: measured.current.get(n.id)! } : {}), className: [n.id === props.inspectedNodeId && 'inspected', n.id === landed.node && 'landed', n.id === props.spotlight?.nodeId && 'spotlight'].filter(Boolean).join(' '), style: { width: geometry.width, height: geometry.height }, position: props.editorState.positions[n.id] ?? { x: 40 + index * 280, y: 40 }, selected: props.editorState.selectedNodeIds.includes(n.id), dragHandle: '.canvas-drag', data: stableData };
+  })()]), [props.graph, props.editorState, fallbackObservation, props.runtime?.nodes, props.diagnostics, compact, projection, layer, props.inspectedNodeId, landed.node, props.hintWire, props.kindNotes, roles, display.hidden, props.spotlight?.nodeId, props.spotlight?.label]);
+  const spotCard = (card: GroupCard) => Boolean(props.spotlight && card.group.nodeIds.includes(props.spotlight.nodeId));
   const nodes: FlowNode[] = useMemo(() => [
     ...display.frames.map((frame): GroupFrameNode => ({ id: `frame:${frame.group.id}`, type: 'groupFrame', position: { x: frame.x, y: frame.y }, style: { width: frame.width, height: frame.height }, draggable: false, selectable: false, focusable: false, zIndex: -1, data: { frame } })),
     ...teachingNodes,
-    ...display.cards.map((card): GroupCardNode => ({ id: card.id, type: 'group', position: card.position, style: { width: card.geometry.width, height: card.geometry.height }, selected: card.group.nodeIds.every(id => props.editorState.selectedNodeIds.includes(id)), dragHandle: '.canvas-drag', ariaLabel: `组 ${card.group.name}，${card.group.nodeIds.length} 样组件，按 Enter 展开`, data: { card, layer } })),
-  ], [teachingNodes, display, props.editorState.selectedNodeIds, layer]);
+    ...display.cards.map((card): GroupCardNode => ({ id: card.id, type: 'group', position: card.position, style: { width: card.geometry.width, height: card.geometry.height }, selected: card.group.nodeIds.every(id => props.editorState.selectedNodeIds.includes(id)), dragHandle: '.canvas-drag', ariaLabel: `组 ${card.group.name}，${card.group.nodeIds.length} 样组件，按 Enter 展开`, ...(spotCard(card) ? { className: 'spotlight' } : {}), data: { card, layer, spot: spotCard(card) ? '要看的组件在这一组里，先双击展开' : undefined } })),
+  ], [teachingNodes, display, props.editorState.selectedNodeIds, layer, props.spotlight?.nodeId]);
   useEffect(() => { const ids = new Set(props.graph.nodes.map(n => n.id)); for (const id of visualCache.current.keys()) if (!ids.has(id)) visualCache.current.delete(id); }, [props.graph.nodes]);
   const edges: TeachingEdge[] = useMemo(() => display.graph.edges.map(e => {
     const original = props.graph.edges.find(edge => edge.id === e.id) ?? e, rerouted = display.rerouted.has(e.id);
@@ -718,7 +731,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     const next = direction > 0 ? ZOOM_STEPS.find(zoom => zoom > viewport.zoom + 0.001) : [...ZOOM_STEPS].reverse().find(zoom => zoom < viewport.zoom - 0.001);
     if (next) zoomTo(next);
   };
-  return <InteractionContext.Provider value={stableInteraction}><section ref={root} className={`teaching-canvas${compact ? ' canvas-compact' : ''}`} data-shelf={shelfCollapsed ? 'collapsed' : 'open'} data-side={props.sidePanelOpen ? 'open' : 'closed'} data-wiring={Boolean(pending)} aria-label="自由搭建画布" data-decoration={decoration} inert={suspended} data-interaction-suspended={suspended} onClickCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onPointerDownCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onKeyDownCapture={event => {
+  return <InteractionContext.Provider value={stableInteraction}><section ref={root} className={`teaching-canvas${compact ? ' canvas-compact' : ''}`} data-shelf={shelfCollapsed ? 'collapsed' : 'open'} data-side={props.sidePanelOpen ? 'open' : 'closed'} {...(sideInset ? { style: { '--side-inset': `${sideInset}px` } as CSSProperties } : {})} data-wiring={Boolean(pending)} aria-label="自由搭建画布" data-decoration={decoration} inert={suspended} data-interaction-suspended={suspended} onClickCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onPointerDownCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onKeyDownCapture={event => {
     if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); return; }
     const target = event.target as Element;
     if (target.matches('input, textarea, select, [contenteditable="true"]')) return;
