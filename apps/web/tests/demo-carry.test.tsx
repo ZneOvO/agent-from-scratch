@@ -17,8 +17,6 @@ import type { CanvasLearningDraft } from '../src/workspace/canvas-store';
 import type { PageBridge } from '../src/workspace/page-bridge';
 
 const LEVEL = 'connect-model', WORKSPACE = 'learner';
-/** 带回来的样子：组件和线都在，模型服务空着，等学习者自己选。 */
-const carriedGraph = () => { const graph = demoGraph(LEVEL); return { ...graph, bindings: graph.bindings.map(binding => modelBinding(binding.bindingId, unsetConnection())) }; };
 const built = (guide = { task: 3, looked: true, finished: true }, currentInput = '演示里的信'): CanvasLearningDraft => ({ ...newCanvasLearningDraft(officialConnection(), currentInput, demoDocument(demoGraph(LEVEL))), teachingState: { guide } });
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; };
@@ -26,6 +24,8 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+/** 带回来的样子：组件和线都在，模型服务空着，等学习者自己选。 */
+const carriedGraph = () => { const graph = demoGraph(LEVEL); return { ...graph, bindings: graph.bindings.map(binding => modelBinding(binding.bindingId, unsetConnection())) }; };
 it('只记跟着任务走的关；画布清空了就不记；记录坏了当没有', () => {
   noteCarry('session-control', { ...built(), graph: demoGraph('build-loop') }); expect(readCarry()).toBeNull();
   noteCarry(LEVEL, built()); expect(readCarry()).toMatchObject({ wanted: false, levels: { [LEVEL]: { task: 3, finished: true } } });
