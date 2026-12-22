@@ -46,7 +46,7 @@ async function open(level) {
   // 第一关从头开始录；后面的关卡先把前面的题真的做完，这段不录。
   const { workspaceId } = level === 'connect-model' ? await api('/canvas/workspace') : await passLevels(api, { secret: saved[0].secret });
   // 草稿用演示的参考方案，由页面自己的代码生成。
-  const drafts = await page.evaluate(async workspaceId => { const { demoDraft } = await import('/src/demo/director.ts'); /* 演示草稿认一个存好的占位连接，录像里没有存，去掉它。 */ return Object.fromEntries(['connect-model', 'compose-messages', 'call-tools', 'build-loop'].map(id => { const { connectionSelections: _placeholder, ...draft } = demoDraft(workspaceId, id); return [id, draft]; })); }, workspaceId);
+  const drafts = await page.evaluate(async workspaceId => { const { demoDraft } = await import('/src/demo/director.ts'); /* 演示草稿认一个存好的占位连接，录像里没有存，去掉它。 */ return Object.fromEntries(['connect-model', 'compose-messages', 'call-tools', 'build-loop'].map(id => { const { connectionSelections: _placeholder, ...draft } = demoDraft(workspaceId, id); delete draft.editorState.groups; /* 合好的组收着就看不到里面的组件，录像要一个个点。 */ return [id, draft]; })); }, workspaceId);
   await page.evaluate(async ({ drafts, workspaceId, level, saved }) => {
     const put = (name, store, rows, keyPath) => new Promise((resolve, reject) => { const r = indexedDB.open(name); r.onupgradeneeded = () => r.result.createObjectStore(store, keyPath ? { keyPath } : undefined); r.onerror = () => reject(r.error); r.onsuccess = () => { const db = r.result, tx = db.transaction(store, 'readwrite'); for (const [key, value] of rows) tx.objectStore(store).put(value, ...(keyPath ? [] : [key])); tx.oncomplete = () => { db.close(); resolve(); }; }; });
     await put('agent-learning-workbench-v2', 'drafts', Object.entries(drafts).map(([id, draft]) => [workspaceId + '/' + id, draft]));

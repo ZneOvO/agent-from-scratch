@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ReasoningEffortSchema, type ReasoningEffort } from '@agent-learning/contracts';
 import { CanvasConnectionController, CanvasConnectionRegistry, isUnset, officialConnection, sameConnection } from '../credentials/connection-controller';
+import { GREETING, greetedBy } from '../credentials/greeting';
 import { ConnectionSelectionSchema } from '../credentials/connection-metadata';
 import type { ConnectionSelection } from '../credentials/connection-metadata';
 import { HelpTip } from '../ui/HelpTip';
@@ -11,6 +12,8 @@ import { Done } from '../ui/Done';
 import { demoSecret, useDemo } from '../demo/entry';
 import { DemoLink } from '../demo/DemoLink';
 import { API_DOCS_ENTRY, keyHelp } from '../levels/canvas/lookup';
+import { StepNote } from '../levels/canvas/GuideRail';
+import type { GreetingDesk } from '../levels/canvas/use-greeting';
 import { LookupDialog } from '../levels/guide/LookupDialog';
 import type { SavedConnection } from '../workspace/page-bridge';
 import { COMMON_MODEL_SERVICES, VERIFIED_MODEL_ORIGINS, VERIFIED_MODEL_SERVICES } from '../../../../packages/integrations/src/model-presets';
@@ -25,10 +28,15 @@ export interface CanvasCredentialPanelProps {
   consumers?(savedId: string): string[];
   /** 上次运行服务商不认这个 key。重新连一次以后由外面收回。 */
   rejected?: boolean;
+  /** 保存以后要打一次招呼（第一关任务 1）。不给就只保存。 */
+  greeting?: GreetingDesk | null;
   /** 信任新地址以后重新加载页面。只给测试换掉。 */
   reload?(): void;
 }
-const CONNECTED = '已连接。key 能不能用，第一次运行才知道。', REJECTED = '上次运行报了 401：key 不对。重新粘贴一次，再点“保存并连接”。';
+const CONNECTED = '已连接。这里只保存，没有发消息。key 对不对，下次运行就知道。', REJECTED = '上次运行报了 401：key 不对。重新粘贴一次，再点“保存并连接”。', KEPT_FAILED = '“记住连接”没保存成功，可以点“重试记住连接”。';
+/** 打招呼的几句，照抄 level-01-redesign-spec.md 第四节。 */
+const DIALING = '正在打招呼，等对方回话…', ANSWERED = '打通了，对方回话了。', MISSED = '没打通。照引导里“卡住了”写的改好，再点一次“保存并连接”。', UNGREETED = '设置还在，还没打过招呼。点“保存并连接”，打一次试试。';
+const missedBefore = { credential: '刚才打招呼报了 401：key 不对。重新粘贴一次，再点“保存并连接”。', other: '刚才没打通。改好以后，再点一次“保存并连接”，会再打一次招呼。' };
 const effortNames: Record<ReasoningEffort, string> = { minimal: '最低', low: '低', medium: '中', high: '高', xhigh: '很高', max: '最高' };
 const services = [...VERIFIED_MODEL_SERVICES, ...COMMON_MODEL_SERVICES], CUSTOM_SERVICE = 'custom';
 /** 按来源认，不比较路径：同一家的地址写法不止一种，例如 DeepSeek 后面加不加 /v1 都行。 */
@@ -82,6 +90,15 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
   useEffect(() => { if (unconnected) tour.offer(); }, [unconnected]);
   useEffect(() => { if (state.ready) tour.finish(); }, [state.ready]);
   const finish = (text: string) => { if (live.current) setMessage(text); };
+  const dialable = (target: CanvasConnectionController) => target.snapshot().ready && Boolean(demo?.active || endpointAllowed(target.snapshot().connection.endpoint));
+  /** 接着打一次招呼。收到回复才算接通；没打通的原因和怎么改，写在引导的“卡住了”里。 */
+  async function greet(desk: GreetingDesk, target: CanvasConnectionController, extra = '') {
+    finish(DIALING);
+    const answered = await desk.dial(target);
+    if (answered === null) { finish(''); return; }
+    if (live.current) setJoined(answered);
+    finish((answered ? ANSWERED : MISSED) + extra);
+  }
   async function save(intent: 'save' | 'unbind' | 'import' = 'save') {
     if (busy) return;
     // 演示里不让填 key，用占位的，并且记住：刷新演示不用再连一次。
@@ -93,12 +110,15 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       if (mode === 'new' && intent === 'save' && !selected.model.trim()) { finish('没有保存：还没有填模型名称。照这家服务的 API 文档填。'); return; }
       const validation = ConnectionSelectionSchema.safeParse({ connection: selected, preference: { savedConnectionId: intent === 'unbind' ? state.preference.savedConnectionId : intent === 'import' ? null : mode === 'saved' ? savedId || null : sameConnection(fields, state.connection) ? state.preference.savedConnectionId : null, autoRestore: intent === 'unbind' || intent === 'import' ? false : mode === 'saved' ? true : keep } });
       if (!validation.success) { finish('没有保存：请检查模型服务、服务地址（要以 https:// 开头）、模型名称和模型参数。'); return; }
+      const desk = intent === 'unbind' ? null : current.current.greeting ?? null;
+      desk?.begin();
       const receipt = await props.commit(validation.data, intent === 'import' ? importing : undefined);
       if (!receipt.ok) { finish(receipt.message); return; }
       if (!receipt.isCurrent() || !live.current) return;
       const target = receipt.controller;
       if (intent === 'import') {
         const result = await target.confirmImport(); activeImport.current = undefined; setPending(undefined); setImporting(undefined);
+        if (result.ok && desk && dialable(target)) { await greet(desk, target); return; }
         if (live.current) setJoined(result.ok);
         finish(result.ok ? CONNECTED : '设置已保存，但没连上。请重新导入凭据文件再试。');
         return;
@@ -110,6 +130,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       if (!configured.ok) { finish('设置已保存，但没连上。请再点一次“保存并连接”。'); return; }
       const result = intent === 'unbind' ? await target.unbind() : mode === 'saved' ? await target.restore() : value.trim() ? await target.bind(value, keep) : unchanged && remember !== target.snapshot().preference.autoRestore ? await target.remember(remember) : { ok: true as const };
       if (!receipt.isCurrent() || !live.current) return;
+      if (desk && dialable(target)) { await greet(desk, target, result.ok ? '' : KEPT_FAILED); return; }
       setJoined(intent !== 'unbind' && result.ok && target.snapshot().ready && Boolean(demo?.active || endpointAllowed(validation.data.connection.endpoint)));
       finish(intent === 'unbind' && result.ok ? '已断开这个组件的连接。保存的连接还在，别的组件不受影响。' : result.ok ? !demo?.active && !endpointAllowed(validation.data.connection.endpoint) ? '设置已保存。要先信任这个服务地址，才能运行。' : target.snapshot().ready ? CONNECTED : '设置已保存。填上 API key 再保存，就能连上。' : target.snapshot().ready ? '已连接，但“记住连接”没保存成功。可以点“重试记住连接”。' : '设置已保存，但没连上。请再点一次“保存并连接”。');
     } catch { finish('没有连上，请再试一次。'); }
@@ -137,10 +158,11 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
   const names = state.preference.savedConnectionId ? props.consumers?.(state.preference.savedConnectionId) ?? registry.consumers(state.preference.savedConnectionId) : [];
   const blockedEndpoint = demo?.active || isUnset(state.connection) || endpointAllowed(state.connection.endpoint) ? null : endpointOrigin(state.connection.endpoint);
   const shownOrigin = endpointOrigin(fields.endpoint), note = serviceAt(fields.endpoint)?.note, untried = !demo?.active && !blockedEndpoint && shownOrigin !== null && !VERIFIED_MODEL_ORIGINS.includes(shownOrigin);
-  const phase = working || state.busy ? '处理中' : props.rejected ? 'key 不对' : state.phase === 'failed' ? '没连上' : state.ready ? '已连接' : '未连接';
+  const greeting = props.greeting ?? null, waiting = Boolean(greeting && !greeting.said);
+  const phase = working || state.busy ? '处理中' : props.rejected || greeting?.missed === 'credential' ? 'key 不对' : greeting?.missed ? '没打通' : state.phase === 'failed' ? '没连上' : !state.ready ? '未连接' : waiting ? '还没打招呼' : '已连接';
   const confirmed = joined && phase === '已连接', picked = serviceAt(fields.endpoint)?.provider ?? (fields.provider ? CUSTOM_SERVICE : '');
   // 还没存过时，这句话跟着表格走：选好服务，就该说下一步了。
-  const resting = isUnset(state.connection) && picked && state.phase === 'pending' ? '填好 key，点“保存并连接”。' : state.message;
+  const resting = greeting?.missed ? missedBefore[greeting.missed] : state.ready && greeting ? greeting.said ? ANSWERED : UNGREETED : isUnset(state.connection) && picked && state.phase === 'pending' ? '填好 key，点“保存并连接”。' : state.message;
   return <section ref={section} className="component-connection" aria-label="模型连接" data-binding-id={controller.bindingId}>
     <div className="connection-title"><h3>模型连接</h3><button type="button" className="connection-help-link" onClick={() => { setMode('new'); tour.replay(); }}>逐栏介绍</button><span className="connection-phase" data-phase={phase}>{phase}</span></div>
     <fieldset disabled={busy} className="connection-fields">
@@ -153,11 +175,12 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       </select>}</label>
       <label data-coach="model"><span>模型名称<HelpTip topic="modelName" more={{ label: API_DOCS_ENTRY.title, open: () => setDocs(true) }} /></span><input aria-label="模型名称" readOnly={mode === 'saved'} value={fields.model} placeholder={picked ? '照这家的 API 文档填' : '先选模型服务'} onChange={event => setFields({ ...fields, model: event.target.value })} /></label>
       <label className="connection-wide" data-coach="endpoint"><span>服务地址<HelpTip topic="endpoint" /></span><input aria-label="服务地址" readOnly={mode === 'saved'} value={fields.endpoint} placeholder={picked ? 'https://' : '选好模型服务就自动填上'} onChange={event => setFields(changeEndpoint(fields, event.target.value))} /></label>
-      {mode === 'new' && <label className="connection-wide" data-coach="key"><span>API key<HelpTip topic="apiKey" />{!inDemo && <button type="button" className="connection-help-link" aria-expanded={helping} onClick={event => { event.preventDefault(); setHelping(value => !value); }}>还没有 API key？</button>}{demo && !inDemo && <DemoLink className="connection-help-link" to={demo.enter()}>先看演示</DemoLink>}</span>{inDemo ? <input aria-label="API key" type="text" disabled value="演示用的电话卡，已经填好" /> : <input aria-label="API key" type="password" autoComplete="off" value={secret} onChange={event => setSecret(event.target.value)} placeholder={state.ready && !props.rejected ? '已连接；要换 key，就在这里填新的' : '粘贴您的 API key'} />}{helping && <small className="connection-key-help">{keyHelp(picked ? serviceNameAt(fields.endpoint) : '')}</small>}</label>}
+      {mode === 'new' && <label className="connection-wide" data-coach="key"><span>API key<HelpTip topic="apiKey" />{!inDemo && <button type="button" className="connection-help-link" aria-expanded={helping} onClick={event => { event.preventDefault(); setHelping(value => !value); }}>还没有 API key？</button>}{demo && !inDemo && <DemoLink className="connection-help-link" to={demo.enter()}>先看演示</DemoLink>}</span>{inDemo ? <input aria-label="API key" type="text" disabled value="演示用的电话卡，已经填好" /> : <input aria-label="API key" type="password" autoComplete="off" value={secret} onChange={event => setSecret(event.target.value)} placeholder={!state.ready || props.rejected || greeting?.missed === 'credential' ? '粘贴您的 API key' : waiting ? 'key 已经填好；要换，就在这里填新的' : '已连接；要换 key，就在这里填新的'} />}{helping && <small className="connection-key-help">{keyHelp(picked ? serviceNameAt(fields.endpoint) : '')}</small>}</label>}
       {!inDemo && <label className="connection-check connection-wide"><input type="checkbox" checked={remember} disabled={!controller.bridge || mode === 'saved'} onChange={event => setRemember(event.target.checked)} />记住连接<HelpTip topic="remember" /></label>}
-      <div className="connection-actions connection-wide" data-coach="save"><span>{inDemo ? '演示里不调用真模型，不花钱。' : '保存不花钱，运行时才调用模型。'}</span><button className="detail-primary" data-action="save-component-connection" onClick={() => void save()}>保存并连接</button></div>
+      <div className="connection-actions connection-wide" data-coach="save"><span>{inDemo ? greeting ? '演示里不调用真模型，不花钱。招呼的回复是预设好的。' : '演示里不调用真模型，不花钱。' : greeting ? `点下去会打一次招呼：“${GREETING}”，花一点点话费。` : '这里只保存，不发消息。运行时才调用模型。'}</span><button className="detail-primary" data-action="save-component-connection" onClick={() => void save()}>保存并连接</button></div>
     </fieldset>
     <p className="connection-message" role="status">{confirmed ? <Done>{message}</Done> : message || (props.rejected ? REJECTED : resting)}</p>
+    {greeting?.said && state.ready && !working && <StepNote note={{ quote: greeting.said.reply, lines: [greetedBy(greeting.said)] }} />}
     {untried && <p className="connection-message">这个服务还没有试过。第三关起要用工具，请选支持工具调用的型号。运行报错时，先在“模型参数”里换一个思考模式或思考强度。{note}</p>}
     {blockedEndpoint && <section className="connection-endpoint" aria-label="信任服务地址">
       <h4>要信任这个服务地址吗？</h4>
@@ -178,7 +201,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       <p>导出的文件里 key 是明文，请自己保管好。导入时会先让您核对，确认后才连接。</p><div className="connection-actions"><button disabled={busy || !controller.bridge} onClick={() => void importFile()}>导入凭据文件</button><button disabled={busy || !controller.bridge} onClick={() => void controller.exportFile()}>导出凭据文件</button></div>
     </details>}
     {pending && <section aria-label="确认导入"><h3>核对要导入的连接</h3><p>{pending.connection.provider} · {pending.connection.model}</p><p>{pending.connection.endpoint}</p>{Object.keys(pending.connection.options).length > 0 && <p>模型参数：{Object.entries(pending.connection.options).map(([key, value]) => `${key} = ${String(value)}`).join('，')}</p>}<button disabled={busy} onClick={() => void save('import')}>确认导入并连接</button><button disabled={busy} onClick={() => { const target = importing; activeImport.current = undefined; setPending(undefined); setImporting(undefined); if (target) void props.releaseImport(target); }}>取消导入</button></section>}
-    {tour.at !== null && <CoachTour stops={connectionStops(inDemo, () => setDocs(true))} at={tour.at} find={key => section.current?.querySelector(`[data-coach="${key}"]`) ?? null} go={tour.go} finish={tour.finish} focus={tour.asked} />}
+    {tour.at !== null && <CoachTour stops={connectionStops(inDemo, () => setDocs(true), Boolean(greeting))} at={tour.at} find={key => section.current?.querySelector(`[data-coach="${key}"]`) ?? null} go={tour.go} finish={tour.finish} focus={tour.asked} />}
     {docs && <LookupDialog entry={API_DOCS_ENTRY} close={() => setDocs(false)} />}
   </section>;
 }

@@ -4,11 +4,14 @@ import { fixtureSessionResponse } from '../../../packages/contracts/fixtures';
 import { SavedConnectionSchema } from '../src/local-backend/connection-schema';
 import { ConnectionSelections } from '../src/local-backend/connection-selections';
 import { CanvasConnectionController, CanvasConnectionRegistry, canvasConnectionApi, officialConnection } from '../src/credentials/connection-controller';
+import type { GreetingResult } from '../src/credentials/greeting';
 import type { PageBridge, SavedConnection, CredentialReference, ImportResult } from '../src/workspace/page-bridge';
 export const dummy = ['dummy', 'n02', 'never-real'].join('-');
 export const workspaceId = 'd8060310-baa0-452d-bb5d-93878a18d011';
 export function connectionFixture(initial = officialConnection(), saved: SavedConnection[] = []) {
   const calls: string[] = [];
+  /** 打招呼时服务商怎么答。测试改它就换一种结果；默认打得通。 */
+  const phone: { answer: GreetingResult } = { answer: { ok: true, reply: '听得到，您请说。', model: 'fixture-model' } };
   const session: SessionResponse = { ...fixtureSessionResponse, credentials: [] };
   const bindings = new Map<string, CredentialBindingStatus>();
   const savedItems = new Map(saved.map(item => [item.id, structuredClone(item)]));
@@ -33,6 +36,7 @@ export function connectionFixture(initial = officialConnection(), saved: SavedCo
       if (path.endsWith('/connection')) return Response.json({ selected: true, binding: selections.select(body.target, body.connection) });
       if (path.endsWith('/connection-bind')) return Response.json({ binding: bind(body.target, body.connection, body.secret) });
       if (path.endsWith('/connection-status')) return Response.json({ binding: selections.status(body, bindings.get(body.bindingId) ?? { bindingId: body.bindingId, generation: 0, state: 'missing', origin: 'https://unbound.invalid', expiresAt: null }) });
+      if (path.endsWith('/connection-greet')) { if (selections.status(body, bindings.get(body.bindingId) ?? missing(body.bindingId))?.state !== 'bound') throw new Error('Not connected'); return Response.json(phone.answer); }
       if (path.endsWith('/connection-unbind')) { selections.unbind(body); return Response.json({ unbound: true }); }
       throw new Error('External traffic forbidden');
     } catch { return Response.json({ error: { code: 'CONNECTION_SCOPE' } }, { status: 403 }); }
@@ -59,5 +63,5 @@ export function connectionFixture(initial = officialConnection(), saved: SavedCo
   const canvas = canvasConnectionApi(transport);
   const controller = new CanvasConnectionController(api, canvas, bridge, 'model', initial);
   const registry = new CanvasConnectionRegistry(api, canvas, bridge);
-  return { controller, registry, canvas, api, bridge, transport, calls, session, imported, savedItems, savedSecrets, bindings, secrets, pending, references, selections };
+  return { phone, controller, registry, canvas, api, bridge, transport, calls, session, imported, savedItems, savedSecrets, bindings, secrets, pending, references, selections };
 }

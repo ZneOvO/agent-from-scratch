@@ -7,8 +7,10 @@ import { MarkdownText } from '../../components/ModelReply';
 import { Reasoning } from '../../components/Reasoning';
 import { UsageLine } from '../../context/ContextView';
 import type { CanvasRunView } from '../../workspace/canvas-api';
+import { isMessages, MessageList, savedToolResults, toolResults, ToolResults } from '../../workspace/component-details/learner-views';
 import { StructuredValue } from '../../workspace/component-details/StructuredValue';
 import { BeforeAfter } from '../guide/BeforeAfter';
+import { AnswerCards, answerCards } from './AnswerCards';
 import { GuestLetterText } from './GuestLetterText';
 import '../guide/task-done.css';
 
@@ -20,18 +22,37 @@ export function carriesJson(text: string): boolean {
   if (/^\s*(?:\{|\[\s*[{"]|```json)/im.test(text)) return true;
   try { const value: unknown = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); return typeof value === 'object' && value !== null; } catch { return false; }
 }
-/** 回信的字：按格式显示，不露出星号。带 JSON 的照原样：多一个字、多一个 ``` 程序都读不了，学习者得看得见。原文在“看模型收到了什么”里。 */
-const ReplyText = ({ text }: { text: string }) => carriesJson(text) ? <pre>{text}</pre> : <MarkdownText text={text} />;
+/** 回信的字：按格式显示，不露出星号。资料卡读得出来就画成卡片。别的带 JSON 的照原样：多一个字、多一个 ``` 程序都读不了，学习者得看得见。原文在“看模型收到了什么”里。 */
+function ReplyText({ text }: { text: string }) {
+  const cards = answerCards(text);
+  return cards ? <AnswerCards cards={cards} source={text} /> : carriesJson(text) ? <pre>{text}</pre> : <MarkdownText text={text} />;
+}
+
+/**
+ * 这次运行有没有东西交到出口。每跑完一个组件，它的输出就先写进 outputs（packages/runtime/src/runtime.ts），
+ * 所以没跑完、半路停下或出错时，里面是别的组件的输出，头一样就是客人自己的信。实际输出写的那一项叫 result，有它才算到了出口。
+ */
+function delivered(run: CanvasRunView): boolean {
+  const outputs = run.report?.outputs;
+  return Boolean(outputs) && (!['failed', 'cancelled', 'interrupted'].includes(run.status) || 'result' in outputs!);
+}
 
 /** 回信本身：有前后对照就两次并排放，没有就只放这一次的回信。右边的运行结果、“放大看”和任务完成页都用它。 */
 export function LetterReply(p: { run: CanvasRunView; model: string | null; modelCalls?: ExecutionEvidence['modelCalls'] | undefined; compare?: Compare | undefined }) {
-  const outputs = p.run.report?.outputs, entries = outputs && typeof outputs === 'object' ? Object.entries(outputs) : [];
-  const answer = entries.length === 1 && typeof entries[0]![1] === 'string' ? entries[0]![1] as string : null;
+  const outputs = p.run.report?.outputs, values = outputs && typeof outputs === 'object' ? Object.values(outputs) : [], only: unknown = values.length === 1 ? values[0] : undefined;
+  const answer = typeof only === 'string' ? only : null, fetched = toolResults(only);
   const reasoning = <Reasoning text={reasoningText(p.modelCalls?.at(-1)?.response.message ?? {})} />;
-  if (p.compare) return <>{reasoning}<BeforeAfter
-    before={{ label: p.compare.before, content: p.compare.was === null ? null : <ReplyText text={p.compare.was || '（空）'} />, missing: p.compare.missing }}
-    after={{ label: `${p.compare.after}${p.model ? `（${p.model}）` : ''}`, content: answer !== null ? <ReplyText text={answer || p.compare.empty || '（空）'} /> : <StructuredValue key={p.run.runId} value={outputs ?? {}} label="收到的结果" expanded /> }} /></>;
-  return answer !== null ? <div className="letter-answer"><small>回信 · 模型的回复{p.model && `（${p.model}）`}</small>{reasoning}<ReplyText text={answer || '（空）'} /></div> : <StructuredValue key={p.run.runId} value={outputs ?? {}} label="收到的结果" expanded />;
+  const content = answer !== null ? <ReplyText text={answer || p.compare?.empty || '（空）'} /> : fetched ? <ToolResults key={p.run.runId} results={fetched} /> : isMessages(only) ? <MessageList messages={only} /> : null;
+  const rest = <StructuredValue key={p.run.runId} value={outputs ?? {}} label="收到的结果" expanded />;
+  if (p.compare) {
+    // 一边是她没查资料时说的，一边是程序取回来的原文：栏头写明哪边是猜的、哪边是查到的。原文不是模型写的，不标模型。
+    const { was } = p.compare, earlier = was === null ? null : savedToolResults(was), guessed = fetched !== null && was !== null && earlier === null;
+    return <>{reasoning}<BeforeAfter
+      before={{ label: `${p.compare.before}${guessed ? ' · 她猜的' : ''}`, content: was === null ? null : earlier ?? <ReplyText text={was || '（空）'} />, missing: p.compare.missing }}
+      after={{ label: `${p.compare.after}${fetched ? ' · 查到的' : p.model ? `（${p.model}）` : ''}`, content: content ?? rest }} /></>;
+  }
+  if (content === null) return rest;
+  return <div className="letter-answer"><small>{answer !== null ? `回信 · 模型的回复${p.model ? `（${p.model}）` : ''}` : fetched ? '工具取回的资料' : '收到的消息'}</small>{answer !== null && reasoning}{content}</div>;
 }
 
 /** 跟着任务走的关卡用的运行结果：回信放最大，来信只是提一句。真实的回信只标模型，不标员工。 */
@@ -56,9 +77,11 @@ export function LetterResults(p: {
 }) {
   // 右边一栏窄，回信和对照能放到屏幕中间看（访谈记录意见 6）。
   const [big, setBig] = useState(false);
-  const run = p.run, outputs = run?.report?.outputs;
-  const reply = run && outputs ? <LetterReply run={run} model={p.model} modelCalls={p.modelCalls} compare={p.compare} /> : null;
+  // 没跑完不放回信，只说正在等。
+  const run = p.run, waiting = p.running || run?.status === 'queued' || run?.status === 'running';
+  const reply = run && !waiting && delivered(run) ? <LetterReply run={run} model={p.model} modelCalls={p.modelCalls} compare={p.compare} /> : null;
   const asked = <GuestLetterText label={p.label} text={p.letter} format={p.format} />;
+  if (big && !reply) setBig(false);
   return <div className="letter-results">
     {reply ? <>
       {asked}
@@ -66,7 +89,7 @@ export function LetterResults(p: {
       <UsageLine calls={p.modelCalls ?? noCalls} />
       {p.explainTokens && <p className="letter-asked">token 是模型算长度的单位，大约一两个汉字算 1 个。话费就按它算。</p>}
       <div className="letter-actions"><button type="button" onClick={() => setBig(true)}>放大看</button><button type="button" onClick={p.inspectModel}>看模型收到了什么</button></div>
-    </> : <>{p.arrived && <section className="letter-arrived" aria-label="新来的信"><strong>已换成新来的信</strong><GuestLetterText text={p.letter} format={p.format} /></section>}<div className="ui-empty"><strong>{p.running ? '正在等回信' : '还没有回信'}</strong><span>{p.running ? '回答到了就显示在这里。' : p.run ? '这次运行没有得到回答。' : '点“运行”后，这里会显示模型的回答。'}</span></div></>}
+    </> : <>{p.arrived && <section className="letter-arrived" aria-label="新来的信"><strong>已换成新来的信</strong><GuestLetterText text={p.letter} format={p.format} /></section>}<div className="ui-empty"><strong>{waiting ? '正在等回信' : '还没有回信'}</strong><span>{waiting ? '回答到了就显示在这里。' : p.run ? '这次运行没有得到回答。' : '点“运行”后，这里会显示模型的回答。'}</span></div></>}
     {big && reply && <CenterDialog className="letter-big" kicker="运行结果" title="这次的回信" close={() => setBig(false)}>
       <div className="letter-results">{asked}{reply}</div>
     </CenterDialog>}

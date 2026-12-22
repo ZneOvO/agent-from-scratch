@@ -3,6 +3,7 @@
 import type { CanvasGraph, EditorGroup, ExecutionEvidence, JsonObject, JsonValue } from '@agent-learning/contracts';
 import { canvasStarts, isDataOnlyKind } from '../../../../../packages/capabilities/src';
 import type { GuestLetter } from '../../../../../packages/levels/src/canvas-tasks';
+import type { Greeting } from '../../credentials/greeting';
 import type { ReactionKey } from '../../story';
 import type { FailureCard, TroubleKind } from './trouble';
 import { problemStates } from '../guide/problems';
@@ -11,8 +12,10 @@ import type { GuideProblem, ProblemState } from '../guide/problems';
 /** 页面现在的样子。步骤做没做到全看它，不记“做过没有”。 */
 export interface GuideSituation {
   readonly graph: CanvasGraph;
-  /** 画布上的 LLM Call 都连上模型了。 */
+  /** 画布上的 LLM Call 都连上模型了。要先打招呼的那个任务里，还得收到了回复才算（见 GuidedLevel.greet）。 */
   readonly connected: boolean;
+  /** 打招呼收到的回复。只有第一关任务 1 有。 */
+  readonly greeting?: Greeting | null;
   /** 选好员工了。 */
   readonly hired: boolean;
   /** 现在开着哪种组件的详情。没开是 null。 */
@@ -198,8 +201,11 @@ export interface GuidedLevel {
   failures?(task: number, maxModelCalls: number): Readonly<Record<string, FailureCard>>;
   /** 这一关带着合组：这几种组件合成一组、展开看过又收起，就记下“合过了”（细案第六节，只有第三关有）。 */
   readonly grouping?: readonly string[];
-  /** 这一关新露出来的端口，不在一进关就出现：从第 from 个任务起，看完 after 这个组件的介绍才出现。之前照上一关的样子。 */
-  readonly newPorts?: { readonly from: number; readonly after: string };
+  /** 这一关新露出来的端口，不在一进关就出现。一条一条按顺序露：从第 from 个任务起，看完 after 这个组件的介绍就露出来；
+   * 一直没看介绍，下一个任务也露出来。第一条露出来以前照上一关的样子。 */
+  readonly newPorts?: readonly { readonly from: number; readonly after: string }[];
+  /** 做到第几个任务时，“保存并连接”要接着真的打一次招呼，收到回复才算接通（只有第一关有）。别的任务、别的关只保存。 */
+  readonly greet?: number;
 }
 /** 员工说哪句话要看的状态，都来自真实的运行。 */
 export interface GuideMood {
@@ -217,7 +223,7 @@ export interface GuideMood {
 }
 
 /** 学习者走到哪了。存在这一关的草稿里。refused 是这个任务里看到过“先后得您来定”的提示。 */
-export interface GuideProgress { readonly task: number; readonly finished: boolean; readonly refused?: boolean; /** 带着合过一次组（见 GuidedLevel.grouping），跨任务一直记着。 */ readonly grouped?: boolean; /** 这个任务里看完的几处（见 GuideStep.look）。换任务就清掉。 */ readonly seen?: readonly string[] }
+export interface GuideProgress { readonly task: number; readonly finished: boolean; readonly refused?: boolean; /** 带着合过一次组（见 GuidedLevel.grouping），跨任务一直记着。 */ readonly grouped?: boolean; /** 这个任务里看完的几处（见 GuideStep.look）。换任务就清掉。 */ readonly seen?: readonly string[]; /** 打招呼收到的回复（见 GuidedLevel.greet）。换任务就清掉。 */ readonly greeting?: Greeting }
 export const GUIDE_START: GuideProgress = { task: 1, finished: false };
 /** 读草稿里的进度。没有、坏了或者超出范围，都从能接上的地方开始。 */
 export function guideProgress(state: JsonObject, tasks: number): GuideProgress {
@@ -225,9 +231,10 @@ export function guideProgress(state: JsonObject, tasks: number): GuideProgress {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return GUIDE_START;
   const task = Number.isInteger(value.task) ? Math.min(Math.max(Number(value.task), 1), tasks) : 1;
   const seen = Array.isArray(value.seen) ? value.seen.filter((item): item is string => typeof item === 'string') : [];
-  return { task, finished: value.finished === true, ...(value.refused === true ? { refused: true } : {}), ...(value.grouped === true ? { grouped: true } : {}), ...(seen.length ? { seen } : {}) };
+  const said = value.greeting && typeof value.greeting === 'object' && !Array.isArray(value.greeting) ? value.greeting : {}, { reply, model } = said;
+  return { task, finished: value.finished === true, ...(value.refused === true ? { refused: true } : {}), ...(value.grouped === true ? { grouped: true } : {}), ...(seen.length ? { seen } : {}), ...(typeof reply === 'string' && reply && typeof model === 'string' ? { greeting: { reply, model } } : {}) };
 }
-export const withGuide = (state: JsonObject, guide: GuideProgress): JsonObject => { const { seen, ...rest } = guide; return { ...state, guide: { ...rest, ...(seen?.length ? { seen: [...seen] } : {}) } }; };
+export const withGuide = (state: JsonObject, guide: GuideProgress): JsonObject => { const { seen, greeting, ...rest } = guide; return { ...state, guide: { ...rest, ...(seen?.length ? { seen: [...seen] } : {}), ...(greeting ? { greeting: { ...greeting } } : {}) } }; };
 
 export interface GuideView {
   readonly task: GuideTask; readonly number: number;
@@ -256,10 +263,11 @@ export function onwardLabel(level: Pick<GuidedLevel, 'tasks'>, number: number, n
   const next = level.tasks[number];
   return level.tasks[number - 1]?.keep ?? (next ? `下一个任务：${next.title}` : nextLevel);
 }
-/** 画布上的端口照第几关的样子露出来。这一关新教的端口还没轮到时，照上一关的。met 是看过介绍的组件。 */
+/** 画布上的端口照第几关的样子露出来。这一关新教的端口还没轮到时，照上一关的；分几次露的，露了一部分就在两关中间，
+ * 例如第三关的“工具定义”是 2.5。met 是看过介绍的组件。 */
 export function portLevel(level: Pick<GuidedLevel, 'newPorts'>, number: number, task: number, met: (kind: string) => boolean): number {
-  const later = level.newPorts;
-  return later && (task < later.from || task === later.from && !met(later.after)) ? number - 1 : number;
+  const later = level.newPorts ?? [], waiting = later.findIndex(({ from, after }) => task < from || task === from && !met(after));
+  return waiting < 0 ? number : number - 1 + waiting / later.length;
 }
 /** 要换信的步骤，信已经换上了：改说去点“运行”，按钮收掉，写上新来的是哪封。跑过以后又变回原来的那句，打上勾。 */
 function swappedStep({ action: _done, brief: _brief, ...step }: GuideStep, { text }: GuestLetter): GuideStep {

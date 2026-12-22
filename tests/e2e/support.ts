@@ -2,6 +2,7 @@
 import { expect, test as base } from '@playwright/test';
 import type { Page, Route } from '@playwright/test';
 import type { Message } from '@agent-learning/contracts';
+import { GREETING } from '../../apps/web/src/credentials/greeting';
 import { demoScript } from '../../apps/web/src/demo/script';
 import { COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../../apps/web/src/levels/guide/component-intros';
 import { COACH_SEEN_KEY } from '../../apps/web/src/ui/coach-tour';
@@ -18,6 +19,8 @@ export interface ModelRequest { messages: Message[]; tools: unknown[]; model: st
 /** 假的模型服务：默认按演示脚本回答。可以扣住回复，也可以换成别的回答。 */
 export class FakeModel {
   readonly requests: ModelRequest[] = [];
+  /** 第一关任务 1 接电话线时打的招呼，单独记，不算进 requests。它总按演示脚本回，不走 answer。 */
+  readonly greetings: ModelRequest[] = [];
   private gate: Promise<void> | undefined;
   private open: (() => void) | undefined;
   answer: ((request: ModelRequest) => ReplayReply | undefined) | undefined;
@@ -31,9 +34,10 @@ export class FakeModel {
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const body = request.postDataJSON();
     const seen: ModelRequest = { messages: body.messages, tools: body.tools ?? [], model: body.model, maxTokens: body.max_tokens, authorization: await request.headerValue('authorization') ?? '', url: request.url(), thinking: body.thinking, effort: body.reasoning_effort };
-    this.requests.push(seen); await this.gate;
+    const greeting = seen.messages.length === 1 && seen.messages[0]!.content === GREETING;
+    (greeting ? this.greetings : this.requests).push(seen); await this.gate;
     if (this.refuse) return route.fulfill({ status: this.refuse, headers: { ...cors, 'content-type': 'application/json' }, body: '{"error":{"message":"refused"}}' });
-    const reply = this.answer?.(seen) ?? demoScript({ messages: seen.messages, tools: seen.tools, model: seen.model }) ?? { text: `没有准备好的回复：${String(seen.messages.at(-1)?.content).slice(0, 80)}` };
+    const reply = (greeting ? undefined : this.answer?.(seen)) ?? demoScript({ messages: seen.messages, tools: seen.tools, model: seen.model }) ?? { text: `没有准备好的回复：${String(seen.messages.at(-1)?.content).slice(0, 80)}` };
     const calls = reply.toolCalls?.map((call, index) => ({ index, id: `e2e-${this.requests.length}-${index}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.arguments) } }));
     const frames = [...reply.reasoning ? [{ delta: { reasoning_content: reply.reasoning }, finish_reason: null }] : [], { delta: calls ? { content: null, tool_calls: calls } : { content: reply.text }, finish_reason: null }, { delta: {}, finish_reason: calls ? 'tool_calls' : 'stop' }];
     // 真的服务在最后一块里返回用量。脚本给了就用脚本的（第六关靠它装满），没给就按字数随便算一个，够页面显示就行。
@@ -109,8 +113,8 @@ export async function openCourse(page: Page) { await page.goto('/'); await readT
 export async function openLevel(page: Page, title: string, levelId: string) {
   await button(page, '打开目录').click(); await page.locator('#course-navigation .course-level').filter({ hasText: title }).click(); await readTutorial(page, levelId);
 }
-/** 在打开着的模型连接表单里填一个假 key。 */
-export async function fillConnection(page: Page, options: { endpoint?: string; remember?: boolean } = {}) {
+/** 在打开着的模型连接表单里填一个假 key。第一关任务 1 会接着打一次招呼，服务地址还没信任时不打，phase 写“还没打招呼”。 */
+export async function fillConnection(page: Page, options: { endpoint?: string; remember?: boolean; phase?: string } = {}) {
   await button(page, '新连接').click();
   // 第一次连：服务空着，要自己选。选过的、手填地址的不动。
   const service = page.getByLabel('模型服务', { exact: true });
@@ -119,7 +123,7 @@ export async function fillConnection(page: Page, options: { endpoint?: string; r
   await page.getByLabel('API key', { exact: true }).fill(FAKE_KEY);
   if (options.remember !== undefined) await page.locator('.connection-check input').setChecked(options.remember);
   await page.locator('[data-action=save-component-connection]').click();
-  await expect(page.locator('.connection-phase')).toHaveText('已连接');
+  await expect(page.locator('.connection-phase')).toHaveText(options.phase ?? '已连接');
 }
 /** 第 1–4 关：从"运行设置"打开模型组件的连接表单。 */
 export async function openModelConnection(page: Page) {

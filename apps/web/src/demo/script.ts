@@ -10,6 +10,7 @@ import { SESSION_PUBLIC_QUESTIONS } from '../../../../packages/levels/src/sessio
 import { FORWARDING_CHAIN } from '../../../../packages/levels/src/forwarding-chain';
 import { STATION_CABINET } from '../../../../packages/levels/src/station-cabinet';
 import type { SessionArtifact, SessionTopic } from '../../../../packages/levels/src/session-artifact';
+import { GREETING } from '../credentials/greeting';
 import { anniversary } from './anniversary';
 import { dispatchProgram } from './dispatch';
 import { lostAndFound } from './lost-and-found';
@@ -18,8 +19,10 @@ import { rainNight } from './rain-night';
 import { yearEnd } from './year-end';
 
 const NO_TOOLS = '这次请求里没有声明任何工具，我没法读取网页。请先把工具声明接到模型调用上。';
-/** 第三关导入：没有借阅单，打不开链接，只好凭印象。 */
-const GUESS = '我打不开链接。一般平信是 20 克以内，再重可能要多付钱，具体您最好再问问驿站。';
+/** 第三关导入：没有借阅单，打不开链接，只好凭印象，而且记错了：《寄信须知》里写的是 20 克。说对了就看不出查资料有什么用。 */
+const GUESS = '我打不开链接。一般平信 100 克以内都行，再重可能要多付钱，具体您最好再问问驿站。';
+/** 换成赶船那封信，也一样只能凭印象。 */
+const GUESS_TIMETABLE = '我打不开链接。码头线我记得一天就一班，早上发车，具体您最好再问问驿站。';
 const NO_PAGE = '我没有在这次收到的消息里看到网页的正文，没法根据它来写。请先让程序把读取结果交回给我。';
 
 const same = (a: string, b: string) => { try { return normalizeTaskUrl(a) === normalizeTaskUrl(b); } catch { return false; } };
@@ -43,6 +46,8 @@ const returned = (messages: Message[], url: string) => messages.some(message => 
 
 // ---------- 第一关 ----------
 function connectModel(task: string): ReplayReply | undefined {
+  // 任务 1 接电话线时打的那次招呼（credentials/greeting.ts）。
+  if (task === GREETING) return { text: '听得到，线路很清楚。您请说。' };
   if (task.includes('打个招呼')) return { text: '欢迎光临 AI 驿站，今天是我们开业的第一天。要寄信、取包裹或者问线路，都可以到登记台找我。' };
   if (task.includes('第一次寄信') && task.includes('两句话')) return { text: '准备一个写好收信人名字和地址的信封，左上角写上您自己的名字，再把信装进去。带上 1 元，在傍晚五点前交到登记台就行。' };
   if (task.includes('三个') && task.includes('步骤')) return { text: '1. 把信装进信封，正面写收信人的名字和地址，左上角写寄信人的名字。\n2. 到登记台称一下重量，按重量付钱。\n3. 把信交给登记台，它会跟着下一班车出发。' };
@@ -106,9 +111,10 @@ function tools(current: View): ReplayReply | undefined {
     return current.all.some(message => message.role === 'tool') ? { text: '寄信提醒：一封平信最重 20 克，大约是四张信纸加一个信封，超过了要多付钱。信封里不能装液体、活物和碎了会伤人的东西；干花、照片、剪报可以装。信要在傍晚五点前交到登记台。' } : { text: NO_PAGE };
   }
   // 第三关的客人只把网址写在信里，没说用工具。没有借阅单时她只能凭印象答，演示里导入那次就看得到。
-  if (urls.length === 1 && !current.hasTools && !current.task.includes('read_webpage') && same(urls[0]!, STATION_CABINET.mailing.url)) return { text: GUESS };
-  if (urls.length === 1 && (current.task.includes('read_webpage') || current.hasTools)) {
-    if (!returned(current.after, urls[0]!)) return current.hasTools ? read(urls[0]!) : { text: NO_TOOLS };
+  if (urls.length === 1 && !current.hasTools && same(urls[0]!, STATION_CABINET.mailing.url)) return { text: GUESS };
+  if (urls.length === 1 && !current.hasTools && same(urls[0]!, STATION_CABINET.timetable.url) && current.task.includes('赶船')) return { text: GUESS_TIMETABLE };
+  if (urls.length === 1 && current.hasTools) {
+    if (!returned(current.after, urls[0]!)) return read(urls[0]!);
     return { text: '网页已经读到了，正文在上面的工具结果里。' };
   }
   return undefined;

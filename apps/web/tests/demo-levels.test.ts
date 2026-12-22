@@ -3,14 +3,18 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { CanvasRunView, Message } from '@agent-learning/contracts';
 import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, COMPOSE_LETTERS, LOOP_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
 import { FORWARDING_CHAIN } from '../../../packages/levels/src/forwarding-chain';
+import { COMPOSE_FORMAT } from '../../../packages/levels/src/compose-messages';
 import { SESSION_LEVELS } from '../../../packages/levels/src/session-levels';
-import { DEMO_READY_LEVELS, demoDraft, prepareDemo } from '../src/demo/director';
+import { GREETING } from '../src/credentials/greeting';
+import { DEMO_READY_LEVELS, FIRST_NAME, demoDraft, demoOpening, prepareDemo } from '../src/demo/director';
 import { demoSecret } from '../src/demo/entry';
-import { demoGraph } from '../src/demo/graphs';
+import { DEMO_PLAN_SYSTEM, demoGraph } from '../src/demo/graphs';
 import { demoScript } from '../src/demo/script';
+import { BADGE_LINE, PLAIN_BADGE, STACK, STACK_NAME } from '../src/levels/canvas/handover';
+import { DEFAULT_STAFF, employeeFor } from '../src/story/employees';
 import { getLevelTutorial } from '../src/tutorials/catalog';
 import { IndexedDBTutorialBackend, TutorialProgressStore } from '../src/tutorials/progress-store';
-import { CanvasWorkspaceStore } from '../src/workspace/canvas-store';
+import type { CanvasLearningDraft } from '../src/workspace/canvas-store';
 import { passLevels } from '../../../tests/e2e/pass-levels';
 import { demoBackend } from './demo-fixture';
 
@@ -19,7 +23,7 @@ afterEach(async () => { await Promise.all(open.map(item => item.close())); open 
 function demo() { const value = demoBackend(); open.push(value); return value; }
 function stores() {
   const saved: string[] = [];
-  return { saved, drafts: new CanvasWorkspaceStore(`demo-drafts-${crypto.randomUUID()}`), tutorials: new TutorialProgressStore(new IndexedDBTutorialBackend(`demo-tutorials-${crypto.randomUUID()}`)), saveConnection: async (connection: { id: string }, secret: string) => { expect(secret).toMatch(/^demo-/); saved.push(connection.id); } };
+  return { saved, tutorials: new TutorialProgressStore(new IndexedDBTutorialBackend(`demo-tutorials-${crypto.randomUUID()}`)), saveConnection: async (connection: { id: string }, secret: string) => { expect(secret).toMatch(/^demo-/); saved.push(connection.id); } };
 }
 
 describe('演示回放：第 1–4 关', () => {
@@ -46,30 +50,69 @@ describe('演示回放：第 1–4 关', () => {
     for (const levelId of CANVAS_LEVEL_IDS) expect(await h.ok(`/canvas/levels/${levelId}/tasks`), levelId).toMatchObject({ available: true, passed: false, teaching: { completedRounds: 0, readyForCases: true } });
     expect(h.requests).toHaveLength(0);
   });
-  it('准备时第一关留空，第二到四关从上一关的方案开始；再准备一次不动观看的人自己的改动', async () => {
+  it('准备时只存演示用的连接，不运行，也不替哪一关先摆好画布', async () => {
     const h = demo(), options = { transport: h.transport, ...stores() };
     const { workspaceId } = await prepareDemo(options);
-    expect(h.requests).toHaveLength(0); expect(options.saved).toEqual(['model']);
-    expect(await options.drafts.load(workspaceId, 'connect-model')).toBeUndefined();
-    const letters = { 'compose-messages': COMPOSE_LETTERS.badge.text, 'call-tools': TOOL_LETTERS.mailing.text, 'build-loop': LOOP_LETTERS.moving.text };
-    for (const levelId of DEMO_READY_LEVELS) {
-      const draft = await options.drafts.load(workspaceId, levelId), previous = CANVAS_LEVEL_IDS[CANVAS_LEVEL_IDS.indexOf(levelId) - 1]!;
-      // 每关都停在任务 1 的那封信上。输出上限已经检查过，模型用保存好的演示连接，打开就接上。
-      expect(draft?.graph, levelId).toEqual(demoGraph(previous));
-      expect(draft, levelId).toMatchObject({ caseId: null, round: 1, currentInput: letters[levelId], teachingState: { guide: { task: 1 } }, tool: { confirmed: levelId !== 'call-tools' } });
-      expect(draft?.outputBudgetMigration?.state, levelId).toBe('checked'); expect(draft?.connectionSelections?.model?.preference, levelId).toEqual({ savedConnectionId: 'model', autoRestore: true });
-      expect(Object.keys(draft!.editorState.positions).sort(), levelId).toEqual(draft!.graph.nodes.map(node => node.id).sort());
-    }
+    expect(h.requests).toHaveLength(0); expect(options.saved).toEqual(['model']); expect(workspaceId).toBeTruthy();
     // 哪一关都没有入场教学了：前四关用任务和速查，第五到第九关用右侧引导。
     for (const levelId of [...CANVAS_LEVEL_IDS, ...SESSION_LEVELS.map(item => item.level.id)]) expect(getLevelTutorial(levelId), levelId).toBeUndefined();
-    await options.drafts.save(workspaceId, 'build-loop', { ...(await options.drafts.load(workspaceId, 'build-loop'))!, currentInput: '我自己改过的输入' });
-    await prepareDemo(options);
-    expect((await options.drafts.load(workspaceId, 'build-loop'))?.currentInput).toBe('我自己改过的输入');
   }, 60_000);
   it('只认回放宿主：工作区来源不是 test 就停下，什么都不写', async () => {
     const options = { transport: async () => Response.json({ workspaceId: 'x', origin: 'real' }), ...stores() };
     await expect(prepareDemo(options)).rejects.toThrow('来源不是 test');
     expect(options.saved).toEqual([]);
+  });
+});
+
+describe('演示里打开一关：带自己搭的，还是给备好的', () => {
+  const badge = (draft: CanvasLearningDraft | undefined) => draft?.graph.nodes.find(node => node.kind === 'system.prompt')?.config.text;
+  const open = (levelId: string, options: Partial<Parameters<typeof demoOpening>[0]> = {}) => demoOpening({ workspaceId: 'w', levelId, saved: undefined, passed: false, staff: '小紫', ...options });
+  it('直接点进来：画布是上一关的方案，停在导入那封信上，工牌上是员工现在的名字，第四关带着合好的“叠好的消息”', () => {
+    const letters = { 'compose-messages': COMPOSE_LETTERS.badge.text, 'call-tools': TOOL_LETTERS.mailing.text, 'build-loop': LOOP_LETTERS.moving.text };
+    for (const levelId of DEMO_READY_LEVELS) {
+      const draft = open(levelId)!, previous = demoGraph(CANVAS_LEVEL_IDS[CANVAS_LEVEL_IDS.indexOf(levelId) - 1]!);
+      expect(draft.graph.nodes.map(node => [node.id, node.kind]), levelId).toEqual(previous.nodes.map(node => [node.id, node.kind])); expect(draft.graph.edges, levelId).toEqual(previous.edges);
+      expect(draft, levelId).toMatchObject({ caseId: null, round: 1, currentInput: letters[levelId], teachingState: { guide: { task: 1 } }, tool: { confirmed: levelId !== 'call-tools' } });
+      // 输出上限已经检查过，模型用保存好的演示连接，打开就接上。
+      expect(draft.outputBudgetMigration?.state, levelId).toBe('checked'); expect(draft.connectionSelections?.model?.preference, levelId).toEqual({ savedConnectionId: 'model', autoRestore: true });
+      expect(Object.keys(draft.editorState.positions).sort(), levelId).toEqual(draft.graph.nodes.map(node => node.id).sort());
+    }
+    expect(badge(open('compose-messages'))).toBeUndefined();
+    expect(badge(open('call-tools'))).toBe(`${BADGE_LINE.replaceAll('{员工}', '小紫')}\n${COMPOSE_FORMAT}`);
+    expect(badge(open('build-loop'))).toBe(PLAIN_BADGE.replaceAll('{员工}', '小紫')); expect(badge(open('build-loop'))).toContain('小紫');
+    expect(open('call-tools')!.editorState.groups ?? []).toEqual([]);
+    const [group, ...rest] = open('build-loop')!.editorState.groups!, kinds = group!.nodeIds.map(id => open('build-loop')!.graph.nodes.find(node => node.id === id)!.kind);
+    expect(rest).toEqual([]); expect(group).toMatchObject({ name: STACK_NAME, collapsed: true }); expect([...kinds].sort()).toEqual([...STACK].sort());
+  });
+  it('刚做完上一关：不给备好的，由工作台把自己搭的画布带过来；第一关从来不备', () => {
+    for (const levelId of DEMO_READY_LEVELS) { expect(open(levelId, { passed: true }), levelId).toBeUndefined(); expect(open(levelId, { passed: true, saved: demoDraft('w', levelId, '小紫') }), levelId).toBeUndefined(); }
+    expect(open('connect-model')).toBeUndefined(); const mine = demoDraft('w', 'compose-messages'); expect(open('connect-model', { saved: mine, passed: true })).toBe(mine);
+  });
+  it('这一关自己动过的画布，不管怎么进来都接着用', () => {
+    const start = demoDraft('w', 'call-tools', '小紫'), system = start.graph.nodes.find(node => node.kind === 'system.prompt')!;
+    const reworded = { ...start, graph: { ...start.graph, nodes: start.graph.nodes.map(node => node === system ? { ...node, config: { ...node.config, text: '你叫小紫，说话客气一点。' } } : node) } };
+    const unwired = { ...start, graph: { ...start.graph, edges: start.graph.edges.slice(1) } }, further = { ...start, teachingState: { ...start.teachingState, guide: { task: 2, finished: false } } };
+    for (const saved of [reworded, unwired, further]) for (const passed of [true, false]) expect(open('call-tools', { saved, passed })).toBe(saved);
+  });
+  it('没说员工是谁，工牌上写第一位的名字：演示脚本不引用剧情，自己记着一份，两边要一样', () => { expect(FIRST_NAME).toBe(employeeFor(DEFAULT_STAFF).name); });
+  it('备好的画布没动过：换了员工，工牌上的名字跟着换；以前存下的旧画布也换成新的', () => {
+    const start = demoDraft('w', 'call-tools', '小紫'); expect(open('call-tools', { saved: start })).toBe(start);
+    expect(badge(open('call-tools', { saved: start, staff: '阿岚' }))).toContain('你叫阿岚');
+    const old = { ...start, graph: { ...start.graph, nodes: start.graph.nodes.map(node => node.kind === 'system.prompt' ? { ...node, config: { ...node.config, text: DEMO_PLAN_SYSTEM } } : node) } };
+    expect(badge(open('call-tools', { saved: old }))).toContain('你叫小紫');
+  });
+});
+
+describe('演示回放：打招呼和凭印象答的两封信', () => {
+  const ask = (content: string, tools: unknown[] = []) => demoScript({ messages: [{ role: 'user', content }], tools } as unknown as Parameters<typeof demoScript>[0]);
+  const tool = { type: 'function', function: { name: 'read_webpage', description: '', parameters: {} } };
+  it('第一关接电话线时的招呼有预设好的回话', () => { expect(ask(GREETING)?.text).toBe('听得到，线路很清楚。您请说。'); });
+  it('没有借阅单时她凭印象答，而且答错了：平信说成 100 克以内，码头线说成一天一班', () => {
+    const [mailing, timetable] = [ask(TOOL_LETTERS.mailing.text)!.text!, ask(TOOL_LETTERS.timetable.text)!.text!];
+    expect(mailing).toContain('100 克以内'); expect(mailing).not.toContain('20 克'); expect(timetable).toContain('一天就一班'); expect(timetable).not.toContain('07:30');
+  });
+  it('有借阅单就去取信里那一页：信里没写工具的名字，也认得出来', () => {
+    for (const letter of [TOOL_LETTERS.mailing, TOOL_LETTERS.timetable]) { expect(letter.text).not.toContain('read_webpage'); expect(ask(letter.text, [tool])?.toolCalls).toEqual([{ name: 'read_webpage', arguments: { url: letter.text.match(/https:\/\/[a-zA-Z0-9/._-]+/)![0] } }]); }
   });
 });
 
