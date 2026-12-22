@@ -39,9 +39,8 @@ export function subagentRegistrations(primitive: Primitive): CapabilityRegistrat
     // 不接“帮手”，派活请求回 NO_ROSTER；别的工具照第九关。
     const helpers = inputs[ROSTER_PORT] === undefined ? null : RosterSchema.parse(inputs[ROSTER_PORT]);
     if (!context.tools.executeBatch) throw new Error('TOOL_BATCH_HANDLE');
-    return step({ results: await context.tools.executeBatch(response, response.message.tool_calls, tools.bindings, tools.maxRequests, permissions, helpers) });
+    return step({ results: await context.tools.executeBatch(response, response.message.tool_calls, tools.bindings, permissions, helpers) });
   });
   execute.definition.version = TOOL_USE_DELEGATE_VERSION;
-  execute.definition.presentation.fields = execute.definition.presentation.fields.map(field => field.path === 'maxRequests' ? { ...field, help: '一次回复最多处理几个工具请求，1 到 4 个。派活请求一起派出去，别的照顺序执行，都回来了一起交给她。' } : field);
   return [roster, execute, delegated()];
 }

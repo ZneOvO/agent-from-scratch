@@ -21,7 +21,7 @@ function open(memory: MemoryAccess | null) {
 
 describe('三个工具的声明', () => {
   it('名称、说明和必填的字符串参数', () => {
-    expect(MEMORY_TOOL_DECLARATIONS.remember.function).toMatchObject({ name: 'remember', description: '把站长亲口交代的一条工作习惯记下来。quote 照抄站长的原话。一次回复最多记两条，多的下次回复再记。', parameters: { required: ['content', 'quote'], additionalProperties: false } });
+    expect(MEMORY_TOOL_DECLARATIONS.remember.function).toMatchObject({ name: 'remember', description: '把站长亲口交代的一条工作习惯记下来。quote 照抄站长的原话。', parameters: { required: ['content', 'quote'], additionalProperties: false } });
     expect(MEMORY_TOOL_DECLARATIONS.revise.function).toMatchObject({ name: 'revise', parameters: { required: ['id', 'content', 'quote'] } });
     expect(MEMORY_TOOL_DECLARATIONS.forget.function).toMatchObject({ name: 'forget', parameters: { required: ['id', 'quote'] } });
   });

@@ -10,7 +10,7 @@ export function versionedLoopFixture(): SolutionSpec {
   const nodes = spec.agents[0]!.flow.nodes;
   for (const current of nodes) if (['tools.requests', 'tools.execute', 'messages.appendToolResults'].includes(current.kind)) current.version = '1.1.0';
   const execute = nodes.find(current => current.id === 'execute')!;
-  execute.config.maxRequests = 2; execute.inputs.response = { kind: 'output', nodeId: 'call', port: 'response' };
+  execute.inputs.response = { kind: 'output', nodeId: 'call', port: 'response' };
   const append = nodes.find(current => current.id === 'append')!;
   delete append.inputs.assistant; append.inputs.response = { kind: 'output', nodeId: 'call', port: 'response' };
   return spec;

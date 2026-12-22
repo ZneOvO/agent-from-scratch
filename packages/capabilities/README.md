@@ -66,7 +66,7 @@
 - **注册表**（`registry.ts:74`）：构造时逐项校验，`id@version` 重复就抛错；构造之后不能增删。
 - **`stableJson` 是摘要的基础**：authoring 的方案身份和配置指纹、runtime 的会话摘要都对它的输出求哈希，很多相等比较也靠它。改它的排序或格式会改变所有这些摘要。
 - **配置不做默认值填充，也不做类型转换**：所有配置校验器都是严格对象，多一个字段就不通过。
-- **工具请求数**：`ToolsConfig.maxRequests` 为 1–16（`schema.ts:7`）；`LoopToolsConfig.maxRequests` 为 1–2（`schema.ts:14`）。这里的 2 是单独写的字面量，和 contracts 的 `TOOL_LOOP_BOUNDS` 各写各的；`registry.ts:65` 的帮助文字里也写着"每响应最多两个，整次最多处理四个"。第九关的 Tool Use 2.1.0 用 `PermissionToolsConfig`，1–4 条。
+- **工具请求数**：`tools.execute` 各个版本的设置里都没有“每次回复最多几条”这一项（2026-12-21 去掉了 `maxRequests`）。一次运行一共能处理几条由运行引擎按本关的 `maxToolCalls` 管。旧数据里存着的 `maxRequests` 用 `teaching.ts` 的 `dropStaleRequestCap` 在打开时拿掉。
 - **1.0.0 的 `tools.execute`**：先整批检查数量、重复 id、工具名、参数；有一条不合法，整批都不执行，全部返回错误结果。
 - **1.1.0 和 2.0.0 的 `tools.execute`、`messages.appendToolResults`**：自己不执行，转交 `context.tools.executeBatch` / `appendResults`。句柄不存在时报 `TOOL_BATCH_HANDLE` / `TOOL_APPEND_HANDLE`。
 - **模型回复检查**（`primitives.ts:35`，1.1.0 的 `tools.requests` 和 2.0.0 的 `llm.call` 都会走）：被截断（`finishReason` 为 `length`）报 `MODEL_OUTPUT_LENGTH`，来源记为 `limit`；回复不完整报 `MODEL_RESPONSE_INCOMPLETE`；`finishReason` 只接受 `stop` 和 `tool_calls`。
@@ -87,7 +87,7 @@
   设置不填默认值，关卡的起始方案要写全（默认值在 contracts 的 `CONTEXT_BOUNDS`）。“保留用户原话”留下的原话不走连线：`context.split` 记着，`context.update` 按“用户原话、摘要、近期对话”的顺序放好。
 - **记忆**（`memory.ts`）：把现在有效的记录接在系统提示后面，一般接在 Skill 清单后面。记录通过 `context.session.memory` 拿，组件每走一次就重新读一次，不存快照；接在“消息组装”前面时，一次运行只走一次。本子是空的，系统提示原样输出；关卡没给记忆时报 `MEMORY_UNAVAILABLE`。接上去的写法在 contracts 的 `memory.ts`（`memoryText`）。输入 `system`（可不接），输出 `system`，出口 `next`，没有设置。
 - **权限设置**（`permissions.ts`）：没有输入，输出 `permissions`，出口 `next`。设置就是 contracts 的 `PermissionSettingsSchema`（档位和规则），存在方案里，评测看的也是它。界面上两个字段：档位、规则。
-- **Tool Use 2.1.0**（`permissions.ts`）：和 2.0.0 一样转交 `context.tools.executeBatch`，多一个可不接的输入 `permissions`；接了就把设置一起交过去，没接交 `null`，只有平台边界管用。每条回复最多 1–4 条请求（2.0.0 是 1–2 条）。逐条判断和询问时停下等站长都在 runtime 里。
+- **Tool Use 2.1.0**（`permissions.ts`）：和 2.0.0 一样转交 `context.tools.executeBatch`，多一个可不接的输入 `permissions`；接了就把设置一起交过去，没接交 `null`，只有平台边界管用。逐条判断和询问时停下等站长都在 runtime 里。
 - **教学组件的开放关卡**（`teaching.ts:12`）：到第 1 关 3 个，到第 2 关 6 个，到第 3 关 8 个，到第 4 关 11 个。`teachingComponentsForLevel` 的参数类型只有 1–4。
 - **画布连线**（`teaching.ts:32`）：必须从输出连到输入，两端类型相同；控制线只能连控制端口。`connectCanvasEdge` 保证一个输入只留一条来源、一个控制出口只留一条去向。
 - **只能有一个的组件**（`teaching-quantity.ts:5`）：`input.current`、`input.history`、`tools.define`、`output`。这是前四关的编辑规则，不是运行规则。
@@ -99,5 +99,4 @@
 
 ## 后面几个阶段要改的地方
 
-- `LoopToolsConfig.maxRequests` 上限 2 和 `registry.ts:65` 的帮助文字：引擎已经按关配置工具上限，2.0.0 的组件定义没跟着放宽。第九关没改它，另开了 2.1.0（1–4 条）。
 - `TeachingComponent.minimumLevel` 和 `teachingComponentsForLevel` 只到第 4 关。

@@ -16,7 +16,7 @@ export interface SharedConfigurationSummary {
   toolDeclarationSource: 'shared' | 'instance';
 }
 export interface ConfigurationDraft {
-  displayName: string; systemText: string; maxOutputTokens: string; maxRequests: string;
+  displayName: string; systemText: string; maxOutputTokens: string;
   requiredCapabilities: string[]; adoptOutputDefault?: boolean;
 }
 export interface ConfigurationCommitRequest {
@@ -42,7 +42,7 @@ export function withConnectionCommit(document: CanvasDocument, request: Configur
   return { ...request, next: { ...request.next, config: { ...request.next.config, bindingId } }, connection: { expectedBinding: old?.kind === 'model' ? structuredClone(old) : null, expectedSelection: typeof oldId === 'string' ? document.connectionSelections?.[oldId] ?? null : null, binding: modelBinding(bindingId, selection.connection), selection: structuredClone(selection) } };
 }
 export function configurationDraft(document: CanvasDocument, node: CanvasNode): ConfigurationDraft {
-  return { displayName: document.editorState.displayNames[node.id] ?? '', systemText: typeof node.config.text === 'string' ? node.config.text : '', maxOutputTokens: String(node.config.maxOutputTokens ?? ''), maxRequests: String(node.config.maxRequests ?? ''), requiredCapabilities: Array.isArray(node.config.requiredCapabilities) ? node.config.requiredCapabilities.filter((value): value is string => typeof value === 'string') : [] };
+  return { displayName: document.editorState.displayNames[node.id] ?? '', systemText: typeof node.config.text === 'string' ? node.config.text : '', maxOutputTokens: String(node.config.maxOutputTokens ?? ''), requiredCapabilities: Array.isArray(node.config.requiredCapabilities) ? node.config.requiredCapabilities.filter((value): value is string => typeof value === 'string') : [] };
 }
 export function configurationRequest(documentKey: string, document: CanvasDocument, node: CanvasNode, draft: ConfigurationDraft, limits: LimitSpec): ConfigurationCommitRequest | string {
   if (draft.displayName.length > 200) return '显示名称不能超过 200 个字符。';
@@ -59,12 +59,7 @@ export function configurationRequest(documentKey: string, document: CanvasDocume
     config = { ...config, maxOutputTokens, requiredCapabilities: [...draft.requiredCapabilities] };
     if (!CanvasModelConfig.safeParse(config).success) return '模型配置无效；工具定义必须来自输入端口。';
   }
-  if (node.kind === 'tools.execute') {
-    const maxRequests = Number(draft.maxRequests);
-    if (!Number.isInteger(maxRequests) || maxRequests < 1 || maxRequests > 2) return '单次工具请求上限需要是 1–2 之间的整数。';
-    config = { ...config, maxRequests };
-    if (!LoopToolsConfig.safeParse(config).success) return '工具配置无效，请在工具声明中修正绑定与 schema。';
-  }
+  if (node.kind === 'tools.execute' && !LoopToolsConfig.safeParse(config).success) return '工具配置无效，请在工具声明中修正绑定与 schema。';
   if (!CanvasNodeSchema.safeParse({ ...node, config }).success) return '配置含有不允许保存的字段。';
   return { documentKey, nodeId: node.id, ...(draft.adoptOutputDefault ? { budgetPolicy: { expected: document.budgetPolicy ?? CANVAS_LEGACY_BUDGET, next: CANVAS_CURRENT_BUDGET } } : {}), expected: { node: structuredClone(node), displayName: document.editorState.displayNames[node.id] ?? '' }, next: { config, displayName: draft.displayName } };
 }

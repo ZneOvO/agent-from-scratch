@@ -29,7 +29,7 @@ const history = (user: string, assistant: string): Message[] => [{ role: 'user',
 const common = ['本轮用户消息要经过连线进入 LLM Call。', '模型的回答要经过连线到达实际输出。'];
 const form = ['整段回答是一个 JSON 对象：destination 包含寄到哪里；timesPerWeek 和 lettersPerTime 是要求的数字；reminders 是三条不为空的文字。', '题目给出的之前的对话和这次的问题，都经过消息组装交给模型，保留各自的角色和先后顺序；模型只调用一次。'];
 const tool = ['模型调用一次，提出一条 read_webpage 请求，网址就是题目里的网址；程序成功读取这个网页一次。', '把读到的结果接到实际输出，不用再让模型总结。'];
-const loop = ['每个网页都要真的读到：用“是否有工具请求”、Tool Use 和历史回传，再连一条回到循环历史“再次执行”的线，让之后的模型调用看得到之前的工具结果。', '从“无请求”出口输出一个 JSON 对象：{cards:[{topic,title,sourceUrl,notes,answers:{...}}]}。每个主题一张卡，不多不少；title 和 notes 不能为空；sourceUrl 要来自这次读到的网页；answers 里的数字和真假值（true/false）不要加引号。', '每次模型回复最多 2 条工具请求，工具一共最多调用 4 次，模型调用次数不超过运行设置里的上限（2–6 次）。'];
+const loop = ['每个网页都要真的读到：用“是否有工具请求”、Tool Use 和历史回传，再连一条回到循环历史“再次执行”的线，让之后的模型调用看得到之前的工具结果。', '从“无请求”出口输出一个 JSON 对象：{cards:[{topic,title,sourceUrl,notes,answers:{...}}]}。每个主题一张卡，不多不少；title 和 notes 不能为空；sourceUrl 要来自这次读到的网页；answers 里的数字和真假值（true/false）不要加引号。', '一次运行里工具一共最多调用 4 次，模型调用次数不超过运行设置里的上限（2–6 次）。'];
 const { mailing, timetable, prices, lostAndFound, parcels } = STATION_CABINET;
 const readTask = (material: StationCabinetMaterial) => input(`请调用 read_webpage 读取《${material.name}》：${material.url}，并把实际读取结果接到输出。`);
 const page = (material: StationCabinetMaterial) => ({ topic: material.topic, url: material.url, answers: Object.fromEntries(material.facts.map(fact => [fact.field, fact.answer])) });

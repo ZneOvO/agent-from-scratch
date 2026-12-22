@@ -62,10 +62,10 @@ function start(options: Options) {
   };
   const execute: NodeSpec = {
     id: 'execute', kind: 'tools.execute', version: TOOL_USE_DELEGATE_VERSION,
-    config: { bindings: NAMES.map(name => ({ name, bindingId: `tool-${name}`, parameters: PARAMETERS[name]! })), maxRequests: 4 },
+    config: { bindings: NAMES.map(name => ({ name, bindingId: `tool-${name}`, parameters: PARAMETERS[name]! })) },
     inputs: { toolRequests: out('ask', 'value'), ...(options.settings ? { permissions: { kind: 'constant' as const, value: options.settings } } : {}), ...(options.roster === null ? {} : { helpers: { kind: 'constant' as const, value: options.roster ?? { helpers: [card('读意见簿的'), card('查账的')], concurrency: 3 } } }) }
   };
-  const base = prepared([node('ask'), execute, node('keep', { value: out('execute', 'results') }), node('done')], [{ from: 'ask', exit: 'next', to: 'execute' }, { from: 'execute', exit: 'next', to: 'keep' }, { from: 'keep', exit: 'again', to: 'ask' }, { from: 'keep', exit: 'next', to: 'done' }], { maxModelCalls: 20, maxToolCalls: 40, maxToolRequestsPerResponse: 4, maxSteps: 64, ...options.limits });
+  const base = prepared([node('ask'), execute, node('keep', { value: out('execute', 'results') }), node('done')], [{ from: 'ask', exit: 'next', to: 'execute' }, { from: 'execute', exit: 'next', to: 'keep' }, { from: 'keep', exit: 'again', to: 'ask' }, { from: 'keep', exit: 'next', to: 'done' }], { maxModelCalls: 20, maxToolCalls: 40, maxSteps: 64, ...options.limits });
   const run = PreparedRunSchema.parse({ ...base, bindings: [...base.bindings, ...NAMES.map(name => ({ bindingId: `tool-${name}`, kind: 'tool', tool: name, version: '1.0.0', schema: PARAMETERS[name] }))], program: { ...base.program, loopRegions: [] } });
   const fixture = dependencies(executors);
   const capabilities: CapabilityRegistry = {

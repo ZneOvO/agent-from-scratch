@@ -2,7 +2,6 @@ import type { Diagnostic } from '@agent-learning/contracts';
 
 /** 运行为什么停下、接着怎么办。运行引擎的说明是英文的，这里换成学习者看得懂的话；模型服务的报错本来就是中文，直接用。 */
 const KNOWN: Record<string, readonly [reason: string, next: string]> = {
-  TOOL_BATCH_LIMIT: ['模型一次想用的工具太多了。每次回复最多用 2 个，例如一次读 2 份资料。', '可以在任务里说清楚先读哪两份，再运行一次。'],
   TOOL_REQUEST_LIMIT: ['这次运行用工具的次数到上限了，每次运行最多 4 次。', '把任务拆小一点，再运行一次。'],
   MODEL_CALL_LIMIT: ['调用模型的次数用完了，事情还没做完。', '到“接线”的“运行设置”里调高次数，或者把任务拆小一点。'],
   MODEL_OUTPUT_LENGTH: ['模型写到一半就到了单次回复的上限，思考也算在里面。', '到“接线”里打开 LLM Call，把单次回复上限调大，或者把思考强度调低。'],

@@ -17,8 +17,10 @@ beforeAll(async () => {
   await teachFixtureCanvas(h, 'build-loop');
   const success = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '8.0.0', caseId: 'loop-three-pages' }));
   completed = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, success.runId);
-  const failureGraph = fixtureCanvas('build-loop'); failureGraph.nodes.find(n => n.id === 'tool')!.config.maxRequests = 1;
-  const failure = await h.run(h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_TWO_PAGES.input.task.currentInput), history: [] }, failureGraph));
+  // 一次回复要 5 次，超过一次运行的工具总次数 4：整批不执行，运行失败。
+  behavior.toolRepeat = 5;
+  const failure = await h.run(h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_TWO_PAGES.input.task.currentInput), history: [] }));
+  delete behavior.toolRepeat;
   failed = await h.service.evidence(h.sessionId, FIXTURE_WORKSPACE, failure.runId);
   let release!: () => void; behavior.hold = new Promise<void>(resolve => { release = resolve; });
   const before = h.counts().model, start = await h.service.start(h.sessionId, h.request('build-loop', { kind: 'teaching', round: 1, currentInput: BUILD_LOOP_PROMPTS[1], history: [] }));

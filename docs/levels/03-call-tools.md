@@ -103,7 +103,7 @@
 
 - LLM Call 新出现两个端口：左边“工具定义”，右边“工具请求”。实际输出新出现“工具结果”端口。
 - 工具定义只能放一个。工具只有一个，名字固定叫 `read_webpage`，只有一个参数 `url`，由平台接好。
-- 工具定义是共用的：在窗口里改一次，画布上的工具定义和 Tool Use 一起更新。Tool Use 里有“单次工具请求上限”，可设 1–2 条，默认 2。
+- 工具定义是共用的：在窗口里改一次，画布上的工具定义和 Tool Use 一起更新。Tool Use 窗口里没有要填的数：“单次工具请求上限”在 2026-12-21 去掉了。
 - 导入时还没有工具定义，“运行”不用先确认；从任务 1 起，没确认时引导会插步。
 
 ## 右侧一栏
@@ -130,13 +130,13 @@
 
 ## 运行上限
 
-来源：`packages/authoring/src/canvas.ts`、`packages/contracts/src/output-budget.ts`、`packages/contracts/src/runtime.ts`；每次回复的工具请求数见 `packages/contracts/src/tool-loop.ts`（`TOOL_LOOP_BOUNDS`）。
+来源：`packages/authoring/src/canvas.ts`、`packages/contracts/src/output-budget.ts`、`packages/contracts/src/runtime.ts`。
 
 | 项目 | 数值 | 说明 |
 | --- | --- | --- |
 | 模型调用次数 | 默认 4，可选 2–6 | 每次运行要求只调用 1 次 |
 | 工具调用次数 | 4 | 任务 3、4 要求只读 1 次网页 |
-| 每次回复的工具请求 | 最多 2 条 | Tool Use 里可设 1–2；超过时这一批都不执行，运行失败 |
+| 每次回复的工具请求 | 不限 | 只受上一行的总次数管。任务 3、4 的核对另外要求正好一条请求 |
 | 最长运行时间 | 60 分钟 | |
 | 单次回复上限 | 默认 32768 token，最多 131072 | 更早版本的草稿是 512 或 8192，打开时自动调到 32768 |
 | 发给模型的内容 | 24,000 字 | 这一关网页内容不交回模型，不占这个上限 |

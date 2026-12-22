@@ -38,10 +38,10 @@ const compiles = (solution: SolutionSpec, round: number) => compile(solution, co
 const pending = (solution: SolutionSpec, round: number) => codingRoundScope(solution, round).pendingPorts.map(port => `${port.nodeId}.${port.kind}.${port.port}`).sort();
 
 describe.each(SHAPES)('第九关的接线（%s）', (_name, passed) => {
-  it('进关时 Tool Use 换成 2.1.0：只从模型的回复读请求，一次回复最多 4 个，别的组件不动', () => {
+  it('进关时 Tool Use 换成 2.1.0：只从模型的回复读请求，设置不动，别的组件不动', () => {
     const before = passed(), start = codingDefinition.inherits.start(before);
     expect(executorsOf(start).length).toBeGreaterThan(0);
-    for (const item of executorsOf(start)) { expect(item.version).toBe(TOOL_USE_PERMISSION_VERSION); expect(Object.keys(item.inputs)).toEqual(['toolRequests']); expect(item.config.maxRequests).toBe(4); }
+    for (const item of executorsOf(start)) { expect(item.version).toBe(TOOL_USE_PERMISSION_VERSION); expect(Object.keys(item.inputs)).toEqual(['toolRequests']); expect(Object.keys(item.config)).toEqual(['bindings']); }
     expect(flow(start).nodes.filter(item => item.kind !== 'tools.execute')).toEqual(flow(before).nodes.filter(item => item.kind !== 'tools.execute'));
     expect(withPermissionToolUse(start)).toEqual(start);
     expect(compiles(start, 1).ok).toBe(true);
@@ -102,8 +102,8 @@ describe('五个项目工具', () => {
 });
 
 describe('第九关的清单', () => {
-  it('上限：工具每次运行 20 次，每次回复 4 个请求，教学窗口 2 万', () => {
-    expect(codingLevel.challenge.limits).toMatchObject({ maxToolCalls: 20, maxToolRequestsPerResponse: 4, contextWindowTokens: 20_000, toolTimeoutMs: 60_000 });
+  it('上限：工具每次运行 20 次，教学窗口 2 万', () => {
+    expect(codingLevel.challenge.limits).toMatchObject({ maxToolCalls: 20, contextWindowTokens: 20_000, toolTimeoutMs: 60_000 });
     const rules = codingDefinition.rules(1, 12);
     expect(rules.allowedTools?.map(item => item.id)).toEqual(expect.arrayContaining([...PROJECT_TOOL_NAMES, 'read_skill', 'remember']));
     expect(rules.availableCapabilities).toEqual(expect.arrayContaining([{ id: 'tools.execute', version: '2.1.0' }, { id: 'tools.permissions', version: '1.0.0' }]));

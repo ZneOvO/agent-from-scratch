@@ -22,4 +22,12 @@ describe('打开会话关卡的旧草稿', () => {
     const current = draft([{ from: 'save', to: 'call', exit: 'next' }]);
     expect(liftedDraft(current)).toBe(current);
   });
+  it('Tool Use 里已经没有的“单次工具请求上限”：打开时拿掉，别的都不动', () => {
+    const old = draft([{ from: 'save', to: 'call', exit: 'next' }]), flow = old.solution.agents[0]!.flow;
+    flow.nodes.push({ id: 'execute', kind: 'tools.execute', version: '2.0.0', inputs: {}, config: { bindings: [], maxRequests: 2 } });
+    const opened = liftedDraft(old);
+    expect(opened.solution.agents[0]!.flow.nodes.find(item => item.id === 'execute')!.config).toEqual({ bindings: [] });
+    expect(opened.solution.agents[0]!.flow.nodes.filter(item => item.id !== 'execute')).toEqual(flow.nodes.filter(item => item.id !== 'execute'));
+    expect(liftedDraft(opened)).toBe(opened);
+  });
 });
