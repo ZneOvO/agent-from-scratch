@@ -298,11 +298,30 @@ it('组是一个文件夹：收起时标题栏写名字和几样，下面一排�
   // 画布组件库给 group、input、output、default 这几个类型名配了黑边和内边距，我们的卡片不能叫这些名字。
   for (const node of view.container.querySelectorAll('.react-flow__node')) expect(node.className).not.toMatch(/react-flow__node-(group|input|output|default)(\s|$)/);
   fireEvent.doubleClick(card.closest('.react-flow__node')!); view.rerender(component());
-  const frame = view.container.querySelector<HTMLElement>('.canvas-group-frame')!; expect(view.container.querySelector('.canvas-group-card')).toBeNull(); expect(frame.querySelector('header')?.textContent).toBe('叠好的消息3 样收起改名拆开');
+  const frame = view.container.querySelector<HTMLElement>('.canvas-group-tab')!; expect(view.container.querySelector('.canvas-group-card')).toBeNull(); expect(view.container.querySelector('.canvas-group-frame')).toBeTruthy(); expect(frame.textContent).toBe('叠好的消息3 样收起改名拆开');
   fireEvent.click([...frame.querySelectorAll('button')].find(button => button.textContent === '收起')!); view.rerender(component()); expect(view.container.querySelector('.canvas-group-card')).toBeTruthy();
 });
 it('组里装得多，图标只画前几个，后面写还有几样', () => {
   const value = referenceDocument(); value.editorState.groups = [{ id: 'g1', name: '很多', nodeIds: value.graph.nodes.slice(0, 9).map(node => node.id), collapsed: true }];
   const view = render(<TeachingCanvas {...value} documentKey="many" level={4} onChange={() => {}} />);
   expect(view.container.querySelectorAll('.canvas-group-icons > span')).toHaveLength(6); expect(view.container.querySelector('.canvas-group-icons > em')?.textContent).toBe('+3');
+});
+it('收着的组展开时，旁边的让开；收起就放回原处；中间自己挪过的不动；撤销一步还原；拆开也让', () => {
+  let value: CanvasDocument = levelOneRow();
+  value.graph.nodes.push({ id: 'compose', kind: 'messages.build', version: '2.0.0', config: {} }); value.graph.edges.push({ id: 'c', kind: 'data', from: { nodeId: 'input', port: 'text' }, to: { nodeId: 'compose', port: 'currentInput' } });
+  // 组里两样横着摆，要占 600 宽；收着的卡片只有 264，LLM Call 挨着小卡片。
+  value.editorState = { ...value.editorState, positions: { input: { x: 0, y: 100 }, compose: { x: 336, y: 100 }, call: { x: 336, y: 100 }, output: { x: 672, y: 100 } }, groups: [{ id: 'g1', name: '叠好的消息', nodeIds: ['input', 'compose'], collapsed: true }] };
+  const handle = createRef<CanvasTransactionHandle>(), component = () => <TeachingCanvas {...value} documentKey="room" level={3} transactionRef={handle} onChange={next => { value = next; }} />, view = render(component()), start = structuredClone(value.editorState.positions);
+  const act = (name: string) => { fireEvent.click([...view.container.querySelectorAll('.canvas-group-card button, .canvas-group-tab button')].find(button => button.textContent === name)!); view.rerender(component()); return value.editorState; };
+  const opened = act('展开'); expect(opened.positions).toEqual({ input: { x: 0, y: 100 }, compose: { x: 336, y: 100 }, call: { x: 672, y: 100 }, output: { x: 1008, y: 100 } }); expect(view.getByRole('status').textContent).toContain('旁边的组件让了让'); expect(opened.selectedNodeIds).toEqual([]);
+  const closed = act('收起'); expect(closed.positions).toEqual(start); expect(closed.groups![0]).toMatchObject({ collapsed: true, opened: true });
+  // 展开着的时候自己挪过：收起就不替他动。
+  act('展开'); value = { ...value, editorState: { ...value.editorState, positions: { ...value.editorState.positions, output: { x: 1100, y: 300 } } } }; view.rerender(component());
+  expect(act('收起').positions).toMatchObject({ call: { x: 672, y: 100 }, output: { x: 1100, y: 300 } });
+  // 引导替他展开（帮我做这一步）走的是同一条路。
+  value = { ...value, editorState: { ...value.editorState, positions: start } }; view.rerender(component()); expect(handle.current!.groups().map(group => group.id)).toEqual(['g1']);
+  handle.current!.openGroup('g1', true); view.rerender(component()); expect(value.editorState.positions.call).toEqual({ x: 672, y: 100 });
+  fireEvent.click(view.getByRole('button', { name: '撤销' })); view.rerender(component()); expect(value.editorState.positions).toEqual(start); expect(value.editorState.groups![0]!.collapsed).toBe(true);
+  const apart = act('拆开'); expect(apart.groups).toEqual([]); expect(apart.positions.call).toEqual({ x: 672, y: 100 });
+  fireEvent.click(view.getByRole('button', { name: '撤销' })); expect(value.editorState.positions).toEqual(start); expect(value.editorState.groups).toHaveLength(1);
 });

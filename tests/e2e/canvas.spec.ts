@@ -35,3 +35,18 @@ test('第二关演示：三样排成一行；组装放到 LLM Call 左边；旧�
   await page.mouse.click(middle.x, middle.y + 20); expect(await chosen(page)).toEqual([name]); await expect(tag).toContainText('按 Delete 删掉');
   await page.keyboard.press('Delete'); await expect(wires).toHaveCount(3); await expect(old).toHaveCount(0); await expect(page.locator('.canvas-node')).toHaveCount(5); await expect(page.locator('.guide-announce')).toContainText('把叠好的消息交给电话线');
 });
+test('第三关演示：合一组、整理、双击展开，旁边的让开，谁也不压着谁；标签在连线上面点得到，收起就放回原处', async ({ page }) => {
+  await page.goto('/?demo=call-tools'); await expect(page.locator('.canvas-node')).toHaveCount(6, { timeout: 60_000 }); await page.waitForTimeout(500);
+  for (const [i, id] of ['current', 'past', 'system', 'compose'].entries()) await page.locator(`.canvas-node[data-node-id="${id}"] header`).click(i ? { modifiers: ['Shift'] } : {});
+  await button(page, '合成一组').click(); await page.locator('.canvas-group-naming input').fill('叠好的消息'); await page.locator('.canvas-group-naming button[type=submit]').click();
+  const folder = page.locator('.canvas-group-folder'); await expect(folder).toContainText('叠好的消息'); await expect(folder.locator('.canvas-group-icons > span')).toHaveCount(4);
+  await button(page, '整理布局').click(); await page.waitForTimeout(400); const model = await card(page, 'call'), output = await card(page, 'output'), closed = (await folder.boundingBox())!; expect(model.x).toBeGreaterThan(closed.x + closed.width);
+
+  await folder.dblclick(); const tab = page.locator('.canvas-group-tab'); await expect(tab).toContainText('叠好的消息'); await page.waitForTimeout(300);
+  const boxes = await page.locator('.canvas-node[data-node-id]').evaluateAll(nodes => nodes.map(node => { const { x, y, width, height } = node.getBoundingClientRect(); return { id: node.getAttribute('data-node-id'), x, y, width, height }; })); expect(boxes).toHaveLength(6);
+  for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.id} 压着 ${b.id}`).toBe(true);
+  const rail = (await page.locator('.guide-rail').boundingBox())!; expect(Math.max(...boxes.map(b => b.x + b.width))).toBeLessThan(rail.x); await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
+
+  await tab.getByRole('button', { name: '收起' }).click(); await expect(folder).toBeVisible(); await page.waitForTimeout(300);
+  for (const [id, before] of [['call', model], ['output', output]] as const) { const now = await card(page, id); expect(Math.abs(now.x - before.x)).toBeLessThan(1); expect(Math.abs(now.width - before.width)).toBeLessThan(1); }
+});

@@ -5,7 +5,7 @@ import type { CanvasGraph } from '@agent-learning/contracts';
 import type { CanvasTransactionHandle, ComponentDetailsTab } from '../../editor/sharedcanvas';
 import { removeElements } from '../../editor/sharedcanvas/state';
 import { groupWith, has, helpText, nextWire, withCapability } from './guide';
-import { groupProblem, mergeGroup, setCollapsed } from '../../editor/groups';
+import { groupProblem, mergeGroup } from '../../editor/groups';
 import { canvasLinks } from '../../editor/sharedcanvas/group-display';
 import type { GuideStep } from './guide';
 
@@ -67,10 +67,7 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
         if (ids.length !== help.kinds.length || groupProblem(groups, ids, canvasLinks(current.graph))) return current;
         return { ...current, editorState: { ...current.editorState, groups: mergeGroup(groups, ids, help.name), selectedNodeIds: [], selectedEdgeIds: [] } };
       }, { reason: '合成一组', semantic: false }); return;
-      case 'peek': input.canvas.current?.commit(current => {
-        const groups = current.editorState.groups ?? [], group = groupWith(current.graph, groups, help.kinds);
-        return group ? { ...current, editorState: { ...current.editorState, groups: setCollapsed(groups, group.id, !(group.collapsed && !group.opened)) } } : current;
-      }, { reason: '展开或收起一组', semantic: false }); return;
+      case 'peek': { const group = groupWith(graph, input.canvas.current?.groups() ?? [], help.kinds); if (group) input.canvas.current?.openGroup(group.id, group.collapsed && !group.opened); return; }
       case 'tool': input.defineTool(); return;
       case 'remember': input.remember(); return;
       case 'connect': if (input.loose) { input.open(input.loose, 'configuration'); setPressing(true); } return;
