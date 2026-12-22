@@ -87,6 +87,23 @@ it('任务完成页：盖章（通关盖大的）、这次的回信、学到了�
   expect(stampLines('各办各的事情')).toEqual(['各办各', '的事情']);
 });
 
+it('回信按格式显示，不露出星号；登记单这类带 JSON 的照原样，一个字都不动', () => {
+  const show = (text: string, compare?: { before: string; after: string; was: string | null; missing: string }) => {
+    cleanup();
+    render(<LetterResults run={{ runId: 'run-1', report: { outputs: { text } } } as unknown as CanvasRunView} label="来信" letter="怎么寄？" model={null} running={false} explainTokens={false} inspectModel={vi.fn()} {...(compare ? { compare } : {})}><span /></LetterResults>);
+    return document.querySelector<HTMLElement>('.letter-results')!;
+  };
+  const letter = show('您好！\n\n1. **信封**：写好地址\n2. **邮票：**20 克以内 **1 元**\n\n每周 2~3 次，每次 1~2 封。');
+  expect(letter.textContent).not.toContain('*'); expect([...letter.querySelectorAll('strong')].map(item => item.textContent)).toEqual(['信封', '邮票：', '1 元']);
+  expect(letter.querySelectorAll('ol > li')).toHaveLength(2); expect(letter.querySelector('del')).toBeNull(); expect(letter.textContent).toContain('每周 2~3 次，每次 1~2 封。');
+  // 对照的两栏也一样。
+  const both = show('现在：**20 克**', { before: '之前', after: '之后', was: '大概 **20 克**', missing: '没试' });
+  expect(both.textContent).not.toContain('*'); expect(both.querySelectorAll('.before-after-side strong')).toHaveLength(2);
+  // 前后多了字、多了 ``` 都算错，所以要原样看得见；写坏了、被截断的也是。
+  const form = '{\n  "destination": "码头镇",\n  "reminders": ["**别超重**"]\n}';
+  for (const text of [form, `好的，登记单如下：\n${form}`, `\`\`\`json\n${form}\n\`\`\``, `登记单：${JSON.stringify(JSON.parse(form))}，请收好。`, form.slice(0, 30)]) expect(show(text).querySelector('.letter-answer > pre')?.textContent).toBe(text);
+});
+
 it('运行结果能“放大看”：同一份回信放到屏幕中间', () => {
   const run = { runId: 'run-1', report: { outputs: { text: '您好，第一天开业顺利！' } } } as unknown as CanvasRunView;
   render(<LetterResults run={run} label="来信" letter="开业第一天" model="deepseek-chat" running={false} explainTokens={false} inspectModel={vi.fn()}><span /></LetterResults>);

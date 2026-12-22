@@ -3,12 +3,16 @@
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { REPLAY_INSTANT } from '../../../packages/integrations/src/replay';
+import { REPLAY_FALLBACK_TEXT, REPLAY_INSTANT } from '../../../packages/integrations/src/replay';
+import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
+import { STATION_CABINET } from '../../../packages/levels/src/station-cabinet';
 import { sessionRoundInput } from '../../../packages/levels/src/session-control';
 import { WorkspaceApp } from '../src/WorkspaceApp';
+import { demoReferenceDraft } from '../src/demo/director';
 import { DEMO_STORAGE, LEARNER_SELECTED_LEVEL, demoEntry } from '../src/demo/entry';
 import { DemoApp, createDemoRuntime } from '../src/demo/start';
 import type { DemoRuntime } from '../src/demo/start';
+import { guidedLevel } from '../src/levels/canvas';
 import { initializeCourseDraft } from '../src/levels/course';
 import { SAVED_CONNECTIONS_DATABASE } from '../src/local-backend/browser-bridge';
 import { diskLibrary } from './demo-fixture';
@@ -30,12 +34,15 @@ function browserDoubles() {
   HTMLDialogElement.prototype.close = function () { this.open = false; };
 }
 const unique = () => `demo-page-${crypto.randomUUID()}`;
-function open(levelId: string | null = null) {
-  runtime = createDemoRuntime({
+function demoRuntime(levelId: string | null) {
+  return createDemoRuntime({
     path: '/learn/', levelId, library: diskLibrary(), pace: REPLAY_INSTANT,
     storage: { workspace: unique(), drafts: unique(), tutorials: unique(), connections: unique() },
     store: { databaseName: unique(), claim: async () => true },
   });
+}
+function open(levelId: string | null = null) {
+  runtime = demoRuntime(levelId);
   return render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
 }
 
@@ -141,6 +148,87 @@ it('walks level 5 in the demo: example text is prefilled, and after skipping the
   // B 会话的回放：读《线路时刻表》，然后给出笔记。
   await waitFor(() => expect(document.body.textContent).toContain('线路笔记'), { timeout: 30_000 });
 }, 180_000);
+
+/** 组件上标着“需检查”的有几个。 */
+const flagged = () => document.querySelectorAll('.component-status[data-diagnostic="true"]').length;
+/** 像人一样一个字一个字地打：框是只读的、锁着的，就打不进去。 */
+function typeInto(field: HTMLTextAreaElement, text: string) { for (const letter of text) if (!field.readOnly && !field.disabled) fireEvent.change(field, { target: { value: field.value + letter } }); }
+/** 发了几次核对。 */
+function watchChecks() {
+  let checks = 0; const original = globalThis.fetch;
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => { if (String(input).endsWith('/evaluate')) checks++; return original(input, init); });
+  return () => checks;
+}
+const enabledButton = (name: string) => waitFor(() => { const found = screen.getAllByRole('button', { name })[0]!; expect(found.hasAttribute('disabled')).toBe(false); return found; }, { timeout: 20_000 });
+/** 等自动核对有机会发生：它在运行结束、记录读回来以后才发。 */
+const settle = () => new Promise(resolve => setTimeout(resolve, 600));
+
+it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，能运行，不核对；能换回客人的信', async levelId => {
+  browserDoubles();
+  runtime = demoRuntime(levelId);
+  const { workspaceId } = await runtime.prepare(), store = runtime.services.canvasStore!, guest = getCanvasTaskSet(levelId)!.cases[0]!.caseId;
+  // 第三关的出口只放取回的资料，信里要有网址，她才有东西可取。别的关出口是她的回信。
+  const fetches = levelId === 'call-tools', letter = fetches ? `帮我取一下：${STATION_CABINET.mailing.url}` : '怎么让奶奶笑？', answer = fetches ? '收到的结果' : REPLAY_FALLBACK_TEXT;
+  const draft = demoReferenceDraft(workspaceId, levelId); draft.tool.confirmed = true;
+  await store.save(workspaceId, levelId, { ...draft, teachingState: { guide: { task: guidedLevel(levelId)!.tasks.length, looked: true, finished: true } } });
+  render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
+  const input = draft.graph.nodes.find(node => node.kind === 'input.current')!.id, inspect = () => document.querySelector(`[data-node-id="${input}"] .canvas-node-inspect`);
+  await waitFor(() => expect(inspect()).toBeTruthy(), { timeout: 60_000 }); await enabledButton('运行');
+  const checks = watchChecks(), saved = async () => { await store.flush(); return (await store.load(workspaceId, levelId))!; };
+  const write = async () => { if (!screen.queryByRole('button', { name: '写自己的信' })) fireEvent.click(inspect()!); fireEvent.click(await screen.findByRole('button', { name: '写自己的信' })); return waitFor(() => { const found = document.querySelector<HTMLTextAreaElement>('.task-settings-dialog[open] textarea[aria-label="你的信"]'); expect(found).toBeTruthy(); return found!; }); };
+  const dialog = () => document.querySelector<HTMLElement>('.task-settings-dialog')!, close = () => fireEvent.click(within(dialog()).getByRole('button', { name: '关闭' }));
+
+  // 打开时是空的，还没写就关掉，客人的信还在。演示里不说花钱。
+  let field = await write(); expect(field.value).toBe('');
+  expect(dialog().textContent).not.toContain('都会花钱'); expect(dialog().textContent).toContain('演示不花钱');
+  close(); expect((await saved()).caseId).toBe(guest);
+  field = await write(); typeInto(field, letter);
+  await waitFor(() => expect(field.value).toBe(letter)); expect(await saved()).toMatchObject({ caseId: null, currentInput: letter }); expect(dialog().textContent!.includes('信里写上资料的网址')).toBe(fetches);
+  // 全删掉就等于没写。
+  fireEvent.change(field, { target: { value: '' } }); expect((await saved()).caseId).toBe(guest); typeInto(field, letter); close();
+
+  const results = () => document.querySelector('.letter-results')?.textContent;
+  fireEvent.click(await enabledButton('运行'));
+  await waitFor(() => expect(results()).toContain(`你的信：${letter}`), { timeout: 20_000 });
+  await waitFor(() => expect(results()).toContain(answer), { timeout: 20_000 });
+  await settle();
+  expect(checks()).toBe(0); expect(flagged()).toBe(0); expect(document.body.textContent).not.toContain('没有送到');
+
+  // 换回客人的信，再运行照常核对。
+  await write(); fireEvent.click(screen.getByRole('button', { name: '换回客人的信' })); expect((await saved()).caseId).toBe(guest); close();
+  fireEvent.click(await enabledButton('运行')); await waitFor(() => expect(checks()).toBe(1), { timeout: 20_000 }); await settle();
+}, 120_000);
+
+it.each([
+  ['compose-messages', ['点“运行”，听听她怎么介绍自己', '换下一封，再点“运行”', '换下一封，再点“运行”'], '看看她这次收到了什么'],
+  ['call-tools', ['把工牌上登记单的格式要求删掉', '点“运行”，听听她怎么答'], '看看她这次收到了什么'],
+  ['build-loop', ['点“运行”，听听她怎么答'], '在取回的资料里找“见另一份”那句'],
+] as const)('%s 的导入先照现在的样子跑：不核对，哪个组件都不标“需检查”', async (levelId, steps, after) => {
+  browserDoubles(); open(levelId);
+  const step = (text: string) => waitFor(() => expect(document.querySelector('.guide-announce')?.textContent).toContain(text), { timeout: 60_000 });
+  await step(steps[0]);
+  const checks = watchChecks(), seen: number[] = [];
+  for (const text of steps) { await step(text); fireEvent.click(await enabledButton('帮我做这一步')); await settle(); seen.push(flagged()); }
+  await step(after); await waitFor(() => expect(document.querySelector('.workbench-status')?.textContent).toContain('跑完了，这一次不核对')); await settle();
+  expect([...seen, flagged()]).toEqual([...steps, after].map(() => 0)); expect(checks()).toBe(0);
+  // 通关以前没有“写自己的信”，来信改不了。
+  fireEvent.click(document.querySelector('.canvas-node[data-node-id="current"] .canvas-node-inspect')!); await screen.findByText('客人写的，不能改');
+  expect(screen.queryByRole('button', { name: '写自己的信' })).toBeNull();
+}, 120_000);
+
+it('客人的信真的没通过时照样标“需检查”，说的是“这次没通过”，不说“改好才能运行”', async () => {
+  browserDoubles(); runtime = demoRuntime('compose-messages');
+  const { workspaceId } = await runtime.prepare(), draft = demoReferenceDraft(workspaceId, 'compose-messages');
+  // 工牌上的格式要求没了，她写出来的就不是 JSON。
+  draft.graph.nodes.find(node => node.kind === 'system.prompt')!.config.text = '你在 AI 驿站接待客人。';
+  await runtime.services.canvasStore!.save(workspaceId, 'compose-messages', { ...draft, history: [], teachingState: { guide: { task: guidedLevel('compose-messages')!.tasks.length, looked: true, finished: true } } });
+  render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
+  await screen.findByRole('region', { name: '组装消息工作台' }, { timeout: 60_000 }); fireEvent.click(await enabledButton('运行'));
+  await waitFor(() => expect(flagged()).toBe(1), { timeout: 20_000 });
+  fireEvent.click(document.querySelector('[data-node-id="output"] .canvas-node-inspect')!);
+  const issues = (await screen.findByRole('alert', { name: '这个组件要处理的问题' })).textContent;
+  expect(issues).toContain('这次没通过，这个组件有 1 处要改'); expect(issues).toContain('JSON'); expect(issues).not.toContain('改好才能运行');
+}, 120_000);
 
 it('shows the way into the demo on the normal page: a link in the level bar and one in the course list', async () => {
   browserDoubles();

@@ -1,5 +1,6 @@
 import { memo, useState } from 'react';
 import Markdown from 'react-markdown';
+import type { Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { DisplayEvent } from '@agent-learning/contracts';
 import { describeEvent } from '../workspace/observer';
@@ -10,7 +11,17 @@ export function safeReadingUrl(url: string): string | undefined {
   try { const parsed = new URL(url); return ['https:', 'http:'].includes(parsed.protocol) && !parsed.username && !parsed.password ? parsed.href : undefined; } catch { return undefined; }
 }
 const inlineElements = ['a', 'strong', 'em', 'del', 'code', 'br'];
-const plugins = [remarkGfm];
+type TextNode = { type: string; value?: string; children?: TextNode[] };
+/** 中文里常写“**写地址：**正面写”：加粗的结尾前面是标点、后面紧跟着字，Markdown 的规则不认，星号会原样露出来。剩在文字里的成对星号补成加粗。代码里的不动。 */
+function boldLeftovers(node: TextNode): void {
+  if (node.children) node.children = node.children.flatMap(child => {
+    if (child.type !== 'text' || !child.value?.includes('**')) { if (child.children) boldLeftovers(child); return [child]; }
+    // 带括号的 split：单数位置是星号中间的字。
+    return child.value.split(/\*\*([^\s*](?:[^*\n]*[^\s*])?)\*\*/).flatMap((value, index): TextNode[] => !value ? [] : index % 2 ? [{ type: 'strong', children: [{ type: 'text', value }] }] : [{ type: 'text', value }]);
+  });
+}
+// 单个 ~ 不当删除线：“每周 2~3 次，每次 1~2 封”会被划掉中间一段。
+const plugins: Options['remarkPlugins'] = [[remarkGfm, { singleTilde: false }], () => boldLeftovers];
 export const MarkdownText = memo(function MarkdownText({ text, mode = 'block' }: { text: string; mode?: 'block' | 'inline' }) {
   const content = <Markdown remarkPlugins={plugins} skipHtml urlTransform={url => safeReadingUrl(url) ?? ''} {...(mode === 'inline' ? { allowedElements: inlineElements, unwrapDisallowed: true } : {})} components={{
     a: ({ href, children }) => href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <span>{children}</span>,

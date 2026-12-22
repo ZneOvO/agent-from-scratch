@@ -41,7 +41,7 @@ export const levelFour: GuidedLevel = {
   // 画布上已经有第三关的八样。历史回传挨着出口，判断挨着 LLM Call，循环历史在组装和 LLM Call 之间。
   placements: {
     [MODEL]: 'center', [OUTPUT]: { beside: MODEL, side: 'right' }, [INPUT]: { beside: MODEL, side: 'left' },
-    [COMPOSE]: [{ beside: MODEL, side: 'left' }, { beside: MODEL, side: 'below' }],
+    [COMPOSE]: { beside: MODEL, side: 'left', makeRoom: true },
     [SYSTEM]: [{ beside: COMPOSE, side: 'left' }, { beside: INPUT, side: 'above' }],
     [HISTORY]: [{ beside: COMPOSE, side: 'left' }, { beside: INPUT, side: 'below' }],
     [TOOLS]: [{ beside: MODEL, side: 'above' }, { beside: MODEL, side: 'below' }],

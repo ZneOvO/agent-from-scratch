@@ -17,7 +17,7 @@ import type { CanvasLearningDraft } from '../src/workspace/canvas-store';
 import type { PageBridge } from '../src/workspace/page-bridge';
 
 const LEVEL = 'connect-model', WORKSPACE = 'learner';
-const built = (guide = { task: 3, looked: true, finished: true }, currentInput = '演示里的信'): CanvasLearningDraft => ({ ...newCanvasLearningDraft(officialConnection(), currentInput, demoDocument(demoGraph(LEVEL))), teachingState: { guide } });
+const built = (guide = { task: 3, looked: true, finished: true }, currentInput = '演示里的信'): CanvasLearningDraft => ({ ...newCanvasLearningDraft(officialConnection(), currentInput, demoDocument(demoGraph(LEVEL), 1)), teachingState: { guide } });
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; };
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));

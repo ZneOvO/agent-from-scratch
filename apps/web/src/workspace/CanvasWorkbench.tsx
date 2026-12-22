@@ -11,7 +11,7 @@ import { BarPortal } from '../ui/BarPortal';
 import { ToolDeclarationSchema, VERSIONS, CANVAS_LEGACY_BUDGET, NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
 import type { ApiClient, Diagnostic, ExecutionEvidence, JsonObject } from '@agent-learning/contracts';
 import type { CanvasTarget, Message } from '@agent-learning/contracts';
-import { CANVAS_TASKSET_VERSION, COMPOSE_LETTERS, CONNECT_LETTERS, SESSION_LEVELS, TOOL_LETTERS, canvasBudgetLimits, canvasPolicyForLimits } from '../../../../packages/levels/src';
+import { CANVAS_TASKSET_VERSION, COMPOSE_LETTERS, CONNECT_LETTERS, SESSION_LEVELS, STATION_CABINET, TOOL_LETTERS, canvasBudgetLimits, canvasPolicyForLimits } from '../../../../packages/levels/src';
 import { dropStaleControl, dropStaleRequestCap, teachingQuantityDiagnostics } from '../../../../packages/capabilities/src';
 import { READ_WEBPAGE_DECLARATION } from '../../../../packages/integrations/src';
 import { officialConnection } from '../credentials/connection-controller';
@@ -51,7 +51,7 @@ import { useRuntimeDecoration } from '../editor/use-runtime-decoration';
 import { EmployeeCard, useArrival, useEmployee, useLevelScenes } from '../story';
 import { CANVAS_SCENES, canvasReaction } from './canvas-story';
 import { useDemo } from '../demo/entry';
-import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, taskTarget, withAnswer } from '../levels/canvas';
+import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, skipsCheck, taskTarget, withAnswer } from '../levels/canvas';
 import { helpText, stepWire, taskName, withGuide } from '../levels/canvas/guide';
 import { stepSpot } from '../levels/canvas/spotlight';
 import type { GuideAction, GuideProgress } from '../levels/canvas/guide';
@@ -423,14 +423,15 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
     await props.store.flush();
     if (stillCurrent()) setFeedback({scopeKey:key, runId:id, requestId, revision:version, result});
   });
-  // 跟着任务走的关卡没有“评测”按钮：运行完就自动核对一次。核对只读运行记录，不调用模型。
-  const guided = guidedLevel(props.levelId) !== undefined, checkedRun = useRef(''), [uncheckedRun, setUncheckedRun] = useState('');
+  // 跟着任务走的关卡没有“评测”按钮：运行完就自动核对一次。核对只读运行记录，不调用模型。先照现在的样子跑的、自己写的信不核对。
+  const guided = guidedLevel(props.levelId), checkedRun = useRef(''), [uncheckedRun, setUncheckedRun] = useState('');
   const check = (runId: string) => {
     checkedRun.current = runId; setUncheckedRun('');
     void evaluate().then(() => { const after = reader.getSnapshot().run; if (after?.runId === runId && !after.evaluation) setUncheckedRun(runId); });
   };
   useEffect(() => {
-    if (guided && run && !run.evaluation && checkedRun.current !== run.runId && !locked && !connections.busy && !evaluationBarrier(run, compilation, false, read)) check(run.runId);
+    // 试跑由 WorkbenchView 记进草稿。子组件的 effect 先跑，所以走到这里 ref 里已经有这一次了。
+    if (guided && run && !run.evaluation && checkedRun.current !== run.runId && !locked && !connections.busy && !evaluationBarrier(run, compilation, false, read) && !skipsCheck(guided, ref.current!.teachingState, run)) check(run.runId);
   }, [guided, run, compilation, read, locked, connections.busy]);
   const evaluateHistory = () => {
     const selected = scopedRecord(scope, reader.getSnapshot());
@@ -822,8 +823,9 @@ function WorkbenchView(p: ViewProps) {
     saveGuide({ task: next, looked: false, finished: false, ...(guided.progress.grouped ? { grouped: true } : {}) }, { ...extra, ...taskTarget(guided.level, next, p.catalog.taskSet), teachingState }); clearRail();
   };
   const guideKeep = () => { const run = guided?.view.task.run; guideNext(typeof run === 'number' ? remembered(run) : {}); };
-  // 通关以后可以写自己的信。那时不再对着客人的信，核对照做，不影响成绩。
-  const ownLetter = Boolean(guided?.progress.finished && !p.draft.caseId);
+  // 通关以后可以写自己的信。打了字才换掉客人的信，全删掉又换回来；通关以前怎么都改不了来信。
+  const mayWrite = Boolean(guided?.progress.finished), ownLetter = mayWrite && !p.draft.caseId;
+  const writeLetter = (text: string) => { if (guided && mayWrite) p.update(text ? { caseId: null, currentInput: text } : { caseId: p.catalog.taskSet.cases[0]!.caseId, currentInput: guided.level.tasks.find(item => typeof item.run === 'number')?.letter?.text ?? '' }); };
   const currentLetter = task ? String(task.input.task.currentInput) : p.draft.currentInput;
   // 当前任务里排在“运行”前面、还没做到的那一步。有的话先别运行。
   const beforeRun = guided && (ownLetter && !p.draft.currentInput.trim() ? '信还是空的，先写几句' : trialStep ? trialLetter !== p.draft.currentInput ? `先做这一步：${guided.view.steps[guided.view.at]!.step.text}` : '' : guided.view.task.run === undefined ? '先接通电话线' : guided.view.at >= 0 && guided.view.at < guided.view.steps.findIndex(item => item.step.id === 'run') && guided.view.steps[guided.view.at]!.step.help.does !== 'run' ? `先做这一步：${guided.view.steps[guided.view.at]!.step.text}` : '');
@@ -848,7 +850,7 @@ function WorkbenchView(p: ViewProps) {
   const letterResults = <LetterResults {...(compare ? { compare } : {})} run={outputRun} label={ownLetter ? '你的信' : '来信'} letter={currentLetter} model={answerModel} {...(outputRun && p.evidence ? { modelCalls: p.evidence.modelCalls } : {})} running={running} explainTokens={guided?.view.task.run === 'final'} inspectModel={() => openModel('latest')}><CanvasReset locked={p.locked || connection.busy || p.saving === '保存中…'} clear={p.clear} restore={p.restore} undoCarry={p.draft.beforeCarry ? p.uncarry : undefined} /></LetterResults>;
   // 画布上给这个组件标了“需检查”或“执行失败”的那几条，打开详情就列出来：是哪条、怎么改（experience-interview.md 第四节第 9 条）。
   const inspectedIssues: ComponentIssue[] = !p.inspection || p.inspection.old ? [] : visibleDiagnostics.filter(d => d.nodeId === p.inspection!.nodeId && d.severity === 'error').map(d => {
-    if (d.source === 'configuration' || d.source === 'solution') return { run: false, text: diagnosticText(d, p.draft) };
+    if (d.source === 'configuration' || d.source === 'solution') return { run: false, judged: resultIsCurrent && Boolean(p.run?.evaluation) && p.diagnostics.includes(d), text: diagnosticText(d, p.draft) };
     const said = runTrouble([d], service, false, item => diagnosticText(item, p.draft));
     return { run: true, title: said.title, text: said.text, steps: said.steps };
   });
@@ -902,7 +904,7 @@ function WorkbenchView(p: ViewProps) {
       </>} />}
     {settings && <dialog ref={settingsLeaving} className="task-settings-dialog ui-dialog" onCancel={event => { event.preventDefault(); closeSettings(); }}><header><h2>{settings === 'input' && guided ? '写自己的信' : settings === 'input' ? (task ? '这道题的问题和历史（只读）' : '练习用的问题和历史') : settings === 'tools' ? '工具定义' : '运行设置'}</h2><button onClick={closeSettings}>关闭</button></header>
       {settings === 'limits' && <RunSettings limits={limits} maxModelCalls={p.draft.maxModelCalls} locked={p.locked} models={modelNodes.map(node => ({ id: node.id, name: modelName(node.id), ready: Boolean(p.connections.handles.get(String(node.config.bindingId))?.snapshot().ready) }))} openModel={id => { setSettings(null); inspect(id); }} outputErrors={outputTokenReason ? invalidOutputTokenNodes(p.draft.graph, outputTokenLimit).map(node => ({ id: node.id, name: modelName(node.id), current: String(node.config.maxOutputTokens) })) : []} outputLimit={outputTokenLimit} connectionMessage={p.connections.message} connectionsReady={p.connections.ready} retryConnections={p.connections.retry} changeModelCalls={value => p.update({ maxModelCalls: value })} />}
-      {settings === 'input' && guided && <div data-settings="input"><label>你的信<textarea aria-label="你的信" rows={5} disabled={p.locked} readOnly={!ownLetter} placeholder="想问什么都行，例如：怎么把信写得让奶奶一看就笑？" value={ownLetter ? p.draft.currentInput : ''} onChange={e => { if (ownLetter) p.update({ caseId: null, currentInput: e.target.value }); }} /></label><p>写好就关掉，点“运行”寄出去。每运行一次都会花钱。</p><p className="settings-inline-action"><button type="button" disabled={p.locked || !ownLetter} onClick={() => p.update({ caseId: p.catalog.taskSet.cases[0]!.caseId, currentInput: guided.level.tasks.find(item => typeof item.run === 'number')?.letter?.text ?? '' })}>换回客人的信</button></p></div>}
+      {settings === 'input' && guided && <div data-settings="input"><label>你的信<textarea aria-label="你的信" rows={5} disabled={p.locked} readOnly={!mayWrite} placeholder={number === 3 ? `例如：${TOOL_LETTERS.mailing.text}` : '想问什么都行，例如：怎么把信写得让奶奶一看就笑？'} value={ownLetter ? p.draft.currentInput : ''} onChange={e => writeLetter(e.target.value)} /></label>{number === 3 && <p>这一关的出口只放取回的资料。信里写上资料的网址，她才会去取，例如 {STATION_CABINET.mailing.url}</p>}<p>写好就关掉，点“运行”寄出去。{demo?.active ? '演示不花钱，也不会真的问模型，只会回一句写好的话。' : '每运行一次都会花钱。'}</p><p className="settings-inline-action"><button type="button" disabled={p.locked || !ownLetter} onClick={() => writeLetter('')}>换回客人的信</button></p></div>}
       {settings === 'input' && !guided && <div data-settings="input">{p.plugin && !task ? p.plugin.render(p.context) : <><label>本轮用户消息<textarea aria-label="本轮用户消息" readOnly={Boolean(task)} disabled={p.locked} value={task ? String(task.input.task.currentInput) : p.draft.currentInput} onChange={e => p.update({ currentInput: e.target.value })} /></label>{number >= 2 && <details><summary>{task ? '题目给出的之前的对话（只读）' : `之前加入的对话 · ${p.draft.history.length} 条`}</summary>{task ? <MessageList messages={task.input.task.history} empty="这道题没有之前的对话。" /> : !p.draft.history.length && <p>还没有加入对话。练习通过后，点下面的按钮把这次问答加进来。</p>}{!task && p.draft.history.map((message, index) => <label key={index}>{message.role === 'user' ? '用户' : message.role === 'assistant' ? '模型' : message.role}<textarea aria-label={`历史消息 ${index + 1}`} disabled={p.locked} value={message.content ?? ''} onChange={e => p.update({ history: p.draft.history.map((m, i) => i === index ? { ...m, content: e.target.value } : m) })} /></label>)}</details>}</>}</div>}
       {settings === 'tools' && <div data-settings="tools"><p>这个工具叫 read_webpage，作用是读一个网页。下面写的内容是给模型看的说明。工具定义是共用的：在这里改，画布上的工具定义和 Tool Use 会一起更新。</p><fieldset disabled={p.locked}><label><span>工具用途<HelpTip topic="toolDescription" /></span><textarea aria-label="工具用途" placeholder="例如：读取一个公开网页，返回网页的标题和正文。" value={p.draft.tool.description} onChange={e => changeTool({ description: e.target.value })} /></label><label><span>网址参数的类型<HelpTip topic="toolParamType" /></span><select aria-label="网址参数的类型" value={p.draft.tool.parameterType} onChange={e => changeTool({ parameterType: e.target.value as 'string' | 'number' })}><option value="string">字符串（string）</option><option value="number">数字（number）</option></select></label><label><input type="checkbox" checked={p.draft.tool.required} onChange={e => changeTool({ required: e.target.checked })} />网址必须填写<HelpTip topic="toolParamRequired" /></label><label><span>网址参数说明<HelpTip topic="toolParamDescription" /></span><textarea aria-label="网址参数说明" placeholder="例如：要读取的完整网页地址，从用户的问题里取。" value={p.draft.tool.parameterDescription} onChange={e => changeTool({ parameterDescription: e.target.value })} /></label><button disabled={!p.draft.tool.description.trim() || p.draft.tool.parameterType !== 'string' || !p.draft.tool.required || !p.draft.tool.parameterDescription.trim()} onClick={() => p.update({ tool: { ...p.draft.tool, confirmed: true } })}>{p.draft.tool.confirmed ? '已确认' : '确认工具定义'}</button><p>还要在 LLM Call 的“需要模型支持”里勾上“能提出工具请求”。</p><p>确认不会调用模型。确认后，还要自己把工具定义和 Tool Use 放到画布上连好。</p></fieldset></div>}
     </dialog>}

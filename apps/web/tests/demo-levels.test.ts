@@ -4,7 +4,7 @@ import type { CanvasRunView, Message } from '@agent-learning/contracts';
 import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, COMPOSE_LETTERS, LOOP_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
 import { FORWARDING_CHAIN } from '../../../packages/levels/src/forwarding-chain';
 import { SESSION_LEVELS } from '../../../packages/levels/src/session-levels';
-import { DEMO_READY_LEVELS, prepareDemo } from '../src/demo/director';
+import { DEMO_READY_LEVELS, demoDraft, prepareDemo } from '../src/demo/director';
 import { demoSecret } from '../src/demo/entry';
 import { demoGraph } from '../src/demo/graphs';
 import { demoScript } from '../src/demo/script';
@@ -37,6 +37,10 @@ describe('演示回放：第 1–4 关', () => {
     for (const request of h.requests) expect(demoScript(request), JSON.stringify(request.messages.at(-1))).toBeTruthy();
     expect((await h.ok('/canvas/workspace')).origin).toBe('test');
   }, 60_000);
+  it('备好的画布顺着线从左往右摆：第二关的三样在一行，没有一根线往回绕', () => {
+    const first = Object.values(demoDraft('w', 'compose-messages').editorState.positions); expect(new Set(first.map(p => p.y)).size).toBe(1); expect(new Set(first.map(p => p.x)).size).toBe(3);
+    for (const levelId of DEMO_READY_LEVELS) { const { graph, editorState: { positions } } = demoDraft('w', levelId); for (const edge of graph.edges) expect(positions[edge.to.nodeId]!.x, `${levelId} ${edge.id}`).toBeGreaterThan(positions[edge.from.nodeId]!.x); }
+  });
   it('每一关一进来就开着，不用先跑一遍；没做过的不算通关', async () => {
     const h = demo();
     for (const levelId of CANVAS_LEVEL_IDS) expect(await h.ok(`/canvas/levels/${levelId}/tasks`), levelId).toMatchObject({ available: true, passed: false, teaching: { completedRounds: 0, readyForCases: true } });

@@ -4,7 +4,11 @@ import type { NodeBounds, RoutingResult } from './routing';
 import { nodeGeometry, projectNodes } from './geometry';
 import type { CanvasPoint, GeometryMap } from './geometry';
 
+/** FLOW_GAP：左右挨着、中间要走线的两张卡之间留多宽。 */
 const COLUMN_GAP = 54, ROW_GAP = 42;
+export const FLOW_GAP = 72;
+/** 地方不够时，列和列之间最窄收到多少；至少留几列，再挤也不往下叠。 */
+const TIGHT_GAP = 48, FEWEST_COLUMNS = 5;
 
 /** A vertical gap is safe: sockets only protrude from the left and right. */
 export function hasCrowdedPorts(bounds: NodeBounds[], projection: GeometryMap, target: number) {
@@ -31,15 +35,36 @@ export function availablePosition(graph: CanvasGraph, positions: CanvasEditorSta
   }
   return { x: origin.x, y: Math.max(origin.y, ...bounds.map(r => r.y + r.height)) + ROW_GAP };
 }
-/** Stable data-flow order. Feedback into a loop's update port belongs to the next iteration. */
-function flowOrder(graph: CanvasGraph) {
+/** 在 anchor 左边腾出放一张卡的位置：anchor 和它右边的一起往右挪同样远，左边的不动。本来就放得下就谁也不挪。
+ * moved 是要挪的几张卡的新位置，shift 是挪了多远。 */
+export function roomOnLeft(bounds: readonly NodeBounds[], anchor: NodeBounds, size: { width: number; height: number }): { point: CanvasPoint; moved: CanvasEditorState['positions']; shift: number } {
+  const beside = bounds.filter(b => b.x < anchor.x && b.y < anchor.y + size.height + 16 && b.y + b.height + 16 > anchor.y);
+  const x = Math.max(anchor.x - size.width - FLOW_GAP, ...beside.map(b => b.x + b.width + FLOW_GAP)), shift = Math.max(0, x + size.width + FLOW_GAP - anchor.x);
+  return { point: { x, y: anchor.y }, moved: shift ? Object.fromEntries(bounds.filter(b => b.x >= anchor.x).map(b => [b.id, { x: b.x + shift, y: b.y }])) : {}, shift };
+}
+interface FlowLink { from: string; to: string; out?: string; in?: string }
+/** 线还没接全时谁先谁后：和接好以后的先后一样。 */
+const FLOW_RANK: Readonly<Record<string, number>> = { 'input.current': 0, 'input.history': 0, 'system.prompt': 0, 'tools.define': 1, 'messages.build': 1, 'history.loop': 2, 'llm.call': 3, 'branch.tools': 4, 'tools.execute': 4, 'messages.appendToolResults': 5, output: 6 };
+/** 自己就是源头，不等谁给数据。 */
+const SOURCES: readonly string[] = ['input.current', 'input.history', 'system.prompt', 'tools.define'];
+/** 排列只看数据线。接回循环历史“更新历史”的那根属于下一圈，不算。
+ * 接到一半的画布，照 FLOW_RANK 补上前后关系：没人给它数据的，排在前一级后面；还没递出去的，排在后一级前面。 */
+function flowLinks(graph: CanvasGraph): FlowLink[] {
+  const ids = new Set(graph.nodes.map(n => n.id));
+  const data = graph.edges.filter(e => e.kind === 'data' && ids.has(e.from.nodeId) && ids.has(e.to.nodeId));
+  const links: FlowLink[] = data.filter(e => e.to.port !== 'update').map(e => ({ from: e.from.nodeId, to: e.to.nodeId, out: e.from.port, in: e.to.port }));
+  const given = new Set(links.map(link => link.to)), giving = new Set(data.map(e => e.from.nodeId)), ranked = graph.nodes.flatMap(n => { const rank = FLOW_RANK[n.kind]; return rank === undefined ? [] : [{ id: n.id, rank, source: SOURCES.includes(n.kind) }]; });
+  for (const { id, rank, source } of ranked) {
+    const before = Math.max(...ranked.map(n => n.rank).filter(value => value < rank)), after = Math.min(...ranked.map(n => n.rank).filter(value => value > rank));
+    for (const other of ranked) if (other.rank === before && !source && !given.has(id)) links.push({ from: other.id, to: id }); else if (other.rank === after && !giving.has(id)) links.push({ from: id, to: other.id });
+  }
+  return links;
+}
+/** Stable data-flow order. A cycle is entered at its first node in document order. */
+function flowOrder(graph: CanvasGraph, links: readonly FlowLink[]) {
   const outgoing = new Map(graph.nodes.map(n => [n.id, [] as string[]]));
   const incoming = new Map(graph.nodes.map(n => [n.id, 0]));
-  for (const edge of graph.edges) {
-    if (edge.kind !== 'data' || edge.to.port === 'update' || !outgoing.has(edge.from.nodeId) || !incoming.has(edge.to.nodeId)) continue;
-    outgoing.get(edge.from.nodeId)!.push(edge.to.nodeId);
-    incoming.set(edge.to.nodeId, incoming.get(edge.to.nodeId)! + 1);
-  }
+  for (const { from, to } of links) { outgoing.get(from)!.push(to); incoming.set(to, incoming.get(to)! + 1); }
   const ready = graph.nodes.filter(n => !incoming.get(n.id)).map(n => n.id), seen = new Set<string>();
   while (seen.size < graph.nodes.length) {
     const id = ready.shift() ?? graph.nodes.find(n => !seen.has(n.id))!.id;
@@ -52,20 +77,55 @@ function flowOrder(graph: CanvasGraph) {
   }
   return [...seen];
 }
-/** Only explicit arrangement can move existing nodes. Each track uses its actual cards. */
-export function arrangeCanvas(graph: CanvasGraph, positions: CanvasEditorState['positions'], projection = projectNodes(graph)): CanvasEditorState['positions'] {
-  const ordered = flowOrder(graph);
-  const columns = Math.min(5, Math.ceil(Math.sqrt(ordered.length * 1.25)));
-  const bounds = new Map(canvasBounds(graph, positions, projection).map(b => [b.id, b]));
-  const widths = Array<number>(columns).fill(0), heights: number[] = [];
-  ordered.forEach((id, i) => {
-    const box = bounds.get(id)!, column = i % columns, row = Math.floor(i / columns);
-    widths[column] = Math.max(widths[column]!, box.width);
-    heights[row] = Math.max(heights[row] ?? 0, box.height);
-  });
-  const offsets = (sizes: number[], gap: number) => { let next = 40; return sizes.map(size => { const start = next; next += size + gap; return start; }); };
-  const xs = offsets(widths, COLUMN_GAP), ys = offsets(heights, ROW_GAP);
-  return Object.fromEntries(ordered.map((id, i) => [id, { x: xs[i % columns]!, y: ys[Math.floor(i / columns)]! }]));
+const groupLinks = (links: readonly FlowLink[], end: 'from' | 'to') => { const groups = new Map<string, FlowLink[]>(); for (const link of links) groups.set(link[end], [...(groups.get(link[end]) ?? []), link]); return groups; };
+/** 顺着线从左往右排：每个组件都在给它数据的组件右边，只往外给的挨着用它的那一列。一列里照端口的上下排，线少交叉。
+ * 只有一张的列顶边对齐；有好几张的列整列上下挪，让接到旁边的线尽量平。
+ * 超过 maxWidth 时先收窄列和列之间的空隙；还放不下，多出来的列叠到最后一列里，最少留五列。Only explicit arrangement can move existing nodes. */
+export function arrangeCanvas(graph: CanvasGraph, positions: CanvasEditorState['positions'], projection = projectNodes(graph), maxWidth = Infinity): CanvasEditorState['positions'] {
+  if (!graph.nodes.length) return {};
+  const all = flowLinks(graph), order = flowOrder(graph, all), rank = new Map(order.map((id, i) => [id, i]));
+  const links = all.filter(link => rank.get(link.from)! < rank.get(link.to)!), into = groupLinks(links, 'to'), outOf = groupLinks(links, 'from');
+  const depth = new Map<string, number>();
+  for (const id of order) depth.set(id, Math.max(0, ...(into.get(id) ?? []).map(link => depth.get(link.from)! + 1)));
+  for (const id of order) { const next = outOf.get(id); if (!into.has(id) && next) depth.set(id, Math.min(...next.map(link => depth.get(link.to)!)) - 1); }
+  const box = new Map(canvasBounds(graph, positions, projection).map(b => [b.id, b]));
+  const widest = (ids: readonly string[]) => Math.max(0, ...ids.map(id => box.get(id)!.width));
+  const columnsOf = (count: number) => Array.from({ length: count }, (_, column) => order.filter(id => Math.min(depth.get(id)!, count - 1) === column).sort((a, b) => depth.get(a)! - depth.get(b)!));
+  let columns = columnsOf(Math.max(...depth.values()) + 1);
+  /** 刚好放进 maxWidth 时，两列之间能留多宽。 */
+  const spare = () => (maxWidth - columns.reduce((sum, ids) => sum + widest(ids), 0)) / Math.max(1, columns.length - 1);
+  while (columns.length > FEWEST_COLUMNS && spare() < TIGHT_GAP) columns = columnsOf(columns.length - 1);
+  const gap = Math.floor(Math.max(TIGHT_GAP, Math.min(FLOW_GAP, spare())));
+  // 一列里谁在上面：看另一头的组件在第几行、接的是第几个端口。隔得远的线靠外。
+  const row = new Map<string, number>(), number = () => { for (const ids of columns) ids.forEach((id, i) => row.set(id, i)); };
+  const key = (id: string, side: 'in' | 'out') => {
+    const ends = ((side === 'in' ? into : outOf).get(id) ?? []).map(link => {
+      const other = side === 'in' ? link.from : link.to, port = side === 'in' ? link.out : link.in, card = projection.get(other)!;
+      const at = card.ports.find(p => p.name === port && p.direction === (side === 'in' ? 'output' : 'input'));
+      return row.get(other)! + (at ? at.y / card.height : 0.5) + Math.abs(depth.get(other)! - depth.get(id)!) / 100;
+    });
+    return ends.length ? ends.reduce((sum, value) => sum + value, 0) / ends.length : Infinity;
+  };
+  const sort = (ids: string[], side: 'in' | 'out') => { const keys = new Map(ids.map(id => [id, key(id, side)])); ids.sort((a, b) => Math.sign(keys.get(a)! - keys.get(b)!) || 0); number(); };
+  number();
+  for (const ids of columns.slice(1)) sort(ids, 'in');
+  for (const ids of columns.toReversed()) if (ids.every(id => outOf.has(id))) sort(ids, 'out');
+  const tops = new Map<string, number>();
+  const stack = (ids: readonly string[], from: number) => { let y = from; for (const id of ids) { tops.set(id, y); y += box.get(id)!.height + ROW_GAP; } };
+  const portY = (id: string, name: string | undefined, side: 'input' | 'output') => projection.get(id)!.ports.find(p => p.name === name && p.direction === side)?.y ?? box.get(id)!.height / 2;
+  for (const ids of columns) if (ids.length === 1) stack(ids, 0);
+  for (const ids of columns.toReversed()) {
+    if (ids.length < 2) continue;
+    const settled = links.filter(link => link.out && (ids.includes(link.from) ? tops.has(link.to) : ids.includes(link.to) && tops.has(link.from)));
+    stack(ids, 0);
+    const level = (link: FlowLink) => tops.get(link.to)! + portY(link.to, link.in, 'input') - tops.get(link.from)! - portY(link.from, link.out, 'output');
+    const tilt = settled.map(link => ids.includes(link.from) ? level(link) : -level(link)), height = tops.get(ids.at(-1)!)! + box.get(ids.at(-1)!)!.height;
+    stack(ids, tilt.length ? tilt.reduce((sum, value) => sum + value, 0) / tilt.length : (box.get(ids[0]!)!.height - height) / 2);
+  }
+  const highest = Math.min(...tops.values()), result: CanvasEditorState['positions'] = {};
+  let x = 40;
+  for (const ids of columns) { for (const id of ids) result[id] = { x, y: Math.round(40 + tops.get(id)! - highest) }; x += widest(ids) + gap; }
+  return result;
 }
 
 /** Center a local route and its endpoints without changing the player's zoom.

@@ -109,8 +109,10 @@ export interface GuideNote {
   readonly rows?: readonly { readonly label: string; readonly text: string }[];
   readonly lines: readonly string[];
 }
-export type GuidePlacement = 'center' | { readonly beside: string; readonly side: 'left' | 'right' | 'above' | 'below' };
-export interface GuideWire { readonly from: GuidePort; readonly to: GuidePort }
+/** makeRoom：左边放不下，就把那个组件和它右边的一起往右挪，腾出位置。 */
+export type GuidePlacement = 'center' | { readonly beside: string; readonly side: 'left' | 'right' | 'above' | 'below'; readonly makeRoom?: boolean };
+/** cut 是这一步要删的线，不是要接的。 */
+export interface GuideWire { readonly from: GuidePort; readonly to: GuidePort; readonly cut?: boolean }
 export interface GuidePort { readonly kind: string; readonly port: string }
 /** 引导里的小图：几个格子，中间是箭头。做到哪亮到哪。 */
 export type FigurePart = { readonly box: string; readonly on: boolean } | { readonly arrow: '→' | '←' | '↩' | '✕'; readonly on: boolean };
@@ -274,5 +276,11 @@ export function flows(graph: CanvasGraph): boolean {
   while (queue.length) { const id = queue.shift()!; for (const edge of graph.edges) if (edge.kind === 'control' && edge.from.nodeId === id && !seen.has(edge.to.nodeId)) { seen.add(edge.to.nodeId); queue.push(edge.to.nodeId); } }
   return graph.nodes.every(node => isDataOnlyKind(node.kind) || seen.has(node.id)) && graph.nodes.some(node => node.kind === 'output');
 }
-/** 这一步该发亮的那根线：写死的，或者执行线里下一根还没接的。 */
-export const stepWire = (step: GuideStep | undefined, graph: CanvasGraph): GuideWire | undefined => step?.wire ?? (step?.help.does === 'chain' ? nextWire(graph, step.help.wires) : undefined);
+/** 要删的那根线：现在接在说好的那个输入端口上的。没有是 undefined。 */
+function oldWire(graph: CanvasGraph, to: GuidePort): GuideWire | undefined {
+  const kind = (id: string) => graph.nodes.find(node => node.id === id)?.kind;
+  const edge = graph.edges.find(item => item.kind === 'data' && item.to.port === to.port && kind(item.to.nodeId) === to.kind), from = edge && kind(edge.from.nodeId);
+  return edge && from ? { from: { kind: from, port: edge.from.port }, to, cut: true } : undefined;
+}
+/** 这一步该发亮的那根线：写死的，执行线里下一根还没接的，或者要删的那根。 */
+export const stepWire = (step: GuideStep | undefined, graph: CanvasGraph): GuideWire | undefined => step?.wire ?? (step?.help.does === 'chain' ? nextWire(graph, step.help.wires) : step?.help.does === 'unwire' ? oldWire(graph, step.help.port) : undefined);

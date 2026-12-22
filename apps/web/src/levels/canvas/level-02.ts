@@ -27,10 +27,10 @@ const INTRO = 1, BADGE = 2, PAST = 3, FORM = 4, FINAL = 5;
 export const levelTwo: GuidedLevel = {
   levelId: 'compose-messages',
   reaction: levelTwoReaction,
-  // 画布上已经有第一关的三样。组装挤不进 LLM Call 左边，就放它下面；工牌和聊天记录挨着组装或者信。
+  // 画布上已经有第一关的三样。组装放在 LLM Call 左边，挤不下就让 LLM Call 和右边的往右挪；工牌和聊天记录挨着组装或者信。
   placements: {
     [MODEL]: 'center', [OUTPUT]: { beside: MODEL, side: 'right' }, [INPUT]: { beside: MODEL, side: 'left' },
-    [COMPOSE]: [{ beside: MODEL, side: 'left' }, { beside: MODEL, side: 'below' }],
+    [COMPOSE]: { beside: MODEL, side: 'left', makeRoom: true },
     [SYSTEM]: [{ beside: COMPOSE, side: 'left' }, { beside: INPUT, side: 'above' }, { beside: COMPOSE, side: 'above' }],
     [HISTORY]: [{ beside: COMPOSE, side: 'left' }, { beside: INPUT, side: 'below' }, { beside: COMPOSE, side: 'below' }],
   },
