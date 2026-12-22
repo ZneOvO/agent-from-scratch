@@ -2,8 +2,12 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { API_DOCS } from '../src/levels/canvas/lookup';
 import { sessionTaskCount } from '../src/levels/session/guide';
+import { levelFivePage } from '../src/levels/session/level-05/page';
 import { levelSevenGuide } from '../src/levels/session/level-07/tasks';
+import { sessionLookup } from '../src/levels/session/lookup';
+import { SESSION_PAGES } from '../src/levels/session/pages';
 import { SessionGuideRail } from '../src/levels/session/SessionGuideRail';
 import type { SessionGuideRailProps } from '../src/levels/session/SessionGuideRail';
 
@@ -17,15 +21,27 @@ const props = (change: Partial<SessionGuideRailProps> = {}): SessionGuideRailPro
 beforeEach(() => { localStorage.clear(); });
 afterEach(cleanup);
 
-it('随手查在引导头部，点开一条一行，最后一行重看开场；引导正文里不再有随手查', () => {
+it('随手查和“重看开场”在引导头部并排；点开是目录，点一条翻到那一条；引导正文里不再有', () => {
   const given = props(); render(<SessionGuideRail {...given} />);
-  const toggle = screen.getByRole('button', { name: '随手查' });
-  expect(toggle.closest('.guide-head')).toBeTruthy(); expect(document.querySelector('.guide-body')?.textContent).not.toContain('重看开场');
+  const toggle = screen.getByRole('button', { name: '随手查' }), replay = screen.getByRole('button', { name: '重看开场' });
+  expect(toggle.closest('.guide-head')).toBeTruthy(); expect(toggle.parentElement!.nextElementSibling).toBe(replay); expect(document.querySelector('.guide-body')?.textContent).not.toContain('重看开场');
   fireEvent.click(toggle);
   const panel = screen.getByRole('region', { name: '随手查' });
-  expect([...panel.querySelectorAll('li > button')].map(row => row.textContent)).toEqual(['告示的格式', '评测看什么', '重看开场']);
-  fireEvent.click(screen.getByRole('button', { name: '评测看什么' })); expect(panel.textContent).toContain('看格式对不对。'); expect(panel.textContent).not.toContain('一行标题');
-  fireEvent.click(screen.getByRole('button', { name: '重看开场' })); expect(given.replayOpening).toHaveBeenCalledTimes(1); expect(screen.queryByRole('region', { name: '随手查' })).toBeNull();
+  expect([...panel.querySelectorAll('h3, li > button')].map(row => row.textContent)).toEqual(['这一关', '告示的格式', '评测看什么']);
+  fireEvent.click(screen.getByRole('button', { name: '评测看什么' })); expect(panel.textContent).toContain('看格式对不对。'); expect(panel.textContent).not.toContain('告示的格式');
+  fireEvent.click(replay); expect(given.replayOpening).toHaveBeenCalledTimes(1); expect(screen.queryByRole('region', { name: '随手查' })).toBeNull();
+});
+
+it('第五关的随手查：分成四组，自己的几条在“这一关”里；没有“画布怎么用”，那一组就叫“组件”', () => {
+  render(<SessionGuideRail {...props({ lookup: sessionLookup('DeepSeek', levelFivePage) })} />); fireEvent.click(screen.getByRole('button', { name: '随手查' }));
+  const groups = [...document.querySelectorAll('.guide-lookup-group')].map(group => [group.querySelector('h3')!.textContent, ...[...group.querySelectorAll('li > button')].map(row => row.textContent)]);
+  expect(groups.map(group => group[0])).toEqual(['这一关', '接上模型', '花钱和 token', '组件']);
+  expect(groups[0]!.slice(1)).toEqual(['小测的格式', ...levelFivePage.lookup!.map(entry => entry.title), ...levelFivePage.generalHelp.length ? ['还是卡住了'] : []]); expect(groups.at(-1)).toEqual(['组件', '只给数据的组件', '执行线']); expect(groups[1]).toContain('API 文档在哪看');
+  fireEvent.click(screen.getByRole('button', { name: 'API 文档在哪看' })); expect(screen.getAllByRole('link')).toHaveLength(API_DOCS.length);
+});
+
+it('第 5–11 关的随手查里，条目名字不重复：翻到哪一条是按名字找的', () => {
+  for (const page of SESSION_PAGES) { const titles = sessionLookup('DeepSeek', page).map(entry => entry.title); expect(new Set(titles).size, titles.join('、')).toBe(titles.length); }
 });
 
 it('导入做完没有“学到了”：“导入 完成”下面另起一行放“下一个任务”，下一个任务进不去的原因写在按钮下面', () => {

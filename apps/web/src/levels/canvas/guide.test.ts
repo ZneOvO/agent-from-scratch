@@ -8,7 +8,8 @@ import { GUIDE_START, STRIP_HINT, capable, guideProgress, guideView, onwardLabel
 import { PLAIN_BADGE, formatCleared } from './level-03';
 import type { GuideProgress, GuideSituation } from './guide';
 import { levelOneReaction } from './level-01-story';
-import { API_DOCS, LOOKUP_GROUPS, keyHelp, lookupEntries } from './lookup';
+import { API_DOCS, LOOKUP_GROUPS, groupLookup, keyHelp, lookupEntries } from './lookup';
+import type { LookupGroup } from './lookup';
 import { runTrouble } from './trouble';
 
 const level = guidedLevel('connect-model')!, set = getCanvasTaskSet('connect-model')!;
@@ -149,6 +150,11 @@ it('信很短也算几十个 token：量到的数、固定的那一份、演示�
 
 it('随手查的分组：第 1–4 关的每一条都分好了组', () => {
   for (const id of ['connect-model', 'compose-messages', 'call-tools']) for (const entry of lookupEntries('DeepSeek', id)) expect(LOOKUP_GROUPS, entry.title).toContain(entry.group);
+});
+it('随手查分组：按定好的先后排，组里照原来的先后，没写分组的算“这一关”，空的组不出现', () => {
+  const entry = (title: string, group?: LookupGroup) => ({ title, text: '', ...group ? { group } : {} });
+  expect(groupLookup([entry('甲', '接上模型'), entry('乙'), entry('丙', '常见的词'), entry('丁', '接上模型')]).map(group => [group.name, ...group.entries.map(item => item.title)])).toEqual([['常见的词', '丙'], ['这一关', '乙'], ['接上模型', '甲', '丁']]);
+  expect(groupLookup([])).toEqual([]);
 });
 
 it('员工说哪句只看真实状态：运行、打不通、修好了、任务走到哪', () => {

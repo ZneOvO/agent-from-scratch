@@ -3,11 +3,14 @@
 export const spaced = (name: string): string => `${/^[a-z\d]/i.test(name) ? ' ' : ''}${name}${/[a-z\d]$/i.test(name) ? ' ' : ''}`;
 /** 随手查里的一个网址。english 是没有中文页、点开是英文的。 */
 export interface LookupLink { readonly name: string; readonly href: string; readonly english?: boolean }
-/** 目录里的分组，按这个顺序排。不写就算“这一关”自己的。 */
-export const LOOKUP_GROUPS = ['常见的词', '这一关', '接上模型', '花钱和 token', '画布和组件'] as const;
+/** 目录里的分组，按这个顺序排。不写就算“这一关”自己的。会话关没有“画布怎么用”，那一组叫“组件”。 */
+export const LOOKUP_GROUPS = ['常见的词', '这一关', '接上模型', '花钱和 token', '画布和组件', '组件'] as const;
 export type LookupGroup = (typeof LOOKUP_GROUPS)[number];
 /** text 是第一段；more 是后面几段；links 排在最后，点了在新标签页打开。 */
 export interface LookupEntry { readonly title: string; readonly text: string; readonly more?: readonly string[]; readonly links?: readonly LookupLink[]; readonly group?: LookupGroup }
+/** 按 LOOKUP_GROUPS 的顺序分好组，组里照原来的先后；没有条目的组不出现。 */
+export const groupLookup = (entries: readonly LookupEntry[]): readonly { readonly name: LookupGroup; readonly entries: readonly LookupEntry[] }[] =>
+  LOOKUP_GROUPS.map(name => ({ name, entries: entries.filter(entry => (entry.group ?? '这一关') === name) })).filter(group => group.entries.length > 0);
 const KEEP_KEY = '账户里要先有余额。key 像密码，只填在 LLM Call 里，别写进信里、截图里或公开的代码里。';
 /** 怎么申请 key。连接面板和随手查都用这一份。还没选服务时 service 是空的。 */
 export const keyHelp = (service: string): string => !service ? `先选一家模型服务，再到它的开放平台登录，新建一个 API key，复制下来。${KEEP_KEY}` : service === 'DeepSeek'
