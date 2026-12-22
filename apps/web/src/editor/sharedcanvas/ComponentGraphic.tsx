@@ -53,6 +53,6 @@ export function ComponentGraphic({ kind, geometry, title, state = 'idle', diagno
         {note ? <span className="component-caption component-note">{note}</span> : <span className="component-caption">{caption}</span>}
       </span>
     </span>
-    <span className="component-status" data-diagnostic={diagnostic && state !== 'failed'}><span className="component-status-dot" aria-hidden="true" />{state === 'failed' ? runtimeStateLabel[state] : diagnostic ? '配置需检查' : unused && state === 'idle' ? '没人用，这次不跑' : runtimeStateLabel[state]}</span>
+    <span className="component-status" data-diagnostic={diagnostic && state !== 'failed'}><span className="component-status-dot" aria-hidden="true" />{state === 'failed' ? `${runtimeStateLabel[state]} · 双击查看` : diagnostic ? '需检查 · 双击查看' : unused && state === 'idle' ? '没人用，这次不跑' : runtimeStateLabel[state]}</span>
   </span>;
 }
