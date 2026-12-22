@@ -43,6 +43,30 @@ export function selectionFor(binding: ModelBinding, source: LegacyConnectionMeta
   const connection = connectionFor(binding, choices);
   return ConnectionSelectionSchema.parse({ connection, preference: { savedConnectionId: matching.length === 1 ? connection.id : null, autoRestore: matching.length === 1 } });
 }
+/** 学习者最近选的那家：先看还在用的，再看用过的。一家都没选过是 undefined。 */
+export function chosenSelection(source: LegacyConnectionMetadata | undefined): ConnectionSelection | undefined {
+  const real = (selection: ConnectionSelection | undefined) => selection && !isUnset(selection.connection) ? selection : undefined;
+  const history = Object.values(source?.connectionHistoryByBinding ?? {}).map(values => real(values.at(-1)));
+  const using = Object.entries(source?.connectionSelections ?? {}).filter(([id]) => source?.graph?.bindings.some(binding => binding.bindingId === id)).map(([, selection]) => real(selection));
+  return [...history, ...using].filter(selection => selection !== undefined).at(-1);
+}
+/**
+ * 空着的 LLM Call 接着用学习者上次选的那家，不用重选一遍：删掉再放一个，或者从演示带回来好几关。
+ * 只补还没选过的，选过的不动；没有可用的就原样返回。没记住的 key 不在这里，还是要重新填。
+ */
+export function adoptConnection<T extends LegacyConnectionMetadata & { graph: { bindings: readonly import('@agent-learning/contracts').BindingSpec[] } }>(draft: T, chosen: ConnectionSelection | undefined): T {
+  if (!chosen || !draft.graph.bindings.some(binding => binding.kind === 'model' && isUnset(binding))) return draft;
+  const connectionSelections = { ...draft.connectionSelections };
+  const bindings = draft.graph.bindings.map(binding => {
+    if (binding.kind !== 'model' || !isUnset(binding)) return binding;
+    // 没存过的连接按组件自己起名，后面才认得出“同一份授权”（local-backend/connection-selections.ts）。存过的保留它的名字。
+    const saved = chosen.preference.savedConnectionId !== null && chosen.preference.savedConnectionId === chosen.connection.id;
+    const connection = saved ? chosen.connection : { ...chosen.connection, id: binding.bindingId };
+    connectionSelections[binding.bindingId] = ConnectionSelectionSchema.parse({ connection, preference: saved ? chosen.preference : { savedConnectionId: null, autoRestore: false } });
+    return modelBinding(binding.bindingId, connection);
+  });
+  return { ...draft, graph: { ...draft.graph, bindings }, connectionSelections };
+}
 /** Explicit per-binding choices retain the source of an older passed configuration. */
 export function retainConnectionHistory<T extends LegacyConnectionMetadata>(next: T, previous?: LegacyConnectionMetadata): T {
   const history = structuredClone(previous?.connectionHistoryByBinding ?? next.connectionHistoryByBinding ?? {});

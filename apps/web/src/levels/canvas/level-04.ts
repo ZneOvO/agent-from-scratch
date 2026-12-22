@@ -116,11 +116,11 @@ export const levelFour: GuidedLevel = {
         // 这一关的“先出事”：只编译，不调用模型。接过执行线的老画布也算做到。
         { id: 'refuse', text: '先点“运行”试试', hint: '不打电话，不花钱。', help: { does: 'run' }, done: ({ refused, graph }) => refused || graph.edges.some(edge => edge.kind === 'control') },
         {
-          id: 'chain-loop', text: '接执行线', hint: '循环历史 → LLM Call → 是否有工具请求；“有请求”接 Tool Use，“无请求”接实际输出。循环历史没人接进来，它就是起点。要接的那一根会发亮。',
+          id: 'chain-loop', text: '接执行线', hint: '循环历史 → LLM Call → 是否有工具请求；“有请求”接 Tool Use，“无请求”接实际输出。循环历史没人接进来，它就是起点。要接的那一根会发亮。', brief: '照着发亮的那一根接，一次接一根。',
           lead: '到这里为止都只有数据线，接好了系统自己排先后。现在有了岔路，先后要您来定：这叫执行线，管‘接下来轮到谁’。只有做事的组件接执行线：LLM Call、是否有工具请求、Tool Use、循环历史、实际输出。叠好的消息、工具定义、历史回传只给数据，不用接，谁要用，它就在谁动手前现做一份。',
           help: { does: 'chain', wires: LOOP_CHAIN }, done: ({ graph }) => LOOP_CHAIN.every(item => wired(graph, item)),
         },
-        { id: 'chain-repeat', text: '让 Tool Use 转回循环历史', hint: 'Tool Use 的“继续”→ 循环历史的“再次执行”。取回的资料递回去，她再看一次。', wire: repeat, help: { does: 'wire', wire: repeat }, done: ({ graph }) => wired(graph, repeat) },
+        { id: 'chain-repeat', text: '让 Tool Use 转回循环历史', hint: 'Tool Use 的“继续”→ 循环历史的“再次执行”。取回的资料递回去，她再看一次。', brief: 'Tool Use 的“继续”→ 循环历史的“再次执行”。', wire: repeat, help: { does: 'wire', wire: repeat }, done: ({ graph }) => wired(graph, repeat) },
         { id: 'run', text: '点“运行”，看看出口这回放了什么', hint: '这回出口里是她写的回信了。她看着上次取回的资料写，没有再借。', help: { does: 'run' }, done: ({ passed }) => passed },
       ],
     },
@@ -134,7 +134,7 @@ export const levelFour: GuidedLevel = {
         { id: 'run', text: '点“运行”，这回信里只有一个网址', hint: '跑完以后，出口里是两张资料卡。第二份是她自己顺着查到的。', help: { does: 'run' }, done: ({ passed }) => passed },
         {
           // 这一关最要紧的一步：第二张单子上的网址，信里没有，是她读了第一份才知道的。
-          id: 'see-second', text: '看看第二张单子上的网址是哪来的', hint: '双击 LLM Call，点“本轮详情”，切到“第 2 次”。这一次有“第 1 次”“第 2 次”“第 3 次”；导入那次只有“第 1 次”。',
+          id: 'see-second', text: '看看第二张单子上的网址是哪来的', hint: '双击 LLM Call，点“本轮详情”，切到“第 2 次”。这一次有“第 1 次”“第 2 次”“第 3 次”；导入那次只有“第 1 次”。', brief: '双击 LLM Call，点“本轮详情”，切到“第 2 次”。',
           sight: { id: 'second-call', kind: MODEL, turn: 2 }, note: ({ record }) => followNote(record, RENEWAL_LETTER.first),
           help: { does: 'open', kind: MODEL, tab: 'latest', turn: 2 }, done: saw('second-call'),
         },
@@ -156,7 +156,7 @@ export const levelFour: GuidedLevel = {
   ],
   repairs: [
     { id: 'repair-model', from: 1, text: '把 LLM Call 放回画布', hint: '它不在画布上了，电话线断了。', help: { does: 'add', kinds: [MODEL] }, needed: ({ graph }) => !has(graph, MODEL), done: () => false },
-    { id: 'repair-connection', from: 1, text: '重新接上电话线', hint: '双击 LLM Call，核对模型服务，填上您的 API key，点“保存并连接”。画布上的线都还在。', help: { does: 'connect' }, needed: ({ connected }) => !connected, done: () => false },
+    { id: 'repair-connection', from: 1, text: '重新接上电话线', hint: '双击 LLM Call，核对模型服务，填上您的 API key，点“保存并连接”。画布上的线都还在。', brief: '核对模型服务，填上您的 API key，点“保存并连接”。', help: { does: 'connect' }, needed: ({ connected }) => !connected, done: () => false },
     { id: 'repair-ends', from: 1, text: '把“本轮用户消息”和“实际输出”放回画布', hint: '少一个，信就没有来处，或者没有去处。', help: { does: 'add', kinds: [INPUT, OUTPUT] }, needed: ({ graph }) => !has(graph, INPUT) || !has(graph, OUTPUT), done: () => false },
     // 前三关搭好的那几样。
     { id: 'repair-parts', from: 1, text: '把前几关的组件放回画布', hint: '系统提示、历史消息、消息组装、工具定义、Tool Use 都要在。', help: { does: 'add', kinds: [SYSTEM, HISTORY, COMPOSE, TOOLS, USE] }, needed: ({ graph }) => [SYSTEM, HISTORY, COMPOSE, TOOLS, USE].some(kind => !has(graph, kind)), done: () => false },

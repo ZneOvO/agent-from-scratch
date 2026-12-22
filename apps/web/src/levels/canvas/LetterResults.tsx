@@ -36,7 +36,7 @@ export function LetterReply(p: { run: CanvasRunView; model: string | null; model
 /** 跟着任务走的关卡用的运行结果：回信放最大，来信只是提一句。真实的回信只标模型，不标员工。 */
 export function LetterResults(p: {
   run: CanvasRunView | null;
-  /** 这次运行回的是哪封信，前面写“来信”还是“你的信”。 */
+  /** 这次运行回的是哪封信，前面写“来信”还是“您的信”。 */
   label: string; letter: string;
   /** 这次运行用的模型名称。 */
   model: string | null;

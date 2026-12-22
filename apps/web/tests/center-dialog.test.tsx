@@ -75,14 +75,17 @@ it('新组件一个一页地介绍：能前后翻，看完记成看过、交出�
   fireEvent.click(screen.getByRole('button', { name: '看好了' })); expect(dialog()).toBeNull(); expect(screen.getByTestId('flash').textContent).toBe('');
 });
 
-it('任务完成页：盖章（通关盖大的）、这次的回信、学到了什么，看好了就关', () => {
-  const close = vi.fn();
-  const view = render(<TaskDoneDialog title="任务 1 完成" stamp={['线通了']} last={false} reply={<pre>您好</pre>} learned="LLM Call 把你的话交给模型" close={close} />);
+it('任务完成页：盖章（通关盖大的）、这次的回信、学到了什么；主按钮点一下就往下走，也能先留下；还进不去就写原因', () => {
+  const close = vi.fn(), run = vi.fn(), next = () => screen.getByRole('button', { name: '下一个任务：回第一封信' });
+  const view = render(<TaskDoneDialog title="任务 1 完成" stamp={['线通了']} last={false} reply={<pre>您好</pre>} learned="LLM Call 把您的话交给模型" onward={{ label: '下一个任务：回第一封信', run }} close={close} />);
   expect(screen.getByRole('dialog', { name: '任务 1 完成' }).textContent).toContain('任务完成');
   expect(document.querySelector<HTMLElement>('.done-stamp')?.dataset.big).toBe('false');
-  expect(dialog()?.textContent).toContain('这次的回信'); expect(dialog()?.textContent).toContain('LLM Call 把你的话交给模型');
-  fireEvent.click(screen.getByRole('button', { name: '看好了' })); expect(close).toHaveBeenCalledTimes(1);
-  view.rerender(<TaskDoneDialog title="这一关通关了" stamp={stampLines('一件没落')} last close={close} />);
+  expect(dialog()?.textContent).toContain('这次的回信'); expect(dialog()?.textContent).toContain('LLM Call 把您的话交给模型'); expect(document.activeElement).toBe(next());
+  fireEvent.click(screen.getByRole('button', { name: '先留在这里看看' })); expect([close.mock.calls.length, run.mock.calls.length]).toEqual([1, 0]);
+  fireEvent.click(next()); expect([close.mock.calls.length, run.mock.calls.length]).toEqual([2, 1]);
+  view.rerender(<TaskDoneDialog title="任务 1 完成" stamp={['线通了']} last={false} onward={{ label: '下一个任务：回第一封信', run, blocked: '方案还有要改的地方' }} close={close} />);
+  expect(next().hasAttribute('disabled')).toBe(true); expect(dialog()?.textContent).toContain('方案还有要改的地方');
+  view.rerender(<TaskDoneDialog title="这一关通关了" stamp={stampLines('一件没落')} last onward={{ label: '进入第二关', run }} close={close} />);
   expect(document.querySelector<HTMLElement>('.done-stamp')?.dataset.big).toBe('true'); expect(dialog()?.textContent).not.toContain('学到了');
   expect(stampLines('各办各的事情')).toEqual(['各办各', '的事情']);
 });

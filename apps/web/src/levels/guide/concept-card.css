@@ -1,0 +1,13 @@
+/* 讲概念的中间卡片：一句大白话，左右对照，再列名字。 */
+.concept-card.center-dialog { width:min(600px,calc(100vw - 32px)); }
+.concept-card .center-dialog-body > p { margin:0; font-size:15px; line-height:1.7; }
+.concept-pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0; }
+.concept-pair figure { min-width:0; margin:0; padding:12px 14px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-subtle); }
+.concept-pair figcaption { margin-bottom:6px; color:var(--ink-muted); font-size:12px; font-weight:600; }
+.concept-pair p { margin:0; line-height:1.8; }
+.concept-pair pre { margin:0; padding:0; background:none; color:inherit; font-size:13px; line-height:1.8; }
+.concept-names { display:grid; margin:0; }
+.concept-names > div { display:grid; grid-template-columns:140px 1fr; gap:12px; padding:6px 0; border-top:1px solid var(--line-soft); }
+.concept-names dt { color:var(--accent-ink); font-family:var(--font-mono); font-size:13px; }
+.concept-names dd { margin:0; }
+@media (max-width:560px) { .concept-pair { grid-template-columns:1fr; } }

@@ -22,22 +22,23 @@ export interface TaskDoneProps {
   learned?: string | undefined;
   /** 前后对照，或者打开对照的按钮。 */
   compare?: ReactNode;
+  /** 往下走的按钮，例如“下一个任务：工牌”。点一下就走，不用再去引导里点。blocked 是现在还进不去的原因。 */
+  onward: { label: string; run(): void; blocked?: string | null; busy?: boolean };
   close(): void;
 }
 
 /**
  * 任务完成的中心弹窗（访谈记录意见 6）：要看的放中间。邮戳、这次的回信、学到了什么、前后对照。
- * 下一步要做的还在右边的引导里，这里只看，看完关掉。关了能从右边再打开。
+ * 主按钮直接进下一个任务。想先看看就留下，同样的按钮在右边的引导里。
  */
-export function TaskDoneDialog({ title, stamp, last, reply, learned, compare, close }: TaskDoneProps) {
+export function TaskDoneDialog({ title, stamp, last, reply, learned, compare, onward, close }: TaskDoneProps) {
   return <CenterDialog className="task-done-dialog" kicker={last ? '通关' : '任务完成'} title={title} close={close}
-    actions={<button type="button" className="primary" data-autofocus onClick={close}>看好了</button>}>
+    actions={<>{onward.blocked && <p className="task-done-blocked">{onward.blocked}</p>}<button type="button" onClick={close}>先留在这里看看</button><button type="button" className="primary" data-autofocus disabled={Boolean(onward.blocked) || onward.busy} onClick={() => { close(); onward.run(); }}>{onward.label}</button></>}>
     <div className="task-done">
       {stamp.length > 0 && <DoneStamp lines={stamp} big={last} />}
       {reply && <section className="task-done-reply"><h3>这次的回信</h3>{reply}</section>}
       {learned && <section className="task-done-learned"><h3>学到了</h3><p>{learned}</p></section>}
       {compare}
-      <p className="task-done-next">接下来做什么，在右边的引导里。</p>
     </div>
   </CenterDialog>;
 }

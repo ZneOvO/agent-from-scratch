@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import type { CanvasGraph, Diagnostic, EditorGroup, JsonObject, Message } from '@agent-learning/contracts';
 import { COMPOSE_LETTERS, CONNECT_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
 import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, taskTarget, withAnswer } from './index';
-import { GUIDE_START, capable, guideProgress, guideView, stepWire, taskCount, taskName, withCapability } from './guide';
+import { GUIDE_START, STRIP_HINT, capable, guideProgress, guideView, onwardLabel, stepWire, taskCount, taskName, taskPosition, withCapability } from './guide';
 import { PLAIN_BADGE, formatCleared } from './level-03';
 import type { GuideProgress, GuideSituation } from './guide';
 import { levelOneReaction } from './level-01-story';
@@ -112,6 +112,18 @@ it('别的毛病说清楚停在哪个组件、为什么停、怎么办，卡片�
   expect(unknown).toMatchObject({ title: '这次没跑完，停在了“Tool Use”', text: '代码 SOMETHING_NEW', fix: 'component' });
   for (const text of [stopped, unknown].flatMap(item => [item.title, item.text, ...item.steps])) { expect(text).not.toContain('这里有个问题'); expect(text).not.toContain('这通没打成'); }
 });
+it('顶条上放得下：提示太长的都另写了一句短的', () => {
+  for (const id of ['connect-model', 'compose-messages', 'call-tools', 'build-loop']) for (const step of [...guidedLevel(id)!.tasks.flatMap(task => task.steps), ...guidedLevel(id)!.repairs]) expect([...step.brief ?? step.hint].length, `${id} ${step.id}`).toBeLessThanOrEqual(STRIP_HINT);
+});
+it('编号到处一个数法，导入不算；做完以后的按钮只有一个：先存聊天记录、下一个任务，或者下一关', () => {
+  const two = guidedLevel('compose-messages')!;
+  expect([1, 2, 5].map(number => taskPosition(two, number))).toEqual(['导入', '1/4', '4/4']); expect([1, 3].map(number => taskPosition(level, number))).toEqual(['1/3', '3/3']);
+  expect([1, 2, 4, 5].map(number => onwardLabel(two, number, '进入第三关'))).toEqual(['下一个任务：工牌', '放进聊天记录，去下一个任务', '下一个任务：换一位客人', '进入第三关']);
+});
+it('第二关写登记单：跑完先看她自己写的，再写格式', () => {
+  const two = guidedLevel('compose-messages')!, step = (change: Partial<GuideSituation>) => { const view = guideView(two, at(4), now({ connected: true, hired: true, history: 4, graph: graph(['input.current', 'system.prompt', 'input.history', 'messages.build', 'llm.call', 'output'], []), ...change })); return view.steps.filter(item => !item.step.id.startsWith('repair')).find(item => !item.done)?.step.id; };
+  expect([step({}), step({ tried: ['form'] }), step({ tried: ['form'], seen: ['form'] }), step({ tried: ['form'], seen: ['form'], system: 'destination timesPerWeek lettersPerTime reminders' })]).toEqual(['try-form', 'read-form', 'format', 'run']);
+});
 it('随手查和申请 key 的说明写的是正在用的那家', () => {
   expect(lookupEntries('DeepSeek').map(item => item.title)).toEqual(['申请 API key', '电话打不通怎么办', '花多少钱', '换别家模型', '记住连接和凭据文件', '画布怎么用', '只给数据的组件', '执行线']);
   expect(lookupEntries('DeepSeek', 'compose-messages').map(item => item.title).slice(-2)).toEqual(['消息的角色', '上下文是什么']);
@@ -160,8 +172,8 @@ it('第二关任务 2、3：聊天记录没放全先补；格式要求按字段�
   expect(at2(4, now({ ...ready, history: 2 }))).toBe('repair-remember-2');
   // 任务 3 先照现在的样子跑一次，跑过或者跳过才写格式。
   expect(at2(4, now({ ...ready, history: 4 }))).toBe('try-form');
-  expect(at2(4, now({ ...ready, history: 4, tried: ['form'] }))).toBe('format');
-  expect(at2(4, now({ ...ready, history: 4, tried: ['form'], system: 'destination timesPerWeek lettersPerTime reminders' }))).toBe('run');
+  expect(at2(4, now({ ...ready, history: 4, tried: ['form'], seen: ['form'] }))).toBe('format');
+  expect(at2(4, now({ ...ready, history: 4, tried: ['form'], seen: ['form'], system: 'destination timesPerWeek lettersPerTime reminders' }))).toBe('run');
   // 到了任务 4，聊天记录是题目给的，不再要“放进去”；格式丢了就补回来。
   expect(at2(5, now({ ...ready, history: 0 }))).toBe('repair-format');
   expect(at2(5, now({ ...ready, history: 0, system: 'destination timesPerWeek lettersPerTime reminders' }))).toBe('run');

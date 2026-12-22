@@ -566,7 +566,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   }, [props.level.id, doneNumber, taskDone]);
   const doneTask = guided && guideView && taskDone && doneOpen === doneNumber ? guideView.task : null;
   const doneLast = guided ? doneNumber === guided.tasks.length : false;
-  const doneDialog = doneTask && guideView && !tutorialBlocked && !scenes.open && !intros.open && !dialog && !comparing && !viewing && !restoreAsk && !template && <TaskDoneDialog title={doneLast ? '这一关通关了' : `${guideView.name} 完成`} stamp={stampLines(doneTask.stamp)} last={doneLast} learned={doneTask.learned}
+  const doneDialog = doneTask && guideView && !tutorialBlocked && !scenes.open && !intros.open && !dialog && !comparing && !viewing && !restoreAsk && !template && <TaskDoneDialog title={doneLast ? '这一关通关了' : `${guideView.name} 完成`} stamp={stampLines(doneTask.stamp)} last={doneLast} learned={doneTask.learned} onward={nextTask ? { label: `下一个任务：${nextTask.title}`, run: () => enterNext(), blocked: guideBlocked, busy: locked } : { label: '去作品与评测看通关奖励', run: () => setTab('delivery') }}
     {...(doneTask.compare ? { compare: <p className="task-done-compare"><button type="button" onClick={openCompare}>看前后对照</button></p> } : {})} close={() => setDoneOpen(null)} />;
   // ---- 第十一关的几块拿到的东西：现在的方案、怎么预检、怎么锁、怎么记通关。 ----
   /** 开始评测时方案、电话次数、模型的样子。评测途中再比，变了就作废这一轮。 */

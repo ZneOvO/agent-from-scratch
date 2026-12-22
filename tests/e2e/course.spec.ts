@@ -80,8 +80,8 @@ test('第一关从头到尾：开场、选员工、401 再改对、两封信、�
   await expect(rail).toContainText('这一关通关了'); await expect(button(page, '进入第二关')).toBeVisible(); await expect(page.getByTestId('usage-line')).toHaveCount(0); await shot(page, '15-passed');
 
   // 通关以后能写自己的信。
-  await page.locator('.canvas-node[data-node-id^=input-current] header').dblclick(); await button(page, '写自己的信').click(); const own = page.getByLabel('你的信', { exact: true }); await expect(own).toHaveValue(''); await own.pressSequentially('你是谁？'); await expect(own).toHaveValue('你是谁？'); await button(page, '关闭').click();
-  await button(page, '运行').click(); await expect(page.locator('.letter-results')).toContainText('你的信：你是谁？', { timeout: 60_000 }); expect(model.requests.at(-1)!.messages).toEqual([{ role: 'user', content: '你是谁？' }]);
+  await page.locator('.canvas-node[data-node-id^=input-current] header').dblclick(); await button(page, '写自己的信').click(); const own = page.getByLabel('您的信', { exact: true }); await expect(own).toHaveValue(''); await own.pressSequentially('你是谁？'); await expect(own).toHaveValue('你是谁？'); await button(page, '关闭').click();
+  await button(page, '运行').click(); await expect(page.locator('.letter-results')).toContainText('您的信：你是谁？', { timeout: 60_000 }); expect(model.requests.at(-1)!.messages).toEqual([{ role: 'user', content: '你是谁？' }]);
 
   expect(model.requests).toHaveLength(5);
   expect(model.requests.every(item => item.url === 'https://api.deepseek.com/chat/completions' && item.authorization === `Bearer ${FAKE_KEY}`)).toBe(true);
