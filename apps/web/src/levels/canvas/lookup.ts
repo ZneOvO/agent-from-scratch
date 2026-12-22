@@ -2,10 +2,11 @@
 /** 服务的名字夹在汉字中间：英文名字两边空一格，中文名字不空。 */
 export const spaced = (name: string): string => `${/^[a-z\d]/i.test(name) ? ' ' : ''}${name}${/[a-z\d]$/i.test(name) ? ' ' : ''}`;
 export interface LookupEntry { readonly title: string; readonly text: string }
-/** 怎么申请 key。连接面板和随手查都用这一份。 */
-export const keyHelp = (service: string): string => service === 'DeepSeek'
-  ? '打开 platform.deepseek.com，登录，在 API keys 页面新建一个，复制下来。账户里要先有余额。key 像密码，只填在 LLM Call 里，别写进信里、截图里或公开的代码里。'
-  : `到${spaced(service)}的开放平台登录，新建一个 API key，复制下来。账户里要先有余额。key 像密码，只填在 LLM Call 里，别写进信里、截图里或公开的代码里。`;
+const KEEP_KEY = '账户里要先有余额。key 像密码，只填在 LLM Call 里，别写进信里、截图里或公开的代码里。';
+/** 怎么申请 key。连接面板和随手查都用这一份。还没选服务时 service 是空的。 */
+export const keyHelp = (service: string): string => !service ? `先选一家模型服务，再到它的开放平台登录，新建一个 API key，复制下来。${KEEP_KEY}` : service === 'DeepSeek'
+  ? `打开 platform.deepseek.com，登录，在 API keys 页面新建一个，复制下来。${KEEP_KEY}`
+  : `到${spaced(service)}的开放平台登录，新建一个 API key，复制下来。${KEEP_KEY}`;
 /** 第二关起多出来的几条，按关加在最后。 */
 const BY_LEVEL: Readonly<Record<string, readonly LookupEntry[]>> = {
   'compose-messages': [

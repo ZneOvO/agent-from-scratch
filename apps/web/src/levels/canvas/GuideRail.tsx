@@ -117,12 +117,13 @@ function GuideBody(p: GuideRailProps) {
       <p className="guide-teach">{view.task.teach}</p>
       <Figure parts={view.figure} />
       <ol className="guide-steps">{view.steps.map(({ step, done: ticked, note }, index) => {
-        const now = index === view.at;
+        const now = index === view.at, hint = demo?.active && step.demoHint || step.hint;
         return <li key={step.id} ref={now ? current : null} data-state={ticked ? 'done' : now ? 'now' : 'later'} {...(now ? { 'aria-current': 'step' as const } : {})}>
           <i aria-hidden="true">{ticked ? <Icon name="check" size={12} /> : index + 1}</i>
           <div>{now && step.lead && <p className="guide-step-lead">{named(step.lead)}</p>}<strong>{named(step.text)}</strong>{ticked && <span className="guide-ticked">（做到了）</span>}
             {note && <div className="guide-note">{note.quote && <blockquote>{note.quote}</blockquote>}{note.rows && <dl>{note.rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.text}</dd></div>)}</dl>}{note.lines.map(line => <p key={line}>{line}</p>)}</div>}
-            {now && <>{step.hint && <p>{named(step.hint)}</p>}
+            {now && <>{hint && <p>{named(hint)}</p>}
+              {step.parts && <ol className="guide-parts">{step.parts.map(part => <li key={part}>{part}</li>)}</ol>}
               {step.sample && <pre className="guide-sample">{step.sample}</pre>}
               {step.more && !demo?.active && <details><summary>{step.more[0]}</summary><p>{step.more[1]}</p>{demo && !demo.active && <p><DemoLink to={demo.enter(p.level.levelId)}>去演示</DemoLink></p>}</details>}
               {(step.action || step.skip || p.help) && <div className="guide-step-actions">{step.action && <button type="button" className="primary" onClick={() => p.act(step.action!.does)}>{step.action.label}</button>}{step.skip && <button type="button" className="guide-link" onClick={() => p.act(step.skip!.does)}>{step.skip.label}</button>}{p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={p.help.run}>帮我做这一步</button>}</div>}

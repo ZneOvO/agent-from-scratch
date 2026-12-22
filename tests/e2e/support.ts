@@ -104,6 +104,9 @@ export async function openLevel(page: Page, title: string, levelId: string) {
 /** 在打开着的模型连接表单里填一个假 key。 */
 export async function fillConnection(page: Page, options: { endpoint?: string; remember?: boolean } = {}) {
   await button(page, '新连接').click();
+  // 第一次连：服务空着，要自己选。选过的、手填地址的不动。
+  const service = page.getByLabel('模型服务', { exact: true });
+  if (!options.endpoint && await service.inputValue() === '') await service.selectOption('deepseek');
   if (options.endpoint) await page.getByLabel('服务地址', { exact: true }).fill(options.endpoint);
   await page.getByLabel('API key', { exact: true }).fill(FAKE_KEY);
   if (options.remember !== undefined) await page.locator('.connection-check input').setChecked(options.remember);

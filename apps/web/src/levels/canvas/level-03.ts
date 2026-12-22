@@ -132,7 +132,7 @@ export const levelThree: GuidedLevel = {
   ],
   repairs: [
     { id: 'repair-model', from: 1, text: '把 LLM Call 放回画布', hint: '它不在画布上了，电话线断了。', help: { does: 'add', kinds: [MODEL] }, needed: ({ graph }) => !has(graph, MODEL), done: () => false },
-    { id: 'repair-connection', from: 1, text: '重新接上电话线', hint: '双击 LLM Call，填上你的 API key，点“保存并连接”。画布上的线都还在。', help: { does: 'connect' }, needed: ({ connected }) => !connected, done: () => false },
+    { id: 'repair-connection', from: 1, text: '重新接上电话线', hint: '双击 LLM Call，核对模型服务，填上您的 API key，点“保存并连接”。画布上的线都还在。', help: { does: 'connect' }, needed: ({ connected }) => !connected, done: () => false },
     { id: 'repair-ends', from: 1, text: '把“本轮用户消息”和“实际输出”放回画布', hint: '少一个，信就没有来处，或者没有去处。', help: { does: 'add', kinds: [INPUT, OUTPUT] }, needed: ({ graph }) => !has(graph, INPUT) || !has(graph, OUTPUT), done: () => false },
     // 上一关搭好的工牌、组装。
     { id: 'repair-parts', from: 1, text: '把“系统提示”和“消息组装”放回画布', hint: '工牌和组装都要在。', help: { does: 'add', kinds: [SYSTEM, COMPOSE] }, needed: ({ graph }) => !has(graph, SYSTEM) || !has(graph, COMPOSE), done: () => false },

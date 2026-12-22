@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ModelBindingSchema, SecureEndpointSchema } from '@agent-learning/contracts';
 import type { ModelBinding } from '@agent-learning/contracts';
 import type { SavedConnection } from '../workspace/page-bridge';
-import { officialConnection } from './connection-controller';
+import { isUnset, officialConnection, unsetConnection } from './connection-controller';
 export const connectionOptions = (options: ModelBinding['options']): SavedConnection['options'] => Object.fromEntries(Object.entries(options).filter((entry): entry is [string, number | 'disabled' | 'enabled'] => entry[1] !== undefined));
 
 /** Graph-external, non-secret selections. Never contains runtime targets or credentials. */
@@ -22,6 +22,7 @@ export const newBindingId = () => `model-${crypto.randomUUID()}`;
 /** Compatibility lookup is deliberately unambiguous: identical metadata never chooses an account. */
 export function connectionFor(binding: ModelBinding, choices: readonly SavedConnection[]): SavedConnection {
   const exact = [...new Map(choices.filter(value => matchesBinding(value, binding)).map(value => [value.id, value])).values()];
+  if (isUnset(binding)) return unsetConnection(binding.bindingId);
   return exact.length === 1 ? exact[0]! : { ...officialConnection(binding.bindingId), provider: binding.endpoint === 'https://api.deepseek.com' ? 'deepseek' : 'custom', endpoint: binding.endpoint, model: binding.model, options: connectionOptions(binding.options) };
 }
 export interface LegacyConnectionMetadata { connection?: SavedConnection; connectionHistory?: readonly SavedConnection[]; connectionSelections?: ConnectionSelections; connectionHistoryByBinding?: Record<string, ConnectionSelection[]>; passedConnectionSelections?: Record<string, ConnectionSelections>; primaryBindingId?: string | undefined; graph?: { bindings: readonly import('@agent-learning/contracts').BindingSpec[] } }

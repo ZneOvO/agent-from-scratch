@@ -1,8 +1,8 @@
 // 把演示里搭好的带回去。演示一边搭一边在 localStorage 记一份，回到学习页面再决定放不放进去。
 // 只带方案和走到第几个任务。不带成绩、运行记录、连接和 key。
 import type { BindingSpec } from '@agent-learning/contracts';
-import { officialConnection } from '../credentials/connection-controller';
-import { connectionFor, matchesBinding } from '../credentials/connection-metadata';
+import { unsetConnection } from '../credentials/connection-controller';
+import { matchesBinding, modelBinding } from '../credentials/connection-metadata';
 import type { ConnectionSelection } from '../credentials/connection-metadata';
 import { parseCanvasDocument } from '../editor/sharedcanvas';
 import { guidedLevel } from '../levels/canvas';
@@ -60,12 +60,13 @@ const solutionOf = ({ graph, editorState, budgetPolicy, maxModelCalls }: CanvasL
 /** 把带来的方案做成这一关的草稿。停在没做完的那个任务；全做完了，就停在最后一个任务，自己再跑一次。 */
 export function carriedDraft(carried: CarriedLevel, levelId: string, existing?: CanvasLearningDraft): CanvasLearningDraft {
   const { task, finished: _finished, ...solution } = carried, models = carried.graph.bindings.filter((binding): binding is Extract<BindingSpec, { kind: 'model' }> => binding.kind === 'model');
-  // 以前连过同一家、同一个模型，就接着用那个连接。占位 key 不在方案里，带不过来。
+  // 以前连过同一家、同一个模型，就接着用那个连接。没连过就空着，让学习者自己选一家：演示里填的 DeepSeek 不替他定。
   const known = [...Object.values(existing?.connectionSelections ?? {}), ...Object.values(existing?.connectionHistoryByBinding ?? {}).flat()];
-  const selections: Record<string, ConnectionSelection> = Object.fromEntries(models.map(binding => [binding.bindingId, known.find(item => matchesBinding(item.connection, binding)) ?? { connection: connectionFor(binding, []), preference: { savedConnectionId: null, autoRestore: false } }]));
+  const selections: Record<string, ConnectionSelection> = Object.fromEntries(models.map(binding => [binding.bindingId, known.find(item => matchesBinding(item.connection, binding)) ?? { connection: unsetConnection(binding.bindingId), preference: { savedConnectionId: null, autoRestore: false } }]));
+  const graph = { ...solution.graph, bindings: solution.graph.bindings.map(binding => binding.kind === 'model' ? modelBinding(binding.bindingId, selections[binding.bindingId]!.connection) : binding) };
   const connection = models[0] ? selections[models[0].bindingId]!.connection : undefined;
-  const base = existing ?? newCanvasLearningDraft(connection ?? officialConnection(), ''), { beforeCarry: _before, ...kept } = base;
-  return { ...kept, ...solution, caseId: null, round: 1, connectionSelections: selections, ...(connection ? { connection } : {}), teachingState: withGuide(base.teachingState, { task, looked: false, finished: false }),
+  const base = existing ?? newCanvasLearningDraft(connection ?? unsetConnection(), ''), { beforeCarry: _before, ...kept } = base;
+  return { ...kept, ...solution, graph, caseId: null, round: 1, connectionSelections: selections, ...(connection ? { connection } : {}), teachingState: withGuide(base.teachingState, { task, looked: false, finished: false }),
     ...(existing?.graph.nodes.length ? { beforeCarry: { ...solutionOf(existing), connectionSelections: existing.connectionSelections ?? {}, teachingState: existing.teachingState } } : {}) };
 }
 /** 换回带走以前的方案。备份用掉就没有了。 */

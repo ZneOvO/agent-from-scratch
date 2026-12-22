@@ -73,6 +73,10 @@ export interface GuideStep {
   readonly id: string;
   /** 一步只写一个动作。 */
   readonly text: string; readonly hint: string;
+  /** 演示里换成这句提示。正式模式里说花钱的话，演示里不成立。 */
+  readonly demoHint?: string;
+  /** 这一步里要填好几栏时，一栏一条。不单独打勾。 */
+  readonly parts?: readonly string[];
   /** 折叠着的补充：标题和内容。 */
   readonly more?: readonly [summary: string, text: string];
   /** 走到这一步时，步骤上面先讲的一段。讲这一步为什么要做，比提示长。 */

@@ -25,9 +25,11 @@ afterEach(cleanup);
 
 it('平时整栏是引导；打开详情就让成一条，写着当前这一步的整句话；关掉又回来', () => {
   const ui = render(<GuideRail {...props()} />);
-  expect(screen.getByRole('heading', { name: '接通电话线' })).toBeTruthy(); expect(strip()).toBeNull(); expect(document.querySelector('li[aria-current=step] strong')?.textContent).toBe('粘贴 API key，点“保存并连接”');
+  expect(screen.getByRole('heading', { name: '接通电话线' })).toBeTruthy(); expect(strip()).toBeNull(); expect(document.querySelector('li[aria-current=step] strong')?.textContent).toBe('填好模型连接，点“保存并连接”');
+  // 这一步要填的几栏一栏一条，不单独打勾。
+  expect([...document.querySelectorAll('li[aria-current=step] .guide-parts li')].map(item => item.textContent!.split('：')[0])).toEqual(['模型服务', '模型名称', '服务地址', 'API key']);
   ui.rerender(<GuideRail {...props({ panel: details })} />);
-  expect(strip()?.textContent).toContain('任务 1 · 第 3 / 4 步粘贴 API key，点“保存并连接”'); expect(screen.queryByRole('heading', { name: '接通电话线' })).toBeNull(); expect(screen.getByTestId('details')).toBeTruthy();
+  expect(strip()?.textContent).toContain('任务 1 · 第 3 / 4 步填好模型连接，点“保存并连接”'); expect(screen.queryByRole('heading', { name: '接通电话线' })).toBeNull(); expect(screen.getByTestId('details')).toBeTruthy();
   ui.rerender(<GuideRail {...props()} />); expect(strip()).toBeNull(); expect(screen.getByRole('heading', { name: '接通电话线' })).toBeTruthy();
 });
 it('做到带开场白的那一步，开场白写在这一步最上面；做过去了就收起来', () => {
@@ -84,7 +86,7 @@ it('跑到一半停下时，卡片说停在哪个组件，按钮直接打开它�
 });
 it('做完一个任务：顶条变绿，展开有学到了什么、再看完成页和下一个任务；邮戳在完成页里；最后一个任务去下一关', () => {
   const done = props({ view: view(1, { connected: true, hired: true }), reopenDone: vi.fn() }), ui = render(<GuideRail {...done} panel={details} />);
-  expect(strip()?.dataset.tone).toBe('done'); expect(strip()?.textContent).toContain('读完了，点这里继续'); fireEvent.click(strip()!); expect(overlay()?.textContent).toContain('学到了：LLM Call 把你的话交给模型'); expect(document.querySelector('.guide-stamp')).toBeNull();
+  expect(strip()?.dataset.tone).toBe('done'); expect(strip()?.textContent).toContain('读完了，点这里继续'); fireEvent.click(strip()!); expect(overlay()?.textContent).toContain('学到了：LLM Call 把您的话交给模型'); expect(document.querySelector('.guide-stamp')).toBeNull();
   expect(screen.getByRole('button', { name: '下一个任务：回第一封信' }).parentElement?.className).toBe('guide-finished-actions');
   press('再看一遍完成页'); expect(done.reopenDone).toHaveBeenCalledTimes(1); expect(overlay()).toBeNull(); fireEvent.click(strip()!);
   press('下一个任务：回第一封信'); expect(done.next).toHaveBeenCalledTimes(1); expect(overlay()).toBeNull();

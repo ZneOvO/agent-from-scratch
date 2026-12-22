@@ -3,7 +3,7 @@ import { connectCanvasEdge, teachingQuantity } from '../../../../../packages/cap
 import type { CanvasEditorState, CanvasEdge, CanvasGraph, CanvasNode, CanvasSourceMap, ExecutionEvidence } from '@agent-learning/contracts';
 import { ConnectionSelectionsSchema, connectionOptions, modelBinding, newBindingId } from '../../credentials/connection-metadata';
 import type { ConnectionSelections } from '../../credentials/connection-metadata';
-import { officialConnection } from '../../credentials/connection-controller';
+import { officialConnection, unsetConnection } from '../../credentials/connection-controller';
 
 export interface CanvasDocument { graph: CanvasGraph; editorState: CanvasEditorState; budgetPolicy?: CanvasBudgetPolicy; connectionSelections?: ConnectionSelections }
 export const emptyCanvas = (): CanvasDocument => ({ budgetPolicy: CANVAS_CURRENT_BUDGET, graph: { version: CANVAS_VERSION, nodes: [], edges: [], entryNodeId: null, bindings: [] }, editorState: { version: CANVAS_VERSION, positions: {}, viewport: { x: 0, y: 0, zoom: 1 }, edgeCurves: {}, selectedNodeIds: [], selectedEdgeIds: [], displayNames: {} } });
@@ -36,7 +36,7 @@ export function addIndependentNode(value: CanvasDocument, source: CanvasNode, op
   const bindingId = newBindingId();
   const old = value.graph.bindings.find(binding => binding.kind === 'model' && binding.bindingId === source.config.bindingId);
   const previous = typeof source.config.bindingId === 'string' ? value.connectionSelections?.[source.config.bindingId] : undefined;
-  const connection = previous?.connection ?? (old?.kind === 'model' ? { ...officialConnection(bindingId), endpoint: old.endpoint, model: old.model, options: connectionOptions(old.options) } : officialConnection(bindingId));
+  const connection = previous?.connection ?? (old?.kind === 'model' ? { ...officialConnection(bindingId), endpoint: old.endpoint, model: old.model, options: connectionOptions(old.options) } : unsetConnection(bindingId));
   const selection = ConnectionSelectionsSchema.parse({ [bindingId]: previous ?? { connection, preference: { savedConnectionId: null, autoRestore: false } } });
   return { ...value, ...(operation === 'new' ? { budgetPolicy: CANVAS_CURRENT_BUDGET } : {}), graph: { ...value.graph, nodes: [...value.graph.nodes, { ...source, config: { ...source.config, bindingId, ...(operation === 'new' ? { maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS } : {}) } }], bindings: [...value.graph.bindings, modelBinding(bindingId, connection)] }, connectionSelections: { ...value.connectionSelections, ...selection } };
 }

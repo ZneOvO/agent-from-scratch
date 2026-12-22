@@ -1,7 +1,6 @@
 // 学习者自己的进度：填 key、做第一关、解锁、刷新、信任自己填的服务地址。模型的回复是假的，别的都是正式代码。
 import type { Page } from '@playwright/test';
 import { button, closeModelConnection, databases, expect, FAKE_KEY, fillConnection, openCourse, openLevel, openModelConnection, passCanvasLevels, stored, test } from './support';
-import { COMPONENTS_MET_KEY } from '../../apps/web/src/levels/guide/component-intros';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../packages/levels/src/canvas-tasks';
 
 const guide = (page: Page) => page.locator('.guide-rail');
@@ -31,16 +30,26 @@ async function firstLetter(page: Page, connect: () => Promise<void> = () => fill
 const shot = (page: Page, name: string) => process.env.E2E_SHOTS ? page.waitForTimeout(700).then(() => page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png` })) : Promise.resolve();
 
 test('第一关从头到尾：开场、选员工、401 再改对、两封信、收尾；第二关解锁；刷新后进度还在，没有记住的 key 不在', async ({ page, model }) => {
-  // 这个用例要看剧情和选人，先把准备好的记录清掉。新组件的介绍页不看，那条记录留着，不然它会挡住点击。
-  await page.addInitScript(met => { if (location.origin !== 'null' && !sessionStorage.getItem('fresh')) { const kinds = localStorage.getItem(met); sessionStorage.setItem('fresh', '1'); localStorage.clear(); if (kinds) localStorage.setItem(met, kinds); } }, COMPONENTS_MET_KEY);
+  // 这个用例要看剧情和选人，先把准备好的记录清掉。
+  await page.addInitScript(() => { if (location.origin !== 'null' && !sessionStorage.getItem('fresh')) { sessionStorage.setItem('fresh', '1'); localStorage.clear(); } });
   await page.goto('/');
   const dialog = page.locator('dialog[open]'), rail = guide(page), strip = page.locator('.guide-strip'), says = page.locator('.guide-rail .employee-bubble');
   await expect(dialog).toContainText('就会有人打来应聘'); await shot(page, '01-opening'); await button(page, '去接线').click();
+  await expect(dialog).toContainText('电话线。电话那头是大语言模型'); await button(page, '知道了').click();
+  // 后面任务的新组件介绍，一页一页点过去。
+  await page.addLocatorHandler(page.locator('dialog.intro-dialog[open]'), async overlay => { await overlay.locator('footer .primary').click(); }, { noWaitAfter: true });
 
-  // 任务 1。组件箱只有一个组件；打开设置，引导让成一条。
+  // 任务 1。组件箱只有一个组件；打开设置，引导让成一条，逐栏介绍自己出来。一家都没选，没选就存不上。
   await expect(page.locator('[data-add]')).toHaveCount(1); await expect(rail).toContainText('把 LLM Call 放到画布上'); await expect(button(page, '运行')).toBeDisabled(); await shot(page, '02-task-1');
   await page.locator('[data-add="llm.call"]').click(); await page.locator('.canvas-node header').dblclick();
-  await expect(strip).toContainText('第 3 / 4 步'); await expect(strip).toContainText('粘贴 API key'); await button(page, '新连接').click();
+  await expect(strip).toContainText('第 3 / 4 步'); await expect(strip).toContainText('填好模型连接');
+  const bubble = page.locator('.coach-bubble'), service = page.getByLabel('模型服务', { exact: true });
+  await expect(bubble).toContainText('1 / 5'); await expect(service).toHaveValue(''); await shot(page, '02-tour');
+  await page.locator('[data-action=save-component-connection]').click(); await expect(page.locator('.connection-message').first()).toContainText('先选一家模型服务');
+  await service.selectOption('deepseek'); await expect(page.getByLabel('模型名称', { exact: true })).toHaveValue('deepseek-flash');
+  for (const title of ['模型名称', '服务地址', 'API key', '保存并连接']) { await bubble.getByRole('button', { name: '下一栏' }).click(); await expect(bubble.locator('h4')).toHaveText(title); }
+  // Esc 先收气泡，设置还开着。
+  await page.keyboard.press('Escape'); await expect(bubble).toHaveCount(0); await expect(page.locator('.component-details')).toBeVisible();
   // 填了一半去翻引导，填的东西还在。
   await page.getByLabel('API key', { exact: true }).fill(FAKE_KEY); await strip.click(); await expect(page.locator('.guide-over')).toContainText('还没有 key？'); await shot(page, '03-strip-open');
   await page.keyboard.press('Escape'); await expect(page.locator('.guide-over')).toHaveCount(0); await expect(page.locator('.component-details')).toBeVisible(); await expect(page.getByLabel('API key', { exact: true })).toHaveValue(FAKE_KEY); await shot(page, '04-strip');
@@ -57,7 +66,7 @@ test('第一关从头到尾：开场、选员工、401 再改对、两封信、�
   await button(page, '运行').click(); await expect(rail.getByRole('alert')).toContainText('去 DeepSeek 平台重新建一个 key'); await expect(says).toContainText('要不换一张新卡');
   model.refuse = undefined; await button(page, '打开 LLM Call 的设置').click(); await page.getByLabel('API key', { exact: true }).fill(FAKE_KEY); await page.locator('[data-action=save-component-connection]').click(); await expect(page.locator('.connection-phase')).toHaveText('已连接');
   await closeModelConnection(page); await expect(rail.getByRole('alert')).toHaveCount(0); await expect(says).toContainText('换好卡了');
-  await button(page, '运行').click(); await expect(strip).toContainText('任务 2 完成', { timeout: 60_000 }); await expect(page.locator('#workbench-results .letter-answer')).toContainText('模型的回复（deepseek-flash）'); await expect(page.locator('#workbench-results .letter-answer')).toContainText('信封'); await shot(page, '10-first-reply');
+  await button(page, '运行').click(); await expect(strip).toContainText('任务 2 完成', { timeout: 60_000 }); await expect(page.locator('.letter-results .letter-answer')).toContainText('模型的回复（deepseek-flash）'); await expect(page.locator('.letter-results .letter-answer')).toContainText('信封'); await shot(page, '10-first-reply');
   await strip.click(); await expect(page.locator('.guide-over')).toContainText('学到了：连线就是消息走的路');
 
   // 任务 3 就是通关检验。模型只收到这一封信。
@@ -91,7 +100,8 @@ test('选思考模式和强度；思考和回答分开显示，默认收起', as
   const reasoning = '站长问的是寄信，先想想要带什么。'; model.answer = () => ({ reasoning, text: '写清收信人就行。' });
   await openCourse(page);
   await firstLetter(page, async () => {
-    await button(page, '新连接').click(); await page.getByText('模型参数（可选）', { exact: true }).click();
+    // 先选服务：换服务会把思考的设置清掉。
+    await button(page, '新连接').click(); await page.getByLabel('模型服务', { exact: true }).selectOption('deepseek'); await page.getByText('模型参数（可选）', { exact: true }).click();
     const thinking = page.getByLabel('思考模式', { exact: true }), effort = page.getByLabel('思考强度', { exact: true });
     await expect(thinking).toHaveValue(''); await thinking.selectOption('disabled'); await expect(effort).toBeDisabled();
     await thinking.selectOption('enabled'); await effort.selectOption('high'); await fillConnection(page);

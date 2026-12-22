@@ -1,0 +1,19 @@
+@import '../styles/tokens.css';
+
+/* 贴着某一栏的小气泡（docs/plans/browser-only/guide-popups-spec.md 第二节）。比顶栏高，比课程目录低。 */
+.coach-bubble { position:fixed; z-index:30; box-sizing:border-box; width:min(320px,calc(100vw - 16px)); padding:14px 16px; border:1px solid var(--line-strong); border-radius:var(--radius-xl); background:var(--bg-surface); color:var(--ink); box-shadow:var(--shadow-dialog); font:14px/1.6 var(--font-ui); transition:opacity var(--dur) var(--ease); }
+@starting-style { .coach-bubble { opacity:0; } }
+.coach-bubble::after { content:''; position:absolute; width:12px; height:12px; border:1px solid var(--line-strong); background:var(--bg-surface); rotate:45deg; }
+.coach-bubble[data-side=left]::after { top:var(--coach-arrow); right:-7px; margin-top:-6px; border-bottom:0; border-left:0; }
+.coach-bubble[data-side=below]::after { top:-7px; left:var(--coach-arrow); margin-left:-6px; border-right:0; border-bottom:0; }
+.coach-bubble[data-side=above]::after { bottom:-7px; left:var(--coach-arrow); margin-left:-6px; border-top:0; border-left:0; }
+.coach-bubble small { color:var(--ink-muted); font-size:12px; }
+.coach-bubble h4 { margin:0 0 4px; font-size:16px; font-weight:600; line-height:1.4; }
+.coach-bubble p { margin:0; color:var(--ink-2); }
+.coach-bubble p + p { margin-top:6px; }
+.coach-bubble footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; margin-top:12px; }
+.coach-bubble footer button { height:32px; padding:0 12px; }
+.coach-bubble .coach-skip { margin-right:auto; padding:0; border:0; background:none; color:var(--ink-muted); }
+.coach-bubble .coach-skip:hover { background:none; color:var(--ink); text-decoration:underline; }
+/* 正被指着的那一栏。 */
+[data-coached] { outline:2px solid var(--accent); outline-offset:6px; border-radius:var(--radius-sm); }
