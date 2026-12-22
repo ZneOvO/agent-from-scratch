@@ -254,7 +254,7 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
       const normalized = dropStaleRequestCap(dropStaleControl(value.graph));
       if (normalized !== value.graph) { value = { ...value, graph: normalized }; await props.store.save(workspace.workspaceId, level, value); if (disposed) return; }
       // 从演示带回来的后几关，服务空着：接着用上一关选的那家。
-      const earlier = value.graph.bindings.length && !chosenSelection(value) ? await props.store.load(workspace.workspaceId, ids[ids.indexOf(level) - 1] ?? '') : undefined; if (disposed) return;
+      const before = ids[ids.indexOf(level) - 1], earlier = before && !chosenSelection(value) ? await props.store.load(workspace.workspaceId, before) : undefined; if (disposed) return;
       const adopted = adoptConnection(value, chosenSelection(value) ?? chosenSelection(earlier));
       if (adopted !== value) { value = adopted; await props.store.save(workspace.workspaceId, level, value); if (disposed) return; }
       const aligned = alignTaskPosition(value, level, loadedCatalog.taskSet);
