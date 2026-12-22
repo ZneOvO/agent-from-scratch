@@ -98,7 +98,7 @@
 .loop-group-naming label { display: grid; gap: 4px; font-size: 12px; color: var(--ink-muted); }
 .loop-group-naming input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; min-width: 14em; }
 /* 组和画布上一个样：一个文件夹。收起是深色标题栏加里面那几样的图标，展开是深色标签挂在一张白纸上（canvas.css 的合组那一段）。 */
-.loop-group { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); align-items: start; gap: 24px; margin-top: 38px; padding: 18px; }
+.loop-group { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,270px),1fr)); align-items: start; gap: 24px; margin-top: 38px; padding: 18px; }
 /* 白纸垫在连线下面，不盖住线。.loop-canvas 自成一层，它才不会掉到画布底色后面。 */
 .loop-group::before { content: ''; position: absolute; z-index: -1; inset: 0; border: 1.5px solid var(--group-line); border-radius: 0 16px 16px 16px; background: color-mix(in srgb, var(--bg-surface) 62%, transparent); box-shadow: var(--shadow-panel); }
 .loop-group-head { position: absolute; left: 0; bottom: 100%; display: flex; align-items: center; gap: 8px; height: 38px; max-width: 100%; box-sizing: border-box; padding: 0 8px 0 12px; border-radius: 12px 12px 0 0; background: var(--group); color: var(--ink-on-accent); font-size: 12px; white-space: nowrap; }
