@@ -117,12 +117,12 @@ function GuideBody(p: GuideRailProps) {
       <p className="guide-teach">{view.task.teach}</p>
       <Figure parts={view.figure} />
       <ol className="guide-steps">{view.steps.map(({ step, done: ticked, note }, index) => {
-        const now = index === view.at;
+        const now = index === view.at, hint = demo?.active && step.demoHint || step.hint;
         return <li key={step.id} ref={now ? current : null} data-state={ticked ? 'done' : now ? 'now' : 'later'} {...(now ? { 'aria-current': 'step' as const } : {})}>
           <i aria-hidden="true">{ticked ? <Icon name="check" size={12} /> : index + 1}</i>
           <div>{now && step.lead && <p className="guide-step-lead">{named(step.lead)}</p>}<strong>{named(step.text)}</strong>{ticked && <span className="guide-ticked">（做到了）</span>}
             {note && <div className="guide-note">{note.quote && <blockquote>{note.quote}</blockquote>}{note.rows && <dl>{note.rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.text}</dd></div>)}</dl>}{note.lines.map(line => <p key={line}>{line}</p>)}</div>}
-            {now && <><StepHint text={named(demo?.active && step.demoHint || step.hint)} />
+            {now && <>{hint && <p>{named(hint)}</p>}
               {step.parts && <ol className="guide-parts">{step.parts.map(part => <li key={part}>{part}</li>)}</ol>}
               {step.sample && <pre className="guide-sample">{step.sample}</pre>}
               {step.more && !demo?.active && <details><summary>{step.more[0]}</summary><p>{step.more[1]}</p>{demo && !demo.active && <p><DemoLink to={demo.enter(p.level.levelId)}>去演示</DemoLink></p>}</details>}
@@ -135,7 +135,6 @@ function GuideBody(p: GuideRailProps) {
   </div>;
 }
 
-const StepHint = ({ text }: { text: string }) => text ? <p>{text}</p> : null;
 function Letter({ letter }: { letter: NonNullable<GuideTask['letter']> }) {
   // 格式要求在信的开头，显示时挪到信下面单独一行。交给模型的还是原文。
   const body = letter.format && letter.text.startsWith(letter.format) ? letter.text.slice(letter.format.length) : letter.text;
