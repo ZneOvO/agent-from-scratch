@@ -39,7 +39,7 @@ test('第一关从头到尾：开场、选员工、401 再改对、两封信、�
   // 任务 1。组件箱只有一个组件；打开设置，引导让成一条。
   await expect(page.locator('[data-add]')).toHaveCount(1); await expect(rail).toContainText('把 LLM Call 放到画布上'); await expect(button(page, '运行')).toBeDisabled(); await shot(page, '02-task-1');
   await page.locator('[data-add="llm.call"]').click(); await page.locator('.canvas-node header').dblclick();
-  await expect(strip).toContainText('第 3 / 4 步'); await expect(strip).toContainText('粘贴 API key'); await button(page, '新连接').click();
+  await expect(strip).toContainText('第 3 / 4 步'); await expect(strip).toContainText('填好模型连接'); await button(page, '新连接').click();
   // 填了一半去翻引导，填的东西还在。
   await page.getByLabel('API key', { exact: true }).fill(FAKE_KEY); await strip.click(); await expect(page.locator('.guide-over')).toContainText('还没有 key？'); await shot(page, '03-strip-open');
   await page.keyboard.press('Escape'); await expect(page.locator('.guide-over')).toHaveCount(0); await expect(page.locator('.component-details')).toBeVisible(); await expect(page.getByLabel('API key', { exact: true })).toHaveValue(FAKE_KEY); await shot(page, '04-strip');

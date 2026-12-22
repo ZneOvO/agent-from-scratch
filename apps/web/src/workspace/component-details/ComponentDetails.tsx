@@ -16,6 +16,7 @@ import { Icon } from '../../ui/Icon';
 import { guidedLevel } from '../../levels/canvas';
 import { Done } from '../../ui/Done';
 import { useExit } from '../../ui/motion';
+import { useEmployee } from '../../story';
 import type { DetailActivation, DetailContentResponse, RunDetailModel } from './run-detail-model';
 import { visibleBinding } from './run-detail-model';
 import { StructuredValue } from './StructuredValue';
@@ -82,7 +83,7 @@ function DetailsSelection(props: ComponentDetailsProps) {
   const leavingPanel = useExit<HTMLElement>(), leavingDialog = useExit(dialog);
   const live = useRef(true), id = useId(), busy = props.locked || saving || !currentNode;
   const panel = props.presentation === 'panel';
-  const devInfo = useShowDevInfo();
+  const devInfo = useShowDevInfo(), { name: staff } = useEmployee(false);
   useEffect(() => {
     live.current = true;
     const opener = globalThis.document.activeElement instanceof HTMLElement ? globalThis.document.activeElement : null;
@@ -165,7 +166,7 @@ function DetailsSelection(props: ComponentDetailsProps) {
         }} />}
         {(node.kind === 'system.prompt' || node.kind === 'llm.call') && <fieldset className="detail-fields" disabled={busy}>
           {node.kind === 'llm.call' && <h3 className="detail-section-title">回复设置</h3>}
-          {node.kind === 'system.prompt' && <label className="detail-wide"><span>系统提示<HelpTip topic="systemPrompt" /></span><small>最多 {props.shared.limits.maxSystemCodePoints} 字</small><textarea aria-label="系统提示" rows={6} value={draft.systemText} placeholder="（还没写，现在发给模型的系统提示是空的）&#10;可以参考：你是一位学习规划助手。只用一个 JSON 对象回答，不要加别的文字。" onChange={e => update({ systemText: e.target.value })} /></label>}
+          {node.kind === 'system.prompt' && <label className="detail-wide"><span>系统提示<HelpTip topic="systemPrompt" /></span><small>最多 {props.shared.limits.maxSystemCodePoints} 字</small><textarea aria-label="系统提示" rows={6} value={draft.systemText} placeholder={`（还没写，现在发给模型的系统提示是空的）\n例如：你叫${staff}，在 AI 驿站接待客人。`} onChange={e => update({ systemText: e.target.value })} /></label>}
           {node.kind === 'llm.call' && <><label><span>单次回复上限<HelpTip topic="outputTokens" /></span><small>1–{draft.adoptOutputDefault ? MAX_MODEL_OUTPUT_TOKENS : props.shared.limits.maxOutputTokens} token</small><input type="number" aria-label="单次回复上限" min={1} max={draft.adoptOutputDefault ? MAX_MODEL_OUTPUT_TOKENS : props.shared.limits.maxOutputTokens} step={1} value={draft.maxOutputTokens} onChange={e => update({ maxOutputTokens: e.target.value })} /></label>{(base.budgetPolicy !== CANVAS_CURRENT_BUDGET || draft.maxOutputTokens !== String(NEW_MODEL_OUTPUT_TOKENS)) && <div className="detail-inline"><button type="button" onClick={() => update({ maxOutputTokens: String(NEW_MODEL_OUTPUT_TOKENS), adoptOutputDefault: true })}>恢复默认值（{NEW_MODEL_OUTPUT_TOKENS}）</button>{draft.adoptOutputDefault && <p role="status">保存后改为 8192。之前的运行记录不变。</p>}</div>}<fieldset className="detail-capabilities"><legend>需要模型支持</legend>{capabilities.map(([capability, label, topic]) => <label className="detail-check" key={capability}><input type="checkbox" checked={draft.requiredCapabilities.includes(capability)} onChange={e => update({ requiredCapabilities: e.target.checked ? [...draft.requiredCapabilities, capability] : draft.requiredCapabilities.filter(c => c !== capability) })} />{label}<HelpTip topic={topic} /></label>)}</fieldset></>}
         </fieldset>}
         <div className="detail-source-list">

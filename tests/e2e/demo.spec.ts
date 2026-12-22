@@ -17,7 +17,7 @@ async function nextCanvasTask(page: Page, task: string, next: string) {
 /** 演示第一关：一路点“帮我做这一步”，直到盖上大章。 */
 async function walkFirstLevel(page: Page) {
   const help = async (step: string) => { await expect(page.locator('.guide-announce')).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };
-  await help('把 LLM Call 放到画布上'); await help('双击 LLM Call'); await help('粘贴 API key');
+  await help('把 LLM Call 放到画布上'); await help('双击 LLM Call'); await help('填好模型连接');
   await expect(page.locator('.guide-announce')).toContainText('任务 1 完成'); await page.locator('.guide-strip').click(); await button(page, '下一个任务：回第一封信').click();
   await help('放上“本轮用户消息”'); await help('把信接到电话线上'); await help('把回答接到出口'); await help('点右上角的“运行”');
   await expect(page.locator('.guide-announce')).toContainText('任务 2 完成', { timeout: 60_000 }); await page.locator('.guide-strip').click(); await button(page, '下一个任务：再来一封').click();

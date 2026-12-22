@@ -68,7 +68,7 @@ it('opens the demo without a key on an empty canvas, and the helper walks level 
   await step('把 LLM Call 放到画布上'); await help();
   await step('双击 LLM Call，打开设置'); await help();
   // key 那一格锁着，不让填，也不能导入凭据文件。
-  await step('粘贴 API key'); const key = screen.getByLabelText('API key') as HTMLInputElement; expect(key.disabled).toBe(true); expect(key.value).toBe('演示用的电话卡，已经填好'); expect(screen.queryByText('导入凭据文件')).toBeNull(); expect(screen.queryByText('已保存连接')).toBeNull(); await help();
+  await step('填好模型连接'); const key = screen.getByLabelText('API key') as HTMLInputElement; expect(key.disabled).toBe(true); expect(key.value).toBe('演示用的电话卡，已经填好'); expect(screen.queryByText('导入凭据文件')).toBeNull(); expect(screen.queryByText('已保存连接')).toBeNull(); await help();
   await step('接电话，选一位员工'); await help(); fireEvent.click(await screen.findByRole('button', { name: '跳过' }));
   await step('任务 1 完成'); fireEvent.click(await screen.findByRole('button', { name: '下一个任务：回第一封信' }));
   for (const text of ['放上“本轮用户消息”和“实际输出”', '把信接到电话线上', '把回答接到出口']) { await step(text); await help(); }

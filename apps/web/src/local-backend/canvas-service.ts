@@ -127,7 +127,7 @@ export class CanvasService {
         const ref = refs.find(r => r.bindingId === binding.bindingId); if (!ref) throw new CanvasFault('BINDING_IDENTITY', '这次运行请求缺少连接信息。请重新连接模型后再运行。');
         if (binding.kind === 'tool') { if (ref.generation !== null && ref.generation !== 0) throw new CanvasFault('BINDING_IDENTITY', '这次运行请求里的工具连接信息有误。'); return []; }
         const result = this.options.vault.service.authorize(sessionId, binding.bindingId, new URL(binding.endpoint).origin);
-        if (!result.ok) throw new CanvasFault('CREDENTIAL_MISSING', '还没有连接模型。请双击 LLM Call，填上你的 API key。', 400, result.diagnostics);
+        if (!result.ok) throw new CanvasFault('CREDENTIAL_MISSING', '还没有连接模型。请双击 LLM Call，填上您的 API key。', 400, result.diagnostics);
         if (result.value.generation !== ref.generation) throw new CanvasFault('BINDING_CHANGED', '模型连接已经更换过。请重新连接模型后再运行。', 409);
         return [result.value];
       });

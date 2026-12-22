@@ -5,6 +5,10 @@ import type { PageBridge, SavedConnection, CredentialReference, ImportResult } f
 import { DEEPSEEK_SAMPLE } from '../../../../packages/integrations/src/model-presets';
 
 export const officialConnection = (id = 'model'): SavedConnection => ({ id, provider: 'deepseek', ...DEEPSEEK_SAMPLE, options: { ...DEEPSEEK_SAMPLE.options } });
+/** 还没选模型服务。方案里的连接必须有地址和型号，不能真的留空，所以用一个连不上的地址当记号（.invalid 是保留域名）。界面看到它就显示空白。 */
+export const UNSET_ENDPOINT = 'https://unset.invalid';
+export const unsetConnection = (id = 'model'): SavedConnection => ({ id, provider: 'unset', endpoint: UNSET_ENDPOINT, model: 'unset', options: {} });
+export const isUnset = ({ endpoint }: { endpoint: string }): boolean => endpoint === UNSET_ENDPOINT;
 const connectionSchema = z.strictObject({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/), provider: z.string().min(1).max(80), endpoint: SecureEndpointSchema, model: z.string().trim().min(1).max(256), options: ModelBindingSchema.shape.options });
 function checked(value: SavedConnection): SavedConnection { connectionSchema.parse(value); return structuredClone(value); }
 function canonical(value: unknown): string { return value && typeof value === 'object' && !Array.isArray(value) ? JSON.stringify(Object.keys(value).sort().map(key => [key, canonical((value as Record<string, unknown>)[key])])) : JSON.stringify(value); }
@@ -83,7 +87,7 @@ export class CanvasConnectionController {
   constructor(private readonly api: ConnectionCredentialApi, private readonly canvas: CanvasConnectionApi, readonly bridge: PageBridge | undefined, readonly bindingId = 'model', initial?: SavedConnection, private readonly context?: ControllerContext) {
     this.scope = context?.scope;
     const connection = checked(initial ?? officialConnection(bindingId));
-    this.state = { connection, preference: structuredClone(context?.preference ?? { savedConnectionId: connection.id, autoRestore: true }), ready: false, busy: false, remembered: false, phase: 'pending', binding: undefined, pendingImport: undefined, errorCode: undefined, message: '填好 key，点“保存并连接”。' };
+    this.state = { connection, preference: structuredClone(context?.preference ?? { savedConnectionId: connection.id, autoRestore: true }), ready: false, busy: false, remembered: false, phase: 'pending', binding: undefined, pendingImport: undefined, errorCode: undefined, message: isUnset(connection) ? '先选一家模型服务，再填 key。' : '填好 key，点“保存并连接”。' };
   }
   snapshot = (): Readonly<ConnectionSnapshot> => this.state;
   subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };

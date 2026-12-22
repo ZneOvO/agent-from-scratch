@@ -113,6 +113,9 @@
 .guide-note dd { margin:0; color:var(--ink); overflow-wrap:anywhere; }
 .guide-note p { margin:4px 0 0; }
 .guide-ticked { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+/* 一步里要填的几栏，一栏一条。 */
+.guide-steps .guide-parts { display:grid; gap:4px; margin:4px 0 0; padding-left:18px; list-style:decimal; }
+.guide-steps .guide-parts li { display:list-item; padding:0; color:var(--ink-2); }
 .guide-steps details { margin-top:6px; }
 .guide-body summary { color:var(--accent); font-weight:600; cursor:pointer; }
 /* 只在演示里有。 */
