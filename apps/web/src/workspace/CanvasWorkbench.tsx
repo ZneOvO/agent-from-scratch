@@ -24,7 +24,7 @@ export { connectionFor } from '../credentials/connection-metadata';
 import type { PageBridge } from './page-bridge';
 import { CanvasSurroundings, TeachingCanvas, defaultConfig } from '../editor/sharedcanvas';
 import { removeElements } from '../editor/sharedcanvas/state';
-import type { CanvasDocument, CanvasLocation, CanvasTransactionHandle, ComponentDetailsTab } from '../editor/sharedcanvas';
+import type { CanvasDocument, CanvasLocation, CanvasSpot, CanvasTransactionHandle, ComponentDetailsTab } from '../editor/sharedcanvas';
 import { ApiFailure } from '../api/client';
 import { canvasApi, canvasRequest } from './canvas-api';
 import type { CanvasCatalog, CanvasCompilation, CanvasCompileRequest, CanvasEvaluationResponse, CanvasProgress, CanvasRunView } from './canvas-api';
@@ -805,11 +805,12 @@ function WorkbenchView(p: ViewProps) {
   const spotNodeId = spotStep ? p.draft.graph.nodes.find(node => node.kind === spotStep.kind)?.id : undefined;
   const spot = spotStep && spotNodeId && !(detailsShown && p.inspection?.nodeId === spotNodeId) ? { nodeId: spotNodeId, tab: spotStep.tab, label: spotStep.label } : null;
   spotted.current = spot;
-  // 合组那一步：要点的几样挨个圈，点中一个换下一个。这一步不用打开组件，双击哪一页照旧。
+  // 合组那一步：要点的几样一起圈，点中一个少一个。这一步不用打开组件，双击哪一页照旧。
   const picks = guided && !running && !taskDone && !guided.trouble ? groupSpots(guideStep, p.draft.graph, p.draft.editorState.selectedNodeIds) : [];
   // 演示里刚替他写进去的组件先圈一会儿。它的详情开着就不圈，字就在眼前。
-  const marked = written.spot && !(detailsShown && p.inspection?.nodeId === written.spot.nodeId) ? written.spot : spot ?? picks[0] ?? null;
-  const surroundings = useMemo(() => ({ sideInset: railInset, spotlight: marked ? { nodeId: marked.nodeId, label: marked.label } : null }), [railInset, marked?.nodeId, marked?.label]);
+  const marked: readonly CanvasSpot[] = written.spot && !(detailsShown && p.inspection?.nodeId === written.spot.nodeId) ? [written.spot] : spot ? [spot] : picks;
+  const markedKey = JSON.stringify(marked.map(({ nodeId, label, pick }) => ({ nodeId, label, ...(pick ? { pick } : {}) })));
+  const surroundings = useMemo(() => ({ sideInset: railInset, spotlight: JSON.parse(markedKey) as CanvasSpot[] }), [railInset, markedKey]);
   const openModel = (tab: ComponentDetailsTab) => { const node = modelNodes[0]; if (node) { setResultsOpen(false); inspect(node.id, tab); } };
   // 这次跑通的练习里的信和回信。不是这个任务这一轮跑通的，就没有。
   const latestAnswer = (): Message[] | null => {

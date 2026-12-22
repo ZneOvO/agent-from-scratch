@@ -79,7 +79,7 @@ it('opens the demo without a key on an empty canvas, and the helper walks level 
 
   // 当前这一步写在读屏提示里；一步一步点“帮我做这一步”，每次都停下来等人看。
   const now = () => document.querySelector('.guide-announce')?.textContent ?? '', step = (text: string) => waitFor(() => expect(now()).toContain(text), { timeout: 20_000 });
-  const help = async () => { const button = await waitFor(() => { const found = screen.getAllByRole('button', { name: '帮我做这一步' })[0]!; expect(found.hasAttribute('disabled')).toBe(false); return found; }, { timeout: 20_000 }); fireEvent.click(button); };
+  const help = () => press('帮我做这一步');
   await step('把 LLM Call 放到画布上'); await help();
   await step('双击 LLM Call，打开设置'); await help();
   // key 那一格锁着，不让填，也不能导入凭据文件。
@@ -175,6 +175,8 @@ function watchChecks() {
   return () => checks;
 }
 const enabledButton = (name: string) => waitFor(() => { const found = screen.getAllByRole('button', { name })[0]!; expect(found.hasAttribute('disabled')).toBe(false); return found; }, { timeout: 20_000 });
+/** 等按钮能按了，当场就按。先等到、再另外按的话，中间页面还会动一下：后台正好在存，按钮又灰了，这一下就白按了。 */
+const press = (name: string) => waitFor(() => { const found = screen.getAllByRole('button', { name })[0]!; expect(found.hasAttribute('disabled')).toBe(false); fireEvent.click(found); }, { timeout: 20_000 });
 /** 等自动核对有机会发生：它在运行结束、记录读回来以后才发。 */
 const settle = () => new Promise(resolve => setTimeout(resolve, 600));
 
@@ -216,7 +218,7 @@ it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，�
   fireEvent.change(field, { target: { value: '' } }); expect((await saved()).caseId).toBe(guest); typeInto(field, letter); close();
 
   const results = () => document.querySelector('.letter-results')?.textContent;
-  fireEvent.click(await enabledButton('运行'));
+  await press('运行');
   await waitFor(() => expect(results()).toContain(`您的信：${letter}`), { timeout: 20_000 });
   await waitFor(() => expect(results()).toContain(answer), { timeout: 20_000 });
   await settle();
@@ -224,7 +226,7 @@ it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，�
 
   // 换回客人的信，再运行照常核对。
   await write(); fireEvent.click(screen.getByRole('button', { name: '换回客人的信' })); expect((await saved()).caseId).toBe(guest); close();
-  fireEvent.click(await enabledButton('运行')); await waitFor(() => expect(checks()).toBe(1), { timeout: 20_000 }); await settle();
+  await press('运行'); await waitFor(() => expect(checks()).toBe(1), { timeout: 20_000 }); await settle();
   // 第四关的回信画成资料卡，顺着查了几份就是几张；别的关没有。
   expect([...document.querySelectorAll('.letter-results .answer-cards h4')].map(item => item.textContent)).toEqual(levelId === 'build-loop' ? ['搬家转寄办法', '转寄单填写说明', '转寄续办办法'] : []);
 }, 120_000);
@@ -237,8 +239,8 @@ it('结果栏开着点“运行”，模型还没回：只说“正在等回信�
   await screen.findByRole('region', { name: '连接模型工作台' }, { timeout: 60_000 });
   const results = () => document.querySelector<HTMLElement>('.letter-results')!, reply = () => results().querySelector('.letter-answer');
   // 先正常跑一次，留下一次回信；再扣住模型跑一次，旧的回信和刚交出来的信都不能冒充新的回信。
-  fireEvent.click(await enabledButton('运行')); await waitFor(() => expect(reply()).toBeTruthy(), { timeout: 20_000 }); expect(reply()!.textContent).not.toContain(letter);
-  await settle(); pace.firstDelayMs = 2500; fireEvent.click(await enabledButton('运行')); await waitFor(() => expect(results().textContent).toContain('正在等回信'), { timeout: 20_000 });
+  await press('运行'); await waitFor(() => expect(reply()).toBeTruthy(), { timeout: 20_000 }); expect(reply()!.textContent).not.toContain(letter);
+  await settle(); pace.firstDelayMs = 2500; await press('运行'); await waitFor(() => expect(results().textContent).toContain('正在等回信'), { timeout: 20_000 });
   for (let at = 0; at < 20; at++) { await new Promise(resolve => setTimeout(resolve, 100)); expect(results().textContent).toContain('正在等回信'); expect(results().textContent).not.toContain(letter); expect(reply()).toBeNull(); }
   await waitFor(() => expect(reply()).toBeTruthy(), { timeout: 20_000 }); expect(reply()!.textContent).toContain('模型的回复'); expect(reply()!.textContent).not.toContain(letter);
 }, 120_000);
@@ -252,7 +254,7 @@ it.each([
   const step = (text: string) => waitFor(() => expect(document.querySelector('.guide-announce')?.textContent).toContain(text), { timeout: 60_000 });
   await step(steps[0]);
   const checks = watchChecks(), seen: number[] = [];
-  for (const text of steps) { await step(text); fireEvent.click(await enabledButton('帮我做这一步')); await settle(); seen.push(flagged()); }
+  for (const text of steps) { await step(text); await press('帮我做这一步'); await settle(); seen.push(flagged()); }
   await step(after); await waitFor(() => expect(document.querySelector('.workbench-status')?.textContent).toContain('跑完了，这一次不核对')); await settle();
   expect([...seen, flagged()]).toEqual([...steps, after].map(() => 0)); expect(checks()).toBe(0);
   // 通关以前没有“写自己的信”，来信改不了。第四关的信收在“叠好的消息”那一组里，先展开。
@@ -266,8 +268,8 @@ function walker() {
   const step = (text: string) => waitFor(() => expect(document.querySelector('.guide-announce')?.textContent).toContain(text), { timeout: 60_000 });
   return {
     step,
-    help: async (...texts: string[]) => { for (const text of texts) { await step(text); fireEvent.click(await enabledButton('帮我做这一步')); } },
-    read: async (title: string) => { await waitFor(() => expect(document.querySelector('.coach-bubble h4')?.textContent).toBe(title), { timeout: 20_000 }); fireEvent.click(await enabledButton('看完了')); },
+    help: async (...texts: string[]) => { for (const text of texts) { await step(text); await press('帮我做这一步'); } },
+    read: async (title: string) => { await waitFor(() => expect(document.querySelector('.coach-bubble h4')?.textContent).toBe(title), { timeout: 20_000 }); await press('看完了'); },
     onward: async (task: string, name: string) => { await step(`${task} 完成`); const from = task === '导入' ? document.querySelector<HTMLElement>('.guide-rail')! : await screen.findByRole('dialog', { name: /完成$/ }); fireEvent.click(await within(from).findByRole('button', { name })); },
   };
 }
@@ -309,16 +311,16 @@ it('第三关演示从头走到通关：去掉登记单的格式，学习者在�
   await help('点“运行”', '收好信'); await waitFor(() => expect(document.querySelector('.guide-rail')?.textContent).toContain('这一关通关了'), { timeout: 20_000 });
 }, 180_000);
 
-it('第三关自己动手：合组那步挨个圈出要点的四样，点中一个换下一个；“工具定义”“工具请求”讲到才露出来；确认工具定义以后窗口自己关上，那一步打勾', async () => {
+it('第三关自己动手：合组那步把要点的四样一起圈出来，点中一个少一个；“工具定义”“工具请求”讲到才露出来；确认工具定义以后窗口自己关上，那一步打勾', async () => {
   browserDoubles(); localStorage.setItem(COMPONENTS_MET_KEY, JSON.stringify(INTRODUCED_KINDS.filter(kind => kind !== 'tools.define' && kind !== 'tools.execute')));
   open('call-tools'); const { step, help, read, onward } = walker(), node = (id: string) => document.querySelector<HTMLElement>(`.canvas-node[data-node-id^="${id}"]`)!;
   const ports = () => { expect(document.querySelector('[aria-label="call 输入 messages"]')).toBeTruthy(); return [document.querySelector('[aria-label="call 输入 tools"]'), document.querySelector('[aria-label="call 输出 toolRequests"]')].map(Boolean); };
   await help('把工牌上登记单的格式要求删掉', '点“运行”，听听她怎么答', '看看她这次收到了什么'); expect(ports()).toEqual([false, false]); await read('没有《寄信须知》的原文');
 
-  // 按住 Shift 一个个点：圈着的总是还没点的头一个，四个都点了就不圈了。刚替他写过的工牌还会再圈三秒，等它过去。
+  // 按住 Shift 一个个点：还没点的都圈着，四个都点了就不圈了。刚替他写过的工牌还会再圈三秒，等它过去。
   await step('把消息那一段合成一组'); const ringed = () => [...document.querySelectorAll('.react-flow__node.spotlight')].map(item => item.getAttribute('data-id')), four = ['current', 'past', 'system', 'compose'];
   expect(document.querySelector('.guide-rail')?.textContent).toContain('本轮用户消息、历史消息、系统提示、消息组装'); fireEvent.keyDown(document, { key: 'Shift', code: 'ShiftLeft', shiftKey: true });
-  for (const id of four) { await waitFor(() => expect(ringed()).toEqual([id]), { timeout: 6000 }); fireEvent.click(node(id).closest('.react-flow__node')!, { shiftKey: true }); }
+  for (const [i, id] of four.entries()) { await waitFor(() => expect([...ringed()].sort()).toEqual(four.slice(i).sort()), { timeout: 6000 }); fireEvent.click(node(id).closest('.react-flow__node')!, { shiftKey: true }); }
   await waitFor(() => expect(ringed()).toEqual([])); fireEvent.keyUp(document, { key: 'Shift', code: 'ShiftLeft' });
   await help('把消息那一段合成一组', '双击这一组，看看里面，再收起来', '双击这一组，看看里面，再收起来'); expect(ports()).toEqual([false, false]); await onward('导入', '下一个任务：借阅单');
 
@@ -340,7 +342,7 @@ it('从第一关一路做到第四关：每一关带的都是自己搭的画布�
   await help('把 LLM Call 放到画布上', '双击 LLM Call，打开设置', '填好模型连接'); const hiring = await screen.findByRole('dialog', { name: '电话响了，有人来应聘' }, { timeout: 20_000 });
   fireEvent.click(within(hiring).getAllByRole('radio')[1]!); fireEvent.change(within(hiring).getByLabelText('叫什么？'), { target: { value: '小紫' } }); fireEvent.click(within(hiring).getByRole('button', { name: '就是她了' })); fireEvent.click(await screen.findByRole('button', { name: '跳过' }));
   await onward('任务 1', '下一个任务：回第一封信'); await help('放上“本轮用户消息”和“实际输出”', '把信接到电话线上', '把回答接到出口', '点右上角的“运行”'); await onward('任务 2', '下一个任务：再来一封');
-  await help('回这封信', '看看模型这次收到了什么'); fireEvent.click(await enabledButton('看完了')); await finish('第二关');
+  await help('回这封信', '看看模型这次收到了什么'); await press('看完了'); await finish('第二关');
 
   // 第二关：工牌自己写，比照抄的多一句。画布是第一关那三样。
   await step('点“运行”，听听她怎么介绍自己'); await count(3); await help('点“运行”，听听她怎么介绍自己', '换下一封，再点“运行”', '点“运行”，看她怎么答这一封', '看看她这次收到了什么'); await read('只有这一封信'); await onward('导入', '下一个任务：工牌');
@@ -367,7 +369,7 @@ it('从第一关一路做到第四关：每一关带的都是自己搭的画布�
   await help('放上“历史回传”', '接上原来的消息', '接上她的回复', '接上取回的资料', '删掉取回的资料直通出口的线', '把新的消息放到出口', '点“运行”，看看出口这回放了什么'); await onward('任务 1', '下一个任务：看完再回');
   await help('放上“是否有工具请求”', '放上“循环历史”', '把原来的消息交给循环历史', '从循环历史交给电话线', '从循环历史交给历史回传', '把接好资料的消息交回循环历史', '让判断看她填没填单子', '删掉历史回传连到出口的线', '把她的回信放到出口', '先点“运行”试试');
   fireEvent.click(await screen.findByRole('button', { name: '知道了' }, { timeout: 20_000 })); await step('接执行线');
-  for (let i = 0; i < 12 && document.querySelector('.guide-announce')?.textContent?.includes('接执行线'); i++) { fireEvent.click(await enabledButton('帮我做这一步')); await new Promise(resolve => setTimeout(resolve, 100)); }
+  for (let i = 0; i < 12 && document.querySelector('.guide-announce')?.textContent?.includes('接执行线'); i++) { await press('帮我做这一步'); await new Promise(resolve => setTimeout(resolve, 100)); }
   await help('让 Tool Use 转回循环历史', '点“运行”，看看出口这回放了什么'); await onward('任务 2', '下一个任务：查完再查');
   await help('点“运行”，这回信里只有一个网址', '看看第二张单子上的网址是哪来的'); await read('第二张单子上的网址'); await onward('任务 3', '下一个任务：顺着查到底');
   await help('点“运行”，和导入那次比一比', '收好信'); await waitFor(() => expect(rail()).toContain('这一关通关了'), { timeout: 20_000 }); noOwnLetter();
@@ -380,7 +382,7 @@ it('客人的信真的没通过时照样标“需检查”，说的是“这次�
   draft.graph.nodes.find(node => node.kind === 'system.prompt')!.config.text = '你在 AI 驿站接待客人。';
   await runtime.services.canvasStore!.save(workspaceId, 'compose-messages', { ...draft, history: [], teachingState: { guide: { task: guidedLevel('compose-messages')!.tasks.length, finished: true } } });
   render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
-  await screen.findByRole('region', { name: '组装消息工作台' }, { timeout: 60_000 }); fireEvent.click(await enabledButton('运行'));
+  await screen.findByRole('region', { name: '组装消息工作台' }, { timeout: 60_000 }); await press('运行');
   await waitFor(() => expect(flagged()).toBe(1), { timeout: 20_000 });
   fireEvent.click(document.querySelector('[data-node-id="output"] .canvas-node-inspect')!);
   const issues = (await screen.findByRole('alert', { name: '这个组件要处理的问题' })).textContent;

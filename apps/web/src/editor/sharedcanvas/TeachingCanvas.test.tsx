@@ -228,6 +228,18 @@ it('引导叫学习者打开的组件在画布上圈出来；它收在组里就�
   const card = view.container.querySelector<HTMLElement>('.react-flow__node.spotlight')!; expect(card.querySelector('.canvas-group-card')).toBeTruthy(); expect(card.querySelector('.canvas-spot-tag')?.textContent).toContain('先双击展开');
   view.rerender(component(null)); expect(view.container.querySelector('.react-flow__node.spotlight')).toBeNull();
 });
+it('要一次选好几样：一起圈，点中一个少一个；直接点中的那一样也算第一样，按住 Shift 接着点不会把它放掉', () => {
+  let value: CanvasDocument = levelOneRow(); const names = value.graph.nodes.map(n => n.id), want = names.slice(0, 2);
+  const component = () => <TeachingCanvas {...value} documentKey="spots" level={3} onChange={next => { value = next; }} onInspectNode={vi.fn()} spotlight={want.filter(id => !value.editorState.selectedNodeIds.includes(id)).map(nodeId => ({ nodeId, label: '按住 Shift 点它', pick: true }))} />;
+  const view = render(component()), ringed = () => { view.rerender(component()); return [...view.container.querySelectorAll<HTMLElement>('.react-flow__node.spotlight')].map(node => [node.dataset.id, node.querySelector('.canvas-spot-tag')?.textContent]); };
+  const press = (id: string, shiftKey: boolean) => { if (shiftKey) fireEvent.keyDown(document, { key: 'Shift', code: 'ShiftLeft', shiftKey }); fireEvent.click(view.container.querySelector(`.react-flow__node[data-id="${id}"]`)!, { shiftKey }); if (shiftKey) fireEvent.keyUp(document, { key: 'Shift', code: 'ShiftLeft' }); };
+  expect(ringed()).toEqual(want.map(id => [id, '按住 Shift 点它']));
+  press(want[0]!, false); expect(ringed()).toEqual([[want[1], '按住 Shift 点它']]);
+  press(want[1]!, true); expect(value.editorState.selectedNodeIds).toEqual(want); expect(ringed()).toEqual([]);
+  // 其中一样收在别的组里：圈那张组卡片。
+  value = { ...value, editorState: { ...value.editorState, selectedNodeIds: [], groups: [{ id: 'g1', name: '一组', nodeIds: names.slice(1), collapsed: true }] } };
+  expect(ringed()).toEqual([[want[0], '按住 Shift 点它'], ['group:g1', '要点的组件在这一组里，先双击展开']]);
+});
 /** 第一关搭好的三样，排成一行。 */
 function levelOneRow() {
   const value = emptyCanvas();
