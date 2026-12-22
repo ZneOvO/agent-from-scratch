@@ -17,6 +17,13 @@
 .before-after-side[data-side=before] { background:var(--bg-subtle); }
 .before-after-side small { display:block; margin-bottom:4px; color:var(--ink-muted); font-size:12px; font-weight:600; }
 .before-after-side pre { margin:0; white-space:pre-wrap; word-break:break-word; font:inherit; }
+/* 她写的回信按格式显示：信里自己换的行要留着，段落之间空一点；栏很窄，标题别比正文大太多。 */
+:is(.letter-answer, .before-after-side) > .model-markdown p { margin:0 0 .6em; white-space:pre-line; }
+:is(.letter-answer, .before-after-side) > .model-markdown p br { display:none; }
+:is(.letter-answer, .before-after-side) > .model-markdown :is(ul,ol) { margin:0 0 .6em; padding-left:1.6em; }
+:is(.letter-answer, .before-after-side) > .model-markdown :is(h1,h2,h3,h4) { margin:.8em 0 .3em; font-size:1.1em; }
+:is(.letter-answer, .before-after-side) > .model-markdown > :first-child { margin-top:0; }
+:is(.letter-answer, .before-after-side) > .model-markdown li > p:last-child, :is(.letter-answer, .before-after-side) > .model-markdown > :last-child { margin-bottom:0; }
 .before-after-missing { margin:0; color:var(--ink-muted); }
 
 /* 引导头部的“随手查”（LookupMenu.tsx）：头部右边一个按钮，点开是挂在头部下面的小面板，盖在引导上。

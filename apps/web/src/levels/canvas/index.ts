@@ -1,6 +1,7 @@
 // 跟着任务走的画布关卡：前四关都在这里登记。
 import type { JsonObject, Message } from '@agent-learning/contracts';
 import type { CanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
+import { readTrials } from '../guide/trials';
 import { guideProgress, withGuide } from './guide';
 import type { GuidedLevel } from './guide';
 import { levelOne } from './level-01';
@@ -10,6 +11,15 @@ import { levelFour } from './level-04';
 
 const LEVELS: readonly GuidedLevel[] = [levelOne, levelTwo, levelThree, levelFour];
 export const guidedLevel = (levelId: string): GuidedLevel | undefined => LEVELS.find(item => item.levelId === levelId);
+
+/**
+ * 这次运行不核对：先照现在的样子跑的那几次，本来就是要看她出错；通关以后写的自己的信，没有标准答案。
+ * 拿去核对，组件上会冒出“需检查”，和页面上说的“这一次不核对”对不上。
+ */
+export function skipsCheck(level: GuidedLevel, state: JsonObject, run: { readonly runId: string; readonly target: { readonly kind: 'case' | 'teaching' } }): boolean {
+  if (run.target.kind === 'teaching' && guideProgress(state, level.tasks.length).finished) return true;
+  return Object.values(readTrials(state)).some(trial => 'runId' in trial && trial.runId === run.runId);
+}
 
 /** 草稿里和题目有关的几样。 */
 export interface TaskPosition { caseId: string | null; round: number; currentInput: string; history: Message[]; teachingState: JsonObject }

@@ -1,6 +1,7 @@
 // 学习者自己的进度：填 key、做第一关、解锁、刷新、信任自己填的服务地址。模型的回复是假的，别的都是正式代码。
 import type { Page } from '@playwright/test';
 import { button, closeModelConnection, databases, expect, FAKE_KEY, fillConnection, openCourse, openLevel, openModelConnection, passCanvasLevels, stored, test } from './support';
+import { COMPONENTS_MET_KEY } from '../../apps/web/src/levels/guide/component-intros';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../packages/levels/src/canvas-tasks';
 
 const guide = (page: Page) => page.locator('.guide-rail');
@@ -30,8 +31,8 @@ async function firstLetter(page: Page, connect: () => Promise<void> = () => fill
 const shot = (page: Page, name: string) => process.env.E2E_SHOTS ? page.waitForTimeout(700).then(() => page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png` })) : Promise.resolve();
 
 test('第一关从头到尾：开场、选员工、401 再改对、两封信、收尾；第二关解锁；刷新后进度还在，没有记住的 key 不在', async ({ page, model }) => {
-  // 这个用例要看剧情和选人，先把准备好的记录清掉。
-  await page.addInitScript(() => { if (location.origin !== 'null' && !sessionStorage.getItem('fresh')) { sessionStorage.setItem('fresh', '1'); localStorage.clear(); } });
+  // 这个用例要看剧情和选人，先把准备好的记录清掉。新组件的介绍页不看，那条记录留着，不然它会挡住点击。
+  await page.addInitScript(met => { if (location.origin !== 'null' && !sessionStorage.getItem('fresh')) { const kinds = localStorage.getItem(met); sessionStorage.setItem('fresh', '1'); localStorage.clear(); if (kinds) localStorage.setItem(met, kinds); } }, COMPONENTS_MET_KEY);
   await page.goto('/');
   const dialog = page.locator('dialog[open]'), rail = guide(page), strip = page.locator('.guide-strip'), says = page.locator('.guide-rail .employee-bubble');
   await expect(dialog).toContainText('就会有人打来应聘'); await shot(page, '01-opening'); await button(page, '去接线').click();
@@ -56,7 +57,7 @@ test('第一关从头到尾：开场、选员工、401 再改对、两封信、�
   await button(page, '运行').click(); await expect(rail.getByRole('alert')).toContainText('去 DeepSeek 平台重新建一个 key'); await expect(says).toContainText('要不换一张新卡');
   model.refuse = undefined; await button(page, '打开 LLM Call 的设置').click(); await page.getByLabel('API key', { exact: true }).fill(FAKE_KEY); await page.locator('[data-action=save-component-connection]').click(); await expect(page.locator('.connection-phase')).toHaveText('已连接');
   await closeModelConnection(page); await expect(rail.getByRole('alert')).toHaveCount(0); await expect(says).toContainText('换好卡了');
-  await button(page, '运行').click(); await expect(strip).toContainText('任务 2 完成', { timeout: 60_000 }); await expect(page.locator('.letter-answer')).toContainText('模型的回复（deepseek-flash）'); await expect(page.locator('.letter-answer')).toContainText('信封'); await shot(page, '10-first-reply');
+  await button(page, '运行').click(); await expect(strip).toContainText('任务 2 完成', { timeout: 60_000 }); await expect(page.locator('#workbench-results .letter-answer')).toContainText('模型的回复（deepseek-flash）'); await expect(page.locator('#workbench-results .letter-answer')).toContainText('信封'); await shot(page, '10-first-reply');
   await strip.click(); await expect(page.locator('.guide-over')).toContainText('学到了：连线就是消息走的路');
 
   // 任务 3 就是通关检验。模型只收到这一封信。
@@ -70,7 +71,7 @@ test('第一关从头到尾：开场、选员工、401 再改对、两封信、�
   await expect(rail).toContainText('这一关通关了'); await expect(button(page, '进入第二关')).toBeVisible(); await expect(page.getByTestId('usage-line')).toHaveCount(0); await shot(page, '15-passed');
 
   // 通关以后能写自己的信。
-  await page.locator('.canvas-node[data-node-id^=input-current] header').dblclick(); await button(page, '写自己的信').click(); await page.getByLabel('你的信', { exact: true }).fill('你是谁？'); await button(page, '关闭').click();
+  await page.locator('.canvas-node[data-node-id^=input-current] header').dblclick(); await button(page, '写自己的信').click(); const own = page.getByLabel('你的信', { exact: true }); await expect(own).toHaveValue(''); await own.pressSequentially('你是谁？'); await expect(own).toHaveValue('你是谁？'); await button(page, '关闭').click();
   await button(page, '运行').click(); await expect(page.locator('.letter-results')).toContainText('你的信：你是谁？', { timeout: 60_000 }); expect(model.requests.at(-1)!.messages).toEqual([{ role: 'user', content: '你是谁？' }]);
 
   expect(model.requests).toHaveLength(5);
