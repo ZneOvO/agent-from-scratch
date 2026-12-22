@@ -40,18 +40,14 @@ export function fixtureCanvas(levelId: string): CanvasGraph {
     e('c6', 'history', 'next', 'call', 'enter', 'control'), e('c7', 'call', 'next', 'predicate', 'enter', 'control'), e('yes', 'predicate', 'true', 'tool', 'enter', 'control'), e('no', 'predicate', 'false', 'output', 'enter', 'control'), e('repeat', 'tool', 'next', 'history', 'repeat', 'control'),
   ], true);
 }
-export function fixtureReturnGraph() { const value = fixtureCanvas('call-tools'); value.nodes.push(n('append', 'messages.appendToolResults')); value.edges = value.edges.filter(edge => edge.id !== 'tool-output'); value.edges.push(e('messages-append', 'compose', 'messages', 'append', 'messages'), e('response-append', 'call', 'response', 'append', 'response'), e('results-append', 'tool', 'results', 'append', 'results'), e('append-output', 'append', 'messages', 'output', 'messages')); return value; }
-export function fixtureContinuationGraph() { return fixtureCanvas('compose-messages'); }
-export function fixtureUnrolledGraph(pageCount: 2 | 3) {
-  const value = fixtureReturnGraph(); value.nodes.find(node => node.id === 'call')!.config.maxOutputTokens = 2048;
-  value.edges = value.edges.filter(edge => edge.id !== 'append-output');
-  let history = 'append';
-  if (pageCount === 3) {
-    value.nodes.push(n('second', 'llm.call', model(true)), n('second-tool', 'tools.execute', JSON.parse(JSON.stringify(toolConfig))), n('second-append', 'messages.appendToolResults'));
-    value.edges.push(e('a2', 'append', 'messages', 'second', 'messages'), e('d2', 'definitions', 'tools', 'second', 'tools'), e('t2', 'second', 'toolRequests', 'second-tool', 'toolRequests'), e('h2', 'append', 'messages', 'second-append', 'messages'), e('r2', 'second', 'response', 'second-append', 'response'), e('res2', 'second-tool', 'results', 'second-append', 'results')); history = 'second-append';
-  }
-  value.nodes.push(n('final', 'llm.call', { ...model(), maxOutputTokens: 2048 }));
-  value.edges.push(e('last-messages', history, 'messages', 'final', 'messages'), e('last-output', 'final', 'text', 'output', 'text'));
+/** 不绕圈的接法：每叫一次模型就再摆一个 LLM Call，上一次取回的资料当“历史上下文”叠进下一次的消息。核对时要说它没有绕回去。 */
+export function fixtureUnrolledGraph() {
+  const value = fixtureCanvas('call-tools'); value.nodes.find(node => node.id === 'call')!.config.maxOutputTokens = 2048;
+  value.edges = value.edges.filter(edge => edge.id !== 'tool-output');
+  value.nodes.push(n('append', 'messages.appendToolResults'), n('second-compose', 'messages.build'), n('second', 'llm.call', model(true)), n('second-tool', 'tools.execute', JSON.parse(JSON.stringify(toolConfig))), n('second-append', 'messages.appendToolResults'), n('final-compose', 'messages.build'), n('final', 'llm.call', { ...model(), maxOutputTokens: 2048 }));
+  value.edges.push(e('response-append', 'call', 'response', 'append', 'response'), e('results-append', 'tool', 'results', 'append', 'results'),
+    e('h2', 'append', 'messages', 'second-compose', 'history'), e('u2', 'current', 'text', 'second-compose', 'currentInput'), e('a2', 'second-compose', 'messages', 'second', 'messages'), e('d2', 'definitions', 'tools', 'second', 'tools'), e('t2', 'second', 'toolRequests', 'second-tool', 'toolRequests'), e('r2', 'second', 'response', 'second-append', 'response'), e('res2', 'second-tool', 'results', 'second-append', 'results'),
+    e('h3', 'second-append', 'messages', 'final-compose', 'history'), e('u3', 'current', 'text', 'final-compose', 'currentInput'), e('last-messages', 'final-compose', 'messages', 'final', 'messages'), e('last-output', 'final', 'text', 'output', 'text'));
   return value;
 }
 export interface FixtureWireBody { messages: Message[]; tools?: unknown[] }
@@ -121,20 +117,17 @@ export async function unlockFixturePrerequisites(h: CanvasFixture, levelId: stri
   await teachFixtureCanvas(h, previous);
   for (const task of getCanvasTaskSet(previous)!.cases) { const run = await h.run(h.request(previous, { kind: 'case', taskSetVersion: CANVAS_TASKSET_VERSION, caseId: task.caseId })); const result = await h.evaluate(run.runId); if (result.judgment.outcome !== 'success') throw Error(JSON.stringify(result.judgment)); }
 }
-export async function teachFixtureCanvas(h: CanvasFixture, levelId: string): Promise<string | undefined> {
+export async function teachFixtureCanvas(h: CanvasFixture, levelId: string): Promise<void> {
   await unlockFixturePrerequisites(h, levelId);
-  let sourceRunId: string | undefined; const history: Message[] = [];
+  const history: Message[] = [];
   const progress = await h.service.teachingProgress(levelId);
-  // 第四关不先练习也能做正式题，但三轮练习还是一轮一轮解锁：要用练习的测试照样把三轮走完。
-  if (progress.readyForCases && (levelId !== 'build-loop' || progress.completedRounds >= progress.totalRounds)) return undefined;
+  // 第四关不先练习也能做正式题，但两轮练习还是一轮一轮解锁：要用练习的测试照样把两轮走完。
+  if (progress.readyForCases && (levelId !== 'build-loop' || progress.completedRounds >= progress.totalRounds)) return;
   for (let round = 1; round <= getCanvasTaskSet(levelId)!.teachingRounds; round++) {
-    const prompt = levelId === 'compose-messages' ? COMPOSE_INPUTS[round - 1]! : levelId === 'build-loop' ? BUILD_LOOP_PROMPTS[round as 1 | 2 | 3] : levelId === 'call-tools' ? TOOL_LETTERS.mailing.text : String(getCanvasTaskSet(levelId)!.cases[0]!.input.task.currentInput);
-    const graph = levelId === 'build-loop' && round === 1 ? fixtureReturnGraph() : levelId === 'build-loop' && round === 2 ? fixtureContinuationGraph() : fixtureCanvas(levelId);
-    const request = h.request(levelId, { kind: 'teaching', round, currentInput: prompt, history: levelId === 'compose-messages' ? structuredClone(history) : [], ...(sourceRunId && levelId === 'build-loop' && round === 2 ? { sourceRunId } : {}) }, graph);
+    const prompt = levelId === 'compose-messages' ? COMPOSE_INPUTS[round - 1]! : levelId === 'build-loop' ? BUILD_LOOP_PROMPTS[round as 1 | 2] : levelId === 'call-tools' ? TOOL_LETTERS.mailing.text : String(getCanvasTaskSet(levelId)!.cases[0]!.input.task.currentInput);
+    const request = h.request(levelId, { kind: 'teaching', round, currentInput: prompt, history: levelId === 'compose-messages' ? structuredClone(history) : [] });
     const run = await h.run(request), result = await h.evaluate(run.runId);
     if (result.judgment.outcome !== 'success' || !result.judgment.teachingPassed || result.judgment.levelCompleted) throw Error(JSON.stringify(result.judgment));
-    if (round === 1) sourceRunId = run.runId;
     if (levelId === 'compose-messages') history.push({ role: 'user', content: prompt }, { role: 'assistant', content: String(run.report?.outputs.result) });
   }
-  return sourceRunId;
 }

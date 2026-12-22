@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { openDB } from 'idb';
+import { BUILD_LOOP_PROMPTS } from '../../../packages/levels/src/build-loop';
 import { LOOP_CHAIN_TWO } from '../../../packages/levels/src/canvas-tasks';
 import { fixtureCanvas, fixtureCanvasService, FIXTURE_WORKSPACE, teachFixtureCanvas } from '../../../tests/fixtures/canvas';
 import type { CanvasCompletion } from '@agent-learning/contracts';
@@ -16,24 +17,25 @@ const restore = () => h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPA
 beforeAll(async () => {
   h = await fixtureCanvasService();
   // 每关只剩一道正式题：同一个方案先通过一次，再换一套连线编号通过一次。通关记录只认第一次。
-  const teachingRunId = await teachFixtureCanvas(h, 'build-loop');
+  await teachFixtureCanvas(h, 'build-loop');
   const original = fixtureCanvas('build-loop');
-  const a = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '10.0.0', caseId: 'loop-chain-three' }, original));
+  const practised = await h.run(h.request('build-loop', { kind: 'teaching', round: 1, currentInput: BUILD_LOOP_PROMPTS[1], history: [] }, original));
+  const a = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '11.0.0', caseId: 'loop-chain-three' }, original));
   expect((await h.evaluate(a.runId)).judgment.outcome).toBe('success');
   // 另一个方案：系统提示改了，方案的指纹就不一样。拿它做一轮练习，不碰正式题，免得它自己通关。
   const exploration = structuredClone(original);
   exploration.nodes.find(node => node.id === 'system')!.config.text = 'a different valid method';
-  const failed = await h.run(h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_CHAIN_TWO.input.task.currentInput), history: [] }, exploration));
+  const failed = await h.run(h.request('build-loop', { kind: 'teaching', round: 2, currentInput: String(LOOP_CHAIN_TWO.input.task.currentInput), history: [] }, exploration));
   await h.evaluate(failed.runId);
   expect(failed.method.methodHash).not.toBe(a.method.methodHash);
   const repaired = structuredClone(original);
   repaired.edges.find(edge => edge.id === 'results-append')!.id = 'results-rebuilt';
-  const b = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '10.0.0', caseId: 'loop-chain-three' }, repaired));
+  const b = await h.run(h.request('build-loop', { kind: 'case', taskSetVersion: '11.0.0', caseId: 'loop-chain-three' }, repaired));
   const accepted = await h.evaluate(b.runId);
   expect(accepted.judgment.methodCompleted).toBe(true);
   completion = accepted.completion!;
   first = (await h.store.get(a.runId))!; last = (await h.store.get(b.runId))!;
-  explored = (await h.store.get(failed.runId))!; taught = (await h.store.get(teachingRunId!))!;
+  explored = (await h.store.get(failed.runId))!; taught = (await h.store.get(practised.runId))!;
   validRead = h.store.get.bind(h.store);
 });
 afterEach(() => vi.restoreAllMocks());

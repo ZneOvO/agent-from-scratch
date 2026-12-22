@@ -5,7 +5,7 @@ import { createCredentialVault } from '../../../apps/web/src/local-backend/crede
 import { buildOriginalLibrary } from '../../integrations/node/library-original';
 import { createRealIntegrations, READ_WEBPAGE_DECLARATION, READ_WEBPAGE_VERSION, WebpageLibraryIndexSchema, WebpageSnapshotSchema } from '../../integrations/src';
 import { ORIGINAL_WEBPAGES } from '../src/course-webpages';
-import { FORWARDING, FORWARDING_CARDS_FORMAT, FORWARDING_CHAIN, MOVING_LETTER, RENEWAL_LETTER, forwardingLetterText } from '../src/forwarding-chain';
+import { FORWARDING, FORWARDING_CHAIN, MOVING_LETTER, RENEWAL_LETTER, forwardingLetterText } from '../src/forwarding-chain';
 import { STATION_CABINET_MATERIALS } from '../src/station-cabinet';
 
 const LIBRARY = 'apps/web/public/webpage-library';
@@ -88,16 +88,40 @@ describe('forwarding chain materials', () => {
       [FORWARDING.renewal.url]: { renewalFee: 2, renewAfterExpiryAllowed: false }
     });
   });
-  it('writes the two letters with one address each and every question the chain answers', () => {
-    expect(MOVING_LETTER.text).toBe('我下个月搬家，想办转寄，只找到这一份：《搬家转寄办法》https://yizhan.example/notice/q7k2m9xd 想问清楚：answers.forwardMonths 是转寄管几个月，数字；answers.firstForwardFree 表示头一回办转寄是不是不收钱，布尔值；answers.formDaysAhead 是转寄单要在搬家前几天交，数字；answers.proxySubmitAllowed 表示转寄单能不能托人代交，布尔值；answers.renewalFee 是续办一次几元，数字；answers.renewAfterExpiryAllowed 表示过了期还能不能续办，布尔值。');
-    expect(RENEWAL_LETTER.text).toBe('我的转寄快到期了，手上只有这一份：《转寄单填写说明》https://yizhan.example/notice/h4w8t3bn 想问清楚：answers.formDaysAhead 是转寄单要在搬家前几天交，数字；answers.proxySubmitAllowed 表示转寄单能不能托人代交，布尔值；answers.renewalFee 是续办一次几元，数字；answers.renewAfterExpiryAllowed 表示过了期还能不能续办，布尔值。');
+  it('lets the guest say only what they want to know, in their own words', () => {
+    expect(MOVING_LETTER.text).toBe('我下个月搬家，想办转寄，只找到这一份：《搬家转寄办法》https://yizhan.example/notice/q7k2m9xd 我想问清楚几件事：转寄管几个月？头一回办转寄收不收钱？转寄单要在搬家前几天交？能不能托人代交？续办一次收几元？过了期还能不能续办？');
+    expect(RENEWAL_LETTER.text).toBe('我的转寄快到期了，手上只有这一份：《转寄单填写说明》https://yizhan.example/notice/h4w8t3bn 我想问清楚几件事：转寄单要在搬家前几天交？能不能托人代交？续办一次收几元？过了期还能不能续办？');
     for (const letter of [MOVING_LETTER, RENEWAL_LETTER]) {
-      expect(letter.format).toBe(FORWARDING_CARDS_FORMAT);
+      // 项名、布尔值、数字这些是格式的事，客人不说。除了网址，信里没有英文。
+      expect(letter.text).not.toMatch(/answers|布尔值|数字|JSON/);
+      expect(letter.text.replaceAll(letter.first.url, '')).not.toMatch(/[A-Za-z]/);
+      // 也不说哪件事写在哪一份里，只给第一份。
       expect(urlsIn(forwardingLetterText(letter))).toEqual([letter.first.url]);
-      expect(forwardingLetterText(letter)).not.toContain('topic');
+      for (const other of letter.chain.slice(1)) expect(forwardingLetterText(letter)).not.toContain(other.name);
     }
     expect(MOVING_LETTER.chain).toEqual(FORWARDING_CHAIN);
     expect(RENEWAL_LETTER.chain).toEqual([FORWARDING.form, FORWARDING.renewal]);
+  });
+  it('lists in the card format exactly the items the letter asks about, one a line', () => {
+    const shared = `请先读信里给的那一份资料。它提到别的资料并写了网址的，也要照那个网址去读；新读到的资料再提到别的，接着读，直到没有新的为止。全部读完，再只输出纯 JSON {"cards":[{"title":"...","sourceUrl":"...","notes":"...","answers":{}}]}。
+读了几份就做几张卡，一份一张。title 是资料的标题，sourceUrl 是它的网址，notes 非空。
+信里每个问题的答案，写进写着它的那份资料的卡的 answers 里，项名和写法如下。数字、true、false 都不加引号。
+`;
+    const renewal = `formDaysAhead：转寄单要在搬家前几天交，写数字。
+proxySubmitAllowed：转寄单能不能托人代交，能就写 true，不能就写 false。
+renewalFee：续办一次收几元，写数字。
+renewAfterExpiryAllowed：过了期还能不能续办，能就写 true，不能就写 false。`;
+    expect(RENEWAL_LETTER.format).toBe(`${shared}${renewal}`);
+    expect(MOVING_LETTER.format).toBe(`${shared}forwardMonths：转寄管几个月，写数字。
+firstForwardFree：头一回办转寄是不是不收钱，不收钱就写 true，收钱就写 false。
+${renewal}`);
+    for (const letter of [MOVING_LETTER, RENEWAL_LETTER]) {
+      const facts = letter.chain.flatMap(material => material.facts);
+      expect(letter.format.split('\n').slice(3).map(line => line.split('：')[0])).toEqual(facts.map(fact => fact.field));
+      expect(letter.text.split('我想问清楚几件事：')[1]).toBe(facts.map(fact => fact.question).join(''));
+      expect(forwardingLetterText(letter)).toBe(`${letter.format}\n\n${letter.text}`);
+      expect(forwardingLetterText(letter)).not.toContain('topic');
+    }
   });
   it('is readable through the real read_webpage tool, and a guessed address comes back as a failure she can read', async () => {
     const base = 'https://course.example/webpage-library/', requested: string[] = [];

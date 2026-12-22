@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { VERSIONS, TOOL_LOOP_FIXED_LIMITS } from '@agent-learning/contracts';
 import { compile } from '../../authoring/src';
 import { createCapabilityRegistry } from '../../capabilities/src';
-import { buildLoopRewardTemplate, importCallToolsToBuildLoop, callToolsLevel, advanceBuildLoopSolution, BUILD_LOOP_PROMPTS, FORWARDING, RENEWAL_LETTER, buildLoopInput, buildLoopInputProblem, buildLoopLevel, buildLoopRules, buildLoopSkeleton, forwardingLetterText, getCourse, knowledgeCardsForDisplay, parseKnowledgeCards } from '../src';
+import { buildLoopRewardTemplate, importCallToolsToBuildLoop, callToolsLevel, BUILD_LOOP_PROMPTS, FORWARDING, LOOP_LETTERS, RENEWAL_LETTER, buildLoopInput, buildLoopInputProblem, buildLoopLevel, buildLoopRules, buildLoopSkeleton, forwardingLetterText, getCourse, knowledgeCardsForDisplay, parseKnowledgeCards } from '../src';
 import { prepareEvaluation } from '../../evaluation/src';
 import { describeChatBinding } from '../../integrations/src';
 import { createCourseRegistration } from '../server';
@@ -20,45 +20,43 @@ describe('build-loop public course boundary', () => {
     expect(buildLoopLevel.authoring.rules.limits.maxModelCalls).toBe(6);
     expect(registration.catalog.getLevel('fifth-level', '1.0.0')).toBeUndefined();
   });
-  it.each([1, 2, 3] as const)('keeps round %i initially incomplete; explicit connections compile', round => {
-    const skeleton = buildLoopSkeleton(round); const rules = buildLoopRules(round);
+  it('keeps the skeleton initially incomplete; explicit connections compile', () => {
+    const skeleton = buildLoopSkeleton(), rules = buildLoopRules();
     expect(compile(skeleton, rules, capabilities, { baseline: skeleton }).ok).toBe(false);
-    const solved = solvedBuildLoop(round);
-    expect(compile(solved, rules, capabilities, { baseline: skeleton }).ok).toBe(true);
+    expect(skeleton.agents[0]!.flow.nodes.find(node => node.id === 'has-requests')!.inputs).toEqual({});
+    expect(compile(solvedBuildLoop(), rules, capabilities, { baseline: skeleton }).ok).toBe(true);
   });
-  it('preserves round1 nodes/edges into round2 and migrates the learned nodes into a minimal actual loop', () => {
-    const first = solvedBuildLoop(1), second = advanceBuildLoopSolution(first, 2), third = advanceBuildLoopSolution(second, 3);
-    for (const item of first.agents[0]!.flow.nodes) expect(second.agents[0]!.flow.nodes).toContainEqual(item);
-    for (const item of first.agents[0]!.flow.edges) expect(second.agents[0]!.flow.edges).toContainEqual(item);
-    expect(second.agents[0]!.flow.nodes.find(node => node.id === 'continue')!.inputs).toEqual({});
-    for (const id of ['messages', 'call', 'requests', 'execute', 'append', 'finish', 'continue']) expect(third.agents[0]!.flow.nodes.some(node => node.id === id)).toBe(true);
-    expect(third.agents[0]!.flow.nodes).toHaveLength(12);
-    expect(third.agents[0]!.flow.edges).toContainEqual({ from: 'execute', exit: 'next', to: 'append' });
-    expect(third.agents[0]!.flow.nodes.find(node => node.id === 'has-requests')!.inputs).toEqual({});
+  it('练习两轮：第 1 轮是寄厚信的信，第 2 轮是续办的信，都从新问题开始', () => {
+    expect(BUILD_LOOP_PROMPTS).toEqual({ 1: LOOP_LETTERS.mailing.text, 2: LOOP_LETTERS.renewal.text });
+    for (const round of [1, 2] as const) {
+      const input = buildLoopInput(round);
+      expect(input.messages.map(message => message.role)).toEqual(['system', 'user']);
+      expect(input.messages[1]!.content).toBe(BUILD_LOOP_PROMPTS[round]);
+      expect(buildLoopInputProblem(input, round === 2 ? 'evaluation' : 'teaching')).toBeUndefined();
+    }
   });
   it.each([2, 4, 6])('resolves %i model calls identically in rule/profile without changing fixed limits', maxModelCalls => {
-    const registration = createCourseRegistration(); const input = buildLoopInput(3, { maxModelCalls });
+    const registration = createCourseRegistration(); const input = buildLoopInput(2, { maxModelCalls });
     const profile = registration.resolveProfile(buildLoopLevel, input, 'evaluation');
     expect(profile.ok && profile.value.limits).toEqual({ ...TOOL_LOOP_FIXED_LIMITS, maxModelCalls });
-    expect(buildLoopRules(3, maxModelCalls).limits).toEqual({ ...TOOL_LOOP_FIXED_LIMITS, maxModelCalls });
+    expect(buildLoopRules(maxModelCalls).limits).toEqual({ ...TOOL_LOOP_FIXED_LIMITS, maxModelCalls });
   });
   it.each([1, 7, 2.5, '4'])('rejects invalid model choice %s', maxModelCalls => {
-    const input = buildLoopInput(3); input.task.maxModelCalls = maxModelCalls;
+    const input = buildLoopInput(2); input.task.maxModelCalls = maxModelCalls;
     expect(buildLoopInputProblem(input)).toBeDefined();
     expect(createCourseRegistration().resolveProfile(buildLoopLevel, input, 'evaluation').ok).toBe(false);
   });
-  it('rejects purpose spoof, history, extra limit fields and third-round reused source', () => {
+  it('rejects purpose spoof, history, extra limit fields and unknown rounds', () => {
     expect(buildLoopInputProblem(buildLoopInput(1), 'evaluation')).toBeDefined();
-    expect(buildLoopInputProblem(buildLoopInput(3), 'teaching')).toBeDefined();
-    const injected = buildLoopInput(3); injected.task.maxToolCalls = 99; expect(buildLoopInputProblem(injected)).toBeDefined();
-    const reused = buildLoopInput(3); reused.task.sourceRunId = 'old'; expect(buildLoopInputProblem(reused)).toBeDefined();
-    const fake = buildLoopInput(3); fake.messages.push({ role: 'assistant', content: '已读取' }); expect(buildLoopInputProblem(fake)).toBeDefined();
-    expect(() => buildLoopInput(2)).toThrow(/requires/);
+    expect(buildLoopInputProblem(buildLoopInput(2), 'teaching')).toBeDefined();
+    const injected = buildLoopInput(2); injected.task.maxToolCalls = 99; expect(buildLoopInputProblem(injected)).toBeDefined();
+    const extra = buildLoopInput(2); extra.task.round = 3; expect(buildLoopInputProblem(extra)).toBeDefined();
+    const fake = buildLoopInput(2); fake.messages.push({ role: 'assistant', content: '已读取' }); expect(buildLoopInputProblem(fake)).toBeDefined();
   });
   it('freezes effective rule/profile/program/prepared/snapshot budgets and includes measurement policy', () => {
     const registration = createCourseRegistration(); const level = buildLoopLevel;
     for (const maximum of [2, 4, 6]) {
-      const fixedInput = buildLoopInput(3, { maxModelCalls: maximum }); const solution = solvedBuildLoop(3);
+      const fixedInput = buildLoopInput(2, { maxModelCalls: maximum }); const solution = solvedBuildLoop();
       const p = registration.resolveProfile(level, fixedInput, 'evaluation'); const a = registration.resolveAuthoring!(level, solution, fixedInput);
       if (!p.ok || !a.ok) throw new Error('expected server boundary');
       const result = prepareEvaluation({ solution, baseline: a.value.baseline, rules: a.value.rules, capabilities, fixedInput, profile: p.value, bindingDescriptions: solution.bindings.flatMap(binding => binding.kind === 'model' ? [describeChatBinding(binding)] : []) });
@@ -74,9 +72,9 @@ describe('build-loop public course boundary', () => {
   });
   it('imports selected old configuration without history and exposes the intended reward graph for an isolated receiver', () => {
     const old = structuredClone(callToolsLevel.starter.template); const inherited = importCallToolsToBuildLoop(old);
-    expect(inherited.bindings).toEqual(old.bindings); expect(inherited.agents[0]!.flow.nodes.find(node => node.id === 'append')!.inputs).toEqual({});
+    expect(inherited.bindings).toEqual(old.bindings); expect(inherited.agents[0]!.flow.nodes.find(node => node.id === 'save-history')!.inputs).toEqual({});
     expect(buildLoopInput(1).messages).not.toContainEqual({ role: 'assistant', content: 'old notes' });
-    const reward = buildLoopRewardTemplate(solvedBuildLoop(3));
+    const reward = buildLoopRewardTemplate(solvedBuildLoop());
     expect(reward.agents[0]!.flow.nodes[0]!.kind).toBe('tool.loop');
     expect(reward.agents[0]!.flow.edges).toEqual([{ from: 'loop', exit: 'done', to: 'finish' }]);
     expect(reward.agents[0]!.flow.nodes[1]!.inputs.value).toEqual({ kind: 'output', nodeId: 'loop', port: 'result' });
@@ -85,7 +83,7 @@ describe('build-loop public course boundary', () => {
   });
   it('does not unlock identifiers or output budget through editable model fields', () => {
     for (const change of [ (s: ReturnType<typeof solvedBuildLoop>) => { s.bindings[0]!.bindingId = 'other'; }, (s: ReturnType<typeof solvedBuildLoop>) => { s.agents[0]!.flow.nodes.find(node => node.id === 'call')!.config.maxOutputTokens = 9999; } ]) {
-      const solution = solvedBuildLoop(3); change(solution); expect(compile(solution, buildLoopRules(3), capabilities, { baseline: buildLoopSkeleton(3) }).ok).toBe(false);
+      const solution = solvedBuildLoop(); change(solution); expect(compile(solution, buildLoopRules(), capabilities, { baseline: buildLoopSkeleton() }).ok).toBe(false);
     }
   });
   it('parses exact answers without array-order scoring and uses trusted page titles', () => {
@@ -98,7 +96,7 @@ describe('build-loop public course boundary', () => {
     for (const card of value.cards) Object.assign(card.answers, { formDaysAhead: 2, proxySubmitAllowed: false, renewalFee: 2, renewAfterExpiryAllowed: false, extra: 'x' });
     expect(parseKnowledgeCards(JSON.stringify(value)).ok).toBe(true);
     expect(parseKnowledgeCards(JSON.stringify({ cards: value.cards.map(card => ({ ...card, topic: 'anything' })) })).ok).toBe(true);
-    expect(forwardingLetterText(RENEWAL_LETTER)).toBe(BUILD_LOOP_PROMPTS[3]);
+    expect(forwardingLetterText(RENEWAL_LETTER)).toBe(BUILD_LOOP_PROMPTS[2]);
   });
   it.each(['wrong-days', 'wrong-proxy', 'wrong-fee', 'wrong-expiry', 'quoted-number', 'answers-on-wrong-card', 'empty-notes', 'duplicate-source', 'other-source', 'bad-json', 'fenced-json'])('rejects %s cards', kind => {
     const value = correctCards();

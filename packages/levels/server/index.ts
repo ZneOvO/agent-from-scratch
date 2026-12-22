@@ -34,7 +34,6 @@ export interface BackendLevelPackage {
   public: PublicLevelPackage; environment: TaskEnvironment; judge: Judge;
   profile: ExecutionProfile;
   resolveAuthoring?: NonNullable<ApplicationRegistration['resolveAuthoring']>;
-  validateRetainedInput?: NonNullable<ApplicationRegistration['validateRetainedInput']>;
   resolveCases(input: FixedInput, purpose: RunPurpose): Result<CasePlan[]>;
   /** 旧预算（单次回复 4096）时用的那一份包。只有第五关有：它开放时用的是旧预算，没写明预算的方案按它算。 */
   legacyBudget?: () => BackendLevelPackage;
@@ -103,10 +102,6 @@ export function createCourseRegistration(options: { packages?: readonly BackendL
     resolveAuthoring(level, solution, input, budgetPolicy) {
       const entry = find(level.id, level.version, budgetPolicy);
       return entry?.resolveAuthoring ? entry.resolveAuthoring(level, solution, input) : { ok: true, value: { baseline: structuredClone(level.starter.template), rules: structuredClone(level.authoring.rules) } };
-    },
-    validateRetainedInput(level, input, source) {
-      const entry = find(level.id, level.version);
-      return entry?.validateRetainedInput ? entry.validateRetainedInput(level, input, source) : { ok: true, value: null };
     },
     resolveProfile(level, input, purpose, budgetPolicy) {
       const entry = find(level.id, level.version, budgetPolicy); if (!entry) return fail('LEVEL_UNREGISTERED', '关卡尚未发布。');

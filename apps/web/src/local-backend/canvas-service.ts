@@ -10,7 +10,7 @@ import type { IntegrationHost } from '../../../../packages/integrations/src';
 import { canvasFixedInput, canvasLevelNumber, getCanvasTask, getCanvasTaskSet, CANVAS_EVALUATOR_VERSION, CANVAS_TASKSET_VERSION, CANVAS_LEVEL_IDS } from '../../../../packages/levels/src/canvas-tasks';
 import { publishedPackages, canvasBudgetLimits, canvasPolicyForLimits } from '../../../../packages/levels/src';
 import { dependency } from '../../../../packages/levels/server';
-import { gradeCanvasRun, canvasReturnedHistory } from '../../../../packages/evaluation/src/canvas';
+import { gradeCanvasRun } from '../../../../packages/evaluation/src/canvas';
 import type { CredentialVault } from './credential-vault';
 import { canvasDigest, type CanvasSnapshot, type CanvasStore, type CanvasStoredRun } from './store';
 
@@ -61,18 +61,7 @@ export class CanvasService {
     }
     if (body.target.round > set.teachingRounds) throw new CanvasFault('TEACHING_ROUND', '这一关没有这一轮练习。');
     const target = structuredClone(body.target);
-    if (body.levelId === 'build-loop' && target.round === 2) {
-      if (!target.sourceRunId) throw new CanvasFault('TEACHING_SOURCE_REQUIRED', '第 2 轮练习要接着第 1 轮通过的那次运行来做。请先通过第 1 轮练习。');
-      const source = await this.options.store.get(target.sourceRunId);
-      if (!source?.payload || source.status !== 'completed' || source.snapshot.levelId !== body.levelId || source.snapshot.target.kind !== 'teaching' || source.snapshot.target.round !== 1) throw new CanvasFault('TEACHING_SOURCE_INVALID', '找不到第 1 轮练习的完整运行记录。请重新做第 1 轮练习。', 409);
-      const result = await this.options.store.judgment(target.sourceRunId);
-      if (!result?.teachingPassed || gradeCanvasRun(source.payload, null).outcome !== 'success') throw new CanvasFault('TEACHING_SOURCE_INVALID', '第 1 轮练习还没有通过，或者它的运行记录不完整。请先通过第 1 轮练习。', 409);
-      const saved = canvasReturnedHistory(source.payload);
-      if (!saved || (target.history.length > 0 && canonical(saved) !== canonical(target.history))) throw new CanvasFault('TEACHING_HISTORY_MISMATCH', '第 2 轮练习的历史消息要和第 1 轮实际得到的消息完全一样。', 409);
-      target.history = saved;
-    } else if (target.sourceRunId) throw new CanvasFault('TEACHING_SOURCE_SCOPE', '只有第四关的第 2 轮练习可以接着上一轮的运行。');
     const input = canvasFixedInput(target.currentInput, target.history);
-    if (target.sourceRunId) input.task.sourceRunId = target.sourceRunId;
     return { input, target };
   }
   async compile(sessionId: string, body: CanvasCompileRequest) {

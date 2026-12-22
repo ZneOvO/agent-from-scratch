@@ -13,7 +13,7 @@ const fixtures: Harness[] = [];
 afterEach(async () => { for (const h of fixtures.splice(0)) { await h.close(); await h.remove(); } });
 async function setup(options: Parameters<typeof fixtureCanvasService>[0] = {}) { const h = await fixtureCanvasService(options); fixtures.push(h); return h; }
 const teach = teachFixtureCanvas;
-const caseRequest = (h: Harness, levelId: string, caseId: string, value = fixtureCanvas(levelId)) => h.request(levelId, { kind: 'case', taskSetVersion: '10.0.0', caseId }, value);
+const caseRequest = (h: Harness, levelId: string, caseId: string, value = fixtureCanvas(levelId)) => h.request(levelId, { kind: 'case', taskSetVersion: '11.0.0', caseId }, value);
 
 describe('trusted persistent canvas Run and four public tasks', () => {
   it('runs all 1/1/1/1 tasks, accumulates only this method and evaluates with zero external calls', async () => {
@@ -44,10 +44,10 @@ describe('trusted persistent canvas Run and four public tasks', () => {
     expect(await db.count('accepted')).toBe(4); expect(await db.count('completions')).toBe(4); db.close();
   });
   it('unlocks practice rounds one by one, lets the final task go first, and never unlocks on the final teaching round', async () => {
-    // 第四关也不用先做完练习；但三轮练习还是一轮一轮来。
+    // 第四关也不用先做完练习；但两轮练习还是一轮一轮来。
     const h = await setup(); await unlockFixturePrerequisites(h, 'build-loop');
     expect((await h.service.teachingProgress('build-loop')).readyForCases).toBe(true);
-    await expect(h.service.start(h.sessionId, h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_CHAIN_TWO.input.task.currentInput), history: [] }))).rejects.toMatchObject({ code: 'TEACHING_ROUND_LOCKED' });
+    await expect(h.service.start(h.sessionId, h.request('build-loop', { kind: 'teaching', round: 2, currentInput: String(LOOP_CHAIN_TWO.input.task.currentInput), history: [] }))).rejects.toMatchObject({ code: 'TEACHING_ROUND_LOCKED' });
     await teach(h, 'build-loop');
     expect((await h.service.teachingProgress('build-loop')).readyForCases).toBe(true);
     expect((await h.service.lastPassedExecution(h.sessionId, FIXTURE_WORKSPACE, 'build-loop')).completion).toBeNull();
@@ -91,8 +91,8 @@ describe('trusted persistent canvas Run and four public tasks', () => {
   });
   it('makes start idempotent, checks expected identities, and keeps layout and task selection outside method identity', async () => {
     const h = await setup(); await teach(h, 'build-loop');
-    // 第三轮练习（两份资料）和正式题（三份资料）用同一张图：方案相同，输入不同。
-    const body = h.request('build-loop', { kind: 'teaching', round: 3, currentInput: String(LOOP_CHAIN_TWO.input.task.currentInput), history: [] }), before = h.counts();
+    // 第 2 轮练习（两份资料）和正式题（三份资料）用同一张图：方案相同，输入不同。
+    const body = h.request('build-loop', { kind: 'teaching', round: 2, currentInput: String(LOOP_CHAIN_TWO.input.task.currentInput), history: [] }), before = h.counts();
     const [a, b] = await Promise.all([h.service.start(h.sessionId, body), h.service.start(h.sessionId, body)]); await h.service.drain();
     expect(a.handle.runId).toBe(b.handle.runId);
     const run = await h.service.getRun(h.sessionId, FIXTURE_WORKSPACE, a.handle.runId);
@@ -118,7 +118,7 @@ describe('trusted persistent canvas Run and four public tasks', () => {
       behavior.answer = undefined; delete behavior.toolUrl; await teach(h, levelId);
       for (const task of getCanvasTaskSet(levelId)!.cases) {
         let value = fixtureCanvas(levelId);
-        if (levelId === 'build-loop') value = fixtureUnrolledGraph(3);
+        if (levelId === 'build-loop') value = fixtureUnrolledGraph();
         else if (levelId === 'call-tools') behavior.toolUrl = STATION_CABINET.mailing.url;
         else behavior.answer = () => levelId === 'connect-model' ? '' : JSON.stringify({ destination: '河湾', timesPerWeek: 3, lettersPerTime: 2, reminders: ['a', 'b', 'c'] });
         const run = await h.run(caseRequest(h, levelId, task.caseId, value));
@@ -155,6 +155,38 @@ describe('trusted persistent canvas Run and four public tasks', () => {
     expect(gradeCanvasRun(missing, getCanvasTaskSet('build-loop')!.cases[0]!).outcome).toBe('inconclusive');
     expect((await h.evaluate(run.runId)).judgment.outcome).toBe('success');
   });
+  it('第四关看完再回：取回来、绕回去、写了回信就过；差在哪一步，就只说哪一步', async () => {
+    const behavior: FixtureBehavior = {}, h = await setup({ behavior }); await unlockFixturePrerequisites(h, 'build-loop');
+    const { url } = STATION_CABINET.mailing;
+    const judge = async (graph = fixtureCanvas('build-loop')) => {
+      const run = await h.run(h.request('build-loop', { kind: 'teaching', round: 1, currentInput: TOOL_LETTERS.mailing.text, history: [] }, graph)); expect(run.status, JSON.stringify(run.report?.diagnostics)).toBe('completed');
+      const before = h.counts(), { judgment } = await h.evaluate(run.runId); expect(h.counts()).toEqual(before);
+      return { outcome: judgment.outcome, passed: judgment.teachingPassed, summary: judgment.summary, codes: judgment.diagnostics.map(d => d.code), calls: run.report!.calls.map(call => call.kind) };
+    };
+    // 没去取就回了信。
+    behavior.toolPlan = () => [];
+    expect(await judge()).toMatchObject({ outcome: 'failure', codes: ['REPLY_WITHOUT_READING'], summary: '这一次她没去取《寄信须知》就回了信。再点“运行”试一次；还是这样，看看“工具定义”接到 LLM Call 没有。' });
+    delete behavior.toolPlan;
+    // 取了，可还是第三关的接法：没有循环历史，Tool Use 做完就结束了。（有循环历史、只是“继续”没接，开跑前就拦下了。）
+    const once = fixtureCanvas('call-tools'); once.edges = [...once.edges.filter(edge => edge.id !== 'tool-output'), canvasEdge('call-output', 'call', 'text', 'output', 'text'), canvasEdge('fetch', 'call', 'next', 'tool', 'enter', 'control'), canvasEdge('end', 'tool', 'next', 'output', 'enter', 'control')];
+    expect(await judge(once)).toMatchObject({ outcome: 'failure', codes: ['REPLY_NOT_CALLED_AGAIN'], summary: '资料取回来了，可没人再叫她一次。看看 Tool Use 的“继续”接到循环历史的“再次执行”没有。', calls: ['model', 'tool'] });
+    // 绕回去了，可“新增上下文”接的是别的消息，取回的资料她没看到。
+    const blind = fixtureCanvas('build-loop'); blind.edges = blind.edges.map(edge => edge.id === 'append-history' ? canvasEdge('append-history', 'compose', 'messages', 'history', 'update') : edge);
+    behavior.toolPlan = body => body.messages.filter(message => message.role === 'user').length > 1 ? [] : [url];
+    expect(await judge(blind)).toMatchObject({ outcome: 'failure', codes: ['REPLY_NOT_SHOWN'], summary: '她又被叫了一次，可消息里没有取回的资料。看看“新增上下文”那根线接上没有。' });
+    // 取的是别的，《寄信须知》没读到。
+    behavior.toolPlan = body => fixtureAskedUrls(body).length ? [] : [STATION_CABINET.parcels.url];
+    expect(await judge()).toMatchObject({ outcome: 'failure', codes: ['CHAIN_PAGE_MISSING'], summary: '《寄信须知》这次没有读到。它的网址就在信里。' });
+    // 多猜了一个不存在的网址，不挡。回信里没写“20 克”，也算过：数字对不对不核对。
+    behavior.toolPlan = body => fixtureAskedUrls(body).length ? [] : [url, 'https://yizhan.example/notice/guess0000'];
+    expect(await judge()).toMatchObject({ outcome: 'success', passed: true, codes: [], calls: ['model', 'tool', 'tool', 'model'] });
+    // 同一份读了两遍，不扣。
+    behavior.toolPlan = body => fixtureAskedUrls(body).length >= 2 ? [] : [url];
+    expect(await judge()).toMatchObject({ outcome: 'success', codes: [], calls: ['model', 'tool', 'model', 'tool', 'model'] });
+    // 最后那次回复是空的，不算回了信。
+    behavior.toolPlan = undefined; behavior.answer = body => fixtureAskedUrls(body).length ? '' : null;
+    expect((await judge()).outcome).toBe('failure');
+  }, 120_000);
   it('第四关顺着查：猜错一个网址不挡，卡上多写不扣；一次要齐、少读一份、卡写错都不过', async () => {
     const behavior: FixtureBehavior = {}, h = await setup({ behavior }); await teach(h, 'build-loop');
     const urls = FORWARDING_CHAIN.map(page => page.url), all = Object.fromEntries(FORWARDING_CHAIN.flatMap(page => page.facts.map(fact => [fact.field, fact.answer])));
@@ -189,7 +221,7 @@ describe('trusted persistent canvas Run and four public tasks', () => {
     behavior.answer = body => { const text = plain(body); return text === null ? null : '```json\n' + text + '\n```'; };
     expect((await judge()).codes).toEqual(['CARDS_JSON']);
   }, 120_000);
-  it('retains complete long tool bodies for round-two continuation and all three-page chain context', async () => {
+  it('retains complete long tool bodies through both practice rounds and the three-page chain', async () => {
     const h = await setup({ behavior: { pageTextCharacters: 45_000 } }); await teach(h, 'build-loop');
     const run = await h.run(caseRequest(h, 'build-loop', 'loop-chain-three'));
     expect(run.status, JSON.stringify(run.report?.diagnostics)).toBe('completed'); expect((await h.evaluate(run.runId)).judgment.outcome).toBe('success');
