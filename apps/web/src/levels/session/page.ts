@@ -2,6 +2,7 @@
 // 轮次、主题、接线范围、交付要选哪几次运行，都在关卡定义里（packages/levels/src/session-level.ts），这里不重复。
 // 页面的骨架（课程、接线、会话、作品与评测四页）由 SessionWorkspace 统一提供。
 import type { ComponentType } from 'react';
+import type { RunStep } from './run-steps';
 import type { AnniversaryRound, AnniversarySetId, HelperCard, MemoryTool, Message, ProjectDraftId, RoundLock, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
 import type { WorkspaceServices } from '../../WorkspaceApp';
 import type { SessionControl } from '../../local-backend/session-control';
@@ -55,7 +56,12 @@ export interface SessionProgress {
 export interface ContextLesson {
   readonly compactFromRound: number; readonly compareRound: number; readonly thresholdFromRound: number;
   readonly trials: readonly { readonly title: string; readonly options: CompactionOptions }[];
-  checklist(messages: readonly Message[]): { label: string; kept: boolean }[];
+  /** archive 给了，就连“下一份资料的地址”一起核对（只有一份一份接着读的关卡才有这一条）。 */
+  checklist(messages: readonly Message[], archive?: SessionArchive): { label: string; kept: boolean }[];
+  /** “这一趟的台阶”上，一个网页地址写成什么（例如《值班日志（二）》）。不认识就不写。 */
+  readLabel?(url: string): string | null;
+  /** 台阶下面照记录写的那一句话。没什么可说就是 null。 */
+  runSentence?(archive: SessionArchive, steps: readonly RunStep[]): string | null;
 }
 /** 用 Skill 的关卡才有：多一个“Skill”页，设置里从哪一轮起加 read_skill，第几轮的课程页放对照表。 */
 export interface SkillLesson {

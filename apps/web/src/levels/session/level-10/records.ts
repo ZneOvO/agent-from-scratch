@@ -87,12 +87,15 @@ function herInputs(archive: SessionArchive, runId: string): number[] {
 const windowOf = (archive: SessionArchive, runId: string) => runLimits(archive, runId)?.contextWindowTokens ?? null;
 const percentOf = (value: number, total: number) => `百分之 ${Math.round((value / total) * 100)}`;
 
-/** 导入那次跑完：她读了几本，最后一次打电话时工作台用了多少、窗口多大；超出窗口写读到第几本停下（细案第九节导入）。 */
+/** 导入那次跑完：她读了几本，最后一次打电话时工作台用了多少、窗口多大；超出窗口写读到第几本停下；半路自己收了桌子写收了几次（细案第九节导入）。 */
 export function introSeen(archive: SessionArchive, report: RunReport): string {
   const read = booksRead(archive, report.runId), inputs = herInputs(archive, report.runId), window = windowOf(archive, report.runId);
   const last = inputs.at(-1) ?? null, most = inputs.length ? Math.max(...inputs) : null;
   const usage = last === null ? '' : `最后一次打电话时工作台用了 ${thousands(last)} token${window ? `，窗口是 ${thousands(window)}` : ''}。`;
+  // 第六关起每次叫她之前都检查用量：她可能读到快满，自己收了桌子，三本读完了，可是原文换成了便签（第六关新细案第十节）。
+  const tidied = (archive.context?.compactions ?? []).filter(record => record.runId === report.runId && record.trigger === 'automatic').length;
   let head: string;
+  if (tidied && !overflowed(report) && read.length) return `她这次读了 ${read.length} 本：${bookNames(read)}。读到快满，她照第六关的办法自己收了 ${tidied} 次桌子，前面读的原文换成了便签。${usage}便签上只有大意，可这封信要的是“提了几次”，写成便签就数不清了。`;
   if (overflowed(report)) head = `她这次读了 ${read.length} 本${read.length ? `：${bookNames(read)}` : ''}。读到第 ${Math.max(read.length, 1)} 本，工作台满了，这趟停下。${usage}`;
   else if (!read.length) head = `这次她一本也没读。${usage}`;
   else {

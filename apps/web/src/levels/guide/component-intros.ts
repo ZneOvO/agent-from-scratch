@@ -187,7 +187,7 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   },
   'context.check': {
     title: '检查用量',
-    like: '看看桌子快满了没有。每次运行开始时看上一次真实的用量，超过阈值就先压缩再开工。',
+    like: '看看桌子快满了没有。每次叫模型之前看上一次真实的用量，超过阈值就先压缩，再接着做。',
     takes: [],
     takesNone: '不用接。它自己看上一次的用量。',
     gives: [

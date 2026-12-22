@@ -11,6 +11,8 @@ import { createSessionLevelPackage } from '../../../packages/levels/server/sessi
 import type { DeliveryRule } from '../../../packages/evaluation/src/delivery-check';
 
 export const COMPACTION_WINDOW = 1000;
+/** 这一关的窗口只有 1,000，“保留近期内容”用 600：课程的默认值 1,600 比整个窗口还大，那样就没有旧内容可压了。 */
+const KEEP_RECENT_TOKENS = 600;
 export const COMPACTION_INSTRUCTIONS = '把上面的对话整理成一份摘要，不超过 1,200 字。';
 const ref = (id: string) => ({ id, version: '1.0.0' });
 const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeId, port });
@@ -30,7 +32,7 @@ export function compactionReference(source: SolutionSpec, round: number): Soluti
   const compose = flow.nodes.find(item => item.kind === 'messages.build' && !GROUP.includes(item.id))!;
   if (round >= 2) {
     if (!flow.nodes.some(item => item.id === 'context-read')) {
-      flow.nodes.push(node('context-read', 'context.read'), node('compact-read', 'context.read'), node('compact-split', 'context.split', {}, { keepRecentTokens: CONTEXT_BOUNDS.defaultKeepRecentTokens, keepUserMessages: false }), node('compact-prompt', 'system.prompt', {}, { text: COMPACTION_INSTRUCTIONS }, '2.0.0'), node('compact-messages', 'messages.build', {}, {}, '2.0.0'),
+      flow.nodes.push(node('context-read', 'context.read'), node('compact-read', 'context.read'), node('compact-split', 'context.split', {}, { keepRecentTokens: KEEP_RECENT_TOKENS, keepUserMessages: false }), node('compact-prompt', 'system.prompt', {}, { text: COMPACTION_INSTRUCTIONS }, '2.0.0'), node('compact-messages', 'messages.build', {}, {}, '2.0.0'),
         node('compact-call', 'llm.call', {}, { bindingId: 'model', maxOutputTokens: 4096, tools: [], requiredCapabilities: [] }, '2.0.0'), node('compact-update', 'context.update'));
       // 只给数据的组件不接执行线：组件群里只有写摘要到更新上下文这一根。
       edge('compact-call', 'compact-update');

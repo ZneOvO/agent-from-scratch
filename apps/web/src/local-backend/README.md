@@ -69,7 +69,7 @@
 | `lastUsage` | 上一次普通调用的用量：`inputTokens`、`outputTokens`、`estimatedInputTokens`（估的）、`runId`、`callId`。服务商没返回时前两个是 `null` |
 | `usedTokens` | 上一次的“输入 + 输出”。刚压缩完、刚换一份压缩时是 `null`，因为它量的不是现在这份上下文 |
 | `threshold` | `{ percent, tokens }`。主流程里没接“检查用量”就是 `null` |
-| `willCompact` | 下次运行开始时会不会先自动压缩 |
+| `willCompact` | 下一次叫模型之前会不会先自动压缩 |
 | `remainingTokens` | 离阈值还差多少。已经超过或不知道时是 `null` |
 | `compaction`、`canUndo` | 现在用的是哪份压缩；能不能撤销 |
 | `trials` | 试压缩的结果，按时间先后 |

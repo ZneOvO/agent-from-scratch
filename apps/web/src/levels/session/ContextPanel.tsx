@@ -1,5 +1,6 @@
 // “会话”里的上下文：教学窗口、现在用了多少、压缩、撤销、试两种设置。只有开了教学窗口的关卡才有。
-// 数字和“下次会不会自动压缩”都来自 controller.contextStatus()，和运行时用的是同一套规则。
+// 数字和“下一次叫她之前会不会先收桌子”都来自 controller.contextStatus()，和运行时用的是同一套规则。
+// “这一趟的台阶”照存下的运行记录列：最近一次运行里每次叫模型用了多少、半路在哪里压缩过。
 import { useMemo, useState } from 'react';
 import type { CompactionRecord, SessionArchive } from '@agent-learning/contracts';
 import { applyCompaction, CONTEXT_BOUNDS, ModelRequestSchema, reasoningText } from '@agent-learning/contracts';
@@ -8,10 +9,12 @@ import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import { ContextView } from '../../context/ContextView';
 import type { ContextCall } from '../../context/ContextView';
 import { formatTokens, withoutReasoning } from '../../context/context-usage';
+import { useDemo } from '../../demo/entry';
 import type { CompactionAttempt, SessionContextStatus } from '../../local-backend/context-status';
 import { HelpTip } from '../../ui/HelpTip';
 import type { ContextLesson } from './page';
 import { sameCompactionOptions } from './help';
+import { lastSteppedRun, runSteps } from './run-steps';
 import './context-panel.css';
 
 /** “现在”：下次运行会带上的内容。系统提示和工具定义沿用最近一次调用的。 */
@@ -37,12 +40,20 @@ export function ContextPanel({ archive, calls, status, attempt, lesson, round, d
   const now = useMemo(() => currentContext(archive, status), [archive, status]), all = useMemo(() => [...calls.map(call => ({ ...call, read: () => { const content = call.read(); return content && withoutReasoning(content); } })), now], [calls, now]);
   const thinks = useMemo(() => archive.history.messages.some(message => message.role === 'assistant' && reasoningText(message) !== ''), [archive]);
   const { compaction, usedTokens, windowTokens, threshold, remainingTokens, willCompact } = status;
+  const steps = useMemo(() => { const runId = lastSteppedRun(archive); return runId ? runSteps(archive, runId, windowTokens) : []; }, [archive, windowTokens]), sentence = steps.length ? lesson.runSentence?.(archive, steps) ?? null : null;
+  const about = status.estimated ? '约 ' : '', demo = Boolean(useDemo()?.active);
   const here = attempt?.sessionId === archive.session.agentSessionId ? attempt : undefined, empty = archive.history.groups.length === 0;
   if (empty && calls.length === 0) return null;
   return <ContextView calls={all} window={{ tokens: windowTokens, threshold }} {...(onMove ? { onMove } : {})}>
     {usedTokens !== null && usedTokens > windowTokens && <p className="context-next" data-tone="danger">放不下了：再接着运行，还会超出教学窗口停下来。先压缩。</p>}
     {thinks && <p className="context-note">模型的思考不算在教学窗口里，这里没有列出来。</p>}
-    {threshold && <p className="context-next">下次运行：{willCompact ? <><strong>会先自动压缩</strong>（上次用了 {formatTokens(usedTokens!)} token，超过 {formatTokens(threshold.tokens)}）</> : <><strong>不会自动压缩</strong>{remainingTokens !== null ? `（离阈值还差 ${formatTokens(remainingTokens)} token）` : '（刚压缩过，还没有新的用量）'}</>}</p>}
+    {threshold && <p className="context-next">{willCompact ? <>下一次叫她之前，<strong>会先收桌子</strong>（上次用了{about || ' '}{formatTokens(usedTokens!)} token，超过阈值 {formatTokens(threshold.tokens)}）</> : remainingTokens !== null ? <><strong>还差{about || ' '}{formatTokens(remainingTokens)} token 到阈值</strong>，下一次叫她之前不用收桌子。</> : usedTokens === null ? <>刚收过桌子，或者还没叫过她：还没有新的用量，下一次叫她之前不用收桌子。</> : <>超过了阈值 {formatTokens(threshold.tokens)}，可是没有旧内容可以收：下一次叫她之前不会收桌子。</>}</p>}
+    {steps.length > 0 && <section className="context-steps" aria-label="这一趟的台阶"><h4>这一趟的台阶<small>最近一次运行里，每次叫她递过去多少 token{demo && '。演示里的数是一个模型的，您的模型会不一样'}</small></h4>
+      <ol>{steps.map(step => { const read = step.readUrls.flatMap(url => lesson.readLabel?.(url) ?? []).join(''); return step.kind === 'call'
+        ? <li key={step.callId} data-over={step.over}><span>第 {step.number} 次</span><strong>{step.estimated ? '约 ' : ''}{formatTokens(step.tokens)}</strong>{read && <small>读了{read}</small>}{step.over && <small>放不下，停在这里</small>}</li>
+        : <li key={step.callId} data-tidy="true">{read && `读了${read}，`}收桌子：约 {formatTokens(step.before)} → 约 {formatTokens(step.after)}</li>; })}</ol>
+      {sentence && <p>{sentence}</p>}
+    </section>}
     {round >= lesson.compactFromRound && <div className="context-actions">
       <button className="primary" disabled={disabled || empty} onClick={onCompact}>压缩</button>
       <button disabled={disabled || !status.canUndo} onClick={onUndo}>撤销这次压缩</button>
@@ -73,7 +84,7 @@ function CompareTrials({ archive, status, lesson, disabled, open, onTry, onChoos
         <button disabled={disabled} onClick={() => onTry(value)}>{record ? '再试一次' : '试一次'}</button>
         {record && <div className="context-trial-result">
           <p><strong>约 {formatTokens(record.estimatedTokens.after)} token</strong>（整理前约 {formatTokens(record.estimatedTokens.before)}）</p>
-          <ul>{lesson.checklist(applyCompaction(archive.history.groups, record).messages).map(item => <li key={item.label} data-kept={item.kept}><span aria-hidden="true">{item.kept ? '✓' : '✗'}</span> {item.label}{!item.kept && '（丢了）'}</li>)}</ul>
+          <ul>{lesson.checklist(applyCompaction(archive.history.groups, record).messages, archive).map(item => <li key={item.label} data-kept={item.kept}><span aria-hidden="true">{item.kept ? '✓' : '✗'}</span> {item.label}{!item.kept && '（丢了）'}</li>)}</ul>
           <SummaryText record={record} />
           <button className={chosen ? '' : 'primary'} disabled={disabled || chosen} onClick={() => onChoose(record)}>{chosen ? '正在用这份' : '用这份'}</button>
         </div>}

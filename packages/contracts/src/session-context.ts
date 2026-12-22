@@ -8,7 +8,7 @@ import type { Message, ModelBinding, TokenUsage } from './model';
 import { RunReportSchema } from './runtime';
 import type { SessionExecutionIdentity, SessionMessageGroup } from './session';
 
-export const CONTEXT_BOUNDS = Object.freeze({ defaultKeepRecentTokens: 600, maxKeepRecentTokens: 3000, defaultThresholdPercent: 80, minThresholdPercent: 50, maxThresholdPercent: 95, maxSummaryCodePoints: 1900 });
+export const CONTEXT_BOUNDS = Object.freeze({ defaultKeepRecentTokens: 1_600, maxKeepRecentTokens: 3000, defaultThresholdPercent: 80, minThresholdPercent: 50, maxThresholdPercent: 95, maxSummaryCodePoints: 1900 });
 /** 摘要作为一条用户消息发送，开头固定是这一句。 */
 export const SUMMARY_PREFIX = '以下是之前对话的摘要：';
 export const summaryMessage = (summary: string): Message => ({ role: 'user', content: `${SUMMARY_PREFIX}\n${summary}` });
@@ -91,7 +91,7 @@ const compactionBody = z.strictObject({
   request: ModelRequestSchema, usage: TokenUsageSchema.nullable(),
 });
 export type CompactionDraft = z.infer<typeof compactionBody>;
-/** manual：点“压缩”；automatic：运行开始时自动压缩；trial：试压缩，选定以后才生效。 */
+/** manual：点“压缩”；automatic：叫模型之前检查用量超过阈值，自动压缩；trial：试压缩，选定以后才生效。 */
 export const CompactionTriggerSchema = z.enum(['manual', 'automatic', 'trial']);
 export type CompactionTrigger = z.infer<typeof CompactionTriggerSchema>;
 export const CompactionRecordSchema = compactionBody.extend({ trigger: CompactionTriggerSchema, createdAt: TimestampSchema });

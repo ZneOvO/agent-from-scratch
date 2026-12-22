@@ -3,14 +3,15 @@ import { STATION_CABINET, type StationCabinetMaterial } from './station-cabinet'
 import { BUILD_LOOP_PROMPTS } from './build-loop';
 import { MOVING_LETTER, RENEWAL_LETTER, forwardingLetterText, type ForwardingLetter } from './forwarding-chain';
 
+// 10.0.0：第六关换成“一份一份读到满”：暴雨夜的资料切成十三小份，一份引一份；每次叫模型之前都检查用量；第六关的教学窗口改成 12,000，一趟工具 16 次、叫模型 20 次（见 docs/plans/browser-only/level-06-redesign-spec.md）。第 1–4 关的题没变，版本号和后面的关共用，所以一起升。
 // 9.0.0：第四关换成“资料互相引用”：三份搬家转寄的资料一份引一份，信里只给第一份的网址；资料卡按 sourceUrl 认，不要 topic；读失败的那次不挡核对；Tool Use 每次回复的请求上限去掉了（见 docs/plans/browser-only/level-04-redesign-spec.md）。
 // 8.0.0：只给数据的组件不接执行线，系统按数据线排先后，起点自动定（见 docs/plans/learner-experience/wiring-and-groups-spec.md）。第四关任务 1 只接数据线，任务 2 只给做事的组件接 5 根执行线。
 // 7.0.0：第四关改成四个剧情任务，三轮练习加一道题；“两件事的资料卡”不再是正式题，只留作第 3 轮的核对标准。
 // 6.0.0：第三关改成四个剧情任务，两轮练习加一道题，第 1 轮只看她填的单子。
 // 5.0.0：第二关改成四个剧情任务，三轮练习加一道题，JSON 核对挪到第 3 轮。
 // 4.0.0：第一关改成三个剧情任务，最后一个当通关检验。3.0.0 是换成“AI 驿站”主线，2.0.0 是换主线以前的 Python 学习题。
-export const CANVAS_TASKSET_VERSION = '9.0.0' as const;
-export const CANVAS_EVALUATOR_VERSION = '9.0.0' as const;
+export const CANVAS_TASKSET_VERSION = '10.0.0' as const;
+export const CANVAS_EVALUATOR_VERSION = '10.0.0' as const;
 export const CANVAS_LEVEL_IDS = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'] as const;
 export type CanvasLevelId = typeof CANVAS_LEVEL_IDS[number];
 export interface CanvasTask {

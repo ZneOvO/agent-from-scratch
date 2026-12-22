@@ -1,6 +1,6 @@
 # 第六关 上下文与压缩：新细案（读到摆满为止）
 
-状态：**已确认**（2026-12-21）。第十四节的九件事项目负责人回复“都按建议”，都按建议做（[实施计划](implementation-plan.md) 9.27）。项目负责人同一天说了开工（“开工写第六关代码”），代码另开任务做。没连过真模型，要项目负责人在本地照第十三节甲量一次。
+状态：**已实现**（2026-12-21）。第十四节的九件事项目负责人回复“都按建议”，都按建议做（[实施计划](implementation-plan.md) 9.27）；同一天写完代码，现在的行为看[第六关文档](../../levels/06-context-and-compaction.md)，和本文不一样的地方记在实施计划的进度记录“2026-12-21 第六关重做：一份一份读到满”里。没连过真模型，要项目负责人在本地照第十三节量。
 
 依据：项目负责人 2026-12-21 的三句话：“如果用户更改了推理强度或是更换模型，我们的教学窗口还准吗”“就用循环的方案，这也很贴近我们的真实使用场景”“工具总次数……是不是该放宽”；[体验访谈记录](../learner-experience/experience-interview.md)第五节第 20 条（去掉每次回复的工具请求上限）；[第 5–8 关新形式细案](levels-05-08-redesign-spec.md)第二节的共用规则（照旧管用）和第五节（被这份文件取代）；[第六关细案](level-06-spec.md)（资料、判定、台词的出处）；[第六关校准记录](phase7-checklist.md)；[接线和合组细案](../learner-experience/wiring-and-groups-spec.md)；[第四关新细案](level-04-redesign-spec.md)（已确认，“资料互相引用”和“地址猜不出来”的写法照它；它的第十四节写明第六关一趟的次数在这份文件里单独定）。
 
@@ -556,7 +556,7 @@ import { readFileSync } from 'node:fs';
 const { BASE_URL, API_KEY, MODEL } = process.env;
 let chars = 0, tokens = 0;
 for (const name of ['log', 'letters', 'lines']) {
-  const text = JSON.parse(readFileSync(`apps/web/public/webpage-library/rain-night-${name}.json`, 'utf8')).textContent;
+  const text = readFileSync(`packages/levels/materials/rain-night/${name}.md`, 'utf8');
   const response = await fetch(`${BASE_URL}/chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${API_KEY}` },
@@ -581,6 +581,8 @@ BASE_URL=https://api.deepseek.com API_KEY=你的key MODEL=deepseek-chat node mea
 - 把“合计每字”对到第九节的表：落在 0.5–1.25 之间，窗口 12,000 就稳当；落在外面，窗口或者每份的大小要再调，调之前把数告诉项目负责人。
 
 脚本在云端只验过写法和取数（对着一个假的本地接口跑通了），没连过真的服务。
+
+2026-12-21 写完代码以后改了一处：脚本原来读网页库里三份整份的快照，那三份已经从网页库里拿掉（只留十三小份），现在改成读 `packages/levels/materials/rain-night/` 里的原文。原文多了几个 Markdown 记号，每字合多少差不到百分之一。
 
 ### 乙、做完以后：整关走一遍
 

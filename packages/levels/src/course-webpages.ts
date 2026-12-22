@@ -1,5 +1,5 @@
 import { FORWARDING_CHAIN } from './forwarding-chain';
-import { RAIN_NIGHT_MATERIALS, RAIN_NIGHT_PIECES, rainNightPieceMarkdown } from './rain-night';
+import { RAIN_NIGHT_PIECES, rainNightPieceMarkdown } from './rain-night';
 import { STATION_CABINET_MATERIALS } from './station-cabinet';
 import { YEAR_END_MATERIALS, YEAR_END_SLUGS } from './year-end';
 
@@ -16,10 +16,6 @@ export const originalMarkdown = (page: OriginalWebpage, raw: string): string => 
 export const ORIGINAL_WEBPAGES: readonly OriginalWebpage[] = Object.freeze([
   // 第六关“暴雨夜”：三份原文切成十三小份，一份引一份。原文不动，切法在 rain-night.ts。
   ...RAIN_NIGHT_PIECES.map(piece => ({ url: piece.url, material: `rain-night/${piece.material}.md`, writtenOn: '2026-12-21', cut: (markdown: string) => rainNightPieceMarkdown(piece, markdown) })),
-  // 旧的三个整份网页。第六关改成读十三小份以后拿掉。
-  { url: RAIN_NIGHT_MATERIALS.log.url, material: 'rain-night/log.md', writtenOn: '2026-12-15' },
-  { url: RAIN_NIGHT_MATERIALS.letters.url, material: 'rain-night/letters.md', writtenOn: '2026-12-15' },
-  { url: RAIN_NIGHT_MATERIALS.lines.url, material: 'rain-night/lines.md', writtenOn: '2026-12-15' },
   // 驿站资料柜的五份资料：第 3–5 关读它们。
   ...STATION_CABINET_MATERIALS.map(({ url, material }) => ({ url, material, writtenOn: '2026-12-16' })),
   // 第四关的三份“搬家转寄”资料：一份引一份，网址是猜不到的乱码。

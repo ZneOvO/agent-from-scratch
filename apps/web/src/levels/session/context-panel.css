@@ -2,6 +2,17 @@
 .context-next { font-variant-numeric:tabular-nums; }
 .context-view .context-next { color:var(--ink-2); }
 .context-view .context-next[data-tone=danger] { color:var(--danger-ink); }
+.context-steps { margin:10px 0 0; }
+.context-steps h4 { display:flex; align-items:baseline; gap:8px; margin:0 0 6px; font-size:13px; font-weight:600; }
+.context-steps h4 small { color:var(--ink-2); font-weight:400; }
+.context-steps ol { margin:0; padding:0; list-style:none; font-variant-numeric:tabular-nums; }
+.context-steps li { display:flex; align-items:baseline; gap:8px; padding:2px 0; }
+.context-steps li > span:first-child { min-width:4.5em; color:var(--ink-2); }
+.context-steps li small { color:var(--ink-2); }
+.context-steps li[data-over=true],.context-steps li[data-over=true] small { color:var(--danger-ink); }
+.context-steps li[data-tidy=true] { gap:10px; color:var(--accent-ink); font-size:12px; }
+.context-steps li[data-tidy=true]::before,.context-steps li[data-tidy=true]::after { content:''; flex:1; border-top:1px dashed var(--accent); }
+.context-view .context-steps p { margin:6px 0 0; }
 .context-actions { display:flex; align-items:center; gap:8px; margin-top:10px; }
 .context-actions button { margin:0; }
 .context-summary { margin:10px 0 0; padding:8px 12px; border:1px solid var(--line-soft); border-radius:var(--radius-md); background:var(--bg-subtle); }
