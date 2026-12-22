@@ -190,7 +190,7 @@ it('次数用完的卡片：任务 3、4 说清是哪条上限、去哪改；数
   expect(four.failures!(4, 4).MODEL_CALL_LIMIT!.text).toContain('这封信要叫她 3 次：两次取资料，一次回信。');
   expect(four.failures!(2, 4)).toEqual({}); expect(four.failures!(1, 4)).toEqual({});
   // 引导拿到这张卡：不是打不通，是圈数不够；按钮开的是运行设置。她说的是“圈数用完了”。
-  const limit = [{ code: 'MODEL_CALL_LIMIT', source: 'limit' as const, severity: 'error' as const, message: 'x', path: [], retryable: false }], trouble = runTrouble(limit, 'DeepSeek', false, () => '', cards);
+  const limit = [{ code: 'MODEL_CALL_LIMIT', source: 'limit' as const, severity: 'error' as const, message: 'x', path: [], retryable: false }], trouble = runTrouble(limit, 'DeepSeek', false, () => '', '', cards);
   expect(trouble).toMatchObject({ kind: 'limit', fix: 'limits', title: '圈数用完了，信还没回' });
   expect(runTrouble(limit, 'DeepSeek', false, () => '').kind).not.toBe('limit');
   expect(four.reaction({ task: 5, running: false, trouble: 'limit', again: false, fixed: false, passed: false, finished: false, done: false })).toBe('level-04/limit');
