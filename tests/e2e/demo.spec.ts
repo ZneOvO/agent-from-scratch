@@ -154,8 +154,9 @@ async function helpThrough(page: Page, stop?: string) {
     const said = (await announce.textContent()) ?? '';
     if (said.includes('这个任务做完了') || (target && await target.count() && await target.first().getAttribute('data-state') !== 'later')) return;
     // 上一次运行可能还没跑完。跑完了这一步会自己打勾，有的任务连带整个做完，按钮就没了：换了一句就从头再看。
-    const moved = async () => (await announce.textContent()) !== said;
-    await expect.poll(async () => await moved() || (await helper.count() > 0 && await helper.isEnabled()), { message: `这一步没有能按的“帮我做这一步”：${said}`, timeout: 120_000 }).toBe(true);
+    // “在不在”和“能不能按”要一次问完：分两句问，按钮会在中间没掉。
+    const moved = async () => (await announce.textContent()) !== said, ready = guide.getByRole('button', { name: '帮我做这一步', disabled: false });
+    await expect.poll(async () => await moved() || await ready.count() > 0, { message: `这一步没有能按的“帮我做这一步”：${said}`, timeout: 120_000 }).toBe(true);
     if (await moved()) continue;
     await helper.click();
     await expect(announce, `点了“帮我做这一步”，这一步没做完：${said}`).not.toHaveText(said, { timeout: 120_000 });
