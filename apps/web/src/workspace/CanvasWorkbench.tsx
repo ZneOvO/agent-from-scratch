@@ -887,8 +887,9 @@ function WorkbenchView(p: ViewProps) {
     void p.store.load(p.workspaceId, compareFrom).then(value => { if (!left) setEarlierState({ level: compareFrom, state: value?.teachingState ?? {} }); }, () => undefined);
     return () => { left = true; };
   }, [compareFrom, p.workspaceId]);
-  const comparedState = !compareFrom ? p.draft.teachingState : earlierState?.level === compareFrom ? earlierState.state : {};
-  const before = compareSpec ? trialRun(comparedState, compareSpec.letter) : null;
+  const earlier = compareSpec && compareFrom && earlierState?.level === compareFrom ? trialRun(earlierState.state, compareSpec.letter) : null;
+  // 那一关没有，就看这一关的草稿里备没备：演示里直接点进第四关时有。
+  const before = earlier ?? (compareSpec ? trialRun(p.draft.teachingState, compareSpec.letter) : null);
   const compare = compareSpec && outputRun && before?.runId !== outputRun.runId && (outputRun.target.kind !== 'teaching' || !comparedLetter || outputRun.target.currentInput === comparedLetter) ? { before: compareSpec.before, after: compareSpec.after, was: before?.text ?? null, missing: compareSpec.missing ?? '导入时没试', ...(compareSpec.empty ? { empty: compareSpec.empty } : {}), ...(compareSpec.source ? { source: compareSpec.source } : {}) } : undefined;
   const answerModel = outputRun?.method.canonicalSolution.bindings.find(b => b.kind === 'model')?.model ?? null;
   const doneLast = Boolean(guided && !guided.level.tasks[guided.view.number]), nextLevel = `进入第${'一二三四五'[number]}关`;

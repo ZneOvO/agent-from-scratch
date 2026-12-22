@@ -1,8 +1,10 @@
 // 体验模式：第 1–4 关。参考方案配上回放脚本要真的能通过；准备工作区时不运行任何东西。
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CanvasRunView, Message } from '@agent-learning/contracts';
 import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, COMPOSE_LETTERS, LOOP_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
 import { FORWARDING_CHAIN } from '../../../packages/levels/src/forwarding-chain';
+import { STATION_CABINET } from '../../../packages/levels/src/station-cabinet';
 import { COMPOSE_FORMAT } from '../../../packages/levels/src/compose-messages';
 import { SESSION_LEVELS } from '../../../packages/levels/src/session-levels';
 import { GREETING } from '../src/credentials/greeting';
@@ -10,6 +12,8 @@ import { DEMO_READY_LEVELS, FIRST_NAME, demoDraft, demoOpening, prepareDemo } fr
 import { demoSecret } from '../src/demo/entry';
 import { DEMO_PLAN_SYSTEM, demoGraph } from '../src/demo/graphs';
 import { demoScript } from '../src/demo/script';
+import { guidedLevel } from '../src/levels/canvas';
+import { readTrials, trialRun } from '../src/levels/guide/trials';
 import { BADGE_LINE, PLAIN_BADGE, STACK, STACK_NAME } from '../src/levels/canvas/handover';
 import { DEFAULT_STAFF, employeeFor } from '../src/story/employees';
 import { getLevelTutorial } from '../src/tutorials/catalog';
@@ -116,7 +120,7 @@ describe('演示回放：打招呼和凭印象答的两封信', () => {
   });
 });
 
-describe('演示回放：第四关的两封信', () => {
+describe('演示回放：第四关的三封信', () => {
   const user = { role: 'user' as const, content: LOOP_LETTERS.moving.text }, tool = { type: 'function', function: { name: 'read_webpage', description: '', parameters: {} } };
   const ask = (messages: Message[], tools: unknown[] = [tool]) => demoScript({ messages, tools } as unknown as Parameters<typeof demoScript>[0]);
   const wanted = (reply: ReturnType<typeof ask>) => (reply?.toolCalls ?? []).map(call => (call.arguments as { url: string }).url);
@@ -139,7 +143,22 @@ describe('演示回放：第四关的两封信', () => {
     expect(wanted(ask([renew]))).toEqual([form.url]);
     expect((JSON.parse(ask([renew, ...back('a', form), ...back('b', renewal)])!.text!) as { cards: unknown[] }).cards).toHaveLength(2);
   });
-  it('没有历史回传，她看不到第一份，只会一直要第一份；没声明工具就说读不了', () => {
+  it('任务 1 的信：先要《寄信须知》，看到取回的原文才答，数都照资料里的写；没看到就一直要这一份', () => {
+    const letter = { role: 'user' as const, content: LOOP_LETTERS.mailing.text }, page = STATION_CABINET.mailing, call = { role: 'assistant' as const, content: null, tool_calls: [{ id: 'a', type: 'function' as const, function: { name: 'read_webpage', arguments: JSON.stringify({ url: page.url }) } }] };
+    expect(wanted(ask([letter]))).toEqual([page.url]);
+    // “新增上下文”没接上：第二次收到的还是那封信，或者只有自己填的单子。
+    expect(wanted(ask([letter, { role: 'assistant', content: '我去取。' }]))).toEqual([page.url]);
+    const answer = ask([letter, call, { role: 'tool', tool_call_id: 'a', content: JSON.stringify({ sourceUrl: page.url, title: '寄信须知', textContent: '一封平信最重 20 克。' }) }]);
+    expect(answer).toEqual({ text: '一封平信最重 20 克，大约是四张信纸。再重也能寄，每多 20 克加 1 元。' });
+    const material = readFileSync(new URL('../../../packages/levels/materials/cabinet/mailing-rules.md', import.meta.url), 'utf8');
+    for (const fact of ['20 克', '四张信纸', '加 1 元']) expect(material).toContain(fact);
+  });
+  it('直接点进第四关，第三关没查那次的回答也备好了，任务 1 有得比', () => {
+    const { compare } = guidedLevel('build-loop')!.tasks[1]!;
+    expect(trialRun(demoDraft('canvas', 'build-loop').teachingState, compare!.letter)?.text).toBe(ask([{ role: 'user', content: LOOP_LETTERS.mailing.text }], [])!.text);
+    for (const id of ['compose-messages', 'call-tools'] as const) expect(readTrials(demoDraft('canvas', id).teachingState)).toEqual({});
+  });
+  it('资料没接回来，她看不到第一份，只会一直要第一份；没声明工具就说读不了', () => {
     expect(wanted(ask([user, { role: 'assistant', content: '我去取。' }]))).toEqual([FORWARDING_CHAIN[0]!.url]);
     expect(ask([user], [])?.text).toContain('没有声明任何工具');
   });
