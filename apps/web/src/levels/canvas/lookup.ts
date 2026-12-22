@@ -38,13 +38,13 @@ export const API_DOCS: readonly LookupLink[] = [
   { name: 'Groq', href: 'https://console.groq.com/docs/models', english: true },
   { name: 'Together AI', href: 'https://docs.together.ai/docs/serverless/models', english: true },
 ];
-/** “模型名称”去哪抄。模型连接逐栏介绍的第 2 个气泡让人来翻这一条。 */
-const API_DOCS_ENTRY: LookupEntry = {
+/** “模型名称”去哪抄。“模型名称”的问号和逐栏介绍的第 2 个气泡底下有链接，点了就看这一条。 */
+export const API_DOCS_ENTRY: LookupEntry = {
   title: 'API 文档在哪看', group: '接上模型',
   text: 'API 文档是模型服务写给开发者的说明书，里面有一页列着它的全部模型。“模型名称”就从那一页抄，要一字不差，例如 deepseek-flash。',
   more: ['点一家，会在新标签页打开它的那一页：'], links: API_DOCS,
 };
-/** 走查记录第 14 条问的：信才三十个字，怎么算 47 个 token。“token 用量”的问号让人来翻这一条。数是用 deepseek-flash 量的。 */
+/** 走查记录第 14 条问的：信才三十个字，怎么算 47 个 token。“token 用量”的问号底下有链接，点了就看这一条。数是用 deepseek-flash 量的。 */
 export const SHORT_LETTER_TOKENS: LookupEntry = {
   title: '信很短，怎么算几十个 token', group: '花钱和 token',
   text: 'token 是模型计算长度的单位，和字数不一样。',
@@ -78,7 +78,7 @@ export const lookupEntries = (service: string, levelId = 'connect-model'): reado
   { title: '换别家模型', group: '接上模型', text: '双击 LLM Call，在“模型服务”里选一家，地址会自动填好。模型名称要照那家的 API 文档填，不是网页上看到的产品名；文档的网址在“API 文档在哪看”里。' },
   { title: '记住连接和凭据文件', group: '接上模型', text: 'key 默认只留在这个页面里，刷新就没了。勾“记住连接”会存在这个浏览器里，没有加密，公用电脑别勾。“导出凭据文件”里的 key 是明文，自己保管好。' },
   { title: '画布怎么用', group: '画布和组件', text: '点一下或拖动组件箱里的组件，就加到画布上。从右边的端口拖到左边的端口，就连上线。选中以后按 Delete 删除，Ctrl+Z 撤销。' },
-  { title: '只给数据的组件', group: '画布和组件', text: '平的、浅底的组件只给数据：不打电话、不跑腿、不写记录、不选路，比如本轮用户消息、系统提示、消息组装。它们没有执行端口，谁要用，就在谁动手前现做一份；没人用的不跑，显示成灰的。' },
+  { title: '只给数据的组件', group: '画布和组件', text: '平的、浅底的组件只给数据：不打电话、不跑腿、不写记录、不选路，比如本轮用户消息、系统提示、消息组装。它们没有执行端口，谁要用，就在谁动手前现做一份。还没接通的显示成灰的，运行时跳过。' },
   { title: '执行线', group: '画布和组件', text: '立起来、左边带一条色带的组件是做事的，比如 LLM Call、Tool Use、实际输出。只用数据线时，系统按数据线自己排先后。有了判断和转圈，先后要您来定：从“继续”接到下一个的“进入”，没人接进来的那个就是起点。' },
   ...(BY_LEVEL[levelId] ?? []),
 ];

@@ -10,7 +10,8 @@ import { connectionStops } from './connection-tour';
 import { Done } from '../ui/Done';
 import { demoSecret, useDemo } from '../demo/entry';
 import { DemoLink } from '../demo/DemoLink';
-import { keyHelp } from '../levels/canvas/lookup';
+import { API_DOCS_ENTRY, keyHelp } from '../levels/canvas/lookup';
+import { LookupDialog } from '../levels/guide/LookupDialog';
 import type { SavedConnection } from '../workspace/page-bridge';
 import { COMMON_MODEL_SERVICES, VERIFIED_MODEL_ORIGINS, VERIFIED_MODEL_SERVICES } from '../../../../packages/integrations/src/model-presets';
 import { approveEndpoint, approvedEndpoints, endpointAllowed, endpointOrigin, withdrawEndpoint } from '../local-backend/endpoint-policy';
@@ -62,7 +63,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
   const [message, setMessage] = useState(''), [working, setWorking] = useState(false);
   // Only a save made here is confirmed; a panel that opens on a working connection stays quiet.
   const [joined, setJoined] = useState(false);
-  const [helping, setHelping] = useState(false);
+  const [helping, setHelping] = useState(false), [docs, setDocs] = useState(false);
   const [approved, setApproved] = useState(approvedEndpoints);
   const [importing, setImporting] = useState<CanvasConnectionController>();
   const [pending, setPending] = useState<ReturnType<CanvasConnectionController['snapshot']>['pendingImport']>();
@@ -150,7 +151,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
         <optgroup label="试过，能用">{VERIFIED_MODEL_SERVICES.map(service => <option key={service.provider} value={service.provider}>{service.name}</option>)}</optgroup>
         <optgroup label="还没试过">{COMMON_MODEL_SERVICES.map(service => <option key={service.provider} value={service.provider}>{service.name}</option>)}<option value={CUSTOM_SERVICE}>其他（自己填地址）</option></optgroup>
       </select>}</label>
-      <label data-coach="model"><span>模型名称<HelpTip topic="modelName" /></span><input aria-label="模型名称" readOnly={mode === 'saved'} value={fields.model} placeholder={picked ? '照这家的 API 文档填' : '先选模型服务'} onChange={event => setFields({ ...fields, model: event.target.value })} /></label>
+      <label data-coach="model"><span>模型名称<HelpTip topic="modelName" more={{ label: API_DOCS_ENTRY.title, open: () => setDocs(true) }} /></span><input aria-label="模型名称" readOnly={mode === 'saved'} value={fields.model} placeholder={picked ? '照这家的 API 文档填' : '先选模型服务'} onChange={event => setFields({ ...fields, model: event.target.value })} /></label>
       <label className="connection-wide" data-coach="endpoint"><span>服务地址<HelpTip topic="endpoint" /></span><input aria-label="服务地址" readOnly={mode === 'saved'} value={fields.endpoint} placeholder={picked ? 'https://' : '选好模型服务就自动填上'} onChange={event => setFields(changeEndpoint(fields, event.target.value))} /></label>
       {mode === 'new' && <label className="connection-wide" data-coach="key"><span>API key<HelpTip topic="apiKey" />{!inDemo && <button type="button" className="connection-help-link" aria-expanded={helping} onClick={event => { event.preventDefault(); setHelping(value => !value); }}>还没有 API key？</button>}{demo && !inDemo && <DemoLink className="connection-help-link" to={demo.enter()}>先看演示</DemoLink>}</span>{inDemo ? <input aria-label="API key" type="text" disabled value="演示用的电话卡，已经填好" /> : <input aria-label="API key" type="password" autoComplete="off" value={secret} onChange={event => setSecret(event.target.value)} placeholder={state.ready && !props.rejected ? '已连接；要换 key，就在这里填新的' : '粘贴您的 API key'} />}{helping && <small className="connection-key-help">{keyHelp(picked ? serviceNameAt(fields.endpoint) : '')}</small>}</label>}
       {!inDemo && <label className="connection-check connection-wide"><input type="checkbox" checked={remember} disabled={!controller.bridge || mode === 'saved'} onChange={event => setRemember(event.target.checked)} />记住连接<HelpTip topic="remember" /></label>}
@@ -177,6 +178,7 @@ export function CanvasCredentialPanel(props: CanvasCredentialPanelProps) {
       <p>导出的文件里 key 是明文，请自己保管好。导入时会先让您核对，确认后才连接。</p><div className="connection-actions"><button disabled={busy || !controller.bridge} onClick={() => void importFile()}>导入凭据文件</button><button disabled={busy || !controller.bridge} onClick={() => void controller.exportFile()}>导出凭据文件</button></div>
     </details>}
     {pending && <section aria-label="确认导入"><h3>核对要导入的连接</h3><p>{pending.connection.provider} · {pending.connection.model}</p><p>{pending.connection.endpoint}</p>{Object.keys(pending.connection.options).length > 0 && <p>模型参数：{Object.entries(pending.connection.options).map(([key, value]) => `${key} = ${String(value)}`).join('，')}</p>}<button disabled={busy} onClick={() => void save('import')}>确认导入并连接</button><button disabled={busy} onClick={() => { const target = importing; activeImport.current = undefined; setPending(undefined); setImporting(undefined); if (target) void props.releaseImport(target); }}>取消导入</button></section>}
-    {tour.at !== null && <CoachTour stops={connectionStops(inDemo)} at={tour.at} find={key => section.current?.querySelector(`[data-coach="${key}"]`) ?? null} go={tour.go} finish={tour.finish} focus={tour.asked} />}
+    {tour.at !== null && <CoachTour stops={connectionStops(inDemo, () => setDocs(true))} at={tour.at} find={key => section.current?.querySelector(`[data-coach="${key}"]`) ?? null} go={tour.go} finish={tour.finish} focus={tour.asked} />}
+    {docs && <LookupDialog entry={API_DOCS_ENTRY} close={() => setDocs(false)} />}
   </section>;
 }

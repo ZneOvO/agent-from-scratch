@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { reasoningText } from '@agent-learning/contracts';
 import type { ModelRequest, ModelResponse } from '@agent-learning/contracts';
+import { SHORT_LETTER_TOKENS } from '../levels/canvas/lookup';
+import { LookupDialog } from '../levels/guide/LookupDialog';
 import { HelpTip } from '../ui/HelpTip';
 import { MessageList, ToolSummary } from '../workspace/component-details/learner-views';
 import { contextUsage, formatShare, formatTokens, runUsage } from './context-usage';
@@ -11,10 +13,10 @@ import './context.css';
 type Call = { request: ModelRequest; response: ModelResponse };
 /** “输入 440 token · 输出 120 token”：一次运行一共用了多少。第一关起就有。 */
 export function UsageLine({ calls }: { calls: readonly Call[] }) {
-  const usage = useMemo(() => runUsage(calls), [calls]);
+  const usage = useMemo(() => runUsage(calls), [calls]), [why, setWhy] = useState(false);
   if (!usage) return null;
   const about = usage.estimated ? '约 ' : '';
-  return <p className="usage-line" data-testid="usage-line">输入 {about}{formatTokens(usage.inputTokens)} token · 输出 {about}{formatTokens(usage.outputTokens)} token{usage.reasoningTokens > 0 && `，其中思考 ${formatTokens(usage.reasoningTokens)}`}{usage.calls > 1 && `（${usage.calls} 次调用）`}<HelpTip topic="tokenUsage" />{usage.estimated && <small>模型服务没有返回用量，这是按字数估的。</small>}</p>;
+  return <><p className="usage-line" data-testid="usage-line">输入 {about}{formatTokens(usage.inputTokens)} token · 输出 {about}{formatTokens(usage.outputTokens)} token{usage.reasoningTokens > 0 && `，其中思考 ${formatTokens(usage.reasoningTokens)}`}{usage.calls > 1 && `（${usage.calls} 次调用）`}<HelpTip topic="tokenUsage" more={{ label: SHORT_LETTER_TOKENS.title, open: () => setWhy(true) }} />{usage.estimated && <small>模型服务没有返回用量，这是按字数估的。</small>}</p>{why && <LookupDialog entry={SHORT_LETTER_TOKENS} close={() => setWhy(false)} />}</>;
 }
 
 export interface ContextCall {
