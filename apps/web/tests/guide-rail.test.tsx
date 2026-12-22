@@ -9,6 +9,7 @@ import { GuideRail } from '../src/levels/canvas/GuideRail';
 import type { GuideRailProps } from '../src/levels/canvas/GuideRail';
 import { guideView } from '../src/levels/canvas/guide';
 import type { GuideProgress, GuideSituation } from '../src/levels/canvas/guide';
+import { API_DOCS, SHORT_LETTER_TOKENS } from '../src/levels/canvas/lookup';
 import { runTrouble } from '../src/levels/canvas/trouble';
 import { BeforeAfter } from '../src/levels/guide/BeforeAfter';
 
@@ -65,18 +66,55 @@ it('展开引导时，下面的详情整个藏起来，收回再出现；藏着�
   fireEvent.click(strip()!); expect(under().dataset.over).toBe('true'); expect(screen.getByLabelText('API key')).toBe(field);
   fireEvent.click(strip()!); expect(under().dataset.over).toBe('false'); expect(screen.getByLabelText('API key')).toBe(field); expect(field.value).toBe('填了一半');
 });
-it('随手查在引导头部：点开是一个小面板，一条一行，一次展开一条，最后一行是重看开场；Esc、点别处都收起来', () => {
-  const given = props(); render(<><button>画布</button><GuideRail {...given} /></>);
+it('随手查在引导头部：点开是分好组的目录，点一条翻到那一条，“全部条目”翻回来；Esc、点别处都收起来', () => {
+  render(<><button>画布</button><GuideRail {...props()} /></>);
   const toggle = screen.getByRole('button', { name: '随手查' }), panel = () => screen.queryByRole('region', { name: '随手查' });
-  expect(toggle.closest('.guide-head')).toBeTruthy(); expect(document.querySelector('.guide-body')?.textContent).not.toContain('重看开场'); expect(panel()).toBeNull();
-  fireEvent.click(toggle); expect(toggle.getAttribute('aria-expanded')).toBe('true');
-  const rows = [...panel()!.querySelectorAll('li > button')].map(row => row.textContent);
-  expect(rows.slice(0, 2)).toEqual(['Agent 是什么', '申请 API key']); expect(rows.at(-1)).toBe('重看开场'); expect(rows).toContain('花多少钱');
-  press('申请 API key'); expect(panel()!.textContent).toContain('platform.deepseek.com');
-  press('花多少钱'); expect(panel()!.textContent).not.toContain('platform.deepseek.com'); expect(screen.getByRole('button', { name: '花多少钱' }).getAttribute('aria-expanded')).toBe('true');
+  const groups = () => [...panel()!.querySelectorAll('.guide-lookup-group')].map(group => [group.querySelector('h3')!.textContent, ...[...group.querySelectorAll('li > button')].map(row => row.textContent)]);
+  expect(toggle.closest('.guide-head')).toBeTruthy(); expect(panel()).toBeNull();
+  fireEvent.click(toggle); expect(toggle.getAttribute('aria-expanded')).toBe('true'); expect(toggle.getAttribute('aria-controls')).toBe(panel()!.id); expect(panel()!.dataset.page).toBe('list');
+  const contents = groups();
+  expect(contents).toEqual([
+    ['常见的词', 'Agent 是什么'],
+    ['接上模型', '申请 API key', 'API 文档在哪看', '电话打不通怎么办', '换别家模型', '记住连接和凭据文件'],
+    ['花钱和 token', '花多少钱', '信很短，怎么算几十个 token'],
+    ['画布和组件', '画布怎么用', '只给数据的组件', '执行线'],
+  ]);
+  // 翻过去以后只有这一条，键盘的焦点在“全部条目”上；翻回来停在刚才那一行。
+  press('申请 API key'); expect(panel()!.dataset.page).toBe('entry'); expect(panel()!.querySelector('h3')!.textContent).toBe('申请 API key'); expect(panel()!.textContent).toContain('platform.deepseek.com');
+  expect(panel()!.querySelectorAll('.guide-lookup-row')).toHaveLength(0); expect(document.activeElement).toBe(screen.getByRole('button', { name: '全部条目' }));
+  press('全部条目'); expect(groups()).toEqual(contents); expect(document.activeElement).toBe(screen.getByRole('button', { name: '申请 API key' }));
+  press('花多少钱'); expect(panel()!.textContent).toContain('按 token 收费'); expect(panel()!.textContent).not.toContain('platform.deepseek.com');
   fireEvent.keyDown(document.body, { key: 'Escape' }); expect(panel()).toBeNull(); expect(document.activeElement).toBe(toggle);
-  fireEvent.click(toggle); fireEvent.pointerDown(screen.getByRole('button', { name: '画布' })); expect(panel()).toBeNull();
-  fireEvent.click(toggle); press('重看开场'); expect(given.replayOpening).toHaveBeenCalledTimes(1); expect(panel()).toBeNull();
+  // 再打开从目录开始，不停在上次那一条。
+  fireEvent.click(toggle); expect(groups()).toEqual(contents); fireEvent.pointerDown(screen.getByRole('button', { name: '画布' })); expect(panel()).toBeNull();
+  fireEvent.click(toggle); fireEvent.click(toggle); expect(panel()).toBeNull();
+});
+it('随手查翻回目录时，还停在刚才滚到的地方；翻到一条从头看起', () => {
+  render(<GuideRail {...props()} />); fireEvent.click(screen.getByRole('button', { name: '随手查' })); const panel = screen.getByRole('region', { name: '随手查' });
+  panel.scrollTop = 120; press('执行线'); expect(panel.scrollTop).toBe(0); press('全部条目'); expect(panel.scrollTop).toBe(120);
+});
+it('随手查里的“API 文档在哪看”：每家一个网址，在新标签页打开，英文的标出来；点了网址，这一页还开着', () => {
+  render(<GuideRail {...props()} />); fireEvent.click(screen.getByRole('button', { name: '随手查' })); press('API 文档在哪看');
+  const panel = screen.getByRole('region', { name: '随手查' }), links = within(panel).getAllByRole('link') as HTMLAnchorElement[];
+  expect(links.map(link => [link.querySelector('span')!.textContent, link.getAttribute('href')])).toEqual(API_DOCS.map(link => [link.name, link.href]));
+  expect(links.every(link => link.target === '_blank' && link.rel === 'noreferrer')).toBe(true);
+  expect(links.filter(link => link.querySelector('small')?.textContent === '英文').map(link => link.querySelector('span')!.textContent)).toEqual(API_DOCS.filter(link => link.english).map(link => link.name));
+  expect(panel.textContent).toContain('点一家，会在新标签页打开它的那一页');
+  links[0]!.addEventListener('click', event => event.preventDefault()); fireEvent.pointerDown(links[0]!); fireEvent.click(links[0]!); expect(screen.getByRole('region', { name: '随手查' })).toBe(panel); expect(panel.dataset.page).toBe('entry');
+});
+it('随手查里说得长的一条分几段写', () => {
+  render(<GuideRail {...props()} />); fireEvent.click(screen.getByRole('button', { name: '随手查' })); press(SHORT_LETTER_TOKENS.title);
+  expect([...screen.getByRole('region', { name: '随手查' }).querySelectorAll('article > p')].map(words => words.textContent)).toEqual([SHORT_LETTER_TOKENS.text, ...SHORT_LETTER_TOKENS.more!]);
+});
+it('“重看开场”是引导头部单独一个按钮，和随手查并排，不用先打开随手查；随手查开着就先收起来', () => {
+  const given = props(), ui = render(<GuideRail {...given} />), replay = () => screen.getByRole('button', { name: '重看开场' }), lookup = () => screen.getByRole('button', { name: '随手查' });
+  expect(replay().closest('.guide-head')).toBeTruthy(); expect(lookup().parentElement!.nextElementSibling).toBe(replay()); expect(document.querySelector('.guide-body')?.textContent).not.toContain('重看开场');
+  fireEvent.click(replay()); expect(given.replayOpening).toHaveBeenCalledTimes(1);
+  fireEvent.click(lookup()); const panel = screen.getByRole('region', { name: '随手查' }); expect(panel.textContent).not.toContain('重看开场');
+  fireEvent.click(replay()); expect(given.replayOpening).toHaveBeenCalledTimes(2); expect(screen.queryByRole('region', { name: '随手查' })).toBeNull();
+  // 详情开着时，展开的引导里也有；点了先收起引导，再放开场。
+  ui.rerender(<GuideRail {...given} panel={details} />); expect(screen.queryByRole('button', { name: '重看开场' })).toBeNull();
+  fireEvent.click(strip()!); fireEvent.click(within(overlay() as HTMLElement).getByRole('button', { name: '重看开场' })); expect(given.replayOpening).toHaveBeenCalledTimes(3); expect(overlay()).toBeNull();
 });
 it('详情开着时展开的引导也有头部和随手查；Esc 一次退一层：先收随手查，再收引导', () => {
   render(<GuideRail {...props({ panel: details })} />); fireEvent.click(strip()!);

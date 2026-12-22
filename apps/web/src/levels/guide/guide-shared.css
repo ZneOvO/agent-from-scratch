@@ -26,18 +26,34 @@
 :is(.letter-answer, .before-after-side) > .model-markdown li > p:last-child, :is(.letter-answer, .before-after-side) > .model-markdown > :last-child { margin-bottom:0; }
 .before-after-missing { margin:0; color:var(--ink-muted); }
 
-/* 引导头部的“随手查”（LookupMenu.tsx）：头部右边一个按钮，点开是挂在头部下面的小面板，盖在引导上。
- * 一条一行，条和条之间一道细线；标题用正文的颜色，展开箭头和顶条的一样。最后一行是重看开场。 */
+/* 引导头部的“随手查”和“重看开场”（LookupMenu.tsx）：头部右边两个按钮，长得一样。
+ * 随手查点开是一页，占满头部以下，盖住引导。目录按组排，一组一个框，一条一行；点一条翻到那一条，左上角翻回目录。
+ * 这一页要跟着卡片走，不跟着头部走，所以开着的时候定位的是卡片。49px 是头部的高度（../canvas/guide.css 的 .guide-head）。 */
 .guide-lookup-toggle { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 10px; border:0; border-radius:var(--radius-md); background:transparent; color:var(--ink-2); font-size:13px; font-weight:600; white-space:nowrap; }
 .guide-lookup-toggle:hover { background:var(--bg-hover); color:var(--ink); }
 .guide-lookup-toggle[aria-expanded=true] { background:var(--accent-soft); color:var(--accent); }
-.guide-lookup-panel { position:absolute; z-index:4; top:calc(100% + 4px); right:8px; left:8px; max-height:min(420px,70vh); overflow:auto; overscroll-behavior:contain; padding:4px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); box-shadow:var(--shadow-pop); font-size:13px; line-height:1.6; transition:opacity var(--dur-fast) var(--ease),translate var(--dur-fast) var(--ease); }
-@starting-style { .guide-lookup-panel { opacity:0; translate:0 -4px; } }
+.guide-card:not(.guide-over):has(> .guide-head .guide-lookup-panel) { position:relative; }
+.guide-card > .guide-head:has(.guide-lookup-panel) { position:static; }
+.guide-lookup-panel { position:absolute; z-index:4; top:49px; right:0; bottom:0; left:0; overflow:auto; overscroll-behavior:contain; padding:4px 14px 18px; background:var(--bg-subtle); font-size:13px; line-height:1.6; transition:opacity var(--dur-fast) var(--ease); }
+.guide-lookup-panel[data-page=entry] { padding:10px 16px 20px; background:var(--bg-surface); }
+@starting-style { .guide-lookup-panel { opacity:0; } }
+/* 触屏上按钮至少 44px 高（style.css），头部跟着高 12px。 */
+@media (pointer:coarse) { .guide-lookup-panel { top:61px; } }
 .guide-lookup-panel ul { margin:0; padding:0; list-style:none; }
-.guide-lookup-panel li + li { border-top:1px solid var(--line-soft); }
-.guide-lookup-row { --press:.99; display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; height:auto; min-height:36px; padding:7px 10px; border:0; border-radius:var(--radius-md); background:transparent; color:var(--ink); font-weight:400; line-height:1.5; text-align:left; white-space:normal; }
+.guide-lookup-group > h3 { margin:0; padding:12px 4px 6px; color:var(--ink-muted); font-size:12px; font-weight:600; line-height:1.5; }
+.guide-lookup-group > ul { overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); }
+.guide-lookup-group li + li { border-top:1px solid var(--line-soft); }
+.guide-lookup-row { --press:.99; display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; height:auto; min-height:38px; padding:7px 12px; border:0; border-radius:0; background:transparent; color:var(--ink); font-size:13px; font-weight:400; line-height:1.5; text-align:left; white-space:normal; }
 .guide-lookup-row:hover { background:var(--bg-hover); }
-.guide-lookup-row .ui-icon { color:var(--ink-muted); }
-.guide-lookup-row[aria-expanded=true] { font-weight:600; }
-.guide-lookup-panel li > p { margin:0; padding:0 10px 10px; color:var(--ink-2); }
-.guide-lookup-replay .guide-lookup-row { color:var(--ink-2); }
+.guide-lookup-row .ui-icon { flex:none; color:var(--ink-muted); }
+/* 框会裁掉行外面的描边，键盘选中的那一行描在里面。 */
+.guide-lookup-row:focus-visible { outline-offset:-2px; }
+.guide-lookup-back { display:inline-flex; align-items:center; gap:4px; height:32px; margin-left:-8px; padding:0 8px; border:0; background:transparent; color:var(--accent); font-size:13px; font-weight:600; }
+.guide-lookup-back:hover { background:var(--accent-soft); }
+.guide-lookup-back .ui-icon { rotate:180deg; }
+.guide-lookup-panel article > h3 { margin:6px 0 8px; font-size:16px; font-weight:600; line-height:1.4; }
+.guide-lookup-panel article > p { margin:0 0 10px; color:var(--ink-2); font-size:14px; line-height:1.75; }
+.guide-lookup-links { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.guide-lookup-links a { display:flex; align-items:center; justify-content:space-between; gap:6px; box-sizing:border-box; height:100%; min-height:34px; padding:5px 10px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--accent); font-size:13px; font-weight:600; line-height:1.4; text-decoration:none; }
+.guide-lookup-links a:hover { border-color:var(--accent); background:var(--accent-soft); }
+.guide-lookup-links small { flex:none; color:var(--ink-muted); font-size:12px; font-weight:400; }

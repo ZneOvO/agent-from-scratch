@@ -24,7 +24,7 @@
 | 接线 | 给这一轮新开放的组件接线；连接模型；改"每次运行最多调用模型"；看只读代码；"检查方案" |
 | 会话 | 新建、改名、删除、切换会话；写当前任务、补充、下一任务；开始运行；看已保存的对话、"已发送的输入"、"查看每次发给模型的消息" |
 | 作品与评测 | 看练习卷和自测卷；"选择作品并评测"；看评测结果和以前的评测记录 |
-| 右侧引导（可以收起） | 员工卡、问题清单、这一关的任务和当前任务的步骤、"下一个任务"、对照、随手查、"重看开场" |
+| 右侧引导（可以收起） | 头部的"随手查"和"重看开场"两个按钮、员工卡、问题清单、这一关的任务和当前任务的步骤、"下一个任务"、对照 |
 
 - **会话页跑的是学习者自己的方案。** 没接"保存会话"就不保存，没接"载入会话"模型就看不到历史。页面不代办。
 - **同一工作区同一时刻只有一次运行。** A 在运行时可以切去看 B，但 B 不能开始运行。切换只换查看的会话，输入和结果不会跑到另一个会话。
@@ -229,6 +229,6 @@
 | 前端：本地存储、占用标记、输入状态、第一份草稿 | `apps/web/src/workspace/session-*.ts` |
 | 前端：页面骨架、任务卡、输入列表；接线编辑器 | `apps/web/src/levels/session/`、`apps/web/src/editor/session/` |
 | 前端：这一关的文字和作品显示 | `apps/web/src/levels/session/level-05/` |
-| 右侧引导和随手查（这一关没有教学页） | `apps/web/src/levels/session/` 下的 `guide.ts`、`lookup.ts`；这一关的任务在 `level-05/tasks.ts`，随手查条目在 `level-05/copy.ts` 的 `LOOKUP` |
+| 右侧引导和随手查（这一关没有教学页） | `apps/web/src/levels/session/` 下的 `guide.ts`、`lookup.ts`；这一关的任务在 `level-05/tasks.ts`，随手查条目在 `level-05/copy.ts` 的 `LOOKUP`，目录里归在“这一关”；样子和第一关一样，见[第 1 关的“右侧一栏”](./01-connect-model.md#右侧一栏) |
 | 单元和联调测试 | `apps/web/tests/session-*.test.ts(x)`、`local-backend-session*.test.ts`，`tests/integration/level05*`、`session-level-framework.test.ts` |
 | 端到端测试（`pnpm test:e2e`） | `tests/e2e/session.spec.ts`；演示在 `tests/e2e/demo.spec.ts` |

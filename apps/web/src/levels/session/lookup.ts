@@ -4,7 +4,8 @@ import type { LookupEntry } from '../canvas/lookup';
 import type { SessionLevelPage } from './page';
 
 export function sessionLookup(service: string, page: Pick<SessionLevelPage, 'generalHelp' | 'format' | 'lookup'>): readonly LookupEntry[] {
-  const common = lookupEntries(service).filter(entry => entry.title !== '画布怎么用').map(entry => entry.title === '电话打不通怎么办' ? { ...entry, text: `${entry.text}这几关里每个 LLM Call 都要连接模型：在“接线”里点“连接模型”。` } : entry);
+  const common = lookupEntries(service).filter(entry => entry.title !== '画布怎么用').map(entry => entry.title === '电话打不通怎么办' ? { ...entry, text: `${entry.text}这几关里每个 LLM Call 都要连接模型：在“接线”里点“连接模型”。` }
+    : entry.group === '画布和组件' ? { ...entry, group: '组件' as const } : entry);
   return [
     ...common,
     ...page.format ? [{ title: page.format.title, text: page.format.summary.join('') }] : [],
