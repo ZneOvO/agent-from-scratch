@@ -1,4 +1,4 @@
-import { MessageSchema, ModelRequestSchema, ModelResponseSchema, WebpageResultSchema, projectToolResult, sha256Hex, toolFailureDisposition, utf8ByteLength } from '@agent-learning/contracts';
+import { ModelRequestSchema, ModelResponseSchema, WebpageResultSchema, projectToolResult, sha256Hex, toolFailureDisposition, utf8ByteLength } from '@agent-learning/contracts';
 import type { CallRecord, CanvasSourceMap, Diagnostic, ExecutionEvidence, FixedInput, JsonObject, JsonValue, MethodRevision, ModelResponse, PreparedRun, RunReport } from '@agent-learning/contracts';
 import { LOOP_CHAIN_TWO, type CanvasTask } from '../../levels/src/canvas-tasks';
 import { STATION_CABINET } from '../../levels/src/station-cabinet';
@@ -8,7 +8,7 @@ function stable(value: unknown): string { if (Array.isArray(value)) return `[${v
 type Activation = ExecutionEvidence['activations'][number];
 export interface CanvasGrade { outcome: 'success' | 'failure' | 'inconclusive'; summary: string; diagnostics: Diagnostic[] }
 export interface CanvasGradePayload {
-  snapshot: { levelId: string; origin: 'real' | 'test'; method: MethodRevision; input: FixedInput; sourceMap: CanvasSourceMap; prepared: PreparedRun; target: { kind: 'case' } | { kind: 'teaching'; round: number; sourceRunId?: string | undefined } };
+  snapshot: { levelId: string; origin: 'real' | 'test'; method: MethodRevision; input: FixedInput; sourceMap: CanvasSourceMap; prepared: PreparedRun; target: { kind: 'case' } | { kind: 'teaching'; round: number } };
   report: RunReport; evidence: ExecutionEvidence; calls: { record: CallRecord; request: JsonValue; response: JsonValue }[];
 }
 const problem = (code: string, message: string, nodeId?: string, path: (string | number)[] = []): Diagnostic => ({ code, message, severity: 'error', source: 'solution', path, retryable: false, ...(nodeId ? { nodeId } : {}) });
@@ -32,9 +32,8 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
     visit(a); return [...found.values()];
   };
   const fullCalls = payload.calls;
-  // 第四关的第 3 轮和正式题：读失败的那次只要是能交回模型的那种失败（比如网址不在网页库里），就不挡核对；回执有没有交回给她，下面照查。
-  const chainRun = s.levelId === 'build-loop' && (s.target.kind === 'case' || s.target.round === 3);
-  const returnedFailure = (callId: string) => chainRun && e.toolCalls.some(call => call.result.callId === callId && call.result.status === 'error' && toolFailureDisposition(call.result.error) === 'recoverable');
+  // 第四关：读失败的那次只要是能交回模型的那种失败（比如网址不在网页库里），就不挡核对；回执有没有交回给她，下面照查。
+  const returnedFailure = (callId: string) => s.levelId === 'build-loop' && e.toolCalls.some(call => call.result.callId === callId && call.result.status === 'error' && toolFailureDisposition(call.result.error) === 'recoverable');
   if (report.status !== 'completed') add('RUN_NOT_COMPLETED', '这次运行没有正常结束，结果不完整，请重新运行。');
   if (report.runId !== e.runId || fullCalls.length !== report.calls.length || new Set(fullCalls.map(c => c.record.callId)).size !== fullCalls.length) add('CALL_EVIDENCE_MISSING', '没找到这次运行完整的调用记录，请重新运行。');
   for (const call of fullCalls) {
@@ -61,10 +60,9 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
   const output = [...e.activations].reverse().find(a => kind(a) === 'output' && a.outputs !== null);
   if (!requestOnly && (!output || !same(output.outputs?.result, report.outputs.result))) add('ACTUAL_OUTPUT_PATH', '实际输出没有收到这次的结果：检查连到实际输出的线。', output);
   const wantsPlan = level === 'compose-messages' && (!teaching || round === 3);
-  const wantsTools = level === 'call-tools' || level === 'build-loop';
   if (level !== 'build-loop' && (models.length !== 1 || fullCalls.filter(c => c.record.kind === 'model').length !== 1)) add('SINGLE_MODEL_REQUIRED', '这一关每道题只能调用模型一次，现在调用了不止一次。练习时可以多试，正式题要改成只调用一次。', firstA);
   if (['connect-model', 'compose-messages'].includes(level) && e.toolCalls.length) add('NO_TOOLS_REQUIRED', '这一关不用工具，画布上不要接工具。');
-  if (level === 'compose-messages' || level === 'build-loop' && round === 2) {
+  if (level === 'compose-messages') {
     const compose = ancestors(firstA).find(a => kind(a) === 'messages.build');
     const current = source(compose, 'currentInput'), past = source(compose, 'history');
     const expectedHistory = s.input.task.history;
@@ -90,6 +88,8 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
     else if (!page?.success || !page.data.title.trim() || !page.data.textContent.trim() || page.data.callId !== call.result.callId || normalize(url) !== normalize(page.data.requestedUrl) || page.data.contentDigest !== sha256Hex(JSON.stringify({ title: page.data.title, textContent: page.data.textContent, blocks: page.data.blocks }))) add('TOOL_SOURCE_INVALID', 'Tool Use 要执行模型这次提出的请求，并成功读到网页：检查 LLM Call 的“工具请求”有没有连到 Tool Use。', a);
     else pages.push({ page: page.data, activation: a, response: response.response });
   }
+  // 第四关第 1 轮练习说得出差在哪一步的，就只说那一句；下面那几条通用的说法帮不上忙。
+  const replyProblem = level === 'build-loop' && teaching && round === 1 ? loopReplyProblem(models, e.toolCalls.length, pages.map(p => p.page)) : null;
   if (requestOnly) {
     // 第 1 轮练习的信给的是《寄信须知》的网址。
     const requests = first.response.message.tool_calls ?? [];
@@ -102,7 +102,8 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
     if (e.toolCalls.length !== 1 || pages.length !== 1 || (first.response.message.tool_calls?.length ?? 0) !== 1) add('SINGLE_TOOL_REQUIRED', '这一关要求：模型调用一次，提出一条读网页的请求，程序读取一次网页。');
     if (targetUrl && pages[0] && normalize(pages[0].page.requestedUrl) !== normalize(targetUrl)) add('TOOL_TARGET_URL', `这次读的是 ${pages[0].page.requestedUrl}，这道题要读的是 ${String(targetUrl)}。检查工具用途和网址参数说明，让模型从问题里取对网址。`, pages[0].activation, ['url']);
     if (output && (!pages[0] || !isLinked(output, 'value', pages[0].activation, 'results') || !same(report.outputs.result, pages[0].activation.outputs?.results))) add('TOOL_OUTPUT_PATH', '实际输出要接收 Tool Use 的“工具结果”。', output);
-  } else if (!wantsTools || !teaching || round !== 1) {
+  } else if (replyProblem) add(replyProblem.code, replyProblem.message, replyProblem.at === 'first' ? firstA : lastA);
+  else {
     if (output && (!isLinked(output, 'value', lastA, 'text') || typeof report.outputs.result !== 'string' || !report.outputs.result.trim() || report.outputs.result !== last.response.message.content)) add('MODEL_OUTPUT_PATH', '模型的回答要经过连线到达实际输出。', output);
   }
   if (wantsPlan) {
@@ -116,54 +117,59 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
       if (!Array.isArray(parsed.reminders) || parsed.reminders.length !== 3 || parsed.reminders.some(a => typeof a !== 'string' || !a.trim())) add('PLAN_ACTIVITIES', 'reminders 要正好三条，每条都不能为空。', output, ['reminders']);
     }
   }
-  if (level === 'build-loop') {
-    const fullLoop = !teaching || round === 3;
+  if (level === 'build-loop' && !replyProblem) {
     const appends = e.activations.filter(a => kind(a) === 'messages.appendToolResults' && a.outputs !== null);
-    if (teaching && round === 1) {
-      if (models.length !== 1 || pages.length !== 1 || !output || !appends.some(a => isLinked(output, 'value', a, 'messages') && same(output.outputs?.result, a.outputs?.messages))) add('TEACHING_RETURN_GROUP', '第 1 轮：读一次网页，用历史回传把模型的请求和对应的工具结果合进消息列表，再接到实际输出。', output);
+    const graph = s.method.canonicalSolution;
+    // 排数据组件插在做事的组件前面的那一串（现做的组件，不对应学习者的线）只是转一手：顺着它走到原来要去的地方。
+    const passThrough = (from: string) => { let at = from; for (let step = 0; step < s.sourceMap.edges.length; step++) { const next = s.sourceMap.edges.find(m => m.runtimeFrom === at && m.userEdgeId === null && m.role === 'data-order'); if (!next) break; at = next.runtimeTo; } return at; };
+    const userRepeat = e.controlEdges.some(edge => s.sourceMap.edges.some(m => m.runtimeFrom === edge.from && m.runtimeExit === edge.exit && m.runtimeTo === edge.to && m.userEdgeId !== null && graph.edges.some(wire => wire.id === m.userEdgeId && wire.kind === 'control' && wire.to.port === 'repeat')) && e.controlEdges.some(back => back.from === passThrough(edge.to) && back.backEdge && s.sourceMap.nodes.some(m => m.runtimeNodeId === back.from && m.role === 'history-update')));
+    if (!userRepeat || !e.controlEdges.some(edge => edge.backEdge)) add('LOOP_BACKEDGE_REQUIRED', '这次运行没有真正绕回去：要有一条执行线连回循环历史的“再次执行”，而且运行时真的走过它。把几个 LLM Call 排成一串不算循环。');
+    const branchFromModel = (a: Activation) => models.some(m => { const producer = activation(m.activationId); return producer && isLinked(a, 'toolRequests', producer, 'toolRequests') && same(a.inputs.toolRequests, m.response); });
+    const trueBranch = e.activations.some(a => kind(a) === 'branch.tools' && branchFromModel(a) && a.exit === 'true' && e.controlEdges.some(edge => edge.fromActivationId === a.activationId && edge.exit === 'true') && ModelResponseSchema.safeParse(a.inputs.toolRequests).success && ModelResponseSchema.parse(a.inputs.toolRequests).message.tool_calls?.length);
+    const falseBranch = e.activations.find(a => kind(a) === 'branch.tools' && branchFromModel(a) && a.exit === 'false' && same(a.inputs.toolRequests, last.response) && e.controlEdges.some(edge => edge.fromActivationId === a.activationId && edge.exit === 'false'));
+    if (!trueBranch || !falseBranch || (last.response.message.tool_calls?.length ?? 0) !== 0) add('LOOP_BRANCH_REQUIRED', '要用“是否有工具请求”做判断，并且最后从“无请求”出口结束。');
+    for (const call of e.toolCalls) {
+      const parent = models.find(m => m.response.message.tool_calls?.some(t => t.id === call.invocation.request.id));
+      const appended = appends.find(a => same(a.inputs.response, parent?.response) && Array.isArray(a.inputs.results) && a.inputs.results.some(result => same(result, call.result)));
+      const returned = appended && models.some(m => {
+        const a = activation(m.activationId); if (!a) return false;
+        const ancestry = ancestors(a);
+        const update = ancestry.find(candidate => s.sourceMap.nodes.some(node => node.runtimeNodeId === candidate.nodeId && node.role === 'history-update') && isLinked(candidate, 'value', appended, 'messages'));
+        if (!update || !e.controlEdges.some(back => back.fromActivationId === update.activationId && back.backEdge && ancestry.some(current => current.nodeId === back.to && current.sources.messages?.producerActivationId === update.activationId)) || !e.controlEdges.some(edge => passThrough(edge.to) === update.nodeId && s.sourceMap.edges.some(mapped => mapped.runtimeFrom === edge.from && mapped.runtimeExit === edge.exit && mapped.runtimeTo === edge.to && mapped.userEdgeId !== null && graph.edges.some(wire => wire.id === mapped.userEdgeId && wire.to.port === 'repeat')))) return false;
+        const expectedTool = { role: 'tool', tool_call_id: call.result.tool_call_id, content: projectToolResult(call.result) }, assistant = parent?.response.message;
+        const index = m.request.messages.findIndex(message => same(message, assistant));
+        return index >= 0 && m.request.messages.slice(index + 1).some(message => same(message, expectedTool));
+      });
+      if (!returned) add('LOOP_RETURN_HISTORY', '工具结果要经过本轮新增上下文，接到循环历史后面，让下一次模型调用看得到。', appended);
     }
-    if (s.target.kind === 'teaching' && round === 2 && (models.length !== 1 || e.toolCalls.length !== 0 || !s.target.sourceRunId)) add('TEACHING_CONTINUATION', '第 2 轮：用第 1 轮保存下来的对话接着问，只调用一次模型，不重新读网页。');
-    if (fullLoop) {
-      const graph = s.method.canonicalSolution;
-      // 排数据组件插在做事的组件前面的那一串（现做的组件，不对应学习者的线）只是转一手：顺着它走到原来要去的地方。
-      const passThrough = (from: string) => { let at = from; for (let step = 0; step < s.sourceMap.edges.length; step++) { const next = s.sourceMap.edges.find(m => m.runtimeFrom === at && m.userEdgeId === null && m.role === 'data-order'); if (!next) break; at = next.runtimeTo; } return at; };
-      const userRepeat = e.controlEdges.some(edge => s.sourceMap.edges.some(m => m.runtimeFrom === edge.from && m.runtimeExit === edge.exit && m.runtimeTo === edge.to && m.userEdgeId !== null && graph.edges.some(wire => wire.id === m.userEdgeId && wire.kind === 'control' && wire.to.port === 'repeat')) && e.controlEdges.some(back => back.from === passThrough(edge.to) && back.backEdge && s.sourceMap.nodes.some(m => m.runtimeNodeId === back.from && m.role === 'history-update')));
-      if (!userRepeat || !e.controlEdges.some(edge => edge.backEdge)) add('LOOP_BACKEDGE_REQUIRED', '这次运行没有真正绕回去：要有一条执行线连回循环历史的“再次执行”，而且运行时真的走过它。把几个 LLM Call 排成一串不算循环。');
-      const branchFromModel = (a: Activation) => models.some(m => { const producer = activation(m.activationId); return producer && isLinked(a, 'toolRequests', producer, 'toolRequests') && same(a.inputs.toolRequests, m.response); });
-      const trueBranch = e.activations.some(a => kind(a) === 'branch.tools' && branchFromModel(a) && a.exit === 'true' && e.controlEdges.some(edge => edge.fromActivationId === a.activationId && edge.exit === 'true') && ModelResponseSchema.safeParse(a.inputs.toolRequests).success && ModelResponseSchema.parse(a.inputs.toolRequests).message.tool_calls?.length);
-      const falseBranch = e.activations.find(a => kind(a) === 'branch.tools' && branchFromModel(a) && a.exit === 'false' && same(a.inputs.toolRequests, last.response) && e.controlEdges.some(edge => edge.fromActivationId === a.activationId && edge.exit === 'false'));
-      if (!trueBranch || !falseBranch || (last.response.message.tool_calls?.length ?? 0) !== 0) add('LOOP_BRANCH_REQUIRED', '要用“是否有工具请求”做判断，并且最后从“无请求”出口结束。');
-      for (const call of e.toolCalls) {
-        const parent = models.find(m => m.response.message.tool_calls?.some(t => t.id === call.invocation.request.id));
-        const appended = appends.find(a => same(a.inputs.response, parent?.response) && Array.isArray(a.inputs.results) && a.inputs.results.some(result => same(result, call.result)));
-        const returned = appended && models.some(m => {
-          const a = activation(m.activationId); if (!a) return false;
-          const ancestry = ancestors(a);
-          const update = ancestry.find(candidate => s.sourceMap.nodes.some(node => node.runtimeNodeId === candidate.nodeId && node.role === 'history-update') && isLinked(candidate, 'value', appended, 'messages'));
-          if (!update || !e.controlEdges.some(back => back.fromActivationId === update.activationId && back.backEdge && ancestry.some(current => current.nodeId === back.to && current.sources.messages?.producerActivationId === update.activationId)) || !e.controlEdges.some(edge => passThrough(edge.to) === update.nodeId && s.sourceMap.edges.some(mapped => mapped.runtimeFrom === edge.from && mapped.runtimeExit === edge.exit && mapped.runtimeTo === edge.to && mapped.userEdgeId !== null && graph.edges.some(wire => wire.id === mapped.userEdgeId && wire.to.port === 'repeat')))) return false;
-          const expectedTool = { role: 'tool', tool_call_id: call.result.tool_call_id, content: projectToolResult(call.result) }, assistant = parent?.response.message;
-          const index = m.request.messages.findIndex(message => same(message, assistant));
-          return index >= 0 && m.request.messages.slice(index + 1).some(message => same(message, expectedTool));
-        });
-        if (!returned) add('LOOP_RETURN_HISTORY', '工具结果要经过历史回传交回给模型，并通过循环历史让下一次模型调用看到。', appended);
+    if (pages.length === 0 || models.length < 2 || models.length > s.method.limits.maxModelCalls || e.toolCalls.length > s.method.limits.maxToolCalls) add('LOOP_CALL_LIMITS', `循环里要真的执行工具、再调用模型，并且不超过上限：一次运行工具最多 ${s.method.limits.maxToolCalls} 次，模型次数不超过运行设置里的值。`);
+    const cardTask = task ?? (teaching && round === 2 ? LOOP_CHAIN_TWO : null);
+    if (cardTask) {
+      const chain = chainPages(cardTask.expected);
+      // 顺着引用去查：除了第一份，后面每一份的网址都要是她从取回的资料里读到的。
+      for (const [at, item] of chain.entries()) {
+        const read = pages.find(p => normalize(p.page.requestedUrl) === normalize(item.url)), before = chain[at - 1];
+        if (!read) { add('CHAIN_PAGE_MISSING', before ? `《${item.name}》这次没有读到。它的网址写在《${before.name}》里。` : `《${item.name}》这次没有读到。它的网址就在信里。`, undefined, ['pages', at]); continue; }
+        if (!before) continue;
+        const asked = models.find(m => m.response.message.tool_calls?.some(t => { try { return normalize(JSON.parse(t.function.arguments).url) === normalize(item.url); } catch { return false; } }));
+        if (!asked || !asked.request.messages.some(message => message.role === 'tool' && typeof message.content === 'string' && message.content.includes(item.url))) add('CHAIN_FOLLOW_REQUIRED', `《${item.name}》的网址信里没有，要先读到《${before.name}》才知道。这一次她在读到之前就去取了。把系统提示里写的网址去掉，让她自己顺着查。`, asked && activation(asked.activationId), ['pages', at]);
       }
-      if (pages.length === 0 || models.length < 2 || models.length > s.method.limits.maxModelCalls || e.toolCalls.length > s.method.limits.maxToolCalls) add('LOOP_CALL_LIMITS', `循环里要真的执行工具、再调用模型，并且不超过上限：一次运行工具最多 ${s.method.limits.maxToolCalls} 次，模型次数不超过运行设置里的值。`);
-      const cardTask = task ?? (teaching && round === 3 ? LOOP_CHAIN_TWO : null);
-      if (cardTask) {
-        const chain = chainPages(cardTask.expected);
-        // 顺着引用去查：除了第一份，后面每一份的网址都要是她从取回的资料里读到的。
-        for (const [at, item] of chain.entries()) {
-          const read = pages.find(p => normalize(p.page.requestedUrl) === normalize(item.url)), before = chain[at - 1];
-          if (!read) { add('CHAIN_PAGE_MISSING', before ? `《${item.name}》这次没有读到。它的网址写在《${before.name}》里。` : `《${item.name}》这次没有读到。它的网址就在信里。`, undefined, ['pages', at]); continue; }
-          if (!before) continue;
-          const asked = models.find(m => m.response.message.tool_calls?.some(t => { try { return normalize(JSON.parse(t.function.arguments).url) === normalize(item.url); } catch { return false; } }));
-          if (!asked || !asked.request.messages.some(message => message.role === 'tool' && typeof message.content === 'string' && message.content.includes(item.url))) add('CHAIN_FOLLOW_REQUIRED', `《${item.name}》的网址信里没有，要先读到《${before.name}》才知道。这一次她在读到之前就去取了。把系统提示里写的网址去掉，让她自己顺着查。`, asked && activation(asked.activationId), ['pages', at]);
-        }
-        gradeCards(chain, report.outputs.result, pages.map(p => p.page), diagnostics, output && visible(output));
-      }
+      gradeCards(chain, report.outputs.result, pages.map(p => p.page), diagnostics, output && visible(output));
     }
   }
   return diagnostics.length ? { outcome: 'failure', summary: diagnostics[0]!.message, diagnostics } : { outcome: 'success', summary: teaching ? '这一轮练习通过了。' : '这道题通过了。', diagnostics: [] };
+}
+/**
+ * 第四关第 1 轮：寄厚信的信。她没去取、取了没绕回去、绕回去了没看到资料，各说各的。
+ * 回信里的数字对不对不看：对照栏和资料原句让学习者自己看。
+ */
+function loopReplyProblem(models: ExecutionEvidence['modelCalls'], toolCalls: number, pages: { requestedUrl: string }[]): { code: string; message: string; at: 'first' | 'last' } | null {
+  const { name, url } = STATION_CABINET.mailing;
+  if (!toolCalls) return { code: 'REPLY_WITHOUT_READING', message: `这一次她没去取《${name}》就回了信。再点“运行”试一次；还是这样，看看“工具定义”接到 LLM Call 没有。`, at: 'first' };
+  if (models.length === 1) return { code: 'REPLY_NOT_CALLED_AGAIN', message: '资料取回来了，可没人再叫她一次。看看 Tool Use 的“继续”接到循环历史的“再次执行”没有。', at: 'last' };
+  if (!models.slice(1).some(call => call.request.messages.some(message => message.role === 'tool'))) return { code: 'REPLY_NOT_SHOWN', message: '她又被叫了一次，可消息里没有取回的资料。看看“新增上下文”那根线接上没有。', at: 'last' };
+  if (!pages.some(page => normalize(page.requestedUrl) === normalize(url))) return { code: 'CHAIN_PAGE_MISSING', message: `《${name}》这次没有读到。它的网址就在信里。`, at: 'first' };
+  return null;
 }
 function normalize(value: unknown): string | null { try { if (typeof value !== 'string') return null; const url = new URL(value); if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null; url.hash = ''; return url.href; } catch { return null; } }
 function parseObject(value: unknown): JsonObject | null { try { if (typeof value !== 'string') return null; const parsed: unknown = JSON.parse(value); return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as JsonObject : null; } catch { return null; } }
@@ -188,6 +194,3 @@ function gradeCards(chain: ChainPage[], text: JsonValue | undefined, pages: Retu
     for (const [key, value] of Object.entries(item.answers)) if (answers?.[key] !== value) diagnostics.push(problem('CARD_ANSWER', `《${item.name}》这张卡的 answers.${key} 现在是 ${JSON.stringify(answers?.[key])}，应该是 ${JSON.stringify(value)}（数字和 true/false 不要加引号）。这个问题的答案写在《${item.name}》里，要写进它的卡。`, nodeId, ['cards', index, 'answers', key]));
   }
 }
-
-export function canvasReturnedHistory(payload: CanvasGradePayload) { const messages = zMessages(payload.report.outputs.result); return messages; }
-function zMessages(value: unknown) { if (!Array.isArray(value)) return null; const parsed = value.map(item => MessageSchema.safeParse(item)); return parsed.every(item => item.success) ? parsed.map(item => item.data!) : null; }

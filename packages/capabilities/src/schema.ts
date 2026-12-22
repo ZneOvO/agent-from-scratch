@@ -7,7 +7,7 @@ export const ModelConfig = z.strictObject({ bindingId: IdSchema, maxOutputTokens
 export const ToolsConfig = z.strictObject({ bindings: z.array(z.strictObject({ name: IdSchema, bindingId: IdSchema, parameters: JsonSchemaSchema })) }).superRefine((config, ctx) => {
   if (new Set(config.bindings.map(binding => binding.name)).size !== config.bindings.length) ctx.addIssue({ code: 'custom', path: ['bindings'], message: 'Tool names must be unique' });
 });
-export const StateConfig = z.strictObject({ key: IdSchema, operation: z.enum(['set', 'delete']) });
+export const StateConfig = z.strictObject({ key: IdSchema, operation: z.enum(['set', 'append', 'delete']) });
 export const BranchConfig = z.strictObject({ predicate: PredicateSchema }).refine(config => config.predicate.input === 'value', { path: ['predicate', 'input'], message: 'Predicate input must name the value port' });
 export const EmptyConfig = z.strictObject({});
 export const ConversationConfig = z.strictObject({ messages: MessagesConfig, model: ModelConfig });

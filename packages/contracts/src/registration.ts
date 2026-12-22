@@ -1,13 +1,12 @@
 // 课程包向应用登记自己时用的接口。packages/levels/server 实现它。这里只有类型。
 import type { Result } from './common';
-import type { EnvironmentRegistry, EvidenceSource, JudgeRegistry, TaskAttemptResult } from './evaluation';
+import type { EnvironmentRegistry, JudgeRegistry } from './evaluation';
 import type { BuildRules, ExecutionProfile, LevelManifest, PublicLevelCatalog, RunPurpose } from './levels';
 import type { SessionBudgetPolicy } from './output-budget';
-import type { FixedInput, PreparedRun } from './runtime';
+import type { FixedInput } from './runtime';
 import type { SolutionSpec } from './solution';
 
 /** Server-owned course packages resolve cases and purposes; clients never supply a profile. */
-export interface RetainedAttempt { result: TaskAttemptResult; preparedRun: PreparedRun; evidenceSource: EvidenceSource }
 export interface AuthoringBoundary { baseline: SolutionSpec; rules: BuildRules }
 export interface ApplicationRegistration {
   catalog: PublicLevelCatalog;
@@ -15,6 +14,5 @@ export interface ApplicationRegistration {
   environments: EnvironmentRegistry;
   judges: JudgeRegistry;
   resolveAuthoring?(level: LevelManifest, solution: unknown, input?: FixedInput, budgetPolicy?: SessionBudgetPolicy): Result<AuthoringBoundary>;
-  validateRetainedInput?(level: LevelManifest, input: FixedInput, find: (runId: string) => RetainedAttempt | undefined): Result<null>;
   resolveProfile(level: LevelManifest, input: FixedInput, purpose: RunPurpose, budgetPolicy?: SessionBudgetPolicy): Result<ExecutionProfile>;
 }

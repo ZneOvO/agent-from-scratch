@@ -57,21 +57,19 @@ function historyScene(s,step){return s.labels.map((l,i)=>panel(l,56+i*22,40+i*11
 function formScene(s,step){return `<rect x="30" y="30" width="900" height="345" rx="18" fill="${C.paper}" stroke="${C.line}"/>${text('按顺序填写',55,66,22,C.primary,40)}${s.labels.map((l,i)=>{const [a,b]=l.split('|');return`${text(a,55,123+i*96,20,C.muted,36)}<rect x="390" y="${91+i*96}" width="510" height="65" rx="9" fill="${step===i?C.primarySoft:C.board}" stroke="${C.line}"/>${text(b??'',407,128+i*96,21,C.ink,22)}`;}).join('')}`;}
 function jsonScene(s,step){let rows=s.id.startsWith('l4')?['{ "cards": [','  { "topic": "题面主题",','    "title": "标题",','    "sourceUrl": "本次来源",','    "notes": "页面要点",','    "answers": { … } }','  ] }']:['{ "destination": "寄到哪里",','  "timesPerWeek": 3,','  "lettersPerTime": 2,','  "reminders": [','    "提醒一", "提醒二", "提醒三"','  ]','}'];return`<rect x="32" y="25" width="540" height="360" rx="16" fill="${C.paper}" stroke="${C.line}"/>${rows.map((r,i)=>text(r,55,68+i*44,22,i===step+1?C.primary:C.ink,39)).join('')}${s.labels.map((l,i)=>panel(l,606,25+i*125,320,112,i===step)).join('')}`;}
 function loopScene(s,step){
- const specs=[['history.loop',['<initial:messages','<update:messages','<enter:control','<repeat:control','>messages:messages','>next:control']],['llm.call',['<messages:messages','>response:response','>toolRequests:toolRequests']],['messages.appendToolResults',['<messages:messages','<response:response','<results:toolResults','<enter:control','>messages:messages','>next:control']]];
+ const specs=[['history.loop',['<initial:messages','<update:messages','<enter:control','<repeat:control','>messages:messages','>next:control']],['llm.call',['<messages:messages','>response:response','>toolRequests:toolRequests']],['messages.appendToolResults',['<response:response','<results:toolResults','>messages:messages']]];
  // Three nodes 216 wide in columns 320 apart. Every wire starts and ends on a real port; the two
  // loop-backs run under the nodes at fixed heights, above the captions.
  const k=Math.min(216/NODE_WIDTH,240/Math.max(...specs.map(([,ports])=>nodeGeometry(portList(ports)).height))),nodes=specs.map(([kind,ports],i)=>place(kind,ports,50+i*320,70,k)),[a,b,c]=nodes;
- const aInit=a.port('initial'),aMsg=a.port('messages','output'),aUpdate=a.port('update'),aRepeat=a.port('repeat'),bMsg=b.port('messages','input'),bResponse=b.port('response','output'),cMsg=c.port('messages','input'),cResponse=c.port('response','input'),cOut=c.port('messages','output'),cNext=c.port('next','output');
+ const aInit=a.port('initial'),aMsg=a.port('messages','output'),aUpdate=a.port('update'),aRepeat=a.port('repeat'),bMsg=b.port('messages','input'),bResponse=b.port('response','output'),cResponse=c.port('response','input'),cOut=c.port('messages','output');
  const line=(d,color)=>`<path d="${d}" fill="none" stroke="${color}" stroke-width="1.6"/>`;
  return nodes.map((n,i)=>`${step===i?`<rect x="${n.x-8}" y="${n.y-8}" width="${n.w+16}" height="${n.h+16}" rx="18" fill="${C.primarySoft}"/>`:''}${n.markup}`).join('')
-  +text('最初的消息 → 初始历史',52,32,20,C.data,30)+wire(aInit.x-32,aInit.y,aInit.x-7,aInit.y,C.data)
+  +text('最初的消息 → 历史上下文',52,32,20,C.data,30)+wire(aInit.x-32,aInit.y,aInit.x-7,aInit.y,C.data)
   +wire(aMsg.x+7,aMsg.y,bMsg.x-7,bMsg.y,C.data)
-  +line(`M${aMsg.x+7} ${aMsg.y}H${aMsg.x+31}V46H${cMsg.x-25}V${cMsg.y}H${cMsg.x-7}`,C.data)+head(cMsg.x-7,cMsg.y,C.data)+`<circle cx="${aMsg.x+7}" cy="${aMsg.y}" r="2.5" fill="${C.data}"/>`
-  +text('同一份消息列表也交给历史回传',340,32,18,C.data,40)
   +wire(bResponse.x+7,bResponse.y,cResponse.x-7,cResponse.y,C.data)
   +line(`M${cOut.x+6} ${cOut.y}H${cOut.x+29}V353H25V${aUpdate.y}H${aUpdate.x-7}`,C.data)+head(aUpdate.x-7,aUpdate.y,C.data)
-  +line(`M${cNext.x+6} ${cNext.y}H${cNext.x+39}V399H15V${aRepeat.y}H${aRepeat.x-7}`,C.control)+head(aRepeat.x-7,aRepeat.y,C.control)
-  +text('更新历史：带回工具结果后的消息',80,345,19,C.data,36)+text('再次执行：绕回来，再问一次模型',80,391,19,C.control,38)+text('图里只画了消息怎么转圈；判断和 Tool Use 照常按接线执行。',48,435,18,C.muted,50);
+  +line(`M960 399H15V${aRepeat.y}H${aRepeat.x-7}`,C.control)+head(aRepeat.x-7,aRepeat.y,C.control)
+  +text('新增上下文：这一圈新添的几条，接在后面',80,345,19,C.data,36)+text('再次执行：Tool Use 做完绕回来，再问一次模型',80,391,19,C.control,38)+text('图里只画了消息怎么转圈；判断和 Tool Use 照常按接线执行。',48,435,18,C.muted,50);
 }
 function layerScene(step){
  const data=step!==1,control=step!==0;

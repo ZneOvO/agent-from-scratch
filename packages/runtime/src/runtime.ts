@@ -13,7 +13,7 @@ import type {
   Diagnostic, ExternalCallContext, InputRef, JsonObject, JsonValue, ModelBinding, ModelRequest, ModelResponse,
   NodeSpec, PreparedRun, Result, RunHandle, RunObservation, RunReport, RunStatus, RuntimeDependencies, ExecutionEvidence,
   RuntimeService, TerminalRunStatus, ToolInvocation, ToolResult, Message, ToolExecutionBinding, ToolRequest, PermissionRule, PermissionSettings,
-  HelperCard, HelperCopyOutcome, HelperFailure, HelperRun, MemoryNote, Roster
+  HelperCard, HelperCopyOutcome, HelperFailure, HelperRun, MemoryNote, Roster, StateChange
 } from '@agent-learning/contracts';
 import { parseArguments, stableJson } from '../../capabilities/src/schema';
 import { teachingComponent } from '../../capabilities/src/teaching';
@@ -100,7 +100,7 @@ interface Run {
   modelResponses: number;
   calls: Map<string, CallRecord>;
   responses: Map<string, ModelResponse>;
-  batches: Map<string, { results: ToolResult[]; history?: Message[]; appended?: Message[] }>;
+  batches: Map<string, { results: ToolResult[]; appended?: Message[] }>;
   diagnostics: Diagnostic[];
   reportId: string;
   finalReport?: RunReport;
@@ -216,7 +216,7 @@ export class MemoryRuntimeService implements RuntimeService {
       const calls = response.message.tool_calls ?? [];
       if (calls.length) {
         const batch = run.batches.get(response.callId);
-        if (!batch || batch.results.length !== calls.length || (results !== undefined && stableJson(results) !== stableJson(batch.results)) || (messages !== undefined && stableJson(messages) !== stableJson(batch.appended))) throw fault('SESSION_GROUP_INVALID', 'Session boundary requires the trusted complete ordered tool batch.', 'protocol');
+        if (!batch || batch.results.length !== calls.length || (results !== undefined && stableJson(results) !== stableJson(batch.results)) || (messages !== undefined && !this.isRoundAddition(run, response, messages))) throw fault('SESSION_GROUP_INVALID', 'Session boundary requires the trusted complete ordered tool batch.', 'protocol');
       } else if (results?.length) throw fault('SESSION_GROUP_INVALID', 'Ordinary answer cannot include tool results.', 'protocol');
     }, { taskless: fixed.groupId !== undefined, ...(fixed.limits.contextWindowTokens === undefined ? {} : { windowTokens: fixed.limits.contextWindowTokens }), ...keptRecent(fixed.program) });
     this.runs.set(id, run);
@@ -462,7 +462,7 @@ export class MemoryRuntimeService implements RuntimeService {
         this.ensureRunning(run);
         for (const change of result.stateChanges) {
           if (change.operation === 'delete') delete run.state[change.key];
-          else Object.defineProperty(run.state, change.key, { value: structuredClone(change.value), configurable: true, enumerable: true, writable: true });
+          else Object.defineProperty(run.state, change.key, { value: change.operation === 'append' ? this.appendState(run, change) : structuredClone(change.value), configurable: true, enumerable: true, writable: true });
           if (change.operation === 'delete') run.stateWriters.delete(change.key);
           else run.stateWriters.set(change.key, id);
         }
@@ -547,7 +547,7 @@ export class MemoryRuntimeService implements RuntimeService {
       tools: {
         invokeTool: request => this.invokeTool(run, activation, request),
         executeBatch: (response, requests, bindings, permissions, roster) => this.executeToolBatch(run, activation, response, requests ?? [], bindings, permissions ?? null, roster ?? null),
-        appendResults: (response, messages, results) => this.appendResults(run, activation, response, messages, results)
+        appendResults: (response, results) => this.appendResults(run, activation, response, results)
       },
       emit: event => {
         this.ensureRunning(run, activation);
@@ -1019,22 +1019,36 @@ export class MemoryRuntimeService implements RuntimeService {
     this.addDiagnostic(run, { ...diagnostic(code, message, 'environment'), severity: 'info', path: ['requests', request.id] }, activation);
   }
 
-  private appendResults(run: Run, activation: Activation, response: ModelResponse, messages: Message[], results: ToolResult[]): Message[] {
+  /**
+   * 工具这一圈交给“读取补充”的，正好是“本轮新增上下文”交出的那几条。
+   * 1.1.0 的旧组件交出整串：这次调用收到的消息，后面接上那几条。
+   */
+  private isRoundAddition(run: Run, response: ModelResponse, messages: Message[]): boolean {
+    const added = run.batches.get(response.callId)?.appended;
+    if (!added) return false;
+    if (stableJson(messages) === stableJson(added)) return true;
+    const request = run.evidence.modelCalls.find(call => call.response.callId === response.callId)?.request.messages;
+    return request !== undefined && stableJson(messages) === stableJson([...request, ...added]);
+  }
+
+  /** 接在已经存着的那一串后面。没有存过，或者存的不是一串，都不能接，不当成空的。 */
+  private appendState(run: Run, change: Extract<StateChange, { operation: 'append' }>): JsonValue[] {
+    const stored = Object.hasOwn(run.state, change.key) ? run.state[change.key] : undefined;
+    if (!Array.isArray(stored)) throw fault('STATE_APPEND', `State ${change.key} must hold a list before more items can be appended.`, 'configuration');
+    return structuredClone([...stored, ...change.value]);
+  }
+
+  private appendResults(run: Run, activation: Activation, response: ModelResponse, results: ToolResult[]): Message[] {
     this.ensureRunning(run, activation);
     if (activation.node.kind !== 'messages.appendToolResults' || ![TOOL_LOOP_VERSION, '2.0.0'].includes(activation.node.version)) throw fault('TOOL_APPEND_CAPABILITY', 'Group append requires a versioned history append capability.');
     this.assertToolResponse(run, response);
     const batch = run.batches.get(response.callId);
-    if (activation.node.version === '2.0.0' && stableJson(run.evidence.modelCalls.find(call => call.response.callId === response.callId)?.request.messages) !== stableJson(messages)) throw fault('TOOL_GROUP_HISTORY', 'History return must extend the messages of the actual originating model request.', 'protocol');
     const calls = response.message.tool_calls ?? [];
     if (!batch || results.length !== calls.length || new Set(results.map(result => result.tool_call_id)).size !== results.length) throw fault('TOOL_RESULT_ID', 'Every original assistant request requires exactly one processed result.', 'protocol');
     const ordered = calls.map(call => results.find(result => result.tool_call_id === call.id));
     if (ordered.some(result => result === undefined) || stableJson(ordered) !== stableJson(batch.results)) throw fault('TOOL_RESULT_ID', 'Tool results must match the trusted processed batch.', 'protocol');
-    if (batch.appended) {
-      if (stableJson(messages) !== stableJson(batch.history) && stableJson(messages) !== stableJson(batch.appended)) throw fault('TOOL_GROUP_HISTORY', 'A previously appended group cannot overwrite a different history.', 'protocol');
-      return structuredClone(batch.appended);
-    }
-    batch.history = structuredClone(messages);
-    batch.appended = [...structuredClone(messages), structuredClone(response.message), ...batch.results.map(result => ({ role: 'tool' as const, tool_call_id: result.tool_call_id, content: projectToolResult(result) }))];
+    if (batch.appended) return structuredClone(batch.appended);
+    batch.appended = [structuredClone(response.message), ...batch.results.map(result => ({ role: 'tool' as const, tool_call_id: result.tool_call_id, content: projectToolResult(result) }))];
     return structuredClone(batch.appended);
   }
 

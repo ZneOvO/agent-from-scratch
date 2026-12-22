@@ -1,5 +1,5 @@
 // 演示模式的入口：地址怎么写、数据存在哪、页面怎么知道自己在演示里。
-// 演示和学习者的数据完全分开：工作区、画布草稿、教学进度、保存的连接、Skill 可用列表、记忆、派件程序、记住的关卡、选的员工都另起一套名字。
+// 演示和学习者的数据完全分开：工作区、画布草稿、教学进度、保存的连接、Skill 可用列表、记忆、派件程序、记住的关卡、选的员工、说过没有的一次性提示都另起一套名字。
 import { createContext, useContext } from 'react';
 import type { CanvasLearningDraft } from '../workspace/canvas-store';
 
@@ -14,6 +14,8 @@ export const DEMO_STORAGE = {
   project: 'agent-learning-demo-project-v1',
   selectedLevel: 'agent-learning-demo-selected-level',
   staff: 'agent-learning-demo-staff',
+  /** 演示里说过“第四关重新设计了”没有。 */
+  redesign: 'agent-learning-demo-redesign-notice',
   /** 演示里搭好的方案，等着带回学习页面。 */
   carry: 'agent-learning-demo-carry',
 } as const;

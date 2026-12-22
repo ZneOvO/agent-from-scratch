@@ -82,6 +82,13 @@ describe('取回的资料直接看得到', () => {
     // 导入那次跳过了，就没有“猜的”可标。
     cleanup(); render(<LetterReply run={run} model={null} compare={{ before, after, was: null, missing: '导入那次没跑' }} />); expect(document.body.textContent).not.toContain('她猜的'); expect(document.body.textContent).toContain('导入那次没跑');
   });
+  it('第四关任务 1 的对照：左边第三关没查那次，右边这一次，下面照抄资料里那一句；第三关没留下记录，左边就说没有', () => {
+    const { before, after, missing, source } = levelFour.tasks[1]!.compare!, reply = runOf({ result: '一封平信最重 20 克。' }), quote = () => document.querySelector('.compare-source')!.textContent;
+    const show = (was: string | null) => { cleanup(); render(<LetterReply run={reply} model="deepseek-flash" compare={{ before, after, was, missing: missing!, source: source! }} />); return [...document.querySelectorAll<HTMLElement>('.before-after-side')].map(side => side.textContent!); };
+    const guessed = show('一般在 50 克以内。'); expect(guessed[0]).toContain('第三关没查那次'); expect(guessed[0]).toContain('一般在 50 克以内。'); expect(guessed[1]).toContain('这一次'); expect(guessed[1]).toContain('一封平信最重 20 克。');
+    expect(quote()).toBe('《寄信须知》里写着：一封平信最重 20 克。');
+    const none = show(null); expect(none[0]).toContain('第三关那次没有留下记录'); expect(none[1]).toContain('一封平信最重 20 克。'); expect(quote()).toContain('寄信须知');
+  });
   it('第四关最后的对照：导入那次存下来的是取回的资料，存的时候截断了也照样显示标题和正文', () => {
     const { before, after } = levelFour.tasks.at(-1)!.compare!, reply = { result: JSON.stringify({ cards: [{ title: '搬家转寄办法', sourceUrl: FORWARDING.move.url, notes: '头一回免费。', answers: { forwardMonths: 3 } }] }) };
     const show = (was: string) => { cleanup(); render(<LetterReply run={runOf(reply)} model="deepseek-flash" compare={{ before, after, was, missing: '没试' }} />); return [...document.querySelectorAll<HTMLElement>('.before-after-side')]; };

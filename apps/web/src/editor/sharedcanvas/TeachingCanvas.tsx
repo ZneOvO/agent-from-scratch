@@ -13,7 +13,7 @@ import type { CanvasDocument, CanvasObservation } from './state';
 import '@xyflow/react/dist/style.css';
 import './canvas.css';
 import { ComponentGraphic, ComponentIcon } from './ComponentGraphic';
-import { componentAppearance, componentTitle, portNames, portTaught, portTone } from './visual-model';
+import { componentAppearance, componentTitle, portName, portTaught, portTone } from './visual-model';
 import { useShowDevInfo } from '../../ui/dev-info';
 import type { ComponentDetailsTab, NodeVisualModel } from './visual-model';
 import { ARROW_STROKE_WIDTH, GROUP_ICONS, GROUP_ICON_LIMIT, GROUP_TITLE, PORT_SOCKET_RADIUS, groupPortParts, nodeGeometry, portTargetSize, projectNodes } from './geometry';
@@ -175,10 +175,10 @@ function CanvasNodeView({ id, data }: NodeProps<TeachingNode>) {
       const connected = interaction.graph.edges.some(edge => p.direction === 'input' ? edge.to.nodeId === id && edge.to.port === p.name : edge.from.nodeId === id && edge.from.port === p.name);
       const valid = interaction.pending && p.direction === interaction.pending.moving && !canvasConnectionError(interaction.graph, draftEdge(interaction.graph, interaction.pending, endpoint));
 
-      const label = `${p.direction === 'input' ? '输入' : '输出'} · ${portNames[p.name] ?? p.name}${p.required ? ' · 必须连上' : ''}`;
+      const label = `${p.direction === 'input' ? '输入' : '输出'} · ${portName(data.kind, p.name)}${p.required ? ' · 必须连上' : ''}`;
       return <div key={`${p.direction}:${p.name}`} className={`canvas-port ${p.direction} tone-${portTone(p)} ${p.type === 'control' ? 'control-port' : ''}`} style={{ left: p.x, top: p.y }} data-connected={connected} data-dimmed={data.layer !== 'all' && (p.type === 'control' ? 'control' : 'data') !== data.layer} data-compatible={Boolean(valid)} data-hinted={data.hints.includes(`${p.direction}:${p.name}`)} data-snapped={samePort(interaction.snap, endpoint)} data-invalid={samePort(interaction.invalid, endpoint)} data-fixed={samePort(interaction.pending?.fixed ?? null, endpoint)} data-landed={interaction.graph.edges.some(edge => edge.id === interaction.landedEdge && (p.direction === 'input' ? edge.to : edge.from).nodeId === id && (p.direction === 'input' ? edge.to : edge.from).port === p.name)}>
         <Handle id={p.name} type={p.direction === 'input' ? 'target' : 'source'} position={p.direction === 'input' ? Position.Left : Position.Right} isConnectableStart={false} isConnectableEnd={false} aria-label={`${id} ${p.direction} ${p.name}`} title={label} data-port={`${id}:${p.direction}:${p.name}`} style={{ width: portTargetSize(zoom), height: portTargetSize(zoom), pointerEvents: 'auto' }} onPointerDown={event => interaction.startPort(event, endpoint)} />
-        <button className="canvas-port-label nodrag nopan" style={{ minHeight: portTargetSize(zoom) }} disabled={interaction.locked} title={label} aria-pressed={samePort(interaction.pending?.fixed ?? null, endpoint)} aria-label={`${id} ${p.direction === 'input' ? '输入' : '输出'} ${p.name}`} onPointerDown={event => interaction.startPort(event, endpoint)} onClick={event => { if (event.detail === 0) interaction.port(endpoint); }}>{portNames[p.name] ?? p.name}</button>
+        <button className="canvas-port-label nodrag nopan" style={{ minHeight: portTargetSize(zoom) }} disabled={interaction.locked} title={label} aria-pressed={samePort(interaction.pending?.fixed ?? null, endpoint)} aria-label={`${id} ${p.direction === 'input' ? '输入' : '输出'} ${p.name}`} onPointerDown={event => interaction.startPort(event, endpoint)} onClick={event => { if (event.detail === 0) interaction.port(endpoint); }}>{portName(data.kind, p.name)}</button>
       </div>;
     })}
   </article>;
@@ -320,7 +320,7 @@ function CanvasInner(props: TeachingCanvasProps) {
   const aim = useRef<WireAim | null>(null);
   const [pulling, setPulling] = useState<{ id: number; moving: SelectedPort['direction']; control: boolean } | null>(null);
   const [inspect, setInspect] = useState<string | null>(null), [layer, setLayer] = useState<Layer>('all');
-  const [showControls, setShowControls] = useState(props.level === 4), [dropReady, setDropReady] = useState(false);
+  const [controlsWanted, setControlsWanted] = useState(true), [dropReady, setDropReady] = useState(false);
   const compactKey = `agent-learning-canvas-compact:${props.level}`;
   const [compact, setCompact] = useState(() => { try { return localStorage.getItem(compactKey) !== 'false'; } catch { return true; } });
   const [shelfCollapsed, setShelfCollapsed] = useState(false);
@@ -340,10 +340,12 @@ function CanvasInner(props: TeachingCanvasProps) {
   useEffect(() => { try { localStorage.setItem(compactKey, String(compact)); } catch { /* View preferences cannot mutate documents. */ } }, [compactKey, compact]);
   useEffect(() => () => { wireGesture.current?.abort(); curveGesture.current?.abort(); nodeGesture.current?.controller.abort(); shelfGesture.current?.abort(); if (panFrame.current !== null) cancelAnimationFrame(panFrame.current); }, []);
   const portLevel = props.portLevel ?? props.level;
+  // 执行端口从第四关起才有，在那一关里也要等讲到它：没讲到时连“显示执行端口”的勾选框都不出现。已经接了线的照样看得到。
+  const controlsTaught = portLevel >= 4, showControls = controlsTaught && controlsWanted;
   const projection = useMemo(() => projectNodes(props.graph, props.editorState.displayNames, showControls, viewport.zoom, portLevel), [props.graph.nodes, props.graph.edges, props.editorState.displayNames, showControls, viewport.zoom, portLevel]);
   const liveProjection = useRef<typeof projection>(projection);
   // 合组只改画面：收起的组换成卡片，路线、碰撞、视野都照画出来的这张图算。
-  const portLabel = (graph: CanvasGraph, names: CanvasDocument['editorState']['displayNames']) => (nodeId: string, port: string) => `${names[nodeId] || componentTitle(graph.nodes.find(node => node.id === nodeId)?.kind ?? '')} · ${portNames[port] ?? port}`;
+  const portLabel = (graph: CanvasGraph, names: CanvasDocument['editorState']['displayNames']) => (nodeId: string, port: string) => { const kind = graph.nodes.find(node => node.id === nodeId)?.kind; return `${names[nodeId] || componentTitle(kind ?? '')} · ${portName(kind, port)}`; };
   const display = useMemo(() => groupDisplay(props.graph, props.editorState, projection, viewport.zoom, portLabel(props.graph, props.editorState.displayNames)), [projection, props.graph, props.editorState.groups, props.editorState.positions, props.editorState.edgeCurves, props.editorState.displayNames, viewport.zoom]);
   const displayRef = useRef<GroupDisplay>(display);
   displayRef.current = display;
@@ -471,7 +473,7 @@ function CanvasInner(props: TeachingCanvasProps) {
   const reconnect = (event: ReactPointerEvent | null, id: string, moving: SelectedPort['direction']) => {
     const edge = value.current.graph.edges.find(e => e.id === id);
     if (!edge || lockedRef.current) return;
-    if (edge.kind === 'control') setShowControls(true);
+    if (edge.kind === 'control') setControlsWanted(true);
     const draft: ConnectionDraft = { fixed: moving === 'input' ? { ...edge.from, direction: 'output' } : { ...edge.to, direction: 'input' }, moving, replacing: id };
     if (event) startWire(event, draft); else { clearWire(); setPending(draft); setNotice(`请选新的${moving === 'input' ? '输入端口' : '输出端口'}；按 Esc 取消。`); }
   };
@@ -505,7 +507,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     aimed.current?.removeAttribute('data-aimed'); next?.setAttribute('data-aimed', 'true'); aimed.current = next;
     surface.current?.toggleAttribute('data-aiming', Boolean(next));
   };
-  const sizeFor = (component: TeachingComponent) => nodeGeometry(component.ports.filter(p => (showControls || p.type !== 'control') && portTaught(component.kind, p, portLevel)), component.title, viewport.zoom);
+  const sizeFor = (component: TeachingComponent) => nodeGeometry(component.ports.filter(p => (showControls || p.type !== 'control') && portTaught(component.kind, p, portLevel)), component.title, viewport.zoom, component.kind);
   /** 关卡说好了放哪。那里已经有东西就不硬放；说了 makeRoom 的，让右边的先挪开。moved 是跟着挪的组件。 */
   interface Spot { point: CanvasPoint; moved: CanvasDocument['editorState']['positions']; shift: number }
   const plannedPosition = (kind: string, size: { width: number; height: number }): Spot | undefined => {
@@ -924,7 +926,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     if (event.key === 'Delete' && !locked && (!target.closest('button:not(.canvas-cut-tag)') || target === deleteAction.current)) { event.preventDefault(); remove(); }
   }}>
     <div className="canvas-toolbar" role="toolbar" aria-label="画布工具">
-      <div className="canvas-layers" aria-label="连线视图">{(['all', 'data', 'control'] as const).map(view => <button key={view} aria-pressed={layer === view} onClick={() => { setLayer(view); if (view === 'control') setShowControls(true); }}>{view === 'all' ? '全部' : view === 'data' ? '数据' : '执行'}</button>)}</div>
+      <div className="canvas-layers" aria-label="连线视图">{(['all', 'data', 'control'] as const).map(view => <button key={view} aria-pressed={layer === view} onClick={() => { setLayer(view); if (view === 'control') setControlsWanted(true); }}>{view === 'all' ? '全部' : view === 'data' ? '数据' : '执行'}</button>)}</div>
       <span className="canvas-toolbar-divider" />
       <button className="icon-button" aria-label="撤销" title="撤销（Ctrl+Z）" disabled={locked || !history.current.canUndo} onClick={() => emit(history.current.undo(value.current), 'undo', true, false)}><Icon name="undo" /></button>
       <button className="icon-button" aria-label="重做" title="重做（Ctrl+Y 或 Ctrl+Shift+Z）" disabled={locked || !history.current.canRedo} onClick={() => emit(history.current.redo(value.current), 'redo', true, false)}><Icon name="redo" /></button>
@@ -953,7 +955,7 @@ function CanvasInner(props: TeachingCanvasProps) {
       <button className="icon-button" aria-label="配置详情" title="配置详情（双击组件也可打开）" disabled={!props.editorState.selectedNodeIds.length} onClick={() => inspectNode(props.editorState.selectedNodeIds[0]!)}><Icon name="sliders" /></button>
       <details className="canvas-view-menu" onBlur={event => { const next = event.relatedTarget; if (next instanceof Element && !event.currentTarget.contains(next)) event.currentTarget.open = false; }}>
         <summary aria-label="视图选项" title="视图选项"><Icon name="eye" /></summary>
-        <div><label><input type="checkbox" checked={showControls} onChange={e => setShowControls(e.target.checked)} />显示执行端口</label>
+        <div>{controlsTaught && <label><input type="checkbox" checked={showControls} onChange={e => setControlsWanted(e.target.checked)} />显示执行端口</label>}
         <label><input type="checkbox" checked={compact} onChange={e => setCompact(e.target.checked)} />紧凑端口</label></div>
       </details>
       {/* Only a restriction is worth the room; "可编辑" stays for assistive technology. */}
@@ -984,7 +986,7 @@ function CanvasInner(props: TeachingCanvasProps) {
           </div>;
         })}</div>;
       })}</section>)}</div>
-      <div className="canvas-shelf-foot"><p>{props.shelfNote ?? (props.level >= 3 ? '本轮用户消息、工具定义和实际输出各放一个，其他组件可以放多个。' : '本轮用户消息和实际输出各放一个。')}</p><details className="canvas-shelf-tip"><summary>搭建小提示</summary><p>拖到画布上就加好了<br />选中后按 Delete 删除<br />双击组件打开设置<br />折了角的纸只给数据，紫色标题的做事{props.level === 4 && <><br />圆的端口传数据，方的端口接执行线</>}</p></details></div></aside>
+      <div className="canvas-shelf-foot"><p>{props.shelfNote ?? (props.level >= 3 ? '本轮用户消息、工具定义和实际输出各放一个，其他组件可以放多个。' : '本轮用户消息和实际输出各放一个。')}</p><details className="canvas-shelf-tip"><summary>搭建小提示</summary><p>拖到画布上就加好了<br />选中后按 Delete 删除<br />双击组件打开设置<br />折了角的纸只给数据，紫色标题的做事{controlsTaught && <><br />圆的端口传数据，方的端口接执行线</>}</p></details></div></aside>
       <div ref={surface} data-editable-surface className={`canvas-surface${dropReady ? ' drop-ready' : ''}`} onClickCapture={pickWire} onPointerMove={aimWire} onPointerDown={() => aimWire(null)} onPointerLeave={() => aimWire(null)} onAnimationEnd={event => { if (['canvas-ring', 'canvas-paper-ring', 'canvas-wire-land'].includes(event.animationName)) setLanded({}); }}>
         <ReactFlow<FlowNode, TeachingEdge> nodes={nodes} multiSelectionKeyCode={MULTI_SELECT_KEYS} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} defaultViewport={viewport} viewport={viewport} onViewportChange={next => layout({ viewport: next }, 'viewport')} minZoom={CANVAS_ZOOM.min} maxZoom={CANVAS_ZOOM.max} deleteKeyCode={null} nodesConnectable={false} edgesReconnectable={false} nodeDragThreshold={5} elevateEdgesOnSelect={false} autoPanOnNodeDrag={false} autoPanOnConnect={false} nodesDraggable={!suspended} nodesFocusable={!suspended} edgesFocusable={!suspended} elementsSelectable={!suspended} panOnDrag={!suspended} zoomOnScroll={!suspended} zoomOnPinch={!suspended} zoomOnDoubleClick={false} preventScrolling={!suspended}
           onNodeDoubleClick={(_event, node) => { if (Date.now() - lastDrag.current <= 250) return; if (node.type === 'groupCard') openGroup(node.data.card.group.id, true); else if (node.type === 'teaching') inspectNode(node.id); }}
@@ -1052,7 +1054,7 @@ function CanvasInner(props: TeachingCanvasProps) {
 
 /** Shares the exact body and socket classes with the mounted node, without registering Handles or graph state. */
 function ComponentDragPreview({ component, point, zoom, controlsVisible, level, compact, withinCanvas }: { component: TeachingComponent; point: CanvasPoint; zoom: number; controlsVisible: boolean; level: number; compact: boolean; withinCanvas: boolean }) {
-  const geometry = nodeGeometry(component.ports.filter(p => controlsVisible || p.type !== 'control'), component.title, zoom), appearance = componentAppearance(component.kind);
+  const geometry = nodeGeometry(component.ports.filter(p => controlsVisible || p.type !== 'control'), component.title, zoom, component.kind), appearance = componentAppearance(component.kind);
   const left = point.x - geometry.width * zoom / 2, top = point.y - geometry.bodyHeight * zoom / 2;
   // Off-canvas only: include protruding sockets in the first paint, with no measure/effect jump.
   // The valid drop preview keeps its original center anchor; pointer/flow coordinates and history never change.
@@ -1063,6 +1065,6 @@ function ComponentDragPreview({ component, point, zoom, controlsVisible, level, 
   };
   return <div className={`canvas-node canvas-component-preview tone-${appearance.tone} ${isDataOnlyKind(component.kind) ? 'role-data' : 'role-act'}${compact ? ' canvas-compact' : ''}`} data-preview-kind={component.kind} aria-hidden="true" style={{ ...position, width: geometry.width, height: geometry.height, transform: `scale(${zoom})`, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
     <header className="canvas-drag" style={{ height: geometry.bodyHeight }}><ComponentGraphic kind={component.kind} geometry={geometry} /></header>
-    {geometry.ports.filter(p => (controlsVisible || p.type !== 'control') && portTaught(component.kind, p, level)).map(p => <div key={`${p.direction}:${p.name}`} className={`canvas-port ${p.direction} tone-${portTone(p)} ${p.type === 'control' ? 'control-port' : ''}`} style={{ left: p.x, top: p.y }}><span className="react-flow__handle" /><span className="canvas-port-label" style={{ minHeight: portTargetSize(zoom) }}>{portNames[p.name] ?? p.name}</span></div>)}
+    {geometry.ports.filter(p => (controlsVisible || p.type !== 'control') && portTaught(component.kind, p, level)).map(p => <div key={`${p.direction}:${p.name}`} className={`canvas-port ${p.direction} tone-${portTone(p)} ${p.type === 'control' ? 'control-port' : ''}`} style={{ left: p.x, top: p.y }}><span className="react-flow__handle" /><span className="canvas-port-label" style={{ minHeight: portTargetSize(zoom) }}>{portName(component.kind, p.name)}</span></div>)}
   </div>;
 }

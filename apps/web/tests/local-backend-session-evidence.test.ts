@@ -9,7 +9,7 @@ import { asContent, createEvidenceRecorder } from '../src/local-backend/session-
 /** 三次运行、同一份配置，信封由本地后端的记录器写。 */
 async function recordedArchive() {
   const recorder = createEvidenceRecorder('test');
-  const configuration: SessionConfigurationSnapshot = { schemaVersion: '1.0.0', levelId: 'session-control', levelVersion: '1.0.0', solution: fixtureSolution, program: fixtureProgram, limits: sessionControlLimits() };
+  const configuration: SessionConfigurationSnapshot = { schemaVersion: '1.0.0', levelId: 'session-control', levelVersion: '2.0.0', solution: fixtureSolution, program: fixtureProgram, limits: sessionControlLimits() };
   const fingerprint = await configurationFingerprint(configuration), scope = { workspaceId: 'workspace', agentSessionId: 'session', levelId: 'session-control', topic: 'mailing' as const };
   const reports = ['run-a', 'run-b', 'run-c'].map(runId => RunReportSchema.parse({ ...fixtureRunReport, runId }));
   const evidence = [];

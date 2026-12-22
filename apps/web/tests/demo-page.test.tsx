@@ -13,6 +13,7 @@ import { WorkspaceApp } from '../src/WorkspaceApp';
 import { unsetConnection } from '../src/credentials/connection-controller';
 import { modelBinding } from '../src/credentials/connection-metadata';
 import { demoReferenceDraft } from '../src/demo/director';
+import { MAILING_ANSWER } from '../src/demo/script';
 import { DEMO_STORAGE, LEARNER_SELECTED_LEVEL, demoEntry } from '../src/demo/entry';
 import { DemoApp, createDemoRuntime } from '../src/demo/start';
 import type { DemoRuntime } from '../src/demo/start';
@@ -365,13 +366,18 @@ it('从第一关一路做到第四关：每一关带的都是自己搭的画布�
   // 第四关：八样，消息那四样还合成一组，里面的工牌也还是自己写的。
   await step('点“运行”，听听她怎么答'); await waitFor(() => expect(document.querySelector('.canvas-group-card')?.textContent).toContain('叠好的消息'), { timeout: 60_000 }); await count(4); unfold('展开'); await count(8);
   field = await badgeText(); expect(field.value).toBe(badge); closeDetails(); unfold('收起');
-  await help('点“运行”，听听她怎么答', '在取回的资料里找“见另一份”那句'); await read('找“见另一份”那句'); await help('看看她被叫了几次'); await read('她只被叫了一次'); await onward('导入', '下一个任务：递回她手上');
-  await help('放上“历史回传”', '接上原来的消息', '接上她的回复', '接上取回的资料', '删掉取回的资料直通出口的线', '把新的消息放到出口', '点“运行”，看看出口这回放了什么'); await onward('任务 1', '下一个任务：看完再回');
-  await help('放上“是否有工具请求”', '放上“循环历史”', '把原来的消息交给循环历史', '从循环历史交给电话线', '从循环历史交给历史回传', '把接好资料的消息交回循环历史', '让判断看她填没填单子', '删掉历史回传连到出口的线', '把她的回信放到出口', '先点“运行”试试');
-  fireEvent.click(await screen.findByRole('button', { name: '知道了' }, { timeout: 20_000 })); await step('接执行线');
+  await help('点“运行”，听听她怎么答', '在取回的资料里找“见另一份”那句'); await read('找“见另一份”那句'); await help('看看她被叫了几次'); await read('她只被叫了一次'); await onward('导入', '下一个任务：看完再回');
+  // 任务 1：先接数据线，这时画布上还没有执行端口；点了“运行”，看到“先后得您来定”，执行端口才出来。
+  const control = () => document.querySelector('[aria-label$=" 输入 enter"]');
+  await help('放上三样新组件', '把原来的消息交给循环历史', '让循环历史把消息递给她', '收下她填的单子', '收下取回的资料', '把新添的几条接到后面', '删掉资料直通出口的线', '把她的回信放到出口', '让判断看她填没填单子');
+  await step('先点“运行”试试'); expect(control()).toBeNull(); await help('先点“运行”试试');
+  fireEvent.click(await screen.findByRole('button', { name: '知道了' }, { timeout: 20_000 })); await step('接执行线'); await waitFor(() => expect(control()).toBeTruthy());
   for (let i = 0; i < 12 && document.querySelector('.guide-announce')?.textContent?.includes('接执行线'); i++) { await press('帮我做这一步'); await new Promise(resolve => setTimeout(resolve, 100)); }
-  await help('让 Tool Use 转回循环历史', '点“运行”，看看出口这回放了什么'); await onward('任务 2', '下一个任务：查完再查');
-  await help('点“运行”，这回信里只有一个网址', '看看第二张单子上的网址是哪来的'); await read('第二张单子上的网址'); await onward('任务 3', '下一个任务：顺着查到底');
+  await help('让 Tool Use 转回循环历史', '点“运行”，看她的回信');
+  // 和第三关没查资料那次并排比，下面照抄《寄信须知》里那一句。
+  await waitFor(() => { const words = document.querySelector('.before-after')?.textContent; expect(words).toContain('第三关没查那次'); expect(words).toContain('100 克'); expect(words).toContain(MAILING_ANSWER); }, { timeout: 20_000 }); expect(document.querySelector('.compare-source')?.textContent).toContain('一封平信最重 20 克。');
+  await help('看看她第二次看到了什么'); await read('后面多了两条'); await onward('任务 1', '下一个任务：查完再查');
+  await help('点“运行”，这回信里只有一个网址', '看看第二张单子上的网址是哪来的'); await read('第二张单子上的网址'); await onward('任务 2', '下一个任务：顺着查到底');
   await help('点“运行”，和导入那次比一比', '收好信'); await waitFor(() => expect(rail()).toContain('这一关通关了'), { timeout: 20_000 }); noOwnLetter();
 }, 300_000);
 

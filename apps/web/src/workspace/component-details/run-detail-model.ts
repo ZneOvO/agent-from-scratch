@@ -80,8 +80,7 @@ export function buildRunDetailModel(input: RunDetailInput): RunDetailModel {
   };
   const graphChanged = stableJson(semanticGraph(input.document.graph)) !== stableJson(semanticGraph(run.method.canonicalSolution));
   const methodChanged = input.currentMethodHash !== undefined && input.currentMethodHash !== null && input.currentMethodHash !== run.method.methodHash;
-  // A compiled input identity takes precedence: L4 source history is resolved by the server,
-  // so an empty browser history with the same sourceRunId is not proof of changed input.
+  // A compiled input identity takes precedence over the learner's current target.
   const inputChanged = input.currentInput != null ? stableJson(input.currentInput) !== stableJson(run.input) : input.currentTarget != null && targetChanged(input.currentTarget, run.target);
   const difference = graphChanged || methodChanged || inputChanged || !current ? 'different' : input.currentMethodHash && input.currentInput ? 'same' : 'unknown';
   const base = { ...empty, run, configuration: config, difference } as RunDetailModel;
@@ -114,7 +113,7 @@ function semanticGraph(graph: CanvasDocument['graph']) {
 export function targetChanged(current: CanvasRunView['target'], frozen: CanvasRunView['target']) {
   if (stableJson(attemptScope(current)) !== stableJson(attemptScope(frozen))) return true;
   if (current.kind !== 'teaching' || frozen.kind !== 'teaching') return false;
-  return current.currentInput !== frozen.currentInput || current.sourceRunId !== frozen.sourceRunId || (!current.sourceRunId || current.history.length > 0) && stableJson(current.history) !== stableJson(frozen.history);
+  return current.currentInput !== frozen.currentInput || stableJson(current.history) !== stableJson(frozen.history);
 }
 export type DetailContentResponse = { runId: string; contentRef: ContentRef; content: JsonValue };
 export interface DetailReadApi {

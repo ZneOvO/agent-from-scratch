@@ -33,7 +33,8 @@ export interface ControlledToolHandle {
    * roster：第十关 Tool Use 2.2.0 接上的帮手名册。派活请求要它；不给或 null，派活回 NO_ROSTER。
    */
   executeBatch?(response: ModelResponse, requests: ModelResponse['message']['tool_calls'], bindings: ToolExecutionBinding[], permissions?: PermissionSettings | null, roster?: Roster | null): Promise<ToolResult[]>;
-  appendResults?(response: ModelResponse, messages: Message[], results: ToolResult[]): Message[];
+  /** 只交出这一圈新增的几条：她的回复，和每条工具结果。顺序照单子的顺序。 */
+  appendResults?(response: ModelResponse, results: ToolResult[]): Message[];
 }
 export interface CapabilityContext {
   readonly runId: string; readonly agentId: string; readonly agentSpecId: string; readonly activationId: string;

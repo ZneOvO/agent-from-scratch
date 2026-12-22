@@ -5,7 +5,6 @@ import { phoneReaction } from './level-01-story';
 
 const BY_TASK: readonly (readonly [waiting: ReactionKey, passed: ReactionKey])[] = [
   ['level-04/intro', 'level-04/intro-done'],
-  ['level-04/return', 'level-04/returned'],
   ['level-04/judge', 'level-04/replied'],
   ['level-04/again', 'level-04/second-call'],
   ['level-04/cards', 'level-04/passed'],

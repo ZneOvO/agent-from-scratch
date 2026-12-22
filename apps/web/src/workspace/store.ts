@@ -150,8 +150,14 @@ export class IndexedWorkspace implements WorkspaceStore {
       return { status: 'saved', draft: copy(saved) };
     } catch (error) { return { status: 'failed', diagnostics: error instanceof Error && error.message === 'SESSION_WORKSPACE_ACTIVE' ? problem('SESSION_WORKSPACE_ACTIVE', '工作区中仍有活动会话，确认停止后才能修改方案。') : failure('草稿') }; }
   }
-  /** 某一关最近改过的草稿。 */
-  async latestDraft(levelId: string): Promise<Draft | undefined> { return (await (await this.db).getAll('drafts')).filter(draft => draft.levelId === levelId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]; }
+  /** 某一关某一版最近改过的草稿。 */
+  async latestDraft(levelId: string, levelVersion: string | undefined): Promise<Draft | undefined> { return (await (await this.db).getAll('drafts')).filter(draft => draft.levelId === levelId && draft.levelVersion === levelVersion).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]; }
+  /** 这几关升版以前，有没有存过草稿或者会话。 */
+  async hasEarlier(levels: readonly Pick<LevelManifest, 'id' | 'version'>[]): Promise<boolean> {
+    const db = await this.db, current = new Map(levels.map(level => [level.id, level.version]));
+    const earlier = (item: { levelId: string; levelVersion?: string | undefined }) => current.has(item.levelId) && item.levelVersion !== current.get(item.levelId);
+    return (await db.getAll('drafts')).some(earlier) || (await db.getAll('agentSessions')).some(earlier);
+  }
   async listConflicts(): Promise<DraftConflict[]> { return (await this.db).getAll('draftConflicts'); }
   async snapshots(): Promise<CompletionSnapshot[]> { return (await this.db).getAll('completionSnapshots'); }
   async progress(): Promise<Progress[]> { return (await this.db).getAll('progress'); }

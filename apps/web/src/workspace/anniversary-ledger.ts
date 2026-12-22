@@ -1,9 +1,10 @@
-// 第十一关练习和彩排的记录存在浏览器里：练习时每次上午、下午跑完判的那几条，每次彩排的判定八条。按工作区分开，一条一格。
+// 第十一关练习和彩排的记录存在浏览器里：练习时每次上午、下午跑完判的那几条，每次彩排的判定八条。按工作区和关卡版本分开，一条一格：关卡升了版，以前的留着不读。
 // 引导拿它看任务做到哪了，会话页拿它显示判定和对照。读出来读不懂的跳过。评测的那一轮另存在 round-store.ts。
 import { openDB } from 'idb';
 import type { IDBPDatabase } from 'idb';
 import { z } from 'zod';
 import { AnniversaryCheckSchema, AnniversaryHalfSchema, AnniversarySetIdSchema, AnniversaryTrialSchema, AnniversaryVerdictSchema, SandboxTestResultSchema, TrialRunSchema } from '@agent-learning/contracts';
+import { integratedLevel } from '../../../../packages/levels/src/integrated-level';
 
 const Id = z.string().min(1).max(200), At = z.string().min(1).max(40);
 /**
@@ -24,6 +25,7 @@ export const RehearsalRecordSchema = z.discriminatedUnion('status', [
 export type RehearsalRecord = z.infer<typeof RehearsalRecordSchema>;
 export interface AnniversaryLedgerValue { readonly practice: readonly PracticeRecord[]; readonly rehearsals: readonly RehearsalRecord[] }
 export const EMPTY_LEDGER: AnniversaryLedgerValue = Object.freeze({ practice: [], rehearsals: [] });
+const shelf = (workspace: string) => `${workspace}@${integratedLevel.version}`;
 /** 每样最多留多少条：最近的留下。 */
 const KEEP = 40;
 
@@ -37,7 +39,7 @@ export class AnniversaryLedger {
   private readonly db: Promise<IDBPDatabase>;
   constructor(databaseName = 'agent-learning-anniversary-v1') { this.db = openDB(databaseName, 1, { upgrade(db) { db.createObjectStore('ledger'); } }); }
 
-  async read(workspace: string): Promise<AnniversaryLedgerValue> { return read(await (await this.db).get('ledger', workspace)); }
+  async read(workspace: string): Promise<AnniversaryLedgerValue> { return read(await (await this.db).get('ledger', shelf(workspace))); }
 
   /** 记一次练习。同一次运行再记就盖掉上一条。 */
   async addPractice(workspace: string, record: PracticeRecord): Promise<AnniversaryLedgerValue> {
@@ -52,8 +54,8 @@ export class AnniversaryLedger {
 
   private async update(workspace: string, change: (value: AnniversaryLedgerValue) => AnniversaryLedgerValue): Promise<AnniversaryLedgerValue> {
     const db = await this.db, tx = db.transaction('ledger', 'readwrite');
-    const next = change(read(await tx.store.get(workspace)));
-    await tx.store.put(structuredClone(next), workspace);
+    const next = change(read(await tx.store.get(shelf(workspace))));
+    await tx.store.put(structuredClone(next), shelf(workspace));
     await tx.done;
     return next;
   }

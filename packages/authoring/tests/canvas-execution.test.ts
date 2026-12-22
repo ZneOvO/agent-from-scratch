@@ -30,12 +30,13 @@ const compileGraph = (value: CanvasGraph) => compileCanvasForExecution(value, ru
 function chainGraph(): CanvasGraph { return graph([node('user', 'input.current'), node('a', 'llm.call', modelConfig), node('b', 'llm.call', modelConfig), node('out', 'output')], [edge('ua', 'user', 'text', 'a', 'text'), edge('ab', 'a', 'text', 'b', 'text'), edge('bo', 'b', 'text', 'out', 'text')]); }
 function loopGraph(): CanvasGraph {
   const value = graph([node('user', 'input.current'), node('compose', 'messages.build'), node('defs', 'tools.define', { tools: toolModelConfig.tools! }), node('history', 'history.loop'), node('call', 'llm.call', { ...toolModelConfig, tools: [] }), node('branch', 'branch.tools'), node('tool', 'tools.execute', toolExecuteConfig), node('append', 'messages.appendToolResults'), node('out', 'output')], [
-    edge('u-c', 'user', 'text', 'compose', 'currentInput'), edge('c-h', 'compose', 'messages', 'history', 'initial'), edge('h-c', 'history', 'messages', 'call', 'messages'), edge('d-c', 'defs', 'tools', 'call', 'tools'), edge('c-b', 'call', 'toolRequests', 'branch', 'toolRequests'), edge('c-t', 'call', 'toolRequests', 'tool', 'toolRequests'), edge('h-a', 'history', 'messages', 'append', 'messages'), edge('c-a', 'call', 'response', 'append', 'response'), edge('t-a', 'tool', 'results', 'append', 'results'), edge('a-h', 'append', 'messages', 'history', 'update'), edge('c-o', 'call', 'text', 'out', 'text'),
+    edge('u-c', 'user', 'text', 'compose', 'currentInput'), edge('c-h', 'compose', 'messages', 'history', 'initial'), edge('h-c', 'history', 'messages', 'call', 'messages'), edge('d-c', 'defs', 'tools', 'call', 'tools'), edge('c-b', 'call', 'toolRequests', 'branch', 'toolRequests'), edge('c-t', 'call', 'toolRequests', 'tool', 'toolRequests'), edge('c-a', 'call', 'response', 'append', 'response'), edge('t-a', 'tool', 'results', 'append', 'results'), edge('a-h', 'append', 'messages', 'history', 'update'), edge('c-o', 'call', 'text', 'out', 'text'),
     // Only acting components take control edges; the data-only ones are made right before whoever uses them.
     edge('invoke', 'history', 'next', 'call', 'enter', 'control'), edge('judge', 'call', 'next', 'branch', 'enter', 'control'), edge('yes', 'branch', 'true', 'tool', 'enter', 'control'), edge('no', 'branch', 'false', 'out', 'enter', 'control'), edge('repeat', 'tool', 'next', 'history', 'repeat', 'control')
   ]);
   return value;
 }
+const asks = (index: number): ModelResponse => ({ ...modelResponse(`m${index}`), finishReason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: `request-${index}`, type: 'function', function: { name: 'read_webpage', arguments: '{"url":"https://example.com/"}' } }] } });
 async function runGraph(value: CanvasGraph, respond: (request: ModelRequest, index: number) => ModelResponse = (_request, index) => ({ ...modelResponse(`m${index}`), message: { role: 'assistant', content: `answer-${index}` } }), projected = false) {
   const compiled = compileGraph(value);
   expect(compiled.ok, JSON.stringify(compiled.diagnostics)).toBe(true);
@@ -136,15 +137,39 @@ describe('free canvas executes learner wiring', () => {
     expect(toolCalls).toBe(0);
     capture('rejected-forgery', { response: forged, report, evidence: runtime.getExecutionEvidence(report.runId), toolCalls });
   });
-  it('distinguishes source-valid requests from incorrect history return wiring', async () => {
+  it('refuses to join results to a reply that never asked for them', async () => {
     const value = loopGraph();
-    value.nodes.push(node('past', 'input.history'));
-    value.edges = value.edges.filter(edge => edge.id !== 'h-a');
-    value.edges.push(edge('wrong-history', 'past', 'messages', 'append', 'messages'));
-    const result = await runGraph(value, (_request, index) => ({ ...modelResponse(`m${index}`), finishReason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'r1', type: 'function', function: { name: 'read_webpage', arguments: '{"url":"https://example.com/"}' } }] } }));
-    expect(result.report.diagnostics.map(item => item.code)).toContain('TOOL_GROUP_HISTORY');
-    expect(result.requests).toHaveLength(1);
+    value.nodes.push(node('other', 'llm.call', modelConfig));
+    value.edges = value.edges.filter(edge => edge.id !== 'c-a');
+    value.edges.push(edge('u-other', 'user', 'text', 'other', 'text'), edge('wrong-response', 'other', 'response', 'append', 'response'), edge('first', 'other', 'next', 'history', 'enter', 'control'));
+    const result = await runGraph(value, (_request, index) => index === 1 ? { ...modelResponse('m1'), message: { role: 'assistant', content: 'hello' } } : asks(index));
+    expect(result.report.diagnostics.map(item => item.code)).toContain('TOOL_RESULT_ID');
+    expect(result.requests).toHaveLength(2);
     expect(result.evidence.controlEdges.some(edge => edge.backEdge)).toBe(false);
+  });
+  it('hands over only what this turn added, and loop history keeps every earlier message in front', async () => {
+    const result = await runGraph(loopGraph(), (_request, index) => index < 4 ? asks(index) : { ...modelResponse(`m${index}`), message: { role: 'assistant', content: 'done' } });
+    expect(result.report.status, JSON.stringify(result.report.diagnostics)).toBe('completed');
+    const added = result.evidence.activations.filter(item => item.nodeId === 'append').map(item => item.outputs!.messages as { role: string; tool_calls?: { id: string }[]; tool_call_id?: string }[]);
+    expect(added.map(list => list.map(message => message.role))).toEqual([1, 2, 3].map(() => ['assistant', 'tool']));
+    expect(added.map(list => [list[0]!.tool_calls![0]!.id, list[1]!.tool_call_id])).toEqual([1, 2, 3].map(index => [`request-${index}`, `request-${index}`]));
+    const seen = result.requests.map(request => request.messages);
+    expect(seen[0]).toEqual([{ role: 'user', content: 'new question' }]);
+    // 每一圈看到的，都是上一圈那一叠，后面正好接上这一圈新增的几条。
+    for (let turn = 1; turn < seen.length; turn++) expect(seen[turn]).toEqual([...seen[turn - 1]!, ...added[turn - 1]!]);
+  });
+  it('cannot append to loop history that was never stored', () => {
+    const constant = { kind: 'constant' as const, value: [{ role: 'user', content: 'x' }] };
+    const flow = (first: 'set' | 'append' | 'delete', value = true) => solution({ entryNodeId: 'first', nodes: [
+      { id: 'first', kind: 'state.write', version: '1.0.0', config: { key: 'history', operation: first }, inputs: first === 'delete' ? {} : { value: constant } },
+      { id: 'more', kind: 'state.write', version: '1.0.0', config: { key: 'history', operation: 'append' }, inputs: value ? { value: constant } : {} },
+      { id: 'out', kind: 'finish', version: '1.0.0', config: {}, inputs: { value: { kind: 'state', key: 'history' } } }
+    ], edges: [{ from: 'first', exit: 'next', to: 'more' }, { from: 'more', exit: 'next', to: 'out' }] }, true);
+    const codes = (spec: ReturnType<typeof flow>) => { const result = compile(spec, rules, registry, { fixedInput: input, bindingDescriptions }); return result.ok ? [] : result.diagnostics.map(item => item.code); };
+    expect(codes(flow('set'))).toEqual([]);
+    expect(codes(flow('append'))).toContain('STATE_NOT_AVAILABLE');
+    expect(codes(flow('delete'))).toContain('STATE_NOT_AVAILABLE');
+    expect(codes(flow('set', false))).toContain('MISSING_INPUT');
   });
   it('hashes semantic method separately from preset input and stable editor metadata', async () => {
     const value = chainGraph();

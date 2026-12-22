@@ -31,7 +31,7 @@ export function compileCanvasForExecution(raw: unknown, rules: BuildRules, regis
     const connected = (port: string) => graph.edges.some(edge => edge.to.nodeId === node.id && edge.to.port === port);
     if (node.kind === 'llm.call' && Number(connected('messages')) + Number(connected('text')) !== 1) fail('LLM_INPUT_EXCLUSIVE', node.id, 'messages', 'Connect exactly one of messages or text; text becomes one user message');
     if (node.kind === 'llm.call' && connected('tools') && !(Array.isArray(node.config.requiredCapabilities) && node.config.requiredCapabilities.includes('toolCalls'))) fail('MODEL_CAPABILITY_REQUIREMENT', node.id, 'tools', 'Tools input requires verified toolCalls support');
-    if (node.kind === 'output' && ['text', 'toolResults', 'messages'].filter(connected).length !== 1) fail('OUTPUT_INPUT_EXCLUSIVE', node.id, '', 'Connect exactly one typed actual output');
+    if (node.kind === 'output' && ['text', 'toolResults'].filter(connected).length !== 1) fail('OUTPUT_INPUT_EXCLUSIVE', node.id, '', 'Connect exactly one typed actual output');
     if (['history.loop', 'output'].includes(node.kind) && Object.keys(node.config).length) fail('NODE_CONFIG', node.id, '', 'This component has no configuration');
     if (node.kind === 'tools.define') {
       const tools = CanvasToolsConfig.safeParse(node.config);
@@ -76,9 +76,10 @@ export function compileCanvasForExecution(raw: unknown, rules: BuildRules, regis
       const port = Object.keys(inputs)[0]!;
       add({ id: node.id, kind: 'finish', version: '1.0.0', config: {}, inputs: { value: inputs[port]! } }, node.id, 'output', { value: port, result: port });
     } else if (node.kind === 'history.loop') {
+      // 存入历史上下文：整份换掉。存入新增上下文：接在后面。然后读出整叠交给 LLM Call。
       const key = `canvas/${node.id}/messages`;
       add({ id: `${node.id}/init`, kind: 'state.write', version: '1.0.0', config: { key, operation: 'set' }, inputs: { value: inputs.initial! } }, node.id, 'history-initialize', { value: 'initial' });
-      add({ id: `${node.id}/update`, kind: 'state.write', version: '1.0.0', config: { key, operation: 'set' }, inputs: { value: inputs.update! } }, node.id, 'history-update', { value: 'update' });
+      add({ id: `${node.id}/update`, kind: 'state.write', version: '1.0.0', config: { key, operation: 'append' }, inputs: { value: inputs.update! } }, node.id, 'history-update', { value: 'update' });
       add({ id: node.id, kind: 'history.read', version: CANVAS_VERSION, config: { key, operation: 'set' }, inputs: { messages: { kind: 'state', key } } }, node.id, 'history-current');
       for (const id of [`${node.id}/init`, `${node.id}/update`]) { edges.push({ from: id, exit: 'next', to: node.id }); sourceMap.edges.push({ runtimeFrom: id, runtimeExit: 'next', runtimeTo: node.id, userEdgeId: null, role: 'loop-internal' }); }
     } else add({ ...node, inputs }, node.id);

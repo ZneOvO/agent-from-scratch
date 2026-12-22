@@ -42,7 +42,7 @@ import './canvas-workbench.css';
 import { EvaluationFeedback } from './EvaluationFeedback';
 import { matchesEvaluation, savedJudgmentLabel } from './evaluation-feedback';
 import type { CurrentFeedback } from './evaluation-feedback';
-import { SourceHistory, TaskReader } from './TaskReader';
+import { TaskReader } from './TaskReader';
 import { CanvasReset, ResultRail, RunResults } from './ResultRail';
 import { canvasTaskPresentation, visibleRunNotice, canvasRunFeedback } from './current-task';
 import { CanvasRuntimeObserver } from './canvas-runtime-observer';
@@ -152,7 +152,7 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
   const scopeRef = useRef('');
   const [pendingRunId, setPendingRunId] = useState<string | null>(null);
   // Scope is computed without Run data: changing a method cannot select an earlier success.
-  const target: CanvasTarget | undefined = draft && draftLevel === props.levelId ? (draft.caseId ? { kind: 'case', taskSetVersion: CANVAS_TASKSET_VERSION, caseId: draft.caseId } : props.plugin ? props.plugin.target({ draft }) : { kind: 'teaching', round: draft.round, currentInput: draft.currentInput, history: draft.history, ...(props.levelId === 'build-loop' && draft.round === 2 && typeof draft.teachingState.sourceRunId === 'string' ? { sourceRunId: draft.teachingState.sourceRunId } : {}) }) : undefined;
+  const target: CanvasTarget | undefined = draft && draftLevel === props.levelId ? (draft.caseId ? { kind: 'case', taskSetVersion: CANVAS_TASKSET_VERSION, caseId: draft.caseId } : props.plugin ? props.plugin.target({ draft }) : { kind: 'teaching', round: draft.round, currentInput: draft.currentInput, history: draft.history }) : undefined;
   const scope: DetailScope | null = target && workspaceId ? { canvasVersion: '2.0.0', workspaceId, origin, levelId: props.levelId, scope: attemptScope(target) } : null;
   const key = scope ? scopeKey(scope) : '';
   scopeRef.current = key;
@@ -705,7 +705,6 @@ function WorkbenchView(p: ViewProps) {
   const taskTitle = task ? task.title : titles[number - 1]!;
   // 第一、二关跟着任务走，没有这一套。
   const topic = 'branch-and-memory';
-  const sourceRunId = p.target.kind === 'teaching' ? p.target.sourceRunId : undefined;
   const running = active(p.run) || Boolean(p.pendingRunId);
   // A run that finishes here brings its output into view; one that was already there on arrival does not.
   const sawRunning = useRef(false);
@@ -764,7 +763,10 @@ function WorkbenchView(p: ViewProps) {
   // 进入有新组件的任务，剧情放完先一个组件一页介绍它（访谈记录意见 5）。看完，新组件在组件箱里闪一下。
   const intros = useComponentIntros({ due: guided && guided.view.at >= 0 ? guided.view.task.meet ?? guided.view.task.fresh : [], ready: !p.tutorialBlocked && !reading && !settings && !p.locked && !scenes.open, agent: number === 1 && guided?.view.number === 1 && guided.view.at >= 0, ports: kind => teachingIntroPorts(kind, portsShown) });
   // 这一关新教的端口，介绍过要接的组件才在画布上露出来（第二关的“消息列表”）。
-  const portsShown = guided ? portLevel(guided.level, number, guided.view.number, intros.met) : number;
+  // 第四关的执行端口要等看到“先后得您来定”；画布上已经接着执行线、或者这个任务通过了，就一直在。
+  const portsShown = guided ? portLevel(guided.level, number, guided.view.number, intros.met, {
+    refused: guided.progress.refused === true, wired: p.draft.graph.edges.some(edge => edge.kind === 'control'), passed: p.catalog.teaching.completedRounds >= 1 || p.historicalCompletion !== null,
+  }) : number;
   const guideCard = <div className="workbench-guide" data-open={guideOpen}>
     <span className="workbench-guide-stage" title={taskContext}>{stageAt}/{stageTotal}</span>
     {guideOpen && <div className="workbench-guide-text"><strong title={goals[number - 1]}>{goals[number - 1]}</strong><span title={hint}>{hint}</span></div>}
@@ -852,10 +854,7 @@ function WorkbenchView(p: ViewProps) {
     const next = guided.progress.task + 1;
     if (next > guided.level.tasks.length) { const id = ids[number]; if (id) p.onNext(id); return; }
     // 没按“放进聊天记录”也先把问答存着，下一个任务里一按就能补上。
-    const answer = latestAnswer(), kept = extra.teachingState ?? (answer ? withAnswer(p.draft.teachingState, p.draft.round, answer) : p.draft.teachingState);
-    // 第四关第 2 轮接着第 1 轮跑通的那次往下问，记下是哪一次。
-    const source = p.levelId === 'build-loop' && guided.view.task.run === 1 && outputRun?.evaluation?.teachingPassed && outputRun.target.kind === 'teaching' && outputRun.target.round === 1 && outputRun.persistence === 'durable' ? outputRun.runId : null;
-    const teachingState = source ? { ...kept, sourceRunId: source } : kept;
+    const answer = latestAnswer(), teachingState = extra.teachingState ?? (answer ? withAnswer(p.draft.teachingState, p.draft.round, answer) : p.draft.teachingState);
     saveGuide({ task: next, finished: false, ...(guided.progress.grouped ? { grouped: true } : {}) }, { ...extra, ...taskTarget(guided.level, next, p.catalog.taskSet), teachingState }); clearRail();
   };
   /** 做完以后往下走。该放进聊天记录的先放好（第 12 条），不再另外给一个“不放、直接走”。 */
@@ -880,8 +879,18 @@ function WorkbenchView(p: ViewProps) {
   const shownDiagnostics = guided && p.selection?.phase !== 'not-started' ? quantityDiagnostics : visibleDiagnostics;
   // 前后对照：这封信先前跑过的那次，和这一次。先前那次就是这一次的话不对照。
   const compareSpec = guided?.view.task.compare, comparedLetter = guided?.view.task.letter?.text;
-  const before = compareSpec ? trialRun(p.draft.teachingState, compareSpec.letter) : null;
-  const compare = compareSpec && outputRun && before?.runId !== outputRun.runId && (outputRun.target.kind !== 'teaching' || !comparedLetter || outputRun.target.currentInput === comparedLetter) ? { before: compareSpec.before, after: compareSpec.after, was: before?.text ?? null, missing: compareSpec.missing ?? '导入时没试', ...(compareSpec.empty ? { empty: compareSpec.empty } : {}) } : undefined;
+  // 先前那次可能是在前面的关跑的（第四关任务 1 拿第三关没查资料那次来比）：去那一关的草稿里取。
+  const compareFrom = compareSpec?.from, [earlierState, setEarlierState] = useState<{ level: string; state: JsonObject } | null>(null);
+  useEffect(() => {
+    if (!compareFrom) return;
+    let left = false;
+    void p.store.load(p.workspaceId, compareFrom).then(value => { if (!left) setEarlierState({ level: compareFrom, state: value?.teachingState ?? {} }); }, () => undefined);
+    return () => { left = true; };
+  }, [compareFrom, p.workspaceId]);
+  const earlier = compareSpec && compareFrom && earlierState?.level === compareFrom ? trialRun(earlierState.state, compareSpec.letter) : null;
+  // 那一关没有，就看这一关的草稿里备没备：演示里直接点进第四关时有。
+  const before = earlier ?? (compareSpec ? trialRun(p.draft.teachingState, compareSpec.letter) : null);
+  const compare = compareSpec && outputRun && before?.runId !== outputRun.runId && (outputRun.target.kind !== 'teaching' || !comparedLetter || outputRun.target.currentInput === comparedLetter) ? { before: compareSpec.before, after: compareSpec.after, was: before?.text ?? null, missing: compareSpec.missing ?? '导入时没试', ...(compareSpec.empty ? { empty: compareSpec.empty } : {}), ...(compareSpec.source ? { source: compareSpec.source } : {}) } : undefined;
   const answerModel = outputRun?.method.canonicalSolution.bindings.find(b => b.kind === 'model')?.model ?? null;
   const doneLast = Boolean(guided && !guided.level.tasks[guided.view.number]), nextLevel = `进入第${'一二三四五'[number]}关`;
   const doneDialog = guided && doneTask && doneReady && <TaskDoneDialog title={doneLast ? '这一关通关了' : `${taskName(guided.level, doneNumber)} 完成`} stamp={doneTask.stamp} last={doneLast} learned={doneTask.learned} onward={{ label: onwardLabel(guided.level, doneNumber, nextLevel), run: guideOnward }} {...(doneLast ? { lead: <AgentProgress level={number} /> } : {})}
@@ -934,7 +943,6 @@ function WorkbenchView(p: ViewProps) {
     {reading && !guided && !p.interactionSuspended && <TaskReader title={taskTitle} context={taskContext} goal={goals[number - 1]!} requirements={taskView.requirements} expected={taskView.expected} hint={hint} onClose={closeTask}
       input={<><small>{taskView.source}</small><pre data-task-input>{taskView.input || '还没有填写问题'}</pre>
         {Array.isArray(taskView.history) && <><small>{task ? '题目给出的之前的对话（固定）' : `之前加入的对话 · ${taskView.history.length} 条`}</small>{taskView.history.length ? <div data-task-history><MessageList messages={taskView.history} /></div> : <p>没有之前的对话。</p>}</>}
-        {sourceRunId && <SourceHistory key={sourceRunId} runId={sourceRunId} workspaceId={p.workspaceId} origin={p.scope.origin} />}
       </>} actions={<>
         <button data-reader-action="input" onClick={() => openShared('input')}>{task ? '查看这道题的问题和历史' : '修改问题和历史'}</button>
         {number >= 3 && <button data-reader-action="tools" data-open-settings="tools" onClick={() => openShared('tools')}>编辑工具定义{!p.draft.tool.confirmed && '（还没确认）'}</button>}

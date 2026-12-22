@@ -48,7 +48,8 @@ export class IndexedSessionStore {
     const row = await tx.store.get('primary') ?? { key: 'primary', workspaceId: crypto.randomUUID() };
     await tx.store.put(row); await tx.done; return row.workspaceId;
   }
-  async list(workspaceId: string, levelId: string): Promise<AgentSession[]> { return (await (await this.workspace.db).getAll('agentSessions')).filter(s => s.workspaceId === workspaceId && s.levelId === levelId); }
+  /** 这一关这一版的会话。关卡升了版，以前的会话还在库里，但不列出来。 */
+  async list(workspaceId: string, level: { id: string; version: string }): Promise<AgentSession[]> { return (await (await this.workspace.db).getAll('agentSessions')).filter(s => s.workspaceId === workspaceId && s.levelId === level.id && s.levelVersion === level.version); }
   async create(value: AgentSession): Promise<AgentSession> {
     const session = AgentSessionSchema.parse(value); this.workspace.secrets.assertSafe(session);
     const tx = (await this.workspace.db).transaction(['agentSessions', 'sessionHeads'], 'readwrite'); void tx.done.catch(() => undefined);

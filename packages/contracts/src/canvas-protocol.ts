@@ -11,7 +11,7 @@ import type { Program, SolutionSpec } from './solution';
 
 export const CanvasTargetSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('case'), taskSetVersion: z.string(), caseId: IdSchema }),
-  z.strictObject({ kind: z.literal('teaching'), round: z.number().int().min(1).max(4), currentInput: z.string(), history: z.array(MessageSchema), sourceRunId: IdSchema.optional() }),
+  z.strictObject({ kind: z.literal('teaching'), round: z.number().int().min(1).max(4), currentInput: z.string(), history: z.array(MessageSchema) }),
 ]);
 export const CanvasCompileRequestSchema = z.strictObject({
   canvasVersion: z.literal('2.0.0'), workspaceId: z.uuid(), levelId: IdSchema,

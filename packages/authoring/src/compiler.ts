@@ -103,7 +103,7 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
     if (!config.success) continue;
     const required = new Set(registration.definition.inputs.filter(port => port.required).map(port => port.name));
     if (node.kind === 'messages.build' && node.version !== '2.0.0') required.add(MessagesConfig.parse(node.config).mode === 'provided' ? 'messages' : 'currentInput');
-    if (node.kind === 'state.write' && StateConfig.parse(node.config).operation === 'set') required.add('value');
+    if (node.kind === 'state.write' && StateConfig.parse(node.config).operation !== 'delete') required.add('value');
     for (const port of required) if (!node.inputs[port]) fail('MISSING_INPUT', node.id, ['inputs', port], 'Required input is not connected');
     for (const [name, ref] of Object.entries(node.inputs)) {
       const validator = registration.inputValidators[name];

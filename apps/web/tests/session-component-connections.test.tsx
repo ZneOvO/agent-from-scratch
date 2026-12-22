@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DraftSchema, VERSIONS, SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
-import { getLevel } from '../../../packages/levels/src';
+import { getLevel, sessionControlLevel } from '../../../packages/levels/src';
 import { sessionKernelFixture } from '../../../packages/authoring/fixtures/session';
 import { SessionWorkspace } from '../src/levels/session/SessionWorkspace';
 import { levelFivePage } from '../src/levels/session/level-05/page';
@@ -39,7 +39,7 @@ function draft() {
   const firstId = String(node.config.bindingId), A = officialConnection('A'), B = officialConnection('B');
   solution.bindings = solution.bindings.map(binding => binding.kind === 'model' ? modelBinding(firstId, A) : binding);
   solution.bindings.push(modelBinding('second-model', B));
-  return budgetChoice(DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: 'n03-session-draft', levelId: 'session-control', levelVersion: VERSIONS.level, solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: '2026-10-02T00:00:00Z', editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionRound: 5, sessionBudget: 6, canvasConnections: { [firstId]: { connection: A, preference: { savedConnectionId: 'A', autoRestore: true } }, 'second-model': { connection: B, preference: { savedConnectionId: 'B', autoRestore: true } } } } } }), 'fixture-explicit-choice');
+  return budgetChoice(DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: 'n03-session-draft', levelId: 'session-control', levelVersion: sessionControlLevel.version, solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: '2026-10-02T00:00:00Z', editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionRound: 5, sessionBudget: 6, canvasConnections: { [firstId]: { connection: A, preference: { savedConnectionId: 'A', autoRestore: true } }, 'second-model': { connection: B, preference: { savedConnectionId: 'B', autoRestore: true } } } } } }), 'fixture-explicit-choice');
 }
 it('the original Session workspace keeps A/B archives, pending queue, controller, budget and old active Run while current-model forms are opened', async () => {
   const A = officialConnection('A'), B = officialConnection('B'), h = connectionFixture(A, [A, B]); vi.stubGlobal('fetch', h.transport); const held = gate();
@@ -51,7 +51,7 @@ it('the original Session workspace keeps A/B archives, pending queue, controller
   const b = await controller.create('B preserved', 'timetable'); await controller.submit('B pending task');
   await controller.select(a.agentSessionId);
   const saved = await services.store.saveDraft(draft(), 0); if (saved.status !== 'saved') throw Error('fixture draft');
-  const props = { services, level: getLevel('session-control', VERSIONS.level)!, initialDraft: saved.draft, controller, sessionId: h.session.sessionId, bridge: h.bridge, active: true, preflight: vi.fn(async () => ({ result: { ok: false as const, diagnostics: [] }, configuration: null })), onCompletion() {}, onNavigation() {} };
+  const props = { services, level: getLevel('session-control', sessionControlLevel.version)!, initialDraft: saved.draft, controller, sessionId: h.session.sessionId, bridge: h.bridge, active: true, preflight: vi.fn(async () => ({ result: { ok: false as const, diagnostics: [] }, configuration: null })), onCompletion() {}, onNavigation() {} };
   const ui = render(<SessionWorkspace page={levelFivePage} {...props} />);
   await waitFor(() => expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(2));
   fireEvent.click(ui.getByRole('tab', { name: '接线' })); fireEvent.click(ui.container.querySelector('[data-configure-model="second"]')!);
@@ -95,7 +95,7 @@ it('L5 stages/cancels/adopts one model, rejects failed persistence, undoes the c
   const a=await controller.create('A untouched','mailing');await controller.submit('original A input');
   const archive=await sessionStore.read(controller.workspaceId,a.agentSessionId);
   const saved=await services.store.saveDraft(draft(),0);if(saved.status!=='saved')throw Error('fixture draft');
-  const props={services,level:getLevel('session-control',VERSIONS.level)!,initialDraft:saved.draft,controller,sessionId:h.session.sessionId,bridge:h.bridge,active:true,preflight:vi.fn(async()=>({result:{ok:false as const,diagnostics:[]},configuration:null})),onCompletion(){},onNavigation(){}};
+  const props={services,level:getLevel('session-control', sessionControlLevel.version)!,initialDraft:saved.draft,controller,sessionId:h.session.sessionId,bridge:h.bridge,active:true,preflight:vi.fn(async()=>({result:{ok:false as const,diagnostics:[]},configuration:null})),onCompletion(){},onNavigation(){}};
   const ui=render(<SessionWorkspace page={levelFivePage} {...props}/>);
   const read=async()=> (await(await services.store.db).get('drafts',saved.draft.draftId))!;
   await waitFor(()=>expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(2));
@@ -123,7 +123,7 @@ it('L5 cannot undo an older component transaction over a later saved call-budget
   const A = officialConnection('A'), B = officialConnection('B'), h = connectionFixture(A, [A, B]); vi.stubGlobal('fetch', h.transport);
   const { services, controller, wire } = await opened(h);
   const saved = await services.store.saveDraft(draft(), 0); if (saved.status !== 'saved') throw Error('fixture draft');
-  const ui = render(<SessionWorkspace page={levelFivePage} services={services} level={getLevel('session-control', VERSIONS.level)!} initialDraft={saved.draft} controller={controller} sessionId={h.session.sessionId} bridge={h.bridge} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
+  const ui = render(<SessionWorkspace page={levelFivePage} services={services} level={getLevel('session-control', sessionControlLevel.version)!} initialDraft={saved.draft} controller={controller} sessionId={h.session.sessionId} bridge={h.bridge} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
   const read = async () => (await (await services.store.db).get('drafts', saved.draft.draftId))!;
   await waitFor(() => expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(2));
   fireEvent.click(ui.getByRole('tab', { name: '接线' }));
@@ -152,7 +152,7 @@ it('L5 automatically migrates after tutorial unlock, exposes parameters, reopens
   const original = draft(); delete original.outputBudgetMigration;
   const saved = await services.store.saveDraft(original, 0); if (saved.status !== 'saved') throw Error('fixture draft');
   const read = async () => (await (await services.store.db).get('drafts', saved.draft.draftId))!;
-  const props = { services, level: getLevel('session-control', VERSIONS.level)!, initialDraft: saved.draft, controller, sessionId: h.session.sessionId, bridge: h.bridge, active: true, preflight: vi.fn(async () => ({ result: { ok: false as const, diagnostics: [] }, configuration: null })), onCompletion() {}, onNavigation() {} };
+  const props = { services, level: getLevel('session-control', sessionControlLevel.version)!, initialDraft: saved.draft, controller, sessionId: h.session.sessionId, bridge: h.bridge, active: true, preflight: vi.fn(async () => ({ result: { ok: false as const, diagnostics: [] }, configuration: null })), onCompletion() {}, onNavigation() {} };
   const ui = render(<SessionWorkspace page={levelFivePage} {...props} tutorialRequired />);
   await waitFor(() => expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(2));
   expect((await read()).outputBudgetMigration).toBeUndefined(); expect((await read()).solution).toEqual(original.solution);
@@ -180,7 +180,7 @@ it('L5 budget save failure rolls back all fields; retry succeeds and later seman
   const saved = await services.store.saveDraft(original, 0); if (saved.status !== 'saved') throw Error('fixture draft');
   const read = async () => (await (await services.store.db).get('drafts', saved.draft.draftId))!;
   vi.spyOn(services.store, 'saveDraft').mockResolvedValueOnce({ status: 'failed', diagnostics: [] });
-  const ui = render(<SessionWorkspace page={levelFivePage} services={services} level={getLevel('session-control', VERSIONS.level)!} initialDraft={saved.draft} controller={controller} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
+  const ui = render(<SessionWorkspace page={levelFivePage} services={services} level={getLevel('session-control', sessionControlLevel.version)!} initialDraft={saved.draft} controller={controller} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
   await ui.findByText('回复上限的调整没保存上，原来的设置没变。请重试。'); expect(await read()).toEqual(saved.draft);
   fireEvent.click(ui.getByRole('button', { name: '重试调整回复上限' })); await waitFor(async () => expect((await read()).outputBudgetMigration?.state).toBe('upgraded'));
   expect(ui.queryByRole('button', { name: '重试调整回复上限' })).toBeNull();
@@ -197,7 +197,7 @@ it('L5 waits for a real controller run and its durable stop, then migrates witho
   const session = await controller.create('active A', 'mailing'); await page.begin(await page.configure(), 'old configuration input'); await until(() => wire.requests.length, count => count === 1);
   const runId = controller.getSnapshot().run!.connection.runId, calls = wire.requests.length;
   const read = async () => (await (await services.store.db).get('drafts', saved.draft.draftId))!;
-  const ui = render(<SessionWorkspace page={levelFivePage} services={services} level={getLevel('session-control', VERSIONS.level)!} initialDraft={saved.draft} controller={controller} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
+  const ui = render(<SessionWorkspace page={levelFivePage} services={services} level={getLevel('session-control', sessionControlLevel.version)!} initialDraft={saved.draft} controller={controller} active preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} onCompletion={() => {}} onNavigation={() => {}} />);
   expect(controller.getSnapshot().canEdit).toBe(false); expect(ui.queryByRole('button', { name: '重试调整回复上限' })).toBeNull();
   expect(await read()).toEqual(saved.draft);
   await act(async () => { await controller.stop(); held.release(); await page.settle(); });

@@ -34,7 +34,7 @@ describe('versioned course packages', () => {
     const registry = createCapabilityRegistry();
     const broken: CapabilityRegistry = { ...registry, listDefinitions: () => registry.listDefinitions(), getDefinition: (id, version) => registry.getDefinition(id, version), getRegistration: (id, version) => { const item = registry.getRegistration(id, version); if (!item) return undefined; const copy = { ...item }; Reflect.deleteProperty(copy, 'projectNode'); return copy; } };
     const registration = createCourseRegistration(); const entry = createConnectModelPackage();
-    const result = validatePackage(entry.public.level, entry.profile, { ...registration, capabilities: broken, views: [{ id: 'connect-model', version: '1.0.0' }] });
+    const result = validatePackage(entry.public.level, entry.profile, { ...registration, levels: publishedPackages.map(item => item.level), capabilities: broken, views: [{ id: 'connect-model', version: '1.0.0' }] });
     expect(result.ok).toBe(false); if (!result.ok) expect(result.diagnostics.some(item => item.code === 'MISSING_PROJECTION')).toBe(true);
   });
   it('keeps server profiles and resolves only the single current input with Unicode limits', () => {

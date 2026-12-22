@@ -98,7 +98,7 @@
   - v2 画布体系：`canvas-tasks.ts`。第 1–4 关实际用它，题组和判定版本都是 `4.0.0`。
   - 第 1–4 关的判分在 `packages/evaluation/src/canvas.ts`，不走 `server/` 里的 v1 Judge。
   - 第五关关卡包里的 Judge 只返回 `inconclusive`；真正的交付检查是 `createSessionSubmissionService`。
-- **第 1–4 关画布数据**（`src/canvas-tasks.ts`）：练习 1 / 4 / 1 / 3 轮，正式题 1 / 3 / 2 / 2 道。第一关的那轮练习是任务 2，那道题是任务 3，两封来信在 `CONNECT_LETTERS`。
+- **第 1–4 关画布数据**（`src/canvas-tasks.ts`）：练习 1 / 3 / 2 / 2 轮，正式题每关 1 道。第一关的那轮练习是任务 2，那道题是任务 3，两封来信在 `CONNECT_LETTERS`。第四关练习的两轮是同一个任务的两段，来信在 `LOOP_LETTERS`。
 - **清单里残留的旧文字不是现行规则。** 第 1–4 关清单的 `teaching`、`hints`、`challenge.restrictions` 和 `server/` 里 v1 Judge 的提示语，写的是画布改版前的流程。例如第一关写着回复达到长度上限也通过，现行行为是这次运行直接失败。`courseMetadata.futureRoute` 里第 6–11 关的顺序和"导出"也是旧的。现行规则以 `canvas-tasks.ts`、evaluation 的画布判分和 [关卡文档](../../docs/levels/01-connect-model.md) 为准。
 - **改文字会改身份。** 该改就改，旧成绩不用保，见[以前的成绩可以作废](../../docs/architecture.md#以前的成绩可以作废)。
   - 画布题组整份（含标题和要求文字）作为 `scenario` 依赖进入方案身份 `methodHash`（`apps/web/src/local-backend/canvas-service.ts`、`packages/authoring/src/canvas.ts`）。改了题组，已有成绩就对不上新方案。
@@ -108,7 +108,7 @@
 - **第五关上限**：模型调用默认 6、可选 2–8（`SESSION_CONTROL_ADJUSTABLE_MODEL_CALLS`）；其余来自 contracts 的 `sessionControlLimits`。清单里公开的是最大值 8，执行配置里是默认值 6，`validatePackage` 检查两者对应。
 - **第五关作品**（`SESSION_ARTIFACT_LIMITS`）：原文 24000 字；题号 64、题干 400、选项 80、解析 400、常见错误 200、知识点 200。每个主题 2 道固定题，题干一字不改。完整规则见 [第五关文档](../../docs/levels/05-session-and-control.md)。
 - **方案继承不带历史。** `importBuildLoopExecution` 把课程题自带的历史消息清空。会话关卡之间的继承在 `apps/web/src/workspace/session-start.ts`：只用通关快照里的方案和模型选择。
-- **只支持清单版本 `1.0.0`**，`maxAgents` 都是 1。
+- **每一关有自己的清单版本**：第 1–4 关是 `1.0.0`，第 5–11 关是 `2.0.0`（2026-12-22 第四关重新设计，后面几关以前的会话接不上了）。先修关按课程里现在开放的那一版找，不要求和自己同版。以后要让一关以前的会话作废，就升它的版本。`maxAgents` 都是 1。
 
 ## 加一关会话关卡
 

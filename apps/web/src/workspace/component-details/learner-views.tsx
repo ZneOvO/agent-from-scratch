@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CanvasDocument } from '../../editor/sharedcanvas/state';
-import { componentTitle, portNames } from '../../editor/sharedcanvas/visual-model';
+import { componentTitle, portName } from '../../editor/sharedcanvas/visual-model';
 import { Reasoning } from '../../components/Reasoning';
 import { StructuredValue } from './StructuredValue';
 import { isPrivateDetailField } from './run-detail-model';
@@ -14,7 +14,6 @@ type Loose = Record<string, unknown>;
 const object = (value: unknown): Loose => value && typeof value === 'object' && !Array.isArray(value) ? value as Loose : {};
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 const roleNames: Record<string, string> = { system: '系统提示', user: '用户', assistant: '模型', tool: '工具结果' };
-export const portName = (port: string) => portNames[port] ?? port;
 
 /** “LLM Call”, or “LLM Call 2” when the canvas holds more than one of the kind, unless renamed. */
 export function nodeName(document: CanvasDocument, nodeId: string) {
@@ -30,10 +29,11 @@ export function nodeName(document: CanvasDocument, nodeId: string) {
 export function WireList({ document, nodeId, onRemove, disabled }: { document: CanvasDocument; nodeId: string; onRemove?: (edgeId: string) => void; disabled?: boolean }) {
   const incoming = document.graph.edges.filter(e => e.to.nodeId === nodeId), outgoing = document.graph.edges.filter(e => e.from.nodeId === nodeId);
   if (!incoming.length && !outgoing.length) return <p>还没有连线。</p>;
+  const kind = (id: string) => document.graph.nodes.find(n => n.id === id)?.kind;
   const cut = (id: string, label: string) => onRemove && <button type="button" className="detail-wire-remove" disabled={disabled} aria-label={`断开：${label}`} onClick={() => onRemove(id)}>断开</button>;
   return <ul className="detail-wires">
-    {incoming.map(e => { const label = `左边“${portName(e.to.port)}”← ${nodeName(document, e.from.nodeId)}的“${portName(e.from.port)}”`; return <li key={e.id}><span>{label}</span>{cut(e.id, label)}</li>; })}
-    {outgoing.map(e => { const label = `右边“${portName(e.from.port)}”→ ${nodeName(document, e.to.nodeId)}的“${portName(e.to.port)}”`; return <li key={e.id}><span>{label}</span>{cut(e.id, label)}</li>; })}
+    {incoming.map(e => { const label = `左边“${portName(kind(nodeId), e.to.port)}”← ${nodeName(document, e.from.nodeId)}的“${portName(kind(e.from.nodeId), e.from.port)}”`; return <li key={e.id}><span>{label}</span>{cut(e.id, label)}</li>; })}
+    {outgoing.map(e => { const label = `右边“${portName(kind(nodeId), e.from.port)}”→ ${nodeName(document, e.to.nodeId)}的“${portName(kind(e.to.nodeId), e.to.port)}”`; return <li key={e.id}><span>{label}</span>{cut(e.id, label)}</li>; })}
   </ul>;
 }
 
@@ -168,12 +168,13 @@ export function leftoverWireHint(document: CanvasDocument): string | undefined {
     const name = nodeName(document, node.id);
     return `${name} 左边还留着上一关的“文本”线。现在消息要经过消息组装再交给它，这根“文本”线要删掉：${removeHow(name)}`;
   }
-  const keep = nodes.some(n => n.kind === 'messages.appendToolResults') ? 'messages' : nodes.some(n => n.kind === 'tools.execute') ? 'toolResults' : 'text';
+  // 第三关把工具结果直接接到出口；第四关起工具结果要绕回去，出口只收她的回信。
+  const keep = nodes.some(n => n.kind === 'tools.execute') && !nodes.some(n => n.kind === 'messages.appendToolResults') ? 'toolResults' : 'text';
   for (const node of nodes.filter(n => n.kind === 'output')) {
-    const connected = ['text', 'toolResults', 'messages'].filter(port => into(node.id, port));
+    const connected = ['text', 'toolResults'].filter(port => into(node.id, port));
     if (connected.length < 2 || !connected.includes(keep)) continue;
-    const name = nodeName(document, node.id), extra = connected.filter(port => port !== keep).map(port => `“${portName(port)}”`).join('、');
-    return `${name} 只接一根线，这一关留“${portName(keep)}”。连到 ${extra} 的是上一关留下的线，要删掉：${removeHow(name)}`;
+    const name = nodeName(document, node.id), extra = connected.filter(port => port !== keep).map(port => `“${portName(node.kind, port)}”`).join('、');
+    return `${name} 只接一根线，这一关留“${portName(node.kind, keep)}”。连到 ${extra} 的是上一关留下的线，要删掉：${removeHow(name)}`;
   }
   return undefined;
 }
@@ -182,12 +183,12 @@ export function leftoverWireHint(document: CanvasDocument): string | undefined {
  * logs; anything without a Chinese wording here falls back to the original text only if it is already Chinese. */
 export function diagnosticText(d: { code: string; message: string; nodeId?: string | undefined; path?: readonly (string | number)[] | undefined }, document: CanvasDocument): string {
   const name = d.nodeId && d.nodeId !== 'graph' && document.graph.nodes.some(n => n.id === d.nodeId) ? nodeName(document, d.nodeId) : '';
-  const last = d.path?.at(-1), port = last ? portName(String(last)) : '';
+  const last = d.path?.at(-1), port = last ? portName(document.graph.nodes.find(n => n.id === d.nodeId)?.kind, String(last)) : '';
   switch (d.code) {
     case 'MISSING_INPUT': return `${name} 左边的“${port}”还没连线。`;
     case 'LLM_INPUT_EXCLUSIVE': return `${name} 左边的“消息列表”和“文本”只能连一个。`;
     case 'MODEL_CAPABILITY_REQUIREMENT': return `${name} 连了工具定义，要在它的面板里勾上“能提出工具请求”。`;
-    case 'OUTPUT_INPUT_EXCLUSIVE': return `${name} 左边只能连一根线：文本、工具结果、消息列表选一个。`;
+    case 'OUTPUT_INPUT_EXCLUSIVE': return `${name} 左边只能连一根线：文本、工具结果选一个。`;
     case 'MULTIPLE_INPUT_SOURCES': return `${name} 的“${port}”接了不止一根线，只留一根。`;
     case 'CONTROL_FANOUT': return `${name} 的“${port}”只能连到一个组件。`;
     case 'CANVAS_OUTPUT': return '画布上要有一个实际输出，并且连好线。';
@@ -209,9 +210,9 @@ export function diagnosticText(d: { code: string; message: string; nodeId?: stri
 }
 
 /** Inputs and outputs of one execution, keyed by the canvas port names. */
-export function PortValues({ values, empty }: { values: unknown; empty: string }) {
+export function PortValues({ kind, values, empty }: { /** 哪种组件：有的端口在不同组件上叫法不一样。 */ kind?: string | undefined; values: unknown; empty: string }) {
   const entries = Object.entries(object(values));
   if (!entries.length) return <p className="detail-no-output">{empty}</p>;
-  return <>{entries.map(([port, value]) => <div className="detail-property" key={port}><strong>{portName(port)}</strong>{isMessages(value) ? <MessageList messages={value} /> : toolResults(value) ? <ToolResults results={toolResults(value)!} /> : <StructuredValue value={value} label={portName(port)} expanded={typeof value !== 'object'} />}</div>)}</>;
+  return <>{entries.map(([port, value]) => <div className="detail-property" key={port}><strong>{portName(kind, port)}</strong>{isMessages(value) ? <MessageList messages={value} /> : toolResults(value) ? <ToolResults results={toolResults(value)!} /> : <StructuredValue value={value} label={portName(kind, port)} expanded={typeof value !== 'object'} />}</div>)}</>;
 }
 export const isMessages = (value: unknown): boolean => Array.isArray(value) && value.every(item => object(item).role);

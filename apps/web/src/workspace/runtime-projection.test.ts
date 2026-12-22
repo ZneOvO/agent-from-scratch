@@ -14,7 +14,7 @@ beforeAll(async () => {
   fixture = await fixtureCanvasService();
   await teachFixtureCanvas(fixture, 'build-loop');
   for (const [name, prompt] of [['direct', '直接给出答案，无需工具。'], ['loop', '读取 https://yizhan.example/cabinet/mailing-rules 并回答。']] as const) {
-    const request = fixture.request('build-loop', { kind: 'teaching', round: 3, currentInput: prompt, history: [] });
+    const request = fixture.request('build-loop', { kind: 'teaching', round: 2, currentInput: prompt, history: [] });
     const run = await fixture.run(request);
     expect(run.status).toBe('completed');
     const snapshot = await fixture.service.evidence(fixture.sessionId, run.workspaceId, run.runId);

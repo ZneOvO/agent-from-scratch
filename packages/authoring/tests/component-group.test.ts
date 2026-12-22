@@ -6,7 +6,7 @@ import { compactionAdvance, compactionDefinition, compactionReference } from '..
 import { sessionRoundReference } from '../../levels/src/session-control';
 import { solvedBuildLoop } from '../../../tests/fixtures/level04/solved';
 
-const registry = createCapabilityRegistry(), passed = sessionRoundReference(solvedBuildLoop(3), 5), GROUP = ['compact-read', 'compact-split', 'compact-prompt', 'compact-messages', 'compact-call', 'compact-update'];
+const registry = createCapabilityRegistry(), passed = sessionRoundReference(solvedBuildLoop(), 5), GROUP = ['compact-read', 'compact-split', 'compact-prompt', 'compact-messages', 'compact-call', 'compact-update'];
 /** 编译排好以后的组件群：读取上下文、划分历史两处都用，各做一份；执行线从写摘要那串的头开始。 */
 const ARRANGED = ['compact-prompt', 'compact-read:compact-call', 'compact-split:compact-call', 'compact-messages', 'compact-call', 'compact-read:compact-update', 'compact-split:compact-update', 'compact-update'];
 const build = (solution: SolutionSpec) => compile(solution, compactionDefinition.rules(5, 6, solution), registry, { fixedInput: compactionDefinition.fixedInput('notice', '任务', 6) });

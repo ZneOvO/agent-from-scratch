@@ -145,7 +145,7 @@ it('a run that no longer holds the workspace cannot write', async () => {
   expect((await store.read('workspace-a', 'session-a')).history.groups).toHaveLength(0);
 });
 
-const configuration: C.SessionConfigurationSnapshot = { schemaVersion: '1.0.0', levelId: 'session-control', levelVersion: '1.0.0', solution: fixtureSolution, program: fixtureProgram, limits: C.sessionControlLimits() };
+const configuration: C.SessionConfigurationSnapshot = { schemaVersion: '1.0.0', levelId: 'session-control', levelVersion: '2.0.0', solution: fixtureSolution, program: fixtureProgram, limits: C.sessionControlLimits() };
 /** 两条记录共用同一份配置。 */
 async function archived() {
   const { w, store, bundle: base } = await stored();

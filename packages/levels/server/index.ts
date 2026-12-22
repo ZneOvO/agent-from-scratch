@@ -34,7 +34,6 @@ export interface BackendLevelPackage {
   public: PublicLevelPackage; environment: TaskEnvironment; judge: Judge;
   profile: ExecutionProfile;
   resolveAuthoring?: NonNullable<ApplicationRegistration['resolveAuthoring']>;
-  validateRetainedInput?: NonNullable<ApplicationRegistration['validateRetainedInput']>;
   resolveCases(input: FixedInput, purpose: RunPurpose): Result<CasePlan[]>;
   /** 旧预算（单次回复 4096）时用的那一份包。只有第五关有：它开放时用的是旧预算，没写明预算的方案按它算。 */
   legacyBudget?: () => BackendLevelPackage;
@@ -86,7 +85,7 @@ export function createCourseRegistration(options: { packages?: readonly BackendL
   const environments = createEnvironmentRegistry(unique(entries.map(item => item.environment)));
   const judges = createJudgeRegistry(unique(entries.map(item => item.judge)));
   for (const entry of entries) {
-    const result = validatePackage(entry.public.level, entry.profile, { catalog, environments, judges, capabilities: options.capabilities ?? createCapabilityRegistry(), views: options.views ?? [{ id: 'connect-model', version: '1.0.0' }, { id: 'compose-messages', version: '1.0.0' }, { id: 'call-tools', version: '1.0.0' }, { id: 'build-loop', version: '1.0.0' }, { id: 'session', version: '1.0.0' }], tools: options.tools ?? [{ id: 'read_webpage', version: '1.0.0' }, { id: 'read_skill', version: READ_SKILL_VERSION }, ...MEMORY_TOOL_NAMES.map(id => ({ id, version: MEMORY_TOOL_VERSION })), ...PROJECT_TOOL_NAMES.map(id => ({ id, version: PROJECT_TOOL_VERSION })), { id: DELEGATE_TOOL, version: DELEGATE_TOOL_VERSION }] });
+    const result = validatePackage(entry.public.level, entry.profile, { catalog, levels: entries.map(item => ({ id: item.public.level.id, version: item.public.level.version })), environments, judges, capabilities: options.capabilities ?? createCapabilityRegistry(), views: options.views ?? [{ id: 'connect-model', version: '1.0.0' }, { id: 'compose-messages', version: '1.0.0' }, { id: 'call-tools', version: '1.0.0' }, { id: 'build-loop', version: '1.0.0' }, { id: 'session', version: '1.0.0' }], tools: options.tools ?? [{ id: 'read_webpage', version: '1.0.0' }, { id: 'read_skill', version: READ_SKILL_VERSION }, ...MEMORY_TOOL_NAMES.map(id => ({ id, version: MEMORY_TOOL_VERSION })), ...PROJECT_TOOL_NAMES.map(id => ({ id, version: PROJECT_TOOL_VERSION })), { id: DELEGATE_TOOL, version: DELEGATE_TOOL_VERSION }] });
     if (!result.ok) throw new Error(result.diagnostics.map(item => `${item.code}: ${item.message}`).join('\n'));
   }
   const find = (id: string, version: string, budgetPolicy?: SessionBudgetPolicy) => {
@@ -103,10 +102,6 @@ export function createCourseRegistration(options: { packages?: readonly BackendL
     resolveAuthoring(level, solution, input, budgetPolicy) {
       const entry = find(level.id, level.version, budgetPolicy);
       return entry?.resolveAuthoring ? entry.resolveAuthoring(level, solution, input) : { ok: true, value: { baseline: structuredClone(level.starter.template), rules: structuredClone(level.authoring.rules) } };
-    },
-    validateRetainedInput(level, input, source) {
-      const entry = find(level.id, level.version);
-      return entry?.validateRetainedInput ? entry.validateRetainedInput(level, input, source) : { ok: true, value: null };
     },
     resolveProfile(level, input, purpose, budgetPolicy) {
       const entry = find(level.id, level.version, budgetPolicy); if (!entry) return fail('LEVEL_UNREGISTERED', '关卡尚未发布。');

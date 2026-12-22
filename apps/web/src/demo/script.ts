@@ -19,11 +19,12 @@ import { rainNight } from './rain-night';
 import { yearEnd } from './year-end';
 
 const NO_TOOLS = '这次请求里没有声明任何工具，我没法读取网页。请先把工具声明接到模型调用上。';
-/** 第三关导入：没有借阅单，打不开链接，只好凭印象，而且记错了：《寄信须知》里写的是 20 克。说对了就看不出查资料有什么用。 */
-const GUESS = '我打不开链接。一般平信 100 克以内都行，再重可能要多付钱，具体您最好再问问驿站。';
+/** 第三关导入：没有借阅单，打不开链接，只好凭印象，而且记错了：《寄信须知》里写的是 20 克。说对了就看不出查资料有什么用。第四关任务 1 拿这句和查过以后的回信并排比。 */
+export const GUESS = '我打不开链接。一般平信 100 克以内都行，再重可能要多付钱，具体您最好再问问驿站。';
 /** 换成赶船那封信，也一样只能凭印象。 */
 const GUESS_TIMETABLE = '我打不开链接。码头线我记得一天就一班，早上发车，具体您最好再问问驿站。';
-const NO_PAGE = '我没有在这次收到的消息里看到网页的正文，没法根据它来写。请先让程序把读取结果交回给我。';
+/** 第四关任务 1：看过取回的《寄信须知》再答，几个数都照资料里的写。 */
+export const MAILING_ANSWER = '一封平信最重 20 克，大约是四张信纸。再重也能寄，每多 20 克加 1 元。';
 
 const same = (a: string, b: string) => { try { return normalizeTaskUrl(a) === normalizeTaskUrl(b); } catch { return false; } };
 const text = (message: Message | undefined) => typeof message?.content === 'string' ? message.content : '';
@@ -95,7 +96,7 @@ function fetched(messages: Message[]): string[] {
 /**
  * 第四关的两封信：信里只给一份资料的网址，下一份的网址写在读回来的资料里。
  * 每次只要一份：信里那一个和读回来的资料里写着的网址当中，还没读回来的第一个。全读回来了，就写资料卡。
- * 所以没有历史回传时她看不到第一份，只会一直要第一份；没有循环时取回一份就停。
+ * 所以“新增上下文”没接回循环历史时她看不到第一份，只会一直要第一份；没有循环时取回一份就停。
  */
 function follow(current: View, first: string): ReplayReply {
   const got = fetched(current.after), mentioned = [first, ...current.after.filter(message => message.role === 'tool').flatMap(message => urlsIn(text(message)))];
@@ -107,15 +108,13 @@ function follow(current: View, first: string): ReplayReply {
 function tools(current: View): ReplayReply | undefined {
   const urls = urlsIn(current.task);
   if (current.task.includes('cards') && urls.length === 1 && urls[0]!.includes('/notice/')) return follow(current, urls[0]!);
-  if (current.task.includes('寄信提醒') && current.task.includes('不要再读取')) {
-    return current.all.some(message => message.role === 'tool') ? { text: '寄信提醒：一封平信最重 20 克，大约是四张信纸加一个信封，超过了要多付钱。信封里不能装液体、活物和碎了会伤人的东西；干花、照片、剪报可以装。信要在傍晚五点前交到登记台。' } : { text: NO_PAGE };
-  }
   // 第三关的客人只把网址写在信里，没说用工具。没有借阅单时她只能凭印象答，演示里导入那次就看得到。
   if (urls.length === 1 && !current.hasTools && same(urls[0]!, STATION_CABINET.mailing.url)) return { text: GUESS };
   if (urls.length === 1 && !current.hasTools && same(urls[0]!, STATION_CABINET.timetable.url) && current.task.includes('赶船')) return { text: GUESS_TIMETABLE };
   if (urls.length === 1 && current.hasTools) {
+    // 收到的消息里没有取回的那一页，她就一直要这一页：资料没接回来时，演示里看到的和真模型一样。
     if (!returned(current.after, urls[0]!)) return read(urls[0]!);
-    return { text: '网页已经读到了，正文在上面的工具结果里。' };
+    return { text: same(urls[0]!, STATION_CABINET.mailing.url) ? MAILING_ANSWER : '网页已经读到了，正文在上面的工具结果里。' };
   }
   return undefined;
 }

@@ -12,6 +12,7 @@ import { emptyCanvas } from '../editor/sharedcanvas';
 import { projectNodes } from '../editor/sharedcanvas/geometry';
 import { arrangeCanvas } from '../editor/sharedcanvas/layout';
 import { BADGE_LINE, PLAIN_BADGE, STACK, STACK_NAME, isGivenBadge } from '../levels/canvas/handover';
+import { withTrial } from '../levels/guide/trials';
 import { getLevelTutorial } from '../tutorials/catalog';
 import type { TutorialProgressStore } from '../tutorials/progress-store';
 import { newCanvasLearningDraft } from '../workspace/canvas-store';
@@ -21,6 +22,7 @@ import type { SavedConnection } from '../workspace/page-bridge';
 import { demoSecret } from './entry';
 import type { DemoOpening } from './entry';
 import { DEMO_PLAN_SYSTEM, DEMO_READER_SYSTEM, demoGraph } from './graphs';
+import { GUESS } from './script';
 
 export interface DemoPreparation {
   /** 发往 /api/v1 的请求交给谁。页面里是本地后端。 */
@@ -34,7 +36,7 @@ type ReadyLevel = Exclude<CanvasLevelId, 'connect-model'>;
 export const DEMO_READY_LEVELS = CANVAS_LEVEL_IDS.filter((id): id is ReadyLevel => id !== 'connect-model');
 const isReady = (levelId: string): levelId is ReadyLevel => DEMO_READY_LEVELS.some(id => id === levelId);
 
-/** 画布上摆好位置的参考方案。卡片多高看这一关露出哪些端口，照第几关算才和页面上画的一样；执行端口第四关才默认露出来。 */
+/** 画布上摆好位置的参考方案。卡片多高看这一关露出哪些端口，照第几关算才和页面上画的一样；执行端口第四关才有。 */
 export function demoDocument(graph: CanvasGraph, level: number, groups: EditorGroup[] = []) {
   const { editorState } = emptyCanvas();
   return { graph, editorState: { ...editorState, ...(groups.length ? { groups } : {}), positions: arrangeCanvas(graph, {}, projectNodes(graph, {}, level === 4, 0.8, level)) } };
@@ -56,7 +58,9 @@ export function demoDraft(workspaceId: string, levelId: ReadyLevel, staff: strin
   const letter = levelId === 'compose-messages' ? COMPOSE_LETTERS.badge.text : levelId === 'call-tools' ? TOOL_LETTERS.mailing.text : LOOP_LETTERS.moving.text;
   const graph = demoGraph(previous, badgeAfter(previous, staff));
   const draft = newCanvasLearningDraft(connection, letter, demoDocument(graph, CANVAS_LEVEL_IDS.indexOf(levelId) + 1, levelId === 'build-loop' ? stacked(graph) : []));
-  const ready: CanvasLearningDraft = { ...draft, round: 1, caseId: null, teachingState: { ...draft.teachingState, guide: { task: 1, finished: false } }, tool: { ...draft.tool, confirmed: levelId !== 'call-tools' }, connectionSelections: { model: { connection, preference: { savedConnectionId: connection.id, autoRestore: true } } } };
+  // 直接点进第四关的，没跑过第三关：把第三关没查资料那次的回答备好，任务 1 才有得比。从第三关走过来的用自己跑的那次。
+  const teachingState = levelId === 'build-loop' ? withTrial(draft.teachingState, 'mailing', { runId: 'demo-call-tools-guess', text: GUESS }) : draft.teachingState;
+  const ready: CanvasLearningDraft = { ...draft, round: 1, caseId: null, teachingState: { ...teachingState, guide: { task: 1, finished: false } }, tool: { ...draft.tool, confirmed: levelId !== 'call-tools' }, connectionSelections: { model: { connection, preference: { savedConnectionId: connection.id, autoRestore: true } } } };
   // 标明输出上限已经检查过。不标的话，页面第一次打开草稿会再检查一遍。
   return planBudgetMigration(ready, `${workspaceId}/${levelId}`, levelId) ?? ready;
 }

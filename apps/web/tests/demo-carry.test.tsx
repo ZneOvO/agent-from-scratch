@@ -30,7 +30,7 @@ it('只记跟着任务走的关；画布清空了就不记；记录坏了当没�
   noteCarry('session-control', { ...built(), graph: demoGraph('build-loop') }); expect(readCarry()).toBeNull();
   noteCarry(LEVEL, built()); expect(readCarry()).toMatchObject({ wanted: false, levels: { [LEVEL]: { task: 3, finished: true } } });
   // 记下来的只有方案和走到哪，没有连接、记录和占位 key。
-  expect(Object.keys(JSON.parse(localStorage.getItem(DEMO_STORAGE.carry)!).levels[LEVEL]).sort()).toEqual(['budgetPolicy', 'editorState', 'finished', 'graph', 'maxModelCalls', 'task']);
+  expect(Object.keys(JSON.parse(localStorage.getItem(DEMO_STORAGE.carry)!).levels[LEVEL]).sort()).toEqual(['budgetPolicy', 'edition', 'editorState', 'finished', 'graph', 'maxModelCalls', 'task']);
   wantCarry(true); expect(readCarry()!.wanted).toBe(true); dropCarry([LEVEL]); expect(readCarry()).toBeNull(); expect(localStorage.getItem(DEMO_STORAGE.carry)).toBeNull();
   noteCarry(LEVEL, built()); noteCarry(LEVEL, { ...built(), graph: { ...demoGraph(LEVEL), nodes: [], edges: [] } }); expect(readCarry()).toBeNull();
   for (const bad of ['{', '[]', '{"levels":{"connect-model":{"graph":1}}}', '{"levels":{"no-such-level":{}}}']) { localStorage.setItem(DEMO_STORAGE.carry, bad); expect(readCarry(), bad).toBeNull(); }
@@ -102,6 +102,12 @@ it('自己已经搭了东西：默认留着；勾了才换，原来那份有备�
   fireEvent.click(screen.getByRole('checkbox', { name: '换成演示里的' })); fireEvent.click(screen.getByRole('button', { name: '换进来' }));
   await waitFor(() => expect(home.changed).toHaveBeenCalledOnce());
   const after = (await store.load(WORKSPACE, LEVEL))!; expect(after.graph.edges).toHaveLength(2); expect(after.beforeCarry?.graph.edges).toHaveLength(0); expect(home.staff.get()?.id).toBe('whale');
+});
+it('重做过的关：以前在演示里搭的带不回来，前三关的还能带', () => {
+  noteCarry(LEVEL, built()); noteCarry('build-loop', { ...built(), graph: demoGraph('build-loop') }); expect(Object.keys(readCarry()!.levels)).toEqual([LEVEL, 'build-loop']);
+  // 以前记下来的没写第几版。
+  const saved = JSON.parse(localStorage.getItem(DEMO_STORAGE.carry)!); for (const level of Object.values<{ edition?: number }>(saved.levels)) delete level.edition;
+  localStorage.setItem(DEMO_STORAGE.carry, JSON.stringify(saved)); expect(Object.keys(readCarry()!.levels)).toEqual([LEVEL]);
 });
 it('已经通关的不动，也不问', async () => {
   const store = drafts(), home = arrive(store, true); await store.save(WORKSPACE, LEVEL, built()); noteCarry(LEVEL, built()); wantCarry(true); await home.receive();

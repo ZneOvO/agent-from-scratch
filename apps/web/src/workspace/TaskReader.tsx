@@ -1,28 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { canvasApi } from './canvas-api';
-import { MessageSchema } from '@agent-learning/contracts';
-import { MessageList } from './component-details/learner-views';
 import { useExit } from '../ui/motion';
-
-/** Read the same retained output used by the server to resolve loop teaching round two. */
-export function SourceHistory({ runId, workspaceId, origin }: {runId: string; workspaceId: string; origin: string}) {
-  const [attempt, retry] = useState(0);
-  const [history, setHistory] = useState<unknown[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let current = true;
-    setFailed(false); setHistory(null);
-    void canvasApi.evidence(runId).then(({run}) => {
-      const messages = MessageSchema.array().safeParse(run.report?.outputs.result);
-      if (run.workspaceId !== workspaceId || run.origin !== origin || run.levelId !== 'build-loop' || run.runId !== runId || run.target.kind !== 'teaching' || run.target.round !== 1 || !run.evaluation?.teachingPassed || run.status !== 'completed' || run.persistence !== 'durable' || !messages.success) throw new Error('source');
-      if (current) setHistory(messages.data);
-    }).catch(() => { if (current) setFailed(true); });
-    return () => { current = false; };
-  }, [runId, workspaceId, origin, attempt]);
-  if (failed) return <p role="status">没能读到上一轮的对话。<button onClick={() => retry(n => n + 1)}>重试</button></p>;
-  return history ? <div data-task-history><MessageList messages={history} /></div> : <p role="status">正在读取上一轮的对话…</p>;
-}
 
 export function TaskReader({ title, context, goal, input, requirements, expected, hint, actions, onClose }: {
   title: string; context: string; goal: string; input: ReactNode; requirements: readonly string[];

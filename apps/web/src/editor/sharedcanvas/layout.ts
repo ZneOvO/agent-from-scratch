@@ -47,7 +47,7 @@ interface FlowLink { from: string; to: string; out?: string; in?: string }
 const FLOW_RANK: Readonly<Record<string, number>> = { 'input.current': 0, 'input.history': 0, 'system.prompt': 0, 'tools.define': 1, 'messages.build': 1, 'history.loop': 2, 'llm.call': 3, 'branch.tools': 4, 'tools.execute': 4, 'messages.appendToolResults': 5, output: 6 };
 /** 自己就是源头，不等谁给数据。 */
 const SOURCES: readonly string[] = ['input.current', 'input.history', 'system.prompt', 'tools.define'];
-/** 排列只看数据线。接回循环历史“更新历史”的那根属于下一圈，不算。
+/** 排列只看数据线。接回循环历史“新增上下文”的那根属于下一圈，不算。
  * 接到一半的画布，照 FLOW_RANK 补上前后关系：没人给它数据的，排在前一级后面；还没递出去的，排在后一级前面。 */
 function flowLinks(graph: CanvasGraph): FlowLink[] {
   const ids = new Set(graph.nodes.map(n => n.id));

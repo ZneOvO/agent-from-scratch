@@ -5,7 +5,7 @@ import { SESSION_LEVELS } from '../../packages/levels/src/session-levels';
 import { sessionControlDefinition } from '../../packages/levels/src/session-control';
 import { DELIVERY_RULES } from '../../packages/evaluation/src/session-delivery';
 import { SESSION_PAGES } from '../../apps/web/src/levels/session/pages';
-import { passedSessionDraft } from '../../apps/web/src/workspace/session-start';
+import { passedSessionDraft, sessionLevelAvailable } from '../../apps/web/src/workspace/session-start';
 import { BUILD_LOOP_URLS } from '../../packages/levels/src/build-loop';
 import { createCourseRegistration } from '../../packages/levels/server';
 import { gate, sessionBrowser, sessionPage, sessionSolution, sessionWire, until } from '../fixtures/level05/page';
@@ -94,5 +94,9 @@ describe('会话关卡框架：一关只靠定义', () => {
     expect(draft).toMatchObject({ levelId: 'test-notes', baseSnapshotId: applied.value.snapshotId, solution: response.snapshot.solution, editorState: { fieldValues: { sessionRound: 1, sessionBudget: 9, budgetPolicy: SESSION_CURRENT_BUDGET, canvasConnections: { 'model-main': { kind: 'test' } } } } });
     expect(JSON.stringify(draft)).not.toContain('实际资料/练习任务');
     expect(() => passedSessionDraft(notesDefinition, { ...applied.value, levelId: 'build-loop' })).toThrow('前一关');
+    // 前一关升了版，以前的通关就不算了。
+    expect(await sessionLevelAvailable(notesDefinition, page.workspace)).toBe(true);
+    await (await page.workspace.db).put('completionSnapshots', { ...applied.value, levelVersion: '1.0.0' });
+    expect(await sessionLevelAvailable(notesDefinition, page.workspace)).toBe(false);
   }, 60_000);
 });

@@ -13,7 +13,8 @@ import type { CarriedLevel, CarryFate } from './carry';
 import { DEMO_STORAGE } from './entry';
 import type { DemoEntry } from './entry';
 
-function Door({ title, close, onClose, children, actions }: { title: string; close: string; onClose(): void; children: ReactNode; actions: ReactNode }) {
+/** 进出演示和一次性说明共用的小窗。 */
+export function Door({ title, close, onClose, children, actions }: { title: string; close: string; onClose(): void; children: ReactNode; actions: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null), leaving = useExit(dialog), id = useId();
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null, modal = dialog.current;

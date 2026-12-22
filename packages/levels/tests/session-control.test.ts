@@ -48,17 +48,17 @@ it('publishes eleven levels and compiles each learned reference while keeping ea
     expect(scope.references.find(item => item.id === 'loop-response')?.ref).toEqual(half.agents[0]!.flow.nodes.find(node => node.kind === 'tools.execute')!.inputs.response); learned = reference;
   }
   const reward = sessionControlRewardTemplate(learned); const expanded = compile(reward, sessionControlRules(5, 6, learned), registry, { fixedInput: sessionFixedInput() }); expect(expanded.ok).toBe(true);
-  const registration = createCourseRegistration(); expect(registration.catalog.getCourse(VERSIONS.course)?.levels).toHaveLength(11); expect(registration.catalog.getLevel('context-and-compaction', '1.0.0')).toBeUndefined();
+  const registration = createCourseRegistration(); expect(registration.catalog.getCourse(VERSIONS.course)?.levels).toHaveLength(11); expect(registration.catalog.getLevel('context-and-compaction', '2.0.0')).toBeUndefined();
   expect(SESSION_ROUNDS).toHaveLength(5); expect(sessionControlTeaching).toHaveLength(6); expect(sessionRoundInput(5, 'timetable').initial.length).toBeLessThan(2000);
-  const profile = registration.getExecutionProfile('session-control', '1.0.0')!; expect(profile.limits.maxModelCalls).toBe(6); expect(sessionControlLevel.challenge.limits.maxModelCalls).toBe(8);
+  const profile = registration.getExecutionProfile('session-control', '2.0.0')!; expect(profile.limits.maxModelCalls).toBe(6); expect(sessionControlLevel.challenge.limits.maxModelCalls).toBe(8);
   if (!expanded.ok) return;
-  const material = { schemaVersion: '1.0.0' as const, levelId: 'session-control', levelVersion: '1.0.0', solution: learned, program: expanded.program, limits: rulesFor(learned) };
+  const material = { schemaVersion: '1.0.0' as const, levelId: 'session-control', levelVersion: '2.0.0', solution: learned, program: expanded.program, limits: rulesFor(learned) };
   const fingerprint = await configurationFingerprint(material); const shown = structuredClone(material); shown.program.sourceMap.entries = []; expect(await configurationFingerprint(shown)).toBe(fingerprint);
   const receiving = inheritSessionCapability({ schemaVersion: '1.0.0', fromLevelId: 'session-control', toLevelId: 'context-and-compaction', acceptedSnapshotId: 'actual-pass', solution: learned, program: expanded.program, configurationFingerprint: fingerprint, createEmptySessions: true }); expect(receiving.solution.bindings).toEqual(initial.bindings); expect(receiving.createEmptySessions).toBe(true);
   // Receiver exists only in this test; production must not publish level six.
   const receiver = { ...structuredClone(sessionControlLevel), id: 'context-and-compaction', title: '测试接收关', prerequisites: ['session-control'], starter: { template: reward, imports: [{ fromLevelId: 'session-control', select: 'capabilities' as const, capabilityRefs: [{ id: 'session.control', version: '1.0.0' }] }] } };
   const catalog = createLevelCatalog([...publishedPackages, { level: receiver, teaching: [], hints: [] }]);
-  expect(validatePackage(receiver, { ...profile, level: { id: receiver.id, version: receiver.version } }, { catalog, capabilities: registry, environments: registration.environments, judges: registration.judges, views: [{ id: 'session', version: '1.0.0' }], tools: [{ id: 'read_webpage', version: '1.0.0' }] }).ok).toBe(true);
+  expect(validatePackage(receiver, { ...profile, level: { id: receiver.id, version: receiver.version } }, { catalog, levels: [...publishedPackages.map(item => item.level), receiver], capabilities: registry, environments: registration.environments, judges: registration.judges, views: [{ id: 'session', version: '1.0.0' }], tools: [{ id: 'read_webpage', version: '1.0.0' }] }).ok).toBe(true);
   expect(Object.keys(receiving)).not.toContain('history');
 });
 const rulesFor = (solution: Parameters<typeof sessionControlRules>[2]) => sessionControlRules(5, 6, solution).limits;

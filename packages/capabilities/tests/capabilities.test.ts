@@ -126,6 +126,10 @@ describe('primitive capability boundary', () => {
   it('state writes return changes and finite branch predicates do not execute scripts', async () => {
     const written = await execute('state.write', { key: 'counter', operation: 'set' }, { value: 2 });
     expect(written.stateChanges).toEqual([{ operation: 'set', key: 'counter', value: 2 }]);
+    // append 交出的是要接上去的那几条，接在哪里由运行引擎管；要接的不是一串就报错。
+    const added = await execute('state.write', { key: 'list', operation: 'append' }, { value: ['next'] });
+    expect(added).toMatchObject({ outputs: { value: ['next'] }, stateChanges: [{ operation: 'append', key: 'list', value: ['next'] }] });
+    expect(() => execute('state.write', { key: 'list', operation: 'append' }, { value: 'next' })).toThrow();
     expect((await execute('branch', { predicate: { kind: 'countCompare', input: 'value', operator: 'eq', value: 2 } }, { value: ['a', 'b'] })).exit).toBe('true');
     expect(registry.getRegistration('branch', '1.0.0')!.configValidator.safeParse({ predicate: { kind: 'eval', expression: 'globalThis' } }).success).toBe(false);
   });

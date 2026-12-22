@@ -24,7 +24,7 @@ export interface GuideSituation {
   readonly passed: boolean;
   /** 收好信了。 */
   readonly finished: boolean;
-  /** 这个任务里点过“运行”，看到了“先后得您来定”的提示。见第四关任务 2。 */
+  /** 这个任务里点过“运行”，看到了“先后得您来定”的提示。见第四关任务 1。 */
   readonly refused: boolean;
   /** 第一个系统提示里写的字。没有系统提示是空的。 */
   readonly system: string;
@@ -78,6 +78,8 @@ export type GuideHelp =
   | { readonly does: 'connect' | 'hire' | 'run' | 'finish' | 'remember' | 'results' };
 export interface GuideStep {
   readonly id: string;
+  /** 步骤多的任务分成几段：写在每一段的第一步上，引导里显示在它上面。 */
+  readonly section?: string;
   /** 一步只写一个动作。 */
   readonly text: string; readonly hint: string;
   /** 演示里换成这句提示。正式模式里说花钱的话，演示里不成立。 */
@@ -179,8 +181,12 @@ export interface TaskCompare {
   readonly letter: string;
   /** 两栏的栏头，例如“加工牌之前”“加工牌之后”。 */
   readonly before: string; readonly after: string;
+  /** 先前那次是在哪一关跑的，写那一关的编号。不写就是这一关：第四关任务 1 拿第三关没查资料那次来比。 */
+  readonly from?: string;
   /** 先前那次没跑或者跳过了，左栏写的话。不写就是“导入时没试”。 */
   readonly missing?: string;
+  /** 两栏下面照抄资料里的一句，自己对得出哪边说得准。title 是资料名。 */
+  readonly source?: { readonly title: string; readonly quote: string };
   /** 这次的回答是空的时候，右栏写的话。 */
   readonly empty?: string;
 }
@@ -202,7 +208,8 @@ export interface GuidedLevel {
   /** 这一关带着合组：这几种组件合成一组、展开看过又收起，就记下“合过了”（细案第六节，只有第三关有）。 */
   readonly grouping?: readonly string[];
   /** 这一关新露出来的端口，不在一进关就出现。一条一条按顺序露：从第 from 个任务起，看完 after 这个组件的介绍就露出来；
-   * 一直没看介绍，下一个任务也露出来。第一条露出来以前照上一关的样子。 */
+   * after 写 ORDERING 的，是看到过“先后得您来定”的提示才露出来（第四关的执行端口）。
+   * 一直没看，下一个任务也露出来。第一条露出来以前照上一关的样子。 */
   readonly newPorts?: readonly { readonly from: number; readonly after: string }[];
   /** 做到第几个任务时，“保存并连接”要接着真的打一次招呼，收到回复才算接通（只有第一关有）。别的任务、别的关只保存。 */
   readonly greet?: number;
@@ -263,10 +270,16 @@ export function onwardLabel(level: Pick<GuidedLevel, 'tasks'>, number: number, n
   const next = level.tasks[number];
   return level.tasks[number - 1]?.keep ?? (next ? `下一个任务：${next.title}` : nextLevel);
 }
+/** 写在 newPorts 的 after 里：不是看完哪一页介绍，是看到了“先后得您来定”的提示。 */
+export const ORDERING = 'ordering';
+/** 执行线讲到哪了：这个任务里看到过提示；画布上已经接着执行线；讲它的那个任务已经通过了（回头看也不收回去）。 */
+export interface OrderingSeen { readonly refused: boolean; readonly wired: boolean; readonly passed: boolean }
 /** 画布上的端口照第几关的样子露出来。这一关新教的端口还没轮到时，照上一关的；分几次露的，露了一部分就在两关中间，
- * 例如第三关的“工具定义”是 2.5。met 是看过介绍的组件。 */
-export function portLevel(level: Pick<GuidedLevel, 'newPorts'>, number: number, task: number, met: (kind: string) => boolean): number {
-  const later = level.newPorts ?? [], waiting = later.findIndex(({ from, after }) => task < from || task === from && !met(after));
+ * 例如第三关的“工具定义”是 2.5。met 是看过介绍的组件；ordering 只有教执行线的那一关用得上。 */
+export function portLevel(level: Pick<GuidedLevel, 'newPorts'>, number: number, task: number, met: (kind: string) => boolean, ordering: OrderingSeen = { refused: false, wired: false, passed: false }): number {
+  const later = level.newPorts ?? [];
+  if (later.some(({ after }) => after === ORDERING) && (ordering.wired || ordering.passed)) return number;
+  const waiting = later.findIndex(({ from, after }) => task < from || task === from && !(after === ORDERING ? ordering.refused : met(after)));
   return waiting < 0 ? number : number - 1 + waiting / later.length;
 }
 /** 要换信的步骤，信已经换上了：改说去点“运行”，按钮收掉，写上新来的是哪封。跑过以后又变回原来的那句，打上勾。 */

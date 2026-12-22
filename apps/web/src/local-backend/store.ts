@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { AcceptedCaseSchema, CallRecordSchema, CanvasCompletionSchema, CanvasEditorStateSchema, CanvasFault, CanvasSourceMapSchema, CanvasTargetSchema, ExecutionEvidenceSchema, FixedInputSchema, MethodRevisionSchema, NonSensitiveJsonSchema, PreparedRunSchema, RunInputIdentitySchema, RunReceiptSchema, RunReportSchema, sha256Hex, utf8ByteLength } from '@agent-learning/contracts';
 import type { AcceptedCase, CanvasAttemptScope, CanvasCompletion, CanvasJudgment, RunReceipt, RunReport } from '@agent-learning/contracts';
 import { stableJson } from '../../../../packages/capabilities/src';
-import { CANVAS_EVALUATOR_VERSION, CANVAS_TASKSET_VERSION } from '../../../../packages/levels/src/canvas-tasks';
+import { CANVAS_EVALUATOR_VERSION, CANVAS_TASKSET_VERSION, canvasLevelEdition } from '../../../../packages/levels/src/canvas-tasks';
 
 export const CanvasSnapshotSchema = z.strictObject({
   version: z.literal('2.0.0'), workspaceId: z.uuid(), intentId: z.string(), levelId: z.string(),
@@ -37,7 +37,9 @@ interface RunRow {
   snapshot: CanvasSnapshot; payload: CanvasPayload | null; receipt: RunReceipt | null; error: string | null;
   createdAt: string; seq: number;
 }
-interface TeachingRow { levelId: string; completedRounds: number }
+/** edition：在这一关第几版的画布上做的，没写就是第 1 版。对不上现在的版本，等于没练过。 */
+interface TeachingRow { levelId: string; completedRounds: number; edition?: number }
+const roundsOf = (levelId: string, row: TeachingRow | undefined): number => row && (row.edition ?? 1) === canvasLevelEdition(levelId) ? row.completedRounds : 0;
 interface CanvasDB extends DBSchema {
   metadata: { key: string; value: { key: string; value: unknown } };
   runs: { key: string; value: RunRow; indexes: { requestKey: string; runId: string; order: [string, number] } };
@@ -197,7 +199,7 @@ export class CanvasStore {
     }));
   }
   judgment(runId: string) { return this.serial(async () => await this.db.get('judgments', runId) ?? null); }
-  teaching(levelId: string) { return this.serial(async () => (await this.db.get('teaching', levelId))?.completedRounds ?? 0); }
+  teaching(levelId: string) { return this.serial(async () => roundsOf(levelId, await this.db.get('teaching', levelId))); }
   accepted(levelId: string, methodHash: string, version: string) {
     return this.serial(() => this.readAccepted(this.db.transaction(RECORD_STORES), levelId, methodHash, version));
   }
@@ -247,7 +249,7 @@ export class CanvasStore {
           const key: [string, string, string, string] = [s.levelId, s.method.methodHash, version, input.accepted.case.caseId];
           if (!await tx.objectStore('accepted').get(key)) await tx.objectStore('accepted').add({ key, body: input.accepted });
         }
-        if (input.teachingRound !== null && input.teachingRound === ((await tx.objectStore('teaching').get(s.levelId))?.completedRounds ?? 0) + 1) await tx.objectStore('teaching').put({ levelId: s.levelId, completedRounds: input.teachingRound });
+        if (input.teachingRound !== null && input.teachingRound === roundsOf(s.levelId, await tx.objectStore('teaching').get(s.levelId)) + 1) await tx.objectStore('teaching').put({ levelId: s.levelId, completedRounds: input.teachingRound, edition: canvasLevelEdition(s.levelId) });
         const accepted = await this.readAccepted(tx, s.levelId, s.method.methodHash, version);
         const complete = input.accepted !== null && accepted.length === input.requiredCaseIds.length && input.requiredCaseIds.every(id => accepted.some(item => item.case.caseId === id));
         if (complete && input.accepted) {

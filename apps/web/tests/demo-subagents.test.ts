@@ -89,7 +89,7 @@ describe('演示回放：第十关', () => {
     cleanup.push(async () => { control.shutdown(); await workspace.close(); });
     const settle = () => until(() => control.getSnapshot(), state => state.canStart);
     async function configure(value: SolutionSpec): Promise<StartConfiguration> {
-      const base = { levelVersion: '1.0.0', solution: value, bindingRefs: value.bindings.map(item => ({ bindingId: item.bindingId, generation: item.kind === 'model' ? binding.generation : 0 })), maxModelCalls: level.modelCalls.default, budgetPolicy: SESSION_CURRENT_BUDGET };
+      const base = { levelVersion: '2.0.0', solution: value, bindingRefs: value.bindings.map(item => ({ bindingId: item.bindingId, generation: item.kind === 'model' ? binding.generation : 0 })), maxModelCalls: level.modelCalls.default, budgetPolicy: SESSION_CURRENT_BUDGET };
       const response = await control.compile({ ...base, currentInput: 'initial' });
       if (!response.result.ok || !response.configurationFingerprint) throw Error(JSON.stringify(response.result));
       return { levelId: 'subagents', ...base, configurationFingerprint: response.configurationFingerprint };

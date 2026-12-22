@@ -7,7 +7,7 @@ import { createTestIntegrations } from '../../../packages/integrations/testing';
 import { CANVAS_LEVEL_IDS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
 import { BUILD_LOOP_PROMPTS } from '../../../packages/levels/src/build-loop';
 import { COMPOSE_INPUTS } from '../../../packages/levels/src/compose-messages';
-import { fixtureCanvas, fixtureContinuationGraph, fixtureDispatcher, fixtureEditor, fixtureModel, fixtureReturnGraph, FIXTURE_WORKSPACE } from '../../../tests/fixtures/canvas';
+import { fixtureCanvas, fixtureDispatcher, fixtureEditor, fixtureModel, FIXTURE_WORKSPACE } from '../../../tests/fixtures/canvas';
 import type { FixtureBehavior } from '../../../tests/fixtures/canvas';
 import { createLocalBackend } from '../src/local-backend/backend';
 import type { LocalBackendOptions } from '../src/local-backend/backend';
@@ -79,28 +79,25 @@ export async function localBackendFixture(options: LocalFixtureOptions = {}) {
   }
   const catalog = (levelId: string) => ok<CanvasCatalog>(`/canvas/levels/${levelId}/tasks`);
   /** 按课程顺序把这一关的教学轮跑完（前面的关没过就先过掉）。 */
-  async function teach(levelId: string): Promise<string | undefined> {
+  async function teach(levelId: string): Promise<void> {
     const index = CANVAS_LEVEL_IDS.findIndex(id => id === levelId);
     if (index > 0 && !(await ok(`/canvas/levels/${CANVAS_LEVEL_IDS[index - 1]!}/last-passed`)).completion) await pass(CANVAS_LEVEL_IDS[index - 1]!);
-    if ((await catalog(levelId)).teaching.readyForCases) return undefined;
-    let sourceRunId: string | undefined; const history: Message[] = [];
+    if ((await catalog(levelId)).teaching.readyForCases) return;
+    const history: Message[] = [];
     for (let round = 1; round <= getCanvasTaskSet(levelId)!.teachingRounds; round++) {
-      const prompt = levelId === 'compose-messages' ? COMPOSE_INPUTS[round - 1]! : levelId === 'build-loop' ? BUILD_LOOP_PROMPTS[round as 1 | 2 | 3] : String(getCanvasTaskSet(levelId)!.cases[0]!.input.task.currentInput);
-      const graph = levelId === 'build-loop' && round === 1 ? fixtureReturnGraph() : levelId === 'build-loop' && round === 2 ? fixtureContinuationGraph() : fixtureCanvas(levelId);
-      const finished = await run(request(levelId, { kind: 'teaching', round, currentInput: prompt, history: levelId === 'compose-messages' ? structuredClone(history) : [], ...(sourceRunId && levelId === 'build-loop' && round === 2 ? { sourceRunId } : {}) }, graph));
+      const prompt = levelId === 'compose-messages' ? COMPOSE_INPUTS[round - 1]! : levelId === 'build-loop' ? BUILD_LOOP_PROMPTS[round as 1 | 2] : String(getCanvasTaskSet(levelId)!.cases[0]!.input.task.currentInput);
+      const finished = await run(request(levelId, { kind: 'teaching', round, currentInput: prompt, history: levelId === 'compose-messages' ? structuredClone(history) : [] }));
       const result = await evaluate(finished.runId);
       if (result.judgment.outcome !== 'success' || !result.judgment.teachingPassed || result.judgment.levelCompleted) throw Error(`${levelId} 教学第 ${round} 轮: ${JSON.stringify(result.judgment)}`);
-      if (round === 1) sourceRunId = finished.runId;
       if (levelId === 'compose-messages') history.push({ role: 'user', content: prompt }, { role: 'assistant', content: String(finished.report?.outputs.result) });
     }
-    return sourceRunId;
   }
   /** 教学轮加全部考题，直到这一关通关。返回最后一次评测。 */
   async function pass(levelId: string): Promise<CanvasEvaluationResponse> {
     await teach(levelId);
     let last: CanvasEvaluationResponse | undefined;
     for (const task of getCanvasTaskSet(levelId)!.cases) {
-      const finished = await run(request(levelId, { kind: 'case', taskSetVersion: '10.0.0', caseId: task.caseId }));
+      const finished = await run(request(levelId, { kind: 'case', taskSetVersion: '11.0.0', caseId: task.caseId }));
       last = await evaluate(finished.runId);
       if (last.judgment.outcome !== 'success') throw Error(`${levelId} ${task.caseId}: ${JSON.stringify(last.judgment)}`);
     }

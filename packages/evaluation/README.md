@@ -16,7 +16,6 @@
 ### `src/index.ts`
 
 - `gradeCanvasRun(payload, task)`：画布判分，返回 `CanvasGrade`（`success` / `failure` / `inconclusive`，带原因和可定位到组件的诊断）。`task` 传 `null` 表示练习轮。
-- `canvasReturnedHistory(payload)`：从运行输出里取出消息列表，第四关练习第 1 轮的结果给第 2 轮接着用。
 - `createSessionDeliveryService({ requiredOrigin?, now? })`：交付检查，按快照里的关卡找规则。`check(snapshot)` 返回 `SubmissionReport` 和一份正式的 `EvaluationReport`。
 - `createDeliveryCheck(rule, options)`：用一份 `DeliveryRule` 做出检查。`DELIVERY_RULES` 是登记表。`createSessionSubmissionService(options)` 是第五关那一份。
 - `prepareEvaluation(request)`：编译方案并固定快照，返回 `{ snapshot, preparedRun, profile }`。
@@ -69,7 +68,7 @@
 - 第 1–3 关：模型只调用一次。第 1、2 关不能有工具调用。
 - 第 2 关：之前的对话和这次的问题都经过消息组装，角色和顺序与题目一致；回答整段是 JSON，`goal` 含学习主题，两个数字对得上，`activities` 正好三条。
 - 第 3 关：一次模型调用、一条 `read_webpage` 请求、一次成功读取，网址是题目指定的，Tool Use 的结果接到实际输出。
-- 第 4 关：执行线真的绕回过循环历史的"再次执行"；"是否有工具请求"两个出口都走过，最后从"无请求"结束；工具结果经历史回传让后面的模型调用看得到。第 3 轮和正式题另查三样：这封信要读的每一份都成功读到（别的读取失败了，只要回执交回了模型就不挡，任务 1、2 照旧一次失败就不过）；除了信里给的那一份，后面每一份都是在读到写着它网址的那份之后才去取的（`CHAIN_PAGE_MISSING`、`CHAIN_FOLLOW_REQUIRED`）；资料卡按 `sourceUrl` 认，每份资料正好一张，属于它的两项答案都对，多写的项不看。
+- 第 4 关：执行线真的绕回过循环历史的"再次执行"；"是否有工具请求"两个出口都走过，最后从"无请求"结束；工具结果经本轮新增上下文接到循环历史后面，让后面的模型调用看得到；这封信要读的每一份都成功读到（别的读取失败了，只要回执交回了模型就不挡）。第 1 轮（寄厚信的信）回信不为空就行，不看里面的数字；没过时先说断在哪：没去取（`REPLY_WITHOUT_READING`）、没再叫她（`REPLY_NOT_CALLED_AGAIN`）、她没看到资料（`REPLY_NOT_SHOWN`）。第 2 轮和正式题另查两样：除了信里给的那一份，后面每一份都是在读到写着它网址的那份之后才去取的（`CHAIN_PAGE_MISSING`、`CHAIN_FOLLOW_REQUIRED`）；资料卡按 `sourceUrl` 认，每份资料正好一张，属于它的两项答案都对，多写的项不看。
 - **写死在本文件里的数值**（第 4 关）：模型调用至少 2 次、不超过方案里的 `maxModelCalls`；工具调用最多 4 次（按一次运行累计）。每次回复提几条工具请求不限。
 - 网页结果要有非空的标题和正文，`contentDigest` 要等于 `{title, textContent, blocks}` 的 SHA-256。
 

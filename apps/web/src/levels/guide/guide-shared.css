@@ -25,6 +25,7 @@
 :is(.letter-answer, .before-after-side) > .model-markdown > :first-child { margin-top:0; }
 :is(.letter-answer, .before-after-side) > .model-markdown li > p:last-child, :is(.letter-answer, .before-after-side) > .model-markdown > :last-child { margin-bottom:0; }
 .before-after-missing { margin:0; color:var(--ink-muted); }
+.compare-source { margin:0 0 8px; color:var(--ink-2); font-size:13px; }
 
 /* 引导头部的“随手查”和“重看开场”（LookupMenu.tsx）：头部右边两个按钮，长得一样。
  * 随手查点开是一页，占满头部以下，盖住引导。目录按组排，一组一个框，一条一行；点一条翻到那一条，左上角翻回目录。

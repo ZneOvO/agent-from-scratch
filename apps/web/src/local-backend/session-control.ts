@@ -218,16 +218,21 @@ export class SessionControl {
         else if (other !== this.ownerId) { await this.settleLostRun(this.lease); this.lease = await this.options.lease.read(); }
       }
       await this.readArchives(this.state.otherTab || !!this.lease?.ownerId);
-      const submissions = (await this.store.submissions(this.workspaceId)).filter(item => item.snapshot.levelId === this.levelId).sort((a, b) => a.snapshot.createdAt.localeCompare(b.snapshot.createdAt));
+      const submissions = (await this.store.submissions(this.workspaceId)).filter(item => this.currentSubmission(item)).sort((a, b) => a.snapshot.createdAt.localeCompare(b.snapshot.createdAt));
       const { interrupted } = this.options.lease, mine = interrupted && this.archives.has(interrupted.response.state.connection.agentSessionId) ? interrupted : null;
       if (mine) this.options.lease.interrupted = null;
       const kept = this.state.run && this.archives.has(this.state.run.connection.agentSessionId) ? this.state.run : null;
       this.publish({ submissions, selectedSession: this.state.selectedSession ?? this.options.selectedSession ?? null, phase: 'paused', queuePaused: true, run: mine?.response.state ?? kept, configuration: mine?.request ?? (kept ? this.state.configuration : null) });
     } catch (error) { this.publish({ phase: 'unknown' }); this.fail(error); throw error; }
   }
+  /** 这一关这一版的交付。没出成绩单的认不出版本，看它用的会话还列不列得出来。 */
+  private currentSubmission({ snapshot, evaluationReport }: SessionSubmissionResponse): boolean {
+    if (snapshot.levelId !== this.levelId) return false;
+    return evaluationReport ? evaluationReport.snapshot.levelVersion === this.definition.level.version : snapshot.works.some(work => this.archives.has(work.agentSessionId));
+  }
   /** readOnly：别的标签页正在运行，只读不改。 */
   private async readArchives(readOnly: boolean): Promise<void> {
-    const sessions = await this.store.list(this.workspaceId, this.levelId), next = new Map<string, SessionArchive>();
+    const sessions = await this.store.list(this.workspaceId, this.definition.level), next = new Map<string, SessionArchive>();
     for (const session of sessions) {
       let archive = await this.store.read(this.workspaceId, session.agentSessionId);
       if (!readOnly) {
@@ -263,7 +268,7 @@ export class SessionControl {
   /** 浏览器里的会话和内存里的还一样吗。 */
   private async storeMoved(): Promise<boolean> {
     const key = (sessions: readonly AgentSession[]) => sessions.map(session => `${session.agentSessionId}@${session.revision}@${session.name}`).sort().join('|');
-    if (key(await this.store.list(this.workspaceId, this.levelId)) !== key(this.state.sessions)) return true;
+    if (key(await this.store.list(this.workspaceId, this.definition.level)) !== key(this.state.sessions)) return true;
     // 压缩、撤销和选定不动会话原文，会话的版本号不变，要另外看。
     const versions = await this.store.contextVersions(this.workspaceId);
     return [...this.archives.values()].some(archive => (versions.get(archive.session.agentSessionId) ?? 0) !== (archive.context?.version ?? 0));
@@ -296,7 +301,7 @@ export class SessionControl {
     if (!this.definition.topics.some(item => item.id === topic)) throw new SessionFault('SESSION_SCOPE');
     this.host.noSecret({ name });
     const timestamp = new Date(this.host.now()).toISOString();
-    const session: AgentSession = { schemaVersion: SESSION_CONTROL_VERSION, workspaceId: this.workspaceId, agentSessionId: uuid(), levelId: this.levelId, name, topic, revision: 0, createdAt: timestamp, updatedAt: timestamp };
+    const session: AgentSession = { schemaVersion: SESSION_CONTROL_VERSION, workspaceId: this.workspaceId, agentSessionId: uuid(), levelId: this.levelId, levelVersion: this.definition.level.version, name, topic, revision: 0, createdAt: timestamp, updatedAt: timestamp };
     await this.write(() => this.store.create(session));
     this.archives.set(session.agentSessionId, { schemaVersion: SESSION_CONTROL_VERSION, session, history: { workspaceId: this.workspaceId, agentSessionId: session.agentSessionId, revision: 0, groups: [], messages: [], unverifiableGroupIds: [] }, inputs: [], consumptions: [], evidence: [], reports: [] });
     this.publish({ selectedSession: session.agentSessionId }); this.options.lease.changed(); return session;

@@ -138,7 +138,7 @@ export function findMainMessages(flow: FlowSpec): NodeSpec | undefined {
   return all.find(item => same(item.inputs.history, out('session-load', 'history')) || same(item.inputs.history, CONTEXT_WIRE)) ?? all[0];
 }
 function mainMessages(flow: FlowSpec): NodeSpec { const found = findMainMessages(flow); if (!found) throw new Error('方案里没有消息组装。'); return found; }
-/** 主流程开工的那个做事组件：把消息组装交出的消息存成初始历史的“循环历史 · 存入初始历史”。 */
+/** 主流程开工的那个做事组件：把消息组装交出的整叠消息存进去的“循环历史 · 存入历史上下文”。 */
 export function mainStart(flow: FlowSpec): string {
   const messages = findMainMessages(flow), init = messages && flow.nodes.find(item => item.kind === 'state.write' && same(item.inputs.value, out(messages.id, 'messages')));
   const start = init?.id ?? (isCheck(flow.nodes.find(item => item.id === flow.entryNodeId)) ? undefined : flow.entryNodeId);

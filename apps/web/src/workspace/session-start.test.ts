@@ -4,7 +4,7 @@ import { liftedDraft } from './session-start';
 
 const node = (id: string, kind: string) => ({ id, kind, version: '1.0.0', inputs: {}, config: {} });
 const draft = (edges: { from: string; to: string; exit: string }[], entryNodeId = 'save'): Draft => ({
-  storageVersion: '1.0.0', draftId: 'draft-canvas-session-control-1.0.0', levelId: 'session-control', levelVersion: '1.0.0',
+  storageVersion: '1.0.0', draftId: 'draft-canvas-session-control-2.0.0', levelId: 'session-control', levelVersion: '2.0.0',
   solution: { schemaVersion: '1.0.0', entryAgentId: 'main', bindings: [], agents: [{ id: 'main', flow: { entryNodeId, nodes: [node('save', 'session.save'), node('load', 'session.load'), node('build', 'messages.build'), node('call', 'llm.call')], edges } }] },
   editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, fieldValues: {}, autoHistoryEnabled: false },
   revision: 3, baseSnapshotId: null, teachingStateRef: null, updatedAt: '2026-12-20T00:00:00.000Z'

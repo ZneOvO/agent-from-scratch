@@ -15,7 +15,7 @@ import { GuestLetterText } from './GuestLetterText';
 import '../guide/task-done.css';
 
 const noCalls: ExecutionEvidence['modelCalls'] = [];
-type Compare = { before: string; after: string; was: string | null; missing: string; empty?: string };
+type Compare = { before: string; after: string; was: string | null; missing: string; empty?: string; /** 两栏下面照抄资料里的一句，看哪边和它对得上。 */ source?: { title: string; quote: string } };
 
 /** 这段回信里带着 JSON（登记单、资料卡）。整段是、前后多了字、包在 ``` 里、写坏了的都算。 */
 export function carriesJson(text: string): boolean {
@@ -49,7 +49,8 @@ export function LetterReply(p: { run: CanvasRunView; model: string | null; model
     const { was } = p.compare, earlier = was === null ? null : savedToolResults(was), guessed = fetched !== null && was !== null && earlier === null;
     return <>{reasoning}<BeforeAfter
       before={{ label: `${p.compare.before}${guessed ? ' · 她猜的' : ''}`, content: was === null ? null : earlier ?? <ReplyText text={was || '（空）'} />, missing: p.compare.missing }}
-      after={{ label: `${p.compare.after}${fetched ? ' · 查到的' : p.model ? `（${p.model}）` : ''}`, content: content ?? rest }} /></>;
+      after={{ label: `${p.compare.after}${fetched ? ' · 查到的' : p.model ? `（${p.model}）` : ''}`, content: content ?? rest }} />
+      {p.compare.source && <p className="compare-source">《{p.compare.source.title}》里写着：<q>{p.compare.source.quote}</q></p>}</>;
   }
   if (content === null) return rest;
   return <div className="letter-answer"><small>{answer !== null ? `回信 · 模型的回复${p.model ? `（${p.model}）` : ''}` : fetched ? '工具取回的资料' : '收到的消息'}</small>{answer !== null && reasoning}{content}</div>;

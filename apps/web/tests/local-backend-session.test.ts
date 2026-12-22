@@ -26,7 +26,7 @@ describe('第五关：本地后端', () => {
     const { course } = await page.ok(`/courses/${VERSIONS.course}`);
     expect(course.levels.map((level: { id: string }) => level.id)).toContain('session-control');
     expect(course.levels).toHaveLength(11);
-    expect((await page.ok('/levels/session-control/1.0.0')).level.id).toBe('session-control');
+    expect((await page.ok('/levels/session-control/2.0.0')).level.id).toBe('session-control');
   });
 
   it.each([1, 2, 3, 4, 5] as const)('第 %i 轮练习的参考方案能通过预检并跑完一次', async round => {

@@ -82,8 +82,9 @@ export function analyzeFlow(flow: FlowSpec, agentSpecId: string, fail: (code: st
         const visible = new Set(stateAvailable.get(edge.from));
         const producer = flow.nodes.find(node => node.id === edge.from)!;
         if (producer.kind === 'state.write') {
+          // append 接在后面，存没存过不因它而变。
           if (producer.config.operation === 'set') visible.add(String(producer.config.key));
-          else visible.delete(String(producer.config.key));
+          else if (producer.config.operation === 'delete') visible.delete(String(producer.config.key));
         }
         return visible;
       });
@@ -93,6 +94,7 @@ export function analyzeFlow(flow: FlowSpec, agentSpecId: string, fail: (code: st
     }
   }
   for (const node of flow.nodes) for (const [port, ref] of Object.entries(node.inputs)) if (ref.kind === 'state' && !stateAvailable.get(node.id)!.has(ref.key)) fail('STATE_NOT_AVAILABLE', node.id, ['inputs', port], `State ${ref.key} must be explicitly set on every incoming path before it can be read`);
+  for (const node of flow.nodes) if (node.kind === 'state.write' && node.config.operation === 'append' && !stateAvailable.get(node.id)!.has(String(node.config.key))) fail('STATE_NOT_AVAILABLE', node.id, ['config', 'key'], `State ${String(node.config.key)} must be explicitly set on every incoming path before more can be appended to it`);
   return { loopRegions, inputAvailability };
 }
 
