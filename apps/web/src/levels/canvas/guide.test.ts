@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import type { CanvasGraph, Diagnostic, EditorGroup, JsonObject, Message } from '@agent-learning/contracts';
 import { COMPOSE_LETTERS, CONNECT_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
 import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, taskTarget, withAnswer } from './index';
-import { GUIDE_START, capable, guideProgress, guideView, taskCount, taskName, withCapability } from './guide';
+import { GUIDE_START, capable, guideProgress, guideView, stepWire, taskCount, taskName, withCapability } from './guide';
 import { PLAIN_BADGE, formatCleared } from './level-03';
 import type { GuideProgress, GuideSituation } from './guide';
 import { levelOneReaction } from './level-01-story';
@@ -32,6 +32,17 @@ it('任务 2：两个组件、两根线、运行；线接错了端口不算', ()
   const view = guideView(level, at(2), steps[3]!);
   expect(view.steps[view.at]!.step.wire).toEqual({ from: { kind: 'llm.call', port: 'text' }, to: { kind: 'output', port: 'text' } });
   expect(view.figure.map(part => part.on)).toEqual([true, true, true, false, true]);
+});
+it('要删线的那几步说出是画布上的哪根线，二到四关都一样；线删掉就没有了', () => {
+  const badge = guidedLevel('compose-messages')!, step = badge.tasks[1]!.steps.find(item => item.id === 'unwire-old')!;
+  const kinds = ['input.current', 'messages.build', 'llm.call', 'output'], both = graph(kinds, [wire('input.current', 'messages.build', 'currentInput'), wire('input.current', 'llm.call')]);
+  expect(stepWire(step, both)).toEqual({ from: { kind: 'input.current', port: 'text' }, to: { kind: 'llm.call', port: 'text' }, cut: true });
+  expect(stepWire(step, graph(kinds, [wire('input.current', 'messages.build', 'currentInput')]))).toBeUndefined();
+  // 要接的线不带 cut。
+  expect(stepWire(badge.tasks[1]!.steps.find(item => item.id === 'wire-stack'), both)?.cut).toBeUndefined();
+  const cutting = ['compose-messages', 'call-tools', 'build-loop'].flatMap(id => { const { tasks, repairs } = guidedLevel(id)!; return [...tasks.flatMap(task => task.steps), ...repairs].flatMap(item => item.help.does === 'unwire' ? [{ item, to: item.help.port }] : []); });
+  expect(cutting.length).toBeGreaterThanOrEqual(8);
+  for (const { item, to } of cutting) expect(stepWire(item, graph(['tools.execute', to.kind], [wire('tools.execute', to.kind, to.port)])), item.id).toEqual({ from: { kind: 'tools.execute', port: 'text' }, to, cut: true });
 });
 it('任务 3：运行就通关，看不看都能收信；图要等运行以后才出现', () => {
   const ready = now({ connected: true, hired: true, graph: graph(ALL, WIRES) });

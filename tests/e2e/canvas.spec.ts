@@ -1,0 +1,37 @@
+// 画布上的手感：摆放、删旧线、点线、提示牌。按 1920×1080 看，用演示走，不用填 key。
+import type { Page } from '@playwright/test';
+import { button, expect, test } from './support';
+
+test.use({ viewport: { width: 1920, height: 1080 } });
+const help = async (page: Page, step: string) => { await expect(page.locator('.guide-announce')).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };
+const card = async (page: Page, id: string) => (await page.locator(`.canvas-node[data-node-id^="${id}"]`).boundingBox())!;
+const chosen = (page: Page) => page.locator('.react-flow__edge.selected').evaluateAll(edges => edges.map(edge => edge.getAttribute('aria-label')));
+
+test('第一关：“双击这里”的牌子在组件下面，不被“配置 / 删除”挡住', async ({ page }) => {
+  await page.goto('/?demo=connect-model'); await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await page.locator('[data-add="llm.call"]').click(); const tag = page.locator('.canvas-spot-tag'); await expect(tag).toHaveText('双击这里，打开设置');
+  const [label, bar, model] = [(await tag.boundingBox())!, (await page.locator('.canvas-node-actions').boundingBox())!, await card(page, 'llm-call')];
+  expect(label.y).toBeGreaterThan(model.y + model.height); expect(bar.y + bar.height).toBeLessThan(model.y);
+});
+test('第二关演示：三样排成一行；组装放到 LLM Call 左边；旧线亮起来，点附近或者点端口都选中它，按 Delete 只删它', async ({ page }) => {
+  await page.goto('/?demo=compose-messages'); await expect(page.locator('.canvas-node')).toHaveCount(3, { timeout: 60_000 }); await page.waitForTimeout(500);
+  const [input, model, output] = [await card(page, 'current'), await card(page, 'call'), await card(page, 'output')], shelf = (await page.locator('.canvas-shelf').boundingBox())!, rail = (await page.locator('.guide-rail').boundingBox())!;
+  expect(input.x).toBeGreaterThan(shelf.x + shelf.width); expect(model.x).toBeGreaterThan(input.x + input.width); expect(output.x).toBeGreaterThan(model.x + model.width); expect(output.x + output.width).toBeLessThan(rail.x);
+  expect(Math.abs(input.y - model.y)).toBeLessThan(2); expect(Math.abs(output.y - model.y)).toBeLessThan(2);
+
+  await button(page, '跳过导入').click(); await help(page, '放上“系统提示”和“消息组装”'); await page.waitForTimeout(400);
+  const [compose, moved, last] = [await card(page, 'messages-build'), await card(page, 'call'), await card(page, 'output')];
+  expect(compose.x + compose.width).toBeLessThan(moved.x); expect(Math.abs(compose.y - moved.y)).toBeLessThan(2); expect(last.x + last.width).toBeLessThan(rail.x);
+  await help(page, '在工牌上写她的名字'); await help(page, '把工牌接到组装上'); await help(page, '把信接到组装上');
+
+  const old = page.locator('.react-flow__edge').filter({ has: page.locator('.canvas-wire-cut') }), wires = page.locator('.react-flow__edge'), tag = page.locator('.canvas-cut-tag'), name = '数据 current.text 到 call.text';
+  await expect(old).toHaveAttribute('aria-label', name); await expect(tag).toHaveText('点这根，再按 Delete'); await expect(wires).toHaveCount(4);
+  // 点它起头的端口：和新线共用这个口，也选中旧线，不进接线状态。
+  const port = (await page.locator('[data-port="current:output:text"]').boundingBox())!; await page.mouse.click(port.x + port.width / 2, port.y + port.height / 2);
+  expect(await chosen(page)).toEqual([name]); await expect(page.locator('.teaching-canvas')).toHaveAttribute('data-wiring', 'false'); await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
+  await page.mouse.click(1000, 900); expect(await chosen(page)).toEqual([]);
+  // 没点准，差 20px 也算。
+  const middle = await old.locator('.react-flow__edge-path').evaluate((path: SVGPathElement) => { const p = path.getPointAtLength(path.getTotalLength() / 2), m = path.getScreenCTM()!; return { x: p.x * m.a + m.e, y: p.y * m.d + m.f }; });
+  await page.mouse.click(middle.x, middle.y + 20); expect(await chosen(page)).toEqual([name]); await expect(tag).toContainText('按 Delete 删掉');
+  await page.keyboard.press('Delete'); await expect(wires).toHaveCount(3); await expect(old).toHaveCount(0); await expect(page.locator('.canvas-node')).toHaveCount(5); await expect(page.locator('.guide-announce')).toContainText('把叠好的消息交给电话线');
+});

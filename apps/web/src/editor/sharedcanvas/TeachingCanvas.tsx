@@ -1,6 +1,6 @@
 import { CANVAS_LEGACY_BUDGET } from '@agent-learning/contracts';
 import { createContext, useContext, useEffect, useLayoutEffect, useImperativeHandle, useId, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { Icon } from '../../ui/Icon';
 import { createPortal, flushSync } from 'react-dom';
 import { Background, BaseEdge, Controls, ControlButton, EdgeLabelRenderer, Handle, Position, ReactFlow, ReactFlowProvider, ViewportPortal, getViewportForBounds, useReactFlow, useUpdateNodeInternals, useViewport } from '@xyflow/react';
@@ -23,10 +23,12 @@ import { closestCompatiblePort, draftEdge, elementPort, endpointPoint, insideSur
 import type { ConnectionDraft, SelectedPort } from './gestures';
 import { canvasBounds, insertRoutePoint, routeCanvas, visibleCurve } from './routing';
 import type { RoutedEdge } from './routing';
+import type { Box } from './curves';
 import { WirePreview } from './WirePreview';
 import type { WireAim } from './WirePreview';
 import { useSettledWire } from './use-settled-wire';
-import { arrangeCanvas, availablePosition, hasCrowdedPorts, neighborhoodView } from './layout';
+import { arrangeCanvas, availablePosition, FLOW_GAP, hasCrowdedPorts, neighborhoodView, roomOnLeft } from './layout';
+import { wireLabelSpot, wireMiddle, wiresNear } from './wire-pick';
 import { canvasLinks, groupDisplay, placed } from './group-display';
 import type { GroupCard, GroupDisplay, GroupFrame } from './group-display';
 import { DEFAULT_GROUP_NAME, expandFor, groupProblem, mergeGroup, pruneGroups, renameGroup, setCollapsed, ungroup } from '../groups';
@@ -35,8 +37,9 @@ import { useRuntimeDecoration } from '../use-runtime-decoration';
 
 export interface CanvasChange { reason: string; semantic: boolean }
 export interface CanvasLocation { nodeId: string; port?: string }
-/** 点组件箱加进来的组件放哪：画布中间，或者挨着某种组件。给一串就按顺序试，第一个空着的位置算数。 */
-export type CanvasPlacement = 'center' | { readonly beside: string; readonly side: 'left' | 'right' | 'above' | 'below' };
+/** 点组件箱加进来的组件放哪：画布中间，或者挨着某种组件。给一串就按顺序试，第一个空着的位置算数。
+ * makeRoom 只管左边：左边放不下，就把那个组件和它右边的一起往右挪，腾出位置。 */
+export type CanvasPlacement = 'center' | { readonly beside: string; readonly side: 'left' | 'right' | 'above' | 'below'; readonly makeRoom?: boolean };
 /** External configuration uses the same synchronous transaction and undo history as gestures. */
 export interface CanvasTransactionHandle {
   commit(transform: (current: CanvasDocument) => CanvasDocument, change: CanvasChange): void;
@@ -85,8 +88,8 @@ export interface TeachingCanvasProps extends CanvasDocument {
   /** 介绍页看完，这几种组件在组件箱里闪一下（访谈记录意见 5）。闪完调 onFlashed。 */
   flashKinds?: readonly string[];
   onFlashed?(): void;
-  /** 引导里这一步要接的两个端口，按组件种类认，会亮起来。 */
-  hintWire?: { readonly from: { readonly kind: string; readonly port: string }; readonly to: { readonly kind: string; readonly port: string } } | undefined;
+  /** 引导里这一步要接的两个端口，按组件种类认，会亮起来。cut 是这一步要删的线：亮的是那根线，点在它附近就先选中它。 */
+  hintWire?: { readonly from: { readonly kind: string; readonly port: string }; readonly to: { readonly kind: string; readonly port: string }; readonly cut?: boolean } | undefined;
   /** 某种组件现在要提醒的一句话，代替它平时的说明。 */
   kindNotes?: Readonly<Record<string, string>>;
   /** 点组件箱加进来的组件放哪：画布中间，或者某种组件的左边、右边。不写就找最近的空位。 */
@@ -101,6 +104,12 @@ const ZOOM_STEPS = [0.5, 0.65, 0.8, 1, 1.25, 1.5];
 const MULTI_SELECT_KEYS = ['Shift', 'Meta', 'Control'];
 /** Space kept clear of the floating guide (top) and toolbar (bottom) when fitting the graph. */
 const FIT_INSET = { top: 84, bottom: 76 };
+/** 自动摆好以后，组件离画布四边至少留这么多。 */
+const FIT_SIDE = 28;
+/** 该删的线旁边那句话有多大（画布坐标），挑位置时用。 */
+const CUT_LABEL = { width: 190, height: 32 };
+/** 画布上挂的小牌子跟着画布缩小，但字不小于 13px。 */
+const tagScale = (zoom: number) => Math.max(1, 13 / 16 / zoom);
 const NARROW_WINDOW = 1200;
 interface Interaction {
   graph: CanvasGraph; locked: boolean; pending: ConnectionDraft | null;
@@ -126,7 +135,8 @@ type GroupCardNode = Node<{ card: GroupCard; layer: Layer; spot?: string | undef
 type GroupFrameNode = Node<{ frame: GroupFrame }, 'groupFrame'>;
 type FlowNode = TeachingNode | GroupCardNode | GroupFrameNode;
 /** rerouted：这根线接在收起的组卡片上，不能拖着重接，也不能加拐点，要先展开。 */
-type TeachingEdge = Edge<{ route: RoutedEdge; manual: CanvasPoint[]; control: boolean; opacity: number; passed: boolean; rerouted: boolean }, 'curve'>;
+/** cut：引导正叫学习者删这根线，那句话放在这里。 */
+type TeachingEdge = Edge<{ route: RoutedEdge; manual: CanvasPoint[]; control: boolean; opacity: number; passed: boolean; rerouted: boolean; cut: CanvasPoint | null }, 'curve'>;
 const samePort = (a: SelectedPort | null, b: SelectedPort) => a?.nodeId === b.nodeId && a.port === b.port && a.direction === b.direction;
 
 function CanvasNodeView({ id, data }: NodeProps<TeachingNode>) {
@@ -140,7 +150,7 @@ function CanvasNodeView({ id, data }: NodeProps<TeachingNode>) {
     <header className="canvas-drag" style={{ height: geometry.bodyHeight }}><ComponentGraphic kind={data.kind} geometry={geometry} title={data.title} state={data.state} diagnostic={Boolean(data.errors.length)} unused={data.unused} note={data.note} />
     </header>
     {data.entry && <span className="canvas-start-badge" title="没有执行线接进它的“进入”，就从它开始">起点</span>}
-    {data.spot && <span className="canvas-spot-tag">{data.spot}</span>}
+    {data.spot && <span className="canvas-spot-tag" style={{ scale: `${tagScale(zoom)}` }}>{data.spot}</span>}
     {/* Counter-scaled so the action bar keeps its size at any zoom. */}
     <div className="canvas-node-actions nodrag nopan" style={{ transform: `translateX(-50%) scale(${1 / zoom})` }}>
       <button className="canvas-node-inspect nodrag nopan" aria-label={`配置 ${data.title}`} title="打开设置（也可以双击组件；设置面板打开时，单击组件即可切换）" onClick={() => interaction.inspectNode(id, 'configuration')}><Icon name="sliders" size={14} /><span>配置</span></button>
@@ -168,16 +178,15 @@ function CurveEdge({ id, sourceX, sourceY, targetX, targetY, data, selected }: E
   if (!data) return null;
   const points = data.route.points;
   // Design tokens: wires read their colours from CSS, so the palette lives in one place.
-  const color = selected ? 'var(--accent)' : data.passed ? 'var(--success)' : data.control ? 'var(--tone-control)' : 'var(--tone-data)';
-  let remaining = points.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - points[i]!.x, p.y - points[i]!.y), 0) / 2;
-  let center = { x: (sourceX + targetX) / 2, y: (sourceY + targetY) / 2 };
-  for (let i = 1; i < points.length; i++) { const a = points[i - 1]!, b = points[i]!, length = Math.hypot(b.x - a.x, b.y - a.y); if (length && remaining <= length) { center = { x: a.x + (b.x - a.x) * remaining / length, y: a.y + (b.y - a.y) * remaining / length }; break; } remaining -= length; }
+  const color = data.cut ? 'var(--danger)' : selected ? 'var(--accent)' : data.passed ? 'var(--success)' : data.control ? 'var(--tone-control)' : 'var(--tone-data)';
+  const center = points.length ? wireMiddle(points) : { x: (sourceX + targetX) / 2, y: (sourceY + targetY) / 2 };
   // XYFlow's edge-side handle coordinates include half the hit area's width.
   // Reconnect grips stay at the logical socket, independently of shortened visible wires.
   const source = points[0] ?? { x: sourceX, y: sourceY }, target = points.at(-1) ?? { x: targetX, y: targetY };
   const handles = data.manual.length ? data.manual.map((point, index) => ({ point, index })) : [{ point: center, index: -1 }];
-  return <><OpenArrow id={markerId} color={color} /><path className="canvas-wire-halo" d={path} style={{ opacity: data.opacity }} />
-    <BaseEdge id={id} className={data.passed ? 'canvas-wire-passed' : ''} path={path} markerEnd={`url(#${markerId})`} interactionWidth={portTargetSize(zoom)} style={{ opacity: data.opacity, stroke: color, strokeWidth: selected ? 2.5 : 2, strokeLinecap: 'round', ...(data.control ? { strokeDasharray: '7 4' } : {}) }} />
+  return <><OpenArrow id={markerId} color={color} /><path className="canvas-wire-halo" d={path} style={{ opacity: data.opacity }} />{data.cut && <path className="canvas-wire-cut" d={path} />}
+    <BaseEdge id={id} className={data.passed ? 'canvas-wire-passed' : ''} path={path} markerEnd={`url(#${markerId})`} interactionWidth={portTargetSize(zoom)} style={{ opacity: data.opacity, stroke: color, strokeWidth: data.cut ? 4 : selected ? 2.5 : 2, strokeLinecap: 'round', ...(data.control ? { strokeDasharray: '7 4' } : {}) }} />
+    {data.cut && <EdgeLabelRenderer><span className="canvas-cut-tag nodrag nopan" style={{ transform: `translate(-50%, -50%) translate(${data.cut.x}px, ${data.cut.y}px) scale(${tagScale(zoom)})` }}>{selected ? '选中了，按 Delete 删掉' : '点这根，再按 Delete'}</span></EdgeLabelRenderer>}
     {selected && !data.rerouted && <EdgeLabelRenderer>
       {handles.map(({ point, index }) => <button key={index} aria-label={`调整曲线 ${id}${index >= 0 ? ` 控制点 ${index + 1}` : ''}`} data-curve={id} data-point-index={index} className="canvas-curve nodrag nopan" style={{ minWidth: portTargetSize(zoom), minHeight: portTargetSize(zoom), transform: `translate(-50%, -50%) translate(${point.x}px, ${point.y}px)` }} onClick={event => event.stopPropagation()} onPointerDown={event => interaction.dragCurve(id, index, point, event)} onKeyDown={event => {
         const delta = { ArrowUp: [0, -10], ArrowDown: [0, 10], ArrowLeft: [-10, 0], ArrowRight: [10, 0] }[event.key];
@@ -199,7 +208,7 @@ function GroupCardView({ id, data }: NodeProps<GroupCardNode>) {
     <header className="canvas-drag canvas-group-head" style={{ height: geometry.bodyHeight }} title="双击展开，看看组里的组件">
       <span className="canvas-group-stack" aria-hidden="true" /><strong>{card.group.name}</strong><small>{card.group.nodeIds.length} 样组件 · 双击展开</small>
     </header>
-    {data.spot && <span className="canvas-spot-tag">{data.spot}</span>}
+    {data.spot && <span className="canvas-spot-tag" style={{ scale: `${tagScale(zoom)}` }}>{data.spot}</span>}
     <div className="canvas-node-actions nodrag nopan" style={{ transform: `translateX(-50%) scale(${1 / zoom})` }}>
       <button className="nodrag nopan" onClick={() => interaction.openGroup(card.group.id, true)}>展开</button>
       <button className="nodrag nopan" onClick={() => interaction.renameGroup(card.group.id)}>改名</button>
@@ -264,6 +273,9 @@ function CanvasInner(props: TeachingCanvasProps) {
   suspendedRef.current = suspended;
   const locked = Boolean(props.semanticLocked || suspended), lockedRef = useRef(locked);
   lockedRef.current = locked;
+  // 引导正叫学习者删的那根线。两头收在同一组里的线不画，要先展开。
+  const cutPort = props.hintWire?.cut ? props.hintWire.to : undefined;
+  const cutEdge = cutPort && props.graph.edges.find(edge => edge.to.port === cutPort.port && props.graph.nodes.some(node => node.id === edge.to.nodeId && node.kind === cutPort.kind));
   const wireGesture = useRef<AbortController | null>(null), curveGesture = useRef<AbortController | null>(null);
   const nodeGesture = useRef<{ ids: string[]; cancelled: boolean; controller: AbortController } | null>(null);
   const lastDrag = useRef(0), pullId = useRef(0);
@@ -367,7 +379,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     event.preventDefault(); event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId);
     const carrying = draft === pending;
     draft = { ...draft, edgeId: draft.replacing ?? `edge-${crypto.randomUUID()}` };
-    clearWire(); setPending(draft);
+    clearWire(); setPending(draft); portPicked.current = false;
     const controller = new AbortController(); wireGesture.current = controller;
     const origin = { x: event.clientX, y: event.clientY };
     let pointerId = event.pointerId, held = true, moved = carrying;
@@ -412,6 +424,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     window.addEventListener('pointerup', pointer => {
       if (held && pointer.pointerId !== pointerId) return;
       // A click picks the wire up: it stays on the pointer until the next click.
+      if (!moved && !carrying && cutEdge && (draft.replacing === cutEdge.id || samePort(draft.fixed, { ...cutEdge.from, direction: 'output' }))) { clearWire(); selectWire(cutEdge.id); portPicked.current = true; return; }
       if (!moved) { held = false; say(`再点一个同类型的${draft.moving === 'input' ? '输入' : '输出'}端口；按 Esc 取消。`); return; }
       update(pointer); const target = candidate; clearWire(!target);
       if (target) commitWire(draft, target);
@@ -428,30 +441,70 @@ function CanvasInner(props: TeachingCanvasProps) {
     const draft: ConnectionDraft = { fixed: moving === 'input' ? { ...edge.from, direction: 'output' } : { ...edge.to, direction: 'input' }, moving, replacing: id };
     if (event) startWire(event, draft); else { clearWire(); setPending(draft); setNotice(`请选新的${moving === 'input' ? '输入端口' : '输出端口'}；按 Esc 取消。`); }
   };
+  /** 选中一根线，把键盘也交给它，接着按 Delete 就能删。 */
+  const selectWire = (id: string) => {
+    layout({ selectedNodeIds: [], selectedEdgeIds: [id] }, 'selection');
+    surface.current?.querySelector<SVGElement>(`.react-flow__edge[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  };
+  // 点线：选离鼠标最近的那根，不看谁画在上面。在同一个地方再点一下，换成旁边那根。
+  // portPicked：刚点端口选中了该删的线。跟着来的那下点击不能再去选中整个组件，不然按 Delete 会删掉组件。
+  const portPicked = useRef(false), picked = useRef<{ id: string; x: number; y: number } | null>(null), aimed = useRef<Element | null>(null);
+  const overWires = (target: EventTarget | null) => target instanceof Element && (target.classList.contains('react-flow__pane') || Boolean(target.closest('.react-flow__edge, .canvas-curve[data-point-index="-1"]')));
+  const wiresAt = (event: { clientX: number; clientY: number }) => wiresNear(routes.edges, screenPoint({ x: event.clientX, y: event.clientY }), viewport.zoom, cutEdge?.id);
+  const pickWire = (event: ReactMouseEvent) => {
+    if (portPicked.current) { portPicked.current = false; event.stopPropagation(); return; }
+    if (suspendedRef.current || !event.detail || !overWires(event.target)) return;
+    const near = wiresAt(event), last = picked.current, selected = value.current.editorState.selectedEdgeIds;
+    if (!near.length) { picked.current = null; return; }
+    event.stopPropagation();
+    if (event.shiftKey || event.ctrlKey || event.metaKey) { const id = near[0]!; layout({ selectedEdgeIds: selected.includes(id) ? selected.filter(item => item !== id) : [...selected, id] }, 'selection'); return; }
+    const here = last && selected.length === 1 && selected[0] === last.id && near.includes(last.id) && Math.hypot(last.x - event.clientX, last.y - event.clientY) < 4;
+    // 双击的第二下不换：双击是加控制点。
+    const id = here ? event.detail > 1 ? last.id : near[(near.indexOf(last.id) + 1) % near.length]! : near[0]!;
+    picked.current = { id, x: event.clientX, y: event.clientY }; selectWire(id);
+  };
+  /** 会选中的那根先变粗。只改那根线上的标记，鼠标怎么动都不重画画布。 */
+  const aimWire = (event: ReactPointerEvent | null) => {
+    const id = event && !event.buttons && !pending && !suspendedRef.current && overWires(event.target) ? wiresAt(event)[0] : undefined;
+    const next = id === undefined ? null : surface.current?.querySelector(`.react-flow__edge[data-id="${CSS.escape(id)}"]`) ?? null;
+    if (next === aimed.current) return;
+    aimed.current?.removeAttribute('data-aimed'); next?.setAttribute('data-aimed', 'true'); aimed.current = next;
+    surface.current?.toggleAttribute('data-aiming', Boolean(next));
+  };
   const sizeFor = (component: TeachingComponent) => nodeGeometry(component.ports.filter(p => (showControls || p.type !== 'control') && portTaught(component.kind, p, props.level)), component.title, viewport.zoom);
-  /** 关卡说好了放哪。那里已经有东西就不硬放。 */
-  const plannedPosition = (kind: string, size: { width: number; height: number }): CanvasPoint | undefined => {
+  /** 关卡说好了放哪。那里已经有东西就不硬放；说了 makeRoom 的，让右边的先挪开。moved 是跟着挪的组件。 */
+  interface Spot { point: CanvasPoint; moved: CanvasDocument['editorState']['positions']; shift: number }
+  const plannedPosition = (kind: string, size: { width: number; height: number }): Spot | undefined => {
     const planned = props.placements?.[kind], { graph, editorState: { positions, viewport: view } } = value.current;
     if (!planned) return undefined;
     const bounds = canvasBounds(graph, positions, projection);
     const free = (p: CanvasPoint) => bounds.every(b => p.x + size.width + 16 <= b.x || p.x >= b.x + b.width + 16 || p.y + size.height + 16 <= b.y || p.y >= b.y + b.height + 16);
-    const at = (plan: CanvasPlacement): CanvasPoint | undefined => {
-      if (plan === 'center') { const point = { x: (surfaceSize.width / 2 - view.x) / view.zoom - size.width / 2, y: (surfaceSize.height * .4 - view.y) / view.zoom - size.height / 2 }; return surfaceSize.width > 0 && free(point) ? point : undefined; }
+    const still = (point: CanvasPoint): Spot => ({ point, moved: {}, shift: 0 });
+    const at = (plan: CanvasPlacement): Spot | undefined => {
+      if (plan === 'center') { const point = { x: (surfaceSize.width / 2 - view.x) / view.zoom - size.width / 2, y: (surfaceSize.height * .4 - view.y) / view.zoom - size.height / 2 }; return surfaceSize.width > 0 && free(point) ? still(point) : undefined; }
       const anchor = bounds.find(b => graph.nodes.find(n => n.id === b.id)?.kind === plan.beside);
       if (!anchor) return undefined;
-      const point = plan.side === 'left' ? { x: anchor.x - size.width - 72, y: anchor.y } : plan.side === 'right' ? { x: anchor.x + anchor.width + 72, y: anchor.y } : { x: anchor.x, y: plan.side === 'above' ? anchor.y - size.height - 48 : anchor.y + anchor.height + 48 };
-      return free(point) ? point : undefined;
+      const point = plan.side === 'left' ? { x: anchor.x - size.width - FLOW_GAP, y: anchor.y } : plan.side === 'right' ? { x: anchor.x + anchor.width + FLOW_GAP, y: anchor.y } : { x: anchor.x, y: plan.side === 'above' ? anchor.y - size.height - 48 : anchor.y + anchor.height + 48 };
+      return free(point) ? still(point) : plan.side === 'left' && plan.makeRoom ? roomOnLeft(bounds, anchor, size) : undefined;
     };
-    for (const plan of (Array.isArray(planned) ? planned : [planned]) as readonly CanvasPlacement[]) { const point = at(plan); if (point) return point; }
+    for (const plan of (Array.isArray(planned) ? planned : [planned]) as readonly CanvasPlacement[]) { const spot = at(plan); if (spot) return spot; }
     return undefined;
   };
+  /** 把这几张卡都放进看得见的地方，居中，不放大过 maxZoom。缩到最小还放不下，就从最左边露起。 */
+  const fitAll = (boxes: readonly Box[], maxZoom: number) => {
+    if (!surfaceSize.width || !boxes.length) return value.current.editorState.viewport;
+    const left = Math.min(...boxes.map(b => b.x)), top = Math.min(...boxes.map(b => b.y)), width = Math.max(...boxes.map(b => b.x + b.width)) - left, height = Math.max(...boxes.map(b => b.y + b.height)) - top;
+    const across = surfaceSize.width - 2 * FIT_SIDE, down = Math.max(1, surfaceSize.height - FIT_INSET.bottom - 2 * FIT_SIDE), zoom = Math.max(CANVAS_ZOOM.min, Math.min(maxZoom, across / width, down / height));
+    return { x: FIT_SIDE + Math.max(0, (across - width * zoom) / 2) - left * zoom, y: FIT_SIDE + Math.max(0, (down - height * zoom) / 2) - top * zoom, zoom };
+  };
+  /** 画布上的卡片和线各占多大一块。线会绕到卡片外面，也要看得见。 */
+  const sceneBoxes = (scene: typeof routes): Box[] => [...scene.bounds, ...[...scene.edges.values()].map(({ points }) => { const xs = points.map(p => p.x), ys = points.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys); return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }; })];
   /** 放完以后有一角在外面，就缩小到全都看得见。本来就看得见的不动。 */
-  const showAll = (boxes: readonly { x: number; y: number; width: number; height: number }[], view: { x: number; y: number; zoom: number }) => {
+  const showAll = (boxes: readonly Box[], view: { x: number; y: number; zoom: number }) => {
     const left = Math.min(...boxes.map(b => b.x)), top = Math.min(...boxes.map(b => b.y)), right = Math.max(...boxes.map(b => b.x + b.width)), bottom = Math.max(...boxes.map(b => b.y + b.height));
     const bottomLimit = surfaceSize.height - FIT_INSET.bottom;
     if (!surfaceSize.width || left * view.zoom + view.x >= 16 && right * view.zoom + view.x <= surfaceSize.width - 16 && top * view.zoom + view.y >= 16 && bottom * view.zoom + view.y <= bottomLimit) return view;
-    const fitted = getViewportForBounds({ x: left, y: top, width: right - left, height: bottom - top }, surfaceSize.width, Math.max(1, bottomLimit), CANVAS_ZOOM.min, Math.min(1, view.zoom), CANVAS_FIT_OPTIONS.padding);
-    return fitted;
+    return fitAll(boxes, Math.min(1, view.zoom));
   };
   const add = (component: TeachingComponent, position?: CanvasPoint) => {
     if (lockedRef.current) return;
@@ -464,10 +517,14 @@ function CanvasInner(props: TeachingCanvasProps) {
     const node = { id, kind: component.kind, version: CANVAS_VERSION, config: props.createConfig?.(component) ?? defaultConfig(component.kind, current.graph.bindings.find(b => b.kind === 'model')?.bindingId) };
     const size = sizeFor(component), view = current.editorState.viewport;
     const planned = position ? undefined : plannedPosition(component.kind, size);
-    const placed = position ?? planned ?? availablePosition(current.graph, current.editorState.positions, component, origin, projection, size, (surfaceSize.width - 70) / view.zoom);
+    const placed = position ?? planned?.point ?? availablePosition(current.graph, current.editorState.positions, component, origin, projection, size, (surfaceSize.width - 70) / view.zoom);
+    // 两头都跟着挪的线，学习者放的控制点也一起挪。
+    const edgeCurves = planned?.shift ? Object.fromEntries(Object.entries(current.editorState.edgeCurves).map(([edgeId, points]) => { const edge = current.graph.edges.find(item => item.id === edgeId); return [edgeId, edge && planned.moved[edge.from.nodeId] && planned.moved[edge.to.nodeId] ? points.map(p => ({ x: p.x + planned.shift, y: p.y })) : points]; })) : current.editorState.edgeCurves;
     const below = surfaceSize.height > 0 && (placed.y + size.height) * view.zoom + view.y > surfaceSize.height - 10;
-    const nextView = planned ? showAll([...canvasBounds(current.graph, current.editorState.positions, projection), { ...planned, ...size }], view) : !position && below ? { ...view, x: (surfaceSize.width - size.width * view.zoom) / 2 - placed.x * view.zoom, y: (surfaceSize.height - size.height * view.zoom) / 2 - placed.y * view.zoom } : view;
-    emit({ ...addIndependentNode(current, node, 'new'), editorState: { ...current.editorState, viewport: nextView, positions: { ...current.editorState.positions, [id]: placed }, selectedNodeIds: [id], selectedEdgeIds: [] } }, 'add', true); setLanded({ node: id });
+    const positions = { ...current.editorState.positions, ...planned?.moved };
+    const nextView = planned ? showAll([...canvasBounds(current.graph, positions, projection), { ...planned.point, ...size }], view) : !position && below ? { ...view, x: (surfaceSize.width - size.width * view.zoom) / 2 - placed.x * view.zoom, y: (surfaceSize.height - size.height * view.zoom) / 2 - placed.y * view.zoom } : view;
+    emit({ ...addIndependentNode(current, node, 'new'), editorState: { ...current.editorState, viewport: nextView, positions: { ...positions, [id]: placed }, edgeCurves, selectedNodeIds: [id], selectedEdgeIds: [] } }, 'add', true); setLanded({ node: id });
+    if (planned?.shift) setNotice('左边放不下，右边的组件往右让了让。可以撤销。');
   };
   const duplicate = (nodeId: string) => {
     if (lockedRef.current || value.current.graph.nodes.length >= 128) return;
@@ -525,6 +582,7 @@ function CanvasInner(props: TeachingCanvasProps) {
   useEffect(() => {
     const hint = props.hintWire;
     if (!hint) return;
+    if (hint.cut) { const card = cutEdge && displayRef.current.cardOf.get(cutEdge.from.nodeId); if (card && card === displayRef.current.cardOf.get(cutEdge.to.nodeId)) openGroupsOf([cutEdge.from.nodeId], '要删的线在组里，先替您展开了。'); return; }
     openGroupsOf(value.current.graph.nodes.filter(node => node.kind === hint.from.kind || node.kind === hint.to.kind).map(node => node.id), '要接的端口在组里，先替您展开了。');
   }, [hintKey]);
   const changeCurve = (id: string, index: number, point: CanvasPoint | null, record = true) => {
@@ -542,13 +600,14 @@ function CanvasInner(props: TeachingCanvasProps) {
     if (suspendedRef.current || event.button !== 0) return;
     event.preventDefault(); event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId);
     curveGesture.current?.abort(); history.current.end(value.current); history.current.begin(value.current);
-    if (index < 0) { const inserted = changeCurve(id, index, seed, false); if (inserted === undefined) { history.current.cancel(value.current); return; } index = inserted; }
     const controller = new AbortController(); curveGesture.current = controller;
-    const move = (pointer: PointerEvent) => { if (pointer.pointerId === event.pointerId) { pointer.preventDefault(); changeCurve(id, index, screenPoint({ x: pointer.clientX, y: pointer.clientY }), false); } };
+    const origin = { x: event.clientX, y: event.clientY }; let moved = false;
+    // 只点一下不加控制点：那一下是在换选旁边的线。
+    const move = (pointer: PointerEvent) => { if (pointer.pointerId === event.pointerId) { pointer.preventDefault(); if (!moved && Math.hypot(pointer.clientX - origin.x, pointer.clientY - origin.y) < 3) return; moved = true; if (index < 0) { const inserted = changeCurve(id, index, seed, false); if (inserted === undefined) { history.current.cancel(value.current); controller.abort(); curveGesture.current = null; return; } index = inserted; } changeCurve(id, index, screenPoint({ x: pointer.clientX, y: pointer.clientY }), false); } };
     const end = (pointer: PointerEvent) => {
       if (pointer.pointerId !== event.pointerId) return;
       if (pointer.type === 'pointerup') { move(pointer); history.current.end(value.current); } else emit(history.current.cancel(value.current), 'curve-cancel', false, false);
-      controller.abort(); curveGesture.current = null; setNotice('线的走向已更新。');
+      controller.abort(); curveGesture.current = null; if (moved) setNotice('线的走向已更新。');
     };
     window.addEventListener('pointermove', move, { capture: true, signal: controller.signal });
     window.addEventListener('pointerup', end, { capture: true, signal: controller.signal });
@@ -623,7 +682,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     // 只有挡住运行的问题才标在组件上，提醒不标（experience-interview.md 第四节第 9 条）。运行时在它身上出的错，把它标成“执行失败”（第 14 条）。
     const issues = (props.diagnostics ?? []).filter(d => d.nodeId === n.id && d.severity === 'error');
     const state = issues.some(d => d.source !== 'configuration' && d.source !== 'solution') ? 'failed' : props.runtime?.nodes[n.id]?.state ?? (latest?.outputs != null ? 'completed' : 'idle');
-    const data = { compact, geometry, layer, kind: n.kind, title: props.editorState.displayNames[n.id] || componentTitle(n.kind), errors: issues.map(d => d.message), entry: n.id === roles.start, unused: roles.unused.has(n.id), dataOnly: isDataOnlyKind(n.kind), state, note: props.kindNotes?.[n.kind] ?? (n.kind === 'system.prompt' && !String(n.config.text ?? '').trim() ? '还没写规则，双击填写' : undefined), hints: [...(props.hintWire?.from.kind === n.kind ? [`output:${props.hintWire.from.port}`] : []), ...(props.hintWire?.to.kind === n.kind ? [`input:${props.hintWire.to.port}`] : [])], spot: props.spotlight?.nodeId === n.id ? props.spotlight.label : undefined };
+    const data = { compact, geometry, layer, kind: n.kind, title: props.editorState.displayNames[n.id] || componentTitle(n.kind), errors: issues.map(d => d.message), entry: n.id === roles.start, unused: roles.unused.has(n.id), dataOnly: isDataOnlyKind(n.kind), state, note: props.kindNotes?.[n.kind] ?? (n.kind === 'system.prompt' && !String(n.config.text ?? '').trim() ? '还没写规则，双击填写' : undefined), hints: props.hintWire?.cut ? [] : [...(props.hintWire?.from.kind === n.kind ? [`output:${props.hintWire.from.port}`] : []), ...(props.hintWire?.to.kind === n.kind ? [`input:${props.hintWire.to.port}`] : [])], spot: props.spotlight?.nodeId === n.id ? props.spotlight.label : undefined };
     const signature = JSON.stringify(data), previous = visualCache.current.get(n.id);
     const stableData = previous?.signature === signature ? previous.data : data;
     visualCache.current.set(n.id, { signature, data: stableData });
@@ -636,12 +695,14 @@ function CanvasInner(props: TeachingCanvasProps) {
     ...display.cards.map((card): GroupCardNode => ({ id: card.id, type: 'group', position: card.position, style: { width: card.geometry.width, height: card.geometry.height }, selected: card.group.nodeIds.every(id => props.editorState.selectedNodeIds.includes(id)), dragHandle: '.canvas-drag', ariaLabel: `组 ${card.group.name}，${card.group.nodeIds.length} 样组件，按 Enter 展开`, ...(spotCard(card) ? { className: 'spotlight' } : {}), data: { card, layer, spot: spotCard(card) ? '要看的组件在这一组里，先双击展开' : undefined } })),
   ], [teachingNodes, display, props.editorState.selectedNodeIds, layer, props.spotlight?.nodeId]);
   useEffect(() => { const ids = new Set(props.graph.nodes.map(n => n.id)); for (const id of visualCache.current.keys()) if (!ids.has(id)) visualCache.current.delete(id); }, [props.graph.nodes]);
-  const edges: TeachingEdge[] = useMemo(() => display.graph.edges.map(e => {
+  // 该删的线放最后，画在别的线上面。
+  const edges: TeachingEdge[] = useMemo(() => [...display.graph.edges].sort((a, b) => Number(a.id === cutEdge?.id) - Number(b.id === cutEdge?.id)).map(e => {
     const original = props.graph.edges.find(edge => edge.id === e.id) ?? e, rerouted = display.rerouted.has(e.id);
     const selected = props.editorState.selectedEdgeIds.includes(e.id), related = props.editorState.selectedNodeIds.includes(original.from.nodeId) || props.editorState.selectedNodeIds.includes(original.to.nodeId);
-    const opacity = e.id === pending?.replacing ? 0.18 : selected ? 1 : layer !== 'all' && e.kind !== layer ? 0.22 : props.editorState.selectedNodeIds.length && !related ? 0.28 : 1;
-    return { id: e.id, type: 'curve', ...(e.id === landed.edge ? { className: 'landed' } : {}), source: e.from.nodeId, target: e.to.nodeId, sourceHandle: e.from.port, targetHandle: e.to.port, selected, reconnectable: false, zIndex: 0, data: { control: e.kind === 'control', opacity, passed: (e.kind === 'control' ? props.runtime?.controlEdges : props.runtime?.dataEdges)?.includes(e.id) ?? false, route: routes.edges.get(e.id)!, manual: rerouted ? [] : props.editorState.edgeCurves[e.id] ?? [], rerouted }, ariaLabel: `${e.kind === 'control' ? '控制' : '数据'} ${original.from.nodeId}.${original.from.port} 到 ${original.to.nodeId}.${original.to.port}` };
-  }), [display, props.graph.edges, props.editorState, routes, layer, props.runtime?.dataEdges, props.runtime?.controlEdges, landed.edge, pending?.replacing]);
+    const cut = e.id === cutEdge?.id ? wireLabelSpot(routes.edges.get(e.id)!.points, routes.bounds.filter(b => b.id === e.from.nodeId || b.id === e.to.nodeId), routes.bounds, { width: CUT_LABEL.width * tagScale(viewport.zoom), height: CUT_LABEL.height * tagScale(viewport.zoom) }) : null;
+    const opacity = e.id === pending?.replacing ? 0.18 : selected || cut ? 1 : layer !== 'all' && e.kind !== layer ? 0.22 : props.editorState.selectedNodeIds.length && !related ? 0.28 : 1;
+    return { id: e.id, type: 'curve', ...(e.id === landed.edge ? { className: 'landed' } : {}), source: e.from.nodeId, target: e.to.nodeId, sourceHandle: e.from.port, targetHandle: e.to.port, selected, reconnectable: false, zIndex: 0, data: { control: e.kind === 'control', opacity, passed: (e.kind === 'control' ? props.runtime?.controlEdges : props.runtime?.dataEdges)?.includes(e.id) ?? false, route: routes.edges.get(e.id)!, manual: rerouted ? [] : props.editorState.edgeCurves[e.id] ?? [], rerouted, cut }, ariaLabel: `${e.kind === 'control' ? '控制' : '数据'} ${original.from.nodeId}.${original.from.port} 到 ${original.to.nodeId}.${original.to.port}` };
+  }), [display, props.graph.edges, props.editorState, routes, layer, props.runtime?.dataEdges, props.runtime?.controlEdges, landed.edge, pending?.replacing, cutEdge?.id, viewport.zoom]);
   const locateNode = (id: string, select = false) => {
     // 收在卡片里的组件找它所在的卡片，选中就选中整组。
     const card = displayRef.current.cardOf.get(id), members = card ? displayRef.current.cards.find(item => item.id === card)!.group.nodeIds : [id];
@@ -658,6 +719,18 @@ function CanvasInner(props: TeachingCanvasProps) {
       located.current = props.location;
     }
   }, [props.location, suspended, surfaceSize.width]);
+  // 画布没人挪过、缩放过的时候，替他把组件都放进视野：打开时就有组件的（演示备好的那份）居中，自己从空画布放起来的只在露不全时才缩小。
+  // 右边一栏晚一点才量出宽度，窗口也会变，所以画布大小一变就再看一次。自己动过视野就不管了。
+  const autoView = useRef<CanvasDocument['editorState']['viewport'] | null>(null), openedFull = useRef<boolean | null>(null);
+  useLayoutEffect(() => {
+    const now = value.current.editorState.viewport, own = autoView.current ?? { x: 0, y: 0, zoom: 1 };
+    if (suspended || !surfaceSize.width || !surfaceSize.height) return;
+    openedFull.current ??= routes.bounds.length > 0;
+    if (!routes.bounds.length || now.x !== own.x || now.y !== own.y || now.zoom !== own.zoom) return;
+    const view = openedFull.current ? fitAll(sceneBoxes(routes), 1) : showAll(routes.bounds, now);
+    if (view === now) return;
+    autoView.current = view; layout({ viewport: view }, 'locate'); void flow.setViewport(view);
+  }, [surfaceSize, suspended]);
   // A panel beside the canvas narrows the surface. Slide the inspected node back into view; the zoom stays the player's.
   useEffect(() => {
     const own = props.inspectedNodeId ? routes.bounds.find(b => b.id === props.inspectedNodeId) : undefined;
@@ -759,13 +832,14 @@ function CanvasInner(props: TeachingCanvasProps) {
       <button ref={deleteAction} className="icon-button" aria-label="删除所选" title="删除所选（Delete）" data-action="delete-selection" disabled={locked || (!props.editorState.selectedNodeIds.length && !props.editorState.selectedEdgeIds.length)} onClick={() => remove()}><Icon name="trash" /></button>
       {props.level >= 3 && <button className="canvas-group-action" title="把选中的、连在一起的几样合成一组。只改画面，运行结果不变。" disabled={suspended || props.editorState.selectedNodeIds.length < 2} onClick={startNaming}>合成一组</button>}
       <span className="canvas-toolbar-divider" />
-      <button className="icon-button" aria-label="整理布局" title="整理布局（可一步撤销）" onClick={() => {
+      <button className="canvas-arrange" aria-label="整理布局" title="整理布局：顺着线从左往右排（可一步撤销）" onClick={() => {
         // 照画出来的图排：收起的组当一张卡片排，排好以后组里几样跟着卡片挪。
-        const scene = displayRef.current, arranged = arrangeCanvas(scene.graph, scene.editor.positions, scene.projection);
+        const scene = displayRef.current, arranged = arrangeCanvas(scene.graph, scene.editor.positions, scene.projection, surfaceSize.width ? (surfaceSize.width - 2 * FIT_SIDE) / CANVAS_ZOOM.min : Infinity);
         let positions = { ...value.current.editorState.positions, ...Object.fromEntries(Object.entries(arranged).filter(([id]) => !scene.cards.some(card => card.id === id))) };
         for (const card of scene.cards) if (arranged[card.id]) positions = moveCard(card.group.id, arranged[card.id]!, positions);
-        layout({ positions }, 'arrange', true); setNotice('已整理布局，可以撤销。连线没有变。');
-      }}><Icon name="layout" /></button>
+        const tidy = groupDisplay(value.current.graph, { ...value.current.editorState, positions }, projection, viewport.zoom, portLabel(value.current.graph, value.current.editorState.displayNames));
+        layout({ positions, viewport: fitAll(sceneBoxes(routeCanvas(tidy.graph, tidy.editor, tidy.projection)), 1) }, 'arrange', true); setNotice('已整理布局，可以撤销。连线没有变。');
+      }}><Icon name="layout" />整理</button>
       <button className="icon-button" aria-label="适配画布" title="在50%–150%内居中适配；大图可平移查看" onClick={fitCanvas}><Icon name="fit" /></button>
       <span className="canvas-toolbar-divider" />
       <button className="icon-button" aria-label="缩小画布" title="缩小" disabled={viewport.zoom <= CANVAS_ZOOM.min + 0.001} onClick={() => stepZoom(-1)}><Icon name="minus" size={14} /></button>
@@ -810,12 +884,12 @@ function CanvasInner(props: TeachingCanvasProps) {
         })}</div>;
       })}</section>)}</div>
       <div className="canvas-shelf-foot"><p>{props.shelfNote ?? (props.level >= 3 ? '本轮用户消息、工具定义和实际输出各放一个，其他组件可以放多个。' : '本轮用户消息和实际输出各放一个。')}</p><details className="canvas-shelf-tip"><summary>搭建小提示</summary><p>拖到画布上就加好了<br />选中后按 Delete 删除<br />双击组件打开设置<br />平的只给数据，立起来的做事{props.level === 4 && <><br />圆的端口传数据，方的端口接执行线</>}</p></details></div></aside>
-      <div ref={surface} data-editable-surface className={`canvas-surface${dropReady ? ' drop-ready' : ''}`} onAnimationEnd={event => { if (['canvas-ring', 'canvas-wire-land'].includes(event.animationName)) setLanded({}); }}>
+      <div ref={surface} data-editable-surface className={`canvas-surface${dropReady ? ' drop-ready' : ''}`} onClickCapture={pickWire} onPointerMove={aimWire} onPointerDown={() => aimWire(null)} onPointerLeave={() => aimWire(null)} onAnimationEnd={event => { if (['canvas-ring', 'canvas-wire-land'].includes(event.animationName)) setLanded({}); }}>
         <ReactFlow<FlowNode, TeachingEdge> nodes={nodes} multiSelectionKeyCode={MULTI_SELECT_KEYS} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} defaultViewport={viewport} viewport={viewport} onViewportChange={next => layout({ viewport: next }, 'viewport')} minZoom={CANVAS_ZOOM.min} maxZoom={CANVAS_ZOOM.max} deleteKeyCode={null} nodesConnectable={false} edgesReconnectable={false} nodeDragThreshold={5} elevateEdgesOnSelect={false} autoPanOnNodeDrag={false} autoPanOnConnect={false} nodesDraggable={!suspended} nodesFocusable={!suspended} edgesFocusable={!suspended} elementsSelectable={!suspended} panOnDrag={!suspended} zoomOnScroll={!suspended} zoomOnPinch={!suspended} zoomOnDoubleClick={false} preventScrolling={!suspended}
           onNodeDoubleClick={(_event, node) => { if (Date.now() - lastDrag.current <= 250) return; if (node.type === 'group') openGroup(node.data.card.group.id, true); else if (node.type === 'teaching') inspectNode(node.id); }}
           // While a panel is open, one click moves it to another component. Ports and buttons keep their own meaning.
           onNodeClick={(event, node) => { if (node.type !== 'teaching' || !props.inspectedNodeId || props.inspectedNodeId === node.id || Date.now() - lastDrag.current <= 250) return; if (event.target instanceof Element && event.target.closest('.canvas-port, .react-flow__handle, button, input, textarea, select')) return; inspectNode(node.id); }}
-          onEdgeDoubleClick={(event, edge) => { event.preventDefault(); if (!displayRef.current.rerouted.has(edge.id)) changeCurve(edge.id, -1, screenPoint({ x: event.clientX, y: event.clientY })); }}
+          onEdgeDoubleClick={(event, edge) => { event.preventDefault(); const id = picked.current?.id ?? edge.id; if (!displayRef.current.rerouted.has(id)) changeCurve(id, -1, screenPoint({ x: event.clientX, y: event.clientY })); }}
           onNodesChange={changes => { let state = value.current.editorState; for (const change of changes) {
             // 组卡片和框不是组件：卡片挪动就挪组里每一样，选中卡片就选中整组。
             const card = 'id' in change ? displayRef.current.cards.find(item => item.id === change.id) : undefined;

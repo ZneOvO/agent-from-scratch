@@ -5,6 +5,7 @@ import { SESSION_LEVELS } from '../../../../packages/levels/src/session-levels';
 import type { CanvasGraph } from '@agent-learning/contracts';
 import { officialConnection } from '../credentials/connection-controller';
 import { emptyCanvas } from '../editor/sharedcanvas';
+import { projectNodes } from '../editor/sharedcanvas/geometry';
 import { arrangeCanvas } from '../editor/sharedcanvas/layout';
 import { getLevelTutorial } from '../tutorials/catalog';
 import type { TutorialProgressStore } from '../tutorials/progress-store';
@@ -26,10 +27,10 @@ export interface DemoPreparation {
 /** 第一次进演示就备好草稿的关。第一关不在里面：它从空画布开始。 */
 export const DEMO_READY_LEVELS = CANVAS_LEVEL_IDS.filter((id): id is Exclude<CanvasLevelId, 'connect-model'> => id !== 'connect-model');
 
-/** 画布上摆好位置的参考方案。 */
-export function demoDocument(graph: CanvasGraph) {
+/** 画布上摆好位置的参考方案。卡片多高看这一关露出哪些端口，照第几关算才和页面上画的一样；执行端口第四关才默认露出来。 */
+export function demoDocument(graph: CanvasGraph, level: number) {
   const { editorState } = emptyCanvas();
-  return { graph, editorState: { ...editorState, positions: arrangeCanvas(graph, {}) } };
+  return { graph, editorState: { ...editorState, positions: arrangeCanvas(graph, {}, projectNodes(graph, {}, level === 4, 0.8, level)) } };
 }
 /** 演示里这一关打开时的草稿：画布上是上一关搭好的方案，停在导入那封信上，模型用保存好的演示连接。 */
 export function demoDraft(workspaceId: string, levelId: Exclude<CanvasLevelId, 'connect-model'>): CanvasLearningDraft {
@@ -38,7 +39,7 @@ export function demoDraft(workspaceId: string, levelId: Exclude<CanvasLevelId, '
   // 第三关的工具定义要在任务 2 里填好再确认，所以开头不算确认过。
   const previous = CANVAS_LEVEL_IDS[CANVAS_LEVEL_IDS.indexOf(levelId) - 1]!;
   const letter = levelId === 'compose-messages' ? COMPOSE_LETTERS.badge.text : levelId === 'call-tools' ? TOOL_LETTERS.mailing.text : LOOP_LETTERS.moving.text;
-  const draft = newCanvasLearningDraft(connection, letter, demoDocument(demoGraph(previous)));
+  const draft = newCanvasLearningDraft(connection, letter, demoDocument(demoGraph(previous), CANVAS_LEVEL_IDS.indexOf(levelId) + 1));
   const ready: CanvasLearningDraft = { ...draft, round: 1, caseId: null, teachingState: { ...draft.teachingState, guide: { task: 1, looked: false, finished: false } }, tool: { ...draft.tool, confirmed: levelId !== 'call-tools' }, connectionSelections: { model: { connection, preference: { savedConnectionId: connection.id, autoRestore: true } } } };
   // 标明输出上限已经检查过。不标的话，页面第一次打开草稿会再检查一遍。
   return planBudgetMigration(ready, `${workspaceId}/${levelId}`, levelId) ?? ready;
@@ -47,7 +48,7 @@ export function demoDraft(workspaceId: string, levelId: Exclude<CanvasLevelId, '
 /** 这一关做完时的样子：参考方案已经连好，停在那道题上。第五关在演示里接着第四关往下做时用它。 */
 export function demoReferenceDraft(workspaceId: string, levelId: CanvasLevelId): CanvasLearningDraft {
   const set = getCanvasTaskSet(levelId)!, first = set.cases[0]!, connection = officialConnection();
-  const draft = newCanvasLearningDraft(connection, String(first.input.task.currentInput), demoDocument(demoGraph(levelId)));
+  const draft = newCanvasLearningDraft(connection, String(first.input.task.currentInput), demoDocument(demoGraph(levelId), CANVAS_LEVEL_IDS.indexOf(levelId) + 1));
   const ready: CanvasLearningDraft = { ...draft, round: set.teachingRounds, caseId: first.caseId, connectionSelections: { model: { connection, preference: { savedConnectionId: connection.id, autoRestore: true } } } };
   return planBudgetMigration(ready, `${workspaceId}/${levelId}`, levelId) ?? ready;
 }
