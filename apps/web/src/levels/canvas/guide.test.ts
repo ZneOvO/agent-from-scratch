@@ -1,13 +1,14 @@
 // 第一关的引导：步骤怎么算、缺了东西怎么插步、草稿怎么对齐、打不通怎么说、员工说哪句。都是纯函数。
 import { expect, it } from 'vitest';
 import type { CanvasGraph, Diagnostic, EditorGroup, JsonObject, Message } from '@agent-learning/contracts';
+import { COMMON_MODEL_SERVICES, VERIFIED_MODEL_SERVICES } from '../../../../../packages/integrations/src/model-presets';
 import { COMPOSE_LETTERS, CONNECT_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
 import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, taskTarget, withAnswer } from './index';
 import { GUIDE_START, STRIP_HINT, capable, guideProgress, guideView, onwardLabel, stepWire, taskCount, taskName, taskPosition, withCapability } from './guide';
 import { PLAIN_BADGE, formatCleared } from './level-03';
 import type { GuideProgress, GuideSituation } from './guide';
 import { levelOneReaction } from './level-01-story';
-import { keyHelp, lookupEntries } from './lookup';
+import { API_DOCS, LOOKUP_GROUPS, keyHelp, lookupEntries } from './lookup';
 import { runTrouble } from './trouble';
 
 const level = guidedLevel('connect-model')!, set = getCanvasTaskSet('connect-model')!;
@@ -125,9 +126,29 @@ it('第二关写登记单：跑完先看她自己写的，再写格式', () => {
   expect([step({}), step({ tried: ['form'] }), step({ tried: ['form'], seen: ['form'] }), step({ tried: ['form'], seen: ['form'], system: 'destination timesPerWeek lettersPerTime reminders' })]).toEqual(['try-form', 'read-form', 'format', 'run']);
 });
 it('随手查和申请 key 的说明写的是正在用的那家', () => {
-  expect(lookupEntries('DeepSeek').map(item => item.title)).toEqual(['申请 API key', '电话打不通怎么办', '花多少钱', '换别家模型', '记住连接和凭据文件', '画布怎么用', '只给数据的组件', '执行线']);
+  expect(lookupEntries('DeepSeek').map(item => item.title)).toEqual(['申请 API key', 'API 文档在哪看', '电话打不通怎么办', '花多少钱', '信很短，怎么算几十个 token', '换别家模型', '记住连接和凭据文件', '画布怎么用', '只给数据的组件', '执行线']);
   expect(lookupEntries('DeepSeek', 'compose-messages').map(item => item.title).slice(-2)).toEqual(['消息的角色', '上下文是什么']);
   expect(keyHelp('DeepSeek')).toContain('platform.deepseek.com'); expect(keyHelp('Kimi')).toMatch(/^到 Kimi 的开放平台登录/); expect(keyHelp('Kimi')).not.toContain('deepseek');
+});
+
+it('随手查里的 API 文档：服务都在名单里，每家一个网址，都是 https；没查实的不放', () => {
+  const names = API_DOCS.map(link => link.name), known = [...VERIFIED_MODEL_SERVICES, ...COMMON_MODEL_SERVICES].map(service => service.name);
+  expect(names.filter(name => !known.includes(name))).toEqual([]);
+  expect(new Set(names).size).toBe(names.length); expect(new Set(API_DOCS.map(link => link.href)).size).toBe(names.length);
+  expect(API_DOCS.filter(link => new URL(link.href).protocol !== 'https:')).toEqual([]);
+  expect(names[0]).toBe('DeepSeek');
+  expect(known.filter(name => !names.includes(name))).toEqual(['硅基流动 国际版', '魔搭 ModelScope', 'Google Gemini', 'OpenRouter', 'xAI', 'Fireworks AI']);
+  const entry = lookupEntries('Kimi').find(item => item.title === 'API 文档在哪看')!;
+  expect(entry.links).toBe(API_DOCS); expect(entry.text).toContain('“模型名称”就从那一页抄');
+});
+
+it('信很短也算几十个 token：量到的数、固定的那一份、演示里没有，都写着', () => {
+  const entry = lookupEntries('DeepSeek').find(item => item.title === '信很短，怎么算几十个 token')!, all = [entry.text, ...entry.more ?? []].join('');
+  for (const words of ['27 个字的信，输入是 47 个 token', '8 个字的信是 37 个', '大约有 30 个 token 和信写多长没关系', '多半是', '大约 0.6 个 token', '以返回的用量为准', '演示里的数是按字数估的，没有这一份']) expect(all).toContain(words);
+});
+
+it('随手查的分组：第 1–4 关的每一条都分好了组', () => {
+  for (const id of ['connect-model', 'compose-messages', 'call-tools']) for (const entry of lookupEntries('DeepSeek', id)) expect(LOOKUP_GROUPS, entry.title).toContain(entry.group);
 });
 
 it('员工说哪句只看真实状态：运行、打不通、修好了、任务走到哪', () => {
