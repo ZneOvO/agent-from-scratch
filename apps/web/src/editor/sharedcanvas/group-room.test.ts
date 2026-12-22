@@ -3,7 +3,8 @@ import type { CanvasEditorState, CanvasGraph, EditorGroup } from '@agent-learnin
 import { demoGraph } from '../../demo/graphs';
 import { setCollapsed, ungroup } from '../groups';
 import { projectNodes } from './geometry';
-import { groupDisplay } from './group-display';
+import { closestCompatiblePort } from './gestures';
+import { groupDisplay, wireGeometry } from './group-display';
 import type { GroupDisplay } from './group-display';
 import { displayBoxes, roomToOpen, shifted } from './group-room';
 import { arrangeCanvas } from './layout';
@@ -46,4 +47,17 @@ it('挨在下面的往下让，挨在上面的往上让；另一个收着的组�
   expect(shifts.get('tool')).toEqual(shifts.get('output')); expect(shifts.get('tool')!.x).toBeGreaterThan(0); expect(crowded(show(graph, next))).toEqual([]);
   // 两头挪得一样远的线，控制点一起挪；两头挪得不一样的留在原处。
   expect(next.edgeCurves).toEqual({ 'tool-output': [{ x: 640 + shifts.get('tool')!.x, y: 50 }], 'call-tool': [{ x: 300, y: -50 }] });
+});
+it('组收着时拉线：整张卡片都算，接的是组里真组件的口，位置就在卡片上露出来的地方；没露出来的口接不到', () => {
+  const graph = demoGraph('call-tools'), editor = tidied(graph, [STACK]), scene = show(graph, editor), card = scene.cards[0]!, projection = wireGeometry(graph, editor.positions, projectNodes(graph, {}, false, 1, 3), scene);
+  const wire = graph.edges.find(edge => edge.to.nodeId === 'call' && edge.to.port === 'messages')!, shown = card.ports.find(port => port.nodeId === wire.from.nodeId && port.port === wire.from.port)!, anchor = card.geometry.ports.find(port => port.name === shown.name && port.direction === 'output')!;
+  const draft = { fixed: { nodeId: 'call', port: 'messages', direction: 'input' }, moving: 'output', replacing: wire.id } as const;
+  // 停在卡片左下角，离那个口远远超过 36px，也接得上。
+  const { target } = closestCompatiblePort(graph, editor.positions, draft, { x: card.position.x + 6, y: card.position.y + card.geometry.height - 6 }, 1, undefined, undefined, projection);
+  expect(target?.endpoint).toEqual({ ...wire.from, direction: 'output' }); expect(target?.distance).toBeGreaterThan(36);
+  expect(target?.point).toEqual({ x: card.position.x + anchor.x, y: card.position.y + anchor.y });
+  // 组里各样之间的口没露在卡片上：不在可接的口里。
+  expect([...projection].filter(([id]) => STACK.nodeIds.includes(id)).flatMap(([id, own]) => own.ports.map(port => `${id}:${port.direction}:${port.name}`)).sort()).toEqual(card.ports.map(port => `${port.nodeId}:${port.direction}:${port.port}`).sort());
+  // 没有收着的组，尺寸原样。
+  const plain = projectNodes(graph, {}, false, 1, 3); expect(wireGeometry(graph, editor.positions, plain, show(graph, { ...editor, groups: [] }))).toBe(plain);
 });

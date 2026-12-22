@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { CenterDialog } from '../../ui/CenterDialog';
 import { ComponentIcon } from '../../editor/sharedcanvas/ComponentGraphic';
 import { componentAppearance, portName, portTaught } from '../../editor/sharedcanvas/visual-model';
-import { TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
+import { isDataOnlyKind, TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
 import { COMPONENT_INTROS, createComponentsMet } from './component-intros';
 import type { IntroPort } from './component-intros';
 import { AgentPage } from './AgentMap';
@@ -30,11 +30,14 @@ export function sessionIntroPorts(definitions: readonly { id: string; inputs: re
   };
 }
 
+/** 画布上的组件分两种样子：做事的，和只给数据的。第 5 关起的接线图是另一套画法，不分。 */
+const introRole = (kind: string) => !TEACHING_COMPONENTS.some(item => item.kind === kind) ? undefined : isDataOnlyKind(kind) ? 'data' : 'act';
+
 /** 示意图：组件在中间，左边是收的端口，右边是给的端口。只是画出来看，不能拖、不能接。 */
 export function IntroSpecimen({ kind, ports }: { kind: string; ports: IntroPorts }) {
   const intro = COMPONENT_INTROS[kind], appearance = componentAppearance(kind);
   const label = (name: string, list: readonly IntroPort[] | undefined) => list?.find(item => item.port === name)?.label ?? portName(kind, name);
-  return <figure className="intro-specimen" data-tone={appearance.tone} aria-label={`${intro?.title ?? kind}的样子`}>
+  return <figure className="intro-specimen" data-tone={appearance.tone} data-role={introRole(kind)} aria-label={`${intro?.title ?? kind}的样子`}>
     <ul className="intro-ports" data-side="in" aria-label="收">{ports.inputs.map(port => <li key={port.name} data-control={port.control || undefined}>{label(port.name, intro?.takes)}</li>)}</ul>
     <div className="intro-body"><span className="intro-icon" aria-hidden="true"><ComponentIcon kind={kind} /></span><strong>{intro?.title ?? kind}</strong><small>{appearance.caption}</small></div>
     <ul className="intro-ports" data-side="out" aria-label="给">{ports.outputs.map(port => <li key={port.name} data-control={port.control || undefined}>{label(port.name, intro?.gives)}</li>)}</ul>

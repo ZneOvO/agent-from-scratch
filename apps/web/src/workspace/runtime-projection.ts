@@ -10,6 +10,8 @@ export function activationState(activations: readonly RuntimeActivation[]): Runt
   const priority: RuntimeNodeState[] = ['failed', 'receiving', 'running', 'unknown', 'interrupted', 'completed'];
   return priority.find(state => activations.some(a => a.state === state)) ?? 'idle';
 }
+/** 一次激活，带着它属于画布上哪个组件。 */
+export interface RuntimeStep { activationId: string; nodeId: string; state: RuntimeActivation['state'] }
 export interface RuntimeProjection {
   scope: RuntimeScope; runId: string; source: 'live' | 'history'; status: RunStatus;
   cursor: number; continuity: 'continuous' | 'gap' | 'snapshot';
@@ -18,6 +20,10 @@ export interface RuntimeProjection {
   pathEvidence: 'available' | 'unavailable';
   /** Confirmed user edges only. A producer finishing never lights an unused fan-out. */
   dataEdges: readonly string[]; controlEdges: readonly string[];
+  /** 这次运行到现在的每次激活，按开始的先后。nodes 是按组件归好的，看不出先后。 */
+  steps: readonly RuntimeStep[];
+  /** 每根走过的线是哪次激活走通的：数据线记收到它的那次，执行线记从它出去的那次。 */
+  edgeSteps: Readonly<Record<string, string>>;
 }
 export const terminalRun = (status: string) => !['queued', 'running'].includes(status);
 export const runtimeScopeKey = (scope: RuntimeScope) => JSON.stringify([scope.workspaceId, scope.documentId, scope.sessionId, scope.methodId]);
@@ -36,6 +42,7 @@ export class RuntimeProjector {
   private readonly mapped = new Map<string, string>();
   private readonly dataEdges = new Set<string>();
   private readonly controlEdges = new Set<string>();
+  private readonly edgeSteps = new Map<string, string>();
   private readonly failedNodes = new Set<string>();
   private changed = true;
   private factsChanged = true;
@@ -99,6 +106,10 @@ export class RuntimeProjector {
     if (e.type === 'model.delta' && old?.state === 'running') this.activations.set(e.activationId, { ...old, state: 'receiving' });
     if (e.type === 'diagnostic' && e.payload.severity === 'error' && e.payload.source !== 'configuration' && old) this.activations.set(e.activationId, { ...old, state: 'failed' });
   }
+  private passed(edges: Set<string>, edgeId: string, activationId: string) {
+    edges.add(edgeId);
+    if (!this.edgeSteps.has(edgeId)) this.edgeSteps.set(edgeId, activationId);
+  }
   /** A matching authoritative snapshot may bridge retained-event gaps; it does not invent starts. */
   reconcile(evidence: ExecutionEvidence | null, status: RunStatus, lastSeq?: number, diagnostics: readonly Diagnostic[] = []) {
     if (evidence && evidence.runId !== this.runId) return;
@@ -118,12 +129,12 @@ export class RuntimeProjector {
         if (consumer.nodeId !== edge.consumerNodeId) continue;
         const source = consumer.sources[edge.consumerPort];
         const producer = source?.producerActivationId ? producers.get(source.producerActivationId) : undefined;
-        if (source?.ref.kind === 'output' && source.ref.nodeId === edge.producerNodeId && source.ref.port === edge.producerPort && producer?.nodeId === edge.producerNodeId && producer.outputs !== null && Object.hasOwn(producer.outputs, edge.producerPort)) this.dataEdges.add(edge.userEdgeId);
+        if (source?.ref.kind === 'output' && source.ref.nodeId === edge.producerNodeId && source.ref.port === edge.producerPort && producer?.nodeId === edge.producerNodeId && producer.outputs !== null && Object.hasOwn(producer.outputs, edge.producerPort)) this.passed(this.dataEdges, edge.userEdgeId, consumer.activationId);
       }
       for (const passed of evidence.controlEdges) {
         const producer = producers.get(passed.fromActivationId);
         if (producer?.nodeId !== passed.from || producer.exit !== passed.exit) continue;
-        for (const edge of this.map.edges) if (edge.role === 'control' && edge.userEdgeId !== null && edge.runtimeFrom === passed.from && edge.runtimeExit === passed.exit && edge.runtimeTo === passed.to) this.controlEdges.add(edge.userEdgeId);
+        for (const edge of this.map.edges) if (edge.role === 'control' && edge.userEdgeId !== null && edge.runtimeFrom === passed.from && edge.runtimeExit === passed.exit && edge.runtimeTo === passed.to) this.passed(this.controlEdges, edge.userEdgeId, passed.fromActivationId);
       }
       if (lastSeq !== undefined && lastSeq >= this.cursor && this.continuity === 'gap') {
         this.cursor = lastSeq; this.continuity = 'snapshot'; this.lostEvents = false;
@@ -138,7 +149,7 @@ export class RuntimeProjector {
       this.changed = false;
       return this.cached = { ...this.cached, cursor: this.cursor };
     }
-    const groups: Record<string, RuntimeActivation[]> = {};
+    const groups: Record<string, RuntimeActivation[]> = {}, steps: RuntimeStep[] = [];
     for (const a of this.activations.values()) {
       const user = this.mapped.get(a.runtimeNodeId); if (!user) continue;
       let state = a.state;
@@ -147,6 +158,7 @@ export class RuntimeProjector {
         else if (this.source === 'history' || this.connection !== 'connected' || this.continuity === 'gap' && !this.lostEvents) state = 'unknown';
       }
       (groups[user] ??= []).push({ ...a, state });
+      steps.push({ activationId: a.activationId, nodeId: user, state });
     }
     const nodes: Record<string, RuntimeNode> = {};
     for (const [id, activations] of Object.entries(groups)) {
@@ -156,6 +168,68 @@ export class RuntimeProjector {
     if (this.continuity === 'gap') for (const id of this.mapped.values()) if (!nodes[id]) nodes[id] = { state: 'unknown', activations: [] };
     for (const id of this.failedNodes) nodes[id] = { state: 'failed', activations: nodes[id]?.activations ?? [] };
     this.changed = this.factsChanged = false;
-    return this.cached = { scope: this.scope, runId: this.runId, source: this.source, status: this.status, cursor: this.cursor, continuity: this.continuity, connection: this.connection, nodes, pathEvidence: this.pathEvidence, dataEdges: [...this.dataEdges], controlEdges: [...this.controlEdges] };
+    return this.cached = { scope: this.scope, runId: this.runId, source: this.source, status: this.status, cursor: this.cursor, continuity: this.continuity, connection: this.connection, nodes, pathEvidence: this.pathEvidence, dataEdges: [...this.dataEdges], controlEdges: [...this.controlEdges], steps, edgeSteps: Object.fromEntries(this.edgeSteps) };
   }
+}
+
+/** 画布上一个做事的组件，每次轮到至少亮多久（walkthrough-3-tasks.md 第三节第 6 条）。 */
+export const TURN_MS = 300;
+/**
+ * 画布放到第几步。真正的运行常常一眨眼就过了几个组件，画面照先后一个一个放。
+ * shown 是已经开始放的有几次；held 是最后那次还没亮够时间。只管画面，不碰运行。
+ */
+export interface RuntimePlayback { readonly runId: string | null; readonly shown: number; readonly since: number; readonly held: boolean }
+/** 做事的组件轮到一次。循环历史一次里先存后取，是挨着的两次激活，算同一次。 */
+interface RuntimeTurn { nodeId: string; from: number; to: number; active: boolean }
+const activeState = (state: RuntimeNodeState) => state === 'running' || state === 'receiving';
+function runtimeTurns(runtime: RuntimeProjection, acts: ReadonlySet<string>): RuntimeTurn[] {
+  const turns: RuntimeTurn[] = [];
+  runtime.steps.forEach((step, at) => {
+    if (!acts.has(step.nodeId)) return;
+    const last = turns.at(-1);
+    if (last?.nodeId === step.nodeId) { last.to = at; last.active ||= activeState(step.state); }
+    else turns.push({ nodeId: step.nodeId, from: at, to: at, active: activeState(step.state) });
+  });
+  return turns;
+}
+/** 停止、出错、断线、翻看旧记录：画面马上照实显示，不排队。 */
+const playable = (runtime: RuntimeProjection) => runtime.source === 'live' && ['queued', 'running', 'completed'].includes(runtime.status)
+  && Object.values(runtime.nodes).every(node => node.state !== 'failed' && node.state !== 'interrupted' && node.state !== 'unknown');
+const playbackAt = (playback: RuntimePlayback, runId: string): RuntimePlayback => playback.runId === runId ? playback : { runId, shown: 0, since: 0, held: false };
+/** 画布刚打开时已经有的都算放过了，不从头再放一遍。 */
+export function seenPlayback(runtime: RuntimeProjection | undefined, acts: ReadonlySet<string>): RuntimePlayback {
+  return { runId: runtime?.runId ?? null, shown: runtime ? runtimeTurns(runtime, acts).length : 0, since: 0, held: false };
+}
+/** 到 now 该放到哪一步。没有变化就还回原来那个；wait 是过多少毫秒再来看，不用看就是 null。 */
+export function advancePlayback(playback: RuntimePlayback, runtime: RuntimeProjection | undefined, acts: ReadonlySet<string>, now: number): { playback: RuntimePlayback; wait: number | null } {
+  if (!runtime) return { playback, wait: null };
+  const turns = runtimeTurns(runtime, acts), at = playbackAt(playback, runtime.runId);
+  const settle = (shown: number): RuntimePlayback => at.shown === shown && !at.held ? at : { ...at, shown, held: false };
+  if (!playable(runtime)) return { playback: settle(turns.length), wait: null };
+  const left = at.held ? at.since + TURN_MS - now : 0;
+  if (left > 0) return { playback: at, wait: left };
+  // 这个真的还没做完就等它，做完时运行会再告诉画布一次。
+  if (turns[at.shown - 1]?.active || at.shown >= turns.length) return { playback: settle(at.shown), wait: null };
+  return { playback: { runId: at.runId, shown: at.shown + 1, since: now, held: true }, wait: TURN_MS };
+}
+/** 画布该照着画的运行情况：放到哪一步就只有到那一步为止的事。都放完了就是原来那个。 */
+export function playbackView(playback: RuntimePlayback, runtime: RuntimeProjection, acts: ReadonlySet<string>): RuntimeProjection {
+  if (!playable(runtime)) return runtime;
+  const turns = runtimeTurns(runtime, acts), at = playbackAt(playback, runtime.runId);
+  const current = turns[at.shown - 1], busy = current && (at.held || current.active) ? current : null;
+  if (!busy && at.shown >= turns.length) return runtime;
+  // 正亮着的，画到它为止；它亮完了，后面只给数据的跟着显示，画到下一个做事的之前。
+  const until = busy ? busy.to : turns[at.shown]!.from - 1;
+  const order = new Map(runtime.steps.map((step, index) => [step.activationId, index]));
+  const passed = (edgeId: string, before: number) => { const index = order.get(runtime.edgeSteps[edgeId] ?? ''); return index === undefined || index <= before; };
+  const nodes = Object.fromEntries(Object.entries(runtime.nodes).flatMap(([id, node]): [string, RuntimeNode][] => {
+    const activations = node.activations.filter(activation => order.get(activation.activationId)! <= until);
+    if (busy && id === busy.nodeId) {
+      const now = activationState(activations.filter(activation => order.get(activation.activationId)! >= busy.from));
+      return [[id, { activations, state: activeState(now) ? now : 'running' }]];
+    }
+    if (!activations.length) return [];
+    return [[id, activations.length === node.activations.length ? node : { activations, state: activationState(activations) }]];
+  }));
+  return { ...runtime, nodes, dataEdges: runtime.dataEdges.filter(id => passed(id, until)), controlEdges: runtime.controlEdges.filter(id => passed(id, busy ? busy.from - 1 : until)) };
 }

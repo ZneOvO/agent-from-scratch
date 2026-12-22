@@ -76,9 +76,11 @@ it('新组件一个一页地介绍：能前后翻，看完记成看过、交出�
   const view = render(<Intros due={['tools.define', 'tools.execute']} ready={false} />);
   expect(dialog()).toBeNull();
   view.rerender(<Intros due={['tools.define', 'tools.execute']} />);
-  expect(dialog()?.textContent).toContain('新组件 1 / 2'); expect(dialog()?.querySelector('.intro-specimen')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '下一个' })); expect(dialog()?.textContent).toContain('新组件 2 / 2');
-  fireEvent.click(screen.getByRole('button', { name: '上一个' })); expect(dialog()?.textContent).toContain('新组件 1 / 2');
+  expect(dialog()?.textContent).toContain('新组件 1 / 2');
+  // 和画布上一个样子：只给数据的画成折角纸，做事的是矩形。
+  const role = () => dialog()?.querySelector<HTMLElement>('.intro-specimen')?.dataset.role; expect(role()).toBe('data');
+  fireEvent.click(screen.getByRole('button', { name: '下一个' })); expect(dialog()?.textContent).toContain('新组件 2 / 2'); expect(role()).toBe('act');
+  fireEvent.click(screen.getByRole('button', { name: '上一个' })); expect(dialog()?.textContent).toContain('新组件 1 / 2'); expect(role()).toBe('data');
   fireEvent.click(screen.getByRole('button', { name: '下一个' })); fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(dialog()).toBeNull(); expect(screen.getByTestId('flash').textContent).toBe('tools.define tools.execute');
   expect(JSON.parse(localStorage.getItem(COMPONENTS_MET_KEY)!)).toEqual(['tools.define', 'tools.execute']);

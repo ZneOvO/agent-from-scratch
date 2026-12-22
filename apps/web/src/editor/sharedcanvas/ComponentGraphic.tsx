@@ -1,5 +1,6 @@
 import type { NodeGeometry } from './geometry';
 import { isDataOnlyKind } from '../../../../../packages/capabilities/src';
+import { PaperSheet } from './PaperSheet';
 import { componentAppearance, componentTitle } from './visual-model';
 import { runtimeStateLabel } from '../../workspace/runtime-projection';
 import type { RuntimeNodeState } from '../../workspace/runtime-projection';
@@ -40,12 +41,14 @@ export function ComponentIcon({ kind }: { kind: string }) {
 }
 /** Fixed envelope: visual state never changes the body or the socket coordinates. */
 /** `note` replaces the caption with something the learner still has to do (e.g. an empty system prompt). */
-/** 只给数据的组件画成平的，做事的立起来、左边一条执行线的颜色；`unused` 是还没接到做事的组件：没接线，或者接了一段、整条还没通。状态条写还没接通。 */
+/** 做事的组件是矩形，标题区和左边一条都是执行线的紫色；只给数据的是一张折了角的纸。`unused` 是还没接到做事的组件：没接线，或者接了一段、整条还没通。状态条写还没接通。 */
 export function ComponentGraphic({ kind, geometry, title, state = 'idle', diagnostic = false, unused = false, note }: { kind: string; geometry?: NodeGeometry; title?: string; state?: RuntimeNodeState; diagnostic?: boolean; unused?: boolean; note?: string | undefined }) {
   const { shape, tone, caption } = componentAppearance(kind);
+  const data = isDataOnlyKind(kind);
   const graphic = <span className={`component-graphic shape-${shape} tone-${tone}`} aria-hidden="true"><ComponentIcon kind={kind} /></span>;
   if (!geometry) return graphic;
-  return <span className={`component-assembly assembly-${shape} tone-${tone} ${isDataOnlyKind(kind) ? 'assembly-data' : 'assembly-act'}`} data-component-kind={kind} style={{ width: geometry.width, height: geometry.height }}>
+  return <span className={`component-assembly assembly-${shape} tone-${tone} ${data ? 'assembly-data' : 'assembly-act'}`} data-component-kind={kind} style={{ width: geometry.width, height: geometry.height }}>
+    {data && <PaperSheet width={geometry.width} height={geometry.height} />}
     <span className="component-heading canvas-node-caption" style={{ height: geometry.headingHeight }}>
       <span className="component-icon-tile"><ComponentIcon kind={kind} /></span>
       <span className="component-heading-text">

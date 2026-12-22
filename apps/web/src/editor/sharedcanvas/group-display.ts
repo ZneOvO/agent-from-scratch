@@ -27,8 +27,23 @@ export interface GroupDisplay {
   readonly hidden: ReadonlySet<string>;
   /** 组件在哪张卡片里。 */
   readonly cardOf: ReadonlyMap<string, string>;
-  /** 改接到卡片上的线。它们不能拖着重接。 */
+  /** 改接到卡片上的线。能在卡片上重接，不能加拐点。 */
   readonly rerouted: ReadonlySet<string>;
+}
+/**
+ * 拉线用的尺寸：组件收在卡片里时，它的口就在卡片上露出来的那个位置，没露出来的口接不到；整张卡片都算它的地方。
+ * 端口还是真组件的端口，所以接上去、换线、删线都和组展开着的时候一样。
+ */
+export function wireGeometry(graph: CanvasGraph, positions: CanvasEditorState['positions'], projection: GeometryMap, display: Pick<GroupDisplay, 'cards' | 'hidden'>): GeometryMap {
+  if (!display.hidden.size) return projection;
+  const at = placed(graph, positions), cards = new Map(display.cards.flatMap(card => card.group.nodeIds.map(id => [id, card] as const)));
+  return new Map([...projection].map(([id, own]): [string, NodeGeometry] => {
+    const card = cards.get(id);
+    if (!card) return [id, own];
+    const x = card.position.x - at[id]!.x, y = card.position.y - at[id]!.y;
+    const ports = card.geometry.ports.flatMap(anchor => { const port = card.ports.find(item => item.name === anchor.name && item.direction === anchor.direction); return port?.nodeId === id ? [{ ...anchor, name: port.port, x: anchor.x + x, y: anchor.y + y }] : []; });
+    return [id, { ...own, body: { x, y, width: card.geometry.width, height: card.geometry.height }, ports }];
+  }));
 }
 export const canvasLinks = (graph: CanvasGraph): GroupLink[] => graph.edges.map(edge => ({ from: edge.from, to: edge.to, control: edge.kind === 'control' }));
 /** 和画布、路线一样的默认位置：没存位置的组件按顺序排在第一行。 */

@@ -48,7 +48,7 @@
 .detail-identity { color: var(--workshop-muted); overflow-wrap: anywhere; font-size: 12px; }
 .detail-identity p { margin-top: 8px; }
 .component-details summary { cursor: pointer; padding: 5px 0; overflow-wrap: anywhere; }
-.detail-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 7px 0 0; font: 14px/1.6 "Cascadia Code", Consolas, "Microsoft YaHei", monospace; max-height: 330px; overflow: auto; overscroll-behavior: contain; }
+.detail-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 7px 0 0; font: 14px/1.6 "Cascadia Code", Consolas, "Microsoft YaHei", monospace; max-height: 330px; overflow: auto; }
 .detail-property { margin: 9px 0 0; padding: 9px 12px; border-left: 2px solid var(--workshop-line); background: var(--workshop-paper); min-width: 0; }
 .detail-property > strong { font-size: 12px; color: var(--workshop-muted); overflow-wrap: anywhere; }
 .detail-structure { min-width: 0; }

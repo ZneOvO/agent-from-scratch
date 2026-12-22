@@ -1,6 +1,6 @@
 // 点线时算哪一根：不看谁画在上面，看谁离鼠标近。
 import type { CanvasPoint } from './geometry';
-import type { NodeBounds, RoutedEdge } from './routing';
+import type { RoutedEdge } from './routing';
 
 /** 离线多近算点到它（屏幕像素）；引导正叫学习者删的那根，远一点也算。 */
 export const PICK_PX = 12, CUT_PICK_PX = 28;
@@ -15,7 +15,7 @@ export function wiresNear(routes: ReadonlyMap<string, Pick<RoutedEdge, 'points'>
     .filter(({ id, away }) => away <= (id === cut ? CUT_PICK_PX : PICK_PX))
     .sort((a, b) => Number(b.id === cut) - Number(a.id === cut) || a.away - b.away).map(({ id }) => id);
 }
-/** 一根线走到一半的地方。 */
+/** 一根线走到一半的地方。加拐点的把手和“点这根，再按 Delete”的牌子都放在这里。 */
 export function wireMiddle(points: readonly CanvasPoint[]): CanvasPoint {
   let rest = points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i]!.x, p.y - points[i]!.y), 0) / 2;
   for (let i = 1; i < points.length; i++) {
@@ -24,11 +24,4 @@ export function wireMiddle(points: readonly CanvasPoint[]): CanvasPoint {
     rest -= length;
   }
   return points[0] ?? { x: 0, y: 0 };
-}
-/** 线旁边的那句话放哪（中心点）：线的下面、上面，再不行就让到两头的卡片下面、上面。挑第一个不压着卡片的。 */
-export function wireLabelSpot(points: readonly CanvasPoint[], ends: readonly NodeBounds[], bounds: readonly NodeBounds[], size: { width: number; height: number }): CanvasPoint {
-  const middle = wireMiddle(points), away = size.height / 2 + 14;
-  const rows = [middle.y + away, middle.y - away, ...(ends.length ? [Math.max(...ends.map(b => b.y + b.height)) + away, Math.min(...ends.map(b => b.y)) - away] : [])];
-  const free = (y: number) => bounds.every(b => middle.x + size.width / 2 <= b.x || middle.x - size.width / 2 >= b.x + b.width || y + size.height / 2 <= b.y || y - size.height / 2 >= b.y + b.height);
-  return { x: middle.x, y: rows.find(free) ?? rows[0]! };
 }

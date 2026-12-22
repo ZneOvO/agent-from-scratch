@@ -1,5 +1,6 @@
 import { CANVAS_CURRENT_BUDGET, MAX_MODEL_OUTPUT_TOKENS, NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
 import { useEffect, useId, useRef, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { ContentRef, JsonValue } from '@agent-learning/contracts';
 import { TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
 import type { CanvasDocument } from '../../editor/sharedcanvas/state';
@@ -196,14 +197,14 @@ function DetailsSelection(props: ComponentDetailsProps) {
       </section>
       {props.leavePrompt
         ? <footer className="detail-footer detail-leave"><span role="alert">这处修改没存上：{props.leavePrompt.reason}</span><div><button onClick={props.leavePrompt.stay}>继续编辑</button><button className="detail-danger" onClick={props.leavePrompt.discard}>放弃修改</button></div></footer>
-        : <footer className="detail-footer"><span role="status">{tab === 'configuration' ? message === SAVED ? <Done>{SAVED}</Done> : message || (dirty ? panel ? '有修改，关掉时自动保存' : '有修改还没保存' : '') : '运行记录只能查看'}</span><div>{currentNode && props.onLocateNode && <button onClick={() => { if (!panel) props.onClose(); props.onLocateNode?.(node.id); }}>在画布上找到它</button>}<button onClick={props.onClose}>关闭</button>{tab === 'configuration' && <button className="detail-primary" disabled={busy} onClick={() => void apply()}>{saving ? '正在保存…' : '保存修改'}</button>}</div></footer>}
+        : <footer className="detail-footer"><span role="status">{tab === 'configuration' ? message === SAVED ? <Done>{SAVED}</Done> : message || (dirty && !panel ? '有修改还没保存' : '') : '运行记录只能查看'}</span><div>{currentNode && props.onLocateNode && <button onClick={() => { if (!panel) props.onClose(); props.onLocateNode?.(node.id); }}>在画布上找到它</button>}<button onClick={props.onClose}>关闭</button>{tab === 'configuration' && <button className="detail-primary" disabled={busy} onClick={() => void apply()}>{saving ? '正在保存…' : '保存修改'}</button>}</div></footer>}
     </div>;
   if (panel) return <aside ref={leavingPanel} className={`component-details component-panel tone-${appearance.tone}`} data-panel="inspector" aria-labelledby={`${id}-title`} onKeyDown={event => {
-    event.stopPropagation();
+    keepKeyInside(event);
     if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); props.onClose(); }
   }}>{shell}</aside>;
   return <dialog ref={leavingDialog} className={`component-details tone-${appearance.tone}`} aria-labelledby={`${id}-title`} onCancel={event => { event.preventDefault(); props.onClose(); }} onKeyDown={event => {
-    event.stopPropagation();
+    keepKeyInside(event);
     if (event.key !== 'Tab') return;
     const elements = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,[tabindex="0"]')].filter(el => !el.closest('[hidden]') && el.getClientRects().length > 0);
     const first = elements[0], last = elements.at(-1);
@@ -212,6 +213,8 @@ function DetailsSelection(props: ComponentDetailsProps) {
   }}>{shell}</dialog>;
 }
 const SAVED = '已保存。';
+/** 详情里按的键不传到画布去，不然 Esc、空格、Delete 会动到画布。只有修饰键放过去：详情开着时，画布也要知道 Shift 按着，才能一次选好几样。 */
+const keepKeyInside = (event: ReactKeyboardEvent) => { if (!['Shift', 'Control', 'Meta', 'Alt'].includes(event.key)) event.stopPropagation(); };
 /** Capability order is not a change. */
 const draftKey = (draft: ConfigurationDraft) => JSON.stringify({ ...draft, requiredCapabilities: [...draft.requiredCapabilities].sort() });
 /** Everything a configuration commit compares before it writes. */

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { fixtureCanvas, fixtureEditor } from '../../../../../tests/fixtures/canvas';
@@ -75,7 +77,9 @@ it('as a panel it reports unapplied edits, says why a save on leaving failed, an
   const ui = (extra: Partial<ComponentDetailsProps> = {}) => <ComponentDetails {...p} presentation="panel" onDirtyChange={dirty} {...extra} />;
   const view = render(ui()); expect(dirty).toHaveBeenLastCalledWith(false);
   fireEvent.change(view.getByRole('textbox', { name: '系统提示' }), { target: { value: 'typed here' } });
-  expect(dirty).toHaveBeenLastCalledWith(true); expect(view.getByText('有修改，关掉时自动保存')).toBeTruthy();
+  expect(dirty).toHaveBeenLastCalledWith(true);
+  // 关掉时会自动存，不用再写一句提醒（walkthrough-3-tasks.md 第三节第 7 条）；“保存修改”按钮还在。
+  expect(view.container.textContent).not.toMatch(/自动保存|有修改/); expect(view.getByRole('button', { name: '保存修改' })).toBeTruthy();
   view.rerender(ui({ request: { tab: 'latest' } })); expect(view.getByRole('tab', { name: '本轮详情' }).getAttribute('aria-selected')).toBe('true');
   view.rerender(ui({ request: { tab: 'configuration' }, leavePrompt: leave }));
   expect((view.getByRole('textbox', { name: '系统提示' }) as HTMLTextAreaElement).value).toBe('typed here');
@@ -173,4 +177,21 @@ it('本轮详情报出正摆着第几次；请求里带着“第几次”就直�
   // 同一个请求再来一次（学习者又点了“帮我做这一步”），翻回第 2 次。
   view.rerender(<ComponentDetails {...p} request={{ tab: 'latest', turn: 2, turnStamp: 2 }} onTurnChange={onTurnChange} />);
   expect(turns.at(-1)).toBe(2);
+});
+it('详情开着时，Shift、Ctrl、⌘ 传得出去，画布才能多选；Esc、Tab、空格、Delete 和按着 Ctrl 的快捷键只在详情里管用', () => {
+  const heard = vi.fn(), listen = (event: KeyboardEvent) => heard(event.type, event.key); for (const type of ['keydown', 'keyup'] as const) document.addEventListener(type, listen);
+  for (const presentation of ['panel', 'dialog'] as const) {
+    const p = props('system'), view = render(<ComponentDetails {...p} presentation={presentation} />), field = view.getByRole('textbox', { name: '系统提示' }); heard.mockClear();
+    for (const key of ['Shift', 'Control', 'Meta']) { fireEvent.keyDown(field, { key }); fireEvent.keyUp(field, { key }); }
+    expect(heard.mock.calls, presentation).toEqual(['Shift', 'Control', 'Meta'].flatMap(key => [['keydown', key], ['keyup', key]]));
+    heard.mockClear(); for (const key of ['Tab', ' ', 'Delete', 'Backspace', 'ArrowLeft', 'a', 'Enter']) fireEvent.keyDown(field, { key }); fireEvent.keyDown(field, { key: 'z', ctrlKey: true });
+    expect(heard, presentation).not.toHaveBeenCalled(); expect(p.onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: 'Escape' }); expect(heard, presentation).not.toHaveBeenCalled(); view.unmount();
+  }
+  for (const type of ['keydown', 'keyup'] as const) document.removeEventListener(type, listen);
+});
+it('详情里的灰框不拦滚轮：小框没有自己的拦截，滚到头整块面板接着滚；面板最外层还拦着，不会带着整页滚', () => {
+  const rule = (file: string, selector: string) => { const css = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8').replaceAll(/\s+/g, ''), at = css.indexOf(`${selector}{`); expect(at, `${file} ${selector}`).toBeGreaterThanOrEqual(0); return css.slice(at, css.indexOf('}', at)); };
+  for (const [file, selector] of [['./component-details.css', '.detail-text'], ['../../style.css', '.bounded-content'], ['../../context/context.css', '.context-source']] as const) { expect(rule(file, selector)).toContain('overflow:auto'); expect(rule(file, selector)).not.toContain('overscroll-behavior'); }
+  expect(rule('./component-details.css', '.detail-body')).toContain('overscroll-behavior:contain');
 });
