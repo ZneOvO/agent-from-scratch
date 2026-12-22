@@ -1,8 +1,10 @@
 // 第三关“调用工具”：先听听她怎么答（导入），再借阅单、她填单子、替她去取、换一份资料。文字照抄 docs/plans/browser-only/levels-02-04-redesign-spec.md 第四节，要改先改那里。
 // 这里是引导，不是台词：说到机制一律写“模型”；“她”指电话那头的员工。
 import { TOOL_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
+import { COMPOSE_FORMAT } from '../../../../../packages/levels/src/compose-messages';
 import { ASKED, LATEST, SENT, capable, fed, groupWith, has, peeked, saw, tried, wired } from './guide';
-import type { GuidePort, GuideSituation, GuideWire, GuidedLevel } from './guide';
+import type { GuidePort, GuideSituation, GuideTip, GuideWire, GuidedLevel } from './guide';
+import { BADGE_FIELD, FIELDS } from './level-02';
 import { levelThreeReaction } from './level-03-story';
 
 const INPUT = 'input.current', SYSTEM = 'system.prompt', HISTORY = 'input.history', COMPOSE = 'messages.build', MODEL = 'llm.call', OUTPUT = 'output';
@@ -18,8 +20,20 @@ const resultOut: GuideWire = { from: port(USE, 'results'), to: port(OUTPUT, 'too
 const answerPort = port(OUTPUT, 'text');
 /** 导入时换掉登记单格式的那一句。演示里“帮我做这一步”填的就是它。 */
 export const PLAIN_BADGE = '你叫{员工}，在 AI 驿站接待客人，回答寄信的问题。';
+const plain = (system: string): boolean => !system.includes('JSON');
 /** 工牌上没有上一关的登记单格式了。粗略看有没有“JSON”：上一关只有那段格式要求里有这个词。 */
-export const formatCleared = ({ system }: GuideSituation): boolean => !system.includes('JSON');
+export const formatCleared = ({ system }: GuideSituation): boolean => plain(system);
+/** 从工牌上去掉登记单的格式：上一关给的那一段，和提到 JSON、字段名、代码块的句子。学习者写的别的话一个字不动。 */
+export function withoutFormat(old: string): string {
+  const about = ['JSON', '代码块', '代码围栏', ...FIELDS];
+  return old.replaceAll(COMPOSE_FORMAT, '').split(/(?<=[。！？!?\n])/).filter(sentence => !about.some(word => sentence.includes(word))).join('');
+}
+/** 打开“系统提示”，贴着那一栏说怎么换。学习者自己换：说清换掉哪些，他自己写的留着。 */
+const PLAIN_TIP: GuideTip = {
+  at: BADGE_FIELD, title: '换掉登记单的格式',
+  lines: [`用这句换掉原来的话：${PLAIN_BADGE}`, '您自己加过别的规矩，就留着，只删说 JSON 的那一段。', '改好关掉，会自动保存。'],
+  copy: PLAIN_BADGE, filled: element => element instanceof HTMLTextAreaElement && element.value.trim() !== '' && plain(element.value),
+};
 const canRequest = ({ graph }: GuideSituation): boolean => capable(graph, 'toolCalls');
 const BEFORE = [INPUT, SYSTEM, HISTORY, COMPOSE, MODEL, OUTPUT], FORM_KINDS = [...BEFORE, TOOLS], ALL = [...FORM_KINDS, USE];
 /** 带着合的第一组（接线和合组细案第六节）：只管把消息叠好的四样，叫“叠好的消息”，不和里面的消息组装重名。 */
@@ -53,12 +67,12 @@ export const levelThree: GuidedLevel = {
   tasks: [
     {
       title: '先听听她怎么答', stamp: [], intro: { skip: '跳过导入' }, letter: TOOL_LETTERS.mailing,
-      teach: '画布是上一关的方案。工牌上还留着登记单的格式，这一关不写登记单，先删掉，再跑一次。',
+      teach: '画布是上一关的方案。\n工牌上还留着登记单的格式，这一关不写登记单，先删掉，再跑一次。',
       learned: '',
       opens: BEFORE, fresh: [],
       figure: () => [],
       steps: [
-        { id: 'clear-format', text: '把工牌上登记单的格式要求删掉', hint: '上一关的 JSON 要求还在，留着她会照格式乱写。可以改成下面这一句。', sample: PLAIN_BADGE, action: { label: '改成这一句', does: 'fill' }, help: { does: 'write', kind: SYSTEM, text: PLAIN_BADGE, replace: true }, done: formatCleared },
+        { id: 'clear-format', text: '把工牌上登记单的格式要求删掉', hint: '上一关的 JSON 要求还在，留着她会照格式乱写。双击“系统提示”，换成旁边给的那一句。', brief: '双击“系统提示”，换成旁边给的那一句。', tip: PLAIN_TIP, help: { does: 'write', kind: SYSTEM, text: PLAIN_BADGE, strip: withoutFormat }, done: formatCleared },
         { id: 'try-mailing', text: '点“运行”，听听她怎么答', hint: '客人把《寄信须知》的网址写在信里了。这一次不核对，跑完就算。', trial: { key: 'mailing' }, help: { does: 'run' }, done: tried('mailing') },
         {
           id: 'look', text: '看看她这次收到了什么', hint: '不管她答了什么，她都没打开过这个网址。双击 LLM Call，点“本轮详情”：里面只有工牌和客人的信，没有《寄信须知》的原文。她说的数是从哪来的，您没法知道。', brief: '双击 LLM Call，点“本轮详情”。里面没有《寄信须知》的原文。',
@@ -72,7 +86,7 @@ export const levelThree: GuidedLevel = {
     },
     {
       title: '借阅单', stamp: ['单子印好了'], letter: TOOL_LETTERS.mailing,
-      teach: '她没看过资料，是因为她自己上不了网，也不知道能找您借。先给她看借阅单的样子：能借什么、单子上要填哪几格。借阅单的样子叫工具定义，是写给模型看的，模型靠它决定什么时候借、填什么。这一关只有一种借阅单：读网页，要填一个网址。',
+      teach: '她没看过资料，是因为她自己上不了网，也不知道能找您借。\n先给她看借阅单的样子：能借什么、单子上要填哪几格。\n借阅单的样子叫工具定义，是写给模型看的，模型靠它决定什么时候借、填什么。\n这一关只有一种借阅单：读网页，要填一个网址。',
       learned: '工具定义告诉模型能用什么工具、参数怎么填。没有它，模型根本不知道还能借东西。',
       opens: FORM_KINDS, fresh: [TOOLS],
       figure: ({ graph }) => [{ box: '借阅单', on: has(graph, TOOLS) }, { arrow: '→', on: wired(graph, formIn) }, { box: 'LLM Call', on: has(graph, MODEL) }],
@@ -94,7 +108,7 @@ export const levelThree: GuidedLevel = {
     {
       title: '她填单子', stamp: ['单子填好'], run: 1, letter: TOOL_LETTERS.mailing,
       compare: { letter: 'mailing', before: '印单子之前', after: '印单子之后', empty: '她填了一张单子，见本轮详情' },
-      teach: '模型自己上不了网。它能做的，是在回答里填一张借阅单：要读哪个网址。她填的这张单子叫工具请求。同一封信再跑一次，看看和导入那次有什么不一样。',
+      teach: '模型自己上不了网。它能做的，是在回答里填一张借阅单：要读哪个网址。她填的这张单子叫工具请求。\n同一封信再跑一次，看看和导入那次有什么不一样。',
       learned: '模型只会提出工具请求，真去执行的是程序。',
       opens: FORM_KINDS, fresh: [],
       figure: () => [],
@@ -110,7 +124,7 @@ export const levelThree: GuidedLevel = {
     {
       title: '替她去取', stamp: ['取回来了'], run: 2, letter: TOOL_LETTERS.mailing,
       compare: { letter: 'mailing', before: '查资料之前', after: '取回的原文' },
-      teach: '单子没人去取，资料就到不了。替她跑腿的组件叫 Tool Use：拿着借阅单去资料柜，把资料原样取回来。取回来的东西叫工具结果。这一关取回来就直接放到实际输出，先不交回给她。',
+      teach: '单子没人去取，资料就到不了。\n替她跑腿的组件叫 Tool Use：拿着借阅单去资料柜，把资料原样取回来。取回来的东西叫工具结果。\n这一关取回来就直接放到实际输出，先不交回给她。',
       learned: '工具请求交给程序执行，执行的结果叫工具结果。没有人执行，单子只是一张纸。',
       opens: ALL, fresh: [USE],
       figure: ({ graph }) => [{ box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: wired(graph, requestOut) }, { box: '借阅单', on: wired(graph, requestOut) }, { arrow: '→', on: wired(graph, requestOut) }, { box: 'Tool Use', on: has(graph, USE) }, { arrow: '→', on: wired(graph, resultOut) }, { box: '取回的资料', on: wired(graph, resultOut) }],
@@ -129,7 +143,7 @@ export const levelThree: GuidedLevel = {
     },
     {
       title: '换一份资料', stamp: ['查过再答'], run: 'final', letter: TOOL_LETTERS.timetable,
-      teach: '方案不用动。换一份资料，单子上的网址跟着换。这封信您没见过，方案还对，才说明借阅单写对了。',
+      teach: '方案不用动。换一份资料，单子上的网址跟着换。\n这封信您没见过，方案还对，才说明借阅单写对了。',
       learned: '同一张借阅单、同一个跑腿的，换一个网址也能取对。',
       stuck: '网址的说明里，是不是写死了《寄信须知》的网址？',
       opens: ALL, fresh: [],
@@ -151,7 +165,7 @@ export const levelThree: GuidedLevel = {
     { id: 'repair-stack', from: 1, text: '把叠好的消息接回电话线', hint: '消息组装的“消息列表”→ LLM Call 的“消息列表”。', wire: stackIn, help: { does: 'wire', wire: stackIn }, needed: ({ graph }) => !wired(graph, stackIn), done: () => false },
     // 任务 3 起回答不再接到出口，换成取回的资料。
     { id: 'repair-answer', from: 1, until: FILL, text: '把回答接回出口', hint: '从 LLM Call 右边的“文本”，拖到“实际输出”左边的“文本”。', wire: answerOut, help: { does: 'wire', wire: answerOut }, needed: ({ graph }) => !wired(graph, answerOut), done: () => false },
-    { id: 'repair-format', from: FORM, text: '把登记单的格式从工牌上删掉', hint: '工牌上又有了 JSON 要求。可以改成下面这一句。', sample: PLAIN_BADGE, action: { label: '改成这一句', does: 'fill' }, help: { does: 'write', kind: SYSTEM, text: PLAIN_BADGE, replace: true }, needed: now => !formatCleared(now), done: () => false },
+    { id: 'repair-format', from: FORM, text: '把登记单的格式从工牌上删掉', hint: '工牌上又有了 JSON 要求。双击“系统提示”，换成旁边给的那一句。', tip: PLAIN_TIP, help: { does: 'write', kind: SYSTEM, text: PLAIN_BADGE, strip: withoutFormat }, needed: now => !formatCleared(now), done: () => false },
     // 任务 1 搭的借阅单。
     { id: 'repair-form', from: FILL, text: '把“工具定义”放回画布', hint: '借阅单不在了，她不知道还能借东西。', help: { does: 'add', kinds: [TOOLS] }, needed: ({ graph }) => !has(graph, TOOLS), done: () => false },
     { id: 'repair-confirm', from: FILL, text: '重新确认工具定义', hint: '工具定义改过，还没确认。双击它，点“编辑工具定义”，四项填好再点“确认工具定义”。', help: { does: 'tool' }, needed: ({ tool }) => !tool, done: () => false },

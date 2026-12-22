@@ -19,7 +19,10 @@ test('第二关演示：三样排成一行；组装放到 LLM Call 左边；旧�
   expect(input.x).toBeGreaterThan(shelf.x + shelf.width); expect(model.x).toBeGreaterThan(input.x + input.width); expect(output.x).toBeGreaterThan(model.x + model.width); expect(output.x + output.width).toBeLessThan(rail.x);
   expect(Math.abs(input.y - model.y)).toBeLessThan(2); expect(Math.abs(output.y - model.y)).toBeLessThan(2);
 
-  await button(page, '跳过导入').click(); await help(page, '放上“系统提示”和“消息组装”'); await page.waitForTimeout(400);
+  // “消息列表”导入时不出现；进了工牌任务卡片往下长，左上角不动，三样还是一排。
+  const list = page.locator('[data-port="call:input:messages"]'); await expect(list).toHaveCount(0); await button(page, '跳过导入').click(); await expect(list).toHaveCount(1);
+  const grown = await card(page, 'call'); expect(Math.abs(grown.x - model.x)).toBeLessThan(2); expect(Math.abs(grown.y - model.y)).toBeLessThan(2); expect(grown.height).toBeGreaterThan(model.height); expect(grown.y + grown.height).toBeLessThan(1080);
+  await help(page, '放上“系统提示”和“消息组装”'); await page.waitForTimeout(400);
   const [compose, moved, last] = [await card(page, 'messages-build'), await card(page, 'call'), await card(page, 'output')];
   expect(compose.x + compose.width).toBeLessThan(moved.x); expect(Math.abs(compose.y - moved.y)).toBeLessThan(2); expect(last.x + last.width).toBeLessThan(rail.x);
   await help(page, '在工牌上写她的名字'); await help(page, '把工牌接到组装上'); await help(page, '把信接到组装上');

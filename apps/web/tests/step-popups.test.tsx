@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 步骤上的弹窗：讲概念的卡片、“看这里”的气泡、替学习者写进组件以后的反馈（docs/plans/browser-only/guide-popups-spec.md）。
+// 步骤上的弹窗：讲概念的卡片、“看这里”的气泡、填工牌的气泡、演示里替人写进组件以后的反馈（docs/plans/browser-only/guide-popups-spec.md）。
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -25,7 +25,7 @@ it('登记单刚跑出来先看她写的，点“看完了”才讲 JSON；看�
   await waitFor(() => expect(title()).toBe('她自己编的格式')); expect(document.querySelector('.letter-answer')?.hasAttribute('data-coached')).toBe(true); expect(document.querySelector('[data-open]')?.getAttribute('data-open')).toBe('false');
   press('看完了'); expect(seen).toHaveBeenCalledExactlyOnceWith('form');
   view.rerender(<Page step={step('format')} />); expect(title()).toBe('JSON 是什么'); expect(document.querySelector('[data-open]')?.getAttribute('data-open')).toBe('true');
-  for (const word of ['给程序看的登记单', '每周：3 次', '"timesPerWeek": 3', '三条寄信提醒']) expect(screen.getByRole('dialog').textContent).toContain(word);
+  for (const word of ['给程序看的登记单', '程序照着名字去取，不会认错', '程序分不清哪句是地址', '每周：3 次', '"timesPerWeek": 3', '三条寄信提醒']) expect(screen.getByRole('dialog').textContent).toContain(word);
   press('知道了'); expect(title()).toBeNull(); press('JSON 是什么'); expect(title()).toBe('JSON 是什么'); press('知道了');
   view.unmount(); render(<Page step={step('format')} />); expect(title()).toBeNull();
 });
@@ -60,6 +60,18 @@ it('写工牌时旁边放着要照抄的那句，能复制；写好了自己收�
   press('知道了'); await waitFor(() => expect(title()).toBeNull()); view.rerender(<Page step={step} reply={false} />); await new Promise(resolve => setTimeout(resolve, 60)); view.rerender(<Page step={step} reply={false}>{field}</Page>); await waitFor(() => expect(title()).toBe('写一句她是谁'));
   fireEvent.change(screen.getByLabelText('系统提示'), { target: { value: '你叫小白' } }); await waitFor(() => expect(title()).toBeNull()); vi.unstubAllGlobals();
 });
+it.each([
+  ['compose-messages', 4, 'format', '把格式接在后面', '接在原来的话后面，另起一行。原来写的都留着。', '你叫小白。说话客气一点。'],
+  ['call-tools', 1, 'clear-format', '换掉登记单的格式', '您自己加过别的规矩，就留着', '你叫小白。只输出一个 JSON 对象。说话客气一点。'],
+] as const)('%s 的格式由学习者自己改：气泡贴着那一栏，写着怎么改、整段话和“复制”；字一个没动，改对了自己收', async (levelId, task, id, heading, how, old) => {
+  const writeText = vi.fn(async () => {}); vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } })); localStorage.setItem('agent-learning-coach', '{}');
+  const step = of(levelId, task, id), copy = step.tip!.copy!.replaceAll('{员工}', '小白'); render(<Page step={{ ...step, card: undefined } as unknown as GuideStep} reply={false}><textarea aria-label="系统提示" defaultValue={old} /></Page>);
+  const field = screen.getByLabelText('系统提示') as HTMLTextAreaElement;
+  await waitFor(() => expect(title()).toBe(heading)); expect(coached()).toBe(field); for (const word of [how, copy]) expect(screen.getByRole('dialog').textContent).toContain(word);
+  press('复制'); await screen.findByRole('button', { name: '已复制' }); expect(writeText).toHaveBeenCalledWith(copy); expect(field.value).toBe(old);
+  // 自己写的那句留着，格式改对了，气泡就收。
+  fireEvent.change(field, { target: { value: id === 'format' ? `${old}\n${copy}` : `${copy}说话客气一点。` } }); await waitFor(() => expect(title()).toBeNull()); expect(field.value).toContain('说话客气一点。'); vi.unstubAllGlobals();
+});
 it('借阅单那一项：没勾提醒，勾上就收', async () => {
   render(<Page step={of('call-tools', 2, 'capability')} reply={false}><label data-coach="toolCalls"><input type="checkbox" />能提出工具请求</label></Page>);
   await waitFor(() => expect(title()).toBe('勾上这一项')); fireEvent.click(screen.getByRole('checkbox')); await waitFor(() => expect(title()).toBeNull());
@@ -75,8 +87,8 @@ it('工具定义窗口：没确认过第一次打开自动逐栏介绍，确认�
 });
 it('写进组件以后说一句，圈三秒就收', () => {
   vi.useFakeTimers();
-  function Written() { const written = useWritten(); return <><button type="button" onClick={() => written.show('badge')}>填进工牌</button><i data-spot={written.spot?.nodeId ?? ''}>{written.spot?.label}</i>{written.toast(372)}</>; }
+  function Written() { const written = useWritten(); return <><button type="button" onClick={() => written.show('badge')}>帮我做这一步</button><i data-spot={written.spot?.nodeId ?? ''}>{written.spot?.label}</i>{written.toast(372)}</>; }
   render(<Written />); const spot = () => document.querySelector('i')!, said = () => screen.getByRole('status').textContent;
-  expect([spot().dataset.spot, said()]).toEqual(['', '']); press('填进工牌'); expect([spot().dataset.spot, spot().textContent, said()]).toEqual(['badge', '已写进这里，双击能看', '已写进工牌']);
+  expect([spot().dataset.spot, said()]).toEqual(['', '']); press('帮我做这一步'); expect([spot().dataset.spot, spot().textContent, said()]).toEqual(['badge', '已写进这里，双击能看', '已写进工牌']);
   act(() => { vi.advanceTimersByTime(3000); }); expect([spot().dataset.spot, said()]).toEqual(['', '']);
 });

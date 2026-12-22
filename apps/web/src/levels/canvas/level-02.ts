@@ -3,7 +3,7 @@
 import { COMPOSE_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
 import { COMPOSE_FORMAT } from '../../../../../packages/levels/src/compose-messages';
 import { SENT, fed, has, saw, tried, wired } from './guide';
-import type { GuidePort, GuideSituation, GuideWire, GuidedLevel } from './guide';
+import type { GuidePort, GuideSituation, GuideTip, GuideWire, GuidedLevel } from './guide';
 import { levelTwoReaction } from './level-02-story';
 
 const INPUT = 'input.current', SYSTEM = 'system.prompt', HISTORY = 'input.history', COMPOSE = 'messages.build', MODEL = 'llm.call', OUTPUT = 'output';
@@ -16,9 +16,19 @@ const answerOut: GuideWire = { from: port(MODEL, 'text'), to: port(OUTPUT, 'text
 const oldLine = port(MODEL, 'text');
 /** 写好名字那一句。演示里“帮我做这一步”填的就是它。 */
 export const BADGE_LINE = '你叫{员工}，在 AI 驿站接待客人。';
-const FIELDS = ['destination', 'timesPerWeek', 'lettersPerTime', 'reminders'];
+/** 登记单的四个字段，写在格式要求里。第三关去掉这段格式时也认它们。 */
+export const FIELDS: readonly string[] = ['destination', 'timesPerWeek', 'lettersPerTime', 'reminders'];
+const formatted = (system: string): boolean => FIELDS.every(field => system.includes(field));
 /** 工牌上有登记单的格式：四个字段都写到了。 */
-export const hasFormat = ({ system }: GuideSituation): boolean => FIELDS.every(field => system.includes(field));
+export const hasFormat = ({ system }: GuideSituation): boolean => formatted(system);
+/** 设置里填工牌的那一栏。 */
+export const BADGE_FIELD = 'textarea[aria-label="系统提示"]';
+/** 打开“系统提示”，贴着那一栏说怎么写格式。学习者自己写：接在后面，原来的话一句不动。 */
+const FORMAT_TIP: GuideTip = {
+  at: BADGE_FIELD, title: '把格式接在后面',
+  lines: ['接在原来的话后面，另起一行。原来写的都留着。', `照抄这段就行：${COMPOSE_FORMAT}`, '写好关掉，会自动保存。'],
+  copy: COMPOSE_FORMAT, filled: element => element instanceof HTMLTextAreaElement && formatted(element.value),
+};
 const named = ({ system, staff }: GuideSituation) => staff !== '' && system.includes(staff);
 const ALL = [INPUT, SYSTEM, HISTORY, COMPOSE, MODEL, OUTPUT];
 /** 任务的编号，导入算第 1 个。问题清单和插步都按它数。 */
@@ -34,6 +44,8 @@ export const levelTwo: GuidedLevel = {
     [SYSTEM]: [{ beside: COMPOSE, side: 'left' }, { beside: INPUT, side: 'above' }, { beside: COMPOSE, side: 'above' }],
     [HISTORY]: [{ beside: COMPOSE, side: 'left' }, { beside: INPUT, side: 'below' }, { beside: COMPOSE, side: 'below' }],
   },
+  // LLM Call 的“消息列表”接的是消息组装：没介绍过组装，先不露出来。
+  newPorts: { from: BADGE, after: COMPOSE },
   shelfNote: task => task === INTRO ? '听完她怎么答，组件箱会多出新东西。' : task === BADGE ? '下一个任务会多出“历史消息”。' : '这一关就这六样。',
   problems: [
     { id: 'who', text: '她不知道自己是谁、在哪上班', appears: { after: INTRO }, solvedBy: BADGE },
@@ -43,13 +55,13 @@ export const levelTwo: GuidedLevel = {
   tasks: [
     {
       title: '先听听她怎么答', stamp: [], intro: { skip: '跳过导入' }, letter: COMPOSE_LETTERS.badge,
-      teach: '画布还是上一关的样子：客人的信直接交给 LLM Call，别的什么都没有。先跑一次，听听她怎么答。',
+      teach: '画布还是上一关的样子：客人的信直接交给 LLM Call，别的什么都没有。\n先跑一次，听听她怎么答。',
       learned: '',
       opens: [INPUT, MODEL, OUTPUT], fresh: [],
       figure: () => [],
       steps: [
         { id: 'try-badge', text: '点“运行”，听听她怎么介绍自己', hint: '这是小满的第一封信。这一次不核对，跑完就算。', trial: { key: 'badge' }, help: { does: 'run' }, done: tried('badge') },
-        { id: 'try-count', text: '换下一封，再点“运行”', hint: '您给她起的名字，这通电话里没人告诉过她。她在哪上班、该做什么，也没人说过。小满接着来了第二封：“每次寄 2 封。”', brief: '小满接着来了第二封：“每次寄 2 封。”', action: { label: '换下一封', does: 'letter' }, trial: { key: 'count', letter: COMPOSE_LETTERS.count }, help: { does: 'run' }, done: tried('count') },
+        { id: 'try-count', text: '换下一封，再点“运行”', hint: '您给她起的名字，这通电话里没人告诉过她。她在哪上班、该做什么，也没人说过。小满接着来了第二封信，先换上。', brief: '小满接着来了第二封信，先换上。', action: { label: '换下一封', does: 'letter' }, trial: { key: 'count', letter: COMPOSE_LETTERS.count }, help: { does: 'run' }, done: tried('count') },
         {
           id: 'look', text: '看看她这次收到了什么', hint: '上一封信这次没递给她。“每次 2 封”是寄去哪里，她只能猜。双击 LLM Call，点“本轮详情”：只有这一封信，没有工牌，也没有上一封信。', brief: '双击 LLM Call，点“本轮详情”，看看有没有上一封信。',
           look: { id: 'look', at: SENT, title: '只有这一封信', lines: ['没有工牌，也没有上一封信。模型这一次能看到的全部内容，叫上下文。没递进去的，它就不知道。'] },
@@ -60,7 +72,7 @@ export const levelTwo: GuidedLevel = {
     {
       title: '工牌', stamp: ['有工牌了'], run: 1, letter: COMPOSE_LETTERS.badge, keep: '放进聊天记录，去下一个任务',
       compare: { letter: 'badge', before: '加工牌之前', after: '加工牌之后' },
-      teach: '她不知道自己是谁，是因为没人告诉过她。给她一张工牌：写着她是谁、在哪上班、守什么规矩。这张工牌叫系统提示，每通电话都先递给她，再递客人的信。递的时候，每样东西前面都标着是谁的：工牌标“系统提示”，客人的信标“用户”。把这几样标好、按顺序叠起来交给 LLM Call 的组件叫消息组装。',
+      teach: '她不知道自己是谁，是因为没人告诉过她。\n给她一张工牌：写着她是谁、在哪上班、守什么规矩。这张工牌叫系统提示，每通电话都先递给她，再递客人的信。\n递的时候，每样东西前面都标着是谁的：工牌标“系统提示”，客人的信标“用户”。\n把这几样标好、按顺序叠起来交给 LLM Call 的组件叫消息组装。',
       learned: '没有系统提示，模型不知道自己是谁；有了，它每次先读到这几句，再读客人的信。',
       opens: [INPUT, SYSTEM, COMPOSE, MODEL, OUTPUT], fresh: [SYSTEM, COMPOSE],
       figure: ({ graph }) => [{ box: '工牌', on: wired(graph, badgeIn) }, { box: '客人的信', on: wired(graph, letterIn) }, { arrow: '→', on: wired(graph, badgeIn) && wired(graph, letterIn) }, { box: '消息组装', on: has(graph, COMPOSE) }, { arrow: '→', on: wired(graph, stackIn) }, { box: 'LLM Call', on: has(graph, MODEL) }, { arrow: '→', on: wired(graph, answerOut) }, { box: '回信', on: has(graph, OUTPUT) }],
@@ -68,7 +80,7 @@ export const levelTwo: GuidedLevel = {
         { id: 'add-parts', text: '放上“系统提示”和“消息组装”', hint: '组装放在 LLM Call 左边，信和工牌都先交给它。', help: { does: 'add', kinds: [SYSTEM, COMPOSE] }, done: ({ graph }) => has(graph, SYSTEM) && has(graph, COMPOSE) },
         {
           id: 'name', text: '在工牌上写她的名字', hint: `双击“系统提示”，写一句：${BADGE_LINE}`,
-          tip: { at: 'textarea[aria-label="系统提示"]', title: '写一句她是谁', lines: [`照抄这句就行：${BADGE_LINE}`, '写好关掉，会自动保存。'], copy: BADGE_LINE, filled: (element, staff) => element instanceof HTMLTextAreaElement && element.value.includes(staff) },
+          tip: { at: BADGE_FIELD, title: '写一句她是谁', lines: [`照抄这句就行：${BADGE_LINE}`, '写好关掉，会自动保存。'], copy: BADGE_LINE, filled: (element, staff) => element instanceof HTMLTextAreaElement && element.value.includes(staff) },
           help: { does: 'write', kind: SYSTEM, text: BADGE_LINE }, done: named,
         },
         { id: 'wire-badge', text: '把工牌接到组装上', hint: '系统提示的“文本”→ 消息组装的“系统提示”。', wire: badgeIn, help: { does: 'wire', wire: badgeIn }, done: ({ graph }) => wired(graph, badgeIn) },
@@ -87,7 +99,7 @@ export const levelTwo: GuidedLevel = {
     {
       title: '递聊天记录', stamp: ['记得了'], run: 2, letter: COMPOSE_LETTERS.count, keep: '放进聊天记录，去下一个任务',
       compare: { letter: 'count', before: '递记录之前', after: '递记录之后' },
-      teach: '她记不住，是因为上一封信这次没递给她。模型不记得上一通电话，想让它知道之前聊过什么，就把聊天记录一起递过去。装聊天记录的组件叫历史消息，接到组装上，排在工牌后面、新信前面。客人说过的标“用户”，她自己答过的标“模型”，正式的名字叫助手。',
+      teach: '她记不住，是因为上一封信这次没递给她。\n模型不记得上一通电话，想让它知道之前聊过什么，就把聊天记录一起递过去。\n装聊天记录的组件叫历史消息，接到组装上，排在工牌后面、新信前面。\n客人说过的标“用户”，她自己答过的标“模型”，正式的名字叫助手。',
       learned: '模型自己不记事；把聊天记录每次一起递过去，它才接得上。',
       opens: ALL, fresh: [HISTORY],
       figure: ({ graph }) => [{ box: '工牌', on: wired(graph, badgeIn) }, { box: '聊天记录', on: wired(graph, pastIn) }, { box: '新的信', on: wired(graph, letterIn) }, { arrow: '→', on: wired(graph, pastIn) }, { box: '消息组装', on: has(graph, COMPOSE) }, { arrow: '→', on: wired(graph, stackIn) }, { box: 'LLM Call', on: has(graph, MODEL) }],
@@ -117,13 +129,18 @@ export const levelTwo: GuidedLevel = {
           look: { id: 'form', at: '.letter-results .letter-answer', title: '她自己编的格式', lines: ['没人告诉过她登记单长什么样，她只能自己编。'] },
           help: { does: 'results' }, done: saw('form'),
         },
-        { id: 'format', text: '把登记单的格式写进工牌', hint: '她不知道规定格式是什么样，只能自己编。程序要直接读这份登记单，所以整段只能是 JSON，前后不能有别的字。规矩写成通用的，换一位客人还能用。下面这段可以复制，也可以点“填进工牌”。', brief: '整段只能是 JSON，规矩写成通用的。点“填进工牌”就行。', card: 'json', sample: COMPOSE_FORMAT, action: { label: '填进工牌', does: 'fill' }, help: { does: 'write', kind: SYSTEM, text: COMPOSE_FORMAT }, done: hasFormat },
+        {
+          id: 'format', text: '把登记单的格式写进工牌',
+          lead: '她不知道规定格式是什么样，只能自己编。程序要直接读这份登记单，所以整段只能是 JSON，前后不能有别的字。规矩写成通用的，换一位客人还能用。',
+          hint: '双击“系统提示”，把格式接在原来的话后面。要写的那段在旁边，可以复制。',
+          card: 'json', tip: FORMAT_TIP, help: { does: 'write', kind: SYSTEM, text: COMPOSE_FORMAT }, done: hasFormat,
+        },
         { id: 'run', text: '再点“运行”，和第一次比一比', hint: '回答整段是 JSON 才算对。', help: { does: 'run' }, done: ({ passed }) => passed },
       ],
     },
     {
       title: '换一位客人', stamp: ['记住了'], run: 'final', letter: COMPOSE_LETTERS.transfer,
-      teach: '方案不用动。聊天记录换成了这位客人的，工牌还是那一张。这封信您没见过，方案还对，才说明前面三样都做对了。',
+      teach: '方案不用动。聊天记录换成了这位客人的，工牌还是那一张。\n这封信您没见过，方案还对，才说明前面三样都做对了。',
       learned: '同一张工牌、同一个方案，换了客人和聊天记录也能用。',
       stuck: '工牌上是不是写了上一位客人的事？',
       opens: ALL, fresh: [],
@@ -149,6 +166,6 @@ export const levelTwo: GuidedLevel = {
     { id: 'repair-history', from: FORM, text: '把“历史消息”放回画布', hint: '聊天记录在它里面。', help: { does: 'add', kinds: [HISTORY] }, needed: ({ graph }) => !has(graph, HISTORY), done: () => false },
     { id: 'repair-past', from: FORM, text: '把聊天记录接回组装上', hint: '历史消息的“消息列表”→ 消息组装的“历史消息”。', wire: pastIn, help: { does: 'wire', wire: pastIn }, needed: ({ graph }) => !wired(graph, pastIn), done: () => false },
     { id: 'repair-remember-2', from: FORM, until: FORM, text: '把前面的问答放进聊天记录', hint: '前面任务的问答还没放全。点下面的按钮补上。', action: { label: '放进聊天记录', does: 'remember' }, help: { does: 'remember' }, needed: ({ history }) => history < 4, done: () => false },
-    { id: 'repair-format', from: FINAL, text: '把登记单的格式写回工牌', hint: '工牌上的格式要求不见了。点下面的按钮填回去。', sample: COMPOSE_FORMAT, action: { label: '填进工牌', does: 'fill' }, help: { does: 'write', kind: SYSTEM, text: COMPOSE_FORMAT }, needed: now => !hasFormat(now), done: () => false },
+    { id: 'repair-format', from: FINAL, text: '把登记单的格式写回工牌', hint: '工牌上的格式要求不见了。双击“系统提示”，接在原来的话后面。', tip: FORMAT_TIP, help: { does: 'write', kind: SYSTEM, text: COMPOSE_FORMAT }, needed: now => !hasFormat(now), done: () => false },
   ],
 };

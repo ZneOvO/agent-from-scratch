@@ -107,15 +107,27 @@ it('做完一个任务：顶条变绿，展开有学到了什么、再看完成�
 it('缩成顶条时，这一步的按钮就在条上，点了不展开；点条上别处才展开，展开以后按钮只在引导里', () => {
   const letters = guidedLevel('compose-messages')!, at = (task: number, change: Partial<GuideSituation> = {}) => guideView(letters, { task, finished: false }, { ...situation, graph: demoGraph('compose-messages'), connected: true, hired: true, history: 4, ...change });
   const given = props({ level: letters, view: at(1, { tried: ['badge'] }), panel: details }), ui = render(<GuideRail {...given} />);
-  expect(strip()?.textContent).toBe('导入 · 第 2 / 3 步换下一封，再点“运行”小满接着来了第二封：“每次寄 2 封。”换下一封');
+  expect(strip()?.textContent).toBe('导入 · 第 2 / 3 步换下一封，再点“运行”小满接着来了第二封信，先换上。换下一封');
   press('换下一封'); expect(given.act).toHaveBeenCalledWith('letter'); expect(overlay()).toBeNull();
   fireEvent.click(document.querySelector('.guide-strip-hint')!); expect(overlay()).toBeTruthy(); expect(strip()?.textContent).not.toContain('小满'); expect(screen.getAllByRole('button', { name: '换下一封' })).toHaveLength(1); fireEvent.click(strip()!);
-  // 写格式这一步：填进工牌、再看一眼 JSON 是什么，演示里还有“帮我做这一步”。
+  // 换好了：按钮收掉，原地写“已换好”，提示说新来的是哪封。
+  const second = letters.tasks[0]!.steps[1]!.trial!.letter!.text;
+  ui.rerender(<GuideRail {...given} view={at(1, { tried: ['badge'], letter: second })} />); expect(strip()?.textContent).toBe(`导入 · 第 2 / 3 步点“运行”，看她怎么答这一封新来的信：“${second}”已换好`); expect(screen.queryByRole('button', { name: '换下一封' })).toBeNull();
+  ui.rerender(<GuideRail {...given} view={at(1, { tried: ['badge'], letter: second })} panel={null} />); expect(document.querySelector('.guide-letter')?.textContent).toContain(second); expect(document.querySelector('li[aria-current=step]')?.textContent).toContain('已换好');
+  ui.rerender(<GuideRail {...given} view={at(1, { tried: ['badge'] })} panel={null} />); expect(document.querySelector('.guide-letter')?.textContent).not.toContain(second); expect(document.querySelector('.guide-swapped')).toBeNull();
+  // 写格式这一步：自己打开设置写，没有替他填的按钮；再看一眼 JSON 是什么，演示里还有“帮我做这一步”。
   const run = vi.fn(), format = props({ level: letters, view: guideView(letters, { task: 4, finished: false, seen: ['form'] }, { ...situation, graph: demoGraph('compose-messages'), connected: true, hired: true, history: 4, tried: ['form'], seen: ['form'] }), panel: details, help: { busy: false, run } });
-  ui.rerender(<GuideRail {...format} />); expect([...strip()!.querySelectorAll('.guide-step-actions button')].map(item => item.textContent)).toEqual(['填进工牌', 'JSON 是什么', '帮我做这一步']);
-  press('填进工牌'); expect(format.act).toHaveBeenCalledWith('fill'); press('JSON 是什么'); expect(format.showCard).toHaveBeenCalledWith('json'); press('帮我做这一步'); expect(run).toHaveBeenCalledOnce();
+  ui.rerender(<GuideRail {...format} />); expect([...strip()!.querySelectorAll('.guide-step-actions button')].map(item => item.textContent)).toEqual(['JSON 是什么', '帮我做这一步']);
+  press('JSON 是什么'); expect(format.showCard).toHaveBeenCalledWith('json'); press('帮我做这一步'); expect(run).toHaveBeenCalledOnce();
   // 要存聊天记录的任务，做完只有一个按钮。
   ui.rerender(<GuideRail {...props({ level: letters, view: at(2, { passed: true, seen: ['look'] }), panel: details })} />); expect([...strip()!.querySelectorAll('.guide-step-actions button')].map(item => item.textContent)).toEqual(['放进聊天记录，去下一个任务']);
+});
+it('先讲的一段分成几小段，一段一个 p，全都展开着；翻回去看也一样', () => {
+  const letters = guidedLevel('compose-messages')!, now = { ...situation, graph: demoGraph('compose-messages'), connected: true, hired: true, history: 4 };
+  const said = () => [...document.querySelectorAll('.guide-teach')[0]!.querySelectorAll('p')].map(item => item.textContent), written = (task: number) => letters.tasks[task - 1]!.teach.split('\n');
+  render(<GuideRail {...props({ level: letters, view: guideView(letters, { task: 3, finished: false }, now) })} />);
+  expect(said()).toEqual(written(3)); expect(said().length).toBeGreaterThan(2); expect(document.querySelector('.guide-teach details')).toBeNull();
+  press('1 工牌'); expect(said()).toEqual(written(2));
 });
 it('卡住了，要点的按钮也在顶条上', () => {
   const given = props({ trouble: bad, panel: details }); render(<GuideRail {...given} />); press('打开 LLM Call 的设置'); expect(given.fix).toHaveBeenCalledWith('connection'); expect(overlay()).toBeNull();
