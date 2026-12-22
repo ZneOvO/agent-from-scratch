@@ -763,7 +763,10 @@ function WorkbenchView(p: ViewProps) {
   // 进入有新组件的任务，剧情放完先一个组件一页介绍它（访谈记录意见 5）。看完，新组件在组件箱里闪一下。
   const intros = useComponentIntros({ due: guided && guided.view.at >= 0 ? guided.view.task.meet ?? guided.view.task.fresh : [], ready: !p.tutorialBlocked && !reading && !settings && !p.locked && !scenes.open, agent: number === 1 && guided?.view.number === 1 && guided.view.at >= 0, ports: kind => teachingIntroPorts(kind, portsShown) });
   // 这一关新教的端口，介绍过要接的组件才在画布上露出来（第二关的“消息列表”）。
-  const portsShown = guided ? portLevel(guided.level, number, guided.view.number, intros.met) : number;
+  // 第四关的执行端口要等看到“先后得您来定”；画布上已经接着执行线、或者这个任务通过了，就一直在。
+  const portsShown = guided ? portLevel(guided.level, number, guided.view.number, intros.met, {
+    refused: guided.progress.refused === true, wired: p.draft.graph.edges.some(edge => edge.kind === 'control'), passed: p.catalog.teaching.completedRounds >= 1 || p.historicalCompletion !== null,
+  }) : number;
   const guideCard = <div className="workbench-guide" data-open={guideOpen}>
     <span className="workbench-guide-stage" title={taskContext}>{stageAt}/{stageTotal}</span>
     {guideOpen && <div className="workbench-guide-text"><strong title={goals[number - 1]}>{goals[number - 1]}</strong><span title={hint}>{hint}</span></div>}
@@ -876,8 +879,17 @@ function WorkbenchView(p: ViewProps) {
   const shownDiagnostics = guided && p.selection?.phase !== 'not-started' ? quantityDiagnostics : visibleDiagnostics;
   // 前后对照：这封信先前跑过的那次，和这一次。先前那次就是这一次的话不对照。
   const compareSpec = guided?.view.task.compare, comparedLetter = guided?.view.task.letter?.text;
-  const before = compareSpec ? trialRun(p.draft.teachingState, compareSpec.letter) : null;
-  const compare = compareSpec && outputRun && before?.runId !== outputRun.runId && (outputRun.target.kind !== 'teaching' || !comparedLetter || outputRun.target.currentInput === comparedLetter) ? { before: compareSpec.before, after: compareSpec.after, was: before?.text ?? null, missing: compareSpec.missing ?? '导入时没试', ...(compareSpec.empty ? { empty: compareSpec.empty } : {}) } : undefined;
+  // 先前那次可能是在前面的关跑的（第四关任务 1 拿第三关没查资料那次来比）：去那一关的草稿里取。
+  const compareFrom = compareSpec?.from, [earlierState, setEarlierState] = useState<{ level: string; state: JsonObject } | null>(null);
+  useEffect(() => {
+    if (!compareFrom) return;
+    let left = false;
+    void p.store.load(p.workspaceId, compareFrom).then(value => { if (!left) setEarlierState({ level: compareFrom, state: value?.teachingState ?? {} }); }, () => undefined);
+    return () => { left = true; };
+  }, [compareFrom, p.workspaceId]);
+  const comparedState = !compareFrom ? p.draft.teachingState : earlierState?.level === compareFrom ? earlierState.state : {};
+  const before = compareSpec ? trialRun(comparedState, compareSpec.letter) : null;
+  const compare = compareSpec && outputRun && before?.runId !== outputRun.runId && (outputRun.target.kind !== 'teaching' || !comparedLetter || outputRun.target.currentInput === comparedLetter) ? { before: compareSpec.before, after: compareSpec.after, was: before?.text ?? null, missing: compareSpec.missing ?? '导入时没试', ...(compareSpec.empty ? { empty: compareSpec.empty } : {}), ...(compareSpec.source ? { source: compareSpec.source } : {}) } : undefined;
   const answerModel = outputRun?.method.canonicalSolution.bindings.find(b => b.kind === 'model')?.model ?? null;
   const doneLast = Boolean(guided && !guided.level.tasks[guided.view.number]), nextLevel = `进入第${'一二三四五'[number]}关`;
   const doneDialog = guided && doneTask && doneReady && <TaskDoneDialog title={doneLast ? '这一关通关了' : `${taskName(guided.level, doneNumber)} 完成`} stamp={doneTask.stamp} last={doneLast} learned={doneTask.learned} onward={{ label: onwardLabel(guided.level, doneNumber, nextLevel), run: guideOnward }} {...(doneLast ? { lead: <AgentProgress level={number} /> } : {})}

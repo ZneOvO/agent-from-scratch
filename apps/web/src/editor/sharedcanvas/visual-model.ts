@@ -29,8 +29,8 @@ const appearances: Record<string, { shape: ComponentShape; tone: ComponentTone; 
   'llm.call': { shape: 'model', tone: 'control', caption: '把消息发给模型，拿回回答' },
   'tools.define': { shape: 'tool', tone: 'tool', caption: '工具用途与参数' },
   'tools.execute': { shape: 'tool', tone: 'tool', caption: '执行模型的工具请求' },
-  'messages.appendToolResults': { shape: 'memory', tone: 'result', caption: '带着真实结果回来' },
-  'history.loop': { shape: 'memory', tone: 'result', caption: '保存循环中的消息' },
+  'messages.appendToolResults': { shape: 'memory', tone: 'result', caption: '收好这一圈新添的消息' },
+  'history.loop': { shape: 'memory', tone: 'result', caption: '每一圈把新的接在后面' },
   'history.read': { shape: 'memory', tone: 'result', caption: '每一圈送出最新的消息' },
   'branch.tools': { shape: 'branch', tone: 'tool', caption: '有请求 / 无请求' },
   output: { shape: 'output', tone: 'result', caption: '显示最后的结果' },
@@ -58,8 +58,8 @@ export function componentTitle(kind: string) { return TEACHING_COMPONENTS.find(c
 /** The level that first teaches a data port. Earlier levels hide it unless a wire already uses it,
  * so a learner meets each port when the level explains it. Unlisted ports show from level one. */
 const portLevels: Record<string, Record<string, number>> = {
-  'llm.call': { 'input:messages': 2, 'input:tools': 2.5, 'output:toolRequests': 3, 'output:response': 4 },
-  output: { 'input:toolResults': 3, 'input:messages': 4 },
+  'llm.call': { 'input:messages': 2, 'input:tools': 2.5, 'output:toolRequests': 3, 'output:response': 3.5 },
+  output: { 'input:toolResults': 3 },
 };
 export function portTaught(kind: string, port: Pick<CanvasPort, 'direction' | 'name'>, level?: number) {
   return level === undefined || (portLevels[kind]?.[`${port.direction}:${port.name}`] ?? 1) <= level;

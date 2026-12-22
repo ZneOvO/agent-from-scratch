@@ -30,7 +30,7 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
     gives: [
       { port: 'text', text: '模型的回答。' },
       { port: 'toolRequests', text: '模型填好的借阅单，也叫工具请求。' },
-      { port: 'response', text: '模型这次回话的原样，历史回传要用它。' },
+      { port: 'response', text: '模型这次回话的原样，本轮新增上下文要用它。' },
     ],
   },
   'input.current': {
@@ -46,7 +46,6 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
     takes: [
       { port: 'text', text: '要寄出去的回信。' },
       { port: 'toolResults', text: '取回来的资料，原样给客人看。' },
-      { port: 'messages', text: '整叠消息，最后一条就是回信。' },
     ],
     gives: [],
     givesNone: '不往下交。结果显示在右边。',
@@ -92,14 +91,13 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   },
   // 第四关
   'messages.appendToolResults': {
-    title: '历史回传',
-    like: '把她填的单子和取回的资料，按顺序接在原来那叠消息后面，再递回她手上。资料回到她手上，她才看得到。',
+    title: '本轮新增上下文',
+    like: '收件夹。这一圈新添了什么，先收在一起：她填的单子，和跑腿的取回的资料。这里的“本轮”，说的是转的这一圈。',
     takes: [
-      { port: 'messages', text: '原来那叠消息。' },
       { port: 'response', text: '她这次回话的原样，里面有她填的单子。' },
       { port: 'results', text: '跑腿的取回来的资料。' },
     ],
-    gives: [{ port: 'messages', text: '接好资料的新一叠消息。' }],
+    gives: [{ port: 'messages', text: '这一圈新添的几条，交给循环历史。' }],
   },
   'branch.tools': {
     title: '是否有工具请求',
@@ -112,13 +110,13 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   },
   'history.loop': {
     title: '循环历史',
-    like: '每一圈递给她的那叠消息。头一回给原来的消息，以后每圈给接上资料的新一叠。',
+    like: '一叠越放越厚的消息，每次打电话都整叠递给她。她只看得到这一叠，这一叠就叫上下文。',
     takes: [
-      { port: 'initial', text: '第一圈用的原来那叠消息。' },
-      { port: 'update', text: '接上资料以后的新一叠。' },
+      { port: 'initial', text: '第一圈要给她的消息。' },
+      { port: 'update', text: '这一圈新添的几条，接在后面，前面的不动。' },
       { port: 'repeat', text: '执行线回到这里，就再转一圈。' },
     ],
-    gives: [{ port: 'messages', text: '这一圈要递给她的消息。' }],
+    gives: [{ port: 'messages', text: '接好的一整叠，交给 LLM Call。' }],
   },
   // 第五关
   'session.save': {

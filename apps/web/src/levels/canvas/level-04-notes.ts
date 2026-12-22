@@ -1,4 +1,4 @@
-// 第四关引导卡里从运行记录摘出来的话：导入第 2 步摘“见另一份”那一段，任务 3 第 2 步摘三行并排。
+// 第四关引导卡里从运行记录摘出来的话：导入第 2 步摘“见另一份”那一段，任务 2 第 2 步摘三行并排。
 // 都从这次运行的记录里取，不是写死的；摘不到就不写。细案见 docs/plans/browser-only/level-04-redesign-spec.md 第六节。
 import type { ExecutionEvidence } from '@agent-learning/contracts';
 import type { GuideNote } from './guide';
@@ -29,7 +29,7 @@ export function referenceNote(record: ExecutionEvidence | null | undefined): Gui
 }
 
 /**
- * 任务 3 第 2 步：信里给的、前一次取回的资料里写着的、后一次她填的单子，三行并排。
+ * 任务 2 第 2 步：信里给的、前一次取回的资料里写着的、后一次她填的单子，三行并排。
  * 找的是头一张“网址来自先前取回的资料”的单子；平常就是第 2 次那张。找不到（她没顺着查）就不写。
  */
 export function followNote(record: ExecutionEvidence | null | undefined, letter: { name: string; url: string }): GuideNote | null {

@@ -28,9 +28,15 @@ afterEach(cleanup);
 it('引导、运行结果、完成弹窗里的来信：开头那段格式要求收在“附：资料卡格式”里，默认不展开，点开是全文；没有这段的信照原样', () => {
   const { text, format } = guidedLevel('build-loop')!.tasks.at(-1)!.letter!; expect(text.startsWith(format!)).toBe(true);
   const ui = render(<GuestLetterText label="来信" text={text} format={format} />), fold = () => document.querySelector('details');
-  expect(document.querySelector('.letter-asked')?.textContent).toBe(`来信：${text.slice(format!.length)}`); expect(document.querySelector('.letter-asked')?.textContent).toContain('我下个月搬家');
+  expect(document.querySelector('.letter-asked')?.textContent).toBe(`来信：${text.slice(format!.length).trimStart()}`); expect(document.querySelector('.letter-asked')?.textContent).toContain('我下个月搬家');
   expect(fold()!.open).toBe(false); expect(fold()!.querySelector('summary')?.textContent).toBe('附：资料卡格式'); expect(fold()!.querySelector('p')?.textContent).toBe(format);
   ui.rerender(<GuestLetterText label="您的信" text="你好" format={format} />); expect(document.querySelector('.letter-asked')?.textContent).toBe('您的信：你好'); expect(fold()).toBeNull();
+});
+it('第四关任务 1 十四步分五段：段名写在每段第一步上面，编号还是一路数下去；别的关没有段名', () => {
+  const four = guidedLevel('build-loop')!, steps = () => [...document.querySelectorAll<HTMLElement>('.guide-steps > li')];
+  const ui = render(<GuideRail {...props({ level: four, view: guideView(four, { task: 2, finished: false }, { ...situation, graph: demoGraph('call-tools'), connected: true, hired: true, tool: true }) })} />);
+  expect(steps()).toHaveLength(14); expect(steps().flatMap((item, index) => item.hasAttribute('data-section') ? [[index + 1, item.querySelector('.guide-section')!.textContent]] : [])).toEqual([[1, '放上组件'], [2, '让资料回到她手上'], [7, '出口换成回信'], [9, '排先后'], [13, '跑一次']]);
+  ui.rerender(<GuideRail {...props()} />); expect(document.querySelector('.guide-section')).toBeNull();
 });
 it('引导展开着盖住详情时点“帮我做这一步”，先收回去：不然详情在底下打开了也看不见', () => {
   const run = vi.fn(); render(<GuideRail {...props({ panel: details, help: { run, busy: false } })} />); fireEvent.click(toggle()!); expect(overlay()).toBeTruthy();

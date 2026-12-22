@@ -44,6 +44,18 @@ describe('canvas workspace transaction barrier', () => {
     await store.save(workspace, 'b', draft); await expect(store.flush()).rejects.toThrow('仍有草稿');
     put.mockRestore(); await store.save(workspace, 'a', draft); await expect(store.flush()).resolves.toBeUndefined();
   });
+  it('主动放弃的那次保存只告诉叫它的人：草稿没被动过，后面的读、写和 flush 照常；真写不进去的照样拦着', async () => {
+    const store = new CanvasWorkspaceStore(), workspace = crypto.randomUUID(), kept = newCanvasLearningDraft(officialConnection(), 'kept');
+    await store.save(workspace, 'a', kept);
+    const dropped = expect(store.save(workspace, 'a', { ...kept, currentInput: 'dropped' }, () => false)).rejects.toThrow('草稿或运行锁已变化，未保存旧配置。');
+    // 紧跟着就 flush、就读：放弃的那次还在排队。
+    const settled = Promise.all([expect(store.flush()).resolves.toBeUndefined(), store.load(workspace, 'a')]); await dropped; expect((await settled)[1]?.currentInput).toBe('kept');
+    await store.save(workspace, 'a', { ...kept, currentInput: 'next' }); await expect(store.flush()).resolves.toBeUndefined(); expect((await store.load(workspace, 'a'))?.currentInput).toBe('next');
+    // 先有一次真没写进去，再放弃一次：没存上的还是没存上。
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw new DOMException('fixture disk failure', 'QuotaExceededError'); });
+    await expect(store.save(workspace, 'a', kept)).rejects.toThrow(); put.mockRestore();
+    await expect(store.save(workspace, 'a', kept, () => false)).rejects.toThrow('未保存旧配置'); await expect(store.flush()).rejects.toThrow('仍有草稿');
+  });
   it('rejects credentials and runtime identity in all persisted source maps, not just the current selection', () => {
     const store = new CanvasWorkspaceStore(), value = newCanvasLearningDraft(officialConnection(), '');
     const selection = { connection: officialConnection(), preference: { savedConnectionId: null, autoRestore: false }, generation: 3 };

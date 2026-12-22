@@ -90,7 +90,7 @@
 .guide-letter-tag { padding:0 6px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); background:var(--bg-surface); }
 .guide-letter-format { margin-top:6px; color:var(--ink-muted); font-size:12px; }
 .guide-letter-format summary { cursor:pointer; }
-.guide-letter-format p { margin:4px 0 0; }
+.guide-letter-format p { margin:4px 0 0; white-space:pre-line; overflow-wrap:anywhere; }
 .guide-teach { margin-bottom:12px !important; color:var(--ink-2); }
 /* 按意思分的小段，中间空开，一眼看得出有几件事。 */
 .guide-teach p + p { margin-top:8px; }
@@ -103,6 +103,8 @@
 /* 步骤 */
 .guide-steps { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
 .guide-steps li { display:flex; gap:10px; padding:6px 8px; border-radius:var(--radius-md); color:var(--ink-muted); }
+.guide-steps li[data-section] { flex-wrap:wrap; }
+.guide-steps .guide-section { flex:1 0 100%; margin:4px 0 -4px; color:var(--ink-muted); font-size:12px; font-weight:600; }
 .guide-steps li > i { display:grid; place-items:center; flex:none; width:20px; height:20px; margin-top:1px; border:1.5px solid var(--line-strong); border-radius:50%; font-size:11px; font-style:normal; }
 .guide-steps li > div { flex:1; min-width:0; }
 .guide-steps strong { font-weight:400; }

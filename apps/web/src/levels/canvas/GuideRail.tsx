@@ -130,7 +130,8 @@ function GuideBody(p: GuideRailProps) {
       <Figure parts={view.figure} />
       <ol className="guide-steps">{view.steps.map(({ step, done: ticked, note, swapped }, index) => {
         const now = index === view.at, hint = demo?.active && step.demoHint || step.hint;
-        return <li key={step.id} ref={now ? current : null} data-state={ticked ? 'done' : now ? 'now' : 'later'} {...(now ? { 'aria-current': 'step' as const } : {})}>
+        return <li key={step.id} ref={now ? current : null} data-state={ticked ? 'done' : now ? 'now' : 'later'} {...(step.section ? { 'data-section': true } : {})} {...(now ? { 'aria-current': 'step' as const } : {})}>
+          {step.section && <span className="guide-section">{step.section}</span>}
           <i aria-hidden="true">{ticked ? <Icon name="check" size={12} /> : index + 1}</i>
           <div>{now && step.lead && <p className="guide-step-lead">{named(step.lead)}</p>}<strong>{named(step.text)}</strong>{ticked && <span className="guide-ticked">（做到了）</span>}
             {note && <StepNote note={note} />}

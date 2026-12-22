@@ -272,6 +272,19 @@ it('“消息列表”晚点出现：先照第一关的样子，出现时卡片�
   // 已经接上线的，不会因为翻回前面而藏起来。
   value.graph = { ...value.graph, edges: [...value.graph.edges.filter(edge => edge.to.nodeId !== call), { id: 'stack', kind: 'data', from: { nodeId: value.graph.nodes[0]!.id, port: 'text' }, to: { nodeId: call, port: 'messages' } }] }; view.rerender(ui(1)); expect(port()).toBeTruthy();
 });
+it('执行端口讲到才露面：没讲到时端口、“显示执行端口”勾选框和“方的端口”那句都没有，点“执行”也不露；讲到了都出来，还能自己收起；第一到三关一直没有', () => {
+  const value: CanvasDocument = demoDraft('canvas', 'build-loop'), node = value.graph.nodes.find(item => item.kind === 'llm.call')!.id;
+  // 执行线先拿掉：接着线的端口怎样都看得见。
+  value.graph = { ...value.graph, edges: value.graph.edges.filter(edge => edge.kind !== 'control') };
+  const ui = (portLevel?: number, level: 3 | 4 = 4) => <TeachingCanvas {...value} documentKey="controls" level={level} {...(portLevel ? { portLevel } : {})} onChange={() => {}} />, view = render(ui(3));
+  const port = () => view.queryByLabelText(`${node} 输入 enter`), box = () => view.queryByLabelText('显示执行端口'), tip = () => view.container.querySelector('.canvas-shelf-tip')!.textContent!;
+  const hidden = () => { expect(port()).toBeNull(); expect(box()).toBeNull(); expect(tip()).not.toContain('方的端口'); };
+  hidden(); fireEvent.click(view.getByRole('button', { name: '执行' })); hidden(); fireEvent.click(view.getByRole('button', { name: '全部' }));
+  view.rerender(ui(3.5)); hidden();
+  view.rerender(ui(4)); expect(port()).toBeTruthy(); expect((box() as HTMLInputElement).checked).toBe(true); expect(tip()).toContain('方的端口接执行线');
+  fireEvent.click(box()!); expect(port()).toBeNull(); expect(box()).toBeTruthy(); fireEvent.click(box()!); expect(port()).toBeTruthy();
+  view.rerender(ui()); expect(port()).toBeTruthy(); view.rerender(ui(undefined, 3)); hidden();
+});
 it.each(['compose-messages', 'call-tools', 'build-loop'])('%s：点一下“消息组装”，它落在 LLM Call 左边，右边的让开；撤销一次全都还原；自己拖上去的不挪别人', levelId => {
   let value: CanvasDocument = levelOneRow(); value.editorState.edgeCurves = { answer: [{ x: 640, y: 60 }], old: [{ x: 300, y: 60 }] };
   const before = structuredClone(value), component = () => <TeachingCanvas {...value} documentKey="room" level={4} placements={guidedLevel(levelId)!.placements} onChange={next => { value = next; }} />;
