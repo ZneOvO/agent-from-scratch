@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { NonSensitiveObjectSchema, NonSensitiveJsonSchema, LevelManifestSchema, ModelResponseSchema, NEW_MODEL_OUTPUT_TOKENS, TOOL_LOOP_ADJUSTABLE_MODEL_CALLS, TOOL_LOOP_FIXED_LIMITS, TOOL_LOOP_VERSION, toolLoopLimits, measureContextCodePoints } from '@agent-learning/contracts';
+import { CANVAS_VERSION, NonSensitiveObjectSchema, LevelManifestSchema, ModelResponseSchema, NEW_MODEL_OUTPUT_TOKENS, TOOL_LOOP_ADJUSTABLE_MODEL_CALLS, TOOL_LOOP_FIXED_LIMITS, toolLoopLimits, measureContextCodePoints } from '@agent-learning/contracts';
 import type { BuildRules, FixedInput, InputRef, NodeSpec, RunPurpose, SolutionSpec, TeachingContent } from '@agent-learning/contracts';
 import { EMPTY_ENDPOINT, EMPTY_MODEL, ref } from './connect-model';
 import { normalizeTaskUrl, TOOL_PARAMETERS, webpageDeclaration } from './call-tools';
@@ -35,39 +35,44 @@ const state = (key: string): InputRef => ({ kind: 'state', key });
 const input = (path: string[]): InputRef => ({ kind: 'input', path });
 const node = (id: string, kind: string, config: NodeSpec['config'], inputs: NodeSpec['inputs'] = {}, version = '1.0.0'): NodeSpec => ({ id, kind, version, config, inputs });
 const edge = (from: string, to: string, exit = 'next') => ({ from, exit, to });
-const modelConfig = (): NodeSpec['config'] => NonSensitiveObjectSchema.parse({ bindingId: 'model', maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, tools: [webpageDeclaration()], requiredCapabilities: ['streaming', 'toolCalls'] });
+/** 循环里存着的两份：整叠消息，和这一圈新添的几条。 */
+const HISTORY = 'loop.messages', ROUND = 'loop.round';
 /**
- * 旧版本组件搭的循环，两轮同一副骨架：起点已经接好，回传和绕回去的线留给学习者。
- * 第五关以后的几个包和测试还从它往下搭，组件版本照旧。
+ * 起步骨架，两轮同一副，和学习者在画布上搭的是一个形状：一处叫模型，新添的几条放在“本轮新增上下文”里。
+ * 起点已经接好；往里加哪两样、有没有请求各往哪走、转回来的线，留给学习者。
  */
 export function buildLoopSkeleton(): SolutionSpec {
-  return { schemaVersion: '1.0.0', entryAgentId: 'main', bindings: [{ bindingId: 'model', kind: 'model', endpoint: EMPTY_ENDPOINT, model: EMPTY_MODEL, options: {} }, { bindingId: 'webpage', kind: 'tool', tool: 'read_webpage', version: '1.0.0', schema: structuredClone(TOOL_PARAMETERS) }], agents: [{ id: 'main', role: 'main', flow: { entryNodeId: 'messages', nodes: [
+  const canvas = (id: string, kind: string, config: object = {}, inputs: NodeSpec['inputs'] = {}) => node(id, kind, NonSensitiveObjectSchema.parse(config), inputs, CANVAS_VERSION);
+  return { schemaVersion: '1.0.0', entryAgentId: 'main', bindings: [{ bindingId: 'model', kind: 'model', endpoint: EMPTY_ENDPOINT, model: EMPTY_MODEL, options: {} }, { bindingId: 'webpage', kind: 'tool', tool: 'read_webpage', version: '1.0.0', schema: structuredClone(TOOL_PARAMETERS) }], agents: [{ id: 'main', role: 'main', flow: { entryNodeId: 'initialize', nodes: [
     node('messages', 'messages.build', { mode: 'provided', autoHistory: true }, { messages: input(['messages']) }),
-    node('call', 'llm.call', modelConfig(), { messages: state('loop.messages') }),
-    node('requests', 'tools.requests', {}, { response: state('loop.response') }, TOOL_LOOP_VERSION),
-    node('execute', 'tools.execute', { bindings: [{ name: 'read_webpage', bindingId: 'webpage', parameters: NonSensitiveJsonSchema.parse(TOOL_PARAMETERS) }] }, { response: state('loop.response'), requests: output('requests', 'requests') }, TOOL_LOOP_VERSION),
-    node('append', 'messages.appendToolResults', {}, { messages: state('loop.messages'), response: state('loop.response'), results: output('execute', 'results') }, TOOL_LOOP_VERSION),
-    node('finish', 'finish', {}, { value: state('loop.response') }),
-    node('initialize', 'state.write', { key: 'loop.messages', operation: 'set' }, { value: output('messages', 'messages') }),
-    node('response.first', 'state.write', { key: 'loop.response', operation: 'set' }, { value: output('call', 'response') }),
-    node('continue', 'llm.call', modelConfig()),
-    node('response.next', 'state.write', { key: 'loop.response', operation: 'set' }, { value: output('continue', 'response') }),
-    node('has-requests', 'branch', { predicate: { kind: 'countCompare', input: 'value', operator: 'eq', value: 0 } }),
-    node('save-history', 'state.write', { key: 'loop.messages', operation: 'set' })
-  ], edges: [edge('messages', 'initialize'), edge('initialize', 'call'), edge('call', 'response.first'), edge('response.first', 'requests'), edge('execute', 'append'), edge('continue', 'response.next'), edge('response.next', 'requests')] } }] };
+    canvas('definitions', 'tools.define', { tools: [webpageDeclaration()] }),
+    node('initialize', 'state.write', { key: HISTORY, operation: 'set' }, { value: output('messages', 'messages') }),
+    node('empty', 'state.write', { key: ROUND, operation: 'set' }, { value: { kind: 'constant', value: [] } }),
+    canvas('history', 'history.read', { key: HISTORY, operation: 'set' }, { messages: state(HISTORY) }),
+    canvas('round', 'round.context', { key: ROUND, operation: 'set' }, { messages: state(ROUND) }),
+    canvas('call', 'llm.call', { bindingId: 'model', maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, tools: [], requiredCapabilities: ['streaming', 'toolCalls'] }, { messages: output('history', 'messages'), tools: output('definitions', 'tools') }),
+    canvas('said', 'round.append', { key: ROUND, operation: 'append' }),
+    canvas('has-requests', 'branch.tools', {}, { toolRequests: output('call', 'toolRequests') }),
+    canvas('execute', 'tools.execute', { bindings: [{ name: 'read_webpage', bindingId: 'webpage', parameters: TOOL_PARAMETERS }] }, { toolRequests: output('call', 'toolRequests') }),
+    canvas('got', 'round.append', { key: ROUND, operation: 'append' }),
+    node('save-history', 'state.write', { key: HISTORY, operation: 'append' }, { value: output('round', 'messages') }),
+    node('finish', 'finish', {}, { value: output('call', 'response') })
+  ], edges: [edge('initialize', 'empty'), edge('empty', 'history'), edge('history', 'call'), edge('call', 'said'), edge('said', 'has-requests'), edge('execute', 'got')] } }] };
 }
-const capabilities = ['messages.build', 'llm.call', 'state.write', 'branch', 'finish'].map(ref).concat(['tools.requests', 'tools.execute', 'messages.appendToolResults', 'tool.loop'].map(id => ({ id, version: TOOL_LOOP_VERSION })));
+const capabilities = [
+  ...['messages.build', 'llm.call', 'state.write', 'branch', 'finish'].map(ref),
+  ...['tools.define', 'history.read', 'round.context', 'round.append', 'llm.call', 'branch.tools', 'tools.execute'].map(id => ({ id, version: CANVAS_VERSION })),
+];
 export function buildLoopRules(maxModelCalls = 4): BuildRules {
-  const skeleton = buildLoopSkeleton();
   const editableSlots: BuildRules['editableSlots'] = [
     ...['endpoint', 'model', 'options'].map(key => ({ slotId: `model-${key}`, path: ['bindings', '0', key], label: '模型配置', control: 'binding' as const })),
     { slotId: 'tool-schema-description', path: ['bindings', '1', 'schema', 'properties', 'url', 'description'], label: 'url 说明', control: 'textarea' },
-    ...skeleton.agents[0]!.flow.nodes.filter(item => item.kind === 'llm.call').flatMap(item => [ { slotId: `${item.id}-tool-description`, nodeId: item.id, path: ['config', 'tools', '0', 'function', 'description'], label: '工具用途', control: 'textarea' as const }, { slotId: `${item.id}-url-description`, nodeId: item.id, path: ['config', 'tools', '0', 'function', 'parameters', 'properties', 'url', 'description'], label: 'url 说明', control: 'textarea' as const } ]),
+    { slotId: 'tool-description', nodeId: 'definitions', path: ['config', 'tools', '0', 'function', 'description'], label: '工具用途', control: 'textarea' },
+    { slotId: 'url-description', nodeId: 'definitions', path: ['config', 'tools', '0', 'function', 'parameters', 'properties', 'url', 'description'], label: 'url 说明', control: 'textarea' },
     { slotId: 'executor-description', nodeId: 'execute', path: ['config', 'bindings', '0', 'parameters', 'properties', 'url', 'description'], label: '执行参数说明', control: 'textarea' },
     { slotId: 'auto-history', nodeId: 'messages', path: ['config', 'autoHistory'], label: '普通问答自动历史', control: 'toggle' },
-    ...['continue', 'has-requests', 'save-history'].map(id => ({ slotId: `${id}-data`, nodeId: id, path: ['inputs'], label: '循环数据线', control: 'flow' as const })),
-    { slotId: 'loop-control', path: ['agents', '0', 'flow', 'edges'], label: '循环控制线', control: 'flow' },
-    { slotId: 'loop-predicate', nodeId: 'has-requests', path: ['config', 'predicate'], label: '是否包含工具请求', control: 'json' }
+    ...['said', 'got'].map(id => ({ slotId: `${id}-data`, nodeId: id, path: ['inputs'], label: '循环数据线', control: 'flow' as const })),
+    { slotId: 'loop-control', path: ['agents', '0', 'flow', 'edges'], label: '循环控制线', control: 'flow' }
   ];
   return { availableCapabilities: capabilities, editableSlots, limits: toolLoopLimits(maxModelCalls), adjustableModelCalls: TOOL_LOOP_ADJUSTABLE_MODEL_CALLS, allowedBindingKinds: ['model', 'tool'], allowedTools: [ref('read_webpage')], maxAgents: 1 };
 }
@@ -96,15 +101,15 @@ export function knowledgeCardsForDisplay(cards: KnowledgeCards['cards'], pages: 
 }
 export const buildLoopLevel = LevelManifestSchema.parse({ id: 'build-loop', version: '1.0.0', contractVersion: '1.0.0', title: '搭建循环', prerequisites: ['call-tools'],
   teaching: { objective: '显式回传工具消息，并依据模型请求控制循环', instructions: ref('build-loop-guide'), hints: [ref('build-loop-hint-1'), ref('build-loop-hint-2'), ref('build-loop-hint-3')], firstVisitPrompt: '模型如何看到工具结果，何时继续、何时结束？' },
-  starter: { template: buildLoopSkeleton(), imports: [{ fromLevelId: 'call-tools', select: 'modelBindings', capabilityRefs: [] }, { fromLevelId: 'call-tools', select: 'messageStructure', capabilityRefs: [] }, { fromLevelId: 'call-tools', select: 'capabilities', capabilityRefs: [ref('tools.requests'), ref('tools.execute')] }] },
+  starter: { template: buildLoopSkeleton(), imports: [{ fromLevelId: 'call-tools', select: 'modelBindings', capabilityRefs: [] }, { fromLevelId: 'call-tools', select: 'messageStructure', capabilityRefs: [] }, { fromLevelId: 'call-tools', select: 'capabilities', capabilityRefs: [{ id: 'tools.execute', version: CANVAS_VERSION }] }] },
   authoring: { view: { kind: 'build-loop', version: '1.0.0' }, rules: buildLoopRules(6) },
   challenge: { goal: '信里只给一份资料的网址，顺着资料里写的网址读到第二份，输出两张正确资料卡', restrictions: ['第一轮只有教学，第二轮一次运行即评测，不额外评分模型调用', '两卡按 sourceUrl 区分；转寄单要在搬家前 2 天交，不能托人代交，续办一次 2 元，过了期不能续办；notes 非空', '模型调用默认 4，可调 2–6；一次运行工具总处理最多 4', `单模型最多 ${TOOL_LOOP_FIXED_LIMITS.modelTimeoutMs / 1000} 秒没有新内容/${TOOL_LOOP_FIXED_LIMITS.maxOutputTokens} tokens，单工具 ${TOOL_LOOP_FIXED_LIMITS.toolTimeoutMs / 1000} 秒，整体 ${TOOL_LOOP_FIXED_LIMITS.maxDurationMs / 1000} 秒；完整 wire messages ${TOOL_LOOP_FIXED_LIMITS.maxContextCodePoints} code points，超限不裁剪`, '正文 HTTP/Readability 完整回传；模型自述、跨 run 证据、旧教学来源不能替代本次读取'], limits: toolLoopLimits(6) },
-  scenario: ref('build-loop-input'), evaluator: ref('build-loop-cards'), evaluation: { trials: 1, requiredSuccesses: 1 }, rewards: [{ id: 'messages.appendToolResults', version: TOOL_LOOP_VERSION }, ref('state.write'), ref('branch'), { id: 'tool.loop', version: TOOL_LOOP_VERSION }], allowedPurposes: ['teaching', 'evaluation'] });
-export const buildLoopTeaching: TeachingContent = { ...ref('build-loop-guide'), title: '从回传到自动循环', images: [], markdown: `# 两轮搭建真实循环\n两轮用同一副骨架：起点已经接好，工具结果由 append 接在原来的消息后面，保留原助手工具请求 ID。选择“模型响应是否包含工具请求”，连接有请求→执行→回传→保存→继续，无请求→结束。第一轮是寄厚信的信：她取一次《寄信须知》，绕回去再写回信。第二轮是续办的信：信里只给一份资料的网址，第二份的网址写在第一份里。\n模型上限默认4，仅允许2–6；一次运行工具总处理4。完整 wire messages ${TOOL_LOOP_FIXED_LIMITS.maxContextCodePoints} Unicode code points，输出${TOOL_LOOP_FIXED_LIMITS.maxOutputTokens}tokens，单模型${TOOL_LOOP_FIXED_LIMITS.modelTimeoutMs / 1000}秒、工具${TOOL_LOOP_FIXED_LIMITS.toolTimeoutMs / 1000}秒、整体${TOOL_LOOP_FIXED_LIMITS.maxDurationMs / 1000}秒。依据 n01 的真实两页测量配置，不静默裁剪。\n第二轮完整 JSON 必须一份资料一张卡，有非空 notes 和四个准确答案。卡片标题取可信网页标题；失败可手动重试新任务，旧轨迹保留。只有第二轮正式 evaluation 产生通关结果，同次判定不再调用模型。` };
+  scenario: ref('build-loop-input'), evaluator: ref('build-loop-cards'), evaluation: { trials: 1, requiredSuccesses: 1 }, rewards: [...['round.context', 'round.append', 'history.read', 'branch.tools'].map(id => ({ id, version: CANVAS_VERSION })), ref('state.write')], allowedPurposes: ['teaching', 'evaluation'] });
+export const buildLoopTeaching: TeachingContent = { ...ref('build-loop-guide'), title: '从回传到自动循环', images: [], markdown: `# 两轮搭建真实循环\n两轮用同一副骨架：起点已经接好。她的话和工具结果，各用一张“更新本轮上下文”加进本轮新增上下文，保留原助手工具请求 ID。有请求→执行→更新→接进循环历史→再叫一次，无请求→结束。第一轮是寄厚信的信：她取一次《寄信须知》，绕回去再写回信。第二轮是续办的信：信里只给一份资料的网址，第二份的网址写在第一份里。\n模型上限默认4，仅允许2–6；一次运行工具总处理4。完整 wire messages ${TOOL_LOOP_FIXED_LIMITS.maxContextCodePoints} Unicode code points，输出${TOOL_LOOP_FIXED_LIMITS.maxOutputTokens}tokens，单模型${TOOL_LOOP_FIXED_LIMITS.modelTimeoutMs / 1000}秒、工具${TOOL_LOOP_FIXED_LIMITS.toolTimeoutMs / 1000}秒、整体${TOOL_LOOP_FIXED_LIMITS.maxDurationMs / 1000}秒。依据 n01 的真实两页测量配置，不静默裁剪。\n第二轮完整 JSON 必须一份资料一张卡，有非空 notes 和四个准确答案。卡片标题取可信网页标题；失败可手动重试新任务，旧轨迹保留。只有第二轮正式 evaluation 产生通关结果，同次判定不再调用模型。` };
 export const buildLoopHints: TeachingContent[] = [
-  { ...ref('build-loop-hint-1'), title: '提示 1 · 存下回传', images: [], markdown: 'save-history.value 接 append.messages：里面有原来的消息、她的请求和同批工具结果。不能改写助手请求，也不能凭普通历史开关代替回传。' },
-  { ...ref('build-loop-hint-2'), title: '提示 2 · 观察后续输入', images: [], markdown: 'continue.messages 读 loop.messages 状态。真实 assistant.tool_calls 后面必须跟着每个同 ID 的 tool 结果，她才看得到资料。' },
-  { ...ref('build-loop-hint-3'), title: '提示 3 · 真实分支与回边', images: [], markdown: 'requests.requests 接 has-requests.value，谓词 hasToolRequests；true→execute，false→finish，append→save-history→continue。真实 JSON 正文、调用预算和结束信号均可在轨迹核对。' }
+  { ...ref('build-loop-hint-1'), title: '提示 1 · 存下回传', images: [], markdown: 'said.content 接 call.response，got.content 接 execute.results：先是她的请求，再是同批工具结果。不能改写助手请求，也不能凭普通历史开关代替回传。' },
+  { ...ref('build-loop-hint-2'), title: '提示 2 · 观察后续输入', images: [], markdown: 'call.messages 读循环历史，每一圈都把新添的几条接在后面。真实 assistant.tool_calls 后面必须跟着每个同 ID 的 tool 结果，她才看得到资料。' },
+  { ...ref('build-loop-hint-3'), title: '提示 3 · 真实分支与回边', images: [], markdown: 'has-requests 看 call.toolRequests；true→execute，false→finish，got→save-history→empty。真实 JSON 正文、调用预算和结束信号均可在轨迹核对。' }
 ];
 
 /** Third-level inheritance selects non-sensitive configuration only and starts at a new task boundary. */
@@ -114,16 +119,11 @@ export function importCallToolsToBuildLoop(source: SolutionSpec): SolutionSpec {
   const tool = source.bindings.find(binding => binding.kind === 'tool' && binding.tool === 'read_webpage');
   if (!model || !tool) throw new Error('The passed call-tools configuration requires model and read_webpage bindings');
   next.bindings = [{ ...structuredClone(model), bindingId: 'model' }, { ...structuredClone(tool), bindingId: 'webpage' }];
-  const call = source.agents[0]!.flow.nodes.find(item => item.kind === 'llm.call');
+  const declared = source.agents[0]!.flow.nodes.find(item => item.kind === 'llm.call')?.config.tools;
   const execution = source.agents[0]!.flow.nodes.find(item => item.kind === 'tools.execute');
-  if (call) for (const item of next.agents[0]!.flow.nodes) if (item.kind === 'llm.call') item.config.tools = structuredClone(call.config.tools ?? []);
+  if (declared) next.agents[0]!.flow.nodes.find(item => item.id === 'definitions')!.config.tools = structuredClone(declared);
   if (execution) next.agents[0]!.flow.nodes.find(item => item.id === 'execute')!.config.bindings = structuredClone(execution.config.bindings ?? []);
   const messages = source.agents[0]!.flow.nodes.find(item => item.kind === 'messages.build');
   next.agents[0]!.flow.nodes.find(item => item.id === 'messages')!.config.autoHistory = messages?.config.autoHistory ?? true;
   return next;
-}
-/** Explicit reward packaging keeps the real executable subgraph; the receiving level owns its limits/input. */
-export function buildLoopRewardTemplate(source: SolutionSpec): SolutionSpec {
-  if (!source.agents[0]!.flow.nodes.some(item => item.id === 'initialize')) throw new Error('A build-loop solution is required');
-  return { schemaVersion: '1.0.0', entryAgentId: 'main', bindings: structuredClone(source.bindings), agents: [{ id: 'main', role: 'main', flow: { entryNodeId: 'loop', nodes: [node('loop', 'tool.loop', NonSensitiveObjectSchema.parse({ flow: structuredClone(source.agents[0]!.flow), resultNodeId: 'finish' }), {}, TOOL_LOOP_VERSION), node('finish', 'finish', {}, { value: output('loop', 'result') })], edges: [edge('loop', 'finish', 'done')] } }] };
 }

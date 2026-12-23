@@ -59,7 +59,7 @@ it('删了再撤销、拔了再接回去，方案一字不差：做好的作品�
   expect(flow(gone).nodes).toHaveLength(flow(solution).nodes.length - 1); expect(JSON.stringify(unfoldSession(gone, graph))).toBe(JSON.stringify(solution));
   solution = unfoldSession(solution, { ...graph, edges: graph.edges.filter(edge => edge.kind === 'data') }); expect(flow(unfoldSession(solution, graph)).edges).toEqual(flow(unfoldSession(gone, graph)).edges);
 });
-it('折不起来的形状（两处叫模型的老骨架、循环历史被改散了）照原样一块一块画，不报错，换回来也不变', () => {
+it('折不起来的形状（编号不是画布编出来的那一套、循环历史被改散了）照原样一块一块画，不报错，换回来也不变', () => {
   const old = solvedSkeleton(), graph = foldSession(old); expect(graph.nodes.map(node => node.id).sort()).toEqual(flow(old).nodes.map(node => node.id).sort()); expect(JSON.stringify(unfoldSession(old, graph))).toBe(JSON.stringify(old));
   const loose = reference(2); flow(loose).edges.find(edge => edge.from === 'history/init')!.to = 'call'; const drawn = foldSession(loose);
   expect(drawn.nodes.map(node => node.id)).toEqual(expect.arrayContaining(['history/init', 'history/update', 'history/empty'])); expect(JSON.stringify(unfoldSession(loose, drawn))).toBe(JSON.stringify(loose));

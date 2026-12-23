@@ -1,7 +1,6 @@
 // 新的“本轮新增上下文”和“更新本轮上下文”。细案见 docs/plans/learner-experience/session-canvas-spec.md 第二节、附录三。
 // 规矩：只给数据的组件不参与循环里的变化；循环里会变的，都由做事的组件去改。
 // “本轮新增上下文”（round.context）只放东西；“更新本轮上下文”（round.append）做事，一次加一样，要加几样就摆几张。
-// 它和旧的同名组件 messages.appendToolResults 不是一回事：那个收两样、替人组装。画布上已经没有旧的了，登记还留着，和老形状一起在第 4 步删。
 import { z } from 'zod';
 import { CANVAS_VERSION, MessageSchema, ModelResponseSchema, ToolResultSchema } from '@agent-learning/contracts';
 import type { CapabilityExecutor, CapabilityRegistration, JsonValue, PortDefinition, TeachingComponent } from '@agent-learning/contracts';

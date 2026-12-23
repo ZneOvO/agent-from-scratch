@@ -127,7 +127,7 @@ const GROUP_WIRES: Readonly<Record<string, NodeSpec['inputs']>> = {
 };
 const CONTEXT_WIRE = out('context-read', 'context');
 const isCheck = (item: NodeSpec | undefined): boolean => item?.kind === 'context.check';
-/** 主流程里叫模型的地方，写摘要的那个不算。玩家从第四关带来的流程只有一处；老形状（测试夹具和后备参考方案）有两处。 */
+/** 主流程里叫模型的地方，写摘要的那个不算。从第四关带来的流程只有一处；多出来的也各配一个“检查用量”。 */
 const mainCalls = (flow: FlowSpec): NodeSpec[] => flow.nodes.filter(item => item.kind === 'llm.call' && !GROUP.includes(item.id));
 /** 第几处叫模型用的“检查用量”。 */
 const checkId = (at: number) => at ? `context-check-${at + 1}` : 'context-check';

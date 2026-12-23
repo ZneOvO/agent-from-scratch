@@ -62,10 +62,10 @@ describe('deterministic authoring pipeline', () => {
     const valid = compileFixture(spec);
     expect(valid.ok).toBe(true);
     if (!valid.ok) return;
-    expect(valid.program.loopRegions).toEqual([expect.objectContaining({ headerNodeId: 'call', parentRegionId: null, backEdges: [{ from: 'write', exit: 'next', to: 'call' }] })]);
+    expect(valid.program.loopRegions).toEqual([expect.objectContaining({ headerNodeId: 'empty', parentRegionId: null, backEdges: [{ from: 'write', exit: 'next', to: 'empty' }] })]);
     expect(valid.program.loopRegions[0]!.nodeIds).not.toContain('init');
-    const call = spec.agents[0]!.flow.nodes.find(item => item.id === 'call')!;
-    call.inputs.messages = { kind: 'output', nodeId: 'append', port: 'messages' };
+    // 工具结果是这一圈后面才有的。
+    spec.agents[0]!.flow.nodes.find(item => item.id === 'said')!.inputs.content = { kind: 'output', nodeId: 'execute', port: 'results' };
     expect(codes(spec)).toContain('INPUT_NOT_AVAILABLE');
   });
   it('describes properly nested loop regions and rejects multi-entry irreducible cycles', () => {

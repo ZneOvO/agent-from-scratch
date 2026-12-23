@@ -15,7 +15,6 @@ function updateName(node: Node, nodes: readonly Node[], routes: Routes) {
 }
 const byKind: Record<string, string> = {
   'history.read': '循环历史',
-  'tools.requests': '读取工具请求',
   branch: '是否有工具请求',
   finish: '实际输出',
   'state.write': '保存循环消息',

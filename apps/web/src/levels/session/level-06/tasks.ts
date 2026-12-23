@@ -184,8 +184,7 @@ export const levelSixGuide: SessionGuidedLevel = {
       teach: '真实的产品都留一段余地，用量超过阈值就自动压缩。每次叫她之前，看上一次真实用量的组件叫检查用量：没超过就照常叫她，超过就先写便签，再拿整理后的内容接着干。它要放在循环里面，因为桌子是在一趟里面一点一点摆满的。',
       learned: '靠人盯着会忘；检查用量在每次叫模型之前看一眼，快满时自动压缩；阈值要留得下最大的一步。',
       steps: [
-        // 玩家的流程里进 LLM Call 的是“循环历史”；老形状（后备参考方案）是几个存历史的组件。
-        { id: 'wire-loop', text: '让循环每转一圈都先过检查用量', hint: '勾上“更换已有连接”，把“循环历史”的“继续”改接“检查用量”。要接的端口在“工具循环”组里，先替您展开了。', go: 'kernel', wire: [{ kind: 'history.read', port: 'next' }, { kind: 'state.write', port: 'next' }] },
+        { id: 'wire-loop', text: '让循环每转一圈都先过检查用量', hint: '勾上“更换已有连接”，把“循环历史”的“继续”改接“检查用量”。要接的端口在“工具循环”组里，先替您展开了。', go: 'kernel', wire: [{ kind: 'history.read', port: 'next' }] },
         { id: 'wire-under', text: '没超过，照常叫她', hint: '“检查用量”的“没超过”→“LLM Call”。', go: 'kernel', wire: [{ kind: 'context.check', port: 'under' }] },
         { id: 'wire-over', text: '超过，先写便签', hint: '“检查用量”的“超过”→“LLM Call · 压缩”。', go: 'kernel', wire: [{ kind: 'context.check', port: 'over' }] },
         { id: 'wire-update', text: '便签写好，重新开工', hint: '“更新上下文”的“继续”→“循环历史 · 存入历史上下文”。', go: 'kernel', wire: [{ node: 'compact-update', port: 'next' }] },

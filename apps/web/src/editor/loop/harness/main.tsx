@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { LoopEditor } from '../LoopEditor';
 import { compileTest, testScope, testSolution } from './fixture';
 const initial = testSolution();
-delete initial.agents[0]!.flow.nodes.find(n => n.id === 'append')!.inputs.results;
+delete initial.agents[0]!.flow.nodes.find(n => n.id === 'got')!.inputs.content;
 initial.agents[0]!.flow.edges = initial.agents[0]!.flow.edges.filter(e => e.from !== 'write');
 const scope = testScope(initial);
 function Harness() {

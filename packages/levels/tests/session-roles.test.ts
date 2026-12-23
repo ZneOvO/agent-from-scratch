@@ -27,8 +27,9 @@ describe('认出第四关的一圈', () => {
     expect(ticked(stepsUpTo(5).reduce(applySessionStep, solution))).toEqual(SESSION_STEPS);
   });
   it('认不出来就都不打勾，不报错：旧做法的方案、拆了循环的', () => {
-    // 旧做法：两处叫模型，“本轮新增上下文”自己把两样组装起来。
-    for (const solution of [solvedSkeleton(), rewire(roundSessionSolution(5), ({ input }) => input(AGAIN, 'value', null))]) {
+    // 老草稿里的“本轮新增上下文”是另一种组件；起步骨架的编号不是画布编出来的那一套。
+    const stale = roundLoopSolution(); flow(stale).nodes.find(node => node.id === 'round')!.kind = 'messages.appendToolResults';
+    for (const solution of [stale, solvedSkeleton(), rewire(roundSessionSolution(5), ({ input }) => input(AGAIN, 'value', null))]) {
       expect(findSessionLoop(flow(solution))).toBeNull(); expect(ticked(solution)).toEqual([]); expect(carriedLoop(flow(solution))).toBe(false);
       expect(() => applySessionStep(solution, 'save-tool')).toThrow('认不出');
     }

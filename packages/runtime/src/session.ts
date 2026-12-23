@@ -20,7 +20,6 @@ export class RunSession {
   private checkpoints = new Map<string, ReturnType<typeof SaveCheckpointSchema.parse>>();
   private requests = new Map<string, ModelRequest>();
   private requestInputs = new Map<string, string[]>();
-  private boundaries = new Map<string, { messages: Message[]; inputs: SessionInput[]; consumption: InputConsumption }>();
   /** 她最近一次回话，和每次回话以后读到的补充。新的“读取补充”不收东西，靠它们知道读到哪了。 */
   private latest: ModelResponse | undefined;
   private reads = new Map<string, { supplements: Message[]; inputs: SessionInput[]; consumption: InputConsumption }>();
@@ -33,7 +32,7 @@ export class RunSession {
   private skills: Promise<SkillSnapshot> | undefined;
 
   /** taskless：只运行压缩组件群，不带任务。windowTokens：这一关的教学窗口，没开就不写。keepRecentTokens：方案里“划分历史”留多少近期内容，“检查用量”靠它知道有没有旧内容可以整理。 */
-  constructor(private readonly port: SessionPort, runId: string, private readonly signal: AbortSignal, private readonly assertResponse: (response: ModelResponse, results?: ToolResult[], messages?: Message[]) => void, private readonly options: { taskless?: boolean; windowTokens?: number; keepRecentTokens?: number } = {}) { this.identity = { ...structuredClone(port.identity), runId }; }
+  constructor(private readonly port: SessionPort, runId: string, private readonly signal: AbortSignal, private readonly assertResponse: (response: ModelResponse, results?: ToolResult[]) => void, private readonly options: { taskless?: boolean; windowTokens?: number; keepRecentTokens?: number } = {}) { this.identity = { ...structuredClone(port.identity), runId }; }
   private scope(value: SessionExecutionIdentity) {
     if (Object.keys(this.identity).some(key => Reflect.get(value, key) !== Reflect.get(this.identity, key))) throw fault('SESSION_SCOPE', 'Port returned a different session/run execution identity.', 'protocol');
   }
@@ -157,20 +156,6 @@ export class RunSession {
           this.savedCalls.set(response.callId, acknowledgement);
           return structuredClone(acknowledgement);
         } catch (error) { this.blocked = true; throw error; }
-      },
-      takeSupplements: async (messages, response) => {
-        this.assertResponse(response, response.message.tool_calls?.length ? undefined : [], response.message.tool_calls?.length ? messages : undefined);
-        const request = this.requests.get(response.callId);
-        if (!request) throw fault('SESSION_GROUP_INVALID', 'Consumption requires an actual completed model response.', 'protocol');
-        const cached = this.boundaries.get(response.callId);
-        if (cached) return structuredClone(cached);
-        const expected = response.message.tool_calls?.length ? messages : [...request.messages, structuredClone(response.message)];
-        if (!response.message.tool_calls?.length && stableJson(messages) !== stableJson(request.messages) && stableJson(messages) !== stableJson(expected)) throw fault('SESSION_GROUP_INVALID', 'Supplement boundary must preserve the original completed answer.', 'protocol');
-        const consumption = InputConsumptionSchema.parse(await this.port.takeSupplements(this.identity, `boundary-${response.callId}`, signal));
-        this.acceptConsumption(consumption);
-        const output = { messages: [...structuredClone(expected), ...consumption.inputs.map(input => ({ role: 'user' as const, content: input.text }))], inputs: consumption.inputs, consumption };
-        this.boundaries.set(response.callId, output);
-        return structuredClone(output);
       },
       readSupplements: async () => {
         const response = this.latest;
