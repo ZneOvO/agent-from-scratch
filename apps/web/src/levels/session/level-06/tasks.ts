@@ -189,7 +189,7 @@ export const levelSixGuide: SessionGuidedLevel = {
         { id: 'wire-under', text: '没超过，照常叫她', hint: '“检查用量”的“没超过”→“LLM Call”。', go: 'kernel', wire: [{ kind: 'context.check', port: 'under' }] },
         { id: 'wire-over', text: '超过，先写便签', hint: '“检查用量”的“超过”→“LLM Call · 压缩”。', go: 'kernel', wire: [{ kind: 'context.check', port: 'over' }] },
         { id: 'wire-update', text: '便签写好，重新开工', hint: '“更新上下文”的“继续”→“循环历史 · 存入历史上下文”。', go: 'kernel', wire: [{ node: 'compact-update', port: 'next' }] },
-        { id: 'reread', text: '用示例文字让她把十三份重读一遍，核对原文', hint: '摘要里没有细节，只好把资料再借一遍。这就是压缩的代价。看“这一趟的台阶”。', go: 'sessions', help: RUN, trouble: '一直没有自动压缩？看“上下文”里离阈值还差多少，差一点就到“接线”把“自动压缩阈值”调低一些。', done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => began(archive, report.runId, RAIN_NIGHT_INPUTS.reread)); } },
+        { id: 'reread', text: '用示例文字让她把十三份重读一遍，核对原文', hint: '摘要里没有细节，只好把资料再查一遍。这就是压缩的代价。看“这一趟的台阶”。', go: 'sessions', help: RUN, trouble: '一直没有自动压缩？看“上下文”里离阈值还差多少，差一点就到“接线”把“自动压缩阈值”调低一些。', done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => began(archive, report.runId, RAIN_NIGHT_INPUTS.reread)); } },
         {
           id: 'compare', text: '点“对照”，看任务 2 那次', hint: '同样是顺着读：那次读到一半放不下，停了；这次快满时她自己收了桌子。', go: 'sessions', look: 'compare',
           hintNow: now => {

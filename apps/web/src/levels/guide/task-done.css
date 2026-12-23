@@ -11,6 +11,9 @@
 .task-done-learned p { font-size: 15px; line-height: 1.7; }
 /* 邮戳压在右上角，不挡字：给第一段让出右边的位置。 */
 .task-done > .done-stamp + section { padding-right: 84px; }
+/* 正文不滚动，超出的就切掉。只有一行字的页要留够邮戳的高度，不然底边会被切。 */
+.task-done:has(> .done-stamp) { min-height: 66px; }
+.task-done:has(> .done-stamp[data-big=true]) { min-height: 82px; }
 /* 下一个任务还进不去的原因，写在按钮左边。 */
 .task-done-blocked { flex: 1 1 200px; margin: 0; align-self: center; color: var(--ink-muted); font-size: 12px; }
 

@@ -147,7 +147,7 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
   // 导入：第三关的方案，工具只取回一份就停了，资料原样放到出口。
   await help('点“运行”，听听她怎么答'); await help('找另一份资料写在哪');
   // 点“看全文”以后，写着另一份资料名字和网址的那一段标亮，并滚到看得见的地方。
-  const passage = page.locator('.component-details .fetched-page mark'); await expect(passage).toHaveCount(0); await page.locator('.component-details .fetched-page').getByRole('button', { name: /^看全文/ }).click(); await expect(passage).toContainText('《转寄单填写说明》'); await expect(passage).toBeInViewport();
+  const passage = page.locator('.component-details .fetched-page mark'); await expect(passage).toHaveCount(0); await page.locator('.component-details .fetched-page').getByRole('button', { name: /^看全文/ }).first().click(); await expect(passage).toContainText('《转寄单填写说明》'); await expect(passage).toBeInViewport();
   await read(page, '找另一份资料写在哪');
   // 摘录是从这次运行的记录里取的：取回的原文里写着下一份网址的那一段。
   await unfoldGuide(page); await expect(page.locator('.guide-note blockquote')).toContainText('《转寄单填写说明》');

@@ -118,4 +118,9 @@ describe('完成页一眼看全，不用滚', () => {
     for (const rule of ['width: min(620px', 'width: min(860px', 'max-height: calc(100vh - 48px)', 'gap: 18px', 'max-height: 18vh', 'max-height: 28vh', 'max-height: 22vh', 'grid-template-columns: 12em 1fr', '@media (max-height: 960px)', 'max-height: calc(100vh - 24px)', 'gap: 10px', '@media (max-height: 700px)']) expect(flat, rule).toContain(rule);
     expect(css('levels/guide/agent-map.css')).toContain('.agent-progress .agent-map { margin-top:24px; }');
   });
+  it('只有一行字的页也留够邮戳的高度，不切掉底边', () => {
+    const done = css('levels/guide/task-done.css'), number = (rule: RegExp) => Number(rule.exec(done)?.[1]), top = number(/^\.done-stamp \{[^}]*top: (-?\d+)px/m);
+    expect(number(/^\.task-done:has\(> \.done-stamp\) \{ min-height: (\d+)px/m)).toBeGreaterThanOrEqual(top + number(/^\.done-stamp \{[^}]* height: (\d+)px/m));
+    expect(number(/^\.task-done:has\(> \.done-stamp\[data-big=true\]\) \{ min-height: (\d+)px/m)).toBeGreaterThanOrEqual(top + number(/^\.done-stamp\[data-big=true\] \{[^}]* height: (\d+)px/m));
+  });
 });
