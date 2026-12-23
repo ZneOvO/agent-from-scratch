@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 方块变高以后重新看放不放得下（walkthrough-4-tasks.md 第四节第 4 条）。画布多大写死，方块占多大按 geometry.ts 算。
+// 方块变高以后重新看放不放得下（experience-interview.md 第十一节第 6 条）。画布多大写死，方块占多大按 geometry.ts 算。
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { CanvasSurroundings, TeachingCanvas } from './TeachingCanvas';
