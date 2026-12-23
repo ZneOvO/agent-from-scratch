@@ -1,5 +1,6 @@
 import { CANVAS_VERSION, CanvasEditorStateSchema, CanvasGraphSchema, CANVAS_CURRENT_BUDGET, CanvasBudgetPolicySchema, NEW_MODEL_OUTPUT_TOKENS, type CanvasBudgetPolicy } from '@agent-learning/contracts';
 import { connectCanvasEdge, teachingQuantity } from '../../../../../packages/capabilities/src';
+import type { ConnectOptions, QuantityLimits } from '../../../../../packages/capabilities/src';
 import type { CanvasEditorState, CanvasEdge, CanvasGraph, CanvasNode, CanvasSourceMap, ExecutionEvidence } from '@agent-learning/contracts';
 import { ConnectionSelectionsSchema, connectionOptions, modelBinding, newBindingId } from '../../credentials/connection-metadata';
 import type { ConnectionSelections } from '../../credentials/connection-metadata';
@@ -29,8 +30,8 @@ export function removeElements(value: CanvasDocument, nodeIds: readonly string[]
   return { ...value, graph, editorState, ...(value.connectionSelections ? { connectionSelections: Object.fromEntries(Object.entries(value.connectionSelections).filter(([id]) => !orphaned.has(id))) } : {}) };
 }
 /** Called only inside add/duplicate, after the stable node id has been allocated. */
-export function addIndependentNode(value: CanvasDocument, source: CanvasNode, operation: 'new' | 'copy' = 'copy'): CanvasDocument {
-  const quantity = teachingQuantity(value.graph, source.kind);
+export function addIndependentNode(value: CanvasDocument, source: CanvasNode, operation: 'new' | 'copy' = 'copy', limits?: QuantityLimits): CanvasDocument {
+  const quantity = teachingQuantity(value.graph, source.kind, limits);
   if (!quantity.canAdd) throw new Error(quantity.reason);
   if (source.kind !== 'llm.call') return { ...value, graph: { ...value.graph, nodes: [...value.graph.nodes, source] } };
   const bindingId = newBindingId();
@@ -41,8 +42,8 @@ export function addIndependentNode(value: CanvasDocument, source: CanvasNode, op
   return { ...value, ...(operation === 'new' ? { budgetPolicy: CANVAS_CURRENT_BUDGET } : {}), graph: { ...value.graph, nodes: [...value.graph.nodes, { ...source, config: { ...source.config, bindingId, ...(operation === 'new' ? { maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS } : {}) } }], bindings: [...value.graph.bindings, modelBinding(bindingId, connection)] }, connectionSelections: { ...value.connectionSelections, ...selection } };
 }
 /** Atomically replace wiring, retaining the current edge's points and removing orphan metadata. */
-export function connectDocument(value: CanvasDocument, edge: CanvasEdge, replacing?: string): CanvasDocument {
-  const graph = connectCanvasEdge(value.graph, edge, replacing);
+export function connectDocument(value: CanvasDocument, edge: CanvasEdge, replacing?: string, options?: ConnectOptions): CanvasDocument {
+  const graph = connectCanvasEdge(value.graph, edge, replacing, options);
   if (graph.edges.length > 512) throw new Error('EDGE_LIMIT');
   const retained = new Set(graph.edges.map(e => e.id));
   // Reconnecting keeps this edge's authored constraints. Only removed/replaced

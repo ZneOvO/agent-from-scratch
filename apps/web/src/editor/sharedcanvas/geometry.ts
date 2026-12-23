@@ -1,5 +1,5 @@
 import type { CanvasGraph, CanvasPort, CanvasEditorState } from '@agent-learning/contracts';
-import { TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
+import { CANVAS_COMPONENTS } from '../../../../../packages/capabilities/src';
 import { portName, portTaught } from './visual-model';
 import { editableZoom } from './viewport';
 
@@ -62,7 +62,7 @@ export function nodeGeometry(ports: readonly CanvasPort[], title = '', zoom = 0.
 export function projectNodes(graph: CanvasGraph, names: CanvasEditorState['displayNames'] = {}, controls = true, zoom = 0.8, level?: number): GeometryMap {
   const wired = new Set(graph.edges.flatMap(e => [JSON.stringify([e.from.nodeId, 'output', e.from.port]), JSON.stringify([e.to.nodeId, 'input', e.to.port])]));
   return new Map(graph.nodes.map(n => {
-    const c = TEACHING_COMPONENTS.find(c => c.kind === n.kind);
+    const c = CANVAS_COMPONENTS.find(c => c.kind === n.kind);
     const ports = (c?.ports ?? []).filter(p => wired.has(JSON.stringify([n.id, p.direction, p.name])) || ((controls || p.type !== 'control') && portTaught(n.kind, p, level)));
     return [n.id, nodeGeometry(ports, names[n.id] || c?.title || n.kind, zoom, n.kind)];
   }));

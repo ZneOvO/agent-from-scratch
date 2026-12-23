@@ -4,6 +4,7 @@ import type { CanvasGraph, CanvasEdge, CanvasPort, TeachingComponent, Capability
 import { ModelConfig, EmptyConfig, LoopToolsConfig, StateConfig } from './schema';
 import { buildMessages, extractLoopRequests } from './primitives';
 import { ROUND_COMPONENTS } from './round';
+import { SESSION_COMPONENTS } from './session';
 
 const data = (name: string, direction: CanvasPort['direction'], type: CanvasPort['type'], required = false): CanvasPort => ({ name, direction, type, required });
 const input = (name: string, type: CanvasPort['type'], required = false) => data(name, 'input', type, required);
@@ -32,8 +33,10 @@ export const TEACHING_COMPONENTS: readonly TeachingComponent[] = [
   component('branch.tools', '是否有工具请求', 4, [input('toolRequests', 'toolRequests', true), output('true', 'control'), output('false', 'control'), input('enter', 'control')]),
   component('output', '实际输出', 1, [input('text', 'text'), input('toolResults', 'toolResults'), input('enter', 'control')])
 ];
-export function teachingComponent(kind: string, version: string): TeachingComponent | undefined { return version === CANVAS_VERSION ? TEACHING_COMPONENTS.find(item => item.kind === kind) : undefined; }
-export function teachingComponentsForLevel(level: 1 | 2 | 3 | 4): TeachingComponent[] { return structuredClone(TEACHING_COMPONENTS.filter(item => item.minimumLevel <= level)); }
+/** 画布画得出来的全部组件：第 1–4 关的，加上会话关的。前四关的组件箱、介绍页只用上面那张表。 */
+export const CANVAS_COMPONENTS: readonly TeachingComponent[] = [...TEACHING_COMPONENTS, ...SESSION_COMPONENTS];
+export function teachingComponent(kind: string, version: string): TeachingComponent | undefined { return version === CANVAS_VERSION ? CANVAS_COMPONENTS.find(item => item.kind === kind) : undefined; }
+export function teachingComponentsForLevel(level: number): TeachingComponent[] { return structuredClone(TEACHING_COMPONENTS.filter(item => item.minimumLevel <= level)); }
 export function canvasPort(graph: CanvasGraph, endpoint: CanvasEdge['from'], direction?: CanvasPort['direction']): CanvasPort | undefined {
   const node = graph.nodes.find(item => item.id === endpoint.nodeId);
   return node && teachingComponent(node.kind, node.version)?.ports.find(port => port.name === endpoint.port && (!direction || port.direction === direction));
@@ -76,11 +79,16 @@ export function canvasConnectionError(graph: CanvasGraph, edge: CanvasEdge): str
   if (!(to.accepts ?? [to.type]).includes(from.type) || (edge.kind === 'control') !== (from.type === 'control')) return 'PORT_TYPE';
   return null;
 }
+export interface ConnectOptions {
+  /** 执行线的入口能收好几根：几条路都走到同一个地方。会话关开着；第 1–4 关不开，新的一根换掉旧的。一个出口不管哪一关都只出一根。 */
+  readonly fanIn?: boolean;
+}
 /** A successful reconnect atomically replaces the old single-source input; callers keep old graph on cancel/error. */
-export function connectCanvasEdge(graph: CanvasGraph, edge: CanvasEdge, replacingEdgeId?: string): CanvasGraph {
+export function connectCanvasEdge(graph: CanvasGraph, edge: CanvasEdge, replacingEdgeId?: string, { fanIn = false }: ConnectOptions = {}): CanvasGraph {
   const error = canvasConnectionError(graph, edge);
   if (error) throw new Error(error);
-  return { ...graph, edges: [...graph.edges.filter(item => item.id !== edge.id && item.id !== replacingEdgeId && !(item.to.nodeId === edge.to.nodeId && item.to.port === edge.to.port) && !(edge.kind === 'control' && item.from.nodeId === edge.from.nodeId && item.from.port === edge.from.port)), structuredClone(edge)] };
+  const shared = fanIn && edge.kind === 'control';
+  return { ...graph, edges: [...graph.edges.filter(item => item.id !== edge.id && item.id !== replacingEdgeId && !(!shared && item.to.nodeId === edge.to.nodeId && item.to.port === edge.to.port) && !(edge.kind === 'control' && item.from.nodeId === edge.from.nodeId && item.from.port === edge.from.port)), structuredClone(edge)] };
 }
 
 export const CanvasModelConfig = ModelConfig.extend({ tools: z.array(ToolDeclarationSchema).length(0) });

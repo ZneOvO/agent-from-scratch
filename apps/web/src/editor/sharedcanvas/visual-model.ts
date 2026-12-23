@@ -1,4 +1,4 @@
-import { TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
+import { CANVAS_COMPONENTS } from '../../../../../packages/capabilities/src';
 import type { CanvasPort } from '@agent-learning/contracts';
 import type { RuntimeNodeState } from '../../workspace/runtime-projection';
 
@@ -56,7 +56,7 @@ const appearances: Record<string, { shape: ComponentShape; tone: ComponentTone; 
   'agent.basic': { shape: 'assemble', tone: 'control', caption: '展开查看消息与模型调用' },
 };
 export function componentAppearance(kind: string) { return appearances[kind] ?? { shape: 'assemble' as const, tone: 'data' as const, caption: '教学组件' }; }
-export function componentTitle(kind: string) { return TEACHING_COMPONENTS.find(c => c.kind === kind)?.title ?? kind; }
+export function componentTitle(kind: string) { return CANVAS_COMPONENTS.find(c => c.kind === kind)?.title ?? kind; }
 /** The level that first teaches a data port. Earlier levels hide it unless a wire already uses it,
  * so a learner meets each port when the level explains it. Unlisted ports show from level one. */
 const portLevels: Record<string, Record<string, number>> = {

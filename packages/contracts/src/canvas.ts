@@ -25,7 +25,7 @@ export const CanvasPortTypeSchema = z.enum(['text', 'messages', 'response', 'too
 export type CanvasPortType = z.infer<typeof CanvasPortTypeSchema>;
 /** accepts：这个口收哪几种，不写就只收和自己一样的。全部的口里只有“更新本轮上下文”的“新增内容”写了。 */
 export interface CanvasPort { name: string; direction: 'input' | 'output'; type: CanvasPortType; required: boolean; accepts?: readonly CanvasPortType[] }
-export interface TeachingComponent { kind: string; version: typeof CANVAS_VERSION; title: string; minimumLevel: 1 | 2 | 3 | 4; ports: CanvasPort[] }
+export interface TeachingComponent { kind: string; version: typeof CANVAS_VERSION; title: string; /** 第几关起有。第 5 关起的只画在会话关的画布上。 */ minimumLevel: number; ports: CanvasPort[] }
 
 export const CanvasDigestSchema = z.string().regex(/^sha256:[a-f0-9]{64}$/);
 export const CaseIdentitySchema = z.strictObject({ taskSetId: IdSchema, taskSetVersion: VersionSchema, caseId: IdSchema, inputDigest: CanvasDigestSchema });

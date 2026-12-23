@@ -110,6 +110,16 @@ export function sessionSteps(flow: FlowSpec): Record<SessionStep, boolean> {
 }
 
 const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeId, port });
+/** 学习者能从组件箱拿的几种。 */
+const CARDS: readonly string[] = ['session.save', 'session.load', 'session.readSupplements', 'session.nextTask', 'round.append'];
+/** 一张刚拿出来的卡，还没接线。“更新本轮上下文”加进哪一份状态，照画布上那张“本轮新增上下文”写，学习者不用填。 */
+export function newSessionCard(flow: Pick<FlowSpec, 'nodes'>, kind: string, id: string): NodeSpec {
+  if (!CARDS.includes(kind)) throw new Error(`会话关的组件箱里没有 ${kind}。`);
+  if (kind !== 'round.append') return { id, kind, version: '1.0.0', config: {}, inputs: {} };
+  const key = flow.nodes.find(node => node.kind === 'round.context')?.config.key;
+  if (typeof key !== 'string') throw new Error('方案里没有“本轮新增上下文”，“更新本轮上下文”不知道往哪加。');
+  return { id, kind, version: '2.0.0', config: { key, operation: 'append' }, inputs: {} };
+}
 /**
  * 替做一步：从组件箱拿出来，接到该在的地方。已经做到的不动。参考方案和演示里的“帮我做这一步”都用它。
  * 学习者拿出来、自己还没接全的同一种卡先用，用之前把它身上的线去掉重接。接全了的不碰。
@@ -119,7 +129,6 @@ export function applySessionStep(solution: SolutionSpec, step: SessionStep): Sol
   if (!loop) throw new Error('方案里认不出第四关搭的循环。');
   if (sessionSteps(flow)[step]) return next;
   const link = (from: string, exit: string, to: string) => { flow.edges = flow.edges.filter(edge => edge.from !== from || edge.exit !== exit); flow.edges.push({ from, exit, to }); };
-  const key = String(flow.nodes.find(node => node.id === loop.round)!.config.key);
   /** 这张卡自己该接的都接上了。第四关带来的那两张“更新”也不能拿来用。 */
   const settled = (node: NodeSpec): boolean => {
     if (node.kind === 'round.append' && [loop.call, loop.execute].some(id => comesFrom(node.inputs.content, id))) return true;
@@ -135,7 +144,7 @@ export function applySessionStep(solution: SolutionSpec, step: SessionStep): Sol
       for (const node of flow.nodes) node.inputs = Object.fromEntries(Object.entries(node.inputs).filter(([, ref]) => !comesFrom(ref, spare)));
     } else {
       const free = [id, ...flow.nodes.map((_node, index) => `${id}-${index + 2}`)].find(name => !flow.nodes.some(node => node.id === name))!;
-      card = kind === 'round.append' ? { id: free, kind, version: '2.0.0', config: { key, operation: 'append' }, inputs: {} } : { id: free, kind, version: '1.0.0', config: {}, inputs: {} };
+      card = newSessionCard(flow, kind, free);
       flow.nodes.push(card);
     }
     card.inputs = inputs;

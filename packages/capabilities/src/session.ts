@@ -1,9 +1,21 @@
 import { z } from 'zod';
 import { CANVAS_VERSION, FlowSpecSchema, IdSchema, InputConsumptionSchema, JsonObjectSchema, JsonValueSchema, MessageSchema, ModelResponseSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SessionHistorySchema, SessionInputSchema, ToolResultSchema, SESSION_CONTROL_VERSION } from '@agent-learning/contracts';
-import type { CapabilityContext, CapabilityExecutor, CapabilityRegistration, JsonObject, JsonValue, PortDefinition, Validator } from '@agent-learning/contracts';
+import type { CanvasPort, CapabilityContext, CapabilityExecutor, CapabilityRegistration, JsonObject, JsonValue, PortDefinition, TeachingComponent, Validator } from '@agent-learning/contracts';
 import { javascriptLiteral } from './schema';
 import { presentation, publicSchema } from './metadata';
 
+/**
+ * 会话组件在画布上长什么样。只登记学习者要接的口：回执、版本号、读取记录这些不露。
+ * 执行出口在这里也是一种口，所以出口不能和数据口重名。第 1–4 关的组件箱里没有它们（见 teaching.ts 的 CANVAS_COMPONENTS）。
+ */
+const port = (name: string, direction: CanvasPort['direction'], type: CanvasPort['type'], required = false): CanvasPort => ({ name, direction, type, required });
+const card = (kind: string, title: string, ports: CanvasPort[]): TeachingComponent => ({ kind, version: CANVAS_VERSION, title, minimumLevel: 5, ports });
+export const SESSION_COMPONENTS: readonly TeachingComponent[] = [
+  card('session.save', '保存会话', [port('response', 'input', 'response', true), port('results', 'input', 'toolResults'), port('enter', 'input', 'control'), port('next', 'output', 'control')]),
+  card('session.load', '载入会话', [port('history', 'output', 'messages')]),
+  card('session.readSupplements', '读取补充', [port('supplements', 'output', 'supplements'), port('enter', 'input', 'control'), port('take', 'output', 'control'), port('empty', 'output', 'control')]),
+  card('session.nextTask', '检查下一任务', [port('response', 'input', 'response', true), port('enter', 'input', 'control'), port('task', 'output', 'control'), port('empty', 'output', 'control')]),
+];
 const Empty = z.strictObject({});
 export const SessionControlConfig = z.strictObject({ flow: FlowSpecSchema, resultNodeId: IdSchema }).superRefine((config, ctx) => {
   const supported = ['messages.build', 'llm.call', 'tools.requests', 'tools.execute', 'messages.appendToolResults', 'state.write', 'branch', 'finish', 'session.load', 'session.save', 'session.takeSupplements', 'session.readSupplements', 'session.nextTask'];

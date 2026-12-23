@@ -69,6 +69,15 @@ export function importBuildLoopExecution(solution: SolutionSpec): SolutionSpec {
 const ROUND_STEPS: Readonly<Record<SessionRound, readonly SessionStep[]>> = { 1: [], 2: ['save-tool', 'save-answer'], 3: ['load'], 4: ['take-tool', 'take-answer'], 5: ['next'] };
 /** 现在的接线页替学习者放上去的卡，编号是定好的，页面按编号认。换成画布以后由学习者自己拿，这张表就用不着了。 */
 const STEP_CARDS: Readonly<Record<SessionStep, readonly string[]>> = { 'save-tool': ['session-save-tool'], 'save-answer': ['session-save-answer'], load: ['session-load'], 'take-tool': ['session-read-tool', 'round-append-tool'], 'take-answer': ['session-read-answer', 'round-append-answer'], next: ['session-next'] };
+/** 会话关画布的组件箱：每种从第几个任务起能拿、一共最多几张。上限留得宽：不告诉学习者要几张。 */
+const SHELF: readonly { readonly kind: string; readonly from: SessionRound; readonly limit: number }[] = [
+  { kind: 'session.save', from: 2, limit: 4 }, { kind: 'session.load', from: 3, limit: 1 }, { kind: 'session.readSupplements', from: 4, limit: 4 },
+  { kind: 'session.nextTask', from: 5, limit: 1 }, { kind: 'round.append', from: 2, limit: 8 },
+];
+/** 第几个任务里，组件箱能拿哪几种，每种最多几张。任务 1 不用接线，是空的。 */
+export const sessionShelf = (round: SessionRound): Readonly<Record<string, number>> => Object.fromEntries(SHELF.filter(item => item.from <= round).map(item => [item.kind, item.limit]));
+/** 带来的组件上，这一关能改的收数据的口：只有消息组装的“历史消息”，从接“载入会话”的那个任务起。以后也一直开着：“载入会话”能删，删了要接得回去。 */
+export const sessionOpenedPorts = (solution: Pick<SolutionSpec, 'agents'>, round: SessionRound): { nodeId: string; port: string }[] => round < 3 ? [] : solution.agents[0]!.flow.nodes.filter(node => node.kind === 'messages.build').map(node => ({ nodeId: node.id, port: 'history' }));
 const roundCards = (round: SessionRound): string[] => ROUND_STEPS[round].flatMap(step => STEP_CARDS[step]);
 /** 把这几张卡身上的线都拿下来，卡留着。 */
 function unwire(flow: FlowSpec, ids: readonly string[]) {
