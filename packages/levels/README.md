@@ -18,6 +18,7 @@
 - 画布题组：`getCanvasTaskSet(levelId)`、`getCanvasTask(levelId, caseId)`、`canvasFixedInput(currentInput, history?)`、`canvasLevelNumber(levelId)`、`CANVAS_LEVEL_IDS`、`CANVAS_TASKSET_VERSION`、`CANVAS_EVALUATOR_VERSION`。
 - 画布上限：`canvasBudgetLimits(levelId, maxModelCalls?, policy?)` 算出一次运行的全部上限；`canvasPolicyForLimits(levelId, limits)` 反查一份旧上限属于哪套预算策略。
 - 第五关方案：`importBuildLoopToSession(completion)` / `importBuildLoopExecution(solution)`（从第四关方案生成起点）、`advanceSessionSolution(previous, round)`（进入下一轮，新组件留空待接）、`sessionRoundReference(source, round)`（参考接线）、`sessionRoundScope(solution, round)`（这一轮能改哪些端口）、`sessionControlRules(round?, maxModelCalls?, solution?, budgetPolicy?)`。
+- 第五关画布：`sessionShelf(round)`（组件箱能拿哪几种、每种最多几张）、`sessionOpenedPorts(solution, round)`（带来的组件上能改的收数据的口）。
 - 第五关文字和输入：`sessionRoundInput(round, topic)`、`sessionArtifactFormat(topic)`、`sessionRoundLesson(round)`、`sessionFixedInput(...)`、`SESSION_ROUNDS`。
 - 第五关作品：`SessionArtifactSchema`、`parseSessionArtifact(output, expected?)`、`compareSessionArtifacts(exercise, final)`、`sessionArtifactView`、`SESSION_PUBLIC_QUESTIONS`、`SESSION_ARTIFACT_LIMITS`。
 - 会话关卡框架：`defineSessionLevel(definition)`、`SESSION_LEVELS`、`getSessionLevel(levelId)`、`roundOfSolution(definition, solution)`（方案做到第几轮）、`roundPractised(definition, round, archive)`（这一轮算不算做过）、`completedRuns(archive)`（正常跑完的运行和它用的方案，给关卡自己判断用）。第五、六关的定义是 `sessionControlDefinition`、`contextManagementDefinition`。
@@ -50,7 +51,7 @@
 | `src/connect-model.ts`、`compose-messages.ts`、`call-tools.ts`、`build-loop.ts` | 第 1–4 关的 v1 清单、骨架方案、输入校验、教学正文和提示 |
 | `src/session-level.ts`、`session-levels.ts` | 会话关卡的定义写法和登记表 |
 | `src/session-control.ts` | 第五关：清单、五轮推进、参考接线、示例输入、教学正文，和它的定义 `sessionControlDefinition` |
-| `src/session-roles.ts` | 按接在哪认组件，不看编号：每一步接对没有 `sessionSteps`、第四关带来的一圈还在不在 `carriedLoop`、替做一步 `applySessionStep`。第五关的参考方案（`session-control.ts`）从它搭 |
+| `src/session-roles.ts` | 按接在哪认组件，不看编号：每一步接对没有 `sessionSteps`、第四关带来的一圈还在不在 `carriedLoop`、替做一步 `applySessionStep`、刚拿出来的一张卡 `newSessionCard`。第五关的参考方案（`session-control.ts`）从它搭 |
 | `src/session-artifact.ts` | 作品格式、固定题、作品解析和前后对比 |
 | `src/course-webpages.ts` | `COURSE_WEBPAGES`：课程会读到的真实网页地址，照这个列表生成快照（`corepack pnpm webpage-library:build`）。前五关换成驿站主线以后是空的。`ORIGINAL_WEBPAGES`：自己写的虚构资料，网址对应哪份原文（`corepack pnpm exec tsx scripts/build-original-webpages.ts`） |
 | `src/context-management.ts` | 第六关：清单、五轮推进、参考接线、示例文字、每轮怎样算做完、教学窗口和上限，和它的定义 |

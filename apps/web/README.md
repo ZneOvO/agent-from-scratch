@@ -23,6 +23,7 @@
 | `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、Skill 的可用列表 `skill-store.ts`（第七关用）、记忆 `memory-store.ts`（第八关用）、派件程序 `project-store.ts`（第九关用）、运行进度 `canvas-runtime-observer.ts`；会话关卡的 `session-start.ts`（第一份草稿从哪来）、`session-store.ts`、`session-lease.ts`、`session-presence.ts`；页面桥接的接口 `page-bridge.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
 | `context/` | 用量和上下文页：`context-usage.ts` 算每部分占多少，`ContextView.tsx` 显示。见下面“用量和上下文页” |
 | `editor/sharedcanvas/` | 画布组件 `TeachingCanvas`（基于 `@xyflow/react`）：节点外观、端口中文名（`visual-model.ts`）、连线、手势、布局 |
+| `editor/session-canvas/` | 会话关的画布，还没换进页面：`fold.ts` 把方案画成图、再写回去，`state.ts` 管带来的和能动的，`run-lights.ts` 管亮灯，`SessionCanvas` 里面就是 `TeachingCanvas` |
 | `editor/loop/`、`editor/session/` | 第五关起的内核编辑器：`SessionKernelEditor` 里面用 `LoopEditor` |
 | `levels/canvas/` | 画布关卡的任务和引导。规则在 `guide.ts`，第一关的三个任务在 `level-01.ts`，右侧引导 `GuideRail.tsx`，运行结果 `LetterResults.tsx`，打不通的卡片 `trouble.ts`，演示里替人做一步 `use-step-help.ts`，步骤上的卡片和“看这里”气泡 `use-step-popups.tsx`，“编辑工具定义”的逐栏介绍 `ToolTour.tsx`，随手查 `lookup.ts`，把工作台的状态接过来的 `use-canvas-guide.ts`。第 2–4 关改成新形式时在 `index.ts` 登记 |
 | `levels/session/` | 会话关卡的页面骨架 `SessionWorkspace`（四个标签：`lesson`、`kernel`、`sessions`、`delivery`；第九关多“项目”`project`和“权限”`permissions`）、任务卡、输入列表、连接。一关的页面定义写法在 `page.ts`，登记在 `pages.ts`，每关自己的文字和作品显示在 `level-05/` 到 `level-09/`。第八关的标签多一个“记忆”（`level-08/MemoryPanel.tsx`），课程页有工具设置和对照（`level-08/MemoryLesson.tsx`）。第九关的项目页在 `level-09/ProjectPanel.tsx`（文件、改动、跑测试、恢复底稿；大白话在 `level-09/project-view.ts`），权限页在 `level-09/PermissionsPanel.tsx`（平台边界、规则表、档位、预演、权限体检），确认卡在 `level-09/PermissionCard.tsx`（显示的话在 `level-09/permissions-view.ts`）。确认卡等站长回答时盖在每个标签的最上面，并切到“会话”；卡上加的“以后都允许”在这次运行结束后写进“权限”页。第九关的任务表、引导和对照在 `level-09/tasks.ts`、`progress.ts`、`CodingLesson.tsx`，从运行记录里读请求和测试的在 `level-09/records.ts`。`ContextPanel.tsx` 是上下文面板：教学窗口、压缩、撤销、试两种设置、压缩设置 |
@@ -99,7 +100,7 @@
 - **看构建结果**：`corepack pnpm build`，再 `corepack pnpm preview`，打开 `http://127.0.0.1:4173`。只有构建后的页面带完整的 CSP，涉及外部资源的改动要在这里看一遍。
 - **单元测试**：`corepack pnpm exec vitest run apps/web`。测试在 `apps/web/tests/` 和 `src` 里的 `*.test.ts(x)`。
 - **端到端测试**：`corepack pnpm test:e2e`，见 [tests/README.md](../../tests/README.md)。
-- **harness**：单独打开某个组件的页面，正式入口不导入它们。`src/editor/{loop,session}/harness/`（内核编辑器，教学图解的卡片截图用）、`tutorial-content.html` 加 `src/tutorials/catalog/harness.tsx`（教学页播放器，核对录像播放用）。`sandbox-check.html` 加 `src/sandbox-check/`（第九关测试沙箱的自检，只在开发时打开）。其余 `harness/fixture.ts` 只给测试用。
+- **harness**：单独打开某个组件的页面，正式入口不导入它们。`src/editor/{loop,session}/harness/`（内核编辑器，教学图解的卡片截图用）、`src/editor/session-canvas/harness/`（会话关的画布，`?round=4&start=new` 选任务）、`tutorial-content.html` 加 `src/tutorials/catalog/harness.tsx`（教学页播放器，核对录像播放用）。`sandbox-check.html` 加 `src/sandbox-check/`（第九关测试沙箱的自检，只在开发时打开）。其余 `harness/fixture.ts` 只给测试用。
 
 ## 演示
 

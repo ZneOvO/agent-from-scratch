@@ -5,6 +5,8 @@ import type { CanvasPoint, GeometryMap } from './geometry';
 
 export type SelectedPort = CanvasEndpoint & { direction: CanvasPort['direction'] };
 export interface ConnectionDraft { fixed: SelectedPort; moving: CanvasPort['direction']; replacing?: string; edgeId?: string }
+/** 一个口的名字，查“哪些不能改”用。 */
+export const portKey = ({ nodeId, port }: CanvasEndpoint) => `${nodeId}:${port}`;
 export interface SnapTarget { endpoint: SelectedPort; point: CanvasPoint; distance: number }
 export function draftEdge(graph: CanvasGraph, draft: ConnectionDraft, moving: SelectedPort, id = 'preview'): CanvasEdge {
   const from = draft.moving === 'output' ? moving : draft.fixed, to = draft.moving === 'input' ? moving : draft.fixed;
@@ -19,16 +21,17 @@ export const SNAP_PX = 36, HOLD_PX = 46;
 const same = (a: SelectedPort, b: SelectedPort) => a.nodeId===b.nodeId && a.port===b.port && a.direction===b.direction;
 /** Screen-pixel tolerance; an explicitly hit incompatible socket vetoes nearby alternatives.
  * Anywhere on a card also counts: the wire goes to that card's nearest free port that fits. Replacing a wire still takes aim.
- * Components folded into one group share its card, so the whole card counts for each of them. */
-export function closestCompatiblePort(graph: CanvasGraph, positions: CanvasEditorState['positions'], draft: ConnectionDraft, point: CanvasPoint, zoom: number, direct?: SelectedPort, previous?: SelectedPort, projection: GeometryMap = projectNodes(graph)): { target: SnapTarget | null; rejected: boolean } {
-  const matches=(endpoint:SelectedPort)=>endpoint.direction===draft.moving && !canvasConnectionError(graph,draftEdge(graph,draft,endpoint));
+ * Components folded into one group share its card, so the whole card counts for each of them.
+ * fixed：这几个收数据的口不能改，不往上吸。fanIn：执行线的入口能收好几根，已经接着线也算空着。 */
+export function closestCompatiblePort(graph: CanvasGraph, positions: CanvasEditorState['positions'], draft: ConnectionDraft, point: CanvasPoint, zoom: number, direct?: SelectedPort, previous?: SelectedPort, projection: GeometryMap = projectNodes(graph), { fixed, fanIn = false }: { fixed?: ReadonlySet<string>; fanIn?: boolean } = {}): { target: SnapTarget | null; rejected: boolean } {
+  const matches=(endpoint:SelectedPort)=>endpoint.direction===draft.moving && !(endpoint.direction==='input'&&fixed?.has(portKey(endpoint))) && !canvasConnectionError(graph,draftEdge(graph,draft,endpoint));
   const candidate=(endpoint:SelectedPort):SnapTarget|undefined=>{const anchor=endpointPoint(graph,positions,endpoint,projection);return anchor?{endpoint,point:anchor,distance:Math.hypot(anchor.x-point.x,anchor.y-point.y)*zoom}:undefined;};
   if(direct){if(!matches(direct))return{target:null,rejected:true};return{target:candidate(direct)??null,rejected:false};}
   const areas=new Map(graph.nodes.flatMap((node,index)=>{const body=projection.get(node.id)?.body,at=positions[node.id]??{x:40+index*280,y:40};return body?[[node.id,{x:at.x+body.x,y:at.y+body.y,width:body.width,height:body.height}] as const]:[];}));
   const together=(a:string,b:string)=>{const one=areas.get(a),two=areas.get(b);return a===b||Boolean(one&&two&&one.x===two.x&&one.y===two.y&&one.width===two.width&&one.height===two.height);};
   const top=[...areas].findLast(([id,area])=>!together(id,draft.fixed.nodeId)&&point.x>=area.x&&point.x<=area.x+area.width&&point.y>=area.y&&point.y<=area.y+area.height)?.[0];
   const under=(id:string)=>top!==undefined&&together(id,top);
-  const free=(endpoint:SelectedPort)=>endpoint.direction==='output'||!graph.edges.some(edge=>edge.id!==draft.replacing&&edge.to.nodeId===endpoint.nodeId&&edge.to.port===endpoint.port);
+  const free=(endpoint:SelectedPort)=>endpoint.direction==='output'||fanIn&&canvasPort(graph,endpoint,'input')?.type==='control'||!graph.edges.some(edge=>edge.id!==draft.replacing&&edge.to.nodeId===endpoint.nodeId&&edge.to.port===endpoint.port);
   const all=graph.nodes.flatMap(n=>(projection.get(n.id)?.ports??[]).filter(p=>p.direction===draft.moving).map(p=>({nodeId:n.id,port:p.name,direction:p.direction}))).filter(matches).map(candidate).filter((v):v is SnapTarget=>Boolean(v)).sort((a,b)=>a.distance-b.distance||a.endpoint.nodeId.localeCompare(b.endpoint.nodeId)||a.endpoint.port.localeCompare(b.endpoint.port));
   const nearest=all.find(v=>v.distance<=SNAP_PX)??all.find(v=>under(v.endpoint.nodeId)&&free(v.endpoint));
   if(previous && matches(previous)){const prior=candidate(previous);if(prior&&(prior.distance<=HOLD_PX||under(previous.nodeId)&&free(previous))&&(!nearest||same(prior.endpoint,nearest.endpoint)||prior.distance-nearest.distance<5))return{target:prior,rejected:false};}

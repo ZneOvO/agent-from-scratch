@@ -40,7 +40,7 @@ export class CanvasRuntimeObserver {
         if (!fresh()) return;
         const value = await reconcile();
         if (!fresh()) return;
-        if (value && terminalRun(value.run.status) && value.run.persistence !== 'pending' && (value.evidence || value.run.persistence === 'failed')) {
+        if (value && terminalRun(value.run.status) && value.run.persistence !== 'pending' && (value.evidence && projector.covers(value.evidence) || value.run.persistence === 'failed')) {
           projector.setConnection('connected'); this.publish(projector.snapshot()); return;
         }
         projector.setConnection('recovering'); this.publish(projector.snapshot());

@@ -15,8 +15,8 @@
 - `createCapabilityRegistry()`：内置注册表。`builtinRegistrations()`：全部注册项。`StaticCapabilityRegistry`：注册表的实现类，测试里用它建自定义注册表。
 - 配置校验器：`MessagesConfig`、`ModelConfig`、`ToolsConfig`、`StateConfig`、`BranchConfig`、`ConversationConfig`、`LoopToolsConfig`、`ToolLoopConfig`、`SessionControlConfig`、`CanvasModelConfig`、`CanvasSystemConfig`、`CanvasToolsConfig`、`PermissionToolsConfig`（Tool Use 2.1.0，在 `src/permissions.ts`）。
 - `stableJson`、`matchesSchema`。
-- 画布：`TEACHING_COMPONENTS`、`ROUND_COMPONENTS`、`teachingComponent(kind, version)`、`teachingComponentsForLevel(level)`、`canvasPort`、`canvasConnectionError`、`connectCanvasEdge`。
-- 画布数量规则：`TEACHING_SINGLETON_KINDS`、`teachingQuantity`、`teachingQuantityDiagnostics`。
+- 画布：`TEACHING_COMPONENTS`（第 1–4 关的）、`CANVAS_COMPONENTS`（再加会话关的）、`ROUND_COMPONENTS`、`teachingComponent(kind, version)`、`teachingComponentsForLevel(level)`、`canvasPort`、`canvasConnectionError`、`connectCanvasEdge`（给 `fanIn`，执行线的一个入口能收好几根；会话关开，第 1–4 关不开）。
+- 画布数量规则：`TEACHING_SINGLETON_KINDS`、`teachingQuantity`（给 `limits`，就照关卡给的每种最多几张）、`teachingQuantityDiagnostics`。
 
 别的包还直接导入 `src/schema`（`stableJson`、`javascriptLiteral`、`parseArguments`、配置校验器）和 `src/teaching`。其中 `javascriptLiteral`、`parseArguments` 没有从 `src/index.ts` 导出。
 
@@ -49,7 +49,7 @@
 | `src/primitives.ts` | 1.0.0 和 1.1.0 基础组件的执行函数 |
 | `src/schema.ts` | 配置校验器、`matchesSchema`、`stableJson`、`javascriptLiteral`、`parseArguments` |
 | `src/metadata.ts` | 把 Zod 校验器转成公开的 JSON Schema 子集；配置字段的中文标签和说明 |
-| `src/session.ts` | 五个 `session.*` 组件和 `session.control` |
+| `src/session.ts` | 五个 `session.*` 组件和 `session.control`；学习者能拿的四种在画布上的样子是 `SESSION_COMPONENTS`，并在 `CANVAS_COMPONENTS` 里 |
 | `src/round.ts` | “本轮新增上下文”和“更新本轮上下文”；它们在画布上的样子是 `ROUND_COMPONENTS`，并在 `TEACHING_COMPONENTS` 里 |
 | `src/context.ts` | 四个 `context.*` 组件和 `context.management` |
 | `src/skills.ts` | `skills.list`（Skill 清单）和第七关的通关奖励 `skills.resources` |
@@ -107,4 +107,4 @@
 
 ## 后面几个阶段要改的地方
 
-- `TeachingComponent.minimumLevel` 和 `teachingComponentsForLevel` 只到第 4 关。
+- `teachingComponentsForLevel` 只管第 1–4 关。会话关的组件箱有什么由关卡给（`packages/levels` 的 `sessionShelf`）。

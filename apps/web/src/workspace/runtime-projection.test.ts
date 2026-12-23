@@ -1,11 +1,14 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { fixtureCanvasService, teachFixtureCanvas } from '../../../../tests/fixtures/canvas';
 import type { CanvasEvidenceView } from './canvas-api';
+import { MAX_RUN_STEPS } from '@agent-learning/contracts';
 import type { RunObservation } from '@agent-learning/contracts';
 import { isDataOnlyKind } from '../../../../packages/capabilities/src';
 import { advancePlayback, playbackView, RuntimeProjector, seenPlayback, TURN_MS } from './runtime-projection';
 import type { RuntimePlayback, RuntimeProjection } from './runtime-projection';
 import { CanvasRuntimeObserver } from './canvas-runtime-observer';
+import { RunDetailReader } from './component-details/run-detail-reader';
+import { attemptScope } from './component-details/run-detail-model';
 
 let fixture: Awaited<ReturnType<typeof fixtureCanvasService>>;
 let direct: CanvasEvidenceView, loop: CanvasEvidenceView, directEvents: RunObservation, loopEvents: RunObservation;
@@ -127,6 +130,32 @@ it('retries final evidence after a read failure and pending persistence, then be
   });
   expect(reads).toBe(3); expect(observer.getSnapshot()?.status).toBe('completed'); expect(observer.getSnapshot()?.connection).toBe('connected');
 });
+/** 运行到一半读到的记录：只有前几次激活。 */
+const halfway = (view: CanvasEvidenceView, count = 9) => {
+  const activations = view.evidence!.activations.slice(0, count), ids = new Set(activations.map(item => item.activationId));
+  return { ...view.evidence!, activations, controlEdges: view.evidence!.controlEdges.filter(edge => ids.has(edge.fromActivationId)) };
+};
+const wires = (view: CanvasEvidenceView) => { const p = new RuntimeProjector(scope(view), view.run.runId, view.run.sourceMap, 'completed', 'history'); p.reconcile(view.evidence, 'completed'); const { dataEdges, controlEdges } = p.snapshot(); return { data: [...dataEdges].sort(), control: [...controlEdges].sort() }; };
+const lines = (observer: CanvasRuntimeObserver) => { const { dataEdges, controlEdges } = observer.getSnapshot()!; return { data: [...dataEdges].sort(), control: [...controlEdges].sort() }; };
+it('跑完以后走过的线都绿、没走过的不绿：最后那次读记录被自动核对顶掉了，要等到全的那份', async () => {
+  for (const view of [loop, direct]) {
+    let ended = false; const running = { ...view.run, status: 'running' as const };
+    const reader = new RunDetailReader({ latestAttempt: async () => ({ run: ended ? view.run : running }), evidence: async () => ended ? view : { run: running, evidence: halfway(view, 5) }, content: async () => { throw Error('用不到'); } });
+    await reader.select({ canvasVersion: '2.0.0', workspaceId: view.run.workspaceId, origin: view.run.origin, levelId: view.run.levelId, scope: attemptScope(view.run.target) }); expect(reader.getSnapshot().evidence?.activations).toHaveLength(5);
+    const observer = new CanvasRuntimeObserver(), events = view === loop ? loopEvents : directEvents;
+    await observer.watch({ async *observeRun() { ended = true; yield { protocolVersion: '1.0.0', observation: events }; } }, scope(view), { run: running, evidence: null }, async () => {
+      // 跑完那一刻页面也在读同一份：两次几乎同时发出去，先发的那次被后发的顶掉。
+      const mine = reader.refresh(); void reader.refresh(); await mine; const value = reader.getSnapshot(); return value.run ? { run: value.run, evidence: value.evidence } : null;
+    });
+    expect(lines(observer)).toEqual(wires(view)); expect(observer.getSnapshot()!.connection).toBe('connected');
+  }
+  expect(wires(loop).control).toEqual(expect.arrayContaining(['yes', 'no', 'repeat'])); expect(wires(direct).control).not.toContain('yes');
+});
+it('跑完后读到的还是中途那份记录，不当成最后一份，接着再读', async () => {
+  const observer = new CanvasRuntimeObserver(); let reads = 0;
+  await observer.watch({ async *observeRun() { yield { protocolVersion: '1.0.0', observation: loopEvents }; } }, scope(loop), { run: { ...loop.run, status: 'running' }, evidence: null }, async () => ++reads === 1 ? { run: loop.run, evidence: halfway(loop) } : loop);
+  expect(reads).toBe(2); expect(lines(observer)).toEqual(wires(loop));
+});
 it('bounds failed final reads and can explicitly recover without executing a Run', async () => {
   const observer = new CanvasRuntimeObserver(); let reads = 0, subscriptions = 0;
   const api = { async *observeRun() { subscriptions++; yield { protocolVersion: '1.0.0' as const, observation: directEvents }; } };
@@ -218,4 +247,14 @@ it('真的还在跑的那个一直等着，跑完再往下；停止、出错、�
   expect(playbackView(seenPlayback(undefined, acts), old.snapshot(), acts)).toBe(old.snapshot());
   const done = new RuntimeProjector(scope(loop), loop.run.runId, loop.run.sourceMap, 'running'); done.setConnection('connected'); done.ingest(loopEvents.events);
   expect(playbackView(seenPlayback(done.snapshot(), acts), done.snapshot(), acts)).toBe(done.snapshot());
+});
+it('长的运行：走满步数上限也不会当成断线，每一次激活都记着（第六关一次能走三四百步，第十关更多）', () => {
+  const map = { version: '2.0.0' as const, nodes: [{ runtimeNodeId: 'call', userNodeId: 'call', role: 'component' }], ports: [], edges: [], dataEdges: [] };
+  const projector = new RuntimeProjector({ workspaceId: 'w', documentId: 'd', sessionId: 's', methodId: 'm' }, 'long', map, 'running'); projector.setConnection('connected');
+  const run = { schemaVersion: '1.0.0' as const, runId: 'long', timestamp: '2026-12-23T00:00:00.000Z', nodeId: 'call' };
+  projector.ingest(Array.from({ length: MAX_RUN_STEPS }, (_, index) => [
+    { ...run, eventId: `s${index}`, seq: index * 2 + 1, type: 'node.started' as const, activationId: `a${index}`, payload: { kind: 'llm.call', regionIterations: {} } },
+    { ...run, eventId: `c${index}`, seq: index * 2 + 2, type: 'node.completed' as const, activationId: `a${index}`, payload: { exit: 'next', outputs: {} } },
+  ]).flat());
+  const seen = projector.snapshot(); expect([seen.continuity, seen.steps.length, seen.nodes.call?.state]).toEqual(['continuous', MAX_RUN_STEPS, 'completed']);
 });

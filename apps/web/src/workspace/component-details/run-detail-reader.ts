@@ -10,6 +10,8 @@ export class RunDetailReader {
   private epoch = 0;
   private serial = 0;
   private expectedRunId: string | undefined;
+  /** 最近发出去的那次读取。 */
+  private latest: Promise<void> = Promise.resolve();
   private listeners = new Set<() => void>();
   private state: DetailReadState = { scope: null, phase: 'idle', run: null, evidence: null, evidenceState: 'missing', message: null };
   constructor(private readonly api: DetailReadApi = canvasApi) {}
@@ -23,7 +25,15 @@ export class RunDetailReader {
     await this.refresh();
   }
   clear() { this.epoch++; this.serial++; this.expectedRunId = undefined; this.update({ scope: null, phase: 'idle', run: null, evidence: null, evidenceState: 'missing', message: null }); }
+  /**
+   * 读一遍最新的，读到了才回来。中途又有人读，这一次就被顶掉，手上还是旧的，所以一直等到最后发出去的那次：
+   * 不然跑完时拿到的是“已跑完”加一份中途的记录，画布上后半截的线就不绿了。
+   */
   async refresh() {
+    let waiting: Promise<void> = this.latest = this.read(); await waiting;
+    while (waiting !== this.latest) { waiting = this.latest; await waiting; }
+  }
+  private async read() {
     const scope = this.state.scope;
     if (!scope) return;
     const serial = ++this.serial, epoch = this.epoch;
