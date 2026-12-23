@@ -61,7 +61,8 @@
 - **事件**（`events.ts`）：缓冲默认 10 MiB，超出丢最早的，`observe` 用 `gap` 说明缺了哪一段。单个事件的内容超过 64 KiB 时换成 `contentRef`，全文另存。所有内容先过注入的 `redact`，再过 `NonSensitiveJsonSchema`；不通过就换成固定的占位文字。
 - **组件只能发 `diagnostic` 事件**，其他类型报 `RESERVED_EVENT`。调用记录的 `origin` 由适配器的 `origin` 决定，组件改不了。
 - **保留时间**：终态后默认保留 30 分钟，到期报告、事件、内容一起删除。**token 用量**：只要有一次调用没给用量，报告里的总量就是 `null`。
-- **会话**（`session.ts`）：新运行必须先消费到至少一条输入（`SESSION_INPUT_CONSUMED`）；存盘失败后本次运行不再发任何调用（`SESSION_SAVE_FAILED`）；没存盘就不能续接下一任务（`SESSION_NOT_SAVED`）。
+- **会话**（`session.ts`）：新运行必须先消费到至少一条输入（`SESSION_INPUT_CONSUMED`）；存盘失败后本次运行不再发任何调用（`SESSION_SAVE_FAILED`）；没存盘就不能续接下一任务（`SESSION_NOT_SAVED`）。新的“读取补充”（`readSupplements`）不收东西，看的是她最近一次回话以后补了什么，同一次回话读几遍都是同一份。
+- **更新本轮上下文**（`runtime.ts` 的 `addToRound`）：加进去的必须是这次运行里真有的（`ROUND_SOURCE`）；一样只能加一次（`ROUND_DUPLICATE`）；工具结果要在她的请求后面（`ROUND_ORDER`）。空的一批不加，也不算加过。用了它的方案，每次发给模型以前再查一遍：她提的每条请求后面都跟着结果（`ROUND_RESULTS_MISSING`）。
 
 - **只运行一组组件**：`prepared.groupId` 写了，就从那一组的入口开始，做完出口组件就结束，不管后面还接着什么。这种运行不带任务：`prepareRun` 返回的输入必须是空的。
 - **教学窗口**（`checkWindow`）：`limits.contextWindowTokens` 写了才有。一次调用返回以后，先通过 `recordUsage` 存下真实用量，再判断；真实输入大于窗口报 `CONTEXT_WINDOW_EXCEEDED`，运行失败，那次回答不交给后面的组件，所以不会保存。服务商没返回输入用了多少，就按课程的估算数（`estimateMessageTokens`）判，报错里写明“按字数估”；估的输入和输出每次都随 `recordUsage` 记下。组件群里的调用（写摘要）不受限，也不记成“上一次的用量”。

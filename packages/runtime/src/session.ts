@@ -21,6 +21,9 @@ export class RunSession {
   private requests = new Map<string, ModelRequest>();
   private requestInputs = new Map<string, string[]>();
   private boundaries = new Map<string, { messages: Message[]; inputs: SessionInput[]; consumption: InputConsumption }>();
+  /** 她最近一次回话，和每次回话以后读到的补充。新的“读取补充”不收东西，靠它们知道读到哪了。 */
+  private latest: ModelResponse | undefined;
+  private reads = new Map<string, { supplements: Message[]; inputs: SessionInput[]; consumption: InputConsumption }>();
   private blocked = false;
   // 上下文管理：这次运行读到过的上下文、划分的结果和模型的回复。“更新上下文”要拿它们核对。
   private views: SessionContextView[] = [];
@@ -56,7 +59,7 @@ export class RunSession {
     if (!old) this.consumptions.push(structuredClone(consumption));
     this.revision = Math.max(this.revision, consumption.savedRevision);
   }
-  request(response: ModelResponse, request: ModelRequest) { this.requests.set(response.callId, structuredClone(request)); if (this.port.context) this.responses.push(structuredClone(response)); }
+  request(response: ModelResponse, request: ModelRequest) { this.latest = structuredClone(response); this.requests.set(response.callId, structuredClone(request)); if (this.port.context) this.responses.push(structuredClone(response)); }
   /** 一次普通调用返回了：先存下真实用量，再做别的。没开教学窗口的关卡不记。 */
   async usage(response: ModelResponse, usage: Pick<TokenUsage, 'inputTokens' | 'outputTokens'>, request: ModelRequest, signal: AbortSignal) {
     if (!this.port.context) return;
@@ -100,6 +103,11 @@ export class RunSession {
     this.port.recordRequest(this.identity, call, structuredClone(request), proof.inputIds, proof.groupIds);
   }
   end(status: Parameters<SessionPort['end']>[1]) { this.port.end(this.identity, status); }
+  /** 这几条是她哪次回话以后读到的补充；不是读出来的就没有。客人可能两次说一样的话，从最近一次往回找。 */
+  supplementsRead(messages: unknown): { callId: string; supplements: Message[] } | undefined {
+    const found = [...this.reads].findLast(([, read]) => read.supplements.length > 0 && stableJson(read.supplements) === stableJson(messages));
+    return found && { callId: found[0], supplements: structuredClone(found[1].supplements) };
+  }
   handle(signal: AbortSignal): ControlledSessionHandle {
     return {
       ...(this.port.context && this.options.windowTokens !== undefined ? { context: this.contextHandle(this.port.context, this.options.windowTokens, signal) } : {}),
@@ -163,6 +171,18 @@ export class RunSession {
         const output = { messages: [...structuredClone(expected), ...consumption.inputs.map(input => ({ role: 'user' as const, content: input.text }))], inputs: consumption.inputs, consumption };
         this.boundaries.set(response.callId, output);
         return structuredClone(output);
+      },
+      readSupplements: async () => {
+        const response = this.latest;
+        if (!response) throw fault('SESSION_GROUP_INVALID', 'Reading supplements requires a completed model response.', 'protocol');
+        const cached = this.reads.get(response.callId);
+        if (cached) return structuredClone(cached);
+        this.assertResponse(response, response.message.tool_calls?.length ? undefined : []);
+        const consumption = InputConsumptionSchema.parse(await this.port.takeSupplements(this.identity, `boundary-${response.callId}`, signal));
+        this.acceptConsumption(consumption);
+        const read = { supplements: consumption.inputs.map(input => ({ role: 'user' as const, content: input.text })), inputs: consumption.inputs, consumption };
+        this.reads.set(response.callId, read);
+        return structuredClone(read);
       },
       nextTask: async response => {
         this.assertResponse(response, []);

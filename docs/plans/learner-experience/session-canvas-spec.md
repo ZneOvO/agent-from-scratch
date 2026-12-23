@@ -669,14 +669,14 @@ Pi 也是这样：她的话、每条工具结果、每条补充，各 push 一�
 | --- | --- |
 | `packages/contracts/src/canvas.ts` | 口的种类加两种：`supplements`（补充）、`addition`（新增内容）。口的定义加一项 `accepts`：收哪几种。不写就只收自己那一种 |
 | `packages/contracts/src/capability.ts` | 引擎里的口照样加 `accepts` 和这两种 |
-| `packages/capabilities/src/teaching.ts` | 登记两样新组件。`canvasConnectionError` 看 `accepts`。`DATA_ONLY_KINDS` 加 `round.context`，最后一步去掉 `messages.appendToolResults`、`tools.requests` |
-| `packages/capabilities/src/session.ts` | “读取补充”没有输入；交出 `supplements`，种类就是补充；出口 `take`、`empty`。出口不能和口同名，不然画布上分不清 |
+| `packages/capabilities/src/round.ts`、`teaching.ts` | 登记两样新组件，先不放进第四关的组件箱。`canvasConnectionError` 看 `accepts`。`DATA_ONLY_KINDS` 加 `round.context`，最后一步去掉 `messages.appendToolResults`、`tools.requests` |
+| `packages/capabilities/src/session.ts` | 新的“读取补充”叫 `session.readSupplements`，和旧的并存。没有输入；交出 `supplements`，种类就是补充；出口 `take`、`empty`。出口不能和口同名，不然画布上分不清 |
 | `packages/authoring/src/canvas.ts` | 循环历史多展开一块 `/empty`；画布上要正好有一张本轮新增上下文 |
 | `packages/authoring/src/graph.ts` | “状态先写过才能往后接”那条检查，把 `round.append` 也算上 |
-| `packages/authoring/src/compiler.ts` | 对口的种类时看 `accepts`；会话关里一根线都没接的，先拿掉 |
+| `packages/authoring/src/compiler.ts` | 对口的种类时看 `accepts`；一根线都没接的先拿掉，哪几种由关卡说（`ignoreUnwired`），第 4 步才打开 |
 | `packages/runtime/src/runtime.ts` | `addToRound`：查来路，挡重复，挡先后。发给模型以前再查一遍：她提的每条请求后面都跟着结果 |
-| `packages/runtime/src/session.ts` | `takeSupplements` 不收东西，自己记着最近一次回话；只交出补充，不再拼整叠 |
-| `packages/evaluation/src/canvas.ts` | 第四关核对“工具结果有没有回到她手上”：看两张“更新”和循环历史收走的那份 |
+| `packages/runtime/src/session.ts` | 加 `readSupplements`：不收东西，自己记着最近一次回话；只交出补充，不再拼整叠 |
+| `packages/evaluation/src/canvas.ts`（第 2 步） | 第四关核对“工具结果有没有回到她手上”：看两张“更新”和循环历史收走的那份 |
 
 - **种类怎么放开、别的口怎么不受影响：** 全部的口里只有“新增内容”写了 `accepts`。整叠的消息种类是 `messages`，补充单独是一种，所以整叠的接不进来，补充也接不到消息组装那些口上。
 - **“现在有几条”：** 引擎里给 `round.append` 一个 `count` 输出，画布上不登记，学习者看不到这个口。`/empty` 的来源指到“本轮新增上下文”那张卡，它一走，数字就变回 0。
@@ -767,7 +767,7 @@ Pi 也是这样：她的话、每条工具结果、每条补充，各 push 一�
 
 ### 打勾规则
 
-都在方案上看。从一个出口出发，把每条路都走一遍，走到“再次执行”或“实际输出”为止。每条路都要成立。再加一条：编译查得过。
+都在方案上看。从一个出口出发，把每条路都走一遍，走到“再次执行”或“实际输出”为止。每条路都要成立。再加一条：**一张卡要的东西，走到它的每条路上都得有**，没有就不算这张卡。（原来写的是“编译查得过”。那样第二处接到一半，编译一不过，第一处的勾也跟着掉。）
 
 | 步 | 条件 |
 | --- | --- |
@@ -780,7 +780,7 @@ Pi 也是这样：她的话、每条工具结果、每条补充，各 push 一�
 
 - 第四关搭好的两张“更新”一直要在：她的话先加，工具结果后加。少了，插一步“接回去”。
 - **岔路口的每个出口都要接上，** 少一个就算没走通。只看接了的线，会漏掉这种。
-- **一处没接完，别处的勾不能跟着退。** 只查这一步管的那几条路。原型第一次写错了，接第二处接到一半，第一处的勾掉了。
+- **一处没接完，别处的勾不能跟着退。** 只查这一步管的那几条路。原型第一次写错了，接第二处接到一半，第一处的勾掉了。记一笔和“无补充”那条路，只要求自己后面接着东西；后面新插的卡接错了，算那张卡那一步的。
 
 任务完成看结果，用 `practised` 写：
 

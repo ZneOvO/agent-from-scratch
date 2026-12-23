@@ -101,6 +101,8 @@ interface Run {
   calls: Map<string, CallRecord>;
   responses: Map<string, ModelResponse>;
   batches: Map<string, { results: ToolResult[]; appended?: Message[] }>;
+  /** 已经加进“本轮新增上下文”的：她的哪次话、哪批工具结果、哪次补充。 */
+  added: Set<string>;
   diagnostics: Diagnostic[];
   reportId: string;
   finalReport?: RunReport;
@@ -206,7 +208,7 @@ export class MemoryRuntimeService implements RuntimeService {
       controller: new AbortController(), journal, state: {}, outputs: {}, visible: new Map(),
       iterations: Object.fromEntries(fixed.program.loopRegions.map(region => [region.regionId, 0])),
       usage: { steps: 0, modelCalls: 0, toolCalls: 0, elapsedMs: 0, contextCodePoints: 0 }, tokenUsage: null, modelResponses: 0,
-      calls: new Map(), responses: new Map(), batches: new Map(), diagnostics: [], reportId: `report-${crypto.randomUUID()}`, completion, resolveCompletion, activationRequests: new Map(),
+      calls: new Map(), responses: new Map(), batches: new Map(), added: new Set(), diagnostics: [], reportId: `report-${crypto.randomUUID()}`, completion, resolveCompletion, activationRequests: new Map(),
       evidence: { version: '2.0.0', runId: id, activations: [], controlEdges: [], modelCalls: [], toolCalls: [] }, evidenceBytes: 0, stateWriters: new Map(), permissionRules: [],
       helpers: [], helperRules: new Map(), asking: Promise.resolve()
     };
@@ -547,7 +549,8 @@ export class MemoryRuntimeService implements RuntimeService {
       tools: {
         invokeTool: request => this.invokeTool(run, activation, request),
         executeBatch: (response, requests, bindings, permissions, roster) => this.executeToolBatch(run, activation, response, requests ?? [], bindings, permissions ?? null, roster ?? null),
-        appendResults: (response, results) => this.appendResults(run, activation, response, results)
+        appendResults: (response, results) => this.appendResults(run, activation, response, results),
+        addToRound: value => this.addToRound(run, activation, value)
       },
       emit: event => {
         this.ensureRunning(run, activation);
@@ -604,6 +607,7 @@ export class MemoryRuntimeService implements RuntimeService {
     if (!binding || binding.kind !== 'model') throw fault('MODEL_BINDING', 'Model binding is not part of this PreparedRun.', 'configuration');
     this.authorize(run, activation, binding.bindingId, 'model');
     this.checkMessages(run, fixed.messages);
+    this.checkToolPairs(run, fixed.messages);
     if (fixed.maxOutputTokens > run.prepared.limits.maxOutputTokens) this.exhaust(run, 'OUTPUT_LIMIT', 'Requested output tokens exceed the configured limit.');
     const window = run.dependencies.validateModelContext?.(structuredClone(binding), structuredClone(fixed));
     if (window && !window.ok) throw new RuntimeFault(window.diagnostics[0] ?? diagnostic('SESSION_MODEL_WINDOW', 'Known model context-window fit failed.', 'unsupported_capability'));
@@ -1036,6 +1040,45 @@ export class MemoryRuntimeService implements RuntimeService {
     const stored = Object.hasOwn(run.state, change.key) ? run.state[change.key] : undefined;
     if (!Array.isArray(stored)) throw fault('STATE_APPEND', `State ${change.key} must hold a list before more items can be appended.`, 'configuration');
     return structuredClone([...stored, ...change.value]);
+  }
+
+  /**
+   * 更新本轮上下文：先查来路，再交出要接上去的几条。空的一批（没有补充）就是空，不算加过。
+   * 一样加两遍、工具结果跑到她的请求前面，真的发出去也会被拒收或者说重话。这里先停下，才说得清是哪一张。
+   */
+  private addToRound(run: Run, activation: Activation, value: JsonValue): Message[] {
+    this.ensureRunning(run, activation);
+    if (activation.node.kind !== 'round.append') throw fault('ROUND_CAPABILITY', 'Only the round update can add to the round context.');
+    const once = (key: string) => { if (run.added.has(key)) throw fault('ROUND_DUPLICATE', '这一样已经加过了。去掉一张“更新本轮上下文”。', 'protocol'); run.added.add(key); };
+    const response = ModelResponseSchema.safeParse(value);
+    if (response.success) { this.assertToolResponse(run, response.data); once(`response:${response.data.callId}`); return [structuredClone(response.data.message)]; }
+    if (!Array.isArray(value) || !value.length) return [];
+    const batch = [...run.batches].findLast(([, item]) => stableJson(item.results) === stableJson(value));
+    if (batch) {
+      const [callId, { results }] = batch;
+      if (!run.added.has(`response:${callId}`)) throw fault('ROUND_ORDER', '工具结果前面，少了她的工具请求。LLM Call 后面少一张“更新本轮上下文”。', 'protocol');
+      once(`results:${callId}`);
+      return results.map(result => ({ role: 'tool' as const, tool_call_id: result.tool_call_id, content: projectToolResult(result) }));
+    }
+    const read = run.session?.supplementsRead(value);
+    if (!read) throw fault('ROUND_SOURCE', 'The round accepts only the responses, tool results and supplements of this run.', 'protocol');
+    once(`supplements:${read.callId}`);
+    return read.supplements;
+  }
+  /** 用新做法的方案，发给模型以前再查一遍：她提的每条工具请求，后面都跟着它的结果。少了，模型服务会拒收。 */
+  private checkToolPairs(run: Run, messages: Message[]): void {
+    if (!run.prepared.program.agents[0]!.flow.nodes.some(node => node.kind === 'round.append')) return;
+    let waiting: string[] = [];
+    const missing = () => fault('ROUND_RESULTS_MISSING', '她要了资料，后面没跟着工具结果。Tool Use 后面少一张“更新本轮上下文”。', 'protocol');
+    for (const message of messages) {
+      if (message.role === 'tool') {
+        if (waiting.shift() !== message.tool_call_id) throw fault('ROUND_ORDER', '工具结果前面，少了她的工具请求。LLM Call 后面少一张“更新本轮上下文”。', 'protocol');
+        continue;
+      }
+      if (waiting.length) throw missing();
+      if (message.role === 'assistant') waiting = (message.tool_calls ?? []).map(call => call.id);
+    }
+    if (waiting.length) throw missing();
   }
 
   private appendResults(run: Run, activation: Activation, response: ModelResponse, results: ToolResult[]): Message[] {

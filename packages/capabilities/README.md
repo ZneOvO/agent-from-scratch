@@ -15,26 +15,31 @@
 - `createCapabilityRegistry()`：内置注册表。`builtinRegistrations()`：全部注册项。`StaticCapabilityRegistry`：注册表的实现类，测试里用它建自定义注册表。
 - 配置校验器：`MessagesConfig`、`ModelConfig`、`ToolsConfig`、`StateConfig`、`BranchConfig`、`ConversationConfig`、`LoopToolsConfig`、`ToolLoopConfig`、`SessionControlConfig`、`CanvasModelConfig`、`CanvasSystemConfig`、`CanvasToolsConfig`、`PermissionToolsConfig`（Tool Use 2.1.0，在 `src/permissions.ts`）。
 - `stableJson`、`matchesSchema`。
-- 画布：`TEACHING_COMPONENTS`、`teachingComponent(kind, version)`、`teachingComponentsForLevel(level)`、`canvasPort`、`canvasConnectionError`、`connectCanvasEdge`。
+- 画布：`TEACHING_COMPONENTS`、`ROUND_COMPONENTS`、`teachingComponent(kind, version)`、`teachingComponentsForLevel(level)`、`canvasPort`、`canvasConnectionError`、`connectCanvasEdge`。
 - 画布数量规则：`TEACHING_SINGLETON_KINDS`、`teachingQuantity`、`teachingQuantityDiagnostics`。
 
 别的包还直接导入 `src/schema`（`stableJson`、`javascriptLiteral`、`parseArguments`、配置校验器）和 `src/teaching`。其中 `javascriptLiteral`、`parseArguments` 没有从 `src/index.ts` 导出。
 
-## 已注册的组件（共 39 项）
+## 已注册的组件（共 46 项）
 
 | 版本 | 基础组件 | 复合组件 |
 | --- | --- | --- |
 | 1.0.0 | `messages.build`、`llm.call`、`tools.requests`、`tools.execute`、`messages.appendToolResults`、`state.write`、`branch`、`finish` | `conversation.call` |
-| 1.0.0（会话） | `session.load`、`session.save`、`session.takeSupplements`、`session.nextTask` | `session.control` |
+| 1.0.0（会话） | `session.load`、`session.save`、`session.takeSupplements`、`session.readSupplements`、`session.nextTask` | `session.control` |
 | 1.0.0（上下文） | `context.read`、`context.split`、`context.update`、`context.check` | `context.management` |
 | 1.0.0（Skill） | `skills.list` | `skills.resources` |
 | 1.0.0（记忆） | `memory.notes` | `memory.longTerm` |
-| 1.0.0（权限） | `tools.permissions` | — |
+| 1.0.0（权限） | `tools.permissions` | `coding.guarded` |
+| 1.0.0（帮手） | `agents.roster` | `agents.delegated` |
 | 1.1.0（工具循环） | `tools.requests`、`tools.execute`、`messages.appendToolResults` | `tool.loop` |
 | 2.0.0（画布） | `input.current`、`input.history`、`system.prompt`、`messages.build`、`tools.define`、`llm.call`、`tools.execute`、`messages.appendToolResults`、`history.read`、`branch.tools` | — |
+| 2.0.0（新的一圈，还没上第四关） | `round.context`、`round.append` | — |
 | 2.1.0（第九关的 Tool Use） | `tools.execute` | — |
+| 2.2.0（第十关的 Tool Use） | `tools.execute` | — |
 
 - 同一个 id 的不同版本是不同的组件，行为不同，按节点的 `version` 取。
+- **两个组件都叫“本轮新增上下文”，不是一回事。** `messages.appendToolResults` 是旧的，收两样、替人组装，第四关现在用它。`round.context` 是新的，只放东西；往里加的是 `round.append`（更新本轮上下文）。怎么换见[细案](../../docs/plans/learner-experience/session-canvas-spec.md)。
+- `session.readSupplements` 是新的“读取补充”：没有输入，交出的补充单独算一种（`supplements`），出口 `take`、`empty`。旧的 `session.takeSupplements` 第五关还在用。
 - 画布上的"循环历史"（`history.loop`）和"实际输出"（`output`）不是注册组件，由 authoring 编译时翻译成 `state.write` + `history.read` 和 `finish`。
 
 ## 主要文件
@@ -45,7 +50,8 @@
 | `src/primitives.ts` | 1.0.0 和 1.1.0 基础组件的执行函数 |
 | `src/schema.ts` | 配置校验器、`matchesSchema`、`stableJson`、`javascriptLiteral`、`parseArguments` |
 | `src/metadata.ts` | 把 Zod 校验器转成公开的 JSON Schema 子集；配置字段的中文标签和说明 |
-| `src/session.ts` | 四个 `session.*` 组件和 `session.control` |
+| `src/session.ts` | 五个 `session.*` 组件和 `session.control` |
+| `src/round.ts` | 新的“本轮新增上下文”和“更新本轮上下文”；它们在画布上的样子 `ROUND_COMPONENTS` 单放着，第四关的组件箱里看不到 |
 | `src/context.ts` | 四个 `context.*` 组件和 `context.management` |
 | `src/skills.ts` | `skills.list`（Skill 清单）和第七关的通关奖励 `skills.resources` |
 | `src/memory.ts` | `memory.notes`（记忆）和第八关的通关奖励 `memory.longTerm` |
@@ -64,6 +70,7 @@
 ## 关键规则与上限
 
 - **注册表**（`registry.ts:74`）：构造时逐项校验，`id@version` 重复就抛错；构造之后不能增删。
+- **口按种类对**：两头一样才接得上。输入口写了 `accepts` 的，收它列出的几种。全部的口里只有 `round.append` 的 `content` 写了：她的话、工具结果、补充。整叠的消息（`messages`）接不上。
 - **`stableJson` 是摘要的基础**：authoring 的方案身份和配置指纹、runtime 的会话摘要都对它的输出求哈希，很多相等比较也靠它。改它的排序或格式会改变所有这些摘要。
 - **配置不做默认值填充，也不做类型转换**：所有配置校验器都是严格对象，多一个字段就不通过。
 - **工具请求数**：`tools.execute` 各个版本的设置里都没有“每次回复最多几条”这一项（2026-12-21 去掉了 `maxRequests`）。一次运行一共能处理几条由运行引擎按本关的 `maxToolCalls` 管。旧数据里存着的 `maxRequests` 用 `teaching.ts` 的 `dropStaleRequestCap` 在打开时拿掉。

@@ -11,8 +11,9 @@ import type { FlowSpec, NodeSpec, Program, SourceMap } from './solution';
 import type { ControlledSessionHandle, SessionPort } from './session';
 import type { ExecutionEvidence } from './canvas';
 
-export const DataTypeSchema = z.enum(['json', 'string', 'number', 'boolean', 'messages', 'modelResponse', 'toolRequests', 'toolResults', 'webpage']);
-export const PortDefinitionSchema = z.strictObject({ name: IdSchema, dataType: DataTypeSchema, required: z.boolean(), schema: JsonSchemaSchema });
+export const DataTypeSchema = z.enum(['json', 'string', 'number', 'boolean', 'messages', 'modelResponse', 'toolRequests', 'toolResults', 'webpage', 'supplements', 'addition']);
+/** accepts：这个输入收哪几种，不写就只收和自己一样的（`json` 照旧什么都收）。 */
+export const PortDefinitionSchema = z.strictObject({ name: IdSchema, dataType: DataTypeSchema, required: z.boolean(), schema: JsonSchemaSchema, accepts: z.array(DataTypeSchema).min(1).optional() });
 export const CapabilityDefinitionSchema = z.strictObject({
   id: IdSchema, version: VersionSchema, kind: z.enum(['primitive', 'composite']), title: z.string(), description: z.string(),
   configSchema: JsonSchemaSchema, inputs: z.array(PortDefinitionSchema), outputs: z.array(PortDefinitionSchema), exits: z.array(IdSchema).min(1),
@@ -35,6 +36,11 @@ export interface ControlledToolHandle {
   executeBatch?(response: ModelResponse, requests: ModelResponse['message']['tool_calls'], bindings: ToolExecutionBinding[], permissions?: PermissionSettings | null, roster?: Roster | null): Promise<ToolResult[]>;
   /** 只交出这一圈新增的几条：她的回复，和每条工具结果。顺序照工具请求的顺序。 */
   appendResults?(response: ModelResponse, results: ToolResult[]): Message[];
+  /**
+   * 把一样东西加进“本轮新增上下文”：她这次的话、一批工具结果，或者客人的补充。交出要接上去的几条，空的就是空。
+   * 必须是这次运行里真有的；一样只能加一次；工具结果要跟在她的请求后面。
+   */
+  addToRound?(value: JsonValue): Message[];
 }
 export interface CapabilityContext {
   readonly runId: string; readonly agentId: string; readonly agentSpecId: string; readonly activationId: string;

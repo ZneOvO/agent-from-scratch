@@ -6,6 +6,7 @@ import { compile, deepFreeze } from './compiler';
 import { diagnostic } from './graph';
 import { renderCode } from './projection';
 const compareText = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+const ROUND_KINDS: readonly string[] = ['round.context', 'round.append'];
 
 export interface CanvasCompileOptions { fixedInput: FixedInput; bindingDescriptions: BindingDescription[]; dependencies?: DependencySnapshot[] }
 export type CanvasCompileResult = { ok: false; diagnostics: Diagnostic[] } | { ok: true; graph: CanvasGraph; solution: Extract<CompileResult, { ok: true }>['solution']; program: Program; sourceMap: CanvasSourceMap; code: string; diagnostics: Diagnostic[] };
@@ -32,7 +33,8 @@ export function compileCanvasForExecution(raw: unknown, rules: BuildRules, regis
     if (node.kind === 'llm.call' && Number(connected('messages')) + Number(connected('text')) !== 1) fail('LLM_INPUT_EXCLUSIVE', node.id, 'messages', 'Connect exactly one of messages or text; text becomes one user message');
     if (node.kind === 'llm.call' && connected('tools') && !(Array.isArray(node.config.requiredCapabilities) && node.config.requiredCapabilities.includes('toolCalls'))) fail('MODEL_CAPABILITY_REQUIREMENT', node.id, 'tools', 'Tools input requires verified toolCalls support');
     if (node.kind === 'output' && ['text', 'toolResults'].filter(connected).length !== 1) fail('OUTPUT_INPUT_EXCLUSIVE', node.id, '', 'Connect exactly one typed actual output');
-    if (['history.loop', 'output'].includes(node.kind) && Object.keys(node.config).length) fail('NODE_CONFIG', node.id, '', 'This component has no configuration');
+    if (ROUND_KINDS.includes(node.kind) && graph.nodes.filter(item => item.kind === 'round.context').length !== 1) fail('ROUND_CONTEXT', node.id, '', 'The canvas needs exactly one round context, and the round updates write into it');
+    if (['history.loop', 'output', ...ROUND_KINDS].includes(node.kind) && Object.keys(node.config).length) fail('NODE_CONFIG', node.id, '', 'This component has no configuration');
     if (node.kind === 'tools.define') {
       const tools = CanvasToolsConfig.safeParse(node.config);
       for (const tool of tools.success ? tools.data.tools : []) if (!rules.allowedTools.some(ref => ref.id === tool.function.name)) fail('TOOL_NOT_ALLOWED', node.id, 'tools', 'Only unlocked tools may be declared');
@@ -67,6 +69,8 @@ export function compileCanvasForExecution(raw: unknown, rules: BuildRules, regis
     const definition = registry.getDefinition(node.kind, node.version);
     for (const direction of ['input', 'output'] as const) for (const port of definition?.[direction === 'input' ? 'inputs' : 'outputs'] ?? []) sourceMap.ports.push({ runtimeNodeId: node.id, direction, runtimePort: port.name, userNodeId, userPort: portAliases[port.name] ?? port.name });
   };
+  // 新的“本轮新增上下文”是一份状态：它自己读，“更新本轮上下文”往后接，循环历史每圈开工前清空。三处用同一个名字。
+  const round = graph.nodes.find(node => node.kind === 'round.context'), roundKey = `canvas/${round?.id}/round`;
   for (const node of graph.nodes) {
     const inputs: NodeSpec['inputs'] = {};
     for (const port of teachingComponent(node.kind, node.version)!.ports.filter(port => port.direction === 'input' && port.type !== 'control')) { const ref = dataInput(node.id, port.name); if (ref) inputs[port.name] = ref; }
@@ -81,8 +85,16 @@ export function compileCanvasForExecution(raw: unknown, rules: BuildRules, regis
       add({ id: `${node.id}/init`, kind: 'state.write', version: '1.0.0', config: { key, operation: 'set' }, inputs: { value: inputs.initial! } }, node.id, 'history-initialize', { value: 'initial' });
       add({ id: `${node.id}/update`, kind: 'state.write', version: '1.0.0', config: { key, operation: 'append' }, inputs: { value: inputs.update! } }, node.id, 'history-update', { value: 'update' });
       add({ id: node.id, kind: 'history.read', version: CANVAS_VERSION, config: { key, operation: 'set' }, inputs: { messages: { kind: 'state', key } } }, node.id, 'history-current');
-      for (const id of [`${node.id}/init`, `${node.id}/update`]) { edges.push({ from: id, exit: 'next', to: node.id }); sourceMap.edges.push({ runtimeFrom: id, runtimeExit: 'next', runtimeTo: node.id, userEdgeId: null, role: 'loop-internal' }); }
-    } else add({ ...node, inputs }, node.id);
+      const inner = (from: string, to: string) => { edges.push({ from, exit: 'next', to }); sourceMap.edges.push({ runtimeFrom: from, runtimeExit: 'next', runtimeTo: to, userEdgeId: null, role: 'loop-internal' }); };
+      if (round) {
+        // 收走就清空：“进入”和“再次执行”两条路都先过它，第一圈是空的，收走以后又是空的。来源记在“本轮新增上下文”那张卡上。
+        add({ id: `${node.id}/empty`, kind: 'state.write', version: '1.0.0', config: { key: roundKey, operation: 'set' }, inputs: { value: { kind: 'constant', value: [] } } }, round.id, 'round-empty', { value: 'messages' });
+        inner(`${node.id}/empty`, node.id);
+      }
+      for (const id of [`${node.id}/init`, `${node.id}/update`]) inner(id, round ? `${node.id}/empty` : node.id);
+    } else if (node.kind === 'round.context') add({ id: node.id, kind: node.kind, version: CANVAS_VERSION, config: { key: roundKey, operation: 'set' }, inputs: { messages: { kind: 'state', key: roundKey } } }, node.id);
+    else if (node.kind === 'round.append') add({ id: node.id, kind: node.kind, version: CANVAS_VERSION, config: { key: roundKey, operation: 'append' }, inputs }, node.id);
+    else add({ ...node, inputs }, node.id);
   }
   let entryNodeId: string, copies: Record<string, string> = {};
   if (explicit) {
