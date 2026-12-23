@@ -20,7 +20,7 @@ export function groupSpots(step: GuideStep | undefined, graph: CanvasGraph, sele
   if (step?.help.does !== 'group') return [];
   return step.help.kinds.flatMap(kind => { const node = graph.nodes.find(item => item.kind === kind); return node && !selected.includes(node.id) ? [{ nodeId: node.id, label: '按住 Shift 点它', pick: true }] : []; });
 }
-/** 合组那一步，要点的几样都选中了，就轮到“合成一组”按钮：挂一块“点这里”，起名框里先填好这一组的名字（walkthrough-4-tasks.md 第四节第 5 条）。
+/** 合组那一步，要点的几样都选中了，就轮到“合成一组”按钮：挂一块“点这里”，起名框里先填好这一组的名字（experience-interview.md 第十一节第 8 条）。
  * 没选齐、有一样不在画布上、不在这一步，都是 null。 */
 export function groupHint(step: GuideStep | undefined, graph: CanvasGraph, selected: readonly string[]): { readonly label: string; readonly name: string } | null {
   if (step?.help.does !== 'group' || !step.help.kinds.every(kind => graph.nodes.some(node => node.kind === kind)) || groupSpots(step, graph, selected).length) return null;

@@ -65,7 +65,7 @@ export const levelThree: GuidedLevel = {
   grouping: STACK,
   // LLM Call 上的两个新接口，讲到了才露出来：看完“工具定义”的介绍露出“工具定义”，看完 Tool Use 的介绍、或者到“她说要用工具”，再露出“工具请求”。
   newPorts: [{ from: FORM, after: TOOLS }, { from: FORM, after: USE }],
-  // 执行端口到最后一个任务，看过“数据线和执行线”那张卡才露出来（walkthrough-4-tasks.md 第三节第 2 条）。
+  // 执行端口到最后一个任务，看过“数据线和执行线”那张卡才露出来（experience-interview.md 第十一节第 7 条）。
   controlsFrom: FINAL,
   problems: [
     { id: 'unread', text: '她没看过资料就答', appears: { after: INTRO }, solvedBy: FILL, notes: [{ after: FORM, text: '目录给她了，还得她会用。' }] },

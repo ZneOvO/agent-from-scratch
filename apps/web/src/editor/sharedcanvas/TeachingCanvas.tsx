@@ -840,7 +840,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     if (view === now) return;
     autoView.current = view; layout({ viewport: view }, 'locate'); void flow.setViewport(view);
   }, [surfaceSize, suspended]);
-  // 画布大小没变，方块也会变高：执行线的口露出来，组件多一行。这时再看一次放不放得下，露不全就缩小（walkthrough-4-tasks.md 第四节第 4 条）。
+  // 画布大小没变，方块也会变高：执行线的口露出来，组件多一行。这时再看一次放不放得下，露不全就缩小（experience-interview.md 第十一节第 6 条）。
   // 高度都照同一个缩放量，缩小画布时方块变高的那一点不算。正在看教学就等看完再动。
   const steadyHeights = useMemo(() => {
     const nodes = projectNodes(props.graph, props.editorState.displayNames, showControls, 1, portLevel);

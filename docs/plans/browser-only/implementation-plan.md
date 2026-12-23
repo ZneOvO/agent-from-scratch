@@ -3171,7 +3171,7 @@ PR 四：第八关的入场教学页和演示回放。
 
 ### 2026-12-23 第四轮走查任务一：第三、四关的内容
 
-照[任务书](../learner-experience/walkthrough-4-tasks.md)第三节写，从 main `7f3bee6` 开分支，一个 PR。题库版本、评测规则和画布存档都没有动，以前的成绩还算数。
+照第四轮走查的任务书写（结论在[访谈记录](../learner-experience/experience-interview.md)第十一节），从 main `7f3bee6` 开分支，一个 PR。题库版本、评测规则和画布存档都没有动，以前的成绩还算数。
 
 #### 做了什么
 
