@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { fixtureCanvasService, teachFixtureCanvas } from '../../../../tests/fixtures/canvas';
 import type { CanvasEvidenceView } from './canvas-api';
+import { MAX_RUN_STEPS } from '@agent-learning/contracts';
 import type { RunObservation } from '@agent-learning/contracts';
 import { isDataOnlyKind } from '../../../../packages/capabilities/src';
 import { advancePlayback, playbackView, RuntimeProjector, seenPlayback, TURN_MS } from './runtime-projection';
@@ -246,4 +247,14 @@ it('真的还在跑的那个一直等着，跑完再往下；停止、出错、�
   expect(playbackView(seenPlayback(undefined, acts), old.snapshot(), acts)).toBe(old.snapshot());
   const done = new RuntimeProjector(scope(loop), loop.run.runId, loop.run.sourceMap, 'running'); done.setConnection('connected'); done.ingest(loopEvents.events);
   expect(playbackView(seenPlayback(done.snapshot(), acts), done.snapshot(), acts)).toBe(done.snapshot());
+});
+it('长的运行：走满步数上限也不会当成断线，每一次激活都记着（第六关一次能走三四百步，第十关更多）', () => {
+  const map = { version: '2.0.0' as const, nodes: [{ runtimeNodeId: 'call', userNodeId: 'call', role: 'component' }], ports: [], edges: [], dataEdges: [] };
+  const projector = new RuntimeProjector({ workspaceId: 'w', documentId: 'd', sessionId: 's', methodId: 'm' }, 'long', map, 'running'); projector.setConnection('connected');
+  const run = { schemaVersion: '1.0.0' as const, runId: 'long', timestamp: '2026-12-23T00:00:00.000Z', nodeId: 'call' };
+  projector.ingest(Array.from({ length: MAX_RUN_STEPS }, (_, index) => [
+    { ...run, eventId: `s${index}`, seq: index * 2 + 1, type: 'node.started' as const, activationId: `a${index}`, payload: { kind: 'llm.call', regionIterations: {} } },
+    { ...run, eventId: `c${index}`, seq: index * 2 + 2, type: 'node.completed' as const, activationId: `a${index}`, payload: { exit: 'next', outputs: {} } },
+  ]).flat());
+  const seen = projector.snapshot(); expect([seen.continuity, seen.steps.length, seen.nodes.call?.state]).toEqual(['continuous', MAX_RUN_STEPS, 'completed']);
 });

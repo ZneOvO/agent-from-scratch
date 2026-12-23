@@ -5,9 +5,11 @@ import { BindingSpecSchema, CallRecordSchema, MessageSchema, ModelDeltaSchema, T
 import { ProgramSchema } from './solution';
 import { HelperRunSchema } from './subagents';
 
+/** 一次运行最多走几步，哪一关都不超过它。走一步就是一次激活，观察运行的地方也照它留够位置。 */
+export const MAX_RUN_STEPS = 1024;
 export const LimitSpecSchema = z.strictObject({
   // 每一关在这些天花板以内定自己的数。工具只管整次运行的总数（maxToolCalls），一次回复提几条不另设上限。
-  maxSteps: z.number().int().positive().max(1024), maxModelCalls: z.number().int().nonnegative().max(64), maxToolCalls: z.number().int().nonnegative().max(64),
+  maxSteps: z.number().int().positive().max(MAX_RUN_STEPS), maxModelCalls: z.number().int().nonnegative().max(64), maxToolCalls: z.number().int().nonnegative().max(64),
   // 教学窗口：一次调用的真实输入超过它，这次运行就停下。只有教上下文管理的关卡写；写了才有压缩记录和用量记录。
   contextWindowTokens: z.number().int().positive().optional(),
   maxDurationMs: z.number().int().positive().max(3_600_000),

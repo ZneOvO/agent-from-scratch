@@ -1,4 +1,4 @@
-import { RunEventSchema } from '@agent-learning/contracts';
+import { MAX_RUN_STEPS, RunEventSchema } from '@agent-learning/contracts';
 import type { CanvasSourceMap, Diagnostic, DisplayEvent, ExecutionEvidence, RunEvent, RunStatus } from '@agent-learning/contracts';
 
 /** Read-only presentation identity. Neither this projection nor its observer can start a Run. */
@@ -102,7 +102,8 @@ export class RuntimeProjector {
     if (terminalRun(this.status) || !e.activationId || !e.nodeId || !this.mapped.has(e.nodeId)) return;
     const old = this.activations.get(e.activationId);
     if (old && old.runtimeNodeId !== e.nodeId) return;
-    if (!old && this.activations.size >= 256) { this.markGap(true); return; }
+    // 走一步就是一次激活，走不过步数上限：再长的运行也记得下，不会当成断线。
+    if (!old && this.activations.size >= MAX_RUN_STEPS) { this.markGap(true); return; }
     if (e.type === 'node.started' && !old || e.type === 'node.completed' || e.type === 'model.delta' && old?.state === 'running' || e.type === 'diagnostic' && e.payload.severity === 'error' && e.payload.source !== 'configuration' && old) this.factsChanged = true;
     if (e.type === 'node.started' && !old) { this.started.add(e.activationId); this.activations.set(e.activationId, { activationId: e.activationId, runtimeNodeId: e.nodeId, state: 'running' }); }
     if (e.type === 'node.completed') { this.activations.set(e.activationId, { activationId: e.activationId, runtimeNodeId: e.nodeId, state: 'completed' }); this.countRound(e.activationId, e.nodeId, e.payload.outputs); }
