@@ -7,6 +7,7 @@ import { presentation, publicSchema } from './metadata';
 import { contextRegistrations } from './context';
 import { sessionRegistrations } from './session';
 import { memoryRegistrations } from './memory';
+import { roundRegistrations } from './round';
 import { skillRegistrations } from './skills';
 import { teachingRegistrations } from './teaching';
 import { permissionRegistrations } from './permissions';
@@ -71,7 +72,7 @@ export function builtinRegistrations(): CapabilityRegistration[] {
     const config = ToolLoopConfig.parse(raw);
     return { flow: structuredClone(config.flow), inputTargets: {}, outputSources: { result: { nodeId: config.resultNodeId, port: 'result' } }, exitSources: { done: [{ nodeId: config.resultNodeId, exit: 'done' }] } };
   };
-  return [...definitions, composite, loopRequests, loopExecute, loopAppend, loop, ...sessionRegistrations(), ...contextRegistrations(), ...skillRegistrations(), ...memoryRegistrations(), ...teachingRegistrations(primitive), ...permissionRegistrations(primitive), ...subagentRegistrations(primitive)];
+  return [...definitions, composite, loopRequests, loopExecute, loopAppend, loop, ...sessionRegistrations(), ...contextRegistrations(), ...skillRegistrations(), ...memoryRegistrations(), ...teachingRegistrations(primitive), ...roundRegistrations(primitive), ...permissionRegistrations(primitive), ...subagentRegistrations(primitive)];
 }
 
 /** Mutable registration occurs only at construction; production has no test fixture registrations. */

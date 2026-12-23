@@ -6,4 +6,5 @@ export { SessionControlConfig } from './session';
 export { ContextCheckConfig, ContextSplitConfig } from './context';
 export { TEACHING_SINGLETON_KINDS, teachingQuantity, teachingQuantityDiagnostics } from './teaching-quantity';
 export { DATA_ONLY_KINDS, isDataOnlyKind, dropStaleControl, dropStaleRequestCap, canvasStarts, unusedDataComponents, TEACHING_COMPONENTS, teachingComponent, teachingComponentsForLevel, canvasPort, canvasConnectionError, connectCanvasEdge, CanvasModelConfig, CanvasSystemConfig, CanvasToolsConfig } from './teaching';
+export { ROUND_COMPONENTS } from './round';
 export { PermissionToolsConfig } from './permissions';

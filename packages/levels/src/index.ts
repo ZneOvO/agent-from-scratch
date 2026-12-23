@@ -12,6 +12,7 @@ import { codingHints, codingLevel, codingTeaching } from './coding-level';
 import { subagentsHints, subagentsLevel, subagentsTeaching } from './subagents-level';
 import { integratedHints, integratedLevel, integratedTeaching } from './integrated-level';
 export * from './session-control';
+export * from './session-roles';
 export * from './session-artifact';
 export * from './rain-night';
 export * from './rain-notice';

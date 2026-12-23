@@ -3,6 +3,7 @@ import { CANVAS_VERSION, PERMISSION_COMPONENT, ROSTER_COMPONENT, MessageSchema, 
 import type { CanvasGraph, CanvasEdge, CanvasPort, TeachingComponent, CapabilityRegistration } from '@agent-learning/contracts';
 import { ModelConfig, EmptyConfig, LoopToolsConfig, StateConfig } from './schema';
 import { buildMessages, extractLoopRequests } from './primitives';
+import { ROUND_COMPONENTS } from './round';
 
 const data = (name: string, direction: CanvasPort['direction'], type: CanvasPort['type'], required = false): CanvasPort => ({ name, direction, type, required });
 const input = (name: string, type: CanvasPort['type'], required = false) => data(name, 'input', type, required);
@@ -14,7 +15,7 @@ const control = [input('enter', 'control'), output('next', 'control')];
  */
 export const DATA_ONLY_KINDS: readonly string[] = Object.freeze([
   'input.current', 'input.history', 'system.prompt', 'messages.build', 'tools.define', 'messages.appendToolResults', 'tools.requests',
-  'session.load', 'context.read', 'context.split', 'skills.list', 'memory.notes', PERMISSION_COMPONENT.kind, ROSTER_COMPONENT.kind
+  'round.context', 'session.load', 'context.read', 'context.split', 'skills.list', 'memory.notes', PERMISSION_COMPONENT.kind, ROSTER_COMPONENT.kind
 ]);
 export const isDataOnlyKind = (kind: string): boolean => DATA_ONLY_KINDS.includes(kind);
 function component(kind: string, title: string, minimumLevel: TeachingComponent['minimumLevel'], ports: CanvasPort[]): TeachingComponent { return { kind, title, minimumLevel, version: CANVAS_VERSION, ports }; }
@@ -31,7 +32,7 @@ export const TEACHING_COMPONENTS: readonly TeachingComponent[] = [
   component('branch.tools', '是否有工具请求', 4, [input('toolRequests', 'toolRequests', true), output('true', 'control'), output('false', 'control'), input('enter', 'control')]),
   component('output', '实际输出', 1, [input('text', 'text'), input('toolResults', 'toolResults'), input('enter', 'control')])
 ];
-export function teachingComponent(kind: string, version: string): TeachingComponent | undefined { return version === CANVAS_VERSION ? TEACHING_COMPONENTS.find(item => item.kind === kind) : undefined; }
+export function teachingComponent(kind: string, version: string): TeachingComponent | undefined { return version === CANVAS_VERSION ? TEACHING_COMPONENTS.find(item => item.kind === kind) ?? ROUND_COMPONENTS.find(item => item.kind === kind) : undefined; }
 export function teachingComponentsForLevel(level: 1 | 2 | 3 | 4): TeachingComponent[] { return structuredClone(TEACHING_COMPONENTS.filter(item => item.minimumLevel <= level)); }
 export function canvasPort(graph: CanvasGraph, endpoint: CanvasEdge['from'], direction?: CanvasPort['direction']): CanvasPort | undefined {
   const node = graph.nodes.find(item => item.id === endpoint.nodeId);
@@ -72,7 +73,7 @@ export function canvasConnectionError(graph: CanvasGraph, edge: CanvasEdge): str
   const from = canvasPort(graph, edge.from, 'output') ?? canvasPort(graph, edge.from), to = canvasPort(graph, edge.to, 'input') ?? canvasPort(graph, edge.to);
   if (!from || !to) return 'UNKNOWN_PORT';
   if (from.direction !== 'output' || to.direction !== 'input') return 'PORT_DIRECTION';
-  if (from.type !== to.type || (edge.kind === 'control') !== (from.type === 'control')) return 'PORT_TYPE';
+  if (!(to.accepts ?? [to.type]).includes(from.type) || (edge.kind === 'control') !== (from.type === 'control')) return 'PORT_TYPE';
   return null;
 }
 /** A successful reconnect atomically replaces the old single-source input; callers keep old graph on cancel/error. */
