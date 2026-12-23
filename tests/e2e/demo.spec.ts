@@ -226,9 +226,8 @@ test('第五关演示：一路点“帮我做这一步”走完六个任务，A�
   // 收好信才算通关。第 1–5 关的剧情在 support.ts 里记成看过了，这里不弹来信。
   await helpThrough(page); await expect(guide).toContainText('这一关通关了');
   expect(model.requests).toHaveLength(0);
-  // 退出时问要不要把前几关搭好的带走；这里不带，自己的进度应该原样。
-  await page.getByRole('link', { name: '退出演示' }).first().click(); await page.getByRole('dialog', { name: '把演示里搭好的带走吗？' }).getByRole('button', { name: '不带，直接退出' }).click();
-  await expect(page).toHaveURL(url => !url.search.includes('demo')); await expect(page.getByRole('region', { name: '连接模型工作台' })).toBeVisible();
+  // 直接看的第五关，前几关什么都没搭，退出时不问要不要带走。自己的进度应该原样。
+  await page.getByRole('link', { name: '退出演示' }).first().click(); await expect(page).toHaveURL(url => !url.search.includes('demo')); await expect(page.getByRole('dialog', { name: '把演示里搭好的带走吗？' })).toHaveCount(0); await expect(page.getByRole('region', { name: '连接模型工作台' })).toBeVisible();
   await expect(page.locator('#course-navigation .course-level').filter({ hasText: '组装消息' })).toHaveAttribute('data-state', 'locked');
 });
 

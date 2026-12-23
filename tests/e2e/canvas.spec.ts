@@ -60,8 +60,8 @@ test('第三关演示：合一组、整理、双击展开，旁边的让开，�
 test('第三关演示：详情开着，按住 Shift 照样一次选好几样、合成一组；右边的详情不换人，看过的 LLM Call 不会一起选上', async ({ page }) => {
   await page.goto('/?demo=call-tools'); await expect(page.locator('.canvas-node')).toHaveCount(6, { timeout: 60_000 }); await page.waitForTimeout(500);
   const pick = (id: string) => page.locator(`.canvas-node[data-node-id="${id}"] header`), title = page.locator('.component-details h2').first();
-  // 双击打开，再点一下：键盘焦点进了详情，以前到这一步 Shift 就不管用了。
-  await pick('call').dblclick(); await expect(title).toBeVisible(); const name = (await title.textContent())!; await pick('call').click();
+  // 双击打开，在详情里点一下：键盘焦点进了详情，以前到这一步 Shift 就不管用了。画布上不再点 LLM Call：再点一下算自己选中它，会一起合进去。
+  await pick('call').dblclick(); await expect(title).toBeVisible(); const name = (await title.textContent())!; await page.locator('.component-details').getByRole('tab', { name: '本轮详情' }).click(); await expect(page.locator('.component-details :focus')).toHaveCount(1);
   for (const id of ['current', 'past', 'system', 'compose']) await pick(id).click({ modifiers: ['Shift'] });
   expect((await page.locator('.react-flow__node.selected .canvas-node').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-node-id')))).sort()).toEqual(['compose', 'current', 'past', 'system']); await expect(title).toHaveText(name);
   await button(page, '合成一组').click(); await page.locator('.canvas-group-naming input').fill('叠好的消息'); await page.locator('.canvas-group-naming button[type=submit]').click();
