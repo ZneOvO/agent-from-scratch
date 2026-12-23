@@ -14,7 +14,7 @@ export function stepSpot(step: GuideStep | undefined): StepSpot | null {
   if (help.does === 'connect' || help.does === 'capability') return spot('llm.call', 'configuration');
   return null;
 }
-/** 合组那一步要点的几样里，还没点中的。画布上圈出来，点中一个少一个（任务书 walkthrough-3-tasks.md 第五节第 4 条）。
+/** 合组那一步要点的几样里，还没点中的。画布上圈出来，点中一个少一个（experience-interview.md 第十节第 10 条）。
  * 整串交给画布一起圈。pick：是要他选中的，不是叫他打开看的。 */
 export function groupSpots(step: GuideStep | undefined, graph: CanvasGraph, selected: readonly string[]): readonly { readonly nodeId: string; readonly label: string; readonly pick: true }[] {
   if (step?.help.does !== 'group') return [];

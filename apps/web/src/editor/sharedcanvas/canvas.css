@@ -126,7 +126,7 @@
   background:var(--bg-surface); color:var(--component-accent);
   box-shadow:var(--shadow-node);
 }
-/* 两类组件要一眼分得开，缩到 50% 也一样（walkthrough-3-tasks.md 第三节第 3 条，样子是 2026-12-22 选定的 G）。
+/* 两类组件要一眼分得开，缩到 50% 也一样（experience-interview.md 第十节第 12 条，样子是 2026-12-22 选定的 G）。
  * 在执行线上做事的：实心的矩形卡，标题区是浅浅的执行线紫，左边一条粗的，边框也是它，有阴影。
  * 只给数据的（消息这类）：一张右上角折下来的纸，数据线颜色的浅底，没有阴影和粗条。纸的外形是 PaperSheet 里的线，
  * 所以选中、出错、执行中的那一圈不用 box-shadow，用下面的 --paper-… 沿着折角画。 */
@@ -175,7 +175,7 @@
 .canvas-node[data-state=running] .component-status,.canvas-node[data-state=receiving] .component-status { color:var(--accent); background:var(--accent-soft); }
 .canvas-node[data-state=running] .component-assembly,.canvas-node[data-state=receiving] .component-assembly { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent); animation:none; }
 .canvas-node:is([data-state=running],[data-state=receiving]) .component-assembly.assembly-data { --paper-rim:var(--accent); --paper-halo:color-mix(in srgb,var(--accent) 16%,transparent); --paper-halo-width:8px; }
-/* 轮到做事的组件：一圈粗蓝边、一圈浅蓝晕，状态条整条变蓝，隔着整张画布也看得出（walkthrough-3-tasks.md 第三节第 6 条）。
+/* 轮到做事的组件：一圈粗蓝边、一圈浅蓝晕，状态条整条变蓝，隔着整张画布也看得出（experience-interview.md 第十节第 17 条）。
  * 每次至少亮 0.3 秒，头一下往外扩的那一圈正好 0.3 秒；还没做完就一直一亮一暗。不许动的时候没有动效，颜色照样换。 */
 .canvas-node:is([data-state=running],[data-state=receiving]) .component-assembly.assembly-act,.canvas-node.canvas-group-card[data-acting=true] .canvas-group-folder { border-color:var(--accent); box-shadow:0 0 0 4px var(--accent),0 0 0 16px color-mix(in srgb,var(--accent) 26%,transparent); }
 .canvas-node:is([data-state=running],[data-state=receiving]) .component-assembly.assembly-act::before { background:var(--accent); }

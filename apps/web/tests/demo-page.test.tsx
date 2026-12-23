@@ -181,7 +181,7 @@ const press = (name: string) => waitFor(() => { const found = screen.getAllByRol
 /** 等自动核对有机会发生：它在运行结束、记录读回来以后才发。 */
 const settle = () => new Promise(resolve => setTimeout(resolve, 600));
 
-/** 演示里只有预设的回复，通关以后也不说“写自己的信”（walkthrough-3-tasks.md 任务三第 2 条）。 */
+/** 演示里只有预设的回复，通关以后也不说“写自己的信”（experience-interview.md 第十节第 14 条）。 */
 function noOwnLetter() { for (const words of ['还想聊两句', '写一封自己的信', '写自己的信']) expect(document.body.textContent).not.toContain(words); }
 
 it.each(CANVAS_LEVEL_IDS)('%s 演示里通关以后也不能写自己的信：没有那句话，也没有按钮', async levelId => {
