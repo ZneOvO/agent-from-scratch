@@ -1,15 +1,57 @@
-/* 任务完成的中心弹窗（访谈记录意见 6）。 */
-.task-done-dialog.center-dialog { width: min(620px, calc(100vw - 32px)); }
-.task-done { position: relative; display: grid; gap: 14px; }
+/* 任务完成的中心弹窗（访谈记录意见 6）。这一页不滚动，一眼看全（第四轮走查第 5 条）：弹窗最高到窗口边上，
+ * 不够高时只有“这次的回信”那一块往回缩，长的字在它自己的框里滚。别的中心弹窗照旧整页滚。
+ * 高度的账算在 tests/task-done-height.test.tsx 里，改这里的数要一起看。 */
+.task-done-dialog.center-dialog { width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); }
+.task-done-dialog > .center-dialog-body { display: flex; flex-direction: column; overflow: hidden; }
+.task-done { position: relative; display: flex; flex-direction: column; gap: 18px; min-height: 0; }
+.task-done > * { flex: none; }
+.task-done > section { margin: 0; }
 .task-done h3 { margin: 0 0 4px; color: var(--ink-muted); font-size: 12px; font-weight: 600; }
 .task-done p { margin: 0; }
 .task-done-learned p { font-size: 15px; line-height: 1.7; }
 /* 邮戳压在右上角，不挡字：给第一段让出右边的位置。 */
 .task-done > .done-stamp + section { padding-right: 84px; }
-.task-done-reply > pre, .task-done-reply > blockquote { max-height: 40vh; margin: 0; padding: 12px 14px; overflow: auto; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: var(--radius-lg); background: var(--bg-surface); font: inherit; font-size: 15px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; overscroll-behavior: contain; }
 /* 下一个任务还进不去的原因，写在按钮左边。 */
 .task-done-blocked { flex: 1 1 200px; margin: 0; align-self: center; color: var(--ink-muted); font-size: 12px; }
-.task-done > .before-after { margin: 0; }
+
+/* 会缩的只有这一块，里面也只有放字的框会缩：栏头、来信、资料里的原句都留着。
+ * 小框不写 overscroll-behavior：字没超出时滚轮不该被它拦住。 */
+.task-done > .task-done-reply { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }
+.task-done-reply > *, .task-done-reply :is(.letter-answer, .before-after-side) > * { flex: none; }
+.task-done-reply > :is(.before-after, .letter-answer, .detail-long, .detail-structure, pre, blockquote) { flex: 0 1 auto; min-height: 0; }
+.task-done-reply > .before-after { grid-template-rows: minmax(0, 1fr); }
+.task-done-reply :is(.letter-answer, .before-after-side) { display: flex; flex-direction: column; min-height: 0; }
+.task-done-reply .letter-answer > :not(small, .model-reasoning), .task-done-reply .before-after-side > :not(small) { flex: 0 1 auto; min-height: 0; max-height: 44vh; overflow: auto; }
+.task-done-reply > :is(.detail-long, .detail-structure, pre, blockquote) { max-height: 44vh; overflow: auto; }
+.task-done-reply > :is(pre, blockquote) { margin: 0; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: var(--radius-lg); background: var(--bg-surface); font: inherit; font-size: 15px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* 来信长、摘的话多：各自最多这么高，超出的在自己那块里滚。摘的几行左右并排，省两三行的高度。 */
+.task-done-reply > .letter-asked { max-height: 18vh; margin-bottom: 6px; overflow: auto; }
+.task-done-reply .guide-letter-format { margin: 0 0 8px; }
+.task-done .guide-note { max-height: 28vh; overflow: auto; }
+.task-done .guide-note dl > div { display: grid; grid-template-columns: 12em 1fr; gap: 8px; }
+
+/* 窗口矮一些（1920×1080 的屏幕去掉浏览器的顶栏也算）：先把空白和四格图收紧，字的大小不变。 */
+@media (max-height: 960px) {
+  .task-done-dialog.center-dialog { max-height: calc(100vh - 24px); }
+  .task-done-dialog.center-dialog > :is(header, footer) { padding-block: 8px; }
+  .task-done-dialog > .center-dialog-body { padding-block: 12px; }
+  .task-done { gap: 10px; }
+  .task-done .agent-progress > p { min-height: 0; }
+  .task-done .agent-progress .agent-map { margin-top: 10px; }
+  .task-done .agent-map li { padding-block: 6px; }
+  .task-done .guide-note { max-height: 22vh; }
+}
+/* 自己点开了格式要求或思考过程，页面里多出一段：框再矮一点，还放不下就整页滚，免得够不着。 */
+.task-done-dialog:has(:is(.guide-letter-format, .model-reasoning)[open]) > .center-dialog-body { overflow: auto; }
+.task-done-dialog:has(:is(.guide-letter-format, .model-reasoning)[open]) :is(.task-done, .task-done > .task-done-reply) { flex: none; }
+.task-done-dialog:has(:is(.guide-letter-format, .model-reasoning)[open]) :is(.letter-answer, .before-after-side) > :not(small, .model-reasoning) { max-height: 22vh; }
+.task-done-reply :is(.guide-letter-format > p, .model-reasoning-text) { max-height: 12vh; overflow: auto; }
+/* 再矮或者很窄就放不下了：整页照旧能滚。 */
+@media (max-height: 700px), (max-width: 700px) {
+  .task-done-dialog > .center-dialog-body { overflow: auto; }
+  .task-done, .task-done > .task-done-reply { flex: none; }
+  .task-done .guide-note dl > div { grid-template-columns: 1fr; gap: 0; }
+}
 
 /* 盖邮戳：落下时从大变小、从无到有，像一下按在纸上。减少动态效果时时长是 0，直接就在。 */
 .done-stamp { position: absolute; top: -4px; right: 4px; z-index: 1; display: grid; align-content: center; width: 68px; height: 68px; border: 2.5px solid currentColor; border-radius: 50%; background: color-mix(in srgb, var(--bg-surface) 60%, transparent); color: var(--danger-ink); font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center; rotate: -12deg; opacity: .85; pointer-events: none; animation: done-stamp var(--dur-confirm) var(--ease-pop) var(--dur) backwards; }
@@ -21,8 +63,6 @@
 .letter-big.center-dialog { width: min(760px, calc(100vw - 32px)); }
 .letter-big :is(.letter-asked, .guide-letter-format) { font-size: 13px; }
 .letter-big .letter-answer > pre, .letter-big .letter-answer > .model-markdown { font-size: 16px; }
-.task-done-reply .letter-asked { margin-bottom: 6px; }
-.task-done-reply .guide-letter-format { margin: 0 0 8px; }
 
 /* 资料卡（AnswerCards.tsx）：一份资料一张，标题、摘要，下面一行一个答案。 */
 .answer-cards { display: grid; gap: 8px; }
