@@ -35,7 +35,7 @@ function scroller(element: Element): Element | null {
   return box;
 }
 /** 只滚离它最近、能滚的那一层。用 scrollIntoView 会连画布外面的层一起推走。比面板还长的，从头开始看。 */
-function bringIntoView(element: Element): void {
+export function bringIntoView(element: Element): void {
   for (let box = scroller(element); box; box = scroller(box)) {
     if (box.scrollHeight <= box.clientHeight) continue;
     const inner = element.getBoundingClientRect(), outer = box.getBoundingClientRect();

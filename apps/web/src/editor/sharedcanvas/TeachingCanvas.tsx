@@ -13,7 +13,7 @@ import type { CanvasDocument, CanvasObservation } from './state';
 import '@xyflow/react/dist/style.css';
 import './canvas.css';
 import { ComponentGraphic, ComponentIcon } from './ComponentGraphic';
-import { componentAppearance, componentTitle, portName, portTaught, portTone } from './visual-model';
+import { CONTROLS_TAUGHT, componentAppearance, componentTitle, portName, portTaught, portTone } from './visual-model';
 import { useShowDevInfo } from '../../ui/dev-info';
 import type { ComponentDetailsTab, NodeVisualModel } from './visual-model';
 import { ARROW_STROKE_WIDTH, GROUP_ICONS, GROUP_ICON_LIMIT, GROUP_TITLE, PORT_SOCKET_RADIUS, groupPortParts, nodeGeometry, portTargetSize, projectNodes } from './geometry';
@@ -348,8 +348,8 @@ function CanvasInner(props: TeachingCanvasProps) {
   useEffect(() => { try { localStorage.setItem(compactKey, String(compact)); } catch { /* View preferences cannot mutate documents. */ } }, [compactKey, compact]);
   useEffect(() => () => { wireGesture.current?.abort(); curveGesture.current?.abort(); nodeGesture.current?.controller.abort(); shelfGesture.current?.abort(); if (panFrame.current !== null) cancelAnimationFrame(panFrame.current); }, []);
   const portLevel = props.portLevel ?? props.level;
-  // 执行端口从第四关起才有，在那一关里也要等讲到它：没讲到时连“显示执行端口”的勾选框都不出现。已经接了线的照样看得到。
-  const controlsTaught = portLevel >= 4, showControls = controlsTaught && controlsWanted;
+  // 执行端口到第三关结尾才讲：没讲到时连“显示执行端口”的勾选框都不出现。已经接了线的照样看得到。
+  const controlsTaught = portLevel >= CONTROLS_TAUGHT, showControls = controlsTaught && controlsWanted;
   const projection = useMemo(() => projectNodes(props.graph, props.editorState.displayNames, showControls, viewport.zoom, portLevel), [props.graph.nodes, props.graph.edges, props.editorState.displayNames, showControls, viewport.zoom, portLevel]);
   const liveProjection = useRef<typeof projection>(projection);
   // 合组只改画面：收起的组换成卡片，路线、碰撞、视野都照画出来的这张图算。

@@ -8,8 +8,8 @@ import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, taskTarge
 import { GUIDE_START, STRIP_HINT, capable, guideProgress, guideView, onwardLabel, portLevel, stepWire, systemText, taskCount, taskName, taskPosition, withCapability, withGuide, writeText } from './guide';
 import { BADGE_LINE } from './level-02';
 import { isGivenBadge, withoutBadgeLine } from './handover';
-import { portTaught } from '../../editor/sharedcanvas/visual-model';
-import { PLAIN_BADGE, formatCleared, withoutFormat } from './level-03';
+import { CONTROLS_TAUGHT, portTaught } from '../../editor/sharedcanvas/visual-model';
+import { PLAIN_BADGE, TOOL_CHAIN, formatCleared, withoutFormat } from './level-03';
 import type { GuideProgress, GuideSituation } from './guide';
 import { levelOneReaction } from './level-01-story';
 import { API_DOCS, LOOKUP_GROUPS, groupLookup, keyHelp, lookupEntries } from './lookup';
@@ -21,7 +21,7 @@ const node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, con
 const wire = (from: string, to: string, port = 'text') => ({ id: `${from}-${to}`, kind: 'data' as const, from: { nodeId: from, port: 'text' }, to: { nodeId: to, port } });
 const graph = (kinds: string[], edges: ReturnType<typeof wire>[] = []): CanvasGraph => ({ version: '2.0.0', nodes: kinds.map(node), edges, entryNodeId: null, bindings: [] });
 const ALL = ['input.current', 'llm.call', 'output'], WIRES = [wire('input.current', 'llm.call'), wire('llm.call', 'output')];
-const now = (change: Partial<GuideSituation> = {}): GuideSituation => ({ graph: graph([]), connected: false, hired: false, inspected: null, passed: false, finished: false, refused: false, system: '', staff: '', history: 0, tried: [], tool: false, groups: [], grouped: false, ...change });
+const now = (change: Partial<GuideSituation> = {}): GuideSituation => ({ graph: graph([]), connected: false, hired: false, inspected: null, passed: false, finished: false, system: '', staff: '', history: 0, tried: [], tool: false, groups: [], grouped: false, ...change });
 const at = (task: number, change: Partial<GuideProgress> = {}): GuideProgress => ({ ...GUIDE_START, task, ...change });
 const current = (progress: GuideProgress, situation: GuideSituation) => { const view = guideView(level, progress, situation); return view.steps[view.at]?.step.id ?? 'done'; };
 
@@ -303,12 +303,24 @@ it('第二关的“消息列表”晚点出现：导入时照第一关的样子�
   expect([portLevel(two, 2, 1, met([])), portLevel(two, 2, 1, both), portLevel(two, 2, 2, met(['system.prompt'])), portLevel(two, 2, 2, both), portLevel(two, 2, 3, met([]))]).toEqual([1, 1, 1, 2, 2]);
   expect(portLevel(guidedLevel('connect-model')!, 1, 1, met([]))).toBe(1);
 });
-it('第三关的两个新接口，讲到了才露出来：看完“工具定义”的介绍露出“工具定义”，看完 Tool Use 的介绍、或者到“她填单子”，才露出“工具请求”', () => {
+it('第三关的两个新接口，讲到了才露出来：看完“工具定义”的介绍露出“工具定义”，看完 Tool Use 的介绍、或者到“她说要用工具”，才露出“工具请求”', () => {
   const three = guidedLevel('call-tools')!, shown = (task: number, ...kinds: string[]) => { const at = portLevel(three, 3, task, kind => kinds.includes(kind)); return [['input', 'tools', '工具定义'], ['output', 'toolRequests', '工具请求']].filter(([direction, name]) => portTaught('llm.call', { direction: direction as 'input' | 'output', name: name! }, at)).map(item => item[2]); };
-  expect(three.tasks.map(task => task.title)).toEqual(['先听听她怎么答', '借阅单', '她填单子', '替她去取', '换一份资料']);
+  expect(three.tasks.map(task => task.title)).toEqual(['先听听她怎么答', '给她工具目录', '她说要用工具', '让工具去取', '先后由您定']);
   // 导入时一个也不露，看没看过介绍都一样；第二关教过的“消息列表”一直在。
   expect([shown(1), shown(1, 'tools.define', 'tools.execute')]).toEqual([[], []]); expect(portTaught('llm.call', { direction: 'input', name: 'messages' }, portLevel(three, 3, 1, () => false))).toBe(true);
   expect([shown(2), shown(2, 'tools.define'), shown(2, 'tools.define', 'tools.execute'), shown(3), shown(4), shown(5)]).toEqual([[], ['工具定义'], ['工具定义', '工具请求'], ['工具定义', '工具请求'], ['工具定义', '工具请求'], ['工具定义', '工具请求']]);
+});
+it('第三关的执行端口到最后一个任务、看过“数据线和执行线”那张卡才露出来；接过就一直在，回头看也不收；第四关一进关就在', () => {
+  const three = guidedLevel('call-tools')!, taught = (id: string, number: number, task: number, card: boolean, wired = false) => portLevel(guidedLevel(id)!, number, task, () => true, { card, wired }) >= CONTROLS_TAUGHT;
+  expect(three.controlsFrom).toBe(5); expect(three.tasks[4]!.steps[0]).toMatchObject({ id: 'chain-tool', card: 'wires' });
+  // 前面的任务就算看过卡片（演示里看过、清了这一关重来）也不露；第一、二关更不会有。
+  expect([1, 2, 3, 4, 5].map(task => taught('call-tools', 3, task, true))).toEqual([false, false, false, false, true]);
+  expect([1, 5].map(task => taught('call-tools', 3, task, false))).toEqual([false, false]); expect([taught('connect-model', 1, 3, true), taught('compose-messages', 2, 5, true)]).toEqual([false, false]);
+  expect([1, 4, 5].map(task => taught('call-tools', 3, task, true, true))).toEqual([true, true, true]);
+  // 露出来以后，这一关的数据端口一个不少，第四关的“原始响应”还没有。
+  const shown = portLevel(three, 3, 5, () => true, { card: true, wired: false });
+  expect([['input', 'tools'], ['output', 'toolRequests'], ['output', 'response']].map(([direction, name]) => portTaught('llm.call', { direction: direction as 'input' | 'output', name: name! }, shown))).toEqual([true, true, false]);
+  expect([1, 2, 3, 4].map(task => taught('build-loop', 4, task, false))).toEqual([true, true, true, true]);
 });
 it('第一关任务 1 要打通招呼：标在关卡上，别的关没有；收到的回复跟着进度存，换任务就清掉', () => {
   expect(['connect-model', 'compose-messages', 'call-tools', 'build-loop'].map(id => guidedLevel(id)!.greet)).toEqual([1, undefined, undefined, undefined]);
@@ -340,7 +352,7 @@ it('第二关问题清单：导入以后出现两条，工牌划掉第一条、�
   expect(list(5, now(ready))).toEqual(['who:solved', 'forgets:solved', 'form:solved']);
 });
 
-// 第三关：导入，然后借阅单、她填单子、替她去取、换一份资料。任务从 1 数，导入是第 1 个。
+// 第三关：导入，然后给她工具目录、她说要用工具、让工具去取、先后由您定。任务从 1 数，导入是第 1 个。
 const three = guidedLevel('call-tools')!, threeSet = getCanvasTaskSet('call-tools')!;
 const EIGHT = [...SIX, 'tools.define', 'tools.execute'], SEVEN = EIGHT.slice(0, 7);
 const FORM = edge('tools.define', 'tools', 'llm.call', 'tools'), REQUEST = edge('llm.call', 'toolRequests', 'tools.execute', 'toolRequests'), RESULT = edge('tools.execute', 'results', 'output', 'toolResults');
@@ -383,7 +395,7 @@ it('第三关任务 1：放工具定义、确认、接到电话线、勾上能�
   expect(steps.map(item => at3(2, item))).toEqual(['add-form', 'confirm-form', 'wire-form', 'capability', 'done']);
   expect(capable(steps[4]!.graph, 'toolCalls')).toBe(true); expect(withCapability(steps[4]!.graph, 'toolCalls')).toBe(steps[4]!.graph);
 });
-it('第三关任务 2、3：先跑出一张单子，再放跑腿的、删掉回答那根线、接上取回的资料', () => {
+it('第三关任务 2、3：先跑出一次工具请求，再放 Tool Use、删掉回答那根线、接上工具结果', () => {
   const form = { ...before, tool: true, graph: able(graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST, FORM])) };
   expect([now(form), now({ ...form, passed: true }), now({ ...form, passed: true, seen: ['look'] })].map(item => at3(3, item))).toEqual(['run', 'look', 'done']);
   const wires = [ANSWER, BADGE, LETTER, STACK, PAST, FORM];
@@ -397,7 +409,19 @@ it('第三关任务 2、3：先跑出一张单子，再放跑腿的、删掉回�
   ];
   expect(steps.map(item => at3(4, item))).toEqual(['add-use', 'wire-request', 'unwire-answer', 'wire-result', 'run', 'look']);
 });
-it('第三关插步：任务 1 起登记单格式又写回去要删；任务 2 起借阅单没确认、没勾能力要补；任务 2 起回答不用接回出口', () => {
+it('第三关最后一个任务：先接两根执行线，再运行、收信；线断了就回到那一步；看完第一步那张卡才接得上', () => {
+  const control = (from: string, to: string) => ({ id: `${from}>${to}`, kind: 'control' as const, from: { nodeId: from, port: 'next' }, to: { nodeId: to, port: 'enter' } });
+  const wires = [BADGE, LETTER, STACK, PAST, FORM, REQUEST, RESULT], call = control('llm.call', 'tools.execute'), out = control('tools.execute', 'output');
+  const built = (...chain: ReturnType<typeof control>[]) => { const g = able(graph(EIGHT, wires)); return { ...before, tool: true, graph: { ...g, edges: [...g.edges, ...chain] } }; };
+  expect([now(built()), now(built(call)), now(built(call, out)), now({ ...built(call, out), passed: true }), now({ ...built(call, out), passed: true, finished: true })].map(item => at3(5, item))).toEqual(['chain-tool', 'chain-output', 'run', 'finish', 'done']);
+  expect(at3(5, now(built(out)))).toBe('chain-tool');
+  const { steps, figure } = three.tasks[4]!; expect(steps.map(step => step.id)).toEqual(['chain-tool', 'chain-output', 'run', 'finish']);
+  expect(steps.map(step => step.card ?? null)).toEqual(['wires', null, null, null]); expect(steps.slice(0, 2).map(step => step.help)).toEqual(TOOL_CHAIN.map(wire => ({ does: 'wire', wire })));
+  expect(figure(now(built(call))).map(part => part.on)).toEqual([true, true, true, false, true]);
+  // 前面几个任务不提执行线，也不要它。
+  expect(at3(4, now({ ...built(), passed: true, seen: ['look'] }))).toBe('done');
+});
+it('第三关插步：任务 1 起登记单格式又写回去要删；任务 2 起工具定义没确认、没勾能力要补；任务 2 起回答不用接回出口', () => {
   const form = { ...before, tool: true, graph: able(graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST, FORM])) };
   expect(at3(2, now({ ...form, system: '按 JSON 写' }))).toBe('repair-format');
   expect(at3(3, now({ ...form, tool: false }))).toBe('repair-confirm');
@@ -424,7 +448,7 @@ it('第三关的任务对着哪道题：导入和任务 1 借第 1 轮，任务 
   ]);
   expect(three.tasks.map(task => task.compare?.letter ?? null)).toEqual([null, null, 'mailing', 'mailing', null]);
 });
-it('第三关问题清单：导入以后出现“没看过资料”，任务 2 跑出单子以后出现“没人去取”，任务 3 跑完出现第三条，留到第四关', () => {
+it('第三关问题清单：导入以后出现“没看过资料”，任务 2 跑出请求以后出现“没有工具去取”，任务 3 跑完出现第三条，留到第四关', () => {
   const form = { ...before, tool: true, graph: able(graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST, FORM])) };
   const list = (task: number, situation: GuideSituation, done = false) => guideView(three, at(task, { finished: done }), situation).problems.map(item => `${item.problem.id}:${item.state}`);
   expect(list(1, now(before))).toEqual([]);

@@ -6,6 +6,7 @@ import type { GuestLetter } from '../../../../../packages/levels/src/canvas-task
 import type { Greeting } from '../../credentials/greeting';
 import type { ReactionKey } from '../../story';
 import type { FailureCard, TroubleKind } from './trouble';
+import { CONTROLS_TAUGHT } from '../../editor/sharedcanvas/visual-model';
 import { problemStates } from '../guide/problems';
 import type { GuideProblem, ProblemState } from '../guide/problems';
 
@@ -24,8 +25,6 @@ export interface GuideSituation {
   readonly passed: boolean;
   /** 收好信了。 */
   readonly finished: boolean;
-  /** 这个任务里点过“运行”，看到了“先后得您来定”的提示。见第四关任务 1。 */
-  readonly refused: boolean;
   /** 第一个系统提示里写的字。没有系统提示是空的。 */
   readonly system: string;
   /** 员工现在叫什么。 */
@@ -133,7 +132,7 @@ export interface GuideTip {
 }
 /** “本轮详情”那一页里的东西。配置页也留在页面上，只是藏着，所以要写清是哪一页。 */
 export const LATEST = '.detail-body:not([hidden]) ';
-/** 发给模型的消息；模型的回复里填的单子。 */
+/** 发给模型的消息；模型的回复里提出的工具请求。 */
 export const SENT = `${LATEST}.detail-messages`, ASKED = `${LATEST}.detail-messages:last-of-type .detail-tool-request`;
 /** 顶条上的提示最多几个字，再长两行放不下。 */
 export const STRIP_HINT = 42;
@@ -207,10 +206,11 @@ export interface GuidedLevel {
   failures?(task: number, maxModelCalls: number): Readonly<Record<string, FailureCard>>;
   /** 这一关带着合组：这几种组件合成一组、展开看过又收起，就记下“合过了”（细案第六节，只有第三关有）。 */
   readonly grouping?: readonly string[];
-  /** 这一关新露出来的端口，不在一进关就出现。一条一条按顺序露：从第 from 个任务起，看完 after 这个组件的介绍就露出来；
-   * after 写 ORDERING 的，是看到过“先后得您来定”的提示才露出来（第四关的执行端口）。
+  /** 这一关新露出来的数据端口，不在一进关就出现。一条一条按顺序露：从第 from 个任务起，看完 after 这个组件的介绍就露出来。
    * 一直没看，下一个任务也露出来。第一条露出来以前照上一关的样子。 */
   readonly newPorts?: readonly { readonly from: number; readonly after: string }[];
+  /** 执行端口在这一关的第几个任务里讲（只有第三关有）：从这个任务起，看过“数据线和执行线”那张卡就露出来。第四关起一进关就在。 */
+  readonly controlsFrom?: number;
   /** 做到第几个任务时，“保存并连接”要接着真的打一次招呼，收到回复才算接通（只有第一关有）。别的任务、别的关只保存。 */
   readonly greet?: number;
 }
@@ -229,8 +229,8 @@ export interface GuideMood {
   readonly done: boolean;
 }
 
-/** 学习者走到哪了。存在这一关的草稿里。refused 是这个任务里看到过“先后得您来定”的提示。 */
-export interface GuideProgress { readonly task: number; readonly finished: boolean; readonly refused?: boolean; /** 带着合过一次组（见 GuidedLevel.grouping），跨任务一直记着。 */ readonly grouped?: boolean; /** 这个任务里看完的几处（见 GuideStep.look）。换任务就清掉。 */ readonly seen?: readonly string[]; /** 打招呼收到的回复（见 GuidedLevel.greet）。换任务就清掉。 */ readonly greeting?: Greeting }
+/** 学习者走到哪了。存在这一关的草稿里。 */
+export interface GuideProgress { readonly task: number; readonly finished: boolean; /** 带着合过一次组（见 GuidedLevel.grouping），跨任务一直记着。 */ readonly grouped?: boolean; /** 这个任务里看完的几处（见 GuideStep.look）。换任务就清掉。 */ readonly seen?: readonly string[]; /** 打招呼收到的回复（见 GuidedLevel.greet）。换任务就清掉。 */ readonly greeting?: Greeting }
 export const GUIDE_START: GuideProgress = { task: 1, finished: false };
 /** 读草稿里的进度。没有、坏了或者超出范围，都从能接上的地方开始。 */
 export function guideProgress(state: JsonObject, tasks: number): GuideProgress {
@@ -239,7 +239,7 @@ export function guideProgress(state: JsonObject, tasks: number): GuideProgress {
   const task = Number.isInteger(value.task) ? Math.min(Math.max(Number(value.task), 1), tasks) : 1;
   const seen = Array.isArray(value.seen) ? value.seen.filter((item): item is string => typeof item === 'string') : [];
   const said = value.greeting && typeof value.greeting === 'object' && !Array.isArray(value.greeting) ? value.greeting : {}, { reply, model } = said;
-  return { task, finished: value.finished === true, ...(value.refused === true ? { refused: true } : {}), ...(value.grouped === true ? { grouped: true } : {}), ...(seen.length ? { seen } : {}), ...(typeof reply === 'string' && reply && typeof model === 'string' ? { greeting: { reply, model } } : {}) };
+  return { task, finished: value.finished === true, ...(value.grouped === true ? { grouped: true } : {}), ...(seen.length ? { seen } : {}), ...(typeof reply === 'string' && reply && typeof model === 'string' ? { greeting: { reply, model } } : {}) };
 }
 export const withGuide = (state: JsonObject, guide: GuideProgress): JsonObject => { const { seen, greeting, ...rest } = guide; return { ...state, guide: { ...rest, ...(seen?.length ? { seen: [...seen] } : {}), ...(greeting ? { greeting: { ...greeting } } : {}) } }; };
 
@@ -270,17 +270,15 @@ export function onwardLabel(level: Pick<GuidedLevel, 'tasks'>, number: number, n
   const next = level.tasks[number];
   return level.tasks[number - 1]?.keep ?? (next ? `下一个任务：${next.title}` : nextLevel);
 }
-/** 写在 newPorts 的 after 里：不是看完哪一页介绍，是看到了“先后得您来定”的提示。 */
-export const ORDERING = 'ordering';
-/** 执行线讲到哪了：这个任务里看到过提示；画布上已经接着执行线；讲它的那个任务已经通过了（回头看也不收回去）。 */
-export interface OrderingSeen { readonly refused: boolean; readonly wired: boolean; readonly passed: boolean }
-/** 画布上的端口照第几关的样子露出来。这一关新教的端口还没轮到时，照上一关的；分几次露的，露了一部分就在两关中间，
- * 例如第三关的“工具定义”是 2.5。met 是看过介绍的组件；ordering 只有教执行线的那一关用得上。 */
-export function portLevel(level: Pick<GuidedLevel, 'newPorts'>, number: number, task: number, met: (kind: string) => boolean, ordering: OrderingSeen = { refused: false, wired: false, passed: false }): number {
-  const later = level.newPorts ?? [];
-  if (later.some(({ after }) => after === ORDERING) && (ordering.wired || ordering.passed)) return number;
-  const waiting = later.findIndex(({ from, after }) => task < from || task === from && !(after === ORDERING ? ordering.refused : met(after)));
-  return waiting < 0 ? number : number - 1 + waiting / later.length;
+/** 执行线讲到哪了：“数据线和执行线”那张卡看过没有；画布上已经接着执行线（接了就一直看得见，回头看也不收回去）。 */
+export interface ControlsSeen { readonly card: boolean; readonly wired: boolean }
+/** 画布上的端口照第几关的样子露出来。这一关新教的数据端口还没轮到时，照上一关的；分几次露的，露了一部分就在两关中间，
+ * 例如第三关的“工具定义”是 2.5。met 是看过介绍的组件。执行端口在第三关结尾才讲，露出来以后至少是 CONTROLS_TAUGHT。 */
+export function portLevel(level: Pick<GuidedLevel, 'newPorts' | 'controlsFrom'>, number: number, task: number, met: (kind: string) => boolean, controls: ControlsSeen = { card: false, wired: false }): number {
+  const later = level.newPorts ?? [], waiting = later.findIndex(({ from, after }) => task < from || task === from && !met(after));
+  const data = waiting < 0 ? number : number - 1 + waiting / later.length;
+  const taught = controls.wired || number >= 4 || level.controlsFrom !== undefined && task >= level.controlsFrom && controls.card;
+  return taught ? Math.max(data, CONTROLS_TAUGHT) : data;
 }
 /** 要换信的步骤，信已经换上了：改说去点“运行”，按钮收掉，写上新来的是哪封。跑过以后又变回原来的那句，打上勾。 */
 function swappedStep({ action: _done, brief: _brief, ...step }: GuideStep, { text }: GuestLetter): GuideStep {

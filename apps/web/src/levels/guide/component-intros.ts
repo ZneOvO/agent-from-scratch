@@ -25,11 +25,11 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
     takes: [
       { port: 'text', text: '要交给模型的一句话，比如客人的信。' },
       { port: 'messages', text: '叠好、标好谁说的一叠消息：工牌、聊天记录、新来的信。' },
-      { port: 'tools', text: '借阅单的样子：能借什么、单子上填哪几格。' },
+      { port: 'tools', text: '工具目录：有哪些工具、每个怎么用。' },
     ],
     gives: [
       { port: 'text', text: '模型的回答。' },
-      { port: 'toolRequests', text: '模型填好的借阅单，也叫工具请求。' },
+      { port: 'toolRequests', text: '模型说要用哪个工具、网址是什么，也叫工具请求。' },
       { port: 'response', text: '模型这次回话的原样，本轮新增上下文要用它。' },
     ],
   },
@@ -78,30 +78,30 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   // 第三关
   'tools.define': {
     title: '工具定义',
-    like: '借阅单的样子。写着能借什么、单子上要填哪几格。是写给模型看的，模型靠它决定什么时候借、填什么。',
+    like: '工具目录。写着有哪些工具、每个怎么用。是写给模型看的，模型靠它决定什么时候用、怎么用。',
     takes: [],
-    takesNone: '不用接。单子的样子在它的设置里写。',
-    gives: [{ port: 'tools', text: '借阅单的样子，接到 LLM Call 的“工具定义”。' }],
+    takesNone: '不用接。目录的内容在它的设置里写。',
+    gives: [{ port: 'tools', text: '工具目录，接到 LLM Call 的“工具定义”。' }],
   },
   'tools.execute': {
     title: 'Tool Use',
-    like: '跑腿的。模型自己上不了网，它拿着她填好的借阅单去资料柜，把资料原样取回来。',
-    takes: [{ port: 'toolRequests', text: '她填好的借阅单，也就是工具请求，从 LLM Call 来。' }],
-    gives: [{ port: 'results', text: '取回来的资料，也叫工具结果。' }],
+    like: '工具。模型自己上不了网，真去取网页的是它：照她说的网址去资料柜，把资料原样取回来。',
+    takes: [{ port: 'toolRequests', text: '她说要用哪个工具、网址是什么，也就是工具请求，从 LLM Call 来。' }],
+    gives: [{ port: 'results', text: '工具拿回来的资料，也叫工具结果。' }],
   },
   // 第四关
   'messages.appendToolResults': {
     title: '本轮新增上下文',
-    like: '收件夹。这一圈新添了什么，先收在一起：她填的单子，和跑腿的取回的资料。这里的“本轮”，说的是转的这一圈。',
+    like: '收件夹。这一圈新添了什么，先收在一起：她的工具请求，和工具结果。这里的“本轮”，说的是转的这一圈。',
     takes: [
-      { port: 'response', text: '她这次回话的原样，里面有她填的单子。' },
-      { port: 'results', text: '跑腿的取回来的资料。' },
+      { port: 'response', text: '她这次回话的原样，里面有她的工具请求。' },
+      { port: 'results', text: '工具结果，也就是取回来的资料。' },
     ],
     gives: [{ port: 'messages', text: '这一圈新添的几条，交给循环历史。' }],
   },
   'branch.tools': {
     title: '是否有工具请求',
-    like: '岔路口。看她这次填没填借阅单：填了就去取资料，没填就是可以回信了。',
+    like: '岔路口。看她这次有没有工具请求：有就去取资料，没有就是可以回信了。',
     takes: [{ port: 'toolRequests', text: '她这次的回话。' }],
     gives: [
       { port: 'true', text: '有请求：执行线往取资料那边走。' },
@@ -210,7 +210,7 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   // 第九关
   'tools.permissions': {
     title: '权限设置',
-    like: '门禁。她的每个请求先过这道门，再让跑腿的动手。先看驿站的院墙，再看您挂的规则，最后看档位。',
+    like: '门禁。她的每个请求先过这道门，再让工具动手。先看驿站的院墙，再看您挂的规则，最后看档位。',
     takes: [],
     takesNone: '不用接。规则和档位在“权限”页里设。',
     gives: [{ port: 'permissions', text: '门上的规则和档位，接到 Tool Use 的“权限”。' }],

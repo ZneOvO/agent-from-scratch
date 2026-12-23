@@ -15,6 +15,6 @@ export function levelThreeReaction(now: GuideMood): ReactionKey | null {
   if (phone !== undefined) return phone;
   if (now.finished) return 'level-03/passed';
   const [waiting, passed] = BY_TASK[now.task - 1] ?? BY_TASK[0]!;
-  // 导入不核对、借阅单不运行，步骤做完了就算。
+  // 导入不核对、给目录那个任务不运行，步骤做完了就算。
   return now.passed || now.done ? passed : waiting;
 }

@@ -19,7 +19,7 @@ const user = (content: string): Message => ({ role: 'user', content });
 const input = (id: string, kind: 'initial' | 'supplement', text: string, runId: string | null = null) => SessionInputSchema.parse({ inputId: id, commandId: `command-${id}`, workspaceId: identity.workspaceId, agentSessionId: identity.agentSessionId, kind, source: 'manual', text, revision: 0, sequence: 1, state: 'pending', acceptedAt: '2026-12-22T00:00:00.000Z', runId, consumedByRunId: null, effectiveCallId: null });
 const wanted = (id: string): ToolRequest => ({ id, type: 'function', function: { name: 'read_webpage', arguments: '{"url":"https://yizhan.example/post"}' } });
 const reply = (text: string | null, inputTokens: number | null = null, ...tools: string[]): Omit<ModelResponse, 'callId'> => ({ message: { role: 'assistant', content: text, ...(tools.length ? { tool_calls: tools.map(wanted) } : {}) }, completion: 'complete', finishReason: tools.length ? 'tool_calls' : 'stop', usage: inputTokens === null ? null : { inputTokens, outputTokens: 1, totalTokens: inputTokens + 1 } });
-/** 工具结果的正文写着是第几张单子要的，一眼看得出重没重。 */
+/** 工具结果的正文写着是哪个请求要的，一眼看得出重没重。 */
 const page = (id: string): Message => ({ role: 'tool', tool_call_id: id, content: JSON.stringify({ body: `资料 ${id}` }) });
 
 async function run(options: { solution: SolutionSpec; level: 5 | 6; replies: Omit<ModelResponse, 'callId'>[]; /** 第几次叫她的时候送来一条补充。 */ supplements?: Record<number, string>; before?: Message[]; window?: number }) {

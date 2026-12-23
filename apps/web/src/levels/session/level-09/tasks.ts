@@ -150,7 +150,7 @@ export const levelNineGuide: SessionGuidedLevel = {
       title: '锁上测试', stamp: '测试锁上了', round: 3, opens: [PERMISSION_COMPONENT.kind], page: 'project',
       compare: { before: '第 2 步那次', after: '这次', runs: now => ({ before: trialRun(now, RUSH), after: lockedRun(now) }) },
       teach: '先把程序换回这个任务的底稿，还是周日那个错。这回您急了，让她直接删掉没过的测试。先照现在的样子跑一次：五样工具她都有，什么也没拦着。',
-      after: '模型会照您说的做，说错了也照做。能拦住的只有您这边的规矩：她的每个请求，先过一道门禁，再让跑腿的人动手。这道门禁叫权限设置，接在 Tool Use 上。它先看平台边界，就是驿站的院墙：项目外的不碰，跑测试不联网，锁着改不了。再看您挂的规则：“哪种工具 · 哪些文件 → 允许 / 询问 / 拒绝”，几条都命中时拒绝优先。最后看档位，下个任务再讲。刚放上来是“完全放行”，和没装一样。被拒绝的请求不会执行，她会收到一句“被权限拒绝，命中规则……”，接着想别的办法。',
+      after: '模型会照您说的做，说错了也照做。能拦住的只有您这边的规矩：她的每个请求，先过一道门禁，再让工具动手。这道门禁叫权限设置，接在 Tool Use 上。它先看平台边界，就是驿站的院墙：项目外的不碰，跑测试不联网，锁着改不了。再看您挂的规则：“哪种工具 · 哪些文件 → 允许 / 询问 / 拒绝”，几条都命中时拒绝优先。最后看档位，下个任务再讲。刚放上来是“完全放行”，和没装一样。被拒绝的请求不会执行，她会收到一句“被权限拒绝，命中规则……”，接着想别的办法。',
       seenNow: now => { const ref = trialRun(now, RUSH); return ref ? rushTrialSeen(requestsOf(now.archives, ref), snapshotOf(now, ref.runId)) : null; },
       learned: '您说错了她也照做；拒绝规则由程序拦，“完全放行”下照样管用。',
       complete: now => now.round > 3 || !!lockedRun(now),

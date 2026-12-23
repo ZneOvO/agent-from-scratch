@@ -20,12 +20,12 @@ const CARDS: Record<GuideCard, { title: string; body: ReactNode }> = {
   wires: {
     title: '数据线和执行线',
     body: <>
-      <p>有了岔路，先后要您来定，所以多了一种线。</p>
+      <p>以前先后是系统看着数据线替您排的。现在您也可以自己定，所以多了一种线。</p>
       <div className="concept-pair">
-        <figure data-wire="data"><figcaption>数据线</figcaption><p>管“把什么交给谁”<br />圆的端口<br />例：消息组装 → 循环历史</p></figure>
-        <figure data-wire="control"><figcaption>执行线</figcaption><p>管“接下来轮到谁”<br />方的端口<br />例：LLM Call → 是否有工具请求</p></figure>
+        <figure data-wire="data"><figcaption>数据线</figcaption><p>管“把什么交给谁”<br />圆的端口<br />例：消息组装 → LLM Call</p></figure>
+        <figure data-wire="control"><figcaption>执行线</figcaption><p>管“接下来轮到谁”<br />方的端口<br />例：LLM Call → Tool Use</p></figure>
       </div>
-      <p>只有做事的组件接执行线：LLM Call、是否有工具请求、Tool Use、循环历史、实际输出。别的只给数据，谁要用，就在谁动手前现做一份。</p>
+      <p>只有做事的组件接执行线：LLM Call、Tool Use、实际输出。别的只给数据，谁要用，就在谁动手前现做一份。</p>
     </>,
   },
 };
