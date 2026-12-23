@@ -7,7 +7,8 @@
 .fetched-page h4 { margin:4px 0; color:var(--ink); font-size:15px; font-weight:600; line-height:1.4; }
 .fetched-page p { margin:4px 0; }
 .fetched-page-text { color:var(--ink); font-family:var(--font-ui); font-size:14px; line-height:1.7; white-space:pre-line; }
-.fetched-page-text > mark { padding:2px 0; border-radius:3px; background:var(--accent-soft); box-shadow:0 0 0 3px var(--accent-soft); color:inherit; font-weight:600; }
+/* 标亮的总是整整一段，当成一块：气泡指着它时，外面那圈框才是方的。 */
+.fetched-page-text > mark { display:inline-block; padding:2px 0; border-radius:3px; background:var(--accent-soft); box-shadow:0 0 0 3px var(--accent-soft); color:inherit; font-weight:600; }
 .fetched-page-more { display:inline-flex; align-items:center; height:32px; margin-left:-8px; padding:0 8px; border:0; background:transparent; color:var(--accent); font-size:13px; font-weight:600; }
 .fetched-page-more:hover { background:var(--accent-soft); }
 .fetched-page-tech { color:var(--ink-muted); font-size:12px; }

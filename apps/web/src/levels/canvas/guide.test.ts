@@ -333,6 +333,11 @@ it('引导、连接说明和随手查里不再说接线不花钱、第一次运�
   const four = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'], words = JSON.stringify([four.map(id => guidedLevel(id)), four.map(id => lookupEntries('DeepSeek', id))]);
   for (const old of ['接线不花钱', '保存不花钱', '只有点“运行”才花钱', '第一次运行才知道', '自动保存']) expect(words, old).not.toContain(old);
 });
+it('第三关不替她说话：她说要用工具时，不说实际输出“是空的”，说里面没有答案；结尾说执行线练来干什么，不说接不接都一样', () => {
+  const three = guidedLevel('call-tools')!, words = JSON.stringify(three), run = three.tasks[2]!.steps.find(step => step.id === 'run')!;
+  expect(run.hint).toContain('这回实际输出里没有答案：她说了要用工具，还没有工具去取。'); expect(three.tasks[4]!.teach).toContain('先拿两根执行线练手，下一关就靠它排先后。');
+  for (const old of ['输出是空的', '接不接', '都一样']) expect(words, old).not.toContain(old);
+});
 it('先讲的一段按意思分小段：每段不超过三句，段里没有空行', () => {
   for (const levelId of ['connect-model', 'compose-messages', 'call-tools', 'build-loop']) for (const task of guidedLevel(levelId)!.tasks) {
     const parts = task.teach.split('\n');

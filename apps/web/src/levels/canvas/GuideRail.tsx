@@ -22,6 +22,8 @@ const storedHidden = () => { try { return globalThis.localStorage.getItem(HIDDEN
 export interface GuideRailProps {
   level: GuidedLevel; view: GuideView;
   trouble: Trouble | null;
+  /** LLM Call 的设置已经开着：卡住了时不放“打开 LLM Call 的设置”，点了什么都不会变。 */
+  settingsOpen?: boolean;
   /** 正在用的模型名称。没连接是 null。 */
   model: string | null;
   /** 正在用的模型服务，例如 DeepSeek。要学习者去哪家平台，就写这家。 */
@@ -51,7 +53,7 @@ export interface GuideRailProps {
 export function GuideRail(p: GuideRailProps) {
   const [hidden, setHidden] = useState(storedHidden), [open, setOpen] = useState(false), [missed, setMissed] = useState(false), demo = useDemo();
   const rail = useRef<HTMLElement>(null), stripButton = useRef<HTMLButtonElement>(null), overlay = useId();
-  const { view, trouble } = p, done = view.at < 0, step = view.steps[view.at]?.step, panelOpen = Boolean(p.panel);
+  const { view, trouble } = p, done = view.at < 0, step = view.steps[view.at]?.step, panelOpen = Boolean(p.panel), fixable = canFix(p);
   const hide = (value: boolean) => { setHidden(value); setOpen(false); setMissed(false); try { globalThis.localStorage.setItem(HIDDEN_KEY, value ? '1' : '0'); } catch { /* 记不住就只在这次打开期间有效。 */ } };
   useEffect(() => { p.onHidden(hidden); }, [hidden]);
   // 收起来的时候出了错或者做完了一个任务，小标签上亮一个点。
@@ -77,7 +79,7 @@ export function GuideRail(p: GuideRailProps) {
   const head = <header className="guide-head"><h2>引导</h2><div className="guide-head-tools"><LookupMenu entries={[AGENT_ENTRY, ...lookupEntries(p.service, p.level.levelId)]} replayOpening={() => { setOpen(false); p.replayOpening(); }} /><button type="button" className="icon-button" aria-label="收起引导" title="收起引导" onClick={() => hide(true)}><Icon name="expandPanel" size={15} /></button></div></header>;
   // 缩成顶条时，这一步要点的按钮也放上来，不用先展开再找。
   const actions = [
-    trouble?.fix && <button key="fix" type="button" className="primary" onClick={() => p.fix(trouble.fix!)}>{fixLabel(trouble)}</button>,
+    trouble && fixable && <button key="fix" type="button" className="primary" onClick={() => p.fix(fixable)}>{fixLabel(trouble)}</button>,
     done && <button key="onward" type="button" className="primary" onClick={p.onward}>{onwardLabel(p.level, view.number, p.nextLevel)}</button>,
     !done && <StepButtons key="step" step={step!} swapped={view.steps[view.at]!.swapped} act={p.act} showCard={p.showCard} help={p.help} />,
   ];
@@ -124,9 +126,9 @@ function GuideBody(p: GuideRailProps) {
     {looking ? <PastTask task={looking} back={() => setPast(null)} /> : <>
       <h3>{view.task.title}{view.task.intro && !done && <button type="button" className="guide-link guide-skip" onClick={() => p.act('skip-intro')}>{view.task.intro.skip}</button>}</h3>
       {done && <Finished task={view.task} name={taskName(p.level, view.number)} label={onwardLabel(p.level, view.number, p.nextLevel)} onward={p.onward} last={!tasks[view.number]} reopen={p.reopenDone} />}
-      {trouble && <TroubleCard trouble={trouble} fix={p.fix} />}
+      {trouble && <TroubleCard trouble={trouble} fixable={canFix(p)} fix={p.fix} />}
       {view.letter && <Letter letter={view.letter} />}
-      <Teach text={view.task.teach} />
+      <Teach text={view.teach} />
       <Figure parts={view.figure} />
       <ol className="guide-steps">{view.steps.map(({ step, done: ticked, note, swapped }, index) => {
         const now = index === view.at, hint = demo?.active && step.demoHint || step.hint;
@@ -160,6 +162,8 @@ function StepButtons({ step, swapped, act, showCard, help }: { step: GuideStep; 
     {help && <button type="button" className="guide-help" disabled={help.busy} onClick={help.run}>帮我做这一步</button>}</>;
 }
 const fixLabel = (trouble: Trouble): string => trouble.fix === 'connection' ? '打开 LLM Call 的设置' : trouble.fix === 'component' ? `打开“${trouble.where ?? '出问题的组件'}”的本轮详情` : trouble.fix === 'limits' ? '打开运行设置' : '再核对一次';
+/** 卡住了时放哪个按钮。要打开的设置已经开着，就不放。 */
+const canFix = ({ trouble, settingsOpen }: GuideRailProps): Trouble['fix'] => trouble?.fix === 'connection' && settingsOpen ? undefined : trouble?.fix;
 function Letter({ letter }: { letter: NonNullable<GuideTask['letter']> }) {
   return <blockquote className="guide-letter"><GuestLetterText text={letter.text} format={letter.format} /><footer><span className="guide-letter-tag">来信 · 会交给模型</span><span>—— {letter.from}</span></footer></blockquote>;
 }
@@ -170,10 +174,10 @@ function Teach({ text }: { text: string }) {
 function Figure({ parts }: { parts: GuideView['figure'] }) {
   return parts.length ? <div className="guide-figure" aria-hidden="true">{parts.map((part, index) => <Fragment key={index}>{'box' in part ? <span data-on={part.on}>{part.box}</span> : <i data-on={part.on}>{part.arrow}</i>}</Fragment>)}</div> : null;
 }
-function TroubleCard({ trouble, fix }: { trouble: Trouble; fix: GuideRailProps['fix'] }) {
+function TroubleCard({ trouble, fixable, fix }: { trouble: Trouble; fixable: Trouble['fix']; fix: GuideRailProps['fix'] }) {
   return <section className="guide-trouble" role="alert"><strong>{trouble.title}</strong><p>{trouble.text}</p>
     {trouble.steps.length > 0 && <ol>{trouble.steps.map(step => <li key={step}>{step}</li>)}</ol>}
-    {trouble.fix && <button type="button" onClick={() => fix(trouble.fix!)}>{fixLabel(trouble)}</button>}</section>;
+    {fixable && <button type="button" onClick={() => fix(fixable)}>{fixLabel(trouble)}</button>}</section>;
 }
 // 邮戳、回信和对照在屏幕中间的完成页里（访谈记录意见 6）。这里只留要做的：下一步的按钮，和再打开完成页。
 function Finished({ task, name, label, onward, last, reopen }: { task: GuideTask; name: string; label: string; onward(): void; last: boolean; reopen?: (() => void) | undefined }) {

@@ -70,7 +70,7 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
 
   const task = level?.tasks[progress.task - 1], passed = task?.run === 'final' ? input.cleared : typeof task?.run === 'number' && input.completedRounds >= task.run;
   const trials = readTrials(input.teachingState);
-  const view = level ? guideView(level, progress, { groups: input.groups, grouped: progress.grouped === true, graph: input.graph, connected: input.connected, greeting: progress.greeting ?? null, hired, inspected: input.inspected, passed, finished: progress.finished, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, letter: input.letter, tried: Object.keys(trials), tool: input.tool, seen: progress.seen ?? [], record: input.record ?? null }) : null;
+  const view = level ? guideView(level, progress, { maxModelCalls: input.maxModelCalls, groups: input.groups, grouped: progress.grouped === true, graph: input.graph, connected: input.connected, greeting: progress.greeting ?? null, hired, inspected: input.inspected, passed, finished: progress.finished, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, letter: input.letter, tried: Object.keys(trials), tool: input.tool, seen: progress.seen ?? [], record: input.record ?? null }) : null;
   const step = view?.steps[view.at]?.step;
   // 带着合的那一组合好、展开看过、又收起来，就记下合过了。以后拆了也不再插那两步。
   const grouping = Boolean(level?.grouping && peeked(input.graph, input.groups, level.grouping));

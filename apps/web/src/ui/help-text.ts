@@ -24,7 +24,7 @@ export const helpText = {
   toolDescription: { title: '工具用途', lines: ['写给模型看的说明：这个工具能做什么、什么时候该用。', '模型根据这段话决定要不要调用工具。'] },
   toolParamType: { title: '参数类型', lines: ['网址是一段文字，所以选“字符串”（string）。'] },
   toolParamRequired: { title: '必填', lines: ['勾上后，模型调用工具时必须给出网址。'] },
-  toolParamDescription: { title: '参数说明', lines: ['告诉模型这个参数该填什么，例如“要读取的完整网页地址”。'] },
+  toolParamDescription: { title: '参数说明', lines: ['告诉模型这个参数该填什么，例如“从客人的信里取完整的网址”。'] },
   runModelCalls: { title: '模型调用次数', lines: ['一次运行里最多调用模型几次，到了就停止。', '防止循环停不下来、白白花钱。前三关每次运行只调用 1 次；第四关的循环会调用好几次。'] },
   runToolCalls: { title: '工具调用次数', lines: ['一次运行里最多执行几次工具，到了就停止。'] },
   runDuration: { title: '最长运行时间', lines: ['一次运行最多持续多久，超时就停止。'] },

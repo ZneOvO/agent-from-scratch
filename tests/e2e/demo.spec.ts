@@ -49,6 +49,19 @@ test('第一关演示：从空画布开始，一路“帮我做这一步”到�
   await button(page, '运行').click(); await expect(page.locator('.guide-strip')).toContainText('看看模型这次收到了什么', { timeout: 60_000 }); await expect(second).toHaveAttribute('data-state', 'open');
   expect(model.requests).toHaveLength(1); expect(model.requests[0]!.authorization).toBe(`Bearer ${FAKE_KEY}`); expect(await everything(page)).not.toContain(FAKE_KEY);
 });
+test('逐栏介绍的气泡开着时，小问号的解释浮在它上面，不会被盖住', async ({ page }) => {
+  await page.goto('/?demo=connect-model'); const help = async (step: string) => { await expect(page.locator('.guide-announce')).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };
+  await help('把 LLM Call 放到画布上'); await help('双击 LLM Call'); const bubble = page.locator('.coach-bubble'), tip = page.locator('.help-tip-bubble'); await expect(bubble).toContainText('1 / 5');
+  await button(page, '说明：模型名称').hover(); await expect(tip).toBeVisible();
+  // 两块真的叠在一起，叠着的地方最上面是解释。解释平时不接鼠标，量的时候先让它接一下。
+  await expect.poll(() => tip.evaluate(element => {
+    const a = element.getBoundingClientRect(), b = document.querySelector('.coach-bubble')!.getBoundingClientRect(), left = Math.max(a.left, b.left), right = Math.min(a.right, b.right), top = Math.max(a.top, b.top), bottom = Math.min(a.bottom, b.bottom);
+    if (right - left < 4 || bottom - top < 4) return '没有叠在一起';
+    (element as HTMLElement).style.pointerEvents = 'auto'; const above = element.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2)); (element as HTMLElement).style.pointerEvents = '';
+    return above ? '解释在上面' : '解释被盖住了';
+  })).toBe('解释在上面');
+  await page.mouse.move(300, 500); await expect(tip).toHaveCount(0); await expect(bubble).toBeVisible();
+});
 test('自己已经搭了一半：带回来默认不换，勾了才换，还能换回去；去看演示前提醒 key 会没', async ({ page }) => {
   await openCourse(page); await page.locator('[data-add="llm.call"]').click(); await openModelConnection(page); await fillConnection(page); await closeModelConnection(page);
   await page.getByRole('link', { name: '看演示', exact: true }).click(); await expect(page.getByRole('dialog', { name: '回来以后要重新填 key' })).toBeVisible(); await button(page, '去看演示').click();
@@ -145,9 +158,13 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
   const again = async (step: string) => { await expect(announce).toContainText(step, { timeout: 60_000 }); for (let i = 0; i < 12 && (await announce.textContent())?.includes(step); i++) { await button(page, '帮我做这一步').first().click(); await page.waitForTimeout(200); } await expect(announce).not.toContainText(step); };
   const done = (task: string, next: string) => nextCanvasTask(page, task, next);
   // 导入：第三关的方案，工具只取回一份就停了，资料原样放到出口。
-  await help('点“运行”，听听她怎么答'); await help('找另一份资料写在哪');
-  // 点“看全文”以后，写着另一份资料名字和网址的那一段标亮，并滚到看得见的地方。
-  const passage = page.locator('.component-details .fetched-page mark'); await expect(passage).toHaveCount(0); await page.locator('.component-details .fetched-page').getByRole('button', { name: /^看全文/ }).first().click(); await expect(passage).toContainText('《转寄单填写说明》'); await expect(passage).toBeInViewport();
+  await help('点“运行”，听听她怎么答'); await expect(announce).toContainText('找另一份资料写在哪', { timeout: 60_000 });
+  // 就在开着的运行结果里看：气泡指着“看全文”，画布上不挂“双击这里”。结果关掉了，点“结果”能回来。
+  const more = page.locator('.letter-results .fetched-page-more'), passage = page.locator('.letter-results .fetched-page mark'), pointed = page.locator('.coach-bubble h4');
+  await expect(pointed).toHaveText('找另一份资料写在哪'); await expect(more).toHaveAttribute('data-coached', ''); await expect(more).toBeInViewport(); await expect(page.locator('.canvas-spot-tag')).toHaveCount(0); await expect(passage).toHaveCount(0);
+  await button(page, '收起结果').click(); await expect(pointed).toHaveCount(0); await expect(page.locator('.guide-steps li[aria-current=step]')).toContainText('就点画布底下的“结果”'); await openResults(page);
+  // 替做的第一下点开“看全文”：写着另一份资料名字和网址的那一段标亮，滚到看得见的地方，气泡也改指着它。
+  await help('找另一份资料写在哪'); await expect(passage).toContainText('《转寄单填写说明》'); await expect(passage).toBeInViewport(); await expect(passage).toHaveAttribute('data-coached', '');
   await read(page, '找另一份资料写在哪');
   // 摘录是从这次运行的记录里取的：取回的原文里写着下一份网址的那一段。
   await unfoldGuide(page); await expect(page.locator('.guide-note blockquote')).toContainText('《转寄单填写说明》');

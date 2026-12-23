@@ -2,10 +2,10 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CanvasRunView, Message } from '@agent-learning/contracts';
-import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, COMPOSE_LETTERS, LOOP_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
+import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, COMPOSE_LETTERS, CONNECT_LETTERS, LOOP_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../packages/levels/src/canvas-tasks';
 import { FORWARDING_CHAIN } from '../../../packages/levels/src/forwarding-chain';
 import { STATION_CABINET } from '../../../packages/levels/src/station-cabinet';
-import { COMPOSE_FORMAT } from '../../../packages/levels/src/compose-messages';
+import { COMPOSE_FORMAT, COMPOSE_INPUTS, MailingFormSchema } from '../../../packages/levels/src/compose-messages';
 import { SESSION_LEVELS } from '../../../packages/levels/src/session-levels';
 import { GREETING } from '../src/credentials/greeting';
 import { DEMO_READY_LEVELS, FIRST_NAME, demoDraft, demoOpening, prepareDemo } from '../src/demo/director';
@@ -111,6 +111,13 @@ describe('演示回放：打招呼和凭印象答的两封信', () => {
   const ask = (content: string, tools: unknown[] = []) => demoScript({ messages: [{ role: 'user', content }], tools } as unknown as Parameters<typeof demoScript>[0]);
   const tool = { type: 'function', function: { name: 'read_webpage', description: '', parameters: {} } };
   it('第一关接电话线时的招呼有预设好的回话', () => { expect(ask(GREETING)?.text).toBe('听得到，线路很清楚。您请说。'); });
+  it('第一、二关她还没查过资料：预设回信里没有价钱、克数、钟点；登记单照样通过核对', () => {
+    const chat = (system: string, ...letters: string[]) => demoScript({ messages: [{ role: 'system', content: system }, ...letters.map(content => ({ role: 'user', content }))], tools: [] } as unknown as Parameters<typeof demoScript>[0])!.text!;
+    const badge = '你叫小满，在 AI 驿站接待客人。', letters = [COMPOSE_LETTERS.badge, COMPOSE_LETTERS.form].map(item => item.text), asked = [COMPOSE_INPUTS[0]!, COMPOSE_INPUTS[1]!, COMPOSE_LETTERS.form.text];
+    const form = chat(`${badge}\n${COMPOSE_FORMAT}`, ...asked), replies = [...[CONNECT_LETTERS.first, CONNECT_LETTERS.second].map(item => ask(item.text)!.text!), ...letters.map(item => chat(badge, item)), chat(badge, ...asked), form];
+    for (const reply of replies) expect(reply).not.toMatch(/\d+\s*(?:克|元)|[一二三四五六七八九十]+点/);
+    expect(MailingFormSchema.safeParse(JSON.parse(form)).success).toBe(true); expect((JSON.parse(form) as { reminders: string[] }).reminders).toHaveLength(3);
+  });
   it('没有工具目录时她凭印象答，而且答错了：平信说成 100 克以内，码头线说成一天一班', () => {
     const [mailing, timetable] = [ask(TOOL_LETTERS.mailing.text)!.text!, ask(TOOL_LETTERS.timetable.text)!.text!];
     expect(mailing).toContain('100 克以内'); expect(mailing).not.toContain('20 克'); expect(timetable).toContain('一天就一班'); expect(timetable).not.toContain('07:30');

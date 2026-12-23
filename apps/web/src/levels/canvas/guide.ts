@@ -41,6 +41,8 @@ export interface GuideSituation {
   readonly seen?: readonly string[];
   /** 这个任务最近那次运行的记录：模型每次收到什么、回了什么，工具取回了什么。还没运行、或者记录没读到，是 null。 */
   readonly record?: ExecutionEvidence | null;
+  /** 运行设置里现在的模型调用次数。 */
+  readonly maxModelCalls?: number | undefined;
   /** “本轮用户消息”里现在装着的那封信。换没换信看它。 */
   readonly letter?: string;
 }
@@ -116,11 +118,17 @@ export interface GuideStep {
 export type GuideCard = 'json' | 'wires';
 export interface GuideLook {
   readonly id: string;
-  /** 在工作台里指着谁：CSS 选择器。 */
-  readonly at: string;
+  /** 在工作台里指着谁：CSS 选择器。给一串就按顺序找，先找到谁就指着谁。 */
+  readonly at: string | readonly string[];
   readonly title: string; readonly lines: readonly string[];
   /** 要先切到“本轮详情”的第几次。没切过去时，气泡先指着那个按钮。 */
   readonly turn?: number;
+  /** 要看的在运行结果里，学习者却自己去开了这种组件的“本轮详情”：在那里看也算。 */
+  readonly also?: string;
+  /** 要先点开才看得到的那个按钮（选择器）。演示里“帮我做这一步”先替他点开，再按一下才算看完。 */
+  readonly unfold?: string;
+  /** 这次没有要看的东西时，气泡换成这一段，照样能往下走。有就返回 null。 */
+  nothing?(record: ExecutionEvidence | null): { readonly title: string; readonly lines: readonly string[] } | null;
 }
 export interface GuideTip {
   readonly at: string;
@@ -157,6 +165,8 @@ export interface GuideTask {
   readonly letter?: GuestLetter;
   /** 先讲的一段。按意思分成几小段，中间用 \n 隔开，页面上段和段之间空开。 */
   readonly teach: string;
+  /** 接在 teach 最后的一小段，跟着运行设置里现在的模型调用次数变。 */
+  callsNote?(maxModelCalls: number): string;
   readonly learned: string;
   /** 这个任务里组件箱有哪些组件，其中哪些是新来的。 */
   readonly opens: readonly string[]; readonly fresh: readonly string[];
@@ -245,6 +255,8 @@ export const withGuide = (state: JsonObject, guide: GuideProgress): JsonObject =
 
 export interface GuideView {
   readonly task: GuideTask; readonly number: number;
+  /** 先讲的一段，连上跟着运行设置变的那一小段。 */
+  readonly teach: string;
   readonly steps: readonly { readonly step: GuideStep; readonly done: boolean; /** 做到以后写在这一步下面的那段。 */ readonly note?: GuideNote | null; /** 这一步的信已经换上了，还没跑：按钮收起来，写“已换好”。 */ readonly swapped?: boolean }[];
   /** 现在摆着的那封来信：换过信就是换上来的那封，没换过是任务自己的信。 */
   readonly letter?: GuestLetter;
@@ -295,7 +307,8 @@ export function guideView(level: GuidedLevel, progress: GuideProgress, now: Guid
   })];
   const letter = task.steps.find(step => step.action?.does === 'letter' && step.trial?.letter?.text === now.letter)?.trial?.letter ?? task.letter;
   const at = steps.findIndex(item => !item.done), ticked = new Set(steps.filter(item => item.done).map(item => item.step.id));
-  return { task, number: progress.task, steps, at, ...(letter ? { letter } : {}), figure: task.figure(now), problems: problemStates(level.problems ?? [], { task: progress.task, done: at < 0, ticked }) };
+  const teach = task.callsNote && now.maxModelCalls ? `${task.teach}\n${task.callsNote(now.maxModelCalls)}` : task.teach;
+  return { task, number: progress.task, teach, steps, at, ...(letter ? { letter } : {}), figure: task.figure(now), problems: problemStates(level.problems ?? [], { task: progress.task, done: at < 0, ticked }) };
 }
 
 /** 装着这几种组件（每种至少一个）的组。没有是 undefined。 */

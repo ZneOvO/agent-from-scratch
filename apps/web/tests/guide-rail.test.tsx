@@ -176,6 +176,20 @@ it('先讲的一段分成几小段，一段一个 p，全都展开着；翻回�
 it('卡住了，要点的按钮也在顶条上', () => {
   const given = props({ trouble: bad, panel: details }); render(<GuideRail {...given} />); press('打开 LLM Call 的设置'); expect(given.fix).toHaveBeenCalledWith('connection'); expect(overlay()).toBeNull();
 });
+it('LLM Call 的设置已经开着，就不放“打开 LLM Call 的设置”，顶条和卡片都一样，说明照旧；没开着照旧放；别的按钮不受影响', () => {
+  const button = () => screen.queryByRole('button', { name: '打开 LLM Call 的设置' }), given = props({ trouble: bad, panel: details, settingsOpen: true }), ui = render(<GuideRail {...given} />);
+  expect(strip()?.textContent).toContain('401：API key 不对'); expect(button()).toBeNull();
+  fireEvent.click(strip()!); const card = within(overlay() as HTMLElement).getByRole('alert'); expect(card.textContent).toContain('这通没打通：401，API key 不对'); expect(card.textContent).toContain('重新粘贴 key'); expect(button()).toBeNull();
+  // 换到“本轮详情”，或者关掉了设置：按钮又回来，顶条和卡片上都有。
+  ui.rerender(<GuideRail {...given} settingsOpen={false} />); expect(within(overlay() as HTMLElement).getByRole('button', { name: '打开 LLM Call 的设置' })).toBeTruthy(); fireEvent.click(strip()!); press('打开 LLM Call 的设置'); expect(given.fix).toHaveBeenCalledWith('connection');
+  const stopped = runTrouble([{ code: 'MODEL_CALL_LIMIT', message: '', severity: 'error', source: 'limit', path: [], retryable: false }], 'DeepSeek', false, String, 'LLM Call');
+  ui.rerender(<GuideRail {...given} trouble={stopped} />); expect(screen.getByRole('button', { name: '打开“LLM Call”的本轮详情' })).toBeTruthy();
+});
+it('最后一个任务的讲解里写着运行设置里现在的次数，改了设置跟着变', () => {
+  const four = guidedLevel('build-loop')!, at = (maxModelCalls: number) => props({ level: four, view: guideView(four, { task: 4, finished: false }, { ...situation, graph: demoGraph('build-loop'), connected: true, hired: true, tool: true, maxModelCalls }) });
+  const last = () => [...document.querySelectorAll('.guide-teach')[0]!.querySelectorAll('p')].at(-1)!.textContent, ui = render(<GuideRail {...at(4)} />);
+  expect(last()).toContain('现在最多叫她 4 次，正好够'); ui.rerender(<GuideRail {...at(3)} />); expect(last()).toContain('现在最多叫她 3 次，不够'); ui.rerender(<GuideRail {...at(6)} />); expect(last()).toContain('现在最多叫她 6 次，够了');
+});
 it('步骤上的按钮：接电话；最后一个任务能跳过不看', () => {
   const first = props({ view: view(1, { connected: true }) }), ui = render(<GuideRail {...first} />); press('接电话'); expect(first.act).toHaveBeenCalledWith('ring');
   const last = props({ view: view(3, { connected: true, hired: true, passed: true }) }); ui.rerender(<GuideRail {...last} />); press('不看了，收好信'); expect(last.act).toHaveBeenCalledWith('finish');

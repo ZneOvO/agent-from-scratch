@@ -2,9 +2,11 @@
 // 步骤上的弹窗：讲概念的卡片、“看这里”的气泡、填工牌的气泡、演示里替人写进组件以后的反馈（docs/plans/browser-only/guide-popups-spec.md）。
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ExecutionEvidence } from '@agent-learning/contracts';
 import { guidedLevel } from '../src/levels/canvas';
+import { PassageToFind, ToolResults } from '../src/workspace/component-details/learner-views';
 import type { GuideStep } from '../src/levels/canvas/guide';
 import { ToolTour } from '../src/levels/canvas/ToolTour';
 import { useStepPopups, useWritten } from '../src/levels/canvas/use-step-popups';
@@ -15,9 +17,9 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const steps = guidedLevel('compose-messages')!.tasks[3]!.steps, step = (id: string) => steps.find(item => item.id === id)!;
 const seen = vi.fn();
-function Page({ step, ready = true, reply = true, shown = reply ? 'ready' : null, turn = null, children }: { step: GuideStep; ready?: boolean; reply?: boolean; shown?: 'ready' | 'unread' | null; turn?: number | null; children?: ReactNode }) {
-  const root = useRef<HTMLDivElement>(null), popups = useStepPopups({ step, ready, root, shown, turn, staff: '小白', seen });
-  return <div ref={root} data-open={popups.open} data-read={popups.read !== null}>{children}{reply && <div className="letter-results"><div className="letter-answer">{'{"地址":"码头镇"}'}</div></div>}<button type="button" onClick={() => popups.showCard('json')}>JSON 是什么</button>{popups.popup}</div>;
+function Page({ step, ready = true, reply = true, shown = reply ? 'ready' : null, turn = null, record = null, children }: { step: GuideStep; ready?: boolean; reply?: boolean; shown?: 'ready' | 'unread' | null; turn?: number | null; record?: ExecutionEvidence | null; children?: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null), popups = useStepPopups({ step, ready, root, shown, turn, record, staff: '小白', seen });
+  return <div ref={root} data-open={popups.open} data-read={popups.read !== null}>{children}{reply && <div className="letter-results"><div className="letter-answer">{'{"地址":"码头镇"}'}</div></div>}<button type="button" onClick={() => popups.showCard('json')}>JSON 是什么</button><button type="button" onClick={() => popups.read?.()}>帮我做这一步</button>{popups.popup}</div>;
 }
 const title = () => screen.queryByRole('dialog')?.querySelector('h2, h4')?.textContent ?? null, press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
@@ -59,6 +61,33 @@ it('第四关任务 1 最后一步：切到“第 2 次”才算看，说清后�
   view.rerender(<Page step={step} reply={false} shown="ready" turn={2}>{details(turns)}</Page>); await waitFor(() => expect(title()).toBe('后面多了两条')); expect(screen.getByRole('dialog').textContent).toContain('她的工具请求，和工具结果，也就是取回的《寄信须知》');
   seen.mockClear(); press('看完了'); expect(seen).toHaveBeenCalledExactlyOnceWith('second-seen');
 });
+/** 取回的那份资料，照运行结果里的样子画。 */
+const PASSAGE = '转寄单要在搬家前几天交，写在《转寄单填写说明》里，网址是 https://yizhan.example/notice/form-1a2b', PAGE = `${'前面讲转寄的规矩。'.repeat(30)}\n\n${PASSAGE}\n\n${'后面还有别的规矩。'.repeat(20)}`;
+const fetched = (body: string | null, find: string | null = body && PASSAGE) => <PassageToFind.Provider value={find}><ToolResults results={[body === null ? { tool_call_id: 'a', status: 'error', error: { message: '读不到' } } : { tool_call_id: 'a', status: 'success', value: { title: '搬家转寄办法', textContent: body } }]} /></PassageToFind.Provider>;
+const recorded = (body: string | null) => ({ modelCalls: [], toolCalls: [{ invocation: { request: { id: 'a' } }, result: body === null ? { status: 'error' } : { status: 'success', value: { textContent: body } } }] }) as unknown as ExecutionEvidence;
+it('第四关导入：气泡就指着运行结果里的“看全文”，点开换成指着标亮的那一段；点了“看完了”才算做到', async () => {
+  seen.mockClear(); render(<Page step={of('build-loop', 1, 'find-reference')} reply={false} shown="ready" record={recorded(PAGE)}><div className="letter-results">{fetched(PAGE)}</div></Page>);
+  await waitFor(() => expect(title()).toBe('找另一份资料写在哪')); expect(coached()?.textContent).toMatch(/^看全文/); expect(document.querySelector('mark')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^看全文/ })); await waitFor(() => expect(coached()?.tagName).toBe('MARK')); expect(coached()?.textContent).toBe(PASSAGE); expect(seen).not.toHaveBeenCalled();
+  press('看完了'); expect(seen).toHaveBeenCalledExactlyOnceWith('output');
+});
+it('第四关导入：“帮我做这一步”先点开“看全文”，再按才算看完', async () => {
+  seen.mockClear(); render(<Page step={of('build-loop', 1, 'find-reference')} reply={false} shown="ready" record={recorded(PAGE)}><div className="letter-results">{fetched(PAGE)}</div></Page>);
+  await waitFor(() => expect(title()).toBe('找另一份资料写在哪')); press('帮我做这一步'); await waitFor(() => expect(coached()?.tagName).toBe('MARK')); expect(seen).not.toHaveBeenCalled();
+  press('帮我做这一步'); expect(seen).toHaveBeenCalledExactlyOnceWith('output');
+});
+it('第四关导入：在“放大看”里、在实际输出的“本轮详情”里点开“看全文”，气泡也跟过去', async () => {
+  const step = of('build-loop', 1, 'find-reference'), rail = <div className="letter-results">{fetched(PAGE)}</div>;
+  const view = render(<Page step={step} reply={false} shown="ready" record={recorded(PAGE)}>{rail}<dialog open className="letter-big"><div className="letter-results">{fetched(PAGE)}</div></dialog></Page>), big = document.querySelector<HTMLElement>('.letter-big')!;
+  await waitFor(() => expect(big.querySelector('.coach-bubble')).toBeTruthy()); expect(big.contains(coached())).toBe(true); fireEvent.click(within(big).getByRole('button', { name: /^看全文/ })); await waitFor(() => expect(coached()).toBe(big.querySelector('mark')));
+  view.unmount(); render(<Page step={step} reply={false} shown="ready" record={recorded(PAGE)}>{details(fetched(PAGE))}</Page>); await waitFor(() => expect(coached()?.className).toBe('fetched-page-more'));
+  fireEvent.click(screen.getByRole('button', { name: /^看全文/ })); await waitFor(() => expect(coached()?.tagName).toBe('MARK')); seen.mockClear(); press('看完了'); expect(seen).toHaveBeenCalledExactlyOnceWith('output');
+});
+it.each([['没取回来', null], ['取回的是别的资料', '别的资料，讲怎么寄信。'.repeat(40)]] as const)('第四关导入，%s：不叫人找，指着整块结果说一声，点“看完了”照样往下走', async (_name, body) => {
+  seen.mockClear(); render(<Page step={of('build-loop', 1, 'find-reference')} reply={false} shown="ready" record={recorded(body)}><div className="letter-results">{fetched(body, null)}</div></Page>);
+  await waitFor(() => expect(title()).toBe('这次没取回那份资料')); expect(coached()?.className).toBe('letter-results'); expect(screen.getByRole('dialog').textContent).not.toContain('点“看全文”');
+  press('帮我做这一步'); expect(seen).toHaveBeenCalledExactlyOnceWith('output');
+});
 it('写工牌时旁边放着要照抄的那句，能复制；写好了自己收；点“知道了”先收着，关掉再打开又提醒', async () => {
   const writeText = vi.fn(async () => {}); vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
   const step = of('compose-messages', 2, 'name'), field = <textarea aria-label="系统提示" defaultValue="" />, view = render(<Page step={step} reply={false}>{field}</Page>);
@@ -85,7 +114,7 @@ it('“能提出工具请求”那一项：没勾提醒，勾上就收', async (
 });
 it.each([['call-tools', 5, 'chain-tool'], ['build-loop', 2, 'chain-loop']] as const)('%s 接执行线之前先讲两种线：没看过才弹，关掉就记下，第二次不再弹', (levelId, task, id) => {
   const step = of(levelId, task, id), view = render(<Page step={step} reply={false} />); expect(title()).toBe('数据线和执行线');
-  const words = screen.getByRole('dialog').textContent!; for (const line of ['管“接下来轮到谁”', '以前先后是系统看着数据线替您排的', '只有做事的组件接执行线']) expect(words).toContain(line);
+  const words = screen.getByRole('dialog').textContent!; for (const line of ['管“接下来轮到谁”', '以前先后是系统看着数据线替您排的', '只有做事的组件接执行线', '别的只给数据，不用排先后。']) expect(words).toContain(line);
   expect(coachSeen('card-wires', false)).toBe(false); press('知道了'); expect(title()).toBeNull(); expect(coachSeen('card-wires', false)).toBe(true);
   view.unmount(); render(<Page step={step} reply={false} />); expect(title()).toBeNull();
 });
