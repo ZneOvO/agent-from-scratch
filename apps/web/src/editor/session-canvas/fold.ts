@@ -8,8 +8,8 @@
 //   <编号>         读整叠        → “消息列表”“继续”
 // finish 画成 output。别的一对一。写回只动改过的地方：没改的，换过来再换回去一个字不差。
 import { CANVAS_VERSION } from '@agent-learning/contracts';
-import type { CanvasEdge, CanvasEditorState, CanvasGraph, DraftSolution, EditorGroup, InputRef, NodeSpec } from '@agent-learning/contracts';
-import { newSessionCard } from '../../../../../packages/levels/src/session-roles';
+import type { CanvasEdge, CanvasEditorState, CanvasGraph, DraftSolution, EditorGroup, FlowSpec, InputRef, NodeSpec } from '@agent-learning/contracts';
+import { newSessionCard, orderCards } from '../../../../../packages/levels/src/session-roles';
 
 type Flow = DraftSolution['agents'][number]['flow'];
 interface End { readonly nodeId: string; readonly port: string }
@@ -88,8 +88,10 @@ export function unfoldSession(solution: DraftSolution, graph: CanvasGraph): Draf
     for (const [name, ref] of wanted) { const [nodeId, port] = JSON.parse(name) as [string, string]; if (nodeId === node.id) inputs[port] = ref; }
     node.inputs = inputs;
   }
+  const before = JSON.stringify(flow.edges);
   flow.edges = flow.edges.filter(edge => hidden.has(edge.from) || exits.get(key(edge.from, edge.exit)) === edge.to);
   for (const [name, to] of exits) { const [from, exit] = JSON.parse(name) as [string, string]; if (!flow.edges.some(edge => edge.from === from && edge.exit === exit)) flow.edges.push({ from, exit, to }); }
+  if (JSON.stringify(flow.edges) !== before || JSON.stringify(flow.nodes) !== JSON.stringify(mainFlow(solution).nodes)) orderCards(flow as FlowSpec);
   return result;
 }
 

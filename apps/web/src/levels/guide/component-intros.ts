@@ -11,6 +11,8 @@ export interface ComponentIntro {
   readonly pair?: string;
   /** 在驿站里比作什么。要分段就换行。 */
   readonly like: string;
+  /** 做事的组件：执行线什么时候轮到它，做完往哪走。 */
+  readonly when?: string;
   readonly takes: readonly IntroPort[];
   readonly gives: readonly IntroPort[];
   /** 没有要接的输入时，说一句为什么。 */
@@ -122,12 +124,14 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   // 第五关
   'session.save': {
     title: '保存会话',
-    like: '记登记簿。运行一结束，她的回答就没了，这个组件把这次的问答记进这个会话的登记簿。循环里有两处要记：还要用工具的那一圈，和给出最终回答的时候。',
+    like: '记登记簿。把这次的问答记进这个会话，运行结束了也还在。',
+    when: '她说完一段以后。要是去取了资料，就等资料取回来。记好了，执行线接着往下走。',
     takes: [
-      { port: 'response', text: '她这次回话的原样。' },
-      { port: 'results', text: '这一圈取回来的资料，有的话一起记。' },
+      { port: 'response', text: '她这次回话的原样，和加进本轮新增上下文的是同一份。' },
+      { port: 'results', text: '这一圈取回来的资料。没去取资料的那条路上没有，空着就行。' },
     ],
-    gives: [{ port: 'acknowledgement', text: '记好了的回执。' }],
+    gives: [],
+    givesNone: '不往下交东西。',
   },
   'session.load': {
     title: '载入会话',
@@ -139,6 +143,7 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   'session.readSupplements': {
     title: '读取补充',
     like: '看一眼客人有没有补一句。她说完一段才看，不会打断说到一半的话。',
+    when: '这一段记好以后。',
     takes: [],
     takesNone: '不用接。它自己看客人刚补了什么。',
     gives: [
@@ -149,11 +154,12 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   },
   'session.nextTask': {
     title: '检查下一任务',
-    like: '看看还有没有排着的事。一次运行正常结束时，有排着的就在同一个会话里接着开始新的一次运行。',
+    like: '看看还有没有排着的事。有，就等这封寄出去以后，自动开始下一件。',
+    when: '回信记好了、也没有补充了，寄出去之前。',
     takes: [{ port: 'response', text: '她最后的回答。' }],
     gives: [
-      { port: 'task', text: '有下一任务：接着办。' },
-      { port: 'empty', text: '没有下一任务：这次就到这里。' },
+      { port: 'task', text: '这封照样寄出去，寄完自动开始下一件。' },
+      { port: 'empty', text: '寄出去，就结束了。' },
     ],
   },
   // 第六关

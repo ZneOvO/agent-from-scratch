@@ -63,7 +63,7 @@ it('带来的删不掉，收数据的线拔不动；执行线随便删；自己�
   canvas.select(['call']); canvas.press('删除所选'); expect(canvas.says()).toBe('这是第四关搭好的，这一关不用删。'); expect(canvas.graph()).toEqual(before);
   canvas.select([], [wire('call', 'messages')]); canvas.press('删除这根线'); expect(canvas.says()).toBe('这根是第四关接好的，这一关不用动。'); expect(canvas.graph()).toEqual(before);
   canvas.press('重接终点'); expect(canvas.says()).toBe('这根是第四关接好的，这一关不用动。');
-  canvas.select(['call', 'session-save-tool']); canvas.press('删除所选'); expect(canvas.graph().nodes.map(node => node.id)).toEqual(before.nodes.map(node => node.id).filter(id => id !== 'session-save-tool'));
+  canvas.select(['call', 'session-save-tool']); canvas.press('删除所选'); expect(canvas.graph().nodes.map(node => node.id).sort()).toEqual(before.nodes.map(node => node.id).filter(id => id !== 'session-save-tool').sort());
   canvas.press('撤销'); expect(canvas.graph().nodes.map(node => node.id).sort()).toEqual(before.nodes.map(node => node.id).sort()); expect(canvas.graph().edges.map(edge => edge.id).sort()).toEqual(before.edges.map(edge => edge.id).sort());
   canvas.select([], [wire('call', 'enter')]); canvas.press('删除这根线'); expect(canvas.into('call', 'enter')).toEqual([]);
 });

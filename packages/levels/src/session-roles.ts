@@ -114,6 +114,15 @@ export function sessionSteps(flow: FlowSpec): Record<SessionStep, boolean> {
 const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeId, port });
 /** 学习者能从组件箱拿的几种。拿出来一根线都没接的，编译时当没放。 */
 export const SESSION_CARDS: readonly string[] = ['session.save', 'session.load', 'session.readSupplements', 'session.nextTask', 'round.append'];
+/**
+ * 排成固定的先后：线照从哪来排，能拿的几种卡放最后、照编号排。拆了再接回去、撤销回来，还是同一份方案，做好的作品不会因此算成“旧方案做的”。
+ * 直接改传进来的那份。
+ */
+export function orderCards(flow: FlowSpec): void {
+  const order = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
+  flow.edges.sort((left, right) => order(left.from, right.from) || order(left.exit, right.exit));
+  flow.nodes = [...flow.nodes.filter(node => !SESSION_CARDS.includes(node.kind)), ...flow.nodes.filter(node => SESSION_CARDS.includes(node.kind)).sort((left, right) => order(left.id, right.id))];
+}
 /** 一张刚拿出来的卡，还没接线。“更新本轮上下文”加进哪一份状态，照画布上那张“本轮新增上下文”写，学习者不用填。 */
 export function newSessionCard(flow: Pick<FlowSpec, 'nodes'>, kind: string, id: string): NodeSpec {
   if (!SESSION_CARDS.includes(kind)) throw new Error(`会话关的组件箱里没有 ${kind}。`);
@@ -144,9 +153,9 @@ export function applySessionStep(solution: SolutionSpec, step: SessionStep): Sol
     if (elsewhere.has(node.id) && !here.has(node.id) || Object.entries(node.inputs).some(([port, ref]) => JSON.stringify(inputs[port]) !== JSON.stringify(ref))) return -1;
     return (here.has(node.id) ? 4 : 0) + Object.keys(node.inputs).length + (flow.edges.some(edge => edge.from === node.id || edge.to === node.id) || flow.nodes.some(item => Object.values(item.inputs).some(ref => comesFrom(ref, node.id))) ? 1 : 0);
   };
-  /** 拿一张：先用手上没接全的，最像是给这一步拿的那张；没有就新放一张。 */
+  /** 拿一张：先用手上没接全的，最像是给这一步拿的那张；这一步还没做到，已经在这条路上的那张就是接错了，也用它。没有就新放一张。 */
   const take = (kind: string, id: string, inputs: NodeSpec['inputs']): string => {
-    let card = flow.nodes.filter(node => node.kind === kind && !settled(node) && meant(node, inputs) >= 0).sort((a, b) => meant(b, inputs) - meant(a, inputs))[0];
+    let card = flow.nodes.filter(node => node.kind === kind && meant(node, inputs) >= 0 && (!settled(node) || here.has(node.id))).sort((a, b) => meant(b, inputs) - meant(a, inputs))[0];
     if (card) {
       const spare = card.id;
       flow.edges = flow.edges.filter(edge => edge.from !== spare && edge.to !== spare);

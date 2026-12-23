@@ -11,8 +11,12 @@ export function RunSettings(p: {
   outputErrors: { id: string; name: string; current: string }[]; outputLimit: number;
   connectionMessage: string; connectionsReady: boolean; retryConnections(): void;
   changeModelCalls(value: number): void;
+  /** 能选几次到几次。不写就是画布关的 2–6 次。 */
+  callRange?: { readonly minimum: number; readonly maximum: number };
+  /** 改了会怎样，写在次数下面。 */
+  note?: string;
 }) {
-  const devInfo = useShowDevInfo();
+  const devInfo = useShowDevInfo(), { minimum, maximum } = p.callRange ?? { minimum: 2, maximum: 6 };
   return <div data-settings="limits" className="run-settings">
     <section>
       <h3>模型连接</h3>
@@ -28,10 +32,11 @@ export function RunSettings(p: {
       <h3>每次运行的上限</h3>
       <dl className="run-settings-limits">
         <dt><label htmlFor="run-settings-model-calls">模型调用次数</label><HelpTip topic="runModelCalls" /></dt>
-        <dd><select id="run-settings-model-calls" aria-label="模型调用次数" disabled={p.locked} value={p.maxModelCalls} onChange={event => p.changeModelCalls(Number(event.target.value))}>{[2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{n} 次</option>)}</select></dd>
+        <dd><select id="run-settings-model-calls" aria-label="模型调用次数" disabled={p.locked} value={p.maxModelCalls} onChange={event => p.changeModelCalls(Number(event.target.value))}>{Array.from({ length: maximum - minimum + 1 }, (_, index) => index + minimum).map(n => <option key={n} value={n}>{n} 次</option>)}</select></dd>
         <dt>工具调用次数<HelpTip topic="runToolCalls" /></dt><dd>{p.limits.maxToolCalls ? `${p.limits.maxToolCalls} 次` : '这一关不用工具'}</dd>
         <dt>最长运行时间<HelpTip topic="runDuration" /></dt><dd>{duration(p.limits.maxDurationMs)}</dd>
       </dl>
+      {p.note && <p className="run-settings-note">{p.note}</p>}
       <details className="run-settings-advanced"><summary>其他上限<HelpTip topic="runAdvanced" /></summary>
         <dl className="run-settings-limits">
           <dt>单次回复上限</dt><dd>{p.limits.maxOutputTokens} token</dd>

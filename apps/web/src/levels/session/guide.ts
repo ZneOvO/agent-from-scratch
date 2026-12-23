@@ -10,6 +10,8 @@ import { roundPractised } from '../../../../../packages/levels/src/session-level
 import { problemStates } from '../guide/problems';
 import type { GuideProblem, ProblemState } from '../guide/problems';
 import type { Trial } from '../guide/trials';
+import { connected } from './wiring-help';
+import type { SessionConnect } from './wiring-help';
 
 /** 会话关的几页。去掉了“课程”页，它的内容进了引导和随手查。 */
 export type SessionPage = 'kernel' | 'skills' | 'memory' | 'project' | 'permissions' | 'helpers' | 'sessions' | 'delivery' | 'questions';
@@ -41,6 +43,8 @@ export type SessionHelp =
   | { readonly does: 'enable'; readonly tools: readonly SessionHelpTool[] }
   | { readonly does: 'compact' } | { readonly does: 'undo' } | { readonly does: 'try'; readonly index: number } | { readonly does: 'choose' }
   | { readonly does: 'wire'; readonly wire: readonly SessionWireTarget[] }
+  // 新画布：从组件箱拿出来，接好这一步。已经拿出来、还闲着的先用。
+  | { readonly does: 'connect'; readonly connect: SessionConnect }
   | { readonly does: 'look'; readonly sight: SessionSight }
   | { readonly does: 'deliver' } | { readonly does: 'finish' }
   // 第九关：工具设置里一组项目工具填示例定义、勾上；权限页挂示例规则、换档位；项目页恢复底稿；确认卡上替您点“拒绝”。
@@ -91,7 +95,7 @@ export interface SessionGuideNow {
   readonly project?: SessionProjectNow | null;
   /** 第十一关：练习时每次上午、下午判的那几条，每次彩排的判定八条，最近一轮评测。还没读到是 null。 */
   readonly anniversary?: SessionAnniversaryNow | null;
-  /** 接线页上合好的组，只在画面上，不在方案里。不写就是还没有组。 */
+  /** 接线页（或画布）上合好的组，只在画面上，不在方案里。不写就是还没有组。 */
   readonly groups?: readonly EditorGroup[];
 }
 export interface SessionAnniversaryNow {
@@ -122,6 +126,8 @@ export interface SessionGuideStep {
   readonly go?: SessionPage;
   /** 接线的一步：要接的组件和端口。它们都接上、“需要修改”里也没有它们，这一步就打勾；做这一步时这些端口发亮。 */
   readonly wire?: readonly SessionWireTarget[];
+  /** 新画布上接线的一步：效果接出来就打勾，用的是哪一张卡不管（./wiring-help.ts）。 */
+  readonly connect?: SessionConnect;
   /**
    * 先照现在的样子跑一次：不核对，跑出什么都算做到，可以跳过，跑过或跳过就打勾，记下来留给后面对照。
    * key 是记在谁名下；letter 是这次“使用示例文字”填的那封，不写就是后端这一轮给的；topic 是要在哪个主题的会话上跑（第五关的 A），不写哪个都行。
@@ -162,7 +168,7 @@ export interface SessionGuideTask {
   readonly title: string;
   /** 收尾盖的章。 */
   readonly stamp: string;
-  /** 任务开头的话；有先跑一次的任务，跑过或跳过以后换成 after。 */
+  /** 任务开头的话，换行就是分段；有先跑一次的任务，跑过或跳过以后换成 after。 */
   readonly teach: string; readonly after?: string;
   /** 先跑的那次跑完，引导先说一句一定成立的事：这次递给她的消息里有什么、没有什么。跳过了不说。 */
   readonly seen?: string;
@@ -318,7 +324,7 @@ export function sessionGuideView(level: SessionGuidedLevel, progress: SessionGui
   const complete = taskComplete(task, now);
   // 做完的任务不退回。还没做完时，前面任务做好的东西缺了，就先补上。
   const repair = complete ? undefined : level.repairs.find(step => number >= step.from && number <= (step.until ?? Infinity) && step.needed(now));
-  const tick = (step: SessionGuideStep) => complete || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id)) || (step.look ? now.looked.includes(step.look) && (step.done?.(now) ?? true) : step.wire ? wiredUp(now, step.wire) : step.done?.(now) ?? false);
+  const tick = (step: SessionGuideStep) => complete || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id)) || (step.look ? now.looked.includes(step.look) && (step.done?.(now) ?? true) : step.wire ? wiredUp(now, step.wire) : step.connect ? connected(now.solution, step.connect) : step.done?.(now) ?? false);
   const hint = (step: SessionGuideStep) => step.hintNow?.(now) ?? step.hint;
   const item = (step: SessionGuideStep, done: boolean) => ({ step, done, hint: hint(step), said: done ? step.saidNow?.(now) ?? step.said ?? null : null, trouble: step.troubleNow?.(now) ?? step.trouble ?? null });
   const steps = [...(repair ? [item(repair, false)] : []), ...task.steps.map(step => item(step, tick(step)))];

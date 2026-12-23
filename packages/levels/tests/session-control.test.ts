@@ -133,7 +133,9 @@ it('第 4 轮接错了，参考方案照样回到该接的样子：两张卡接�
   expect(edges(right)).toEqual(expect.arrayContaining(['session-save-tool.next>session-read-tool', 'session-read-tool.take>round-append-tool', 'session-read-tool.empty>history/update', 'round-append-tool.next>history/update', 'session-read-answer.take>round-append-answer', 'session-read-answer.empty>output', 'round-append-answer.next>history/update']));
   // 两张“读取补充”换了位置，各自后面接的也跟着错。
   const crossed = structuredClone(right), swap: Record<string, string> = { 'session-read-tool': 'session-read-answer', 'session-read-answer': 'session-read-tool' }; for (const edge of crossed.agents[0]!.flow.edges) if (swap[edge.to]) edge.to = swap[edge.to]!;
-  expect(edges(sessionRoundReference(crossed, 4))).toEqual(edges(right));
+  // 按接在哪认，不看编号：哪张在哪条路上就用在哪条路上。
+  const mended = sessionRoundReference(crossed, 4); expect(sessionControlDefinition.reached!(crossed)).toBeLessThan(4); expect(sessionControlDefinition.reached!(mended)).toBe(4); expect(mended.agents[0]!.flow.nodes.map(node => node.id).sort()).toEqual(right.agents[0]!.flow.nodes.map(node => node.id).sort());
+  expect(compile(mended, sessionControlRules(4, 6, mended), createCapabilityRegistry(), { fixedInput: sessionFixedInput() }).ok).toBe(true);
   // 看完补充没转到“再次执行”，直接叫她：新添的没人收走。
   const astray = structuredClone(right); for (const edge of astray.agents[0]!.flow.edges) if (edge.from === 'session-save-tool') edge.to = 'call';
   expect(edges(sessionRoundReference(astray, 4))).toEqual(edges(right));

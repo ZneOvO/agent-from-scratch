@@ -39,19 +39,25 @@ it('循环历史合成一张，口和第四关一样；一个入口画着好几�
 it('改一根线，方案里只有那一处变；拔掉的就没有了；清空那一块怎么改都还在', () => {
   const solution = reference(2), graph = foldSession(solution), moved = connectCanvasEdge(graph, wire('control', 'session-save-answer', 'next', 'history', 'repeat'), undefined, { fanIn: true }), next = unfoldSession(solution, moved);
   expect(edges(next).filter(edge => !edges(solution).includes(edge))).toEqual(['session-save-answer.next>history/update']); expect(edges(solution).filter(edge => !edges(next).includes(edge))).toEqual(['session-save-answer.next>output']);
-  expect(flow(next).nodes).toEqual(flow(solution).nodes); expect(next.bindings).toEqual(solution.bindings);
+  const byId = (value: { agents: SolutionSpec['agents'] }) => [...flow(value).nodes].sort((a, b) => a.id < b.id ? -1 : 1); expect(byId(next)).toEqual(byId(solution)); expect(next.bindings).toEqual(solution.bindings);
   const cut = unfoldSession(solution, { ...graph, edges: graph.edges.filter(edge => edge.id !== wireId('data', { nodeId: 'call', port: 'response' }, { nodeId: 'session-save-tool', port: 'response' })) });
   expect(flow(cut).nodes.find(node => node.id === 'session-save-tool')!.inputs).toEqual({ results: { kind: 'output', nodeId: 'tool', port: 'results' } });
   const bare = unfoldSession(solution, { ...graph, edges: [] }); expect(edges(bare)).toEqual(['history/empty.next>history', 'history/init.next>history/empty', 'history/update.next>history/empty']); expect(flow(bare).nodes.find(node => node.id === 'history/empty')!.inputs).toEqual({ value: { kind: 'constant', value: [] } });
 });
 it('拿一张、删一张，都写得回去；“更新本轮上下文”加进哪一份状态，照画布上那张抄', () => {
   const solution = reference(1), added = card(card(foldSession(solution), 'session-save-1a2b3c4d', 'session.save'), 'round-append-5e6f7a8b', 'round.append'), next = unfoldSession(solution, added);
-  expect(flow(next).nodes.slice(-2)).toEqual([{ id: 'session-save-1a2b3c4d', kind: 'session.save', version: '1.0.0', config: {}, inputs: {} }, { id: 'round-append-5e6f7a8b', kind: 'round.append', version: '2.0.0', config: { key: flow(solution).nodes.find(node => node.id === 'round')!.config.key, operation: 'append' }, inputs: {} }]);
-  expect(foldSession(next).nodes.map(node => node.id)).toEqual(added.nodes.map(node => node.id));
+  expect(flow(next).nodes.filter(node => !flow(solution).nodes.some(item => item.id === node.id)).sort((a, b) => a.id < b.id ? 1 : -1)).toEqual([{ id: 'session-save-1a2b3c4d', kind: 'session.save', version: '1.0.0', config: {}, inputs: {} }, { id: 'round-append-5e6f7a8b', kind: 'round.append', version: '2.0.0', config: { key: flow(solution).nodes.find(node => node.id === 'round')!.config.key, operation: 'append' }, inputs: {} }]);
+  expect(foldSession(next).nodes.map(node => node.id).sort()).toEqual(added.nodes.map(node => node.id).sort());
   // 删掉载入会话：它给出去的那根线也没了。
   const loaded = reference(3), graph = foldSession(loaded), without = unfoldSession(loaded, { ...graph, nodes: graph.nodes.filter(node => node.id !== 'session-load'), edges: graph.edges.filter(edge => edge.from.nodeId !== 'session-load') });
   expect(flow(without).nodes.some(node => node.id === 'session-load')).toBe(false); expect(flow(without).nodes.find(node => node.id === 'compose')!.inputs.history).toBeUndefined();
   expect(() => unfoldSession(solution, card(foldSession(solution), 'extra', 'llm.call'))).toThrow('组件箱里没有');
+});
+it('删了再撤销、拔了再接回去，方案一字不差：做好的作品不会因此作废', () => {
+  let solution = unfoldSession(reference(4), card(foldSession(reference(4)), 'session-save-spare', 'session.save'));
+  const graph = foldSession(solution), wires = (id: string) => graph.edges.filter(edge => edge.from.nodeId !== id && edge.to.nodeId !== id), gone = unfoldSession(solution, { ...graph, nodes: graph.nodes.filter(node => node.id !== 'session-save-tool'), edges: wires('session-save-tool') });
+  expect(flow(gone).nodes).toHaveLength(flow(solution).nodes.length - 1); expect(JSON.stringify(unfoldSession(gone, graph))).toBe(JSON.stringify(solution));
+  solution = unfoldSession(solution, { ...graph, edges: graph.edges.filter(edge => edge.kind === 'data') }); expect(flow(unfoldSession(solution, graph)).edges).toEqual(flow(unfoldSession(gone, graph)).edges);
 });
 it('折不起来的形状（两处叫模型的老骨架、循环历史被改散了）照原样一块一块画，不报错，换回来也不变', () => {
   const old = solvedSkeleton(), graph = foldSession(old); expect(graph.nodes.map(node => node.id).sort()).toEqual(flow(old).nodes.map(node => node.id).sort()); expect(JSON.stringify(unfoldSession(old, graph))).toBe(JSON.stringify(old));

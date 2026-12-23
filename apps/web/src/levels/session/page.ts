@@ -169,6 +169,15 @@ export interface SessionLevelPage {
   readonly referenceLabels: Readonly<Record<string, string>>;
   /** 跟在每轮提示后面的通用提示。 */
   readonly generalHelp: readonly string[];
+  /**
+   * 接线页换成前四关那张画布的关（session-canvas-spec.md），一关一个开关；没有的还用老接线页。
+   * from 是带来的组件从哪一关来；shelf 是第几个任务能从组件箱拿哪几种、最多几张；opened 是带来的组件上能改的收数据的口。
+   */
+  readonly canvas?: {
+    readonly from: string;
+    shelf(round: number): Readonly<Record<string, number>>;
+    opened(solution: SolutionSpec, round: number): readonly { readonly nodeId: string; readonly port: string }[];
+  };
   /** 接线页上说明方案从哪来的一句话。 */
   readonly inherited: string;
   /** 作品的格式说明，从哪一轮开始显示。没有固定格式的关卡不写。 */
