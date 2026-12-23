@@ -1,19 +1,16 @@
 import type { DraftSolution, InputRef } from '@agent-learning/contracts';
 import { compactionNodeIds } from '../../../../../packages/authoring/src';
+import { sessionCardRoutes } from '../../../../../packages/levels/src/session-roles';
 import { componentTitle, portName } from '../sharedcanvas/visual-model';
 
-/** Level five adds these components with fixed ids. */
-const byId: Record<string, string> = {
-  'session-load': '载入会话',
-  'session-next': '检查下一任务',
-};
-/** Saving and reading supplements happen twice, once per loop exit; their ids say which (session-save-tool, takeAnswer…). */
+/** 记一笔、看补充各有两处，循环的两条路上各一张。写在哪条路上，看它接在哪，不看编号（session-roles.ts 的 sessionCardRoutes）。 */
 const perExit: Record<string, string> = { 'session.save': '保存会话', 'session.readSupplements': '读取补充' };
-/** “更新本轮上下文”有好几张，名字后面写它加的是哪一样。加补充的那两张，编号说得出在哪条路上。 */
-function updateName(node: Node, nodes: readonly Node[]) {
-  const route = node.id === 'round-append-tool' ? '工具这一圈的补充' : node.id === 'round-append-answer' ? '最终回答的补充' : null;
-  const from = node.inputs.content, giver = from?.kind === 'output' ? nodes.find(item => item.id === from.nodeId)?.kind : undefined;
-  const what = route ?? (giver === 'llm.call' ? '她的话' : giver === 'tools.execute' ? '工具结果' : giver === 'session.readSupplements' ? '补充' : null);
+const ROUTES = { tool: '工具这一圈', answer: '最终回答' } as const;
+type Routes = Readonly<Record<string, keyof typeof ROUTES>>;
+/** “更新本轮上下文”有好几张，名字后面写它加的是哪一样。加补充的那两张，再写在哪条路上。 */
+function updateName(node: Node, nodes: readonly Node[], routes: Routes) {
+  const from = node.inputs.content, giver = from?.kind === 'output' ? nodes.find(item => item.id === from.nodeId)?.kind : undefined, route = routes[node.id];
+  const what = giver === 'session.readSupplements' ? route ? `${ROUTES[route]}的补充` : '补充' : giver === 'llm.call' ? '她的话' : giver === 'tools.execute' ? '工具结果' : null;
   return `更新本轮上下文${what ? ` · ${what}` : ''}`;
 }
 const byKind: Record<string, string> = {
@@ -40,12 +37,10 @@ const byKind: Record<string, string> = {
   'coding.guarded': '编程工具与门禁',
 };
 type Node = DraftSolution['agents'][number]['flow']['nodes'][number];
-function baseName(node: Node, _at: number, nodes: readonly Node[]) {
-  if (node.kind === 'round.append') return updateName(node, nodes);
-  if (byId[node.id]) return byId[node.id]!;
-  const twice = perExit[node.kind];
-  if (twice && /tool/i.test(node.id)) return `${twice} · 工具这一圈`;
-  if (twice && /answer/i.test(node.id)) return `${twice} · 最终回答`;
+function baseName(node: Node, nodes: readonly Node[], routes: Routes) {
+  if (node.kind === 'round.append') return updateName(node, nodes, routes);
+  const twice = perExit[node.kind], route = routes[node.id];
+  if (twice && route) return `${twice} · ${ROUTES[route]}`;
   // The level-four loop history compiles into a reader plus writers named <id>/init, <id>/update and <id>/empty.
   if (node.kind === 'state.write' && node.id.endsWith('/init')) return '循环历史 · 存入历史上下文';
   if (node.kind === 'state.write' && node.id.endsWith('/update')) return '循环历史 · 存入新增上下文';
@@ -56,7 +51,7 @@ function baseName(node: Node, _at: number, nodes: readonly Node[]) {
 /** Learner-facing names for every component, numbered when two would read the same. */
 export function componentNames(solution: DraftSolution): Record<string, string> {
   const nodes = solution.agents[0]?.flow.nodes ?? [];
-  const group = new Set(compactionNodeIds(solution)), plain = nodes.map(baseName), result: Record<string, string> = {};
+  const group = new Set(compactionNodeIds(solution)), routes = nodes.length ? sessionCardRoutes(solution.agents[0]!.flow) : {}, plain = nodes.map(node => baseName(node, nodes, routes)), result: Record<string, string> = {};
   // 压缩组件群里用的是学过的组件，和主流程里的重名时加上“压缩”。
   const names = plain.map((name, index) => group.has(nodes[index]!.id) && plain.some((other, at) => other === name && !group.has(nodes[at]!.id)) ? `${name} · 压缩` : name);
   nodes.forEach((node, index) => {

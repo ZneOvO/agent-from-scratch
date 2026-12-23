@@ -3,13 +3,14 @@
 // 页面上的文字在 apps/web/src/levels/session/level-06/，交付检查在 packages/evaluation/src/context-submission.ts。
 import { CONTEXT_BOUNDS, CONTEXT_ERROR, LevelManifestSchema, LimitSpecSchema, SESSION_CONTROL_BOUNDS, SESSION_CURRENT_BUDGET, sessionContextView, sessionControlLimits, SolutionSpecSchema } from '@agent-learning/contracts';
 import type { BuildRules, CompactionRecord, FixedInput, FlowSpec, InputRef, LimitSpec, Message, NodeSpec, SessionArchive, SessionBudgetPolicy, SessionCallBounds, SolutionSpec, TeachingContent } from '@agent-learning/contracts';
-import { compactionOptionsOf } from '../../authoring/src';
+import { compactionOptionsOf, withoutSpares } from '../../authoring/src';
 import type { CompactionOptions } from '../../authoring/src';
 import { createCapabilityRegistry, isDataOnlyKind } from '../../capabilities/src';
 import { RAIN_NIGHT_PIECES } from './rain-night';
 import type { RainNightPiece } from './rain-night';
 import { RAIN_NOTICE_PROMPT } from './rain-notice';
 import { lifted, liftedSolution, sessionControlLevel, sessionControlRules } from './session-control';
+import { SESSION_CARDS } from './session-roles';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
 
@@ -132,10 +133,16 @@ const mainCalls = (flow: FlowSpec): NodeSpec[] => flow.nodes.filter(item => item
 const checkId = (at: number) => at ? `context-check-${at + 1}` : 'context-check';
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const setEdge = (flow: FlowSpec, from: string, to: string, exit = 'next') => { flow.edges = flow.edges.filter(edge => edge.from !== from || edge.exit !== exit); flow.edges.push({ from, to, exit }); };
+/** 主流程用的“载入会话”：接在消息组装“历史消息”上的那张。第五关里是学习者自己拿的，编号不固定。换成“读取上下文”以后谁也没接它，就是剩下的那一张。 */
+export function findLoad(flow: FlowSpec): NodeSpec | undefined {
+  const all = flow.nodes.filter(item => item.kind === 'session.load');
+  return all.find(item => flow.nodes.some(node => node.kind === 'messages.build' && !GROUP.includes(node.id) && same(node.inputs.history, out(item.id, 'history')))) ?? all[0];
+}
 /** 主流程里的消息组装：历史接着“载入会话”或“读取上下文”的那个。通关奖励是一个收起来的组件，里面的消息组装不在这一层。 */
 export function findMainMessages(flow: FlowSpec): NodeSpec | undefined {
   const all = flow.nodes.filter(item => item.kind === 'messages.build' && !GROUP.includes(item.id));
-  return all.find(item => same(item.inputs.history, out('session-load', 'history')) || same(item.inputs.history, CONTEXT_WIRE)) ?? all[0];
+  const load = findLoad(flow);
+  return all.find(item => load && same(item.inputs.history, out(load.id, 'history')) || same(item.inputs.history, CONTEXT_WIRE)) ?? all[0];
 }
 function mainMessages(flow: FlowSpec): NodeSpec { const found = findMainMessages(flow); if (!found) throw new Error('方案里没有消息组装。'); return found; }
 /** 主流程开工的那个做事组件：把消息组装交出的整叠消息存进去的“循环历史 · 存入历史上下文”。 */
@@ -151,7 +158,7 @@ export function contextReference(source: SolutionSpec, round: number): SolutionS
   if (round >= 2) {
     if (!has('context-read')) {
       const model = flow.nodes.find(item => item.kind === 'llm.call');
-      if (!model || !has('session-load')) throw new Error('需要先完成第五关的“载入会话”。');
+      if (!model || !findLoad(flow)) throw new Error('需要先完成第五关的“载入会话”。');
       const capabilities = Array.isArray(model.config.requiredCapabilities) ? model.config.requiredCapabilities.filter(item => item === 'streaming') : [];
       flow.nodes.push(
         node('context-read', 'context.read'), node('compact-read', 'context.read'),
@@ -194,7 +201,7 @@ export function advanceContextSolution(previous: SolutionSpec, round: number): S
   const next = contextReference(previous, round), flow = next.agents[0]!.flow;
   for (const id of Object.keys(GROUP_WIRES)) flow.nodes.find(item => item.id === id)!.inputs = {};
   // 历史先接着“载入会话”：第 2 轮要先装满一次，再换成“读取上下文”。
-  mainMessages(flow).inputs.history = out('session-load', 'history');
+  mainMessages(flow).inputs.history = out(findLoad(flow)!.id, 'history');
   return next;
 }
 const registry = createCapabilityRegistry();
@@ -217,7 +224,7 @@ export function contextRoundScope(solution: SolutionSpec, round: number): Sessio
   let start: string | undefined; try { start = mainStart(flow); } catch { start = undefined; }
   // 第 4 轮要在主流程上动线：开工的那个、叫模型的地方、进它的那几个也要看得见。
   const loop = round >= 4 ? [start, ...feeders.map(port => port.nodeId), ...mainCalls(flow).map(item => item.id)] : [];
-  const focus = [...new Set(['session-load', ...loop, ...nodes.filter(isCheck).map(item => item.id), 'context-read', messages?.id, ...GROUP])].filter((id): id is string => nodes.some(item => item.id === id));
+  const focus = [...new Set([findLoad(flow)?.id, ...loop, ...nodes.filter(isCheck).map(item => item.id), 'context-read', messages?.id, ...GROUP])].filter((id): id is string => nodes.some(item => item.id === id));
   return {
     visibleNodeIds: nodes.map(item => item.id),
     // 主流程是第五关搭好的，这一关只动这几个。先排主流程，再排压缩组件群。
@@ -277,7 +284,8 @@ export const contextReward = (source: SolutionSpec): SolutionSpec => {
 const round = (number: number, opens: string[] = []) => ({ round: number, opens, inputs: ['initial'] as const, runs: true, practised: practised[number]! });
 export const contextManagementDefinition = defineSessionLevel({
   level: contextManagementLevel,
-  inherits: { levelId: 'session-control', start: passed => liftedSolution(passed) },
+  // 第五关拿出来没接上的卡不带过来。
+  inherits: { levelId: 'session-control', start: passed => liftedSolution(withoutSpares(passed, SESSION_CARDS)) },
   topics: [{ id: 'rain-night', title: '暴雨夜' }],
   rounds: [round(1), round(2, CONTEXT_COMPONENTS), round(3), round(4, ['context.check']), round(5)],
   delivery: { runs: [{ role: 'notice', title: '公告' }] },

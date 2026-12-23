@@ -33,7 +33,7 @@ describe('session-control public artifact', () => {
     const final = artifact('mailing', 'self-test'); final.questions[2]!.prompt += ' changed'; expect(compareSessionArtifacts(artifact('mailing'), final)).toHaveLength(1);
   });
 });
-it('publishes eleven levels and compiles each learned reference while keeping each new round half built', async () => {
+it('publishes eleven levels and compiles each learned reference; entering a round never touches the wiring already done', async () => {
   const completion = buildLoopCompletion(), initial = importBuildLoopToSession(completion);
   expect(initial.bindings).toEqual(completion.evaluationSnapshot.bindings);
   for (const node of completion.evaluationSnapshot.solution.agents[0]!.flow.nodes) { const actual = initial.agents[0]!.flow.nodes.find(item => item.id === node.id)!; expect(actual.inputs).toEqual(node.inputs); expect(actual.kind).toBe(node.kind); }
@@ -42,8 +42,8 @@ it('publishes eleven levels and compiles each learned reference while keeping ea
     const half = advanceSessionSolution(learned, round), reference = sessionRoundReference(learned, round);
     const rules = sessionControlRules(round, 6, reference);
     expect(compile(reference, rules, registry, { fixedInput: sessionFixedInput() }).ok).toBe(true);
-    // 第 3 轮只差“历史消息”这一根数据线，它可以空着，编译得过；没接的线引导会指出来。
-    if (round > 1) expect(compile(half, rules, registry, { fixedInput: sessionFixedInput() }).ok).toBe(round === 3);
+    // 进新的一轮，旧线一根不拆，也不替他放组件：照样跑得了，只是还没做到这一轮。
+    expect(half).toEqual(learned); expect(compile(half, rules, registry, { fixedInput: sessionFixedInput() }).ok).toBe(true); expect(sessionControlDefinition.reached!(half)).toBe(Math.max(1, round - 1)); expect(sessionControlDefinition.reached!(reference)).toBe(round);
     const scope = sessionRoundScope(half, round); expect(scope.visibleNodeIds).toEqual(half.agents[0]!.flow.nodes.map(node => node.id));
     // 新组件要的数据，都从画布上的口接，没有别处来的。
     expect(scope.references).toEqual([]); learned = reference;
@@ -103,7 +103,7 @@ it.each(['mailing', 'timetable'] as const)('projects both %s kinds without chang
   }
 });
 
-it.each([2, 3, 4, 5] as const)('completes round %s help from the actual half-built graph without changing the learner graph or earned configuration', async round => {
+it.each([2, 3, 4, 5] as const)('completes round %s from what the learner carried in, without changing the learner graph or earned configuration', async round => {
   let learned = importBuildLoopToSession(buildLoopCompletion());
   // Distinct actual state keys and model configuration must survive; no template replacement.
   for (const node of learned.agents[0]!.flow.nodes) {
@@ -114,8 +114,7 @@ it.each([2, 3, 4, 5] as const)('completes round %s help from the actual half-bui
   learned.agents[0]!.flow.nodes.find(node => node.kind === 'messages.build')!.inputs.system = { kind: 'constant', value: '保留我的实际系统提示。' };
   for (const previous of [2, 3, 4] as const) if (previous < round) learned = sessionRoundReference(learned, previous);
   const half = advanceSessionSolution(learned, round), original = structuredClone(half), reference = sessionRoundReference(half, round), registry = createCapabilityRegistry(), rules = sessionControlRules(round, 6, reference);
-  // 第 3 轮只差“历史消息”这一根数据线，它可以空着，编译得过。
-  expect(compile(half, rules, registry, { fixedInput: sessionFixedInput() }).ok).toBe(round === 3);
+  expect(half).toEqual(learned);
   const compiled = compile(reference, rules, registry, { fixedInput: sessionFixedInput() }); expect(compiled.ok, JSON.stringify(compiled.diagnostics)).toBe(true);
   expect(half).toEqual(original); expect(reference.bindings).toEqual(learned.bindings); expect(sessionRoundReference(reference, round)).toEqual(reference);
   expect(reference.agents[0]!.flow.nodes.find(node => node.kind === 'messages.build')!.inputs.system).toEqual(learned.agents[0]!.flow.nodes.find(node => node.kind === 'messages.build')!.inputs.system);
@@ -124,7 +123,8 @@ it.each([2, 3, 4, 5] as const)('completes round %s help from the actual half-bui
     expect(current.config).toEqual(previousNode.config);
     if (previousNode.kind !== 'messages.build') expect(current.inputs).toEqual(previousNode.inputs);
   }
-  for (const edge of half.agents[0]!.flow.edges) expect(reference.agents[0]!.flow.edges).toContainEqual(edge);
+  // 新卡插在旧线中间：带来的几样，出口接着的东西只多不少。
+  for (const edge of half.agents[0]!.flow.edges) expect(reference.agents[0]!.flow.edges.some(item => item.from === edge.from && item.exit === edge.exit)).toBe(true);
 });
 
 it('第 4 轮接错了，参考方案照样回到该接的样子：两张卡接反、把转回去的线直接接到了 LLM Call', () => {

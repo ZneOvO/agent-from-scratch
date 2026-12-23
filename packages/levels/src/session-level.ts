@@ -54,6 +54,10 @@ export interface SessionLevelDefinition {
   readonly modelCalls: { readonly minimum: number; readonly maximum: number; readonly default: number };
   limits(maxModelCalls: number, budgetPolicy?: SessionBudgetPolicy): LimitSpec;
   rules(round: number, maxModelCalls: number, solution?: SolutionSpec, budgetPolicy?: SessionBudgetPolicy): BuildRules;
+  /** 学习者自己拿组件的关卡：这几种拿出来一根线都没接的，编译时当没放。不写就照旧，没接的报错。 */
+  readonly spares?: readonly string[];
+  /** 一份方案接到了第几轮，看效果接出来没有。不写就看里面有哪几种组件（roundOfComponents）。 */
+  reached?(solution: SolutionSpec): number;
   /** 这一轮接好以后的参考方案。 */
   reference(solution: SolutionSpec, round: number): SolutionSpec;
   /** 进入这一轮：放好新组件，线留给学习者接。 */
@@ -85,11 +89,13 @@ export function defineSessionLevel(definition: SessionLevelDefinition): SessionL
 }
 export const lastRound = (definition: SessionLevelDefinition): number => definition.rounds.length;
 export function sessionRound(definition: SessionLevelDefinition, round: number): SessionLevelRound { const found = definition.rounds[round - 1]; if (!found) throw new RangeError(`第 ${round} 轮不存在`); return found; }
-/** 一份方案做到了第几轮。 */
-export function roundOfSolution(definition: SessionLevelDefinition, solution: SolutionSpec): number {
+/** 一份方案里有到第几轮为止的组件：这几种都许用。拿出来还没接的也算。 */
+export function roundOfComponents(definition: SessionLevelDefinition, solution: SolutionSpec): number {
   const kinds = new Set(solution.agents[0]!.flow.nodes.map(node => node.kind));
   return [...definition.rounds].reverse().find(round => round.opens.some(kind => kinds.has(kind)))?.round ?? 1;
 }
+/** 一份方案做到了第几轮。拿出来没接的不算做到，见 SessionLevelDefinition.reached。 */
+export const roundOfSolution = (definition: SessionLevelDefinition, solution: SolutionSpec): number => definition.reached?.(solution) ?? roundOfComponents(definition, solution);
 /** 这次运行用的方案。存档里没有它的记录就是 null。 */
 function solutionOfRun(archive: SessionArchive, report: RunReport): SolutionSpec | null {
   const item = archive.evidence.find(({ envelope: { payload } }) => payload.kind === 'report' && payload.runId === report.runId), configuration = item && evidenceConfiguration(archive, item);

@@ -1,13 +1,13 @@
 import { LevelManifestSchema, NEW_MODEL_OUTPUT_TOKENS, NonSensitiveObjectSchema, sessionControlLimits, SolutionSpecSchema, SESSION_CURRENT_BUDGET, type SessionBudgetPolicy } from '@agent-learning/contracts';
 import type { BuildRules, CompletionSnapshot, FixedInput, FlowSpec, InputRef, NodeSpec, SolutionSpec, TeachingContent } from '@agent-learning/contracts';
-import { expandFlow, liftDataComponents } from '../../authoring/src';
+import { expandFlow, liftDataComponents, withoutSpares } from '../../authoring/src';
 import { createCapabilityRegistry, isDataOnlyKind } from '../../capabilities/src';
 import { buildLoopRules, buildLoopSkeleton, BUILD_LOOP_SYSTEM, BUILD_LOOP_URLS } from './build-loop';
 import { TOOL_PARAMETERS, webpageDeclaration } from './call-tools';
 import { SESSION_PUBLIC_QUESTIONS, SESSION_TOPIC_TITLES } from './session-artifact';
 import { STATION_CABINET } from './station-cabinet';
 import { defineSessionLevel } from './session-level';
-import { applySessionStep, findSessionLoop, sessionSteps } from './session-roles';
+import { findSessionLoop, finishSessionStep, SESSION_CARDS, sessionSteps } from './session-roles';
 import type { SessionStep } from './session-roles';
 import type { SessionRoundScope } from './session-level';
 import type { SessionTopic } from './session-artifact';
@@ -67,8 +67,9 @@ export function importBuildLoopExecution(solution: SolutionSpec): SolutionSpec {
 }
 /** 每个任务要接的几步。 */
 const ROUND_STEPS: Readonly<Record<SessionRound, readonly SessionStep[]>> = { 1: [], 2: ['save-tool', 'save-answer'], 3: ['load'], 4: ['take-tool', 'take-answer'], 5: ['next'] };
-/** 现在的接线页替学习者放上去的卡，编号是定好的，页面按编号认。换成画布以后由学习者自己拿，这张表就用不着了。 */
-const STEP_CARDS: Readonly<Record<SessionStep, readonly string[]>> = { 'save-tool': ['session-save-tool'], 'save-answer': ['session-save-answer'], load: ['session-load'], 'take-tool': ['session-read-tool', 'round-append-tool'], 'take-answer': ['session-read-answer', 'round-append-answer'], next: ['session-next'] };
+const stepsUpTo = (round: SessionRound): SessionStep[] => ([1, 2, 3, 4, 5] as const).filter(each => each <= round).flatMap(each => [...ROUND_STEPS[each]]);
+/** 一份方案接到了第几个任务：那个任务的几步，和它前面几个任务的，都接出来了。前面的拆了，后面接好也不算。 */
+export const sessionReached = (solution: Pick<SolutionSpec, 'agents'>): SessionRound => { const done = sessionSteps(solution.agents[0]!.flow); return ([5, 4, 3, 2] as const).find(round => stepsUpTo(round).every(step => done[step])) ?? 1; };
 /** 会话关画布的组件箱：每种从第几个任务起能拿、一共最多几张。上限留得宽：不告诉学习者要几张。 */
 const SHELF: readonly { readonly kind: string; readonly from: SessionRound; readonly limit: number }[] = [
   { kind: 'session.save', from: 2, limit: 4 }, { kind: 'session.load', from: 3, limit: 1 }, { kind: 'session.readSupplements', from: 4, limit: 4 },
@@ -78,39 +79,26 @@ const SHELF: readonly { readonly kind: string; readonly from: SessionRound; read
 export const sessionShelf = (round: SessionRound): Readonly<Record<string, number>> => Object.fromEntries(SHELF.filter(item => item.from <= round).map(item => [item.kind, item.limit]));
 /** 带来的组件上，这一关能改的收数据的口：只有消息组装的“历史消息”，从接“载入会话”的那个任务起。以后也一直开着：“载入会话”能删，删了要接得回去。 */
 export const sessionOpenedPorts = (solution: Pick<SolutionSpec, 'agents'>, round: SessionRound): { nodeId: string; port: string }[] => round < 3 ? [] : solution.agents[0]!.flow.nodes.filter(node => node.kind === 'messages.build').map(node => ({ nodeId: node.id, port: 'history' }));
-const roundCards = (round: SessionRound): string[] => ROUND_STEPS[round].flatMap(step => STEP_CARDS[step]);
-/** 把这几张卡身上的线都拿下来，卡留着。 */
-function unwire(flow: FlowSpec, ids: readonly string[]) {
-  for (const node of flow.nodes) if (ids.includes(node.id)) node.inputs = {};
-  flow.edges = flow.edges.filter(edge => !ids.includes(edge.from) && !ids.includes(edge.to));
-}
-/** 这一轮接好以后的参考方案。接好的不动；放上去的卡接到一半、接错了，拆下来重接。 */
+/** 这个任务接好以后的参考方案。接好的不动；先用学习者已经拿的，没有才放新的；接错了的拆下来重接。 */
 export function sessionRoundReference(source: SolutionSpec, round: SessionRound): SolutionSpec {
-  const result = expanded(source), flow = result.agents[0]!.flow, steps = ([1, 2, 3, 4, 5] as const).filter(each => each <= round).flatMap(each => ROUND_STEPS[each]);
-  if (!findSessionLoop(flow)) throw new Error('需先完成第四关真实工具循环。');
-  const done = sessionSteps(flow);
-  unwire(flow, steps.filter(step => !done[step]).flatMap(step => STEP_CARDS[step]));
-  return steps.reduce(applySessionStep, result);
+  const result = expanded(source);
+  if (!findSessionLoop(result.agents[0]!.flow)) throw new Error('需先完成第四关真实工具循环。');
+  return stepsUpTo(round).reduce(finishSessionStep, result);
 }
-/** Half-built stage: only this round's new inputs/control paths are disconnected. */
-export function advanceSessionSolution(previous: SolutionSpec, round: SessionRound): SolutionSpec {
-  const next = sessionRoundReference(previous, round), flow = next.agents[0]!.flow;
-  unwire(flow, roundCards(round));
-  if (round === 3) delete flow.nodes.find(node => node.id === findSessionLoop(flow)!.messages)!.inputs.history;
-  return next;
-}
+/** 进入这个任务，方案不动：新组件由学习者自己从组件箱拿，旧线也不拆。 */
+export const advanceSessionSolution = (previous: SolutionSpec, _round: SessionRound): SolutionSpec => structuredClone(previous);
+/** 能改哪些口。执行线都能接；数据线只有自己拿的那几张能接，加上带来的“历史消息”。 */
 export function sessionRoundScope(solution: SolutionSpec, round: SessionRound): SessionRoundScope {
-  const registry = createCapabilityRegistry();
-  const ids = roundCards(round);
-  const ports = solution.agents[0]!.flow.nodes.flatMap(node => {
+  const registry = createCapabilityRegistry(), { nodes } = solution.agents[0]!.flow, opened = sessionOpenedPorts(solution, round), loop = findSessionLoop(solution.agents[0]!.flow);
+  const brought = (node: NodeSpec) => node.kind === 'round.append' ? [loop?.call, loop?.execute].some(id => { const from = node.inputs.content; return from?.kind === 'output' && from.nodeId === id; }) : !SESSION_CARDS.includes(node.kind);
+  const editablePorts = round === 1 ? [] : nodes.flatMap(node => {
     const definition = registry.getDefinition(node.kind, node.version)!;
     // 只给数据的组件没有执行端口。
     const control = isDataOnlyKind(node.kind) ? [] : [{ nodeId: node.id, kind: 'entry' as const, port: 'enter' }, ...definition.exits.map(port => ({ nodeId: node.id, kind: 'exit' as const, port }))];
-    return [...control, ...definition.inputs.map(input => ({ nodeId: node.id, kind: 'input' as const, port: input.name })), ...definition.outputs.map(output => ({ nodeId: node.id, kind: 'output' as const, port: output.name }))];
+    const inputs = definition.inputs.filter(input => !brought(node) || opened.some(port => port.nodeId === node.id && port.port === input.name));
+    return [...control, ...inputs.map(input => ({ nodeId: node.id, kind: 'input' as const, port: input.name })), ...definition.outputs.map(output => ({ nodeId: node.id, kind: 'output' as const, port: output.name }))];
   });
-  // Existing control exits and data sources must be selectable to connect newly introduced nodes.
-  const editablePorts = round === 1 ? [] : ports.filter(port => port.kind !== 'input' || ids.includes(port.nodeId) || (round === 3 && solution.agents[0]!.flow.nodes.find(node => node.id === port.nodeId)?.kind === 'messages.build' && port.port === 'history'));
-  return { visibleNodeIds: solution.agents[0]!.flow.nodes.map(node => node.id), editablePorts, pendingPorts: editablePorts.filter(port => port.kind === 'input' && !solution.agents[0]!.flow.nodes.find(node => node.id === port.nodeId)!.inputs[port.port]), references: [] };
+  return { visibleNodeIds: nodes.map(node => node.id), editablePorts, pendingPorts: editablePorts.filter(port => port.kind === 'input' && !nodes.find(node => node.id === port.nodeId)!.inputs[port.port]), references: [] };
 }
 export function sessionControlRules(round: SessionRound = 5, maxModelCalls = 6, solution?: SolutionSpec, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): BuildRules {
   const availableCapabilities = [...buildLoopRules().availableCapabilities, ...(['session.save', 'session.load', 'session.readSupplements', 'session.nextTask'] as const).slice(0, Math.max(0, round - 1)).map(id => ref(id))];
@@ -160,7 +148,7 @@ export const sessionControlHints: TeachingContent[] = [
   '对照本轮局部例子，先连接数据来源，再连接控制出口。使用实际继承内核中的响应与消息状态；节点名字可能不同，不要删除此前已接好的循环。',
   '下方展开当前继承方案的只读接线参考。逐项对照后在编辑器亲手连接，不会自动应用。高级实现使用 sessionRoundReference(实际继承方案, 当前轮) 生成参考；它保留既有配置与用户系统提示。'
 ].map((markdown, index) => ({ ...ref(`session-control-hint-${index + 1}`), title: ['定位', '概念', '局部示例', '完整参考'][index]!, images: [], markdown }));
-export function sessionControlRewardTemplate(source: SolutionSpec): SolutionSpec { return { ...structuredClone(source), agents: [{ id: source.entryAgentId, role: 'main', flow: { entryNodeId: 'session-control', nodes: [n('session-control', 'session.control', {}, NonSensitiveObjectSchema.parse({ flow: source.agents[0]!.flow, resultNodeId: source.agents[0]!.flow.nodes.find(node => node.kind === 'finish')!.id }))], edges: [] } }] }; }
+export function sessionControlRewardTemplate(passed: SolutionSpec): SolutionSpec { const source = withoutSpares(passed, SESSION_CARDS); return { ...structuredClone(source), agents: [{ id: source.entryAgentId, role: 'main', flow: { entryNodeId: 'session-control', nodes: [n('session-control', 'session.control', {}, NonSensitiveObjectSchema.parse({ flow: source.agents[0]!.flow, resultNodeId: source.agents[0]!.flow.nodes.find(node => node.kind === 'finish')!.id }))], edges: [] } }] }; }
 const roundOf = (round: number): SessionRound => { if (![1, 2, 3, 4, 5].includes(round)) throw new RangeError(`第五关没有第 ${round} 轮`); return round as SessionRound; };
 // 换成驿站主线以前建的会话，主题还是旧名字。它们留在学习者的浏览器里，页面要照样打得开：示例文字按对应的新主题给。
 const LEGACY_TOPICS: Readonly<Record<string, SessionTopic>> = Object.freeze({ arithmetic: 'mailing', conditionals: 'timetable' });
@@ -180,6 +168,8 @@ export const sessionControlDefinition = defineSessionLevel({
   delivery: { runs: [{ role: 'exercise', title: '练习卷' }, { role: 'self-test', title: '自测卷' }] },
   modelCalls: SESSION_CONTROL_ADJUSTABLE_MODEL_CALLS,
   limits: sessionControlLimits,
+  spares: SESSION_CARDS,
+  reached: sessionReached,
   rules: (round, maxModelCalls, solution, budgetPolicy) => sessionControlRules(roundOf(round), maxModelCalls, solution, budgetPolicy),
   reference: (solution, round) => sessionRoundReference(solution, roundOf(round)),
   advance: (solution, round) => advanceSessionSolution(solution, roundOf(round)),

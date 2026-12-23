@@ -3,7 +3,7 @@
 import { SolutionSpecSchema } from '@agent-learning/contracts';
 import type { CasePlan, ExecutionProfile, JsonObject, Result, SessionBudgetPolicy, TeachingContent } from '@agent-learning/contracts';
 import { createModelInputEnvironment } from '../../environments/src';
-import { roundOfSolution } from '../src/session-level';
+import { roundOfComponents } from '../src/session-level';
 import type { SessionLevelDefinition } from '../src/session-level';
 import { dependency } from './index';
 import type { BackendLevelPackage } from './index';
@@ -38,7 +38,7 @@ export function createSessionLevelPackage(definition: SessionLevelDefinition, op
     },
     resolveAuthoring(_manifest, raw, input) {
       const parsed = SolutionSpecSchema.safeParse(raw); if (!parsed.success) return fail('方案版本或结构无效。');
-      try { return { ok: true, value: { baseline: parsed.data, rules: definition.rules(roundOfSolution(definition, parsed.data), Number(input?.task.maxModelCalls ?? usual), parsed.data, budgetPolicy) } }; } catch { return fail('运行预算无效。'); }
+      try { return { ok: true, value: { baseline: parsed.data, rules: definition.rules(roundOfComponents(definition, parsed.data), Number(input?.task.maxModelCalls ?? usual), parsed.data, budgetPolicy) } }; } catch { return fail('运行预算无效。'); }
     },
   };
 }

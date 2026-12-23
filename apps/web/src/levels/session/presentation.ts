@@ -1,6 +1,6 @@
 import { isHelperAgent, ModelResponseSchema, ModelRequestSchema, SolutionSpecSchema, SessionBudgetPolicySchema, SESSION_LEGACY_BUDGET } from '@agent-learning/contracts';
 import type { Draft, RunReport, SessionArchive } from '@agent-learning/contracts';
-import { compile } from '../../../../../packages/authoring/src';
+import { compile, withoutSpares } from '../../../../../packages/authoring/src';
 import { createCapabilityRegistry } from '../../../../../packages/capabilities/src';
 import { lastRound } from '../../../../../packages/levels/src/session-level';
 import type { ContextCall } from '../../context/ContextView';
@@ -11,9 +11,11 @@ export const draftRound = (definition: SessionLevelDefinition, draft: Draft): nu
 export const sessionBudget = (definition: SessionLevelDefinition, draft: Draft) => Number(draft.editorState.fieldValues.sessionBudget ?? definition.modelCalls.default);
 export const sessionBudgetPolicy = (draft: Draft) => SessionBudgetPolicySchema.parse(draft.editorState.fieldValues.budgetPolicy ?? SESSION_LEGACY_BUDGET);
 export function exactSolution(draft: Draft) { return SolutionSpecSchema.parse(draft.solution); }
+/** 真的拿去检查、运行的那一份：学习者拿出来一根线都没接的卡，当没放（SessionLevelDefinition.spares）。 */
+export const runnableSolution = (definition: SessionLevelDefinition, draft: Pick<Draft, 'solution'>) => withoutSpares(SolutionSpecSchema.parse(draft.solution), definition.spares ?? []);
 export function compileSessionDraft(definition: SessionLevelDefinition, draft: Draft) {
-  const budget = sessionBudget(definition, draft);
-  return compile(draft.solution, definition.rules(draftRound(definition, draft), budget, exactSolution(draft), sessionBudgetPolicy(draft)), createCapabilityRegistry(), { fixedInput: definition.fixedInput(definition.topics[0]!.id, '检查当前方案', budget) });
+  const budget = sessionBudget(definition, draft), solution = runnableSolution(definition, draft);
+  return compile(solution, definition.rules(draftRound(definition, draft), budget, solution, sessionBudgetPolicy(draft)), createCapabilityRegistry(), { fixedInput: definition.fixedInput(definition.topics[0]!.id, '检查当前方案', budget) });
 }
 /** 一次运行最后的回答，和它的来处。 */
 export interface SessionOutput { session: SessionArchive['session']; runId: string; callId: string; raw: string; fingerprint: string; origin: 'real' | 'test'; report: RunReport }
