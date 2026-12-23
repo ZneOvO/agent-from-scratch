@@ -19,15 +19,18 @@ import type { Trial } from '../guide/trials';
 import type { SessionGuideNow, SessionPage, SessionRunRef, SessionSight } from './guide';
 import type { SessionOutput } from './presentation';
 
-/** 学习者在一轮里读到的文字。写法见学习者用语标准（docs/plans/learner-experience/standards.md）。 */
-export interface RoundCopy {
+/** 一轮的名字和要做的事。有任务表、接线页是画布的关（第五关）只写这几样，别的都在引导里。 */
+export interface RoundSummary {
   title: string;
   /** 一句话：这一轮是干什么的。 */
   goal: string;
-  /** 为什么，几句短话。在"课程"页。 */
-  concept: string[];
   /** 按顺序做什么。在任务卡上。 */
   steps: string[];
+}
+/** 学习者在一轮里读到的文字。写法见学习者用语标准（docs/plans/learner-experience/standards.md）。 */
+export interface RoundCopy extends RoundSummary {
+  /** 为什么，几句短话。在"课程"页。 */
+  concept: string[];
   /** 做完看什么。 */
   observe: string;
   /** 要接的线。在"接线"页。 */
@@ -162,7 +165,7 @@ export interface SessionLevelPage {
   readonly definition: SessionLevelDefinition;
   /** 第几关。 */
   readonly number: number;
-  readonly rounds: Readonly<Record<number, RoundCopy>>;
+  readonly rounds: Readonly<Record<number, RoundSummary & Partial<RoundCopy>>>;
   /** 每一轮的"查看图解"打开哪个教学主题。 */
   readonly tutorialTopics: Readonly<Record<number, string>>;
   /** 接线页里，引用的中文名字。 */
