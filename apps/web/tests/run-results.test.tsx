@@ -74,13 +74,14 @@ describe('取回的资料直接看得到', () => {
     render(ui({ run })); expect(results().querySelector('.letter-answer > small')!.textContent).toBe('工具取回的资料'); expect(results().textContent).not.toContain('deepseek-flash'); expectPage(results());
     fireEvent.click(screen.getByRole('button', { name: '放大看' })); expectPage(dialog()!);
   });
-  it('第三关任务 3 的对照：一边标“她猜的”，一边标“查到的”，查到的那边不标模型', () => {
+  it('第三关任务 3 的对照：栏头只写“没查资料时”“查到的原文”，不替她断定猜没猜；原文那边不标模型', () => {
     const { before, after } = levelThree.tasks[3]!.compare!, was = '一般信件在 50 克以内。';
     render(<LetterReply run={run} model="deepseek-flash" compare={{ before, after, was, missing: '没试' }} />);
     const [left, right] = [...document.querySelectorAll<HTMLElement>('.before-after-side')]; expect(document.querySelectorAll('.before-after-side')).toHaveLength(2);
-    expect(left!.textContent).toContain('她猜的'); expect(left!.textContent).toContain(was); expect(right!.textContent).toContain('查到的'); expect(right!.textContent).not.toContain('她猜的'); expect(document.body.textContent).not.toContain('deepseek-flash'); expectPage(right!);
-    // 导入那次跳过了，就没有“猜的”可标。
-    cleanup(); render(<LetterReply run={run} model={null} compare={{ before, after, was: null, missing: '导入那次没跑' }} />); expect(document.body.textContent).not.toContain('她猜的'); expect(document.body.textContent).toContain('导入那次没跑');
+    expect(left!.querySelector('small')!.textContent).toBe('没查资料时'); expect(left!.textContent).toContain(was); expect(right!.querySelector('small')!.textContent).toBe('查到的原文'); expect(document.body.textContent).not.toMatch(/猜/); expect(document.body.textContent).not.toContain('deepseek-flash'); expectPage(right!);
+    // 她老实说打不开链接，栏头也说得通。导入那次跳过了，就写没跑。右边那一栏窄，顺序也不变：之前是她说的话，不是一长篇原文。
+    cleanup(); render(<LetterReply narrow run={run} model={null} compare={{ before, after, was: '我打不开链接，没法告诉您。', missing: '没试' }} />); expect([...document.querySelectorAll('.before-after-side')].map(side => side.querySelector('small')?.textContent)).toEqual(['没查资料时', '查到的原文']); expect(document.querySelector('details.before-after-side')).toBeNull();
+    cleanup(); render(<LetterReply run={run} model={null} compare={{ before, after, was: null, missing: '导入那次没跑' }} />); expect(document.body.textContent).toContain('导入那次没跑');
   });
   it('第四关任务 1 的对照：左边第三关没查那次，右边这一次，下面照抄资料里那一句；第三关没留下记录，左边就说没有', () => {
     const { before, after, missing, source } = levelFour.tasks[1]!.compare!, reply = runOf({ result: '一封平信最重 20 克。' }), quote = () => document.querySelector('.compare-source')!.textContent;
@@ -93,12 +94,24 @@ describe('取回的资料直接看得到', () => {
     const { before, after } = levelFour.tasks.at(-1)!.compare!, reply = { result: JSON.stringify({ cards: [{ title: '搬家转寄办法', sourceUrl: FORWARDING.move.url, notes: '头一回免费。', answers: { forwardMonths: 3 } }] }) };
     const show = (was: string) => { cleanup(); render(<LetterReply run={runOf(reply)} model="deepseek-flash" compare={{ before, after, was, missing: '没试' }} />); return [...document.querySelectorAll<HTMLElement>('.before-after-side')]; };
     const whole = show(outputText({ result: [fetched(mailing)] })!); expect(whole[0]!.querySelector('h4')!.textContent).toBe('寄信须知'); for (const field of FIELDS) expect(whole[0]!.textContent, field).not.toContain(field);
-    expect(whole[0]!.textContent).not.toContain('她猜的'); expect(whole[1]!.querySelector('.answer-cards')).toBeTruthy(); expect(whole[1]!.textContent).toContain('deepseek-flash');
+    expect(whole[0]!.querySelector('small')!.textContent).toBe('导入那次'); expect(whole[1]!.querySelector('.answer-cards')).toBeTruthy(); expect(whole[1]!.textContent).toContain('deepseek-flash');
     // 正文读到一半断了：读得出多少显示多少，不说有多少个字。
     const text = JSON.stringify({ result: [fetched(mailing)] }, null, 2), cut = show(text.slice(0, text.indexOf('什么时候交信')))[0]!;
     expect(cut.querySelector('h4')!.textContent).toBe('寄信须知'); expect(cut.textContent).toContain('一封平信最重 20 克'); fireEvent.click(within(cut).getByRole('button', { name: '看存下来的全部' })); expect(cut.querySelector('.fetched-page-text')!.textContent).toMatch(/送信员认得每一条街。\s*……$/);
     // 先前存的是她的回信：照原样当回信显示。
     expect(show('我猜要 3 个月。')[0]!.querySelector('.fetched-page')).toBeNull();
+  });
+  it('第四关最后的对照，右边那一栏：这一次的资料卡在上面，导入那次收成一行，点一下展开；“放大看”照旧左边之前、右边这一次', () => {
+    const { before, after } = levelFour.tasks.at(-1)!.compare!, moving = page('notice-q7k2m9xd'), was = outputText({ result: [fetched(moving)] })!, reply = { result: JSON.stringify({ cards: [{ title: '搬家转寄办法', sourceUrl: FORWARDING.move.url, notes: '头一回免费。', answers: { forwardMonths: 3 } }] }) };
+    render(ui({ run: runOf(reply), compare: { before, after, was, missing: '没试' } })); const sides = (area: Element) => [...area.querySelectorAll<HTMLElement>('.before-after-side')];
+    const [now, earlier] = sides(results()); expect(now!.dataset.side).toBe('after'); expect(now!.querySelector('small')!.textContent).toBe('这一次（deepseek-flash）'); expect(now!.querySelector('.answer-cards')).toBeTruthy();
+    const fold = earlier as HTMLDetailsElement; expect(fold.tagName).toBe('DETAILS'); expect(fold.dataset.side).toBe('before'); expect(fold.open).toBe(false); expect(fold.querySelector('summary')!.textContent).toBe('导入那次：只取回《搬家转寄办法》一份'); expect(fold.querySelector('.fetched-page h4')!.textContent).toBe('搬家转寄办法');
+    fireEvent.click(screen.getByRole('button', { name: '放大看' })); expect(sides(dialog()!).map(side => [side.tagName, side.querySelector('small')!.textContent])).toEqual([['DIV', '导入那次'], ['DIV', '这一次（deepseek-flash）']]);
+    // 存的时候截断了也认得出是哪一份；取回两份就都写上；没取到的说没取回。
+    const line = (saved: string) => { cleanup(); render(ui({ run: runOf(reply), compare: { before, after, was: saved, missing: '没试' } })); return results().querySelector('details.before-after-side > summary')?.textContent; };
+    expect(line(was.slice(0, was.length - 60))).toBe('导入那次：只取回《搬家转寄办法》一份'); expect(line(outputText({ result: [fetched(moving), fetched(mailing, 'request-2')] })!)).toBe('导入那次：取回《搬家转寄办法》《寄信须知》'); expect(line(outputText({ result: [fetched(moving), fetched(moving, 'request-2')] })!)).toBe('导入那次：只取回《搬家转寄办法》一份'); expect(line(outputText({ result: [failed] })!)).toBe('导入那次：没取回资料');
+    // 之前那次是她的回信，不是原文：两栏照旧，之前的在前面。
+    expect(line('我猜要 3 个月。')).toBeUndefined(); expect(sides(results()).map(side => side.dataset.side)).toEqual(['before', 'after']);
   });
   it('Tool Use 和实际输出的“本轮详情”、递给模型的工具结果，都一样显示', () => {
     const request = { id: 'request-1', type: 'function', function: { name: 'read_webpage', arguments: JSON.stringify({ url: mailing.requestedUrl }) } };

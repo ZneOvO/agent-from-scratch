@@ -5,5 +5,5 @@
  */
 export function GuestLetterText({ label, text, format }: { label?: string; text: string; format?: string | undefined }) {
   const body = format && text.startsWith(format) ? text.slice(format.length).trimStart() : text;
-  return <><p className={label && 'letter-asked'}>{label && `${label}：`}{body}</p>{body !== text && <details className="guide-letter-format"><summary>附：资料卡格式</summary><p>{format}</p></details>}</>;
+  return <><p className={label && 'letter-asked'}>{label && `${label}：`}{body}</p>{body !== text && <details className="guide-letter-format"><summary>附：给程序看的格式，不用读</summary><p>{format}</p></details>}</>;
 }

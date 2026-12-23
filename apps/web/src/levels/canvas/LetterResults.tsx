@@ -37,19 +37,26 @@ function delivered(run: CanvasRunView): boolean {
   return Boolean(outputs) && (!['failed', 'cancelled', 'interrupted'].includes(run.status) || 'result' in outputs!);
 }
 
-/** 回信本身：有前后对照就两次并排放，没有就只放这一次的回信。右边的运行结果、“放大看”和任务完成页都用它。 */
-export function LetterReply(p: { run: CanvasRunView; model: string | null; modelCalls?: ExecutionEvidence['modelCalls'] | undefined; compare?: Compare | undefined }) {
+/** 导入那次取回的资料收成一行时写的话：取回了哪几份。 */
+function foldedFetch(before: string, was: string): string {
+  const titles = [...new Set([...was.matchAll(/"title":\s*"((?:[^"\\]|\\.)*)",\s*"textContent"/g)].flatMap(([, title]) => { try { return [`《${JSON.parse(`"${title}"`) as string}》`]; } catch { return []; } }))];
+  return `${before}：${titles.length > 1 ? `取回${titles.join('')}` : titles.length ? `只取回${titles[0]}一份` : '没取回资料'}`;
+}
+
+/** 回信本身：有前后对照就两次并排放，没有就只放这一次的回信。右边的运行结果、“放大看”和任务完成页都用它。
+ * narrow：右边那一栏窄，两次上下排。之前是取回的一长篇原文时，这一次的放上面，原文收成一行（第四轮走查第 4 条）。 */
+export function LetterReply(p: { run: CanvasRunView; model: string | null; modelCalls?: ExecutionEvidence['modelCalls'] | undefined; compare?: Compare | undefined; narrow?: boolean }) {
   const outputs = p.run.report?.outputs, values = outputs && typeof outputs === 'object' ? Object.values(outputs) : [], only: unknown = values.length === 1 ? values[0] : undefined;
   const answer = typeof only === 'string' ? only : null, fetched = toolResults(only);
   const reasoning = <Reasoning text={reasoningText(p.modelCalls?.at(-1)?.response.message ?? {})} />;
   const content = answer !== null ? <ReplyText text={answer || p.compare?.empty || '（空）'} /> : fetched ? <ToolResults key={p.run.runId} results={fetched} /> : isMessages(only) ? <MessageList messages={only} /> : null;
   const rest = <StructuredValue key={p.run.runId} value={outputs ?? {}} label="收到的结果" expanded />;
   if (p.compare) {
-    // 一边是她没查资料时说的，一边是程序取回来的原文：栏头写明哪边是猜的、哪边是查到的。原文不是模型写的，不标模型。
-    const { was } = p.compare, earlier = was === null ? null : savedToolResults(was), guessed = fetched !== null && was !== null && earlier === null;
+    // 取回来的原文不是模型写的，不标模型。
+    const { was } = p.compare, earlier = was === null ? null : savedToolResults(was);
     return <>{reasoning}<BeforeAfter
-      before={{ label: `${p.compare.before}${guessed ? ' · 她猜的' : ''}`, content: was === null ? null : earlier ?? <ReplyText text={was || '（空）'} />, missing: p.compare.missing }}
-      after={{ label: `${p.compare.after}${fetched ? ' · 查到的' : p.model ? `（${p.model}）` : ''}`, content: content ?? rest }} />
+      before={{ label: p.compare.before, content: was === null ? null : earlier ?? <ReplyText text={was || '（空）'} />, missing: p.compare.missing, folded: p.narrow && was !== null && earlier ? foldedFetch(p.compare.before, was) : undefined }}
+      after={{ label: `${p.compare.after}${!fetched && p.model ? `（${p.model}）` : ''}`, content: content ?? rest }} />
       {p.compare.source && <p className="compare-source">《{p.compare.source.title}》里写着：<q>{p.compare.source.quote}</q></p>}</>;
   }
   if (content === null) return rest;
@@ -80,19 +87,19 @@ export function LetterResults(p: {
   const [big, setBig] = useState(false);
   // 没跑完不放回信，只说正在等。
   const run = p.run, waiting = p.running || run?.status === 'queued' || run?.status === 'running';
-  const reply = run && !waiting && delivered(run) ? <LetterReply run={run} model={p.model} modelCalls={p.modelCalls} compare={p.compare} /> : null;
+  const answered = run && !waiting && delivered(run) ? { run, model: p.model, modelCalls: p.modelCalls, compare: p.compare } : null;
   const asked = <GuestLetterText label={p.label} text={p.letter} format={p.format} />;
-  if (big && !reply) setBig(false);
+  if (big && !answered) setBig(false);
   return <div className="letter-results">
-    {reply ? <>
+    {answered ? <>
       {asked}
-      {reply}
+      <LetterReply {...answered} narrow />
       <UsageLine calls={p.modelCalls ?? noCalls} />
       {p.explainTokens && <p className="letter-asked">token 是模型算长度的单位，大约一两个汉字算 1 个。话费就按它算。</p>}
       <div className="letter-actions"><button type="button" onClick={() => setBig(true)}>放大看</button><button type="button" onClick={p.inspectModel}>看模型收到了什么</button></div>
     </> : <>{p.arrived && <section className="letter-arrived" aria-label="新来的信"><strong>已换成新来的信</strong><GuestLetterText text={p.letter} format={p.format} /></section>}<div className="ui-empty"><strong>{waiting ? '正在等回信' : '还没有回信'}</strong><span>{waiting ? '回答到了就显示在这里。' : p.run ? '这次运行没有得到回答。' : '点“运行”后，这里会显示模型的回答。'}</span></div></>}
-    {big && reply && <CenterDialog className="letter-big" kicker="运行结果" title="这次的回信" close={() => setBig(false)}>
-      <div className="letter-results">{asked}{reply}</div>
+    {big && answered && <CenterDialog className="letter-big" kicker="运行结果" title="这次的回信" close={() => setBig(false)}>
+      <div className="letter-results">{asked}<LetterReply {...answered} /></div>
     </CenterDialog>}
     {p.children}
   </div>;

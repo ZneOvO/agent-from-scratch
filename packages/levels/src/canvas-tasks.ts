@@ -43,7 +43,7 @@ const { mailing, timetable } = STATION_CABINET;
 const chainTask = (caseId: string, title: string, letter: ForwardingLetter): CanvasTask => ({ caseId, title, input: input(forwardingLetterText(letter)), requirements: loop, expected: { pages: letter.chain.map(material => ({ name: material.name, url: material.url, answers: Object.fromEntries(material.facts.map(fact => [fact.field, fact.answer])) })) } });
 /**
  * 客人的来信。它是题面，原样交给模型，也原样显示给学习者看。
- * format 是信开头那段格式要求：显示时挪到信下面，单独标一行“附：资料卡格式”，交给模型的还是 text 原文。
+ * format 是信开头那段格式要求：显示时挪到信下面，单独标一行“附：给程序看的格式，不用读”，交给模型的还是 text 原文。
  */
 export interface GuestLetter { from: string; text: string; format?: string }
 /** 第一关的两封信。第二封故意接着第一封说：模型收不到上一封，这正是第二关要讲的。 */
