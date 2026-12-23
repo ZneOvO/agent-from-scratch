@@ -34,8 +34,6 @@ export interface ControlledToolHandle {
    * roster：第十关 Tool Use 2.2.0 接上的帮手名册。派活请求要它；不给或 null，派活回 NO_ROSTER。
    */
   executeBatch?(response: ModelResponse, requests: ModelResponse['message']['tool_calls'], bindings: ToolExecutionBinding[], permissions?: PermissionSettings | null, roster?: Roster | null): Promise<ToolResult[]>;
-  /** 只交出这一圈新增的几条：她的回复，和每条工具结果。顺序照工具请求的顺序。 */
-  appendResults?(response: ModelResponse, results: ToolResult[]): Message[];
   /**
    * 把一样东西加进“本轮新增上下文”：她这次的话、一批工具结果，或者客人的补充。交出要接上去的几条，空的就是空。
    * 必须是这次运行里真有的；一样只能加一次；工具结果要跟在她的请求后面。

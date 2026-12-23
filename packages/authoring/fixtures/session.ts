@@ -1,13 +1,12 @@
 import { JsonObjectSchema, SESSION_CONTROL_VERSION, sessionControlLimits } from '@agent-learning/contracts';
 import type { FixedInput, SolutionSpec } from '@agent-learning/contracts';
-import { versionedLoopFixture } from './continuation';
-import { node } from './index';
+import { canvasNode, node, toolLoopFixture } from './index';
 
 export const sessionFixtureInput: FixedInput = { inputVersion: '1.0.0', task: { currentInput: 'initial' }, messages: [{ role: 'user', content: 'initial' }], conversationRevisionId: null, conversationGeneration: null };
 /** Test/reference explicit flow. Production starters inherit the actual L04 kernel/configuration. */
 export function sessionKernelFixture(options: { load?: boolean; save?: boolean; take?: boolean; next?: boolean; composite?: boolean; duplicateSave?: boolean; skipSupplementContinuation?: boolean } = {}): SolutionSpec {
   const enabled = { load: true, save: true, take: true, next: true, ...options };
-  const spec = versionedLoopFixture();
+  const spec = toolLoopFixture();
   const flow = spec.agents[0]!.flow;
   const output = (nodeId: string, port: string) => ({ kind: 'output' as const, nodeId, port });
   const sessionNode = (id: string, kind: string, inputs: Parameters<typeof node>[3] = {}) => ({ ...node(id, kind, {}, inputs), version: SESSION_CONTROL_VERSION });
@@ -20,13 +19,9 @@ export function sessionKernelFixture(options: { load?: boolean; save?: boolean; 
     flow.entryNodeId = 'load';
     flow.edges.push({ from: 'load', exit: 'next', to: 'compose' }, { from: 'compose', exit: 'next', to: 'init' });
   }
-  // 本轮新增上下文：said 加她的话，got 加工具结果；write 把这一圈的接在循环消息后面，empty 清空它，再叫模型。
-  const update = (id: string, content: ReturnType<typeof output>) => ({ ...node(id, 'round.append', { key: 'round', operation: 'append' }, { content }), version: '2.0.0' });
-  flow.nodes = flow.nodes.filter(current => current.id !== 'append');
-  flow.nodes.push({ ...node('round', 'round.context', { key: 'round', operation: 'set' }, { messages: { kind: 'state', key: 'round' } }), version: '2.0.0' }, node('empty', 'state.write', { key: 'round', operation: 'set' }, { value: { kind: 'constant', value: [] } }), update('said', output('call', 'response')), update('got', output('execute', 'results')));
-  const write = flow.nodes.find(current => current.id === 'write')!; write.config.operation = 'append'; write.inputs.value = output('round', 'messages');
-  flow.edges = flow.edges.filter(edge => !['append', 'branch', 'execute'].includes(edge.from)).map(edge => edge.to === 'call' ? { ...edge, to: 'empty' } : edge.from === 'call' ? { ...edge, from: 'said' } : edge);
-  flow.edges.push({ from: 'empty', exit: 'next', to: 'call' }, { from: 'call', exit: 'next', to: 'said' }, { from: 'branch', exit: 'true', to: 'execute' }, { from: 'execute', exit: 'next', to: 'got' });
+  // 有工具请求那条路到 got（工具结果加进去了），没有的那条路从 branch 出来。后面几样都接在这两处。
+  const update = (id: string, content: ReturnType<typeof output>) => canvasNode(id, 'round.append', { key: 'round', operation: 'append' }, { content });
+  flow.edges = flow.edges.filter(edge => edge.from !== 'got' && !(edge.from === 'branch' && edge.exit === 'false'));
   let toolTail = 'got', answerTail = 'branch';
   if (enabled.save) {
     flow.nodes.push(sessionNode('saveTool', 'session.save', { response: output('call', 'response'), results: output('execute', 'results') }), sessionNode('saveAnswer', 'session.save', { response: output('call', 'response') }));

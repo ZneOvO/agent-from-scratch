@@ -1,4 +1,4 @@
-export { compile, compileForExecution, validate, deepFreeze, messageHistoryPolicies, resolveFixedPath } from './compiler';
+export { compile, compileForExecution, validate, withoutSpares, deepFreeze, messageHistoryPolicies, resolveFixedPath } from './compiler';
 export type { CompileOptions, ExecutionCompileOptions } from './compiler';
 export { expandFlow } from './expand';
 export { arrangeDataComponents, liftDataComponents } from './arrange';

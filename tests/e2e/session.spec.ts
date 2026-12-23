@@ -1,9 +1,11 @@
 // 第五关的学习流程：五轮接线和运行、A/B 交付、刷新页面、两个标签页。模型的回复是假的，别的都是正式代码。
 import type { Page } from '@playwright/test';
 import type { CompletionSnapshot, SessionInput } from '@agent-learning/contracts';
-import { connectModels, create, deliver, draft, finished, jumpToLastRound, running, select, tab, useExample, wireRound } from './session-page';
+import { connectModels, create, deliver, draft, finished, jumpToLastRound, running, select, tab, useExample, wireCanvasRound } from './session-page';
 import { button, expect, openCourse, openLevel, passCanvasLevels, stored, test } from './support';
 
+// 接线页铺满整页，二十来张卡照 1080p 摆。
+test.use({ viewport: { width: 1920, height: 1080 } });
 async function openSession(page: Page) {
   await openCourse(page); await passCanvasLevels(page); await openLevel(page, '会话与运行控制', 'session-control');
   await expect(page.getByRole('region', { name: '第五关工作区' })).toBeVisible();
@@ -15,9 +17,9 @@ test('跟着右边的引导，每个任务都自己接线、运行，A、B 两�
   await select(page, 'A 寄信小测'); // 任务 1 最后一步：切回 A
   const before = model.requests.length, guide = page.locator('.session-guide');
   for (const [round, title] of [[2, '记进登记簿'], [3, '接着上次办'], [4, '客人补一句'], [5, '再排一件']] as const) {
-    // 每个任务第一步先照旧跑的那次，这里跳过；页面随后放上半接好的新组件，再自己接线。
+    // 每个任务第一步先照旧跑的那次，这里跳过；组件箱随后多出新组件，自己拿出来，用鼠标接上。
     await guide.getByRole('button', { name: `下一个任务：${title}` }).click(); await guide.getByRole('button', { name: '跳过这一步' }).click();
-    await expect.poll(async () => (await draft(page)).editorState.fieldValues.sessionAdvanced).toBe(round); await wireRound(page, round);
+    await expect.poll(async () => (await draft(page)).editorState.fieldValues.sessionAdvanced).toBe(round); await wireCanvasRound(page, round);
     for (const name of ['A 寄信小测', 'B 线路小测']) {
       await select(page, name);
       if (!await page.getByRole('textbox', { name: '当前任务文本' }).inputValue()) await useExample(page, '当前任务');

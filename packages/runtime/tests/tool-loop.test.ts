@@ -1,25 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import ts from 'typescript';
-import { JsonObjectSchema, measureContextCodePoints, PreparedRunSchema, projectToolResult, type Diagnostic, type LimitSpec, type ModelRequest, type ModelResponse, type SolutionSpec, type ToolRequest, type ToolResult } from '@agent-learning/contracts';
+import { measureContextCodePoints, PreparedRunSchema, projectToolResult, type Diagnostic, type LimitSpec, type ModelRequest, type ModelResponse, type SolutionSpec, type ToolRequest, type ToolResult } from '@agent-learning/contracts';
 import { compile, createProjectionHelpers } from '../../authoring/src';
 import { fixtureInput, fixtureRules, toolLoopFixture } from '../../authoring/fixtures';
 import { createCapabilityRegistry } from '../../capabilities/src';
 import { fixturePreparedRun } from '../../contracts/fixtures';
 import { createRuntimeService } from '../src';
-import { deferred, dependencies, flush } from './fixtures';
+import { deferred, dependencies } from './fixtures';
 
 const registry = createCapabilityRegistry();
 const request = (id: string, args = '{"url":"https://example.com/"}'): ToolRequest => ({ id, type: 'function', function: { name: 'read_webpage', arguments: args } });
 const response = (callId: string, calls?: ToolRequest[], content: string | null = calls ? null : 'done'): ModelResponse => ({ callId, completion: 'complete', finishReason: calls ? 'tool_calls' : 'stop', usage: null, message: { role: 'assistant', content, ...(calls ? { tool_calls: calls } : {}) } });
 function error(code: string, source: Diagnostic['source']): Diagnostic { return { code, source, message: 'Safe fixture failure', severity: 'error', retryable: false, path: [] }; }
 function loop(): SolutionSpec {
-  const spec = toolLoopFixture();
-  const nodes = spec.agents[0]!.flow.nodes;
-  for (const node of nodes) if (['tools.requests', 'tools.execute', 'messages.appendToolResults'].includes(node.kind)) node.version = '1.1.0';
-  nodes.find(node => node.id === 'execute')!.inputs.response = { kind: 'output', nodeId: 'call', port: 'response' };
-  delete nodes.find(node => node.id === 'append')!.inputs.assistant;
-  nodes.find(node => node.id === 'append')!.inputs.response = { kind: 'output', nodeId: 'call', port: 'response' };
-  return spec;
+  return toolLoopFixture();
 }
 function prepare(spec = loop(), maxModelCalls = 4, limits: Partial<LimitSpec> = {}) {
   const rules = fixtureRules(true);
@@ -145,40 +139,28 @@ describe('versioned controlled tool loop', () => {
     const flow = spec.agents[0]!.flow;
     flow.nodes.push({ ...structuredClone(flow.nodes.find(node => node.id === 'execute')!), id: 'repeat' });
     flow.edges.find(edge => edge.from === 'execute')!.to = 'repeat';
-    flow.edges.push({ from: 'repeat', exit: 'next', to: 'append' });
+    flow.edges.push({ from: 'repeat', exit: 'next', to: 'got' });
     const observed = await run([response('m1', [request('a')])], { spec });
     expect(observed.report.diagnostics.at(-1)?.code).toBe('TOOL_BATCH_ALREADY_PROCESSED');
     expect(observed.tools).toHaveLength(1);
   });
-  it('duplicate append nodes retain one group instead of doubling history', async () => {
+  it('stops when the same results are added to the round twice, instead of doubling history', async () => {
     const spec = loop();
     const flow = spec.agents[0]!.flow;
-    const repeat = { ...structuredClone(flow.nodes.find(node => node.id === 'append')!), id: 'repeat' };
-    repeat.inputs.messages = { kind: 'output', nodeId: 'append', port: 'messages' };
-    flow.nodes.push(repeat);
-    flow.edges.find(edge => edge.from === 'append')!.to = 'repeat';
+    flow.nodes.push({ ...structuredClone(flow.nodes.find(node => node.id === 'got')!), id: 'repeat' });
+    flow.edges.find(edge => edge.from === 'got')!.to = 'repeat';
     flow.edges.push({ from: 'repeat', exit: 'next', to: 'write' });
-    flow.nodes.find(node => node.id === 'write')!.inputs.value = { kind: 'output', nodeId: 'repeat', port: 'messages' };
-    const observed = await run([response('m1', [request('a')]), response('m2')], { spec });
-    expect(observed.report.status).toBe('completed');
-    expect(observed.models[1]!.messages).toHaveLength(3);
-  });
-  it('associates reversed results and returns them in original request order', async () => {
-    const spec = loop();
-    spec.agents[0]!.flow.nodes.find(node => node.id === 'append')!.inputs.results = { kind: 'constant', value: ['b', 'a'].map(id => ({ status: 'success', callId: `network-${id}`, tool_call_id: id, value: { text: id } })) };
-    const observed = await run([response('m1', [request('a'), request('b')]), response('m2')], { spec });
-    expect(observed.report.status).toBe('completed');
-    expect(observed.models[1]!.messages.filter(message => message.role === 'tool').map(message => message.tool_call_id)).toEqual(['a', 'b']);
+    const observed = await run([response('m1', [request('a')])], { spec });
+    expect(observed.report.diagnostics.at(-1)?.code).toBe('ROUND_DUPLICATE');
+    expect(observed.models).toHaveLength(1);
   });
   it('waits for all sequential siblings before the continuation model request', async () => {
     const first = deferred<ToolResult>(), second = deferred<ToolResult>();
     const tools = vi.fn((item: ToolRequest) => item.id === 'a' ? first.promise : second.promise);
     const running = run([response('m1', [request('a'), request('b')]), response('m2')], { tool: tools });
-    await flush();
-    expect(tools).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(tools).toHaveBeenCalledTimes(1));
     first.resolve({ status: 'success', tool_call_id: 'a', callId: 'a', value: 'A' });
-    await flush();
-    expect(tools).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(tools).toHaveBeenCalledTimes(2));
     second.resolve({ status: 'success', tool_call_id: 'b', callId: 'b', value: 'B' });
     expect((await running).order).toEqual(['model', 'a', 'b', 'model']);
   });
@@ -205,18 +187,13 @@ describe('versioned controlled tool loop', () => {
     if (offset === 0) expect(models[1]!.messages).toEqual(initial);
     else expect(report.diagnostics.at(-1)?.code).toBe('CONTEXT_LIMIT');
   });
-  it('expands the actual loop topology with configuration, source map and equivalent execution', async () => {
-    const spec = loop();
-    const original = structuredClone(spec.agents[0]!.flow);
-    spec.agents[0]!.flow = { entryNodeId: 'reward', nodes: [{ id: 'reward', kind: 'tool.loop', version: '1.1.0', config: JsonObjectSchema.parse({ flow: original, resultNodeId: 'finish' }), inputs: {} }], edges: [] };
-    const observed = await run([response('m1', [request('a')]), response('m2')], { spec, projection: true });
-    expect(observed.report.status).toBe('completed');
-    const built = prepare(spec);
-    expect(built.compiled.program.agents[0]!.flow.edges).toEqual(original.edges.map(edge => ({ ...edge, from: `reward/${edge.from}`, to: `reward/${edge.to}` })));
-    expect(built.compiled.sourceMap.entries.every(entry => entry.userNodeId === 'reward')).toBe(true);
-    expect(built.compiled.code).toContain('"tools.execute", "1.1.0"');
+  it('runs the generated code the same way, and refuses to compile a loop whose way back is cut', async () => {
+    const responses = () => [response('m1', [request('a')]), response('m2')];
+    const direct = await run(responses()), generated = await run(responses(), { projection: true });
+    expect(generated.report.status).toBe('completed'); expect(generated.models).toEqual(direct.models); expect(generated.order).toEqual(direct.order);
+    expect(prepare().compiled.code).toContain('"tools.execute", "2.0.0"');
     const invalid = loop();
-    invalid.agents[0]!.flow.edges = invalid.agents[0]!.flow.edges.filter(edge => edge.from !== 'append');
+    invalid.agents[0]!.flow.edges = invalid.agents[0]!.flow.edges.filter(edge => edge.from !== 'got');
     expect(compile(invalid, fixtureRules(true), registry).ok).toBe(false);
   });
 });

@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { AssistantMessageSchema, JsonObjectSchema, JsonValueSchema, MessageSchema, ModelResponseSchema, ToolRequestSchema, ToolResultSchema, TOOL_LOOP_VERSION, validateCapabilityRegistration, VERSIONS } from '@agent-learning/contracts';
+import { AssistantMessageSchema, JsonObjectSchema, JsonValueSchema, MessageSchema, ModelResponseSchema, validateCapabilityRegistration, VERSIONS } from '@agent-learning/contracts';
 import type { CapabilityDefinition, CapabilityExecutor, CapabilityRegistration, CapabilityRegistry, JsonObject, JsonSchema, JsonValue, PortDefinition, Validator } from '@agent-learning/contracts';
-import { appendLoopToolResults, appendToolResults, branch, buildMessages, callModel, executeLoopTools, executeTools, extractLoopRequests, extractRequests, finish, writeState } from './primitives';
-import { BranchConfig, ConversationConfig, EmptyConfig, javascriptLiteral, LoopToolsConfig, MessagesConfig, ModelConfig, StateConfig, ToolLoopConfig, ToolsConfig } from './schema';
+import { branch, buildMessages, callModel, finish, writeState } from './primitives';
+import { BranchConfig, ConversationConfig, EmptyConfig, javascriptLiteral, MessagesConfig, ModelConfig, StateConfig } from './schema';
 import { presentation, publicSchema } from './metadata';
 import { contextRegistrations } from './context';
 import { sessionRegistrations } from './session';
@@ -16,8 +16,6 @@ import { subagentRegistrations } from './subagents';
 type Port = [string, PortDefinition['dataType'], boolean, Validator<unknown>, JsonSchema?];
 const json = JsonValueSchema;
 const messageList = z.array(MessageSchema);
-const toolRequests = z.array(ToolRequestSchema);
-const toolResults = z.array(ToolResultSchema);
 function jsonValidator(validator: Validator<unknown>): Validator<JsonValue> {
   return { safeParse(value) { const checked = validator.safeParse(value); return checked.success ? JsonValueSchema.safeParse(value) : checked; } };
 }
@@ -42,9 +40,6 @@ export function builtinRegistrations(): CapabilityRegistration[] {
   const definitions = [
     primitive('messages.build', '按角色和顺序组装消息', MessagesConfig, [['messages', 'messages', false, messageList], ['system', 'string', false, z.string()], ['history', 'messages', false, messageList], ['currentInput', 'string', false, z.string()]], [['messages', 'messages', true, messageList]], buildMessages),
     primitive('llm.call', '调用模型一次', ModelConfig, [['messages', 'messages', true, messageList]], [['response', 'modelResponse', true, ModelResponseSchema], ['message', 'json', true, AssistantMessageSchema], ['text', 'string', true, z.string()]], callModel),
-    primitive('tools.requests', '读取完整模型工具请求', EmptyConfig, [['response', 'modelResponse', true, ModelResponseSchema]], [['requests', 'toolRequests', true, toolRequests]], extractRequests),
-    primitive('tools.execute', '显式执行工具请求', ToolsConfig, [['requests', 'toolRequests', true, toolRequests]], [['results', 'toolResults', true, toolResults]], executeTools),
-    primitive('messages.appendToolResults', '显式追加工具请求和关联结果', EmptyConfig, [['messages', 'messages', true, messageList], ['assistant', 'json', true, AssistantMessageSchema], ['results', 'toolResults', true, toolResults]], [['messages', 'messages', true, messageList]], appendToolResults),
     primitive('state.write', '显式写入当前角色状态', StateConfig, [['value', 'json', false, json]], [['value', 'json', true, json]], writeState),
     primitive('branch', '有限谓词分支', BranchConfig, [['value', 'json', true, json]], [['value', 'json', true, json]], branch, ['true', 'false']),
     primitive('finish', '结束并提供产物', EmptyConfig, [['value', 'json', false, json]], [['result', 'json', true, json]], finish, ['done'])
@@ -61,18 +56,7 @@ export function builtinRegistrations(): CapabilityRegistration[] {
       exitSources: { next: [{ nodeId: 'call', exit: 'next' }] }
     };
   };
-  const versioned = (registration: CapabilityRegistration) => { registration.definition.version = TOOL_LOOP_VERSION; return registration; };
-  const loopRequests = versioned(primitive('tools.requests', '检查完整模型响应并读取工具请求', EmptyConfig, [['response', 'modelResponse', true, ModelResponseSchema]], [['requests', 'toolRequests', true, toolRequests]], extractLoopRequests));
-  const loopExecute = versioned(primitive('tools.execute', '按顺序处理本批工具请求', LoopToolsConfig, [['response', 'modelResponse', true, ModelResponseSchema], ['requests', 'toolRequests', true, toolRequests]], [['results', 'toolResults', true, toolResults]], executeLoopTools));
-  const loopAppend = versioned(primitive('messages.appendToolResults', '一次回传原助手消息和完整正文结果', EmptyConfig, [['messages', 'messages', true, messageList], ['response', 'modelResponse', true, ModelResponseSchema], ['results', 'toolResults', true, toolResults]], [['messages', 'messages', true, messageList]], appendLoopToolResults));
-  const loop = versioned(primitive('tool.loop', '实际通过的工具循环（可展开）', ToolLoopConfig, [], [['result', 'json', true, json]], finish, ['done']));
-  loop.definition.kind = 'composite';
-  delete loop.execute;
-  loop.expand = raw => {
-    const config = ToolLoopConfig.parse(raw);
-    return { flow: structuredClone(config.flow), inputTargets: {}, outputSources: { result: { nodeId: config.resultNodeId, port: 'result' } }, exitSources: { done: [{ nodeId: config.resultNodeId, exit: 'done' }] } };
-  };
-  return [...definitions, composite, loopRequests, loopExecute, loopAppend, loop, ...sessionRegistrations(), ...contextRegistrations(), ...skillRegistrations(), ...memoryRegistrations(), ...teachingRegistrations(primitive), ...roundRegistrations(primitive), ...permissionRegistrations(primitive), ...subagentRegistrations(primitive)];
+  return [...definitions, composite, ...sessionRegistrations(), ...contextRegistrations(), ...skillRegistrations(), ...memoryRegistrations(), ...teachingRegistrations(primitive), ...roundRegistrations(primitive), ...permissionRegistrations(primitive), ...subagentRegistrations(primitive)];
 }
 
 /** Mutable registration occurs only at construction; production has no test fixture registrations. */

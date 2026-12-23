@@ -21,23 +21,23 @@ describe('会话页合组（接线和合组细案第五节）', () => {
   it('勾上连在一起的两样合成一组：收成一张卡片，往外的线接在卡片的口上，方案不动', () => {
     const { view, accept, pick, onChange, state, solution } = setup();
     const original = structuredClone(solution);
-    pick('init'); pick('call');
+    pick('call'); pick('said');
     fireEvent.click(view.getByRole('button', { name: '合成一组（已选 2 样）' }));
     fireEvent.change(view.getByLabelText('这一组叫什么'), { target: { value: '起头' } });
     fireEvent.click(view.getByRole('button', { name: '合成一组' }));
     accept();
-    expect(state().groups).toEqual([{ id: 'group-1', name: '起头', nodeIds: ['init', 'call'], collapsed: true }]);
+    expect(state().groups).toEqual([{ id: 'group-1', name: '起头', nodeIds: ['call', 'said'], collapsed: true }]);
     expect(view.getByRole('status').textContent).toContain('已合成一组“起头”');
-    expect(view.container.querySelector('[data-node-id=init]')).toBeNull();
+    expect(view.container.querySelector('[data-node-id=said]')).toBeNull();
     const card = view.container.querySelector('[data-group-id=group-1]')!;
     expect(card.classList.contains('loop-group-card')).toBe(true);
     // 和画布上一个样：标题栏写名字和几样，下面是里面那几样，带图标。
     expect(card.querySelector('.loop-group-title')!.textContent).toBe('起头2 样组件');
     expect(card.querySelectorAll('.loop-group-members > li svg')).toHaveLength(2);
-    // 穿过边界的线：write 接回 call 的“进入”，call 的“继续”接到 requests。组里 init → call 那根不露出来。
+    // 穿过边界的线：empty 接到 call 的“进入”，said 的“继续”接到 branch。组里 call → said 那根不露出来。
     expect(card.querySelector('[aria-label="call entry enter"]')).not.toBeNull();
-    expect(card.querySelector('[aria-label="call exit next"]')).not.toBeNull();
-    expect(card.querySelector('[aria-label="init exit next"]')).toBeNull();
+    expect(card.querySelector('[aria-label="said exit next"]')).not.toBeNull();
+    expect(card.querySelector('[aria-label="call exit next"]')).toBeNull();
     expect(onChange).not.toHaveBeenCalled(); expect(solution).toEqual(original);
     // 存下来再读回来还是这一组；没展开过的组不写 opened。
     expect(LoopEditorStateSchema.parse(JSON.parse(JSON.stringify(loopEditorJson(state())))).groups).toEqual(state().groups);
@@ -45,7 +45,7 @@ describe('会话页合组（接线和合组细案第五节）', () => {
     accept();
     expect(state().groups![0]).toMatchObject({ collapsed: false, opened: true });
     const frame = view.getByRole('group', { name: '组“起头”' });
-    expect(frame.querySelector('[data-node-id=init]')).not.toBeNull();
+    expect(frame.querySelector('[data-node-id=said]')).not.toBeNull();
     expect(frame.querySelector('[data-node-id=call]')).not.toBeNull();
     fireEvent.click(view.getByRole('button', { name: '拆开' }));
     accept();
@@ -62,11 +62,11 @@ describe('会话页合组（接线和合组细案第五节）', () => {
   });
   it('要接的端口在收起的组里，先替学习者展开', () => {
     const solution = testSolution();
-    delete solution.agents[0]!.flow.nodes.find(n => n.id === 'append')!.inputs.results;
-    const { view, state, accept } = setup(solution, { ...createLoopEditorState(), groups: [{ id: 'group-1', name: '收尾', nodeIds: ['execute', 'append'], collapsed: true }] });
+    delete solution.agents[0]!.flow.nodes.find(n => n.id === 'got')!.inputs.content;
+    const { view, state, accept } = setup(solution, { ...createLoopEditorState(), groups: [{ id: 'group-1', name: '收尾', nodeIds: ['execute', 'got'], collapsed: true }] });
     accept();
     expect(state().groups![0]).toMatchObject({ collapsed: false, opened: true });
     expect(view.getByRole('status').textContent).toBe('要接的端口在组里，先替您展开了。');
-    expect(view.container.querySelector('[data-node-id=append] [aria-label="append input results"]')).not.toBeNull();
+    expect(view.container.querySelector('[data-node-id=got] [aria-label="got input content"]')).not.toBeNull();
   });
 });

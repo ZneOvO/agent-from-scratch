@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { SolutionSpec } from '@agent-learning/contracts';
 import { compileRoundSession, rewire, roundLoopSolution, roundSessionSolution, stepsUpTo } from '../../../tests/fixtures/round/loop';
 import { solvedSkeleton } from '../../../tests/fixtures/level04/solved';
-import { applySessionStep, carriedLoop, findSessionLoop, SESSION_STEPS, sessionSteps } from '../src';
+import { applySessionStep, carriedLoop, findSessionLoop, finishSessionStep, SESSION_STEPS, sessionCardRoutes, sessionReached, sessionSteps } from '../src';
 import type { SessionStep } from '../src';
 
 const flow = (solution: SolutionSpec) => solution.agents[0]!.flow;
@@ -27,8 +27,9 @@ describe('认出第四关的一圈', () => {
     expect(ticked(stepsUpTo(5).reduce(applySessionStep, solution))).toEqual(SESSION_STEPS);
   });
   it('认不出来就都不打勾，不报错：旧做法的方案、拆了循环的', () => {
-    // 旧做法：两处叫模型，“本轮新增上下文”自己把两样组装起来。
-    for (const solution of [solvedSkeleton(), rewire(roundSessionSolution(5), ({ input }) => input(AGAIN, 'value', null))]) {
+    // 老草稿里的“本轮新增上下文”是另一种组件；起步骨架的编号不是画布编出来的那一套。
+    const stale = roundLoopSolution(); flow(stale).nodes.find(node => node.id === 'round')!.kind = 'messages.appendToolResults';
+    for (const solution of [stale, solvedSkeleton(), rewire(roundSessionSolution(5), ({ input }) => input(AGAIN, 'value', null))]) {
       expect(findSessionLoop(flow(solution))).toBeNull(); expect(ticked(solution)).toEqual([]); expect(carriedLoop(flow(solution))).toBe(false);
       expect(() => applySessionStep(solution, 'save-tool')).toThrow('认不出');
     }
@@ -104,5 +105,34 @@ describe('替做一步', () => {
     const helped = applySessionStep(solution, 'next');
     expect(ticked(helped)).toEqual(SESSION_STEPS); expect(flow(helped).nodes.filter(node => node.kind === 'session.nextTask').map(node => node.id)).toEqual(['mine']);
     expect(compileRoundSession(helped).compiled.ok).toBe(true);
+  });
+});
+
+describe('学习者自己拿的卡，编号不固定', () => {
+  const read = (id: string) => ({ id, kind: 'session.readSupplements', version: '1.0.0', config: {}, inputs: {} });
+  it('拿了两张、只接了一张的：替做取完资料那步，用接在那条路上的那张，不去动闲着的，也不动给回信拿的', () => {
+    const solution = rewire(roundSessionSolution(3), ({ flow: whole, to }) => { whole.nodes.push(read('idle'), read('tool-side'), read('answer-side')); to('session-save-tool', 'next', 'tool-side'); to('session-save-answer', 'next', 'answer-side'); });
+    const helped = finishSessionStep(solution, 'take-tool'), routes = sessionCardRoutes(flow(helped));
+    expect(ticked(helped)).toEqual(['save-tool', 'save-answer', 'load', 'take-tool']); expect([routes['tool-side'], routes['answer-side'], routes.idle]).toEqual(['tool', 'answer', undefined]);
+    expect(flow(helped).edges.filter(edge => edge.from === 'session-save-answer')).toEqual([{ from: 'session-save-answer', exit: 'next', to: 'answer-side' }]);
+  });
+  it('接错了、口都接满了的卡拦在路上：拆下来重接，用的还是那几张，做好过的几步还在', () => {
+    const wrong = {
+      '回信那张也接了工具结果': rewire(roundSessionSolution(2), ({ input }) => input('session-save-answer', 'results', { nodeId: 'tool', port: 'results' })),
+      '只拿一张，两条路都接它': rewire(roundSessionSolution(2), ({ to, drop }) => { drop('session-save-answer'); to('predicate', 'false', 'session-save-tool'); }),
+    };
+    for (const [name, solution] of Object.entries(wrong)) {
+      expect(compileRoundSession(solution).compiled.ok, name).toBe(false);
+      const mended = (['save-tool', 'save-answer'] as const).reduce(finishSessionStep, solution); expect(ticked(mended), name).toEqual(['save-tool', 'save-answer']); expect(compileRoundSession(mended).compiled.ok, name).toBe(true);
+      expect(flow(mended).nodes.filter(node => node.kind === 'session.save'), name).toHaveLength(2);
+    }
+    // 两个出口接反。
+    const crossed = rewire(roundSessionSolution(4), ({ to }) => { to('session-read-answer', 'take', 'output'); to('session-read-answer', 'empty', 'round-append-answer'); }), mended = finishSessionStep(crossed, 'take-answer');
+    expect(ticked(mended)).toEqual(['save-tool', 'save-answer', 'load', 'take-tool', 'take-answer']); expect(flow(mended).nodes.map(node => node.id).sort()).toEqual(flow(crossed).nodes.map(node => node.id).sort());
+  });
+  it('做到第几个任务，看接出来没有：拿出来没接不算，前面的拆了也不算', () => {
+    const idle = rewire(roundSessionSolution(3), ({ flow: whole }) => { whole.nodes.push(read('idle')); }); expect(sessionReached(idle)).toBe(3);
+    const cut = rewire(roundSessionSolution(5), ({ to }) => to('predicate', 'false', 'session-read-answer')); expect(sessionSteps(flow(cut))).toMatchObject({ 'save-answer': false, 'take-answer': true, next: true }); expect(sessionReached(cut)).toBe(1);
+    expect([1, 2, 3, 4, 5].map(round => sessionReached(roundSessionSolution(round as 1)))).toEqual([1, 2, 3, 4, 5]);
   });
 });

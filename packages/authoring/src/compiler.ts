@@ -1,6 +1,6 @@
 import { BuildRulesSchema, DELEGATE_TOOL, FixedInputSchema, ProgramSchema, ROSTER_COMPONENT, ROSTER_PORT, RosterSchema, rosterKeyProblems, SolutionSpecSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION, validateCapabilityRegistration, VERSIONS } from '@agent-learning/contracts';
 import type { BindingDescription, BuildRules, CapabilityRegistry, CompileResult, DependencySnapshot, Diagnostic, FixedInput, FlowSpec, InputRef, JsonObject, JsonValue, NodeSpec, Program, SolutionSpec } from '@agent-learning/contracts';
-import { BranchConfig, ConversationConfig, LoopToolsConfig, MessagesConfig, ModelConfig, StateConfig, ToolsConfig, stableJson } from '../../capabilities/src/schema';
+import { BranchConfig, ConversationConfig, LoopToolsConfig, MessagesConfig, ModelConfig, StateConfig, stableJson } from '../../capabilities/src/schema';
 import { PermissionToolsConfig } from '../../capabilities/src/permissions';
 import { isDataOnlyKind } from '../../capabilities/src/teaching';
 import { arrangeDataComponents } from './arrange';
@@ -15,11 +15,6 @@ export interface CompileOptions {
   fixedInput?: FixedInput;
   /** Supply the trusted starter to enforce immutable fields as well as the public allowlist. */
   baseline?: SolutionSpec;
-  /**
-   * 会话关里学习者自己拿组件：这几种做事的，拿出来还一根线都没接，就当没放。不写就照旧，没接的报错。
-   * 只拿掉编译用的那一份，交回的 solution 里还在。接了一根也不算，照样报哪里没接。
-   */
-  ignoreUnwired?: readonly string[];
 }
 export type ExecutionCompileOptions = CompileOptions & Required<Pick<CompileOptions, 'baseline' | 'bindingDescriptions' | 'fixedInput'>>;
 
@@ -57,7 +52,7 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
     const fixed = FixedInputSchema.safeParse(options.fixedInput);
     if (!fixed.success) return { ok: false, diagnostics: fixed.error.issues.map(issue => diagnostic('FIXED_INPUT', ['fixedInput', ...issue.path.map(String)], issue.message)) };
   }
-  const agent = withoutUnwired(solution.agents[0]!, options.ignoreUnwired ?? []);
+  const agent = solution.agents[0]!;
   // 和主流程不相连的压缩组件群没接好时，主流程照常能运行：它的问题单独收着，记成提醒。
   let detached = new Set<string>();
   const warnings: Diagnostic[] = [];
@@ -180,13 +175,19 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
   return deepFreeze({ ok: true, solution, program, sourceMap: program.sourceMap, code: projection.value.code, diagnostics: located() });
 }
 
-/** 拿出来一根线都没接的（执行线、数据线都没有），从流程里去掉。只看 kinds 里的几种，起点不动。 */
-function withoutUnwired(agent: SolutionSpec['agents'][number], kinds: readonly string[]): SolutionSpec['agents'][number] {
-  if (!kinds.length) return agent;
-  const { flow } = agent, wired = new Set([flow.entryNodeId, ...flow.edges.flatMap(edge => [edge.from, edge.to])]);
-  for (const node of flow.nodes) for (const ref of Object.values(node.inputs)) if (ref.kind === 'output') { wired.add(node.id); wired.add(ref.nodeId); }
-  const nodes = flow.nodes.filter(node => wired.has(node.id) || !kinds.includes(node.kind));
-  return nodes.length === flow.nodes.length ? agent : { ...agent, flow: { ...flow, nodes } };
+/**
+ * 会话关里学习者自己拿组件：这几种拿出来还一根线都没接的，当没放。拿去编译、交给下一关以前先拿掉它们，草稿里还留着。
+ * 接了一根就不算闲着，编译照样报哪里没接。
+ */
+export function withoutSpares(solution: SolutionSpec, kinds: readonly string[]): SolutionSpec {
+  if (!kinds.length) return solution;
+  const agents = solution.agents.map(agent => {
+    const { flow } = agent, wired = new Set([flow.entryNodeId, ...flow.edges.flatMap(edge => [edge.from, edge.to])]);
+    for (const node of flow.nodes) for (const ref of Object.values(node.inputs)) if (ref.kind === 'output') { wired.add(node.id); wired.add(ref.nodeId); }
+    const nodes = flow.nodes.filter(node => wired.has(node.id) || !kinds.includes(node.kind));
+    return nodes.length === flow.nodes.length ? agent : { ...agent, flow: { ...flow, nodes } };
+  });
+  return agents.every((agent, index) => agent === solution.agents[index]) ? solution : { ...solution, agents };
 }
 
 /**
@@ -223,7 +224,7 @@ function validateNodeBindings(node: NodeSpec, solution: SolutionSpec, rules: Bui
     if (options.bindingDescriptions && !description) fail('BINDING_DESCRIPTION', node.id, ['config', 'bindingId'], 'No trusted capability description is supplied for this binding');
     for (const capability of needed) if (description?.capabilities[capability] === 'unsupported') fail('MODEL_CAPABILITY_UNSUPPORTED', node.id, ['config', 'bindingId'], `Binding does not support ${capability}`);
   } else if (node.kind === 'tools.execute') {
-    const config = (node.version === TOOL_USE_PERMISSION_VERSION || node.version === TOOL_USE_DELEGATE_VERSION ? PermissionToolsConfig : node.version === '1.1.0' || node.version === '2.0.0' ? LoopToolsConfig : ToolsConfig).parse(node.config);
+    const config = (node.version === TOOL_USE_PERMISSION_VERSION || node.version === TOOL_USE_DELEGATE_VERSION ? PermissionToolsConfig : LoopToolsConfig).parse(node.config);
     for (const item of config.bindings) {
       const binding = solution.bindings.find(candidate => candidate.bindingId === item.bindingId);
       if (binding?.kind !== 'tool' || binding.tool !== item.name) fail('TOOL_BINDING', node.id, ['config', 'bindings'], 'Each tool name requires its matching fixed binding');

@@ -33,7 +33,7 @@ describe('primitive capability boundary', () => {
   it('第七关的 Skill 清单：系统提示进、系统提示出，没有设置；清单从这次运行的可用列表来', async () => {
     const definition = registry.listDefinitions().find(item => item.id === 'skills.list')!;
     expect([definition.version, definition.kind, definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`), definition.outputs.map(port => `${port.name}:${port.dataType}`), definition.exits, definition.presentation.fields]).toEqual(['1.0.0', 'primitive', ['system:string:false'], ['system:string'], ['next'], []]);
-    expect(registry.listDefinitions()).toHaveLength(46);
+    expect(registry.listDefinitions()).toHaveLength(37);
     const registration = registry.getRegistration('skills.list', '1.0.0')!, { context } = controlledContext();
     expect(registration.configValidator.safeParse({}).success).toBe(true); expect(registration.configValidator.safeParse({ skills: [] }).success).toBe(false);
     const skills = [{ name: 'notice-card', description: '把资料写成告示。', body: '# 写告示' }];
@@ -83,45 +83,13 @@ describe('primitive capability boundary', () => {
     expect(result.stateChanges).toEqual([]);
     expect(messages).toEqual([{ role: 'user', content: 'read this' }]);
   });
-  it('never extracts executable requests from an incomplete response', async () => {
-    const response = { callId: 'model-1', completion: 'incomplete', finishReason: null, usage: null, message: { role: 'assistant', content: null, tool_calls: [request()] } };
-    expect((await execute('tools.requests', {}, { response })).outputs.requests).toEqual([]);
-  });
   it.each([
-    [request('request-1', 'unknown')],
-    [request('request-1', 'read_webpage', '{"url":7}')],
-    [request('request-1', 'read_webpage', '{"url":')]
-  ])('rejects invalid batches before every tool call: %j', async (...batch) => {
-    const handles = controlledContext();
-    const result = await execute('tools.execute', toolExecuteConfig, { requests: batch }, handles.context);
-    expect(handles.toolRequests).toEqual([]);
-    expect(result.outputs.results).toEqual(batch.map(item => expect.objectContaining({ status: 'error', tool_call_id: item.id })));
-  });
-  it('has no per-reply ceiling of its own: two valid requests in one batch both run', async () => {
-    const handles = controlledContext();
-    const result = await execute('tools.execute', toolExecuteConfig, { requests: [request(), request('request-2')] }, handles.context);
-    expect(handles.toolRequests.map(item => item.request.id)).toEqual(['request-1', 'request-2']);
-    expect(result.outputs.results).toHaveLength(2);
-  });
-  it('preflights the whole batch including duplicates and does not execute valid siblings', async () => {
-    const handles = controlledContext();
-    const result = await execute('tools.execute', toolExecuteConfig, { requests: [request(), request('request-2', 'unknown')] }, handles.context);
-    expect(handles.toolRequests).toHaveLength(0);
-    expect(result.outputs.results).toEqual([expect.objectContaining({ error: expect.objectContaining({ code: 'TOOL_BATCH_REJECTED' }) }), expect.objectContaining({ error: expect.objectContaining({ code: 'UNKNOWN_TOOL' }) })]);
-    const duplicate = await execute('tools.execute', toolExecuteConfig, { requests: [request(), request()] }, handles.context);
-    expect(JSON.stringify(duplicate)).toContain('DUPLICATE_TOOL_CALL_ID');
-  });
-  it('executes explicitly and appends the original assistant + results only in the append primitive', async () => {
-    const handles = controlledContext();
-    const executed = await execute('tools.execute', toolExecuteConfig, { requests: [request()] }, handles.context);
-    expect(handles.toolRequests).toEqual([{ bindingId: 'web', request: request() }]);
-    expect(handles.modelRequests).toHaveLength(0);
-    expect(executed.outputs.messages).toBeUndefined();
-    const assistant = { role: 'assistant', content: null, tool_calls: [request()] };
-    const appended = await execute('messages.appendToolResults', {}, { messages: [{ role: 'user', content: 'read' }], assistant, results: executed.outputs.results! }, handles.context);
-    expect(appended.outputs.messages).toEqual([{ role: 'user', content: 'read' }, assistant, { role: 'tool', tool_call_id: 'request-1', content: '{"title":"Example","textContent":"Observed content"}' }]);
-    expect(handles.modelRequests).toHaveLength(0);
-    expect(() => execute('messages.appendToolResults', {}, { messages: [], assistant, results: [] })).toThrow('TOOL_RESULT_ID');
+    ['没说完', { completion: 'incomplete', finishReason: null }, 'MODEL_RESPONSE_INCOMPLETE'], ['说到长度上限', { finishReason: 'length' }, 'MODEL_OUTPUT_LENGTH'],
+    ['结束的原因不认得', { finishReason: 'content_filter' }, 'MODEL_FINISH_REASON'], ['两条请求一个编号', { message: { role: 'assistant', content: null, tool_calls: [request(), request()] } }, 'DUPLICATE_TOOL_CALL_ID'],
+  ])('画布上的 LLM Call：%s，停在这里，不往下交', async (_name, broken, code) => {
+    const { context } = controlledContext([{ callId: 'model-1', completion: 'complete', finishReason: 'tool_calls', usage: null, message: { role: 'assistant', content: null, tool_calls: [request()] }, ...broken } as ModelResponse]);
+    const call = registry.getRegistration('llm.call', '2.0.0')!.execute!;
+    await expect(Promise.resolve(call({ ...toolModelConfig, tools: [] }, { text: 'read' }, context))).rejects.toMatchObject({ diagnostic: { code } });
   });
   it('state writes return changes and finite branch predicates do not execute scripts', async () => {
     const written = await execute('state.write', { key: 'counter', operation: 'set' }, { value: 2 });
@@ -138,8 +106,9 @@ describe('primitive capability boundary', () => {
     const fault = Object.assign(new Error('budget'), { diagnostic: { code: 'LIMIT' } });
     handles.context.model.callModel = async () => { throw fault; };
     await expect(execute('llm.call', toolModelConfig, { messages: [] }, handles.context)).rejects.toBe(fault);
-    handles.context.tools.invokeTool = async () => { throw fault; };
-    await expect(execute('tools.execute', toolExecuteConfig, JsonObjectSchema.parse({ requests: [request()] }), handles.context)).rejects.toBe(fault);
+    handles.context.tools.executeBatch = async () => { throw fault; };
+    const asked = { callId: 'model-1', completion: 'complete', finishReason: 'tool_calls', usage: null, message: { role: 'assistant', content: null, tool_calls: [request()] } };
+    await expect(Promise.resolve(registry.getRegistration('tools.execute', '2.0.0')!.execute!(toolExecuteConfig, JsonObjectSchema.parse({ toolRequests: asked }), handles.context))).rejects.toBe(fault);
   });
 });
 
@@ -159,7 +128,8 @@ describe('第九关的门禁组件', () => {
     expect(next.definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`)).toEqual(['toolRequests:modelResponse:true', 'permissions:json:false']);
     expect(next.definition.outputs.map(port => `${port.name}:${port.dataType}`)).toEqual(['results:toolResults']);
     expect(next.definition.presentation.fields.map(field => field.path)).toEqual(old.presentation.fields.map(field => field.path));
-    for (const version of ['1.0.0', '1.1.0', '2.0.0', TOOL_USE_PERMISSION_VERSION, TOOL_USE_DELEGATE_VERSION]) {
+    expect(registry.listDefinitions().filter(item => item.id === 'tools.execute').map(item => item.version).sort()).toEqual(['2.0.0', TOOL_USE_PERMISSION_VERSION, TOOL_USE_DELEGATE_VERSION]);
+    for (const version of ['2.0.0', TOOL_USE_PERMISSION_VERSION, TOOL_USE_DELEGATE_VERSION]) {
       const validator = registry.getRegistration('tools.execute', version)!.configValidator;
       expect([validator.safeParse({ bindings: [] }).success, validator.safeParse({ bindings: [], maxRequests: 2 }).success]).toEqual([true, false]);
     }

@@ -3,9 +3,9 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { renderCode } from '../../packages/authoring/src';
 import { JsonObjectSchema } from '@agent-learning/contracts';
-import type { CapabilityRegistry } from '@agent-learning/contracts';
+import type { CapabilityRegistry, JsonObject } from '@agent-learning/contracts';
 import { builtinRegistrations, StaticCapabilityRegistry } from '../../packages/capabilities/src';
-import { chain, compositeFixture, connectModelFixture, fixtureRules, node, solution, toolLoopFixture } from '../../packages/authoring/fixtures';
+import { canvasNode, chain, compositeFixture, connectModelFixture, fixtureRules, modelConfig, node, solution, toolLoopFixture } from '../../packages/authoring/fixtures';
 import { createCourseRegistration } from '../../packages/levels/server';
 import { createEvaluationService } from '../../packages/evaluation/src';
 import { verifyRealSessionSources } from '../../packages/integrations/src';
@@ -36,17 +36,6 @@ async function execute(h: ReturnType<typeof registeredHarness>, viaProjection = 
 function compileCode(h: ReturnType<typeof registeredHarness>, request: ReturnType<typeof h.prepare>) {
   return unwrap(renderCode(request.preparedRun.program, h.dependencies.capabilities)).code;
 }
-function normalizeInstanceMetadata(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(normalizeInstanceMetadata);
-  if (!value || typeof value !== 'object') return value;
-  const item = value as Record<string, unknown>;
-  if (item.role === 'tool' && typeof item.content === 'string') {
-    const content = JSON.parse(item.content) as Record<string, unknown>;
-    expect(typeof content.callId).toBe('string'); expect(Number.isNaN(Date.parse(String(content.fetchedAt)))).toBe(false);
-    return { ...item, content: { ...content, callId: '<independent call identity>', fetchedAt: '<independent fetch time>' } };
-  }
-  return Object.fromEntries(Object.entries(item).map(([key, child]) => [key, normalizeInstanceMetadata(child)]));
-}
 
 afterAll(async () => {
   if (process.env.G02_CAPTURE_EVIDENCE === '1') {
@@ -66,19 +55,19 @@ describe('G02 registered compiler / one runtime architecture', () => {
     const starts = events.filter(event => event.type === 'node.started');
     expect(new Set(starts.map(event => event.activationId)).size).toBe(starts.length);
     for (const event of starts) expect(request.snapshot.sourceMap.entries.some(entry => entry.nodeId === event.nodeId && entry.userNodeId && entry.code?.startLine)).toBe(true);
-    expect(starts.filter(event => event.nodeId === 'call').map(event => JsonObjectSchema.parse(event.payload).regionIterations)).toEqual([{ 'main/loop/call': 0 }, { 'main/loop/call': 1 }, { 'main/loop/call': 2 }]);
+    expect(starts.filter(event => event.nodeId === 'call').map(event => JsonObjectSchema.parse(event.payload).regionIterations)).toEqual([{ 'main/loop/empty': 0 }, { 'main/loop/empty': 1 }, { 'main/loop/empty': 2 }]);
     capture('explicit-loop', { order: h.order, inputs: h.modelInputs, report: { status: report.status, outputs: report.outputs, budget: report.budget, agentStates: report.agentStates }, activations: starts, sourceMap: request.snapshot.sourceMap });
   });
 
-  it('removing append really removes later tool messages; removing the back-edge really prevents the next model call', async () => {
-    const missingAppend = loopSpec(), flow = missingAppend.agents[0]!.flow;
-    flow.nodes = flow.nodes.filter(item => !['append', 'write'].includes(item.id)); flow.edges = flow.edges.filter(edge => !['append', 'write'].includes(edge.from) && !['append', 'write'].includes(edge.to)); flow.edges.push({ from: 'execute', exit: 'next', to: 'call' });
-    const without = loopHarness(missingAppend); expect((await execute(without)).report.status).toBe('completed');
+  it('removing the round really removes later tool messages; removing the back-edge really prevents the next model call', async () => {
+    const missingRound = loopSpec(), flow = missingRound.agents[0]!.flow, round = ['empty', 'said', 'got', 'round', 'write'];
+    flow.nodes = flow.nodes.filter(item => !round.includes(item.id)); flow.edges = flow.edges.filter(edge => !round.includes(edge.from) && !round.includes(edge.to)); flow.edges.push({ from: 'init', exit: 'next', to: 'call' }, { from: 'call', exit: 'next', to: 'branch' }, { from: 'execute', exit: 'next', to: 'call' });
+    const without = loopHarness(missingRound); expect((await execute(without)).report.status).toBe('completed');
     expect(without.modelInputs).toEqual(Array.from({ length: 3 }, () => [{ role: 'user', content: 'case-1' }]));
     const noBack = loopSpec(); noBack.agents[0]!.flow.edges.find(edge => edge.from === 'write')!.to = 'finish';
     const stopped = loopHarness(noBack), result = await execute(stopped); expect(result.report.status).toBe('completed'); expect(stopped.order).toEqual(['model-1', 'tool-1']);
     expect(result.request.preparedRun.program.loopRegions).toEqual([]);
-    capture('negative-explicit-edges', { noAppend: { order: without.order, inputs: without.modelInputs }, noBackEdge: { order: stopped.order, budget: result.report.budget } });
+    capture('negative-explicit-edges', { noRound: { order: without.order, inputs: without.modelInputs }, noBackEdge: { order: stopped.order, budget: result.report.budget } });
   });
 
   it('rejects unchosen branch output and stops unbounded registered loops on shared model/step budgets', async () => {
@@ -106,7 +95,7 @@ describe('G02 registered compiler / one runtime architecture', () => {
     expect(results).toEqual(Array.from({ length: 4 }, () => results[0]));
     // A loop uses state, tool calls, branches and actual helper callbacks under the same runtime.
     const normal = loopHarness(), projectedLoop = loopHarness(); const a = await execute(normal), b = await execute(projectedLoop, true);
-    expect(projectedLoop.order).toEqual(normal.order); expect(normalizeInstanceMetadata(projectedLoop.modelInputs)).toEqual(normalizeInstanceMetadata(normal.modelInputs)); expect(b.report.outputs).toEqual(a.report.outputs); expect(normalizeInstanceMetadata(Object.values(b.report.agentStates))).toEqual(normalizeInstanceMetadata(Object.values(a.report.agentStates)));
+    expect(projectedLoop.order).toEqual(normal.order); expect(projectedLoop.modelInputs).toEqual(normal.modelInputs); expect(b.report.outputs).toEqual(a.report.outputs); expect(Object.values(b.report.agentStates)).toEqual(Object.values(a.report.agentStates));
     // Wrap the complete loop as one user component, then run both expansion and its generated code.
     const wrapped = loopSpec(), template = structuredClone(wrapped.agents[0]!.flow); template.nodes.find(item => item.id === 'init')!.inputs = {};
     const builtins = builtinRegistrations(), finish = builtins.find(item => item.definition.id === 'finish')!, messages = builtins.find(item => item.definition.id === 'messages.build')!;
@@ -116,9 +105,9 @@ describe('G02 registered compiler / one runtime architecture', () => {
     const compositeLoopResults = [];
     for (const useProjection of [false, true]) {
       const h = loopHarness(wrapped, rules, false, capabilities), result = await execute(h, useProjection);
-      expect(result.report.status).toBe('completed'); expect(h.order).toEqual(normal.order); expect(normalizeInstanceMetadata(h.modelInputs)).toEqual(normalizeInstanceMetadata(normal.modelInputs)); expect(result.report.outputs).toEqual(a.report.outputs); expect(normalizeInstanceMetadata(Object.values(result.report.agentStates))).toEqual(normalizeInstanceMetadata(Object.values(a.report.agentStates)));
+      expect(result.report.status).toBe('completed'); expect(h.order).toEqual(normal.order); expect(h.modelInputs).toEqual(normal.modelInputs); expect(result.report.outputs).toEqual(a.report.outputs); expect(Object.values(result.report.agentStates)).toEqual(Object.values(a.report.agentStates));
       expect(result.request.snapshot.sourceMap.entries.every(entry => entry.userNodeId === 'user-loop' && entry.code?.startLine && entry.componentPath.length > 0)).toBe(true);
-      compositeLoopResults.push({ useProjection, order: h.order, output: result.report.outputs, states: normalizeInstanceMetadata(Object.values(result.report.agentStates)), sourceMap: result.request.snapshot.sourceMap });
+      compositeLoopResults.push({ useProjection, order: h.order, output: result.report.outputs, states: Object.values(result.report.agentStates), sourceMap: result.request.snapshot.sourceMap });
     }
     const reuse = registeredHarness({ solution: solution(chain([node('write', 'state.write', { key: 'text', operation: 'set' }, { value: { kind: 'input', path: ['task', 'prompt'] } }), node('finish', 'finish', {}, { value: { kind: 'state', key: 'text' } })])) });
     const first = reuse.prepare(), secondProfile = structuredClone(first.profile); secondProfile.cases[0]!.input.task.prompt = 'isolated second';
@@ -165,24 +154,25 @@ describe('G02 registered compiler / one runtime architecture', () => {
 
   it('registers a pure text capability and deterministic tool with schemas/version/projection/error paths without changing the kernel', async () => {
     const capabilities = extendedCapabilities(), rules = fixtureRules(true); rules.availableCapabilities.push({ id: 'g02.text', version: '1.0.0' }); rules.allowedTools.push({ id: 'g02.decorate', version: '1.0.0' });
-    const spec = solution(chain([node('text', 'g02.text', { prefix: 'prefix:' }, { text: { kind: 'input', path: ['task', 'prompt'] } }), node('save', 'state.write', { key: 'transformed', operation: 'set' }, { value: { kind: 'output', nodeId: 'text', port: 'text' } }), node('execute', 'tools.execute', { bindings: [{ name: 'g02.decorate', bindingId: 'local-tool', parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false } }] }, { requests: { kind: 'constant', value: [{ id: 'local-request', type: 'function', function: { name: 'g02.decorate', arguments: '{"text":"payload"}' } }] } }), node('finish', 'finish', {}, { value: { kind: 'output', nodeId: 'execute', port: 'results' } })]));
+    const parameters: JsonObject = { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false }; let decorated: string | number = 'payload';
+    const spec = solution(chain([node('text', 'g02.text', { prefix: 'prefix:' }, { text: { kind: 'input', path: ['task', 'prompt'] } }), node('save', 'state.write', { key: 'transformed', operation: 'set' }, { value: { kind: 'output', nodeId: 'text', port: 'text' } }), node('call', 'llm.call', { ...modelConfig, tools: [{ type: 'function', function: { name: 'g02.decorate', description: 'Decorate the text', parameters } }], requiredCapabilities: ['toolCalls'] }, { messages: { kind: 'constant', value: [{ role: 'user', content: 'decorate' }] } }), canvasNode('execute', 'tools.execute', { bindings: [{ name: 'g02.decorate', bindingId: 'local-tool', parameters }] }, { toolRequests: { kind: 'output', nodeId: 'call', port: 'response' } }), node('finish', 'finish', {}, { value: { kind: 'output', nodeId: 'execute', port: 'results' } })]));
     spec.agents[0]!.flow.edges.push({ from: 'text', exit: 'error', to: 'finish' });
     // Both branch paths must have defined finish data; success artifact is also available via the trace.
     spec.agents[0]!.flow.nodes.find(item => item.id === 'finish')!.inputs.value = { kind: 'output', nodeId: 'text', port: 'text' };
     spec.bindings.push({ bindingId: 'local-tool', kind: 'tool', tool: 'g02.decorate', version: '1.0.0', schema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false } });
-    const h = registeredHarness({ solution: spec, rules, capabilities, tools: [{ id: 'read_webpage', version: '1.0.0' }, { id: 'g02.decorate', version: '1.0.0' }] }), tool = addDeterministicTool(h), request = h.prepare(); request.evidenceSource = tool.source;
+    Object.assign(spec.bindings[0]!, { endpoint: 'https://api.deepseek.com', model: 'deepseek-flash' });
+    const h = registeredHarness({ solution: spec, rules, capabilities, wire: () => streamTool(1, 'g02.decorate', { text: decorated }), tools: [{ id: 'read_webpage', version: '1.0.0' }, { id: 'g02.decorate', version: '1.0.0' }] }), tool = addDeterministicTool(h), request = h.prepare(); request.evidenceSource = tool.source;
     const handle = unwrap(h.service.startEvaluation(request)), complete = (await h.service.waitEvaluation(handle.evaluationId))!;
-    expect(complete.conclusion).toBe('passed'); expect(tool.records).toHaveLength(1); expect(complete.slots[0]!.attempts[0]!.evidence?.toolResults).toContainEqual(expect.objectContaining({ status: 'success', tool_call_id: 'local-request', value: { decorated: '[payload]' } })); expect(h.dispatch).not.toHaveBeenCalled();
+    expect(complete.conclusion).toBe('passed'); expect(tool.records).toHaveLength(1); expect(complete.slots[0]!.attempts[0]!.evidence?.toolResults).toContainEqual(expect.objectContaining({ status: 'success', tool_call_id: 'request-1', value: { decorated: '[payload]' } })); expect(h.dispatch).toHaveBeenCalledTimes(1);
     const projection = await projected(compileCode(h, request)), projectedHandle = unwrap(projection.start(request.preparedRun, h.runtime, h.dependencies, createProjectionHelpers(capabilities))), projectedReport = await h.runtime.wait(projectedHandle.runId);
     expect(projectedReport.outputs.result).toBe('prefix:CASE-1'); expect(Object.values(projectedReport.agentStates)).toEqual([{ transformed: 'prefix:CASE-1' }]); expect(projectedReport.budget.toolCalls).toBe(1);
     const emptyProfile = structuredClone(request.profile); emptyProfile.cases[0]!.input.task.prompt = ''; const empty = h.prepare(undefined, { profile: emptyProfile }), emptyRun = unwrap(h.runtime.start(empty.preparedRun, h.dependencies)), errorPath = await h.runtime.wait(emptyRun.runId);
     expect(errorPath.outputs.result).toBe('empty input'); expect(errorPath.budget.toolCalls).toBe(0);
     const badVersion = structuredClone(spec); badVersion.agents[0]!.flow.nodes[0]!.version = '2.0.0'; expect(() => h.prepare(undefined, { solution: badVersion })).toThrow();
     const badConfig = structuredClone(spec); badConfig.agents[0]!.flow.nodes[0]!.config.prefix = 42; expect(() => h.prepare(undefined, { solution: badConfig })).toThrow();
-    const badArgs = structuredClone(spec); badArgs.agents[0]!.flow.nodes.find(item => item.id === 'execute')!.inputs.requests = { kind: 'constant', value: [{ id: 'bad-args', type: 'function', function: { name: 'g02.decorate', arguments: '{"text":42}' } }] };
-    const bad = h.prepare(undefined, { solution: badArgs }); const badRun = unwrap(h.runtime.start(bad.preparedRun, h.dependencies)); const badReport = await h.runtime.wait(badRun.runId); expect(badReport.budget.toolCalls).toBe(0);
+    decorated = 42; const bad = h.prepare(); const badRun = unwrap(h.runtime.start(bad.preparedRun, h.dependencies)); const badReport = await h.runtime.wait(badRun.runId); expect(badReport.budget.toolCalls).toBe(1); expect(tool.records).toHaveLength(2);
     const errorEvent = h.runtime.observe(badRun.runId, 0)!.events.find(event => event.type === 'node.completed' && event.nodeId === 'execute')!;
-    expect(JsonObjectSchema.parse(errorEvent.payload).outputs).toMatchObject({ results: [{ status: 'error', tool_call_id: 'bad-args' }] });
+    expect(JsonObjectSchema.parse(errorEvent.payload).outputs).toMatchObject({ results: [{ status: 'error', tool_call_id: 'request-1' }] });
     expect(createCourseRegistration().catalog.getLevel('g02-architecture-only', '1.0.0')).toBeUndefined();
     capture('extension-seams', { registered: h.registration.catalog.getCourse('1.1.0'), completed: complete.conclusion, toolResult: complete.slots[0]!.attempts[0]!.evidence?.toolResults, projected: { outputs: projectedReport.outputs, state: projectedReport.agentStates, budget: projectedReport.budget }, errorPath: { outputs: errorPath.outputs, budget: errorPath.budget }, invalidArgsBudget: badReport.budget, capabilityVersion: capabilities.getDefinition('g02.text', '1.0.0')?.version, privateCodeInSnapshot: JSON.stringify(complete.snapshot).includes(expectedPrivateText) });
   });

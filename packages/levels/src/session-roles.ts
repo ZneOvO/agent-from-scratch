@@ -14,6 +14,8 @@ interface Route { steps: readonly { id: string; exit: string }[]; end: 'again' |
 
 /** 岔路口的出口。每个都要接上，少一个也算没走通。 */
 const FORKS: Readonly<Record<string, readonly string[]>> = { 'branch.tools': ['true', 'false'], 'session.readSupplements': ['take', 'empty'], 'session.nextTask': ['task', 'empty'] };
+/** 这张卡一定要接的那样数据。 */
+const NEEDS: Readonly<Record<string, string>> = { 'session.save': 'response', 'session.nextTask': 'response', 'round.append': 'content' };
 const kindOf = (flow: FlowSpec, id: string): string | undefined => flow.nodes.find(node => node.id === id)?.kind;
 const inputOf = (flow: FlowSpec, id: string, port: string): InputRef | undefined => flow.nodes.find(node => node.id === id)?.inputs[port];
 const comesFrom = (ref: InputRef | undefined, nodeId: string, port?: string): boolean => ref?.kind === 'output' && ref.nodeId === nodeId && (!port || ref.port === port);
@@ -58,7 +60,7 @@ function survey(flow: FlowSpec, loop: SessionLoop) {
   });
   /** 这条路上第一张合条件的卡，在第几个。 */
   const find = (route: Route, kind: string, fits: (id: string) => boolean) => route.steps.findIndex(step => kindOf(flow, step.id) === kind && fits(step.id) && supplied(step.id));
-  return { all, find, tool: routesFrom(flow, loop, loop.execute, 'next'), answer: routesFrom(flow, loop, loop.branch, 'false') };
+  return { all, find, supplied, tool: routesFrom(flow, loop, loop.execute, 'next'), answer: routesFrom(flow, loop, loop.branch, 'false') };
 }
 
 /**
@@ -110,11 +112,20 @@ export function sessionSteps(flow: FlowSpec): Record<SessionStep, boolean> {
 }
 
 const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeId, port });
-/** 学习者能从组件箱拿的几种。 */
-const CARDS: readonly string[] = ['session.save', 'session.load', 'session.readSupplements', 'session.nextTask', 'round.append'];
+/** 学习者能从组件箱拿的几种。拿出来一根线都没接的，编译时当没放。 */
+export const SESSION_CARDS: readonly string[] = ['session.save', 'session.load', 'session.readSupplements', 'session.nextTask', 'round.append'];
+/**
+ * 排成固定的先后：线照从哪来排，能拿的几种卡放最后、照编号排。拆了再接回去、撤销回来，还是同一份方案，做好的作品不会因此算成“旧方案做的”。
+ * 直接改传进来的那份。
+ */
+export function orderCards(flow: FlowSpec): void {
+  const order = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
+  flow.edges.sort((left, right) => order(left.from, right.from) || order(left.exit, right.exit));
+  flow.nodes = [...flow.nodes.filter(node => !SESSION_CARDS.includes(node.kind)), ...flow.nodes.filter(node => SESSION_CARDS.includes(node.kind)).sort((left, right) => order(left.id, right.id))];
+}
 /** 一张刚拿出来的卡，还没接线。“更新本轮上下文”加进哪一份状态，照画布上那张“本轮新增上下文”写，学习者不用填。 */
 export function newSessionCard(flow: Pick<FlowSpec, 'nodes'>, kind: string, id: string): NodeSpec {
-  if (!CARDS.includes(kind)) throw new Error(`会话关的组件箱里没有 ${kind}。`);
+  if (!SESSION_CARDS.includes(kind)) throw new Error(`会话关的组件箱里没有 ${kind}。`);
   if (kind !== 'round.append') return { id, kind, version: '1.0.0', config: {}, inputs: {} };
   const key = flow.nodes.find(node => node.kind === 'round.context')?.config.key;
   if (typeof key !== 'string') throw new Error('方案里没有“本轮新增上下文”，“更新本轮上下文”不知道往哪加。');
@@ -132,12 +143,19 @@ export function applySessionStep(solution: SolutionSpec, step: SessionStep): Sol
   /** 这张卡自己该接的都接上了。第四关带来的那两张“更新”也不能拿来用。 */
   const settled = (node: NodeSpec): boolean => {
     if (node.kind === 'round.append' && [loop.call, loop.execute].some(id => comesFrom(node.inputs.content, id))) return true;
-    const needs = { 'session.save': 'response', 'session.nextTask': 'response', 'round.append': 'content' }[node.kind];
+    const needs = NEEDS[node.kind];
     return flow.edges.some(edge => edge.to === node.id) && (FORKS[node.kind] ?? ['next']).every(way => target(flow, node.id, way)) && (!needs || node.inputs[needs] !== undefined);
   };
-  /** 拿一张：先用手上没接全的，没有就新放一张。 */
+  const reached = (from: string, exit: string) => new Set(routesFrom(flow, loop, from, exit).flatMap(route => route.steps.map(item => item.id)));
+  const onTool = reached(loop.execute, 'next'), onAnswer = reached(loop.branch, 'false'), here = step.endsWith('tool') ? onTool : onAnswer, elsewhere = step.endsWith('tool') ? onAnswer : onTool;
+  /** 学习者像是拿这张来做这一步的：已经在这条路上，或者数据线接对了。在另一条路上的、收着别的东西的，是给别处拿的，不动它。 */
+  const meant = (node: NodeSpec, inputs: NodeSpec['inputs']): number => {
+    if (elsewhere.has(node.id) && !here.has(node.id) || Object.entries(node.inputs).some(([port, ref]) => JSON.stringify(inputs[port]) !== JSON.stringify(ref))) return -1;
+    return (here.has(node.id) ? 4 : 0) + Object.keys(node.inputs).length + (flow.edges.some(edge => edge.from === node.id || edge.to === node.id) || flow.nodes.some(item => Object.values(item.inputs).some(ref => comesFrom(ref, node.id))) ? 1 : 0);
+  };
+  /** 拿一张：先用手上没接全的，最像是给这一步拿的那张；这一步还没做到，已经在这条路上的那张就是接错了，也用它。没有就新放一张。 */
   const take = (kind: string, id: string, inputs: NodeSpec['inputs']): string => {
-    let card = flow.nodes.find(node => node.kind === kind && !settled(node));
+    let card = flow.nodes.filter(node => node.kind === kind && meant(node, inputs) >= 0 && (!settled(node) || here.has(node.id))).sort((a, b) => meant(b, inputs) - meant(a, inputs))[0];
     if (card) {
       const spare = card.id;
       flow.edges = flow.edges.filter(edge => edge.from !== spare && edge.to !== spare);
@@ -152,6 +170,15 @@ export function applySessionStep(solution: SolutionSpec, step: SessionStep): Sol
   };
   /** 没转到“再次执行”就回到她那儿，是接错了：新添的几条没人收走。 */
   const astray = (id: string) => [loop.start, loop.reader, loop.call].includes(id);
+  // 卡都对，只是最后一根断了、接错了地方：先把那一根接回去，也许就够了，不用再拿一张。
+  if (step !== 'load') {
+    const tool = step.endsWith('tool');
+    for (const route of routesFrom(flow, loop, tool ? loop.execute : loop.branch, tool ? 'next' : 'false')) {
+      const at = route.steps.findIndex(item => { const to = target(flow, item.id, item.exit); return !to || astray(to); }), last = route.steps[at];
+      if (route.end === null && last?.exit === 'next') link(last.id, 'next', tool || route.steps.slice(0, at).some(item => item.exit === 'take') ? loop.again : loop.finish);
+    }
+    if (sessionSteps(flow)[step]) return next;
+  }
   /** 插在这条路最后一根线上：顺着直路走，走到头、走到岔路，或者线断了、接错了为止。断了和接错了的照说好的地方接。 */
   const insert = (from: string, exit: string, otherwise: string, id: string, exits: readonly string[] = ['next']) => {
     let at = { from, exit };
@@ -184,4 +211,36 @@ export function applySessionStep(solution: SolutionSpec, step: SessionStep): Sol
     insert(read ?? loop.branch, read ? 'empty' : 'false', loop.finish, take('session.nextTask', 'session-next', { response }), ['task', 'empty']);
   }
   return next;
+}
+
+/** 学习者自己拿出来的几张：会话的几种，加上不是第四关带来的“更新”。“载入会话”接在别处，不算在路上。 */
+const ownCards = (flow: FlowSpec, loop: SessionLoop): NodeSpec[] => flow.nodes.filter(node => ['session.save', 'session.readSupplements', 'session.nextTask'].includes(node.kind) || node.kind === 'round.append' && ![loop.call, loop.execute].some(id => comesFrom(node.inputs.content, id)));
+/** 自己拿的几张都把线拿下来，两条路照第四关的样子接回去。卡留着。 */
+function clearCards(flow: FlowSpec, loop: SessionLoop) {
+  const own = new Set(ownCards(flow, loop).map(node => node.id));
+  for (const node of flow.nodes) node.inputs = own.has(node.id) ? {} : Object.fromEntries(Object.entries(node.inputs).filter(([, ref]) => ref.kind !== 'output' || !own.has(ref.nodeId)));
+  flow.edges = flow.edges.filter(edge => !own.has(edge.from) && !own.has(edge.to));
+  for (const [from, exit, end] of [[loop.execute, 'next', loop.again], [loop.branch, 'false', loop.finish]] as const) {
+    const seen = new Set<string>(); let last = { from, exit: exit as string };
+    for (let to = target(flow, last.from, last.exit); to && to !== end && !seen.has(to); to = target(flow, last.from, last.exit)) { seen.add(to); last = { from: to, exit: 'next' }; }
+    if (!target(flow, last.from, last.exit)) flow.edges.push({ ...last, to: end });
+  }
+}
+/**
+ * 把这一步接好，接错了的也算上。先照 applySessionStep 插进去；路上还拦着接错的、没接全的卡，就把自己拿的几张都拆下来，
+ * 做好过的几步连同这一步重新接一遍。参考方案和“帮我做这一步”用它，“卡住了”照它找该接哪两个口。
+ */
+export function finishSessionStep(solution: SolutionSpec, step: SessionStep): SolutionSpec {
+  const kept = SESSION_STEPS.filter(item => sessionSteps(solution.agents[0]!.flow)[item]), next = applySessionStep(solution, step), flow = next.agents[0]!.flow, loop = findSessionLoop(flow)!;
+  const done = sessionSteps(flow), { tool, answer, supplied } = survey(flow, loop), own = new Set(ownCards(flow, loop).map(node => node.id));
+  const route = step === 'load' ? [] : step.endsWith('tool') ? tool : answer, whole = (id: string) => { const node = flow.nodes.find(item => item.id === id)!, needs = NEEDS[node.kind]; return supplied(id) && (!needs || node.inputs[needs] !== undefined) && (FORKS[node.kind] ?? ['next']).every(way => target(flow, id, way)); };
+  if (done[step] && kept.every(item => done[item]) && route.every(way => way.end !== null && way.steps.every(item => !own.has(item.id) || whole(item.id)))) return next;
+  const again = structuredClone(solution); clearCards(again.agents[0]!.flow, findSessionLoop(again.agents[0]!.flow)!);
+  return SESSION_STEPS.filter(item => kept.includes(item) || item === step).reduce(applySessionStep, again);
+}
+/** 自己拿的几张各在哪条路上：取完资料那条，还是回信那条。两条都在、都不在的不写。老接线页照它起名字。 */
+export function sessionCardRoutes(flow: FlowSpec): Record<string, 'tool' | 'answer'> {
+  const loop = findSessionLoop(flow); if (!loop) return {};
+  const { tool, answer } = survey(flow, loop), on = (routes: readonly Route[], id: string) => routes.some(route => route.steps.some(step => step.id === id));
+  return Object.fromEntries(ownCards(flow, loop).flatMap(({ id }) => { const first = on(tool, id), second = on(answer, id); return first === second ? [] : [[id, first ? 'tool' as const : 'answer' as const]]; }));
 }

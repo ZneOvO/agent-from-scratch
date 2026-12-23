@@ -22,7 +22,6 @@ export function ComponentIcon({ kind }: { kind: string }) {
     output: 'M3 3h18v14H3z M8 21h8 M12 17v4 M7 10l3 3 6-6',
     'state.write': 'M3 5c0-4 18-4 18 0s-18 4-18 0v14c0 4 18 4 18 0V5 M8 14h8 M12 10v8',
     'state.read': 'M3 5c0-4 18-4 18 0s-18 4-18 0v14c0 4 18 4 18 0V5 M8 14h8 M13 11l3 3-3 3',
-    'tools.requests': 'M4 3h12v18H4z M8 7h4 M8 11h4 M15 14h7 M19 11l3 3-3 3',
     branch: 'M12 3v7 M12 10 5 16 M12 10l7 6 M2 14v6h6 M16 20h6v-6',
     finish: 'M3 3h18v14H3z M8 21h8 M12 17v4 M7 10l3 3 6-6',
     'session.load': 'M3 5c0-4 18-4 18 0s-18 4-18 0v14c0 4 18 4 18 0V5 M8 14h8 M11 11l-3 3 3 3',

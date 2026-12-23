@@ -61,7 +61,7 @@ export function registeredHarness(options: Parameters<typeof localPackage>[0] & 
   return { ...h, entry, fixture, registration, dependencies, service, prepare };
 }
 
-export function streamTool(index: number, tool = 'read_webpage', args = { url: `https://example.com/iteration-${index}` }): WireResponse {
+export function streamTool(index: number, tool = 'read_webpage', args: Record<string, string | number> = { url: `https://example.com/iteration-${index}` }): WireResponse {
   const data = { choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: `request-${index}`, type: 'function', function: { name: tool, arguments: JSON.stringify(args) } }] }, finish_reason: 'tool_calls' }] };
   return { status: 200, headers: { 'content-type': 'text/event-stream' }, body: { async *[Symbol.asyncIterator]() { yield Buffer.from(`data: ${JSON.stringify(data)}\n\ndata: [DONE]\n\n`); } }, async close() {} };
 }

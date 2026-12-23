@@ -16,18 +16,15 @@ export function solvedBuildLoop(): SolutionSpec {
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.diagnostics));
   return importBuildLoopExecution(compiled.solution);
 }
-/** 老骨架（build-loop.ts 的 buildLoopSkeleton）接好以后：两处叫模型。只有还在测那套老规则、老评测的地方用它。 */
+/** 起步骨架（build-loop.ts 的 buildLoopSkeleton）接好以后。它的输入是现成的消息，不是一句任务；只有测第四关那套规则和评测的地方用它。 */
 export function solvedSkeleton(): SolutionSpec {
   const solution = buildLoopSkeleton();
   const model = solution.bindings[0]!;
   if (model.kind === 'model') { model.endpoint = 'https://api.deepseek.com'; model.model = 'deepseek-flash'; model.options = { thinking: 'disabled' }; }
   const flow = solution.agents[0]!.flow;
-  const branch = flow.nodes.find(node => node.id === 'has-requests')!;
-  branch.config.predicate = { kind: 'hasToolRequests', input: 'value' };
-  branch.inputs.value = { kind: 'output', nodeId: 'requests', port: 'requests' };
-  flow.nodes.find(node => node.id === 'save-history')!.inputs.value = { kind: 'output', nodeId: 'append', port: 'messages' };
-  flow.nodes.find(node => node.id === 'continue')!.inputs.messages = { kind: 'state', key: 'loop.messages' };
-  flow.edges.push({ from: 'requests', exit: 'next', to: 'has-requests' }, { from: 'has-requests', exit: 'true', to: 'execute' }, { from: 'has-requests', exit: 'false', to: 'finish' }, { from: 'append', exit: 'next', to: 'save-history' }, { from: 'save-history', exit: 'next', to: 'continue' });
+  flow.nodes.find(node => node.id === 'said')!.inputs.content = { kind: 'output', nodeId: 'call', port: 'response' };
+  flow.nodes.find(node => node.id === 'got')!.inputs.content = { kind: 'output', nodeId: 'execute', port: 'results' };
+  flow.edges.push({ from: 'has-requests', exit: 'true', to: 'execute' }, { from: 'has-requests', exit: 'false', to: 'finish' }, { from: 'got', exit: 'next', to: 'save-history' }, { from: 'save-history', exit: 'next', to: 'empty' });
   return solution;
 }
 /** 第四关第 2 轮（续办的信）算对的两张资料卡。 */

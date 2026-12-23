@@ -19,7 +19,8 @@ it('第五关的方案从第四关通过的那一份开始，只带一次；没�
   expect(await (await workspace.db).getAll('agentSessions')).toEqual([]);
   initial.solution = advanceSessionSolution(importBuildLoopToSession(completion), 2); await workspace.saveDraft(initial, initial.revision);
   expect((await workspace.openDraft(sessionControlLevel, [completion])).solution).toEqual(initial.solution);
-  expect(initial.solution.agents[0]!.flow.nodes.find(node => node.id === 'session-save-tool')!.inputs).toEqual({});
+  // 进任务 2，不替学习者放组件，也不拆线。
+  expect(initial.solution).toEqual(importBuildLoopToSession(completion));
 });
 
 it.each([32768, 512])('回复上限换成现行的预算以后，实际发出去的是选定的 %i，别的上限不变', async tokens => {
@@ -50,7 +51,9 @@ it.each([2, 6, 8])('预检不产生运行，也不发请求；启动用的就是
 });
 
 it('接线没接完、连接没填完：指出哪里不对，不给可用的指纹', async () => {
-  const { page, wire } = await open(), half = advanceSessionSolution(importBuildLoopToSession(buildLoopCompletion()), 2);
+  const { page, wire } = await open(), half = sessionRoundReference(importBuildLoopToSession(buildLoopCompletion()), 2);
+  // 拿出来接了一半：接着线了，就照样要查。
+  delete half.agents[0]!.flow.nodes.find(node => node.id === 'session-save-tool')!.inputs.response;
   const missing = await page.control.compile(page.request(half, { budgetPolicy: SESSION_CURRENT_BUDGET })); expect(missing).toMatchObject({ result: { ok: false }, configurationFingerprint: null, configuration: null }); expect(missing.result.diagnostics.some(item => item.nodeId === 'session-save-tool')).toBe(true);
   const unfinished = structuredClone(page.solution), model = unfinished.bindings.find(binding => binding.kind === 'model')!; if (model.kind !== 'model') throw Error('model'); model.endpoint = 'https://';
   const invalid = await page.control.compile(page.request(unfinished)); expect(invalid.result.ok).toBe(false); expect(invalid.result.diagnostics.some(item => item.path.includes('endpoint'))).toBe(true); expect(invalid.configurationFingerprint).toBeNull();

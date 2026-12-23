@@ -153,7 +153,6 @@ export interface ControlledSkillsHandle { list(): Promise<SkillSnapshot> }
 export interface ControlledSessionHandle {
   load(): Promise<SessionHistory>;
   save(response: ModelResponse, results?: ToolResult[]): Promise<SaveAcknowledgement>;
-  takeSupplements(messages: Message[], response: ModelResponse): Promise<{ messages: Message[]; inputs: SessionInput[]; consumption: InputConsumption }>;
   /** 她刚说完的那一段以后，客人补了什么。不收东西，只交出补充；同一段读几次都是同一份。 */
   readSupplements(): Promise<{ supplements: Message[]; inputs: SessionInput[]; consumption: InputConsumption }>;
   nextTask(response: ModelResponse): Promise<NextTaskIntent | null>;

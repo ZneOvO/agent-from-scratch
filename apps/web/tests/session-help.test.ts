@@ -12,6 +12,7 @@ import { flowLinks, groupProblem, mergeGroup } from '../src/editor/groups';
 import { guidePendingPorts, wiredUp } from '../src/levels/session/guide';
 import type { SessionGuidedLevel, SessionGuideNow, SessionGuideStep } from '../src/levels/session/guide';
 import { declareTool, enableTool, pickTrial, sessionHelp, wireFromReference } from '../src/levels/session/help';
+import { connected, finished } from '../src/levels/session/wiring-help';
 import { levelFiveGuide } from '../src/levels/session/level-05/tasks';
 import { levelSixGuide, toolLoopMembers } from '../src/levels/session/level-06/tasks';
 import { levelSevenGuide } from '../src/levels/session/level-07/tasks';
@@ -34,6 +35,7 @@ const shape = (flow: FlowSpec) => ({ entry: flow.entryNodeId, nodes: Object.from
 /** 改方案的替做：接线、填工具定义、勾工具。别的替做动的是会话，不动方案。 */
 function apply(definition: SessionLevelDefinition, solution: SolutionSpec, round: number, step: SessionGuideStep): SolutionSpec {
   const help = sessionHelp(step);
+  if (help?.does === 'connect') return finished(solution, help.connect);
   if (help?.does === 'wire') return wireFromReference(solution, definition.reference(solution, round), help.wire);
   if (help?.does === 'declare') return declareTool(solution, help.tool);
   if (help?.does === 'enable') return help.tools.reduce(enableTool, solution);
@@ -45,12 +47,13 @@ describe('帮我做这一步：一路替做下来', () => {
   LEVELS.forEach(([guide, definition], index) => it(`${guide.levelId}：接线的一步替做前没打勾、替做后打勾；每一轮做完，方案和参考方案一样`, () => {
     let solution = solutions[index]!, advanced = 0;
     guide.tasks.forEach((task, at) => {
-      // 和页面一样：任务有新组件、还没放，就照 advance 放上（演示也不再直接摆参考方案）。
+      // 和页面一样：任务有新组件、还没放，就照 advance 放上（演示也不再直接摆参考方案）。第五关由学习者自己拿，advance 不动方案。
       if (task.opens.length && task.round > advanced) { solution = definition.advance(solution, task.round); advanced = task.round; }
       for (const step of task.steps) {
-        if (step.wire) expect(wiredUp(now(definition, solution, task.round), step.wire), `${task.title} ${step.id} 替做前`).toBe(false);
+        const done = () => step.connect ? connected(solution, step.connect) : wiredUp(now(definition, solution, task.round), step.wire!), wires = step.wire || step.connect;
+        if (wires) expect(done(), `${task.title} ${step.id} 替做前`).toBe(false);
         solution = apply(definition, solution, task.round, step);
-        if (step.wire) expect(wiredUp(now(definition, solution, task.round), step.wire), `${task.title} ${step.id} 替做后`).toBe(true);
+        if (wires) expect(done(), `${task.title} ${step.id} 替做后`).toBe(true);
       }
       const next = guide.tasks[at + 1];
       if (!next || next.round > task.round) {
@@ -63,11 +66,10 @@ describe('帮我做这一步：一路替做下来', () => {
 
   it('替做一步只接这一步的一组，后面步骤要接的不碰', () => {
     const [guide, definition] = LEVELS[0]!, start = solutions[0]!;
-    const task = guide.tasks.find(item => item.steps.filter(step => step.wire).length > 1)!;
-    const placed = definition.advance(start, task.round), [first, second] = task.steps.filter(step => step.wire);
+    const task = guide.tasks.find(item => item.steps.filter(step => step.connect).length > 1)!;
+    const placed = definition.advance(start, task.round), [first, second] = task.steps.filter(step => step.connect);
     const after = apply(definition, placed, task.round, first!);
-    expect(wiredUp(now(definition, after, task.round), first!.wire!)).toBe(true);
-    expect(wiredUp(now(definition, after, task.round), second!.wire!)).toBe(false);
+    expect(connected(after, first!.connect!)).toBe(true); expect(connected(after, second!.connect!)).toBe(false);
   });
 });
 
@@ -87,7 +89,7 @@ describe('帮我做这一步：做什么', () => {
   });
   it('四关每一步都有替做：除了只写字的步骤，没有哪一步按了没反应', () => {
     for (const [guide] of LEVELS) for (const task of guide.tasks) for (const step of [...task.steps, ...guide.repairs]) {
-      if (!step.done && !step.wire && !step.trial && !step.look) continue;
+      if (!step.done && !step.wire && !step.connect && !step.trial && !step.look) continue;
       expect(sessionHelp(step), `${guide.levelId} ${task.title} ${step.id}`).not.toBeNull();
     }
   });

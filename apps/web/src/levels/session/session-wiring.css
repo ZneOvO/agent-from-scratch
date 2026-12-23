@@ -1,0 +1,41 @@
+/* 会话关的接线页铺满整页：画布在底下，引导浮在右边，和前四关一样（session-canvas-spec.md 第四节）。 */
+.session-wiring { position:absolute; inset:0; display:flex; flex-direction:column; }
+.session-wiring > .teaching-canvas { flex:1; min-height:0; }
+.session-body.on-canvas { position:relative; display:block; padding:0; overflow:hidden; }
+.session-body.on-canvas > .session-center { position:absolute; inset:0; border:0; border-radius:0; box-shadow:none; }
+.session-body.on-canvas .session-tab-content { position:relative; overflow:hidden; }
+/* 引导栏本身不挡鼠标，卡片以外照样能拖画布；引导有多少字就多高。宽度和 rail-inset.ts 是同一个算法。 */
+.session-body.on-canvas > .guide-rail { position:absolute; z-index:5; top:0; right:0; bottom:0; box-sizing:border-box; width:calc(clamp(300px,26vw,360px) + 12px); margin:0; padding:12px 12px 12px 0; pointer-events:none; }
+.session-body.on-canvas > .guide-rail > * { pointer-events:auto; }
+.session-body.on-canvas > .guide-rail > .guide-card, .session-body.on-canvas > .guide-rail > .guide-card > .guide-body { flex:0 1 auto; }
+.session-body.on-canvas > .guide-rail > .guide-card:has(.guide-lookup-panel) { flex:1 1 auto; }
+.guide-stuck { margin-top:8px; }
+.guide-stuck ul { margin:2px 0 8px; padding:0; list-style:none; }
+.guide-stuck p { margin:0; }
+.guide-rail .guide-stuck li > .guide-link { margin:0; padding:0; }
+.guide-stuck > button { margin-top:8px; }
+/* 看那次运行用的方案：顶上一条，画布在它下面。 */
+.session-inspected { position:absolute; inset:0; display:flex; flex-direction:column; }
+.session-inspected > header { display:flex; align-items:center; gap:10px; flex:none; padding:8px 14px; border-bottom:1px solid var(--line); background:var(--warning-soft); color:var(--warning-ink); font-size:13px; }
+.session-inspected > header strong { margin-right:auto; }
+.session-inspected > div { position:relative; flex:1; min-height:0; }
+/* 通过的方案：看卡片的宽度不够，这一块放宽，别的照旧。 */
+.session-work:has(.session-passed-canvas) { max-width:none; }
+.session-work:has(.session-passed-canvas) > :not(:has(.session-passed-canvas)) { max-width:836px; }
+.session-passed-canvas { position:relative; height:520px; margin-top:8px; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-lg); }
+/* 三个标签页在顶栏里。 */
+.session-bar-tabs { display:flex; align-self:stretch; align-items:stretch; gap:2px; flex:none; margin:0 6px; }
+.session-bar-tabs button { position:relative; height:auto; min-height:0; padding:0 14px; border:0; border-radius:0; background:none; color:var(--ink-muted); font-size:13px; white-space:nowrap; }
+.session-bar-tabs button:hover { background:none; color:var(--ink); }
+.session-bar-tabs button[aria-selected=true] { color:var(--accent); font-weight:600; }
+.session-bar-tabs button[aria-selected=true]::after { content:""; position:absolute; right:10px; bottom:0; left:10px; height:2px; border-radius:2px 2px 0 0; background:var(--accent); }
+/* 正在跑、画布上有东西可看：“接线”两个字旁边亮一个点。 */
+.session-bar-tabs i { position:absolute; top:10px; right:4px; width:7px; height:7px; border-radius:50%; background:var(--accent); }
+/* 浮一下就走的提示。 */
+.session-workspace:has(> .session-toast) { position:relative; }
+.session-toast { position:absolute; z-index:7; top:14px; right:0; left:0; display:flex; justify-content:center; pointer-events:none; }
+.session-card-problems { margin:0 0 14px; padding:10px 14px; border-radius:var(--radius-md); background:var(--danger-soft); color:var(--danger-ink); }
+.session-card-problems ul { margin:4px 0 0; padding-left:18px; }
+.session-card-text { margin:0 0 14px; }
+.session-card-text h3 { margin:0 0 4px; font-size:13px; }
+.session-card-text p { white-space:pre-wrap; }

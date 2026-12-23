@@ -18,12 +18,11 @@ export const SESSION_COMPONENTS: readonly TeachingComponent[] = [
 ];
 const Empty = z.strictObject({});
 export const SessionControlConfig = z.strictObject({ flow: FlowSpecSchema, resultNodeId: IdSchema }).superRefine((config, ctx) => {
-  const supported = ['messages.build', 'llm.call', 'tools.requests', 'tools.execute', 'messages.appendToolResults', 'state.write', 'branch', 'finish', 'session.load', 'session.save', 'session.takeSupplements', 'session.readSupplements', 'session.nextTask'];
-  const canvasSupported = ['input.current', 'input.history', 'system.prompt', 'tools.define', 'history.read', 'branch.tools', 'round.context', 'round.append'];
+  const supported = ['messages.build', 'llm.call', 'state.write', 'branch', 'finish', 'session.load', 'session.save', 'session.readSupplements', 'session.nextTask'];
+  const canvasSupported = ['input.current', 'input.history', 'system.prompt', 'tools.define', 'tools.execute', 'history.read', 'branch.tools', 'round.context', 'round.append'];
   if (config.flow.nodes.some(node => !supported.includes(node.kind) && !(canvasSupported.includes(node.kind) && node.version === CANVAS_VERSION)) || config.flow.nodes.find(node => node.id === config.resultNodeId)?.kind !== 'finish') ctx.addIssue({ code: 'custom', message: 'SESSION_CONTROL_FLOW: supported primitives and actual finish required' });
-  // 读取补充有新旧两个，有哪个都算。
-  const has = (...kinds: string[]) => config.flow.nodes.some(node => kinds.includes(node.kind) && node.version === SESSION_CONTROL_VERSION);
-  if (!has('session.load') || !has('session.save') || !has('session.takeSupplements', 'session.readSupplements') || !has('session.nextTask')) ctx.addIssue({ code: 'custom', message: 'SESSION_CONTROL_COMPONENT: reward must include every session primitive' });
+  const has = (kind: string) => config.flow.nodes.some(node => node.kind === kind && node.version === SESSION_CONTROL_VERSION);
+  if (!has('session.load') || !has('session.save') || !has('session.readSupplements') || !has('session.nextTask')) ctx.addIssue({ code: 'custom', message: 'SESSION_CONTROL_COMPONENT: reward must include every session primitive' });
 });
 function session(context: CapabilityContext) {
   if (!context.session) throw Object.assign(new Error('Controlled session handle required'), { diagnostic: { code: 'SESSION_PORT_REQUIRED', source: 'configuration', severity: 'error', message: 'Session capability requires the platform run-scoped port.', path: [], retryable: false } });
@@ -48,9 +47,8 @@ export function registration(id: string, title: string, inputs: Port[], outputs:
 export function sessionRegistrations(): CapabilityRegistration[] {
   const load = registration('session.load', '载入所选会话完整历史', [], [['history', 'messages', true, z.array(MessageSchema)], ['head', 'json', true, SessionHistorySchema]], async (_config, _inputs, context) => { const head = await session(context).load(); return step({ history: head.messages, head }); });
   const save = registration('session.save', '持久保存完整问答或完整工具组', [['response', 'modelResponse', true, ModelResponseSchema], ['results', 'toolResults', false, z.array(ToolResultSchema)]], [['acknowledgement', 'json', true, SaveAcknowledgementSchema], ['revision', 'number', true, z.number().int().positive()]], async (_config, inputs, context) => { const acknowledgement = await session(context).save(ModelResponseSchema.parse(inputs.response), inputs.results === undefined ? undefined : z.array(ToolResultSchema).parse(inputs.results)); return step({ acknowledgement, revision: acknowledgement.revision }); });
-  const take = registration('session.takeSupplements', '在完整响应及工具批次后消费补充', [['messages', 'messages', true, z.array(MessageSchema)], ['response', 'modelResponse', true, ModelResponseSchema]], [['messages', 'messages', true, z.array(MessageSchema)], ['inputs', 'json', true, z.array(SessionInputSchema)], ['consumption', 'json', true, InputConsumptionSchema]], async (_config, inputs, context) => { const output = await session(context).takeSupplements(z.array(MessageSchema).parse(inputs.messages), ModelResponseSchema.parse(inputs.response)); return step(output, output.inputs.length ? 'supplements' : 'empty'); }, ['supplements', 'empty']);
-  // 新的读取补充：什么都不用接，自己看她刚说完那段以后客人补了什么。交出来的单独算一种（supplements），只有“更新本轮上下文”收得下。
-  // 旧的 session.takeSupplements 收整叠消息、交回整叠，关卡里已经没人用了，和老形状一起在第 4 步删。出口不能和口同名，画布上分不清。
+  // 读取补充：什么都不用接，自己看她刚说完那段以后客人补了什么。交出来的单独算一种（supplements），只有“更新本轮上下文”收得下。
+  // 出口不能和口同名，画布上分不清。
   const read = registration('session.readSupplements', '看客人刚补了什么', [], [['supplements', 'supplements', true, z.array(MessageSchema)], ['inputs', 'json', true, z.array(SessionInputSchema)], ['consumption', 'json', true, InputConsumptionSchema]], async (_config, _inputs, context) => { const output = await session(context).readSupplements(); return step(output, output.inputs.length ? 'take' : 'empty'); }, ['take', 'empty']);
   const next = registration('session.nextTask', '正常完成且保存确认后产生接续意图', [['response', 'modelResponse', true, ModelResponseSchema]], [['intent', 'json', true, NextTaskIntentSchema.nullable()]], async (_config, inputs, context) => { const intent = await session(context).nextTask(ModelResponseSchema.parse(inputs.response)); return step({ intent }, intent ? 'task' : 'empty'); }, ['task', 'empty']);
   const control = registration('session.control', '实际通过的会话与运行控制（可展开）', [], [['result', 'json', true, JsonValueSchema]], () => step({ result: null }, 'done'), ['done']);
@@ -58,5 +56,5 @@ export function sessionRegistrations(): CapabilityRegistration[] {
   control.configValidator = { safeParse(value) { const result = SessionControlConfig.safeParse(value); return result.success ? JsonObjectSchema.safeParse(value) : result; } };
   delete control.execute;
   control.expand = raw => { const config = SessionControlConfig.parse(raw); return { flow: structuredClone(config.flow), inputTargets: {}, outputSources: { result: { nodeId: config.resultNodeId, port: 'result' } }, exitSources: { done: [{ nodeId: config.resultNodeId, exit: 'done' }] } }; };
-  return [load, save, take, read, next, control];
+  return [load, save, read, next, control];
 }

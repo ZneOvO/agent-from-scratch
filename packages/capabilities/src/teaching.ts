@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { CANVAS_VERSION, PERMISSION_COMPONENT, ROSTER_COMPONENT, MessageSchema, ModelResponseSchema, ToolDeclarationSchema, ToolResultSchema } from '@agent-learning/contracts';
 import type { CanvasGraph, CanvasEdge, CanvasPort, TeachingComponent, CapabilityRegistration } from '@agent-learning/contracts';
 import { ModelConfig, EmptyConfig, LoopToolsConfig, StateConfig } from './schema';
-import { buildMessages, extractLoopRequests } from './primitives';
+import { buildMessages, checkResponse } from './primitives';
 import { ROUND_COMPONENTS } from './round';
 import { SESSION_COMPONENTS } from './session';
 
@@ -15,7 +15,7 @@ const control = [input('enter', 'control'), output('next', 'control')];
  * （packages/authoring 的“排数据组件”）。其余的组件都是“做事的”，执行线只接它们。画布和会话页共用这一张单子。
  */
 export const DATA_ONLY_KINDS: readonly string[] = Object.freeze([
-  'input.current', 'input.history', 'system.prompt', 'messages.build', 'tools.define', 'messages.appendToolResults', 'tools.requests',
+  'input.current', 'input.history', 'system.prompt', 'messages.build', 'tools.define',
   'round.context', 'session.load', 'context.read', 'context.split', 'skills.list', 'memory.notes', PERMISSION_COMPONENT.kind, ROSTER_COMPONENT.kind
 ]);
 export const isDataOnlyKind = (kind: string): boolean => DATA_ONLY_KINDS.includes(kind);
@@ -108,18 +108,13 @@ export function teachingRegistrations(primitive: (id: string, title: string, con
     create('llm.call', '调用模型一次（消息或单轮文本）', CanvasModelConfig, [['messages', 'messages', false, messages], ['text', 'string', false, z.string()], ['tools', 'json', false, z.array(ToolDeclarationSchema)]], [['text', 'string', true, z.string()], ['response', 'modelResponse', true, ModelResponseSchema], ['toolRequests', 'modelResponse', true, ModelResponseSchema]], async (config, inputs, ctx) => {
       if ((inputs.messages === undefined) === (inputs.text === undefined)) throw new Error('LLM_INPUT_EXCLUSIVE');
       const model = CanvasModelConfig.parse(config);
-      const response = ModelResponseSchema.parse(await ctx.model.callModel({ ...model, messages: inputs.messages === undefined ? [{ role: 'user', content: z.string().parse(inputs.text) }] : messages.parse(inputs.messages), tools: inputs.tools === undefined ? [] : z.array(ToolDeclarationSchema).parse(inputs.tools) }));
-      await extractLoopRequests({}, { response: JSON.parse(JSON.stringify(response)) }, ctx);
+      const response = checkResponse(await ctx.model.callModel({ ...model, messages: inputs.messages === undefined ? [{ role: 'user', content: z.string().parse(inputs.text) }] : messages.parse(inputs.messages), tools: inputs.tools === undefined ? [] : z.array(ToolDeclarationSchema).parse(inputs.tools) }));
       return { outputs: { text: response.message.content ?? '', response: JSON.parse(JSON.stringify(response)), toolRequests: JSON.parse(JSON.stringify(response)) }, exit: 'next', stateChanges: [] };
     }),
     create('tools.execute', '执行带模型响应身份的完整请求', LoopToolsConfig, [['toolRequests', 'modelResponse', true, ModelResponseSchema]], [['results', 'toolResults', true, results]], async (config, inputs, ctx) => {
       const response = ModelResponseSchema.parse(inputs.toolRequests), tools = LoopToolsConfig.parse(config);
       if (!ctx.tools.executeBatch) throw new Error('TOOL_BATCH_HANDLE');
       return { outputs: { results: JSON.parse(JSON.stringify(await ctx.tools.executeBatch(response, response.message.tool_calls, tools.bindings))) }, exit: 'next', stateChanges: [] };
-    }),
-    create('messages.appendToolResults', '这一圈新增的几条消息', EmptyConfig, [['response', 'modelResponse', true, ModelResponseSchema], ['results', 'toolResults', true, results]], [['messages', 'messages', true, messages]], (_config, inputs, ctx) => {
-      if (!ctx.tools.appendResults) throw new Error('TOOL_APPEND_HANDLE');
-      return { outputs: { messages: JSON.parse(JSON.stringify(ctx.tools.appendResults(ModelResponseSchema.parse(inputs.response), results.parse(inputs.results)))) }, exit: 'next', stateChanges: [] };
     }),
     create('history.read', '读取显式循环历史', StateConfig, [['messages', 'messages', true, messages]], [['messages', 'messages', true, messages]], pass),
     create('branch.tools', '是否有工具请求', EmptyConfig, [['toolRequests', 'modelResponse', true, ModelResponseSchema]], [], (_config, inputs) => ({ outputs: {}, exit: (ModelResponseSchema.parse(inputs.toolRequests).message.tool_calls?.length ?? 0) > 0 ? 'true' : 'false', stateChanges: [] }), ['true', 'false'])

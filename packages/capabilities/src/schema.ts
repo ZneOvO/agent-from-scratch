@@ -1,24 +1,14 @@
 import { z } from 'zod';
-import { FlowSpecSchema, JsonSchemaSchema, JsonValueSchema, IdSchema, PredicateSchema, ToolDeclarationSchema, ToolExecutionBindingSchema } from '@agent-learning/contracts';
+import { JsonValueSchema, IdSchema, PredicateSchema, ToolDeclarationSchema, ToolExecutionBindingSchema } from '@agent-learning/contracts';
 import type { JsonSchema, JsonValue } from '@agent-learning/contracts';
 
 export const MessagesConfig = z.strictObject({ mode: z.enum(['provided', 'compose']), autoHistory: z.boolean() });
 export const ModelConfig = z.strictObject({ bindingId: IdSchema, maxOutputTokens: z.number().int().positive(), tools: z.array(ToolDeclarationSchema), requiredCapabilities: z.array(z.enum(['streaming', 'toolCalls', 'jsonOutput'])) });
-export const ToolsConfig = z.strictObject({ bindings: z.array(z.strictObject({ name: IdSchema, bindingId: IdSchema, parameters: JsonSchemaSchema })) }).superRefine((config, ctx) => {
-  if (new Set(config.bindings.map(binding => binding.name)).size !== config.bindings.length) ctx.addIssue({ code: 'custom', path: ['bindings'], message: 'Tool names must be unique' });
-});
 export const StateConfig = z.strictObject({ key: IdSchema, operation: z.enum(['set', 'append', 'delete']) });
 export const BranchConfig = z.strictObject({ predicate: PredicateSchema }).refine(config => config.predicate.input === 'value', { path: ['predicate', 'input'], message: 'Predicate input must name the value port' });
 export const EmptyConfig = z.strictObject({});
 export const ConversationConfig = z.strictObject({ messages: MessagesConfig, model: ModelConfig });
 export const LoopToolsConfig = z.strictObject({ bindings: z.array(ToolExecutionBindingSchema) }).refine(config => new Set(config.bindings.map(binding => binding.name)).size === config.bindings.length, { path: ['bindings'], message: 'Tool names must be unique' });
-export const ToolLoopConfig = z.strictObject({ flow: FlowSpecSchema, resultNodeId: IdSchema }).superRefine((config, ctx) => {
-  const result = config.flow.nodes.find(node => node.id === config.resultNodeId);
-  if (result?.kind !== 'finish') ctx.addIssue({ code: 'custom', path: ['resultNodeId'], message: 'Result must identify the actual finish node' });
-  if (config.flow.nodes.some(node => !['messages.build', 'llm.call', 'tools.requests', 'tools.execute', 'messages.appendToolResults', 'state.write', 'branch', 'finish'].includes(node.kind))) ctx.addIssue({ code: 'custom', path: ['flow'], message: 'Tool loop must contain supported primitives' });
-  if (!config.flow.nodes.some(node => node.kind === 'tools.execute' && node.version === '1.1.0') || !config.flow.nodes.some(node => node.kind === 'messages.appendToolResults' && node.version === '1.1.0') || !config.flow.nodes.some(node => node.kind === 'tools.requests' && node.version === '1.1.0')) ctx.addIssue({ code: 'custom', path: ['flow'], message: 'Tool loop requires the versioned request, execution and append primitives' });
-});
-
 /** Validator for the explicitly supported, declarative JSON Schema subset. No coercion or scripts. */
 export function matchesSchema(value: JsonValue, schema: JsonSchema): boolean {
   if (schema.anyOf && !schema.anyOf.some(option => matchesSchema(value, option))) return false;

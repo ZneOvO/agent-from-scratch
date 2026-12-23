@@ -1,0 +1,58 @@
+// 会话关新画布上接线的一步：卡住了列什么、亮哪一对、点了运行说哪张卡不对。细案 session-canvas-spec.md 第五节、第六节。
+import { describe, expect, it } from 'vitest';
+import type { SolutionSpec } from '@agent-learning/contracts';
+import { fixtureCanvas } from '../../../../../tests/fixtures/canvas';
+import { compileRoundSession, rewire, roundLoopSolution, roundSessionSolution } from '../../../../../tests/fixtures/round/loop';
+import type { Rewire } from '../../../../../tests/fixtures/round/loop';
+import { connected, finished, wiringGap } from './wiring-help';
+import { wiringProblems } from './wiring-problems';
+
+const card = (id: string, kind: string) => kind === 'round.append' ? { id, kind, version: '2.0.0', config: { key: 'canvas/round/round', operation: 'append' }, inputs: {} } : { id, kind, version: '1.0.0', config: {}, inputs: {} };
+const put = (solution: SolutionSpec, ...cards: [string, string][]) => rewire(solution, ({ flow }) => { flow.nodes.push(...cards.map(([id, kind]) => card(id, kind))); });
+const pair = (gap: ReturnType<typeof wiringGap>) => gap?.next && `${gap.next.from.nodeId}.${gap.next.from.port} → ${gap.next.to.nodeId}.${gap.next.to.port}`;
+
+describe('卡住了', () => {
+  it('还没拿：说组件箱里有哪种没拿；拿了：列它空着的口。工具结果不在里面，回信那条路上它本来就空着', () => {
+    expect(wiringGap(roundLoopSolution(), 'save-tool')).toEqual({ loose: [], missing: ['session.save'], next: null });
+    expect(wiringGap(put(roundLoopSolution(), ['mine', 'session.save']), 'save-tool')).toMatchObject({ missing: [], loose: [{ nodeId: 'mine', kind: 'session.save', ports: ['enter', 'response', 'next'] }] });
+    expect(wiringGap(roundSessionSolution(3), 'take-tool')!.missing).toEqual(expect.arrayContaining(['round.append', 'session.readSupplements'])); expect(wiringGap(put(roundSessionSolution(3), ['read', 'session.readSupplements']), 'take-tool')!.missing).toEqual(['round.append']);
+  });
+  it('照着亮的一对一对接，正好接完；先经过这张卡，再接数据，最后接往哪走；拿的是随机编号也一样', () => {
+    for (const [solution, step, cards, first] of [[roundLoopSolution(), 'save-tool', [['s-1', 'session.save']], 'got.next → s-1.enter'], [roundSessionSolution(2), 'load', [['l-1', 'session.load']], 'l-1.history → compose.history'], [roundSessionSolution(3), 'take-answer', [['r-1', 'session.readSupplements'], ['u-1', 'round.append']], 'session-save-answer.next → r-1.enter'], [roundSessionSolution(4), 'next', [['n-1', 'session.nextTask']], 'session-read-answer.empty → n-1.enter']] as const) {
+      let now = put(solution, ...cards.map(([id, kind]) => [id, kind] as [string, string])); const lit: string[] = [];
+      for (let gap = wiringGap(now, step); gap?.next; gap = wiringGap(now, step)) {
+        lit.push(pair(gap)!); expect(lit.length).toBeLessThan(9); const { from, to } = gap.next;
+        now = rewire(now, ({ to: link, input }) => { const inner = { initial: 'history/init', enter: 'history/init', update: 'history/update', repeat: 'history/update' }[to.port]; if (['next', 'true', 'false', 'take', 'empty', 'task'].includes(from.port)) link(from.nodeId!, from.port, to.nodeId === 'history' ? inner! : to.nodeId!); else input(to.nodeId!, to.port, { nodeId: from.nodeId!, port: from.port }); });
+      }
+      expect(lit[0], step).toBe(first); expect(connected(now, step), `${step}：${lit.join('，')}`).toBe(true); expect(now.agents[0]!.flow.nodes).toHaveLength(solution.agents[0]!.flow.nodes.length + cards.length); expect(compileRoundSession(now).compiled.ok, step).toBe(true);
+    }
+  });
+  it('口都接上了，可是接错了地方：亮的是该接的那一对，不叫人再拿一张', () => {
+    const astray = rewire(roundSessionSolution(2), ({ to }) => to('session-save-tool', 'next', 'history/init')); expect(wiringGap(astray, 'save-tool')).toMatchObject({ loose: [], missing: [], next: { from: { nodeId: 'session-save-tool', port: 'next' }, to: { nodeId: 'history', port: 'repeat' } } });
+    const skipped = rewire(roundSessionSolution(4), ({ to }) => to('session-read-tool', 'take', 'history/update')); expect(wiringGap(skipped, 'take-tool')).toMatchObject({ missing: [], next: { from: { nodeId: 'session-read-tool', port: 'take' }, to: { nodeId: 'round-append-tool', port: 'enter' } } });
+  });
+  it('第四关的那一圈断了：照第四关的画布接回去，自己接好过的几步还在', () => {
+    const before = fixtureCanvas('build-loop'), cut = rewire(roundSessionSolution(5), ({ flow }) => { flow.edges = flow.edges.filter(edge => edge.from !== 'call'); });
+    // 只断了一根、还没接到别处的，当他正接到一半，不算断；点运行会标红。
+    expect(connected(cut, 'loop')).toBe(true); expect(pair(wiringGap(cut, 'loop', before))).toBe('call.next → said.enter');
+    const crossed = rewire(roundSessionSolution(5), ({ to }) => { to('call', 'next', 'predicate'); to('got', 'next', 'said'); to('said', 'next', 'session-save-tool'); });
+    expect(connected(crossed, 'loop')).toBe(false);
+    for (const broken of [cut, crossed]) { const mended = finished(broken, 'loop', before); expect(connected(mended, 'loop')).toBe(true); expect(connected(mended, ['save-tool', 'save-answer', 'load', 'take-tool', 'take-answer', 'next'])).toBe(true); expect(compileRoundSession(mended).compiled.ok).toBe(true); }
+  });
+});
+
+describe('点了运行，哪张卡不对', () => {
+  const told = (round: number, change: (wires: Rewire) => void) => { const solution = rewire(roundSessionSolution(round), change), { compiled } = compileRoundSession(solution); expect(compiled.ok).toBe(false); return wiringProblems(solution, compiled.diagnostics).map(item => `${item.nodeId}：${item.message}`); };
+  it('只标根上的那一处，用学习者的话说', () => {
+    expect(told(2, ({ to }) => to('session-save-tool', 'next', 'history/init'))).toEqual(['session-save-tool：“继续”接到了循环历史的“进入”，新添的几条没人收走。要再转一圈，接循环历史的“再次执行”。']);
+    expect(told(2, ({ to }) => to('session-save-tool', 'next', 'call'))).toEqual(['session-save-tool：“继续”接到了 LLM Call，新添的几条没人收走。要再转一圈，接循环历史的“再次执行”。']);
+    expect(told(2, ({ input }) => input('session-save-answer', 'results', { nodeId: 'tool', port: 'results' }))).toEqual(['session-save-answer：走到这里的路上没去取资料，没有工具结果。去掉这根线。']);
+    expect(told(2, ({ to, drop }) => { drop('session-save-answer'); to('predicate', 'false', 'session-save-tool'); })).toEqual(['session-save-tool：两条路都走到这张，没去取资料的那条路上没有工具结果。一条路用一张，再拿一张。']);
+    expect(told(4, ({ to, drop }) => { drop('round-append-answer'); to('session-read-answer', 'take', 'round-append-tool'); })).toEqual(['round-append-tool：有的路走到这张，没经过给它“补充内容”的那张“读取补充”。一处用一张“更新本轮上下文”，再拿一张。']);
+  });
+  it('还没点运行，接错了也不标', () => { expect(wiringProblems(rewire(roundSessionSolution(2), ({ to }) => to('session-save-tool', 'next', 'history/init')), [])).toEqual([]); });
+  it('没接全的，说哪个口空着', () => {
+    expect(told(2, ({ input }) => input('session-save-tool', 'response', null))).toEqual([expect.stringContaining('“原始响应”还没接线')]);
+    expect(told(4, ({ flow }) => { flow.edges = flow.edges.filter(edge => edge.from !== 'session-read-tool' || edge.exit !== 'take'); })).toEqual([expect.stringContaining('“有补充”还没接到下一个组件')]);
+  });
+});

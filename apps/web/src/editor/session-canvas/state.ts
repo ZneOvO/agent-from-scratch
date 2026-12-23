@@ -6,7 +6,7 @@ import type { QuantityLimits } from '../../../../../packages/capabilities/src';
 import type { Port } from '../loop/adapter';
 import type { WiringScope } from '../session/adapter';
 import { projectNodes } from '../sharedcanvas/geometry';
-import { arrangeCanvas, availablePosition } from '../sharedcanvas/layout';
+import { arrangeCanvas, availablePosition, FLOW_GAP } from '../sharedcanvas/layout';
 import { preservedCanvasFromSession } from '../sharedcanvas/session-adapter';
 import { foldSession } from './fold';
 
@@ -44,14 +44,17 @@ export function openSessionCanvas(solution: DraftSolution, editor: Pick<EditorSt
   const state: CanvasEditorState = saved.success ? saved.data : before ? { ...fresh, positions: before.positions, displayNames: before.displayNames, ...(before.groups ? { groups: before.groups } : {}) } : { ...fresh, positions: {}, displayNames: {} };
   return { ...state, positions: settle(graph, state) };
 }
-function settle(graph: CanvasGraph, { positions, displayNames }: CanvasEditorState): CanvasEditorState['positions'] {
+/** 没有位置的卡找地方放：挨着连着它的那张，在线走的方向上；谁也没连，就放到最底下。 */
+export function settle(graph: CanvasGraph, { positions, displayNames }: Pick<CanvasEditorState, 'positions' | 'displayNames'>): CanvasEditorState['positions'] {
   const shapes = projectNodes(graph, displayNames), result = { ...positions }, placed = () => ({ ...graph, nodes: graph.nodes.filter(node => result[node.id]) });
   if (!placed().nodes.length) return arrangeCanvas(graph, {}, shapes);
   for (const node of graph.nodes) {
     const component = teachingComponent(node.kind, CANVAS_VERSION);
     if (result[node.id]) continue;
-    const now = placed().nodes.map(item => ({ ...result[item.id]!, ...shapes.get(item.id)! })), origin = { x: Math.min(...now.map(box => box.x)), y: Math.max(...now.map(box => box.y + box.height)) + 60 };
-    result[node.id] = availablePosition(placed(), result, component ?? { kind: node.kind, version: CANVAS_VERSION, title: node.kind, minimumLevel: 5, ports: [] }, origin, shapes, shapes.get(node.id)!);
+    const now = placed().nodes.map(item => ({ id: item.id, ...result[item.id]!, ...shapes.get(item.id)! })), box = (id: string) => now.find(item => item.id === id), own = shapes.get(node.id)!;
+    const before = graph.edges.filter(edge => edge.to.nodeId === node.id).map(edge => box(edge.from.nodeId)).find(Boolean), after = graph.edges.filter(edge => edge.from.nodeId === node.id).map(edge => box(edge.to.nodeId)).find(Boolean);
+    const origin = before ? { x: before.x + before.width + FLOW_GAP, y: before.y } : after ? { x: after.x - own.width - FLOW_GAP, y: after.y } : { x: Math.min(...now.map(item => item.x)), y: Math.max(...now.map(item => item.y + item.height)) + 60 };
+    result[node.id] = availablePosition(placed(), result, component ?? { kind: node.kind, version: CANVAS_VERSION, title: node.kind, minimumLevel: 5, ports: [] }, origin, shapes, own);
   }
   return result;
 }

@@ -44,6 +44,21 @@ export interface SessionGuideRailProps {
   /** 再打开这个任务的完成页（中心弹窗）。做完、有完成页的任务才给。 */
   reopenDone?(): void;
   replayOpening(): void;
+  /** 新画布上接线的一步：点开“卡住了”，还差什么。不在接线、算不出来，是 null。 */
+  stuck?: StuckWiring | null;
+  /** 引导收起、展开时说一声：画布好知道右边盖住多宽。 */
+  onHidden?(hidden: boolean): void;
+}
+/** “卡住了”一层一层给：断在哪（步骤上写好的一句）、还空着的口、再点一下才亮（session-canvas-spec.md 第五节）。 */
+export interface StuckWiring {
+  readonly loose: readonly { readonly id: string; readonly name: string; readonly ports: string }[];
+  /** 组件箱里还有没拿的。 */
+  readonly missing: readonly string[];
+  /** 手上的卡还有没接对的口，亮得出来。 */
+  readonly next: boolean;
+  readonly lit: boolean;
+  light(): void;
+  locate(id: string): void;
 }
 
 /** 右侧一栏的引导，可以整个收起。 */
@@ -51,6 +66,7 @@ export function SessionGuideRail(p: SessionGuideRailProps) {
   const [hidden, setHidden] = useState(storedHidden), [missed, setMissed] = useState(false);
   const { view } = p, step = view.steps[view.at]?.step;
   const hide = (value: boolean) => { setHidden(value); setMissed(false); try { globalThis.localStorage.setItem(HIDDEN_KEY, value ? '1' : '0'); } catch { /* 记不住就只在这次打开期间有效。 */ } };
+  useEffect(() => { p.onHidden?.(hidden); }, [hidden]);
   // 收起来的时候做完了一个任务，小标签上亮一个点。
   const news = view.complete ? `done-${view.number}` : '';
   useEffect(() => { if (hidden && news) setMissed(true); }, [news]);
@@ -90,7 +106,7 @@ function GuideBody(p: SessionGuideRailProps) {
     {looking ? <PastTask task={looking} back={() => setPast(null)} /> : <>
       <h3>{view.task.title}{view.task.intro && !view.complete && <button type="button" className="guide-link guide-skip" disabled={p.busy} onClick={p.skipIntro}>{view.task.intro.skip}</button>}</h3>
       {view.complete && <Finished task={view.task} name={view.name} last={last} next={tasks[view.number]} blocked={p.blocked} busy={p.busy} go={p.next} delivery={() => p.go('delivery')} reopen={p.reopenDone} />}
-      <p className="guide-teach">{named(view.teach)}</p>
+      <Teach text={named(view.teach)} />
       {view.seen && <p className="guide-teach session-guide-seen">{named(view.seen)}</p>}
       <ol className="guide-steps">{view.steps.map(({ step, done, hint, said, trouble }, index) => {
         const now = index === view.at;
@@ -107,6 +123,17 @@ function GuideBody(p: SessionGuideRailProps) {
   </div>;
 }
 
+/** 任务开头的话，换行就是分段。 */
+const Teach = ({ text }: { text: string }) => <div className="guide-teach">{text.split('\n').map(line => <p key={line}>{line}</p>)}</div>;
+/** 还差什么，点名字跳过去；再点才把该接的口亮出来。 */
+function Stuck({ loose, missing, next, lit, light, locate }: StuckWiring) {
+  return <div className="guide-stuck">
+    {loose.length > 0 && <><p>还空着的口：</p><ul>{loose.map(item => <li key={item.id}><button type="button" className="guide-link" title="在画布上找到它" onClick={() => locate(item.id)}>{item.name}</button>：{item.ports}</li>)}</ul></>}
+    {missing.length > 0 && <p>组件箱里还有没拿的：{missing.join('、')}。</p>}
+    {!loose.length && !missing.length && next && <p>还差一处：可能是漏了一根，也可能是接错了地方。</p>}
+    {next && <button type="button" aria-pressed={lit} onClick={light}>{lit ? '不亮了' : '把该接的口亮出来'}</button>}
+  </div>;
+}
 function StepNow({ step, hint, trouble, ...p }: SessionGuideRailProps & { step: SessionGuideStep; hint: string; trouble: string | null }) {
   const named = useNamed(), skippable = Boolean(step.trial || step.skippable);
   const go = step.go && step.go !== p.page ? step.go : null, compare = step.look === 'compare', finish = step.id === 'finish' && p.view.number === p.level.tasks.length;
@@ -114,7 +141,7 @@ function StepNow({ step, hint, trouble, ...p }: SessionGuideRailProps & { step: 
   return <>
     {hint && <p>{named(hint)}</p>}
     {step.trial && <p className="session-guide-free">这一次不核对，跑出什么样都行。</p>}
-    {trouble && <details><summary>卡住了</summary><p>{named(trouble)}</p></details>}
+    {(trouble || p.stuck) && <details><summary>卡住了</summary>{trouble && <p>{named(trouble)}</p>}{p.stuck && <Stuck {...p.stuck} />}</details>}
     {step.more && <details><summary>{step.more[0]}</summary><p>{named(step.more[1])}</p></details>}
     {(go || compare || finish || sight || skippable || p.help) && <div className="guide-step-actions">
       {p.help && <button type="button" className="guide-help" disabled={p.help.busy} onClick={p.help.run}>帮我做这一步</button>}
@@ -137,5 +164,5 @@ function Finished({ task, name, last, next, blocked, busy, go, delivery, reopen 
 }
 function PastTask({ task, back }: { task: SessionGuideTask; back(): void }) {
   const named = useNamed();
-  return <><h3>{task.title}</h3><p className="guide-teach">{named(task.after ?? task.teach)}</p>{task.learned && <p className="guide-teach"><b>学到了：</b>{task.learned}</p>}<button type="button" onClick={back}>回到现在的任务</button></>;
+  return <><h3>{task.title}</h3><Teach text={named(task.after ?? task.teach)} />{task.learned && <p className="guide-teach"><b>学到了：</b>{task.learned}</p>}<button type="button" onClick={back}>回到现在的任务</button></>;
 }

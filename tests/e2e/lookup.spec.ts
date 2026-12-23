@@ -10,7 +10,7 @@ const box = async (page: Page, selector: string) => (await page.locator(selector
 
 for (const { name, id, address, ready, groups } of [
   { name: '第一关', id: 'level-1', address: '/?demo=connect-model', ready: (page: Page) => page.getByText('这是演示', { exact: true }), groups: ['常见的词', '接上模型', '花钱和 token', '画布和组件'] },
-  { name: '第五关', id: 'level-5', address: '/?demo=session-control', ready: (page: Page) => page.getByRole('region', { name: '第五关工作区' }), groups: ['这一关', '接上模型', '花钱和 token', '组件'] },
+  { name: '第五关', id: 'level-5', address: '/?demo=session-control', ready: (page: Page) => page.getByRole('region', { name: '第五关工作区' }), groups: ['这一关', '接上模型', '花钱和 token', '画布和组件'] },
 ]) {
   test(`${name}的随手查：一页盖住引导，目录分组，翻到一条再翻回来；“重看开场”在旁边`, async ({ page }) => {
     await page.goto(address); await expect(ready(page)).toBeVisible({ timeout: 60_000 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { VERSIONS, TOOL_LOOP_FIXED_LIMITS } from '@agent-learning/contracts';
 import { compile } from '../../authoring/src';
 import { createCapabilityRegistry } from '../../capabilities/src';
-import { buildLoopRewardTemplate, importCallToolsToBuildLoop, callToolsLevel, BUILD_LOOP_PROMPTS, FORWARDING, LOOP_LETTERS, RENEWAL_LETTER, buildLoopInput, buildLoopInputProblem, buildLoopLevel, buildLoopRules, buildLoopSkeleton, forwardingLetterText, getCourse, knowledgeCardsForDisplay, parseKnowledgeCards } from '../src';
+import { importCallToolsToBuildLoop, callToolsLevel, BUILD_LOOP_PROMPTS, FORWARDING, LOOP_LETTERS, RENEWAL_LETTER, buildLoopInput, buildLoopInputProblem, buildLoopLevel, buildLoopRules, buildLoopSkeleton, forwardingLetterText, getCourse, knowledgeCardsForDisplay, parseKnowledgeCards } from '../src';
 import { prepareEvaluation } from '../../evaluation/src';
 import { describeChatBinding } from '../../integrations/src';
 import { createCourseRegistration } from '../server';
@@ -23,7 +23,9 @@ describe('build-loop public course boundary', () => {
   it('keeps the skeleton initially incomplete; explicit connections compile', () => {
     const skeleton = buildLoopSkeleton(), rules = buildLoopRules();
     expect(compile(skeleton, rules, capabilities, { baseline: skeleton }).ok).toBe(false);
-    expect(skeleton.agents[0]!.flow.nodes.find(node => node.id === 'has-requests')!.inputs).toEqual({});
+    for (const id of ['said', 'got']) expect(skeleton.agents[0]!.flow.nodes.find(node => node.id === id)!.inputs).toEqual({});
+    // 和学习者在画布上搭的是一个形状：一处叫模型。
+    expect(skeleton.agents[0]!.flow.nodes.filter(node => node.kind === 'llm.call')).toHaveLength(1);
     expect(compile(solvedSkeleton(), rules, capabilities, { baseline: skeleton }).ok).toBe(true);
   });
   it('练习两轮：第 1 轮是寄厚信的信，第 2 轮是续办的信，都从新问题开始', () => {
@@ -70,15 +72,11 @@ describe('build-loop public course boundary', () => {
       expect(result.value.preparedRun.limits.maxModelCalls).toBe(maximum);
     }
   });
-  it('imports selected old configuration without history and exposes the intended reward graph for an isolated receiver', () => {
-    const old = structuredClone(callToolsLevel.starter.template); const inherited = importCallToolsToBuildLoop(old);
-    expect(inherited.bindings).toEqual(old.bindings); expect(inherited.agents[0]!.flow.nodes.find(node => node.id === 'save-history')!.inputs).toEqual({});
+  it('带上第三关填好的工具说明和模型，不带对话，回传的线照样留空', () => {
+    const old = structuredClone(callToolsLevel.starter.template), tools = old.agents[0]!.flow.nodes.find(node => node.id === 'call')!.config.tools as { function: { description: string } }[]; tools[0]!.function.description = '读网页';
+    const inherited = importCallToolsToBuildLoop(old), find = (id: string) => inherited.agents[0]!.flow.nodes.find(node => node.id === id)!;
+    expect(inherited.bindings).toEqual(old.bindings); expect([find('said').inputs, find('got').inputs]).toEqual([{}, {}]); expect(find('definitions').config.tools).toEqual(tools);
     expect(buildLoopInput(1).messages).not.toContainEqual({ role: 'assistant', content: 'old notes' });
-    const reward = buildLoopRewardTemplate(solvedSkeleton());
-    expect(reward.agents[0]!.flow.nodes[0]!.kind).toBe('tool.loop');
-    expect(reward.agents[0]!.flow.edges).toEqual([{ from: 'loop', exit: 'done', to: 'finish' }]);
-    expect(reward.agents[0]!.flow.nodes[1]!.inputs.value).toEqual({ kind: 'output', nodeId: 'loop', port: 'result' });
-    expect(reward.agents[0]!.flow.nodes[0]!.config).not.toHaveProperty('limits');
     expect(createCourseRegistration().catalog.getLevel('fifth-level', '1.0.0')).toBeUndefined();
   });
   it('does not unlock identifiers or output budget through editable model fields', () => {
