@@ -114,6 +114,8 @@ export class RuntimeProjector {
     if (typeof outputs.count === 'number') this.roundCounts.set(activationId, outputs.count);
     else if (this.map.nodes.some(node => node.runtimeNodeId === nodeId && node.role === 'round-empty')) this.roundCounts.set(activationId, 0);
   }
+  /** 这份记录全不全：看着它开始的每次激活，里面都有。跑到一半取的那份，后面的还没有。 */
+  covers(evidence: ExecutionEvidence) { const recorded = new Set(evidence.activations.map(item => item.activationId)); return [...this.started].every(id => recorded.has(id)); }
   private passed(edges: Set<string>, edgeId: string, activationId: string) {
     edges.add(edgeId);
     if (!this.edgeSteps.has(edgeId)) this.edgeSteps.set(edgeId, activationId);
