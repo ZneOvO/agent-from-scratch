@@ -1,0 +1,71 @@
+// 第五关任务完成看结果：真的后端、真的引擎，模型是假的。细案 session-canvas-spec.md 第六节、附录三“任务完成看结果”。
+import { afterEach, describe, expect, it } from 'vitest';
+import type { SolutionSpec } from '@agent-learning/contracts';
+import { sessionKernelFixture } from '../../packages/authoring/fixtures/session';
+import { getSessionLevel, provenSteps, roundPractised, sessionSteps } from '../../packages/levels/src';
+import { sessionGuideView, wiredWell } from '../../apps/web/src/levels/session/guide';
+import type { SessionGuideNow } from '../../apps/web/src/levels/session/guide';
+import { levelFiveGuide } from '../../apps/web/src/levels/session/level-05/tasks';
+import { rewire } from '../fixtures/round/loop';
+import { sessionPage, sessionSolution, sessionWire } from '../fixtures/level05/page';
+import type { SessionPage, WireStep } from '../fixtures/level05/page';
+
+const level = getSessionLevel('session-control')!, pages: SessionPage[] = [], URL = 'https://yizhan.example/cabinet/mailing-rules', READ: WireStep = { urls: [URL] };
+afterEach(async () => { for (const page of pages.splice(0)) await page.close(); });
+/** 一个会话 A。say 是她每次怎么答；at 是她第几次被叫到的时候，客人插一句或者排一件。 */
+async function open(solution: SolutionSpec, say: WireStep[], at: Record<number, { kind: 'supplement' | 'followUp'; text: string }> = {}) {
+  let calls = 0, page: SessionPage;
+  const wire = sessionWire({ steps: say, beforeModel: async () => { const extra = at[++calls]; if (extra) await page.control.submit(extra.text, extra.kind); } });
+  page = await sessionPage({ wire, solution }); pages.push(page);
+  const a = await page.control.create('A', 'mailing');
+  const run = async (value = solution, text = '任务') => page.runTask(await page.configure(value), text, a.agentSessionId);
+  return { page, wire, run, done: (round: number) => roundPractised(level, round, page.archive(a.agentSessionId), page.control.getSnapshot().archives), archive: () => page.archive(a.agentSessionId), archives: () => page.control.getSnapshot().archives };
+}
+/** 这几张不要了。 */
+const without = (solution: SolutionSpec, ...ids: string[]) => { const next = structuredClone(solution), flow = next.agents[0]!.flow; flow.nodes = flow.nodes.filter(node => !ids.includes(node.id)); flow.edges = flow.edges.filter(edge => !ids.includes(edge.from) && !ids.includes(edge.to)); return next; };
+const heard = (text = '补一句') => ({ kind: 'supplement' as const, text }), queued = { kind: 'followUp' as const, text: '自测卷' };
+
+describe('任务完成看跑出来的结果', () => {
+  it('任务 2：她说的每一段都存下了才算。没接保存的、只记了回信的都不算，哪怕这次碰巧没去取资料', async () => {
+    const none = await open(sessionSolution(1), [{ text: '答' }]); await none.run(); expect(none.archive().reports[0]!.status).toBe('completed'); expect(none.done(2)).toBe(false);
+    const whole = await open(sessionSolution(2), [READ, { text: '答' }]); await whole.run(); expect(whole.done(2)).toBe(true);
+    const half = without(rewire(sessionSolution(2), ({ to }) => to('got', 'next', 'history/update')), 'session-save-tool'), lucky = await open(half, [{ text: '答' }, READ, { text: '答' }]);
+    await lucky.run(); expect(lucky.archive().history.groups).toHaveLength(1); expect(lucky.done(2)).toBe(false); await lucky.run(); expect(lucky.done(2)).toBe(false);
+  });
+  it('任务 3：发给她的消息里要真的带着以前存的对话；会话是新的，没有以前，跑成一次就算', async () => {
+    const page = await open(sessionSolution(2), []); await page.run(); await page.run(); expect([2, 3].map(page.done)).toEqual([true, false]);
+    await page.run(sessionSolution(3)); expect(page.done(3)).toBe(true);
+    const fresh = await open(sessionSolution(3), []); await fresh.run(); expect(fresh.done(3)).toBe(true);
+  });
+  it('任务 4：补充要真的到她手上。只接了一处的，早早补一句也能听到，照样不算', async () => {
+    const quiet = await open(sessionSolution(4), [READ, { text: '答' }]); await quiet.run(); expect(quiet.done(4)).toBe(false);
+    const whole = await open(sessionSolution(4), [READ, { text: '答' }], { 1: heard() }); await whole.run(); expect(whole.done(4)).toBe(true);
+    const half = without(rewire(sessionSolution(4), ({ to }) => to('session-save-answer', 'next', 'output')), 'session-read-answer', 'round-append-answer'), early = await open(half, [READ, { text: '答' }], { 1: heard() });
+    await early.run(); expect(early.archive().inputs.at(-1)!.effectiveCallId).not.toBeNull(); expect(early.done(4)).toBe(false);
+  });
+  it('任务 5：下一件要自己接着跑完。没排的、排了自己再点继续的，都不算', async () => {
+    const none = await open(sessionSolution(5), []); await none.run(); expect(none.done(5)).toBe(false);
+    const whole = await open(sessionSolution(5), [], { 1: queued }); await whole.run(); expect(whole.archive().reports).toHaveLength(2); expect(whole.done(5)).toBe(true);
+    const byHand = await open(sessionSolution(4), [], { 1: queued }); await byHand.run(); const left = byHand.archive().inputs.at(-1)!; expect(left.state).toBe('paused');
+    await byHand.page.control.start(await byHand.page.configure(sessionSolution(5)), left.inputId); await byHand.page.settle(); expect(byHand.archive().reports).toHaveLength(2); expect(byHand.done(5)).toBe(false);
+  });
+});
+
+describe('规则认不出的接法', () => {
+  // 编号和组件都不是画布编出来的那一套：规则一步也认不出，可是它管用。
+  const strange = sessionKernelFixture();
+  const situation = (page: Awaited<ReturnType<typeof open>>, solution: SolutionSpec): SessionGuideNow => ({ definition: level, round: 5, archive: page.archive(), archives: page.archives(), solution, pending: [], fixes: [], looked: [], skipped: [], trials: { next: { skipped: true } }, passed: false, finished: false });
+  it('几条岔路都真的走过、都有效果，才算做成，接线的步骤跟着打勾；换了接法就不认了', async () => {
+    expect(Object.values(sessionSteps(strange.agents[0]!.flow)).some(Boolean)).toBe(false);
+    const page = await open(strange, [READ, { text: '答一' }, { text: '答二' }], { 1: heard('取资料时补的'), 2: heard('回信时补的'), 3: queued });
+    await page.run(); expect(page.archive().reports.map(report => report.status)).toEqual(['completed', 'completed']);
+    expect([2, 3, 4, 5].map(page.done)).toEqual([true, true, true, true]); const now = situation(page, strange);
+    expect(wiredWell(now, ['save-tool', 'save-answer'])).toBe(true); expect(wiredWell(now, 'next')).toBe(true); expect(wiredWell(now, 'loop')).toBe(false);
+    const steps = sessionGuideView(levelFiveGuide, { task: 5, looked: [], skipped: [], finished: false }, now).steps; expect(steps.find(item => item.step.id === 'wire-next')!.done).toBe(true); expect(steps.find(item => item.step.id === 'run-a')!.done).toBe(true); expect(steps.find(item => item.step.id === 'run-b')!.done).toBe(false);
+    const other = structuredClone(strange), edge = other.agents[0]!.flow.edges.find(item => item.from === 'got')!; edge.to = 'write'; expect(provenSteps(other, page.archives()).has('save-tool')).toBe(false);
+  });
+  it('碰巧没走到那条路，不算有效果：没取过资料，没有人补过话', async () => {
+    const page = await open(strange, [{ text: '答' }]); await page.run(); expect(page.archive().reports[0]!.status).toBe('completed');
+    expect([2, 3, 4, 5].map(page.done)).toEqual([false, false, false, false]); expect([...provenSteps(strange, page.archives())]).toEqual([]);
+  });
+});

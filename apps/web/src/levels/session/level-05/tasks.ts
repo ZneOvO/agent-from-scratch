@@ -5,8 +5,7 @@
 // help 是演示里“帮我做这一步”替做什么；接线和先跑的那一次不用写，照步骤推断（../help.ts）。
 import type { SessionArchive } from '@agent-learning/contracts';
 import type { SessionGuidedLevel, SessionGuideNow, SessionGuideStep } from '../guide';
-import { lastRun, practisedIn, sessionOfTopic, trialRun } from '../guide';
-import { connected } from '../wiring-help';
+import { lastRun, practisedByAll, practisedIn, sessionOfTopic, trialRun, wiredWell } from '../guide';
 import type { SessionConnect } from '../wiring-help';
 import type { SessionStep } from '../../../../../../packages/levels/src/session-roles';
 
@@ -24,7 +23,7 @@ const onA = (round: number, key: string, before: string) => ({ before, after: '�
 /** 接线的一步。 */
 const wire = (step: SessionStep, text: string, hint: string, trouble: string): SessionGuideStep => ({ id: `wire-${step}`, text, hint, go: 'kernel', connect: step, trouble });
 /** 前面做好的又断了，插在当前任务前面的一步。 */
-const mend = (connect: SessionConnect, from: number, text: string, hint: string): SessionGuidedLevel['repairs'][number] => ({ id: `mend-${from}`, from, text, hint, go: 'kernel', connect, needed: now => !connected(now.solution, connect) });
+const mend = (connect: SessionConnect, from: number, text: string, hint: string): SessionGuidedLevel['repairs'][number] => ({ id: `mend-${from}`, from, text, hint, go: 'kernel', connect, needed: now => !wiredWell(now, connect) });
 const HANDED = '聊天记录是交给“消息组装”的。';
 /** 消息组装收在哪个组里：收着的组才说，照他起的名字。没合过组、展开着的，是 null。 */
 const foldedMessages = (now: SessionGuideNow) => { const id = now.solution?.agents[0]!.flow.nodes.find(node => node.kind === 'messages.build')?.id; return id ? now.groups?.find(group => group.collapsed && group.nodeIds.includes(id))?.name ?? null : null; };
@@ -44,11 +43,13 @@ export const levelFiveGuide: SessionGuidedLevel = {
       title: '两本登记簿', stamp: '一人一本', round: 1, opens: [], page: 'sessions',
       teach: '一位客人一本登记簿，叫会话。各记各的，互相看不到。先把两位客人要办的事存好，不运行。\n您搭的接线没动，在“接线”那一页。',
       learned: '没有会话，两位客人的事混在一起；一个会话一本登记簿，各记各的。',
+      // 两边都存好了还不算完：要真的翻回过 A。只有引导管，后端第 1 轮的判定没改。
+      complete: now => now.round > 1 || practisedByAll(now, 1) && now.looked.includes('switched'),
       steps: [
         { id: 'new-a', text: '给周老师建会话 A，主题选“A · 寄信”', hint: '', go: 'sessions', help: { does: 'create', topic: A }, done: now => !!a(now) },
         { id: 'save-a', text: '把周老师要办的事存进 A，先不运行', hint: '可以用示例文字。', go: 'sessions', trouble: 'A 和 B 各要有一条存好、还没跑过的。写错了就在下面改，或者撤回。', help: { does: 'save', topic: A }, done: now => prepared(a(now)) },
         { id: 'new-b', text: '给糖糖建会话 B，主题选“B · 线路”，也存一条', hint: '', go: 'sessions', help: { does: 'save', topic: B }, done: now => prepared(b(now)) },
-        { id: 'back-a', text: '切回 A，看看糖糖那条在不在', hint: '', go: 'sessions', help: { does: 'select', topic: A }, done: now => now.archive?.session.topic === A && prepared(b(now)) },
+        { id: 'back-a', text: '切回 A，看看糖糖那条在不在', hint: '', go: 'sessions', help: { does: 'select', topic: A }, look: 'switched', done: now => prepared(b(now)) },
       ],
     },
     {

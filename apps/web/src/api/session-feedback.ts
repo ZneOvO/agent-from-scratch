@@ -7,11 +7,11 @@ export function sessionFeedback(value: unknown): SessionFeedback {
   const code = coded(value) ? value.code : raw.match(/(?:SESSION|CREDENTIAL|BINDING)_[A-Z_]+/)?.[0] ?? 'SESSION_OPERATION_FAILED';
   const technical = coded(value) ? JSON.stringify(value.diagnostic, null, 2) : raw;
   const result = (reason: string, next: string, action: SessionFeedback['action']): SessionFeedback => ({ code, reason, next, action, technical });
-  if (/credential.*generation|generation.*changed|CREDENTIAL|BINDING_GENERATION/i.test(raw)) return result('模型连接换过了，原来的运行不能接着用。', '到“接线”重新连接模型，再到“已发送的输入”里选一条继续。文字和对话都还在。', 'rebind');
-  if (code === 'SESSION_QUEUE_FULL') return result('等着处理的输入太多了，这条没发出去。', '到“已发送的输入”撤回不需要的，再重新发送。', 'organize');
+  if (/credential.*generation|generation.*changed|CREDENTIAL|BINDING_GENERATION/i.test(raw)) return result('模型连接换过了，原来的运行不能接着用。', '到“接线”重新连接模型，再到“存下的输入”里选一条继续。文字和对话都还在。', 'rebind');
+  if (code === 'SESSION_QUEUE_FULL') return result('等着处理的输入太多了，这条没发出去。', '到“存下的输入”撤回不需要的，再重新发送。', 'organize');
   if (code === 'SESSION_SCOPE') return result('找不到这个会话或这条输入，可能已经删掉了。', '先刷新会话状态。你写的文字还在。', 'recover');
   if (code === 'SESSION_INPUT_CONSUMED' || code === 'SESSION_REVISION_CONFLICT') return result('这条输入已经被读取或改过了，这次修改没用上。', '看一下它现在的状态。你改的文字还留着，可以复制后重新发一条。', 'organize');
-  if (code === 'SESSION_RUN_ENDED') return result('这次运行已经结束了，操作没能用上。', '刷新会话状态。保存好之后，可以在“已发送的输入”里选一条继续运行。', 'recover');
+  if (code === 'SESSION_RUN_ENDED') return result('这次运行已经结束了，操作没能用上。', '刷新会话状态。保存好之后，可以在“存下的输入”里选一条继续运行。', 'recover');
   if (code === 'SESSION_SAVE_FAILED') return result('运行结果还没保存好，已暂停。', '请先别关页面，只重试保存，不会重新运行。', 'retrySave');
   if (code === 'SESSION_NOT_SAVED') return result('作品还没保存好，暂时不能评测。', '先在会话里把这一轮的作品做完。', 'organize');
   if (code === 'SESSION_EVIDENCE_INVALID') return result('这份作品的运行记录对不上，不能拿去评测。', '重新运行一次，让模型重新读资料。', 'organize');

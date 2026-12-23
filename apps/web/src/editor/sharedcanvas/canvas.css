@@ -161,6 +161,9 @@
 .component-heading strong { font-size:22px; line-height:1.22; font-weight:650; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
 .component-caption { color:var(--ink-muted); font-size:15.5px; line-height:1.25; }
 .component-caption.component-note { color:var(--danger-ink); font-weight:600; }
+.assembly-act .component-caption.component-alarm { color:var(--danger-ink); font-weight:600; white-space:nowrap; }
+.assembly-act .component-caption.component-alarm[data-diagnostic=true] { color:var(--warning-ink); }
+.component-heading:has(.component-alarm) strong { -webkit-line-clamp:1; }
 .component-status { position:absolute; bottom:0; height:31px; left:0; right:0; box-sizing:border-box; border-top:1px solid var(--line-soft); display:flex; align-items:center; gap:7px; padding:0 14px; color:var(--ink-muted); background:var(--bg-subtle); font-size:15.5px; line-height:1; }
 .component-status small { margin-left:auto; font-size:15px; }
 /* 做事的标题区和状态条带一点执行线的紫，字还是深色。 */
