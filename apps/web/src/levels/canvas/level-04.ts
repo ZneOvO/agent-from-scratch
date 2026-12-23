@@ -8,7 +8,7 @@ import { ASKED, LATEST, SENT, fed, flows, has, saw, tried, wired } from './guide
 import type { GuidePort, GuideWire, GuidedLevel } from './guide';
 import { TOOL_CHAIN } from './level-03';
 import type { FailureCard } from './trouble';
-import { followNote, referenceNote } from './level-04-notes';
+import { followNote, noReference, referenceNote } from './level-04-notes';
 import { levelFourReaction } from './level-04-story';
 
 const INPUT = 'input.current', SYSTEM = 'system.prompt', HISTORY = 'input.history', COMPOSE = 'messages.build', MODEL = 'llm.call', OUTPUT = 'output';
@@ -32,6 +32,8 @@ const FULL_CHAIN: readonly GuideWire[] = [...LOOP_CHAIN, repeat];
 /** 这一关的三样新组件，照介绍弹窗的先后。 */
 const LOOP_PARTS = [APPEND, LOOP, BRANCH];
 const BEFORE = [INPUT, SYSTEM, HISTORY, COMPOSE, MODEL, OUTPUT, TOOLS, USE], ALL = [...BEFORE, ...LOOP_PARTS];
+/** 取回的资料里那段标亮的字，和“看全文”按钮。运行结果、“放大看”、“本轮详情”里都是同一个样子；“放大看”开着时先在它里面找。 */
+const FOUND = '.fetched-page mark', FULL = '.fetched-page-more';
 /** 任务的编号，导入算第 1 个。问题清单和插步都按它数。 */
 const INTRO = 1, REPLY = 2, AGAIN = 3, CHAIN = 4;
 const wire = (id: string, text: string, hint: string, value: GuideWire) => ({ id, text, hint, wire: value, help: { does: 'wire' as const, wire: value }, done: ({ graph }: { graph: Parameters<typeof wired>[0] }) => wired(graph, value) });
@@ -71,11 +73,14 @@ export const levelFour: GuidedLevel = {
       steps: [
         { id: 'try-moving', text: '点“运行”，听听她怎么答', hint: '这封信问了六件事，只给了一份资料的网址。这一次不核对，跑完就算。', trial: { key: 'moving' }, help: { does: 'run' }, done: tried('moving') },
         {
-          id: 'find-reference', text: '找另一份资料写在哪', hint: '双击实际输出，点“看全文”，找写着另一份资料名字和网址的那句。', brief: '点“看全文”，找写着另一份资料名字和网址的那句。',
+          id: 'find-reference', text: '找另一份资料写在哪', hint: '在“运行结果”里点“看全文”，找写着另一份资料名字和网址的那句。结果关掉了，就点画布底下的“结果”。', brief: '在“运行结果”里点“看全文”，找写着另一份资料名字和网址的那句。',
           lead: '客人问了六件事，她取回一份就停了。实际输出里只有取回的原文，没有她的回信。',
-          look: { id: 'output', at: `${LATEST}.detail-io-grid`, title: '找另一份资料写在哪', lines: ['点“看全文”，找写着另一份资料名字和网址的那句。', '六个问题，这一份只答了两个，剩下的写在别的资料里。'] },
+          look: {
+            id: 'output', at: [`.letter-big ${FOUND}`, `.letter-big ${FULL}`, FOUND, FULL], also: OUTPUT, unfold: FULL, title: '找另一份资料写在哪',
+            lines: ['点“看全文”，找写着另一份资料名字和网址的那句。', '六个问题，这一份只答了两个，剩下的写在别的资料里。'], nothing: noReference,
+          },
           note: ({ record }) => referenceNote(record),
-          help: { does: 'open', kind: OUTPUT, tab: 'latest' }, done: saw('output'),
+          help: { does: 'results' }, done: saw('output'),
         },
         {
           id: 'look', text: '看看她被叫了几次', hint: '双击 LLM Call，点“本轮详情”。里面只有一问一答，取回的资料没递回给她。',
@@ -147,7 +152,8 @@ export const levelFour: GuidedLevel = {
     {
       title: '顺着查到底', stamp: ['一件没落'], run: 'final', letter: LOOP_LETTERS.moving,
       compare: { letter: 'moving', before: '导入那次', after: '这一次' },
-      teach: '方案不用动。还是导入那封搬家的信。\n这回要顺着查三份：第一份提到第二份，第二份又提到第三份。三次取资料，一次回信，她要被叫 4 次。\n圈数不够会停，在“运行设置”里能加。',
+      teach: '方案不用动。还是导入那封搬家的信。\n这回要顺着查三份：第一份提到第二份，第二份又提到第三份。三次取资料，一次回信，她要被叫 4 次。',
+      callsNote: finalCalls,
       learned: '同一封信，从取回一份就停，到顺着查到底再回。',
       stuck: '是不是圈数用完了？这封信要叫她 4 次：三次取资料，一次回信。她多取了一趟就不够，在“运行设置”里把模型调用次数加到 5 或 6。',
       opens: ALL, fresh: [],
@@ -179,6 +185,12 @@ export const levelFour: GuidedLevel = {
     { id: 'repair-chain', from: AGAIN, text: '把执行线接回去', hint: '执行线断了，有的组件轮不到。要接的那一根会发亮。', help: { does: 'chain', wires: FULL_CHAIN }, needed: ({ graph }) => !flows(graph) || !wired(graph, repeat), done: () => false },
   ],
 };
+
+/** 最后一封信要叫她 4 次。运行设置里现在是几次，够不够，照着说。 */
+function finalCalls(maxModelCalls: number): string {
+  const now = `圈数不够会停。现在最多叫她 ${maxModelCalls} 次，`;
+  return maxModelCalls < 4 ? `${now}不够，先在“运行设置”里加到 4 次。` : maxModelCalls === 4 ? `${now}正好够。想多留一圈，在“运行设置”里能加。` : `${now}够了。`;
+}
 
 /**
  * 次数用完时的两张卡片。reads 是这封信要取几份资料：要叫她 reads + 1 次（每份一次，回信一次）。

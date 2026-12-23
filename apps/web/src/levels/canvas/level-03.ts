@@ -121,7 +121,7 @@ export const levelThree: GuidedLevel = {
       opens: FORM_KINDS, fresh: [],
       figure: () => [],
       steps: [
-        { id: 'run', text: '再点“运行”，和导入那次比一比', hint: '运行结果旁边有“给目录之前”“给目录之后”两栏。这回她没有直接回答，实际输出是空的：她说了要用工具，还没有工具去取。', brief: '跑完看“给目录之前”“给目录之后”两栏。', help: { does: 'run' }, done: ({ passed }) => passed },
+        { id: 'run', text: '再点“运行”，和导入那次比一比', hint: '运行结果旁边有“给目录之前”“给目录之后”两栏。这回实际输出里没有答案：她说了要用工具，还没有工具去取。', brief: '跑完看“给目录之前”“给目录之后”两栏。', help: { does: 'run' }, done: ({ passed }) => passed },
         {
           id: 'look', text: '看看她要用哪个工具', hint: '双击 LLM Call，点“本轮详情”。“模型的回复”里有一行“请求工具 read_webpage”，网址就是信里那个。', brief: '双击 LLM Call，点“本轮详情”，找“请求工具 read_webpage”。',
           look: { id: 'look', at: ASKED, title: '她提出的工具请求', lines: ['read_webpage 就是读网页的那个工具，网址是她从信里取的。话说了，还没有工具去取。'] },
@@ -151,7 +151,7 @@ export const levelThree: GuidedLevel = {
     },
     {
       title: '先后由您定', stamp: ['查过再答'], run: 'final', letter: TOOL_LETTERS.timetable,
-      teach: '以前先后是系统看着数据线替您排的。下一关有岔路，系统排不了，得您来定。\n先拿两根执行线练手。这一关只有一条路，接不接，跑出来都一样。\n接好以后换一封信：客人要的是另一份资料，工具目录不用改，她会自己换网址。',
+      teach: '以前先后是系统看着数据线替您排的。下一关有岔路，系统排不了，得您来定。\n先拿两根执行线练手，下一关就靠它排先后。\n接好以后换一封信：客人要的是另一份资料，工具目录不用改，她会自己换网址。',
       learned: '数据线管把什么交给谁，执行线管接下来轮到谁。工具目录写对了，换一个网址也能取对。',
       stuck: '网址的说明里，是不是写死了《寄信须知》的网址？',
       opens: ALL, fresh: [],

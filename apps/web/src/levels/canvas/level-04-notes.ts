@@ -31,6 +31,10 @@ export function referenceNote(record: ExecutionEvidence | null | undefined): Gui
   const quote = referencePassage(record);
   return quote ? { quote, lines: ['下一步该查什么，写在这儿。可是没有人去取。'] } : { lines: ['这次她连第一份都没取回来；就算取回来，里面写着另一份资料在哪的那句，也没有人看。'] };
 }
+/** 导入第 2 步的气泡：这次的原文里没有那一段（没取回来，或者取回的是别的），就不叫人找，说一声往下走。 */
+export function noReference(record: ExecutionEvidence | null | undefined): { title: string; lines: string[] } | null {
+  return record && !referencePassage(record) ? { title: '这次没取回那份资料', lines: ['这里没有写着另一份资料的那句，先往下走。'] } : null;
+}
 
 /**
  * 任务 2 第 2 步：信里给的、前一次取回的资料里写着的、后一次她的工具请求，三行并排。

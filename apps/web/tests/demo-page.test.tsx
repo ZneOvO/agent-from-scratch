@@ -93,7 +93,7 @@ it('opens the demo without a key on an empty canvas, and the helper walks level 
   await step('任务 1 完成'); await onward('下一个任务：回第一封信');
   for (const text of ['放上“本轮用户消息”和“实际输出”', '把信接到电话线上', '把回答接到出口']) { await step(text); await help(); }
   await step('点右上角的“运行”'); await help();
-  await waitFor(() => expect(document.body.textContent).toContain('准备一个写好收信人名字和地址的信封'), { timeout: 20_000 });
+  await waitFor(() => expect(document.body.textContent).toContain('准备一个信封，正面写清收信人的名字和地址'), { timeout: 20_000 });
   // 回放出来的结果照常自动核对，没有“评测”按钮。
   expect(screen.queryByRole('button', { name: '评测本次结果' })).toBeNull();
   await step('任务 2 完成'); expect(requests.filter(item => item.endsWith('/evaluate'))).toHaveLength(1);
@@ -339,7 +339,10 @@ it('第三关自己动手：合组那步把要点的四样一起圈出来，点�
   // 介绍看完才露出“工具定义”；“工具请求”等到她说要用工具。
   const intro = await screen.findByRole('dialog', { name: '工具定义' }); expect(ports()).toEqual([false, false]); fireEvent.click(within(intro).getByRole('button', { name: '知道了' })); await waitFor(() => expect(ports()).toEqual([true, false]));
   await help('放上“工具定义”'); await step('填好工具目录，点“确认工具定义”'); fireEvent.click(node('tools-define').querySelector('.canvas-node-inspect')!); fireEvent.click(await screen.findByRole('button', { name: /^编辑工具定义/ }));
-  const form = document.querySelector<HTMLElement>('.task-settings-dialog')!; for (const later of ['需要模型支持', '确认不会调用模型']) expect(form.textContent).not.toContain(later); fireEvent.change(within(form).getByLabelText('工具用途'), { target: { value: '读取一个公开网页，返回网页的标题和正文。' } }); fireEvent.change(within(form).getByLabelText('网址参数的类型'), { target: { value: 'string' } });
+  const form = document.querySelector<HTMLElement>('.task-settings-dialog')!; for (const later of ['需要模型支持', '确认不会调用模型']) expect(form.textContent).not.toContain(later);
+  // 灰字和旁边气泡举的是同一个例子。
+  expect((within(form).getByLabelText('网址参数说明') as HTMLTextAreaElement).placeholder).toBe('例如：从客人的信里取完整的网址。');
+  fireEvent.change(within(form).getByLabelText('工具用途'), { target: { value: '读取一个公开网页，返回网页的标题和正文。' } }); fireEvent.change(within(form).getByLabelText('网址参数的类型'), { target: { value: 'string' } });
   const required = within(form).getByRole('checkbox') as HTMLInputElement; if (!required.checked) fireEvent.click(required); fireEvent.change(within(form).getByLabelText('网址参数说明'), { target: { value: '要读取的完整网页地址，从用户的问题里取。' } });
   fireEvent.click(await within(form).findByRole('button', { name: '确认工具定义' })); await waitFor(() => expect(document.querySelector('.task-settings-dialog')).toBeNull()); await waitFor(() => expect(document.querySelector('.component-details')).toBeNull());
   await step('把工具目录交给电话线'); await help('把工具目录交给电话线', '让她能说要用工具'); expect(ports()).toEqual([true, false]); await onward('任务 1', '下一个任务：她说要用工具'); await waitFor(() => expect(ports()).toEqual([true, true]));
@@ -379,10 +382,10 @@ it('从第一关一路做到第四关：每一关带的都是自己搭的画布�
   await step('点“运行”，听听她怎么答'); await waitFor(() => expect(document.querySelector('.canvas-group-card')?.textContent).toContain('叠好的消息'), { timeout: 60_000 }); await count(4); unfold('展开'); await count(8);
   field = await badgeText(); expect(field.value).toBe(badge); closeDetails(); unfold('收起');
   await help('点“运行”，听听她怎么答', '找另一份资料写在哪');
-  // 点“看全文”，写着另一份资料名字和网址的那一段标亮；引导底下摘出来的也是这一段。
-  const pages = () => document.querySelector<HTMLElement>('.component-details .fetched-page')!; await waitFor(() => expect(pages()).toBeTruthy()); expect(pages().querySelector('mark')).toBeNull(); fireEvent.click(within(pages()).getByRole('button', { name: /^看全文/ }));
+  // 就在开着的运行结果里看：替他点开“看全文”，写着另一份资料名字和网址的那一段标亮；引导底下摘出来的也是这一段。画布上不挂“双击这里”。
+  const pages = () => document.querySelector<HTMLElement>('.letter-results .fetched-page')!; expect(document.querySelector('.component-details')).toBeNull(); expect(document.querySelector('.canvas-spot-tag')).toBeNull();
   const marked = await waitFor(() => { const found = pages().querySelector('mark')?.textContent; expect(found).toContain('《转寄单填写说明》'); expect(found).toContain('https://'); return found!; });
-  await read('找另一份资料写在哪'); await waitFor(() => expect(document.querySelector('.component-details mark')).toBeNull()); closeDetails(); await waitFor(() => expect(document.querySelector('.guide-note blockquote')?.textContent).toBe(marked)); await help('看看她被叫了几次'); await read('她只被叫了一次'); await onward('导入', '下一个任务：看完再回');
+  await read('找另一份资料写在哪'); await waitFor(() => expect(document.querySelector('mark')).toBeNull()); fireEvent.click(screen.getByRole('button', { name: '收起结果' })); await waitFor(() => expect(document.querySelector('.guide-note blockquote')?.textContent).toBe(marked)); await help('看看她被叫了几次'); await read('她只被叫了一次'); await onward('导入', '下一个任务：看完再回');
   // 任务 1：第三关带来的两根执行线一直在；先接数据线，再接执行线，那两根自动换掉，不用先运行一次，也不再弹那张卡。
   expect(controlPort()).toBeTruthy();
   await help('放上三样新组件', '把原来的消息交给循环历史', '让循环历史把消息递给她', '收下她的工具请求', '收下工具结果', '把新添的几条接到后面', '删掉资料直通出口的线', '把她的回信放到出口', '让判断看她有没有工具请求');
@@ -395,6 +398,16 @@ it('从第一关一路做到第四关：每一关带的都是自己搭的画布�
   await help('点“运行”，这回信里只有一个网址', '看看第二次请求的网址是哪来的'); await read('第二次请求的网址'); await onward('任务 2', '下一个任务：顺着查到底');
   await help('点“运行”，和导入那次比一比', '收好信'); await waitFor(() => expect(rail()).toContain('这一关通关了'), { timeout: 20_000 }); noOwnLetter();
 }, 300_000);
+
+it('第四关导入：结果关掉了照提示点“结果”能回来；自己去双击实际输出，直接到“本轮详情”，在那里点“看全文”也标亮、也能做完', async () => {
+  browserDoubles(); open('build-loop'); const { step, help, read } = walker(), bubble = () => document.querySelector('.coach-bubble h4')?.textContent ?? null;
+  await help('点“运行”，听听她怎么答'); await step('找另一份资料写在哪'); await waitFor(() => expect(bubble()).toBe('找另一份资料写在哪')); await waitFor(() => expect(document.querySelector('[data-coached]')?.textContent).toMatch(/^看全文/));
+  fireEvent.click(screen.getByRole('button', { name: '收起结果' })); await waitFor(() => expect(bubble()).toBeNull()); expect(document.querySelector('li[aria-current=step]')?.textContent).toContain('结果关掉了，就点画布底下的“结果”');
+  fireEvent.click(document.querySelector('[data-action="toggle-results"]')!); await waitFor(() => expect(bubble()).toBe('找另一份资料写在哪'));
+  fireEvent.doubleClick(document.querySelector('.canvas-node[data-node-id="output"] header')!); const page = () => document.querySelector<HTMLElement>('.component-details .detail-body:not([hidden]) .fetched-page');
+  await waitFor(() => expect(page()).toBeTruthy(), { timeout: 20_000 }); await waitFor(() => expect(bubble()).toBe('找另一份资料写在哪')); fireEvent.click(within(page()!).getByRole('button', { name: /^看全文/ }));
+  await waitFor(() => expect(document.querySelector('[data-coached]')?.tagName).toBe('MARK')); expect(page()!.querySelector('mark')?.textContent).toContain('《转寄单填写说明》'); await read('找另一份资料写在哪'); await step('看看她被叫了几次');
+}, 120_000);
 
 it('客人的信真的没通过时照样标“需检查”，说的是“这次没通过”，不说“改好才能运行”', async () => {
   browserDoubles(); runtime = demoRuntime('compose-messages');

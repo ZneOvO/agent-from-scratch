@@ -57,6 +57,8 @@ test('第一关从头到尾：开场、选员工、401 再改对、两封信、�
   await page.keyboard.press('Escape'); await expect(page.locator('.guide-over')).toHaveCount(0); await expect(page.locator('.component-details')).toBeVisible(); await expect(page.getByLabel('API key', { exact: true })).toHaveValue(FAKE_KEY); await shot(page, '04-strip');
   // 点“保存并连接”会真的打一次招呼。没打通就不算接通，也没人来应聘；改好再点一次，再打一次。
   model.refuse = 401; await page.locator('[data-action=save-component-connection]').click(); await expect(page.locator('.connection-phase')).toHaveText('key 不对'); await expect(dialog).toHaveCount(0); await shot(page, '04-greeting-401');
+  // 设置正开着，不放“打开 LLM Call 的设置”：点了什么都不会变。
+  await expect(strip).toContainText('401：API key 不对'); await expect(button(page, '打开 LLM Call 的设置')).toHaveCount(0);
   model.refuse = undefined; await page.getByLabel('API key', { exact: true }).fill(FAKE_KEY); await page.locator('[data-action=save-component-connection]').click(); await expect(page.locator('.connection-phase')).toHaveText('已连接'); await expect(page.locator('.connection-message').first()).toContainText('打通了，对方回话了'); await shot(page, '04-greeting');
   expect(model.greetings.map(item => item.messages)).toEqual([[{ role: 'user', content: GREETING }], [{ role: 'user', content: GREETING }]]); expect(model.requests).toHaveLength(0);
   await expect(dialog).toContainText('电话响了，有人来应聘'); await shot(page, '05-pick'); await page.locator('.staff-card').filter({ hasText: 'GPT' }).click(); await page.getByRole('textbox', { name: '叫什么？' }).fill('小白'); await button(page, '就是她了').click();

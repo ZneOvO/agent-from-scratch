@@ -12,7 +12,8 @@ import { GUIDE_START, flows, guideView, nextWire, portLevel, stepWire, taskCount
 import type { GuideProgress, GuideSituation, GuideWire } from './guide';
 import { guidedLevel, taskTarget } from './index';
 import { LOOP_CHAIN } from './level-04';
-import { followNote, referenceNote, referencePassage } from './level-04-notes';
+import { followNote, noReference, referenceNote, referencePassage } from './level-04-notes';
+import { stepSpot } from './spotlight';
 import { runTrouble } from './trouble';
 
 const four = guidedLevel('build-loop')!, set = getCanvasTaskSet('build-loop')!;
@@ -39,7 +40,7 @@ function help(situation: GuideSituation, progress: GuideProgress): [GuideSituati
   if (h.does === 'unwire') return [{ ...situation, graph: { ...graph, edges: graph.edges.filter(edge => !(edge.kind === 'data' && edge.to.port === h.port.port && graph.nodes.find(node => node.id === edge.to.nodeId)?.kind === h.port.kind)) } }, step.id];
   if (h.does === 'run') return [step.trial ? { ...situation, tried: [...situation.tried, step.trial.key] } : { ...situation, passed: true }, step.id];
   // 要亲眼看一处的步骤：记下看过哪一处；别的“看一看”照旧。
-  if (h.does === 'open') return [{ ...situation, seen: [...(situation.seen ?? []), step.look!.id] }, step.id];
+  if (h.does === 'open' || h.does === 'results') return [{ ...situation, seen: [...(situation.seen ?? []), step.look!.id] }, step.id];
   if (h.does === 'finish') return [{ ...situation, finished: true }, step.id];
   throw Error(`第四关不该有这种帮忙：${h.does}`);
 }
@@ -218,12 +219,25 @@ it('导入第 2 步摘的是这次取回的原文里写着下一份网址的那�
   // “看全文”里标亮的就是这一段，得原样在正文里找得到。
   const passage = referencePassage(record([[FORWARDING.move.url]], { [FORWARDING.move.url]: body(FORWARDING.move) })); expect(passage).toBe(got!.quote); expect(body(FORWARDING.move)).toContain(passage!);
   expect([referencePassage(record([[FORWARDING.move.url]], {})), referencePassage(null)]).toEqual([null, null]);
-  // 摘录挂在做完的那一步底下：看过实际输出的本轮详情才算做到。
+  // 摘录挂在做完的那一步底下：在运行结果里点了“看完了”才算做到。
   const graph = demoGraph('call-tools'), run = record([[FORWARDING.move.url]], { [FORWARDING.move.url]: body(FORWARDING.move) });
   const before = guideView(four, at(1), now(graph, { tried: ['moving'], record: run })), after = guideView(four, at(1, { seen: ['output'] }), now(graph, { tried: ['moving'], seen: ['output'], record: run }));
   expect(before.steps[before.at]!.step.id).toBe('find-reference'); expect(before.steps[1]!.note ?? null).toBeNull();
   expect(after.steps[after.at]!.step.id).toBe('look'); expect(after.steps[1]!.note?.quote).toBe(FORWARDING.move.reference);
-  expect(four.tasks[0]!.steps[1]!).toMatchObject({ look: { id: 'output' }, help: { does: 'open', kind: 'output', tab: 'latest' } });
+  // 要看的就在开着的运行结果里：画布上不挂“双击这里”的牌子；自己去打开实际输出看也算。结果关掉了，提示里说怎么回来。
+  const step = four.tasks[0]!.steps[1]!; expect(step).toMatchObject({ look: { id: 'output', also: 'output' }, help: { does: 'results' } }); expect(stepSpot(step)).toBeNull();
+  expect(step.hint).toContain('结果关掉了，就点画布底下的“结果”'); for (const words of [step.hint, step.brief]) { expect(words).toContain('在“运行结果”里点“看全文”'); expect(words).not.toContain('双击'); }
+  // 没取回来，或者取回的是别的资料：气泡不叫人找，说一声往下走。记录还没读到时照常说。
+  expect(noReference(run)).toBeNull(); expect(noReference(null)).toBeNull();
+  for (const pages of [{}, { [FORWARDING.move.url]: '别的资料，没有网址。' }]) expect(step.look!.nothing!(record([[FORWARDING.move.url]], pages))).toEqual({ title: '这次没取回那份资料', lines: ['这里没有写着另一份资料的那句，先往下走。'] });
+});
+
+it('最后一个任务说清现在最多叫她几次、够不够：数从运行设置里取；别的任务不提', () => {
+  const said = (task: number, maxModelCalls?: number) => guideView(four, at(task), now(demoGraph('build-loop'), { maxModelCalls })).teach, last = (maxModelCalls: number) => said(4, maxModelCalls).split('\n').at(-1);
+  expect([2, 3].map(last)).toEqual([2, 3].map(calls => `圈数不够会停。现在最多叫她 ${calls} 次，不够，先在“运行设置”里加到 4 次。`));
+  expect(last(4)).toBe('圈数不够会停。现在最多叫她 4 次，正好够。想多留一圈，在“运行设置”里能加。');
+  expect([5, 6].map(last)).toEqual([5, 6].map(calls => `圈数不够会停。现在最多叫她 ${calls} 次，够了。`));
+  expect(said(4)).toBe(four.tasks[3]!.teach); for (const task of [1, 2, 3]) expect(said(task, 4)).toBe(four.tasks[task - 1]!.teach);
 });
 
 it('任务 2 第 2 步把三行并排摆出来：信里给的、第 1 次取回的资料里写着的、第 2 次她的工具请求；她没顺着查就不写', () => {

@@ -2,6 +2,7 @@
 // 步骤里写了什么由 guide.ts 定，这里只管开和关。
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import type { ExecutionEvidence } from '@agent-learning/contracts';
 import { CoachBubble } from '../../ui/Coach';
 import { coachSeen, markCoachSeen } from '../../ui/coach-tour';
 import { ConceptCard } from '../guide/ConceptCard';
@@ -19,6 +20,8 @@ export interface StepPopupsInput {
   turn: number | null;
   /** 员工现在的名字，替换要照抄的话里的 `{员工}`。 */
   staff: string;
+  /** 这次运行的记录，看有没有要看的东西（见 GuideLook.nothing）。没读到是 null。 */
+  record?: ExecutionEvidence | null;
   /** 记下看完了这一处。 */
   seen(id: string): void;
 }
@@ -31,27 +34,40 @@ export interface StepPopups {
   /** 要看的已经摆在眼前，就差点“看完了”。没到这一步是 null。 */
   read: (() => void) | null;
 }
-export function useStepPopups({ step, ready, root, shown, turn, staff, seen }: StepPopupsInput): StepPopups {
+export function useStepPopups({ step, ready, root, shown, turn, staff, record = null, seen }: StepPopupsInput): StepPopups {
   // 卡片讲的是概念，演示和正式模式看过一次就够，记在同一份里。
   const [asked, setAsked] = useState<GuideCard | null>(null), [, setClosed] = useState(0), due = step?.card && !coachSeen(`card-${step.card}`, false) ? step.card : null;
   const card = ready ? asked ?? due : null, look = ready && !card && shown ? step?.look : undefined, tip = ready && !card ? step?.tip : undefined;
   // 看过没有记在存储里，关了要自己重画一遍。
   const close = () => { if (card) markCoachSeen(`card-${card}`, false); setAsked(null); setClosed(count => count + 1); };
   const elsewhere = Boolean(look?.turn && shown === 'ready' && turn !== look.turn), read = look && !elsewhere ? () => seen(look.id) : null;
+  const nothing = look?.nothing?.(record) ?? null;
+  // “帮我做这一步”：要看的还折着，先替他点开；开着了，再按才算看完。
+  const readOrUnfold = read && (() => {
+    const button = (open: boolean) => look?.unfold && !nothing ? root.current?.querySelector<HTMLElement>(`${look.unfold}[aria-expanded="${open}"]`) : null, folded = button(false);
+    if (folded && !button(true)) folded.click(); else read();
+  });
   return {
-    open: card !== null, showCard: setAsked, read,
+    open: card !== null, showCard: setAsked, read: readOrUnfold,
     popup: <>{card && <ConceptCard card={card} close={close} />}
-      {look && (read ? <LookBubble key={look.id} look={look} root={root} unread={shown === 'unread'} read={read} />
+      {look && (read ? <LookBubble key={look.id} look={look} root={root} instead={shown === 'unread' ? UNREAD : nothing} read={read} />
         // 还没切到要看的那一次：先指着那个按钮。这时不拦 Esc，照旧关详情。
         : <CoachBubble key={`${look.id}-turn`} target={() => root.current?.querySelector(`${LATEST}.detail-activations button:nth-of-type(${look.turn})`) ?? null} kicker="看这里" title="先点这里" lines={[`切到“第 ${look.turn} 次”。`]} />)}
       {tip && <TipBubble key={step!.id} tip={tip} root={root} staff={staff} />}</>,
   };
 }
 
-/** “看这里”。Esc 也算看完：不然气泡收了就叫不回来，这一步会卡住。找不到要指的那一块（比如开着“显示开发信息”，画法不一样），就指着整页。 */
-function LookBubble({ look, root, unread, read }: { look: GuideLook; root: RefObject<HTMLElement | null>; unread: boolean; read(): void }) {
-  const find = () => { const page = root.current; return (unread ? null : page?.querySelector(look.at)) ?? page?.querySelector(LATEST.trim()) ?? page?.querySelector('.letter-results') ?? null; };
-  return <CoachBubble target={find} kicker="看这里" title={unread ? '没读到这次的记录' : look.title} lines={unread ? ['可以先往下走。'] : look.lines} close={read}><button type="button" className="primary" onClick={read}>看完了</button></CoachBubble>;
+const UNREAD = { title: '没读到这次的记录', lines: ['可以先往下走。'] };
+/** “看这里”。Esc 也算看完：不然气泡收了就叫不回来，这一步会卡住。找不到要指的那一块（比如开着“显示开发信息”，画法不一样），就指着整页。
+ * instead：没有要看的东西，换成这几句，也指着整页。 */
+function LookBubble({ look, root, instead, read }: { look: GuideLook; root: RefObject<HTMLElement | null>; instead: Pick<GuideLook, 'title' | 'lines'> | null; read(): void }) {
+  const find = () => {
+    const page = root.current; if (!page) return null;
+    for (const at of [...instead ? [] : typeof look.at === 'string' ? [look.at] : look.at, LATEST.trim(), '.letter-results']) { const found = page.querySelector(at); if (found) return found; }
+    return null;
+  };
+  const { title, lines } = instead ?? look;
+  return <CoachBubble target={find} kicker="看这里" title={title} lines={lines} close={read}><button type="button" className="primary" onClick={read}>看完了</button></CoachBubble>;
 }
 
 /** 要填的那一栏旁边的提醒。填好了自己收；点“知道了”先收着，关掉设置再打开又会提醒。 */

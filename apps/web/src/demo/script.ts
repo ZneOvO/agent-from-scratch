@@ -46,11 +46,12 @@ function view(request: ReplayRequest): View | undefined {
 const returned = (messages: Message[], url: string) => messages.some(message => message.role === 'tool' && urlsIn(text(message)).some(found => same(found, url)));
 
 // ---------- 第一关 ----------
+// 第一、二关她还没查过资料：预设回信只说谁都知道的事，不写《寄信须知》里的价钱、克数、钟点。没查过就没有依据，到第三关才讲。
 function connectModel(task: string): ReplayReply | undefined {
   // 任务 1 接电话线时打的那次招呼（credentials/greeting.ts）。
   if (task === GREETING) return { text: '听得到，线路很清楚。您请说。' };
   if (task.includes('打个招呼')) return { text: '欢迎光临 AI 驿站，今天是我们开业的第一天。要寄信、取包裹或者问线路，都可以到登记台找我。' };
-  if (task.includes('第一次寄信') && task.includes('两句话')) return { text: '准备一个写好收信人名字和地址的信封，左上角写上您自己的名字，再把信装进去。带上 1 元，在傍晚五点前交到登记台就行。' };
+  if (task.includes('第一次寄信') && task.includes('两句话')) return { text: '准备一个信封，正面写清收信人的名字和地址，左上角写上您自己的名字，再把信装进去。封口前再核对一遍，拿到登记台交给我就行。' };
   if (task.includes('三个') && task.includes('步骤')) return { text: '1. 把信装进信封，正面写收信人的名字和地址，左上角写寄信人的名字。\n2. 到登记台称一下重量，按重量付钱。\n3. 把信交给登记台，它会跟着下一班车出发。' };
   return undefined;
 }
@@ -73,8 +74,8 @@ function composeMessages(current: View): ReplayReply | undefined {
     const missing = [place ? '' : '寄到哪里', times ? '' : '每周寄几次', letters ? '' : '每次寄几封'].filter(Boolean);
     if (missing.length) return { text: `我在这次收到的消息里没有找到${missing.join('、')}，没法写出完整的登记单。请告诉我这些条件。` };
     // 工牌上没写格式，就照自己的习惯写，程序读不了。
-    if (!system.includes('destination')) return { text: `好的，最新的登记单：寄往${place}，每周 ${times} 次，每次 ${letters} 封。记得信封写清地址，傍晚五点前交到登记台。` };
-    return { text: JSON.stringify({ destination: place, timesPerWeek: times, lettersPerTime: letters, reminders: ['信封正面写清收信人的名字和地址', '每封信不超过 20 克', '傍晚五点前交到登记台'] }) };
+    if (!system.includes('destination')) return { text: `好的，最新的登记单：寄往${place}，每周 ${times} 次，每次 ${letters} 封。记得信封上写清收信人的名字和地址，封口前再核对一遍。` };
+    return { text: JSON.stringify({ destination: place, timesPerWeek: times, lettersPerTime: letters, reminders: ['信封正面写清收信人的名字和地址', '左上角写上寄信人的名字', '封口前再核对一遍名字和地址'] }) };
   }
   if (current.task.includes('帮我登记')) {
     // 工牌上写了名字才说得出来。没有工牌时自称 AI 助手，演示里导入那次就看得到。
