@@ -27,12 +27,12 @@ export const TEACHING_COMPONENTS: readonly TeachingComponent[] = [
   component('llm.call', 'LLM Call', 1, [input('messages', 'messages'), input('text', 'text'), input('tools', 'toolDefinitions'), output('text', 'text'), output('response', 'response'), output('toolRequests', 'toolRequests'), ...control]),
   component('tools.define', '工具定义', 3, [output('tools', 'toolDefinitions')]),
   component('tools.execute', 'Tool Use', 3, [input('toolRequests', 'toolRequests', true), output('results', 'toolResults'), ...control]),
-  component('messages.appendToolResults', '本轮新增上下文', 4, [input('response', 'response', true), input('results', 'toolResults', true), output('messages', 'messages')]),
+  ...ROUND_COMPONENTS,
   component('history.loop', '循环历史', 4, [input('initial', 'messages', true), input('update', 'messages', true), output('messages', 'messages'), input('enter', 'control'), input('repeat', 'control'), output('next', 'control')]),
   component('branch.tools', '是否有工具请求', 4, [input('toolRequests', 'toolRequests', true), output('true', 'control'), output('false', 'control'), input('enter', 'control')]),
   component('output', '实际输出', 1, [input('text', 'text'), input('toolResults', 'toolResults'), input('enter', 'control')])
 ];
-export function teachingComponent(kind: string, version: string): TeachingComponent | undefined { return version === CANVAS_VERSION ? TEACHING_COMPONENTS.find(item => item.kind === kind) ?? ROUND_COMPONENTS.find(item => item.kind === kind) : undefined; }
+export function teachingComponent(kind: string, version: string): TeachingComponent | undefined { return version === CANVAS_VERSION ? TEACHING_COMPONENTS.find(item => item.kind === kind) : undefined; }
 export function teachingComponentsForLevel(level: 1 | 2 | 3 | 4): TeachingComponent[] { return structuredClone(TEACHING_COMPONENTS.filter(item => item.minimumLevel <= level)); }
 export function canvasPort(graph: CanvasGraph, endpoint: CanvasEdge['from'], direction?: CanvasPort['direction']): CanvasPort | undefined {
   const node = graph.nodes.find(item => item.id === endpoint.nodeId);

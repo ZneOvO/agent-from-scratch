@@ -24,7 +24,7 @@ it('第五关的方案从第四关通过的那一份开始，只带一次；没�
 
 it.each([32768, 512])('回复上限换成现行的预算以后，实际发出去的是选定的 %i，别的上限不变', async tokens => {
   const { page, wire } = await open();
-  const draft = DraftSchema.parse({ storageVersion: '1.0.0', draftId: 'wire-draft', levelId: 'session-control', levelVersion: '2.0.0', solution: page.solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: '2026-11-03T00:00:00Z', editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionBudget: 6, sessionRound: 5 } } });
+  const draft = DraftSchema.parse({ storageVersion: '1.0.0', draftId: 'wire-draft', levelId: 'session-control', levelVersion: sessionControlLevel.version, solution: page.solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: '2026-11-03T00:00:00Z', editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionBudget: 6, sessionRound: 5 } } });
   const solution = SolutionSpecSchema.parse(planBudgetMigration(draft, 'workspace/session-control/wire-draft', 'session-control')!.solution);
   expect(solution.agents[0]!.flow.nodes.filter(node => node.kind === 'llm.call').every(node => node.config.maxOutputTokens === 32768)).toBe(true);
   call(solution).config.maxOutputTokens = tokens;

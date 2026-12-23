@@ -54,7 +54,7 @@ export interface GuideSituation {
 export type GuideAction = 'ring' | 'finish' | 'remember' | 'letter' | 'skip-trial' | 'skip-intro';
 /** 演示里“帮我做这一步”做什么。走的是学习者自己动手时的同一条路，一次只做一步。 */
 export type GuideHelp =
-  /** 放上画布上还没有的那几种组件。 */
+  /** 放上画布上还没有的那几种组件。同一种写两遍，就要有两张。 */
   | { readonly does: 'add'; readonly kinds: readonly string[] }
   /** 接上这一根线。输入端口上原来接着别的，就换掉。 */
   | { readonly does: 'wire'; readonly wire: GuideWire }
@@ -154,7 +154,22 @@ export interface GuideNote {
 export type GuidePlacement = 'center' | { readonly beside: string; readonly side: 'left' | 'right' | 'above' | 'below'; readonly makeRoom?: boolean };
 /** cut 是这一步要删的线，不是要接的。 */
 export interface GuideWire { readonly from: GuidePort; readonly to: GuidePort; readonly cut?: boolean }
-export interface GuidePort { readonly kind: string; readonly port: string }
+export interface GuidePort {
+  readonly kind: string;
+  readonly port: string;
+  /** 同一种摆了好几张（两张“更新本轮上下文”）：说的是收着这个输出的那一张；还没有哪张收着，就是第一张空着的。不写就是哪张都行。 */
+  readonly takes?: { readonly kind: string; readonly port: string };
+  /** 画布上的哪一张。写步骤时不填，stepWire 照 takes 找出来填上，好只亮那一张。 */
+  readonly nodeId?: string;
+}
+/** 说的是画布上哪一张。 */
+export function pickNode(graph: CanvasGraph, { kind, takes }: GuidePort): string | undefined {
+  const all = graph.nodes.filter(node => node.kind === kind);
+  if (!takes) return all[0]?.id;
+  const feed = (id: string) => graph.edges.find(edge => edge.kind === 'data' && edge.to.nodeId === id)?.from;
+  const own = all.find(node => { const from = feed(node.id); return from?.port === takes.port && graph.nodes.find(item => item.id === from.nodeId)?.kind === takes.kind; });
+  return (own ?? all.find(node => !feed(node.id)))?.id;
+}
 /** 引导里的小图：几个格子，中间是箭头。做到哪亮到哪。 */
 export type FigurePart = { readonly box: string; readonly on: boolean } | { readonly arrow: '→' | '←' | '↩' | '✕'; readonly on: boolean };
 export interface GuideTask {
@@ -344,12 +359,13 @@ export function withCapability(graph: CanvasGraph, capability: string): CanvasGr
 }
 /** 画布上第一个系统提示写的字。 */
 export const systemText = (graph: CanvasGraph): string => { const text = graph.nodes.find(node => node.kind === 'system.prompt')?.config.text; return typeof text === 'string' ? text : ''; };
-/** 这根线在。数据线和执行线都算，端口的名字分得开。 */
+/** 这根线在。数据线和执行线都算，端口的名字分得开。说得清是哪一张的，接在别的那张上不算。 */
 export function wired(graph: CanvasGraph, { from, to }: GuideWire): boolean {
   const kind = (id: string) => graph.nodes.find(node => node.id === id)?.kind;
-  return graph.edges.some(edge => edge.from.port === from.port && edge.to.port === to.port && kind(edge.from.nodeId) === from.kind && kind(edge.to.nodeId) === to.kind);
+  const is = (id: string, end: GuidePort) => kind(id) === end.kind && (!end.takes || pickNode(graph, end) === id);
+  return graph.edges.some(edge => edge.from.port === from.port && edge.to.port === to.port && is(edge.from.nodeId, from) && is(edge.to.nodeId, to));
 }
-/** 一串执行线里第一根还没接的。都接上了是 undefined。 */
+/** 一串线里第一根还没接的。都接上了是 undefined。 */
 export const nextWire = (graph: CanvasGraph, wires: readonly GuideWire[]): GuideWire | undefined => wires.find(wire => !wired(graph, wire));
 /** 执行线只有一个起点（没人接进它的“进入”），从它沿执行线走得到每个做事的组件，也有实际输出。只给数据的组件不接执行线，不算。不管接的先后。 */
 export function flows(graph: CanvasGraph): boolean {
@@ -365,5 +381,9 @@ function oldWire(graph: CanvasGraph, to: GuidePort): GuideWire | undefined {
   const edge = graph.edges.find(item => item.kind === 'data' && item.to.port === to.port && kind(item.to.nodeId) === to.kind), from = edge && kind(edge.from.nodeId);
   return edge && from ? { from: { kind: from, port: edge.from.port }, to, cut: true } : undefined;
 }
-/** 这一步该发亮的那根线：写死的，执行线里下一根还没接的，或者要删的那根。 */
-export const stepWire = (step: GuideStep | undefined, graph: CanvasGraph): GuideWire | undefined => step?.wire ?? (step?.help.does === 'chain' ? nextWire(graph, step.help.wires) : step?.help.does === 'unwire' ? oldWire(graph, step.help.port) : undefined);
+/** 这一步该发亮的那根线：写死的，一串里下一根还没接的，或者要删的那根。同一种有好几张时，说清是哪一张。 */
+export function stepWire(step: GuideStep | undefined, graph: CanvasGraph): GuideWire | undefined {
+  const wire = step?.wire ?? (step?.help.does === 'chain' ? nextWire(graph, step.help.wires) : step?.help.does === 'unwire' ? oldWire(graph, step.help.port) : undefined);
+  const located = (end: GuidePort): GuidePort => { const nodeId = end.takes && pickNode(graph, end); return nodeId ? { ...end, nodeId } : end; };
+  return wire && { ...wire, from: located(wire.from), to: located(wire.to) };
+}

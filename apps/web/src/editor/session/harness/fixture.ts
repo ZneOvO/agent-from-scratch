@@ -9,7 +9,7 @@ import type { SessionEditScope } from '../adapter';
 export const registry = createCapabilityRegistry();
 export const fixture = sessionKernelFixture;
 export function scopeFor(solution: DraftSolution, round: number): SessionEditScope {
-  const available: Record<string, number> = { 'session.save': 2, 'session.load': 3, 'session.takeSupplements': 4, 'session.nextTask': 5 };
+  const available: Record<string, number> = { 'session.save': 2, 'session.load': 3, 'session.readSupplements': 4, 'session.nextTask': 5 };
   const nodes = solution.agents[0]!.flow.nodes.filter(n => (available[n.kind] ?? 1) <= round);
   const ports: Port[] = nodes.flatMap(n => {
     const d = registry.getDefinition(n.kind, n.version)!;

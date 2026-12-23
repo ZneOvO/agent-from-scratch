@@ -1,7 +1,7 @@
 // 会话关里按“接在哪、起什么作用”认组件，不看编号。细案见 docs/plans/learner-experience/session-canvas-spec.md 第六节、附录三。
 // 三件事都从这里来：每一步做到没有（sessionSteps）、第四关带来的那一圈还在不在（carriedLoop）、替做一步（applySessionStep）。
 // 只认新的做法：“本轮新增上下文”（round.context）、“更新本轮上下文”（round.append）、“读取补充”（session.readSupplements）。
-// 第五到十一关现在还用旧的，换上来在第 2 步。
+// 第五到十一关的参考方案都从这里搭（session-control.ts 的 sessionRoundReference）。
 import type { FlowSpec, InputRef, NodeSpec, SolutionSpec } from '@agent-learning/contracts';
 
 /** 任务 2 到 5 要接的几步。 */
@@ -141,17 +141,19 @@ export function applySessionStep(solution: SolutionSpec, step: SessionStep): Sol
     card.inputs = inputs;
     return card.id;
   };
-  /** 插在这条路最后一根线上：顺着直路走，走到头、走到岔路，或者线断了为止。断了的照说好的地方接。 */
+  /** 没转到“再次执行”就回到她那儿，是接错了：新添的几条没人收走。 */
+  const astray = (id: string) => [loop.start, loop.reader, loop.call].includes(id);
+  /** 插在这条路最后一根线上：顺着直路走，走到头、走到岔路，或者线断了、接错了为止。断了和接错了的照说好的地方接。 */
   const insert = (from: string, exit: string, otherwise: string, id: string, exits: readonly string[] = ['next']) => {
     let at = { from, exit };
     for (const seen = new Set<string>(); ;) {
       const to = target(flow, at.from, at.exit);
-      if (!to || seen.has(to) || to === loop.again || to === loop.finish || to === loop.start || FORKS[kindOf(flow, to) ?? '']) break;
+      if (!to || seen.has(to) || to === loop.again || to === loop.finish || astray(to) || FORKS[kindOf(flow, to) ?? '']) break;
       seen.add(to); at = { from: to, exit: 'next' };
     }
     const to = target(flow, at.from, at.exit);
     link(at.from, at.exit, id);
-    for (const way of exits) link(id, way, to && to !== loop.start ? to : otherwise);
+    for (const way of exits) link(id, way, to && !astray(to) ? to : otherwise);
   };
   const response = out(loop.call, 'response');
   if (step === 'save-tool') insert(loop.execute, 'next', loop.again, take('session.save', 'session-save-tool', { response, results: out(loop.execute, 'results') }));

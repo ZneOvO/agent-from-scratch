@@ -90,6 +90,14 @@ it('新组件一个一页地介绍：能前后翻，看完记成看过、交出�
   fireEvent.click(screen.getByRole('button', { name: '看好了' })); expect(dialog()).toBeNull(); expect(screen.getByTestId('flash').textContent).toBe('');
 });
 
+it('本轮新增上下文和更新它的组件在同一页讲：画两张卡，从哪一张点“看介绍”都是这一页；看完两样都闪', () => {
+  function Pair() { const intros = useComponentIntros({ due: ['round.append'], ready: true, ports: kind => teachingIntroPorts(kind, 4) }); return <>{intros.dialog}<output data-testid="flash">{intros.flash.join(' ')}</output><output data-testid="met">{String(intros.met('round.context'))}</output><button type="button" onClick={() => intros.show('round.context')}>看收件夹</button></>; }
+  render(<Pair />); const cards = () => [...dialog()!.querySelectorAll<HTMLElement>('.intro-specimen')].map(card => [card.getAttribute('aria-label'), card.dataset.role]);
+  expect(cards()).toEqual([['本轮新增上下文的样子', 'data'], ['更新本轮上下文的样子', 'act']]); expect(screen.getByRole('heading', { name: '本轮新增上下文，和更新它的组件' })).toBeTruthy(); expect(dialog()!.querySelectorAll('.intro-like p')).toHaveLength(3);
+  fireEvent.click(screen.getByRole('button', { name: '知道了' })); expect(screen.getByTestId('flash').textContent).toBe('round.append round.context'); expect(screen.getByTestId('met').textContent).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: '看收件夹' })); expect(cards()).toHaveLength(2);
+});
+
 it('任务完成页：盖章（通关盖大的）、这次的回信、学到了什么；主按钮点一下就往下走，也能先留下；还进不去就写原因', () => {
   const close = vi.fn(), run = vi.fn(), next = () => screen.getByRole('button', { name: '下一个任务：回第一封信' });
   const view = render(<TaskDoneDialog title="任务 1 完成" stamp={['线通了']} last={false} reply={<pre>您好</pre>} learned="LLM Call 把您的话交给模型" onward={{ label: '下一个任务：回第一封信', run }} close={close} />);

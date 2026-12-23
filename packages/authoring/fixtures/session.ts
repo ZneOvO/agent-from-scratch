@@ -10,7 +10,6 @@ export function sessionKernelFixture(options: { load?: boolean; save?: boolean; 
   const spec = versionedLoopFixture();
   const flow = spec.agents[0]!.flow;
   const output = (nodeId: string, port: string) => ({ kind: 'output' as const, nodeId, port });
-  const state = { kind: 'state' as const, key: 'messages' };
   const sessionNode = (id: string, kind: string, inputs: Parameters<typeof node>[3] = {}) => ({ ...node(id, kind, {}, inputs), version: SESSION_CONTROL_VERSION });
   const call = flow.nodes.find(current => current.id === 'call')!;
   call.config.maxOutputTokens = 4096;
@@ -21,20 +20,22 @@ export function sessionKernelFixture(options: { load?: boolean; save?: boolean; 
     flow.entryNodeId = 'load';
     flow.edges.push({ from: 'load', exit: 'next', to: 'compose' }, { from: 'compose', exit: 'next', to: 'init' });
   }
-  flow.edges = flow.edges.filter(edge => !['append', 'branch'].includes(edge.from));
-  flow.edges.push({ from: 'branch', exit: 'true', to: 'execute' });
-  let toolTail = 'append', answerTail = 'branch';
+  // 本轮新增上下文：said 加她的话，got 加工具结果；write 把这一圈的接在循环消息后面，empty 清空它，再叫模型。
+  const update = (id: string, content: ReturnType<typeof output>) => ({ ...node(id, 'round.append', { key: 'round', operation: 'append' }, { content }), version: '2.0.0' });
+  flow.nodes = flow.nodes.filter(current => current.id !== 'append');
+  flow.nodes.push({ ...node('round', 'round.context', { key: 'round', operation: 'set' }, { messages: { kind: 'state', key: 'round' } }), version: '2.0.0' }, node('empty', 'state.write', { key: 'round', operation: 'set' }, { value: { kind: 'constant', value: [] } }), update('said', output('call', 'response')), update('got', output('execute', 'results')));
+  const write = flow.nodes.find(current => current.id === 'write')!; write.config.operation = 'append'; write.inputs.value = output('round', 'messages');
+  flow.edges = flow.edges.filter(edge => !['append', 'branch', 'execute'].includes(edge.from)).map(edge => edge.to === 'call' ? { ...edge, to: 'empty' } : edge.from === 'call' ? { ...edge, from: 'said' } : edge);
+  flow.edges.push({ from: 'empty', exit: 'next', to: 'call' }, { from: 'call', exit: 'next', to: 'said' }, { from: 'branch', exit: 'true', to: 'execute' }, { from: 'execute', exit: 'next', to: 'got' });
+  let toolTail = 'got', answerTail = 'branch';
   if (enabled.save) {
     flow.nodes.push(sessionNode('saveTool', 'session.save', { response: output('call', 'response'), results: output('execute', 'results') }), sessionNode('saveAnswer', 'session.save', { response: output('call', 'response') }));
     flow.edges.push({ from: toolTail, exit: 'next', to: 'saveTool' }, { from: answerTail, exit: 'false', to: 'saveAnswer' });
     toolTail = 'saveTool'; answerTail = 'saveAnswer';
   }
   if (enabled.take) {
-    flow.nodes.push(sessionNode('takeTool', 'session.takeSupplements', { response: output('call', 'response'), messages: output('append', 'messages') }), sessionNode('takeAnswer', 'session.takeSupplements', { response: output('call', 'response'), messages: state }));
-    flow.edges.push({ from: toolTail, exit: 'next', to: 'takeTool' }, { from: answerTail, exit: answerTail === 'branch' ? 'false' : 'next', to: 'takeAnswer' }, { from: 'takeTool', exit: 'supplements', to: 'write' }, { from: 'takeTool', exit: 'empty', to: 'write' });
-    flow.nodes.find(current => current.id === 'write')!.inputs.value = output('takeTool', 'messages');
-    flow.nodes.push(node('writeAnswer', 'state.write', { key: 'messages', operation: 'set' }, { value: output('takeAnswer', 'messages') }));
-    flow.edges.push({ from: 'takeAnswer', exit: 'supplements', to: 'writeAnswer' }, { from: 'writeAnswer', exit: 'next', to: 'call' });
+    flow.nodes.push(sessionNode('takeTool', 'session.readSupplements'), sessionNode('takeAnswer', 'session.readSupplements'), update('addTool', output('takeTool', 'supplements')), update('addAnswer', output('takeAnswer', 'supplements')));
+    flow.edges.push({ from: toolTail, exit: 'next', to: 'takeTool' }, { from: answerTail, exit: answerTail === 'branch' ? 'false' : 'next', to: 'takeAnswer' }, { from: 'takeTool', exit: 'take', to: 'addTool' }, { from: 'takeTool', exit: 'empty', to: 'write' }, { from: 'addTool', exit: 'next', to: 'write' }, { from: 'takeAnswer', exit: 'take', to: 'addAnswer' }, { from: 'addAnswer', exit: 'next', to: 'write' });
     answerTail = 'takeAnswer';
   } else flow.edges.push({ from: toolTail, exit: 'next', to: 'write' });
   if (enabled.next) {
@@ -47,8 +48,8 @@ export function sessionKernelFixture(options: { load?: boolean; save?: boolean; 
     flow.edges.push({ from: 'saveAgain', exit: 'next', to: outgoing.to }); outgoing.to = 'saveAgain';
   }
   if (enabled.skipSupplementContinuation) {
-    flow.edges.find(edge => edge.from === 'takeAnswer' && edge.exit === 'supplements')!.to = 'next';
-    flow.edges = flow.edges.filter(edge => edge.from !== 'writeAnswer'); flow.nodes = flow.nodes.filter(current => current.id !== 'writeAnswer');
+    flow.edges.find(edge => edge.from === 'takeAnswer' && edge.exit === 'take')!.to = 'next';
+    flow.edges = flow.edges.filter(edge => edge.from !== 'addAnswer'); flow.nodes = flow.nodes.filter(current => current.id !== 'addAnswer');
   }
   if (enabled.composite) spec.agents[0]!.flow = { entryNodeId: 'control', nodes: [{ id: 'control', kind: 'session.control', version: '1.0.0', config: JsonObjectSchema.parse({ flow, resultNodeId: 'finish' }), inputs: {} }], edges: [] };
   return spec;

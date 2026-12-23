@@ -45,14 +45,15 @@ it('publishes eleven levels and compiles each learned reference while keeping ea
     // 第 3 轮只差“历史消息”这一根数据线，它可以空着，编译得过；没接的线引导会指出来。
     if (round > 1) expect(compile(half, rules, registry, { fixedInput: sessionFixedInput() }).ok).toBe(round === 3);
     const scope = sessionRoundScope(half, round); expect(scope.visibleNodeIds).toEqual(half.agents[0]!.flow.nodes.map(node => node.id));
-    expect(scope.references.find(item => item.id === 'loop-response')?.ref).toEqual(half.agents[0]!.flow.nodes.find(node => node.kind === 'tools.execute')!.inputs.response); learned = reference;
+    // 新组件要的数据，都从画布上的口接，没有别处来的。
+    expect(scope.references).toEqual([]); learned = reference;
   }
   const reward = sessionControlRewardTemplate(learned); const expanded = compile(reward, sessionControlRules(5, 6, learned), registry, { fixedInput: sessionFixedInput() }); expect(expanded.ok).toBe(true);
   const registration = createCourseRegistration(); expect(registration.catalog.getCourse(VERSIONS.course)?.levels).toHaveLength(11); expect(registration.catalog.getLevel('context-and-compaction', '2.0.0')).toBeUndefined();
   expect(SESSION_ROUNDS).toHaveLength(5); expect(sessionControlTeaching).toHaveLength(6); expect(sessionRoundInput(5, 'timetable').initial.length).toBeLessThan(2000);
-  const profile = registration.getExecutionProfile('session-control', '2.0.0')!; expect(profile.limits.maxModelCalls).toBe(6); expect(sessionControlLevel.challenge.limits.maxModelCalls).toBe(8);
+  const profile = registration.getExecutionProfile('session-control', sessionControlLevel.version)!; expect(profile.limits.maxModelCalls).toBe(6); expect(sessionControlLevel.challenge.limits.maxModelCalls).toBe(8);
   if (!expanded.ok) return;
-  const material = { schemaVersion: '1.0.0' as const, levelId: 'session-control', levelVersion: '2.0.0', solution: learned, program: expanded.program, limits: rulesFor(learned) };
+  const material = { schemaVersion: '1.0.0' as const, levelId: 'session-control', levelVersion: sessionControlLevel.version, solution: learned, program: expanded.program, limits: rulesFor(learned) };
   const fingerprint = await configurationFingerprint(material); const shown = structuredClone(material); shown.program.sourceMap.entries = []; expect(await configurationFingerprint(shown)).toBe(fingerprint);
   const receiving = inheritSessionCapability({ schemaVersion: '1.0.0', fromLevelId: 'session-control', toLevelId: 'context-and-compaction', acceptedSnapshotId: 'actual-pass', solution: learned, program: expanded.program, configurationFingerprint: fingerprint, createEmptySessions: true }); expect(receiving.solution.bindings).toEqual(initial.bindings); expect(receiving.createEmptySessions).toBe(true);
   // Receiver exists only in this test; production must not publish level six.
@@ -106,7 +107,7 @@ it.each([2, 3, 4, 5] as const)('completes round %s help from the actual half-bui
   let learned = importBuildLoopToSession(buildLoopCompletion());
   // Distinct actual state keys and model configuration must survive; no template replacement.
   for (const node of learned.agents[0]!.flow.nodes) {
-    if (node.kind === 'state.write' && typeof node.config.key === 'string') node.config.key = `earned.${node.config.key}`;
+    if (typeof node.config.key === 'string') node.config.key = `earned.${node.config.key}`;
     for (const ref of Object.values(node.inputs)) if (ref.kind === 'state') ref.key = `earned.${ref.key}`;
   }
   const model = learned.bindings.find(binding => binding.kind === 'model'); if (!model) throw Error('Expected actual inherited model'); model.options.temperature = 0.17;
@@ -120,12 +121,22 @@ it.each([2, 3, 4, 5] as const)('completes round %s help from the actual half-bui
   expect(reference.agents[0]!.flow.nodes.find(node => node.kind === 'messages.build')!.inputs.system).toEqual(learned.agents[0]!.flow.nodes.find(node => node.kind === 'messages.build')!.inputs.system);
   for (const previousNode of learned.agents[0]!.flow.nodes) {
     const current = reference.agents[0]!.flow.nodes.find(node => node.id === previousNode.id)!;
-    expect(current.config).toEqual(previousNode.kind === 'messages.build' && round === 3 ? { mode: 'compose', autoHistory: false } : previousNode.config);
-    const previousValue = previousNode.inputs.value;
-    const changedWriter = round === 4 && previousNode.kind === 'state.write' && previousValue?.kind === 'output' && learned.agents[0]!.flow.nodes.find(node => node.id === previousValue.nodeId)?.kind === 'messages.appendToolResults';
-    if (previousNode.kind !== 'messages.build' && !changedWriter) expect(current.inputs).toEqual(previousNode.inputs);
+    expect(current.config).toEqual(previousNode.config);
+    if (previousNode.kind !== 'messages.build') expect(current.inputs).toEqual(previousNode.inputs);
   }
   for (const edge of half.agents[0]!.flow.edges) expect(reference.agents[0]!.flow.edges).toContainEqual(edge);
+});
+
+it('第 4 轮接错了，参考方案照样回到该接的样子：两张卡接反、把转回去的线直接接到了 LLM Call', () => {
+  let learned = importBuildLoopToSession(buildLoopCompletion()); for (const round of [2, 3] as const) learned = sessionRoundReference(learned, round);
+  const right = sessionRoundReference(learned, 4), edges = (solution: typeof right) => solution.agents[0]!.flow.edges.map(edge => `${edge.from}.${edge.exit}>${edge.to}`).sort();
+  expect(edges(right)).toEqual(expect.arrayContaining(['session-save-tool.next>session-read-tool', 'session-read-tool.take>round-append-tool', 'session-read-tool.empty>history/update', 'round-append-tool.next>history/update', 'session-read-answer.take>round-append-answer', 'session-read-answer.empty>output', 'round-append-answer.next>history/update']));
+  // 两张“读取补充”换了位置，各自后面接的也跟着错。
+  const crossed = structuredClone(right), swap: Record<string, string> = { 'session-read-tool': 'session-read-answer', 'session-read-answer': 'session-read-tool' }; for (const edge of crossed.agents[0]!.flow.edges) if (swap[edge.to]) edge.to = swap[edge.to]!;
+  expect(edges(sessionRoundReference(crossed, 4))).toEqual(edges(right));
+  // 看完补充没转到“再次执行”，直接叫她：新添的没人收走。
+  const astray = structuredClone(right); for (const edge of astray.agents[0]!.flow.edges) if (edge.from === 'session-save-tool') edge.to = 'call';
+  expect(edges(sessionRoundReference(astray, 4))).toEqual(edges(right));
 });
 
 it('换主线以前建的会话还能取到示例文字', () => {

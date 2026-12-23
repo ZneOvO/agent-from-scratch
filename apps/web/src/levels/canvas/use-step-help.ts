@@ -4,7 +4,7 @@ import type { RefObject } from 'react';
 import type { CanvasGraph } from '@agent-learning/contracts';
 import type { CanvasTransactionHandle, ComponentDetailsTab } from '../../editor/sharedcanvas';
 import { removeElements } from '../../editor/sharedcanvas/state';
-import { groupWith, has, nextWire, withCapability, writeText } from './guide';
+import { groupWith, nextWire, pickNode, withCapability, writeText } from './guide';
 import { groupProblem, mergeGroup } from '../../editor/groups';
 import { canvasLinks } from '../../editor/sharedcanvas/group-display';
 import type { GuideStep } from './guide';
@@ -56,10 +56,16 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
     const { help } = step;
     if (input.read) { input.read(); return; }
     switch (help.does) {
-      case 'add': for (const kind of help.kinds) if (!has(graph, kind)) input.canvas.current?.add(kind); return;
+      case 'add': {
+        // 一种写了两遍的要两张：手上每有一张，就抵掉一遍。
+        const missing = [...help.kinds];
+        for (const item of graph.nodes) { const at = missing.indexOf(item.kind); if (at >= 0) missing.splice(at, 1); }
+        for (const kind of missing) input.canvas.current?.add(kind);
+        return;
+      }
       case 'wire': case 'chain': {
         const wire = help.does === 'wire' ? help.wire : nextWire(graph, help.wires);
-        const from = wire && node(wire.from.kind), to = wire && node(wire.to.kind);
+        const from = wire && pickNode(graph, wire.from), to = wire && pickNode(graph, wire.to);
         if (wire && from && to) input.canvas.current?.connect({ nodeId: from, port: wire.from.port }, { nodeId: to, port: wire.to.port });
         return;
       }

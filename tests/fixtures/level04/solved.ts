@@ -1,8 +1,23 @@
 import type { SolutionSpec } from '@agent-learning/contracts';
-import { FORWARDING, buildLoopSkeleton } from '../../../packages/levels/src';
+import { canvasExplorationLimits, compileCanvasForExecution } from '../../../packages/authoring/src';
+import { fixtureRules } from '../../../packages/authoring/fixtures';
+import { createCapabilityRegistry, teachingComponentsForLevel } from '../../../packages/capabilities/src';
+import { FORWARDING, buildLoopSkeleton, canvasFixedInput, importBuildLoopExecution, publishedPackages } from '../../../packages/levels/src';
+import { fixtureCanvas } from '../canvas';
 
-/** An explicit learner solution builder; production helpers never secretly connect these slots. */
+/**
+ * 第四关通关的方案，带进第五关的样子，也就是学习者真正的形状：画布编译出来的，一处叫模型，两张“更新本轮上下文”。
+ * 第五关以后的测试都从它往下接。每次给一份新的。
+ */
 export function solvedBuildLoop(): SolutionSpec {
+  const limits = canvasExplorationLimits(publishedPackages.find(item => item.level.id === 'build-loop')!.level.challenge.limits);
+  const rules = { ...fixtureRules(), limits, availableCapabilities: teachingComponentsForLevel(4).map(item => ({ id: item.kind, version: item.version })) };
+  const compiled = compileCanvasForExecution(fixtureCanvas('build-loop'), rules, createCapabilityRegistry(), { fixedInput: canvasFixedInput('测试'), bindingDescriptions: [{ bindingId: 'model', capabilities: { streaming: 'known', toolCalls: 'known', jsonOutput: 'known' }, diagnostics: [] }] });
+  if (!compiled.ok) throw new Error(JSON.stringify(compiled.diagnostics));
+  return importBuildLoopExecution(compiled.solution);
+}
+/** 老骨架（build-loop.ts 的 buildLoopSkeleton）接好以后：两处叫模型。只有还在测那套老规则、老评测的地方用它。 */
+export function solvedSkeleton(): SolutionSpec {
   const solution = buildLoopSkeleton();
   const model = solution.bindings[0]!;
   if (model.kind === 'model') { model.endpoint = 'https://api.deepseek.com'; model.model = 'deepseek-flash'; model.options = { thinking: 'disabled' }; }

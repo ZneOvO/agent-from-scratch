@@ -106,7 +106,7 @@ describe('第四关的一圈，和接错了会怎样（细案第三节）', () =
   it('本轮新增上下文没接循环历史、没放、放了两张：都编译不过', () => {
     const codes = (graph: ReturnType<typeof roundLoopCanvas>) => { const result = compileRoundCanvas(graph); return result.ok ? [] : result.diagnostics.map(item => `${item.code}@${item.nodeId ?? ''}`); };
     const graph = roundLoopCanvas();
-    expect(codes({ ...graph, edges: graph.edges.filter(edge => edge.id !== 'round-history') })).toEqual(['MISSING_INPUT@history']);
+    expect(codes({ ...graph, edges: graph.edges.filter(edge => edge.id !== 'append-history') })).toEqual(['MISSING_INPUT@history']);
     expect(codes(without(undefined, 'round'))).toEqual(expect.arrayContaining(['ROUND_CONTEXT@said', 'ROUND_CONTEXT@got']));
     expect(codes({ ...graph, nodes: [...graph.nodes, canvasNode('round-2', 'round.context')] })).toContain('ROUND_CONTEXT@round-2');
   });

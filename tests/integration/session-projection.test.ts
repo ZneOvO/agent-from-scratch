@@ -53,8 +53,8 @@ describe('verified Canvas projection to session teaching', () => {
     expect(reference.agents[0]!.flow.edges.find(edge => edge.from === extra.id && edge.exit === 'false')?.to).toBe(branch.id);
     expect(reference.agents[0]!.flow.edges.find(edge => edge.from === branch.id && edge.exit === 'false')?.to).toBe('session-save-answer');
     expect(imported).toEqual(before);
-    const append = flow.nodes.find(node => node.kind === 'messages.appendToolResults')!;
-    flow.nodes.unshift({ ...structuredClone(append), id: 'ambiguous-return' });
+    const round = flow.nodes.find(node => node.kind === 'round.context')!;
+    flow.nodes.unshift({ ...structuredClone(round), id: 'ambiguous-return' });
     const ambiguous = structuredClone(source);
     expect(() => importBuildLoopExecution(source)).toThrow('无法唯一定位'); expect(source).toEqual(ambiguous);
     expect(h.counts()).toEqual({ model: 0, tool: 0 });

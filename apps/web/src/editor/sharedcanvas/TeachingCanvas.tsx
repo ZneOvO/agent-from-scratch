@@ -102,13 +102,16 @@ export interface TeachingCanvasProps extends CanvasDocument {
   /** 介绍页看完，这几种组件在组件箱里闪一下（访谈记录意见 5）。闪完调 onFlashed。 */
   flashKinds?: readonly string[];
   onFlashed?(): void;
-  /** 引导里这一步要接的两个端口，按组件种类认，会亮起来。cut 是这一步要删的线：亮的是那根线，点在它附近就先选中它。 */
-  hintWire?: { readonly from: { readonly kind: string; readonly port: string }; readonly to: { readonly kind: string; readonly port: string }; readonly cut?: boolean } | undefined;
+  /** 引导里这一步要接的两个端口，会亮起来。按组件种类认；同一种有好几张时带着 nodeId，只亮那一张。cut 是这一步要删的线：亮的是那根线，点在它附近就先选中它。 */
+  hintWire?: { readonly from: HintEnd; readonly to: HintEnd; readonly cut?: boolean } | undefined;
   /** 某种组件现在要提醒的一句话，代替它平时的说明。 */
   kindNotes?: Readonly<Record<string, string>>;
   /** 点组件箱加进来的组件放哪：画布中间，或者某种组件的左边、右边。不写就找最近的空位。 */
   placements?: Readonly<Record<string, CanvasPlacement | readonly CanvasPlacement[]>>;
 }
+export interface HintEnd { readonly kind: string; readonly port: string; readonly nodeId?: string }
+/** 引导说的是不是画布上这一张。 */
+const hinted = (end: HintEnd | undefined, node: { id: string; kind: string }) => end?.kind === node.kind && (end.nodeId ?? node.id) === node.id;
 type Layer = 'all' | 'data' | 'control';
 const SHELF_GROUPS = [{ tone: 'data', label: '输入与数据' }, { tone: 'control', label: '模型' }, { tone: 'tool', label: '工具' }, { tone: 'result', label: '循环与输出' }] as const;
 /** 组件箱先分“只给数据”和“做事”两栏，每栏里再按上面四组分。 */
@@ -149,7 +152,7 @@ interface Interaction {
 }
 const InteractionContext = createContext<Interaction | null>(null);
 const useInteraction = () => useContext(InteractionContext)!;
-type TeachingNode = Node<Omit<NodeVisualModel, 'ports'> & { geometry: NodeGeometry; layer: Layer; note?: string | undefined; hints: readonly string[]; spot?: string | undefined }, 'teaching'>;
+type TeachingNode = Node<Omit<NodeVisualModel, 'ports'> & { geometry: NodeGeometry; layer: Layer; note?: string | undefined; hints: readonly string[]; spot?: string | undefined; /** “本轮新增上下文”里现在有几条，和它是不是正被更新。 */ count?: number | undefined; updating?: boolean | undefined }, 'teaching'>;
 /** 类型名不能叫 group：画布组件库给这个名字配了黑边、灰底和内边距，会套在我们的卡片外面。 */
 type GroupCardNode = Node<{ card: GroupCard; members: readonly { id: string; kind: string; title: string }[]; layer: Layer; hints: readonly string[]; spot?: string | undefined; acting?: string | undefined }, 'groupCard'>;
 type GroupFrameNode = Node<{ frame: GroupFrame }, 'groupFrame'>;
@@ -166,8 +169,8 @@ function CanvasNodeView({ id, data }: NodeProps<TeachingNode>) {
   const updateInternals = useUpdateNodeInternals();
   useEffect(() => { updateInternals(id); }, [id, geometry, zoom, updateInternals]);
   const appearance = componentAppearance(data.kind);
-  return <article className={`canvas-node tone-${appearance.tone} ${data.dataOnly ? 'role-data' : 'role-act'}`} data-node-id={id} data-state={data.state} data-unused={data.unused} data-diagnostic={Boolean(data.errors.length)} style={{ width: geometry.width, height: geometry.height, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
-    <header className="canvas-drag" style={{ height: geometry.bodyHeight }}><ComponentGraphic kind={data.kind} geometry={geometry} title={data.title} state={data.state} diagnostic={Boolean(data.errors.length)} unused={data.unused} note={data.note} />
+  return <article className={`canvas-node tone-${appearance.tone} ${data.dataOnly ? 'role-data' : 'role-act'}`} data-node-id={id} data-state={data.state} data-unused={data.unused} data-updating={data.updating} data-diagnostic={Boolean(data.errors.length)} style={{ width: geometry.width, height: geometry.height, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
+    <header className="canvas-drag" style={{ height: geometry.bodyHeight }}><ComponentGraphic kind={data.kind} geometry={geometry} title={data.title} state={data.state} diagnostic={Boolean(data.errors.length)} unused={data.unused} note={data.note} count={data.count} />
     </header>
     {data.entry && <span className="canvas-start-badge" title="没有执行线接进它的“进入”，就从它开始">起点</span>}
     {data.spot && <span className="canvas-spot-tag" style={{ scale: `${tagScale(zoom)}` }}>{data.spot}</span>}
@@ -309,7 +312,7 @@ function CanvasInner(props: TeachingCanvasProps) {
   lockedRef.current = locked;
   // 引导正叫学习者删的那根线。两头收在同一组里的线不画，要先展开。
   const cutPort = props.hintWire?.cut ? props.hintWire.to : undefined;
-  const cutEdge = cutPort && props.graph.edges.find(edge => edge.to.port === cutPort.port && props.graph.nodes.some(node => node.id === edge.to.nodeId && node.kind === cutPort.kind));
+  const cutEdge = cutPort && props.graph.edges.find(edge => edge.to.port === cutPort.port && props.graph.nodes.some(node => node.id === edge.to.nodeId && hinted(cutPort, node)));
   const wireGesture = useRef<AbortController | null>(null), curveGesture = useRef<AbortController | null>(null);
   const nodeGesture = useRef<{ ids: string[]; cancelled: boolean; controller: AbortController } | null>(null);
   const lastDrag = useRef(0), pullId = useRef(0);
@@ -671,7 +674,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     if (hint.cut) return cutEdge && groupOf(groupsNow(), cutEdge.from.nodeId)?.nodeIds.includes(cutEdge.to.nodeId) ? [cutEdge.from.nodeId] : [];
     const links = canvasLinks(graph);
     const onCard = (nodeId: string, port: string, side: 'inputs' | 'outputs') => { const group = groupOf(groupsNow(), nodeId); return !group || boundaryPorts(group, links)[side].some(item => item.nodeId === nodeId && item.port === port); };
-    return ([[hint.from, 'outputs'], [hint.to, 'inputs']] as const).flatMap(([end, side]) => { const ids = graph.nodes.filter(node => node.kind === end.kind).map(node => node.id); return ids.some(id => onCard(id, end.port, side)) ? [] : ids; });
+    return ([[hint.from, 'outputs'], [hint.to, 'inputs']] as const).flatMap(([end, side]) => { const ids = graph.nodes.filter(node => hinted(end, node)).map(node => node.id); return ids.some(id => onCard(id, end.port, side)) ? [] : ids; });
   };
   useEffect(() => {
     if (suspendedRef.current) return undefined;
@@ -781,23 +784,29 @@ function CanvasInner(props: TeachingCanvasProps) {
   // 按内容记住：页面每次重画都给一串新的，内容没变就不重算。
   const spotKey = JSON.stringify(([] as CanvasSpot[]).concat(props.spotlight ?? []));
   const spots = useMemo(() => new Map((JSON.parse(spotKey) as CanvasSpot[]).map(spot => [spot.nodeId, spot])), [spotKey]);
+  // “本轮新增上下文”和“更新本轮上下文”之间没有线。选中一张，另一张亮边；更新的那一下，本轮新增上下文跟着闪。
+  const roundPartners = useMemo(() => {
+    const chosen = new Set(props.graph.nodes.filter(node => props.editorState.selectedNodeIds.includes(node.id)).map(node => node.kind));
+    return new Set(props.graph.nodes.filter(node => node.kind === 'round.context' && chosen.has('round.append') || node.kind === 'round.append' && chosen.has('round.context')).map(node => node.id));
+  }, [props.graph.nodes, props.editorState.selectedNodeIds]);
+  const roundUpdating = props.graph.nodes.some(node => node.kind === 'round.append' && ['running', 'receiving'].includes(runtime?.nodes[node.id]?.state ?? '')), roundCount = runtime?.roundCount ?? 0;
   const teachingNodes: TeachingNode[] = useMemo(() => props.graph.nodes.flatMap((n, index) => display.hidden.has(n.id) ? [] : [((): TeachingNode => {
     const geometry = projection.get(n.id)!;
     const latest = nodeObservations(fallbackObservation, n.id).at(-1);
     // 只有挡住运行的问题才标在组件上，提醒不标（experience-interview.md 第四节第 9 条）。运行时在它身上出的错，把它标成“执行失败”（第 14 条）。
     const issues = (props.diagnostics ?? []).filter(d => d.nodeId === n.id && d.severity === 'error');
     const state = issues.some(d => d.source !== 'configuration' && d.source !== 'solution') ? 'failed' : runtime?.nodes[n.id]?.state ?? (latest?.outputs != null ? 'completed' : 'idle');
-    const data = { compact, geometry, layer, kind: n.kind, title: props.editorState.displayNames[n.id] || componentTitle(n.kind), errors: issues.map(d => d.message), entry: n.id === roles.start, unused: roles.unused.has(n.id), dataOnly: isDataOnlyKind(n.kind), state, note: props.kindNotes?.[n.kind] ?? (n.kind === 'system.prompt' && !String(n.config.text ?? '').trim() ? '还没写规则，双击填写' : undefined), hints: props.hintWire?.cut ? [] : [...(props.hintWire?.from.kind === n.kind ? [`output:${props.hintWire.from.port}`] : []), ...(props.hintWire?.to.kind === n.kind ? [`input:${props.hintWire.to.port}`] : [])], spot: spots.get(n.id)?.label };
+    const data = { compact, geometry, layer, kind: n.kind, title: props.editorState.displayNames[n.id] || componentTitle(n.kind), errors: issues.map(d => d.message), entry: n.id === roles.start, unused: roles.unused.has(n.id), dataOnly: isDataOnlyKind(n.kind), state, note: props.kindNotes?.[n.kind] ?? (n.kind === 'system.prompt' && !String(n.config.text ?? '').trim() ? '还没写规则，双击填写' : undefined), hints: props.hintWire?.cut ? [] : [...(props.hintWire && hinted(props.hintWire.from, n) ? [`output:${props.hintWire.from.port}`] : []), ...(props.hintWire && hinted(props.hintWire.to, n) ? [`input:${props.hintWire.to.port}`] : [])], spot: spots.get(n.id)?.label, ...(n.kind === 'round.context' ? { count: roundCount, updating: roundUpdating } : {}) };
     const signature = JSON.stringify(data), previous = visualCache.current.get(n.id);
     const stableData = previous?.signature === signature ? previous.data : data;
     visualCache.current.set(n.id, { signature, data: stableData });
-    return { id: n.id, type: 'teaching', ...(measured.current.has(n.id) ? { measured: measured.current.get(n.id)! } : {}), className: [n.id === props.inspectedNodeId && 'inspected', n.id === landed.node && 'landed', spots.has(n.id) && 'spotlight'].filter(Boolean).join(' '), style: { width: geometry.width, height: geometry.height }, position: props.editorState.positions[n.id] ?? { x: 40 + index * 280, y: 40 }, selected: props.editorState.selectedNodeIds.includes(n.id), dragHandle: '.canvas-drag', data: stableData };
-  })()]), [props.graph, props.editorState, fallbackObservation, runtime?.nodes, props.diagnostics, compact, projection, layer, props.inspectedNodeId, landed.node, props.hintWire, props.kindNotes, roles, display.hidden, spots]);
+    return { id: n.id, type: 'teaching', ...(measured.current.has(n.id) ? { measured: measured.current.get(n.id)! } : {}), className: [n.id === props.inspectedNodeId && 'inspected', n.id === landed.node && 'landed', roundPartners.has(n.id) && 'partner', spots.has(n.id) && 'spotlight'].filter(Boolean).join(' '), style: { width: geometry.width, height: geometry.height }, position: props.editorState.positions[n.id] ?? { x: 40 + index * 280, y: 40 }, selected: props.editorState.selectedNodeIds.includes(n.id), dragHandle: '.canvas-drag', data: stableData };
+  })()]), [props.graph, props.editorState, fallbackObservation, runtime?.nodes, props.diagnostics, compact, projection, layer, props.inspectedNodeId, landed.node, props.hintWire, props.kindNotes, roles, display.hidden, spots, roundPartners, roundUpdating, roundCount]);
   const spotCard = (card: GroupCard) => card.group.nodeIds.map(id => spots.get(id)).find(Boolean);
   /** 轮到的组件收在这一组里：卡片替它亮。 */
   const actingIn = (card: GroupCard) => card.group.nodeIds.find(id => acts.has(id) && ['running', 'receiving'].includes(runtime?.nodes[id]?.state ?? ''));
   /** 这一步要接的端口露在卡片上的，在卡片上亮。 */
-  const cardHints = (card: GroupCard) => { const hint = props.hintWire; return !hint || hint.cut ? [] : card.ports.flatMap(port => { const end = port.direction === 'output' ? hint.from : hint.to; return end.port === port.port && props.graph.nodes.some(node => node.id === port.nodeId && node.kind === end.kind) ? [`${port.direction}:${port.name}`] : []; }); };
+  const cardHints = (card: GroupCard) => { const hint = props.hintWire; return !hint || hint.cut ? [] : card.ports.flatMap(port => { const end = port.direction === 'output' ? hint.from : hint.to; return end.port === port.port && props.graph.nodes.some(node => node.id === port.nodeId && hinted(end, node)) ? [`${port.direction}:${port.name}`] : []; }); };
   const nodes: FlowNode[] = useMemo(() => [
     ...display.frames.map((frame): GroupFrameNode => ({ id: `frame:${frame.group.id}`, type: 'groupFrame', position: { x: frame.x, y: frame.y }, style: { width: frame.width, height: frame.height }, draggable: false, selectable: false, focusable: false, zIndex: -1, data: { frame } })),
     ...teachingNodes,
@@ -848,7 +857,7 @@ function CanvasInner(props: TeachingCanvasProps) {
   }, [props.graph.nodes, props.graph.edges, props.editorState.displayNames, props.editorState.groups, showControls, portLevel]);
   const lastHeights = useRef(steadyHeights), grown = useRef(false);
   // 引导这一步要接的组件，画布上是哪几块。收在组里的，算它那张卡片。
-  const wiring = props.hintWire ? [props.hintWire.from.kind, props.hintWire.to.kind].flatMap(kind => props.graph.nodes.filter(node => node.kind === kind).map(node => display.cardOf.get(node.id) ?? node.id)) : [];
+  const wiring = props.hintWire ? [props.hintWire.from, props.hintWire.to].flatMap(end => props.graph.nodes.filter(node => hinted(end, node)).map(node => display.cardOf.get(node.id) ?? node.id)) : [];
   /** 要接线的组件有一截在底下的工具条后面，就把画布往上挪到它露出来，不改缩放。放得下就两样一起露。
    * 缩得很小的时候端口的行距会变大，高度照 view 的缩放量。 */
   const clearToolbar = (view: CanvasViewport) => {

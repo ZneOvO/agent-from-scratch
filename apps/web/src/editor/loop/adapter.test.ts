@@ -35,6 +35,12 @@ describe('loop editor executes only solution edits', () => {
     expect(() => connect(s, { ...scope, editablePorts: [] }, source, target, true)).toThrow('这一轮不用改');
     expect(() => connect(s, { ...scope, editablePorts: [...scope.editablePorts, { nodeId: 'call', kind: 'exit', port: 'bad' }] }, { nodeId: 'call', kind: 'exit', port: 'bad' }, { nodeId: 'finish', kind: 'entry', port: 'enter' })).toThrow('没有这个出口');
   });
+  it('“新增内容”收三种，在老接线页上也接得上；别的种类照样拦下，说得出它要什么', () => {
+    const s = testSolution(), flow = s.agents[0]!.flow; flow.nodes.push({ id: 'put', kind: 'round.append', version: '2.0.0', config: { key: 'round', operation: 'append' }, inputs: {} });
+    const scope = testScope(s), put = { nodeId: 'put', kind: 'input', port: 'content' } as const;
+    for (const from of [{ nodeId: 'call', kind: 'output', port: 'response' }, { nodeId: 'execute', kind: 'output', port: 'results' }] as const) expect(connect(s, scope, from, put).agents[0]!.flow.nodes.at(-1)!.inputs.content).toEqual({ kind: 'output', nodeId: from.nodeId, port: from.port });
+    expect(() => connect(s, scope, { nodeId: 'append', kind: 'output', port: 'messages' }, put)).toThrow('要的是她的原始响应、工具结果或补充');
+  });
   it('explicitly replaces a single source/outlet and preserves unrelated configuration', () => {
     const s = testSolution(), scope = testScope(s);
     const changed = connect(s, scope, { nodeId: 'branch', kind: 'exit', port: 'true' }, { nodeId: 'finish', kind: 'entry', port: 'enter' }, true);

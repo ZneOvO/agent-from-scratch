@@ -5,48 +5,30 @@ import type { CanvasGraph, FixedInput, FlowSpec, Message, ModelResponse, Program
 import { canvasExplorationLimits, compile, compileCanvasForExecution } from '../../../packages/authoring/src';
 import type { CanvasCompileResult } from '../../../packages/authoring/src';
 import { fixtureRules } from '../../../packages/authoring/fixtures';
-import { createCapabilityRegistry, ROUND_COMPONENTS, teachingComponentsForLevel } from '../../../packages/capabilities/src';
+import { createCapabilityRegistry, teachingComponentsForLevel } from '../../../packages/capabilities/src';
 import { fixturePreparedRun } from '../../../packages/contracts/fixtures';
-import { applySessionStep, lifted, SESSION_STEPS, sessionControlRules, sessionFixedInput } from '../../../packages/levels/src';
+import { applySessionStep, SESSION_STEPS, sessionControlRules, sessionFixedInput } from '../../../packages/levels/src';
 import type { SessionStep } from '../../../packages/levels/src';
 import { createRuntimeService } from '../../../packages/runtime/src';
 import { MemorySessionPort } from '../../../packages/runtime/testing';
 import { dependencies, record } from '../../../packages/runtime/tests/fixtures';
-import { canvasEdge, canvasNode, fixtureCanvas } from '../canvas';
+import { fixtureCanvas } from '../canvas';
+import { solvedBuildLoop } from '../level04/solved';
 
 export const roundRegistry = createCapabilityRegistry();
 const described = [{ bindingId: 'model', capabilities: { streaming: 'known' as const, toolCalls: 'known' as const, jsonOutput: 'known' as const }, diagnostics: [] }];
 
 // ---- 方案 ----
-/** 第四关搭好的样子，换成新的两样组件。编号：said 收她的话，got 收工具结果，round 放东西。 */
-export function roundLoopCanvas(): CanvasGraph {
-  const graph = fixtureCanvas('build-loop');
-  const old = new Set(['append', 'response-append', 'results-append', 'append-history', 'c7', 'repeat']);
-  return {
-    ...graph,
-    nodes: [...graph.nodes.filter(node => !old.has(node.id)), canvasNode('round', 'round.context'), canvasNode('said', 'round.append'), canvasNode('got', 'round.append')],
-    edges: [...graph.edges.filter(edge => !old.has(edge.id)),
-      canvasEdge('round-history', 'round', 'messages', 'history', 'update'), canvasEdge('response-said', 'call', 'response', 'said', 'content'), canvasEdge('results-got', 'tool', 'results', 'got', 'content'),
-      canvasEdge('c-said', 'call', 'next', 'said', 'enter', 'control'), canvasEdge('c-branch', 'said', 'next', 'predicate', 'enter', 'control'), canvasEdge('c-got', 'tool', 'next', 'got', 'enter', 'control'), canvasEdge('repeat', 'got', 'next', 'history', 'repeat', 'control'),
-    ],
-  };
-}
-/** 编译第四关的画布。规则里加上新的两样：它们还没进第四关的组件箱。 */
+/** 第四关搭好的样子。编号：said 收她的话，got 收工具结果，round 放东西。 */
+export const roundLoopCanvas = (): CanvasGraph => fixtureCanvas('build-loop');
+/** 编译第四关的画布。 */
 export function compileRoundCanvas(graph: CanvasGraph, currentInput = '任务'): CanvasCompileResult {
-  const components = [...teachingComponentsForLevel(4), ...ROUND_COMPONENTS];
-  const rules = { ...fixtureRules(), limits: canvasExplorationLimits({ ...fixtureRules().limits, maxSteps: 256 }), availableCapabilities: components.map(item => ({ id: item.kind, version: item.version })) };
+  const rules = { ...fixtureRules(), limits: canvasExplorationLimits({ ...fixtureRules().limits, maxSteps: 256 }), availableCapabilities: teachingComponentsForLevel(4).map(item => ({ id: item.kind, version: item.version })) };
   return compileCanvasForExecution(graph, rules, roundRegistry, { fixedInput: canvasInput(currentInput), bindingDescriptions: described });
 }
 const canvasInput = (currentInput: string): FixedInput => FixedInputSchema.parse({ inputVersion: '1.0.0', task: { currentInput, history: [] }, messages: [], conversationRevisionId: null, conversationGeneration: null });
 /** 从第四关带进第五关的方案：编译插进来的只给数据的几份拿下来，第四关题目里的历史不带。 */
-export function roundLoopSolution(): SolutionSpec {
-  const compiled = compileRoundCanvas(roundLoopCanvas());
-  if (!compiled.ok) throw new Error(JSON.stringify(compiled.diagnostics));
-  const solution = structuredClone(compiled.solution);
-  solution.agents[0]!.flow = lifted(solution.agents[0]!.flow);
-  for (const node of solution.agents[0]!.flow.nodes) if (node.kind === 'input.history') node.inputs.messages = { kind: 'constant', value: [] };
-  return solution;
-}
+export const roundLoopSolution = solvedBuildLoop;
 const STEPS_OF: Readonly<Record<number, readonly SessionStep[]>> = { 1: [], 2: ['save-tool', 'save-answer'], 3: ['load'], 4: ['take-tool', 'take-answer'], 5: ['next'] };
 export const stepsUpTo = (round: number): SessionStep[] => SESSION_STEPS.filter(step => Object.entries(STEPS_OF).some(([at, steps]) => Number(at) <= round && steps.includes(step)));
 /** 第五关做完第几个任务时的方案，一步一步替做出来的。 */
@@ -125,11 +107,10 @@ const identity = { workspaceId: 'workspace', agentSessionId: 'session', runChain
 let sequence = 1;
 const sessionInput = (id: string, kind: SessionInput['kind'], text: string, runId: string | null = null): SessionInput => SessionInputSchema.parse({ inputId: id, commandId: `command-${id}`, workspaceId: identity.workspaceId, agentSessionId: identity.agentSessionId, kind, source: 'manual', text, revision: 0, sequence: sequence++, state: 'pending', acceptedAt: '2026-12-23T00:00:00.000Z', runId, consumedByRunId: null, effectiveCallId: null });
 
-/** 第五关编译用的规则：现在的规则里加上新的几样。 */
+/** 第五关编译。画布那一步起，拿出来一根线都没接的不算错，这里先照那时的规矩打开。 */
 export function compileRoundSession(solution: SolutionSpec) {
   const rules = sessionControlRules(5, 6, solution);
-  const added = [...ROUND_COMPONENTS.map(item => ({ id: item.kind, version: item.version })), { id: 'session.readSupplements', version: '1.0.0' }];
-  return { rules, compiled: compile(solution, { ...rules, availableCapabilities: [...rules.availableCapabilities, ...added] }, roundRegistry, { fixedInput: sessionFixedInput('mailing', '任务'), ignoreUnwired: ['session.save', 'session.readSupplements', 'session.nextTask', 'round.append'] }) };
+  return { rules, compiled: compile(solution, rules, roundRegistry, { fixedInput: sessionFixedInput('mailing', '任务'), ignoreUnwired: ['session.save', 'session.readSupplements', 'session.nextTask', 'round.append'] }) };
 }
 export interface SessionHeard extends Heard {
   /** 登记簿里一段一段记下的。 */ readonly saved: string[][];

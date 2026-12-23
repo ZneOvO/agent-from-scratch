@@ -2,7 +2,7 @@ import type { CanvasGraph, Diagnostic } from '@agent-learning/contracts';
 import { TEACHING_COMPONENTS } from './teaching';
 
 /** Authoring policy for the first four teaching canvases, not a graph/runtime invariant. */
-export const TEACHING_SINGLETON_KINDS: readonly string[] = ['input.current', 'input.history', 'tools.define', 'output'];
+export const TEACHING_SINGLETON_KINDS: readonly string[] = ['input.current', 'input.history', 'tools.define', 'round.context', 'output'];
 export function teachingQuantity(graph: CanvasGraph, kind: string) {
   const nodeIds = graph.nodes.filter(node => node.kind === kind).map(node => node.id);
   const singleton = TEACHING_SINGLETON_KINDS.includes(kind);

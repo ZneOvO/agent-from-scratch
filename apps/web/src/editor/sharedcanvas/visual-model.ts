@@ -29,7 +29,9 @@ const appearances: Record<string, { shape: ComponentShape; tone: ComponentTone; 
   'llm.call': { shape: 'model', tone: 'control', caption: '把消息发给模型，拿回回答' },
   'tools.define': { shape: 'tool', tone: 'tool', caption: '工具用途与参数' },
   'tools.execute': { shape: 'tool', tone: 'tool', caption: '执行模型的工具请求' },
-  'messages.appendToolResults': { shape: 'memory', tone: 'result', caption: '收好这一圈新添的消息' },
+  // 这两样同一种颜色、同一张纸的图标，做事的那个多一个加号：看得出是谁在改谁。
+  'round.context': { shape: 'memory', tone: 'result', caption: '这一圈新添的消息' },
+  'round.append': { shape: 'memory', tone: 'result', caption: '加进本轮新增上下文' },
   'history.loop': { shape: 'memory', tone: 'result', caption: '每一圈把新的接在后面' },
   'history.read': { shape: 'memory', tone: 'result', caption: '每一圈送出最新的消息' },
   'branch.tools': { shape: 'branch', tone: 'tool', caption: '有请求 / 无请求' },
@@ -41,7 +43,7 @@ const appearances: Record<string, { shape: ComponentShape; tone: ComponentTone; 
   finish: { shape: 'output', tone: 'result', caption: '结束运行，交出结果' },
   'session.load': { shape: 'memory', tone: 'result', caption: '取出这个会话保存的对话' },
   'session.save': { shape: 'memory', tone: 'result', caption: '把这次的回答存进会话' },
-  'session.takeSupplements': { shape: 'message', tone: 'data', caption: '看看有没有新的补充' },
+  'session.readSupplements': { shape: 'message', tone: 'data', caption: '客人刚补了什么' },
   'session.nextTask': { shape: 'branch', tone: 'tool', caption: '看看有没有排队的下一任务' },
   'session.control': { shape: 'assemble', tone: 'result', caption: '你通过的会话方案' },
   'context.read': { shape: 'memory', tone: 'result', caption: '取出现在的上下文：摘要和后面的对话' },
@@ -72,7 +74,7 @@ export const portNames: Record<string, string> = { text: '文本', messages: '�
 export const componentPortNames: Record<string, Record<string, string>> = {
   'session.load': { history: '会话历史', head: '历史详情' },
   'session.save': { acknowledgement: '保存回执', revision: '版本号' },
-  'session.takeSupplements': { inputs: '读到的补充', consumption: '读取记录', supplements: '有补充', empty: '无补充' },
+  'session.readSupplements': { supplements: '补充内容', inputs: '读到的补充', consumption: '读取记录', take: '有补充', empty: '无补充' },
   'session.nextTask': { intent: '下一任务', task: '有下一任务', empty: '没有下一任务' },
   'llm.call': { message: '助手消息' },
   'tools.requests': { requests: '工具请求' },
@@ -87,7 +89,8 @@ export const componentPortNames: Record<string, Record<string, string>> = {
   'memory.notes': { system: '系统提示' },
   'tools.permissions': { permissions: '权限' },
   'tools.execute': { permissions: '权限' },
-  'messages.appendToolResults': { messages: '新增上下文' },
+  'round.context': { messages: '新增上下文' },
+  'round.append': { content: '新增内容', count: '现在有几条' },
 };
 export function portName(kind: string | undefined, port: string) { return (kind ? componentPortNames[kind]?.[port] : undefined) ?? portNames[port] ?? port; }
 export function portTone(port: CanvasPort): ComponentTone { return port.type === 'control' ? 'control' : port.type === 'toolDefinitions' || port.type === 'toolRequests' ? 'tool' : port.type === 'toolResults' ? 'result' : 'data'; }

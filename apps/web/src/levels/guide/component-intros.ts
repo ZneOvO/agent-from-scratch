@@ -7,7 +7,9 @@ export interface IntroPort { readonly port: string; readonly text: string; reado
 
 export interface ComponentIntro {
   readonly title: string;
-  /** 在驿站里比作什么。 */
+  /** 这一页还讲另一种组件：示意图里先画它。两种是一对，分两页讲不清。 */
+  readonly pair?: string;
+  /** 在驿站里比作什么。要分段就换行。 */
   readonly like: string;
   readonly takes: readonly IntroPort[];
   readonly gives: readonly IntroPort[];
@@ -30,7 +32,7 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
     gives: [
       { port: 'text', text: '模型的回答。' },
       { port: 'toolRequests', text: '模型说要用哪个工具、网址是什么，也叫工具请求。' },
-      { port: 'response', text: '模型这次回话的原样，本轮新增上下文要用它。' },
+      { port: 'response', text: '模型这次回话的原样，要加进本轮新增上下文。' },
     ],
   },
   'input.current': {
@@ -90,14 +92,13 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
     gives: [{ port: 'results', text: '工具拿回来的资料，也叫工具结果。' }],
   },
   // 第四关
-  'messages.appendToolResults': {
-    title: '本轮新增上下文',
-    like: '收件夹。这一圈新添了什么，先收在一起：她的工具请求，和工具结果。这里的“本轮”，说的是转的这一圈。',
-    takes: [
-      { port: 'response', text: '她这次回话的原样，里面有她的工具请求。' },
-      { port: 'results', text: '工具结果，也就是取回来的资料。' },
-    ],
-    gives: [{ port: 'messages', text: '这一圈新添的几条，交给循环历史。' }],
+  'round.append': {
+    title: '本轮新增上下文，和更新它的组件',
+    pair: 'round.context',
+    like: '本轮新增上下文是个收件夹：每一圈开始时是空的，自己不会往里收东西。\n往里放的是“更新本轮上下文”：走到它，就把收到的那一样放进收件夹的最后。要放几样，就摆几张。\n转回循环历史时，夹子里的都接到那叠消息后面，夹子又空了。',
+    takes: [{ port: 'content', text: '一次收一样：她这次的回话，或者工具结果。' }],
+    gives: [],
+    givesNone: '“更新”不往下交东西，它只改本轮新增上下文。本轮新增上下文交出这一圈新添的几条，给循环历史。',
   },
   'branch.tools': {
     title: '是否有工具请求',
@@ -135,17 +136,15 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
     takesNone: '不用接。它自己翻这个会话的登记簿。',
     gives: [{ port: 'history', text: '这个会话记过的对话，接到消息组装的“历史消息”。' }],
   },
-  'session.takeSupplements': {
+  'session.readSupplements': {
     title: '读取补充',
-    like: '看一眼客人有没有补一句。她说完一整段，或者一批工具用完以后才看，不会打断说到一半的话。',
-    takes: [
-      { port: 'messages', text: '现在这叠消息。' },
-      { port: 'response', text: '她刚说完的这一段。' },
-    ],
+    like: '看一眼客人有没有补一句。她说完一段才看，不会打断说到一半的话。',
+    takes: [],
+    takesNone: '不用接。它自己看客人刚补了什么。',
     gives: [
-      { port: 'inputs', text: '读到的补充。' },
-      { port: 'supplements', text: '有补充：接在消息后面，让她带着补充再想一次。' },
-      { port: 'empty', text: '无补充：照常往下走。' },
+      { port: 'supplements', text: '客人刚补的话。加进本轮新增上下文，她下一圈才看得到。' },
+      { port: 'take', text: '先更新进去，再转一圈。' },
+      { port: 'empty', text: '照常往下走。' },
     ],
   },
   'session.nextTask': {
@@ -227,6 +226,8 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   },
 };
 
+/** 这种组件在哪一页讲。成对讲的两种在同一页，页面按做事的那种记。 */
+export const introPage = (kind: string): string => Object.entries(COMPONENT_INTROS).find(([, intro]) => intro.pair === kind)?.[0] ?? kind;
 /** 有介绍页的组件。 */
 export const INTRODUCED_KINDS: readonly string[] = Object.keys(COMPONENT_INTROS);
 

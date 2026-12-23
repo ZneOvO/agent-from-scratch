@@ -17,8 +17,10 @@ export type CanvasLevelId = typeof CANVAS_LEVEL_IDS[number];
 /**
  * 这一关的画布是第几版。重做到以前的方案接不上了，就加一：旧的草稿和练习进度留在浏览器里，不再读。
  * 成绩算不算数另看 CANVAS_TASKSET_VERSION。第四关第 2 版：“历史回传”换成“本轮新增上下文”，前两个任务合成一个。
+ * 第 3 版：“本轮新增上下文”只放东西，往里加的换成“更新本轮上下文”（见 docs/plans/learner-experience/session-canvas-spec.md 第三节）。
+ * 前三关没变，所以 CANVAS_TASKSET_VERSION 不升；第四关旧的方案编译不过，以前的成绩自己就不算数了。
  */
-export const canvasLevelEdition = (levelId: string): number => levelId === 'build-loop' ? 2 : 1;
+export const canvasLevelEdition = (levelId: string): number => levelId === 'build-loop' ? 3 : 1;
 export interface CanvasTask {
   caseId: string; title: string; input: FixedInput; requirements: string[];
   expected: JsonObject;
@@ -37,7 +39,7 @@ const history = (user: string, assistant: string): Message[] => [{ role: 'user',
 const common = ['本轮用户消息要经过连线进入 LLM Call。', '模型的回答要经过连线到达实际输出。'];
 const form = ['整段回答是一个 JSON 对象：destination 包含寄到哪里；timesPerWeek 和 lettersPerTime 是要求的数字；reminders 是三条不为空的文字。', '题目给出的之前的对话和这次的问题，都经过消息组装交给模型，保留各自的角色和先后顺序；模型只调用一次。'];
 const tool = ['模型调用一次，提出一条 read_webpage 请求，网址就是题目里的网址；程序成功读取这个网页一次。', '把读到的结果接到实际输出，不用再让模型总结。'];
-const loop = ['信里只给一份资料的网址，别的要顺着资料里写的网址去读，每一份都要真的读到：用“是否有工具请求”、Tool Use 和本轮新增上下文，再连一条回到循环历史“再次执行”的线，让之后的模型调用看得到之前的工具结果。', '后面每一份的网址，都要是她从取回的资料里读到的，不能提前写在系统提示里。', '从“无请求”出口输出一个 JSON 对象：{cards:[{title,sourceUrl,notes,answers:{...}}]}。读了几份就是几张卡，一份一张；title 和 notes 不能为空；sourceUrl 是这份资料的网址；每个问题的答案写在写着它的那份资料的卡里，数字和真假值（true/false）不要加引号。', '一次运行里工具一共最多调用 4 次，读失败的也算；模型调用次数不超过运行设置里的上限（2–6 次）。'];
+const loop = ['信里只给一份资料的网址，别的要顺着资料里写的网址去读，每一份都要真的读到：用“是否有工具请求”、Tool Use 和“更新本轮上下文”，再连一条回到循环历史“再次执行”的线，让之后的模型调用看得到之前的工具结果。', '后面每一份的网址，都要是她从取回的资料里读到的，不能提前写在系统提示里。', '从“无请求”出口输出一个 JSON 对象：{cards:[{title,sourceUrl,notes,answers:{...}}]}。读了几份就是几张卡，一份一张；title 和 notes 不能为空；sourceUrl 是这份资料的网址；每个问题的答案写在写着它的那份资料的卡里，数字和真假值（true/false）不要加引号。', '一次运行里工具一共最多调用 4 次，读失败的也算；模型调用次数不超过运行设置里的上限（2–6 次）。'];
 const { mailing, timetable } = STATION_CABINET;
 /** 一条线的题：pages 照引用的顺序排，第一份的网址在信里，后面每一份的网址写在前一份里。 */
 const chainTask = (caseId: string, title: string, letter: ForwardingLetter): CanvasTask => ({ caseId, title, input: input(forwardingLetterText(letter)), requirements: loop, expected: { pages: letter.chain.map(material => ({ name: material.name, url: material.url, answers: Object.fromEntries(material.facts.map(fact => [fact.field, fact.answer])) })) } });

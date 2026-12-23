@@ -17,6 +17,7 @@ import type { SessionLevelDefinition } from '../src/session-level';
 import { createCourseRegistration } from '../server';
 import { fixtureCanvas } from '../../../tests/fixtures/canvas';
 import { buildLoopCompletion } from '../../../tests/fixtures/level04/completion';
+import { sessionControlLevel } from '../src';
 
 const registry = createCapabilityRegistry();
 /** 走完第五到第九关的参考答案，就是学习者带进第十关的方案。 */
@@ -48,7 +49,7 @@ describe('第十关的清单和登记', () => {
     expect(subagentsLevel.prerequisites).toEqual(['coding-permissions']);
     expect(subagentsDefinition.inherits.levelId).toBe('coding-permissions');
     expect(publishedPackages.some(item => item.level.id === 'subagents')).toBe(true);
-    const registration = createCourseRegistration(), profile = registration.getExecutionProfile('subagents', '2.0.0')!;
+    const registration = createCourseRegistration(), profile = registration.getExecutionProfile('subagents', sessionControlLevel.version)!;
     expect(profile.allowedPurposes).toEqual(['session']);
     expect(profile.adjustableModelCalls).toMatchObject({ minimum: 4, maximum: 40, default: 30 });
     expect(profile.limits).toMatchObject({ maxModelCalls: 30, maxToolCalls: 60, contextWindowTokens: 20_000, maxConcurrentHelpers: SUBAGENT_LIMITS.maxConcurrency, maxDelegations: 8, reservedMainModelCalls: 2 });

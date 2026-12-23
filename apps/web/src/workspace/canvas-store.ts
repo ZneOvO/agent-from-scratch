@@ -34,10 +34,10 @@ export class CanvasWorkspaceStore {
   private queue: Promise<void> = Promise.resolve();
   private failures = new Map<string, unknown>();
   async load(workspace: string, level: string): Promise<CanvasLearningDraft | undefined> { await this.queue; return (await this.db).get('drafts', draftKey(workspace, level)); }
-  /** 这一关重做以前，有没有存过草稿。 */
-  async hasEarlier(workspace: string, level: string): Promise<boolean> {
+  /** 比第 than 版还早的，有没有存过草稿。不写就是比现在这一版早。 */
+  async hasEarlier(workspace: string, level: string, than = canvasLevelEdition(level)): Promise<boolean> {
     await this.queue; const db = await this.db;
-    for (let edition = 1; edition < canvasLevelEdition(level); edition++) if (await db.getKey('drafts', draftKey(workspace, level, edition)) !== undefined) return true;
+    for (let edition = 1; edition < than; edition++) if (await db.getKey('drafts', draftKey(workspace, level, edition)) !== undefined) return true;
     return false;
   }
   save(workspace: string, level: string, value: CanvasLearningDraft, isCurrent: () => boolean = () => true, expected?: CanvasLearningDraft) {

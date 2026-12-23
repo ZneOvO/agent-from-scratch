@@ -8,7 +8,7 @@ import { FORWARDING, LOOP_LETTERS, RENEWAL_LETTER, canvasFixedInput, getCanvasTa
 import { demoGraph } from '../../demo/graphs';
 import { defaultConfig } from '../../editor/sharedcanvas';
 import { CONTROLS_TAUGHT, portTaught } from '../../editor/sharedcanvas/visual-model';
-import { GUIDE_START, flows, guideView, nextWire, portLevel, stepWire, taskCount, taskName } from './guide';
+import { GUIDE_START, flows, guideView, nextWire, pickNode, portLevel, stepWire, taskCount, taskName, wired } from './guide';
 import type { GuideProgress, GuideSituation, GuideWire } from './guide';
 import { guidedLevel, taskTarget } from './index';
 import { LOOP_CHAIN } from './level-04';
@@ -21,12 +21,11 @@ const CONTROL = new Set(['enter', 'next', 'true', 'false', 'repeat']);
 const at = (task: number, change: Partial<GuideProgress> = {}): GuideProgress => ({ ...GUIDE_START, task, ...change });
 const now = (graph: CanvasGraph, change: Partial<GuideSituation> = {}): GuideSituation => ({ graph, connected: true, hired: true, inspected: null, passed: false, finished: false, system: '', staff: '小满', history: 0, tried: [], tool: true, groups: [], grouped: false, ...change });
 const urls = (text: string) => text.match(/https:\/\/yizhan\.example\/[a-zA-Z0-9/_-]+/g) ?? [];
-const id = (graph: CanvasGraph, kind: string) => graph.nodes.find(node => node.kind === kind)!.id;
 const kindOf = (graph: CanvasGraph, nodeId: string) => graph.nodes.find(node => node.id === nodeId)?.kind;
 
 /** 接一根线：输入端口上原来的线换掉；执行线的出口也只留一根。和画布上接线一样。 */
 function connect(graph: CanvasGraph, { from, to }: GuideWire): CanvasGraph {
-  const source = id(graph, from.kind), target = id(graph, to.kind), kind = CONTROL.has(to.port) ? 'control' as const : 'data' as const;
+  const source = pickNode(graph, from)!, target = pickNode(graph, to)!, kind = CONTROL.has(to.port) ? 'control' as const : 'data' as const;
   const edges = graph.edges.filter(edge => !(edge.to.nodeId === target && edge.to.port === to.port) && !(kind === 'control' && edge.kind === 'control' && edge.from.nodeId === source && edge.from.port === from.port));
   return { ...graph, edges: [...edges, { id: `${source}.${from.port}-${target}.${to.port}`, kind, from: { nodeId: source, port: from.port }, to: { nodeId: target, port: to.port } }] };
 }
@@ -35,7 +34,10 @@ function help(situation: GuideSituation, progress: GuideProgress): [GuideSituati
   const view = guideView(four, progress, situation), entry = view.steps[view.at];
   if (!entry) return [situation, 'done'];
   const { step } = entry, graph = situation.graph, h = step.help;
-  if (h.does === 'add') return [{ ...situation, graph: { ...graph, nodes: [...graph.nodes, ...h.kinds.filter(kind => !graph.nodes.some(node => node.kind === kind)).map(kind => ({ id: `${kind}-4`, kind, version: '2.0.0' as const, config: defaultConfig(kind) }))] } }, step.id];
+  if (h.does === 'add') {
+    const missing = [...h.kinds]; for (const node of graph.nodes) { const at = missing.indexOf(node.kind); if (at >= 0) missing.splice(at, 1); }
+    return [{ ...situation, graph: { ...graph, nodes: [...graph.nodes, ...missing.map((kind, index) => ({ id: `${kind}-${index}`, kind, version: '2.0.0' as const, config: defaultConfig(kind) }))] } }, step.id];
+  }
   if (h.does === 'wire' || h.does === 'chain') return [{ ...situation, graph: connect(graph, stepWire(step, graph)!) }, step.id];
   if (h.does === 'unwire') return [{ ...situation, graph: { ...graph, edges: graph.edges.filter(edge => !(edge.kind === 'data' && edge.to.port === h.port.port && graph.nodes.find(node => node.id === edge.to.nodeId)?.kind === h.port.kind)) } }, step.id];
   if (h.does === 'run') return [step.trial ? { ...situation, tried: [...situation.tried, step.trial.key] } : { ...situation, passed: true }, step.id];
@@ -61,24 +63,24 @@ function compiles(graph: CanvasGraph) {
 const controls = (graph: CanvasGraph) => graph.edges.filter(edge => edge.kind === 'control').map(edge => `${kindOf(graph, edge.from.nodeId)}.${edge.from.port}>${kindOf(graph, edge.to.nodeId)}.${edge.to.port}`).sort();
 const CARRIED = ['llm.call.next>tools.execute.enter', 'tools.execute.next>output.enter'];
 
-it('第四关“帮我做”：从第三关的方案出发，一步步做到通关；任务 1 先接数据线，再接执行线，第三关带来的两根自动换掉，最后正好 5 根', () => {
+it('第四关“帮我做”：从第三关的方案出发，一步步做到通关；任务 1 先接数据线，再接执行线，第三关带来的两根自动换掉，最后正好 7 根', () => {
   let situation = now(demoGraph('call-tools')), steps: string[];
   expect(controls(situation.graph)).toEqual(CARRIED); expect(compiles(situation.graph)).toEqual([]);
   [situation, steps] = walk(1, situation); expect(steps).toEqual(['try-moving', 'find-reference', 'look']);
   [situation, steps] = walk(2, { ...situation, passed: false, seen: [] });
-  expect(steps).toEqual(['add-parts', 'wire-initial', 'wire-loop-model', 'wire-response', 'wire-results', 'wire-update', 'unwire-results', 'wire-answer', 'wire-requests', ...LOOP_CHAIN.map(() => 'chain-loop'), 'chain-repeat', 'run', 'see-seen']);
-  // 十三步分五段，每段的名字写在它的第一步上。
-  expect(four.tasks[1]!.steps).toHaveLength(13);
+  expect(steps).toEqual(['add-parts', 'wire-initial', 'wire-loop-model', 'wire-update', 'wire-added', 'wire-added', 'unwire-results', 'wire-answer', 'wire-requests', ...LOOP_CHAIN.map(() => 'chain-loop'), 'chain-repeat', 'run', 'see-seen']);
+  // 十二步分五段，每段的名字写在它的第一步上。
+  expect(four.tasks[1]!.steps).toHaveLength(12);
   expect(four.tasks[1]!.steps.flatMap(step => step.section ? [[step.id, step.section]] : [])).toEqual([['add-parts', '放上组件'], ['wire-initial', '让资料回到她手上'], ['unwire-results', '出口换成回信'], ['wire-requests', '排先后'], ['run', '跑一次']]);
   expect(compiles(situation.graph)).toEqual([]); expect(flows(situation.graph)).toBe(true);
-  // 只有做事的组件接执行线：5 根，没有一根碰到只给数据的组件。
-  expect(controls(situation.graph)).toEqual(['branch.tools.false>output.enter', 'branch.tools.true>tools.execute.enter', 'history.loop.next>llm.call.enter', 'llm.call.next>branch.tools.enter', 'tools.execute.next>history.loop.repeat']);
+  // 只有做事的组件接执行线：7 根，没有一根碰到只给数据的组件。她说完更新一次，资料取回来再更新一次。
+  expect(controls(situation.graph)).toEqual(['branch.tools.false>output.enter', 'branch.tools.true>tools.execute.enter', 'history.loop.next>llm.call.enter', 'llm.call.next>round.append.enter', 'round.append.next>branch.tools.enter', 'round.append.next>history.loop.repeat', 'tools.execute.next>round.append.enter']);
   const built = situation.graph;
   [situation, steps] = walk(3, { ...situation, passed: false, seen: [] }); expect(steps).toEqual(['run', 'see-second']);
   [situation, steps] = walk(4, { ...situation, passed: false, seen: [] }); expect(steps).toEqual(['run', 'finish']);
   // 任务 1 搭好以后，后面两个任务一根线都不动。
   expect(situation.graph).toEqual(built);
-  expect(situation.graph.nodes.map(node => node.kind).sort()).toEqual(['branch.tools', 'history.loop', 'input.current', 'input.history', 'llm.call', 'messages.appendToolResults', 'messages.build', 'output', 'system.prompt', 'tools.define', 'tools.execute'].sort());
+  expect(situation.graph.nodes.map(node => node.kind).sort()).toEqual(['branch.tools', 'history.loop', 'input.current', 'input.history', 'llm.call', 'messages.build', 'output', 'round.append', 'round.append', 'round.context', 'system.prompt', 'tools.define', 'tools.execute'].sort());
 });
 
 it('第四关插步：任务 1 里断了线，变回那一步没做到；任务 2 起少了组件、断了线、又直通了出口，都插对的那一步', () => {
@@ -89,14 +91,19 @@ it('第四关插步：任务 1 里断了线，变回那一步没做到；任务 
   const cut = (kind: string, name: string): CanvasGraph => ({ ...built, edges: built.edges.filter(edge => !(edge.to.port === name && kindOf(built, edge.to.nodeId) === kind)) });
   expect(four.repairs.some(step => step.id === 'repair-entry')).toBe(false);
   expect(current(3, built)).toBe('run');
-  // 三样新组件，少哪样都是同一步。
-  for (const kind of ['messages.appendToolResults', 'branch.tools', 'history.loop']) { expect(current(2, without(kind))).toBe('add-parts'); expect(current(3, without(kind))).toBe('repair-loop-parts'); expect(current(4, without(kind))).toBe('repair-loop-parts'); }
+  // 四样新组件，少哪样都是同一步。两张“更新”少一张也算少。
+  const spare = built.nodes.find(node => node.kind === 'round.append')!.id, single = { ...built, nodes: built.nodes.filter(node => node.id !== spare), edges: built.edges.filter(edge => edge.from.nodeId !== spare && edge.to.nodeId !== spare) };
+  expect([current(2, single), current(3, single)]).toEqual(['add-parts', 'repair-loop-parts']);
+  for (const kind of ['round.context', 'round.append', 'branch.tools', 'history.loop']) { expect(current(2, without(kind))).toBe('add-parts'); expect(current(3, without(kind))).toBe('repair-loop-parts'); expect(current(4, without(kind))).toBe('repair-loop-parts'); }
   // 七根数据线，断一根插一步；任务 1 里就是那一步变回没做到。
   const wires: [kind: string, name: string, repair: string, step: string][] = [
-    ['history.loop', 'initial', 'repair-loop-0', 'wire-initial'], ['llm.call', 'messages', 'repair-loop-1', 'wire-loop-model'], ['messages.appendToolResults', 'response', 'repair-loop-2', 'wire-response'],
-    ['messages.appendToolResults', 'results', 'repair-loop-3', 'wire-results'], ['history.loop', 'update', 'repair-loop-4', 'wire-update'], ['output', 'text', 'repair-loop-5', 'wire-answer'], ['branch.tools', 'toolRequests', 'repair-loop-6', 'wire-requests'],
+    ['history.loop', 'initial', 'repair-loop-0', 'wire-initial'], ['llm.call', 'messages', 'repair-loop-1', 'wire-loop-model'], ['history.loop', 'update', 'repair-loop-2', 'wire-update'],
+    ['output', 'text', 'repair-loop-5', 'wire-answer'], ['branch.tools', 'toolRequests', 'repair-loop-6', 'wire-requests'],
   ];
   for (const [kind, name, repair, step] of wires) { expect(current(3, cut(kind, name)), `${kind}.${name}`).toBe(repair); expect(current(2, cut(kind, name)), `${kind}.${name}`).toBe(step); }
+  // 两张“更新”各断一根：她的话那张、工具结果那张，说得清是哪一张。
+  const unfed = (from: string): CanvasGraph => ({ ...built, edges: built.edges.filter(edge => !(edge.to.port === 'content' && kindOf(built, edge.from.nodeId) === from)) });
+  expect([current(3, unfed('llm.call')), current(3, unfed('tools.execute'))]).toEqual(['repair-loop-3', 'repair-loop-4']); expect([current(2, unfed('llm.call')), current(2, unfed('tools.execute'))]).toEqual(['wire-added', 'wire-added']);
   // Tool Use 又直通了出口。
   const straight = connect(built, { from: { kind: 'tools.execute', port: 'results' }, to: { kind: 'output', port: 'toolResults' } });
   expect(current(3, straight)).toBe('repair-unwire-results'); expect(current(2, straight)).toBe('unwire-results');
@@ -123,6 +130,23 @@ it('导入带着第三关的两根执行线：断了一根，先接回去再跑�
   // 讲过的那张卡，没看过的人在接执行线那一步补弹一次；这一步说清第三关那两根不用删。
   const chain = four.tasks[1]!.steps.find(step => step.id === 'chain-loop')!; expect(chain.card).toBe('wires'); expect(chain.lead).toContain('第三关接的那两根会自动换掉');
   expect(four.tasks.flatMap(task => task.steps).filter(step => step.card)).toHaveLength(1);
+});
+
+it('两张“更新本轮上下文”分得清：接串了不打勾，只亮说的那一张', () => {
+  let situation = now(demoGraph('call-tools')); for (const task of [1, 2]) [situation] = walk(task, { ...situation, passed: false, seen: [] });
+  const built = situation.graph, chain = four.tasks[1]!.steps.find(step => step.id === 'chain-loop')!, repeat = four.tasks[1]!.steps.find(step => step.id === 'chain-repeat')!;
+  const fedBy = (kind: string) => built.nodes.find(node => node.kind === 'round.append' && built.edges.some(edge => edge.to.nodeId === node.id && edge.to.port === 'content' && kindOf(built, edge.from.nodeId) === kind))!.id;
+  const said = fedBy('llm.call'), got = fedBy('tools.execute'); expect(said).not.toBe(got);
+  // 数据线都对，执行线接反：她说完去了收工具结果的那张，资料取回来去了收她的话的那张。
+  const swap = (nodeId: string) => nodeId === said ? got : nodeId === got ? said : nodeId;
+  const crossed: CanvasGraph = { ...built, edges: built.edges.map(edge => edge.kind === 'control' ? { ...edge, from: { ...edge.from, nodeId: swap(edge.from.nodeId) }, to: { ...edge.to, nodeId: swap(edge.to.nodeId) } } : edge) };
+  expect(flows(crossed)).toBe(true); expect(compiles(crossed)).toContain('INPUT_NOT_AVAILABLE');
+  const at2 = guideView(four, at(2), now(crossed)); expect(at2.steps[at2.at]!.step.id).toBe('chain-loop'); expect(wired(crossed, repeat.wire!)).toBe(false);
+  // 该亮的是收着她的话的那一张，不是两张都亮。
+  expect(stepWire(chain, crossed)).toMatchObject({ from: { kind: 'llm.call', port: 'next' }, to: { kind: 'round.append', port: 'enter', nodeId: said } });
+  // 还没有哪张收着：先亮第一张空着的；她的话接上以后，工具结果亮另一张。
+  const added = four.tasks[1]!.steps.find(step => step.id === 'wire-added')!, bare: CanvasGraph = { ...built, edges: built.edges.filter(edge => edge.to.port !== 'content') }, first = stepWire(added, bare)!;
+  expect(first.from.kind).toBe('llm.call'); const half = connect(bare, first), second = stepWire(added, half)!; expect(second.from.kind).toBe('tools.execute'); expect(second.to.nodeId).not.toBe(first.to.nodeId);
 });
 
 it('执行线的小工具：只有一个起点、沿执行线走得到每个做事的组件才算通；只给数据的组件不用接；下一根要接的线按顺序给', () => {
@@ -175,9 +199,9 @@ it('第四关问题清单：导入以后三条都出现，任务 1 划掉两条�
   expect(four.problems?.find(item => item.id === 'once')?.notes?.[0]?.after).toBe(2);
 });
 
-it('执行端口一进关就在；“原始响应”要等看完“本轮新增上下文”那页', () => {
+it('执行端口一进关就在；“原始响应”要等看完“本轮新增上下文，和更新它的组件”那页', () => {
   const level = (task: number, met: string[], controls = { card: false, wired: false }) => portLevel(four, 4, task, kind => met.includes(kind), controls);
-  const response = { direction: 'output' as const, name: 'response' }, append = 'messages.appendToolResults';
+  const response = { direction: 'output' as const, name: 'response' }, append = 'round.append';
   for (const controls of [{ card: false, wired: false }, { card: true, wired: true }]) {
     expect([level(1, [], controls), level(1, [append], controls), level(2, [], controls)]).toEqual([CONTROLS_TAUGHT, CONTROLS_TAUGHT, CONTROLS_TAUGHT]);
     expect(portTaught('llm.call', response, level(2, [], controls))).toBe(false);

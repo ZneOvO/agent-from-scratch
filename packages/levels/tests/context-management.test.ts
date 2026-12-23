@@ -30,18 +30,19 @@ describe('第六关的接线', () => {
     expect(edges(done)).toEqual(expect.arrayContaining(['history.next->context-check', 'context-check.under->call', 'context-check.over->compact-call', `compact-update.next->${entry}`])); expect(edges(done)).not.toContain('history.next->call');
     expect(automaticThreshold(done)).toBe(80);
   });
-  it('第 4 轮，老的形状（两处叫模型）：每处前面各有一个“检查用量”，都通到同一个压缩组件群', () => {
-    const second = contextReference(passed(), 2), fourth = advanceContextSolution(second, 4), done = contextReference(fourth, 4);
-    expect(pending(fourth, 4).sort()).toEqual(['compact-update.next', 'context-check-2.over', 'context-check-2.under', 'context-check.over', 'context-check.under', 'initialize.next', 'save-history.next', 'session-write-supplements.next']);
-    expect(flow(done).entryNodeId).toBe('initialize'); expect(pending(done, 4)).toEqual([]); expect(compiles(done).ok).toBe(true);
-    expect(edges(done)).toEqual(expect.arrayContaining(['initialize.next->context-check', 'context-check.under->call', 'save-history.next->context-check-2', 'session-write-supplements.next->context-check-2', 'context-check-2.under->continue', 'context-check.over->compact-call', 'context-check-2.over->compact-call', 'compact-update.next->initialize']));
+  it('第 4 轮，多摆了一个 LLM Call：每处叫模型的前面各有一个“检查用量”，都通到同一个压缩组件群', () => {
+    // 回信之前再叫她一次，把话改顺。
+    const twice = passed(), main = flow(twice).nodes.find(node => node.id === 'call')!; flow(twice).nodes.push({ ...structuredClone(main), id: 'polish' });
+    flow(twice).edges = flow(twice).edges.map(edge => edge.from === 'predicate' && edge.exit === 'false' ? { ...edge, to: 'polish' } : edge); flow(twice).edges.push({ from: 'polish', exit: 'next', to: 'session-save-answer' });
+    const second = contextReference(twice, 2), fourth = advanceContextSolution(second, 4), done = contextReference(fourth, 4);
+    expect(pending(fourth, 4).sort()).toEqual(['compact-update.next', 'context-check-2.over', 'context-check-2.under', 'context-check.over', 'context-check.under', 'history.next', 'predicate.false']);
+    expect(flow(done).entryNodeId).toBe('history/init'); expect(pending(done, 4)).toEqual([]); expect(compiles(done).ok).toBe(true);
+    expect(edges(done)).toEqual(expect.arrayContaining(['history.next->context-check', 'context-check.under->call', 'predicate.false->context-check-2', 'context-check-2.under->polish', 'context-check.over->compact-call', 'context-check-2.over->compact-call', 'compact-update.next->history/init']));
     expect(advanceContextSolution(second, 3)).toEqual(second); expect(contextRoundScope(passed(), 1).editablePorts).toEqual([]);
   });
   it('起点误设成“检查用量”：编译不过，报的是页面有中文说法的那几种', () => {
-    for (const passedSolution of [playerSessionSolution(), passed()]) {
-      const wrong = contextReference(passedSolution, 4); flow(wrong).entryNodeId = 'context-check';
-      const result = compiles(wrong); expect(result.ok).toBe(false); if (!result.ok) for (const item of result.diagnostics) expect(['INPUT_NOT_AVAILABLE', 'STATE_NOT_AVAILABLE']).toContain(item.code);
-    }
+    const wrong = contextReference(passed(), 4); flow(wrong).entryNodeId = 'context-check';
+    const result = compiles(wrong); expect(result.ok).toBe(false); if (!result.ok) for (const item of result.diagnostics) expect(['INPUT_NOT_AVAILABLE', 'STATE_NOT_AVAILABLE']).toContain(item.code);
   });
   it('旧存档：第 4 轮起点是“检查用量”的方案，参考方案把它改回循环里', () => {
     const old = contextReference(playerSessionSolution(), 3), start = flow(old).entryNodeId; flow(old).nodes.push({ ...structuredClone(flow(contextReference(playerSessionSolution(), 4)).nodes.find(node => node.id === 'context-check')!) });

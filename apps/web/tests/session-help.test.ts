@@ -112,15 +112,15 @@ describe('第六关写便签：先把工具循环合成一组', () => {
   it('是写便签的第一步，替做合的是从存入历史上下文到检查下一任务那一圈，实际输出、消息组装、压缩那几样都在外面', () => {
     expect(step.id).toBe('group-loop');
     expect(sessionHelp(step)).toMatchObject({ does: 'group', name: '工具循环' });
-    expect(members).toEqual(expect.arrayContaining(['initialize', 'call', 'execute', 'has-requests', 'session-next', 'requests', 'append']));
-    for (const id of ['finish', 'messages', 'session-load', 'context-read', 'compact-call', 'compact-update']) expect(members).not.toContain(id);
+    expect(members).toEqual(expect.arrayContaining(['history/init', 'history/empty', 'history', 'call', 'said', 'predicate', 'tool', 'got', 'round', 'session-next']));
+    for (const id of ['output', 'compose', 'session-load', 'context-read', 'compact-call', 'compact-update']) expect(members).not.toContain(id);
     expect(definition.scope(solution, task.round).visibleNodeIds).toEqual(expect.arrayContaining([...members]));
     expect(groupProblem([], members, flowLinks(solution.agents[0]!.flow, new Set(members)))).toBeUndefined();
   });
   it('合好了才打勾；混进实际输出不算；方案不变，后面的接线步骤照旧没打勾', () => {
     expect(step.done!({ ...at, groups: [] })).toBe(false);
     expect(step.done!({ ...at, groups: mergeGroup([], members, '工具循环') })).toBe(true);
-    expect(step.done!({ ...at, groups: mergeGroup([], [...members, 'finish'], '工具循环') })).toBe(false);
+    expect(step.done!({ ...at, groups: mergeGroup([], [...members, 'output'], '工具循环') })).toBe(false);
     expect(step.done!({ ...at, groups: mergeGroup([], members.slice(0, 4), '工具循环') })).toBe(false);
     expect(wiredUp(at, task.steps[1]!.wire!)).toBe(false);
   });

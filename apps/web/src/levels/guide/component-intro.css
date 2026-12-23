@@ -6,6 +6,9 @@
 .intro-page ul { margin: 0; padding-left: 18px; }
 .intro-page li + li { margin-top: 2px; }
 .intro-like p { font-size: 15px; line-height: 1.7; }
+.intro-like p + p { margin-top: 4px; }
+/* 成对讲的两张，上下挨着。 */
+.intro-specimen + .intro-specimen { margin-top: -8px; }
 .intro-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; }
 .intro-columns section { min-width: 0; }
 

@@ -118,7 +118,9 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
     }
   }
   if (level === 'build-loop' && !replyProblem) {
-    const appends = e.activations.filter(a => kind(a) === 'messages.appendToolResults' && a.outputs !== null);
+    const updates = e.activations.filter(a => kind(a) === 'round.append' && a.outputs !== null), role = (a: Activation, name: string) => s.sourceMap.nodes.some(node => node.runtimeNodeId === a.nodeId && node.role === name);
+    /** 循环历史这一次收走的，是不是本轮新增上下文，里面有没有这条。 */
+    const collected = (a: Activation, message: unknown) => e.activations.some(round => kind(round) === 'round.context' && isLinked(a, 'value', round, 'messages') && Array.isArray(round.outputs?.messages) && round.outputs.messages.some(item => same(item, message)));
     const graph = s.method.canonicalSolution;
     // 排数据组件插在做事的组件前面的那一串（现做的组件，不对应学习者的线）只是转一手：顺着它走到原来要去的地方。
     const passThrough = (from: string) => { let at = from; for (let step = 0; step < s.sourceMap.edges.length; step++) { const next = s.sourceMap.edges.find(m => m.runtimeFrom === at && m.userEdgeId === null && m.role === 'data-order'); if (!next) break; at = next.runtimeTo; } return at; };
@@ -130,17 +132,18 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
     if (!trueBranch || !falseBranch || (last.response.message.tool_calls?.length ?? 0) !== 0) add('LOOP_BRANCH_REQUIRED', '要用“是否有工具请求”做判断，并且最后从“无请求”出口结束。');
     for (const call of e.toolCalls) {
       const parent = models.find(m => m.response.message.tool_calls?.some(t => t.id === call.invocation.request.id));
-      const appended = appends.find(a => same(a.inputs.response, parent?.response) && Array.isArray(a.inputs.results) && a.inputs.results.some(result => same(result, call.result)));
+      // 两张“更新”：她的工具请求加进去了，取回来的这一份也加进去了。
+      const appended = updates.some(a => same(a.inputs.content, parent?.response)) ? updates.find(a => Array.isArray(a.inputs.content) && a.inputs.content.some(result => same(result, call.result))) : undefined;
+      const expectedTool = { role: 'tool', tool_call_id: call.result.tool_call_id, content: projectToolResult(call.result) }, assistant = parent?.response.message;
       const returned = appended && models.some(m => {
         const a = activation(m.activationId); if (!a) return false;
         const ancestry = ancestors(a);
-        const update = ancestry.find(candidate => s.sourceMap.nodes.some(node => node.runtimeNodeId === candidate.nodeId && node.role === 'history-update') && isLinked(candidate, 'value', appended, 'messages'));
-        if (!update || !e.controlEdges.some(back => back.fromActivationId === update.activationId && back.backEdge && ancestry.some(current => current.nodeId === back.to && current.sources.messages?.producerActivationId === update.activationId)) || !e.controlEdges.some(edge => passThrough(edge.to) === update.nodeId && s.sourceMap.edges.some(mapped => mapped.runtimeFrom === edge.from && mapped.runtimeExit === edge.exit && mapped.runtimeTo === edge.to && mapped.userEdgeId !== null && graph.edges.some(wire => wire.id === mapped.userEdgeId && wire.to.port === 'repeat')))) return false;
-        const expectedTool = { role: 'tool', tool_call_id: call.result.tool_call_id, content: projectToolResult(call.result) }, assistant = parent?.response.message;
+        const update = ancestry.find(candidate => role(candidate, 'history-update') && collected(candidate, expectedTool));
+        if (!update || !e.controlEdges.some(back => back.fromActivationId === update.activationId && back.backEdge && ancestry.some(current => role(current, 'history-current') && current.sources.messages?.producerActivationId === update.activationId)) || !e.controlEdges.some(edge => passThrough(edge.to) === update.nodeId && s.sourceMap.edges.some(mapped => mapped.runtimeFrom === edge.from && mapped.runtimeExit === edge.exit && mapped.runtimeTo === edge.to && mapped.userEdgeId !== null && graph.edges.some(wire => wire.id === mapped.userEdgeId && wire.to.port === 'repeat')))) return false;
         const index = m.request.messages.findIndex(message => same(message, assistant));
         return index >= 0 && m.request.messages.slice(index + 1).some(message => same(message, expectedTool));
       });
-      if (!returned) add('LOOP_RETURN_HISTORY', '工具结果要经过本轮新增上下文，接到循环历史后面，让下一次模型调用看得到。', appended);
+      if (!returned) add('LOOP_RETURN_HISTORY', '工具结果要更新进本轮新增上下文，循环历史再接到后面，让下一次模型调用看得到。', appended);
     }
     if (pages.length === 0 || models.length < 2 || models.length > s.method.limits.maxModelCalls || e.toolCalls.length > s.method.limits.maxToolCalls) add('LOOP_CALL_LIMITS', `循环里要真的执行工具、再调用模型，并且不超过上限：一次运行工具最多 ${s.method.limits.maxToolCalls} 次，模型次数不超过运行设置里的值。`);
     const cardTask = task ?? (teaching && round === 2 ? LOOP_CHAIN_TWO : null);
@@ -166,7 +169,7 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
 function loopReplyProblem(models: ExecutionEvidence['modelCalls'], toolCalls: number, pages: { requestedUrl: string }[]): { code: string; message: string; at: 'first' | 'last' } | null {
   const { name, url } = STATION_CABINET.mailing;
   if (!toolCalls) return { code: 'REPLY_WITHOUT_READING', message: `这一次她没去取《${name}》就回了信。再点“运行”试一次；还是这样，看看“工具定义”接到 LLM Call 没有。`, at: 'first' };
-  if (models.length === 1) return { code: 'REPLY_NOT_CALLED_AGAIN', message: '资料取回来了，可没人再叫她一次。看看 Tool Use 的“继续”接到循环历史的“再次执行”没有。', at: 'last' };
+  if (models.length === 1) return { code: 'REPLY_NOT_CALLED_AGAIN', message: '资料取回来了，可没人再叫她一次。看看收工具结果的那张“更新本轮上下文”，“继续”接到循环历史的“再次执行”没有。', at: 'last' };
   if (!models.slice(1).some(call => call.request.messages.some(message => message.role === 'tool'))) return { code: 'REPLY_NOT_SHOWN', message: '她又被叫了一次，可消息里没有取回的资料。看看“新增上下文”那根线接上没有。', at: 'last' };
   if (!pages.some(page => normalize(page.requestedUrl) === normalize(url))) return { code: 'CHAIN_PAGE_MISSING', message: `《${name}》这次没有读到。它的网址就在信里。`, at: 'first' };
   return null;

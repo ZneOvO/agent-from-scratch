@@ -44,7 +44,7 @@ it('names the line left over from level one once the messages input is used', ()
 it('tells which output line to keep: tool results in level three, her reply in level four', () => {
   const three = doc([['call', 'llm.call'], ['tools', 'tools.execute'], ['out', 'output']], [['t', 'call', 'text', 'out', 'text'], ['r', 'tools', 'results', 'out', 'toolResults']]);
   expect(leftoverWireHint(three)).toMatch(/留“工具结果”.*连到 “文本”/);
-  const four = doc([['call', 'llm.call'], ['tools', 'tools.execute'], ['back', 'messages.appendToolResults'], ['out', 'output']], [['r', 'tools', 'results', 'out', 'toolResults'], ['t', 'call', 'text', 'out', 'text']]);
+  const four = doc([['call', 'llm.call'], ['tools', 'tools.execute'], ['back', 'round.append'], ['out', 'output']], [['r', 'tools', 'results', 'out', 'toolResults'], ['t', 'call', 'text', 'out', 'text']]);
   expect(leftoverWireHint(four)).toMatch(/留“文本”.*连到 “工具结果”/);
 });
 

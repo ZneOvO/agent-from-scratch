@@ -14,6 +14,7 @@ import { lastRound } from '../src/session-level';
 import type { SessionLevelDefinition } from '../src/session-level';
 import { createCourseRegistration } from '../server';
 import { buildLoopCompletion } from '../../../tests/fixtures/level04/completion';
+import { sessionControlLevel } from '../src';
 
 const registry = createCapabilityRegistry();
 /** 走完第五到第十关的参考答案，就是学习者带进第十一关的方案。 */
@@ -31,7 +32,7 @@ describe('第十一关的清单和登记', () => {
     expect(integratedLevel.prerequisites).toEqual(['subagents']);
     expect(integratedDefinition.inherits.levelId).toBe('subagents');
     expect(publishedPackages.some(item => item.level.id === 'integrated')).toBe(true);
-    const registration = createCourseRegistration(), profile = registration.getExecutionProfile('integrated', '2.0.0')!;
+    const registration = createCourseRegistration(), profile = registration.getExecutionProfile('integrated', sessionControlLevel.version)!;
     expect(profile.allowedPurposes).toEqual(['session']);
     expect(profile.adjustableModelCalls).toMatchObject({ minimum: 4, maximum: 40, default: 30 });
     expect(profile.limits).toMatchObject({ maxDurationMs: ANNIVERSARY_LIMITS.runMs, modelTimeoutMs: ANNIVERSARY_LIMITS.callStallMs });

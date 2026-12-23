@@ -32,14 +32,13 @@
 | 1.0.0（权限） | `tools.permissions` | `coding.guarded` |
 | 1.0.0（帮手） | `agents.roster` | `agents.delegated` |
 | 1.1.0（工具循环） | `tools.requests`、`tools.execute`、`messages.appendToolResults` | `tool.loop` |
-| 2.0.0（画布） | `input.current`、`input.history`、`system.prompt`、`messages.build`、`tools.define`、`llm.call`、`tools.execute`、`messages.appendToolResults`、`history.read`、`branch.tools` | — |
-| 2.0.0（新的一圈，还没上第四关） | `round.context`、`round.append` | — |
+| 2.0.0（画布） | `input.current`、`input.history`、`system.prompt`、`messages.build`、`tools.define`、`llm.call`、`tools.execute`、`round.context`、`round.append`、`history.read`、`branch.tools`；`messages.appendToolResults` 还登记着，画布不认了 | — |
 | 2.1.0（第九关的 Tool Use） | `tools.execute` | — |
 | 2.2.0（第十关的 Tool Use） | `tools.execute` | — |
 
 - 同一个 id 的不同版本是不同的组件，行为不同，按节点的 `version` 取。
-- **两个组件都叫“本轮新增上下文”，不是一回事。** `messages.appendToolResults` 是旧的，收两样、替人组装，第四关现在用它。`round.context` 是新的，只放东西；往里加的是 `round.append`（更新本轮上下文）。怎么换见[细案](../../docs/plans/learner-experience/session-canvas-spec.md)。
-- `session.readSupplements` 是新的“读取补充”：没有输入，交出的补充单独算一种（`supplements`），出口 `take`、`empty`。旧的 `session.takeSupplements` 第五关还在用。
+- **两个组件都叫“本轮新增上下文”，不是一回事。** 画布上的是 `round.context`，只放东西；往里加的是 `round.append`（更新本轮上下文）。`messages.appendToolResults` 是旧的，收两样、替人组装，关卡里没人用了，和老形状一起删。怎么换见[细案](../../docs/plans/learner-experience/session-canvas-spec.md)。
+- “读取补充”用的是 `session.readSupplements`：没有输入，交出的补充单独算一种（`supplements`），出口 `take`、`empty`。旧的 `session.takeSupplements` 还登记着，关卡里没人用了。
 - 画布上的"循环历史"（`history.loop`）和"实际输出"（`output`）不是注册组件，由 authoring 编译时翻译成 `state.write` + `history.read` 和 `finish`。
 
 ## 主要文件
@@ -51,7 +50,7 @@
 | `src/schema.ts` | 配置校验器、`matchesSchema`、`stableJson`、`javascriptLiteral`、`parseArguments` |
 | `src/metadata.ts` | 把 Zod 校验器转成公开的 JSON Schema 子集；配置字段的中文标签和说明 |
 | `src/session.ts` | 五个 `session.*` 组件和 `session.control` |
-| `src/round.ts` | 新的“本轮新增上下文”和“更新本轮上下文”；它们在画布上的样子 `ROUND_COMPONENTS` 单放着，第四关的组件箱里看不到 |
+| `src/round.ts` | “本轮新增上下文”和“更新本轮上下文”；它们在画布上的样子是 `ROUND_COMPONENTS`，并在 `TEACHING_COMPONENTS` 里 |
 | `src/context.ts` | 四个 `context.*` 组件和 `context.management` |
 | `src/skills.ts` | `skills.list`（Skill 清单）和第七关的通关奖励 `skills.resources` |
 | `src/memory.ts` | `memory.notes`（记忆）和第八关的通关奖励 `memory.longTerm` |
@@ -76,7 +75,7 @@
 - **工具请求数**：`tools.execute` 各个版本的设置里都没有“每次回复最多几条”这一项（2026-12-21 去掉了 `maxRequests`）。一次运行一共能处理几条由运行引擎按本关的 `maxToolCalls` 管。旧数据里存着的 `maxRequests` 用 `teaching.ts` 的 `dropStaleRequestCap` 在打开时拿掉。
 - **1.0.0 的 `tools.execute`**：先整批检查数量、重复 id、工具名、参数；有一条不合法，整批都不执行，全部返回错误结果。
 - **1.1.0 和 2.0.0 的 `tools.execute`、`messages.appendToolResults`**：自己不执行，转交 `context.tools.executeBatch` / `appendResults`。句柄不存在时报 `TOOL_BATCH_HANDLE` / `TOOL_APPEND_HANDLE`。
-- **`messages.appendToolResults`（2.0.0，画布上叫“本轮新增上下文”）**：只收 LLM Call 的“原始响应”和 Tool Use 的“工具结果”，只交出这一圈新增的几条：她的回复，后面是每条工具结果。1.1.0 的旧版本还多一个 `messages` 输入，交出的是整串。
+- **`messages.appendToolResults`（2.0.0，画布上原来叫“本轮新增上下文”）**：只收 LLM Call 的“原始响应”和 Tool Use 的“工具结果”，只交出这一圈新增的几条：她的回复，后面是每条工具结果。1.1.0 的旧版本还多一个 `messages` 输入，交出的是整串。
 - **`state.write` 的三种做法**：`set` 整份换掉；`append` 把一串接在已经存着的那一串后面，没有存过就报错，不当成空的；`delete` 删掉。
 - **模型回复检查**（`primitives.ts:35`，1.1.0 的 `tools.requests` 和 2.0.0 的 `llm.call` 都会走）：被截断（`finishReason` 为 `length`）报 `MODEL_OUTPUT_LENGTH`，来源记为 `limit`；回复不完整报 `MODEL_RESPONSE_INCOMPLETE`；`finishReason` 只接受 `stop` 和 `tool_calls`。
 - **2.0.0 的 `llm.call`**：`messages` 和 `text` 必须恰好给一个；配置里的 `tools` 必须是空数组，工具从 `tools` 端口传入（`teaching.ts:46`、`:61`）。

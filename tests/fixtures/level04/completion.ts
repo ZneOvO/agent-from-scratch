@@ -5,7 +5,7 @@ import { prepareEvaluation } from '../../../packages/evaluation/src';
 import { describeChatBinding } from '../../../packages/integrations/src';
 import { createCourseRegistration } from '../../../packages/levels/server';
 import { buildLoopInput, buildLoopLevel } from '../../../packages/levels/src';
-import { solvedBuildLoop } from './solved';
+import { solvedBuildLoop, solvedSkeleton } from './solved';
 
 /**
  * 现场生成一份第四关通关快照，给第五关的测试当继承的起点。
@@ -13,14 +13,14 @@ import { solvedBuildLoop } from './solved';
  * 它代替原来的 docs/work-products/level-04-build-loop/g01/real/completion-proof.json。
  * 那份文件是一次真实通关留下的，不在仓库里；2026-12-14 项目负责人决定不取回。
  *
- * 快照里的方案是第四关第二轮的参考接法，评测快照由正式的 prepareEvaluation 生成，
- * 所以程序、来源表、依赖和规则都和真实评测时的结构一致。模型端点和模型名沿用
+ * 评测快照由正式的 prepareEvaluation 生成。它只认老骨架，所以先拿老骨架准备，再把方案换成学习者真正的那一份：
+ * 第五关只从快照里拿方案，别的几项只要结构对。模型端点和模型名沿用
  * 原来那份真实快照的值。它没有经过真实运行，passedEvidenceSummary 里写明了这一点。
  */
 export function buildLoopCompletion(): CompletionSnapshot {
   const registration = createCourseRegistration(), capabilities = createCapabilityRegistry();
-  const solution = solvedBuildLoop(), model = solution.bindings[0]!;
-  if (model.kind === 'model') { model.endpoint = 'https://api.deepseek.com'; model.model = 'deepseek-v4-flash'; model.options = {}; }
+  const solution = solvedSkeleton(), learned = solvedBuildLoop();
+  for (const { bindings } of [solution, learned]) for (const model of bindings) if (model.kind === 'model') { model.endpoint = 'https://api.deepseek.com'; model.model = 'deepseek-v4-flash'; model.options = {}; }
   const fixedInput = buildLoopInput(2);
   const profile = registration.resolveProfile(buildLoopLevel, fixedInput, 'evaluation');
   const authoring = registration.resolveAuthoring!(buildLoopLevel, solution, fixedInput);
@@ -32,7 +32,7 @@ export function buildLoopCompletion(): CompletionSnapshot {
   if (!prepared.ok) throw new Error(`第四关参考方案没有通过评测前的准备：${JSON.stringify(prepared)}`);
   const snapshot = prepared.value.snapshot;
   return CompletionSnapshotSchema.parse({
-    snapshotId: 'completion-test-build-loop', evaluationId: 'evaluation-test-build-loop', evaluationSnapshot: snapshot,
+    snapshotId: 'completion-test-build-loop', evaluationId: 'evaluation-test-build-loop', evaluationSnapshot: { ...snapshot, solution: learned, bindings: learned.bindings },
     levelId: buildLoopLevel.id, levelVersion: buildLoopLevel.version,
     passedEvidenceSummary: '仅供测试：由第四关参考方案现场生成，没有经过真实运行。',
     rewards: buildLoopLevel.rewards, createdAt: snapshot.createdAt

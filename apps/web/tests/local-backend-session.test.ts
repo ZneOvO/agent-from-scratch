@@ -8,6 +8,7 @@ import { HttpApiClient } from '../src/api/client';
 import { RunObserver } from '../src/workspace/observer';
 import type { ObservationView } from '../src/workspace/observer';
 import { repick, sessionPage, sessionSolution, sessionWire, until, workOf } from '../../../tests/fixtures/level05/page';
+import { sessionControlLevel } from '../../../packages/levels/src/session-control';
 
 const pages: Awaited<ReturnType<typeof sessionPage>>[] = [];
 afterEach(async () => { for (const page of pages.splice(0).reverse()) await page.close().catch(() => undefined); });
@@ -26,7 +27,7 @@ describe('第五关：本地后端', () => {
     const { course } = await page.ok(`/courses/${VERSIONS.course}`);
     expect(course.levels.map((level: { id: string }) => level.id)).toContain('session-control');
     expect(course.levels).toHaveLength(11);
-    expect((await page.ok('/levels/session-control/2.0.0')).level.id).toBe('session-control');
+    expect((await page.ok(`/levels/session-control/${sessionControlLevel.version}`)).level.id).toBe('session-control');
   });
 
   it.each([1, 2, 3, 4, 5] as const)('第 %i 轮练习的参考方案能通过预检并跑完一次', async round => {

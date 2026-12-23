@@ -388,10 +388,11 @@ it('从第一关一路做到第四关：每一关带的都是自己搭的画布�
   await read('找另一份资料写在哪'); await waitFor(() => expect(document.querySelector('mark')).toBeNull()); fireEvent.click(screen.getByRole('button', { name: '收起结果' })); await waitFor(() => expect(document.querySelector('.guide-note blockquote')?.textContent).toBe(marked)); await help('看看她被叫了几次'); await read('她只被叫了一次'); await onward('导入', '下一个任务：看完再回');
   // 任务 1：第三关带来的两根执行线一直在；先接数据线，再接执行线，那两根自动换掉，不用先运行一次，也不再弹那张卡。
   expect(controlPort()).toBeTruthy();
-  await help('放上三样新组件', '把原来的消息交给循环历史', '让循环历史把消息递给她', '收下她的工具请求', '收下工具结果', '把新添的几条接到后面', '删掉资料直通出口的线', '把她的回信放到出口', '让判断看她有没有工具请求');
+  // 一步里有好几根线的，一根按一次，直到换成下一步。
+  const each = async (text: string) => { await step(text); for (let i = 0; i < 12 && document.querySelector('.guide-announce')?.textContent?.includes(text); i++) { await press('帮我做这一步'); await new Promise(resolve => setTimeout(resolve, 100)); } };
+  await help('放上四样新组件', '把原来的消息交给循环历史', '让循环历史把消息递给她', '把新添的几条接到后面'); await each('把新添的两样加进去'); await help('删掉资料直通出口的线', '把她的回信放到出口', '让判断看她有没有工具请求');
   await step('接执行线'); expect(screen.queryByRole('dialog', { name: '数据线和执行线' })).toBeNull(); expect(document.querySelector('.guide-rail')?.textContent).toContain('第三关接的那两根会自动换掉');
-  for (let i = 0; i < 12 && document.querySelector('.guide-announce')?.textContent?.includes('接执行线'); i++) { await press('帮我做这一步'); await new Promise(resolve => setTimeout(resolve, 100)); }
-  await help('让 Tool Use 转回循环历史', '点“运行”，看她的回信');
+  await each('接执行线'); await help('转回循环历史', '点“运行”，看她的回信');
   // 和第三关没查资料那次并排比，下面照抄《寄信须知》里那一句。
   await waitFor(() => { const words = document.querySelector('.before-after')?.textContent; expect(words).toContain('第三关没查那次'); expect(words).toContain('100 克'); expect(words).toContain(MAILING_ANSWER); }, { timeout: 20_000 }); expect(document.querySelector('.compare-source')?.textContent).toContain('一封平信最重 20 克。');
   await help('看看她第二次看到了什么'); await read('后面多了两条'); await onward('任务 1', '下一个任务：查完再查');
