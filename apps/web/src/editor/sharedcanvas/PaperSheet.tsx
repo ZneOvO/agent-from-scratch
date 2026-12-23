@@ -1,4 +1,4 @@
-/** 只给数据的组件画成一张右上角折下来的纸，和做事的矩形不一样（walkthrough-3-tasks.md 第三节第 3 条，2026-12-22 选定）。
+/** 只给数据的组件画成一张右上角折下来的纸，和做事的矩形不一样（experience-interview.md 第十节第 12 条，2026-12-22 选定）。
  * 外形占的地方和矩形一样大，左右两边都是直的，端口还在原来的位置上。 */
 export const PAPER_FOLD = 32, PAPER_ROUND = 6;
 export function paperPaths(width: number, height: number, fold = PAPER_FOLD, round = PAPER_ROUND): { outline: string; flap: string } {

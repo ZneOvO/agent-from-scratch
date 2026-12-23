@@ -78,7 +78,7 @@ it('as a panel it reports unapplied edits, says why a save on leaving failed, an
   const view = render(ui()); expect(dirty).toHaveBeenLastCalledWith(false);
   fireEvent.change(view.getByRole('textbox', { name: '系统提示' }), { target: { value: 'typed here' } });
   expect(dirty).toHaveBeenLastCalledWith(true);
-  // 关掉时会自动存，不用再写一句提醒（walkthrough-3-tasks.md 第三节第 7 条）；“保存修改”按钮还在。
+  // 关掉时会自动存，不用再写一句提醒（experience-interview.md 第十节第 18 条）；“保存修改”按钮还在。
   expect(view.container.textContent).not.toMatch(/自动保存|有修改/); expect(view.getByRole('button', { name: '保存修改' })).toBeTruthy();
   view.rerender(ui({ request: { tab: 'latest' } })); expect(view.getByRole('tab', { name: '本轮详情' }).getAttribute('aria-selected')).toBe('true');
   view.rerender(ui({ request: { tab: 'configuration' }, leavePrompt: leave }));

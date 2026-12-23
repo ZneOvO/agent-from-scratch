@@ -3,7 +3,7 @@ import { advancePlayback, playbackView, seenPlayback } from '../../workspace/run
 import type { RuntimeProjection } from '../../workspace/runtime-projection';
 
 /**
- * 画布照着画的运行情况：做事的组件一个一个轮着亮，每个至少 0.3 秒（walkthrough-3-tasks.md 第三节第 6 条）。
+ * 画布照着画的运行情况：做事的组件一个一个轮着亮，每个至少 0.3 秒（experience-interview.md 第十节第 17 条）。
  * 只慢画面。锁定、结果、报错都照真正的运行，不经过这里。acts 是这张图里做事的组件。
  */
 export function useRuntimePlayback(runtime: RuntimeProjection | undefined, acts: ReadonlySet<string>): RuntimeProjection | undefined {

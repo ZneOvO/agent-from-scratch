@@ -172,7 +172,7 @@ export class RuntimeProjector {
   }
 }
 
-/** 画布上一个做事的组件，每次轮到至少亮多久（walkthrough-3-tasks.md 第三节第 6 条）。 */
+/** 画布上一个做事的组件，每次轮到至少亮多久（experience-interview.md 第十节第 17 条）。 */
 export const TURN_MS = 300;
 /**
  * 画布放到第几步。真正的运行常常一眨眼就过了几个组件，画面照先后一个一个放。
