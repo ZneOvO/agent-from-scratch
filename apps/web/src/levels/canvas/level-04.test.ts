@@ -7,18 +7,18 @@ import { createCapabilityRegistry, teachingComponentsForLevel } from '../../../.
 import { FORWARDING, LOOP_LETTERS, RENEWAL_LETTER, canvasFixedInput, getCanvasTaskSet, publishedPackages } from '../../../../../packages/levels/src';
 import { demoGraph } from '../../demo/graphs';
 import { defaultConfig } from '../../editor/sharedcanvas';
-import { portTaught } from '../../editor/sharedcanvas/visual-model';
+import { CONTROLS_TAUGHT, portTaught } from '../../editor/sharedcanvas/visual-model';
 import { GUIDE_START, flows, guideView, nextWire, portLevel, stepWire, taskCount, taskName } from './guide';
 import type { GuideProgress, GuideSituation, GuideWire } from './guide';
 import { guidedLevel, taskTarget } from './index';
 import { LOOP_CHAIN } from './level-04';
-import { followNote, referenceNote } from './level-04-notes';
+import { followNote, referenceNote, referencePassage } from './level-04-notes';
 import { runTrouble } from './trouble';
 
 const four = guidedLevel('build-loop')!, set = getCanvasTaskSet('build-loop')!;
 const CONTROL = new Set(['enter', 'next', 'true', 'false', 'repeat']);
 const at = (task: number, change: Partial<GuideProgress> = {}): GuideProgress => ({ ...GUIDE_START, task, ...change });
-const now = (graph: CanvasGraph, change: Partial<GuideSituation> = {}): GuideSituation => ({ graph, connected: true, hired: true, inspected: null, passed: false, finished: false, refused: false, system: '', staff: '小满', history: 0, tried: [], tool: true, groups: [], grouped: false, ...change });
+const now = (graph: CanvasGraph, change: Partial<GuideSituation> = {}): GuideSituation => ({ graph, connected: true, hired: true, inspected: null, passed: false, finished: false, system: '', staff: '小满', history: 0, tried: [], tool: true, groups: [], grouped: false, ...change });
 const urls = (text: string) => text.match(/https:\/\/yizhan\.example\/[a-zA-Z0-9/_-]+/g) ?? [];
 const id = (graph: CanvasGraph, kind: string) => graph.nodes.find(node => node.kind === kind)!.id;
 const kindOf = (graph: CanvasGraph, nodeId: string) => graph.nodes.find(node => node.id === nodeId)?.kind;
@@ -37,8 +37,6 @@ function help(situation: GuideSituation, progress: GuideProgress): [GuideSituati
   if (h.does === 'add') return [{ ...situation, graph: { ...graph, nodes: [...graph.nodes, ...h.kinds.filter(kind => !graph.nodes.some(node => node.kind === kind)).map(kind => ({ id: `${kind}-4`, kind, version: '2.0.0' as const, config: defaultConfig(kind) }))] } }, step.id];
   if (h.does === 'wire' || h.does === 'chain') return [{ ...situation, graph: connect(graph, stepWire(step, graph)!) }, step.id];
   if (h.does === 'unwire') return [{ ...situation, graph: { ...graph, edges: graph.edges.filter(edge => !(edge.kind === 'data' && edge.to.port === h.port.port && graph.nodes.find(node => node.id === edge.to.nodeId)?.kind === h.port.kind)) } }, step.id];
-  // “先点运行试试”只编译：编译说先后得学习者来定，就算做到。
-  if (h.does === 'run' && step.id === 'refuse') { expect(compiles(graph)).toContain('EXPLICIT_CONTROL_REQUIRED'); return [{ ...situation, refused: true }, step.id]; }
   if (h.does === 'run') return [step.trial ? { ...situation, tried: [...situation.tried, step.trial.key] } : { ...situation, passed: true }, step.id];
   // 要亲眼看一处的步骤：记下看过哪一处；别的“看一看”照旧。
   if (h.does === 'open') return [{ ...situation, seen: [...(situation.seen ?? []), step.look!.id] }, step.id];
@@ -58,18 +56,22 @@ function compiles(graph: CanvasGraph) {
   return result.ok ? [] : result.diagnostics.filter(d => d.severity === 'error').map(d => d.code);
 }
 
-it('第四关“帮我做”：从第三关的方案出发，一步步做到通关；任务 1 先接数据线，看到“先后得您来定”，再给做事的组件接 5 根执行线', () => {
+/** 画布上有哪几根执行线。 */
+const controls = (graph: CanvasGraph) => graph.edges.filter(edge => edge.kind === 'control').map(edge => `${kindOf(graph, edge.from.nodeId)}.${edge.from.port}>${kindOf(graph, edge.to.nodeId)}.${edge.to.port}`).sort();
+const CARRIED = ['llm.call.next>tools.execute.enter', 'tools.execute.next>output.enter'];
+
+it('第四关“帮我做”：从第三关的方案出发，一步步做到通关；任务 1 先接数据线，再接执行线，第三关带来的两根自动换掉，最后正好 5 根', () => {
   let situation = now(demoGraph('call-tools')), steps: string[];
+  expect(controls(situation.graph)).toEqual(CARRIED); expect(compiles(situation.graph)).toEqual([]);
   [situation, steps] = walk(1, situation); expect(steps).toEqual(['try-moving', 'find-reference', 'look']);
   [situation, steps] = walk(2, { ...situation, passed: false, seen: [] });
-  expect(steps).toEqual(['add-parts', 'wire-initial', 'wire-loop-model', 'wire-response', 'wire-results', 'wire-update', 'unwire-results', 'wire-answer', 'wire-requests', 'refuse', ...LOOP_CHAIN.map(() => 'chain-loop'), 'chain-repeat', 'run', 'see-seen']);
-  // 十四步分五段，每段的名字写在它的第一步上。
-  expect(four.tasks[1]!.steps).toHaveLength(14);
+  expect(steps).toEqual(['add-parts', 'wire-initial', 'wire-loop-model', 'wire-response', 'wire-results', 'wire-update', 'unwire-results', 'wire-answer', 'wire-requests', ...LOOP_CHAIN.map(() => 'chain-loop'), 'chain-repeat', 'run', 'see-seen']);
+  // 十三步分五段，每段的名字写在它的第一步上。
+  expect(four.tasks[1]!.steps).toHaveLength(13);
   expect(four.tasks[1]!.steps.flatMap(step => step.section ? [[step.id, step.section]] : [])).toEqual([['add-parts', '放上组件'], ['wire-initial', '让资料回到她手上'], ['unwire-results', '出口换成回信'], ['wire-requests', '排先后'], ['run', '跑一次']]);
   expect(compiles(situation.graph)).toEqual([]); expect(flows(situation.graph)).toBe(true);
   // 只有做事的组件接执行线：5 根，没有一根碰到只给数据的组件。
-  const control = situation.graph.edges.filter(edge => edge.kind === 'control'), kind = (nodeId: string) => situation.graph.nodes.find(node => node.id === nodeId)!.kind;
-  expect(control.map(edge => `${kind(edge.from.nodeId)}.${edge.from.port}>${kind(edge.to.nodeId)}.${edge.to.port}`).sort()).toEqual(['branch.tools.false>output.enter', 'branch.tools.true>tools.execute.enter', 'history.loop.next>llm.call.enter', 'llm.call.next>branch.tools.enter', 'tools.execute.next>history.loop.repeat']);
+  expect(controls(situation.graph)).toEqual(['branch.tools.false>output.enter', 'branch.tools.true>tools.execute.enter', 'history.loop.next>llm.call.enter', 'llm.call.next>branch.tools.enter', 'tools.execute.next>history.loop.repeat']);
   const built = situation.graph;
   [situation, steps] = walk(3, { ...situation, passed: false, seen: [] }); expect(steps).toEqual(['run', 'see-second']);
   [situation, steps] = walk(4, { ...situation, passed: false, seen: [] }); expect(steps).toEqual(['run', 'finish']);
@@ -97,15 +99,29 @@ it('第四关插步：任务 1 里断了线，变回那一步没做到；任务 
   // Tool Use 又直通了出口。
   const straight = connect(built, { from: { kind: 'tools.execute', port: 'results' }, to: { kind: 'output', port: 'toolResults' } });
   expect(current(3, straight)).toBe('repair-unwire-results'); expect(current(2, straight)).toBe('unwire-results');
-  // 任务 1 里执行线还没接：先运行看到提示，再接。
+  // 任务 1 里数据线接好了、执行线还没接：直接接，不用先运行一次。
   const unchained = { ...built, edges: built.edges.filter(edge => edge.kind !== 'control') };
-  expect(current(2, unchained)).toBe('refuse');
-  expect(guideView(four, at(2, { refused: true }), now(unchained, { refused: true })).steps.find(item => !item.done)?.step.id).toBe('chain-loop');
+  expect(current(2, unchained)).toBe('chain-loop');
   expect(current(3, unchained)).toBe('repair-chain');
   expect(current(3, cut('output', 'enter'))).toBe('repair-chain');
   expect(current(3, cut('history.loop', 'repeat'))).toBe('repair-chain'); expect(current(2, cut('history.loop', 'repeat'))).toBe('chain-repeat');
   // 旧的“历史回传连到出口”没有了，也就没有拆它的那一步。
   expect(four.repairs.some(step => step.id === 'repair-unwire-messages')).toBe(false);
+});
+
+it('导入带着第三关的两根执行线：断了一根，先接回去再跑；一根都没有的照旧能跑，不插步；进了任务 1 就不再管它们', () => {
+  const carried = demoGraph('call-tools'), current = (task: number, graph: CanvasGraph) => { const view = guideView(four, at(task), now(graph)); return view.steps[view.at]?.step.id ?? 'done'; };
+  const without = (...ids: string[]): CanvasGraph => ({ ...carried, edges: carried.edges.filter(edge => !ids.includes(edge.id)) }), broken = [without('c-call-tool'), without('c-tool-output')], none = without('c-call-tool', 'c-tool-output');
+  expect(current(1, carried)).toBe('try-moving'); expect([none, carried].map(compiles)).toEqual([[], []]);
+  for (const graph of broken) {
+    expect(compiles(graph)).toContain('CANVAS_ENTRY_MULTIPLE'); expect(current(1, graph)).toBe('repair-carried-chain');
+    const [fixed, stepId] = help(now(graph), at(1)); expect(stepId).toBe('repair-carried-chain'); expect(controls(fixed.graph)).toEqual(CARRIED); expect(current(1, fixed.graph)).toBe('try-moving');
+    expect(current(2, graph)).toBe('add-parts');
+  }
+  expect(current(1, none)).toBe('try-moving');
+  // 讲过的那张卡，没看过的人在接执行线那一步补弹一次；这一步说清第三关那两根不用删。
+  const chain = four.tasks[1]!.steps.find(step => step.id === 'chain-loop')!; expect(chain.card).toBe('wires'); expect(chain.lead).toContain('第三关接的那两根会自动换掉');
+  expect(four.tasks.flatMap(task => task.steps).filter(step => step.card)).toHaveLength(1);
 });
 
 it('执行线的小工具：只有一个起点、沿执行线走得到每个做事的组件才算通；只给数据的组件不用接；下一根要接的线按顺序给', () => {
@@ -158,17 +174,14 @@ it('第四关问题清单：导入以后三条都出现，任务 1 划掉两条�
   expect(four.problems?.find(item => item.id === 'once')?.notes?.[0]?.after).toBe(2);
 });
 
-it('接口分三批出现：导入时照第三关；看完“本轮新增上下文”那页露出“原始响应”；看到“先后得您来定”，执行端口才出来', () => {
-  const level = (task: number, met: string[], ordering = { refused: false, wired: false, passed: false }) => portLevel(four, 4, task, kind => met.includes(kind), ordering);
+it('执行端口一进关就在；“原始响应”要等看完“本轮新增上下文”那页', () => {
+  const level = (task: number, met: string[], controls = { card: false, wired: false }) => portLevel(four, 4, task, kind => met.includes(kind), controls);
   const response = { direction: 'output' as const, name: 'response' }, append = 'messages.appendToolResults';
-  expect(level(1, [])).toBe(3); expect(level(1, [append])).toBe(3); expect(level(2, [])).toBe(3);
-  expect(portTaught('llm.call', response, level(2, []))).toBe(false);
-  // 执行端口从第 4 档起才有（TeachingCanvas 的 controlsTaught）。
-  expect(level(2, [append])).toBeLessThan(4); expect(portTaught('llm.call', response, level(2, [append]))).toBe(true);
-  expect(level(2, [append], { refused: true, wired: false, passed: false })).toBe(4);
-  // 画布上已经有执行线、或者走过任务 1 的，全部接口都在，回头看导入也不收。
-  for (const task of [1, 2]) { expect(level(task, [], { refused: false, wired: true, passed: false })).toBe(4); expect(level(task, [], { refused: false, wired: false, passed: true })).toBe(4); }
-  expect(level(3, [])).toBe(4); expect(level(4, [])).toBe(4);
+  for (const controls of [{ card: false, wired: false }, { card: true, wired: true }]) {
+    expect([level(1, [], controls), level(1, [append], controls), level(2, [], controls)]).toEqual([CONTROLS_TAUGHT, CONTROLS_TAUGHT, CONTROLS_TAUGHT]);
+    expect(portTaught('llm.call', response, level(2, [], controls))).toBe(false);
+    expect([level(2, [append], controls), level(3, [], controls), level(4, [], controls)]).toEqual([4, 4, 4]); expect(portTaught('llm.call', response, level(2, [append], controls))).toBe(true);
+  }
 });
 
 it('任务 1 的小图照一圈的先后画，接好一段亮一段；最后一步要切到“第 2 次”，看后面多了哪两条', () => {
@@ -200,8 +213,11 @@ it('导入第 2 步摘的是这次取回的原文里写着下一份网址的那�
   const got = referenceNote(record([[FORWARDING.move.url]], { [FORWARDING.move.url]: body(FORWARDING.move) }));
   expect(got).toEqual({ quote: FORWARDING.move.reference, lines: ['下一步该查什么，写在这儿。可是没有人去取。'] });
   expect(got!.quote).toContain(FORWARDING.form.url);
-  expect(referenceNote(record([[FORWARDING.move.url]], {}))).toEqual({ lines: ['这次她连第一份都没取回来；就算取回来，里面那句“见另一份”也没有人看。'] });
+  expect(referenceNote(record([[FORWARDING.move.url]], {}))).toEqual({ lines: ['这次她连第一份都没取回来；就算取回来，里面写着另一份资料在哪的那句，也没有人看。'] });
   expect(referenceNote(null)).toBeNull();
+  // “看全文”里标亮的就是这一段，得原样在正文里找得到。
+  const passage = referencePassage(record([[FORWARDING.move.url]], { [FORWARDING.move.url]: body(FORWARDING.move) })); expect(passage).toBe(got!.quote); expect(body(FORWARDING.move)).toContain(passage!);
+  expect([referencePassage(record([[FORWARDING.move.url]], {})), referencePassage(null)]).toEqual([null, null]);
   // 摘录挂在做完的那一步底下：看过实际输出的本轮详情才算做到。
   const graph = demoGraph('call-tools'), run = record([[FORWARDING.move.url]], { [FORWARDING.move.url]: body(FORWARDING.move) });
   const before = guideView(four, at(1), now(graph, { tried: ['moving'], record: run })), after = guideView(four, at(1, { seen: ['output'] }), now(graph, { tried: ['moving'], seen: ['output'], record: run }));
@@ -210,19 +226,19 @@ it('导入第 2 步摘的是这次取回的原文里写着下一份网址的那�
   expect(four.tasks[0]!.steps[1]!).toMatchObject({ look: { id: 'output' }, help: { does: 'open', kind: 'output', tab: 'latest' } });
 });
 
-it('任务 2 第 2 步把三行并排摆出来：信里给的、第 1 次取回的资料里写着的、第 2 次她填的单子；她没顺着查就不写', () => {
+it('任务 2 第 2 步把三行并排摆出来：信里给的、第 1 次取回的资料里写着的、第 2 次她的工具请求；她没顺着查就不写', () => {
   const pages = { [FORWARDING.form.url]: body(FORWARDING.form), [FORWARDING.renewal.url]: body(FORWARDING.renewal) };
   const note = followNote(record([[FORWARDING.form.url], [FORWARDING.renewal.url], []], pages), RENEWAL_LETTER.first)!;
   expect(note.rows).toEqual([
     { label: '信里给的', text: '《转寄单填写说明》的网址' },
     { label: '第 1 次取回的资料里写着', text: FORWARDING.form.reference },
-    { label: '第 2 次她填的单子', text: `read_webpage ${FORWARDING.renewal.url}` },
+    { label: '第 2 次她的工具请求', text: `read_webpage ${FORWARDING.renewal.url}` },
   ]);
   expect(note.lines).toHaveLength(2); expect(note.lines[0]).toContain('只能读完一份，再去取下一份'); expect(note.lines[1]).toContain('不能把几个 LLM Call 排成一串');
-  // 第一次读失败、第二次重读才读到的：数的是她真的填单子的那两次。
+  // 第一次读失败、第二次重读才读到的：数的是她真的提出请求的那两次。
   const retried = followNote(record([[FORWARDING.form.url], [FORWARDING.form.url], [FORWARDING.renewal.url], []], pages), RENEWAL_LETTER.first)!;
-  expect(retried.rows!.map(row => row.label)).toEqual(['信里给的', '第 1 次取回的资料里写着', '第 3 次她填的单子']);
-  // 两份一起要的（第二份是猜的），没有哪张单子上的网址是读出来的。
+  expect(retried.rows!.map(row => row.label)).toEqual(['信里给的', '第 1 次取回的资料里写着', '第 3 次她的工具请求']);
+  // 两份一起要的（第二份是猜的），没有哪次请求的网址是读出来的。
   expect(followNote(record([[FORWARDING.form.url, FORWARDING.renewal.url], []], pages), RENEWAL_LETTER.first)).toBeNull();
   expect(followNote(null, RENEWAL_LETTER.first)).toBeNull();
   // 这一步要切到“第 2 次”才算看过；“帮我做这一步”也翻到那一次。

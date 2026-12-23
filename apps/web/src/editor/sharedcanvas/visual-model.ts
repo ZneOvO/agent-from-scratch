@@ -61,6 +61,9 @@ const portLevels: Record<string, Record<string, number>> = {
   'llm.call': { 'input:messages': 2, 'input:tools': 2.5, 'output:toolRequests': 3, 'output:response': 3.5 },
   output: { 'input:toolResults': 3 },
 };
+/** 执行端口从哪起看得见：第三关的数据端口都讲过以后、第四关的“原始响应”以前。第三关最后一个任务讲完执行线才到这里，
+ * 见 levels/canvas/guide.ts 的 portLevel。 */
+export const CONTROLS_TAUGHT = 3.25;
 export function portTaught(kind: string, port: Pick<CanvasPort, 'direction' | 'name'>, level?: number) {
   return level === undefined || (portLevels[kind]?.[`${port.direction}:${port.name}`] ?? 1) <= level;
 }

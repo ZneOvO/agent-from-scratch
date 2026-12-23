@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CanvasDocument } from '../../editor/sharedcanvas/state';
 import { componentTitle, portName } from '../../editor/sharedcanvas/visual-model';
 import { Reasoning } from '../../components/Reasoning';
+import { bringIntoView } from '../../ui/Coach';
 import { StructuredValue } from './StructuredValue';
 import { isPrivateDetailField } from './run-detail-model';
 import type { DetailActivation } from './run-detail-model';
@@ -66,13 +67,17 @@ function foldedStart(body: string): string | null {
   const start = kept.join('\n\n'), shown = start.length > FOLD_LENGTH * 3 ? `${start.slice(0, FOLD_LENGTH * 2)}……` : start;
   return body.length - shown.length > 80 ? shown : null;
 }
+/** 引导正让人找的那一句。点开“看全文”就滚到它、标亮；没给就不标。 */
+export const PassageToFind = createContext<string | null>(null);
 /** 工具取回的网页：标题和正文直接看得到，正文长就折一部分。别的字段收进“技术细节”，默认不展开。 */
 function FetchedPage({ title, body, cut = false, details = {} }: { title: string; body: string; /** 存的时候就只留了开头。 */ cut?: boolean; details?: Loose }) {
   const [open, setOpen] = useState(false);
-  const full = cut ? `${body}……` : body, start = foldedStart(full);
+  const full = cut ? `${body}……` : body, start = foldedStart(full), passage = useContext(PassageToFind), found = useRef<HTMLElement>(null);
+  const at = open && passage ? full.indexOf(passage) : -1;
+  useLayoutEffect(() => { if (at >= 0 && found.current) bringIntoView(found.current); }, [at]);
   return <article className="fetched-page">
     <h4>{title || '（没有标题）'}</h4>
-    <div className="fetched-page-text">{start === null || open ? full || '（没有正文）' : start}</div>
+    <div className="fetched-page-text">{at >= 0 ? <>{full.slice(0, at)}<mark ref={found}>{passage}</mark>{full.slice(at + passage!.length)}</> : start === null || open ? full || '（没有正文）' : start}</div>
     {start !== null && <button type="button" className="fetched-page-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '收起' : cut ? '看存下来的全部' : `看全文（共 ${body.length.toLocaleString()} 个字）`}</button>}
     <TechnicalDetails values={details} />
   </article>;
@@ -192,14 +197,14 @@ export function diagnosticText(d: { code: string; message: string; nodeId?: stri
     case 'MULTIPLE_INPUT_SOURCES': return `${name} 的“${port}”接了不止一根线，只留一根。`;
     case 'CONTROL_FANOUT': return `${name} 的“${port}”只能连到一个组件。`;
     case 'CANVAS_OUTPUT': return '画布上要有一个实际输出，并且连好线。';
-    case 'CANVAS_ENTRY_MULTIPLE': { const other = typeof last === 'string' && document.graph.nodes.some(n => n.id === last) ? nodeName(document, last) : ''; return `有两个做事的组件都还没人轮到${name && other ? `：${name} 和 ${other}` : ''}。用执行线把其中一个接到另一个后面。`; }
+    case 'CANVAS_ENTRY_MULTIPLE': { const other = typeof last === 'string' && document.graph.nodes.some(n => n.id === last) ? nodeName(document, last) : ''; return `执行线还没接完${name && other ? `：${name} 和 ${other} 前面都没有接执行线` : ''}，不知道先轮到谁。从前一个组件的“继续”，接到后一个的“进入”。`; }
     case 'CANVAS_ENTRY_CYCLE': return '执行线转成了一个圈，找不到从哪开始。要有一个做事的组件没有执行线接进它的“进入”，系统就从它开始。';
     case 'NO_REACHABLE_END': return `从 ${name || '起点'} 出发，执行线走不到实际输出。检查每个“继续”是不是连到了下一个“进入”。`;
     case 'DATA_CYCLE': return '连线绕成了一个圈。要反复执行，请用循环历史，并把执行线连回它的“再次执行”。';
     case 'CAPABILITY_NOT_ALLOWED': return `${name} 在这一关还不能用，先把它删掉。`;
     case 'TOOL_NOT_ALLOWED': return `${name} 里有这一关不能用的工具。`;
     case 'CANVAS_COMPONENT': return `${name || '有个组件'} 是旧版本的组件，删掉后重新加一个。`;
-    case 'TOOL_BATCH_PROTOCOL': return `${name || 'Tool Use'} 没有收到能执行的工具请求。多半是模型这次直接回答了，没有填单子：看看信里有没有写资料的网址。`;
+    case 'TOOL_BATCH_PROTOCOL': return `${name || 'Tool Use'} 没有收到能执行的工具请求。多半是模型这次直接回答了，没有说要用工具：看看信里有没有写资料的网址。`;
     case 'EXPLICIT_CONTROL_REQUIRED': return '有了判断和转圈，先去取资料还是先回信，得您来定。用执行线把做事的组件按先后接上。';
     case 'PORT_TYPE': return `${name} 的“${port}”接错了线：圆点只能连圆点，方块（执行线）只能连方块，两头的类型也要一样。`;
     case 'PORT_DIRECTION': return `${name} 的“${port}”方向接反了：线要从右边的输出连到左边的输入。`;

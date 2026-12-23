@@ -14,7 +14,7 @@ import { runTrouble } from '../src/levels/canvas/trouble';
 import { BeforeAfter } from '../src/levels/guide/BeforeAfter';
 
 const level = guidedLevel('connect-model')!, node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, config: {} });
-const situation: GuideSituation = { graph: { version: '2.0.0', nodes: [node('llm.call')], edges: [], entryNodeId: null, bindings: [] }, connected: false, hired: false, inspected: 'llm.call', passed: false, finished: false, refused: false, system: '', staff: '', history: 0, tried: [], tool: false, groups: [], grouped: false };
+const situation: GuideSituation = { graph: { version: '2.0.0', nodes: [node('llm.call')], edges: [], entryNodeId: null, bindings: [] }, connected: false, hired: false, inspected: 'llm.call', passed: false, finished: false, system: '', staff: '', history: 0, tried: [], tool: false, groups: [], grouped: false };
 const view = (task = 1, change: Partial<GuideSituation> = {}, progress: Partial<GuideProgress> = {}) => guideView(level, { task, finished: false, ...progress }, { ...situation, ...change });
 const spies = () => ({ act: vi.fn(), onward: vi.fn(), showCard: vi.fn(), fix: vi.fn(), replayOpening: vi.fn(), onHidden: vi.fn() });
 const props = (change: Partial<GuideRailProps> = {}): GuideRailProps => ({ level, view: view(), trouble: null, model: null, service: 'DeepSeek', reaction: null, running: false, panel: null, nextLevel: '进入第二关', ...spies(), ...change });
@@ -32,10 +32,10 @@ it('引导、运行结果、完成弹窗里的来信：开头那段格式要求�
   expect(fold()!.open).toBe(false); expect(fold()!.querySelector('summary')?.textContent).toBe('附：资料卡格式'); expect(fold()!.querySelector('p')?.textContent).toBe(format);
   ui.rerender(<GuestLetterText label="您的信" text="你好" format={format} />); expect(document.querySelector('.letter-asked')?.textContent).toBe('您的信：你好'); expect(fold()).toBeNull();
 });
-it('第四关任务 1 十四步分五段：段名写在每段第一步上面，编号还是一路数下去；别的关没有段名', () => {
+it('第四关任务 1 十三步分五段：段名写在每段第一步上面，编号还是一路数下去；别的关没有段名', () => {
   const four = guidedLevel('build-loop')!, steps = () => [...document.querySelectorAll<HTMLElement>('.guide-steps > li')];
   const ui = render(<GuideRail {...props({ level: four, view: guideView(four, { task: 2, finished: false }, { ...situation, graph: demoGraph('call-tools'), connected: true, hired: true, tool: true }) })} />);
-  expect(steps()).toHaveLength(14); expect(steps().flatMap((item, index) => item.hasAttribute('data-section') ? [[index + 1, item.querySelector('.guide-section')!.textContent]] : [])).toEqual([[1, '放上组件'], [2, '让资料回到她手上'], [7, '出口换成回信'], [9, '排先后'], [13, '跑一次']]);
+  expect(steps()).toHaveLength(13); expect(steps().flatMap((item, index) => item.hasAttribute('data-section') ? [[index + 1, item.querySelector('.guide-section')!.textContent]] : [])).toEqual([[1, '放上组件'], [2, '让资料回到她手上'], [7, '出口换成回信'], [9, '排先后'], [12, '跑一次']]);
   ui.rerender(<GuideRail {...props()} />); expect(document.querySelector('.guide-section')).toBeNull();
 });
 it('引导展开着盖住详情时点“帮我做这一步”，先收回去：不然详情在底下打开了也看不见', () => {

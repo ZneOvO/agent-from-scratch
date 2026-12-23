@@ -8,6 +8,7 @@ import { guidedLevel } from '../src/levels/canvas';
 import type { GuideStep } from '../src/levels/canvas/guide';
 import { ToolTour } from '../src/levels/canvas/ToolTour';
 import { useStepPopups, useWritten } from '../src/levels/canvas/use-step-popups';
+import { coachSeen } from '../src/ui/coach-tour';
 
 beforeEach(() => { localStorage.clear(); HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; }; });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -46,16 +47,16 @@ it('“本轮详情”打开就指着要看的那一块；记录没读到、画�
   view.unmount(); const unread = render(<Page step={look} reply={false} shown="unread">{details('读不到运行记录')}</Page>); await waitFor(() => expect(title()).toBe('没读到这次的记录')); expect(coached()?.className).toBe('detail-body'); expect(screen.getByRole('button', { name: '看完了' })).toBeTruthy();
   unread.unmount(); render(<Page step={look} reply={false} shown="ready">{details('开发信息')}</Page>); await waitFor(() => expect(title()).toBe('这回是两条消息')); expect(coached()?.className).toBe('detail-body');
 });
-it('第四关要看第 2 次：没切过去先指着那个按钮，没有“看完了”；切过去才指着单子上的网址', async () => {
+it('第四关要看第 2 次：没切过去先指着那个按钮，没有“看完了”；切过去才指着她请求的网址', async () => {
   const step = of('build-loop', 3, 'see-second'), turns = <><div className="detail-activations"><button type="button">第 1 次</button><button type="button">第 2 次</button></div><section><ol className="detail-messages"><li>信</li></ol><ol className="detail-messages"><li><p className="detail-tool-request">请求工具</p></li></ol></section></>;
   const view = render(<Page step={step} reply={false} shown="ready" turn={1}>{details(turns)}</Page>);
   await waitFor(() => expect(title()).toBe('先点这里')); expect(coached()?.textContent).toBe('第 2 次'); expect(screen.queryByRole('button', { name: '看完了' })).toBeNull(); expect(document.querySelector('[data-read]')?.getAttribute('data-read')).toBe('false');
-  view.rerender(<Page step={step} reply={false} shown="ready" turn={2}>{details(turns)}</Page>); await waitFor(() => expect(title()).toBe('第二张单子上的网址')); await waitFor(() => expect(coached()?.className).toBe('detail-tool-request'));
+  view.rerender(<Page step={step} reply={false} shown="ready" turn={2}>{details(turns)}</Page>); await waitFor(() => expect(title()).toBe('第二次请求的网址')); await waitFor(() => expect(coached()?.className).toBe('detail-tool-request'));
 });
 it('第四关任务 1 最后一步：切到“第 2 次”才算看，说清后面多了哪两条', async () => {
-  const step = of('build-loop', 2, 'see-seen'), turns = <><div className="detail-activations"><button type="button">第 1 次</button><button type="button">第 2 次</button></div><section><ol className="detail-messages"><li>信</li><li>填的单子</li><li>寄信须知</li></ol></section></>;
+  const step = of('build-loop', 2, 'see-seen'), turns = <><div className="detail-activations"><button type="button">第 1 次</button><button type="button">第 2 次</button></div><section><ol className="detail-messages"><li>信</li><li>工具请求</li><li>寄信须知</li></ol></section></>;
   const view = render(<Page step={step} reply={false} shown="ready" turn={1}>{details(turns)}</Page>); await waitFor(() => expect(title()).toBe('先点这里')); expect(coached()?.textContent).toBe('第 2 次');
-  view.rerender(<Page step={step} reply={false} shown="ready" turn={2}>{details(turns)}</Page>); await waitFor(() => expect(title()).toBe('后面多了两条')); expect(screen.getByRole('dialog').textContent).toContain('她填的单子，和取回的《寄信须知》');
+  view.rerender(<Page step={step} reply={false} shown="ready" turn={2}>{details(turns)}</Page>); await waitFor(() => expect(title()).toBe('后面多了两条')); expect(screen.getByRole('dialog').textContent).toContain('她的工具请求，和工具结果，也就是取回的《寄信须知》');
   seen.mockClear(); press('看完了'); expect(seen).toHaveBeenCalledExactlyOnceWith('second-seen');
 });
 it('写工牌时旁边放着要照抄的那句，能复制；写好了自己收；点“知道了”先收着，关掉再打开又提醒', async () => {
@@ -78,12 +79,15 @@ it.each([
   // 自己写的那句留着，格式改对了，气泡就收。
   fireEvent.change(field, { target: { value: id === 'format' ? `${old}\n${copy}` : `${copy}说话客气一点。` } }); await waitFor(() => expect(title()).toBeNull()); expect(field.value).toContain('说话客气一点。'); vi.unstubAllGlobals();
 });
-it('借阅单那一项：没勾提醒，勾上就收', async () => {
+it('“能提出工具请求”那一项：没勾提醒，勾上就收', async () => {
   render(<Page step={of('call-tools', 2, 'capability')} reply={false}><label data-coach="toolCalls"><input type="checkbox" />能提出工具请求</label></Page>);
   await waitFor(() => expect(title()).toBe('勾上这一项')); fireEvent.click(screen.getByRole('checkbox')); await waitFor(() => expect(title()).toBeNull());
 });
-it('接执行线之前先讲两种线', () => {
-  render(<Page step={of('build-loop', 2, 'chain-loop')} reply={false} />); expect(title()).toBe('数据线和执行线'); expect(screen.getByRole('dialog').textContent).toContain('管“接下来轮到谁”');
+it.each([['call-tools', 5, 'chain-tool'], ['build-loop', 2, 'chain-loop']] as const)('%s 接执行线之前先讲两种线：没看过才弹，关掉就记下，第二次不再弹', (levelId, task, id) => {
+  const step = of(levelId, task, id), view = render(<Page step={step} reply={false} />); expect(title()).toBe('数据线和执行线');
+  const words = screen.getByRole('dialog').textContent!; for (const line of ['管“接下来轮到谁”', '以前先后是系统看着数据线替您排的', '只有做事的组件接执行线']) expect(words).toContain(line);
+  expect(coachSeen('card-wires', false)).toBe(false); press('知道了'); expect(title()).toBeNull(); expect(coachSeen('card-wires', false)).toBe(true);
+  view.unmount(); render(<Page step={step} reply={false} />); expect(title()).toBeNull();
 });
 it('工具定义窗口：没确认过第一次打开自动逐栏介绍，确认过就不出，能重看', async () => {
   function Window({ confirmed }: { confirmed: boolean }) { const dialog = useRef<HTMLDivElement>(null); return <div ref={dialog}><ToolTour dialog={dialog} confirmed={confirmed} />{['tool-description', 'tool-type', 'tool-required', 'tool-parameter'].map(key => <label key={key} data-coach={key}>{key}</label>)}</div>; }
