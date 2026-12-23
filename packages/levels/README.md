@@ -17,11 +17,11 @@
 - 课程目录：`publishedPackages`、`courseMetadata`、`createLevelCatalog(packages?, metadata?)`，以及默认目录的 `getCourse` / `getLevel` / `getTeaching` / `getHint`。读取都返回副本，按 `id@version` 精确匹配。
 - 画布题组：`getCanvasTaskSet(levelId)`、`getCanvasTask(levelId, caseId)`、`canvasFixedInput(currentInput, history?)`、`canvasLevelNumber(levelId)`、`CANVAS_LEVEL_IDS`、`CANVAS_TASKSET_VERSION`、`CANVAS_EVALUATOR_VERSION`。
 - 画布上限：`canvasBudgetLimits(levelId, maxModelCalls?, policy?)` 算出一次运行的全部上限；`canvasPolicyForLimits(levelId, limits)` 反查一份旧上限属于哪套预算策略。
-- 第五关方案：`importBuildLoopToSession(completion)` / `importBuildLoopExecution(solution)`（从第四关方案生成起点）、`advanceSessionSolution(previous, round)`（进入下一轮，新组件留空待接）、`sessionRoundReference(source, round)`（参考接线）、`sessionRoundScope(solution, round)`（这一轮能改哪些端口）、`sessionControlRules(round?, maxModelCalls?, solution?, budgetPolicy?)`。
+- 第五关方案：`importBuildLoopToSession(completion)` / `importBuildLoopExecution(solution)`（从第四关方案生成起点）、`advanceSessionSolution(previous, round)`（进入下一轮，方案原样：组件由学习者自己拿）、`sessionReached(solution)`（方案接到了第几轮，按接出来的效果算）、`sessionRoundReference(source, round)`（参考接线，先用学习者已经拿的）、`sessionRoundScope(solution, round)`（这一轮能改哪些端口）、`sessionControlRules(round?, maxModelCalls?, solution?, budgetPolicy?)`。
 - 第五关画布：`sessionShelf(round)`（组件箱能拿哪几种、每种最多几张）、`sessionOpenedPorts(solution, round)`（带来的组件上能改的收数据的口）。
 - 第五关文字和输入：`sessionRoundInput(round, topic)`、`sessionArtifactFormat(topic)`、`sessionRoundLesson(round)`、`sessionFixedInput(...)`、`SESSION_ROUNDS`。
 - 第五关作品：`SessionArtifactSchema`、`parseSessionArtifact(output, expected?)`、`compareSessionArtifacts(exercise, final)`、`sessionArtifactView`、`SESSION_PUBLIC_QUESTIONS`、`SESSION_ARTIFACT_LIMITS`。
-- 会话关卡框架：`defineSessionLevel(definition)`、`SESSION_LEVELS`、`getSessionLevel(levelId)`、`roundOfSolution(definition, solution)`（方案做到第几轮）、`roundPractised(definition, round, archive)`（这一轮算不算做过）、`completedRuns(archive)`（正常跑完的运行和它用的方案，给关卡自己判断用）。第五、六关的定义是 `sessionControlDefinition`、`contextManagementDefinition`。
+- 会话关卡框架：`defineSessionLevel(definition)`、`SESSION_LEVELS`、`getSessionLevel(levelId)`、`roundOfSolution(definition, solution)`（方案做到第几轮：关卡写了 `reached` 就用它，没写按方案里有哪些组件算，也就是 `roundOfComponents`）、`roundPractised(definition, round, archive)`（这一轮算不算做过）、`completedRuns(archive)`（正常跑完的运行和它用的方案，给关卡自己判断用）。第五、六关的定义是 `sessionControlDefinition`、`contextManagementDefinition`。
 - 第六关：`RAIN_NIGHT_INPUTS`（七条示例文字）、`nextRainInput(round, archive)`（这一步用哪条）、`materialReads(archive)`（读过哪些资料）、`COMPACTION_TRIALS`、`keptRequirements(messages)`（要求清单）、`parseRainNotice(output)`、`checkRainNotice(notice, output)`。
 - 示例 Skill：`EXAMPLE_SKILLS`、`getExampleSkill(name)`。
 - 第七关：`SKILLS_INPUTS`（三条示例文字）、`skillsReference(source, round)`（参考接线）、`withReadSkillDeclaration` / `withReadSkillEnabled`（read_skill 的工具定义和勾选）、`runCalls` / `modelRequests` / `skillsInContext`（从存档里认出请求和读进上下文的正文）、`skillsDefinition`。
@@ -110,13 +110,13 @@
 - **第五关上限**：模型调用默认 6、可选 2–8（`SESSION_CONTROL_ADJUSTABLE_MODEL_CALLS`）；其余来自 contracts 的 `sessionControlLimits`。清单里公开的是最大值 8，执行配置里是默认值 6，`validatePackage` 检查两者对应。
 - **第五关作品**（`SESSION_ARTIFACT_LIMITS`）：原文 24000 字；题号 64、题干 400、选项 80、解析 400、常见错误 200、知识点 200。每个主题 2 道固定题，题干一字不改。完整规则见 [第五关文档](../../docs/levels/05-session-and-control.md)。
 - **方案继承不带历史。** `importBuildLoopExecution` 把课程题自带的历史消息清空。会话关卡之间的继承在 `apps/web/src/workspace/session-start.ts`：只用通关快照里的方案和模型选择。
-- **每一关有自己的清单版本**：第 1–4 关是 `1.0.0`，第 5–11 关是 `2.0.0`（2026-12-22 第四关重新设计，后面几关以前的会话接不上了）。先修关按课程里现在开放的那一版找，不要求和自己同版。以后要让一关以前的会话作废，就升它的版本。`maxAgents` 都是 1。
+- **每一关有自己的清单版本**：第 1–4 关是 `1.0.0`，第 5–11 关是 `3.0.0`（2026-12-23 循环里换成“本轮新增上下文”和“更新本轮上下文”，后面几关以前的会话接不上了）。先修关按课程里现在开放的那一版找，不要求和自己同版。以后要让一关以前的会话作废，就升它的版本。`maxAgents` 都是 1。
 
 ## 加一关会话关卡
 
 先写好关卡细案并得到确认，再动手。
 
-1. **定义**：在 `src/` 加一个文件，用 `defineSessionLevel({ … })` 写出轮次、主题、示例输入、交付选哪几次运行、继承哪一关和上限。轮次之间靠“新开放的组件”区分：方案里有第几轮的组件，就算做到第几轮。没有新组件的轮次，`opens` 写空的，再写 `practised(archive)` 说明怎样算做完；有新组件的轮次也可以写，写了就听它的。一轮里有好几步、每步用不同示例文字的，写 `nextInput(round, archive)`。`scope()` 里写了 `focusNodeIds`，接线页就默认只显示这些组件。登记到 `src/session-levels.ts` 的 `SESSION_LEVELS`。
+1. **定义**：在 `src/` 加一个文件，用 `defineSessionLevel({ … })` 写出轮次、主题、示例输入、交付选哪几次运行、继承哪一关和上限。轮次之间靠“新开放的组件”区分：方案里有第几轮的组件，就算做到第几轮。组件由学习者自己拿的关（现在是第五关）另写两样：`reached(solution)` 看接出来的效果说做到第几轮，`spares` 写哪几种没接线的当没放。没有新组件的轮次，`opens` 写空的，再写 `practised(archive)` 说明怎样算做完；有新组件的轮次也可以写，写了就听它的。一轮里有好几步、每步用不同示例文字的，写 `nextInput(round, archive)`。`scope()` 里写了 `focusNodeIds`，接线页就默认只显示这些组件。登记到 `src/session-levels.ts` 的 `SESSION_LEVELS`。
 2. **课程目录**：清单加进 `src/index.ts` 的 `publishedPackages`，同时从 `UPCOMING_LEVELS` 删掉这一关。
 3. **服务端包**：在 `server/` 调用 `createSessionLevelPackage(definition, …)`，加进 `server/index.ts` 的登记列表。`teachingInIdentity` 不要开。
 4. **交付规则**：在 `packages/evaluation/src/` 写一份 `DeliveryRule`，登记到 `session-delivery.ts` 的 `DELIVERY_RULES`。记录对不对得上、运行有没有跑完、方案是不是同一个，公共检查已经做了，这里只写作品本身的要求。

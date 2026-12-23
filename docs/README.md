@@ -47,7 +47,7 @@
 | --- | --- |
 | [学习体验规范](plans/learner-experience/standards.md) | 学习者看到的用语（术语表）、教学内容的写法、哪些信息不给学习者看 |
 | [体验优化访谈记录](plans/learner-experience/experience-interview.md) | 项目负责人提的体验问题和已定的事（2026-12-17 起） |
-| [第五关起换成前四关那张画布](plans/learner-experience/session-canvas-spec.md) | 已通过，开工（2026-12-23），第 1 步引擎、第 2 步第四关、第 3 步画布做完（页面第 4 步才换上）：第五关的接线页换成同一张画布，新组件自己拿；旧的“本轮新增上下文”换成只放东西的同名组件和“更新本轮上下文”，第四关一起改；整页怎么摆、引导写短的新旧对照、怎么算接对、第六到十一关怎么往后推；有样图，分五步做 |
+| [第五关起换成前四关那张画布](plans/learner-experience/session-canvas-spec.md) | 已通过，开工（2026-12-23），前四步做完，还差第 5 步收尾：第五关的接线页换成同一张画布，新组件自己拿；旧的“本轮新增上下文”换成只放东西的同名组件和“更新本轮上下文”，第四关一起改；整页怎么摆、引导写短的新旧对照、怎么算接对、第六到十一关怎么往后推；有样图，分五步做 |
 | [第六到第十一关跟着前五关改哪些](plans/learner-experience/later-levels-spec.md) | 已定（2026-12-23），排在第四、五关做完以后：先重排会话页，再做第六到第十一关，分七步；第六关的压缩换成四样组件，压缩完接着转；第六关动手时要试的清单；和 Pi、Codex、Claude Code 逐条比 |
 | [员工形象提示词](plans/learner-experience/character-art-prompts.md) | 四个员工的标准图、动作和切图规格，生成图片时用 |
 | [视觉与交互规范](plans/ui-refresh-b/visual-spec.md) | 颜色、字号、间距、组件和布局的现行规则，数值以 `apps/web/src/styles/tokens.css` 为准 |
