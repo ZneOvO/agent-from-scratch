@@ -47,7 +47,7 @@
 | --- | --- |
 | [学习体验规范](plans/learner-experience/standards.md) | 学习者看到的用语（术语表）、教学内容的写法、哪些信息不给学习者看 |
 | [体验优化访谈记录](plans/learner-experience/experience-interview.md) | 项目负责人提的体验问题和已定的事（2026-12-17 起） |
-| [第五关起换成前四关那张画布](plans/learner-experience/session-canvas-spec.md) | 待确认（2026-12-23）：第五关的接线页换成同一张画布、整页怎么摆、引导写短的新旧对照、怎么算接对、第六到十一关怎么往后推；有样图，第八节五件事等负责人定 |
+| [第五关起换成前四关那张画布](plans/learner-experience/session-canvas-spec.md) | 五件事都定了（2026-12-23），还没开工：第五关的接线页换成同一张画布，新组件自己拿；补充归“本轮新增上下文”递给她；整页怎么摆、引导写短的新旧对照、怎么算接对、第六到十一关怎么往后推；有样图 |
 | [员工形象提示词](plans/learner-experience/character-art-prompts.md) | 四个员工的标准图、动作和切图规格，生成图片时用 |
 | [视觉与交互规范](plans/ui-refresh-b/visual-spec.md) | 颜色、字号、间距、组件和布局的现行规则，数值以 `apps/web/src/styles/tokens.css` 为准 |
 
