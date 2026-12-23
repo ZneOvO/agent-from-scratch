@@ -51,7 +51,7 @@ function connectModel(task: string): ReplayReply | undefined {
   // 任务 1 接电话线时打的那次招呼（credentials/greeting.ts）。
   if (task === GREETING) return { text: '听得到，线路很清楚。您请说。' };
   if (task.includes('打个招呼')) return { text: '欢迎光临 AI 驿站，今天是我们开业的第一天。要寄信、取包裹或者问线路，都可以到登记台找我。' };
-  if (task.includes('第一次寄信') && task.includes('两句话')) return { text: '准备一个信封，正面写清收信人的名字和地址，左上角写上您自己的名字，再把信装进去。封口前再核对一遍，拿到登记台交给我就行。' };
+  if (task.includes('第一次寄信') && task.includes('两句话')) return { text: '准备一个信封，正面写清收信人的名字和地址，左上角写上您自己的名字，再把信装进去。封口前再核对一遍，拿到登记台就行。' };
   if (task.includes('三个') && task.includes('步骤')) return { text: '1. 把信装进信封，正面写收信人的名字和地址，左上角写寄信人的名字。\n2. 到登记台称一下重量，按重量付钱。\n3. 把信交给登记台，它会跟着下一班车出发。' };
   return undefined;
 }
