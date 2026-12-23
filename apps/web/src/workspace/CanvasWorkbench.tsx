@@ -75,6 +75,8 @@ import { undoCarry } from '../demo/carry';
 import { serviceNameAt } from '../components/CanvasCredentialPanel';
 
 const ids = ['connect-model', 'compose-messages', 'call-tools', 'build-loop'];
+/** 这一关做完去哪一关：画布关挨着往后，第四关后面是接着它做的那个会话关。 */
+const levelAfter = (levelId: string) => ids[ids.indexOf(levelId) + 1] ?? SESSION_LEVELS.find(item => item.inherits.levelId === levelId)?.level.id;
 const titles = ['连接模型', '组装消息', '调用工具', '搭建循环'];
 const goals = ['把您的问题交给模型，再把回答拿回来。', '把系统提示、之前的对话和这次的问题一起交给模型，四轮对话后得到一份寄信登记单。', '让模型提出“读网页”的请求，由程序真正去读，再把读到的内容显示出来。', '让模型自己决定还要不要读网页，读完接着问，直到任务完成。'];
 const initialInput = (id: string) => id === 'compose-messages' ? COMPOSE_LETTERS.badge.text : id === 'call-tools' ? TOOL_LETTERS.mailing.text : CONNECT_LETTERS.first.text;
@@ -854,10 +856,11 @@ function WorkbenchView(p: ViewProps) {
     else if (action === 'remember') { const change = remembered(roundsBefore()); p.update(change, true); }
     else { saveGuide({ ...guided.progress, finished: true }); clearRail(); }
   };
+  const enterNextLevel = () => { const id = levelAfter(p.levelId); if (id) p.onNext(id); };
   const guideNext = (extra: Partial<CanvasLearningDraft> = {}) => {
     if (!guided) return;
     const next = guided.progress.task + 1;
-    if (next > guided.level.tasks.length) { const id = ids[number]; if (id) p.onNext(id); return; }
+    if (next > guided.level.tasks.length) { enterNextLevel(); return; }
     // 没按“放进聊天记录”也先把问答存着，下一个任务里一按就能补上。
     const answer = latestAnswer(), teachingState = extra.teachingState ?? (answer ? withAnswer(p.draft.teachingState, p.draft.round, answer) : p.draft.teachingState);
     saveGuide({ task: next, finished: false, ...(guided.progress.grouped ? { grouped: true } : {}) }, { ...extra, ...taskTarget(guided.level, next, p.catalog.taskSet), teachingState }); clearRail();
@@ -975,6 +978,6 @@ function WorkbenchView(p: ViewProps) {
       if (restoreFocus) requestAnimationFrame(() => p.evaluationButton.current?.focus({preventScroll:true}));
     }} selectCase={caseId => { p.update({caseId}); requestAnimationFrame(() => taskTrigger.current?.focus({preventScroll:true})); }}
       openInputs={() => { settingsOpener.current = p.evaluationButton.current; setSettings('input'); }}
-      enterLevel={() => { const next = ids[number] ?? SESSION_LEVELS.find(item => item.inherits.levelId === p.catalog.taskSet.levelId)?.level.id; if (next) p.onNext(next); }} />}
+      enterLevel={enterNextLevel} />}
   </section>;
 }

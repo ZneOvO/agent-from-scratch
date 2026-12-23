@@ -398,6 +398,8 @@ it('从第一关一路做到第四关：每一关带的都是自己搭的画布�
   await help('看看她第二次看到了什么'); await read('后面多了两条'); await onward('任务 1', '下一个任务：查完再查');
   await help('点“运行”，这回信里只有一个网址', '看看第二次请求的网址是哪来的'); await read('第二次请求的网址'); await onward('任务 2', '下一个任务：顺着查到底');
   await help('点“运行”，和导入那次比一比', '收好信'); await waitFor(() => expect(rail()).toContain('这一关通关了'), { timeout: 20_000 }); noOwnLetter();
+  // 第四关后面接着的是会话关：完成页上的按钮真的走得进去。
+  fireEvent.click(await within(await screen.findByRole('dialog', { name: '这一关通关了' })).findByRole('button', { name: '进入第五关' })); expect(await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 60_000 })).toBeTruthy();
 }, 300_000);
 
 it('第四关导入：结果关掉了照提示点“结果”能回来；自己去双击实际输出，直接到“本轮详情”，在那里点“看全文”也标亮、也能做完', async () => {
