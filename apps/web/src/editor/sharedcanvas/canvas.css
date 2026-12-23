@@ -234,6 +234,9 @@
 /* ---------- Layout: the canvas fills the workbench and its tools float over it ---------- */
 /* The component box sits beside the surface (so drop, pan and fit geometry is unchanged) but is drawn as a floating panel. */
 .teaching-canvas[data-shelf=collapsed] { --shelf-inset:60px; }
+/* 只能看的画布没有组件箱。 */
+.teaching-canvas[data-shelf=none] { --shelf-inset:0px; }
+.teaching-canvas[data-shelf=none] .canvas-shelf { display:none; }
 .canvas-workarea { display:flex; flex:1; min-height:0; position:relative; }
 .canvas-surface { flex:1; min-width:0; position:relative; transition:box-shadow var(--dur-fast) var(--ease); }
 .teaching-canvas .react-flow__controls { display:none; }

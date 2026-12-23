@@ -19,6 +19,9 @@
 .session-inspected > header { display:flex; align-items:center; gap:10px; flex:none; padding:8px 14px; border-bottom:1px solid var(--line); background:var(--warning-soft); color:var(--warning-ink); font-size:13px; }
 .session-inspected > header strong { margin-right:auto; }
 .session-inspected > div { position:relative; flex:1; min-height:0; }
+/* 通过的方案：看卡片的宽度不够，这一块放宽，别的照旧。 */
+.session-work:has(.session-passed-canvas) { max-width:none; }
+.session-work:has(.session-passed-canvas) > :not(:has(.session-passed-canvas)) { max-width:836px; }
 .session-passed-canvas { position:relative; height:520px; margin-top:8px; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-lg); }
 /* 三个标签页在顶栏里。 */
 .session-bar-tabs { display:flex; align-self:stretch; align-items:stretch; gap:2px; flex:none; margin:0 6px; }

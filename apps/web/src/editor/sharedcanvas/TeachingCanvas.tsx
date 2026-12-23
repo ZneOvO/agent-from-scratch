@@ -75,6 +75,8 @@ export interface CanvasSession {
   readonly note?: string;
   /** 方案从哪张开始。刚拿出来的卡还没接线，光看图说不准是哪一张。 */
   readonly start: string | null;
+  /** 只能看：以前那次用的方案、通过的方案。没有组件箱，工具条上只留看的几样。 */
+  readonly viewOnly?: boolean;
 }
 export interface TeachingCanvasProps extends CanvasDocument {
   /** 第几关。会话关从 5 起，另外给 session。 */
@@ -92,7 +94,7 @@ export interface TeachingCanvasProps extends CanvasDocument {
   interactionSuspended?: boolean;
   unlockedKinds?: readonly string[];
   /** 撤销记录放在外面：会话关切到别的页，画布卸下来，回来还能接着撤销。不给就跟着画布走。 */
-  history?: CanvasHistory;
+  undoHistory?: CanvasHistory;
   /** Switch workspaces without carrying undo or measured geometry across documents. */
   documentKey: string;
   location?: CanvasLocation;
@@ -306,7 +308,7 @@ function CanvasInner(props: TeachingCanvasProps) {
   const decoration = useRuntimeDecoration() && props.decorationVisible !== false;
   const acts = useMemo(() => new Set(props.graph.nodes.filter(node => !isDataOnlyKind(node.kind)).map(node => node.id)), [props.graph.nodes]);
   const runtime = useRuntimePlayback(props.runtime, acts);
-  const session = props.session, limits = session?.limits, fanIn = Boolean(session);
+  const session = props.session, viewOnly = Boolean(session?.viewOnly), limits = session?.limits, fanIn = Boolean(session);
   const components = session ? CANVAS_COMPONENTS.filter(c => Object.hasOwn(session.limits, c.kind)) : teachingComponentsForLevel(props.level).filter(c => !props.unlockedKinds || props.unlockedKinds.includes(c.kind));
   /** 带来的组件收数据的口，除了说好能改的，都不动。执行线不管。 */
   const opened = session?.opened ?? NO_PORTS, openedKey = opened.map(portKey).join(' '), broughtKey = session?.brought.join(' ') ?? '';
@@ -324,7 +326,7 @@ function CanvasInner(props: TeachingCanvasProps) {
   const measured = useRef(new Map<string, TeachingNode['measured']>());
   const visualCache = useRef(new Map<string, { signature: string; data: TeachingNode['data'] }>());
   const ownHistory = useRef<CanvasHistory>(null!); ownHistory.current ??= new CanvasHistory();
-  const history = useRef(props.history ?? ownHistory.current); history.current = props.history ?? ownHistory.current;
+  const history = useRef(props.undoHistory ?? ownHistory.current); history.current = props.undoHistory ?? ownHistory.current;
   const root = useRef<HTMLElement>(null), shelf = useRef<HTMLElement>(null), surface = useRef<HTMLDivElement>(null);
   const [measuredSurface, setSurfaceSize] = useState({ width: 0, height: 0 });
   // 右边浮着的一栏盖住的那一条不算：下面所有“看得见的画布有多宽”都用这个数。
@@ -1016,7 +1018,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     const next = direction > 0 ? ZOOM_STEPS.find(zoom => zoom > viewport.zoom + 0.001) : [...ZOOM_STEPS].reverse().find(zoom => zoom < viewport.zoom - 0.001);
     if (next) zoomTo(next);
   };
-  return <InteractionContext.Provider value={stableInteraction}><section ref={root} className={`teaching-canvas${compact ? ' canvas-compact' : ''}`} data-shelf={shelfCollapsed ? 'collapsed' : 'open'} data-side={props.sidePanelOpen ? 'open' : 'closed'} {...(sideInset ? { style: { '--side-inset': `${sideInset}px` } as CSSProperties } : {})} data-wiring={Boolean(pending)} aria-label="自由搭建画布" data-decoration={decoration} inert={suspended} data-interaction-suspended={suspended} onClickCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onPointerDownCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onKeyDownCapture={event => {
+  return <InteractionContext.Provider value={stableInteraction}><section ref={root} className={`teaching-canvas${compact ? ' canvas-compact' : ''}`} data-shelf={viewOnly ? 'none' : shelfCollapsed ? 'collapsed' : 'open'} data-side={props.sidePanelOpen ? 'open' : 'closed'} {...(sideInset ? { style: { '--side-inset': `${sideInset}px` } as CSSProperties } : {})} data-wiring={Boolean(pending)} aria-label="自由搭建画布" data-decoration={decoration} inert={suspended} data-interaction-suspended={suspended} onClickCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onPointerDownCapture={event => { if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); } }} onKeyDownCapture={event => {
     if (suspendedRef.current) { event.preventDefault(); event.stopPropagation(); return; }
     const target = event.target as Element;
     if (target.matches('input, textarea, select, [contenteditable="true"]')) return;
@@ -1038,13 +1040,13 @@ function CanvasInner(props: TeachingCanvasProps) {
     <div className="canvas-toolbar" role="toolbar" aria-label="画布工具">
       <div className="canvas-layers" aria-label="连线视图">{(['all', 'data', 'control'] as const).map(view => <button key={view} aria-pressed={layer === view} onClick={() => { setLayer(view); if (view === 'control') setControlsWanted(true); }}>{view === 'all' ? '全部' : view === 'data' ? '数据' : '执行'}</button>)}</div>
       <span className="canvas-toolbar-divider" />
-      <button className="icon-button" aria-label="撤销" title="撤销（Ctrl+Z）" disabled={locked || !history.current.canUndo} onClick={() => emit(history.current.undo(value.current), 'undo', true, false)}><Icon name="undo" /></button>
+      {!viewOnly && <><button className="icon-button" aria-label="撤销" title="撤销（Ctrl+Z）" disabled={locked || !history.current.canUndo} onClick={() => emit(history.current.undo(value.current), 'undo', true, false)}><Icon name="undo" /></button>
       <button className="icon-button" aria-label="重做" title="重做（Ctrl+Y 或 Ctrl+Shift+Z）" disabled={locked || !history.current.canRedo} onClick={() => emit(history.current.redo(value.current), 'redo', true, false)}><Icon name="redo" /></button>
       <span className="canvas-toolbar-divider" />
       {props.onInspectNode && <button className="icon-button" aria-label="复制所选组件" title="复制所选组件" disabled={locked || props.graph.nodes.length >= 128 || props.editorState.selectedNodeIds.length !== 1 || !teachingQuantity(props.graph, props.graph.nodes.find(n => n.id === props.editorState.selectedNodeIds[0])?.kind ?? '', limits).canAdd} onClick={() => duplicate(props.editorState.selectedNodeIds[0]!)}><Icon name="copy" /></button>}
       <button ref={deleteAction} className="icon-button" aria-label="删除所选" title="删除所选（Delete）" data-action="delete-selection" disabled={locked || (!props.editorState.selectedNodeIds.length && !props.editorState.selectedEdgeIds.length)} onClick={() => remove()}><Icon name="trash" /></button>
       {props.level >= 3 && <button className="canvas-group-action" title="把选中的、连在一起的几样合成一组。只改画面，运行结果不变。" disabled={suspended || props.editorState.selectedNodeIds.length < 2} onClick={startNaming}>合成一组{props.groupHint && !naming && <span className="canvas-spot-tag" aria-hidden="true">{props.groupHint.label}</span>}</button>}
-      <span className="canvas-toolbar-divider" />
+      <span className="canvas-toolbar-divider" /></>}
       <button className="canvas-arrange" aria-label="整理布局" title="整理布局：顺着线从左往右排（可一步撤销）" onClick={() => {
         // 照画出来的图排：收起的组当一张卡片排，排好以后组里几样跟着卡片挪。
         const scene = displayRef.current, arranged = arrangeCanvas(scene.graph, scene.editor.positions, scene.projection, surfaceSize.width ? (surfaceSize.width - 2 * FIT_SIDE) / (session ? SESSION_ZOOM : CANVAS_ZOOM.min) : Infinity);
@@ -1069,7 +1071,7 @@ function CanvasInner(props: TeachingCanvasProps) {
         <label><input type="checkbox" checked={compact} onChange={e => setCompact(e.target.checked)} />紧凑端口</label></div>
       </details>
       {/* Only a restriction is worth the room; "可编辑" stays for assistive technology. */}
-      <span className="canvas-edit-state" data-state={suspended ? 'suspended' : locked ? 'locked' : 'editable'} title={locked && !suspended ? '运行时不能改连线和设置，但可以挪动组件' : undefined}>{(suspended || locked) && <Icon name="lock" size={13} />}{suspended ? '正在看教学' : locked ? <>运行中，暂时不能改线<span className="canvas-edit-more"> · 可以挪动组件</span></> : '可编辑'}</span>
+      {!viewOnly && <span className="canvas-edit-state" data-state={suspended ? 'suspended' : locked ? 'locked' : 'editable'} title={locked && !suspended ? '运行时不能改连线和设置，但可以挪动组件' : undefined}>{(suspended || locked) && <Icon name="lock" size={13} />}{suspended ? '正在看教学' : locked ? <>运行中，暂时不能改线<span className="canvas-edit-more"> · 可以挪动组件</span></> : '可编辑'}</span>}
       {props.toolbarEnd && <><span className="canvas-toolbar-divider" />{props.toolbarEnd}</>}
     </div>
     {props.editorState.selectedEdgeIds.length === 1 && <div className="canvas-edge-actions" aria-label="所选连线操作"><span>所选连线</span><button disabled={locked} onClick={() => reconnect(null, props.editorState.selectedEdgeIds[0]!, 'output')}>重接起点</button><button disabled={locked} onClick={() => reconnect(null, props.editorState.selectedEdgeIds[0]!, 'input')}>重接终点</button>{display.rerouted.has(props.editorState.selectedEdgeIds[0]!) && <small>这根线接在收起的组上，要改走向先展开那一组</small>}<button onClick={() => layout({ edgeCurves: { ...value.current.editorState.edgeCurves, [props.editorState.selectedEdgeIds[0]!]: [] } }, 'curve-reset', true)}>重置所选路线</button><button className="canvas-edge-delete" disabled={locked} onClick={() => remove([], [props.editorState.selectedEdgeIds[0]!])}>删除这根线</button><small>双击线路增加控制点 · 选中控制点按 Delete 删除</small></div>}

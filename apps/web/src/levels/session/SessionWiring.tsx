@@ -66,7 +66,7 @@ export function SessionWiring(p: SessionWiringProps) {
   const node = opened ? solution.agents[0]!.flow.nodes.find(item => item.id === opened) : undefined;
   const inspect = (id: string) => { const kind = solution.agents[0]!.flow.nodes.find(item => item.id === id)?.kind; if (kind === 'llm.call' && !told(id).length) p.onConfigureModel(id); else setOpened(id); };
   return <div className="session-wiring"><CanvasSurroundings.Provider value={{ sideInset: p.inset }}>
-    <SessionCanvas documentKey={p.documentKey} solution={solution} editorState={view.state} history={view.history} definitions={p.definitions} session={session} transactionRef={canvas}
+    <SessionCanvas documentKey={p.documentKey} solution={solution} editorState={view.state} undoHistory={view.history} definitions={p.definitions} session={session} transactionRef={canvas}
       semanticLocked={p.locked} interactionSuspended={p.suspended} decorationVisible={p.decoration} diagnostics={problems} {...(p.runtime ? { runtime: p.runtime } : {})}
       freshKinds={p.fresh} flashKinds={p.flashKinds} onFlashed={p.onFlashed} hintWire={p.hint ?? undefined} {...(found ? { location: found } : {})} {...(p.toolbarEnd ? { toolbarEnd: p.toolbarEnd } : {})}
       onInspectNode={inspect} onChange={p.onChange} />
@@ -88,10 +88,10 @@ function CardDialog({ node, name, problems, close, configure }: { node: NodeSpec
   </SessionDialog>;
 }
 /** 只能看的一张：那次运行用的方案、通过的方案。能拖着看、能缩放，改不了。 */
-export function SessionWiringView({ documentKey, solution, wiring, positions, definitions, note, location, inset = 0 }: { documentKey: string; solution: DraftSolution; wiring: CanvasWiring; /** 现在的画布和第四关那张：同一张卡摆在老地方。 */ positions: Parameters<typeof openSessionCanvas>[1]; definitions: readonly CapabilityDefinition[]; note: string; location?: CanvasLocation; inset?: number }) {
+export function SessionWiringView({ documentKey, solution, wiring, positions, definitions, inset = 0 }: { documentKey: string; solution: DraftSolution; wiring: CanvasWiring; /** 现在的画布和第四关那张：同一张卡摆在老地方。 */ positions: Parameters<typeof openSessionCanvas>[1]; definitions: readonly CapabilityDefinition[]; inset?: number }) {
   const [state, setState] = useState<CanvasEditorState>(() => ({ ...openSessionCanvas(solution, positions), viewport: { x: 0, y: 0, zoom: 1 }, edgeCurves: {}, selectedNodeIds: [], selectedEdgeIds: [] }));
-  const session = useMemo(() => ({ limits: {}, from: wiring.from, brought: foldSession(solution).nodes.map(node => node.id), opened: [], note }), [solution, note]), [opened, setOpened] = useState<string | null>(null);
+  const session = useMemo(() => ({ limits: {}, from: wiring.from, brought: foldSession(solution).nodes.map(node => node.id), opened: [], viewOnly: true }), [solution]), [opened, setOpened] = useState<string | null>(null);
   const node = opened ? solution.agents[0]!.flow.nodes.find(item => item.id === opened) as NodeSpec | undefined : undefined;
-  return <div className="session-wiring"><CanvasSurroundings.Provider value={{ sideInset: inset }}><SessionCanvas documentKey={documentKey} solution={solution} editorState={state} definitions={definitions} session={session} semanticLocked shelfNote="只能看，不能改。" {...(location ? { location } : {})} onInspectNode={setOpened} onChange={change => setState(change.editorState)} /></CanvasSurroundings.Provider>
+  return <div className="session-wiring"><CanvasSurroundings.Provider value={{ sideInset: inset }}><SessionCanvas documentKey={documentKey} solution={solution} editorState={state} definitions={definitions} session={session} semanticLocked onInspectNode={setOpened} onChange={change => setState(change.editorState)} /></CanvasSurroundings.Provider>
     {node && <CardDialog node={node} name={state.displayNames[node.id] || componentTitle(foldedKind(node.kind))} problems={[]} close={() => setOpened(null)} />}</div>;
 }

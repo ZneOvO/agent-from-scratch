@@ -11,6 +11,8 @@ export interface WiringProblem { readonly nodeId: string; readonly message: stri
 export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Diagnostic[]): WiringProblem[] {
   const flow = solution.agents[0]!.flow, card = cardOf(solution), loop = findSessionLoop(flow), kindOf = (id: string) => flow.nodes.find(node => node.id === id)?.kind;
   const errors = diagnostics.filter(item => item.severity === 'error' && item.nodeId && kindOf(item.nodeId)), pick = (...codes: string[]) => errors.filter(item => codes.includes(item.code));
+  // 没查过、查得过的，一张都不标：没接完不算错。
+  if (!errors.length) return [];
   const told = (items: readonly Diagnostic[]) => items.map(item => ({ nodeId: card(item.nodeId!), message: loopDiagnosticText(item, solution) }));
   // 没接全的：说得最清楚，先补它。
   const open = pick('MISSING_INPUT', 'EXIT_COVERAGE', 'UNKNOWN_EXIT', 'INPUT_TYPE', 'MODEL_BINDING', 'MODEL_CAPABILITY_REQUIREMENT', 'OUTPUT_REFERENCE', 'CAPABILITY_NOT_ALLOWED');
@@ -33,5 +35,5 @@ export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Dia
   const rest = pick('INPUT_NOT_AVAILABLE', 'OUTPUT_NOT_GUARANTEED');
   if (rest.length) return told(rest);
   // 说不出是哪一根，就指着循环历史说：循环是从它这里转起来的。
-  return errors.length && loop ? [{ nodeId: loop.reader, message: '这一圈转不起来。看看每条路最后是不是都到了“再次执行”，或者“实际输出”。' }] : told(errors);
+  return loop ? [{ nodeId: loop.reader, message: '这一圈转不起来。看看每条路最后是不是都到了“再次执行”，或者“实际输出”。' }] : told(errors);
 }
