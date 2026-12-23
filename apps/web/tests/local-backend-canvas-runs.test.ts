@@ -129,7 +129,7 @@ describe('trusted persistent canvas Run and four public tasks', () => {
     }
   });
   it('checks only the filled-in request in the third level\'s first practice round, where nobody fetches yet', async () => {
-    // 第三关任务 2：借阅单接上了，还没有 Tool Use，回答照旧接到出口。
+    // 第三关任务 2：工具定义接上了，还没有 Tool Use，回答照旧接到出口。
     const behavior: FixtureBehavior = {};
     const h = await setup({ behavior }); await unlockFixturePrerequisites(h, 'call-tools');
     const formOnly = fixtureCanvas('call-tools');

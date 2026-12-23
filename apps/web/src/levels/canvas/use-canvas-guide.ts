@@ -42,8 +42,6 @@ export interface CanvasGuideInput {
   current: boolean;
   /** 自动核对没有做成。 */
   unchecked: boolean;
-  /** 刚才点“运行”，编译说先后得学习者来定（有了判断和转圈，还没接执行线）。 */
-  refused: boolean;
   explain(diagnostic: Diagnostic): string;
   /** 这次运行失败时停在哪个组件：画布上的名字。找不到就是空的。 */
   broken: string;
@@ -72,11 +70,8 @@ export function useCanvasGuide(input: CanvasGuideInput): CanvasGuide | null {
 
   const task = level?.tasks[progress.task - 1], passed = task?.run === 'final' ? input.cleared : typeof task?.run === 'number' && input.completedRounds >= task.run;
   const trials = readTrials(input.teachingState);
-  const view = level ? guideView(level, progress, { groups: input.groups, grouped: progress.grouped === true, graph: input.graph, connected: input.connected, greeting: progress.greeting ?? null, hired, inspected: input.inspected, passed, finished: progress.finished, refused: progress.refused === true, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, letter: input.letter, tried: Object.keys(trials), tool: input.tool, seen: progress.seen ?? [], record: input.record ?? null }) : null;
+  const view = level ? guideView(level, progress, { groups: input.groups, grouped: progress.grouped === true, graph: input.graph, connected: input.connected, greeting: progress.greeting ?? null, hired, inspected: input.inspected, passed, finished: progress.finished, system: systemText(input.graph), staff: staff.id ? staff.name : '', history: input.history, letter: input.letter, tried: Object.keys(trials), tool: input.tool, seen: progress.seen ?? [], record: input.record ?? null }) : null;
   const step = view?.steps[view.at]?.step;
-  // 走到“先点运行试试”这一步时，看到编译说“先后得您来定”就算做到。只编译，不调用模型。
-  const refusing = step?.id === 'refuse' && input.refused;
-  useEffect(() => { if (level && refusing && !progress.refused) input.save({ ...progress, refused: true }); }, [refusing, progress.refused, progress.task]);
   // 带着合的那一组合好、展开看过、又收起来，就记下合过了。以后拆了也不再插那两步。
   const grouping = Boolean(level?.grouping && peeked(input.graph, input.groups, level.grouping));
   useEffect(() => { if (level && grouping && !progress.grouped) input.save({ ...progress, grouped: true }); }, [grouping, progress.grouped, progress.task]);

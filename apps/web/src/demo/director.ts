@@ -36,10 +36,10 @@ type ReadyLevel = Exclude<CanvasLevelId, 'connect-model'>;
 export const DEMO_READY_LEVELS = CANVAS_LEVEL_IDS.filter((id): id is ReadyLevel => id !== 'connect-model');
 const isReady = (levelId: string): levelId is ReadyLevel => DEMO_READY_LEVELS.some(id => id === levelId);
 
-/** 画布上摆好位置的参考方案。卡片多高看这一关露出哪些端口，照第几关算才和页面上画的一样；执行端口第四关才有。 */
+/** 画布上摆好位置的参考方案。卡片多高看这一关露出哪些端口，照第几关算才和页面上画的一样；第三关结尾讲过执行线，接着执行线的画布从那时起也露出执行端口。 */
 export function demoDocument(graph: CanvasGraph, level: number, groups: EditorGroup[] = []) {
   const { editorState } = emptyCanvas();
-  return { graph, editorState: { ...editorState, ...(groups.length ? { groups } : {}), positions: arrangeCanvas(graph, {}, projectNodes(graph, {}, level === 4, 0.8, level)) } };
+  return { graph, editorState: { ...editorState, ...(groups.length ? { groups } : {}), positions: arrangeCanvas(graph, {}, projectNodes(graph, {}, level === 4 || graph.edges.some(edge => edge.kind === 'control'), 0.8, level)) } };
 }
 /** 上一关做完时工牌上写的话：第二关写了名字，又接上登记单的格式；第三关导入时换成了平常的那一句。 */
 const badgeAfter = (previous: CanvasLevelId, staff: string): string | undefined => previous === 'compose-messages' ? `${BADGE_LINE}\n${COMPOSE_FORMAT}`.replaceAll('{员工}', staff) : previous === 'call-tools' ? PLAIN_BADGE.replaceAll('{员工}', staff) : undefined;

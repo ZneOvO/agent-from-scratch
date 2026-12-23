@@ -6,8 +6,8 @@ import { outputText, readTrials, TRIAL_TEXT_LIMIT, trialRun, withTrial } from '.
 
 const problems: GuideProblem[] = [
   { id: 'who', text: '她不知道自己是谁', appears: { after: 1 }, solvedBy: 2 },
-  { id: 'fetch', text: '单子填了，没人去取', appears: { task: 3, step: 'run' }, solvedBy: 4, notes: [{ after: 2, text: '还没印单子' }] },
-  { id: 'half', text: '单子印好了，还得她会填', appears: { after: 0 }, solvedBy: 3, notes: [{ after: 2, text: '单子印好了，还得她会填' }] },
+  { id: 'fetch', text: '说了要用工具，没有工具去取', appears: { task: 3, step: 'run' }, solvedBy: 4, notes: [{ after: 2, text: '还没给目录' }] },
+  { id: 'half', text: '目录给她了，还得她会用', appears: { after: 0 }, solvedBy: 3, notes: [{ after: 2, text: '目录给她了，还得她会用' }] },
   { id: 'next', text: '取回的资料她自己没看过', appears: { after: 4 }, later: '第四关再说' },
 ];
 const at = (task: number, done = false, ticked: string[] = []) => problemStates(problems, { task, done, ticked: new Set(ticked) });
@@ -17,10 +17,10 @@ it('问题清单：任务做完或者跳过以后出现，中途冒出的看那�
   expect(brief(at(1))).toEqual(['3open']);
   expect(brief(at(1, true))).toEqual(['1open', '3open']);
   expect(brief(at(2))).toEqual(['1open', '3open']);
-  expect(brief(at(2, true))).toEqual(['1solved', '3open:单子印好了，还得她会填']);
-  expect(brief(at(3))).toEqual(['1solved', '3open:单子印好了，还得她会填']);
-  expect(brief(at(3, false, ['run']))).toEqual(['1solved', '2open:还没印单子', '3open:单子印好了，还得她会填']);
-  expect(brief(at(4))).toEqual(['1solved', '2open:还没印单子', '3solved']);
+  expect(brief(at(2, true))).toEqual(['1solved', '3open:目录给她了，还得她会用']);
+  expect(brief(at(3))).toEqual(['1solved', '3open:目录给她了，还得她会用']);
+  expect(brief(at(3, false, ['run']))).toEqual(['1solved', '2open:还没给目录', '3open:目录给她了，还得她会用']);
+  expect(brief(at(4))).toEqual(['1solved', '2open:还没给目录', '3solved']);
   expect(brief(at(5))).toEqual(['1solved', '2solved', '3solved', '4later:第四关再说']);
   expect(circled(1) + circled(3) + circled(21)).toBe('①③(21)');
 });

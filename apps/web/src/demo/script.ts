@@ -19,7 +19,7 @@ import { rainNight } from './rain-night';
 import { yearEnd } from './year-end';
 
 const NO_TOOLS = '这次请求里没有声明任何工具，我没法读取网页。请先把工具声明接到模型调用上。';
-/** 第三关导入：没有借阅单，打不开链接，只好凭印象，而且记错了：《寄信须知》里写的是 20 克。说对了就看不出查资料有什么用。第四关任务 1 拿这句和查过以后的回信并排比。 */
+/** 第三关导入：没有工具目录，打不开链接，只好凭印象，而且记错了：《寄信须知》里写的是 20 克。说对了就看不出查资料有什么用。第四关任务 1 拿这句和查过以后的回信并排比。 */
 export const GUESS = '我打不开链接。一般平信 100 克以内都行，再重可能要多付钱，具体您最好再问问驿站。';
 /** 换成赶船那封信，也一样只能凭印象。 */
 const GUESS_TIMETABLE = '我打不开链接。码头线我记得一天就一班，早上发车，具体您最好再问问驿站。';
@@ -108,7 +108,7 @@ function follow(current: View, first: string): ReplayReply {
 function tools(current: View): ReplayReply | undefined {
   const urls = urlsIn(current.task);
   if (current.task.includes('cards') && urls.length === 1 && urls[0]!.includes('/notice/')) return follow(current, urls[0]!);
-  // 第三关的客人只把网址写在信里，没说用工具。没有借阅单时她只能凭印象答，演示里导入那次就看得到。
+  // 第三关的客人只把网址写在信里，没说用工具。没有工具目录时她只能凭印象答，演示里导入那次就看得到。
   if (urls.length === 1 && !current.hasTools && same(urls[0]!, STATION_CABINET.mailing.url)) return { text: GUESS };
   if (urls.length === 1 && !current.hasTools && same(urls[0]!, STATION_CABINET.timetable.url) && current.task.includes('赶船')) return { text: GUESS_TIMETABLE };
   if (urls.length === 1 && current.hasTools) {

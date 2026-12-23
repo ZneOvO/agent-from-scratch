@@ -111,11 +111,11 @@ describe('演示回放：打招呼和凭印象答的两封信', () => {
   const ask = (content: string, tools: unknown[] = []) => demoScript({ messages: [{ role: 'user', content }], tools } as unknown as Parameters<typeof demoScript>[0]);
   const tool = { type: 'function', function: { name: 'read_webpage', description: '', parameters: {} } };
   it('第一关接电话线时的招呼有预设好的回话', () => { expect(ask(GREETING)?.text).toBe('听得到，线路很清楚。您请说。'); });
-  it('没有借阅单时她凭印象答，而且答错了：平信说成 100 克以内，码头线说成一天一班', () => {
+  it('没有工具目录时她凭印象答，而且答错了：平信说成 100 克以内，码头线说成一天一班', () => {
     const [mailing, timetable] = [ask(TOOL_LETTERS.mailing.text)!.text!, ask(TOOL_LETTERS.timetable.text)!.text!];
     expect(mailing).toContain('100 克以内'); expect(mailing).not.toContain('20 克'); expect(timetable).toContain('一天就一班'); expect(timetable).not.toContain('07:30');
   });
-  it('有借阅单就去取信里那一页：信里没写工具的名字，也认得出来', () => {
+  it('有工具目录就去取信里那一页：信里没写工具的名字，也认得出来', () => {
     for (const letter of [TOOL_LETTERS.mailing, TOOL_LETTERS.timetable]) { expect(letter.text).not.toContain('read_webpage'); expect(ask(letter.text, [tool])?.toolCalls).toEqual([{ name: 'read_webpage', arguments: { url: letter.text.match(/https:\/\/[a-zA-Z0-9/._-]+/)![0] } }]); }
   });
 });
@@ -146,7 +146,7 @@ describe('演示回放：第四关的三封信', () => {
   it('任务 1 的信：先要《寄信须知》，看到取回的原文才答，数都照资料里的写；没看到就一直要这一份', () => {
     const letter = { role: 'user' as const, content: LOOP_LETTERS.mailing.text }, page = STATION_CABINET.mailing, call = { role: 'assistant' as const, content: null, tool_calls: [{ id: 'a', type: 'function' as const, function: { name: 'read_webpage', arguments: JSON.stringify({ url: page.url }) } }] };
     expect(wanted(ask([letter]))).toEqual([page.url]);
-    // “新增上下文”没接上：第二次收到的还是那封信，或者只有自己填的单子。
+    // “新增上下文”没接上：第二次收到的还是那封信，或者只有自己的工具请求。
     expect(wanted(ask([letter, { role: 'assistant', content: '我去取。' }]))).toEqual([page.url]);
     const answer = ask([letter, call, { role: 'tool', tool_call_id: 'a', content: JSON.stringify({ sourceUrl: page.url, title: '寄信须知', textContent: '一封平信最重 20 克。' }) }]);
     expect(answer).toEqual({ text: '一封平信最重 20 克，大约是四张信纸。再重也能寄，每多 20 克加 1 元。' });

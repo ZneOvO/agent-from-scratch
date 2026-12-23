@@ -45,9 +45,10 @@ function toolParts(badge = DEMO_READER_SYSTEM) {
   parts.edges.push(edge('definitions-call', 'definitions', 'tools', 'call', 'tools'), edge('call-tool', 'call', 'toolRequests', 'tool', 'toolRequests'));
   return parts;
 }
+/** 第三关的参考方案。最后两根是执行线：这一关结尾讲，带进第四关。 */
 function callTools(badge?: string): CanvasGraph {
   const parts = toolParts(badge);
-  return graph(parts.nodes, [...parts.edges.filter(item => item.id !== 'call-output'), edge('tool-output', 'tool', 'results', 'output', 'toolResults')], true);
+  return graph(parts.nodes, [...parts.edges.filter(item => item.id !== 'call-output'), edge('tool-output', 'tool', 'results', 'output', 'toolResults'), control('c-call-tool', 'call', 'next', 'tool'), control('c-tool-output', 'tool', 'next', 'output')], true);
 }
 /** 第四关的完整循环：有工具请求就执行，把这一轮新增的几条接到循环历史后面，再叫她一次；没有请求就输出。 */
 function buildLoop(): CanvasGraph {

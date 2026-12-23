@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { canvasEdge, canvasNode } from '../../../../../tests/fixtures/canvas';
 import { emptyCanvas } from '../../editor/sharedcanvas/state';
 import type { CanvasDocument } from '../../editor/sharedcanvas/state';
-import { diagnosticText, leftoverWireHint, WireList } from './learner-views';
+import { diagnosticText, leftoverWireHint, PassageToFind, ToolResults, WireList } from './learner-views';
 
 afterEach(cleanup);
 function doc(nodes: [string, string][], edges: [string, string, string, string, string, ('data' | 'control')?][]): CanvasDocument {
@@ -21,11 +21,13 @@ it('explains the missing control lines of level four in plain words', () => {
   // 起点自动定：两个起点时点出是哪两个，转成圈时说找不到从哪开始。
   const canvas = emptyCanvas();
   canvas.graph.nodes = [{ id: 'call', kind: 'llm.call', version: '2.0.0', config: {} }, { id: 'tool', kind: 'tools.execute', version: '2.0.0', config: {} }];
-  expect(diagnosticText({ code: 'CANVAS_ENTRY_MULTIPLE', message: 'two starts', nodeId: 'call', path: ['nodes', 'call', 'entry', 'tool'] }, canvas)).toBe('有两个做事的组件都还没人轮到：LLM Call 和 Tool Use。用执行线把其中一个接到另一个后面。');
+  expect(diagnosticText({ code: 'CANVAS_ENTRY_MULTIPLE', message: 'two starts', nodeId: 'call', path: ['nodes', 'call', 'entry', 'tool'] }, canvas)).toBe('执行线还没接完：LLM Call 和 Tool Use 前面都没有接执行线，不知道先轮到谁。从前一个组件的“继续”，接到后一个的“进入”。');
+  // 说不出是哪两个的，也还是一句完整的话。
+  expect(diagnosticText({ code: 'CANVAS_ENTRY_MULTIPLE', message: 'two starts', path: [] }, canvas)).toBe('执行线还没接完，不知道先轮到谁。从前一个组件的“继续”，接到后一个的“进入”。');
   expect(diagnosticText({ code: 'CANVAS_ENTRY_CYCLE', message: 'cycle', path: [] }, canvas)).toContain('找不到从哪开始');
 });
 
-it('Tool Use 没收到工具请求时，说清是她没填单子，不说“还没有中文说明”', () => {
+it('Tool Use 没收到工具请求时，说清是她没说要用工具，不说“还没有中文说明”', () => {
   const canvas = doc([['tool', 'tools.execute']], []);
   const text = diagnosticText({ code: 'TOOL_BATCH_PROTOCOL', message: 'Batch requests must match every original assistant request in order.', nodeId: 'tool' }, canvas);
   expect(text).toContain('没有收到能执行的工具请求'); expect(text).toContain('资料的网址'); expect(text).not.toContain('还没有中文说明');
@@ -54,4 +56,17 @@ it('lets the learner disconnect a wire from the component panel list', () => {
   expect(remove).toHaveBeenCalledWith('a');
   view.rerender(<WireList document={value} nodeId="call" />);
   expect(view.queryByRole('button')).toBeNull();
+});
+
+it('引导让人找的那一段：点“看全文”以后标亮并滚到它，正文一个字不变；收起、没让找、正文里没有，都不标', () => {
+  const passage = '单子怎么填，写在《转寄单填写说明》里。', body = `${'这里是开头。'.repeat(30)}\n\n${passage}\n\n${'这里是后面。'.repeat(30)}`;
+  const results = [{ tool_call_id: 'a', status: 'success', value: { title: '搬家转寄办法', textContent: body } }], ui = (find: string | null) => <div data-panel style={{ overflowY: 'auto' }}><PassageToFind.Provider value={find}><ToolResults results={results} /></PassageToFind.Provider></div>;
+  const view = render(ui(passage)), panel = view.container.querySelector<HTMLElement>('[data-panel]')!, mark = () => view.container.querySelector('mark'), text = () => view.container.querySelector('.fetched-page-text')!.textContent;
+  // 面板比正文矮，那一段在下面 900 像素处。
+  Object.defineProperties(panel, { scrollHeight: { value: 2000 }, clientHeight: { value: 400 } }); panel.getBoundingClientRect = () => new DOMRect(0, 0, 300, 400);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 900, 300, 40));
+  expect(mark()).toBeNull(); fireEvent.click(view.getByRole('button', { name: /^看全文/ })); expect(mark()?.textContent).toBe(passage); expect(text()).toBe(body); expect(panel.scrollTop).toBe(720);
+  fireEvent.click(view.getByRole('button', { name: '收起' })); expect(mark()).toBeNull(); fireEvent.click(view.getByRole('button', { name: /^看全文/ })); expect(mark()).toBeTruthy();
+  for (const find of [null, '正文里没有这一句']) { view.rerender(ui(find)); expect(mark()).toBeNull(); expect(text()).toBe(body); }
+  vi.restoreAllMocks();
 });

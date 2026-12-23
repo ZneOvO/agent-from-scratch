@@ -55,7 +55,7 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
   const actualCurrent = ancestors(firstA).find(a => kind(a) === 'input.current' && a.sources.text?.ref.kind === 'input' && same(a.sources.text.ref.path, ['task', 'currentInput']) && a.inputs.text === s.input.task.currentInput && a.outputs?.text === s.input.task.currentInput);
   if (!actualCurrent || !first.request.messages.some(m => m.role === 'user' && m.content === s.input.task.currentInput)) add('CURRENT_INPUT_PATH', '这道题的问题没有经过连线送到 LLM Call：检查从本轮用户消息出发的线。', firstA, ['messages']);
   const level = s.levelId, teaching = s.target.kind === 'teaching', round = s.target.kind === 'teaching' ? s.target.round : null;
-  // 第三关练习第 1 轮只看她填的单子：没人去取，实际输出空着也算。
+  // 第三关练习第 1 轮只看她提出的工具请求：还没有工具去取，实际输出空着也算。
   const requestOnly = level === 'call-tools' && teaching && round === 1;
   const output = [...e.activations].reverse().find(a => kind(a) === 'output' && a.outputs !== null);
   if (!requestOnly && (!output || !same(output.outputs?.result, report.outputs.result))) add('ACTUAL_OUTPUT_PATH', '实际输出没有收到这次的结果：检查连到实际输出的线。', output);
@@ -95,8 +95,8 @@ export function gradeCanvasRun(payload: CanvasGradePayload, task: CanvasTask | n
     const requests = first.response.message.tool_calls ?? [];
     let url: unknown;
     try { url = JSON.parse(requests[0]?.function.arguments ?? '').url; } catch { /* Report below. */ }
-    if (requests.length !== 1 || requests[0]!.function.name !== 'read_webpage') add('TOOL_REQUEST_REQUIRED', '这一次要她填一张借阅单：模型的回复里正好一条 read_webpage 请求。检查工具定义有没有接到 LLM Call，LLM Call 有没有勾上“能提出工具请求”。', firstA);
-    else if (typeof url !== 'string' || normalize(url) !== normalize(STATION_CABINET.mailing.url)) add('TOOL_TARGET_URL', `单子上的网址是 ${String(url)}，信里给的是 ${STATION_CABINET.mailing.url}。检查网址参数的说明，让模型从信里取网址。`, firstA, ['url']);
+    if (requests.length !== 1 || requests[0]!.function.name !== 'read_webpage') add('TOOL_REQUEST_REQUIRED', '这一次要她说要用工具：模型的回复里正好一条 read_webpage 请求。检查工具定义有没有接到 LLM Call，LLM Call 有没有勾上“能提出工具请求”。', firstA);
+    else if (typeof url !== 'string' || normalize(url) !== normalize(STATION_CABINET.mailing.url)) add('TOOL_TARGET_URL', `她请求的网址是 ${String(url)}，信里给的是 ${STATION_CABINET.mailing.url}。检查网址参数的说明，让模型从信里取网址。`, firstA, ['url']);
   } else if (level === 'call-tools') {
     const targetUrl = task ? task.expected.url : teaching ? STATION_CABINET.mailing.url : undefined;
     if (e.toolCalls.length !== 1 || pages.length !== 1 || (first.response.message.tool_calls?.length ?? 0) !== 1) add('SINGLE_TOOL_REQUIRED', '这一关要求：模型调用一次，提出一条读网页的请求，程序读取一次网页。');
