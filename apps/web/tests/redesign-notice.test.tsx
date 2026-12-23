@@ -71,6 +71,11 @@ describe('打开时说一次', () => {
     await page(await computer({ session: true }))('context-management'); expect(screen.getByRole('dialog', { name: '第四关重新设计了' })).toBeTruthy(); cleanup();
     await page(await computer({ levels: ['connect-model', 'compose-messages', 'call-tools'] }))('build-loop'); expect(screen.queryByRole('dialog')).toBeNull(); expect(localStorage.getItem(REDESIGN_NOTICE)).toBeNull();
   });
+  it('只说那一次：重做以后才开始学的人，再升版也不弹；旧的照样读不到', async () => {
+    const home = await computer(); await home.raw.put('drafts', letter('第 2 版的画布'), `${WORKSPACE}/build-loop@2`); await home.sessions.create({ ...makeSession('second', WORKSPACE), levelVersion: '2.0.0' });
+    const open = page(home); await open('build-loop'); await open('session-control'); expect(screen.queryByRole('dialog')).toBeNull(); expect(localStorage.getItem(REDESIGN_NOTICE)).toBeNull();
+    expect(await home.canvasStore.load(WORKSPACE, 'build-loop')).toBeUndefined(); expect(await home.sessions.list(WORKSPACE, current)).toEqual([]);
+  });
   it('演示和自己的学习页面各说各的', async () => {
     const demo = page(await computer({ levels: ['build-loop'] }), true); await demo('build-loop'); fireEvent.click(screen.getByRole('button', { name: '关闭' })); expect(localStorage.getItem(DEMO_STORAGE.redesign)).toBeTruthy(); cleanup();
     await page(await computer({ levels: ['build-loop'] }))('build-loop'); expect(screen.getByRole('dialog', { name: '第四关重新设计了' })).toBeTruthy();

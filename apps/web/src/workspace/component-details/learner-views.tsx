@@ -174,7 +174,7 @@ export function leftoverWireHint(document: CanvasDocument): string | undefined {
     return `${name} 左边还留着上一关的“文本”线。现在消息要经过消息组装再交给它，这根“文本”线要删掉：${removeHow(name)}`;
   }
   // 第三关把工具结果直接接到出口；第四关起工具结果要绕回去，出口只收她的回信。
-  const keep = nodes.some(n => n.kind === 'tools.execute') && !nodes.some(n => n.kind === 'messages.appendToolResults') ? 'toolResults' : 'text';
+  const keep = nodes.some(n => n.kind === 'tools.execute') && !nodes.some(n => n.kind === 'round.append') ? 'toolResults' : 'text';
   for (const node of nodes.filter(n => n.kind === 'output')) {
     const connected = ['text', 'toolResults'].filter(port => into(node.id, port));
     if (connected.length < 2 || !connected.includes(keep)) continue;
@@ -196,6 +196,7 @@ export function diagnosticText(d: { code: string; message: string; nodeId?: stri
     case 'OUTPUT_INPUT_EXCLUSIVE': return `${name} 左边只能连一根线：文本、工具结果选一个。`;
     case 'MULTIPLE_INPUT_SOURCES': return `${name} 的“${port}”接了不止一根线，只留一根。`;
     case 'CONTROL_FANOUT': return `${name} 的“${port}”只能连到一个组件。`;
+    case 'ROUND_CONTEXT': return '画布上要正好有一张“本轮新增上下文”，“更新本轮上下文”才知道往哪加。';
     case 'CANVAS_OUTPUT': return '画布上要有一个实际输出，并且连好线。';
     case 'CANVAS_ENTRY_MULTIPLE': { const other = typeof last === 'string' && document.graph.nodes.some(n => n.id === last) ? nodeName(document, last) : ''; return `执行线还没接完${name && other ? `：${name} 和 ${other} 前面都没有接执行线` : ''}，不知道先轮到谁。从前一个组件的“继续”，接到后一个的“进入”。`; }
     case 'CANVAS_ENTRY_CYCLE': return '执行线转成了一个圈，找不到从哪开始。要有一个做事的组件没有执行线接进它的“进入”，系统就从它开始。';

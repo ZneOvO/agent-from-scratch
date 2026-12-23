@@ -197,6 +197,14 @@
 .react-flow__node.selected .component-assembly { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent),0 0 0 5px color-mix(in srgb,var(--accent) 14%,transparent),0 8px 20px color-mix(in srgb,var(--ink) 10%,transparent); }
 .react-flow__node.selected .component-assembly.assembly-data { --paper-rim:var(--accent); --paper-rim-width:2.5px; --paper-halo:color-mix(in srgb,var(--accent) 18%,transparent); --paper-halo-width:12px; }
 .react-flow__node.selected .canvas-node::before { display:none; }
+/* 选中“本轮新增上下文”或“更新本轮上下文”，另一张跟着亮边：两张之间没有线，靠这个看出是谁在改谁。用它们自己的绿，不和选中的蓝混。 */
+.react-flow__node.partner:not(.selected) .component-assembly.assembly-act { border-color:var(--tone-result); box-shadow:0 0 0 2px var(--tone-result),0 0 0 8px color-mix(in srgb,var(--tone-result) 20%,transparent); }
+.react-flow__node.partner:not(.selected) .component-assembly.assembly-data { --paper-rim:var(--tone-result); --paper-rim-width:3px; --paper-halo:color-mix(in srgb,var(--tone-result) 20%,transparent); --paper-halo-width:14px; }
+/* 更新到了：本轮新增上下文跟着闪一下，底下的条数一起变。 */
+.canvas-node[data-updating=true] .component-assembly.assembly-data { --paper-rim:var(--tone-result); --paper-rim-width:3px; --paper-halo:color-mix(in srgb,var(--tone-result) 34%,transparent); --paper-halo-width:20px; }
+.canvas-node[data-updating=true] .component-status { color:var(--tone-result-ink); background:var(--tone-result-soft); font-weight:650; }
+/* 矮一点的卡没有状态条，出了接线的问题看边框。 */
+.canvas-node[data-diagnostic=true]:not([data-state=failed]) .component-assembly[data-slim=true] { border-color:var(--warning); }
 .teaching-canvas[data-decoration=true] .canvas-node:is([data-state=running],[data-state=receiving]) .component-status-dot { animation:runtime-breathe 1.5s ease-in-out infinite alternate; background:currentColor; }
 @keyframes runtime-breathe { from { opacity:.45; } to { opacity:1; } }
 .canvas-port .react-flow__handle::after { box-sizing:border-box; width:10px; height:10px; border:1.5px solid var(--workshop-node); outline:1px solid var(--component-accent); outline-offset:-1px; box-shadow:none; }

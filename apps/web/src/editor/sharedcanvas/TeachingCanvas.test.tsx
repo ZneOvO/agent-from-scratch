@@ -490,7 +490,7 @@ it('他自己展开的组，引导不替他收；手里还拿着线的时候也�
 function runtimeOf(path: readonly string[], status: RuntimeProjection['status'], last: RuntimeStep['state'] = 'completed'): RuntimeProjection {
   const steps = path.map((nodeId, i): RuntimeStep => ({ activationId: `run-${i}`, nodeId, state: i === path.length - 1 ? last : 'completed' }));
   const nodes = Object.fromEntries(steps.map(({ activationId, nodeId, state }) => [nodeId, { state, activations: [{ activationId, runtimeNodeId: nodeId, state }] }]));
-  return { runId: 'run', scope: { workspaceId: 'w', documentId: 'd', sessionId: 's', methodId: 'm' }, source: 'live', cursor: path.length, status, connection: 'connected', continuity: 'continuous', pathEvidence: 'available', nodes, controlEdges: [], dataEdges: [], steps, edgeSteps: {} };
+  return { runId: 'run', scope: { workspaceId: 'w', documentId: 'd', sessionId: 's', methodId: 'm' }, source: 'live', cursor: path.length, status, connection: 'connected', continuity: 'continuous', pathEvidence: 'available', nodes, controlEdges: [], dataEdges: [], steps, roundCount: steps.findLast(step => step.roundCount !== undefined)?.roundCount ?? 0, edgeSteps: {} };
 }
 it('执行中一个接一个放，每个做事的组件至少 0.3 秒；结果先到，画面也照样放完；收在组里的由卡片替它亮', () => {
   vi.useFakeTimers();
@@ -510,4 +510,17 @@ it('点“停止”和出错马上反映，不等动效；打开“减少动态�
   setReduceMotion(true);
   const calm = render(component()); calm.rerender(component(runtimeOf(['call', 'output'], 'completed'))); expect(state(calm, 'call')).toBe('running'); expect(calm.getByLabelText('自由搭建画布').dataset.decoration).toBe('false');
   settle(() => { vi.advanceTimersByTime(TURN_MS + 10); }); expect([state(calm, 'call'), state(calm, 'output')]).toEqual(['completed', 'running']);
+});
+it('“本轮新增上下文”和“更新本轮上下文”看得出是一对：点一张另一张亮边；更新那一下跟着闪，底下写着现在有几条；引导只亮说的那一张', () => {
+  let value: CanvasDocument = referenceDocument(); const hint = { from: { kind: 'tools.execute', port: 'next' }, to: { kind: 'round.append', port: 'enter', nodeId: 'got' } };
+  const component = (runtime?: RuntimeProjection, wire?: typeof hint) => <TeachingCanvas {...value} documentKey="round" level={4} hintWire={wire} {...(runtime ? { runtime } : {})} onChange={next => { value = next; }} />, view = render(component());
+  const partners = () => [...view.container.querySelectorAll<HTMLElement>('.react-flow__node.partner .canvas-node')].map(node => node.dataset.nodeId).sort(), pick = (...ids: string[]) => { value = { ...value, editorState: { ...value.editorState, selectedNodeIds: ids } }; view.rerender(component()); return partners(); };
+  expect(partners()).toEqual([]); expect(pick('said')).toEqual(['round']); expect(pick('round')).toEqual(['got', 'said']); expect(pick('llm')).toEqual([]);
+  // “更新”是矮一点的卡，没有状态条；条数写在“本轮新增上下文”底下。
+  const card = (id: string) => view.container.querySelector<HTMLElement>(`[data-node-id="${id}"]`)!, status = () => card('round').querySelector('.component-status')!.textContent;
+  expect([card('said').querySelector('.component-status'), card('got').querySelector('.component-status')]).toEqual([null, null]); expect(status()).toBe('现在有 0 条');
+  const running = (updating: RuntimeStep['state']) => { const base = runtimeOf(['memory', 'llm', 'said'], 'running', updating); return { ...base, source: 'history' as const, steps: base.steps.map((step, index) => index === 2 ? { ...step, roundCount: 1 } : step), roundCount: 1 }; };
+  view.rerender(component(running('running'))); expect([card('round').dataset.updating, status()]).toEqual(['true', '现在有 1 条']);
+  view.rerender(component(running('completed'))); expect([card('round').dataset.updating, status()]).toEqual(['false', '现在有 1 条']);
+  view.rerender(component(undefined, hint)); expect([...view.container.querySelectorAll<HTMLElement>('[data-hinted=true]')].map(port => port.closest<HTMLElement>('.canvas-node')!.dataset.nodeId).sort()).toEqual(['got', 'tool']);
 });

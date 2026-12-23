@@ -8,7 +8,7 @@ const teachingRequirements: Record<string, readonly string[]> = {
   'connect-model': ['本轮用户消息经过连线进入 LLM Call，模型只调用一次，不用工具。', '模型的回答经过连线到达实际输出。运行结束后点“评测”。'],
   'compose-messages': ['系统提示、之前的对话和这次的问题都接进消息组装，再交给 LLM Call。', '模型只调用一次，不用工具；回答接到实际输出。', '评测通过后，把这次问答加入历史，进入下一轮。自己编的示例对话不算数。'],
   'call-tools': ['写好 read_webpage 工具的用途；网址参数的类型选“字符串”，勾上“网址必须填写”，写好网址参数说明，再点“确认工具定义”。LLM Call 里勾上“能提出工具请求”。', '模型调用一次，提出一条读网页的请求；程序真正读取一次网页。', '把工具结果接到实际输出，不用再让模型总结。'],
-  'build-loop': ['你来设置从哪里开始运行，并连好执行线；问题经过连线进入模型，结果经过连线到达实际输出。', '工具结果要原样交回给模型：本轮新增上下文交出她这次的回复和每条工具结果，由循环历史接在原来的消息后面。'],
+  'build-loop': ['你来设置从哪里开始运行，并连好执行线；问题经过连线进入模型，结果经过连线到达实际输出。', '工具结果要原样交回给模型：用“更新本轮上下文”把她这次的回复和每条工具结果加进本轮新增上下文，由循环历史接在原来的消息后面。'],
 };
 /** Public content is read directly from the catalog; no sample can replace draft input. */
 export function canvasTaskPresentation(level: string, draft: CanvasLearningDraft, catalog?: CanvasCatalog) {

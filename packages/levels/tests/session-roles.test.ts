@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SolutionSpec } from '@agent-learning/contracts';
 import { compileRoundSession, rewire, roundLoopSolution, roundSessionSolution, stepsUpTo } from '../../../tests/fixtures/round/loop';
-import { playerSessionSolution } from '../../../tests/fixtures/level06/player';
+import { solvedSkeleton } from '../../../tests/fixtures/level04/solved';
 import { applySessionStep, carriedLoop, findSessionLoop, SESSION_STEPS, sessionSteps } from '../src';
 import type { SessionStep } from '../src';
 
@@ -27,7 +27,8 @@ describe('认出第四关的一圈', () => {
     expect(ticked(stepsUpTo(5).reduce(applySessionStep, solution))).toEqual(SESSION_STEPS);
   });
   it('认不出来就都不打勾，不报错：旧做法的方案、拆了循环的', () => {
-    for (const solution of [playerSessionSolution(), rewire(roundSessionSolution(5), ({ input }) => input(AGAIN, 'value', null))]) {
+    // 旧做法：两处叫模型，“本轮新增上下文”自己把两样组装起来。
+    for (const solution of [solvedSkeleton(), rewire(roundSessionSolution(5), ({ input }) => input(AGAIN, 'value', null))]) {
       expect(findSessionLoop(flow(solution))).toBeNull(); expect(ticked(solution)).toEqual([]); expect(carriedLoop(flow(solution))).toBe(false);
       expect(() => applySessionStep(solution, 'save-tool')).toThrow('认不出');
     }

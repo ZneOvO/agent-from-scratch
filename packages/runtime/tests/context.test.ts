@@ -14,6 +14,8 @@ import { MemorySessionPort } from '../testing';
 import { dependencies, record } from './fixtures';
 
 const registry = createCapabilityRegistry(), passed = sessionRoundReference(solvedBuildLoop(), 5);
+/** 第四关带来的系统提示，每次都在最前面。 */
+const badge: Message = { role: 'system', content: String(passed.agents[0]!.flow.nodes.find(node => node.kind === 'system.prompt')!.config.text) };
 const identity = { workspaceId: 'workspace', agentSessionId: 'session', runChainId: 'chain', runLeaseFence: 1, configurationFingerprint: 'a'.repeat(64) };
 const user = (content: string): Message => ({ role: 'user', content }), model = (content: string): Message => ({ role: 'assistant', content });
 const call = (id: string): ToolRequest => ({ id, type: 'function', function: { name: 'read_webpage', arguments: '{"url":"https://docs.python.org/3/tutorial/introduction.html"}' } });
@@ -57,7 +59,7 @@ describe('教学窗口', () => {
 });
 describe('服务商不报用量', () => {
   it('教学窗口按课程的估算数判，话里写明是估的；估算数照样记下', async () => {
-    const long = history([user('雨'.repeat(200)), model('知道了')]), size = estimateMessageTokens([...long.messages, user('任务')]);
+    const long = history([user('雨'.repeat(200)), model('知道了')]), size = estimateMessageTokens([badge, ...long.messages, user('任务')]);
     const over = await run({ responses: [answer('回答')], history: long }); expect(size).toBeGreaterThan(100); expect(over.code).toBe('CONTEXT_WINDOW_EXCEEDED'); expect(over.report.diagnostics.at(-1)!.message).toContain(`按字数估，这次发给模型约 ${size} token`);
     expect(over.port.usages).toEqual([{ callId: 'm1', inputTokens: null, outputTokens: null, estimatedInputTokens: size, estimatedOutputTokens: estimateMessageTokens([model('回答')]) }]);
     const fits = await run({ responses: [answer('回答')], history: long, window: size }); expect(fits.report.status).toBe('completed');
@@ -69,7 +71,7 @@ describe('检查用量', () => {
   const before = () => history([user('问'), model('答')]);
   it('超过阈值、有旧内容：先写摘要再叫模型', async () => {
     const result = await run({ round: 4, history: before(), context: last(81), change: keep(0), responses: [answer('摘要', 9), answer('回答', 20)] });
-    expect(result.report.status).toBe('completed'); expect(result.nodes[0]).toBe('context-check'); expect(result.nodes).toContain('compact-call'); expect(result.port.compactions).toHaveLength(1); expect(result.requests[1]![0]).toEqual(summaryMessage('摘要'));
+    expect(result.report.status).toBe('completed'); expect(result.nodes[0]).toBe('context-check'); expect(result.nodes).toContain('compact-call'); expect(result.port.compactions).toHaveLength(1); expect(result.requests[1]!.slice(0, 2)).toEqual([badge, summaryMessage('摘要')]);
   });
   it('超过阈值、可是全都算近期内容：走“没超过”，照常叫模型，不报错', async () => {
     const result = await run({ round: 4, history: before(), context: last(81), change: keep(3000), responses: [answer('回答', 20)] });

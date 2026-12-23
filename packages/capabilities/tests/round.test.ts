@@ -1,10 +1,10 @@
-// 新的“本轮新增上下文”和“更新本轮上下文”：哪几个口接得上，和现在的画布看不看得到它们。
+// 新的“本轮新增上下文”和“更新本轮上下文”：哪几个口接得上，第四关的组件箱里有它们、没有旧的那个。
 // 细案见 docs/plans/learner-experience/session-canvas-spec.md 第二节“一个口收三种东西”。
 import { describe, expect, it } from 'vitest';
 import type { CanvasGraph } from '@agent-learning/contracts';
-import { canvasConnectionError, createCapabilityRegistry, isDataOnlyKind, ROUND_COMPONENTS, TEACHING_COMPONENTS, teachingComponent, teachingComponentsForLevel } from '../src';
+import { canvasConnectionError, createCapabilityRegistry, isDataOnlyKind, TEACHING_COMPONENTS, teachingComponent, teachingComponentsForLevel, teachingQuantity } from '../src';
 
-const all = [...TEACHING_COMPONENTS, ...ROUND_COMPONENTS];
+const all = TEACHING_COMPONENTS;
 const graph = (from: string, to: string): CanvasGraph => ({ version: '2.0.0', nodes: [{ id: 'from', kind: from, version: '2.0.0', config: {} }, { id: 'to', kind: to, version: '2.0.0', config: {} }], edges: [], entryNodeId: null, bindings: [] });
 const refusal = (from: string, out: string, to: string, into: string, kind: 'data' | 'control' = 'data') => canvasConnectionError(graph(from, to), { id: 'wire', kind, from: { nodeId: 'from', port: out }, to: { nodeId: 'to', port: into } });
 
@@ -28,14 +28,18 @@ describe('“新增内容”收什么', () => {
   });
 });
 
-describe('和旧的并存', () => {
-  it('一样只给数据，一样做事；编译认得，第四关的组件箱里还没有', () => {
+describe('第四关的组件箱', () => {
+  it('一样只给数据，一样做事；第四关才有，旧的同名那个不在了', () => {
     expect(isDataOnlyKind('round.context')).toBe(true); expect(isDataOnlyKind('round.append')).toBe(false); expect(isDataOnlyKind('session.readSupplements')).toBe(false);
-    expect(ROUND_COMPONENTS.map(item => item.title)).toEqual(['本轮新增上下文', '更新本轮上下文']);
-    expect(teachingComponentsForLevel(4).map(item => item.kind)).not.toEqual(expect.arrayContaining(['round.context']));
-    expect(teachingComponentsForLevel(4).map(item => item.kind)).toContain('messages.appendToolResults');
+    const shelf = (level: 3 | 4) => teachingComponentsForLevel(level).filter(item => /本轮(新增)?上下文/.test(item.title)).map(item => [item.kind, item.title]);
+    expect(shelf(4)).toEqual([['round.context', '本轮新增上下文'], ['round.append', '更新本轮上下文']]); expect(shelf(3)).toEqual([]);
+    expect(teachingComponent('messages.appendToolResults', '2.0.0')).toBeUndefined();
   });
-  it('旧的读取补充一个字没动，新的什么都不用接', () => {
+  it('本轮新增上下文只能放一张，更新本轮上下文能放好几张', () => {
+    const placed = (kind: string) => teachingQuantity({ ...graph(kind, kind), nodes: [{ id: 'one', kind, version: '2.0.0', config: {} }] }, kind).canAdd;
+    expect([placed('round.context'), placed('round.append')]).toEqual([false, true]);
+  });
+  it('旧的读取补充还登记着，新的什么都不用接', () => {
     const find = (id: string) => createCapabilityRegistry().getDefinition(id, '1.0.0')!, names = (ports: readonly { name: string }[]) => ports.map(port => port.name);
     expect([names(find('session.takeSupplements').inputs), find('session.takeSupplements').exits]).toEqual([['messages', 'response'], ['supplements', 'empty']]);
     expect([names(find('session.readSupplements').inputs), find('session.readSupplements').exits]).toEqual([[], ['take', 'empty']]);

@@ -33,21 +33,28 @@ export function fixtureCanvas(levelId: string): CanvasGraph {
   nodes.push(n('definitions', 'tools.define', { tools: JSON.parse(JSON.stringify([READ_WEBPAGE_DECLARATION])) }), n('tool', 'tools.execute', JSON.parse(JSON.stringify(toolConfig))));
   edges.push(e('definitions-call', 'definitions', 'tools', 'call', 'tools'), e('call-tool', 'call', 'toolRequests', 'tool', 'toolRequests'));
   if (levelId === 'call-tools') { edges.pop(); edges.push(e('call-tool', 'call', 'toolRequests', 'tool', 'toolRequests')); return graph(nodes, [...edges.filter(edge => edge.id !== 'call-output'), e('tool-output', 'tool', 'results', 'output', 'toolResults')], true); }
-  nodes.push(n('history', 'history.loop'), n('predicate', 'branch.tools'), n('append', 'messages.appendToolResults'));
+  nodes.push(n('history', 'history.loop'), n('predicate', 'branch.tools'), n('round', 'round.context'), n('said', 'round.append'), n('got', 'round.append'));
   return graph(nodes, [...edges.filter(edge => edge.id !== 'compose-call'),
-    e('initial', 'compose', 'messages', 'history', 'initial'), e('history-call', 'history', 'messages', 'call', 'messages'), e('call-predicate', 'call', 'toolRequests', 'predicate', 'toolRequests'), e('response-append', 'call', 'response', 'append', 'response'), e('results-append', 'tool', 'results', 'append', 'results'), e('append-history', 'append', 'messages', 'history', 'update'),
+    e('initial', 'compose', 'messages', 'history', 'initial'), e('history-call', 'history', 'messages', 'call', 'messages'), e('call-predicate', 'call', 'toolRequests', 'predicate', 'toolRequests'), e('response-append', 'call', 'response', 'said', 'content'), e('results-append', 'tool', 'results', 'got', 'content'), e('append-history', 'round', 'messages', 'history', 'update'),
     // 执行线只接做事的组件：循环历史没人接进来，它就是起点。
-    e('c6', 'history', 'next', 'call', 'enter', 'control'), e('c7', 'call', 'next', 'predicate', 'enter', 'control'), e('yes', 'predicate', 'true', 'tool', 'enter', 'control'), e('no', 'predicate', 'false', 'output', 'enter', 'control'), e('repeat', 'tool', 'next', 'history', 'repeat', 'control'),
+    e('c6', 'history', 'next', 'call', 'enter', 'control'), e('c7', 'call', 'next', 'said', 'enter', 'control'), e('c8', 'said', 'next', 'predicate', 'enter', 'control'), e('yes', 'predicate', 'true', 'tool', 'enter', 'control'), e('no', 'predicate', 'false', 'output', 'enter', 'control'), e('c9', 'tool', 'next', 'got', 'enter', 'control'), e('repeat', 'got', 'next', 'history', 'repeat', 'control'),
   ], true);
 }
-/** 不绕圈的接法：每叫一次模型就再摆一个 LLM Call，上一次取回的资料当“历史上下文”叠进下一次的消息。核对时要说它没有绕回去。 */
+/**
+ * 不绕圈的接法：每叫一次模型就再摆一个 LLM Call。新添的照样加进本轮新增上下文，可是没有绕回循环历史去收，
+ * 而是当“历史消息”叠进下一次的消息里。绕回去的那根线接了，这次运行没有走到。核对时要说它没有绕回去。
+ */
 export function fixtureUnrolledGraph() {
   const value = fixtureCanvas('call-tools'); value.nodes.find(node => node.id === 'call')!.config.maxOutputTokens = 2048;
-  value.edges = value.edges.filter(edge => edge.id !== 'tool-output');
-  value.nodes.push(n('append', 'messages.appendToolResults'), n('second-compose', 'messages.build'), n('second', 'llm.call', model(true)), n('second-tool', 'tools.execute', JSON.parse(JSON.stringify(toolConfig))), n('second-append', 'messages.appendToolResults'), n('final-compose', 'messages.build'), n('final', 'llm.call', { ...model(), maxOutputTokens: 2048 }));
-  value.edges.push(e('response-append', 'call', 'response', 'append', 'response'), e('results-append', 'tool', 'results', 'append', 'results'),
-    e('h2', 'append', 'messages', 'second-compose', 'history'), e('u2', 'current', 'text', 'second-compose', 'currentInput'), e('a2', 'second-compose', 'messages', 'second', 'messages'), e('d2', 'definitions', 'tools', 'second', 'tools'), e('t2', 'second', 'toolRequests', 'second-tool', 'toolRequests'), e('r2', 'second', 'response', 'second-append', 'response'), e('res2', 'second-tool', 'results', 'second-append', 'results'),
-    e('h3', 'second-append', 'messages', 'final-compose', 'history'), e('u3', 'current', 'text', 'final-compose', 'currentInput'), e('last-messages', 'final-compose', 'messages', 'final', 'messages'), e('last-output', 'final', 'text', 'output', 'text'));
+  value.edges = value.edges.filter(edge => !['tool-output', 'compose-call'].includes(edge.id));
+  value.nodes.push(n('history', 'history.loop'), n('round', 'round.context'), ...['said', 'got', 'second-said', 'second-got'].map(id => n(id, 'round.append')), n('second-compose', 'messages.build'), n('second', 'llm.call', model(true)), n('second-tool', 'tools.execute', JSON.parse(JSON.stringify(toolConfig))), n('final-compose', 'messages.build'), n('final', 'llm.call', { ...model(), maxOutputTokens: 2048 }), n('predicate', 'branch.tools'));
+  value.edges.push(e('initial', 'compose', 'messages', 'history', 'initial'), e('append-history', 'round', 'messages', 'history', 'update'), e('history-call', 'history', 'messages', 'call', 'messages'),
+    e('response-append', 'call', 'response', 'said', 'content'), e('results-append', 'tool', 'results', 'got', 'content'),
+    e('h2', 'round', 'messages', 'second-compose', 'history'), e('u2', 'current', 'text', 'second-compose', 'currentInput'), e('a2', 'second-compose', 'messages', 'second', 'messages'), e('d2', 'definitions', 'tools', 'second', 'tools'), e('t2', 'second', 'toolRequests', 'second-tool', 'toolRequests'), e('r2', 'second', 'response', 'second-said', 'content'), e('res2', 'second-tool', 'results', 'second-got', 'content'),
+    e('h3', 'round', 'messages', 'final-compose', 'history'), e('u3', 'current', 'text', 'final-compose', 'currentInput'), e('last-messages', 'final-compose', 'messages', 'final', 'messages'), e('last-output', 'final', 'text', 'output', 'text'), e('final-predicate', 'final', 'toolRequests', 'predicate', 'toolRequests'), e('repeat', 'predicate', 'true', 'history', 'repeat', 'control'), e('no', 'predicate', 'false', 'output', 'enter', 'control'));
+  // 加进去的先后要自己定，所以做事的组件排成一串。
+  const line = ['history', 'call', 'said', 'tool', 'got', 'second', 'second-said', 'second-tool', 'second-got', 'final', 'predicate'];
+  value.edges.push(...line.slice(1).map((to, index) => e(`line-${index}`, line[index]!, 'next', to, 'enter', 'control')));
   return value;
 }
 export interface FixtureWireBody { messages: Message[]; tools?: unknown[] }

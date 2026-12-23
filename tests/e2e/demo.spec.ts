@@ -172,10 +172,13 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
   await done('导入', '下一个任务：看完再回');
   await expect(page.getByRole('region', { name: '问题清单' })).toContainText('一趟不够');
   // 任务 1：第三关带来的两根执行线一直在；先接数据线。
-  for (const step of ['放上三样新组件', '把原来的消息交给循环历史', '让循环历史把消息递给她', '收下她的工具请求', '收下工具结果', '把新添的几条接到后面', '删掉资料直通出口的线', '把她的回信放到出口', '让判断看她有没有工具请求']) await help(step);
+  for (const step of ['放上四样新组件', '把原来的消息交给循环历史', '让循环历史把消息递给她', '把新添的几条接到后面']) await help(step);
+  // 两张“更新本轮上下文”，她的工具请求和工具结果各接一张，一根一根接。
+  await expect(page.locator('.canvas-node').filter({ hasText: '更新本轮上下文' })).toHaveCount(2); await again('把新添的两样加进去');
+  for (const step of ['删掉资料直通出口的线', '把她的回信放到出口', '让判断看她有没有工具请求']) await help(step);
   await expect(announce).toContainText('接执行线');
-  // 演示直接打开第四关，没看过那张讲两种线的卡，补弹一次；再一根根接上，第三关那两根自动换掉，正好 5 根。
-  await expect(page.locator('dialog.concept-card[open]')).toContainText('数据线和执行线'); await button(page, '知道了').click(); await again('接执行线'); await help('让 Tool Use 转回循环历史'); await expect(page.locator('.react-flow__edge[aria-label^="控制"]')).toHaveCount(5); await help('点“运行”，看她的回信');
+  // 演示直接打开第四关，没看过那张讲两种线的卡，补弹一次；再一根根接上，第三关那两根自动换掉，正好 7 根。
+  await expect(page.locator('dialog.concept-card[open]')).toContainText('数据线和执行线'); await button(page, '知道了').click(); await again('接执行线'); await help('转回循环历史'); await expect(page.locator('.react-flow__edge[aria-label^="控制"]')).toHaveCount(7); await help('点“运行”，看她的回信');
   // 和第三关没查资料那次并排比，下面照抄《寄信须知》里那一句。
   const versus = page.getByRole('region', { name: '前后对照' }).first(); await expect(versus).toContainText('第三关没查那次', { timeout: 60_000 }); await expect(versus).toContainText('100 克以内'); await expect(versus).toContainText('一封平信最重 20 克'); await expect(page.locator('.compare-source').first()).toContainText('《寄信须知》里写着');
   await help('看看她第二次看到了什么'); await read(page, '后面多了两条');

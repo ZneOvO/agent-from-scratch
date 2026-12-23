@@ -10,21 +10,25 @@ export type PortAnchor = CanvasPoint & CanvasPort;
 export interface NodeGeometry {
   width: number; height: number; bodyHeight: number; headingHeight: number; labelInset: number;
   body: { x: number; y: number; width: number; height: number }; ports: PortAnchor[];
+  /** 矮一点的卡：只有名字和端口，没有说明和状态条。 */
+  slim?: true;
 }
 export type GeometryMap = ReadonlyMap<string, NodeGeometry>;
 /** Conservative width of our Chinese and Latin UI strings in world pixels. */
 function textWidth(value: string, size: number) {
   return Math.ceil(Array.from(value).reduce((sum, char) => sum + (char.codePointAt(0)! > 255 ? 1 : 0.63), 0) * size);
 }
-/** 端口从上到下排好：两边都贴着最下面一行往上排，最底下留 31 的状态条。 */
-function cardGeometry(inputs: readonly CanvasPort[], outputs: readonly CanvasPort[], width: number, headingHeight: number, labelInset: number, pitch: number): NodeGeometry {
+/** 端口从上到下排好：两边都贴着最下面一行往上排，最底下留状态条。foot 是状态条多高。 */
+function cardGeometry(inputs: readonly CanvasPort[], outputs: readonly CanvasPort[], width: number, headingHeight: number, labelInset: number, pitch: number, foot = 31): NodeGeometry {
   const first = headingHeight + 6 + pitch / 2, rows = Math.max(1, inputs.length, outputs.length);
-  const bodyHeight = headingHeight + 6 + rows * pitch + 6, height = bodyHeight + 31;
+  const bodyHeight = headingHeight + 6 + rows * pitch + 6, height = bodyHeight + foot;
   const anchors = (group: readonly CanvasPort[]) => group.map((p, index) => ({
     ...p, x: p.direction === 'input' ? 0 : width, y: first + (rows - group.length + index) * pitch,
   }));
   return { width, height, bodyHeight, headingHeight, labelInset, body: { x: 0, y: 0, width, height }, ports: [...anchors(inputs), ...anchors(outputs)] };
 }
+/** 这几种摆得多，画矮一点：标题多高，底下不放状态条，留一点边。 */
+const SLIM_KINDS: readonly string[] = ['round.append'], SLIM_HEADING = 50, SLIM_FOOT = 4;
 /** 收起的组：标题栏多高，下面那排组件图标多高，最多画几个图标。 */
 export const GROUP_TITLE = 54, GROUP_ICONS = 52, GROUP_ICON_LIMIT = 7;
 /** 组卡片的口叫“组件 · 端口”，分两行写：上面小字是哪个组件，下面是哪个端口。 */
@@ -49,6 +53,7 @@ export function nodeGeometry(ports: readonly CanvasPort[], title = '', zoom = 0.
   const labelWidth = (group: CanvasPort[]) => Math.max(0, ...group.map(p => textWidth(portName(kind, p.name), 19) + 8));
   const headingWidth = textWidth(title, 22) + 80;
   const width = Math.max(NODE_WIDTH, labelWidth(inputs) + labelWidth(outputs) + 2 * labelInset + 16, Math.min(334, headingWidth));
+  if (kind && SLIM_KINDS.includes(kind)) return { ...cardGeometry(inputs, outputs, width, headingWidth > width ? 74 : SLIM_HEADING, labelInset, pitch, SLIM_FOOT), slim: true };
   const headingHeight = headingWidth > width ? 106 : 78;
   return cardGeometry(inputs, outputs, width, headingHeight, labelInset, pitch);
 }

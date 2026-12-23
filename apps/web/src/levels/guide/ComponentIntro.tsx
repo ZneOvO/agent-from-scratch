@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { CenterDialog } from '../../ui/CenterDialog';
 import { ComponentIcon } from '../../editor/sharedcanvas/ComponentGraphic';
-import { componentAppearance, portName, portTaught } from '../../editor/sharedcanvas/visual-model';
+import { componentAppearance, componentTitle, portName, portTaught } from '../../editor/sharedcanvas/visual-model';
 import { isDataOnlyKind, TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
-import { COMPONENT_INTROS, createComponentsMet } from './component-intros';
+import { COMPONENT_INTROS, createComponentsMet, introPage } from './component-intros';
 import type { IntroPort } from './component-intros';
 import { AgentPage } from './AgentMap';
 import { coachSeen, markCoachSeen } from '../../ui/coach-tour';
@@ -35,11 +35,12 @@ const introRole = (kind: string) => !TEACHING_COMPONENTS.some(item => item.kind 
 
 /** 示意图：组件在中间，左边是收的端口，右边是给的端口。只是画出来看，不能拖、不能接。 */
 export function IntroSpecimen({ kind, ports }: { kind: string; ports: IntroPorts }) {
-  const intro = COMPONENT_INTROS[kind], appearance = componentAppearance(kind);
+  // 成对讲的那一页，标题说的是两种；画在这里的一张写它自己的名字。
+  const intro = COMPONENT_INTROS[kind], appearance = componentAppearance(kind), title = !intro || intro.pair ? componentTitle(kind) : intro.title;
   const label = (name: string, list: readonly IntroPort[] | undefined) => list?.find(item => item.port === name)?.label ?? portName(kind, name);
-  return <figure className="intro-specimen" data-tone={appearance.tone} data-role={introRole(kind)} aria-label={`${intro?.title ?? kind}的样子`}>
+  return <figure className="intro-specimen" data-tone={appearance.tone} data-role={introRole(kind)} aria-label={`${title}的样子`}>
     <ul className="intro-ports" data-side="in" aria-label="收">{ports.inputs.map(port => <li key={port.name} data-control={port.control || undefined}>{label(port.name, intro?.takes)}</li>)}</ul>
-    <div className="intro-body"><span className="intro-icon" aria-hidden="true"><ComponentIcon kind={kind} /></span><strong>{intro?.title ?? kind}</strong><small>{appearance.caption}</small></div>
+    <div className="intro-body"><span className="intro-icon" aria-hidden="true"><ComponentIcon kind={kind} /></span><strong>{title}</strong><small>{appearance.caption}</small></div>
     <ul className="intro-ports" data-side="out" aria-label="给">{ports.outputs.map(port => <li key={port.name} data-control={port.control || undefined}>{label(port.name, intro?.gives)}</li>)}</ul>
   </figure>;
 }
@@ -51,12 +52,13 @@ function PortList({ kind, heading, items, ports, none }: { kind: string; heading
 }
 
 /** 一个组件一页：长什么样、在驿站里比作什么、收什么、给什么。 */
-export function ComponentIntroPage({ kind, ports }: { kind: string; ports: IntroPorts }) {
+export function ComponentIntroPage({ kind, ports, pairPorts }: { kind: string; ports: IntroPorts; /** 同一页还讲的那种组件的端口。 */ pairPorts?: IntroPorts | undefined }) {
   const intro = COMPONENT_INTROS[kind];
   if (!intro) return null;
   return <div className="intro-page">
+    {intro.pair && pairPorts && <IntroSpecimen kind={intro.pair} ports={pairPorts} />}
     <IntroSpecimen kind={kind} ports={ports} />
-    <section className="intro-like"><h3>在驿站里</h3><p>{intro.like}</p></section>
+    <section className="intro-like"><h3>在驿站里</h3>{intro.like.split('\n').map(line => <p key={line}>{line}</p>)}</section>
     <div className="intro-columns">
       <PortList kind={kind} heading="收什么" items={intro.takes} ports={ports.inputs} none={intro.takesNone} />
       <PortList kind={kind} heading="给什么" items={intro.gives} ports={ports.outputs} none={intro.givesNone} />
@@ -73,7 +75,7 @@ function ComponentIntroDialog({ kinds, agent, ports, replay, close }: IntroDialo
     actions={<>{at > 0 && <button type="button" onClick={() => setAt(at - 1)}>上一个</button>}{last
       ? <button type="button" className="primary" data-autofocus onClick={close}>{replay ? '看好了' : '知道了'}</button>
       : <button type="button" className="primary" data-autofocus onClick={() => setAt(at + 1)}>下一个</button>}</>}>
-    {kind === AGENT ? <AgentPage /> : <ComponentIntroPage key={kind} kind={kind} ports={ports(kind)} />}
+    {kind === AGENT ? <AgentPage /> : <ComponentIntroPage key={kind} kind={kind} ports={ports(kind)} pairPorts={COMPONENT_INTROS[kind]?.pair ? ports(COMPONENT_INTROS[kind]!.pair!) : undefined} />}
   </CenterDialog>;
 }
 
@@ -93,16 +95,16 @@ export function useComponentIntros({ due, agent = false, ready, ports }: { due: 
   const close = () => {
     if (replaying !== null) { setReplaying(null); return; }
     if (opening) markCoachSeen('card-agent', false);
-    met.mark(pending); setFlash(pending); setClosed(count => count + 1);
+    met.mark(pending); setFlash(pending.flatMap(kind => [kind, COMPONENT_INTROS[kind]?.pair ?? []].flat())); setClosed(count => count + 1);
   };
   return {
     open,
     dialog: open ? <ComponentIntroDialog key={replaying ?? pending.join(' ')} kinds={replaying !== null ? [replaying] : pending} agent={opening && replaying === null} replay={replaying !== null} ports={ports} close={close} /> : null,
     /** 这个组件的介绍看过了。 */
-    met: (kind: string) => met.has(kind),
+    met: (kind: string) => met.has(introPage(kind)),
     /** 这个组件有没有介绍页。 */
-    has: (kind: string) => !!COMPONENT_INTROS[kind],
-    show: (kind: string) => { if (COMPONENT_INTROS[kind]) setReplaying(kind); },
+    has: (kind: string) => !!COMPONENT_INTROS[introPage(kind)],
+    show: (kind: string) => { if (COMPONENT_INTROS[introPage(kind)]) setReplaying(introPage(kind)); },
     flash,
     /** 闪完了。 */
     flashed: () => setFlash([]),

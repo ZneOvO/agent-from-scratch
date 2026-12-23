@@ -35,7 +35,7 @@ it('expands and compiles the actual current canvas loop after all five session r
   const unsupported = structuredClone(composite.config); const parsed = SessionControlConfig.parse(unsupported);
   parsed.flow.nodes[0]!.kind = 'future.unpublished'; expect(SessionControlConfig.safeParse(parsed).success).toBe(false);
   const wrongFinish = SessionControlConfig.parse(composite.config); wrongFinish.resultNodeId = wrongFinish.flow.nodes.find(n=>n.kind==='llm.call')!.id; expect(SessionControlConfig.safeParse(wrongFinish).success).toBe(false);
-  for (const kind of ['session.load','session.save','session.takeSupplements','session.nextTask']) {
+  for (const kind of ['session.load','session.save','session.readSupplements','session.nextTask']) {
     const missing = SessionControlConfig.parse(composite.config); missing.flow.nodes = missing.flow.nodes.filter(n=>n.kind!==kind); expect(SessionControlConfig.safeParse(missing).success).toBe(false);
   }
 });

@@ -44,9 +44,21 @@ export function roomOnLeft(bounds: readonly NodeBounds[], anchor: NodeBounds, si
 }
 interface FlowLink { from: string; to: string; out?: string; in?: string }
 /** 线还没接全时谁先谁后：和接好以后的先后一样。 */
-const FLOW_RANK: Readonly<Record<string, number>> = { 'input.current': 0, 'input.history': 0, 'system.prompt': 0, 'tools.define': 1, 'messages.build': 1, 'history.loop': 2, 'llm.call': 3, 'branch.tools': 4, 'tools.execute': 4, 'messages.appendToolResults': 5, output: 6 };
+const FLOW_RANK: Readonly<Record<string, number>> = { 'input.current': 0, 'input.history': 0, 'system.prompt': 0, 'tools.define': 1, 'messages.build': 1, 'history.loop': 2, 'llm.call': 3, 'branch.tools': 4, 'tools.execute': 4, 'round.context': 5, 'round.append': 5, output: 6 };
 /** 自己就是源头，不等谁给数据。 */
 const SOURCES: readonly string[] = ['input.current', 'input.history', 'system.prompt', 'tools.define'];
+/**
+ * 跟着别的卡放、自己不占一列的：“更新本轮上下文”叠在给它东西的那张下面，“本轮新增上下文”放在循环历史下面。
+ * 返回“谁下面跟着哪几张”。还没接线的、画布上没有循环历史的，不跟，和别的卡一样排。
+ */
+function followers(graph: CanvasGraph): Map<string, string[]> {
+  const home = graph.nodes.find(n => n.kind === 'history.loop')?.id, under = new Map<string, string[]>();
+  for (const n of graph.nodes) {
+    const host = n.kind === 'round.context' ? home : n.kind === 'round.append' ? graph.edges.find(e => e.kind === 'data' && e.to.nodeId === n.id)?.from.nodeId : undefined;
+    if (host && graph.nodes.some(item => item.id === host)) under.set(host, [...(under.get(host) ?? []), n.id]);
+  }
+  return under;
+}
 /** 排列只看数据线。接回循环历史“新增上下文”的那根属于下一圈，不算。
  * 接到一半的画布，照 FLOW_RANK 补上前后关系：没人给它数据的，排在前一级后面；还没递出去的，排在后一级前面。 */
 function flowLinks(graph: CanvasGraph): FlowLink[] {
@@ -79,17 +91,19 @@ function flowOrder(graph: CanvasGraph, links: readonly FlowLink[]) {
 }
 const groupLinks = (links: readonly FlowLink[], end: 'from' | 'to') => { const groups = new Map<string, FlowLink[]>(); for (const link of links) groups.set(link[end], [...(groups.get(link[end]) ?? []), link]); return groups; };
 /** 顺着线从左往右排：每个组件都在给它数据的组件右边，只往外给的挨着用它的那一列。一列里照端口的上下排，线少交叉。
- * 只有一张的列顶边对齐；有好几张的列整列上下挪，让接到旁边的线尽量平。
+ * 只有一张的列顶边对齐；有好几张的列整列上下挪，让接到旁边的线尽量平。跟着别的卡放的（followers）排好以后再插进去，不算张数。
  * 超过 maxWidth 时先收窄列和列之间的空隙；还放不下，多出来的列叠到最后一列里，最少留五列。Only explicit arrangement can move existing nodes. */
-export function arrangeCanvas(graph: CanvasGraph, positions: CanvasEditorState['positions'], projection = projectNodes(graph), maxWidth = Infinity): CanvasEditorState['positions'] {
-  if (!graph.nodes.length) return {};
+export function arrangeCanvas(whole: CanvasGraph, positions: CanvasEditorState['positions'], projection = projectNodes(whole), maxWidth = Infinity): CanvasEditorState['positions'] {
+  if (!whole.nodes.length) return {};
+  const under = followers(whole), following = new Set([...under.values()].flat()), graph = { ...whole, nodes: whole.nodes.filter(n => !following.has(n.id)) };
+  const withFollowers = (ids: readonly string[]) => ids.flatMap(id => [id, ...(under.get(id) ?? [])]);
   const all = flowLinks(graph), order = flowOrder(graph, all), rank = new Map(order.map((id, i) => [id, i]));
   const links = all.filter(link => rank.get(link.from)! < rank.get(link.to)!), into = groupLinks(links, 'to'), outOf = groupLinks(links, 'from');
   const depth = new Map<string, number>();
   for (const id of order) depth.set(id, Math.max(0, ...(into.get(id) ?? []).map(link => depth.get(link.from)! + 1)));
   for (const id of order) { const next = outOf.get(id); if (!into.has(id) && next) depth.set(id, Math.min(...next.map(link => depth.get(link.to)!)) - 1); }
-  const box = new Map(canvasBounds(graph, positions, projection).map(b => [b.id, b]));
-  const widest = (ids: readonly string[]) => Math.max(0, ...ids.map(id => box.get(id)!.width));
+  const box = new Map(canvasBounds(whole, positions, projection).map(b => [b.id, b]));
+  const widest = (ids: readonly string[]) => Math.max(0, ...withFollowers(ids).map(id => box.get(id)!.width));
   const columnsOf = (count: number) => Array.from({ length: count }, (_, column) => order.filter(id => Math.min(depth.get(id)!, count - 1) === column).sort((a, b) => depth.get(a)! - depth.get(b)!));
   let columns = columnsOf(Math.max(...depth.values()) + 1);
   /** 刚好放进 maxWidth 时，两列之间能留多宽。 */
@@ -111,7 +125,7 @@ export function arrangeCanvas(graph: CanvasGraph, positions: CanvasEditorState['
   for (const ids of columns.slice(1)) sort(ids, 'in');
   for (const ids of columns.toReversed()) if (ids.every(id => outOf.has(id))) sort(ids, 'out');
   const tops = new Map<string, number>();
-  const stack = (ids: readonly string[], from: number) => { let y = from; for (const id of ids) { tops.set(id, y); y += box.get(id)!.height + ROW_GAP; } };
+  const stack = (ids: readonly string[], from: number) => { let y = from; for (const id of withFollowers(ids)) { tops.set(id, y); y += box.get(id)!.height + ROW_GAP; } };
   const portY = (id: string, name: string | undefined, side: 'input' | 'output') => projection.get(id)!.ports.find(p => p.name === name && p.direction === side)?.y ?? box.get(id)!.height / 2;
   for (const ids of columns) if (ids.length === 1) stack(ids, 0);
   for (const ids of columns.toReversed()) {
@@ -119,12 +133,12 @@ export function arrangeCanvas(graph: CanvasGraph, positions: CanvasEditorState['
     const settled = links.filter(link => link.out && (ids.includes(link.from) ? tops.has(link.to) : ids.includes(link.to) && tops.has(link.from)));
     stack(ids, 0);
     const level = (link: FlowLink) => tops.get(link.to)! + portY(link.to, link.in, 'input') - tops.get(link.from)! - portY(link.from, link.out, 'output');
-    const tilt = settled.map(link => ids.includes(link.from) ? level(link) : -level(link)), height = tops.get(ids.at(-1)!)! + box.get(ids.at(-1)!)!.height;
+    const tilt = settled.map(link => ids.includes(link.from) ? level(link) : -level(link)), lowest = withFollowers(ids).at(-1)!, height = tops.get(lowest)! + box.get(lowest)!.height;
     stack(ids, tilt.length ? tilt.reduce((sum, value) => sum + value, 0) / tilt.length : (box.get(ids[0]!)!.height - height) / 2);
   }
   const highest = Math.min(...tops.values()), result: CanvasEditorState['positions'] = {};
   let x = 40;
-  for (const ids of columns) { for (const id of ids) result[id] = { x, y: Math.round(40 + tops.get(id)! - highest) }; x += widest(ids) + gap; }
+  for (const ids of columns) { for (const id of withFollowers(ids)) result[id] = { x, y: Math.round(40 + tops.get(id)! - highest) }; x += widest(ids) + gap; }
   return result;
 }
 

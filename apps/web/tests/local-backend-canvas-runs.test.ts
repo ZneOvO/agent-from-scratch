@@ -169,11 +169,16 @@ describe('trusted persistent canvas Run and four public tasks', () => {
     delete behavior.toolPlan;
     // 取了，可还是第三关的接法：没有循环历史，Tool Use 做完就结束了。（有循环历史、只是“继续”没接，开跑前就拦下了。）
     const once = fixtureCanvas('call-tools'); once.edges = [...once.edges.filter(edge => edge.id !== 'tool-output'), canvasEdge('call-output', 'call', 'text', 'output', 'text'), canvasEdge('fetch', 'call', 'next', 'tool', 'enter', 'control'), canvasEdge('end', 'tool', 'next', 'output', 'enter', 'control')];
-    expect(await judge(once)).toMatchObject({ outcome: 'failure', codes: ['REPLY_NOT_CALLED_AGAIN'], summary: '资料取回来了，可没人再叫她一次。看看 Tool Use 的“继续”接到循环历史的“再次执行”没有。', calls: ['model', 'tool'] });
+    expect(await judge(once)).toMatchObject({ outcome: 'failure', codes: ['REPLY_NOT_CALLED_AGAIN'], summary: '资料取回来了，可没人再叫她一次。看看收工具结果的那张“更新本轮上下文”，“继续”接到循环历史的“再次执行”没有。', calls: ['model', 'tool'] });
     // 绕回去了，可“新增上下文”接的是别的消息，取回的资料她没看到。
     const blind = fixtureCanvas('build-loop'); blind.edges = blind.edges.map(edge => edge.id === 'append-history' ? canvasEdge('append-history', 'compose', 'messages', 'history', 'update') : edge);
     behavior.toolPlan = body => body.messages.filter(message => message.role === 'user').length > 1 ? [] : [url];
     expect(await judge(blind)).toMatchObject({ outcome: 'failure', codes: ['REPLY_NOT_SHOWN'], summary: '她又被叫了一次，可消息里没有取回的资料。看看“新增上下文”那根线接上没有。' });
+    // 两张“更新”都没放：转回去了，本轮新增上下文里是空的，她看到的还是原来那几条。说的是同一句。
+    const bare = fixtureCanvas('build-loop'), gone = new Set(['said', 'got']); bare.nodes = bare.nodes.filter(node => !gone.has(node.id));
+    bare.edges = [...bare.edges.filter(edge => !gone.has(edge.from.nodeId) && !gone.has(edge.to.nodeId)), canvasEdge('judge', 'call', 'next', 'predicate', 'enter', 'control'), canvasEdge('back', 'tool', 'next', 'history', 'repeat', 'control')];
+    let asked = 0; behavior.toolPlan = () => asked++ ? [] : [url];
+    expect(await judge(bare)).toMatchObject({ outcome: 'failure', codes: ['REPLY_NOT_SHOWN'] });
     // 取的是别的，《寄信须知》没读到。
     behavior.toolPlan = body => fixtureAskedUrls(body).length ? [] : [STATION_CABINET.parcels.url];
     expect(await judge()).toMatchObject({ outcome: 'failure', codes: ['CHAIN_PAGE_MISSING'], summary: '《寄信须知》这次没有读到。它的网址就在信里。' });

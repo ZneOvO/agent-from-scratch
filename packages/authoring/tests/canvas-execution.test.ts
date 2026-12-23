@@ -29,10 +29,10 @@ function graph(nodes: CanvasNode[], edges: CanvasEdge[], entryNodeId: string | n
 const compileGraph = (value: CanvasGraph) => compileCanvasForExecution(value, rules, registry, { fixedInput: input, bindingDescriptions });
 function chainGraph(): CanvasGraph { return graph([node('user', 'input.current'), node('a', 'llm.call', modelConfig), node('b', 'llm.call', modelConfig), node('out', 'output')], [edge('ua', 'user', 'text', 'a', 'text'), edge('ab', 'a', 'text', 'b', 'text'), edge('bo', 'b', 'text', 'out', 'text')]); }
 function loopGraph(): CanvasGraph {
-  const value = graph([node('user', 'input.current'), node('compose', 'messages.build'), node('defs', 'tools.define', { tools: toolModelConfig.tools! }), node('history', 'history.loop'), node('call', 'llm.call', { ...toolModelConfig, tools: [] }), node('branch', 'branch.tools'), node('tool', 'tools.execute', toolExecuteConfig), node('append', 'messages.appendToolResults'), node('out', 'output')], [
-    edge('u-c', 'user', 'text', 'compose', 'currentInput'), edge('c-h', 'compose', 'messages', 'history', 'initial'), edge('h-c', 'history', 'messages', 'call', 'messages'), edge('d-c', 'defs', 'tools', 'call', 'tools'), edge('c-b', 'call', 'toolRequests', 'branch', 'toolRequests'), edge('c-t', 'call', 'toolRequests', 'tool', 'toolRequests'), edge('c-a', 'call', 'response', 'append', 'response'), edge('t-a', 'tool', 'results', 'append', 'results'), edge('a-h', 'append', 'messages', 'history', 'update'), edge('c-o', 'call', 'text', 'out', 'text'),
+  const value = graph([node('user', 'input.current'), node('compose', 'messages.build'), node('defs', 'tools.define', { tools: toolModelConfig.tools! }), node('history', 'history.loop'), node('call', 'llm.call', { ...toolModelConfig, tools: [] }), node('branch', 'branch.tools'), node('tool', 'tools.execute', toolExecuteConfig), node('said', 'round.append'), node('got', 'round.append'), node('round', 'round.context'), node('out', 'output')], [
+    edge('u-c', 'user', 'text', 'compose', 'currentInput'), edge('c-h', 'compose', 'messages', 'history', 'initial'), edge('h-c', 'history', 'messages', 'call', 'messages'), edge('d-c', 'defs', 'tools', 'call', 'tools'), edge('c-b', 'call', 'toolRequests', 'branch', 'toolRequests'), edge('c-t', 'call', 'toolRequests', 'tool', 'toolRequests'), edge('c-a', 'call', 'response', 'said', 'content'), edge('t-a', 'tool', 'results', 'got', 'content'), edge('a-h', 'round', 'messages', 'history', 'update'), edge('c-o', 'call', 'text', 'out', 'text'),
     // Only acting components take control edges; the data-only ones are made right before whoever uses them.
-    edge('invoke', 'history', 'next', 'call', 'enter', 'control'), edge('judge', 'call', 'next', 'branch', 'enter', 'control'), edge('yes', 'branch', 'true', 'tool', 'enter', 'control'), edge('no', 'branch', 'false', 'out', 'enter', 'control'), edge('repeat', 'tool', 'next', 'history', 'repeat', 'control')
+    edge('invoke', 'history', 'next', 'call', 'enter', 'control'), edge('add-said', 'call', 'next', 'said', 'enter', 'control'), edge('judge', 'said', 'next', 'branch', 'enter', 'control'), edge('yes', 'branch', 'true', 'tool', 'enter', 'control'), edge('no', 'branch', 'false', 'out', 'enter', 'control'), edge('add-got', 'tool', 'next', 'got', 'enter', 'control'), edge('repeat', 'got', 'next', 'history', 'repeat', 'control')
   ]);
   return value;
 }
@@ -109,7 +109,7 @@ describe('free canvas executes learner wiring', () => {
     expect(result.evidence.toolCalls.map(call => call.invocation.request.id)).toEqual(['request-1', 'request-2']);
     expect(result.evidence.controlEdges.filter(edge => edge.backEdge)).toHaveLength(2);
     expect(result.evidence.controlEdges.at(-1)).toMatchObject({ from: 'branch', exit: 'false', to: 'out' });
-    expect(result.compiled.sourceMap.edges.find(edge => edge.userEdgeId === 'repeat')).toMatchObject({ runtimeTo: 'append' }); // history return is made right before the update
+    expect(result.compiled.sourceMap.edges.find(edge => edge.userEdgeId === 'repeat')).toMatchObject({ runtimeTo: 'round' }); // what this turn added is read right before the update
     expect(result.runtime.observe(result.report.runId, 0)!.gap).not.toBeNull(); // full evidence survives display retention
   });
   it('rejects malformed loops and stops an actual runaway back edge at exploration budget', async () => {
@@ -141,16 +141,16 @@ describe('free canvas executes learner wiring', () => {
     const value = loopGraph();
     value.nodes.push(node('other', 'llm.call', modelConfig));
     value.edges = value.edges.filter(edge => edge.id !== 'c-a');
-    value.edges.push(edge('u-other', 'user', 'text', 'other', 'text'), edge('wrong-response', 'other', 'response', 'append', 'response'), edge('first', 'other', 'next', 'history', 'enter', 'control'));
+    value.edges.push(edge('u-other', 'user', 'text', 'other', 'text'), edge('wrong-response', 'other', 'response', 'said', 'content'), edge('first', 'other', 'next', 'history', 'enter', 'control'));
     const result = await runGraph(value, (_request, index) => index === 1 ? { ...modelResponse('m1'), message: { role: 'assistant', content: 'hello' } } : asks(index));
-    expect(result.report.diagnostics.map(item => item.code)).toContain('TOOL_RESULT_ID');
+    expect(result.report.diagnostics.map(item => item.code)).toContain('ROUND_ORDER');
     expect(result.requests).toHaveLength(2);
     expect(result.evidence.controlEdges.some(edge => edge.backEdge)).toBe(false);
   });
   it('hands over only what this turn added, and loop history keeps every earlier message in front', async () => {
     const result = await runGraph(loopGraph(), (_request, index) => index < 4 ? asks(index) : { ...modelResponse(`m${index}`), message: { role: 'assistant', content: 'done' } });
     expect(result.report.status, JSON.stringify(result.report.diagnostics)).toBe('completed');
-    const added = result.evidence.activations.filter(item => item.nodeId === 'append').map(item => item.outputs!.messages as { role: string; tool_calls?: { id: string }[]; tool_call_id?: string }[]);
+    const added = result.evidence.activations.filter(item => item.nodeId === 'round').map(item => item.outputs!.messages as { role: string; tool_calls?: { id: string }[]; tool_call_id?: string }[]);
     expect(added.map(list => list.map(message => message.role))).toEqual([1, 2, 3].map(() => ['assistant', 'tool']));
     expect(added.map(list => [list[0]!.tool_calls![0]!.id, list[1]!.tool_call_id])).toEqual([1, 2, 3].map(index => [`request-${index}`, `request-${index}`]));
     const seen = result.requests.map(request => request.messages);
@@ -206,11 +206,11 @@ describe('data-only components and the automatic start', () => {
     // The loop history is the start; what its initial messages need is made first.
     expect(flow.entryNodeId).toBe('user');
     expect([next('user'), next('compose')]).toEqual(['compose', 'history/init']);
-    // Tool definitions are re-made in front of the model call; history return in front of the update.
+    // Tool definitions are re-made in front of the model call; what this turn added is read in front of the update.
     expect([next('history'), next('defs')]).toEqual(['defs', 'call']);
-    expect([next('tool'), next('append')]).toEqual(['append', 'history/update']);
+    expect([next('tool'), next('got'), next('round')]).toEqual(['got', 'round', 'history/update']);
     expect(compiled.sourceMap.edges.find(item => item.userEdgeId === 'invoke')).toMatchObject({ runtimeTo: 'defs' });
-    expect(compiled.sourceMap.edges.find(item => item.userEdgeId === 'repeat')).toMatchObject({ runtimeTo: 'append' });
+    expect(compiled.sourceMap.edges.find(item => item.userEdgeId === 'repeat')).toMatchObject({ runtimeTo: 'round' });
   });
   it('names one start, or says which two components nobody reaches, or that the line is a circle', () => {
     const two = loopGraph(); two.edges = two.edges.filter(item => item.id !== 'no');
@@ -218,7 +218,7 @@ describe('data-only components and the automatic start', () => {
     expect(multiple.diagnostics.map(item => [item.code, item.nodeId, item.path.at(-1)])).toContainEqual(['CANVAS_ENTRY_MULTIPLE', 'history', 'out']);
     const circle = loopGraph(); circle.edges.push(edge('back', 'out', 'enter', 'history', 'enter', 'control'));
     circle.edges = circle.edges.filter(item => item.id !== 'back');
-    circle.edges.push(edge('closing', 'tool', 'next', 'history', 'enter', 'control'));
+    circle.edges.push(edge('closing', 'got', 'next', 'history', 'enter', 'control'));
     circle.edges = circle.edges.filter(item => item.id !== 'repeat');
     expect(compileGraph(circle).diagnostics.map(item => item.code)).toContain('CANVAS_ENTRY_CYCLE');
     expect(compileGraph(graph(loopGraph().nodes, loopGraph().edges.filter(item => item.kind === 'data'))).diagnostics.map(item => item.code)).toEqual(['EXPLICIT_CONTROL_REQUIRED']);

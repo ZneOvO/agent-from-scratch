@@ -6,7 +6,7 @@ import { buildLoopRewardTemplate, importCallToolsToBuildLoop, callToolsLevel, BU
 import { prepareEvaluation } from '../../evaluation/src';
 import { describeChatBinding } from '../../integrations/src';
 import { createCourseRegistration } from '../server';
-import { correctCards, solvedBuildLoop } from '../../../tests/fixtures/level04/solved';
+import { correctCards, solvedSkeleton } from '../../../tests/fixtures/level04/solved';
 
 const capabilities = createCapabilityRegistry();
 describe('build-loop public course boundary', () => {
@@ -24,7 +24,7 @@ describe('build-loop public course boundary', () => {
     const skeleton = buildLoopSkeleton(), rules = buildLoopRules();
     expect(compile(skeleton, rules, capabilities, { baseline: skeleton }).ok).toBe(false);
     expect(skeleton.agents[0]!.flow.nodes.find(node => node.id === 'has-requests')!.inputs).toEqual({});
-    expect(compile(solvedBuildLoop(), rules, capabilities, { baseline: skeleton }).ok).toBe(true);
+    expect(compile(solvedSkeleton(), rules, capabilities, { baseline: skeleton }).ok).toBe(true);
   });
   it('练习两轮：第 1 轮是寄厚信的信，第 2 轮是续办的信，都从新问题开始', () => {
     expect(BUILD_LOOP_PROMPTS).toEqual({ 1: LOOP_LETTERS.mailing.text, 2: LOOP_LETTERS.renewal.text });
@@ -56,7 +56,7 @@ describe('build-loop public course boundary', () => {
   it('freezes effective rule/profile/program/prepared/snapshot budgets and includes measurement policy', () => {
     const registration = createCourseRegistration(); const level = buildLoopLevel;
     for (const maximum of [2, 4, 6]) {
-      const fixedInput = buildLoopInput(2, { maxModelCalls: maximum }); const solution = solvedBuildLoop();
+      const fixedInput = buildLoopInput(2, { maxModelCalls: maximum }); const solution = solvedSkeleton();
       const p = registration.resolveProfile(level, fixedInput, 'evaluation'); const a = registration.resolveAuthoring!(level, solution, fixedInput);
       if (!p.ok || !a.ok) throw new Error('expected server boundary');
       const result = prepareEvaluation({ solution, baseline: a.value.baseline, rules: a.value.rules, capabilities, fixedInput, profile: p.value, bindingDescriptions: solution.bindings.flatMap(binding => binding.kind === 'model' ? [describeChatBinding(binding)] : []) });
@@ -74,7 +74,7 @@ describe('build-loop public course boundary', () => {
     const old = structuredClone(callToolsLevel.starter.template); const inherited = importCallToolsToBuildLoop(old);
     expect(inherited.bindings).toEqual(old.bindings); expect(inherited.agents[0]!.flow.nodes.find(node => node.id === 'save-history')!.inputs).toEqual({});
     expect(buildLoopInput(1).messages).not.toContainEqual({ role: 'assistant', content: 'old notes' });
-    const reward = buildLoopRewardTemplate(solvedBuildLoop());
+    const reward = buildLoopRewardTemplate(solvedSkeleton());
     expect(reward.agents[0]!.flow.nodes[0]!.kind).toBe('tool.loop');
     expect(reward.agents[0]!.flow.edges).toEqual([{ from: 'loop', exit: 'done', to: 'finish' }]);
     expect(reward.agents[0]!.flow.nodes[1]!.inputs.value).toEqual({ kind: 'output', nodeId: 'loop', port: 'result' });
@@ -82,8 +82,8 @@ describe('build-loop public course boundary', () => {
     expect(createCourseRegistration().catalog.getLevel('fifth-level', '1.0.0')).toBeUndefined();
   });
   it('does not unlock identifiers or output budget through editable model fields', () => {
-    for (const change of [ (s: ReturnType<typeof solvedBuildLoop>) => { s.bindings[0]!.bindingId = 'other'; }, (s: ReturnType<typeof solvedBuildLoop>) => { s.agents[0]!.flow.nodes.find(node => node.id === 'call')!.config.maxOutputTokens = 9999; } ]) {
-      const solution = solvedBuildLoop(); change(solution); expect(compile(solution, buildLoopRules(), capabilities, { baseline: buildLoopSkeleton() }).ok).toBe(false);
+    for (const change of [ (s: ReturnType<typeof solvedSkeleton>) => { s.bindings[0]!.bindingId = 'other'; }, (s: ReturnType<typeof solvedSkeleton>) => { s.agents[0]!.flow.nodes.find(node => node.id === 'call')!.config.maxOutputTokens = 9999; } ]) {
+      const solution = solvedSkeleton(); change(solution); expect(compile(solution, buildLoopRules(), capabilities, { baseline: buildLoopSkeleton() }).ok).toBe(false);
     }
   });
   it('parses exact answers without array-order scoring and uses trusted page titles', () => {

@@ -152,10 +152,10 @@ export class IndexedWorkspace implements WorkspaceStore {
   }
   /** 某一关某一版最近改过的草稿。 */
   async latestDraft(levelId: string, levelVersion: string | undefined): Promise<Draft | undefined> { return (await (await this.db).getAll('drafts')).filter(draft => draft.levelId === levelId && draft.levelVersion === levelVersion).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]; }
-  /** 这几关升版以前，有没有存过草稿或者会话。 */
+  /** 这几关里，有没有比给的那一版还早的草稿或者会话。最早的会话没写版本，算最早。 */
   async hasEarlier(levels: readonly Pick<LevelManifest, 'id' | 'version'>[]): Promise<boolean> {
-    const db = await this.db, current = new Map(levels.map(level => [level.id, level.version]));
-    const earlier = (item: { levelId: string; levelVersion?: string | undefined }) => current.has(item.levelId) && item.levelVersion !== current.get(item.levelId);
+    const db = await this.db, major = (version: string | undefined) => Number.parseInt(version ?? '0', 10), than = new Map(levels.map(level => [level.id, major(level.version)]));
+    const earlier = (item: { levelId: string; levelVersion?: string | undefined }) => major(item.levelVersion) < (than.get(item.levelId) ?? 0);
     return (await db.getAll('drafts')).some(earlier) || (await db.getAll('agentSessions')).some(earlier);
   }
   async listConflicts(): Promise<DraftConflict[]> { return (await this.db).getAll('draftConflicts'); }

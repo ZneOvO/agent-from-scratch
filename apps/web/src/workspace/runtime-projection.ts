@@ -11,7 +11,7 @@ export function activationState(activations: readonly RuntimeActivation[]): Runt
   return priority.find(state => activations.some(a => a.state === state)) ?? 'idle';
 }
 /** 一次激活，带着它属于画布上哪个组件。 */
-export interface RuntimeStep { activationId: string; nodeId: string; state: RuntimeActivation['state'] }
+export interface RuntimeStep { activationId: string; nodeId: string; state: RuntimeActivation['state']; /** 做完这一次，“本轮新增上下文”里有几条。改它的那几次才有。 */ roundCount?: number }
 export interface RuntimeProjection {
   scope: RuntimeScope; runId: string; source: 'live' | 'history'; status: RunStatus;
   cursor: number; continuity: 'continuous' | 'gap' | 'snapshot';
@@ -22,6 +22,8 @@ export interface RuntimeProjection {
   dataEdges: readonly string[]; controlEdges: readonly string[];
   /** 这次运行到现在的每次激活，按开始的先后。nodes 是按组件归好的，看不出先后。 */
   steps: readonly RuntimeStep[];
+  /** “本轮新增上下文”里现在有几条：更新一次多一次，循环历史收走就变回 0。 */
+  roundCount: number;
   /** 每根走过的线是哪次激活走通的：数据线记收到它的那次，执行线记从它出去的那次。 */
   edgeSteps: Readonly<Record<string, string>>;
 }
@@ -44,6 +46,7 @@ export class RuntimeProjector {
   private readonly controlEdges = new Set<string>();
   private readonly edgeSteps = new Map<string, string>();
   private readonly failedNodes = new Set<string>();
+  private readonly roundCounts = new Map<string, number>();
   private changed = true;
   private factsChanged = true;
   private pathEvidence: RuntimeProjection['pathEvidence'] = 'unavailable';
@@ -102,9 +105,14 @@ export class RuntimeProjector {
     if (!old && this.activations.size >= 256) { this.markGap(true); return; }
     if (e.type === 'node.started' && !old || e.type === 'node.completed' || e.type === 'model.delta' && old?.state === 'running' || e.type === 'diagnostic' && e.payload.severity === 'error' && e.payload.source !== 'configuration' && old) this.factsChanged = true;
     if (e.type === 'node.started' && !old) { this.started.add(e.activationId); this.activations.set(e.activationId, { activationId: e.activationId, runtimeNodeId: e.nodeId, state: 'running' }); }
-    if (e.type === 'node.completed') this.activations.set(e.activationId, { activationId: e.activationId, runtimeNodeId: e.nodeId, state: 'completed' });
+    if (e.type === 'node.completed') { this.activations.set(e.activationId, { activationId: e.activationId, runtimeNodeId: e.nodeId, state: 'completed' }); this.countRound(e.activationId, e.nodeId, e.payload.outputs); }
     if (e.type === 'model.delta' && old?.state === 'running') this.activations.set(e.activationId, { ...old, state: 'receiving' });
     if (e.type === 'diagnostic' && e.payload.severity === 'error' && e.payload.source !== 'configuration' && old) this.activations.set(e.activationId, { ...old, state: 'failed' });
+  }
+  /** “更新本轮上下文”交出加完以后有几条；循环历史清空它的那一步，编译时记着是哪一块。 */
+  private countRound(activationId: string, nodeId: string, outputs: Readonly<Record<string, unknown>>) {
+    if (typeof outputs.count === 'number') this.roundCounts.set(activationId, outputs.count);
+    else if (this.map.nodes.some(node => node.runtimeNodeId === nodeId && node.role === 'round-empty')) this.roundCounts.set(activationId, 0);
   }
   private passed(edges: Set<string>, edgeId: string, activationId: string) {
     edges.add(edgeId);
@@ -123,6 +131,7 @@ export class RuntimeProjector {
       const producers = new Map(evidence.activations.map(a => [a.activationId, a]));
       for (const a of evidence.activations) if (this.mapped.has(a.nodeId)) {
         const previous = this.activations.get(a.activationId);
+        if (a.outputs) this.countRound(a.activationId, a.nodeId, a.outputs);
         this.activations.set(a.activationId, { activationId: a.activationId, runtimeNodeId: a.nodeId, state: a.outputs !== null && a.exit !== null ? 'completed' : previous?.state === 'unknown' && this.started.has(a.activationId) && !terminalRun(status) ? 'running' : previous?.state ?? 'unknown' });
       }
       for (const edge of this.map.dataEdges) for (const consumer of evidence.activations) {
@@ -158,7 +167,8 @@ export class RuntimeProjector {
         else if (this.source === 'history' || this.connection !== 'connected' || this.continuity === 'gap' && !this.lostEvents) state = 'unknown';
       }
       (groups[user] ??= []).push({ ...a, state });
-      steps.push({ activationId: a.activationId, nodeId: user, state });
+      const roundCount = this.roundCounts.get(a.activationId);
+      steps.push({ activationId: a.activationId, nodeId: user, state, ...(roundCount === undefined ? {} : { roundCount }) });
     }
     const nodes: Record<string, RuntimeNode> = {};
     for (const [id, activations] of Object.entries(groups)) {
@@ -168,10 +178,12 @@ export class RuntimeProjector {
     if (this.continuity === 'gap') for (const id of this.mapped.values()) if (!nodes[id]) nodes[id] = { state: 'unknown', activations: [] };
     for (const id of this.failedNodes) nodes[id] = { state: 'failed', activations: nodes[id]?.activations ?? [] };
     this.changed = this.factsChanged = false;
-    return this.cached = { scope: this.scope, runId: this.runId, source: this.source, status: this.status, cursor: this.cursor, continuity: this.continuity, connection: this.connection, nodes, pathEvidence: this.pathEvidence, dataEdges: [...this.dataEdges], controlEdges: [...this.controlEdges], steps, edgeSteps: Object.fromEntries(this.edgeSteps) };
+    return this.cached = { scope: this.scope, runId: this.runId, source: this.source, status: this.status, cursor: this.cursor, continuity: this.continuity, connection: this.connection, nodes, pathEvidence: this.pathEvidence, dataEdges: [...this.dataEdges], controlEdges: [...this.controlEdges], steps, roundCount: roundCountAt(steps), edgeSteps: Object.fromEntries(this.edgeSteps) };
   }
 }
 
+/** 做完这几次，“本轮新增上下文”里有几条。 */
+const roundCountAt = (steps: readonly RuntimeStep[]) => steps.findLast(step => step.roundCount !== undefined)?.roundCount ?? 0;
 /** 画布上一个做事的组件，每次轮到至少亮多久（experience-interview.md 第十节第 17 条）。 */
 export const TURN_MS = 300;
 /**
@@ -231,5 +243,5 @@ export function playbackView(playback: RuntimePlayback, runtime: RuntimeProjecti
     if (!activations.length) return [];
     return [[id, activations.length === node.activations.length ? node : { activations, state: activationState(activations) }]];
   }));
-  return { ...runtime, nodes, dataEdges: runtime.dataEdges.filter(id => passed(id, until)), controlEdges: runtime.controlEdges.filter(id => passed(id, busy ? busy.from - 1 : until)) };
+  return { ...runtime, nodes, roundCount: roundCountAt(runtime.steps.slice(0, until + 1)), dataEdges: runtime.dataEdges.filter(id => passed(id, until)), controlEdges: runtime.controlEdges.filter(id => passed(id, busy ? busy.from - 1 : until)) };
 }

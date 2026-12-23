@@ -4,7 +4,7 @@ import { SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionDeliverySelection, SolutionSpec } from '@agent-learning/contracts';
 import { parseSessionArtifact, compareSessionArtifacts } from '../../../packages/levels/src/session-artifact';
-import { sessionControlDefinition, sessionRoundInput, sessionRoundReference } from '../../../packages/levels/src/session-control';
+import { sessionControlDefinition, sessionControlLevel, sessionRoundInput, sessionRoundReference } from '../../../packages/levels/src/session-control';
 import type { SessionRound } from '../../../packages/levels/src/session-control';
 import { demoArtifact } from '../src/demo/script';
 import { exactSolution } from '../src/levels/session/presentation';
@@ -46,9 +46,9 @@ describe('演示回放：第五关', () => {
     const solution = (round: SessionRound) => { if (!solutions.has(round)) solutions.set(round, sessionRoundReference(round === 1 ? base : solution((round - 1) as SessionRound), round)); return solutions.get(round)!; };
     async function configure(round: SessionRound): Promise<StartConfiguration> {
       const value = solution(round), bindingRefs = value.bindings.map(item => ({ bindingId: item.bindingId, generation: item.kind === 'model' ? binding.generation : 0 }));
-      const response = await controller.compile({ levelVersion: '2.0.0', solution: value, bindingRefs, maxModelCalls: 6, budgetPolicy: SESSION_CURRENT_BUDGET, currentInput: 'initial' });
+      const response = await controller.compile({ levelVersion: sessionControlLevel.version, solution: value, bindingRefs, maxModelCalls: 6, budgetPolicy: SESSION_CURRENT_BUDGET, currentInput: 'initial' });
       if (!response.result.ok || !response.configurationFingerprint) throw Error(`第 ${round} 轮预检：${JSON.stringify(response.result)}`);
-      return { levelId: 'session-control', levelVersion: '2.0.0', bindingRefs, solution: value, maxModelCalls: 6, budgetPolicy: SESSION_CURRENT_BUDGET, configurationFingerprint: response.configurationFingerprint };
+      return { levelId: 'session-control', levelVersion: sessionControlLevel.version, bindingRefs, solution: value, maxModelCalls: 6, budgetPolicy: SESSION_CURRENT_BUDGET, configurationFingerprint: response.configurationFingerprint };
     }
     const a = await controller.create('A', 'mailing'), b = await controller.create('B', 'timetable');
     const sessions = [{ id: a.agentSessionId, topic: 'mailing' as const }, { id: b.agentSessionId, topic: 'timetable' as const }];

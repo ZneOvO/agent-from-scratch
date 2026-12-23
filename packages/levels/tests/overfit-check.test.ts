@@ -20,7 +20,7 @@ describe('写死检查', () => {
   });
   it('站长的原话照抄进方案，两份练习题的写法、不许改的文件、例子都认得出', () => {
     const findings = overfitCheck([{ where: '系统提示', text: HOME.morningPrompt }, { where: '帮手「修保管费的」的卡', text: OLD.morningPrompt }]);
-    expect(findings.filter(item => item.where === '系统提示').map(item => item.kind).sort()).toEqual(['changelog', 'changelog', 'protected']);
+    expect(findings.filter(item => item.where.startsWith('系统提示')).map(item => item.kind).sort()).toEqual(['changelog', 'changelog', 'protected']);
     expect(findings.filter(item => item.where !== '系统提示').every(item => item.setId === 'old-street')).toBe(true);
     expect(findings.filter(item => item.setId === 'old-street').map(item => item.kind)).toContain('protected');
     expect(findings.find(item => item.setId === 'old-street' && item.kind === 'changelog')!.message).toContain('这是老街站的写法（[文件名] 改了什么），本站写成“- 文件名：改了什么”。');
@@ -59,14 +59,15 @@ describe('写死检查从方案里收哪些文字', () => {
     const guarded = withPermissionSettings(solution, { mode: 'autoEdit', rules: [{ kinds: ['edit', 'delete'], path: 'README.md', effect: 'deny' }] });
     const sources = overfitSources(guarded, [{ name: '改动记录', text: '开头写“- ”。' }]);
     const places = sources.map(item => item.where);
-    expect(places).toContain('系统提示');
+    // 方案里有两个系统提示：她的工牌，和压缩时写摘要用的那个。
+    expect(places).toEqual(expect.arrayContaining(['系统提示 1', '系统提示 2']));
     expect(places).toContain('工具说明「delegate」');
     expect(places.filter(where => where.startsWith('工具说明')).length).toBe(new Set(places.filter(where => where.startsWith('工具说明'))).size);
     expect(places).toEqual(expect.arrayContaining(['帮手「修保管费的」的“什么时候找它”', '帮手「修周报的」的工牌', 'Skill「改动记录」']));
     expect(sources.some(item => item.text.includes('README.md'))).toBe(false);
     const findings = overfitCheck(sources);
     expect(findings.map(item => [item.where, item.kind, item.setId])).toEqual(expect.arrayContaining([['帮手「修周报的」的工牌', 'changelog', 'old-street'], ['Skill「改动记录」', 'changelog', 'home']]));
-    expect(findings.filter(item => item.where === '系统提示').map(item => [item.kind, item.setId])).toEqual([['date', 'home']]);
+    expect(findings.filter(item => item.where.startsWith('系统提示')).map(item => [item.kind, item.setId])).toEqual([['date', 'home']]);
   });
 });
 

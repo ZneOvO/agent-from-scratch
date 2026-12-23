@@ -1,7 +1,7 @@
 // 新的“本轮新增上下文”怎么编译：在方案里是一份状态，循环历史每圈开工前清空。细案见 session-canvas-spec.md 附录三“引擎怎么改”。
 import { describe, expect, it } from 'vitest';
 import { compileRoundCanvas, compileRoundSession, rewire, roundLoopCanvas, roundRegistry, roundSessionSolution } from '../../../tests/fixtures/round/loop';
-import { canvasNode, fixtureCanvas } from '../../../tests/fixtures/canvas';
+import { canvasNode } from '../../../tests/fixtures/canvas';
 import { sessionControlRules, sessionFixedInput } from '../../levels/src';
 import { sessionControlRewardTemplate } from '../../levels/src/session-control';
 import { ROUND_COMPONENTS } from '../../capabilities/src';
@@ -26,11 +26,9 @@ describe('画布上的一张，对应方案里的几块', () => {
     const owner = (id: string) => compiled.sourceMap.nodes.filter(item => item.runtimeNodeId === id).map(item => `${item.userNodeId}:${item.role}`);
     expect(['history/empty', 'round', 'history/init', 'history/update', 'history'].map(id => owner(id)[0])).toEqual(['round:round-empty', 'round:component', 'history:history-initialize', 'history:history-update', 'history:history-current']);
   });
-  it('旧做法的画布一块不多：没有清空这一块', () => {
-    const old = compileRoundCanvas(fixtureCanvas('build-loop'));
-    expect(old.ok).toBe(true); if (!old.ok) return;
-    expect(old.solution.agents[0]!.flow.nodes.map(item => item.id)).not.toContain('history/empty');
-    expect(old.solution.agents[0]!.flow.edges).toContainEqual({ from: 'history/init', exit: 'next', to: 'history' });
+  it('存着旧做法的画布：旧的“本轮新增上下文”画布上不认了，编译不过，不报别的错', () => {
+    const graph = roundLoopCanvas(), old = { ...graph, nodes: graph.nodes.map(item => item.id === 'round' ? { ...item, kind: 'messages.appendToolResults' } : item) };
+    expect(codes(compileRoundCanvas(old))).toEqual(expect.arrayContaining(['CANVAS_COMPONENT@round']));
   });
   it('组件没有设置；没有循环历史清空过，就不能往里加', () => {
     const graph = roundLoopCanvas();
@@ -42,7 +40,8 @@ describe('画布上的一张，对应方案里的几块', () => {
     expect(codes(compileRoundCanvas(flat))).toEqual(['STATE_NOT_AVAILABLE@said']);
   });
   it('还没解锁的关用不了：规则里没有就拦下', () => {
-    const solution = roundSessionSolution(2), result = compile(solution, sessionControlRules(5, 6, solution), roundRegistry, { fixedInput: sessionFixedInput() });
+    const solution = roundSessionSolution(2), rules = sessionControlRules(5, 6, solution), locked = { ...rules, availableCapabilities: rules.availableCapabilities.filter(item => !item.id.startsWith('round.')) };
+    const result = compile(solution, locked, roundRegistry, { fixedInput: sessionFixedInput() });
     expect(codes(result)).toEqual(expect.arrayContaining(['CAPABILITY_NOT_ALLOWED@round', 'CAPABILITY_NOT_ALLOWED@said']));
   });
 });

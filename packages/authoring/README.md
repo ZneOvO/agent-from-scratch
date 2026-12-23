@@ -77,7 +77,7 @@
   - 有控制线时，排数据组件（`arrange.ts` 的 `arrangeDataComponents`）把没接控制线的只给数据组件按数据线排好，插在每个用它的做事组件前面；两个做事组件都用，就复制一份，id 是 `原编号:用它的组件`；没人用的不编译。插进去的控制线在 sourceMap 里 `role` 是 `data-order`、`userEdgeId` 是 `null`。
   - 没有控制线时按数据依赖排序执行，只编译"实际输出"依赖到的节点，且只能有一个"实际输出"。
   - `history.loop` 翻译成两个 `state.write` 加一个 `history.read`：“历史上下文”用 `set` 存，“新增上下文”用 `append` 接在后面。`append` 的那个状态要在每条路线上都先存过，否则报 `STATE_NOT_AVAILABLE`；"实际输出"翻译成 `finish`。
-  - 画布上有新的“本轮新增上下文”（`round.context`）时，`history.loop` 多一块 `<编号>/empty`：两个 `state.write` 都先到它，把这一圈的那份状态写成空的，再到 `history.read`。它的来源记在“本轮新增上下文”那张卡上，`role` 是 `round-empty`。读、更新、清空三处的状态名都是 `canvas/<编号>/round`。`round.append` 往里接，也照上面那条查。有这两样的画布，`round.context` 要正好一张，否则报 `ROUND_CONTEXT`。
+  - 画布上有“本轮新增上下文”（`round.context`）时，`history.loop` 多一块 `<编号>/empty`：两个 `state.write` 都先到它，把这一圈的那份状态写成空的，再到 `history.read`。它的来源记在“本轮新增上下文”那张卡上，`role` 是 `round-empty`。读、更新、清空三处的状态名都是 `canvas/<编号>/round`。`round.append` 往里接，也照上面那条查。有这两样的画布，`round.context` 要正好一张，否则报 `ROUND_CONTEXT`。
 - **画布运行上限**（`canvas.ts:11`）：模型调用是 2–6 的整数，默认 4；工具调用固定 4 次；时长固定 300 000 毫秒。
 - **`methodHash`**（`canvas.ts:143`）：节点、连线、绑定排序后计算；连线 id 不参与；入口一律记为 `null`（起点由控制线推出来）；编辑器状态和任务输入不参与。依赖快照、共享配置、上限参与。
 - **配置指纹**（`session.ts:18`）：包含方案、展开后的程序（Agent、绑定、依赖快照的内容、循环区域、输入可用性）和上限；不含源码位置和依赖的 `digest`。`execution-profile/` 资源只取固定的 10 个字段，不含题目和判分配置。

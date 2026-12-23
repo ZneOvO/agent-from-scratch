@@ -5,11 +5,17 @@ import { componentTitle, portName } from '../sharedcanvas/visual-model';
 /** Level five adds these components with fixed ids. */
 const byId: Record<string, string> = {
   'session-load': '载入会话',
-  'session-write-supplements': '写回消息',
   'session-next': '检查下一任务',
 };
 /** Saving and reading supplements happen twice, once per loop exit; their ids say which (session-save-tool, takeAnswer…). */
-const perExit: Record<string, string> = { 'session.save': '保存会话', 'session.takeSupplements': '读取补充' };
+const perExit: Record<string, string> = { 'session.save': '保存会话', 'session.readSupplements': '读取补充' };
+/** “更新本轮上下文”有好几张，名字后面写它加的是哪一样。加补充的那两张，编号说得出在哪条路上。 */
+function updateName(node: Node, nodes: readonly Node[]) {
+  const route = node.id === 'round-append-tool' ? '工具这一圈的补充' : node.id === 'round-append-answer' ? '最终回答的补充' : null;
+  const from = node.inputs.content, giver = from?.kind === 'output' ? nodes.find(item => item.id === from.nodeId)?.kind : undefined;
+  const what = route ?? (giver === 'llm.call' ? '她的话' : giver === 'tools.execute' ? '工具结果' : giver === 'session.readSupplements' ? '补充' : null);
+  return `更新本轮上下文${what ? ` · ${what}` : ''}`;
+}
 const byKind: Record<string, string> = {
   'history.read': '循环历史',
   'tools.requests': '读取工具请求',
@@ -18,7 +24,7 @@ const byKind: Record<string, string> = {
   'state.write': '保存循环消息',
   'session.load': '载入会话',
   'session.save': '保存会话',
-  'session.takeSupplements': '读取补充',
+  'session.readSupplements': '读取补充',
   'session.nextTask': '检查下一任务',
   'session.control': '会话与运行控制',
   'context.read': '读取上下文',
@@ -34,14 +40,16 @@ const byKind: Record<string, string> = {
   'coding.guarded': '编程工具与门禁',
 };
 type Node = DraftSolution['agents'][number]['flow']['nodes'][number];
-function baseName(node: Node) {
+function baseName(node: Node, _at: number, nodes: readonly Node[]) {
+  if (node.kind === 'round.append') return updateName(node, nodes);
   if (byId[node.id]) return byId[node.id]!;
   const twice = perExit[node.kind];
   if (twice && /tool/i.test(node.id)) return `${twice} · 工具这一圈`;
   if (twice && /answer/i.test(node.id)) return `${twice} · 最终回答`;
-  // The level-four loop history compiles into a reader plus two writers named <id>/init and <id>/update.
+  // The level-four loop history compiles into a reader plus writers named <id>/init, <id>/update and <id>/empty.
   if (node.kind === 'state.write' && node.id.endsWith('/init')) return '循环历史 · 存入历史上下文';
   if (node.kind === 'state.write' && node.id.endsWith('/update')) return '循环历史 · 存入新增上下文';
+  if (node.kind === 'state.write' && node.id.endsWith('/empty')) return '循环历史 · 清空本轮新增上下文';
   const title = componentTitle(node.kind);
   return title !== node.kind ? title : byKind[node.kind] ?? node.kind;
 }

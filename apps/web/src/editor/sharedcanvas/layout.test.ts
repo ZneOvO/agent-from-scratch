@@ -15,7 +15,7 @@ function columns(graph: CanvasGraph, level: number, maxWidth?: number) {
 }
 const without = (graph: CanvasGraph, ...edges: string[]): CanvasGraph => ({ ...graph, edges: graph.edges.filter(edge => !edges.includes(edge.id)) });
 
-it('整理布局顺着线从左往右排：四关搭好的方案都是给数据的在左、用数据的在右，只有接回循环历史的线往回走', () => {
+it('整理布局顺着线从左往右排：四关搭好的方案都是给数据的在左、用数据的在右，只有接回循环历史的线往回走；两张“更新”叠在给它们东西的那张下面', () => {
   expect(columns(demoGraph('connect-model'), 1).ids).toEqual([['current'], ['call'], ['output']]);
   expect(columns(demoGraph('compose-messages'), 2).ids).toEqual([['system', 'past', 'current'], ['compose'], ['call'], ['output']]);
   expect(columns(demoGraph('call-tools'), 3).ids).toEqual([['system', 'past', 'current'], ['compose', 'definitions'], ['call'], ['tool'], ['output']]);
@@ -23,9 +23,15 @@ it('整理布局顺着线从左往右排：四关搭好的方案都是给数据�
     const { boxes, routes } = columns(graph, level), at = new Map(boxes.map(b => [b.id, b]));
     for (const edge of graph.edges) {
       expect(routes.edges.get(edge.id)!.degraded, edge.id).toBe(false);
-      if (edge.kind === 'data' && edge.to.port !== 'update') expect(at.get(edge.to.nodeId)!.x, `${edge.id} 往右走`).toBeGreaterThan(at.get(edge.from.nodeId)!.x);
+      if (edge.kind === 'data' && !['update', 'content'].includes(edge.to.port)) expect(at.get(edge.to.nodeId)!.x, `${edge.id} 往右走`).toBeGreaterThan(at.get(edge.from.nodeId)!.x);
     }
   }
+});
+it('第四关：“更新本轮上下文”紧跟在给它东西的那张下面，“本轮新增上下文”在循环历史下面，都不另占一列', () => {
+  const { ids } = columns(demoGraph('build-loop'), 4), below = (id: string) => ids.flatMap(column => column.includes(id) ? [column[column.indexOf(id) + 1]] : [])[0];
+  expect(ids).toHaveLength(6); expect([below('call'), below('tool'), below('history')]).toEqual(['said', 'got', 'round']);
+  // 刚放上来、线还没接：“更新”还不知道跟着谁，排在 Tool Use 和出口之间，不和别的卡叠在一起。
+  const loose = without(demoGraph('build-loop'), 'response-append', 'results-append'), at = columns(loose, 4).ids.findIndex(column => column.includes('said')); expect(columns(loose, 4).ids[at]).toContain('got');
 });
 it('只有一张的列顶边对齐，第一关的三样排成一行', () => {
   const { boxes } = columns(demoGraph('connect-model'), 2);
@@ -45,7 +51,7 @@ it('缩到最小也放不下：先收窄空隙，再把多出来的列叠到最�
   const graph = demoGraph('build-loop'), wide = columns(graph, 4), narrow = columns(graph, 4, 1576);
   expect(columns(graph, 4, 1850).ids).toHaveLength(6); expect(columns(graph, 4, 600).ids).toEqual(narrow.ids);
   expect(wide.ids).toHaveLength(6); expect(narrow.ids).toHaveLength(5);
-  expect(narrow.ids.at(-1)).toContain('append'); expect(Math.max(...narrow.boxes.map(b => b.x + b.width)) - Math.min(...narrow.boxes.map(b => b.x))).toBeLessThanOrEqual(1576);
+  expect(narrow.ids.at(-1)).toEqual(expect.arrayContaining(['got', 'output'])); expect(Math.max(...narrow.boxes.map(b => b.x + b.width)) - Math.min(...narrow.boxes.map(b => b.x))).toBeLessThanOrEqual(1576);
 });
 it('没有组件、线转成圈也排得出来', () => {
   const loop: CanvasGraph = { ...demoGraph('connect-model'), nodes: ['a', 'b', 'c'].map(id => ({ id, kind: 'llm.call', version: '2.0.0', config: {} })), edges: [['a', 'b'], ['b', 'c'], ['c', 'a']].map(([from, to]) => ({ id: `${from}${to}`, kind: 'data', from: { nodeId: from!, port: 'text' }, to: { nodeId: to!, port: 'text' } })) };

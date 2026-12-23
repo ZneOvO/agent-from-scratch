@@ -50,7 +50,7 @@
 | `src/connect-model.ts`、`compose-messages.ts`、`call-tools.ts`、`build-loop.ts` | 第 1–4 关的 v1 清单、骨架方案、输入校验、教学正文和提示 |
 | `src/session-level.ts`、`session-levels.ts` | 会话关卡的定义写法和登记表 |
 | `src/session-control.ts` | 第五关：清单、五轮推进、参考接线、示例输入、教学正文，和它的定义 `sessionControlDefinition` |
-| `src/session-roles.ts` | 按接在哪认组件，不看编号：每一步接对没有 `sessionSteps`、第四关带来的一圈还在不在 `carriedLoop`、替做一步 `applySessionStep`。只认新的做法，还没有关卡用它 |
+| `src/session-roles.ts` | 按接在哪认组件，不看编号：每一步接对没有 `sessionSteps`、第四关带来的一圈还在不在 `carriedLoop`、替做一步 `applySessionStep`。第五关的参考方案（`session-control.ts`）从它搭 |
 | `src/session-artifact.ts` | 作品格式、固定题、作品解析和前后对比 |
 | `src/course-webpages.ts` | `COURSE_WEBPAGES`：课程会读到的真实网页地址，照这个列表生成快照（`corepack pnpm webpage-library:build`）。前五关换成驿站主线以后是空的。`ORIGINAL_WEBPAGES`：自己写的虚构资料，网址对应哪份原文（`corepack pnpm exec tsx scripts/build-original-webpages.ts`） |
 | `src/context-management.ts` | 第六关：清单、五轮推进、参考接线、示例文字、每轮怎样算做完、教学窗口和上限，和它的定义 |

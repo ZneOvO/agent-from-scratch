@@ -9,7 +9,6 @@ import { READ_SKILL_DECLARATION } from '../../integrations/src';
 import { advanceSkillsSolution, canvasFixedInput, checkParcelsFaq, contextReference, EXAMPLE_SKILLS, importBuildLoopExecution, parseParcelsFaq, PARCELS_FAQ_PROMPT, publishedPackages, readSkillDeclaration, readSkillEnabled, READ_SKILL_EXAMPLE, sessionRoundReference, SKILL_LIST_NODE, skillListSize, skillsDefinition, skillsInContext, SKILLS_INPUTS, skillsReference, skillsReward, skillsRoundScope, withReadSkillDeclaration, withReadSkillEnabled } from '../src';
 import type { ParcelsFaq } from '../src';
 import { readFileSync } from 'node:fs';
-import { solvedBuildLoop } from '../../../tests/fixtures/level04/solved';
 import { sessionSolution } from '../../../tests/fixtures/level05/page';
 import { fixtureCanvas } from '../../../tests/fixtures/canvas';
 
@@ -45,11 +44,12 @@ describe('第七关的接线', () => {
     expect(readSkillDeclaration(second)).toEqual(READ_SKILL_EXAMPLE); expect(readSkillEnabled(second)).toBe(true);
     expect(compiles(second, 2).ok).toBe(true); expect(skillsReference(second, 3)).toEqual(second);
   });
-  it('老写法的方案（没有系统提示组件）也能接上', () => {
-    for (const legacy of [contextReference(sessionSolution(5), 5), contextReference(sessionRoundReference(solvedBuildLoop(), 5), 5)]) {
-      expect(pending(advanceSkillsSolution(legacy, 1))).toEqual(['messages.system']);
-      expect(compiles(skillsReference(legacy, 2), 2).ok).toBe(true);
-    }
+  it('方案里没有系统提示组件（第四关删掉了）也能接上', () => {
+    const bare = contextReference(sessionSolution(5), 5), flow = bare.agents[0]!.flow, compose = flow.nodes.find(node => node.id === 'compose')!, badge = compose.inputs.system;
+    if (badge?.kind !== 'output') throw Error('夹具里要有系统提示');
+    flow.nodes = flow.nodes.filter(node => node.id !== badge.nodeId); delete compose.inputs.system;
+    expect(pending(advanceSkillsSolution(bare, 1))).toEqual(['compose.system']);
+    expect(compiles(skillsReference(bare, 2), 2).ok).toBe(true);
   });
   it('read_skill：写定义、勾上、去掉；示例和正式工具的定义一样', () => {
     expect(READ_SKILL_EXAMPLE).toEqual(READ_SKILL_DECLARATION);

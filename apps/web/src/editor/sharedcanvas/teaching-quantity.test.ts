@@ -31,8 +31,8 @@ it('legacy duplicates remain schema-readable and fully restorable; diagnostics l
   for (const kind of TEACHING_SINGLETON_KINDS) document.graph.nodes.push({ ...structuredClone(document.graph.nodes.find(n => n.kind === kind)!), id: `old-${kind}` });
   expect(CanvasGraphSchema.parse(document.graph)).toEqual(document.graph);
   expect(parseCanvasDocument(document)).toEqual(document);
-  const diagnostics = teachingQuantityDiagnostics(document.graph); expect(diagnostics).toHaveLength(8);
-  expect(new Set(diagnostics.map(d => d.nodeId)).size).toBe(8);
+  const diagnostics = teachingQuantityDiagnostics(document.graph); expect(diagnostics).toHaveLength(10);
+  expect(new Set(diagnostics.map(d => d.nodeId)).size).toBe(10);
   const history = new CanvasHistory(), repaired = removeElements(document, document.graph.nodes.filter(n => n.id.startsWith('old-')).map(n => n.id), []);
   history.record(document, repaired); expect(teachingQuantityDiagnostics(repaired.graph)).toEqual([]); expect(history.undo(repaired)).toEqual(document);
 });

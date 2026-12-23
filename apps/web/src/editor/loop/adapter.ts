@@ -36,7 +36,9 @@ function checkPort(solution: DraftSolution, scope: LoopScope, p: Port) {
   if (!valid) throw new Error(`组件“${componentNames(solution)[p.nodeId] ?? p.nodeId}”没有这个${p.kind === 'exit' ? '出口' : '端口'}。`);
   return d;
 }
-const typeName: Record<string, string> = { messages: '消息列表', modelResponse: '模型响应', toolRequests: '工具请求', toolResults: '工具结果', string: '文本', number: '数字', json: '数据' };
+const typeName: Record<string, string> = { messages: '消息列表', modelResponse: '模型响应', toolRequests: '工具请求', toolResults: '工具结果', string: '文本', number: '数字', json: '数据', supplements: '补充', addition: '她的原始响应、工具结果或补充' };
+/** 这个输入收哪几种。多数只收自己那一种，“新增内容”收三种，写在组件定义里。 */
+const takes = (input: PortDefinition, type: PortDefinition['dataType']) => input.dataType === 'json' || (input.accepts ?? [input.dataType]).includes(type);
 /** Pure edits; never repairs missing edges or keeps a second execution graph. */
 export function connect(solution: DraftSolution, scope: LoopScope, source: Source, target: Port, replace = false): DraftSolution {
   const td = checkPort(solution, scope, target);
@@ -47,7 +49,7 @@ export function connect(solution: DraftSolution, scope: LoopScope, source: Sourc
     if (!ref) throw new Error('这一轮用不到这份数据。');
     if (target.kind !== 'input') throw new Error('这份数据只能接到圆的数据输入端口。');
     const input = td.inputs.find(p => p.name === target.port)!;
-    if (input.dataType !== 'json' && input.dataType !== ref.dataType) throw new Error(`类型对不上：${typeName[ref.dataType] ?? ref.dataType}不能接到${typeName[input.dataType] ?? input.dataType}。`);
+    if (!takes(input, ref.dataType)) throw new Error(`类型对不上：${typeName[ref.dataType] ?? ref.dataType}不能接到${typeName[input.dataType] ?? input.dataType}。`);
     const node = flow.nodes.find(n => n.id === target.nodeId)!;
     if (node.inputs[target.port] && !replace) throw new Error(`${endpointName(solution, target.nodeId, target.port)}已经接了线。要换的话，勾上“更换已有连接”，或者先断开。`);
     node.inputs[target.port] = structuredClone(ref.ref);
@@ -60,7 +62,7 @@ export function connect(solution: DraftSolution, scope: LoopScope, source: Sourc
     } else if (source.kind === 'output' && target.kind === 'input') {
       const output = sd.outputs.find(p => p.name === source.port)!;
       const input = td.inputs.find(p => p.name === target.port)!;
-      if (input.dataType !== 'json' && output.dataType !== input.dataType) throw new Error(`类型对不上：${endpointName(solution, source.nodeId, source.port)}是${typeName[output.dataType] ?? output.dataType}，${endpointName(solution, target.nodeId, target.port)}要的是${typeName[input.dataType] ?? input.dataType}。`);
+      if (!takes(input, output.dataType)) throw new Error(`类型对不上：${endpointName(solution, source.nodeId, source.port)}是${typeName[output.dataType] ?? output.dataType}，${endpointName(solution, target.nodeId, target.port)}要的是${typeName[input.dataType] ?? input.dataType}。`);
       const node = flow.nodes.find(n => n.id === target.nodeId)!;
       if (node.inputs[target.port] && !replace) throw new Error(`${endpointName(solution, target.nodeId, target.port)}已经接了线。要换的话，勾上“更换已有连接”，或者先断开。`);
       node.inputs[target.port] = { kind: 'output', nodeId: source.nodeId, port: source.port };

@@ -53,11 +53,11 @@ function callTools(badge?: string): CanvasGraph {
 /** 第四关的完整循环：有工具请求就执行，把这一轮新增的几条接到循环历史后面，再叫她一次；没有请求就输出。 */
 function buildLoop(): CanvasGraph {
   const parts = toolParts();
-  parts.nodes.push(node('history', 'history.loop'), node('predicate', 'branch.tools'), node('append', 'messages.appendToolResults'));
+  parts.nodes.push(node('history', 'history.loop'), node('predicate', 'branch.tools'), node('round', 'round.context'), node('said', 'round.append'), node('got', 'round.append'));
   return graph(parts.nodes, [...parts.edges.filter(item => item.id !== 'compose-call'),
-    edge('initial', 'compose', 'messages', 'history', 'initial'), edge('history-call', 'history', 'messages', 'call', 'messages'), edge('call-predicate', 'call', 'toolRequests', 'predicate', 'toolRequests'), edge('response-append', 'call', 'response', 'append', 'response'), edge('results-append', 'tool', 'results', 'append', 'results'), edge('append-history', 'append', 'messages', 'history', 'update'),
+    edge('initial', 'compose', 'messages', 'history', 'initial'), edge('history-call', 'history', 'messages', 'call', 'messages'), edge('call-predicate', 'call', 'toolRequests', 'predicate', 'toolRequests'), edge('response-append', 'call', 'response', 'said', 'content'), edge('results-append', 'tool', 'results', 'got', 'content'), edge('append-history', 'round', 'messages', 'history', 'update'),
     // 执行线只接做事的五样；只给数据的组件谁要用，编译时就在谁前面现做一份。循环历史没人接进来，它就是起点。
-    control('c6', 'history', 'next', 'call'), control('c7', 'call', 'next', 'predicate'), control('yes', 'predicate', 'true', 'tool'), control('no', 'predicate', 'false', 'output'), control('repeat', 'tool', 'next', 'history', 'repeat'),
+    control('c6', 'history', 'next', 'call'), control('c7', 'call', 'next', 'said'), control('c8', 'said', 'next', 'predicate'), control('yes', 'predicate', 'true', 'tool'), control('no', 'predicate', 'false', 'output'), control('c9', 'tool', 'next', 'got'), control('repeat', 'got', 'next', 'history', 'repeat'),
   ], true);
 }
 
