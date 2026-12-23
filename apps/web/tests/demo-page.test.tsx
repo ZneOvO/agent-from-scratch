@@ -313,9 +313,9 @@ it('第三关演示从头走到通关：去掉登记单的格式，学习者在�
   await help('放上“工具定义”', '填好工具目录，点“确认工具定义”', '把工具目录交给电话线', '让她能说要用工具'); await onward('任务 1', '下一个任务：她说要用工具');
   await help('再点“运行”，和导入那次比一比', '看看她要用哪个工具'); await read('她提出的工具请求'); await onward('任务 2', '下一个任务：让工具去取');
   await help('放上“Tool Use”', '把工具请求交给 Tool Use', '删掉回答连到出口的线', '把取回的资料放到出口', '点“运行”，和导入那次比一比');
-  // 对照的两边：她猜的那段话，和查到的原文。原文直接看得到，不用一层层点开。
-  await waitFor(() => expect(document.querySelector('.letter-results .fetched-page')).toBeTruthy(), { timeout: 20_000 }); const [guessed, found] = [...document.querySelectorAll('.letter-results .before-after-side')];
-  expect(guessed!.textContent).toContain('她猜的'); expect(guessed!.querySelector('.fetched-page')).toBeNull(); expect(found!.textContent).toContain('查到的'); expect(found!.querySelector('h4')!.textContent).toBe('寄信须知'); expect(found!.textContent).toContain('一封平信最重 20 克'); expect(found!.textContent).not.toContain('tool_call_id');
+  // 对照的两边：没查资料时她说的话，和查到的原文。原文直接看得到，不用一层层点开。
+  await waitFor(() => expect(document.querySelector('.letter-results .fetched-page')).toBeTruthy(), { timeout: 20_000 }); const [told, found] = [...document.querySelectorAll('.letter-results .before-after-side')];
+  expect(told!.querySelector('small')!.textContent).toBe('没查资料时'); expect(told!.querySelector('.fetched-page')).toBeNull(); expect(found!.querySelector('small')!.textContent).toBe('查到的原文'); expect(found!.querySelector('h4')!.textContent).toBe('寄信须知'); expect(found!.textContent).toContain('一封平信最重 20 克'); expect(found!.textContent).not.toContain('tool_call_id');
   await help('看看取回了什么'); await read('取回来的原文'); await onward('任务 3', '下一个任务：先后由您定'); await chainTwo({ step, help });
   await help('点“运行”', '收好信'); await waitFor(() => expect(document.querySelector('.guide-rail')?.textContent).toContain('这一关通关了'), { timeout: 20_000 });
 }, 180_000);
@@ -331,6 +331,9 @@ it('第三关自己动手：合组那步把要点的四样一起圈出来，点�
   expect(document.querySelector('.guide-rail')?.textContent).toContain('本轮用户消息、历史消息、系统提示、消息组装'); fireEvent.keyDown(document, { key: 'Shift', code: 'ShiftLeft', shiftKey: true });
   for (const [i, id] of four.entries()) { await waitFor(() => expect([...ringed()].sort()).toEqual(four.slice(i).sort()), { timeout: 6000 }); fireEvent.click(node(id).closest('.react-flow__node')!, { shiftKey: true }); }
   await waitFor(() => expect(ringed()).toEqual([])); fireEvent.keyUp(document, { key: 'Shift', code: 'ShiftLeft' });
+  // 四样选齐了，牌子换到“合成一组”按钮上；点开的起名框里，名字已经填好。
+  const merge = document.querySelector<HTMLButtonElement>('.canvas-group-action')!; await waitFor(() => expect(merge.querySelector('.canvas-spot-tag')?.textContent).toBe('点这里')); fireEvent.click(merge);
+  const naming = document.querySelector<HTMLElement>('.canvas-group-naming')!; expect(naming.querySelector('input')!.value).toBe('叠好的消息'); expect(merge.querySelector('.canvas-spot-tag')).toBeNull(); fireEvent.click(within(naming).getByRole('button', { name: '取消' }));
   await help('把消息那一段合成一组', '双击这一组，看看里面，再收起来', '双击这一组，看看里面，再收起来'); expect(ports()).toEqual([false, false]); await onward('导入', '下一个任务：给她工具目录');
 
   // 介绍看完才露出“工具定义”；“工具请求”等到她说要用工具。

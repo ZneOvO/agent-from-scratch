@@ -40,7 +40,7 @@ const CARDS_FORMAT = [
   '信里每个问题的答案，写进写着它的那份资料的卡的 answers 里，项名和写法如下。数字、true、false 都不加引号。'
 ];
 const factsOf = (chain: readonly ForwardingMaterial[]) => chain.flatMap(item => [...item.facts]);
-/** 一封信：format 是资料卡格式，页面上收在信下面的“附：资料卡格式”里；text 是客人自己的话，只说想知道什么。 */
+/** 一封信：format 是资料卡格式，页面上收在信下面的“附：给程序看的格式，不用读”里；text 是客人自己的话，只说想知道什么。 */
 export interface ForwardingLetter { from: string; format: string; text: string; /** 信里给的那一份。 */ first: ForwardingMaterial; /** 要顺着读完的几份，照顺序。 */ chain: readonly ForwardingMaterial[] }
 const letter = (from: string, opening: string, chain: readonly ForwardingMaterial[]): ForwardingLetter => Object.freeze({
   from, first: chain[0]!, chain,

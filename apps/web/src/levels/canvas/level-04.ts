@@ -153,7 +153,7 @@ export const levelFour: GuidedLevel = {
       opens: ALL, fresh: [],
       figure: () => [],
       steps: [
-        { id: 'run', text: '点“运行”，和导入那次比一比', hint: '对照栏里一边是导入时取回的那一份原文，一边是三张资料卡。', help: { does: 'run' }, done: ({ passed }) => passed },
+        { id: 'run', text: '点“运行”，和导入那次比一比', hint: '对照栏里先是这一次的三张资料卡。导入那次收成下面一行，点一下展开。', help: { does: 'run' }, done: ({ passed }) => passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '这一关在运行成功时就已经通过了。看够了再收。', action: { label: '收好信', does: 'finish' }, help: { does: 'finish' }, done: ({ finished }) => finished },
       ],
     },

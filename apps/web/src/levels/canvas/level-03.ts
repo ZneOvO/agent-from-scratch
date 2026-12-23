@@ -131,7 +131,7 @@ export const levelThree: GuidedLevel = {
     },
     {
       title: '让工具去取', stamp: ['取回来了'], run: 2, letter: TOOL_LETTERS.mailing,
-      compare: { letter: 'mailing', before: '查资料之前', after: '取回的原文' },
+      compare: { letter: 'mailing', before: '没查资料时', after: '查到的原文' },
       teach: '她说了要用工具，没有工具去取，资料就到不了。\n真去取网页的是工具，组件叫 Tool Use：照她说的网址去资料柜，把资料原样取回来。工具拿回来的资料，正式名字叫工具结果。\n这一关取回来就直接放到实际输出，先不交回给她。',
       learned: '工具请求交给程序执行，执行的结果叫工具结果。没有人执行，请求只是一句话。',
       opens: ALL, fresh: [USE],

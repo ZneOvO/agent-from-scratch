@@ -407,6 +407,10 @@
 .canvas-group-tab span { font-size:13px; }
 .teaching-canvas .canvas-group-tab button { height:26px; padding:0 9px; border:0; border-radius:7px; background:transparent; color:var(--ink-on-accent); font-size:14px; }
 .teaching-canvas .canvas-group-tab button:hover:enabled { background:color-mix(in srgb,var(--ink-on-accent) 20%,transparent); }
-.teaching-canvas .canvas-group-action { height:30px; padding:0 10px; font-size:12px; white-space:nowrap; }
+.teaching-canvas .canvas-group-action { position:relative; height:30px; padding:0 10px; font-size:12px; white-space:nowrap; }
+/* 要点的几样选齐了，牌子挂在按钮上面。点牌子也算点按钮，不然会点到后面的画布，选好的全没了。 */
+.teaching-canvas .canvas-group-action:has(.canvas-spot-tag) { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent); }
+.canvas-group-action .canvas-spot-tag { top:auto; bottom:calc(100% + 12px); pointer-events:auto; }
+.canvas-group-action .canvas-spot-tag::after { top:auto; bottom:-5px; }
 .canvas-group-naming label { display:flex; align-items:center; gap:6px; }
 .canvas-group-naming input { height:28px; width:12em; padding:0 8px; border:1px solid var(--line); border-radius:7px; background:var(--bg-surface); color:inherit; }

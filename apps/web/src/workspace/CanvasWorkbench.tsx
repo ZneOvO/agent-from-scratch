@@ -54,7 +54,7 @@ import { useDemo } from '../demo/entry';
 import type { DemoOpening } from '../demo/entry';
 import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, skipsCheck, taskTarget, withAnswer } from '../levels/canvas';
 import { guideProgress, onwardLabel, portLevel, stepWire, taskName, taskPosition, withGuide } from '../levels/canvas/guide';
-import { groupSpots, stepSpot } from '../levels/canvas/spotlight';
+import { groupHint, groupSpots, stepSpot } from '../levels/canvas/spotlight';
 import { useGreeting } from '../levels/canvas/use-greeting';
 import type { GuideAction, GuideProgress } from '../levels/canvas/guide';
 import { referencePassage } from '../levels/canvas/level-04-notes';
@@ -810,10 +810,12 @@ function WorkbenchView(p: ViewProps) {
   spotted.current = spot;
   // 合组那一步：要点的几样一起圈，点中一个少一个。这一步不用打开组件，双击哪一页照旧。
   const picks = guided && !running && !taskDone && !guided.trouble ? groupSpots(guideStep, p.draft.graph, p.draft.editorState.selectedNodeIds) : [];
+  // 选齐了，圈都没了，就在“合成一组”按钮上挂牌子（第四轮走查第 8 条）。
+  const groupCall = guided && !running && !taskDone && !guided.trouble ? groupHint(guideStep, p.draft.graph, p.draft.editorState.selectedNodeIds) : null, groupCallKey = JSON.stringify(groupCall);
   // 演示里刚替他写进去的组件先圈一会儿。它的详情开着就不圈，字就在眼前。
   const marked: readonly CanvasSpot[] = written.spot && !(detailsShown && p.inspection?.nodeId === written.spot.nodeId) ? [written.spot] : spot ? [spot] : picks;
   const markedKey = JSON.stringify(marked.map(({ nodeId, label, pick }) => ({ nodeId, label, ...(pick ? { pick } : {}) })));
-  const surroundings = useMemo(() => ({ sideInset: railInset, spotlight: JSON.parse(markedKey) as CanvasSpot[] }), [railInset, markedKey]);
+  const surroundings = useMemo(() => ({ sideInset: railInset, spotlight: JSON.parse(markedKey) as CanvasSpot[], groupHint: JSON.parse(groupCallKey) as typeof groupCall }), [railInset, markedKey, groupCallKey]);
   const openModel = (tab: ComponentDetailsTab) => { const node = modelNodes[0]; if (node) { setResultsOpen(false); inspect(node.id, tab); } };
   // 这次跑通的练习里的信和回信。不是这个任务这一轮跑通的，就没有。
   const latestAnswer = (): Message[] | null => {

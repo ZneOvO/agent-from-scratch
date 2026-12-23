@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act as settle, cleanup, fireEvent, render } from '@testing-library/react';
-import { TeachingCanvas } from './TeachingCanvas';
+import { CanvasSurroundings, TeachingCanvas } from './TeachingCanvas';
 import { emptyCanvas, defaultConfig } from './state';
 import type { CanvasDocument } from './state';
 import { createRef } from 'react';
@@ -240,6 +240,18 @@ it('要一次选好几样：一起圈，点中一个少一个；直接点中的�
   // 其中一样收在别的组里：圈那张组卡片。
   value = { ...value, editorState: { ...value.editorState, selectedNodeIds: [], groups: [{ id: 'g1', name: '一组', nodeIds: names.slice(1), collapsed: true }] } };
   expect(ringed()).toEqual([[want[0], '按住 Shift 点它'], ['group:g1', '要点的组件在这一组里，先双击展开']]);
+});
+it('要点的几样选齐了：“合成一组”按钮上挂“点这里”，点牌子也算点按钮，起名框里先填好名字；平时起名框是空的', () => {
+  let value: CanvasDocument = levelOneRow(); value.editorState.selectedNodeIds = ['input', 'call'];
+  const component = (hint: { label: string; name: string } | null) => <CanvasSurroundings.Provider value={{ groupHint: hint }}><TeachingCanvas {...value} documentKey="group-hint" level={3} onChange={next => { value = next; }} /></CanvasSurroundings.Provider>, call = { label: '点这里', name: '叠好的消息' };
+  const view = render(component(null)), button = () => view.container.querySelector<HTMLButtonElement>('.canvas-group-action')!, name = () => view.container.querySelector<HTMLInputElement>('.canvas-group-naming input')!;
+  expect(button().querySelector('.canvas-spot-tag')).toBeNull(); fireEvent.click(button()); expect(name().value).toBe(''); fireEvent.click(view.getByRole('button', { name: '取消' }));
+  // 牌子不算按钮的名字，读屏念的还是“合成一组”。
+  view.rerender(component(call)); expect(button().querySelector('.canvas-spot-tag')?.textContent).toBe('点这里'); expect(view.getByRole('button', { name: '合成一组' })).toBe(button());
+  fireEvent.click(button().querySelector('.canvas-spot-tag')!); expect(name().value).toBe('叠好的消息'); expect(button().querySelector('.canvas-spot-tag')).toBeNull();
+  // 想改就改；改完照改的来。
+  fireEvent.change(name(), { target: { value: '寄出去的消息' } }); fireEvent.submit(name().closest('form')!); view.rerender(component(null));
+  expect(value.editorState.groups).toEqual([{ id: 'group-1', name: '寄出去的消息', nodeIds: ['input', 'call'], collapsed: true }]);
 });
 /** 第一关搭好的三样，排成一行。 */
 function levelOneRow() {

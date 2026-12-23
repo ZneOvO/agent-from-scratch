@@ -18,6 +18,7 @@ import { useShowDevInfo } from '../../ui/dev-info';
 import type { ComponentDetailsTab, NodeVisualModel } from './visual-model';
 import { ARROW_STROKE_WIDTH, GROUP_ICONS, GROUP_ICON_LIMIT, GROUP_TITLE, PORT_SOCKET_RADIUS, groupPortParts, nodeGeometry, portTargetSize, projectNodes } from './geometry';
 import { CANVAS_ZOOM, CANVAS_FIT_OPTIONS, editableViewport, canvasPointFromScreen } from './viewport';
+import type { CanvasViewport } from './viewport';
 import type { CanvasPoint, NodeGeometry } from './geometry';
 import { closestCompatiblePort, draftEdge, elementPort, endpointPoint, insideSurface, surfacePanVelocity } from './gestures';
 import type { ConnectionDraft, SelectedPort } from './gestures';
@@ -92,6 +93,8 @@ export interface TeachingCanvasProps extends CanvasDocument {
   sideInset?: number;
   /** 引导正叫学习者动手的组件：在画布上圈出来，旁边写一句（第 13 条）。它收在组里时，圈那一组。要一次选好几样时给一串，一起圈。 */
   spotlight?: CanvasSpot | readonly CanvasSpot[] | null;
+  /** 引导叫学习者合组、要点的几样也选齐了：“合成一组”按钮上挂 label 这块蓝牌子，起名框先填好 name。平时不给，起名框是空的。 */
+  groupHint?: { readonly label: string; readonly name: string } | null;
   /** 组件箱底下的一句话，不写就用这一关通用的。 */
   shelfNote?: string;
   /** 这一步刚放出来的组件，没用过之前带一个“新”字。 */
@@ -115,6 +118,9 @@ const ZOOM_STEPS = [0.5, 0.65, 0.8, 1, 1.25, 1.5];
 const MULTI_SELECT_KEYS = ['Shift', 'Meta', 'Control'];
 /** Space kept clear of the floating guide (top) and toolbar (bottom) when fitting the graph. */
 const FIT_INSET = { top: 84, bottom: 76 };
+/** 没人动过的画布从这个视野开始。 */
+const UNTOUCHED_VIEW: CanvasViewport = { x: 0, y: 0, zoom: 1 };
+const sameView = (a: CanvasViewport, b: CanvasViewport) => a.x === b.x && a.y === b.y && a.zoom === b.zoom;
 /** 自动摆好以后，组件离画布四边至少留这么多。 */
 const FIT_SIDE = 28;
 /** 画布上挂的小牌子跟着画布缩小，但字不小于 13px。 */
@@ -256,9 +262,9 @@ function OpenArrow({ id, color }: { id: string; color: string }) {
 }
 const nodeTypes = { teaching: CanvasNodeView, groupCard: GroupCardView, groupFrame: GroupFrameView };
 const edgeTypes = { curve: CurveEdge };
-/** 画布外面的页面要告诉画布的两件事：右边浮着的一栏盖住多宽，引导正叫学习者动哪几个组件。
+/** 画布外面的页面要告诉画布的几件事：右边浮着的一栏盖住多宽，引导正叫学习者动哪几个组件、是不是该点“合成一组”了。
  * 页面在外面包一层就行，不用再往画布那一长串属性里加；直接写同名属性也可以，属性优先。 */
-export const CanvasSurroundings = createContext<Pick<TeachingCanvasProps, 'sideInset' | 'spotlight'>>({});
+export const CanvasSurroundings = createContext<Pick<TeachingCanvasProps, 'sideInset' | 'spotlight' | 'groupHint'>>({});
 export function TeachingCanvas(props: TeachingCanvasProps) { const around = useContext(CanvasSurroundings); return <ReactFlowProvider key={props.documentKey}><CanvasInner {...around} {...props} /></ReactFlowProvider>; }
 
 function CanvasInner(props: TeachingCanvasProps) {
@@ -295,6 +301,8 @@ function CanvasInner(props: TeachingCanvasProps) {
   const value = useRef<CanvasDocument>(props);
   value.current = { budgetPolicy: props.budgetPolicy ?? CANVAS_LEGACY_BUDGET, graph: props.graph, editorState: { ...props.editorState, viewport }, ...(props.connectionSelections ? { connectionSelections: props.connectionSelections } : {}) };
   const screenPoint = (point: CanvasPoint) => canvasPointFromScreen(point, surface.current?.getBoundingClientRect() ?? { left: 0, top: 0 }, value.current.editorState.viewport);
+  /** 学习者自己挪过、缩放过画布没有。点“整理”“适配”是叫画布重新摆好，那以后又算没动过。带着别的视野打开的，分不清是谁动的，当他动过。 */
+  const viewTouched = useRef(!sameView(props.editorState.viewport, UNTOUCHED_VIEW));
   const suspended = Boolean(props.interactionSuspended), suspendedRef = useRef(suspended);
   suspendedRef.current = suspended;
   const locked = Boolean(props.semanticLocked || suspended), lockedRef = useRef(locked);
@@ -633,7 +641,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     const ids = value.current.editorState.selectedNodeIds, names = Object.fromEntries(value.current.graph.nodes.map(node => [node.id, value.current.editorState.displayNames[node.id] || componentTitle(node.kind)]));
     const problem = groupProblem(groupsNow(), ids, canvasLinks(value.current.graph), names);
     if (problem) { setNotice(problem, true); return; }
-    setNaming({ nodeIds: ids, name: '' });
+    setNaming({ nodeIds: ids, name: props.groupHint?.name ?? '' });
   };
   const finishNaming = () => {
     if (!naming || suspendedRef.current) return;
@@ -723,7 +731,7 @@ function CanvasInner(props: TeachingCanvasProps) {
       // Keep the grabbed component under the pointer while the viewport moves.
       const positions = { ...current.positions };
       for (const id of gesture.ids) { const position = positions[id]; if (position) positions[id] = { x: position.x - delta.x / viewport.zoom, y: position.y - delta.y / viewport.zoom }; }
-      layout({ viewport, positions }, 'move-pan');
+      viewTouched.current = true; layout({ viewport, positions }, 'move-pan');
       void flow.setViewport(viewport);
       panFrame.current = requestAnimationFrame(tick);
     };
@@ -822,16 +830,49 @@ function CanvasInner(props: TeachingCanvasProps) {
   }, [props.location, suspended, surfaceSize.width]);
   // 画布没人挪过、缩放过的时候，替他把组件都放进视野：打开时就有组件的（演示备好的那份）居中，自己从空画布放起来的只在露不全时才缩小。
   // 右边一栏晚一点才量出宽度，窗口也会变，所以画布大小一变就再看一次。自己动过视野就不管了。
-  const autoView = useRef<CanvasDocument['editorState']['viewport'] | null>(null), openedFull = useRef<boolean | null>(null);
+  const autoView = useRef<CanvasViewport | null>(null), openedFull = useRef<boolean | null>(null);
   useLayoutEffect(() => {
-    const now = value.current.editorState.viewport, own = autoView.current ?? { x: 0, y: 0, zoom: 1 };
+    const now = value.current.editorState.viewport, own = autoView.current ?? UNTOUCHED_VIEW;
     if (suspended || !surfaceSize.width || !surfaceSize.height) return;
     openedFull.current ??= routes.bounds.length > 0;
-    if (!routes.bounds.length || now.x !== own.x || now.y !== own.y || now.zoom !== own.zoom) return;
+    if (!routes.bounds.length || !sameView(now, own)) return;
     const view = openedFull.current ? fitAll(sceneBoxes(routes, display.frames), 1) : showAll(routes.bounds, now);
     if (view === now) return;
     autoView.current = view; layout({ viewport: view }, 'locate'); void flow.setViewport(view);
   }, [surfaceSize, suspended]);
+  // 画布大小没变，方块也会变高：执行线的口露出来，组件多一行。这时再看一次放不放得下，露不全就缩小（walkthrough-4-tasks.md 第四节第 4 条）。
+  // 高度都照同一个缩放量，缩小画布时方块变高的那一点不算。正在看教学就等看完再动。
+  const steadyHeights = useMemo(() => {
+    const nodes = projectNodes(props.graph, props.editorState.displayNames, showControls, 1, portLevel);
+    return new Map([...groupDisplay(props.graph, props.editorState, nodes, 1, portLabel(props.graph, props.editorState.displayNames)).projection].map(([id, { height }]) => [id, height]));
+  }, [props.graph.nodes, props.graph.edges, props.editorState.displayNames, props.editorState.groups, showControls, portLevel]);
+  const lastHeights = useRef(steadyHeights), grown = useRef(false);
+  // 引导这一步要接的组件，画布上是哪几块。收在组里的，算它那张卡片。
+  const wiring = props.hintWire ? [props.hintWire.from.kind, props.hintWire.to.kind].flatMap(kind => props.graph.nodes.filter(node => node.kind === kind).map(node => display.cardOf.get(node.id) ?? node.id)) : [];
+  /** 要接线的组件有一截在底下的工具条后面，就把画布往上挪到它露出来，不改缩放。放得下就两样一起露。
+   * 缩得很小的时候端口的行距会变大，高度照 view 的缩放量。 */
+  const clearToolbar = (view: CanvasViewport) => {
+    if (!wiring.length) return view;
+    const shapes = projectNodes(props.graph, props.editorState.displayNames, showControls, view.zoom, portLevel), floor = surfaceSize.height - FIT_INSET.bottom;
+    const blocks = routes.bounds.filter(block => wiring.includes(block.id)).map(block => ({ ...block, height: shapes.get(block.id)?.height ?? block.height }));
+    const top = (block: Box) => block.y * view.zoom + view.y, bottom = (block: Box) => top(block) + block.height * view.zoom;
+    const covered = blocks.filter(block => bottom(block) > floor + 1);
+    if (!covered.length) return view;
+    const lift = (group: readonly Box[]) => { const high = Math.min(...group.map(top)), low = Math.max(...group.map(bottom)); return low - high <= floor - fitTop ? low - floor : Math.max(0, high - fitTop); };
+    const together = Math.max(...blocks.map(bottom)) - Math.min(...blocks.map(top)) <= floor - fitTop;
+    return { ...view, y: view.y - lift(together ? blocks : covered) };
+  };
+  useLayoutEffect(() => {
+    const before = lastHeights.current; lastHeights.current = steadyHeights;
+    if ([...steadyHeights].some(([id, height]) => height > (before.get(id) ?? Infinity))) grown.current = true;
+    if (suspended || !surfaceSize.width || !surfaceSize.height) return;
+    const now = value.current.editorState.viewport, refit = grown.current && !viewTouched.current;
+    grown.current = false;
+    const view = clearToolbar(refit ? showAll(sceneBoxes(routes, display.frames), now) : now);
+    if (sameView(view, now)) return;
+    if (!viewTouched.current) autoView.current = view;
+    layout({ viewport: view }, 'locate'); void flow.setViewport(view);
+  }, [steadyHeights, wiring.join(' '), surfaceSize, suspended]);
   // A panel beside the canvas narrows the surface. Slide the inspected node back into view; the zoom stays the player's.
   useEffect(() => {
     const own = props.inspectedNodeId ? routes.bounds.find(b => b.id === props.inspectedNodeId) : undefined;
@@ -891,7 +932,7 @@ function CanvasInner(props: TeachingCanvasProps) {
       const scene = groupDisplay(props.graph, props.editorState, expanded, CANVAS_ZOOM.min, portLabel(props.graph, props.editorState.displayNames));
       view = fit(routeCanvas(scene.graph, scene.editor, scene.projection), view.zoom);
     }
-    layout({ viewport: view }, 'fit');
+    viewTouched.current = false; layout({ viewport: view }, 'fit');
     void flow.setViewport(view);
     setNotice('已把整张画布放进视野。拖动空白处可以移动画布。');
   };
@@ -899,7 +940,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     const { x, y, zoom: oldZoom } = value.current.editorState.viewport;
     const cx = surfaceSize.width / 2, cy = surfaceSize.height / 2;
     const view = { x: cx - (cx - x) * zoom / oldZoom, y: cy - (cy - y) * zoom / oldZoom, zoom };
-    layout({ viewport: view }, 'zoom');
+    viewTouched.current = true; layout({ viewport: view }, 'zoom');
     void flow.setViewport(view);
   };
   const stepZoom = (direction: 1 | -1) => {
@@ -933,7 +974,7 @@ function CanvasInner(props: TeachingCanvasProps) {
       <span className="canvas-toolbar-divider" />
       {props.onInspectNode && <button className="icon-button" aria-label="复制所选组件" title="复制所选组件" disabled={locked || props.graph.nodes.length >= 128 || props.editorState.selectedNodeIds.length !== 1 || !teachingQuantity(props.graph, props.graph.nodes.find(n => n.id === props.editorState.selectedNodeIds[0])?.kind ?? '').canAdd} onClick={() => duplicate(props.editorState.selectedNodeIds[0]!)}><Icon name="copy" /></button>}
       <button ref={deleteAction} className="icon-button" aria-label="删除所选" title="删除所选（Delete）" data-action="delete-selection" disabled={locked || (!props.editorState.selectedNodeIds.length && !props.editorState.selectedEdgeIds.length)} onClick={() => remove()}><Icon name="trash" /></button>
-      {props.level >= 3 && <button className="canvas-group-action" title="把选中的、连在一起的几样合成一组。只改画面，运行结果不变。" disabled={suspended || props.editorState.selectedNodeIds.length < 2} onClick={startNaming}>合成一组</button>}
+      {props.level >= 3 && <button className="canvas-group-action" title="把选中的、连在一起的几样合成一组。只改画面，运行结果不变。" disabled={suspended || props.editorState.selectedNodeIds.length < 2} onClick={startNaming}>合成一组{props.groupHint && !naming && <span className="canvas-spot-tag" aria-hidden="true">{props.groupHint.label}</span>}</button>}
       <span className="canvas-toolbar-divider" />
       <button className="canvas-arrange" aria-label="整理布局" title="整理布局：顺着线从左往右排（可一步撤销）" onClick={() => {
         // 照画出来的图排：收起的组当一张卡片排，排好以后组里几样跟着卡片挪。
@@ -941,7 +982,7 @@ function CanvasInner(props: TeachingCanvasProps) {
         let positions = { ...value.current.editorState.positions, ...Object.fromEntries(Object.entries(arranged).filter(([id]) => !scene.cards.some(card => card.id === id))) };
         for (const card of scene.cards) if (arranged[card.id]) positions = moveCard(card.group.id, arranged[card.id]!, positions);
         const tidy = groupDisplay(value.current.graph, { ...value.current.editorState, positions }, projection, viewport.zoom, portLabel(value.current.graph, value.current.editorState.displayNames));
-        layout({ positions, viewport: fitAll(sceneBoxes(routeCanvas(tidy.graph, tidy.editor, tidy.projection), tidy.frames), 1) }, 'arrange', true); setNotice('已整理布局，可以撤销。连线没有变。');
+        layout({ positions, viewport: fitAll(sceneBoxes(routeCanvas(tidy.graph, tidy.editor, tidy.projection), tidy.frames), 1) }, 'arrange', true); viewTouched.current = false; setNotice('已整理布局，可以撤销。连线没有变。');
       }}><Icon name="layout" />整理</button>
       <button className="icon-button" aria-label="适配画布" title="在50%–150%内居中适配；大图可平移查看" onClick={fitCanvas}><Icon name="fit" /></button>
       <span className="canvas-toolbar-divider" />
@@ -988,7 +1029,7 @@ function CanvasInner(props: TeachingCanvasProps) {
       })}</section>)}</div>
       <div className="canvas-shelf-foot"><p>{props.shelfNote ?? (props.level >= 3 ? '本轮用户消息、工具定义和实际输出各放一个，其他组件可以放多个。' : '本轮用户消息和实际输出各放一个。')}</p><details className="canvas-shelf-tip"><summary>搭建小提示</summary><p>拖到画布上就加好了<br />选中后按 Delete 删除<br />双击组件打开设置<br />折了角的纸只给数据，紫色标题的做事{controlsTaught && <><br />圆的端口传数据，方的端口接执行线</>}</p></details></div></aside>
       <div ref={surface} data-editable-surface className={`canvas-surface${dropReady ? ' drop-ready' : ''}`} onClickCapture={pickWire} onPointerMove={aimWire} onPointerDown={() => aimWire(null)} onPointerLeave={() => aimWire(null)} onAnimationEnd={event => { if (['canvas-ring', 'canvas-paper-ring', 'canvas-wire-land'].includes(event.animationName)) setLanded({}); }}>
-        <ReactFlow<FlowNode, TeachingEdge> nodes={nodes} multiSelectionKeyCode={MULTI_SELECT_KEYS} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} defaultViewport={viewport} viewport={viewport} onViewportChange={next => layout({ viewport: next }, 'viewport')} minZoom={CANVAS_ZOOM.min} maxZoom={CANVAS_ZOOM.max} deleteKeyCode={null} nodesConnectable={false} edgesReconnectable={false} nodeDragThreshold={5} elevateEdgesOnSelect={false} autoPanOnNodeDrag={false} autoPanOnConnect={false} nodesDraggable={!suspended} nodesFocusable={!suspended} edgesFocusable={!suspended} elementsSelectable={!suspended} panOnDrag={!suspended} zoomOnScroll={!suspended} zoomOnPinch={!suspended} zoomOnDoubleClick={false} preventScrolling={!suspended}
+        <ReactFlow<FlowNode, TeachingEdge> nodes={nodes} multiSelectionKeyCode={MULTI_SELECT_KEYS} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} defaultViewport={viewport} viewport={viewport} onViewportChange={next => { if (!sameView(next, value.current.editorState.viewport)) viewTouched.current = true; layout({ viewport: next }, 'viewport'); }} minZoom={CANVAS_ZOOM.min} maxZoom={CANVAS_ZOOM.max} deleteKeyCode={null} nodesConnectable={false} edgesReconnectable={false} nodeDragThreshold={5} elevateEdgesOnSelect={false} autoPanOnNodeDrag={false} autoPanOnConnect={false} nodesDraggable={!suspended} nodesFocusable={!suspended} edgesFocusable={!suspended} elementsSelectable={!suspended} panOnDrag={!suspended} zoomOnScroll={!suspended} zoomOnPinch={!suspended} zoomOnDoubleClick={false} preventScrolling={!suspended}
           onNodeDoubleClick={(_event, node) => { if (Date.now() - lastDrag.current <= 250) return; if (node.type === 'groupCard') openGroup(node.data.card.group.id, true); else if (node.type === 'teaching') inspectNode(node.id); }}
           // While a panel is open, one click moves it to another component. Ports and buttons keep their own meaning.
           // 按着 Shift、Ctrl、⌘ 点是在一次选好几样，只改选中，右边的详情不动。
