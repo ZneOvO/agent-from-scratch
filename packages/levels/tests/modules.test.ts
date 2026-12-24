@@ -31,6 +31,7 @@ const more = (graph: CanvasGraph, kind: string, ...ids: string[]): CanvasGraph =
 /** 这几张还在画布上，线都没接。 */
 const unwired = (graph: CanvasGraph, ...ids: string[]) => cut(graph, edge => ids.includes(edge.from.nodeId) || ids.includes(edge.to.nodeId));
 const wire = (from: string, to: string): CanvasEdge => { const [a, out] = from.split('.') as [string, string], [b, into] = to.split('.') as [string, string], control = ['enter', 'repeat'].includes(into); return { id: `${from}>${to}`, kind: control ? 'control' : 'data', from: { nodeId: a, port: out }, to: { nodeId: b, port: into } }; };
+const rng = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const text = (graph: CanvasGraph, ids: string[], groups: EditorGroup[] = [], names: Record<string, string> = {}) => { const result = recognise(graph, ids, { groups, names }); return result.ok ? `收成${MODULES[result.module].name}` : result.text; };
 const group = (module: ModuleKind, nodeIds: string[]): EditorGroup => ({ id: moduleCardId(module), name: MODULES[module].name, nodeIds, collapsed: true, module });
 
@@ -234,25 +235,72 @@ describe('点“收成模块”，少了多了怎么说', () => {
     // 改过名字就分得清了，照旧分开说。
     expect(text(ending, ['context-check', 'compact-split', 'call', 'compact-update'], [], { call: '答话的' })).toBe('还差“LLM Call”：它把旧的写成摘要，也是这件事。“答话的”把消息发给模型，不管压缩对话，留在外面。');
   });
+  it('写摘要的那张还没接线，多拿了几张：选哪张都行；也选了答话的，就说要选哪张', () => {
+    const board = more(L6(2), 'llm.call', 'spare');
+    // 三样都没接线，或者只有写摘要的那张没接。
+    for (const graph of [unwired(board, 'compact-split', 'compact-call', 'compact-update'), unwired(board, 'compact-call')]) {
+      for (const picked of ['compact-call', 'spare']) {
+        const ids = ['compact-split', picked, 'compact-update'];
+        expect(recognise(graph, ids)).toEqual({ ok: true, module: 'compaction', nodeIds: graph.nodes.map(node => node.id).filter(id => ids.includes(id)) });
+      }
+      expect(text(graph, ['compact-split', 'compact-call', 'spare', 'compact-update'])).toBe('收成上下文压缩');
+      expect(text(graph, ['compact-split', 'call', 'compact-update'])).toBe('有一张“LLM Call”选错了：它把消息发给模型，留在外面；要选的是把旧的写成摘要的那张。');
+      expect(text(graph, ['compact-split', 'compact-update'])).toBe('还差“LLM Call”：它把旧的写成摘要，也是这件事。');
+    }
+  });
+  it('写摘要的那张接到循环上去了：说要接在哪，不说画布上还没有', () => {
+    const blank = unwired(L6(2), 'compact-call'), says = '这张“LLM Call”要接在“划分历史”后面，接好线再收。', ids = ['compact-split', 'compact-call', 'compact-update'];
+    const lines = blank.edges.filter(edge => edge.to.nodeId === 'call' && blank.nodes.find(node => node.id === edge.from.nodeId)!.kind === 'history.loop');
+    expect(lines.length).toBeGreaterThan(0);
+    // 读的是循环历史、执行线从循环历史来，一种一种试；从“划分历史”来的线接对了一半，也一样说。
+    for (const line of lines) for (const base of [blank, cut(L6(2), edge => edge.to.nodeId === 'compact-call' && edge.to.port === line.to.port)]) {
+      const graph = { ...base, edges: [...base.edges, { ...line, id: 'stray', to: { ...line.to, nodeId: 'compact-call' } }] };
+      expect(recognise(graph, ids)).toEqual({ ok: false, module: 'compaction', text: says, missing: [], extra: ['compact-call'] });
+      expect(text(graph, ids, [], { 'compact-call': '写摘要的' })).toBe('这张“写摘要的”要接在“划分历史”后面，接好线再收。');
+      expect(text(graph, ['compact-split', 'call', 'compact-update'])).toBe('有一张“LLM Call”选错了：它把消息发给模型，留在外面；要选的是把旧的写成摘要的那张。');
+      expect(text(graph, ['compact-split', 'call', 'compact-call', 'compact-update'])).toBe(`${says}“LLM Call”把消息发给模型，不管压缩对话，留在外面。`);
+      expect(findModules(graph).map(item => item.module)).not.toContain('compaction');
+      // 又拿了一张空的，选空的那张就收得成。
+      expect(text(more(graph, 'llm.call', 'spare'), ['compact-split', 'spare', 'compact-update'])).toBe('收成上下文压缩');
+    }
+  });
+  it('画布上只有答话的那一张，才说还没有、先从组件箱拿', () => {
+    const absent = '有一张“LLM Call”选错了：它把消息发给模型，留在外面；要的那张把旧的写成摘要，画布上还没有，先从组件箱拿。', ids = ['compact-split', 'call', 'compact-update'];
+    const alone = without(L6(2), 'compact-call');
+    for (const graph of [alone, unwired(alone, 'compact-split', 'compact-update')]) {
+      expect(graph.nodes.filter(node => node.kind === 'llm.call').map(node => node.id)).toEqual(['call']);
+      expect(text(graph, ids)).toBe(absent);
+      for (const spares of [['spare'], ['spare', 'spare-2'], ['spare', 'spare-2', 'spare-3']]) expect(text(more(graph, 'llm.call', ...spares), ids)).not.toContain('画布上还没有');
+    }
+  });
   it('随便选、随便断线、随便多放：收得成的不缺，收不成的话里不会同一个名字又说差又说多，没接好的也不说成不管', () => {
-    let seed = 7; const roll = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+    const random = rng(7), roll = (n: number) => Math.floor(random() * n), seen = { 多放一张: 0, 收得成: 0, 选错同名: 0 };
     for (let turn = 0; turn < 3000; turn += 1) {
       const start = [four, full, ending, last, demoGraph('call-tools')][turn % 5]!, small = turn % 5 === 0 || turn % 5 === 4;
       const lost = start.nodes.filter(() => roll(12) === 0).map(node => node.id);
       let graph = cut(unwired(start, ...lost), () => roll(25) === 0);
-      if (small && roll(2)) graph = more(graph, roll(2) ? 'messages.build' : 'tools.execute', 'spare');
+      if (small && roll(2)) { graph = more(graph, roll(2) ? 'messages.build' : 'tools.execute', 'spare'); seen.多放一张 += 1; }
       const base = findModules(graph), from = base.length ? base[roll(base.length)]!.nodeIds : [];
       const ids = graph.nodes.map(node => node.id).filter(id => from.includes(id) ? roll(6) : !roll(8)), result = recognise(graph, ids);
-      if (result.ok) { expect(moduleParts(graph, result.module).needed.filter(id => !ids.includes(id))).toEqual([]); continue; }
+      const kindOf = (id: string) => graph.nodes.find(node => node.id === id)!.kind, bare = (id: string) => !graph.edges.some(edge => edge.from.nodeId === id || edge.to.nodeId === id);
+      if (result.ok) {
+        seen.收得成 += 1;
+        // 同一种的两张都空着，选哪张都行：没选这张，就得选了另一张。
+        const missing = moduleParts(graph, result.module).needed.filter(id => !ids.includes(id) && !(bare(id) && ids.some(other => other !== id && bare(other) && kindOf(other) === kindOf(id))));
+        expect(missing, ids.join()).toEqual([]); continue;
+      }
+      if (result.text.includes('选错了')) seen.选错同名 += 1;
       expect(result.text).not.toMatch(/undefined|“”|。。/); expect(result.text.endsWith('。')).toBe(true);
       const parts = result.text.split('。'), names = (sentence = '') => new Set(sentence.split('：')[0]!.match(/“[^”]+”/g));
       const less = names(parts.find(part => part.startsWith('还差'))), outside = parts.filter(part => part.includes('不管') && part.includes('留在外面')).flatMap(part => [...names(part)]);
       expect(outside.filter(name => less.has(name)), `${result.text}\n${ids.join()}`).toEqual([]);
       // 一根线都没有的那几种，接好了进得了这个模块：只说没接好。同名的还选了别的一张，就分不出说的是谁，不查。
-      const walked = result.module === 'tools' ? toolsFive : result.module === 'answer' ? answer : [], kindOf = (id: string) => graph.nodes.find(node => node.id === id)!.kind;
+      const walked = result.module === 'tools' ? toolsFive : result.module === 'answer' ? answer : [];
       const blank = lost.filter(id => ids.includes(id) && walked.includes(id) && !['tool', 'got'].includes(id) && ids.filter(other => kindOf(other) === kindOf(id)).length === 1);
       for (const id of blank) expect(outside, `${id}：${result.text}`).not.toContain(`“${teachingComponent(kindOf(id), CANVAS_VERSION)!.title}”`);
     }
+    // 这几种真的碰上过，上面才算测到。
+    for (const [name, times] of Object.entries(seen)) expect(times, name).toBeGreaterThan(20);
   });
   it('改过名字的，用他起的名字说', () => {
     expect(text(four, context.filter(id => id !== 'compose'), [], { compose: '拼信的' })).toBe('还差“拼信的”：它把这几样拼成一份消息，是这件事的最后一步。');

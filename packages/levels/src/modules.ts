@@ -52,8 +52,8 @@ const PREPARES: readonly string[] = ['input.current', 'input.history', 'system.p
 const AFTER_TOOLS: readonly string[] = ['round.append', 'session.save', 'session.readSupplements'], AFTER_ANSWER: readonly string[] = [...AFTER_TOOLS, 'session.nextTask'];
 const PERMISSIONS = PERMISSION_COMPONENT.kind;
 
-/** main：平时答话的 LLM Call。said：记模型说的话的“更新本轮上下文”。idle：还没接到该在的地方。as 是哪一类，见 ModuleParts。 */
-type Role = { readonly module: ModuleKind; readonly as: keyof ModuleParts } | 'main' | 'said' | 'idle' | 'trunk';
+/** main：平时答话的 LLM Call。astray：写摘要的 LLM Call，接错了地方。said：记模型说的话的“更新本轮上下文”。idle：还没接到该在的地方。as 是哪一类，见 ModuleParts。 */
+type Role = { readonly module: ModuleKind; readonly as: keyof ModuleParts } | 'main' | 'astray' | 'said' | 'idle' | 'trunk';
 type Roles = ReadonlyMap<string, Role>;
 
 /** “更新本轮上下文”加的是哪一样：接在它“新增内容”上的那个口。 */
@@ -70,15 +70,21 @@ function along(graph: CanvasGraph, kind: ReadonlyMap<string, string>, starts: re
   }
   return [...seen];
 }
-/** 写摘要的 LLM Call 和平时答话的，分得出就分开。只有一张、和压缩那几张又没有线的，是平时答话的。 */
-function callsOf(graph: CanvasGraph, kind: ReadonlyMap<string, string>): { main: string[]; summary: string[] } {
+/**
+ * 写摘要的 LLM Call 和平时答话的，分得出就分开。只有一张、和压缩那几张又没有线的，是平时答话的。
+ * 写摘要的还没有一张接好时：多出来的认选中的那张，没选就认先放的那张，别的空着的是多放的（copies）；接到循环上去的，是接错了（astray）。
+ */
+function callsOf(graph: CanvasGraph, kind: ReadonlyMap<string, string>, picked: readonly string[]): { main: string[]; summary: string[]; copies: string[]; astray: string[] } {
   const calls = graph.nodes.filter(node => node.kind === 'llm.call').map(node => node.id), near = (id: string, kinds: readonly string[], fits: (edge: CanvasEdge) => boolean = () => true) => graph.edges.some(edge => fits(edge) && (edge.from.nodeId === id && kinds.includes(kind.get(edge.to.nodeId) ?? '') || edge.to.nodeId === id && kinds.includes(kind.get(edge.from.nodeId) ?? '')));
   const main = calls.filter(id => near(id, ['tools.execute', 'branch.tools', 'history.loop']));
   const summary = calls.filter(id => !main.includes(id) && near(id, ['context.split', 'context.update'], edge => edge.kind === 'data' || edge.from.nodeId === id || kind.get(edge.from.nodeId) === 'context.split'));
   const rest = calls.filter(id => !main.includes(id) && !summary.includes(id));
   if (!main.length && rest.length) main.push(rest.shift()!);
-  if (!summary.length && rest.length === 1 && graph.nodes.some(node => ['context.split', 'context.update'].includes(node.kind))) summary.push(rest.shift()!);
-  return { main: [...main, ...rest], summary };
+  if (summary.length || !graph.nodes.some(node => ['context.split', 'context.update'].includes(node.kind))) return { main: [...main, ...rest], summary, copies: [], astray: [] };
+  // 答话的只有一张：工具请求给了 Tool Use 的那张；还没给的，看谁接着“是否有工具请求”、谁接着工具定义。
+  const answers = main.find(id => near(id, ['tools.execute'], edge => edge.kind === 'data')) ?? main.find(id => near(id, ['branch.tools'])) ?? main.find(id => near(id, ['tools.define'])) ?? main[0];
+  const blank = (id: string) => !graph.edges.some(edge => edge.from.nodeId === id || edge.to.nodeId === id), writes = rest.find(id => picked.includes(id)) ?? rest.find(id => !blank(id)) ?? rest[0], others = rest.filter(id => id !== writes);
+  return { main: [...main.filter(id => id === answers), ...others.filter(id => !blank(id))], summary: writes ? [writes] : [], copies: others.filter(blank), astray: main.filter(id => id !== answers) };
 }
 /** 一个模块只用得着一张的，画布上放了好几张：有接着线的，空着的都是多放的；都空着，留选中的那张，没选就留第一张。 */
 function copiesOf(graph: CanvasGraph, ids: readonly string[], picked: readonly string[]): readonly string[] {
@@ -92,7 +98,7 @@ function rolesOf(graph: CanvasGraph, picked: readonly string[] = []): Roles {
   const kind = kinds(graph), of = new Map<string, Role>(), byKind = (...names: string[]) => graph.nodes.filter(node => names.includes(node.kind)).map(node => node.id);
   const put = (ids: readonly string[], module: ModuleKind, as: keyof ModuleParts = 'needed') => { for (const id of ids) if (!of.has(id)) of.set(id, { module, as }); };
   const targets = (id: string) => graph.edges.filter(edge => edge.from.nodeId === id).map(edge => edge.to.nodeId);
-  const calls = callsOf(graph, kind);
+  const calls = callsOf(graph, kind, picked);
 
   // 上下文组装：消息组装，加上只给它备料的几样，一层一层往前找。还没接线的备料也算它的。
   const compose = byKind('messages.build').filter(id => !targets(id).some(target => calls.summary.includes(target)));
@@ -117,13 +123,14 @@ function rolesOf(graph: CanvasGraph, picked: readonly string[] = []): Roles {
 
   // 上下文压缩：划分历史、写摘要的 LLM Call、应用摘要，和接在它们前面的检查用量。
   const split = byKind('context.split');
-  put([...split, ...calls.summary, ...byKind('context.update')], 'compaction');
+  put([...split, ...calls.summary, ...byKind('context.update')], 'compaction'); put(calls.copies, 'compaction', 'copies');
   if (split.length || byKind('context.update').length) for (const id of byKind('context.check')) {
     const over = graph.edges.filter(edge => edge.from.nodeId === id && edge.from.port === 'over').map(edge => edge.to.nodeId);
     if (!over.length || over.some(target => split.includes(target))) put([id], 'compaction', over.length ? 'needed' : 'loose');
   }
 
   for (const id of calls.main) of.set(id, 'main');
+  for (const id of calls.astray) of.set(id, 'astray');
   for (const node of graph.nodes) if (!of.has(node.id)) {
     of.set(node.id, node.kind === 'round.append' && contentOf(graph, node.id) === 'response' ? 'said' : AFTER_ANSWER.includes(node.kind) ? 'idle' : 'trunk');
   }
@@ -216,7 +223,7 @@ export function recognise(graph: CanvasGraph, selected: readonly string[], { nam
   if (ids.length < 2 && !(guess.hits && kept(guess.module).length)) return refuse('按住 Shift 选中做同一件事的几样，再点“收成模块”。');
   const what = (id: string): string => {
     const role = roles.get(id), name = kind.get(id) ?? '';
-    if (role === 'main') return '把消息发给模型';
+    if (role === 'main' || role === 'astray') return '把消息发给模型';
     if (role === 'said') return '记的是模型说的话';
     if (typeof role === 'object') { if (name === 'llm.call') return '把旧的写成摘要'; if (AFTER_ANSWER.includes(name)) return `在${PATHS[role.module]!}`; }
     return DOES[name] ?? '管的是别的事';
@@ -237,12 +244,20 @@ export function recognise(graph: CanvasGraph, selected: readonly string[], { nam
   }
   const less = [...missing.map(id => ({ kind: kind.get(id)!, id, name: title(id) })), ...lacking.map(name => ({ kind: name, id: undefined, name: component(name) }))];
   // 少的和多的是同一个名字，就是选错了一张：合成一句，说清错的是哪张、要选的是哪张。分两句说，看着是同一张。
-  const wrong = ids.flatMap(id => {
+  // 写摘要的 LLM Call 接错了地方，先说它：这张没选错，是还没接好。
+  const astray = (id: string) => roles.get(id) === 'astray';
+  const wrong = [...ids.filter(astray), ...ids.filter(id => !astray(id))].flatMap(id => {
+    if (astray(id)) {
+      const at = module === 'compaction' ? less.findIndex(item => item.kind === 'llm.call') : -1;
+      if (at < 0) return [];
+      less.splice(at, 1);
+      return [{ id, text: `这张${quote(title(id))}要接在${quote(component('context.split'))}后面，接好线再收。` }];
+    }
     const spare = copies.includes(id) && !own.includes(id), at = spare || extra.includes(id) && ['llm.call', ...AFTER_ANSWER].includes(kind.get(id)!) ? less.findIndex(item => item.kind === kind.get(id) && item.name === title(id)) : -1;
     if (at < 0) return [];
     const [right] = less.splice(at, 1), role = roles.get(id), other = holder(id), does = doesInside(graph, module, right!.kind, right!.id);
     const why = spare ? '空着没接线' : other ? `已经在${quote(MODULES[other].name)}里了` : role === 'idle' ? '还没接好' : `${what(id)}，留在外面`;
-    const which = spare ? '要选的是接了线的那张' : right!.id === undefined ? `要的那张${does}，画布上还没有，先从组件箱拿` : `要选的是${typeof role === 'object' && PATHS[module] ? `${PATHS[module]}、` : ''}${does}的那张`;
+    const which = spare ? '要选的是接了线的那张' : right!.id === undefined && ![...roles.values()].includes('astray') ? `要的那张${does}，画布上还没有，先从组件箱拿` : `要选的是${typeof role === 'object' && PATHS[module] ? `${PATHS[module]}、` : ''}${does}的那张`;
     return [{ id, text: `有一张${quote(title(id))}选错了：它${why}；${which}。` }];
   });
   const left = extra.filter(id => !wrong.some(item => item.id === id)), held = MODULE_KINDS.map(other => [other, left.filter(id => holder(id) === other)] as const).filter(([, list]) => list.length);
