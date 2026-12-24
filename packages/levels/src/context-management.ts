@@ -183,8 +183,8 @@ const practised: Record<number, (archive: SessionArchive) => boolean> = {
 };
 
 // ---- 登记用的清单 ----
-export const contextManagementTeaching: TeachingContent[] = [{ ...ref('context-management-guide'), title: '上下文管理与压缩', images: [], markdown: '五轮依次做：看懂上下文、一份一份读到装满以后手动压缩、比较两种压缩设置、每次叫模型之前自动压缩、交付公告。页面上的文字在前端，这里只作登记。' }];
-export const contextManagementHints: TeachingContent[] = [{ ...ref('context-management-hint-1'), title: '定位', images: [], markdown: '先看“上下文”里用了多少、下一次叫她之前会不会先压缩，再看“这一趟的台阶”。接线查不过的卡标着“需检查”，双击看是哪里不对。' }];
+export const contextManagementTeaching: TeachingContent[] = [{ ...ref('context-management-guide'), title: '上下文管理与压缩', images: [], markdown: '五个任务依次做：看懂上下文、一份一份读到装满以后写成摘要、比较两种压缩设置、每次叫她之前看一眼用量、快满就自动压缩、交付公告。页面上的文字在前端，这里只作登记。' }];
+export const contextManagementHints: TeachingContent[] = [{ ...ref('context-management-hint-1'), title: '定位', images: [], markdown: '先看“上下文”里用了多少、下一次叫她之前会不会先压缩，再看“最近一次运行，每次递给她多少”。接线查不过的卡标着“需检查”，双击看是哪里不对。' }];
 export const contextManagementLevel = LevelManifestSchema.parse({
   ...structuredClone(sessionControlLevel), id: 'context-management', title: '上下文管理与压缩', prerequisites: ['session-control'],
   teaching: { objective: '看懂上下文怎么变大，放不下时用摘要和近期对话继续，并知道会丢什么', instructions: ref('context-management-guide'), hints: [ref('context-management-hint-1')], firstVisitPrompt: '你知道每次调用发给模型的是哪些内容，放不下时怎么办吗？' },

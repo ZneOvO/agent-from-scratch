@@ -44,7 +44,7 @@ test('第六关：第五关通过后解锁；跟着右边的引导走完五个�
   await steady.getByRole('button', { name: '试一次' }).click(); await expect(steady.getByRole('button', { name: '用这份' })).toBeVisible(); await expect(steady).not.toContainText('丢了'); await finished(page);
   await steady.getByRole('button', { name: '用这份' }).click(); await expect(steady.getByRole('button', { name: '正在用这份' })).toBeVisible(); await trials.getByRole('button', { name: '关闭' }).click();
   // 双击“划分历史”，看到的就是挑中的那份：设置写回了卡上。
-  await tab(page, '接线'); await page.locator('.session-wiring .canvas-node').filter({ hasText: '划分历史' }).locator('header').dblclick(); await expect(page.locator('.component-details').getByRole('checkbox', { name: '留下您说过的原话' })).toBeChecked(); await page.keyboard.press('Escape');
+  await tab(page, '接线'); await page.locator('.session-wiring .canvas-node').filter({ hasText: '划分历史' }).locator('header').dblclick(); const split = page.getByRole('dialog', { name: '划分历史' }); await expect(split.getByRole('checkbox', { name: '留下您说过的原话' })).toBeChecked(); await split.getByRole('button', { name: '关闭' }).click();
 
   // 任务 4：把“检查用量”接到每次叫她之前。重读十三份，读到快满自动压缩一次，接着读完。
   await next('自动压缩'); await wireCanvasRound(page, 4, LEVEL, '重读一遍'); await tab(page, '会话'); await run(); await expect(context).toContainText('压缩：约');

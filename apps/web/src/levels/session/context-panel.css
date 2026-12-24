@@ -31,6 +31,7 @@
 .compaction-fields { display:grid; gap:10px; margin-bottom:10px; }
 .compaction-fields textarea { width:100%; resize:vertical; }
 .compaction-check { display:flex; align-items:center; gap:6px; font-size:13px; }
+.compaction-note { margin-top:-6px; color:var(--ink-2); }
 .session-story-side { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; }
 .session-story-side > .current-task-card { flex:1; border-color:var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); }
 /* 窄窗口里员工只剩头像，闲聊浮在右侧：右栏 264px，去掉头像和间距，只剩这么宽。 */
