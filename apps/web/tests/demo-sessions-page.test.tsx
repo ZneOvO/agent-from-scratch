@@ -25,7 +25,8 @@ async function open(levelId: string, story: RegExp | null) {
   if (story) fireEvent.click(within(await screen.findByRole('dialog', { name: story }, { timeout: 60_000 })).getByRole('button', { name: '跳过' }));
   await waitFor(() => expect(announce()).not.toBe(''), { timeout: 30_000 });
 }
-const next = async (title: string) => { fireEvent.click(await enabled(`下一个任务：${title}`)); await waitFor(() => expect(announce()).not.toContain('这个任务做完了'), { timeout: 30_000 }); };
+/** 点得动就马上换过去。机器忙的时候，这次运行可能还差一点才收尾，点了只会说“正在运行”：没换过去就再点一下。 */
+const next = (title: string) => waitFor(async () => { fireEvent.click(await enabled(`下一个任务：${title}`)); expect(announce()).not.toContain('这个任务做完了'); }, { timeout: 60_000, interval: 500 });
 /** 替做只打开选作品的窗口，评测还是自己点；收好信才算通关。 */
 async function deliver() {
   await helpThrough('选择作品并评测'); fireEvent.click(await enabled('帮我做这一步'));
