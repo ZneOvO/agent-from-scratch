@@ -1,4 +1,4 @@
-// 第十关的定义：进关换 Tool Use 2.2.0（帮手卡在它的设置里，不用接线）、五轮参考答案、名单接在“派活”说明后面、旧存档里的名册、帮手权限体检、每轮怎样算做完。
+// 第十关的定义：进关换 Tool Use 2.2.0（帮手卡在它的设置里，不用接线）、五轮参考答案、名单接在“派发子代理”说明后面、旧存档里的名册、帮手权限体检、每轮怎样算做完。
 // 前几关有两种写法带进来：第四关画布上搭的工具循环，和老的固定循环。两种都要能走完五轮。
 import { describe, expect, it } from 'vitest';
 import { DELEGATE_DESCRIPTION, DELEGATE_TOOL, delegateDescription, EMPTY_ROSTER, SUBAGENT_LIMITS, TOOL_USE_DELEGATE_VERSION } from '@agent-learning/contracts';
@@ -83,7 +83,7 @@ describe.each(SHAPES)('第十关的接线（%s）', (_name, passed) => {
     }
     expect(compiles(start, 1).ok).toBe(true);
   });
-  it('有哪些帮手接在“派活”的说明后面，发给模型的工具定义里就有；方案里存的还是写的那句', () => {
+  it('有哪些帮手接在“派发子代理”的说明后面，发给模型的工具定义里就有；方案里存的还是写的那句', () => {
     const start = subagentsDefinition.inherits.start(passed()), reference = subagentsReference(start, 4);
     const described = (nodes: readonly { config: Record<string, unknown> }[]) => nodes.flatMap(node => Array.isArray(node.config.tools) ? node.config.tools as { function: { name: string; description: string } }[] : []).filter(tool => tool.function.name === DELEGATE_TOOL).map(tool => tool.function.description);
     const result = compiles(reference, 4);

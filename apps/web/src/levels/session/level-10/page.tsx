@@ -1,5 +1,5 @@
 // 第十关“子 Agent：委托与并行”的页面：文字在 copy.ts，任务在 tasks.ts，员工的反应在 progress.ts，
-// 加“派活”的那一块、“对照”多出的几块、作品怎么显示在 SubagentsLesson.tsx；帮手页、会话页的帮手、项目页的副本各在自己的文件里；
+// 加“派发子代理”的那一块、“对照”多出的几块、作品怎么显示在 SubagentsLesson.tsx；帮手页、会话页的帮手、项目页的副本各在自己的文件里；
 // 引导里打开的两个窗口：三本意见簿（YearEndBooks.tsx）、任务 4 的冲突回放（ConflictReplay.tsx）。
 import { HELPER_EXAMPLES } from '../../../../../../packages/levels/src/roster-settings';
 import { subagentsDefinition } from '../../../../../../packages/levels/src/subagents-level';

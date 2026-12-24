@@ -817,7 +817,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       // 她来问时：演示里替您点“拒绝”。第十关帮手来问，替您点“只允许这一次”。
       case 'refuse': answerQuestion('deny'); return;
       case 'allow': answerQuestion('once'); return;
-      // 第十关的帮手页和“派活”：和点“填入示例”再保存、勾上、改“同时几个”、改最多叫几次模型再保存一样。
+      // 第十关的帮手页和“派发子代理”：和点“填入示例”再保存、勾上、改“同时几个”、改最多叫几次模型再保存一样。
       case 'helpers': save(d => { d.solution = fillHelpers(exactSolution(d), page.helpers?.examples[(guideProgress?.task ?? 1) - 1] ?? [], help.fix); }); setTab('helpers'); return;
       case 'delegate': save(d => { d.solution = enableDelegate(exactSolution(d)); }); setTab('kernel'); return;
       case 'concurrency': save(d => { d.solution = fullConcurrency(exactSolution(d)); }); setTab('helpers'); return;

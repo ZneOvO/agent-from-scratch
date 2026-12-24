@@ -1,4 +1,4 @@
-// 只给测试用的会话关卡：第九关的规矩，再加上 Tool Use 2.2.0（帮手卡在它的设置里）和“派活”工具。
+// 只给测试用的会话关卡：第九关的规矩，再加上 Tool Use 2.2.0（帮手卡在它的设置里）和“派发子代理”工具。
 // 第十关的关卡定义是第 4 步的事；这一关只用来证明页面控制、存储、引擎和派活工具连起来能跑通、能存好。
 import type { LevelManifest, Roster, SolutionSpec } from '@agent-learning/contracts';
 import { DELEGATE_TOOL, DELEGATE_TOOL_VERSION, TOOL_USE_DELEGATE_VERSION } from '@agent-learning/contracts';
@@ -13,7 +13,7 @@ const rules: typeof codingDefinition.rules = (round, maxModelCalls, solution, bu
   const base = codingDefinition.rules(round, maxModelCalls, solution, budgetPolicy);
   return { ...base, availableCapabilities: [...base.availableCapabilities, ref('tools.execute', TOOL_USE_DELEGATE_VERSION)], allowedTools: [...base.allowedTools ?? [], ref(DELEGATE_TOOL, DELEGATE_TOOL_VERSION)] };
 };
-/** 第九关走到第 round 轮的方案，换上 Tool Use 2.2.0、加上“派活”，帮手是 roster。 */
+/** 第九关走到第 round 轮的方案，换上 Tool Use 2.2.0、加上“派发子代理”，帮手是 roster。 */
 export function withHelpers(passed: SolutionSpec, roster: Roster): SolutionSpec {
   return withRosterSettings(withDelegateTool(withDelegateToolUse(passed), true), roster);
 }

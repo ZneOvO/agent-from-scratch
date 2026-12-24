@@ -1,11 +1,11 @@
-// 第十关：读写帮手卡（存在 Tool Use 2.2.0 的设置里）、把 Tool Use 换成 2.2.0、加上“派活”工具，
+// 第十关：读写帮手卡（存在 Tool Use 2.2.0 的设置里）、把 Tool Use 换成 2.2.0、加上“派发子代理”工具，
 // 再把运行里站长在帮手的确认卡上点的“以后都允许”写回那张帮手卡。帮手页、会话页、参考答案和交付体检都用这里。
 // 帮手怎么干活在运行引擎里，权限怎么叠在 contracts 的 stackedPermission。细案见 docs/plans/browser-only/level-10-spec.md 第七节。
 import { DEFAULT_PERMISSION_SETTINGS, DELEGATE_DECLARATION, DELEGATE_TOOL, DELEGATE_TOOL_VERSION, EMPTY_ROSTER, PERMISSION_LIMITS, RosterSchema, rosterKeyProblems, SolutionSpecSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION } from '@agent-learning/contracts';
 import type { FlowSpec, HelperCard, HelperRuleAddition, JsonSchema, NodeSpec, PermissionRule, PermissionSettings, Roster, SolutionSpec } from '@agent-learning/contracts';
 
 interface Flowing { agents: readonly { flow: { nodes: readonly NodeSpec[] } }[] }
-/** 方案里“派活”工具的连接名。 */
+/** 方案里“派发子代理”工具的连接名。 */
 export const DELEGATE_BINDING = 'delegate';
 const toolList = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const named = (tool: string) => (item: unknown) => !!item && typeof item === 'object' && (Reflect.get(item, 'function') as { name?: unknown } | undefined)?.name === tool;
@@ -22,7 +22,7 @@ export interface RosterPlacement {
   roster: Roster;
   /** 设置写坏了（手改了方案）。 */
   invalid: boolean;
-  /** 她自己能用的工具（不算“派活”）：给帮手的只能从这里挑。 */
+  /** 她自己能用的工具（不算“派发子代理”）：给帮手的只能从这里挑。 */
   tools: string[];
 }
 
@@ -83,12 +83,12 @@ function declarationHolders(flow: FlowSpec): NodeSpec[] {
   const define = flow.nodes.filter(item => item.kind === 'tools.define');
   return define.length ? define : flow.nodes.filter(item => item.kind === 'llm.call' && toolList(item.config.tools).length > 0);
 }
-/** “执行工具”里有没有勾上“派活”。 */
+/** “执行工具”里有没有勾上“派发子代理”。 */
 export function delegateToolEnabled(solution: SolutionSpec): boolean {
   const run = executors(solution.agents[0]!.flow);
   return run.length > 0 && solution.bindings.some(item => item.kind === 'tool' && item.tool === DELEGATE_TOOL) && run.every(item => toolList(item.config.bindings).some(binding => bindingName(binding) === DELEGATE_TOOL));
 }
-/** 写好“派活”的定义并勾上，或者一起去掉。定义照方案里写的；还没写就用示例的。 */
+/** 写好“派发子代理”的定义并勾上，或者一起去掉。定义照方案里写的；还没写就用示例的。 */
 export function withDelegateTool(source: SolutionSpec, on: boolean): SolutionSpec {
   const next = structuredClone(source), flow = next.agents[0]!.flow;
   const written = declarationHolders(source.agents[0]!.flow).flatMap(holder => toolList(holder.config.tools)).find(named(DELEGATE_TOOL));

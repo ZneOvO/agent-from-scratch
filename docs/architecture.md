@@ -47,7 +47,7 @@
 - **控制只有一份。** `apps/web/src/local-backend/session-control.ts` 的 `SessionControl` 管会话、输入、运行、存盘和刷新恢复。页面直接调用它，中间没有接口和确认协议。
 - **先存盘，再往下走。** 每次改动先写 IndexedDB，写成功才算数。运行里存不下，就停止这次运行，留着等学习者重试。
 - **同一时间只有一次运行**，几个会话关卡、几个标签页都算在一起，靠库里的一行占用标记和 Web Locks。
-- **一次运行里可以有几个 Agent（第十关起）。** 帮手卡存在 Tool Use 2.2.0 自己的设置里。编译时把帮手的名单接到“派活”（`delegate`）的用途后面，方案里存的还是学习者写的那句（`packages/authoring/src/compiler.ts` 的 `withHelperList`）。她回复里的 `delegate` 请求由运行引擎（`packages/runtime/src/runtime.ts`）处理：按帮手卡起一个帮手，帮手有自己的消息、工牌、次数和上下文，跑平台写好的标准循环，办完把交回的话放回那次派活的结果里。几个帮手排队或同时干，共用这次运行的总次数，最后 2 次留给她；帮手的权限叠在她的权限后面，两道取严的。能用的工具里有项目工具的帮手在工作副本里改（`packages/integrations/src/working-copies.ts`），交回时一个文件一个文件三方合并，一处合不上这个帮手的改动一处也不合。帮手的调用记录带 `helper-` 开头的 agentId，和她的分开算。
+- **一次运行里可以有几个 Agent（第十关起）。** 帮手卡存在 Tool Use 2.2.0 自己的设置里。编译时把帮手的名单接到“派发子代理”（`delegate`）的用途后面，方案里存的还是学习者写的那句（`packages/authoring/src/compiler.ts` 的 `withHelperList`）。她回复里的 `delegate` 请求由运行引擎（`packages/runtime/src/runtime.ts`）处理：按帮手卡起一个帮手，帮手有自己的消息、工牌、次数和上下文，跑平台写好的标准循环，办完把交回的话放回那次派活的结果里。几个帮手排队或同时干，共用这次运行的总次数，最后 2 次留给她；帮手的权限叠在她的权限后面，两道取严的。能用的工具里有项目工具的帮手在工作副本里改（`packages/integrations/src/working-copies.ts`），交回时一个文件一个文件三方合并，一处合不上这个帮手的改动一处也不合。帮手的调用记录带 `helper-` 开头的 agentId，和她的分开算。
 
 怎么加一关，见 [levels 的 README](../packages/levels/README.md)。
 

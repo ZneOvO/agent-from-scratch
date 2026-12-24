@@ -33,7 +33,7 @@ export const helperReports = (archive: SessionArchive): RunReport[] => archive.r
 /** 工具在页面上的中文名。 */
 export const TOOL_LABEL: Readonly<Record<string, string>> = Object.freeze({
   read_webpage: '读网页', read_skill: '读手册', remember: '记下', revise: '改一条', forget: '划掉',
-  list_files: '看文件列表', read_file: '读文件', run_tests: '跑测试', edit_file: '改文件', delete_file: '删文件', [DELEGATE_TOOL]: '派活',
+  list_files: '看文件列表', read_file: '读文件', run_tests: '跑测试', edit_file: '改文件', delete_file: '删文件', [DELEGATE_TOOL]: '派发子代理',
 });
 export const toolLabel = (tool: string) => TOOL_LABEL[tool] ?? tool;
 /** 时间线上一行的名字。同一个帮手这趟派了第二次（重派），后面写“第 2 次”。 */

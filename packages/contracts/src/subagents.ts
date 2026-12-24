@@ -1,7 +1,7 @@
 // 第十关的帮手（子 Agent）：帮手卡、派活工具、交回的结果。细案第六、七节，后来改的看 later-levels-spec.md 第十关。
 // 帮手不放进 Program.agents：帮手卡和“同时几个”存在 Tool Use 2.2.0 自己的设置里（组件设置算在方案身份里），不用接线。
 // 派活时由运行引擎开一个子实例，跑平台的标准循环（第四关那张图）。学习者不搭帮手的图，所以帮手没有自己的 flow。
-// 她怎么知道有哪些帮手：平台把名单接在“派活”这个工具的说明后面，发给模型的工具定义里就有（delegateDescription）。
+// 她怎么知道有哪些帮手：平台把名单接在“派发子代理”这个工具的说明后面，发给模型的工具定义里就有（delegateDescription）。
 // 这里只放格式和规则：帮手卡怎么检查、名单怎么写进说明、派活工具的参数、交回的结果和错误码。
 // 批次里怎么派、次数怎么扣、权限怎么叠，在 runtime 的批次处理里。
 import { z } from 'zod';
@@ -70,14 +70,14 @@ export function rosterKeyProblems(roster: Roster, toolNames: readonly string[]):
   return roster.helpers.flatMap(card => card.keys.filter(key => !toolNames.includes(key)).map(key => ({ helper: card.name, key, message: `帮手「${card.name}」能用的工具里有 ${key}，可她自己没有这样工具。` })));
 }
 
-// ---- 名单写进“派活”的说明 ----
+// ---- 名单写进“派发子代理”的说明 ----
 
 export const HELPERS_INTRO = '能派的帮手：';
 /** 名单那几行：每个帮手一行，名字和什么时候找它。一个帮手也没有就是空的。 */
 export function helpersText(helpers: readonly Pick<HelperCard, 'name' | 'when'>[]): string {
   return helpers.length ? [HELPERS_INTRO, ...helpers.map(card => `- ${card.name}：${card.when}`)].join('\n') : '';
 }
-/** 发给模型的“派活”说明：学习者写的用途，后面接上名单。编译方案时接，方案里存的还是学习者写的那句。 */
+/** 发给模型的“派发子代理”说明：学习者写的用途，后面接上名单。编译方案时接，方案里存的还是学习者写的那句。 */
 export const delegateDescription = (description: string | undefined, helpers: readonly Pick<HelperCard, 'name' | 'when'>[]): string => [description ?? '', helpersText(helpers)].filter(part => part !== '').join('\n\n');
 
 // ---- 派活工具 ----
@@ -92,7 +92,11 @@ export const DELEGATE_PARAMETERS: Readonly<JsonSchema> = Object.freeze<JsonSchem
   required: ['helper', 'task'],
   additionalProperties: false,
 });
-export const DELEGATE_DESCRIPTION = '把一件活交给一个帮手。帮手看不到你和站长之前的对话，派活单上要写清楚读什么、要什么结果。几件互不相干的活，在同一次回复里一起派，等都交回了再往下。帮手交回“没办成”时，可以重派一次；还不成，就照实说缺了什么。';
+/**
+ * 第一句以后先说什么时候该派。只写能派、不写什么时候派，真的模型会自己把三本都读了，读到放不下（later-levels-tasks.md 第七节丙1）。
+ * 换说法以前先用真的模型试几次：演示的回复是预设好的，看不出来。
+ */
+export const DELEGATE_DESCRIPTION = '把一件活交给一个帮手。动手以前先看这里：站长一次交代了好几件互不相干的活，或者要读两份以上的资料，就不要自己读、自己做。看看名单里谁合适，一件派一个帮手，在同一次回复里一起派，等都交回了再汇总。帮手有自己的上下文，它读的东西不占你的，只把结果交回来。帮手看不到你和站长之前的对话，派活单上要写清楚读什么、要什么结果。帮手交回“没办成”时，可以重派一次；还不成，就照实说缺了什么，不要自己去读。';
 export const DELEGATE_DECLARATION: Readonly<ToolDeclaration> = Object.freeze({ type: 'function', function: { name: DELEGATE_TOOL, description: DELEGATE_DESCRIPTION, parameters: structuredClone(DELEGATE_PARAMETERS) } });
 
 /** 派活请求的参数。运行引擎自己读（不靠工具的 schema 校验），这样派活单太长、记忆太多能回各自的错误码。 */

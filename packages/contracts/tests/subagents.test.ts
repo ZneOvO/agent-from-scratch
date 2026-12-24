@@ -1,4 +1,4 @@
-// 第十关的帮手：帮手卡的上限和不能给的工具、名单接在“派活”说明后面的样子、派活单怎么读、帮手开头的消息、交回的格式、两道权限怎么叠。
+// 第十关的帮手：帮手卡的上限和不能给的工具、名单接在“派发子代理”说明后面的样子、派活单怎么读、帮手开头的消息、交回的格式、两道权限怎么叠。
 import { describe, expect, it } from 'vitest';
 import {
   DELEGATE_DESCRIPTION, delegateArguments, delegateDescription, HelperCardSchema, HelperCopySchema, helperActionText, helperMergeText, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages, helperOffersAlwaysAllow, helperPermissionQuestion,
@@ -31,7 +31,10 @@ describe('帮手卡和名单', () => {
     expect(rosterKeyProblems(roster, ['read_file', 'delegate'])).toEqual([{ helper: '读意见簿的', key: 'edit_file', message: '帮手「读意见簿的」能用的工具里有 edit_file，可她自己没有这样工具。' }]);
     expect(rosterKeyProblems(roster, ['read_file', 'edit_file'])).toEqual([]);
   });
-  it('名单接在“派活”的说明后面：每个帮手一行，名字和什么时候找它；还没有帮手就不接', () => {
+  it('说明里写着什么时候该派、没办成怎么办：照用真的模型试过的那段，一个字不差', () => {
+    expect(DELEGATE_DESCRIPTION).toBe('把一件活交给一个帮手。动手以前先看这里：站长一次交代了好几件互不相干的活，或者要读两份以上的资料，就不要自己读、自己做。看看名单里谁合适，一件派一个帮手，在同一次回复里一起派，等都交回了再汇总。帮手有自己的上下文，它读的东西不占你的，只把结果交回来。帮手看不到你和站长之前的对话，派活单上要写清楚读什么、要什么结果。帮手交回“没办成”时，可以重派一次；还不成，就照实说缺了什么，不要自己去读。');
+  });
+  it('名单接在“派发子代理”的说明后面：每个帮手一行，名字和什么时候找它；还没有帮手就不接', () => {
     const helpers = [card(), card({ name: '查账的', when: '要对账的时候' })];
     expect(helpersText(helpers)).toBe('能派的帮手：\n- 读意见簿的：要读意见簿的时候\n- 查账的：要对账的时候');
     expect(delegateDescription(DELEGATE_DESCRIPTION, helpers)).toBe(`${DELEGATE_DESCRIPTION}\n\n${helpersText(helpers)}`);

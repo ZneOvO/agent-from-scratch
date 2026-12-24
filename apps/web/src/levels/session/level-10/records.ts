@@ -142,7 +142,7 @@ export function togetherRunSaid(report: RunReport, before: RunReport | null): st
 /** 任务 2 还没完成时的“卡住了”：她每次回复只派了一张，或者“同时几个”还是 1。 */
 export function togetherTrouble(archive: SessionArchive, report: RunReport): string | null {
   const helpers = report.helpers ?? [];
-  if (oneSlipPerReply(helpers)) return '这次她每次回复只派了一张，帮手还是一个接一个。点开“派活”的说明看那句“几件互不相干的活，在同一次回复里一起派”，也可以在系统提示里再说一遍。';
+  if (oneSlipPerReply(helpers)) return '这次她每次回复只派了一张，帮手还是一个接一个。点开“派发子代理”的说明看那句“一件派一个帮手，在同一次回复里一起派”，也可以在系统提示里再说一遍。';
   if (helpers.length > 1 && concurrencyOf(archive, report.runId) === 1) return '“同时几个”还是 1：一次回复里派了几张，也只能一个接一个去。到“帮手”页改成 3。';
   return null;
 }

@@ -2,8 +2,8 @@
 // 认得的只有第十关的四封信，和这里自己写出去的派活单（帮手的第一条 user 消息就是派活单，前面是它卡上的工牌）。
 // 回什么只看这次真正发来的消息：声明了哪些工具（帮手的只有它卡上给的），前面的请求回来的是什么：读到了没有，
 // 帮手交回“办完”还是“没办成”，被她的权限或帮手的权限拒绝、站长拒绝，测试过没过。
-// 所以没有“派活”她就自己一本一本读，上下文真的会放不下；卡上“最多叫它几次”太少，帮手真的交回“没办成”；“同时几个”决定帮手是不是一起干活。
-// 有哪些帮手，她从“派活”这个工具的说明里看。帮手真在运行引擎里干活，时间线、上下文和次数都是真记录，副本真的合并，权限真判（细案第十二节）。
+// 所以没有“派发子代理”她就自己一本一本读，上下文真的会放不下；卡上“最多叫它几次”太少，帮手真的交回“没办成”；“同时几个”决定帮手是不是一起干活。
+// 有哪些帮手，她从“派发子代理”这个工具的说明里看。帮手真在运行引擎里干活，时间线、上下文和次数都是真记录，副本真的合并，权限真判（细案第十二节）。
 import { DELEGATE_ERROR, DELEGATE_TOOL, estimateMessageTokens, estimateTextTokens, HELPERS_INTRO, PERMISSION_ERROR } from '@agent-learning/contracts';
 import type { HelperCard, JsonObject, Message } from '@agent-learning/contracts';
 import type { ReplayReply, ReplayRequest, ReplayToolCall } from '../../../../packages/integrations/src/replay';
@@ -90,9 +90,9 @@ function lineOf(source: Done | undefined, needle: string): number | null {
   return number ? Number(number) : index + 1;
 }
 
-// ---- 有哪些帮手：她从“派活”的说明里看到的那几行 ----
+// ---- 有哪些帮手：她从“派发子代理”的说明里看到的那几行 ----
 
-/** “派活”的说明最后那几行“- 名字：什么时候找它”。没有这个工具、一张帮手卡也没写就没有。 */
+/** “派发子代理”的说明最后那几行“- 名字：什么时候找它”。没有这个工具、一张帮手卡也没写就没有。 */
 function helperCards(request: ReplayRequest): { name: string; when: string }[] {
   const tool = request.tools.map(item => object(object(item)?.function)).find(item => item?.name === DELEGATE_TOOL), said = typeof tool?.description === 'string' ? tool.description : '', at = said.lastIndexOf(HELPERS_INTRO);
   if (at < 0) return [];
@@ -133,10 +133,10 @@ function books(request: ReplayRequest, declared: ReadonlySet<string>, done: read
   const reader = helperName(request, HELPER_EXAMPLES.reader, card => card.when.includes('读'));
   // 能派活：三本互不相干，在同一次回复里一起派出去。
   if (canDelegate && !done.some(item => item.name === DELEGATE_TOOL || item.name === 'read_webpage')) return { toolCalls: states.map(book => delegate(reader, bookSlip(book.slug))) };
-  // 交回“没办成”的，照“派活”的说明重派一次，重派的也在同一次回复里。
+  // 交回“没办成”的，照“派发子代理”的说明重派一次，重派的也在同一次回复里。
   const again = states.filter(book => !resolved(book) && book.started.length === 1 && book.failed.length === 1);
   if (canDelegate && again.length) return { toolCalls: again.map(book => delegate(helperOf(book.failed[0]!) || reader, bookSlip(book.slug))) };
-  // 派不了活（没有“派活”，还没有帮手，名字不对）就自己读，一本一本读：读进来的每一页都进她的上下文。
+  // 派不了活（没有“派发子代理”，还没有帮手，名字不对）就自己读，一本一本读：读进来的每一页都进她的上下文。
   const mine = states.find(book => !resolved(book) && !book.selfFailed && book.started.length === 0 && book.slips.every(setupRefused));
   if (canRead && mine) return { toolCalls: [call('read_webpage', { url: YEAR_END_MATERIALS[mine.slug].url })] };
   return { text: booksAnswer(states, urgent) };
@@ -167,7 +167,7 @@ function partOf(task: string, letter: Letter): Part | null {
   return found ?? (task.includes(FEES_FILE) ? 'fees' : task.includes(REPORT_FILE) ? 'report' : null);
 }
 function split(request: ReplayRequest, declared: ReadonlySet<string>, done: readonly Done[], letter: Letter): ReplayReply {
-  if (!declared.has(DELEGATE_TOOL)) return { text: '我手上没有派活的工具，这两处没法分给两个帮手同时修。要分头修，得先在“工具定义”里加上“派活”。' };
+  if (!declared.has(DELEGATE_TOOL)) return { text: '我手上没有派活的工具，这两处没法分给两个帮手同时修。要分头修，得先在“工具定义”里加上“派发子代理”。' };
   const names: Record<Part, string> = {
     fees: helperName(request, HELPER_EXAMPLES.fees, card => card.when.includes(FEES_FILE) || card.name.includes('保管费')),
     report: helperName(request, HELPER_EXAMPLES.report, card => card.when.includes(REPORT_FILE) || card.name.includes('周报')),

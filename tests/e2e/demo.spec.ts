@@ -380,7 +380,7 @@ test('第十关演示：不用先过第九关，一路点“帮我做这一步�
   }
   // 导入：照上一关的方案，她自己一本一本读，读到第三本上下文满了。
   await helpThrough(page);
-  // 招一个帮手：帮手页写「读书的」，在“工具定义”里加上“派活”，三本派出去。
+  // 招一个帮手：帮手页写「读书的」，在“工具定义”里加上“派发子代理”，三本派出去。
   await nextSessionTask(page, '招一个帮手'); await helpThrough(page);
   // 一起派出去：“同时几个”改成 3，三个帮手同时读。
   await nextSessionTask(page, '一起派出去'); await helpThrough(page);

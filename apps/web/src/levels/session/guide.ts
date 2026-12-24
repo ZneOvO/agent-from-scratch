@@ -51,7 +51,7 @@ export type SessionHelp =
   | { readonly does: 'deliver' } | { readonly does: 'finish' }
   // 第九关：权限页挂示例规则、换档位（步骤还要预演的，挂好以后再点就替他试）；项目页恢复底稿；确认卡上替您点“拒绝”。
   | { readonly does: 'rule' } | { readonly does: 'mode' } | { readonly does: 'restore' } | { readonly does: 'refuse' }
-  // 第十关：帮手页“填入示例”再保存（fix 是插步“先填回示例”：名字一样的卡换回示例，另有能改文件的卡删掉）；“派活”填示例、保存、勾上；
+  // 第十关：帮手页“填入示例”再保存（fix 是插步“先填回示例”：名字一样的卡换回示例，另有能改文件的卡删掉）；“派发子代理”填示例、保存、勾上；
   // “同时几个”改成 3；「读书的」的“最多叫它几次”改成 calls 再保存，有 then 就紧接着做它（同一下）；跑一次，帮手一干活就点“停止”；确认卡上替您点“只允许这一次”。
   | { readonly does: 'helpers'; readonly fix?: true } | { readonly does: 'delegate' } | { readonly does: 'concurrency' }
   | { readonly does: 'calls'; readonly calls: number; readonly then?: SessionHelp }
