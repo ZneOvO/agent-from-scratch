@@ -34,7 +34,7 @@
 | `src/session-context.ts` | 上下文管理与压缩：`CONTEXT_BOUNDS`、`CONTEXT_ERROR`、压缩记录 `CompactionRecord`、用量 `ContextUsage`、上下文存档 `SessionContextArchive`、接口 `SessionContextPort`；纯函数 `sessionContextView`（拼出现在的上下文）、`applyCompaction`、`overThreshold`、`estimateTextTokens` |
 | `src/memory.ts` | 记忆（第八关起用）：`MEMORY_LIMITS`、`MemoryBookSchema`（整个本子）、`MemoryEntrySchema`、`MemorySourceSchema`、`MEMORY_TOOLS`、三个工具的参数、`MEMORY_ERROR`、`MemoryToolResultSchema`；纯函数 `applyMemoryAction`（记、改、划、清空怎么算）、`quoteInMessage`（原话核对）、`looksLikeCredential`、`memoryNotes`、`memoryText` 和 `withMemory`（“记忆”组件接上去的写法）、`memoryNotesIn`（反过来认一次请求带了哪几条）；`MemoryAccess`（一次运行里三个工具用的接口） |
 | `src/skill.ts` | Skill（第七关起用）：`SkillSchema`、`SKILL_LIMITS`、`SKILL_ISSUE`、`SKILL_NOTICE`；纯函数 `parseSkillFile`（读一份 `SKILL.md`，不用 YAML 库）、`formatSkillFile`（写回去）、`checkSkill`、`checkSkillList`、`skillNotices`、`tidySkill`。运行时用的：`SkillSnapshotSchema`（一次运行存下的可用列表）、`skillListText` 和 `withSkillList`（清单的写法）、`READ_SKILL_TOOL`、`SkillReadResultSchema`、`SKILL_READ_ERROR`、`skillBodyReadable` |
-| `src/canvas.ts` | 第 1–4 关画布：`CanvasGraph`、`CanvasEditorState`、`TeachingComponent`、`MethodRevision`、`RunReceipt`、`CanvasCompletion`、`CanvasDraft`、`CanvasSourceMap`、`ExecutionEvidence` |
+| `src/canvas.ts` | 第 1–4 关画布：`CanvasGraph`、`CanvasEditorState`、收在一起的几样 `EditorGroup`（四个模块 `MODULE_KINDS` 也是它，写了 `module`；只接了一头的线记在 `segments`）、`TeachingComponent`、`MethodRevision`、`RunReceipt`、`CanvasCompletion`、`CanvasDraft`、`CanvasSourceMap`、`ExecutionEvidence` |
 | `src/output-budget.ts` | 输出 token 预算：`NEW_MODEL_OUTPUT_TOKENS`、新旧预算策略 id、`canvasOutputBudget` |
 | `src/wire-messages.ts` | `toWireMessages`、`serializeWireMessages`、`measureContextCodePoints` |
 | `src/connection-target.ts` | `ConnectionScope`、`ConnectionTarget` |
