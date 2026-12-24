@@ -1,4 +1,4 @@
-// 第九关的定义：Tool Use 换新版本、权限设置怎么放、留哪几条线、五个工具怎么加、上限、每轮怎样算做完。
+// 第九关的定义：Tool Use 换新版本、权限策略怎么放、留哪几条线、五个工具怎么加、上限、每轮怎样算做完。
 // 前几关有两种写法带进来：第四关画布上搭的工具循环，和老的固定循环。两种都要能走完五轮。
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PERMISSION_SETTINGS, PERMISSION_EXAMPLE_RULE, PROJECT_TOOL_DECLARATIONS, PROJECT_TOOL_NAMES, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION } from '@agent-learning/contracts';
@@ -56,7 +56,7 @@ describe.each(SHAPES)('第九关的接线（%s）', (_name, passed) => {
     expect(compiles(first, 1).ok).toBe(true); expect(compiles(second, 2).ok).toBe(true);
     expect(advanceCodingSolution(second, 2)).toEqual(second);
   });
-  it('任务 3 起组件箱里有一张“权限设置”，方案自己不多；拿出来是完全放行，只给数据，不上执行线', () => {
+  it('任务 3 起组件箱里有一张“权限策略”，方案自己不多；拿出来是完全放行，只给数据，不上执行线', () => {
     const second = codingReference(codingDefinition.inherits.start(passed()), 2);
     expect([1, 2, 3, 5].map(codingShelf)).toEqual([{}, {}, { 'tools.permissions': 1 }, { 'tools.permissions': 1 }]);
     expect(advanceCodingSolution(second, 3)).toEqual(second);
@@ -78,7 +78,7 @@ describe.each(SHAPES)('第九关的接线（%s）', (_name, passed) => {
     expect(flow(wired).edges).toEqual(flow(second).edges); expect(guardSteps(flow(wired))).toEqual({ guard: true });
     expect(roundOfSolution(codingDefinition, wired)).toBe(5); expect(applyGuardStep(wired)).toEqual(wired);
   });
-  it('画布上有两张“权限设置”时认接着的那张；一个 Tool Use 漏了没接，就不算接好', () => {
+  it('画布上有两张“权限策略”时认接着的那张；一个 Tool Use 漏了没接，就不算接好', () => {
     const wired = applyGuardStep(codingReference(codingDefinition.inherits.start(passed()), 2)), spare = structuredClone(wired);
     flow(spare).nodes.unshift(newSessionCard(flow(spare), 'tools.permissions', 'spare'));
     expect(permissionPlacement(spare).nodeId).toBe('permissions'); expect(guardSteps(flow(spare)).guard).toBe(true);

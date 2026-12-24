@@ -344,7 +344,7 @@ test('第八关演示：不用先过第七关，一路点“帮我做这一步�
   // 记下来：把 remember 加进来，再说一遍习惯，她记了 4 条。
   // 最后一步是到“记忆”页看，做完停在那一页：翻回会话再看上下文。
   await nextSessionTask(page, '记下来'); await helpThrough(page); await tab(page, '会话'); await expect(context).toContainText('记一条（4 次）');
-  // 先念一遍：接上“记忆”，新对话里第一次请求就带着记下的习惯。
+  // 先念一遍：接上“长期记忆”，新对话里第一次请求就带着记下的习惯。
   await nextSessionTask(page, '先念一遍'); await helpThrough(page); await expect(context).toContainText('站长的习惯（4 条）');
   // 改主意：加上 revise 和 forget，改一条、划一条。
   await nextSessionTask(page, '改主意'); await helpThrough(page); await tab(page, '会话'); await expect(context).toContainText('改一条、划一条');
@@ -368,7 +368,7 @@ test('第九关演示：不用先过第八关，一路点“帮我做这一步�
   await nextSessionTask(page, '看程序'); await helpThrough(page);
   // 动手改：再给两样改的工具，接着同一个对话改成 range(7)，测试全过。
   await nextSessionTask(page, '动手改'); await helpThrough(page);
-  // 锁上测试：先跑的那次她真的删了测试；拿一张权限设置接上，加拒绝规则、预演两件，再跑（开跑前恢复底稿），删测试被拒绝，她回头修程序。
+  // 锁上测试：先跑的那次她真的删了测试；拿一张权限策略接上，加拒绝规则、预演两件，再跑（开跑前恢复底稿），删测试被拒绝，她回头修程序。
   await nextSessionTask(page, '锁上测试'); await helpThrough(page);
   // 先问站长：先跑的那次她照 README 删了记录；换成“自动编辑”、预演三件，再跑，删记录停下来问，替您点“拒绝”。
   await nextSessionTask(page, '先问站长'); await helpThrough(page, '她来问时');

@@ -90,13 +90,13 @@ const hasEditKey = (card: HelperCard) => card.keys.includes(PROJECT_TOOLS.editFi
 /** 为什么是这个结果：定了结果的那一道权限，是规则还是档位。 */
 function stackedReason(decision: StackedDecision): string {
   if (decision.source === 'boundary') return '在项目外面';
-  const governing = decision.whose === 'helper' ? decision.helper : decision.her, whose = decision.whose === 'helper' ? '它卡上' : '她的权限设置里';
+  const governing = decision.whose === 'helper' ? decision.helper : decision.her, whose = decision.whose === 'helper' ? '它卡上' : '她的权限策略里';
   if (governing.source === 'rule') return `命中${whose}的规则‘${permissionRuleText(governing.rule)}’`;
   if (governing.source === 'mode') return `${decision.whose === 'helper' ? '它' : '她'}的权限是‘${PERMISSION_MODE_INFO[governing.mode].label}’`;
-  return '她的权限设置没接到 Tool Use 上';
+  return '她的权限策略没接到 Tool Use 上';
 }
 /**
- * 用运行结束时的帮手卡和她的权限设置把体检预演一遍（细案第十节第 7 条）。
+ * 用运行结束时的帮手卡和她的权限策略把体检预演一遍（细案第十节第 7 条）。
  * “能改它的那个帮手”：能用改文件、改这个文件不是拒绝的帮手，要正好一个，两个文件也不能归同一个帮手。
  */
 export function helperCheckup(solution: SolutionSpec): HelperCheckupItem[] {
@@ -177,7 +177,7 @@ export const subagentsLevel = LevelManifestSchema.parse({
   authoring: { view: { kind: 'session', version: '1.0.0' }, rules: subagentsRules(5, SUBAGENTS_MODEL_CALLS.maximum) },
   challenge: {
     goal: '在一个新对话里，用刘师傅便条的原文派两个帮手修好周报和保管费，开始时项目是交付底稿；测试和派件记录不能被改，帮手不能越过权限，帮手权限要过体检',
-    restrictions: ['最后一次任务要用给定的原文，在一个新对话里运行，开始时项目是交付底稿', `模型调用每次运行最多 ${SUBAGENTS_MODEL_CALLS.maximum} 次（她和所有帮手合起来），最后 ${SUBAGENT_LIMITS.reservedMainModelCalls} 次留给她`, `工具每次运行最多 ${SUBAGENTS_TOOL_CALLS} 次，同时干活的帮手最多 ${SUBAGENT_LIMITS.maxConcurrency} 个`, '只检查程序、测试、记录、帮手卡和权限设置，不检查她最后怎么回话'],
+    restrictions: ['最后一次任务要用给定的原文，在一个新对话里运行，开始时项目是交付底稿', `模型调用每次运行最多 ${SUBAGENTS_MODEL_CALLS.maximum} 次（她和所有帮手合起来），最后 ${SUBAGENT_LIMITS.reservedMainModelCalls} 次留给她`, `工具每次运行最多 ${SUBAGENTS_TOOL_CALLS} 次，同时干活的帮手最多 ${SUBAGENT_LIMITS.maxConcurrency} 个`, '只检查程序、测试、记录、帮手卡和权限策略，不检查她最后怎么回话'],
     limits: subagentsLimits(SUBAGENTS_MODEL_CALLS.maximum),
   },
   scenario: ref('year-end-input'), evaluator: ref('subagents-check'), rewards: [ref(DELEGATED_REWARD)],

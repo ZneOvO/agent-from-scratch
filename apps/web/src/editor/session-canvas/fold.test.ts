@@ -83,7 +83,7 @@ it('从组件箱新拿一张 LLM Call：用的是主流程那张的模型和回�
 it('带组去第六关的老接线页：组里的“循环历史”展开成那几块', () => {
   expect(unfoldGroups(reference(5), [{ id: 'g', name: '一圈', nodeIds: ['call', 'history'], collapsed: true }])).toEqual([{ id: 'g', name: '一圈', nodeIds: ['call', 'history/init', 'history/update', 'history/empty', 'history'], collapsed: true }]);
 });
-it('第六关改过的压缩要求和阈值，删了再撤销还是改过的；换上摘要、检查用量新拿一张也写得回去', () => {
+it('第六关改过的压缩要求和阈值，删了再撤销还是改过的；应用摘要、检查用量新拿一张也写得回去', () => {
   const solution = contextReference(reference(5), 4), node = flow(solution).nodes.find(item => item.kind === 'context.split')!; node.config = { ...node.config, instructions: '只留要求', keepRecentTokens: 800 };
   const graph = foldSession(solution), gone = unfoldSession(solution, { ...graph, nodes: graph.nodes.filter(item => item.id !== node.id), edges: graph.edges.filter(edge => edge.from.nodeId !== node.id && edge.to.nodeId !== node.id) }); expect(flow(gone as SolutionSpec).nodes.some(item => item.id === node.id)).toBe(false);
   expect(flow(unfoldSession(gone, graph) as SolutionSpec).nodes.find(item => item.id === node.id)!.config).toEqual(node.config);

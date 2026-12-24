@@ -42,7 +42,7 @@ describe('primitive capability boundary', () => {
     expect((await registration.execute!({}, {}, withList)).outputs).toEqual({ system: skillListText(skills) });
     await expect(registration.execute!({}, { system: '你是驿站的员工。' }, context)).rejects.toMatchObject({ diagnostic: { code: 'SKILLS_UNAVAILABLE', source: 'configuration' } });
   });
-  it('第八关的记忆：系统提示进、系统提示出，没有设置；每次都读现在的有效记录', async () => {
+  it('第八关的长期记忆：系统提示进、系统提示出，没有设置；每次都读现在的有效记录', async () => {
     const definition = registry.listDefinitions().find(item => item.id === 'memory.notes')!;
     expect([definition.version, definition.kind, definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`), definition.outputs.map(port => `${port.name}:${port.dataType}`), definition.exits, definition.presentation.fields]).toEqual(['1.0.0', 'primitive', ['system:string:false'], ['system:string'], ['next'], []]);
     const registration = registry.getRegistration('memory.notes', '1.0.0')!, { context } = controlledContext();
@@ -113,7 +113,7 @@ describe('primitive capability boundary', () => {
 });
 
 describe('第九关的门禁组件', () => {
-  it('权限设置：没有输入，交出一份设置；默认完全放行，规则写法不对就不收', async () => {
+  it('权限策略：没有输入，交出一份设置；默认完全放行，规则写法不对就不收', async () => {
     const definition = registry.listDefinitions().find(item => item.id === 'tools.permissions')!;
     expect([definition.version, definition.kind, definition.inputs, definition.outputs.map(port => `${port.name}:${port.dataType}:${port.required}`), definition.exits, definition.presentation.fields.map(field => field.label)]).toEqual(['1.0.0', 'primitive', [], ['permissions:json:true'], ['next'], ['档位', '规则']]);
     const registration = registry.getRegistration('tools.permissions', '1.0.0')!;

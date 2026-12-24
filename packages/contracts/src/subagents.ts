@@ -241,7 +241,7 @@ export const helperRuleAdditions = (helpers: readonly HelperRun[]): HelperRuleAd
 const STRICTNESS: Readonly<Record<PermissionEffect, number>> = Object.freeze({ deny: 3, ask: 2, allow: 1 });
 /**
  * 帮手的一个请求：先查她的权限，再过帮手卡上的，取更严的（拒绝 > 询问 > 允许）。
- * 平台边界在两道之前就挡（交给项目工具回 OUTSIDE_PROJECT）。她没接权限设置，她那道只有平台边界。
+ * 平台边界在两道之前就挡（交给项目工具回 OUTSIDE_PROJECT）。她没接权限策略，她那道只有平台边界。
  * whose：定了结果的是哪一道。两道一样严时算她的：那样改帮手卡也改不了结果。
  */
 export type StackedDecision =

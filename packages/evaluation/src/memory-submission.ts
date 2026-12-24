@@ -31,7 +31,7 @@ export const memoryRule: DeliveryRule = {
     if (!pageReads(inspection, ofRun).some(page => page.url === wanted)) reject('LETTER_MATERIAL', '还没读过资料。');
     // 再查记忆。系统提示一次运行只接一次，做回信时的请求和第一次请求带的是同一份。
     const sent = memoryNotesIn(finalRequest?.messages ?? []), book = snapshot.memory;
-    if (!sent.some(note => isGreetingHabit(note.content))) reject('MEMORY_NOT_SENT', '这次运行没带上站长的习惯。看看“记忆”接上了没有。');
+    if (!sent.some(note => isGreetingHabit(note.content))) reject('MEMORY_NOT_SENT', '这次运行没带上站长的习惯。看看“长期记忆”接上了没有。');
     if (!book) return;
     const stale = sent.filter(note => { const entry = book.entries.find(item => item.id === note.id); return !entry || entry.status !== 'active' || letterText(entry.content) !== letterText(note.content); });
     if (stale.length) reject('MEMORY_STALE_SENT', `发给模型的内容里还有作废的记录：${stale.map(note => note.id).join('、')}。`);

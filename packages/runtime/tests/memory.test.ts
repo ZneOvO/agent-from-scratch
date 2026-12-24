@@ -1,4 +1,4 @@
-// “记忆”组件在运行引擎里：站长的习惯接在系统提示最后（Skill 清单后面）；一次运行取一次（系统提示第一次就进了会话历史），运行中记下的新习惯下一次运行才带上。
+// “长期记忆”组件在运行引擎里：站长的习惯接在系统提示最后（Skill 清单后面）；一次运行取一次（系统提示第一次就进了会话历史），运行中记下的新习惯下一次运行才带上。
 import { describe, expect, it } from 'vitest';
 import { MEMORY_ERROR, memoryText, PreparedRunSchema, SessionInputSchema, skillListText } from '@agent-learning/contracts';
 import type { InputRef, MemoryNote, Message, ModelResponse, SkillSnapshot, SolutionSpec, ToolAdapter, ToolRequest } from '@agent-learning/contracts';
@@ -33,7 +33,7 @@ function insert(flow: SolutionSpec['agents'][number]['flow'], id: string, kind: 
   flow.nodes.push({ id, kind, version: '1.0.0', config: {}, inputs: { system } });
   compose.inputs.system = out(id, 'system');
 }
-/** 第五关通过的方案，加上 read_skill（好让一次运行调两次模型），可选接“Skill 清单”和“记忆”。 */
+/** 第五关通过的方案，加上 read_skill（好让一次运行调两次模型），可选接“Skill 清单”和“长期记忆”。 */
 function solution(options: { list: boolean; memory: boolean }): SolutionSpec {
   const next = structuredClone(passed), flow = next.agents[0]!.flow, at = (kind: string) => flow.nodes.find(node => node.kind === kind && node.version === '2.0.0')!;
   next.bindings.push({ bindingId: 'skill', kind: 'tool', tool: 'read_skill', version: READ_SKILL_VERSION, schema: parameters });
@@ -65,7 +65,7 @@ async function run(options: { responses: Omit<ModelResponse, 'callId'>[]; notes?
 }
 const original = passed.agents[0]!.flow.nodes.find(node => node.kind === 'system.prompt')!.config.text as string;
 
-describe('记忆组件', () => {
+describe('长期记忆组件', () => {
   it('把站长的习惯接在系统提示后面', async () => {
     const result = await run({ responses: [answer('站长您好。')] });
     expect(result.report.status).toBe('completed'); expect(result.system(0)).toBe(`${original}\n\n${memoryText(NOTES)}`);

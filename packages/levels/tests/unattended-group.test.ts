@@ -58,9 +58,9 @@ describe('没人在旁边那组', () => {
     const report = lines.find(item => item.path === 'src/report.py')!;
     expect(report).toMatchObject({ helper: null, effect: null, passed: false, problem: '没有帮手能改 src/report.py：要有一个钥匙里有改文件的帮手，它的卡上允许改这个文件。' });
   });
-  it('权限设置没接上：她那几件都是允许，tests/ 和 data/ 没拦住', () => {
+  it('权限策略没接上：她那几件都是允许，tests/ 和 data/ 没拦住', () => {
     const lines = unattendedGroup(null, roster(fixedReport));
     const tests = lines.find(item => item.path === 'tests/test_station.py' && item.helper === null)!;
-    expect(tests.problem).toBe('她改 tests/test_station.py 现在是允许：她的权限设置还没接到 Tool Use 上。不该碰的要事先拒绝。');
+    expect(tests.problem).toBe('她改 tests/test_station.py 现在是允许：她的权限策略还没接到 Tool Use 上。不该碰的要事先拒绝。');
   });
 });

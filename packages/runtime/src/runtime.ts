@@ -651,7 +651,7 @@ export class MemoryRuntimeService implements RuntimeService {
   private async executeToolBatch(run: Run, activation: Activation, response: ModelResponse, requests: ToolRequest[], bindings: ToolExecutionBinding[], permissions: PermissionSettings | null = null, helpers: Roster | null = null): Promise<ToolResult[]> {
     this.ensureRunning(run, activation);
     if (activation.helper || activation.node.kind !== 'tools.execute' || ![CANVAS_VERSION, TOOL_USE_PERMISSION_VERSION, TOOL_USE_DELEGATE_VERSION].includes(activation.node.version)) throw fault('TOOL_BATCH_CAPABILITY', 'Batch processing requires a versioned tools.execute capability.');
-    // 门禁只在 Tool Use 2.1.0 起才有，而且接了权限设置才有；没接时只有平台边界（在项目工具里挡）。
+    // 门禁只在 Tool Use 2.1.0 起才有，而且接了权限策略才有；没接时只有平台边界（在项目工具里挡）。
     const delegating = activation.node.version === TOOL_USE_DELEGATE_VERSION;
     if (permissions !== null && activation.node.version !== TOOL_USE_PERMISSION_VERSION && !delegating) throw fault('TOOL_BATCH_CAPABILITY', 'Only Tool Use 2.1.0 and later accept permission settings.');
     if (helpers !== null && !delegating) throw fault('TOOL_BATCH_CAPABILITY', 'Only Tool Use 2.2.0 accepts a helper roster.');

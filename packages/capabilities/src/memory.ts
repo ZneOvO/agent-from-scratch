@@ -1,4 +1,4 @@
-// “记忆”组件（第八关起用）：把现在有效的记录接在系统提示后面（一般接在 Skill 清单后面）。组件每走一次就重新读一次。
+// “长期记忆”组件（第八关起用）：把现在有效的记录接在系统提示后面（一般接在 Skill 清单后面）。组件每走一次就重新读一次。
 // 和别的组件一样，自己不存东西：记录通过 runtime 给的 context.session.memory 拿，每次都重新读。
 // 没有设置。接上去的写法是固定的，在 contracts 的 memory.ts 里。
 // 这里还有第八关的通关奖励“长期记忆”：只给人看、只能展开的复合组件。
@@ -8,7 +8,7 @@ import type { CapabilityContext, CapabilityRegistration, ControlledMemoryHandle 
 import { presentation, publicSchema } from './metadata';
 import { registration, step } from './session';
 
-/** 通关奖励里装着整份通过的方案，所以“记忆”和真正的结束都要在。 */
+/** 通关奖励里装着整份通过的方案，所以“长期记忆”和真正的结束都要在。 */
 export const LongTermMemoryConfig = z.strictObject({ flow: FlowSpecSchema, resultNodeId: IdSchema }).superRefine((config, ctx) => {
   if (!config.flow.nodes.some(node => node.kind === 'memory.notes') || config.flow.nodes.find(node => node.id === config.resultNodeId)?.kind !== 'finish') ctx.addIssue({ code: 'custom', message: 'LONG_TERM_MEMORY_FLOW: the memory component and the actual finish are required' });
 });

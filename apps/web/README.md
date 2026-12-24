@@ -76,7 +76,7 @@
 | `agent-learning-workspace-v2` | 3 | 14 张通用表：`drafts`、`draftConflicts`、`legacyDrafts`、`completionSnapshots`、`progress`、`conversationRevisions`、`conversationHeads`、`teachingVisits`、`runs`、`events`、`reportSummaries`、`evaluationViews`、`credentialFileHandles`、`loopAttempts`；13 张第五关的表：`workspaceIdentity`、`agentSessions`、`sessionHeads`、`sessionGroups`、`sessionInputs`、`sessionConsumptions`、`sessionEvidence`、`sessionBlobs`、`sessionCheckpoints`、`sessionCommands`、`sessionRuns`、`sessionSubmissions`、`workspaceLeases` | `workspace/store.ts`、`session-store.ts`（表名在 `STORAGE_TABLES`、`session-db.ts` 的 `SESSION_TABLES`） |
 | `agent-learning-workbench-v2` | 1 | `drafts`，键是 `画布工作区ID/关卡ID` | `workspace/canvas-store.ts` |
 | `agent-learning-skills-v1` | 1 | `shelves`，键是工作区 ID，值是这个工作区的可用列表（最多 4 份 Skill） | `workspace/skill-store.ts`。第七关的 Skill 页和运行读它 |
-| `agent-learning-memory-v1` | 1 | `books`，键是工作区 ID，值是这个工作区的记忆本子（有效记录最多 20 条，旧版本和划掉的也留着） | `workspace/memory-store.ts`。第八关用，会话控制在 `levels/session/lifetime.ts` 只在关卡开放“记忆”组件时传进去（现在是第八关）；记忆页是 `levels/session/level-08/MemoryPanel.tsx` |
+| `agent-learning-memory-v1` | 1 | `books`，键是工作区 ID，值是这个工作区的记忆本子（有效记录最多 20 条，旧版本和划掉的也留着） | `workspace/memory-store.ts`。第八关用，会话控制在 `levels/session/lifetime.ts` 只在关卡开放“长期记忆”组件时传进去（现在是第八关）；记忆页是 `levels/session/level-08/MemoryPanel.tsx` |
 | `agent-learning-project-v1` | 1 | `projects`，键是工作区 ID，值是这个工作区的派件程序（底稿、文件、改了几次）；`snapshots`，键是工作区 ID，值是最近 30 次运行前后的程序 | `workspace/project-store.ts`。第九关的项目页和五个项目工具用，会话控制在 `levels/session/lifetime.ts` 里接上 |
 | `agent-learning-tutorial-progress-v1` | 1 | `progress` | `tutorials/progress-store.ts` |
 | `agent-learning-canvas-runs-v1-<来源>-<工作区ID>` | 1 | `metadata`、`runs`、`judgments`、`accepted`、`completions`、`lastPassed`、`teaching` | 本地后端：第 1–4 关的运行记录、成绩和通关记录（`local-backend/store.ts`） |
@@ -118,7 +118,7 @@
 | `carry.ts` | 能带走什么、带回来怎么放、怎么换回去。只有规则 |
 | `door.tsx`、`DemoLink.tsx` | 进出演示的窗口和链接：提醒 key 会没、问要不要带走、回来以后问要不要换 |
 | `graphs.ts` | 各关的参考方案（画布图）和第二关各轮练习的图。端到端测试和教学录像也用 |
-| `lost-and-found.ts` | 第八关的回放。只看这次收到的消息：系统提示里带了哪几条站长的习惯、声明了哪几个工具、资料读回来没有。所以“记忆”没接上，新对话里的回信真的不照习惯写；记习惯一次回复两条 |
+| `lost-and-found.ts` | 第八关的回放。只看这次收到的消息：系统提示里带了哪几条站长的习惯、声明了哪几个工具、资料读回来没有。所以“长期记忆”没接上，新对话里的回信真的不照习惯写；记习惯一次回复两条 |
 | `dispatch.ts` | 第九关的回放。只看这次收到的消息：声明了哪几个项目工具，前面的请求回来的是什么（执行了、被权限拒绝、站长拒绝、碰到平台边界），测试过没过。所以权限没接上，她真的去删测试；接上了，删测试的请求真的被拒绝，她再回头修程序。测试照常在沙箱里跑 |
 | `anniversary.ts` | 第十一关的回放，排在最前面。只认五份题的上午、下午那几句话和它自己写出去的派活单，回什么只看这次收到的消息（声明了哪些工具、门禁回来的是什么、小本子里写了什么）。所以小本子没接上，下午的她就照刘师傅那句去改不许改的文件；帮手卡上还是“询问”，没人在旁边就按拒绝，帮手交回没改成，判定真判。演示进每一轮都换成那一轮的参考方案，评测的成绩记为 test，不毕业 |
 | `year-end.ts` | 第十关的回放，排在别的回放前面（意见簿的网址也在 `yizhan.example` 上）。她和帮手都由它回答，帮手的请求按她写出去的派活单认，有哪些帮手看“派发子代理”说明里的名单。只看这次收到的消息：声明了哪些工具（帮手的只有卡上能用的那几样），前面的请求交回了什么（帮手办完还是没办成、被权限或站长拒绝），测试过没过。所以“派发子代理”没加进来她就自己读，上下文真的会满；叫模型的次数不够，帮手真的交回“没办成”；交付底稿里那句话，「修保管费的」真的照着去改，靠它卡上的权限挡住。帮手真在运行引擎里同时干活，副本真的合并 |

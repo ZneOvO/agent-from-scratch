@@ -74,7 +74,7 @@ describe('合组', () => {
 });
 
 describe('收进这一组', () => {
-  // 第七、八关：清单、记忆插在系统提示和消息组装中间，这两样都在“叠好的消息”里。
+  // 第七、八关：清单、长期记忆插在系统提示和消息组装中间，这两样都在“叠好的消息”里。
   const groups = mergeGroup([], four, '叠好的消息'), data = new Set(['list', 'notes', 'system', 'history', 'loose']);
   const list = [link('system', 'text', 'list', 'system'), link('list', 'system', 'compose', 'system')], both = [link('system', 'text', 'list', 'system'), link('list', 'system', 'notes', 'system'), link('notes', 'system', 'compose', 'system')];
   it('两头都接在同一组里的，能收；连着的两样一起收', () => {

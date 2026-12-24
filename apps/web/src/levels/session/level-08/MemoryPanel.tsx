@@ -50,7 +50,7 @@ export function MemoryPanel({ store, workspaceId, locked, sessionLabel = () => n
   const source = (): MemorySource => ({ by: 'panel', at: now() });
   const active = book ? activeMemories(book) : [], forgotten = book?.entries.filter(entry => entry.status === 'forgotten') ?? [], disabled = locked || busy || !book;
   return <div className="memory-panel">
-    <p className="memory-lead"><strong>这里记着的，只有接上“记忆”以后才会发给模型。</strong></p>
+    <p className="memory-lead"><strong>这里记着的，只有接上“长期记忆”以后才会发给模型。</strong></p>
     {locked && <p className="session-readonly">正在运行，记忆暂时不能改。</p>}
     <section aria-label="有效的记忆">
       <h3>有效（{active.length} / {MEMORY_LIMITS.maxActive}）</h3>

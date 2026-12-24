@@ -8,7 +8,7 @@ const toolUse = (wired: string | null, version = TOOL_USE_PERMISSION_VERSION): N
 const solution = (...nodes: NodeSpec[]) => ({ agents: [{ flow: { nodes } }] });
 const autoEdit: PermissionSettings = { mode: 'autoEdit', rules: [structuredClone(PERMISSION_EXAMPLE_RULE)] };
 
-describe('方案里的权限设置', () => {
+describe('方案里的权限策略', () => {
   it('没有组件：默认完全放行，没接上', () => {
     expect(permissionPlacement(solution(toolUse(null)))).toEqual({ nodeId: null, wired: false, settings: DEFAULT_PERMISSION_SETTINGS, invalid: false });
     expect(effectivePermissions(solution(toolUse(null)))).toBeNull();

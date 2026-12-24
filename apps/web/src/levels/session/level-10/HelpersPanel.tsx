@@ -18,7 +18,7 @@ import './helpers.css';
 export interface HelpersPanelProps {
   /** 方案里的帮手卡现在是什么样（packages/levels 的 rosterPlacement）。 */
   placement: RosterPlacement;
-  /** 她的权限：权限设置接上了就是它，没接上是 null（只有平台边界）。 */
+  /** 她的权限：权限策略接上了就是它，没接上是 null（只有平台边界）。 */
   her: PermissionSettings | null;
   /** 项目里的文件，预演用。 */
   files: readonly string[];
@@ -159,7 +159,7 @@ function HelperPreview({ roster, her, files, onPreview, unattendedSwitch }: { ro
   useEffect(() => { if (card && preview) onPreview?.({ card, tool, path, effect: preview.effect, ...unattendedSwitch ? { unattended } : {} }); }, [preview]);
   return <section aria-labelledby="helper-preview">
     <h3 id="helper-preview">预演</h3>
-    <p className="permission-note">选一个帮手、一件事，马上看两边的权限各怎么说、最后怎样。不调用模型，不花钱。{her === null ? '她的权限设置还没接上，她那边只有平台边界。' : ''}</p>
+    <p className="permission-note">选一个帮手、一件事，马上看两边的权限各怎么说、最后怎样。不调用模型，不花钱。{her === null ? '她的权限策略还没接上，她那边只有平台边界。' : ''}</p>
     {!card ? <p className="permission-note">先存一张帮手卡。</p> : <>
       <div className="permission-preview-form">
         <label>帮手<select aria-label="预演哪个帮手" value={card.name} onChange={event => setName(event.target.value)}>{roster.helpers.map(item => <option key={item.name} value={item.name}>「{item.name}」</option>)}</select></label>

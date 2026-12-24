@@ -46,7 +46,7 @@
 | `src/fetch-transport.ts` | `createFetchTransport(fetchImpl?, allowed?)`：用 fetch 发请求的传输层 |
 | `src/webpage.ts` | `read_webpage` 适配器：检查参数、记录证据、脱敏、算内容摘要。正文来自注入的 `WebpageSource` |
 | `src/memory.ts` | `remember`、`revise`、`forget` 适配器：`MEMORY_TOOL_DECLARATIONS`（三个工具的“填入示例”）、`MEMORY_TOOL_VERSION`、`createMemoryAdapter`。检查参数、核对原话、拦像密码的、记录证据、脱敏 |
-| `src/project.ts` | 五个项目工具的适配器：`PROJECT_TOOL_DECLARATIONS`（“填入示例”）、`PROJECT_TOOL_VERSION`、`createProjectAdapter`。检查参数、平台边界（只能碰项目里的文件）、记录证据、脱敏。权限设置还没接上 |
+| `src/project.ts` | 五个项目工具的适配器：`PROJECT_TOOL_DECLARATIONS`（“填入示例”）、`PROJECT_TOOL_VERSION`、`createProjectAdapter`。检查参数、平台边界（只能碰项目里的文件）、记录证据、脱敏。权限策略还没接上 |
 | `src/skill.ts` | `read_skill` 适配器：`READ_SKILL_DECLARATION`、`READ_SKILL_VERSION`、`skillDigest`。检查参数、记录证据、脱敏、算内容摘要，和网页适配器一样。正文来自 `forRun` 给的可用列表 |
 | `src/webpage-library.ts` | 课程网页库：快照和索引的结构、`createSnapshotWebpageSource`（读快照）、`createHttpWebpageLibrary`（从一个目录取快照文件） |
 | `src/blocks.ts` | 把提取出的正文转成标题、段落、代码、列表四种文字块，以及由文字块得到正文。只用 DOM 接口 |
@@ -158,7 +158,7 @@
 ### 派件程序的五个工具（`src/project.ts`）
 
 - 工具名 `list_files`、`read_file`（参数 `path`）、`run_tests`、`edit_file`（`path`、`old_text`、`new_text`）、`delete_file`（`path`），版本都是 `1.0.0`。先按学习者写的工具声明检查参数，再按固定参数检查。没有参数的两个，参数写成空字符串也当 `{}`。
-- 平台边界：路径先规范化（去掉 `./`、多余的斜杠），以 `/`、`\`、`~`、盘符开头，或者 `..` 走出了项目，都报 `OUTSIDE_PROJECT`，“被平台边界拒绝：…在项目外面，只能碰项目里的文件。”。它不靠权限设置，门禁接上以前也照样挡。
+- 平台边界：路径先规范化（去掉 `./`、多余的斜杠），以 `/`、`\`、`~`、盘符开头，或者 `..` 走出了项目，都报 `OUTSIDE_PROJECT`，“被平台边界拒绝：…在项目外面，只能碰项目里的文件。”。它不靠权限策略，门禁接上以前也照样挡。
 - 读、改都照 `contracts` 的 `project.ts` 算：`read_file` 带行号、最多 200 行；`edit_file` 把唯一的一段换掉，找不到报 `TEXT_NOT_FOUND`，出现不止一次报 `TEXT_NOT_UNIQUE`；没有这个文件报 `FILE_NOT_FOUND`。`old_text` 是空的、和 `new_text` 一样：参数不对。
 - `run_tests` 把现在的程序交给 `resources.project.runTests`（页面里是测试沙箱）。超时报 `TESTS_TIMEOUT`，沙箱出问题报 `TESTS_UNAVAILABLE`；运行停下或工具超时就不再等沙箱。测试输出超过 2 000 字，留头尾，中间截掉。
 - 存不进浏览器：`PROJECT_STORAGE`，“没存上：浏览器拒绝了写入。”。改进去以后不再看超时，改上了就照实说改上了。

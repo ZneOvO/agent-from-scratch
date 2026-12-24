@@ -519,7 +519,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const [question, setQuestion] = useState<PermissionQuestion | null>(() => prompts?.current() ?? null);
   useEffect(() => { if (!prompts) return; const update = () => setQuestion(prompts.current()); update(); return prompts.subscribe(update); }, [prompts]);
   const answerQuestion = (answer: PermissionAnswer) => { if (question && prompts) prompts.answer(question.runId, question.toolCallId, answer); };
-  // 确认卡上点了“以后都允许”：那条规则这次运行里就照办了。运行跑完，再写进方案的权限设置，以后的运行也照它办。
+  // 确认卡上点了“以后都允许”：那条规则这次运行里就照办了。运行跑完，再写进方案的权限策略，以后的运行也照它办。
   // 写过的记在 permissionRulesAt（那次运行的结束时间）：学习者后来删掉这条规则，不会再加回去。
   const addedRules = useMemo(() => {
     if (!page.project) return null;
@@ -538,7 +538,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     const runs = copyRuns(archives.flatMap(archive => archive.reports));
     return { count: runs[0]?.rows.length ?? 0, view: <CopiesView runs={runs} /> };
   }, [archives, page.helpers]);
-  // 第十关：帮手的确认卡上点了“以后都允许”，那条规则写进那张帮手卡，不写进她的权限设置。照上面一样等运行跑完再写，写过的记在 helperRulesAt。
+  // 第十关：帮手的确认卡上点了“以后都允许”，那条规则写进那张帮手卡，不写进她的权限策略。照上面一样等运行跑完再写，写过的记在 helperRulesAt。
   const addedHelperRules = useMemo(() => {
     if (!page.helpers) return null;
     const after = typeof values.helperRulesAt === 'string' ? values.helperRulesAt : '';

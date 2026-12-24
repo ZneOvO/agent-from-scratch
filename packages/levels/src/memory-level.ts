@@ -85,14 +85,14 @@ export const memoryToolReady = (solution: SolutionSpec, tool: MemoryTool): boole
 export const withMemoryTool = (source: SolutionSpec, tool: MemoryTool, value: ToolDeclaration | null): SolutionSpec => withMemoryToolEnabled(withMemoryToolDeclaration(source, tool, value), tool, value !== null);
 
 // ---- 接线 ----
-/** 第 3 轮接上记忆，第 2、4 轮加工具。接好的不动，先用学习者已经拿的。 */
+/** 第 3 轮接上长期记忆，第 2、4 轮加工具。接好的不动，先用学习者已经拿的。 */
 export function memoryReference(source: SolutionSpec, round: number): SolutionSpec {
   const parsed = SolutionSpecSchema.parse(structuredClone(source)), result = round >= 3 ? applySystemStep(parsed, 'notes') : parsed;
   return memoryToolsOfRound(round).reduce((next, tool) => withMemoryTool(next, tool, memoryToolDeclaration(next, tool) ?? MEMORY_TOOL_EXAMPLES[tool]), result);
 }
-/** 进入这一轮，方案不动：“记忆”由学习者自己从组件箱拿，工具双击“工具定义”加。 */
+/** 进入这一轮，方案不动：“长期记忆”由学习者自己从组件箱拿，工具双击“工具定义”加。 */
 export const advanceMemorySolution = (previous: SolutionSpec, _round: number): SolutionSpec => structuredClone(previous);
-/** 组件箱：任务 3 起有“记忆”，拿一张就够。 */
+/** 组件箱：任务 3 起有“长期记忆”，拿一张就够。 */
 export const memoryShelf = (round: number): Readonly<Record<string, number>> => round >= 3 ? { 'memory.notes': 1 } : {};
 /** 这一关自己拿的卡。第七关的“Skill 清单”是带来的。 */
 export const isMemoryCard = (_flow: Pick<FlowSpec, 'nodes'>, node: NodeSpec): boolean => node.kind === 'memory.notes';
@@ -102,7 +102,7 @@ export function memoryOpened(solution: Pick<SolutionSpec, 'agents'>, round: numb
   const list = systemCard(solution.agents[0]!.flow, 'skills.list');
   return [...skillsOpened(solution, round), ...list ? [{ nodeId: list.id, port: 'system' }, { nodeId: list.id, port: 'system', direction: 'output' as const }] : []];
 }
-/** 记忆接上了没有：接好就算到了最后一轮，任务 4、5 不接新的。 */
+/** 长期记忆接上了没有：接好就算到了最后一轮，任务 4、5 不接新的。 */
 export const memoryReached = (solution: Pick<SolutionSpec, 'agents'>): number => systemSteps(solution.agents[0]!.flow).notes ? 4 : 2;
 export const memoryRoundScope = (solution: SolutionSpec, round: number): SessionRoundScope => cardScope(solution, item => item.kind !== 'memory.notes', round < 3 ? null : memoryOpened(solution, round));
 
@@ -111,7 +111,7 @@ export const MEMORY_MODEL_CALLS = SKILLS_MODEL_CALLS;
 /** 工具每次运行最多 6 次：第 2 轮要记 4 条。 */
 export const MEMORY_TOOL_CALLS = 6;
 export const memoryLimits = (maxModelCalls: number, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): LimitSpec => LimitSpecSchema.parse({ ...skillsLimits(maxModelCalls, budgetPolicy), maxToolCalls: MEMORY_TOOL_CALLS });
-/** 在第七关的规则上，加“记忆”和三个工具。四轮都一样：认不出轮次。 */
+/** 在第七关的规则上，加“长期记忆”和三个工具。四轮都一样：认不出轮次。 */
 export function memoryRules(_round: number, maxModelCalls: number, solution?: SolutionSpec, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): BuildRules {
   const base = skillsRules(4, maxModelCalls, solution, budgetPolicy);
   return { ...base, availableCapabilities: [...base.availableCapabilities, ref('memory.notes')], allowedTools: [...base.allowedTools ?? [], ...MEMORY_TOOL_NAMES.map(tool => ref(tool, MEMORY_TOOL_VERSION))], limits: memoryLimits(maxModelCalls, budgetPolicy) };

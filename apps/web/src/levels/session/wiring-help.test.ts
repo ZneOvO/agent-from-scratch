@@ -61,7 +61,7 @@ describe('卡住了', () => {
     const cut = rewire(now, ({ flow }) => { flow.nodes = flow.nodes.filter(node => node.id !== 'mine-list'); const notes = flow.nodes.find(node => node.id === 'mine-notes')!; notes.inputs = {}; });
     expect(connected(cut, 'list')).toBe(false); expect(connected(finished(cut, ['list', 'notes']), ['list', 'notes'])).toBe(true);
   });
-  it('第九关一步：拿一张“权限设置”，只有一根线要接；替做的用他拿的那一张', () => {
+  it('第九关一步：拿一张“权限策略”，只有一根线要接；替做的用他拿的那一张', () => {
     // 进第九关时 Tool Use 换成多一个“权限”口的那种。
     const eight = codingDefinition.advance(memoryReference(skillsReference(contextReference(roundSessionSolution(5), 5), 3), 4), 1);
     expect(wiringGap(eight, 'guard')).toEqual({ loose: [], missing: ['tools.permissions'], next: null }); expect(connected(eight, 'guard')).toBe(false);

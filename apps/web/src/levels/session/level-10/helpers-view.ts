@@ -75,7 +75,7 @@ export interface StackedPreview {
   effect: PermissionEffect | 'none'; final: string;
 }
 /**
- * 预演一件：三列，她的权限、帮手的权限、最后。her 是 null：她的权限设置没接上，她那边只有平台边界。不调用模型，不花钱。
+ * 预演一件：三列，她的权限、帮手的权限、最后。her 是 null：她的权限策略没接上，她那边只有平台边界。不调用模型，不花钱。
  * unattended（第十一关）：没人在旁边，最后是“询问”的按拒绝。
  */
 export function stackedPreview(her: PermissionSettings | null, card: HelperCard, tool: ProjectTool, path: string, unattended = false): StackedPreview {

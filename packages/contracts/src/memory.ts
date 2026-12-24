@@ -151,7 +151,7 @@ export function applyMemoryAction(input: MemoryBook, action: MemoryAction): { bo
   return { book: { ...book, next: book.next + 1, entries: trimmed([...book.entries, entry]), log: logged(book, { action: 'remember', id, source }) }, outcome: { ok: true, outcome: 'added', id, message: `记好了：${id}` } };
 }
 
-// ---- 运行时用的部分：一次运行开始时存下的有效记录，“记忆”组件接在系统提示后面的写法 ----
+// ---- 运行时用的部分：一次运行开始时存下的有效记录，“长期记忆”组件接在系统提示后面的写法 ----
 
 /** 发给模型的一条：只有 id 和内容。来源太长，不发。 */
 export const MemoryNoteSchema = z.strictObject({ id: MemoryIdSchema, content: z.string().min(1) });
@@ -161,7 +161,7 @@ export const MemoryNotesSchema = z.array(MemoryNoteSchema).max(MEMORY_LIMITS.max
 export const memoryNotes = (book: Pick<MemoryBook, 'entries'>): MemoryNote[] => activeMemories(book).map(({ id, content }) => ({ id, content }));
 /** 记忆接在系统提示后面时，开头固定的那一句。 */
 export const MEMORY_INTRO = '下面是站长以前亲口交代的工作习惯，干活时照着做。和这次任务的要求冲突时，照这次任务的要求。';
-/** “记忆”组件接上去的文字。一条也没有就什么都不接。每条占一行：内容里的换行换成空格。 */
+/** “长期记忆”组件接上去的文字。一条也没有就什么都不接。每条占一行：内容里的换行换成空格。 */
 export function memoryText(notes: readonly MemoryNote[]): string {
   return notes.length ? [MEMORY_INTRO, ...notes.map(note => `- [${note.id}] ${note.content.replace(/\s*\n\s*/g, ' ')}`)].join('\n') : '';
 }

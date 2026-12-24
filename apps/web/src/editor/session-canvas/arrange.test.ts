@@ -51,7 +51,7 @@ it.each([true, false])('第六关接好以后整理：照细案说的六列排�
   expect((Math.max(...boxes.map(box => box.y + box.height)) - top) * 0.64).toBeLessThanOrEqual(640); expect((Math.max(...boxes.map(box => box.x + box.width)) - left) * 0.64).toBeLessThanOrEqual(1240);
 });
 
-/** 第七到第十关接好以后。joined：点了“收进这一组”。第九关的权限设置不进组，摆在执行工具旁边；第十关不多接组件，画布和第九关一样大。 */
+/** 第七到第十关接好以后。joined：点了“收进这一组”。第九关的权限策略不进组，摆在执行工具旁边；第十关不多接组件，画布和第九关一样大。 */
 function withPlugs(level: 7 | 8 | 9 | 10, joined: boolean) {
   const five = openRound(5), six = contextReference(wiredTo(5) as SolutionSpec, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4), nine = codingReference(eight, 5), solution = level === 7 ? seven : level === 8 ? eight : level === 9 ? nine : subagentsReference(nine, 5), graph = foldSession(solution);
   const editorState = openSessionCanvas(solution, { fieldValues: { sessionCanvas: JSON.parse(JSON.stringify(five.editorState)) } }), dataOnly = new Set(graph.nodes.filter(node => isDataOnlyKind(node.kind)).map(node => node.id)), list = graph.nodes.find(node => node.kind === 'skills.list')!.id;
@@ -77,7 +77,7 @@ it.each(([7, 8, 9, 10] as const).flatMap(level => [[level, true, true], [level, 
 });
 it('“叠好的消息”没收着的时候，系统提示后面那几张和消息组装叠成一列，照先后从上往下', () => {
   for (const level of [8, 9] as const) { const { columns } = fitted(withPlugs(level, false), false); expect(columns[0]).toEqual(expect.arrayContaining(['system', 'current', 'past', 'definitions'])); expect(columns[1]).toEqual(['skill-list', 'memory', 'compose']); }
-  // 收着、可清单和记忆还在外面：跟在那一组下面，也照先后。
+  // 收着、可清单和长期记忆还在外面：跟在那一组下面，也照先后。
   for (const level of [8, 9] as const) expect(fitted(withPlugs(level, false), true).columns[1]!.slice(1)).toEqual(['skill-list', 'memory']);
 });
 it('第六关做完、直接打开后面演示的：位置都没有，照收着的样子排，第七关卡片上多露两个口也不压着底下那张', () => {

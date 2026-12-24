@@ -26,7 +26,7 @@ export class RunSession {
   private taken: string | null = null;
   private reads = new Map<string, { supplements: Message[]; inputs: SessionInput[]; consumption: InputConsumption }>();
   private blocked = false;
-  // 上下文管理：这次运行读到过的上下文、划分的结果和模型的回复。“换上摘要”要拿它们核对。
+  // 上下文管理：这次运行读到过的上下文、划分的结果和模型的回复。“应用摘要”要拿它们核对。
   private views: SessionContextView[] = [];
   private splits: ContextSplit[] = [];
   private responses: ModelResponse[] = [];
@@ -214,7 +214,7 @@ export class RunSession {
       },
       update: async (summary, recent, stack) => {
         const split = this.splits.findLast(item => same(item.recent, recent));
-        if (!split) throw fault(CONTEXT_ERROR.split, '“换上摘要”的“近期内容”要接“划分历史”给出的“近期内容”。', 'configuration');
+        if (!split) throw fault(CONTEXT_ERROR.split, '“应用摘要”的“近期内容”要接“划分历史”给出的“近期内容”。', 'configuration');
         const response = this.responses.findLast(item => (item.message.content ?? '') === summary), request = response && this.requests.get(response.callId);
         if (!response || !request || !request.messages.some((_message, index) => same(request.messages.slice(index, index + split.old.length), split.old))) throw fault(CONTEXT_ERROR.summarySource, '摘要要由模型来写，而且写之前要读到全部旧内容。检查“旧内容”和“摘要”的接线。', 'configuration');
         if (response.finishReason === 'length') throw fault('MODEL_OUTPUT_LENGTH', 'Model output reached its public output limit.', 'limit');

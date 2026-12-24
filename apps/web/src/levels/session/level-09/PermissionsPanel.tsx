@@ -1,4 +1,4 @@
-// 第九关的权限页：编辑的就是画布上“权限设置”组件的设置，存在方案里，评测看的也是它。细案第七节“权限页和预演”。
+// 第九关的权限页：编辑的就是画布上“权限策略”组件的设置，存在方案里，评测看的也是它。细案第七节“权限页和预演”。
 // 从上到下：平台边界（锁着）、规则表、档位、预演和权限体检。预演不调用模型，不花钱。
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PERMISSION_EFFECT_LABEL, PERMISSION_EFFECTS, PERMISSION_EXAMPLE_RULE, PERMISSION_KIND_LABEL, PERMISSION_LIMITS } from '@agent-learning/contracts';
@@ -24,13 +24,13 @@ function RuleSample() {
   </div>;
 }
 export interface PermissionsPanelProps {
-  /** 方案里的权限设置现在是什么样（packages/levels 的 permissionPlacement）。 */
+  /** 方案里的权限策略现在是什么样（packages/levels 的 permissionPlacement）。 */
   placement: PermissionPlacement;
   /** 项目里的文件，预演用。 */
   files: readonly string[];
   /** 正在运行：只能看。 */
   locked: boolean;
-  /** 改了设置：写回方案里的权限设置组件。 */
+  /** 改了设置：写回方案里的权限策略组件。 */
   onChange(settings: PermissionSettings): void | Promise<void>;
   /** 预演了一件。引导用它看“试过了没有”。 */
   onPreview?(tool: ProjectTool, path: string, view: PreviewView): void;
@@ -81,9 +81,9 @@ export function PermissionsPanel({ placement, files, locked, onChange, onPreview
   const runCheckup = () => { setCheckup(expected); onCheckup?.(expected); };
 
   return <div className="permissions-panel">
-    {!placement.wired && <p className="permission-unwired" role="status"><strong>{UNWIRED_NOTE}</strong>{placement.nodeId === null ? ' 画布上还没有“权限设置”组件，先到“接线”把它放上去。' : ' 到“接线”把权限设置的“权限”连到 Tool Use 的“权限”上。'}</p>}
-    {placement.invalid && <p className="session-readonly">权限设置的内容写坏了，这里按“完全放行”显示。改一处就会重新写好。</p>}
-    {locked && <p className="session-readonly">正在运行，权限设置暂时不能动。这次运行用的是开始时的设置。</p>}
+    {!placement.wired && <p className="permission-unwired" role="status"><strong>{UNWIRED_NOTE}</strong>{placement.nodeId === null ? ' 画布上还没有“权限策略”组件，先到“接线”把它放上去。' : ' 到“接线”把权限策略的“权限”连到 Tool Use 的“权限”上。'}</p>}
+    {placement.invalid && <p className="session-readonly">权限策略的内容写坏了，这里按“完全放行”显示。改一处就会重新写好。</p>}
+    {locked && <p className="session-readonly">正在运行，权限策略暂时不能动。这次运行用的是开始时的设置。</p>}
 
     <section aria-labelledby="permission-boundary">
       <h3 id="permission-boundary">平台边界</h3>

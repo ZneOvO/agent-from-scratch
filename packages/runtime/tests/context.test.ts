@@ -1,4 +1,4 @@
-// 上下文管理在运行引擎里的规则：教学窗口、只运行压缩那一串、怎么划分、换上摘要之前核对什么。
+// 上下文管理在运行引擎里的规则：教学窗口、只运行压缩那一串、怎么划分、应用摘要之前核对什么。
 import { describe, expect, it } from 'vitest';
 import { estimateMessageTokens, PreparedRunSchema, SessionHistorySchema, SessionInputSchema, summaryMessage } from '@agent-learning/contracts';
 import type { CompactionRecord, Message, ModelResponse, SessionContextArchive, SessionHistory, SolutionSpec, ToolRequest } from '@agent-learning/contracts';
@@ -85,7 +85,7 @@ describe('检查用量', () => {
 });
 
 describe('只运行压缩组件群', () => {
-  it('从“划分历史”开工、到“换上摘要”就停，后面接着什么都不管；不读输入，不存对话', async () => {
+  it('从“划分历史”开工、到“应用摘要”就停，后面接着什么都不管；不读输入，不存对话', async () => {
     for (const round of [2, 4]) {
       const result = await run({ group: true, round, history: history([user('问'), model('答')]), change: keep(0), responses: [answer('摘要')] });
       expect(result.nodes).toEqual(['compact-split', 'compact-call', 'compact-update']); expect(result.report).toMatchObject({ status: 'completed', budget: { modelCalls: 1 } });
@@ -121,7 +121,7 @@ describe('划分历史', () => {
     expect((await split(0, [talk('一')], { context })).code).toBe('CONTEXT_NOTHING_OLD');
   });
 });
-describe('换上摘要之前的核对', () => {
+describe('应用摘要之前的核对', () => {
   const wire = (id: string, port: string, from: string, output: string) => (solution: SolutionSpec) => { const next = keep(5)(solution); next.agents[0]!.flow.nodes.find(node => node.id === id)!.inputs[port] = { kind: 'output', nodeId: from, port: output }; return next; };
   const groups = history([user('旧的问题'), model('旧的回答')], [user('新'), model('新')]);
   it.each<[string, string, (solution: SolutionSpec) => SolutionSpec]>([

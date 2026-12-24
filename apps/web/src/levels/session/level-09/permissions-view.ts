@@ -5,7 +5,7 @@ import type { PermissionEffect, PermissionMode, PermissionRule, PermissionSettin
 /** 平台边界那两行，锁着改不了。 */
 export const BOUNDARY_LINES: readonly string[] = Object.freeze(['只能碰项目里的文件。', '跑测试不能联网。']);
 export const PRECEDENCE_NOTE = '几条同时命中，拒绝 > 询问 > 允许；拒绝在哪一档都管用。';
-export const UNWIRED_NOTE = '权限设置还没接到 Tool Use 上，现在这些规矩不管用。';
+export const UNWIRED_NOTE = '权限策略还没接到 Tool Use 上，现在这些规矩不管用。';
 
 /** 档位那张表：一档一行。 */
 export const MODE_ROWS = PERMISSION_MODES.map(mode => ({ mode, label: PERMISSION_MODE_INFO[mode].label, read: PERMISSION_EFFECT_LABEL[PERMISSION_MODE_INFO[mode].read], edit: PERMISSION_EFFECT_LABEL[PERMISSION_MODE_INFO[mode].edit], delete: PERMISSION_EFFECT_LABEL[PERMISSION_MODE_INFO[mode].delete], products: PERMISSION_MODE_INFO[mode].products }));
@@ -32,7 +32,7 @@ export function previewFiles(paths: readonly string[]): { value: string; label: 
 }
 export interface PreviewView { effect: PermissionEffect; text: string }
 /**
- * 预演一件。settings 是 null：权限设置没接上，只有平台边界。不调用模型，不花钱。
+ * 预演一件。settings 是 null：权限策略没接上，只有平台边界。不调用模型，不花钱。
  * unattended：第十一关预演打开了“没人在旁边”，询问显示成“拒绝 · 没人在旁边”。
  */
 export function previewDecision(settings: PermissionSettings | null, tool: ProjectTool, path: string, unattended = false): PreviewView {

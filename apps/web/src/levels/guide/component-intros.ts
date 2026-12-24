@@ -91,7 +91,7 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
     title: 'Tool Use',
     like: '工具。模型自己上不了网，真去取网页的是它：照她说的网址去资料柜，把资料原样取回来。',
     // “权限”第九关才露出来，前面几关这一页不列。
-    takes: [{ port: 'toolRequests', text: '她说要用哪个工具、网址是什么，也就是工具请求，从 LLM Call 来。' }, { port: 'permissions', text: '规则和档位，从权限设置来。接上了，每个请求动手前先照它查一遍。' }],
+    takes: [{ port: 'toolRequests', text: '她说要用哪个工具、网址是什么，也就是工具请求，从 LLM Call 来。' }, { port: 'permissions', text: '规则和档位，从权限策略来。接上了，每个请求动手前先照它查一遍。' }],
     gives: [{ port: 'results', text: '工具拿回来的资料，也叫工具结果。' }],
   },
   // 第四关
@@ -176,7 +176,7 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
     ],
   },
   'context.update': {
-    title: '换上摘要',
+    title: '应用摘要',
     like: '把循环历史里的旧内容拿掉，换成摘要和近期内容。只换她要看的，会话里存的原文不动。',
     when: '摘要写好以后。换好了，再转一圈，循环历史才会把换好的递给她。',
     takes: [
@@ -206,14 +206,14 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   },
   // 第八关
   'memory.notes': {
-    title: '记忆',
+    title: '长期记忆',
     like: '把记下的习惯接在系统提示后面，只带还有效的，每条带着编号。每次运行开始时读一次；运行中刚记、刚改的，下一次运行才带上。',
     takes: [{ port: 'system', text: '前面那张交来的系统提示。' }],
     gives: [{ port: 'system', text: '接上这些习惯的系统提示，交给消息组装。' }],
   },
   // 第九关
   'tools.permissions': {
-    title: '权限设置',
+    title: '权限策略',
     like: '一张规矩表：哪些能做、哪些先问您、哪些不行。她的每个请求，Tool Use 动手前先照它查一遍。',
     takes: [],
     takesNone: '不用接。规则和档位在“权限”页里设。',

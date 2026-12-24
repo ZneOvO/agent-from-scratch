@@ -26,17 +26,17 @@ const SUMMARY: readonly Case[] = [
   ['写摘要的读的是循环历史', ({ input }) => input('compact-call', 'messages', from('history', 'value')), 'compact-call：它读的是循环历史，不是旧内容。“消息列表”接划分历史的“旧内容”。'],
   ['摘要接的是主流程那张 LLM Call', ({ input }) => input('compact-update', 'summary', from('call', 'text')), 'compact-update：“摘要”要接写摘要那张 LLM Call 的“文本”。'],
   ['拿主流程那张 LLM Call 去写摘要', ({ to }) => to('compact-split', 'next', 'call'), 'call：这张要用来回信。写摘要，再放一张。'],
-  ['划分历史直接到换上摘要', ({ to }) => to('compact-split', 'next', 'compact-update'), 'compact-update：还没写摘要就换了。中间要先经过 LLM Call。'],
+  ['划分历史直接到应用摘要', ({ to }) => to('compact-split', 'next', 'compact-update'), 'compact-update：还没写摘要就换了。中间要先经过 LLM Call。'],
 ];
 const AGAIN = 'compact-update：她要从循环历史拿换好的。先回“再次执行”。';
 /** 任务 4，点“开始运行”的时候查。 */
 const TURN: readonly (readonly [...Case, readonly ContextStep[]])[] = [
   ['没超过、超过接反了', ({ to }) => { to('context-check', 'under', 'compact-split'); to('context-check', 'over', 'call'); }, 'context-check：没超过的时候去压缩了。两个出口换一下。', []],
   ['超过，直接去写摘要', ({ to }) => to('context-check', 'over', 'compact-call'), 'context-check：还没分出旧内容。“超过”接到划分历史。', ['check']],
-  ['换上摘要接到循环历史的“进入”', ({ to }) => to('compact-update', 'next', 'history/init'), 'compact-update：“进入”是从头开始。要再转一圈，接“再次执行”。', ['check']],
-  ['换上摘要直接接 LLM Call', ({ to }) => to('compact-update', 'next', 'call'), AGAIN, ['check']],
-  ['换上摘要接回检查用量', ({ to }) => to('compact-update', 'next', 'context-check'), AGAIN, ['check']],
-  ['换上摘要接到实际输出', ({ to }) => to('compact-update', 'next', 'output'), 'compact-update：她还没回信。换好了要再转一圈，接“再次执行”。', ['check']],
+  ['应用摘要接到循环历史的“进入”', ({ to }) => to('compact-update', 'next', 'history/init'), 'compact-update：“进入”是从头开始。要再转一圈，接“再次执行”。', ['check']],
+  ['应用摘要直接接 LLM Call', ({ to }) => to('compact-update', 'next', 'call'), AGAIN, ['check']],
+  ['应用摘要接回检查用量', ({ to }) => to('compact-update', 'next', 'context-check'), AGAIN, ['check']],
+  ['应用摘要接到实际输出', ({ to }) => to('compact-update', 'next', 'output'), 'compact-update：她还没回信。换好了要再转一圈，接“再次执行”。', ['check']],
 ];
 /** 把“检查用量”从循环历史后面拿开，插到另一根执行线上。 */
 const moved = (exit: 'true' | 'false') => rewire(upTo('compact'), ({ flow, to }) => {
@@ -85,8 +85,8 @@ describe('检查用量接对了，别处接错：标真正错的那张，不标�
   const run = (change: (wires: Rewire) => void) => { const solution = rewire(upTo('compact'), change), rules = contextManagementDefinition.rules(5, 20, solution); return wiringProblems(solution, compile(withoutSpares(solution, contextManagementDefinition.spares ?? []), rules, roundRegistry, { fixedInput: contextManagementDefinition.fixedInput('rain-night', '写公告', 20) }).diagnostics).map(item => `${item.nodeId}：${item.message}`); };
   it('都接对了，编译也过，一张都不标', () => { expect(run(() => {})).toEqual([]); });
   it.each<Case>([
-    ['换上摘要接到“更新本轮上下文”，收工具结果的那张', ({ to }) => to('compact-update', 'next', 'got'), 'compact-update：换好了要再转一圈，接“再次执行”。'],
-    ['换上摘要接到“更新本轮上下文”，收她的话的那张', ({ to }) => to('compact-update', 'next', 'said'), 'compact-update：换好了要再转一圈，接“再次执行”。'],
+    ['应用摘要接到“更新本轮上下文”，收工具结果的那张', ({ to }) => to('compact-update', 'next', 'got'), 'compact-update：换好了要再转一圈，接“再次执行”。'],
+    ['应用摘要接到“更新本轮上下文”，收她的话的那张', ({ to }) => to('compact-update', 'next', 'said'), 'compact-update：换好了要再转一圈，接“再次执行”。'],
     ['回信那张“保存会话”接了工具结果', ({ input }) => input('session-save-answer', 'results', from('tool', 'results')), 'session-save-answer：走到这里的路上没去取资料，没有工具结果。去掉这根线。'],
     ['两处“读取补充”共用一张“更新本轮上下文”', ({ to, drop }) => { drop('round-append-answer'); to('session-read-answer', 'take', 'round-append-tool'); }, 'round-append-tool：有的路走到这张，没经过给它“补充内容”的那张“读取补充”。一处用一张“更新本轮上下文”，再拿一张。'],
     ['压缩要求清空', ({ flow }) => { flow.nodes.find(node => node.kind === 'context.split')!.config.instructions = ''; }, 'compact-split：压缩要求不能空着。'],

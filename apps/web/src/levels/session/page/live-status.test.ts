@@ -25,7 +25,7 @@ describe('她现在在做什么', () => {
     expect(doingNow({ events, asking: true })).toBe('她在等您决定');
     expect(doingNow({ events, compacting: true })).toBe('正在把前面的写成摘要');
   });
-  it('她自己压缩的那一段说“快满了”；换上摘要就不说了', () => {
+  it('她自己压缩的那一段说“快满了”；应用摘要就不说了', () => {
     const split = [start('context.split', 'split'), done('split'), start('llm.call', 'write'), says('s1', '摘要')];
     expect(doingNow({ events: split })).toBe('快满了，正在把前面的写成摘要');
     expect(doingNow({ events: [...split, done('write'), start('context.update', 'swap'), done('swap')] })).toBe('她在想');

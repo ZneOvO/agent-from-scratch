@@ -135,7 +135,7 @@ export function orderCards(flow: FlowSpec): void {
   flow.nodes = [...flow.nodes.filter(node => !own.includes(node)), ...own.sort((left, right) => order(left.id, right.id))];
 }
 /**
- * 一张刚拿出来的卡，还没接线。“更新本轮上下文”加进哪一份状态，照画布上那张“本轮新增上下文”写；“换上摘要”改哪一份，照循环历史写。学习者都不用填。
+ * 一张刚拿出来的卡，还没接线。“更新本轮上下文”加进哪一份状态，照画布上那张“本轮新增上下文”写；“应用摘要”改哪一份，照循环历史写。学习者都不用填。
  * 新的 LLM Call 用主流程那张的模型和回复上限，不给工具。
  */
 /** 删了又撤销回来的卡，设置还是原来的。只有这几种能改设置；从组件箱新拿的没带设置，用默认的。 */
@@ -153,7 +153,7 @@ export function newSessionCard(flow: Pick<FlowSpec, 'nodes'>, kind: string, id: 
   if (kind === 'context.split') return card({ keepRecentTokens: CONTEXT_BOUNDS.defaultKeepRecentTokens, keepUserMessages: false, instructions: COMPACTION_INSTRUCTIONS });
   if (kind === 'context.update') {
     const history = flow.nodes.find(node => node.kind === 'history.read')?.config.key;
-    if (typeof history !== 'string') throw new Error('方案里没有循环历史，“换上摘要”不知道改哪里。');
+    if (typeof history !== 'string') throw new Error('方案里没有循环历史，“应用摘要”不知道改哪里。');
     return card({ key: history, operation: 'set' });
   }
   if (kind === 'llm.call') {

@@ -1,4 +1,4 @@
-// 上下文管理的三个组件：检查用量、划分历史、换上摘要。写摘要用的是普通的 LLM Call。
+// 上下文管理的三个组件：检查用量、划分历史、应用摘要。写摘要用的是普通的 LLM Call。
 // 和别的组件一样，自己不存东西、不调用模型，只通过 runtime 给的 context.session.context 做事。
 import { z } from 'zod';
 import { CompactionSettingsSchema, CONTEXT_BOUNDS, CONTEXT_ERROR, ContextCheckSchema, FlowSpecSchema, IdSchema, JsonObjectSchema, JsonValueSchema, MessageSchema, overThreshold } from '@agent-learning/contracts';

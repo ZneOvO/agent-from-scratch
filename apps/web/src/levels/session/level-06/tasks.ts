@@ -97,7 +97,7 @@ export const levelSixGuide: SessionGuidedLevel = {
       learned: '没有压缩，满了只能停。压缩就是再叫一次模型，把旧内容写成摘要。原文还在会话里。',
       steps: [
         { id: 'fill', text: '用示例文字让她顺着往下读', hint: '看右边：每读一份，涨一截。', go: 'sessions', trial: { key: FULL, only: 'overflow' } },
-        wire('summary', 'wire-summary', '把旧内容写成摘要', '旧的交给模型写，最近的原样留下，写好了一起换上去。', '要三张：划分历史、再放一张 LLM Call、换上摘要。执行线从左到右走一遍，再看每张要什么。'),
+        wire('summary', 'wire-summary', '把旧内容写成摘要', '旧的交给模型写，最近的原样留下，写好了一起换上去。', '要三张：划分历史、再放一张 LLM Call、应用摘要。执行线从左到右走一遍，再看每张要什么。'),
         { id: 'compact', text: '点“压缩”，看前后差多少', hint: '', go: 'sessions', help: { does: 'compact' }, trouble: '点了说没接好？到“接线”，标着“需检查”的卡双击看是哪里不对。', done: now => compactions(here(now), 'manual').length > 0,
           // 摘要里有没有下一份的地址：照记录写。十三份都读完了就不用说。
           saidNow: now => { const archive = here(now), record = compactions(archive, 'manual').at(-1), next = archive && unreadPieces(archive)[0]; if (!archive || !record || !next) return null; return record.summary.includes(next.url) ? `她读到第 ${next.index - 1} 份，摘要里留着下一份的地址。` : knowsNext(archive, 2) ? '摘要里没写下一份的地址，好在最后读的那一份原文还留着。' : '摘要里没写下一份的地址，留下的内容里也没有。接着读的时候，示例文字会替您补上。'; } },
@@ -130,7 +130,7 @@ export const levelSixGuide: SessionGuidedLevel = {
       learned: '靠人盯着会忘。每次叫模型之前看一眼用量，快满了就先压缩，再接着转。留的余地，要放得下最大的一步。',
       steps: [
         wire('check', 'wire-check', '每次叫她之前，先看一眼用量', '没超过，照常叫她。', '循环历史现在是直接叫她的。拿一张“检查用量”，让它先经过这张。每一圈都从这里过，一张就够。'),
-        wire('compact', 'wire-compact', '超过了，先压缩，再接着转', '压缩的那一串已经搭好了，把它接进来。', '“超过”接到那一串的头一张。换上摘要以后，要再转一圈，和资料取回来以后去的是同一个地方。'),
+        wire('compact', 'wire-compact', '超过了，先压缩，再接着转', '压缩的那一串已经搭好了，把它接进来。', '“超过”接到那一串的头一张。应用摘要以后，要再转一圈，和资料取回来以后去的是同一个地方。'),
         { id: 'reread', text: '用示例文字让她把十三份重读一遍', hint: '摘要里没有细节，只好再查一遍。这就是压缩的代价。', go: 'sessions', help: RUN, trouble: '一直没有自动压缩？看右边离阈值还差多少。差一点，就双击“检查用量”调低一些。', done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => reread(archive, report.runId)); } },
         {
           id: 'compare', text: '和装满那次比一比', hint: '那次读到一半放不下，停了。这次快满时，她自己压缩了。', go: 'sessions', look: 'compare',
@@ -166,7 +166,7 @@ export const levelSixGuide: SessionGuidedLevel = {
       id: 'read-more', from: 2, until: 2, text: '再跑一次，让她接着读', hint: '她还没读完，也没满。示例文字里写着下一份。', go: 'sessions', help: RUN,
       needed: now => { const archive = here(now); return !overflowed(now) && reportsWith(archive, RAIN_NIGHT_INPUTS.readOn).length > 0 && unreadPieces(archive!).length > 0; },
     },
-    mend('summary', 'mend-summary', 3, '把写摘要的那一串接回去', '划分历史、LLM Call、换上摘要，断了一处。'),
+    mend('summary', 'mend-summary', 3, '把写摘要的那一串接回去', '划分历史、LLM Call、应用摘要，断了一处。'),
     mend(['check', 'compact'], 'mend-check', 5, '把“检查用量”接回去', '每次叫她之前先看用量，超过了先压缩。'),
     // 任务 4：重读那次以后还差什么。先看最要紧的。
     {

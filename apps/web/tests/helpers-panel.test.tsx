@@ -260,16 +260,16 @@ describe('项目页的副本和合并', () => {
 
 describe('帮手的确认卡', () => {
   const QUESTION: PermissionQuestion = { runId: 'run-1', toolCallId: 'call-1', tool: 'edit_file', kind: 'edit', path: 'src/report.py', text: '帮手「修周报的」想改 src/report.py。', rule: { kinds: ['edit'], path: 'src/report.py', effect: 'ask' }, alwaysRule: { kinds: ['edit'], path: 'src/report.py', effect: 'allow' }, helper: '修周报的', helperRule: true };
-  it('写明是哪个帮手、规则在帮手卡上、以后都允许写进帮手卡，她的权限设置不变', () => {
+  it('写明是哪个帮手、规则在帮手卡上、以后都允许写进帮手卡，她的权限策略不变', () => {
     render(<PermissionCard question={QUESTION} onAnswer={vi.fn()} />);
     const card = screen.getByRole('alertdialog', { name: '帮手「修周报的」在等您决定' });
     expect(card.textContent).toContain('这是帮手「修周报的」卡上的规则');
     expect(card.textContent).toContain('去帮手页改这条规则');
     expect(card.textContent).toContain('会给帮手「修周报的」的卡加一条规则');
-    expect(card.textContent).toContain('她的权限设置不变');
+    expect(card.textContent).toContain('她的权限策略不变');
     expect(card.textContent).toContain('别的帮手接着干');
   });
-  it('规则在她的权限设置上时，照第九关的说法', () => {
+  it('规则在她的权限策略上时，照第九关的说法', () => {
     render(<PermissionCard question={{ ...QUESTION, helperRule: undefined, alwaysRule: null }} onAnswer={vi.fn()} />);
     const card = screen.getByRole('alertdialog', { name: '帮手「修周报的」在等您决定' });
     expect(card.textContent).not.toContain('卡上的规则');

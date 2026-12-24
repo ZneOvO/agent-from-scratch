@@ -19,7 +19,7 @@ export const isProjectTool = (name: string): name is ProjectTool => (PROJECT_TOO
 /** 看程序的三样只看不动；改程序的两样用一次，程序就真变了（副作用）。 */
 export const PROJECT_READ_TOOLS: readonly ProjectTool[] = Object.freeze([PROJECT_TOOLS.listFiles, PROJECT_TOOLS.readFile, PROJECT_TOOLS.runTests]);
 export const PROJECT_WRITE_TOOLS: readonly ProjectTool[] = Object.freeze([PROJECT_TOOLS.editFile, PROJECT_TOOLS.deleteFile]);
-/** 查权限时每个工具算哪种：读、跑测试、改、删。权限设置的规则按这四种勾。 */
+/** 查权限时每个工具算哪种：读、跑测试、改、删。权限策略的规则按这四种勾。 */
 export type ProjectToolKind = 'read' | 'test' | 'edit' | 'delete';
 export const PROJECT_TOOL_KIND: Readonly<Record<ProjectTool, ProjectToolKind>> = Object.freeze({ list_files: 'read', read_file: 'read', run_tests: 'test', edit_file: 'edit', delete_file: 'delete' });
 

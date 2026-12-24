@@ -1,4 +1,4 @@
-// 第九关：从方案里找“权限设置”组件、读它的设置、改它的设置。权限页、确认卡的“以后都允许”和权限体检都用这里。
+// 第九关：从方案里找“权限策略”组件、读它的设置、改它的设置。权限页、确认卡的“以后都允许”和权限体检都用这里。
 // 判断一条请求的结果不在这里，在 contracts 的 decidePermission。细案第七节。
 import { DEFAULT_PERMISSION_SETTINGS, PERMISSION_COMPONENT, PERMISSION_LIMITS, PERMISSION_PORT, PermissionSettingsSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION } from '@agent-learning/contracts';
 import type { FlowSpec, JsonObject, NodeSpec, PermissionRule, PermissionSettings, SolutionSpec } from '@agent-learning/contracts';
@@ -7,11 +7,11 @@ import { newSessionCard } from './session-roles';
 
 interface Flowing { agents: readonly { flow: { nodes: readonly NodeSpec[] } }[] }
 
-/** 方案里的权限设置现在是什么样。wired：Tool Use 2.1.0（第十关起 2.2.0）的“权限”接到了这个权限设置组件上。 */
+/** 方案里的权限策略现在是什么样。wired：Tool Use 2.1.0（第十关起 2.2.0）的“权限”接到了这个权限策略组件上。 */
 export interface PermissionPlacement {
-  /** 权限设置组件的 id。方案里没有就是 null。 */
+  /** 权限策略组件的 id。方案里没有就是 null。 */
   nodeId: string | null;
-  /** Tool Use 2.1.0 的“权限”接到了权限设置组件上。没接时这些规矩不管用，只有平台边界。 */
+  /** Tool Use 2.1.0 的“权限”接到了权限策略组件上。没接时这些规矩不管用，只有平台边界。 */
   wired: boolean;
   /** 组件的设置。没有组件、或者设置写坏了，就是默认的“完全放行”。 */
   settings: PermissionSettings;
@@ -34,10 +34,10 @@ export function permissionPlacement(solution: Flowing): PermissionPlacement {
 }
 
 // ---- 接线的一步 ----
-/** 第九关任务 3 把权限设置接到 Tool Use。认卡按种类和接在哪，不看编号：学习者自己从组件箱拿的，编号每次都不同。 */
+/** 第九关任务 3 把权限策略接到 Tool Use。认卡按种类和接在哪，不看编号：学习者自己从组件箱拿的，编号每次都不同。 */
 export type GuardStep = 'guard';
 export const GUARD_STEPS: readonly GuardStep[] = ['guard'];
-/** 每个 Tool Use 的“权限”都接着权限设置，才算接好：漏一个，那一个就没人查。 */
+/** 每个 Tool Use 的“权限”都接着权限策略，才算接好：漏一个，那一个就没人查。 */
 export function guardSteps(flow: Pick<FlowSpec, 'nodes'>): Record<GuardStep, boolean> {
   const cards = flow.nodes.filter(isSettings), run = flow.nodes.filter(isToolUse);
   return { guard: run.length > 0 && run.every(item => cards.some(card => comesFrom(item.inputs[PERMISSION_PORT], card.id, PERMISSION_PORT))) };
@@ -60,7 +60,7 @@ export function effectivePermissions(solution: Flowing): PermissionSettings | nu
   return placement.wired && !placement.invalid ? placement.settings : null;
 }
 
-/** 换掉权限设置组件的设置。方案里没有这个组件就原样返回。 */
+/** 换掉权限策略组件的设置。方案里没有这个组件就原样返回。 */
 export function withPermissionSettings<T extends Flowing>(solution: T, settings: PermissionSettings): T {
   const { nodeId } = permissionPlacement(solution);
   if (!nodeId) return solution;
@@ -71,7 +71,7 @@ export function withPermissionSettings<T extends Flowing>(solution: T, settings:
 }
 
 /**
- * 运行中点了“以后都允许”：把那条规则写进方案的权限设置，下次运行也照这条办。
+ * 运行中点了“以后都允许”：把那条规则写进方案的权限策略，下次运行也照这条办。
  * 已经有一模一样的就不再加；满 20 条就不加（卡上本来也不会给这个按钮）。
  */
 export function withAddedPermissionRules<T extends Flowing>(solution: T, added: readonly PermissionRule[]): T {
