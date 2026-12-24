@@ -404,9 +404,9 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const compaction = {
     compact: () => action(async () => { setMessage(''); await controller.compact(await check(undefined, true), selectedId); }),
     // 撤销以后，压的就不是同一段了：改过的设置、刚试的结果都清掉，重新试。
-    undo: () => action(async () => { await controller.undoCompaction(selectedId); setTrialEdits({}); changeGuide(progress => progress.tried ? { ...progress, tried: withoutTrialKeys(progress.tried) } : progress); setMessage('已撤销，上下文回到这次压缩以前。'); }),
+    undo: () => action(async () => { await controller.undoCompaction(selectedId); setTrialEdits({}); setTrialAsked(null); changeGuide(progress => progress.tried ? { ...progress, tried: withoutTrialKeys(progress.tried) } : progress); setMessage('已撤销，上下文回到这次压缩以前。'); }),
     /** 照第几栏现在的设置试一次。 */
-    trial: (index: number, options: CompactionOptions) => action(async () => { setMessage(''); trialAsked.current = { index, before: controller.getSnapshot().compaction?.runId ?? null }; await controller.tryCompaction(await check(withCompactionOptions(draftRef.current.solution, options), true), selectedId); }),
+    trial: (index: number, options: CompactionOptions) => action(async () => { setMessage(''); keepTrial(); setTrialAsked({ index, before: controller.getSnapshot().compaction?.runId ?? null }); await controller.tryCompaction(await check(withCompactionOptions(draftRef.current.solution, options), true), selectedId); }),
     /** 选定一份：换成它的上下文，再把它的设置写进方案，以后自动压缩也照这个来。 */
     choose: (record: CompactionRecord) => action(async () => { await controller.chooseCompaction(record.compactionId, selectedId); save(d => { d.solution = withCompactionOptions(d.solution, compactionOptionsOf(record)); }); setMessage(wiringPage ? '已经换成这一份，它的设置也写进了“划分历史”。' : '已经换成这一份，它的设置也写进了“接线”里的“压缩设置”。'); }),
   };
@@ -555,12 +555,16 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const reveal = useMemo(() => [...new Set(guidePending.map(port => port.nodeId))], [guidePending]);
   const guideFixes = useMemo(() => !wiringPage && compilation && !compilation.ok ? [...new Set(compilation.diagnostics.flatMap(item => item.nodeId ? [item.nodeId] : []))] : [], [compilation]);
   const canvasView = useSessionCanvas({ enabled: !!wiringPage, draft, writable: state.canEdit && !tutorialBlocked && !saving, save: saveView });
+  // “试两种设置”刚才试的是哪一栏。一试出来就算这一栏的，步骤当场打勾；记进进度要等存完，见 keepTrial。
+  const [trialAsked, setTrialAsked] = useState<{ index: number; before: string | null } | null>(null), lastTrial = trialAsked && state.compaction?.trigger === 'trial' && state.compaction.runId !== trialAsked.before ? state.compaction : null;
+  const trialDone = trialAsked && lastTrial?.status === 'completed' && lastTrial.compactionId ? { index: trialAsked.index, compactionId: lastTrial.compactionId } : null;
+  const triedNow = useMemo(() => { const kept = guideProgress?.tried ?? []; return trialDone ? withTrialKey(kept, trialDone.index, trialDone.compactionId) : kept; }, [values.sessionGuide, trialDone?.index, trialDone?.compactionId]);
   const passedNow = [...state.submissions, ...submission ? [submission] : []].some(item => item.evaluationReport?.status === 'completed' && item.evaluationReport.conclusion === 'passed');
   // 第十一关：交付通过是那一轮真的模型跑出来的结论。
   const anniversaryNow: SessionAnniversaryNow | null = board && boardNow ? { practice: boardNow.practice, rehearsals: boardNow.rehearsals, round: boardNow.round, busy: boardNow.busy, workspaceId: state.workspaceId, books: boardNow.books, book: key => board.book(key) } : null;
   // 演示里评测（test）通过了也往下走，看得到毕业页，只是不记通关。
   const roundPassed = !!lesson && !!boardNow && lesson.graduated(boardNow.round, !!demo?.active);
-  const guideNow: SessionGuideNow | null = guided && guideProgress ? { definition, round, archive: selected ?? null, archives, solution: exactSolution(draft), pending: guidePending, fixes: guideFixes, looked: guideProgress.looked, skipped: guideProgress.skipped, tried: guideProgress.tried ?? [], trials, passed: passedNow || roundPassed, finished: guideProgress.finished, skills: skillCount, notes, ...page.project ? { project: projectNow } : {}, ...lesson ? { anniversary: anniversaryNow } : {}, groups: canvasView ? canvasView.state.groups ?? [] : wiring.success ? wiring.data.groups ?? [] : [], ...Array.isArray(values.carriedSteps) ? { carried: values.carriedSteps.filter((step): step is string => typeof step === 'string') } : {} } : null;
+  const guideNow: SessionGuideNow | null = guided && guideProgress ? { definition, round, archive: selected ?? null, archives, solution: exactSolution(draft), pending: guidePending, fixes: guideFixes, looked: guideProgress.looked, skipped: guideProgress.skipped, tried: triedNow, trials, passed: passedNow || roundPassed, finished: guideProgress.finished, skills: skillCount, notes, ...page.project ? { project: projectNow } : {}, ...lesson ? { anniversary: anniversaryNow } : {}, groups: canvasView ? canvasView.state.groups ?? [] : wiring.success ? wiring.data.groups ?? [] : [], ...Array.isArray(values.carriedSteps) ? { carried: values.carriedSteps.filter((step): step is string => typeof step === 'string') } : {} } : null;
   const guideView = guided && guideProgress && guideNow ? sessionGuideView(guided, guideProgress, guideNow) : null;
   const guideStep = guideView && guideView.at >= 0 ? guideView.steps[guideView.at]!.step : null;
   // 演示里走到“再在 A 上跑一次”这类要再跑的步骤：上一次发掉、空着的框，重新填好示例。自己写的字不动；刚发出去的那一下步骤没换，不会又填一遍。
@@ -605,14 +609,10 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const tryOut = (...keys: string[]) => { const due = keys.filter(key => guideStep?.tries?.includes(key) && (guideStep.done?.(guideNow!) ?? true) && !guideProgress?.tried?.includes(key)); if (due.length) changeGuide(progress => ({ ...progress, tried: [...new Set([...progress.tried ?? [], ...due])] })); };
   // ---- 第六关“试两种设置”：窗口开没开，两栏改过、还没试的设置，刚才试的是哪一栏。关掉窗口都还在；撤销、换到下一个任务才清。 ----
   const [trying, setTrying] = useState(false), [trialEdits, setTrialEdits] = useState<Readonly<Record<string, Readonly<Record<number, CompactionOptions>>>>>({});
-  const trialAsked = useRef<{ index: number; before: string | null } | null>(null), trialScope = `${selectedId}:${guideProgress?.task ?? round}`;
-  const columns = useMemo(() => page.context && contextState ? trialColumns(page.context.trials, contextState.trials, guideProgress?.tried ?? [], trialEdits[trialScope]) : [], [contextState, values.sessionGuide, trialEdits, trialScope]);
-  // 试出来了，记下是哪一栏的哪一份。跑着、存着的时候记不上，存完了再记。
-  useEffect(() => {
-    const asked = trialAsked.current, attempt = state.compaction;
-    if (!asked || attempt?.trigger !== 'trial' || attempt.status === 'running' || attempt.runId === asked.before) return;
-    if (attempt.status === 'failed' || !attempt.compactionId || changeGuide(progress => ({ ...progress, tried: withTrialKey(progress.tried ?? [], asked.index, attempt.compactionId!) }))) trialAsked.current = null;
-  }, [state.compaction, state.canEdit, tutorialBlocked, migrationBusy, saving]);
+  const trialScope = `${selectedId}:${guideProgress?.task ?? round}`, columns = useMemo(() => page.context && contextState ? trialColumns(page.context.trials, contextState.trials, triedNow, trialEdits[trialScope]) : [], [contextState, triedNow, trialEdits, trialScope]);
+  /** 试出来了，把是哪一栏的哪一份记进进度。跑着、存着的时候记不上，返回 false。 */
+  function keepTrial(): boolean { return !trialDone || changeGuide(progress => ({ ...progress, tried: withTrialKey(progress.tried ?? [], trialDone.index, trialDone.compactionId) })); }
+  useEffect(() => { if (trialAsked && (trialDone ? keepTrial() : lastTrial?.status === 'failed')) setTrialAsked(null); }, [trialAsked, state.compaction, state.canEdit, tutorialBlocked, migrationBusy, saving]);
   // 要来回翻过才算的（“上一次”“下一次”），翻过一次就记在这里，换一步重来。
   const [turnedAt, setTurnedAt] = useState<string | null>(null);
   // 先照现在的样子跑一次：走到这一步以后，正常跑完的第一次记下来，留给后面对照。有指定的信就只认用这封信跑的。

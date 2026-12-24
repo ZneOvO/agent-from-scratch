@@ -34,7 +34,9 @@ export async function helpThrough(stop?: string): Promise<string[]> {
     if (said.includes('这个任务做完了') || said.includes('这一关通关了') || (stop && said.includes(stop))) return walked;
     if (walked.at(-1) === said) same += 1; else { walked.push(said); same = 0; }
     if (same > 3) throw new Error(`点了“帮我做这一步”，这一步没做完：${said}`);
-    await press('帮我做这一步'); await moved(said);
+    // 上一下可能还没做完（“试两种设置”的窗口一打开就关了，摘要还在写）：等着的时候已经换到下一步了，就从头再看，不再点。
+    if (!await waitFor(() => { if (announce() !== said) return false; const found = screen.getAllByRole('button', { name: '帮我做这一步' })[0]!; expect(found.hasAttribute('disabled')).toBe(false); fireEvent.click(found); return true; }, { timeout: 30_000 })) continue;
+    await moved(said);
     const view = openView(); if (view) { fireEvent.click(within(view).getByRole('button', { name: '关闭' })); await waitFor(() => expect(openView()).toBeNull()); }
   }
   throw new Error('一个任务点了 60 次“帮我做这一步”还没做完');
