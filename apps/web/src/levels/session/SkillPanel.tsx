@@ -1,12 +1,12 @@
 // 第七关的 Skill 页：左边是两份示例，右边是可用列表（最多 4 份），下面导入。细案第十节（docs/plans/browser-only/level-07-spec.md）。
-// 还有第 2 轮起设置里的 read_skill 工具定义，和第 3 轮课程页上的对比表。
+// 还有第 3 轮课程页上的对比表。写 read_skill 的那一块在 ToolOffers.tsx。
 // 可用列表存在浏览器里（workspace/skill-store.ts），每次运行开始时存下一份，运行中改了不影响这一次。
 import { useCallback, useEffect, useState } from 'react';
 import { parseSkillFile, SKILL_LIMITS, skillNotices } from '@agent-learning/contracts';
-import type { SessionArchive, SolutionSpec, ToolDeclaration } from '@agent-learning/contracts';
+import type { SessionArchive } from '@agent-learning/contracts';
 import type { Skill } from '@agent-learning/contracts';
 import type { ExampleSkill } from '../../../../../packages/levels/src/example-skills';
-import { modelRequests, readSkillDeclaration, readSkillEnabled, READ_SKILL_EXAMPLE, skillBodyIn, skillListSize, skillsInContext, withReadSkillDeclaration, withReadSkillEnabled } from '../../../../../packages/levels/src/skills-level';
+import { modelRequests, skillBodyIn, skillListSize, skillsInContext } from '../../../../../packages/levels/src/skills-level';
 import { RawText } from '../../components/ReadContent';
 import { SkillStoreError } from '../../workspace/skill-store';
 import type { SkillStore, StoredSkill } from '../../workspace/skill-store';
@@ -84,26 +84,6 @@ export function SkillPanel({ store, workspaceId, examples, archive, locked, onCh
     </section>
     {message && <p className="skill-message" role="status">{message}</p>}
   </div>;
-}
-
-/** 第 2 轮起，设置里加 read_skill：写工具定义，再在“执行工具”里勾上。 */
-export function ReadSkillSettings({ solution, disabled, onChange }: { solution: SolutionSpec; disabled: boolean; onChange(next: (solution: SolutionSpec) => SolutionSpec): void }) {
-  const declared = readSkillDeclaration(solution), [description, setDescription] = useState(declared?.function.description ?? ''), [name, setName] = useState(declared?.function.name ?? '');
-  const parameter = declared ? Object.keys((declared.function.parameters as { properties?: Record<string, unknown> }).properties ?? {})[0] ?? '' : '';
-  const declaration = (): ToolDeclaration => ({ ...structuredClone(READ_SKILL_EXAMPLE), function: { ...structuredClone(READ_SKILL_EXAMPLE.function), description: description.trim() } });
-  return <fieldset className="read-skill-settings" disabled={disabled}>
-    <legend>工具定义：read_skill</legend>
-    <p>模型要读 Skill 的正文，得有这个工具。名称固定是 read_skill，参数是一个必填的字符串 name。</p>
-    <label className="field">名称<input value={name} onChange={event => setName(event.target.value)} /></label>
-    <label className="field">用途<textarea rows={2} value={description} onChange={event => setDescription(event.target.value)} /></label>
-    <p>参数：{parameter ? `${parameter}（字符串，必填）` : '还没有'}</p>
-    <div className="actions">
-      <button type="button" onClick={() => { setName(READ_SKILL_EXAMPLE.function.name); setDescription(READ_SKILL_EXAMPLE.function.description ?? ''); }}>填入示例</button>
-      <button type="button" className="primary" disabled={name.trim() !== READ_SKILL_EXAMPLE.function.name || !description.trim()} onClick={() => onChange(current => withReadSkillDeclaration(current, declaration()))}>保存工具定义</button>
-    </div>
-    {name.trim() && name.trim() !== READ_SKILL_EXAMPLE.function.name && <p className="skill-message">名称要写 read_skill，读正文的工具只认这个名字。</p>}
-    <label className="compaction-check"><input type="checkbox" checked={readSkillEnabled(solution)} disabled={!declared} onChange={event => { const on = event.target.checked; onChange(current => withReadSkillEnabled(current, on)); }} />在“执行工具”里勾上 read_skill</label>
-  </fieldset>;
 }
 
 /** 第 3 轮课程页上的对照表：糖糖的告示和周老师的问答，同一套配置，读的 Skill 不一样。数据取自两个对话真实的运行记录。 */

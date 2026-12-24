@@ -61,3 +61,10 @@ it('组收着时拉线：整张卡片都算，接的是组里真组件的口，�
   // 没有收着的组，尺寸原样。
   const plain = projectNodes(graph, {}, false, 1, 3); expect(wireGeometry(graph, editor.positions, plain, show(graph, { ...editor, groups: [] }))).toBe(plain);
 });
+it('这一步要接的口收在组里：往里收的、往外给的都在卡片上露出来，不重复，也不带来线', () => {
+  const graph = demoGraph('compose-messages'), editor = { positions: arrangeCanvas(graph, {}), edgeCurves: {}, groups: [STACK] }, geometry = projectNodes(graph, {}, false, 1, 3);
+  const ports = (opened: Parameters<typeof groupDisplay>[5]) => groupDisplay(graph, editor, geometry, 1, label, opened).cards[0]!.ports.map(port => `${port.direction} ${port.nodeId}.${port.port}`), before = ports([]);
+  expect(before).not.toContain('output system.text');
+  const opened = ports([{ nodeId: 'system', port: 'text', direction: 'output' }, { nodeId: 'compose', port: 'system' }]);
+  expect(opened.filter(item => !before.includes(item)).sort()).toEqual(['input compose.system', 'output system.text']); expect(ports([{ nodeId: 'compose', port: 'messages', direction: 'output' }, { nodeId: 'call', port: 'text', direction: 'output' }])).toEqual(before);
+});

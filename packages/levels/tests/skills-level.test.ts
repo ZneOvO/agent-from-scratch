@@ -6,7 +6,7 @@ import { canvasExplorationLimits, compile, compileCanvasForExecution } from '../
 import { fixtureRules } from '../../authoring/fixtures';
 import { createCapabilityRegistry, teachingComponentsForLevel } from '../../capabilities/src';
 import { READ_SKILL_DECLARATION } from '../../integrations/src';
-import { advanceSkillsSolution, canvasFixedInput, checkParcelsFaq, contextReference, EXAMPLE_SKILLS, importBuildLoopExecution, parseParcelsFaq, PARCELS_FAQ_PROMPT, publishedPackages, readSkillDeclaration, readSkillEnabled, READ_SKILL_EXAMPLE, sessionRoundReference, SKILL_LIST_NODE, skillListSize, skillsDefinition, skillsInContext, SKILLS_INPUTS, skillsReference, skillsReward, skillsRoundScope, withReadSkillDeclaration, withReadSkillEnabled } from '../src';
+import { advanceSkillsSolution, canvasFixedInput, checkParcelsFaq, contextReference, EXAMPLE_SKILLS, findMainMessages, importBuildLoopExecution, parseParcelsFaq, PARCELS_FAQ_PROMPT, publishedPackages, readSkillDeclaration, readSkillEnabled, readSkillReady, READ_SKILL_EXAMPLE, sessionRoundReference, skillListSize, skillsDefinition, skillsInContext, skillsOpened, skillsShelf, withReadSkill, SKILLS_INPUTS, skillsReference, skillsReward, skillsRoundScope, withReadSkillDeclaration, withReadSkillEnabled } from '../src';
 import type { ParcelsFaq } from '../src';
 import { readFileSync } from 'node:fs';
 import { sessionSolution } from '../../../tests/fixtures/level05/page';
@@ -21,35 +21,50 @@ function passed(): SolutionSpec {
   return contextReference(solution, 5);
 }
 const flow = (solution: SolutionSpec) => solution.agents[0]!.flow;
-const pending = (solution: SolutionSpec) => skillsRoundScope(solution, 1).pendingPorts.map(port => `${port.nodeId}.${port.port}`);
-const node = (solution: SolutionSpec, id: string) => flow(solution).nodes.find(item => item.id === id)!;
+const messagesOf = (solution: SolutionSpec) => findMainMessages(flow(solution))!;
+const listOf = (solution: SolutionSpec) => flow(solution).nodes.find(item => item.kind === 'skills.list')!;
+const promptOf = (solution: SolutionSpec) => flow(solution).nodes.find(item => item.kind === 'system.prompt')!;
 const compiles = (solution: SolutionSpec, round: number) => compile(solution, skillsDefinition.rules(round, 6, solution), createCapabilityRegistry(), { fixedInput: skillsDefinition.fixedInput('parcels', '检查当前方案', 6) });
 
 describe('第七关的接线', () => {
-  it('第 1 轮放上“Skill 清单”：只给数据，不上执行线，留两条数据线', () => {
-    const before = passed(), solution = advanceSkillsSolution(before, 1), messages = flow(solution).nodes.find(item => item.kind === 'messages.build')!;
-    expect(node(solution, SKILL_LIST_NODE)).toMatchObject({ kind: 'skills.list', inputs: {} });
-    expect(flow(solution).edges).toEqual(flow(before).edges);
-    expect(pending(solution).sort()).toEqual([`${messages.id}.system`, `${SKILL_LIST_NODE}.system`].sort());
-    // 原来的组件一个没改。
-    expect(flow(solution).nodes.filter(item => item.id !== SKILL_LIST_NODE)).toEqual(flow(before).nodes);
-    expect(advanceSkillsSolution(solution, 2)).toEqual(solution); expect(advanceSkillsSolution(solution, 3)).toEqual(solution);
+  it('进来时方案一点没动：没有替他放“Skill 清单”，组件箱里有一张', () => {
+    const before = passed();
+    for (const round of [1, 2, 3] as const) expect(advanceSkillsSolution(before, round)).toEqual(before);
+    expect(before.agents[0]!.flow.nodes.some(item => item.kind === 'skills.list')).toBe(false);
+    expect([skillsShelf(0), skillsShelf(1), skillsShelf(3)]).toEqual([{}, { 'skills.list': 1 }, { 'skills.list': 1 }]);
   });
-  it('参考答案：系统提示 → Skill 清单 → 消息组装；第 2 轮起加上 read_skill；都能编译', () => {
-    const first = skillsReference(passed(), 1), prompt = flow(first).nodes.find(item => item.kind === 'system.prompt' && item.id !== 'compact-prompt')!;
-    expect(node(first, SKILL_LIST_NODE).inputs.system).toEqual({ kind: 'output', nodeId: prompt.id, port: 'text' });
-    expect(pending(first)).toEqual([]); expect(readSkillEnabled(first)).toBe(false);
-    expect(compiles(first, 1).ok).toBe(true);
+  it('带来的卡上只放开一处：系统提示到消息组装那根线，别的口都不能动', () => {
+    const before = passed();
+    expect(skillsOpened(before, 0)).toEqual([]);
+    expect(skillsOpened(before, 1)).toEqual([{ nodeId: messagesOf(before).id, port: 'system' }, { nodeId: promptOf(before).id, port: 'text', direction: 'output' }]);
+    // 自己拿的那张，口都能接。
+    const own = skillsReference(before, 1), scope = skillsRoundScope(own, 1);
+    expect(scope.editablePorts.map(port => `${port.nodeId}.${port.port}`)).toEqual(expect.arrayContaining([`${messagesOf(own).id}.system`, `${listOf(own).id}.system`]));
+  });
+  it('参考答案：系统提示 → Skill 清单 → 消息组装，只加两根数据线；任务 2 起加上 read_skill；都能编译', () => {
+    const before = passed(), first = skillsReference(before, 1);
+    expect(listOf(first).inputs.system).toEqual({ kind: 'output', nodeId: promptOf(first).id, port: 'text' });
+    expect(messagesOf(first).inputs.system).toEqual({ kind: 'output', nodeId: listOf(first).id, port: 'system' });
+    expect(flow(first).edges).toEqual(flow(before).edges);
+    expect(readSkillEnabled(first)).toBe(false); expect(compiles(first, 1).ok).toBe(true);
     const second = skillsReference(first, 2);
     expect(readSkillDeclaration(second)).toEqual(READ_SKILL_EXAMPLE); expect(readSkillEnabled(second)).toBe(true);
     expect(compiles(second, 2).ok).toBe(true); expect(skillsReference(second, 3)).toEqual(second);
   });
   it('方案里没有系统提示组件（第四关删掉了）也能接上', () => {
-    const bare = contextReference(sessionSolution(5), 5), flow = bare.agents[0]!.flow, compose = flow.nodes.find(node => node.id === 'compose')!, badge = compose.inputs.system;
+    const bare = contextReference(sessionSolution(5), 5), nodes = flow(bare).nodes, compose = nodes.find(node => node.id === 'compose')!, badge = compose.inputs.system;
     if (badge?.kind !== 'output') throw Error('夹具里要有系统提示');
-    flow.nodes = flow.nodes.filter(node => node.id !== badge.nodeId); delete compose.inputs.system;
-    expect(pending(advanceSkillsSolution(bare, 1))).toEqual(['compose.system']);
+    flow(bare).nodes = nodes.filter(node => node.id !== badge.nodeId); delete compose.inputs.system;
+    expect(skillsOpened(bare, 1)).toEqual([{ nodeId: 'compose', port: 'system' }]);
     expect(compiles(skillsReference(bare, 2), 2).ok).toBe(true);
+  });
+  it('一步写好 read_skill：定义和执行工具一起；去掉也是一起', () => {
+    const base = skillsReference(passed(), 1), mine = { ...READ_SKILL_EXAMPLE, function: { ...READ_SKILL_EXAMPLE.function, description: '要照手册办的时候用。' } };
+    expect(readSkillReady(base)).toBe(false);
+    const on = withReadSkill(base, mine);
+    expect(readSkillReady(on)).toBe(true); expect(readSkillDeclaration(on)).toEqual(mine); expect(withReadSkill(on, null)).toEqual(base);
+    // 参考方案不改他自己写的用途。
+    expect(readSkillDeclaration(skillsReference(on, 3))).toEqual(mine);
   });
   it('read_skill：写定义、勾上、去掉；示例和正式工具的定义一样', () => {
     expect(READ_SKILL_EXAMPLE).toEqual(READ_SKILL_DECLARATION);

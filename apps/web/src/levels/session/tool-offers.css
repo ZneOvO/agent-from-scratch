@@ -1,0 +1,13 @@
+/* 双击“工具定义”以后，加工具的那一块。颜色只用视觉规范里的变量。 */
+.tool-offer { display:grid; gap:10px; justify-items:start; margin:0 0 14px; padding:12px 14px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-subtle); }
+.tool-offer h3 { margin:0; font-size:14px; font-weight:600; }
+.tool-offer h4 { margin:0 0 6px; font-size:13px; font-weight:600; }
+.tool-offer p { margin:0; }
+.tool-offer .field, .tool-offer article { width:100%; }
+.tool-offer textarea { width:100%; resize:vertical; }
+.tool-offer textarea[readonly] { background:none; }
+.tool-offer-sample { padding:8px 10px; border-radius:var(--radius-md); background:var(--bg-surface); user-select:text; }
+.tool-offer-wrong { color:var(--danger-ink); font-size:13px; }
+.tool-offer-ready { color:var(--success-ink); font-size:13px; }
+.tool-offer-list, .tool-offer-parameters ul { margin:0; padding-left:18px; }
+.tool-offer-parameters { margin:6px 0 0; color:var(--ink-2); font-size:13px; }

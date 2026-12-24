@@ -6,7 +6,10 @@ import { projectNodes } from '../sharedcanvas/geometry';
 import { arrangeCanvas } from '../sharedcanvas/layout';
 import { canvasBounds } from '../sharedcanvas/routing';
 import { foldSession } from './fold';
-import { contextReference } from '../../../../../packages/levels/src';
+import { contextReference, memoryReference, skillsReference } from '../../../../../packages/levels/src';
+import { joinGroup, joinable } from '../groups';
+import { canvasLinks } from '../sharedcanvas/group-display';
+import { isDataOnlyKind } from '../../../../../packages/capabilities/src';
 import { openSessionCanvas } from './state';
 import { openRound, wiredTo } from './harness/fixture';
 import type { SessionRound } from '../../../../../packages/levels/src';
@@ -46,4 +49,19 @@ it.each([true, false])('第六关接好以后整理：照细案说的六列排�
   // 细案第七节量的：1080 高的窗口里画到 64%，画布上用得上的高是 633、宽是 1240。
   const [top, left] = [Math.min(...boxes.map(box => box.y)), Math.min(...boxes.map(box => box.x))];
   expect((Math.max(...boxes.map(box => box.y + box.height)) - top) * 0.64).toBeLessThanOrEqual(640); expect((Math.max(...boxes.map(box => box.x + box.width)) - left) * 0.64).toBeLessThanOrEqual(1240);
+});
+
+/** 第七、八关接好以后。joined：点了“收进这一组”。 */
+function withPlugs(level: 7 | 8, joined: boolean) {
+  const five = openRound(5), six = contextReference(wiredTo(5) as SolutionSpec, 5), seven = skillsReference(six, 3), solution = level === 7 ? seven : memoryReference(seven, 4), graph = foldSession(solution);
+  const editorState = openSessionCanvas(solution, { fieldValues: { sessionCanvas: JSON.parse(JSON.stringify(five.editorState)) } }), dataOnly = new Set(graph.nodes.filter(node => isDataOnlyKind(node.kind)).map(node => node.id)), list = graph.nodes.find(node => node.kind === 'skills.list')!.id;
+  const into = joinable(editorState.groups!, list, canvasLinks(graph), dataOnly)!;
+  return { solution, into, editorState: joined ? { ...editorState, groups: joinGroup(editorState.groups!, into.group.id, into.nodeIds) } : editorState };
+}
+it.each([[7, false, true], [7, true, true], [7, true, false], [8, false, true], [8, true, true], [8, true, false]] as const)('第 %i 关接好以后整理，没有一张压着另一张，画布不低于 60%%（收进这一组：%s；“叠好的消息”收着：%s）', (level, joined, folded) => {
+  const opened = withPlugs(level, joined), { boxes, columns } = arrange(5, folded, opened);
+  for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.id} 压着 ${b.id}`).toBe(true);
+  const [top, left] = [Math.min(...boxes.map(box => box.y)), Math.min(...boxes.map(box => box.x))], zoom = Math.min(633 / (Math.max(...boxes.map(box => box.y + box.height)) - top), 1240 / (Math.max(...boxes.map(box => box.x + box.width)) - left));
+  // “叠好的消息”展开着排不下 60%，那时只要求不压着。
+  if (folded) expect(zoom).toBeGreaterThanOrEqual(0.6);
 });

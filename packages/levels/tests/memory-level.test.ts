@@ -6,7 +6,7 @@ import { canvasExplorationLimits, compile, compileCanvasForExecution } from '../
 import { fixtureRules } from '../../authoring/fixtures';
 import { createCapabilityRegistry, teachingComponentsForLevel } from '../../capabilities/src';
 import { MEMORY_TOOL_DECLARATIONS } from '../../integrations/src';
-import { advanceMemorySolution, canvasFixedInput, checkLetter, contextReference, importBuildLoopExecution, isGreetingHabit, isMoneyBanHabit, MEMORY_INPUTS, MEMORY_NODE, MEMORY_PROMPT, MEMORY_TOOL_EXAMPLES, memoryDefinition, memoryLevel, memoryReference, memoryReward, memoryRoundScope, memoryToolDeclaration, memoryToolEnabled, memoryToolsOfRound, nextMemoryInput, publishedPackages, saysFree, sessionRoundReference, SKILL_LIST_NODE, skillsReference, STATION_CABINET, withMemoryToolDeclaration, withMemoryToolEnabled } from '../src';
+import { advanceMemorySolution, canvasFixedInput, checkLetter, contextReference, findMainMessages, importBuildLoopExecution, isGreetingHabit, isMoneyBanHabit, MEMORY_INPUTS, MEMORY_PROMPT, MEMORY_TOOL_EXAMPLES, memoryDefinition, memoryLevel, memoryOpened, memoryReference, memoryReward, memoryRoundScope, memoryShelf, memoryToolReady, withMemoryTool, memoryToolDeclaration, memoryToolEnabled, memoryToolsOfRound, nextMemoryInput, publishedPackages, saysFree, sessionRoundReference, skillsReference, STATION_CABINET, withMemoryToolDeclaration, withMemoryToolEnabled } from '../src';
 import { fixtureCanvas } from '../../../tests/fixtures/canvas';
 
 /** 学员真正带进来的方案：第四关画布上的工具循环，走完第五、六、七关。 */
@@ -18,36 +18,41 @@ function passed(): SolutionSpec {
   return skillsReference(contextReference(solution, 5), 3);
 }
 const flow = (solution: SolutionSpec) => solution.agents[0]!.flow;
-const pending = (solution: SolutionSpec) => memoryRoundScope(solution, 3).pendingPorts.map(port => `${port.nodeId}.${port.port}`);
-const node = (solution: SolutionSpec, id: string) => flow(solution).nodes.find(item => item.id === id)!;
-const messagesOf = (solution: SolutionSpec) => flow(solution).nodes.find(item => item.kind === 'messages.build')!;
+const cardIn = (solution: SolutionSpec, kind: string) => flow(solution).nodes.find(item => item.kind === kind);
+const messagesOf = (solution: SolutionSpec) => findMainMessages(flow(solution))!;
 const compiles = (solution: SolutionSpec, round: number) => compile(solution, memoryDefinition.rules(round, 6, solution), createCapabilityRegistry(), { fixedInput: memoryDefinition.fixedInput('lost-and-found', '检查当前方案', 6) });
 
 describe('第八关的接线', () => {
-  it('第 1、2 轮不动方案；第 3 轮放上“记忆”：只给数据，不上执行线，留两条数据线', () => {
+  it('进来时方案一点没动，“记忆”从任务 3 起在组件箱里', () => {
     const before = passed();
-    expect(advanceMemorySolution(before, 2)).toEqual(before);
-    const solution = advanceMemorySolution(before, 3), messages = messagesOf(solution);
-    expect(node(solution, MEMORY_NODE)).toMatchObject({ kind: 'memory.notes', inputs: {} });
-    expect(flow(solution).edges).toEqual(flow(before).edges);
-    expect(pending(solution).sort()).toEqual([`${messages.id}.system`, `${MEMORY_NODE}.system`].sort());
-    expect(memoryRoundScope(before, 1)).toMatchObject({ editablePorts: [], pendingPorts: [] });
-    // 原来的组件一个没改。
-    expect(flow(solution).nodes.filter(item => item.id !== MEMORY_NODE)).toEqual(flow(before).nodes);
-    expect(advanceMemorySolution(solution, 4)).toEqual(solution);
+    for (const round of [1, 2, 3, 4]) expect(advanceMemorySolution(before, round)).toEqual(before);
+    expect(cardIn(before, 'memory.notes')).toBeUndefined();
+    expect([1, 2, 3, 4].map(memoryShelf)).toEqual([{}, {}, { 'memory.notes': 1 }, { 'memory.notes': 1 }]);
   });
-  it('参考答案：Skill 清单 → 记忆 → 消息组装；第 2 轮起加 remember，第 4 轮加 revise 和 forget；都能编译', () => {
+  it('任务 1、2 什么口都不能动；任务 3 起放开系统提示到消息组装这一段，插在“Skill 清单”哪一头都行', () => {
+    const before = passed(), list = cardIn(before, 'skills.list')!.id;
+    expect(memoryRoundScope(before, 1)).toMatchObject({ editablePorts: [], pendingPorts: [] });
+    expect(memoryOpened(before, 3)).toEqual([
+      { nodeId: messagesOf(before).id, port: 'system' }, { nodeId: cardIn(before, 'system.prompt')!.id, port: 'text', direction: 'output' },
+      { nodeId: list, port: 'system' }, { nodeId: list, port: 'system', direction: 'output' },
+    ]);
+  });
+  it('参考答案：Skill 清单 → 记忆 → 消息组装；任务 2 起加 remember，任务 4 加 revise 和 forget；都能编译', () => {
     const second = memoryReference(passed(), 2);
-    expect(flow(second).nodes.some(item => item.id === MEMORY_NODE)).toBe(false);
-    expect(memoryToolEnabled(second, 'remember')).toBe(true); expect(memoryToolEnabled(second, 'revise')).toBe(false);
+    expect(cardIn(second, 'memory.notes')).toBeUndefined();
+    expect(memoryToolReady(second, 'remember')).toBe(true); expect(memoryToolReady(second, 'revise')).toBe(false);
     expect(compiles(second, 2).ok).toBe(true);
-    const third = memoryReference(second, 3);
-    expect(node(third, MEMORY_NODE).inputs.system).toEqual({ kind: 'output', nodeId: SKILL_LIST_NODE, port: 'system' });
-    expect(messagesOf(third).inputs.system).toEqual({ kind: 'output', nodeId: MEMORY_NODE, port: 'system' });
-    expect(pending(third)).toEqual([]); expect(compiles(third, 3).ok).toBe(true);
+    const third = memoryReference(second, 3), notes = cardIn(third, 'memory.notes')!;
+    expect(notes.inputs.system).toEqual({ kind: 'output', nodeId: cardIn(third, 'skills.list')!.id, port: 'system' });
+    expect(messagesOf(third).inputs.system).toEqual({ kind: 'output', nodeId: notes.id, port: 'system' });
+    expect(compiles(third, 3).ok).toBe(true);
     const fourth = memoryReference(third, 4);
-    expect(memoryToolsOfRound(4).every(tool => memoryToolEnabled(fourth, tool))).toBe(true);
+    expect(memoryToolsOfRound(4).every(tool => memoryToolReady(fourth, tool))).toBe(true);
     expect(compiles(fourth, 4).ok).toBe(true); expect(memoryReference(fourth, 4)).toEqual(fourth);
+  });
+  it('一步加进来一个工具：定义和执行工具一起；去掉也是一起', () => {
+    const base = passed(), on = withMemoryTool(base, 'forget', MEMORY_TOOL_EXAMPLES.forget);
+    expect(memoryToolReady(on, 'forget')).toBe(true); expect(withMemoryTool(on, 'forget', null)).toEqual(base);
   });
   it('三个工具：写定义、勾上、去掉；示例和正式工具的定义一样', () => {
     expect(MEMORY_TOOL_EXAMPLES).toEqual(MEMORY_TOOL_DECLARATIONS);

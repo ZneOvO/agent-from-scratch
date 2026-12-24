@@ -76,14 +76,17 @@ export function skillsReference(source: SolutionSpec, round: number): SolutionSp
 }
 /** 写好定义，同时在执行工具里勾上：页面上是一步。null 是一起去掉。 */
 export const withReadSkill = (source: SolutionSpec, value: ToolDeclaration | null): SolutionSpec => withReadSkillEnabled(withReadSkillDeclaration(source, value), value !== null);
+/** read_skill 写好了，执行工具也认它。 */
+export const readSkillReady = (solution: SolutionSpec): boolean => !!readSkillDeclaration(solution) && readSkillEnabled(solution);
 /** 进入这一轮，方案不动：“Skill 清单”由学习者自己从组件箱拿，read_skill 双击“工具定义”写。 */
 export const advanceSkillsSolution = (previous: SolutionSpec, _round: number): SolutionSpec => structuredClone(previous);
-/** 组件箱：一直只有“Skill 清单”一种，拿一张就够。 */
-export const skillsShelf = (_round: number): Readonly<Record<string, number>> => ({ 'skills.list': 1 });
+/** 组件箱：只有“Skill 清单”一种，拿一张就够。导入的时候（第 0 个）还没有。 */
+export const skillsShelf = (round: number): Readonly<Record<string, number>> => round >= 1 ? { 'skills.list': 1 } : {};
 /** 这一关自己拿的卡。前两关的几张都是带来的。 */
 export const isSkillsCard = (_flow: Pick<FlowSpec, 'nodes'>, node: NodeSpec): boolean => node.kind === 'skills.list';
 /** 带来的组件上，这一关能改的口：消息组装的“系统提示”。交出去的那头是系统提示的“文本”，收着的组上也要露出来。 */
-export function skillsOpened(solution: Pick<SolutionSpec, 'agents'>, _round: number): OpenedPort[] {
+export function skillsOpened(solution: Pick<SolutionSpec, 'agents'>, round: number): OpenedPort[] {
+  if (round < 1) return [];
   const { flow } = solution.agents[0]!, messages = findMainMessages(flow), prompt = flow.nodes.find(item => item.kind === 'system.prompt');
   return [...messages ? [{ nodeId: messages.id, port: 'system' }] : [], ...prompt ? [{ nodeId: prompt.id, port: 'text', direction: 'output' as const }] : []];
 }

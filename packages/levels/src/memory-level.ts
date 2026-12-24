@@ -80,6 +80,8 @@ export function withMemoryToolDeclaration(source: SolutionSpec, tool: MemoryTool
   return memoryToolEnabled(source, tool) && value ? withMemoryToolEnabled(next, tool, true) : value ? next : withMemoryToolEnabled(next, tool, false);
 }
 /** 写好定义，同时在执行工具里勾上：页面上是一步。null 是一起去掉。 */
+/** 这个工具写好了，执行工具也认它。 */
+export const memoryToolReady = (solution: SolutionSpec, tool: MemoryTool): boolean => !!memoryToolDeclaration(solution, tool) && memoryToolEnabled(solution, tool);
 export const withMemoryTool = (source: SolutionSpec, tool: MemoryTool, value: ToolDeclaration | null): SolutionSpec => withMemoryToolEnabled(withMemoryToolDeclaration(source, tool, value), tool, value !== null);
 
 // ---- 接线 ----

@@ -384,6 +384,9 @@
 .react-flow__node.spotlight .canvas-node:not(.role-data)::after { content:""; position:absolute; inset:-3px; border-radius:16px; pointer-events:none; animation:canvas-spot 1.6s var(--ease) infinite; }
 @keyframes canvas-spot { from { box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent); } to { box-shadow:0 0 0 26px transparent; } }
 .canvas-spot-tag { position:absolute; z-index:3; left:50%; top:calc(100% + 16px); translate:-50% 0; transform-origin:top center; padding:3px 12px; border-radius:999px; background:var(--accent); color:var(--ink-on-accent); font-size:16px; font-weight:600; line-height:1.4; white-space:nowrap; pointer-events:none; box-shadow:var(--shadow-node); }
+/* 新拿的一样插进了一组中间，线也接好了：卡片下面给一个“收进这一组”。 */
+.teaching-canvas .canvas-join { position:absolute; z-index:4; left:50%; top:calc(100% + 10px); translate:-50% 0; transform-origin:top center; display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 12px; border:1px solid var(--accent); border-radius:999px; background:var(--bg-surface); color:var(--accent); font-size:12px; font-weight:600; line-height:1; white-space:nowrap; box-shadow:var(--shadow-pop); cursor:pointer; }
+.teaching-canvas .canvas-join:hover:enabled { background:var(--accent-soft); }
 .canvas-spot-tag::after { content:""; position:absolute; left:calc(50% - 5px); top:-5px; width:10px; height:10px; background:var(--accent); rotate:45deg; }
 @media (prefers-reduced-motion:reduce) { .react-flow__node.spotlight .canvas-node::after,.react-flow__node.spotlight .paper-ring { animation:none; } }
 :root[data-reduce-motion] .react-flow__node.spotlight .canvas-node::after,:root[data-reduce-motion] .react-flow__node.spotlight .paper-ring { animation:none; }

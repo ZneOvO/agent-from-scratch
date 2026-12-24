@@ -62,6 +62,27 @@ export const ungroup = (groups: readonly EditorGroup[], id: string): EditorGroup
 export function setCollapsed(groups: readonly EditorGroup[], id: string, collapsed: boolean): EditorGroup[] {
   return groups.map(group => group.id !== id || group.collapsed === collapsed && (collapsed || group.opened) ? group : { ...group, collapsed, ...(collapsed ? {} : { opened: true }) });
 }
+/**
+ * 新拿的一样，现在能收进哪一组（“收进这一组”按钮看它）。只有只给数据的能收：它和连着它的几样都不在组里，每样进出的线都接好了，
+ * 线的另一头全在同一个组里。连着的几样一起收：先拿了清单、又拿了记忆，都没收过，点一次两样都进去。收不了是 undefined。
+ */
+export function joinable(groups: readonly EditorGroup[], nodeId: string, links: readonly GroupLink[], dataOnly: ReadonlySet<string>): { readonly group: EditorGroup; readonly nodeIds: readonly string[] } | undefined {
+  if (!dataOnly.has(nodeId) || groupOf(groups, nodeId)) return undefined;
+  const taken = new Set([nodeId]), queue = [nodeId], around = new Set<string>();
+  while (queue.length) {
+    const id = queue.shift()!, into = links.filter(link => link.to.nodeId === id), out = links.filter(link => link.from.nodeId === id);
+    if (!into.length || !out.length) return undefined;
+    for (const other of [...into.map(link => link.from.nodeId), ...out.map(link => link.to.nodeId)]) {
+      const group = groupOf(groups, other);
+      if (group) { around.add(group.id); continue; }
+      if (!dataOnly.has(other)) return undefined;
+      if (!taken.has(other)) { taken.add(other); queue.push(other); }
+    }
+  }
+  return around.size === 1 ? { group: groups.find(group => around.has(group.id))!, nodeIds: [...taken] } : undefined;
+}
+/** 收进一组。收着的还收着，开着的还开着。 */
+export const joinGroup = (groups: readonly EditorGroup[], id: string, nodeIds: readonly string[]): EditorGroup[] => groups.map(group => group.id === id ? { ...group, nodeIds: [...new Set([...group.nodeIds, ...nodeIds])] } : group);
 /** 组件删掉了，组里也去掉；剩不到两样，这组就散了。什么都没变时原样返回同一个数组。 */
 export function pruneGroups(groups: readonly EditorGroup[], existing: Iterable<string>): readonly EditorGroup[] {
   const ids = new Set(existing);

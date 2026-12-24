@@ -21,6 +21,9 @@ const PLACEMENTS: Readonly<Record<string, readonly CanvasPlacement[]>> = {
   'context.split': [{ beside: 'round.context', side: 'below' }, { beside: 'history.loop', side: 'below' }],
   'llm.call': [{ beside: 'llm.call', side: 'below' }, { beside: 'context.split', side: 'right' }],
   'context.update': [{ beside: 'tools.execute', side: 'below' }, { beside: 'llm.call', side: 'right' }],
+  // 第七、八关：插在“系统提示”和“消息组装”中间。这两样多半收在一组里，就放在那一组下面，接好了再收进去。
+  'skills.list': [{ beside: 'messages.build', side: 'below' }, { beside: 'messages.build', side: 'above' }],
+  'memory.notes': [{ beside: 'skills.list', side: 'right' }, { beside: 'messages.build', side: 'below' }, { beside: 'messages.build', side: 'above' }],
   'context.check': [{ beside: 'round.context', side: 'below' }, { beside: 'history.loop', side: 'below' }, { beside: 'context.split', side: 'below' }],
 };
 export interface SessionCanvasChange {

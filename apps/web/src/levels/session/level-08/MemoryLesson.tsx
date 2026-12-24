@@ -1,38 +1,14 @@
-// 第八关页面上的三样东西：设置里的三个记忆工具、课程页上的对照、作品里的回信。
+// 第八关页面上的两样东西：课程页上的对照、作品里的回信。加记忆工具的那一块在 ../ToolOffers.tsx。
 // 记忆页本身在 MemoryPanel.tsx。
-import { useMemo, useState } from 'react';
-import type { MemoryTool, SessionArchive, SolutionSpec, ToolDeclaration } from '@agent-learning/contracts';
+import { useMemo } from 'react';
+import type { SessionArchive } from '@agent-learning/contracts';
 import { checkLetter } from '../../../../../../packages/levels/src/memory-letter';
-import { MEMORY_INPUTS, MEMORY_PROMPT, MEMORY_TOOL_EXAMPLES, memoryToolDeclaration, memoryToolEnabled, notesOfRun, withMemoryToolDeclaration, withMemoryToolEnabled } from '../../../../../../packages/levels/src/memory-level';
+import { MEMORY_INPUTS, MEMORY_PROMPT, notesOfRun } from '../../../../../../packages/levels/src/memory-level';
 import { RawText } from '../../../components/ReadContent';
 import type { SessionWork } from '../page';
 import { outputVersionLabel, sessionOutputs } from '../presentation';
 import { LETTER_FORMAT } from './copy';
 // 对比表的样式在 ../skill-panel.css，会话页（SessionWorkspace 里的 SkillPanel）已经加载。这里不能再引入：端到端测试要在 Node 里读这个页面。
-
-const PARAMETERS: Record<MemoryTool, string> = { remember: 'content、quote', revise: 'id、content、quote', forget: 'id、quote' };
-const USE: Record<MemoryTool, string> = { remember: '记一条站长亲口交代的习惯', revise: '改一条记录', forget: '划掉一条记录' };
-/** 设置里的一个记忆工具：写工具定义，再在“执行工具”里勾上。和第七关的 read_skill 一样。 */
-function MemoryToolSettings({ tool, solution, disabled, onChange }: { tool: MemoryTool; solution: SolutionSpec; disabled: boolean; onChange(next: (solution: SolutionSpec) => SolutionSpec): void }) {
-  const example = MEMORY_TOOL_EXAMPLES[tool], declared = memoryToolDeclaration(solution, tool), [description, setDescription] = useState(declared?.function.description ?? ''), [name, setName] = useState(declared?.function.name ?? '');
-  const declaration = (): ToolDeclaration => ({ ...structuredClone(example), function: { ...structuredClone(example.function), description: description.trim() } });
-  return <fieldset className="read-skill-settings" disabled={disabled}>
-    <legend>工具定义：{tool}</legend>
-    <p>{USE[tool]}。名称固定是 {tool}，参数是 {PARAMETERS[tool]}，都是必填的字符串。</p>
-    <label className="field">名称<input value={name} onChange={event => setName(event.target.value)} /></label>
-    <label className="field">用途<textarea rows={2} value={description} onChange={event => setDescription(event.target.value)} /></label>
-    <p>参数：{declared ? PARAMETERS[tool] : '还没有'}</p>
-    <div className="actions">
-      <button type="button" onClick={() => { setName(tool); setDescription(example.function.description ?? ''); }}>填入示例</button>
-      <button type="button" className="primary" disabled={name.trim() !== tool || !description.trim()} onClick={() => onChange(current => withMemoryToolDeclaration(current, tool, declaration()))}>保存工具定义</button>
-    </div>
-    {name.trim() && name.trim() !== tool && <p className="skill-message">名称要写 {tool}，记忆只认这个名字。</p>}
-    <label className="compaction-check"><input type="checkbox" checked={memoryToolEnabled(solution, tool)} disabled={!declared} onChange={event => { const on = event.target.checked; onChange(current => withMemoryToolEnabled(current, tool, on)); }} />在“执行工具”里勾上 {tool}</label>
-  </fieldset>;
-}
-export function MemoryToolsSettings({ tools, solution, disabled, onChange }: { tools: readonly MemoryTool[]; solution: SolutionSpec; disabled: boolean; onChange(next: (solution: SolutionSpec) => SolutionSpec): void }) {
-  return <>{tools.map(tool => <MemoryToolSettings key={`${tool}-${JSON.stringify(memoryToolDeclaration(solution, tool) ?? null)}`} tool={tool} solution={solution} disabled={disabled} onChange={onChange} />)}</>;
-}
 
 const usedInput = (archive: SessionArchive, runId: string, text: string) => archive.inputs.some(input => input.consumedByRunId === runId && input.text.trim() === text);
 /** 用这段文字、正常完成的最近一次运行。 */

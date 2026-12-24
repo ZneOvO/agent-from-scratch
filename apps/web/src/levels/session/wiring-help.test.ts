@@ -47,6 +47,19 @@ describe('卡住了', () => {
     }
     expect(connected(now, CONTEXT_STEPS)).toBe(true); expect(connected(now, ['save-tool', 'save-answer', 'load', 'take-tool', 'take-answer', 'next'])).toBe(true);
   });
+  it('第七、八关各一步：拿了照着亮的接，原来那根让开，正好接完；卡住了说清是哪一边的口；清单拆了，插一步接回去', () => {
+    let now = CONTEXT_STEPS.reduce((all, step) => finished(all, step), roundSessionSolution(5));
+    for (const [step, kind, first] of [['list', 'skills.list', 'system.text → mine-list.system'], ['notes', 'memory.notes', 'mine-list.system → mine-notes.system']] as const) {
+      expect(wiringGap(now, step)).toEqual({ loose: [], missing: [kind], next: null }); expect(connected(now, step)).toBe(false);
+      now = rewire(now, ({ flow }) => { flow.nodes.push(newSessionCard(flow, kind, `mine-${step}`)); });
+      const gap = wiringGap(now, step)!; expect(gap.loose).toEqual([{ nodeId: `mine-${step}`, kind, ports: ['system', 'system'], sides: ['左边', '右边'] }]); expect(pair(gap)).toBe(first);
+      const lit: string[] = []; for (let next: ReturnType<typeof wiringGap> = gap; next?.next; next = wiringGap(now, step)) { lit.push(pair(next)!); expect(lit.length, lit.join('，')).toBeLessThan(4); const { from, to } = next.next; now = rewire(now, ({ input }) => input(to.nodeId!, to.port, { nodeId: from.nodeId!, port: from.port })); }
+      expect(lit).toEqual([first, `mine-${step}.system → compose.system`]); expect(connected(now, step)).toBe(true); expect(wiringGap(now, step)!.loose).toEqual([]);
+    }
+    expect(connected(now, 'list')).toBe(true); expect(connected(now, [...CONTEXT_STEPS, 'list', 'notes'])).toBe(true);
+    const cut = rewire(now, ({ flow }) => { flow.nodes = flow.nodes.filter(node => node.id !== 'mine-list'); const notes = flow.nodes.find(node => node.id === 'mine-notes')!; notes.inputs = {}; });
+    expect(connected(cut, 'list')).toBe(false); expect(connected(finished(cut, ['list', 'notes']), ['list', 'notes'])).toBe(true);
+  });
   it('第六关接错了地方：亮的是该接的那一对，不叫人再拿；替做接回去，学习者拿的那几张还是那几张', () => {
     const whole = CONTEXT_STEPS.reduce((now, step) => finished(now, step), roundSessionSolution(5)), ids = whole.agents[0]!.flow.nodes.map(node => node.id).sort(), over = whole.agents[0]!.flow.edges.find(edge => edge.exit === 'over')!;
     const skipped = rewire(whole, ({ to }) => to(over.from, 'over', 'call')); expect(connected(skipped, 'compact')).toBe(false);

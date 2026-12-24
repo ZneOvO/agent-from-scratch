@@ -10,11 +10,11 @@ import { RAIN_NIGHT_PIECES } from '../../../../../../packages/levels/src/rain-ni
 import { RAIN_NOTICE_PROMPT } from '../../../../../../packages/levels/src/rain-notice';
 import { completedRuns } from '../../../../../../packages/levels/src/session-level';
 import { formatTokens } from '../../../context/context-usage';
-import type { SessionGuidedLevel, SessionGuideNow, SessionGuideStep } from '../guide';
-import { carriedBroken, lastRun, practisedIn, wiredWell } from '../guide';
+import type { SessionGuidedLevel, SessionGuideNow } from '../guide';
+import { lastRun, practisedIn } from '../guide';
 import { runSteps } from '../run-steps';
 import type { RunCallStep } from '../run-steps';
-import type { SessionConnect } from '../wiring-help';
+import { carriedRepairs, mend, wire } from '../wiring-steps';
 import { pieceOf } from './record';
 
 const OVERFLOW = 'CONTEXT_WINDOW_EXCEEDED';
@@ -60,14 +60,6 @@ const overflowedAt = (report: { diagnostics: readonly { code: string }[] }) => r
 const knowsNext = (archive: SessionArchive, round: number) => { const next = nextPiece(round, archive); return !next || sessionContextView(archive).messages.some(message => message.content?.includes(next.url)); };
 /** 演示里“帮我做这一步”：在选中的会话上，用“示例文字”那封跑一次。 */
 const RUN = { does: 'run' } as const;
-
-/** 接线的一步。 */
-const wire = (connect: SessionConnect, id: string, text: string, hint: string, trouble: string): SessionGuideStep => ({ id, text, hint, go: 'kernel', connect, trouble });
-type Repair = SessionGuidedLevel['repairs'][number];
-/** 这一关前面接好的又断了，插在当前任务前面的一步。 */
-const mend = (connect: SessionConnect, id: string, from: number, text: string, hint: string): Repair => ({ id, from, text, hint, go: 'kernel', connect, needed: now => !wiredWell(now, connect) });
-/** 第五关接好、带进来的又断了。带进来时就认不出的接法不催：那是第五关真的跑通过的。 */
-const mendCarried = (connect: SessionConnect, id: string, text: string, hint: string): Repair => ({ id, from: 1, text, hint, go: 'kernel', connect, needed: now => carriedBroken(now, connect) });
 
 export const levelSixGuide: SessionGuidedLevel = {
   levelId: 'context-management',
@@ -157,12 +149,7 @@ export const levelSixGuide: SessionGuidedLevel = {
     },
   ],
   repairs: [
-    // 第五关带来的线断了：先接回去，不然跑不起来，或者跑了不算数。
-    mendCarried('loop', 'mend-loop', '把第四关的那一圈接回去', '她说的话、取回来的资料，都要加进本轮新增上下文，再转回循环历史。'),
-    mendCarried(['save-tool', 'save-answer'], 'mend-save', '把“保存会话”接回去', '两条路上都要记一笔：资料取回来以后，回信寄出去之前。'),
-    mendCarried('load', 'mend-load', '把“载入会话”接回去', '登记簿里的对话，要递到“历史消息”。'),
-    mendCarried(['take-tool', 'take-answer'], 'mend-take', '把“读取补充”接回去', '资料记好以后、回信记好以后，都看一眼客人有没有补一句。'),
-    mendCarried('next', 'mend-next', '把“检查下一任务”接回去', '没有补充了，寄出去之前看一眼。'),
+    ...carriedRepairs(6),
     // 任务 2：没满就停了。十三份都读完了（数得特别省的模型），就从头再读一遍；没读完，就接着读。示例文字由后端按记录给。
     {
       id: 'read-again', from: 2, until: 2, text: '让她从头再读一遍', hint: '这个模型数得省，十三份都放下了。再读一遍，看它什么时候满。', go: 'sessions', help: RUN,

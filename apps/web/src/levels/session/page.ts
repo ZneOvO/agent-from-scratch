@@ -3,10 +3,12 @@
 // 页面的骨架（课程、接线、会话、作品与评测四页）由 SessionWorkspace 统一提供。
 import type { ComponentType } from 'react';
 import type { RunStep } from './run-steps';
-import type { AnniversaryRound, AnniversarySetId, FlowSpec, HelperCard, MemoryTool, Message, NodeSpec, ProjectDraftId, RoundLock, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
+import type { ToolOffer } from './ToolOffers';
+import type { AnniversaryRound, AnniversarySetId, FlowSpec, HelperCard, Message, NodeSpec, ProjectDraftId, RoundLock, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
 import type { WorkspaceServices } from '../../WorkspaceApp';
 import type { SessionControl } from '../../local-backend/session-control';
 import type { StartConfiguration } from '../../workspace/session-db';
+import type { OpenedEnd } from '../../editor/sharedcanvas/group-display';
 import type { AnniversaryBoard, BoardState } from './level-11/board';
 import type { GraduationProps } from './level-11/GraduationPanel';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
@@ -67,16 +69,15 @@ export interface ContextLesson {
   /** 那几行底下照记录写的那一句话。没什么可说就是 null。 */
   runSentence?(archive: SessionArchive, steps: readonly RunStep[]): string | null;
 }
-/** 用 Skill 的关卡才有：多一个“Skill”页，设置里从哪一轮起加 read_skill，第几轮的课程页放对照表。 */
+/** 用 Skill 的关卡才有：多一个“Skill”页，和第几轮的课程页放对照表。 */
 export interface SkillLesson {
   readonly examples: readonly ExampleSkill[];
-  readonly readFromRound: number; readonly compareRound: number;
+  readonly compareRound: number;
   /** 对照表的两列：从存档里找出这一列用的那次运行。 */
   readonly compare: readonly { readonly title: string; find(archives: readonly SessionArchive[]): { archive: SessionArchive; runId: string; output: string | null } | null }[];
 }
-/** 用记忆的关卡才有：多一个“记忆”页，设置里每轮能加哪几个记忆工具，课程页上这一轮的对照。 */
+/** 用记忆的关卡才有：多一个“记忆”页，和课程页上这一轮的对照。 */
 export interface MemoryLesson {
-  toolsOfRound(round: number): readonly MemoryTool[];
   readonly Compare: ComponentType<{ round: number; archives: readonly SessionArchive[]; sessionLabel(sessionId: string): string | null }>;
 }
 /**
@@ -187,13 +188,15 @@ export interface SessionLevelPage {
   /**
    * 接线页换成前四关那张画布的关（session-canvas-spec.md），一关一个开关；没有的还用老接线页。
    * owns 说哪几张是这一关自己拿的，不写就照第四关的画布认（只有第五关这样）。
-   * from 是带来的组件从哪一关来；shelf 是第几个任务能从组件箱拿哪几种、最多几张；opened 是带来的组件上能改的收数据的口。
+   * from 是带来的组件从哪一关来；shelf 是第几个任务能从组件箱拿哪几种、最多几张；opened 是带来的组件上能改的收数据的口，写了 direction: 'output' 的只管在组的卡片上露出来。
    */
   readonly canvas?: {
     readonly from: string;
     shelf(round: number): Readonly<Record<string, number>>;
     owns?(flow: FlowSpec, node: NodeSpec): boolean;
-    opened(solution: SolutionSpec, round: number): readonly { readonly nodeId: string; readonly port: string }[];
+    opened(solution: SolutionSpec, round: number): readonly OpenedEnd[];
+    /** 双击“工具定义”能加的工具（ToolOffers.tsx）。不写就没有。 */
+    readonly tools?: readonly ToolOffer[];
   };
   /** 接线页上说明方案从哪来的一句话。 */
   readonly inherited: string;

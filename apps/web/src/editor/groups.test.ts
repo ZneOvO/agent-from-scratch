@@ -1,7 +1,7 @@
 // 合组的规则：能合什么、卡片上露出哪些口、删了组件怎么办、换标识怎么办。
 import { describe, expect, it } from 'vitest';
 import { EditorGroupSchema } from '@agent-learning/contracts';
-import { boundaryPorts, connectedAmong, expandFor, groupOf, groupProblem, mergeGroup, nextGroupId, pruneGroups, renameGroup, setCollapsed, translateGroups, ungroup } from './groups';
+import { boundaryPorts, connectedAmong, expandFor, groupOf, groupProblem, joinable, joinGroup, mergeGroup, nextGroupId, pruneGroups, renameGroup, setCollapsed, translateGroups, ungroup } from './groups';
 import type { GroupLink } from './groups';
 
 const link = (from: string, fromPort: string, to: string, toPort: string, control = false): GroupLink => ({ from: { nodeId: from, port: fromPort }, to: { nodeId: to, port: toPort }, control });
@@ -70,5 +70,22 @@ describe('合组', () => {
     expect(result.expanded.map(group => group.name)).toEqual(['叠好的消息']);
     expect(result.groups.map(group => group.collapsed)).toEqual([false, true]);
     expect(expandFor(result.groups, ['compose']).expanded).toEqual([]);
+  });
+});
+
+describe('收进这一组', () => {
+  // 第七、八关：清单、记忆插在系统提示和消息组装中间，这两样都在“叠好的消息”里。
+  const groups = mergeGroup([], four, '叠好的消息'), data = new Set(['list', 'notes', 'system', 'history', 'loose']);
+  const list = [link('system', 'text', 'list', 'system'), link('list', 'system', 'compose', 'system')], both = [link('system', 'text', 'list', 'system'), link('list', 'system', 'notes', 'system'), link('notes', 'system', 'compose', 'system')];
+  it('两头都接在同一组里的，能收；连着的两样一起收', () => {
+    expect(joinable(groups, 'list', [...links, ...list], data)).toEqual({ group: groups[0], nodeIds: ['list'] });
+    for (const id of ['list', 'notes']) expect([...joinable(groups, id, [...links, ...both], data)!.nodeIds].sort()).toEqual(['list', 'notes']);
+    const next = joinGroup(groups, 'group-1', ['list', 'notes']); expect(next).toEqual([{ ...groups[0], nodeIds: [...four, 'list', 'notes'] }]); expect(joinGroup(next, 'group-1', ['list'])).toEqual(next);
+    expect(joinable(next, 'list', [...links, ...both], data)).toBeUndefined();
+  });
+  it('只接了一头、另一头在组外、上执行线的、没有组：都不能收', () => {
+    expect(joinable(groups, 'list', [...links, list[0]!], data)).toBeUndefined(); expect(joinable(groups, 'list', [...links, list[1]!], data)).toBeUndefined();
+    expect(joinable(groups, 'list', [...links, list[0]!, link('list', 'system', 'model', 'system')], data)).toBeUndefined();
+    expect(joinable(groups, 'model', links, data)).toBeUndefined(); expect(joinable([], 'list', [...links, ...list], data)).toBeUndefined(); expect(joinable(groups, 'loose', links, data)).toBeUndefined();
   });
 });

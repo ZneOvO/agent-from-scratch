@@ -199,16 +199,16 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   // 第七关
   'skills.list': {
     title: 'Skill 清单',
-    like: '手册目录。手册叫 Skill，全塞进系统提示放不下，开始时只递一份目录：每份手册的名称和用途。她靠它判断该用哪一份。',
-    takes: [{ port: 'system', text: '原来的系统提示。' }],
-    gives: [{ port: 'system', text: '接上目录的系统提示。' }],
+    like: '把可用的 Skill 列成一份目录，接在系统提示后面：每份叫什么，什么时候用。正文不在里面，她要用哪份，再用 read_skill 读。',
+    takes: [{ port: 'system', text: '前面那张交来的系统提示。' }],
+    gives: [{ port: 'system', text: '接上目录的系统提示，交给消息组装。' }],
   },
   // 第八关
   'memory.notes': {
     title: '记忆',
-    like: '小本子。每次运行开始时读一次本子，把有效的记录接在系统提示后面，每条带着编号。运行中刚记、刚改的，下一次运行才带上。',
-    takes: [{ port: 'system', text: '原来的系统提示。' }],
-    gives: [{ port: 'system', text: '接上本子内容的系统提示。' }],
+    like: '把记下的习惯接在系统提示后面，只带还有效的，每条带着编号。每次运行开始时读一次；运行中刚记、刚改的，下一次运行才带上。',
+    takes: [{ port: 'system', text: '前面那张交来的系统提示。' }],
+    gives: [{ port: 'system', text: '接上这些习惯的系统提示，交给消息组装。' }],
   },
   // 第九关
   'tools.permissions': {
