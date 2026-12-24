@@ -2,9 +2,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createCapabilityRegistry, TEACHING_COMPONENTS } from '../../../packages/capabilities/src';
+import { CANVAS_COMPONENTS, createCapabilityRegistry } from '../../../packages/capabilities/src';
 import { CenterDialog } from '../src/ui/CenterDialog';
-import { sessionIntroPorts, teachingIntroPorts, useComponentIntros } from '../src/levels/guide/ComponentIntro';
+import { ComponentIntroPage, sessionIntroPorts, teachingIntroPorts, useComponentIntros } from '../src/levels/guide/ComponentIntro';
 import { COMPONENT_INTROS, COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../src/levels/guide/component-intros';
 import { guidedLevel } from '../src/levels/canvas';
 import { AgentProgress } from '../src/levels/guide/AgentMap';
@@ -38,12 +38,18 @@ it('每个任务新出现的组件都有介绍页；介绍里说的端口，组�
   expect(canvasKinds.length).toBeGreaterThan(5); expect(sessionKinds.length).toBeGreaterThan(5);
   for (const kind of [...canvasKinds, ...sessionKinds]) expect(INTRODUCED_KINDS, kind).toContain(kind);
   for (const [kind, intro] of Object.entries(COMPONENT_INTROS)) {
-    const teaching = TEACHING_COMPONENTS.find(item => item.kind === kind), definition = definitions.find(item => item.id === kind);
-    const inputs = teaching ? teaching.ports.filter(port => port.direction === 'input').map(port => port.name) : [...definition!.inputs.map(port => port.name)];
-    const outputs = teaching ? teaching.ports.filter(port => port.direction === 'output').map(port => port.name) : [...definition!.outputs.map(port => port.name), ...definition!.exits];
+    // 介绍页照画布画得出来的那张表列口（teachingIntroPorts），这里也照它查：会话关的几种、第九关起 Tool Use 多出来的“权限”都在里面。
+    const component = CANVAS_COMPONENTS.find(item => item.kind === kind); expect(component, `画布上没有 ${kind}`).toBeDefined();
+    const names = (direction: 'input' | 'output') => component!.ports.filter(port => port.direction === direction).map(port => port.name), inputs = names('input'), outputs = names('output');
     for (const item of intro.takes) expect(inputs, `${kind} 收 ${item.port}`).toContain(item.port);
     for (const item of intro.gives) expect(outputs, `${kind} 给 ${item.port}`).toContain(item.port);
   }
+});
+
+it('第三、四关的 Tool Use 介绍页上没有“权限”：示意图和“收什么”都不提，第九关才有', () => {
+  const page = (level: number) => { render(<ComponentIntroPage kind="tools.execute" ports={teachingIntroPorts('tools.execute', level)} />); const text = document.body.textContent!; cleanup(); return text; };
+  for (const level of [3, 4]) { expect(page(level), `第 ${level} 关`).toContain('工具请求'); expect(page(level), `第 ${level} 关`).not.toContain('权限'); }
+  expect(page(9)).toContain('权限：规则和档位，从权限设置来');
 });
 
 it('介绍页的端口：画布关去掉“进入”“继续”和还没教的；会话关加上“继续”以外的出口，标成执行线', () => {
