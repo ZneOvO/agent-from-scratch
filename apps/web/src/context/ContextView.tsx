@@ -25,6 +25,8 @@ export interface ContextCall {
   readonly run?: number;
   /** 不是一次调用，而是别的时刻，例如“现在”。写了就代替“第几次调用”。 */
   readonly label?: string;
+  /** 放不下、停掉的那一次。 */
+  readonly stopped?: boolean;
   /** 翻到这一次才读内容：存下的记录可能很长。 */
   read(): { request: Pick<ModelRequest, 'messages' | 'tools'>; usage: ModelResponse['usage']; firstRequest: Pick<ModelRequest, 'messages'>; /** 这一项不是真的发出去的请求时才写：最近一次真的发出去的请求，没有就是 null。 */ lastSent?: Pick<ModelRequest, 'messages'> | null } | null;
 }
@@ -51,6 +53,7 @@ export function ContextView({ calls, window, actions, at, children, onMove }: { 
       {window
         ? <p className="context-total"><strong>已用 {Math.round(total / window.tokens * 100)}%</strong><span>{about}{formatTokens(total)} / {formatTokens(window.tokens)} token</span></p>
         : <p className="context-total"><strong>{about}{formatTokens(total)} token</strong> 发给模型{usage.outputTokens !== null && `，收到 ${formatTokens(usage.outputTokens)} token${usage.reasoningTokens ? `（其中思考 ${formatTokens(usage.reasoningTokens)}）` : ''}`}</p>}
+      {call.stopped && <p className="context-next" data-tone="danger">放不下，停在这里。她这次的回答没有保存。</p>}
       <div className="context-meter">
         <div className="context-bar" role="img" aria-label={[...usage.parts.map(part => `${part.label} ${share(part.tokens, part.share)}`), ...over ? ['超出窗口'] : []].join('，')}>{usage.parts.map(part => <span key={part.id} data-part={part.id} style={{ flexGrow: part.tokens }} />)}{width > total && <span data-part="free" style={{ flexGrow: width - total }} />}</div>
         {window?.threshold && <i className="context-threshold" style={{ left: `${window.threshold.tokens / width * 100}%` }}><small>{window.threshold.percent}% 自动压缩</small></i>}

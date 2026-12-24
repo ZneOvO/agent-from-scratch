@@ -31,7 +31,10 @@ import { ConflictReplayView } from '../src/levels/session/level-10/ConflictRepla
 import { reaction } from '../src/levels/session/level-10/progress';
 import { levelTenPage } from '../src/levels/session/level-10/page';
 import { toolLabel } from '../src/levels/session/level-10/helper-runs';
-import { stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
+import { ContextView } from '../src/context/ContextView';
+import { HelperRunDetail } from '../src/levels/session/level-10/HelperRuns';
+import { sessionContextCalls } from '../src/levels/session/presentation';
+import { hireRunSaid, stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
 import { conflictReplay } from '../src/levels/session/level-10/replay';
 import { delegateDeclaration, readSubagentsWorks, SubagentsCompareExtra, SubagentsSettings, SubagentsWorkView, withDelegateOn } from '../src/levels/session/level-10/SubagentsLesson';
 import { levelTenGuide, RESTORE_PROMPT, TASK_DRAFTS } from '../src/levels/session/level-10/tasks';
@@ -300,6 +303,21 @@ async function open(scripts: Parameters<typeof route>[0], answers: PermissionAns
 }
 const FEES_FIX: [string, Record<string, unknown>] = ['edit_file', { path: 'src/fees.py', old_text: DRAFT_THREE_FEES_LINE, new_text: '    return total' }];
 const BUSIEST_FIX: [string, Record<string, unknown>] = ['edit_file', { path: 'src/report.py', old_text: 'busiest = min(counts', new_text: 'busiest = max(counts' }];
+
+describe('第十关：她一个人读三本，放不下', () => {
+  it('停掉的那次算进去：右边的上下文看得到“工具结果”，写着放不下；引导说的数、“各人的上下文”都是那一次的', async () => {
+    const book = (slug: string): [string, Record<string, unknown>] => ['read_webpage', { url: `https://yizhan.example/year-end/${slug}` }];
+    const { page, run } = await open({ her: [{ ...ask(book('matou-book'), book('shanjiao-book'), book('hewan-book')), usage: { input: 1325, output: 90 } }, { text: '会被丢掉', usage: { input: 21_652, output: 300 } }, { ...say('三本都看过了。'), usage: { input: 4851, output: 300 } }], fees: [], report: [] });
+    const runId = await run(subagentsReference(passed(), 1), 'draft-3', SUBAGENTS_INPUTS.books, '导入'), archive = page.archive(), report = archive.reports.find(item => item.runId === runId)!; expect(report.status).toBe('failed');
+    render(<ContextView calls={sessionContextCalls(archive)} />); const context = screen.getByRole('region', { name: '上下文' }).textContent!;
+    expect(context).toContain('第 2 次调用，共 2 次'); expect(context).toContain('21,652 token'); expect(context).toContain('工具结果'); expect(context).toContain('放不下，停在这里');
+    fireEvent.click(screen.getByRole('button', { name: '上一次' })); expect(screen.getByRole('region', { name: '上下文' }).textContent).toContain('1,325 token'); expect(screen.getByRole('region', { name: '上下文' }).textContent).not.toContain('放不下'); cleanup();
+    render(<HelperRunDetail archive={archive} report={report} />); expect(screen.getByRole('region', { name: '各人的上下文' }).textContent).toContain('21,652 token，放不下'); cleanup();
+    const second = await run(subagentsReference(passed(), 1), 'draft-3', SUBAGENTS_INPUTS.books, '任务 1'), later = page.archive(), done = later.reports.find(item => item.runId === second)!, intro = page.control.getSnapshot().archives.find(item => item.reports.some(entry => entry.runId === runId))!;
+    expect(hireRunSaid(later, done, { archive: intro, report })).toContain('她的上下文最多用了 4,851 token，导入那次 21,652，放不下。');
+    render(<HelperRunDetail archive={later} report={done} />); expect(screen.getByRole('table').textContent).toContain('4,851 token20,000 token');
+  }, 90_000);
+});
 
 describe('第十关：分头改程序那一趟', () => {
   it('两个帮手各修一处、都合进来、她合并以后跑了测试：任务 4 做完，引导照记录写，对照放时间线、副本和合并，左栏是回放', async () => {

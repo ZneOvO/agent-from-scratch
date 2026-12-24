@@ -3,6 +3,7 @@
 import { DELEGATE_TOOL, delegateArguments, HELPER_STATUS_LABEL, isHelperAgent, ModelResponseSchema, SessionConfigurationSnapshotSchema, SUBAGENT_LIMITS } from '@agent-learning/contracts';
 import type { DelegateArguments, DisplayEvent, HelperRun, HelperStatus, RunReport, SessionArchive } from '@agent-learning/contracts';
 import { evidenceConfiguration } from '../../../../../../packages/authoring/src';
+import { stoppedUsage } from '../run-steps';
 
 type Evidence = SessionArchive['evidence'][number];
 const object = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
@@ -124,17 +125,19 @@ export function runBudget(report: RunReport, limits: { maxModelCalls: number; ma
 
 // ---- 各人的上下文 ----
 
-export interface WorkbenchRow { id: string; name: string; maxInputTokens: number | null; windowTokens: number | null }
-/** 每人一条：一次最多递过去多少 token，窗口多大。帮手的窗口单独算（20,000）。 */
+export interface WorkbenchRow { id: string; name: string; maxInputTokens: number | null; windowTokens: number | null; /** 放不下，停在那一次。 */ over: boolean }
+/** 每人一条：一次最多递过去多少 token，窗口多大。帮手的窗口单独算（20,000）。她放不下、停掉的那次也算。 */
 export function runWorkbench(archive: SessionArchive, report: RunReport, windowTokens: number | null): WorkbenchRow[] {
   const helpers = report.helpers ?? [], names = helperRowNames(helpers);
   const herInputs = archive.evidence.filter(item => item.envelope.payload.runId === report.runId && item.envelope.payload.kind === 'call' && !isHelperEvidence(item)).flatMap(item => {
     const response = ModelResponseSchema.safeParse(item.content.response);
     return response.success && response.data.usage?.inputTokens != null ? [response.data.usage.inputTokens] : [];
   });
+  const stopped = stoppedUsage(archive, report.runId); if (stopped) herInputs.push(stopped.tokens);
+  const row = (id: string, name: string, maxInputTokens: number | null, windowTokens: number | null, over = false): WorkbenchRow => ({ id, name, maxInputTokens, windowTokens, over: over || maxInputTokens !== null && windowTokens !== null && maxInputTokens > windowTokens });
   return [
-    { id: 'her', name: '她', maxInputTokens: herInputs.length ? Math.max(...herInputs) : null, windowTokens },
-    ...helpers.map((run, index) => ({ id: run.agentId, name: names[index]!, maxInputTokens: run.maxInputTokens, windowTokens: run.windowTokens })),
+    row('her', '她', herInputs.length ? Math.max(...herInputs) : null, windowTokens, !!stopped),
+    ...helpers.map((run, index) => row(run.agentId, names[index]!, run.maxInputTokens, run.windowTokens)),
   ];
 }
 

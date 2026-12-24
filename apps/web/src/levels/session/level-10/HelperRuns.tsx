@@ -88,7 +88,7 @@ function Workbench({ archive, report }: { archive: SessionArchive; report: Param
   const rows = useMemo(() => runWorkbench(archive, report, runLimits(archive, report.runId)?.contextWindowTokens ?? null), [archive, report]);
   return <section aria-label="各人的上下文">
     <h4>各人的上下文</h4>
-    <table className="helper-workbench"><thead><tr><th>谁</th><th>一次最多递了</th><th>窗口</th></tr></thead><tbody>{rows.map((row, index) => <tr key={row.id} data-person={index}><th scope="row">{row.name}</th><td>{row.maxInputTokens === null ? '没记下' : `${thousands(row.maxInputTokens)} token`}{row.maxInputTokens !== null && row.windowTokens && <span className="helper-meter"><i style={{ width: percent(row.maxInputTokens, row.windowTokens) }} /></span>}</td><td>{row.windowTokens === null ? '—' : `${thousands(row.windowTokens)} token`}</td></tr>)}</tbody></table>
+    <table className="helper-workbench"><thead><tr><th>谁</th><th>一次最多递了</th><th>窗口</th></tr></thead><tbody>{rows.map((row, index) => <tr key={row.id} data-person={index}><th scope="row">{row.name}</th><td>{row.maxInputTokens === null ? '没记下' : `${thousands(row.maxInputTokens)} token${row.over ? '，放不下' : ''}`}{row.maxInputTokens !== null && row.windowTokens && <span className="helper-meter"><i style={{ width: percent(row.maxInputTokens, row.windowTokens) }} /></span>}</td><td>{row.windowTokens === null ? '—' : `${thousands(row.windowTokens)} token`}</td></tr>)}</tbody></table>
     <p className="delegate-slip-note">每个帮手的上下文单独算，放不下就停，交回“没办成：上下文放不下”。</p>
   </section>;
 }

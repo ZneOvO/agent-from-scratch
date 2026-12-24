@@ -114,11 +114,11 @@ export function concurrencyOf(archive: SessionArchive, runId: string): number | 
 export const replyCount = (helpers: readonly HelperRun[]) => unique(helpers.map(run => run.responseCallId)).length;
 /** 任务 1 跑完：派了几张单子，她自己的上下文最多用了多少，导入那次多少。只派了一张的，说哪几本是她自己读的。 */
 export function hireRunSaid(archive: SessionArchive, report: RunReport, intro: { archive: SessionArchive; report: RunReport } | null): string {
-  const helpers = report.helpers ?? [], her = runWorkbench(archive, report, windowOf(archive, report.runId))[0]?.maxInputTokens ?? null, before = intro ? runWorkbench(intro.archive, intro.report, null)[0]?.maxInputTokens ?? null : null;
+  const helpers = report.helpers ?? [], her = runWorkbench(archive, report, windowOf(archive, report.runId))[0]?.maxInputTokens ?? null, before = intro ? runWorkbench(intro.archive, intro.report, windowOf(intro.archive, intro.report.runId))[0] ?? null : null;
   const mine = helpers.length === 1 ? booksRead(archive, report.runId) : [];
   return [
     `她派了 ${helpers.length} 张单子${mine.length ? `，${bookNames(mine)}是她自己读的` : ''}。`,
-    her === null ? '' : `她的上下文最多用了 ${thousands(her)} token${before === null ? '' : `，导入那次 ${thousands(before)}`}。`,
+    her === null ? '' : `她的上下文最多用了 ${thousands(her)} token${before?.maxInputTokens == null ? '' : `，导入那次 ${thousands(before.maxInputTokens)}${before.over ? '，放不下' : ''}`}。`,
   ].filter(Boolean).join('');
 }
 
