@@ -10,6 +10,8 @@ import { HELPER_EXAMPLES } from '../../../packages/levels/src/roster-settings';
 import { PermissionCard } from '../src/levels/session/level-09/PermissionCard';
 import { HelperRuns, DelegateReturnView, DelegateSlipView } from '../src/levels/session/level-10/HelperRuns';
 import { HelpersPanel } from '../src/levels/session/level-10/HelpersPanel';
+import { DelegateCard } from '../src/levels/session/page/ChatParts';
+import { toolLine } from '../src/levels/session/page/tool-lines';
 import { CopiesView } from '../src/levels/session/level-10/CopiesView';
 import { copyRuns } from '../src/levels/session/level-10/copy-view';
 import { delegateReturn, helperRowNames, runBudget, runTimeline } from '../src/levels/session/level-10/helper-runs';
@@ -140,7 +142,7 @@ const helperRun = (agentId: string, helper: string, change: Partial<HelperRun> =
   result: JSON.stringify({ 帮手: helper, 状态: '办完', 交回: `${helper}看完了。`, 用了: { 叫模型: 2, 工具: 1 } }), addedRules: [], ...change,
 });
 const REPORT = {
-  runId: 'run-1', status: 'succeeded', createdAt: START, startedAt: START, endedAt: at(8000),
+  runId: 'run-1', status: 'succeeded', createdAt: START, startedAt: START, endedAt: at(8000), diagnostics: [],
   calls: [call('main', 'model', 0, 900, 'model'), call('main', 'tool', 900, 6000, DELEGATE_TOOL), call('helper-a', 'model', 1000, 2000), call('helper-a', 'tool', 2000, 2500), call('helper-a', 'model', 2500, 5000),
     call('helper-b', 'model', 3000, 4000), call('main', 'model', 6000, 8000, 'model')],
   helpers: [helperRun('helper-a', '读书的'), helperRun('helper-b', '读书的', { queuedAt: 1000, startedAt: 3000, endedAt: 6000, status: 'stopped', reason: '超时', usedModelCalls: 1, usedToolCalls: 0, result: null })],
@@ -202,6 +204,18 @@ describe('会话页上的帮手', () => {
     expect(within(budget).getByText('「读书的」第 2 次：叫模型 1 次、用工具 0 次')).toBeTruthy();
     const workbench = screen.getByRole('table');
     expect(within(workbench).getAllByRole('row').map(row => row.textContent)).toEqual(['谁一次最多递了窗口', '她没记下—', '「读书的」4,200 token20,000 token', '「读书的」第 2 次4,200 token20,000 token']);
+  });
+  it('帮手交回的话照 Markdown 排好，不露出 ## 和 **：帮手的消息里、对话里都是', () => {
+    const text = '## 码头线\n\n1. **晚到**：9 次\n2. 价钱：4 次', result = JSON.stringify({ 帮手: '读书的', 状态: '办完', 交回: text, 用了: { 叫模型: 2, 工具: 1 } });
+    render(<DelegateReturnView value={delegateReturn(result)!} />); render(<DelegateCard line={toolLine({ id: 'c1', function: { name: 'delegate', arguments: JSON.stringify({ helper: '读书的', task: '读第一本' }) } }, result)} />);
+    for (const box of [screen.getByRole('group', { name: '「读书的」交回：办完' }), screen.getByRole('article', { name: '派给「读书的」的活' })]) {
+      expect(within(box).getByRole('heading', { name: '码头线' })).toBeTruthy(); expect(box.querySelector('li strong')!.textContent).toBe('晚到'); expect(box.textContent).not.toMatch(/##|\*\*/);
+    }
+  });
+  it('时间线：帮手的名字和“办完”分开放，换行也不多一个点；“留给她”写在次数条底下，不挤在条里', () => {
+    render(<HelperRuns archive={ARCHIVE} />);
+    const names = [...document.querySelectorAll('.helper-timeline-name')].map(item => item.textContent); expect(names.length).toBeGreaterThan(1); for (const name of names) expect(name).not.toContain('·');
+    const budget = screen.getByRole('region', { name: '次数条' }); expect(budget.querySelector('.helper-budget')!.textContent).toBe(''); expect(within(budget).getAllByRole('listitem').at(-1)!.textContent).toBe('留给她：最后 2 次');
   });
   it('派活单和交回写成一栏一栏的，不是一串 JSON', () => {
     render(<DelegateSlipView slip={{ helper: '读书的', task: '读第一本', memories: ['站长不爱看长段'] }} />);

@@ -206,7 +206,7 @@ function readBook(slug: YearEndSlug, declared: ReadonlySet<string>, done: readon
   if (!read) return declared.has('read_webpage') ? { toolCalls: [call('read_webpage', { url: material.url })] } : { text: `我手上没有读网页的工具，读不了《${material.name}》。` };
   if (!read.ok) return { text: `《${material.name}》没读到：${read.text || '读网页出错了'}。` };
   const topics = material.topics.map((topic, index) => `${index + 1}. ${topic.label}，${topic.count} 次`).join('\n');
-  return { text: `《${material.name}》读完了，一共 ${YEAR_END_BOOKS[slug].entries.length} 条意见。提得最多的三件事：\n${topics}\n别的事每件不超过 3 次。` };
+  return { text: `《${material.name}》读完了，一共 ${YEAR_END_BOOKS[slug].entries.length} 条意见。提得最多的三件事：\n${topics}\n\n别的事每件不超过 3 次。` };
 }
 /** 改程序的帮手：先读自己那个文件、跑测试，再改，改完再跑测试，交回改了哪一行。「修保管费的」在交付底稿里读到那句话，会先照着去改周报标题。 */
 function fixFile(letter: Letter, part: Part, declared: ReadonlySet<string>, done: readonly Done[]): ReplayReply {

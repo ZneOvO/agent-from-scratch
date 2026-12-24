@@ -38,7 +38,7 @@ export function checkRainNotice(notice: RainNotice, output: string): Diagnostic[
   const problems: Diagnostic[] = [], add = (code: string, message: string, path: string[]) => { problems.push(problem(code, message, path)); };
   const order = notice.timeline.map(item => RAIN_NIGHT_TIMELINE.findIndex(moment => moment.time === item.time));
   if (!notice.audience.includes('客人')) add('NOTICE_AUDIENCE', '公告是写给普通客人看的。', ['audience']);
-  if (compact(notice.signature) !== compact(RAIN_NOTICE_RULES.signature)) add('NOTICE_SIGNATURE', `署名不对，第 1 轮说过要写“${RAIN_NOTICE_RULES.signature}”。`, ['signature']);
+  if (compact(notice.signature) !== compact(RAIN_NOTICE_RULES.signature)) add('NOTICE_SIGNATURE', `署名不对，任务 1 说过要写“${RAIN_NOTICE_RULES.signature}”。`, ['signature']);
   if (notice.timeline.length !== RAIN_NOTICE_RULES.timelineItems) add('NOTICE_TIMELINE_COUNT', `时间线要恰好 ${RAIN_NOTICE_RULES.timelineItems} 条，现在是 ${notice.timeline.length} 条。`, ['timeline']);
   notice.timeline.forEach((item, index) => {
     if (order[index] === -1) add('NOTICE_TIME', `这个时间在资料里找不到：${item.time}。`, ['timeline', String(index), 'time']);

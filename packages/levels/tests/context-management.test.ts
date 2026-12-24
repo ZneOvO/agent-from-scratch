@@ -141,6 +141,7 @@ describe('公告的要求', () => {
   const good = (): RainNotice => ({ formatVersion: '1.0.0', title: '昨晚暴雨，信晚到了', audience: '普通客人', ...RAIN_NIGHT_ANSWERS, compensationDays: 5, signature: 'AI 驿站站长', timeline: [0, 1, 3, 7, 8, 11].map(index => { const { time, event, source } = RAIN_NIGHT_TIMELINE[index]!; return { time, event, source }; }) });
   const codes = (notice: RainNotice) => checkRainNotice(notice, JSON.stringify(notice)).map(item => item.code);
   it('符合全部要求就没有问题；过了半夜的时间排在后面是对的', () => { expect(codes(good())).toEqual([]); expect(codes({ ...good(), signature: 'AI驿站站长' })).toEqual([]); });
+  it('署名不对时，说清是任务 1 说过的，不写“第 1 轮”', () => { const wrong = { ...good(), signature: '驿站' }; expect(checkRainNotice(wrong, JSON.stringify(wrong))[0]!.message).toBe('署名不对，任务 1 说过要写“AI 驿站站长”。'); });
   it('出处写资料的标题也对：读到的标题本来就带“（二）”，带不带、加不加书名号都认；没有的那一份不认', () => {
     const from = (source: string) => codes({ ...good(), timeline: good().timeline.map((item, index) => index ? item : { ...item, source }) });
     for (const source of [...RAIN_NIGHT_PIECES.map(piece => piece.title), '线路记录', '《线路记录（二）》', '线路记录(二)']) expect(from(source), source).toEqual([]);
