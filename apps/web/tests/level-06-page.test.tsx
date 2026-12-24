@@ -26,8 +26,9 @@ const solution = (round: number) => contextReference(sessionSolution(5), round),
 const say = (text: string, input: number, output = 300): WireStep => ({ text, usage: { input, output } }), read = (index: number, input: number): WireStep => ({ urls: [piece(index).url], usage: { input, output: 40 } });
 /** 从第 from 份读到第 to 份，一次读一份；第一次叫她递过去 start，每读一份多 1,300。 */
 const readOn = (from: number, to: number, start: number): WireStep[] => Array.from({ length: to - from + 1 }, (_, i) => read(from + i, start + i * 1300));
-/** 引导里的插步现在要不要插。 */
-const repair = (id: string, page: SessionPage, round: number) => levelSixGuide.repairs!.find(step => step.id === id)!.needed({ definition: contextManagementDefinition, round, archive: page.archive(), archives: [page.archive()], solution: solution(round), pending: [], fixes: [], looked: new Set(), skipped: new Set(), trials: {}, passed: false, finished: false, groups: [] } as unknown as SessionGuideNow);
+const guideNow = (page: SessionPage, round: number, wired = round) => ({ definition: contextManagementDefinition, round, archive: page.archive(), archives: [page.archive()], solution: solution(wired), pending: [], fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false, groups: [] }) as unknown as SessionGuideNow;
+/** 引导里的插步现在要不要插。wired：接线做到了第几个任务。 */
+const repair = (id: string, page: SessionPage, round: number, wired = round) => levelSixGuide.repairs!.find(step => step.id === id)!.needed(guideNow(page, round, wired));
 async function open(steps: WireStep[]) {
   const page = await sessionPage({ wire: sessionWire({ steps }), levelId: 'context-management', solution: solution(2) }); pages.push(page); await page.control.create('暴雨夜', 'rain-night');
   const at = (round: number, options: { wiringDone?: boolean; report?: SubmissionReport | null } = {}) => ({ round, archive: page.archive(), state: page.control.getSnapshot(), status: page.control.contextStatus(solution(round)), wiringDone: true, report: null, ...options });
@@ -89,7 +90,7 @@ describe('跟着五个任务走', () => {
     // 重读：读到第 8 份过了阈值，她自己压缩了一次，接着把十三份读完。
     await run(4); expect(page.run()!.status).toBe('completed'); expect(page.archive().context!.compactions.filter(record => record.trigger === 'automatic')).toHaveLength(1); expect(nextStep(at(4))).toContain('十三份都读完了');
     const after = panel(page, 4); expect(stairs().filter(text => text.includes('压缩：约 '))).toHaveLength(1); expect(stairs()[8]).toMatch(/^压缩：约 [\d,]+ → 约 [\d,]+$/); expect(stairs()[9]).toContain(`读了《${piece(8).title}》`); expect(stairs()).toHaveLength(15);
-    expect(after.text()).toContain('这次读到第 8 份压缩了一次，读完了 13 份。'); expect(after.text()).toContain('还差 800 token 到阈值，下一次叫她之前不用压缩。'); cleanup();
+    expect(after.text()).toContain('这次读到第 8 份压缩了一次，读完了 13 份。'); expect(levelSixGuide.tasks[3]!.steps.at(-1)!.hintNow!(guideNow(page, 4))).toBe('那次读到第 9 份放不下，停了。这次读到第 8 份快满，她自己压缩了一次，十三份都读完了。'); expect(after.text()).toContain('还差 800 token 到阈值，下一次叫她之前不用压缩。'); cleanup();
     for (const id of ['lower-threshold', 'lower-threshold-idle', 'lost-way', 'read-rest']) expect(repair(id, page, 4), id).toBe(false);
     expect(nextStep(at(5))).toContain('一个字都不改');
     // 评测结果最优先。
@@ -110,6 +111,8 @@ describe('跟着五个任务走', () => {
     // 上一次 9,040，没到阈值 9,600，检查放行；这一步读进来的比留的余地 2,400 还多。
     await page.runTask(await page.configure(solution(4), calls), nextRainInput(4, page.archive())); expect(page.run()!.status).toBe('failed');
     expect(repair('lower-threshold', page, 4)).toBe(true); expect(nextStep(at(4))).toContain('看过了还是放不下');
+    // “检查用量”还没接的时候停了：该做的是接线，不叫人去调它的阈值。
+    for (const id of ['lower-threshold', 'lower-threshold-idle', 'lost-way', 'read-rest']) expect(repair(id, page, 4, 3), id).toBe(false);
   }, 120_000);
   it('挑了甲：压缩完摘要里没有下一份的地址，接不上，插一步“换一份留得多的设置”；示例文字替她补上地址', async () => {
     const { page, run, compact } = await open([read(1, 440), say('整理', 900), say('提纲', 1300), ...readOn(2, 9, 2620), say('会被丢掉', 13_020), { text: '一句话', usage: { input: 13_000 } }, ...readOn(1, 8, 1700), { text: '只有一句的摘要', usage: { input: 11_000 } }, say('不知道下一份在哪，先停下', 900)]);
