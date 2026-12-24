@@ -13,7 +13,7 @@ test('第七关自己动手：拿“Skill 清单”插进系统提示和消息�
   for (let i = 0; i < 2; i++) await button(page, '加入可用列表').first().click(); await expect(step(page, '预览两份示例')).toHaveAttribute('data-state', 'done');
   await toWiring(page); const list = await take(page, 'skills.list'); await drag(page, `system.text → ${list}.system`); await drag(page, `${list}.system → compose.system`);
   await expect(step(page, '把目录递给她')).toHaveAttribute('data-state', 'done');
-  await button(page, '把“Skill 清单”收进“叠好的消息”').click(); await expect(page.locator(`.canvas-node[data-node-id="${list}"]`)).toHaveCount(0);
+  await button(page, '把“Skill 清单”收进“上下文组装”').click(); await expect(page.locator(`.canvas-node[data-node-id="${list}"]`)).toHaveCount(0);
   await runSample(page, '有哪些手册'); await expect(step(page, '用示例文字跑一次')).toHaveAttribute('data-state', 'done');
   await seen(page, '清单里只有两样'); await nextTask(page, '要正文');
   // 要正文：没有新组件，工具照样写得进去。

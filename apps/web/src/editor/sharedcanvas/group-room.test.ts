@@ -12,7 +12,7 @@ import { arrangeCanvas } from './layout';
 const label = (id: string, port: string) => `${id} · ${port}`;
 const show = (graph: CanvasGraph, editor: Pick<CanvasEditorState, 'positions' | 'edgeCurves' | 'groups'>) => groupDisplay(graph, editor, projectNodes(graph, {}, false, 1, 3), 1, label);
 const crowded = (display: GroupDisplay) => { const boxes = displayBoxes(display); return boxes.flatMap((a, i) => boxes.slice(i + 1).filter(b => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y)); };
-const STACK: EditorGroup = { id: 'g', name: '叠好的消息', nodeIds: ['current', 'past', 'system', 'compose'], collapsed: true };
+const STACK: EditorGroup = { id: 'g', name: '上下文组装', nodeIds: ['current', 'past', 'system', 'compose'], collapsed: true };
 /** 组收着的时候点过“整理”：旁边的都挨着小卡片排。 */
 function tidied(graph: CanvasGraph, groups: EditorGroup[]) {
   const start = { positions: arrangeCanvas(graph, {}), edgeCurves: {}, groups }, scene = show(graph, start), arranged = arrangeCanvas(scene.graph, scene.editor.positions, scene.projection), positions = { ...start.positions };

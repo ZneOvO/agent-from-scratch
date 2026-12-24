@@ -79,7 +79,7 @@ function followers(graph: CanvasGraph): Map<string, string[]> {
   return under;
 }
 /**
- * “叠好的消息”没收着的时候，“系统提示 → Skill 清单 → 长期记忆 → 消息组装”一张一列就占了四列，后面的全挤成一长条。
+ * “上下文组装”没收着的时候，“系统提示 → Skill 清单 → 长期记忆 → 消息组装”一张一列就占了四列，后面的全挤成一长条。
  * 中间这几张和“消息组装”放同一列，照先后叠在它上面。返回叠在哪张上面、从上往下是哪几张；一张都没有是 null。
  */
 function plugsOver(graph: CanvasGraph): { readonly on: string; readonly ids: readonly string[] } | null {

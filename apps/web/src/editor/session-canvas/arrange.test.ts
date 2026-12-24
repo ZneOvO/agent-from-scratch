@@ -19,13 +19,13 @@ const SIXTH = [
   ['group:group-1', 'session-load', 'definitions'], ['history', 'round', 'context-check', 'compact-split'], ['call', 'said', 'compact-call'], ['predicate', 'tool', 'got', 'compact-update'],
   ['session-save-answer', 'session-save-tool', 'session-read-tool', 'round-append-tool'], ['session-read-answer', 'round-append-answer', 'session-next', 'output'],
 ];
-/** 排好以后每一列有哪些卡，从上到下。folded 是“叠好的消息”收着。 */
+/** 排好以后每一列有哪些卡，从上到下。folded 是“上下文组装”收着。 */
 function arrange(round: SessionRound, folded: boolean, opened: Pick<ReturnType<typeof openRound>, 'solution' | 'editorState'> = openRound(round), zoom = 0.67) {
   const { solution, editorState } = opened, graph = foldSession(solution), scene = groupDisplay(graph, { ...editorState, groups: folded ? editorState.groups! : [] }, projectNodes(graph, editorState.displayNames, true, zoom), zoom, (id, port) => `${id} · ${port}`);
   const positions = arrangeCanvas(scene.graph, scene.editor.positions, scene.projection, 1240 / 0.67), boxes = canvasBounds(scene.graph, positions, scene.projection), wires = [...routeCanvas(scene.graph, { positions, edgeCurves: {} }, scene.projection).edges.entries()];
   return { boxes, wires, columns: [...new Set(boxes.map(box => box.x))].sort((a, b) => a - b).map(x => boxes.filter(box => box.x === x).sort((a, b) => a.y - b.y).map(box => box.id)) };
 }
-it.each(([1, 2, 3, 4, 5] as const).flatMap(round => [[round, true], [round, false]] as const))('任务 %i 接好以后整理，没有一张压着另一张（“叠好的消息”收着：%s）', (round, folded) => {
+it.each(([1, 2, 3, 4, 5] as const).flatMap(round => [[round, true], [round, false]] as const))('任务 %i 接好以后整理，没有一张压着另一张（“上下文组装”收着：%s）', (round, folded) => {
   const { boxes, columns } = arrange(round, folded); expect(columns.length).toBeLessThanOrEqual(6);
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.id} 压着 ${b.id}`).toBe(true);
 });
@@ -41,7 +41,7 @@ it('刚拿出来还没接线的几张，也有自己的地方', () => {
   const shapes = projectNodes(graph), boxes = canvasBounds(graph, arrangeCanvas(graph, {}, shapes), shapes);
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.id} 压着 ${b.id}`).toBe(true);
 });
-it.each([true, false])('第六关接好以后整理：照细案说的六列排，没有一张压着另一张，1080 高的屏幕上一眼看得全（“叠好的消息”收着：%s）', folded => {
+it.each([true, false])('第六关接好以后整理：照细案说的六列排，没有一张压着另一张，1080 高的屏幕上一眼看得全（“上下文组装”收着：%s）', folded => {
   const five = openRound(5), solution = contextReference(wiredTo(5) as SolutionSpec, 4), sixth = openSessionCanvas(solution, { fieldValues: { sessionCanvas: JSON.parse(JSON.stringify(five.editorState)) } }), { boxes, columns } = arrange(5, folded, { solution, editorState: sixth });
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.id} 压着 ${b.id}`).toBe(true);
   if (!folded) return;
@@ -67,7 +67,7 @@ function fitted(opened: Parameters<typeof arrange>[2], folded: boolean) {
     const next = Math.min(0.67, ROOM.width / (Math.max(...xs) - Math.min(...xs)), ROOM.height / (Math.max(...ys) - Math.min(...ys))); if (next > zoom - 0.002) return { ...result, zoom: next }; zoom = next;
   }
 }
-it.each(([7, 8, 9, 10] as const).flatMap(level => [[level, true, true], [level, false, true], [level, false, false]] as const))('第 %i 关接好以后整理，1080 高的屏幕上一眼看得全，没有一张压着另一张（收进这一组：%s；“叠好的消息”收着：%s）', (level, joined, folded) => {
+it.each(([7, 8, 9, 10] as const).flatMap(level => [[level, true, true], [level, false, true], [level, false, false]] as const))('第 %i 关接好以后整理，1080 高的屏幕上一眼看得全，没有一张压着另一张（收进这一组：%s；“上下文组装”收着：%s）', (level, joined, folded) => {
   const { boxes, wires, columns, zoom } = fitted(withPlugs(level, joined), folded);
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.id} 压着 ${b.id}`).toBe(true);
   // 都收进去的不低于 60%。有几张在外面的多给一列，可以再小一点；再小字就看不清了。
@@ -75,7 +75,7 @@ it.each(([7, 8, 9, 10] as const).flatMap(level => [[level, true, true], [level, 
   // 多给一列的，线也要绕得过去，不从卡片底下斜穿。
   if (!joined) expect(wires.filter(([, wire]) => wire.degraded).map(([id]) => id)).toEqual([]);
 });
-it('“叠好的消息”没收着的时候，系统提示后面那几张和消息组装叠成一列，照先后从上往下', () => {
+it('“上下文组装”没收着的时候，系统提示后面那几张和消息组装叠成一列，照先后从上往下', () => {
   for (const level of [8, 9] as const) { const { columns } = fitted(withPlugs(level, false), false); expect(columns[0]).toEqual(expect.arrayContaining(['system', 'current', 'past', 'definitions'])); expect(columns[1]).toEqual(['skill-list', 'memory', 'compose']); }
   // 收着、可清单和长期记忆还在外面：跟在那一组下面，也照先后。
   for (const level of [8, 9] as const) expect(fitted(withPlugs(level, false), true).columns[1]!.slice(1)).toEqual(['skill-list', 'memory']);

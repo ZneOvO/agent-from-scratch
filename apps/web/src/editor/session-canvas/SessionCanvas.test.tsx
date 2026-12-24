@@ -67,9 +67,9 @@ it('带来的删不掉，收数据的线拔不动；执行线随便删；自己�
   canvas.press('撤销'); expect(canvas.graph().nodes.map(node => node.id).sort()).toEqual(before.nodes.map(node => node.id).sort()); expect(canvas.graph().edges.map(edge => edge.id).sort()).toEqual(before.edges.map(edge => edge.id).sort());
   canvas.select([], [wire('call', 'enter')]); canvas.press('删除这根线'); expect(canvas.into('call', 'enter')).toEqual([]);
 });
-it('任务 3 起只有“历史消息”能换；“叠好的消息”收着，这个口也露在卡片上，直接接得上，不替他展开', () => {
+it('任务 3 起只有“历史消息”能换；“上下文组装”收着，这个口也露在卡片上，直接接得上，不替他展开', () => {
   const canvas = open(3, wiredTo(2), false), load = canvas.add('session.load')!, compose = canvas.graph().nodes.find(node => node.kind === 'messages.build')!.id;
-  const card = canvas.view.container.querySelector('.canvas-group-card')!; expect(card.textContent).toContain('叠好的消息'); expect(card.querySelector(`[data-member="${compose}"][data-member-port="history"]`)).toBeTruthy();
+  const card = canvas.view.container.querySelector('.canvas-group-card')!; expect(card.textContent).toContain('上下文组装'); expect(card.querySelector(`[data-member="${compose}"][data-member-port="history"]`)).toBeTruthy();
   canvas.connect(load, 'history', compose, 'history'); expect(canvas.into(compose, 'history')).toEqual([`${load}.history`]); expect(canvas.editor().groups![0]!.collapsed).toBe(true);
   cleanup(); const earlier = open(2, wiredTo(1), false); expect(earlier.view.container.querySelector(`[data-member-port="history"]`)).toBeNull();
 });
@@ -78,7 +78,7 @@ it('刚拿出来一根线都没接的，是灰的，写“还没接通”；“�
   expect(node(id).dataset.unused).toBe('true'); expect(node(id).textContent).toContain('还没接通'); expect(canvas.view.getAllByText('起点')).toHaveLength(1); expect(node('history').parentElement!.textContent).toContain('起点');
 });
 it('位置、名字、组从第四关搬过来；新拉的线换了编号，选中和拐点跟着换', () => {
-  const canvas = open(2, wiredTo(1), false); expect(canvas.editor().groups).toEqual([expect.objectContaining({ name: '叠好的消息', collapsed: true })]); expect(Object.values(canvas.editor().displayNames)).toEqual(['站里的规矩']);
+  const canvas = open(2, wiredTo(1), false); expect(canvas.editor().groups).toEqual([expect.objectContaining({ name: '上下文组装', collapsed: true })]); expect(Object.values(canvas.editor().displayNames)).toEqual(['站里的规矩']);
   const id = canvas.add('session.save')!; canvas.connect('call', 'response', id, 'response'); const last = canvas.changes.findLast(change => change.command)!, ids = canvas.graph().edges.map(edge => edge.id);
   expect(last.editorState.selectedEdgeIds.every(edge => ids.includes(edge))).toBe(true); expect(last.command!.operations).toEqual([{ type: 'input', nodeId: id, port: 'response', value: { kind: 'output', nodeId: 'call', port: 'response' } }]);
 });
