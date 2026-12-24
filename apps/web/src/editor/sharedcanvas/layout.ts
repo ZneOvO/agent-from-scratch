@@ -63,11 +63,15 @@ function followers(graph: CanvasGraph): Map<string, string[]> {
       : n.kind === 'session.readSupplements' && afterTools.has(n.id) ? graph.edges.find(e => e.kind === 'control' && e.to.nodeId === n.id && afterTools.has(e.from.nodeId) && kinds.get(e.from.nodeId) === 'session.save')?.from.nodeId : undefined;
     if (host && graph.nodes.some(item => item.id === host)) under.set(host, [...(under.get(host) ?? []), n.id]);
   }
-  for (const n of graph.nodes) if (PLUGS.includes(n.kind)) {
-    // 挨着的几样插件连成一串看：外面那头只有一组，就跟着它。
+  const plugged = new Set<string>();
+  for (const n of graph.nodes) if (PLUGS.includes(n.kind) && !plugged.has(n.id)) {
+    // 挨着的几样插件连成一串看：外面那头只有一组，就跟着它，照线的先后从上往下。
     const chain = new Set([n.id]), ends = new Set<string>();
     for (const id of chain) for (const e of graph.edges) { const other = e.from.nodeId === id ? e.to.nodeId : e.to.nodeId === id ? e.from.nodeId : undefined; if (other !== undefined) (PLUGS.includes(kinds.get(other)!) ? chain : ends).add(other); }
-    const [host] = ends; if (host && ends.size === 1 && kinds.get(host) === 'group') under.set(host, [...(under.get(host) ?? []), n.id]);
+    for (const id of chain) plugged.add(id);
+    const [host] = ends, fed = (id: string) => graph.edges.find(e => e.kind === 'data' && e.to.nodeId === id)?.from.nodeId, order: string[] = [];
+    for (let next: string | undefined = [...chain].find(id => fed(id) === host); next && !order.includes(next);) { order.push(next); next = [...chain].find(id => fed(id) === order.at(-1)); }
+    if (host && ends.size === 1 && kinds.get(host) === 'group') under.set(host, [...(under.get(host) ?? []), ...order, ...[...chain].filter(id => !order.includes(id))]);
   }
   const execute = graph.nodes.find(n => n.kind === 'tools.execute')?.id, main = graph.edges.find(e => e.kind === 'data' && e.to.nodeId === execute && kinds.get(e.from.nodeId) === 'llm.call')?.from.nodeId;
   const hosts: Readonly<Record<string, string | undefined>> = { 'context.check': home, 'context.split': home, 'llm.call': main, 'context.update': execute };

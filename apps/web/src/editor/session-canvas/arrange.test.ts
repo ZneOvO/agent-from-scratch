@@ -77,6 +77,8 @@ it.each(([7, 8, 9, 10] as const).flatMap(level => [[level, true, true], [level, 
 });
 it('“叠好的消息”没收着的时候，系统提示后面那几张和消息组装叠成一列，照先后从上往下', () => {
   for (const level of [8, 9] as const) { const { columns } = fitted(withPlugs(level, false), false); expect(columns[0]).toEqual(expect.arrayContaining(['system', 'current', 'past', 'definitions'])); expect(columns[1]).toEqual(['skill-list', 'memory', 'compose']); }
+  // 收着、可清单和记忆还在外面：跟在那一组下面，也照先后。
+  for (const level of [8, 9] as const) expect(fitted(withPlugs(level, false), true).columns[1]!.slice(1)).toEqual(['skill-list', 'memory']);
 });
 it('第六关做完、直接打开后面演示的：位置都没有，照收着的样子排，第七关卡片上多露两个口也不压着底下那张', () => {
   const solution = contextReference(wiredTo(5) as SolutionSpec, 5), graph = foldSession(solution), { groups } = openRound(5).editorState, state = openSessionCanvas(solution, { fieldValues: { sessionCanvas: { version: '2.0.0', positions: {}, viewport: { x: 0, y: 0, zoom: 1 }, edgeCurves: {}, selectedNodeIds: [], selectedEdgeIds: [], displayNames: {}, groups: JSON.parse(JSON.stringify(groups)) } } });

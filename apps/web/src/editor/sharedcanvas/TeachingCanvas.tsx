@@ -321,7 +321,7 @@ function CanvasInner(props: TeachingCanvasProps) {
   const fixedRef = useRef(fixed); fixedRef.current = fixed;
   const broughtNodes = session ? props.graph.nodes.filter(node => session.brought.includes(node.id)) : [];
   /** 不能动的口：接着线的说是哪一关接好的，空着的说用不上。 */
-  const refuse = (at: CanvasEdge['to']) => setNotice(value.current.graph.edges.some(edge => edge.to.nodeId === at.nodeId && edge.to.port === at.port) ? `这根是${session!.from}接好的，这一关不用动。` : '这个口这一关用不上。', true);
+  const refuse = (at: CanvasEdge['to']) => setNotice(value.current.graph.edges.some(edge => edge.to.nodeId === at.nodeId && edge.to.port === at.port) ? `这根是${session!.from}接好的，这一关不用动。` : '这个口现在用不上。', true);
   const flow = useReactFlow<FlowNode, TeachingEdge>();
   const previewMarker = `canvas-preview-${useId().replaceAll(':', '')}`;
   // Measurements survive controlled rerenders, autosave and observation polling.
