@@ -21,7 +21,7 @@ export const EditorGroupSchema = z.strictObject({ id: IdSchema, name: z.string()
 export type EditorGroup = z.infer<typeof EditorGroupSchema>;
 export const CanvasEditorStateSchema = z.strictObject({ version: z.literal(CANVAS_VERSION), positions: z.record(IdSchema, point), viewport: z.strictObject({ x: z.number().finite(), y: z.number().finite(), zoom: z.number().positive().max(8) }), edgeCurves: z.record(IdSchema, z.array(point).max(8)), selectedNodeIds: z.array(IdSchema), selectedEdgeIds: z.array(IdSchema), displayNames: z.record(IdSchema, z.string().max(200)), groups: z.array(EditorGroupSchema).max(64).optional() });
 export type CanvasEditorState = z.infer<typeof CanvasEditorStateSchema>;
-export const CanvasPortTypeSchema = z.enum(['text', 'messages', 'response', 'toolRequests', 'toolResults', 'toolDefinitions', 'control', 'supplements', 'addition']);
+export const CanvasPortTypeSchema = z.enum(['text', 'messages', 'response', 'toolRequests', 'toolResults', 'toolDefinitions', 'control', 'supplements', 'addition', 'permissions']);
 export type CanvasPortType = z.infer<typeof CanvasPortTypeSchema>;
 /** accepts：这个口收哪几种，不写就只收和自己一样的。全部的口里只有“更新本轮上下文”的“新增内容”写了。 */
 export interface CanvasPort { name: string; direction: 'input' | 'output'; type: CanvasPortType; required: boolean; accepts?: readonly CanvasPortType[] }

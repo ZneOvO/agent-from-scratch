@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CANVAS_VERSION, PERMISSION_COMPONENT, MessageSchema, ModelResponseSchema, ToolDeclarationSchema, ToolResultSchema } from '@agent-learning/contracts';
+import { CANVAS_VERSION, PERMISSION_COMPONENT, PERMISSION_PORT, MessageSchema, ModelResponseSchema, ToolDeclarationSchema, ToolResultSchema } from '@agent-learning/contracts';
 import type { CanvasGraph, CanvasEdge, CanvasPort, TeachingComponent, CapabilityRegistration } from '@agent-learning/contracts';
 import { ModelConfig, EmptyConfig, LoopToolsConfig, StateConfig } from './schema';
 import { buildMessages, checkResponse } from './primitives';
@@ -33,8 +33,10 @@ export const TEACHING_COMPONENTS: readonly TeachingComponent[] = [
   component('branch.tools', '是否有工具请求', 4, [input('toolRequests', 'toolRequests', true), output('true', 'control'), output('false', 'control'), input('enter', 'control')]),
   component('output', '实际输出', 1, [input('text', 'text'), input('toolResults', 'toolResults'), input('enter', 'control')])
 ];
+/** 第九关起 Tool Use 多一个收“权限”的口。前面几关不露出来（页面的 portTaught 按第几关管）。 */
+const withPermissions = (item: TeachingComponent): TeachingComponent => item.kind !== 'tools.execute' ? item : { ...item, ports: item.ports.flatMap(port => port.name === 'toolRequests' ? [port, input(PERMISSION_PORT, 'permissions')] : [port]) };
 /** 画布画得出来的全部组件：第 1–4 关的，加上会话关的。前四关的组件箱、介绍页只用上面那张表。 */
-export const CANVAS_COMPONENTS: readonly TeachingComponent[] = [...TEACHING_COMPONENTS, ...SESSION_COMPONENTS];
+export const CANVAS_COMPONENTS: readonly TeachingComponent[] = [...TEACHING_COMPONENTS.map(withPermissions), ...SESSION_COMPONENTS];
 export function teachingComponent(kind: string, version: string): TeachingComponent | undefined { return version === CANVAS_VERSION ? CANVAS_COMPONENTS.find(item => item.kind === kind) : undefined; }
 export function teachingComponentsForLevel(level: number): TeachingComponent[] { return structuredClone(TEACHING_COMPONENTS.filter(item => item.minimumLevel <= level)); }
 export function canvasPort(graph: CanvasGraph, endpoint: CanvasEdge['from'], direction?: CanvasPort['direction']): CanvasPort | undefined {

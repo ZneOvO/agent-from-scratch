@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CANVAS_VERSION, FlowSpecSchema, IdSchema, InputConsumptionSchema, JsonObjectSchema, JsonValueSchema, MessageSchema, ModelResponseSchema, NextTaskIntentSchema, SaveAcknowledgementSchema, SessionHistorySchema, SessionInputSchema, ToolResultSchema, SESSION_CONTROL_VERSION } from '@agent-learning/contracts';
+import { CANVAS_VERSION, FlowSpecSchema, IdSchema, InputConsumptionSchema, JsonObjectSchema, JsonValueSchema, MessageSchema, ModelResponseSchema, NextTaskIntentSchema, PERMISSION_COMPONENT, PERMISSION_PORT, SaveAcknowledgementSchema, SessionHistorySchema, SessionInputSchema, ToolResultSchema, SESSION_CONTROL_VERSION } from '@agent-learning/contracts';
 import type { CanvasPort, CapabilityContext, CapabilityExecutor, CapabilityRegistration, JsonObject, JsonValue, PortDefinition, TeachingComponent, Validator } from '@agent-learning/contracts';
 import { javascriptLiteral } from './schema';
 import { presentation, publicSchema } from './metadata';
@@ -22,6 +22,8 @@ export const SESSION_COMPONENTS: readonly TeachingComponent[] = [
   // 第七、八关各一样，插在“系统提示”和“消息组装”中间，只给数据。进出两个口都叫 system，靠方向分。
   card('skills.list', 'Skill 清单', [port('system', 'input', 'text', true), port('system', 'output', 'text', true)]),
   card('memory.notes', '记忆', [port('system', 'input', 'text', true), port('system', 'output', 'text', true)]),
+  // 第九关一样，只给数据。交出来的单独算一种（permissions），只有 Tool Use 的“权限”收得下，见 teaching.ts。
+  card(PERMISSION_COMPONENT.kind, '权限设置', [port(PERMISSION_PORT, 'output', 'permissions')]),
 ];
 const Empty = z.strictObject({});
 export const SessionControlConfig = z.strictObject({ flow: FlowSpecSchema, resultNodeId: IdSchema }).superRefine((config, ctx) => {

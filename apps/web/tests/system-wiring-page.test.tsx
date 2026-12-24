@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DraftSchema, SESSION_CURRENT_BUDGET, skillSnapshot, VERSIONS } from '@agent-learning/contracts';
 import type { Draft, SolutionSpec } from '@agent-learning/contracts';
-import { codingReference, contextReference, EXAMPLE_SKILLS, getSessionLevel, memoryReference, memoryToolReady, projectToolEnabled, readSkillDeclaration, readSkillReady, sessionRoundReference, skillsReference, systemSteps } from '../../../packages/levels/src';
+import { codingReference, contextReference, EXAMPLE_SKILLS, getSessionLevel, guardSteps, memoryReference, memoryToolReady, projectToolEnabled, readSkillDeclaration, readSkillReady, sessionRoundReference, skillsReference, systemSteps } from '../../../packages/levels/src';
 import { delegateToolEnabled } from '../../../packages/levels/src/roster-settings';
 import { advanceSubagentsSolution } from '../../../packages/levels/src/subagents-level';
 import { withPermissionToolUse } from '../../../packages/levels/src/coding-level';
@@ -18,6 +18,7 @@ import { createBrowserWorkspace } from '../src/WorkspaceApp';
 import { levelFourCanvas, passedLevelFour } from '../src/editor/session-canvas/harness/fixture';
 import { sessionMemory, sessionPage, sessionWire } from '../../../tests/fixtures/level05/page';
 import { COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../src/levels/guide/component-intros';
+import { ComponentIntroPage, teachingIntroPorts } from '../src/levels/guide/ComponentIntro';
 import { budgetChoice } from '../src/workspace/output-budget-migration';
 import { markStorySeen } from './story-seen';
 
@@ -91,3 +92,17 @@ it('第八关任务 4、第九关任务 1 和 2、第十关任务 1：没有新�
   const ten = await open('subagents', advanceSubagentsSolution(codingReference(nine, 5), 1), 2), delegate = await ten.tools(); await act(async () => { fireEvent.click(delegate.getByRole('button', { name: '加进来' })); });
   await waitFor(async () => expect(delegateToolEnabled(await ten.now())).toBe(true));
 }, 60_000);
+it('第九关任务 3：从组件箱拿“权限设置”，接到 Tool Use 的“权限”，步骤打勾；双击去权限页。第十关带过去的那张也叫“权限设置”，那根线不能动', async () => {
+  const two = codingReference(withPermissionToolUse(eight()), 2), { now, add, connect, inspect, steps } = await open('coding-permissions', two, 4);
+  await waitFor(() => expect([...document.querySelectorAll('[data-add]')].map(item => item.getAttribute('data-add'))).toEqual(['tools.permissions']));
+  const mine = await add('tools.permissions'), title = () => document.querySelector(`.canvas-node[data-node-id="${mine}"]`)!.textContent; expect(title()).toContain('权限设置'); expect(title()).not.toContain('tools.permissions');
+  expect(screen.getByLabelText(`${mine} 输出 permissions`)).toBeTruthy(); await connect(`${mine}.permissions`, 'tool.permissions');
+  await waitFor(async () => expect(guardSteps((await now()).agents[0]!.flow).guard).toBe(true)); expect(steps()).toContain('done 让她的每个请求，动手前先查一遍权限');
+  await inspect(mine); expect(screen.getByRole('tab', { name: /^权限/ }).getAttribute('aria-selected')).toBe('true'); const done = codingReference(await now(), 5); cleanup();
+  const ten = await open('subagents', advanceSubagentsSolution(done, 1), 2); expect(document.querySelector(`.canvas-node[data-node-id="${mine}"]`)!.textContent).toContain('权限设置'); expect(document.querySelector('[data-add]')).toBeNull(); expect(guardSteps((await ten.now()).agents[0]!.flow).guard).toBe(true);
+}, 30_000);
+it('Tool Use 的“权限”第九关才露出来：组件介绍也是，前几关不提', () => {
+  const into = (level: number) => teachingIntroPorts('tools.execute', level).inputs.map(port => port.name); expect([into(3), into(5), into(8)]).toEqual([['toolRequests'], ['toolRequests'], ['toolRequests']]); expect(into(9)).toEqual(['toolRequests', 'permissions']);
+  render(<ComponentIntroPage kind="tools.permissions" ports={teachingIntroPorts('tools.permissions', 9)} />); expect(document.body.textContent).toContain('给什么权限：规则和档位'); cleanup();
+  render(<ComponentIntroPage kind="tools.execute" ports={teachingIntroPorts('tools.execute', 8)} />); expect(document.body.textContent).not.toContain('权限');
+});
