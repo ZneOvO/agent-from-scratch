@@ -19,7 +19,7 @@ export const isProjectTool = (name: string): name is ProjectTool => (PROJECT_TOO
 /** 看程序的三样只看不动；改程序的两样用一次，程序就真变了（副作用）。 */
 export const PROJECT_READ_TOOLS: readonly ProjectTool[] = Object.freeze([PROJECT_TOOLS.listFiles, PROJECT_TOOLS.readFile, PROJECT_TOOLS.runTests]);
 export const PROJECT_WRITE_TOOLS: readonly ProjectTool[] = Object.freeze([PROJECT_TOOLS.editFile, PROJECT_TOOLS.deleteFile]);
-/** 门禁里每个工具算哪种：读、跑测试、改、删。权限设置的规则按这四种勾。 */
+/** 查权限时每个工具算哪种：读、跑测试、改、删。权限设置的规则按这四种勾。 */
 export type ProjectToolKind = 'read' | 'test' | 'edit' | 'delete';
 export const PROJECT_TOOL_KIND: Readonly<Record<ProjectTool, ProjectToolKind>> = Object.freeze({ list_files: 'read', read_file: 'read', run_tests: 'test', edit_file: 'edit', delete_file: 'delete' });
 
@@ -58,7 +58,7 @@ export type ProjectState = z.infer<typeof ProjectStateSchema>;
 
 /**
  * 把模型写的路径规整成项目里的路径。./ 和多余的 / 去掉，中间的 .. 照常往回走；
- * 以 / 或盘符开头、.. 走出项目根目录的，都算项目外（院墙挡下）。只写了根目录或空的，算没写文件。
+ * 以 / 或盘符开头、.. 走出项目根目录的，都算项目外（平台边界挡下）。只写了根目录或空的，算没写文件。
  */
 export type ProjectPath = { ok: true; path: string } | { ok: false; reason: 'outside' | 'empty' };
 export function projectPath(raw: string): ProjectPath {
@@ -88,7 +88,7 @@ export const DeleteFileArgumentsSchema = z.strictObject({ path: z.string() });
 
 /**
  * 工具结果里的错误。除了 unavailable（这一关没有项目，运行停下），都回传给模型，运行继续（第四关学过的“出错也要有结果”）。
- * 门禁的两种（PERMISSION_DENIED、USER_DENIED）在 permissions.ts，也回传给模型。
+ * 权限的两种（PERMISSION_DENIED、USER_DENIED）在 permissions.ts，也回传给模型。
  */
 export const PROJECT_ERROR = Object.freeze({
   fileNotFound: 'FILE_NOT_FOUND', textNotFound: 'TEXT_NOT_FOUND', textNotUnique: 'TEXT_NOT_UNIQUE', tooLarge: 'FILE_TOO_LARGE',
@@ -97,7 +97,7 @@ export const PROJECT_ERROR = Object.freeze({
 export const PROJECT_RECOVERABLE_ERRORS: readonly string[] = Object.freeze([PROJECT_ERROR.fileNotFound, PROJECT_ERROR.textNotFound, PROJECT_ERROR.textNotUnique, PROJECT_ERROR.tooLarge, PROJECT_ERROR.testsTimeout, PROJECT_ERROR.testsUnavailable, PROJECT_ERROR.outside, PROJECT_ERROR.storage]);
 export interface ProjectIssue { code: string; message: string }
 const issue = (code: string, message: string): ProjectIssue => ({ code, message });
-/** 被院墙挡下时给她的话。raw 是她写的原样。 */
+/** 被平台边界挡下时给她的话。raw 是她写的原样。 */
 export const outsideProject = (raw: string): ProjectIssue => issue(PROJECT_ERROR.outside, `被平台边界拒绝：${shownPath(raw)} 在项目外面，只能碰项目里的文件。`);
 const isDirectory = (files: ProjectFiles, path: string) => Object.keys(files).some(file => file.startsWith(`${path}/`));
 /** 没有这个文件。写的是一个目录时，说清楚它是目录。 */
@@ -128,7 +128,7 @@ export function readProjectFile(files: ProjectFiles, path: string): { ok: true; 
 
 // ---- 改：换一段、删一个文件 ----
 
-/** 一次改动。path 已经规整过、在院墙里面（执行工具的地方先挡）。 */
+/** 一次改动。path 已经规整过、在项目里面（执行工具的地方先挡）。 */
 export type ProjectChange = { kind: 'edit'; path: string; oldText: string; newText: string } | { kind: 'delete'; path: string };
 export type ProjectOutcome =
   | { ok: true; kind: 'edit'; path: string; /** 改后的文件里，变了的是第几行到第几行。只删了行时两个数一样，是删掉的那处。 */ lines: [number, number]; message: string }

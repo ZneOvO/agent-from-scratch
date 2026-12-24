@@ -30,7 +30,7 @@ export interface ControlledToolHandle {
   invokeTool(request: ToolInvocation): Promise<ToolResult>;
   /**
    * Version 1.1: runtime owns response identity, request processing quota, dispatch and group deduplication.
-   * permissions：第九关 Tool Use 新版本接上的权限设置。不给或 null 就只有平台边界；给了，每条请求先过门禁。
+   * permissions：第九关 Tool Use 新版本接上的权限设置。不给或 null 就只有平台边界；给了，每条请求先查权限。
    * roster：第十关 Tool Use 2.2.0 接上的帮手名册。派活请求要它；不给或 null，派活回 NO_ROSTER。
    */
   executeBatch?(response: ModelResponse, requests: ModelResponse['message']['tool_calls'], bindings: ToolExecutionBinding[], permissions?: PermissionSettings | null, roster?: Roster | null): Promise<ToolResult[]>;
@@ -112,7 +112,7 @@ export interface RuntimeDependencies {
   /** Redaction occurs before any event/error is buffered. */
   redact(value: JsonValue): JsonValue;
   /**
-   * 第九关：门禁要问站长时，把确认卡交给页面，等站长选。等的时间不算进运行时长；点停止时 signal 带着原因结束。
+   * 第九关：要问站长时，把确认卡交给页面，等站长选。等的时间不算进运行时长；点停止时 signal 带着原因结束。
    * 没有这一项（比如没人在看的运行）时，要问的请求按拒绝处理。
    */
   askPermission?(question: PermissionQuestion, signal: AbortSignal): Promise<PermissionAnswer>;

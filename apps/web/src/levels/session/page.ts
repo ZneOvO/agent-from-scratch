@@ -90,7 +90,8 @@ export interface ProjectLesson {
   /** 每个任务开始运行时，程序和底稿不一样要不要先问。 */
   readonly restorePrompt: readonly boolean[];
   readonly permissionsFromRound: number;
-  readonly Settings: ComponentType<{ round: number; solution: SolutionSpec; disabled: boolean; onChange(next: (solution: SolutionSpec) => SolutionSpec): void }>;
+  /** 老接线页下面的设置。接线页是画布的关不用给：工具在“工具定义”里加（canvas.tools）。 */
+  readonly Settings?: ComponentType<{ round: number; solution: SolutionSpec; disabled: boolean; onChange(next: (solution: SolutionSpec) => SolutionSpec): void }>;
   readonly CompareExtra: ComponentType<{ now: SessionGuideNow; run: SessionRunRef }>;
 }
 /**

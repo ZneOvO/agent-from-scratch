@@ -2,7 +2,7 @@
 // 怎么设计的见 docs/plans/browser-only/levels-05-08-redesign-spec.md 第二、三节。叫法照画布关（../canvas/guide.ts）：
 // 导入是任务列表的第一个，标 intro；“先照现在的样子跑一次”标 trial，记在 ../guide/trials.ts；问题清单用 ../guide/problems.ts。
 // 规矩照第一关：步骤看现在的状态，不记做过没有。先跑的那一次是例外，记在草稿里，“对照”靠它找“之前”那次。
-import type { AnniversaryRound, AnniversarySetId, EditorGroup, JsonObject, JsonValue, MemoryBook, MemoryEntry, ProjectState, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import type { AnniversaryRound, AnniversarySetId, EditorGroup, JsonObject, JsonValue, MemoryBook, MemoryEntry, ProjectState, ProjectTool, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import type { PracticeRecord, RehearsalRecord } from '../../workspace/anniversary-ledger';
 import type { ProjectSnapshot } from '../../workspace/project-store';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
@@ -29,8 +29,8 @@ export interface SessionPortRef { readonly nodeId: string; readonly kind: 'entry
  * 写 node 指定组件；学习者从第四关带来的组件标识不固定，写 kind 认组件种类，except 排除同种类的别的组件。
  */
 export type SessionWireTarget = string | { readonly node?: string; readonly kind?: string; readonly except?: readonly string[]; readonly port: string };
-/** 第七、八关在设置里加的工具。 */
-export type SessionHelpTool = 'read_skill' | 'remember' | 'revise' | 'forget';
+/** 第七、八、九关在“工具定义”里加的工具。 */
+export type SessionHelpTool = 'read_skill' | 'remember' | 'revise' | 'forget' | ProjectTool;
 /**
  * 演示里“帮我做这一步”替学习者做什么（细案第十节）：走学习者自己动手的同一条路，一次一步。
  * 不写的步骤照步骤本身推断：接线的一步接这一组，先跑的一次用指定的信跑，看的一步打开那里，见 ./help.ts。
@@ -49,9 +49,7 @@ export type SessionHelp =
   | { readonly does: 'connect'; readonly connect: SessionConnect }
   | { readonly does: 'look'; readonly sight: SessionSight }
   | { readonly does: 'deliver' } | { readonly does: 'finish' }
-  // 第九关：工具设置里一组项目工具填示例定义、勾上；权限页挂示例规则、换档位；项目页恢复底稿；确认卡上替您点“拒绝”。
-  | { readonly does: 'declareProject'; readonly group: ProjectToolGroup }
-  | { readonly does: 'enableProject'; readonly group: ProjectToolGroup }
+  // 第九关：权限页挂示例规则、换档位（步骤还要预演的，挂好以后再点就替他试）；项目页恢复底稿；确认卡上替您点“拒绝”。
   | { readonly does: 'rule' } | { readonly does: 'mode' } | { readonly does: 'restore' } | { readonly does: 'refuse' }
   // 第十关：帮手页“填入示例”再保存（fix 是插步“先填回示例”：名字一样的卡换回示例，另有能改文件的卡删掉）；“派活”填示例、保存、勾上；
   // 名册“同时几个”改成 3；「读书的」的电话次数改成 calls 次再保存，有 then 就紧接着做它（同一下）；跑一次，帮手一干活就点“停止”；确认卡上替您点“只允许这一次”。
@@ -61,8 +59,6 @@ export type SessionHelp =
   // 第十一关只替您点按钮：“开上午/下午的对话”再用示例文字跑；“彩排”这一份；交付页“开始评测”（演示的成绩记为 test）。
   | { readonly does: 'practice'; readonly setId: AnniversarySetId; readonly half: 'morning' | 'afternoon' }
   | { readonly does: 'rehearse'; readonly setId: AnniversarySetId } | { readonly does: 'evaluate' };
-/** 第九关工具设置里的两组：看程序的三样、改程序的两样。 */
-export type ProjectToolGroup = 'read' | 'write';
 /** 哪个会话的哪次运行。“对照”拿它取发给模型的消息。 */
 export interface SessionRunRef { readonly agentSessionId: string; readonly runId: string }
 
@@ -153,7 +149,7 @@ export interface SessionGuideStep {
   /**
    * 看的一步，看过才打勾。同时写了 done 的，看过、done 也成立才打勾（第十一关“那组全对”）。
    * 怎样算看过：写了 bubble 的，点气泡上的“看完了”；要看的是一个窗口的（对照、意见簿、回放、判定、开场、小本子），打开过，关上才算；
-   * 写了 tries 的，写着的几件都预演过；“写死检查”“一键试那一组”，点过就算。
+   * 写了 tries 的，写着的几件都预演过，同时写了 done 的 done 也要成立；“写死检查”“一键试那一组”，点过就算。
    */
   readonly look?: SessionSight;
   readonly bubble?: SessionBubble;
@@ -368,7 +364,7 @@ export function sessionGuideView(level: SessionGuidedLevel, progress: SessionGui
   // 做完过的不退回：勾都留着。没做完过的，条件到了只带上接线那几步（接法和规则认的不一样，可真的跑出了效果）和只写字的几步；要看的还得看。
   const did = progress.did === true, result = did || taskComplete(task, now);
   const tick = (step: SessionGuideStep) => did || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id))
-    || (step.tries ? step.tries.every(item => now.tried?.includes(item)) : step.look ? now.looked.includes(step.look) && (step.done?.(now) ?? true)
+    || (step.tries ? step.tries.every(item => now.tried?.includes(item)) && (step.done?.(now) ?? true) : step.look ? now.looked.includes(step.look) && (step.done?.(now) ?? true)
       : step.wire ? result || wiredUp(now, step.wire) : step.connect ? result || wiredWell(now, step.connect) : step.done ? step.done(now) : !step.trial && result);
   const complete = did || result && task.steps.every(tick);
   // 条件还没到时，前面任务做好的东西缺了，就先补上。

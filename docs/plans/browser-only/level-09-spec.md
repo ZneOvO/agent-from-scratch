@@ -1,6 +1,6 @@
 # 第九关 编程工具与权限：细案
 
-状态：**已确认**（2026-12-19）。第十五节的九件事项目负责人回复“都按建议做”（[实施计划](implementation-plan.md) 9.22）。第九关的代码等项目负责人说开工再写。
+状态：**已确认**（2026-12-19）。第十五节的九件事项目负责人回复“都按建议做”（[实施计划](implementation-plan.md) 9.22）。第九关的代码等项目负责人说开工再写。2026-12-24 起，接线页、工具设置和引导的步骤（32 步减到 24 步）照[第六到第十一关跟着前五关改哪些](../learner-experience/later-levels-spec.md)第二节，这里写的那几处是当时的样子。
 
 依据：[第九关](../../levels/09-coding-tools-and-permissions.md)、[后续关卡重新设计](later-levels.md)第 4 节（方向、权限模型和教学轮，2026-12-14 已确认）、[实施计划](implementation-plan.md)阶段 10 和 9.8（“权限设置”挂在 Tool Use 上）、[第 5–8 关新形式细案](levels-05-08-redesign-spec.md)、[第 2–4 关新形式细案](levels-02-04-redesign-spec.md)第二节“怎么带着玩家学会”、[第八关细案](level-08-spec.md)、[主线设定](storyline.md)（第九关“修驿站的派件程序 / 钥匙和门禁”）。
 

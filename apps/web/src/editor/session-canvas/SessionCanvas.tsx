@@ -25,6 +25,8 @@ const PLACEMENTS: Readonly<Record<string, readonly CanvasPlacement[]>> = {
   'skills.list': [{ beside: 'messages.build', side: 'below' }, { beside: 'messages.build', side: 'above' }],
   'memory.notes': [{ beside: 'skills.list', side: 'right' }, { beside: 'messages.build', side: 'below' }, { beside: 'messages.build', side: 'above' }],
   'context.check': [{ beside: 'round.context', side: 'below' }, { beside: 'history.loop', side: 'below' }, { beside: 'context.split', side: 'below' }],
+  // 第九关：只给 Tool Use，放在它旁边。Tool Use 收在“工具循环”里的，就放在那一组旁边。
+  'tools.permissions': [{ beside: 'tools.execute', side: 'below' }, { beside: 'tools.execute', side: 'above' }, { beside: 'tools.execute', side: 'right' }],
 };
 export interface SessionCanvasChange {
   /** 方案改了什么。只挪了位置、合了组，就是 null。 */

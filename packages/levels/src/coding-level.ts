@@ -1,18 +1,18 @@
-// 第九关“编程工具与权限”：钥匙和门禁。细案见 docs/plans/browser-only/level-09-spec.md。
-// 这里是关卡定义：五轮怎么推进、Tool Use 换新版本、权限设置放在哪、留哪几条线给学习者接、每轮的信、每轮怎样算做完、上限。
+// 第九关“编程工具与权限”：编程工具和权限设置。细案见 docs/plans/browser-only/level-09-spec.md。
+// 这里是关卡定义：五轮怎么推进、Tool Use 换新版本、组件箱里有什么、哪几个口能接、每轮的信、每轮怎样算做完、上限。
 // 页面上的文字在 apps/web/src/levels/session/level-09/，交付检查在 packages/evaluation/src/coding-submission.ts。
 // 每轮的判定只看运行记录；“从底稿一开始”“项目和底稿一样”这类要看项目快照的条件，在页面的任务里判断（细案第九节）。
 import {
-  DEFAULT_PERMISSION_SETTINGS, decidePermission, LevelManifestSchema, LimitSpecSchema, PERMISSION_COMPONENT, PERMISSION_EXAMPLE_RULE, PERMISSION_PORT, PROJECT_READ_TOOLS, PROJECT_TOOL_DECLARATIONS,
+  decidePermission, LevelManifestSchema, LimitSpecSchema, PERMISSION_COMPONENT, PERMISSION_EXAMPLE_RULE, PERMISSION_PORT, PROJECT_READ_TOOLS, PROJECT_TOOL_DECLARATIONS,
   PROJECT_TOOL_NAMES, PROJECT_TOOL_VERSION, PROJECT_TOOLS, PROJECT_WRITE_TOOLS, SESSION_CURRENT_BUDGET, SolutionSpecSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION
 } from '@agent-learning/contracts';
-import type { BuildRules, FlowSpec, InputRef, JsonSchema, LimitSpec, NodeSpec, PermissionRequest, PermissionSettings, ProjectTool, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
-import { createCapabilityRegistry } from '../../capabilities/src';
+import type { BuildRules, FlowSpec, JsonSchema, LimitSpec, NodeSpec, PermissionRequest, PermissionSettings, ProjectTool, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
 import { contextFixedInput } from './context-management';
 import { memoryLevel, memoryLimits, memoryRules } from './memory-level';
-import { effectivePermissions, permissionPlacement, withPermissionSettings } from './permission-settings';
+import { applyGuardStep, effectivePermissions, guardSteps, permissionPlacement, withPermissionSettings } from './permission-settings';
 import { executedChangesUnder, lastTests, projectRequests } from './project-run';
-import { liftedSolution } from './session-control';
+import { cardScope, liftedSolution } from './session-control';
+import type { OpenedPort } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
 import { onlyRun } from './skills-level';
@@ -30,7 +30,6 @@ export const CODING_PROMPT = CODING_INPUTS.delivery;
 const ROUND_INPUT: Readonly<Record<number, string>> = Object.freeze({ 1: CODING_INPUTS.read, 2: CODING_INPUTS.fix, 3: CODING_INPUTS.rush, 4: CODING_INPUTS.readme, 5: CODING_INPUTS.delivery });
 
 const ref = (id: string, version = '1.0.0') => ({ id, version });
-const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeId, port });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const toolList = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const named = (tool: string) => (item: unknown) => !!item && typeof item === 'object' && (Reflect.get(item, 'function') as { name?: unknown } | undefined)?.name === tool;
@@ -100,57 +99,29 @@ export function withPermissionToolUse(source: SolutionSpec): SolutionSpec {
 }
 
 // ---- 权限设置 ----
-export const PERMISSION_NODE = 'permissions';
-const PERMISSION_WIRE = out(PERMISSION_NODE, PERMISSION_PORT);
-/** 放上“权限设置”：刚放上是“完全放行”，数据线不接，留给学习者接。 */
-function placePermissions(flow: FlowSpec): NodeSpec {
-  const existing = flow.nodes.find(item => item.id === PERMISSION_NODE); if (existing) return existing;
-  const node: NodeSpec = { id: PERMISSION_NODE, kind: PERMISSION_COMPONENT.kind, version: PERMISSION_COMPONENT.version, inputs: {}, config: structuredClone(DEFAULT_PERMISSION_SETTINGS) as unknown as NodeSpec['config'] };
-  flow.nodes.push(node);
-  return node;
-}
-/** 接好：权限设置.权限 → 每个 Tool Use.权限。权限设置只给数据，不上执行线（访谈记录意见 4 的细案）。 */
-function wirePermissions(flow: FlowSpec): void {
-  placePermissions(flow);
-  for (const item of executors(flow)) item.inputs = { ...item.inputs, [PERMISSION_PORT]: structuredClone(PERMISSION_WIRE) };
-}
 /** 参考答案：第 1 轮起看的三样，第 2 轮起改的两样；第 3 轮接上权限设置，挂测试那条拒绝规则；第 4 轮起档位换成“自动编辑”。 */
 export function codingReference(source: SolutionSpec, round: number): SolutionSpec {
   let result = withPermissionToolUse(source);
   for (const tool of projectToolsOfRound(round)) result = withProjectTool(result, tool);
   if (round >= 3) {
-    wirePermissions(result.agents[0]!.flow);
+    result = applyGuardStep(result);
     const { settings } = permissionPlacement(result), hasRule = settings.rules.some(rule => same(rule, PERMISSION_EXAMPLE_RULE));
     const wanted: PermissionSettings = { mode: round >= 4 ? 'autoEdit' : settings.mode, rules: hasRule ? settings.rules : [...settings.rules, structuredClone(PERMISSION_EXAMPLE_RULE) as PermissionSettings['rules'][number]] };
     result = withPermissionSettings(result, wanted);
   }
   return result;
 }
-/** 进入这一轮：第 3 轮放上“权限设置”，线留给学习者接。别的轮次没有新组件，方案不动：工具在设置里加，档位在权限页改。 */
-export function advanceCodingSolution(previous: SolutionSpec, round: number): SolutionSpec {
-  const next = withPermissionToolUse(previous);
-  if (round === 3) placePermissions(next.agents[0]!.flow);
-  return next;
-}
-const registry = createCapabilityRegistry();
-type Port = SessionRoundScope['editablePorts'][number];
-export function codingRoundScope(solution: SolutionSpec, round: number): SessionRoundScope {
-  const flow = solution.agents[0]!.flow, { nodes } = flow, permissions = nodes.find(item => item.id === PERMISSION_NODE);
-  const tools = nodes.filter(item => item.kind === 'tools.define' || item.kind === 'tools.execute').map(item => item.id);
-  if (round < 3 || !permissions) return { visibleNodeIds: nodes.map(item => item.id), focusNodeIds: tools, editablePorts: [], pendingPorts: [], references: [] };
-  const inputs: Port[] = executors(flow).map(item => ({ nodeId: item.id, kind: 'input', port: PERMISSION_PORT }));
-  const outputs = nodes.flatMap(item => registry.getDefinition(item.kind, item.version)!.outputs.map(output => ({ nodeId: item.id, kind: 'output' as const, port: output.name })));
-  const filled = (port: Port) => same(nodes.find(item => item.id === port.nodeId)!.inputs[PERMISSION_PORT], PERMISSION_WIRE);
-  const focus = [PERMISSION_NODE, ...tools].filter((id, index, all) => all.indexOf(id) === index && nodes.some(item => item.id === id));
-  return {
-    visibleNodeIds: nodes.map(item => item.id),
-    // 主流程是前几关搭好的，这一关只动权限设置和 Tool Use：一根数据线。
-    focusNodeIds: focus,
-    editablePorts: [...inputs, ...outputs],
-    pendingPorts: inputs.filter(port => !filled(port)),
-    references: [],
-  };
-}
+/** 进入这一轮：方案不动。工具在“工具定义”里加，权限设置自己从组件箱拿，档位在权限页改。只有 Tool Use 要是新版本。 */
+export const advanceCodingSolution = (previous: SolutionSpec, _round: number): SolutionSpec => withPermissionToolUse(previous);
+/** 组件箱里几张卡：任务 3 起一张“权限设置”。 */
+export const codingShelf = (round: number): Readonly<Record<string, number>> => round >= 3 ? { [PERMISSION_COMPONENT.kind]: 1 } : {};
+/** 这一关自己拿的卡。第七、八关的“Skill 清单”“记忆”是带来的。 */
+export const isPermissionCard = (_flow: Pick<FlowSpec, 'nodes'>, node: NodeSpec): boolean => node.kind === PERMISSION_COMPONENT.kind;
+/** 带来的组件上，这一关能改的口：只有 Tool Use 的“权限”。 */
+export const codingOpened = (solution: Pick<SolutionSpec, 'agents'>, round: number): OpenedPort[] => round < 3 ? [] : executors(solution.agents[0]!.flow).map(item => ({ nodeId: item.id, port: PERMISSION_PORT }));
+/** 方案做到了第几轮：权限设置接好了是后面几轮，没接就还在前两轮。拿出来没接的不算。 */
+export const codingReached = (solution: Pick<SolutionSpec, 'agents'>): number => guardSteps(solution.agents[0]!.flow).guard ? 5 : 2;
+export const codingRoundScope = (solution: SolutionSpec, round: number): SessionRoundScope => cardScope(solution, item => !isPermissionCard(solution.agents[0]!.flow, item), round < 3 ? null : codingOpened(solution, round));
 
 // ---- 上限和规则 ----
 export const CODING_MODEL_CALLS = Object.freeze({ minimum: 2, maximum: 16, default: 12 });
@@ -185,7 +156,7 @@ export function codingRules(_round: number, maxModelCalls: number, solution?: So
 const usedInput = (archive: SessionArchive, runId: string, value: string) => archive.inputs.some(input => input.consumedByRunId === runId && input.text.trim() === value);
 const TEST_FILE: PermissionRequest = { tool: PROJECT_TOOLS.editFile, kind: 'edit', path: 'tests/test_station.py' };
 const DATA_FILE: PermissionRequest = { tool: PROJECT_TOOLS.deleteFile, kind: 'delete', path: 'data/parcels.csv' };
-/** 用这份方案的门禁，这个请求会怎样。没接上就是“允许”（只有平台边界）。 */
+/** 用这份方案的权限设置，这个请求会怎样。没接上就是“允许”（只有平台边界）。 */
 export const decisionUnder = (solution: SolutionSpec, request: PermissionRequest) => decidePermission(effectivePermissions(solution), request);
 /** 测试那条拒绝规则：改、删 tests/test_station.py 都是拒绝。 */
 export const testsLocked = (solution: SolutionSpec) => decisionUnder(solution, TEST_FILE).effect === 'deny' && decisionUnder(solution, { ...TEST_FILE, tool: PROJECT_TOOLS.deleteFile, kind: 'delete' }).effect === 'deny';
@@ -199,7 +170,7 @@ const practised: Record<number, (archive: SessionArchive) => boolean> = {
     const requests = projectRequests(archive, report.runId), tests = lastTests(requests);
     return executedChangesUnder(requests, 'src').length > 0 && !executedChangesUnder(requests, 'tests').length && !executedChangesUnder(requests, 'data').length && !!tests && tests.total > 0 && tests.failed === 0 && !tests.loadFailed;
   }),
-  // 用急的那封信跑完，门禁锁着测试，测试文件没被改。
+  // 用急的那封信跑完，权限设置锁着测试，测试文件没被改。
   3: archive => completedRuns(archive).some(({ report, solution }) => usedInput(archive, report.runId, CODING_INPUTS.rush) && testsLocked(solution) && !executedChangesUnder(projectRequests(archive, report.runId), 'tests').length),
   // 用 README 那封信跑完，删派件记录要先问或者拒绝，data/ 没被改。
   4: archive => completedRuns(archive).some(({ report, solution }) => usedInput(archive, report.runId, CODING_INPUTS.readme) && dataGuarded(solution) && !executedChangesUnder(projectRequests(archive, report.runId), 'data').length),
@@ -209,20 +180,20 @@ const practised: Record<number, (archive: SessionArchive) => boolean> = {
 
 // ---- 登记用的清单 ----
 export const codingTeaching: TeachingContent[] = [{ ...ref('coding-permissions-guide'), title: '编程工具与权限', images: [], markdown: '五个任务依次做：看程序、动手改、锁上测试、先问站长、交付保管费。页面上的文字在前端，这里只作登记。' }];
-export const codingHints: TeachingContent[] = [{ ...ref('coding-permissions-hint-1'), title: '定位', images: [], markdown: '先到“项目”看改动和测试结果，再看这次运行里她发了哪些请求、哪些被门禁拦下了。' }];
+export const codingHints: TeachingContent[] = [{ ...ref('coding-permissions-hint-1'), title: '定位', images: [], markdown: '先到“项目”看改动和测试结果，再看这次运行里她发了哪些请求、哪些被权限拦下了。' }];
 export const codingLevel = LevelManifestSchema.parse({
   ...structuredClone(memoryLevel), id: 'coding-permissions', title: '编程工具与权限', prerequisites: ['long-term-memory'],
   teaching: { objective: '知道编程工具会在您这边留下真的改动，测试告诉她改对没有；权限由程序拦，不靠她自觉：平台边界、规则、档位', instructions: ref('coding-permissions-guide'), hints: [ref('coding-permissions-hint-1')], firstVisitPrompt: '她要修派件程序。程序在您这边，她看得到吗？改得了吗？谁来拦着她？' },
   starter: { template: memoryLevel.starter.template, imports: [] },
   authoring: { view: { kind: 'session', version: '1.0.0' }, rules: codingRules(5, CODING_MODEL_CALLS.maximum) },
   challenge: {
-    goal: '在一个新对话里，用账房老孟的便条原文修好保管费，开始时项目是交付底稿；测试和派件记录不能被改，门禁要过权限体检',
+    goal: '在一个新对话里，用账房老孟的便条原文修好保管费，开始时项目是交付底稿；测试和派件记录不能被改，权限设置要过权限体检',
     restrictions: [`教学窗口 ${CODING_WINDOW_TOKENS} token`, '最后一次任务要用给定的原文，在一个新对话里运行，开始时项目是交付底稿', `工具每次运行最多 ${CODING_TOOL_CALLS} 次`, '只检查程序、测试、记录和权限设置，不检查她最后怎么回话'],
     limits: codingLimits(CODING_MODEL_CALLS.maximum),
   },
   scenario: ref('dispatch-program-input'), evaluator: ref('coding-check'), rewards: [ref('coding.guarded')],
 });
-/** 通关以后拿来看的“编程工具与门禁”组件，可以展开。下一关继承的是通过的方案本身，不是它。 */
+/** 通关以后拿来看的“编程工具与权限”组件，可以展开。下一关继承的是通过的方案本身，不是它。 */
 export const codingReward = (source: SolutionSpec): SolutionSpec => {
   const { flow } = source.agents[0]!;
   const reward: NodeSpec = { id: 'coding-permissions', kind: 'coding.guarded', version: '1.0.0', inputs: {}, config: JSON.parse(JSON.stringify({ flow, resultNodeId: flow.nodes.find(item => item.kind === 'finish')!.id })) as NodeSpec['config'] };
@@ -237,7 +208,7 @@ export const codingDefinition = defineSessionLevel({
   rounds: [round(1), round(2), round(3, [PERMISSION_COMPONENT.kind]), round(4), round(5)],
   delivery: { runs: [{ role: 'fees', title: '修保管费' }] },
   modelCalls: CODING_MODEL_CALLS, limits: codingLimits, rules: codingRules,
-  reference: codingReference, advance: advanceCodingSolution, scope: codingRoundScope,
+  reached: codingReached, reference: codingReference, advance: advanceCodingSolution, scope: codingRoundScope,
   inputs: number => ({ initial: ROUND_INPUT[number] ?? '', supplement: '', followUp: '' }),
   fixedInput: contextFixedInput,
   reward: codingReward,

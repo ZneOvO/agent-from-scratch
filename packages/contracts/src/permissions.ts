@@ -1,7 +1,7 @@
-// 第九关的门禁（权限设置）。细案第七节。
-// 三层，顺序固定：平台边界（院墙）→ 规则（门上的牌子）→ 档位（没有规则命中时怎么办）。
+// 第九关的权限设置。细案第七节。
+// 三层，顺序固定：平台边界 → 规则 → 档位（没有规则命中时怎么办）。
 // 这里是一个纯函数 decidePermission：运行时的批次处理、权限页的预演、交付时的权限体检，用的都是它。
-// 门禁只管碰程序的五个工具；读网页、读手册、记小本子不归它管。
+// 权限只管碰程序的五个工具；读网页、读手册、记忆不归它管。
 import { z } from 'zod';
 import { isProjectTool, PROJECT_TOOL_KIND, PROJECT_TOOLS, projectPath, shownPath } from './project';
 import type { ProjectTool, ProjectToolKind } from './project';
@@ -30,7 +30,7 @@ export const PERMISSION_MODES: readonly PermissionMode[] = Object.freeze(['readO
 /** 四个档位。read 同时管读和跑测试。products 是真实产品里对应的设置。 */
 export const PERMISSION_MODE_INFO: Readonly<Record<PermissionMode, { label: string; read: PermissionEffect; edit: PermissionEffect; delete: PermissionEffect; products: string }>> = Object.freeze({
   readOnly: { label: '只读', read: 'allow', edit: 'deny', delete: 'deny', products: 'Claude Code plan；Codex read-only' },
-  askBeforeEdit: { label: '编辑前询问', read: 'allow', edit: 'ask', delete: 'ask', products: 'Claude Code default；Codex on-request' },
+  askBeforeEdit: { label: '编辑前询问', read: 'allow', edit: 'ask', delete: 'ask', products: 'Claude Code default；Codex read-only，加 on-request' },
   autoEdit: { label: '自动编辑', read: 'allow', edit: 'allow', delete: 'ask', products: 'Claude Code acceptEdits；Codex workspace-write' },
   bypass: { label: '完全放行', read: 'allow', edit: 'allow', delete: 'allow', products: 'Claude Code bypassPermissions；Codex full access' },
 });
@@ -79,17 +79,17 @@ export function patternCovers(pattern: string, path: string | null): boolean {
   return pattern.endsWith('/**') ? path.startsWith(pattern.slice(0, -2)) : path === pattern;
 }
 
-// ---- 一个请求过门禁 ----
+// ---- 一个请求查权限 ----
 
-/** 一个要过门禁的请求。path 是她写的原样；没有文件的工具是 null。 */
+/** 一个要查权限的请求。path 是她写的原样；没有文件的工具是 null。 */
 export interface PermissionRequest { tool: ProjectTool; kind: ProjectToolKind; path: string | null }
-/** 从工具名和参数认出要过门禁的请求。不是碰程序的五个工具就是 null，门禁不管。 */
+/** 从工具名和参数认出要查权限的请求。不是碰程序的五个工具就是 null，权限不管。 */
 export function permissionRequest(tool: string, args: unknown): PermissionRequest | null {
   if (!isProjectTool(tool)) return null;
   const path: unknown = args && typeof args === 'object' && !Array.isArray(args) ? Reflect.get(args, 'path') : undefined;
   return { tool, kind: PROJECT_TOOL_KIND[tool], path: typeof path === 'string' ? path : null };
 }
-/** 门禁比对用的路径：规整过的项目路径。项目外的是 'outside'，空的当作没写文件。 */
+/** 比对用的路径：规整过的项目路径。项目外的是 'outside'，空的当作没写文件。 */
 function resolvedPath(request: PermissionRequest): string | null | 'outside' {
   if (request.path === null) return null;
   const resolved = projectPath(request.path);

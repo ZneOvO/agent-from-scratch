@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CompletionSnapshot, Draft, SolutionSpec } from '@agent-learning/contracts';
-import { contextReference, getSessionLevel, memoryReference, sessionRoundReference, skillsReference } from '../../../../packages/levels/src';
+import { codingReference, contextReference, getSessionLevel, memoryReference, sessionRoundReference, skillsReference } from '../../../../packages/levels/src';
 import { solvedBuildLoop } from '../../../../tests/fixtures/level04/solved';
 import { createLoopEditorState, loopEditorJson } from '../editor/loop/editor-state';
 import { liftedDraft, passedSessionDraft } from './session-start';
@@ -29,21 +29,21 @@ describe('过了一关，合的组带到下一关', () => {
     expect(start('context-management', 'session-control', five, {}).sessionCanvas).toBeUndefined();
   });
   // 换到画布的关，这两条跟着换：去的那一关要是还在用老接线页的。
-  const six = contextReference(five, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4), reader = eight.agents[0]!.flow.nodes.find(item => item.kind === 'history.read')!.id;
-  it('第七、八关也是画布：画布的样子照带；前面几关接好的，连“Skill 清单”“记忆”那几根都算接好', () => {
+  const six = contextReference(five, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4), nine = codingReference(getSessionLevel('coding-permissions')!.inherits.start(eight), 5), reader = nine.agents[0]!.flow.nodes.find(item => item.kind === 'history.read')!.id;
+  it('第七到第九关也是画布：画布的样子照带；前面几关接好的，连“Skill 清单”“记忆”那几根都算接好', () => {
     const canvas = { sessionCanvas: state([group('g1', ['call', 'history'])]) };
-    const toSeven = start('skills-resources', 'context-management', six, canvas), toEight = start('long-term-memory', 'skills-resources', seven, canvas);
-    for (const fields of [toSeven, toEight]) { expect(fields.sessionCanvas).toMatchObject({ groups: [group('g1', ['call', 'history'])] }); expect(fields.sessionWiring).toBeUndefined(); }
-    expect(toSeven.carriedSteps).not.toContain('list'); expect(toEight.carriedSteps).toContain('list'); expect(toEight.carriedSteps).not.toContain('notes');
+    const toSeven = start('skills-resources', 'context-management', six, canvas), toEight = start('long-term-memory', 'skills-resources', seven, canvas), toNine = start('coding-permissions', 'long-term-memory', eight, canvas);
+    for (const fields of [toSeven, toEight, toNine]) { expect(fields.sessionCanvas).toMatchObject({ groups: [group('g1', ['call', 'history'])] }); expect(fields.sessionWiring).toBeUndefined(); }
+    expect(toSeven.carriedSteps).not.toContain('list'); expect(toEight.carriedSteps).toContain('list'); expect(toEight.carriedSteps).not.toContain('notes'); expect(toNine.carriedSteps).toEqual(expect.arrayContaining(['list', 'notes']));
   });
   it('去还在用老接线页的关：一张“循环历史”展开成那几块', () => {
-    const fields = start('coding-permissions', 'long-term-memory', eight, { sessionCanvas: state([group('g1', ['call', 'history']), group('g2', ['session-load', 'taken-spare'])]), sessionWiring: carried });
+    const fields = start('subagents', 'coding-permissions', nine, { sessionCanvas: state([group('g1', ['call', 'history']), group('g2', ['session-load', 'taken-spare'])]), sessionWiring: carried });
     expect(fields.sessionWiring!.groups).toEqual([group('g1', ['call', `${reader}/init`, `${reader}/update`, `${reader}/empty`, reader])]);
   });
   it('画布上的组都拆了，就不带；没打开过画布，用老接线页存着的那几组', () => {
-    expect(start('coding-permissions', 'long-term-memory', eight, { sessionCanvas: state([]) }).sessionWiring).toBeUndefined();
-    expect(start('coding-permissions', 'long-term-memory', eight, { sessionWiring: carried }).sessionWiring!.groups).toEqual([group('g3', ['call', 'tool'])]);
-    expect(start('coding-permissions', 'long-term-memory', eight, {}).sessionWiring).toBeUndefined();
+    expect(start('subagents', 'coding-permissions', nine, { sessionCanvas: state([]) }).sessionWiring).toBeUndefined();
+    expect(start('subagents', 'coding-permissions', nine, { sessionWiring: carried }).sessionWiring!.groups).toEqual([group('g3', ['call', 'tool'])]);
+    expect(start('subagents', 'coding-permissions', nine, {}).sessionWiring).toBeUndefined();
   });
 });
 

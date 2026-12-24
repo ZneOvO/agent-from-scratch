@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-// 第九关的页面：登记、两组项目工具的设置、员工反应、引导照记录写的话、对照多出来的三块、作品。
+// 第九关的页面：登记、加项目工具的那一块、步骤怎么走、员工反应、引导照记录写的话、对照多出来的三块、作品。
 // 状态来自真的本地后端和真的项目存储，只有模型是假线路，测试沙箱换成按文件内容答的假沙箱。
 import 'fake-indexeddb/auto';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { skillSnapshot } from '@agent-learning/contracts';
-import type { ProjectFiles, SandboxTestResult, SolutionSpec } from '@agent-learning/contracts';
+import type { ProjectFiles, ProjectState, ProjectTool, SandboxTestResult, SolutionSpec } from '@agent-learning/contracts';
 import { CODING_INPUTS, CODING_PROMPT, codingDefinition, codingReference, projectToolDeclaration, projectToolEnabled } from '../../../packages/levels/src/coding-level';
 import { contextReference } from '../../../packages/levels/src/context-management';
+import { DISPATCH_DRAFTS } from '../../../packages/levels/src/dispatch-program';
 import { EXAMPLE_SKILLS } from '../../../packages/levels/src/example-skills';
 import { memoryReference } from '../../../packages/levels/src/memory-level';
 import { skillsReference } from '../../../packages/levels/src/skills-level';
@@ -24,6 +25,8 @@ import { sessionGuideView } from '../src/levels/session/guide';
 import type { SessionGuideNow } from '../src/levels/session/guide';
 import { sessionGuidedLevel } from '../src/levels/session/levels';
 import { getSessionPage } from '../src/levels/session/pages';
+import { sessionHelp } from '../src/levels/session/help';
+import { ToolOffers } from '../src/levels/session/ToolOffers';
 
 const pages: SessionPage[] = [];
 afterEach(async () => { cleanup(); for (const page of pages.splice(0)) await page.close(); });
@@ -55,10 +58,49 @@ describe('第九关的页面', () => {
     expect(levelNinePage.project).toMatchObject({ drafts: TASK_DRAFTS, restorePrompt: RESTORE_PROMPT, permissionsFromRound: 3 });
     // 任务 2 接着任务 1 改，开始运行时不问恢复底稿。
     expect(RESTORE_PROMPT[2]).toBe(false);
-    expect(levelNinePage.rewards).toEqual(['编程工具与门禁']);
+    expect(levelNinePage.rewards).toEqual(['编程工具与权限']); expect(levelNinePage.madeIn).toBe('任务 5');
+    expect(levelNinePage.canvas!.tools!.map(offer => [offer.how, offer.from, offer.tools.map(tool => tool.name)])).toEqual([['add', 1, ['list_files', 'read_file', 'run_tests']], ['add', 2, ['edit_file', 'delete_file']]]);
   });
 
-  it('工具设置：第 1 轮只有“看程序的三样”，第 2 轮多“改程序的两样”；保存以后才能勾上', () => {
+  it('双击“工具定义”加项目工具：一组点一下都加进来，执行工具同时认得；能去掉', () => {
+    let current = codingDefinition.advance(passed(), 1); const change = vi.fn((next: (value: SolutionSpec) => SolutionSpec) => { current = next(current); });
+    const offers = levelNinePage.canvas!.tools!, view = render(<ToolOffers offers={offers} solution={current} change={change} />), region = (at: number) => within(screen.getByRole('region', { name: offers[at]!.title }));
+    const ready = (tool: ProjectTool) => !!projectToolDeclaration(current, tool) && projectToolEnabled(current, tool);
+    fireEvent.click(region(0).getByRole('button', { name: '都加进来' })); expect(['list_files', 'read_file', 'run_tests', 'edit_file', 'delete_file'].map(tool => ready(tool as ProjectTool))).toEqual([true, true, true, false, false]);
+    view.rerender(<ToolOffers offers={offers} solution={current} change={change} />);
+    fireEvent.click(region(1).getByRole('button', { name: '都加进来' })); expect(ready('edit_file') && ready('delete_file')).toBe(true);
+    view.rerender(<ToolOffers offers={offers} solution={current} change={change} />);
+    fireEvent.click(region(1).getByRole('button', { name: '去掉' })); expect([ready('read_file'), ready('edit_file'), ready('delete_file')]).toEqual([true, false, false]);
+  });
+
+  it('引导一共 24 步：2、3、4、6、5、4；要先跑一次的两个任务，跑就是第 1 步，“恢复底稿”不单独占一步', () => {
+    expect(levelNineGuide.tasks.map(task => task.steps.length)).toEqual([2, 3, 4, 6, 5, 4]);
+    for (const task of levelNineGuide.tasks.slice(3, 5)) { expect(task.steps[0]!.trial, task.title).toBeTruthy(); expect(task.steps[0]!.hint).toMatch(/恢复/); }
+    expect(levelNineGuide.tasks.flatMap(task => task.steps).filter(step => step.text.includes('恢复底稿'))).toEqual([]);
+  });
+
+  it('先跑的那一次，跑到一半程序已经变了，步骤也不往回跳', () => {
+    const draft = (id: 'draft-1' | 'draft-2'): ProjectState => ({ version: 1, baseline: id, files: { ...DISPATCH_DRAFTS[id] }, revision: 1 });
+    for (const [task, round, key, id] of [[4, 3, 'rush', 'draft-1'], [5, 4, 'readme', 'draft-2']] as const) {
+      const clean = draft(id), changed: ProjectState = { ...clean, files: { ...clean.files, 'src/dispatch.py': `${clean.files['src/dispatch.py']}# 改过\n` }, revision: 2 }, gone: ProjectState = { ...changed, files: Object.fromEntries(Object.entries(changed.files).filter(([path]) => !path.startsWith('tests/'))), revision: 3 };
+      const at = (state: ProjectState, trials: SessionGuideNow['trials'] = {}) => { const shown = sessionGuideView(levelNineGuide, { task, looked: [], skipped: [], finished: false }, { definition: codingDefinition, round, archive: null, archives: [], solution: codingDefinition.advance(solution(round - 1), round), pending: [], fixes: [], looked: [], skipped: [], trials, passed: false, finished: false, project: { state, snapshots: [] } }); return shown.steps[shown.at]!.step.id; };
+      // 开跑前、跑着的时候改了程序、删了测试：都还停在“跑一次”。跑完才往下走，恢复了底稿也不退回来。
+      expect([at(clean), at(changed), at(gone)], levelNineGuide.tasks[task - 1]!.title).toEqual(['trial', 'trial', 'trial']);
+      for (const trial of [{ runId: 'run-1', text: '' }, { skipped: true as const }]) expect([at(gone, { [key]: trial }), at(clean, { [key]: trial })]).toEqual(['changes', 'changes']);
+    }
+  });
+
+  it('加规则、预演合成一步：规则加好、两件都试过才打勾；换档位那步也一样；演示先替他加，再替他试', () => {
+    for (const [task, id, ready] of [[4, 'rule', 3], [5, 'mode', 4]] as const) {
+      const step = levelNineGuide.tasks[task - 1]!.steps.find(item => item.id === id)!, before = codingDefinition.advance(solution(ready - 1), ready);
+      const now = (value: SolutionSpec, tried: readonly string[]): SessionGuideNow => ({ definition: codingDefinition, round: ready, archive: null, archives: [], solution: value, pending: [], fixes: [], looked: [], skipped: [], tried, trials: {}, passed: false, finished: false });
+      const done = (value: SolutionSpec, tried: readonly string[]) => sessionGuideView(levelNineGuide, { task, looked: [], skipped: [], finished: false }, now(value, tried)).steps.find(item => item.step.id === id)!.done;
+      expect([done(before, step.tries!), done(solution(ready), step.tries!.slice(1)), done(solution(ready), step.tries!)], id).toEqual([false, false, true]);
+      expect(sessionHelp(step, now(before, []))).toEqual({ does: id }); expect(sessionHelp(step, now(solution(ready), []))).toEqual({ does: 'look', sight: 'preview' });
+    }
+  });
+
+  it('老的工具设置（第十、十一关还在用）：第 1 轮只有“看程序的三样”，第 2 轮多“改程序的两样”；保存以后才能勾上', () => {
     let current = codingDefinition.advance(passed(), 1);
     const onChange = vi.fn((next: (value: SolutionSpec) => SolutionSpec) => { current = next(current); });
     const view = render(<ProjectToolsSettings round={1} solution={current} disabled={false} onChange={onChange} />);

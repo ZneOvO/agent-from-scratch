@@ -41,7 +41,7 @@ function parsedJson(text: string): unknown { try { return JSON.parse(text) as un
 // 第十一关：没人在旁边按拒绝的（UNATTENDED_DENIED）也是被权限拒绝；code 里留着原来的错误码，分得出是哪一种。
 const OUTCOME_OF_CODE: Readonly<Record<string, ProjectRequestOutcome>> = Object.freeze({ [PROJECT_ERROR.outside]: 'boundary', [PERMISSION_ERROR.denied]: 'denied', [PERMISSION_ERROR.userDenied]: 'userDenied', [UNATTENDED_DENIED]: 'denied' });
 
-/** 一次运行里她发的每一条碰程序的请求，按先后排。别的工具（读网页、读手册、记小本子）不在里面。 */
+/** 一次运行里她发的每一条碰程序的请求，按先后排。别的工具（读网页、读手册、记忆）不在里面。 */
 export function projectRequests(archive: RunRecords, runId: string): ProjectRequest[] {
   const results = new Map<string, ProjectToolResult>();
   // 帮手的工具调用也在证据里，编号可能和她的撞上，只看她自己的。

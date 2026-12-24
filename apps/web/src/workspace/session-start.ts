@@ -55,7 +55,7 @@ export function passedSessionDraft(definition: SessionLevelDefinition, passed: C
   return draftFrom(definition, passed.evaluationSnapshot.solution, passed.snapshotId, previous);
 }
 /** 接线页是画布的几关。别的几关还是老接线页，一关一关换过来。 */
-const CANVAS_WIRING: readonly string[] = ['session-control', 'context-management', 'skills-resources', 'long-term-memory'];
+const CANVAS_WIRING: readonly string[] = ['session-control', 'context-management', 'skills-resources', 'long-term-memory', 'coding-permissions'];
 const canvasOf = (previous: Draft | undefined) => { const canvas = CanvasEditorStateSchema.safeParse(previous?.editorState.fieldValues[SESSION_CANVAS_FIELD]); return canvas.success ? canvas.data : null; };
 /** 前一关画布上摆的位置、改过的名字、合的组带过来。没有了的卡去掉；看到哪里、选中哪张不带。 */
 function carriedCanvas(previous: Draft | undefined, started: SolutionSpec): JsonObject {
