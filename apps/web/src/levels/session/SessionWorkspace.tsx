@@ -52,6 +52,7 @@ import type { WiringProblem } from './wiring-problems';
 import { cardOf, SESSION_CANVAS_FIELD, sessionRuntime } from '../../editor/session-canvas';
 import { componentTitle, preservedCanvasFromSession } from '../../editor/sharedcanvas';
 import { portName } from '../../editor/sharedcanvas/visual-model';
+import { recognised } from '../../../../../packages/levels/src/known-parts';
 import { roundOfSolution } from '../../../../../packages/levels/src/session-level';
 import { RunSettings } from '../../workspace/RunSettings';
 import { useRailInset } from '../guide/rail-inset';
@@ -912,6 +913,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       const parsed = selected && item ? SessionConfigurationSnapshotSchema.safeParse(evidenceConfiguration(selected, item)) : null;
       if (!selected || !parsed?.success) { setMessage('这条旧记录里没有当时用的方案。'); return; }
       const configuration = parsed.data, card = cardIn(configuration.solution), report = selected.reports.find(entry => entry.runId === runId);
+      if (!recognised(parsed.data.solution)) { setMessage('那次用的方案太旧了，里面有的组件现在没有了，看不了。'); return; }
       setLocation(card && !wiringPage ? { nodeId: card } : undefined); setInspected({ configuration, runId, ...card ? { at: card } : {} }); setTab('kernel');
       if (wiringPage) action(async () => {
         const { events } = await services.store.trace(runId);

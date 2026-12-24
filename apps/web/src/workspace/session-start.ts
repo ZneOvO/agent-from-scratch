@@ -7,6 +7,7 @@ import type { CanvasLevelId } from '../../../../packages/levels/src/canvas-tasks
 import { dropStaleRequestCap } from '../../../../packages/capabilities/src';
 import { lifted } from '../../../../packages/levels/src/session-control';
 import { contextSteps } from '../../../../packages/levels/src/context-roles';
+import { recognised } from '../../../../packages/levels/src/known-parts';
 import { carriedLoop, sessionSteps } from '../../../../packages/levels/src/session-roles';
 import { systemSteps } from '../../../../packages/levels/src/system-chain';
 import { guardSteps } from '../../../../packages/levels/src/permission-settings';
@@ -87,8 +88,8 @@ function draftFrom(definition: SessionLevelDefinition, solution: SolutionSpec, b
     editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, fieldValues: { ...startFields(definition), ...(connections === undefined ? {} : { canvasConnections: structuredClone(connections) }), ...carried }, autoHistoryEnabled: false },
     revision: 0, baseSnapshotId, teachingStateRef: null, updatedAt: new Date().toISOString() });
 }
-/** 继承的会话关现在这一版的通关快照。那一关升了版，以前的通关不算。 */
-const latestPass = async (store: IndexedWorkspace, levelId: string) => (await store.snapshots()).filter(item => item.levelId === levelId && item.levelVersion === getSessionLevel(levelId)?.level.version && item.evaluationSnapshot.sessionSubmission).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+/** 继承的会话关现在这一版的通关快照。那一关升了版，以前的通关不算；用的组件现在已经没有了的，也不算。 */
+const latestPass = async (store: IndexedWorkspace, levelId: string) => (await store.snapshots()).filter(item => item.levelId === levelId && item.levelVersion === getSessionLevel(levelId)?.level.version && item.evaluationSnapshot.sessionSubmission && recognised(current(item.evaluationSnapshot.solution))).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 /** 这一关现在能不能进：看它继承的那一关通过了没有。演示不受解锁限制，会话关卡都能进。 */
 export async function sessionLevelAvailable(definition: SessionLevelDefinition, store: IndexedWorkspace, demo = false): Promise<boolean> {
   const source = canvasLevel(definition.inherits.levelId);
@@ -123,6 +124,12 @@ export async function sessionLevelDraft(definition: SessionLevelDefinition, stor
  * 已经是新接法的草稿原样返回。
  */
 export function liftedDraft(draft: Draft): Draft {
-  const agents = draft.solution.agents.map(agent => ({ ...agent, flow: dropStaleRequestCap(lifted(agent.flow)) }));
-  return JSON.stringify(agents) === JSON.stringify(draft.solution.agents) ? draft : { ...draft, solution: { ...draft.solution, agents } };
+  const solution = current(draft.solution);
+  return JSON.stringify(solution.agents) === JSON.stringify(draft.solution.agents) ? draft : { ...draft, solution };
+}
+const current = (solution: Draft['solution']): Draft['solution'] => ({ ...solution, agents: solution.agents.map(agent => ({ ...agent, flow: dropStaleRequestCap(lifted(agent.flow)) })) });
+/** 打开存着的草稿：旧接法先拿下来；还有认不得的，就从这一关的开头（start）重来，会话和记录都留着。 */
+export function openedDraft(stored: Draft, start: Draft): Draft {
+  const draft = liftedDraft(stored);
+  return recognised(draft.solution) ? draft : { ...start, draftId: stored.draftId, revision: stored.revision, updatedAt: stored.updatedAt };
 }

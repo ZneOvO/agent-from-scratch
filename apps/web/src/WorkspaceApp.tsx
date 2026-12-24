@@ -1,6 +1,6 @@
 import { TutorialProgressStore } from './tutorials';
 import { TutorialEntry, TutorialGate, sessionTutorialReady, useWorkspaceTutorial } from './tutorials/TutorialGate';
-import { liftedDraft, sessionLevelAvailable, sessionLevelDraft } from './workspace/session-start';
+import { openedDraft, sessionLevelAvailable, sessionLevelDraft } from './workspace/session-start';
 import { CanvasWorkbench } from './workspace/CanvasWorkbench';
 import { CanvasWorkspaceStore } from './workspace/canvas-store';
 import { canvasApi } from './workspace/canvas-api';
@@ -133,8 +133,8 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     try {
       const imported = await sessionLevelDraft(page.definition, { store, canvasStore }, demo?.active, staffName(staff));
       const opened = await store.openDraft(level, [], imported);
-      // 旧接法的草稿先把只给数据的组件从执行线上拿下来，再存回去。
-      const rewired = liftedDraft(structuredClone(opened));
+      // 旧接法的草稿先把只给数据的组件从执行线上拿下来，再存回去；有认不得的组件的，从这一关的开头重来。
+      const rewired = openedDraft(structuredClone(opened), imported);
       const initialized = props.initializeDraft?.(level, rewired) ?? rewired;
       let current = opened;
       if (JSON.stringify(initialized) !== JSON.stringify(opened)) {
