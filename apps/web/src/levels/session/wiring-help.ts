@@ -64,8 +64,10 @@ const OWN_CALL = { into: ['enter', 'messages'], out: ['next', 'text'] };
 /** 这一步还差什么。认不出那一圈、算不出该怎么接，是 null。 */
 export function wiringGap(solution: SolutionSpec, connect: SessionConnect, before?: CanvasGraph): WiringGap | null {
   const now = foldSession(solution), has = (node: string, port: string, side: 'from' | 'to') => now.edges.some(edge => edge[side].nodeId === node && edge[side].port === port);
-  const loose = now.nodes.flatMap(node => { const need = node.kind === 'llm.call' ? flowOf(solution).nodes.some(item => item.id === node.id && isContextCard(flowOf(solution), item)) ? OWN_CALL : undefined : NEEDED[node.kind], ports = need ? [...need.into.filter(port => !has(node.id, port, 'to')), ...need.out.filter(port => !has(node.id, port, 'from'))] : []; return ports.length ? [{ nodeId: node.id, kind: node.kind, ports }] : []; });
   let goal: CanvasGraph, whole: SolutionSpec; try { whole = finished(solution, connect, before); goal = foldSession(whole); } catch { return null; }
+  // 多出来的一张 LLM Call，只有写摘要那一串用得上；第五关用不上，不列。
+  const summing = goal.nodes.some(node => node.kind === 'context.split');
+  const loose = now.nodes.flatMap(node => { const need = node.kind === 'llm.call' ? summing && flowOf(solution).nodes.some(item => item.id === node.id && isContextCard(flowOf(solution), item)) ? OWN_CALL : undefined : NEEDED[node.kind], ports = need ? [...need.into.filter(port => !has(node.id, port, 'to')), ...need.out.filter(port => !has(node.id, port, 'from'))] : []; return ports.length ? [{ nodeId: node.id, kind: node.kind, ports }] : []; });
   const kindOf = new Map(goal.nodes.map(node => [node.id, node.kind])), here = new Set(now.nodes.map(node => node.id)), done = new Set(now.edges.map(edge => wireId(edge.kind, edge.from, edge.to)));
   // 先让执行线经过这张卡，再接它要的数据，最后接它往哪走。
   const own = new Set([...loose.map(item => item.nodeId), ...flowOf(whole).nodes.filter(node => node.kind.startsWith('session.') || isContextCard(flowOf(whole), node)).map(node => node.id)]), turn = (edge: CanvasGraph['edges'][number]) => edge.kind === 'data' ? 1 : own.has(edge.to.nodeId) ? 0 : 2;
