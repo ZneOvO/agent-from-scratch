@@ -161,7 +161,9 @@ it('第五关演示：两边都存好了还要真的切回 A 才算做完；进�
   fireEvent.click(screen.getByRole('button', { name: /^A/ }));
   // 切过去又回到 B，也还算做过。进下一个任务时，页面自己翻回 A。
   await screen.findByRole('dialog', { name: '任务 1 完成' }, { timeout: 20_000 }); fireEvent.click(screen.getByRole('button', { name: /^B/ })); await waitFor(() => expect(screen.getByRole('button', { name: /^B/, pressed: true })).toBeTruthy());
-  fireEvent.click(await within(await screen.findByRole('dialog', { name: '任务 1 完成' })).findByRole('button', { name: '下一个任务：记进登记簿' }));
+  // 方案还在核对时，这个按钮是灰的，等它能点了再点。
+  const onward = await within(await screen.findByRole('dialog', { name: '任务 1 完成' })).findByRole('button', { name: '下一个任务：记进登记簿' }); await waitFor(() => expect(onward.hasAttribute('disabled')).toBe(false), { timeout: 20_000 });
+  fireEvent.click(onward);
   fireEvent.click(await enabled('跳过这一步'));
   fireEvent.click(screen.getByRole('tab', { name: '会话' }));
   await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(sessionRoundInput(2, 'mailing').initial), { timeout: 20_000 }); expect(screen.getByRole('button', { name: /^A/, pressed: true })).toBeTruthy();

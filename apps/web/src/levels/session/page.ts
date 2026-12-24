@@ -249,7 +249,7 @@ export function sessionTexts(page: SessionLevelPage) {
     nextRoundLocked: several ? `${letters} 都做完这一轮、接线也没有问题后，才能进入下一轮。` : '做完这一轮、接线也没有问题后，才能进入下一轮。',
     redoAfterChange: several ? `改了运行设置或模型连接，${letters} 的${made}都要重做。以前的记录会保留。` : `改了运行设置或模型连接，${made}要重做。以前的记录会保留。`,
     /** 改了模型连接，哪些要重做。 */
-    redo: page.madeIn ? `${letters} 的${made}` : '作品',
+    redo: !page.madeIn ? '作品' : several ? `${letters} 的${made}` : made,
     noSession: several ? { title: `先新建 ${letters} ${count}个会话`, body: '每个会话都从空白开始，各自保存自己的对话。切换会话只是换个窗口看，正在进行的运行会照常继续。' } : { title: '先新建一个会话', body: '会话从空白开始，保存自己的对话。' },
     practiceNote: several ? `前${numerals[last - 1]}轮只用来学习，不算成绩。${letters} 都做完后，到“课程”进入下一轮。` : `前${numerals[last - 1]}轮只用来学习，不算成绩。做完后，到“课程”进入下一轮。`,
     deliveryNote: `${made}的作品要拿去评测。评测只检查已经做好的作品，不会再调用模型。`,
