@@ -21,6 +21,12 @@ describe('三栏的会话页', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '关闭' })); expect(screen.queryByRole('dialog')).toBeNull();
   }, 30_000);
 
+  it('跑到一半存一段对话的时候，顶栏照写“正在运行”，对话底下也不说在存；跑完了才写“正在收尾”', async () => {
+    const { run, write, ended, page: fixture } = await open(at(2), 2, { steps: [READ, { text: '答' }] }), seen = new Set<string>(); write('整理一份笔记');
+    const watch = new MutationObserver(() => { const status = fixture.run()?.status ?? '', words = document.querySelector('.session-status strong')!.textContent, doing = document.querySelector('.chat-doing')?.textContent ?? ''; if (status === 'running') { if (words !== '正在运行') seen.add(words!); if (doing.includes('存好')) seen.add(doing); } }); watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    await run(); await ended(1); watch.disconnect(); expect([...seen]).toEqual([]);
+  }, 30_000);
+
   it('A 在跑、看着 B：说清楚在跑的是谁，B 还能写、能存，A 说的话不会串到 B 里；切回 A，她说的都在', async () => {
     const hold = gate(), { run, write, box, page: fixture, ended } = await open(at(2), 2, { steps: [{ text: 'A 的笔记写好了' }], beforeModel: () => hold.wait }); write('整理一份笔记'); await run();
     await waitFor(() => expect(within(row('A')).getByRole('img', { name: '正在运行' })).toBeTruthy());

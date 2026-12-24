@@ -453,7 +453,9 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const content = useRef<HTMLDivElement>(null), displayedId = displayed?.snapshot.submissionId;
   useEffect(() => { if (tab === 'delivery') content.current?.scrollTo?.({ top: 0 }); }, [tab, displayedId]);
   const terminalLabel = run && ({ completed: '运行完成', failed: '运行失败', cancelled: '已停止，保留了部分结果', interrupted: '运行中断了' } as Record<string, string>)[run.status];
-  const statusLabel = state.otherTab ? '另一个标签页正在运行' : state.hasUnsavedResults || ['loading', 'starting', 'stopping', 'confirming', 'saveFailed', 'unknown'].includes(state.phase) ? phaseTitle[state.phase] : terminalLabel ?? phaseTitle[state.phase];
+  // 每存一段对话，也会到 confirming 一下。还没跑完的，照写正在运行；跑完了在存最后的结果，才是收尾。
+  const phase = state.phase === 'confirming' && run && (run.status === 'starting' || run.status === 'running' || run.status === 'stopping') ? run.status : state.phase;
+  const statusLabel = state.otherTab ? '另一个标签页正在运行' : state.hasUnsavedResults || ['loading', 'starting', 'stopping', 'confirming', 'saveFailed', 'unknown'].includes(phase) ? phaseTitle[phase] : terminalLabel ?? phaseTitle[phase];
   const visibleMessage = visibleRunNotice(message, run?.status);
   const taskTopic = page.tutorialTopics[round];
   const copy = page.rounds[round]!;
@@ -924,7 +926,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const side = useSideTab(page.side ?? [], sideOf(guideStep), `${guideView?.number}:${guideStep?.id}`), [sideOpen, setSideOpen] = useState(false);
   const liveEvents = activeSelected && observation && observation.trace.runId === run?.connection.runId ? observation.trace.events : noEvents;
   /** 正在跑的、刚跑完的那次：事件还在手边，正在说的、没存下的都从这里来。 */
-  const chatRun: ChatRun | null = run && run.connection.agentSessionId === selectedId ? { runId: run.connection.runId, events: observation?.trace.runId === run.connection.runId ? observation.trace.events : noEvents, active: activeSelected, compacting: !!run.purpose, asking: !!question && activeSelected, stopping: state.phase === 'stopping', saving: state.phase === 'confirming' } : null;
+  const chatRun: ChatRun | null = run && run.connection.agentSessionId === selectedId ? { runId: run.connection.runId, events: observation?.trace.runId === run.connection.runId ? observation.trace.events : noEvents, active: activeSelected, compacting: !!run.purpose, asking: !!question && activeSelected, stopping: phase === 'stopping', saving: phase === 'confirming' } : null;
   /** 去接线页看那次走了哪几张。就是现在这份方案，看现在的；换过了，看那次用的那份，只能看。 */
   const runPath = (runId: string, wiringAt: string | null): ChatPath => {
     const now = run?.connection.runId === runId && sameConfiguration, broken = wiringAt?.split(':')[0];
