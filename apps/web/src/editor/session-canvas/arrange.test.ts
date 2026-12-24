@@ -59,7 +59,7 @@ function withPlugs(level: 7 | 8, joined: boolean) {
   return { solution, into, editorState: joined ? { ...editorState, groups: joinGroup(editorState.groups!, into.group.id, into.nodeIds) } : editorState };
 }
 it.each([[7, false, true], [7, true, true], [7, true, false], [8, false, true], [8, true, true], [8, true, false]] as const)('第 %i 关接好以后整理，没有一张压着另一张，画布不低于 60%%（收进这一组：%s；“叠好的消息”收着：%s）', (level, joined, folded) => {
-  const opened = withPlugs(level, joined), { boxes, columns } = arrange(5, folded, opened);
+  const opened = withPlugs(level, joined), { boxes } = arrange(5, folded, opened);
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.id} 压着 ${b.id}`).toBe(true);
   const [top, left] = [Math.min(...boxes.map(box => box.y)), Math.min(...boxes.map(box => box.x))], zoom = Math.min(633 / (Math.max(...boxes.map(box => box.y + box.height)) - top), 1240 / (Math.max(...boxes.map(box => box.x + box.width)) - left));
   // “叠好的消息”展开着排不下 60%，那时只要求不压着。

@@ -25,8 +25,8 @@
 - 会话关卡框架：`defineSessionLevel(definition)`、`SESSION_LEVELS`、`getSessionLevel(levelId)`、`roundOfSolution(definition, solution)`（方案做到第几轮：关卡写了 `reached` 就用它，没写按方案里有哪些组件算，也就是 `roundOfComponents`）、`roundPractised(definition, round, archive)`（这一轮算不算做过）、`completedRuns(archive)`（正常跑完的运行和它用的方案，给关卡自己判断用）。第五、六关的定义是 `sessionControlDefinition`、`contextManagementDefinition`。
 - 第六关：`RAIN_NIGHT_INPUTS`（七条示例文字）、`nextRainInput(round, archive)`（这一步用哪条）、`materialReads(archive)`（读过哪些资料）、`COMPACTION_TRIALS`、`keptRequirements(messages)`（要求清单）、`parseRainNotice(output)`、`checkRainNotice(notice, output)`。
 - 示例 Skill：`EXAMPLE_SKILLS`、`getExampleSkill(name)`。
-- 第七关：`SKILLS_INPUTS`（三条示例文字）、`skillsReference(source, round)`（参考接线）、`withReadSkillDeclaration` / `withReadSkillEnabled`（read_skill 的工具定义和勾选）、`runCalls` / `modelRequests` / `skillsInContext`（从存档里认出请求和读进上下文的正文）、`skillsDefinition`。
-- 第八关：`MEMORY_INPUTS`（四段示例文字，第 4 段 `MEMORY_PROMPT` 是交付原文）、`memoryReference(source, round)`、`withMemoryToolDeclaration` / `withMemoryToolEnabled`、`memoryCalls` / `notesOfRun`（一次运行里的记忆工具调用、第一次请求带了哪几条）；回信判定 `checkLetter`。
+- 第七关：`SKILLS_INPUTS`（三条示例文字）、`skillsReference(source, round)`（参考接线）、`withReadSkill(source, declaration)`（写好 read_skill 并同时登记到执行工具，传 `null` 是去掉）、`readSkillReady`、`runCalls` / `modelRequests` / `skillsInContext`（从存档里认出请求和读进上下文的正文）、`skillsDefinition`。
+- 第八关：`MEMORY_INPUTS`（四段示例文字，第 4 段 `MEMORY_PROMPT` 是交付原文）、`memoryReference(source, round)`、`withMemoryTool`（加一个记忆工具并同时登记到执行工具）、`memoryToolReady`、`memoryCalls` / `notesOfRun`（一次运行里的记忆工具调用、第一次请求带了哪几条）；回信判定 `checkLetter`。
 - 第九关：`DISPATCH_DRAFTS`（派件程序的三份底稿）、`initialProject`；`CODING_INPUTS`（五封示例信，`CODING_PROMPT` 是交付用的便条原文）、`PROJECT_TOOL_GROUPS` / `PROJECT_TOOL_EXAMPLES`（看程序的三样、改程序的两样）、`projectToolDeclaration` / `withProjectToolDeclaration` / `projectToolEnabled` / `withProjectToolEnabled`、`codingReference`、`testsLocked` / `dataGuarded`（权限体检的两条）；权限设置的读写 `permissionPlacement`、`withPermissionSettings`、`withAddedPermissionRules`；从运行记录读请求的 `projectRequests`、`permissionRulesAdded`、`executedChangesUnder`、`lastTests` / `firstTests`、`sameAfterAddedRules`（方案只差确认卡上加的规则时算同一份）。
 - 第十关：`YEAR_END_MATERIALS` / `YEAR_END_BOOKS`（三本意见簿和每本提得最多的三件事）；`SUBAGENTS_INPUTS`（四封示例信，`SUBAGENTS_PROMPT` 是交付用的便条原文）、`subagentsReference(source, round)`、`referenceRoster(round)`；帮手名册的读写 `rosterPlacement`、`rosterProblems`、`withRosterSettings`、`withAddedHelperRules`、`HELPER_EXAMPLES`（三张示例帮手卡）、`withDelegateToolUse` / `withDelegateTool` / `wireRoster`；帮手门禁体检 `helperCheckup`、`crossEditsDenied`；从运行记录读帮手的 `runHelpers`、`helperChanges`、`mergedHelpers`、`testsAfterMerges`、`splitMerged`、`ranTogether`；定义 `subagentsDefinition`。
 - 第七关的问答：`PARCELS_FAQ_PROMPT`（交付用的任务原文）、`parseParcelsFaq`、`checkParcelsFaq(faq, materials)`（逐条判定）。
@@ -62,8 +62,9 @@
 | `src/rain-notice.ts` | 第六关的公告：交付用的任务原文、格式、逐条判定 |
 | `src/rain-night.ts` | 第六关的判分数据：三份资料的名字和网址、13 个标准时间、两个标准答案 |
 | `src/station-cabinet.ts` | 驿站资料柜的判分数据：五份资料的名字、主题和网址，10 条有标准答案的事实，4 道固定题。第 3–5 关的题面、判分和第五关的固定题都从这里取 |
-| `src/skills-level.ts` | 第七关：清单、三轮推进、参考接线、read_skill 的设置、每轮怎样算做完，和它的定义 `skillsDefinition` |
-| `src/memory-level.ts` | 第八关：四段示例文字、三个记忆工具的设置、“记忆”放在哪、每轮怎样算做完，和它的定义 `memoryDefinition` |
+| `src/skills-level.ts` | 第七关：清单、三个任务的推进、参考接线、read_skill 的设置、每个任务怎样算做完，和它的定义 `skillsDefinition` |
+| `src/memory-level.ts` | 第八关：四段示例文字、三个记忆工具的设置、“记忆”放在哪、每个任务怎样算做完，和它的定义 `memoryDefinition` |
+| `src/system-chain.ts` | 第七、八关：从系统提示顺着线走到消息组装，看“Skill 清单”和“记忆”在不在中间，先后不论 |
 | `src/memory-letter.ts` | 第八关的回信：开头、字数、出处、保管天数、收不收钱，和判断哪条习惯是“称呼”“钱”的那两条 |
 | `src/coding-level.ts` | 第九关：五轮推进、Tool Use 换 2.1.0、五个项目工具的设置、权限设置放在哪和参考答案、每轮怎样算做完、上限，和它的定义 `codingDefinition` |
 | `src/dispatch-program.ts` | 第九、十关的派件程序：第九关三份底稿、第十关两份，原文在 `materials/dispatch-program/` |

@@ -153,7 +153,7 @@ export function nextMemoryInput(round: number, _archive: SessionArchive, archive
 
 // ---- 登记用的清单 ----
 export const memoryTeaching: TeachingContent[] = [{ ...ref('long-term-memory-guide'), title: '长期记忆', images: [], markdown: '四轮依次做：信息缺口、写入记忆、带进上下文、更正和交付。页面上的文字在前端，这里只作登记。' }];
-export const memoryHints: TeachingContent[] = [{ ...ref('long-term-memory-hint-1'), title: '定位', images: [], markdown: '先看“记忆”页本子上记了什么，再看“上下文”里站长的习惯是不是真的发给了模型。' }];
+export const memoryHints: TeachingContent[] = [{ ...ref('long-term-memory-hint-1'), title: '定位', images: [], markdown: '先看“记忆”页记了什么，再看“上下文”里站长的习惯是不是真的发给了模型。' }];
 export const memoryLevel = LevelManifestSchema.parse({
   ...structuredClone(skillsLevel), id: 'long-term-memory', title: '长期记忆', prerequisites: ['skills-resources'],
   teaching: { objective: '知道长期记忆是什么：记下站长亲口交代的习惯，带着来源；新对话开始时带上；改了主意就改、就划', instructions: ref('long-term-memory-guide'), hints: [ref('long-term-memory-hint-1')], firstVisitPrompt: '开一个新对话，员工还记得昨天站长交代的规矩吗？' },
