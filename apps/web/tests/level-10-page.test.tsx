@@ -93,7 +93,7 @@ describe('第十关的页面', () => {
       ['打开一本意见簿看看', '一本约 6,800 token，她的上下文最多 20,000。'], ['新建一个会话，用示例文字跑一次', '可以跳过。'], ['看看这次发给模型的消息', ''],
     ]);
     expect(levelTenGuide.tasks[0]!.steps[1]!.trial).toEqual({ key: 'alone', letter: SUBAGENTS_INPUTS.books });
-    expect(levelTenGuide.tasks[4]!.steps[0]!.said).toContain('一个帮手的改动要么全合、要么全不合，它改对的 src/report.py 也没合进来，她跑测试还有一条没过。\n冲突只演示，不考。这一关的办法是让两个帮手能改的文件别重叠。');
+    expect(levelTenGuide.tasks[4]!.steps[0]!.said).toBe('两个帮手改了同一段，平台不知道听谁的，后交回的那个一处也没合进来。这叫合并冲突。\n办法是让两个帮手能改的文件别重叠。');
     expect(levelTenGuide.tasks[4]!.compare).toMatchObject({ before: '回放那次', after: '这次', beforeView: 'replay' });
     expect(levelTenGuide.finish).toBe('收工');
     expect(levelTenGuide.tasks[5]!.steps.at(-1)).toMatchObject({ id: 'finish', text: '收工，结束这一关' });
@@ -211,24 +211,29 @@ describe('第十关的页面', () => {
     expect(screen.getByRole('tabpanel', { name: '《河湾线意见簿》' }).textContent).toContain('https://yizhan.example/year-end/hewan-book');
   });
 
-  it('照记录写的话：一起去的几个帮手哪几段重叠、用了多久；停下时几个在干活、几个在排队', () => {
+  it('照记录写的话只留一句最要紧的：几个帮手叠在一起、用了多久；停下时几个在干活、几个在排队', () => {
     const together = runReport('run-2', { helpers: [
       helperRun('h1', { startedAt: 0, endedAt: 4000 }), helperRun('h2', { startedAt: 100, endedAt: 5000, task: '读《山脚线意见簿》' }), helperRun('h3', { startedAt: 200, endedAt: 6000, task: '读《河湾线意见簿》' }),
     ] });
     const before = runReport('run-1', { endedAt: '2026-12-19T10:00:20.000Z' });
-    const said = togetherRunSaid(together, before);
-    expect(said).toContain('她在 1 次回复里派了 3 张单子。');
-    expect(said).toContain('重叠的有：');
-    expect(said).toContain('一共用了 10 秒，任务 1 那次 20 秒。');
-    expect(said).not.toContain('每次回复只派了一张');
+    expect(togetherRunSaid(together, before)).toBe('3 个帮手的时间叠在一起。一共用了 10 秒，任务 1 那次 20 秒。');
     const stopped = runReport('run-3', { status: 'cancelled', helpers: [helperRun('h1', { status: 'stopped', endedAt: 2000 }), helperRun('h2', { status: 'stopped', startedAt: null, endedAt: null })] });
-    expect(stopSaid(stopped)).toBe('停下时 1 个帮手在干活、1 个在排队，记录里都标着“被停下”，排队的没开始。被停下的帮手没有交回结果：模型后来再回，也不合进来，不交给她。');
-    // 任务 3 第 4 步照这次停下打勾。
-    const now = nowOf(solution(3), 3, { archives: [archiveWith([stopped])] });
+    expect(stopSaid(stopped)).toBe('停下时 1 个帮手在干活、1 个在排队，都一起停了，没有结果交给她。');
+    // 任务 3 第 4 步照这次停下打勾。任务 1、2 停过的不算：那时用的还是没催的那封信。
+    const letter = (runId: string, text: string) => ({ consumedByRunId: runId, text }), session = (inputs: object[], ...reports: RunReport[]) => ({ ...archiveWith(reports), inputs }) as unknown as SessionArchive, late = { ...stopped, runId: 'run-5', createdAt: '2026-12-19T10:09:00.000Z' }, short = runReport('run-4', { createdAt: '2026-12-19T10:05:00.000Z' });
+    expect(ticks(4, nowOf(solution(3), 3, { archives: [session([letter('run-3', SUBAGENTS_INPUTS.books)], stopped)] })).stop).toBe(false);
+    expect(ticks(4, nowOf(solution(3), 3, { archives: [session([letter('run-3', SUBAGENTS_INPUTS.books), letter('run-4', SUBAGENTS_INPUTS.urgent)], stopped, short)] })).stop).toBe(false);
+    expect(ticks(4, nowOf(solution(3), 3, { archives: [session([letter('run-4', SUBAGENTS_INPUTS.urgent), letter('run-5', '换句话再催一次')], short, late)] })).stop).toBe(true);
+    const now = nowOf(solution(3), 3, { archives: [session([letter('run-3', SUBAGENTS_INPUTS.urgent)], stopped)] });
     expect(ticks(4, now).stop).toBe(true);
     expect(view(4, now).steps.find(item => item.step.id === 'stop')!.said).toBe(stopSaid(stopped));
   });
 
+  it('任务 4：自己写的两张卡能改对方的文件，“卡住了”先说是卡的权限太宽，改好了才说别的', () => {
+    const wide = structuredClone(solution(4)), roster = rosterPlacement(wide).roster, card = roster.helpers.find(item => item.name === REPORT)!; card.permissions = { mode: 'bypass', rules: [] };
+    const trouble = (value: SolutionSpec) => view(5, nowOf(value, 4, { looked: ['replay'], tried: levelTenGuide.tasks[4]!.steps.flatMap(step => step.tries ?? []) })).steps.find(item => item.step.id === 'run')!.trouble;
+    expect(trouble(withRosterSettings(wide, roster))).toMatch(/都能改 src\/fees\.py。.*到“帮手”页改好、保存，再新建一个会话跑一次。$/); expect(trouble(solution(4))).not.toContain('都能改');
+  });
   it('员工的反应：帮手来问、有帮手没办成、合并冲突、上下文放不下停下，任务做完说收尾那句', () => {
     const progressOf = (report: RunReport, extra: object = {}) => {
       const archive = archiveWith([report]);
@@ -300,11 +305,7 @@ describe('第十关：分头改程序那一趟', () => {
     const shown = view(5, now), step = shown.steps.find(item => item.step.id === 'run')!;
     expect(step.done).toBe(true);
     expect(shown.complete).toBe(true);
-    expect(step.said).toContain(`她派了「${FEES}」和「${REPORT}」，在同一次回复里。`);
-    expect(step.said).toContain('合进来了');
-    expect(step.said).toContain('帮手来问了您 1 次');
-    expect(step.said).toContain('她在最后一次合并以后跑了测试：8 条测试全过了。');
-    expect(step.said).toContain('每个帮手只看得到自己那处，自己那处改对了不等于整体过了');
+    expect(step.said).toBe(`「${FEES}」「${REPORT}」的改动都合进来了。合并以后她跑了测试：8 条测试全过了。`);
     // 问题清单：回放看过以后添 ④，任务 4 做完划掉。
     expect(shown.problems.find(item => item.problem.id === 'collide')?.state).toBe('solved');
 

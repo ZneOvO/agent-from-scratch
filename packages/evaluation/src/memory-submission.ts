@@ -21,7 +21,7 @@ export const memoryRule: DeliveryRule = {
     const { snapshot, work, final, finalRequest, verifiedGroup, incomplete, reject, add } = inspection, ofRun = work.history.groups.filter(group => group.runId === final.runId);
     const answer = ofRun.find(group => group.callId === final.callId && group.kind === 'answer');
     if (!answer || !verifiedGroup(answer)) incomplete('回信没有存进会话。检查“保存会话”的接线，再重做第 4 轮。');
-    if (!snapshot.memory) incomplete('找不到交付时的记忆本子。刷新页面再评测一次。');
+    if (!snapshot.memory) incomplete('找不到交付时的记忆。刷新页面再评测一次。');
     // 先查回信。
     const task = ofRun[0]?.messages.find(message => message.role === 'user')?.content ?? '';
     if (task.replace(/\r\n?/g, '\n').trim() !== MEMORY_PROMPT) reject('LETTER_PROMPT', '最后一次任务要用给定的原文。站长的习惯在记忆里，不在任务里。');

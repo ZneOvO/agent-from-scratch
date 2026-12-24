@@ -16,7 +16,7 @@ import { carriedRepairs } from '../wiring-steps';
 import { archiveOf, snapshotOf, startedFrom } from '../level-09/records';
 import { ROUND_COPY } from './copy';
 import {
-  allDone, hireRunSaid, introSeen, lastStopped, reportOf, shortTrialSeen, splitRunSaid, splitTrouble, stopSaid, togetherRunSaid, togetherTrouble, usedBooksLetter
+  allDone, cardTrouble, hireRunSaid, introSeen, lastStopped, reportOf, shortTrialSeen, splitRunSaid, splitTrouble, stopSaid, togetherRunSaid, togetherTrouble, usedBooksLetter
 } from './records';
 import { delegateDeclaration } from './SubagentsLesson';
 
@@ -167,13 +167,14 @@ export const levelTenGuide: SessionGuidedLevel = {
       steps: [
         {
           id: 'replay', text: '看一段回放：两个帮手的权限一样大', hint: '两个帮手都能改所有文件。只看，不用跑。', look: 'replay',
-          said: '两个帮手在各自的副本里都改对了自己那处。「修周报的」照来信那句，顺手也改了保管费合计，改法不一样，也对。\n「修保管费的」先交回，合进来了。「修周报的」交回时，src/fees.py 的同一段两边都改了，平台不知道听谁的，这叫合并冲突。一个帮手的改动要么全合、要么全不合，它改对的 src/report.py 也没合进来，她跑测试还有一条没过。\n冲突只演示，不考。这一关的办法是让两个帮手能改的文件别重叠。',
+          said: '两个帮手改了同一段，平台不知道听谁的，后交回的那个一处也没合进来。这叫合并冲突。\n办法是让两个帮手能改的文件别重叠。',
         },
         { id: 'cards', text: '到“帮手”页，把改程序的两张卡加进来', hint: '「修保管费的」只许改 src/fees.py；「修周报的」只许改 src/report.py，改之前先问您。', go: 'helpers', help: { does: 'helpers' }, done: fixerCards },
         { id: 'preview', text: '在“帮手”页预演一件：「修保管费的」改 src/report.py', hint: '她的权限放行，帮手的不放行，最后是拒绝。', go: 'helpers', look: 'preview', tries: [previewKey('edit_file', 'src/report.py', { name: '修保管费的' })] },
         {
           id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '开跑前会请您先恢复底稿。「修周报的」来问时，您来定。', go: 'sessions', letter: SPLIT, help: FRESH, trouble: ROUND_COPY[4].help,
-          troubleNow: now => { const run = found(now, lastRun(now, (archive, runId) => usedLetter(archive, runId, SPLIT))); return run ? splitTrouble(run.archive, run.report) : null; },
+          // 卡的权限太宽，怎么跑都不算：先说这个。
+          troubleNow: now => { const cards = now.solution && cardTrouble(now.solution), run = found(now, lastRun(now, (archive, runId) => usedLetter(archive, runId, SPLIT))); return cards || (run ? splitTrouble(run.archive, run.report) : null); },
           saidNow: now => { const run = found(now, splitRun(now)); return run ? splitRunSaid(run.archive, run.report) : null; },
           done: now => !!splitRun(now),
         },
