@@ -1,0 +1,75 @@
+// @vitest-environment jsdom
+// 第七、八关的接线页：清单和记忆自己拿、自己接，收进“叠好的消息”；工具在双击“工具定义”里加；双击清单、记忆去各自的页。
+import 'fake-indexeddb/auto';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { DraftSchema, SESSION_CURRENT_BUDGET, skillSnapshot, VERSIONS } from '@agent-learning/contracts';
+import type { Draft, SolutionSpec } from '@agent-learning/contracts';
+import { contextReference, EXAMPLE_SKILLS, getSessionLevel, memoryReference, memoryToolReady, readSkillDeclaration, readSkillReady, sessionRoundReference, skillsReference, systemSteps } from '../../../packages/levels/src';
+import { SessionWorkspace } from '../src/levels/session/SessionWorkspace';
+import { getSessionPage } from '../src/levels/session/pages';
+import { compileSessionDraft, runnableSolution } from '../src/levels/session/presentation';
+import { createBrowserWorkspace } from '../src/WorkspaceApp';
+import { levelFourCanvas, passedLevelFour } from '../src/editor/session-canvas/harness/fixture';
+import { sessionMemory, sessionPage, sessionWire } from '../../../tests/fixtures/level05/page';
+import { COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../src/levels/guide/component-intros';
+import { budgetChoice } from '../src/workspace/output-budget-migration';
+import { markStorySeen } from './story-seen';
+
+const closes: (() => Promise<void>)[] = [];
+beforeEach(() => {
+  markStorySeen(); localStorage.setItem(COMPONENTS_MET_KEY, JSON.stringify(INTRODUCED_KINDS));
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); vi.stubGlobal('DOMMatrixReadOnly', class { m22 = 1; });
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; };
+});
+afterEach(async () => { cleanup(); localStorage.clear(); for (const close of closes.splice(0)) await close(); vi.unstubAllGlobals(); });
+const six = () => contextReference(sessionRoundReference(passedLevelFour(), 5), 5), seven = () => skillsReference(six(), 3);
+/** 打开第七、八关的接线页，停在第几个任务（从 1 数，导入也算）。 */
+async function open(levelId: 'skills-resources' | 'long-term-memory', solution: SolutionSpec, round: number, task: number) {
+  const definition = getSessionPage(levelId)!, level = getSessionLevel(levelId)!.level;
+  const page = await sessionPage({ wire: sessionWire(), levelId, solution, skills: async () => skillSnapshot(EXAMPLE_SKILLS.map(item => item.skill)), memory: sessionMemory() }), browser = createBrowserWorkspace({ databaseName: crypto.randomUUID() }); closes.push(async () => { await page.close(); await browser.store.close(); });
+  await page.control.create('糖糖', definition.definition.topics[0]!.id);
+  const raw = budgetChoice(DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: 'wiring', levelId, levelVersion: level.version, solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: new Date().toISOString(), editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionRound: round, sessionAdvanced: round, sessionBudget: 20, budgetPolicy: SESSION_CURRENT_BUDGET, canvasV2: JSON.parse(JSON.stringify(levelFourCanvas())), sessionGuide: { task, looked: [], skipped: [], finished: false } } } }), `w/${levelId}/wiring`);
+  const saved = await page.workspace.saveDraft(raw, 0); if (saved.status !== 'saved') throw Error('draft');
+  const preflight = vi.fn(async (current: Draft) => { const result = compileSessionDraft(definition.definition, current); return { result, configuration: result.ok ? await page.configure(runnableSolution(definition.definition, current), { budgetPolicy: SESSION_CURRENT_BUDGET }) : null }; });
+  render(<SessionWorkspace page={definition} level={level} services={{ ...browser, store: page.workspace, sessions: page.backend.sessions }} initialDraft={saved.draft} controller={page.control} onCompletion={vi.fn()} onNavigation={vi.fn()} preflight={preflight} />);
+  fireEvent.click(screen.getByRole('tab', { name: /^接线/ })); await waitFor(() => expect(document.querySelector('.session-wiring .canvas-node')).toBeTruthy());
+  const now = async () => (await (await page.workspace.db).get('drafts', 'wiring'))!.solution as SolutionSpec, ids = () => [...document.querySelectorAll<HTMLElement>('.canvas-node[data-node-id]')].map(node => node.dataset.nodeId!);
+  const add = async (kind: string) => { const before = ids(); await act(async () => { fireEvent.click(document.querySelector(`[data-add="${kind}"]`)!); }); return ids().find(id => !before.includes(id))!; };
+  const connect = async (from: string, to: string) => { const [a, out] = from.split('.'), [b, into] = to.split('.'); await act(async () => { fireEvent.click(screen.getByLabelText(`${a} 输出 ${out}`)); }); await act(async () => { fireEvent.click(screen.getByLabelText(`${b} 输入 ${into}`)); }); };
+  const inspect = async (id: string) => { await act(async () => { fireEvent.doubleClick(document.querySelector(`.canvas-node[data-node-id="${id}"] .canvas-card`) ?? document.querySelector(`.canvas-node[data-node-id="${id}"]`)!); }); };
+  const steps = () => [...document.querySelectorAll('.guide-steps > li')].map(item => `${item.getAttribute('data-state')} ${item.querySelector('strong')!.textContent}`);
+  return { now, ids, add, connect, inspect, steps };
+}
+
+it('第七关任务 1：拿一张清单，直接接到“叠好的消息”卡片上；两头都接好，步骤打勾，再收进这一组', async () => {
+  const { now, ids, add, connect, steps } = await open('skills-resources', six(), 1, 2);
+  expect([...document.querySelectorAll('[data-add]')].map(item => item.getAttribute('data-add'))).toEqual(['skills.list']);
+  const mine = await add('skills.list'); expect(document.querySelector('.canvas-join')).toBeNull();
+  await connect('system.text', `${mine}.system`); await connect(`${mine}.system`, 'compose.system');
+  await waitFor(async () => expect(systemSteps((await now()).agents[0]!.flow).list).toBe(true)); expect(steps()).toContain('done 把目录递给她，和系统提示放在一起');
+  const join = document.querySelector<HTMLButtonElement>('.canvas-join')!; expect(join.getAttribute('aria-label')).toBe('把“Skill 清单”收进“叠好的消息”');
+  const before = await now(); await act(async () => { fireEvent.click(join); });
+  expect(ids()).not.toContain(mine); expect(document.querySelector('.canvas-join')).toBeNull(); expect(await now()).toEqual(before);
+});
+it('第七关任务 2：双击“工具定义”自己写 read_skill，写好就加进来，步骤打勾；双击“Skill 清单”去 Skill 页', async () => {
+  const { now, inspect, steps } = await open('skills-resources', skillsReference(six(), 1), 2, 3);
+  const tools = (await now()).agents[0]!.flow.nodes.find(node => node.kind === 'tools.define')!.id; await inspect(tools);
+  const dialog = within(screen.getByRole('dialog', { name: '工具定义' })); expect(dialog.getByText(/可以照着写/)).toBeTruthy();
+  fireEvent.change(dialog.getByRole('textbox', { name: '名称' }), { target: { value: 'read_skill' } }); fireEvent.change(dialog.getByRole('textbox', { name: '用途' }), { target: { value: '读一份 Skill 的正文' } });
+  await act(async () => { fireEvent.click(dialog.getByRole('button', { name: '加进来' })); });
+  await waitFor(async () => expect(readSkillReady(await now())).toBe(true)); expect(readSkillDeclaration(await now())!.function.description).toBe('读一份 Skill 的正文'); expect(steps().find(text => text.includes('read_skill'))).toMatch(/^done/);
+  fireEvent.click(dialog.getByRole('button', { name: /关闭/ })); expect(screen.queryByRole('dialog', { name: /工具定义|Skill 清单/ })).toBeNull();
+  await inspect((await now()).agents[0]!.flow.nodes.find(node => node.kind === 'skills.list')!.id); expect(screen.queryByRole('dialog', { name: /工具定义|Skill 清单/ })).toBeNull(); expect(screen.getByRole('tab', { name: /^Skill/ }).getAttribute('aria-selected')).toBe('true');
+});
+it('第八关：任务 2 点一下加进 remember；任务 3 才拿得到“记忆”，插在清单后面，两张一起收；双击“记忆”去记忆页', async () => {
+  const two = await open('long-term-memory', seven(), 2, 2); expect(document.querySelector('[data-add]')).toBeNull();
+  await two.inspect((await two.now()).agents[0]!.flow.nodes.find(node => node.kind === 'tools.define')!.id); await act(async () => { fireEvent.click(within(screen.getByRole('dialog', { name: '工具定义' })).getByRole('button', { name: '加进来' })); });
+  await waitFor(async () => expect(memoryToolReady(await two.now(), 'remember')).toBe(true)); cleanup();
+  const { now, ids, add, connect, inspect } = await open('long-term-memory', memoryReference(seven(), 2), 3, 3), list = (await now()).agents[0]!.flow.nodes.find(node => node.kind === 'skills.list')!.id;
+  expect([...document.querySelectorAll('[data-add]')].map(item => item.getAttribute('data-add'))).toEqual(['memory.notes']);
+  const mine = await add('memory.notes'); await connect(`${list}.system`, `${mine}.system`); await connect(`${mine}.system`, 'compose.system');
+  await waitFor(async () => expect(systemSteps((await now()).agents[0]!.flow)).toEqual({ list: true, notes: true }));
+  await inspect(mine); expect(screen.getByRole('tab', { name: /^记忆/ }).getAttribute('aria-selected')).toBe('true'); fireEvent.click(screen.getByRole('tab', { name: /^接线/ })); await waitFor(() => expect(document.querySelector('.canvas-join')).toBeTruthy());
+  await act(async () => { fireEvent.click(document.querySelector('.canvas-join')!); }); expect(ids()).not.toContain(mine); expect(ids()).not.toContain(list);
+});

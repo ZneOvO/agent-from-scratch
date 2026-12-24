@@ -37,12 +37,15 @@ const FLOW_RANK: Readonly<Record<string, number>> = { 'input.current': 0, 'input
 /** 自己就是源头，不等谁给数据。 */
 const SOURCES: readonly string[] = ['input.current', 'input.history', 'system.prompt', 'tools.define', 'session.load'];
 const isSession = (kind: string) => kind.startsWith('session.');
+/** 只往提示词里接一段的两样：第七关的“Skill 清单”、第八关的“记忆”。 */
+const PLUGS: readonly string[] = ['skills.list', 'memory.notes'];
 /** 会话关的画布：放着会话组件的。第 1–4 关的组件箱里没有它们，排法不变。 */
 const inSession = (graph: CanvasGraph) => graph.nodes.some(n => isSession(n.kind));
 /**
  * 跟着别的卡放、自己不占一列的：“更新本轮上下文”叠在给它东西的那张下面，“本轮新增上下文”放在循环历史下面。
  * 取资料那条路上的“读取补充”叠在它前面那张“保存会话”下面：它后面就转回左边了，不用再占一列。
  * 第六关自己拿的几张也跟着放，排在最下面：检查用量、划分历史在循环历史下面，写摘要的 LLM Call 在主流程那张下面，换上摘要在 Tool Use 下面。
+ * 第七、八关插在“系统提示”和“消息组装”中间的两样，两头要是收在同一组里，就放在那一组下面。
  * 返回“谁下面跟着哪几张”。还没接线的、画布上没有循环历史的，不跟，和别的卡一样排。
  */
 function followers(graph: CanvasGraph): Map<string, string[]> {
@@ -53,6 +56,12 @@ function followers(graph: CanvasGraph): Map<string, string[]> {
     const host = n.kind === 'round.context' ? home : n.kind === 'round.append' ? graph.edges.find(e => e.kind === 'data' && e.to.nodeId === n.id)?.from.nodeId
       : n.kind === 'session.readSupplements' && afterTools.has(n.id) ? graph.edges.find(e => e.kind === 'control' && e.to.nodeId === n.id && afterTools.has(e.from.nodeId) && kinds.get(e.from.nodeId) === 'session.save')?.from.nodeId : undefined;
     if (host && graph.nodes.some(item => item.id === host)) under.set(host, [...(under.get(host) ?? []), n.id]);
+  }
+  for (const n of graph.nodes) if (PLUGS.includes(n.kind)) {
+    // 挨着的几样插件连成一串看：外面那头只有一组，就跟着它。
+    const chain = new Set([n.id]), ends = new Set<string>();
+    for (const id of chain) for (const e of graph.edges) { const other = e.from.nodeId === id ? e.to.nodeId : e.to.nodeId === id ? e.from.nodeId : undefined; if (other !== undefined) (PLUGS.includes(kinds.get(other)!) ? chain : ends).add(other); }
+    const [host] = ends; if (host && ends.size === 1 && kinds.get(host) === 'group') under.set(host, [...(under.get(host) ?? []), n.id]);
   }
   const execute = graph.nodes.find(n => n.kind === 'tools.execute')?.id, main = graph.edges.find(e => e.kind === 'data' && e.to.nodeId === execute && kinds.get(e.from.nodeId) === 'llm.call')?.from.nodeId;
   const hosts: Readonly<Record<string, string | undefined>> = { 'context.check': home, 'context.split': home, 'llm.call': main, 'context.update': execute };

@@ -4,14 +4,17 @@
 import { LevelManifestSchema, LimitSpecSchema, ModelRequestSchema, READ_SKILL_TOOL, SESSION_CURRENT_BUDGET, sessionControlLimits, SKILL_LIST_INTRO, SolutionSpecSchema } from '@agent-learning/contracts';
 import { z } from 'zod';
 import { CallRecordSchema } from '@agent-learning/contracts';
-import type { BuildRules, FlowSpec, InputRef, JsonSchema, LimitSpec, Message, NodeSpec, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
-import { createCapabilityRegistry } from '../../capabilities/src';
+import type { BuildRules, FlowSpec, JsonSchema, LimitSpec, Message, NodeSpec, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
+import { withoutSpares } from '../../authoring/src';
 import { contextFixedInput, contextManagementLevel, contextRules, findMainMessages } from './context-management';
 import { PARCELS_FAQ_PROMPT } from './parcels-faq';
-import { liftedSolution } from './session-control';
+import { cardScope, liftedSolution } from './session-control';
+import type { OpenedPort } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
+import { CONTEXT_CARDS, SESSION_CARDS } from './session-roles';
 import { STATION_CABINET } from './station-cabinet';
+import { applySystemStep, systemSteps } from './system-chain';
 
 const { parcels } = STATION_CABINET;
 /** 三轮的示例文字。第 1、2 条可以改；第 3 条是交付用的原文，不能改。 */
@@ -30,8 +33,6 @@ export const READ_SKILL_VERSION = '1.0.0';
 export const SKILL_BINDING_ID = 'skill';
 
 const ref = (id: string, version = '1.0.0') => ({ id, version });
-const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeId, port });
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const isReadSkill = (item: unknown) => !!item && typeof item === 'object' && (Reflect.get(item, 'function') as { name?: unknown } | undefined)?.name === READ_SKILL_TOOL;
 const toolList = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 /** 放工具定义的地方：有“工具定义”组件就是它；老写法的方案把工具写在每次调用模型的配置里。写摘要的那次调用不给工具。 */
@@ -68,51 +69,30 @@ export function withReadSkillEnabled(source: SolutionSpec, on: boolean): Solutio
 }
 
 // ---- 接线 ----
-export const SKILL_LIST_NODE = 'skill-list';
-const LIST_WIRE = out(SKILL_LIST_NODE, 'system');
-/** 主流程的系统提示：第六关通过的方案里，接在消息组装 system 上的那个。老写法的方案没有。 */
-const systemPrompt = (flow: FlowSpec) => flow.nodes.find(item => item.kind === 'system.prompt');
-function mainMessages(flow: FlowSpec): NodeSpec { const found = findMainMessages(flow); if (!found) throw new Error('方案里没有消息组装。'); return found; }
-/** 放上“Skill 清单”：只给数据，不上执行线，数据线留给学习者接。 */
-function placeList(flow: FlowSpec): NodeSpec {
-  const existing = flow.nodes.find(item => item.id === SKILL_LIST_NODE); if (existing) return existing;
-  const list: NodeSpec = { id: SKILL_LIST_NODE, kind: 'skills.list', version: '1.0.0', inputs: {}, config: {} };
-  flow.nodes.push(list);
-  return list;
-}
+/** 能给第几轮用的参考方案：第 1 轮接好清单，第 2 轮写好并勾上 read_skill。接好的不动，先用学习者已经拿的。 */
 export function skillsReference(source: SolutionSpec, round: number): SolutionSpec {
-  let result = SolutionSpecSchema.parse(structuredClone(source));
-  const flow = result.agents[0]!.flow, messages = mainMessages(flow), list = placeList(flow), prompt = systemPrompt(flow);
-  // 系统提示 → Skill 清单 → 消息组装。
-  const system = prompt ? out(prompt.id, 'text') : !same(messages.inputs.system, LIST_WIRE) ? messages.inputs.system : undefined;
-  if (system) list.inputs.system = structuredClone(system);
-  messages.inputs.system = structuredClone(LIST_WIRE);
-  if (round >= 2) result = withReadSkillEnabled(withReadSkillDeclaration(result, readSkillDeclaration(result) ?? READ_SKILL_EXAMPLE), true);
-  return result;
+  const result = applySystemStep(SolutionSpecSchema.parse(structuredClone(source)), 'list');
+  return round >= 2 ? withReadSkill(result, readSkillDeclaration(result) ?? READ_SKILL_EXAMPLE) : result;
 }
-/** 进入这一轮：第 1 轮放上“Skill 清单”，线留给学习者接。第 2、3 轮没有新组件，方案不动：read_skill 在设置里加。 */
-export function advanceSkillsSolution(previous: SolutionSpec, round: number): SolutionSpec {
-  const next = SolutionSpecSchema.parse(structuredClone(previous));
-  if (round === 1) placeList(next.agents[0]!.flow);
-  return next;
+/** 写好定义，同时在执行工具里勾上：页面上是一步。null 是一起去掉。 */
+export const withReadSkill = (source: SolutionSpec, value: ToolDeclaration | null): SolutionSpec => withReadSkillEnabled(withReadSkillDeclaration(source, value), value !== null);
+/** read_skill 写好了，执行工具也认它。 */
+export const readSkillReady = (solution: SolutionSpec): boolean => !!readSkillDeclaration(solution) && readSkillEnabled(solution);
+/** 进入这一轮，方案不动：“Skill 清单”由学习者自己从组件箱拿，read_skill 双击“工具定义”写。 */
+export const advanceSkillsSolution = (previous: SolutionSpec, _round: number): SolutionSpec => structuredClone(previous);
+/** 组件箱：只有“Skill 清单”一种，拿一张就够。导入的时候（第 0 个）还没有。 */
+export const skillsShelf = (round: number): Readonly<Record<string, number>> => round >= 1 ? { 'skills.list': 1 } : {};
+/** 这一关自己拿的卡。前两关的几张都是带来的。 */
+export const isSkillsCard = (_flow: Pick<FlowSpec, 'nodes'>, node: NodeSpec): boolean => node.kind === 'skills.list';
+/** 带来的组件上，这一关能改的口：消息组装的“系统提示”。交出去的那头是系统提示的“文本”，收着的组上也要露出来。 */
+export function skillsOpened(solution: Pick<SolutionSpec, 'agents'>, round: number): OpenedPort[] {
+  if (round < 1) return [];
+  const { flow } = solution.agents[0]!, messages = findMainMessages(flow), prompt = flow.nodes.find(item => item.kind === 'system.prompt');
+  return [...messages ? [{ nodeId: messages.id, port: 'system' }] : [], ...prompt ? [{ nodeId: prompt.id, port: 'text', direction: 'output' as const }] : []];
 }
-const registry = createCapabilityRegistry();
-export function skillsRoundScope(solution: SolutionSpec, _round: number): SessionRoundScope {
-  const flow = solution.agents[0]!.flow, { nodes } = flow, messages = findMainMessages(flow), list = nodes.find(item => item.id === SKILL_LIST_NODE), prompt = systemPrompt(flow);
-  const wires = [...list ? [{ nodeId: list.id, kind: 'input' as const, port: 'system' }] : [], ...messages ? [{ nodeId: messages.id, kind: 'input' as const, port: 'system' }] : []];
-  const outputs = nodes.flatMap(item => registry.getDefinition(item.kind, item.version)!.outputs.map(output => ({ nodeId: item.id, kind: 'output' as const, port: output.name })));
-  const filled = (port: { nodeId: string }) => port.nodeId === SKILL_LIST_NODE ? !prompt || same(list!.inputs.system, out(prompt.id, 'text')) : same(messages!.inputs.system, LIST_WIRE);
-  const tools = nodes.filter(item => item.kind === 'tools.define' || item.kind === 'tools.execute').map(item => item.id);
-  const focus = [prompt?.id, SKILL_LIST_NODE, messages?.id, ...tools].filter((id): id is string => !!id && nodes.some(item => item.id === id));
-  return {
-    visibleNodeIds: nodes.map(item => item.id),
-    // 主流程是前两关搭好的，这一关只动系统提示到消息组装这一段，和工具。
-    focusNodeIds: focus,
-    editablePorts: list ? [...wires, ...outputs] : [],
-    pendingPorts: list ? wires.filter(port => !filled(port)) : [],
-    references: [],
-  };
-}
+/** 清单接上了没有。后两轮不接新的，接好清单就到。没接也能跑（导入那次就是）。 */
+export const skillsReached = (solution: Pick<SolutionSpec, 'agents'>): number => systemSteps(solution.agents[0]!.flow).list ? 3 : 1;
+export const skillsRoundScope = (solution: SolutionSpec, round: number): SessionRoundScope => cardScope(solution, item => item.kind !== 'skills.list', skillsOpened(solution, round));
 
 // ---- 上限和规则 ----
 // 这一关自己写明，不跟着第六关走：第六关为了循环着读资料，窗口和次数都另外定了。
@@ -199,12 +179,13 @@ export const skillsReward = (source: SolutionSpec): SolutionSpec => {
 const round = (number: number, opens: string[] = []) => ({ round: number, opens, inputs: ['initial'] as const, runs: true, practised: practised[number]! });
 export const skillsDefinition = defineSessionLevel({
   level: skillsLevel,
-  inherits: { levelId: 'context-management', start: passed => liftedSolution(passed) },
+  inherits: { levelId: 'context-management', start: passed => liftedSolution(withoutSpares(passed, [...SESSION_CARDS, ...CONTEXT_CARDS])) },
+  spares: [...SESSION_CARDS, ...CONTEXT_CARDS, 'skills.list'],
   topics: [{ id: 'parcels', title: '代收包裹' }],
   rounds: [round(1, ['skills.list']), round(2), round(3)],
   delivery: { runs: [{ role: 'faq', title: '问答' }] },
   modelCalls: SKILLS_MODEL_CALLS, limits: skillsLimits, rules: skillsRules,
-  reference: skillsReference, advance: advanceSkillsSolution, scope: skillsRoundScope,
+  reached: skillsReached, reference: skillsReference, advance: advanceSkillsSolution, scope: skillsRoundScope,
   inputs: number => ({ initial: ROUND_INPUT[number] ?? '', supplement: '', followUp: '' }),
   fixedInput: contextFixedInput,
   reward: skillsReward,

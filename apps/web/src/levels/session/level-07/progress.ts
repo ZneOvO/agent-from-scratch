@@ -2,7 +2,8 @@
 import { ModelResponseSchema, READ_SKILL_TOOL, SKILL_READ_ERROR, ToolResultSchema } from '@agent-learning/contracts';
 import type { SessionArchive } from '@agent-learning/contracts';
 import { parseParcelsFaq, PARCELS_FAQ_PROMPT } from '../../../../../../packages/levels/src/parcels-faq';
-import { modelRequests, onlyRun, runCalls, readSkillDeclaration, readSkillEnabled, skillListSize, skillsInContext } from '../../../../../../packages/levels/src/skills-level';
+import { modelRequests, onlyRun, readSkillReady, runCalls, skillListSize, skillsInContext } from '../../../../../../packages/levels/src/skills-level';
+import { systemSteps } from '../../../../../../packages/levels/src/system-chain';
 import type { ReactionKey } from '../../../story';
 import type { SessionProgress } from '../page';
 
@@ -26,18 +27,16 @@ const completed = (archive: SessionArchive) => archive.reports.filter(report => 
 const listed = (archive: SessionArchive) => completed(archive).some(report => modelRequests(archive, report.runId).some(messages => skillListSize(messages) >= 2));
 
 export function nextStep(progress: SessionProgress): string | null {
-  const { round, archive, wiringDone } = progress; if (!archive) return null;
+  const { round, archive, solution } = progress; if (!archive) return null;
   if (round === 1) {
-    if (!wiringDone) return '到“Skill”加两份示例，再到“接线”接上“Skill 清单”。';
-    return listed(archive) ? '看“上下文”里的清单：有名称和用途，没有正文。' : '到“会话”，用示例文字运行一次。';
+    if (solution && !systemSteps(solution.agents[0]!.flow).list) return '到“Skill”加两份示例，再到“接线”把目录递给她，和系统提示放在一起。';
+    return listed(archive) ? '看“上下文”里的清单，找找有没有正文。' : '到“会话”，用示例文字运行一次。';
   }
   if (round === 2) {
-    const { solution } = progress;
-    if (solution && !readSkillDeclaration(solution)) return '到“接线”，在下面的设置里加上 read_skill 的工具定义。';
-    if (solution && !readSkillEnabled(solution)) return '在“执行工具”里勾上 read_skill，再运行一次。';
+    if (solution && !readSkillReady(solution)) return '到“接线”，双击“工具定义”，自己写一个 read_skill。';
     return completed(archive).some(report => skillsInContext(archive, report.runId).length) ? '在“上下文”里往后翻，看正文从哪一次请求起进来。' : '到“会话”，用示例文字运行一次。';
   }
-  if (archive.reports.length && !archive.reports.some(report => onlyRun(archive, report.runId))) return '这个会话里已经有过运行。新建一个会话再做第 3 轮。';
+  if (archive.reports.length && !archive.reports.some(report => onlyRun(archive, report.runId))) return '这个会话里已经有过运行。新建一个会话再做任务 3。';
   return '到“会话”点“示例文字”，一个字都不改，点“开始运行”。';
 }
 

@@ -1,8 +1,9 @@
 // 第八关“她又忘了站长的规矩”的页面：文字在 copy.ts，下一步和员工的反应在 progress.ts，
-// 设置里的记忆工具、课程页的对照、回信怎么显示在 MemoryLesson.tsx，记忆页在 MemoryPanel.tsx。
-import type { SessionArchive } from '@agent-learning/contracts';
-import { MEMORY_PROMPT, memoryDefinition, memoryToolsOfRound } from '../../../../../../packages/levels/src/memory-level';
+// 课程页的对照、回信怎么显示在 MemoryLesson.tsx，记忆页在 ../MemoryPanel.tsx，加记忆工具的那一块在 ../ToolOffers.tsx。
+import type { MemoryTool, SessionArchive } from '@agent-learning/contracts';
+import { isMemoryCard, MEMORY_PROMPT, MEMORY_TOOL_EXAMPLES, memoryDefinition, memoryOpened, memoryShelf, memoryToolDeclaration, memoryToolReady, withMemoryTool } from '../../../../../../packages/levels/src/memory-level';
 import type { SessionLevelPage, SessionWork } from '../page';
+import type { OfferedTool } from '../ToolOffers';
 import { sessionOutputs } from '../presentation';
 import { GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
 import { LetterView, MemoryComparison } from './MemoryLesson';
@@ -13,15 +14,24 @@ const usedInput = (archive: SessionArchive, runId: string, text: string) => arch
 export function readLetters(archive: SessionArchive): SessionWork[] {
   return sessionOutputs(archive).filter(output => usedInput(archive, output.runId, MEMORY_PROMPT)).map(output => ({ ...output, role: 'reply' }));
 }
+/** 示例写好了，点一下就加进来；加进来以后用途还能改。 */
+const offered = (tool: MemoryTool): OfferedTool => ({ name: tool, example: MEMORY_TOOL_EXAMPLES[tool], read: solution => memoryToolDeclaration(solution, tool) ?? null, ready: solution => memoryToolReady(solution, tool), put: (solution, value) => withMemoryTool(solution, tool, value) });
 export const levelEightPage: SessionLevelPage = {
   definition: memoryDefinition, number: 8,
   rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},
   tutorialTopics: { 1: 'memory-gap', 2: 'memory-write', 3: 'memory-context', 4: 'memory-revise' },
-  inherited: '这是你第七关通过的方案，带着 Skill 可用列表，没有带上第七关的对话。',
+  canvas: {
+    from: '第七关', shelf: memoryShelf, opened: memoryOpened, owns: isMemoryCard,
+    tools: [
+      { id: 'remember', how: 'add', from: 2, title: '记一条：remember', about: '您亲口交代的，她记下来，带着您的原话。', tools: [offered('remember')] },
+      { id: 'change-notes', how: 'add', from: 4, title: '改一条、划一条：revise 和 forget', about: '改过的只递新的那版，划掉的不再递，旧的都留着能查。', tools: [offered('revise'), offered('forget')] },
+    ],
+  },
+  inherited: '这是您第七关通过的方案，带着 Skill 可用列表，没有带上第七关的对话。',
   works: { read: readLetters, View: LetterView },
   side: ['context'],
-  memory: { toolsOfRound: memoryToolsOfRound, Compare: MemoryComparison },
+  memory: { Compare: MemoryComparison },
   story: { opening: 'level-08/opening', closing: 'level-08/closing', reaction },
   nextStep,
-  rewards: ['长期记忆'],
+  rewards: ['长期记忆'], madeIn: '任务 5',
 };

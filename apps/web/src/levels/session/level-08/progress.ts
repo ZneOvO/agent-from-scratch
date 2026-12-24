@@ -2,25 +2,23 @@
 import { MEMORY_ERROR } from '@agent-learning/contracts';
 import type { MemoryTool, SessionArchive } from '@agent-learning/contracts';
 import { completedRuns } from '../../../../../../packages/levels/src/session-level';
-import { MEMORY_INPUTS, MEMORY_NODE, MEMORY_PROMPT, memoryCalls, memoryToolDeclaration, memoryToolEnabled, memoryToolsOfRound, notesOfRun } from '../../../../../../packages/levels/src/memory-level';
+import { MEMORY_INPUTS, MEMORY_PROMPT, memoryCalls, memoryToolReady, memoryToolsOfRound, notesOfRun } from '../../../../../../packages/levels/src/memory-level';
 import { modelRequests, onlyRun } from '../../../../../../packages/levels/src/skills-level';
+import { systemSteps } from '../../../../../../packages/levels/src/system-chain';
 import type { ReactionKey } from '../../../story';
 import type { SessionProgress } from '../page';
 
 const usedInput = (archive: SessionArchive, runId: string, text: string) => archive.inputs.some(input => input.consumedByRunId === runId && input.text.trim() === text);
 const completed = (archive: SessionArchive) => archive.reports.filter(report => report.status === 'completed');
-/** 这一轮还没写定义、还没勾上的第一个工具。 */
+/** 这个任务还没加进来的工具。 */
 function missingTool(progress: SessionProgress): string | null {
   const { solution, round } = progress; if (!solution) return null;
-  for (const tool of memoryToolsOfRound(round).filter(item => round === 4 ? item !== 'remember' : true) as MemoryTool[]) {
-    if (!memoryToolDeclaration(solution, tool)) return `到“接线”，在下面的设置里加上 ${tool} 的工具定义。`;
-    if (!memoryToolEnabled(solution, tool)) return `在“执行工具”里勾上 ${tool}，再运行。`;
-  }
-  return null;
+  const missing = memoryToolsOfRound(round).filter((item: MemoryTool) => (round !== 4 || item !== 'remember') && !memoryToolReady(solution, item));
+  return missing.length ? `到“接线”，双击“工具定义”，把 ${missing.join(' 和 ')} 加进来。` : null;
 }
 
 export function nextStep(progress: SessionProgress): string | null {
-  const { round, archive, wiringDone, archives = [] } = progress; if (!archive) return null;
+  const { round, archive, solution, archives = [] } = progress; if (!archive) return null;
   if (round === 1) {
     const told = archives.some(item => completedRuns(item).some(({ report }) => usedInput(item, report.runId, MEMORY_INPUTS.habits)));
     if (!told) return '到“会话”，用示例文字运行一次：把回信的习惯告诉员工。';
@@ -31,8 +29,8 @@ export function nextStep(progress: SessionProgress): string | null {
   const tool = missingTool(progress); if (tool) return tool;
   if (round === 2) return completed(archive).some(report => memoryCalls(archive, report.runId).some(call => call.tool === 'remember' && call.outcome === 'added')) ? '到“记忆”页，看每条的来源是不是站长的原话。' : archive.reports.length ? '新建一个会话，用示例文字再运行一次。' : '到“会话”，用示例文字运行一次。';
   if (round === 3) {
-    if (!wiringDone) return '到“接线”，把“记忆”接在“Skill 清单”和“消息组装”中间。';
-    return completed(archive).some(report => notesOfRun(archive, report.runId).length) ? '看“上下文”里的“站长的习惯”：第一次请求就有了。' : archive.reports.length ? '新建一个会话，用示例文字再运行一次。' : '到“会话”，用示例文字运行一次。';
+    if (solution && !systemSteps(solution.agents[0]!.flow).notes) return '到“接线”，把记下的也递给她，和系统提示、目录放在一起。';
+    return completed(archive).some(report => notesOfRun(archive, report.runId).length) ? '看“上下文”里的“站长的习惯”：第一次叫她就带着。' : archive.reports.length ? '新建一个会话，用示例文字再运行一次。' : '到“会话”，用示例文字运行一次。';
   }
   const changed = archives.some(item => completedRuns(item).some(({ report }) => usedInput(item, report.runId, MEMORY_INPUTS.change)));
   if (!changed && !archive.reports.length) return '用示例文字运行一次，把站长改的两条改好。也可以到“记忆”页自己改。';
@@ -54,7 +52,7 @@ export function reaction(progress: SessionProgress): ReactionKey | null {
     if (last?.outcome === 'forgotten') return 'level-08/forgotten';
     if (modelRequests(archive, runId).length) {
       if (notesOfRun(archive, runId).length) return 'level-08/notes-sent';
-      if (solution?.agents[0]?.flow.nodes.some(node => node.id === MEMORY_NODE)) return 'level-08/empty-book';
+      if (solution && systemSteps(solution.agents[0]!.flow).notes) return 'level-08/empty-book';
     }
     return 'level-08/start';
   }

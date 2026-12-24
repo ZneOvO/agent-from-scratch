@@ -2,15 +2,18 @@
 // 这里是关卡定义：四轮怎么推进、留哪几条线给学习者接、每一步的示例文字、每轮怎样算做完、上限。
 // 页面上的文字在 apps/web/src/levels/session/level-08/，交付检查在 packages/evaluation/src/memory-submission.ts，回信的要求在 memory-letter.ts。
 import { LevelManifestSchema, MEMORY_TOOL_NAMES, MEMORY_TOOLS, memoryNotesIn, SESSION_CURRENT_BUDGET, SolutionSpecSchema, ToolResultSchema } from '@agent-learning/contracts';
-import type { BuildRules, FlowSpec, InputRef, JsonSchema, LimitSpec, MemoryTool, NodeSpec, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
+import type { BuildRules, FlowSpec, JsonSchema, LimitSpec, MemoryTool, NodeSpec, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
 import { LimitSpecSchema } from '@agent-learning/contracts';
-import { createCapabilityRegistry } from '../../capabilities/src';
-import { contextFixedInput, findMainMessages } from './context-management';
-import { liftedSolution } from './session-control';
+import { withoutSpares } from '../../authoring/src';
+import { contextFixedInput } from './context-management';
+import { cardScope, liftedSolution } from './session-control';
+import type { OpenedPort } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
-import { modelRequests, onlyRun, runCalls, SKILL_LIST_NODE, skillsLevel, skillsLimits, SKILLS_MODEL_CALLS, skillsRules, SKILLS_WINDOW_TOKENS } from './skills-level';
+import { CONTEXT_CARDS, SESSION_CARDS, SYSTEM_CARDS } from './session-roles';
+import { modelRequests, onlyRun, runCalls, skillsLevel, skillsLimits, SKILLS_MODEL_CALLS, skillsOpened, skillsRules, SKILLS_WINDOW_TOKENS } from './skills-level';
 import { STATION_CABINET } from './station-cabinet';
+import { applySystemStep, systemCard, systemSteps } from './system-chain';
 
 const { lostAndFound } = STATION_CABINET;
 /** 四段示例文字。前三段可以改；第 4 段是交付用的原文，不能改。 */
@@ -42,8 +45,6 @@ export const MEMORY_TOOL_ROUNDS: Readonly<Record<MemoryTool, number>> = Object.f
 export const memoryToolsOfRound = (round: number): MemoryTool[] => MEMORY_TOOL_NAMES.filter(tool => round >= MEMORY_TOOL_ROUNDS[tool]);
 
 const ref = (id: string, version = '1.0.0') => ({ id, version });
-const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeId, port });
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const toolList = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const named = (tool: string) => (item: unknown) => !!item && typeof item === 'object' && (Reflect.get(item, 'function') as { name?: unknown } | undefined)?.name === tool;
 /** 放工具定义的地方：有“工具定义”组件就是它；老写法的方案把工具写在每次调用模型的配置里。写摘要的那次调用不给工具。 */
@@ -78,60 +79,32 @@ export function withMemoryToolDeclaration(source: SolutionSpec, tool: MemoryTool
   for (const holder of declarationHolders(flow)) holder.config.tools = [...toolList(holder.config.tools).filter(item => !named(tool)(item)), ...value ? [structuredClone(value)] : []] as NodeSpec['config'][string];
   return memoryToolEnabled(source, tool) && value ? withMemoryToolEnabled(next, tool, true) : value ? next : withMemoryToolEnabled(next, tool, false);
 }
-/** 写好定义并勾上。参考方案和演示用。 */
-const withMemoryTool = (source: SolutionSpec, tool: MemoryTool) => withMemoryToolEnabled(withMemoryToolDeclaration(source, tool, memoryToolDeclaration(source, tool) ?? MEMORY_TOOL_EXAMPLES[tool]), tool, true);
+/** 写好定义，同时在执行工具里勾上：页面上是一步。null 是一起去掉。 */
+/** 这个工具写好了，执行工具也认它。 */
+export const memoryToolReady = (solution: SolutionSpec, tool: MemoryTool): boolean => !!memoryToolDeclaration(solution, tool) && memoryToolEnabled(solution, tool);
+export const withMemoryTool = (source: SolutionSpec, tool: MemoryTool, value: ToolDeclaration | null): SolutionSpec => withMemoryToolEnabled(withMemoryToolDeclaration(source, tool, value), tool, value !== null);
 
 // ---- 接线 ----
-export const MEMORY_NODE = 'memory';
-const MEMORY_WIRE = out(MEMORY_NODE, 'system');
-const systemPrompt = (flow: FlowSpec) => flow.nodes.find(item => item.kind === 'system.prompt');
-function mainMessages(flow: FlowSpec): NodeSpec { const found = findMainMessages(flow); if (!found) throw new Error('方案里没有消息组装。'); return found; }
-/** “记忆”前面接的：有“Skill 清单”接它；老写法没有清单，接系统提示。 */
-function memorySource(flow: FlowSpec): InputRef | undefined {
-  if (flow.nodes.some(item => item.id === SKILL_LIST_NODE)) return out(SKILL_LIST_NODE, 'system');
-  const prompt = systemPrompt(flow); return prompt ? out(prompt.id, 'text') : undefined;
-}
-/** 放上“记忆”：只给数据，不上执行线，数据线留给学习者接。 */
-function placeMemory(flow: FlowSpec): NodeSpec {
-  const existing = flow.nodes.find(item => item.id === MEMORY_NODE); if (existing) return existing;
-  const memory: NodeSpec = { id: MEMORY_NODE, kind: 'memory.notes', version: '1.0.0', inputs: {}, config: {} };
-  flow.nodes.push(memory);
-  return memory;
-}
+/** 第 3 轮接上记忆，第 2、4 轮加工具。接好的不动，先用学习者已经拿的。 */
 export function memoryReference(source: SolutionSpec, round: number): SolutionSpec {
-  let result = SolutionSpecSchema.parse(structuredClone(source));
-  if (round >= 3) {
-    const flow = result.agents[0]!.flow, messages = mainMessages(flow), memory = placeMemory(flow), from = memorySource(flow) ?? (!same(messages.inputs.system, MEMORY_WIRE) ? messages.inputs.system : undefined);
-    // Skill 清单 → 记忆 → 消息组装。
-    if (from) memory.inputs.system = structuredClone(from);
-    messages.inputs.system = structuredClone(MEMORY_WIRE);
-  }
-  for (const tool of memoryToolsOfRound(round)) result = withMemoryTool(result, tool);
-  return result;
+  const parsed = SolutionSpecSchema.parse(structuredClone(source)), result = round >= 3 ? applySystemStep(parsed, 'notes') : parsed;
+  return memoryToolsOfRound(round).reduce((next, tool) => withMemoryTool(next, tool, memoryToolDeclaration(next, tool) ?? MEMORY_TOOL_EXAMPLES[tool]), result);
 }
-/** 进入这一轮：第 3 轮放上“记忆”，线留给学习者接。第 2、4 轮没有新组件，方案不动：工具在设置里加。 */
-export function advanceMemorySolution(previous: SolutionSpec, round: number): SolutionSpec {
-  const next = SolutionSpecSchema.parse(structuredClone(previous));
-  if (round === 3) placeMemory(next.agents[0]!.flow);
-  return next;
+/** 进入这一轮，方案不动：“记忆”由学习者自己从组件箱拿，工具双击“工具定义”加。 */
+export const advanceMemorySolution = (previous: SolutionSpec, _round: number): SolutionSpec => structuredClone(previous);
+/** 组件箱：任务 3 起有“记忆”，拿一张就够。 */
+export const memoryShelf = (round: number): Readonly<Record<string, number>> => round >= 3 ? { 'memory.notes': 1 } : {};
+/** 这一关自己拿的卡。第七关的“Skill 清单”是带来的。 */
+export const isMemoryCard = (_flow: Pick<FlowSpec, 'nodes'>, node: NodeSpec): boolean => node.kind === 'memory.notes';
+/** 带来的组件上，这一关能改的口：消息组装和“Skill 清单”的“系统提示”。交出去的是系统提示和清单，插在哪一头都行。 */
+export function memoryOpened(solution: Pick<SolutionSpec, 'agents'>, round: number): OpenedPort[] {
+  if (round < 3) return [];
+  const list = systemCard(solution.agents[0]!.flow, 'skills.list');
+  return [...skillsOpened(solution, round), ...list ? [{ nodeId: list.id, port: 'system' }, { nodeId: list.id, port: 'system', direction: 'output' as const }] : []];
 }
-const registry = createCapabilityRegistry();
-export function memoryRoundScope(solution: SolutionSpec, _round: number): SessionRoundScope {
-  const flow = solution.agents[0]!.flow, { nodes } = flow, messages = findMainMessages(flow), memory = nodes.find(item => item.id === MEMORY_NODE), from = memorySource(flow);
-  const wires = memory ? [{ nodeId: memory.id, kind: 'input' as const, port: 'system' }, ...messages ? [{ nodeId: messages.id, kind: 'input' as const, port: 'system' }] : []] : [];
-  const outputs = nodes.flatMap(item => registry.getDefinition(item.kind, item.version)!.outputs.map(output => ({ nodeId: item.id, kind: 'output' as const, port: output.name })));
-  const filled = (port: { nodeId: string }) => port.nodeId === MEMORY_NODE ? !from || same(memory!.inputs.system, from) : same(messages!.inputs.system, MEMORY_WIRE);
-  const tools = nodes.filter(item => item.kind === 'tools.define' || item.kind === 'tools.execute').map(item => item.id);
-  const focus = [systemPrompt(flow)?.id, SKILL_LIST_NODE, MEMORY_NODE, messages?.id, ...tools].filter((id): id is string => !!id && nodes.some(item => item.id === id));
-  return {
-    visibleNodeIds: nodes.map(item => item.id),
-    // 主流程是前几关搭好的，这一关只动 Skill 清单到消息组装这一段，和工具。
-    focusNodeIds: focus,
-    editablePorts: memory ? [...wires, ...outputs] : [],
-    pendingPorts: wires.filter(port => !filled(port)),
-    references: [],
-  };
-}
+/** 记忆接上了没有：接好就算到了最后一轮，任务 4、5 不接新的。 */
+export const memoryReached = (solution: Pick<SolutionSpec, 'agents'>): number => systemSteps(solution.agents[0]!.flow).notes ? 4 : 2;
+export const memoryRoundScope = (solution: SolutionSpec, round: number): SessionRoundScope => cardScope(solution, item => item.kind !== 'memory.notes', round < 3 ? null : memoryOpened(solution, round));
 
 // ---- 上限和规则 ----
 export const MEMORY_MODEL_CALLS = SKILLS_MODEL_CALLS;
@@ -180,7 +153,7 @@ export function nextMemoryInput(round: number, _archive: SessionArchive, archive
 
 // ---- 登记用的清单 ----
 export const memoryTeaching: TeachingContent[] = [{ ...ref('long-term-memory-guide'), title: '长期记忆', images: [], markdown: '四轮依次做：信息缺口、写入记忆、带进上下文、更正和交付。页面上的文字在前端，这里只作登记。' }];
-export const memoryHints: TeachingContent[] = [{ ...ref('long-term-memory-hint-1'), title: '定位', images: [], markdown: '先看“记忆”页本子上记了什么，再看“上下文”里站长的习惯是不是真的发给了模型。' }];
+export const memoryHints: TeachingContent[] = [{ ...ref('long-term-memory-hint-1'), title: '定位', images: [], markdown: '先看“记忆”页记了什么，再看“上下文”里站长的习惯是不是真的发给了模型。' }];
 export const memoryLevel = LevelManifestSchema.parse({
   ...structuredClone(skillsLevel), id: 'long-term-memory', title: '长期记忆', prerequisites: ['skills-resources'],
   teaching: { objective: '知道长期记忆是什么：记下站长亲口交代的习惯，带着来源；新对话开始时带上；改了主意就改、就划', instructions: ref('long-term-memory-guide'), hints: [ref('long-term-memory-hint-1')], firstVisitPrompt: '开一个新对话，员工还记得昨天站长交代的规矩吗？' },
@@ -199,12 +172,13 @@ export const memoryReward = (source: SolutionSpec): SolutionSpec => {
 const round = (number: number, opens: string[] = []) => ({ round: number, opens, inputs: ['initial'] as const, runs: true, practised: practised[number]! });
 export const memoryDefinition = defineSessionLevel({
   level: memoryLevel,
-  inherits: { levelId: 'skills-resources', start: passed => liftedSolution(passed) },
+  inherits: { levelId: 'skills-resources', start: passed => liftedSolution(withoutSpares(passed, ['skills.list'])) },
+  spares: [...SESSION_CARDS, ...CONTEXT_CARDS, ...SYSTEM_CARDS],
   topics: [{ id: 'lost-and-found', title: '失物招领' }],
   rounds: [round(1), round(2), round(3, ['memory.notes']), round(4)],
   delivery: { runs: [{ role: 'reply', title: '回信' }] },
   modelCalls: MEMORY_MODEL_CALLS, limits: memoryLimits, rules: memoryRules,
-  reference: memoryReference, advance: advanceMemorySolution, scope: memoryRoundScope,
+  reached: memoryReached, reference: memoryReference, advance: advanceMemorySolution, scope: memoryRoundScope,
   inputs: number => ({ initial: ({ 1: MEMORY_INPUTS.habits, 2: MEMORY_INPUTS.habits, 3: MEMORY_INPUTS.glove, 4: MEMORY_INPUTS.change } as Record<number, string>)[number] ?? '', supplement: '', followUp: '' }),
   nextInput: nextMemoryInput,
   fixedInput: contextFixedInput,

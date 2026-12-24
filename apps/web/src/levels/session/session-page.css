@@ -101,6 +101,8 @@
 .session-dialog .field :is(input,select,textarea) { font-weight:400; }
 .session-dialog .field small { font-weight:400; }
 .session-dialog select { width:100%; min-width:0; max-width:100%; height:34px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink); font:inherit; box-sizing:border-box; }
+/* 各页上的下拉框和弹窗里的一样。画布上看缩放的那个是盖在字上的，老接线页有自己的，都不算。 */
+.session-tab-content select:where(:not(.canvas-zoom *, .loop-editor *)) { min-width:0; max-width:100%; height:34px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink); font:inherit; box-sizing:border-box; }
 .session-dialog textarea { width:100%; min-height:220px; box-sizing:border-box; }
 
 @media (max-width:1100px) {

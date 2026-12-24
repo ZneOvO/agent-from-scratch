@@ -10,7 +10,7 @@ import { skillsDefinition } from '../../../packages/levels/src/skills-level';
 import { buildLoopCompletion } from '../../../tests/fixtures/level04/completion';
 import { guidePendingPorts, wiredUp } from '../src/levels/session/guide';
 import type { SessionGuidedLevel, SessionGuideNow, SessionGuideStep } from '../src/levels/session/guide';
-import { declareTool, enableTool, pickTrial, sessionHelp, wireFromReference } from '../src/levels/session/help';
+import { enableTool, pickTrial, sessionHelp, wireFromReference } from '../src/levels/session/help';
 import { connected, finished } from '../src/levels/session/wiring-help';
 import { levelFiveGuide } from '../src/levels/session/level-05/tasks';
 import { levelSixGuide } from '../src/levels/session/level-06/tasks';
@@ -31,12 +31,11 @@ function starts(): SolutionSpec[] {
 const now = (definition: SessionLevelDefinition, solution: SolutionSpec, round: number): SessionGuideNow => ({ definition, round, archive: null, archives: [], solution, pending: guidePendingPorts(definition, solution, round), fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false });
 /** 比方案的接法：每个组件的输入和配置、执行线、起点。线的先后不算。 */
 const shape = (flow: FlowSpec) => ({ entry: flow.entryNodeId, nodes: Object.fromEntries(flow.nodes.map(node => [node.id, { kind: node.kind, inputs: node.inputs, config: node.config }])), edges: flow.edges.map(edge => JSON.stringify({ from: edge.from, exit: edge.exit, to: edge.to })).sort() });
-/** 改方案的替做：接线、填工具定义、勾工具。别的替做动的是会话，不动方案。 */
+/** 改方案的替做：接线、加工具。别的替做动的是会话，不动方案。 */
 function apply(definition: SessionLevelDefinition, solution: SolutionSpec, round: number, step: SessionGuideStep): SolutionSpec {
   const help = sessionHelp(step);
   if (help?.does === 'connect') return finished(solution, help.connect);
   if (help?.does === 'wire') return wireFromReference(solution, definition.reference(solution, round), help.wire);
-  if (help?.does === 'declare') return declareTool(solution, help.tool);
   if (help?.does === 'enable') return help.tools.reduce(enableTool, solution);
   return solution;
 }

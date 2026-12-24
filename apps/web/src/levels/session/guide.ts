@@ -42,7 +42,6 @@ export type SessionHelp =
   | { readonly does: 'save'; readonly topic?: string }
   | { readonly does: 'run'; readonly topic?: string; readonly fresh?: true; readonly letter?: string }
   | { readonly does: 'skills' }
-  | { readonly does: 'declare'; readonly tool: SessionHelpTool }
   | { readonly does: 'enable'; readonly tools: readonly SessionHelpTool[] }
   | { readonly does: 'compact' } | { readonly does: 'undo' } | { readonly does: 'try'; readonly index: number } | { readonly does: 'choose' }
   | { readonly does: 'wire'; readonly wire: readonly SessionWireTarget[] }
@@ -61,9 +60,7 @@ export type SessionHelp =
   | { readonly does: 'stop'; readonly fresh?: true; readonly letter?: string } | { readonly does: 'allow' }
   // 第十一关只替您点按钮：“开上午/下午的对话”再用示例文字跑；“彩排”这一份；交付页“开始评测”（演示的成绩记为 test）。
   | { readonly does: 'practice'; readonly setId: AnniversarySetId; readonly half: 'morning' | 'afternoon' }
-  | { readonly does: 'rehearse'; readonly setId: AnniversarySetId } | { readonly does: 'evaluate' }
-  // 合组（组件接线细案第六节）：第六关替您把这几样合成一组，名字是 name。members 照现在的方案和还没接上的端口挑出要合的组件。
-  | { readonly does: 'group'; readonly name: string; members(solution: SolutionSpec | null, pending: readonly SessionPortRef[]): readonly string[] };
+  | { readonly does: 'rehearse'; readonly setId: AnniversarySetId } | { readonly does: 'evaluate' };
 /** 第九关工具设置里的两组：看程序的三样、改程序的两样。 */
 export type ProjectToolGroup = 'read' | 'write';
 /** 哪个会话的哪次运行。“对照”拿它取发给模型的消息。 */

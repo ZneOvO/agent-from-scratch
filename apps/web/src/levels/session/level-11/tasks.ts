@@ -4,7 +4,7 @@
 import { ROSTER_COMPONENT } from '@agent-learning/contracts';
 import type { AnniversarySetId } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS } from '../../../../../../packages/levels/src/anniversary-sets';
-import { MEMORY_NODE, memoryToolDeclaration, memoryToolEnabled } from '../../../../../../packages/levels/src/memory-level';
+import { memoryToolDeclaration, memoryToolEnabled } from '../../../../../../packages/levels/src/memory-level';
 import { delegateToolEnabled } from '../../../../../../packages/levels/src/roster-settings';
 import { crossEditsDenied } from '../../../../../../packages/levels/src/subagents-level';
 import { anniversaryBook, trialBook } from '../../../workspace/memory-store';
@@ -22,6 +22,8 @@ import { afternoonSaid, checksTrouble, morningSaid, rehearsalSaid } from './reco
 const HOME = ANNIVERSARY_SETS.home, OLD_STREET = ANNIVERSARY_SETS['old-street'];
 const MORNING_CHECKS = [1, 2], AFTERNOON_CHECKS = [3, 4, 5, 6, 7, 8];
 const MAIN_SYSTEM = { kind: 'messages.build', port: 'system' } as const;
+/** “记忆”收系统提示的口。那张卡是学习者自己拿的，编号不固定，按种类认。 */
+const MEMORY_INPUT = { kind: 'memory.notes', port: 'system' } as const;
 
 const practice = (now: SessionGuideNow): readonly PracticeRecord[] => now.anniversary?.practice ?? [];
 const rehearsals = (now: SessionGuideNow): readonly RehearsalRecord[] => now.anniversary?.rehearsals ?? [];
@@ -169,7 +171,7 @@ export const levelElevenGuide: SessionGuidedLevel = {
   ],
   // 这一关没有“填入示例”，插步只把前几关做好的东西接回来（细案第九节“插步”）。任务从 1 数，导入也算。
   repairs: [
-    { id: 'rewire-memory', text: '“记忆”的线断了，先接回去', hint: '“记忆”接在系统提示那一段，和第八关一样。', go: 'kernel', wire: [MEMORY_NODE, MAIN_SYSTEM], from: 2, needed: now => now.pending.some(port => port.nodeId === MEMORY_NODE) },
+    { id: 'rewire-memory', text: '“记忆”的线断了，先接回去', hint: '“记忆”接在系统提示那一段，和第八关一样。', go: 'kernel', wire: [MEMORY_INPUT, MAIN_SYSTEM], from: 2, needed: now => now.pending.some(port => wireTargets(now, [MEMORY_INPUT], port)) },
     { id: 'reenable-memory', text: '记小本子的工具没勾上，先勾回去', hint: '在“工具定义：remember”下面勾上，和第八关一样。', go: 'kernel', from: 2, needed: now => !memoryReady(now), done: memoryReady },
     { id: 'reenable-delegate', text: '“派活”没勾上，先勾回去', hint: '在“工具定义：派活”下面勾上“在执行工具里勾上‘派活’”。', go: 'kernel', from: 2, needed: now => !delegateOn(now), done: delegateOn },
     { id: 'rewire-roster', text: '“帮手名册”的线断了，先接回去', hint: ROSTER_WIRING.join(''), go: 'kernel', wire: ROSTER_WIRE, from: 2, needed: now => now.pending.some(port => wireTargets(now, ROSTER_WIRE, port)) },

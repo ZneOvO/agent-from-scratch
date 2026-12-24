@@ -4,8 +4,8 @@
 import { DELEGATE_DESCRIPTION, SUBAGENT_LIMITS } from '@agent-learning/contracts';
 import type { CompactionRecord, EdgeSpec, HelperCard, Message, SolutionSpec } from '@agent-learning/contracts';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
-import { readSkillDeclaration, READ_SKILL_EXAMPLE, withReadSkillDeclaration, withReadSkillEnabled } from '../../../../../packages/levels/src/skills-level';
-import { MEMORY_TOOL_EXAMPLES, memoryToolDeclaration, withMemoryToolDeclaration, withMemoryToolEnabled } from '../../../../../packages/levels/src/memory-level';
+import { readSkillDeclaration, READ_SKILL_EXAMPLE, withReadSkill } from '../../../../../packages/levels/src/skills-level';
+import { MEMORY_TOOL_EXAMPLES, memoryToolDeclaration, withMemoryTool } from '../../../../../packages/levels/src/memory-level';
 import { PROJECT_TOOL_EXAMPLES, PROJECT_TOOL_GROUPS, projectToolDeclaration, withProjectToolDeclaration, withProjectToolEnabled } from '../../../../../packages/levels/src/coding-level';
 import { HELPER_EXAMPLES, rosterPlacement, withRosterSettings } from '../../../../../packages/levels/src/roster-settings';
 import type { ProjectToolGroup, SessionGuideStep, SessionHelp, SessionHelpTool, SessionWireTarget } from './guide';
@@ -61,12 +61,10 @@ export function wireFromReference(current: SolutionSpec, reference: SolutionSpec
   return next;
 }
 
-/** 填工具定义：直接填示例，和点“填入示例”再点“保存工具定义”一样。 */
-export const declareTool = (solution: SolutionSpec, tool: SessionHelpTool): SolutionSpec => tool === 'read_skill' ? withReadSkillDeclaration(solution, structuredClone(READ_SKILL_EXAMPLE)) : withMemoryToolDeclaration(solution, tool, structuredClone(MEMORY_TOOL_EXAMPLES[tool]));
-/** 在执行工具里勾上。还没定义的先填示例定义：自己动手时，没定义的勾选框勾不上。 */
+/** 把工具加进来：没写过就用示例的定义，和双击“工具定义”点“加进来”一样。他自己写过用途的不改。 */
 export const enableTool = (solution: SolutionSpec, tool: SessionHelpTool): SolutionSpec => tool === 'read_skill'
-  ? withReadSkillEnabled(readSkillDeclaration(solution) ? solution : declareTool(solution, tool), true)
-  : withMemoryToolEnabled(memoryToolDeclaration(solution, tool) ? solution : declareTool(solution, tool), tool, true);
+  ? withReadSkill(solution, readSkillDeclaration(solution) ?? structuredClone(READ_SKILL_EXAMPLE))
+  : withMemoryTool(solution, tool, memoryToolDeclaration(solution, tool) ?? structuredClone(MEMORY_TOOL_EXAMPLES[tool]));
 
 const groupTools = (group: ProjectToolGroup) => PROJECT_TOOL_GROUPS.find(item => item.id === group)!.tools;
 /** 第九关：一组项目工具都填示例定义，和点“填入示例”再点“保存工具定义”一样。已经写好的不动。 */

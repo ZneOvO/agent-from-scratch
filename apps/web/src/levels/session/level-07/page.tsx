@@ -1,9 +1,9 @@
 // 第七关“客人的要求五花八门”的页面：文字在 copy.ts，下一步和员工的反应在 progress.ts，问答怎么显示在 Faq.tsx。
-// Skill 页、设置里的 read_skill 和对照表在 ../SkillPanel.tsx。
+// Skill 页在 ../SkillPanel.tsx，写 read_skill 的那一块在 ../ToolOffers.tsx。
 import type { SessionArchive } from '@agent-learning/contracts';
 import { EXAMPLE_SKILLS } from '../../../../../../packages/levels/src/example-skills';
 import { PARCELS_FAQ_PROMPT, parseParcelsFaq } from '../../../../../../packages/levels/src/parcels-faq';
-import { onlyRun, skillsDefinition, SKILLS_INPUTS } from '../../../../../../packages/levels/src/skills-level';
+import { isSkillsCard, onlyRun, READ_SKILL_EXAMPLE, readSkillDeclaration, readSkillReady, skillsDefinition, SKILLS_INPUTS, skillsOpened, skillsShelf, withReadSkill } from '../../../../../../packages/levels/src/skills-level';
 import type { SessionLevelPage, SessionWork } from '../page';
 import { sessionOutputs } from '../presentation';
 import { FAQ_FORMAT, GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
@@ -25,13 +25,17 @@ export const levelSevenPage: SessionLevelPage = {
   definition: skillsDefinition, number: 7,
   rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},
   tutorialTopics: { 1: 'skills-list', 2: 'skills-read', 3: 'skills-switch' },
-  inherited: '这是你第六关通过的方案，没有带上第六关的对话。',
+  canvas: {
+    from: '第六关', shelf: skillsShelf, opened: skillsOpened, owns: isSkillsCard,
+    tools: [{ id: 'read-skill', how: 'write', from: 2, title: '写一个工具：read_skill', about: '她说要哪一份，工具把那一份 Skill 的正文送回来。', tools: [{ name: READ_SKILL_EXAMPLE.function.name, example: READ_SKILL_EXAMPLE, read: solution => readSkillDeclaration(solution) ?? null, ready: readSkillReady, put: withReadSkill }] }],
+  },
+  inherited: '这是您第六关通过的方案，没有带上第六关的对话。',
   format: { fromRound: 3, title: '问答的格式', summary: FAQ_FORMAT, detail: () => EXAMPLE_SKILLS.find(item => item.name === 'faq-card')!.file },
   works: { read: readFaqs, View: FaqView },
   chat: { work: { name: '问答', parses: raw => { const faq = parseParcelsFaq(raw); return faq.ok && faq.value.kind === 'faq'; } }, card: { title: faqTitle, Body: FaqBody }, notice: readNoticeCard },
   side: ['context'],
-  skills: { examples: EXAMPLE_SKILLS, readFromRound: 2, compareRound: 3, compare: [{ title: '糖糖的告示', find: latest(SKILLS_INPUTS.notice, false) }, { title: '周老师的问答', find: latest(PARCELS_FAQ_PROMPT, true) }] },
+  skills: { examples: EXAMPLE_SKILLS, compareRound: 3, compare: [{ title: '糖糖的告示', find: latest(SKILLS_INPUTS.notice, false) }, { title: '周老师的问答', find: latest(PARCELS_FAQ_PROMPT, true) }] },
   story: { opening: 'level-07/opening', closing: 'level-07/closing', reaction },
   nextStep,
-  rewards: ['Skill'],
+  rewards: ['Skill'], madeIn: '任务 3',
 };

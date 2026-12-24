@@ -8,6 +8,7 @@ import { dropStaleRequestCap } from '../../../../packages/capabilities/src';
 import { lifted } from '../../../../packages/levels/src/session-control';
 import { contextSteps } from '../../../../packages/levels/src/context-roles';
 import { carriedLoop, sessionSteps } from '../../../../packages/levels/src/session-roles';
+import { systemSteps } from '../../../../packages/levels/src/system-chain';
 import { lastRound } from '../../../../packages/levels/src/session-level';
 import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
 import { getSessionLevel } from '../../../../packages/levels/src/session-levels';
@@ -54,7 +55,7 @@ export function passedSessionDraft(definition: SessionLevelDefinition, passed: C
   return draftFrom(definition, passed.evaluationSnapshot.solution, passed.snapshotId, previous);
 }
 /** 接线页是画布的几关。别的几关还是老接线页，一关一关换过来。 */
-const CANVAS_WIRING: readonly string[] = ['session-control', 'context-management'];
+const CANVAS_WIRING: readonly string[] = ['session-control', 'context-management', 'skills-resources', 'long-term-memory'];
 const canvasOf = (previous: Draft | undefined) => { const canvas = CanvasEditorStateSchema.safeParse(previous?.editorState.fieldValues[SESSION_CANVAS_FIELD]); return canvas.success ? canvas.data : null; };
 /** 前一关画布上摆的位置、改过的名字、合的组带过来。没有了的卡去掉；看到哪里、选中哪张不带。 */
 function carriedCanvas(previous: Draft | undefined, started: SolutionSpec): JsonObject {
@@ -64,7 +65,7 @@ function carriedCanvas(previous: Draft | undefined, started: SolutionSpec): Json
 }
 /** 带进来时就接好的几步：引导拿它看后来断没断（guide.ts 的 carriedBroken）。 */
 function carriedSteps(started: SolutionSpec): string[] {
-  const flow = started.agents[0]!.flow, done = Object.entries({ ...sessionSteps(flow), ...contextSteps(flow) }).filter(([, ok]) => ok).map(([step]) => step);
+  const flow = started.agents[0]!.flow, done = Object.entries({ ...sessionSteps(flow), ...contextSteps(flow), ...systemSteps(flow) }).filter(([, ok]) => ok).map(([step]) => step);
   return carriedLoop(flow) ? ['loop', ...done] : done;
 }
 /** 前一关合的组。接线页是画布的关存在画布里，“循环历史”要展开成老接线页认的那几块；老接线页的存在它自己那份里。 */

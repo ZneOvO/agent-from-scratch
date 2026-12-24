@@ -308,7 +308,7 @@ test('第七关演示：不用先过第六关，一路点“帮我做这一步�
   await helpThrough(page); await expect(context).toContainText('工具结果'); await expect(context).not.toContainText('Skill');
   // 只念目录：加两份示例 Skill，把清单接在系统提示和消息组装中间。清单里只有名称和用途，没有正文。
   await nextSessionTask(page, '只念目录'); await helpThrough(page); await expect(context).toContainText('Skill 清单'); await expect(context).not.toContainText('Skill 正文');
-  // 要正文：写上、勾上 read_skill，告示那份的正文作为工具结果进来。
+  // 要正文：写一个 read_skill，告示那份的正文作为工具结果进来。
   await nextSessionTask(page, '要正文'); await helpThrough(page); await expect(context).toContainText('Skill 正文：notice-card');
   // 交问答：新对话里用给定的原文，她自己去读问答那份。
   await nextSessionTask(page, '交问答'); await helpThrough(page, '选择作品并评测'); await expect(context).toContainText('Skill 正文：faq-card'); await expect(context).not.toContainText('notice-card');
@@ -318,17 +318,17 @@ test('第七关演示：不用先过第六关，一路点“帮我做这一步�
   expect(model.requests).toHaveLength(0);
 });
 
-test('第八关演示：不用先过第七关，一路点“帮我做这一步”走完五个任务：新对话里她全忘了，记下来，先念本子，改主意，回信通过', async ({ page, model }) => {
+test('第八关演示：不用先过第七关，一路点“帮我做这一步”走完五个任务：新对话里她全忘了，记下来，先念一遍，改主意，回信通过', async ({ page, model }) => {
   test.setTimeout(600_000);
   await page.goto('/?demo=long-term-memory');
   const story = page.getByRole('dialog', { name: /第八关/ }); await expect(story).toBeVisible({ timeout: 60_000 }); await story.getByRole('button', { name: '跳过' }).click();
   const guide = page.locator('.session-guide'), context = page.getByRole('region', { name: '上下文', exact: true });
   // 新对话里她全忘了：一个对话里说习惯，另一个新对话里回信，递给她的没有习惯。
   await helpThrough(page); await expect(context).toContainText('工具结果'); await expect(context).not.toContainText('站长的习惯');
-  // 记下来：写上、勾上 remember，再说一遍习惯，她记了 4 条。
+  // 记下来：把 remember 加进来，再说一遍习惯，她记了 4 条。
   await nextSessionTask(page, '记下来'); await helpThrough(page); await expect(context).toContainText('记一条（4 次）');
-  // 先念本子：接上“记忆”，新对话里第一次请求就带着本子。
-  await nextSessionTask(page, '先念本子'); await helpThrough(page); await expect(context).toContainText('站长的习惯（4 条）');
+  // 先念一遍：接上“记忆”，新对话里第一次请求就带着记下的习惯。
+  await nextSessionTask(page, '先念一遍'); await helpThrough(page); await expect(context).toContainText('站长的习惯（4 条）');
   // 改主意：加上 revise 和 forget，改一条、划一条。
   await nextSessionTask(page, '改主意'); await helpThrough(page); await expect(context).toContainText('改一条、划一条');
   // 交付回信：新对话里用给定的原文，划掉的那条不再递给她。

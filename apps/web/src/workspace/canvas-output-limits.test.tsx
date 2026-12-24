@@ -52,7 +52,9 @@ beforeEach(() => {
   vi.spyOn(canvasApi, 'compile').mockImplementation(async request => ({ ...compile(request.levelId, request.graph), inputIdentity: undefined }));
   vi.spyOn(canvasApi, 'latestAttempt').mockResolvedValue({ run: null });
 });
-afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+const stores: CanvasWorkspaceStore[] = [];
+// 页面收掉以后，自动保存可能还在写。等它写完再结束：机器忙的时候，它会晚到测试环境都拆了才回来，报“window is not defined”。
+afterEach(async () => { cleanup(); await Promise.allSettled(stores.splice(0).map(store => store.flush())); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 /** 打招呼的请求。 */
 const greets = (path: string) => path.endsWith('/connection-greet');
@@ -63,6 +65,7 @@ const upgraded = (load: () => Promise<CanvasLearningDraft>) => waitFor(async () 
 
 async function openWorkbench(levelId: string, tokens: number[], legacy = false, automatic = false, suspended = false, task = 2, checked?: CanvasLearningDraft['outputBudgetMigration']) {
   const store = new CanvasWorkspaceStore(), h = connectionFixture(officialConnection(), [officialConnection()]);
+  stores.push(store);
   const upstream = inheritedDocument(tokens), before = structuredClone(upstream);
   const draft = newCanvasLearningDraft(officialConnection(), 'hello', upstream);
   if (legacy) delete draft.budgetPolicy;

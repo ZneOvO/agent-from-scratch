@@ -4,7 +4,7 @@ import type { FlowSpec, RunReport, SessionArchive, SessionMessageGroup, Solution
 import { isDataOnlyKind } from '../../capabilities/src';
 import { withoutSpares } from '../../authoring/src';
 import { runSolution } from './session-level';
-import { CONTEXT_CARDS, SESSION_CARDS, SESSION_STEPS, sessionSteps } from './session-roles';
+import { CONTEXT_CARDS, SESSION_CARDS, SESSION_STEPS, sessionSteps, SYSTEM_CARDS } from './session-roles';
 import type { SessionStep } from './session-roles';
 
 /** 一次正常跑完的运行，留下了什么。 */
@@ -74,7 +74,7 @@ export function practisedByResult(round: 2 | 3 | 4 | 5, steps: readonly SessionS
 const shape = (flow: FlowSpec) => JSON.stringify([flow.nodes.filter(node => !isDataOnlyKind(node.kind)).map(node => [node.id, node.kind, Object.entries(node.inputs).sort(([a], [b]) => a < b ? -1 : 1)]).sort(([a], [b]) => a! < b! ? -1 : 1), flow.edges.map(edge => `${edge.from} ${edge.exit} ${edge.to}`).sort()]);
 const history = (flow: FlowSpec) => JSON.stringify(flow.nodes.filter(node => node.kind === 'messages.build').map(node => node.inputs.history ?? null));
 /** 拿出来没接的不算在接线里。 */
-const wiredFlow = (solution: SolutionSpec) => withoutSpares(solution, [...SESSION_CARDS, ...CONTEXT_CARDS]).agents[0]!.flow;
+const wiredFlow = (solution: SolutionSpec) => withoutSpares(solution, [...SESSION_CARDS, ...CONTEXT_CARDS, ...SYSTEM_CARDS]).agents[0]!.flow;
 /** 现在这样接，以前正常跑完过的几次。 */
 export function runsWiredLike(solution: SolutionSpec, archives: readonly SessionArchive[]): { archive: SessionArchive; report: RunReport }[] {
   const now = shape(wiredFlow(solution));

@@ -1,6 +1,6 @@
 # 第 5–8 关新形式：细案
 
-状态：**已确认**（2026-12-17）。第十二节的四件事项目负责人回复“都按推荐做”（[实施计划](implementation-plan.md) 9.21）。
+状态：**已确认**（2026-12-17）。第十二节的四件事项目负责人回复“都按推荐做”（[实施计划](implementation-plan.md) 9.21）。2026-12-24 起，第七、八关的步骤和接线照[第六到第十一关跟着前五关改哪些](../learner-experience/later-levels-spec.md)第二节，第八关任务 3 改叫“先念一遍”。
 
 依据：[实施计划](implementation-plan.md) 9.17、9.19（第 8、9 件），[第一关新形式细案](level-01-redesign-spec.md)，[第 2–4 关新形式细案](levels-02-04-redesign-spec.md)第二节“怎么带着玩家学会”。现在的行为看[第 5 关](../../levels/05-session-and-control.md)、[第 6 关](../../levels/06-context-and-compaction.md)、[第 7 关](../../levels/07-skills-and-resources.md)、[第 8 关](../../levels/08-long-term-memory.md)，以及 `apps/web/src/levels/session/` 下各关的 `copy.ts`。
 

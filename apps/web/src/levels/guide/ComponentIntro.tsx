@@ -15,13 +15,13 @@ export interface IntroPorts {
   readonly outputs: readonly { name: string; control?: boolean }[];
 }
 
-/** 画在画布上的关（第 1–5 关）：画布上看得见的端口，去掉每个组件都有的“进入”“继续”，再去掉这一关还没教的。 */
+/** 画在画布上的关（第 1–8 关）：画布上看得见的端口，去掉每个组件都有的“进入”“继续”，再去掉这一关还没教的。 */
 export function teachingIntroPorts(kind: string, level: number): IntroPorts {
   const ports = CANVAS_COMPONENTS.find(item => item.kind === kind)?.ports.filter(port => port.name !== 'enter' && port.name !== 'next' && portTaught(kind, port, level)) ?? [];
   const pick = (direction: 'input' | 'output') => ports.filter(port => port.direction === direction).map(port => ({ name: port.name, control: port.type === 'control' }));
   return { inputs: pick('input'), outputs: pick('output') };
 }
-/** 还用老接线页的会话关（第 6 关起）：能力定义里的数据端口，加上“继续”以外的出口。 */
+/** 还用老接线页的会话关（第 9 关起）：能力定义里的数据端口，加上“继续”以外的出口。 */
 export function sessionIntroPorts(definitions: readonly { id: string; inputs: readonly { name: string }[]; outputs: readonly { name: string }[]; exits: readonly string[] }[], kind: string): IntroPorts {
   const definition = definitions.find(item => item.id === kind);
   return {

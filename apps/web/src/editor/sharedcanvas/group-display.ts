@@ -14,6 +14,8 @@ const FRAME_TOP = 38;
 export const FRAME_TAB = 38;
 /** 收起的组卡片在画布上的标识。不进方案，只在画面里用。 */
 export const groupCardId = (groupId: string) => `group:${groupId}`;
+/** 这一步要接的口：不写 direction 的是收数据的口，写了的是往外给的口。 */
+export interface OpenedEnd { readonly nodeId: string; readonly port: string; readonly direction?: 'output' }
 export interface GroupCardPort extends GroupPort { readonly name: string; readonly type: CanvasPort['type'] }
 export interface GroupCard { readonly id: string; readonly group: EditorGroup; readonly position: CanvasPoint; readonly geometry: NodeGeometry; readonly ports: readonly GroupCardPort[] }
 export interface GroupFrame { readonly group: EditorGroup; readonly x: number; readonly y: number; readonly width: number; readonly height: number }
@@ -58,9 +60,9 @@ export function cardOrigin(nodeIds: readonly string[], positions: CanvasEditorSt
 /**
  * label 给出卡片上一个口的字：“组件 · 端口”。只认 editorState.groups 里成员都还在的组。
  * 没有组时原样返回，画布和以前一模一样。
- * opened 是这一步要接、还没有线穿过边界的收数据的口：收在组里也要在卡片上露出来，不用展开。
+ * opened 是这一步要接、还没有线穿过边界的口：收在组里也要在卡片上露出来，不用展开。不写 direction 的是收数据的口。
  */
-export function groupDisplay(graph: CanvasGraph, editor: Pick<CanvasEditorState, 'positions' | 'edgeCurves' | 'groups'>, projection: GeometryMap, zoom: number, label: (nodeId: string, port: string) => string, opened: readonly { readonly nodeId: string; readonly port: string }[] = []): GroupDisplay {
+export function groupDisplay(graph: CanvasGraph, editor: Pick<CanvasEditorState, 'positions' | 'edgeCurves' | 'groups'>, projection: GeometryMap, zoom: number, label: (nodeId: string, port: string) => string, opened: readonly OpenedEnd[] = []): GroupDisplay {
   const ids = new Set(graph.nodes.map(node => node.id));
   const groups = (editor.groups ?? []).filter(group => group.nodeIds.filter(id => ids.has(id)).length >= 2).map(group => ({ ...group, nodeIds: group.nodeIds.filter(id => ids.has(id)) }));
   if (!groups.length) return { graph, projection, editor, cards: [], frames: [], hidden: new Set(), cardOf: new Map(), rerouted: new Set() };
@@ -74,7 +76,7 @@ export function groupDisplay(graph: CanvasGraph, editor: Pick<CanvasEditorState,
       continue;
     }
     const id = groupCardId(group.id), { inputs, outputs } = boundaryPorts(group, links), used = new Set<string>();
-    for (const port of opened) if (group.nodeIds.includes(port.nodeId) && !inputs.some(item => item.nodeId === port.nodeId && item.port === port.port)) inputs.push({ nodeId: port.nodeId, port: port.port, direction: 'input', control: false });
+    for (const { nodeId, port, direction = 'input' } of opened) { const side = direction === 'input' ? inputs : outputs; if (group.nodeIds.includes(nodeId) && !side.some(item => item.nodeId === nodeId && item.port === port)) side.push({ nodeId, port, direction, control: false }); }
     const ports = [...inputs, ...outputs].map(port => {
       const base = label(port.nodeId, port.port);
       let name = base, index = 2;

@@ -6,6 +6,7 @@ import type { QuantityLimits } from '../../../../../packages/capabilities/src';
 import type { Port } from '../loop/adapter';
 import type { WiringScope } from '../session/adapter';
 import { projectNodes } from '../sharedcanvas/geometry';
+import type { OpenedEnd } from '../sharedcanvas/group-display';
 import { arrangeCanvas, availablePosition, FLOW_GAP } from '../sharedcanvas/layout';
 import { preservedCanvasFromSession } from '../sharedcanvas/session-adapter';
 import { foldSession } from './fold';
@@ -21,7 +22,7 @@ export function broughtCards(solution: DraftSolution, editor: Pick<EditorState, 
   return graph.nodes.filter(node => node.kind === 'round.append' ? [...first.values()].includes(node.id) : !node.kind.startsWith('session.') && limits[node.kind] === undefined).map(node => node.id);
 }
 /** 写回时照它核对：执行线都能接，带来的组件收数据的口只有 opened 里的能改，能加能删的只有这一关的几种。 */
-export function canvasScope(solution: DraftSolution, definitions: readonly CapabilityDefinition[], limits: QuantityLimits, brought: readonly string[], opened: readonly { readonly nodeId: string; readonly port: string }[]): WiringScope {
+export function canvasScope(solution: DraftSolution, definitions: readonly CapabilityDefinition[], limits: QuantityLimits, brought: readonly string[], opened: readonly OpenedEnd[]): WiringScope {
   const nodes = solution.agents[0]!.flow.nodes, drawn = new Set(foldSession(solution).nodes.map(node => node.id)), owner = (id: string) => drawn.has(id) ? id : id.slice(0, id.lastIndexOf('/'));
   const editablePorts = nodes.flatMap((node): Port[] => {
     const definition = definitions.find(item => item.id === node.kind && item.version === node.version), inner = !drawn.has(node.id);
@@ -30,7 +31,7 @@ export function canvasScope(solution: DraftSolution, definitions: readonly Capab
     const port = (kind: Port['kind']) => (name: string): Port => ({ nodeId: node.id, kind, port: name });
     const control = isDataOnlyKind(node.kind) ? [] : [port('entry')('enter'), ...(inner ? [] : definition.exits.map(port('exit')))];
     const free = !brought.includes(owner(node.id));
-    return [...control, ...definition.outputs.map(item => port('output')(item.name)), ...definition.inputs.filter(item => free || opened.some(end => end.nodeId === node.id && end.port === item.name)).map(item => port('input')(item.name))];
+    return [...control, ...definition.outputs.map(item => port('output')(item.name)), ...definition.inputs.filter(item => free || opened.some(end => end.nodeId === node.id && end.port === item.name && end.direction !== 'output')).map(item => port('input')(item.name))];
   });
   return { definitions, visibleNodeIds: nodes.map(node => node.id), editablePorts, cards: { limits, brought } };
 }

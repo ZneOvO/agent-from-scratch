@@ -11,7 +11,6 @@ import { createCapabilityRegistry } from '../../capabilities/src';
 import { codingLevel, codingLimits, codingReference, codingRules, CODING_MODEL_CALLS, CODING_TOOL_TIMEOUT_MS } from './coding-level';
 import { contextFixedInput, findMainMessages } from './context-management';
 import { dispatchDraft } from './dispatch-program';
-import { MEMORY_NODE } from './memory-level';
 import { effectivePermissions } from './permission-settings';
 import { executedChangesUnder, mergedHelpers, projectRequests, testsAfterMerges } from './project-run';
 import { HELPER_EXAMPLES, placeRoster, rosterPlacement, ROSTER_NODE, withDelegateTool, withDelegateToolUse, withRosterSettings, wireRoster } from './roster-settings';
@@ -19,6 +18,7 @@ import { liftedSolution } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
 import { onlyRun } from './skills-level';
+import { systemCard } from './system-chain';
 import { YEAR_END_MATERIALS } from './year-end';
 
 const { 'matou-book': matou, 'shanjiao-book': shanjiao, 'hewan-book': hewan } = YEAR_END_MATERIALS;
@@ -77,7 +77,7 @@ export function subagentsRoundScope(solution: SolutionSpec, round: number): Sess
     return same(nodes.find(item => item.id === port.nodeId)!.inputs[ROSTER_PORT], out(ROSTER_NODE, ROSTER_PORT));
   };
   const wires = [rosterSystem, messagesSystem, ...helperInputs];
-  const focus = [nodes.some(item => item.id === MEMORY_NODE) ? MEMORY_NODE : undefined, ROSTER_NODE, messages.id, ...tools].filter((id, index, all): id is string => !!id && all.indexOf(id) === index && nodes.some(item => item.id === id));
+  const focus = [systemCard(flow, 'memory.notes')?.id, ROSTER_NODE, messages.id, ...tools].filter((id, index, all): id is string => !!id && all.indexOf(id) === index && nodes.some(item => item.id === id));
   return {
     visibleNodeIds: nodes.map(item => item.id),
     // 主流程是前几关搭好的，这一关只动记忆、名册、消息组装和 Tool Use 之间的数据线。

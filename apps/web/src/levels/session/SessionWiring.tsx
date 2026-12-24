@@ -17,6 +17,8 @@ import type { SessionLevelPage } from './page';
 import type { SessionCanvasView } from './use-session-canvas';
 import { CompactionFields, ThresholdField } from './ContextPanel';
 import type { WiringProblem } from './wiring-problems';
+import { ToolOffers } from './ToolOffers';
+import type { ToolOffer } from './ToolOffers';
 import './session-wiring.css';
 
 type CanvasWiring = NonNullable<SessionLevelPage['canvas']>;
@@ -44,6 +46,10 @@ export interface SessionWiringProps {
   onConfigureModel(nodeId: string): void;
   /** 双击改了设置，关掉的时候存。 */
   onConfigure(nodeId: string, config: NodeSpec['config']): void;
+  /** 在“工具定义”里加一个工具：工具定义和执行工具一起改，所以改的是整个方案。 */
+  onConfigureSolution(change: (solution: SolutionSpec) => SolutionSpec): void;
+  /** 双击有自己一页的那几张：打开那一页。没有页的返回 false。 */
+  onOpenPage?(kind: string): boolean;
 }
 export function SessionWiring(p: SessionWiringProps) {
   const { wiring, solution, view } = p, limits = wiring.shelf(p.shelfRound), limitsKey = JSON.stringify(limits);
@@ -68,25 +74,30 @@ export function SessionWiring(p: SessionWiringProps) {
   const problems = useMemo((): Diagnostic[] => p.problems.map(({ nodeId, message }) => ({ code: 'WIRING', source: 'configuration', severity: 'error', retryable: false, path: [], nodeId, message })), [p.problems]);
   const told = (id: string | null) => id === null ? [] : [...problems.filter(item => item.nodeId === id).map(item => item.message), ...(p.failure && p.runtime?.nodes[id]?.state === 'failed' ? [p.failure] : [])];
   const node = opened ? solution.agents[0]!.flow.nodes.find(item => item.id === opened) : undefined;
-  const inspect = (id: string) => { const kind = solution.agents[0]!.flow.nodes.find(item => item.id === id)?.kind; if (kind === 'llm.call' && !told(id).length) p.onConfigureModel(id); else setOpened(id); };
+  const inspect = (id: string) => { const kind = solution.agents[0]!.flow.nodes.find(item => item.id === id)?.kind; if (kind === 'llm.call' && !told(id).length) p.onConfigureModel(id); else if (!kind || told(id).length || !p.onOpenPage?.(kind)) setOpened(id); };
+  const offers = wiring.tools?.filter(offer => offer.from <= p.shelfRound) ?? [];
   return <div className="session-wiring"><CanvasSurroundings.Provider value={{ sideInset: p.inset }}>
     <SessionCanvas documentKey={p.documentKey} solution={solution} editorState={view.state} undoHistory={view.history} definitions={p.definitions} session={session} transactionRef={canvas}
       semanticLocked={p.locked} interactionSuspended={p.suspended} decorationVisible={p.decoration} diagnostics={problems} {...(p.runtime ? { runtime: p.runtime } : {})}
       freshKinds={p.fresh} flashKinds={p.flashKinds} onFlashed={p.onFlashed} hintWire={p.hint ?? undefined} {...(found ? { location: found } : {})} {...(p.toolbarEnd ? { toolbarEnd: p.toolbarEnd } : {})}
       onInspectNode={inspect} onChange={p.onChange} />
   </CanvasSurroundings.Provider>
-    {node && <CardDialog key={node.id} node={node} windowTokens={p.windowTokens} name={view.state.displayNames[node.id] || componentTitle(foldedKind(node.kind))} problems={told(node.id)} close={() => setOpened(null)} {...(p.locked ? {} : { save: config => p.onConfigure(node.id, config) })} {...(node.kind === 'llm.call' ? { configure: () => { setOpened(null); p.onConfigureModel(node.id); } } : {})} />}
+    {node && <CardDialog key={node.id} node={node} windowTokens={p.windowTokens} name={view.state.displayNames[node.id] || componentTitle(foldedKind(node.kind))} problems={told(node.id)} close={() => setOpened(null)} {...(p.locked ? {} : { save: config => p.onConfigure(node.id, config) })} {...(node.kind === 'llm.call' ? { configure: () => { setOpened(null); p.onConfigureModel(node.id); } } : {})}
+      {...(node.kind === 'tools.define' && offers.length ? { offers, solution, change: p.locked ? null : p.onConfigureSolution } : {})} />}
   </div>;
 }
 /** 方案里的几块，画布上叫什么种类。 */
 const foldedKind = (kind: string) => kind === 'history.read' ? 'history.loop' : kind === 'finish' ? 'output' : kind;
 /** 双击一张卡：哪里不对，它是干什么的，里面写了什么。能改设置的几种，关掉就存；没给 save 的只能看。 */
-function CardDialog({ node, name, problems, close, configure, save, windowTokens = 0 }: { node: NodeSpec; name: string; problems: readonly string[]; close(): void; configure?(): void; save?(config: NodeSpec['config']): void; /** 这一关的窗口多大，检查用量那张要用。 */ windowTokens?: number }) {
-  const [config, setConfig] = useState(node.config), changed = JSON.stringify(config) !== JSON.stringify(node.config), latest = useRef({ config, changed, save }); latest.current = { config, changed, save };
+function CardDialog({ node, name, problems, close, configure, save, windowTokens = 0, offers = [], solution, change = null }: { node: NodeSpec; name: string; /** 这个任务能加的工具，只有“工具定义”那张有。 */ offers?: readonly ToolOffer[]; solution?: SolutionSpec; change?: SessionWiringProps['onConfigureSolution'] | null; problems: readonly string[]; close(): void; configure?(): void; save?(config: NodeSpec['config']): void; /** 这一关的窗口多大，检查用量那张要用。 */ windowTokens?: number }) {
+  // 和打开时比：开着的时候加了工具，方案里的这张已经变了，不能拿旧的盖回去。
+  const [before] = useState(node.config), [config, setConfig] = useState(node.config), changed = JSON.stringify(config) !== JSON.stringify(before), latest = useRef({ config, changed, save }); latest.current = { config, changed, save };
   // 关掉就存。切到别的页、整个窗口没了，也算关掉。
   useEffect(() => () => { const { config: value, changed: dirty, save: write } = latest.current; if (dirty) write?.(value); }, []);
   const set = (patch: NodeSpec['config']) => setConfig(previous => ({ ...previous, ...patch }));
-  const kind = introPage(foldedKind(node.kind)), pair = COMPONENT_INTROS[kind]?.pair, tools = node.kind === 'tools.define' && Array.isArray(node.config.tools) ? node.config.tools : [];
+  const kind = introPage(foldedKind(node.kind)), pair = COMPONENT_INTROS[kind]?.pair, offered = new Set(offers.flatMap(offer => offer.tools.map(tool => tool.name)));
+  // 这个任务能加的，单独一块；别的是以前写好的。
+  const tools = (node.kind === 'tools.define' && Array.isArray(node.config.tools) ? node.config.tools : []).filter(tool => !offered.has((tool as { function?: { name?: string } }).function?.name ?? ''));
   return <SessionDialog title={name} close={close}>
     {problems.length > 0 && <div className="session-card-problems" role="alert"><strong>哪里不对</strong><ul>{[...new Set(problems)].map(text => <li key={text}>{text}</li>)}</ul></div>}
     {configure && <p><button type="button" className="primary" onClick={configure}>打开模型连接</button></p>}
@@ -94,6 +105,7 @@ function CardDialog({ node, name, problems, close, configure, save, windowTokens
     {node.kind === 'context.check' && <div className="compaction-fields"><ThresholdField percent={Number(config.thresholdPercent)} windowTokens={windowTokens} disabled={!save} onChange={thresholdPercent => set({ thresholdPercent })} /></div>}
     {node.kind === 'system.prompt' && <section className="session-card-text"><h3>上面写的</h3><p>{String(node.config.text ?? '')}</p></section>}
     {tools.length > 0 && <section className="session-card-text"><h3>里面写的</h3>{tools.map((tool, index) => { const { name: title, description } = (tool as { function?: { name?: string; description?: string } }).function ?? {}; return <p key={index}><strong>{title}</strong>：{description}</p>; })}</section>}
+    {offers.length > 0 && solution && <ToolOffers offers={offers} solution={solution} change={change} />}
     <ComponentIntroPage kind={kind} ports={teachingIntroPorts(kind, 5)} pairPorts={pair ? teachingIntroPorts(pair, 5) : undefined} />
   </SessionDialog>;
 }
