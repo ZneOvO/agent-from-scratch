@@ -89,13 +89,14 @@ function declarationText(item: unknown): { name: string; text: string } | null {
 }
 
 /**
- * 写死检查要查的文字：系统提示、工具说明（“派活”的说明也在里面）、帮手卡的“什么时候找它”和工牌、Skill 的正文。
+ * 写死检查要查的文字：系统提示、划分历史里的压缩要求、工具说明（“派活”的说明也在里面）、帮手卡的“什么时候找它”和工牌、Skill 的正文。
  * 门禁的规则不收。同一个工具在几处都写了，只收一次。
  */
 export function overfitSources(solution: Flowing, skills: readonly { name: string; text: string }[] = []): OverfitSource[] {
   const nodes = solution.agents[0]?.flow.nodes ?? [], sources: OverfitSource[] = [], seenTools = new Set<string>();
   const prompts = nodes.filter(node => node.kind === 'system.prompt').map(node => node.config.text).filter((text): text is string => typeof text === 'string' && text.trim() !== '');
   prompts.forEach((text, index) => sources.push({ where: prompts.length > 1 ? `系统提示 ${index + 1}` : '系统提示', text }));
+  for (const { config } of nodes.filter(node => node.kind === 'context.split')) if (typeof config.instructions === 'string' && config.instructions.trim()) sources.push({ where: '压缩要求', text: config.instructions });
   for (const node of nodes.filter(item => item.kind === 'tools.define' || item.kind === 'llm.call')) {
     for (const item of list(node.config.tools)) {
       const found = declarationText(item);

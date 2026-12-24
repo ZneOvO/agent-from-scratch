@@ -51,7 +51,7 @@ it('拿一张、删一张，都写得回去；“更新本轮上下文”加进�
   // 删掉载入会话：它给出去的那根线也没了。
   const loaded = reference(3), graph = foldSession(loaded), without = unfoldSession(loaded, { ...graph, nodes: graph.nodes.filter(node => node.id !== 'session-load'), edges: graph.edges.filter(edge => edge.from.nodeId !== 'session-load') });
   expect(flow(without).nodes.some(node => node.id === 'session-load')).toBe(false); expect(flow(without).nodes.find(node => node.id === 'compose')!.inputs.history).toBeUndefined();
-  expect(() => unfoldSession(solution, card(foldSession(solution), 'extra', 'llm.call'))).toThrow('组件箱里没有');
+  expect(() => unfoldSession(solution, card(foldSession(solution), 'extra', 'tools.execute'))).toThrow('组件箱里没有');
 });
 it('删了再撤销、拔了再接回去，方案一字不差：做好的作品不会因此作废', () => {
   let solution = unfoldSession(reference(4), card(foldSession(reference(4)), 'session-save-spare', 'session.save'));

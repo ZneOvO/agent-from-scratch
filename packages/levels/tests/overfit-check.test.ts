@@ -1,7 +1,7 @@
 // 第十一关接线页的“写死检查”：只在本站或老街站成立的话找得出来，说清在哪、为什么；每次都一样的话、门禁、交付题的写法不报。细案第八节。
 import { describe, expect, it } from 'vitest';
 import type { SolutionSpec } from '@agent-learning/contracts';
-import { ANNIVERSARY_SETS, codingDefinition, codingReference, contextManagementDefinition, importBuildLoopToSession, memoryDefinition, overfitCheck, overfitSources, overfitSummary, sessionControlDefinition, skillsDefinition, withPermissionSettings } from '../src';
+import { ANNIVERSARY_SETS, codingDefinition, codingReference, COMPACTION_INSTRUCTIONS, contextManagementDefinition, importBuildLoopToSession, memoryDefinition, overfitCheck, overfitSources, overfitSummary, sessionControlDefinition, skillsDefinition, withPermissionSettings } from '../src';
 import { HELPER_EXAMPLES, withDelegateTool, withDelegateToolUse, withRosterSettings, wireRoster } from '../src/roster-settings';
 import { lastRound } from '../src/session-level';
 import type { SessionLevelDefinition } from '../src/session-level';
@@ -53,14 +53,14 @@ function carried(): SolutionSpec {
 }
 
 describe('写死检查从方案里收哪些文字', () => {
-  it('系统提示、工具说明（派活也在内）、帮手卡的“什么时候找它”和工牌、Skill 正文；门禁的规则不收', () => {
+  it('系统提示、压缩要求、工具说明（派活也在内）、帮手卡的“什么时候找它”和工牌、Skill 正文；门禁的规则不收', () => {
     const solution = carried(), prompt = solution.agents[0]!.flow.nodes.find(node => node.kind === 'system.prompt')!;
     prompt.config.text = `${String(prompt.config.text)}\n12 月 28 日是周年庆。`;
     const guarded = withPermissionSettings(solution, { mode: 'autoEdit', rules: [{ kinds: ['edit', 'delete'], path: 'README.md', effect: 'deny' }] });
     const sources = overfitSources(guarded, [{ name: '改动记录', text: '开头写“- ”。' }]);
     const places = sources.map(item => item.where);
-    // 方案里有两个系统提示：她的工牌，和压缩时写摘要用的那个。
-    expect(places).toEqual(expect.arrayContaining(['系统提示 1', '系统提示 2']));
+    // 系统提示只有她的工牌；写摘要照的是“划分历史”里的压缩要求。
+    expect(places).toEqual(expect.arrayContaining(['系统提示', '压缩要求'])); expect(sources.find(item => item.where === '压缩要求')!.text).toBe(COMPACTION_INSTRUCTIONS);
     expect(places).toContain('工具说明「delegate」');
     expect(places.filter(where => where.startsWith('工具说明')).length).toBe(new Set(places.filter(where => where.startsWith('工具说明'))).size);
     expect(places).toEqual(expect.arrayContaining(['帮手「修保管费的」的“什么时候找它”', '帮手「修周报的」的工牌', 'Skill「改动记录」']));
