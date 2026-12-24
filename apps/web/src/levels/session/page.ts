@@ -17,6 +17,7 @@ import type { SessionControlState } from '../../local-backend/session-control';
 import type { ReactionKey, SceneKey } from '../../story';
 import type { Trial } from '../guide/trials';
 import type { SessionGuideNow, SessionPage, SessionRunRef, SessionSight } from './guide';
+import type { ChatRules } from './page/chat-items';
 import type { SessionOutput } from './presentation';
 
 /** 一轮的名字和要做的事。有任务表、接线页是画布的关（第五关）只写这几样，别的都在引导里。 */
@@ -159,6 +160,12 @@ export interface AnniversaryLesson {
   /** 这一轮评测算不算毕业了（演示里 test 的也算，只是不记通关）。 */
   graduated(round: AnniversaryRound | null, demo: boolean): boolean;
 }
+/** 对话里的作品卡：title 是标题，Body 是标题底下那些。认不认得出来看 work.parses。 */
+export interface SessionChatRules extends ChatRules {
+  readonly card?: { title(raw: string): string | null; readonly Body: ComponentType<{ raw: string }> };
+}
+/** 会话页右边一栏的几样：上下文、这次动了什么（第九关起）、帮手（第十关起）、判定（第十一关）。 */
+export type SessionSideTab = 'context' | 'changes' | 'helpers' | 'verdict';
 /** 有剧情的关卡才有。台词在 src/story，这里只说什么时候放哪一句。 */
 export interface LevelStory { readonly opening: SceneKey; readonly closing: SceneKey; reaction(progress: SessionProgress): ReactionKey | null }
 export interface SessionLevelPage {
@@ -190,6 +197,10 @@ export interface SessionLevelPage {
     read(archive: SessionArchive): SessionWork[];
     readonly View: ComponentType<{ value: SessionWork; preferred?: boolean }>;
   };
+  /** 会话页的对话怎么画：您的话里哪一截是格式要求，她写的哪些是作品。不写就都当普通的话。 */
+  readonly chat?: SessionChatRules;
+  /** 会话页右边一栏有哪几样，第一样先看到。不写就没有这一栏（第五关）。 */
+  readonly side?: readonly SessionSideTab[];
   readonly context?: ContextLesson;
   readonly skills?: SkillLesson;
   readonly memory?: MemoryLesson;

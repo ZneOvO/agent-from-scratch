@@ -13,6 +13,7 @@ export const levelNinePage: SessionLevelPage = {
   tutorialTopics: { 1: 'coding-read', 2: 'coding-edit', 3: 'coding-deny', 4: 'coding-ask', 5: 'coding-delivery' },
   inherited: '这是你第八关通过的方案，带着读网页、读手册、记小本子的工具，没有带上第八关的对话。',
   works: { read: readCodingWorks, View: CodingWorkView },
+  side: ['changes', 'context'],
   project: { drafts: TASK_DRAFTS, restorePrompt: RESTORE_PROMPT, permissionsFromRound: 3, Settings: ProjectToolsSettings, CompareExtra: CodingCompareExtra },
   story: { opening: 'level-09/opening', closing: 'level-09/closing', reaction },
   rewards: ['编程工具与门禁'],

@@ -19,6 +19,7 @@ export const levelEightPage: SessionLevelPage = {
   tutorialTopics: { 1: 'memory-gap', 2: 'memory-write', 3: 'memory-context', 4: 'memory-revise' },
   inherited: '这是你第七关通过的方案，带着 Skill 可用列表，没有带上第七关的对话。',
   works: { read: readLetters, View: LetterView },
+  side: ['context'],
   memory: { toolsOfRound: memoryToolsOfRound, Compare: MemoryComparison },
   story: { opening: 'level-08/opening', closing: 'level-08/closing', reaction },
   nextStep,

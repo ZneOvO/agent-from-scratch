@@ -2,12 +2,12 @@
 // Skill 页、设置里的 read_skill 和对照表在 ../SkillPanel.tsx。
 import type { SessionArchive } from '@agent-learning/contracts';
 import { EXAMPLE_SKILLS } from '../../../../../../packages/levels/src/example-skills';
-import { PARCELS_FAQ_PROMPT } from '../../../../../../packages/levels/src/parcels-faq';
+import { PARCELS_FAQ_PROMPT, parseParcelsFaq } from '../../../../../../packages/levels/src/parcels-faq';
 import { onlyRun, skillsDefinition, SKILLS_INPUTS } from '../../../../../../packages/levels/src/skills-level';
 import type { SessionLevelPage, SessionWork } from '../page';
 import { sessionOutputs } from '../presentation';
 import { FAQ_FORMAT, GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
-import { FaqView } from './Faq';
+import { FaqBody, faqTitle, FaqView, readNoticeCard } from './Faq';
 import { isFaq, nextStep, reaction } from './progress';
 
 const usedInput = (archive: SessionArchive, runId: string, text: string) => archive.inputs.some(input => input.consumedByRunId === runId && input.text.trim() === text);
@@ -28,6 +28,8 @@ export const levelSevenPage: SessionLevelPage = {
   inherited: '这是你第六关通过的方案，没有带上第六关的对话。',
   format: { fromRound: 3, title: '问答的格式', summary: FAQ_FORMAT, detail: () => EXAMPLE_SKILLS.find(item => item.name === 'faq-card')!.file },
   works: { read: readFaqs, View: FaqView },
+  chat: { work: { name: '问答', parses: raw => { const faq = parseParcelsFaq(raw); return faq.ok && faq.value.kind === 'faq'; } }, card: { title: faqTitle, Body: FaqBody }, notice: readNoticeCard },
+  side: ['context'],
   skills: { examples: EXAMPLE_SKILLS, readFromRound: 2, compareRound: 3, compare: [{ title: '糖糖的告示', find: latest(SKILLS_INPUTS.notice, false) }, { title: '周老师的问答', find: latest(PARCELS_FAQ_PROMPT, true) }] },
   story: { opening: 'level-07/opening', closing: 'level-07/closing', reaction },
   nextStep,

@@ -4,8 +4,9 @@ import { sessionControlDefinition, sessionOpenedPorts, sessionShelf } from '../.
 import type { SessionRound } from '../../../../../../packages/levels/src/session-control';
 import type { SessionArchive } from '@agent-learning/contracts';
 import type { SessionLevelPage, SessionWork } from '../page';
+import { cutAt } from '../page/chat-items';
 import { sessionOutputs } from '../presentation';
-import { SessionArtifact } from './Artifact';
+import { ArtifactBody, artifactTitle, SessionArtifact } from './Artifact';
 import { FORMAT_SUMMARY, GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
 import { reaction } from './progress';
 
@@ -24,6 +25,10 @@ export const levelFivePage: SessionLevelPage = {
   inherited: '这是你第四关通过的方案，没有带上第四关的对话。',
   format: { fromRound: 4, title: '小测的格式', summary: FORMAT_SUMMARY, detail: topic => sessionArtifactFormat(topic === 'timetable' ? 'timetable' : 'mailing') },
   works: { read: readArtifacts, View: SessionArtifact },
+  chat: {
+    formatOf: cutAt('最终交付 kind="exercise"', 'kind="self-test"', '输出完整纯 JSON 对象'), countsUnsaved: true,
+    work: { name: '卷子', parses: raw => parseSessionArtifact(raw).ok }, card: { title: artifactTitle, Body: ArtifactBody },
+  },
   rewards: ['会话与运行控制'], madeIn: '任务 5',
   story: { opening: 'level-05/opening', closing: 'level-05/closing', reaction },
 };

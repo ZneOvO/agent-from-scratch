@@ -25,6 +25,7 @@ export const levelElevenPage: SessionLevelPage = {
   inherited: '这是你第十关通过的方案，带着小本子、改程序的工具和三张帮手卡，没有带上第十关的对话。',
   // 交付不看会话里的作品（交付页走评测）。
   works: { read: () => [], View: () => null },
+  side: ['verdict', 'helpers', 'changes', 'context'],
   // 导入和任务 1–4 都从练习那份项目开始，项目页换成三个样子，不问“恢复底稿再跑”。
   project: {
     drafts: ['draft-3', 'draft-3', 'draft-3', 'draft-3', 'draft-3'], restorePrompt: [false, false, false, false, false], permissionsFromRound: 1,

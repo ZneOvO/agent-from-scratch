@@ -8,6 +8,11 @@ import type { ToolGroup, ToolLine } from './tool-lines';
 
 /** 一段话分成两半：话，和写给她的格式要求。两半接起来就是原来的整段。 */
 export type FormatOf = (text: string) => readonly [words: string, format: string];
+/** 从这几句里最先出现的一句起，后面都是格式要求。一句都没有就全是话。 */
+export const cutAt = (...marks: readonly string[]): FormatOf => text => {
+  const at = Math.min(...marks.map(mark => { const found = text.indexOf(mark); return found < 0 ? text.length : found; }));
+  return [text.slice(0, at), text.slice(at)];
+};
 /** 她交的作品怎么认、怎么叫。没有固定格式的关没有。 */
 export interface WorkReading { /** “卷子”“公告”“问答”。 */ readonly name: string; parses(raw: string): boolean }
 export interface ChatRules {

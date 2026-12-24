@@ -19,6 +19,7 @@ export const levelTenPage: SessionLevelPage = {
   tutorialTopics: { 1: 'subagents-hire', 2: 'subagents-together', 3: 'subagents-failed', 4: 'subagents-split', 5: 'subagents-delivery' },
   inherited: '这是你第九关通过的方案，带着读网页、读手册、记小本子和改程序的工具，没有带上第九关的对话。',
   works: { read: readSubagentsWorks, View: SubagentsWorkView },
+  side: ['helpers', 'changes', 'context'],
   project: { drafts: TASK_DRAFTS, restorePrompt: RESTORE_PROMPT, permissionsFromRound: 1, Settings: SubagentsSettings, CompareExtra: SubagentsCompareExtra },
   // “填入示例”：导入和任务 1–3 给「读书的」，任务 4、5 再加两张改程序的卡（任务从 1 数，导入也算）。
   helpers: { fromRound: 1, examples: [[reader], [reader], [reader], [reader], [reader, fees, report], [reader, fees, report]] },
