@@ -22,6 +22,10 @@ it('上一次没用上的，再跑时还是没用上：不写成等她看、排�
   // 上一次是停下的，排着的照旧说要您点开始。
   expect(rows(archive([input('旧的下一件', 'followUp', 'paused')], [{ runId: 'r1', status: 'cancelled', createdAt: '1' }]), 'r2')).toEqual(['旧的下一件/停了，要您点开始/改撤回']);
 });
+it('另一个标签页正在跑：排着的、等她看的，照正在跑的说', () => {
+  const value = archive([input('下一件', 'followUp', 'pending'), input('补充', 'supplement', 'pending', { sequence: 2, runId: 'r1' })], [{ runId: 'r1', status: 'running', createdAt: '1' }]);
+  expect(rows(value)).toEqual(['下一件/排队中/改撤回', '补充/补充，等她看/改撤回']);
+});
 it('看到了、没递给她的补充，只说最近那一次的', () => {
   const lost = (id: string, runId: string) => input(id, 'supplement', 'consumed', { consumedByRunId: runId }), reports = [{ runId: 'r1', status: 'completed', createdAt: '1' }, { runId: 'r2', status: 'completed', createdAt: '2' }];
   expect(rows(archive([lost('旧', 'r1'), lost('新', 'r2'), input('递到了', 'supplement', 'consumed', { consumedByRunId: 'r2', effectiveCallId: 'c' })], reports))).toEqual(['新/补充，看到了，没递给她/']);

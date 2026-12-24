@@ -112,6 +112,24 @@ describe('一条一条', () => {
     expect(items[0]).toMatchObject({ wiring: 'canvas/round', cancelled: false }); expect(items[2]).toMatchObject({ wiring: null });
     expect(items.at(-1)).toMatchObject({ kind: 'end', runId: 'run4', unsaved: 1 }); expect(chatItems(value).at(-1)).toMatchObject({ unsaved: 0 });
   });
+  it('还在跑的（另一个标签页里），不说没跑完，也没有末尾那行', () => {
+    const [a, readA] = page('a', '寄信须知'), value = (status: string) => archive({ inputs: [input('i1', '出练习', { consumedByRunId: 'run1' })], history: { groups: [group('g1', 'run1', [{ role: 'user', content: '出练习' }, asks(a), readA], ['i1'])] }, reports: [report('run1', status, ['call-g1'])] });
+    for (const status of ['queued', 'running']) expect(said(chatItems(value(status)))).toEqual(['您：出练习', '·读了《寄信须知》']);
+  });
+  it('第一次叫她就失败的那次：一段都没存下，您说的那句照样在，能填回框里', () => {
+    const value = archive({
+      inputs: [input('i1', '出一份练习。输出完整纯 JSON 对象。', { consumedByRunId: 'run1', effectiveCallId: 'x' }), input('i2', '再试一次', { sequence: 2, consumedByRunId: 'run2', effectiveCallId: 'y' }), input('i3', '没递到的补充', { kind: 'supplement', sequence: 3, consumedByRunId: 'run2' }), input('i4', '别的事', { sequence: 4, consumedByRunId: 'run3' })],
+      history: { groups: [group('g3', 'run3', [{ role: 'user', content: '别的事' }, { role: 'assistant', content: '好' }], ['i4'])] },
+      reports: [report('run1', 'failed', ['x']), report('run2', 'cancelled', ['y']), report('run3', 'failed', ['call-g3'])],
+    });
+    const items = chatItems(value, { formatOf }), mine = items.flatMap(item => item.kind === 'user' ? [item] : []);
+    expect(said(items).filter(line => !line.startsWith('停：'))).toEqual(['您：出一份练习。', '叫了 1 次', '您：再试一次', '叫了 1 次', '您：别的事', '她：好', '叫了 1 次']);
+    // 填回去的是整段，带着格式；存下了的不用填。
+    expect(mine.map(item => item.refill)).toEqual(['出一份练习。输出完整纯 JSON 对象。', '再试一次', undefined]); expect(mine[0]).toMatchObject({ format: '输出完整纯 JSON 对象。' });
+  });
+  it('跑完了、一段都没存下的，您的话不重画：刷新以后本来就没有', () => {
+    expect(said(chatItems(archive({ inputs: [input('i1', '整理笔记', { consumedByRunId: 'run1' })], reports: [report('run1', 'completed', ['c1'])] })))).toEqual(['叫了 1 次']);
+  });
   it('一段都没存下的运行，照开始的时间排在有对话的中间', () => {
     const value = archive({
       history: { groups: [group('g1', 'run1', [{ role: 'assistant', content: '一' }]), group('g3', 'run3', [{ role: 'assistant', content: '三' }]), group('g9', 'run9', [{ role: 'assistant', content: '正在跑' }])] },

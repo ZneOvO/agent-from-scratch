@@ -43,6 +43,15 @@ describe('三栏的会话页', () => {
     hold.release(); await ended(2); await waitFor(() => expect(document.querySelectorAll('.session-waiting-row')).toHaveLength(0)); expect(chat()).toMatch(/整理一份笔记.*只留四道题.*再出一份自测卷/s); await waitFor(() => expect(box()).toBeTruthy()); expect(failure()).toBeNull();
   }, 30_000);
 
+  it('第一次叫她就失败：您说的那句一直在，刷新、再跑都在；点一下填回框里，框里原来写着的能换回来', async () => {
+    const { run, write, box, ended, page: fixture } = await open(at(2), 2, { steps: [{ status: 401 }, { text: '答' }] }); write('整理一份笔记'); await run(); await ended(1); await waitFor(() => expect(failure()).toContain('这次没跑完'));
+    expect(chat()).toMatch(/^整理一份笔记填回输入框这次没跑完/); expect(document.querySelectorAll('.chat-mine')).toHaveLength(1);
+    // 和刷新一样：重新读一遍存档，最近那次运行也不在手边了。
+    await act(async () => { await fixture.control.recover(); }); await waitFor(() => expect(chat()).toMatch(/^整理一份笔记/));
+    write('换一件事'); await press('填回输入框'); expect(box().value).toBe('整理一份笔记'); expect(document.activeElement).toBe(box()); fireEvent.click(screen.getByRole('button', { name: '换回我写的' })); expect(box().value).toBe('换一件事');
+    await run(); await ended(2); await waitFor(() => expect(chat()).toMatch(/^整理一份笔记填回输入框这次没跑完.*换一件事.*答/s)); expect(document.querySelectorAll('.chat-mine')).toHaveLength(2);
+  }, 30_000);
+
   it('跑过以后换了方案：“看这次走了哪几张”打开的是那次的方案，只能看；能回到现在的', async () => {
     const { run, write, ended } = await open(at(2), 2, { steps: [{ text: '答' }] }); write('整理一份笔记'); await run(); await ended(1); await waitFor(() => expect(chat()).toContain('答'));
     // 改一处设置，这次的方案就不是现在的了。

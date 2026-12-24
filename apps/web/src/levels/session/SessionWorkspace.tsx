@@ -190,8 +190,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const [configuration, setConfiguration] = useState<StartConfiguration | null>(null), [checked, setChecked] = useState<CompileResult>(), [faults, setFaults] = useState<readonly WiringProblem[]>([]);
   const [actionFeedback, setActionFeedback] = useState<SessionFeedback | null>(null);
   const [dialog, setDialog] = useState<'create' | 'rename' | 'delete' | 'deliver' | null>(null), [name, setName] = useState(''), [topic, setTopic] = useState(definition.topics[0]!.id);
-  /** 填示例文字时换掉的、学习者自己写的字。留着，能换回去。 */
-  const [replaced, setReplaced] = useState<Record<string, string>>({});
+  /** 框里换上了别的字（示例文字、填回来的那句），换掉的是学习者自己写的 mine。框里还是换上去的那段 put 时，能换回去。 */
+  const [replaced, setReplaced] = useState<Record<string, { mine: string; put: string }>>({});
   const [texts, setTexts] = useState<Record<string, Partial<Record<InputKind, string>>>>({});
   // 演示里回放得很快，来不及手动发补充，所以默认勾上“自动补充”“自动排队”，框里也先填好示例文字。
   const demo = useDemo();
@@ -239,15 +239,16 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const text = (kind: InputKind) => texts[inputScope]?.[kind] ?? (demo?.active ? demoText(kind) : '');
   const changeText = (kind: InputKind, value: string) => { if (!tutorialBlockedRef.current) setTexts(previous => ({ ...previous, [inputScope]: { ...previous[inputScope], [kind]: value } })); };
   const clearAccepted = (sessionId: string, kind: InputKind, sent: string) => { const key = `${sessionId}:${round}`; setTexts(previous => previous[key]?.[kind] !== undefined && previous[key]?.[kind] !== sent ? previous : followsProgress ? { ...previous, [key]: {} } : ({ ...previous, [key]: { ...previous[key], [kind]: '' } })); };
-  /** 示例文字点一次就填进去，能接着改。框里原来写着别的，先留着。 */
-  const fillSample = (kind: InputKind) => {
+  /** 往框里换上一段：示例文字，或者那次没跑成的话。能接着改。框里原来写着别的，先留着。 */
+  const putText = (kind: InputKind, put: string) => {
     if (tutorialBlockedRef.current) return;
     const mine = text(kind), key = `${inputScope}:${kind}`;
-    if (mine !== presets[kind]) setReplaced(({ [key]: _old, ...rest }) => mine.trim() ? { ...rest, [key]: mine } : rest);
-    changeText(kind, presets[kind]);
+    if (mine !== put) setReplaced(({ [key]: _old, ...rest }) => mine.trim() ? { ...rest, [key]: { mine, put } } : rest);
+    changeText(kind, put);
   };
-  const restoreMine = (kind: InputKind) => { const key = `${inputScope}:${kind}`, mine = replaced[key]; if (mine === undefined) return; changeText(kind, mine); setReplaced(({ [key]: _old, ...rest }) => rest); };
-  const composerText = (kind: InputKind): ComposerText => ({ value: text(kind), change: value => changeText(kind, value), sample: presets[kind] ? () => fillSample(kind) : undefined, restore: replaced[`${inputScope}:${kind}`] !== undefined && text(kind) === presets[kind] ? () => restoreMine(kind) : undefined });
+  const fillSample = (kind: InputKind) => putText(kind, presets[kind]);
+  const restoreMine = (kind: InputKind) => { const key = `${inputScope}:${kind}`, old = replaced[key]; if (!old) return; changeText(kind, old.mine); setReplaced(({ [key]: _old, ...rest }) => rest); };
+  const composerText = (kind: InputKind): ComposerText => ({ value: text(kind), change: value => changeText(kind, value), sample: presets[kind] ? () => fillSample(kind) : undefined, restore: replaced[`${inputScope}:${kind}`]?.put === text(kind) ? () => restoreMine(kind) : undefined });
   /** “开始运行”会接着跑的那一条。 */
   const kept = keptInput(selected, text('initial'));
   // 没接模型跑不了：按钮灰着，就在这一页打开设置。测试里没有平台会话，不用接。
@@ -955,7 +956,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       {!selected ? <div className="empty session-none"><h3>{words.noSession.title}</h3><p>{words.noSession.body}</p></div> : <>
         <header className="session-talk-head"><h3>{selected.session.name}</h3>{side.tab && <SideOpenButton tab={side.tab} open={sideOpen} toggle={() => setSideOpen(!sideOpen)} />}<button type="button" className="chat-link" disabled={tutorialBlocked || activeSelected} onClick={() => { setName(selected.session.name); setDialog('rename'); }}>改名</button><button type="button" className="chat-link" disabled={tutorialBlocked || activeSelected} onClick={() => setDialog('delete')}>删除</button></header>
         {selected.history.unverifiableGroupIds.length > 0 && <p role="alert" className="session-talk-note">有几段对话的资料来源查不到了。可以照常阅读，做作品时请让模型重新读网页。</p>}
-        <SessionChat key={selectedId} archive={selected} rules={chatRules} chat={page.chat} name={herName} run={chatRun} onRequests={setAsked} path={runPath} />
+        <SessionChat key={selectedId} archive={selected} rules={chatRules} chat={page.chat} name={herName} run={chatRun} onRequests={setAsked} path={runPath} onRefill={tutorialBlocked || state.otherTab || activeSelected ? null : words => { putText('initial', words); document.querySelector<HTMLTextAreaElement>('.session-write textarea')?.focus(); }} />
         {question && askingHere && <PermissionCard question={question} onAnswer={answerQuestion} busy={tutorialBlocked} />}
         {composer()}</>}
     </section>
