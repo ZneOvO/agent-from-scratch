@@ -1,7 +1,7 @@
 // 会话页的对话：存档 → 一条一条。每种东西写成什么话，都在这里守着。
 import { describe, expect, it } from 'vitest';
 import type { Message, SessionArchive } from '@agent-learning/contracts';
-import { chatItems, firstWords, liveWords, saidBody, unsavedItems } from './chat-items';
+import { chatItems, firstWords, liveWords, runningItems, saidBody, unsavedItems } from './chat-items';
 import type { ChatItem, ChatRules } from './chat-items';
 import { groupTools, plainRows, testsSaid, toolLine } from './tool-lines';
 
@@ -134,6 +134,12 @@ describe('她说的一段画成什么', () => {
     expect(liveWords(value, 'run1', calls, rules)).toMatchObject({ callId: 'call-2', text: '', writing: '问答' }); expect(liveWords(value, 'run1', calls.slice(0, 1), rules)).toBeNull();
     expect(liveWords(value, 'run1', [{ identity: 'run1/a/call-3', text: '昨晚的事', reasoning: '' }], rules)).toMatchObject({ text: '昨晚的事', writing: null }); expect(liveWords(value, 'run2', calls, rules)).toBeNull();
   });
+});
+
+it('正在跑：她拿走了、还没存进会话的话先画出来；补充要递给过她才算，只读了没递的留在等着的那一排', () => {
+  const inputs = [input('i1', '整理笔记', { consumedByRunId: 'run1' }), input('i2', '只留四道', { kind: 'supplement', sequence: 2, consumedByRunId: 'run1', effectiveCallId: 'c2' }), input('i3', '还没递', { kind: 'supplement', sequence: 3, consumedByRunId: 'run1' }), input('i4', '别的运行', { sequence: 4, consumedByRunId: 'run2' })];
+  expect(runningItems(archive({ inputs }), 'run1').map(item => item.kind === 'user' && item.text)).toEqual(['整理笔记', '只留四道']);
+  expect(runningItems(archive({ inputs, history: { groups: [group('g', 'run1', [{ role: 'user', content: '整理笔记' }], ['i1'])] } }), 'run1').map(item => item.id)).toEqual(['unsaved/i2']);
 });
 
 describe('跑完了但没存下', () => {
