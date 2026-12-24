@@ -52,8 +52,8 @@ const PREPARES: readonly string[] = ['input.current', 'input.history', 'system.p
 const AFTER_TOOLS: readonly string[] = ['round.append', 'session.save', 'session.readSupplements'], AFTER_ANSWER: readonly string[] = [...AFTER_TOOLS, 'session.nextTask'];
 const PERMISSIONS = PERMISSION_COMPONENT.kind;
 
-/** main：平时答话的 LLM Call。said：记模型说的话的“更新本轮上下文”。idle：还没接到该在的地方。 */
-type Role = { readonly module: ModuleKind; readonly loose: boolean } | 'main' | 'said' | 'idle' | 'trunk';
+/** main：平时答话的 LLM Call。said：记模型说的话的“更新本轮上下文”。idle：还没接到该在的地方。as 是哪一类，见 ModuleParts。 */
+type Role = { readonly module: ModuleKind; readonly as: keyof ModuleParts } | 'main' | 'said' | 'idle' | 'trunk';
 type Roles = ReadonlyMap<string, Role>;
 
 /** “更新本轮上下文”加的是哪一样：接在它“新增内容”上的那个口。 */
@@ -80,30 +80,37 @@ function callsOf(graph: CanvasGraph, kind: ReadonlyMap<string, string>): { main:
   if (!summary.length && rest.length === 1 && graph.nodes.some(node => ['context.split', 'context.update'].includes(node.kind))) summary.push(rest.shift()!);
   return { main: [...main, ...rest], summary };
 }
-/** 每张卡算哪个模块的，或者为什么不算。loose：算是能算，可还没有线，不选也行。 */
-function rolesOf(graph: CanvasGraph): Roles {
+/** 一个模块只用得着一张的，画布上放了好几张：有接着线的，空着的都是多放的；都空着，留选中的那张，没选就留第一张。 */
+function copiesOf(graph: CanvasGraph, ids: readonly string[], picked: readonly string[]): readonly string[] {
+  const blank = ids.filter(id => !graph.edges.some(edge => edge.from.nodeId === id || edge.to.nodeId === id));
+  if (blank.length < ids.length) return blank;
+  const keep = blank.find(id => picked.includes(id)) ?? blank[0];
+  return blank.filter(id => id !== keep);
+}
+/** 每张卡算哪个模块的，或者为什么不算。picked 是选中的几张，只在好几张都空着时用来挑。 */
+function rolesOf(graph: CanvasGraph, picked: readonly string[] = []): Roles {
   const kind = kinds(graph), of = new Map<string, Role>(), byKind = (...names: string[]) => graph.nodes.filter(node => names.includes(node.kind)).map(node => node.id);
-  const put = (ids: readonly string[], module: ModuleKind, loose = false) => { for (const id of ids) if (!of.has(id)) of.set(id, { module, loose }); };
+  const put = (ids: readonly string[], module: ModuleKind, as: keyof ModuleParts = 'needed') => { for (const id of ids) if (!of.has(id)) of.set(id, { module, as }); };
   const targets = (id: string) => graph.edges.filter(edge => edge.from.nodeId === id).map(edge => edge.to.nodeId);
   const calls = callsOf(graph, kind);
 
   // 上下文组装：消息组装，加上只给它备料的几样，一层一层往前找。还没接线的备料也算它的。
   const compose = byKind('messages.build').filter(id => !targets(id).some(target => calls.summary.includes(target)));
-  put(compose, 'context');
-  const upstream = (loose: boolean) => {
+  put(copiesOf(graph, compose, picked), 'context', 'copies'); put(compose, 'context');
+  const upstream = (as: keyof ModuleParts) => {
     for (let found = true; found;) {
       const next = byKind(...PREPARES).filter(id => !of.has(id) && targets(id).length > 0 && targets(id).every(target => of.has(target)));
-      put(next, 'context', loose); found = next.length > 0;
+      put(next, 'context', as); found = next.length > 0;
     }
   };
-  upstream(false);
-  if (compose.length) { put(byKind(...PREPARES).filter(id => !targets(id).length), 'context', true); upstream(true); }
+  upstream('needed');
+  if (compose.length) { put(byKind(...PREPARES).filter(id => !targets(id).length), 'context', 'loose'); upstream('loose'); }
 
   // 工具执行：从 Tool Use 起，顺着执行线走，走到循环历史（或者别的卡）为止；加上只给它用的权限。
   const tools = byKind('tools.execute');
-  put(tools, 'tools');
+  put(copiesOf(graph, tools, picked), 'tools', 'copies'); put(tools, 'tools');
   put(along(graph, kind, tools.flatMap(id => graph.edges.filter(edge => edge.kind === 'control' && edge.from.nodeId === id).map(edge => edge.to.nodeId)), AFTER_TOOLS), 'tools');
-  if (tools.length) for (const id of byKind(PERMISSIONS)) if (targets(id).every(target => tools.includes(target))) put([id], 'tools', !targets(id).length);
+  if (tools.length) for (const id of byKind(PERMISSIONS)) if (targets(id).every(target => tools.includes(target))) put([id], 'tools', targets(id).length ? 'needed' : 'loose');
 
   // 答复处理：从“无请求”出来，走到实际输出、循环历史（或者别的卡）为止。
   put(along(graph, kind, graph.edges.filter(edge => edge.kind === 'control' && kind.get(edge.from.nodeId) === 'branch.tools' && edge.from.port === 'false').map(edge => edge.to.nodeId), AFTER_ANSWER), 'answer');
@@ -113,7 +120,7 @@ function rolesOf(graph: CanvasGraph): Roles {
   put([...split, ...calls.summary, ...byKind('context.update')], 'compaction');
   if (split.length || byKind('context.update').length) for (const id of byKind('context.check')) {
     const over = graph.edges.filter(edge => edge.from.nodeId === id && edge.from.port === 'over').map(edge => edge.to.nodeId);
-    if (!over.length || over.some(target => split.includes(target))) put([id], 'compaction', !over.length);
+    if (!over.length || over.some(target => split.includes(target))) put([id], 'compaction', over.length ? 'needed' : 'loose');
   }
 
   for (const id of calls.main) of.set(id, 'main');
@@ -129,12 +136,14 @@ export interface ModuleParts {
   readonly needed: readonly string[];
   /** 现在还没接线，收不收都行。 */
   readonly loose: readonly string[];
+  /** 多放的空卡：同一种已经有一张在用。选不选都行，不算张数，进下一关也不替他收。 */
+  readonly copies: readonly string[];
 }
 /** 压缩要三样都在：划分、写摘要、换上去。缺的这几种可能还没从组件箱拿。 */
 const COMPACTS: readonly string[] = ['context.split', 'llm.call', 'context.update'];
 const partsIn = (roles: Roles, module: ModuleKind): ModuleParts => {
-  const own = [...roles].flatMap(([id, role]) => typeof role === 'object' && role.module === module ? [[id, role.loose] as const] : []);
-  return { needed: own.filter(([, loose]) => !loose).map(([id]) => id), loose: own.filter(([, loose]) => loose).map(([id]) => id) };
+  const own = (as: keyof ModuleParts) => [...roles].flatMap(([id, role]) => typeof role === 'object' && role.module === module && role.as === as ? [id] : []);
+  return { needed: own('needed'), loose: own('loose'), copies: own('copies') };
 };
 /** 这个模块在这张画布上是哪几张。一张都没有就是空的。 */
 export const moduleParts = (graph: CanvasGraph, module: ModuleKind): ModuleParts => partsIn(rolesOf(graph), module);
@@ -158,7 +167,9 @@ export type Recognised =
 const JOBS: Record<ModuleKind, string> = { context: '备消息', tools: '执行工具', answer: '处理答复', compaction: '压缩对话' };
 /** 少了好几样时一起说。 */
 const TOGETHER: Record<ModuleKind, string> = { context: '都是给模型备消息用的，是同一件事', tools: '都在用工具那条路上，是同一件事', answer: '都在答复以后那条路上，是同一件事', compaction: '合起来才能把旧的写成摘要，是同一件事' };
-const PATHS: Partial<Record<ModuleKind, string>> = { tools: '在用工具那条路上', answer: '在答复以后那条路上' };
+const PATHS: Partial<Record<ModuleKind, string>> = { tools: '用工具那条路上', answer: '答复以后那条路上' };
+/** 接好线以后进得了这个模块的几种。没接好的只有这几种才说“接好线再收”。 */
+const WALKED: Partial<Record<ModuleKind, readonly string[]>> = { tools: AFTER_TOOLS, answer: AFTER_ANSWER };
 /** 不在这个模块里的卡，它是做什么的。 */
 const DOES: Record<string, string> = {
   'input.current': '是客人这次说的话', 'input.history': '是以前的对话', 'system.prompt': '是给模型的通用规则', 'messages.build': '把几样拼成一份消息',
@@ -172,16 +183,18 @@ const quote = (name: string) => `“${name}”`;
 function listed(names: readonly string[]): string {
   return [...new Set(names)].map(name => { const count = names.filter(item => item === name).length; return count > 1 ? `${quote(name)}（${count} 张）` : quote(name); }).join('');
 }
+/** 在模块里的这张卡做什么。 */
+const doesInside = (graph: CanvasGraph, module: ModuleKind, kind: string, id?: string): string =>
+  kind === 'round.append' ? ({ response: '把模型说的话带回去', supplements: '把客人补的话带回去' }[(id && contentOf(graph, id)) ?? ''] ?? '把工具结果带回去')
+    : kind === 'session.save' ? module === 'tools' ? '把工具结果存下来' : '把答复存下来'
+    : kind === 'session.readSupplements' ? '看客人有没有补一句' : kind === 'session.nextTask' ? '看后面还有没有排队的'
+    : kind === 'llm.call' ? '把旧的写成摘要' : DOES[kind] ?? '在这条路上';
 /** 少了一样：它做的事为什么也算。 */
 function whyInside(graph: CanvasGraph, module: ModuleKind, kind: string, id?: string): string {
   if (kind === 'messages.build') return '它把这几样拼成一份消息，是这件事的最后一步。';
   if (module === 'context') return `它${DOES[kind] ?? '给消息备料'}，也要备进去。`;
   if (kind === 'tools.execute') return '它执行工具，这件事从它开始。';
-  const does = kind === 'round.append' ? ({ response: '把模型说的话带回去', supplements: '把客人补的话带回去' }[(id && contentOf(graph, id)) ?? ''] ?? '把工具结果带回去')
-    : kind === 'session.save' ? module === 'tools' ? '把工具结果存下来' : '把答复存下来'
-    : kind === 'session.readSupplements' ? '看客人有没有补一句' : kind === 'session.nextTask' ? '看后面还有没有排队的'
-    : kind === 'llm.call' ? '把旧的写成摘要' : DOES[kind] ?? '在这条路上';
-  return `它${does}，也是这件事。`;
+  return `它${doesInside(graph, module, kind, id)}，也是这件事。`;
 }
 
 export interface RecogniseOptions {
@@ -192,11 +205,11 @@ export interface RecogniseOptions {
 }
 /** 选中的这几张是哪个模块。认不出、少了、多了，都有一句话说清楚。 */
 export function recognise(graph: CanvasGraph, selected: readonly string[], { names = {}, groups = [] }: RecogniseOptions = {}): Recognised {
-  const ids = [...new Set(selected)].filter(id => graph.nodes.some(node => node.id === id)), kind = kinds(graph), roles = rolesOf(graph);
+  const ids = [...new Set(selected)].filter(id => graph.nodes.some(node => node.id === id)), kind = kinds(graph), roles = rolesOf(graph, selected);
   const component = (name: string) => teachingComponent(name, CANVAS_VERSION)?.title ?? name, title = (id: string) => names[id] || component(kind.get(id) ?? id);
   const refuse = (text: string, module?: ModuleKind, missing: readonly string[] = [], extra: readonly string[] = []): Recognised => ({ ok: false, ...(module ? { module } : {}), text, missing, extra });
   const kept = (module: ModuleKind) => groups.find(group => group.module === module)?.nodeIds ?? [], holder = (id: string) => MODULE_KINDS.find(module => kept(module).includes(id));
-  const shape = (module: ModuleKind) => { const parts = partsIn(roles, module), free = (id: string) => (holder(id) ?? module) === module; return { needed: parts.needed.filter(free), all: new Set([...parts.needed, ...parts.loose].filter(free).concat(kept(module))) }; };
+  const shape = (module: ModuleKind) => { const parts = partsIn(roles, module), free = (id: string) => (holder(id) ?? module) === module; return { needed: parts.needed.filter(free), copies: parts.copies.filter(free), all: new Set([...parts.needed, ...parts.loose, ...parts.copies].filter(free).concat(kept(module))) }; };
   // 选中的在哪个模块里最多，就当他想收哪一个。
   const guess = MODULE_KINDS.map(module => ({ module, ...shape(module) })).map(item => ({ ...item, hits: ids.filter(id => item.all.has(id)).length })).sort((a, b) => b.hits - a.hits)[0]!;
   // 模块已经收着，再添一张也行；别的都要两张起。
@@ -205,29 +218,43 @@ export function recognise(graph: CanvasGraph, selected: readonly string[], { nam
     const role = roles.get(id), name = kind.get(id) ?? '';
     if (role === 'main') return '把消息发给模型';
     if (role === 'said') return '记的是模型说的话';
-    if (typeof role === 'object') { if (name === 'llm.call') return '把旧的写成摘要'; if (AFTER_ANSWER.includes(name)) return PATHS[role.module]!; }
+    if (typeof role === 'object') { if (name === 'llm.call') return '把旧的写成摘要'; if (AFTER_ANSWER.includes(name)) return `在${PATHS[role.module]!}`; }
     return DOES[name] ?? '管的是别的事';
   };
-  if (!guess.hits) return refuse(`这几样不是做同一件事的，收不成模块。${ids.slice(0, 3).map(id => `${quote(title(id))}${roles.get(id) === 'idle' ? '还没接好' : what(id)}`).join('，')}。`, undefined, [], ids);
+  const called = (list: readonly string[]) => listed(list.map(title)), unwired = (list: readonly string[]) => list.length ? `${called(list)}还没接好，接好线再收。` : '';
+  if (!guess.hits) {
+    const idle = ids.filter(id => roles.get(id) === 'idle'), rest = ids.filter(id => !idle.includes(id)), told = rest.slice(0, 3).map(id => `${quote(title(id))}${what(id)}`).join('，');
+    return refuse(!idle.length ? `这几样不是做同一件事的，收不成模块。${told}。` : `${unwired(idle)}${rest.length > 2 ? `${called(rest)}留在外面。` : rest.length ? `${told}，留在外面。` : ''}`, undefined, [], ids);
+  }
 
-  const { module, needed, all } = guess, own = kept(module);
+  const { module, needed, copies, all } = guess, own = kept(module);
   if (ids.every(id => own.includes(id))) return refuse(`${ids.length > 1 ? '这几样' : quote(title(ids[0]!))}已经在${quote(MODULES[module].name)}里了。`, module);
   const missing = needed.filter(id => !ids.includes(id) && !own.includes(id)), extra = ids.filter(id => !all.has(id)), lacking = lackingKinds(graph, module, partsIn(roles, module));
-  if (needed.length < 2 && !lacking.length && all.size < 2) {
-    const waiting = extra.find(id => roles.get(id) === 'idle');
-    return refuse(waiting ? `${quote(title(waiting))}还没接到${quote(title(needed[0]!))}后面，接好线再收。` : `管${JOBS[module]}的现在只有${quote(title(needed[0]!))}一张，不用收。`, module, [], extra);
+  const waits = (id: string) => !holder(id) && roles.get(id) === 'idle' && !!WALKED[module]?.includes(kind.get(id) ?? '');
+  if (needed.length === 1 && !lacking.length && !own.length && [...all].every(id => needed.includes(id) || copies.includes(id))) {
+    const only = quote(title(needed[0]!)), waiting = extra.filter(waits);
+    return refuse(waiting.length ? `${called(waiting)}还没接到${only}后面，接好线再收。` : ids.some(id => copies.includes(id)) ? `管${JOBS[module]}的，${only}有一张就够，现在不用收。` : `管${JOBS[module]}的现在只有${only}一张，不用收。`, module, [], extra);
   }
   const less = [...missing.map(id => ({ kind: kind.get(id)!, id, name: title(id) })), ...lacking.map(name => ({ kind: name, id: undefined, name: component(name) }))];
+  // 少的和多的是同一个名字，就是选错了一张：合成一句，说清错的是哪张、要选的是哪张。分两句说，看着是同一张。
+  const wrong = ids.flatMap(id => {
+    const spare = copies.includes(id) && !own.includes(id), at = spare || extra.includes(id) && ['llm.call', ...AFTER_ANSWER].includes(kind.get(id)!) ? less.findIndex(item => item.kind === kind.get(id) && item.name === title(id)) : -1;
+    if (at < 0) return [];
+    const [right] = less.splice(at, 1), role = roles.get(id), other = holder(id), does = doesInside(graph, module, right!.kind, right!.id);
+    const why = spare ? '空着没接线' : other ? `已经在${quote(MODULES[other].name)}里了` : role === 'idle' ? '还没接好' : `${what(id)}，留在外面`;
+    const which = spare ? '要选的是接了线的那张' : right!.id === undefined ? `要的那张${does}，画布上还没有，先从组件箱拿` : `要选的是${typeof role === 'object' && PATHS[module] ? `${PATHS[module]}、` : ''}${does}的那张`;
+    return [{ id, text: `有一张${quote(title(id))}选错了：它${why}；${which}。` }];
+  });
+  const left = extra.filter(id => !wrong.some(item => item.id === id)), held = MODULE_KINDS.map(other => [other, left.filter(id => holder(id) === other)] as const).filter(([, list]) => list.length);
+  const shares = (id: string) => module === 'context' && roles.get(id) === 'trunk' && PREPARES.includes(kind.get(id) ?? ''), shared = left.filter(id => !holder(id) && shares(id)), away = left.filter(id => !holder(id) && !waits(id) && !shares(id));
   const said = [
+    ...wrong.map(item => item.text),
     ...(less.length === 1 ? [`还差${quote(less[0]!.name)}：${whyInside(graph, module, less[0]!.kind, less[0]!.id)}`] : less.length ? [`还差${listed(less.map(item => item.name))}：它们${TOGETHER[module]}。`] : []),
-    ...(extra.length > 2 ? [`${listed(extra.map(title))}不管${JOBS[module]}，留在外面。`] : extra.map(id => {
-      const other = holder(id);
-      if (other) return `${quote(title(id))}已经在${quote(MODULES[other].name)}里了。`;
-      if (roles.get(id) === 'idle') return `${quote(title(id))}还没接好，接好线再收。`;
-      const role = roles.get(id), shared = module === 'context' && role === 'trunk' && PREPARES.includes(kind.get(id) ?? '');
-      return shared ? `${quote(title(id))}还接给了别的卡，不只给它备料，留在外面。` : `${quote(title(id))}${what(id)}，不管${JOBS[module]}，留在外面。`;
-    })),
+    ...held.map(([other, list]) => `${called(list)}已经在${quote(MODULES[other].name)}里了。`),
+    ...[unwired(left.filter(waits))].filter(Boolean),
+    ...(shared.length ? [`${called(shared)}还接给了别的卡，不只给它备料，留在外面。`] : []),
+    ...(away.length > 2 ? [`${called(away)}不管${JOBS[module]}，留在外面。`] : away.map(id => `${quote(title(id))}${roles.get(id) === 'idle' ? '' : `${what(id)}，`}不管${JOBS[module]}，留在外面。`)),
   ];
-  if (said.length) return refuse(said.join(''), module, missing, extra);
+  if (said.length) return refuse(said.join(''), module, missing, [...new Set([...extra, ...wrong.map(item => item.id)])]);
   return { ok: true, module, nodeIds: graph.nodes.map(node => node.id).filter(id => ids.includes(id) || own.includes(id)) };
 }

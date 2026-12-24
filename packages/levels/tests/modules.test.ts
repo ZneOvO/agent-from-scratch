@@ -1,6 +1,7 @@
 // 四个模块圈到哪、少了多了怎么说。图都是各关接好的样子：第一到第四关是演示那几张，第五关起由 foldSession 画出来。
 import { describe, expect, it } from 'vitest';
-import { EditorGroupSchema, MODULE_KINDS } from '@agent-learning/contracts';
+import { CANVAS_VERSION, EditorGroupSchema, MODULE_KINDS } from '@agent-learning/contracts';
+import { teachingComponent } from '../../capabilities/src';
 import type { CanvasEdge, CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
 import { demoGraph } from '../../../apps/web/src/demo/graphs';
 import { foldSession } from '../../../apps/web/src/editor/session-canvas/fold';
@@ -25,6 +26,10 @@ function disguised(graph: CanvasGraph): { graph: CanvasGraph; id: (from: string)
 }
 const without = (graph: CanvasGraph, ...gone: string[]): CanvasGraph => ({ ...graph, nodes: graph.nodes.filter(node => !gone.includes(node.id)), edges: graph.edges.filter(edge => !gone.includes(edge.from.nodeId) && !gone.includes(edge.to.nodeId)) });
 const cut = (graph: CanvasGraph, gone: (edge: CanvasEdge) => boolean): CanvasGraph => ({ ...graph, edges: graph.edges.filter(edge => !gone(edge)) });
+/** 从组件箱多拿一张，还没接线。 */
+const more = (graph: CanvasGraph, kind: string, ...ids: string[]): CanvasGraph => ({ ...graph, nodes: [...graph.nodes, ...ids.map(id => ({ ...graph.nodes.find(node => node.kind === kind)!, id }))] });
+/** 这几张还在画布上，线都没接。 */
+const unwired = (graph: CanvasGraph, ...ids: string[]) => cut(graph, edge => ids.includes(edge.from.nodeId) || ids.includes(edge.to.nodeId));
 const wire = (from: string, to: string): CanvasEdge => { const [a, out] = from.split('.') as [string, string], [b, into] = to.split('.') as [string, string], control = ['enter', 'repeat'].includes(into); return { id: `${from}>${to}`, kind: control ? 'control' : 'data', from: { nodeId: a, port: out }, to: { nodeId: b, port: into } }; };
 const text = (graph: CanvasGraph, ids: string[], groups: EditorGroup[] = [], names: Record<string, string> = {}) => { const result = recognise(graph, ids, { groups, names }); return result.ok ? `收成${MODULES[result.module].name}` : result.text; };
 const group = (module: ModuleKind, nodeIds: string[]): EditorGroup => ({ id: moduleCardId(module), name: MODULES[module].name, nodeIds, collapsed: true, module });
@@ -165,7 +170,89 @@ describe('点“收成模块”，少了多了怎么说', () => {
     const loose = cut(four, edge => edge.from.nodeId === 'tool' && edge.kind === 'control');
     expect(text(loose, tools)).toBe('“更新本轮上下文”还没接到“Tool Use”后面，接好线再收。');
     const later = cut(full, edge => edge.kind === 'control' && edge.to.nodeId === 'session-read-tool');
-    expect(text(later, toolsFive)).toBe('“读取补充”还没接好，接好线再收。“更新本轮上下文”还没接好，接好线再收。');
+    expect(text(later, toolsFive)).toBe('“读取补充”“更新本轮上下文”还没接好，接好线再收。');
+  });
+  it('第五关：三张放好了还没接线，说接好再收，不说它们不管执行工具', () => {
+    const three = ['session-save-tool', 'session-read-tool', 'round-append-tool'], graph = unwired(full, ...three);
+    expect(recognise(graph, toolsFive)).toMatchObject({ ok: false, module: 'tools', missing: [] });
+    expect(text(graph, toolsFive)).toBe('“保存会话”“读取补充”“更新本轮上下文”还没接好，接好线再收。');
+    // 真的不管这件事的，照旧说不管；没接好的单独说。
+    expect(text(graph, [...toolsFive, 'output'])).toBe('“保存会话”“读取补充”“更新本轮上下文”还没接好，接好线再收。“实际输出”把结果交出去，不管执行工具，留在外面。');
+    expect(text(graph, [...toolsFive, 'output', 'call', 'history'])).toMatch(/^“保存会话”“读取补充”“更新本轮上下文”还没接好，接好线再收。(“LLM Call”|“实际输出”|“循环历史”){3}不管执行工具，留在外面。$/);
+    // 连 Tool Use 后面那张也还没接。
+    expect(text(unwired(graph, 'got'), toolsFive)).toBe('“更新本轮上下文”（2 张）“保存会话”“读取补充”还没接到“Tool Use”后面，接好线再收。');
+  });
+  it('第五关：答复那条路还没接“无请求”，四张都选对，说接好再收，不说它们不是一件事', () => {
+    const graph = cut(full, edge => edge.from.nodeId === 'predicate' && edge.from.port === 'false'), all = '“保存会话”“读取补充”“更新本轮上下文”“检查下一任务”还没接好，接好线再收。';
+    expect(text(graph, answer)).toBe(all); expect(text(unwired(graph, ...answer), answer)).toBe(all);
+    expect(text(graph, [...answer, 'output'])).toBe(`${all}“实际输出”把结果交出去，留在外面。`);
+    expect(text(graph, [...answer, 'output', 'call', 'history'])).toMatch(/^“保存会话”“读取补充”“更新本轮上下文”“检查下一任务”还没接好，接好线再收。(“LLM Call”|“实际输出”|“循环历史”){3}留在外面。$/);
+    // 只接了第一张：后面三张一起说。
+    expect(text(cut(full, edge => edge.from.nodeId === 'session-save-answer'), answer)).toBe('“读取补充”“更新本轮上下文”“检查下一任务”还没接到“保存会话”后面，接好线再收。');
+  });
+  it('没接线的卡，接好了也进不了这个模块的，照旧说留在外面', () => {
+    const graph = unwired(full, 'session-save-tool', 'session-next');
+    expect(text(graph, [...context, 'session-load', 'session-save-tool'])).toBe('“保存会话”不管备消息，留在外面。');
+    expect(text(graph, ['tool', 'got', 'session-next'])).toBe('“检查下一任务”不管执行工具，留在外面。');
+  });
+  it('选了好几张，有的已经在别的模块里：先说在哪，剩下的再说不管', () => {
+    const held = [group('answer', answer)];
+    expect(text(full, [...toolsFive, 'session-save-answer', 'session-next', 'output'], held)).toBe('“保存会话”“检查下一任务”已经在“答复处理”里了。“实际输出”把结果交出去，不管执行工具，留在外面。');
+  });
+  it('第二到第四关：多放了一张空的，选不选都行，收得成；进下一关也不替他收那张空的', () => {
+    for (const [graph, base, extra] of [[more(four, 'messages.build', 'spare'), context, 'messages.build'], [more(four, 'tools.execute', 'spare', 'spare-2'), tools, 'tools.execute'], [more(demoGraph('compose-messages'), 'messages.build', 'spare'), context, 'messages.build'], [more(demoGraph('call-tools'), 'messages.build', 'spare'), context, 'messages.build']] as const) {
+      const module = base === tools ? 'tools' : 'context', result = recognise(graph, base), both = recognise(graph, [...base, 'spare']);
+      expect(result, extra).toMatchObject({ ok: true, module }); expect(result.ok && [...result.nodeIds].sort()).toEqual(sorted(...base));
+      expect(both).toMatchObject({ ok: true, module }); expect(both.ok && [...both.nodeIds].sort()).toEqual(sorted(...base, 'spare'));
+      expect(found(graph)[module]).toEqual(sorted(...base)); expect(moduleParts(graph, module).copies).toContain('spare');
+    }
+    // 接了线的第二张不是空的，照旧要一起选。
+    const second = more(four, 'messages.build', 'second');
+    expect(recognise({ ...second, edges: [...second.edges, wire('system.system', 'second.system')] }, context)).toMatchObject({ ok: false, missing: ['second'] });
+  });
+  it('都还空着，选哪张都行', () => {
+    const blank = more(unwired(demoGraph('compose-messages'), ...context), 'messages.build', 'spare');
+    for (const one of ['compose', 'spare']) expect(recognise(blank, ['current', 'past', 'system', one])).toMatchObject({ ok: true, module: 'context' });
+    expect(text(blank, ['current', 'past', 'system'])).toBe('还差“消息组装”：它把这几样拼成一份消息，是这件事的最后一步。');
+  });
+  it('两张 Tool Use，一张空着：第三关还是不用收，一张就够', () => {
+    const graph = more(demoGraph('call-tools'), 'tools.execute', 'spare');
+    expect(text(graph, ['tool', 'spare'])).toBe('管执行工具的，“Tool Use”有一张就够，现在不用收。'); expect(found(graph)).not.toHaveProperty('tools');
+  });
+  it('选错了同名的那一张：说清错的是哪张、要选的是哪张', () => {
+    const wrong = recognise(ending, ['context-check', 'compact-split', 'call', 'compact-update']);
+    expect(wrong).toEqual({ ok: false, module: 'compaction', missing: ['compact-call'], extra: ['call'], text: '有一张“LLM Call”选错了：它把消息发给模型，留在外面；要选的是把旧的写成摘要的那张。' });
+    expect(text(ending, ['compact-split', 'call', 'compact-update'])).toMatch(/^有一张“LLM Call”选错了：.+的那张。还差“检查用量”：它看用量到没到线，也是这件事。$/);
+    expect(text(without(L6(2), 'compact-call'), ['compact-split', 'call', 'compact-update'])).toBe('有一张“LLM Call”选错了：它把消息发给模型，留在外面；要的那张把旧的写成摘要，画布上还没有，先从组件箱拿。');
+    expect(text(four, ['tool', 'said'])).toBe('有一张“更新本轮上下文”选错了：它记的是模型说的话，留在外面；要选的是把工具结果带回去的那张。');
+    expect(text(full, [...toolsFive.filter(id => id !== 'session-read-tool'), 'session-read-answer'])).toBe('有一张“读取补充”选错了：它在答复以后那条路上，留在外面；要选的是用工具那条路上、看客人有没有补一句的那张。');
+    expect(text(full, [...answer.filter(id => id !== 'session-save-answer'), 'session-save-tool'])).toBe('有一张“保存会话”选错了：它在用工具那条路上，留在外面；要选的是答复以后那条路上、把答复存下来的那张。');
+    expect(text(more(four, 'round.append', 'spare'), ['tool', 'spare'])).toBe('有一张“更新本轮上下文”选错了：它还没接好；要选的是把工具结果带回去的那张。');
+    const spare = recognise(more(four, 'tools.execute', 'spare'), ['spare', 'got']);
+    expect(spare).toMatchObject({ missing: ['tool'], extra: ['spare'], text: '有一张“Tool Use”选错了：它空着没接线；要选的是接了线的那张。' });
+    expect(text(more(four, 'messages.build', 'spare'), ['current', 'past', 'system', 'spare'])).toBe('有一张“消息组装”选错了：它空着没接线；要选的是接了线的那张。');
+    // 改过名字就分得清了，照旧分开说。
+    expect(text(ending, ['context-check', 'compact-split', 'call', 'compact-update'], [], { call: '答话的' })).toBe('还差“LLM Call”：它把旧的写成摘要，也是这件事。“答话的”把消息发给模型，不管压缩对话，留在外面。');
+  });
+  it('随便选、随便断线、随便多放：收得成的不缺，收不成的话里不会同一个名字又说差又说多，没接好的也不说成不管', () => {
+    let seed = 7; const roll = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+    for (let turn = 0; turn < 3000; turn += 1) {
+      const start = [four, full, ending, last, demoGraph('call-tools')][turn % 5]!, small = turn % 5 === 0 || turn % 5 === 4;
+      const lost = start.nodes.filter(() => roll(12) === 0).map(node => node.id);
+      let graph = cut(unwired(start, ...lost), () => roll(25) === 0);
+      if (small && roll(2)) graph = more(graph, roll(2) ? 'messages.build' : 'tools.execute', 'spare');
+      const base = findModules(graph), from = base.length ? base[roll(base.length)]!.nodeIds : [];
+      const ids = graph.nodes.map(node => node.id).filter(id => from.includes(id) ? roll(6) : !roll(8)), result = recognise(graph, ids);
+      if (result.ok) { expect(moduleParts(graph, result.module).needed.filter(id => !ids.includes(id))).toEqual([]); continue; }
+      expect(result.text).not.toMatch(/undefined|“”|。。/); expect(result.text.endsWith('。')).toBe(true);
+      const parts = result.text.split('。'), names = (sentence = '') => new Set(sentence.split('：')[0]!.match(/“[^”]+”/g));
+      const less = names(parts.find(part => part.startsWith('还差'))), outside = parts.filter(part => part.includes('不管') && part.includes('留在外面')).flatMap(part => [...names(part)]);
+      expect(outside.filter(name => less.has(name)), `${result.text}\n${ids.join()}`).toEqual([]);
+      // 一根线都没有的那几种，接好了进得了这个模块：只说没接好。同名的还选了别的一张，就分不出说的是谁，不查。
+      const walked = result.module === 'tools' ? toolsFive : result.module === 'answer' ? answer : [], kindOf = (id: string) => graph.nodes.find(node => node.id === id)!.kind;
+      const blank = lost.filter(id => ids.includes(id) && walked.includes(id) && !['tool', 'got'].includes(id) && ids.filter(other => kindOf(other) === kindOf(id)).length === 1);
+      for (const id of blank) expect(outside, `${id}：${result.text}`).not.toContain(`“${teachingComponent(kindOf(id), CANVAS_VERSION)!.title}”`);
+    }
   });
   it('改过名字的，用他起的名字说', () => {
     expect(text(four, context.filter(id => id !== 'compose'), [], { compose: '拼信的' })).toBe('还差“拼信的”：它把这几样拼成一份消息，是这件事的最后一步。');
