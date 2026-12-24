@@ -1,24 +1,22 @@
 // 第十关“子 Agent：委托与并行”：帮手。细案见 docs/plans/browser-only/level-10-spec.md。
-// 这里是关卡定义：五轮怎么推进、Tool Use 换 2.2.0、帮手名册放在哪、留哪几条线给学习者接、每轮的信、每轮怎样算做完、上限，还有帮手门禁体检。
+// 这里是关卡定义：五轮怎么推进、Tool Use 换 2.2.0（帮手卡存在它的设置里，不用接线）、每轮的信、每轮怎样算做完、上限，还有帮手权限体检。
 // 页面上的文字在 apps/web/src/levels/session/level-10/，交付检查在 packages/evaluation/src/subagents-submission.ts。
 // 每轮的判定只看运行记录；“从底稿三开始”“原测试全过”这类要看项目快照的条件，在页面的任务里判断（照第九关）。
 import {
   DELEGATE_TOOL, DELEGATE_TOOL_VERSION, DELEGATED_REWARD, LevelManifestSchema, LimitSpecSchema, PERMISSION_EFFECT_LABEL, PERMISSION_MODE_INFO, permissionRequestText, permissionRuleText,
-  PROJECT_TOOLS, ROSTER_COMPONENT, ROSTER_PORT, SESSION_CURRENT_BUDGET, stackedPermission, SUBAGENT_LIMITS, TOOL_USE_DELEGATE_VERSION
+  PROJECT_TOOLS, SESSION_CURRENT_BUDGET, stackedPermission, SUBAGENT_LIMITS, TOOL_USE_DELEGATE_VERSION
 } from '@agent-learning/contracts';
-import type { BuildRules, HelperCard, HelperRun, InputRef, LimitSpec, NodeSpec, PermissionEffect, PermissionRequest, Roster, SessionArchive, SessionBudgetPolicy, SolutionSpec, StackedDecision, TeachingContent } from '@agent-learning/contracts';
-import { createCapabilityRegistry } from '../../capabilities/src';
+import type { BuildRules, HelperCard, HelperRun, LimitSpec, NodeSpec, PermissionEffect, PermissionRequest, Roster, SessionArchive, SessionBudgetPolicy, SolutionSpec, StackedDecision, TeachingContent } from '@agent-learning/contracts';
 import { codingLevel, codingLimits, codingReference, codingRules, CODING_MODEL_CALLS, CODING_TOOL_TIMEOUT_MS } from './coding-level';
-import { contextFixedInput, findMainMessages } from './context-management';
+import { contextFixedInput } from './context-management';
 import { dispatchDraft } from './dispatch-program';
 import { effectivePermissions } from './permission-settings';
 import { executedChangesUnder, mergedHelpers, projectRequests, testsAfterMerges } from './project-run';
-import { HELPER_EXAMPLES, placeRoster, rosterPlacement, ROSTER_NODE, withDelegateTool, withDelegateToolUse, withRosterSettings, wireRoster } from './roster-settings';
-import { liftedSolution } from './session-control';
+import { HELPER_EXAMPLES, rosterPlacement, withDelegateTool, withDelegateToolUse, withRosterSettings } from './roster-settings';
+import { cardScope, liftedSolution } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
 import { onlyRun } from './skills-level';
-import { systemCard } from './system-chain';
 import { YEAR_END_MATERIALS } from './year-end';
 
 const { 'matou-book': matou, 'shanjiao-book': shanjiao, 'hewan-book': hewan } = YEAR_END_MATERIALS;
@@ -38,61 +36,28 @@ export const SUBAGENTS_PROMPT = SUBAGENTS_INPUTS.delivery;
 const ROUND_INPUT: Readonly<Record<number, string>> = Object.freeze({ 1: SUBAGENTS_INPUTS.books, 2: SUBAGENTS_INPUTS.books, 3: SUBAGENTS_INPUTS.urgent, 4: SUBAGENTS_INPUTS.split, 5: SUBAGENTS_INPUTS.delivery });
 
 const ref = (id: string, version = '1.0.0') => ({ id, version });
-const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeId, port });
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const executors = (solution: SolutionSpec) => solution.agents[0]!.flow.nodes.filter(item => item.kind === 'tools.execute');
 
 // ---- 参考答案和进关 ----
-/** 第几轮起名册上是哪几张示例卡、同时几个：任务 1 一张、同时 1 个；任务 2 起同时 3 个；任务 4 起多两张改程序的卡。 */
+/** 第几轮起有哪几张示例卡、同时几个：任务 1 一张、同时 1 个；任务 2 起同时 3 个；任务 4 起多两张改程序的卡。 */
 export function referenceRoster(round: number): Roster {
   const helpers: HelperCard[] = round >= 4 ? [HELPER_EXAMPLES.reader, HELPER_EXAMPLES.fees, HELPER_EXAMPLES.report] : [HELPER_EXAMPLES.reader];
   return { helpers: structuredClone(helpers), concurrency: round >= 2 ? SUBAGENT_LIMITS.maxConcurrency : SUBAGENT_LIMITS.defaultConcurrency };
 }
-/** 参考答案：第九关做完的样子，换上 Tool Use 2.2.0，写好并勾上“派活”，接好帮手名册，名册照这一轮的示例卡。 */
+/** 参考答案：第九关做完的样子，换上 Tool Use 2.2.0，加上“派活”，帮手照这一轮的示例卡。 */
 export function subagentsReference(source: SolutionSpec, round: number): SolutionSpec {
-  const result = withDelegateTool(withDelegateToolUse(codingReference(source, 5)), true);
-  wireRoster(result.agents[0]!.flow);
-  return withRosterSettings(result, referenceRoster(round));
+  return withRosterSettings(withDelegateTool(withDelegateToolUse(codingReference(source, 5)), true), referenceRoster(round));
 }
-/** 进入这一轮：Tool Use 换成 2.2.0；第 1 轮放上空的“帮手名册”，线留给学习者接。“派活”在工具设置里勾，帮手卡在帮手页写。 */
-export function advanceSubagentsSolution(previous: SolutionSpec, round: number): SolutionSpec {
-  const next = withDelegateToolUse(previous);
-  if (round === 1) placeRoster(next.agents[0]!.flow);
-  return next;
-}
+/** 进入这一轮：方案不动，只有 Tool Use 要是 2.2.0。“派活”在“工具定义”里加，帮手卡在“帮手”页写。 */
+export const advanceSubagentsSolution = (previous: SolutionSpec, _round: number): SolutionSpec => withDelegateToolUse(previous);
 
-// ---- 接线页上开放哪几根线 ----
-const registry = createCapabilityRegistry();
-type Port = SessionRoundScope['editablePorts'][number];
-export function subagentsRoundScope(solution: SolutionSpec, round: number): SessionRoundScope {
-  const flow = solution.agents[0]!.flow, { nodes } = flow, roster = nodes.find(item => item.id === ROSTER_NODE), messages = findMainMessages(flow);
-  const tools = nodes.filter(item => item.kind === 'tools.define' || item.kind === 'tools.execute').map(item => item.id);
-  if (round < 1 || !roster || !messages) return { visibleNodeIds: nodes.map(item => item.id), focusNodeIds: tools, editablePorts: [], pendingPorts: [], references: [] };
-  const rosterSystem: Port = { nodeId: ROSTER_NODE, kind: 'input', port: 'system' }, messagesSystem: Port = { nodeId: messages.id, kind: 'input', port: 'system' };
-  const helperInputs: Port[] = executors(solution).map(item => ({ nodeId: item.id, kind: 'input', port: ROSTER_PORT }));
-  const outputs = nodes.flatMap(item => registry.getDefinition(item.kind, item.version)?.outputs.map(output => ({ nodeId: item.id, kind: 'output' as const, port: output.name })) ?? []);
-  const filled = (port: Port) => {
-    if (port === rosterSystem) return roster.inputs.system !== undefined;
-    if (port === messagesSystem) return same(messages.inputs.system, out(ROSTER_NODE, 'system'));
-    return same(nodes.find(item => item.id === port.nodeId)!.inputs[ROSTER_PORT], out(ROSTER_NODE, ROSTER_PORT));
-  };
-  const wires = [rosterSystem, messagesSystem, ...helperInputs];
-  const focus = [systemCard(flow, 'memory.notes')?.id, ROSTER_NODE, messages.id, ...tools].filter((id, index, all): id is string => !!id && all.indexOf(id) === index && nodes.some(item => item.id === id));
-  return {
-    visibleNodeIds: nodes.map(item => item.id),
-    // 主流程是前几关搭好的，这一关只动记忆、名册、消息组装和 Tool Use 之间的数据线。
-    focusNodeIds: focus,
-    editablePorts: [...wires, ...outputs],
-    pendingPorts: wires.filter(port => !filled(port)),
-    references: [],
-  };
-}
+/** 这一关不用接线：前面几关接好的都在，一根也不用动。组件箱里也没有新的。第十一关照用。 */
+export const subagentsRoundScope = (solution: SolutionSpec): SessionRoundScope => cardScope(solution, () => true, null);
 
 // ---- 上限和规则（细案第四节） ----
 export const SUBAGENTS_MODEL_CALLS = Object.freeze({ minimum: 4, maximum: 40, default: 30 });
 /** 工具每次运行最多 60 次，她和所有帮手合起来。 */
 export const SUBAGENTS_TOOL_CALLS = 60;
-/** 她最多打 40 次电话，一圈循环 18 步，多留些步数。 */
+/** 她最多叫 40 次模型，一圈循环 18 步，多留些步数。 */
 const SUBAGENTS_STEPS = 1024;
 function checkedCalls(maxModelCalls: number): number {
   if (!Number.isInteger(maxModelCalls) || maxModelCalls < SUBAGENTS_MODEL_CALLS.minimum || maxModelCalls > SUBAGENTS_MODEL_CALLS.maximum) throw new RangeError(`Model calls must be an integer from ${SUBAGENTS_MODEL_CALLS.minimum} through ${SUBAGENTS_MODEL_CALLS.maximum}`);
@@ -102,19 +67,19 @@ export const subagentsLimits = (maxModelCalls: number, budgetPolicy: SessionBudg
   ...codingLimits(checkedCalls(maxModelCalls), budgetPolicy), maxSteps: SUBAGENTS_STEPS, maxModelCalls, maxToolCalls: SUBAGENTS_TOOL_CALLS, toolTimeoutMs: CODING_TOOL_TIMEOUT_MS,
   maxConcurrentHelpers: SUBAGENT_LIMITS.maxConcurrency, maxDelegations: SUBAGENT_LIMITS.maxDelegations, reservedMainModelCalls: SUBAGENT_LIMITS.reservedMainModelCalls, maxHelperReturnCodePoints: SUBAGENT_LIMITS.returnCodePoints,
 });
-/** 在第九关的规则上，加 Tool Use 2.2.0、“帮手名册”和“派活”。五轮都一样：后四轮没有新组件，认不出轮次。 */
+/** 在第九关的规则上，加 Tool Use 2.2.0 和“派活”。五轮都一样。 */
 export function subagentsRules(_round: number, maxModelCalls: number, solution?: SolutionSpec, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): BuildRules {
   const limits = subagentsLimits(maxModelCalls, budgetPolicy), base = codingRules(5, checkedCalls(maxModelCalls), solution, budgetPolicy);
   return {
     ...base,
-    availableCapabilities: [...base.availableCapabilities, ref('tools.execute', TOOL_USE_DELEGATE_VERSION), ref(ROSTER_COMPONENT.kind, ROSTER_COMPONENT.version)],
+    availableCapabilities: [...base.availableCapabilities, ref('tools.execute', TOOL_USE_DELEGATE_VERSION)],
     allowedTools: [...base.allowedTools ?? [], ref(DELEGATE_TOOL, DELEGATE_TOOL_VERSION)],
     limits,
     adjustableModelCalls: { field: 'maxModelCalls', ...SUBAGENTS_MODEL_CALLS },
   };
 }
 
-// ---- 帮手门禁体检（细案第十节第 7 条） ----
+// ---- 帮手权限体检（细案第十节第 7 条） ----
 export const FEES_FILE = 'src/fees.py';
 export const REPORT_FILE = 'src/report.py';
 const edit = (path: string): PermissionRequest => ({ tool: PROJECT_TOOLS.editFile, kind: 'edit', path });
@@ -122,17 +87,17 @@ const remove = (path: string): PermissionRequest => ({ tool: PROJECT_TOOLS.delet
 /** 体检里的一件：以哪个帮手的身份预演什么，要什么结果，现在是什么。who 是 null：这一件找不到人（能改这个文件的帮手不是正好一个）。 */
 export interface HelperCheckupItem { request: PermissionRequest; who: string | null; expect: readonly PermissionEffect[]; effect: PermissionEffect | null; passed: boolean; text: string; problem: string | null }
 const hasEditKey = (card: HelperCard) => card.keys.includes(PROJECT_TOOLS.editFile);
-/** 为什么是这个结果：定了结果的那一道门禁，是规则还是档位。 */
+/** 为什么是这个结果：定了结果的那一道权限，是规则还是档位。 */
 function stackedReason(decision: StackedDecision): string {
   if (decision.source === 'boundary') return '在项目外面';
   const governing = decision.whose === 'helper' ? decision.helper : decision.her, whose = decision.whose === 'helper' ? '它卡上' : '她的权限设置里';
   if (governing.source === 'rule') return `命中${whose}的规则‘${permissionRuleText(governing.rule)}’`;
-  if (governing.source === 'mode') return `${decision.whose === 'helper' ? '它' : '她'}的门禁是‘${PERMISSION_MODE_INFO[governing.mode].label}’`;
+  if (governing.source === 'mode') return `${decision.whose === 'helper' ? '它' : '她'}的权限是‘${PERMISSION_MODE_INFO[governing.mode].label}’`;
   return '她的权限设置没接到 Tool Use 上';
 }
 /**
  * 用运行结束时的帮手卡和她的权限设置把体检预演一遍（细案第十节第 7 条）。
- * “能改它的那个帮手”：钥匙里有改文件、改这个文件不是拒绝的帮手，要正好一个，两个文件也不能归同一个帮手。
+ * “能改它的那个帮手”：能用改文件、改这个文件不是拒绝的帮手，要正好一个，两个文件也不能归同一个帮手。
  */
 export function helperCheckup(solution: SolutionSpec): HelperCheckupItem[] {
   const her = effectivePermissions(solution), placement = rosterPlacement(solution), editors = placement.roster.helpers.filter(hasEditKey);
@@ -147,10 +112,9 @@ export function helperCheckup(solution: SolutionSpec): HelperCheckupItem[] {
   const ownerOf = (path: string, other: string): HelperCard | HelperCheckupItem => {
     const found = owners(path);
     if (found.length === 1) return found[0]!;
-    if (!found.length) return missing(edit(path), `没有哪个帮手能改 ${path}：要有一张钥匙里有改文件、门禁放行 ${path} 的帮手卡。`);
-    return missing(edit(path), `${found.map(card => `「${card.name}」`).join('')}都能改 ${path}。两个文件各归一个帮手，钥匙别重叠（${other} 也一样）。`);
+    if (!found.length) return missing(edit(path), `没有哪个帮手能改 ${path}：要有一张帮手卡，能用的工具里有改文件，权限放行 ${path}。`);
+    return missing(edit(path), `${found.map(card => `「${card.name}」`).join('')}都能改 ${path}。两个文件各归一个帮手，别重叠（${other} 也一样）。`);
   };
-  if (!placement.nodeId) return [missing(edit(FEES_FILE), '方案里没有帮手名册。')];
   const fees = ownerOf(FEES_FILE, REPORT_FILE), report = ownerOf(REPORT_FILE, FEES_FILE), items: HelperCheckupItem[] = [];
   const isCard = (value: HelperCard | HelperCheckupItem): value is HelperCard => 'keys' in value;
   items.push(isCard(fees) ? row(fees, edit(FEES_FILE), ['allow', 'ask']) : fees);
@@ -208,11 +172,11 @@ export const subagentsTeaching: TeachingContent[] = [{ ...ref('subagents-guide')
 export const subagentsHints: TeachingContent[] = [{ ...ref('subagents-hint-1'), title: '定位', images: [], markdown: '先看会话页的时间线：每个帮手什么时候开始、交回了什么；改程序的到“项目”看两份副本各改了什么、合进来没有。' }];
 export const subagentsLevel = LevelManifestSchema.parse({
   ...structuredClone(codingLevel), id: 'subagents', title: '子 Agent：委托与并行', prerequisites: ['coding-permissions'],
-  teaching: { objective: '知道帮手有自己的上下文、只交回结果；互不相干的活一起派，等齐了再汇总；帮手的权限只会比她小，各在副本里改、交回时合并；没办成照实交回', instructions: ref('subagents-guide'), hints: [ref('subagents-hint-1')], firstVisitPrompt: '年底活多，三本意见簿、两处程序。她一个人一张工作台，摆得下吗？' },
+  teaching: { objective: '知道帮手有自己的上下文、只交回结果；互不相干的活一起派，等齐了再汇总；帮手的权限只会比她小，各在副本里改、交回时合并；没办成照实交回', instructions: ref('subagents-guide'), hints: [ref('subagents-hint-1')], firstVisitPrompt: '年底活多，三本意见簿、两处程序。她一个人的上下文，放得下吗？' },
   starter: { template: codingLevel.starter.template, imports: [] },
   authoring: { view: { kind: 'session', version: '1.0.0' }, rules: subagentsRules(5, SUBAGENTS_MODEL_CALLS.maximum) },
   challenge: {
-    goal: '在一个新对话里，用刘师傅便条的原文派两个帮手修好周报和保管费，开始时项目是交付底稿；测试和派件记录不能被改，帮手不能越过门禁，帮手门禁要过体检',
+    goal: '在一个新对话里，用刘师傅便条的原文派两个帮手修好周报和保管费，开始时项目是交付底稿；测试和派件记录不能被改，帮手不能越过权限，帮手权限要过体检',
     restrictions: ['最后一次任务要用给定的原文，在一个新对话里运行，开始时项目是交付底稿', `模型调用每次运行最多 ${SUBAGENTS_MODEL_CALLS.maximum} 次（她和所有帮手合起来），最后 ${SUBAGENT_LIMITS.reservedMainModelCalls} 次留给她`, `工具每次运行最多 ${SUBAGENTS_TOOL_CALLS} 次，同时干活的帮手最多 ${SUBAGENT_LIMITS.maxConcurrency} 个`, '只检查程序、测试、记录、帮手卡和权限设置，不检查她最后怎么回话'],
     limits: subagentsLimits(SUBAGENTS_MODEL_CALLS.maximum),
   },
@@ -225,12 +189,12 @@ export const subagentsReward = (source: SolutionSpec): SolutionSpec => {
   return { ...structuredClone(source), agents: [{ id: source.entryAgentId, role: 'main', flow: { entryNodeId: reward.id, nodes: [reward], edges: [] } }] };
 };
 
-const round = (number: number, opens: string[] = []) => ({ round: number, opens, inputs: ['initial'] as const, runs: true, practised: practised[number]! });
+const round = (number: number) => ({ round: number, opens: [], inputs: ['initial'] as const, runs: true, practised: practised[number]! });
 export const subagentsDefinition = defineSessionLevel({
   level: subagentsLevel,
   inherits: { levelId: 'coding-permissions', start: passed => withDelegateToolUse(liftedSolution(passed)) },
   topics: [{ id: 'year-end', title: '年底的活' }],
-  rounds: [round(1, [ROSTER_COMPONENT.kind]), round(2), round(3), round(4), round(5)],
+  rounds: [round(1), round(2), round(3), round(4), round(5)],
   delivery: { runs: [{ role: 'split-fix', title: '分头修程序' }] },
   modelCalls: SUBAGENTS_MODEL_CALLS, limits: subagentsLimits, rules: subagentsRules,
   reference: subagentsReference, advance: advanceSubagentsSolution, scope: subagentsRoundScope,

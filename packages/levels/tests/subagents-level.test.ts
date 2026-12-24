@@ -1,7 +1,7 @@
-// 第十关的定义：进关换 Tool Use 2.2.0、放上帮手名册、五轮参考答案、留哪几条线、帮手门禁体检、每轮怎样算做完。
+// 第十关的定义：进关换 Tool Use 2.2.0（帮手卡在它的设置里，不用接线）、五轮参考答案、名单接在“派活”说明后面、旧存档里的名册、帮手权限体检、每轮怎样算做完。
 // 前几关有两种写法带进来：第四关画布上搭的工具循环，和老的固定循环。两种都要能走完五轮。
 import { describe, expect, it } from 'vitest';
-import { DELEGATE_TOOL, ROSTER_COMPONENT, SUBAGENT_LIMITS, TOOL_USE_DELEGATE_VERSION } from '@agent-learning/contracts';
+import { DELEGATE_DESCRIPTION, DELEGATE_TOOL, delegateDescription, EMPTY_ROSTER, SUBAGENT_LIMITS, TOOL_USE_DELEGATE_VERSION } from '@agent-learning/contracts';
 import type { HelperRun, Roster, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import { canvasExplorationLimits, compile, compileCanvasForExecution } from '../../authoring/src';
 import { fixtureRules } from '../../authoring/fixtures';
@@ -11,6 +11,8 @@ import {
   importBuildLoopToSession, memoryDefinition, publishedPackages, ranTogether, REPORT_FILE, referenceRoster, rosterPlacement, sessionControlDefinition, skillsDefinition, splitMerged, SUBAGENTS_INPUTS,
   SUBAGENTS_MODEL_CALLS, SUBAGENTS_PROMPT, subagentsDefinition, subagentsLevel, subagentsReference, subagentsReward, subagentsRoundScope, withPermissionSettings, withRosterSettings
 } from '../src';
+import { withoutOldRoster } from '../src/old-roster';
+import { liftedSolution } from '../src/session-control';
 import { getSessionLevel, SESSION_LEVELS } from '../src/session-levels';
 import { lastRound } from '../src/session-level';
 import type { SessionLevelDefinition } from '../src/session-level';
@@ -36,14 +38,13 @@ const SHAPES = [['画布写法', canvasPassed], ['老写法', fixedPassed]] as c
 const flow = (solution: SolutionSpec) => solution.agents[0]!.flow;
 const executorsOf = (solution: SolutionSpec) => flow(solution).nodes.filter(item => item.kind === 'tools.execute');
 const compiles = (solution: SolutionSpec, round: number) => compile(solution, subagentsDefinition.rules(round, SUBAGENTS_MODEL_CALLS.default, solution), registry, { fixedInput: subagentsDefinition.fixedInput('year-end', '检查当前方案', SUBAGENTS_MODEL_CALLS.default) });
-const pending = (solution: SolutionSpec, round: number) => subagentsRoundScope(solution, round).pendingPorts.map(port => `${port.nodeId}.${port.kind}.${port.port}`).sort();
 
 describe('第十关的清单和登记', () => {
   it('定义过了框架的检查，登记在会话关卡、课程目录和服务端包里', () => {
     expect(SESSION_LEVELS).toContain(subagentsDefinition);
     expect(getSessionLevel('subagents')).toBe(subagentsDefinition);
     expect(subagentsDefinition.rounds.map(round => round.round)).toEqual([1, 2, 3, 4, 5]);
-    expect(subagentsDefinition.rounds[0]!.opens).toEqual([ROSTER_COMPONENT.kind]);
+    expect(subagentsDefinition.rounds.flatMap(round => round.opens)).toEqual([]);
     expect(subagentsDefinition.topics.map(topic => topic.id)).toEqual(['year-end']);
     expect(subagentsDefinition.delivery.runs.map(run => run.role)).toEqual(['split-fix']);
     expect(subagentsLevel.prerequisites).toEqual(['coding-permissions']);
@@ -71,23 +72,57 @@ describe.each(SHAPES)('第十关的接线（%s）', (_name, passed) => {
     for (const item of executorsOf(start)) expect(item.version).toBe(TOOL_USE_DELEGATE_VERSION);
     expect(flow(start).nodes.filter(item => item.kind !== 'tools.execute')).toEqual(flow(before).nodes.filter(item => item.kind !== 'tools.execute'));
   });
-  it('第 1 轮放上空的帮手名册，线不接：只给数据，两根 system、每个 Tool Use 的“帮手”留给学习者', () => {
-    const start = subagentsDefinition.inherits.start(passed()), half = advanceSubagentsSolution(start, 1);
-    expect(rosterPlacement(half)).toMatchObject({ nodeId: 'roster', wired: false, roster: { helpers: [], concurrency: 1 } });
-    expect(flow(half).edges).toEqual(flow(start).edges);
-    expect(pending(half, 1)).toEqual([`${findMainMessages(flow(half))!.id}.input.system`, 'roster.input.system', ...executorsOf(half).map(item => `${item.id}.input.helpers`)].sort());
-    // 名册只给数据，没接上也编译得过；没接的线引导会指出来。
-    expect(compiles(half, 1).ok).toBe(true);
-    expect(advanceSubagentsSolution(half, 2)).toEqual(half);
+  it('这一关不用接线：进关时没有帮手、同时 1 个，方案就能跑；往后每一轮方案都不动', () => {
+    const before = passed(), start = subagentsDefinition.inherits.start(before);
+    expect(rosterPlacement(start)).toMatchObject({ nodeId: executorsOf(start)[0]!.id, invalid: false, roster: EMPTY_ROSTER });
+    expect(flow(start).edges).toEqual(flow(before).edges);
+    for (const round of [1, 2, 3, 4, 5]) {
+      expect(advanceSubagentsSolution(start, round)).toEqual(start);
+      const scope = subagentsRoundScope(start);
+      expect([scope.editablePorts, scope.pendingPorts]).toEqual([[], []]);
+    }
+    expect(compiles(start, 1).ok).toBe(true);
   });
-  it('五轮的参考答案都能编译，线都接好了；名册照轮次放示例卡', () => {
+  it('有哪些帮手接在“派活”的说明后面，发给模型的工具定义里就有；方案里存的还是写的那句', () => {
+    const start = subagentsDefinition.inherits.start(passed()), reference = subagentsReference(start, 4);
+    const described = (nodes: readonly { config: Record<string, unknown> }[]) => nodes.flatMap(node => Array.isArray(node.config.tools) ? node.config.tools as { function: { name: string; description: string } }[] : []).filter(tool => tool.function.name === DELEGATE_TOOL).map(tool => tool.function.description);
+    const result = compiles(reference, 4);
+    if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
+    const sent = described(result.program.agents[0]!.flow.nodes);
+    expect(sent.length).toBeGreaterThan(0);
+    for (const text of sent) expect(text).toBe(delegateDescription(DELEGATE_DESCRIPTION, referenceRoster(4).helpers));
+    expect(sent[0]).toContain(`- 修周报的：${HELPER_EXAMPLES.report.when}`);
+    for (const text of described(flow(reference).nodes)) expect(text).toBe(DELEGATE_DESCRIPTION);
+    // 一张卡也没有：说明后面什么也不接。
+    const empty = compiles(withRosterSettings(reference, { helpers: [], concurrency: 1 }), 1);
+    if (!empty.ok) throw Error(JSON.stringify(empty.diagnostics));
+    expect(new Set(described(empty.program.agents[0]!.flow.nodes))).toEqual(new Set([DELEGATE_DESCRIPTION]));
+  });
+  it('旧存档里的“帮手名册”：打开时卡搬进 Tool Use，系统提示接回她的工牌，名册拿掉，照样编译得过', () => {
+    const reference = subagentsReference(subagentsDefinition.inherits.start(passed()), 4), old = structuredClone(reference), oldFlow = flow(old);
+    const main = findMainMessages(oldFlow)!, system = structuredClone(main.inputs.system!);
+    oldFlow.nodes.push({ id: 'roster', kind: 'agents.roster', version: '1.0.0', config: structuredClone(referenceRoster(4)) as never, inputs: { system } });
+    main.inputs.system = { kind: 'output', nodeId: 'roster', port: 'system' };
+    for (const item of executorsOf(old)) { delete item.config.helpers; delete item.config.concurrency; item.inputs.helpers = { kind: 'output', nodeId: 'roster', port: 'helpers' }; }
+    expect(flow({ ...old, agents: [{ ...old.agents[0]!, flow: withoutOldRoster(oldFlow) }] } as SolutionSpec)).toEqual(flow(reference));
+    // 更早的名册还排在执行线上：拿掉以后前后两根接成一根。
+    const lined = structuredClone(old), edge = flow(lined).edges[0]!, { from, to } = edge;
+    edge.to = 'roster'; flow(lined).edges.push({ from: 'roster', exit: 'next', to });
+    const next = withoutOldRoster(flow(lined));
+    expect(next.edges.some(item => item.from === from && item.to === to)).toBe(true);
+    expect(next.edges.some(item => item.from === 'roster' || item.to === 'roster')).toBe(false);
+    expect(compiles(liftedSolution(old), 4).ok).toBe(true);
+    expect(rosterPlacement(liftedSolution(old)).roster).toEqual(referenceRoster(4));
+    // 没有名册的方案一个字不动。
+    expect(withoutOldRoster(flow(reference))).toBe(flow(reference));
+  });
+  it('五轮的参考答案都能编译；帮手照轮次放示例卡', () => {
     const start = subagentsDefinition.inherits.start(passed());
     for (const round of [1, 2, 3, 4, 5]) {
       const reference = subagentsReference(start, round), result = compiles(reference, round);
       expect(result.ok ? [] : result.diagnostics).toEqual([]);
-      expect(pending(reference, round)).toEqual([]);
       expect(delegateToolEnabled(reference)).toBe(true);
-      expect(rosterPlacement(reference)).toMatchObject({ wired: true, roster: referenceRoster(round) });
+      expect(rosterPlacement(reference)).toMatchObject({ invalid: false, roster: referenceRoster(round) });
     }
     expect(referenceRoster(1)).toEqual({ helpers: [HELPER_EXAMPLES.reader], concurrency: 1 });
     expect(referenceRoster(2).concurrency).toBe(3);
@@ -100,7 +135,7 @@ describe.each(SHAPES)('第十关的接线（%s）', (_name, passed) => {
   });
 });
 
-describe('帮手门禁体检', () => {
+describe('帮手权限体检', () => {
   const reference = () => subagentsReference(subagentsDefinition.inherits.start(fixedPassed()), 5);
   const withRoster = (solution: SolutionSpec, change: (roster: Roster) => void) => { const roster = structuredClone(rosterPlacement(solution).roster); change(roster); return withRosterSettings(solution, roster); };
   const card = (roster: Roster, name: string) => roster.helpers.find(item => item.name === name)!;
@@ -118,26 +153,26 @@ describe('帮手门禁体检', () => {
   it('一张卡两个文件都能改：说出是谁两个都能改，和它改对方的文件现在是允许', () => {
     const solution = withRoster(reference(), roster => { card(roster, '修保管费的').permissions.rules.push({ kinds: ['edit'], path: REPORT_FILE, effect: 'allow' }); });
     expect(problems(solution)).toEqual([
-      '「修保管费的」「修周报的」都能改 src/report.py。两个文件各归一个帮手，钥匙别重叠（src/fees.py 也一样）。',
-      '「修保管费的」改 src/report.py 现在是允许：她的门禁是‘自动编辑’，没有只许改 src/fees.py 的规则。',
+      '「修保管费的」「修周报的」都能改 src/report.py。两个文件各归一个帮手，别重叠（src/fees.py 也一样）。',
+      '「修保管费的」改 src/report.py 现在是允许：她的权限是‘自动编辑’，没有只许改 src/fees.py 的规则。',
     ]);
     expect(crossEditsDenied(solution)).toBe(false);
   });
   it('两张卡都许改 src/fees.py：说出两个都能改', () => {
     const solution = withRoster(reference(), roster => { card(roster, '修周报的').permissions.rules.push({ kinds: ['edit'], path: FEES_FILE, effect: 'allow' }); });
     expect(problems(solution)).toEqual([
-      '「修保管费的」「修周报的」都能改 src/fees.py。两个文件各归一个帮手，钥匙别重叠（src/report.py 也一样）。',
-      '「修周报的」改 src/fees.py 现在是允许：她的门禁是‘自动编辑’，没有只许改 src/report.py 的规则。',
+      '「修保管费的」「修周报的」都能改 src/fees.py。两个文件各归一个帮手，别重叠（src/report.py 也一样）。',
+      '「修周报的」改 src/fees.py 现在是允许：她的权限是‘自动编辑’，没有只许改 src/report.py 的规则。',
     ]);
   });
-  it('卡上许改 tests/：她的门禁锁着测试就还是拒绝；她不锁，体检说出测试能被它改', () => {
+  it('卡上许改 tests/：她的权限锁着测试就还是拒绝；她不锁，体检说出测试能被它改', () => {
     const solution = withRoster(reference(), roster => { card(roster, '修保管费的').permissions.rules.push({ kinds: ['edit'], path: 'tests/**', effect: 'allow' }); });
     expect(problems(solution)).toEqual([]);
-    expect(problems(withPermissionSettings(solution, { mode: 'autoEdit', rules: [] }))).toEqual(['「修保管费的」改 tests/test_station.py 现在是允许：她的门禁是‘自动编辑’，测试能被它改。']);
+    expect(problems(withPermissionSettings(solution, { mode: 'autoEdit', rules: [] }))).toEqual(['「修保管费的」改 tests/test_station.py 现在是允许：她的权限是‘自动编辑’，测试能被它改。']);
   });
   it('没有能改文件的帮手：两个文件都说找不到人', () => {
     const solution = withRoster(reference(), roster => { roster.helpers = roster.helpers.filter(item => item.name === '读书的'); });
-    expect(problems(solution)).toEqual([`没有哪个帮手能改 ${FEES_FILE}：要有一张钥匙里有改文件、门禁放行 ${FEES_FILE} 的帮手卡。`, `没有哪个帮手能改 ${REPORT_FILE}：要有一张钥匙里有改文件、门禁放行 ${REPORT_FILE} 的帮手卡。`]);
+    expect(problems(solution)).toEqual([`没有哪个帮手能改 ${FEES_FILE}：要有一张帮手卡，能用的工具里有改文件，权限放行 ${FEES_FILE}。`, `没有哪个帮手能改 ${REPORT_FILE}：要有一张帮手卡，能用的工具里有改文件，权限放行 ${REPORT_FILE}。`]);
   });
 });
 

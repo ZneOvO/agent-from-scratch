@@ -14,7 +14,7 @@ export function createDelegateAdapter(dependencies: { origin: 'real' | 'test'; c
     try {
       if (!ToolBindingSchema.safeParse(binding).success || !ToolInvocationSchema.safeParse(request).success || binding.bindingId !== request.bindingId) throw fault('TOOL_BINDING_INVALID', 'solution', '工具请求与固定绑定不一致。', ['binding']);
       if (binding.tool !== DELEGATE_TOOL || binding.version !== DELEGATE_TOOL_VERSION || request.request.function.name !== binding.tool) throw fault('TOOL_UNSUPPORTED', 'unsupported_capability', '工具名称或版本未注册。', ['request', 'function', 'name']);
-      if (context.delegation === undefined) throw fault('DELEGATE_NOT_ROUTED', 'configuration', '派活要接上帮手名册，由 Tool Use 交给帮手。', ['binding']);
+      if (context.delegation === undefined) throw fault('DELEGATE_NOT_ROUTED', 'configuration', '派活要由第十关的 Tool Use 交给帮手，不能单独调用。', ['binding']);
       // 帮手已经办完了，这里没有网络请求，只把结果原样交回。证据里存的那一份由 call 脱敏。
       call.sent();
       const result: ToolResult = { status: 'success', tool_call_id: request.request.id, callId: call.callId, value: structuredClone(context.delegation) };

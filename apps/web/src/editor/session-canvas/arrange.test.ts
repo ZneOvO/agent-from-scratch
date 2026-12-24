@@ -6,7 +6,7 @@ import { projectNodes } from '../sharedcanvas/geometry';
 import { arrangeCanvas } from '../sharedcanvas/layout';
 import { canvasBounds } from '../sharedcanvas/routing';
 import { foldSession } from './fold';
-import { codingReference, contextReference, memoryReference, skillsReference } from '../../../../../packages/levels/src';
+import { codingReference, contextReference, memoryReference, skillsReference, subagentsReference } from '../../../../../packages/levels/src';
 import { joinGroup, joinable } from '../groups';
 import { canvasLinks } from '../sharedcanvas/group-display';
 import { isDataOnlyKind } from '../../../../../packages/capabilities/src';
@@ -51,14 +51,14 @@ it.each([true, false])('第六关接好以后整理：照细案说的六列排�
   expect((Math.max(...boxes.map(box => box.y + box.height)) - top) * 0.64).toBeLessThanOrEqual(640); expect((Math.max(...boxes.map(box => box.x + box.width)) - left) * 0.64).toBeLessThanOrEqual(1240);
 });
 
-/** 第七、八、九关接好以后。joined：点了“收进这一组”。第九关的权限设置不进组，摆在执行工具旁边。 */
-function withPlugs(level: 7 | 8 | 9, joined: boolean) {
-  const five = openRound(5), six = contextReference(wiredTo(5) as SolutionSpec, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4), solution = level === 7 ? seven : level === 8 ? eight : codingReference(eight, 5), graph = foldSession(solution);
+/** 第七到第十关接好以后。joined：点了“收进这一组”。第九关的权限设置不进组，摆在执行工具旁边；第十关不多接组件，画布和第九关一样大。 */
+function withPlugs(level: 7 | 8 | 9 | 10, joined: boolean) {
+  const five = openRound(5), six = contextReference(wiredTo(5) as SolutionSpec, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4), nine = codingReference(eight, 5), solution = level === 7 ? seven : level === 8 ? eight : level === 9 ? nine : subagentsReference(nine, 5), graph = foldSession(solution);
   const editorState = openSessionCanvas(solution, { fieldValues: { sessionCanvas: JSON.parse(JSON.stringify(five.editorState)) } }), dataOnly = new Set(graph.nodes.filter(node => isDataOnlyKind(node.kind)).map(node => node.id)), list = graph.nodes.find(node => node.kind === 'skills.list')!.id;
   const into = joinable(editorState.groups!, list, canvasLinks(graph), dataOnly)!;
   return { solution, into, editorState: joined ? { ...editorState, groups: joinGroup(editorState.groups!, into.group.id, into.nodeIds) } : editorState };
 }
-it.each([[7, false, true], [7, true, true], [7, true, false], [8, false, true], [8, true, true], [8, true, false], [9, false, true], [9, true, true], [9, true, false]] as const)('第 %i 关接好以后整理，没有一张压着另一张，画布不低于 60%%（收进这一组：%s；“叠好的消息”收着：%s）', (level, joined, folded) => {
+it.each([[7, false, true], [7, true, true], [7, true, false], [8, false, true], [8, true, true], [8, true, false], [9, false, true], [9, true, true], [9, true, false], [10, false, true], [10, true, true], [10, true, false]] as const)('第 %i 关接好以后整理，没有一张压着另一张，画布不低于 60%%（收进这一组：%s；“叠好的消息”收着：%s）', (level, joined, folded) => {
   const opened = withPlugs(level, joined), { boxes } = arrange(5, folded, opened);
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.id} 压着 ${b.id}`).toBe(true);
   const [top, left] = [Math.min(...boxes.map(box => box.y)), Math.min(...boxes.map(box => box.x))], zoom = Math.min(633 / (Math.max(...boxes.map(box => box.y + box.height)) - top), 1240 / (Math.max(...boxes.map(box => box.x + box.width)) - left));

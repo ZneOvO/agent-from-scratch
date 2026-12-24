@@ -9,5 +9,7 @@
 .tool-offer-sample { padding:8px 10px; border-radius:var(--radius-md); background:var(--bg-surface); user-select:text; }
 .tool-offer-wrong { color:var(--danger-ink); font-size:13px; }
 .tool-offer-ready { color:var(--success-ink); font-size:13px; }
+.tool-offer-extra { margin:6px 0 0; color:var(--ink-2); font-size:13px; }
+.tool-offer-extra pre { margin:4px 0 0; padding:8px 10px; border-radius:var(--radius-md); background:var(--bg-surface); font:inherit; white-space:pre-wrap; }
 .tool-offer-list, .tool-offer-parameters ul { margin:0; padding-left:18px; }
 .tool-offer-parameters { margin:6px 0 0; color:var(--ink-2); font-size:13px; }

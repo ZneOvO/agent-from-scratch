@@ -48,7 +48,7 @@ function orderedNodes(solution: Solution, order: readonly string[]) {
 /** 从毕业时的方案和成绩里读出卡上要画的东西。 */
 export function workCardFacts(input: { solution: Solution; order?: readonly string[]; levels: readonly { title: string; passedAt: string | null }[]; delivery: readonly CardDelivery[]; connection: CardConnection | null }): WorkCardFacts {
   const { solution } = input, flow = flowOf(solution), placement = rosterPlacement(solution);
-  const helpers = delegateToolEnabled(solution as SolutionSpec) && placement.wired ? placement.roster.helpers.map(card => ({ name: card.name, keys: card.keys.map(toolLabel) })) : [];
+  const helpers = delegateToolEnabled(solution as SolutionSpec) ? placement.roster.helpers.map(card => ({ name: card.name, keys: card.keys.map(toolLabel) })) : [];
   // 门禁接没接照连线看：Tool Use 2.1.0 和第十关的 2.2.0 都收“权限”。
   const gate = permissionPlacement(solution), gateWired = gate.nodeId !== null && !gate.invalid && flow.nodes.some(node => node.kind === 'tools.execute' && node.inputs[PERMISSION_PORT]?.kind === 'output' && (node.inputs[PERMISSION_PORT] as { nodeId: string }).nodeId === gate.nodeId);
   const settings = gateWired ? gate.settings : null;

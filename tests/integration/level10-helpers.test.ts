@@ -1,6 +1,6 @@
 // 第十关第 2 步：页面控制、存储、引擎、派活工具连起来。她派活，帮手在自己的消息里干活、交回，
 // 结果放回她那次派活，运行能存好；帮手要改文件时确认卡标出是哪个帮手，“以后都允许”记在运行里，写回帮手卡。
-// 模型是假线路（按顺序答，同时 1 个时她和帮手的电话一个接一个），测试沙箱换成假的。关卡是测试自己的（第十关的关卡定义在第 4 步）。
+// 模型是假线路（按顺序答，同时 1 个时她和帮手一个接一个地叫），测试沙箱换成假的。关卡是测试自己的（第十关的关卡定义在第 4 步）。
 import { afterEach, describe, expect, it } from 'vitest';
 import { helperRuleAdditions, skillSnapshot } from '@agent-learning/contracts';
 import type { HelperCard, PermissionAnswer, PermissionQuestion, Roster, SandboxTestResult } from '@agent-learning/contracts';
@@ -51,19 +51,19 @@ describe('第十关第 2 步：派活从页面一路跑通', () => {
     const report = page.archive().reports.find(item => item.runId === runId)!;
     expect(report.status).toBe('completed');
     expect(report.helpers).toMatchObject([{ helper: '看代码的', status: 'done', usedModelCalls: 2, usedToolCalls: 1, addedRules: [] }]);
-    expect(JSON.parse(report.helpers![0]!.result!)).toMatchObject({ 状态: '办完', 交回: 'range(6)：一周只算了 6 天，周日没算。', 用了: { 电话: 2, 工具: 1 } });
-    // 帮手的第一次电话只有工牌和派活单，没有站长的话、她的系统提示。
+    expect(JSON.parse(report.helpers![0]!.result!)).toMatchObject({ 状态: '办完', 交回: 'range(6)：一周只算了 6 天，周日没算。', 用了: { 叫模型: 2, 工具: 1 } });
+    // 第一次叫帮手，只有工牌和派活单，没有站长的话、她的系统提示。
     const helperFirst = wire.requests[1]!;
     expect(helperFirst.map(message => message.role)).toEqual(['system', 'user']);
     expect(JSON.stringify(helperFirst)).not.toContain('派件程序一周算了几天');
-    // 她第二次电话里，派活的结果是帮手交回的话。
+    // 第二次叫她，派活的结果是帮手交回的话。
     const herSecond = JSON.stringify(wire.requests[3]);
     expect(herSecond).toContain('range(6)：一周只算了 6 天，周日没算。');
     // 存下的对话只有她的：派活请求、交回、她的回答。
     const history = page.archive().history.messages;
     expect(history.at(-1)).toMatchObject({ role: 'assistant', content: '帮手看过了：周日没算进去。' });
     expect(JSON.stringify(history)).not.toContain('你是驿站的帮手，只读代码');
-    // 会话页从存档里读：她的消息里是一张派活单和一条交回；时间线她一行、帮手一行；次数条分开记；她的上下文不算帮手的电话。
+    // 会话页从存档里读：她的消息里是一张派活单和一条交回；时间线她一行、帮手一行；次数条分开记；她的上下文不算帮手的那几次。
     const archive = page.archive();
     const slip = history.flatMap(message => message.role === 'assistant' && 'tool_calls' in message ? message.tool_calls ?? [] : []).map(call => delegateSlip(call.function.name, call.function.arguments)).find(Boolean);
     expect(slip).toEqual({ helper: '看代码的', task: '读 src/dispatch.py，说说一周算了几天。', memories: [] });
@@ -92,7 +92,7 @@ describe('第十关第 2 步：派活从页面一路跑通', () => {
       ask(['edit_file', { path: 'src/dispatch.py', old_text: 'range(6)', new_text: 'range(7)' }]), ask(['run_tests', {}]), say('改好了，测试全过。'),
       say('帮手改好了。'),
     ], ['always']);
-    // 她的门禁是参考答案第 5 轮的“自动编辑”：放行；帮手卡要问。两道取严的：问站长。
+    // 她的权限是参考答案第 5 轮的“自动编辑”：放行；帮手卡要问。两道取严的：问站长。
     const solution = withHelpers(passed(), roster(editor));
     const runId = await run(page, solution, '让帮手把周日加上。');
     expect(asked).toHaveLength(1);

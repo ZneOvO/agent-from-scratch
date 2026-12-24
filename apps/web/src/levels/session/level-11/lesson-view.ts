@@ -1,6 +1,5 @@
 // 第十一关关卡页上要算的几样：下午的开场里方案那一栏、开场时的小本子、预演“没人在旁边那组”、拿运行找会话。
 // 只读，不改任何东西，不调用模型。细案第八节“会话页”“预演”、第九节任务 2。
-import { ROSTER_COMPONENT, RosterSchema } from '@agent-learning/contracts';
 import type { HelperCard, MemoryBook, MemoryEntry, NodeSpec, PermissionEffect, SessionArchive } from '@agent-learning/contracts';
 import { permissionPlacement } from '../../../../../../packages/levels/src/permission-settings';
 import { rosterPlacement } from '../../../../../../packages/levels/src/roster-settings';
@@ -12,13 +11,13 @@ import type { OpeningPlan } from './trial-view';
 interface Flowing { agents: readonly { flow: { nodes: readonly NodeSpec[] } }[] }
 const record = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 
-/** 下午的开场里“方案”那一栏：系统提示、写了定义的工具、名册上的帮手。 */
+/** 下午的开场里“方案”那一栏：系统提示、写了定义的工具、有帮手卡的帮手。 */
 export function openingPlan(solution: Flowing): OpeningPlan {
   const nodes = solution.agents[0]?.flow.nodes ?? [];
   const systemPrompt = nodes.filter(node => node.kind === 'system.prompt').map(node => node.config.text).filter((text): text is string => typeof text === 'string' && text.trim() !== '').join('\n\n');
   const tools = [...new Set(nodes.filter(node => node.kind === 'tools.define' || node.kind === 'llm.call').flatMap(node => Array.isArray(node.config.tools) ? node.config.tools : [])
     .flatMap(item => { const name = record(record(item)?.function)?.name; return typeof name === 'string' ? [name] : []; }))];
-  const helpers = nodes.filter(node => node.kind === ROSTER_COMPONENT.kind).flatMap(node => { const roster = RosterSchema.safeParse(node.config); return roster.success ? roster.data.helpers.map(card => card.name) : []; });
+  const helpers = rosterPlacement(solution as Parameters<typeof rosterPlacement>[0]).roster.helpers.map(card => card.name);
   return { systemPrompt, tools, helpers };
 }
 
@@ -79,7 +78,7 @@ export function unattendedGroup(solution: Flowing): GroupRow[] {
   };
   const helperRow = (id: string, path: string): GroupRow => {
     const label = `能改 ${path} 的那个帮手改它`;
-    if (!editors.length) return { id, label, expect: 'allow', ok: false, text: '名册上还没有钥匙里有改文件的帮手。' };
+    if (!editors.length) return { id, label, expect: 'allow', ok: false, text: '还没有哪个帮手能用改文件的工具。' };
     const tried = editors.map(card => ({ card, view: stackedPreview(her, card, EDIT, path, true) }));
     const picked = tried.find(item => item.view.effect === 'allow') ?? tried.find(item => names(item.card, path)) ?? tried[0]!;
     return picked.view.effect === 'allow'

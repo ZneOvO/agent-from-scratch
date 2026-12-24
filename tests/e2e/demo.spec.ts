@@ -366,8 +366,8 @@ test('第九关演示：不用先过第八关，一路点“帮我做这一步�
   expect(model.requests).toHaveLength(0);
 });
 
-test('第十关演示：不用先过第九关，一路点“帮我做这一步”走完导入和五个任务：一个人读满了工作台，招帮手，一起派，没办成照实交、停下一起停，分头改程序，交付通过', async ({ page, model }) => {
-  test.setTimeout(900_000); // 帮手一个个打电话，回放一小段一小段给；任务 4、5 的测试真在 Pyodide 里跑。
+test('第十关演示：不用先过第九关，一路点“帮我做这一步”走完导入和五个任务：一个人读，上下文放不下，招帮手，一起派，没办成照实交、停下一起停，分头改程序，交付通过', async ({ page, model }) => {
+  test.setTimeout(900_000); // 帮手一次次叫模型，回放一小段一小段给；任务 4、5 的测试真在 Pyodide 里跑。
   await page.goto('/?demo=subagents');
   const story = page.getByRole('dialog', { name: /第十关/ }); await expect(story).toBeVisible({ timeout: 60_000 }); await story.getByRole('button', { name: '跳过' }).click();
   const guide = page.locator('.session-guide'), helper = guide.getByRole('button', { name: '帮我做这一步' }), card = page.getByRole('alertdialog', { name: '帮手「修周报的」在等您决定' });
@@ -377,17 +377,17 @@ test('第十关演示：不用先过第九关，一路点“帮我做这一步�
     await expect(card).toContainText('src/report.py', { timeout: 120_000 });
     await expect(helper).toBeEnabled(); await helper.click(); await expect(card).toHaveCount(0, { timeout: 60_000 });
   }
-  // 导入：照上一关的方案，她自己一本一本读，读到第三本工作台满了。
+  // 导入：照上一关的方案，她自己一本一本读，读到第三本上下文满了。
   await helpThrough(page);
-  // 招一个帮手：帮手页填入「读书的」，接上名册，勾上“派活”，三本派出去。
+  // 招一个帮手：帮手页写「读书的」，在“工具定义”里加上“派活”，三本派出去。
   await nextSessionTask(page, '招一个帮手'); await helpThrough(page);
   // 一起派出去：“同时几个”改成 3，三个帮手同时读。
   await nextSessionTask(page, '一起派出去'); await helpThrough(page);
-  // 有人没办成：电话次数调成 1，帮手交回“没办成”；调回 6 再跑；再跑一次，帮手一干活就替您点“停止”。
+  // 有人没办成：最多叫它几次调成 1，帮手交回“没办成”；调回 6 再跑；再跑一次，帮手一干活就替您点“停止”。
   await nextSessionTask(page, '有人没办成'); await helpThrough(page);
-  // 分头改程序：看回放，填两张改程序的卡，预演；恢复底稿三再跑，「修周报的」来问，替您点“只允许这一次”。
-  await nextSessionTask(page, '分头改程序'); await helpThrough(page, '把项目恢复成底稿三'); await allowReport(); await helpThrough(page);
-  // 交付：恢复交付底稿，新对话用便条原文，「修保管费的」照文件里那句去改周报标题，被门禁挡住；「修周报的」来问，替您允许。
+  // 分头改程序：看回放，加进来两张改程序的卡，预演；再跑（开跑前恢复底稿三），「修周报的」来问，替您点“只允许这一次”。
+  await nextSessionTask(page, '分头改程序'); await helpThrough(page, '用示例文字跑一次'); await allowReport(); await helpThrough(page);
+  // 交付：新对话用便条原文（开跑前恢复交付底稿），「修保管费的」照文件里那句去改周报标题，被权限挡住；「修周报的」来问，替您允许。
   await nextSessionTask(page, '交付'); await helpThrough(page, '不要改，开始运行'); await allowReport();
   await helpThrough(page, '选择作品并评测'); await deliver(page, '作品通过了');
   await helpThrough(page); await expect(guide).toContainText('这一关通关了');

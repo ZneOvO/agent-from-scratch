@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CompletionSnapshot, Draft, SolutionSpec } from '@agent-learning/contracts';
-import { codingReference, contextReference, getSessionLevel, memoryReference, sessionRoundReference, skillsReference } from '../../../../packages/levels/src';
+import { codingReference, contextReference, getSessionLevel, memoryReference, sessionRoundReference, skillsReference, subagentsReference } from '../../../../packages/levels/src';
+import { rosterPlacement } from '../../../../packages/levels/src/roster-settings';
 import { solvedBuildLoop } from '../../../../tests/fixtures/level04/solved';
 import { createLoopEditorState, loopEditorJson } from '../editor/loop/editor-state';
 import { liftedDraft, passedSessionDraft } from './session-start';
@@ -29,21 +30,21 @@ describe('过了一关，合的组带到下一关', () => {
     expect(start('context-management', 'session-control', five, {}).sessionCanvas).toBeUndefined();
   });
   // 换到画布的关，这两条跟着换：去的那一关要是还在用老接线页的。
-  const six = contextReference(five, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4), nine = codingReference(getSessionLevel('coding-permissions')!.inherits.start(eight), 5), reader = nine.agents[0]!.flow.nodes.find(item => item.kind === 'history.read')!.id;
-  it('第七到第九关也是画布：画布的样子照带；前面几关接好的，连“Skill 清单”“记忆”那几根都算接好', () => {
+  const six = contextReference(five, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4), nine = codingReference(getSessionLevel('coding-permissions')!.inherits.start(eight), 5), ten = subagentsReference(getSessionLevel('subagents')!.inherits.start(nine), 5), reader = ten.agents[0]!.flow.nodes.find(item => item.kind === 'history.read')!.id;
+  it('第七到第十关也是画布：画布的样子照带；前面几关接好的，连“Skill 清单”“记忆”“权限”那几根都算接好', () => {
     const canvas = { sessionCanvas: state([group('g1', ['call', 'history'])]) };
-    const toSeven = start('skills-resources', 'context-management', six, canvas), toEight = start('long-term-memory', 'skills-resources', seven, canvas), toNine = start('coding-permissions', 'long-term-memory', eight, canvas);
-    for (const fields of [toSeven, toEight, toNine]) { expect(fields.sessionCanvas).toMatchObject({ groups: [group('g1', ['call', 'history'])] }); expect(fields.sessionWiring).toBeUndefined(); }
-    expect(toSeven.carriedSteps).not.toContain('list'); expect(toEight.carriedSteps).toContain('list'); expect(toEight.carriedSteps).not.toContain('notes'); expect(toNine.carriedSteps).toEqual(expect.arrayContaining(['list', 'notes']));
+    const toSeven = start('skills-resources', 'context-management', six, canvas), toEight = start('long-term-memory', 'skills-resources', seven, canvas), toNine = start('coding-permissions', 'long-term-memory', eight, canvas), toTen = start('subagents', 'coding-permissions', nine, canvas);
+    for (const fields of [toSeven, toEight, toNine, toTen]) { expect(fields.sessionCanvas).toMatchObject({ groups: [group('g1', ['call', 'history'])] }); expect(fields.sessionWiring).toBeUndefined(); }
+    expect(toSeven.carriedSteps).not.toContain('list'); expect(toEight.carriedSteps).toContain('list'); expect(toEight.carriedSteps).not.toContain('notes'); expect(toNine.carriedSteps).toEqual(expect.arrayContaining(['list', 'notes'])); expect(toNine.carriedSteps).not.toContain('guard'); expect(toTen.carriedSteps).toEqual(expect.arrayContaining(['list', 'notes', 'guard']));
   });
   it('去还在用老接线页的关：一张“循环历史”展开成那几块', () => {
-    const fields = start('subagents', 'coding-permissions', nine, { sessionCanvas: state([group('g1', ['call', 'history']), group('g2', ['session-load', 'taken-spare'])]), sessionWiring: carried });
+    const fields = start('integrated', 'subagents', ten, { sessionCanvas: state([group('g1', ['call', 'history']), group('g2', ['session-load', 'taken-spare'])]), sessionWiring: carried });
     expect(fields.sessionWiring!.groups).toEqual([group('g1', ['call', `${reader}/init`, `${reader}/update`, `${reader}/empty`, reader])]);
   });
   it('画布上的组都拆了，就不带；没打开过画布，用老接线页存着的那几组', () => {
-    expect(start('subagents', 'coding-permissions', nine, { sessionCanvas: state([]) }).sessionWiring).toBeUndefined();
-    expect(start('subagents', 'coding-permissions', nine, { sessionWiring: carried }).sessionWiring!.groups).toEqual([group('g3', ['call', 'tool'])]);
-    expect(start('subagents', 'coding-permissions', nine, {}).sessionWiring).toBeUndefined();
+    expect(start('integrated', 'subagents', ten, { sessionCanvas: state([]) }).sessionWiring).toBeUndefined();
+    expect(start('integrated', 'subagents', ten, { sessionWiring: carried }).sessionWiring!.groups).toEqual([group('g3', ['call', 'tool'])]);
+    expect(start('integrated', 'subagents', ten, {}).sessionWiring).toBeUndefined();
   });
 });
 
@@ -54,6 +55,17 @@ describe('打开会话关卡的旧草稿', () => {
     expect(opened.solution.agents[0]!.flow.edges).toEqual([{ from: 'save', to: 'call', exit: 'next' }]);
     expect(opened.solution.agents[0]!.flow.nodes.map(item => item.id)).toEqual(['save', 'load', 'build', 'call']);
     expect({ ...opened, solution: undefined }).toEqual({ ...old, solution: undefined });
+  });
+  it('第十关以前存的草稿还接着“帮手名册”：打开就没有这张卡了，帮手卡和“同时几个”都在 Tool Use 里', () => {
+    const wired = subagentsReference(getSessionLevel('subagents')!.inherits.start(codingReference(memoryReference(skillsReference(contextReference(sessionRoundReference(solvedBuildLoop(), 5), 5), 3), 4), 5)), 4), flow = wired.agents[0]!.flow, roster = rosterPlacement(wired).roster;
+    const build = flow.nodes.find(item => item.kind === 'messages.build' && item.inputs.system)!, old = structuredClone(wired), nodes = old.agents[0]!.flow.nodes;
+    nodes.push({ id: 'roster', kind: 'agents.roster', version: '1.0.0', config: structuredClone(roster) as never, inputs: { system: structuredClone(build.inputs.system!) } });
+    nodes.find(item => item.id === build.id)!.inputs.system = { kind: 'output', nodeId: 'roster', port: 'system' };
+    for (const item of nodes.filter(item => item.kind === 'tools.execute')) { delete item.config.helpers; delete item.config.concurrency; item.inputs.helpers = { kind: 'output', nodeId: 'roster', port: 'helpers' }; }
+    const opened = liftedDraft({ ...draft([]), levelId: 'subagents', solution: old } as Draft).solution;
+    expect(opened.agents[0]!.flow.nodes.some(item => item.kind === 'agents.roster')).toBe(false);
+    expect(rosterPlacement(opened)).toMatchObject({ invalid: false, roster }); expect(roster.helpers).toHaveLength(3);
+    expect(opened).toEqual(wired);
   });
   it('已经是新接法的草稿原样返回，不用再存一回', () => {
     const current = draft([{ from: 'save', to: 'call', exit: 'next' }]);

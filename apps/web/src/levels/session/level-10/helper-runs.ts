@@ -1,4 +1,4 @@
-// 第十关会话页上帮手那几块要显示的东西：时间线、次数条、各人工作台、派活单和交回、帮手自己的消息。细案第八节“会话页”。
+// 第十关会话页上帮手那几块要显示的东西：时间线、次数条、各人的上下文、派活单和交回、帮手自己的消息。细案第八节“会话页”。
 // 全部从存档里读（运行报告里的帮手记录、调用记录、发给模型的消息），不调用模型。帮手的调用记录 agentId 以 helper- 开头。
 import { DELEGATE_TOOL, delegateArguments, HELPER_STATUS_LABEL, isHelperAgent, ModelResponseSchema, SessionConfigurationSnapshotSchema, SUBAGENT_LIMITS } from '@agent-learning/contracts';
 import type { DelegateArguments, DisplayEvent, HelperRun, HelperStatus, RunReport, SessionArchive } from '@agent-learning/contracts';
@@ -13,9 +13,9 @@ export function evidenceAgentId(item: Evidence): string | null {
   return typeof id === 'string' ? id : null;
 }
 export const isHelperEvidence = (item: Evidence) => isHelperAgent(evidenceAgentId(item));
-/** 她自己发给模型的那些请求（不算帮手的）。“查看每次发给模型的消息”和工作台的时间轴用。 */
+/** 她自己发给模型的那些请求（不算帮手的）。“查看每次发给模型的消息”和“上下文”的时间轴用。 */
 export const herRequests = (archive: SessionArchive) => archive.evidence.filter(item => item.envelope.payload.kind === 'request' && !isHelperEvidence(item));
-/** 一个帮手打的电话，按先后排。点时间线上帮手那一行时看。帮手的电话不进她的消息，存的是原样的调用记录（kind 'call'）。 */
+/** 一个帮手每次叫模型，按先后排。点时间线上帮手那一行时看。这些不进她的消息，存的是原样的调用记录（kind 'call'）。 */
 export const helperRequests = (archive: SessionArchive, agentId: string) => archive.evidence.filter(item => item.envelope.payload.kind === 'call' && evidenceAgentId(item) === agentId && object(item.content.record)?.kind === 'model');
 /** 调用记录里存的请求是 { binding, request }，“实际发送消息”要的是里面那份发给模型的请求。 */
 export function helperRequestContent(item: Evidence): Evidence['content'] {
@@ -57,7 +57,7 @@ export interface TimelineRow {
 }
 export interface RunTimeline { runId: string; total: number; rows: TimelineRow[] }
 
-/** 一趟运行一张：她一行，每个帮手一行。时间都是从运行开始数的毫秒。打电话实心、用工具空心、排队虚线。 */
+/** 一趟运行一张：她一行，每个帮手一行。时间都是从运行开始数的毫秒。叫模型实心、用工具空心、排队虚线。 */
 export function runTimeline(report: RunReport): RunTimeline | null {
   const helpers = report.helpers ?? [];
   if (!helpers.length) return null;
@@ -65,7 +65,7 @@ export function runTimeline(report: RunReport): RunTimeline | null {
   const finished = report.endedAt ? at(report.endedAt) : null;
   const callBars = (agentIds: (id: string) => boolean) => report.calls.filter(call => agentIds(call.agentId)).map((call): TimelineBar => {
     const from = at(call.requestedAt);
-    return { kind: call.kind, start: from, end: call.completedAt ? Math.max(from, at(call.completedAt)) : -1, label: call.kind === 'model' ? '打电话' : toolLabel(call.bindingId) };
+    return { kind: call.kind, start: from, end: call.completedAt ? Math.max(from, at(call.completedAt)) : -1, label: call.kind === 'model' ? '叫模型' : toolLabel(call.bindingId) };
   });
   const names = helperRowNames(helpers);
   const rows: TimelineRow[] = [
@@ -86,14 +86,14 @@ export function runTimeline(report: RunReport): RunTimeline | null {
 
 export interface BudgetSegment { id: string; name: string; modelCalls: number; toolCalls: number }
 export interface RunBudget {
-  /** 这趟最多打几次电话。旧记录读不到就是 null。 */
+  /** 这次运行最多叫几次模型。旧记录读不到就是 null。 */
   limit: number | null;
   /** 最后几次留给她。 */
   reserved: number;
   segments: BudgetSegment[];
   usedModelCalls: number; usedToolCalls: number; toolLimit: number | null;
 }
-/** 这趟运行用的运行上限（总电话次数、工具次数、她的工作台窗口），从当时存下的方案里读。 */
+/** 这次运行的上限（总共能叫几次模型、用几次工具、她的上下文窗口），从当时存下的方案里读。 */
 export function runLimits(archive: SessionArchive, runId: string): { maxModelCalls: number; maxToolCalls: number; contextWindowTokens: number | null } | null {
   for (const item of archive.evidence) {
     if (item.envelope.payload.runId !== runId) continue;
@@ -102,7 +102,7 @@ export function runLimits(archive: SessionArchive, runId: string): { maxModelCal
   }
   return null;
 }
-/** 分颜色标出她和每个帮手用了多少。总数从一个数里扣，最后 2 次电话留给她。 */
+/** 分颜色标出她和每个帮手用了多少。总数从一个数里扣，最后 2 次留给她。 */
 export function runBudget(report: RunReport, limits: { maxModelCalls: number; maxToolCalls: number } | null): RunBudget {
   const helpers = report.helpers ?? [], names = helperRowNames(helpers);
   const count = (match: (id: string) => boolean, kind: 'model' | 'tool') => report.calls.filter(call => call.kind === kind && match(call.agentId)).length;
@@ -116,10 +116,10 @@ export function runBudget(report: RunReport, limits: { maxModelCalls: number; ma
   };
 }
 
-// ---- 工作台 ----
+// ---- 各人的上下文 ----
 
 export interface WorkbenchRow { id: string; name: string; maxInputTokens: number | null; windowTokens: number | null }
-/** 每人一条：一次电话最多带了多少 token，窗口多大。帮手的窗口单独算（20,000）。 */
+/** 每人一条：一次最多递过去多少 token，窗口多大。帮手的窗口单独算（20,000）。 */
 export function runWorkbench(archive: SessionArchive, report: RunReport, windowTokens: number | null): WorkbenchRow[] {
   const helpers = report.helpers ?? [], names = helperRowNames(helpers);
   const herInputs = archive.evidence.filter(item => item.envelope.payload.runId === report.runId && item.envelope.payload.kind === 'call' && !isHelperEvidence(item)).flatMap(item => {
@@ -149,13 +149,13 @@ export interface DelegateReturn {
   /** 改程序的帮手：办完时改了哪些文件、“合并”那一项；没办成时副本里改过哪些文件。别的帮手没有。 */
   changed: string[]; merge: string | null;
 }
-/** 她收到的一条工具结果，是帮手交回的就读出来。 */
+/** 她收到的一条工具结果，是帮手交回的就读出来。以前存的写着“电话”“工作台最多”，照样读得出来。 */
 export function delegateReturn(content: string): DelegateReturn | null {
   let value: unknown;
   try { value = JSON.parse(content); } catch { return null; }
   const record = object(value), helper = record?.['帮手'], state = record?.['状态'];
   if (!record || typeof helper !== 'string' || (state !== '办完' && state !== '没办成')) return null;
-  const used = object(record['用了']), calls = used?.['电话'], tools = used?.['工具'], did = record['做过'], most = record['工作台最多'];
+  const used = object(record['用了']), calls = used?.['叫模型'] ?? used?.['电话'], tools = used?.['工具'], did = record['做过'], most = record['上下文最多'] ?? record['工作台最多'];
   const text = state === '办完' ? record['交回'] : record['原因'], changed = state === '办完' ? record['改了'] : record['改过'], merge = record['合并'];
   return {
     helper, done: state === '办完', text: typeof text === 'string' ? text : '',

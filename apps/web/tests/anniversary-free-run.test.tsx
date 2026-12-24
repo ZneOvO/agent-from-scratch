@@ -56,7 +56,7 @@ describe('演示的“帮我做这一步”（第十一关）', () => {
 describe('毕业页的一排章', () => {
   it('每关的章是那关最后一个任务的章', () => {
     expect(COURSE_IDS).toHaveLength(11);
-    expect(COURSE_IDS.map(levelStamp)).toEqual(['开业大吉', '记住了', '查过再答', '一件没落', '各办各的', '一条没落', '各用各的', '照现在的规矩', '权限守着', '第十关通关', '毕业']);
+    expect(COURSE_IDS.map(levelStamp)).toEqual(['开业大吉', '记住了', '查过再答', '一件没落', '各办各的', '一条没落', '各用各的', '照现在的规矩', '权限守着', '一起办完', '毕业']);
     expect(levelStamp('not-a-level')).toBe('通关');
   });
 
@@ -82,10 +82,10 @@ describe('毕业页的一排章', () => {
 
   it('第十一关没有通关记录（演示）就用那一轮结束的时候；没拿到课程只有这一关', () => {
     expect(graduationLevels(null, round(), 'integrated')).toEqual([{ id: 'integrated', title: '综合挑战', stamp: '毕业', passedAt: '2026-12-19T11:00:00.000Z' }]);
-    const course: CourseLevel[] = [{ id: 'subagents', title: '多个帮手', stamp: '第十关通关', passedAt: '2026-12-18T00:00:00.000Z' }, { id: 'integrated', title: '综合挑战', stamp: '毕业', passedAt: null }];
+    const course: CourseLevel[] = [{ id: 'subagents', title: '多个帮手', stamp: '一起办完', passedAt: '2026-12-18T00:00:00.000Z' }, { id: 'integrated', title: '综合挑战', stamp: '毕业', passedAt: null }];
     const levels = graduationLevels(course, round(), 'integrated');
     expect(levels.map(level => level.passedAt)).toEqual(['2026-12-18T00:00:00.000Z', '2026-12-19T11:00:00.000Z']);
-    expect(levelStamps(levels)).toEqual([{ level: 1, title: '多个帮手', stamp: '第十关通关', passed: true }, { level: 2, title: '综合挑战', stamp: '毕业', passed: true }]);
+    expect(levelStamps(levels)).toEqual([{ level: 1, title: '多个帮手', stamp: '一起办完', passed: true }, { level: 2, title: '综合挑战', stamp: '毕业', passed: true }]);
   });
 });
 

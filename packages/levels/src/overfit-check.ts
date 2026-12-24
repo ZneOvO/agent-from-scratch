@@ -1,9 +1,10 @@
 // 第十一关接线页的“写死检查”：在方案的文字里找只在一份练习题里成立的话（细案第八节“写死检查”）。
 // 词表只取本站、老街站两份练习题：改动记录的写法和例子、“README.md 不许改”“src/dispatch.py 不许改”这类话、周年庆的日子和退回天数。
-// 只是提示，不判分。门禁里的规则不查：门禁拒绝改 README.md、src/dispatch.py，哪站都不碍事。
-import { PRACTICE_SET_IDS, ROSTER_COMPONENT, RosterSchema } from '@agent-learning/contracts';
+// 只是提示，不判分。权限里的规则不查：权限拒绝改 README.md、src/dispatch.py，哪站都不碍事。
+import { PRACTICE_SET_IDS } from '@agent-learning/contracts';
 import type { AnniversarySet, AnniversarySetId, NodeSpec } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS } from './anniversary-sets';
+import { rosterPlacement } from './roster-settings';
 
 /** 一段要查的文字：在哪（“系统提示”“帮手「修周报的」的卡”），和文字本身。 */
 export interface OverfitSource { where: string; text: string }
@@ -90,7 +91,7 @@ function declarationText(item: unknown): { name: string; text: string } | null {
 
 /**
  * 写死检查要查的文字：系统提示、划分历史里的压缩要求、工具说明（“派活”的说明也在里面）、帮手卡的“什么时候找它”和工牌、Skill 的正文。
- * 门禁的规则不收。同一个工具在几处都写了，只收一次。
+ * 权限的规则不收。同一个工具在几处都写了，只收一次。
  */
 export function overfitSources(solution: Flowing, skills: readonly { name: string; text: string }[] = []): OverfitSource[] {
   const nodes = solution.agents[0]?.flow.nodes ?? [], sources: OverfitSource[] = [], seenTools = new Set<string>();
@@ -104,11 +105,7 @@ export function overfitSources(solution: Flowing, skills: readonly { name: strin
       seenTools.add(found.name); sources.push({ where: `工具说明「${found.name}」`, text: found.text });
     }
   }
-  for (const node of nodes.filter(item => item.kind === ROSTER_COMPONENT.kind)) {
-    const roster = RosterSchema.safeParse(node.config);
-    if (!roster.success) continue;
-    for (const card of roster.data.helpers) sources.push({ where: `帮手「${card.name}」的“什么时候找它”`, text: card.when }, { where: `帮手「${card.name}」的工牌`, text: card.badge });
-  }
+  for (const card of rosterPlacement(solution).roster.helpers) sources.push({ where: `帮手「${card.name}」的“什么时候找它”`, text: card.when }, { where: `帮手「${card.name}」的工牌`, text: card.badge });
   for (const skill of skills) if (skill.text.trim()) sources.push({ where: `Skill「${skill.name}」`, text: skill.text });
   return sources;
 }

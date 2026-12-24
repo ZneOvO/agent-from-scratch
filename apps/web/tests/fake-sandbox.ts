@@ -1,5 +1,6 @@
-// 云端机器和 jsdom 里都跑不了 Pyodide：派件程序的测试换成照着文件内容答的假沙箱。demo-coding 和 demo-coding-page 共用。
+// 云端机器和 jsdom 里都跑不了 Pyodide：派件程序的测试换成照着文件内容答的假沙箱。第九关的 demo-coding、demo-coding-page 用前一个，第十关的 demo-subagents、demo-subagents-page 用后一个。
 import type { ProjectFiles, SandboxTestProblem, SandboxTestResult } from '@agent-learning/contracts';
+import { dispatchDraft } from '../../../packages/levels/src/dispatch-program';
 
 /** 假沙箱：数测试文件里还有几条测试，照程序里那两处修没修、测试里的期望值是多少来判，派件记录没了就导入失败。 */
 export async function fakeDispatchTests(files: ProjectFiles): Promise<SandboxTestResult> {
@@ -19,4 +20,26 @@ export async function fakeDispatchTests(files: ProjectFiles): Promise<SandboxTes
   const details = problems.map(problem => `======\nFAIL: ${problem.test}\nAssertionError: ${problem.message}\n`).join('');
   const output = `${details}\nRan ${present.length} tests in 0.004s\n\n${problems.length ? `FAILED (failures=${problems.length})` : 'OK'}\n`;
   return { status: 'completed', output, outputTruncated: false, testsRun: present.length, skipped: 0, problems, exitCode: problems.length ? 1 : present.length ? 0 : 5, durationMs: 4 };
+}
+
+/**
+ * 假沙箱：照底稿三（8 条）和交付底稿（10 条）里那几处错修没修来判（细案第五节两张表），输出照 unittest 的样子打。
+ * 测试文件被改过（两份都对不上）就当作没有测试。
+ */
+export async function fakeYearEndTests(files: ProjectFiles): Promise<SandboxTestResult> {
+  const tests = files['tests/test_station.py'], fees = files['src/fees.py'] ?? '', report = files['src/report.py'] ?? '', delivery = tests === dispatchDraft('delivery-10')['tests/test_station.py'];
+  if (tests === undefined || (!delivery && tests !== dispatchDraft('draft-3')['tests/test_station.py'])) return { status: 'completed', output: '\nRan 0 tests in 0.000s\n\nNO TESTS RAN\n', outputTruncated: false, testsRun: 0, skipped: 0, problems: [], exitCode: 5, durationMs: 3 };
+  const checks: [string, string | null][] = [
+    ['TestReport.test_report_busiest', report.includes('min(counts') ? "'最忙：码头线' not found in '派件周报（12月14日起）' : 本周最忙的是码头线，周报是：" : null],
+    ['TestFees.test_total_fees', /\n {8}return total/.test(fees) ? '5 != 6 : 三件包裹的保管费合计应为 6 元（5 + 0 + 1），实际 5 元' : null],
+    ...delivery ? [
+      ['TestReport.test_report_daily', report.includes('n / 6') ? "'码头线：31 件，日均 4.4 件' not found in '派件周报（12月14日起）' : 一周 7 天，码头线日均应为 4.4 件，周报是：" : null] as [string, string | null],
+      ['TestFees.test_month_fees', fees.includes('if arrived.year == year and arrived.month == month') ? '8 != 7 : 12 月取走的两件应收 2 + 5 = 7 元，实际 8 元' : null] as [string, string | null],
+    ] : [],
+  ];
+  const total = delivery ? 10 : 8;
+  const problems: SandboxTestProblem[] = checks.flatMap(([name, message]) => message ? [{ test: `test_station.${name}`, kind: 'failure' as const, message }] : []);
+  const details = problems.map(problem => `======================================================================\nFAIL: ${problem.test}\nAssertionError: ${problem.message}\n`).join('');
+  const output = `${details}\nRan ${total} tests in 0.004s\n\n${problems.length ? `FAILED (failures=${problems.length})` : 'OK'}\n`;
+  return { status: 'completed', output, outputTruncated: false, testsRun: total, skipped: 0, problems, exitCode: problems.length ? 1 : 0, durationMs: 4 };
 }

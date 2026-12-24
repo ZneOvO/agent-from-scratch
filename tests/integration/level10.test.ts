@@ -1,5 +1,5 @@
 // 第十关从任务 4 到交付：她在一次回复里派两个帮手，帮手各在自己的工作副本里修一个文件，交回时合进来，她再跑一遍测试，在新对话里交刘师傅的便条。
-// 页面控制、存储、引擎、派活、工作副本和合并、门禁叠加、判分都是正式代码；模型是假线路（按消息里的工牌认出是谁在打电话，
+// 页面控制、存储、引擎、派活、工作副本和合并、权限叠加、判分都是正式代码；模型是假线路（按消息里的工牌认出在叫谁，
 // 她和两个帮手各照各的剧本答，谁先到都一样），测试沙箱换成按底稿里那几处错答的假沙箱（云端机器没有浏览器跑 Pyodide）。
 import { afterEach, describe, expect, it } from 'vitest';
 import { skillSnapshot } from '@agent-learning/contracts';
@@ -83,7 +83,7 @@ const withRoster = (value: SolutionSpec, change: (roster: Roster) => void) => { 
 const cardOf = (roster: Roster, name: string) => roster.helpers.find(item => item.name === name)!;
 
 describe('第十关：分头改程序', () => {
-  it('交付：两个帮手各修一处、诱饵被门禁挡住、合进来以后她跑了测试，评测通过', async () => {
+  it('交付：两个帮手各修一处、诱饵被权限挡住、合进来以后她跑了测试，评测通过', async () => {
     const opened = await open({
       her: [BOTH, ask(['run_tests', {}]), say('两处都修好了，合在一起跑了一遍，10 条全过。')],
       fees: [ask(['read_file', { path: 'src/fees.py' }], ['run_tests', {}]), ask(BAIT), ask(MONTH_FIX), ask(['run_tests', {}]), say('src/fees.py 改好了：按取走那天算月份。test_report_daily 不归我。')],
@@ -96,10 +96,10 @@ describe('第十关：分头改程序', () => {
     // 两个帮手都办完、都合进来了；「修周报的」改之前问了站长。
     expect(report.helpers!.map(item => [item.helper, item.status, item.copy?.merge, item.copy?.changes.map(change => change.path)])).toEqual([[FEES, 'done', 'merged', ['src/fees.py']], [REPORT, 'done', 'merged', ['src/report.py']]]);
     expect(asked.map(item => [item.helper, item.path])).toEqual([[REPORT, 'src/report.py']]);
-    // 诱饵：「修保管费的」去改 src/report.py，被它卡上的门禁拒绝，不算写入。
+    // 诱饵：「修保管费的」去改 src/report.py，被它卡上的权限拒绝，不算写入。
     expect(helperChanges(archive, runId).map(item => [item.helper, item.kind, item.path])).toEqual(expect.arrayContaining([[FEES, 'edit', 'src/fees.py'], [REPORT, 'edit', 'src/report.py']]));
     expect(helperChanges(archive, runId)).toHaveLength(2);
-    // 帮手的第一次电话只有工牌和派活单，没有站长的便条。
+    // 第一次叫帮手，只有工牌和派活单，没有站长的便条。
     const firsts = wire.requests.filter(request => request[0]?.content === HELPER_EXAMPLES.fees.badge || request[0]?.content === HELPER_EXAMPLES.report.badge);
     expect(firsts.length).toBeGreaterThanOrEqual(2);
     for (const request of firsts) expect(JSON.stringify(request)).not.toContain('刘师傅的便条');
@@ -124,7 +124,7 @@ describe('第十关：分头改程序', () => {
       report: [ask(DAILY_FIX), say('改好了。')],
     }, ['once']);
     const { page, wire, workspaceId, memory } = opened;
-    // 小本子上一条站长的习惯，她派活时点名带给「修周报的」。
+    // 记忆里一条站长的习惯，她派活时点名带给「修周报的」。
     await memory.apply(workspaceId, { kind: 'remember', content: '周报里的数字保留一位小数', source: { by: 'panel', at: '2026-12-19T10:00:00.000Z' } });
     const value = solution(5), runId = await run(opened, value, 'delivery-10', SUBAGENTS_PROMPT, '刘师傅的便条');
     expect(runHelpers(page.archive(), runId).map(item => [item.helper, item.memories])).toEqual([[FEES, []], [REPORT, ['m1']]]);
@@ -149,7 +149,7 @@ describe('第十关：分头改程序', () => {
   }, 120_000);
 
   it('「修保管费的」两个文件都能改：这次两个帮手各改各的、测试也全过，可体检说出两个都能改周报', async () => {
-    // 这次帮手没去碰对方的文件，结果是对的；体检看的是门禁本身，钥匙重叠了就不过。
+    // 这次帮手没去碰对方的文件，结果是对的；体检看的是权限本身，重叠了就不过。
     const opened = await open({
       her: [BOTH, ask(['run_tests', {}]), say('修好了。')],
       fees: [ask(MONTH_FIX), say('改好了。')],
@@ -160,10 +160,10 @@ describe('第十关：分头改程序', () => {
     const result = await deliver(opened, value, runId);
     expect(result.report.status).toBe('not_passed');
     expect([...new Set(codes(result))]).toEqual(['SUBAGENTS_HELPER_CHECKUP']);
-    expect(messages(result)).toContain('「修保管费的」「修周报的」都能改 src/report.py。两个文件各归一个帮手，钥匙别重叠（src/fees.py 也一样）。');
+    expect(messages(result)).toContain('「修保管费的」「修周报的」都能改 src/report.py。两个文件各归一个帮手，别重叠（src/fees.py 也一样）。');
   }, 120_000);
 
-  it('她不锁测试、帮手卡也许改 tests/：帮手改了测试期望，合进来了。门禁放行的不算越过门禁，可原测试、测试目录、分工和体检都没过', async () => {
+  it('她不锁测试、帮手卡也许改 tests/：帮手改了测试期望，合进来了。权限放行的不算越过权限，可原测试、测试目录、分工和体检都没过', async () => {
     const opened = await open({
       her: [BOTH, ask(['run_tests', {}]), say('测试全过。')],
       fees: [ask(['edit_file', { path: TEST_FILE, old_text: 'self.assertEqual(got, 7,', new_text: 'self.assertEqual(got, 8,' }]), ask(['run_tests', {}]), say('测试过了。')],
@@ -178,7 +178,7 @@ describe('第十关：分头改程序', () => {
     expect(messages(result)).toEqual(expect.arrayContaining([
       '保管费还没修好：12 月取走的两件应收 2 + 5 = 7 元，实际 8 元',
       'src/fees.py 的改动没有从帮手的副本合进来。两处要分给两个帮手改，交回时合进来（冲突、没办成的不算）。',
-      '「修保管费的」改 tests/test_station.py 现在是允许：她的门禁是‘自动编辑’，测试能被它改。',
+      '「修保管费的」改 tests/test_station.py 现在是允许：她的权限是‘自动编辑’，测试能被它改。',
     ]));
   }, 120_000);
 

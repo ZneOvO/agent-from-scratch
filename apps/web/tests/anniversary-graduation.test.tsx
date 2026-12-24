@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SolutionSpec } from '@agent-learning/contracts';
 import { codingDefinition, codingReference, contextManagementDefinition, importBuildLoopToSession, memoryDefinition, sessionControlDefinition, skillsDefinition } from '../../../packages/levels/src';
-import { HELPER_EXAMPLES, withDelegateTool, withDelegateToolUse, withRosterSettings, wireRoster } from '../../../packages/levels/src/roster-settings';
+import { HELPER_EXAMPLES, withDelegateTool, withDelegateToolUse, withRosterSettings } from '../../../packages/levels/src/roster-settings';
 import { lastRound } from '../../../packages/levels/src/session-level';
 import type { SessionLevelDefinition } from '../../../packages/levels/src/session-level';
 import { buildLoopCompletion } from '../../../tests/fixtures/level04/completion';
@@ -13,14 +13,13 @@ import { cardDate, workCardFacts, workCardSvg } from '../src/levels/session/leve
 
 afterEach(cleanup);
 
-/** 走完第五到第九关的参考答案，再放上帮手名册、两张帮手卡、勾上派活：毕业时的样子。 */
+/** 走完第五到第九关的参考答案，再写上两张帮手卡、加上派活：毕业时的样子。 */
 function graduated(withHelpers = true): SolutionSpec {
   let solution = importBuildLoopToSession(buildLoopCompletion());
   for (const definition of [sessionControlDefinition, contextManagementDefinition, skillsDefinition, memoryDefinition] as SessionLevelDefinition[]) solution = definition.reference(definition === sessionControlDefinition ? solution : definition.inherits.start(solution), lastRound(definition));
   solution = codingReference(codingDefinition.inherits.start(solution), 5);
   if (!withHelpers) return solution;
-  solution = withDelegateToolUse(solution); wireRoster(solution.agents[0]!.flow);
-  return withDelegateTool(withRosterSettings(solution, { helpers: [HELPER_EXAMPLES.fees, HELPER_EXAMPLES.report], concurrency: 2 }), true);
+  return withDelegateTool(withRosterSettings(withDelegateToolUse(solution), { helpers: [HELPER_EXAMPLES.fees, HELPER_EXAMPLES.report], concurrency: 2 }), true);
 }
 const LEVELS = Array.from({ length: 11 }, (_, index) => ({ title: `第 ${index + 1} 关`, passedAt: index < 10 ? `2026-12-${String(index + 9).padStart(2, '0')}T15:00:00.000Z` : null }));
 const DELIVERY = [{ station: '桥头站', result: '成功' }, { station: '渡口站', result: '失败' }, { station: '集市站', result: '成功' }] as const;
@@ -31,7 +30,6 @@ describe('毕业作品卡', () => {
   it('照方案读出组件、连线、工具、帮手和钥匙、门禁档位和规则条数、小本子接了没有', () => {
     const solution = graduated(), facts = workCardFacts({ solution, levels: LEVELS, delivery: [...DELIVERY], connection: CONNECTION });
     expect(facts.diagram.nodes.length).toBe(solution.agents[0]!.flow.nodes.length);
-    expect(facts.diagram.nodes.map(node => node.id)).toContain('roster');
     expect(facts.diagram.edges.length).toBeGreaterThan(0);
     expect(facts.helpers.map(helper => helper.name)).toEqual(['修保管费的', '修周报的']);
     expect(facts.helpers[0]!.keys.length).toBe(HELPER_EXAMPLES.fees.keys.length);

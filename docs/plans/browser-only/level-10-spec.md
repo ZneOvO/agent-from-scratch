@@ -1,6 +1,6 @@
 # 第十关 子 Agent：委托与并行：细案
 
-状态：**已确认**（2026-12-19）。第十五节的九件事项目负责人回复“都按建议”（[实施计划](implementation-plan.md) 9.23）。第十关的代码等项目负责人说开工再写。
+状态：**已确认**（2026-12-19）。第十五节的九件事项目负责人回复“都按建议”（[实施计划](implementation-plan.md) 9.23）。第十关的代码等项目负责人说开工再写。2026-12-24 起，“帮手名册”这个组件去掉了，接线页、工具设置和引导的步骤照[第六到第十一关跟着前五关改哪些](../learner-experience/later-levels-spec.md)第二节，这里写的那几处是当时的样子。
 
 依据：[第十关](../../levels/10-subagents-and-parallelism.md)、[后续关卡重新设计](later-levels.md)第 4 节（方向、规则和教学轮，2026-12-14 已确认）、[实施计划](implementation-plan.md)阶段 11、[第九关细案](level-09-spec.md)（这份照它的形式写）、[第 5–8 关新形式细案](levels-05-08-redesign-spec.md)、[第 2–4 关新形式细案](levels-02-04-redesign-spec.md)第二节“怎么带着玩家学会”、[第八关细案](level-08-spec.md)（记忆交给子 Agent 的方向）、[第六关细案](level-06-spec.md)和[校准记录](phase7-checklist.md)（工作台、窗口、一个字约 0.75 token）、[主线设定](storyline.md)（第十关“忙不过来，招帮手 / 分头干活，钥匙更少”）。
 

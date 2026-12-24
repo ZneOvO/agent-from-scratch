@@ -1,10 +1,11 @@
 // 第九关的定义：Tool Use 换新版本、权限设置怎么放、留哪几条线、五个工具怎么加、上限、每轮怎样算做完。
 // 前几关有两种写法带进来：第四关画布上搭的工具循环，和老的固定循环。两种都要能走完五轮。
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PERMISSION_SETTINGS, PERMISSION_EXAMPLE_RULE, PROJECT_TOOL_DECLARATIONS, PROJECT_TOOL_NAMES, ROSTER_COMPONENT, ROSTER_PORT, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION } from '@agent-learning/contracts';
+import { DEFAULT_PERMISSION_SETTINGS, PERMISSION_EXAMPLE_RULE, PROJECT_TOOL_DECLARATIONS, PROJECT_TOOL_NAMES, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION } from '@agent-learning/contracts';
 import type { SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import { canvasExplorationLimits, compile, compileCanvasForExecution } from '../../authoring/src';
 import { fixtureRules } from '../../authoring/fixtures';
+import { withDelegateToolUse, withRosterSettings } from '../src/roster-settings';
 import { createCapabilityRegistry, teachingComponentsForLevel } from '../../capabilities/src';
 import {
   advanceCodingSolution, applyGuardStep, canvasFixedInput, CODING_INPUTS, CODING_PROMPT, codingDefinition, codingLevel, codingOpened, codingReference, codingReward, codingRoundScope, codingShelf, contextManagementDefinition, dataGuarded, guardSteps,
@@ -198,30 +199,25 @@ describe('每一轮怎样算做完', () => {
   });
 });
 
-describe('第十关：帮手卡的钥匙只能从她勾上的工具里挑', () => {
+describe('第十关：只能给帮手她自己有的工具', () => {
   const card = (keys: string[]) => ({ name: '看代码的', when: '要读代码的时候', badge: '你只读代码，不改。', keys, permissions: structuredClone(DEFAULT_PERMISSION_SETTINGS), maxModelCalls: 6 });
-  /** 把第九关的参考答案换成 Tool Use 2.2.0，放一个帮手名册（只给数据，不上执行线），接到每个 Tool Use 的“帮手”。 */
-  function withRoster(keys: string[]): SolutionSpec {
-    const solution = structuredClone(codingReference(codingDefinition.inherits.start(fixedPassed()), 5));
-    for (const item of executorsOf(solution)) { item.version = TOOL_USE_DELEGATE_VERSION; item.inputs = { ...item.inputs, [ROSTER_PORT]: { kind: 'output', nodeId: 'roster', port: ROSTER_PORT } }; }
-    flow(solution).nodes.push({ id: 'roster', kind: ROSTER_COMPONENT.kind, version: ROSTER_COMPONENT.version, inputs: {}, config: { helpers: [card(keys)], concurrency: 1 } });
-    return solution;
-  }
+  /** 第九关的参考答案换成 Tool Use 2.2.0，设置里放一张帮手卡。 */
+  const withRoster = (keys: string[]): SolutionSpec => withRosterSettings(withDelegateToolUse(codingReference(codingDefinition.inherits.start(fixedPassed()), 5)), { helpers: [card(keys)], concurrency: 1 });
   const compileWithRoster = (solution: SolutionSpec) => {
     const base = codingDefinition.rules(5, 12, solution);
-    const rules = { ...base, availableCapabilities: [...base.availableCapabilities, { id: 'tools.execute', version: TOOL_USE_DELEGATE_VERSION }, { id: ROSTER_COMPONENT.kind, version: ROSTER_COMPONENT.version }] };
+    const rules = { ...base, availableCapabilities: [...base.availableCapabilities, { id: 'tools.execute', version: TOOL_USE_DELEGATE_VERSION }] };
     return compile(solution, rules, registry, { fixedInput: codingDefinition.fixedInput('dispatch-program', '检查当前方案', 12) });
   };
 
-  it('钥匙都在她的执行工具里：编译通过', () => {
+  it('给的工具她自己都有：编译通过', () => {
     const result = compileWithRoster(withRoster([PROJECT_TOOL_NAMES[1]!]));
     expect(result.ok ? [] : result.diagnostics).toEqual([]);
   });
 
-  it('钥匙超出她勾上的工具：指出是哪位帮手、哪样钥匙', () => {
+  it('给了她自己没有的工具：指出是哪个帮手、哪样工具', () => {
     const result = compileWithRoster(withRoster([PROJECT_TOOL_NAMES[1]!, 'send_mail']));
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.diagnostics.filter(item => item.code === 'HELPER_KEYS').map(item => item.message)).toEqual(['帮手「看代码的」的钥匙里有 send_mail，她的执行工具里没有勾这一样。']);
+    expect(result.diagnostics.filter(item => item.code === 'HELPER_KEYS').map(item => item.message)).toEqual(['帮手「看代码的」能用的工具里有 send_mail，可她自己没有这样工具。']);
   });
 });

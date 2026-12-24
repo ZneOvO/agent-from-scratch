@@ -30,12 +30,13 @@
 | 1.0.0（Skill） | `skills.list` | `skills.resources` |
 | 1.0.0（记忆） | `memory.notes` | `memory.longTerm` |
 | 1.0.0（权限） | `tools.permissions` | `coding.guarded` |
-| 1.0.0（帮手） | `agents.roster` | `agents.delegated` |
+| 1.0.0（帮手） | — | `agents.delegated` |
 | 2.0.0（画布） | `input.current`、`input.history`、`system.prompt`、`messages.build`、`tools.define`、`llm.call`、`tools.execute`、`round.context`、`round.append`、`history.read`、`branch.tools` | — |
 | 2.1.0（第九关的 Tool Use） | `tools.execute` | — |
 | 2.2.0（第十关的 Tool Use） | `tools.execute` | — |
 
 - 同一个 id 的不同版本是不同的组件，行为不同，按节点的 `version` 取。
+- 第十关的 Tool Use 自己的设置里放着帮手卡和“同时几个”。以前有一个“帮手名册”组件（`agents.roster`），2026-12-24 去掉了，旧方案打开时换成新的。
 - **“本轮新增上下文”是 `round.context`**，只放东西；往里加的是 `round.append`（更新本轮上下文）。为什么这样分见[细案](../../docs/plans/learner-experience/session-canvas-spec.md)。
 - “读取补充”是 `session.readSupplements`：没有输入，交出的补充单独算一种（`supplements`），出口 `take`、`empty`。
 - 画布上的"循环历史"（`history.loop`）和"实际输出"（`output`）不是注册组件，由 authoring 编译时翻译成 `state.write` + `history.read` 和 `finish`。

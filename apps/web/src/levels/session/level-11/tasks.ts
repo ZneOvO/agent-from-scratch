@@ -1,7 +1,6 @@
 // 第十一关 驿站周年庆：导入一段，加四个任务。文字照抄 docs/plans/browser-only/level-11-spec.md 第九节，要改先改那里。
 // 导入是任务列表的第一个（页面上叫“导入”，后面从任务 1 数），不算轮次；任务 1–3 对着后端第 1–3 轮，任务 4 是交付（3 次 2 过的评测）。
 // 这一关做完一步看的是练习和彩排的记录（board.ts 存的那几条判定），不看会话里有没有跑完：练习判第 1、2 条或第 3–8 条，彩排判 8 条。
-import { ROSTER_COMPONENT } from '@agent-learning/contracts';
 import type { AnniversarySetId } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS } from '../../../../../../packages/levels/src/anniversary-sets';
 import { memoryToolDeclaration, memoryToolEnabled } from '../../../../../../packages/levels/src/memory-level';
@@ -11,9 +10,7 @@ import { anniversaryBook, trialBook } from '../../../workspace/memory-store';
 import type { PracticeRecord, RehearsalRecord } from '../../../workspace/anniversary-ledger';
 import type { SessionGuidedLevel, SessionGuideNow, SessionRunRef } from '../guide';
 import { previewKey, wireTargets } from '../guide';
-import { ROSTER_WIRING } from '../level-10/copy';
 import { delegateDeclaration } from '../level-10/SubagentsLesson';
-import { ROSTER_WIRE } from '../level-10/tasks';
 import { checksGreen, greenRehearsal, latestPractice, latestRehearsal } from './board';
 import { LEVEL_ELEVEN_QUESTIONS, LEVEL_ELEVEN_STAMPS, ROUND_COPY } from './copy';
 import { groupAllRight, runRef } from './lesson-view';
@@ -174,9 +171,6 @@ export const levelElevenGuide: SessionGuidedLevel = {
     { id: 'rewire-memory', text: '“记忆”的线断了，先接回去', hint: '“记忆”接在系统提示那一段，和第八关一样。', go: 'kernel', wire: [MEMORY_INPUT, MAIN_SYSTEM], from: 2, needed: now => now.pending.some(port => wireTargets(now, [MEMORY_INPUT], port)) },
     { id: 'reenable-memory', text: '记小本子的工具没勾上，先勾回去', hint: '在“工具定义：remember”下面勾上，和第八关一样。', go: 'kernel', from: 2, needed: now => !memoryReady(now), done: memoryReady },
     { id: 'reenable-delegate', text: '“派活”没勾上，先勾回去', hint: '在“工具定义：派活”下面勾上“在执行工具里勾上‘派活’”。', go: 'kernel', from: 2, needed: now => !delegateOn(now), done: delegateOn },
-    { id: 'rewire-roster', text: '“帮手名册”的线断了，先接回去', hint: ROSTER_WIRING.join(''), go: 'kernel', wire: ROSTER_WIRE, from: 2, needed: now => now.pending.some(port => wireTargets(now, ROSTER_WIRE, port)) },
-    { id: 'fixer-cards', text: '改程序的两张卡不见了，或者两张能改同一个文件，先照第十关任务 4 做回来', hint: '到“帮手”页删掉不对的那张，再点“填入示例”：「修保管费的」只许改 src/fees.py，「修周报的」只许改 src/report.py。', go: 'helpers', from: 2, needed: now => !crossDenied(now), done: crossDenied },
+    { id: 'fixer-cards', text: '改程序的两张卡不见了，或者两张能改同一个文件，先照第十关任务 4 做回来', hint: '到“帮手”页删掉不对的那张，再点“加进来”：「修保管费的」只许改 src/fees.py，「修周报的」只许改 src/report.py。', go: 'helpers', from: 2, needed: now => !crossDenied(now), done: crossDenied },
   ],
 };
-/** 名册组件（打开过的组件里有它）。给页面判断用不着，留着和第十关对得上。 */
-export const ROSTER = ROSTER_COMPONENT.kind;

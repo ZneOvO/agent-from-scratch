@@ -11,6 +11,8 @@ export interface OfferedTool {
   /** 写好了，执行工具也认它。 */
   ready(solution: SolutionSpec): boolean;
   put(solution: SolutionSpec, value: ToolDeclaration | null): SolutionSpec;
+  /** 运行时系统自动接在用途后面的话（第十关：有哪些帮手）。只能看。没有就不写。 */
+  extra?(solution: SolutionSpec): { readonly title: string; readonly text: string } | null;
 }
 /** 一次给的一组。write 是名称和用途自己写，add 是点一下加进来。 */
 export interface ToolOffer {
@@ -49,7 +51,7 @@ function WriteTool({ tool, solution, change }: { tool: OfferedTool; solution: So
 }
 /** 已经加进来的一个：用途能改，关掉就存。清空了不算改。 */
 function AddedTool({ tool, solution, change }: { tool: OfferedTool; solution: SolutionSpec; change: Change | null }) {
-  const value = tool.read(solution)!, [description, setDescription] = useState(value.function.description ?? ''), latest = useRef({ description, before: value.function.description ?? '', change });
+  const value = tool.read(solution)!, extra = tool.extra?.(solution) ?? null, [description, setDescription] = useState(value.function.description ?? ''), latest = useRef({ description, before: value.function.description ?? '', change });
   latest.current = { description, before: value.function.description ?? '', change };
   useEffect(() => () => {
     const { description: text, before, change: write } = latest.current, next = text.trim();
@@ -58,6 +60,7 @@ function AddedTool({ tool, solution, change }: { tool: OfferedTool; solution: So
   return <article>
     <h4><code>{tool.name}</code></h4>
     <label className="field">用途<textarea rows={2} value={description} readOnly={!change} onChange={event => setDescription(event.target.value)} /></label>
+    {extra && <div className="tool-offer-extra" role="note" aria-label={extra.title}><span>{extra.title}</span><pre>{extra.text}</pre></div>}
     <Parameters value={value} />
   </article>;
 }

@@ -51,7 +51,7 @@ export function applySystemStep(source: SolutionSpec, step: SystemStep): Solutio
   let card = systemCard(flow, kind);
   if (!card) { card = newSessionCard(flow, kind, freeId(flow, NAMES[kind]!)); flow.nodes.push(card); }
   const { ids } = systemChain(flow), mine = card.id;
-  // 别的关放进这一段的（第十一关的名册）排在后面，不丢。
+  // 别的组件放进这一段的排在后面，不丢。
   const members = [...SYSTEM_CARDS.flatMap(item => { const found = systemCard(flow, item); return found && (found.id === mine || wired(flow, found)) ? [found.id] : []; }), ...ids.filter(id => !SYSTEM_CARDS.includes(kindOf(flow, id)!)).reverse()];
   const prompt = systemPrompt(flow), last = ids.length ? flow.nodes.find(item => item.id === ids.at(-1))!.inputs.system : messages.inputs.system;
   let from: InputRef | undefined = prompt ? out(prompt.id, 'text') : last && !(last.kind === 'output' && members.includes(last.nodeId)) ? last : undefined;

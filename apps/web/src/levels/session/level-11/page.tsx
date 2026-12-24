@@ -22,7 +22,7 @@ export const levelElevenPage: SessionLevelPage = {
   definition: integratedDefinition, number: 11,
   rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},
   tutorialTopics: { 1: 'integrated-carry', 2: 'integrated-unattended', 3: 'integrated-stations', 4: 'integrated-delivery' },
-  inherited: '这是你第十关通过的方案，带着小本子、改程序的工具和三张帮手卡，没有带上第十关的对话。',
+  inherited: '这是您第十关通过的方案，带着记忆、改程序的工具和三张帮手卡，没有带上第十关的对话。',
   // 交付不看会话里的作品（交付页走评测）。
   works: { read: () => [], View: () => null },
   side: ['verdict', 'helpers', 'changes', 'context'],

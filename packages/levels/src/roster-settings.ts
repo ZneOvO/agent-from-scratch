@@ -1,68 +1,57 @@
-// 第十关：从方案里找“帮手名册”、读写帮手卡、把 Tool Use 换成 2.2.0、勾上“派活”工具，
+// 第十关：读写帮手卡（存在 Tool Use 2.2.0 的设置里）、把 Tool Use 换成 2.2.0、加上“派活”工具，
 // 再把运行里站长在帮手的确认卡上点的“以后都允许”写回那张帮手卡。帮手页、会话页、参考答案和交付体检都用这里。
-// 帮手怎么干活在运行引擎里，门禁怎么叠在 contracts 的 stackedPermission。细案见 docs/plans/browser-only/level-10-spec.md 第七节。
-import { DEFAULT_PERMISSION_SETTINGS, DELEGATE_DECLARATION, DELEGATE_TOOL, DELEGATE_TOOL_VERSION, EMPTY_ROSTER, PERMISSION_LIMITS, ROSTER_COMPONENT, ROSTER_PORT, RosterSchema, rosterKeyProblems, SolutionSpecSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION } from '@agent-learning/contracts';
-import type { FlowSpec, HelperCard, HelperRuleAddition, InputRef, JsonObject, JsonSchema, NodeSpec, PermissionRule, PermissionSettings, Roster, SolutionSpec } from '@agent-learning/contracts';
-import { findMainMessages } from './context-management';
-import { systemCard } from './system-chain';
+// 帮手怎么干活在运行引擎里，权限怎么叠在 contracts 的 stackedPermission。细案见 docs/plans/browser-only/level-10-spec.md 第七节。
+import { DEFAULT_PERMISSION_SETTINGS, DELEGATE_DECLARATION, DELEGATE_TOOL, DELEGATE_TOOL_VERSION, EMPTY_ROSTER, PERMISSION_LIMITS, RosterSchema, rosterKeyProblems, SolutionSpecSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION } from '@agent-learning/contracts';
+import type { FlowSpec, HelperCard, HelperRuleAddition, JsonSchema, NodeSpec, PermissionRule, PermissionSettings, Roster, SolutionSpec } from '@agent-learning/contracts';
 
 interface Flowing { agents: readonly { flow: { nodes: readonly NodeSpec[] } }[] }
-export const ROSTER_NODE = 'roster';
 /** 方案里“派活”工具的连接名。 */
 export const DELEGATE_BINDING = 'delegate';
-const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeId, port });
 const toolList = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const named = (tool: string) => (item: unknown) => !!item && typeof item === 'object' && (Reflect.get(item, 'function') as { name?: unknown } | undefined)?.name === tool;
 const bindingName = (item: unknown) => item && typeof item === 'object' ? (item as { name?: unknown }).name : undefined;
 const nodesOf = (solution: Flowing) => solution.agents[0]?.flow.nodes ?? [];
-const isRoster = (node: NodeSpec) => node.kind === ROSTER_COMPONENT.kind && node.version === ROSTER_COMPONENT.version;
 const isToolUse = (node: NodeSpec) => node.kind === 'tools.execute' && node.version === TOOL_USE_DELEGATE_VERSION;
 const executors = (flow: { nodes: readonly NodeSpec[] }) => flow.nodes.filter(item => item.kind === 'tools.execute');
 
-/** 方案里的名册现在是什么样。wired：Tool Use 2.2.0 的“帮手”接到了这个名册上。 */
+/** 方案里现在有哪些帮手、同时几个。 */
 export interface RosterPlacement {
-  /** 名册组件的 id。方案里没有就是 null。 */
+  /** 存着帮手卡的 Tool Use 2.2.0。方案里没有就是 null（第九关及以前）。 */
   nodeId: string | null;
-  /** Tool Use 2.2.0 的“帮手”接到了名册上。没接时她派活，回“没有接帮手名册”。 */
-  wired: boolean;
-  /** 名册的设置。没有组件、或者设置写坏了，就是空名册、同时 1 个。 */
+  /** 帮手卡和“同时几个”。没有 Tool Use 2.2.0、或者设置写坏了，就是没有帮手、同时 1 个。 */
   roster: Roster;
   /** 设置写坏了（手改了方案）。 */
   invalid: boolean;
-  /** 她执行工具里勾上的工具（不算“派活”）：帮手卡的钥匙只能从这里挑。 */
+  /** 她自己能用的工具（不算“派活”）：给帮手的只能从这里挑。 */
   tools: string[];
 }
 
 export function rosterPlacement(solution: Flowing): RosterPlacement {
-  const nodes = nodesOf(solution), rosters = nodes.filter(isRoster), toolUses = nodes.filter(item => item.kind === 'tools.execute');
-  const linked = nodes.filter(isToolUse).map(node => node.inputs[ROSTER_PORT]).find(ref => ref?.kind === 'output' && ref.port === ROSTER_PORT && rosters.some(node => node.id === ref.nodeId));
-  const node = (linked?.kind === 'output' ? rosters.find(item => item.id === linked.nodeId) : undefined) ?? rosters[0];
+  const toolUses = executors({ nodes: nodesOf(solution) }), node = toolUses.find(isToolUse);
   const names = toolUses.length ? toolList(toolUses[0]!.config.bindings).map(bindingName).filter((name): name is string => typeof name === 'string' && name !== DELEGATE_TOOL && toolUses.every(item => toolList(item.config.bindings).some(binding => bindingName(binding) === name))) : [];
-  if (!node) return { nodeId: null, wired: false, roster: structuredClone(EMPTY_ROSTER) as Roster, invalid: false, tools: names };
-  const parsed = RosterSchema.safeParse(node.config);
-  return { nodeId: node.id, wired: Boolean(linked), roster: parsed.success ? parsed.data : structuredClone(EMPTY_ROSTER) as Roster, invalid: !parsed.success, tools: names };
+  if (!node) return { nodeId: null, roster: structuredClone(EMPTY_ROSTER) as Roster, invalid: false, tools: names };
+  const parsed = RosterSchema.safeParse({ helpers: node.config.helpers, concurrency: node.config.concurrency });
+  return { nodeId: node.id, roster: parsed.success ? parsed.data : structuredClone(EMPTY_ROSTER) as Roster, invalid: !parsed.success, tools: names };
 }
 
-/** 存帮手卡之前查一遍：卡本身的规矩（名字、字数、不能给的钥匙）照 RosterSchema，钥匙超出她手里的指出是哪样。 */
+/** 存帮手卡之前查一遍：卡本身的规矩（名字、字数、不能给的工具）照 RosterSchema，给了她自己没有的工具，指出是哪样。 */
 export function rosterProblems(solution: Flowing, roster: Roster): string[] {
   const parsed = RosterSchema.safeParse(roster);
   if (!parsed.success) return [...new Set(parsed.error.issues.map(issue => issue.message))];
   return rosterKeyProblems(parsed.data, rosterPlacement(solution).tools).map(item => item.message);
 }
 
-/** 换掉名册的设置。方案里没有名册就原样返回。设置不合规矩会抛错：页面先用 rosterProblems 查过再存。 */
+/** 换掉帮手卡和“同时几个”。方案里没有 Tool Use 2.2.0 就原样返回。设置不合规矩会抛错：页面先用 rosterProblems 查过再存。 */
 export function withRosterSettings<T extends Flowing>(solution: T, roster: Roster): T {
-  const { nodeId } = rosterPlacement(solution);
-  if (!nodeId) return solution;
+  if (!rosterPlacement(solution).nodeId) return solution;
   const next = structuredClone(solution) as T, fixed = RosterSchema.parse(roster);
-  const node = (next.agents[0]!.flow.nodes as NodeSpec[]).find(item => item.id === nodeId)!;
-  node.config = structuredClone(fixed) as unknown as JsonObject;
+  for (const node of next.agents[0]!.flow.nodes.filter(isToolUse)) Object.assign(node.config, structuredClone(fixed));
   return next;
 }
 
 /**
  * 运行中站长在帮手的确认卡上点了“以后都允许”：把那条规则写进那张帮手卡，下次运行也照这条办。
- * 写进帮手卡，不写进她的权限设置（细案第七节）。已经有一模一样的就不再加；满 20 条就不加；名册里已经没有这个帮手就不加。
+ * 写进帮手卡，不写进她的权限设置（细案第七节）。已经有一模一样的就不再加；满 20 条就不加；已经没有这个帮手就不加。
  */
 export function withAddedHelperRules<T extends Flowing>(solution: T, added: readonly HelperRuleAddition[]): T {
   const placement = rosterPlacement(solution);
@@ -77,16 +66,16 @@ export function withAddedHelperRules<T extends Flowing>(solution: T, added: read
 }
 const sameRule = (a: PermissionRule, b: PermissionRule) => a.effect === b.effect && a.path === b.path && a.kinds.length === b.kinds.length && a.kinds.every(kind => b.kinds.includes(kind));
 
-/** 帮手卡的门禁比她松的地方：卡上标一行灰字“这里以她的门禁为准”。只看档位，规则太多种，不一条条比。 */
+/** 帮手卡的权限比她松的地方：卡上标一行灰字“这里以她的权限为准”。只看档位，规则太多种，不一条条比。 */
 const MODE_ORDER: Readonly<Record<PermissionSettings['mode'], number>> = Object.freeze({ readOnly: 0, askBeforeEdit: 1, autoEdit: 2, bypass: 3 });
 export const looserThanHer = (her: PermissionSettings | null, card: PermissionSettings) => her !== null && MODE_ORDER[card.mode] > MODE_ORDER[her.mode];
 
 // ---- 方案里的组件 ----
 
-/** 把 Tool Use 换成 2.2.0：多一个可以不接的输入“帮手”，别的一个字不改。 */
+/** 把 Tool Use 换成 2.2.0：设置里多了帮手卡和“同时几个”，刚换上是空的、同时 1 个。别的一个字不改。 */
 export function withDelegateToolUse(source: SolutionSpec): SolutionSpec {
   const next = SolutionSpecSchema.parse(structuredClone(source));
-  for (const item of executors(next.agents[0]!.flow)) if (item.version === TOOL_USE_PERMISSION_VERSION) item.version = TOOL_USE_DELEGATE_VERSION;
+  for (const item of executors(next.agents[0]!.flow)) if (item.version === TOOL_USE_PERMISSION_VERSION || isToolUse(item)) { item.version = TOOL_USE_DELEGATE_VERSION; item.config = { ...structuredClone(EMPTY_ROSTER), ...item.config } as NodeSpec['config']; }
   return next;
 }
 /** 放工具定义的地方：有“工具定义”组件就是它；老写法的方案把工具写在调用模型的配置里。 */
@@ -114,29 +103,12 @@ export function withDelegateTool(source: SolutionSpec, on: boolean): SolutionSpe
   return next;
 }
 
-/** 放上“帮手名册”：空名册、同时 1 个，数据线不接，留给学习者接（细案第九节任务 1 第 2 步）。 */
-export function placeRoster(flow: FlowSpec): NodeSpec {
-  const existing = flow.nodes.find(item => item.id === ROSTER_NODE); if (existing) return existing;
-  if (!findMainMessages(flow)) throw new Error('方案里没有消息组装。');
-  const roster: NodeSpec = { id: ROSTER_NODE, kind: ROSTER_COMPONENT.kind, version: ROSTER_COMPONENT.version, inputs: {}, config: structuredClone(EMPTY_ROSTER) as unknown as JsonObject };
-  flow.nodes.push(roster);
-  return roster;
-}
-/** 接好：记忆.system → 名册.system → 消息组装.system；名册.帮手 → 每个 Tool Use.帮手。名册只给数据，不上执行线（访谈记录意见 4 的细案）。 */
-export function wireRoster(flow: FlowSpec): void {
-  const roster = placeRoster(flow), messages = findMainMessages(flow)!;
-  const memory = systemCard(flow, 'memory.notes'), from = memory ? out(memory.id, 'system') : messages.inputs.system;
-  if (from && !(from.kind === 'output' && from.nodeId === ROSTER_NODE)) roster.inputs.system = structuredClone(from);
-  messages.inputs.system = out(ROSTER_NODE, 'system');
-  for (const item of executors(flow)) item.inputs = { ...item.inputs, [ROSTER_PORT]: out(ROSTER_NODE, ROSTER_PORT) };
-}
-
 // ---- 示例帮手卡（细案第七节） ----
-const SAMPLE_BADGE = '你是驿站的帮手，在电话那头接活。只做派活单上的这一件事：先读单子上写的资料，再照要求交回结果。交回的话不超过 600 字，每件事写清楚出现了几次。读不到就照实说读不到，别编。';
+const SAMPLE_BADGE = '你是驿站的帮手。只做派活单上的这一件事：先读单子上写的资料，再照要求交回结果。交回的话不超过 600 字，每件事写清楚出现了几次。读不到就照实说读不到，别编。';
 const fixerBadge = (path: string) => `你是驿站的帮手，只管 ${path}。先跑测试、读文件，找到原因再改，改完再跑测试。别的文件不归你。测试里不归你的那几条没过，交回时说一声就行。`;
 const readOnly = (rules: PermissionRule[] = []): PermissionSettings => ({ ...structuredClone(DEFAULT_PERMISSION_SETTINGS) as PermissionSettings, mode: 'readOnly', rules });
 const PROJECT_KEYS = ['list_files', 'read_file', 'run_tests', 'edit_file'];
-/** 帮手页“填入示例”给的三张卡：任务 1 给第一张，任务 4 给后两张。 */
+/** 三张现成的卡：任务 1 那张照着写，任务 4 那两张点一下加进来。 */
 export const HELPER_EXAMPLES: Readonly<Record<'reader' | 'fees' | 'report', HelperCard>> = Object.freeze({
   reader: { name: '读书的', when: '读一本资料，照要求挑出要点交回。', badge: SAMPLE_BADGE, keys: ['read_webpage'], permissions: readOnly(), maxModelCalls: 6 },
   fees: { name: '修保管费的', when: '修 src/fees.py 里的错。', badge: fixerBadge('src/fees.py'), keys: [...PROJECT_KEYS], permissions: readOnly([{ kinds: ['edit'], path: 'src/fees.py', effect: 'allow' }]), maxModelCalls: 6 },

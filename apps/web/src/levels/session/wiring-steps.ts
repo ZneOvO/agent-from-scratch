@@ -25,5 +25,6 @@ const CONTEXT: readonly Repair[] = [
 ];
 const LIST: readonly Repair[] = [mendCarried('list', 'mend-list', '把“Skill 清单”接回去', '目录要和系统提示放在一起，每次一起递给她。')];
 const NOTES: readonly Repair[] = [mendCarried('notes', 'mend-notes', '把“记忆”接回去', '记下的要和系统提示、目录放在一起，每次一起递给她。')];
+const GUARD: readonly Repair[] = [mendCarried('guard', 'mend-guard', '把“权限设置”接回去', '她的每个请求，动手前都要先查一遍权限。')];
 /** 进第几关时，前面带来的线断了怎么说：先接回去，不然跑不起来，或者跑了不算数。 */
-export const carriedRepairs = (level: 6 | 7 | 8 | 9): readonly Repair[] => [...LOOP, ...level > 6 ? CONTEXT : [], ...level > 7 ? LIST : [], ...level > 8 ? NOTES : []];
+export const carriedRepairs = (level: 6 | 7 | 8 | 9 | 10): readonly Repair[] => [...LOOP, ...level > 6 ? CONTEXT : [], ...level > 7 ? LIST : [], ...level > 8 ? NOTES : [], ...level > 9 ? GUARD : []];
