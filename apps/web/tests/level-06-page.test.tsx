@@ -132,6 +132,8 @@ describe('跟着五个任务走', () => {
 it('运行失败的原因都是中文；模型服务自己的说明照用，不认识的不把英文给学习者看', () => {
   const item = (code: string, message: string) => ({ code, message, source: 'limit' as const, severity: 'error' as const, path: [], retryable: false });
   expect(runFailure([item('CONTEXT_WINDOW_EXCEEDED', '这次发给模型 13020 token，超过了教学窗口 12000 token。')])).toMatchObject({ reason: expect.stringContaining('13020'), next: '' });
+  // 每次运行最多用几次工具，每关不一样：照这一关的数写，不知道就不写。
+  expect(runFailure([item('TOOL_REQUEST_LIMIT', 'limit')], { toolCalls: 16 }).reason).toBe('这次运行用工具的次数到上限了，每次运行最多 16 次。'); expect(runFailure([item('TOOL_REQUEST_LIMIT', 'limit')]).reason).toBe('这次运行用工具的次数到上限了。');
   expect(runFailure([item('CREDENTIAL_INVALID', '服务拒绝了密钥，请检查 API key。')]).reason).toBe('服务拒绝了密钥，请检查 API key。');
   for (const value of [runFailure([item('STEP_LIMIT', 'The run exhausted its node activation budget.')]), runFailure([])]) expect(value.reason + value.next).not.toMatch(/[A-Za-z]{3}/);
 });

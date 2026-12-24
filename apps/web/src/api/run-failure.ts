@@ -5,7 +5,7 @@ export const PAGE_GONE: readonly Diagnostic[] = [{ code: 'RUN_INTERRUPTED', mess
 /** 运行为什么停下、接着怎么办。运行引擎的说明是英文的，这里换成学习者看得懂的话；模型服务的报错本来就是中文，直接用。 */
 const REWIRE = '到“接线”改好，再运行一次。';
 const KNOWN: Record<string, readonly [reason: string, next: string]> = {
-  TOOL_REQUEST_LIMIT: ['这次运行用工具的次数到上限了，每次运行最多 4 次。', '把任务拆小一点，再运行一次。'],
+  TOOL_REQUEST_LIMIT: ['这次运行用工具的次数到上限了。', '把任务拆小一点，再运行一次。'],
   MODEL_CALL_LIMIT: ['调用模型的次数用完了，事情还没做完。', '到“接线”的“运行设置”里调高次数，或者把任务拆小一点。'],
   MODEL_OUTPUT_LENGTH: ['模型写到一半就到了单次回复的上限，思考也算在里面。', '到“接线”里打开 LLM Call，把单次回复上限调大，或者把思考强度调低。'],
   MODEL_OUTPUT_CAP: ['这个型号不接受现在的“单次回复上限”，多半是它一次写不了这么长。', '到“接线”里打开 LLM Call，把单次回复上限改小一些，例如 8192，再运行一次。'],
@@ -22,7 +22,9 @@ const KNOWN: Record<string, readonly [reason: string, next: string]> = {
   // 页面上另外有怎么压缩的提示。
   CONTEXT_WINDOW_EXCEEDED: ['', ''],
 };
-export function runFailure(diagnostics: readonly Diagnostic[]): { code: string; reason: string; next: string; /** 线接错了才断的：停在方案里的哪一块。别的原因是 null。 */ wiring: string | null } {
-  const main = diagnostics.find(item => KNOWN[item.code]) ?? diagnostics.find(item => item.severity === 'error') ?? diagnostics[0], code = main?.code ?? 'UNKNOWN', [reason, next] = KNOWN[code] ?? ['', '再运行一次。还是不行的话，到“接线”看看哪张卡出了错。'];
+/** toolCalls：这一关每次运行最多用几次工具，每关不一样。不知道就不写数。 */
+export function runFailure(diagnostics: readonly Diagnostic[], { toolCalls }: { readonly toolCalls?: number | undefined } = {}): { code: string; reason: string; next: string; /** 线接错了才断的：停在方案里的哪一块。别的原因是 null。 */ wiring: string | null } {
+  const main = diagnostics.find(item => KNOWN[item.code]) ?? diagnostics.find(item => item.severity === 'error') ?? diagnostics[0], code = main?.code ?? 'UNKNOWN', [known, next] = KNOWN[code] ?? ['', '再运行一次。还是不行的话，到“接线”看看哪张卡出了错。'];
+  const reason = code === 'TOOL_REQUEST_LIMIT' && toolCalls ? `这次运行用工具的次数到上限了，每次运行最多 ${toolCalls} 次。` : known;
   return { code, reason: reason || (main && /[一-鿿]/.test(main.message) ? main.message : '这次运行没有走完。'), next, wiring: next === REWIRE ? main?.nodeId ?? null : null };
 }

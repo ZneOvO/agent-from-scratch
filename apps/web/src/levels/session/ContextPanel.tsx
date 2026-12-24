@@ -30,24 +30,28 @@ function currentContext(archive: SessionArchive, status: SessionContextStatus): 
     return { ...plain, usage: status.usedTokens === null ? null : { inputTokens: status.usedTokens, outputTokens: null, totalTokens: null }, lastSent: last ?? null };
   } };
 }
+/** 右边的上下文还是空的时候。正在跑的，不说“还没叫过她”。 */
+export const NoContext = ({ running }: { running: boolean }) => <p className="session-side-empty">{running ? '跑完，这里就写着她手里有什么、各占多少。' : '还没叫过她。跑一次，这里就写着她手里有什么、各占多少。'}</p>;
 interface Props {
   archive: SessionArchive; calls: readonly ContextCall[]; status: SessionContextStatus; attempt: CompactionAttempt | undefined; lesson: ContextLesson; round: number;
   /** 正在运行、正在保存、看教学时都不能动。 */
   disabled: boolean;
+  /** 她正在这个会话里跑。 */
+  running?: boolean;
   onCompact(): void; onUndo(): void;
   /** 打开“试两种设置”。 */
   onTrials(): void;
   /** 前后翻了一次。 */
   onMove?(): void;
 }
-export function ContextPanel({ archive, calls, status, attempt, lesson, round, disabled, onCompact, onUndo, onTrials, onMove }: Props) {
+export function ContextPanel({ archive, calls, status, attempt, lesson, round, disabled, running = false, onCompact, onUndo, onTrials, onMove }: Props) {
   const now = useMemo(() => currentContext(archive, status), [archive, status]), all = useMemo(() => [...calls.map(call => ({ ...call, read: () => { const content = call.read(); return content && withoutReasoning(content); } })), now], [calls, now]);
   const thinks = useMemo(() => archive.history.messages.some(message => message.role === 'assistant' && reasoningText(message) !== ''), [archive]);
   const { compaction, usedTokens, windowTokens, threshold, remainingTokens, willCompact } = status;
   const steps = useMemo(() => { const runId = lastSteppedRun(archive); return runId ? runSteps(archive, runId, windowTokens) : []; }, [archive, windowTokens]), sentence = steps.length ? lesson.runSentence?.(archive, steps) ?? null : null;
   const about = status.estimated ? '约 ' : '', demo = Boolean(useDemo()?.active);
   const here = attempt?.sessionId === archive.session.agentSessionId ? attempt : undefined, empty = archive.history.groups.length === 0;
-  if (empty && calls.length === 0) return <p className="session-side-empty">还没叫过她。跑一次，这里就写着她手里有什么、各占多少。</p>;
+  if (empty && calls.length === 0) return <NoContext running={running} />;
   const actions = <>{round >= lesson.compactFromRound && <div className="context-actions">
       <button className="primary" disabled={disabled || empty} onClick={onCompact}>压缩</button>
       <button disabled={disabled || !status.canUndo} onClick={onUndo}>撤销</button>

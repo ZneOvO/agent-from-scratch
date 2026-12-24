@@ -174,8 +174,8 @@ export function AnniversaryHelpers({ host }: { host: AnniversaryHost }) {
   const [rows, setRows] = useState<readonly GroupRow[] | null>(null);
   const live = useMemo(() => rows ? unattendedGroup(host.solution) : null, [rows, host.solution]);
   const right = !!live?.every(row => row.ok);
-  // 六件都对才算做到，光点一下不算。
-  useEffect(() => { if (right) host.look('group'); }, [right]);
+  // 六件都对才算做到，光点一下不算。先点了这个、后做预演的，等轮到这一步再记，所以每次画都问一遍，记过了就不再记。
+  useEffect(() => { if (right) host.look('group'); });
   const tryAll = () => setRows(unattendedGroup(host.solution));
   return <section className="anniversary-group" aria-labelledby="unattended-group">
     <h3 id="unattended-group">没人在旁边那组</h3>

@@ -22,6 +22,8 @@ export interface ChatRules {
   readonly notice?: (raw: string) => NoticeCard | null;
   /** 末尾写不写“有几段没存进会话”。只有第五关写：第六关起写摘要的那次、帮手的那些，本来就不进会话。 */
   readonly countsUnsaved?: boolean;
+  /** 这一关每次运行最多用几次工具。用完了停下的，照它写。 */
+  readonly toolCalls?: number;
 }
 export interface NoticeCard { readonly title: string; readonly items: readonly { readonly point: string; readonly explain: string; readonly example: string; readonly source: string }[] }
 
@@ -140,7 +142,7 @@ function runEnd(archive: SessionArchive, report: RunReport, rules: ChatRules): C
   const base = { runId: report.runId, faded: false }, items: ChatItem[] = [];
   if (report.status !== 'completed') {
     if (report.status === 'cancelled') items.push({ ...base, kind: 'stopped', id: `${report.runId}/stopped`, cancelled: true, code: 'RUN_CANCELLED', reason: '您点了停止。做完的部分留着。', next: '', wiring: null });
-    else items.push({ ...base, kind: 'stopped', id: `${report.runId}/stopped`, cancelled: false, ...runFailure(report.diagnostics.length ? report.diagnostics : PAGE_GONE) });
+    else items.push({ ...base, kind: 'stopped', id: `${report.runId}/stopped`, cancelled: false, ...runFailure(report.diagnostics.length ? report.diagnostics : PAGE_GONE, { toolCalls: rules.toolCalls }) });
   }
   items.push({ ...base, kind: 'end', id: `${report.runId}/end`, calls: herCalls(report).length, unsaved: rules.countsUnsaved ? unsavedCalls(archive, report).length : 0 });
   return items;

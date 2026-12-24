@@ -9,8 +9,8 @@ export function sessionFeedback(value: unknown): SessionFeedback {
   const result = (reason: string, next: string, action: SessionFeedback['action']): SessionFeedback => ({ code, reason, next, action, technical });
   if (/credential.*generation|generation.*changed|CREDENTIAL|BINDING_GENERATION/i.test(raw)) return result('模型连接换过了，原来的运行不能接着用。', '到“接线”重新连接模型，再回“会话”接着跑。文字和对话都还在。', 'rebind');
   if (code === 'SESSION_QUEUE_FULL') return result('等着处理的输入太多了，这条没发出去。', '在输入框上面撤回不需要的，再重新发。', 'organize');
-  if (code === 'SESSION_SCOPE') return result('找不到这个会话或这条输入，可能已经删掉了。', '先刷新会话状态。你写的文字还在。', 'recover');
-  if (code === 'SESSION_INPUT_CONSUMED' || code === 'SESSION_REVISION_CONFLICT') return result('这条输入已经被读取或改过了，这次修改没用上。', '看一下它现在的状态。你改的文字还留着，可以复制后重新发一条。', 'organize');
+  if (code === 'SESSION_SCOPE') return result('找不到这个会话或这条输入，可能已经删掉了。', '先刷新会话状态。您写的文字还在。', 'recover');
+  if (code === 'SESSION_INPUT_CONSUMED' || code === 'SESSION_REVISION_CONFLICT') return result('这条输入已经被读取或改过了，这次修改没用上。', '看一下它现在的状态。您改的文字还留着，可以复制后重新发一条。', 'organize');
   if (code === 'SESSION_RUN_ENDED') return result('这次运行已经结束了，操作没能用上。', '刷新会话状态。没用上的，都排在输入框上面。', 'recover');
   if (code === 'SESSION_SAVE_FAILED') return result('运行结果还没保存好，已暂停。', '请先别关页面，只重试保存，不会重新运行。', 'retrySave');
   if (code === 'SESSION_NOT_SAVED') return result('作品还没保存好，暂时不能评测。', '先在会话里把这一轮的作品做完。', 'organize');
@@ -19,5 +19,5 @@ export function sessionFeedback(value: unknown): SessionFeedback {
   if (code === 'SESSION_COMPACTION_NONE') return result(raw, '先让模型干点活，有了对话再来压缩。', null);
   if (code === 'SESSION_OTHER_TAB') return result('另一个标签页正在运行会话里的任务，这个页面现在不能操作。', '到那个标签页继续。等它运行结束，或者把它关掉以后，这个页面会自动跟上。', null);
   if (code === 'SESSION_WORKSPACE_ACTIVE') return result('还有运行没结束，或者结果正在保存，现在不能这样做。', '等它完成，或者点“停止”，再刷新会话状态。', 'recover');
-  return result(/[㐀-鿿]/.test(raw) ? raw.replace(/(?:SESSION|CREDENTIAL|BINDING)_[A-Z_]+[：: ]*/g, '') : '操作没完成。你的输入和对话都还在。', '刷新会话状态再试一次，不会自动重复发送。', 'recover');
+  return result(/[㐀-鿿]/.test(raw) ? raw.replace(/(?:SESSION|CREDENTIAL|BINDING)_[A-Z_]+[：: ]*/g, '') : '操作没完成。您的输入和对话都还在。', '刷新会话状态再试一次，不会自动重复发送。', 'recover');
 }

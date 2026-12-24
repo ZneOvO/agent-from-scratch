@@ -13,6 +13,8 @@ import type { SessionAnniversaryNow, SessionGuideNow } from '../src/levels/sessi
 import { sessionGuidedLevel } from '../src/levels/session/levels';
 import { getSessionPage } from '../src/levels/session/pages';
 import { levelElevenPage } from '../src/levels/session/level-11/page';
+import { AnniversaryHelpers } from '../src/levels/session/level-11/AnniversaryLesson';
+import type { AnniversaryHost } from '../src/levels/session/page';
 import { levelElevenGuide } from '../src/levels/session/level-11/tasks';
 import { reaction } from '../src/levels/session/level-11/progress';
 import { addedLines, notebookRules } from '../src/levels/session/level-11/records';
@@ -103,6 +105,13 @@ describe('第十一关的页面', () => {
   });
 });
 
+it('先点“一键试”、后做预演：轮到“一键试”那步时，已经六件都对的照样记上；不对的不记', () => {
+  const host = (round: number, look: (sight: string) => void) => ({ solution: solution(round), look }) as unknown as AnniversaryHost, tryAll = () => fireEvent.click(screen.getByRole('button', { name: '一键试' }));
+  // 第一次问的时候还没轮到这一步，引导不收；换到这一步，页面重画，要再问一遍。
+  const early = vi.fn(), { rerender } = render(<AnniversaryHelpers host={host(2, early)} />); expect(early).not.toHaveBeenCalled(); tryAll(); expect(screen.getByText('六件都对。')).toBeTruthy(); expect(early).toHaveBeenCalledWith('group');
+  const due = vi.fn(); rerender(<AnniversaryHelpers host={host(2, due)} />); expect(due).toHaveBeenCalledWith('group'); cleanup();
+  const wrong = vi.fn(); render(<AnniversaryHelpers host={host(1, wrong)} />); tryAll(); expect(screen.getByText(/还有 \d 件不对/)).toBeTruthy(); expect(wrong).not.toHaveBeenCalled(); cleanup();
+});
 describe('第十一关的页面骨架', () => {
   const closes: (() => Promise<void>)[] = [];
   beforeEach(() => {

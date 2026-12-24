@@ -257,14 +257,15 @@ export function sessionTexts(page: SessionLevelPage) {
     redoAfterChange: several ? `改了运行设置或模型连接，${letters} 的${made}都要重做。以前的记录会保留。` : `改了运行设置或模型连接，${made}要重做。以前的记录会保留。`,
     /** 改了模型连接，哪些要重做。 */
     redo: !page.madeIn ? '作品' : several ? `${letters} 的${made}` : made,
-    noSession: several ? { title: `先新建 ${letters} ${count}个会话`, body: '每个会话都从空白开始，各自保存自己的对话。切换会话只是换个窗口看，正在进行的运行会照常继续。' } : { title: '先新建一个会话', body: '会话从空白开始，保存自己的对话。' },
+    // 第十一关的对话都从上面那一行来，没有“新建会话”。
+    noSession: page.anniversary ? { title: '还没有对话', body: '点上面的“开上午的对话”，就开一个。点“彩排”，平台自己开。' } : several ? { title: `先新建 ${letters} ${count}个会话`, body: '每个会话都从空白开始，各自保存自己的对话。切换会话只是换个窗口看，正在进行的运行会照常继续。' } : { title: '先新建一个会话', body: '会话从空白开始，保存自己的对话。' },
     practiceNote: several ? `前${numerals[last - 1]}轮只用来学习，不算成绩。${letters} 都做完后，到“课程”进入下一轮。` : `前${numerals[last - 1]}轮只用来学习，不算成绩。做完后，到“课程”进入下一轮。`,
     deliveryNote: `${made}的作品要拿去评测。评测只检查已经做好的作品，不会再调用模型。`,
     worksIntro: `${made}做好的${works}会显示在这里。评测只检查已经做好的作品，不会再调用模型。`,
     worksLocked: `到${made}才能评测。`,
     passed: several ? `${count}份作品都通过了` : '作品通过了',
     repair: several ? `没改方案的话，只要重做没通过的那个会话。改了方案，${letters} 的${made}都要重做。` : `没改方案的话，重做一次再评测。改了方案，${made}要重做。`,
-    kept: several ? `你通过的方案和${count}份作品都保存好了。` : '你通过的方案和作品都保存好了。',
+    kept: several ? `您通过的方案和${count}份作品都保存好了。` : '您通过的方案和作品都保存好了。',
     choose: several ? `给 ${letters} 各选${delivery.runs.map(run => `一份${run.title}`).join('和')}。只能选用现在的方案做的作品。` : `选好${delivery.runs.map(run => `一份${run.title}`).join('和')}。只能选用现在的方案做的作品。`,
     missingWorks: several ? `请给 ${letters} 都选好${works}。` : `请选好${works}。`,
     mixedSessions: `同一个主题的${works}，要来自同一个会话。`,
