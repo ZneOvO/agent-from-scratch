@@ -34,8 +34,8 @@ test('第六关：第五关通过后解锁；跟着右边的引导走完五个�
   await run(); await expect(context).toContainText('工具结果'); await expect(context.getByRole('button', { name: '压缩', exact: true })).toHaveCount(0);
   // 翻过一次才有“看完了”。
   await expect(bubble).toContainText('点“上一次”'); await expect(bubble.getByRole('button', { name: '看完了' })).toHaveCount(0); await context.getByRole('button', { name: '上一次' }).click(); await read('再看一眼“工具结果”');
-  // 翻过以后停在翻到的那一次，要自己翻回“现在”，后面才跟着变。
-  await context.getByRole('button', { name: '下一次' }).click(); await expect(context.getByRole('button', { name: '下一次' })).toBeDisabled();
+  // 不用自己翻回“现在”：停在以前那一次，下面一开跑就回到最新的。
+  await expect(context.getByRole('button', { name: '下一次' })).toBeEnabled();
 
   // 任务 2：顺着一份一份读，读到放不下，一次一次的清单里看得到哪一次满的；再自己拿三张卡接成一串，压缩。没接好时点“压缩”，会说清楚。
   await next('写成摘要'); await tab(page, '会话'); await run(); await expect(context).toContainText('超出窗口'); await expect(page.locator('.chat-stopped').last()).toContainText('超过了教学窗口 12000 token'); await expect(context).toContainText('最近一次运行，每次递给她多少'); await expect(employee).toContainText('放不下了');

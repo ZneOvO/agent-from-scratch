@@ -73,3 +73,10 @@ it('演示里一路替做：试甲、试乙、比一比、用这份，窗口都�
   await help(); await waitFor(() => expect(within(screen.getByRole('dialog', { name: '试两种设置' })).getByRole('button', { name: '正在用这份' })).toBeTruthy()); await waitFor(() => expect(steps()).toEqual(['done', 'done', 'done', 'done', 'done']));
   expect(document.querySelector('.task-done-dialog')).toBeNull(); close(); await waitFor(() => expect(document.querySelector('.task-done-dialog')).toBeTruthy());
 }, 60_000);
+
+it('右边的上下文翻到了以前的一次：一开跑，就回到最新的', async () => {
+  const { side, press, page } = await open(['这次的回答']), position = () => screen.getByRole('region', { name: '上下文' }).querySelector('.context-position')!.textContent, before = page.archive().reports.length;
+  expect(position()).toContain('现在'); await side('上一次'); await side('上一次'); expect(position()).toMatch(/^第 \d 次运行/);
+  fireEvent.change(screen.getByLabelText('当前任务文本'), { target: { value: '再说一遍' } }); await press(() => screen.getAllByRole('button', { name: '开始运行' }).at(-1)!); await waitFor(() => expect(page.archive().reports).toHaveLength(before + 1), { timeout: 8000 });
+  await waitFor(() => expect(position()).toContain('现在'));
+}, 60_000);

@@ -972,9 +972,9 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     if (!selected) return <p className="session-side-empty">先在左边选一个会话。</p>;
     if (shown === 'helpers') return <HelperRuns key={selectedId} archive={selected} events={liveEvents} />;
     if (shown === 'changes') return guideNow ? <SessionChanges archive={selected} now={guideNow} running={activeSelected} /> : null;
-    const turned = () => setTurnedAt(guideStep?.id ?? null);
-    if (contextState && page.context) return <ContextPanel key={selectedId} archive={selected} calls={contextCalls} status={contextState} attempt={state.compaction} lesson={page.context} round={round} disabled={tutorialBlocked || working > 0 || saving || !state.canStart} running={activeSelected} onCompact={compaction.compact} onUndo={compaction.undo} onTrials={() => setTrying(true)} onMove={turned} />;
-    return contextCalls.length ? <ContextView key={selectedId} calls={contextCalls} onMove={turned} /> : <NoContext running={activeSelected} />;
+    const turned = () => setTurnedAt(guideStep?.id ?? null), latestRun = run?.connection.agentSessionId === selectedId ? run.connection.runId : null;
+    if (contextState && page.context) return <ContextPanel key={selectedId} archive={selected} calls={contextCalls} status={contextState} attempt={state.compaction} lesson={page.context} round={round} run={latestRun} disabled={tutorialBlocked || working > 0 || saving || !state.canStart} running={activeSelected} onCompact={compaction.compact} onUndo={compaction.undo} onTrials={() => setTrying(true)} onMove={turned} />;
+    return contextCalls.length ? <ContextView key={selectedId} calls={contextCalls} run={latestRun} onMove={turned} /> : <NoContext running={activeSelected} />;
   };
   const listed = state.sessions.map(session => { const archive = archives.find(item => item.session.agentSessionId === session.agentSessionId); return { topic: session.topic, row: { id: session.agentSessionId, name: session.name, note: topics.length > 1 && !lesson ? words.shortTopic(session.topic) : archive ? firstWords(archive, chatRules) : '' } satisfies ListedSession }; });
   const sessionsPage = () => <>

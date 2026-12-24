@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { reasoningText } from '@agent-learning/contracts';
 import type { ModelRequest, ModelResponse } from '@agent-learning/contracts';
@@ -33,9 +33,10 @@ export interface ContextCall {
 /** 教学窗口：有了它，各部分按窗口算占比，多出“空闲”。thresholdTokens 是自动压缩的阈值，没接就是 null。 */
 export interface ContextWindow { readonly tokens: number; readonly threshold: { readonly percent: number; readonly tokens: number } | null }
 /** 上下文页：一次模型调用带了什么、各占多少。可以前后翻看。 */
-export function ContextView({ calls, window, actions, at, children, onMove }: { calls: readonly ContextCall[]; window?: ContextWindow; /** 横条底下的几个按钮。那张表会很长，放在表后面就要滚下去找。 */ actions?: ReactNode; /** 看哪一次由外面定：写了就没有“上一次”“下一次”。 */ at?: string; children?: ReactNode; /** 翻了一次：引导用它记“前后翻过了”。 */ onMove?(): void }) {
+export function ContextView({ calls, run = null, window, actions, at, children, onMove }: { calls: readonly ContextCall[]; /** 最近开始的是哪一次运行。换了就是又开跑了：不管翻到哪，回到最新的。 */ run?: string | null; window?: ContextWindow; /** 横条底下的几个按钮。那张表会很长，放在表后面就要滚下去找。 */ actions?: ReactNode; /** 看哪一次由外面定：写了就没有“上一次”“下一次”。 */ at?: string; children?: ReactNode; /** 翻了一次：引导用它记“前后翻过了”。 */ onMove?(): void }) {
   // 没翻过就一直停在最新的一次；翻过以后停在选中的那一次。
   const [picked, setChosen] = useState<string | null>(null), chosen = at ?? picked;
+  useEffect(() => { setChosen(null); }, [run]);
   const found = chosen === null ? -1 : calls.findIndex(call => call.id === chosen), index = found < 0 ? calls.length - 1 : found, call = calls[index];
   const content = useMemo(() => call?.read() ?? null, [call]), usage = useMemo(() => content && contextUsage(content.request, content.usage, content.firstRequest, content.lastSent), [content]);
   if (!call) return null;

@@ -34,6 +34,8 @@ function currentContext(archive: SessionArchive, status: SessionContextStatus): 
 export const NoContext = ({ running }: { running: boolean }) => <p className="session-side-empty">{running ? '跑完，这里就写着她手里有什么、各占多少。' : '还没叫过她。跑一次，这里就写着她手里有什么、各占多少。'}</p>;
 interface Props {
   archive: SessionArchive; calls: readonly ContextCall[]; status: SessionContextStatus; attempt: CompactionAttempt | undefined; lesson: ContextLesson; round: number;
+  /** 这个会话里最近开始的是哪一次运行，单独的压缩也算。 */
+  run?: string | null;
   /** 正在运行、正在保存、看教学时都不能动。 */
   disabled: boolean;
   /** 她正在这个会话里跑。 */
@@ -44,7 +46,7 @@ interface Props {
   /** 前后翻了一次。 */
   onMove?(): void;
 }
-export function ContextPanel({ archive, calls, status, attempt, lesson, round, disabled, running = false, onCompact, onUndo, onTrials, onMove }: Props) {
+export function ContextPanel({ archive, calls, status, attempt, lesson, round, run = null, disabled, running = false, onCompact, onUndo, onTrials, onMove }: Props) {
   const now = useMemo(() => currentContext(archive, status), [archive, status]), all = useMemo(() => [...calls.map(call => ({ ...call, read: () => { const content = call.read(); return content && withoutReasoning(content); } })), now], [calls, now]);
   const thinks = useMemo(() => archive.history.messages.some(message => message.role === 'assistant' && reasoningText(message) !== ''), [archive]);
   const { compaction, usedTokens, windowTokens, threshold, remainingTokens, willCompact } = status;
@@ -60,7 +62,7 @@ export function ContextPanel({ archive, calls, status, attempt, lesson, round, d
     </div>}
     {here?.status === 'running' && <p role="status">{here.trigger === 'trial' ? '正在试写摘要…' : '正在写摘要…'}</p>}
     {here?.status === 'failed' && <p role="alert">{here.reason?.message ?? '摘要没写成。'}上下文没有变，可以再试一次。</p>}</>;
-  return <ContextView calls={all} window={{ tokens: windowTokens, threshold }} actions={actions} {...(onMove ? { onMove } : {})}>
+  return <ContextView calls={all} run={run} window={{ tokens: windowTokens, threshold }} actions={actions} {...(onMove ? { onMove } : {})}>
     {usedTokens !== null && usedTokens > windowTokens && <p className="context-next" data-tone="danger">放不下了：再接着运行，还会超出教学窗口停下来。先压缩。</p>}
     {thinks && <p className="context-note">模型的思考不算在教学窗口里，这里没有列出来。</p>}
     {threshold && <p className="context-next">{willCompact ? <>下一次叫她之前，<strong>会先压缩</strong>（上次用了{about || ' '}{formatTokens(usedTokens!)} token，超过阈值 {formatTokens(threshold.tokens)}）</> : remainingTokens !== null ? <><strong>还差{about || ' '}{formatTokens(remainingTokens)} token 到阈值</strong>，下一次叫她之前不用压缩。</> : usedTokens === null ? <>刚压缩过，或者还没叫过她：还没有新的用量，下一次叫她之前不用压缩。</> : <>超过了阈值 {formatTokens(threshold.tokens)}，可是没有旧内容可以压缩：下一次叫她之前不会压缩。</>}</p>}
