@@ -6,8 +6,10 @@ import type { QuantityLimits } from '../../../../../packages/capabilities/src';
 import type { Port } from '../loop/adapter';
 import type { WiringScope } from '../session/adapter';
 import { projectNodes } from '../sharedcanvas/geometry';
+import { arrangeScene, groupDisplay, plugPorts } from '../sharedcanvas/group-display';
 import type { OpenedEnd } from '../sharedcanvas/group-display';
-import { arrangeCanvas, availablePosition, FLOW_GAP } from '../sharedcanvas/layout';
+import { componentTitle, portName } from '../sharedcanvas/visual-model';
+import { arrangeCanvas, availablePosition, FLOW_GAP, SESSION_WIDTH, SESSION_ZOOM } from '../sharedcanvas/layout';
 import { preservedCanvasFromSession } from '../sharedcanvas/session-adapter';
 import { foldSession } from './fold';
 
@@ -47,10 +49,17 @@ export function openSessionCanvas(solution: DraftSolution, editor: Pick<EditorSt
   const state: CanvasEditorState = saved.success ? saved.data : before ? { ...fresh, positions: before.positions, displayNames: before.displayNames, ...(before.groups ? { groups: before.groups } : {}) } : { ...fresh, positions: {}, displayNames: {} };
   return { ...state, positions: settle(graph, state) };
 }
+/** 一张都没有位置：整张排一遍。收着的组当一张卡片排；组里几样自己先排好，展开的时候才不乱。 */
+function arrangeAll(graph: CanvasGraph, names: CanvasEditorState['displayNames'], groups: NonNullable<CanvasEditorState['groups']>): CanvasEditorState['positions'] {
+  const shapes = projectNodes(graph, names, true, SESSION_ZOOM), title = (id: string) => names[id] || componentTitle(graph.nodes.find(node => node.id === id)?.kind ?? ''), kind = (id: string) => graph.nodes.find(node => node.id === id)?.kind;
+  const inner = Object.assign({}, ...groups.map(group => { const own = (id: string) => group.nodeIds.includes(id); return arrangeCanvas({ ...graph, nodes: graph.nodes.filter(node => own(node.id)), edges: graph.edges.filter(edge => own(edge.from.nodeId) && own(edge.to.nodeId)) }, {}, shapes); })) as CanvasEditorState['positions'];
+  const scene = groupDisplay(graph, { positions: inner, edgeCurves: {}, groups }, shapes, SESSION_ZOOM, (id, port) => `${title(id)} · ${portName(kind(id), port)}`, plugPorts(graph));
+  return arrangeScene(graph, scene, inner, SESSION_WIDTH / SESSION_ZOOM);
+}
 /** 没有位置的卡找地方放：挨着连着它的那张，在线走的方向上；谁也没连，就放到最底下。 */
-export function settle(graph: CanvasGraph, { positions, displayNames }: Pick<CanvasEditorState, 'positions' | 'displayNames'>): CanvasEditorState['positions'] {
+export function settle(graph: CanvasGraph, { positions, displayNames, groups = [] }: Pick<CanvasEditorState, 'positions' | 'displayNames' | 'groups'>): CanvasEditorState['positions'] {
   const shapes = projectNodes(graph, displayNames), result = { ...positions }, placed = () => ({ ...graph, nodes: graph.nodes.filter(node => result[node.id]) });
-  if (!placed().nodes.length) return arrangeCanvas(graph, {}, shapes);
+  if (!placed().nodes.length) return arrangeAll(graph, displayNames, groups);
   for (const node of graph.nodes) {
     const component = teachingComponent(node.kind, CANVAS_VERSION);
     if (result[node.id]) continue;

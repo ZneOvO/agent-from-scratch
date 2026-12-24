@@ -91,7 +91,9 @@ export const demoOpening: DemoOpening = ({ workspaceId, levelId, saved, passed, 
 /** 这一关做完时的样子：参考方案已经连好，停在那道题上。第五关在演示里接着第四关往下做时用它。 */
 export function demoReferenceDraft(workspaceId: string, levelId: CanvasLevelId, staff?: string): CanvasLearningDraft {
   const set = getCanvasTaskSet(levelId)!, first = set.cases[0]!, connection = officialConnection();
-  const draft = newCanvasLearningDraft(connection, String(first.input.task.currentInput), demoDocument(demoGraph(levelId, staff === undefined ? undefined : badgeAfter(levelId, staff)), CANVAS_LEVEL_IDS.indexOf(levelId) + 1));
+  // 第四关做完时“叠好的消息”是收着的，带进第五关也这样；直接点进后面几关的，一路带过去。
+  const graph = demoGraph(levelId, staff === undefined ? undefined : badgeAfter(levelId, staff));
+  const draft = newCanvasLearningDraft(connection, String(first.input.task.currentInput), demoDocument(graph, CANVAS_LEVEL_IDS.indexOf(levelId) + 1, levelId === 'build-loop' ? stacked(graph) : []));
   const ready: CanvasLearningDraft = { ...draft, round: set.teachingRounds, caseId: first.caseId, connectionSelections: { model: { connection, preference: { savedConnectionId: connection.id, autoRestore: true } } } };
   return planBudgetMigration(ready, `${workspaceId}/${levelId}`, levelId) ?? ready;
 }

@@ -3,6 +3,7 @@ import type { CompletionSnapshot, Draft, SolutionSpec } from '@agent-learning/co
 import { codingReference, contextReference, getSessionLevel, memoryReference, sessionRoundReference, skillsReference, subagentsReference } from '../../../../packages/levels/src';
 import { rosterPlacement } from '../../../../packages/levels/src/roster-settings';
 import { solvedBuildLoop } from '../../../../tests/fixtures/level04/solved';
+import { levelFourCanvas } from '../editor/session-canvas/harness/fixture';
 import { createLoopEditorState, loopEditorJson } from '../editor/loop/editor-state';
 import { liftedDraft, passedSessionDraft } from './session-start';
 
@@ -28,6 +29,11 @@ describe('过了一关，合的组带到下一关', () => {
     expect(Object.keys(fields.sessionCanvas!.positions)).toEqual(['call']); expect(fields.sessionWiring).toBeUndefined();
     expect(fields.carriedSteps).toContain('loop');
     expect(start('context-management', 'session-control', five, {}).sessionCanvas).toBeUndefined();
+  });
+  it('直接点进后面演示的，前几关的画布都没打开过：第四关的名字和收着的“叠好的消息”一路带过去，位置留空，打开时整张重新排', () => {
+    const four = levelFourCanvas(), fields = start('context-management', 'session-control', five, { canvasV2: JSON.parse(JSON.stringify(four)) });
+    expect(fields.sessionCanvas).toMatchObject({ positions: {}, displayNames: four.editorState.displayNames, groups: [{ name: '叠好的消息', collapsed: true }] });
+    expect(start('skills-resources', 'context-management', contextReference(five, 5), { sessionCanvas: fields.sessionCanvas }).sessionCanvas).toEqual(fields.sessionCanvas);
   });
   // 换到画布的关，这两条跟着换：去的那一关要是还在用老接线页的。
   const six = contextReference(five, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4), nine = codingReference(getSessionLevel('coding-permissions')!.inherits.start(eight), 5), ten = subagentsReference(getSessionLevel('subagents')!.inherits.start(nine), 5), reader = ten.agents[0]!.flow.nodes.find(item => item.kind === 'history.read')!.id;

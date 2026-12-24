@@ -1,7 +1,7 @@
 // 会话关卡从哪里开始：继承的那一关通过了没有，和怎么用它的通过版开出这一关的第一份草稿。
 // 只带方案和模型选择，不带对话、密钥。
 import { CANVAS_CURRENT_BUDGET, CanvasEditorStateSchema, DraftSchema, SolutionSpecSchema, VERSIONS, SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
-import type { CanvasLastPassedResponse, CompletionSnapshot, Draft, JsonObject, SolutionSpec } from '@agent-learning/contracts';
+import type { CanvasEditorState, CanvasLastPassedResponse, CompletionSnapshot, Draft, JsonObject, SolutionSpec } from '@agent-learning/contracts';
 import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
 import type { CanvasLevelId } from '../../../../packages/levels/src/canvas-tasks';
 import { dropStaleRequestCap } from '../../../../packages/capabilities/src';
@@ -14,7 +14,7 @@ import { lastRound } from '../../../../packages/levels/src/session-level';
 import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
 import { getSessionLevel } from '../../../../packages/levels/src/session-levels';
 import { FIRST_NAME, demoReferenceDraft } from '../demo/director';
-import { preserveCanvasForSession } from '../editor/sharedcanvas';
+import { preserveCanvasForSession, preservedCanvasFromSession } from '../editor/sharedcanvas';
 import { createLoopEditorState, loopEditorJson, LoopEditorStateSchema } from '../editor/loop/editor-state';
 import { pruneGroups } from '../editor/groups';
 import type { EditorGroup } from '../editor/groups';
@@ -57,7 +57,11 @@ export function passedSessionDraft(definition: SessionLevelDefinition, passed: C
 }
 /** 接线页是画布的几关。别的几关还是老接线页，一关一关换过来。 */
 const CANVAS_WIRING: readonly string[] = ['session-control', 'context-management', 'skills-resources', 'long-term-memory', 'coding-permissions', 'subagents'];
-const canvasOf = (previous: Draft | undefined) => { const canvas = CanvasEditorStateSchema.safeParse(previous?.editorState.fieldValues[SESSION_CANVAS_FIELD]); return canvas.success ? canvas.data : null; };
+/** 前一关的画布。没动过、没存过的（直接点进来的演示就是），用第四关带过来的名字和组，位置重新排。 */
+function canvasOf(previous: Draft | undefined): CanvasEditorState | null {
+  const canvas = CanvasEditorStateSchema.safeParse(previous?.editorState.fieldValues[SESSION_CANVAS_FIELD]); if (canvas.success) return canvas.data;
+  const four = previous && preservedCanvasFromSession(previous.editorState)?.editorState; return four ? { ...four, positions: {} } : null;
+}
 /** 前一关画布上摆的位置、改过的名字、合的组带过来。没有了的卡去掉；看到哪里、选中哪张不带。 */
 function carriedCanvas(previous: Draft | undefined, started: SolutionSpec): JsonObject {
   const canvas = canvasOf(previous); if (!canvas) return {};
