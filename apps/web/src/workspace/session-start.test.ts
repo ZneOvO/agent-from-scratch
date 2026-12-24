@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CompletionSnapshot, Draft } from '@agent-learning/contracts';
-import { getSessionLevel, sessionRoundReference } from '../../../../packages/levels/src';
+import type { CompletionSnapshot, Draft, SolutionSpec } from '@agent-learning/contracts';
+import { contextReference, getSessionLevel, sessionRoundReference } from '../../../../packages/levels/src';
 import { solvedBuildLoop } from '../../../../tests/fixtures/level04/solved';
 import { createLoopEditorState, loopEditorJson } from '../editor/loop/editor-state';
 import { liftedDraft, passedSessionDraft } from './session-start';
@@ -13,22 +13,31 @@ const draft = (edges: { from: string; to: string; exit: string }[], entryNodeId 
   revision: 3, baseSnapshotId: null, teachingStateRef: null, updatedAt: '2026-12-20T00:00:00.000Z'
 } as unknown as Draft);
 
-describe('第五关通过了，去第六关的老接线页', () => {
-  const solution = sessionRoundReference(solvedBuildLoop(), 5), nodes = solution.agents[0]!.flow.nodes;
-  const passed = { snapshotId: 'passed', levelId: 'session-control', evaluationSnapshot: { solution, sessionSubmission: {} } } as unknown as CompletionSnapshot;
-  const state = (groups: object[]) => ({ version: '2.0.0', positions: {}, viewport: { x: 0, y: 0, zoom: 1 }, edgeCurves: {}, selectedNodeIds: [], selectedEdgeIds: [], displayNames: {}, groups });
+describe('过了一关，合的组带到下一关', () => {
+  const state = (groups: object[], more: object = {}) => ({ version: '2.0.0', positions: {}, viewport: { x: 0, y: 0, zoom: 1 }, edgeCurves: {}, selectedNodeIds: [], selectedEdgeIds: [], displayNames: {}, groups, ...more });
   const group = (id: string, nodeIds: string[]) => ({ id, name: `组 ${id}`, nodeIds, collapsed: true });
-  const next = (fieldValues: object) => { const previous = { ...draft([]), solution, editorState: { ...draft([]).editorState, fieldValues } } as unknown as Draft; return passedSessionDraft(getSessionLevel('context-management')!, passed, previous).editorState.fieldValues.sessionWiring as { groups: object[] } | undefined; };
-  const carried = loopEditorJson({ ...createLoopEditorState(), groups: [group('g3', ['call', 'tool'])] });
-  it('画布上合的组带过来：一张“循环历史”展开成那几块；去第六关时已经没有的卡从组里去掉', () => {
-    const wiring = next({ sessionCanvas: state([group('g1', ['call', 'history']), group('g2', ['session-load', 'taken-spare'])]), sessionWiring: carried });
-    const reader = nodes.find(item => item.kind === 'history.read')!.id;
-    expect(wiring!.groups).toEqual([group('g1', ['call', `${reader}/init`, `${reader}/update`, `${reader}/empty`, reader])]);
+  const start = (to: string, from: string, solution: SolutionSpec, fieldValues: object) => {
+    const passed = { snapshotId: 'passed', levelId: from, evaluationSnapshot: { solution, sessionSubmission: {} } } as unknown as CompletionSnapshot;
+    return passedSessionDraft(getSessionLevel(to)!, passed, { ...draft([]), solution, editorState: { ...draft([]).editorState, fieldValues } } as unknown as Draft).editorState.fieldValues as { sessionCanvas?: { groups: object[]; positions: object; displayNames: object; selectedNodeIds: string[] }; sessionWiring?: { groups: object[] }; carriedSteps?: string[] };
+  };
+  const five = sessionRoundReference(solvedBuildLoop(), 5), carried = loopEditorJson({ ...createLoopEditorState(), groups: [group('g3', ['call', 'tool'])] });
+  it('去接线页是画布的关：位置、名字、合的组都留着；已经没有的卡去掉；选中哪张、看到哪里不带', () => {
+    const fields = start('context-management', 'session-control', five, { sessionCanvas: state([group('g1', ['call', 'history']), group('g2', ['session-load', 'taken-spare'])], { positions: { call: { x: 7, y: 8 }, 'taken-spare': { x: 1, y: 1 } }, displayNames: { call: '写信的', 'taken-spare': '没了' }, selectedNodeIds: ['call'] }) });
+    expect(fields.sessionCanvas).toMatchObject({ groups: [group('g1', ['call', 'history'])], positions: { call: { x: 7, y: 8 } }, displayNames: { call: '写信的' }, selectedNodeIds: [] });
+    expect(Object.keys(fields.sessionCanvas!.positions)).toEqual(['call']); expect(fields.sessionWiring).toBeUndefined();
+    expect(fields.carriedSteps).toContain('loop');
+    expect(start('context-management', 'session-control', five, {}).sessionCanvas).toBeUndefined();
   });
-  it('画布上的组都拆了，就不带；没打开过第五关的接线页，用从第四关带来的那几组', () => {
-    expect(next({ sessionCanvas: state([]) })).toBeUndefined();
-    expect(next({ sessionWiring: carried })!.groups).toEqual([group('g3', ['call', 'tool'])]);
-    expect(next({})).toBeUndefined();
+  // 换到画布的关，这两条跟着换：去的那一关要是还在用老接线页的。
+  const six = contextReference(five, 5), reader = six.agents[0]!.flow.nodes.find(item => item.kind === 'history.read')!.id;
+  it('去还在用老接线页的关：一张“循环历史”展开成那几块', () => {
+    const fields = start('skills-resources', 'context-management', six, { sessionCanvas: state([group('g1', ['call', 'history']), group('g2', ['session-load', 'taken-spare'])]), sessionWiring: carried });
+    expect(fields.sessionWiring!.groups).toEqual([group('g1', ['call', `${reader}/init`, `${reader}/update`, `${reader}/empty`, reader])]);
+  });
+  it('画布上的组都拆了，就不带；没打开过画布，用老接线页存着的那几组', () => {
+    expect(start('skills-resources', 'context-management', six, { sessionCanvas: state([]) }).sessionWiring).toBeUndefined();
+    expect(start('skills-resources', 'context-management', six, { sessionWiring: carried }).sessionWiring!.groups).toEqual([group('g3', ['call', 'tool'])]);
+    expect(start('skills-resources', 'context-management', six, {}).sessionWiring).toBeUndefined();
   });
 });
 
