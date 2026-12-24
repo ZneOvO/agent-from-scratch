@@ -5,6 +5,7 @@ import type { CanvasGraph, SolutionSpec } from '@agent-learning/contracts';
 import { solvedBuildLoop, solvedSkeleton } from '../../../../../tests/fixtures/level04/solved';
 import { connectCanvasEdge } from '../../../../../packages/capabilities/src';
 import { contextReference, lastRound, sessionRoundReference, SESSION_LEVELS } from '../../../../../packages/levels/src';
+import { addIndependentNode } from '../sharedcanvas/state';
 import { cardOf, foldSession, rekeyWires, unfoldGroups, unfoldSession, wireId } from './fold';
 
 const reference = (round: 1 | 2 | 3 | 4 | 5) => sessionRoundReference(solvedBuildLoop(), round), flow = (solution: { agents: SolutionSpec['agents'] }) => solution.agents[0]!.flow;
@@ -69,6 +70,15 @@ it('学习者新拉的线换了编号，拐点和选中跟着换；拔掉的那�
   const old = wireId('control', { nodeId: 'predicate', port: 'false' }, { nodeId: 'output', port: 'enter' }), kept = wireId('control', { nodeId: 'got', port: 'next' }, { nodeId: 'history', port: 'repeat' }), now = wireId('control', { nodeId: 'predicate', port: 'false' }, { nodeId: 'history', port: 'repeat' });
   const editor = CanvasEditorStateSchema.parse({ version: '2.0.0', positions: { call: { x: 1, y: 2 } }, viewport: { x: 0, y: 0, zoom: 1 }, edgeCurves: { 'edge-random': [{ x: 5, y: 6 }], [old]: [{ x: 7, y: 8 }], [kept]: [{ x: 9, y: 9 }] }, selectedNodeIds: [], selectedEdgeIds: ['edge-random'], displayNames: {} });
   expect(rekeyWires(editor, pulled, after)).toEqual({ ...editor, edgeCurves: { [now]: [{ x: 5, y: 6 }], [kept]: [{ x: 9, y: 9 }] }, selectedEdgeIds: [now] });
+});
+it('从组件箱新拿一张 LLM Call：用的是主流程那张的模型和回复上限；自己换过模型的，删了再撤销还是换过的那个', () => {
+  const five = reference(5), { config } = flow(five).nodes.find(node => node.id === 'call')!, graph = foldSession(five);
+  // 画布拿出一张新的，会顺手给它配一个新的连接编号。方案里没有这个连接，照着存就跑不起来。
+  const taken = addIndependentNode({ graph, editorState: CanvasEditorStateSchema.parse({ version: '2.0.0', positions: {}, viewport: { x: 0, y: 0, zoom: 1 }, edgeCurves: {}, selectedNodeIds: [], selectedEdgeIds: [], displayNames: {} }) }, { id: 'mine', kind: 'llm.call', version: '2.0.0', config: { bindingId: String(config.bindingId), maxOutputTokens: 1, tools: [], requiredCapabilities: [] } }, 'new', { 'llm.call': 3 }).graph;
+  expect(taken.nodes.find(node => node.id === 'mine')!.config.bindingId).not.toBe(config.bindingId);
+  const added = unfoldSession(five, taken) as SolutionSpec; expect(flow(added).nodes.find(node => node.id === 'mine')!.config).toMatchObject({ bindingId: config.bindingId, maxOutputTokens: config.maxOutputTokens, tools: [] }); expect(added.bindings).toEqual(five.bindings);
+  const own = structuredClone(added); own.bindings.push({ ...structuredClone(own.bindings.find(binding => binding.bindingId === config.bindingId)!), bindingId: 'own-model' }); flow(own).nodes.find(node => node.id === 'mine')!.config.bindingId = 'own-model';
+  const drawn = foldSession(own), gone = unfoldSession(own, { ...drawn, nodes: drawn.nodes.filter(node => node.id !== 'mine') }); expect(flow(unfoldSession(gone, drawn) as SolutionSpec).nodes.find(node => node.id === 'mine')!.config.bindingId).toBe('own-model');
 });
 it('带组去第六关的老接线页：组里的“循环历史”展开成那几块', () => {
   expect(unfoldGroups(reference(5), [{ id: 'g', name: '一圈', nodeIds: ['call', 'history'], collapsed: true }])).toEqual([{ id: 'g', name: '一圈', nodeIds: ['call', 'history/init', 'history/update', 'history/empty', 'history'], collapsed: true }]);

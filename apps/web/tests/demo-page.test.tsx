@@ -170,7 +170,8 @@ it('第五关演示：两边都存好了还要真的切回 A 才算做完；进�
   expect(document.querySelectorAll('.session-waiting-row')).toHaveLength(1);
   fireEvent.click(await enabled('开始运行'));
   // A 会话的回放：读《寄信须知》，然后给出笔记。跑的就是存着的那条。
-  await waitFor(() => expect(document.querySelector('.session-status')!.textContent).toContain('运行完成'), { timeout: 30_000 }); expect(document.querySelector('.chat-hers')!.textContent).toContain('寄信笔记'); expect(document.querySelectorAll('.session-waiting-row')).toHaveLength(0); expect(document.querySelectorAll('.chat-mine')).toHaveLength(1);
+  await waitFor(() => expect(document.querySelector('.session-status')!.textContent).toContain('运行完成'), { timeout: 30_000 }); // 机器忙的时候，顶栏先写完，对话晚一步才画出来：等到再读。
+  await waitFor(() => expect(document.querySelector('.chat-hers')?.textContent).toContain('寄信笔记'), { timeout: 20_000 }); await waitFor(() => expect(document.querySelectorAll('.session-waiting-row')).toHaveLength(0)); await waitFor(() => expect(document.querySelectorAll('.chat-mine')).toHaveLength(1));
 }, 180_000);
 
 /** 画布上那一组的“展开”“收起”。 */
