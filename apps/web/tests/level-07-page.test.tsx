@@ -75,7 +75,7 @@ describe('第七关的页面', () => {
     // 正在跑的时候只能看
     const locked = render(<ToolOffers offers={offers} solution={current} change={null} />); expect((screen.getByRole('textbox', { name: '用途' }) as HTMLTextAreaElement).readOnly).toBe(true); expect(screen.queryByRole('button', { name: '去掉' })).toBeNull(); locked.unmount();
     render(<ToolOffers offers={offers} solution={current} change={change} />); fireEvent.click(screen.getByRole('button', { name: '去掉' }));
-    expect(readSkillDeclaration(current)).toBeNull(); expect(readSkillReady(current)).toBe(false);
+    expect(readSkillDeclaration(current)).toBeUndefined(); expect(readSkillReady(current)).toBe(false);
   });
   it('提示、员工台词和正文状态跟着真实的运行走；第 3 轮的对照表来自两次运行的记录', async () => {
     const { page, run } = await open([say('有两份：写告示和出问答。'), { skills: [notice], usage: { input: 1300, output: 30 } }, say('{"kind":"notice"}')]);

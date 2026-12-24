@@ -77,7 +77,7 @@ export function wiringGap(solution: SolutionSpec, connect: SessionConnect, befor
     return ports.length ? [{ nodeId: node.id, kind: node.kind, ports, ...(SYSTEM_CARDS.includes(node.kind) ? { sides: [...into.map(() => '左边' as const), ...out.map(() => '右边' as const)] } : {}) }] : []; });
   const kindOf = new Map(goal.nodes.map(node => [node.id, node.kind])), here = new Set(now.nodes.map(node => node.id)), done = new Set(now.edges.map(edge => wireId(edge.kind, edge.from, edge.to)));
   // 先让执行线经过这张卡，再接它要的数据，最后接它往哪走。
-  const own = new Set([...loose.map(item => item.nodeId), ...flowOf(whole).nodes.filter(node => node.kind.startsWith('session.') || SYSTEM_CARDS.includes(node.kind) || isContextCard(flowOf(whole), node)).map(node => node.id)]), turn = (edge: CanvasGraph['edges'][number]) => edge.kind === 'data' ? 1 : own.has(edge.to.nodeId) ? 0 : 2;
+  const own = new Set([...loose.map(item => item.nodeId), ...flowOf(whole).nodes.filter(node => node.kind.startsWith('session.') || SYSTEM_CARDS.includes(node.kind) || isContextCard(flowOf(whole), node)).map(node => node.id)]), turn = (edge: CanvasGraph['edges'][number]) => edge.kind === 'data' ? SYSTEM_CARDS.includes(kindOf.get(edge.to.nodeId)!) ? 1 : 1.5 : own.has(edge.to.nodeId) ? 0 : 2;
   const wire = [...goal.edges].sort((left, right) => turn(left) - turn(right)).find(edge => !done.has(wireId(edge.kind, edge.from, edge.to)) && here.has(edge.from.nodeId) && here.has(edge.to.nodeId));
   const end = ({ nodeId, port }: CanvasGraph['edges'][number]['from']): HintEnd => ({ kind: kindOf.get(nodeId)!, port, nodeId });
   return { loose, missing: [...new Set(goal.nodes.filter(node => !here.has(node.id)).map(node => node.kind))], next: wire ? { from: end(wire.from), to: end(wire.to) } : null };
