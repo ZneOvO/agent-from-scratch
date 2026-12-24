@@ -105,7 +105,7 @@ describe('跟着五个任务走', () => {
     const guessed = panel(page, 4); expect(guessed.text()).toMatch(/还差约 [\d,]+ token 到阈值/); expect(within(screen.getByRole('region', { name: '最近一次运行，每次递给她多少' })).getAllByRole('listitem').at(-1)!.textContent).toMatch(/^第 2 次约 [\d,]+读了《值班日志（二）》$/);
   }, 60_000);
   it('重读完了却没自动压缩：插一步“把阈值调低一些”；看过了还是放不下：插“把阈值调低”', async () => {
-    const { page, at, run } = await open([read(1, 440), say('整理', 900), say('提纲', 1300), ...Array.from({ length: 12 }, (_, i) => read(i + 2, 1700 + i * 300)), say('都读完了', 5600), read(1, 9000), say('会被丢掉', 12_400)]);
+    const { page, at, run } = await open([read(1, 440), say('整理', 900), say('提纲', 1300), ...Array.from({ length: 13 }, (_, i) => read(i + 1, 1700 + i * 300)), say('都读完了', 5900), read(1, 9000), say('会被丢掉', 12_400)]);
     await run(1); await run(1); await run(4); expect(page.run()!.status).toBe('completed');
     expect(repair('lower-threshold-idle', page, 4)).toBe(true); expect(repair('lower-threshold', page, 4)).toBe(false); expect(nextStep(at(4))).toContain('读完了却没自动压缩');
     // 上一次 9,040，没到阈值 9,600，检查放行；这一步读进来的比留的余地 2,400 还多。
@@ -118,10 +118,10 @@ describe('跟着五个任务走', () => {
     const { page, run, compact } = await open([read(1, 440), say('整理', 900), say('提纲', 1300), ...readOn(2, 9, 2620), say('会被丢掉', 13_020), { text: '一句话', usage: { input: 13_000 } }, ...readOn(1, 8, 1700), { text: '只有一句的摘要', usage: { input: 11_000 } }, say('不知道下一份在哪，先停下', 900)]);
     await run(1); await run(1); await run(2); await compact('tryCompaction', withCompactionOptions(solution(2), COMPACTION_TRIALS[0]!.options));
     await page.control.chooseCompaction(page.control.contextStatus(solution(2))!.trials[0]!.compactionId);
-    // 甲不留原话：第一份的地址不在上下文里了，示例文字补上。
-    expect(nextRainInput(4, page.archive())).toContain(`下一份是《${piece(1).title}》，地址 ${piece(1).url}`);
+    // 甲不留原话：第一份的地址不在上下文里了，信里写着。
+    expect(nextRainInput(4, page.archive())).toContain(`从第一份《${piece(1).title}》 ${piece(1).url} 起`);
     await page.runTask(await page.configure(withCompactionOptions(solution(4), COMPACTION_TRIALS[0]!.options), calls), nextRainInput(4, page.archive())); expect(page.run()!.status).toBe('completed');
-    expect(repair('lost-way', page, 4)).toBe(true); expect(nextRainInput(4, page.archive())).toContain(`下一份是《${piece(9).title}》，地址 ${piece(9).url}`);
+    expect(repair('lost-way', page, 4)).toBe(true); expect(nextRainInput(4, page.archive())).toContain(`从第 9 份《${piece(9).title}》 ${piece(9).url} 接着读`);
   }, 120_000);
   it('摘要没写成：说清原因，上下文没有变', async () => {
     const { page, at, run, compact } = await open([read(1, 440), say('日志整理', 3040), { text: '写到一半', finishReason: 'length' }]);

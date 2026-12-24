@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-// 第十关的页面：登记、引导的文字和打勾、“派活”怎么加进来、员工反应、冲突回放、引导照记录写的话、对照多出来的几块、作品。
+// 第十关的页面：登记、引导的文字和打勾、“派发子代理”怎么加进来、员工反应、冲突回放、引导照记录写的话、对照多出来的几块、作品。
 // 打勾和插步用真的方案（第九关通过的方案按第十关走到第几轮）；分头改程序那一趟用真的本地后端和真的项目存储，
 // 只有模型是假线路（按工牌认出是谁在叫模型），测试沙箱换成按底稿三里那两处错答的假沙箱。
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DELEGATE_DESCRIPTION, skillSnapshot } from '@agent-learning/contracts';
+import { DELEGATE_DESCRIPTION, DELEGATE_TOOL, skillSnapshot } from '@agent-learning/contracts';
 import type { HelperRun, Message, PermissionAnswer, ProjectFiles, Roster, RunReport, SandboxTestResult, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import { codingReference } from '../../../packages/levels/src/coding-level';
 import { contextReference } from '../../../packages/levels/src/context-management';
@@ -30,7 +30,11 @@ import { getSessionPage } from '../src/levels/session/pages';
 import { ConflictReplayView } from '../src/levels/session/level-10/ConflictReplay';
 import { reaction } from '../src/levels/session/level-10/progress';
 import { levelTenPage } from '../src/levels/session/level-10/page';
-import { stopSaid, togetherRunSaid } from '../src/levels/session/level-10/records';
+import { toolLabel } from '../src/levels/session/level-10/helper-runs';
+import { ContextView } from '../src/context/ContextView';
+import { HelperRunDetail } from '../src/levels/session/level-10/HelperRuns';
+import { sessionContextCalls } from '../src/levels/session/presentation';
+import { hireRunSaid, shortTrialSeen, stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
 import { conflictReplay } from '../src/levels/session/level-10/replay';
 import { delegateDeclaration, readSubagentsWorks, SubagentsCompareExtra, SubagentsSettings, SubagentsWorkView, withDelegateOn } from '../src/levels/session/level-10/SubagentsLesson';
 import { levelTenGuide, RESTORE_PROMPT, TASK_DRAFTS } from '../src/levels/session/level-10/tasks';
@@ -77,7 +81,7 @@ describe('第十关的页面', () => {
     expect(levelTenPage.helpers!.examples.map(cards => cards.map(card => card.name))).toEqual([[READER], [READER], [READER], [READER], [READER, FEES, REPORT], [READER, FEES, REPORT]]);
     // 「读书的」自己写，写好的样子放在旁边；改程序的两张点一下加进来。
     expect(levelTenPage.helpers!.sample).toEqual(HELPER_EXAMPLES.reader);
-    // 不用接线：组件箱里没有新的，“派活”在工具定义里加。
+    // 不用接线：组件箱里没有新的，“派发子代理”在工具定义里加。
     expect(levelTenPage.canvas!.shelf(1)).toEqual({}); expect(levelTenPage.canvas!.tools!.map(offer => [offer.id, offer.how, offer.from])).toEqual([['delegate', 'add', 1]]);
     expect(Object.keys(levelTenPage.views!)).toEqual(['books', 'replay']);
     expect(levelTenPage.lookup).toHaveLength(11);
@@ -114,8 +118,20 @@ describe('第十关的页面', () => {
     expect(sceneFor('level-10/closing', employee)).toMatchObject({ done: '收工', steps: [{ kind: 'say', text: '年底的活忙完了。周年庆那天，大家一起上。' }] });
   });
 
-  it('任务 1–4 的设置步骤照方案打勾：卡、“派活”、同时几个、最多叫它几次、两张改程序的卡', () => {
-    // 刚进任务 1：没有卡，也没加“派活”。
+  it('工具在页面上叫“派发子代理”，编号还是 delegate；引导第一次说到帮手，就说清它是子代理；引用的那句，说明里真有', () => {
+    expect([DELEGATE_TOOL, toolLabel(DELEGATE_TOOL), levelTenPage.canvas!.tools![0]!.title]).toEqual(['delegate', '派发子代理', '派发子代理：delegate']);
+    const steps = [...levelTenGuide.tasks.flatMap(task => task.steps), ...levelTenGuide.repairs!];
+    expect(steps.filter(step => step.id === 'delegate' || step.id === 'reenable-delegate').map(step => step.text)).toEqual(['在“工具定义”里，把“派发子代理”加进来', '把“派发子代理”加回来']);
+    // 说到这个工具都用新名字。说她做的事，还可以说“派发子代理”。
+    expect(JSON.stringify([levelTenGuide, levelTenPage.rounds, levelTenPage.lookup])).not.toContain("“派活”");
+    expect(levelTenGuide.tasks[1]!.teach).toMatch(/^帮手就是子代理/);
+    // “卡住了”叫人去说明里看的那句，说明里要真有。
+    const oneByOne = runReport('run-1', { helpers: [helperRun('h1', { responseCallId: 'reply-1' }), helperRun('h2', { responseCallId: 'reply-2' })] });
+    for (const text of [togetherTrouble(archiveWith([oneByOne]), oneByOne)!, levelTenPage.rounds[2]!.help!]) expect(DELEGATE_DESCRIPTION).toContain(/那句“([^”]+)”/.exec(text)![1]!);
+  });
+
+  it('任务 1–4 的设置步骤照方案打勾：卡、“派发子代理”、同时几个、最多叫它几次、两张改程序的卡', () => {
+    // 刚进任务 1：没有卡，也没加“派发子代理”。
     const fresh = advanceSubagentsSolution(passed(), 1);
     expect(ticks(2, nowOf(fresh, 1))).toMatchObject({ card: false, delegate: false, run: false });
     expect(ticks(2, nowOf(solution(1), 1))).toMatchObject({ card: true, delegate: true, run: false });
@@ -128,7 +144,7 @@ describe('第十关的页面', () => {
     expect(ticks(5, nowOf(solution(4), 4)).cards).toBe(true);
   });
 
-  it('插步：任务 2 起“派活”没了、「读书的」不见了就插一步；交付时两张改程序的卡能改同一个文件也插', () => {
+  it('插步：任务 2 起“派发子代理”没了、「读书的」不见了就插一步；交付时两张改程序的卡能改同一个文件也插', () => {
     const repair = (task: number, value: SolutionSpec, round: number) => view(task, nowOf(value, round)).steps[0]!.step.id;
     expect(repair(3, withDelegateOn(solution(2), false), 2)).toBe('reenable-delegate');
     expect(repair(3, withRoster(solution(2), roster => { roster.helpers = []; }), 2)).toBe('reader-card');
@@ -141,7 +157,7 @@ describe('第十关的页面', () => {
     expect(repair(2, withDelegateOn(solution(1), false), 1)).toBe('card');
   });
 
-  it('双击“工具定义”加“派活”：点一下就加进来，执行工具同时认得；说明后面接着帮手名单，只能看；用途能改，能去掉', () => {
+  it('双击“工具定义”加“派发子代理”：点一下就加进来，执行工具同时认得；说明后面接着帮手名单，只能看；用途能改，能去掉', () => {
     let current = withRosterSettings(advanceSubagentsSolution(passed(), 1), { helpers: [], concurrency: 1 }); const change = vi.fn((next: (value: SolutionSpec) => SolutionSpec) => { current = next(current); });
     const offers = levelTenPage.canvas!.tools!, shown = render(<ToolOffers offers={offers} solution={current} change={change} />), again = () => shown.rerender(<ToolOffers offers={offers} solution={current} change={change} />);
     expect(screen.queryByRole('note')).toBeNull();
@@ -158,13 +174,13 @@ describe('第十关的页面', () => {
     expect([delegateDeclaration(current), delegateToolEnabled(current)]).toEqual([null, false]); expect(rosterPlacement(current).roster.helpers.map(card => card.name)).toEqual([READER]);
   });
 
-  it('老接线页（第十一关）的“派活”：没保存时勾不上；填入示例、保存、勾上；取消勾选，定义还留着', () => {
+  it('老接线页（第十一关）的“派发子代理”：没保存时勾不上；填入示例、保存、勾上；取消勾选，定义还留着', () => {
     let current = advanceSubagentsSolution(passed(), 1);
     const onChange = vi.fn((next: (value: SolutionSpec) => SolutionSpec) => { current = next(current); });
     const shown = render(<SubagentsSettings round={1} solution={current} disabled={false} onChange={onChange} />);
     // 第九关带来的两组项目工具还在。
-    expect(screen.getAllByRole('group').map(item => item.querySelector('legend')?.textContent)).toEqual(['工具定义：看程序的三样', '工具定义：改程序的两样', '工具定义：派活']);
-    const check = () => screen.getByRole('checkbox', { name: '在执行工具里勾上“派活”' }) as HTMLInputElement;
+    expect(screen.getAllByRole('group').map(item => item.querySelector('legend')?.textContent)).toEqual(['工具定义：看程序的三样', '工具定义：改程序的两样', '工具定义：派发子代理']);
+    const check = () => screen.getByRole('checkbox', { name: '在执行工具里勾上“派发子代理”' }) as HTMLInputElement;
     expect(check().disabled).toBe(true);
     const group = screen.getAllByRole('group')[2]!;
     fireEvent.click(group.querySelector('button')!);
@@ -177,7 +193,7 @@ describe('第十关的页面', () => {
     shown.rerender(<SubagentsSettings round={1} solution={current} disabled={false} onChange={onChange} />);
     fireEvent.click(check());
     expect(delegateToolEnabled(current)).toBe(false);
-    expect(delegateDeclaration(current)?.function.description).toContain('几件互不相干的活，在同一次回复里一起派');
+    expect(delegateDeclaration(current)?.function.description).toBe(DELEGATE_DESCRIPTION);
   });
 
   it('冲突回放：「修保管费的」合进来了，「修周报的」在 src/fees.py 上冲突、src/report.py 也没合，测试还有 test_report_busiest 没过', async () => {
@@ -229,6 +245,14 @@ describe('第十关的页面', () => {
     expect(view(4, now).steps.find(item => item.step.id === 'stop')!.said).toBe(stopSaid(stopped));
   });
 
+  it('任务 3 先跑的那次没跑完：照实写她自己去读又放不下了，不说“她没说哪本没读成”；跑完了没说的，才这样写', () => {
+    const failed = [helperRun('h1', { status: 'failed', reason: '次数用完了（最多叫它 1 次）' }), helperRun('h2', { status: 'failed', reason: '次数用完了（最多叫它 1 次）', task: '读《山脚线意见簿》' })], full = [{ code: 'CONTEXT_WINDOW_EXCEEDED', message: '超出窗口', severity: 'error' }] as RunReport['diagnostics'];
+    const said = (over: Partial<RunReport>, read: string[] = []) => { const report = runReport('run-1', { helpers: failed, ...over }), archive = archiveWith([report]); archive.history.groups.push({ runId: 'run-1', messages: read.map(slug => ({ role: 'tool', content: JSON.stringify({ sourceUrl: `https://yizhan.example/year-end/${slug}` }) })) } as never); return shortTrialSeen(archive, report); };
+    expect(said({})).toBe('2 个帮手交回了“没办成”。她没说哪本没读成。');
+    expect(said({ status: 'failed', diagnostics: full }, ['matou-book', 'shanjiao-book'])).toBe('2 个帮手交回了“没办成”。她自己去读《码头线意见簿》《山脚线意见簿》，又放不下，停了，一句话都没来得及说。');
+    expect(said({ status: 'failed', diagnostics: full })).toBe('2 个帮手交回了“没办成”。她的上下文放不下，停了，一句话都没来得及说。');
+    expect(said({ status: 'cancelled' })).toBe('2 个帮手交回了“没办成”。这次没跑完，她还没来得及说。');
+  });
   it('任务 4：自己写的两张卡能改对方的文件，“卡住了”先说是卡的权限太宽，改好了才说别的', () => {
     const wide = structuredClone(solution(4)), roster = rosterPlacement(wide).roster, card = roster.helpers.find(item => item.name === REPORT)!; card.permissions = { mode: 'bypass', rules: [] };
     const trouble = (value: SolutionSpec) => view(5, nowOf(value, 4, { looked: ['replay'], tried: levelTenGuide.tasks[4]!.steps.flatMap(step => step.tries ?? []) })).steps.find(item => item.step.id === 'run')!.trouble;
@@ -287,6 +311,21 @@ async function open(scripts: Parameters<typeof route>[0], answers: PermissionAns
 }
 const FEES_FIX: [string, Record<string, unknown>] = ['edit_file', { path: 'src/fees.py', old_text: DRAFT_THREE_FEES_LINE, new_text: '    return total' }];
 const BUSIEST_FIX: [string, Record<string, unknown>] = ['edit_file', { path: 'src/report.py', old_text: 'busiest = min(counts', new_text: 'busiest = max(counts' }];
+
+describe('第十关：她一个人读三本，放不下', () => {
+  it('停掉的那次算进去：右边的上下文看得到“工具结果”，写着放不下；引导说的数、“各人的上下文”都是那一次的', async () => {
+    const book = (slug: string): [string, Record<string, unknown>] => ['read_webpage', { url: `https://yizhan.example/year-end/${slug}` }];
+    const { page, run } = await open({ her: [{ ...ask(book('matou-book'), book('shanjiao-book'), book('hewan-book')), usage: { input: 1325, output: 90 } }, { text: '会被丢掉', usage: { input: 21_652, output: 300 } }, { ...say('三本都看过了。'), usage: { input: 4851, output: 300 } }], fees: [], report: [] });
+    const runId = await run(subagentsReference(passed(), 1), 'draft-3', SUBAGENTS_INPUTS.books, '导入'), archive = page.archive(), report = archive.reports.find(item => item.runId === runId)!; expect(report.status).toBe('failed');
+    render(<ContextView calls={sessionContextCalls(archive)} />); const context = screen.getByRole('region', { name: '上下文' }).textContent!;
+    expect(context).toContain('第 2 次调用，共 2 次'); expect(context).toContain('21,652 token'); expect(context).toContain('工具结果'); expect(context).toContain('放不下，停在这里');
+    fireEvent.click(screen.getByRole('button', { name: '上一次' })); expect(screen.getByRole('region', { name: '上下文' }).textContent).toContain('1,325 token'); expect(screen.getByRole('region', { name: '上下文' }).textContent).not.toContain('放不下'); cleanup();
+    render(<HelperRunDetail archive={archive} report={report} />); expect(screen.getByRole('region', { name: '各人的上下文' }).textContent).toContain('21,652 token，放不下'); cleanup();
+    const second = await run(subagentsReference(passed(), 1), 'draft-3', SUBAGENTS_INPUTS.books, '任务 1'), later = page.archive(), done = later.reports.find(item => item.runId === second)!, intro = page.control.getSnapshot().archives.find(item => item.reports.some(entry => entry.runId === runId))!;
+    expect(hireRunSaid(later, done, { archive: intro, report })).toContain('她的上下文最多用了 4,851 token，导入那次 21,652，放不下。');
+    render(<HelperRunDetail archive={later} report={done} />); expect(screen.getByRole('table').textContent).toContain('4,851 token20,000 token');
+  }, 90_000);
+});
 
 describe('第十关：分头改程序那一趟', () => {
   it('两个帮手各修一处、都合进来、她合并以后跑了测试：任务 4 做完，引导照记录写，对照放时间线、副本和合并，左栏是回放', async () => {

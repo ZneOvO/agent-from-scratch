@@ -35,7 +35,7 @@ const roster = (now: SessionGuideNow) => now.solution ? rosterPlacement(now.solu
 const readerCard = (now: SessionGuideNow) => !!roster(now)?.helpers.some(card => card.keys.includes('read_webpage'));
 /** 「读书的」那张卡最多叫它几次：名字是示例的那张，没有就是第一张能读网页的。 */
 const readerCallsNow = (now: SessionGuideNow) => now.solution ? readerCalls(now.solution) : null;
-/** “派活”写好了定义，执行工具也认它（任务 1 第 2 步）。 */
+/** “派发子代理”写好了定义，执行工具也认它（任务 1 第 2 步）。 */
 const delegateOn = (now: SessionGuideNow) => !!now.solution && !!delegateDeclaration(now.solution) && delegateToolEnabled(now.solution);
 /** 两张能改文件的卡（任务 4 第 2 步）。 */
 const fixerCards = (now: SessionGuideNow) => (roster(now)?.helpers.filter(card => card.keys.includes('edit_file')).length ?? 0) >= 2;
@@ -107,11 +107,11 @@ export const levelTenGuide: SessionGuidedLevel = {
     {
       title: '招一个帮手', stamp: '招到帮手', round: 1, opens: [], page: 'helpers',
       compare: { before: '导入那次', after: '这次', missing: '导入时没试', runs: now => ({ before: trialRun(now, ALONE), after: lastRun(now, hired) }) },
-      teach: '帮手是另一个员工，有自己的工牌、自己的工具、自己的上下文。\n她把一件活写成派活单交出去：读哪本，要什么结果。帮手自己读、自己想，读完只交回几句话。她的上下文里，只多这几句。\n帮手看不到您和她说过的话，派活单上没写的它就不知道。这就叫子 Agent。\n要配两处：“帮手”页写一张帮手卡，“工具定义”里加上“派活”。',
+      teach: '帮手就是子代理，也叫子 Agent：另一个员工，有自己的工牌、自己的工具、自己的上下文。\n她把一件活写成派活单交出去：读哪本，要什么结果。帮手自己读、自己想，读完只交回几句话。她的上下文里，只多这几句。\n帮手看不到您和她说过的话，派活单上没写的它就不知道。\n要配两处：“帮手”页写一张帮手卡，“工具定义”里加上“派发子代理”。',
       learned: '子 Agent 有自己的上下文。她交出一件活，帮手自己干完，只交回结果。',
       steps: [
         { id: 'card', text: '到“帮手”页，写一张读书的帮手卡，保存', hint: '写好的样子就在旁边，照着写。能用的工具要勾上读网页。', go: 'helpers', help: { does: 'helpers' }, done: readerCard },
-        { id: 'delegate', text: '在“工具定义”里，把“派活”加进来', hint: '双击“工具定义”，点“加进来”。有哪些帮手，会自动写在它的说明后面。', go: 'kernel', help: { does: 'delegate' }, done: delegateOn },
+        { id: 'delegate', text: '在“工具定义”里，把“派发子代理”加进来', hint: '双击“工具定义”，点“加进来”。有哪些帮手，会自动写在它的说明后面。', go: 'kernel', help: { does: 'delegate' }, done: delegateOn },
         {
           id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '还是那封信。', go: 'sessions', letter: BOOKS, help: FRESH, trouble: ROUND_COPY[1].help,
           saidNow: now => { const run = found(now, lastRun(now, hired)); return run ? hireRunSaid(run.archive, run.report, found(now, trialRun(now, ALONE))) : null; },
@@ -198,7 +198,7 @@ export const levelTenGuide: SessionGuidedLevel = {
   // 照第一关的规矩：做完的任务不退回，缺了就在当前任务前面插一步（细案第九节“插步”）。
   repairs: [
     ...carriedRepairs(10),
-    { id: 'reenable-delegate', text: '把“派活”加回来', hint: '双击“工具定义”，点“加进来”。', go: 'kernel', from: 3, help: { does: 'delegate' }, needed: now => !delegateOn(now), done: delegateOn },
+    { id: 'reenable-delegate', text: '把“派发子代理”加回来', hint: '双击“工具定义”，点“加进来”。', go: 'kernel', from: 3, help: { does: 'delegate' }, needed: now => !delegateOn(now), done: delegateOn },
     { id: 'reader-card', text: '「读书的」不见了，或者没给它读网页，先补上', hint: '到“帮手”页加一个帮手，照旁边的样子写；能用的工具要勾上读网页。', go: 'helpers', from: 3, help: { does: 'helpers', fix: true }, needed: now => !readerCard(now), done: readerCard },
     { id: 'fixer-cards', text: '改程序的两张卡不见了，或者两张能改同一个文件，先换回原来的', hint: '到“帮手”页删掉不对的那张，再把写好的两张加进来：「修保管费的」只许改 src/fees.py，「修周报的」只许改 src/report.py。', go: 'helpers', from: 6, help: { does: 'helpers', fix: true }, needed: now => !crossDenied(now), done: crossDenied },
   ],

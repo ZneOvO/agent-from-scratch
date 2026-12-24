@@ -1,5 +1,5 @@
 // 第六关：看现在做到哪了，给出下一步，和员工该说哪句话。只读状态，不改任何东西。
-import { nextToReread, overflowedIn, piecesRead, RAIN_NIGHT_INPUTS, unreadPieces } from '../../../../../../packages/levels/src/context-management';
+import { isRereadLetter, nextToReread, overflowedIn, piecesRead, RAIN_NIGHT_INPUTS, unreadPieces } from '../../../../../../packages/levels/src/context-management';
 import type { ReactionKey } from '../../../story';
 import type { SessionProgress } from '../page';
 import { missingNote } from './tasks';
@@ -39,7 +39,7 @@ export function reaction(progress: SessionProgress): ReactionKey | null {
   const { round, archive, state, status, report } = progress, { run, compaction } = state;
   if (report) return report.status === 'passed' ? 'level-06/passed' : 'level-06/rejected';
   // 任务开头的那句：任务 4 还没接好检查用量、也还没重读的时候。
-  const waiting = progress.guide?.task === 4 && !progress.guide.complete && !!archive && !archive.inputs.some(item => item.text.startsWith(RAIN_NIGHT_INPUTS.reread));
+  const waiting = progress.guide?.task === 4 && !progress.guide.complete && !!archive && !archive.inputs.some(item => isRereadLetter(item.text));
   if (!run || !archive || run.connection.agentSessionId !== archive.session.agentSessionId) return waiting ? 'level-06/watching' : null;
   // 单独的压缩和试压缩。
   if (run.purpose) {
@@ -52,7 +52,7 @@ export function reaction(progress: SessionProgress): ReactionKey | null {
   const input = archive.inputs.find(item => item.consumedByRunId === run.connection.runId), automatic = archive.context?.compactions.some(record => record.trigger === 'automatic' && record.runId === run.connection.runId) ?? false;
   const began = (text: string) => !!input?.text.startsWith(text);
   // 这一趟半路压缩过了，就说收好了接着读；快满还没压，说先收一下。
-  if (['starting', 'running', 'stopping'].includes(run.status)) return automatic ? 'level-06/auto-compacted' : status?.willCompact ? 'level-06/auto-compact' : began(RAIN_NIGHT_INPUTS.reread) ? 'level-06/reread' : began(RAIN_NIGHT_INPUTS.readOn) ? 'level-06/read-on' : 'level-06/start';
+  if (['starting', 'running', 'stopping'].includes(run.status)) return automatic ? 'level-06/auto-compacted' : status?.willCompact ? 'level-06/auto-compact' : input && isRereadLetter(input.text) ? 'level-06/reread' : began(RAIN_NIGHT_INPUTS.readOn) ? 'level-06/read-on' : 'level-06/start';
   const finished = archive.reports.find(item => item.runId === run.connection.runId);
   if (finished?.diagnostics.some(item => item.code === 'CONTEXT_WINDOW_EXCEEDED')) return 'level-06/overflow';
   if (run.status === 'failed' && compaction?.trigger === 'automatic' && compaction.status === 'failed') return 'level-06/compact-failed';

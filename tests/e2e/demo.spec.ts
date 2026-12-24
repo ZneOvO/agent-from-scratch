@@ -299,6 +299,22 @@ test('第六关演示：不用先过第五关，一路点“帮我做这一步�
   expect(model.requests).toHaveLength(0);
 });
 
+test('从第六关直接进第七关，不刷新：第六关的会话页还留在底下，第七关要看的那一步照样有“看完了”', async ({ page, model }) => {
+  test.setTimeout(300_000);
+  await page.goto('/?demo=context-management');
+  const story = page.getByRole('dialog', { name: /暴雨夜/ }); await expect(story).toBeVisible({ timeout: 60_000 }); await story.getByRole('button', { name: '跳过' }).click();
+  // 第六关跑过一次，右边一栏里有了“她手里有什么”。
+  await helpThrough(page, '看看这一份占了多少'); await expect(page.locator('[data-look="parts"]')).toBeVisible();
+  await page.getByRole('button', { name: '打开目录' }).click(); await page.locator('#course-navigation .course-level').filter({ hasText: '第 7 关' }).click();
+  const next = page.getByRole('dialog', { name: /第七关/ }); await expect(next).toBeVisible({ timeout: 60_000 }); await next.getByRole('button', { name: '跳过' }).click();
+  // 导入跑一次，轮到“看看她收到了什么”：气泡指着第七关的，点了就打勾。
+  const guide = page.locator('.session-guide:visible'), announce = guide.locator('.guide-announce'), help = guide.getByRole('button', { name: '帮我做这一步' }); await expect(page.locator('.session-guide')).toHaveCount(2);
+  for (const step of ['新建一个会话', '用这封信跑一次']) { await expect(announce).toContainText(step); await help.click(); }
+  await expect(announce).toContainText('看看她收到了什么', { timeout: 60_000 }); await read(page, '她这次收到的全在这里');
+  await expect(guide.locator('.guide-steps > li').filter({ hasText: '看看她收到了什么' })).toHaveAttribute('data-state', 'done');
+  expect(model.requests).toHaveLength(0);
+});
+
 test('第七关演示：不用先过第六关，一路点“帮我做这一步”走完导入和三个任务：先只念目录，再读正文，新对话里换一份手册，问答通过', async ({ page, model }) => {
   test.setTimeout(600_000);
   await page.goto('/?demo=skills-resources');
@@ -380,7 +396,7 @@ test('第十关演示：不用先过第九关，一路点“帮我做这一步�
   }
   // 导入：照上一关的方案，她自己一本一本读，读到第三本上下文满了。
   await helpThrough(page);
-  // 招一个帮手：帮手页写「读书的」，在“工具定义”里加上“派活”，三本派出去。
+  // 招一个帮手：帮手页写「读书的」，在“工具定义”里加上“派发子代理”，三本派出去。
   await nextSessionTask(page, '招一个帮手'); await helpThrough(page);
   // 一起派出去：“同时几个”改成 3，三个帮手同时读。
   await nextSessionTask(page, '一起派出去'); await helpThrough(page);

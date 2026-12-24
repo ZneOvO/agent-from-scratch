@@ -1,4 +1,4 @@
-// 第十关页面上的三样东西：“派活”这个工具怎么加进来、“对照”每边多出来的几块、作品里的分头修程序。
+// 第十关页面上的三样东西：“派发子代理”这个工具怎么加进来、“对照”每边多出来的几块、作品里的分头修程序。
 // 最后一段 SubagentsSettings 是老接线页的工具设置，只有第十一关还在用，换新画布时删掉。
 // 帮手页在 HelpersPanel.tsx，会话页的时间线和次数条在 HelperRuns.tsx，项目页的“副本和合并”在 CopiesView.tsx。
 import { useState } from 'react';
@@ -26,7 +26,7 @@ import './helpers.css';
 
 type Change = (next: (solution: SolutionSpec) => SolutionSpec) => void;
 
-// ---- “派活”的定义 ----
+// ---- “派发子代理”的定义 ----
 
 const toolList = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const isDelegate = (item: unknown) => !!item && typeof item === 'object' && (Reflect.get(item, 'function') as { name?: unknown } | undefined)?.name === DELEGATE_TOOL;
@@ -35,25 +35,25 @@ function holders(flow: FlowSpec): NodeSpec[] {
   const define = flow.nodes.filter(item => item.kind === 'tools.define');
   return define.length ? define : flow.nodes.filter(item => item.kind === 'llm.call' && toolList(item.config.tools).length > 0);
 }
-/** 方案里写好的“派活”定义。还没写是 null。 */
+/** 方案里写好的“派发子代理”定义。还没写是 null。 */
 export function delegateDeclaration(solution: SolutionSpec): ToolDeclaration | null {
   return (holders(solution.agents[0]!.flow).flatMap(holder => toolList(holder.config.tools)).find(isDelegate) as ToolDeclaration | undefined) ?? null;
 }
-/** 写好“派活”的定义：名称和参数固定，用途照学习者写的。已经勾上的，执行工具里那份跟着换。 */
+/** 写好“派发子代理”的定义：名称和参数固定，用途照学习者写的。已经勾上的，执行工具里那份跟着换。 */
 export function withDelegateDeclaration(source: SolutionSpec, description: string): SolutionSpec {
   const declaration = { ...structuredClone(DELEGATE_DECLARATION), function: { ...structuredClone(DELEGATE_DECLARATION.function), description } } as ToolDeclaration;
   const next = structuredClone(source);
   for (const holder of holders(next.agents[0]!.flow)) holder.config.tools = [...toolList(holder.config.tools).filter(item => !isDelegate(item)), structuredClone(declaration)] as NodeSpec['config'][string];
   return delegateToolEnabled(source) ? withDelegateTool(next, true) : next;
 }
-/** 勾上、取消“派活”。取消时定义还留着，下次勾上不用再写。 */
+/** 勾上、取消“派发子代理”。取消时定义还留着，下次勾上不用再写。 */
 export function withDelegateOn(source: SolutionSpec, on: boolean): SolutionSpec {
   if (on) return withDelegateTool(source, true);
   const written = delegateDeclaration(source), off = withDelegateTool(source, false);
   return written ? withDelegateDeclaration(off, written.function.description ?? '') : off;
 }
 
-/** 运行时接在“派活”用途后面的名单（contracts 的 delegateDescription）。只能看，跟着帮手卡变。 */
+/** 运行时接在“派发子代理”用途后面的名单（contracts 的 delegateDescription）。只能看，跟着帮手卡变。 */
 const helperList = (solution: SolutionSpec) => ({ title: '发给模型时，后面自动接上', text: helpersText(rosterPlacement(solution).roster.helpers) || '还没有帮手。先到“帮手”页写一张帮手卡。' });
 /** 点一下加进来：工具定义和执行工具一起。加进来以后用途还能改。 */
 const delegateTool: OfferedTool = {
@@ -61,24 +61,24 @@ const delegateTool: OfferedTool = {
   ready: solution => !!delegateDeclaration(solution) && delegateToolEnabled(solution),
   put: (solution, value) => value ? withDelegateOn(withDelegateDeclaration(solution, value.function.description ?? ''), true) : withDelegateTool(solution, false),
 };
-export const DELEGATE_OFFERS: readonly ToolOffer[] = [{ id: 'delegate', how: 'add', from: 1, title: '派活：delegate', about: '她用它把一件活交给一个帮手。有哪些帮手，会自动写在它的说明后面。', tools: [delegateTool] }];
+export const DELEGATE_OFFERS: readonly ToolOffer[] = [{ id: 'delegate', how: 'add', from: 1, title: '派发子代理：delegate', about: '她用它把一件活交给一个帮手。有哪些帮手，会自动写在它的说明后面。', tools: [delegateTool] }];
 
-/** 老接线页的“工具定义：派活”：“填入示例”填好用途，“保存工具定义”存下，再勾上。 */
+/** 老接线页的“工具定义：派发子代理”：“填入示例”填好用途，“保存工具定义”存下，再勾上。 */
 function DelegateSettings({ solution, disabled, onChange }: { solution: SolutionSpec; disabled: boolean; onChange: Change }) {
   const written = delegateDeclaration(solution), on = !!written && delegateToolEnabled(solution);
   const [description, setDescription] = useState(written?.function.description ?? '');
   return <fieldset className="read-skill-settings" disabled={disabled}>
-    <legend>工具定义：派活</legend>
+    <legend>工具定义：派发子代理</legend>
     <p><strong>{DELEGATE_TOOL}</strong>：把一件活交给一个帮手。有哪些帮手，会自动写在说明后面。参数：helper（交给谁）、task（派活单）、memories（带上哪几条记忆，最多 2 条）。{written ? '已保存。' : '还没保存。'}</p>
     <label className="field">{DELEGATE_TOOL} 的用途<textarea rows={3} value={description} onChange={event => setDescription(event.target.value)} /></label>
     <div className="actions">
       <button type="button" onClick={() => setDescription(DELEGATE_DESCRIPTION)}>填入示例</button>
       <button type="button" className="primary" disabled={!description.trim()} onClick={() => onChange(current => withDelegateDeclaration(current, description.trim()))}>保存工具定义</button>
     </div>
-    <label className="compaction-check"><input type="checkbox" checked={on} disabled={!written} onChange={event => { const value = event.target.checked; onChange(current => withDelegateOn(current, value)); }} />在执行工具里勾上“派活”</label>
+    <label className="compaction-check"><input type="checkbox" checked={on} disabled={!written} onChange={event => { const value = event.target.checked; onChange(current => withDelegateOn(current, value)); }} />在执行工具里勾上“派发子代理”</label>
   </fieldset>;
 }
-/** 老接线页的工具设置：两组项目工具，再加“派活”。 */
+/** 老接线页的工具设置：两组项目工具，再加“派发子代理”。 */
 export function SubagentsSettings({ solution, disabled, onChange }: { round: number; solution: SolutionSpec; disabled: boolean; onChange: Change }) {
   return <>
     <ProjectToolsSettings round={5} solution={solution} disabled={disabled} onChange={onChange} />

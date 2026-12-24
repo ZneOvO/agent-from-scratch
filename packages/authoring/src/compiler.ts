@@ -211,7 +211,7 @@ function locateDiagnostics(diagnostics: Diagnostic[], sourceMap: Program['source
 
 const isDelegating = (node: Pick<NodeSpec, 'kind' | 'version'>) => node.kind === 'tools.execute' && node.version === TOOL_USE_DELEGATE_VERSION;
 /**
- * 第十关：把有哪些帮手接在“派活”的说明后面，她在工具定义里就看得到能派谁。
+ * 第十关：把有哪些帮手接在“派发子代理”的说明后面，她在工具定义里就看得到能派谁。
  * 只换编译结果里的那份，方案里存的还是学习者写的用途。线一根不动：后面按线认“结束”接着去哪。
  */
 function withHelperList(flow: FlowSpec): FlowSpec {

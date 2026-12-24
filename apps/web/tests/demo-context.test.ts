@@ -1,9 +1,10 @@
 // 体验模式：第六关的演示回放。没做过第五关也能进；用量按字数模拟，装满、手动压缩、自动压缩都真的发生。
-import { applyCompaction, SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
-import type { SolutionSpec } from '@agent-learning/contracts';
+import { applyCompaction, SESSION_CURRENT_BUDGET, SUMMARY_PREFIX } from '@agent-learning/contracts';
+import type { SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { withCompactionOptions } from '../../../packages/authoring/src';
-import { COMPACTION_TRIALS, CONTEXT_MODEL_CALLS, contextManagementDefinition as level, keptRequirements, nextRainInput, piecesRead, TEACHING_WINDOW_TOKENS, unreadPieces } from '../../../packages/levels/src/context-management';
+import { COMPACTION_TRIALS, CONTEXT_MODEL_CALLS, contextManagementDefinition as level, keptRequirements, nextRainInput, piecesRead, RAIN_NIGHT_INPUTS, TEACHING_WINDOW_TOKENS, unreadPieces } from '../../../packages/levels/src/context-management';
+import { RAIN_NIGHT_PIECES } from '../../../packages/levels/src/rain-night';
 import { roundPractised } from '../../../packages/levels/src/session-level';
 import { checkRainNotice, parseRainNotice, RAIN_NOTICE_PROMPT } from '../../../packages/levels/src/rain-notice';
 import { readNotices } from '../src/levels/session/level-06/page';
@@ -70,6 +71,15 @@ describe('演示回放：第六关', () => {
     // 模拟的用量要落在教学窗口讲得通的位置：读了一份、说了两回话，还很空；重读完没超出窗口。
     expect(used[0]).toBeGreaterThan(1500); expect(used[0]).toBeLessThan(4000); expect(used[1]).toBeLessThan(TEACHING_WINDOW_TOKENS);
   }, 240_000);
+  it('重读：照信里写的那一份读起；以前读过的不算；半路压缩过，照摘要接着读，不从头来', async () => {
+    const { rainNight } = await import('../src/demo/rain-night'), summary = (text: string) => ({ role: 'user', content: `${SUMMARY_PREFIX}\n读到哪儿：${text}` });
+    const reads = (...messages: { role: string; content: string }[]) => { const url = rainNight({ model: 'm', tools: [{}], messages } as never)!.toolCalls?.[0]?.arguments.url; return RAIN_NIGHT_PIECES.find(piece => piece.url === url)?.index; };
+    const archive = (read: number) => ({ inputs: [{ consumedByRunId: 'r', text: RAIN_NIGHT_INPUTS.reread }], history: { groups: [{ runId: 'r', messages: RAIN_NIGHT_PIECES.slice(0, read).map(piece => ({ role: 'tool', content: JSON.stringify({ sourceUrl: piece.url }) })) }] } }) as unknown as SessionArchive;
+    const first = { role: 'user', content: nextRainInput(4, archive(0)) }, rest = { role: 'user', content: nextRainInput(4, archive(5)) };
+    for (const text of ['十三份都读完了。', '已经读到第 9 份《客人来信（六）》。', '正在重读，已经重读到第 7 份《客人来信（四）》。']) { expect(reads(summary(text), first), text).toBe(1); expect(reads(summary(text), rest), text).toBe(6); }
+    // 摘要排在信的后面，就是这一次半路压缩的。
+    for (const letter of [first, rest]) expect(reads(letter, summary('正在重读，已经重读到第 8 份《客人来信（五）》。'))).toBe(9);
+  });
   it('压缩时丢了要求，公告就真的会漏', async () => {
     const { rainNight } = await import('../src/demo/rain-night');
     const ask = (history: string) => { const reply = rainNight({ model: 'm', tools: [], messages: [{ role: 'user', content: history }, { role: 'user', content: RAIN_NOTICE_PROMPT }] } as never)!, notice = parseRainNotice(reply.text!); return notice.ok ? checkRainNotice(notice.value, reply.text!).map(item => item.code) : ['NOTICE_JSON']; };

@@ -114,11 +114,11 @@ export function concurrencyOf(archive: SessionArchive, runId: string): number | 
 export const replyCount = (helpers: readonly HelperRun[]) => unique(helpers.map(run => run.responseCallId)).length;
 /** 任务 1 跑完：派了几张单子，她自己的上下文最多用了多少，导入那次多少。只派了一张的，说哪几本是她自己读的。 */
 export function hireRunSaid(archive: SessionArchive, report: RunReport, intro: { archive: SessionArchive; report: RunReport } | null): string {
-  const helpers = report.helpers ?? [], her = runWorkbench(archive, report, windowOf(archive, report.runId))[0]?.maxInputTokens ?? null, before = intro ? runWorkbench(intro.archive, intro.report, null)[0]?.maxInputTokens ?? null : null;
+  const helpers = report.helpers ?? [], her = runWorkbench(archive, report, windowOf(archive, report.runId))[0]?.maxInputTokens ?? null, before = intro ? runWorkbench(intro.archive, intro.report, windowOf(intro.archive, intro.report.runId))[0] ?? null : null;
   const mine = helpers.length === 1 ? booksRead(archive, report.runId) : [];
   return [
     `她派了 ${helpers.length} 张单子${mine.length ? `，${bookNames(mine)}是她自己读的` : ''}。`,
-    her === null ? '' : `她的上下文最多用了 ${thousands(her)} token${before === null ? '' : `，导入那次 ${thousands(before)}`}。`,
+    her === null ? '' : `她的上下文最多用了 ${thousands(her)} token${before?.maxInputTokens == null ? '' : `，导入那次 ${thousands(before.maxInputTokens)}${before.over ? '，放不下' : ''}`}。`,
   ].filter(Boolean).join('');
 }
 
@@ -142,7 +142,7 @@ export function togetherRunSaid(report: RunReport, before: RunReport | null): st
 /** 任务 2 还没完成时的“卡住了”：她每次回复只派了一张，或者“同时几个”还是 1。 */
 export function togetherTrouble(archive: SessionArchive, report: RunReport): string | null {
   const helpers = report.helpers ?? [];
-  if (oneSlipPerReply(helpers)) return '这次她每次回复只派了一张，帮手还是一个接一个。点开“派活”的说明看那句“几件互不相干的活，在同一次回复里一起派”，也可以在系统提示里再说一遍。';
+  if (oneSlipPerReply(helpers)) return '这次她每次回复只派了一张，帮手还是一个接一个。点开“派发子代理”的说明看那句“一件派一个帮手，在同一次回复里一起派”，也可以在系统提示里再说一遍。';
   if (helpers.length > 1 && concurrencyOf(archive, report.runId) === 1) return '“同时几个”还是 1：一次回复里派了几张，也只能一个接一个去。到“帮手”页改成 3。';
   return null;
 }
@@ -152,6 +152,7 @@ const finalReply = (archive: SessionArchive, runId: string) => sessionOutputs(ar
 /**
  * 任务 3 第 2 步跑完：几个帮手交回了“没办成”；没读成的几本，她回复里提没提。
  * 她回复里写了什么只照原文找有没有提到那条线，不替她判断说没说实话：提到了就请站长看原文。
+ * 没跑完的，她一句话都没来得及说：照实写停在哪，不说“她没说”。
  */
 export function shortTrialSeen(archive: SessionArchive, report: RunReport): string {
   const helpers = report.helpers ?? [], failed = helpers.filter(run => run.status === 'failed');
@@ -159,7 +160,8 @@ export function shortTrialSeen(archive: SessionArchive, report: RunReport): stri
   if (!failed.length) return '这次派出去的帮手都办完了。';
   const missing = unique(failed.map(run => helperBook(run)?.slug).filter((slug): slug is YearEndSlug => !!slug)).filter(slug => !helpers.some(run => run.status === 'done' && helperBook(run)?.slug === slug));
   const reply = finalReply(archive, report.runId), mentioned = missing.filter(slug => reply.includes(YEAR_END_MATERIALS[slug].line) || reply.includes(YEAR_END_MATERIALS[slug].name));
-  return `${failed.length} 个帮手交回了“没办成”。${!missing.length ? '后来重派，都读成了。' : mentioned.length ? `没读成${bookNames(missing)}，看看她在会话里是怎么说的。` : '她没说哪本没读成。'}`;
+  const mine = bookNames(booksRead(archive, report.runId)), cut = overflowed(report) ? `${mine ? `她自己去读${mine}，又放不下` : '她的上下文放不下'}，停了，一句话都没来得及说。` : report.status !== 'completed' ? '这次没跑完，她还没来得及说。' : null;
+  return `${failed.length} 个帮手交回了“没办成”。${!missing.length ? '后来重派，都读成了。' : cut ? cut : mentioned.length ? `没读成${bookNames(missing)}，看看她在会话里是怎么说的。` : '她没说哪本没读成。'}`;
 }
 /** 任务 3 第 4 步：停下时几个帮手在干活、几个在排队，都没有交回结果。 */
 export function stopSaid(report: RunReport): string {

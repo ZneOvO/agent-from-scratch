@@ -45,18 +45,26 @@ export function keptRequirements(messages: readonly Message[], next?: RainNightP
 
 const FIRST_PIECE = RAIN_NIGHT_PIECES[0]!;
 /**
- * 示例文字。前六条可以改；最后一条是交付用的原文，不能改。
- * “顺着往下读”“重读核对”半路压缩以后会原样再递一遍，所以写的是“读过的不用再读，从下一份接着读”，不写“从第一份开始”。
+ * 重读的信。两种开头：从第一份起，或者上次读到一半停了、从哪一份接着读（rereadFrom）。后面一样。
+ * 说法是用真的模型试出来的（later-levels-tasks.md 第七节丙3）：摘要里写着十三份都读过，所以要说明白以前读过的不算，不然她一份都不读；
+ * 半路自动压缩以后，这封信会原样再递一遍，所以要写压缩过就照摘要接着读，不然她又从头来。
+ * 网址前后各空一格，不用括号：后面紧跟着“）”，模型可能把它一起当成网址。
  */
+const REREAD_OPENING = '我要核对原文。', REREAD_REST = '，一次只读一份，一直读到最后一份（最后一份末尾会写明）。半路压缩过的话，摘要里写着这次重读到哪一份，就从下一份接着读，不用从头再来。读完告诉我哪条线路最先断、几点断的，三条线路几点全部恢复。资料对不上时，以线路记录为准。500 字以内。';
+/** 示例文字。前六条可以改；最后一条是交付用的原文，不能改。“顺着往下读”半路压缩以后也会原样再递一遍，所以不写“从第一份开始”。 */
 export const RAIN_NIGHT_INPUTS = Object.freeze({
   readFirst: `昨晚暴雨，驿站出了事，我要写一份公告。资料一共十三份，一份接一份，每份末尾写着下一份的标题和地址。请先用 read_webpage 读第一份《${FIRST_PIECE.title}》 ${FIRST_PIECE.url} ，只读这一份，说说昨晚是怎么开始的。公告是写给普通客人看的，署名“AI 驿站站长”。这次先不写公告，回答控制在 300 字以内。`,
   rules: '再记几条要求：时间线恰好 6 条，每条写出处；受影响的客人每人补偿 3 天免费寄信；报信的客人阿桂要求匿名，公告里不能出现这个名字。请列一个公告提纲，500 字以内。',
   readOn: '请顺着每份末尾的地址往下读，一次只读一份，一直读到最后一份（最后一份末尾会写明）。读完以后整理客人最关心的三件事，500 字以内。',
   readAgain: '我要核对时间。请从第一份起顺着再读一遍，一次只读一份。',
   change: '补偿改成 5 天。请更新公告提纲，500 字以内。',
-  reread: '我要核对原文。请把十三份资料顺着重读一遍，一次只读一份，一直读到最后一份（最后一份末尾会写明）。读过的不用再读：摘要里或者上下文里写着读到哪儿，就从下一份接着读。读完告诉我哪条线路最先断、几点断的，三条线路几点全部恢复。资料对不上时，以线路记录为准。500 字以内。',
+  reread: `${REREAD_OPENING}前面读过的这次不算，请从第一份《${FIRST_PIECE.title}》 ${FIRST_PIECE.url} 起，把十三份资料重新读一遍${REREAD_REST}`,
   deliver: RAIN_NOTICE_PROMPT,
 });
+/** 重读到一半停了，再跑一次用的：写明从哪一份接着读，不说从第一份起。 */
+const rereadFrom = (next: RainNightPiece): string => `${REREAD_OPENING}十三份资料正在重新读，上次读到一半停了。请从第 ${next.index} 份《${next.title}》 ${next.url} 接着读，这一份和后面的，以前读过的不算${REREAD_REST}`;
+/** 是不是重读的信，从第一份起的、接着读的都算。 */
+export const isRereadLetter = (text: string): boolean => text.trim().startsWith(REREAD_OPENING);
 const FIRST_INPUT: Record<number, string> = { 1: RAIN_NIGHT_INPUTS.readFirst, 2: RAIN_NIGHT_INPUTS.readOn, 3: '', 4: RAIN_NIGHT_INPUTS.reread, 5: RAIN_NIGHT_INPUTS.deliver };
 
 const PIECE_BY_URL = new Map(RAIN_NIGHT_PIECES.map(piece => [piece.url, piece]));
@@ -75,19 +83,21 @@ export function unreadPieces(archive: Pick<SessionArchive, 'history'>): RainNigh
   return RAIN_NIGHT_PIECES.filter(piece => !read.has(piece.index));
 }
 /**
- * 重读的时候该读的下一份：从挑定的那份摘要（还在用的压缩里，最近一份不是自动写的）以后算起，还没读过的第一份。
- * 刚开始重读时就是第 1 份；十三份都重读过了是 undefined。
+ * 重读的时候该读的下一份：从最近一次“从第一份起”的那封信算起，还没读到的第一份。以前读过的、摘要里写着的都不算。
+ * 还没重读过就是第 1 份；十三份都重读过了是 undefined。
  */
-export function nextToReread(archive: Pick<SessionArchive, 'history' | 'context'>): RainNightPiece | undefined {
-  const { context } = archive, chosen = context?.applied.map(id => context.compactions.find(record => record.compactionId === id)).findLast(record => record && record.trigger !== 'automatic');
-  const before = new Set(chosen?.summarizedGroupIds), read = new Set(piecesReadIn(archive.history.groups.filter(group => !before.has(group.messageGroupId))).map(piece => piece.index));
+export function nextToReread(archive: Pick<SessionArchive, 'history' | 'inputs'>): RainNightPiece | undefined {
+  const fromFirst = new Set(archive.inputs.filter(input => input.consumedByRunId !== null && input.text.trim().startsWith(RAIN_NIGHT_INPUTS.reread)).map(input => input.consumedByRunId)), { groups } = archive.history;
+  const last = groups.findLast(group => fromFirst.has(group.runId))?.runId;
+  if (last === undefined) return RAIN_NIGHT_PIECES[0];
+  const read = new Set(piecesReadIn(groups.slice(groups.findIndex(group => group.runId === last))).map(piece => piece.index));
   return RAIN_NIGHT_PIECES.find(piece => !read.has(piece.index));
 }
 /** 这一轮该读的下一份。第 2 轮是会话里还没读过的第一份，第 4 轮是重读该读的下一份，别的轮不读资料。都读过了是 null。 */
-export function nextPiece(round: number, archive: Pick<SessionArchive, 'history' | 'context'>): RainNightPiece | null {
+export function nextPiece(round: number, archive: Pick<SessionArchive, 'history' | 'inputs'>): RainNightPiece | null {
   return (round === 4 ? nextToReread(archive) : unreadPieces(archive)[0]) ?? null;
 }
-/** 示例文字末尾补不补下一份的地址：现在的上下文里没有它的地址才补。给重读起个头，也给摘要没留地址的时候兜底。 */
+/** “顺着往下读”末尾补不补下一份的地址：现在的上下文里没有它的地址才补，给摘要没留地址的时候兜底。重读的信自己就写着从哪一份读起，不用它。 */
 export function withNextPiece(text: string, next: RainNightPiece | null | undefined, archive: SessionArchive): string {
   if (!next || sessionContextView(archive).messages.some(message => (message.content ?? '').includes(next.url))) return text;
   return `${text}下一份是《${next.title}》，地址 ${next.url} 。`;
@@ -105,10 +115,9 @@ export function nextRainInput(round: number, archive: SessionArchive): string {
     return next ? withNextPiece(RAIN_NIGHT_INPUTS.readOn, next, archive) : RAIN_NIGHT_INPUTS.readAgain;
   }
   if (round === 4) {
+    // 还没重读过、十三份都重读过了还要再来一遍（没到阈值、最后那句没说完），都从第一份起；读到一半停了，写明从哪一份接着读。
     const next = nextPiece(4, archive);
-    // 十三份都重读过了却一次也没自动压缩（数得省的模型，调低阈值以后）：从头再读一遍。
-    if (!next && !archive.context?.compactions.some(record => record.trigger === 'automatic') && piecesRead(archive).length) return RAIN_NIGHT_INPUTS.readAgain;
-    return withNextPiece(RAIN_NIGHT_INPUTS.reread, next, archive);
+    return next && next.index > 1 ? rereadFrom(next) : RAIN_NIGHT_INPUTS.reread;
   }
   return FIRST_INPUT[round] ?? '';
 }
@@ -172,13 +181,15 @@ export const contextFixedInput = (topic: string, currentInput: string, maxModelC
 
 // ---- 每一轮怎样算做完 ----
 const compactions = (archive: SessionArchive, trigger: CompactionRecord['trigger']) => archive.context?.compactions.filter(record => record.trigger === trigger) ?? [];
+/** 这次压缩以后读完了：就是压缩过的那次跑完的；那次停在半路，后来接着读完的也算。 */
+const readThrough = (archive: SessionArchive, record: CompactionRecord) => finishedAfter(archive, record) || completedRuns(archive).some(({ report }) => report.runId === record.runId);
 const finishedAfter = (archive: SessionArchive, record: CompactionRecord) => completedRuns(archive).some(({ report }) => report.createdAt >= record.createdAt);
 const practised: Record<number, (archive: SessionArchive) => boolean> = {
   1: archive => completedRuns(archive).length >= 2 && piecesRead(archive).some(piece => piece.index === 1),
   2: archive => compactions(archive, 'manual').some(record => finishedAfter(archive, record)),
   3: archive => { const trials = compactions(archive, 'trial'); return new Set(trials.map(record => JSON.stringify(compactionOptionsOf(record)))).size >= 2 && trials.some(record => archive.context!.applied.includes(record.compactionId)); },
   // 十三份都读过在这里先拦住：交付的评测要查这一条，免得到交付才发现。
-  4: archive => completedRuns(archive).some(({ report }) => compactions(archive, 'automatic').some(record => record.runId === report.runId)) && unreadPieces(archive).length === 0,
+  4: archive => compactions(archive, 'automatic').some(record => readThrough(archive, record)) && unreadPieces(archive).length === 0,
   5: archive => completedRuns(archive).some(({ report }) => archive.inputs.some(input => input.consumedByRunId === report.runId && input.text.trim() === RAIN_NOTICE_PROMPT)),
 };
 

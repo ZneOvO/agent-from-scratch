@@ -90,7 +90,7 @@ function declarationText(item: unknown): { name: string; text: string } | null {
 }
 
 /**
- * 写死检查要查的文字：系统提示、划分历史里的压缩要求、工具说明（“派活”的说明也在里面）、帮手卡的“什么时候找它”和工牌、Skill 的正文。
+ * 写死检查要查的文字：系统提示、划分历史里的压缩要求、工具说明（“派发子代理”的说明也在里面）、帮手卡的“什么时候找它”和工牌、Skill 的正文。
  * 权限的规则不收。同一个工具在几处都写了，只收一次。
  */
 export function overfitSources(solution: Flowing, skills: readonly { name: string; text: string }[] = []): OverfitSource[] {

@@ -5,7 +5,7 @@
 import { sessionContextView, thresholdTokens, usedTokens } from '@agent-learning/contracts';
 import type { SessionArchive } from '@agent-learning/contracts';
 import { automaticThreshold } from '../../../../../../packages/authoring/src/component-group';
-import { keptRequirements, nextPiece, nextToReread, piecesRead, piecesReadIn, RAIN_NIGHT_INPUTS, TEACHING_WINDOW_TOKENS, unreadPieces } from '../../../../../../packages/levels/src/context-management';
+import { isRereadLetter, keptRequirements, nextPiece, nextToReread, piecesRead, piecesReadIn, RAIN_NIGHT_INPUTS, TEACHING_WINDOW_TOKENS, unreadPieces } from '../../../../../../packages/levels/src/context-management';
 import { RAIN_NIGHT_PIECES } from '../../../../../../packages/levels/src/rain-night';
 import { RAIN_NOTICE_PROMPT } from '../../../../../../packages/levels/src/rain-notice';
 import { completedRuns } from '../../../../../../packages/levels/src/session-level';
@@ -55,8 +55,10 @@ function tidiedRun(archive: SessionArchive | null): { at: number | null; times: 
 }
 const times = (count: number) => count === 1 ? '一次' : ` ${count} 次`;
 const room = (now: SessionGuideNow) => { const percent = now.solution ? automaticThreshold(now.solution) : null; return percent === null ? null : { percent, tokens: thresholdTokens(TEACHING_WINDOW_TOKENS, percent) }; };
-/** 最后一次运行，和它是不是任务 4 的重读（或者调低阈值以后从头再读的那次）。 */
-const lastReread = (archive: SessionArchive | null) => { const last = archive?.reports.at(-1); return archive && last && (began(archive, last.runId, RAIN_NIGHT_INPUTS.reread) || began(archive, last.runId, RAIN_NIGHT_INPUTS.readAgain) && (archive.context?.applied.length || reportsWith(archive, RAIN_NIGHT_INPUTS.reread).length > 0)) ? last : null; };
+/** 这次运行用的是不是重读的信：从第一份起的、接着读的都算。 */
+const reread = (archive: SessionArchive, runId: string) => archive.inputs.some(input => input.consumedByRunId === runId && isRereadLetter(input.text));
+/** 最后一次运行，如果它是任务 4 的重读。 */
+const lastReread = (archive: SessionArchive | null) => { const last = archive?.reports.at(-1); return archive && last && reread(archive, last.runId) ? last : null; };
 /** 任务 4 的两步接线都做到了。没做到以前，读到一半停了也先去接线，不叫人去调阈值、换设置。 */
 const wiredTidy = (now: SessionGuideNow) => wiredWell(now, ['check', 'compact']);
 const overflowedAt = (report: { diagnostics: readonly { code: string }[] }) => report.diagnostics.some(item => item.code === OVERFLOW);
@@ -121,7 +123,7 @@ export const levelSixGuide: SessionGuidedLevel = {
         before: '装满那次', after: '这次', missing: '装满那次的记录没有了',
         runs: now => {
           const full = now.archives.flatMap(archive => { const report = overflowOf(archive); return report ? [{ agentSessionId: archive.session.agentSessionId, runId: report.runId, at: report.createdAt }] : []; }).sort((x, y) => x.at.localeCompare(y.at))[0];
-          return { before: full ? { agentSessionId: full.agentSessionId, runId: full.runId } : null, after: lastRun(now, (archive, runId) => compactions(archive, 'automatic').some(record => record.runId === runId)) };
+          return { before: full ? { agentSessionId: full.agentSessionId, runId: full.runId } : null, after: lastRun(now, (archive, runId) => compactions(archive, 'automatic').some(record => record.runId === runId)) ?? lastRun(now, (archive, runId) => compactions(archive, 'automatic').length > 0 && reread(archive, runId)) };
         },
       },
       teach: '靠人盯着会忘。真的产品都留一段余地，快满了就自己压缩。\n她一次运行里要叫好几次模型，哪一次都可能满。所以每次叫她之前，都要看一眼。',
@@ -129,7 +131,7 @@ export const levelSixGuide: SessionGuidedLevel = {
       steps: [
         wire('check', 'wire-check', '每次叫她之前，先看一眼用量', '没超过，照常叫她。', '循环历史现在是直接叫她的。拿一张“检查用量”，让它先经过这张。每一圈都从这里过，一张就够。'),
         wire('compact', 'wire-compact', '超过了，先压缩，再接着转', '压缩的那一串已经搭好了，把它接进来。', '“超过”接到那一串的头一张。换上摘要以后，要再转一圈，和资料取回来以后去的是同一个地方。'),
-        { id: 'reread', text: '用示例文字让她把十三份重读一遍', hint: '摘要里没有细节，只好再查一遍。这就是压缩的代价。', go: 'sessions', help: RUN, trouble: '一直没有自动压缩？看右边离阈值还差多少。差一点，就双击“检查用量”调低一些。', done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => began(archive, report.runId, RAIN_NIGHT_INPUTS.reread)); } },
+        { id: 'reread', text: '用示例文字让她把十三份重读一遍', hint: '摘要里没有细节，只好再查一遍。这就是压缩的代价。', go: 'sessions', help: RUN, trouble: '一直没有自动压缩？看右边离阈值还差多少。差一点，就双击“检查用量”调低一些。', done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => reread(archive, report.runId)); } },
         {
           id: 'compare', text: '和装满那次比一比', hint: '那次读到一半放不下，停了。这次快满时，她自己压缩了。', go: 'sessions', look: 'compare',
           hintNow: now => {

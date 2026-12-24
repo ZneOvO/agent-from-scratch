@@ -9,6 +9,9 @@ import { compareSessionArtifacts, parseSessionArtifact, sessionArtifactView, SES
 import { artifact } from '../../../tests/fixtures/level05/session-artifact';
 import { buildLoopCompletion } from '../../../tests/fixtures/level04/completion';
 
+it('任务 3 的信照真的模型试过的那封：整理前面写好的那份笔记，看不到就直说；两个会话用同一封', () => {
+  for (const topic of ['mailing', 'timetable'] as const) expect(sessionRoundInput(3, topic).initial).toBe('请把这个会话里前面写好的那份笔记，整理成便于查阅的速查版。只用前面真读到的内容，不要编；看不到那份笔记，就直接说看不到。');
+});
 describe('session-control public artifact', () => {
   it.each(['mailing', 'timetable'] as const)('parses disclosed %s questions, reordered display and actual correct values', topic => {
     const exercise = artifact(topic), final = artifact(topic, 'self-test'); final.questions.reverse(); final.answers.reverse(); final.questions.forEach(question => question.options.reverse());

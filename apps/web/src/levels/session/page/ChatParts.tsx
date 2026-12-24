@@ -76,7 +76,7 @@ export function DelegateCard({ line }: { line: ToolLine }) {
     <LongText text={slip.task} limit={120} />
     {slip.memories.length > 0 && <p className="chat-delegate-note">带上的记忆：{slip.memories.join('、')}</p>}
     {slip.refused && <p className="chat-delegate-back" data-failed>{slip.refused}</p>}
-    {back && <div className="chat-delegate-back" data-failed={!back.done || undefined}><strong>{back.done ? '交回' : '没办成'}</strong><LongText text={back.text} limit={160} />
+    {back && <div className="chat-delegate-back" data-failed={!back.done || undefined}><strong>{back.done ? '交回' : '没办成'}</strong>{back.done ? <Clamp><MarkdownText text={back.text} /></Clamp> : <LongText text={back.text} limit={160} />}
       {!back.done && back.did.length > 0 && <p className="chat-delegate-note">做过：{back.did.join('；')}</p>}
       {back.done && back.merge !== null && <p className="chat-delegate-note">改了 {back.changed.length ? back.changed.join('、') : '0 个文件'} · 合并：{back.merge}</p>}
       {!back.done && back.changed.length > 0 && <p className="chat-delegate-note">在副本里改过 {back.changed.join('、')}（副本丢掉了，没合并）</p>}</div>}

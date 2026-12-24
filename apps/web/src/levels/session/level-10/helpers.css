@@ -45,7 +45,7 @@
 .helper-legend-total { margin-left:auto; }
 .helper-timeline { margin:0; padding:0; list-style:none; }
 .helper-timeline-row { display:grid; grid-template-columns:minmax(120px, 180px) 1fr; align-items:center; gap:8px; padding:3px 0; border-bottom:1px solid var(--line-soft); }
-.helper-timeline-name { font-size:13px; }
+.helper-timeline-name { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 6px; font-size:13px; }
 .helper-timeline-name button { padding:2px 6px; font-size:13px; }
 .helper-timeline-name small { color:var(--ink-2); }
 .helper-timeline-track { position:relative; display:block; height:16px; border-radius:var(--radius-sm); background:var(--bg-inset); }
@@ -59,9 +59,10 @@
 .helper-messages { margin:8px 0; padding:8px 12px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); }
 .helper-budget { position:relative; display:flex; height:16px; overflow:hidden; border-radius:var(--radius-sm); background:var(--bg-inset); }
 .helper-budget i { height:100%; background:var(--person); }
-.helper-budget-reserved { position:absolute; top:0; right:0; bottom:0; display:flex; align-items:center; justify-content:center; border-left:2px dashed var(--accent); color:var(--accent-ink); font-size:11px; white-space:nowrap; }
+.helper-budget-reserved { position:absolute; top:0; right:0; bottom:0; border:2px dashed var(--accent); border-radius:var(--radius-sm); box-sizing:border-box; }
 .helper-budget-legend { display:flex; flex-wrap:wrap; gap:4px 14px; margin:6px 0 0; padding:0; list-style:none; font-size:12px; }
 .helper-budget-legend i { display:inline-block; width:10px; height:10px; margin-right:4px; border-radius:2px; background:var(--person); vertical-align:middle; }
+.helper-budget-legend [data-reserved] i { border:2px dashed var(--accent); background:transparent; box-sizing:border-box; }
 .helper-workbench { width:100%; border-collapse:collapse; font-size:13px; }
 .helper-workbench th,.helper-workbench td { padding:4px 8px; border-bottom:1px solid var(--line-soft); text-align:left; }
 .helper-meter { display:inline-block; width:80px; height:6px; margin-left:8px; overflow:hidden; border-radius:3px; background:var(--bg-inset); vertical-align:middle; }

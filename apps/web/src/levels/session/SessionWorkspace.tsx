@@ -817,7 +817,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       // 她来问时：演示里替您点“拒绝”。第十关帮手来问，替您点“只允许这一次”。
       case 'refuse': answerQuestion('deny'); return;
       case 'allow': answerQuestion('once'); return;
-      // 第十关的帮手页和“派活”：和点“填入示例”再保存、勾上、改“同时几个”、改最多叫几次模型再保存一样。
+      // 第十关的帮手页和“派发子代理”：和点“填入示例”再保存、勾上、改“同时几个”、改最多叫几次模型再保存一样。
       case 'helpers': save(d => { d.solution = fillHelpers(exactSolution(d), page.helpers?.examples[(guideProgress?.task ?? 1) - 1] ?? [], help.fix); }); setTab('helpers'); return;
       case 'delegate': save(d => { d.solution = enableDelegate(exactSolution(d)); }); setTab('kernel'); return;
       case 'concurrency': save(d => { d.solution = fullConcurrency(exactSolution(d)); }); setTab('helpers'); return;
@@ -972,9 +972,9 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     if (!selected) return <p className="session-side-empty">先在左边选一个会话。</p>;
     if (shown === 'helpers') return <HelperRuns key={selectedId} archive={selected} events={liveEvents} />;
     if (shown === 'changes') return guideNow ? <SessionChanges archive={selected} now={guideNow} running={activeSelected} /> : null;
-    const turned = () => setTurnedAt(guideStep?.id ?? null);
-    if (contextState && page.context) return <ContextPanel key={selectedId} archive={selected} calls={contextCalls} status={contextState} attempt={state.compaction} lesson={page.context} round={round} disabled={tutorialBlocked || working > 0 || saving || !state.canStart} running={activeSelected} onCompact={compaction.compact} onUndo={compaction.undo} onTrials={() => setTrying(true)} onMove={turned} />;
-    return contextCalls.length ? <ContextView key={selectedId} calls={contextCalls} onMove={turned} /> : <NoContext running={activeSelected} />;
+    const turned = () => setTurnedAt(guideStep?.id ?? null), latestRun = run?.connection.agentSessionId === selectedId ? run.connection.runId : null;
+    if (contextState && page.context) return <ContextPanel key={selectedId} archive={selected} calls={contextCalls} status={contextState} attempt={state.compaction} lesson={page.context} round={round} run={latestRun} disabled={tutorialBlocked || working > 0 || saving || !state.canStart} running={activeSelected} onCompact={compaction.compact} onUndo={compaction.undo} onTrials={() => setTrying(true)} onMove={turned} />;
+    return contextCalls.length ? <ContextView key={selectedId} calls={contextCalls} run={latestRun} onMove={turned} /> : <NoContext running={activeSelected} />;
   };
   const listed = state.sessions.map(session => { const archive = archives.find(item => item.session.agentSessionId === session.agentSessionId); return { topic: session.topic, row: { id: session.agentSessionId, name: session.name, note: topics.length > 1 && !lesson ? words.shortTopic(session.topic) : archive ? firstWords(archive, chatRules) : '' } satisfies ListedSession }; });
   const sessionsPage = () => <>
@@ -985,7 +985,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       {!selected ? <div className="empty session-none"><h3>{words.noSession.title}</h3><p>{words.noSession.body}</p></div> : <>
         <header className="session-talk-head"><h3>{selected.session.name}</h3>{side.tab && <SideOpenButton tab={side.tab} open={sideOpen} toggle={() => setSideOpen(!sideOpen)} />}<button type="button" className="chat-link" disabled={tutorialBlocked || activeSelected} onClick={() => { setName(selected.session.name); setDialog('rename'); }}>改名</button><button type="button" className="chat-link" disabled={tutorialBlocked || activeSelected} onClick={() => setDialog('delete')}>删除</button></header>
         {selected.history.unverifiableGroupIds.length > 0 && <p role="alert" className="session-talk-note">有几段对话的资料来源查不到了。可以照常阅读，做作品时请让模型重新读网页。</p>}
-        <SessionChat key={selectedId} archive={selected} rules={chatRules} chat={page.chat} name={herName} run={chatRun} onRequests={setAsked} path={runPath} onRefill={tutorialBlocked || state.otherTab || activeSelected ? null : words => { putText('initial', words); document.querySelector<HTMLTextAreaElement>('.session-write textarea')?.focus(); }} />
+        <SessionChat key={selectedId} archive={selected} rules={chatRules} chat={page.chat} name={herName} run={chatRun} onRequests={setAsked} path={runPath} onRefill={tutorialBlocked || state.otherTab || activeSelected ? null : words => { putText('initial', words); content.current?.querySelector<HTMLTextAreaElement>('.session-write textarea')?.focus(); }} />
         {question && askingHere && <PermissionCard question={question} onAnswer={answerQuestion} busy={tutorialBlocked} />}
         {composer()}</>}
     </section>

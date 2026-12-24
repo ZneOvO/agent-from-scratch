@@ -43,11 +43,11 @@ export function referenceRoster(round: number): Roster {
   const helpers: HelperCard[] = round >= 4 ? [HELPER_EXAMPLES.reader, HELPER_EXAMPLES.fees, HELPER_EXAMPLES.report] : [HELPER_EXAMPLES.reader];
   return { helpers: structuredClone(helpers), concurrency: round >= 2 ? SUBAGENT_LIMITS.maxConcurrency : SUBAGENT_LIMITS.defaultConcurrency };
 }
-/** 参考答案：第九关做完的样子，换上 Tool Use 2.2.0，加上“派活”，帮手照这一轮的示例卡。 */
+/** 参考答案：第九关做完的样子，换上 Tool Use 2.2.0，加上“派发子代理”，帮手照这一轮的示例卡。 */
 export function subagentsReference(source: SolutionSpec, round: number): SolutionSpec {
   return withRosterSettings(withDelegateTool(withDelegateToolUse(codingReference(source, 5)), true), referenceRoster(round));
 }
-/** 进入这一轮：方案不动，只有 Tool Use 要是 2.2.0。“派活”在“工具定义”里加，帮手卡在“帮手”页写。 */
+/** 进入这一轮：方案不动，只有 Tool Use 要是 2.2.0。“派发子代理”在“工具定义”里加，帮手卡在“帮手”页写。 */
 export const advanceSubagentsSolution = (previous: SolutionSpec, _round: number): SolutionSpec => withDelegateToolUse(previous);
 
 /** 这一关不用接线：前面几关接好的都在，一根也不用动。组件箱里也没有新的。第十一关照用。 */
@@ -67,7 +67,7 @@ export const subagentsLimits = (maxModelCalls: number, budgetPolicy: SessionBudg
   ...codingLimits(checkedCalls(maxModelCalls), budgetPolicy), maxSteps: SUBAGENTS_STEPS, maxModelCalls, maxToolCalls: SUBAGENTS_TOOL_CALLS, toolTimeoutMs: CODING_TOOL_TIMEOUT_MS,
   maxConcurrentHelpers: SUBAGENT_LIMITS.maxConcurrency, maxDelegations: SUBAGENT_LIMITS.maxDelegations, reservedMainModelCalls: SUBAGENT_LIMITS.reservedMainModelCalls, maxHelperReturnCodePoints: SUBAGENT_LIMITS.returnCodePoints,
 });
-/** 在第九关的规则上，加 Tool Use 2.2.0 和“派活”。五轮都一样。 */
+/** 在第九关的规则上，加 Tool Use 2.2.0 和“派发子代理”。五轮都一样。 */
 export function subagentsRules(_round: number, maxModelCalls: number, solution?: SolutionSpec, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): BuildRules {
   const limits = subagentsLimits(maxModelCalls, budgetPolicy), base = codingRules(5, checkedCalls(maxModelCalls), solution, budgetPolicy);
   return {

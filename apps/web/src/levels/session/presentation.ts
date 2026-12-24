@@ -3,7 +3,9 @@ import type { Draft, RunReport, SessionArchive } from '@agent-learning/contracts
 import { compile, withoutSpares } from '../../../../../packages/authoring/src';
 import { createCapabilityRegistry } from '../../../../../packages/capabilities/src';
 import { lastRound } from '../../../../../packages/levels/src/session-level';
+import { withoutReasoning } from '../../context/context-usage';
 import type { ContextCall } from '../../context/ContextView';
+import { stoppedByWindow, stoppedRequest, stoppedUsage } from './run-steps';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
 
 /** 草稿做到第几轮、每次运行最多调用模型几次，存在草稿的界面字段里。 */
@@ -39,16 +41,28 @@ const recordAgent = (record: unknown) => { const id = record && typeof record ==
 export function sessionContextCalls(archive: SessionArchive): ContextCall[] {
   // 第十关：帮手的电话有自己的消息和工作台，不算在她的上下文里（会话页的“帮手”那一块单独看）。
   const requests = archive.evidence.filter(item => item.envelope.payload.kind === 'request' && item.envelope.payload.callId !== null && !isHelperAgent(recordAgent(item.content.record)));
-  const runs = [...new Set(requests.map(item => item.envelope.payload.runId))];
   const requestOf = (item: SessionArchive['evidence'][number]) => { const parsed = ModelRequestSchema.safeParse(item.content.request); return parsed.success ? parsed.data : null; };
-  return requests.map(item => {
+  const calls = requests.map(item => {
     const { runId, callId } = item.envelope.payload;
-    return { id: callId!, run: runs.indexOf(runId) + 1, read() {
+    return { id: callId!, runId, read() {
       const request = requestOf(item), first = requestOf(requests.find(other => other.envelope.payload.runId === runId)!);
       const response = ModelResponseSchema.safeParse(archive.evidence.find(other => other.envelope.payload.kind === 'call' && other.envelope.payload.callId === callId)?.content.response);
       return request && { request, firstRequest: first ?? request, usage: response.success ? response.data.usage : null };
     } };
-  });
+  }) as (Omit<ContextCall, 'run'> & { readonly runId: string })[];
+  // 放不下、停掉的那一次没存请求，照记录拼回来，排在那次运行的最后。
+  const order = new Map(archive.reports.map((report, index) => [report.runId, index]));
+  for (const { runId } of archive.reports.filter(stoppedByWindow)) {
+    const stopped = stoppedUsage(archive, runId); if (!stopped) continue;
+    const at = calls.findLastIndex(call => call.runId === runId || (order.get(call.runId) ?? Infinity) < order.get(runId)!);
+    calls.splice(at + 1, 0, { id: stopped.callId, runId, stopped: true, read() {
+      const request = stoppedRequest(archive, runId), own = requests.find(other => other.envelope.payload.runId === runId), first = own ? requestOf(own) : null;
+      // 停掉的那次用了多少，存下来时就去掉了思考：消息里的思考也去掉，不能再减一遍。
+      return request && { ...withoutReasoning({ request, firstRequest: first ?? request, usage: null }), usage: stopped.estimated ? null : { inputTokens: stopped.tokens, outputTokens: null, totalTokens: null } };
+    } });
+  }
+  const runs = [...new Set(calls.map(call => call.runId))];
+  return calls.map(({ runId, ...call }) => ({ ...call, run: runs.indexOf(runId) + 1 }));
 }
 /** “A · 2026/11/23 14:05:00”。来源和配置指纹属于开发信息。 */
 export const outputVersionLabel = (value: SessionOutput) => `${value.session.name} · ${value.report.createdAt ? new Date(value.report.createdAt).toLocaleString() : '时间未知'}`;

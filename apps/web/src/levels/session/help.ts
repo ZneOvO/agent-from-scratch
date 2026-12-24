@@ -70,12 +70,12 @@ export const enableTool = (solution: SolutionSpec, tool: SessionHelpTool): Solut
   ? withReadSkill(solution, readSkillDeclaration(solution) ?? structuredClone(READ_SKILL_EXAMPLE))
   : isProjectTool(tool) ? withProjectTool(solution, tool) : withMemoryTool(solution, tool, memoryToolDeclaration(solution, tool) ?? structuredClone(MEMORY_TOOL_EXAMPLES[tool]));
 
-// ---- 第十关：帮手页和“派活” ----
+// ---- 第十关：帮手页和“派发子代理” ----
 
 /** 帮手页把这个任务用得上的卡补齐。fix：插步“先换回原来的”，名字一样的卡换回示例，抢同一个文件的卡删掉。方案里没地方存帮手卡就原样返回。 */
 export const fillHelpers = (solution: SolutionSpec, examples: readonly HelperCard[], fix = false): SolutionSpec =>
   withRosterSettings(solution, (fix ? withRestoredExamples : withExamples)(rosterPlacement(solution).roster, examples));
-/** 在“工具定义”里把“派活”加进来。已经写好的用途不动。 */
+/** 在“工具定义”里把“派发子代理”加进来。已经写好的用途不动。 */
 export const enableDelegate = (solution: SolutionSpec): SolutionSpec => withDelegateOn(delegateDeclaration(solution) ? solution : withDelegateDeclaration(solution, DELEGATE_DESCRIPTION), true);
 /** “同时几个”改成最多的 3 个。 */
 export const fullConcurrency = (solution: SolutionSpec): SolutionSpec => withRosterSettings(solution, { ...rosterPlacement(solution).roster, concurrency: SUBAGENT_LIMITS.maxConcurrency });

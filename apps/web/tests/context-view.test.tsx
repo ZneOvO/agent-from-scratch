@@ -33,6 +33,13 @@ describe('上下文页', () => {
     const { rerender } = render(<ContextView calls={[first]} />); expect(second.read).not.toHaveBeenCalled();
     rerender(<ContextView calls={[first, second]} />); expect(screen.getByRole('region').textContent).toContain('900 token');
   });
+  it('翻到以前的一次停在那里；一开跑，就回到最新的，跑着、跑完都跟着最新的走', () => {
+    const calls = ['a', 'b', 'c', 'd'].map((id, index) => call(id, [user], usage((index + 1) * 100, 20))), show = (count: number, run: string | null) => <ContextView calls={calls.slice(0, count)} run={run} />, text = () => screen.getByRole('region').textContent;
+    const { rerender } = render(show(2, 'run-1')); fireEvent.click(screen.getByRole('button', { name: '上一次' })); expect(text()).toContain('100 token'); rerender(show(3, 'run-1')); expect(text()).toContain('100 token');
+    rerender(show(3, 'run-2')); expect(text()).toContain('300 token'); rerender(show(4, 'run-2')); expect(text()).toContain('400 token');
+    // 跑着的时候自己又翻回去看，不抢。
+    fireEvent.click(screen.getByRole('button', { name: '上一次' })); rerender(show(4, 'run-2')); expect(text()).toContain('300 token');
+  });
   it('点一部分，展开它的原文', () => {
     render(<ContextView calls={[call('a', [user, page], usage(900, 20))]} />);
     expect(screen.queryByText(/网页正文/)).toBeNull();

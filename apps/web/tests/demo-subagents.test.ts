@@ -93,7 +93,7 @@ describe('演示回放：第十关', () => {
     expect(h.requests.at(-1)!.messages.filter(message => message.role === 'tool')).toHaveLength(3);
     expect(introSeen(current(), alone.report)).toBe('她读到第 3 本，上下文放不下了。压缩也不行：“提了几次”会数不清。');
 
-    // 任务 1：帮手页写一张「读书的」，工具定义里加上“派活”，三本派出去，一个一个读。
+    // 任务 1：帮手页写一张「读书的」，工具定义里加上“派发子代理”，三本派出去，一个一个读。
     let solution = level.advance(start, 1);
     solution = fillHelpers(solution, [HELPER_EXAMPLES.reader]);
     solution = enableDelegate(solution);
@@ -102,7 +102,7 @@ describe('演示回放：第十关', () => {
     expect(ranTogether(hire.report.helpers ?? [])).toBe(false);
     for (const slug of YEAR_END_SLUGS) expect(hire.said).toContain(YEAR_END_MATERIALS[slug].line);
     expect(hire.said).toContain('三本意见簿都读完了'); expect(practised(1)).toBe(true);
-    // 有哪些帮手，她从“派活”的说明里看；系统提示里没有。
+    // 有哪些帮手，她从“派发子代理”的说明里看；系统提示里没有。
     const hers = h.requests.findLast(request => request.tools.some(tool => (tool as { function: { name: string } }).function.name === DELEGATE_TOOL))!;
     expect((hers.tools.find(tool => (tool as { function: { name: string } }).function.name === DELEGATE_TOOL) as { function: { description: string } }).function.description).toContain(`能派的帮手：\n- ${READER}：`);
     expect(hers.messages.filter(message => message.role === 'system').map(message => message.content).join('')).not.toContain(READER);
@@ -180,7 +180,7 @@ describe('演示回放：第十关', () => {
     expect(step(3, 'again')).toMatchObject({ does: 'calls', calls: HELPER_EXAMPLES.reader.maxModelCalls, then: { does: 'run', fresh: true, letter: URGENT } });
   });
 
-  it('认不出来的请求交给别的关；没有“派活”时她自己读；帮手派活单认得出来', () => {
+  it('认不出来的请求交给别的关；没有“派发子代理”时她自己读；帮手派活单认得出来', () => {
     const ask = (text: string, tools: string[] = []) => yearEnd({ model: 'm', tools: tools.map(name => ({ type: 'function', function: { name, parameters: { type: 'object' } } })), messages: [{ role: 'user', content: text }] });
     expect(ask('你好')).toBeUndefined();
     expect(ask(`${BOOKS}再说一句`)).toBeUndefined();

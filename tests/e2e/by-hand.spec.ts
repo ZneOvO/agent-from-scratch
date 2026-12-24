@@ -55,14 +55,14 @@ test('第九关自己动手：加看程序的三样，跑一次；拿“权限�
   expect(model.requests).toHaveLength(0);
 });
 
-test('第十关自己动手：照着写一张读书的帮手卡，“工具定义”里加上“派活”，跑一次有帮手办完', async ({ page, model }) => {
+test('第十关自己动手：照着写一张读书的帮手卡，“工具定义”里加上“派发子代理”，跑一次有帮手办完', async ({ page, model }) => {
   test.setTimeout(300_000);
   await openDemo(page, 'subagents'); await enterAfter(page, 'subagents', { done: 1, round: 1, reference: 0, advanced: 0 }, '招一个帮手');
   const { name, when, badge, maxModelCalls } = HELPER_EXAMPLES.reader; await expect(page.getByRole('note', { name: '可以照着写' })).toContainText(name);
   await page.getByLabel('名字', { exact: true }).fill(name); await page.getByLabel('什么时候找它', { exact: true }).fill(when); await page.getByLabel('工牌', { exact: true }).fill(badge); await page.getByRole('group', { name: '能用的工具' }).getByRole('checkbox', { name: /read_webpage/ }).check(); await page.getByLabel('最多叫它几次').selectOption(String(maxModelCalls)); await button(page, '保存').click();
   await expect(step(page, '写一张读书的帮手卡')).toHaveAttribute('data-state', 'done');
   await toWiring(page); await expect(page.locator('.session-wiring .canvas-node').filter({ hasText: '权限设置' })).toHaveCount(1); await expect(page.locator('.session-wiring')).not.toContainText('tools.permissions');
-  const tools = await openTools(page); await expect(tools).toContainText('派活'); await tools.getByRole('button', { name: '加进来' }).click(); await expect(tools).toContainText(name); await tools.getByRole('button', { name: '关闭' }).click(); await expect(step(page, '把“派活”加进来')).toHaveAttribute('data-state', 'done');
+  const tools = await openTools(page); await expect(tools).toContainText('派发子代理'); await tools.getByRole('button', { name: '加进来' }).click(); await expect(tools).toContainText(name); await tools.getByRole('button', { name: '关闭' }).click(); await expect(step(page, '把“派发子代理”加进来')).toHaveAttribute('data-state', 'done');
   await runSample(page, '三本意见簿'); await expect(step(page, '用示例文字跑一次')).toHaveAttribute('data-state', 'done'); await expect(at(page)).toContainText('和导入那次比一比');
   expect(model.requests).toHaveLength(0);
 });

@@ -3,7 +3,11 @@ import 'fake-indexeddb/auto';
 import { afterEach, expect, it } from 'vitest';
 import { contextUsage } from '../src/context/context-usage';
 import { sessionContextCalls } from '../src/levels/session/presentation';
+import { compactionOptions, withCompactionOptions } from '../../../packages/authoring/src';
+import { contextReference, CONTEXT_MODEL_CALLS } from '../../../packages/levels/src/context-management';
+import { RAIN_NIGHT_PIECES } from '../../../packages/levels/src/rain-night';
 import { sessionPage, sessionSolution, sessionWire } from '../../../tests/fixtures/level05/page';
+import type { WireStep } from '../../../tests/fixtures/level05/page';
 
 const closes: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of closes.splice(0)) await close(); });
@@ -32,3 +36,19 @@ it('按发送先后列出每次调用，跨运行编号；第二次运行带着�
   // 第一次运行开始时没有之前的对话；第二次带着整段。
   expect(usages[0]!.earlierTokens).toBe(0); expect(usages[1]!.earlierTokens).toBe(0); expect(usages[2]!.earlierTokens).toBeGreaterThan(4000);
 }, 60_000);
+
+it('放不下、停掉的那一次也列出来：刚读回来的都在里面，数用那次真实的；一上来就放不下的、压缩完还放不下的也一样', async () => {
+  const url = (index: number) => RAIN_NIGHT_PIECES[index - 1]!.url, read = (index: number, input: number): WireStep => ({ urls: [url(index)], usage: { input, output: 40 } }), full = (input: number): WireStep => ({ text: '会被丢掉', usage: { input, output: 300 } });
+  const page = await sessionPage({ levelId: 'context-management', solution: contextReference(sessionSolution(5), 2), wire: sessionWire({ steps: [read(1, 900), read(2, 2200), full(12_500), full(12_900), { text: '写好的摘要', usage: { input: 12_000, output: 100 } }, full(12_700), { text: '这次说完了', usage: { input: 800, output: 30 } }] }) }); closes.push(page.close);
+  await page.control.create('暴雨夜', 'rain-night'); const run = async (round: number, text: string) => page.runTask(await page.configure(contextReference(sessionSolution(5), round), { maxModelCalls: CONTEXT_MODEL_CALLS.default }), text);
+  const shown = () => sessionContextCalls(page.archive()).map(call => { const content = call.read()!, usage = contextUsage(content.request, content.usage, content.firstRequest); return { run: call.run, stopped: !!call.stopped, tokens: usage.inputTokens, reads: RAIN_NIGHT_PIECES.filter(piece => content.request.messages.some(message => message.role === 'tool' && message.content.includes(piece.url))).length, parts: usage.parts.map(part => part.id), asked: content.request.messages.filter(message => message.role === 'user').map(message => message.content) }; });
+  // 读了两份以后放不下：第二份在停掉的那一次里才看得到。
+  await run(2, '顺着读'); expect(shown().map(({ run: at, stopped, tokens, reads }) => [at, stopped, tokens, reads])).toEqual([[1, false, 900, 0], [1, false, 2200, 1], [1, true, 12_500, 2]]);
+  expect(shown().at(-1)!.parts).toEqual(['system', 'tools', 'user', 'assistant', 'toolResult']); expect(shown().at(-1)!.asked).toEqual(['顺着读']);
+  // 再跑一次，一上来就放不下：带着以前的对话和这次的话。上一次停掉的数还在。
+  await run(2, '再跑一次'); expect(shown().slice(2).map(({ run: at, stopped, tokens, reads, asked }) => [at, stopped, tokens, reads, asked])).toEqual([[1, true, 12_500, 2, ['顺着读']], [2, true, 12_900, 2, ['顺着读', '再跑一次']]]);
+  // 先自动压缩，压完还是放不下：带的是摘要。
+  const tidy = contextReference(sessionSolution(5), 4); await page.runTask(await page.configure(withCompactionOptions(tidy, { ...compactionOptions(tidy)!, keepRecentTokens: 0 }), { maxModelCalls: CONTEXT_MODEL_CALLS.default }), '第三次'); const third = shown().at(-1)!; expect([third.run, third.stopped, third.tokens]).toEqual([3, true, 12_700]); expect(third.parts).toContain('summary'); expect(third.asked).toContain('第三次');
+  // 后来跑成了：停掉的几次还在原来的位置。
+  await run(2, '第四次'); expect(shown().map(({ run: at, stopped }) => [at, stopped])).toEqual([[1, false], [1, false], [1, true], [2, true], [3, true], [4, false]]);
+}, 90_000);

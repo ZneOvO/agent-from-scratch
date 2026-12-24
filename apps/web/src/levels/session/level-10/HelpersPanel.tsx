@@ -105,7 +105,7 @@ export function HelpersPanel({ placement, her, files, examples, sample, locked, 
         {at === NEW && sample && absent(sample) && <CardSample card={sample} />}
         <fieldset disabled={!editable}>
           <label className="field">名字<input type="text" aria-label="名字" value={draft.name} placeholder="例如 读书的" onChange={event => change({ name: event.target.value })} /><small>最多 {SUBAGENT_LIMITS.nameCodePoints} 个字，几张卡不能重名。</small></label>
-          <label className="field">什么时候找它<input type="text" aria-label="什么时候找它" value={draft.when} placeholder="一句话，会写进“派活”的说明，她照着挑" onChange={event => change({ when: event.target.value })} /><small>最多 {SUBAGENT_LIMITS.whenCodePoints} 字。</small></label>
+          <label className="field">什么时候找它<input type="text" aria-label="什么时候找它" value={draft.when} placeholder="一句话，会写进“派发子代理”的说明，她照着挑" onChange={event => change({ when: event.target.value })} /><small>最多 {SUBAGENT_LIMITS.whenCodePoints} 字。</small></label>
           <label className="field">工牌<textarea aria-label="工牌" value={draft.badge} placeholder="帮手的系统提示" onChange={event => change({ badge: event.target.value })} /><small>{[...draft.badge].length} / {SUBAGENT_LIMITS.badgeCodePoints} 字</small></label>
           <fieldset className="helpers-keys"><legend>能用的工具</legend>
             {options.map(option => <label key={option.key} data-disabled={option.reason ? true : undefined}><input type="checkbox" disabled={!editable || !!option.reason} checked={draft.keys.includes(option.key)} onChange={event => change({ keys: event.target.checked ? [...draft.keys, option.key] : draft.keys.filter(key => key !== option.key) })} />{option.label}<code>{option.key}</code>{option.reason && <small className="permission-note">{option.reason}</small>}</label>)}

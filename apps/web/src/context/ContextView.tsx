@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { reasoningText } from '@agent-learning/contracts';
 import type { ModelRequest, ModelResponse } from '@agent-learning/contracts';
@@ -25,15 +25,18 @@ export interface ContextCall {
   readonly run?: number;
   /** 不是一次调用，而是别的时刻，例如“现在”。写了就代替“第几次调用”。 */
   readonly label?: string;
+  /** 放不下、停掉的那一次。 */
+  readonly stopped?: boolean;
   /** 翻到这一次才读内容：存下的记录可能很长。 */
   read(): { request: Pick<ModelRequest, 'messages' | 'tools'>; usage: ModelResponse['usage']; firstRequest: Pick<ModelRequest, 'messages'>; /** 这一项不是真的发出去的请求时才写：最近一次真的发出去的请求，没有就是 null。 */ lastSent?: Pick<ModelRequest, 'messages'> | null } | null;
 }
 /** 教学窗口：有了它，各部分按窗口算占比，多出“空闲”。thresholdTokens 是自动压缩的阈值，没接就是 null。 */
 export interface ContextWindow { readonly tokens: number; readonly threshold: { readonly percent: number; readonly tokens: number } | null }
 /** 上下文页：一次模型调用带了什么、各占多少。可以前后翻看。 */
-export function ContextView({ calls, window, actions, at, children, onMove }: { calls: readonly ContextCall[]; window?: ContextWindow; /** 横条底下的几个按钮。那张表会很长，放在表后面就要滚下去找。 */ actions?: ReactNode; /** 看哪一次由外面定：写了就没有“上一次”“下一次”。 */ at?: string; children?: ReactNode; /** 翻了一次：引导用它记“前后翻过了”。 */ onMove?(): void }) {
+export function ContextView({ calls, run = null, window, actions, at, children, onMove }: { calls: readonly ContextCall[]; /** 最近开始的是哪一次运行。换了就是又开跑了：不管翻到哪，回到最新的。 */ run?: string | null; window?: ContextWindow; /** 横条底下的几个按钮。那张表会很长，放在表后面就要滚下去找。 */ actions?: ReactNode; /** 看哪一次由外面定：写了就没有“上一次”“下一次”。 */ at?: string; children?: ReactNode; /** 翻了一次：引导用它记“前后翻过了”。 */ onMove?(): void }) {
   // 没翻过就一直停在最新的一次；翻过以后停在选中的那一次。
   const [picked, setChosen] = useState<string | null>(null), chosen = at ?? picked;
+  useEffect(() => { setChosen(null); }, [run]);
   const found = chosen === null ? -1 : calls.findIndex(call => call.id === chosen), index = found < 0 ? calls.length - 1 : found, call = calls[index];
   const content = useMemo(() => call?.read() ?? null, [call]), usage = useMemo(() => content && contextUsage(content.request, content.usage, content.firstRequest, content.lastSent), [content]);
   if (!call) return null;
@@ -51,6 +54,7 @@ export function ContextView({ calls, window, actions, at, children, onMove }: { 
       {window
         ? <p className="context-total"><strong>已用 {Math.round(total / window.tokens * 100)}%</strong><span>{about}{formatTokens(total)} / {formatTokens(window.tokens)} token</span></p>
         : <p className="context-total"><strong>{about}{formatTokens(total)} token</strong> 发给模型{usage.outputTokens !== null && `，收到 ${formatTokens(usage.outputTokens)} token${usage.reasoningTokens ? `（其中思考 ${formatTokens(usage.reasoningTokens)}）` : ''}`}</p>}
+      {call.stopped && <p className="context-next" data-tone="danger">放不下，停在这里。她这次的回答没有保存。</p>}
       <div className="context-meter">
         <div className="context-bar" role="img" aria-label={[...usage.parts.map(part => `${part.label} ${share(part.tokens, part.share)}`), ...over ? ['超出窗口'] : []].join('，')}>{usage.parts.map(part => <span key={part.id} data-part={part.id} style={{ flexGrow: part.tokens }} />)}{width > total && <span data-part="free" style={{ flexGrow: width - total }} />}</div>
         {window?.threshold && <i className="context-threshold" style={{ left: `${window.threshold.tokens / width * 100}%` }}><small>{window.threshold.percent}% 自动压缩</small></i>}
