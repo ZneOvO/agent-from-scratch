@@ -22,6 +22,8 @@ export interface ChatRules {
   readonly notice?: (raw: string) => NoticeCard | null;
   /** 末尾写不写“有几段没存进会话”。只有第五关写：第六关起写摘要的那次、帮手的那些，本来就不进会话。 */
   readonly countsUnsaved?: boolean;
+  /** 这一关每次运行最多用几次工具。用完了停下的，照它写。 */
+  readonly toolCalls?: number;
 }
 export interface NoticeCard { readonly title: string; readonly items: readonly { readonly point: string; readonly explain: string; readonly example: string; readonly source: string }[] }
 
@@ -33,7 +35,7 @@ export type SaidBody =
   | { readonly as: 'notice'; readonly raw: string; readonly notice: NoticeCard }
   | { readonly as: 'broken'; readonly raw: string; readonly rows: readonly string[] };
 export type ChatItem =
-  | Base & { readonly kind: 'user'; readonly label: '补充' | '排队的那件' | null; readonly text: string; readonly format: string; readonly inputId: string | null; readonly raw: readonly Message[] }
+  | Base & { readonly kind: 'user'; readonly label: '补充' | '排队的那件' | null; readonly text: string; readonly format: string; readonly inputId: string | null; readonly raw: readonly Message[]; /** 那次没跑成，这句没存进会话：整段（带格式），能填回输入框再发。 */ readonly refill?: string }
   | Base & { readonly kind: 'said'; readonly callId: string; readonly body: SaidBody; readonly reasoning: string; readonly raw: readonly Message[] }
   | Base & { readonly kind: 'tools'; readonly groups: readonly ToolGroup[]; readonly reasoning: readonly string[]; readonly raw: readonly Message[] }
   | Base & { readonly kind: 'delegate'; readonly line: ToolLine; readonly reasoning: readonly string[]; readonly raw: readonly Message[] }
@@ -63,10 +65,13 @@ export function unsavedCalls(archive: SessionArchive, report: RunReport): string
   const kept = new Set(archive.history.groups.filter(group => group.runId === report.runId).map(group => group.callId));
   return herCalls(report).filter(call => call.status === 'completed' && !kept.has(call.callId)).map(call => call.callId);
 }
-/** 现在算数的压缩：撤销了的、试着比的不算。 */
+/**
+ * 现在算数的压缩：撤销了的、只是试着比的不算；点了“用这份”选定的算。
+ * 从同一段里先挑了一份、又换成另一份的，只算后来那份：它们压缩前一样大。
+ */
 export function appliedCompactions(archive: SessionArchive) {
-  const context = archive.context;
-  return (context?.applied ?? []).flatMap(id => context!.compactions.filter(item => item.compactionId === id && item.trigger !== 'trial'));
+  const context = archive.context, applied = (context?.applied ?? []).flatMap(id => context!.compactions.filter(item => item.compactionId === id));
+  return applied.filter((item, index) => item.trigger !== 'trial' || !applied.slice(index + 1).some(later => later.trigger === 'trial' && later.estimatedTokens.before === item.estimatedTokens.before));
 }
 
 type Group = SessionArchive['history']['groups'][number];
@@ -84,6 +89,8 @@ function runOrder(archive: SessionArchive): string[] {
 /** 一条消息拆成话和格式。 */
 const split = (text: string, rules: ChatRules): readonly [string, string] => { const [words, format] = rules.formatOf?.(text) ?? [text, '']; return [words.trim(), format.trim()]; };
 
+/** 还没跑完：另一个标签页里正在跑的那次，这一页读到的就是这样。它还没有“没跑完”，也没有末尾。 */
+const UNFINISHED: readonly string[] = ['queued', 'running'];
 /** 整段对话。 */
 export function chatItems(archive: SessionArchive, rules: ChatRules = {}): ChatItem[] {
   const items: ChatItem[] = [], groups = archive.history.groups, inputs = new Map(archive.inputs.map(input => [input.inputId, input]));
@@ -97,7 +104,10 @@ export function chatItems(archive: SessionArchive, rules: ChatRules = {}): ChatI
       for (const { record } of compactions.filter(item => item.at === index)) items.push({ kind: 'compaction', id: record.compactionId, runId: record.runId, faded: false, automatic: record.trigger === 'automatic', before: record.estimatedTokens.before, after: record.estimatedTokens.after, summary: record.summary });
     }
     const report = archive.reports.find(item => item.runId === runId);
-    if (report) items.push(...runEnd(archive, report, rules));
+    if (!report || UNFINISHED.includes(report.status)) continue;
+    // 第一次叫她就失败的，一段都没存下：您说的话照样画出来。跑完了没存下的不画，那本来就是没存。
+    if (report.status !== 'completed') items.push(...runningItems(archive, runId, rules).map(item => item.kind === 'user' && item.label !== '补充' ? { ...item, refill: item.raw.map(message => message.content).join('') } : item));
+    items.push(...runEnd(archive, report, rules));
   }
   return items;
 }
@@ -132,7 +142,7 @@ function runEnd(archive: SessionArchive, report: RunReport, rules: ChatRules): C
   const base = { runId: report.runId, faded: false }, items: ChatItem[] = [];
   if (report.status !== 'completed') {
     if (report.status === 'cancelled') items.push({ ...base, kind: 'stopped', id: `${report.runId}/stopped`, cancelled: true, code: 'RUN_CANCELLED', reason: '您点了停止。做完的部分留着。', next: '', wiring: null });
-    else items.push({ ...base, kind: 'stopped', id: `${report.runId}/stopped`, cancelled: false, ...runFailure(report.diagnostics.length ? report.diagnostics : PAGE_GONE) });
+    else items.push({ ...base, kind: 'stopped', id: `${report.runId}/stopped`, cancelled: false, ...runFailure(report.diagnostics.length ? report.diagnostics : PAGE_GONE, { toolCalls: rules.toolCalls }) });
   }
   items.push({ ...base, kind: 'end', id: `${report.runId}/end`, calls: herCalls(report).length, unsaved: rules.countsUnsaved ? unsavedCalls(archive, report).length : 0 });
   return items;

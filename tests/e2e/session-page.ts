@@ -70,8 +70,8 @@ export async function wireCanvasRound(page: Page, round: number, levelId = 'sess
       for (const key of [`${from.id}:output:${from.port}`, `${to.id}:input:${to.port}`]) await expect(canvas.locator('.canvas-port').filter({ has: page.locator(`[data-port="${key}"]`) }), `${wire}：${key}`).toHaveAttribute('data-connected', 'true');
     }
   }
-  // 接出效果，引导里接线的几步就都打勾，轮到下一步。
-  await expect(page.locator('.guide-steps > li[data-state=now]')).toContainText(then);
+  // 接出效果，引导里接线的几步就都打勾，轮到下一步。前一关的页面还在底下藏着，只看露在外面的。
+  await expect(page.locator('.guide-steps:visible > li[data-state=now]')).toContainText(then);
 }
 /** 第五关直接换成第 5 轮的参考接线。接线本身由 session.spec.ts 的第一个用例覆盖。 */
 export async function jumpToLastRound(page: Page) {

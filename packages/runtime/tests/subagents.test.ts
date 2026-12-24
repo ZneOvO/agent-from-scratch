@@ -279,6 +279,8 @@ describe('帮手出事', () => {
     await new Promise(resolve => setTimeout(resolve, 10));
     expect(report.status).toBe('cancelled');
     expect(helpersOf(report)).toEqual([['甲', 'stopped', null], ['乙', 'stopped', null]]);
+    // 停下的时间和别的一样，从运行开始数，不是 1970 年起的毫秒数。
+    for (const helper of report.helpers!) { expect(helper.endedAt).toBeGreaterThanOrEqual(helper.queuedAt); expect(helper.endedAt).toBeLessThan(60_000); }
     expect(run.signals[0]!.aborted).toBe(true);
     expect(run.delegated).toEqual([]); expect(run.results).toEqual([]);
     expect(run.helperRequests).toHaveLength(1);

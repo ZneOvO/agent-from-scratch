@@ -18,13 +18,14 @@ export interface SessionChatProps {
   readonly run: ChatRun | null;
   /** “看每次递给她什么”。 */ onRequests(runId: string): void;
   /** 去接线页看那次走了哪几张；坏在接线上时是“看看是哪张卡”。null 就不给按钮。 */ path(runId: string, wiring: string | null): ChatPath | null;
+  /** 那次没跑成的话，填回输入框。现在填不了（正在跑、看教学时）是 null。 */ readonly onRefill?: ((text: string) => void) | null;
   readonly children?: ReactNode;
 }
 const amount = (value: number) => value.toLocaleString('en-US');
 
-function Item({ item, chat, name, path }: { item: ChatItem } & Pick<SessionChatProps, 'chat' | 'name' | 'path'>) {
+function Item({ item, chat, name, path, onRefill }: { item: ChatItem } & Pick<SessionChatProps, 'chat' | 'name' | 'path' | 'onRefill'>) {
   const faded = item.faded ? ' chat-faded' : '';
-  if (item.kind === 'user') return <article className={`chat-mine${faded}`} aria-label={item.label ?? '您说的'}>{item.label && <small>{item.label}</small>}<LongText text={item.text} /><FormatNote format={item.format} /><SourceView messages={item.raw} /></article>;
+  if (item.kind === 'user') return <article className={`chat-mine${faded}`} aria-label={item.label ?? '您说的'}>{item.label && <small>{item.label}</small>}<LongText text={item.text} /><FormatNote format={item.format} />{item.refill !== undefined && onRefill !== undefined && <button type="button" className="chat-link" disabled={!onRefill} onClick={() => onRefill?.(item.refill!)}>填回输入框</button>}<SourceView messages={item.raw} /></article>;
   if (item.kind === 'said') return <article className={`chat-hers${faded}`} aria-label={`${name}说的`}><small>{name}</small><Thoughts list={[item.reasoning]} /><div className="chat-bubble"><SaidView body={item.body} chat={chat} /></div><SourceView messages={item.raw} /></article>;
   if (item.kind === 'tools') return <div className={`chat-done${faded}`}><Thoughts list={item.reasoning} /><ul className="chat-tools" aria-label={`${name}用的工具`}>{item.groups.map(group => <ToolRow key={group.id} group={group} />)}</ul><SourceView messages={item.raw} /></div>;
   if (item.kind === 'delegate') return <div className={`chat-done${faded}`}><Thoughts list={item.reasoning} /><DelegateCard line={item.line} /><SourceView messages={item.raw} /></div>;
@@ -42,11 +43,11 @@ export function SessionChat(props: SessionChatProps) {
   const { archive, rules, chat, name, run } = props, saved = useMemo(() => chatItems(archive, rules), [archive, rules]);
   const calls = useMemo(() => run ? herTexts(run.events, run.compacting) : [], [run?.events, run?.compacting]), report: RunReport | undefined = run ? archive.reports.find(item => item.runId === run.runId) : undefined;
   const live = run?.active ? liveWords(archive, run.runId, calls, rules) : null, writing = live?.writing ?? null;
-  const lost = run && !run.active ? unsavedItems(archive, run.runId, calls, rules) : [], taken = run && !lost.length ? runningItems(archive, run.runId, rules) : [];
+  const lost = run && !run.active ? unsavedItems(archive, run.runId, calls, rules) : [], taken = run && !lost.length && (!report || report.status === 'completed') ? runningItems(archive, run.runId, rules) : [];
   // 刚跑完那次没存下的几段，排在那次末尾那行小字的上面；还没跑完的，排在最后。
   const end = run ? saved.findIndex(item => item.runId === run.runId && ['stopped', 'end'].includes(item.kind)) : -1, cut = end < 0 ? saved.length : end;
   const broken = new Set(saved.flatMap(item => item.kind === 'stopped' && item.wiring ? [item.runId] : []));
-  const draw = (item: ChatItem) => item.kind === 'end' ? <RunEnd key={item.id} item={item} broken={broken.has(item.runId)} onRequests={props.onRequests} path={props.path} /> : <Item key={item.id} item={item} chat={chat} name={name} path={props.path} />;
+  const draw = (item: ChatItem) => item.kind === 'end' ? <RunEnd key={item.id} item={item} broken={broken.has(item.runId)} onRequests={props.onRequests} path={props.path} /> : <Item key={item.id} item={item} chat={chat} name={name} path={props.path} {...(props.onRefill !== undefined ? { onRefill: props.onRefill } : {})} />;
   const doing = run?.active ? doingNow({ events: run.events, asking: run.asking, stopping: run.stopping, saving: run.saving, compacting: run.compacting, writing }) : null, way = run?.active ? props.path(run.runId, null) : null;
   const empty = !saved.length && !taken.length && !lost.length && !run?.active;
 

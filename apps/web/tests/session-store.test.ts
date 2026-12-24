@@ -138,6 +138,15 @@ describe('上下文存档', () => {
   });
 });
 
+it('运行读回来按时间排：编号是随机的，谁先跑谁在前', async () => {
+  const { store, identity, w } = await stored(), at = (runId: string, minute: number): C.RunReport => ({ ...structuredClone(fixtureRunReport), runId, createdAt: `2026-12-24T00:0${minute}:00.000Z` });
+  const run = (report: C.RunReport) => ({ runId: report.runId, response: { state: { connection: { ...identity, runId: report.runId }, status: 'completed' as const, queuePaused: true }, report }, request: null });
+  // 库里照编号排，正好和先后反着；会话头里另有一份更早的。
+  for (const report of [at('run-c', 2), at('run-b', 3), at('run-a', 4)]) await store.saveRun(run(report));
+  const db = await w.db, head = (await db.get('sessionHeads', 'session-a'))!; await db.put('sessionHeads', { ...head, reports: [at('run-z', 1), at('run-c', 2)] });
+  expect((await store.read('workspace-a', 'session-a')).reports.map(report => report.runId)).toEqual(['run-z', 'run-c', 'run-b', 'run-a']);
+});
+
 it('a run that no longer holds the workspace cannot write', async () => {
   const { w, store, identity, consumption, bundle } = await stored();
   await hold(w, { ...identity, runId: 'another-run' });

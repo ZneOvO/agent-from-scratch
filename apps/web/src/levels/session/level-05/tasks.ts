@@ -82,7 +82,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
     {
       title: '客人补一句', stamp: '听到了', round: 4, opens: ['session.readSupplements'], page: 'sessions', compare: onA(4, 'supplement', '接读取补充之前'),
       teach: '她正办着，客人又补一句，她听得到吗？跑的时候发一条试试。',
-      seen: '发给她的消息里，一次也没有这句。',
+      seen: '发给她的消息里，一次也没有这句。先撤回它，接好线再补。',
       after: '补充送到了，没人递给她。“读取补充”管看一眼：客人刚补了什么。\n看到了，还要加进本轮新增上下文，她下一圈才看得到。\n两个时候要看：资料取回来以后，回信写好以后。',
       learned: '没人读补充，客人中途说的话就落空；读取补充在每段话说完时看一眼，有就带上。',
       steps: [

@@ -21,6 +21,12 @@ describe('三栏的会话页', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '关闭' })); expect(screen.queryByRole('dialog')).toBeNull();
   }, 30_000);
 
+  it('跑到一半存一段对话的时候，顶栏照写“正在运行”，对话底下也不说在存；跑完了才写“正在收尾”', async () => {
+    const { run, write, ended, page: fixture } = await open(at(2), 2, { steps: [READ, { text: '答' }] }), seen = new Set<string>(); write('整理一份笔记');
+    const watch = new MutationObserver(() => { const status = fixture.run()?.status ?? '', words = document.querySelector('.session-status strong')!.textContent, doing = document.querySelector('.chat-doing')?.textContent ?? ''; if (status === 'running') { if (words !== '正在运行') seen.add(words!); if (doing.includes('存好')) seen.add(doing); } }); watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    await run(); await ended(1); watch.disconnect(); expect([...seen]).toEqual([]);
+  }, 30_000);
+
   it('A 在跑、看着 B：说清楚在跑的是谁，B 还能写、能存，A 说的话不会串到 B 里；切回 A，她说的都在', async () => {
     const hold = gate(), { run, write, box, page: fixture, ended } = await open(at(2), 2, { steps: [{ text: 'A 的笔记写好了' }], beforeModel: () => hold.wait }); write('整理一份笔记'); await run();
     await waitFor(() => expect(within(row('A')).getByRole('img', { name: '正在运行' })).toBeTruthy());
@@ -43,11 +49,38 @@ describe('三栏的会话页', () => {
     hold.release(); await ended(2); await waitFor(() => expect(document.querySelectorAll('.session-waiting-row')).toHaveLength(0)); expect(chat()).toMatch(/整理一份笔记.*只留四道题.*再出一份自测卷/s); await waitFor(() => expect(box()).toBeTruthy()); expect(failure()).toBeNull();
   }, 30_000);
 
+  it('第一次叫她就失败：您说的那句一直在，刷新、再跑都在；点一下填回框里，框里原来写着的能换回来', async () => {
+    const { run, write, box, ended, page: fixture } = await open(at(2), 2, { steps: [{ status: 401 }, { text: '答' }] }); write('整理一份笔记'); await run(); await ended(1); await waitFor(() => expect(failure()).toContain('这次没跑完'));
+    // 最后的结果存完，对话底下那行“正在存”才收走。
+    await waitFor(() => expect(chat()).toMatch(/^整理一份笔记填回输入框这次没跑完/)); expect(document.querySelectorAll('.chat-mine')).toHaveLength(1);
+    // 和刷新一样：重新读一遍存档，最近那次运行也不在手边了。
+    await act(async () => { await fixture.control.recover(); }); await waitFor(() => expect(chat()).toMatch(/^整理一份笔记/));
+    write('换一件事'); await press('填回输入框'); expect(box().value).toBe('整理一份笔记'); expect(document.activeElement).toBe(box()); fireEvent.click(screen.getByRole('button', { name: '换回我写的' })); expect(box().value).toBe('换一件事');
+    await run(); await ended(2); await waitFor(() => expect(chat()).toMatch(/^整理一份笔记填回输入框这次没跑完.*换一件事.*答/s)); expect(document.querySelectorAll('.chat-mine')).toHaveLength(2);
+  }, 30_000);
+
   it('跑过以后换了方案：“看这次走了哪几张”打开的是那次的方案，只能看；能回到现在的', async () => {
     const { run, write, ended } = await open(at(2), 2, { steps: [{ text: '答' }] }); write('整理一份笔记'); await run(); await ended(1); await waitFor(() => expect(chat()).toContain('答'));
     // 改一处设置，这次的方案就不是现在的了。
     fireEvent.click(await screen.findByRole('button', { name: '运行设置' })); fireEvent.change(screen.getByRole('combobox', { name: '模型调用次数' }), { target: { value: '5' } }); fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '关闭' }));
     fireEvent.click(screen.getByRole('tab', { name: '会话' })); await press('看这次走了哪几张'); expect(screen.getByRole('tab', { name: '接线' }).getAttribute('aria-selected')).toBe('true');
     expect(await screen.findByRole('button', { name: '改回这个方案' })).toBeTruthy(); await press('回到现在的'); expect(screen.queryByRole('button', { name: '改回这个方案' })).toBeNull();
+  }, 30_000);
+
+  /** 跑一次，改一处设置，再打开那次的方案看。 */
+  const seeOld = async ({ run, write, ended }: Awaited<ReturnType<typeof open>>) => {
+    write('整理一份笔记'); await run(); await ended(1); await waitFor(() => expect(chat()).toContain('看这次走了哪几张'));
+    fireEvent.click(await screen.findByRole('button', { name: '运行设置' })); fireEvent.change(screen.getByRole('combobox', { name: '模型调用次数' }), { target: { value: '5' } }); fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '关闭' }));
+    await press('看这次走了哪几张'); expect(await screen.findByRole('button', { name: '改回这个方案' })).toBeTruthy();
+  };
+  const seesNow = () => { fireEvent.click(screen.getByRole('tab', { name: /^接线/ })); expect(screen.queryByRole('button', { name: '改回这个方案' })).toBeNull(); expect(document.querySelector('.session-wiring [data-add]')).toBeTruthy(); };
+  it('看着旧方案就去再跑一次：接线页回到现在的', async () => {
+    const now = await open(at(2), 2, { steps: [{ text: '答' }, { text: '答二' }] }); await seeOld(now); fireEvent.click(screen.getByRole('tab', { name: '会话' })); now.write('再来一份'); await now.run(); await now.ended(2); seesNow();
+  }, 30_000);
+  it('看着旧方案就进下一个任务：接线页回到现在的', async () => {
+    const now = await open(at(2), 2, { steps: [{ text: '答' }] }, undefined, { fields: { sessionGuide: { task: 2, looked: [], skipped: [], did: true, finished: false } } }); await seeOld(now); await press('下一个任务：接着上次办'); seesNow();
+  }, 30_000);
+  it('看着旧方案就点“帮我做这一步”接线：接线页回到现在的，这一步真的接上了', async () => {
+    const now = await open(at(1), 2, { steps: [{ text: '答' }] }, undefined, { demo: true, fields: { sessionGuide: { task: 2, looked: [], skipped: [], finished: false } } }); await seeOld(now); await press('帮我做这一步'); seesNow(); await waitFor(() => expect(document.querySelectorAll('.canvas-node[data-node-id]').length).toBeGreaterThan(0)); await waitFor(() => expect(document.querySelector('.guide-announce')!.textContent).toContain('回信寄出去之前，也记一笔'));
   }, 30_000);
 });

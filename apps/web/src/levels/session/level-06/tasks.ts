@@ -4,18 +4,19 @@
 // 资料是十三小份，读到第几份满每个模型不一样，所以带数字的话都照记录写，不写死。
 import { sessionContextView, thresholdTokens, usedTokens } from '@agent-learning/contracts';
 import type { SessionArchive } from '@agent-learning/contracts';
-import { automaticThreshold, compactionOptionsOf } from '../../../../../../packages/authoring/src/component-group';
+import { automaticThreshold } from '../../../../../../packages/authoring/src/component-group';
 import { keptRequirements, nextPiece, nextToReread, piecesRead, piecesReadIn, RAIN_NIGHT_INPUTS, TEACHING_WINDOW_TOKENS, unreadPieces } from '../../../../../../packages/levels/src/context-management';
 import { RAIN_NIGHT_PIECES } from '../../../../../../packages/levels/src/rain-night';
 import { RAIN_NOTICE_PROMPT } from '../../../../../../packages/levels/src/rain-notice';
 import { completedRuns } from '../../../../../../packages/levels/src/session-level';
 import { formatTokens } from '../../../context/context-usage';
 import type { SessionGuidedLevel, SessionGuideNow } from '../guide';
-import { lastRun, practisedIn } from '../guide';
+import { lastRun, practisedIn, wiredWell } from '../guide';
 import { runSteps } from '../run-steps';
 import type { RunCallStep } from '../run-steps';
 import { carriedRepairs, mend, wire } from '../wiring-steps';
-import { pieceOf } from './record';
+import { triedRecord } from '../trial-columns';
+import { compactedAt, pieceIndexes, pieceOf } from './record';
 
 const OVERFLOW = 'CONTEXT_WINDOW_EXCEEDED';
 const here = (now: SessionGuideNow) => now.archive;
@@ -25,6 +26,8 @@ const overflowOf = (archive: SessionArchive | null) => archive?.reports.find(rep
 const FULL = 'full';
 export const overflowed = (now: SessionGuideNow): boolean => FULL in now.trials || now.archives.some(archive => overflowOf(archive) !== null);
 const compactions = (archive: SessionArchive | null, trigger: 'manual' | 'trial' | 'automatic') => archive?.context?.compactions.filter(record => record.trigger === trigger) ?? [];
+/** “试两种设置”里第几栏（甲 0、乙 1）试出来过。把甲改一改再试，还是甲。 */
+const triedColumn = (now: SessionGuideNow, index: number) => triedRecord(compactions(here(now), 'trial'), now.tried ?? [], index) !== null;
 /** 用这段示例文字跑完过。 */
 const ranWith = (archive: SessionArchive | null, text: string) => !!archive && completedRuns(archive).some(({ report }) => archive.inputs.some(input => input.consumedByRunId === report.runId && input.text.trim() === text.trim()));
 /** 这次运行用的是不是这条示例文字。页面会在末尾补一句“下一份是……”，所以只看开头。 */
@@ -47,14 +50,15 @@ function firstPieceTokens(archive: SessionArchive | null): number | null {
 function tidiedRun(archive: SessionArchive | null): { at: number | null; times: number; read: number } | null {
   const record = compactions(archive, 'automatic').at(-1);
   if (!archive || !record) return null;
-  const steps = runSteps(archive, record.runId, TEACHING_WINDOW_TOKENS), first = steps.findIndex(step => step.kind === 'compaction');
-  const indexes = (from: number, to: number) => steps.slice(from, to).flatMap(step => step.readUrls.flatMap(url => pieceOf(url)?.index ?? []));
-  return { at: indexes(0, first < 0 ? 0 : first + 1).at(-1) ?? null, times: steps.filter(step => step.kind === 'compaction').length, read: new Set(indexes(0, steps.length)).size };
+  const steps = runSteps(archive, record.runId, TEACHING_WINDOW_TOKENS);
+  return { at: compactedAt(steps) ?? null, times: steps.filter(step => step.kind === 'compaction').length, read: new Set(pieceIndexes(steps)).size };
 }
 const times = (count: number) => count === 1 ? '一次' : ` ${count} 次`;
 const room = (now: SessionGuideNow) => { const percent = now.solution ? automaticThreshold(now.solution) : null; return percent === null ? null : { percent, tokens: thresholdTokens(TEACHING_WINDOW_TOKENS, percent) }; };
 /** 最后一次运行，和它是不是任务 4 的重读（或者调低阈值以后从头再读的那次）。 */
 const lastReread = (archive: SessionArchive | null) => { const last = archive?.reports.at(-1); return archive && last && (began(archive, last.runId, RAIN_NIGHT_INPUTS.reread) || began(archive, last.runId, RAIN_NIGHT_INPUTS.readAgain) && (archive.context?.applied.length || reportsWith(archive, RAIN_NIGHT_INPUTS.reread).length > 0)) ? last : null; };
+/** 任务 4 的两步接线都做到了。没做到以前，读到一半停了也先去接线，不叫人去调阈值、换设置。 */
+const wiredTidy = (now: SessionGuideNow) => wiredWell(now, ['check', 'compact']);
 const overflowedAt = (report: { diagnostics: readonly { code: string }[] }) => report.diagnostics.some(item => item.code === OVERFLOW);
 /** 现在的上下文里有没有该读的下一份的地址。都读完了也算有。 */
 const knowsNext = (archive: SessionArchive, round: number) => { const next = nextPiece(round, archive); return !next || sessionContextView(archive).messages.some(message => message.content?.includes(next.url)); };
@@ -103,9 +107,9 @@ export const levelSixGuide: SessionGuidedLevel = {
       teach: '摘要越短，省得越多，丢得也越多。丢了的要求，她就不知道了。\n原文一直在会话里，所以能撤销，换一种设置重来。\n有的产品留最近一段原文，有的留您说过的原话。',
       learned: '摘要短了会丢东西。要紧的要求，留下原话。',
       steps: [
-        { id: 'undo', text: '点“撤销”，回到压缩以前', hint: '', go: 'sessions', help: { does: 'undo' }, done: now => { const archive = here(now); return compactions(archive, 'trial').length > 0 || !!archive?.context && !compactions(archive, 'manual').some(record => archive.context!.applied.includes(record.compactionId)); } },
-        { id: 'trial-a', text: '点“试两种设置”，把甲试一次', hint: '', go: 'sessions', help: { does: 'try', index: 0 }, done: now => compactions(here(now), 'trial').length > 0 },
-        { id: 'trial-b', text: '再把乙试一次', hint: '', go: 'sessions', help: { does: 'try', index: 1 }, done: now => new Set(compactions(here(now), 'trial').map(record => JSON.stringify(compactionOptionsOf(record)))).size >= 2 },
+        { id: 'undo', text: '点“撤销”，回到压缩以前', hint: '', go: 'sessions', help: { does: 'undo' }, done: now => { const archive = here(now); return !!archive?.context && !compactions(archive, 'manual').some(record => archive.context!.applied.includes(record.compactionId)); } },
+        { id: 'trial-a', text: '点“试两种设置”，把甲试一次', hint: '', go: 'sessions', help: { does: 'try', index: 0 }, done: now => triedColumn(now, 0) },
+        { id: 'trial-b', text: '再把乙试一次', hint: '', go: 'sessions', help: { does: 'try', index: 1 }, done: now => triedColumn(now, 1) },
         { id: 'compare', text: '比一比大小，看要求清单各丢了哪几条', hint: '', go: 'sessions', look: 'context', bubble: { at: 'trials', title: '哪几条丢了', lines: ['大小在上面，打叉的是摘要里没留下的。'], needs: 'both', first: '甲、乙各点一次“试一次”。' } },
         { id: 'use', text: '挑一份，点“用这份”', hint: '以后自动压缩也照它来。没留下一份地址的，读到一半压缩了，她就接不上。', go: 'sessions', help: { does: 'choose' }, done: now => practisedIn(now, 3, here(now)) },
       ],
@@ -170,7 +174,7 @@ export const levelSixGuide: SessionGuidedLevel = {
         const archive = here(now), last = lastReread(archive), limit = room(now), steps = archive && last ? calls(archive, last.runId) : [], grew = steps.length > 1 ? steps.at(-1)!.tokens - steps.at(-2)!.tokens : null;
         return limit && grew !== null && grew > 0 ? `这一步涨了 ${formatTokens(grew)}，${grew > TEACHING_WINDOW_TOKENS - limit.tokens ? `比留的余地 ${formatTokens(TEACHING_WINDOW_TOKENS - limit.tokens)} 还多` : `留的余地是 ${formatTokens(TEACHING_WINDOW_TOKENS - limit.tokens)}`}，所以看过了还是放不下。双击“检查用量”调低，再用示例文字接着读。` : null;
       },
-      needed: now => { const last = lastReread(here(now)); return !!last && overflowedAt(last); },
+      needed: now => { const last = lastReread(here(now)); return !!last && overflowedAt(last) && wiredTidy(now); },
     },
     {
       // 读完了却没压缩：数得特别省的模型，十三份读完还没到阈值。
@@ -181,17 +185,17 @@ export const levelSixGuide: SessionGuidedLevel = {
         const fits = Math.floor(most / TEACHING_WINDOW_TOKENS * 20) * 5, lower = Math.max(50, fits < limit.percent ? fits : limit.percent - 5);
         return `这次最多用到 ${formatTokens(most)}，阈值是 ${formatTokens(limit.tokens)}，所以没压缩。调到 ${lower}% 再试。`;
       },
-      needed: now => { const archive = here(now), last = lastReread(archive); return !!last && last.status === 'completed' && compactions(archive, 'automatic').length === 0 && !nextToReread(archive!); },
+      needed: now => { const archive = here(now), last = lastReread(archive); return !!last && last.status === 'completed' && compactions(archive, 'automatic').length === 0 && !nextToReread(archive!) && wiredTidy(now); },
     },
     {
       // 读到一半接不上了：挑的是甲，或者摘要没留地址。
       id: 'lost-way', from: 4, until: 4, text: '换一份留得多的设置，再跑一次', hint: '摘要里没留下一份的地址。点“试两种设置”换一份留得多的。示例文字里已经替您补上了地址。', go: 'sessions',
-      needed: now => { const archive = here(now), last = lastReread(archive); return !!last && !overflowedAt(last) && compactions(archive, 'automatic').length > 0 && !!nextToReread(archive!) && !knowsNext(archive!, 4); },
+      needed: now => { const archive = here(now), last = lastReread(archive); return !!last && !overflowedAt(last) && compactions(archive, 'automatic').length > 0 && !!nextToReread(archive!) && !knowsNext(archive!, 4) && wiredTidy(now); },
     },
     {
       // 她读了几份就回话了，或者一趟的次数用完了。
       id: 'read-rest', from: 4, until: 4, text: '让她接着读完', hint: '她还没读完。示例文字里写着下一份，再跑一次。', go: 'sessions', help: RUN,
-      needed: now => { const archive = here(now), last = lastReread(archive); return !!last && !overflowedAt(last) && (!!nextToReread(archive!) || unreadPieces(archive!).length > 0); },
+      needed: now => { const archive = here(now), last = lastReread(archive); return !!last && !overflowedAt(last) && (!!nextToReread(archive!) || unreadPieces(archive!).length > 0) && wiredTidy(now); },
     },
   ],
 };

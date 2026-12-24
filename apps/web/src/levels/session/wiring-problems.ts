@@ -4,7 +4,7 @@ import type { Diagnostic, SolutionSpec } from '@agent-learning/contracts';
 import { findSessionLoop, sessionCardRoutes } from '../../../../../packages/levels/src/session-roles';
 import { cardOf } from '../../editor/session-canvas';
 import { isContextCard } from '../../../../../packages/levels/src/context-management';
-import { contextProblems } from './context-problems';
+import { contextProblems, onward } from './context-problems';
 import { loopDiagnosticText } from '../../editor/loop/names';
 import { portName } from '../../editor/sharedcanvas/visual-model';
 
@@ -25,9 +25,15 @@ export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Dia
   const open = pick('MISSING_INPUT', 'EXIT_COVERAGE', 'UNKNOWN_EXIT', 'INPUT_TYPE', 'MODEL_BINDING', 'MODEL_CAPABILITY_REQUIREMENT', 'OUTPUT_REFERENCE', 'CAPABILITY_NOT_ALLOWED', 'GROUP_ENTRY', 'GROUP_EXIT', 'GROUP_MODEL_CALL', 'GROUP_OLD_CONTENT', 'GROUP_TASK_INPUT');
   if (open.length) return told(open);
   if (loop) {
-    // 转回去接错了口：新添的几条没人收走。
-    const astray = flow.edges.filter(edge => !edge.from.startsWith(`${loop.reader}/`) && edge.from !== loop.reader && [loop.start, loop.reader, loop.call].includes(edge.to));
+    // 转回去接错了口：新添的几条没人收走。“检查用量”本来就放在叫她之前，它接 LLM Call 是对的。
+    const astray = flow.edges.filter(edge => !edge.from.startsWith(`${loop.reader}/`) && edge.from !== loop.reader && [loop.start, loop.reader, loop.call].includes(edge.to) && !(edge.to === loop.call && kindOf(edge.from) === 'context.check'));
     if (astray.length) return astray.map(edge => ({ nodeId: edge.from, message: `“${portName(kindOf(edge.from), edge.exit)}”接到了${edge.to === loop.call ? ' LLM Call' : '循环历史的“进入”'}，新添的几条没人收走。要再转一圈，接循环历史的“再次执行”。` }));
+    // 压缩完没转回去，直接接到了后面的卡：那几张要的东西，这条路上都没有。根子在“换上摘要”往哪走。
+    const updated = flow.nodes.find(node => node.kind === 'context.update' && flow.edges.some(edge => edge.to === node.id))?.id, back = updated && flow.edges.find(edge => edge.from === updated)?.to;
+    if (updated && back && back !== loop.again) {
+      const behind = new Set([back, ...onward(flow, loop, back)]);
+      if (pick('INPUT_NOT_AVAILABLE', 'OUTPUT_NOT_GUARANTEED').some(item => behind.has(item.nodeId!))) return [{ nodeId: updated, message: '换好了要再转一圈，接“再次执行”。' }];
+    }
     const routes = sessionCardRoutes(flow), missing = pick('INPUT_NOT_AVAILABLE').filter(item => ['session.save', 'round.append', 'session.nextTask'].includes(kindOf(item.nodeId!)!) && item.nodeId !== undefined);
     const own = missing.flatMap(item => {
       const id = item.nodeId!, port = String(item.path.at(-1)), ref = flow.nodes.find(node => node.id === id)!.inputs[port], from = ref?.kind === 'output' ? kindOf(ref.nodeId) : undefined;

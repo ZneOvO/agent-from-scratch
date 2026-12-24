@@ -65,4 +65,8 @@ describe('压缩设置', () => {
     expect(() => withCompactionOptions(solution, { ...options, keepRecentTokens: 3001 })).toThrow(); expect([...compactionNodeIds(solution)].sort()).toEqual([...GROUP].sort());
   });
   it('阈值只认接进了主流程的“检查用量”', () => { expect(automaticThreshold(compactionReference(passed, 4))).toBe(80); expect(automaticThreshold(compactionAdvance(passed, 4))).toBeNull(); expect(automaticThreshold(compactionReference(passed, 2))).toBeNull(); });
+  it('“超过”接错了：没通到划分历史，就不会自动压缩，也没有阈值可说', () => {
+    const wrong = (to: string) => { const solution = structuredClone(compactionReference(passed, 4)), flow = solution.agents[0]!.flow, check = flow.nodes.find(node => node.kind === 'context.check')!.id; for (const edge of flow.edges) if (edge.from === check && edge.exit === 'over') edge.to = to === 'under' ? flow.edges.find(item => item.from === check && item.exit === 'under')!.to : flow.nodes.find(node => node.kind === to)!.id; return automaticThreshold(solution); };
+    expect(wrong('under')).toBeNull(); expect(wrong('context.update')).toBeNull(); expect(wrong('finish')).toBeNull(); expect(wrong('context.split')).toBe(80);
+  });
 });

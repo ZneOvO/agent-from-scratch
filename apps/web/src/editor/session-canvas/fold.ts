@@ -66,7 +66,9 @@ export function unfoldSession(solution: DraftSolution, graph: CanvasGraph): Draf
   const hidden = new Set(loops.flatMap(({ init, update, empty }) => [init, update, ...(empty ? [empty] : [])])), kept = new Set(graph.nodes.map(node => node.id));
   const gone = new Set(drawn.nodes.filter(node => !kept.has(node.id)).map(node => node.id));
   flow.nodes = flow.nodes.filter(node => !gone.has(node.id));
-  for (const { id, kind, config } of graph.nodes) if (!flow.nodes.some(node => node.id === id)) flow.nodes.push(restoredCard(flow as { nodes: NodeSpec[] }, kind, id, config as NodeSpec['config']));
+  // 从组件箱新拿一张 LLM Call，画布会顺手给它配一个新的连接编号。会话关里新的一张用主流程那张的模型，双击它再换：方案不认得的连接，不照着存。
+  const bound = new Set<unknown>(solution.bindings.map(binding => binding.bindingId)), settings = (kind: string, config: NodeSpec['config']) => kind === 'llm.call' && !bound.has(config.bindingId) ? {} : config;
+  for (const { id, kind, config } of graph.nodes) if (!flow.nodes.some(node => node.id === id)) flow.nodes.push(restoredCard(flow as { nodes: NodeSpec[] }, kind, id, settings(kind, config as NodeSpec['config'])));
   /** 画布上的一个口，在方案里是哪一块的哪个口。 */
   const inside = ({ nodeId, port }: End): End => {
     const loop = loops.find(item => item.reader === nodeId);

@@ -54,11 +54,13 @@ it('第五、六关说“任务 5”，和引导里的编号一样，不说“�
     nextRoundLocked: 'A 和 B 都做完这个任务，接线也没有问题，才能进入下一个任务。', redoAfterChange: '改了运行设置或模型连接，A 和 B 的任务 5 都要重做。以前的记录会保留。',
     practiceNote: '前四轮只用来学习，不算成绩。A 和 B 都做完后，到“课程”进入下一轮。', deliveryNote: '任务 5 的作品要拿去评测。评测只检查已经做好的作品，不会再调用模型。',
     worksIntro: '任务 5 做好的练习卷和自测卷会显示在这里。评测只检查已经做好的作品，不会再调用模型。', repair: '没改方案的话，只要重做没通过的那个会话。改了方案，A 和 B 的任务 5 都要重做。',
-    choose: '给 A 和 B 各选一份练习卷和一份自测卷。只能选用现在的方案做的作品。', kept: '你通过的方案和两份作品都保存好了。', otherTab: '另一个标签页正在运行第五关的任务，这个页面现在不能操作。等它运行结束，或者把它关掉以后，这个页面会自动跟上。',
+    choose: '给 A 和 B 各选一份练习卷和一份自测卷。只能选用现在的方案做的作品。', kept: '您通过的方案和两份作品都保存好了。', otherTab: '另一个标签页正在运行第五关的任务，这个页面现在不能操作。等它运行结束，或者把它关掉以后，这个页面会自动跟上。',
     noSession: { title: '先新建 A 和 B 两个会话', body: '每个会话都从空白开始，各自保存自己的对话。切换会话只是换个窗口看，正在进行的运行会照常继续。' },
   });
   expect(JSON.stringify(words)).not.toContain('第 5 轮'); expect(words.staleWorks).toBe('方案改过了，A 和 B 都要用现在的方案重做任务 5。以前的记录会保留。');
   expect(sessionTexts(levelSixPage)).toMatchObject({ worksIntro: '任务 5 做好的公告会显示在这里。评测只检查已经做好的作品，不会再调用模型。', worksLocked: '到任务 5 才能评测。', nextLevel: '第七关', redo: '任务 5 ' });
+  // 第十一关没有“新建会话”按钮，对话从上面那一行来。
+  expect(sessionTexts(levelElevenPage).noSession).toEqual({ title: '还没有对话', body: '点上面的“开上午的对话”，就开一个。点“彩排”，平台自己开。' });
   expect(sessionTexts(levelElevenPage).worksLocked).toMatch(/^到第 \d 轮才能评测。$/);
   expect(helpText.sessionModelCalls.lines.join('')).not.toMatch(/第 5 轮|A 和 B/);
   expect(words.topicTitle('mailing')).toBe('A · 寄信'); expect(words.topicTitle('timetable')).toBe('B · 线路'); expect(words.nameOf('timetable')).toBe('B');

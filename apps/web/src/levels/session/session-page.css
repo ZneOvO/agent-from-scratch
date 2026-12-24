@@ -135,6 +135,10 @@
 .session-guide .session-guide-seen,.session-guide .session-guide-said { color:var(--ink-muted); }
 .session-guide .session-guide-free,.session-guide .session-guide-blocked { margin:4px 0 0; color:var(--ink-muted); font-size:12px; }
 .session-guide .session-guide-compare { margin:4px 0 0; }
+/* “（做到了）”是绝对定位的：引导自己不滚的话，字一长就把整页撑高，底下多出一截空白。 */
+.session-guide .guide-body { position:relative; }
+/* 画布关这一块右上角盖章，给它留了位置；这里没有章，字占满。 */
+.session-guide .guide-finished > p { margin-right:0; }
 @media (max-width:720px) {
   .session-body:has(> .session-guide) { grid-template-columns:minmax(0,1fr); }
 }

@@ -91,9 +91,11 @@ test('两个标签页：一个在运行时另一个只能等，运行的那个�
   await button(page, '开始运行').click(); await expect.poll(() => model.requests.length).toBe(count + 1);
   const other = await context.newPage(); await other.goto('/');
   await expect(other.getByText('另一个标签页正在运行第五关的任务')).toBeVisible();
-  await tab(other, '会话'); await expect(button(other, '新建会话')).toBeDisabled(); await expect(running(other)).toBeDisabled(); await expect(button(other, '开始运行')).toBeDisabled();
+  await tab(other, '会话'); await expect(button(other, '新建会话')).toBeDisabled(); await expect(running(other)).toBeDisabled(); await expect(button(other, '开始运行')).toHaveCount(0);
+  // 还在跑，不说“这次没跑完”。
+  await expect(other.locator('.chat-stopped')).toHaveCount(0);
   await page.close({ runBeforeUnload: false }); model.release();
-  await expect(other.getByText('另一个标签页正在运行第五关的任务')).toHaveCount(0); await expect(button(other, '新建会话')).toBeEnabled();
+  await expect(other.getByText('另一个标签页正在运行第五关的任务')).toHaveCount(0); await expect(button(other, '新建会话')).toBeEnabled(); await expect(other.locator('.chat-stopped')).toContainText('这次没跑完：页面刷新或关掉过');
   const runs = await stored<{ response: { state: { status: string } } }>(other, 'sessionRuns'); expect(runs.map(item => item.response.state.status)).toEqual(['interrupted']);
   expect(model.requests).toHaveLength(count + 1);
 });

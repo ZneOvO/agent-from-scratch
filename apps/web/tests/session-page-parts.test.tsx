@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionArchive } from '@agent-learning/contracts';
 import type { SessionBubble, SessionCompare, SessionGuideNow } from '../src/levels/session/guide';
 import { SessionChanges } from '../src/levels/session/level-09/SessionChanges';
+import { NoContext } from '../src/levels/session/ContextPanel';
 import { AnniversaryVerdict } from '../src/levels/session/level-11/AnniversaryLesson';
 import type { AnniversaryHost, SessionSideTab } from '../src/levels/session/page';
 import { LookBubble, lookPlace } from '../src/levels/session/page/LookBubble';
@@ -55,6 +56,9 @@ describe('右边一栏', () => {
   });
   it('还没跑过：“这次动了什么”“判定”都说怎么才会有', () => {
     render(<SessionChanges archive={archive()} now={{} as SessionGuideNow} />); expect(screen.getByText('还没跑过。跑一次，这里就写着她动了哪些文件。')).toBeTruthy(); cleanup();
+    // 她正在跑头一次：不说“还没跑过”。
+    render(<SessionChanges archive={archive()} now={{} as SessionGuideNow} running />); expect(screen.getByText('跑完，这里就写着她动了哪些文件。')).toBeTruthy(); expect(document.body.textContent).not.toContain('还没跑过'); cleanup();
+    const { rerender } = render(<NoContext running={false} />); expect(screen.getByText('还没叫过她。跑一次，这里就写着她手里有什么、各占多少。')).toBeTruthy(); rerender(<NoContext running />); expect(screen.getByText('跑完，这里就写着她手里有什么、各占多少。')).toBeTruthy(); cleanup();
     const go = vi.fn(), host = { go, now: { setId: 'home', judging: [], practice: [], rehearsals: [], rehearsing: null } } as unknown as AnniversaryHost;
     render(<AnniversaryVerdict host={host} archive={null} />); expect(screen.getByRole('region', { name: '判定' }).textContent).toContain('还没跑完过。'); expect(screen.getByRole('region', { name: '判定' }).textContent).toContain('还没彩排过。'); cleanup();
     render(<AnniversaryVerdict host={host} archive={archive({ session: { agentSessionId: 's', name: '评测', topic: 'evaluation' } })} />); fireEvent.click(screen.getByRole('button', { name: '去“交付”' })); expect(go).toHaveBeenCalledWith('delivery');

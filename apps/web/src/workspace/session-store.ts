@@ -108,7 +108,8 @@ export class IndexedSessionStore {
     const inputs = (await tx.objectStore('sessionInputs').getAll()).filter(i => scoped(i, session));
     const consumptions = (await tx.objectStore('sessionConsumptions').getAll()).filter(i => scoped(i, session));
     const runs = (await tx.objectStore('sessionRuns').getAll()).filter(r => scoped(r.response.state.connection, session));
-    const reports = [...new Map([...runs.flatMap(r => r.response.report && !r.response.state.purpose ? [r.response.report] : []), ...(head.reports ?? [])].map(report => [report.runId, report])).values()];
+    // 库里照编号排，编号是随机的。读回来照开始的时间排好，后面谁要“最近一次”“上一次”都直接取，不用自己再排。
+    const reports = [...new Map([...runs.flatMap(r => r.response.report && !r.response.state.purpose ? [r.response.report] : []), ...(head.reports ?? [])].map(report => [report.runId, report])).values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const compactions: CompactionRecord[] = [];
     for (const id of head.context?.compactionIds ?? []) { const record = CompactionRecordSchema.safeParse((await tx.objectStore('sessionBlobs').get(compactionBlobKey(id)))?.content); if (record.success) compactions.push(record.data); }
     const context = contextArchive(head.context, compactions, runs);

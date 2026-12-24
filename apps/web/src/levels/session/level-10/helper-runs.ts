@@ -57,12 +57,17 @@ export interface TimelineRow {
 }
 export interface RunTimeline { runId: string; total: number; rows: TimelineRow[] }
 
+/** 刷新断掉的那次，断的时候还没办完的帮手。 */
+const CUT_LABEL: Readonly<Partial<Record<HelperStatus, string>>> = { running: '停在半路', queued: '没开始' };
 /** 一趟运行一张：她一行，每个帮手一行。时间都是从运行开始数的毫秒。叫模型实心、用工具空心、排队虚线。 */
 export function runTimeline(report: RunReport): RunTimeline | null {
   const helpers = report.helpers ?? [];
   if (!helpers.length) return null;
   const start = Date.parse(report.startedAt ?? report.createdAt), at = (iso: string) => Math.max(0, Date.parse(iso) - start);
-  const finished = report.endedAt ? at(report.endedAt) : null;
+  // 刷新断掉的，“结束时间”是下次打开页面补上的，和跑了多久没关系：不用它，算到最后记下的那一刻。
+  const cut = report.status === 'interrupted', finished = report.endedAt && !cut ? at(report.endedAt) : null;
+  /** 帮手的时间不会比这次运行还晚。 */
+  const within = (ms: number) => finished === null ? ms : Math.min(ms, finished);
   const callBars = (agentIds: (id: string) => boolean) => report.calls.filter(call => agentIds(call.agentId)).map((call): TimelineBar => {
     const from = at(call.requestedAt);
     return { kind: call.kind, start: from, end: call.completedAt ? Math.max(from, at(call.completedAt)) : -1, label: call.kind === 'model' ? '叫模型' : toolLabel(call.bindingId) };
@@ -71,9 +76,10 @@ export function runTimeline(report: RunReport): RunTimeline | null {
   const rows: TimelineRow[] = [
     { id: 'her', name: '她', status: null, statusLabel: '', stopped: report.status === 'cancelled', end: finished ?? -1, bars: callBars(id => !isHelperAgent(id)), run: null },
     ...helpers.map((run, index): TimelineRow => {
-      const queuedUntil = run.startedAt ?? run.endedAt;
-      const bars = [...queuedUntil !== null && queuedUntil > run.queuedAt ? [{ kind: 'queued' as const, start: run.queuedAt, end: queuedUntil, label: '排队' }] : [], ...callBars(id => id === run.agentId)];
-      return { id: run.agentId, name: `帮手${names[index]}`, status: run.status, statusLabel: HELPER_STATUS_LABEL[run.status], stopped: run.status === 'stopped', end: run.endedAt ?? -1, bars, run };
+      // 一直没轮到、也没记下结束的，排到最后。
+      const queuedUntil = run.startedAt ?? run.endedAt, end = queuedUntil === null ? -1 : within(queuedUntil);
+      const bars = [...end < 0 || end > run.queuedAt ? [{ kind: 'queued' as const, start: run.queuedAt, end, label: '排队' }] : [], ...callBars(id => id === run.agentId)];
+      return { id: run.agentId, name: `帮手${names[index]}`, status: run.status, statusLabel: cut && CUT_LABEL[run.status] || HELPER_STATUS_LABEL[run.status], stopped: run.status === 'stopped', end: run.endedAt === null ? -1 : within(run.endedAt), bars, run };
     }),
   ];
   const latest = Math.max(1, finished ?? 0, ...rows.flatMap(row => [row.end, ...row.bars.flatMap(bar => [bar.start, bar.end])]));

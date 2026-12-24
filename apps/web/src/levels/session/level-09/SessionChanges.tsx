@@ -7,9 +7,9 @@ import { projectChanges } from './project-view';
 import { Changes } from './ProjectPanel';
 import { requestOutcomeText, requestsOf, snapshotOf, testsLine } from './records';
 
-export function SessionChanges({ archive, now }: { archive: SessionArchive; now: SessionGuideNow }) {
+export function SessionChanges({ archive, now, running = false }: { archive: SessionArchive; now: SessionGuideNow; /** 她正在这个会话里跑。 */ running?: boolean }) {
   const report = archive.reports.at(-1);
-  if (!report) return <p className="session-side-empty">还没跑过。跑一次，这里就写着她动了哪些文件。</p>;
+  if (!report) return <p className="session-side-empty">{running ? '跑完，这里就写着她动了哪些文件。' : '还没跑过。跑一次，这里就写着她动了哪些文件。'}</p>;
   const run = { agentSessionId: archive.session.agentSessionId, runId: report.runId }, requests = requestsOf([archive], run), tests = lastTests(requests), snapshot = snapshotOf(now, run.runId);
   const changes = snapshot?.after ? projectChanges(snapshot.before, snapshot.after) : null;
   return <div className="session-changes">

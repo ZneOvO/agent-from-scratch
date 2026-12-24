@@ -72,7 +72,7 @@ export function DelegateCard({ line }: { line: ToolLine }) {
   if (!slip) return <ul className="chat-tools"><ToolRow group={{ id: line.id, line: line.line, failed: line.failed, items: [line] }} /></ul>;
   const { back } = slip, failed = !!slip.refused || back?.done === false;
   return <article className="chat-delegate" data-failed={failed || undefined} aria-label={`派给「${slip.helper}」的活`}>
-    <header><strong>派给「{slip.helper}」</strong><small>{slip.refused ? '没派出去' : !back ? '还没交回' : `${back.done ? '办完交回了' : '没办成'}${back.used ? ` · 用了 ${back.used.calls} 次电话、${back.used.tools} 次工具` : ''}`}</small></header>
+    <header><strong>派给「{slip.helper}」</strong><small>{slip.refused ? '没派出去' : !back ? '还没交回' : `${back.done ? '办完交回了' : '没办成'}${back.used ? ` · 叫了 ${back.used.calls} 次模型、用了 ${back.used.tools} 次工具` : ''}`}</small></header>
     <LongText text={slip.task} limit={120} />
     {slip.memories.length > 0 && <p className="chat-delegate-note">带上的记忆：{slip.memories.join('、')}</p>}
     {slip.refused && <p className="chat-delegate-back" data-failed>{slip.refused}</p>}
