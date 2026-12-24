@@ -49,7 +49,7 @@ export const levelSevenGuide: SessionGuidedLevel = {
       steps: [
         { id: 'new', text: '到“会话”新建一个会话', hint: '', go: 'sessions', help: { does: 'create' }, done: now => now.archives.length > 0 },
         { id: 'trial', text: '用这封信跑一次', hint: '点“使用示例文字”，选糖糖那封。', go: 'sessions', trial: { key: NOTICE, letter: SKILLS_INPUTS.notice } },
-        { id: 'context', text: '看看她收到了什么', hint: '打开“上下文”：里面没有任何一份手册。', go: 'sessions', look: 'context' },
+        { id: 'context', text: '看看她收到了什么', hint: '看右边的“上下文”：里面没有任何一份手册。', go: 'sessions', look: 'context', bubble: { at: 'parts', title: '她这次收到的全在这里', lines: ['系统提示、您的话、工具。没有手册。'] } },
       ],
     },
     {
@@ -60,7 +60,7 @@ export const levelSevenGuide: SessionGuidedLevel = {
         { id: 'add', text: '到“Skill”，预览两份示例，都加入可用列表', hint: '', go: 'skills', help: { does: 'skills' }, done: now => (now.skills ?? 0) >= 2 },
         { id: 'wire', text: '把清单接在系统提示和消息组装中间', hint: '“系统提示”的“文本”→“Skill 清单”的“系统提示”；勾上“更换已有连接”，把“消息组装”的“系统提示”改接“Skill 清单”的“系统提示”。', go: 'kernel', wire: [SKILL_LIST_NODE, MAIN_SYSTEM] },
         { id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '这封信只问她有哪些 Skill、该用哪一份，先不动手写。', go: 'sessions', help: { does: 'run', fresh: true, letter: SKILLS_INPUTS.list }, trouble: ROUND_COPY[1].help, done: now => practisedByAll(now, 1) },
-        { id: 'context', text: '看“上下文”里的“Skill 清单”，找找有没有正文', hint: '只有名称和用途。', go: 'sessions', look: 'context' },
+        { id: 'context', text: '看“上下文”里的“Skill 清单”，找找有没有正文', hint: '只有名称和用途。', go: 'sessions', look: 'context', bubble: { at: 'skillList', title: '清单里只有两样', lines: ['每份手册一行：叫什么，什么时候用。', '点开看看，没有正文。'] } },
       ],
     },
     {
@@ -72,7 +72,7 @@ export const levelSevenGuide: SessionGuidedLevel = {
         { id: 'declare', text: '在“工具定义：read_skill”里点“填入示例”，再点“保存工具定义”', hint: '', go: 'kernel', help: { does: 'declare', tool: 'read_skill' }, done: now => !!now.solution && !!readSkillDeclaration(now.solution) },
         { id: 'enable', text: '勾上“在执行工具里勾上 read_skill”', hint: '', go: 'kernel', help: { does: 'enable', tools: ['read_skill'] }, done: now => !!now.solution && readSkillEnabled(now.solution) },
         { id: 'run', text: '回“会话”，用示例文字跑一次', hint: '还是糖糖那封。', go: 'sessions', help: { does: 'run', letter: SKILLS_INPUTS.notice }, trouble: ROUND_COPY[2].help, done: now => practisedByAll(now, 2) },
-        { id: 'browse', text: '在“上下文”里一次一次往后翻，找到正文从哪一次进来', hint: '', go: 'sessions', look: 'browse' },
+        { id: 'browse', text: '在“上下文”里一次一次往后翻，找到正文从哪一次进来', hint: '', go: 'sessions', look: 'browse', bubble: { at: 'turns', title: '找“Skill 正文”那一行', lines: ['她读过手册以后，才多出这一行。'], needs: 'turned', first: '点“上一次”，翻回她还没读手册的那次。' } },
         { id: 'compare', text: '和导入那次比一比', hint: '点“对照”：导入那次的告示，和这次照手册格式写的告示。', go: 'sessions', look: 'compare' },
       ],
     },

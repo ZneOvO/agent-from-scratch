@@ -10,7 +10,7 @@ import { completedRuns } from '../../../../../../packages/levels/src/session-lev
 import { onlyRun } from '../../../../../../packages/levels/src/skills-level';
 import { crossEditsDenied, mergedGuardedFiles, ranTogether, splitMerged, SUBAGENTS_INPUTS, SUBAGENTS_PROMPT } from '../../../../../../packages/levels/src/subagents-level';
 import type { SessionGuidedLevel, SessionGuideNow, SessionRunRef, SessionWireTarget } from '../guide';
-import { lastRun, practisedByAll, tried, trialRun, usedLetter, wireTargets } from '../guide';
+import { lastRun, practisedByAll, previewKey, tried, trialRun, usedLetter, wireTargets } from '../guide';
 import { readerCalls } from '../help';
 import { archiveOf, projectIs, snapshotOf, startedFrom } from '../level-09/records';
 import { ROSTER_WIRING, ROUND_COPY } from './copy';
@@ -105,7 +105,7 @@ export const levelTenGuide: SessionGuidedLevel = {
       steps: [
         { id: 'books', text: '打开一本意见簿看看', hint: '引导里有三本的链接。一本约 6,800 token，她的窗口是 20,000。', look: 'books' },
         { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '可以跳过。', go: 'sessions', help: { does: 'run', fresh: true, letter: BOOKS }, trial: { key: ALONE, letter: BOOKS } },
-        { id: 'context', text: '看看这次发给模型的消息', hint: '看看工作台满到哪了。', go: 'sessions', look: 'context' },
+        { id: 'context', text: '看看这次发给模型的消息', hint: '看看工作台满到哪了。', go: 'sessions', look: 'context', bubble: { at: 'parts', title: '她自己手里有多少', lines: ['意见簿都在“工具结果”里，看看占了几成。'] } },
       ],
     },
     {
@@ -139,7 +139,7 @@ export const levelTenGuide: SessionGuidedLevel = {
           saidNow: now => { const run = found(now, lastRun(now, together)); return run ? togetherRunSaid(run.report, found(now, lastRun(now, (archive, runId) => hired(archive, runId) && !together(archive, runId)))?.report ?? null) : null; },
           done: now => practisedByAll(now, 2),
         },
-        { id: 'timeline', text: '看看时间线', hint: '几条横线是不是叠在一起。', go: 'sessions', look: 'timeline' },
+        { id: 'timeline', text: '看看时间线', hint: '几条横线是不是叠在一起。', go: 'sessions', look: 'timeline', bubble: { at: 'timeline', title: '几个帮手，各干了多久', lines: ['横线上下叠着，就是同时在干。', '点名字，能看这个帮手做了什么。'] } },
         { id: 'compare', text: '和任务 1 那次比一比', hint: '点“对照”：两次的时间线，各用了多久。', go: 'sessions', look: 'compare' },
       ],
     },
@@ -175,7 +175,7 @@ export const levelTenGuide: SessionGuidedLevel = {
           said: '两个帮手在各自的副本里都改对了自己那处。「修周报的」照来信那句，顺手也改了保管费合计，改法不一样，也对。「修保管费的」先交回，合进来了；「修周报的」交回时，src/fees.py 的同一段两边都改了，平台不知道听谁的，这叫合并冲突。一个帮手的改动要么全合、要么全不合，它改对的 src/report.py 也没合进来，她跑测试还有一条没过。冲突只演示，不考：这关的办法是让钥匙别重叠。',
         },
         { id: 'cards', text: '到“帮手”页点“填入示例”，保存两张改程序的卡', hint: '「修保管费的」只许改 src/fees.py；「修周报的」只许改 src/report.py，改之前先问您。', go: 'helpers', help: { does: 'helpers' }, done: fixerCards },
-        { id: 'preview', text: '点“预演”：「修保管费的」改 src/report.py', hint: '她的门禁放行，帮手的门禁不放行，最后是拒绝。', go: 'helpers', look: 'preview' },
+        { id: 'preview', text: '点“预演”：「修保管费的」改 src/report.py', hint: '她的门禁放行，帮手的门禁不放行，最后是拒绝。', go: 'helpers', look: 'preview', tries: [previewKey('edit_file', 'src/report.py', { name: '修保管费的' })] },
         {
           id: 'run', text: '把项目恢复成底稿三，新建一个会话，用示例文字跑一次', hint: '「修周报的」来问时，您来定。', go: 'sessions', letter: SPLIT, help: { does: 'run', fresh: true, letter: SPLIT }, trouble: ROUND_COPY[4].help,
           troubleNow: now => { const run = found(now, lastRun(now, (archive, runId) => usedLetter(archive, runId, SPLIT))); return run ? splitTrouble(run.archive, run.report) : null; },

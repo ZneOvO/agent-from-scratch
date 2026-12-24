@@ -8,7 +8,7 @@ import { sessionControlDefinition } from '../../../../../packages/levels/src/ses
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
 import { skillsDefinition } from '../../../../../packages/levels/src/skills-level';
 import { subagentsDefinition } from '../../../../../packages/levels/src/subagents-level';
-import { advanceDue, advancedRound, firstTaskOfRound, nextSessionTask, sessionGuideProgress, sessionGuideView, sessionTaskCount, sessionTaskName, wiredUp, withSessionGuide } from './guide';
+import { advanceDue, advancedRound, firstTaskOfRound, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sessionTaskCount, sessionTaskName, wiredUp, withSessionGuide } from './guide';
 import type { SessionGuidedLevel, SessionGuideNow } from './guide';
 import { levelFiveGuide } from './level-05/tasks';
 import { levelSixGuide } from './level-06/tasks';
@@ -16,6 +16,7 @@ import { levelSevenGuide } from './level-07/tasks';
 import { levelEightGuide } from './level-08/tasks';
 import { levelNineGuide } from './level-09/tasks';
 import { levelTenGuide } from './level-10/tasks';
+import { levelElevenGuide } from './level-11/tasks';
 
 const LEVELS: [SessionGuidedLevel, SessionLevelDefinition][] = [[levelFiveGuide, sessionControlDefinition], [levelSixGuide, contextManagementDefinition], [levelSevenGuide, skillsDefinition], [levelEightGuide, memoryDefinition], [levelNineGuide, codingDefinition], [levelTenGuide, subagentsDefinition]];
 /** 一个主题、还没有会话：后端的判定一个都不成立，只看引导自己的规则。 */
@@ -55,7 +56,7 @@ it('导入是第一个任务：页面上叫“导入”，后面从任务 1 数�
 
 it('先跑一次：跑过或者跳过就打勾；跑过才说那句一定成立的话，跳过不说', () => {
   expect(current(1, now())).toBe('trial');
-  expect(current(1, now({ trials: { try: { skipped: true } } }))).toBe('done');
+  expect(current(1, now({ trials: { try: { skipped: true } } }))).toBe('look');
   expect(view(1, now({ trials: { try: { skipped: true } } })).seen).toBeNull();
   expect(view(1, now({ trials: { try: { runId: 'r1', text: '告示' } } })).seen).toBe('递给她的东西里没有手册。');
 });
@@ -78,6 +79,28 @@ it('照记录写的提示优先，算不出来还用原来的；可以跳过的�
   expect(view(2, now({ skipped: ['x'] })).steps.find(item => item.step.id === 'run')?.hint).toBe('照记录写的');
   expect(current(2, now({ passed: true }))).toBe('maybe');
   expect(current(2, now({ passed: true, skipped: ['maybe'] }))).toBe('done');
+});
+
+it('条件到了，要看的还没看，不算做完；看过了才完成；跳过的也算做到', () => {
+  const ran = { trials: { try: { skipped: true } } } as const;
+  expect(view(1, now(ran))).toMatchObject({ complete: false, at: 1 });
+  expect(view(1, now({ ...ran, looked: ['context'] }))).toMatchObject({ complete: true, at: -1 });
+  // 接线那几步，条件到了跟着打勾：接法和规则认的不一样，可真的跑出了效果。
+  expect(view(3, now({ passed: true, finished: true })).complete).toBe(true);
+  const odd: SessionGuidedLevel = { ...level, tasks: [{ ...level.tasks[1]!, complete: value => value.passed, steps: [level.tasks[1]!.steps[0]!, { id: 'word', text: '只写字', hint: '' }, { id: 'look', text: '看', hint: '', look: 'compare' }] }], repairs: [] };
+  const wrong = now({ passed: true, pending: [{ nodeId: 'list', kind: 'input', port: 'system' }] }), steps = (situation: SessionGuideNow) => sessionGuideView(odd, { task: 1, looked: [], skipped: [], finished: false }, situation).steps.map(item => item.done);
+  expect(steps(wrong)).toEqual([true, true, false]); expect(steps({ ...wrong, passed: false })).toEqual([false, false, false]);
+});
+
+it('做完过的任务不退回：以后动了线、换了会话，勾都留着，也不插补救的步骤', () => {
+  const broken = now({ pending: [{ nodeId: 'list', kind: 'input', port: 'system' }] }), did = (task: number) => sessionGuideView(level, { task, looked: [], skipped: [], did: true, finished: false }, broken);
+  expect(did(2)).toMatchObject({ complete: true, at: -1 }); expect(did(3)).toMatchObject({ complete: true, at: -1 }); expect(did(3).steps).toHaveLength(1);
+});
+
+it('预演要试的几件都试过才打勾，别的件不算', () => {
+  const step = { id: 'preview', text: '', hint: '', look: 'preview', tries: [previewKey('edit_file', 'a.py'), previewKey('edit_file', 'b.py', { name: '读信的', unattended: true })] } as const;
+  const one: SessionGuidedLevel = { levelId: 'one', repairs: [], tasks: [{ ...level.tasks[2]!, complete: () => true, steps: [step] }] }, done = (tried: readonly string[]) => sessionGuideView(one, { task: 1, looked: ['preview'], skipped: [], finished: false }, now({ looked: ['preview'], tried })).complete;
+  expect(done([])).toBe(false); expect(done(['edit_file a.py', '读信的：edit_file b.py'])).toBe(false); expect(done(['edit_file a.py', '读信的：edit_file b.py，没人在旁边'])).toBe(true);
 });
 
 it('问题清单：看任务进度出现和划掉，做中途冒出来的看这一步打没打勾', () => {
@@ -104,6 +127,9 @@ it('进度：没有、坏了或者落在方案轮次前面，都从这一轮的�
   const saved = withSessionGuide({ other: 1 } as JsonObject, { task: 2, looked: ['context', 'compare'], skipped: ['maybe'], finished: false });
   expect(saved.other).toBe(1);
   expect(sessionGuideProgress(saved, level, 1)).toEqual({ task: 2, looked: ['context', 'compare'], skipped: ['maybe'], finished: false });
+  // 做完过、预演过的也记着，换任务就清掉。
+  const done = { task: 2, looked: [], skipped: [], tried: ['edit_file a.py'], did: true as const, finished: false };
+  expect(sessionGuideProgress(withSessionGuide({}, done), level, 1)).toEqual(done); expect(nextSessionTask(done)).toEqual({ task: 3, looked: [], skipped: [], finished: false });
   expect(nextSessionTask({ task: 2, looked: ['context'], skipped: ['maybe'], finished: false })).toEqual({ task: 3, looked: [], skipped: [], finished: false });
 });
 
@@ -137,6 +163,18 @@ it('六关的步骤：标识不重复，一步只认一种打勾方式，导入�
     }
     for (const repair of guide.repairs) expect(repair.from).toBeLessThanOrEqual(guide.tasks.length);
   }
+});
+
+it('看的步骤：第六到第十一关一共 48 步，点“看完了”的写了气泡，预演的写了要试哪几件，别的是窗口和点一下（细案甲附录二）', () => {
+  const later = [...LEVELS.slice(1).map(([guide]) => guide), levelElevenGuide], looks = later.flatMap(guide => guide.tasks.flatMap(task => task.steps.filter(step => step.look)));
+  const windows = new Set(['compare', 'books', 'replay', 'verdict', 'opening', 'notebook']);
+  expect(looks).toHaveLength(48);
+  expect([looks.filter(step => step.bubble).length, looks.filter(step => windows.has(step.look!)).length, looks.filter(step => step.tries || step.look === 'group' || step.look === 'overfit').length]).toEqual([19, 23, 6]);
+  for (const step of looks) expect([step.bubble, step.tries, windows.has(step.look!), step.look === 'group' || step.look === 'overfit'].filter(Boolean), step.id).toHaveLength(1);
+  // 还不能点“看完了”的，要写先做什么。
+  for (const step of looks) expect(Boolean(step.bubble?.needs), step.id).toBe(Boolean(step.bubble?.first));
+  // 第五关不用“看完了”。
+  expect(levelFiveGuide.tasks.flatMap(task => task.steps).some(step => step.bubble)).toBe(false);
 });
 
 it('最后一个任务都由页面判断：评测通过、收好信；有对照的任务两栏都有栏头', () => {
