@@ -110,10 +110,13 @@ export function withCompactionOptions<T extends AnySolution>(solution: T, option
   if (!split) throw new Error('方案里还没有接好的压缩那一串。');
   split.config = ContextSplitConfig.parse({ keepRecentTokens: options.keepRecentTokens, keepUserMessages: options.keepUserMessages, instructions: options.instructions }); return next;
 }
-/** 主流程里接了“检查用量”的话，它的阈值是百分之几。没接进主流程就是 null：不会自动压缩。 */
+/** 主流程里接了“检查用量”的话，它的阈值是百分之几。没接进主流程、“超过”没通到“划分历史”就是 null：不会自动压缩。 */
 export function automaticThreshold(solution: AnySolution): number | null {
   const flow = solution.agents[0]?.flow; if (!flow) return null;
+  const kinds = new Map(flow.nodes.map(node => [node.id, node.kind])), next = (from: string, exit: string) => flow.edges.find(edge => edge.from === from && edge.exit === exit)?.to;
+  /** 从“超过”出去，不拐弯地走得到“划分历史”。接到别处的，超过了也不会压缩。 */
+  const compacts = (check: string) => { const seen = new Set<string>(); for (let id = next(check, 'over'); id && !seen.has(id); id = next(id, 'next')) { if (kinds.get(id) === 'context.split') return true; seen.add(id); } return false; };
   // 起点是“检查用量”、出口还没接，也不算接进了主流程。
-  const main = reachableNodes(flow), percent = flow.nodes.find(node => node.kind === 'context.check' && main.has(node.id) && flow.edges.some(edge => edge.from === node.id && edge.exit === 'over'))?.config.thresholdPercent;
+  const main = reachableNodes(flow), percent = flow.nodes.find(node => node.kind === 'context.check' && main.has(node.id) && compacts(node.id))?.config.thresholdPercent;
   return typeof percent === 'number' ? percent : null;
 }
