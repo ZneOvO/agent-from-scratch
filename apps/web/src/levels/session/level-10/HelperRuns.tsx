@@ -66,7 +66,7 @@ function HelperMessages({ archive, row }: { archive: SessionArchive; row: Timeli
     <DelegateSlipView slip={{ helper: run.helper, task: run.task, memories: run.memories }} />
     {requests.map((item, index) => { const messages = capturedRequestMessages(helperRequestContent(item)); return <LazyDetails key={item.envelope.payload.envelopeId} title={`第 ${index + 1} 次叫它，递过去的东西`}>{() => messages ? <BlockList messages={messages} rules={{}} label={`第 ${index + 1} 次递给${row.name}的`} /> : <p>这一次递过去的东西读不出来了。</p>}</LazyDetails>; })}
     {!requests.length && <p>这个帮手还没叫过模型。</p>}
-    {returned ? <DelegateReturnView value={returned} /> : <p>{run.reason ? `${HELPER_STATUS_LABEL[run.status]}：${run.reason}` : HELPER_STATUS_LABEL[run.status]}</p>}
+    {returned ? <DelegateReturnView value={returned} /> : <p>{run.reason ? `${row.statusLabel}：${run.reason}` : row.statusLabel}</p>}
   </section>;
 }
 

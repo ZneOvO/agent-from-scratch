@@ -1201,7 +1201,7 @@ export class MemoryRuntimeService implements RuntimeService {
     const reason = new RuntimeFault(detail ?? diagnostic('RUN_ENDED', 'Run has ended.', 'cancellation'));
     // 停止向下传递：没交回的帮手一起停，排队的不再开始。记录里写“被停下”；停下以后才回来的结果不再交给她。
     for (const helper of run.helpers) if (helper.record.status === 'queued' || helper.record.status === 'running') {
-      helper.record.status = 'stopped'; helper.record.endedAt = run.endedAt;
+      helper.record.status = 'stopped'; helper.record.endedAt = this.elapsed(run);
       if (helper.clock.timer) clearTimeout(helper.clock.timer);
       // 停下以后才交回的不合并：副本丢掉。正在合的那一个照它合完的样子记。
       if (helper.tool !== HELPER_MERGE) this.dropCopy(run, helper);

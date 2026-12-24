@@ -157,6 +157,20 @@ describe('会话页上的帮手', () => {
     ]);
     expect(timeline.rows[2]!.bars[0]).toMatchObject({ kind: 'queued', start: 1000, end: 3000 });
   });
+  it('点了停止、出了错：帮手算到这次运行结束为止，一共多少秒还是对的', () => {
+    // 以前存下的，停下的帮手结束时间记成了 1970 年起的毫秒数。
+    const helpers = [helperRun('helper-a', '读书的', { status: 'stopped', endedAt: Date.parse(at(8000)), result: null }), helperRun('helper-b', '读书的', { status: 'stopped', startedAt: null, endedAt: Date.parse(at(8000)), result: null })];
+    for (const status of ['cancelled', 'failed']) {
+      const timeline = runTimeline({ ...REPORT, status, helpers } as unknown as RunReport)!; expect(timeline.total).toBe(8000); expect(timeline.rows.map(row => [row.end, row.stopped])).toEqual([[8000, status === 'cancelled'], [8000, true], [8000, true]]);
+      expect(timeline.rows[2]!.bars[0]).toEqual({ kind: 'queued', start: 1000, end: 8000, label: '排队' });
+    }
+  });
+  it('刷新断掉的：没有结束时间的算到最后记下的那一刻，不算到下次打开页面', () => {
+    const calls = [call('main', 'model', 0, 900, 'model'), { ...call('main', 'tool', 900, 0, DELEGATE_TOOL), completedAt: null, status: 'sent' }, call('helper-a', 'model', 1000, 2000), { ...call('helper-a', 'tool', 2500, 0), completedAt: null, status: 'sent' }];
+    const report = { ...REPORT, status: 'interrupted', endedAt: at(3_600_000), calls, helpers: [helperRun('helper-a', '读书的', { status: 'running', endedAt: null, result: null }), helperRun('helper-b', '修周报的', { status: 'queued', startedAt: null, endedAt: null, result: null })] } as unknown as RunReport, timeline = runTimeline(report)!;
+    expect(timeline.total).toBe(2500); expect(timeline.rows.map(row => [row.statusLabel, row.end])).toEqual([['', 2500], ['停在半路', 2500], ['没开始', 2500]]);
+    expect(timeline.rows.flatMap(row => row.bars.map(bar => [bar.kind, bar.start, bar.end]))).toEqual([['model', 0, 900], ['tool', 900, 2500], ['model', 1000, 2000], ['tool', 2500, 2500], ['queued', 1000, 2500]]);
+  });
   it('次数条：她和每个帮手分开记，最后 2 次留给她', () => {
     expect(runBudget(REPORT, { maxModelCalls: 12, maxToolCalls: 20 })).toMatchObject({ limit: 12, toolLimit: 20, reserved: 2, usedModelCalls: 5, usedToolCalls: 2, segments: [{ name: '她', modelCalls: 2, toolCalls: 1 }, { name: '「读书的」', modelCalls: 2, toolCalls: 1 }, { name: '「读书的」第 2 次', modelCalls: 1, toolCalls: 0 }] });
   });
