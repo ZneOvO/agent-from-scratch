@@ -22,3 +22,8 @@ it('跑完以后，用上的卡都写“已执行”，只给数据的也算：�
   expect(graph.nodes.map(node => node.id).filter(id => !done.includes(id)).sort()).toEqual(['past', 'round-append-answer', 'round-append-tool']); for (const id of ['definitions', 'session-load', 'system', 'compose', 'current', 'round']) expect(done).toContain(id);
   const lit = graph.edges.filter(edge => lights.controlEdges.includes(edge.id)).map(edge => `${edge.from.nodeId}.${edge.from.port}`); expect(lit).toEqual(expect.arrayContaining(['tool.next', 'predicate.true', 'predicate.false', 'session-read-tool.empty', 'session-next.empty'])); expect(lit).not.toContain('session-read-tool.take'); expect(lit).not.toContain('session-next.task');
 }, 20_000);
+it('线接错了才断的：引擎记成“中断”，停在哪一张，那张照样是“执行失败”；自己点停止的不算', () => {
+  const solution = sessionSolution(2), broken = { code: 'SESSION_GROUP_INVALID', message: '没收到工具结果', source: 'protocol' as const, severity: 'error' as const, path: [], retryable: false, nodeId: 'session-save-tool' };
+  const run = (status: 'interrupted' | 'cancelled') => sessionRuntime(solution, [], { scope: { workspaceId: 'w', documentId: 'd', sessionId: 's', methodId: 'm' }, runId: 'r', status, events: [], diagnostics: [broken] }).nodes['session-save-tool']?.state;
+  expect(run('interrupted')).toBe('failed'); expect(run('cancelled')).not.toBe('failed');
+});

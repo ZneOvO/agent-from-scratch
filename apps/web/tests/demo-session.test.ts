@@ -6,6 +6,7 @@ import type { SessionDeliverySelection, SolutionSpec } from '@agent-learning/con
 import { parseSessionArtifact, compareSessionArtifacts } from '../../../packages/levels/src/session-artifact';
 import { sessionControlDefinition, sessionControlLevel, sessionRoundInput, sessionRoundReference } from '../../../packages/levels/src/session-control';
 import type { SessionRound } from '../../../packages/levels/src/session-control';
+import { SESSION_LEVELS } from '../../../packages/levels/src/session-levels';
 import { demoArtifact } from '../src/demo/script';
 import { exactSolution } from '../src/levels/session/presentation';
 import { CanvasWorkspaceStore } from '../src/workspace/canvas-store';
@@ -28,6 +29,16 @@ describe('演示回放：第五关', () => {
       if (exercise.ok && final.ok) expect(compareSessionArtifacts(exercise.value, final.value)).toEqual([]);
     }
   });
+
+  it('直接打开第五到十一关的演示：工牌都是第三关定的那句，写着员工现在的名字，不是“网页阅读助手”', async () => {
+    const h = demoBackend(); cleanup.push(() => h.close()); vi.stubGlobal('fetch', h.transport);
+    const workspace = new IndexedWorkspace(crypto.randomUUID()), stores = { store: workspace, canvasStore: new CanvasWorkspaceStore(crypto.randomUUID()) }; cleanup.push(() => workspace.close());
+    await (await workspace.db).put('workspaceIdentity', { key: 'primary', workspaceId: demoWorkspace });
+    for (const definition of SESSION_LEVELS) {
+      const texts = exactSolution(await sessionLevelDraft(definition, stores, true, '小紫')).agents[0]!.flow.nodes.filter(node => node.kind === 'system.prompt').map(node => String(node.config.text));
+      expect(texts, definition.level.id).toContain('你叫小紫，在 AI 驿站接待客人，回答寄信的问题。'); expect(texts.join(), definition.level.id).not.toContain('网页阅读助手');
+    }
+  }, 60_000);
 
   it('五轮练习走完，A、B 两个会话交付的作品通过评测', async () => {
     // 模型回复稍微慢一点，第四轮的补充才来得及在运行中途送到。

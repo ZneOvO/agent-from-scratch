@@ -168,7 +168,7 @@
 .component-status small { margin-left:auto; font-size:15px; }
 /* 做事的标题区和状态条带一点执行线的紫，字还是深色。 */
 .assembly-act .component-heading { background:color-mix(in srgb,var(--tone-control) 17%,var(--bg-surface)); }
-.assembly-act .component-caption:not(.component-note) { color:color-mix(in srgb,var(--ink) 78%,var(--bg-surface)); }
+.assembly-act .component-caption:not(.component-note,.component-alarm) { color:color-mix(in srgb,var(--ink) 78%,var(--bg-surface)); }
 .assembly-act .component-status { border-top-color:color-mix(in srgb,var(--tone-control) 22%,var(--bg-surface)); background:color-mix(in srgb,var(--tone-control) 7%,var(--bg-surface)); }
 /* 纸上的状态条往里收一点，不盖住外面那条边。 */
 .assembly-data .component-heading { background:transparent; }
@@ -206,7 +206,7 @@
 /* 更新到了：本轮新增上下文跟着闪一下，底下的条数一起变。 */
 .canvas-node[data-updating=true] .component-assembly.assembly-data { --paper-rim:var(--tone-result); --paper-rim-width:3px; --paper-halo:color-mix(in srgb,var(--tone-result) 34%,transparent); --paper-halo-width:20px; }
 .canvas-node[data-updating=true] .component-status { color:var(--tone-result-ink); background:var(--tone-result-soft); font-weight:650; }
-/* 矮一点的卡没有状态条，出了接线的问题看边框。 */
+/* 矮一点的卡没有状态条，出了接线的问题看边框，名字下面写一行。 */
 .canvas-node[data-diagnostic=true]:not([data-state=failed]) .component-assembly[data-slim=true] { border-color:var(--warning); }
 .teaching-canvas[data-decoration=true] .canvas-node:is([data-state=running],[data-state=receiving]) .component-status-dot { animation:runtime-breathe 1.5s ease-in-out infinite alternate; background:currentColor; }
 @keyframes runtime-breathe { from { opacity:.45; } to { opacity:1; } }

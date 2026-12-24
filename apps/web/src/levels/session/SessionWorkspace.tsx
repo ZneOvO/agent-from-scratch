@@ -836,7 +836,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const stuck = gap && { loose: gap.loose.map(item => ({ id: item.nodeId, name: cardName(item.nodeId, item.kind), ports: item.ports.map(port => portName(item.kind, port)).join('、') })), missing: gap.missing.map(componentTitle), next: gap.next !== null, lit, light: () => { setTab('kernel'); setLitStep(lit ? null : guideStep!.id); }, locate: (nodeId: string) => { setTab('kernel'); setLocation({ nodeId }); } };
   const shownRun = observation && run && observation.trace.runId === run.connection.runId && sameConfiguration ? observation : undefined;
   const runtime = useMemo(() => !wiringPage || !shownRun || !run || !compilation?.ok ? undefined : sessionRuntime(exactSolution(draft), compilation.sourceMap.entries, {
-    scope: { workspaceId: state.workspaceId, documentId: props.level.id, sessionId: run.connection.agentSessionId, methodId: run.connection.configurationFingerprint }, runId: shownRun.trace.runId, status: shownRun.report?.status ?? 'running', source: shownRun.source ?? 'live',
+    scope: { workspaceId: state.workspaceId, documentId: props.level.id, sessionId: run.connection.agentSessionId, methodId: run.connection.configurationFingerprint }, runId: shownRun.trace.runId, status: shownRun.report?.status ?? 'running', diagnostics: shownRun.report?.diagnostics ?? [], source: shownRun.source ?? 'live',
     connection: shownRun.connection === 'stopping' ? 'disconnected' : shownRun.connection ?? 'connected', events: shownRun.trace.events.flatMap(event => { const result = RunEventSchema.safeParse(event); return result.success ? [result.data] : []; }),
   }), [shownRun, compilation, draft.solution]);
   // 点了运行停在会话页：“接线”两个字旁边亮一个点，想看再过去。
