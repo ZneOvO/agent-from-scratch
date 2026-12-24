@@ -71,16 +71,16 @@ export const enableTool = (solution: SolutionSpec, tool: SessionHelpTool): Solut
 
 // ---- 第十关：帮手页和“派活” ----
 
-/** 帮手页“填入示例”再保存。fix：插步“先填回示例”，名字一样的卡换回示例，抢同一个文件的卡删掉。方案里没有名册就原样返回。 */
+/** 帮手页把这个任务用得上的卡补齐。fix：插步“先换回原来的”，名字一样的卡换回示例，抢同一个文件的卡删掉。方案里没地方存帮手卡就原样返回。 */
 export const fillHelpers = (solution: SolutionSpec, examples: readonly HelperCard[], fix = false): SolutionSpec =>
   withRosterSettings(solution, (fix ? withRestoredExamples : withExamples)(rosterPlacement(solution).roster, examples));
-/** “工具定义：派活”点“填入示例”、“保存工具定义”，再勾上。已经写好的定义不动，只勾上。 */
+/** 在“工具定义”里把“派活”加进来。已经写好的用途不动。 */
 export const enableDelegate = (solution: SolutionSpec): SolutionSpec => withDelegateOn(delegateDeclaration(solution) ? solution : withDelegateDeclaration(solution, DELEGATE_DESCRIPTION), true);
-/** 名册上“同时几个”改成最多的 3 个。 */
+/** “同时几个”改成最多的 3 个。 */
 export const fullConcurrency = (solution: SolutionSpec): SolutionSpec => withRosterSettings(solution, { ...rosterPlacement(solution).roster, concurrency: SUBAGENT_LIMITS.maxConcurrency });
-/** 「读书的」的电话次数。没有这张卡是 null。 */
+/** 「读书的」最多叫它几次。没有这张卡是 null。 */
 export const readerCalls = (solution: SolutionSpec): number | null => { const { roster } = rosterPlacement(solution); return roster.helpers[readerIndex(roster, HELPER_EXAMPLES.reader)]?.maxModelCalls ?? null; };
-/** 把「读书的」的电话次数改成几次，保存。没有这张卡就原样返回。 */
+/** 把「读书的」的“最多叫它几次”改掉，保存。没有这张卡就原样返回。 */
 export function withReaderCalls(solution: SolutionSpec, calls: number): SolutionSpec {
   const roster = structuredClone(rosterPlacement(solution).roster), card = roster.helpers[readerIndex(roster, HELPER_EXAMPLES.reader)];
   if (!card) return solution;

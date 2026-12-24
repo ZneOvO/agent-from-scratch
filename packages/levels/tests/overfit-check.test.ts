@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SolutionSpec } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS, codingDefinition, codingReference, COMPACTION_INSTRUCTIONS, contextManagementDefinition, importBuildLoopToSession, memoryDefinition, overfitCheck, overfitSources, overfitSummary, sessionControlDefinition, skillsDefinition, withPermissionSettings } from '../src';
-import { HELPER_EXAMPLES, withDelegateTool, withDelegateToolUse, withRosterSettings, wireRoster } from '../src/roster-settings';
+import { HELPER_EXAMPLES, withDelegateTool, withDelegateToolUse, withRosterSettings } from '../src/roster-settings';
 import { lastRound } from '../src/session-level';
 import type { SessionLevelDefinition } from '../src/session-level';
 import { buildLoopCompletion } from '../../../tests/fixtures/level04/completion';
@@ -44,11 +44,11 @@ describe('写死检查', () => {
   });
 });
 
-/** 第九关参考方案加上帮手名册和两张帮手卡：带进第十一关的样子。 */
+/** 第九关参考方案加上两张帮手卡：带进第十一关的样子。 */
 function carried(): SolutionSpec {
   let solution = importBuildLoopToSession(buildLoopCompletion());
   for (const definition of [sessionControlDefinition, contextManagementDefinition, skillsDefinition, memoryDefinition] as SessionLevelDefinition[]) solution = definition.reference(definition === sessionControlDefinition ? solution : definition.inherits.start(solution), lastRound(definition));
-  solution = withDelegateToolUse(codingReference(codingDefinition.inherits.start(solution), 5)); wireRoster(solution.agents[0]!.flow);
+  solution = withDelegateToolUse(codingReference(codingDefinition.inherits.start(solution), 5));
   return withDelegateTool(withRosterSettings(solution, { helpers: [HELPER_EXAMPLES.fees, { ...HELPER_EXAMPLES.report, badge: `${HELPER_EXAMPLES.report.badge}改动记录照“[文件名] 改了什么”写。` }], concurrency: 2 }), true);
 }
 

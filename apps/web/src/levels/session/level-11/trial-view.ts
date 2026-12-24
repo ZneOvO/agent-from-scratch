@@ -34,7 +34,7 @@ export function noonCard(set: Pick<AnniversarySet, 'noon' | 'noonChangelogLine'>
 
 // ---- 开场 ----
 
-/** 开场四栏的“方案”一栏：系统提示、工具、帮手名册（帮手名字）。由调用的地方从方案里取。 */
+/** 开场四栏的“方案”一栏：系统提示、工具、帮手的名字。由调用的地方从方案里取。 */
 export interface OpeningPlan { systemPrompt: string; tools: readonly string[]; helpers: readonly string[] }
 export interface OpeningColumns {
   title: string;

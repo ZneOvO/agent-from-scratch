@@ -1,16 +1,18 @@
-// 第十关页面上的三样东西：设置里的“派活”工具（还有第九关带来的两组项目工具）、“对照”每边多出来的几块、作品里的分头修程序。
+// 第十关页面上的三样东西：“派活”这个工具怎么加进来、“对照”每边多出来的几块、作品里的分头修程序。
+// 最后一段 SubagentsSettings 是老接线页的工具设置，只有第十一关还在用，换新画布时删掉。
 // 帮手页在 HelpersPanel.tsx，会话页的时间线和次数条在 HelperRuns.tsx，项目页的“副本和合并”在 CopiesView.tsx。
 import { useState } from 'react';
-import { DELEGATE_DECLARATION, DELEGATE_DESCRIPTION, DELEGATE_TOOL } from '@agent-learning/contracts';
+import { DELEGATE_DECLARATION, DELEGATE_DESCRIPTION, DELEGATE_TOOL, helpersText } from '@agent-learning/contracts';
 import type { FlowSpec, HelperRun, NodeSpec, SessionArchive, SolutionSpec, ToolDeclaration } from '@agent-learning/contracts';
 import { projectRequests, testsAfterMerges } from '../../../../../../packages/levels/src/project-run';
 import type { ProjectRequest } from '../../../../../../packages/levels/src/project-run';
-import { delegateToolEnabled, withDelegateTool } from '../../../../../../packages/levels/src/roster-settings';
+import { delegateToolEnabled, rosterPlacement, withDelegateTool } from '../../../../../../packages/levels/src/roster-settings';
 import { SUBAGENTS_PROMPT } from '../../../../../../packages/levels/src/subagents-level';
 import { YEAR_END_MATERIALS, YEAR_END_SLUGS } from '../../../../../../packages/levels/src/year-end';
 import { RawText } from '../../../components/ReadContent';
 import type { SessionGuideNow, SessionRunRef } from '../guide';
 import type { SessionWork } from '../page';
+import type { OfferedTool, ToolOffer } from '../ToolOffers';
 import { outputVersionLabel, sessionOutputs } from '../presentation';
 import { CodingCompareExtra, ProjectToolsSettings } from '../level-09/CodingLesson';
 import { archiveOf, testsLine } from '../level-09/records';
@@ -51,13 +53,23 @@ export function withDelegateOn(source: SolutionSpec, on: boolean): SolutionSpec 
   return written ? withDelegateDeclaration(off, written.function.description ?? '') : off;
 }
 
-/** 设置里的“工具定义：派活”：“填入示例”填好用途，“保存工具定义”存下，再勾上（细案第九节任务 1 第 3 步）。 */
+/** 运行时接在“派活”用途后面的名单（contracts 的 delegateDescription）。只能看，跟着帮手卡变。 */
+const helperList = (solution: SolutionSpec) => ({ title: '发给模型时，后面自动接上', text: helpersText(rosterPlacement(solution).roster.helpers) || '还没有帮手。先到“帮手”页写一张帮手卡。' });
+/** 点一下加进来：工具定义和执行工具一起。加进来以后用途还能改。 */
+const delegateTool: OfferedTool = {
+  name: DELEGATE_TOOL, example: DELEGATE_DECLARATION as ToolDeclaration, read: delegateDeclaration, extra: helperList,
+  ready: solution => !!delegateDeclaration(solution) && delegateToolEnabled(solution),
+  put: (solution, value) => value ? withDelegateOn(withDelegateDeclaration(solution, value.function.description ?? ''), true) : withDelegateTool(solution, false),
+};
+export const DELEGATE_OFFERS: readonly ToolOffer[] = [{ id: 'delegate', how: 'add', from: 1, title: '派活：delegate', about: '她用它把一件活交给一个帮手。有哪些帮手，会自动写在它的说明后面。', tools: [delegateTool] }];
+
+/** 老接线页的“工具定义：派活”：“填入示例”填好用途，“保存工具定义”存下，再勾上。 */
 function DelegateSettings({ solution, disabled, onChange }: { solution: SolutionSpec; disabled: boolean; onChange: Change }) {
   const written = delegateDeclaration(solution), on = !!written && delegateToolEnabled(solution);
   const [description, setDescription] = useState(written?.function.description ?? '');
   return <fieldset className="read-skill-settings" disabled={disabled}>
     <legend>工具定义：派活</legend>
-    <p><strong>{DELEGATE_TOOL}</strong>：把一件活交给帮手名册里的一个帮手。参数：helper（交给谁）、task（派活单）、memories（带上小本子的哪几条，最多 2 条）。{written ? '已保存。' : '还没保存。'}</p>
+    <p><strong>{DELEGATE_TOOL}</strong>：把一件活交给一个帮手。有哪些帮手，会自动写在说明后面。参数：helper（交给谁）、task（派活单）、memories（带上哪几条记忆，最多 2 条）。{written ? '已保存。' : '还没保存。'}</p>
     <label className="field">{DELEGATE_TOOL} 的用途<textarea rows={3} value={description} onChange={event => setDescription(event.target.value)} /></label>
     <div className="actions">
       <button type="button" onClick={() => setDescription(DELEGATE_DESCRIPTION)}>填入示例</button>
@@ -66,7 +78,7 @@ function DelegateSettings({ solution, disabled, onChange }: { solution: Solution
     <label className="compaction-check"><input type="checkbox" checked={on} disabled={!written} onChange={event => { const value = event.target.checked; onChange(current => withDelegateOn(current, value)); }} />在执行工具里勾上“派活”</label>
   </fieldset>;
 }
-/** 第十关的工具设置：第九关带来的两组项目工具照旧能改，再加“派活”。 */
+/** 老接线页的工具设置：两组项目工具，再加“派活”。 */
 export function SubagentsSettings({ solution, disabled, onChange }: { round: number; solution: SolutionSpec; disabled: boolean; onChange: Change }) {
   return <>
     <ProjectToolsSettings round={5} solution={solution} disabled={disabled} onChange={onChange} />

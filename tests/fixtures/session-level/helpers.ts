@@ -1,23 +1,21 @@
-// 只给测试用的会话关卡：第九关的规矩，再加上帮手名册、Tool Use 2.2.0 和“派活”工具。
+// 只给测试用的会话关卡：第九关的规矩，再加上 Tool Use 2.2.0（帮手卡在它的设置里）和“派活”工具。
 // 第十关的关卡定义是第 4 步的事；这一关只用来证明页面控制、存储、引擎和派活工具连起来能跑通、能存好。
 import type { LevelManifest, Roster, SolutionSpec } from '@agent-learning/contracts';
-import { DELEGATE_TOOL, DELEGATE_TOOL_VERSION, ROSTER_COMPONENT, TOOL_USE_DELEGATE_VERSION } from '@agent-learning/contracts';
+import { DELEGATE_TOOL, DELEGATE_TOOL_VERSION, TOOL_USE_DELEGATE_VERSION } from '@agent-learning/contracts';
 import { defineSessionLevel } from '../../../packages/levels/src/session-level';
 import { codingDefinition, codingLevel, codingReference } from '../../../packages/levels/src/coding-level';
-import { withDelegateTool, withDelegateToolUse, withRosterSettings, wireRoster } from '../../../packages/levels/src/roster-settings';
+import { withDelegateTool, withDelegateToolUse, withRosterSettings } from '../../../packages/levels/src/roster-settings';
 import { createSessionLevelPackage } from '../../../packages/levels/server/session-level';
 import type { DeliveryRule } from '../../../packages/evaluation/src/delivery-check';
 
 const ref = (id: string, version = '1.0.0') => ({ id, version });
 const rules: typeof codingDefinition.rules = (round, maxModelCalls, solution, budgetPolicy) => {
   const base = codingDefinition.rules(round, maxModelCalls, solution, budgetPolicy);
-  return { ...base, availableCapabilities: [...base.availableCapabilities, ref('tools.execute', TOOL_USE_DELEGATE_VERSION), ref(ROSTER_COMPONENT.kind, ROSTER_COMPONENT.version)], allowedTools: [...base.allowedTools ?? [], ref(DELEGATE_TOOL, DELEGATE_TOOL_VERSION)] };
+  return { ...base, availableCapabilities: [...base.availableCapabilities, ref('tools.execute', TOOL_USE_DELEGATE_VERSION)], allowedTools: [...base.allowedTools ?? [], ref(DELEGATE_TOOL, DELEGATE_TOOL_VERSION)] };
 };
-/** 第九关走到第 round 轮的方案，换上 Tool Use 2.2.0、接好帮手名册、勾上“派活”，名册是 roster。 */
+/** 第九关走到第 round 轮的方案，换上 Tool Use 2.2.0、加上“派活”，帮手是 roster。 */
 export function withHelpers(passed: SolutionSpec, roster: Roster): SolutionSpec {
-  const next = withDelegateTool(withDelegateToolUse(passed), true);
-  wireRoster(next.agents[0]!.flow);
-  return withRosterSettings(next, roster);
+  return withRosterSettings(withDelegateTool(withDelegateToolUse(passed), true), roster);
 }
 const level: LevelManifest = {
   ...structuredClone(codingLevel), id: 'test-helpers', title: '测试关：帮手', prerequisites: ['coding-permissions'],

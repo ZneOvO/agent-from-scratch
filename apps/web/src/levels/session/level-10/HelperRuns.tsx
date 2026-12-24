@@ -27,7 +27,7 @@ export function DelegateSlipView({ slip }: { slip: DelegateArguments }) {
 /** 她收到的工具结果是帮手交回的：办完 / 没办成和原因。 */
 export function DelegateReturnView({ value }: { value: DelegateReturn }) {
   return <div className="delegate-return" data-done={value.done} role="group" aria-label={`「${value.helper}」交回：${value.done ? '办完' : '没办成'}`}>
-    <p className="delegate-slip-head"><strong>「{value.helper}」交回 · {value.done ? '办完' : '没办成'}</strong>{value.used && <span className="delegate-slip-note"> · 用了 {value.used.calls} 次电话、{value.used.tools} 次工具</span>}</p>
+    <p className="delegate-slip-head"><strong>「{value.helper}」交回 · {value.done ? '办完' : '没办成'}</strong>{value.used && <span className="delegate-slip-note"> · 叫模型 {value.used.calls} 次、用工具 {value.used.tools} 次</span>}</p>
     {value.done ? <RawText text={value.text} label="交回原文" /> : <p>原因：{value.text}</p>}
     {!value.done && value.did.length > 0 && <p className="delegate-slip-note">做过：{value.did.join('；')}</p>}
     {value.done && value.merge !== null && <p className="delegate-slip-note">改了：{value.changed.length ? value.changed.join('、') : '没改文件'} · 合并：{value.merge}</p>}
@@ -38,13 +38,13 @@ export function DelegateReturnView({ value }: { value: DelegateReturn }) {
 export function LiveHelpers({ events }: { events: readonly DisplayEvent[] }) {
   const helpers = useMemo(() => liveHelpers(events), [events]);
   if (!helpers.length) return null;
-  return <ul className="helper-live" aria-label="帮手现在在干什么">{helpers.map(run => <li key={run.agentId} data-status={run.status}>帮手「{run.helper}」{HELPER_STATUS_LABEL[run.status]} · 用了 {run.usedModelCalls} / {run.maxModelCalls} 次电话、{run.usedToolCalls} 次工具{run.reason ? ` · ${run.reason}` : ''}</li>)}</ul>;
+  return <ul className="helper-live" aria-label="帮手现在在干什么">{helpers.map(run => <li key={run.agentId} data-status={run.status}>帮手「{run.helper}」{HELPER_STATUS_LABEL[run.status]} · 叫模型 {run.usedModelCalls} / {run.maxModelCalls} 次、用工具 {run.usedToolCalls} 次{run.reason ? ` · ${run.reason}` : ''}</li>)}</ul>;
 }
 
 function Timeline({ timeline, onOpen }: { timeline: RunTimeline; onOpen(id: string): void }) {
   return <section aria-label="时间线" data-look="timeline">
     <h4>时间线</h4>
-    <p className="helper-legend"><span data-kind="model" />打电话<span data-kind="tool" />用工具<span data-kind="queued" />排队<span className="helper-cross">✕</span>被停下<span className="helper-legend-total">一共 {seconds(timeline.total)}</span></p>
+    <p className="helper-legend"><span data-kind="model" />叫模型<span data-kind="tool" />用工具<span data-kind="queued" />排队<span className="helper-cross">✕</span>被停下<span className="helper-legend-total">一共 {seconds(timeline.total)}</span></p>
     <ol className="helper-timeline">{timeline.rows.map((row, index) => <TimelineLine key={row.id} row={row} index={index} total={timeline.total} onOpen={() => onOpen(row.id)} />)}</ol>
   </section>;
 }
@@ -58,7 +58,7 @@ function TimelineLine({ row, index, total, onOpen }: { row: TimelineRow; index: 
   </li>;
 }
 
-/** 点了时间线上帮手那一行：它的派活单、交回的话、每次打电话发出去的消息。 */
+/** 点了时间线上帮手那一行：它的派活单、交回的话、每次叫模型递过去的消息。 */
 function HelperMessages({ archive, row }: { archive: SessionArchive; row: TimelineRow }) {
   const run = row.run!, requests = helperRequests(archive, run.agentId), returned = run.result ? delegateReturn(run.result) : null;
   return <section className="helper-messages" aria-label={`${row.name}的消息`}>
@@ -75,12 +75,12 @@ function Budget({ archive, runId, report }: { archive: SessionArchive; runId: st
   const total = Math.max(budget.limit ?? 0, budget.usedModelCalls, 1);
   return <section aria-label="次数条">
     <h4>次数条</h4>
-    <div className="helper-budget" role="img" aria-label={`一共 ${budget.limit ?? '?'} 次电话，用了 ${budget.usedModelCalls} 次`}>
+    <div className="helper-budget" role="img" aria-label={`一共能叫模型 ${budget.limit ?? '?'} 次，用了 ${budget.usedModelCalls} 次`}>
       {budget.segments.map((segment, index) => segment.modelCalls > 0 && <i key={segment.id} data-person={index} style={{ width: percent(segment.modelCalls, total) }} title={`${segment.name}：${segment.modelCalls} 次`} />)}
       {budget.limit !== null && budget.limit >= budget.reserved && <span className="helper-budget-reserved" style={{ width: percent(budget.reserved, total) }}>留给她</span>}
     </div>
-    <ul className="helper-budget-legend">{budget.segments.map((segment, index) => <li key={segment.id} data-person={index}><i />{segment.name}：{segment.modelCalls} 次电话、{segment.toolCalls} 次工具</li>)}</ul>
-    <p className="delegate-slip-note">{budget.limit === null ? '' : `这趟一共最多 ${budget.limit} 次电话${budget.toolLimit === null ? '' : `、${budget.toolLimit} 次工具`}，她和帮手都从这里扣。`}最后 {budget.reserved} 次电话留给她收尾，帮手用不了。</p>
+    <ul className="helper-budget-legend">{budget.segments.map((segment, index) => <li key={segment.id} data-person={index}><i />{segment.name}：叫模型 {segment.modelCalls} 次、用工具 {segment.toolCalls} 次</li>)}</ul>
+    <p className="delegate-slip-note">{budget.limit === null ? '' : `这次运行一共最多叫模型 ${budget.limit} 次${budget.toolLimit === null ? '' : `、用工具 ${budget.toolLimit} 次`}，她和帮手都从这里扣。`}最后 {budget.reserved} 次留给她收尾，帮手用不了。</p>
   </section>;
 }
 
@@ -88,8 +88,8 @@ function Workbench({ archive, report }: { archive: SessionArchive; report: Param
   const rows = useMemo(() => runWorkbench(archive, report, runLimits(archive, report.runId)?.contextWindowTokens ?? null), [archive, report]);
   return <section aria-label="各人的上下文">
     <h4>各人的上下文</h4>
-    <table className="helper-workbench"><thead><tr><th>谁</th><th>一次电话最多带了</th><th>窗口</th></tr></thead><tbody>{rows.map((row, index) => <tr key={row.id} data-person={index}><th scope="row">{row.name}</th><td>{row.maxInputTokens === null ? '没记下' : `${thousands(row.maxInputTokens)} token`}{row.maxInputTokens !== null && row.windowTokens && <span className="helper-meter"><i style={{ width: percent(row.maxInputTokens, row.windowTokens) }} /></span>}</td><td>{row.windowTokens === null ? '—' : `${thousands(row.windowTokens)} token`}</td></tr>)}</tbody></table>
-    <p className="delegate-slip-note">每个帮手的工作台单独算，放不下就停，交回“没办成：工作台放不下”。</p>
+    <table className="helper-workbench"><thead><tr><th>谁</th><th>一次最多递了</th><th>窗口</th></tr></thead><tbody>{rows.map((row, index) => <tr key={row.id} data-person={index}><th scope="row">{row.name}</th><td>{row.maxInputTokens === null ? '没记下' : `${thousands(row.maxInputTokens)} token`}{row.maxInputTokens !== null && row.windowTokens && <span className="helper-meter"><i style={{ width: percent(row.maxInputTokens, row.windowTokens) }} /></span>}</td><td>{row.windowTokens === null ? '—' : `${thousands(row.windowTokens)} token`}</td></tr>)}</tbody></table>
+    <p className="delegate-slip-note">每个帮手的上下文单独算，放不下就停，交回“没办成：上下文放不下”。</p>
   </section>;
 }
 

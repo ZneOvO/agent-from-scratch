@@ -95,12 +95,15 @@ export interface ProjectLesson {
   readonly CompareExtra: ComponentType<{ now: SessionGuideNow; run: SessionRunRef }>;
 }
 /**
- * 有帮手的关卡才有（第十关）：从哪一轮起多一个“帮手”页，帮手页“填入示例”每个任务给哪几张卡（任务从 1 数，导入也算）。
+ * 有帮手的关卡才有（第十关）：从哪一轮起多一个“帮手”页，帮手页每个任务给哪几张卡。
  * 会话页右边的“帮手”（时间线、次数条、各人的上下文）和对话里的派活单都跟着它出来。
  */
 export interface HelperLesson {
   readonly fromRound: number;
+  /** 每个任务用得上的卡，点一下能加进来（任务从 1 数，导入也算）。 */
   readonly examples: readonly (readonly HelperCard[])[];
+  /** 其中要学习者自己写的那一张：不给“加进来”，给能照着抄的字。不写就都能加进来。 */
+  readonly sample?: HelperCard;
 }
 /**
  * 引导里“看”的一步打开的窗口（第十关：三本意见簿、冲突回放）。步骤上多一个按钮，点了打开，关上才算看过；

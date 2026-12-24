@@ -1,8 +1,8 @@
-// 第十关的帮手：帮手卡的上限和不能给的钥匙、名册接在系统提示后面的样子、派活单怎么读、帮手开头的消息、交回的格式、两道门禁怎么叠。
+// 第十关的帮手：帮手卡的上限和不能给的工具、名单接在“派活”说明后面的样子、派活单怎么读、帮手开头的消息、交回的格式、两道权限怎么叠。
 import { describe, expect, it } from 'vitest';
 import {
-  delegateArguments, HelperCardSchema, HelperCopySchema, helperActionText, helperMergeText, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages, helperOffersAlwaysAllow, helperPermissionQuestion,
-  helperReturnText, helperRuleAdditions, RosterSchema, rosterKeyProblems, rosterText, stackedPermission, SUBAGENT_LIMITS, toolFailureDisposition, withRoster
+  DELEGATE_DESCRIPTION, delegateArguments, delegateDescription, HelperCardSchema, HelperCopySchema, helperActionText, helperMergeText, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages, helperOffersAlwaysAllow, helperPermissionQuestion,
+  helperReturnText, helperRuleAdditions, helpersText, RosterSchema, rosterKeyProblems, stackedPermission, SUBAGENT_LIMITS, toolFailureDisposition
 } from '../src/index';
 import type { HelperCard, HelperRun, PermissionRequest, PermissionSettings } from '../src/index';
 
@@ -11,31 +11,31 @@ const edit = (path: string): PermissionRequest => ({ tool: 'edit_file', kind: 'e
 const read = (path: string): PermissionRequest => ({ tool: 'read_file', kind: 'read', path });
 const settings = (mode: PermissionSettings['mode'], rules: PermissionSettings['rules'] = []): PermissionSettings => ({ mode, rules });
 
-describe('帮手卡和名册', () => {
-  it('名字、什么时候找它、工牌都要写，各有字数上限；电话次数 1 到 10', () => {
+describe('帮手卡和名单', () => {
+  it('名字、什么时候找它、工牌都要写，各有字数上限；最多叫它 1 到 10 次', () => {
     const valid = (extra: Partial<HelperCard>) => HelperCardSchema.safeParse(card(extra)).success;
     expect([valid({}), valid({ name: '' }), valid({ name: '一二三四五六七八九十十一' }), valid({ name: '一二三四五六七八九十十一十二' }), valid({ when: '字'.repeat(81) }), valid({ badge: '字'.repeat(1001) }), valid({ maxModelCalls: 0 }), valid({ maxModelCalls: 11 })]).toEqual([true, false, true, false, false, false, false, false]);
   });
-  it('派活、记、改、划这几把钥匙不能给帮手；钥匙不能重复', () => {
+  it('派活、记、改、划这几样工具不能给帮手；一样工具只勾一次', () => {
     const issues = (keys: string[]) => HelperCardSchema.safeParse(card({ keys })).error?.issues.map(issue => issue.message) ?? [];
-    expect(issues(['delegate'])).toEqual(['钥匙里不能有 delegate：帮手不能再派帮手。']);
-    expect(issues(['remember'])).toEqual(['钥匙里不能有 remember：小本子只记站长亲口说的，帮手不能记。']);
+    expect(issues(['delegate'])).toEqual(['能用的工具里不能有 delegate：帮手不能再派帮手。']);
+    expect(issues(['remember'])).toEqual(['能用的工具里不能有 remember：记忆只记站长亲口说的，帮手不能记。']);
     expect(issues(['read_file', 'read_file'])).not.toEqual([]);
   });
-  it('名册最多 6 张卡，名字不能重；同时几个 1 到 3', () => {
+  it('最多 6 张卡，名字不能重；同时几个 1 到 3', () => {
     const valid = (helpers: HelperCard[], concurrency: number) => RosterSchema.safeParse({ helpers, concurrency }).success;
     expect([valid([card()], 1), valid([card(), card()], 1), valid([card()], 0), valid([card()], 3), valid([card()], 4), valid(Array.from({ length: 7 }, (_, index) => card({ name: `帮手${index}` })), 1)]).toEqual([true, false, false, true, false, false]);
   });
-  it('钥匙只能从她勾了的执行工具里挑：没勾的写明是哪张卡哪把钥匙', () => {
+  it('只能给帮手她自己有的工具：没有的写明是哪张卡哪样工具', () => {
     const roster = { helpers: [card({ keys: ['read_file', 'edit_file'] })], concurrency: 1 };
-    expect(rosterKeyProblems(roster, ['read_file', 'delegate'])).toEqual([{ helper: '读意见簿的', key: 'edit_file', message: '帮手「读意见簿的」的钥匙里有 edit_file，她的执行工具里没有勾这一样。' }]);
+    expect(rosterKeyProblems(roster, ['read_file', 'delegate'])).toEqual([{ helper: '读意见簿的', key: 'edit_file', message: '帮手「读意见簿的」能用的工具里有 edit_file，可她自己没有这样工具。' }]);
     expect(rosterKeyProblems(roster, ['read_file', 'edit_file'])).toEqual([]);
   });
-  it('名册接在系统提示后面：每个帮手一行，名字和什么时候找它', () => {
-    const roster = { helpers: [card(), card({ name: '查账的', when: '要对账的时候' })] };
-    expect(rosterText(roster)).toBe('可以派活的帮手（用“派活”工具）：\n- 读意见簿的：要读意见簿的时候\n- 查账的：要对账的时候');
-    expect(withRoster('你是驿站的员工。', roster)).toBe(`你是驿站的员工。\n\n${rosterText(roster)}`);
-    expect(withRoster(undefined, roster)).toBe(rosterText(roster));
+  it('名单接在“派活”的说明后面：每个帮手一行，名字和什么时候找它；还没有帮手就不接', () => {
+    const helpers = [card(), card({ name: '查账的', when: '要对账的时候' })];
+    expect(helpersText(helpers)).toBe('能派的帮手：\n- 读意见簿的：要读意见簿的时候\n- 查账的：要对账的时候');
+    expect(delegateDescription(DELEGATE_DESCRIPTION, helpers)).toBe(`${DELEGATE_DESCRIPTION}\n\n${helpersText(helpers)}`);
+    expect([helpersText([]), delegateDescription(DELEGATE_DESCRIPTION, []), delegateDescription(undefined, helpers)]).toEqual(['', DELEGATE_DESCRIPTION, helpersText(helpers)]);
   });
 });
 
@@ -60,9 +60,9 @@ describe('帮手干活和交回', () => {
     expect(helperReturnText('字'.repeat(SUBAGENT_LIMITS.returnCodePoints + 5))).toBe(`${'字'.repeat(1500)}\n（后面还有 5 字，交回最多 1500 字，截掉了。）`);
   });
   it('办完和没办成的格式；原因只有几种', () => {
-    expect(helperDoneValue('读意见簿的', '三条要紧的。', { 电话: 2, 工具: 1 }, 812)).toEqual({ 帮手: '读意见簿的', 状态: '办完', 交回: '三条要紧的。', 用了: { 电话: 2, 工具: 1 }, 工作台最多: 812 });
-    expect(helperFailedValue('读意见簿的', { kind: 'ownCalls', limit: 6 }, ['read_file 意见簿/东门.txt'], { 电话: 6, 工具: 5 })).toEqual({ 帮手: '读意见簿的', 状态: '没办成', 原因: '电话次数用完（6 次）', 做过: ['read_file 意见簿/东门.txt'], 用了: { 电话: 6, 工具: 5 } });
-    expect([helperFailureText({ kind: 'totalCalls' }), helperFailureText({ kind: 'window' }), helperFailureText({ kind: 'timeout' }), helperFailureText({ kind: 'error', tool: 'read_file', code: 'OUTSIDE_PROJECT' })]).toEqual(['总次数用完', '工作台放不下', '超时', '出错：read_file OUTSIDE_PROJECT']);
+    expect(helperDoneValue('读意见簿的', '三条要紧的。', { 叫模型: 2, 工具: 1 }, 812)).toEqual({ 帮手: '读意见簿的', 状态: '办完', 交回: '三条要紧的。', 用了: { 叫模型: 2, 工具: 1 }, 上下文最多: 812 });
+    expect(helperFailedValue('读意见簿的', { kind: 'ownCalls', limit: 6 }, ['read_file 意见簿/东门.txt'], { 叫模型: 6, 工具: 5 })).toEqual({ 帮手: '读意见簿的', 状态: '没办成', 原因: '次数用完了（最多叫它 6 次）', 做过: ['read_file 意见簿/东门.txt'], 用了: { 叫模型: 6, 工具: 5 } });
+    expect([helperFailureText({ kind: 'totalCalls' }), helperFailureText({ kind: 'window' }), helperFailureText({ kind: 'timeout' }), helperFailureText({ kind: 'error', tool: 'read_file', code: 'OUTSIDE_PROJECT' })]).toEqual(['总次数用完', '上下文放不下', '超时', '出错：read_file OUTSIDE_PROJECT']);
     expect([helperActionText('read_webpage', { url: 'https://example.com/' }), helperActionText('read_file', { path: 'a.txt' }), helperActionText('run_tests', {})]).toEqual(['read_webpage https://example.com/', 'read_file a.txt', 'run_tests']);
   });
   it('“以后都允许”加的规则按帮手卡归拢，运行结束后写进卡里', () => {
@@ -74,11 +74,11 @@ describe('帮手干活和交回', () => {
 describe('工作副本和合并写进结果', () => {
   const changes = [{ path: 'src/fees.py', before: 'a', after: 'b', lines: [15, 18] as [number, number] }];
   it('办完多“改了”“合并”；没办成写“改过”；读书的帮手没有这几项', () => {
-    expect(helperDoneValue('修保管费的', '好了', { 电话: 2, 工具: 1 }, null, { merge: 'merged', changes, conflicts: [] })).toEqual({ 帮手: '修保管费的', 状态: '办完', 交回: '好了', 用了: { 电话: 2, 工具: 1 }, 改了: ['src/fees.py'], 合并: '已合并' });
-    expect(helperDoneValue('修保管费的', '好了', { 电话: 1, 工具: 0 }, null, { merge: 'none', changes: [], conflicts: [] })).toMatchObject({ 改了: [], 合并: '没有改动' });
-    expect(helperDoneValue('读书的', '好了', { 电话: 1, 工具: 0 }, null)).not.toHaveProperty('合并');
-    expect(helperFailedValue('修保管费的', { kind: 'timeout' }, [], { 电话: 1, 工具: 1 }, { merge: 'discarded', changes, conflicts: [] })).toMatchObject({ 改过: ['src/fees.py'] });
-    expect(helperFailedValue('修保管费的', { kind: 'timeout' }, [], { 电话: 1, 工具: 0 }, { merge: 'discarded', changes: [], conflicts: [] })).not.toHaveProperty('改过');
+    expect(helperDoneValue('修保管费的', '好了', { 叫模型: 2, 工具: 1 }, null, { merge: 'merged', changes, conflicts: [] })).toEqual({ 帮手: '修保管费的', 状态: '办完', 交回: '好了', 用了: { 叫模型: 2, 工具: 1 }, 改了: ['src/fees.py'], 合并: '已合并' });
+    expect(helperDoneValue('修保管费的', '好了', { 叫模型: 1, 工具: 0 }, null, { merge: 'none', changes: [], conflicts: [] })).toMatchObject({ 改了: [], 合并: '没有改动' });
+    expect(helperDoneValue('读书的', '好了', { 叫模型: 1, 工具: 0 }, null)).not.toHaveProperty('合并');
+    expect(helperFailedValue('修保管费的', { kind: 'timeout' }, [], { 叫模型: 1, 工具: 1 }, { merge: 'discarded', changes, conflicts: [] })).toMatchObject({ 改过: ['src/fees.py'] });
+    expect(helperFailedValue('修保管费的', { kind: 'timeout' }, [], { 叫模型: 1, 工具: 0 }, { merge: 'discarded', changes: [], conflicts: [] })).not.toHaveProperty('改过');
   });
   it('冲突写文件和行；一行写“第 n 行”，整个文件写“整个文件”', () => {
     expect(helperMergeText({ merge: 'conflict', changes, conflicts: [{ path: 'src/fees.py', lines: [15, 18], ours: 'x', theirs: 'y' }] })).toBe('冲突，没合并：src/fees.py 第 15–18 行两边都改了');
@@ -90,7 +90,7 @@ describe('工作副本和合并写进结果', () => {
   });
 });
 
-describe('门禁怎么叠', () => {
+describe('权限怎么叠', () => {
   it('取更严的：拒绝 > 询问 > 允许；一样严算她的', () => {
     expect(stackedPermission(settings('autoEdit'), settings('readOnly'), edit('src/a.py'))).toMatchObject({ effect: 'deny', source: 'stacked', whose: 'helper' });
     expect(stackedPermission(settings('readOnly'), settings('bypass'), edit('src/a.py'))).toMatchObject({ effect: 'deny', source: 'stacked', whose: 'her' });
@@ -104,10 +104,10 @@ describe('门禁怎么叠', () => {
   it('平台边界在两道之前就挡', () => {
     expect(stackedPermission(settings('bypass'), settings('bypass'), read('../公告栏/周报.txt'))).toMatchObject({ effect: 'deny', source: 'boundary' });
   });
-  it('拒绝的话写明是谁的门禁；帮手卡要问的确认卡写明是哪个帮手，有“以后都允许”', () => {
+  it('拒绝的话写明是谁的权限；帮手卡要问的确认卡写明是哪个帮手，有“以后都允许”', () => {
     const helperDenied = stackedPermission(settings('autoEdit'), settings('readOnly'), edit('src/a.py'));
     if (helperDenied.source !== 'stacked') throw Error('expected stacked');
-    expect(helperDeniedMessage('读意见簿的', helperDenied, edit('src/a.py'))).toBe('被帮手「读意见簿的」的门禁拒绝：现在的档位是“只读”，改文件一律拒绝。');
+    expect(helperDeniedMessage('读意见簿的', helperDenied, edit('src/a.py'))).toBe('被帮手「读意见簿的」的权限拒绝：现在的档位是“只读”，改文件一律拒绝。');
     const asking = stackedPermission(settings('autoEdit'), settings('askBeforeEdit'), edit('src/report.py'));
     expect(helperOffersAlwaysAllow(asking, settings('askBeforeEdit'))).toBe(true);
     expect(helperPermissionQuestion('run-1', 'h1', '修周报的', edit('src/report.py'), asking, settings('askBeforeEdit'))).toEqual({ runId: 'run-1', toolCallId: 'h1', tool: 'edit_file', kind: 'edit', path: 'src/report.py', text: '帮手「修周报的」想改 src/report.py。', rule: null, alwaysRule: { kinds: ['edit'], path: 'src/report.py', effect: 'allow' }, helper: '修周报的' });

@@ -115,7 +115,7 @@ function GuideBody(p: SessionGuideRailProps) {
         return <li key={step.id} ref={now ? current : null} data-state={done ? 'done' : now ? 'now' : 'later'} {...(now ? { 'aria-current': 'step' as const } : {})}>
           <i aria-hidden="true">{done ? <Icon name="check" size={12} /> : index + 1}</i>
           <div><strong>{named(step.text)}</strong>{done && <span className="guide-ticked">（做到了）</span>}
-            {done && said && <p className="session-guide-said">{named(said)}</p>}
+            {done && said && said.split('\n').map(line => <p key={line} className="session-guide-said">{named(line)}</p>)}
             {now && <StepNow step={step} hint={hint} trouble={trouble} {...p} />}
           </div>
         </li>;

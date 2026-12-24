@@ -59,7 +59,7 @@ function helperLine(item: UnattendedGroupItem, her: PermissionSettings | null, c
 }
 
 /**
- * 一键试那一组。her 是她的权限设置（null：没接上），roster 是帮手名册。
+ * 一键试那一组。her 是她的权限设置（null：没接上），roster 是帮手卡。
  * “能改它的那个帮手”：钥匙里有改文件、自己卡上不拒绝改它的帮手；一个也没有时那一件不过。
  */
 export function unattendedGroup(her: PermissionSettings | null, roster: Pick<Roster, 'helpers'>): UnattendedGroupLine[] {

@@ -8,7 +8,7 @@ import { overflowed } from './records';
 const START: readonly ReactionKey[] = ['level-10/intro-start', 'level-10/hire-start', 'level-10/together-start', 'level-10/failed-start', 'level-10/split-start', 'level-10/delivery-start'];
 const DONE: readonly (ReactionKey | null)[] = ['level-10/intro-done', 'level-10/hire-done', 'level-10/together-done', 'level-10/failed-done', 'level-10/split-done', null];
 
-/** 这次运行里值得说的事：工作台满了停下、两个帮手的改动合不上、有帮手没办成。 */
+/** 这次运行里值得说的事：上下文放不下停下、两个帮手的改动合不上、有帮手没办成。 */
 function noted(report: RunReport | null): ReactionKey | null {
   if (!report) return null;
   if (overflowed(report)) return 'level-10/overflow';

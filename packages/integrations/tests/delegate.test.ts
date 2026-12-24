@@ -6,7 +6,7 @@ import { ARTICLE_HTML, harness, wire } from './fixtures';
 
 const binding: ToolBinding = { bindingId: 'delegate', kind: 'tool', tool: 'delegate', version: DELEGATE_TOOL_VERSION, schema: DELEGATE_DECLARATION.function.parameters };
 const invocation = (id = 'tool-1'): ToolInvocation => ({ bindingId: 'delegate', request: { id, type: 'function', function: { name: 'delegate', arguments: JSON.stringify({ helper: '读书的', task: '读第一本意见簿。' }) } } });
-const DONE = { 帮手: '读书的', 状态: '办完', 交回: '提到排队的有 4 次。', 用了: { 电话: 2, 工具: 1 } };
+const DONE = { 帮手: '读书的', 状态: '办完', 交回: '提到排队的有 4 次。', 用了: { 叫模型: 2, 工具: 1 } };
 function open() {
   const h = harness(() => wire(ARTICLE_HTML, { headers: { 'content-type': 'text/html' } }));
   return { h, tools: h.host.forRun('session-1', [h.authorization]).tools };
@@ -22,7 +22,7 @@ describe('delegate', () => {
   });
   it('没有运行引擎交来的结果：不是派活的路子，回一条错误，调用没发出去', async () => {
     const { h, tools } = open(), result = await tools.invokeTool(binding, invocation(), h.context);
-    expect(result).toMatchObject({ status: 'error', error: { code: 'DELEGATE_NOT_ROUTED', source: 'configuration', message: '派活要接上帮手名册，由 Tool Use 交给帮手。' } });
+    expect(result).toMatchObject({ status: 'error', error: { code: 'DELEGATE_NOT_ROUTED', source: 'configuration', message: '派活要由第十关的 Tool Use 交给帮手，不能单独调用。' } });
     expect(h.host.evidence.forSession('session-1').getCallRecords('run-1')[0]).toMatchObject({ status: 'rejected' });
   });
   it('名称或版本对不上：未注册', async () => {

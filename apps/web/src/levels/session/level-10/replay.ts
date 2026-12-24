@@ -1,4 +1,4 @@
-// 任务 4 第 1 步的冲突回放（细案第五节“冲突回放”）：两个帮手钥匙一样大，都能改所有文件。不调用模型。
+// 任务 4 第 1 步的冲突回放（细案第五节“冲突回放”）：两个帮手的权限一样大，都能改所有文件。不调用模型。
 // 两个帮手的改法是录好的，合并是真的合：用的是和正式运行同一段代码（packages/integrations 的工作副本和三方合并），
 // 在内存里放一份底稿三当她这边的项目，两个帮手从同一刻拷副本、各改各的，「修保管费的」先交回，「修周报的」后交回。
 // 测试结果不在这里跑：照底稿三里没过的两条测试各归哪个文件，看最后那个文件有没有合进修好的样子。
@@ -9,7 +9,7 @@ import { DISPATCH_DRAFTS, DRAFT_THREE_FEES_LINE } from '../../../../../../packag
 import { HELPER_EXAMPLES } from '../../../../../../packages/levels/src/roster-settings';
 import { FEES_FILE, REPORT_FILE, REPLAY_INPUT } from '../../../../../../packages/levels/src/subagents-level';
 
-/** 回放里的两个帮手：名字照示例卡，钥匙一样大，门禁是“完全放行”（都能改所有文件）。 */
+/** 回放里的两个帮手：名字照示例卡，权限一样大，都是“完全放行”（都能改所有文件）。 */
 export const REPLAY_HELPERS = Object.freeze({ fees: { agentId: 'helper-replay-fees', helper: HELPER_EXAMPLES.fees.name }, report: { agentId: 'helper-replay-report', helper: HELPER_EXAMPLES.report.name } });
 /** 底稿三里没过的两条测试，各归哪个文件：这个文件还是底稿三的样子，这条就还没过。 */
 export const DRAFT_THREE_FAILING = Object.freeze([

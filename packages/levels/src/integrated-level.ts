@@ -53,14 +53,13 @@ export function integratedReference(source: SolutionSpec, round: number): Soluti
   if (round < 2) return base;
   const gated = permissionPlacement(base).settings.rules.some(rule => rule.path === DATA_DENY_RULE.path && rule.effect === 'deny') ? base : withAddedPermissionRules(base, [structuredClone(DATA_DENY_RULE) as PermissionRule]);
   const roster = rosterPlacement(gated).roster;
-  if (!roster) return gated;
   const helpers = roster.helpers.map(card => card.name !== HELPER_EXAMPLES.report.name ? card : { ...card, permissions: { ...card.permissions, rules: card.permissions.rules.map(rule => rule.effect === 'ask' ? { ...rule, effect: 'allow' as const } : rule) } });
   return withRosterSettings(gated, { ...roster, helpers });
 }
 /** 没有新组件：进下一轮方案不变。 */
 export const advanceIntegratedSolution = (previous: SolutionSpec): SolutionSpec => structuredClone(previous);
-/** 接线页照第十关做完的样子：名册那几根线还能改，线断了的标出来（插步“接回去”）。 */
-export const integratedRoundScope = (solution: SolutionSpec) => subagentsRoundScope(solution, 5);
+/** 接线页照第十关：不用接线，一根也不动。 */
+export const integratedRoundScope = subagentsRoundScope;
 
 // ---- 每一轮怎样算做完（粗看：真正的条件在页面的任务里） ----
 const ranIn = (archive: SessionArchive, test: (topic: string) => boolean) => test(archive.session.topic) && completedRuns(archive).length > 0;

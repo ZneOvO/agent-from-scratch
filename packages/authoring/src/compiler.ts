@@ -1,7 +1,8 @@
-import { BuildRulesSchema, DELEGATE_TOOL, FixedInputSchema, ProgramSchema, ROSTER_COMPONENT, ROSTER_PORT, RosterSchema, rosterKeyProblems, SolutionSpecSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION, validateCapabilityRegistration, VERSIONS } from '@agent-learning/contracts';
+import { BuildRulesSchema, DELEGATE_TOOL, delegateDescription, FixedInputSchema, ProgramSchema, rosterKeyProblems, SolutionSpecSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION, ToolDeclarationSchema, validateCapabilityRegistration, VERSIONS } from '@agent-learning/contracts';
 import type { BindingDescription, BuildRules, CapabilityRegistry, CompileResult, DependencySnapshot, Diagnostic, FixedInput, FlowSpec, InputRef, JsonObject, JsonValue, NodeSpec, Program, SolutionSpec } from '@agent-learning/contracts';
 import { BranchConfig, ConversationConfig, LoopToolsConfig, MessagesConfig, ModelConfig, StateConfig, stableJson } from '../../capabilities/src/schema';
 import { PermissionToolsConfig } from '../../capabilities/src/permissions';
+import { DelegateToolsConfig } from '../../capabilities/src/subagents';
 import { isDataOnlyKind } from '../../capabilities/src/teaching';
 import { arrangeDataComponents } from './arrange';
 import { checkGroupWires, detachedGroupNodes, findCompactionGroup, groupIssue } from './component-group';
@@ -76,7 +77,7 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
   if (diagnostics.length) return { ok: false, diagnostics };
   const unarranged = expandFlow(agent.flow, agent.id, registry), expanded = arrange(unarranged);
   diagnostics.push(...expanded.diagnostics);
-  const flow = expanded.flow;
+  const flow = withHelperList(expanded.flow);
   const nodes = new Map(flow.nodes.map(node => [node.id, node]));
   detached = detachedGroupNodes(flow);
   if (nodes.size !== flow.nodes.length) fail('DUPLICATE_NODE', flow.entryNodeId || 'entry', [], 'Node IDs must be unique, including composite namespaces');
@@ -123,13 +124,9 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
       }
     }
     validateNodeBindings(node, solution, rules, options, fail);
-    // 第十关：帮手卡的钥匙只能从她执行工具里勾上的挑（派活和记小本子的工具，帮手卡自己就存不了）。
-    const helpers = node.kind === 'tools.execute' && node.version === TOOL_USE_DELEGATE_VERSION ? node.inputs[ROSTER_PORT] : undefined;
-    const producer = helpers?.kind === 'output' ? nodes.get(helpers.nodeId) : undefined;
-    if (producer?.kind === ROSTER_COMPONENT.kind) {
-      const roster = RosterSchema.safeParse(producer.config), tools = PermissionToolsConfig.safeParse(node.config);
-      if (roster.success && tools.success) for (const problem of rosterKeyProblems(roster.data, tools.data.bindings.map(binding => binding.name).filter(name => name !== DELEGATE_TOOL))) fail('HELPER_KEYS', producer.id, ['config', 'helpers'], problem.message);
-    }
+    // 第十关：给帮手的工具只能从她自己有的里挑（派活和记东西的工具，帮手卡自己就存不了）。
+    const delegating = isDelegating(node) ? DelegateToolsConfig.parse(node.config) : null;
+    if (delegating) for (const problem of rosterKeyProblems(delegating, delegating.bindings.map(binding => binding.name).filter(name => name !== DELEGATE_TOOL))) fail('HELPER_KEYS', node.id, ['config', 'helpers'], problem.message);
   }
   // 排之前查：一份“划分历史”用到两处会各做一份，看的是学习者接的线。
   checkGroupWires(unarranged.flow, fail);
@@ -212,6 +209,26 @@ function locateDiagnostics(diagnostics: Diagnostic[], sourceMap: Program['source
   });
 }
 
+const isDelegating = (node: Pick<NodeSpec, 'kind' | 'version'>) => node.kind === 'tools.execute' && node.version === TOOL_USE_DELEGATE_VERSION;
+/**
+ * 第十关：把有哪些帮手接在“派活”的说明后面，她在工具定义里就看得到能派谁。
+ * 只换编译结果里的那份，方案里存的还是学习者写的用途。线一根不动：后面按线认“结束”接着去哪。
+ */
+function withHelperList(flow: FlowSpec): FlowSpec {
+  const config = flow.nodes.filter(isDelegating).map(node => DelegateToolsConfig.safeParse(node.config)).find(parsed => parsed.success && parsed.data.helpers.length)?.data;
+  if (!config) return flow;
+  const isDelegate = (tool: JsonValue) => ToolDeclarationSchema.safeParse(tool).data?.function.name === DELEGATE_TOOL;
+  return { ...flow, nodes: flow.nodes.map(node => {
+    const tools = node.config.tools;
+    if (!Array.isArray(tools) || !tools.some(isDelegate)) return node;
+    return { ...node, config: { ...node.config, tools: tools.map(tool => {
+      if (!isDelegate(tool)) return tool;
+      const declaration = ToolDeclarationSchema.parse(tool);
+      return { ...declaration, function: { ...declaration.function, description: delegateDescription(declaration.function.description, config.helpers) } } as unknown as JsonValue;
+    }) } };
+  }) };
+}
+
 function validateNodeBindings(node: NodeSpec, solution: SolutionSpec, rules: BuildRules, options: CompileOptions, fail: (code: string, nodeId: string, path: string[], message: string) => void): void {
   if (node.kind === 'llm.call') {
     const config = ModelConfig.parse(node.config);
@@ -224,7 +241,7 @@ function validateNodeBindings(node: NodeSpec, solution: SolutionSpec, rules: Bui
     if (options.bindingDescriptions && !description) fail('BINDING_DESCRIPTION', node.id, ['config', 'bindingId'], 'No trusted capability description is supplied for this binding');
     for (const capability of needed) if (description?.capabilities[capability] === 'unsupported') fail('MODEL_CAPABILITY_UNSUPPORTED', node.id, ['config', 'bindingId'], `Binding does not support ${capability}`);
   } else if (node.kind === 'tools.execute') {
-    const config = (node.version === TOOL_USE_PERMISSION_VERSION || node.version === TOOL_USE_DELEGATE_VERSION ? PermissionToolsConfig : LoopToolsConfig).parse(node.config);
+    const config = (isDelegating(node) ? DelegateToolsConfig : node.version === TOOL_USE_PERMISSION_VERSION ? PermissionToolsConfig : LoopToolsConfig).parse(node.config);
     for (const item of config.bindings) {
       const binding = solution.bindings.find(candidate => candidate.bindingId === item.bindingId);
       if (binding?.kind !== 'tool' || binding.tool !== item.name) fail('TOOL_BINDING', node.id, ['config', 'bindings'], 'Each tool name requires its matching fixed binding');

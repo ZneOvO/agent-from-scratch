@@ -17,7 +17,7 @@ export function CopyRowView({ row }: { row: CopyRow }) {
   </article>;
 }
 export function CopiesView({ runs }: { runs: readonly CopyRun[] }) {
-  if (!runs.length) return <p className="project-note">还没有帮手改过程序。帮手的钥匙里有改文件的工具时，它在自己的工作副本里改，交回时平台合并，记录会出现在这里。</p>;
+  if (!runs.length) return <p className="project-note">还没有帮手改过程序。给了帮手改文件的工具，它就在自己的副本里改，交回时平台合并，记录会出现在这里。</p>;
   return <div className="copy-runs">{runs.map((run, index) => <section key={run.runId} className="copy-run" aria-label={index === 0 ? '最近一次运行的副本和合并' : `更早的运行 ${index}`}>
     <h4>{index === 0 ? '最近一次运行' : `更早的一次（${new Date(run.at).toLocaleString('zh-CN')}）`}</h4>
     {run.rows.map(row => <CopyRowView key={row.agentId} row={row} />)}

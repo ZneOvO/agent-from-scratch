@@ -31,7 +31,7 @@ export interface ControlledToolHandle {
   /**
    * Version 1.1: runtime owns response identity, request processing quota, dispatch and group deduplication.
    * permissions：第九关 Tool Use 新版本接上的权限设置。不给或 null 就只有平台边界；给了，每条请求先查权限。
-   * roster：第十关 Tool Use 2.2.0 接上的帮手名册。派活请求要它；不给或 null，派活回 NO_ROSTER。
+   * roster：第十关 Tool Use 2.2.0 设置里的帮手卡和“同时几个”。派活请求要它；不给、null 或者一张卡也没有，派活回 NO_ROSTER。
    */
   executeBatch?(response: ModelResponse, requests: ModelResponse['message']['tool_calls'], bindings: ToolExecutionBinding[], permissions?: PermissionSettings | null, roster?: Roster | null): Promise<ToolResult[]>;
   /**

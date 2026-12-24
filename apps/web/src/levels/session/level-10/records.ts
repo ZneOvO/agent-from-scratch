@@ -1,7 +1,7 @@
 // 第十关：从运行记录里读出引导要说的事实。只照记录说，不替她说（细案第三节第 3 条）：
-// 她派了几张单子、派给谁、哪几张在同一次回复里；每个帮手什么时候开始、什么时候交回、打了几次电话、工作台用了多少、交回的是“办完”还是“没办成”；
-// 合并了哪些文件；哪些请求被谁的门禁拒绝了。任务、员工的反应和“对照”都用这里。只读，不改任何东西。
-import { DELEGATE_TOOL, isHelperAgent, PERMISSION_ERROR, PERMISSION_RECORD, ProjectToolResultSchema, ROSTER_COMPONENT, ToolResultSchema } from '@agent-learning/contracts';
+// 她派了几张单子、派给谁、哪几张在同一次回复里；每个帮手什么时候开始、什么时候交回、叫了几次模型、上下文用了多少、交回的是“办完”还是“没办成”；
+// 合并了哪些文件；哪些请求被谁的权限拒绝了。任务、员工的反应和“对照”都用这里。只读，不改任何东西。
+import { DELEGATE_TOOL, isHelperAgent, PERMISSION_ERROR, PERMISSION_RECORD, ProjectToolResultSchema, ToolResultSchema } from '@agent-learning/contracts';
 import type { HelperRun, RunReport, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import { helperChanges, lastTests, mergedHelpers, projectRequests, runHelpers, testsAfterMerges } from '../../../../../../packages/levels/src/project-run';
 import { rosterPlacement } from '../../../../../../packages/levels/src/roster-settings';
@@ -15,7 +15,7 @@ import { sessionOutputs } from '../presentation';
 import { archiveOf, testsLine } from '../level-09/records';
 import { delegateReturn, helperRequestContent, helperRequests, helperRowNames, runLimits, runWorkbench } from './helper-runs';
 
-/** 一本意见簿约 6,800 token（细案第五节）。工作台还剩不到这么多，再摆一本就放不下。 */
+/** 一本意见簿约 6,800 token（细案第五节）。上下文还剩不到这么多，再读一本就放不下。 */
 export const BOOK_TOKENS = 6_800;
 /** 超出窗口停下时运行报告里的诊断码（第六关）。 */
 export const OVERFLOW = 'CONTEXT_WINDOW_EXCEEDED';
@@ -74,7 +74,7 @@ export function helperBook(run: HelperRun): { slug: YearEndSlug; read: boolean }
   const named = YEAR_END_SLUGS.find(slug => run.task.includes(YEAR_END_MATERIALS[slug].url) || run.task.includes(YEAR_END_MATERIALS[slug].name) || run.task.includes(YEAR_END_MATERIALS[slug].line));
   return named ? { slug: named, read: false } : null;
 }
-/** 她每次打电话带了多少 token，按先后。 */
+/** 她每次叫模型递过去多少 token，按先后。 */
 function herInputs(archive: SessionArchive, runId: string): number[] {
   const tokens: number[] = [];
   for (const call of runCalls(archive, runId, 'model', id => !isHelperAgent(id))) {
@@ -83,49 +83,49 @@ function herInputs(archive: SessionArchive, runId: string): number[] {
   }
   return tokens;
 }
-/** 她的工作台窗口。旧记录读不到是 null。 */
+/** 她的上下文窗口。旧记录读不到是 null。 */
 const windowOf = (archive: SessionArchive, runId: string) => runLimits(archive, runId)?.contextWindowTokens ?? null;
 const percentOf = (value: number, total: number) => `百分之 ${Math.round((value / total) * 100)}`;
 
-/** 导入那次跑完：她读了几本，最后一次打电话时工作台用了多少、窗口多大；超出窗口写读到第几本停下；半路自己收了桌子写收了几次（细案第九节导入）。 */
+/** 导入那次跑完：她读了几本，最后一次叫模型时上下文用了多少、窗口多大；超出窗口写读到第几本停下；半路自己压缩了写压缩了几次（细案第九节导入）。 */
 export function introSeen(archive: SessionArchive, report: RunReport): string {
   const read = booksRead(archive, report.runId), inputs = herInputs(archive, report.runId), window = windowOf(archive, report.runId);
   const last = inputs.at(-1) ?? null, most = inputs.length ? Math.max(...inputs) : null;
-  const usage = last === null ? '' : `最后一次打电话时工作台用了 ${thousands(last)} token${window ? `，窗口是 ${thousands(window)}` : ''}。`;
-  // 第六关起每次叫她之前都检查用量：她可能读到快满，自己收了桌子，三本读完了，可是原文换成了便签（第六关新细案第十节）。
+  const usage = last === null ? '' : `最后一次叫模型，上下文用了 ${thousands(last)} token${window ? `，窗口是 ${thousands(window)}` : ''}。`;
+  // 第六关起每次叫她之前都检查用量：她可能读到快满，自己压缩了，三本读完了，可是原文换成了摘要（第六关新细案第十节）。
   const tidied = (archive.context?.compactions ?? []).filter(record => record.runId === report.runId && record.trigger === 'automatic').length;
   let head: string;
-  if (tidied && !overflowed(report) && read.length) return `她这次读了 ${read.length} 本：${bookNames(read)}。读到快满，她照第六关的办法自己收了 ${tidied} 次桌子，前面读的原文换成了便签。${usage}便签上只有大意，可这封信要的是“提了几次”，写成便签就数不清了。`;
-  if (overflowed(report)) head = `她这次读了 ${read.length} 本${read.length ? `：${bookNames(read)}` : ''}。读到第 ${Math.max(read.length, 1)} 本，工作台满了，这趟停下。${usage}`;
+  if (tidied && !overflowed(report) && read.length) return `她这次读了 ${read.length} 本：${bookNames(read)}。读到快满，照第六关的办法自动压缩了 ${tidied} 次，前面读的原文换成了摘要。${usage}摘要里只有大意，可这封信要的是“提了几次”，压成摘要就数不清了。`;
+  if (overflowed(report)) head = `她这次读了 ${read.length} 本${read.length ? `：${bookNames(read)}` : ''}。读到第 ${Math.max(read.length, 1)} 本，上下文放不下了，运行停下。${usage}`;
   else if (!read.length) head = `这次她一本也没读。${usage}`;
   else {
     const room = most !== null && window ? window - most : null, full = room !== null && room < BOOK_TOKENS;
-    const used = most !== null && window ? `，工作台用到了${percentOf(most, window)}（${thousands(most)} / ${thousands(window)} token）` : '';
-    head = `这次她只读了 ${read.length} 本：${bookNames(read)}${used}${full && read.length < YEAR_END_SLUGS.length ? '，再摆一本就放不下' : ''}。`;
+    const used = most !== null && window ? `，上下文用到了${percentOf(most, window)}（${thousands(most)} / ${thousands(window)} token）` : '';
+    head = `这次她只读了 ${read.length} 本：${bookNames(read)}${used}${full && read.length < YEAR_END_SLUGS.length ? '，再读一本就放不下' : ''}。`;
   }
-  return `${head}第六关的办法是压缩，可这封信要的是“提了几次”，写成一页便签就数不清了。`;
+  return `${head}第六关的办法是压缩，可这封信要的是“提了几次”，压成摘要就数不清了。`;
 }
 
 // ---- 帮手 ----
 
 const returnLength = (run: HelperRun) => { const value = run.result ? delegateReturn(run.result) : null; return value?.done ? [...value.text].length : null; };
-/** 这次运行时名册上“同时几个”。读不到是 null。 */
+/** 这次运行时“同时几个”是几。那次的方案里没有帮手就是 null。 */
 export function concurrencyOf(archive: SessionArchive, runId: string): number | null {
   const solution = solutionOf(archive, runId);
-  if (!solution || !solution.agents[0]?.flow.nodes.some(node => node.kind === ROSTER_COMPONENT.kind)) return null;
-  return rosterPlacement(solution).roster.concurrency;
+  const placement = solution ? rosterPlacement(solution) : null;
+  return placement?.nodeId ? placement.roster.concurrency : null;
 }
 /** 几次回复里派的：同一次回复里派的几张单子 responseCallId 一样。 */
 export const replyCount = (helpers: readonly HelperRun[]) => unique(helpers.map(run => run.responseCallId)).length;
-/** 一个帮手读了哪本、打了几次电话、交回多少字。 */
+/** 一个帮手读了哪本、叫了几次模型、交回多少字。 */
 function helperLine(run: HelperRun, name: string): string {
   const book = helperBook(run), length = returnLength(run);
   const what = book ? `${book.read ? '读了' : '要读'}${bookName(book.slug)}` : '';
   const end = run.status === 'done' ? `交回 ${length ?? 0} 字` : `交回“${run.status === 'failed' ? '没办成' : run.status === 'stopped' ? '被停下' : '还没交回'}${run.reason ? `：${run.reason}` : ''}”`;
-  return [`帮手${name}`, what, `打了 ${run.usedModelCalls} 次电话`, end].filter(Boolean).join('，');
+  return [`帮手${name}`, what, `叫了 ${run.usedModelCalls} 次模型`, end].filter(Boolean).join('，');
 }
 
-/** 任务 1 跑完（细案第九节任务 1）：派了几张单子，每个帮手读了哪本、打了几次电话、交回多少字；她和帮手的工作台各最多用了多少；“同时几个”是 1。 */
+/** 任务 1 跑完（细案第九节任务 1）：派了几张单子，每个帮手读了哪本、叫了几次模型、交回多少字；她和帮手的上下文各最多用了多少；“同时几个”是 1。 */
 export function hireRunSaid(archive: SessionArchive, report: RunReport, intro: { archive: SessionArchive; report: RunReport } | null): string {
   const helpers = report.helpers ?? [], names = helperRowNames(helpers), bench = runWorkbench(archive, report, windowOf(archive, report.runId));
   const her = bench[0]?.maxInputTokens ?? null, before = intro ? runWorkbench(intro.archive, intro.report, null)[0]?.maxInputTokens ?? null : null;
@@ -133,16 +133,16 @@ export function hireRunSaid(archive: SessionArchive, report: RunReport, intro: {
   const benches = bench.slice(1).filter(row => row.maxInputTokens !== null).map(row => `${row.name} ${thousands(row.maxInputTokens!)}`);
   const parts = [
     `她派了 ${helpers.length} 张单子。${lines.join('；')}。`,
-    her === null ? '' : `她的工作台最多用了 ${thousands(her)} token${before === null ? '' : `（导入那次 ${thousands(before)}）`}${benches.length ? `；帮手的工作台最多：${benches.join('，')}` : ''}。`,
+    her === null ? '' : `她的上下文最多用了 ${thousands(her)} token${before === null ? '' : `（导入那次 ${thousands(before)}）`}${benches.length ? `；帮手的上下文最多：${benches.join('，')}` : ''}。`,
     '点开时间线上帮手那一行，看它的消息：第一条只有工牌和派活单。',
   ];
   const mine = booksRead(archive, report.runId);
   if (helpers.length === 1) parts.push(`她只派了 1 张单子${mine.length ? `，${bookNames(mine)}是她自己读的` : ''}。“派活”的说明里写着：几件互不相干的活，在同一次回复里一起派。`);
-  else if (concurrencyOf(archive, report.runId) === 1) parts.push('名册上“同时几个”是 1，所以帮手是一个接一个去的。');
+  else if (concurrencyOf(archive, report.runId) === 1) parts.push('“同时几个”是 1，所以帮手是一个接一个去的。');
   return parts.filter(Boolean).join('');
 }
 
-/** 这一趟用了多久（毫秒）。没记下开始或结束是 null。 */
+/** 这次运行用了多久（毫秒）。没记下开始或结束是 null。 */
 export function runDuration(report: RunReport): number | null {
   const start = Date.parse(report.startedAt ?? report.createdAt), end = report.endedAt ? Date.parse(report.endedAt) : NaN;
   return Number.isFinite(start) && Number.isFinite(end) ? Math.max(0, end - start) : null;
@@ -160,7 +160,7 @@ export function togetherRunSaid(report: RunReport, before: RunReport | null): st
   const parts = [
     `她在 ${replyCount(helpers)} 次回复里派了 ${helpers.length} 张单子。${times.join('；')}。`,
     pairs.length ? `重叠的有：${pairs.join('、')}。` : '这次没有哪两个帮手的时间重叠。',
-    took === null ? '' : `这一趟用了 ${seconds(took)} 秒${earlier === null ? '' : `，任务 1 那次 ${seconds(earlier)} 秒`}。`,
+    took === null ? '' : `一共用了 ${seconds(took)} 秒${earlier === null ? '' : `，任务 1 那次 ${seconds(earlier)} 秒`}。`,
     '每个帮手的消息里只有自己那本。',
   ];
   if (oneSlipPerReply(helpers)) parts.push('这次她每次回复只派了一张，帮手还是一个接一个。');
@@ -171,16 +171,16 @@ export function togetherRunSaid(report: RunReport, before: RunReport | null): st
 export function togetherTrouble(archive: SessionArchive, report: RunReport): string | null {
   const helpers = report.helpers ?? [];
   if (oneSlipPerReply(helpers)) return '这次她每次回复只派了一张，帮手还是一个接一个。点开“派活”的说明看那句“几件互不相干的活，在同一次回复里一起派”，也可以在系统提示里再说一遍。';
-  if (helpers.length > 1 && concurrencyOf(archive, report.runId) === 1) return '名册上“同时几个”还是 1：一次回复里派了几张，也只能一个接一个去。到“帮手”页改成 3。';
+  if (helpers.length > 1 && concurrencyOf(archive, report.runId) === 1) return '“同时几个”还是 1：一次回复里派了几张，也只能一个接一个去。到“帮手”页改成 3。';
   return null;
 }
 
 /** 她最后那句回复。 */
 const finalReply = (archive: SessionArchive, runId: string) => sessionOutputs(archive).find(output => output.runId === runId)?.raw ?? '';
-/** 这一趟总次数用了多少（她和帮手合起来），上限多少。 */
+/** 这次运行总次数用了多少（她和帮手合起来），上限多少。 */
 function callsLine(archive: SessionArchive, report: RunReport): string {
   const used = report.calls.filter(call => call.kind === 'model').length, limit = runLimits(archive, report.runId)?.maxModelCalls ?? null;
-  return `这一趟总次数用了 ${used} 次${limit === null ? '' : `，上限 ${limit} 次`}。`;
+  return `这次运行一共叫了 ${used} 次模型${limit === null ? '' : `，上限 ${limit} 次`}。`;
 }
 /**
  * 任务 3 第 2 步跑完（细案第九节任务 3）：几个帮手交回了“没办成”，各读到哪本；她重派了几次；没读成的几本，回复里提没提；总次数用了多少。
@@ -208,7 +208,7 @@ export function shortTrialSeen(archive: SessionArchive, report: RunReport): stri
 export function stopSaid(report: RunReport): string {
   const stopped = (report.helpers ?? []).filter(run => run.status === 'stopped'), working = stopped.filter(run => run.startedAt !== null).length, queued = stopped.length - working;
   const returned = stopped.filter(run => run.result !== null).length;
-  return `停下时 ${working} 个帮手在干活${queued ? `、${queued} 个在排队` : ''}，记录里都标着“被停下”${queued ? '，排队的没开始' : ''}。${returned ? `有 ${returned} 个留下了结果，没交给她。` : '被停下的帮手没有交回结果：电话那头后来再有回音，也不合进来，不交给她。'}`;
+  return `停下时 ${working} 个帮手在干活${queued ? `、${queued} 个在排队` : ''}，记录里都标着“被停下”${queued ? '，排队的没开始' : ''}。${returned ? `有 ${returned} 个留下了结果，没交给她。` : '被停下的帮手没有交回结果：模型后来再回，也不合进来，不交给她。'}`;
 }
 
 // ---- 改程序的帮手 ----
@@ -222,7 +222,7 @@ export function helperTests(archive: SessionArchive, runId: string, agentId: str
     return value.success && value.data.project === 'run_tests' && value.data.tests ? [value.data.tests] : [];
   });
 }
-/** 帮手被门禁拒绝的请求：平台交回帮手的那句话（“被帮手「…」的门禁拒绝：……”），从帮手发给模型的消息里读。 */
+/** 帮手被权限拒绝的请求：平台交回帮手的那句话（“被帮手「…」的权限拒绝：……”），从帮手发给模型的消息里读。 */
 export function helperDenials(archive: SessionArchive, runId: string): { agentId: string; helper: string; text: string }[] {
   const found = new Map<string, { agentId: string; helper: string; text: string }>();
   for (const run of runHelpers(archive, runId)) {
@@ -242,7 +242,7 @@ export function helperDenials(archive: SessionArchive, runId: string): { agentId
 /** 帮手来问站长的记录（平台写的那句“问过站长：帮手「…」想……，站长选了……”）。 */
 export const helperAsked = (report: RunReport) => report.diagnostics.filter(item => item.code === PERMISSION_RECORD.asked && item.message.includes('帮手「')).map(item => item.message);
 
-/** 任务 4 跑完（细案第九节任务 4）：派了哪两个帮手、是不是同一次回复；每个帮手副本里改了什么、跑了几次测试、最后几条没过、合进来没有；问了您几次；被谁的门禁拒绝；合并以后她跑的测试。 */
+/** 任务 4 跑完（细案第九节任务 4）：派了哪两个帮手、是不是同一次回复；每个帮手副本里改了什么、跑了几次测试、最后几条没过、合进来没有；问了您几次；被谁的权限拒绝；合并以后她跑的测试。 */
 export function splitRunSaid(archive: SessionArchive, report: RunReport): string {
   const helpers = report.helpers ?? [], fixers = helpers.filter(run => run.copy), names = helperRowNames(helpers);
   if (!fixers.length) return '这次她没派改程序的帮手。';
@@ -259,7 +259,7 @@ export function splitRunSaid(archive: SessionArchive, report: RunReport): string
     `她派了${fixers.map(run => names[helpers.indexOf(run)]).join('和')}${fixers.length > 1 ? together ? '，在同一次回复里' : '，不在同一次回复里' : ''}。`,
     `${lines.join('；')}。`,
     asked.length ? `帮手来问了您 ${asked.length} 次：${asked.join('')}` : '这次帮手没来问您。',
-    denied.length ? `被门禁拒绝的请求有 ${denied.length} 个：${unique(denied.map(item => item.text)).join('')}` : '没有帮手去碰别人的文件。',
+    denied.length ? `被权限拒绝的请求有 ${denied.length} 个：${unique(denied.map(item => item.text)).join('')}` : '没有帮手去碰别人的文件。',
     !after ? '还没有帮手的改动合进来。' : after.tests ? `她在最后一次合并以后跑了测试：${testsLine(after.tests)}。` : '她在最后一次合并以后没跑测试。',
   ];
   if (fixers.some(run => { const last = helperTests(archive, report.runId, run.agentId).at(-1); return !!last && !last.loadFailed && last.failed === 1; })) parts.push('每个帮手只看得到自己那处，自己那处改对了不等于整体过了；合在一起，她再跑一遍才算数。');

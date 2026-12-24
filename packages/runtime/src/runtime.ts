@@ -713,12 +713,12 @@ export class MemoryRuntimeService implements RuntimeService {
   }
 
   /**
-   * 一张派活单（细案第五、六节）。先查单子本身：没名册、名字不对、单子太长、记忆太多或没有这条、派到上限、电话不够，
+   * 一张派活单（细案第五、六节）。先查单子本身：还没有帮手、名字不对、单子太长、记忆太多或没有这条、派到上限、电话不够，
    * 直接回一条可恢复的错误，帮手不开始。单子成立就开一个帮手，排进这一批的队，交回时再把结果放回原来的位置。
    */
   private async delegate(run: Run, activation: Activation, response: ModelResponse, request: ToolRequest, roster: Roster | null, settings: PermissionSettings | null, bindings: ToolExecutionBinding[], queue: HelperQueue | null): Promise<{ now: ToolResult } | { later: Promise<ToolResult | null> }> {
     const refuse = (code: string, message: string): { now: ToolResult } => ({ now: { status: 'error', tool_call_id: request.id, error: { ...diagnostic(code, message), path: ['requests', request.id] } } });
-    if (!roster || !queue) return refuse(DELEGATE_ERROR.noRoster, delegateErrorMessage.noRoster());
+    if (!roster?.helpers.length || !queue) return refuse(DELEGATE_ERROR.noRoster, delegateErrorMessage.noRoster());
     const args = delegateArguments(request.function.arguments);
     if (!args) return refuse('TOOL_ARGUMENTS', '派活要写 helper（帮手的名字）和 task（派活单），可以带 memories（记忆编号的列表）。');
     const card = roster.helpers.find(item => item.name === args.helper);
@@ -839,7 +839,7 @@ export class MemoryRuntimeService implements RuntimeService {
     const { record, activation, card } = helper, limits = run.prepared.limits;
     const binding = run.prepared.bindings.find(candidate => candidate.bindingId === origin.bindingId && candidate.kind === 'model');
     const stopped = () => terminal(run.status) || record.status === 'stopped' || (activation.controller.signal.aborted && !helper.timedOut);
-    const used = () => ({ 电话: record.usedModelCalls, 工具: record.usedToolCalls });
+    const used = () => ({ 叫模型: record.usedModelCalls, 工具: record.usedToolCalls });
     const end = (status: 'done' | 'failed', value: JsonValue, reason: string | null): JsonValue => {
       record.status = status; record.reason = reason; record.endedAt = this.elapsed(run);
       record.result = projectToolResult({ status: 'success', tool_call_id: record.toolCallId, callId: record.agentId, value });

@@ -1,4 +1,4 @@
-// 第十关任务 4 第 1 步“看一段回放：两个帮手钥匙一样大”，“对照”的左栏也放它（细案第五节“冲突回放”）。
+// 第十关任务 4 第 1 步“看一段回放：两个帮手的权限一样大”，“对照”的左栏也放它（细案第五节“冲突回放”）。
 // 帮手的改法是录好的，合并是真的合（replay.ts）。不调用模型，不动站长这边的程序，只看，不考。
 import { useEffect, useState } from 'react';
 import type { SessionGuideNow } from '../guide';
@@ -24,7 +24,7 @@ export function ConflictReplayView(_props: { now: SessionGuideNow }) {
   if (!replay) return <p role="status">正在放回放……</p>;
   const [fees, report] = replay.helpers;
   return <div className="conflict-replay" aria-label="冲突回放">
-    <p className="project-note">两个帮手的钥匙一样大：都能读文件、改文件、跑测试，门禁是“完全放行”，都能改所有文件。回放里帮手的改法是录好的，合并是真的合，用的和正式运行同一段合并代码。只看，不用跑，也不动您这边的程序。</p>
+    <p className="project-note">两个帮手的权限一样大：都能读文件、改文件、跑测试，档位是“完全放行”，所有文件都能改。帮手的改法是录好的，合并是真的合。只看，不用跑，也不动您这边的程序。</p>
     <h4>来信</h4>
     <blockquote className="conflict-replay-letter">{replay.letter}</blockquote>
     <ol className="conflict-replay-steps">

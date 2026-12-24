@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PERMISSION_SETTINGS, DELEGATED_REWARD, INITIAL_LEVEL_LIMITS, JsonObjectSchema, memoryText, PERMISSION_EXAMPLE_RULE, ROSTER_COMPONENT, rosterText, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION, skillListText, validateCapabilityRegistration } from '@agent-learning/contracts';
+import { DEFAULT_PERMISSION_SETTINGS, DELEGATED_REWARD, INITIAL_LEVEL_LIMITS, JsonObjectSchema, memoryText, PERMISSION_EXAMPLE_RULE, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION, skillListText, validateCapabilityRegistration } from '@agent-learning/contracts';
 import type { CapabilityContext, JsonObject, ModelRequest, ModelResponse, PermissionSettings, Roster, ToolInvocation } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../src';
 import { toolExecuteConfig, toolModelConfig } from '../../authoring/fixtures';
@@ -33,7 +33,7 @@ describe('primitive capability boundary', () => {
   it('第七关的 Skill 清单：系统提示进、系统提示出，没有设置；清单从这次运行的可用列表来', async () => {
     const definition = registry.listDefinitions().find(item => item.id === 'skills.list')!;
     expect([definition.version, definition.kind, definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`), definition.outputs.map(port => `${port.name}:${port.dataType}`), definition.exits, definition.presentation.fields]).toEqual(['1.0.0', 'primitive', ['system:string:false'], ['system:string'], ['next'], []]);
-    expect(registry.listDefinitions()).toHaveLength(36);
+    expect(registry.listDefinitions()).toHaveLength(35);
     const registration = registry.getRegistration('skills.list', '1.0.0')!, { context } = controlledContext();
     expect(registration.configValidator.safeParse({}).success).toBe(true); expect(registration.configValidator.safeParse({ skills: [] }).success).toBe(false);
     const skills = [{ name: 'notice-card', description: '把资料写成告示。', body: '# 写告示' }];
@@ -130,8 +130,8 @@ describe('第九关的门禁组件', () => {
     expect(next.definition.presentation.fields.map(field => field.path)).toEqual(old.presentation.fields.map(field => field.path));
     expect(registry.listDefinitions().filter(item => item.id === 'tools.execute').map(item => item.version).sort()).toEqual(['2.0.0', TOOL_USE_PERMISSION_VERSION, TOOL_USE_DELEGATE_VERSION]);
     for (const version of ['2.0.0', TOOL_USE_PERMISSION_VERSION, TOOL_USE_DELEGATE_VERSION]) {
-      const validator = registry.getRegistration('tools.execute', version)!.configValidator;
-      expect([validator.safeParse({ bindings: [] }).success, validator.safeParse({ bindings: [], maxRequests: 2 }).success]).toEqual([true, false]);
+      const validator = registry.getRegistration('tools.execute', version)!.configValidator, config = { bindings: [], ...version === TOOL_USE_DELEGATE_VERSION ? { helpers: [], concurrency: 1 } : {} };
+      expect([validator.safeParse(config).success, validator.safeParse({ ...config, maxRequests: 2 }).success]).toEqual([true, false]);
     }
   });
   it('Tool Use 2.1.0 把权限交给批次处理；没接权限就交 null', async () => {
@@ -147,32 +147,32 @@ describe('第九关的门禁组件', () => {
     await expect(registration.execute!(config, { toolRequests: response, permissions: { mode: 'whatever', rules: [] } }, context)).rejects.toThrow();
   });
   const helperCard = { name: '读意见簿的', when: '要读意见簿的时候', badge: '你是驿站的帮手，只读意见簿。', keys: ['read_file'], permissions: { mode: 'readOnly' as const, rules: [] }, maxModelCalls: 6 };
-  it('第十关的帮手名册：系统提示进，接上名册的系统提示和帮手卡出；名册在设置里', async () => {
-    const registration = registry.getRegistration(ROSTER_COMPONENT.kind, ROSTER_COMPONENT.version)!, definition = registration.definition;
-    expect([definition.kind, definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`), definition.outputs.map(port => `${port.name}:${port.dataType}`), definition.exits, definition.presentation.fields.map(field => field.label)]).toEqual(['primitive', ['system:string:false'], ['system:string', 'helpers:json'], ['next'], ['帮手卡', '同时几个']]);
-    const roster: Roster = { helpers: [helperCard], concurrency: 2 };
-    expect((await registration.execute!(roster, { system: '你是驿站的员工。' }, controlledContext().context)).outputs).toEqual({ system: `你是驿站的员工。\n\n${rosterText(roster)}`, helpers: roster });
-    const valid = (config: unknown) => registration.configValidator.safeParse(config).success;
+  it('没有“帮手名册”这个组件了：帮手卡和“同时几个”在 Tool Use 2.2.0 的设置里', () => {
+    expect(registry.getRegistration('agents.roster', '1.0.0')).toBeUndefined();
+    const registration = registry.getRegistration('tools.execute', TOOL_USE_DELEGATE_VERSION)!;
+    expect(registration.definition.presentation.fields.map(field => field.label)).toEqual(expect.arrayContaining(['帮手卡', '同时几个']));
+    const roster: Roster = { helpers: [helperCard], concurrency: 2 }, valid = (config: object) => registration.configValidator.safeParse({ bindings: [], ...config }).success;
     expect([valid(roster), valid({ helpers: [], concurrency: 1 }), valid({ helpers: [helperCard], concurrency: 4 }), valid({ helpers: [{ ...helperCard, keys: ['delegate'] }], concurrency: 1 }), valid({ helpers: [{ ...helperCard, keys: ['remember'] }], concurrency: 1 }), valid({ helpers: [helperCard, helperCard], concurrency: 1 })]).toEqual([true, true, false, false, false, false]);
   });
-  it('Tool Use 2.2.0：再多一个可以不接的“帮手”，交给批次处理；2.1.0 一个字不改', async () => {
+  it('Tool Use 2.2.0：接口和 2.1.0 一样，设置里的帮手卡和“同时几个”交给批次处理；2.1.0 一个字不改', async () => {
     const before = registry.getRegistration('tools.execute', TOOL_USE_PERMISSION_VERSION)!.definition, next = registry.getRegistration('tools.execute', TOOL_USE_DELEGATE_VERSION)!;
     expect(before.inputs.map(port => port.name)).toEqual(['toolRequests', 'permissions']);
-    expect(next.definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`)).toEqual(['toolRequests:modelResponse:true', 'permissions:json:false', 'helpers:json:false']);
+    expect(next.definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`)).toEqual(['toolRequests:modelResponse:true', 'permissions:json:false']);
     const calls: [PermissionSettings | null | undefined, Roster | null | undefined][] = [];
     const { context } = controlledContext();
     context.tools.executeBatch = async (_response, requests, _bindings, permissions, roster) => { calls.push([permissions, roster]); return (requests ?? []).map(item => ({ status: 'success', tool_call_id: item.id, callId: 'call', value: 'ok' })); };
     const response = { callId: 'model-1', completion: 'complete', finishReason: 'tool_calls', usage: null, message: { role: 'assistant', content: null, tool_calls: [request('r1', 'delegate', '{"helper":"读意见簿的","task":"读"}')] } };
     const roster = { helpers: [helperCard], concurrency: 1 };
-    await next.execute!({ bindings: [] }, { toolRequests: response, helpers: roster }, context);
-    await next.execute!({ bindings: [] }, { toolRequests: response }, context);
-    expect(calls).toEqual([[null, roster], [null, null]]);
+    await next.execute!({ bindings: [], ...roster }, { toolRequests: response }, context);
+    await next.execute!({ bindings: [], helpers: [], concurrency: 1 }, { toolRequests: response }, context);
+    expect(calls).toEqual([[null, roster], [null, { helpers: [], concurrency: 1 }]]);
+    await expect(next.execute!({ bindings: [] }, { toolRequests: response }, context)).rejects.toThrow();
   });
-  it('第十关的通关奖励“子 Agent”：只能展开，里面要有帮手名册和真正的结束', () => {
+  it('第十关的通关奖励“子 Agent”：只能展开，里面要有能派帮手的 Tool Use 和真正的结束', () => {
     const registration = registry.getRegistration(DELEGATED_REWARD, '1.0.0')!;
     expect([registration.definition.kind, registration.execute, registration.definition.exits]).toEqual(['composite', undefined, ['done']]);
-    const flow = (kinds: string[]) => ({ entryNodeId: 'a', nodes: kinds.map((kind, index) => ({ id: index ? `n${index}` : 'a', kind, version: '1.0.0', config: {}, inputs: {} })), edges: [] });
-    expect(registration.configValidator.safeParse({ flow: flow(['llm.call', ROSTER_COMPONENT.kind, 'finish']), resultNodeId: 'n2' }).success).toBe(true);
-    expect(registration.configValidator.safeParse({ flow: flow(['llm.call', 'finish']), resultNodeId: 'n1' }).success).toBe(false);
+    const flow = (toolUse: string) => ({ entryNodeId: 'a', nodes: [['a', 'llm.call', '1.0.0'], ['n1', 'tools.execute', toolUse], ['n2', 'finish', '1.0.0']].map(([id, kind, version]) => ({ id, kind, version, config: {}, inputs: {} })), edges: [] });
+    expect(registration.configValidator.safeParse({ flow: flow(TOOL_USE_DELEGATE_VERSION), resultNodeId: 'n2' }).success).toBe(true);
+    expect(registration.configValidator.safeParse({ flow: flow(TOOL_USE_PERMISSION_VERSION), resultNodeId: 'n2' }).success).toBe(false);
   });
 });

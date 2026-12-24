@@ -218,16 +218,6 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
     takesNone: '不用接。规则和档位在“权限”页里设。',
     gives: [{ port: 'permissions', text: '规则和档位。每个请求动手前要查它。' }],
   },
-  // 第十关
-  'agents.roster': {
-    title: '帮手名册',
-    like: '帮手名册。帮手是另一个员工，有自己的一张工作台。名册接在系统提示后面，像 Skill 清单那样，她看了才知道能把活派给谁。',
-    takes: [{ port: 'system', text: '原来的系统提示。' }],
-    gives: [
-      { port: 'system', text: '接上帮手名册的系统提示。' },
-      { port: 'helpers', label: '帮手', text: '帮手名单，交给 Tool Use 去派活。' },
-    ],
-  },
 };
 
 /** 这种组件在哪一页讲。成对讲的两种在同一页，页面按做事的那种记。 */

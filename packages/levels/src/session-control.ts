@@ -4,6 +4,7 @@ import { expandFlow, liftDataComponents, withoutSpares } from '../../authoring/s
 import { createCapabilityRegistry, isDataOnlyKind } from '../../capabilities/src';
 import { buildLoopRules, buildLoopSkeleton, BUILD_LOOP_SYSTEM, BUILD_LOOP_URLS } from './build-loop';
 import { TOOL_PARAMETERS, webpageDeclaration } from './call-tools';
+import { withoutOldRoster } from './old-roster';
 import { SESSION_PUBLIC_QUESTIONS, SESSION_TOPIC_TITLES } from './session-artifact';
 import { STATION_CABINET } from './station-cabinet';
 import { defineSessionLevel } from './session-level';
@@ -39,8 +40,8 @@ function loopReference(): SolutionSpec {
   ], edges: [e('history/init', 'history/empty'), e('history/update', 'history/empty'), e('history/empty', 'history'), e('history', 'call'), e('call', 'said'), e('said', 'predicate'), e('predicate', 'tool', 'true'), e('predicate', 'output', 'false'), e('tool', 'got'), e('got', 'history/update')] };
   return result;
 }
-/** 只给数据的组件不接执行线：第四关编译时插进来的那几份、旧接法里排在执行线上的，都拿下来。 */
-export const lifted = (flow: FlowSpec): FlowSpec => liftDataComponents(flow, node => isDataOnlyKind(node.kind));
+/** 只给数据的组件不接执行线：第四关编译时插进来的那几份、旧接法里排在执行线上的，都拿下来。以前的“帮手名册”也在这里拿掉。 */
+export const lifted = (flow: FlowSpec): FlowSpec => liftDataComponents(withoutOldRoster(flow), node => isDataOnlyKind(node.kind));
 /** 下一关从这一关通过的版本开工：旧接法排在执行线上的只给数据的组件，先拿下来。 */
 export function liftedSolution(source: SolutionSpec): SolutionSpec {
   const result = structuredClone(source);

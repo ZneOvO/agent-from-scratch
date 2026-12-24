@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CANVAS_VERSION, PERMISSION_COMPONENT, ROSTER_COMPONENT, MessageSchema, ModelResponseSchema, ToolDeclarationSchema, ToolResultSchema } from '@agent-learning/contracts';
+import { CANVAS_VERSION, PERMISSION_COMPONENT, MessageSchema, ModelResponseSchema, ToolDeclarationSchema, ToolResultSchema } from '@agent-learning/contracts';
 import type { CanvasGraph, CanvasEdge, CanvasPort, TeachingComponent, CapabilityRegistration } from '@agent-learning/contracts';
 import { ModelConfig, EmptyConfig, LoopToolsConfig, StateConfig } from './schema';
 import { buildMessages, checkResponse } from './primitives';
@@ -16,7 +16,7 @@ const control = [input('enter', 'control'), output('next', 'control')];
  */
 export const DATA_ONLY_KINDS: readonly string[] = Object.freeze([
   'input.current', 'input.history', 'system.prompt', 'messages.build', 'tools.define',
-  'round.context', 'session.load', 'skills.list', 'memory.notes', PERMISSION_COMPONENT.kind, ROSTER_COMPONENT.kind
+  'round.context', 'session.load', 'skills.list', 'memory.notes', PERMISSION_COMPONENT.kind
 ]);
 export const isDataOnlyKind = (kind: string): boolean => DATA_ONLY_KINDS.includes(kind);
 function component(kind: string, title: string, minimumLevel: TeachingComponent['minimumLevel'], ports: CanvasPort[]): TeachingComponent { return { kind, title, minimumLevel, version: CANVAS_VERSION, ports }; }
