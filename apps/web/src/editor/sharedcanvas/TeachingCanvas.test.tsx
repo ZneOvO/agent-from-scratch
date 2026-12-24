@@ -300,6 +300,10 @@ it('执行端口讲到才露面：没讲到时端口、“显示执行端口”�
   fireEvent.click(box()!); expect(port()).toBeNull(); expect(box()).toBeTruthy(); fireEvent.click(box()!); expect(port()).toBeTruthy();
   view.rerender(ui()); expect(port()).toBeTruthy(); view.rerender(ui(undefined, 3)); hidden(); view.rerender(ui(CONTROLS_TAUGHT, 3)); expect(port()).toBeTruthy(); expect(box()).toBeTruthy(); expect(tip()).toContain('方的端口接执行线');
 });
+it('卡片挨着、叠着，线绕不过去，也不冒出看不懂的橙色提示（“端口可能重叠……控制点”）', () => {
+  const value: CanvasDocument = demoDraft('canvas', 'build-loop'); value.editorState = { ...value.editorState, positions: Object.fromEntries(value.graph.nodes.map((node, index) => [node.id, { x: 100 + index * 12, y: 100 }])) };
+  for (const level of [1, 2, 3, 4] as const) { const view = render(<TeachingCanvas {...value} documentKey={`crowded-${level}`} level={level} onChange={() => {}} />); expect(view.container.textContent).not.toMatch(/重叠|控制点|间距/); view.unmount(); }
+});
 it.each(['compose-messages', 'call-tools', 'build-loop'])('%s：点一下“消息组装”，它落在 LLM Call 左边，右边的让开；撤销一次全都还原；自己拖上去的不挪别人', levelId => {
   let value: CanvasDocument = levelOneRow(); value.editorState.edgeCurves = { answer: [{ x: 640, y: 60 }], old: [{ x: 300, y: 60 }] };
   const before = structuredClone(value), component = () => <TeachingCanvas {...value} documentKey="room" level={4} placements={guidedLevel(levelId)!.placements} onChange={next => { value = next; }} />;

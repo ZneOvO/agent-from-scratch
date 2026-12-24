@@ -145,7 +145,8 @@ it('两张“更新本轮上下文”分得清：接串了不打勾，只亮说�
   // 该亮的是收着她的话的那一张，不是两张都亮。
   expect(stepWire(chain, crossed)).toMatchObject({ from: { kind: 'llm.call', port: 'next' }, to: { kind: 'round.append', port: 'enter', nodeId: said } });
   // 还没有哪张收着：先亮第一张空着的；她的话接上以后，工具结果亮另一张。
-  const added = four.tasks[1]!.steps.find(step => step.id === 'wire-added')!, bare: CanvasGraph = { ...built, edges: built.edges.filter(edge => edge.to.port !== 'content') }, first = stepWire(added, bare)!;
+  const added = four.tasks[1]!.steps.find(step => step.id === 'wire-added')!; expect(added.hint).toContain('“原始响应”。那是她这一次回的全部东西，说的话和工具请求都在里面。');
+  const bare: CanvasGraph = { ...built, edges: built.edges.filter(edge => edge.to.port !== 'content') }, first = stepWire(added, bare)!;
   expect(first.from.kind).toBe('llm.call'); const half = connect(bare, first), second = stepWire(added, half)!; expect(second.from.kind).toBe('tools.execute'); expect(second.to.nodeId).not.toBe(first.to.nodeId);
 });
 

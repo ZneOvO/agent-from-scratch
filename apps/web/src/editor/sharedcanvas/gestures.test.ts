@@ -2,8 +2,7 @@ import { expect, it } from 'vitest';
 import { closestCompatiblePort, endpointPoint } from './gestures';
 import type { ConnectionDraft } from './gestures';
 import { CanvasHistory, connectDocument, defaultConfig, emptyCanvas, parseCanvasDocument, removeElements } from './state';
-import { availablePosition, arrangeCanvas, hasCrowdedPorts } from './layout';
-import { portTargetSize, projectNodes } from './geometry';
+import { availablePosition, arrangeCanvas } from './layout';
 import { TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
 import { canvasBounds } from './routing';
 const fixture = () => { const d=emptyCanvas();d.graph.nodes=[['a','input.current'],['b','llm.call'],['c','llm.call']].map(([id,kind])=>({id:id!,kind:kind!,version:'2.0.0',config:defaultConfig(kind!)}));d.editorState.positions={a:{x:10,y:20},b:{x:450,y:20},c:{x:450,y:210}};return d; };
@@ -59,15 +58,4 @@ it('auto-pan is nonzero only at interior edges and stops at every exterior bound
   expect(surfacePanVelocity({ x: 201, y: 400 }, bounds).x).toBeGreaterThan(0);
   expect(surfacePanVelocity({ x: 999, y: 400 }, bounds).x).toBeLessThan(0);
   expect(surfacePanVelocity({ x: 500, y: 400 }, bounds)).toEqual({ x: 0, y: 0 });
-});
-
-it('reports colliding side sockets and clears the warning on a compact arranged graph at every editing zoom', () => {
-  const d = fixture();
-  for (const zoom of [0.5, 0.65, 0.8, 1.5]) {
-    const projected = projectNodes(d.graph, {}, true, zoom), target = portTargetSize(zoom);
-    const arranged = arrangeCanvas(d.graph, d.editorState.positions, projected);
-    expect(hasCrowdedPorts(canvasBounds(d.graph, arranged, projected), projected, target)).toBe(false);
-    const touching = { ...arranged, b: { ...arranged.a!, x: arranged.a!.x + projected.get('a')!.width } };
-    expect(hasCrowdedPorts(canvasBounds(d.graph, touching, projected), projected, target)).toBe(true);
-  }
 });

@@ -4,7 +4,7 @@ import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DraftSchema, SESSION_CURRENT_BUDGET, VERSIONS } from '@agent-learning/contracts';
-import type { Draft, SolutionSpec } from '@agent-learning/contracts';
+import type { Draft, SessionSubmissionResponse, SolutionSpec } from '@agent-learning/contracts';
 import { sessionControlLevel, sessionRoundInput, sessionRoundReference } from '../../../packages/levels/src';
 import { SessionWorkspace } from '../src/levels/session/SessionWorkspace';
 import { levelFivePage } from '../src/levels/session/level-05/page';
@@ -12,6 +12,7 @@ import { compileSessionDraft, runnableSolution } from '../src/levels/session/pre
 import { createBrowserWorkspace } from '../src/WorkspaceApp';
 import { HttpApiClient } from '../src/api/client';
 import { officialConnection } from '../src/credentials/connection-controller';
+import { DemoContext, demoEntry } from '../src/demo/entry';
 import { helpText } from '../src/ui/help-text';
 import { levelFourCanvas, passedLevelFour } from '../src/editor/session-canvas/harness/fixture';
 import { rewire } from '../../../tests/fixtures/round/loop';
@@ -30,15 +31,17 @@ beforeEach(() => {
 });
 afterEach(async () => { cleanup(); localStorage.clear(); for (const close of closes.splice(0)) await close(); vi.unstubAllGlobals(); });
 const at = (round: 1 | 2 | 3 | 4 | 5) => sessionRoundReference(passedLevelFour(), round);
+interface Extra { /** 在演示里。 */ demo?: true; /** 草稿里另外记着的，例如做到第几个任务。 */ fields?: Record<string, unknown>; /** 手上已经有的评测结果。 */ results?: SessionSubmissionResponse[]; onNext?: () => void }
 /** 停在会话页，选中 A。connected：平台会话给一个，模型还没接。 */
-async function open(solution: SolutionSpec, round: number, wire: WireOptions = {}, connection?: ReturnType<typeof connectionFixture>) {
+async function open(solution: SolutionSpec, round: number, wire: WireOptions = {}, connection?: ReturnType<typeof connectionFixture>, extra: Extra = {}) {
   const page = await sessionPage({ wire: sessionWire(wire), solution }), browser = createBrowserWorkspace({ databaseName: crypto.randomUUID(), ...connection ? { api: Object.assign(new HttpApiClient(), connection.api) } : {} }); closes.push(async () => { await page.close(); await browser.store.close(); });
   await page.control.create('B', 'timetable'); await page.control.create('A', 'mailing');
   const keys = ['save', 'load', 'supplement', 'next'];
-  const raw = budgetChoice(DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: 'finish', levelId: 'session-control', levelVersion: sessionControlLevel.version, solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: new Date().toISOString(), editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionRound: round, sessionAdvanced: round, sessionBudget: 6, budgetPolicy: SESSION_CURRENT_BUDGET, canvasV2: JSON.parse(JSON.stringify(levelFourCanvas())), trials: Object.fromEntries(keys.map(key => [key, { skipped: true }])) } } }), page.workspaceId);
+  const raw = budgetChoice(DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: 'finish', levelId: 'session-control', levelVersion: sessionControlLevel.version, solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: new Date().toISOString(), editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionRound: round, sessionAdvanced: round, sessionBudget: 6, budgetPolicy: SESSION_CURRENT_BUDGET, canvasV2: JSON.parse(JSON.stringify(levelFourCanvas())), trials: Object.fromEntries(keys.map(key => [key, { skipped: true }])), ...extra.fields } } }), page.workspaceId);
   const saved = await page.workspace.saveDraft(raw, 0); if (saved.status !== 'saved') throw Error('draft');
   const preflight = vi.fn(async (current: Draft) => { const result = compileSessionDraft(levelFivePage.definition, current); return { result, configuration: result.ok ? await page.configure(runnableSolution(levelFivePage.definition, current), { budgetPolicy: SESSION_CURRENT_BUDGET }) : null }; });
-  render(<SessionWorkspace page={levelFivePage} level={sessionControlLevel} services={{ ...browser, store: page.workspace, sessions: page.backend.sessions }} initialDraft={saved.draft} controller={page.control} onCompletion={vi.fn()} onNavigation={vi.fn()} preflight={preflight} {...connection ? { sessionId: connection.session.sessionId, bridge: connection.bridge } : {}} />);
+  if (extra.results) { const snapshot = page.control.getSnapshot.bind(page.control), given = new WeakMap<object, ReturnType<typeof snapshot>>(); vi.spyOn(page.control, 'getSnapshot').mockImplementation(() => { const now = snapshot(); if (!given.has(now)) given.set(now, { ...now, submissions: extra.results! }); return given.get(now)!; }); }
+  render(<DemoContext.Provider value={extra.demo ? demoEntry(true, '/') : undefined}><SessionWorkspace page={levelFivePage} level={sessionControlLevel} services={{ ...browser, store: page.workspace, sessions: page.backend.sessions }} initialDraft={saved.draft} controller={page.control} onCompletion={vi.fn()} onNavigation={vi.fn()} preflight={preflight} {...connection ? { sessionId: connection.session.sessionId, bridge: connection.bridge } : {}} {...extra.onNext ? { onNext: extra.onNext } : {}} /></DemoContext.Provider>);
   fireEvent.click(screen.getByRole('tab', { name: /^会话/ })); await screen.findByLabelText('当前任务文本');
   const run = async () => { await waitFor(() => expect((screen.getByRole('button', { name: '开始运行' }) as HTMLButtonElement).disabled).toBe(false)); await act(async () => { fireEvent.click(screen.getByRole('button', { name: '开始运行' })); }); };
   const box = (name = '当前任务文本') => screen.getByLabelText(name) as HTMLTextAreaElement, write = (text: string, name?: string) => fireEvent.change(box(name), { target: { value: text } });
@@ -76,6 +79,47 @@ describe('会话页', () => {
     expect(archive().inputs.map(input => input.kind)).toEqual(['initial']); expect(document.querySelector('.session-workspace > section.notice')).toBeNull(); expect(document.body.textContent).not.toContain('操作没完成');
     write('练习卷二'); write('只留四道题', '补充文本'); await run(); await ended(2); await waitFor(() => expect(archive().inputs.map(input => `${input.kind} ${input.source}`)).toEqual(['initial manual', 'initial manual', 'supplement teachingPreset']));
   }, 20_000);
+});
+
+describe('通关以后', () => {
+  /** 两份都通过的评测结果。真的交付要跑六次，端到端里有；这里只看页面怎么摆。 */
+  const passed = (id: string) => ({ snapshot: { submissionId: id, createdAt: '2026-12-24T00:00:00.000Z', configurationFingerprint: 'f', solution: at(5) }, report: { status: 'passed', works: [{ topic: 'mailing', status: 'passed', diagnostics: [], agentSessionId: 'a' }] }, evaluationReport: { status: 'completed', conclusion: 'passed' } }) as unknown as SessionSubmissionResponse;
+  const top = vi.fn(); beforeEach(() => { top.mockClear(); HTMLElement.prototype.scrollTo = function (this: HTMLElement, ...args: unknown[]) { top(this.className, ...args); } as never; });
+  it('“作品与评测”：进来先回到顶上，结果就在按钮下面、作品上面；翻以前的一份也回到顶上；说“任务 5”', async () => {
+    const { run, write, ended } = await open(at(5), 5, { steps: [{ text: '一份练习卷' }] }, undefined, { fields: { sessionGuide: { task: 6, looked: [], skipped: [], finished: false } }, results: [passed('early'), passed('late')], onNext: vi.fn() }); write('练习卷'); await run(); await ended(1); top.mockClear();
+    const tops = () => top.mock.calls.filter(call => String(call[0]).includes('session-tab-content')).map(call => call[1]); expect(tops()).toEqual([]);
+    fireEvent.click(screen.getByRole('tab', { name: '作品与评测' })); expect(tops()).toEqual([{ top: 0 }]);
+    const button = screen.getByRole('button', { name: '选择作品并评测' }), result = screen.getByRole('region', { name: '作品评测结果' }), work = document.querySelector('[id^=artifact-]')!;
+    expect(button.nextElementSibling).toBe(result); expect(result.compareDocumentPosition(work) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('.session-work > p')!.textContent).toBe('任务 5 做好的练习卷和自测卷会显示在这里。评测只检查已经做好的作品，不会再调用模型。'); expect(document.querySelector('.session-work')!.textContent).not.toContain('第 5 轮');
+    fireEvent.click(document.querySelector('.session-work > details:last-of-type button')!); await waitFor(() => expect(tops()).toEqual([{ top: 0 }, { top: 0 }]));
+  }, 20_000);
+  it('收好信才算完：完成页写学到了什么，按钮是“进入第六关”，真的往下走；引导和通关奖励里也有。收信以前，奖励里不放', async () => {
+    const onNext = vi.fn(); await open(at(5), 5, {}, undefined, { fields: { sessionGuide: { task: 6, looked: [], skipped: [], finished: false } }, results: [passed('one')], onNext }); fireEvent.click(screen.getByRole('tab', { name: '作品与评测' }));
+    const reward = () => within(screen.getByRole('region', { name: '通关奖励' })); expect(reward().queryByRole('button', { name: /进入/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '收好信' })); const dialog = await screen.findByRole('dialog', { name: '这一关通关了' }); expect(dialog.textContent).toContain('有了会话，几位客人的事分开存，下次能接着办。'); expect(document.body.textContent).not.toContain('去作品与评测看通关奖励');
+    fireEvent.click(within(dialog).getByRole('button', { name: '进入第六关' })); expect(onNext).toHaveBeenCalledTimes(1); expect(screen.queryByRole('dialog', { name: '这一关通关了' })).toBeNull();
+    fireEvent.click(within(document.querySelector<HTMLElement>('.guide-finished')!).getByRole('button', { name: '进入第六关' })); fireEvent.click(reward().getByRole('button', { name: '进入第六关' })); expect(onNext).toHaveBeenCalledTimes(3);
+  }, 20_000);
+});
+
+describe('演示里的示例文字', () => {
+  const press = async (name: string) => { await waitFor(() => expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(false), { timeout: 8000 }); await act(async () => { fireEvent.click(screen.getByRole('button', { name })); }); };
+  const now = (text: string) => waitFor(() => expect(document.querySelector('.guide-steps > li[data-state=now]')!.textContent).toContain(text), { timeout: 8000 });
+  it('先跑的那次发出去，框就空着，接线的时候也空着；走到“再在 A 上跑一次”，示例又填好了；再发出去又空，不会马上再填一遍', async () => {
+    const { box, ended, archive } = await open(at(1), 2, { steps: [READ, { text: '答一' }, READ, { text: '答二' }] }, undefined, { demo: true, fields: { trials: {} } }), sample = sessionRoundInput(2, 'mailing').initial;
+    await now('先在 A 上跑一次'); expect(box().value).toBe(sample); await press('开始运行'); await waitFor(() => expect(box().value).toBe('')); await ended(1);
+    await now('先记一笔'); expect(box().value).toBe(''); await press('帮我做这一步'); await now('也记一笔'); await press('帮我做这一步'); await now('再在 A 上跑一次');
+    fireEvent.click(screen.getByRole('tab', { name: /^会话/ })); expect(box().value).toBe(sample); await press('开始运行'); await waitFor(() => expect(box().value).toBe('')); await ended(2); expect(archive().inputs.map(input => input.text)).toEqual([sample, sample]);
+    // 轮到 B 了，A 的框还空着。
+    await now('B 也跑一次'); expect(box().value).toBe('');
+  }, 40_000);
+  it('自己写着的字，走到要再跑的那一步也不换掉；正式模式一个字都不替他填', async () => {
+    const { box, write, ended } = await open(at(1), 2, { steps: [READ, { text: '答一' }] }, undefined, { demo: true, fields: { trials: {} } });
+    await now('先在 A 上跑一次'); await press('开始运行'); await ended(1); await now('先记一笔'); write('我自己写的'); await press('帮我做这一步'); await now('也记一笔'); await press('帮我做这一步'); await now('再在 A 上跑一次');
+    fireEvent.click(screen.getByRole('tab', { name: /^会话/ })); expect(box().value).toBe('我自己写的');
+    cleanup(); expect((await open(at(2), 2)).box().value).toBe('');
+  }, 40_000);
 });
 
 describe('跑到一半才断的，会话页说得出为什么', () => {

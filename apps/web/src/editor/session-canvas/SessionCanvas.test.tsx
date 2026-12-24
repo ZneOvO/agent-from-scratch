@@ -73,10 +73,9 @@ it('任务 3 起只有“历史消息”能换；“叠好的消息”收着，�
   canvas.connect(load, 'history', compose, 'history'); expect(canvas.into(compose, 'history')).toEqual([`${load}.history`]); expect(canvas.editor().groups![0]!.collapsed).toBe(true);
   cleanup(); const earlier = open(2, wiredTo(1), false); expect(earlier.view.container.querySelector(`[data-member-port="history"]`)).toBeNull();
 });
-it('刚拿出来一根线都没接的，是灰的，写“还没接通”；“起点”牌子还在原来那张上；没有橙色的路线提示', () => {
+it('刚拿出来一根线都没接的，是灰的，写“还没接通”；“起点”牌子还在原来那张上', () => {
   const canvas = open(4, wiredTo(3)), id = canvas.add('session.readSupplements')!, node = (nodeId: string) => canvas.view.container.querySelector<HTMLElement>(`[data-node-id="${nodeId}"]`)!;
   expect(node(id).dataset.unused).toBe('true'); expect(node(id).textContent).toContain('还没接通'); expect(canvas.view.getAllByText('起点')).toHaveLength(1); expect(node('history').parentElement!.textContent).toContain('起点');
-  expect(canvas.view.container.querySelector('.canvas-route-warning')).toBeNull();
 });
 it('位置、名字、组从第四关搬过来；新拉的线换了编号，选中和拐点跟着换', () => {
   const canvas = open(2, wiredTo(1), false); expect(canvas.editor().groups).toEqual([expect.objectContaining({ name: '叠好的消息', collapsed: true })]); expect(Object.values(canvas.editor().displayNames)).toEqual(['站里的规矩']);

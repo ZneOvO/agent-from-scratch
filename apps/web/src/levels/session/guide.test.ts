@@ -143,7 +143,8 @@ it('最后一个任务都由页面判断：评测通过、收好信；有对照�
   for (const [guide] of LEVELS) {
     const last = guide.tasks.at(-1)!;
     expect(last.complete, guide.levelId).toBeDefined();
-    expect(last.learned).toBeUndefined();
+    // 第五关通关时写了学到什么；后面几关重做的时候再写。
+    expect(Boolean(last.learned), guide.levelId).toBe(guide.levelId === 'session-control');
     for (const task of guide.tasks) if (task.compare) expect(task.compare.before && task.compare.after, task.title).toBeTruthy();
   }
 });

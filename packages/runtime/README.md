@@ -58,7 +58,7 @@
 - **终态怎么定**（`:438`）：来源是 `cancellation` → `cancelled`；`network`、`protocol`、`provider`、`platform`、`environment` → `interrupted`；其余 → `failed`。
 - **回边**（`:429`）：区域迭代数加 1，清掉区域内节点的可见输出，子区域迭代数清零。跨迭代的数据只能放在 state 里。
 - **步骤提交**：节点返回的结果先过校验（出口已声明、端口合法、没有未等完的外部调用），再一次性写入 state 和输出。
-- **事件**（`events.ts`）：缓冲默认 10 MiB，超出丢最早的，`observe` 用 `gap` 说明缺了哪一段。单个事件的内容超过 64 KiB 时换成 `contentRef`，全文另存。所有内容先过注入的 `redact`，再过 `NonSensitiveJsonSchema`；不通过就换成固定的占位文字。
+- **事件**（`events.ts`）：缓冲默认 10 MiB，超出丢最早的，`observe` 用 `gap` 说明缺了哪一段。单个事件的内容超过 64 KiB 时换成 `contentRef`，全文另存。“一步做完”（`node.completed`）只换放不下的那几样输出，出口和小的数照留：画布的灯靠它们认。所有内容先过注入的 `redact`，再过 `NonSensitiveJsonSchema`；不通过就换成固定的占位文字。
 - **组件只能发 `diagnostic` 事件**，其他类型报 `RESERVED_EVENT`。调用记录的 `origin` 由适配器的 `origin` 决定，组件改不了。
 - **保留时间**：终态后默认保留 30 分钟，到期报告、事件、内容一起删除。**token 用量**：只要有一次调用没给用量，报告里的总量就是 `null`。
 - **会话**（`session.ts`）：新运行必须先消费到至少一条输入（`SESSION_INPUT_CONSUMED`）；存盘失败后本次运行不再发任何调用（`SESSION_SAVE_FAILED`）；没存盘就不能续接下一任务（`SESSION_NOT_SAVED`）。新的“读取补充”（`readSupplements`）不收东西，看的是她最近一次回话以后补了什么，同一次回话读几遍都是同一份。

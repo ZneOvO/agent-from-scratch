@@ -5,16 +5,30 @@ import { ObservationResponseSchema, RunEventSchema } from '@agent-learning/contr
 import type { RunEvent } from '@agent-learning/contracts';
 import { BUILD_LOOP_URLS } from '../../../../../packages/levels/src';
 import { sessionPage, sessionSolution, sessionWire } from '../../../../../tests/fixtures/level05/page';
+import type { SessionPage } from '../../../../../tests/fixtures/level05/page';
 import { sessionRuntime } from './run-lights';
 import { foldSession } from './fold';
 
 const closes: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of closes.splice(0)) await close(); });
+const scope = { workspaceId: 'w', documentId: 'd', sessionId: 's', methodId: 'm' };
+/** 页面拿到的记录：和会话页一样，认不出的不要。 */
+async function seen(page: SessionPage, runId: string): Promise<RunEvent[]> {
+  const text = await (await page.transport(`/api/v1/runs/${runId}/events?afterSeq=0`, { headers: { Accept: 'text/event-stream' } })).text();
+  return text.split('\n').filter(line => line.startsWith('data:')).flatMap(line => ObservationResponseSchema.parse(JSON.parse(line.slice(5))).observation.events).flatMap(event => { const parsed = RunEventSchema.safeParse(event); return parsed.success ? [parsed.data] : []; });
+}
+/** 记录很长的会话：前面几次的回答都很长，这一次“载入会话”取出来的超过一条记录放得下的大小。 */
+async function longSession() {
+  const solution = sessionSolution(5), long = '长'.repeat(12_000), page = await sessionPage({ wire: sessionWire({ steps: [{ text: long }, { text: long }, { text: long }, { urls: [BUILD_LOOP_URLS.mailing] }, { text: '一份笔记' }] }), solution }); closes.push(() => page.close());
+  await page.control.create('A', 'mailing'); const configuration = await page.configure();
+  for (let n = 0; n < 3; n++) await page.runTask(configuration, `第 ${n + 1} 件`);
+  const runId = await page.runTask(configuration, '整理一份笔记'), checked = await page.control.compile(page.request()); if (!checked.result.ok) throw Error('compile');
+  return { solution, runId, entries: checked.result.sourceMap.entries, events: await seen(page, runId) };
+}
 it('跑完以后，用上的卡都写“已执行”，只给数据的也算：工具定义、载入会话、系统提示……；没走到的和没接的不写', async () => {
   const solution = sessionSolution(5), page = await sessionPage({ wire: sessionWire({ steps: [{ urls: [BUILD_LOOP_URLS.mailing] }, { text: '一份笔记' }] }), solution }); closes.push(() => page.close());
   await page.control.create('A', 'mailing'); const runId = await page.runTask(await page.configure(), '整理一份笔记'), checked = await page.control.compile(page.request()); if (!checked.result.ok) throw Error('compile');
-  const events: RunEvent[] = [];
-  for (const line of (await (await page.transport(`/api/v1/runs/${runId}/events?afterSeq=0`, { headers: { Accept: 'text/event-stream' } })).text()).split('\n')) { if (!line.startsWith('data:')) continue; const seen = ObservationResponseSchema.parse(JSON.parse(line.slice(5))); for (const event of seen.observation.events) { const parsed = RunEventSchema.safeParse(event); if (parsed.success) events.push(parsed.data); } }
+  const events = await seen(page, runId);
   expect(events.length).toBeGreaterThan(20);
   const lights = sessionRuntime(solution, checked.result.sourceMap.entries, { scope: { workspaceId: 'w', documentId: 'd', sessionId: 's', methodId: 'm' }, runId, status: 'completed', events, source: 'history' });
   const graph = foldSession(solution), done = graph.nodes.filter(node => lights.nodes[node.id]?.state === 'completed').map(node => node.id).sort();
@@ -27,3 +41,21 @@ it('线接错了才断的：引擎记成“中断”，停在哪一张，那张�
   const run = (status: 'interrupted' | 'cancelled') => sessionRuntime(solution, [], { scope: { workspaceId: 'w', documentId: 'd', sessionId: 's', methodId: 'm' }, runId: 'r', status, events: [], diagnostics: [broken] }).nodes['session-save-tool']?.state;
   expect(run('interrupted')).toBe('failed'); expect(run('cancelled')).not.toBe('failed');
 });
+it('会话记录很长，一条记录放不下了，灯照样亮：跑完都写“已执行”，执行线也认得出，跑着的时候轮到谁亮谁', async () => {
+  const { solution, runId, entries, events } = await longSession();
+  expect(events.map(event => event.seq)).toEqual(events.map((_, index) => index + 1)); expect(JSON.stringify(events)).toContain('contentRef');
+  const at = (part: readonly RunEvent[], status: 'running' | 'completed') => sessionRuntime(solution, entries, { scope, runId, status, events: part });
+  const ended = at(events, 'completed'); expect(ended.continuity).toBe('continuous'); expect(Object.values(ended.nodes).map(node => node.state)).not.toContain('unknown');
+  for (const id of ['session-load', 'compose', 'history', 'call', 'tool']) expect(ended.nodes[id]?.state, id).toBe('completed');
+  const lit = foldSession(solution).edges.filter(edge => ended.controlEdges.includes(edge.id)).map(edge => `${edge.from.nodeId}.${edge.from.port}`); expect(lit).toEqual(expect.arrayContaining(['history.next', 'call.next', 'tool.next', 'predicate.true', 'predicate.false']));
+  // 她正在说第二段：前面的都做完了，她那张亮着，还没轮到的不写字。
+  const calls = events.flatMap((event, index) => event.type === 'node.started' && event.nodeId === 'call' ? [index] : []), now = at(events.slice(0, calls[1]! + 1), 'running');
+  expect(now.nodes.call?.state).toBe('running'); expect(now.nodes['session-load']?.state).toBe('completed'); expect(now.nodes['session-next']).toBeUndefined();
+  // “现在有几条”照样数得出：她的工具请求、取回来的资料，加完是两条；第二圈开始，循环历史收走，又是零条。
+  const counts = events.map((_, index) => at(events.slice(0, index + 1), 'running').roundCount); expect(Math.max(...counts)).toBe(2); expect(now.roundCount).toBe(0);
+}, 20_000);
+it('真的少了一条记录，照旧老实写“观察待确认”', async () => {
+  const { solution, runId, entries, events } = await longSession(), missing = events.filter(event => event.seq !== 5);
+  const lights = sessionRuntime(solution, entries, { scope, runId, status: 'running', events: missing });
+  expect(lights.continuity).toBe('gap'); expect(lights.nodes['session-next']?.state).toBe('unknown');
+}, 20_000);

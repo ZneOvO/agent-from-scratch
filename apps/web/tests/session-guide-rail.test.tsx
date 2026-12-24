@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { API_DOCS } from '../src/levels/canvas/lookup';
 import { sessionTaskCount } from '../src/levels/session/guide';
 import { levelFivePage } from '../src/levels/session/level-05/page';
+import { levelFiveGuide } from '../src/levels/session/level-05/tasks';
 import { levelSevenGuide } from '../src/levels/session/level-07/tasks';
 import { sessionLookup } from '../src/levels/session/lookup';
 import { SESSION_PAGES } from '../src/levels/session/pages';
@@ -42,6 +43,14 @@ it('第五关的随手查：分成四组，自己的几条在“这一关”里�
 
 it('第 5–11 关的随手查里，条目名字不重复：翻到哪一条是按名字找的', () => {
   for (const page of SESSION_PAGES) { const titles = sessionLookup('DeepSeek', page).map(entry => entry.title); expect(new Set(titles).size, titles.join('、')).toBe(titles.length); }
+});
+
+it('最后一个任务做完：按钮去下一关；没有地方可去就不放按钮，不再叫人去“作品与评测”', () => {
+  const task = levelFiveGuide.tasks.at(-1)!, run = vi.fn(), done = (onward: SessionGuideRailProps['onward']) => props({ level: levelFiveGuide, view: { task, number: levelFiveGuide.tasks.length, name: '任务 6', total: 6, teach: task.teach, seen: null, steps: [], at: -1, complete: true, problems: [] }, onward: onward ?? null });
+  const ui = render(<SessionGuideRail {...done({ label: '进入第六关', run })} />);
+  expect(screen.getByText('这一关通关了')).toBeTruthy(); expect(document.querySelector('.guide-finished')!.textContent).toContain('学到了：有了会话');
+  fireEvent.click(screen.getByRole('button', { name: '进入第六关' })); expect(run).toHaveBeenCalledTimes(1);
+  ui.rerender(<SessionGuideRail {...done(null)} />); expect(document.querySelectorAll('.guide-finished-actions button')).toHaveLength(0); expect(document.body.textContent).not.toContain('去作品与评测');
 });
 
 it('导入做完没有“学到了”：“导入 完成”下面另起一行放“下一个任务”，下一个任务进不去的原因写在按钮下面', () => {

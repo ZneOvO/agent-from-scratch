@@ -20,8 +20,15 @@ function boldLeftovers(node: TextNode): void {
     return child.value.split(/\*\*([^\s*](?:[^*\n]*[^\s*])?)\*\*/).flatMap((value, index): TextNode[] => !value ? [] : index % 2 ? [{ type: 'strong', children: [{ type: 'text', value }] }] : [{ type: 'text', value }]);
   });
 }
+/** 她换行，页面就换行。Markdown 把段里的一个换行当空格，她一行一条写的会连成一长条。代码和表格不在文字里，不动。 */
+function keepLineBreaks(node: TextNode): void {
+  if (node.children) node.children = node.children.flatMap(child => {
+    if (child.type !== 'text' || !child.value?.includes('\n')) { keepLineBreaks(child); return [child]; }
+    return child.value.split('\n').flatMap((value, index): TextNode[] => [...index ? [{ type: 'break' }] : [], ...value ? [{ type: 'text', value }] : []]);
+  });
+}
 // 单个 ~ 不当删除线：“每周 2~3 次，每次 1~2 封”会被划掉中间一段。
-const plugins: Options['remarkPlugins'] = [[remarkGfm, { singleTilde: false }], () => boldLeftovers];
+const plugins: Options['remarkPlugins'] = [[remarkGfm, { singleTilde: false }], () => boldLeftovers, () => keepLineBreaks];
 export const MarkdownText = memo(function MarkdownText({ text, mode = 'block' }: { text: string; mode?: 'block' | 'inline' }) {
   const content = <Markdown remarkPlugins={plugins} skipHtml urlTransform={url => safeReadingUrl(url) ?? ''} {...(mode === 'inline' ? { allowedElements: inlineElements, unwrapDisallowed: true } : {})} components={{
     a: ({ href, children }) => href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <span>{children}</span>,
