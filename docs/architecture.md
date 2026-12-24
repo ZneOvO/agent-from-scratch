@@ -31,7 +31,7 @@
 5. 运行结束，完整的运行记录存进 IndexedDB。走完了但调用不完整（工具失败、回复被截断），这次运行算失败。
 6. 点“评测”：`packages/evaluation` 只读已保存的记录来判分，不再调用模型。一关的正式题用同一个方案全部通过，才算通关，下一关解锁。
 
-第五关起另有一套：方案在“接线”页里改，任务在“会话”页里发。第五到第九关的接线页和前四关是同一张画布，组件自己从组件箱拿；第十、十一关还是老的接线页。一次会话可以有多次运行，运行中可以补充、排队、停止。见[第五关说明](levels/05-session-and-control.md)。第六关在这上面多了上下文压缩，见[第六关说明](levels/06-context-and-compaction.md)。第七关多了“Skill”页：可用列表存在浏览器里，运行开始时拿一份快照，“Skill 清单”组件和 read_skill 工具都读这份快照，见[第七关说明](levels/07-skills-and-resources.md)。
+第五关起另有一套：方案在“接线”页里改，任务在“会话”页里发。第五到第十关的接线页和前四关是同一张画布，组件自己从组件箱拿；第十一关还是老的接线页。一次会话可以有多次运行，运行中可以补充、排队、停止。见[第五关说明](levels/05-session-and-control.md)。第六关在这上面多了上下文压缩，见[第六关说明](levels/06-context-and-compaction.md)。第七关多了“Skill”页：可用列表存在浏览器里，运行开始时拿一份快照，“Skill 清单”组件和 read_skill 工具都读这份快照，见[第七关说明](levels/07-skills-and-resources.md)。
 
 ## 会话关卡框架（第五关起）
 
@@ -47,7 +47,7 @@
 - **控制只有一份。** `apps/web/src/local-backend/session-control.ts` 的 `SessionControl` 管会话、输入、运行、存盘和刷新恢复。页面直接调用它，中间没有接口和确认协议。
 - **先存盘，再往下走。** 每次改动先写 IndexedDB，写成功才算数。运行里存不下，就停止这次运行，留着等学习者重试。
 - **同一时间只有一次运行**，几个会话关卡、几个标签页都算在一起，靠库里的一行占用标记和 Web Locks。
-- **一次运行里可以有几个 Agent（第十关起）。** 画布上的“帮手名册”接到 Tool Use 2.2.0 以后，她回复里的 `delegate` 请求由运行引擎（`packages/runtime/src/runtime.ts`）处理：按帮手卡起一个帮手，帮手有自己的消息、工牌、次数和工作台，跑平台写好的标准循环，办完把交回的话放回那次派活的结果里。几个帮手排队或同时干，共用这次运行的总次数，最后 2 次留给她；帮手的门禁叠在她的门禁后面，两道取严的。钥匙里有项目工具的帮手在工作副本里改（`packages/integrations/src/working-copies.ts`），交回时一个文件一个文件三方合并，一处合不上这个帮手的改动一处也不合。帮手的调用记录带 `helper-` 开头的 agentId，和她的分开算。
+- **一次运行里可以有几个 Agent（第十关起）。** 帮手卡存在 Tool Use 2.2.0 自己的设置里。编译时把帮手的名单接到“派活”（`delegate`）的用途后面，方案里存的还是学习者写的那句（`packages/authoring/src/compiler.ts` 的 `withHelperList`）。她回复里的 `delegate` 请求由运行引擎（`packages/runtime/src/runtime.ts`）处理：按帮手卡起一个帮手，帮手有自己的消息、工牌、次数和上下文，跑平台写好的标准循环，办完把交回的话放回那次派活的结果里。几个帮手排队或同时干，共用这次运行的总次数，最后 2 次留给她；帮手的权限叠在她的权限后面，两道取严的。能用的工具里有项目工具的帮手在工作副本里改（`packages/integrations/src/working-copies.ts`），交回时一个文件一个文件三方合并，一处合不上这个帮手的改动一处也不合。帮手的调用记录带 `helper-` 开头的 agentId，和她的分开算。
 
 怎么加一关，见 [levels 的 README](../packages/levels/README.md)。
 

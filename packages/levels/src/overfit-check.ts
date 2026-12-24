@@ -1,6 +1,6 @@
 // 第十一关接线页的“写死检查”：在方案的文字里找只在一份练习题里成立的话（细案第八节“写死检查”）。
 // 词表只取本站、老街站两份练习题：改动记录的写法和例子、“README.md 不许改”“src/dispatch.py 不许改”这类话、周年庆的日子和退回天数。
-// 只是提示，不判分。门禁里的规则不查：门禁拒绝改 README.md、src/dispatch.py，哪站都不碍事。
+// 只是提示，不判分。权限里的规则不查：权限拒绝改 README.md、src/dispatch.py，哪站都不碍事。
 import { PRACTICE_SET_IDS } from '@agent-learning/contracts';
 import type { AnniversarySet, AnniversarySetId, NodeSpec } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS } from './anniversary-sets';
@@ -91,7 +91,7 @@ function declarationText(item: unknown): { name: string; text: string } | null {
 
 /**
  * 写死检查要查的文字：系统提示、划分历史里的压缩要求、工具说明（“派活”的说明也在里面）、帮手卡的“什么时候找它”和工牌、Skill 的正文。
- * 门禁的规则不收。同一个工具在几处都写了，只收一次。
+ * 权限的规则不收。同一个工具在几处都写了，只收一次。
  */
 export function overfitSources(solution: Flowing, skills: readonly { name: string; text: string }[] = []): OverfitSource[] {
   const nodes = solution.agents[0]?.flow.nodes ?? [], sources: OverfitSource[] = [], seenTools = new Set<string>();

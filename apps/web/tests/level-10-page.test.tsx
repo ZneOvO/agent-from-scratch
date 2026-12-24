@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-// 第十关的页面：登记、引导的文字和打勾、“派活”的设置、员工反应、冲突回放、引导照记录写的话、对照多出来的几块、作品。
+// 第十关的页面：登记、引导的文字和打勾、“派活”怎么加进来、员工反应、冲突回放、引导照记录写的话、对照多出来的几块、作品。
 // 打勾和插步用真的方案（第九关通过的方案按第十关走到第几轮）；分头改程序那一趟用真的本地后端和真的项目存储，
-// 只有模型是假线路（按工牌认出是谁在打电话），测试沙箱换成按底稿三里那两处错答的假沙箱。
+// 只有模型是假线路（按工牌认出是谁在叫模型），测试沙箱换成按底稿三里那两处错答的假沙箱。
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { skillSnapshot } from '@agent-learning/contracts';
+import { DELEGATE_DESCRIPTION, skillSnapshot } from '@agent-learning/contracts';
 import type { HelperRun, Message, PermissionAnswer, ProjectFiles, Roster, RunReport, SandboxTestResult, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import { codingReference } from '../../../packages/levels/src/coding-level';
 import { contextReference } from '../../../packages/levels/src/context-management';
@@ -25,6 +25,7 @@ import { employeeFor } from '../src/story/employees';
 import { guidePendingPorts, sessionGuideView } from '../src/levels/session/guide';
 import type { SessionGuideNow } from '../src/levels/session/guide';
 import { sessionGuidedLevel } from '../src/levels/session/levels';
+import { ToolOffers } from '../src/levels/session/ToolOffers';
 import { getSessionPage } from '../src/levels/session/pages';
 import { ConflictReplayView } from '../src/levels/session/level-10/ConflictReplay';
 import { reaction } from '../src/levels/session/level-10/progress';
@@ -64,7 +65,7 @@ const runReport = (runId: string, over: Partial<RunReport> = {}): RunReport => (
 const archiveWith = (reports: RunReport[]) => ({ session: { agentSessionId: 'session-1', topic: 'year-end', name: '年底的活' }, reports, inputs: [], history: { groups: [], messages: [] }, evidence: [] }) as unknown as SessionArchive;
 
 describe('第十关的页面', () => {
-  it('登记好了：第 10 关、五轮；导入加五个任务，每个任务都写了底稿、开始前要不要先问、“填入示例”给哪几张卡', () => {
+  it('登记好了：第 10 关、五轮；导入加五个任务，每个任务都写了底稿、开始前要不要先问、帮手页给哪几张卡', () => {
     expect(getSessionPage('subagents')).toBe(levelTenPage);
     expect(sessionGuidedLevel('subagents')).toBe(levelTenGuide);
     expect(levelTenPage.number).toBe(10); expect(Object.keys(levelTenPage.rounds)).toEqual(['1', '2', '3', '4', '5']);
@@ -74,25 +75,30 @@ describe('第十关的页面', () => {
     expect(levelTenPage.project).toMatchObject({ drafts: TASK_DRAFTS, restorePrompt: RESTORE_PROMPT, permissionsFromRound: 1 });
     expect(levelTenPage.helpers!.fromRound).toBe(1);
     expect(levelTenPage.helpers!.examples.map(cards => cards.map(card => card.name))).toEqual([[READER], [READER], [READER], [READER], [READER, FEES, REPORT], [READER, FEES, REPORT]]);
+    // 「读书的」自己写，写好的样子放在旁边；改程序的两张点一下加进来。
+    expect(levelTenPage.helpers!.sample).toEqual(HELPER_EXAMPLES.reader);
+    // 不用接线：组件箱里没有新的，“派活”在工具定义里加。
+    expect(levelTenPage.canvas!.shelf(1)).toEqual({}); expect(levelTenPage.canvas!.tools!.map(offer => [offer.id, offer.how, offer.from])).toEqual([['delegate', 'add', 1]]);
     expect(Object.keys(levelTenPage.views!)).toEqual(['books', 'replay']);
-    expect(levelTenPage.lookup).toHaveLength(10);
+    expect(levelTenPage.lookup).toHaveLength(11);
     expect(levelTenPage.rewards).toEqual(['帮手：委托与并行']);
   });
 
   it('引导的文字照细案：问题清单、盖章、导入三步、回放看完那句、收工；任务 4 的对照左栏放回放', () => {
     expect(levelTenGuide.problems!.map(item => [item.text, item.appears, item.solvedBy])).toEqual([
-      ['三本书都得我自己读，工作台摆不下', { after: 1 }, 2], ['帮手一个一个去，我干等着', { after: 2 }, 3], ['帮手要是没办成，我拿什么交差', { after: 3 }, 4], ['两个帮手改一份程序，会撞车', { task: 5, step: 'replay' }, 5],
+      ['三本书都得我自己读，上下文放不下', { after: 1 }, 2], ['帮手一个一个去，我干等着', { after: 2 }, 3], ['帮手要是没办成，我拿什么交差', { after: 3 }, 4], ['两个帮手改同一份程序，会撞到一起', { task: 5, step: 'replay' }, 5],
     ]);
-    expect(levelTenGuide.tasks.map(task => task.stamp)).toEqual(['', '招到帮手', '分头去读', '照实交差', '分头修好', '第十关通关']);
+    expect(levelTenGuide.tasks.map(task => task.stamp)).toEqual(['', '招到帮手', '分头去读', '照实交差', '分头修好', '一起办完']);
     expect(levelTenGuide.tasks[0]!.steps.map(step => [step.text, step.hint])).toEqual([
-      ['打开一本意见簿看看', '引导里有三本的链接。一本约 6,800 token，她的窗口是 20,000。'], ['新建一个会话，用示例文字跑一次', '可以跳过。'], ['看看这次发给模型的消息', '看看工作台满到哪了。'],
+      ['打开一本意见簿看看', '一本约 6,800 token，她的上下文最多 20,000。'], ['新建一个会话，用示例文字跑一次', '可以跳过。'], ['看看这次发给模型的消息', ''],
     ]);
     expect(levelTenGuide.tasks[0]!.steps[1]!.trial).toEqual({ key: 'alone', letter: SUBAGENTS_INPUTS.books });
-    expect(levelTenGuide.tasks[4]!.steps[0]!.said).toContain('一个帮手的改动要么全合、要么全不合，它改对的 src/report.py 也没合进来，她跑测试还有一条没过。冲突只演示，不考：这关的办法是让钥匙别重叠。');
+    expect(levelTenGuide.tasks[4]!.steps[0]!.said).toContain('一个帮手的改动要么全合、要么全不合，它改对的 src/report.py 也没合进来，她跑测试还有一条没过。\n冲突只演示，不考。这一关的办法是让两个帮手能改的文件别重叠。');
     expect(levelTenGuide.tasks[4]!.compare).toMatchObject({ before: '回放那次', after: '这次', beforeView: 'replay' });
     expect(levelTenGuide.finish).toBe('收工');
     expect(levelTenGuide.tasks[5]!.steps.at(-1)).toMatchObject({ id: 'finish', text: '收工，结束这一关' });
-    // 看的那几步：意见簿和回放是页面给的窗口，步骤上有按钮。
+    // 看的那几步：意见簿和回放是页面给的窗口，步骤上有按钮。导入加五个任务一共 24 步。
+    expect(levelTenGuide.tasks.map(task => task.steps.length)).toEqual([3, 4, 4, 5, 5, 3]);
     const sights = levelTenGuide.tasks.flatMap(task => task.steps.flatMap(step => step.look ? [step.look] : []));
     expect(sights).toEqual(['books', 'context', 'compare', 'timeline', 'compare', 'compare', 'replay', 'preview', 'compare']);
   });
@@ -108,11 +114,11 @@ describe('第十关的页面', () => {
     expect(sceneFor('level-10/closing', employee)).toMatchObject({ done: '收工', steps: [{ kind: 'say', text: '年底的活忙完了。周年庆那天，大家一起上。' }] });
   });
 
-  it('任务 1–4 的设置步骤照方案打勾：卡、名册的线、“派活”、同时几个、电话次数、两张改程序的卡', () => {
-    // 刚进任务 1：名册放上了，线没接，没有卡，也没写“派活”。
+  it('任务 1–4 的设置步骤照方案打勾：卡、“派活”、同时几个、最多叫它几次、两张改程序的卡', () => {
+    // 刚进任务 1：没有卡，也没加“派活”。
     const fresh = advanceSubagentsSolution(passed(), 1);
-    expect(ticks(2, nowOf(fresh, 1))).toMatchObject({ card: false, wire: false, delegate: false, run: false });
-    expect(ticks(2, nowOf(solution(1), 1))).toMatchObject({ card: true, wire: true, delegate: true, run: false });
+    expect(ticks(2, nowOf(fresh, 1))).toMatchObject({ card: false, delegate: false, run: false });
+    expect(ticks(2, nowOf(solution(1), 1))).toMatchObject({ card: true, delegate: true, run: false });
     expect(ticks(3, nowOf(solution(1), 2)).concurrency).toBe(false);
     expect(ticks(3, nowOf(solution(2), 2)).concurrency).toBe(true);
     const short = withRoster(solution(3), roster => { roster.helpers.find(card => card.name === READER)!.maxModelCalls = 1; });
@@ -122,7 +128,7 @@ describe('第十关的页面', () => {
     expect(ticks(5, nowOf(solution(4), 4)).cards).toBe(true);
   });
 
-  it('插步：任务 2 起“派活”没勾上、名册的线断了、「读书的」不见了就插一步；交付时两张改程序的卡能改同一个文件也插', () => {
+  it('插步：任务 2 起“派活”没了、「读书的」不见了就插一步；交付时两张改程序的卡能改同一个文件也插', () => {
     const repair = (task: number, value: SolutionSpec, round: number) => view(task, nowOf(value, round)).steps[0]!.step.id;
     expect(repair(3, withDelegateOn(solution(2), false), 2)).toBe('reenable-delegate');
     expect(repair(3, withRoster(solution(2), roster => { roster.helpers = []; }), 2)).toBe('reader-card');
@@ -130,12 +136,29 @@ describe('第十关的页面', () => {
     // 「修周报的」也能改 src/fees.py：两张卡改得到同一个文件。
     const overlapping = withRoster(solution(5), roster => { roster.helpers.find(card => card.name === REPORT)!.permissions.rules.push({ kinds: ['edit'], path: 'src/fees.py', effect: 'allow' }); });
     expect(repair(6, overlapping, 5)).toBe('fixer-cards');
-    expect(repair(6, solution(5), 5)).toBe('restore');
+    expect(repair(6, solution(5), 5)).toBe('run');
     // 做完的任务不退回：任务 1 里不插。
     expect(repair(2, withDelegateOn(solution(1), false), 1)).toBe('card');
   });
 
-  it('“派活”的设置：没保存时勾不上；填入示例、保存、勾上；取消勾选，定义还留着', () => {
+  it('双击“工具定义”加“派活”：点一下就加进来，执行工具同时认得；说明后面接着帮手名单，只能看；用途能改，能去掉', () => {
+    let current = withRosterSettings(advanceSubagentsSolution(passed(), 1), { helpers: [], concurrency: 1 }); const change = vi.fn((next: (value: SolutionSpec) => SolutionSpec) => { current = next(current); });
+    const offers = levelTenPage.canvas!.tools!, shown = render(<ToolOffers offers={offers} solution={current} change={change} />), again = () => shown.rerender(<ToolOffers offers={offers} solution={current} change={change} />);
+    expect(screen.queryByRole('note')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '加进来' })); again();
+    expect([delegateDeclaration(current)?.function.description, delegateToolEnabled(current)]).toEqual([DELEGATE_DESCRIPTION, true]);
+    // 还没写卡就说没有；写了卡，名单跟着变，方案里存的还是她写的那句。
+    const list = () => screen.getByRole('note', { name: '发给模型时，后面自动接上' });
+    expect(list().textContent).toContain('还没有帮手。先到“帮手”页写一张帮手卡。');
+    current = withRosterSettings(current, { helpers: [HELPER_EXAMPLES.reader], concurrency: 1 }); again();
+    expect(list().textContent).toContain(`- ${READER}：${HELPER_EXAMPLES.reader.when}`); expect(list().querySelector('textarea, input')).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: '用途' }), { target: { value: '要读一整本书时，派一个帮手去' } }); shown.unmount();
+    expect(delegateDeclaration(current)?.function.description).toBe('要读一整本书时，派一个帮手去'); expect(delegateToolEnabled(current)).toBe(true);
+    render(<ToolOffers offers={offers} solution={current} change={change} />); fireEvent.click(screen.getByRole('button', { name: '去掉' }));
+    expect([delegateDeclaration(current), delegateToolEnabled(current)]).toEqual([null, false]); expect(rosterPlacement(current).roster.helpers.map(card => card.name)).toEqual([READER]);
+  });
+
+  it('老接线页（第十一关）的“派活”：没保存时勾不上；填入示例、保存、勾上；取消勾选，定义还留着', () => {
     let current = advanceSubagentsSolution(passed(), 1);
     const onChange = vi.fn((next: (value: SolutionSpec) => SolutionSpec) => { current = next(current); });
     const shown = render(<SubagentsSettings round={1} solution={current} disabled={false} onChange={onChange} />);
@@ -196,22 +219,22 @@ describe('第十关的页面', () => {
     const said = togetherRunSaid(together, before);
     expect(said).toContain('她在 1 次回复里派了 3 张单子。');
     expect(said).toContain('重叠的有：');
-    expect(said).toContain('这一趟用了 10 秒，任务 1 那次 20 秒。');
+    expect(said).toContain('一共用了 10 秒，任务 1 那次 20 秒。');
     expect(said).not.toContain('每次回复只派了一张');
     const stopped = runReport('run-3', { status: 'cancelled', helpers: [helperRun('h1', { status: 'stopped', endedAt: 2000 }), helperRun('h2', { status: 'stopped', startedAt: null, endedAt: null })] });
-    expect(stopSaid(stopped)).toBe('停下时 1 个帮手在干活、1 个在排队，记录里都标着“被停下”，排队的没开始。被停下的帮手没有交回结果：电话那头后来再有回音，也不合进来，不交给她。');
+    expect(stopSaid(stopped)).toBe('停下时 1 个帮手在干活、1 个在排队，记录里都标着“被停下”，排队的没开始。被停下的帮手没有交回结果：模型后来再回，也不合进来，不交给她。');
     // 任务 3 第 4 步照这次停下打勾。
     const now = nowOf(solution(3), 3, { archives: [archiveWith([stopped])] });
     expect(ticks(4, now).stop).toBe(true);
     expect(view(4, now).steps.find(item => item.step.id === 'stop')!.said).toBe(stopSaid(stopped));
   });
 
-  it('员工的反应：帮手来问、有帮手没办成、合并冲突、工作台满了停下，任务做完说收尾那句', () => {
+  it('员工的反应：帮手来问、有帮手没办成、合并冲突、上下文放不下停下，任务做完说收尾那句', () => {
     const progressOf = (report: RunReport, extra: object = {}) => {
       const archive = archiveWith([report]);
       return { round: 3, archive, archives: [archive], wiringDone: true, report: null, status: null, state: { run: { connection: { agentSessionId: 'session-1', runId: report.runId }, status: 'completed' } }, guide: { task: 4, complete: false, trials: {} }, ...extra } as unknown as Parameters<typeof reaction>[0];
     };
-    const failed = runReport('run-1', { helpers: [helperRun('h1', { status: 'failed', reason: '电话次数用完' })] });
+    const failed = runReport('run-1', { helpers: [helperRun('h1', { status: 'failed', reason: '次数用完了（最多叫它 6 次）' })] });
     expect(reaction(progressOf(failed))).toBe('level-10/helper-failed');
     expect(reaction(progressOf(failed, { asking: true }))).toBe('level-10/helper-asking');
     expect(reaction(progressOf(failed, { guide: { task: 4, complete: true, trials: {} } }))).toBe('level-10/failed-done');

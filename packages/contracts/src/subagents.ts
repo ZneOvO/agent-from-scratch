@@ -3,7 +3,7 @@
 // 派活时由运行引擎开一个子实例，跑平台的标准循环（第四关那张图）。学习者不搭帮手的图，所以帮手没有自己的 flow。
 // 她怎么知道有哪些帮手：平台把名单接在“派活”这个工具的说明后面，发给模型的工具定义里就有（delegateDescription）。
 // 这里只放格式和规则：帮手卡怎么检查、名单怎么写进说明、派活工具的参数、交回的结果和错误码。
-// 批次里怎么派、次数怎么扣、门禁怎么叠，在 runtime 的批次处理里。
+// 批次里怎么派、次数怎么扣、权限怎么叠，在 runtime 的批次处理里。
 import { z } from 'zod';
 import { IdSchema } from './common';
 import type { JsonSchema } from './common';
@@ -198,7 +198,7 @@ export function helperMergeText(copy: HelperCopyOutcome): string {
   return HELPER_COPY_MERGE_LABEL[copy.merge];
 }
 /**
- * 运行引擎用的工作副本（宿主给）。钥匙里有项目工具的帮手，派活那一刻 open 拷一份；帮手的项目工具都在副本里读、改、跑测试。
+ * 运行引擎用的工作副本（宿主给）。能用的工具里有项目工具的帮手，派活那一刻 open 拷一份；帮手的项目工具都在副本里读、改、跑测试。
  * 办完交回时 merge 做三方合并：一个帮手全合或全不合，合并一个接一个做。没办成、被停下就 discard，副本丢掉。
  */
 export interface HelperWorkspaces {
@@ -213,7 +213,7 @@ export const HelperStatusSchema = z.enum(['queued', 'running', 'done', 'failed',
 export type HelperStatus = z.infer<typeof HelperStatusSchema>;
 export const HELPER_STATUS_LABEL: Readonly<Record<HelperStatus, string>> = Object.freeze({ queued: '排队', running: '在干活', done: '办完', failed: '没办成', stopped: '被停下' });
 /**
- * 一趟运行里一个帮手的记录：谁派的、派活单、什么时候排队/开始/结束、用了几次、工作台最多多大、交回了什么。
+ * 一趟运行里一个帮手的记录：谁派的、派活单、什么时候排队/开始/结束、用了几次、上下文最多多大、交回了什么。
  * addedRules：站长在这个帮手的确认卡上点“以后都允许”加的规则，运行结束后写进这张帮手卡。
  */
 export const HelperRunSchema = z.strictObject({
@@ -232,11 +232,11 @@ export type HelperRun = z.infer<typeof HelperRunSchema>;
 export interface HelperRuleAddition { helper: string; rule: PermissionRule }
 export const helperRuleAdditions = (helpers: readonly HelperRun[]): HelperRuleAddition[] => helpers.flatMap(run => run.addedRules.map(rule => ({ helper: run.helper, rule: structuredClone(rule) })));
 
-// ---- 门禁怎么叠（细案第七节） ----
+// ---- 权限怎么叠（细案第七节） ----
 
 const STRICTNESS: Readonly<Record<PermissionEffect, number>> = Object.freeze({ deny: 3, ask: 2, allow: 1 });
 /**
- * 帮手的一个请求：先过她的门禁，再过帮手卡上的，取更严的（拒绝 > 询问 > 允许）。
+ * 帮手的一个请求：先查她的权限，再过帮手卡上的，取更严的（拒绝 > 询问 > 允许）。
  * 平台边界在两道之前就挡（交给项目工具回 OUTSIDE_PROJECT）。她没接权限设置，她那道只有平台边界。
  * whose：定了结果的是哪一道。两道一样严时算她的：那样改帮手卡也改不了结果。
  */
@@ -254,7 +254,7 @@ export const helperOffersAlwaysAllow = (decision: StackedDecision, card: Permiss
   decision.source === 'stacked' && decision.whose === 'helper' && decision.her.effect === 'allow' && offersAlwaysAllow(decision.helper) && card.rules.length < PERMISSION_LIMITS.maxRules;
 
 const DENIED_PREFIX = '被权限拒绝：';
-/** 拒绝时给帮手的话：她的门禁拒绝的照第九关写；帮手卡拒绝的写明是帮手卡。 */
+/** 拒绝时给帮手的话：她的权限拒绝的照第九关写；帮手卡拒绝的写明是帮手卡。 */
 export function helperDeniedMessage(name: string, decision: Extract<StackedDecision, { source: 'stacked' }>, request: PermissionRequest): string {
   const governing = decision.whose === 'her' ? decision.her : decision.helper;
   if (governing.source !== 'rule' && governing.source !== 'mode') return `${DENIED_PREFIX}${permissionRequestText(request)}。`;

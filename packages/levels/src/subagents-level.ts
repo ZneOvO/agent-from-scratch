@@ -57,7 +57,7 @@ export const subagentsRoundScope = (solution: SolutionSpec): SessionRoundScope =
 export const SUBAGENTS_MODEL_CALLS = Object.freeze({ minimum: 4, maximum: 40, default: 30 });
 /** 工具每次运行最多 60 次，她和所有帮手合起来。 */
 export const SUBAGENTS_TOOL_CALLS = 60;
-/** 她最多打 40 次电话，一圈循环 18 步，多留些步数。 */
+/** 她最多叫 40 次模型，一圈循环 18 步，多留些步数。 */
 const SUBAGENTS_STEPS = 1024;
 function checkedCalls(maxModelCalls: number): number {
   if (!Number.isInteger(maxModelCalls) || maxModelCalls < SUBAGENTS_MODEL_CALLS.minimum || maxModelCalls > SUBAGENTS_MODEL_CALLS.maximum) throw new RangeError(`Model calls must be an integer from ${SUBAGENTS_MODEL_CALLS.minimum} through ${SUBAGENTS_MODEL_CALLS.maximum}`);

@@ -1,4 +1,4 @@
-// 第十关帮手页要显示的话：能用的工具勾得了哪些、帮手卡写到一半能不能存、三列的预演。细案第七节“帮手卡”“门禁怎么叠”、第八节“帮手页”。
+// 第十关帮手页要显示的话：能用的工具勾得了哪些、帮手卡写到一半能不能存、三列的预演。细案第七节“帮手卡”“权限怎么叠”、第八节“帮手页”。
 // 两边的权限怎么叠用 contracts 的 stackedPermission，这里只把结果排成页面上的样子。
 import { DELEGATE_TOOL, HelperCardSchema, helperForbiddenReason, PERMISSION_EFFECT_LABEL, permissionDecisionText, permissionRequest, PROJECT_TOOL_KIND, rosterKeyProblems, RosterSchema, stackedPermission, SUBAGENT_LIMITS, unattendedDecisionText, unattendedEffect } from '@agent-learning/contracts';
 import type { HelperCard, PermissionEffect, PermissionMode, PermissionSettings, ProjectTool, Roster } from '@agent-learning/contracts';

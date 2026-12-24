@@ -596,7 +596,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   // 要来回翻过才算的（“上一次”“下一次”），翻过一次就记在这里，换一步重来。
   const [turnedAt, setTurnedAt] = useState<string | null>(null);
   // 先照现在的样子跑一次：走到这一步以后，正常跑完的第一次记下来，留给后面对照。有指定的信就只认用这封信跑的。
-  // 工作台满了停下的那次也算（第十关导入：她一个人读三本，读到第三本超出窗口，这趟停下，正是要看的）。
+  // 上下文满了停下的那次也算（第十关导入：她一个人读三本，读到第三本超出窗口，这趟停下，正是要看的）。
   const trialStep = guideStep?.trial ?? null;
   const trialBaseline = useRef<{ key: string; runs: ReadonlySet<string> } | null>(null);
   if (trialStep && state.phase !== 'loading' && trialBaseline.current?.key !== trialStep.key) trialBaseline.current = { key: trialStep.key, runs: new Set(archives.flatMap(archive => archive.reports.map(report => report.runId))) };
@@ -671,11 +671,11 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const doneDialog = doneTask && guideView && !tutorialBlocked && !scenes.open && !intros.open && !dialog && !comparing && !viewing && !restoreAsk && !asked && <TaskDoneDialog title={doneLast ? '这一关通关了' : `${guideView.name} 完成`} stamp={stampLines(doneTask.stamp)} last={doneLast} learned={doneTask.learned} onward={nextTask ? { label: `下一个任务：${nextTask.title}`, run: () => enterNext(), blocked: guideBlocked, busy: locked } : onward}
     {...(doneTask.compare ? { compare: <p className="task-done-compare"><button type="button" onClick={openCompare}>看前后对照</button></p> } : {})} close={() => setDoneOpen(null)} />;
   // ---- 第十一关的几块拿到的东西：现在的方案、怎么预检、怎么锁、怎么记通关。 ----
-  /** 开始评测时方案、电话次数、模型的样子。评测途中再比，变了就作废这一轮。 */
+  /** 开始评测时方案、最多叫几次模型、模型的样子。评测途中再比，变了就作废这一轮。 */
   const lockBasis = useRef<string | null>(null);
   const lockKey = (value: Draft) => stableJson({ solution: value.solution, calls: sessionBudget(definition, value), policy: sessionBudgetPolicy(value) });
   const modelOf = (value: Draft) => { const binding = value.solution.bindings.find(item => item.kind === 'model'); return binding && 'model' in binding ? binding.model : ''; };
-  /** 彩排、评测的一次：用现在的方案预检，电话次数换成这次的。不改草稿。 */
+  /** 彩排、评测的一次：用现在的方案预检，最多叫几次模型换成这次的。不改草稿。 */
   async function configureFor(maxModelCalls: number): Promise<StartConfiguration> {
     if (connectionSaving.current) throw new Error('组件配置正在保存，请稍候。');
     await queue.current;
@@ -790,12 +790,12 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       // 她来问时：演示里替您点“拒绝”。第十关帮手来问，替您点“只允许这一次”。
       case 'refuse': answerQuestion('deny'); return;
       case 'allow': answerQuestion('once'); return;
-      // 第十关的帮手页和“派活”：和点“填入示例”再保存、勾上、改“同时几个”、改电话次数再保存一样。
+      // 第十关的帮手页和“派活”：和点“填入示例”再保存、勾上、改“同时几个”、改最多叫几次模型再保存一样。
       case 'helpers': save(d => { d.solution = fillHelpers(exactSolution(d), page.helpers?.examples[(guideProgress?.task ?? 1) - 1] ?? [], help.fix); }); setTab('helpers'); return;
       case 'delegate': save(d => { d.solution = enableDelegate(exactSolution(d)); }); setTab('kernel'); return;
       case 'concurrency': save(d => { d.solution = fullConcurrency(exactSolution(d)); }); setTab('helpers'); return;
       case 'calls':
-        // 先改好电话次数再保存（已经是这个数就不动）；有后面那件就同一下接着做：新建会话再跑。开始运行前会等保存做完。
+        // 先改好最多叫几次模型再保存（已经是这个数就不动）；有后面那件就同一下接着做：新建会话再跑。开始运行前会等保存做完。
         if (readerCalls(exactSolution(draftRef.current)) !== help.calls) save(d => { d.solution = withReaderCalls(exactSolution(d), help.calls); });
         if (help.then) { doHelp(help.then); return; }
         setTab('helpers'); return;

@@ -127,9 +127,9 @@ export interface AnniversaryHost {
   readonly locked: boolean;
   /** 练习的一次正在跑。 */
   readonly running: boolean;
-  /** 用现在的方案预检，电话次数换成 maxModelCalls。 */
+  /** 用现在的方案预检，最多叫几次模型换成 maxModelCalls。 */
   configure(maxModelCalls: number): Promise<StartConfiguration>;
-  /** 会话页上调的一次运行最多打几次电话。 */
+  /** 会话页上调的一次运行最多叫几次模型。 */
   maxModelCalls(): number;
   /** 开始评测时锁住的方案和模型（照现在的方案和模型算）。 */
   lock(): Promise<RoundLock>;

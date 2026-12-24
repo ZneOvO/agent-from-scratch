@@ -96,7 +96,7 @@ function AnswerTable() {
   </table>;
 }
 /**
- * “对照”里每边多的几块（细案第八节“对照”）：时间线、次数条、各人工作台（点帮手那行看它的消息）；
+ * “对照”里每边多的几块（细案第八节“对照”）：时间线、次数条、各人的消息（点帮手那行看它的）；
  * 读书的那几次放平台的答案表和她的汇总；改程序的那几次放副本和合并，和第九关那三块（她的请求、最后一次测试、改了哪些行）。
  */
 export function SubagentsCompareExtra({ now, run }: { now: SessionGuideNow; run: SessionRunRef }) {

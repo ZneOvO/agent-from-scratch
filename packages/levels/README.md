@@ -28,7 +28,7 @@
 - 第七关：`SKILLS_INPUTS`（三条示例文字）、`skillsReference(source, round)`（参考接线）、`withReadSkill(source, declaration)`（写好 read_skill 并同时登记到执行工具，传 `null` 是去掉）、`readSkillReady`、`runCalls` / `modelRequests` / `skillsInContext`（从存档里认出请求和读进上下文的正文）、`skillsDefinition`。
 - 第八关：`MEMORY_INPUTS`（四段示例文字，第 4 段 `MEMORY_PROMPT` 是交付原文）、`memoryReference(source, round)`、`withMemoryTool`（加一个记忆工具并同时登记到执行工具）、`memoryToolReady`、`memoryCalls` / `notesOfRun`（一次运行里的记忆工具调用、第一次请求带了哪几条）；回信判定 `checkLetter`。
 - 第九关：`DISPATCH_DRAFTS`（派件程序的三份底稿）、`initialProject`；`CODING_INPUTS`（五封示例信，`CODING_PROMPT` 是交付用的便条原文）、`PROJECT_TOOL_GROUPS` / `PROJECT_TOOL_EXAMPLES`（看程序的三样、改程序的两样）、`projectToolDeclaration` / `withProjectToolDeclaration` / `projectToolEnabled` / `withProjectToolEnabled`、`withProjectTool`（加一个并同时登记到执行工具）、`codingReference`、`testsLocked` / `dataGuarded`（权限体检的两条）；权限设置的读写 `permissionPlacement`、`withPermissionSettings`、`withAddedPermissionRules`；从运行记录读请求的 `projectRequests`、`permissionRulesAdded`、`executedChangesUnder`、`lastTests` / `firstTests`、`sameAfterAddedRules`（方案只差确认卡上加的规则时算同一份）。
-- 第十关：`YEAR_END_MATERIALS` / `YEAR_END_BOOKS`（三本意见簿和每本提得最多的三件事）；`SUBAGENTS_INPUTS`（四封示例信，`SUBAGENTS_PROMPT` 是交付用的便条原文）、`subagentsReference(source, round)`、`referenceRoster(round)`；帮手名册的读写 `rosterPlacement`、`rosterProblems`、`withRosterSettings`、`withAddedHelperRules`、`HELPER_EXAMPLES`（三张示例帮手卡）、`withDelegateToolUse` / `withDelegateTool` / `wireRoster`；帮手门禁体检 `helperCheckup`、`crossEditsDenied`；从运行记录读帮手的 `runHelpers`、`helperChanges`、`mergedHelpers`、`testsAfterMerges`、`splitMerged`、`ranTogether`；定义 `subagentsDefinition`。
+- 第十关：`YEAR_END_MATERIALS` / `YEAR_END_BOOKS`（三本意见簿和每本提得最多的三件事）；`SUBAGENTS_INPUTS`（四封示例信，`SUBAGENTS_PROMPT` 是交付用的便条原文）、`subagentsReference(source, round)`、`referenceRoster(round)`；帮手卡的读写 `rosterPlacement`、`rosterProblems`、`withRosterSettings`、`withAddedHelperRules`、`HELPER_EXAMPLES`（三张示例帮手卡）、`withDelegateToolUse` / `withDelegateTool`；旧方案里的“帮手名册”搬过来用 `withoutOldRoster`；帮手权限体检 `helperCheckup`、`crossEditsDenied`；从运行记录读帮手的 `runHelpers`、`helperChanges`、`mergedHelpers`、`testsAfterMerges`、`splitMerged`、`ranTogether`；定义 `subagentsDefinition`。
 - 第七关的问答：`PARCELS_FAQ_PROMPT`（交付用的任务原文）、`parseParcelsFaq`、`checkParcelsFaq(faq, materials)`（逐条判定）。
 - 第 1–4 关 v1 清单配套的函数（输入构造与校验、骨架、结果解析）：`connectModelInput`、`composeMessagesInput`、`parseLearningPlan`、`callToolsInput`、`normalizeTaskUrl`、`buildLoopSkeleton`、`buildLoopRules`、`parseKnowledgeCards`、`importCallToolsToBuildLoop` 等。
 
@@ -70,8 +70,9 @@
 | `src/dispatch-program.ts` | 第九、十关的派件程序：第九关三份底稿、第十关两份，原文在 `materials/dispatch-program/` |
 | `src/permission-settings.ts` | 第九关：找方案里的“权限设置”、读它和改它；每个 Tool Use 都接上没有 `guardSteps`，替做接上 `applyGuardStep` |
 | `src/project-run.ts` | 第九关：从一次运行的记录里读出碰程序的请求、各自怎样了、测试结果、确认卡上加的规则；第十关：帮手的记录、帮手在副本里的改动、合并以后她跑的测试 |
-| `src/subagents-level.ts` | 第十关：五轮推进、Tool Use 换 2.2.0、帮手名册放在哪和参考答案、每轮怎样算做完、上限、帮手门禁体检，和它的定义 `subagentsDefinition` |
-| `src/roster-settings.ts` | 第十关：找方案里的“帮手名册”、读写帮手卡、写好并勾上“派活”、把确认卡上加的规则写回帮手卡、三张示例帮手卡 |
+| `src/subagents-level.ts` | 第十关：五轮推进、Tool Use 换 2.2.0、参考答案、每轮怎样算做完、上限、帮手权限体检，和它的定义 `subagentsDefinition` |
+| `src/roster-settings.ts` | 第十关：读写 Tool Use 设置里的帮手卡和“同时几个”、写好并勾上“派活”、把确认卡上加的规则写回帮手卡、三张示例帮手卡 |
+| `src/old-roster.ts` | 旧方案里的“帮手名册”：打开时把卡搬进 Tool Use，再把这张卡拿掉 |
 | `src/year-end.ts` | 第十关的三本意见簿：原文在 `src/year-end/`，生成的资料在 `materials/year-end/` |
 | `src/parcels-faq.ts` | 第七关的问答：交付用的任务原文、格式、逐条判定 |
 | `src/example-skills.ts` | 第七关的两份示例 Skill：`notice-card` 写告示、`faq-card` 出问答。`EXAMPLE_SKILLS` 里每份带着 `SKILL.md` 原文和读出来的名称、用途、正文。现在还没有关卡用它 |
