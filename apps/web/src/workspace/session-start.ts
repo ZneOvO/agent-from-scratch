@@ -15,9 +15,9 @@ import { lastRound } from '../../../../packages/levels/src/session-level';
 import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
 import { getSessionLevel } from '../../../../packages/levels/src/session-levels';
 import { FIRST_NAME, demoReferenceDraft } from '../demo/director';
-import { preserveCanvasForSession, preservedCanvasFromSession } from '../editor/sharedcanvas';
+import { emptyCanvas, preserveCanvasForSession, preservedCanvasFromSession } from '../editor/sharedcanvas';
 import { createLoopEditorState, loopEditorJson, LoopEditorStateSchema } from '../editor/loop/editor-state';
-import { pruneGroups } from '../editor/groups';
+import { gatherModules, pruneGroups } from '../editor/groups';
 import type { EditorGroup } from '../editor/groups';
 import { foldSession, unfoldGroups } from '../editor/session-canvas/fold';
 import { SESSION_CANVAS_FIELD } from '../editor/session-canvas/state';
@@ -43,12 +43,12 @@ export function canvasSessionDraft(definition: SessionLevelDefinition, saved: Ca
   const source = metadataForMethod(Array.isArray(connections) ? { connectionHistory: connections } : connections, saved.completion.method.methodHash);
   return draftFromCanvas(definition, saved.execution, { graph: saved.completion.method.canonicalSolution, editorState: saved.completion.editorState }, source);
 }
-/** 画布上的一份方案，编译过以后，改成会话关卡的第一份草稿。 */
+/** 画布上的一份方案，编译过以后，改成会话关卡的第一份草稿。没收成模块的，替他收好。 */
 function draftFromCanvas(definition: SessionLevelDefinition, execution: Pick<NonNullable<CanvasLastPassedResponse['execution']>, 'solution' | 'sourceMap'>, document: Pick<CanvasDocument, 'graph' | 'editorState'>, source: LegacyConnectionMetadata): Draft {
   const solution = definition.inherits.start(execution.solution);
   if (!solution.bindings.some(b => b.kind === 'model')) throw new Error('通过版缺少模型配置。');
   const selections = Object.fromEntries(solution.bindings.filter(b => b.kind === 'model').map(b => [b.bindingId, selectionFor(b, source)]));
-  const preserved = preserveCanvasForSession(document.graph, document.editorState, solution, execution.sourceMap, { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, fieldValues: { ...startFields(definition), canvasConnections: JSON.parse(JSON.stringify(selections)) }, autoHistoryEnabled: false });
+  const preserved = preserveCanvasForSession(document.graph, { ...document.editorState, groups: gatherModules(document.graph, document.editorState.groups ?? []) }, solution, execution.sourceMap, { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, fieldValues: { ...startFields(definition), canvasConnections: JSON.parse(JSON.stringify(selections)) }, autoHistoryEnabled: false });
   return DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: draftId(definition), levelId: definition.level.id, levelVersion: definition.level.version, ...preserved, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: new Date().toISOString() });
 }
 /** 继承会话关：从它的通关快照开始。模型选择沿用那一关草稿里的。 */
@@ -58,26 +58,29 @@ export function passedSessionDraft(definition: SessionLevelDefinition, passed: C
 }
 /** 接线页是画布的几关。别的几关还是老接线页，一关一关换过来。 */
 const CANVAS_WIRING: readonly string[] = ['session-control', 'context-management', 'skills-resources', 'long-term-memory', 'coding-permissions', 'subagents'];
-/** 前一关的画布。没动过、没存过的（直接点进来的演示就是），用第四关带过来的名字和组，位置重新排。 */
+/** 前一关的画布。没动过、没存过的，用第四关带过来的名字和组，位置重新排。 */
 function canvasOf(previous: Draft | undefined): CanvasEditorState | null {
   const canvas = CanvasEditorStateSchema.safeParse(previous?.editorState.fieldValues[SESSION_CANVAS_FIELD]); if (canvas.success) return canvas.data;
   const four = previous && preservedCanvasFromSession(previous.editorState)?.editorState; return four ? { ...four, positions: {} } : null;
 }
-/** 前一关画布上摆的位置、改过的名字、合的组带过来。没有了的卡去掉；看到哪里、选中哪张不带。 */
+/** 前一关画布上摆的位置、改过的名字、收好的模块带过来，没收的替他收好。没有了的卡去掉；看到哪里、选中哪张不带。没有前一关的画布，位置打开时再排。 */
 function carriedCanvas(previous: Draft | undefined, started: SolutionSpec): JsonObject {
-  const canvas = canvasOf(previous); if (!canvas) return {};
-  const ids = foldSession(started).nodes.map(node => node.id), kept = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([id]) => ids.includes(id)));
-  return { [SESSION_CANVAS_FIELD]: JSON.parse(JSON.stringify({ ...canvas, viewport: { x: 0, y: 0, zoom: 1 }, selectedNodeIds: [], selectedEdgeIds: [], edgeCurves: {}, positions: kept(canvas.positions), displayNames: kept(canvas.displayNames), groups: pruneGroups(canvas.groups ?? [], ids) })) as JsonObject };
+  const canvas = canvasOf(previous) ?? emptyCanvas().editorState, graph = foldSession(started);
+  const ids = graph.nodes.map(node => node.id), kept = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([id]) => ids.includes(id)));
+  return { [SESSION_CANVAS_FIELD]: JSON.parse(JSON.stringify({ ...canvas, viewport: { x: 0, y: 0, zoom: 1 }, selectedNodeIds: [], selectedEdgeIds: [], edgeCurves: {}, positions: kept(canvas.positions), displayNames: kept(canvas.displayNames), groups: gatherModules(graph, canvas.groups ?? []) })) as JsonObject };
 }
 /** 带进来时就接好的几步：引导拿它看后来断没断（guide.ts 的 carriedBroken）。 */
 function carriedSteps(started: SolutionSpec): string[] {
   const flow = started.agents[0]!.flow, done = Object.entries({ ...sessionSteps(flow), ...contextSteps(flow), ...systemSteps(flow), ...guardSteps(flow) }).filter(([, ok]) => ok).map(([step]) => step);
   return carriedLoop(flow) ? ['loop', ...done] : done;
 }
-/** 前一关合的组。接线页是画布的关存在画布里，“循环历史”要展开成老接线页认的那几块；老接线页的存在它自己那份里。 */
+/**
+ * 前一关收着的，给第十一关的老接线页。接线页是画布的关存在画布里，“循环历史”要展开成老接线页认的那几块；老接线页的存在它自己那份里。
+ * 老接线页不认模块，当它自己的组用：里外两段线的记法不带，名字还是模块的名字。
+ */
 function groupsOf(previous: Draft | undefined): readonly EditorGroup[] {
   const canvas = canvasOf(previous), wiring = LoopEditorStateSchema.safeParse(previous?.editorState.fieldValues.sessionWiring);
-  return previous && canvas ? unfoldGroups(previous.solution, canvas.groups ?? []) : wiring.success ? wiring.data.groups ?? [] : [];
+  return previous && canvas ? unfoldGroups(previous.solution, (canvas.groups ?? []).filter(group => group.nodeIds.length >= 2).map(({ module: _module, segments: _segments, ...group }) => group)) : wiring.success ? wiring.data.groups ?? [] : [];
 }
 function draftFrom(definition: SessionLevelDefinition, solution: SolutionSpec, baseSnapshotId: string | null, previous?: Draft): Draft {
   const connections = previous?.editorState.fieldValues.canvasConnections, started = definition.inherits.start(structuredClone(solution));
