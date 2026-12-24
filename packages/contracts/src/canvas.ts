@@ -16,8 +16,19 @@ export type CanvasEndpoint = z.infer<typeof CanvasEndpointSchema>;
 export type CanvasEdge = z.infer<typeof CanvasEdgeSchema>;
 export type CanvasGraph = z.infer<typeof CanvasGraphSchema>;
 const point = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
-/** 合组（接线和合组细案第五节）：只存在编辑状态里，不进方案，运行和成绩都不看它。opened 记下展开过没有，第三关的引导用。 */
-export const EditorGroupSchema = z.strictObject({ id: IdSchema, name: z.string().trim().min(1).max(40), nodeIds: z.array(IdSchema).min(2).max(128), collapsed: z.boolean(), opened: z.boolean().optional() });
+/** 画布上的四个模块：上下文组装、工具执行、答复处理、上下文压缩。圈到哪、有哪几个口在 packages/levels/src/modules.ts。 */
+export const MODULE_KINDS = ['context', 'tools', 'answer', 'compaction'] as const;
+export const ModuleKindSchema = z.enum(MODULE_KINDS);
+export type ModuleKind = z.infer<typeof ModuleKindSchema>;
+/** 接在模块口上的一段线。模块那一头的 nodeId 写模块卡的编号（module-tools），port 写模块的口（enter）。 */
+export const ModuleSegmentSchema = z.strictObject({ kind: z.enum(['data', 'control']), from: CanvasEndpointSchema, to: CanvasEndpointSchema });
+export type ModuleSegment = z.infer<typeof ModuleSegmentSchema>;
+/**
+ * 画布上收在一起的几样：只存在编辑状态里，不进方案，运行和成绩都不看它。opened 记下展开过没有，第三关的引导用。
+ * 写了 module 的是四个模块里的一个：编号、名字都是固定的，一张画布上一种只有一个，剩一样也还在。没写的是以前随便合的组。
+ * segments 只记方案里看不出来的几段：里外只接了一头的，和没走默认那个输出的（module-wires.ts）。
+ */
+export const EditorGroupSchema = z.strictObject({ id: IdSchema, name: z.string().trim().min(1).max(40), nodeIds: z.array(IdSchema).min(1).max(128), collapsed: z.boolean(), opened: z.boolean().optional(), module: ModuleKindSchema.exactOptional(), segments: z.array(ModuleSegmentSchema).max(256).exactOptional() });
 export type EditorGroup = z.infer<typeof EditorGroupSchema>;
 export const CanvasEditorStateSchema = z.strictObject({ version: z.literal(CANVAS_VERSION), positions: z.record(IdSchema, point), viewport: z.strictObject({ x: z.number().finite(), y: z.number().finite(), zoom: z.number().positive().max(8) }), edgeCurves: z.record(IdSchema, z.array(point).max(8)), selectedNodeIds: z.array(IdSchema), selectedEdgeIds: z.array(IdSchema), displayNames: z.record(IdSchema, z.string().max(200)), groups: z.array(EditorGroupSchema).max(64).optional() });
 export type CanvasEditorState = z.infer<typeof CanvasEditorStateSchema>;

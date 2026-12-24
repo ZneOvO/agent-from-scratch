@@ -68,6 +68,8 @@
 | `src/memory-letter.ts` | 第八关的回信：开头、字数、出处、保管天数、收不收钱，和判断哪条习惯是“称呼”“钱”的那两条 |
 | `src/coding-level.ts` | 第九关：五轮推进（只把 Tool Use 换成 2.1.0，权限策略由学习者自己拿）、组件箱里给什么、五个项目工具的设置、参考答案、每轮怎样算做完、上限，和它的定义 `codingDefinition` |
 | `src/dispatch-program.ts` | 第九、十关的派件程序：第九关三份底稿、第十关两份，原文在 `materials/dispatch-program/` |
+| `src/modules.ts` | 画布上的四个模块（上下文组装、工具执行、答复处理、上下文压缩）：各有哪几个输入输出 `MODULES`、按任务露哪几个口 `modulePorts`；看组件做什么认出圈到哪 `findModules`、`moduleParts`，不看编号，也不和参考比；学习者选中几样，够不够、哪张不算 `recognise`，不够时的那句话也在这里 |
+| `src/module-wires.ts` | 模块里外两段线。方案一直是卡接卡，`moduleWires` 把它读成画面上的线；接 `connectModuleWire`、剪 `cutModuleWires`、删卡 `dropModuleCards` 再写回方案。只接了一头的口有哪些 `openModulePorts` |
 | `src/permission-settings.ts` | 第九关：找方案里的“权限策略”、读它和改它；每个 Tool Use 都接上没有 `guardSteps`，替做接上 `applyGuardStep` |
 | `src/project-run.ts` | 第九关：从一次运行的记录里读出碰程序的请求、各自怎样了、测试结果、确认卡上加的规则；第十关：帮手的记录、帮手在副本里的改动、合并以后她跑的测试 |
 | `src/subagents-level.ts` | 第十关：五轮推进、Tool Use 换 2.2.0、参考答案、每轮怎样算做完、上限、帮手权限体检，和它的定义 `subagentsDefinition` |
@@ -116,7 +118,7 @@
 - **画布上限**（`canvasBudgetLimits`）：以 v1 清单的 `challenge.limits` 为基数，覆盖为模型调用默认 4（可选 2–6）、工具调用 4、最长 60 分钟。单次回复上限按预算策略取：现行策略最多 131072（默认 32768）；旧策略四关分别是 512 / 1024 / 512 / 2048。不传策略时按旧策略算。
 - **第五关上限**：模型调用默认 6、可选 2–8（`SESSION_CONTROL_ADJUSTABLE_MODEL_CALLS`）；其余来自 contracts 的 `sessionControlLimits`。清单里公开的是最大值 8，执行配置里是默认值 6，`validatePackage` 检查两者对应。
 - **第五关作品**（`SESSION_ARTIFACT_LIMITS`）：原文 24000 字；题号 64、题干 400、选项 80、解析 400、常见错误 200、知识点 200。每个主题 2 道固定题，题干一字不改。完整规则见 [第五关文档](../../docs/levels/05-session-and-control.md)。
-- **方案继承不带历史。** `importBuildLoopExecution` 把课程题自带的历史消息清空。会话关卡之间的继承在 `apps/web/src/workspace/session-start.ts`：只用通关快照里的方案和模型选择。
+- **方案继承不带历史。** `importBuildLoopExecution` 把课程题自带的历史消息清空。会话关卡之间的继承在 `apps/web/src/workspace/session-start.ts`：只用通关快照里的方案和模型选择。画布上摆的位置、起的名字、收好的模块也带过去，没收的替他收好。
 - **每一关有自己的清单版本**：第 1–4 关是 `1.0.0`，第 5–11 关是 `3.0.0`（2026-12-23 循环里换成“本轮新增上下文”和“更新本轮上下文”，后面几关以前的会话接不上了）。先修关按课程里现在开放的那一版找，不要求和自己同版。以后要让一关以前的会话作废，就升它的版本。`maxAgents` 都是 1。
 
 ## 加一关会话关卡
