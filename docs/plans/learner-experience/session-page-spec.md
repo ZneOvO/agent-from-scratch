@@ -384,7 +384,7 @@
 | 请求和结果 | 用 `tool_call_id` 对上，一对写成一行。`read_file`、`run_tests` 这几样的结果在 `{"result": …}` 里面，要拆出来 |
 | 没做成的 | 看 `error.code`：`PERMISSION_DENIED` 被拦下了，`USER_DENIED` 您没同意，`OUTSIDE_PROJECT` 平台不许。**不要靠字面去猜，** 原型一开始漏了 `USER_DENIED`，把没删写成了“删了” |
 | 卡片 | `page.works.read(archive)` 里 `runId` 和原文都对上的那份，用 `page.works.View`。第七关的告示（`kind` 是 `notice`）另画一张 |
-| 压缩那条线 | `archive.context.compactions`，去掉 `trial` 和撤销了的。画在 `summarizedGroupIds` 最后一组后面 |
+| 压缩那条线 | `archive.context.compactions`，去掉撤销了的，和只是试着比的 `trial`。点了“用这份”选定的那份照样画，上面的字一样变淡；换过一份的，只画后来那份。画在 `summarizedGroupIds` 最后一组后面 |
 | 运行末尾、没跑完 | `archive.reports`，原因用 `runFailure`，“看看是哪张卡”用 `brokenCard`，都是现成的。一段都没存下的也要列，跑完的、失败的都算 |
 | “有几段没存进会话” | `report.calls` 里说完了的模型调用，`callId` 不在 `history.groups` 里的有几个。`session-results.ts` 的 `savedAll` 就是这个算法。**只在第五关写：** 第六关起写摘要的那次、帮手的那些，本来就不进会话 |
 | 正在说的 | 存档每存一次就会更新，工具那几圈不用另外画。只有还没存的那一次，从 `modelCallTexts(events)` 里取：`callId` 不在 `history.groups` 里的最后一个。开头是 `{` 的不往外出，写“正在写卷子”（公告、告示、问答照这样换） |

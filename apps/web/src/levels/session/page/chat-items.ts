@@ -63,10 +63,13 @@ export function unsavedCalls(archive: SessionArchive, report: RunReport): string
   const kept = new Set(archive.history.groups.filter(group => group.runId === report.runId).map(group => group.callId));
   return herCalls(report).filter(call => call.status === 'completed' && !kept.has(call.callId)).map(call => call.callId);
 }
-/** 现在算数的压缩：撤销了的、试着比的不算。 */
+/**
+ * 现在算数的压缩：撤销了的、只是试着比的不算；点了“用这份”选定的算。
+ * 从同一段里先挑了一份、又换成另一份的，只算后来那份：它们压缩前一样大。
+ */
 export function appliedCompactions(archive: SessionArchive) {
-  const context = archive.context;
-  return (context?.applied ?? []).flatMap(id => context!.compactions.filter(item => item.compactionId === id && item.trigger !== 'trial'));
+  const context = archive.context, applied = (context?.applied ?? []).flatMap(id => context!.compactions.filter(item => item.compactionId === id));
+  return applied.filter((item, index) => item.trigger !== 'trial' || !applied.slice(index + 1).some(later => later.trigger === 'trial' && later.estimatedTokens.before === item.estimatedTokens.before));
 }
 
 type Group = SessionArchive['history']['groups'][number];

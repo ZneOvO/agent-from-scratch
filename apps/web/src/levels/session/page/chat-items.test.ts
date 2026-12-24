@@ -89,15 +89,21 @@ describe('一条一条', () => {
     });
     expect(said(chatItems(value))).toEqual(['您：出练习', '·读了《寄信须知》', '补充：留 4 题', '她：好了', '叫了 2 次', '排队的那件：出自测卷', '她：也好了', '叫了 1 次']);
   });
-  it('压缩画在写进摘要的最后一组后面，上面的字变淡；试着比的、撤销了的不画', () => {
-    const record = (compactionId: string, ids: string[], trigger: string) => ({ compactionId, runId: 'run1', trigger, summary: '前面的摘要', summarizedGroupIds: ids, estimatedTokens: { before: 12059, after: 1894 } });
+  it('压缩画在写进摘要的最后一组后面，上面的字变淡；只是试着比的、撤销了的不画，选定了的那份照样画', () => {
+    const record = (compactionId: string, ids: string[], trigger: string, before = 12059) => ({ compactionId, runId: 'run1', trigger, summary: '前面的摘要', summarizedGroupIds: ids, estimatedTokens: { before, after: 1894 } });
     const [a, readA] = page('a', '值班日志（一）'), [b, readB] = page('b', '值班日志（二）');
     const groups = [group('g1', 'run1', [{ role: 'user', content: '读完十三份' }, asks(a), readA], ['i1']), group('g2', 'run1', [asks(b), readB]), group('g3', 'run1', [{ role: 'assistant', content: '提纲' }])];
     const context = (applied: string[]) => ({ applied, compactions: [record('c1', ['g1', 'g2'], 'automatic'), record('c2', ['g1'], 'trial'), record('c3', ['g1', 'g2', 'g3'], 'manual')] });
-    const items = chatItems(archive({ inputs: [input('i1', '读完十三份')], history: { groups }, context: context(['c1', 'c2']) }));
+    const items = chatItems(archive({ inputs: [input('i1', '读完十三份')], history: { groups }, context: context(['c1']) }));
     expect(said(items)).toEqual(['您：读完十三份', '·读了《值班日志（一）》和《值班日志（二）》', '压缩 12059→1894', '她：提纲']);
     expect(items.map(item => item.faded)).toEqual([true, true, false, false]); expect(items[2]).toMatchObject({ automatic: true, summary: '前面的摘要' });
     expect(chatItems(archive({ history: { groups }, context: context([]) })).some(item => item.kind === 'compaction' || item.faded)).toBe(false);
+    // 点了“用这份”，它就是现在的上下文：画在它写进摘要的那一段后面。
+    const chosen = (applied: string[], more: object[] = []) => { const list = chatItems(archive({ inputs: [input('i1', '读完十三份')], history: { groups }, context: { ...context(applied), compactions: [...context([]).compactions, ...more] } })); return [list.flatMap((item, index) => item.kind === 'compaction' ? [`${item.id}@${index}`] : []), list.filter(item => item.faded).length]; };
+    expect(chosen(['c2'])).toEqual([['c2@2'], 2]);
+    // 从同一段里先挑了一份、又换成另一份：只画后来那份。接着又压了一次的，两条都画。
+    const wide = record('甲', ['g1', 'g2'], 'trial'), narrow = record('乙', ['g1'], 'trial'); expect(chosen(['甲', '乙'], [wide, narrow])).toEqual([['乙@2'], 2]);
+    expect(chosen(['乙', '后来'], [narrow, record('后来', ['g1', 'g2'], 'trial', 9000)])).toEqual([['乙@2', '后来@4'], 3]);
   });
   it('没跑完：失败、中断都说为什么和怎么办；停止只说做完的留着；一段没存的也列', () => {
     const value = archive({
