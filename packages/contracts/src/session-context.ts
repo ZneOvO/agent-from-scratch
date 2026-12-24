@@ -16,7 +16,7 @@ export const summaryMessage = (summary: string): Message => ({ role: 'user', con
 export const CONTEXT_ERROR = Object.freeze({
   /** 一次调用的真实输入超过教学窗口。 */ window: 'CONTEXT_WINDOW_EXCEEDED',
   /** 这一关没有开启上下文管理。 */ unavailable: 'CONTEXT_UNAVAILABLE',
-  /** “划分历史”接的不是“读取上下文”给出的内容。 */ source: 'CONTEXT_SOURCE',
+  /** 循环历史里找不到“现在的上下文”那一段，不知道换哪里。 */ source: 'CONTEXT_SOURCE',
   /** 没有可以整理的旧内容。 */ nothingOld: 'CONTEXT_NOTHING_OLD',
   /** “近期内容”不是这次运行的“划分历史”给出的。 */ split: 'CONTEXT_SPLIT',
   /** 摘要不是模型读了旧内容以后写的。 */ summarySource: 'CONTEXT_SUMMARY_SOURCE',
@@ -153,9 +153,12 @@ export interface SessionContextPort {
 }
 /** 给 context.* 组件用的句柄。 */
 export interface ControlledContextHandle {
+  /** 现在的上下文：没压缩过就是全部对话，压缩过就是摘要和后面的对话。 */
   read(): Promise<Message[]>;
-  split(messages: Message[], settings: CompactionSettings): { old: Message[]; recent: Message[] };
-  update(summary: string, recent: Message[]): Promise<Message[]>;
+  /** 自己读现在的上下文，再分成两堆。old 的最后一条是压缩要求，交给一次 LLM Call 就能写摘要。 */
+  split(settings: CompactionSettings, instructions: string): Promise<{ old: Message[]; recent: Message[] }>;
+  /** stack：循环历史手里那叠。给了就把里面和现在的上下文一样的那一段换掉，交回换好的整叠；单独压缩时没有循环历史，不给，交回新的上下文。 */
+  update(summary: string, recent: Message[], stack?: readonly Message[]): Promise<Message[]>;
   /** usage：上一次的用量和阈值。compactable：现在有没有旧内容可以整理；没有的话，超过阈值也照常往下走。 */
   check(thresholdPercent: number): Promise<{ usage: ContextCheck; compactable: boolean }>;
 }

@@ -33,7 +33,7 @@ describe('primitive capability boundary', () => {
   it('第七关的 Skill 清单：系统提示进、系统提示出，没有设置；清单从这次运行的可用列表来', async () => {
     const definition = registry.listDefinitions().find(item => item.id === 'skills.list')!;
     expect([definition.version, definition.kind, definition.inputs.map(port => `${port.name}:${port.dataType}:${port.required}`), definition.outputs.map(port => `${port.name}:${port.dataType}`), definition.exits, definition.presentation.fields]).toEqual(['1.0.0', 'primitive', ['system:string:false'], ['system:string'], ['next'], []]);
-    expect(registry.listDefinitions()).toHaveLength(37);
+    expect(registry.listDefinitions()).toHaveLength(36);
     const registration = registry.getRegistration('skills.list', '1.0.0')!, { context } = controlledContext();
     expect(registration.configValidator.safeParse({}).success).toBe(true); expect(registration.configValidator.safeParse({ skills: [] }).success).toBe(false);
     const skills = [{ name: 'notice-card', description: '把资料写成告示。', body: '# 写告示' }];
@@ -58,12 +58,12 @@ describe('primitive capability boundary', () => {
   });
   it('上下文的四个组件：版本、端口、出口和设置范围', () => {
     const shape = registry.listDefinitions().filter(item => item.id.startsWith('context.') && item.kind === 'primitive').map(item => [item.id, item.version, item.inputs.map(port => `${port.name}:${port.dataType}`), item.outputs.map(port => `${port.name}:${port.dataType}`), item.exits]);
-    expect(shape).toEqual([['context.read', '1.0.0', [], ['context:messages'], ['next']], ['context.split', '1.0.0', ['context:messages'], ['old:messages', 'recent:messages'], ['next']], ['context.update', '1.0.0', ['summary:string', 'recent:messages'], ['context:messages'], ['next']], ['context.check', '1.0.0', [], ['usage:json'], ['over', 'under']]]);
+    expect(shape).toEqual([['context.split', '1.0.0', [], ['old:messages', 'recent:messages'], ['next']], ['context.update', '1.0.0', ['summary:string', 'recent:messages'], [], ['next']], ['context.check', '1.0.0', [], ['usage:json'], ['over', 'under']]]);
     const valid = (id: string, config: JsonObject) => registry.getRegistration(id, '1.0.0')!.configValidator.safeParse(config).success;
-    expect([0, 600, 3000, 3001, -1, 1.5].map(keepRecentTokens => valid('context.split', { keepRecentTokens, keepUserMessages: false }))).toEqual([true, true, true, false, false, false]); expect([49, 50, 80, 95, 96].map(thresholdPercent => valid('context.check', { thresholdPercent }))).toEqual([false, true, true, true, false]); expect(valid('context.read', { extra: 1 })).toBe(false);
+    expect([0, 600, 3000, 3001, -1, 1.5].map(keepRecentTokens => valid('context.split', { keepRecentTokens, keepUserMessages: false, instructions: '写成摘要' }))).toEqual([true, true, true, false, false, false]); expect([49, 50, 80, 95, 96].map(thresholdPercent => valid('context.check', { thresholdPercent }))).toEqual([false, true, true, true, false]); expect(['', '写', '写'.repeat(2000), '写'.repeat(2001)].map(instructions => valid('context.split', { keepRecentTokens: 0, keepUserMessages: false, instructions }))).toEqual([false, true, true, false]); expect([{ key: 'k', operation: 'set' }, { key: 'k', operation: 'append' }, {}].map(config => valid('context.update', config))).toEqual([true, false, false]);
   });
   it('关卡没开上下文管理时，四个组件都说清楚不能用', async () => {
-    for (const [kind, config, inputs] of [['context.read', {}, {}], ['context.split', { keepRecentTokens: 0, keepUserMessages: false }, { context: [] }], ['context.update', {}, { summary: 's', recent: [] }], ['context.check', { thresholdPercent: 80 }, {}]] as const) await expect((async () => execute(kind, config, inputs as unknown as JsonObject))()).rejects.toMatchObject({ diagnostic: { code: 'CONTEXT_UNAVAILABLE', message: expect.stringContaining('没有开启') } });
+    for (const [kind, config, inputs] of [['context.split', { keepRecentTokens: 0, keepUserMessages: false, instructions: '写成摘要' }, {}], ['context.update', { key: 'k', operation: 'set' }, { summary: 's', recent: [] }], ['context.check', { thresholdPercent: 80 }, {}]] as const) await expect((async () => execute(kind, config, inputs as unknown as JsonObject))()).rejects.toMatchObject({ diagnostic: { code: 'CONTEXT_UNAVAILABLE', message: expect.stringContaining('没有开启') } });
   });
   it('preserves roles, order, empty system and explicit history without any external call', async () => {
     const handles = controlledContext();

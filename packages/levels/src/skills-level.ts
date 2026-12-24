@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { CallRecordSchema } from '@agent-learning/contracts';
 import type { BuildRules, FlowSpec, InputRef, JsonSchema, LimitSpec, Message, NodeSpec, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../../capabilities/src';
-import { contextFixedInput, contextManagementLevel, contextRules, findMainMessages, GROUP } from './context-management';
+import { contextFixedInput, contextManagementLevel, contextRules, findMainMessages } from './context-management';
 import { PARCELS_FAQ_PROMPT } from './parcels-faq';
 import { liftedSolution } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
@@ -37,7 +37,7 @@ const toolList = (value: unknown): unknown[] => Array.isArray(value) ? value : [
 /** 放工具定义的地方：有“工具定义”组件就是它；老写法的方案把工具写在每次调用模型的配置里。写摘要的那次调用不给工具。 */
 function declarationHolders(flow: FlowSpec): NodeSpec[] {
   const define = flow.nodes.filter(item => item.kind === 'tools.define');
-  return define.length ? define : flow.nodes.filter(item => item.kind === 'llm.call' && !GROUP.includes(item.id) && toolList(item.config.tools).length > 0);
+  return define.length ? define : flow.nodes.filter(item => item.kind === 'llm.call' && toolList(item.config.tools).length > 0);
 }
 const executors = (flow: FlowSpec) => flow.nodes.filter(item => item.kind === 'tools.execute');
 /** 方案里写好的 read_skill 定义。没有就是 undefined。 */
@@ -71,7 +71,7 @@ export function withReadSkillEnabled(source: SolutionSpec, on: boolean): Solutio
 export const SKILL_LIST_NODE = 'skill-list';
 const LIST_WIRE = out(SKILL_LIST_NODE, 'system');
 /** 主流程的系统提示：第六关通过的方案里，接在消息组装 system 上的那个。老写法的方案没有。 */
-const systemPrompt = (flow: FlowSpec) => flow.nodes.find(item => item.kind === 'system.prompt' && !GROUP.includes(item.id));
+const systemPrompt = (flow: FlowSpec) => flow.nodes.find(item => item.kind === 'system.prompt');
 function mainMessages(flow: FlowSpec): NodeSpec { const found = findMainMessages(flow); if (!found) throw new Error('方案里没有消息组装。'); return found; }
 /** 放上“Skill 清单”：只给数据，不上执行线，数据线留给学习者接。 */
 function placeList(flow: FlowSpec): NodeSpec {

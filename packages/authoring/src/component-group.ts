@@ -1,14 +1,14 @@
-// 压缩组件群：从“读取上下文”开始、到“更新上下文”结束的一组组件。
+// 压缩那一串：从“划分历史”开始、到“换上摘要”结束的一组组件。
 // 它可以和主流程不相连，这时只有点“压缩”才运行；也可以接进主流程，这时“压缩”照样只运行这一组。
-// 群是从接线里认出来的，方案里没有另外的声明：从“更新上下文”沿执行线往回走到写摘要的 LLM Call，再加上它们要用的只给数据组件，就是这一组。
+// 群是从接线里认出来的，方案里没有另外的声明：从“换上摘要”沿执行线往回走到“划分历史”，再加上它们要用的只给数据组件，就是这一组。
 import type { CompactionRecord, ComponentGroup, Diagnostic, FlowSpec, NodeSpec, SolutionSpec, DraftSolution } from '@agent-learning/contracts';
-import { CompactionSettingsSchema } from '@agent-learning/contracts';
 import type { CompactionSettings } from '@agent-learning/contracts';
+import { ContextSplitConfig } from '../../capabilities/src/context';
 import { isDataOnlyKind } from '../../capabilities/src/teaching';
 import { analyzeFlow, diagnostic } from './graph';
 
 export const COMPACTION_GROUP = 'compaction';
-const MEMBER_KINDS = ['context.read', 'context.split', 'context.update'];
+const MEMBER_KINDS = ['context.split', 'context.update'];
 type Fail = (code: string, nodeId: string, path: string[], message: string) => void;
 
 export function reachableNodes(flow: FlowSpec, from = flow.entryNodeId): Set<string> {
@@ -33,9 +33,9 @@ export function detachedGroupNodes(flow: FlowSpec): Set<string> {
   return result;
 }
 /**
- * 认组件群：从“更新上下文”沿执行线往回走，走到“检查用量”或者走不动为止；
+ * 认组件群：从“换上摘要”沿执行线往回走，走到“划分历史”、“检查用量”或者走不动为止；
  * 再加上这些组件要用、还没排进执行线的只给数据组件（方案里它们不接执行线，编译时才插进来）。
- * entries：执行线从群外进来、或者没有执行线进来的组件。编译排好以后正常只有一个，就是写摘要那串的头。
+ * entries：执行线从群外进来、或者没有执行线进来的组件。编译排好以后正常只有一个，就是“划分历史”。
  */
 function walkBack(flow: FlowSpec, exitNodeId: string): { members: Set<string>; entries: NodeSpec[] } {
   const byId = new Map(flow.nodes.map(node => [node.id, node]));
@@ -44,7 +44,7 @@ function walkBack(flow: FlowSpec, exitNodeId: string): { members: Set<string>; e
   while (pending.length) {
     const id = pending.pop()!; if (walked.has(id)) continue;
     const node = byId.get(id); if (!node || !passes(node)) continue; walked.add(id);
-    pending.push(...flow.edges.filter(edge => edge.to === id).map(edge => edge.from));
+    if (node.kind !== 'context.split') pending.push(...flow.edges.filter(edge => edge.to === id).map(edge => edge.from));
   }
   const entries = [...walked].filter(id => !flow.edges.some(edge => edge.to === id && walked.has(edge.from))).map(id => byId.get(id)!);
   const touched = new Set(flow.edges.flatMap(edge => [edge.from, edge.to]));
@@ -65,12 +65,14 @@ export function findCompactionGroup(flow: FlowSpec, agentSpecId: string, fail: F
   let complete = true; const problem: Fail = (...args) => { complete = false; fail(...args); };
   if (another) { problem('GROUP_EXIT', another.id, [], 'A solution has one compaction group, ending at a single context.update'); return undefined; }
   const { members, entries } = walkBack(flow, exit.id), nodes = flow.nodes.filter(node => members.has(node.id)), [entry] = entries;
-  if (entries.length !== 1 || !nodes.some(node => node.kind === 'context.read')) { problem('GROUP_ENTRY', (entries[1] ?? exit).id, [], 'The compaction group must be entered through exactly one place and read the context'); return undefined; }
+  // 编译以后，“划分历史”前面可能还排着只给数据的组件。
+  if (entries.length !== 1 || !nodes.some(node => node.kind === 'context.split')) { problem('GROUP_ENTRY', (entries[1] ?? exit).id, [], 'The compaction group must start by splitting the context'); return undefined; }
   for (const edge of flow.edges) if (members.has(edge.from) && edge.from !== exit.id && !members.has(edge.to)) problem('GROUP_EXIT', edge.from, ['edges', edge.exit], 'Only context.update may lead out of the compaction group');
   const calls = nodes.filter(node => node.kind === 'llm.call');
   if (calls.length !== 1) problem('GROUP_MODEL_CALL', (calls[1] ?? exit).id, [], 'The compaction group calls the model exactly once');
   for (const node of nodes) for (const [port, ref] of Object.entries(node.inputs)) if (ref.kind === 'input') problem('GROUP_TASK_INPUT', node.id, ['inputs', port], 'The compaction group runs without a task and cannot read the task input');
-  const analysis = analyzeFlow({ entryNodeId: entry!.id, nodes, edges: flow.edges.filter(edge => edge.from !== exit.id && members.has(edge.from) && members.has(edge.to)) }, agentSpecId, problem);
+  // 单独跑的时候没有循环历史，“换上摘要”不改它，那份状态也就不用先写过。
+  const analysis = analyzeFlow({ entryNodeId: entry!.id, nodes, edges: flow.edges.filter(edge => edge.from !== exit.id && members.has(edge.from) && members.has(edge.to)) }, agentSpecId, (code, nodeId, path, message) => { if (code !== 'STATE_NOT_AVAILABLE' || nodeId !== exit.id) problem(code, nodeId, path, message); });
   return complete ? { group: { groupId: COMPACTION_GROUP, agentSpecId, entryNodeId: entry!.id, exitNodeId: exit.id, nodeIds: nodes.map(node => node.id) }, analysis } : undefined;
 }
 /**
@@ -94,20 +96,19 @@ type AnySolution = SolutionSpec | DraftSolution;
 const groupNodes = (solution: AnySolution): NodeSpec[] => { const flow = solution.agents[0]?.flow, [exit] = flow ? updates(flow) : []; if (!flow || !exit) return []; const { members } = walkBack(flow, exit.id); return flow.nodes.filter(node => members.has(node.id)); };
 /** 压缩组件群里有哪些组件。没接完也能用。 */
 export const compactionNodeIds = (solution: AnySolution): string[] => groupNodes(solution).map(node => node.id);
-/** 一次压缩能调的全部设置：压缩要求（组件群里那个“系统提示”的文字）和“划分历史”的两项。 */
+/** 一次压缩能调的全部设置，都在“划分历史”里：压缩要求、近期内容留多少、留不留说过的原话。 */
 export interface CompactionOptions extends CompactionSettings { instructions: string }
 /** 一份压缩当时用的设置。压缩要求是写摘要那次请求的最后一条消息。 */
 export const compactionOptionsOf = (record: CompactionRecord): CompactionOptions => ({ ...record.settings, instructions: record.request.messages.at(-1)?.content ?? '' });
-const settingNodes = (solution: AnySolution) => { const nodes = groupNodes(solution); return { split: nodes.find(node => node.kind === 'context.split'), prompt: nodes.find(node => node.kind === 'system.prompt') }; };
+const splitNode = (solution: AnySolution) => groupNodes(solution).find(node => node.kind === 'context.split');
 export function compactionOptions(solution: AnySolution): CompactionOptions | null {
-  const { split, prompt } = settingNodes(solution), settings = CompactionSettingsSchema.safeParse(split?.config);
-  return settings.success && typeof prompt?.config.text === 'string' ? { ...settings.data, instructions: prompt.config.text } : null;
+  const settings = ContextSplitConfig.safeParse(splitNode(solution)?.config); return settings.success ? settings.data : null;
 }
 /** 换一套设置，返回新方案。试压缩用它做出几个不同的方案；选定以后，也用它把设置写回学习者的方案。 */
 export function withCompactionOptions<T extends AnySolution>(solution: T, options: CompactionOptions): T {
-  const next = structuredClone(solution), { split, prompt } = settingNodes(next);
-  if (!split || !prompt) throw new Error('方案里还没有接好的压缩组件群。');
-  const { instructions, ...settings } = options; split.config = CompactionSettingsSchema.parse(settings); prompt.config = { text: instructions }; return next;
+  const next = structuredClone(solution), split = splitNode(next);
+  if (!split) throw new Error('方案里还没有接好的压缩那一串。');
+  split.config = ContextSplitConfig.parse({ keepRecentTokens: options.keepRecentTokens, keepUserMessages: options.keepUserMessages, instructions: options.instructions }); return next;
 }
 /** 主流程里接了“检查用量”的话，它的阈值是百分之几。没接进主流程就是 null：不会自动压缩。 */
 export function automaticThreshold(solution: AnySolution): number | null {

@@ -81,7 +81,7 @@ describe('跟着五轮走', () => {
     const before = panel(page, 4); expect(before.text()).toContain('还没有新的用量，下一次叫她之前不用收桌子'); expect(before.text()).toContain('80% 自动压缩'); cleanup();
     // 重读：读到第 8 份过了阈值，她自己收了一次桌子，接着把十三份读完。
     await run(4); expect(page.run()!.status).toBe('completed'); expect(page.archive().context!.compactions.filter(record => record.trigger === 'automatic')).toHaveLength(1); expect(nextStep(at(4))).toContain('十三份都读完了');
-    const after = panel(page, 4); expect(stairs().filter(text => text.includes('收桌子：约 '))).toHaveLength(1); expect(stairs()[8]).toMatch(new RegExp(`^读了《${piece(8).title}》，收桌子：约 [\\d,]+ → 约 [\\d,]+$`)); expect(stairs()).toHaveLength(15);
+    const after = panel(page, 4); expect(stairs().filter(text => text.includes('收桌子：约 '))).toHaveLength(1); expect(stairs()[8]).toMatch(/^收桌子：约 [\d,]+ → 约 [\d,]+$/); expect(stairs()[9]).toContain(`读了《${piece(8).title}》`); expect(stairs()).toHaveLength(15);
     expect(after.text()).toContain('这次读到第 8 份收了一次桌子，读完了 13 份。'); expect(after.text()).toContain('还差 800 token 到阈值，下一次叫她之前不用收桌子。'); cleanup();
     for (const id of ['lower-threshold', 'lower-threshold-idle', 'lost-way', 'read-rest']) expect(repair(id, page, 4), id).toBe(false);
     expect(nextStep(at(5))).toContain('一个字都不改');

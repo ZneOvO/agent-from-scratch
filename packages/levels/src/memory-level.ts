@@ -5,7 +5,7 @@ import { LevelManifestSchema, MEMORY_TOOL_NAMES, MEMORY_TOOLS, memoryNotesIn, SE
 import type { BuildRules, FlowSpec, InputRef, JsonSchema, LimitSpec, MemoryTool, NodeSpec, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
 import { LimitSpecSchema } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../../capabilities/src';
-import { contextFixedInput, findMainMessages, GROUP } from './context-management';
+import { contextFixedInput, findMainMessages } from './context-management';
 import { liftedSolution } from './session-control';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
@@ -49,7 +49,7 @@ const named = (tool: string) => (item: unknown) => !!item && typeof item === 'ob
 /** 放工具定义的地方：有“工具定义”组件就是它；老写法的方案把工具写在每次调用模型的配置里。写摘要的那次调用不给工具。 */
 function declarationHolders(flow: FlowSpec): NodeSpec[] {
   const define = flow.nodes.filter(item => item.kind === 'tools.define');
-  return define.length ? define : flow.nodes.filter(item => item.kind === 'llm.call' && !GROUP.includes(item.id) && toolList(item.config.tools).length > 0);
+  return define.length ? define : flow.nodes.filter(item => item.kind === 'llm.call' && toolList(item.config.tools).length > 0);
 }
 const executors = (flow: FlowSpec) => flow.nodes.filter(item => item.kind === 'tools.execute');
 /** 方案里写好的这个工具的定义。没有就是 undefined。 */
@@ -84,7 +84,7 @@ const withMemoryTool = (source: SolutionSpec, tool: MemoryTool) => withMemoryToo
 // ---- 接线 ----
 export const MEMORY_NODE = 'memory';
 const MEMORY_WIRE = out(MEMORY_NODE, 'system');
-const systemPrompt = (flow: FlowSpec) => flow.nodes.find(item => item.kind === 'system.prompt' && !GROUP.includes(item.id));
+const systemPrompt = (flow: FlowSpec) => flow.nodes.find(item => item.kind === 'system.prompt');
 function mainMessages(flow: FlowSpec): NodeSpec { const found = findMainMessages(flow); if (!found) throw new Error('方案里没有消息组装。'); return found; }
 /** “记忆”前面接的：有“Skill 清单”接它；老写法没有清单，接系统提示。 */
 function memorySource(flow: FlowSpec): InputRef | undefined {

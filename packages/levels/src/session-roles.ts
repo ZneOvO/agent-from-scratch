@@ -2,7 +2,10 @@
 // 三件事都从这里来：每一步做到没有（sessionSteps）、第四关带来的那一圈还在不在（carriedLoop）、替做一步（applySessionStep）。
 // 只认新的做法：“本轮新增上下文”（round.context）、“更新本轮上下文”（round.append）、“读取补充”（session.readSupplements）。
 // 第五到十一关的参考方案都从这里搭（session-control.ts 的 sessionRoundReference）。
-import type { FlowSpec, InputRef, NodeSpec, SolutionSpec } from '@agent-learning/contracts';
+import { CONTEXT_BOUNDS } from '@agent-learning/contracts';
+import type { FlowSpec, NodeSpec, SolutionSpec } from '@agent-learning/contracts';
+import { COMPACTION_INSTRUCTIONS } from './compaction-instructions';
+import { comesFrom, FORKS, freeId, inputOf, kindOf, out, target } from './flow-parts';
 
 /** 任务 2 到 5 要接的几步。 */
 export type SessionStep = 'save-tool' | 'save-answer' | 'load' | 'take-tool' | 'take-answer' | 'next';
@@ -12,14 +15,8 @@ export interface SessionLoop { reader: string; call: string; execute: string; br
 /** 一条路上走过的组件，和各自从哪个出口出去。end 是走到了哪；没走到头（线没接完、绕圈、从头来）是 null。 */
 interface Route { steps: readonly { id: string; exit: string }[]; end: 'again' | 'finish' | null }
 
-/** 岔路口的出口。每个都要接上，少一个也算没走通。 */
-const FORKS: Readonly<Record<string, readonly string[]>> = { 'branch.tools': ['true', 'false'], 'session.readSupplements': ['take', 'empty'], 'session.nextTask': ['task', 'empty'] };
 /** 这张卡一定要接的那样数据。 */
 const NEEDS: Readonly<Record<string, string>> = { 'session.save': 'response', 'session.nextTask': 'response', 'round.append': 'content' };
-const kindOf = (flow: FlowSpec, id: string): string | undefined => flow.nodes.find(node => node.id === id)?.kind;
-const inputOf = (flow: FlowSpec, id: string, port: string): InputRef | undefined => flow.nodes.find(node => node.id === id)?.inputs[port];
-const comesFrom = (ref: InputRef | undefined, nodeId: string, port?: string): boolean => ref?.kind === 'output' && ref.nodeId === nodeId && (!port || ref.port === port);
-const target = (flow: FlowSpec, from: string, exit: string): string | undefined => flow.edges.find(edge => edge.from === from && edge.exit === exit)?.to;
 
 /** 认出第四关带来的那一圈：从循环历史找起，谁读它、谁提请求、哪个判断通到 Tool Use。认不出来是 null。 */
 export function findSessionLoop(flow: FlowSpec): SessionLoop | null {
@@ -111,9 +108,12 @@ export function sessionSteps(flow: FlowSpec): Record<SessionStep, boolean> {
   return done;
 }
 
-const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeId, port });
 /** 学习者能从组件箱拿的几种。拿出来一根线都没接的，编译时当没放。 */
 export const SESSION_CARDS: readonly string[] = ['session.save', 'session.load', 'session.readSupplements', 'session.nextTask', 'round.append'];
+/** 第六关起多出来的几种。写摘要用的那张 LLM Call 也是自己拿的，和主流程那张不是一张。 */
+export const CONTEXT_CARDS: readonly string[] = ['context.check', 'context.split', 'context.update', 'llm.call'];
+/** 学习者自己拿的卡。LLM Call 有两张：主流程那张读循环历史、接着工具定义，不算。 */
+export const isOwnCard = (flow: Pick<FlowSpec, 'nodes'>, node: NodeSpec): boolean => SESSION_CARDS.includes(node.kind) || CONTEXT_CARDS.includes(node.kind) && (node.kind !== 'llm.call' || !node.inputs.tools && !flow.nodes.some(item => item.kind === 'history.read' && comesFrom(node.inputs.messages, item.id)));
 /**
  * 排成固定的先后：线照从哪来排，能拿的几种卡放最后、照编号排。拆了再接回去、撤销回来，还是同一份方案，做好的作品不会因此算成“旧方案做的”。
  * 直接改传进来的那份。
@@ -121,11 +121,28 @@ export const SESSION_CARDS: readonly string[] = ['session.save', 'session.load',
 export function orderCards(flow: FlowSpec): void {
   const order = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
   flow.edges.sort((left, right) => order(left.from, right.from) || order(left.exit, right.exit));
-  flow.nodes = [...flow.nodes.filter(node => !SESSION_CARDS.includes(node.kind)), ...flow.nodes.filter(node => SESSION_CARDS.includes(node.kind)).sort((left, right) => order(left.id, right.id))];
+  const own = flow.nodes.filter(node => isOwnCard(flow, node));
+  flow.nodes = [...flow.nodes.filter(node => !own.includes(node)), ...own.sort((left, right) => order(left.id, right.id))];
 }
-/** 一张刚拿出来的卡，还没接线。“更新本轮上下文”加进哪一份状态，照画布上那张“本轮新增上下文”写，学习者不用填。 */
+/**
+ * 一张刚拿出来的卡，还没接线。“更新本轮上下文”加进哪一份状态，照画布上那张“本轮新增上下文”写；“换上摘要”改哪一份，照循环历史写。学习者都不用填。
+ * 新的 LLM Call 用主流程那张的模型和回复上限，不给工具。
+ */
 export function newSessionCard(flow: Pick<FlowSpec, 'nodes'>, kind: string, id: string): NodeSpec {
-  if (!SESSION_CARDS.includes(kind)) throw new Error(`会话关的组件箱里没有 ${kind}。`);
+  if (![...SESSION_CARDS, ...CONTEXT_CARDS].includes(kind)) throw new Error(`会话关的组件箱里没有 ${kind}。`);
+  const card = (config: NodeSpec['config'], version = '1.0.0'): NodeSpec => ({ id, kind, version, config, inputs: {} });
+  if (kind === 'context.check') return card({ thresholdPercent: CONTEXT_BOUNDS.defaultThresholdPercent });
+  if (kind === 'context.split') return card({ keepRecentTokens: CONTEXT_BOUNDS.defaultKeepRecentTokens, keepUserMessages: false, instructions: COMPACTION_INSTRUCTIONS });
+  if (kind === 'context.update') {
+    const history = flow.nodes.find(node => node.kind === 'history.read')?.config.key;
+    if (typeof history !== 'string') throw new Error('方案里没有循环历史，“换上摘要”不知道改哪里。');
+    return card({ key: history, operation: 'set' });
+  }
+  if (kind === 'llm.call') {
+    const main = flow.nodes.find(node => node.kind === 'llm.call' && !isOwnCard(flow, node)) ?? flow.nodes.find(node => node.kind === 'llm.call');
+    if (!main) throw new Error('方案里没有 LLM Call，不知道用哪个模型。');
+    return card({ bindingId: main.config.bindingId!, maxOutputTokens: main.config.maxOutputTokens!, tools: [], requiredCapabilities: Array.isArray(main.config.requiredCapabilities) ? main.config.requiredCapabilities.filter(item => item === 'streaming') : [] }, main.version);
+  }
   if (kind !== 'round.append') return { id, kind, version: '1.0.0', config: {}, inputs: {} };
   const key = flow.nodes.find(node => node.kind === 'round.context')?.config.key;
   if (typeof key !== 'string') throw new Error('方案里没有“本轮新增上下文”，“更新本轮上下文”不知道往哪加。');
@@ -161,8 +178,7 @@ export function applySessionStep(solution: SolutionSpec, step: SessionStep): Sol
       flow.edges = flow.edges.filter(edge => edge.from !== spare && edge.to !== spare);
       for (const node of flow.nodes) node.inputs = Object.fromEntries(Object.entries(node.inputs).filter(([, ref]) => !comesFrom(ref, spare)));
     } else {
-      const free = [id, ...flow.nodes.map((_node, index) => `${id}-${index + 2}`)].find(name => !flow.nodes.some(node => node.id === name))!;
-      card = newSessionCard(flow, kind, free);
+      card = newSessionCard(flow, kind, freeId(flow, id));
       flow.nodes.push(card);
     }
     card.inputs = inputs;

@@ -12,7 +12,7 @@ import { ROUND_COPY } from './copy';
 /** 导入那次记在这个名下，任务 2 的对照拿它当“之前”。 */
 const NOTICE = 'notice';
 /** 主流程的消息组装。第四关带来的标识不固定；第六关的摘要组里也有一个，不算。 */
-const MAIN_SYSTEM = { kind: 'messages.build', except: ['compact-messages'], port: 'system' } as const;
+const MAIN_SYSTEM = { kind: 'messages.build', port: 'system' } as const;
 /** 交付那次：新对话里用给定原文只跑了这一次。 */
 const faqRun = (archive: SessionArchive, runId: string) => usedLetter(archive, runId, PARCELS_FAQ_PROMPT) && onlyRun(archive, runId);
 const readBody = (archive: SessionArchive, runId: string) => skillsInContext(archive, runId).length > 0;

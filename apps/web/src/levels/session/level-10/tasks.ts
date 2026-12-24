@@ -32,7 +32,7 @@ const { books: BOOKS, urgent: URGENT, split: SPLIT } = SUBAGENTS_INPUTS;
  * 和第七关的 Skill 清单一样接在系统提示那一段和消息组装中间，多一根“帮手”线。
  */
 export const ROSTER_WIRE: readonly SessionWireTarget[] = [
-  ROSTER_NODE, { kind: 'messages.build', except: ['compact-messages'], port: 'system' }, { kind: 'tools.execute', port: ROSTER_PORT },
+  ROSTER_NODE, { kind: 'messages.build', port: 'system' }, { kind: 'tools.execute', port: ROSTER_PORT },
 ];
 const roster = (now: SessionGuideNow) => now.solution ? rosterPlacement(now.solution).roster : null;
 /** 名册里有一张钥匙里有读网页的卡（任务 1 第 1 步）。 */
