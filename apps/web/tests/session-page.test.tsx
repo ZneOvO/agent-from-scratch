@@ -51,7 +51,8 @@ describe('三栏的会话页', () => {
 
   it('第一次叫她就失败：您说的那句一直在，刷新、再跑都在；点一下填回框里，框里原来写着的能换回来', async () => {
     const { run, write, box, ended, page: fixture } = await open(at(2), 2, { steps: [{ status: 401 }, { text: '答' }] }); write('整理一份笔记'); await run(); await ended(1); await waitFor(() => expect(failure()).toContain('这次没跑完'));
-    expect(chat()).toMatch(/^整理一份笔记填回输入框这次没跑完/); expect(document.querySelectorAll('.chat-mine')).toHaveLength(1);
+    // 最后的结果存完，对话底下那行“正在存”才收走。
+    await waitFor(() => expect(chat()).toMatch(/^整理一份笔记填回输入框这次没跑完/)); expect(document.querySelectorAll('.chat-mine')).toHaveLength(1);
     // 和刷新一样：重新读一遍存档，最近那次运行也不在手边了。
     await act(async () => { await fixture.control.recover(); }); await waitFor(() => expect(chat()).toMatch(/^整理一份笔记/));
     write('换一件事'); await press('填回输入框'); expect(box().value).toBe('整理一份笔记'); expect(document.activeElement).toBe(box()); fireEvent.click(screen.getByRole('button', { name: '换回我写的' })); expect(box().value).toBe('换一件事');
