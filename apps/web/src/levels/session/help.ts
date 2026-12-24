@@ -8,6 +8,7 @@ import { readSkillDeclaration, READ_SKILL_EXAMPLE, withReadSkill } from '../../.
 import { MEMORY_TOOL_EXAMPLES, memoryToolDeclaration, withMemoryTool } from '../../../../../packages/levels/src/memory-level';
 import { withProjectTool } from '../../../../../packages/levels/src/coding-level';
 import { HELPER_EXAMPLES, rosterPlacement, withRosterSettings } from '../../../../../packages/levels/src/roster-settings';
+import { sameCompactionOptions } from './trial-columns';
 import type { SessionGuideNow, SessionGuideStep, SessionHelp, SessionHelpTool, SessionWireTarget } from './guide';
 import { readerIndex, withExamples, withRestoredExamples } from './level-10/helpers-view';
 import { delegateDeclaration, withDelegateDeclaration, withDelegateOn } from './level-10/SubagentsLesson';
@@ -88,8 +89,6 @@ export function withReaderCalls(solution: SolutionSpec, calls: number): Solution
   return withRosterSettings(solution, roster);
 }
 
-/** 两份压缩设置是不是同一种。“试两种设置”拿它认哪次试的是哪一种。 */
-export const sameCompactionOptions = (a: CompactionOptions, b: CompactionOptions): boolean => a.instructions === b.instructions && a.keepRecentTokens === b.keepRecentTokens && a.keepUserMessages === b.keepUserMessages;
 /**
  * 第六关“挑一份，点用这份”替做时挑哪份：按“试两种设置”的顺序，挑第一份要求清单一条没丢的；都丢了东西，挑最后试的那份。还没试过是 null。
  * options 读一次试的是哪种设置；messages 是换成这一份以后的上下文。

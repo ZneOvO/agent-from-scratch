@@ -4,7 +4,6 @@
 import { useMemo, useState } from 'react';
 import type { CompactionRecord, SessionArchive } from '@agent-learning/contracts';
 import { applyCompaction, CONTEXT_BOUNDS, ModelRequestSchema, reasoningText } from '@agent-learning/contracts';
-import { compactionOptionsOf } from '../../../../../packages/authoring/src';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import { ContextView } from '../../context/ContextView';
 import type { ContextCall } from '../../context/ContextView';
@@ -14,7 +13,8 @@ import type { CompactionAttempt, SessionContextStatus } from '../../local-backen
 import { CenterDialog } from '../../ui/CenterDialog';
 import { HelpTip } from '../../ui/HelpTip';
 import type { ContextLesson } from './page';
-import { sameCompactionOptions } from './help';
+import { sameCompactionOptions } from './trial-columns';
+import type { TrialColumn } from './trial-columns';
 import { lastSteppedRun, runSteps } from './run-steps';
 import './context-panel.css';
 
@@ -33,28 +33,29 @@ interface Props {
   archive: SessionArchive; calls: readonly ContextCall[]; status: SessionContextStatus; attempt: CompactionAttempt | undefined; lesson: ContextLesson; round: number;
   /** 正在运行、正在保存、看教学时都不能动。 */
   disabled: boolean;
-  onCompact(): void; onUndo(): void; onTry(options: CompactionOptions): void; onChoose(record: CompactionRecord): void;
+  onCompact(): void; onUndo(): void;
+  /** 打开“试两种设置”。 */
+  onTrials(): void;
   /** 前后翻了一次。 */
   onMove?(): void;
 }
-export function ContextPanel({ archive, calls, status, attempt, lesson, round, disabled, onCompact, onUndo, onTry, onChoose, onMove }: Props) {
+export function ContextPanel({ archive, calls, status, attempt, lesson, round, disabled, onCompact, onUndo, onTrials, onMove }: Props) {
   const now = useMemo(() => currentContext(archive, status), [archive, status]), all = useMemo(() => [...calls.map(call => ({ ...call, read: () => { const content = call.read(); return content && withoutReasoning(content); } })), now], [calls, now]);
   const thinks = useMemo(() => archive.history.messages.some(message => message.role === 'assistant' && reasoningText(message) !== ''), [archive]);
   const { compaction, usedTokens, windowTokens, threshold, remainingTokens, willCompact } = status;
   const steps = useMemo(() => { const runId = lastSteppedRun(archive); return runId ? runSteps(archive, runId, windowTokens) : []; }, [archive, windowTokens]), sentence = steps.length ? lesson.runSentence?.(archive, steps) ?? null : null;
   const about = status.estimated ? '约 ' : '', demo = Boolean(useDemo()?.active);
   const here = attempt?.sessionId === archive.session.agentSessionId ? attempt : undefined, empty = archive.history.groups.length === 0;
-  const [trying, setTrying] = useState(false);
   if (empty && calls.length === 0) return <p className="session-side-empty">还没叫过她。跑一次，这里就写着她手里有什么、各占多少。</p>;
   const actions = <>{round >= lesson.compactFromRound && <div className="context-actions">
       <button className="primary" disabled={disabled || empty} onClick={onCompact}>压缩</button>
       <button disabled={disabled || !status.canUndo} onClick={onUndo}>撤销</button>
-      {round >= lesson.compareRound && <button type="button" data-look-open="trials" onClick={() => setTrying(true)}>试两种设置</button>}
+      {round >= lesson.compareRound && <button type="button" data-look-open="trials" onClick={onTrials}>试两种设置</button>}
       <HelpTip topic="contextCompact" />
     </div>}
     {here?.status === 'running' && <p role="status">{here.trigger === 'trial' ? '正在试写摘要…' : '正在写摘要…'}</p>}
     {here?.status === 'failed' && <p role="alert">{here.reason?.message ?? '摘要没写成。'}上下文没有变，可以再试一次。</p>}</>;
-  return <><ContextView calls={all} window={{ tokens: windowTokens, threshold }} actions={actions} {...(onMove ? { onMove } : {})}>
+  return <ContextView calls={all} window={{ tokens: windowTokens, threshold }} actions={actions} {...(onMove ? { onMove } : {})}>
     {usedTokens !== null && usedTokens > windowTokens && <p className="context-next" data-tone="danger">放不下了：再接着运行，还会超出教学窗口停下来。先压缩。</p>}
     {thinks && <p className="context-note">模型的思考不算在教学窗口里，这里没有列出来。</p>}
     {threshold && <p className="context-next">{willCompact ? <>下一次叫她之前，<strong>会先压缩</strong>（上次用了{about || ' '}{formatTokens(usedTokens!)} token，超过阈值 {formatTokens(threshold.tokens)}）</> : remainingTokens !== null ? <><strong>还差{about || ' '}{formatTokens(remainingTokens)} token 到阈值</strong>，下一次叫她之前不用压缩。</> : usedTokens === null ? <>刚压缩过，或者还没叫过她：还没有新的用量，下一次叫她之前不用压缩。</> : <>超过了阈值 {formatTokens(threshold.tokens)}，可是没有旧内容可以压缩：下一次叫她之前不会压缩。</>}</p>}
@@ -65,28 +66,32 @@ export function ContextPanel({ archive, calls, status, attempt, lesson, round, d
       {sentence && <p>{sentence}</p>}
     </section>}
     {compaction && <section className="context-summary" aria-label="现在用的摘要"><p>已压缩：约 {formatTokens(compaction.estimatedTokens.before)} → 约 {formatTokens(compaction.estimatedTokens.after)} token。原文还在会话里。</p><SummaryText record={compaction} /></section>}
-  </ContextView>
-    {trying && <CenterDialog title="试两种设置" className="session-dialog trials-dialog" close={() => setTrying(false)}><CompareTrials archive={archive} status={status} attempt={here} lesson={lesson} disabled={disabled || empty} onTry={onTry} onChoose={onChoose} /></CenterDialog>}</>;
+  </ContextView>;
 }
 function SummaryText({ record }: { record: CompactionRecord }) {
   return <details><summary>看摘要</summary>{record.userMessages.length > 0 && <><small>留下的用户原话，{record.userMessages.length} 条</small>{record.userMessages.map((text, index) => <pre key={index} className="detail-text">{text}</pre>)}</>}<small>模型写的摘要</small><pre className="detail-text">{record.summary}</pre></details>;
 }
 
-/** 同一段历史，用两种设置各压缩一次，并排看大小和丢了什么。 */
-function CompareTrials({ archive, status, attempt, lesson, disabled, onTry, onChoose }: { archive: SessionArchive; status: SessionContextStatus; attempt: CompactionAttempt | undefined; lesson: ContextLesson; disabled: boolean; onTry(options: CompactionOptions): void; onChoose(record: CompactionRecord): void }) {
-  const [options, setOptions] = useState(() => lesson.trials.map(trial => ({ ...trial.options })));
-  const change = (index: number, patch: Partial<CompactionOptions>) => setOptions(previous => previous.map((item, i) => i === index ? { ...item, ...patch } : item));
-  return <div className="context-compare" data-look="trials">
+export interface TrialsDialogProps {
+  archive: SessionArchive; status: SessionContextStatus; attempt: CompactionAttempt | undefined; lesson: ContextLesson; disabled: boolean;
+  /** 两栏现在的设置和结果。关了窗口也留着，由页面拿着（./trial-columns.ts）。 */
+  columns: readonly TrialColumn[]; onChange(index: number, value: CompactionOptions): void;
+  onTry(index: number): void; onChoose(record: CompactionRecord): void; close(): void;
+}
+/** “试两种设置”的窗口：同一段历史，用两种设置各压缩一次，并排看大小和丢了什么。 */
+export function TrialsDialog({ archive, status, attempt: latest, lesson, disabled: locked, columns, onChange, onTry, onChoose, close }: TrialsDialogProps) {
+  const attempt = latest?.sessionId === archive.session.agentSessionId ? latest : undefined, disabled = locked || archive.history.groups.length === 0;
+  return <CenterDialog title="试两种设置" className="session-dialog trials-dialog" close={close}><div className="context-compare" data-look="trials">
     {status.compaction && status.compaction.trigger !== 'trial' && <p>现在的上下文已经压缩过。先点“撤销”，让两种设置压缩同一段对话。</p>}
     <p>各试一次，比一比大小，再看站长的要求还在不在。试的结果不影响现在的上下文。</p>
     {attempt?.trigger === 'trial' && attempt.status === 'running' && <p role="status">正在试写摘要…</p>}
     {attempt?.trigger === 'trial' && attempt.status === 'failed' && <p role="alert">{attempt.reason?.message ?? '摘要没写成。'}可以再试一次。</p>}
-    <div className="context-trials">{lesson.trials.map((trial, index) => {
-      const value = options[index]!, record = status.trials.findLast(item => sameCompactionOptions(compactionOptionsOf(item), value)), chosen = !!record && status.compaction?.compactionId === record.compactionId;
-      return <section key={trial.title} aria-label={trial.title} data-chosen={chosen}>
-        <h4>{trial.title}</h4>
-        <CompactionFields compact value={value} disabled={disabled} name={trial.title} onChange={patch => change(index, patch)} />
-        <button disabled={disabled} onClick={() => onTry(value)}>{record ? '再试一次' : '试一次'}</button>
+    <div className="context-trials">{columns.map(({ title, value, record }, index) => {
+      const chosen = !!record && status.compaction?.compactionId === record.compactionId;
+      return <section key={title} aria-label={title} data-chosen={chosen}>
+        <h4>{title}</h4>
+        <CompactionFields compact value={value} disabled={disabled} name={title} onChange={patch => onChange(index, { ...value, ...patch })} />
+        <button disabled={disabled} onClick={() => onTry(index)}>{record ? '再试一次' : '试一次'}</button>
         {record && <div className="context-trial-result">
           <p><strong>约 {formatTokens(record.estimatedTokens.after)} token</strong>（压缩前约 {formatTokens(record.estimatedTokens.before)}）</p>
           <ul>{lesson.checklist(applyCompaction(archive.history.groups, record).messages, archive).map(item => <li key={item.label} data-kept={item.kept}><span aria-hidden="true">{item.kept ? '✓' : '✗'}</span> {item.label}{!item.kept && '（丢了）'}</li>)}</ul>
@@ -95,7 +100,7 @@ function CompareTrials({ archive, status, attempt, lesson, disabled, onTry, onCh
         </div>}
       </section>;
     })}</div>
-  </div>;
+  </div></CenterDialog>;
 }
 
 /** 划分历史的三项设置。双击那张卡和“试两种设置”共用。压缩要求那一格压矮：两组并排时，1080 高不用滚就看得到“用这份”。 */

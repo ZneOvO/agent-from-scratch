@@ -4,7 +4,7 @@
 // 资料是十三小份，读到第几份满每个模型不一样，所以带数字的话都照记录写，不写死。
 import { sessionContextView, thresholdTokens, usedTokens } from '@agent-learning/contracts';
 import type { SessionArchive } from '@agent-learning/contracts';
-import { automaticThreshold, compactionOptionsOf } from '../../../../../../packages/authoring/src/component-group';
+import { automaticThreshold } from '../../../../../../packages/authoring/src/component-group';
 import { keptRequirements, nextPiece, nextToReread, piecesRead, piecesReadIn, RAIN_NIGHT_INPUTS, TEACHING_WINDOW_TOKENS, unreadPieces } from '../../../../../../packages/levels/src/context-management';
 import { RAIN_NIGHT_PIECES } from '../../../../../../packages/levels/src/rain-night';
 import { RAIN_NOTICE_PROMPT } from '../../../../../../packages/levels/src/rain-notice';
@@ -15,6 +15,7 @@ import { lastRun, practisedIn } from '../guide';
 import { runSteps } from '../run-steps';
 import type { RunCallStep } from '../run-steps';
 import { carriedRepairs, mend, wire } from '../wiring-steps';
+import { triedRecord } from '../trial-columns';
 import { pieceOf } from './record';
 
 const OVERFLOW = 'CONTEXT_WINDOW_EXCEEDED';
@@ -25,6 +26,8 @@ const overflowOf = (archive: SessionArchive | null) => archive?.reports.find(rep
 const FULL = 'full';
 export const overflowed = (now: SessionGuideNow): boolean => FULL in now.trials || now.archives.some(archive => overflowOf(archive) !== null);
 const compactions = (archive: SessionArchive | null, trigger: 'manual' | 'trial' | 'automatic') => archive?.context?.compactions.filter(record => record.trigger === trigger) ?? [];
+/** “试两种设置”里第几栏（甲 0、乙 1）试出来过。把甲改一改再试，还是甲。 */
+const triedColumn = (now: SessionGuideNow, index: number) => triedRecord(compactions(here(now), 'trial'), now.tried ?? [], index) !== null;
 /** 用这段示例文字跑完过。 */
 const ranWith = (archive: SessionArchive | null, text: string) => !!archive && completedRuns(archive).some(({ report }) => archive.inputs.some(input => input.consumedByRunId === report.runId && input.text.trim() === text.trim()));
 /** 这次运行用的是不是这条示例文字。页面会在末尾补一句“下一份是……”，所以只看开头。 */
@@ -103,9 +106,9 @@ export const levelSixGuide: SessionGuidedLevel = {
       teach: '摘要越短，省得越多，丢得也越多。丢了的要求，她就不知道了。\n原文一直在会话里，所以能撤销，换一种设置重来。\n有的产品留最近一段原文，有的留您说过的原话。',
       learned: '摘要短了会丢东西。要紧的要求，留下原话。',
       steps: [
-        { id: 'undo', text: '点“撤销”，回到压缩以前', hint: '', go: 'sessions', help: { does: 'undo' }, done: now => { const archive = here(now); return compactions(archive, 'trial').length > 0 || !!archive?.context && !compactions(archive, 'manual').some(record => archive.context!.applied.includes(record.compactionId)); } },
-        { id: 'trial-a', text: '点“试两种设置”，把甲试一次', hint: '', go: 'sessions', help: { does: 'try', index: 0 }, done: now => compactions(here(now), 'trial').length > 0 },
-        { id: 'trial-b', text: '再把乙试一次', hint: '', go: 'sessions', help: { does: 'try', index: 1 }, done: now => new Set(compactions(here(now), 'trial').map(record => JSON.stringify(compactionOptionsOf(record)))).size >= 2 },
+        { id: 'undo', text: '点“撤销”，回到压缩以前', hint: '', go: 'sessions', help: { does: 'undo' }, done: now => { const archive = here(now); return !!archive?.context && !compactions(archive, 'manual').some(record => archive.context!.applied.includes(record.compactionId)); } },
+        { id: 'trial-a', text: '点“试两种设置”，把甲试一次', hint: '', go: 'sessions', help: { does: 'try', index: 0 }, done: now => triedColumn(now, 0) },
+        { id: 'trial-b', text: '再把乙试一次', hint: '', go: 'sessions', help: { does: 'try', index: 1 }, done: now => triedColumn(now, 1) },
         { id: 'compare', text: '比一比大小，看要求清单各丢了哪几条', hint: '', go: 'sessions', look: 'context', bubble: { at: 'trials', title: '哪几条丢了', lines: ['大小在上面，打叉的是摘要里没留下的。'], needs: 'both', first: '甲、乙各点一次“试一次”。' } },
         { id: 'use', text: '挑一份，点“用这份”', hint: '以后自动压缩也照它来。没留下一份地址的，读到一半压缩了，她就接不上。', go: 'sessions', help: { does: 'choose' }, done: now => practisedIn(now, 3, here(now)) },
       ],

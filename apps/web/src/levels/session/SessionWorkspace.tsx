@@ -56,7 +56,8 @@ import { roundOfSolution } from '../../../../../packages/levels/src/session-leve
 import { RunSettings } from '../../workspace/RunSettings';
 import { useRailInset } from '../guide/rail-inset';
 import { ContextView } from '../../context/ContextView';
-import { ContextPanel, CompactionSettingsForm } from './ContextPanel';
+import { ContextPanel, CompactionSettingsForm, TrialsDialog } from './ContextPanel';
+import { trialColumns, withoutTrialKeys, withTrialKey } from './trial-columns';
 import { SkillComparison, SkillPanel, summarizeSkillRun } from './SkillPanel';
 import { memoryStoreFor, permissionPromptsFor, projectStoreFor, projectTestsFor, skillStoreFor } from './lifetime';
 import { ProjectPanel } from './level-09/ProjectPanel';
@@ -402,8 +403,10 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   }
   const compaction = {
     compact: () => action(async () => { setMessage(''); await controller.compact(await check(undefined, true), selectedId); }),
-    undo: () => action(async () => { await controller.undoCompaction(selectedId); setMessage('已撤销，上下文回到这次压缩以前。'); }),
-    trial: (options: CompactionOptions) => action(async () => { setMessage(''); await controller.tryCompaction(await check(withCompactionOptions(draftRef.current.solution, options), true), selectedId); }),
+    // 撤销以后，压的就不是同一段了：改过的设置、刚试的结果都清掉，重新试。
+    undo: () => action(async () => { await controller.undoCompaction(selectedId); setTrialEdits({}); changeGuide(progress => progress.tried ? { ...progress, tried: withoutTrialKeys(progress.tried) } : progress); setMessage('已撤销，上下文回到这次压缩以前。'); }),
+    /** 照第几栏现在的设置试一次。 */
+    trial: (index: number, options: CompactionOptions) => action(async () => { setMessage(''); trialAsked.current = { index, before: controller.getSnapshot().compaction?.runId ?? null }; await controller.tryCompaction(await check(withCompactionOptions(draftRef.current.solution, options), true), selectedId); }),
     /** 选定一份：换成它的上下文，再把它的设置写进方案，以后自动压缩也照这个来。 */
     choose: (record: CompactionRecord) => action(async () => { await controller.chooseCompaction(record.compactionId, selectedId); save(d => { d.solution = withCompactionOptions(d.solution, compactionOptionsOf(record)); }); setMessage(wiringPage ? '已经换成这一份，它的设置也写进了“划分历史”。' : '已经换成这一份，它的设置也写进了“接线”里的“压缩设置”。'); }),
   };
@@ -596,6 +599,16 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   useEffect(() => { if (taskDone && !guideProgress?.did) changeGuide(progress => progress.did ? progress : { ...progress, did: true }); }, [taskDone, guideProgress?.did, guideView?.number, state.canEdit, tutorialBlocked, migrationBusy, saving]);
   /** 预演里选到了这一步要试的那一件，就记下来。这一步还要先改设置的，改好以后试的才算。 */
   const tryOut = (...keys: string[]) => { const due = keys.filter(key => guideStep?.tries?.includes(key) && (guideStep.done?.(guideNow!) ?? true) && !guideProgress?.tried?.includes(key)); if (due.length) changeGuide(progress => ({ ...progress, tried: [...new Set([...progress.tried ?? [], ...due])] })); };
+  // ---- 第六关“试两种设置”：窗口开没开，两栏改过、还没试的设置，刚才试的是哪一栏。关掉窗口都还在；撤销、换到下一个任务才清。 ----
+  const [trying, setTrying] = useState(false), [trialEdits, setTrialEdits] = useState<Readonly<Record<string, Readonly<Record<number, CompactionOptions>>>>>({});
+  const trialAsked = useRef<{ index: number; before: string | null } | null>(null), trialScope = `${selectedId}:${guideProgress?.task ?? round}`;
+  const columns = useMemo(() => page.context && contextState ? trialColumns(page.context.trials, contextState.trials, guideProgress?.tried ?? [], trialEdits[trialScope]) : [], [contextState, values.sessionGuide, trialEdits, trialScope]);
+  // 试出来了，记下是哪一栏的哪一份。跑着、存着的时候记不上，存完了再记。
+  useEffect(() => {
+    const asked = trialAsked.current, attempt = state.compaction;
+    if (!asked || attempt?.trigger !== 'trial' || attempt.status === 'running' || attempt.runId === asked.before) return;
+    if (attempt.status === 'failed' || !attempt.compactionId || changeGuide(progress => ({ ...progress, tried: withTrialKey(progress.tried ?? [], asked.index, attempt.compactionId!) }))) trialAsked.current = null;
+  }, [state.compaction, state.canEdit, tutorialBlocked, migrationBusy, saving]);
   // 要来回翻过才算的（“上一次”“下一次”），翻过一次就记在这里，换一步重来。
   const [turnedAt, setTurnedAt] = useState<string | null>(null);
   // 先照现在的样子跑一次：走到这一步以后，正常跑完的第一次记下来，留给后面对照。有指定的信就只认用这封信跑的。
@@ -671,7 +684,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const doneLast = guided ? doneNumber === guided.tasks.length : false;
   /** 通关以后往哪走：后面有关卡就进去；第十一关后面没有了，去看毕业页。 */
   const onward = props.onNext ? { label: `进入${words.nextLevel}`, run: props.onNext } : lesson ? { label: '去看毕业页', run: () => setTab('graduation') } : null;
-  const doneDialog = doneTask && guideView && !tutorialBlocked && !scenes.open && !intros.open && !dialog && !comparing && !viewing && !restoreAsk && !asked && <TaskDoneDialog title={doneLast ? '这一关通关了' : `${guideView.name} 完成`} stamp={stampLines(doneTask.stamp)} last={doneLast} learned={doneTask.learned} onward={nextTask ? { label: `下一个任务：${nextTask.title}`, run: () => enterNext(), blocked: guideBlocked, busy: locked } : onward}
+  const doneDialog = doneTask && guideView && !tutorialBlocked && !scenes.open && !intros.open && !dialog && !comparing && !viewing && !restoreAsk && !asked && !(demo?.active && trying) && <TaskDoneDialog title={doneLast ? '这一关通关了' : `${guideView.name} 完成`} stamp={stampLines(doneTask.stamp)} last={doneLast} learned={doneTask.learned} onward={nextTask ? { label: `下一个任务：${nextTask.title}`, run: () => enterNext(), blocked: guideBlocked, busy: locked } : onward}
     {...(doneTask.compare ? { compare: <p className="task-done-compare"><button type="button" onClick={openCompare}>看前后对照</button></p> } : {})} close={() => setDoneOpen(null)} />;
   // ---- 第十一关的几块拿到的东西：现在的方案、怎么预检、怎么锁、怎么记通关。 ----
   /** 开始评测时方案、最多叫几次模型、模型的样子。评测途中再比，变了就作废这一轮。 */
@@ -732,6 +745,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const helpFor: SessionHelp | null = !demo?.active ? null : question ? { does: page.demoAnswer === 'once' ? 'allow' : 'refuse' } : guideStep ? sessionHelp(guideStep, guideNow) : null;
   // 第十关“帮手干活的时候点停止”：替做时先开始运行，记下是哪个会话；看到有帮手在干活，就替您点“停止”。这次没有帮手干活就作罢。
   const stopHelping = useRef<string | null>(null);
+  /** 替做时，已经替他打开过窗口的是哪一步。 */
+  const openedFor = useRef<string | null>(null);
   useEffect(() => {
     const target = stopHelping.current;
     if (!target || !run || run.connection.agentSessionId !== target || run.status === 'starting') return;
@@ -808,6 +823,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
         else if (page.views?.[help.sight]) openView(help.sight);
         // 第十一关：写死检查在接线页，没人在旁边那组在帮手页，点过就算。
         else if (lesson && (help.sight === 'overfit' || help.sight === 'group')) { setTab(help.sight === 'overfit' ? 'kernel' : 'helpers'); look(help.sight); }
+        // 要看的在“试两种设置”窗口里：第一下打开给他看，看完关上，第二下替他点“看完了”。
+        else if (guideStep?.bubble?.at === 'trials' && openedFor.current !== `${guideView?.number}:${guideStep.id}`) { openedFor.current = `${guideView?.number}:${guideStep.id}`; setTab('sessions'); setTrying(true); }
         else {
           // 第一下替您翻到那一页，第二下替您试、替您点“看完了”。
           const page = guideStep?.go ?? 'sessions', there = tab === page && (help.sight !== 'changes' || page !== 'project' || projectView === 'changes');
@@ -830,11 +847,12 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       case 'run': case 'stop': setTab('sessions'); action(() => helpRun({ ...help.does === 'run' && help.topic ? { topic: help.topic } : {}, ...help.fresh ? { fresh: true as const } : {}, ...help.letter ? { letter: help.letter } : {} }, help.does === 'stop')); return;
       case 'compact': setTab('sessions'); compaction.compact(); return;
       case 'undo': setTab('sessions'); compaction.undo(); return;
-      case 'try': { const trial = page.context?.trials[help.index]; if (!trial) return; setTab('sessions'); compaction.trial(trial.options); return; }
+      // 窗口开着替他试，两边的结果就在眼前。
+      case 'try': { const column = columns[help.index]; if (!column) return; setTab('sessions'); setTrying(true); compaction.trial(help.index, column.value); return; }
       case 'choose': {
-        setTab('sessions');
+        setTab('sessions'); setTrying(true);
         const lesson = page.context, archive = selected;
-        const picked = lesson && archive && contextState ? pickTrial(lesson.trials, contextState.trials, compactionOptionsOf, record => applyCompaction(archive.history.groups, record).messages, lesson.checklist) : null;
+        const picked = lesson && archive ? pickTrial(columns.map(column => ({ options: column.value })), columns.flatMap(column => column.record ?? []), compactionOptionsOf, record => applyCompaction(archive.history.groups, record).messages, lesson.checklist) : null;
         if (picked) compaction.choose(picked); else setMessage('还没试过压缩设置。先在“试两种设置”里试一次。');
         return;
       }
@@ -947,7 +965,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     if (shown === 'helpers') return <HelperRuns key={selectedId} archive={selected} events={liveEvents} />;
     if (shown === 'changes') return guideNow ? <SessionChanges archive={selected} now={guideNow} /> : null;
     const turned = () => setTurnedAt(guideStep?.id ?? null);
-    if (contextState && page.context) return <ContextPanel key={selectedId} archive={selected} calls={contextCalls} status={contextState} attempt={state.compaction} lesson={page.context} round={round} disabled={tutorialBlocked || working > 0 || saving || !state.canStart} onCompact={compaction.compact} onUndo={compaction.undo} onTry={compaction.trial} onChoose={compaction.choose} onMove={turned} />;
+    if (contextState && page.context) return <ContextPanel key={selectedId} archive={selected} calls={contextCalls} status={contextState} attempt={state.compaction} lesson={page.context} round={round} disabled={tutorialBlocked || working > 0 || saving || !state.canStart} onCompact={compaction.compact} onUndo={compaction.undo} onTrials={() => setTrying(true)} onMove={turned} />;
     return contextCalls.length ? <ContextView key={selectedId} calls={contextCalls} onMove={turned} /> : <p className="session-side-empty">还没叫过她。跑一次，这里就写着她手里有什么、各占多少。</p>;
   };
   const listed = state.sessions.map(session => { const archive = archives.find(item => item.session.agentSessionId === session.agentSessionId); return { topic: session.topic, row: { id: session.agentSessionId, name: session.name, note: topics.length > 1 && !lesson ? words.shortTopic(session.topic) : archive ? firstWords(archive, chatRules) : '' } satisfies ListedSession }; });
@@ -966,7 +984,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     {side.tab && <SessionSide tabs={page.side ?? []} tab={side.tab} pick={side.pick} open={sideOpen} close={() => setSideOpen(false)}>{sideBody(side.tab)}</SessionSide>}
   </>;
   // “看完了”的气泡：轮到这一步、在要看的那一页、没有别的窗口盖着，才出来。
-  const triedBoth = new Set((contextState?.trials ?? []).map(record => stableJson(compactionOptionsOf(record)))).size > 1;
+  const triedBoth = columns.length > 0 && columns.every(column => column.record);
   const bubble = guideStep?.bubble && guideStep.look && tab === (guideStep.go ?? 'sessions') && !locked && !inspected && !scenes.open && !intros.open && !doneDialog && !dialog && !comparing && !viewing && !restoreAsk && !asked && !settingsOpen && !codeOpen && !modelNode ? guideStep.bubble : null;
 
   const recover = () => { setRecovering(true); action(async () => { try { await controller.recover(); } finally { setRecovering(false); } }, true); };
@@ -1031,6 +1049,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     {comparing && guideView?.task.compare && guideNow && <SessionCompareDialog compare={guideView.task.compare} now={guideNow} chat={page.chat} close={() => { setComparing(false); look('compare'); }} {...page.project ? { Extra: page.project.CompareExtra } : {}} {...guideView.task.compare.beforeView && page.views?.[guideView.task.compare.beforeView] ? { Before: page.views[guideView.task.compare.beforeView]!.View } : {}} />}
     {shownView && guideNow && <SessionDialog title={shownView.title} close={() => { setViewing(null); if (viewing) look(viewing); }}><shownView.View now={guideNow} /></SessionDialog>}
     {asked && selected && <RequestsDialog archive={selected} runId={asked} rules={chatRules} chat={page.chat} {...(!page.side ? { parts: (callId: string) => <ContextView calls={contextCalls} at={callId} /> } : {})} close={() => setAsked(null)} />}
+    {trying && selected && contextState && page.context && <TrialsDialog archive={selected} status={contextState} attempt={state.compaction} lesson={page.context} disabled={tutorialBlocked || working > 0 || saving || !state.canStart} columns={columns} onChange={(index, value) => setTrialEdits(previous => ({ ...previous, [trialScope]: { ...previous[trialScope], [index]: value } }))} onTry={index => compaction.trial(index, columns[index]!.value)} onChoose={compaction.choose} close={() => setTrying(false)} />}
     {bubble && <LookBubble key={guideStep!.id} bubble={bubble} ready={!bubble.needs || (bubble.needs === 'turned' ? turnedAt === guideStep!.id : triedBoth)} read={() => look(guideStep!.look!)} />}
     {scenes.dialog}
     {intros.dialog}
