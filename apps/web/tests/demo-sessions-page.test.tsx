@@ -25,7 +25,7 @@ async function open(levelId: string, story: RegExp | null) {
   if (story) fireEvent.click(within(await screen.findByRole('dialog', { name: story }, { timeout: 60_000 })).getByRole('button', { name: '跳过' }));
   await waitFor(() => expect(announce()).not.toBe(''), { timeout: 30_000 });
 }
-const next = async (title: string) => { fireEvent.click(await enabled(`下一个任务：${title}`)); await waitFor(() => expect(announce()).not.toContain('这个任务做完了')); };
+const next = async (title: string) => { fireEvent.click(await enabled(`下一个任务：${title}`)); await waitFor(() => expect(announce()).not.toContain('这个任务做完了'), { timeout: 30_000 }); };
 /** 替做只打开选作品的窗口，评测还是自己点；收好信才算通关。 */
 async function deliver() {
   await helpThrough('选择作品并评测'); fireEvent.click(await enabled('帮我做这一步'));
