@@ -119,9 +119,9 @@ describe('跟着五个任务走', () => {
     await run(1); await run(1); await run(2); await compact('tryCompaction', withCompactionOptions(solution(2), COMPACTION_TRIALS[0]!.options));
     await page.control.chooseCompaction(page.control.contextStatus(solution(2))!.trials[0]!.compactionId);
     // 甲不留原话：第一份的地址不在上下文里了，信里写着。
-    expect(nextRainInput(4, page.archive())).toContain(`从第一份《${piece(1).title}》（${piece(1).url}）起`);
+    expect(nextRainInput(4, page.archive())).toContain(`从第一份《${piece(1).title}》 ${piece(1).url} 起`);
     await page.runTask(await page.configure(withCompactionOptions(solution(4), COMPACTION_TRIALS[0]!.options), calls), nextRainInput(4, page.archive())); expect(page.run()!.status).toBe('completed');
-    expect(repair('lost-way', page, 4)).toBe(true); expect(nextRainInput(4, page.archive())).toContain(`从第 9 份《${piece(9).title}》（${piece(9).url}）接着读`);
+    expect(repair('lost-way', page, 4)).toBe(true); expect(nextRainInput(4, page.archive())).toContain(`从第 9 份《${piece(9).title}》 ${piece(9).url} 接着读`);
   }, 120_000);
   it('摘要没写成：说清原因，上下文没有变', async () => {
     const { page, at, run, compact } = await open([read(1, 440), say('日志整理', 3040), { text: '写到一半', finishReason: 'length' }]);

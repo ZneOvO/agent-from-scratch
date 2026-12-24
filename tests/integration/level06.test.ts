@@ -86,7 +86,7 @@ describe('第六关：暴雨夜', () => {
     await run(1, suggested(page, 1)); await run(1, suggested(page, 1)); expect(suggested(page, 4)).toBe(RAIN_NIGHT_INPUTS.reread);
     const stopped = await run(4, suggested(page, 4)); expect(stopped.status).not.toBe('completed');
     expect(page.archive().context!.compactions.filter(record => record.trigger === 'automatic').map(record => record.runId)).toEqual([stopped.runId]); expect(done(page)[3]).toBe(false);
-    expect(suggested(page, 4)).toContain(`从第 10 份《${piece(10).title}》（${piece(10).url}）`);
+    expect(suggested(page, 4)).toContain(`从第 10 份《${piece(10).title}》 ${piece(10).url} 接着读`);
     expect((await run(4, suggested(page, 4))).status).toBe('completed'); expect(unreadPieces(page.archive())).toEqual([]); expect(done(page)[3]).toBe(true);
   }, 240_000);
   it('一趟里能读完十三份：工具 16 次、叫她 20 次以内都不拦；第 17 次工具才拦', async () => {

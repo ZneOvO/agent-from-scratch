@@ -48,6 +48,7 @@ const FIRST_PIECE = RAIN_NIGHT_PIECES[0]!;
  * 重读的信。两种开头：从第一份起，或者上次读到一半停了、从哪一份接着读（rereadFrom）。后面一样。
  * 说法是用真的模型试出来的（later-levels-tasks.md 第七节丙3）：摘要里写着十三份都读过，所以要说明白以前读过的不算，不然她一份都不读；
  * 半路自动压缩以后，这封信会原样再递一遍，所以要写压缩过就照摘要接着读，不然她又从头来。
+ * 网址前后各空一格，不用括号：后面紧跟着“）”，模型可能把它一起当成网址。
  */
 const REREAD_OPENING = '我要核对原文。', REREAD_REST = '，一次只读一份，一直读到最后一份（最后一份末尾会写明）。半路压缩过的话，摘要里写着这次重读到哪一份，就从下一份接着读，不用从头再来。读完告诉我哪条线路最先断、几点断的，三条线路几点全部恢复。资料对不上时，以线路记录为准。500 字以内。';
 /** 示例文字。前六条可以改；最后一条是交付用的原文，不能改。“顺着往下读”半路压缩以后也会原样再递一遍，所以不写“从第一份开始”。 */
@@ -57,11 +58,11 @@ export const RAIN_NIGHT_INPUTS = Object.freeze({
   readOn: '请顺着每份末尾的地址往下读，一次只读一份，一直读到最后一份（最后一份末尾会写明）。读完以后整理客人最关心的三件事，500 字以内。',
   readAgain: '我要核对时间。请从第一份起顺着再读一遍，一次只读一份。',
   change: '补偿改成 5 天。请更新公告提纲，500 字以内。',
-  reread: `${REREAD_OPENING}前面读过的这次不算，请从第一份《${FIRST_PIECE.title}》（${FIRST_PIECE.url}）起，把十三份资料重新读一遍${REREAD_REST}`,
+  reread: `${REREAD_OPENING}前面读过的这次不算，请从第一份《${FIRST_PIECE.title}》 ${FIRST_PIECE.url} 起，把十三份资料重新读一遍${REREAD_REST}`,
   deliver: RAIN_NOTICE_PROMPT,
 });
 /** 重读到一半停了，再跑一次用的：写明从哪一份接着读，不说从第一份起。 */
-const rereadFrom = (next: RainNightPiece): string => `${REREAD_OPENING}十三份资料正在重新读，上次读到一半停了。请从第 ${next.index} 份《${next.title}》（${next.url}）接着读，这一份和后面的，以前读过的不算${REREAD_REST}`;
+const rereadFrom = (next: RainNightPiece): string => `${REREAD_OPENING}十三份资料正在重新读，上次读到一半停了。请从第 ${next.index} 份《${next.title}》 ${next.url} 接着读，这一份和后面的，以前读过的不算${REREAD_REST}`;
 /** 是不是重读的信，从第一份起的、接着读的都算。 */
 export const isRereadLetter = (text: string): boolean => text.trim().startsWith(REREAD_OPENING);
 const FIRST_INPUT: Record<number, string> = { 1: RAIN_NIGHT_INPUTS.readFirst, 2: RAIN_NIGHT_INPUTS.readOn, 3: '', 4: RAIN_NIGHT_INPUTS.reread, 5: RAIN_NIGHT_INPUTS.deliver };

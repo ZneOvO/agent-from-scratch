@@ -116,14 +116,14 @@ describe('任务 4 重读的信', () => {
   const { reread } = RAIN_NIGHT_INPUTS, all = Array.from({ length: 13 }, (_, index) => index + 1), read = (from: number, to: number) => all.slice(from - 1, to), url = (index: number) => RAIN_NIGHT_PIECES[index - 1]!.url;
   const before: Run = { text: RAIN_NIGHT_INPUTS.readOn, read: read(1, 9) };
   it('照真的模型试过的那封：前面读过的不算，从第一份重新读；半路压缩过就从下一份接着读', () => {
-    expect(reread).toBe(`我要核对原文。前面读过的这次不算，请从第一份《值班日志（一）》（${url(1)}）起，把十三份资料重新读一遍，一次只读一份，一直读到最后一份（最后一份末尾会写明）。半路压缩过的话，摘要里写着这次重读到哪一份，就从下一份接着读，不用从头再来。读完告诉我哪条线路最先断、几点断的，三条线路几点全部恢复。资料对不上时，以线路记录为准。500 字以内。`);
+    expect(reread).toBe(`我要核对原文。前面读过的这次不算，请从第一份《值班日志（一）》 ${url(1)} 起，把十三份资料重新读一遍，一次只读一份，一直读到最后一份（最后一份末尾会写明）。半路压缩过的话，摘要里写着这次重读到哪一份，就从下一份接着读，不用从头再来。读完告诉我哪条线路最先断、几点断的，三条线路几点全部恢复。资料对不上时，以线路记录为准。500 字以内。`);
   });
   it('还没重读过，就从第一份起：以前读过几份、摘要里写没写第一份的地址、十三份是不是都读过，都一样', () => {
     for (const summary of ['', `第一份 ${url(1)}`, '十三份都读完了']) for (const runs of [[before], [{ ...before, read: all }], [{ text: '随便说说' }]]) expect(nextRainInput(4, archive(runs, summary)), summary).toBe(reread);
   });
   it('读到一半停了，写明从哪一份接着读，不再说从第一份起；停几次都跟着走', () => {
     const once = archive([before, { text: reread, read: read(1, 5) }], `第一份 ${url(1)}，第六份 ${url(6)}`), letter = nextRainInput(4, once);
-    expect(nextToReread(once)!.index).toBe(6); expect(letter).toContain(`从第 6 份《${RAIN_NIGHT_PIECES[5]!.title}》（${url(6)}）`);
+    expect(nextToReread(once)!.index).toBe(6); expect(letter).toContain(`从第 6 份《${RAIN_NIGHT_PIECES[5]!.title}》 ${url(6)} 接着读`);
     expect(letter).not.toContain('从第一份'); expect(letter).not.toContain(url(1)); expect(letter).toContain('半路压缩过的话'); expect(letter).toContain('读完告诉我哪条线路最先断');
     expect([reread, letter, RAIN_NIGHT_INPUTS.readAgain, RAIN_NIGHT_INPUTS.readOn].map(isRereadLetter)).toEqual([true, true, false, false]);
     expect(nextRainInput(4, archive([before, { text: reread, read: read(1, 5) }, { text: letter, read: read(6, 9) }]))).toContain('从第 10 份');
