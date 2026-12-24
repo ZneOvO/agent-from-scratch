@@ -20,7 +20,8 @@ async function moved(said: string) {
   while (Date.now() - start < 30_000) {
     if (announce() !== said || openView()) return;
     const button = screen.queryAllByRole('button', { name: '帮我做这一步' })[0]; ready = button && !button.hasAttribute('disabled') ? ready || Date.now() : 0;
-    if (ready && Date.now() - ready > 700) return;
+    // 气泡已经出来了，就是要再点一下的那种。没有气泡，多半是机器忙、还没换过来，多等一会儿，免得同一步点好几遍。
+    if (ready && Date.now() - ready > (screen.queryByRole('button', { name: '看完了' }) ? 400 : 6000)) return;
     await new Promise(resolve => setTimeout(resolve, 40));
   }
 }

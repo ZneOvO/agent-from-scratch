@@ -24,6 +24,8 @@ describe('三栏的会话页', () => {
   it('A 在跑、看着 B：说清楚在跑的是谁，B 还能写、能存，A 说的话不会串到 B 里；切回 A，她说的都在', async () => {
     const hold = gate(), { run, write, box, page: fixture, ended } = await open(at(2), 2, { steps: [{ text: 'A 的笔记写好了' }], beforeModel: () => hold.wait }); write('整理一份笔记'); await run();
     await waitFor(() => expect(within(row('A')).getByRole('img', { name: '正在运行' })).toBeTruthy());
+    // 停在会话页，“接线”旁边亮一个点。
+    expect(screen.getByRole('tab', { name: /^会话/ }).getAttribute('aria-selected')).toBe('true'); expect(within(screen.getByRole('tab', { name: /^接线/ })).getByRole('img', { name: '这次运行可以看亮灯' })).toBeTruthy();
     await waitFor(() => expect(chat()).toContain('她在想')); expect(screen.getByRole('button', { name: '停止' })).toBeTruthy(); expect(screen.queryByRole('button', { name: '开始运行' })).toBeNull();
     await act(async () => { fireEvent.click(row('B')); }); await waitFor(() => expect(row('B').getAttribute('aria-pressed')).toBe('true'));
     expect(chat()).not.toContain('整理一份笔记'); expect(page()).toContain('A 正在跑，等它跑完'); expect((screen.getByRole('button', { name: '开始运行' }) as HTMLButtonElement).disabled).toBe(true); expect(box().disabled).toBe(false);

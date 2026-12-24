@@ -150,6 +150,8 @@ it('第五关演示：两边都存好了还要真的切回 A 才算做完；进�
     fireEvent.click(await enabled('确定'));
     await waitFor(() => expect(screen.getByRole('button', { name: new RegExp(`^${name}`), pressed: true })).toBeTruthy(), { timeout: 20_000 });
     await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(sessionRoundInput(1, topic).initial));
+    // 任务 1 只存不跑，页面上没有“开始运行”。
+    expect(screen.queryByRole('button', { name: '开始运行' })).toBeNull();
     fireEvent.click(await enabled('先存着，不运行'));
     await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(''), { timeout: 20_000 });
   }
