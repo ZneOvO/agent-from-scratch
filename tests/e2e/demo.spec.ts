@@ -299,6 +299,20 @@ test('第六关演示：不用先过第五关，一路点“帮我做这一步�
   expect(model.requests).toHaveLength(0);
 });
 
+test('从第六关直接进第七关，不刷新：第六关的会话页还留在底下，第七关要看的那一步照样有“看完了”', async ({ page, model }) => {
+  test.setTimeout(300_000);
+  await page.goto('/?demo=context-management');
+  const story = page.getByRole('dialog', { name: /暴雨夜/ }); await expect(story).toBeVisible({ timeout: 60_000 }); await story.getByRole('button', { name: '跳过' }).click();
+  // 第六关跑过一次，右边一栏里有了“她手里有什么”。
+  await helpThrough(page, '看看这一份占了多少'); await expect(page.locator('[data-look="parts"]')).toBeVisible();
+  await page.getByRole('button', { name: '打开目录' }).click(); await page.locator('#course-navigation .course-level').filter({ hasText: '第 7 关' }).click();
+  const next = page.getByRole('dialog', { name: /第七关/ }); await expect(next).toBeVisible({ timeout: 60_000 }); await next.getByRole('button', { name: '跳过' }).click();
+  // 导入跑一次，轮到“看看她收到了什么”：气泡指着第七关的，点了就打勾。
+  const guide = page.locator('.session-guide:visible'); await expect(page.locator('.session-guide')).toHaveCount(2); await guide.getByRole('button', { name: '帮我做这一步' }).click(); await read(page, '她这次收到的全在这里');
+  await expect(guide.locator('.guide-steps > li').filter({ hasText: '看看她收到了什么' })).toHaveAttribute('data-state', 'done');
+  expect(model.requests).toHaveLength(0);
+});
+
 test('第七关演示：不用先过第六关，一路点“帮我做这一步”走完导入和三个任务：先只念目录，再读正文，新对话里换一份手册，问答通过', async ({ page, model }) => {
   test.setTimeout(600_000);
   await page.goto('/?demo=skills-resources');

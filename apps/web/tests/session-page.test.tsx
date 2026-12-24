@@ -55,7 +55,9 @@ describe('三栏的会话页', () => {
     await waitFor(() => expect(chat()).toMatch(/^整理一份笔记填回输入框这次没跑完/)); expect(document.querySelectorAll('.chat-mine')).toHaveLength(1);
     // 和刷新一样：重新读一遍存档，最近那次运行也不在手边了。
     await act(async () => { await fixture.control.recover(); }); await waitFor(() => expect(chat()).toMatch(/^整理一份笔记/));
-    write('换一件事'); await press('填回输入框'); expect(box().value).toBe('整理一份笔记'); expect(document.activeElement).toBe(box()); fireEvent.click(screen.getByRole('button', { name: '换回我写的' })); expect(box().value).toBe('换一件事');
+    // 上一关的页面还藏在底下，也有一个输入框：光标要落在这一关的。
+    const earlier = document.createElement('div'); earlier.hidden = true; earlier.innerHTML = '<div class="session-write"><textarea></textarea></div>'; document.body.prepend(earlier);
+    write('换一件事'); await press('填回输入框'); earlier.remove(); expect(box().value).toBe('整理一份笔记'); expect(document.activeElement).toBe(box()); fireEvent.click(screen.getByRole('button', { name: '换回我写的' })); expect(box().value).toBe('换一件事');
     await run(); await ended(2); await waitFor(() => expect(chat()).toMatch(/^整理一份笔记填回输入框这次没跑完.*换一件事.*答/s)); expect(document.querySelectorAll('.chat-mine')).toHaveLength(2);
   }, 30_000);
 

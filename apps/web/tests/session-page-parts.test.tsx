@@ -26,6 +26,18 @@ describe('“看完了”的气泡', () => {
     rerender(<main className="session-tab-content"><button data-look-open="trials">试两种设置</button><button data-look-open="side">上下文</button></main>); expect(lookPlace('trials')).toBe('open'); expect(lookPlace('files')).toBe('around');
     rerender(<main className="session-tab-content"><button data-look-open="side">上下文</button></main>); expect(lookPlace('trials')).toBe('side'); expect(lookPlace('files')).toBe('around');
   });
+  it('上一关的页面还留着、藏在底下：同名的几处里只认看得见的那一处，不拿藏着的当“在”', async () => {
+    // jsdom 不排版，看不看得见照有没有 hidden 算。
+    const real = Element.prototype.checkVisibility; Element.prototype.checkVisibility = function visible(this: Element) { return !this.closest('[hidden]'); };
+    try {
+      sized(); const level = (name: string, at: string, hidden = false) => <div hidden={hidden}><main className="session-tab-content" data-level={name}>{at === 'open' && <button data-look-open="trials">试两种设置</button>}<button data-look-open="side">上下文</button><aside className="session-side" />{at === 'here' && <section data-look="trials" />}</main></div>;
+      const read = vi.fn(), scene = (before: string, now: string) => <>{level('上一关', before, true)}{level('这一关', now)}<LookBubble key={`${before}-${now}`} bubble={bubble} ready read={read} /></>, lit = () => document.querySelector('[data-coached]');
+      const { rerender } = render(scene('here', 'here')); expect(lookPlace('trials')).toBe('here'); expect(await screen.findByRole('button', { name: '看完了' })).toBeTruthy(); expect(lit()!.closest('main')!.dataset.level).toBe('这一关');
+      rerender(scene('here', 'open')); expect(lookPlace('trials')).toBe('open'); expect(await screen.findByText('打开“试两种设置”。')).toBeTruthy(); expect(lit()!.closest('main')!.dataset.level).toBe('这一关');
+      rerender(scene('open', '')); expect(lookPlace('trials')).toBe('side'); expect(await screen.findByText('要看的在右边那一栏。')).toBeTruthy(); expect(lit()!.closest('main')!.dataset.level).toBe('这一关');
+      expect(lookPlace('files')).toBe('around'); rerender(<>{level('上一关', '', true)}{level('这一关', '')}<LookBubble key="around" bubble={{ ...bubble, at: 'files' }} ready read={read} /></>); await screen.findByRole('button', { name: '看完了' }); expect((lit() as HTMLElement).dataset.level).toBe('这一关');
+    } finally { if (real) Element.prototype.checkVisibility = real; else delete (Element.prototype as Partial<Element>).checkVisibility; }
+  });
   it('没打开先说点哪里；要先试的没试，说先试什么，没有“看完了”；试过了才有，点它或者按 Esc 都算看过', async () => {
     sized(); const read = vi.fn(), scene = (open: boolean, ready: boolean) => <><main className="session-tab-content"><button data-look-open="trials">试两种设置</button>{open && <section data-look="trials" />}</main><LookBubble bubble={bubble} ready={ready} read={read} /></>;
     const { rerender } = render(scene(false, false)); expect(await screen.findByText('打开“试两种设置”。')).toBeTruthy(); expect(named('看完了')).toBeNull();
