@@ -308,7 +308,9 @@ test('从第六关直接进第七关，不刷新：第六关的会话页还留�
   await page.getByRole('button', { name: '打开目录' }).click(); await page.locator('#course-navigation .course-level').filter({ hasText: '第 7 关' }).click();
   const next = page.getByRole('dialog', { name: /第七关/ }); await expect(next).toBeVisible({ timeout: 60_000 }); await next.getByRole('button', { name: '跳过' }).click();
   // 导入跑一次，轮到“看看她收到了什么”：气泡指着第七关的，点了就打勾。
-  const guide = page.locator('.session-guide:visible'); await expect(page.locator('.session-guide')).toHaveCount(2); await guide.getByRole('button', { name: '帮我做这一步' }).click(); await read(page, '她这次收到的全在这里');
+  const guide = page.locator('.session-guide:visible'), announce = guide.locator('.guide-announce'), help = guide.getByRole('button', { name: '帮我做这一步' }); await expect(page.locator('.session-guide')).toHaveCount(2);
+  for (const step of ['新建一个会话', '用这封信跑一次']) { await expect(announce).toContainText(step); await help.click(); }
+  await expect(announce).toContainText('看看她收到了什么', { timeout: 60_000 }); await read(page, '她这次收到的全在这里');
   await expect(guide.locator('.guide-steps > li').filter({ hasText: '看看她收到了什么' })).toHaveAttribute('data-state', 'done');
   expect(model.requests).toHaveLength(0);
 });
