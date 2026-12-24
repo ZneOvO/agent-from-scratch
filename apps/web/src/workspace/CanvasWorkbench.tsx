@@ -5,6 +5,7 @@ import { Icon } from '../ui/Icon';
 import { useShowDevInfo } from '../ui/dev-info';
 import { useExit } from '../ui/motion';
 import { RunSettings } from './RunSettings';
+import { useRailInset } from '../levels/guide/rail-inset';
 import { diagnosticText, leftoverWireHint, MessageList, nodeName, PassageToFind } from './component-details/learner-views';
 import { HelpTip } from '../ui/HelpTip';
 import { BarPortal } from '../ui/BarPortal';
@@ -87,11 +88,6 @@ const safeError = (error: unknown) => error instanceof ApiFailure ? error.messag
 const STORY_GUIDE_INSET = 172;
 const active = (run: CanvasRunView | null) => run?.status === 'running' || run?.status === 'queued';
 /** 右边浮在画布上的那一栏盖住多宽。和 levels/canvas/guide.css 里 .workbench-body > .guide-rail 的宽度是同一个算法，改一处要改另一处。 */
-function useRailInset(open: boolean) {
-  const [width, setWidth] = useState(() => window.innerWidth);
-  useEffect(() => { const resize = () => setWidth(window.innerWidth); window.addEventListener('resize', resize); return () => window.removeEventListener('resize', resize); }, []);
-  return open ? Math.round(Math.min(360, Math.max(300, width * .26))) + 12 : 0;
-}
 function toolParts(draft: CanvasLearningDraft) {
   const schema = { type: 'object' as const, properties: { url: { type: draft.tool.parameterType, description: draft.tool.parameterDescription } }, required: draft.tool.required ? ['url'] : [], additionalProperties: false };
   return { schema, declaration: { type: 'function', function: { name: 'read_webpage', description: draft.tool.description, parameters: schema } } };

@@ -1,0 +1,39 @@
+// 点了“开始运行”，接线跑不起来：哪张卡不对、怎么改，用学习者的话说。
+// 编译器一处接错会连着报好几条（走不到、状态没存过……），照样列出来，标红的是一串不相干的卡。这里只留根上的那一处。
+import type { Diagnostic, SolutionSpec } from '@agent-learning/contracts';
+import { findSessionLoop, sessionCardRoutes } from '../../../../../packages/levels/src/session-roles';
+import { cardOf } from '../../editor/session-canvas';
+import { loopDiagnosticText } from '../../editor/loop/names';
+import { portName } from '../../editor/sharedcanvas/visual-model';
+
+export interface WiringProblem { readonly nodeId: string; readonly message: string }
+/** 每一条都算在画布上的哪张卡上、怎么说。 */
+export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Diagnostic[]): WiringProblem[] {
+  const flow = solution.agents[0]!.flow, card = cardOf(solution), loop = findSessionLoop(flow), kindOf = (id: string) => flow.nodes.find(node => node.id === id)?.kind;
+  const errors = diagnostics.filter(item => item.severity === 'error' && item.nodeId && kindOf(item.nodeId)), pick = (...codes: string[]) => errors.filter(item => codes.includes(item.code));
+  // 没查过、查得过的，一张都不标：没接完不算错。
+  if (!errors.length) return [];
+  const told = (items: readonly Diagnostic[]) => items.map(item => ({ nodeId: card(item.nodeId!), message: loopDiagnosticText(item, solution) }));
+  // 没接全的：说得最清楚，先补它。
+  const open = pick('MISSING_INPUT', 'EXIT_COVERAGE', 'UNKNOWN_EXIT', 'INPUT_TYPE', 'MODEL_BINDING', 'MODEL_CAPABILITY_REQUIREMENT', 'OUTPUT_REFERENCE', 'CAPABILITY_NOT_ALLOWED');
+  if (open.length) return told(open);
+  if (loop) {
+    // 转回去接错了口：新添的几条没人收走。
+    const astray = flow.edges.filter(edge => !edge.from.startsWith(`${loop.reader}/`) && edge.from !== loop.reader && [loop.start, loop.reader, loop.call].includes(edge.to));
+    if (astray.length) return astray.map(edge => ({ nodeId: edge.from, message: `“${portName(kindOf(edge.from), edge.exit)}”接到了${edge.to === loop.call ? ' LLM Call' : '循环历史的“进入”'}，新添的几条没人收走。要再转一圈，接循环历史的“再次执行”。` }));
+    const routes = sessionCardRoutes(flow), missing = pick('INPUT_NOT_AVAILABLE').filter(item => ['session.save', 'round.append', 'session.nextTask'].includes(kindOf(item.nodeId!)!) && item.nodeId !== undefined);
+    const own = missing.flatMap(item => {
+      const id = item.nodeId!, port = String(item.path.at(-1)), ref = flow.nodes.find(node => node.id === id)!.inputs[port], from = ref?.kind === 'output' ? kindOf(ref.nodeId) : undefined;
+      if (from === 'tools.execute') return [{ nodeId: id, message: routes[id] === 'answer' ? '走到这里的路上没去取资料，没有工具结果。去掉这根线。' : '两条路都走到这张，没去取资料的那条路上没有工具结果。一条路用一张，再拿一张。' }];
+      if (from === 'session.readSupplements') return [{ nodeId: id, message: '有的路走到这张，没经过给它“补充内容”的那张“读取补充”。一处用一张“更新本轮上下文”，再拿一张。' }];
+      return [];
+    });
+    if (own.length) return own;
+  }
+  const lost = pick('UNREACHABLE_NODE').filter(item => !['round.context', 'state.write', 'history.read'].includes(kindOf(item.nodeId!)!));
+  if (lost.length) return told(lost);
+  const rest = pick('INPUT_NOT_AVAILABLE', 'OUTPUT_NOT_GUARANTEED');
+  if (rest.length) return told(rest);
+  // 说不出是哪一根，就指着循环历史说：循环是从它这里转起来的。
+  return loop ? [{ nodeId: loop.reader, message: '这一圈转不起来。看看每条路最后是不是都到了“再次执行”，或者“实际输出”。' }] : told(errors);
+}

@@ -20,7 +20,6 @@ import { getSessionPage } from '../src/levels/session/pages';
 
 const pages: SessionPage[] = [];
 afterEach(async () => { cleanup(); for (const page of pages.splice(0)) await page.close(); });
-// 夹具是老的形状（两处叫模型）：两处前面各有一个“检查用量”。玩家的形状（一处）在 tests/integration/level06.test.ts 里走。
 const solution = (round: number) => contextReference(sessionSolution(5), round), calls = { maxModelCalls: CONTEXT_MODEL_CALLS.default }, piece = (index: number) => RAIN_NIGHT_PIECES[index - 1]!;
 const say = (text: string, input: number, output = 300): WireStep => ({ text, usage: { input, output } }), read = (index: number, input: number): WireStep => ({ urls: [piece(index).url], usage: { input, output: 40 } });
 /** 从第 from 份读到第 to 份，一次读一份；第一次叫她递过去 start，每读一份多 1,300。 */

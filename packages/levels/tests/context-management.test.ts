@@ -19,6 +19,21 @@ describe('第六关的接线', () => {
     const history = flow(solution).nodes.filter(node => node.kind === 'messages.build' && node.id !== 'compact-messages').map(node => node.inputs.history); expect(history).toEqual([{ kind: 'output', nodeId: 'session-load', port: 'history' }]);
     expect(pending(contextReference(solution, 2), 2)).toEqual([]);
   });
+  it('第五关的卡是学习者自己拿的，编号不固定：照样进得了第六关，每一轮都接得上；拿出来没接的不带过来', () => {
+    // 换成画布上那种随机编号，再多留一张没接的。
+    const mine = passed(), names = new Map(flow(mine).nodes.filter(node => node.id.startsWith('session-') || /^round-append-/.test(node.id)).map((node, index) => [node.id, `${node.kind.replace('.', '-')}-${index}f3a`])), name = (id: string) => names.get(id) ?? id;
+    for (const node of flow(mine).nodes) { node.id = name(node.id); for (const ref of Object.values(node.inputs)) if (ref.kind === 'output') ref.nodeId = name(ref.nodeId); }
+    for (const edge of flow(mine).edges) { edge.from = name(edge.from); edge.to = name(edge.to); }
+    flow(mine).nodes.push({ id: 'session-save-idle', kind: 'session.save', version: '1.0.0', config: {}, inputs: {} });
+    const load = name('session-load'); expect(load).not.toBe('session-load');
+    let solution = contextManagementDefinition.inherits.start(mine); expect(flow(solution).nodes.map(node => node.id)).not.toContain('session-save-idle');
+    for (const round of [1, 2, 3, 4, 5]) {
+      const start = contextManagementDefinition.advance(solution, round);
+      if (round === 2) { expect(flow(start).nodes.find(node => node.kind === 'messages.build' && node.id !== 'compact-messages')!.inputs.history).toEqual({ kind: 'output', nodeId: load, port: 'history' }); expect(contextRoundScope(start, 2).focusNodeIds).toContain(load); }
+      solution = contextManagementDefinition.reference(start, round);
+      expect(compile(solution, contextManagementDefinition.rules(round, CONTEXT_MODEL_CALLS.default, solution), createCapabilityRegistry(), { fixedInput: contextManagementDefinition.fixedInput('rain-night', '检查当前方案', CONTEXT_MODEL_CALLS.default) }).ok, `第 ${round} 轮`).toBe(true);
+    }
+  });
   const edges = (solution: SolutionSpec) => flow(solution).edges.map(edge => `${edge.from}.${edge.exit}->${edge.to}`);
   const compiles = (solution: SolutionSpec) => compile(solution, contextManagementDefinition.rules(4, CONTEXT_MODEL_CALLS.default, solution), createCapabilityRegistry(), { fixedInput: contextManagementDefinition.fixedInput('rain-night', '检查当前方案', CONTEXT_MODEL_CALLS.default) });
   it('第 4 轮，玩家的形状（一处叫模型）：“检查用量”接在叫模型之前，留 4 条执行线，起点不变；接好能编译', () => {

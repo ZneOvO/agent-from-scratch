@@ -22,7 +22,6 @@ export function ComponentIcon({ kind }: { kind: string }) {
     output: 'M3 3h18v14H3z M8 21h8 M12 17v4 M7 10l3 3 6-6',
     'state.write': 'M3 5c0-4 18-4 18 0s-18 4-18 0v14c0 4 18 4 18 0V5 M8 14h8 M12 10v8',
     'state.read': 'M3 5c0-4 18-4 18 0s-18 4-18 0v14c0 4 18 4 18 0V5 M8 14h8 M13 11l3 3-3 3',
-    'tools.requests': 'M4 3h12v18H4z M8 7h4 M8 11h4 M15 14h7 M19 11l3 3-3 3',
     branch: 'M12 3v7 M12 10 5 16 M12 10l7 6 M2 14v6h6 M16 20h6v-6',
     finish: 'M3 3h18v14H3z M8 21h8 M12 17v4 M7 10l3 3 6-6',
     'session.load': 'M3 5c0-4 18-4 18 0s-18 4-18 0v14c0 4 18 4 18 0V5 M8 14h8 M11 11l-3 3 3 3',
@@ -43,10 +42,12 @@ export function ComponentIcon({ kind }: { kind: string }) {
 /** Fixed envelope: visual state never changes the body or the socket coordinates. */
 /** `note` replaces the caption with something the learner still has to do (e.g. an empty system prompt). */
 /** 做事的组件是矩形，标题区和左边一条都是执行线的紫色；只给数据的是一张折了角的纸。`unused` 是还没接到做事的组件：没接线，或者接了一段、整条还没通。状态条写还没接通。
- * `count` 是“本轮新增上下文”里现在有几条，写在状态条上。矮一点的卡没有说明和状态条，运行、出错都看边框。 */
+ * `count` 是“本轮新增上下文”里现在有几条，写在状态条上。矮一点的卡没有说明和状态条，运行时看边框；出错时在名字下面写一行。 */
 export function ComponentGraphic({ kind, geometry, title, state = 'idle', diagnostic = false, unused = false, note, count }: { kind: string; geometry?: NodeGeometry; title?: string; state?: RuntimeNodeState; diagnostic?: boolean; unused?: boolean; note?: string | undefined; count?: number | undefined }) {
   const { shape, tone, caption } = componentAppearance(kind);
   const data = isDataOnlyKind(kind);
+  // 要学习者去看的两种：执行失败、需检查。矮卡片没有状态条，写在名字下面。
+  const alarm = state === 'failed' ? `${runtimeStateLabel[state]} · 双击查看` : diagnostic ? '需检查 · 双击查看' : null;
   const graphic = <span className={`component-graphic shape-${shape} tone-${tone}`} aria-hidden="true"><ComponentIcon kind={kind} /></span>;
   if (!geometry) return graphic;
   return <span className={`component-assembly assembly-${shape} tone-${tone} ${data ? 'assembly-data' : 'assembly-act'}`} data-component-kind={kind} data-slim={geometry.slim} style={{ width: geometry.width, height: geometry.height }}>
@@ -55,9 +56,9 @@ export function ComponentGraphic({ kind, geometry, title, state = 'idle', diagno
       <span className="component-icon-tile"><ComponentIcon kind={kind} /></span>
       <span className="component-heading-text">
         <strong title={title ?? componentTitle(kind)}>{title ?? componentTitle(kind)}</strong>
-        {geometry.slim ? null : note ? <span className="component-caption component-note">{note}</span> : <span className="component-caption">{caption}</span>}
+        {geometry.slim ? alarm && <span className="component-caption component-alarm" data-diagnostic={state !== 'failed'}>{alarm}</span> : note ? <span className="component-caption component-note">{note}</span> : <span className="component-caption">{caption}</span>}
       </span>
     </span>
-    {!geometry.slim && <span className="component-status" data-diagnostic={diagnostic && state !== 'failed'}><span className="component-status-dot" aria-hidden="true" />{state === 'failed' ? `${runtimeStateLabel[state]} · 双击查看` : diagnostic ? '需检查 · 双击查看' : unused && state === 'idle' ? '还没接通' : count !== undefined ? `现在有 ${count} 条` : runtimeStateLabel[state]}</span>}
+    {!geometry.slim && <span className="component-status" data-diagnostic={diagnostic && state !== 'failed'}><span className="component-status-dot" aria-hidden="true" />{alarm ?? (unused && state === 'idle' ? '还没接通' : count !== undefined ? `现在有 ${count} 条` : runtimeStateLabel[state])}</span>}
   </span>;
 }

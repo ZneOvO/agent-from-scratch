@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { CenterDialog } from '../../ui/CenterDialog';
 import { ComponentIcon } from '../../editor/sharedcanvas/ComponentGraphic';
 import { componentAppearance, componentTitle, portName, portTaught } from '../../editor/sharedcanvas/visual-model';
-import { isDataOnlyKind, TEACHING_COMPONENTS } from '../../../../../packages/capabilities/src';
+import { CANVAS_COMPONENTS, isDataOnlyKind } from '../../../../../packages/capabilities/src';
 import { COMPONENT_INTROS, createComponentsMet, introPage } from './component-intros';
 import type { IntroPort } from './component-intros';
 import { AgentPage } from './AgentMap';
@@ -15,13 +15,13 @@ export interface IntroPorts {
   readonly outputs: readonly { name: string; control?: boolean }[];
 }
 
-/** 画布关（第 1–4 关）：组件定义里的端口，去掉每个组件都有的“进入”“继续”，再去掉这一关还没教的。 */
+/** 画在画布上的关（第 1–5 关）：画布上看得见的端口，去掉每个组件都有的“进入”“继续”，再去掉这一关还没教的。 */
 export function teachingIntroPorts(kind: string, level: number): IntroPorts {
-  const ports = TEACHING_COMPONENTS.find(item => item.kind === kind)?.ports.filter(port => port.name !== 'enter' && port.name !== 'next' && portTaught(kind, port, level)) ?? [];
+  const ports = CANVAS_COMPONENTS.find(item => item.kind === kind)?.ports.filter(port => port.name !== 'enter' && port.name !== 'next' && portTaught(kind, port, level)) ?? [];
   const pick = (direction: 'input' | 'output') => ports.filter(port => port.direction === direction).map(port => ({ name: port.name, control: port.type === 'control' }));
   return { inputs: pick('input'), outputs: pick('output') };
 }
-/** 会话关（第 5 关起）：能力定义里的数据端口，加上“继续”以外的出口。 */
+/** 还用老接线页的会话关（第 6 关起）：能力定义里的数据端口，加上“继续”以外的出口。 */
 export function sessionIntroPorts(definitions: readonly { id: string; inputs: readonly { name: string }[]; outputs: readonly { name: string }[]; exits: readonly string[] }[], kind: string): IntroPorts {
   const definition = definitions.find(item => item.id === kind);
   return {
@@ -30,8 +30,8 @@ export function sessionIntroPorts(definitions: readonly { id: string; inputs: re
   };
 }
 
-/** 画布上的组件分两种样子：做事的，和只给数据的。第 5 关起的接线图是另一套画法，不分。 */
-const introRole = (kind: string) => !TEACHING_COMPONENTS.some(item => item.kind === kind) ? undefined : isDataOnlyKind(kind) ? 'data' : 'act';
+/** 画布上的组件分两种样子：做事的，和只给数据的。还没上画布的几种（第 6 关起的），老接线图不分。 */
+const introRole = (kind: string) => !CANVAS_COMPONENTS.some(item => item.kind === kind) ? undefined : isDataOnlyKind(kind) ? 'data' : 'act';
 
 /** 示意图：组件在中间，左边是收的端口，右边是给的端口。只是画出来看，不能拖、不能接。 */
 export function IntroSpecimen({ kind, ports }: { kind: string; ports: IntroPorts }) {
@@ -59,6 +59,7 @@ export function ComponentIntroPage({ kind, ports, pairPorts }: { kind: string; p
     {intro.pair && pairPorts && <IntroSpecimen kind={intro.pair} ports={pairPorts} />}
     <IntroSpecimen kind={kind} ports={ports} />
     <section className="intro-like"><h3>在驿站里</h3>{intro.like.split('\n').map(line => <p key={line}>{line}</p>)}</section>
+    {intro.when && <section className="intro-like"><h3>什么时候轮到它</h3><p>{intro.when}</p></section>}
     <div className="intro-columns">
       <PortList kind={kind} heading="收什么" items={intro.takes} ports={ports.inputs} none={intro.takesNone} />
       <PortList kind={kind} heading="给什么" items={intro.gives} ports={ports.outputs} none={intro.givesNone} />

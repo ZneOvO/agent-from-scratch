@@ -1,7 +1,7 @@
 import {
   CallRecordSchema, DiagnosticSchema, ExecutionEvidenceSchema, JsonValueSchema, ModelDeltaSchema, ModelRequestSchema, ModelResponseSchema,
   CANVAS_VERSION, CompactionSettingsSchema, CONTEXT_ERROR, estimateMessageTokens, PLATFORM_DEFAULTS, PreparedRunSchema, RunReportSchema, StepResultSchema, ToolInvocationSchema,
-  ToolResultSchema, validateCapabilityRegistration, TOOL_LOOP_VERSION,
+  ToolResultSchema, validateCapabilityRegistration,
   decidePermission, PERMISSION_ERROR, PERMISSION_RECORD, PermissionAnswerSchema, PermissionSettingsSchema, permissionAskedMessage, permissionDeniedMessage, permissionNoPromptMessage,
   permissionQuestion, permissionRequest, permissionRuleAddedMessage, TOOL_USE_PERMISSION_VERSION, userDeniedMessage, withAddedRules, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, usageWithoutReasoning, utf8ByteLength,
   DELEGATE_ERROR, DELEGATE_TOOL, HELPER_AGENT_PREFIX, delegateArguments, delegateErrorMessage, helperActionText, helperAskedMessage, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages,
@@ -100,7 +100,7 @@ interface Run {
   modelResponses: number;
   calls: Map<string, CallRecord>;
   responses: Map<string, ModelResponse>;
-  batches: Map<string, { results: ToolResult[]; appended?: Message[] }>;
+  batches: Map<string, { results: ToolResult[] }>;
   /** 已经加进“本轮新增上下文”的：她的哪次话、哪批工具结果、哪次补充。 */
   added: Set<string>;
   diagnostics: Diagnostic[];
@@ -212,13 +212,13 @@ export class MemoryRuntimeService implements RuntimeService {
       evidence: { version: '2.0.0', runId: id, activations: [], controlEdges: [], modelCalls: [], toolCalls: [] }, evidenceBytes: 0, stateWriters: new Map(), permissionRules: [],
       helpers: [], helperRules: new Map(), asking: Promise.resolve()
     };
-    if (dependencies.sessionPort) run.session = new RunSession(dependencies.sessionPort, id, run.controller.signal, (response, results, messages) => {
+    if (dependencies.sessionPort) run.session = new RunSession(dependencies.sessionPort, id, run.controller.signal, (response, results) => {
       this.assertToolResponse(run, response);
       if (!['stop', 'tool_calls'].includes(response.finishReason ?? '')) throw fault('MODEL_FINISH_REASON', 'Unsupported complete response cannot enter session history.', 'protocol');
       const calls = response.message.tool_calls ?? [];
       if (calls.length) {
         const batch = run.batches.get(response.callId);
-        if (!batch || batch.results.length !== calls.length || (results !== undefined && stableJson(results) !== stableJson(batch.results)) || (messages !== undefined && !this.isRoundAddition(run, response, messages))) throw fault('SESSION_GROUP_INVALID', 'Session boundary requires the trusted complete ordered tool batch.', 'protocol');
+        if (!batch || batch.results.length !== calls.length || (results !== undefined && stableJson(results) !== stableJson(batch.results))) throw fault('SESSION_GROUP_INVALID', 'Session boundary requires the trusted complete ordered tool batch.', 'protocol');
       } else if (results?.length) throw fault('SESSION_GROUP_INVALID', 'Ordinary answer cannot include tool results.', 'protocol');
     }, { taskless: fixed.groupId !== undefined, ...(fixed.limits.contextWindowTokens === undefined ? {} : { windowTokens: fixed.limits.contextWindowTokens }), ...keptRecent(fixed.program) });
     this.runs.set(id, run);
@@ -549,7 +549,6 @@ export class MemoryRuntimeService implements RuntimeService {
       tools: {
         invokeTool: request => this.invokeTool(run, activation, request),
         executeBatch: (response, requests, bindings, permissions, roster) => this.executeToolBatch(run, activation, response, requests ?? [], bindings, permissions ?? null, roster ?? null),
-        appendResults: (response, results) => this.appendResults(run, activation, response, results),
         addToRound: value => this.addToRound(run, activation, value)
       },
       emit: event => {
@@ -622,7 +621,7 @@ export class MemoryRuntimeService implements RuntimeService {
     if (!valid.success) throw fault('MODEL_RESPONSE', 'Adapter returned an invalid model response.', 'protocol');
     this.ensureRunning(run, activation);
     this.accumulateUsage(run, valid.data.usage);
-    if (run.responses.has(valid.data.callId) && run.prepared.program.agents[0]!.flow.nodes.some(node => [TOOL_LOOP_VERSION, '2.0.0', TOOL_USE_PERMISSION_VERSION, TOOL_USE_DELEGATE_VERSION].includes(node.version) && ['llm.call', 'tools.requests', 'tools.execute', 'messages.appendToolResults'].includes(node.kind))) throw fault('MODEL_CALL_ID_COLLISION', 'Model response reused another call identity.', 'protocol');
+    if (run.responses.has(valid.data.callId) && run.prepared.program.agents[0]!.flow.nodes.some(node => [CANVAS_VERSION, TOOL_USE_PERMISSION_VERSION, TOOL_USE_DELEGATE_VERSION].includes(node.version) && ['llm.call', 'tools.execute'].includes(node.kind))) throw fault('MODEL_CALL_ID_COLLISION', 'Model response reused another call identity.', 'protocol');
     run.responses.set(valid.data.callId, structuredClone(valid.data));
     const evidence = { activationId: activation.id, request: structuredClone(fixed), response: structuredClone(valid.data) };
     this.retainEvidence(run, evidence); run.evidence.modelCalls.push(evidence);
@@ -651,7 +650,7 @@ export class MemoryRuntimeService implements RuntimeService {
 
   private async executeToolBatch(run: Run, activation: Activation, response: ModelResponse, requests: ToolRequest[], bindings: ToolExecutionBinding[], permissions: PermissionSettings | null = null, helpers: Roster | null = null): Promise<ToolResult[]> {
     this.ensureRunning(run, activation);
-    if (activation.helper || activation.node.kind !== 'tools.execute' || ![TOOL_LOOP_VERSION, '2.0.0', TOOL_USE_PERMISSION_VERSION, TOOL_USE_DELEGATE_VERSION].includes(activation.node.version)) throw fault('TOOL_BATCH_CAPABILITY', 'Batch processing requires a versioned tools.execute capability.');
+    if (activation.helper || activation.node.kind !== 'tools.execute' || ![CANVAS_VERSION, TOOL_USE_PERMISSION_VERSION, TOOL_USE_DELEGATE_VERSION].includes(activation.node.version)) throw fault('TOOL_BATCH_CAPABILITY', 'Batch processing requires a versioned tools.execute capability.');
     // 门禁只在 Tool Use 2.1.0 起才有，而且接了权限设置才有；没接时只有平台边界（在项目工具里挡）。
     const delegating = activation.node.version === TOOL_USE_DELEGATE_VERSION;
     if (permissions !== null && activation.node.version !== TOOL_USE_PERMISSION_VERSION && !delegating) throw fault('TOOL_BATCH_CAPABILITY', 'Only Tool Use 2.1.0 and later accept permission settings.');
@@ -1023,18 +1022,6 @@ export class MemoryRuntimeService implements RuntimeService {
     this.addDiagnostic(run, { ...diagnostic(code, message, 'environment'), severity: 'info', path: ['requests', request.id] }, activation);
   }
 
-  /**
-   * 工具这一圈交给“读取补充”的，正好是“本轮新增上下文”交出的那几条。
-   * 1.1.0 的旧组件交出整串：这次调用收到的消息，后面接上那几条。
-   */
-  private isRoundAddition(run: Run, response: ModelResponse, messages: Message[]): boolean {
-    const added = run.batches.get(response.callId)?.appended;
-    if (!added) return false;
-    if (stableJson(messages) === stableJson(added)) return true;
-    const request = run.evidence.modelCalls.find(call => call.response.callId === response.callId)?.request.messages;
-    return request !== undefined && stableJson(messages) === stableJson([...request, ...added]);
-  }
-
   /** 接在已经存着的那一串后面。没有存过，或者存的不是一串，都不能接，不当成空的。 */
   private appendState(run: Run, change: Extract<StateChange, { operation: 'append' }>): JsonValue[] {
     const stored = Object.hasOwn(run.state, change.key) ? run.state[change.key] : undefined;
@@ -1079,20 +1066,6 @@ export class MemoryRuntimeService implements RuntimeService {
       if (message.role === 'assistant') waiting = (message.tool_calls ?? []).map(call => call.id);
     }
     if (waiting.length) throw missing();
-  }
-
-  private appendResults(run: Run, activation: Activation, response: ModelResponse, results: ToolResult[]): Message[] {
-    this.ensureRunning(run, activation);
-    if (activation.node.kind !== 'messages.appendToolResults' || ![TOOL_LOOP_VERSION, '2.0.0'].includes(activation.node.version)) throw fault('TOOL_APPEND_CAPABILITY', 'Group append requires a versioned history append capability.');
-    this.assertToolResponse(run, response);
-    const batch = run.batches.get(response.callId);
-    const calls = response.message.tool_calls ?? [];
-    if (!batch || results.length !== calls.length || new Set(results.map(result => result.tool_call_id)).size !== results.length) throw fault('TOOL_RESULT_ID', 'Every original assistant request requires exactly one processed result.', 'protocol');
-    const ordered = calls.map(call => results.find(result => result.tool_call_id === call.id));
-    if (ordered.some(result => result === undefined) || stableJson(ordered) !== stableJson(batch.results)) throw fault('TOOL_RESULT_ID', 'Tool results must match the trusted processed batch.', 'protocol');
-    if (batch.appended) return structuredClone(batch.appended);
-    batch.appended = [structuredClone(response.message), ...batch.results.map(result => ({ role: 'tool' as const, tool_call_id: result.tool_call_id, content: projectToolResult(result) }))];
-    return structuredClone(batch.appended);
   }
 
   private async invokeTool(run: Run, activation: Activation, request: ToolInvocation, alreadyProcessed = false, delegation?: JsonValue): Promise<ToolResult> {

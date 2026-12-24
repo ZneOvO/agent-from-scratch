@@ -1,4 +1,4 @@
-import { NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
+import { CANVAS_VERSION, NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
 import { INITIAL_LEVEL_LIMITS, LevelManifestSchema, ToolDeclarationSchema } from '@agent-learning/contracts';
 import type { FixedInput, JsonSchema, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
 import { EMPTY_ENDPOINT, EMPTY_MODEL, ref } from './connect-model';
@@ -40,13 +40,12 @@ export const callToolsLevel = LevelManifestSchema.parse({
     schemaVersion: '1.0.0', entryAgentId: 'main', bindings: [{ bindingId: 'model', kind: 'model', endpoint: EMPTY_ENDPOINT, model: EMPTY_MODEL, options: {} }, { bindingId: 'webpage', kind: 'tool', tool: 'read_webpage', version: '1.0.0', schema: TOOL_PARAMETERS }], agents: [{ id: 'main', role: 'main', flow: { entryNodeId: 'messages', nodes: [
       { id: 'messages', kind: 'messages.build', version: '1.0.0', config: { mode: 'provided', autoHistory: true }, inputs: { messages: { kind: 'input', path: ['messages'] } } },
       { id: 'call', kind: 'llm.call', version: '1.0.0', config: { bindingId: 'model', maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, tools: [declaration], requiredCapabilities: ['streaming', 'toolCalls'] }, inputs: { messages: { kind: 'output', nodeId: 'messages', port: 'messages' } } },
-      { id: 'requests', kind: 'tools.requests', version: '1.0.0', config: {}, inputs: { response: { kind: 'output', nodeId: 'call', port: 'response' } } },
-      { id: 'execute', kind: 'tools.execute', version: '1.0.0', config: { bindings: [{ name: 'read_webpage', bindingId: 'webpage', parameters: TOOL_PARAMETERS }] }, inputs: { requests: { kind: 'output', nodeId: 'requests', port: 'requests' } } },
+      { id: 'execute', kind: 'tools.execute', version: CANVAS_VERSION, config: { bindings: [{ name: 'read_webpage', bindingId: 'webpage', parameters: TOOL_PARAMETERS }] }, inputs: { toolRequests: { kind: 'output', nodeId: 'call', port: 'response' } } },
       { id: 'finish', kind: 'finish', version: '1.0.0', config: {}, inputs: { value: { kind: 'output', nodeId: 'execute', port: 'results' } } }
-    ], edges: [{ from: 'messages', exit: 'next', to: 'call' }, { from: 'call', exit: 'next', to: 'requests' }, { from: 'requests', exit: 'next', to: 'execute' }, { from: 'execute', exit: 'next', to: 'finish' }] } }]
+    ], edges: [{ from: 'messages', exit: 'next', to: 'call' }, { from: 'call', exit: 'next', to: 'execute' }, { from: 'execute', exit: 'next', to: 'finish' }] } }]
   } },
   authoring: { view: { kind: 'call-tools', version: '1.0.0' }, rules: {
-    availableCapabilities: ['messages.build', 'llm.call', 'tools.requests', 'tools.execute', 'finish'].map(ref), editableSlots: [
+    availableCapabilities: [...['messages.build', 'llm.call', 'finish'].map(ref), { id: 'tools.execute', version: CANVAS_VERSION }], editableSlots: [
       { slotId: 'endpoint', path: ['bindings', '0', 'endpoint'], label: '服务地址', control: 'text' }, { slotId: 'model-name', path: ['bindings', '0', 'model'], label: '模型名称', control: 'text' },
       { slotId: 'message-mode', nodeId: 'messages', path: ['config', 'mode'], label: '消息组装结构', control: 'text' },
       { slotId: 'tool-purpose', nodeId: 'call', path: ['config', 'tools', '0', 'function', 'description'], label: '工具用途', control: 'textarea' },
@@ -56,7 +55,7 @@ export const callToolsLevel = LevelManifestSchema.parse({
     ], limits: { ...INITIAL_LEVEL_LIMITS['call-tools'] }, allowedBindingKinds: ['model', 'tool'], allowedTools: [ref('read_webpage')], maxAgents: 1
   } },
     challenge: { goal: '通过模型的一次工具请求，真正读取指定网页并取得非空标题与正文', restrictions: ['固定 read_webpage；亲手填写用途、选择 url 字符串类型并确认必填、填写参数说明', 'URL 实际值由模型从任务理解后提出，不写在参数 schema 中', '完整响应才校验：无调用、未知、参数错误或多个调用都失败；多调用全部零执行', '每次最多模型一次 / 5 分钟没有新内容算超时 / 32768 tokens，网页一次 / 30 秒；整体 60 分钟', '因输出上限结束（length）本次失败，即使参数恰好完整', 'HTML 网络实体和解压内容各 2 MiB，最多 5 次受控重定向；不截断通过', '只显示读取结果，不自动回传模型、不总结；再次点击是独立尝试'], limits: { ...INITIAL_LEVEL_LIMITS['call-tools'] } },
-  scenario: ref('model-input'), evaluator: ref('call-tools-source'), evaluation: { trials: 1, requiredSuccesses: 1 }, rewards: [ref('tools.requests'), ref('tools.execute')], allowedPurposes: ['evaluation']
+  scenario: ref('model-input'), evaluator: ref('call-tools-source'), evaluation: { trials: 1, requiredSuccesses: 1 }, rewards: [{ id: 'tools.execute', version: CANVAS_VERSION }], allowedPurposes: ['evaluation']
 });
 export const callToolsTeaching: TeachingContent = { ...ref('call-tools-guide'), title: '从声明到真正读取', images: [], markdown: `# 工具让程序执行模型提出的请求
 模型只生成文字和结构化工具请求。真正联网的是程序中的 HTTP + Readability 执行器；无需创建网页服务账号或 MCP 连接。
@@ -78,7 +77,7 @@ export const callToolsTeaching: TeachingContent = { ...ref('call-tools-guide'), 
 ## 限制与观察
 一次模型请求，5 分钟没有新内容算超时，输出 32768 tokens；一次网页读取，30 秒。HTML 网络实体与解压内容各最多 2 MiB，最多 5 次重定向，整体 60 分钟。system 与新 user 各 2,000 Unicode 字符，全部消息上限 24,000；超限不裁剪。模型因输出上限结束（length）时，本次失败，即使参数恰好完整；部分工具参数也不能通过。实际 token 用量以服务返回为准。
 ## 这里结束，不自动总结
-当前骨架是消息 → 单次模型 → 提取请求 → 单次工具执行 → 显示结果。没有把结果追加后再调用模型的边，所以不会自动总结，也不会额外收费。通关保存你实际通过的工具定义、绑定与消息结构，解锁工具请求与单次工具执行，供后续版本导入。
+当前骨架是消息 → 单次模型 → 单次工具执行 → 显示结果。没有把结果追加后再调用模型的边，所以不会自动总结，也不会额外收费。通关保存你实际通过的工具定义、绑定与消息结构，解锁单次工具执行，供后续版本导入。
 通关后可以进入第四关“构建循环”，显式把工具结果回传给模型，再搭建自动循环。前三关运行方式保持不变。` };
 export const callToolsHints: TeachingContent[] = [
   { ...ref('call-tools-hint-1'), title: '提示 1 · 先看模型知道什么', images: [], markdown: '# 对照定义与任务\n工具用途有没有说明读取网页？url 的说明有没有让模型从当前任务取完整地址？地址在 user 输入中；schema 只有类型和含义。模型只回复普通文字时，先检查这里。' },

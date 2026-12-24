@@ -5,7 +5,7 @@ import { canvasNode } from '../../../tests/fixtures/canvas';
 import { sessionControlRules, sessionFixedInput } from '../../levels/src';
 import { sessionControlRewardTemplate } from '../../levels/src/session-control';
 import { ROUND_COMPONENTS } from '../../capabilities/src';
-import { compile } from '../src';
+import { compile, withoutSpares } from '../src';
 
 const codes = (result: { ok: boolean; diagnostics: readonly { code: string; nodeId?: string | undefined }[] }) => result.ok ? [] : [...new Set(result.diagnostics.map(item => `${item.code}@${item.nodeId ?? ''}`))];
 
@@ -61,19 +61,18 @@ describe('一根线都没接的当没放', () => {
 
   it('要关卡说了才算：不说就照旧报错，只认说到的那几种', () => {
     expect(codes(compile(spare, rules, roundRegistry, options))).toEqual(expect.arrayContaining(['EXIT_COVERAGE@spare', 'MISSING_INPUT@spare']));
-    expect(codes(compile(spare, rules, roundRegistry, { ...options, ignoreUnwired: ['session.nextTask'] }))).toContain('EXIT_COVERAGE@spare');
+    expect(withoutSpares(spare, ['session.nextTask'])).toBe(spare); expect(withoutSpares(spare, [])).toBe(spare);
   });
-  it('只从程序里拿掉，方案里还在；跑的和没放时一样', () => {
-    const result = compile(spare, rules, roundRegistry, { ...options, ignoreUnwired: ['session.save'] }), plain = compile(roundSessionSolution(4), rules, roundRegistry, options);
-    if (!result.ok || !plain.ok) throw new Error('编译不过');
-    expect(result.solution).toEqual(spare); expect(result.program).toEqual(plain.program);
+  it('拿掉以后，和没放时一字不差；传进来的那份不动', () => {
+    const before = structuredClone(spare), left = withoutSpares(spare, ['session.save']);
+    expect(left).toEqual(roundSessionSolution(4)); expect(spare).toEqual(before); expect(compile(left, rules, roundRegistry, options).ok).toBe(true);
   });
   it('接了哪怕一根，就照样查：执行线、进来的数据线、出去的数据线都算', () => {
     const touched = [
       rewire(spare, ({ to }) => to('spare', 'next', 'output')), rewire(spare, ({ input }) => input('spare', 'response', { nodeId: 'call', port: 'response' })),
       rewire(roundSessionSolution(4), ({ flow, input }) => { flow.nodes.push({ id: 'spare', kind: 'session.readSupplements', version: '1.0.0', config: {}, inputs: {} }); input('round-append-tool', 'content', { nodeId: 'spare', port: 'supplements' }); }),
     ];
-    for (const solution of touched) expect(codes(compile(solution, rules, roundRegistry, { ...options, ignoreUnwired: ['session.save', 'session.readSupplements'] })).some(code => code.endsWith('@spare'))).toBe(true);
+    for (const solution of touched) expect(codes(compile(withoutSpares(solution, ['session.save', 'session.readSupplements']), rules, roundRegistry, options)).some(code => code.endsWith('@spare'))).toBe(true);
   });
 });
 

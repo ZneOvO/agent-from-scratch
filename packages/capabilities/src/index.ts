@@ -1,7 +1,7 @@
 export { builtinRegistrations, createCapabilityRegistry, StaticCapabilityRegistry } from './registry';
 export { matchesSchema, stableJson } from './schema';
-export { MessagesConfig, ModelConfig, ToolsConfig, StateConfig, BranchConfig, ConversationConfig } from './schema';
-export { LoopToolsConfig, ToolLoopConfig } from './schema';
+export { MessagesConfig, ModelConfig, StateConfig, BranchConfig, ConversationConfig } from './schema';
+export { LoopToolsConfig } from './schema';
 export { SessionControlConfig } from './session';
 export { ContextCheckConfig, ContextSplitConfig } from './context';
 export { TEACHING_SINGLETON_KINDS, teachingQuantity, teachingQuantityDiagnostics } from './teaching-quantity';

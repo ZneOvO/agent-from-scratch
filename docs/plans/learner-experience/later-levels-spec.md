@@ -196,7 +196,7 @@
 | 引导一长，整页底下多出一截空白，最多 454 高 | 9–11 | 修样式 | 一次 |
 | 填工具说明、再勾上，前后做了六回 | 7–10 | 一个弹窗，一步做完。第七关自己写，后面点一下加进来 | 一次 |
 | 下拉框、选文件没有样式 | 7、9、10、11 | 用课程自己的 | 一次 |
-| 直接打开后面的演示，系统提示还是“网页阅读助手” | 7、8、11 看到了，别的关一样要查 | 第五关收尾那一步一起改 | 一次 |
+| 直接打开后面的演示，系统提示还是“网页阅读助手” | 7、8、11 看到了，别的关一样要查 | 已改（2026-12-23），第五到十一关都查过 | 一次 |
 | 讲解粘成一大段 | 6–11 | 分段 | 各关改引导时 |
 | 接线一根一根写 | 6–8、10 | 只说要做到什么 | 各关改引导时 |
 | 比方太多 | 6、8–10 | 换回原来的词，对照表在第七节 | 各关改引导时 |
@@ -377,9 +377,9 @@
 | 正文里 | 代码里 |
 | --- | --- |
 | 检查用量、划分历史、换上摘要 | `context.check`、`context.split`、`context.update` |
-| 本轮新增上下文 | `round.context`。旧的 `messages.appendToolResults` 也叫这个名字，不是它 |
+| 本轮新增上下文 | `round.context` |
 | 更新本轮上下文 | `round.append` |
-| 读取补充 | `session.readSupplements`。旧的是 `session.takeSupplements` |
+| 读取补充 | `session.readSupplements` |
 | 循环历史的“再次执行” | `<编号>/update`。后面先过 `<编号>/empty`，把本轮新增上下文清空，再到 `<编号>`（`history.read`） |
 | 循环历史那份状态 | `canvas/<循环历史的编号>/messages`。换上摘要写的是这份，名字从 `history.read` 的设置里抄 |
 | 本轮新增上下文那份状态 | `canvas/<它的编号>/round`。换上摘要不碰它 |
@@ -396,7 +396,7 @@
 | `authoring/src/component-group.ts` | 认压缩那一串，改成从 `context.update` 往回走到 `context.split`。现在 `MEMBER_KINDS` 和 `findCompactionGroup` 都要求里面有 `context.read`。单独跑的时候没有循环历史，`context.update` 不写状态 |
 | 同一个文件的 `compactionOptions`、`withCompactionOptions` | 压缩要求从划分历史的设置里取 |
 | `authoring/src/graph.ts` | “状态先写过才能往后接”那条检查，现在认 `state.write` 和 `round.append`。加上 `context.update`；单独跑压缩那一串时不查 |
-| 关卡给 `compile` 的 `ignoreUnwired` | 写上第六关能拿的四种：`context.check`、`context.split`、`llm.call`、`context.update`。不写，刚拿出来没接的“检查用量”会报“走不到” |
+| 关卡定义的 `spares`（没接线的当没放） | 写上第六关能拿的四种：`context.check`、`context.split`、`llm.call`、`context.update`。不写，刚拿出来没接的“检查用量”会报“走不到” |
 | `runtime/src/runtime.ts` 的 `keptRecent` | 设置多了一项，照严格的格式读会读不出来 |
 
 - 换哪一段：在循环历史那叠里，找到和“现在的上下文”一模一样的一段，整段换掉。前面的系统提示、后面还没存的，都不动。

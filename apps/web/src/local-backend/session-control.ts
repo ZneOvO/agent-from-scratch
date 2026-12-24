@@ -543,7 +543,7 @@ export class SessionControl {
       nextTask: async (_identity, completedCallId, savedRevision, signal) => {
         this.guard(run, signal);
         const archive = this.archive(run.sessionId);
-        if (archive.inputs.some(input => input.kind === 'supplement' && input.state === 'pending' && input.runId === run.identity.runId)) throw new SessionFault('SESSION_PENDING_SUPPLEMENTS');
+        if (archive.inputs.some(input => input.kind === 'supplement' && input.state === 'pending' && input.runId === run.identity.runId)) throw new SessionFault('SESSION_PENDING_SUPPLEMENTS', 409, '客人还有补充没看，就去看下一任务了。先经过“读取补充”，走“无补充”那条路，再到“检查下一任务”。');
         const input = archive.inputs.filter(item => item.kind === 'followUp' && item.state === 'pending').sort((a, b) => a.sequence - b.sequence)[0];
         if (!input || !run.auto || run.tasks >= SESSION_CONTROL_BOUNDS.maxAutomaticTasks || savedRevision !== archive.history.revision) return null;
         return structuredClone(run.intent = { ...run.identity, intentId: uuid(), input, savedRevision, completedCallId, automaticTasksStarted: run.tasks });

@@ -54,6 +54,10 @@ export interface SessionLevelDefinition {
   readonly modelCalls: { readonly minimum: number; readonly maximum: number; readonly default: number };
   limits(maxModelCalls: number, budgetPolicy?: SessionBudgetPolicy): LimitSpec;
   rules(round: number, maxModelCalls: number, solution?: SolutionSpec, budgetPolicy?: SessionBudgetPolicy): BuildRules;
+  /** 学习者自己拿组件的关卡：这几种拿出来一根线都没接的，编译时当没放。不写就照旧，没接的报错。 */
+  readonly spares?: readonly string[];
+  /** 一份方案接到了第几轮，看效果接出来没有。不写就看里面有哪几种组件（roundOfComponents）。 */
+  reached?(solution: SolutionSpec): number;
   /** 这一轮接好以后的参考方案。 */
   reference(solution: SolutionSpec, round: number): SolutionSpec;
   /** 进入这一轮：放好新组件，线留给学习者接。 */
@@ -85,20 +89,22 @@ export function defineSessionLevel(definition: SessionLevelDefinition): SessionL
 }
 export const lastRound = (definition: SessionLevelDefinition): number => definition.rounds.length;
 export function sessionRound(definition: SessionLevelDefinition, round: number): SessionLevelRound { const found = definition.rounds[round - 1]; if (!found) throw new RangeError(`第 ${round} 轮不存在`); return found; }
-/** 一份方案做到了第几轮。 */
-export function roundOfSolution(definition: SessionLevelDefinition, solution: SolutionSpec): number {
+/** 一份方案里有到第几轮为止的组件：这几种都许用。拿出来还没接的也算。 */
+export function roundOfComponents(definition: SessionLevelDefinition, solution: SolutionSpec): number {
   const kinds = new Set(solution.agents[0]!.flow.nodes.map(node => node.kind));
   return [...definition.rounds].reverse().find(round => round.opens.some(kind => kinds.has(kind)))?.round ?? 1;
 }
+/** 一份方案做到了第几轮。拿出来没接的不算做到，见 SessionLevelDefinition.reached。 */
+export const roundOfSolution = (definition: SessionLevelDefinition, solution: SolutionSpec): number => definition.reached?.(solution) ?? roundOfComponents(definition, solution);
 /** 这次运行用的方案。存档里没有它的记录就是 null。 */
-function solutionOfRun(archive: SessionArchive, report: RunReport): SolutionSpec | null {
+export function runSolution(archive: SessionArchive, report: RunReport): SolutionSpec | null {
   const item = archive.evidence.find(({ envelope: { payload } }) => payload.kind === 'report' && payload.runId === report.runId), configuration = item && evidenceConfiguration(archive, item);
   const solution = SolutionSpecSchema.safeParse(configuration && typeof configuration === 'object' && !Array.isArray(configuration) ? Reflect.get(configuration, 'solution') : null);
   return solution.success ? solution.data : null;
 }
 /** 正常跑完的运行，和它用的方案，按做的先后排。压缩和试压缩是单独的运行，不在里面，要看 archive.context.compactions。 */
 export function completedRuns(archive: SessionArchive): { report: RunReport; solution: SolutionSpec }[] {
-  return archive.reports.filter(report => report.status === 'completed').sort((a, b) => a.createdAt.localeCompare(b.createdAt)).flatMap(report => { const solution = solutionOfRun(archive, report); return solution ? [{ report, solution }] : []; });
+  return archive.reports.filter(report => report.status === 'completed').sort((a, b) => a.createdAt.localeCompare(b.createdAt)).flatMap(report => { const solution = runSolution(archive, report); return solution ? [{ report, solution }] : []; });
 }
 /** 这个会话有没有把这一轮做过：关卡自己写了就听它的；没写就看有没有用这一轮的方案跑完过一次，该用的输入也真的生效了。不运行的轮次，存下一条输入就算。 */
 export function roundPractised(definition: SessionLevelDefinition, round: number, archive: SessionArchive, archives: readonly SessionArchive[] = [archive]): boolean {
@@ -107,7 +113,7 @@ export function roundPractised(definition: SessionLevelDefinition, round: number
   if (!wanted.runs) return archive.history.groups.length === 0 && archive.inputs.some(input => input.acceptedAt !== null);
   // 页面每次刷新都会问，找到一次就停。
   return archive.reports.some(report => {
-    const solution = report.status === 'completed' ? solutionOfRun(archive, report) : null;
+    const solution = report.status === 'completed' ? runSolution(archive, report) : null;
     return solution !== null && roundOfSolution(definition, solution) === round && (!wanted.needs || archive.inputs.some(input => input.kind === wanted.needs && input.consumedByRunId === report.runId && input.effectiveCallId !== null));
   });
 }

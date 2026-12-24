@@ -10,7 +10,7 @@
 
 | 要等的 | 现在 |
 | --- | --- |
-| 第五关换画布和收尾，合进 `main`（[第四、五关细案第八节](session-canvas-spec.md#八分五步做)的第 4、5 步） | 还没有 |
+| 第五关换画布和收尾，合进 `main`（[第四、五关细案第八节](session-canvas-spec.md#八分五步做)的第 4、5 步） | 好了，[PR 131](https://github.com/ZneOvO/agent-from-scratch/pull/131)、[PR 134](https://github.com/ZneOvO/agent-from-scratch/pull/134) |
 | 细案甲：会话页，负责人看过，合进 `main` | 还没有 |
 | 细案乙：第六关的页面，负责人看过，合进 `main` | 还没有 |
 

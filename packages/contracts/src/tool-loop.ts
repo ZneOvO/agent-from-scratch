@@ -9,7 +9,6 @@ import { PERMISSION_RECOVERABLE_ERRORS } from './permissions';
 import { DELEGATE_RECOVERABLE_ERRORS } from './subagents';
 import type { LimitSpec } from './runtime';
 
-export const TOOL_LOOP_VERSION = '1.1.0';
 /** 第四关的数。一次回复能提几条工具请求不设上限，只管整次运行的工具总数（maxToolCalls）。 */
 export const TOOL_LOOP_BOUNDS = Object.freeze({ defaultModelCalls: 4, minModelCalls: 2, maxModelCalls: 6 });
 /** Real Readability measurement 2026-09-30: max default wire 160461 + 20% + 4096, rounded to 1024. */

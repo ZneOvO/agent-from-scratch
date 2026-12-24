@@ -2,12 +2,12 @@
 // 第四关的画布、第五关各任务接好以后的方案，和拿假的模型把方案真的编译、真的跑一遍。细案见 session-canvas-spec.md。
 import { FixedInputSchema, PreparedRunSchema, SessionInputSchema } from '@agent-learning/contracts';
 import type { CanvasGraph, FixedInput, FlowSpec, Message, ModelResponse, Program, RunReport, SessionInput, SolutionSpec, ToolRequest } from '@agent-learning/contracts';
-import { canvasExplorationLimits, compile, compileCanvasForExecution } from '../../../packages/authoring/src';
+import { canvasExplorationLimits, compile, compileCanvasForExecution, withoutSpares } from '../../../packages/authoring/src';
 import type { CanvasCompileResult } from '../../../packages/authoring/src';
 import { fixtureRules } from '../../../packages/authoring/fixtures';
 import { createCapabilityRegistry, teachingComponentsForLevel } from '../../../packages/capabilities/src';
 import { fixturePreparedRun } from '../../../packages/contracts/fixtures';
-import { applySessionStep, SESSION_STEPS, sessionControlRules, sessionFixedInput } from '../../../packages/levels/src';
+import { applySessionStep, SESSION_CARDS, SESSION_STEPS, sessionControlRules, sessionFixedInput } from '../../../packages/levels/src';
 import type { SessionStep } from '../../../packages/levels/src';
 import { createRuntimeService } from '../../../packages/runtime/src';
 import { MemorySessionPort } from '../../../packages/runtime/testing';
@@ -110,7 +110,7 @@ const sessionInput = (id: string, kind: SessionInput['kind'], text: string, runI
 /** 第五关编译。画布那一步起，拿出来一根线都没接的不算错，这里先照那时的规矩打开。 */
 export function compileRoundSession(solution: SolutionSpec) {
   const rules = sessionControlRules(5, 6, solution);
-  return { rules, compiled: compile(solution, rules, roundRegistry, { fixedInput: sessionFixedInput('mailing', '任务'), ignoreUnwired: ['session.save', 'session.readSupplements', 'session.nextTask', 'round.append'] }) };
+  return { rules, compiled: compile(withoutSpares(solution, SESSION_CARDS), rules, roundRegistry, { fixedInput: sessionFixedInput('mailing', '任务') }) };
 }
 export interface SessionHeard extends Heard {
   /** 登记簿里一段一段记下的。 */ readonly saved: string[][];

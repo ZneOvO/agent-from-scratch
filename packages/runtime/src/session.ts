@@ -20,9 +20,10 @@ export class RunSession {
   private checkpoints = new Map<string, ReturnType<typeof SaveCheckpointSchema.parse>>();
   private requests = new Map<string, ModelRequest>();
   private requestInputs = new Map<string, string[]>();
-  private boundaries = new Map<string, { messages: Message[]; inputs: SessionInput[]; consumption: InputConsumption }>();
   /** 她最近一次回话，和每次回话以后读到的补充。新的“读取补充”不收东西，靠它们知道读到哪了。 */
   private latest: ModelResponse | undefined;
+  /** 在她说完哪一段的时候，看到了排着的下一件。 */
+  private taken: string | null = null;
   private reads = new Map<string, { supplements: Message[]; inputs: SessionInput[]; consumption: InputConsumption }>();
   private blocked = false;
   // 上下文管理：这次运行读到过的上下文、划分的结果和模型的回复。“更新上下文”要拿它们核对。
@@ -33,7 +34,7 @@ export class RunSession {
   private skills: Promise<SkillSnapshot> | undefined;
 
   /** taskless：只运行压缩组件群，不带任务。windowTokens：这一关的教学窗口，没开就不写。keepRecentTokens：方案里“划分历史”留多少近期内容，“检查用量”靠它知道有没有旧内容可以整理。 */
-  constructor(private readonly port: SessionPort, runId: string, private readonly signal: AbortSignal, private readonly assertResponse: (response: ModelResponse, results?: ToolResult[], messages?: Message[]) => void, private readonly options: { taskless?: boolean; windowTokens?: number; keepRecentTokens?: number } = {}) { this.identity = { ...structuredClone(port.identity), runId }; }
+  constructor(private readonly port: SessionPort, runId: string, private readonly signal: AbortSignal, private readonly assertResponse: (response: ModelResponse, results?: ToolResult[]) => void, private readonly options: { taskless?: boolean; windowTokens?: number; keepRecentTokens?: number } = {}) { this.identity = { ...structuredClone(port.identity), runId }; }
   private scope(value: SessionExecutionIdentity) {
     if (Object.keys(this.identity).some(key => Reflect.get(value, key) !== Reflect.get(this.identity, key))) throw fault('SESSION_SCOPE', 'Port returned a different session/run execution identity.', 'protocol');
   }
@@ -123,7 +124,7 @@ export class RunSession {
       },
       save: async (response, results) => {
         const calls = response.message.tool_calls ?? [];
-        if (calls.length && !results) throw fault('SESSION_GROUP_INVALID', 'Saving a tool response requires its complete results.', 'protocol');
+        if (calls.length && !results) throw fault('SESSION_GROUP_INVALID', '她这一段要用工具，“保存会话”没收到工具结果，没法记。把 Tool Use 的“工具结果”接给它。', 'protocol');
         if (results) {
           if (results.length !== calls.length || new Set(results.map(result => result.tool_call_id)).size !== results.length) throw fault('SESSION_GROUP_INVALID', 'Exactly one result per tool request is required.', 'protocol');
           results = calls.map(call => results!.find(result => result.tool_call_id === call.id)!);
@@ -158,23 +159,9 @@ export class RunSession {
           return structuredClone(acknowledgement);
         } catch (error) { this.blocked = true; throw error; }
       },
-      takeSupplements: async (messages, response) => {
-        this.assertResponse(response, response.message.tool_calls?.length ? undefined : [], response.message.tool_calls?.length ? messages : undefined);
-        const request = this.requests.get(response.callId);
-        if (!request) throw fault('SESSION_GROUP_INVALID', 'Consumption requires an actual completed model response.', 'protocol');
-        const cached = this.boundaries.get(response.callId);
-        if (cached) return structuredClone(cached);
-        const expected = response.message.tool_calls?.length ? messages : [...request.messages, structuredClone(response.message)];
-        if (!response.message.tool_calls?.length && stableJson(messages) !== stableJson(request.messages) && stableJson(messages) !== stableJson(expected)) throw fault('SESSION_GROUP_INVALID', 'Supplement boundary must preserve the original completed answer.', 'protocol');
-        const consumption = InputConsumptionSchema.parse(await this.port.takeSupplements(this.identity, `boundary-${response.callId}`, signal));
-        this.acceptConsumption(consumption);
-        const output = { messages: [...structuredClone(expected), ...consumption.inputs.map(input => ({ role: 'user' as const, content: input.text }))], inputs: consumption.inputs, consumption };
-        this.boundaries.set(response.callId, output);
-        return structuredClone(output);
-      },
       readSupplements: async () => {
         const response = this.latest;
-        if (!response) throw fault('SESSION_GROUP_INVALID', 'Reading supplements requires a completed model response.', 'protocol');
+        if (!response) throw fault('SESSION_GROUP_INVALID', '她还没说过话，“读取补充”来早了。放到“保存会话”后面。', 'protocol');
         const cached = this.reads.get(response.callId);
         if (cached) return structuredClone(cached);
         this.assertResponse(response, response.message.tool_calls?.length ? undefined : []);
@@ -186,13 +173,16 @@ export class RunSession {
       },
       nextTask: async response => {
         this.assertResponse(response, []);
-        if (response.message.tool_calls?.length) throw fault('SESSION_GROUP_INVALID', 'A tool response cannot finish a task.', 'protocol');
-        if (!this.savedCalls.has(response.callId)) throw fault('SESSION_NOT_SAVED', 'Next task requires the completed answer\'s save acknowledgement.', 'configuration');
-        if (this.consumptions.some(consumption => consumption.inputs.some(input => !this.savedInputs.has(input.inputId)))) throw fault('SESSION_PENDING_SUPPLEMENTS', 'Consumed input has not yet produced its complete saved successor group.', 'configuration');
+        if (response.message.tool_calls?.length) throw fault('SESSION_GROUP_INVALID', '她还要用工具，这件事没办完，“检查下一任务”来早了。它要放在回信那条路上。', 'protocol');
+        if (!this.savedCalls.has(response.callId)) throw fault('SESSION_NOT_SAVED', '这封回信还没记进登记簿，就去看下一任务了。先经过“保存会话”，再到“检查下一任务”。', 'configuration');
+        if (this.consumptions.some(consumption => consumption.inputs.some(input => !this.savedInputs.has(input.inputId)))) throw fault('SESSION_PENDING_SUPPLEMENTS', '客人补的话还没回，就去看下一任务了。看到补充，要加进本轮新增上下文，再转一圈。', 'configuration');
+        // 看到排着的那件以后又转了一圈：这件事已经办完了，再转就是白叫她。
+        if (this.taken !== null && this.taken !== response.callId) throw fault('SESSION_NEXT_TASK_TAKEN', '已经看到排着的下一件了，却又转了一圈。“有下一任务”也接“实际输出”：这一封先寄出去，下一件会自己开始。', 'configuration');
         const raw = await this.port.nextTask(this.identity, response.callId, this.revision, signal);
         if (raw === null) return null;
         const intent = NextTaskIntentSchema.parse(raw); this.scope(intent);
         if (intent.savedRevision !== this.revision || intent.completedCallId !== response.callId || intent.input.kind !== 'followUp' || intent.input.agentSessionId !== this.identity.agentSessionId) throw fault('SESSION_SCOPE', 'Continuation intent does not match the saved task.', 'protocol');
+        this.taken = response.callId;
         return intent;
       }
     };

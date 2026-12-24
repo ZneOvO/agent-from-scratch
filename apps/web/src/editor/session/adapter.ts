@@ -1,7 +1,7 @@
-import type { DraftSolution, InputRef, NodeSpec, PortDefinition } from '@agent-learning/contracts';
+import type { DraftSolution, FlowSpec, InputRef, NodeSpec, PortDefinition } from '@agent-learning/contracts';
 import { isDataOnlyKind, teachingComponent } from '../../../../../packages/capabilities/src';
 import type { QuantityLimits } from '../../../../../packages/capabilities/src';
-import { newSessionCard } from '../../../../../packages/levels/src/session-roles';
+import { newSessionCard, orderCards } from '../../../../../packages/levels/src/session-roles';
 import { connect, disconnect, setPredicate } from '../loop/adapter';
 import type { LoopScope, Port } from '../loop/adapter';
 
@@ -95,7 +95,7 @@ export function applySessionEditorCommand(solution: DraftSolution, given: Wiring
   if (readOnly) throw new Error('方案已锁定。');
   if (!equal(solution, command.base)) throw new Error('方案已更新，请重新选择端口。');
   let scope = given;
-  return command.operations.reduce((next, op) => {
+  const applied = command.operations.reduce((next, op) => {
     if (op.type === 'add') { const added = addCard(next, scope, op.node); scope = withCard(scope, op.node); return added; }
     if (op.type === 'remove') return removeCard(next, scope, op.nodeId);
     if (op.type === 'predicate') return setPredicate(next, scope, op.nodeId, op.optionId);
@@ -109,4 +109,7 @@ export function applySessionEditorCommand(solution: DraftSolution, given: Wiring
     if (!reference) throw new Error('数据来源不在本轮范围。');
     return connect(next, scope, { referenceId: reference.id }, target, true);
   }, solution);
+  // 学习者自己拿组件的关：排成固定的先后，见 orderCards。
+  if (scope.cards && command.operations.length) orderCards(flowOf(applied) as FlowSpec);
+  return applied;
 }

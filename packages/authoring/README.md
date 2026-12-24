@@ -68,7 +68,7 @@
   - 别的走不到的组件照常报 `UNREACHABLE_NODE`，包括没接上的 `context.check`。
 - **复合展开**（`expand.ts`）：子节点 id 是 `<用户节点 id>/<子节点 id>`；递归模板拒绝。
 - **不超过关卡上限**：`llm.call` 的 `maxOutputTokens` 不能超过 `rules.limits.maxOutputTokens`（`compiler.ts` 的 `validateNodeBindings`）。`tools.execute` 已经没有 `maxRequests`，这里不再检查它。
-- **没接的当没放**（`CompileOptions.ignoreUnwired`）：写上几种做事的组件，拿出来一根线都没接的，编译时当没放。不写就照旧报错。只从程序里拿掉，交回的 `solution` 不变。给会话关里学习者自己拿组件用，现在还没有关卡打开它。
+- **没接的当没放**（`compiler.ts` 的 `withoutSpares(solution, kinds)`）：会话关里学习者自己拿组件，拿出来一根线都没接的，编译以前先拿掉，不当错。哪几种由关卡说（`SessionLevelDefinition.spares`）。拿掉以后才编译，所以多拿一张、又删掉，方案的指纹不变，做好的作品照样能用。草稿里那张还在。
 - **画布专用**（`canvas.ts`）：
   - 节点 id 不能含 `/`；必须有"实际输出"节点。
   - `llm.call` 的 `messages` 和 `text` 只能接一个；"实际输出"只能接一种输入；一个输入只能有一个来源；一个控制出口只能有一个去向。

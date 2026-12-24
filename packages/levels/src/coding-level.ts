@@ -87,16 +87,14 @@ export const withProjectTool = (source: SolutionSpec, tool: ProjectTool) => with
 // ---- Tool Use 换新版本 ----
 /**
  * 进关时把画布上的 Tool Use 换成 2.1.0：多一个可以不接的输入“权限”（细案第七节“画布上的接法”）。
- * 画布写法的 Tool Use 2.0.0 已经从“工具请求”读模型的回复；老写法的 1.1.0 分开接回复和请求，换成新版本只留回复。
+ * 接在“工具请求”上的那一根照旧。
  */
 export function withPermissionToolUse(source: SolutionSpec): SolutionSpec {
   const next = SolutionSpecSchema.parse(structuredClone(source));
   for (const item of executors(next.agents[0]!.flow)) {
     // 第十关的 2.2.0 已经有“权限”，不往回换。
     if (item.version === TOOL_USE_PERMISSION_VERSION || item.version === TOOL_USE_DELEGATE_VERSION) continue;
-    const requests = item.inputs.toolRequests ?? item.inputs.response;
     item.version = TOOL_USE_PERMISSION_VERSION;
-    item.inputs = requests ? { toolRequests: structuredClone(requests) } : {};
   }
   return next;
 }

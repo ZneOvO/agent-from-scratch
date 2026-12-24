@@ -6,7 +6,7 @@ import type { CapabilityContext, CapabilityRegistry, JsonObject, ModelRequest, M
 import { createCapabilityRegistry } from '../../capabilities/src';
 import { compile, createProjectionHelpers } from '../src';
 import type { ProjectionHelpers } from '../src';
-import { continuationFixture } from '../fixtures/continuation';
+import { continuationFixture, continuationRegistry } from '../fixtures/continuation';
 import { chain, compositeFixture, connectModelFixture, fixtureRules, node, solution, toolLoopFixture } from '../fixtures';
 
 const registry = createCapabilityRegistry();
@@ -44,9 +44,9 @@ describe('executable TypeScript projection', () => {
     const configPath = ts.findConfigFile(process.cwd(), ts.sys.fileExists, 'tsconfig.json')!;
     const config = ts.readConfigFile(configPath, ts.sys.readFile);
     const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, path.dirname(configPath));
-    const generated = new Map<string, string>();
+    const generated = new Map<string, string>(), all = continuationRegistry(), rules = { ...fixtureRules(true), availableCapabilities: all.listDefinitions().map(({ id, version }) => ({ id, version })) };
     for (const factory of [connectModelFixture, compositeFixture, toolLoopFixture, continuationFixture]) {
-      const result = compile(factory(), fixtureRules(true), registry);
+      const result = compile(factory(), rules, all);
       expect(result.ok).toBe(true);
       if (result.ok) generated.set(path.resolve('packages/authoring/tests', `${factory.name}.generated.ts`).replaceAll('\\', '/'), result.code);
     }

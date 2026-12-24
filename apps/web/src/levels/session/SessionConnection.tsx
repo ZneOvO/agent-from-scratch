@@ -41,11 +41,13 @@ export function applySessionConnection(draft: Draft, expected: NodeSpec, selecti
   next.editorState.fieldValues.canvasConnections = JSON.parse(JSON.stringify({ ...sessionConnectionSelections(draft), [id]: selection }));
   return next;
 }
-export interface SessionConnectionHandle { refs(): StartConfiguration['bindingRefs'] | null }
+export interface SessionConnectionHandle { refs(): StartConfiguration['bindingRefs'] | null; /** 第一个还没连上模型的 LLM Call。都连上了是 null。 */ missing(): string | null }
 interface Props {
   services: WorkspaceServices; sessionId: string; active: boolean; bridge?: PageBridge;
   draft: Draft; disabled: boolean; activationLocked: boolean; nodeId: string | null; onClose(): void; maxOutputTokens: number;
   connectionRef: React.Ref<SessionConnectionHandle>;
+  /** 从哪一页打开的，关掉就回哪一页。 */
+  back: string;
   /** 每个 LLM Call 都连上模型了没有。 */
   onConnected?(connected: boolean): void;
   persist(expected: Draft, next: Draft, isCurrent: () => boolean): Promise<boolean>;
@@ -60,7 +62,7 @@ export function SessionConnection(props: Props) {
   useEffect(() => { let stale = false; setWorkspaceId(''); setWorkspaceError(false); void canvasConnectionApi().workspace().then(value => { if (!stale) setWorkspaceId(value.workspaceId); }).catch(() => { if (!stale) setWorkspaceError(true); }); return () => { stale = true; }; }, [props.sessionId, props.services.api, workspaceAttempt]);
   const connections = useDocumentConnections({ api: props.services.api, ...(props.bridge ? { bridge: props.bridge } : {}), workspaceId, sessionId: props.sessionId, documentKey: props.draft.draftId, bindings: props.draft.solution.bindings, selections: sessionConnectionSelections(props.draft), active: props.active, locked: props.activationLocked, onMetadata: props.saveMetadata });
   useEffect(() => { props.onConnected?.(connections.allBound); }, [connections.allBound]);
-  useImperativeHandle(props.connectionRef, () => ({ refs: () => connections.allBound && connections.isCurrent() ? connections.bindingRefs() : null }));
+  useImperativeHandle(props.connectionRef, () => ({ refs: () => connections.allBound && connections.isCurrent() ? connections.bindingRefs() : null, missing: () => props.draft.solution.agents[0]!.flow.nodes.find(item => item.kind === 'llm.call' && !connections.handles.get(String(item.config.bindingId))?.snapshot().ready)?.id ?? null }));
   const node = props.draft.solution.agents[0]!.flow.nodes.find(node => node.id === props.nodeId && node.kind === 'llm.call');
   const handle = node ? connections.handles.get(String(node.config.bindingId)) : undefined;
   return <>{workspaceError && props.active && <p role="status">模型连接还没准备好。<button disabled={props.activationLocked} onClick={() => retryWorkspace(value => value + 1)}>重试</button></p>}{connections.message && props.active && <p role="status">{connections.message}{!connections.ready && <button disabled={props.activationLocked} onClick={connections.retry}>重试</button>}</p>}{node && handle && connections.ready && <SessionModelConnection key={`${props.draft.draftId}:${node.id}`} {...props} node={node} handle={handle} connections={connections} current={() => current.current} />}</>;
@@ -112,5 +114,5 @@ function SessionModelConnection(props: Props & { node: NodeSpec; handle: CanvasC
           setBase(structuredClone(node)); setAdoptDefault(false); setMessage('已保存这个 LLM Call 的设置，其他 LLM Call 不变。'); setSaved(true);
         } else setMessage('没保存上，原来的设置没变。');
       } finally { if (live.current) setSaving(false); }
-    }}>应用</button><button onClick={props.onClose}>回到接线</button></footer></div></dialog>;
+    }}>应用</button><button onClick={props.onClose}>回到{props.back}</button></footer></div></dialog>;
 }

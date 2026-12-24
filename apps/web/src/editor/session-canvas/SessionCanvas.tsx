@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import type { CanvasEditorState, CapabilityDefinition, DraftSolution } from '@agent-learning/contracts';
 import { applySessionEditorCommand, wiringCommand } from '../session/adapter';
-import type { SessionEditorCommand } from '../session/adapter';
+import type { SessionEditorCommand, WiringScope } from '../session/adapter';
 import { TeachingCanvas } from '../sharedcanvas/TeachingCanvas';
 import type { CanvasChange, CanvasPlacement, CanvasSession, TeachingCanvasProps } from '../sharedcanvas/TeachingCanvas';
 import type { CanvasDocument } from '../sharedcanvas/state';
@@ -21,6 +21,8 @@ const PLACEMENTS: Readonly<Record<string, readonly CanvasPlacement[]>> = {
 export interface SessionCanvasChange {
   /** 方案改了什么。只挪了位置、合了组，就是 null。 */
   readonly command: SessionEditorCommand | null;
+  /** 核对这条命令用的范围。存草稿的地方照它再过一遍。 */
+  readonly scope: WiringScope | null;
   readonly editorState: CanvasEditorState;
   readonly change: CanvasChange;
 }
@@ -37,13 +39,13 @@ export function SessionCanvas({ solution, editorState, definitions, session, onC
   // 外面还没把上一次的改动交回来，又改了一次：接着上一次改，不从旧的改。
   const latest = useRef(solution); latest.current = solution;
   const change = (next: CanvasDocument, reason: CanvasChange) => {
-    if (!reason.semantic) { onChange({ command: null, editorState: next.editorState, change: reason }); return; }
+    if (!reason.semantic) { onChange({ command: null, scope: null, editorState: next.editorState, change: reason }); return; }
     const base = latest.current, scope = canvasScope(base, definitions, session.limits, session.brought, session.opened);
     let command: SessionEditorCommand;
     // 画布自己会先挡住不能动的。真漏过来的，方案不动，画面照原样重画。
     try { command = wiringCommand(base, unfoldSession(base, next.graph), scope); latest.current = applySessionEditorCommand(base, scope, command); }
     catch { redraw(value => value + 1); return; }
-    onChange({ command, editorState: rekeyWires(next.editorState, next.graph, foldSession(latest.current)), change: reason });
+    onChange({ command, scope, editorState: rekeyWires(next.editorState, next.graph, foldSession(latest.current)), change: reason });
   };
   return <TeachingCanvas placements={PLACEMENTS} {...canvas} level={5} graph={graph} editorState={editorState} session={{ ...session, start }} onChange={change} />;
 }

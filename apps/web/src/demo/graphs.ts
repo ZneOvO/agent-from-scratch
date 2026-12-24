@@ -51,8 +51,8 @@ function callTools(badge?: string): CanvasGraph {
   return graph(parts.nodes, [...parts.edges.filter(item => item.id !== 'call-output'), edge('tool-output', 'tool', 'results', 'output', 'toolResults'), control('c-call-tool', 'call', 'next', 'tool'), control('c-tool-output', 'tool', 'next', 'output')], true);
 }
 /** 第四关的完整循环：有工具请求就执行，把这一轮新增的几条接到循环历史后面，再叫她一次；没有请求就输出。 */
-function buildLoop(): CanvasGraph {
-  const parts = toolParts();
+function buildLoop(badge?: string): CanvasGraph {
+  const parts = toolParts(badge);
   parts.nodes.push(node('history', 'history.loop'), node('predicate', 'branch.tools'), node('round', 'round.context'), node('said', 'round.append'), node('got', 'round.append'));
   return graph(parts.nodes, [...parts.edges.filter(item => item.id !== 'compose-call'),
     edge('initial', 'compose', 'messages', 'history', 'initial'), edge('history-call', 'history', 'messages', 'call', 'messages'), edge('call-predicate', 'call', 'toolRequests', 'predicate', 'toolRequests'), edge('response-append', 'call', 'response', 'said', 'content'), edge('results-append', 'tool', 'results', 'got', 'content'), edge('append-history', 'round', 'messages', 'history', 'update'),
@@ -61,7 +61,7 @@ function buildLoop(): CanvasGraph {
   ], true);
 }
 
-/** 这一关正式题用的参考方案。第二、三关可以换一块工牌：演示给直接点进后一关的人备画布时，写上员工现在的名字。 */
+/** 这一关正式题用的参考方案。第二关起可以换一块工牌：演示给直接点进后一关的人备画布时，写上员工现在的名字。 */
 export function demoGraph(levelId: CanvasLevelId, badge?: string): CanvasGraph {
-  return levelId === 'connect-model' ? connectModel() : levelId === 'compose-messages' ? composeMessages(badge) : levelId === 'call-tools' ? callTools(badge) : buildLoop();
+  return levelId === 'connect-model' ? connectModel() : levelId === 'compose-messages' ? composeMessages(badge) : levelId === 'call-tools' ? callTools(badge) : buildLoop(badge);
 }

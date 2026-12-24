@@ -20,6 +20,7 @@ export function sessionHelp(step: SessionGuideStep): SessionHelp | null {
   const letter = step.trial?.letter ?? step.letter;
   if (step.help) return (step.help.does === 'run' || step.help.does === 'stop') && !step.help.letter && letter ? { ...step.help, letter } : step.help;
   if (step.wire) return { does: 'wire', wire: step.wire };
+  if (step.connect) return { does: 'connect', connect: step.connect };
   if (step.trial) return { does: 'run', ...step.trial.topic ? { topic: step.trial.topic } : {}, ...letter ? { letter } : {} };
   if (step.look) return { does: 'look', sight: step.look };
   if (step.id === 'deliver') return { does: 'deliver' };

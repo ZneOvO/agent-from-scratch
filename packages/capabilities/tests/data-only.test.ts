@@ -16,7 +16,7 @@ describe('两类组件', () => {
       if (isDataOnlyKind(component.kind)) expect(ports, component.kind).toEqual([]);
       else expect(ports, component.kind).toContain('enter');
     }
-    expect(['input.current', 'input.history', 'system.prompt', 'messages.build', 'tools.define', 'messages.appendToolResults'].every(isDataOnlyKind)).toBe(true);
+    expect(['input.current', 'input.history', 'system.prompt', 'messages.build', 'tools.define', 'round.context', 'session.load'].every(isDataOnlyKind)).toBe(true);
     expect(['llm.call', 'tools.execute', 'branch.tools', 'history.loop', 'output'].some(isDataOnlyKind)).toBe(false);
   });
 

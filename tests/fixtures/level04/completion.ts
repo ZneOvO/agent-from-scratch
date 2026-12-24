@@ -13,7 +13,7 @@ import { solvedBuildLoop, solvedSkeleton } from './solved';
  * 它代替原来的 docs/work-products/level-04-build-loop/g01/real/completion-proof.json。
  * 那份文件是一次真实通关留下的，不在仓库里；2026-12-14 项目负责人决定不取回。
  *
- * 评测快照由正式的 prepareEvaluation 生成。它只认老骨架，所以先拿老骨架准备，再把方案换成学习者真正的那一份：
+ * 评测快照由正式的 prepareEvaluation 生成。它只认起步骨架，所以先拿接好的骨架准备，再把方案换成学习者真正的那一份：
  * 第五关只从快照里拿方案，别的几项只要结构对。模型端点和模型名沿用
  * 原来那份真实快照的值。它没有经过真实运行，passedEvidenceSummary 里写明了这一点。
  */

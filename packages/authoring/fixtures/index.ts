@@ -1,4 +1,4 @@
-import { INITIAL_LEVEL_LIMITS, JsonObjectSchema, VERSIONS } from '@agent-learning/contracts';
+import { CANVAS_VERSION, INITIAL_LEVEL_LIMITS, JsonObjectSchema, VERSIONS } from '@agent-learning/contracts';
 import type { BuildRules, FixedInput, FlowSpec, JsonObject, NodeSpec, SolutionSpec } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../../capabilities/src/index';
 
@@ -8,6 +8,8 @@ export const toolSchema = { type: 'object', properties: { url: { type: 'string' 
 export const toolModelConfig: JsonObject = { ...modelConfig, tools: [{ type: 'function', function: { name: 'read_webpage', description: 'Read the page at url', parameters: JsonObjectSchema.parse(toolSchema) } }], requiredCapabilities: ['toolCalls'] };
 export const toolExecuteConfig: JsonObject = { bindings: [{ name: 'read_webpage', bindingId: 'web', parameters: JsonObjectSchema.parse(toolSchema) }] };
 export function node(id: string, kind: string, config: JsonObject = {}, inputs: NodeSpec['inputs'] = {}): NodeSpec { return { id, kind, version: VERSIONS.capability, config: structuredClone(config), inputs }; }
+/** 画布那一套版本的组件：工具、判断、本轮新增上下文只有这一套。 */
+export const canvasNode = (...args: Parameters<typeof node>): NodeSpec => ({ ...node(...args), version: CANVAS_VERSION });
 export function chain(nodes: NodeSpec[]): FlowSpec { return { entryNodeId: nodes[0]!.id, nodes, edges: nodes.slice(0, -1).map((item, index) => ({ from: item.id, exit: 'next', to: nodes[index + 1]!.id })) }; }
 export function solution(flow: FlowSpec, withTool = false): SolutionSpec {
   return { schemaVersion: '1.0.0', entryAgentId: 'main', agents: [{ id: 'main', role: 'main', flow }], bindings: [{ bindingId: 'model', kind: 'model', endpoint: 'https://example.com/v1', model: 'test-only-model', options: {} }, ...(withTool ? [{ bindingId: 'web', kind: 'tool' as const, tool: 'read_webpage', version: '1.0.0', schema: { type: 'object' as const, properties: { url: { type: 'string' as const } }, required: ['url'], additionalProperties: false } }] : [])] };
@@ -27,19 +29,27 @@ export function compositeFixture(): SolutionSpec {
   return solution(chain([node('conversation', 'conversation.call', { messages: { mode: 'compose', autoHistory: false }, model: modelConfig }, { currentInput: { kind: 'input', path: ['task', 'prompt'] } }), node('finish', 'finish', {}, { value: { kind: 'output', nodeId: 'conversation', port: 'text' } })]));
 }
 export function callToolsFixture(): SolutionSpec {
-  return solution(chain([node('messages', 'messages.build', { mode: 'provided', autoHistory: false }, { messages: { kind: 'input', path: ['messages'] } }), node('call', 'llm.call', toolModelConfig, { messages: { kind: 'output', nodeId: 'messages', port: 'messages' } }), node('requests', 'tools.requests', {}, { response: { kind: 'output', nodeId: 'call', port: 'response' } }), node('execute', 'tools.execute', toolExecuteConfig, { requests: { kind: 'output', nodeId: 'requests', port: 'requests' } }), node('finish', 'finish', {}, { value: { kind: 'output', nodeId: 'execute', port: 'results' } })]), true);
+  return solution(chain([node('messages', 'messages.build', { mode: 'provided', autoHistory: false }, { messages: { kind: 'input', path: ['messages'] } }), node('call', 'llm.call', toolModelConfig, { messages: { kind: 'output', nodeId: 'messages', port: 'messages' } }), canvasNode('execute', 'tools.execute', toolExecuteConfig, { toolRequests: { kind: 'output', nodeId: 'call', port: 'response' } }), node('finish', 'finish', {}, { value: { kind: 'output', nodeId: 'execute', port: 'results' } })]), true);
 }
+/**
+ * 一圈一圈叫模型的循环，和第四关学的是一个形状：她的话（said）和工具结果（got）各加一样进本轮新增上下文（round），
+ * 转回来时一起接在循环消息后面（write），清空（empty），再叫一次。
+ */
 export function toolLoopFixture(): SolutionSpec {
+  const output = (nodeId: string, port: string) => ({ kind: 'output' as const, nodeId, port });
+  const update = (id: string, content: ReturnType<typeof output>) => canvasNode(id, 'round.append', { key: 'round', operation: 'append' }, { content });
   const flow: FlowSpec = { entryNodeId: 'init', nodes: [
     node('init', 'state.write', { key: 'messages', operation: 'set' }, { value: { kind: 'input', path: ['messages'] } }),
+    node('empty', 'state.write', { key: 'round', operation: 'set' }, { value: { kind: 'constant', value: [] } }),
     node('call', 'llm.call', toolModelConfig, { messages: { kind: 'state', key: 'messages' } }),
-    node('requests', 'tools.requests', {}, { response: { kind: 'output', nodeId: 'call', port: 'response' } }),
-    node('branch', 'branch', { predicate: { kind: 'hasToolRequests', input: 'value' } }, { value: { kind: 'output', nodeId: 'requests', port: 'requests' } }),
-    node('execute', 'tools.execute', toolExecuteConfig, { requests: { kind: 'output', nodeId: 'requests', port: 'requests' } }),
-    node('append', 'messages.appendToolResults', {}, { messages: { kind: 'state', key: 'messages' }, assistant: { kind: 'output', nodeId: 'call', port: 'message' }, results: { kind: 'output', nodeId: 'execute', port: 'results' } }),
-    node('write', 'state.write', { key: 'messages', operation: 'set' }, { value: { kind: 'output', nodeId: 'append', port: 'messages' } }),
-    node('finish', 'finish', {}, { value: { kind: 'output', nodeId: 'call', port: 'text' } })
-  ], edges: [{ from: 'init', exit: 'next', to: 'call' }, { from: 'call', exit: 'next', to: 'requests' }, { from: 'requests', exit: 'next', to: 'branch' }, { from: 'branch', exit: 'true', to: 'execute' }, { from: 'branch', exit: 'false', to: 'finish' }, { from: 'execute', exit: 'next', to: 'append' }, { from: 'append', exit: 'next', to: 'write' }, { from: 'write', exit: 'next', to: 'call' }] };
+    update('said', output('call', 'response')),
+    canvasNode('branch', 'branch.tools', {}, { toolRequests: output('call', 'response') }),
+    canvasNode('execute', 'tools.execute', toolExecuteConfig, { toolRequests: output('call', 'response') }),
+    update('got', output('execute', 'results')),
+    canvasNode('round', 'round.context', { key: 'round', operation: 'set' }, { messages: { kind: 'state', key: 'round' } }),
+    node('write', 'state.write', { key: 'messages', operation: 'append' }, { value: output('round', 'messages') }),
+    node('finish', 'finish', {}, { value: output('call', 'text') })
+  ], edges: [{ from: 'init', exit: 'next', to: 'empty' }, { from: 'empty', exit: 'next', to: 'call' }, { from: 'call', exit: 'next', to: 'said' }, { from: 'said', exit: 'next', to: 'branch' }, { from: 'branch', exit: 'true', to: 'execute' }, { from: 'branch', exit: 'false', to: 'finish' }, { from: 'execute', exit: 'next', to: 'got' }, { from: 'got', exit: 'next', to: 'write' }, { from: 'write', exit: 'next', to: 'empty' }] };
   return solution(flow, true);
 }
 export function nestedLoopFixture(): SolutionSpec {
