@@ -107,7 +107,7 @@ export async function sessionLevelDraft(definition: SessionLevelDefinition, stor
     if (canvasSessionAvailable(saved, workspace, source)) return canvasSessionDraft(definition, saved, draft ?? []);
     if (!demo) throw new Error('需要先完整通过前一关。');
     // 演示里前一关还没做过：用它的参考方案开始。
-    const reference = demoReferenceDraft(workspace.workspaceId, source, staff), compiled = await canvasApi.compile({ canvasVersion: '2.0.0', workspaceId: workspace.workspaceId, levelId: source, graph: reference.graph, budgetPolicy: CANVAS_CURRENT_BUDGET, maxModelCalls: reference.maxModelCalls, target: { kind: 'case', taskSetVersion: CANVAS_TASKSET_VERSION, caseId: reference.caseId! } });
+    const reference = demoReferenceDraft(workspace.workspaceId, source, staff, true), compiled = await canvasApi.compile({ canvasVersion: '2.0.0', workspaceId: workspace.workspaceId, levelId: source, graph: reference.graph, budgetPolicy: CANVAS_CURRENT_BUDGET, maxModelCalls: reference.maxModelCalls, target: { kind: 'case', taskSetVersion: CANVAS_TASKSET_VERSION, caseId: reference.caseId! } });
     if (!compiled.solution || !compiled.sourceMap) throw new Error('演示的参考方案没有通过检查。');
     return draftFromCanvas(definition, { solution: compiled.solution, sourceMap: compiled.sourceMap }, reference, reference);
   }

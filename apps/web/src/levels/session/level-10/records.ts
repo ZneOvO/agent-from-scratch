@@ -164,7 +164,7 @@ export function shortTrialSeen(archive: SessionArchive, report: RunReport): stri
 /** 任务 3 第 4 步：停下时几个帮手在干活、几个在排队，都没有交回结果。 */
 export function stopSaid(report: RunReport): string {
   const stopped = (report.helpers ?? []).filter(run => run.status === 'stopped'), working = stopped.filter(run => run.startedAt !== null).length, queued = stopped.length - working;
-  return `停下时 ${working} 个帮手在干活${queued ? `、${queued} 个在排队` : ''}，都一起停了，没有结果交给她。`;
+  return `停下时 ${working} 个帮手在干活${queued ? `、${queued} 个在排队` : ''}，都标着“被停下”，没有结果交给她。`;
 }
 
 // ---- 改程序的帮手 ----

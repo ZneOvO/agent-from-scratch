@@ -218,7 +218,7 @@ describe('第十关的页面', () => {
     const before = runReport('run-1', { endedAt: '2026-12-19T10:00:20.000Z' });
     expect(togetherRunSaid(together, before)).toBe('3 个帮手的时间叠在一起。一共用了 10 秒，任务 1 那次 20 秒。');
     const stopped = runReport('run-3', { status: 'cancelled', helpers: [helperRun('h1', { status: 'stopped', endedAt: 2000 }), helperRun('h2', { status: 'stopped', startedAt: null, endedAt: null })] });
-    expect(stopSaid(stopped)).toBe('停下时 1 个帮手在干活、1 个在排队，都一起停了，没有结果交给她。');
+    expect(stopSaid(stopped)).toBe('停下时 1 个帮手在干活、1 个在排队，都标着“被停下”，没有结果交给她。');
     // 任务 3 第 4 步照这次停下打勾。任务 1、2 停过的不算：那时用的还是没催的那封信。
     const letter = (runId: string, text: string) => ({ consumedByRunId: runId, text }), session = (inputs: object[], ...reports: RunReport[]) => ({ ...archiveWith(reports), inputs }) as unknown as SessionArchive, late = { ...stopped, runId: 'run-5', createdAt: '2026-12-19T10:09:00.000Z' }, short = runReport('run-4', { createdAt: '2026-12-19T10:05:00.000Z' });
     expect(ticks(4, nowOf(solution(3), 3, { archives: [session([letter('run-3', SUBAGENTS_INPUTS.books)], stopped)] })).stop).toBe(false);
