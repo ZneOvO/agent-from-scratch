@@ -95,7 +95,7 @@ import { SessionGuideRail } from './SessionGuideRail';
 import { SessionCompareDialog } from './SessionCompare';
 import { sessionGuidedLevel } from './levels';
 import { sessionLookup } from './lookup';
-import { advanceDue, advancedRound, guidePendingPorts, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sessionOfTopic, usedLetter, withSessionGuide } from './guide';
+import { advanceDue, advancedRound, guidePendingPorts, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sessionOfTopic, shelfRoundOf, usedLetter, withSessionGuide } from './guide';
 import type { SessionAnniversaryNow, SessionGuideNow, SessionGuideProgress, SessionGuideStep, SessionGuideTask, SessionHelp, SessionPage, SessionProjectNow, SessionSight } from './guide';
 import { enableDelegate, enableTool, fillHelpers, fullConcurrency, pickTrial, readerCalls, sessionHelp, wireFromReference, withReaderCalls } from './help';
 import { readTrials, withTrial } from '../guide/trials';
@@ -864,8 +864,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   })();
 
   // ---- 新画布的接线页：组件箱给到第几个任务、卡住了还差什么、亮灯。 ----
-  // 导入的时候是第 0 个：第七关的导入和任务 1 都算第 1 轮，组件到任务 1 才给。
-  const shelfRound = Math.min(round, advancedRound(values, round)), waiting = !!guideTask?.opens.length && shelfRound < guideTask.round;
+  const shelfRound = shelfRoundOf(guided, guideProgress?.task ?? 1, values, round), waiting = !!guideTask?.opens.length && shelfRound < guideTask.round;
   const shelfNote = waiting ? '先照现在的样子跑一次。跑完，这里会多出新组件。' : wiringPage && !Object.keys(wiringPage.shelf(shelfRound)).length ? '这个任务不用接线。' : undefined;
   const gap = useMemo(() => wiringPage && guideStep?.connect ? wiringGap(exactSolution(draft), guideStep.connect, preservedCanvasFromSession(draft.editorState)?.graph) : null, [draft.solution, guideStep?.id]);
   const lit = !!guideStep && litStep === guideStep.id;

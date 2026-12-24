@@ -146,7 +146,7 @@
 
 | 编号 | 要改什么 | 做了没有 |
 | --- | --- | --- |
-| 甲1 | **“工具定义”里加不了工具，第七、八、九、十关都过不去。** `SessionWorkspace.tsx` 的 `shelfRound` 取 `min(round, sessionAdvanced)`，可 `sessionAdvanced` 只在有新组件的任务里才往上加。没有新组件的任务，工具那一块是空的。旧测试 `system-wiring-page.test.tsx` 直接写死了 `sessionAdvanced: round`，没拦住。补测试要从上一个任务点“下一个任务”进来 | |
+| 甲1 | **“工具定义”里加不了工具，第七、八、九、十关都过不去。** `SessionWorkspace.tsx` 的 `shelfRound` 取 `min(round, sessionAdvanced)`，可 `sessionAdvanced` 只在有新组件的任务里才往上加。没有新组件的任务，工具那一块是空的。旧测试 `system-wiring-page.test.tsx` 直接写死了 `sessionAdvanced: round`，没拦住。补测试要从上一个任务点“下一个任务”进来 | 做了。组件箱、“工具定义”跟着任务往前给，不看有没有新组件 |
 | 甲2 | **第九关拿不到“权限设置”，Tool Use 上也没有“权限”这个口。** `capabilities/src/teaching.ts`、`session.ts` 的画布组件表里没登记 `tools.permissions`。介绍里也看不到它给什么。第十关画布上它的标题写着英文名 | |
 | 甲3 | **旧进度一打开就白屏，刷新也回不来。** 旧的第六关草稿里有“读取上下文”，`levels/src/session-control.ts` 用 `getDefinition(...)!` 读不到就报错。旧进度可以作废，页面要打得开。用第六关的旧草稿、旧通关记录进第七关各试一次；凡是方案里有认不得的组件，都不许整页没掉 | |
 | 甲4 | **第七到第十关的接线图放不下，点“整理”也没用。** 1920×1080 里，第八到第十关有 8 到 10 张卡在屏幕外面，竖成一长条。直接打开演示的，“叠好的消息”没有收着。演示一开始就照第四关带过来的样子收着；没收的人点“整理”，也要一眼看得全（第十关原型里不收是 50%） | |

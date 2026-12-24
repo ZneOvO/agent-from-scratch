@@ -340,6 +340,16 @@ export const advancedRound = (fields: JsonObject, round: number): number => type
 export function advanceDue(task: Pick<SessionGuideTask, 'opens' | 'round' | 'steps'>, fields: JsonObject, round: number, trials: Readonly<Record<string, Trial>>): boolean {
   return task.opens.length > 0 && task.round <= round && advancedRound(fields, round) < task.round && task.steps.every(step => !step.trial || step.trial.key in trials);
 }
+/**
+ * 组件箱和“工具定义”给到第几轮的。做到第几轮，就给到第几轮；这一轮的新组件还没放上来，先给到前一轮：
+ * 开头要先照旧跑一次的，等那次跑完；导入是“先照现在的样子”，等进了任务 1 才给。
+ * 没有新组件的任务也要往前走：第七关起，那几个任务是在“工具定义”里加工具。
+ */
+export function shelfRoundOf(level: Pick<SessionGuidedLevel, 'tasks'> | undefined, at: number, fields: JsonObject, round: number): number {
+  const advanced = advancedRound(fields, round), now = level?.tasks[at - 1];
+  const waiting = now?.intro ? now : level?.tasks.find(task => task.opens.length > 0 && task.round <= round && advanced < task.round);
+  return waiting ? Math.min(round, waiting.round - 1) : round;
+}
 /** 换到下一个任务：看过的、跳过的、预演过的、做完了的都清掉。 */
 export const nextSessionTask = (guide: SessionGuideProgress): SessionGuideProgress => ({ task: guide.task + 1, looked: [], skipped: [], finished: false });
 
