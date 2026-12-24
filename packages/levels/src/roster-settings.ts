@@ -4,7 +4,7 @@
 import { DEFAULT_PERMISSION_SETTINGS, DELEGATE_DECLARATION, DELEGATE_TOOL, DELEGATE_TOOL_VERSION, EMPTY_ROSTER, PERMISSION_LIMITS, ROSTER_COMPONENT, ROSTER_PORT, RosterSchema, rosterKeyProblems, SolutionSpecSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION } from '@agent-learning/contracts';
 import type { FlowSpec, HelperCard, HelperRuleAddition, InputRef, JsonObject, JsonSchema, NodeSpec, PermissionRule, PermissionSettings, Roster, SolutionSpec } from '@agent-learning/contracts';
 import { findMainMessages } from './context-management';
-import { MEMORY_NODE } from './memory-level';
+import { systemCard } from './system-chain';
 
 interface Flowing { agents: readonly { flow: { nodes: readonly NodeSpec[] } }[] }
 export const ROSTER_NODE = 'roster';
@@ -125,7 +125,7 @@ export function placeRoster(flow: FlowSpec): NodeSpec {
 /** 接好：记忆.system → 名册.system → 消息组装.system；名册.帮手 → 每个 Tool Use.帮手。名册只给数据，不上执行线（访谈记录意见 4 的细案）。 */
 export function wireRoster(flow: FlowSpec): void {
   const roster = placeRoster(flow), messages = findMainMessages(flow)!;
-  const from = flow.nodes.some(item => item.id === MEMORY_NODE) ? out(MEMORY_NODE, 'system') : messages.inputs.system;
+  const memory = systemCard(flow, 'memory.notes'), from = memory ? out(memory.id, 'system') : messages.inputs.system;
   if (from && !(from.kind === 'output' && from.nodeId === ROSTER_NODE)) roster.inputs.system = structuredClone(from);
   messages.inputs.system = out(ROSTER_NODE, 'system');
   for (const item of executors(flow)) item.inputs = { ...item.inputs, [ROSTER_PORT]: out(ROSTER_NODE, ROSTER_PORT) };

@@ -19,6 +19,9 @@ export const SESSION_COMPONENTS: readonly TeachingComponent[] = [
   card('context.check', '检查用量', [port('enter', 'input', 'control'), port('under', 'output', 'control'), port('over', 'output', 'control')]),
   card('context.split', '划分历史', [port('old', 'output', 'messages'), port('recent', 'output', 'messages'), port('enter', 'input', 'control'), port('next', 'output', 'control')]),
   card('context.update', '换上摘要', [port('summary', 'input', 'text', true), port('recent', 'input', 'messages', true), port('enter', 'input', 'control'), port('next', 'output', 'control')]),
+  // 第七、八关各一样，插在“系统提示”和“消息组装”中间，只给数据。进出两个口都叫 system，靠方向分。
+  card('skills.list', 'Skill 清单', [port('system', 'input', 'text', true), port('system', 'output', 'text', true)]),
+  card('memory.notes', '记忆', [port('system', 'input', 'text', true), port('system', 'output', 'text', true)]),
 ];
 const Empty = z.strictObject({});
 export const SessionControlConfig = z.strictObject({ flow: FlowSpecSchema, resultNodeId: IdSchema }).superRefine((config, ctx) => {

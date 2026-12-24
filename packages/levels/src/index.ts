@@ -14,6 +14,7 @@ import { integratedHints, integratedLevel, integratedTeaching } from './integrat
 export * from './session-control';
 export * from './session-roles';
 export * from './context-roles';
+export * from './system-chain';
 export { COMPACTION_INSTRUCTIONS } from './compaction-instructions';
 export { practisedByResult, provenSteps } from './session-results';
 export { provenContextSteps } from './context-results';

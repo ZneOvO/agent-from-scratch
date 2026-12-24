@@ -94,14 +94,16 @@ export function sessionRoundScope(solution: SolutionSpec, round: SessionRound): 
   const brought = (node: NodeSpec) => node.kind === 'round.append' ? [loop?.call, loop?.execute].some(id => { const from = node.inputs.content; return from?.kind === 'output' && from.nodeId === id; }) : !SESSION_CARDS.includes(node.kind);
   return cardScope(solution, brought, round === 1 ? null : opened);
 }
+/** 带来的组件上开放的一个口。direction 是 output：交出去的口本来就能往外拉线，写上它只为了收着的组也露出来。 */
+export interface OpenedPort { readonly nodeId: string; readonly port: string; readonly direction?: 'output' }
 /** 换了画布的几关共用：执行线都能接；带来的卡，收数据的口只有 opened 里的能改。opened 是 null：这个任务不用接线，一个口都不能动。 */
-export function cardScope(solution: SolutionSpec, brought: (node: NodeSpec) => boolean, opened: readonly { readonly nodeId: string; readonly port: string }[] | null): SessionRoundScope {
+export function cardScope(solution: SolutionSpec, brought: (node: NodeSpec) => boolean, opened: readonly OpenedPort[] | null): SessionRoundScope {
   const registry = createCapabilityRegistry(), { nodes } = solution.agents[0]!.flow;
   const editablePorts = !opened ? [] : nodes.flatMap(node => {
     const definition = registry.getDefinition(node.kind, node.version)!;
     // 只给数据的组件没有执行端口。
     const control = isDataOnlyKind(node.kind) ? [] : [{ nodeId: node.id, kind: 'entry' as const, port: 'enter' }, ...definition.exits.map(port => ({ nodeId: node.id, kind: 'exit' as const, port }))];
-    const inputs = definition.inputs.filter(input => !brought(node) || opened.some(port => port.nodeId === node.id && port.port === input.name));
+    const inputs = definition.inputs.filter(input => !brought(node) || opened.some(port => !port.direction && port.nodeId === node.id && port.port === input.name));
     return [...control, ...inputs.map(input => ({ nodeId: node.id, kind: 'input' as const, port: input.name })), ...definition.outputs.map(output => ({ nodeId: node.id, kind: 'output' as const, port: output.name }))];
   });
   return { visibleNodeIds: nodes.map(node => node.id), editablePorts, pendingPorts: editablePorts.filter(port => port.kind === 'input' && !nodes.find(node => node.id === port.nodeId)!.inputs[port.port]), references: [] };

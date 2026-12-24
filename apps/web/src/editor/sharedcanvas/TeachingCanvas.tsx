@@ -69,8 +69,8 @@ export interface CanvasSession {
   readonly from: string;
   /** 带来的组件。 */
   readonly brought: readonly string[];
-  /** 带来的组件上，现在能改的那几个收数据的口。收在组里也在卡片上露出来。 */
-  readonly opened: readonly { readonly nodeId: string; readonly port: string }[];
+  /** 带来的组件上，现在能改的那几个收数据的口。收在组里也在卡片上露出来。写了 direction: 'output' 的是往外给的口，只管露出来：往外给本来就不拦。 */
+  readonly opened: readonly OpenedEnd[];
   /** 组件箱最上面的一句话，例如“这个任务不用接线。” */
   readonly note?: string;
   /** 方案从哪张开始。刚拿出来的卡还没接线，光看图说不准是哪一张。 */
@@ -311,7 +311,7 @@ function CanvasInner(props: TeachingCanvasProps) {
   const session = props.session, viewOnly = Boolean(session?.viewOnly), limits = session?.limits, fanIn = Boolean(session);
   const components = session ? CANVAS_COMPONENTS.filter(c => Object.hasOwn(session.limits, c.kind)) : teachingComponentsForLevel(props.level).filter(c => !props.unlockedKinds || props.unlockedKinds.includes(c.kind));
   /** 带来的组件收数据的口，除了说好能改的，都不动。执行线不管。 */
-  const opened = session?.opened ?? NO_PORTS, openedKey = opened.map(portKey).join(' '), broughtKey = session?.brought.join(' ') ?? '';
+  const opened = session?.opened ?? NO_PORTS, openedKey = opened.filter(end => end.direction !== 'output').map(portKey).join(' '), broughtKey = session?.brought.join(' ') ?? '';
   const fixed = useMemo(() => {
     const brought = new Set(broughtKey.split(' ')), open = new Set(openedKey.split(' '));
     return new Set(props.graph.nodes.filter(node => brought.has(node.id)).flatMap(node => (CANVAS_COMPONENTS.find(c => c.kind === node.kind)?.ports ?? []).filter(p => p.direction === 'input' && p.type !== 'control').map(p => portKey({ nodeId: node.id, port: p.name }))).filter(key => !open.has(key)));
