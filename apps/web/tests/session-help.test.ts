@@ -111,11 +111,11 @@ describe('第六关写便签：先把工具循环合成一组', () => {
   const [guide, definition] = LEVELS[1]!, task = guide.tasks.find(item => item.steps.some(step => step.id === 'group-loop'))!;
   const solution = definition.advance(definition.reference(starts()[1]!, task.round - 1), task.round), pending = guidePendingPorts(definition, solution, task.round);
   const step = task.steps[0]!, members = toolLoopMembers(solution, pending), at = { ...now(definition, solution, task.round), pending };
-  it('是写便签的第一步，替做合的是从存入历史上下文到检查下一任务那一圈，实际输出、消息组装、压缩那几样都在外面', () => {
+  it('是写便签的第一步，替做合的是从存入历史上下文到检查下一任务那一圈，实际输出、压缩那几样都在外面', () => {
     expect(step.id).toBe('group-loop');
     expect(sessionHelp(step)).toMatchObject({ does: 'group', name: '工具循环' });
-    expect(members).toEqual(expect.arrayContaining(['history/init', 'history/empty', 'history', 'call', 'said', 'predicate', 'tool', 'got', 'round', 'session-next']));
-    for (const id of ['output', 'compose', 'session-load', 'context-read', 'compact-call', 'compact-update']) expect(members).not.toContain(id);
+    expect(members).toEqual(expect.arrayContaining(['history/init', 'history/empty', 'history', 'call', 'said', 'predicate', 'tool', 'got', 'round', 'session-next', 'compose', 'session-load']));
+    for (const id of ['output', 'compact-split', 'compact-call', 'compact-update']) expect(members).not.toContain(id);
     expect(definition.scope(solution, task.round).visibleNodeIds).toEqual(expect.arrayContaining([...members]));
     expect(groupProblem([], members, flowLinks(solution.agents[0]!.flow, new Set(members)))).toBeUndefined();
   });

@@ -29,7 +29,6 @@ export function ComponentIcon({ kind }: { kind: string }) {
     'session.readSupplements': 'M3 3h18v14H9l-6 4z M8 10h8 M12 6v8',
     'session.nextTask': 'M3 4h10v16H3z M7 8h3 M7 12h3 M14 12h8 M18 8l4 4-4 4',
     'session.control': 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z M10 6h4 M6 10v4 M18 10v4 M10 18h4',
-    'context.read': 'M4 4h16v16H4z M8 9h8 M8 13h5 M15 13l-3 3 3 3',
     'context.split': 'M4 4h16v6H4z M4 14h7v6H4z M14 14h6v6h-6z M8 10v4 M17 10v4',
     'context.update': 'M4 4h16v16H4z M8 9h8 M8 13h3 M14 17v-6 M11 14l3-3 3 3',
     'context.check': 'M4 18a8 8 0 1 1 16 0 M12 18l4-6 M4 21h16',

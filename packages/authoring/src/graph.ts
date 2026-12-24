@@ -94,7 +94,7 @@ export function analyzeFlow(flow: FlowSpec, agentSpecId: string, fail: (code: st
     }
   }
   for (const node of flow.nodes) for (const [port, ref] of Object.entries(node.inputs)) if (ref.kind === 'state' && !stateAvailable.get(node.id)!.has(ref.key)) fail('STATE_NOT_AVAILABLE', node.id, ['inputs', port], `State ${ref.key} must be explicitly set on every incoming path before it can be read`);
-  for (const node of flow.nodes) if (['state.write', 'round.append'].includes(node.kind) && node.config.operation === 'append' && !stateAvailable.get(node.id)!.has(String(node.config.key))) fail('STATE_NOT_AVAILABLE', node.id, ['config', 'key'], `State ${String(node.config.key)} must be explicitly set on every incoming path before more can be appended to it`);
+  for (const node of flow.nodes) if ((['state.write', 'round.append'].includes(node.kind) && node.config.operation === 'append' || node.kind === 'context.update') && !stateAvailable.get(node.id)!.has(String(node.config.key))) fail('STATE_NOT_AVAILABLE', node.id, ['config', 'key'], `State ${String(node.config.key)} must be explicitly set on every incoming path before it can be changed`);
   return { loopRegions, inputAvailability };
 }
 

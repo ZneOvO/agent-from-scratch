@@ -155,7 +155,7 @@ function selectedGroup(prepared: PreparedRun): ComponentGroup | undefined { retu
 function cloneObject(value: JsonObject): JsonObject { return structuredClone(value); }
 /** 方案里“划分历史”留多少近期内容。有几个就取最小的：只要有一个能整理出旧内容，“检查用量”就可以走“超过”。没有这个组件就不写。 */
 function keptRecent(program: PreparedRun['program']): { keepRecentTokens?: number } {
-  const kept = program.agents.flatMap(agent => agent.flow.nodes).flatMap(node => { const settings = node.kind === 'context.split' ? CompactionSettingsSchema.safeParse(node.config) : null; return settings?.success ? [settings.data.keepRecentTokens] : []; });
+  const kept = program.agents.flatMap(agent => agent.flow.nodes).flatMap(node => { const settings = node.kind === 'context.split' ? CompactionSettingsSchema.shape.keepRecentTokens.safeParse(node.config.keepRecentTokens) : null; return settings?.success ? [settings.data] : []; });
   return kept.length ? { keepRecentTokens: Math.min(...kept) } : {};
 }
 

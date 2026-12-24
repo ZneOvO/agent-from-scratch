@@ -2,7 +2,7 @@
 // 这里是关卡定义：五轮怎么推进、留哪些线给学习者接、每一步的示例文字、每轮怎样算做完、上限。
 // 页面上的文字在 apps/web/src/levels/session/level-06/，交付检查在 packages/evaluation/src/context-submission.ts。
 import { CONTEXT_BOUNDS, CONTEXT_ERROR, LevelManifestSchema, LimitSpecSchema, SESSION_CONTROL_BOUNDS, SESSION_CURRENT_BUDGET, sessionContextView, sessionControlLimits, SolutionSpecSchema } from '@agent-learning/contracts';
-import type { BuildRules, CompactionRecord, FixedInput, FlowSpec, InputRef, LimitSpec, Message, NodeSpec, SessionArchive, SessionBudgetPolicy, SessionCallBounds, SolutionSpec, TeachingContent } from '@agent-learning/contracts';
+import type { BuildRules, CompactionRecord, FixedInput, FlowSpec, LimitSpec, Message, NodeSpec, SessionArchive, SessionBudgetPolicy, SessionCallBounds, SolutionSpec, TeachingContent } from '@agent-learning/contracts';
 import { compactionOptionsOf, withoutSpares } from '../../authoring/src';
 import type { CompactionOptions } from '../../authoring/src';
 import { createCapabilityRegistry, isDataOnlyKind } from '../../capabilities/src';
@@ -10,7 +10,10 @@ import { RAIN_NIGHT_PIECES } from './rain-night';
 import type { RainNightPiece } from './rain-night';
 import { RAIN_NOTICE_PROMPT } from './rain-notice';
 import { lifted, liftedSolution, sessionControlLevel, sessionControlRules } from './session-control';
-import { SESSION_CARDS } from './session-roles';
+import { COMPACTION_INSTRUCTIONS } from './compaction-instructions';
+import { applyContextStep } from './context-roles';
+import { comesFrom, inputOf } from './flow-parts';
+import { CONTEXT_CARDS, findSessionLoop, newSessionCard, SESSION_CARDS } from './session-roles';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
 
@@ -20,7 +23,6 @@ import type { SessionRoundScope } from './session-level';
  * 12,000 是照新细案第九节粗算定的，还没用真模型量过（细案第十三节是本地要量的）。
  */
 export const TEACHING_WINDOW_TOKENS = 12_000;
-export const COMPACTION_INSTRUCTIONS = '把上面的对话整理成一份摘要，交给接着干活的人。按这几项写，没有就写“无”：\n目标；\n用户的全部要求和约束（改过的只写最新的，写明是从什么改来的）；\n已经完成的事；\n关键事实（时间、地点、名称、数字）；\n下一步，以及读到了哪一份、下一份的标题和地址（地址原样抄）。\n不超过 800 字。不要编造，不要写客套话。';
 /** 第 3 轮拿来比较的两种设置。学习者可以改了再试。 */
 export const COMPACTION_TRIALS: readonly { readonly title: string; readonly options: CompactionOptions }[] = Object.freeze([
   { title: '甲：尽量短', options: { instructions: '用一句话概括上面的对话。', keepRecentTokens: 0, keepUserMessages: false } },
@@ -114,94 +116,36 @@ export function nextRainInput(round: number, archive: SessionArchive): string {
 
 // ---- 接线 ----
 const ref = (id: string) => ({ id, version: '1.0.0' });
-const out = (nodeId: string, port: string): InputRef => ({ kind: 'output', nodeId, port });
 const node = (id: string, kind: string, config: NodeSpec['config'] = {}, version = '1.0.0'): NodeSpec => ({ id, kind, version, inputs: {}, config });
-/** 压缩组件群。只给数据的不接执行线，做事的两个（写摘要的 LLM Call → 更新上下文）之间的执行线预先接好。 */
-export const GROUP: readonly string[] = ['compact-read', 'compact-split', 'compact-prompt', 'compact-messages', 'compact-call', 'compact-update'];
-/** 学习者第 2 轮在组件群里接的 6 条数据线。 */
-const GROUP_WIRES: Readonly<Record<string, NodeSpec['inputs']>> = {
-  'compact-split': { context: out('compact-read', 'context') },
-  'compact-messages': { history: out('compact-split', 'old'), currentInput: out('compact-prompt', 'text') },
-  'compact-call': { messages: out('compact-messages', 'messages') },
-  'compact-update': { summary: out('compact-call', 'text'), recent: out('compact-split', 'recent') },
-};
-const CONTEXT_WIRE = out('context-read', 'context');
+/** 压缩那一串在参考方案里的编号：划分历史 → 写摘要的 LLM Call → 换上摘要。认它靠 findSummaryChain，不靠编号。 */
+export const GROUP: readonly string[] = ['compact-split', 'compact-call', 'compact-update'];
+/** 学习者第 2 轮接的 3 根数据线。三张之间的执行线预先接好。 */
+const GROUP_WIRES: readonly { nodeId: string; port: string }[] = [{ nodeId: 'compact-call', port: 'messages' }, { nodeId: 'compact-update', port: 'summary' }, { nodeId: 'compact-update', port: 'recent' }];
 const isCheck = (item: NodeSpec | undefined): boolean => item?.kind === 'context.check';
-/** 主流程里叫模型的地方，写摘要的那个不算。从第四关带来的流程只有一处；多出来的也各配一个“检查用量”。 */
-const mainCalls = (flow: FlowSpec): NodeSpec[] => flow.nodes.filter(item => item.kind === 'llm.call' && !GROUP.includes(item.id));
-/** 第几处叫模型用的“检查用量”。 */
-const checkId = (at: number) => at ? `context-check-${at + 1}` : 'context-check';
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const setEdge = (flow: FlowSpec, from: string, to: string, exit = 'next') => { flow.edges = flow.edges.filter(edge => edge.from !== from || edge.exit !== exit); flow.edges.push({ from, to, exit }); };
-/** 主流程用的“载入会话”：接在消息组装“历史消息”上的那张。第五关里是学习者自己拿的，编号不固定。换成“读取上下文”以后谁也没接它，就是剩下的那一张。 */
+/** 主流程里的消息组装：历史接着“载入会话”的那个。通关奖励是一个收起来的组件，里面的消息组装不在这一层。 */
+export function findMainMessages(flow: FlowSpec): NodeSpec | undefined {
+  const all = flow.nodes.filter(item => item.kind === 'messages.build');
+  return all.find(item => comesFrom(item.inputs.history, findLoad(flow)?.id ?? '')) ?? all[0];
+}
+/** 主流程用的“载入会话”：接在消息组装“历史消息”上的那张。第五关里是学习者自己拿的，编号不固定。 */
 export function findLoad(flow: FlowSpec): NodeSpec | undefined {
   const all = flow.nodes.filter(item => item.kind === 'session.load');
-  return all.find(item => flow.nodes.some(node => node.kind === 'messages.build' && !GROUP.includes(node.id) && same(node.inputs.history, out(item.id, 'history')))) ?? all[0];
+  return all.find(item => flow.nodes.some(other => other.kind === 'messages.build' && comesFrom(other.inputs.history, item.id, 'history'))) ?? all[0];
 }
-/** 主流程里的消息组装：历史接着“载入会话”或“读取上下文”的那个。通关奖励是一个收起来的组件，里面的消息组装不在这一层。 */
-export function findMainMessages(flow: FlowSpec): NodeSpec | undefined {
-  const all = flow.nodes.filter(item => item.kind === 'messages.build' && !GROUP.includes(item.id));
-  const load = findLoad(flow);
-  return all.find(item => load && same(item.inputs.history, out(load.id, 'history')) || same(item.inputs.history, CONTEXT_WIRE)) ?? all[0];
-}
-function mainMessages(flow: FlowSpec): NodeSpec { const found = findMainMessages(flow); if (!found) throw new Error('方案里没有消息组装。'); return found; }
-/** 主流程开工的那个做事组件：把消息组装交出的整叠消息存进去的“循环历史 · 存入历史上下文”。 */
-export function mainStart(flow: FlowSpec): string {
-  const messages = findMainMessages(flow), init = messages && flow.nodes.find(item => item.kind === 'state.write' && same(item.inputs.value, out(messages.id, 'messages')));
-  const start = init?.id ?? (isCheck(flow.nodes.find(item => item.id === flow.entryNodeId)) ? undefined : flow.entryNodeId);
-  if (!start) throw new Error('找不到主流程从哪里开工。');
-  return start;
-}
+/** 第 2 轮起有压缩那一串，第 4 轮起每次叫她之前先看用量。接法在 context-roles.ts，别的关卡搭方案也从这里来。 */
 export function contextReference(source: SolutionSpec, round: number): SolutionSpec {
-  const result = SolutionSpecSchema.parse(structuredClone(source)); result.agents[0]!.flow = lifted(result.agents[0]!.flow);
-  const flow = result.agents[0]!.flow, has = (id: string) => flow.nodes.some(item => item.id === id);
-  if (round >= 2) {
-    if (!has('context-read')) {
-      const model = flow.nodes.find(item => item.kind === 'llm.call');
-      if (!model || !findLoad(flow)) throw new Error('需要先完成第五关的“载入会话”。');
-      const capabilities = Array.isArray(model.config.requiredCapabilities) ? model.config.requiredCapabilities.filter(item => item === 'streaming') : [];
-      flow.nodes.push(
-        node('context-read', 'context.read'), node('compact-read', 'context.read'),
-        node('compact-split', 'context.split', { keepRecentTokens: CONTEXT_BOUNDS.defaultKeepRecentTokens, keepUserMessages: false }),
-        node('compact-prompt', 'system.prompt', { text: COMPACTION_INSTRUCTIONS }, '2.0.0'), node('compact-messages', 'messages.build', {}, '2.0.0'),
-        // 写摘要用主流程的模型连接，不给工具。
-        node('compact-call', 'llm.call', { bindingId: model.config.bindingId!, maxOutputTokens: model.config.maxOutputTokens!, tools: [], requiredCapabilities: capabilities }, '2.0.0'),
-        node('compact-update', 'context.update'),
-      );
-      setEdge(flow, 'compact-call', 'compact-update');
-    }
-    for (const [id, inputs] of Object.entries(GROUP_WIRES)) { const target = flow.nodes.find(item => item.id === id); if (target) target.inputs = { ...target.inputs, ...structuredClone(inputs) }; }
-    mainMessages(flow).inputs.history = structuredClone(CONTEXT_WIRE);
-  }
-  if (round >= 4) {
-    // 检查用量放在每次叫模型之前：原来进 LLM Call 的执行线改成先过它，没超过照常叫她，超过先写便签，便签写好从头开工。
-    // 起点不变。起点要是检查用量本身，编译器会报“循环要有唯一的入口”。
-    const start = mainStart(flow), percent = flow.nodes.find(isCheck)?.config.thresholdPercent ?? CONTEXT_BOUNDS.defaultThresholdPercent;
-    // 旧接法（检查用量是起点，一次运行只看一眼）：把起点还给主流程，下面照新接法重接。
-    if (isCheck(flow.nodes.find(item => item.id === flow.entryNodeId))) { const old = flow.entryNodeId; flow.edges = flow.edges.filter(edge => edge.from !== old); flow.entryNodeId = start; }
-    mainCalls(flow).forEach((call, at) => {
-      const id = checkId(at);
-      if (!has(id)) flow.nodes.push(node(id, 'context.check', { thresholdPercent: percent }));
-      for (const edge of flow.edges) if (edge.to === call.id && edge.from !== id) edge.to = id;
-      setEdge(flow, id, call.id, 'under'); setEdge(flow, id, 'compact-call', 'over');
-    });
-    setEdge(flow, 'compact-update', start);
-  }
+  let result = SolutionSpecSchema.parse(structuredClone(source)); result.agents[0]!.flow = lifted(result.agents[0]!.flow);
+  if (round >= 2) result = applyContextStep(result, 'summary');
+  if (round >= 4) result = applyContextStep(applyContextStep(result, 'check'), 'compact');
   return result;
 }
 /** 进入这一轮：新组件放好，线留给学习者接。第 3、5 轮没有新组件，方案不动。 */
 export function advanceContextSolution(previous: SolutionSpec, round: number): SolutionSpec {
   if (round !== 2 && round !== 4) return structuredClone(previous);
-  if (round === 4) {
-    // 只放上“检查用量”。原来进 LLM Call 的线要学习者自己改接，所以一根线都不替他们动。
-    const next = contextReference(previous, 3), flow = next.agents[0]!.flow;
-    flow.nodes.push(...contextReference(previous, 4).agents[0]!.flow.nodes.filter(item => isCheck(item) && !flow.nodes.some(placed => placed.id === item.id)));
-    return next;
-  }
-  const next = contextReference(previous, round), flow = next.agents[0]!.flow;
-  for (const id of Object.keys(GROUP_WIRES)) flow.nodes.find(item => item.id === id)!.inputs = {};
-  // 历史先接着“载入会话”：第 2 轮要先装满一次，再换成“读取上下文”。
-  mainMessages(flow).inputs.history = out(findLoad(flow)!.id, 'history');
+  const next = contextReference(previous, round === 2 ? 2 : 3), flow = next.agents[0]!.flow;
+  if (round === 2) for (const { nodeId } of GROUP_WIRES) flow.nodes.find(item => item.id === nodeId)!.inputs = {};
+  // 只放上“检查用量”。原来进 LLM Call 的线要学习者自己改接，所以一根线都不替他们动。
+  else if (!flow.nodes.some(isCheck)) flow.nodes.push(newSessionCard(flow, 'context.check', 'context-check'));
   return next;
 }
 const registry = createCapabilityRegistry();
@@ -211,26 +155,24 @@ export function pendingCheckWires(solution: SolutionSpec): FlowSpec['edges'] {
   try { return contextReference(solution, 4).agents[0]!.flow.edges.filter(edge => nodes.some(item => item.id === edge.from) && !edges.some(item => item.from === edge.from && item.exit === edge.exit && item.to === edge.to)); } catch { return []; }
 }
 export function contextRoundScope(solution: SolutionSpec, round: number): SessionRoundScope {
-  const flow = solution.agents[0]!.flow, { nodes, edges } = flow, messages = findMainMessages(flow);
-  const wires = [...Object.entries(GROUP_WIRES).flatMap(([id, inputs]) => Object.keys(inputs).map(port => ({ nodeId: id, kind: 'input' as const, port }))), ...messages ? [{ nodeId: messages.id, kind: 'input' as const, port: 'history' }] : []].filter(port => nodes.some(item => item.id === port.nodeId));
-  // 第 4 轮能改的出口：检查用量和“更新上下文”的，加上现在进 LLM Call（或者已经改接到检查用量）的那几根。
-  const todo = round >= 4 ? pendingCheckWires(solution) : [], targets = new Set([...mainCalls(flow), ...nodes.filter(isCheck)].map(item => item.id));
+  const flow = solution.agents[0]!.flow, { nodes, edges } = flow, loop = findSessionLoop(flow);
+  const wires = GROUP_WIRES.filter(port => nodes.some(item => item.id === port.nodeId)).map(port => ({ ...port, kind: 'input' as const }));
+  // 第 4 轮能改的出口：检查用量和“换上摘要”的，加上现在进 LLM Call（或者已经改接到检查用量）的那几根。
+  const todo = round >= 4 ? pendingCheckWires(solution) : [], targets = new Set([loop?.call, ...nodes.filter(isCheck).map(item => item.id)]);
   const feeders = [...edges.filter(edge => targets.has(edge.to)), ...todo].filter(edge => !isCheck(nodes.find(item => item.id === edge.from)) && edge.from !== 'compact-update').map(edge => ({ nodeId: edge.from, kind: 'exit' as const, port: edge.exit }));
   const own = nodes.filter(item => isCheck(item) || item.id === 'compact-update').flatMap(item => registry.getDefinition(item.kind, item.version)!.exits.map(port => ({ nodeId: item.id, kind: 'exit' as const, port })));
   const exits = [...own, ...feeders].filter((port, at, all) => all.findIndex(item => item.nodeId === port.nodeId && item.port === port.port) === at);
   const outputs = nodes.flatMap(item => registry.getDefinition(item.kind, item.version)!.outputs.map(output => ({ nodeId: item.id, kind: 'output' as const, port: output.name })));
   const entries = nodes.filter(item => !isDataOnlyKind(item.kind)).map(item => ({ nodeId: item.id, kind: 'entry' as const, port: 'enter' }));
-  const filled = (port: { nodeId: string; port: string }) => { const value = nodes.find(item => item.id === port.nodeId)!.inputs[port.port]; return port.nodeId === messages?.id ? same(value, CONTEXT_WIRE) : value !== undefined; };
-  let start: string | undefined; try { start = mainStart(flow); } catch { start = undefined; }
-  // 第 4 轮要在主流程上动线：开工的那个、叫模型的地方、进它的那几个也要看得见。
-  const loop = round >= 4 ? [start, ...feeders.map(port => port.nodeId), ...mainCalls(flow).map(item => item.id)] : [];
-  const focus = [...new Set([findLoad(flow)?.id, ...loop, ...nodes.filter(isCheck).map(item => item.id), 'context-read', messages?.id, ...GROUP])].filter((id): id is string => nodes.some(item => item.id === id));
+  // 第 4 轮要在主流程上动线：叫模型的地方、进它的那几个、“再次执行”也要看得见。
+  const main = round >= 4 ? [loop?.again, ...feeders.map(port => port.nodeId), loop?.call] : [];
+  const focus = [...new Set([findLoad(flow)?.id, ...main, ...nodes.filter(isCheck).map(item => item.id), findMainMessages(flow)?.id, ...GROUP])].filter((id): id is string => nodes.some(item => item.id === id));
   return {
     visibleNodeIds: nodes.map(item => item.id),
-    // 主流程是第五关搭好的，这一关只动这几个。先排主流程，再排压缩组件群。
+    // 主流程是第五关搭好的，这一关只动这几个。先排主流程，再排压缩那一串。
     ...(round < 2 ? {} : { focusNodeIds: focus }),
     editablePorts: round < 2 ? [] : [...wires, ...outputs, ...round >= 4 ? [...exits, ...entries] : []],
-    pendingPorts: round < 2 ? [] : [...wires.filter(port => !filled(port)), ...todo.map(edge => ({ nodeId: edge.from, kind: 'exit' as const, port: edge.exit }))],
+    pendingPorts: round < 2 ? [] : [...wires.filter(port => !inputOf(flow, port.nodeId, port.port)), ...todo.map(edge => ({ nodeId: edge.from, kind: 'exit' as const, port: edge.exit }))],
     references: [],
   };
 }
@@ -243,7 +185,7 @@ export function contextRoundScope(solution: SolutionSpec, round: number): Sessio
 export const CONTEXT_TOOL_CALLS = 16;
 export const CONTEXT_MODEL_CALLS = Object.freeze({ minimum: 2, maximum: 30, default: 20 });
 const CONTEXT_CALL_BOUNDS: SessionCallBounds = { minModelCalls: CONTEXT_MODEL_CALLS.minimum, maxModelCalls: CONTEXT_MODEL_CALLS.maximum, maxToolCalls: CONTEXT_TOOL_CALLS };
-const CONTEXT_COMPONENTS = ['context.read', 'context.split', 'context.update'];
+const CONTEXT_COMPONENTS = ['context.split', 'context.update'];
 export const contextLimits = (maxModelCalls: number, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): LimitSpec => LimitSpecSchema.parse({ ...sessionControlLimits(maxModelCalls, budgetPolicy, CONTEXT_CALL_BOUNDS), contextWindowTokens: TEACHING_WINDOW_TOKENS });
 export function contextRules(round: number, maxModelCalls: number, solution?: SolutionSpec, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): BuildRules {
   // 第五关的规则只认它自己的次数范围；这一关的上限在下面换成自己的。
@@ -286,6 +228,7 @@ export const contextManagementDefinition = defineSessionLevel({
   level: contextManagementLevel,
   // 第五关拿出来没接上的卡不带过来。
   inherits: { levelId: 'session-control', start: passed => liftedSolution(withoutSpares(passed, SESSION_CARDS)) },
+  spares: [...SESSION_CARDS, ...CONTEXT_CARDS],
   topics: [{ id: 'rain-night', title: '暴雨夜' }],
   rounds: [round(1), round(2, CONTEXT_COMPONENTS), round(3), round(4, ['context.check']), round(5)],
   delivery: { runs: [{ role: 'notice', title: '公告' }] },

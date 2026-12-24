@@ -45,7 +45,11 @@ export function registration(id: string, title: string, inputs: Port[], outputs:
   };
 }
 export function sessionRegistrations(): CapabilityRegistration[] {
-  const load = registration('session.load', '载入所选会话完整历史', [], [['history', 'messages', true, z.array(MessageSchema)], ['head', 'json', true, SessionHistorySchema]], async (_config, _inputs, context) => { const head = await session(context).load(); return step({ history: head.messages, head }); });
+  const load = registration('session.load', '载入所选会话完整历史', [], [['history', 'messages', true, z.array(MessageSchema)], ['head', 'json', true, SessionHistorySchema]], async (_config, _inputs, context) => {
+    const handle = session(context), head = await handle.load();
+    // 压缩过的会话，交出去的是摘要和后面的对话；没压缩过，就是整段对话。
+    return step({ history: handle.context ? await handle.context.read() : head.messages, head });
+  });
   const save = registration('session.save', '持久保存完整问答或完整工具组', [['response', 'modelResponse', true, ModelResponseSchema], ['results', 'toolResults', false, z.array(ToolResultSchema)]], [['acknowledgement', 'json', true, SaveAcknowledgementSchema], ['revision', 'number', true, z.number().int().positive()]], async (_config, inputs, context) => { const acknowledgement = await session(context).save(ModelResponseSchema.parse(inputs.response), inputs.results === undefined ? undefined : z.array(ToolResultSchema).parse(inputs.results)); return step({ acknowledgement, revision: acknowledgement.revision }); });
   // 读取补充：什么都不用接，自己看她刚说完那段以后客人补了什么。交出来的单独算一种（supplements），只有“更新本轮上下文”收得下。
   // 出口不能和口同名，画布上分不清。

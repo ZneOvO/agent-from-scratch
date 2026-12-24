@@ -20,7 +20,7 @@ function passed(): SolutionSpec {
 const flow = (solution: SolutionSpec) => solution.agents[0]!.flow;
 const pending = (solution: SolutionSpec) => memoryRoundScope(solution, 3).pendingPorts.map(port => `${port.nodeId}.${port.port}`);
 const node = (solution: SolutionSpec, id: string) => flow(solution).nodes.find(item => item.id === id)!;
-const messagesOf = (solution: SolutionSpec) => flow(solution).nodes.find(item => item.kind === 'messages.build' && item.id !== 'compact-messages')!;
+const messagesOf = (solution: SolutionSpec) => flow(solution).nodes.find(item => item.kind === 'messages.build')!;
 const compiles = (solution: SolutionSpec, round: number) => compile(solution, memoryDefinition.rules(round, 6, solution), createCapabilityRegistry(), { fixedInput: memoryDefinition.fixedInput('lost-and-found', '检查当前方案', 6) });
 
 describe('第八关的接线', () => {

@@ -8,7 +8,7 @@ import { lastRun, practisedByAll, trialRun, usedLetter } from '../guide';
 import { ROUND_COPY } from './copy';
 
 /** 主流程的消息组装。第四关带来的标识不固定；第六关的摘要组里也有一个，不算。 */
-const MAIN_SYSTEM = { kind: 'messages.build', except: ['compact-messages'], port: 'system' } as const;
+const MAIN_SYSTEM = { kind: 'messages.build', port: 'system' } as const;
 /** 演示里“帮我做这一步”：开一个还没跑过的新会话，用这一步写的那封信跑一次。 */
 const FRESH = { does: 'run', fresh: true } as const;
 const toolReady = (now: SessionGuideNow, tool: 'remember' | 'revise' | 'forget') => !!now.solution && !!memoryToolDeclaration(now.solution, tool) && memoryToolEnabled(now.solution, tool);

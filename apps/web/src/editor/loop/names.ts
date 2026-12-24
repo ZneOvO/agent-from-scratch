@@ -23,9 +23,8 @@ const byKind: Record<string, string> = {
   'session.readSupplements': '读取补充',
   'session.nextTask': '检查下一任务',
   'session.control': '会话与运行控制',
-  'context.read': '读取上下文',
   'context.split': '划分历史',
-  'context.update': '更新上下文',
+  'context.update': '换上摘要',
   'context.check': '检查用量',
   'context.management': '上下文管理',
   'skills.list': 'Skill 清单',
@@ -71,16 +70,17 @@ export function loopDiagnosticText(d: { code: string; message: string; nodeId?: 
     case 'EXIT_COVERAGE': return nodes.find(node => node.id === d.nodeId)?.kind === 'finish' ? `${name}是终点，它的出口不能再接线。` : `${name}的出口${port}还没接到下一个组件，或者接了不止一个。`;
     case 'UNKNOWN_EXIT': return `${name}没有${port}这个出口，把这根执行线断开。`;
     case 'UNREACHABLE_NODE': return `从起点出发走不到${name}。检查有没有执行线接到它的“进入”。`;
+    case 'IRREDUCIBLE_LOOP': return '有一圈能从两个地方转进去。循环只能从一个地方开始，看看起点和接回来的那几根执行线。';
     case 'INPUT_NOT_AVAILABLE': return `${name}的${port}接的数据，有的路线上还没产生。换一个每条路线都会经过的来源。`;
     // 存入新增上下文是接在后面，路径指到组件的设置上，不是哪个端口。
-    case 'STATE_NOT_AVAILABLE': return d.path?.includes('config') ? `${name}要接在循环里的消息后面，但有的路线上还没存过。` : `${name}的${port}要读循环里的消息，但有的路线上还没存进去。`;
+    case 'STATE_NOT_AVAILABLE': return d.path?.includes('config') ? `${name}要改循环里的消息，但有的路线上还没存过。` : `${name}的${port}要读循环里的消息，但有的路线上还没存进去。`;
     case 'OUTPUT_NOT_GUARANTEED': return `${name}的${port}接的数据不是每次都有，换一个来源。`;
     case 'INPUT_TYPE': return `${name}的${port}接的数据类型不对。`;
     case 'OUTPUT_REFERENCE': return `${name}的${port}接的来源已经不在了，重新接一下。`;
     case 'MODEL_BINDING': return `${name}还没连接模型。`;
     case 'MODEL_CAPABILITY_REQUIREMENT': return `${name}连接的模型不支持这里需要的能力，换一个连接。`;
-    case 'GROUP_ENTRY': return '压缩用的这组组件，要从“读取上下文”开始，一路接到“更新上下文”。';
-    case 'GROUP_EXIT': return `${name}的执行线接到了压缩组件群外面。只有“更新上下文”可以接到外面。`;
+    case 'GROUP_ENTRY': return '压缩用的这组组件，要从“划分历史”开始，一路接到“换上摘要”。';
+    case 'GROUP_EXIT': return `${name}的执行线接到了写摘要那一串外面。只有“换上摘要”可以接到外面。`;
     case 'GROUP_MODEL_CALL': return '压缩用的这组组件里，要正好有一个 LLM Call。';
     case 'GROUP_OLD_CONTENT': return `${name}的“旧内容”还没接出去，写摘要的模型读不到它。`;
     case 'GROUP_TASK_INPUT': return `${name}的${port}接了这次运行的任务。压缩单独运行时没有任务，换一个来源。`;

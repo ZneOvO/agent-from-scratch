@@ -8,7 +8,7 @@ import {
 } from '@agent-learning/contracts';
 import type { BuildRules, FlowSpec, InputRef, JsonSchema, LimitSpec, NodeSpec, PermissionRequest, PermissionSettings, ProjectTool, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
 import { createCapabilityRegistry } from '../../capabilities/src';
-import { contextFixedInput, GROUP } from './context-management';
+import { contextFixedInput } from './context-management';
 import { memoryLevel, memoryLimits, memoryRules } from './memory-level';
 import { effectivePermissions, permissionPlacement, withPermissionSettings } from './permission-settings';
 import { executedChangesUnder, lastTests, projectRequests } from './project-run';
@@ -52,7 +52,7 @@ export const PROJECT_TOOL_GROUPS = Object.freeze([
 /** 放工具定义的地方：有“工具定义”组件就是它；老写法的方案把工具写在每次调用模型的配置里。写摘要的那次调用不给工具。 */
 function declarationHolders(flow: FlowSpec): NodeSpec[] {
   const define = flow.nodes.filter(item => item.kind === 'tools.define');
-  return define.length ? define : flow.nodes.filter(item => item.kind === 'llm.call' && !GROUP.includes(item.id) && toolList(item.config.tools).length > 0);
+  return define.length ? define : flow.nodes.filter(item => item.kind === 'llm.call' && toolList(item.config.tools).length > 0);
 }
 const executors = (flow: FlowSpec) => flow.nodes.filter(item => item.kind === 'tools.execute');
 /** 方案里写好的这个工具的定义。没有就是 undefined。 */

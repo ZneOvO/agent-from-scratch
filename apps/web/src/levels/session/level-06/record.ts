@@ -20,6 +20,7 @@ export function runSentence(archive: SessionArchive, steps: readonly RunStep[]):
     return piecesRead(archive).filter(piece => piece.index === last).length > 1 ? `这个模型把十三份都摆下了，重读到第 ${last} 份，桌子满了。` : `这个模型读到第 ${last} 份，桌子满了。`;
   }
   if (!tidied) return null;
-  const before = indexes(steps.slice(0, steps.findIndex(step => step.kind === 'compaction') + 1)).at(-1), read = new Set(indexes(steps)).size;
+  // 刚读回来的那一份压缩时原样留着，记在压缩后面那一次调用上，所以多看一级。
+  const before = indexes(steps.slice(0, steps.findIndex(step => step.kind === 'compaction') + 2)).at(-1), read = new Set(indexes(steps)).size;
   return `这次${before === undefined ? '一开头就' : `读到第 ${before} 份`}收了${tidied === 1 ? '一次' : ` ${tidied} 次`}桌子${read ? `，读完了 ${read} 份` : ''}。`;
 }

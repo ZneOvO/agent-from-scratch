@@ -61,9 +61,9 @@
 - **输入**：引用声明为可选的输出一律拒绝（`OUTPUT_NOT_GUARANTEED`）。常量和固定输入要符合端口类型。
 - **循环**（`graph.ts`）：每个环必须单入口（`IRREDUCIBLE_LOOP`、`LOOP_ENTRY`）；区域只能互不相交或完全嵌套（`OVERLAPPING_LOOPS`）；回边会清掉区域内输出的可用性，跨迭代传值只能用显式 state（`INPUT_NOT_AVAILABLE`、`STATE_NOT_AVAILABLE`）。
 - **压缩组件群**（`component-group.ts`）：
-  - 不用声明。从唯一的 `context.update` 沿执行线往回走，走到 `context.read` 为止，经过的就是这一组，写进 `Program.groups`。
+  - 不用声明。从唯一的 `context.update` 沿执行线往回走，走到 `context.split` 为止，经过的就是这一组，写进 `Program.groups`。
   - 它可以和主流程不相连。这时 `context.update` 后面不用接；接进主流程以后就要接。
-  - 要能单独运行：只从一个 `context.read` 进（`GROUP_ENTRY`），中途不能走到外面（`GROUP_EXIT`），正好一个 `llm.call`（`GROUP_MODEL_CALL`），不能读这次运行的任务（`GROUP_TASK_INPUT`），不能用外面组件的输出（`INPUT_NOT_AVAILABLE`），“旧内容”要接出去（`GROUP_OLD_CONTENT`）。
+  - 要能单独运行：只从一个 `context.split` 进（`GROUP_ENTRY`），中途不能走到外面（`GROUP_EXIT`），正好一个 `llm.call`（`GROUP_MODEL_CALL`），不能读这次运行的任务（`GROUP_TASK_INPUT`），不能用外面组件的输出（`INPUT_NOT_AVAILABLE`），“旧内容”要接出去（`GROUP_OLD_CONTENT`）。
   - **没接好不挡主流程**：和主流程不相连的组件群有问题时，编译照样成功，问题记成 `severity: 'warning'` 放在结果的 `diagnostics` 里，程序里先不放这一组。所以结果 `ok` 时 `diagnostics` 不一定是空的。
   - 别的走不到的组件照常报 `UNREACHABLE_NODE`，包括没接上的 `context.check`。
 - **复合展开**（`expand.ts`）：子节点 id 是 `<用户节点 id>/<子节点 id>`；递归模板拒绝。

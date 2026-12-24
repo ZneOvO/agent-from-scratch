@@ -5,10 +5,11 @@ import { sessionContextView, thresholdTokens, usedTokens } from '@agent-learning
 import type { SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import { isDataOnlyKind } from '../../../../../../packages/capabilities/src';
 import { automaticThreshold, compactionOptionsOf } from '../../../../../../packages/authoring/src/component-group';
-import { GROUP, keptRequirements, mainStart, nextPiece, nextToReread, piecesRead, piecesReadIn, RAIN_NIGHT_INPUTS, TEACHING_WINDOW_TOKENS, unreadPieces } from '../../../../../../packages/levels/src/context-management';
+import { GROUP, keptRequirements, nextPiece, nextToReread, piecesRead, piecesReadIn, RAIN_NIGHT_INPUTS, TEACHING_WINDOW_TOKENS, unreadPieces } from '../../../../../../packages/levels/src/context-management';
 import { RAIN_NIGHT_PIECES } from '../../../../../../packages/levels/src/rain-night';
 import { RAIN_NOTICE_PROMPT } from '../../../../../../packages/levels/src/rain-notice';
 import { completedRuns } from '../../../../../../packages/levels/src/session-level';
+import { findSessionLoop } from '../../../../../../packages/levels/src/session-roles';
 import { formatTokens } from '../../../context/context-usage';
 import type { SessionGuidedLevel, SessionGuideNow, SessionPortRef } from '../guide';
 import { lastRun, practisedByAll, practisedIn } from '../guide';
@@ -55,19 +56,18 @@ const lastReread = (archive: SessionArchive | null) => { const last = archive?.r
 const overflowedAt = (report: { diagnostics: readonly { code: string }[] }) => report.diagnostics.some(item => item.code === OVERFLOW);
 /** 现在的上下文里有没有该读的下一份的地址。都读完了也算有。 */
 const knowsNext = (archive: SessionArchive, round: number) => { const next = nextPiece(round, archive); return !next || sessionContextView(archive).messages.some(message => message.content?.includes(next.url)); };
-const MAIN_HISTORY = { kind: 'messages.build', except: ['compact-messages'], port: 'history' } as const;
 /** 演示里“帮我做这一步”：在选中的会话上，用“示例文字”那封跑一次。 */
 const RUN = { does: 'run' } as const;
 
 /**
  * 写便签开头要合的“工具循环”（组件接线细案第六节）：从“循环历史 · 存入历史上下文”沿执行线走一圈，到“检查下一任务”再回来，
- * 不走进实际输出和压缩那几样；再加上只给这一圈用的只给数据的组件。消息组装还有没接上的“历史消息”，用它的又在圈里，所以留在外面。
+ * 不走进实际输出和压缩那几样；再加上只给这一圈用的只给数据的组件。
  */
 function toolLoopRing(solution: SolutionSpec | null): readonly string[] {
   const flow = solution?.agents[0]?.flow;
   if (!flow) return [];
-  let start: string;
-  try { start = mainStart(flow); } catch { return []; }
+  const start = findSessionLoop(flow)?.start;
+  if (!start) return [];
   const kinds = new Map(flow.nodes.map(node => [node.id, node.kind])), ring = new Set([start]), queue = [start];
   while (queue.length) {
     const id = queue.shift()!;
@@ -143,16 +143,14 @@ export const levelSixGuide: SessionGuidedLevel = {
       ],
     },
     {
-      title: '写便签', stamp: '写成便签', round: 2, opens: ['context.read', 'context.split', 'context.update'], page: 'kernel',
-      teach: '桌子满了，就把旧内容写成一页摘要，以后带着摘要接着干，这叫压缩。用的还是学过的消息组装和 LLM Call，加三个新组件：“划分历史”分出旧内容和近期内容，“更新上下文”存下摘要，“读取上下文”拿到整理后的内容。',
+      title: '写便签', stamp: '写成便签', round: 2, opens: ['context.split', 'context.update'], page: 'kernel',
+      teach: '桌子满了，就把旧内容写成一页摘要，以后带着摘要接着干，这叫压缩。用的还是学过的 LLM Call，加两个新组件：“划分历史”分出旧内容和近期内容，“换上摘要”用摘要换掉旧内容。',
       learned: '没有压缩，桌子满了只能停；压缩把旧内容写成摘要，原文还在会话里。',
       steps: [
         GROUP_LOOP,
-        { id: 'wire-split', text: '把上下文交给“划分历史”', hint: '“读取上下文 · 压缩”的“上下文”→“划分历史”的“上下文”。', go: 'kernel', wire: [{ node: 'compact-split', port: 'context' }] },
-        { id: 'wire-old', text: '把旧内容交给压缩用的组装', hint: '“划分历史”的“旧内容”→“消息组装 · 压缩”的“历史消息”；“系统提示 · 压缩”的“文本”→ 它的“本轮输入”。', go: 'kernel', wire: [{ node: 'compact-messages', port: 'history' }, { node: 'compact-messages', port: 'currentInput' }] },
-        { id: 'wire-summary', text: '让压缩用的电话线写摘要', hint: '“消息组装 · 压缩”的“消息列表”→“LLM Call · 压缩”；它的“文本”→“更新上下文”的“摘要”。', go: 'kernel', wire: [{ node: 'compact-call', port: 'messages' }, { node: 'compact-update', port: 'summary' }] },
-        { id: 'wire-recent', text: '把近期内容留下', hint: '“划分历史”的“近期内容”→“更新上下文”的“近期内容”。', go: 'kernel', wire: [{ node: 'compact-update', port: 'recent' }] },
-        { id: 'wire-main', text: '主流程改读整理后的内容', hint: '勾上“更换已有连接”，把“消息组装”的“历史消息”改接“读取上下文”的“上下文”。', go: 'kernel', wire: [MAIN_HISTORY], trouble: '压缩成功了却还是放不下，多半是主流程的“历史消息”还接着“载入会话”。' },
+        { id: 'wire-old', text: '把旧内容交给写摘要的 LLM Call', hint: '“划分历史”的“旧内容”→“LLM Call · 压缩”的“消息列表”。怎么写摘要，写在划分历史的压缩要求里，会跟着旧内容一起给她。', go: 'kernel', wire: [{ node: 'compact-call', port: 'messages' }] },
+        { id: 'wire-summary', text: '把写好的摘要换上', hint: '“LLM Call · 压缩”的“文本”→“换上摘要”的“摘要”。', go: 'kernel', wire: [{ node: 'compact-update', port: 'summary' }] },
+        { id: 'wire-recent', text: '把近期内容留下', hint: '“划分历史”的“近期内容”→“换上摘要”的“近期内容”。', go: 'kernel', wire: [{ node: 'compact-update', port: 'recent' }] },
         { id: 'compact', text: '在“上下文”里点“压缩”，看前后差多少', hint: '', go: 'sessions', help: { does: 'compact' }, trouble: '点“压缩”说没接好？看接线页右边的“需要修改”。', done: now => compactions(here(now), 'manual').length > 0,
           // 便签上有没有下一份的地址：照记录写。十三份都读完了就不用说。
           saidNow: now => { const archive = here(now), record = compactions(archive, 'manual').at(-1), next = archive && unreadPieces(archive)[0]; if (!archive || !record || !next) return null; return record.summary.includes(next.url) ? `她读到第 ${next.index - 1} 份，便签上留着下一份的地址。` : knowsNext(archive, 2) ? '便签上没写下一份的地址，好在最后读的那一份原文还留着。' : '便签上没写下一份的地址，留下的内容里也没有。接着读的时候，示例文字会替您补上。'; } },
@@ -186,8 +184,8 @@ export const levelSixGuide: SessionGuidedLevel = {
       steps: [
         { id: 'wire-loop', text: '让循环每转一圈都先过检查用量', hint: '勾上“更换已有连接”，把“循环历史”的“继续”改接“检查用量”。要接的端口在“工具循环”组里，先替您展开了。', go: 'kernel', wire: [{ kind: 'history.read', port: 'next' }] },
         { id: 'wire-under', text: '没超过，照常叫她', hint: '“检查用量”的“没超过”→“LLM Call”。', go: 'kernel', wire: [{ kind: 'context.check', port: 'under' }] },
-        { id: 'wire-over', text: '超过，先写便签', hint: '“检查用量”的“超过”→“LLM Call · 压缩”。', go: 'kernel', wire: [{ kind: 'context.check', port: 'over' }] },
-        { id: 'wire-update', text: '便签写好，重新开工', hint: '“更新上下文”的“继续”→“循环历史 · 存入历史上下文”。', go: 'kernel', wire: [{ node: 'compact-update', port: 'next' }] },
+        { id: 'wire-over', text: '超过，先写便签', hint: '“检查用量”的“超过”→“划分历史”。', go: 'kernel', wire: [{ kind: 'context.check', port: 'over' }] },
+        { id: 'wire-update', text: '摘要换上了，接着转', hint: '“换上摘要”的“继续”→“循环历史 · 存入新增上下文”，接着转下一圈。', go: 'kernel', wire: [{ node: 'compact-update', port: 'next' }] },
         { id: 'reread', text: '用示例文字让她把十三份重读一遍，核对原文', hint: '摘要里没有细节，只好把资料再查一遍。这就是压缩的代价。看“最近一次运行，每次递给她多少”。', go: 'sessions', help: RUN, trouble: '一直没有自动压缩？看“上下文”里离阈值还差多少，差一点就到“接线”把“自动压缩阈值”调低一些。', done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => began(archive, report.runId, RAIN_NIGHT_INPUTS.reread)); } },
         {
           id: 'compare', text: '点“对照”，看任务 2 那次', hint: '同样是顺着读：那次读到一半放不下，停了；这次快满时她自己收了桌子。', go: 'sessions', look: 'compare',

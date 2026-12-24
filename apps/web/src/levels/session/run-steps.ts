@@ -64,7 +64,7 @@ export function runSteps(archive: SessionArchive, runId: string, windowTokens: n
   for (const record of records) {
     const found = summaries.findIndex(contents => contents.some(content => content.includes(record.summary))), callId = found >= 0 ? steps.filter(step => step.kind === 'call')[found]!.callId : null;
     const at = callId ? steps.findIndex(step => step.callId === callId) : stopped && steps.at(-1)?.kind === 'call' && (steps.at(-1) as RunCallStep).over ? steps.length - 1 : steps.length;
-    // 压缩之前那次调用请求的工具结果：压缩完上下文重新拼过，后一次调用的末尾看不到它们了，记在这一行。
+    // 压缩之前那次调用请求的工具结果：没留在近期内容里的，后一次调用的末尾看不到了，记在这一行；留着的就算在后一次调用上。
     const previous = steps.slice(0, at).findLast(step => step.kind === 'call'), next = steps[at];
     const readUrls = previous && !(next?.kind === 'call' && !next.over && next.readUrls.length) ? urlsIn(archive.history.groups.find(group => group.runId === runId && group.callId === previous.callId)?.messages ?? []) : [];
     if (next?.kind === 'call' && next.over && readUrls.length) steps[at] = { ...next, readUrls: [] };

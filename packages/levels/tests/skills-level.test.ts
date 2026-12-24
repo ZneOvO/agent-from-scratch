@@ -27,7 +27,7 @@ const compiles = (solution: SolutionSpec, round: number) => compile(solution, sk
 
 describe('第七关的接线', () => {
   it('第 1 轮放上“Skill 清单”：只给数据，不上执行线，留两条数据线', () => {
-    const before = passed(), solution = advanceSkillsSolution(before, 1), messages = flow(solution).nodes.find(item => item.kind === 'messages.build' && item.id !== 'compact-messages')!;
+    const before = passed(), solution = advanceSkillsSolution(before, 1), messages = flow(solution).nodes.find(item => item.kind === 'messages.build')!;
     expect(node(solution, SKILL_LIST_NODE)).toMatchObject({ kind: 'skills.list', inputs: {} });
     expect(flow(solution).edges).toEqual(flow(before).edges);
     expect(pending(solution).sort()).toEqual([`${messages.id}.system`, `${SKILL_LIST_NODE}.system`].sort());

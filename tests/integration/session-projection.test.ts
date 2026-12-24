@@ -35,8 +35,8 @@ describe('verified Canvas projection to session teaching', () => {
     const projected = await h.service.compile(h.sessionId, h.request('build-loop', { kind: 'case', taskSetVersion: '11.0.0', caseId: 'loop-chain-three' })); if (!projected.ok) throw Error(JSON.stringify(projected));
     const passed = ([2, 3, 4, 5] as SessionRound[]).reduce((source, round) => sessionRoundReference(source, round), importBuildLoopExecution(projected.solution));
     const build = (solution: typeof passed) => { const result = compile(solution, compactionDefinition.rules(5, 6, solution), createCapabilityRegistry(), { fixedInput: compactionDefinition.fixedInput('notice', '任务', 6) }); if (!result.ok) throw Error(JSON.stringify(result.diagnostics)); return result; };
-    const half = build(compactionAdvance(passed, 2)); expect(half.program.groups).toBeUndefined(); expect(half.diagnostics.map(item => item.code)).toEqual(['MISSING_INPUT', 'MISSING_INPUT', 'MISSING_INPUT']);
-    for (const round of [2, 4]) { const result = build(compactionReference(passed, round)); expect(result.diagnostics).toEqual([]); expect(result.program.groups).toMatchObject([{ entryNodeId: 'compact-prompt', exitNodeId: 'compact-update' }]); }
+    const half = build(compactionAdvance(passed, 2)); expect(half.program.groups).toBeUndefined(); expect(half.diagnostics.map(item => item.code).sort()).toEqual(['GROUP_OLD_CONTENT', 'MISSING_INPUT', 'MISSING_INPUT', 'MISSING_INPUT']);
+    for (const round of [2, 4]) { const result = build(compactionReference(passed, round)); expect(result.diagnostics).toEqual([]); expect(result.program.groups).toMatchObject([{ entryNodeId: 'compact-split', exitNodeId: 'compact-update' }]); }
   });
   it('keeps an earlier legal extra judgment intact and rejects an ambiguous return without mutating the source', async () => {
     const projected = await h.service.compile(h.sessionId, h.request('build-loop', { kind: 'case', taskSetVersion: '11.0.0', caseId: 'loop-chain-three' }));

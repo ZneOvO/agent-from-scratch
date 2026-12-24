@@ -21,7 +21,7 @@ import { afternoonSaid, checksTrouble, morningSaid, rehearsalSaid } from './reco
 
 const HOME = ANNIVERSARY_SETS.home, OLD_STREET = ANNIVERSARY_SETS['old-street'];
 const MORNING_CHECKS = [1, 2], AFTERNOON_CHECKS = [3, 4, 5, 6, 7, 8];
-const MAIN_SYSTEM = { kind: 'messages.build', except: ['compact-messages'], port: 'system' } as const;
+const MAIN_SYSTEM = { kind: 'messages.build', port: 'system' } as const;
 
 const practice = (now: SessionGuideNow): readonly PracticeRecord[] => now.anniversary?.practice ?? [];
 const rehearsals = (now: SessionGuideNow): readonly RehearsalRecord[] => now.anniversary?.rehearsals ?? [];
