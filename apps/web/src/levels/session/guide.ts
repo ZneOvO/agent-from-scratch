@@ -11,8 +11,9 @@ import { problemStates } from '../guide/problems';
 import type { GuideProblem, ProblemState } from '../guide/problems';
 import type { Trial } from '../guide/trials';
 import { connected } from './wiring-help';
+import { provenContextSteps } from '../../../../../packages/levels/src/context-results';
 import { provenSteps } from '../../../../../packages/levels/src/session-results';
-import type { SessionConnect } from './wiring-help';
+import type { SessionConnect, WiringStep } from './wiring-help';
 
 /** 会话关的几页。去掉了“课程”页，它的内容进了引导和随手查。 */
 export type SessionPage = 'kernel' | 'skills' | 'memory' | 'project' | 'permissions' | 'helpers' | 'sessions' | 'delivery' | 'questions';
@@ -101,6 +102,8 @@ export interface SessionGuideNow {
   readonly anniversary?: SessionAnniversaryNow | null;
   /** 接线页（或画布）上合好的组，只在画面上，不在方案里。不写就是还没有组。 */
   readonly groups?: readonly EditorGroup[];
+  /** 从前一关带进来时就接好的几步（workspace/session-start 记的）。不写就当全接好过。 */
+  readonly carried?: readonly string[];
 }
 export interface SessionAnniversaryNow {
   readonly practice: readonly PracticeRecord[];
@@ -145,8 +148,9 @@ export interface SessionGuideStep {
   /**
    * 先照现在的样子跑一次：不核对，跑出什么都算做到，可以跳过，跑过或跳过就打勾，记下来留给后面对照。
    * key 是记在谁名下；letter 是这次“示例文字”填的那封，不写就是后端这一轮给的；topic 是要在哪个主题的会话上跑（第五关的 A），不写哪个都行。
+   * only 写了 overflow 的，只认因为超出窗口停下的那次，正常跑完不算，也不能跳过（第六关任务 2：要先看见放不下）。
    */
-  readonly trial?: { readonly key: string; readonly letter?: string; readonly topic?: string };
+  readonly trial?: { readonly key: string; readonly letter?: string; readonly topic?: string; readonly only?: 'overflow' };
   /** 别的可以跳过的步骤。 */
   readonly skippable?: true;
   /**
@@ -226,8 +230,12 @@ export const practisedIn = (now: SessionGuideNow, round: number, archive: Sessio
 export function wiredWell(now: Pick<SessionGuideNow, 'solution' | 'archives'>, connect: SessionConnect): boolean {
   if (connected(now.solution, connect)) return true;
   if (!now.solution || connect === 'loop') return false;
-  const proven = provenSteps(now.solution, now.archives);
+  const proven = new Set<WiringStep>([...provenSteps(now.solution, now.archives), ...provenContextSteps(now.solution, now.archives)]);
   return (typeof connect === 'string' ? [connect] : connect).every(step => proven.has(step) || connected(now.solution, step));
+}
+/** 前一关接好、带进来的几步，现在断了。带进来时规则就认不出的不算断：那种接法在前一关真的跑通过。 */
+export function carriedBroken(now: Pick<SessionGuideNow, 'solution' | 'archives' | 'carried'>, connect: SessionConnect): boolean {
+  return !wiredWell(now, connect) && (!now.carried || (typeof connect === 'string' ? [connect] : connect).every(step => now.carried!.includes(step)));
 }
 /** 每个主题都有一个会话把这一轮做过（第五关要 A、B 都做过）。 */
 export function practisedByAll(now: SessionGuideNow, round: number): boolean {

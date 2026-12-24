@@ -137,12 +137,12 @@ function Stuck({ loose, missing, next, lit, light, locate }: StuckWiring) {
   </div>;
 }
 function StepNow({ step, hint, trouble, ...p }: SessionGuideRailProps & { step: SessionGuideStep; hint: string; trouble: string | null }) {
-  const named = useNamed(), skippable = Boolean(step.trial || step.skippable);
+  const named = useNamed(), skippable = Boolean(step.trial && !step.trial.only || step.skippable);
   const go = step.go && step.go !== p.page ? step.go : null, compare = step.look === 'compare', finish = step.id === 'finish' && p.view.number === p.level.tasks.length;
   const sight = step.look && p.views?.[step.look] && p.openView ? step.look : null;
   return <>
     {hint && <p>{named(hint)}</p>}
-    {step.trial && <p className="session-guide-free">这一次不核对，跑出什么样都行。</p>}
+    {step.trial && !step.trial.only && <p className="session-guide-free">这一次不核对，跑出什么样都行。</p>}
     {(trouble || p.stuck) && <details><summary>卡住了</summary>{trouble && <p>{named(trouble)}</p>}{p.stuck && <Stuck {...p.stuck} />}</details>}
     {step.more && <details><summary>{step.more[0]}</summary><p>{named(step.more[1])}</p></details>}
     {(go || compare || finish || sight || skippable || p.help) && <div className="guide-step-actions">

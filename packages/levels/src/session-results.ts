@@ -4,7 +4,7 @@ import type { FlowSpec, RunReport, SessionArchive, SessionMessageGroup, Solution
 import { isDataOnlyKind } from '../../capabilities/src';
 import { withoutSpares } from '../../authoring/src';
 import { runSolution } from './session-level';
-import { SESSION_CARDS, SESSION_STEPS, sessionSteps } from './session-roles';
+import { CONTEXT_CARDS, SESSION_CARDS, SESSION_STEPS, sessionSteps } from './session-roles';
 import type { SessionStep } from './session-roles';
 
 /** 一次正常跑完的运行，留下了什么。 */
@@ -73,8 +73,15 @@ export function practisedByResult(round: 2 | 3 | 4 | 5, steps: readonly SessionS
 /** 接线的样子：做事的几块怎么连、收什么。模型连接、系统提示这些不算。 */
 const shape = (flow: FlowSpec) => JSON.stringify([flow.nodes.filter(node => !isDataOnlyKind(node.kind)).map(node => [node.id, node.kind, Object.entries(node.inputs).sort(([a], [b]) => a < b ? -1 : 1)]).sort(([a], [b]) => a! < b! ? -1 : 1), flow.edges.map(edge => `${edge.from} ${edge.exit} ${edge.to}`).sort()]);
 const history = (flow: FlowSpec) => JSON.stringify(flow.nodes.filter(node => node.kind === 'messages.build').map(node => node.inputs.history ?? null));
+/** 拿出来没接的不算在接线里。 */
+const wiredFlow = (solution: SolutionSpec) => withoutSpares(solution, [...SESSION_CARDS, ...CONTEXT_CARDS]).agents[0]!.flow;
+/** 现在这样接，以前正常跑完过的几次。 */
+export function runsWiredLike(solution: SolutionSpec, archives: readonly SessionArchive[]): { archive: SessionArchive; report: RunReport }[] {
+  const now = shape(wiredFlow(solution));
+  return archives.flatMap(archive => archive.reports.flatMap(report => { const used = report.status === 'completed' ? configurationOf(archive, report) : null; return used && shape(used.solution.agents[0]!.flow) === now ? [{ archive, report }] : []; }));
+}
 /** 现在这样接，以前真的跑出过效果的几步。规则认不出的接法，靠它打勾。 */
 export function provenSteps(solution: SolutionSpec, archives: readonly SessionArchive[]): ReadonlySet<SessionStep> {
-  const flow = withoutSpares(solution, SESSION_CARDS).agents[0]!.flow, now = shape(flow), past = history(flow);
+  const flow = wiredFlow(solution), now = shape(flow), past = history(flow);
   return new Set(allFacts(archives).flatMap(run => { const used = run.solution.agents[0]!.flow, same = shape(used) === now; return [...run.proven].filter(step => step === 'load' ? history(used) === past : same); }));
 }

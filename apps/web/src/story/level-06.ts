@@ -10,7 +10,7 @@ export const levelSixReactions = {
   'level-06/compacting': { text: '我把这些写成一页便签。原信您那边都还留着。', state: 'tidy' },
   'level-06/compacted': { text: '桌子空了。细节得再查一遍资料。', state: 'happy' },
   'level-06/short-summary': { text: '好短！……我是不是忘了谁的嘱咐？……我读到哪儿了？', state: 'confused' },
-  'level-06/reread': { text: '又借了一遍。上次要是多记一句就好了。', state: 'work' },
+  'level-06/reread': { text: '又查了一遍。上次要是多记一句就好了。', state: 'work' },
   'level-06/watching': { text: '每回都等您喊我收桌子，太慢了。读到一半没人喊，我又得停。', state: 'confused' },
   'level-06/auto-compact': { text: '快满了，我先收一下桌子，马上接着读。', state: 'tidy' },
   'level-06/auto-compacted': { text: '收好了。便签上写着读到第几份，我接着来。', state: 'work' },

@@ -15,6 +15,10 @@ export const SESSION_COMPONENTS: readonly TeachingComponent[] = [
   card('session.load', '载入会话', [port('history', 'output', 'messages')]),
   card('session.readSupplements', '读取补充', [port('supplements', 'output', 'supplements'), port('enter', 'input', 'control'), port('take', 'output', 'control'), port('empty', 'output', 'control')]),
   card('session.nextTask', '检查下一任务', [port('response', 'input', 'response', true), port('enter', 'input', 'control'), port('task', 'output', 'control'), port('empty', 'output', 'control')]),
+  // 第六关的三样。“检查用量”看的是循环自己记下的用量，那个口不画。
+  card('context.check', '检查用量', [port('enter', 'input', 'control'), port('under', 'output', 'control'), port('over', 'output', 'control')]),
+  card('context.split', '划分历史', [port('old', 'output', 'messages'), port('recent', 'output', 'messages'), port('enter', 'input', 'control'), port('next', 'output', 'control')]),
+  card('context.update', '换上摘要', [port('summary', 'input', 'text', true), port('recent', 'input', 'messages', true), port('enter', 'input', 'control'), port('next', 'output', 'control')]),
 ];
 const Empty = z.strictObject({});
 export const SessionControlConfig = z.strictObject({ flow: FlowSpecSchema, resultNodeId: IdSchema }).superRefine((config, ctx) => {

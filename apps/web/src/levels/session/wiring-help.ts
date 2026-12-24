@@ -4,17 +4,24 @@
 import type { CanvasGraph, DraftSolution, SolutionSpec } from '@agent-learning/contracts';
 import { carriedLoop, finishSessionStep, sessionSteps } from '../../../../../packages/levels/src/session-roles';
 import type { SessionStep } from '../../../../../packages/levels/src/session-roles';
+import { applyContextStep, contextSteps, CONTEXT_STEPS } from '../../../../../packages/levels/src/context-roles';
+import type { ContextStep } from '../../../../../packages/levels/src/context-roles';
+import { isContextCard } from '../../../../../packages/levels/src/context-management';
 import { foldSession, unfoldSession, wireId } from '../../editor/session-canvas/fold';
 import type { HintEnd } from '../../editor/sharedcanvas/TeachingCanvas';
 
-/** 接线的一步接出什么：六步里的一步，或者一轮里的几步；loop 是第四关带来的那一圈。 */
-export type SessionConnect = SessionStep | 'loop' | readonly SessionStep[];
+/** 接线的一步：第五关六步里的一步，第六关三步里的一步。 */
+export type WiringStep = SessionStep | ContextStep;
+/** 接线的一步接出什么：一步，或者一轮里的几步；loop 是第四关带来的那一圈。 */
+export type SessionConnect = WiringStep | 'loop' | readonly WiringStep[];
+export const isContextStep = (step: WiringStep): step is ContextStep => (CONTEXT_STEPS as readonly string[]).includes(step);
+const finishStep = (solution: SolutionSpec, step: WiringStep): SolutionSpec => isContextStep(step) ? applyContextStep(solution, step) : finishSessionStep(solution, step);
 const flowOf = (solution: DraftSolution | SolutionSpec) => (solution as SolutionSpec).agents[0]!.flow;
 /** 效果接出来没有。 */
 export function connected(solution: SolutionSpec | null, connect: SessionConnect): boolean {
   if (!solution) return false;
   if (connect === 'loop') return carriedLoop(flowOf(solution));
-  const done = sessionSteps(flowOf(solution)); return (typeof connect === 'string' ? [connect] : connect).every(step => done[step]);
+  const done = { ...sessionSteps(flowOf(solution)), ...contextSteps(flowOf(solution)) }; return (typeof connect === 'string' ? [connect] : connect).every(step => done[step]);
 }
 /** 把第四关的那一圈接回去：断了的执行线先照第四关补上；还不行，就把执行线都照第四关摆，再把自己接好过的几步接回来。 */
 function mendLoop(solution: SolutionSpec, before: CanvasGraph): SolutionSpec {
@@ -22,13 +29,17 @@ function mendLoop(solution: SolutionSpec, before: CanvasGraph): SolutionSpec {
   const taken = new Set(now.edges.filter(edge => edge.kind === 'control').map(exit)), usable = old.filter(edge => ids.has(edge.from.nodeId) && ids.has(edge.to.nodeId)).map(edge => ({ ...edge, id: wireId(edge.kind, edge.from, edge.to) }));
   const patched = unfoldSession(solution, { ...now, edges: [...now.edges, ...usable.filter(edge => !taken.has(exit(edge)))] }) as SolutionSpec;
   if (carriedLoop(flowOf(patched))) return patched;
-  const done = (Object.entries(sessionSteps(flowOf(patched))) as [SessionStep, boolean][]).filter(([, ok]) => ok).map(([step]) => step);
-  return done.reduce(finishSessionStep, unfoldSession(solution, { ...now, edges: [...now.edges.filter(edge => edge.kind === 'data'), ...usable] }) as SolutionSpec);
+  // 写摘要的那一串这一刻认不认得出，和那一圈断没断没关系；“检查用量”放在哪要看那一圈，断着的时候看卡在不在。
+  const flow = flowOf(solution), kinds = new Set(flow.nodes.map(node => node.kind)), context = contextSteps(flow);
+  const done: WiringStep[] = [...(Object.entries(sessionSteps(flowOf(patched))) as [SessionStep, boolean][]).filter(([, ok]) => ok).map(([step]) => step),
+    ...(context.summary ? ['summary' as const] : []), ...(kinds.has('context.check') ? ['check' as const] : []),
+    ...(context.summary && kinds.has('context.check') && flow.edges.some(edge => edge.exit === 'over' && flow.nodes.find(node => node.id === edge.to)?.kind === 'context.split') ? ['compact' as const] : [])];
+  return done.reduce(finishStep, unfoldSession(solution, { ...now, edges: [...now.edges.filter(edge => edge.kind === 'data'), ...usable] }) as SolutionSpec);
 }
 /** 这一步接好以后的方案。先用学习者已经拿的，没有才放新的。before 是第四关那张画布，修那一圈要照它。 */
 export function finished(solution: SolutionSpec, connect: SessionConnect, before?: CanvasGraph): SolutionSpec {
   if (connect === 'loop') return before ? mendLoop(solution, before) : solution;
-  return (typeof connect === 'string' ? [connect] : connect).reduce(finishSessionStep, solution);
+  return (typeof connect === 'string' ? [connect] : connect).reduce(finishStep, solution);
 }
 
 export interface WiringGap {
@@ -44,15 +55,20 @@ const NEEDED: Readonly<Record<string, { readonly into: readonly string[]; readon
   'session.save': { into: ['enter', 'response'], out: ['next'] }, 'session.load': { into: [], out: ['history'] },
   'session.readSupplements': { into: ['enter'], out: ['take', 'empty', 'supplements'] }, 'round.append': { into: ['enter', 'content'], out: ['next'] },
   'session.nextTask': { into: ['enter', 'response'], out: ['task', 'empty'] },
+  // 写摘要的那一串先单独放着：头一张的“进入”、最后一张的“下一步”，接进循环那一步才要。
+  'context.split': { into: [], out: ['next', 'old', 'recent'] }, 'context.update': { into: ['enter', 'summary', 'recent'], out: [] },
+  'context.check': { into: ['enter'], out: ['under', 'over'] },
 };
+/** 学习者自己拿的那张 LLM Call：两头都要接。带来的那张不列，它的线是第四关的。 */
+const OWN_CALL = { into: ['enter', 'messages'], out: ['next', 'text'] };
 /** 这一步还差什么。认不出那一圈、算不出该怎么接，是 null。 */
 export function wiringGap(solution: SolutionSpec, connect: SessionConnect, before?: CanvasGraph): WiringGap | null {
   const now = foldSession(solution), has = (node: string, port: string, side: 'from' | 'to') => now.edges.some(edge => edge[side].nodeId === node && edge[side].port === port);
-  const loose = now.nodes.flatMap(node => { const need = NEEDED[node.kind], ports = need ? [...need.into.filter(port => !has(node.id, port, 'to')), ...need.out.filter(port => !has(node.id, port, 'from'))] : []; return ports.length ? [{ nodeId: node.id, kind: node.kind, ports }] : []; });
-  let goal: CanvasGraph; try { goal = foldSession(finished(solution, connect, before)); } catch { return null; }
+  const loose = now.nodes.flatMap(node => { const need = node.kind === 'llm.call' ? flowOf(solution).nodes.some(item => item.id === node.id && isContextCard(flowOf(solution), item)) ? OWN_CALL : undefined : NEEDED[node.kind], ports = need ? [...need.into.filter(port => !has(node.id, port, 'to')), ...need.out.filter(port => !has(node.id, port, 'from'))] : []; return ports.length ? [{ nodeId: node.id, kind: node.kind, ports }] : []; });
+  let goal: CanvasGraph, whole: SolutionSpec; try { whole = finished(solution, connect, before); goal = foldSession(whole); } catch { return null; }
   const kindOf = new Map(goal.nodes.map(node => [node.id, node.kind])), here = new Set(now.nodes.map(node => node.id)), done = new Set(now.edges.map(edge => wireId(edge.kind, edge.from, edge.to)));
   // 先让执行线经过这张卡，再接它要的数据，最后接它往哪走。
-  const own = new Set([...loose.map(item => item.nodeId), ...goal.nodes.filter(node => node.kind.startsWith('session.')).map(node => node.id)]), turn = (edge: CanvasGraph['edges'][number]) => edge.kind === 'data' ? 1 : own.has(edge.to.nodeId) ? 0 : 2;
+  const own = new Set([...loose.map(item => item.nodeId), ...flowOf(whole).nodes.filter(node => node.kind.startsWith('session.') || isContextCard(flowOf(whole), node)).map(node => node.id)]), turn = (edge: CanvasGraph['edges'][number]) => edge.kind === 'data' ? 1 : own.has(edge.to.nodeId) ? 0 : 2;
   const wire = [...goal.edges].sort((left, right) => turn(left) - turn(right)).find(edge => !done.has(wireId(edge.kind, edge.from, edge.to)) && here.has(edge.from.nodeId) && here.has(edge.to.nodeId));
   const end = ({ nodeId, port }: CanvasGraph['edges'][number]['from']): HintEnd => ({ kind: kindOf.get(nodeId)!, port, nodeId });
   return { loose, missing: [...new Set(goal.nodes.filter(node => !here.has(node.id)).map(node => node.kind))], next: wire ? { from: end(wire.from), to: end(wire.to) } : null };

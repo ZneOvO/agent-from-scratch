@@ -24,7 +24,8 @@ export function findSessionLoop(flow: FlowSpec): SessionLoop | null {
   const reader = only('history.read'), execute = only('tools.execute'), finish = only('finish'), round = only('round.context');
   if (!reader || !execute || !finish || !round) return null;
   const again = `${reader}/update`, start = `${reader}/init`, first = inputOf(flow, start, 'value');
-  const call = flow.nodes.find(node => node.kind === 'llm.call' && comesFrom(node.inputs.messages, reader))?.id;
+  // 写摘要那张接错了，也可能读循环历史：认工具请求给了 Tool Use 的那一张。
+  const call = flow.nodes.find(node => node.kind === 'llm.call' && comesFrom(node.inputs.messages, reader) && comesFrom(inputOf(flow, execute, 'toolRequests'), node.id))?.id;
   if (!call || first?.kind !== 'output' || !comesFrom(inputOf(flow, execute, 'toolRequests'), call) || !comesFrom(inputOf(flow, again, 'value'), round)) return null;
   // 第四关可以多放一个判断。认的是“有请求”直直通到 Tool Use 的那一个。
   const reachesTool = (from: string | undefined): boolean => {
@@ -112,8 +113,13 @@ export function sessionSteps(flow: FlowSpec): Record<SessionStep, boolean> {
 export const SESSION_CARDS: readonly string[] = ['session.save', 'session.load', 'session.readSupplements', 'session.nextTask', 'round.append'];
 /** 第六关起多出来的几种。写摘要用的那张 LLM Call 也是自己拿的，和主流程那张不是一张。 */
 export const CONTEXT_CARDS: readonly string[] = ['context.check', 'context.split', 'context.update', 'llm.call'];
-/** 学习者自己拿的卡。LLM Call 有两张：主流程那张读循环历史、接着工具定义，不算。 */
-export const isOwnCard = (flow: Pick<FlowSpec, 'nodes'>, node: NodeSpec): boolean => SESSION_CARDS.includes(node.kind) || CONTEXT_CARDS.includes(node.kind) && (node.kind !== 'llm.call' || !node.inputs.tools && !flow.nodes.some(item => item.kind === 'history.read' && comesFrom(node.inputs.messages, item.id)));
+/** 主流程那张 LLM Call：工具请求给了 Tool Use 的那一张。Tool Use 还没接的，看谁接着工具定义、读着循环历史。 */
+const mainCall = (flow: Pick<FlowSpec, 'nodes'>, node: NodeSpec): boolean => {
+  const requests = flow.nodes.find(item => item.kind === 'tools.execute')?.inputs.toolRequests;
+  return requests?.kind === 'output' ? requests.nodeId === node.id : !!node.inputs.tools || flow.nodes.some(item => item.kind === 'history.read' && comesFrom(node.inputs.messages, item.id));
+};
+/** 学习者自己拿的卡。LLM Call 有两张：主流程那张不算；写摘要那张接错了，读的是循环历史，也还是自己拿的。 */
+export const isOwnCard = (flow: Pick<FlowSpec, 'nodes'>, node: NodeSpec): boolean => SESSION_CARDS.includes(node.kind) || CONTEXT_CARDS.includes(node.kind) && (node.kind !== 'llm.call' || !mainCall(flow, node));
 /**
  * 排成固定的先后：线照从哪来排，能拿的几种卡放最后、照编号排。拆了再接回去、撤销回来，还是同一份方案，做好的作品不会因此算成“旧方案做的”。
  * 直接改传进来的那份。
@@ -128,6 +134,12 @@ export function orderCards(flow: FlowSpec): void {
  * 一张刚拿出来的卡，还没接线。“更新本轮上下文”加进哪一份状态，照画布上那张“本轮新增上下文”写；“换上摘要”改哪一份，照循环历史写。学习者都不用填。
  * 新的 LLM Call 用主流程那张的模型和回复上限，不给工具。
  */
+/** 删了又撤销回来的卡，设置还是原来的。只有这几种双击能改设置；从组件箱新拿的没带设置，用默认的。 */
+const WITH_SETTINGS: readonly string[] = ['context.split', 'context.check', 'llm.call'];
+export function restoredCard(flow: Pick<FlowSpec, 'nodes'>, kind: string, id: string, config: NodeSpec['config']): NodeSpec {
+  const card = newSessionCard(flow, kind, id);
+  return WITH_SETTINGS.includes(kind) && Object.keys(card.config).every(key => key in config) ? { ...card, config: structuredClone(config) } : card;
+}
 export function newSessionCard(flow: Pick<FlowSpec, 'nodes'>, kind: string, id: string): NodeSpec {
   if (![...SESSION_CARDS, ...CONTEXT_CARDS].includes(kind)) throw new Error(`会话关的组件箱里没有 ${kind}。`);
   const card = (config: NodeSpec['config'], version = '1.0.0'): NodeSpec => ({ id, kind, version, config, inputs: {} });

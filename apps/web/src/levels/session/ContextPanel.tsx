@@ -1,5 +1,5 @@
 // 会话页右边的上下文：教学窗口、现在用了多少、压缩、撤销、试两种设置。只有开了教学窗口的关卡才有。
-// 数字和“下一次叫她之前会不会先收桌子”都来自 controller.contextStatus()，和运行时用的是同一套规则。
+// 数字和“下一次叫她之前会不会先压缩”都来自 controller.contextStatus()，和运行时用的是同一套规则。
 // “最近一次运行，每次递给她多少”照存下的运行记录列：每次叫模型用了多少、半路在哪里压缩过。
 import { useMemo, useState } from 'react';
 import type { CompactionRecord, SessionArchive } from '@agent-learning/contracts';
@@ -48,7 +48,7 @@ export function ContextPanel({ archive, calls, status, attempt, lesson, round, d
   if (empty && calls.length === 0) return <p className="session-side-empty">还没叫过她。跑一次，这里就写着她手里有什么、各占多少。</p>;
   const actions = <>{round >= lesson.compactFromRound && <div className="context-actions">
       <button className="primary" disabled={disabled || empty} onClick={onCompact}>压缩</button>
-      <button disabled={disabled || !status.canUndo} onClick={onUndo}>撤销这次压缩</button>
+      <button disabled={disabled || !status.canUndo} onClick={onUndo}>撤销</button>
       {round >= lesson.compareRound && <button type="button" data-look-open="trials" onClick={() => setTrying(true)}>试两种设置</button>}
       <HelpTip topic="contextCompact" />
     </div>}
@@ -57,14 +57,14 @@ export function ContextPanel({ archive, calls, status, attempt, lesson, round, d
   return <><ContextView calls={all} window={{ tokens: windowTokens, threshold }} actions={actions} {...(onMove ? { onMove } : {})}>
     {usedTokens !== null && usedTokens > windowTokens && <p className="context-next" data-tone="danger">放不下了：再接着运行，还会超出教学窗口停下来。先压缩。</p>}
     {thinks && <p className="context-note">模型的思考不算在教学窗口里，这里没有列出来。</p>}
-    {threshold && <p className="context-next">{willCompact ? <>下一次叫她之前，<strong>会先收桌子</strong>（上次用了{about || ' '}{formatTokens(usedTokens!)} token，超过阈值 {formatTokens(threshold.tokens)}）</> : remainingTokens !== null ? <><strong>还差{about || ' '}{formatTokens(remainingTokens)} token 到阈值</strong>，下一次叫她之前不用收桌子。</> : usedTokens === null ? <>刚收过桌子，或者还没叫过她：还没有新的用量，下一次叫她之前不用收桌子。</> : <>超过了阈值 {formatTokens(threshold.tokens)}，可是没有旧内容可以收：下一次叫她之前不会收桌子。</>}</p>}
+    {threshold && <p className="context-next">{willCompact ? <>下一次叫她之前，<strong>会先压缩</strong>（上次用了{about || ' '}{formatTokens(usedTokens!)} token，超过阈值 {formatTokens(threshold.tokens)}）</> : remainingTokens !== null ? <><strong>还差{about || ' '}{formatTokens(remainingTokens)} token 到阈值</strong>，下一次叫她之前不用压缩。</> : usedTokens === null ? <>刚压缩过，或者还没叫过她：还没有新的用量，下一次叫她之前不用压缩。</> : <>超过了阈值 {formatTokens(threshold.tokens)}，可是没有旧内容可以压缩：下一次叫她之前不会压缩。</>}</p>}
     {steps.length > 0 && <section className="context-steps" aria-label="最近一次运行，每次递给她多少"><h4>最近一次运行，每次递给她多少<small>单位是 token{demo && '。演示里的数是一个模型的，您的模型会不一样'}</small></h4>
       <ol>{steps.map(step => { const read = step.readUrls.flatMap(url => lesson.readLabel?.(url) ?? []).join(''); return step.kind === 'call'
         ? <li key={step.callId} data-over={step.over}><span>第 {step.number} 次</span><strong>{step.estimated ? '约 ' : ''}{formatTokens(step.tokens)}</strong>{read && <small>读了{read}</small>}{step.over && <small>放不下，停在这里</small>}</li>
-        : <li key={step.callId} data-tidy="true">{read && `读了${read}，`}收桌子：约 {formatTokens(step.before)} → 约 {formatTokens(step.after)}</li>; })}</ol>
+        : <li key={step.callId} data-tidy="true">{read && `读了${read}，`}压缩：约 {formatTokens(step.before)} → 约 {formatTokens(step.after)}</li>; })}</ol>
       {sentence && <p>{sentence}</p>}
     </section>}
-    {compaction && <section className="context-summary" aria-label="现在用的摘要"><p>已整理：约 {formatTokens(compaction.estimatedTokens.before)} → 约 {formatTokens(compaction.estimatedTokens.after)} token。原文还在会话里。</p><SummaryText record={compaction} /></section>}
+    {compaction && <section className="context-summary" aria-label="现在用的摘要"><p>已压缩：约 {formatTokens(compaction.estimatedTokens.before)} → 约 {formatTokens(compaction.estimatedTokens.after)} token。原文还在会话里。</p><SummaryText record={compaction} /></section>}
   </ContextView>
     {trying && <CenterDialog title="试两种设置" className="session-dialog trials-dialog" close={() => setTrying(false)}><CompareTrials archive={archive} status={status} attempt={here} lesson={lesson} disabled={disabled || empty} onTry={onTry} onChoose={onChoose} /></CenterDialog>}</>;
 }
@@ -72,12 +72,12 @@ function SummaryText({ record }: { record: CompactionRecord }) {
   return <details><summary>看摘要</summary>{record.userMessages.length > 0 && <><small>留下的用户原话，{record.userMessages.length} 条</small>{record.userMessages.map((text, index) => <pre key={index} className="detail-text">{text}</pre>)}</>}<small>模型写的摘要</small><pre className="detail-text">{record.summary}</pre></details>;
 }
 
-/** 同一段历史，用两种设置各整理一次，并排看大小和丢了什么。 */
+/** 同一段历史，用两种设置各压缩一次，并排看大小和丢了什么。 */
 function CompareTrials({ archive, status, attempt, lesson, disabled, onTry, onChoose }: { archive: SessionArchive; status: SessionContextStatus; attempt: CompactionAttempt | undefined; lesson: ContextLesson; disabled: boolean; onTry(options: CompactionOptions): void; onChoose(record: CompactionRecord): void }) {
   const [options, setOptions] = useState(() => lesson.trials.map(trial => ({ ...trial.options })));
   const change = (index: number, patch: Partial<CompactionOptions>) => setOptions(previous => previous.map((item, i) => i === index ? { ...item, ...patch } : item));
   return <div className="context-compare" data-look="trials">
-    {status.compaction && status.compaction.trigger !== 'trial' && <p>现在的上下文已经整理过。先点“撤销这次压缩”，让两种设置整理同一段对话。</p>}
+    {status.compaction && status.compaction.trigger !== 'trial' && <p>现在的上下文已经压缩过。先点“撤销”，让两种设置压缩同一段对话。</p>}
     <p>各试一次，比一比大小，再看站长的要求还在不在。试的结果不影响现在的上下文。</p>
     {attempt?.trigger === 'trial' && attempt.status === 'running' && <p role="status">正在试写摘要…</p>}
     {attempt?.trigger === 'trial' && attempt.status === 'failed' && <p role="alert">{attempt.reason?.message ?? '摘要没写成。'}可以再试一次。</p>}
@@ -85,10 +85,10 @@ function CompareTrials({ archive, status, attempt, lesson, disabled, onTry, onCh
       const value = options[index]!, record = status.trials.findLast(item => sameCompactionOptions(compactionOptionsOf(item), value)), chosen = !!record && status.compaction?.compactionId === record.compactionId;
       return <section key={trial.title} aria-label={trial.title} data-chosen={chosen}>
         <h4>{trial.title}</h4>
-        <CompactionFields value={value} disabled={disabled} name={trial.title} onChange={patch => change(index, patch)} />
+        <CompactionFields compact value={value} disabled={disabled} name={trial.title} onChange={patch => change(index, patch)} />
         <button disabled={disabled} onClick={() => onTry(value)}>{record ? '再试一次' : '试一次'}</button>
         {record && <div className="context-trial-result">
-          <p><strong>约 {formatTokens(record.estimatedTokens.after)} token</strong>（整理前约 {formatTokens(record.estimatedTokens.before)}）</p>
+          <p><strong>约 {formatTokens(record.estimatedTokens.after)} token</strong>（压缩前约 {formatTokens(record.estimatedTokens.before)}）</p>
           <ul>{lesson.checklist(applyCompaction(archive.history.groups, record).messages, archive).map(item => <li key={item.label} data-kept={item.kept}><span aria-hidden="true">{item.kept ? '✓' : '✗'}</span> {item.label}{!item.kept && '（丢了）'}</li>)}</ul>
           <SummaryText record={record} />
           <button className={chosen ? '' : 'primary'} disabled={disabled || chosen} onClick={() => onChoose(record)}>{chosen ? '正在用这份' : '用这份'}</button>
@@ -98,24 +98,28 @@ function CompareTrials({ archive, status, attempt, lesson, disabled, onTry, onCh
   </div>;
 }
 
-/** 压缩的三项设置。“接线”页和“试两种设置”共用。 */
-export function CompactionFields({ value, disabled, name, onChange }: { value: CompactionOptions; disabled: boolean; /** 同一页里有几组时，用来区分无障碍名称。 */ name?: string; onChange(patch: Partial<CompactionOptions>): void }) {
+/** 划分历史的三项设置。双击那张卡和“试两种设置”共用。压缩要求那一格压矮：两组并排时，1080 高不用滚就看得到“用这份”。 */
+export function CompactionFields({ value, disabled, name, compact = false, onChange }: { value: CompactionOptions; disabled: boolean; compact?: boolean; /** 同一页里有几组时，用来区分无障碍名称。 */ name?: string; onChange(patch: Partial<CompactionOptions>): void }) {
   const label = (text: string) => name ? `${name}：${text}` : text, most = CONTEXT_BOUNDS.maxKeepRecentTokens;
   return <div className="compaction-fields">
-    <label className="field"><span>压缩要求<HelpTip topic="compactionInstructions" /></span><textarea aria-label={label('压缩要求')} rows={4} maxLength={2000} disabled={disabled} value={value.instructions} onChange={event => onChange({ instructions: event.target.value })} /></label>
-    <label className="field"><span>保留最近多少 token<HelpTip topic="keepRecent" /></span><input type="number" aria-label={label('保留最近多少 token')} min={0} max={most} step={100} disabled={disabled} value={value.keepRecentTokens} onChange={event => { const next = Math.round(Number(event.target.value)); if (Number.isFinite(next)) onChange({ keepRecentTokens: Math.min(most, Math.max(0, next)) }); }} /></label>
-    <label className="compaction-check"><input type="checkbox" aria-label={label('保留用户原话')} disabled={disabled} checked={value.keepUserMessages} onChange={event => onChange({ keepUserMessages: event.target.checked })} />保留用户原话<HelpTip topic="keepUserMessages" /></label>
+    <label className="field"><span>压缩要求<HelpTip topic="compactionInstructions" /></span><textarea aria-label={label('压缩要求')} rows={compact ? 2 : 5} maxLength={2000} disabled={disabled} value={value.instructions} onChange={event => onChange({ instructions: event.target.value })} /></label>
+    <label className="field"><span>近期内容留多少 token<HelpTip topic="keepRecent" /></span><input type="number" aria-label={label('近期内容留多少 token')} min={0} max={most} step={100} disabled={disabled} value={value.keepRecentTokens} onChange={event => { const next = Math.round(Number(event.target.value)); if (Number.isFinite(next)) onChange({ keepRecentTokens: Math.min(most, Math.max(0, next)) }); }} /><small>一份资料大约 1,000。填 0，一段都不留。</small></label>
+    <label className="compaction-check"><input type="checkbox" aria-label={label('留下您说过的原话')} disabled={disabled} checked={value.keepUserMessages} onChange={event => onChange({ keepUserMessages: event.target.checked })} />留下您说过的原话<HelpTip topic="keepUserMessages" /></label><small className="compaction-note">这一次交代她的那句，不管勾没勾都留着。</small>
   </div>;
 }
-/** “接线”页里的压缩设置和阈值。改了就写进方案。 */
+const THRESHOLDS = Array.from({ length: (CONTEXT_BOUNDS.maxThresholdPercent - CONTEXT_BOUNDS.minThresholdPercent) / 5 + 1 }, (_, index) => CONTEXT_BOUNDS.minThresholdPercent + index * 5);
+/** 检查用量的一项设置。windowTokens 是这一关窗口多大，百分之几合多少 token 直接写出来。 */
+export function ThresholdField({ percent, windowTokens, disabled, onChange }: { percent: number; windowTokens: number; disabled: boolean; onChange(percent: number): void }) {
+  return <label className="field"><span>阈值：用到多少就压缩<HelpTip topic="compactionThreshold" /></span><select aria-label="阈值：用到多少就压缩" disabled={disabled} value={percent} onChange={event => onChange(Number(event.target.value))}>{[...new Set([...THRESHOLDS, percent])].sort((a, b) => a - b).map(item => <option key={item} value={item}>窗口的 {item}%，{formatTokens(Math.floor(windowTokens * item / 100))} token</option>)}</select><small>窗口一共 {formatTokens(windowTokens)} token。剩下的那段，要放得下再读一份资料。</small></label>;
+}
+/** 老接线页（第七到第十一关换成画布以前）里的压缩设置和阈值。改了就写进方案。 */
 export function CompactionSettingsForm({ options, threshold, disabled, onSave }: { options: CompactionOptions; threshold: number | null; disabled: boolean; onSave(options: CompactionOptions, threshold: number | null): void }) {
   // 先改在这里，点“保存设置”才写进方案：每次写方案都会锁住页面一下，边打字边写会打断输入。
   const [value, setValue] = useState(options), [percent, setPercent] = useState(threshold);
   const dirty = !sameCompactionOptions(value, options) || percent !== threshold;
-  const steps = Array.from({ length: (CONTEXT_BOUNDS.maxThresholdPercent - CONTEXT_BOUNDS.minThresholdPercent) / 5 + 1 }, (_, index) => CONTEXT_BOUNDS.minThresholdPercent + index * 5);
   return <section className="session-detail" aria-label="压缩设置"><h3>压缩设置</h3>
     <CompactionFields value={value} disabled={disabled} onChange={patch => setValue(previous => ({ ...previous, ...patch }))} />
-    {percent !== null && <label className="field"><span>自动压缩阈值<HelpTip topic="compactionThreshold" /></span><select aria-label="自动压缩阈值" disabled={disabled} value={percent} onChange={event => setPercent(Number(event.target.value))}>{[...new Set([...steps, percent])].sort((a, b) => a - b).map(percent => <option key={percent} value={percent}>教学窗口的 {percent}%</option>)}</select></label>}
+    {percent !== null && <label className="field"><span>自动压缩阈值<HelpTip topic="compactionThreshold" /></span><select aria-label="自动压缩阈值" disabled={disabled} value={percent} onChange={event => setPercent(Number(event.target.value))}>{[...new Set([...THRESHOLDS, percent])].sort((a, b) => a - b).map(percent => <option key={percent} value={percent}>教学窗口的 {percent}%</option>)}</select></label>}
     <button disabled={disabled || !dirty} onClick={() => onSave(value, percent)}>保存设置</button>{dirty && <small> 改了还没保存。</small>}
   </section>;
 }

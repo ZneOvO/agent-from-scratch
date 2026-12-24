@@ -90,9 +90,14 @@ export function sessionRoundReference(source: SolutionSpec, round: SessionRound)
 export const advanceSessionSolution = (previous: SolutionSpec, _round: SessionRound): SolutionSpec => structuredClone(previous);
 /** 能改哪些口。执行线都能接；数据线只有自己拿的那几张能接，加上带来的“历史消息”。 */
 export function sessionRoundScope(solution: SolutionSpec, round: SessionRound): SessionRoundScope {
-  const registry = createCapabilityRegistry(), { nodes } = solution.agents[0]!.flow, opened = sessionOpenedPorts(solution, round), loop = findSessionLoop(solution.agents[0]!.flow);
+  const opened = sessionOpenedPorts(solution, round), loop = findSessionLoop(solution.agents[0]!.flow);
   const brought = (node: NodeSpec) => node.kind === 'round.append' ? [loop?.call, loop?.execute].some(id => { const from = node.inputs.content; return from?.kind === 'output' && from.nodeId === id; }) : !SESSION_CARDS.includes(node.kind);
-  const editablePorts = round === 1 ? [] : nodes.flatMap(node => {
+  return cardScope(solution, brought, round === 1 ? null : opened);
+}
+/** 换了画布的几关共用：执行线都能接；带来的卡，收数据的口只有 opened 里的能改。opened 是 null：这个任务不用接线，一个口都不能动。 */
+export function cardScope(solution: SolutionSpec, brought: (node: NodeSpec) => boolean, opened: readonly { readonly nodeId: string; readonly port: string }[] | null): SessionRoundScope {
+  const registry = createCapabilityRegistry(), { nodes } = solution.agents[0]!.flow;
+  const editablePorts = !opened ? [] : nodes.flatMap(node => {
     const definition = registry.getDefinition(node.kind, node.version)!;
     // 只给数据的组件没有执行端口。
     const control = isDataOnlyKind(node.kind) ? [] : [{ nodeId: node.id, kind: 'entry' as const, port: 'enter' }, ...definition.exits.map(port => ({ nodeId: node.id, kind: 'exit' as const, port }))];

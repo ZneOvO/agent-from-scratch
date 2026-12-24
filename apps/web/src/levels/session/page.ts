@@ -3,7 +3,7 @@
 // 页面的骨架（课程、接线、会话、作品与评测四页）由 SessionWorkspace 统一提供。
 import type { ComponentType } from 'react';
 import type { RunStep } from './run-steps';
-import type { AnniversaryRound, AnniversarySetId, HelperCard, MemoryTool, Message, ProjectDraftId, RoundLock, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
+import type { AnniversaryRound, AnniversarySetId, FlowSpec, HelperCard, MemoryTool, Message, NodeSpec, ProjectDraftId, RoundLock, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
 import type { WorkspaceServices } from '../../WorkspaceApp';
 import type { SessionControl } from '../../local-backend/session-control';
 import type { StartConfiguration } from '../../workspace/session-db';
@@ -186,11 +186,13 @@ export interface SessionLevelPage {
   readonly generalHelp: readonly string[];
   /**
    * 接线页换成前四关那张画布的关（session-canvas-spec.md），一关一个开关；没有的还用老接线页。
+   * owns 说哪几张是这一关自己拿的，不写就照第四关的画布认（只有第五关这样）。
    * from 是带来的组件从哪一关来；shelf 是第几个任务能从组件箱拿哪几种、最多几张；opened 是带来的组件上能改的收数据的口。
    */
   readonly canvas?: {
     readonly from: string;
     shelf(round: number): Readonly<Record<string, number>>;
+    owns?(flow: FlowSpec, node: NodeSpec): boolean;
     opened(solution: SolutionSpec, round: number): readonly { readonly nodeId: string; readonly port: string }[];
   };
   /** 接线页上说明方案从哪来的一句话。 */

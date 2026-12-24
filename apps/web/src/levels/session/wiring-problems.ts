@@ -3,19 +3,26 @@
 import type { Diagnostic, SolutionSpec } from '@agent-learning/contracts';
 import { findSessionLoop, sessionCardRoutes } from '../../../../../packages/levels/src/session-roles';
 import { cardOf } from '../../editor/session-canvas';
+import { isContextCard } from '../../../../../packages/levels/src/context-management';
+import { contextProblems } from './context-problems';
 import { loopDiagnosticText } from '../../editor/loop/names';
 import { portName } from '../../editor/sharedcanvas/visual-model';
 
 export interface WiringProblem { readonly nodeId: string; readonly message: string }
-/** 每一条都算在画布上的哪张卡上、怎么说。 */
-export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Diagnostic[]): WiringProblem[] {
+/** 每一条都算在画布上的哪张卡上、怎么说。compacting：点的是“压缩”，写摘要的那一串还没接进循环也要查。 */
+export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Diagnostic[], compacting = false): WiringProblem[] {
+  // 有几种接法编译查得过，可是跑起来不对（例如“换上摘要”接回了“进入”），所以先查，不等编译报错。
+  const context = contextProblems(solution, compacting); if (context.length) return context;
   const flow = solution.agents[0]!.flow, card = cardOf(solution), loop = findSessionLoop(flow), kindOf = (id: string) => flow.nodes.find(node => node.id === id)?.kind;
   const errors = diagnostics.filter(item => item.severity === 'error' && item.nodeId && kindOf(item.nodeId)), pick = (...codes: string[]) => errors.filter(item => codes.includes(item.code));
+  const told = (items: readonly Diagnostic[]) => items.map(item => ({ nodeId: card(item.nodeId!), message: loopDiagnosticText(item, solution) }));
+  // 写摘要的那一串单独放着时，编译只提醒，不挡主流程；点“压缩”就要它，提醒也算。
+  const reminded = compacting ? diagnostics.filter(item => item.severity === 'warning' && flow.nodes.some(node => node.id === item.nodeId && isContextCard(flow, node))) : [];
+  if (reminded.length) return told(reminded);
   // 没查过、查得过的，一张都不标：没接完不算错。
   if (!errors.length) return [];
-  const told = (items: readonly Diagnostic[]) => items.map(item => ({ nodeId: card(item.nodeId!), message: loopDiagnosticText(item, solution) }));
   // 没接全的：说得最清楚，先补它。
-  const open = pick('MISSING_INPUT', 'EXIT_COVERAGE', 'UNKNOWN_EXIT', 'INPUT_TYPE', 'MODEL_BINDING', 'MODEL_CAPABILITY_REQUIREMENT', 'OUTPUT_REFERENCE', 'CAPABILITY_NOT_ALLOWED');
+  const open = pick('MISSING_INPUT', 'EXIT_COVERAGE', 'UNKNOWN_EXIT', 'INPUT_TYPE', 'MODEL_BINDING', 'MODEL_CAPABILITY_REQUIREMENT', 'OUTPUT_REFERENCE', 'CAPABILITY_NOT_ALLOWED', 'GROUP_ENTRY', 'GROUP_EXIT', 'GROUP_MODEL_CALL', 'GROUP_OLD_CONTENT', 'GROUP_TASK_INPUT');
   if (open.length) return told(open);
   if (loop) {
     // 转回去接错了口：新添的几条没人收走。

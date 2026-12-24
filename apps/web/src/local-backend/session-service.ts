@@ -106,7 +106,7 @@ export function createSessionService(options: SessionServiceOptions) {
       const { result, snapshot, input, profile, adapters } = compiled;
       if (compiled.fingerprint !== configuration.configurationFingerprint) throw new SessionFault('SESSION_SCOPE', 400, 'Configuration fingerprint does not match the trusted compile.');
       const group = selectedInput ? undefined : result.program.groups?.find(item => item.groupId === COMPACTION_GROUP);
-      if (!selectedInput && !group) throw new SessionFault('SESSION_COMPACTION_UNWIRED', 400, '压缩用的组件还没接好，请到“接线”里接好再试。');
+      if (!selectedInput && !group) throw new SessionFault('SESSION_COMPACTION_UNWIRED', 400, '压缩那一串还没接好，请到“接线”里接好再试。');
       const evidence = host.evidence.forSession(principal);
       // 真实宿主的传输层必须是原装的：这样记成 real 的运行，请求确实是发给了真实模型和真实网页库。
       if (host.origin === 'real' && !verifyRealSessionSources({ sessionId: principal, model: adapters.model, tools: adapters.tools, evidenceSource: evidence })) throw new SessionFault('SESSION_EVIDENCE_INVALID');

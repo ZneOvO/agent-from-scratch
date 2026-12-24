@@ -1,6 +1,6 @@
 // 会话关的画布打开时长什么样、哪些是带来的、哪些能动。细案第二节“能动什么”“从第四关带过来”。
 import { CanvasEditorStateSchema, CANVAS_VERSION } from '@agent-learning/contracts';
-import type { CanvasEditorState, CanvasGraph, CapabilityDefinition, DraftSolution, EditorState } from '@agent-learning/contracts';
+import type { CanvasEditorState, CanvasGraph, CapabilityDefinition, DraftSolution, EditorState, FlowSpec, NodeSpec, SolutionSpec } from '@agent-learning/contracts';
 import { isDataOnlyKind, teachingComponent } from '../../../../../packages/capabilities/src';
 import type { QuantityLimits } from '../../../../../packages/capabilities/src';
 import type { Port } from '../loop/adapter';
@@ -11,7 +11,9 @@ import { preservedCanvasFromSession } from '../sharedcanvas/session-adapter';
 import { foldSession } from './fold';
 
 /** 带来的组件：第四关那张画布上有的。没有那张画布（直接点进来的演示、换过方案的），就是组件箱里拿不到的那些，加上收她的话、收工具结果的两张“更新”。 */
-export function broughtCards(solution: DraftSolution, editor: Pick<EditorState, 'fieldValues'>, limits: QuantityLimits): string[] {
+export function broughtCards(solution: DraftSolution, editor: Pick<EditorState, 'fieldValues'>, limits: QuantityLimits, owns?: (flow: FlowSpec, node: NodeSpec) => boolean): string[] {
+  // 第六关起，前一关自己拿的也是带来的：只有这一关的几种算自己拿的。
+  if (owns) { const flow = (solution as SolutionSpec).agents[0]!.flow, own = new Set(flow.nodes.filter(node => owns(flow, node)).map(node => node.id)); return foldSession(solution).nodes.filter(node => !own.has(node.id)).map(node => node.id); }
   const graph = foldSession(solution), before = preservedCanvasFromSession(editor as EditorState)?.graph.nodes.map(node => node.id);
   if (before && graph.nodes.some(node => before.includes(node.id))) return graph.nodes.filter(node => before.includes(node.id)).map(node => node.id);
   const first = new Map<string, string>();

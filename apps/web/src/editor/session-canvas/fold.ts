@@ -9,7 +9,7 @@
 // finish 画成 output。别的一对一。写回只动改过的地方：没改的，换过来再换回去一个字不差。
 import { CANVAS_VERSION } from '@agent-learning/contracts';
 import type { CanvasEdge, CanvasEditorState, CanvasGraph, DraftSolution, EditorGroup, FlowSpec, InputRef, NodeSpec } from '@agent-learning/contracts';
-import { newSessionCard, orderCards } from '../../../../../packages/levels/src/session-roles';
+import { orderCards, restoredCard } from '../../../../../packages/levels/src/session-roles';
 
 type Flow = DraftSolution['agents'][number]['flow'];
 interface End { readonly nodeId: string; readonly port: string }
@@ -66,7 +66,7 @@ export function unfoldSession(solution: DraftSolution, graph: CanvasGraph): Draf
   const hidden = new Set(loops.flatMap(({ init, update, empty }) => [init, update, ...(empty ? [empty] : [])])), kept = new Set(graph.nodes.map(node => node.id));
   const gone = new Set(drawn.nodes.filter(node => !kept.has(node.id)).map(node => node.id));
   flow.nodes = flow.nodes.filter(node => !gone.has(node.id));
-  for (const { id, kind } of graph.nodes) if (!flow.nodes.some(node => node.id === id)) flow.nodes.push(newSessionCard(flow as { nodes: NodeSpec[] }, kind, id));
+  for (const { id, kind, config } of graph.nodes) if (!flow.nodes.some(node => node.id === id)) flow.nodes.push(restoredCard(flow as { nodes: NodeSpec[] }, kind, id, config as NodeSpec['config']));
   /** 画布上的一个口，在方案里是哪一块的哪个口。 */
   const inside = ({ nodeId, port }: End): End => {
     const loop = loops.find(item => item.reader === nodeId);
