@@ -9,7 +9,7 @@ import { DemoApp, createDemoRuntime } from '../src/demo/start';
 import type { DemoRuntime } from '../src/demo/start';
 import { initializeCourseDraft } from '../src/levels/course';
 import { diskLibrary } from './demo-fixture';
-import { announce, browserDoubles, enabled, helpThrough } from './demo-walk';
+import { announce, browserDoubles, helpThrough, press } from './demo-walk';
 import { markStorySeen } from './story-seen';
 
 let runtime: DemoRuntime | undefined;
@@ -25,11 +25,11 @@ async function open(levelId: string, story: RegExp | null) {
   if (story) fireEvent.click(within(await screen.findByRole('dialog', { name: story }, { timeout: 60_000 })).getByRole('button', { name: '跳过' }));
   await waitFor(() => expect(announce()).not.toBe(''), { timeout: 30_000 });
 }
-/** 点得动就马上换过去。机器忙的时候，这次运行可能还差一点才收尾，点了只会说“正在运行”：没换过去就再点一下。 */
-const next = (title: string) => waitFor(async () => { fireEvent.click(await enabled(`下一个任务：${title}`)); expect(announce()).not.toContain('这个任务做完了'); }, { timeout: 60_000, interval: 500 });
+/** 按钮一能点就点：上一次运行刚收尾，“做完了”还没来得及记下，也不能记到新任务头上。 */
+const next = async (title: string) => { await press(`下一个任务：${title}`); await waitFor(() => expect(announce()).not.toContain('这个任务做完了'), { timeout: 30_000 }); };
 /** 替做只打开选作品的窗口，评测还是自己点；收好信才算通关。 */
 async function deliver() {
-  await helpThrough('选择作品并评测'); fireEvent.click(await enabled('帮我做这一步'));
+  await helpThrough('选择作品并评测'); await press('帮我做这一步');
   fireEvent.click(await within(await screen.findByRole('dialog', { name: '选择作品并评测' }, { timeout: 30_000 })).findByRole('button', { name: '开始评测' }));
   await waitFor(() => expect(announce()).not.toContain('选择作品并评测'), { timeout: 30_000 });
   await helpThrough(); expect(document.querySelector('.session-guide')!.textContent).toContain('这一关通关了');

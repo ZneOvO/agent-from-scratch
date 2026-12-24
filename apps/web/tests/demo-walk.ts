@@ -11,7 +11,8 @@ export function browserDoubles() {
   HTMLDialogElement.prototype.close = function () { this.open = false; };
 }
 export const announce = () => document.querySelector('.guide-announce')?.textContent ?? '';
-export const enabled = (name: string) => waitFor(() => { const found = screen.getAllByRole('button', { name })[0]!; expect(found.hasAttribute('disabled')).toBe(false); return found; }, { timeout: 30_000 });
+/** 等到能点就点。查和点在同一下里：分开的话，中间存了一次方案，按钮又灰了，点了没反应。 */
+export const press = (name: string) => waitFor(() => { const found = screen.getAllByRole('button', { name })[0]!; expect(found.hasAttribute('disabled')).toBe(false); fireEvent.click(found); }, { timeout: 30_000 });
 const openView = () => document.querySelector<HTMLElement>('dialog.session-dialog[open]');
 
 /** 点过以后等着：换到下一步了，或者开了一个要看的窗口。要看的步骤得点两下（先翻到那一页，再点“看完了”），所以按钮又能按、过一会儿还没换，就回去再点。 */
@@ -33,7 +34,7 @@ export async function helpThrough(stop?: string): Promise<string[]> {
     if (said.includes('这个任务做完了') || said.includes('这一关通关了') || (stop && said.includes(stop))) return walked;
     if (walked.at(-1) === said) same += 1; else { walked.push(said); same = 0; }
     if (same > 3) throw new Error(`点了“帮我做这一步”，这一步没做完：${said}`);
-    fireEvent.click(await enabled('帮我做这一步')); await moved(said);
+    await press('帮我做这一步'); await moved(said);
     const view = openView(); if (view) { fireEvent.click(within(view).getByRole('button', { name: '关闭' })); await waitFor(() => expect(openView()).toBeNull()); }
   }
   throw new Error('一个任务点了 60 次“帮我做这一步”还没做完');

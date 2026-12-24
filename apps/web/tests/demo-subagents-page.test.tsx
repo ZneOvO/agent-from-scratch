@@ -10,7 +10,7 @@ import { DemoApp, createDemoRuntime } from '../src/demo/start';
 import type { DemoRuntime } from '../src/demo/start';
 import { initializeCourseDraft } from '../src/levels/course';
 import { diskLibrary } from './demo-fixture';
-import { announce, browserDoubles, enabled, helpThrough } from './demo-walk';
+import { announce, browserDoubles, helpThrough, press } from './demo-walk';
 import { markStorySeen } from './story-seen';
 
 let runtime: DemoRuntime | undefined;
@@ -33,7 +33,7 @@ it('第九关演示一打开就停在“项目”页：第一步“到‘项目�
   const story = await screen.findByRole('dialog', { name: /第九关/ }, { timeout: 60_000 }); fireEvent.click(within(story).getByRole('button', { name: '跳过' }));
   expect(screen.getByRole('tab', { name: '项目' }).getAttribute('aria-selected')).toBe('true');
   await waitFor(() => expect(announce()).toContain('到“项目”看看派件程序'), { timeout: 15_000 });
-  fireEvent.click(await enabled('帮我做这一步')); await waitFor(() => expect(announce()).toContain('新建一个会话，用示例文字跑一次'), { timeout: 15_000 });
+  await press('帮我做这一步'); await waitFor(() => expect(announce()).toContain('新建一个会话，用示例文字跑一次'), { timeout: 15_000 });
 }, 90_000);
 
 it('第十关演示：导入和任务 1–3 一路“帮我做这一步”；调回电话次数和再跑是一下，“停止”也只按一下', async () => {
@@ -49,13 +49,13 @@ it('第十关演示：导入和任务 1–3 一路“帮我做这一步”；调
   await waitFor(() => expect(announce()).toContain('打开一本意见簿看看'), { timeout: 30_000 });
   // 导入：她一个人读，读到第三本工作台满了。
   await helpThrough();
-  fireEvent.click(await enabled('下一个任务：招一个帮手')); await helpThrough();
-  fireEvent.click(await enabled('下一个任务：一起派出去')); await helpThrough();
+  await press('下一个任务：招一个帮手'); await helpThrough();
+  await press('下一个任务：一起派出去'); await helpThrough();
   // 任务 3：电话次数调成 1 先跑；“调回 6 再跑”一下做完；停到“停止”那一步。
-  fireEvent.click(await enabled('下一个任务：有人没办成')); await helpThrough('点“停止”');
+  await press('下一个任务：有人没办成'); await helpThrough('点“停止”');
   // 按一下：开始运行，帮手一开始干活就替您点了“停止”。帮手都被停下，这一步打勾。
   const said = announce();
-  fireEvent.click(await enabled('帮我做这一步'));
+  await press('帮我做这一步');
   await waitFor(() => expect(announce()).not.toBe(said), { timeout: 30_000 });
   expect(document.body.textContent).toContain('被停下');
   await helpThrough(); expect(announce()).toContain('这个任务做完了');

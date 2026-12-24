@@ -562,7 +562,12 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     draftRef.current = next; setDraft(next); persist('进度没保存上：可能正在运行，或者别的窗口也在改。请先别关页面。');
     return true;
   };
-  const changeGuide = (change: (progress: SessionGuideProgress) => SessionGuideProgress) => guided ? saveGuide(fields => { Object.assign(fields, withSessionGuide(fields, change(sessionGuideProgress(fields, guided, draftRound(definition, draftRef.current))))); }) : false;
+  /** 记的都是眼前这个任务的事。已经进了下一个任务，晚到一步的“做完了”“看过了”就不记了，免得算到新任务头上。 */
+  const changeGuide = (change: (progress: SessionGuideProgress) => SessionGuideProgress) => {
+    const at = guided && sessionGuideProgress(draftRef.current.editorState.fieldValues, guided, draftRound(definition, draftRef.current));
+    if (!guided || !at || at.task !== guideProgress?.task) return false;
+    return saveGuide(fields => { Object.assign(fields, withSessionGuide(fields, change(at))); });
+  };
   const refused = () => setMessage('正在运行，等这次跑完再点。');
   // 看过了：只记当前这一步要看的那样东西。
   const look = (sight: SessionSight) => { if (guideStep?.look === sight && !guideProgress?.looked.includes(sight)) changeGuide(progress => progress.looked.includes(sight) ? progress : { ...progress, looked: [...progress.looked, sight] }); };
