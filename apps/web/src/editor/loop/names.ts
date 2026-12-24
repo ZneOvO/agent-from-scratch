@@ -91,7 +91,7 @@ export function loopDiagnosticText(d: { code: string; message: string; nodeId?: 
 }
 /** 上下文组件的设置，一句话。别的组件没有这一行。 */
 export function contextSettingText(node: Node): string | null {
-  if (node.kind === 'context.split') return `保留最近 ${String(node.config.keepRecentTokens)} token，${node.config.keepUserMessages ? '保留' : '不保留'}用户原话`;
+  if (node.kind === 'context.split') return `近期内容留 ${String(node.config.keepRecentTokens)} token，${node.config.keepUserMessages ? '留下' : '不留'}用户说过的原话`;
   if (node.kind === 'context.check') return `阈值：教学窗口的 ${String(node.config.thresholdPercent)}%`;
   return null;
 }

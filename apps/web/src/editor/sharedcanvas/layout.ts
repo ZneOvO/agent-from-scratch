@@ -42,6 +42,7 @@ const inSession = (graph: CanvasGraph) => graph.nodes.some(n => isSession(n.kind
 /**
  * 跟着别的卡放、自己不占一列的：“更新本轮上下文”叠在给它东西的那张下面，“本轮新增上下文”放在循环历史下面。
  * 取资料那条路上的“读取补充”叠在它前面那张“保存会话”下面：它后面就转回左边了，不用再占一列。
+ * 第六关自己拿的几张也跟着放，排在最下面：检查用量、划分历史在循环历史下面，写摘要的 LLM Call 在主流程那张下面，换上摘要在 Tool Use 下面。
  * 返回“谁下面跟着哪几张”。还没接线的、画布上没有循环历史的，不跟，和别的卡一样排。
  */
 function followers(graph: CanvasGraph): Map<string, string[]> {
@@ -53,6 +54,9 @@ function followers(graph: CanvasGraph): Map<string, string[]> {
       : n.kind === 'session.readSupplements' && afterTools.has(n.id) ? graph.edges.find(e => e.kind === 'control' && e.to.nodeId === n.id && afterTools.has(e.from.nodeId) && kinds.get(e.from.nodeId) === 'session.save')?.from.nodeId : undefined;
     if (host && graph.nodes.some(item => item.id === host)) under.set(host, [...(under.get(host) ?? []), n.id]);
   }
+  const execute = graph.nodes.find(n => n.kind === 'tools.execute')?.id, main = graph.edges.find(e => e.kind === 'data' && e.to.nodeId === execute && kinds.get(e.from.nodeId) === 'llm.call')?.from.nodeId;
+  const hosts: Readonly<Record<string, string | undefined>> = { 'context.check': home, 'context.split': home, 'llm.call': main, 'context.update': execute };
+  if (home) for (const kind of Object.keys(hosts)) for (const n of graph.nodes) if (n.kind === kind && hosts[kind] && n.id !== main) under.set(hosts[kind], [...(under.get(hosts[kind]) ?? []), n.id]);
   return under;
 }
 /** 排列只看数据线。接回循环历史“新增上下文”的那根属于下一圈，不算。
@@ -108,6 +112,8 @@ export function arrangeCanvas(whole: CanvasGraph, positions: CanvasEditorState['
   const depth = new Map<string, number>();
   for (const id of order) depth.set(id, Math.max(0, ...(into.get(id) ?? []).map(link => depth.get(link.from)! + 1)));
   for (const id of order) { const next = outOf.get(id); if (!into.has(id) && next) depth.set(id, Math.min(...next.map(link => depth.get(link.to)!)) - 1); }
+  // 循环历史下面多了“划分历史”，第二列放不下了：工具定义挪到第一列。
+  const moved = whole.nodes.some(n => n.kind === 'context.split') ? graph.nodes.filter(n => n.kind === 'tools.define').map(n => n.id) : []; for (const id of moved) depth.set(id, 0);
   const box = new Map(canvasBounds(whole, positions, projection).map(b => [b.id, b]));
   const widest = (ids: readonly string[]) => Math.max(0, ...withFollowers(ids).map(id => box.get(id)!.width));
   const columnsOf = (count: number) => Array.from({ length: count }, (_, column) => order.filter(id => Math.min(depth.get(id)!, count - 1) === column).sort((a, b) => depth.get(a)! - depth.get(b)!));
@@ -116,7 +122,7 @@ export function arrangeCanvas(whole: CanvasGraph, positions: CanvasEditorState['
   const spare = () => (maxWidth - columns.reduce((sum, ids) => sum + widest(ids), 0)) / Math.max(1, columns.length - 1);
   if (dense && columns.length > SESSION_COLUMNS) {
     // 列太多，先收最左边：只给隔壁一列东西的源头，叠进那一列。腾出来的一列留给右边，办完以后的几张不用全挤在最后。
-    const left = order.filter(id => depth.get(id) === 0);
+    const left = order.filter(id => depth.get(id) === 0 && !moved.includes(id));
     if (left.every(id => outOf.has(id) && outOf.get(id)!.every(link => depth.get(link.to) === 1))) { for (const id of order) depth.set(id, Math.max(0, depth.get(id)! - 1)); columns = columnsOf(columns.length - 1); }
   }
   while (dense ? columns.length > SESSION_COLUMNS : columns.length > FEWEST_COLUMNS && spare() < TIGHT_GAP) columns = columnsOf(columns.length - 1);

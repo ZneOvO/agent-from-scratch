@@ -4,7 +4,7 @@ import { CanvasEditorStateSchema, CanvasGraphSchema } from '@agent-learning/cont
 import type { CanvasGraph, SolutionSpec } from '@agent-learning/contracts';
 import { solvedBuildLoop, solvedSkeleton } from '../../../../../tests/fixtures/level04/solved';
 import { connectCanvasEdge } from '../../../../../packages/capabilities/src';
-import { lastRound, sessionRoundReference, SESSION_LEVELS } from '../../../../../packages/levels/src';
+import { contextReference, lastRound, sessionRoundReference, SESSION_LEVELS } from '../../../../../packages/levels/src';
 import { cardOf, foldSession, rekeyWires, unfoldGroups, unfoldSession, wireId } from './fold';
 
 const reference = (round: 1 | 2 | 3 | 4 | 5) => sessionRoundReference(solvedBuildLoop(), round), flow = (solution: { agents: SolutionSpec['agents'] }) => solution.agents[0]!.flow;
@@ -72,4 +72,10 @@ it('学习者新拉的线换了编号，拐点和选中跟着换；拔掉的那�
 });
 it('带组去第六关的老接线页：组里的“循环历史”展开成那几块', () => {
   expect(unfoldGroups(reference(5), [{ id: 'g', name: '一圈', nodeIds: ['call', 'history'], collapsed: true }])).toEqual([{ id: 'g', name: '一圈', nodeIds: ['call', 'history/init', 'history/update', 'history/empty', 'history'], collapsed: true }]);
+});
+it('第六关改过的压缩要求和阈值，删了再撤销还是改过的；换上摘要、检查用量新拿一张也写得回去', () => {
+  const solution = contextReference(reference(5), 4), node = flow(solution).nodes.find(item => item.kind === 'context.split')!; node.config = { ...node.config, instructions: '只留要求', keepRecentTokens: 800 };
+  const graph = foldSession(solution), gone = unfoldSession(solution, { ...graph, nodes: graph.nodes.filter(item => item.id !== node.id), edges: graph.edges.filter(edge => edge.from.nodeId !== node.id && edge.to.nodeId !== node.id) }); expect(flow(gone as SolutionSpec).nodes.some(item => item.id === node.id)).toBe(false);
+  expect(flow(unfoldSession(gone, graph) as SolutionSpec).nodes.find(item => item.id === node.id)!.config).toEqual(node.config);
+  for (const kind of ['context.check', 'context.split', 'context.update', 'llm.call']) { const five = reference(5), added = unfoldSession(five, card(foldSession(five), 'mine', kind)); expect(flow(added as SolutionSpec).nodes.find(item => item.id === 'mine')?.kind).toBe(kind); expect(foldSession(added).nodes.filter(item => item.id === 'mine')).toHaveLength(1); }
 });

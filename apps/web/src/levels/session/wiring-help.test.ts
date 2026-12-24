@@ -4,12 +4,20 @@ import type { SolutionSpec } from '@agent-learning/contracts';
 import { fixtureCanvas } from '../../../../../tests/fixtures/canvas';
 import { compileRoundSession, rewire, roundLoopSolution, roundSessionSolution } from '../../../../../tests/fixtures/round/loop';
 import type { Rewire } from '../../../../../tests/fixtures/round/loop';
+import { newSessionCard } from '../../../../../packages/levels/src/session-roles';
+import { CONTEXT_STEPS } from '../../../../../packages/levels/src/context-roles';
 import { connected, finished, wiringGap } from './wiring-help';
 import { wiringProblems } from './wiring-problems';
 
 const card = (id: string, kind: string) => kind === 'round.append' ? { id, kind, version: '2.0.0', config: { key: 'canvas/round/round', operation: 'append' }, inputs: {} } : { id, kind, version: '1.0.0', config: {}, inputs: {} };
 const put = (solution: SolutionSpec, ...cards: [string, string][]) => rewire(solution, ({ flow }) => { flow.nodes.push(...cards.map(([id, kind]) => card(id, kind))); });
 const pair = (gap: ReturnType<typeof wiringGap>) => gap?.next && `${gap.next.from.nodeId}.${gap.next.from.port} → ${gap.next.to.nodeId}.${gap.next.to.port}`;
+
+/** 接上亮着的那一对。 */
+const join = (solution: SolutionSpec, { from, to }: NonNullable<NonNullable<ReturnType<typeof wiringGap>>['next']>) => rewire(solution, ({ to: link, input }) => {
+  if (!['response', 'text', 'toolRequests', 'value', 'messages', 'history', 'old', 'recent', 'supplements', 'result'].includes(from.port)) link(from.nodeId!, from.port, to.nodeId === 'history' ? to.port === 'repeat' ? 'history/update' : 'history/init' : to.nodeId!); else input(to.nodeId!, to.port, { nodeId: from.nodeId!, port: from.port });
+});
+const LOOSE: Record<string, string[]> = { summary: ['context.split.next', 'context.split.old', 'context.split.recent', 'llm.call.enter', 'llm.call.messages', 'llm.call.next', 'llm.call.text', 'context.update.enter', 'context.update.summary', 'context.update.recent'], check: ['context.check.enter', 'context.check.under', 'context.check.over'], compact: ['context.check.over'] };
 
 describe('卡住了', () => {
   it('还没拿：说组件箱里有哪种没拿；拿了：列它空着的口。工具结果不在里面，回信那条路上它本来就空着', () => {
@@ -26,6 +34,24 @@ describe('卡住了', () => {
       }
       expect(lit[0], step).toBe(first); expect(connected(now, step), `${step}：${lit.join('，')}`).toBe(true); expect(now.agents[0]!.flow.nodes).toHaveLength(solution.agents[0]!.flow.nodes.length + cards.length); expect(compileRoundSession(now).compiled.ok, step).toBe(true);
     }
+  });
+  it('第六关的三步：拿了照着亮的一对一对接，正好接完；写摘要的那一串先单独放着，不催着接进循环', () => {
+    const steps = [['summary', ['context.split', 'llm.call', 'context.update']], ['check', ['context.check']], ['compact', []]] as const; let now = roundSessionSolution(5);
+    expect(wiringGap(now, 'summary')).toEqual({ loose: [], missing: ['context.split', 'llm.call', 'context.update'], next: null });
+    for (const [step, kinds] of steps) {
+      now = rewire(now, ({ flow }) => { for (const [index, kind] of kinds.entries()) flow.nodes.push(newSessionCard(flow, kind, `mine-${step}-${index}`)); });
+      const first = wiringGap(now, step)!; expect(first.missing, step).toEqual([]); expect(first.loose.flatMap(item => item.ports.map(port => `${item.kind}.${port}`)), step).toEqual(LOOSE[step]);
+      const lit: string[] = [];
+      for (let gap: ReturnType<typeof wiringGap> = first; gap?.next; gap = wiringGap(now, step)) { lit.push(pair(gap)!); expect(lit.length, lit.join('，')).toBeLessThan(9); now = join(now, gap.next); }
+      expect(connected(now, step), `${step}：${lit.join('，')}`).toBe(true); expect(wiringGap(now, step)!.loose, step).toEqual(step === 'check' ? [expect.objectContaining({ kind: 'context.check', ports: ['over'] })] : []);
+    }
+    expect(connected(now, CONTEXT_STEPS)).toBe(true); expect(connected(now, ['save-tool', 'save-answer', 'load', 'take-tool', 'take-answer', 'next'])).toBe(true);
+  });
+  it('第六关接错了地方：亮的是该接的那一对，不叫人再拿；替做接回去，学习者拿的那几张还是那几张', () => {
+    const whole = CONTEXT_STEPS.reduce((now, step) => finished(now, step), roundSessionSolution(5)), ids = whole.agents[0]!.flow.nodes.map(node => node.id).sort(), over = whole.agents[0]!.flow.edges.find(edge => edge.exit === 'over')!;
+    const skipped = rewire(whole, ({ to }) => to(over.from, 'over', 'call')); expect(connected(skipped, 'compact')).toBe(false);
+    expect(wiringGap(skipped, 'compact')).toMatchObject({ loose: [], missing: [], next: { from: { nodeId: over.from, port: 'over' }, to: { nodeId: over.to, port: 'enter' } } });
+    const mended = finished(skipped, 'compact'); expect(connected(mended, CONTEXT_STEPS)).toBe(true); expect(mended.agents[0]!.flow.nodes.map(node => node.id).sort()).toEqual(ids);
   });
   it('口都接上了，可是接错了地方：亮的是该接的那一对，不叫人再拿一张', () => {
     const astray = rewire(roundSessionSolution(2), ({ to }) => to('session-save-tool', 'next', 'history/init')); expect(wiringGap(astray, 'save-tool')).toMatchObject({ loose: [], missing: [], next: { from: { nodeId: 'session-save-tool', port: 'next' }, to: { nodeId: 'history', port: 'repeat' } } });

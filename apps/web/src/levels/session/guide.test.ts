@@ -8,9 +8,10 @@ import { sessionControlDefinition } from '../../../../../packages/levels/src/ses
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
 import { skillsDefinition } from '../../../../../packages/levels/src/skills-level';
 import { subagentsDefinition } from '../../../../../packages/levels/src/subagents-level';
-import { advanceDue, advancedRound, firstTaskOfRound, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sessionTaskCount, sessionTaskName, wiredUp, withSessionGuide } from './guide';
+import { advanceDue, advancedRound, carriedBroken, firstTaskOfRound, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sessionTaskCount, sessionTaskName, wiredUp, withSessionGuide } from './guide';
 import type { SessionGuidedLevel, SessionGuideNow } from './guide';
 import { levelFiveGuide } from './level-05/tasks';
+import { levelSixPage } from './level-06/page';
 import { levelSixGuide } from './level-06/tasks';
 import { levelSevenGuide } from './level-07/tasks';
 import { levelEightGuide } from './level-08/tasks';
@@ -134,7 +135,7 @@ it('进度：没有、坏了或者落在方案轮次前面，都从这一轮的�
 });
 
 it('六关的任务表：任务个数照细案，每一轮都有任务，轮次不往回走，旧进度落在对应的任务上', () => {
-  expect(LEVELS.map(([guide]) => [guide.levelId, sessionTaskCount(guide), guide.tasks.length])).toEqual([['session-control', 6, 6], ['context-management', 6, 6], ['skills-resources', 3, 4], ['long-term-memory', 5, 5], ['coding-permissions', 5, 6], ['subagents', 5, 6]]);
+  expect(LEVELS.map(([guide]) => [guide.levelId, sessionTaskCount(guide), guide.tasks.length])).toEqual([['session-control', 6, 6], ['context-management', 5, 5], ['skills-resources', 3, 4], ['long-term-memory', 5, 5], ['coding-permissions', 5, 6], ['subagents', 5, 6]]);
   for (const [guide, rules] of LEVELS) {
     expect(guide.levelId).toBe(rules.level.id);
     const rounds = guide.tasks.map(task => task.round);
@@ -165,11 +166,11 @@ it('六关的步骤：标识不重复，一步只认一种打勾方式，导入�
   }
 });
 
-it('看的步骤：第六到第十一关一共 48 步，点“看完了”的写了气泡，预演的写了要试哪几件，别的是窗口和点一下（细案甲附录二）', () => {
+it('看的步骤：第六到第十一关一共 47 步，点“看完了”的写了气泡，预演的写了要试哪几件，别的是窗口和点一下（细案甲附录二）', () => {
   const later = [...LEVELS.slice(1).map(([guide]) => guide), levelElevenGuide], looks = later.flatMap(guide => guide.tasks.flatMap(task => task.steps.filter(step => step.look)));
   const windows = new Set(['compare', 'books', 'replay', 'verdict', 'opening', 'notebook']);
-  expect(looks).toHaveLength(48);
-  expect([looks.filter(step => step.bubble).length, looks.filter(step => windows.has(step.look!)).length, looks.filter(step => step.tries || step.look === 'group' || step.look === 'overfit').length]).toEqual([19, 23, 6]);
+  expect(looks).toHaveLength(47);
+  expect([looks.filter(step => step.bubble).length, looks.filter(step => windows.has(step.look!)).length, looks.filter(step => step.tries || step.look === 'group' || step.look === 'overfit').length]).toEqual([18, 23, 6]);
   for (const step of looks) expect([step.bubble, step.tries, windows.has(step.look!), step.look === 'group' || step.look === 'overfit'].filter(Boolean), step.id).toHaveLength(1);
   // 还不能点“看完了”的，要写先做什么。
   for (const step of looks) expect(Boolean(step.bubble?.needs), step.id).toBe(Boolean(step.bubble?.first));
@@ -181,8 +182,8 @@ it('最后一个任务都由页面判断：评测通过、收好信；有对照�
   for (const [guide] of LEVELS) {
     const last = guide.tasks.at(-1)!;
     expect(last.complete, guide.levelId).toBeDefined();
-    // 第五关通关时写了学到什么；后面几关重做的时候再写。
-    expect(Boolean(last.learned), guide.levelId).toBe(guide.levelId === 'session-control');
+    // 第五、六关通关时写了学到什么；后面几关重做的时候再写。
+    expect(Boolean(last.learned), guide.levelId).toBe(['session-control', 'context-management'].includes(guide.levelId));
     for (const task of guide.tasks) if (task.compare) expect(task.compare.before && task.compare.after, task.title).toBeTruthy();
   }
 });
@@ -210,3 +211,17 @@ it('六关里每个有新组件的任务，各占一轮，放的都是那一轮�
     for (const task of opened) expect(definition.rounds[task.round - 1]!.opens).toEqual(expect.arrayContaining([...task.opens]));
   }
 });
+
+it('只认放不下的那次：正常跑完不算，也不能跳过；带进来的接法断了才插补救的一步', () => {
+  const six = LEVELS.find(([guide]) => guide.levelId === 'context-management')![0], fill = six.tasks[1]!.steps[0]!;
+  expect(fill.trial).toMatchObject({ only: 'overflow' }); expect(fill.skippable).toBeUndefined();
+  // 带进来的时候规则就认不出的，不催着接回去；认得出、现在断了的才算断。
+  const cut = { solution: { agents: [{ flow: { nodes: [], edges: [] } }] } as unknown as SolutionSpec, archives: [] };
+  expect(carriedBroken({ ...cut, carried: ['loop', 'load'] }, 'load')).toBe(true); expect(carriedBroken({ ...cut, carried: ['loop'] }, 'load')).toBe(false); expect(carriedBroken(cut, 'load')).toBe(true);
+});
+it('第六关的字：页面上不再说“桌子”“便签”“组件群”，也不叫“第几轮”', () => {
+  const texts = (value: unknown): string[] => typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(texts) : value && typeof value === 'object' ? Object.values(value).flatMap(texts) : [];
+  const words = [...texts(levelSixGuide), ...texts(levelSixPage.rounds), ...texts(levelSixPage.lookup), ...texts(levelSixPage.generalHelp)]; expect(words.length).toBeGreaterThan(60);
+  for (const word of words) expect(word).not.toMatch(/桌子|便签|组件群|第 ?[0-9一二三四五六] ?轮/);
+});
+

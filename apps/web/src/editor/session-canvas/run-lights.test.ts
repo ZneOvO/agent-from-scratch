@@ -3,9 +3,10 @@ import 'fake-indexeddb/auto';
 import { afterEach, expect, it } from 'vitest';
 import { ObservationResponseSchema, RunEventSchema } from '@agent-learning/contracts';
 import type { RunEvent } from '@agent-learning/contracts';
-import { BUILD_LOOP_URLS } from '../../../../../packages/levels/src';
+import { BUILD_LOOP_URLS, CONTEXT_MODEL_CALLS, contextReference, RAIN_NIGHT_INPUTS, RAIN_NIGHT_PIECES } from '../../../../../packages/levels/src';
 import { sessionPage, sessionSolution, sessionWire } from '../../../../../tests/fixtures/level05/page';
 import type { SessionPage } from '../../../../../tests/fixtures/level05/page';
+import { playerSessionSolution } from '../../../../../tests/fixtures/level06/player';
 import { sessionRuntime } from './run-lights';
 import { foldSession } from './fold';
 
@@ -59,3 +60,14 @@ it('真的少了一条记录，照旧老实写“观察待确认”', async () =
   const lights = sessionRuntime(solution, entries, { scope, runId, status: 'running', events: missing });
   expect(lights.continuity).toBe('gap'); expect(lights.nodes['session-next']?.state).toBe('unknown');
 }, 20_000);
+it('第六关一次读十三份，记录最长：灯照样亮，读到一半压缩过，“超过”那条路和写摘要的几张都看得到走过', async () => {
+  const solution = contextReference(playerSessionSolution(), 4), read = (index: number, input: number) => ({ urls: [RAIN_NIGHT_PIECES[index - 1]!.url], usage: { input, output: 40 } }), pieces = (first: number, last: number, input: number) => Array.from({ length: last - first + 1 }, (_, at) => read(first + at, input + at * 1300));
+  const page = await sessionPage({ wire: sessionWire({ steps: [...pieces(1, 8, 700), { text: '摘要', usage: { input: 11_000, output: 300 } }, ...pieces(9, 13, 2000), { text: '都读完了', usage: { input: 8500, output: 300 } }] }), levelId: 'context-management', solution }); closes.push(() => page.close());
+  await page.control.create('暴雨夜', 'rain-night'); const runId = await page.runTask(await page.configure(solution, { maxModelCalls: CONTEXT_MODEL_CALLS.default }), RAIN_NIGHT_INPUTS.reread); expect(page.run()!.status).toBe('completed');
+  const checked = await page.control.compile(page.request()); if (!checked.result.ok) throw Error('compile');
+  const events = await seen(page, runId), lights = sessionRuntime(solution, checked.result.sourceMap.entries, { scope, runId, status: 'completed', events, source: 'history' });
+  expect(events.length).toBeGreaterThan(300); expect(lights.continuity).toBe('continuous'); expect(Object.values(lights.nodes).map(node => node.state)).not.toContain('unknown');
+  for (const id of ['context-check', 'compact-split', 'compact-call', 'compact-update', 'history', 'call', 'tool']) expect(lights.nodes[id]?.state, id).toBe('completed');
+  const lit = foldSession(solution).edges.filter(edge => lights.controlEdges.includes(edge.id)).map(edge => `${edge.from.nodeId}.${edge.from.port}`);
+  expect(lit).toEqual(expect.arrayContaining(['context-check.under', 'context-check.over', 'compact-split.next', 'compact-call.next', 'compact-update.next']));
+}, 60_000);

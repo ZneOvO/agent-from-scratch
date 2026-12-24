@@ -1,6 +1,7 @@
 // 演示：没有 key 也能看完第 1–10 关，而且不碰学习者自己的进度。
 import type { Locator, Page } from '@playwright/test';
 import { COMPOSE_FORMAT, COMPOSE_INPUTS } from '../../packages/levels/src/compose-messages';
+import { tab } from './session-page';
 import { button, closeModelConnection, databases, doneDialog, expect, FAKE_KEY, fillConnection, openCourse, openModelConnection, openResults, takeDoneDialog, test } from './support';
 
 /** 每个库里存的东西，拼成一段文字，用来找不该出现的内容。 */
@@ -272,7 +273,7 @@ test('第五关演示：一路点“帮我做这一步”走完六个任务，A�
   await expect(page.locator('#course-navigation .course-level').filter({ hasText: '组装消息' })).toHaveAttribute('data-state', 'locked');
 });
 
-test('第六关演示：不用先过第五关，一路点“帮我做这一步”走完六个任务，装满、压缩、自动压缩都发生，公告通过', async ({ page, model }) => {
+test('第六关演示：不用先过第五关，一路点“帮我做这一步”走完五个任务，装满、压缩、自动压缩都发生，公告通过', async ({ page, model }) => {
   test.setTimeout(600_000);
   await page.goto('/?demo=context-management');
   const story = page.getByRole('dialog', { name: /暴雨夜/ }); await expect(story).toBeVisible({ timeout: 60_000 }); await story.getByRole('button', { name: '跳过' }).click();
@@ -281,18 +282,16 @@ test('第六关演示：不用先过第五关，一路点“帮我做这一步�
   const next = (title: string) => nextSessionTask(page, title);
   // 看懂上下文：建会话，读第一份资料，再跑一次不读资料，翻看前后两次。
   await helpThrough(page);
-  // 装满了：顺着一份一份往下读，读到放不下。
-  await next('装满了'); await helpThrough(page, '看看“上下文”里谁占得最多'); await expect(context).toContainText('超出窗口'); await helpThrough(page);
-  // 写便签：一组一组接上压缩组件群，点“压缩”，再接着干。
-  await next('写便签'); await helpThrough(page, '用新的示例文字接着干'); await expect(context).toContainText('已整理：约'); await helpThrough(page);
+  // 写成摘要：顺着一份一份往下读，读到放不下；把写摘要的那一串接起来，点“压缩”，再接着干。
+  await next('写成摘要'); await helpThrough(page, '把旧内容写成摘要'); await tab(page, '会话'); await expect(context).toContainText('超出窗口'); await helpThrough(page, '用新的示例文字接着干'); await expect(context).toContainText('已压缩：约'); await helpThrough(page);
   // 取舍：撤销，甲、乙各试一次，挑要求一条没丢的那份。
   await next('取舍'); await helpThrough(page, '比一比大小');
   await context.getByRole('button', { name: '试两种设置' }).click(); const trials = page.getByRole('dialog', { name: '试两种设置' });
   for (const name of ['甲：尽量短', '乙：尽量稳']) await expect(trials.getByRole('region', { name }).getByRole('button', { name: '用这份' })).toBeVisible();
   await trials.getByRole('button', { name: '关闭' }).click(); await helpThrough(page); await context.getByRole('button', { name: '试两种设置' }).click(); await expect(button(page, '正在用这份')).toBeVisible(); await trials.getByRole('button', { name: '关闭' }).click();
-  // 自动压缩：把检查用量接到每次叫模型之前；重读十三份，读到快满她自己收一次桌子，接着读完。
-  await next('自动压缩'); await helpThrough(page, '点“对照”，看任务 2 那次'); await expect(context).toContainText('收桌子：约');
-  await helpThrough(page); await expect(context).toContainText('不用收桌子');
+  // 自动压缩：把检查用量接到每次叫她之前；重读十三份，读到快满自动压缩一次，接着读完。
+  await next('自动压缩'); await helpThrough(page, '和装满那次比一比'); await expect(context).toContainText('压缩：约');
+  await helpThrough(page); await expect(context).toContainText('不用压缩');
   await next('交付公告'); await helpThrough(page, '选择作品并评测'); await deliver(page, '作品通过了');
   // 收好信才算通关，感谢信这时才来。
   await helpThrough(page); await expect(guide).toContainText('这一关通关了');

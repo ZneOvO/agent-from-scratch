@@ -15,7 +15,7 @@ export function sessionFeedback(value: unknown): SessionFeedback {
   if (code === 'SESSION_SAVE_FAILED') return result('运行结果还没保存好，已暂停。', '请先别关页面，只重试保存，不会重新运行。', 'retrySave');
   if (code === 'SESSION_NOT_SAVED') return result('作品还没保存好，暂时不能评测。', '先在会话里把这一轮的作品做完。', 'organize');
   if (code === 'SESSION_EVIDENCE_INVALID') return result('这份作品的运行记录对不上，不能拿去评测。', '重新运行一次，让模型重新读资料。', 'organize');
-  if (code === 'SESSION_COMPACTION_UNWIRED') return result('压缩组件群还没接好。', '到“接线”，照“这一轮要接的线”接完，再回来点“压缩”。', null);
+  if (code === 'SESSION_COMPACTION_UNWIRED') return result('压缩那一串还没接好。', '到“接线”，标着“需检查”的卡，双击看是哪里不对。', null);
   if (code === 'SESSION_COMPACTION_NONE') return result(raw, '先让模型干点活，有了对话再来压缩。', null);
   if (code === 'SESSION_OTHER_TAB') return result('另一个标签页正在运行会话里的任务，这个页面现在不能操作。', '到那个标签页继续。等它运行结束，或者把它关掉以后，这个页面会自动跟上。', null);
   if (code === 'SESSION_WORKSPACE_ACTIVE') return result('还有运行没结束，或者结果正在保存，现在不能这样做。', '等它完成，或者点“停止”，再刷新会话状态。', 'recover');

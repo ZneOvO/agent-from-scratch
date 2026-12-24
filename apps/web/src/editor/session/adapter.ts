@@ -1,7 +1,7 @@
 import type { DraftSolution, FlowSpec, InputRef, NodeSpec, PortDefinition } from '@agent-learning/contracts';
 import { isDataOnlyKind, teachingComponent } from '../../../../../packages/capabilities/src';
 import type { QuantityLimits } from '../../../../../packages/capabilities/src';
-import { newSessionCard, orderCards } from '../../../../../packages/levels/src/session-roles';
+import { orderCards, restoredCard } from '../../../../../packages/levels/src/session-roles';
 import { connect, disconnect, setPredicate } from '../loop/adapter';
 import type { LoopScope, Port } from '../loop/adapter';
 
@@ -49,7 +49,7 @@ function addCard(solution: DraftSolution, scope: WiringScope, node: NodeSpec): D
   if (flow.nodes.filter(item => item.kind === node.kind).length >= limit) throw new Error(`“${title}”最多放 ${limit} 张。`);
   // 斜杠和冒号留给系统自己拆出来的几块，学习者的卡用了会认错。
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(node.id) || flow.nodes.some(item => item.id === node.id)) throw new Error('这张卡的编号不能用。');
-  if (!equal(node, newSessionCard(flow as { nodes: NodeSpec[] }, node.kind, node.id))) throw new Error('刚拿出来的卡不能带着别的设置。');
+  if (!equal(node, restoredCard(flow as { nodes: NodeSpec[] }, node.kind, node.id, node.config))) throw new Error('刚拿出来的卡不能带着别的设置。');
   const next = structuredClone(solution); flowOf(next).nodes.push(structuredClone(node)); return next;
 }
 /** 删一张，连在它身上的线一起删。 */

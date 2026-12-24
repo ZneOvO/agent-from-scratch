@@ -5,15 +5,14 @@ import { CONTEXT_BOUNDS, CONTEXT_ERROR, LevelManifestSchema, LimitSpecSchema, SE
 import type { BuildRules, CompactionRecord, FixedInput, FlowSpec, LimitSpec, Message, NodeSpec, SessionArchive, SessionBudgetPolicy, SessionCallBounds, SolutionSpec, TeachingContent } from '@agent-learning/contracts';
 import { compactionOptionsOf, withoutSpares } from '../../authoring/src';
 import type { CompactionOptions } from '../../authoring/src';
-import { createCapabilityRegistry, isDataOnlyKind } from '../../capabilities/src';
 import { RAIN_NIGHT_PIECES } from './rain-night';
 import type { RainNightPiece } from './rain-night';
 import { RAIN_NOTICE_PROMPT } from './rain-notice';
-import { lifted, liftedSolution, sessionControlLevel, sessionControlRules } from './session-control';
+import { cardScope, lifted, liftedSolution, sessionControlLevel, sessionControlRules } from './session-control';
 import { COMPACTION_INSTRUCTIONS } from './compaction-instructions';
-import { applyContextStep } from './context-roles';
-import { comesFrom, inputOf } from './flow-parts';
-import { CONTEXT_CARDS, findSessionLoop, newSessionCard, SESSION_CARDS } from './session-roles';
+import { applyContextStep, CONTEXT_STEPS, contextSteps } from './context-roles';
+import { comesFrom } from './flow-parts';
+import { CONTEXT_CARDS, isOwnCard, SESSION_CARDS } from './session-roles';
 import { completedRuns, defineSessionLevel } from './session-level';
 import type { SessionRoundScope } from './session-level';
 
@@ -55,7 +54,7 @@ export const RAIN_NIGHT_INPUTS = Object.freeze({
   readOn: '请顺着每份末尾的地址往下读，一次只读一份，一直读到最后一份（最后一份末尾会写明）。读完以后整理客人最关心的三件事，500 字以内。',
   readAgain: '我要核对时间。请从第一份起顺着再读一遍，一次只读一份。',
   change: '补偿改成 5 天。请更新公告提纲，500 字以内。',
-  reread: '我要核对原文。请把十三份资料顺着重读一遍，一次只读一份，一直读到最后一份（最后一份末尾会写明）。读过的不用再读：便签上或者桌上写着读到哪儿，就从下一份接着读。读完告诉我哪条线路最先断、几点断的，三条线路几点全部恢复。资料对不上时，以线路记录为准。500 字以内。',
+  reread: '我要核对原文。请把十三份资料顺着重读一遍，一次只读一份，一直读到最后一份（最后一份末尾会写明）。读过的不用再读：摘要里或者上下文里写着读到哪儿，就从下一份接着读。读完告诉我哪条线路最先断、几点断的，三条线路几点全部恢复。资料对不上时，以线路记录为准。500 字以内。',
   deliver: RAIN_NOTICE_PROMPT,
 });
 const FIRST_INPUT: Record<number, string> = { 1: RAIN_NIGHT_INPUTS.readFirst, 2: RAIN_NIGHT_INPUTS.readOn, 3: '', 4: RAIN_NIGHT_INPUTS.reread, 5: RAIN_NIGHT_INPUTS.deliver };
@@ -76,7 +75,7 @@ export function unreadPieces(archive: Pick<SessionArchive, 'history'>): RainNigh
   return RAIN_NIGHT_PIECES.filter(piece => !read.has(piece.index));
 }
 /**
- * 重读的时候该读的下一份：从挑定的那份便签（还在用的压缩里，最近一份不是自动写的）以后算起，还没读过的第一份。
+ * 重读的时候该读的下一份：从挑定的那份摘要（还在用的压缩里，最近一份不是自动写的）以后算起，还没读过的第一份。
  * 刚开始重读时就是第 1 份；十三份都重读过了是 undefined。
  */
 export function nextToReread(archive: Pick<SessionArchive, 'history' | 'context'>): RainNightPiece | undefined {
@@ -88,7 +87,7 @@ export function nextToReread(archive: Pick<SessionArchive, 'history' | 'context'
 export function nextPiece(round: number, archive: Pick<SessionArchive, 'history' | 'context'>): RainNightPiece | null {
   return (round === 4 ? nextToReread(archive) : unreadPieces(archive)[0]) ?? null;
 }
-/** 示例文字末尾补不补下一份的地址：现在的上下文里没有它的地址才补。给重读起个头，也给便签没留地址的时候兜底。 */
+/** 示例文字末尾补不补下一份的地址：现在的上下文里没有它的地址才补。给重读起个头，也给摘要没留地址的时候兜底。 */
 export function withNextPiece(text: string, next: RainNightPiece | null | undefined, archive: SessionArchive): string {
   if (!next || sessionContextView(archive).messages.some(message => (message.content ?? '').includes(next.url))) return text;
   return `${text}下一份是《${next.title}》，地址 ${next.url} 。`;
@@ -99,7 +98,7 @@ export const overflowedIn = (archive: Pick<SessionArchive, 'reports'>): boolean 
 export function nextRainInput(round: number, archive: SessionArchive): string {
   if (round === 1) return piecesRead(archive).length ? RAIN_NIGHT_INPUTS.rules : RAIN_NIGHT_INPUTS.readFirst;
   if (round === 2) {
-    // 放不下过，或者已经写过便签：不再读资料，接着干别的。
+    // 放不下过，或者已经写过摘要：不再读资料，接着干别的。
     if (overflowedIn(archive) || archive.context?.compactions.length) return RAIN_NIGHT_INPUTS.change;
     // 十三份都读完了还没满（数得省的模型）：从头再读一遍。
     const next = nextPiece(2, archive);
@@ -107,7 +106,7 @@ export function nextRainInput(round: number, archive: SessionArchive): string {
   }
   if (round === 4) {
     const next = nextPiece(4, archive);
-    // 十三份都重读过了却一次也没自动收桌子（数得省的模型，调低阈值以后）：从头再读一遍。
+    // 十三份都重读过了却一次也没自动压缩（数得省的模型，调低阈值以后）：从头再读一遍。
     if (!next && !archive.context?.compactions.some(record => record.trigger === 'automatic') && piecesRead(archive).length) return RAIN_NIGHT_INPUTS.readAgain;
     return withNextPiece(RAIN_NIGHT_INPUTS.reread, next, archive);
   }
@@ -119,9 +118,6 @@ const ref = (id: string) => ({ id, version: '1.0.0' });
 const node = (id: string, kind: string, config: NodeSpec['config'] = {}, version = '1.0.0'): NodeSpec => ({ id, kind, version, inputs: {}, config });
 /** 压缩那一串在参考方案里的编号：划分历史 → 写摘要的 LLM Call → 换上摘要。认它靠 findSummaryChain，不靠编号。 */
 export const GROUP: readonly string[] = ['compact-split', 'compact-call', 'compact-update'];
-/** 学习者第 2 轮接的 3 根数据线。三张之间的执行线预先接好。 */
-const GROUP_WIRES: readonly { nodeId: string; port: string }[] = [{ nodeId: 'compact-call', port: 'messages' }, { nodeId: 'compact-update', port: 'summary' }, { nodeId: 'compact-update', port: 'recent' }];
-const isCheck = (item: NodeSpec | undefined): boolean => item?.kind === 'context.check';
 /** 主流程里的消息组装：历史接着“载入会话”的那个。通关奖励是一个收起来的组件，里面的消息组装不在这一层。 */
 export function findMainMessages(flow: FlowSpec): NodeSpec | undefined {
   const all = flow.nodes.filter(item => item.kind === 'messages.build');
@@ -139,48 +135,28 @@ export function contextReference(source: SolutionSpec, round: number): SolutionS
   if (round >= 4) result = applyContextStep(applyContextStep(result, 'check'), 'compact');
   return result;
 }
-/** 进入这一轮：新组件放好，线留给学习者接。第 3、5 轮没有新组件，方案不动。 */
-export function advanceContextSolution(previous: SolutionSpec, round: number): SolutionSpec {
-  if (round !== 2 && round !== 4) return structuredClone(previous);
-  const next = contextReference(previous, round === 2 ? 2 : 3), flow = next.agents[0]!.flow;
-  if (round === 2) for (const { nodeId } of GROUP_WIRES) flow.nodes.find(item => item.id === nodeId)!.inputs = {};
-  // 只放上“检查用量”。原来进 LLM Call 的线要学习者自己改接，所以一根线都不替他们动。
-  else if (!flow.nodes.some(isCheck)) flow.nodes.push(newSessionCard(flow, 'context.check', 'context-check'));
-  return next;
+/** 进入这个任务，方案不动：要用的卡由学习者自己从组件箱拿。 */
+export const advanceContextSolution = (previous: SolutionSpec, _round: number): SolutionSpec => structuredClone(previous);
+/** 第六关画布的组件箱：任务 2 起有写摘要那一串要的三张，任务 4 起有“检查用量”。LLM Call 的 3 张里，带来的那张算一张。 */
+const SHELF: readonly { readonly kind: string; readonly from: number; readonly limit: number }[] = [
+  { kind: 'context.split', from: 2, limit: 1 }, { kind: 'llm.call', from: 2, limit: 3 }, { kind: 'context.update', from: 2, limit: 1 }, { kind: 'context.check', from: 4, limit: 2 },
+];
+/** 第几个任务里，组件箱能拿哪几种，每种最多几张。任务 1 不用接线，是空的。 */
+export const contextShelf = (round: number): Readonly<Record<string, number>> => Object.fromEntries(SHELF.filter(item => item.from <= round).map(item => [item.kind, item.limit]));
+/** 这一关自己拿的卡：第六关的三种，和写摘要用的那张 LLM Call。第五关的那几张是带来的。 */
+export const isContextCard = (flow: Pick<FlowSpec, 'nodes'>, node: NodeSpec): boolean => CONTEXT_CARDS.includes(node.kind) && isOwnCard(flow, node);
+/** 一份方案接到了第几个任务。任务 3 不接线，写摘要的那一串接好就到；任务 5 也不接线，自动压缩接好就到。 */
+export function contextReached(solution: Pick<SolutionSpec, 'agents'>): number {
+  const done = contextSteps(solution.agents[0]!.flow);
+  return CONTEXT_STEPS.every(step => done[step]) ? 5 : done.summary ? 3 : 1;
 }
-const registry = createCapabilityRegistry();
-/** 第 4 轮要接的执行线：参考接法里有、现在还没这样接的那几根。玩家的流程是 4 根。方案特别、算不出参考接法时是空的。 */
-export function pendingCheckWires(solution: SolutionSpec): FlowSpec['edges'] {
-  const { nodes, edges } = solution.agents[0]!.flow;
-  try { return contextReference(solution, 4).agents[0]!.flow.edges.filter(edge => nodes.some(item => item.id === edge.from) && !edges.some(item => item.from === edge.from && item.exit === edge.exit && item.to === edge.to)); } catch { return []; }
-}
-export function contextRoundScope(solution: SolutionSpec, round: number): SessionRoundScope {
-  const flow = solution.agents[0]!.flow, { nodes, edges } = flow, loop = findSessionLoop(flow);
-  const wires = GROUP_WIRES.filter(port => nodes.some(item => item.id === port.nodeId)).map(port => ({ ...port, kind: 'input' as const }));
-  // 第 4 轮能改的出口：检查用量和“换上摘要”的，加上现在进 LLM Call（或者已经改接到检查用量）的那几根。
-  const todo = round >= 4 ? pendingCheckWires(solution) : [], targets = new Set([loop?.call, ...nodes.filter(isCheck).map(item => item.id)]);
-  const feeders = [...edges.filter(edge => targets.has(edge.to)), ...todo].filter(edge => !isCheck(nodes.find(item => item.id === edge.from)) && edge.from !== 'compact-update').map(edge => ({ nodeId: edge.from, kind: 'exit' as const, port: edge.exit }));
-  const own = nodes.filter(item => isCheck(item) || item.id === 'compact-update').flatMap(item => registry.getDefinition(item.kind, item.version)!.exits.map(port => ({ nodeId: item.id, kind: 'exit' as const, port })));
-  const exits = [...own, ...feeders].filter((port, at, all) => all.findIndex(item => item.nodeId === port.nodeId && item.port === port.port) === at);
-  const outputs = nodes.flatMap(item => registry.getDefinition(item.kind, item.version)!.outputs.map(output => ({ nodeId: item.id, kind: 'output' as const, port: output.name })));
-  const entries = nodes.filter(item => !isDataOnlyKind(item.kind)).map(item => ({ nodeId: item.id, kind: 'entry' as const, port: 'enter' }));
-  // 第 4 轮要在主流程上动线：叫模型的地方、进它的那几个、“再次执行”也要看得见。
-  const main = round >= 4 ? [loop?.again, ...feeders.map(port => port.nodeId), loop?.call] : [];
-  const focus = [...new Set([findLoad(flow)?.id, ...main, ...nodes.filter(isCheck).map(item => item.id), findMainMessages(flow)?.id, ...GROUP])].filter((id): id is string => nodes.some(item => item.id === id));
-  return {
-    visibleNodeIds: nodes.map(item => item.id),
-    // 主流程是第五关搭好的，这一关只动这几个。先排主流程，再排压缩那一串。
-    ...(round < 2 ? {} : { focusNodeIds: focus }),
-    editablePorts: round < 2 ? [] : [...wires, ...outputs, ...round >= 4 ? [...exits, ...entries] : []],
-    pendingPorts: round < 2 ? [] : [...wires.filter(port => !inputOf(flow, port.nodeId, port.port)), ...todo.map(edge => ({ nodeId: edge.from, kind: 'exit' as const, port: edge.exit }))],
-    references: [],
-  };
-}
+/** 能改哪些口：执行线都能接；数据线只有自己拿的那几张能接。任务 1 不接线。 */
+export const contextRoundScope = (solution: SolutionSpec, round: number): SessionRoundScope => cardScope(solution, item => !isContextCard(solution.agents[0]!.flow, item), round === 1 ? null : []);
 
 // ---- 上限和规则 ----
 /**
  * 第六关自己的上限，只管这一关：一趟要读到摆满、要把十三份重读一遍，工具 4 次不够（新细案第九节）。
- * 叫她的次数里，自动压缩写便签的那次也算一次。第七、八关不跟这两个数。
+ * 叫她的次数里，自动压缩写摘要的那次也算一次。第七、八关不跟这两个数。
  */
 export const CONTEXT_TOOL_CALLS = 16;
 export const CONTEXT_MODEL_CALLS = Object.freeze({ minimum: 2, maximum: 30, default: 20 });
@@ -207,8 +183,8 @@ const practised: Record<number, (archive: SessionArchive) => boolean> = {
 };
 
 // ---- 登记用的清单 ----
-export const contextManagementTeaching: TeachingContent[] = [{ ...ref('context-management-guide'), title: '上下文管理与压缩', images: [], markdown: '五轮依次做：看懂上下文、一份一份读到装满以后手动压缩、比较两种压缩设置、每次叫模型之前自动压缩、交付公告。页面上的文字在前端，这里只作登记。' }];
-export const contextManagementHints: TeachingContent[] = [{ ...ref('context-management-hint-1'), title: '定位', images: [], markdown: '先看“上下文”里用了多少、下一次叫她之前会不会先收桌子，再看“这一趟的台阶”和“接线”页右边的“需要修改”。' }];
+export const contextManagementTeaching: TeachingContent[] = [{ ...ref('context-management-guide'), title: '上下文管理与压缩', images: [], markdown: '五个任务依次做：看懂上下文、一份一份读到装满以后写成摘要、比较两种压缩设置、每次叫她之前看一眼用量、快满就自动压缩、交付公告。页面上的文字在前端，这里只作登记。' }];
+export const contextManagementHints: TeachingContent[] = [{ ...ref('context-management-hint-1'), title: '定位', images: [], markdown: '先看“上下文”里用了多少、下一次叫她之前会不会先压缩，再看“最近一次运行，每次递给她多少”。接线查不过的卡标着“需检查”，双击看是哪里不对。' }];
 export const contextManagementLevel = LevelManifestSchema.parse({
   ...structuredClone(sessionControlLevel), id: 'context-management', title: '上下文管理与压缩', prerequisites: ['session-control'],
   teaching: { objective: '看懂上下文怎么变大，放不下时用摘要和近期对话继续，并知道会丢什么', instructions: ref('context-management-guide'), hints: [ref('context-management-hint-1')], firstVisitPrompt: '你知道每次调用发给模型的是哪些内容，放不下时怎么办吗？' },
@@ -233,7 +209,7 @@ export const contextManagementDefinition = defineSessionLevel({
   rounds: [round(1), round(2, CONTEXT_COMPONENTS), round(3), round(4, ['context.check']), round(5)],
   delivery: { runs: [{ role: 'notice', title: '公告' }] },
   modelCalls: CONTEXT_MODEL_CALLS, limits: contextLimits, rules: contextRules,
-  reference: contextReference, advance: advanceContextSolution, scope: contextRoundScope,
+  reached: contextReached, reference: contextReference, advance: advanceContextSolution, scope: contextRoundScope,
   inputs: number => ({ initial: FIRST_INPUT[number] ?? '', supplement: '', followUp: '' }),
   nextInput: nextRainInput,
   fixedInput: contextFixedInput,

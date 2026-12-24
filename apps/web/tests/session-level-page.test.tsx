@@ -9,6 +9,7 @@ import { sessionTexts } from '../src/levels/session/page';
 import type { RoundCopy, SessionLevelPage } from '../src/levels/session/page';
 import { levelFivePage } from '../src/levels/session/level-05/page';
 import { levelSixPage } from '../src/levels/session/level-06/page';
+import { levelElevenPage } from '../src/levels/session/level-11/page';
 import { helpText } from '../src/ui/help-text';
 import { createBrowserWorkspace } from '../src/WorkspaceApp';
 import { sessionPage, sessionSolution, sessionWire } from '../../../tests/fixtures/level05/page';
@@ -46,7 +47,7 @@ it('换一份定义和文字，同一个页面就是另一关：轮数、主题�
   for (const text of ['第五关', '第 5', 'A 和 B', '练习卷', '自测卷', '寄信']) expect(container.textContent, text).not.toContain(text);
 }, 60_000);
 
-it('第五关说“任务 5”，和引导里的编号一样，不说“第 5 轮”；别的关照旧说第几轮', () => {
+it('第五、六关说“任务 5”，和引导里的编号一样，不说“第 5 轮”；还没换过来的关照旧说第几轮', () => {
   const words = sessionTexts(levelFivePage);
   expect(words).toMatchObject({
     level: '第五关', progress: 'A 和 B 的进度', passed: '两份作品都通过了', worksLocked: '到任务 5 才能评测。', nextLevel: '第六关', redo: 'A 和 B 的任务 5 ',
@@ -57,7 +58,8 @@ it('第五关说“任务 5”，和引导里的编号一样，不说“第 5 �
     noSession: { title: '先新建 A 和 B 两个会话', body: '每个会话都从空白开始，各自保存自己的对话。切换会话只是换个窗口看，正在进行的运行会照常继续。' },
   });
   expect(JSON.stringify(words)).not.toContain('第 5 轮'); expect(words.staleWorks).toBe('方案改过了，A 和 B 都要用现在的方案重做任务 5。以前的记录会保留。');
-  expect(sessionTexts(levelSixPage)).toMatchObject({ worksIntro: '第 5 轮做好的公告会显示在这里。评测只检查已经做好的作品，不会再调用模型。', worksLocked: '到第 5 轮才能评测。', nextLevel: '第七关', redo: '作品' });
+  expect(sessionTexts(levelSixPage)).toMatchObject({ worksIntro: '任务 5 做好的公告会显示在这里。评测只检查已经做好的作品，不会再调用模型。', worksLocked: '到任务 5 才能评测。', nextLevel: '第七关', redo: '任务 5 ' });
+  expect(sessionTexts(levelElevenPage).worksLocked).toMatch(/^到第 \d 轮才能评测。$/);
   expect(helpText.sessionModelCalls.lines.join('')).not.toMatch(/第 5 轮|A 和 B/);
   expect(words.topicTitle('mailing')).toBe('A · 寄信'); expect(words.topicTitle('timetable')).toBe('B · 线路'); expect(words.nameOf('timetable')).toBe('B');
 });

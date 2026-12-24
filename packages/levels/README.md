@@ -56,7 +56,9 @@
 | `src/session-roles.ts` | 按接在哪认组件，不看编号：每一步接对没有 `sessionSteps`、第四关带来的一圈还在不在 `carriedLoop`、替做一步 `applySessionStep`、刚拿出来的一张卡 `newSessionCard`。第五关的参考方案（`session-control.ts`）从它搭 |
 | `src/session-artifact.ts` | 作品格式、固定题、作品解析和前后对比 |
 | `src/course-webpages.ts` | `COURSE_WEBPAGES`：课程会读到的真实网页地址，照这个列表生成快照（`corepack pnpm webpage-library:build`）。前五关换成驿站主线以后是空的。`ORIGINAL_WEBPAGES`：自己写的虚构资料，网址对应哪份原文（`corepack pnpm exec tsx scripts/build-original-webpages.ts`） |
-| `src/context-management.ts` | 第六关：清单、五轮推进、参考接线、示例文字、每轮怎样算做完、教学窗口和上限，和它的定义 |
+| `src/context-management.ts` | 第六关：清单、五个任务的推进、参考接线、示例文字、每个任务怎样算做完、教学窗口和上限，和它的定义 |
+| `src/context-roles.ts` | 第六关：看执行线认出循环里哪张 LLM Call 是叫她的、哪张是写摘要的，压缩那一串接到哪了 |
+| `src/context-results.ts` | 第六关：从运行记录里认出压缩真的跑通过没有 |
 | `src/rain-notice.ts` | 第六关的公告：交付用的任务原文、格式、逐条判定 |
 | `src/rain-night.ts` | 第六关的判分数据：三份资料的名字和网址、13 个标准时间、两个标准答案 |
 | `src/station-cabinet.ts` | 驿站资料柜的判分数据：五份资料的名字、主题和网址，10 条有标准答案的事实，4 道固定题。第 3–5 关的题面、判分和第五关的固定题都从这里取 |

@@ -3,22 +3,34 @@ import { describe, expect, it } from 'vitest';
 import type { SolutionSpec } from '@agent-learning/contracts';
 import { automaticThreshold, compactionOptions, compile } from '../../authoring/src';
 import { createCapabilityRegistry } from '../../capabilities/src';
-import { advanceContextSolution, checkRainNotice, COMPACTION_INSTRUCTIONS, COMPACTION_TRIALS, contextManagementDefinition, contextReference, contextReward, contextRoundScope, CONTEXT_MODEL_CALLS, CONTEXT_TOOL_CALLS, findSessionLoop, keptRequirements, parseRainNotice, pendingCheckWires, RAIN_NIGHT_ANSWERS, RAIN_NIGHT_INPUTS, RAIN_NIGHT_PIECES, RAIN_NIGHT_TIMELINE, RAIN_NOTICE_PROMPT, sessionRoundReference, TEACHING_WINDOW_TOKENS } from '../src';
+import { advanceContextSolution, checkRainNotice, COMPACTION_INSTRUCTIONS, COMPACTION_TRIALS, contextManagementDefinition, contextReference, contextReward, contextReached, contextRoundScope, contextShelf, CONTEXT_MODEL_CALLS, CONTEXT_TOOL_CALLS, findSessionLoop, isContextCard, keptRequirements, parseRainNotice, RAIN_NIGHT_ANSWERS, RAIN_NIGHT_INPUTS, RAIN_NIGHT_PIECES, RAIN_NIGHT_TIMELINE, RAIN_NOTICE_PROMPT, sessionRoundReference, TEACHING_WINDOW_TOKENS } from '../src';
 import type { RainNotice } from '../src';
 import { solvedBuildLoop } from '../../../tests/fixtures/level04/solved';
 import { playerSessionSolution } from '../../../tests/fixtures/level06/player';
 
 const passed = (): SolutionSpec => sessionRoundReference(solvedBuildLoop(), 5), flow = (solution: SolutionSpec) => solution.agents[0]!.flow;
-const pending = (solution: SolutionSpec, round: number) => contextRoundScope(solution, round).pendingPorts.map(port => `${port.nodeId}.${port.port}`);
 
 describe('第六关的接线', () => {
-  it('任务 2：放上三张卡，写摘要的执行线先接好；留 3 条数据线，主流程一根线都不动', () => {
-    const solution = advanceContextSolution(passed(), 2);
-    expect(pending(solution, 2)).toEqual(['compact-call.messages', 'compact-update.summary', 'compact-update.recent']); expect(flow(solution).edges.filter(edge => edge.from.startsWith('compact-'))).toEqual([{ from: 'compact-split', exit: 'next', to: 'compact-call' }, { from: 'compact-call', exit: 'next', to: 'compact-update' }]);
-    // 第五关的消息组装还是从“载入会话”拿历史：压过的会话，取出来直接就是摘要和后面的对话。
+  const ownInputs = (solution: SolutionSpec) => flow(solution).nodes.filter(node => isContextCard(flow(solution), node)).map(node => node.id);
+  it('进任务不往画布上放东西；参考方案接上写摘要的那一串，主流程一根线都不动', () => {
+    expect(advanceContextSolution(passed(), 2)).toEqual(passed()); expect(advanceContextSolution(contextReference(passed(), 2), 4)).toEqual(contextReference(passed(), 2));
+    const solution = contextReference(passed(), 2);
     const own = (item: SolutionSpec) => ({ nodes: flow(item).nodes.filter(node => !node.id.startsWith('compact-')), edges: flow(item).edges.filter(edge => !edge.from.startsWith('compact-')) });
     expect(own(solution)).toEqual(own(passed())); expect(flow(solution).nodes).toHaveLength(flow(passed()).nodes.length + 3);
-    expect(pending(contextReference(solution, 2), 2)).toEqual([]);
+    expect(flow(solution).edges.filter(edge => edge.from.startsWith('compact-'))).toEqual([{ from: 'compact-split', exit: 'next', to: 'compact-call' }, { from: 'compact-call', exit: 'next', to: 'compact-update' }]);
+  });
+  it('组件箱：任务 1 是空的，任务 2 起有写摘要的三张，任务 4 起多了检查用量；不放“更新本轮上下文”', () => {
+    expect(contextShelf(1)).toEqual({}); expect(contextShelf(3)).toEqual({ 'context.split': 1, 'llm.call': 3, 'context.update': 1 }); expect(contextShelf(5)).toEqual({ ...contextShelf(3), 'context.check': 2 });
+  });
+  it('方案接到了第几个任务，看接出来的效果', () => {
+    expect([passed(), contextReference(passed(), 2), contextReference(passed(), 4)].map(contextReached)).toEqual([1, 3, 5]);
+    const half = contextReference(passed(), 4); flow(half).edges = flow(half).edges.filter(edge => edge.exit !== 'over'); expect(contextReached(half)).toBe(3);
+  });
+  it('能改哪些口：任务 1 一根都不能改；后来执行线都能接，数据线只有自己拿的那几张能接，带来的不动', () => {
+    const solution = contextReference(passed(), 4), scope = contextRoundScope(solution, 4);
+    expect(ownInputs(solution)).toEqual(expect.arrayContaining(['compact-split', 'compact-call', 'compact-update', 'context-check'])); expect(ownInputs(solution)).toHaveLength(4);
+    const editable = (item: typeof scope) => [...new Set(item.editablePorts.filter(port => port.kind === 'input').map(port => port.nodeId))];
+    expect(editable(scope).sort()).toEqual(['compact-call', 'compact-update']); expect(contextRoundScope(solution, 1).editablePorts).toEqual([]);
   });
   it('第五关的卡是学习者自己拿的，编号不固定：照样进得了第六关，每一轮都接得上；拿出来没接的不带过来', () => {
     // 换成画布上那种随机编号，再多留一张没接的。
@@ -30,20 +42,17 @@ describe('第六关的接线', () => {
     let solution = contextManagementDefinition.inherits.start(mine); expect(flow(solution).nodes.map(node => node.id)).not.toContain('session-save-idle');
     for (const round of [1, 2, 3, 4, 5]) {
       const start = contextManagementDefinition.advance(solution, round);
-      if (round === 2) { expect(flow(start).nodes.find(node => node.kind === 'messages.build')!.inputs.history).toEqual({ kind: 'output', nodeId: load, port: 'history' }); expect(contextRoundScope(start, 2).focusNodeIds).toContain(load); }
+      if (round === 2) { expect(flow(start).nodes.find(node => node.kind === 'messages.build')!.inputs.history).toEqual({ kind: 'output', nodeId: load, port: 'history' }); }
       solution = contextManagementDefinition.reference(start, round);
       expect(compile(solution, contextManagementDefinition.rules(round, CONTEXT_MODEL_CALLS.default, solution), createCapabilityRegistry(), { fixedInput: contextManagementDefinition.fixedInput('rain-night', '检查当前方案', CONTEXT_MODEL_CALLS.default) }).ok, `第 ${round} 轮`).toBe(true);
     }
   });
   const edges = (solution: SolutionSpec) => flow(solution).edges.map(edge => `${edge.from}.${edge.exit}->${edge.to}`);
   const compiles = (solution: SolutionSpec) => compile(solution, contextManagementDefinition.rules(4, CONTEXT_MODEL_CALLS.default, solution), createCapabilityRegistry(), { fixedInput: contextManagementDefinition.fixedInput('rain-night', '检查当前方案', CONTEXT_MODEL_CALLS.default) });
-  it('任务 4，玩家的形状：“检查用量”接在叫模型之前，留 4 条执行线，起点不变；接好能编译', () => {
-    const second = contextReference(playerSessionSolution(), 2), fourth = advanceContextSolution(second, 4), entry = flow(second).entryNodeId;
-    expect(pending(fourth, 4)).toEqual(['history.next', 'context-check.under', 'context-check.over', 'compact-update.next']); expect(flow(fourth).entryNodeId).toBe(entry); expect(pendingCheckWires(fourth)).toHaveLength(4);
-    // 放上去的只有组件：原来的线一根没动，没接好之前编译不过。
-    expect(edges(fourth)).toEqual(edges(second)); expect(compiles(fourth).ok).toBe(false);
-    const done = contextReference(fourth, 4); expect(pending(done, 4)).toEqual([]); expect(flow(done).entryNodeId).toBe(entry); expect(compiles(done).ok).toBe(true);
-    expect(edges(done)).toEqual(expect.arrayContaining(['history.next->context-check', 'context-check.under->call', 'context-check.over->compact-split', `compact-update.next->${findSessionLoop(flow(second))!.again}`])); expect(edges(done)).not.toContain('history.next->call');
+  it('任务 4，玩家的形状：“检查用量”接在叫模型之前，超过了走写摘要的那一串再转回去；起点不变，能编译', () => {
+    const second = contextReference(playerSessionSolution(), 2), entry = flow(second).entryNodeId, done = contextReference(second, 4), loop = findSessionLoop(flow(second))!;
+    expect(flow(done).entryNodeId).toBe(entry); expect(compiles(done).ok).toBe(true);
+    expect(edges(done)).toEqual(expect.arrayContaining([`${loop.reader}.next->context-check`, `context-check.under->${loop.call}`, 'context-check.over->compact-split', `compact-update.next->${loop.again}`])); expect(edges(done)).not.toContain(`${loop.reader}.next->${loop.call}`);
     expect(automaticThreshold(done)).toBe(80);
   });
   it('起点误设成“检查用量”：编译不过，报的是页面有中文说法的那几种', () => {

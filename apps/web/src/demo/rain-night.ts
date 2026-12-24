@@ -1,7 +1,7 @@
 // 第六关的回放：演示里“模型”在暴雨夜说的话，手写，不联网。
 // 回什么只看这次真正发来的消息：要求和事实在不在里面，决定它写得对不对。所以压缩时丢掉的东西，后面真的会漏。
-// 资料是十三小份，一次只读一份，下一份读哪份看这次的消息：桌上最后读的那一份，或者便签上写的“读到第几份”。便签上没写，她就不知道读到哪儿了。
-// 用量按课程的估算数报，和 DeepSeek 实测差不多（每个汉字约 0.75 token）：任务 2 读到第 9 份放不下，重读时半路收一次桌子。别的模型数法不一样。
+// 资料是十三小份，一次只读一份，下一份读哪份看这次的消息：上下文里最后读的那一份，或者摘要里写的“读到第几份”。摘要里没写，她就不知道读到哪儿了。
+// 用量按课程的估算数报，和 DeepSeek 实测差不多（每个汉字约 0.75 token）：任务 2 读到第 9 份放不下，重读时半路压缩一次。别的模型数法不一样。
 import { estimateMessageTokens, estimateTextTokens, SUMMARY_PREFIX } from '@agent-learning/contracts';
 import type { Message } from '@agent-learning/contracts';
 import type { ReplayReply, ReplayRequest } from '../../../../packages/integrations/src/replay';
@@ -22,7 +22,7 @@ function known(messages: readonly Message[]) {
 type Known = ReturnType<typeof known>;
 
 const again = (task: string) => /再读一遍|重读一遍/.test(task), isSummary = (text: string) => text.startsWith(SUMMARY_PREFIX);
-/** 读到哪儿了。只看这次的消息：工具结果是哪一份，便签上有没有写“读到第几份”。站长说了重读以后读的，或者回头读了前面的，就是在重读。 */
+/** 读到哪儿了。只看这次的消息：工具结果是哪一份，摘要里有没有写“读到第几份”。站长说了重读以后读的，或者回头读了前面的，就是在重读。 */
 function place(messages: readonly Message[]) {
   let last = 0, rereading = false, read = false, asked = false;
   for (const message of messages) {
@@ -69,7 +69,7 @@ const reading = (task: string) => /顺着每份末尾的地址往下读|顺着�
 function nextPiece(messages: readonly Message[], task: string, after: readonly Message[]) {
   const named = pieces.find(piece => task.includes(piece.url)), { last, rereading } = place(messages), started = after.some(message => message.role === 'tool');
   if (!reading(task)) return named && !started ? named : null;
-  // 重读：这一趟已经读了几份，或者桌上、便签上看得出正在重读，就接着读；看不出来，只好从头（或者从站长给的地址）读起。
+  // 重读：这一趟已经读了几份，或者上下文里、摘要里看得出正在重读，就接着读；看不出来，只好从头（或者从站长给的地址）读起。
   if (again(task) && !started && (!rereading || last === total)) return named ?? pieces[0]!;
   if (last === 0) return named ?? pieces[0]!;
   return pieces[last] ?? null;
@@ -83,7 +83,7 @@ function answer(messages: readonly Message[], tools: boolean): ReplayReply | und
   const next = nextPiece(messages, task, after);
   if (next) return tools ? { toolCalls: [{ name: 'read_webpage', arguments: { url: next.url } }] } : { text: '这次请求里没有声明任何工具，我没法读资料。' };
   if (task.includes('写出正式公告') && task.includes('formatVersion')) return { text: JSON.stringify(notice(facts)) };
-  if (reading(task) && task.includes('核对原文')) return { text: facts.first && facts.recovered ? '核对过了：\n1. 最先断的是山脚线，22:05 断开。值班日志写的是码头线，因为码头的客人先打来电话；线路记录以仪器为准。\n2. 码头线 22:18 断开，比山脚线晚 13 分钟。\n3. 三条线路 02:35 全部恢复。积压的信到 05:30 才全部寄出，这是两件事。' : '十三份都读过了，可是桌上和便签上找不到线路几点断、几点恢复：读的时候没记下来。' };
+  if (reading(task) && task.includes('核对原文')) return { text: facts.first && facts.recovered ? '核对过了：\n1. 最先断的是山脚线，22:05 断开。值班日志写的是码头线，因为码头的客人先打来电话；线路记录以仪器为准。\n2. 码头线 22:18 断开，比山脚线晚 13 分钟。\n3. 三条线路 02:35 全部恢复。积压的信到 05:30 才全部寄出，这是两件事。' : '十三份都读过了，可是上下文里和摘要里找不到线路几点断、几点恢复：读的时候没记下来。' };
   if (reading(task)) return { text: `客人最关心三件事：\n1. 信还在不在。都在，没有丢，只是晚到。\n2. 哪里先断的。${facts.first ? '最先断的是山脚线，22:05；码头线 22:18 断开。' : '值班日志写的是码头线，可是前半夜挂钟停了，没有准点。'}\n3. 什么时候恢复。${facts.recovered ? '02:35 三条线路全部恢复，积压的信 05:30 寄完。' : '我手上的资料里还没有写。'}` };
   if (task.includes(pieces[0]!.url)) return { text: '昨晚的经过，开头是这样的：\n1. 接班时雨还小，白班留下一句“今晚没什么事”。后来雨越下越大，窗缝和收信台上方都漏水，线路组的何苗来电话，说三条线路的信号都在往下掉。\n2. 第一个打进来的是码头的客人，说信发不出去。值班员一看码头的信一封都不进了，当场在日志上写“最先出问题的是码头线”，接着一口气接了九个码头的电话，问的都是信还在不在。\n3. 过了一阵才发现山脚也没有信进来，日志补了一行“应该是跟在码头后面断的”。河湾还通着，就是很慢。\n4. 灯开始闪，自动登记台反复重启，信越堆越多。\n要留意：墙上的挂钟前半夜进水停了，这几条都没有准点；谁先断的也只是值班员的印象，日志自己说了，没写时间的要去问线路组。' };
   if (task.includes('提纲')) return { text: outline(facts, messages) };

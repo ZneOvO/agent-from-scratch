@@ -47,8 +47,8 @@ const labels: Record<string, [string, string, CapabilityDefinition['presentation
   predicate: ['分支条件', '有限谓词，仅使用 value 输入；不执行 JavaScript。', 'json'],
   messages: ['消息组件配置', '可展开查看 messages.build，包含消息来源与明确历史策略。', 'json'],
   model: ['模型调用配置', '可展开查看一次 llm.call；不追加工具回传或循环。', 'json'],
-  keepRecentTokens: ['保留最近多少 token', '从最新一段往前留，放得下才留；一次工具请求和它的结果算一段，不拆开。填 0 就全部整理成摘要。', 'number'],
-  keepUserMessages: ['保留用户原话', '打开后，旧内容里用户说过的话原样留下，排在摘要前面。', 'toggle'],
+  keepRecentTokens: ['近期内容留多少 token', '从最新一段往前留，放得下才留；一次工具请求和它的结果算一段，不拆开。填 0 就全部整理成摘要。', 'number'],
+  keepUserMessages: ['留下用户说过的原话', '勾上以后，旧内容里用户说过的话一个字不改，排在摘要前面。', 'toggle'],
   thresholdPercent: ['阈值', '上一次的输入加输出超过教学窗口的百分之几，就走“超过”这个出口。', 'number']
 };
 export function presentation(schema: JsonSchema): CapabilityDefinition['presentation'] {
