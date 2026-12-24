@@ -1,7 +1,7 @@
 // 第九关的权限页：编辑的就是画布上“权限设置”组件的设置，存在方案里，评测看的也是它。细案第七节“权限页和预演”。
 // 从上到下：平台边界（锁着）、规则表、档位、预演和权限体检。预演不调用模型，不花钱。
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PERMISSION_EFFECT_LABEL, PERMISSION_EFFECTS, PERMISSION_EXAMPLE_RULE, PERMISSION_LIMITS, permissionRuleText } from '@agent-learning/contracts';
+import { PERMISSION_EFFECT_LABEL, PERMISSION_EFFECTS, PERMISSION_EXAMPLE_RULE, PERMISSION_KIND_LABEL, PERMISSION_LIMITS } from '@agent-learning/contracts';
 import type { PermissionMode, PermissionRule, PermissionSettings, ProjectTool } from '@agent-learning/contracts';
 import type { PermissionPlacement } from '../../../../../../packages/levels/src/permission-settings';
 import { BOUNDARY_LINES, checkupLines, draftRule, KIND_CHOICES, MODE_ROWS, NEW_RULE, PRECEDENCE_NOTE, PREVIEW_OUTSIDE, PREVIEW_TOOLS, previewDecision, previewFiles, ruleDraft, UNWIRED_NOTE } from './permissions-view';
@@ -15,6 +15,14 @@ function Lock() {
   return <svg className="permission-lock" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3 M5 11h14v10H5z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>;
 }
 
+/** 任务 3 那条规则，照着抄就能用。不放替他填好的按钮，和帮手页一样。 */
+function RuleSample() {
+  const { kinds, path, effect } = PERMISSION_EXAMPLE_RULE;
+  return <div className="write-sample" role="note" aria-label="可以照着写">
+    <p>可以照着写：</p>
+    <dl><dt>工具</dt><dd>{kinds.map(kind => PERMISSION_KIND_LABEL[kind]).join('、')}</dd><dt>文件</dt><dd><code>{path}</code></dd><dt>结果</dt><dd>{PERMISSION_EFFECT_LABEL[effect]}</dd></dl>
+  </div>;
+}
 export interface PermissionsPanelProps {
   /** 方案里的权限设置现在是什么样（packages/levels 的 permissionPlacement）。 */
   placement: PermissionPlacement;
@@ -85,6 +93,7 @@ export function PermissionsPanel({ placement, files, locked, onChange, onPreview
     <section aria-labelledby="permission-rules">
       <h3 id="permission-rules">规则</h3>
       <p className="permission-note">每条写成“哪种工具 · 哪些文件 → 结果”。文件写一个路径、<code>目录/**</code> 或 <code>**</code>。</p>
+      {editable && !hasExample && <RuleSample />}
       {rows.length ? <table className="permission-rules">
         <thead><tr><th scope="col">工具</th><th scope="col">文件</th><th scope="col">结果</th><th scope="col"><span className="permission-hidden">删掉</span></th></tr></thead>
         <tbody>{rows.map((row, index) => { const state = checked[index]!; return <tr key={index} data-invalid={!state.ok || undefined}>
@@ -97,8 +106,7 @@ export function PermissionsPanel({ placement, files, locked, onChange, onPreview
       {checked.some(item => !item.ok) && <p className="permission-problem" role="status">有一行还没写好，写好之前先不存。</p>}
       <div className="actions">
         <button type="button" disabled={!editable || full} onClick={() => commit([...rows, { ...NEW_RULE, kinds: [...NEW_RULE.kinds] }])}>加一条规则</button>
-        <button type="button" disabled={!editable || full || hasExample} onClick={() => commit([...rows, ruleDraft(PERMISSION_EXAMPLE_RULE)])}>填入示例</button>
-        <span className="permission-note">示例：{permissionRuleText(PERMISSION_EXAMPLE_RULE)}。最多 {PERMISSION_LIMITS.maxRules} 条。</span>
+        <span className="permission-note">最多 {PERMISSION_LIMITS.maxRules} 条。</span>
       </div>
       <p className="permission-precedence">{PRECEDENCE_NOTE}</p>
     </section>

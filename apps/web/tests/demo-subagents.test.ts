@@ -91,7 +91,7 @@ describe('演示回放：第十关', () => {
     const alone = await run(start, BOOKS, '她一个人读');
     expect(alone.report.status).toBe('failed'); expect(alone.report.diagnostics.map(item => item.code)).toContain('CONTEXT_WINDOW_EXCEEDED');
     expect(h.requests.at(-1)!.messages.filter(message => message.role === 'tool')).toHaveLength(3);
-    expect(introSeen(current(), alone.report)).toContain('读了 3 本');
+    expect(introSeen(current(), alone.report)).toBe('她读到第 3 本，上下文放不下了。压缩也不行：“提了几次”会数不清。');
 
     // 任务 1：帮手页写一张「读书的」，工具定义里加上“派活”，三本派出去，一个一个读。
     let solution = level.advance(start, 1);

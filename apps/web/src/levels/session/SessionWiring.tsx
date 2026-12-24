@@ -25,7 +25,7 @@ type CanvasWiring = NonNullable<SessionLevelPage['canvas']>;
 /** 替做的一步：算出接好以后的方案，走学习者自己改线的同一条路，撤销一次退这一步。 */
 export interface WiringRequest { readonly id: number; solve(solution: SolutionSpec): SolutionSpec }
 export interface SessionWiringProps {
-  documentKey: string; wiring: CanvasWiring;
+  documentKey: string; wiring: CanvasWiring; /** 第几关。 */ level: number;
   solution: SolutionSpec; fieldValues: Parameters<typeof broughtCards>[1]['fieldValues']; view: SessionCanvasView; definitions: readonly CapabilityDefinition[];
   /** 组件箱照第几个任务给：开头要先照旧跑一次的，跑完才给这个任务的。 */
   shelfRound: number; note: string | undefined; fresh: readonly string[];
@@ -77,19 +77,19 @@ export function SessionWiring(p: SessionWiringProps) {
   const inspect = (id: string) => { const kind = solution.agents[0]!.flow.nodes.find(item => item.id === id)?.kind; if (kind === 'llm.call' && !told(id).length) p.onConfigureModel(id); else if (!kind || told(id).length || !p.onOpenPage?.(kind)) setOpened(id); };
   const offers = wiring.tools?.filter(offer => offer.from <= p.shelfRound) ?? [];
   return <div className="session-wiring"><CanvasSurroundings.Provider value={{ sideInset: p.inset }}>
-    <SessionCanvas documentKey={p.documentKey} solution={solution} editorState={view.state} undoHistory={view.history} definitions={p.definitions} session={session} transactionRef={canvas}
+    <SessionCanvas documentKey={p.documentKey} portLevel={p.level} solution={solution} editorState={view.state} undoHistory={view.history} definitions={p.definitions} session={session} transactionRef={canvas}
       semanticLocked={p.locked} interactionSuspended={p.suspended} decorationVisible={p.decoration} diagnostics={problems} {...(p.runtime ? { runtime: p.runtime } : {})}
       freshKinds={p.fresh} flashKinds={p.flashKinds} onFlashed={p.onFlashed} hintWire={p.hint ?? undefined} {...(found ? { location: found } : {})} {...(p.toolbarEnd ? { toolbarEnd: p.toolbarEnd } : {})}
       onInspectNode={inspect} onChange={p.onChange} />
   </CanvasSurroundings.Provider>
-    {node && <CardDialog key={node.id} node={node} windowTokens={p.windowTokens} name={view.state.displayNames[node.id] || componentTitle(foldedKind(node.kind))} problems={told(node.id)} close={() => setOpened(null)} {...(p.locked ? {} : { save: config => p.onConfigure(node.id, config) })} {...(node.kind === 'llm.call' ? { configure: () => { setOpened(null); p.onConfigureModel(node.id); } } : {})}
+    {node && <CardDialog key={node.id} level={p.level} node={node} windowTokens={p.windowTokens} name={view.state.displayNames[node.id] || componentTitle(foldedKind(node.kind))} problems={told(node.id)} close={() => setOpened(null)} {...(p.locked ? {} : { save: config => p.onConfigure(node.id, config) })} {...(node.kind === 'llm.call' ? { configure: () => { setOpened(null); p.onConfigureModel(node.id); } } : {})}
       {...(node.kind === 'tools.define' && offers.length ? { offers, solution, change: p.locked ? null : p.onConfigureSolution } : {})} />}
   </div>;
 }
 /** 方案里的几块，画布上叫什么种类。 */
 const foldedKind = (kind: string) => kind === 'history.read' ? 'history.loop' : kind === 'finish' ? 'output' : kind;
 /** 双击一张卡：哪里不对，它是干什么的，里面写了什么。能改设置的几种，关掉就存；没给 save 的只能看。 */
-function CardDialog({ node, name, problems, close, configure, save, windowTokens = 0, offers = [], solution, change = null }: { node: NodeSpec; name: string; /** 这个任务能加的工具，只有“工具定义”那张有。 */ offers?: readonly ToolOffer[]; solution?: SolutionSpec; change?: SessionWiringProps['onConfigureSolution'] | null; problems: readonly string[]; close(): void; configure?(): void; save?(config: NodeSpec['config']): void; /** 这一关的窗口多大，检查用量那张要用。 */ windowTokens?: number }) {
+function CardDialog({ level, node, name, problems, close, configure, save, windowTokens = 0, offers = [], solution, change = null }: { level: number; node: NodeSpec; name: string; /** 这个任务能加的工具，只有“工具定义”那张有。 */ offers?: readonly ToolOffer[]; solution?: SolutionSpec; change?: SessionWiringProps['onConfigureSolution'] | null; problems: readonly string[]; close(): void; configure?(): void; save?(config: NodeSpec['config']): void; /** 这一关的窗口多大，检查用量那张要用。 */ windowTokens?: number }) {
   // 和打开时比：开着的时候加了工具，方案里的这张已经变了，不能拿旧的盖回去。
   const [before] = useState(node.config), [config, setConfig] = useState(node.config), changed = JSON.stringify(config) !== JSON.stringify(before), latest = useRef({ config, changed, save }); latest.current = { config, changed, save };
   // 关掉就存。切到别的页、整个窗口没了，也算关掉。
@@ -106,14 +106,14 @@ function CardDialog({ node, name, problems, close, configure, save, windowTokens
     {node.kind === 'system.prompt' && <section className="session-card-text"><h3>上面写的</h3><p>{String(node.config.text ?? '')}</p></section>}
     {tools.length > 0 && <section className="session-card-text"><h3>里面写的</h3>{tools.map((tool, index) => { const { name: title, description } = (tool as { function?: { name?: string; description?: string } }).function ?? {}; return <p key={index}><strong>{title}</strong>：{description}</p>; })}</section>}
     {offers.length > 0 && solution && <ToolOffers offers={offers} solution={solution} change={change} />}
-    <ComponentIntroPage kind={kind} ports={teachingIntroPorts(kind, 5)} pairPorts={pair ? teachingIntroPorts(pair, 5) : undefined} />
+    <ComponentIntroPage kind={kind} ports={teachingIntroPorts(kind, level)} pairPorts={pair ? teachingIntroPorts(pair, level) : undefined} />
   </SessionDialog>;
 }
 /** 只能看的一张：那次运行用的方案、通过的方案。能拖着看、能缩放，改不了。 */
-export function SessionWiringView({ documentKey, solution, wiring, positions, definitions, inset = 0, windowTokens = 0, runtime, at }: { windowTokens?: number; documentKey: string; solution: DraftSolution; wiring: CanvasWiring; /** 现在的画布和第四关那张：同一张卡摆在老地方。 */ positions: Parameters<typeof openSessionCanvas>[1]; definitions: readonly CapabilityDefinition[]; inset?: number; /** 那次运行走过哪几张卡。 */ runtime?: RuntimeProjection; /** 一打开先指给您看的那张：那次停在它这儿。 */ at?: string }) {
+export function SessionWiringView({ documentKey, level, solution, wiring, positions, definitions, inset = 0, windowTokens = 0, runtime, at }: { windowTokens?: number; documentKey: string; /** 第几关。 */ level: number; solution: DraftSolution; wiring: CanvasWiring; /** 现在的画布和第四关那张：同一张卡摆在老地方。 */ positions: Parameters<typeof openSessionCanvas>[1]; definitions: readonly CapabilityDefinition[]; inset?: number; /** 那次运行走过哪几张卡。 */ runtime?: RuntimeProjection; /** 一打开先指给您看的那张：那次停在它这儿。 */ at?: string }) {
   const [state, setState] = useState<CanvasEditorState>(() => ({ ...openSessionCanvas(solution, positions), viewport: { x: 0, y: 0, zoom: 1 }, edgeCurves: {}, selectedNodeIds: [], selectedEdgeIds: [] }));
   const session = useMemo(() => ({ limits: {}, from: wiring.from, brought: foldSession(solution).nodes.map(node => node.id), opened: [], viewOnly: true }), [solution]), [opened, setOpened] = useState<string | null>(null);
   const node = opened ? solution.agents[0]!.flow.nodes.find(item => item.id === opened) as NodeSpec | undefined : undefined, location = useMemo(() => at ? { nodeId: at, select: true as const } : undefined, [at]);
-  return <div className="session-wiring"><CanvasSurroundings.Provider value={{ sideInset: inset }}><SessionCanvas documentKey={documentKey} solution={solution} editorState={state} definitions={definitions} session={session} semanticLocked {...(runtime ? { runtime } : {})} {...(location ? { location } : {})} onInspectNode={setOpened} onChange={change => setState(change.editorState)} /></CanvasSurroundings.Provider>
-    {node && <CardDialog key={node.id} node={node} windowTokens={windowTokens} name={state.displayNames[node.id] || componentTitle(foldedKind(node.kind))} problems={[]} close={() => setOpened(null)} />}</div>;
+  return <div className="session-wiring"><CanvasSurroundings.Provider value={{ sideInset: inset }}><SessionCanvas documentKey={documentKey} portLevel={level} solution={solution} editorState={state} definitions={definitions} session={session} semanticLocked {...(runtime ? { runtime } : {})} {...(location ? { location } : {})} onInspectNode={setOpened} onChange={change => setState(change.editorState)} /></CanvasSurroundings.Provider>
+    {node && <CardDialog key={node.id} level={level} node={node} windowTokens={windowTokens} name={state.displayNames[node.id] || componentTitle(foldedKind(node.kind))} problems={[]} close={() => setOpened(null)} />}</div>;
 }

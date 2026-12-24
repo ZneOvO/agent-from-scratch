@@ -41,6 +41,8 @@ export interface SessionCanvasProps extends Omit<TeachingCanvasProps, 'graph' | 
   editorState: CanvasEditorState;
   definitions: readonly CapabilityDefinition[];
   session: Omit<CanvasSession, 'start'>;
+  /** 第几关：Tool Use 的“权限”这类后面才教的口，照它露不露。 */
+  portLevel?: number;
   /** 一次改动只交一回：方案和画布的样子一起存。 */
   onChange(change: SessionCanvasChange): void;
 }

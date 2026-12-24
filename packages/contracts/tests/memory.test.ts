@@ -44,7 +44,7 @@ describe('记一条', () => {
   it('有效记录满 20 条不收；划掉一条以后能再记', () => {
     const full = remembered(...Array.from({ length: MEMORY_LIMITS.maxActive }, (_, index) => `习惯第 ${index + 1} 条`));
     const refused = apply(full, { kind: 'remember', content: '再来一条', source: run('再来一条') });
-    expect(refused.outcome).toEqual({ ok: false, issue: { code: MEMORY_ERROR.full, message: '本子记满了，先划掉不用的。' } }); expect(refused.book).toBe(full);
+    expect(refused.outcome).toEqual({ ok: false, issue: { code: MEMORY_ERROR.full, message: '记忆满了，先划掉不用的。' } }); expect(refused.book).toBe(full);
     const room = apply(full, { kind: 'forget', id: 'm3', source: run('第三条不要了') }).book;
     expect(apply(room, { kind: 'remember', content: '再来一条', source: run('再来一条') }).outcome).toMatchObject({ ok: true, id: 'm21' });
   });

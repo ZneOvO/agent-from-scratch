@@ -73,6 +73,7 @@
 | `src/subagents-level.ts` | 第十关：五轮推进、Tool Use 换 2.2.0、参考答案、每轮怎样算做完、上限、帮手权限体检，和它的定义 `subagentsDefinition` |
 | `src/roster-settings.ts` | 第十关：读写 Tool Use 设置里的帮手卡和“同时几个”、写好并勾上“派活”、把确认卡上加的规则写回帮手卡、三张示例帮手卡 |
 | `src/old-roster.ts` | 旧方案里的“帮手名册”：打开时把卡搬进 Tool Use，再把这张卡拿掉 |
+| `src/known-parts.ts` | 存着的旧方案现在还认不认得：组件还在不在，线接的口还在不在。认不得的，草稿从这一关的开头重来，通关记录不算，以前那次用的方案不给看 |
 | `src/year-end.ts` | 第十关的三本意见簿：原文在 `src/year-end/`，生成的资料在 `materials/year-end/` |
 | `src/parcels-faq.ts` | 第七关的问答：交付用的任务原文、格式、逐条判定 |
 | `src/example-skills.ts` | 第七关的两份示例 Skill：`notice-card` 写告示、`faq-card` 出问答。`EXAMPLE_SKILLS` 里每份带着 `SKILL.md` 原文和读出来的名称、用途、正文。现在还没有关卡用它 |

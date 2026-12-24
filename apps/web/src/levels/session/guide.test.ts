@@ -3,12 +3,12 @@ import { expect, it } from 'vitest';
 import type { JsonObject, SolutionSpec } from '@agent-learning/contracts';
 import { contextManagementDefinition } from '../../../../../packages/levels/src/context-management';
 import { codingDefinition } from '../../../../../packages/levels/src/coding-level';
-import { memoryDefinition } from '../../../../../packages/levels/src/memory-level';
+import { MEMORY_INPUTS, MEMORY_PROMPT, memoryDefinition } from '../../../../../packages/levels/src/memory-level';
 import { sessionControlDefinition } from '../../../../../packages/levels/src/session-control';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
-import { skillsDefinition } from '../../../../../packages/levels/src/skills-level';
+import { skillsDefinition, SKILLS_INPUTS } from '../../../../../packages/levels/src/skills-level';
 import { subagentsDefinition } from '../../../../../packages/levels/src/subagents-level';
-import { advanceDue, advancedRound, carriedBroken, firstTaskOfRound, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sessionTaskCount, sessionTaskName, wiredUp, withSessionGuide } from './guide';
+import { advanceDue, advancedRound, carriedBroken, firstTaskOfRound, nextSessionTask, previewKey, sampleLetter, sessionGuideProgress, sessionGuideView, shelfRoundOf, sessionTaskCount, sessionTaskName, wiredUp, withSessionGuide } from './guide';
 import type { SessionGuidedLevel, SessionGuideNow } from './guide';
 import { levelFiveGuide } from './level-05/tasks';
 import { levelSixPage } from './level-06/page';
@@ -202,6 +202,27 @@ it('放新组件：任务有新组件、还没放才放；开头要先照旧跑�
   expect(advanceDue(first, { sessionAdvanced: 2 }, 3, { notebook: { runId: 'run-1', text: '' } })).toBe(true);
   // 轮次还没改过去，不放。
   expect(advanceDue(first, { sessionAdvanced: 2 }, 2, { notebook: { skipped: true } })).toBe(false);
+});
+
+it('组件箱和“工具定义”给到第几轮：没有新组件的任务照样往前走；导入的时候、还没先跑一次的时候，先给到前一轮', () => {
+  const at = (levelId: string, task: number, fields: Record<string, number>, round: number) => shelfRoundOf(LEVELS.find(([guide]) => guide.levelId === levelId)![0], task, fields, round);
+  // 第七关：导入是 0；任务 1 放上清单是 1；任务 2、3 没有新组件，也给到 2、3。
+  expect([at('skills-resources', 1, {}, 1), at('skills-resources', 2, { sessionAdvanced: 1 }, 1), at('skills-resources', 3, { sessionAdvanced: 1 }, 2), at('skills-resources', 4, { sessionAdvanced: 1 }, 3)]).toEqual([0, 1, 2, 3]);
+  // 第八关：任务 2 加 remember；任务 3 先跑一次，跑完才给“记忆”；任务 4、5 都是第 4 轮。
+  expect([at('long-term-memory', 1, {}, 1), at('long-term-memory', 2, { sessionAdvanced: 0 }, 2), at('long-term-memory', 3, { sessionAdvanced: 0 }, 3), at('long-term-memory', 3, { sessionAdvanced: 3 }, 3), at('long-term-memory', 4, { sessionAdvanced: 3 }, 4)]).toEqual([1, 2, 2, 3, 4]);
+  // 第九、十关：导入时一样都不给，任务 1 起在“工具定义”里加。
+  for (const levelId of ['coding-permissions', 'subagents']) expect([at(levelId, 1, {}, 1), at(levelId, 2, { sessionAdvanced: 0 }, 1), at(levelId, 3, { sessionAdvanced: 0 }, 2)], levelId).toEqual([0, 1, 2]);
+  // 第六关任务 4 先不给检查用量，任务 3 有的都还在。
+  expect([at('context-management', 3, { sessionAdvanced: 2 }, 3), at('context-management', 4, { sessionAdvanced: 2 }, 4), at('context-management', 4, { sessionAdvanced: 4 }, 4), at('context-management', 5, { sessionAdvanced: 4 }, 5)]).toEqual([3, 3, 4, 5]);
+});
+
+it('“示例文字”填正做着的这一步认的那封；不用信的几步，填前面那步的；都没说就不管', () => {
+  const at = (levelId: string, task: number, step: string) => { const { steps } = LEVELS.find(([guide]) => guide.levelId === levelId)![0].tasks[task - 1]!, index = steps.findIndex(item => item.id === step); expect(index, step).toBeGreaterThanOrEqual(0); return sampleLetter({ steps: steps.map(item => ({ step: item, done: false, hint: '', said: null, trouble: null })), at: index }); };
+  // 第七关导入要糖糖那封，不是任务 1 那封；第八关任务 5 是李阿姨那封，不看她改没改过主意。
+  expect([at('skills-resources', 1, 'trial'), at('skills-resources', 1, 'context'), at('skills-resources', 2, 'add'), at('skills-resources', 2, 'run')]).toEqual([SKILLS_INPUTS.notice, SKILLS_INPUTS.notice, null, SKILLS_INPUTS.list]);
+  expect([at('long-term-memory', 4, 'change'), at('long-term-memory', 5, 'run'), at('long-term-memory', 5, 'compare')]).toEqual([MEMORY_INPUTS.change, MEMORY_PROMPT, MEMORY_PROMPT]);
+  // 写了认哪封信的步骤，填的都是那一封。
+  for (const [guide] of LEVELS) for (const task of guide.tasks) for (const [index, step] of task.steps.entries()) { const known = step.trial?.letter ?? step.letter; if (known) expect(sampleLetter({ steps: task.steps.map(item => ({ step: item, done: false, hint: '', said: null, trouble: null })), at: index }), `${guide.levelId} ${task.title} ${step.id}`).toBe(known); }
 });
 
 it('六关里每个有新组件的任务，各占一轮，放的都是那一轮新出现的组件', () => {

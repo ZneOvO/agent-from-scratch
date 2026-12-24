@@ -38,6 +38,13 @@ describe('这一段接出来没有', () => {
     const solution = skillsReference(base(), 1); put(solution, 'memory.notes', 'mine'); delete findMainMessages(flow(solution))!.inputs.system;
     expect(systemSteps(flow(solution))).toEqual({ list: true, notes: false });
   });
+  it('先接“记忆 → 清单”也一样：清单还通到消息组装，不催；再接上“系统提示 → 记忆”，两样都好', () => {
+    const solution = skillsReference(base(), 1), list = flow(solution).nodes.find(item => item.kind === 'skills.list')!; put(solution, 'memory.notes', 'mine'); list.inputs.system = from('mine');
+    expect(systemSteps(flow(solution))).toEqual({ list: true, notes: false });
+    flow(solution).nodes.find(item => item.id === 'mine')!.inputs.system = from(prompt(solution).id, 'text'); expect(systemSteps(flow(solution))).toEqual({ list: true, notes: true });
+    // 记忆好好接着，清单被拆下来了：这是真断了。
+    findMainMessages(flow(solution))!.inputs.system = from('mine'); expect(systemSteps(flow(solution))).toEqual({ list: false, notes: true });
+  });
 });
 describe('替他接这一步', () => {
   it('用他已经拿的那张，不另外放一张；接好的再接一次不动', () => {

@@ -38,9 +38,10 @@ const wired = (flow: FlowSpec, node: NodeSpec) => Object.keys(node.inputs).lengt
 /** 每一步接出来没有：从系统提示一路通到消息组装，这张在中间。先后不管：清单在前、记忆在前都对。 */
 export function systemSteps(flow: FlowSpec): Record<SystemStep, boolean> {
   const { ids, end } = systemChain(flow), on = (kind: string) => ids.some(id => kindOf(flow, id) === kind), done = { list: end !== null && on('skills.list'), notes: end !== null && on('memory.notes') };
-  // 正在插“记忆”，线拆到一半：清单自己前面还接着系统提示，就不算它断了，不然会插一步“先接回去”打断他。
+  // 正在插“记忆”，线拆到一半：清单有一头还接着（前面是系统提示，或者后面通到消息组装），就不算它断了，不然会插一步“先接回去”打断他。
+  // 两种插法都会碰到：先接“清单 → 记忆”，或者先接“记忆 → 清单”。
   const list = systemCard(flow, 'skills.list'), notes = systemCard(flow, 'memory.notes'), halfway = !!notes && (!notes.inputs.system || !used(flow, notes.id));
-  if (!done.list && halfway && comesFrom(list?.inputs.system, systemPrompt(flow)?.id ?? '')) done.list = true;
+  if (!done.list && halfway && (on('skills.list') || comesFrom(list?.inputs.system, systemPrompt(flow)?.id ?? ''))) done.list = true;
   return done;
 }
 /** 前面几样已经接好的、这一步要的，照“系统提示 → Skill 清单 → 记忆 → 消息组装”接起来。做到了的不动。 */
