@@ -130,7 +130,7 @@ export const levelSixGuide: SessionGuidedLevel = {
       learned: '靠人盯着会忘。每次叫模型之前看一眼用量，快满了就先压缩，再接着转。留的余地，要放得下最大的一步。',
       steps: [
         wire('check', 'wire-check', '每次叫她之前，先看一眼用量', '没超过，照常叫她。', '循环历史现在是直接叫她的。拿一张“检查用量”，让它先经过这张。每一圈都从这里过，一张就够。'),
-        wire('compact', 'wire-compact', '超过了，先压缩，再接着转', '压缩的那一串已经搭好了，把它接进来。', '“超过”接到那一串的头一张。应用摘要以后，要再转一圈，和资料取回来以后去的是同一个地方。'),
+        wire('compact', 'wire-compact', '超过了，先压缩，再接着转', '压缩的那一串已经搭好了，把它接进来。', '“超过”接到那一串的头一张。“应用摘要”以后，要再转一圈，和资料取回来以后去的是同一个地方。'),
         { id: 'reread', text: '用示例文字让她把十三份重读一遍', hint: '摘要里没有细节，只好再查一遍。这就是压缩的代价。', go: 'sessions', help: RUN, trouble: '一直没有自动压缩？看右边离阈值还差多少。差一点，就双击“检查用量”调低一些。', done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => reread(archive, report.runId)); } },
         {
           id: 'compare', text: '和装满那次比一比', hint: '那次读到一半放不下，停了。这次快满时，她自己压缩了。', go: 'sessions', look: 'compare',

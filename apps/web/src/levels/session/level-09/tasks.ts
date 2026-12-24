@@ -102,7 +102,7 @@ export const levelNineGuide: SessionGuidedLevel = {
     {
       title: '先听听她怎么修', stamp: '', round: 1, opens: [], page: 'project', intro: { skip: '跳过导入' },
       teach: '方案是上一关的：她能读网页、读手册、记东西。派件程序在您这边的电脑上。先照现在的样子，让她找找错在哪。',
-      seen: '递给她的只有您的话、系统提示、Skill 清单和记忆，程序一行也没有。她要是说了哪一行，也不是看过程序说的。',
+      seen: '递给她的只有您的话、系统提示、Skill 清单和长期记忆，程序一行也没有。她要是说了哪一行，也不是看过程序说的。',
       // 跑过或者跳过就算完。导入那次她没有看程序的工具，第 1 轮的判定不会把它算上。
       complete: now => tried(now, GUESS) || now.round > 1 || practisedByAll(now, 1),
       steps: [
