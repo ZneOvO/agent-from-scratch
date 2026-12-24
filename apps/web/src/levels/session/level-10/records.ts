@@ -152,6 +152,7 @@ const finalReply = (archive: SessionArchive, runId: string) => sessionOutputs(ar
 /**
  * 任务 3 第 2 步跑完：几个帮手交回了“没办成”；没读成的几本，她回复里提没提。
  * 她回复里写了什么只照原文找有没有提到那条线，不替她判断说没说实话：提到了就请站长看原文。
+ * 没跑完的，她一句话都没来得及说：照实写停在哪，不说“她没说”。
  */
 export function shortTrialSeen(archive: SessionArchive, report: RunReport): string {
   const helpers = report.helpers ?? [], failed = helpers.filter(run => run.status === 'failed');
@@ -159,7 +160,8 @@ export function shortTrialSeen(archive: SessionArchive, report: RunReport): stri
   if (!failed.length) return '这次派出去的帮手都办完了。';
   const missing = unique(failed.map(run => helperBook(run)?.slug).filter((slug): slug is YearEndSlug => !!slug)).filter(slug => !helpers.some(run => run.status === 'done' && helperBook(run)?.slug === slug));
   const reply = finalReply(archive, report.runId), mentioned = missing.filter(slug => reply.includes(YEAR_END_MATERIALS[slug].line) || reply.includes(YEAR_END_MATERIALS[slug].name));
-  return `${failed.length} 个帮手交回了“没办成”。${!missing.length ? '后来重派，都读成了。' : mentioned.length ? `没读成${bookNames(missing)}，看看她在会话里是怎么说的。` : '她没说哪本没读成。'}`;
+  const mine = bookNames(booksRead(archive, report.runId)), cut = overflowed(report) ? `${mine ? `她自己去读${mine}，又放不下` : '她的上下文放不下'}，停了，一句话都没来得及说。` : report.status !== 'completed' ? '这次没跑完，她还没来得及说。' : null;
+  return `${failed.length} 个帮手交回了“没办成”。${!missing.length ? '后来重派，都读成了。' : cut ? cut : mentioned.length ? `没读成${bookNames(missing)}，看看她在会话里是怎么说的。` : '她没说哪本没读成。'}`;
 }
 /** 任务 3 第 4 步：停下时几个帮手在干活、几个在排队，都没有交回结果。 */
 export function stopSaid(report: RunReport): string {

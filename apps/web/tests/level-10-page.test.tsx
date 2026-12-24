@@ -34,7 +34,7 @@ import { toolLabel } from '../src/levels/session/level-10/helper-runs';
 import { ContextView } from '../src/context/ContextView';
 import { HelperRunDetail } from '../src/levels/session/level-10/HelperRuns';
 import { sessionContextCalls } from '../src/levels/session/presentation';
-import { hireRunSaid, stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
+import { hireRunSaid, shortTrialSeen, stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
 import { conflictReplay } from '../src/levels/session/level-10/replay';
 import { delegateDeclaration, readSubagentsWorks, SubagentsCompareExtra, SubagentsSettings, SubagentsWorkView, withDelegateOn } from '../src/levels/session/level-10/SubagentsLesson';
 import { levelTenGuide, RESTORE_PROMPT, TASK_DRAFTS } from '../src/levels/session/level-10/tasks';
@@ -245,6 +245,14 @@ describe('第十关的页面', () => {
     expect(view(4, now).steps.find(item => item.step.id === 'stop')!.said).toBe(stopSaid(stopped));
   });
 
+  it('任务 3 先跑的那次没跑完：照实写她自己去读又放不下了，不说“她没说哪本没读成”；跑完了没说的，才这样写', () => {
+    const failed = [helperRun('h1', { status: 'failed', reason: '次数用完了（最多叫它 1 次）' }), helperRun('h2', { status: 'failed', reason: '次数用完了（最多叫它 1 次）', task: '读《山脚线意见簿》' })], full = [{ code: 'CONTEXT_WINDOW_EXCEEDED', message: '超出窗口', severity: 'error' }] as RunReport['diagnostics'];
+    const said = (over: Partial<RunReport>, read: string[] = []) => { const report = runReport('run-1', { helpers: failed, ...over }), archive = archiveWith([report]); archive.history.groups.push({ runId: 'run-1', messages: read.map(slug => ({ role: 'tool', content: JSON.stringify({ sourceUrl: `https://yizhan.example/year-end/${slug}` }) })) } as never); return shortTrialSeen(archive, report); };
+    expect(said({})).toBe('2 个帮手交回了“没办成”。她没说哪本没读成。');
+    expect(said({ status: 'failed', diagnostics: full }, ['matou-book', 'shanjiao-book'])).toBe('2 个帮手交回了“没办成”。她自己去读《码头线意见簿》《山脚线意见簿》，又放不下，停了，一句话都没来得及说。');
+    expect(said({ status: 'failed', diagnostics: full })).toBe('2 个帮手交回了“没办成”。她的上下文放不下，停了，一句话都没来得及说。');
+    expect(said({ status: 'cancelled' })).toBe('2 个帮手交回了“没办成”。这次没跑完，她还没来得及说。');
+  });
   it('任务 4：自己写的两张卡能改对方的文件，“卡住了”先说是卡的权限太宽，改好了才说别的', () => {
     const wide = structuredClone(solution(4)), roster = rosterPlacement(wide).roster, card = roster.helpers.find(item => item.name === REPORT)!; card.permissions = { mode: 'bypass', rules: [] };
     const trouble = (value: SolutionSpec) => view(5, nowOf(value, 4, { looked: ['replay'], tried: levelTenGuide.tasks[4]!.steps.flatMap(step => step.tries ?? []) })).steps.find(item => item.step.id === 'run')!.trouble;
