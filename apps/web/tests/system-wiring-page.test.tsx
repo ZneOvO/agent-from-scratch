@@ -8,7 +8,7 @@ import { DraftSchema, SESSION_CURRENT_BUDGET, skillSnapshot, VERSIONS } from '@a
 import type { Draft, SolutionSpec } from '@agent-learning/contracts';
 import { codingReference, contextReference, EXAMPLE_SKILLS, getSessionLevel, guardSteps, MEMORY_PROMPT, memoryReference, memoryToolReady, projectToolEnabled, readSkillDeclaration, readSkillReady, sessionRoundReference, SKILLS_INPUTS, skillsReference, systemSteps } from '../../../packages/levels/src';
 import { delegateToolEnabled } from '../../../packages/levels/src/roster-settings';
-import { advanceSubagentsSolution } from '../../../packages/levels/src/subagents-level';
+import { advanceSubagentsSolution, subagentsReference } from '../../../packages/levels/src/subagents-level';
 import { withPermissionToolUse } from '../../../packages/levels/src/coding-level';
 import { sessionGuidedLevel } from '../src/levels/session/levels';
 import { SessionWorkspace } from '../src/levels/session/SessionWorkspace';
@@ -20,6 +20,8 @@ import { sessionMemory, sessionPage, sessionWire } from '../../../tests/fixtures
 import { COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../src/levels/guide/component-intros';
 import { ComponentIntroPage, teachingIntroPorts } from '../src/levels/guide/ComponentIntro';
 import { budgetChoice } from '../src/workspace/output-budget-migration';
+import { ProjectStore } from '../src/workspace/project-store';
+import { DISPATCH_DRAFTS } from '../../../packages/levels/src/dispatch-program';
 import { markStorySeen } from './story-seen';
 
 const closes: (() => Promise<void>)[] = [];
@@ -31,14 +33,15 @@ beforeEach(() => {
 afterEach(async () => { cleanup(); localStorage.clear(); for (const close of closes.splice(0)) await close(); vi.unstubAllGlobals(); });
 const six = () => contextReference(sessionRoundReference(passedLevelFour(), 5), 5), seven = () => skillsReference(six(), 3), eight = () => memoryReference(seven(), 4);
 /** 打开第七到第十关，从上一个任务点“下一个任务”进到第几个任务（从 1 数，导入也算），停在接线页。solution 是上一个任务做完时的方案。 */
-async function open(levelId: 'skills-resources' | 'long-term-memory' | 'coding-permissions' | 'subagents', solution: SolutionSpec, task: number) {
+async function open(levelId: 'skills-resources' | 'long-term-memory' | 'coding-permissions' | 'subagents', solution: SolutionSpec, task: number, prepare?: (projects: ProjectStore, workspaceId: string) => Promise<unknown>) {
   const definition = getSessionPage(levelId)!, level = getSessionLevel(levelId)!.level, tasks = sessionGuidedLevel(levelId)!.tasks, before = tasks.slice(0, task - 1);
   const page = await sessionPage({ wire: sessionWire(), levelId, solution, skills: async () => skillSnapshot(EXAMPLE_SKILLS.map(item => item.skill)), memory: sessionMemory() }), browser = createBrowserWorkspace({ databaseName: crypto.randomUUID() }); closes.push(async () => { await page.close(); await browser.store.close(); });
   await page.control.create('糖糖', definition.definition.topics[0]!.id);
   const raw = budgetChoice(DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: 'wiring', levelId, levelVersion: level.version, solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: new Date().toISOString(), editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionRound: before.at(-1)?.round ?? 1, sessionAdvanced: before.findLast(item => item.opens.length)?.round ?? 0, sessionBudget: definition.definition.modelCalls.default, budgetPolicy: SESSION_CURRENT_BUDGET, canvasV2: JSON.parse(JSON.stringify(levelFourCanvas())), sessionGuide: task > 1 ? { task: task - 1, looked: [], skipped: [], did: true, finished: false } : { task: 1, looked: [], skipped: [], finished: false } } } }), `w/${levelId}/wiring`);
   const saved = await page.workspace.saveDraft(raw, 0); if (saved.status !== 'saved') throw Error('draft');
+  const projectStore = new ProjectStore(crypto.randomUUID()); await prepare?.(projectStore, page.control.getSnapshot().workspaceId);
   const preflight = vi.fn(async (current: Draft) => { const result = compileSessionDraft(definition.definition, current); return { result, configuration: result.ok ? await page.configure(runnableSolution(definition.definition, current), { budgetPolicy: SESSION_CURRENT_BUDGET }) : null }; });
-  render(<SessionWorkspace page={definition} level={level} services={{ ...browser, store: page.workspace, sessions: page.backend.sessions }} initialDraft={saved.draft} controller={page.control} onCompletion={vi.fn()} onNavigation={vi.fn()} preflight={preflight} />);
+  render(<SessionWorkspace page={definition} level={level} services={{ ...browser, store: page.workspace, sessions: page.backend.sessions, projectStore }} initialDraft={saved.draft} controller={page.control} onCompletion={vi.fn()} onNavigation={vi.fn()} preflight={preflight} />);
   if (task > 1) { const next = await screen.findByRole('button', { name: `下一个任务：${tasks[task - 1]!.title}` }); await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false)); fireEvent.click(next); }
   if (task > 1 && tasks[task - 1]!.steps[0]!.trial) { const skip = await screen.findByRole('button', { name: '跳过这一步' }); await waitFor(() => expect((skip as HTMLButtonElement).disabled).toBe(false)); fireEvent.click(skip); }
   fireEvent.click(screen.getByRole('tab', { name: /^接线/ })); await waitFor(() => expect(document.querySelector('.session-wiring .canvas-node')).toBeTruthy());
@@ -110,4 +113,10 @@ it('“示例文字”填这一步认的那封：第七关导入是糖糖那封�
   const sample = async () => { fireEvent.click(screen.getByRole('tab', { name: /^会话/ })); fireEvent.click(await screen.findByRole('button', { name: '示例文字：当前任务' })); return (screen.getByRole('textbox', { name: '当前任务文本' }) as HTMLTextAreaElement).value; };
   await open('skills-resources', six(), 1); expect(await sample()).toBe(SKILLS_INPUTS.notice); cleanup();
   await open('long-term-memory', memoryReference(seven(), 4), 5); expect(await sample()).toBe(MEMORY_PROMPT);
+}, 30_000);
+it('第九关任务 4：先跑的那次她把派件记录删了，预演的下拉框里照样选得到它，帮手页也一样', async () => {
+  const { 'data/parcels.csv': _gone, ...left } = DISPATCH_DRAFTS['draft-2'], options = (name: string) => [...(screen.getByLabelText(name) as HTMLSelectElement).options].map(item => item.value);
+  await open('coding-permissions', codingReference(withPermissionToolUse(eight()), 3), 5, (projects, workspaceId) => projects.load(workspaceId, left));
+  fireEvent.click(screen.getByRole('tab', { name: /^权限/ })); expect(options('文件')).toEqual(expect.arrayContaining(['data/parcels.csv', 'src/dispatch.py', '../公告栏/周报.txt'])); expect(new Set(options('文件')).size).toBe(options('文件').length); cleanup();
+  await open('subagents', subagentsReference(codingReference(withPermissionToolUse(eight()), 5), 3), 5, (projects, workspaceId) => projects.load(workspaceId, left)); fireEvent.click(screen.getByRole('tab', { name: /^帮手/ })); expect(options('预演哪个文件')).toContain('data/parcels.csv');
 }, 30_000);
