@@ -52,7 +52,7 @@ describe('第六关：暴雨夜', () => {
     await page.control.chooseCompaction(trials[1]!.compactionId); expect(done(page)).toEqual([true, true, true, false, false]);
     // 任务 4：检查用量接在每次叫她之前。重读到一半过了阈值，她自己压缩了一次，接着把十三份读完
     expect(page.control.contextStatus(solution(4))).toMatchObject({ windowTokens: 12_000, threshold: { percent: 80, tokens: 9_600 } });
-    // 乙留着站长的原话，第一份的地址还在上下文里，示例文字不用再补
+    // 摘要里写着读到第几份、留着第一份的地址，都一样：前面读过的不算，从第一份起
     expect(suggested(page, 4)).toBe(RAIN_NIGHT_INPUTS.reread);
     const reread = await run(4, suggested(page, 4)); expect(reread.status, JSON.stringify(page.archive().reports.at(-1)!.diagnostics)).toBe('completed');
     const automatic = page.archive().context!.compactions.filter(record => record.trigger === 'automatic'); expect(automatic).toHaveLength(1); expect(automatic[0]).toMatchObject({ runId: reread.runId, summary: '自动写的摘要' });
@@ -74,11 +74,20 @@ describe('第六关：暴雨夜', () => {
     expect(suggested(page, 2)).toBe(RAIN_NIGHT_INPUTS.change);
   }, 240_000);
   it('重读完了却没到阈值：算不上练过自动压缩，示例文字换成再读一遍', async () => {
-    const { page } = await open([read(1, 400), say('整理', 900), say('提纲', 1300), ...Array.from({ length: 12 }, (_, i) => read(i + 2, 1700 + i * 300)), say('都读完了', 5600)]);
+    const { page } = await open([read(1, 400), say('整理', 900), say('提纲', 1300), ...Array.from({ length: 13 }, (_, i) => read(i + 1, 1700 + i * 300)), say('都读完了', 5900)]);
     await page.control.create('暴雨夜', 'rain-night'); const run = runner(page);
     await run(1, suggested(page, 1)); await run(1, suggested(page, 1));
     expect((await run(4, suggested(page, 4))).status).toBe('completed'); expect(unreadPieces(page.archive())).toEqual([]); expect(page.archive().context?.compactions ?? []).toEqual([]);
-    expect(done(page)[3]).toBe(false); expect(suggested(page, 4)).toBe(RAIN_NIGHT_INPUTS.readAgain);
+    expect(done(page)[3]).toBe(false); expect(suggested(page, 4)).toBe(RAIN_NIGHT_INPUTS.reread);
+  }, 240_000);
+  it('重读到一半自动压缩过、停了：示例文字写明从哪一份接着读，读完就算做完，不用再压缩一次', async () => {
+    const { page } = await open([read(1, 400), say('整理', 900), say('提纲', 1300), ...readOn(1, 7, 1700), read(8, 10_000), { text: '自动写的摘要', usage: { input: 11_000 } }, read(9, 2000), { text: '写到一半断了', finishReason: 'length', usage: { input: 2400 } }, ...readOn(10, 13, 2400), say('都读完了', 7600)]);
+    await page.control.create('暴雨夜', 'rain-night'); const run = runner(page);
+    await run(1, suggested(page, 1)); await run(1, suggested(page, 1)); expect(suggested(page, 4)).toBe(RAIN_NIGHT_INPUTS.reread);
+    const stopped = await run(4, suggested(page, 4)); expect(stopped.status).not.toBe('completed');
+    expect(page.archive().context!.compactions.filter(record => record.trigger === 'automatic').map(record => record.runId)).toEqual([stopped.runId]); expect(done(page)[3]).toBe(false);
+    expect(suggested(page, 4)).toContain(`从第 10 份《${piece(10).title}》（${piece(10).url}）`);
+    expect((await run(4, suggested(page, 4))).status).toBe('completed'); expect(unreadPieces(page.archive())).toEqual([]); expect(done(page)[3]).toBe(true);
   }, 240_000);
   it('一趟里能读完十三份：工具 16 次、叫她 20 次以内都不拦；第 17 次工具才拦', async () => {
     const { page } = await open([...Array.from({ length: 13 }, (_, i) => read(i + 1, 400 + i * 300)), say('读完了', 4400), ...Array.from({ length: 17 }, (_, i) => read(i % 13 + 1, 4800 + i * 100))]);

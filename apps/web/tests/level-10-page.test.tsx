@@ -124,7 +124,7 @@ describe('第十关的页面', () => {
     expect(levelTenGuide.tasks[1]!.teach).toMatch(/^帮手就是子代理/);
     // “卡住了”叫人去说明里看的那句，说明里要真有。
     const oneByOne = runReport('run-1', { helpers: [helperRun('h1', { responseCallId: 'reply-1' }), helperRun('h2', { responseCallId: 'reply-2' })] });
-    for (const text of [togetherTrouble(archiveWith([oneByOne]), oneByOne)!, levelTenPage.rounds[2]!.help]) expect(DELEGATE_DESCRIPTION).toContain(/那句“([^”]+)”/.exec(text)![1]!);
+    for (const text of [togetherTrouble(archiveWith([oneByOne]), oneByOne)!, levelTenPage.rounds[2]!.help!]) expect(DELEGATE_DESCRIPTION).toContain(/那句“([^”]+)”/.exec(text)![1]!);
   });
 
   it('任务 1–4 的设置步骤照方案打勾：卡、“派发子代理”、同时几个、最多叫它几次、两张改程序的卡', () => {

@@ -316,7 +316,7 @@
 | 第一节那三种情形再跑一遍 | 2 引擎 | 和第一节那张表一样。原型是在 PR 124 合并以前的代码上跑的 |
 | **用真的模型从头走到通关** | 3 页面 | 读到第几份满。压缩完，她知不知道自己在干嘛、下一份读哪份 |
 | 三种设置够不够用：压缩要求、保留多少、保留原话 | 3 页面 | 真的模型写出来的摘要，要求清单上丢了哪几条 |
-| 示例文字里去掉“读过的不用再读” | 3 页面 | 她会不会又从第一份读起 |
+| 示例文字里去掉“读过的不用再读” | 3 页面 | 她会不会又从第一份读起。2026-12-24 试过：留着这句，她一份都不重读；换了说法，见 later-levels-tasks.md 第七节丙3 |
 | 自己拖线接一遍，不点“帮我做这一步” | 3 页面 | 只看引导和组件介绍，接不接得出来 |
 
 ### 和第四、五关细案第七节不一样的，以这份为准
@@ -419,7 +419,7 @@
 ### 别处跟着改的
 
 - **“更新上下文”改叫“换上摘要”，** 除了测试和说明，有九个文件写着旧名字：`editor/loop/names.ts`、`levels/guide/component-intros.ts`、`level-06/` 的 `copy.ts` 和 `tasks.ts`、`levels/src/context-management.ts`、`capabilities/src/context.ts`、`runtime/src/session.ts` 的报错、`authoring/src/` 的 `compiler.ts` 和 `component-group.ts`。代码里的种类名 `context.update` 不改。
-- `context-management.ts` 的示例文字：“读过的不用再读”可以去掉。去掉以前先用真的模型试。
+- `context-management.ts` 的示例文字：“读过的不用再读”2026-12-24 去掉了，用真的模型试过。
 - 认 `compact-*`、`context-read` 这几个编号的：`context-management.ts` 和 `level-06/tasks.ts`。第七、八、十、十一关的 `tasks.ts` 里有 `except: ['compact-messages']`，没有第二张消息组装就不用排除了。`session-canvas-spec.md` 附录三列的那几处照旧要改。
 - `level-11/lesson-view.ts:18` 把方案里所有系统提示拼在一起，所以混进了压缩要求。
 - `story/level-06.ts` 里“又借了一遍”，是借阅单剩下的，改成“又查了一遍”。

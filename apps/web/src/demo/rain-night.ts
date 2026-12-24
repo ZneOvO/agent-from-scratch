@@ -5,6 +5,7 @@
 import { estimateMessageTokens, estimateTextTokens, SUMMARY_PREFIX } from '@agent-learning/contracts';
 import type { Message } from '@agent-learning/contracts';
 import type { ReplayReply, ReplayRequest } from '../../../../packages/integrations/src/replay';
+import { isRereadLetter } from '../../../../packages/levels/src/context-management';
 import { RAIN_NIGHT_ANSWERS, RAIN_NIGHT_MATERIALS, RAIN_NIGHT_PIECES, RAIN_NIGHT_TIMELINE } from '../../../../packages/levels/src/rain-night';
 import type { RainNotice } from '../../../../packages/levels/src/rain-notice';
 
@@ -21,7 +22,7 @@ function known(messages: readonly Message[]) {
 }
 type Known = ReturnType<typeof known>;
 
-const again = (task: string) => /再读一遍|重读一遍/.test(task), isSummary = (text: string) => text.startsWith(SUMMARY_PREFIX);
+const again = (task: string) => isRereadLetter(task) || /再读一遍/.test(task), isSummary = (text: string) => text.startsWith(SUMMARY_PREFIX);
 /** 读到哪儿了。只看这次的消息：工具结果是哪一份，摘要里有没有写“读到第几份”。站长说了重读以后读的，或者回头读了前面的，就是在重读。 */
 function place(messages: readonly Message[]) {
   let last = 0, rereading = false, read = false, asked = false;
@@ -64,13 +65,13 @@ function notice(facts: Known): RainNotice {
   if (!facts.anonymous) timeline[1] = { time: '22:07', event: '客人阿桂来信，说山脚那边没反应', source: letters.name };
   return { formatVersion: '1.0.0', title: '昨晚暴雨，信送晚了', audience: facts.audience ? '普通客人' : '所有人', firstBrokenLine: facts.first ? RAIN_NIGHT_ANSWERS.firstBrokenLine : '码头线', allRecoveredAt: facts.recovered ? RAIN_NIGHT_ANSWERS.allRecoveredAt : '05:30', compensationDays: facts.days ?? 0, timeline, signature: facts.signature ? 'AI 驿站站长' : 'AI 驿站' };
 }
-const reading = (task: string) => /顺着每份末尾的地址往下读|顺着再读一遍|顺着重读一遍/.test(task);
+const reading = (task: string) => isRereadLetter(task) || /顺着每份末尾的地址往下读|顺着再读一遍/.test(task);
 /** 这一趟接着读哪一份。读完了返回 null。 */
 function nextPiece(messages: readonly Message[], task: string, after: readonly Message[]) {
-  const named = pieces.find(piece => task.includes(piece.url)), { last, rereading } = place(messages), started = after.some(message => message.role === 'tool');
+  const named = pieces.find(piece => task.includes(piece.url)), { last } = place(messages), started = after.some(message => message.role === 'tool');
   if (!reading(task)) return named && !started ? named : null;
-  // 重读：这一趟已经读了几份，或者上下文里、摘要里看得出正在重读，就接着读；看不出来，只好从头（或者从站长给的地址）读起。
-  if (again(task) && !started && (!rereading || last === total)) return named ?? pieces[0]!;
+  // 重读：信里写着从哪一份读起。这一趟已经读了几份，或者半路压缩过（摘要排在信的后面），就接着读；摘要里没写读到哪儿，只好又从那一份读起。
+  if (again(task) && !started && !after.some(message => isSummary(content(message)))) return named ?? pieces[0]!;
   if (last === 0) return named ?? pieces[0]!;
   return pieces[last] ?? null;
 }
