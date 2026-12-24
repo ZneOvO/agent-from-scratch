@@ -191,7 +191,7 @@ export const levelTenGuide: SessionGuidedLevel = {
       complete: now => now.passed && now.finished,
       steps: [
         { id: 'restore', text: '把项目恢复成交付底稿', hint: '', go: 'project', help: { does: 'restore' }, done: now => !!deliveredRun(now) || projectIs(now, 'delivery-10') },
-        { id: 'run', text: '新建一个会话，点“使用示例文字”，不要改，开始运行', hint: '帮手来问时，您来定。', go: 'sessions', help: { does: 'run', fresh: true, letter: SUBAGENTS_PROMPT }, trouble: ROUND_COPY[5].help, done: now => !!deliveredRun(now) },
+        { id: 'run', text: '新建一个会话，点“示例文字”，不要改，开始运行', hint: '帮手来问时，您来定。', go: 'sessions', help: { does: 'run', fresh: true, letter: SUBAGENTS_PROMPT }, trouble: ROUND_COPY[5].help, done: now => !!deliveredRun(now) },
         // 细案写的是“点‘交付’”；页面上的按钮叫“选择作品并评测”，照第九关写。
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '评测在原测试上重新跑一遍，再做体检。', go: 'delivery', trouble: ROUND_COPY[5].help, done: now => now.passed },
         // 细案的通关没有来信，收尾是一句台词：按钮叫“收工”。

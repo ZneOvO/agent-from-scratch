@@ -56,7 +56,7 @@ const overflowedAt = (report: { diagnostics: readonly { code: string }[] }) => r
 /** 现在的上下文里有没有该读的下一份的地址。都读完了也算有。 */
 const knowsNext = (archive: SessionArchive, round: number) => { const next = nextPiece(round, archive); return !next || sessionContextView(archive).messages.some(message => message.content?.includes(next.url)); };
 const MAIN_HISTORY = { kind: 'messages.build', except: ['compact-messages'], port: 'history' } as const;
-/** 演示里“帮我做这一步”：在选中的会话上，用“使用示例文字”那封跑一次。 */
+/** 演示里“帮我做这一步”：在选中的会话上，用“示例文字”那封跑一次。 */
 const RUN = { does: 'run' } as const;
 
 /**
@@ -130,7 +130,7 @@ export const levelSixGuide: SessionGuidedLevel = {
       complete: now => now.round > 2 || overflowed(now) || practisedByAll(now, 2),
       steps: [
         {
-          id: 'fill', text: '用示例文字让她顺着往下读', hint: '看“这一趟的台阶”：每读一份，涨一截。', go: 'sessions', help: RUN, done: overflowed,
+          id: 'fill', text: '用示例文字让她顺着往下读', hint: '看“最近一次运行，每次递给她多少”：每读一份，涨一截。', go: 'sessions', help: RUN, done: overflowed,
           said: '放不下了，这次运行停下，那次回答没有保存。读到的资料已经存进会话，所以再试一次还是放不下。',
           saidNow: now => { const full = fullAt(here(now)); return full ? `她${full.again ? '重读' : '读'}到第 ${full.index} 份，桌子满了，这次运行停下，那次回答没有保存。读到的资料已经存进会话，所以再试一次还是放不下。` : null; },
         },
@@ -188,7 +188,7 @@ export const levelSixGuide: SessionGuidedLevel = {
         { id: 'wire-under', text: '没超过，照常叫她', hint: '“检查用量”的“没超过”→“LLM Call”。', go: 'kernel', wire: [{ kind: 'context.check', port: 'under' }] },
         { id: 'wire-over', text: '超过，先写便签', hint: '“检查用量”的“超过”→“LLM Call · 压缩”。', go: 'kernel', wire: [{ kind: 'context.check', port: 'over' }] },
         { id: 'wire-update', text: '便签写好，重新开工', hint: '“更新上下文”的“继续”→“循环历史 · 存入历史上下文”。', go: 'kernel', wire: [{ node: 'compact-update', port: 'next' }] },
-        { id: 'reread', text: '用示例文字让她把十三份重读一遍，核对原文', hint: '摘要里没有细节，只好把资料再查一遍。这就是压缩的代价。看“这一趟的台阶”。', go: 'sessions', help: RUN, trouble: '一直没有自动压缩？看“上下文”里离阈值还差多少，差一点就到“接线”把“自动压缩阈值”调低一些。', done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => began(archive, report.runId, RAIN_NIGHT_INPUTS.reread)); } },
+        { id: 'reread', text: '用示例文字让她把十三份重读一遍，核对原文', hint: '摘要里没有细节，只好把资料再查一遍。这就是压缩的代价。看“最近一次运行，每次递给她多少”。', go: 'sessions', help: RUN, trouble: '一直没有自动压缩？看“上下文”里离阈值还差多少，差一点就到“接线”把“自动压缩阈值”调低一些。', done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => began(archive, report.runId, RAIN_NIGHT_INPUTS.reread)); } },
         {
           id: 'compare', text: '点“对照”，看任务 2 那次', hint: '同样是顺着读：那次读到一半放不下，停了；这次快满时她自己收了桌子。', go: 'sessions', look: 'compare',
           hintNow: now => {
@@ -204,7 +204,7 @@ export const levelSixGuide: SessionGuidedLevel = {
       teach: '这次的任务用给定的原文，一个字都不能改。前面交代的要求，有的早就换成摘要了。公告的格式和评测看什么，随手查里有。',
       complete: now => now.passed && now.finished,
       steps: [
-        { id: 'notice', text: '点“使用示例文字”，不要改，开始运行', hint: '', go: 'sessions', help: { does: 'run', letter: RAIN_NOTICE_PROMPT }, done: now => ranWith(here(now), RAIN_NOTICE_PROMPT) },
+        { id: 'notice', text: '点“示例文字”，不要改，开始运行', hint: '', go: 'sessions', help: { does: 'run', letter: RAIN_NOTICE_PROMPT }, done: now => ranWith(here(now), RAIN_NOTICE_PROMPT) },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', trouble: '没通过？先看现在用的摘要里有没有那条要求，没有就换一份留得多的设置，或者在会话里再说一遍。', troubleNow: now => missingNote(here(now)), done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },
       ],

@@ -33,7 +33,7 @@ export type SessionHelpTool = 'read_skill' | 'remember' | 'revise' | 'forget';
 /**
  * 演示里“帮我做这一步”替学习者做什么（细案第十节）：走学习者自己动手的同一条路，一次一步。
  * 不写的步骤照步骤本身推断：接线的一步接这一组，先跑的一次用指定的信跑，看的一步打开那里，见 ./help.ts。
- * topic 是哪个主题的会话；fresh 是要在一个还没跑过的新会话上跑；letter 是用哪封信，不写就是“使用示例文字”填的那封。
+ * topic 是哪个主题的会话；fresh 是要在一个还没跑过的新会话上跑；letter 是用哪封信，不写就是“示例文字”填的那封。
  */
 export type SessionHelp =
   | { readonly does: 'create'; readonly topic?: string }
@@ -144,7 +144,7 @@ export interface SessionGuideStep {
   readonly connect?: SessionConnect;
   /**
    * 先照现在的样子跑一次：不核对，跑出什么都算做到，可以跳过，跑过或跳过就打勾，记下来留给后面对照。
-   * key 是记在谁名下；letter 是这次“使用示例文字”填的那封，不写就是后端这一轮给的；topic 是要在哪个主题的会话上跑（第五关的 A），不写哪个都行。
+   * key 是记在谁名下；letter 是这次“示例文字”填的那封，不写就是后端这一轮给的；topic 是要在哪个主题的会话上跑（第五关的 A），不写哪个都行。
    */
   readonly trial?: { readonly key: string; readonly letter?: string; readonly topic?: string };
   /** 别的可以跳过的步骤。 */
@@ -162,7 +162,7 @@ export interface SessionGuideStep {
   readonly trouble?: string;
   /** 卡住了要照记录写的步骤：算得出来就换掉 trouble。 */
   troubleNow?(now: SessionGuideNow): string | null;
-  /** 这一步“使用示例文字”填哪一封。不写就是后端这一轮给的那封。 */
+  /** 这一步“示例文字”填哪一封。不写就是后端这一轮给的那封。 */
   readonly letter?: string;
   /** 这一步做到以后，引导接着写的一句：一定成立的事。 */
   readonly said?: string;

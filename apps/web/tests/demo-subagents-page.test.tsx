@@ -10,6 +10,7 @@ import { DemoApp, createDemoRuntime } from '../src/demo/start';
 import type { DemoRuntime } from '../src/demo/start';
 import { initializeCourseDraft } from '../src/levels/course';
 import { diskLibrary } from './demo-fixture';
+import { announce, browserDoubles, enabled, helpThrough } from './demo-walk';
 import { markStorySeen } from './story-seen';
 
 let runtime: DemoRuntime | undefined;
@@ -17,36 +18,12 @@ afterEach(async () => {
   cleanup(); runtime?.installed.uninstall(); await runtime?.services.store.close(); await runtime?.installed.backend.close(); runtime = undefined;
   localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals();
 });
-function browserDoubles() {
-  markStorySeen();
-  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([new DOMRect(0, 0, 800, 600)] as unknown as DOMRectList);
-  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-  vi.stubGlobal('DOMMatrixReadOnly', class { m22 = 1; });
-  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
-  HTMLDialogElement.prototype.close = function () { this.open = false; };
-}
 const unique = () => `demo-subagents-${crypto.randomUUID()}`;
 /** 每次电话先等一小会儿：帮手真的有一段“在干活”的时候，“停止”才赶得上。 */
 const PACE: ReplayPace = { firstDelayMs: 150, chunkDelayMs: 0, chunkCharacters: 100_000 };
 
-const announce = () => document.querySelector('.guide-announce')?.textContent ?? '';
-const enabled = (name: string) => waitFor(() => { const found = screen.getAllByRole('button', { name })[0]!; expect(found.hasAttribute('disabled')).toBe(false); return found; }, { timeout: 30_000 });
-/** 一路点“帮我做这一步”，直到这个任务做完，或者读屏提示到了写着 stop 的那一步。每点一次都等这一步做完；打开的窗口看过就关上。 */
-async function helpThrough(stop?: string) {
-  for (let clicks = 0; clicks < 30; clicks++) {
-    const said = announce();
-    if (said.includes('这个任务做完了') || (stop && said.includes(stop))) return;
-    fireEvent.click(await enabled('帮我做这一步'));
-    await waitFor(() => expect(announce(), `点了“帮我做这一步”，这一步没做完：${said}`).not.toBe(said), { timeout: 30_000 });
-    const view = document.querySelector<HTMLElement>('dialog.session-dialog[open]');
-    if (view) fireEvent.click(within(view).getByRole('button', { name: '关闭' }));
-  }
-  throw new Error('一个任务点了 30 次“帮我做这一步”还没做完');
-}
-
-it('第九关演示一打开就停在“项目”页：第一步“到‘项目’看看”自己打勾，不用切出去再回来', async () => {
-  browserDoubles();
+it('第九关演示一打开就停在“项目”页：第一步“到‘项目’看看”就在眼前，按一下就算看完，不用切出去再回来', async () => {
+  markStorySeen(); browserDoubles();
   runtime = createDemoRuntime({
     path: '/learn/', levelId: 'coding-permissions', library: diskLibrary(), pace: PACE,
     storage: { workspace: unique(), drafts: unique(), tutorials: unique(), connections: unique() },
@@ -55,11 +32,12 @@ it('第九关演示一打开就停在“项目”页：第一步“到‘项目�
   render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
   const story = await screen.findByRole('dialog', { name: /第九关/ }, { timeout: 60_000 }); fireEvent.click(within(story).getByRole('button', { name: '跳过' }));
   expect(screen.getByRole('tab', { name: '项目' }).getAttribute('aria-selected')).toBe('true');
-  await waitFor(() => expect(announce()).toContain('新建一个会话，用示例文字跑一次'), { timeout: 15_000 });
+  await waitFor(() => expect(announce()).toContain('到“项目”看看派件程序'), { timeout: 15_000 });
+  fireEvent.click(await enabled('帮我做这一步')); await waitFor(() => expect(announce()).toContain('新建一个会话，用示例文字跑一次'), { timeout: 15_000 });
 }, 90_000);
 
 it('第十关演示：导入和任务 1–3 一路“帮我做这一步”；调回电话次数和再跑是一下，“停止”也只按一下', async () => {
-  browserDoubles();
+  markStorySeen(); browserDoubles();
   runtime = createDemoRuntime({
     path: '/learn/', levelId: 'subagents', library: diskLibrary(), pace: PACE,
     storage: { workspace: unique(), drafts: unique(), tutorials: unique(), connections: unique() },

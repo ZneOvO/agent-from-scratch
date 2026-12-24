@@ -93,7 +93,7 @@ export const levelEightGuide: SessionGuidedLevel = {
       teach: '交付要开一个新对话，用给定的原文，一个字都不能改。您的习惯在记忆里，不在任务里。记忆每次运行开始时才读，改完要开新对话。',
       complete: now => now.passed && now.finished,
       steps: [
-        { id: 'run', text: '新建一个会话，点“使用示例文字”，不要改，开始运行', hint: '', go: 'sessions', help: { does: 'run', fresh: true, letter: MEMORY_PROMPT }, trouble: ROUND_COPY[4].help, done: now => practisedByAll(now, 4) },
+        { id: 'run', text: '新建一个会话，点“示例文字”，不要改，开始运行', hint: '', go: 'sessions', help: { does: 'run', fresh: true, letter: MEMORY_PROMPT }, trouble: ROUND_COPY[4].help, done: now => practisedByAll(now, 4) },
         { id: 'compare', text: '看看这次带了哪几条', hint: '点“对照”：任务 3 那次带的习惯和这次的，开头那条换了新的，钱的那条没了。', go: 'sessions', look: 'compare' },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', trouble: ROUND_COPY[4].help, done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },

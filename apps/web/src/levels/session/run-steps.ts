@@ -1,4 +1,4 @@
-// “这一趟的台阶”：一次运行里每次叫模型用了多少、它前面那批工具读的是什么、半路在哪里压缩过。
+// “最近一次运行，每次递给她多少”：一次运行里每次叫模型用了多少、它前面那批工具读的是什么、半路在哪里压缩过。
 // 只读存下的记录，给“上下文”面板和引导里照记录写的那几句用。数字和面板别处一样去掉了思考。
 import { isHelperAgent, ModelRequestSchema, ModelResponseSchema } from '@agent-learning/contracts';
 import type { SessionArchive } from '@agent-learning/contracts';

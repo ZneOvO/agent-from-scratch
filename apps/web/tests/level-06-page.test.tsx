@@ -49,8 +49,8 @@ describe('跟着五轮走', () => {
     expect(reaction(at(1))).toBeNull(); expect(nextStep(at(1))).toContain('让它读第一份资料');
     await run(1); expect(reaction(at(1))).toBe('level-06/log-read'); expect(nextStep(at(1))).toContain('这次不读资料');
     const first = panel(page, 1); expect(first.text()).toContain('已用 17%'); expect(first.text()).toContain('2,040 / 12,000 token'); expect(first.text()).toContain('空闲'); expect(screen.queryByRole('button', { name: '压缩' })).toBeNull();
-    // 这一趟的台阶：每次叫她递过去多少，读的是哪一份。还没满、没收过桌子，下面不说话。
-    const stairs = () => within(screen.getByRole('region', { name: '这一趟的台阶' })).getAllByRole('listitem').map(item => item.textContent);
+    // 每次叫她递过去多少，读的是哪一份。还没满、没收过桌子，下面不说话。
+    const stairs = () => within(screen.getByRole('region', { name: '最近一次运行，每次递给她多少' })).getAllByRole('listitem').map(item => item.textContent);
     expect(stairs()).toEqual(['第 1 次440', '第 2 次1,740读了《值班日志（一）》']); expect(first.text()).not.toContain('桌子满了'); cleanup();
     await run(1); expect(reaction(at(1))).toBe('level-06/second-run');
 
@@ -62,11 +62,13 @@ describe('跟着五轮走', () => {
     const tidy = panel(page, 2); expect(tidy.text()).toContain('摘要'); expect(tidy.text()).toMatch(/已整理：约 [\d,]+ → 约 [\d,]+ token/); expect(tidy.text()).toContain('一段摘要'); fireEvent.click(screen.getByRole('button', { name: '撤销这次压缩' })); expect(tidy.onUndo).toHaveBeenCalledOnce(); cleanup();
     await run(2); expect(reaction(at(2))).toBeNull();
 
-    expect(nextStep(at(3))).toContain('撤销这次压缩'); expect(panel(page, 3).text()).toContain('先点“撤销这次压缩”'); cleanup();
+    // 两种设置在居中的窗里试，点按钮才打开。
+    const openTrials = () => fireEvent.click(screen.getByRole('button', { name: '试两种设置' }));
+    expect(nextStep(at(3))).toContain('撤销这次压缩'); panel(page, 3); openTrials(); expect(screen.getByRole('dialog').textContent).toContain('先点“撤销这次压缩”'); cleanup();
     await page.control.undoCompaction(); expect(nextStep(at(3))).toContain('各试一次');
     await compact('tryCompaction', withCompactionOptions(solution(2), COMPACTION_TRIALS[0]!.options)); expect(reaction(at(3))).toBe('level-06/short-summary'); expect(nextStep(at(3))).toContain('各试一次');
     await compact('tryCompaction', withCompactionOptions(solution(2), COMPACTION_TRIALS[1]!.options)); expect(reaction(at(3))).toBe('level-06/compacted'); expect(nextStep(at(3))).toContain('用这份');
-    const trials = panel(page, 3), short = within(screen.getByRole('region', { name: '甲：尽量短' })), steady = within(screen.getByRole('region', { name: '乙：尽量稳' }));
+    const trials = panel(page, 3); openTrials(); const short = within(screen.getByRole('region', { name: '甲：尽量短' })), steady = within(screen.getByRole('region', { name: '乙：尽量稳' }));
     expect(short.getByText(/阿桂要匿名/).textContent).toContain('丢了'); expect(steady.getByText(/阿桂要匿名/).textContent).not.toContain('丢了'); expect(steady.getByText(/补偿改成 5 天/).textContent).not.toContain('丢了');
     // 要求清单第 7 条：下一份资料的地址。假线路的网页里没有地址，两份都丢了。
     expect(short.getAllByRole('listitem')).toHaveLength(7); expect(short.getByText(/下一份资料的地址/).textContent).toContain('丢了');
@@ -92,7 +94,7 @@ describe('跟着五轮走', () => {
     const near = render(<ContextPanel archive={page.archive()} calls={[]} status={page.control.contextStatus(keepNone)!} attempt={undefined} lesson={levelSixPage.context!} round={4} disabled={false} onCompact={vi.fn()} onUndo={vi.fn()} onTry={vi.fn()} onChoose={vi.fn()} />);
     expect(near.container.textContent).toContain('下一次叫她之前，会先收桌子（上次用了 9,800 token，超过阈值 9,600）'); expect(reaction({ ...at(4), status: page.control.contextStatus(keepNone) })).toBeNull(); cleanup();
     await page.runTask(await page.configure(solution(2), calls), '再读一份'); const status = page.control.contextStatus(solution(4))!; expect(status.estimated).toBe(true);
-    const guessed = panel(page, 4); expect(guessed.text()).toMatch(/还差约 [\d,]+ token 到阈值/); expect(within(screen.getByRole('region', { name: '这一趟的台阶' })).getAllByRole('listitem').at(-1)!.textContent).toMatch(/^第 2 次约 [\d,]+读了《值班日志（二）》$/);
+    const guessed = panel(page, 4); expect(guessed.text()).toMatch(/还差约 [\d,]+ token 到阈值/); expect(within(screen.getByRole('region', { name: '最近一次运行，每次递给她多少' })).getAllByRole('listitem').at(-1)!.textContent).toMatch(/^第 2 次约 [\d,]+读了《值班日志（二）》$/);
   }, 60_000);
   it('重读完了却没收桌子：插一步“把阈值调低一些”；检查过了还是放不下：插“把阈值调低”', async () => {
     const { page, at, run } = await open([read(1, 440), say('整理', 900), say('提纲', 1300), ...Array.from({ length: 12 }, (_, i) => read(i + 2, 1700 + i * 300)), say('都读完了', 5600), read(1, 9000), say('会被丢掉', 12_400)]);

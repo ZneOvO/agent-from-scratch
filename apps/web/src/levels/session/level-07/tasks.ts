@@ -48,7 +48,7 @@ export const levelSevenGuide: SessionGuidedLevel = {
       complete: now => tried(now, NOTICE) || now.round > 1 || practisedByAll(now, 1),
       steps: [
         { id: 'new', text: '到“会话”新建一个会话', hint: '', go: 'sessions', help: { does: 'create' }, done: now => now.archives.length > 0 },
-        { id: 'trial', text: '用这封信跑一次', hint: '点“使用示例文字”，选糖糖那封。', go: 'sessions', trial: { key: NOTICE, letter: SKILLS_INPUTS.notice } },
+        { id: 'trial', text: '用这封信跑一次', hint: '点“示例文字”，选糖糖那封。', go: 'sessions', trial: { key: NOTICE, letter: SKILLS_INPUTS.notice } },
         { id: 'context', text: '看看她收到了什么', hint: '看右边的“上下文”：里面没有任何一份手册。', go: 'sessions', look: 'context', bubble: { at: 'parts', title: '她这次收到的全在这里', lines: ['系统提示、您的话、工具。没有手册。'] } },
       ],
     },
@@ -83,7 +83,7 @@ export const levelSevenGuide: SessionGuidedLevel = {
       complete: now => now.passed && now.finished,
       steps: [
         { id: 'new', text: '到“会话”新建一个会话', hint: '', go: 'sessions', help: { does: 'create' }, done: now => now.archives.some(archive => archive.reports.length === 0) || practisedByAll(now, 3) },
-        { id: 'run', text: '点“使用示例文字”，不要改，开始运行', hint: '', go: 'sessions', help: { does: 'run', fresh: true, letter: PARCELS_FAQ_PROMPT }, trouble: ROUND_COPY[3].help, done: now => practisedByAll(now, 3) },
+        { id: 'run', text: '点“示例文字”，不要改，开始运行', hint: '', go: 'sessions', help: { does: 'run', fresh: true, letter: PARCELS_FAQ_PROMPT }, trouble: ROUND_COPY[3].help, done: now => practisedByAll(now, 3) },
         { id: 'compare', text: '看两次读的是不是不同的两份', hint: '点“对照”：任务 2 读的是告示那份，这次读的是问答那份。', go: 'sessions', look: 'compare', hintNow: whichRead },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },

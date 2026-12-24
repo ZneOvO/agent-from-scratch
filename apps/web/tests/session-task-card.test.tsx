@@ -29,8 +29,8 @@ it.each([1,2,3,4,5] as const)('round %s preserves lesson requirements, selected 
   expect(view.container.textContent).toContain('B 最新真实任务');
   expect(view.container.textContent).not.toContain('B 旧任务不可替代');
   expect(view.container.textContent).not.toContain('A 的任务不能串入');
-  expect(view.container.textContent).toContain('已收到，等着处理');
-  expect(view.container.textContent).toContain('正在保存');
+  expect(view.container.textContent).toContain('存下的输入');
+  expect(view.container.textContent).toContain('正在存');
   expect(JSON.stringify(value)).toBe(before);
 });
 it('no session does not invent A, a task template or a consumed Run',()=>{

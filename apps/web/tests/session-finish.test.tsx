@@ -43,23 +43,24 @@ async function open(solution: SolutionSpec, round: number, wire: WireOptions = {
   if (extra.results) { const snapshot = page.control.getSnapshot.bind(page.control), given = new WeakMap<object, ReturnType<typeof snapshot>>(); vi.spyOn(page.control, 'getSnapshot').mockImplementation(() => { const now = snapshot(); if (!given.has(now)) given.set(now, { ...now, submissions: extra.results! }); return given.get(now)!; }); }
   render(<DemoContext.Provider value={extra.demo ? demoEntry(true, '/') : undefined}><SessionWorkspace page={levelFivePage} level={sessionControlLevel} services={{ ...browser, store: page.workspace, sessions: page.backend.sessions }} initialDraft={saved.draft} controller={page.control} onCompletion={vi.fn()} onNavigation={vi.fn()} preflight={preflight} {...connection ? { sessionId: connection.session.sessionId, bridge: connection.bridge } : {}} {...extra.onNext ? { onNext: extra.onNext } : {}} /></DemoContext.Provider>);
   fireEvent.click(screen.getByRole('tab', { name: /^会话/ })); await screen.findByLabelText('当前任务文本');
-  const run = async () => { await waitFor(() => expect((screen.getByRole('button', { name: '开始运行' }) as HTMLButtonElement).disabled).toBe(false)); await act(async () => { fireEvent.click(screen.getByRole('button', { name: '开始运行' })); }); };
+  // 底下那个大的“开始运行”；上面存着的几条，各自也可能有一个。
+  const start = () => screen.findAllByRole('button', { name: '开始运行' }).then(buttons => buttons.at(-1) as HTMLButtonElement), run = async () => { await waitFor(async () => expect((await start()).disabled).toBe(false)); const button = await start(); await act(async () => { fireEvent.click(button); }); };
   const box = (name = '当前任务文本') => screen.getByLabelText(name) as HTMLTextAreaElement, write = (text: string, name?: string) => fireEvent.change(box(name), { target: { value: text } });
   return { page, run, box, write, archive: () => page.archive(), ended: (count: number) => waitFor(() => expect(page.archive().reports).toHaveLength(count), { timeout: 8000 }) };
 }
-const failure = () => document.querySelector('.session-failure')?.textContent ?? null;
+const failure = () => document.querySelector('.chat-stopped')?.textContent ?? null;
 
 describe('会话页', () => {
   it('存着一条没跑的：框里空着、写着一样的字，点“开始运行”都跑它，不出两条；写了别的才另存一条', async () => {
     const { page, run, write, box, archive, ended } = await open(at(2), 2); await act(async () => { await page.control.submit('整理一份笔记'); });
-    expect(screen.getByRole('region', { name: '存下的输入' })).toBeTruthy(); expect(document.body.textContent).not.toContain('已发送的输入');
-    expect(box().value).toBe(''); expect(screen.getByText('存着一条没跑过的，点“开始运行”就跑它：整理一份笔记')).toBeTruthy(); await run(); await ended(1);
-    expect(archive().inputs.map(input => `${input.text} ${input.state}`)).toEqual(['整理一份笔记 consumed']); expect((screen.getByRole('button', { name: '开始运行' }) as HTMLButtonElement).disabled).toBe(true);
+    const waiting = () => document.querySelector('.session-waiting')?.textContent ?? '';
+    expect(box().value).toBe(''); expect(waiting()).toBe('存下的输入整理一份笔记点“开始运行”就跑这条改撤回'); await run(); await ended(1); await waitFor(() => expect(waiting()).toBe(''));
+    expect(archive().inputs.map(input => `${input.text} ${input.state}`)).toEqual(['整理一份笔记 consumed']); expect((await screen.findByRole('button', { name: '开始运行' }) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => { await page.control.submit('再来一份'); }); write(' 再来一份 '); await run(); await ended(2); expect(archive().inputs).toHaveLength(2); expect(box().value).toBe('');
     await act(async () => { await page.control.submit('先放着'); }); write('换一件事'); await run(); await ended(3); expect(archive().inputs.map(input => `${input.text} ${input.state}`).slice(2)).toEqual(['先放着 paused', '换一件事 consumed']);
   }, 20_000);
   it('示例文字点一次就填进去，光标在框里能接着改；换掉了自己写的，能换回来', async () => {
-    const { box, write } = await open(at(2), 2), sample = sessionRoundInput(2, 'mailing').initial, fill = () => fireEvent.click(screen.getByRole('button', { name: '使用示例文字：当前任务' }));
+    const { box, write } = await open(at(2), 2), sample = sessionRoundInput(2, 'mailing').initial, fill = () => fireEvent.click(screen.getByRole('button', { name: '示例文字：当前任务' }));
     fill(); expect(box().value).toBe(sample); expect(document.activeElement).toBe(box()); expect(screen.queryByRole('dialog')).toBeNull(); expect(screen.queryByRole('button', { name: '换回我写的' })).toBeNull();
     write('我自己写的'); fill(); expect(box().value).toBe(sample); fireEvent.click(screen.getByRole('button', { name: '换回我写的' })); expect(box().value).toBe('我自己写的'); expect(screen.queryByRole('button', { name: '换回我写的' })).toBeNull();
     fill(); write(`${sample}！`); expect(screen.queryByRole('button', { name: '换回我写的' })).toBeNull();
@@ -67,15 +68,15 @@ describe('会话页', () => {
   it('没接模型：“开始运行”灰着，就在这一页点开设置；关掉还在会话页', async () => {
     const connection = connectionFixture(officialConnection('A'), []); vi.stubGlobal('fetch', connection.transport);
     const { write } = await open(at(2), 2, {}, connection); write('整理一份笔记');
-    expect((screen.getByRole('button', { name: '开始运行' }) as HTMLButtonElement).disabled).toBe(true); expect((screen.getByRole('button', { name: '保存输入，先不运行' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: '开始运行' }) as HTMLButtonElement).disabled).toBe(true); expect((screen.getByRole('button', { name: '先存着，不运行' }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: '先接上模型' })); const dialog = await screen.findByRole('dialog', { name: /^LLM Call/ }); expect(dialog.textContent).toContain('API key');
     fireEvent.click(within(dialog).getByRole('button', { name: '回到会话' })); await waitFor(() => expect(screen.queryByRole('dialog', { name: /^LLM Call/ })).toBeNull()); expect(screen.getByRole('tab', { name: /^会话/ }).getAttribute('aria-selected')).toBe('true');
   });
-  it('“自动帮我发送”：第一次见到自己说一遍为什么有它；框是空的就当没勾，不报错；写了才替您发', async () => {
+  it('“自动补充”：第一次见到自己说一遍为什么有它；框是空的就当没勾，不报错；写了才替您发', async () => {
     const hold = gate(), { run, write, archive, ended } = await open(at(4), 4, { steps: [READ, { text: '答一' }, READ, { text: '答二' }], beforeModel: () => hold.wait });
     // 没有排版，气泡靠位置才画得出来，这里只看说明的字和看过没有。
-    for (const words of helpText.sessionAutoSend.lines) expect(words.length).toBeGreaterThan(10); fireEvent.focus(screen.getByRole('button', { name: '说明：自动帮我发送' })); expect(screen.getByRole('tooltip').textContent).toBe(helpText.sessionAutoSend.lines.join(''));
-    fireEvent.click(screen.getByRole('checkbox', { name: /自动帮我发送/ })); write('练习卷'); await run(); hold.release(); await ended(1); await waitFor(() => expect(document.querySelector('.session-status')!.textContent).toContain('运行完成'));
+    for (const words of helpText.sessionAutoSend.lines) expect(words.length).toBeGreaterThan(10); fireEvent.focus(screen.getByRole('button', { name: '说明：自动补充' })); expect(screen.getByRole('tooltip').textContent).toBe(helpText.sessionAutoSend.lines.join(''));
+    fireEvent.click(screen.getByRole('checkbox', { name: '自动补充' })); write('练习卷'); await run(); hold.release(); await ended(1); await waitFor(() => expect(document.querySelector('.session-status')!.textContent).toContain('运行完成'));
     expect(archive().inputs.map(input => input.kind)).toEqual(['initial']); expect(document.querySelector('.session-workspace > section.notice')).toBeNull(); expect(document.body.textContent).not.toContain('操作没完成');
     write('练习卷二'); write('只留四道题', '补充文本'); await run(); await ended(2); await waitFor(() => expect(archive().inputs.map(input => `${input.kind} ${input.source}`)).toEqual(['initial manual', 'initial manual', 'supplement teachingPreset']));
   }, 20_000);
@@ -132,7 +133,7 @@ describe('跑到一半才断的，会话页说得出为什么', () => {
     // 没有线接进来的“更新”不要了。
     const flow = solution.agents[0]!.flow, reached = new Set(flow.edges.map(edge => edge.to)), gone = new Set(flow.nodes.filter(node => node.kind === 'round.append' && !reached.has(node.id)).map(node => node.id)); flow.nodes = flow.nodes.filter(node => !gone.has(node.id)); flow.edges = flow.edges.filter(edge => !gone.has(edge.from));
     const { run, write, ended, archive } = await open(solution, round, wire); write('整理一份笔记'); await run(); await ended(1); expect(archive().reports[0]!.diagnostics.at(-1)!.nodeId).toBe(card);
-    await waitFor(() => expect(failure()).toContain(words)); expect(failure()).toContain('到“接线”改好，再运行一次。'); expect(failure()).not.toContain('需要修改'); expect(document.querySelector('.session-status')!.textContent).toContain('运行中断了');
+    await waitFor(() => expect(failure()).toContain(words)); expect(failure()).toContain('这次没跑完：'); expect(failure()).toContain('到“接线”改好，再运行一次。'); expect(failure()).not.toContain('需要修改'); await waitFor(() => expect(document.querySelector('.session-status')!.textContent).toContain('运行中断了'));
     fireEvent.click(screen.getByRole('button', { name: '看看是哪张卡' })); expect(screen.getByRole('tab', { name: '接线' }).getAttribute('aria-selected')).toBe('true'); expect(document.querySelector(`.canvas-node[data-node-id="${card}"]`)).toBeTruthy();
   }, 20_000);
   it('“有下一任务”接回循环历史：看到排着的下一件，又转一圈，就停在“检查下一任务”', async () => {

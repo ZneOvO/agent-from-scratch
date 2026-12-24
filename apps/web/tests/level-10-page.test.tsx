@@ -273,7 +273,7 @@ describe('第十关：分头改程序那一趟', () => {
     expect(report.helpers!.map(item => [item.helper, item.copy?.merge])).toEqual([[FEES, 'merged'], [REPORT, 'merged']]);
 
     const archives = page.control.getSnapshot().archives;
-    const now = nowOf(value, 4, { archive, archives, looked: ['replay'], project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } });
+    const now = nowOf(value, 4, { archive, archives, looked: ['replay', 'compare'], tried: levelTenGuide.tasks[4]!.steps.flatMap(step => step.tries ?? []), project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } });
     const shown = view(5, now), step = shown.steps.find(item => item.step.id === 'run')!;
     expect(step.done).toBe(true);
     expect(shown.complete).toBe(true);

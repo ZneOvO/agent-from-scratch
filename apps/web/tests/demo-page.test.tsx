@@ -131,7 +131,8 @@ it('opens level 10 from the address without doing level 9: after the opening, th
   await waitFor(() => expect(document.querySelector('.guide-announce')?.textContent).toContain('打开一本意见簿看看'), { timeout: 20_000 });
   const help = await waitFor(() => { const found = screen.getByRole('button', { name: '帮我做这一步' }); expect(found.hasAttribute('disabled')).toBe(false); return found; }, { timeout: 20_000 });
   fireEvent.click(help);
-  expect((await screen.findByRole('dialog', { name: '三本意见簿' })).textContent).toContain('码头线');
+  // 看完关上，这一步才打勾。
+  const books = await screen.findByRole('dialog', { name: '三本意见簿' }); expect(books.textContent).toContain('码头线'); expect(document.querySelector('.guide-announce')?.textContent).toContain('打开一本意见簿看看'); fireEvent.click(within(books).getByRole('button', { name: '关闭' }));
   await waitFor(() => expect(document.querySelector('.guide-announce')?.textContent).toContain('新建一个会话，用示例文字跑一次'), { timeout: 20_000 });
 }, 120_000);
 
@@ -149,7 +150,7 @@ it('第五关演示：两边都存好了还要真的切回 A 才算做完；进�
     fireEvent.click(await enabled('确定'));
     await waitFor(() => expect(screen.getByRole('button', { name: new RegExp(`^${name}`), pressed: true })).toBeTruthy(), { timeout: 20_000 });
     await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(sessionRoundInput(1, topic).initial));
-    fireEvent.click(await enabled('保存输入，先不运行'));
+    fireEvent.click(await enabled('先存着，不运行'));
     await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(''), { timeout: 20_000 });
   }
   // 任务 2：没有“课程”页了，从右边引导进下一个任务；先照旧跑的那次跳过，再点“开始运行”。演示不再直接摆参考接线，一路替做见端到端测试。
@@ -162,10 +163,10 @@ it('第五关演示：两边都存好了还要真的切回 A 才算做完；进�
   fireEvent.click(await enabled('跳过这一步'));
   fireEvent.click(screen.getByRole('tab', { name: '会话' }));
   await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(sessionRoundInput(2, 'mailing').initial), { timeout: 20_000 }); expect(screen.getByRole('button', { name: /^A/, pressed: true })).toBeTruthy();
-  expect(document.querySelectorAll('.session-pending')).toHaveLength(1);
+  expect(document.querySelectorAll('.session-waiting-row')).toHaveLength(1);
   fireEvent.click(await enabled('开始运行'));
   // A 会话的回放：读《寄信须知》，然后给出笔记。跑的就是存着的那条。
-  await waitFor(() => expect(document.body.textContent).toContain('寄信笔记'), { timeout: 30_000 }); expect(document.querySelectorAll('.session-pending')).toHaveLength(1);
+  await waitFor(() => expect(document.querySelector('.session-status')!.textContent).toContain('运行完成'), { timeout: 30_000 }); expect(document.querySelector('.chat-hers')!.textContent).toContain('寄信笔记'); expect(document.querySelectorAll('.session-waiting-row')).toHaveLength(0); expect(document.querySelectorAll('.chat-mine')).toHaveLength(1);
 }, 180_000);
 
 /** 画布上那一组的“展开”“收起”。 */

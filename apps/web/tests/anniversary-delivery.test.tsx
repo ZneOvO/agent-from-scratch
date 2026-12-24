@@ -114,7 +114,7 @@ describe('一轮评测从页面上跑', () => {
 describe('交付页', () => {
   const view = (round: AnniversaryRound | null, blocked: string | null = null) => {
     const calls: string[] = [];
-    render(<AnniversaryDelivery round={round} sets={ANNIVERSARY_SETS} blocked={blocked} onStart={() => calls.push('start')} onStop={() => calls.push('stop')} onRulesOpened={() => calls.push('rules')} />);
+    render(<AnniversaryDelivery round={round} sets={ANNIVERSARY_SETS} blocked={blocked} onStart={() => calls.push('start')} onStop={() => calls.push('stop')} />);
     return calls;
   };
   it('没评测过：说明展开着，三行没开始，题目不显示；能开始；不能开始时写为什么', () => {

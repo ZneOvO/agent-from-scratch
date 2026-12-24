@@ -21,7 +21,7 @@ function TextBox({ text, formatOf, label, placeholder, disabled, rows = 3 }: { t
     <FormatNote format={format.trim()} />{count > PLENTY && <small className="session-count" data-over={count > LIMIT || undefined}>{count.toLocaleString('en-US')} / {LIMIT.toLocaleString('en-US')} 字</small>}</>;
 }
 function SampleLinks({ text, disabled, name }: { text: ComposerText; disabled: boolean; name: string }) {
-  return <>{text.sample && <button type="button" className="chat-link" aria-label={`示例文字：${name}`} disabled={disabled} onClick={text.sample}>示例文字</button>}{text.restore && <button type="button" className="chat-link" disabled={disabled} onClick={text.restore}>换回我写的</button>}</>;
+  return <>{text.sample && <button type="button" className="chat-link" aria-label={`示例文字：${name}`} disabled={disabled} onClick={event => { text.sample!(); event.currentTarget.closest('.session-write,.session-auto')?.querySelector('textarea')?.focus(); }}>示例文字</button>}{text.restore && <button type="button" className="chat-link" disabled={disabled} onClick={text.restore}>换回我写的</button>}</>;
 }
 
 export interface WaitingActions { edit(inputId: string, text: string): Promise<unknown>; withdraw(inputId: string): void; start(inputId: string): void }
