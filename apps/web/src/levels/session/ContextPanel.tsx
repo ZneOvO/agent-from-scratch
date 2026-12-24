@@ -16,6 +16,7 @@ import type { ContextLesson } from './page';
 import { sameCompactionOptions } from './trial-columns';
 import type { TrialColumn } from './trial-columns';
 import { lastSteppedRun, runSteps } from './run-steps';
+import { NO_INSTRUCTIONS } from './context-problems';
 import './context-panel.css';
 
 /** “现在”：下次运行会带上的内容。系统提示和工具定义沿用最近一次调用的。 */
@@ -91,7 +92,8 @@ export function TrialsDialog({ archive, status, attempt: latest, lesson, disable
       return <section key={title} aria-label={title} data-chosen={chosen}>
         <h4>{title}</h4>
         <CompactionFields compact value={value} disabled={disabled} name={title} onChange={patch => onChange(index, { ...value, ...patch })} />
-        <button disabled={disabled} onClick={() => onTry(index)}>{record ? '再试一次' : '试一次'}</button>
+        {!value.instructions.trim() && <p role="alert">{NO_INSTRUCTIONS}</p>}
+        <button disabled={disabled || !value.instructions.trim()} onClick={() => onTry(index)}>{record ? '再试一次' : '试一次'}</button>
         {record && <div className="context-trial-result">
           <p><strong>约 {formatTokens(record.estimatedTokens.after)} token</strong>（压缩前约 {formatTokens(record.estimatedTokens.before)}）</p>
           <ul>{lesson.checklist(applyCompaction(archive.history.groups, record).messages, archive).map(item => <li key={item.label} data-kept={item.kept}><span aria-hidden="true">{item.kept ? '✓' : '✗'}</span> {item.label}{!item.kept && '（丢了）'}</li>)}</ul>
