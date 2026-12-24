@@ -1,0 +1,32 @@
+/* 对照窗口：一处滚，两边一段对一段（session-page-spec.md 第六节）。 */
+.session-dialog.compare-dialog.center-dialog { width:min(1480px,calc(100vw - 96px)); height:min(900px,calc(100vh - 96px)); max-height:none; }
+.compare-said { margin:0 0 10px; color:var(--ink-muted); font-size:13px; }
+.compare-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; margin:0 0 10px; }
+.compare-heads { position:sticky; z-index:1; top:0; padding:6px 0; border-bottom:1px solid var(--line-soft); background:var(--bg-surface); }
+.compare-dialog .compare-heads h4 { margin:0; font-size:13px; font-weight:600; }
+.compare-card { min-width:0; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); font-size:13px; line-height:1.65; overflow-wrap:anywhere; }
+.compare-card + .compare-card { margin-top:8px; }
+.compare-card > header { display:flex; align-items:baseline; gap:8px; margin-bottom:4px; }
+.compare-card > header strong,.compare-group > summary strong { color:var(--ink-muted); font-size:12px; font-weight:600; }
+.compare-card > header small,.compare-group > summary small { font-size:12px; }
+.compare-card > p { margin:0; white-space:pre-wrap; }
+.compare-card mark { border-radius:3px; background:var(--warning-soft); color:inherit; }
+.compare-row[data-kind=both] .compare-card { border-color:var(--warning-ink); }
+.compare-row[data-kind=both] .compare-card > header small { color:var(--warning-ink); }
+.compare-row[data-kind=left] .compare-card { border-color:var(--danger-line); background:var(--danger-soft); }
+.compare-row[data-kind=left] :is(.compare-card > header small,.compare-group > summary small) { color:var(--danger-ink); }
+.compare-row[data-kind=right] .compare-card { border-color:var(--success); background:var(--success-soft); }
+.compare-row[data-kind=right] :is(.compare-card > header small,.compare-group > summary small) { color:var(--success-ink); }
+.compare-group > summary p { margin:4px 0 0; font-weight:400; }
+.compare-group[open] > summary { margin-bottom:8px; }
+.compare-gap { align-self:center; margin:0; color:var(--ink-muted); font-size:13px; text-align:center; }
+.compare-dialog .compare-same { margin:0 0 10px; padding:0; border:0; }
+.compare-same > summary { display:flex; justify-content:center; gap:10px; padding:6px; border-radius:var(--radius-md); background:var(--bg-inset); color:var(--ink-muted); font-size:12px; font-weight:400; }
+.compare-same > summary span { color:var(--accent); }
+.compare-same[open] > summary { margin-bottom:8px; }
+.compare-did > h4 { margin:12px 0 8px; }
+.compare-did .compare-row > section { min-width:0; padding:10px 12px; border:1px solid var(--line-soft); border-radius:var(--radius-lg); font-size:13px; }
+.compare-dialog .compare-sent { margin:12px 0 0; padding:10px 0 0; }
+.compare-sent > summary small { margin-left:10px; color:var(--ink-muted); font-weight:400; }
+.compare-sent[open] > summary { margin-bottom:10px; }
+@media (max-width:720px) { .compare-row { grid-template-columns:minmax(0,1fr); } }

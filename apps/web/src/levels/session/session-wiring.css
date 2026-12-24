@@ -34,6 +34,9 @@
 /* 浮一下就走的提示。 */
 .session-workspace:has(> .session-toast) { position:relative; }
 .session-toast { position:absolute; z-index:7; top:14px; right:0; left:0; display:flex; justify-content:center; pointer-events:none; }
+/* 她在等您决定：不自己走，点了就跳过去。同时有别的提示，就排在它下面。 */
+.session-toast.session-asking .ui-toast { border:0; animation:none; cursor:pointer; pointer-events:auto; }
+.session-toast + .session-asking { top:50px; }
 .session-card-problems { margin:0 0 14px; padding:10px 14px; border-radius:var(--radius-md); background:var(--danger-soft); color:var(--danger-ink); }
 .session-card-problems ul { margin:4px 0 0; padding-left:18px; }
 .session-card-text { margin:0 0 14px; }

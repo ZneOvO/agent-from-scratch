@@ -188,7 +188,6 @@ button.course-demo { width: 100%; height: auto; border: 0; border-top: 1px solid
 .json-inspector > .bounded-content { max-height: 30vh; }
 .json-path { overflow-wrap: anywhere; font-size: 12px; }
 .session-artifact .model-markdown a { display: inline; }
-.session-chat .reader-actions { white-space: normal; }
 
 /* ---------- Environment ---------- */
 @media (max-width: 760px) {

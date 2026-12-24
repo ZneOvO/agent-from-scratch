@@ -55,15 +55,15 @@ export function MemoryPanel({ store, workspaceId, locked, sessionLabel = () => n
     <section aria-label="有效的记忆">
       <h3>有效（{active.length} / {MEMORY_LIMITS.maxActive}）</h3>
       {book && !active.length && <p className="memory-note">还没有记忆。</p>}
-      {active.map(entry => <article key={entry.id} className="memory-card" data-memory={entry.id}>
+      {active.map((entry, index) => <article key={entry.id} className="memory-card" data-memory={entry.id}>
         <h4><code>{entry.id}</code> <span className="memory-status">有效</span></h4>
         {editing === entry.id ? <MemoryEditor entry={entry} disabled={disabled} onCancel={() => setEditing(null)} onSave={async content => { if (await change({ kind: 'revise', id: entry.id, content, source: source() })) setEditing(null); }} />
-          : <><p>{entry.content}</p><p className="memory-note">{memorySourceText(entry.source, sessionLabel)}{onOpenSession && entry.source.by === 'run' && <> <button type="button" onClick={() => { if (entry.source.by === 'run') onOpenSession(entry.source.sessionId); }}>去看那个对话</button></>}</p>
+          : <><p>{entry.content}</p><p className="memory-note" {...(index ? {} : { 'data-look': 'source' })}>{memorySourceText(entry.source, sessionLabel)}{onOpenSession && entry.source.by === 'run' && <> <button type="button" onClick={() => { if (entry.source.by === 'run') onOpenSession(entry.source.sessionId); }}>去看那个对话</button></>}</p>
             <div className="actions"><button disabled={disabled} onClick={() => setEditing(entry.id)}>改</button><button disabled={disabled} onClick={() => void change({ kind: 'forget', id: entry.id, source: source() })}>划掉</button></div></>}
         <History entry={entry} label={sessionLabel} />
       </article>)}
     </section>
-    {forgotten.length > 0 && <details className="memory-void"><summary>已作废（{forgotten.length}）</summary>
+    {forgotten.length > 0 && <details className="memory-void" data-look="voided"><summary>已作废（{forgotten.length}）</summary>
       {forgotten.map(entry => <article key={entry.id} className="memory-card" data-memory={entry.id}>
         <h4><code>{entry.id}</code> <span className="memory-status">已划掉</span></h4>
         <p>{entry.content}</p><p className="memory-note">{memorySourceText(entry.source, sessionLabel)}</p>

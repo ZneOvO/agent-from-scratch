@@ -150,17 +150,24 @@ export function liveWords(archive: SessionArchive, runId: string, calls: readonl
   const json = isFence.test(last.text) || !!rules.work && /\{\s*"/.test(last.text);
   return { callId: callIdOf(last), text: json ? '' : last.text.trim(), reasoning: last.reasoning, writing: json ? rules.work?.name ?? '回答' : null };
 }
+/**
+ * 这次运行已经接走、还没存进会话的话：照样画出来，不然您的话会不见，要等第一次保存才回来。
+ * 看到了、没递给她的补充还排在输入框上面，不算。
+ */
+export function runningItems(archive: SessionArchive, runId: string, rules: ChatRules = {}): ChatItem[] {
+  const saved = new Set(archive.history.groups.flatMap(group => group.inputIds));
+  return archive.inputs.filter(input => input.consumedByRunId === runId && !saved.has(input.inputId) && (input.kind !== 'supplement' || !!input.effectiveCallId)).sort((a, b) => a.sequence - b.sequence).map((input): ChatItem => {
+    const [text, format] = split(input.text, rules);
+    return { runId, faded: false, kind: 'user', id: `unsaved/${input.inputId}`, label: INPUT_LABEL[input.kind], text, format, inputId: input.inputId, raw: [{ role: 'user', content: input.text }] };
+  });
+}
 /** 跑完了、但没存进会话的几段：您的话和她说的，画在虚线框里。只有刚跑完那次有，字在这次运行的过程里，刷新就没了。 */
 export function unsavedItems(archive: SessionArchive, runId: string, calls: readonly CallText[], rules: ChatRules = {}): ChatItem[] {
   const report = archive.reports.find(item => item.runId === runId);
   if (!report || report.status !== 'completed') return [];
   const missing = new Set(unsavedCalls(archive, report)), said = calls.filter(call => call.identity.startsWith(`${runId}/`) && missing.has(callIdOf(call)) && call.text.trim());
   if (!said.length) return [];
-  const saved = new Set(archive.history.groups.flatMap(group => group.inputIds)), base = { runId, faded: false };
-  const mine = archive.inputs.filter(input => input.consumedByRunId === runId && !saved.has(input.inputId)).sort((a, b) => a.sequence - b.sequence).map((input): ChatItem => {
-    const [text, format] = split(input.text, rules);
-    return { ...base, kind: 'user', id: `unsaved/${input.inputId}`, label: INPUT_LABEL[input.kind], text, format, inputId: input.inputId, raw: [{ role: 'user', content: input.text }] };
-  });
+  const base = { runId, faded: false }, mine = runningItems(archive, runId, rules);
   return [...mine, ...said.map((call): ChatItem => ({ ...base, kind: 'said', id: `unsaved/${call.identity}`, callId: callIdOf(call), body: saidBody(call.text, rules), reasoning: call.reasoning.trim(), raw: [{ role: 'assistant', content: call.text }] }))];
 }
 /** 名单第二行：这个会话第一句话的开头。一句都没有就是空的。 */

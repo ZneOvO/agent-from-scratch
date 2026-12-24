@@ -62,9 +62,9 @@ export interface ContextLesson {
   readonly trials: readonly { readonly title: string; readonly options: CompactionOptions }[];
   /** archive 给了，就连“下一份资料的地址”一起核对（只有一份一份接着读的关卡才有这一条）。 */
   checklist(messages: readonly Message[], archive?: SessionArchive): { label: string; kept: boolean }[];
-  /** “这一趟的台阶”上，一个网页地址写成什么（例如《值班日志（二）》）。不认识就不写。 */
+  /** “最近一次运行，每次递给她多少”里，一个网页地址写成什么（例如《值班日志（二）》）。不认识就不写。 */
   readLabel?(url: string): string | null;
-  /** 台阶下面照记录写的那一句话。没什么可说就是 null。 */
+  /** 那几行底下照记录写的那一句话。没什么可说就是 null。 */
   runSentence?(archive: SessionArchive, steps: readonly RunStep[]): string | null;
 }
 /** 用 Skill 的关卡才有：多一个“Skill”页，设置里从哪一轮起加 read_skill，第几轮的课程页放对照表。 */
@@ -94,14 +94,14 @@ export interface ProjectLesson {
 }
 /**
  * 有帮手的关卡才有（第十关）：从哪一轮起多一个“帮手”页，帮手页“填入示例”每个任务给哪几张卡（任务从 1 数，导入也算）。
- * 会话页的时间线、次数条、各人工作台和派活单都跟着它出来。
+ * 会话页右边的“帮手”（时间线、次数条、各人的上下文）和对话里的派活单都跟着它出来。
  */
 export interface HelperLesson {
   readonly fromRound: number;
   readonly examples: readonly (readonly HelperCard[])[];
 }
 /**
- * 引导里“看”的一步打开的窗口（第十关：三本意见簿、冲突回放）。步骤上多一个按钮，点了打开，打开就算看过；
+ * 引导里“看”的一步打开的窗口（第十关：三本意见簿、冲突回放）。步骤上多一个按钮，点了打开，关上才算看过；
  * “对照”的 beforeView 也拿它放在左栏。只读，不发请求。
  */
 export interface SessionView {
@@ -139,13 +139,18 @@ export interface AnniversaryHost {
   /** 交付通过（真的模型跑的）：写正式记录、存通关。 */
   passed(round: AnniversaryRound): Promise<void>;
 }
-/** 第十一关才有：题目页、会话页上方、项目页的三个样子、接线页的写死检查、帮手页“没人在旁边那组”、交付页。 */
+/** 第十一关才有：题目页、会话页的顶上一行和判定、项目页的三个样子、接线页的写死检查、帮手页“没人在旁边那组”、交付页。 */
 export interface AnniversaryLesson {
   board(services: WorkspaceServices, workspaceId: string): AnniversaryBoard;
   /** 项目页看哪一格：练习那份。 */
   projectKey(workspaceId: string): string;
   readonly Questions: ComponentType<{ host: AnniversaryHost }>;
-  readonly Sessions: ComponentType<{ host: AnniversaryHost }>;
+  /** 会话页对话顶上那一行。 */
+  readonly Bar: ComponentType<{ host: AnniversaryHost }>;
+  /** 会话页右边的“判定”，跟着选中的会话走。 */
+  readonly Verdict: ComponentType<{ host: AnniversaryHost; archive: SessionArchive | null }>;
+  /** 平台自己开的会话（彩排、评测），名单里收成一行。 */
+  platformSession(topic: string): boolean;
   readonly Project: ComponentType<{ host: AnniversaryHost; refreshKey?: unknown }>;
   readonly Kernel: ComponentType<{ host: AnniversaryHost }>;
   readonly Helpers: ComponentType<{ host: AnniversaryHost }>;

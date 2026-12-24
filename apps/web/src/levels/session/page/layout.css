@@ -1,0 +1,98 @@
+/* 会话页：名单、对话、右边一栏、引导，四块分开的卡（session-page-spec.md 第一节）。整页不滚，各栏自己滚。 */
+.session-body.on-sessions > .session-center { overflow:visible; border:0; border-radius:0; background:none; box-shadow:none; }
+.session-tab-content.session-tab-sessions { position:relative; display:grid; grid-template-columns:184px minmax(0,1fr) 440px; grid-template-rows:minmax(0,1fr); gap:12px; overflow:visible; }
+.session-tab-sessions[data-side=false] { grid-template-columns:184px minmax(0,1fr); }
+.session-tab-sessions > :is(.session-names,.session-talk,.session-side) { box-sizing:border-box; min-width:0; min-height:0; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); }
+
+/* 名单：名字和灰的第二行，正在跑的亮一个点。 */
+.session-names { display:flex; flex-direction:column; gap:2px; padding:12px 8px; overflow:auto; overscroll-behavior:contain; }
+.session-names h3 { margin:0 8px 6px; font-size:13px; }
+.session-names ul { margin:0; padding:0; list-style:none; }
+.session-names li { margin:0 0 2px; }
+.session-names button { --press:.985; width:100%; margin:0; border:0; border-radius:7px; background:transparent; font-size:13px; font-weight:400; text-align:left; }
+.session-names li > button { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:8px; align-items:center; padding:7px 10px; }
+.session-names button:hover:enabled { background:var(--bg-hover); }
+.session-names button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent-ink); }
+.session-names li > button > :is(span,small) { grid-column:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.session-names li > button > small { color:var(--ink-muted); font-size:11px; }
+.session-names li > button > i { grid-area:1 / 2 / span 2; width:7px; height:7px; border-radius:50%; background:var(--accent); }
+.session-names > .session-folded { padding:6px 10px; color:var(--ink-muted); font-size:12px; }
+.session-names > .session-new { display:block; margin-top:auto; padding:7px 10px; border:1px dashed var(--line-strong); color:var(--accent); text-align:center; }
+.session-names > .session-new:disabled { color:var(--ink-disabled); }
+
+/* 右边一栏。 */
+.session-side { display:flex; flex-direction:column; overflow:hidden; }
+.session-side > header { display:flex; align-items:stretch; flex:none; min-height:42px; padding:0 10px 0 6px; border-bottom:1px solid var(--line-soft); }
+.session-side > header h3 { align-self:center; flex:1; margin:0 10px; font-size:15px; }
+.session-side > header > [role=tablist] { display:flex; flex:1; min-width:0; }
+.session-side [role=tab] { position:relative; height:auto; margin:0; padding:0 10px; border:0; border-radius:0; background:none; color:var(--ink-muted); font-size:13px; white-space:nowrap; }
+.session-side [role=tab]:hover { background:none; color:var(--ink); }
+.session-side [role=tab][aria-selected=true] { color:var(--accent); font-weight:600; }
+.session-side [role=tab][aria-selected=true]::after { content:""; position:absolute; right:10px; bottom:-1px; left:10px; height:2px; border-radius:2px 2px 0 0; background:var(--accent); }
+.session-side-body { flex:1; min-height:0; padding:12px 14px 16px; overflow:auto; overscroll-behavior:contain; font-size:13px; }
+.session-side-body > .context-view { margin:0; }
+.session-side-body h4 { margin:14px 0 6px; font-size:13px; font-weight:600; }
+.session-side-body > * > :first-child > h4:first-child,.session-side-body > * > h4:first-child { margin-top:0; }
+.session-side-empty { margin:0; color:var(--ink-muted); line-height:1.7; }
+.session-side-close { align-self:center; padding:4px; border:0; background:none; }
+.session-side-open,.session-side-close { display:none; }
+.session-changes ul { margin:0; padding:0; list-style:none; }
+.session-changes li { padding:5px 0; border-bottom:1px solid var(--line-soft); overflow-wrap:anywhere; }
+.session-changes li > small { display:block; color:var(--ink-muted); }
+
+/* 输入框和它上面那几条。 */
+.session-composer { flex:none; box-sizing:border-box; width:100%; max-width:852px; margin:0 auto; padding:0 18px 14px; }
+.session-write { padding:8px 10px; border:1px solid var(--line-strong); border-radius:var(--radius-lg); background:var(--bg-surface); }
+.session-write:focus-within { border-color:var(--accent); }
+.session-write textarea { display:block; box-sizing:border-box; width:100%; min-height:58px; max-height:168px; margin:0; padding:2px 4px; border:0; outline:0; background:transparent; font:inherit; font-size:14px; line-height:1.6; resize:none; field-sizing:content; }
+.session-write-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:6px; }
+.session-write-row > i { flex:1; }
+.session-write-row button { padding:5px 12px; font-size:13px; }
+.session-write-row > small { color:var(--ink-muted); font-size:12px; }
+.session-count { color:var(--ink-muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.session-count[data-over=true] { color:var(--danger-ink); }
+.session-stop { color:var(--danger-ink); }
+.session-waiting { margin:0 0 8px; padding:0; list-style:none; }
+.session-waiting-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 4px; padding:6px 10px; border-radius:var(--radius-md); background:var(--warning-soft); font-size:13px; }
+.session-waiting-row > strong { flex:none; color:var(--warning-ink); font-size:12px; }
+.session-waiting-row > span { flex:1; min-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.session-waiting-row > .chat-link { font-size:12px; }
+.session-waiting-edit { flex:1 1 100%; }
+.session-waiting-edit textarea { box-sizing:border-box; width:100%; min-height:58px; font:inherit; }
+.session-waiting-row > small { color:var(--ink-muted); font-size:12px; }
+.session-waiting > .chat-link { margin-left:10px; font-size:12px; }
+.session-auto { display:flex; align-items:center; gap:8px; margin:0 0 8px; padding:6px 10px; border:1px solid var(--line-soft); border-radius:var(--radius-md); font-size:13px; }
+.session-auto > label { display:flex; align-items:center; gap:6px; flex:none; margin:0; }
+.session-auto > div { flex:1; min-width:0; }
+.session-auto textarea { display:block; box-sizing:border-box; width:100%; max-height:96px; margin:0; padding:2px 4px; border:0; outline:0; background:transparent; font:inherit; line-height:1.6; resize:none; field-sizing:content; }
+
+/* 她来问：确认卡贴在输入框上面。 */
+.session-talk > .permission-card { flex:none; box-sizing:border-box; width:calc(100% - 36px); max-width:816px; margin:0 auto 10px; }
+
+/* 第十一关对话顶上那一行。 */
+.anniversary-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; flex:none; padding:8px 14px; border-bottom:1px solid var(--line-soft); font-size:13px; }
+.anniversary-bar button,.anniversary-bar select { padding:5px 10px; font-size:13px; }
+.anniversary-more { position:relative; margin:0 0 0 auto; padding:0; border:0; }
+.anniversary-more > summary { color:var(--ink-muted); font-size:12px; font-weight:400; }
+.anniversary-more > div { position:absolute; z-index:6; top:calc(100% + 6px); right:0; display:grid; gap:8px; justify-items:start; width:300px; padding:12px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); box-shadow:var(--shadow-popover,var(--shadow-panel)); }
+
+/* 每次递给她什么。 */
+.requests-dialog.center-dialog { width:min(920px,calc(100vw - 32px)); }
+.requests-turns { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; }
+.requests-turns button { padding:4px 10px; font-size:13px; }
+.requests-turns button[aria-pressed=true] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent-ink); }
+.request-blocks { margin:12px 0 0; padding:0; list-style:none; }
+.request-blocks > li { display:grid; grid-template-columns:76px minmax(0,1fr); gap:10px; padding:10px 0; border-top:1px solid var(--line-soft); }
+.request-blocks > li > strong { color:var(--ink-muted); font-size:12px; font-weight:600; line-height:1.9; }
+.request-blocks > li > div { min-width:0; overflow-wrap:anywhere; }
+.trials-dialog.center-dialog { width:min(920px,calc(100vw - 32px)); }
+
+/* 窄的窗口：右边一栏先收着，会话名旁边多一个按钮，点开盖在对话上。 */
+@media (max-width:1439px) {
+  .session-tab-content.session-tab-sessions,.session-tab-sessions[data-side=false] { grid-template-columns:184px minmax(0,1fr); }
+  .session-side-open,.session-side-close { display:inline-flex; }
+  .session-tab-sessions > .session-side { position:absolute; z-index:5; top:0; right:0; bottom:0; display:none; width:min(440px,100%); box-shadow:var(--shadow-popover,var(--shadow-panel)); }
+  .session-tab-sessions > .session-side[data-open=true] { display:flex; }
+}
+@media (max-width:1100px) { .session-tab-content.session-tab-sessions,.session-tab-sessions[data-side=false] { grid-template-columns:150px minmax(0,1fr); gap:8px; } }
+@media (max-width:720px) { .session-tab-content.session-tab-sessions,.session-tab-sessions[data-side=false] { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(420px,1fr); overflow:auto; } .session-names { max-height:160px; } }

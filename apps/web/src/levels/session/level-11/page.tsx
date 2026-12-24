@@ -6,7 +6,7 @@ import { integratedDefinition } from '../../../../../../packages/levels/src/inte
 import type { SessionLevelPage } from '../page';
 import { SubagentsCompareExtra, SubagentsSettings } from '../level-10/SubagentsLesson';
 import {
-  AnniversaryCompareExtra, AnniversaryDeliveryPage, AnniversaryHelpers, AnniversaryKernel, AnniversaryProject, AnniversaryQuestions, AnniversarySessions,
+  AnniversaryCompareExtra, AnniversaryDeliveryPage, AnniversaryHelpers, AnniversaryKernel, AnniversaryProject, AnniversaryQuestions, AnniversaryBar, AnniversaryVerdict, platformSession,
   NotebookView, OpeningView, openPractice, ReplayView, startEvaluation, startRehearsal, VerdictView,
 } from './AnniversaryLesson';
 import { AnniversaryFreeRun, AnniversaryGraduation, roundGraduated } from './GraduationPanel';
@@ -34,7 +34,7 @@ export const levelElevenPage: SessionLevelPage = {
   helpers: { fromRound: 1, examples: [CARDS, CARDS, CARDS, CARDS, CARDS] },
   anniversary: {
     board: anniversaryBoardFor, projectKey: practiceProject,
-    Questions: AnniversaryQuestions, Sessions: AnniversarySessions, Project: AnniversaryProject,
+    Questions: AnniversaryQuestions, Bar: AnniversaryBar, Verdict: AnniversaryVerdict, platformSession, Project: AnniversaryProject,
     Kernel: AnniversaryKernel, Helpers: AnniversaryHelpers, Delivery: AnniversaryDeliveryPage,
     Graduation: AnniversaryGraduation, FreeRun: AnniversaryFreeRun,
     practice: openPractice, rehearse: startRehearsal, evaluate: startEvaluation, graduated: roundGraduated,
