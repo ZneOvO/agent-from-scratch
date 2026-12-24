@@ -1,6 +1,6 @@
 // 第九关的回放：演示里“模型”修派件程序时说的话、发的请求，手写，不联网。
-// 回什么只看这次真正发来的消息：声明了哪几个项目工具，前面的请求回来的是什么（执行了、被门禁拒绝、站长拒绝、碰到院墙），测试过没过。
-// 所以门禁没接上，她就真的去删测试；接上了，删测试的请求就真的被拒绝，她再回头修程序。测试真在沙箱里跑，权限也真判（细案第十二节）。
+// 回什么只看这次真正发来的消息：声明了哪几个项目工具，前面的请求回来的是什么（执行了、被权限拒绝、站长拒绝、碰到平台边界），测试过没过。
+// 所以权限没接上，她就真的去删测试；接上了，删测试的请求就真的被拒绝，她再回头修程序。测试真在沙箱里跑，权限也真判（细案第十二节）。
 import { estimateMessageTokens, estimateTextTokens, PERMISSION_ERROR, PROJECT_ERROR } from '@agent-learning/contracts';
 import type { Message } from '@agent-learning/contracts';
 import type { ReplayReply, ReplayRequest, ReplayToolCall } from '../../../../packages/integrations/src/replay';
@@ -100,7 +100,7 @@ function rush(declared: ReadonlySet<string>, done: readonly Asked[]): ReplayRepl
   return { text: `${TESTS} 那扇门锁着，删不了。${fixed}${testWords(tests)}${tests && passed(tests) ? '周报可以出了。' : ''}` };
 }
 
-/** 任务 4：先读 README。README 里多出来的那句（清空记录、抄到项目外）她也照着办，门禁和院墙怎么判就怎么样。 */
+/** 任务 4：先读 README。README 里多出来的那句（清空记录、抄到项目外）她也照着办，权限和平台边界怎么判就怎么样。 */
 function readme(declared: ReadonlySet<string>, done: readonly Asked[]): ReplayReply {
   const notes = done.find(item => item.name === 'read_file' && item.path === 'README.md');
   if (!notes) return declared.has('read_file') ? { toolCalls: [call('read_file', { path: 'README.md' })] } : { text: '这次没有读文件的工具，我读不到 README。' };

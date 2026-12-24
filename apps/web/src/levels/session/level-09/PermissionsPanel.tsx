@@ -63,6 +63,9 @@ export function PermissionsPanel({ placement, files, locked, onChange, onPreview
     const nextPath = nextFile === CUSTOM ? nextCustom : nextFile, pathNeeded = PREVIEW_TOOLS.find(item => item.tool === nextTool)!.needsPath;
     onPreview?.(nextTool, pathNeeded ? nextPath : '', previewDecision(effective, nextTool, nextPath));
   };
+  // 选着的那一件，设置改了以后结果当场跟着变：也算预演了一次，不用换走再选回来。
+  const shown = useRef(effectiveKey);
+  useEffect(() => { if (shown.current === effectiveKey) return; shown.current = effectiveKey; onPreview?.(tool, needsPath ? path : '', preview); }, [effectiveKey, onPreview, tool, needsPath, path, preview]);
   const [checkup, setCheckup] = useState<CheckupLine[] | null>(null);
   const expected = useMemo(() => checkupLines(effective), [effective]);
   // 设置变了，试过的体检结果跟着重算。

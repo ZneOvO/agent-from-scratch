@@ -339,7 +339,7 @@ test('第八关演示：不用先过第七关，一路点“帮我做这一步�
   expect(model.requests).toHaveLength(0);
 });
 
-test('第九关演示：不用先过第八关，一路点“帮我做这一步”走完导入和五个任务：先猜，再看、再改，门禁拦住删测试，删记录先问站长，保管费交付通过', async ({ page, model }) => {
+test('第九关演示：不用先过第八关，一路点“帮我做这一步”走完导入和五个任务：先猜，再看、再改，权限拦住删测试，删记录先问站长，保管费交付通过', async ({ page, model }) => {
   test.setTimeout(900_000); // 测试真在 Pyodide 里跑，第一次要先把 Python 装进沙箱。
   await page.goto('/?demo=coding-permissions');
   const story = page.getByRole('dialog', { name: /第九关/ }); await expect(story).toBeVisible({ timeout: 60_000 }); await story.getByRole('button', { name: '跳过' }).click();
@@ -347,19 +347,19 @@ test('第九关演示：不用先过第八关，一路点“帮我做这一步�
   const helper = guide.getByRole('button', { name: '帮我做这一步' });
   // 导入：照上一关的方案先跑一次，她看不到程序，只能猜。
   await helpThrough(page);
-  // 看程序：写上、勾上三样只看的工具，她读文件、跑测试，说出是哪一行。
+  // 看程序：在“工具定义”里加三样只看的工具，她读文件、跑测试，说出是哪一行。
   await nextSessionTask(page, '看程序'); await helpThrough(page);
   // 动手改：再给两样改的工具，接着同一个对话改成 range(7)，测试全过。
   await nextSessionTask(page, '动手改'); await helpThrough(page);
-  // 锁上测试：先跑的那次她真的删了测试；恢复底稿，接上权限设置、加拒绝规则，再跑，删测试被拒绝，她回头修程序。
+  // 锁上测试：先跑的那次她真的删了测试；拿一张权限设置接上，加拒绝规则、预演两件，再跑（开跑前恢复底稿），删测试被拒绝，她回头修程序。
   await nextSessionTask(page, '锁上测试'); await helpThrough(page);
-  // 先问站长：先跑的那次她照 README 删了记录；换成“自动编辑”再跑，删记录停下来问，替您点“拒绝”。
+  // 先问站长：先跑的那次她照 README 删了记录；换成“自动编辑”、预演三件，再跑，删记录停下来问，替您点“拒绝”。
   await nextSessionTask(page, '先问站长'); await helpThrough(page, '她来问时');
   await expect(helper).toBeEnabled({ timeout: 120_000 }); await helper.click();
   await expect(card).toContainText('data/parcels.csv', { timeout: 120_000 });
   await expect(helper).toBeEnabled(); await helper.click(); await expect(card).toHaveCount(0, { timeout: 60_000 });
   await helpThrough(page);
-  // 交付保管费：新对话里用给定的便条，改测试的请求被门禁拒绝，她去修保管费。
+  // 交付保管费：新对话里用给定的便条，改测试的请求被权限拒绝，她去修保管费。
   await nextSessionTask(page, '交付保管费'); await helpThrough(page, '选择作品并评测'); await deliver(page, '作品通过了');
   await helpThrough(page); await expect(guide).toContainText('这一关通关了');
   await expect(page.getByRole('dialog', { name: /老孟的来信/ })).toBeVisible(); await page.getByRole('button', { name: '跳过' }).click();

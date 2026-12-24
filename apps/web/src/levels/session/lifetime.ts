@@ -91,7 +91,7 @@ export function sessionControlFor(services: WorkspaceServices, levelId: string):
     const bookOf = (topic?: string) => anniversary && topic !== undefined ? anniversary.route(topic).book : workspaceId;
     const memoryStore = usesMemory(levelId) ? memoryStoreFor(services) : null;
     const memory = memoryStore ? { notes: async (topic?: string) => memoryNotes(await memoryStore.read(bookOf(topic))), access: (message: string, topic?: string) => memoryStore.forRun(bookOf(topic), message), book: (topic?: string) => memoryStore.read(bookOf(topic)) } : undefined;
-    // 改程序的关卡：五个工具读改的派件程序，每次运行前后各存一份；门禁要问站长时，确认卡挂在这一关的那份上。
+    // 改程序的关卡：五个工具读改的派件程序，每次运行前后各存一份；权限要先问站长时，确认卡挂在这一关的那份上。
     const coding = usesProject(levelId), runTests = coding ? projectTestsFor(services) : null;
     const tests = runTests ?? (async () => structuredClone(NO_SANDBOX));
     const project = !coding ? undefined : anniversary ? routedProject(projectStoreFor(services), topic => anniversary.route(topic ?? '').project, tests) : createSessionProject(projectStoreFor(services), workspaceId, tests);

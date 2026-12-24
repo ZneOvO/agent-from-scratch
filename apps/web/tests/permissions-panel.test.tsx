@@ -106,6 +106,13 @@ describe('权限页', () => {
     expect(screen.queryByLabelText('文件')).toBeNull();
     expect(onPreview).toHaveBeenLastCalledWith('run_tests', '', { effect: 'allow', text: '允许 · 档位‘自动编辑’下跑测试不用问' });
   });
+  it('先选好要试的那一件，再加规则：结果跟着变，也算重新试了一次；设置没变就不多报', () => {
+    const onPreview = vi.fn(), panel = (settings?: PermissionSettings) => <PermissionsPanel placement={placed(settings)} files={FILES} locked={false} onChange={vi.fn()} onPreview={onPreview} />;
+    const view = render(panel()); fireEvent.change(screen.getByLabelText('文件'), { target: { value: 'tests/test_station.py' } });
+    expect(onPreview).toHaveBeenCalledTimes(1); view.rerender(panel()); expect(onPreview).toHaveBeenCalledTimes(1);
+    view.rerender(panel(TASK_THREE)); expect(onPreview).toHaveBeenCalledTimes(2);
+    expect(onPreview).toHaveBeenLastCalledWith('edit_file', 'tests/test_station.py', { effect: 'deny', text: '拒绝 · 命中规则‘改、删 · tests/** → 拒绝’' });
+  });
   it('一键全试：完全放行三件没过；改成交付的设置，试过的结果跟着重算', () => {
     const onCheckup = vi.fn();
     const view = render(<PermissionsPanel placement={placed()} files={FILES} locked={false} onChange={vi.fn()} onCheckup={onCheckup} />);

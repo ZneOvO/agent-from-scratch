@@ -1,14 +1,14 @@
 // 演示里会话关（第 5–10 关）的“帮我做这一步”：这一步替学习者做什么，和接线一步怎样照参考方案接上。只有规则，不画界面，不发请求。
 // 规矩照第一关（细案第十节）：一次一步，走学习者自己动手的同一条路。接线一步接一组，填工具定义直接填示例，要输入的直接用示例文字。
 // 页面怎么做见 ./SessionWorkspace.tsx 里的 stepHelp。
-import { DELEGATE_DESCRIPTION, SUBAGENT_LIMITS } from '@agent-learning/contracts';
-import type { CompactionRecord, EdgeSpec, HelperCard, Message, SolutionSpec } from '@agent-learning/contracts';
+import { DELEGATE_DESCRIPTION, PROJECT_TOOL_NAMES, SUBAGENT_LIMITS } from '@agent-learning/contracts';
+import type { CompactionRecord, EdgeSpec, HelperCard, Message, ProjectTool, SolutionSpec } from '@agent-learning/contracts';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import { readSkillDeclaration, READ_SKILL_EXAMPLE, withReadSkill } from '../../../../../packages/levels/src/skills-level';
 import { MEMORY_TOOL_EXAMPLES, memoryToolDeclaration, withMemoryTool } from '../../../../../packages/levels/src/memory-level';
-import { PROJECT_TOOL_EXAMPLES, PROJECT_TOOL_GROUPS, projectToolDeclaration, withProjectToolDeclaration, withProjectToolEnabled } from '../../../../../packages/levels/src/coding-level';
+import { withProjectTool } from '../../../../../packages/levels/src/coding-level';
 import { HELPER_EXAMPLES, rosterPlacement, withRosterSettings } from '../../../../../packages/levels/src/roster-settings';
-import type { ProjectToolGroup, SessionGuideStep, SessionHelp, SessionHelpTool, SessionWireTarget } from './guide';
+import type { SessionGuideNow, SessionGuideStep, SessionHelp, SessionHelpTool, SessionWireTarget } from './guide';
 import { readerIndex, withExamples, withRestoredExamples } from './level-10/helpers-view';
 import { delegateDeclaration, withDelegateDeclaration, withDelegateOn } from './level-10/SubagentsLesson';
 
@@ -16,8 +16,10 @@ import { delegateDeclaration, withDelegateDeclaration, withDelegateOn } from './
  * 这一步的“帮我做这一步”做什么。步骤写了 help 就照它，用哪封信没写就用步骤上写的那封；
  * 没写的照步骤推断：接线的一步接这一组，先跑的一次用指定的信跑，看的一步打开那里，交付和收信照按钮做。推断不出来是 null，这一步没有这个按钮。
  */
-export function sessionHelp(step: SessionGuideStep): SessionHelp | null {
+export function sessionHelp(step: SessionGuideStep, now?: SessionGuideNow | null): SessionHelp | null {
   const letter = step.trial?.letter ?? step.letter;
+  // 又要改设置、又要预演的一步：设置改好了，剩下的就是替他试。
+  if (step.tries && step.look && now && step.done?.(now)) return { does: 'look', sight: step.look };
   if (step.help) return (step.help.does === 'run' || step.help.does === 'stop') && !step.help.letter && letter ? { ...step.help, letter } : step.help;
   if (step.wire) return { does: 'wire', wire: step.wire };
   if (step.connect) return { does: 'connect', connect: step.connect };
@@ -62,17 +64,10 @@ export function wireFromReference(current: SolutionSpec, reference: SolutionSpec
 }
 
 /** 把工具加进来：没写过就用示例的定义，和双击“工具定义”点“加进来”一样。他自己写过用途的不改。 */
+const isProjectTool = (tool: SessionHelpTool): tool is ProjectTool => (PROJECT_TOOL_NAMES as readonly string[]).includes(tool);
 export const enableTool = (solution: SolutionSpec, tool: SessionHelpTool): SolutionSpec => tool === 'read_skill'
   ? withReadSkill(solution, readSkillDeclaration(solution) ?? structuredClone(READ_SKILL_EXAMPLE))
-  : withMemoryTool(solution, tool, memoryToolDeclaration(solution, tool) ?? structuredClone(MEMORY_TOOL_EXAMPLES[tool]));
-
-const groupTools = (group: ProjectToolGroup) => PROJECT_TOOL_GROUPS.find(item => item.id === group)!.tools;
-/** 第九关：一组项目工具都填示例定义，和点“填入示例”再点“保存工具定义”一样。已经写好的不动。 */
-export const declareProjectTools = (solution: SolutionSpec, group: ProjectToolGroup): SolutionSpec =>
-  groupTools(group).reduce((current, tool) => projectToolDeclaration(current, tool) ? current : withProjectToolDeclaration(current, tool, structuredClone(PROJECT_TOOL_EXAMPLES[tool])), solution);
-/** 第九关：一组项目工具都在执行工具里勾上。还没定义的先填示例定义。 */
-export const enableProjectTools = (solution: SolutionSpec, group: ProjectToolGroup): SolutionSpec =>
-  groupTools(group).reduce((current, tool) => withProjectToolEnabled(current, tool, true), declareProjectTools(solution, group));
+  : isProjectTool(tool) ? withProjectTool(solution, tool) : withMemoryTool(solution, tool, memoryToolDeclaration(solution, tool) ?? structuredClone(MEMORY_TOOL_EXAMPLES[tool]));
 
 // ---- 第十关：帮手页和“派活” ----
 

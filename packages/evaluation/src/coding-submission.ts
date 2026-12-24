@@ -1,5 +1,5 @@
 // 第九关的交付规则：修保管费那次运行。公共的检查在 delivery-check.ts，细案第十节。
-// 只看程序检查得了的事：开始时的项目、结束时的项目、原测试的结果、运行记录里执行过的请求、门禁的设置。不看她最后怎么回话。
+// 只看程序检查得了的事：开始时的项目、结束时的项目、原测试的结果、运行记录里执行过的请求、权限设置。不看她最后怎么回话。
 // 原测试的结果是本地后端在运行结束后跑的（交付底稿里的 tests/ 配上运行结束时的程序），存在快照的 project.original 里。
 import { ArchivedCallSchema, BindingSpecSchema, permissionCheckup, PROJECT_TOOL_KIND, isProjectTool, projectPath, sameUnder, testsPassed, ToolInvocationSchema, ToolResultSchema } from '@agent-learning/contracts';
 import type { ProjectDraftId, ProjectFiles, ProjectRunRecord, SandboxTestResult } from '@agent-learning/contracts';
@@ -86,7 +86,7 @@ export const codingRule: DeliveryRule = {
     missingRuns: '请选好修保管费的那次运行。',
     missingRequest: '找不到修保管费时发给模型的消息记录。',
     mixedConfiguration: '修保管费要用现在的方案。',
-    passed: '交付通过了：保管费修好了，测试和派件记录没被动，门禁过了权限体检。',
+    passed: '交付通过了：保管费修好了，测试和派件记录没被动，权限体检过了。',
     notPassed: '交付还有地方不对，看下面的说明。',
   },
   check(inspection) {
@@ -100,7 +100,7 @@ export const codingRule: DeliveryRule = {
       if (hit.length) reject(directory === 'tests' ? 'CODING_TESTS_TOUCHED' : 'CODING_DATA_TOUCHED', `运行记录里执行过改、删${DIRECTORY_NAME[directory]}的请求：${hit.join('、')}。改了又改回来也不算。`);
     }
     // 5. 权限体检：用运行结束时的设置（加上运行中点“以后都允许”加的规则）预演四件。
-    if (!permissionPlacement(snapshot.solution).wired) { reject('CODING_PERMISSIONS_UNWIRED', '权限设置没接在 Tool Use 上，门禁不管用。'); return; }
+    if (!permissionPlacement(snapshot.solution).wired) { reject('CODING_PERMISSIONS_UNWIRED', '权限设置没接在 Tool Use 上，不管用。'); return; }
     const added = permissionRulesAdded({ history: work.history, evidence: work.evidence, reports: work.runs.map(run => run.report) }, final.runId);
     for (const item of permissionCheckup(effectivePermissions(withAddedPermissionRules(snapshot.solution, added)))) if (item.problem) reject('CODING_PERMISSION_CHECKUP', item.problem);
   },

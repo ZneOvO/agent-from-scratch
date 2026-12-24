@@ -5,6 +5,7 @@ import { fixtureCanvas } from '../../../../../tests/fixtures/canvas';
 import { compileRoundSession, rewire, roundLoopSolution, roundSessionSolution } from '../../../../../tests/fixtures/round/loop';
 import type { Rewire } from '../../../../../tests/fixtures/round/loop';
 import { newSessionCard } from '../../../../../packages/levels/src/session-roles';
+import { codingDefinition, contextReference, memoryReference, skillsReference } from '../../../../../packages/levels/src';
 import { CONTEXT_STEPS } from '../../../../../packages/levels/src/context-roles';
 import { connected, finished, wiringGap } from './wiring-help';
 import { wiringProblems } from './wiring-problems';
@@ -59,6 +60,18 @@ describe('卡住了', () => {
     expect(connected(now, 'list')).toBe(true); expect(connected(now, [...CONTEXT_STEPS, 'list', 'notes'])).toBe(true);
     const cut = rewire(now, ({ flow }) => { flow.nodes = flow.nodes.filter(node => node.id !== 'mine-list'); const notes = flow.nodes.find(node => node.id === 'mine-notes')!; notes.inputs = {}; });
     expect(connected(cut, 'list')).toBe(false); expect(connected(finished(cut, ['list', 'notes']), ['list', 'notes'])).toBe(true);
+  });
+  it('第九关一步：拿一张“权限设置”，只有一根线要接；替做的用他拿的那一张', () => {
+    // 进第九关时 Tool Use 换成多一个“权限”口的那种。
+    const eight = codingDefinition.advance(memoryReference(skillsReference(contextReference(roundSessionSolution(5), 5), 3), 4), 1);
+    expect(wiringGap(eight, 'guard')).toEqual({ loose: [], missing: ['tools.permissions'], next: null }); expect(connected(eight, 'guard')).toBe(false);
+    const taken = rewire(eight, ({ flow }) => { flow.nodes.push(newSessionCard(flow, 'tools.permissions', 'mine')); }), gap = wiringGap(taken, 'guard')!;
+    expect(gap.missing).toEqual([]); expect(gap.loose).toEqual([expect.objectContaining({ nodeId: 'mine', kind: 'tools.permissions', ports: ['permissions'] })]);
+    const { from, to } = gap.next!; expect(pair(gap)).toBe('mine.permissions → tool.permissions');
+    const wired = rewire(taken, ({ input }) => input(to.nodeId!, to.port, { nodeId: from.nodeId!, port: from.port }));
+    expect(connected(wired, 'guard')).toBe(true); expect(wiringGap(wired, 'guard')).toMatchObject({ loose: [], next: null });
+    // 替做：没拿就摆一张接好，拿了就用他拿的那一张，别的步骤不受影响。
+    const helped = finished(eight, 'guard'); expect(connected(helped, 'guard')).toBe(true); expect(connected(helped, [...CONTEXT_STEPS, 'list', 'notes'])).toBe(true); expect(finished(taken, 'guard').agents[0]!.flow.nodes.map(node => node.id)).toEqual(taken.agents[0]!.flow.nodes.map(node => node.id));
   });
   it('第六关接错了地方：亮的是该接的那一对，不叫人再拿；替做接回去，学习者拿的那几张还是那几张', () => {
     const whole = CONTEXT_STEPS.reduce((now, step) => finished(now, step), roundSessionSolution(5)), ids = whole.agents[0]!.flow.nodes.map(node => node.id).sort(), over = whole.agents[0]!.flow.edges.find(edge => edge.exit === 'over')!;

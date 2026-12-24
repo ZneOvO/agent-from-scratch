@@ -213,10 +213,10 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   // 第九关
   'tools.permissions': {
     title: '权限设置',
-    like: '门禁。她的每个请求先过这道门，再让工具动手。先看驿站的院墙，再看您挂的规则，最后看档位。',
+    like: '一张规矩表：哪些能做、哪些先问您、哪些不行。她的每个请求，Tool Use 动手前先照它查一遍。',
     takes: [],
     takesNone: '不用接。规则和档位在“权限”页里设。',
-    gives: [{ port: 'permissions', text: '门上的规则和档位，接到 Tool Use 的“权限”。' }],
+    gives: [{ port: 'permissions', text: '规则和档位。每个请求动手前要查它。' }],
   },
   // 第十关
   'agents.roster': {

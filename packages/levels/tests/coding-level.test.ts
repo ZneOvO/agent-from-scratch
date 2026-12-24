@@ -7,11 +7,12 @@ import { canvasExplorationLimits, compile, compileCanvasForExecution } from '../
 import { fixtureRules } from '../../authoring/fixtures';
 import { createCapabilityRegistry, teachingComponentsForLevel } from '../../capabilities/src';
 import {
-  advanceCodingSolution, canvasFixedInput, CODING_INPUTS, CODING_PROMPT, codingDefinition, codingLevel, codingReference, codingReward, codingRoundScope, contextManagementDefinition, dataGuarded,
-  importBuildLoopExecution, importBuildLoopToSession, memoryDefinition, PERMISSION_NODE, permissionPlacement, PROJECT_TOOL_EXAMPLES, projectToolDeclaration, projectToolEnabled, projectToolsOfRound,
+  advanceCodingSolution, applyGuardStep, canvasFixedInput, CODING_INPUTS, CODING_PROMPT, codingDefinition, codingLevel, codingOpened, codingReference, codingReward, codingRoundScope, codingShelf, contextManagementDefinition, dataGuarded, guardSteps,
+  importBuildLoopExecution, importBuildLoopToSession, isPermissionCard, memoryDefinition, permissionPlacement, PROJECT_TOOL_EXAMPLES, projectToolDeclaration, projectToolEnabled, projectToolsOfRound,
   publishedPackages, sessionControlDefinition, skillsDefinition, testsLocked, withPermissionSettings, withPermissionToolUse, withProjectToolDeclaration, withProjectToolEnabled
 } from '../src';
-import { lastRound } from '../src/session-level';
+import { lastRound, roundOfSolution } from '../src/session-level';
+import { isOwnCard, newSessionCard } from '../src/session-roles';
 import type { SessionLevelDefinition } from '../src/session-level';
 import { fixtureCanvas } from '../../../tests/fixtures/canvas';
 import { buildLoopCompletion } from '../../../tests/fixtures/level04/completion';
@@ -54,17 +55,34 @@ describe.each(SHAPES)('第九关的接线（%s）', (_name, passed) => {
     expect(compiles(first, 1).ok).toBe(true); expect(compiles(second, 2).ok).toBe(true);
     expect(advanceCodingSolution(second, 2)).toEqual(second);
   });
-  it('第 3 轮放上“权限设置”，是完全放行；只给数据，不上执行线，权限那一根留给学习者', () => {
-    const second = codingReference(codingDefinition.inherits.start(passed()), 2), third = advanceCodingSolution(second, 3);
-    expect(flow(third).nodes.find(item => item.id === PERMISSION_NODE)).toMatchObject({ kind: 'tools.permissions', inputs: {}, config: DEFAULT_PERMISSION_SETTINGS });
-    expect(flow(third).edges).toEqual(flow(second).edges);
-    expect(flow(third).nodes.filter(item => item.id !== PERMISSION_NODE)).toEqual(flow(second).nodes);
-    expect(permissionPlacement(third)).toMatchObject({ nodeId: PERMISSION_NODE, wired: false });
-    expect(pending(third, 3)).toEqual(executorsOf(third).map(item => `${item.id}.input.permissions`).sort());
+  it('任务 3 起组件箱里有一张“权限设置”，方案自己不多；拿出来是完全放行，只给数据，不上执行线', () => {
+    const second = codingReference(codingDefinition.inherits.start(passed()), 2);
+    expect([1, 2, 3, 5].map(codingShelf)).toEqual([{}, {}, { 'tools.permissions': 1 }, { 'tools.permissions': 1 }]);
+    expect(advanceCodingSolution(second, 3)).toEqual(second);
+    expect(permissionPlacement(second)).toMatchObject({ nodeId: null, wired: false });
+    // 前两个任务什么都不能改，任务 3 起带来的组件里只有 Tool Use 的“权限”能接。
     expect(codingRoundScope(second, 2)).toMatchObject({ editablePorts: [], pendingPorts: [] });
+    expect(codingOpened(second, 2)).toEqual([]);
+    expect(codingOpened(second, 3)).toEqual(executorsOf(second).map(item => ({ nodeId: item.id, port: 'permissions' })));
+    expect(pending(second, 3)).toEqual(executorsOf(second).map(item => `${item.id}.input.permissions`).sort());
+    const taken = structuredClone(second); flow(taken).nodes.push(newSessionCard(flow(taken), 'tools.permissions', 'mine'));
+    expect(flow(taken).nodes.at(-1)).toMatchObject({ id: 'mine', kind: 'tools.permissions', inputs: {}, config: DEFAULT_PERMISSION_SETTINGS });
+    expect(isPermissionCard(flow(taken), flow(taken).nodes.at(-1)!)).toBe(true); expect(isOwnCard(flow(taken), flow(taken).nodes.at(-1)!)).toBe(true);
     // “权限”是可选的输入，没接上也编译得过；没接的线引导会指出来。
-    expect(compiles(third, 3).ok).toBe(true);
-    expect(advanceCodingSolution(third, 3)).toEqual(third);
+    expect(compiles(taken, 3).ok).toBe(true); expect(guardSteps(flow(taken))).toEqual({ guard: false });
+    expect(roundOfSolution(codingDefinition, taken)).toBe(2);
+    // 接好用的就是画布上这一张，不另放。
+    const wired = applyGuardStep(taken);
+    expect(permissionPlacement(wired)).toMatchObject({ nodeId: 'mine', wired: true }); expect(flow(wired).nodes).toHaveLength(flow(taken).nodes.length);
+    expect(flow(wired).edges).toEqual(flow(second).edges); expect(guardSteps(flow(wired))).toEqual({ guard: true });
+    expect(roundOfSolution(codingDefinition, wired)).toBe(5); expect(applyGuardStep(wired)).toEqual(wired);
+  });
+  it('画布上有两张“权限设置”时认接着的那张；一个 Tool Use 漏了没接，就不算接好', () => {
+    const wired = applyGuardStep(codingReference(codingDefinition.inherits.start(passed()), 2)), spare = structuredClone(wired);
+    flow(spare).nodes.unshift(newSessionCard(flow(spare), 'tools.permissions', 'spare'));
+    expect(permissionPlacement(spare).nodeId).toBe('permissions'); expect(guardSteps(flow(spare)).guard).toBe(true);
+    const two = structuredClone(wired), more = structuredClone(executorsOf(two)[0]!); more.id = 'more'; delete more.inputs.permissions; flow(two).nodes.push(more);
+    expect(guardSteps(flow(two)).guard).toBe(false); expect(guardSteps(flow(applyGuardStep(two))).guard).toBe(true);
   });
   it('第 3 轮参考答案接好权限那一根，挂上测试那条拒绝规则；第 4 轮档位换成自动编辑；都能编译', () => {
     const third = codingReference(advanceCodingSolution(codingReference(codingDefinition.inherits.start(passed()), 2), 3), 3);

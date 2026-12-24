@@ -1,7 +1,7 @@
 // 五个项目工具的适配器（第九关起用）：list_files、read_file、run_tests 只看不动；edit_file、delete_file 一用，程序就真变了。
 // 检查参数、平台边界（只能碰项目里的文件）、记录证据、脱敏都在这里，和记忆的三个工具一样。不上网：跑测试在另一个来源的沙箱里。
 // 没有这个文件、那段找不到、测试超时、项目外的路径，结果是一条错误，回传给模型，运行继续。细案见 docs/plans/browser-only/level-09-spec.md 第六节。
-// 权限设置（门禁）还没接上：这一步只有平台边界。
+// 这里只管平台边界；规则和档位由 Tool Use 动手前查。
 import type { z } from 'zod';
 import {
   DeleteFileArgumentsSchema, EditFileArgumentsSchema, isProjectTool, JsonValueSchema, listProjectFiles, ListFilesArgumentsSchema, outsideProject, PROJECT_ERROR, projectPath,
@@ -49,7 +49,7 @@ export function createProjectAdapter(dependencies: { origin: 'real' | 'test'; pr
       const validated = SCHEMAS[tool].safeParse(args);
       if (!validated.success) throw fault('TOOL_ARGUMENTS_INVALID', 'solution', `${tool} ${NEEDS[tool]}。`, ARGUMENTS);
       if (project === null) throw fault(PROJECT_ERROR.unavailable, 'configuration', `这一关没有派件程序，不能用 ${tool}。`, ['binding']);
-      // 平台边界（院墙）：只能碰项目里的文件。不靠权限设置，没接门禁时也照样挡。
+      // 平台边界：只能碰项目里的文件。不靠权限设置，没接上时也照样挡。
       let path: string | undefined;
       if (validated.data.path !== undefined) {
         const resolved = projectPath(validated.data.path);
