@@ -51,7 +51,7 @@ it('第五、六关说“任务 5”，和引导里的编号一样，不说“�
   const words = sessionTexts(levelFivePage);
   expect(words).toMatchObject({
     level: '第五关', progress: 'A 和 B 的进度', passed: '两份作品都通过了', worksLocked: '到任务 5 才能评测。', nextLevel: '第六关', redo: 'A 和 B 的任务 5 ',
-    nextRoundLocked: 'A 和 B 都做完这一轮、接线也没有问题后，才能进入下一轮。', redoAfterChange: '改了运行设置或模型连接，A 和 B 的任务 5 都要重做。以前的记录会保留。',
+    nextRoundLocked: 'A 和 B 都做完这个任务，接线也没有问题，才能进入下一个任务。', redoAfterChange: '改了运行设置或模型连接，A 和 B 的任务 5 都要重做。以前的记录会保留。',
     practiceNote: '前四轮只用来学习，不算成绩。A 和 B 都做完后，到“课程”进入下一轮。', deliveryNote: '任务 5 的作品要拿去评测。评测只检查已经做好的作品，不会再调用模型。',
     worksIntro: '任务 5 做好的练习卷和自测卷会显示在这里。评测只检查已经做好的作品，不会再调用模型。', repair: '没改方案的话，只要重做没通过的那个会话。改了方案，A 和 B 的任务 5 都要重做。',
     choose: '给 A 和 B 各选一份练习卷和一份自测卷。只能选用现在的方案做的作品。', kept: '您通过的方案和两份作品都保存好了。', otherTab: '另一个标签页正在运行第五关的任务，这个页面现在不能操作。等它运行结束，或者把它关掉以后，这个页面会自动跟上。',

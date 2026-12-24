@@ -7,6 +7,12 @@
 .permission-note { color:var(--ink-2); font-size:12px; }
 .permission-problem { display:block; color:var(--danger-ink); font-size:12px; }
 .permission-unwired { margin:0 0 14px; padding:10px 14px; border-radius:var(--radius-md); background:var(--warning-soft); color:var(--warning-ink); }
+/* 能照着抄的一份：第九关的规则、第十关的第一张帮手卡。 */
+.write-sample { margin:0 0 12px; padding:8px 12px; border-radius:var(--radius-md); background:var(--bg-inset); font-size:13px; }
+.write-sample p { margin:0 0 4px; font-weight:600; }
+.write-sample dl { display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; margin:0; }
+.write-sample dt { color:var(--ink-2); }
+.write-sample dd { margin:0; white-space:pre-wrap; user-select:text; }
 .permission-boundary { margin:0; padding:0; list-style:none; }
 .permission-boundary li { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--line-soft); border-radius:var(--radius-md); background:var(--bg-inset); }
 .permission-boundary li + li { margin-top:6px; }

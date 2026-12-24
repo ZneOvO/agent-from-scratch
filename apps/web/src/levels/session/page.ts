@@ -253,7 +253,7 @@ export function sessionTexts(page: SessionLevelPage) {
     shortTopic: (id: string) => topics.find(item => item.id === id)?.title ?? id,
     nameOf: (id: string) => { const topic = topics.find(item => item.id === id); return topic?.letter ?? topic?.title ?? id; },
     progress: several ? `${letters} 的进度` : '这一轮的进度',
-    nextRoundLocked: several ? `${letters} 都做完这一轮、接线也没有问题后，才能进入下一轮。` : '做完这一轮、接线也没有问题后，才能进入下一轮。',
+    nextRoundLocked: several ? `${letters} 都做完这个任务，接线也没有问题，才能进入下一个任务。` : '做完这个任务，接线也没有问题，才能进入下一个任务。',
     redoAfterChange: several ? `改了运行设置或模型连接，${letters} 的${made}都要重做。以前的记录会保留。` : `改了运行设置或模型连接，${made}要重做。以前的记录会保留。`,
     /** 改了模型连接，哪些要重做。 */
     redo: !page.madeIn ? '作品' : several ? `${letters} 的${made}` : made,

@@ -60,6 +60,7 @@ export function componentTitle(kind: string) { return CANVAS_COMPONENTS.find(c =
 const portLevels: Record<string, Record<string, number>> = {
   'llm.call': { 'input:messages': 2, 'input:tools': 2.5, 'output:toolRequests': 3, 'output:response': 3.5 },
   output: { 'input:toolResults': 3 },
+  'tools.execute': { 'input:permissions': 9 },
 };
 /** 执行端口从哪起看得见：第三关的数据端口都讲过以后、第四关的“原始响应”以前。第三关最后一个任务讲完执行线才到这里，
  * 见 levels/canvas/guide.ts 的 portLevel。 */
@@ -89,4 +90,4 @@ export const componentPortNames: Record<string, Record<string, string>> = {
   'round.append': { content: '新增内容', count: '现在有几条' },
 };
 export function portName(kind: string | undefined, port: string) { return (kind ? componentPortNames[kind]?.[port] : undefined) ?? portNames[port] ?? port; }
-export function portTone(port: CanvasPort): ComponentTone { return port.type === 'control' ? 'control' : port.type === 'toolDefinitions' || port.type === 'toolRequests' ? 'tool' : port.type === 'toolResults' ? 'result' : 'data'; }
+export function portTone(port: CanvasPort): ComponentTone { return port.type === 'control' ? 'control' : port.type === 'toolDefinitions' || port.type === 'toolRequests' || port.type === 'permissions' ? 'tool' : port.type === 'toolResults' ? 'result' : 'data'; }

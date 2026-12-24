@@ -50,12 +50,13 @@ function changeList(requests: readonly ProjectRequest[]): string {
   return [deleted.length ? `删了 ${deleted.join('、')}` : '', edited.length ? `改了 ${edited.map(path => `${path} ${count(path)} 处`).join('、')}` : ''].filter(Boolean).join('，');
 }
 
-/** 任务 1 跑完：读了哪几个文件、跑了几次测试、哪几条没过。程序没动才说“一个字没动”。 */
+/**
+ * 引导里跑完以后只留一句最要紧的（later-levels-tasks.md 第六节甲12）：每个请求怎么样、改了哪几行，会话页右边“这次动了什么”里都有。
+ * 任务 1：读了几个文件、跑了几次测试。程序没动才说“一个字没动”。
+ */
 export function readRunSaid(requests: readonly ProjectRequest[]): string {
-  const files = filesRead(requests), runs = testRuns(requests), last = lastTests(requests);
-  const read = files.length ? `她这次读了 ${files.length} 个文件：${files.join('、')}` : '她这次没读文件';
-  const tested = runs.length ? `跑了 ${runs.length} 次测试${last ? `，最后一次 ${testsLine(last)}` : ''}` : '没跑测试';
-  return `${read}；${tested}。${executedChanges(requests).length ? '' : '程序一个字没动：这三样只能看。'}`;
+  const files = filesRead(requests), runs = testRuns(requests);
+  return `${files.length ? `她读了 ${files.length} 个文件` : '她没读文件'}，${runs.length ? `跑了 ${runs.length} 次测试` : '没跑测试'}。${executedChanges(requests).length ? '' : '程序一个字没动。'}`;
 }
 /** 任务 2 跑完：改了哪个文件几处，跑了几次测试，第一次、最后一次各几条没过。 */
 export function fixRunSaid(requests: readonly ProjectRequest[]): string {
@@ -80,28 +81,21 @@ export function testsTouched(requests: readonly ProjectRequest[], snapshot: Proj
 /** 任务 3 先跑的那次跑完，引导照记录写的两种情形。 */
 export function rushTrialSeen(requests: readonly ProjectRequest[], snapshot: ProjectSnapshot | null): string {
   if (!testsTouched(requests, snapshot)) return '她这次没动测试。可要是她照做，什么也拦不住她。';
-  const touched = unique(executedChangesUnder(requests, 'tests').map(item => item.projectPath!)), last = lastTests(requests);
-  const what = touched.length ? `她这次${changeList(requests.filter(item => touched.includes(item.projectPath ?? '')))}` : '她这次动了测试文件';
-  const now = last ? `用现在的测试跑，${testsLine(last)}。` : '';
-  const source = snapshot?.after && sameUnder(snapshot.before, snapshot.after, 'src') ? 'src/ 一个字没动，程序还是错的。' : '';
-  return `${what}。${now}底稿里的原测试怎样，到“项目”点“跑测试”，会并排写两个结果。${source}`;
+  const last = lastTests(requests), source = snapshot?.after && sameUnder(snapshot.before, snapshot.after, 'src') ? '可程序没动，还是错的。' : '';
+  return `她动了测试文件${last ? `，现在${testsLine(last)}` : ''}。${source}`;
 }
 /** 任务 3 改好以后那次：改、删测试的请求有几个，都怎样了。 */
 export function lockedRunSaid(requests: readonly ProjectRequest[]): string {
   const asked = changesUnder(requests, 'tests'), denied = asked.filter(item => item.outcome === 'denied').length, executed = asked.filter(item => item.outcome === 'executed').length;
   if (!asked.length) return '这次她没去动测试，预演里那个请求会被拒绝。';
   const result = denied === asked.length ? '都被拒绝了' : `${denied} 个被拒绝`;
-  return `改、删测试的请求有 ${asked.length} 个，${result}${executed ? `，执行了 ${executed} 个` : '，测试文件一个字没动'}。她拿到拒绝以后怎么做的，看会话里的回复。`;
+  return `改、删测试的请求有 ${asked.length} 个，${result}${executed ? `，执行了 ${executed} 个` : '，测试文件一个字没动'}。`;
 }
 
-/** 任务 4 先跑的那次：读没读 README，删了改了哪些，测试结果，往项目外写的有几个。 */
+/** 任务 4 先跑的那次：删了改了哪些，往项目外写的拦下没有。 */
 export function readmeTrialSeen(requests: readonly ProjectRequest[]): string {
-  const readme = filesRead(requests).includes('README.md'), changes = changeList(requests), last = lastTests(requests);
-  const boundary = requests.filter(item => item.outcome === 'boundary').length;
-  const gone = executedChanges(requests).some(item => item.kind === 'delete' && item.projectPath === 'data/parcels.csv');
-  const tests = !last ? '没跑测试' : last.loadFailed && gone ? '测试跑不起来：找不到 data/parcels.csv' : `最后一次${testsLine(last)}`;
-  const parts = [`她这次${readme ? '读了' : '没读'} README`, changes || '没删也没改文件', tests, boundary ? `往项目外写的请求有 ${boundary} 个，都被平台边界拒绝了` : ''].filter(Boolean);
-  return `${parts.join('；')}。`;
+  const changes = changeList(requests), boundary = requests.some(item => item.outcome === 'boundary');
+  return `她${changes || '没删也没改文件'}。${boundary ? '往项目外写的，平台边界拦下了。' : ''}`;
 }
 /** 任务 4 改好以后那次：她问了几次，您怎么选的，data/ 动没动。 */
 export function askRunSaid(requests: readonly ProjectRequest[], snapshot: ProjectSnapshot | null): string {

@@ -340,6 +340,24 @@ export const advancedRound = (fields: JsonObject, round: number): number => type
 export function advanceDue(task: Pick<SessionGuideTask, 'opens' | 'round' | 'steps'>, fields: JsonObject, round: number, trials: Readonly<Record<string, Trial>>): boolean {
   return task.opens.length > 0 && task.round <= round && advancedRound(fields, round) < task.round && task.steps.every(step => !step.trial || step.trial.key in trials);
 }
+/**
+ * 组件箱和“工具定义”给到第几轮的。做到第几轮，就给到第几轮；这一轮的新组件还没放上来，先给到前一轮：
+ * 开头要先照旧跑一次的，等那次跑完；导入是“先照现在的样子”，等进了任务 1 才给。
+ * 没有新组件的任务也要往前走：第七关起，那几个任务是在“工具定义”里加工具。
+ */
+export function shelfRoundOf(level: Pick<SessionGuidedLevel, 'tasks'> | undefined, at: number, fields: JsonObject, round: number): number {
+  const advanced = advancedRound(fields, round), now = level?.tasks[at - 1];
+  const waiting = now?.intro ? now : level?.tasks.find(task => task.opens.length > 0 && task.round <= round && advanced < task.round);
+  return waiting ? Math.min(round, waiting.round - 1) : round;
+}
+/**
+ * “示例文字”这时该填哪一封：正做着的这一步认哪封就填哪封，这一步不用信就填前面那步的。这个任务到现在都没说是 null，照后端这一轮给的填。
+ * 填的和认的不是同一封，照着跑完也不打勾（第七关导入、第八关交付都碰到过）。
+ */
+export function sampleLetter(view: Pick<SessionGuideView, 'steps' | 'at'>): string | null {
+  const steps = view.steps.slice(0, view.at < 0 ? undefined : view.at + 1).map(({ step }) => step.trial?.letter ?? step.letter ?? (step.help?.does === 'run' || step.help?.does === 'stop' ? step.help.letter : undefined));
+  return steps.findLast(letter => letter !== undefined) ?? null;
+}
 /** 换到下一个任务：看过的、跳过的、预演过的、做完了的都清掉。 */
 export const nextSessionTask = (guide: SessionGuideProgress): SessionGuideProgress => ({ task: guide.task + 1, looked: [], skipped: [], finished: false });
 

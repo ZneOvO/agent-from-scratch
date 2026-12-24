@@ -28,9 +28,9 @@ import type { Box } from './curves';
 import { WirePreview } from './WirePreview';
 import type { WireAim } from './WirePreview';
 import { useSettledWire } from './use-settled-wire';
-import { arrangeCanvas, availablePosition, FLOW_GAP, neighborhoodView, roomOnLeft } from './layout';
+import { availablePosition, FLOW_GAP, neighborhoodView, roomOnLeft, SESSION_ZOOM } from './layout';
 import { wireMiddle, wiresNear } from './wire-pick';
-import { FRAME_TAB, canvasLinks, groupDisplay, placed, wireGeometry } from './group-display';
+import { arrangeScene, plugPorts, FRAME_TAB, canvasLinks, groupDisplay, placed, wireGeometry } from './group-display';
 import type { GroupCard, GroupDisplay, GroupFrame, OpenedEnd } from './group-display';
 import { DEFAULT_GROUP_NAME, boundaryPorts, expandFor, groupOf, groupProblem, joinable, joinGroup, mergeGroup, pruneGroups, renameGroup, setCollapsed, ungroup } from '../groups';
 import { displayBoxes, roomToOpen, shifted } from './group-room';
@@ -150,8 +150,6 @@ const UNTOUCHED_VIEW: CanvasViewport = { x: 0, y: 0, zoom: 1 };
 const sameView = (a: CanvasViewport, b: CanvasViewport) => a.x === b.x && a.y === b.y && a.zoom === b.zoom;
 /** 自动摆好以后，组件离画布四边至少留这么多。 */
 const FIT_SIDE = 28;
-/** 会话关整理以后大约缩到多少：照它算横着能放多宽，空隙别留太大。 */
-const SESSION_ZOOM = 0.67;
 /** 画布上挂的小牌子跟着画布缩小，但字不小于 13px。 */
 const tagScale = (zoom: number) => Math.max(1, 13 / 16 / zoom);
 const NARROW_WINDOW = 1200;
@@ -323,7 +321,7 @@ function CanvasInner(props: TeachingCanvasProps) {
   const fixedRef = useRef(fixed); fixedRef.current = fixed;
   const broughtNodes = session ? props.graph.nodes.filter(node => session.brought.includes(node.id)) : [];
   /** 不能动的口：接着线的说是哪一关接好的，空着的说用不上。 */
-  const refuse = (at: CanvasEdge['to']) => setNotice(value.current.graph.edges.some(edge => edge.to.nodeId === at.nodeId && edge.to.port === at.port) ? `这根是${session!.from}接好的，这一关不用动。` : '这个口这一关用不上。', true);
+  const refuse = (at: CanvasEdge['to']) => setNotice(value.current.graph.edges.some(edge => edge.to.nodeId === at.nodeId && edge.to.port === at.port) ? `这根是${session!.from}接好的，这一关不用动。` : '这个口现在用不上。', true);
   const flow = useReactFlow<FlowNode, TeachingEdge>();
   const previewMarker = `canvas-preview-${useId().replaceAll(':', '')}`;
   // Measurements survive controlled rerenders, autosave and observation polling.
@@ -601,6 +599,18 @@ function CanvasInner(props: TeachingCanvasProps) {
   /** 画布上的卡片、展开的组和线各占多大一块。线会绕到卡片外面，也要看得见；组的标签在框的上面。 */
   const sceneBoxes = (scene: typeof routes, frames: readonly GroupFrame[]): Box[] => [...scene.bounds, ...frames.map(({ x, y, width, height }) => ({ x, y: y - FRAME_TAB, width, height: height + FRAME_TAB })), ...[...scene.edges.values()].map(({ points }) => { const xs = points.map(p => p.x), ys = points.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys); return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }; })];
   /** 放完以后有一角在外面，就缩小到全都看得见。本来就看得见的不动。 */
+  /**
+   * 会话关二十来张卡，要缩到六成上下才放得下，那时端口的行距会变大，卡会变高。照缩到的那个大小重新量，量到不用再缩为止。
+   * 前四关不用：没缩到那么小。
+   */
+  const fitAt = (boxesAt: (zoom: number) => readonly Box[], maxZoom: number) => {
+    let view = fitAll(boxesAt(maxZoom), maxZoom);
+    for (let i = 0; session && i < 6; i++) { const next = fitAll(boxesAt(view.zoom), view.zoom); if (next.zoom > view.zoom - 0.002) return next; view = next; }
+    return view;
+  };
+  /** 缩到这么大的时候，这份摆法画出来是什么样。 */
+  const sceneAt = (positions: CanvasDocument['editorState']['positions'], zoom: number, spare: readonly OpenedEnd[] = []) => groupDisplay(value.current.graph, { ...value.current.editorState, positions }, session ? projectNodes(value.current.graph, value.current.editorState.displayNames, showControls, zoom, portLevel) : projection, session ? zoom : viewport.zoom, portLabel(value.current.graph, value.current.editorState.displayNames), [...opened, ...spare]);
+  const boxesOf = (scene: GroupDisplay) => sceneBoxes(routeCanvas(scene.graph, scene.editor, scene.projection), scene.frames);
   const showAll = (boxes: readonly Box[], view: { x: number; y: number; zoom: number }) => {
     const left = Math.min(...boxes.map(b => b.x)), top = Math.min(...boxes.map(b => b.y)), right = Math.max(...boxes.map(b => b.x + b.width)), bottom = Math.max(...boxes.map(b => b.y + b.height));
     const bottomLimit = surfaceSize.height - FIT_INSET.bottom;
@@ -872,8 +882,10 @@ function CanvasInner(props: TeachingCanvasProps) {
   // 会话关：新拿的一样插进了一组中间，线也接好了，卡片下面给一个“收进这一组”。
   const joins = useMemo(() => {
     const groups = props.editorState.groups ?? [], links = canvasLinks(props.graph), dataOnly = dataOnlyIds(props.graph);
-    return new Map(session && !viewOnly && groups.length ? props.graph.nodes.flatMap(node => { const joined = joinable(groups, node.id, links, dataOnly); return joined ? [[node.id, joined.group.name] as const] : []; }) : []);
-  }, [props.graph, props.editorState.groups, Boolean(session), viewOnly]);
+    return new Map(session && !viewOnly && groups.length ? props.graph.nodes.flatMap(node => { const joined = joinable(groups, node.id, links, dataOnly), y = (id: string) => props.editorState.positions[id]?.y ?? 0;
+      // 连着的几样点一次一起收：按钮只挂在最下面那张底下，不压着别的卡。
+      return joined && [...joined.nodeIds].sort((a, b) => y(b) - y(a) || (a < b ? -1 : 1))[0] === node.id ? [[node.id, joined.group.name] as const] : []; }) : []);
+  }, [props.graph, props.editorState.groups, props.editorState.positions, Boolean(session), viewOnly]);
   const teachingNodes: TeachingNode[] = useMemo(() => props.graph.nodes.flatMap((n, index) => display.hidden.has(n.id) ? [] : [((): TeachingNode => {
     const geometry = projection.get(n.id)!;
     const latest = nodeObservations(fallbackObservation, n.id).at(-1);
@@ -929,7 +941,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     if (suspended || !surfaceSize.width || !surfaceSize.height) return;
     openedFull.current ??= routes.bounds.length > 0;
     if (!routes.bounds.length || !sameView(now, own)) return;
-    const view = openedFull.current ? fitAll(sceneBoxes(routes, display.frames), 1) : showAll(routes.bounds, now);
+    const view = openedFull.current ? fitAt(zoom => boxesOf(sceneAt(value.current.editorState.positions, zoom)), 1) : showAll(routes.bounds, now);
     if (view === now) return;
     autoView.current = view; layout({ viewport: view }, 'locate'); void flow.setViewport(view);
   }, [surfaceSize, suspended]);
@@ -1074,11 +1086,12 @@ function CanvasInner(props: TeachingCanvasProps) {
       <span className="canvas-toolbar-divider" /></>}
       <button className="canvas-arrange" aria-label="整理布局" title="整理布局：顺着线从左往右排（可一步撤销）" onClick={() => {
         // 照画出来的图排：收起的组当一张卡片排，排好以后组里几样跟着卡片挪。
-        const scene = displayRef.current, arranged = arrangeCanvas(scene.graph, scene.editor.positions, scene.projection, surfaceSize.width ? (surfaceSize.width - 2 * FIT_SIDE) / (session ? SESSION_ZOOM : CANVAS_ZOOM.min) : Infinity);
-        let positions = { ...value.current.editorState.positions, ...Object.fromEntries(Object.entries(arranged).filter(([id]) => !scene.cards.some(card => card.id === id))) };
-        for (const card of scene.cards) if (arranged[card.id]) positions = moveCard(card.group.id, arranged[card.id]!, positions);
-        const tidy = groupDisplay(value.current.graph, { ...value.current.editorState, positions }, projection, viewport.zoom, portLabel(value.current.graph, value.current.editorState.displayNames), opened);
-        layout({ positions, viewport: fitAll(sceneBoxes(routeCanvas(tidy.graph, tidy.editor, tidy.projection), tidy.frames), 1) }, 'arrange', true); viewTouched.current = false; setNotice('已整理布局，可以撤销。连线没有变。');
+        const { positions: before } = value.current.editorState, width = surfaceSize.width ? (surfaceSize.width - 2 * FIT_SIDE) / (session ? SESSION_ZOOM : CANVAS_ZOOM.min) : Infinity;
+        // 会话关照缩完以后的大小排：先排一遍看缩到多少，再照那个大小排。
+        const arrangedAt = (zoom: number) => arrangeScene(value.current.graph, sceneAt(before, zoom, session ? plugPorts(value.current.graph) : []), before, width);
+        let positions = arrangedAt(session ? 1 : viewport.zoom), view = fitAt(zoom => boxesOf(sceneAt(positions, zoom)), 1);
+        for (let i = 0; session && i < 3; i++) { const again = arrangedAt(view.zoom), next = fitAt(zoom => boxesOf(sceneAt(again, zoom)), 1), same = Math.abs(next.zoom - view.zoom) < 0.005; positions = again; view = next; if (same) break; }
+        layout({ positions, viewport: view }, 'arrange', true); viewTouched.current = false; setNotice('已整理布局，可以撤销。连线没有变。');
       }}><Icon name="layout" />整理</button>
       <button className="icon-button" aria-label="适配画布" title="在50%–150%内居中适配；大图可平移查看" onClick={fitCanvas}><Icon name="fit" /></button>
       <span className="canvas-toolbar-divider" />

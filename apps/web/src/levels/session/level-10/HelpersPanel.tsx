@@ -39,7 +39,7 @@ export interface HelpersPanelProps {
 }
 /** 自己写的那一张：每一栏写什么都列出来，照着抄就能用。不放替他填好的按钮。 */
 function CardSample({ card }: { card: HelperCard }) {
-  return <div className="helpers-sample" role="note" aria-label="可以照着写">
+  return <div className="write-sample" role="note" aria-label="可以照着写">
     <p>可以照着写：</p>
     <dl>
       <dt>名字</dt><dd>{card.name}</dd>

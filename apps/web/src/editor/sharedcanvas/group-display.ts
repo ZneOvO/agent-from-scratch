@@ -6,6 +6,7 @@ import { canvasPort } from '../../../../../packages/capabilities/src';
 import { boundaryPorts } from '../groups';
 import type { EditorGroup, GroupLink, GroupPort } from '../groups';
 import { groupGeometry } from './geometry';
+import { arrangeCanvas } from './layout';
 import type { CanvasPoint, GeometryMap, NodeGeometry } from './geometry';
 
 export const GROUP_CARD_KIND = 'group';
@@ -51,6 +52,18 @@ export const canvasLinks = (graph: CanvasGraph): GroupLink[] => graph.edges.map(
 /** 和画布、路线一样的默认位置：没存位置的组件按顺序排在第一行。 */
 export const placed = (graph: CanvasGraph, positions: CanvasEditorState['positions']): CanvasEditorState['positions'] =>
   Object.fromEntries(graph.nodes.map((node, index) => [node.id, positions[node.id] ?? { x: 40 + index * 280, y: 40 }]));
+/** 第七关起，“叠好的消息”的卡片上要多露两个口，卡片会变高。会话关整理的时候先照高的留地方，到时候不压着底下那张。 */
+export const plugPorts = (graph: CanvasGraph): OpenedEnd[] => graph.nodes.flatMap((node): OpenedEnd[] => node.kind === 'messages.build' ? [{ nodeId: node.id, port: 'system' }] : node.kind === 'system.prompt' ? [{ nodeId: node.id, port: 'text', direction: 'output' }] : []);
+/** 整理：照画出来的图排，收起的组当一张卡片排，排好以后组里几样跟着卡片挪。返回每一样的新位置。 */
+export function arrangeScene(graph: CanvasGraph, scene: GroupDisplay, before: CanvasEditorState['positions'], maxWidth: number): CanvasEditorState['positions'] {
+  const arranged = arrangeCanvas(scene.graph, scene.editor.positions, scene.projection, maxWidth), result = { ...before }, all = placed(graph, before);
+  for (const [id, point] of Object.entries(arranged)) {
+    const card = scene.cards.find(item => item.id === id);
+    if (!card) { result[id] = point; continue; }
+    for (const member of card.group.nodeIds) result[member] = { x: all[member]!.x + point.x - card.position.x, y: all[member]!.y + point.y - card.position.y };
+  }
+  return result;
+}
 /** 收起的卡片放在组里几样的左上角。 */
 export function cardOrigin(nodeIds: readonly string[], positions: CanvasEditorState['positions']): CanvasPoint {
   const points = nodeIds.map(id => positions[id]).filter((point): point is CanvasPoint => Boolean(point));

@@ -3,8 +3,10 @@ import type { CompletionSnapshot, Draft, SolutionSpec } from '@agent-learning/co
 import { codingReference, contextReference, getSessionLevel, memoryReference, sessionRoundReference, skillsReference, subagentsReference } from '../../../../packages/levels/src';
 import { rosterPlacement } from '../../../../packages/levels/src/roster-settings';
 import { solvedBuildLoop } from '../../../../tests/fixtures/level04/solved';
+import { levelFourCanvas } from '../editor/session-canvas/harness/fixture';
 import { createLoopEditorState, loopEditorJson } from '../editor/loop/editor-state';
-import { liftedDraft, passedSessionDraft } from './session-start';
+import { liftedDraft, openedDraft, passedSessionDraft, sessionLevelAvailable } from './session-start';
+import type { IndexedWorkspace } from './store';
 
 const node = (id: string, kind: string) => ({ id, kind, version: '1.0.0', inputs: {}, config: {} });
 const draft = (edges: { from: string; to: string; exit: string }[], entryNodeId = 'save'): Draft => ({
@@ -28,6 +30,11 @@ describe('过了一关，合的组带到下一关', () => {
     expect(Object.keys(fields.sessionCanvas!.positions)).toEqual(['call']); expect(fields.sessionWiring).toBeUndefined();
     expect(fields.carriedSteps).toContain('loop');
     expect(start('context-management', 'session-control', five, {}).sessionCanvas).toBeUndefined();
+  });
+  it('直接点进后面演示的，前几关的画布都没打开过：第四关的名字和收着的“叠好的消息”一路带过去，位置留空，打开时整张重新排', () => {
+    const four = levelFourCanvas(), fields = start('context-management', 'session-control', five, { canvasV2: JSON.parse(JSON.stringify(four)) });
+    expect(fields.sessionCanvas).toMatchObject({ positions: {}, displayNames: four.editorState.displayNames, groups: [{ name: '叠好的消息', collapsed: true }] });
+    expect(start('skills-resources', 'context-management', contextReference(five, 5), { sessionCanvas: fields.sessionCanvas }).sessionCanvas).toEqual(fields.sessionCanvas);
   });
   // 换到画布的关，这两条跟着换：去的那一关要是还在用老接线页的。
   const six = contextReference(five, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4), nine = codingReference(getSessionLevel('coding-permissions')!.inherits.start(eight), 5), ten = subagentsReference(getSessionLevel('subagents')!.inherits.start(nine), 5), reader = ten.agents[0]!.flow.nodes.find(item => item.kind === 'history.read')!.id;
@@ -66,6 +73,18 @@ describe('打开会话关卡的旧草稿', () => {
     expect(opened.agents[0]!.flow.nodes.some(item => item.kind === 'agents.roster')).toBe(false);
     expect(rosterPlacement(opened)).toMatchObject({ invalid: false, roster }); expect(roster.helpers).toHaveLength(3);
     expect(opened).toEqual(wired);
+  });
+  // 第六关以前有一张“读取上下文”，后来去掉了。存着它的草稿、通关记录，一打开整页都没了。
+  it('方案里有认不得的组件：草稿从这一关的开头重来，编号和第几次存的照旧；认得的不动', () => {
+    const six = contextReference(sessionRoundReference(solvedBuildLoop(), 5), 5), stored = { ...draft([]), levelId: 'context-management', solution: six } as Draft, begin = { ...stored, revision: 0, draftId: 'fresh', solution: sessionRoundReference(solvedBuildLoop(), 5) } as Draft;
+    const old = structuredClone(stored); old.solution.agents[0]!.flow.nodes.push(node('context-read', 'context.read') as never); old.editorState.fieldValues = { sessionRound: 4 };
+    expect(openedDraft(stored, begin)).toBe(stored);
+    expect(openedDraft(old, begin)).toEqual({ ...begin, draftId: old.draftId, revision: old.revision, updatedAt: old.updatedAt });
+  });
+  it('通关记录里的方案有认不得的组件：这次通关不算，后面那一关先锁着；认得的照旧开着', async () => {
+    const pass = (solution: SolutionSpec) => ({ snapshots: async () => [{ levelId: 'context-management', levelVersion: getSessionLevel('context-management')!.level.version, createdAt: '2026-12-20T00:00:00.000Z', evaluationSnapshot: { sessionSubmission: {}, solution } }] }) as unknown as IndexedWorkspace;
+    const six = contextReference(sessionRoundReference(solvedBuildLoop(), 5), 5), old = structuredClone(six); old.agents[0]!.flow.nodes.push(node('context-read', 'context.read'));
+    expect(await sessionLevelAvailable(getSessionLevel('skills-resources')!, pass(six))).toBe(true); expect(await sessionLevelAvailable(getSessionLevel('skills-resources')!, pass(old))).toBe(false);
   });
   it('已经是新接法的草稿原样返回，不用再存一回', () => {
     const current = draft([{ from: 'save', to: 'call', exit: 'next' }]);

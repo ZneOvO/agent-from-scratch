@@ -55,14 +55,14 @@ describe('权限页', () => {
     expect(screen.queryByText(/权限设置还没接到 Tool Use 上/)).toBeNull();
     expect(screen.getByText('删 data/parcels.csv：必须是拒绝或询问')).toBeTruthy();
   });
-  it('“填入示例”加上任务 3 那条规则并存进方案；已经有了就按不了', () => {
+  it('任务 3 那条规则自己写：没有替他填好的按钮，旁边有能照着抄的；写好了就收起来，运行中也不放', () => {
     const onChange = vi.fn();
-    const view = render(<PermissionsPanel placement={placed()} files={FILES} locked={false} onChange={onChange} />);
-    fireEvent.click(screen.getByRole('button', { name: '填入示例' }));
+    const view = render(<PermissionsPanel placement={placed()} files={FILES} locked={false} onChange={onChange} />), sample = () => screen.queryByRole('note', { name: '可以照着写' });
+    expect(screen.queryByRole('button', { name: '填入示例' })).toBeNull(); expect(sample()!.textContent).toBe('可以照着写：工具改、删文件tests/**结果拒绝');
+    fireEvent.click(screen.getByRole('button', { name: '加一条规则' })); fireEvent.change(screen.getByLabelText('第 1 条规则的文件'), { target: { value: 'tests/**' } });
     expect(onChange).toHaveBeenLastCalledWith({ mode: 'bypass', rules: [{ kinds: ['edit', 'delete'], path: 'tests/**', effect: 'deny' }] });
-    view.rerender(<PermissionsPanel placement={placed(TASK_THREE)} files={FILES} locked={false} onChange={onChange} />);
-    expect((screen.getByRole('button', { name: '填入示例' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByLabelText('第 1 条规则的文件') as HTMLInputElement).value).toBe('tests/**');
+    view.rerender(<PermissionsPanel placement={placed(TASK_THREE)} files={FILES} locked={false} onChange={onChange} />); expect(sample()).toBeNull();
+    view.rerender(<PermissionsPanel placement={placed()} files={FILES} locked onChange={onChange} />); expect(sample()).toBeNull();
   });
   it('加一条规则：文件没写之前不存，写好了才存；删掉一条也存', () => {
     const onChange = vi.fn();

@@ -61,7 +61,7 @@ describe('remember、revise、forget', () => {
     expect(await tools.invokeTool(binding('remember'), invocation('remember', { content: '回信开头写您好', quote: '开头写“您好”' }, 'tool-2'), h.context)).toMatchObject({ status: 'success', value: { outcome: 'duplicate', message: '已经记过了：m1' } });
     expect(await tools.invokeTool(binding('forget'), invocation('forget', { id: 'm7', quote: '一封不超过 80 个字' }, 'tool-3'), h.context)).toMatchObject({ status: 'error', error: { code: 'MEMORY_NOT_FOUND', message: '没有这一条：m7。' } });
     for (let index = 2; index <= 20; index += 1) state.book = applyMemoryAction(state.book, { kind: 'remember', content: `习惯第 ${index} 条`, source: { by: 'panel', at: AT } }).book;
-    expect(await tools.invokeTool(binding('remember'), invocation('remember', { content: '一封不超过 80 个字', quote: '一封不超过 80 个字' }, 'tool-4'), h.context)).toMatchObject({ status: 'error', error: { code: 'MEMORY_FULL', message: '本子记满了，先划掉不用的。' } });
+    expect(await tools.invokeTool(binding('remember'), invocation('remember', { content: '一封不超过 80 个字', quote: '一封不超过 80 个字' }, 'tool-4'), h.context)).toMatchObject({ status: 'error', error: { code: 'MEMORY_FULL', message: '记忆满了，先划掉不用的。' } });
   });
   it('存不进浏览器：照实报“没存上”，不假装成功', async () => {
     const { state, access } = book(), { h, tools } = open(access); state.fail = true;

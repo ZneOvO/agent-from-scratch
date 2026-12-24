@@ -90,7 +90,8 @@ export const COMPONENT_INTROS: Readonly<Record<string, ComponentIntro>> = {
   'tools.execute': {
     title: 'Tool Use',
     like: '工具。模型自己上不了网，真去取网页的是它：照她说的网址去资料柜，把资料原样取回来。',
-    takes: [{ port: 'toolRequests', text: '她说要用哪个工具、网址是什么，也就是工具请求，从 LLM Call 来。' }],
+    // “权限”第九关才露出来，前面几关这一页不列。
+    takes: [{ port: 'toolRequests', text: '她说要用哪个工具、网址是什么，也就是工具请求，从 LLM Call 来。' }, { port: 'permissions', text: '规则和档位，从权限设置来。接上了，每个请求动手前先照它查一遍。' }],
     gives: [{ port: 'results', text: '工具拿回来的资料，也叫工具结果。' }],
   },
   // 第四关

@@ -146,7 +146,7 @@ export function applyMemoryAction(input: MemoryBook, action: MemoryAction): { bo
   }
   const same = active.find(entry => entry.content === content);
   if (same) return refuse({ ok: true, outcome: 'duplicate', id: same.id, message: `已经记过了：${same.id}` });
-  if (active.length >= MEMORY_LIMITS.maxActive) return refuse(issue(MEMORY_ERROR.full, '本子记满了，先划掉不用的。'));
+  if (active.length >= MEMORY_LIMITS.maxActive) return refuse(issue(MEMORY_ERROR.full, '记忆满了，先划掉不用的。'));
   const id = `m${book.next}`, entry: MemoryEntry = { id, content, source, status: 'active', history: [], forgottenBy: null };
   return { book: { ...book, next: book.next + 1, entries: trimmed([...book.entries, entry]), log: logged(book, { action: 'remember', id, source }) }, outcome: { ok: true, outcome: 'added', id, message: `记好了：${id}` } };
 }
