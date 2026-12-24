@@ -6,7 +6,7 @@ import { integratedDefinition } from '../../../../../../packages/levels/src/inte
 import type { SessionLevelPage } from '../page';
 import { SubagentsCompareExtra, SubagentsSettings } from '../level-10/SubagentsLesson';
 import {
-  AnniversaryCompareExtra, AnniversaryDeliveryPage, AnniversaryHelpers, AnniversaryKernel, AnniversaryProject, AnniversaryQuestions, AnniversarySessions,
+  AnniversaryCompareExtra, AnniversaryDeliveryPage, AnniversaryHelpers, AnniversaryKernel, AnniversaryProject, AnniversaryQuestions, AnniversaryBar, AnniversaryVerdict, platformSession,
   NotebookView, OpeningView, openPractice, ReplayView, startEvaluation, startRehearsal, VerdictView,
 } from './AnniversaryLesson';
 import { AnniversaryFreeRun, AnniversaryGraduation, roundGraduated } from './GraduationPanel';
@@ -25,6 +25,7 @@ export const levelElevenPage: SessionLevelPage = {
   inherited: '这是你第十关通过的方案，带着小本子、改程序的工具和三张帮手卡，没有带上第十关的对话。',
   // 交付不看会话里的作品（交付页走评测）。
   works: { read: () => [], View: () => null },
+  side: ['verdict', 'helpers', 'changes', 'context'],
   // 导入和任务 1–4 都从练习那份项目开始，项目页换成三个样子，不问“恢复底稿再跑”。
   project: {
     drafts: ['draft-3', 'draft-3', 'draft-3', 'draft-3', 'draft-3'], restorePrompt: [false, false, false, false, false], permissionsFromRound: 1,
@@ -33,7 +34,7 @@ export const levelElevenPage: SessionLevelPage = {
   helpers: { fromRound: 1, examples: [CARDS, CARDS, CARDS, CARDS, CARDS] },
   anniversary: {
     board: anniversaryBoardFor, projectKey: practiceProject,
-    Questions: AnniversaryQuestions, Sessions: AnniversarySessions, Project: AnniversaryProject,
+    Questions: AnniversaryQuestions, Bar: AnniversaryBar, Verdict: AnniversaryVerdict, platformSession, Project: AnniversaryProject,
     Kernel: AnniversaryKernel, Helpers: AnniversaryHelpers, Delivery: AnniversaryDeliveryPage,
     Graduation: AnniversaryGraduation, FreeRun: AnniversaryFreeRun,
     practice: openPractice, rehearse: startRehearsal, evaluate: startEvaluation, graduated: roundGraduated,

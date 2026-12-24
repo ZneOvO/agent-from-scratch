@@ -8,7 +8,7 @@ import type { HelperRun, PermissionQuestion, PermissionSettings, Roster, RunRepo
 import type { RosterPlacement } from '../../../packages/levels/src/roster-settings';
 import { HELPER_EXAMPLES } from '../../../packages/levels/src/roster-settings';
 import { PermissionCard } from '../src/levels/session/level-09/PermissionCard';
-import { HelperRuns, DelegateReturnView, ToolRequestLine } from '../src/levels/session/level-10/HelperRuns';
+import { HelperRuns, DelegateReturnView, DelegateSlipView } from '../src/levels/session/level-10/HelperRuns';
 import { HelpersPanel } from '../src/levels/session/level-10/HelpersPanel';
 import { CopiesView } from '../src/levels/session/level-10/CopiesView';
 import { copyRuns } from '../src/levels/session/level-10/copy-view';
@@ -153,22 +153,23 @@ describe('会话页上的帮手', () => {
     const messages = screen.getByRole('region', { name: '帮手「读书的」的消息' });
     expect(within(messages).getByRole('group', { name: '派活单：给「读书的」' })).toBeTruthy();
     expect(within(messages).getByRole('group', { name: '「读书的」交回：办完' }).textContent).toContain('读书的看完了。');
-    expect(within(messages).getByText('这个帮手还没打过电话。')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '收起帮手「读书的」的消息' }));
+    expect(within(messages).getByText('这个帮手还没叫过模型。')).toBeTruthy();
+    // 在居中的窗里看，关掉就回到时间线。
+    expect(messages.closest('dialog')).toBeTruthy(); fireEvent.click(screen.getByRole('button', { name: '关闭' }));
     expect(screen.queryByRole('region', { name: '帮手「读书的」的消息' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '看帮手「读书的」第 2 次的消息' }));
     expect(screen.getByRole('region', { name: '帮手「读书的」第 2 次的消息' }).textContent).toContain('被停下：超时');
+    fireEvent.click(screen.getByRole('button', { name: '关闭' }));
     const budget = screen.getByRole('region', { name: '次数条' });
     expect(within(budget).getByText('「读书的」第 2 次：1 次电话、0 次工具')).toBeTruthy();
     const workbench = screen.getByRole('table');
     expect(within(workbench).getAllByRole('row').map(row => row.textContent)).toEqual(['谁一次电话最多带了窗口', '她没记下—', '「读书的」4,200 token20,000 token', '「读书的」第 2 次4,200 token20,000 token']);
   });
-  it('她消息里的派活请求显示成派活单，别的工具请求照旧', () => {
-    render(<><ToolRequestLine name={DELEGATE_TOOL} args={JSON.stringify({ helper: '读书的', task: '读第一本', memories: ['站长不爱看长段'] })} fallback="…" /><ToolRequestLine name="read_file" args='{"path":"a"}' fallback='{"path":"a"}' /></>);
+  it('派活单和交回写成一栏一栏的，不是一串 JSON', () => {
+    render(<DelegateSlipView slip={{ helper: '读书的', task: '读第一本', memories: ['站长不爱看长段'] }} />);
     const slip = screen.getByRole('group', { name: '派活单：给「读书的」' });
     expect(slip.textContent).toContain('读第一本');
     expect(slip.textContent).toContain('带上的记忆：站长不爱看长段');
-    expect(screen.getByText('请求工具 read_file：{"path":"a"}')).toBeTruthy();
     render(<DelegateReturnView value={{ helper: '修周报的', done: false, text: '超时', did: ['读了 src/report.py'], used: null, maxInputTokens: null, changed: ['src/report.py'], merge: null }} />);
     const failed = screen.getByRole('group', { name: '「修周报的」交回：没办成' }).textContent;
     expect(failed).toContain('做过：读了 src/report.py');

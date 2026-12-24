@@ -46,7 +46,7 @@ const at = (round: 1 | 2 | 3 | 4 | 5) => sessionRoundReference(passedLevelFour()
 
 it('整页照细案摆：三个标签页在顶栏，画布铺满；老接线页的清单、检查方案、撤销配置都没有；运行设置是弹窗', async () => {
   await open(at(1), 1);
-  expect([...document.querySelectorAll('.session-bar-tabs [role=tab]')].map(tab => tab.textContent)).toEqual(['接线', '会话', '作品与评测']); expect(document.querySelector('.session-body.on-canvas')).toBeTruthy(); expect(screen.getByText('任务 1/6')).toBeTruthy();
+  expect([...document.querySelectorAll('.session-bar-tabs [role=tab]')].map(tab => tab.textContent)).toEqual(['接线', '会话', '作品与评测']); expect(document.querySelector('.session-body.on-canvas')).toBeTruthy(); expect(within(document.querySelector<HTMLElement>('.workbench-heading')!).getByText(/^任务 1/)).toBeTruthy();
   for (const name of ['检查方案', '评测作品', '撤销上次组件配置', '去会话 ']) expect(screen.queryByRole('button', { name })).toBeNull();
   for (const text of ['需要修改', '怎么接线', '这一轮要接的线', '更换已有连接', '正在查看']) expect(document.querySelector('.session-center')!.textContent, text).not.toContain(text);
   expect(screen.getByText('这个任务不用接线。')).toBeTruthy();

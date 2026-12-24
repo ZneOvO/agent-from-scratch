@@ -31,9 +31,9 @@ export interface ContextCall {
 /** 教学窗口：有了它，各部分按窗口算占比，多出“空闲”。thresholdTokens 是自动压缩的阈值，没接就是 null。 */
 export interface ContextWindow { readonly tokens: number; readonly threshold: { readonly percent: number; readonly tokens: number } | null }
 /** 上下文页：一次模型调用带了什么、各占多少。可以前后翻看。 */
-export function ContextView({ calls, window, children, onMove }: { calls: readonly ContextCall[]; window?: ContextWindow; children?: ReactNode; /** 翻了一次：引导用它记“前后翻过了”。 */ onMove?(): void }) {
+export function ContextView({ calls, window, actions, at, children, onMove }: { calls: readonly ContextCall[]; window?: ContextWindow; /** 横条底下的几个按钮。那张表会很长，放在表后面就要滚下去找。 */ actions?: ReactNode; /** 看哪一次由外面定：写了就没有“上一次”“下一次”。 */ at?: string; children?: ReactNode; /** 翻了一次：引导用它记“前后翻过了”。 */ onMove?(): void }) {
   // 没翻过就一直停在最新的一次；翻过以后停在选中的那一次。
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [picked, setChosen] = useState<string | null>(null), chosen = at ?? picked;
   const found = chosen === null ? -1 : calls.findIndex(call => call.id === chosen), index = found < 0 ? calls.length - 1 : found, call = calls[index];
   const content = useMemo(() => call?.read() ?? null, [call]), usage = useMemo(() => content && contextUsage(content.request, content.usage, content.firstRequest, content.lastSent), [content]);
   if (!call) return null;
@@ -44,7 +44,7 @@ export function ContextView({ calls, window, children, onMove }: { calls: readon
   const share = (tokens: number, plain: number) => formatShare(window ? tokens / window.tokens : plain);
   return <section className="context-view" aria-label="上下文" data-over={over}>
     <header><h3>上下文<HelpTip topic="contextView" /></h3>
-      {calls.length > 1 && <nav aria-label="翻看每次调用"><button disabled={index === 0} onClick={() => move(-1)}>上一次</button><button disabled={index === calls.length - 1} onClick={() => move(1)}>下一次</button></nav>}
+      {calls.length > 1 && at === undefined && <nav aria-label="翻看每次调用" data-look="turns"><button disabled={index === 0} onClick={() => move(-1)}>上一次</button><button disabled={index === calls.length - 1} onClick={() => move(1)}>下一次</button></nav>}
     </header>
     <p className="context-position" aria-live="polite">{call.label ?? <>{call.run !== undefined && `第 ${call.run} 次运行，`}第 {inRun.indexOf(call) + 1} 次调用，共 {inRun.length} 次</>}</p>
     {!usage ? <p role="alert">这条旧记录里没有能读的消息。</p> : <>
@@ -55,7 +55,8 @@ export function ContextView({ calls, window, children, onMove }: { calls: readon
         <div className="context-bar" role="img" aria-label={[...usage.parts.map(part => `${part.label} ${share(part.tokens, part.share)}`), ...over ? ['超出窗口'] : []].join('，')}>{usage.parts.map(part => <span key={part.id} data-part={part.id} style={{ flexGrow: part.tokens }} />)}{width > total && <span data-part="free" style={{ flexGrow: width - total }} />}</div>
         {window?.threshold && <i className="context-threshold" style={{ left: `${window.threshold.tokens / width * 100}%` }}><small>{window.threshold.percent}% 自动压缩</small></i>}
       </div>
-      <div className="context-parts">
+      {actions}
+      <div className="context-parts" data-look="parts">
         {usage.parts.map(part => <Part key={`${call.id}:${part.id}`} part={part} share={share(part.tokens, part.share)} tools={content!.request.tools} />)}
         {window && <p className="context-free"><i aria-hidden="true" data-part="free" /><span>{over ? '超出窗口' : '空闲'}</span><span>约 {formatTokens(Math.abs(window.tokens - total))}</span><span>{formatShare(Math.abs(window.tokens - total) / window.tokens)}</span></p>}
       </div>
@@ -67,7 +68,7 @@ export function ContextView({ calls, window, children, onMove }: { calls: readon
 }
 function Part({ part, share, tools }: { part: ContextPart; share: string; tools: readonly unknown[] }) {
   const [open, setOpen] = useState(false);
-  return <details data-part={part.id} onToggle={event => setOpen(event.currentTarget.open)}>
+  return <details data-part={part.id} {...(part.id === 'skillList' ? { 'data-look': 'skillList' } : {})} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary><i aria-hidden="true" data-part={part.id} /><span>{part.label}</span><span>约 {formatTokens(part.tokens)}</span><span>{share}</span></summary>
     {open && <div className="context-source" role="region" aria-label={`${part.label}的原文`} tabIndex={0}>{part.id === 'tools' ? <ToolSummary value={tools} /> : part.id === 'reasoning' ? part.messages.map((message, index) => <pre key={index} className="detail-text">{message.role === 'assistant' && reasoningText(message)}</pre>) : <MessageList messages={part.messages} />}</div>}
   </details>;

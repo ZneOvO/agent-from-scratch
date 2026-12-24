@@ -58,7 +58,7 @@ export const levelEightGuide: SessionGuidedLevel = {
         { id: 'declare', text: '在“工具定义：remember”里点“填入示例”，再点“保存工具定义”', hint: '', go: 'kernel', help: { does: 'declare', tool: 'remember' }, done: now => !!now.solution && !!memoryToolDeclaration(now.solution, 'remember') },
         { id: 'enable', text: '勾上“在执行工具里勾上 remember”', hint: '', go: 'kernel', help: { does: 'enable', tools: ['remember'] }, done: now => toolReady(now, 'remember') },
         { id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '4 条都记下来，次数够用。', go: 'sessions', letter: MEMORY_INPUTS.habits, help: FRESH, trouble: ROUND_COPY[2].help, done: now => practisedByAll(now, 2) },
-        { id: 'memory', text: '到“记忆”页，看记下了哪几条，每条的来源是哪一句', hint: '', go: 'memory', look: 'memory' },
+        { id: 'memory', text: '到“记忆”页，看记下了哪几条，每条的来源是哪一句', hint: '', go: 'memory', look: 'memory', bubble: { at: 'source', title: '这条是从哪句话记下来的', lines: ['每条底下都写着您当时的原话。', '记错了，照着来源就能查。'] } },
       ],
     },
     {
@@ -84,7 +84,7 @@ export const levelEightGuide: SessionGuidedLevel = {
       steps: [
         { id: 'tools', text: '在设置里加上 revise 和 forget，都勾上', hint: '想自己在“记忆”页改，这一步可以跳过。', go: 'kernel', skippable: true, help: { does: 'enable', tools: ['revise', 'forget'] }, done: now => toolReady(now, 'revise') && toolReady(now, 'forget') },
         { id: 'change', text: '用示例文字跑一次，把开头那条改掉、钱的那条划掉', hint: '也可以到“记忆”页自己改。', go: 'sessions', letter: MEMORY_INPUTS.change, help: { does: 'run' }, done: now => edited(now.notes) },
-        { id: 'memory', text: '到“记忆”页，看旧版本和“已作废”', hint: '', go: 'memory', look: 'memory' },
+        { id: 'memory', text: '到“记忆”页，看旧版本和“已作废”', hint: '', go: 'memory', look: 'memory', bubble: { at: 'voided', title: '划掉的还留着', lines: ['点开能看到它，可是不会再递给她。', '改过的那条，旧的几版收在那一条里面。'] } },
       ],
     },
     {
@@ -93,7 +93,7 @@ export const levelEightGuide: SessionGuidedLevel = {
       teach: '交付要开一个新对话，用给定的原文，一个字都不能改。您的习惯在记忆里，不在任务里。记忆每次运行开始时才读，改完要开新对话。',
       complete: now => now.passed && now.finished,
       steps: [
-        { id: 'run', text: '新建一个会话，点“使用示例文字”，不要改，开始运行', hint: '', go: 'sessions', help: { does: 'run', fresh: true, letter: MEMORY_PROMPT }, trouble: ROUND_COPY[4].help, done: now => practisedByAll(now, 4) },
+        { id: 'run', text: '新建一个会话，点“示例文字”，不要改，开始运行', hint: '', go: 'sessions', help: { does: 'run', fresh: true, letter: MEMORY_PROMPT }, trouble: ROUND_COPY[4].help, done: now => practisedByAll(now, 4) },
         { id: 'compare', text: '看看这次带了哪几条', hint: '点“对照”：任务 3 那次带的习惯和这次的，开头那条换了新的，钱的那条没了。', go: 'sessions', look: 'compare' },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', trouble: ROUND_COPY[4].help, done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },

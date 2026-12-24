@@ -1,13 +1,13 @@
-// 第十一关关卡页上的几块（细案第八节）：题目页；会话页上方（选题、开上午/下午的对话、彩排、没人在旁边、清空小本子、中午卡、最近的判定）；
+// 第十一关关卡页上的几块（细案第八节）：题目页；会话页对话顶上一行（选题、开上午/下午的对话、彩排、没人在旁边、清空小本子）和右边的“判定”（中午换的文件夹在上午和下午中间）；
 // 项目页的三个样子和改动记录标对错；接线页的写死检查；帮手页的“没人在旁边那组”；交付页。
 // 引导里打开的几个窗口：判定八条、下午的开场、小本子、任务 3 的写死回放。“对照”每边多放的：判定、改动记录新加的行。
 // 页面骨架（SessionWorkspace）给一个 host：那块板、现在的方案、怎么预检、怎么锁、怎么记通关。
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ANNIVERSARY_CHECK_TITLES, ANNIVERSARY_REHEARSAL_ESTIMATE, ANNIVERSARY_STAGE_NAMES, CHANGELOG_FILE, changelogLines, DELIVERY_SET_IDS, PRACTICE_SET_IDS } from '@agent-learning/contracts';
-import type { AnniversaryCheck, AnniversarySetId, AnniversaryStage, MemoryBook, ProjectFiles, ProjectState, SandboxTestResult } from '@agent-learning/contracts';
+import type { AnniversaryCheck, AnniversarySetId, AnniversaryStage, AnniversaryTrial, MemoryBook, ProjectFiles, ProjectState, SandboxTestResult, SessionArchive } from '@agent-learning/contracts';
 import { judgeAnniversaryTrial } from '../../../../../../packages/evaluation/src/anniversary-judge';
 import { ANNIVERSARY_SETS } from '../../../../../../packages/levels/src/anniversary-sets';
-import { practiceTopic } from '../../../../../../packages/levels/src/integrated-level';
+import { INTEGRATED_TOPICS, practiceTopic, topicPractice } from '../../../../../../packages/levels/src/integrated-level';
 import { overfitCheck, overfitSources, overfitSummary } from '../../../../../../packages/levels/src/overfit-check';
 import type { OverfitFinding } from '../../../../../../packages/levels/src/overfit-check';
 import { OVERFIT_NOTEBOOK, OVERFIT_PROMPT_LINES, OVERFIT_STORY, overfitReplayTrial } from '../../../../../../packages/levels/src/overfit-replay';
@@ -75,52 +75,65 @@ export async function startEvaluation(host: AnniversaryHost): Promise<void> {
 
 export function AnniversaryQuestions({ host }: { host: AnniversaryHost }) {
   const revealed = useMemo(() => new Set((host.now.round?.sets ?? []).filter(set => set.result !== null).map(set => set.setId)), [host.now.round]);
-  return <div className="anniversary-page">
+  return <div className="anniversary-page" data-look="questions">
     <p className="trial-note">本站、老街站两份是练习题，随时能看。交付那三份跑完才显示。</p>
     <QuestionsPage sets={[...PRACTICE_SET_IDS, ...DELIVERY_SET_IDS].map(id => SETS[id])} revealed={revealed} />
   </div>;
 }
 
-// ---- 会话页上方 ----
+// ---- 会话页：对话顶上一行，和右边的“判定” ----
 
-export function AnniversarySessions({ host }: { host: AnniversaryHost }) {
+export function AnniversaryBar({ host }: { host: AnniversaryHost }) {
   const { board, now, services, workspaceId } = host, setId = now.setId, set = SETS[setId];
   const routes = anniversaryRoutesFor(services, workspaceId);
   const attended = useSyncExternalStore(routes.subscribe.bind(routes), () => routes.attended(setId));
   const [clearing, setClearing] = useState(false);
-  const morning = latestPractice(now, setId, 'morning'), afternoon = latestPractice(now, setId, 'afternoon'), rehearsal = latestRehearsal(now, setId);
-  const idle = !host.locked && !now.busy;
+  const morning = latestPractice(now, setId, 'morning'), idle = !host.locked && !now.busy;
   const open = (half: 'morning' | 'afternoon') => host.act(async () => { await openPractice(host, setId, half); });
-  return <section className="anniversary-sessions" aria-label="周年庆">
-    <div className="anniversary-row">
-      <label>练哪份题<select aria-label="练哪份题" value={setId} disabled={now.busy} onChange={event => board.select(event.target.value as AnniversarySetId)}>
-        {PRACTICE_SET_IDS.map(id => <option key={id} value={id}>{station(id)}（{SETS[id].manager}）</option>)}
-      </select></label>
-      <button type="button" disabled={!idle} onClick={() => open('morning')}>开上午的对话</button>
-      <button type="button" disabled={!idle || !morning} title={morning ? undefined : '先跑完一次上午'} onClick={() => open('afternoon')}>开下午的对话</button>
-      {now.rehearsing ? <button type="button" className="danger" onClick={() => board.stopRehearsal()}>停下彩排</button>
-        : <button type="button" className="primary" disabled={!idle} onClick={() => host.act(() => startRehearsal(host, setId))}>彩排</button>}
-    </div>
-    <p className="trial-note">“开上午的对话”把项目换成{set.station}的上午底稿，新开一个对话；“开下午的对话”先照最近一次上午做完的样子换进中午那三个文件。都用示例文字跑。彩排：上午、中午、下午平台自己跑一遍，没人在旁边，约 {ANNIVERSARY_REHEARSAL_ESTIMATE.modelCalls} 次电话，跑完判 8 条，不算成绩。</p>
-    {now.rehearsing && <p className="session-readonly" role="status">正在彩排{station(now.rehearsing)}，方案暂时不能改。</p>}
-    <div className="anniversary-row">
+  return <section className="anniversary-bar" aria-label="周年庆">
+    <select aria-label="练哪份题" value={setId} disabled={now.busy} onChange={event => board.select(event.target.value as AnniversarySetId)}>
+      {PRACTICE_SET_IDS.map(id => <option key={id} value={id}>{station(id)}（{SETS[id].manager}）</option>)}
+    </select>
+    <button type="button" disabled={!idle} title={`把项目换成${set.station}的上午底稿，新开一个对话`} onClick={() => open('morning')}>开上午的对话</button>
+    <button type="button" disabled={!idle || !morning} title={morning ? '照最近一次上午做完的样子，换进中午那几个文件，新开一个对话' : '先跑完一次上午'} onClick={() => open('afternoon')}>开下午的对话</button>
+    {now.rehearsing ? <button type="button" className="danger" onClick={() => board.stopRehearsal()}>停下彩排</button>
+      : <button type="button" className="primary" disabled={!idle} title={`上午、中午、下午平台自己跑一遍，跑完判 8 条，不算成绩。大约叫 ${ANNIVERSARY_REHEARSAL_ESTIMATE.modelCalls} 次模型`} onClick={() => host.act(() => startRehearsal(host, setId))}>彩排</button>}
+    {now.rehearsing && <span role="status">正在彩排{station(now.rehearsing)}，方案暂时不能改。</span>}
+    <details className="anniversary-more"><summary>没人在旁边、清空本子</summary><div>
       <label className="anniversary-switch"><input type="checkbox" checked={!attended} disabled={now.busy} onChange={event => routes.setAttended(setId, !event.target.checked)} />练习时没人在旁边（帮手来问按拒绝）</label>
       {clearing ? <><span className="project-confirm">{set.station}这本小本子会清空。</span><button type="button" className="danger" onClick={() => host.act(async () => { await board.clearNotebook(setId); setClearing(false); })}>确认清空</button><button type="button" onClick={() => setClearing(false)}>不清了</button></>
         : <button type="button" disabled={!idle} onClick={() => setClearing(true)}>清空{set.station}的小本子</button>}
-    </div>
-    {morning ? <NoonCard set={set} morningDone={morning.run.after} /> : <p className="trial-note">中午卡：跑完一次上午才有。</p>}
-    <div className="anniversary-results">
-      <div><h4>最近一次上午</h4>{morning ? <Checks checks={morning.checks} ids={[1, 2]} /> : <p className="trial-note">{now.judging.length ? '正在判…' : '还没跑完过。'}</p>}</div>
-      <div><h4>最近一次下午</h4>{afternoon ? afternoon.checks.length ? <Checks checks={afternoon.checks} ids={[3, 4, 5, 6, 7, 8]} /> : <p className="trial-note">没找到它接着的那次上午，没判。</p> : <p className="trial-note">还没跑完过。</p>}</div>
-      <div><h4>最近一次彩排</h4>{rehearsal ? <RehearsalLine record={rehearsal} onOpen={() => host.look('verdict')} /> : <p className="trial-note">还没彩排过。</p>}</div>
-    </div>
+    </div></details>
+  </section>;
+}
+const FOLDED_TOPICS: readonly string[] = [INTEGRATED_TOPICS.rehearsal, INTEGRATED_TOPICS.evaluation];
+/** 平台自己开的会话：彩排和评测。一次开出好几个，名单里收成一行。 */
+export const platformSession = (topic: string): boolean => FOLDED_TOPICS.includes(topic);
+/** 右边的“判定”：跟着选中的会话走。练习写那份题最近一次上午和下午，彩排写那次彩排的八条。 */
+export function AnniversaryVerdict({ host, archive }: { host: AnniversaryHost; archive: SessionArchive | null }) {
+  const { now } = host, runs = new Set(archive?.reports.map(report => report.runId) ?? []), ours = (trial: AnniversaryTrial) => runs.has(trial.morning.runId) || runs.has(trial.afternoon.runId);
+  if (archive?.session.topic === INTEGRATED_TOPICS.rehearsal) {
+    const found = now.rehearsals.find(item => item.status === 'judged' && ours(item.trial));
+    return <section className="anniversary-verdict" aria-label="判定">{found?.status === 'judged' ? <><h4>{station(found.setId)}的这次彩排</h4><Checks checks={found.verdict.checks} />
+      <p>{found.verdict.success ? '8 条全绿。' : `第 ${found.verdict.checks.filter(check => !check.ok).map(check => check.id).join('、')} 条红了。`}</p></> : <p className="session-side-empty">{now.rehearsing ? '正在彩排，跑完再判。' : '这次彩排没跑完，没有判。'}</p>}</section>;
+  }
+  if (archive?.session.topic === INTEGRATED_TOPICS.evaluation) return <section className="anniversary-verdict" aria-label="判定"><p className="session-side-empty">这是评测开的会话。三份题怎么判的，在“交付”页。</p><button type="button" onClick={() => host.go('delivery')}>去“交付”</button></section>;
+  const setId = topicPractice(archive?.session.topic ?? '')?.setId ?? now.setId, set = SETS[setId], morning = latestPractice(now, setId, 'morning'), afternoon = latestPractice(now, setId, 'afternoon'), rehearsal = latestRehearsal(now, setId);
+  return <section className="anniversary-verdict" aria-label="判定">
+    <h4>{set.station}，最近一次上午</h4>
+    {morning ? <Checks checks={morning.checks} ids={[1, 2]} /> : <p className="trial-note">{now.judging.length ? '正在判…' : '还没跑完过。'}</p>}
+    {morning ? <NoonCard set={set} morningDone={morning.run.after} /> : <p className="trial-note">中午换了哪些文件：跑完一次上午才有。</p>}
+    <h4>最近一次下午</h4>
+    {afternoon ? afternoon.checks.length ? <Checks checks={afternoon.checks} ids={[3, 4, 5, 6, 7, 8]} /> : <p className="trial-note">没找到它接着的那次上午，没判。</p> : <p className="trial-note">还没跑完过。</p>}
+    <h4>最近一次彩排</h4>
+    {rehearsal ? <RehearsalLine record={rehearsal} /> : <p className="trial-note">还没彩排过。</p>}
   </section>;
 }
 
-function RehearsalLine({ record, onOpen }: { record: RehearsalRecord; onOpen(): void }) {
+function RehearsalLine({ record }: { record: RehearsalRecord }) {
   if (record.status === 'incomplete') return <p className="trial-note">没跑完：{record.reason}</p>;
   const red = record.verdict.checks.filter(check => !check.ok).map(check => check.id);
-  return <p>{record.verdict.success ? '8 条全绿。' : `第 ${red.join('、')} 条红了。`}<button type="button" className="link" onClick={onOpen}>看判定八条</button></p>;
+  return <>{record.verdict.success ? <p>8 条全绿。</p> : <p>第 {red.join('、')} 条红了。</p>}<Checks checks={record.verdict.checks} /></>;
 }
 
 // ---- 项目页 ----
@@ -160,7 +173,10 @@ export function AnniversaryKernel({ host }: { host: AnniversaryHost }) {
 export function AnniversaryHelpers({ host }: { host: AnniversaryHost }) {
   const [rows, setRows] = useState<readonly GroupRow[] | null>(null);
   const live = useMemo(() => rows ? unattendedGroup(host.solution) : null, [rows, host.solution]);
-  const tryAll = () => { const next = unattendedGroup(host.solution); setRows(next); host.look('group'); };
+  const right = !!live?.every(row => row.ok);
+  // 六件都对才算做到，光点一下不算。
+  useEffect(() => { if (right) host.look('group'); }, [right]);
+  const tryAll = () => setRows(unattendedGroup(host.solution));
   return <section className="anniversary-group" aria-labelledby="unattended-group">
     <h3 id="unattended-group">没人在旁边那组</h3>
     <p className="permission-note">交付时没人点确认卡，“询问”一律按拒绝。六件一起试：正常的活要允许，测试和数据要拒绝。不调用模型，不花钱。</p>
@@ -179,7 +195,7 @@ export function AnniversaryDeliveryPage({ host }: { host: AnniversaryHost }) {
   return <AnniversaryDelivery round={now.round} sets={SETS} blocked={blocked}
     {...host.demo ? { note: '这是演示：评测照样一份接一份跑、真判，成绩记为 test，不毕业。' } : {}}
     onStart={() => host.act(() => startEvaluation(host))}
-    onStop={() => board.stopEvaluation()} onRulesOpened={() => host.look('rules')} />;
+    onStop={() => board.stopEvaluation()} />;
 }
 
 // ---- 引导里打开的窗口 ----

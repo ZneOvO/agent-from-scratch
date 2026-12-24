@@ -131,7 +131,8 @@ it('opens level 10 from the address without doing level 9: after the opening, th
   await waitFor(() => expect(document.querySelector('.guide-announce')?.textContent).toContain('打开一本意见簿看看'), { timeout: 20_000 });
   const help = await waitFor(() => { const found = screen.getByRole('button', { name: '帮我做这一步' }); expect(found.hasAttribute('disabled')).toBe(false); return found; }, { timeout: 20_000 });
   fireEvent.click(help);
-  expect((await screen.findByRole('dialog', { name: '三本意见簿' })).textContent).toContain('码头线');
+  // 看完关上，这一步才打勾。
+  const books = await screen.findByRole('dialog', { name: '三本意见簿' }); expect(books.textContent).toContain('码头线'); expect(document.querySelector('.guide-announce')?.textContent).toContain('打开一本意见簿看看'); fireEvent.click(within(books).getByRole('button', { name: '关闭' }));
   await waitFor(() => expect(document.querySelector('.guide-announce')?.textContent).toContain('新建一个会话，用示例文字跑一次'), { timeout: 20_000 });
 }, 120_000);
 
@@ -149,7 +150,9 @@ it('第五关演示：两边都存好了还要真的切回 A 才算做完；进�
     fireEvent.click(await enabled('确定'));
     await waitFor(() => expect(screen.getByRole('button', { name: new RegExp(`^${name}`), pressed: true })).toBeTruthy(), { timeout: 20_000 });
     await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(sessionRoundInput(1, topic).initial));
-    fireEvent.click(await enabled('保存输入，先不运行'));
+    // 任务 1 只存不跑，页面上没有“开始运行”。
+    expect(screen.queryByRole('button', { name: '开始运行' })).toBeNull();
+    fireEvent.click(await enabled('先存着，不运行'));
     await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(''), { timeout: 20_000 });
   }
   // 任务 2：没有“课程”页了，从右边引导进下一个任务；先照旧跑的那次跳过，再点“开始运行”。演示不再直接摆参考接线，一路替做见端到端测试。
@@ -162,10 +165,10 @@ it('第五关演示：两边都存好了还要真的切回 A 才算做完；进�
   fireEvent.click(await enabled('跳过这一步'));
   fireEvent.click(screen.getByRole('tab', { name: '会话' }));
   await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(sessionRoundInput(2, 'mailing').initial), { timeout: 20_000 }); expect(screen.getByRole('button', { name: /^A/, pressed: true })).toBeTruthy();
-  expect(document.querySelectorAll('.session-pending')).toHaveLength(1);
+  expect(document.querySelectorAll('.session-waiting-row')).toHaveLength(1);
   fireEvent.click(await enabled('开始运行'));
   // A 会话的回放：读《寄信须知》，然后给出笔记。跑的就是存着的那条。
-  await waitFor(() => expect(document.body.textContent).toContain('寄信笔记'), { timeout: 30_000 }); expect(document.querySelectorAll('.session-pending')).toHaveLength(1);
+  await waitFor(() => expect(document.querySelector('.session-status')!.textContent).toContain('运行完成'), { timeout: 30_000 }); expect(document.querySelector('.chat-hers')!.textContent).toContain('寄信笔记'); expect(document.querySelectorAll('.session-waiting-row')).toHaveLength(0); expect(document.querySelectorAll('.chat-mine')).toHaveLength(1);
 }, 180_000);
 
 /** 画布上那一组的“展开”“收起”。 */
@@ -389,8 +392,10 @@ it('从第一关一路做到第四关：每一关带的都是自己搭的画布�
   await help('点“运行”，听听她怎么答', '找另一份资料写在哪');
   // 就在开着的运行结果里看：替他点开“看全文”，写着另一份资料名字和网址的那一段标亮；引导底下摘出来的也是这一段。画布上不挂“双击这里”。
   const pages = () => document.querySelector<HTMLElement>('.letter-results .fetched-page')!; expect(document.querySelector('.component-details')).toBeNull(); expect(document.querySelector('.canvas-spot-tag')).toBeNull();
-  const marked = await waitFor(() => { const found = pages().querySelector('mark')?.textContent; expect(found).toContain('《转寄单填写说明》'); expect(found).toContain('https://'); return found!; });
-  await read('找另一份资料写在哪'); await waitFor(() => expect(document.querySelector('mark')).toBeNull()); fireEvent.click(screen.getByRole('button', { name: '收起结果' })); await waitFor(() => expect(document.querySelector('.guide-note blockquote')?.textContent).toBe(marked)); await help('看看她被叫了几次'); await read('她只被叫了一次'); await onward('导入', '下一个任务：看完再回');
+  // 机器忙的时候，刚才那一下可能只来得及打开结果栏：原文还折着，就再按一次。
+  await waitFor(() => { const folded = () => pages().querySelector('.fetched-page-more[aria-expanded="false"]'); if (folded()) fireEvent.click(screen.getByRole('button', { name: '帮我做这一步' })); expect(folded()).toBeNull(); }, { timeout: 20_000, interval: 300 });
+  const marked = await waitFor(() => { const found = pages().querySelector('mark')?.textContent; expect(found ?? '').toContain('《转寄单填写说明》'); expect(found).toContain('https://'); return found!; }, { timeout: 20_000 });
+  await read('找另一份资料写在哪'); await waitFor(() => expect(document.querySelector('mark')).toBeNull(), { timeout: 20_000 }); fireEvent.click(screen.getByRole('button', { name: '收起结果' })); await waitFor(() => expect(document.querySelector('.guide-note blockquote')?.textContent).toBe(marked)); await help('看看她被叫了几次'); await read('她只被叫了一次'); await onward('导入', '下一个任务：看完再回');
   // 任务 1：第三关带来的两根执行线一直在；先接数据线，再接执行线，那两根自动换掉，不用先运行一次，也不再弹那张卡。
   expect(controlPort()).toBeTruthy();
   // 一步里有好几根线的，一根按一次，直到换成下一步。

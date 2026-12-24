@@ -51,7 +51,7 @@
 | [第六到第十一关跟着前五关改哪些](plans/learner-experience/later-levels-spec.md) | 已定（2026-12-23），排在第四、五关做完以后：先重排会话页，再做第六到第十一关，分七步；第六关的压缩换成四样组件，压缩完接着转；第六关动手时要试的清单；和 Pi、Codex、Claude Code 逐条比 |
 | [第六关的页面](plans/learner-experience/level-06-canvas-spec.md) | 定了（2026-12-24），任务书里的细案乙：引导新旧对照、四样组件的介绍、卡住了给多少、十六种接错的真的会怎样和怎么说、双击打开什么、“整理”以后怎么摆；有十一张真页面的样图 |
 | [第六到第十一关的任务书](plans/learner-experience/later-levels-tasks.md) | 给云端动手的人：可以开工了，从第 1 步连着做到第 6 步，每一步看哪份细案，共同约定（2026-12-24） |
-| [会话页怎么重排](plans/learner-experience/session-page-spec.md) | 定了（2026-12-24），任务书里的细案甲：第五到第十一关共用的会话页分成几栏、每种东西长什么样、右边放什么、跑着的时候、对照、“看完了”才打勾；有十五张真页面的样图 |
+| [会话页怎么重排](plans/learner-experience/session-page-spec.md) | 做完了（2026-12-24），任务书里的细案甲：第五到第十一关共用的会话页分成几栏、每种东西长什么样、右边放什么、跑着的时候、对照、“看完了”才打勾；有十五张真页面的样图 |
 | [员工形象提示词](plans/learner-experience/character-art-prompts.md) | 四个员工的标准图、动作和切图规格，生成图片时用 |
 | [视觉与交互规范](plans/ui-refresh-b/visual-spec.md) | 颜色、字号、间距、组件和布局的现行规则，数值以 `apps/web/src/styles/tokens.css` 为准 |
 

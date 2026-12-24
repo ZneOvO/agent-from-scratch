@@ -47,7 +47,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
       complete: now => now.round > 1 || practisedByAll(now, 1) && now.looked.includes('switched'),
       steps: [
         { id: 'new-a', text: '给周老师建会话 A，主题选“A · 寄信”', hint: '', go: 'sessions', help: { does: 'create', topic: A }, done: now => !!a(now) },
-        { id: 'save-a', text: '把周老师要办的事存进 A，先不运行', hint: '可以用示例文字。', go: 'sessions', trouble: 'A 和 B 各要有一条存好、还没跑过的。写错了就在下面改，或者撤回。', help: { does: 'save', topic: A }, done: now => prepared(a(now)) },
+        { id: 'save-a', text: '把周老师要办的事存进 A，先不运行', hint: '可以用示例文字。', go: 'sessions', trouble: 'A 和 B 各要有一条存好、还没跑过的。写错了，在输入框上面改，或者撤回。', help: { does: 'save', topic: A }, done: now => prepared(a(now)) },
         { id: 'new-b', text: '给糖糖建会话 B，主题选“B · 线路”，也存一条', hint: '', go: 'sessions', help: { does: 'save', topic: B }, done: now => prepared(b(now)) },
         { id: 'back-a', text: '切回 A，看看糖糖那条在不在', hint: '', go: 'sessions', help: { does: 'select', topic: A }, look: 'switched', done: now => prepared(b(now)) },
       ],
@@ -55,7 +55,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
     {
       title: '记进登记簿', stamp: '记下了', round: 2, opens: ['session.save'], page: 'sessions',
       teach: '先照现在的样子办一次，看看登记簿里留下什么。',
-      seen: 'A 的对话还是空的。',
+      seen: '先跑的那一次，她的回答没有存进 A。',
       after: '办完没人记，回答就没了。记的事交给“保存会话”，组件箱里有。\n每圈有两条路：去取资料，或者去回信。哪条路上都要记一笔。',
       learned: '不保存，运行一结束回答就没了；保存会话把问题、读网页和回答记进登记簿。',
       steps: [
@@ -73,7 +73,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
       after: '登记簿里记着，她不会自己去翻。翻的事交给“载入会话”：把存下的对话取出来。\n取出来还得递到她手上。页面上看得到，不等于她收到了。',
       learned: '会话里存着，模型不会自己看；载入会话每次开头把它递过去，才接得上。',
       steps: [
-        trial('load', '先在 A 上跑一次，看看她收到了什么', '跑完打开“查看每次发给模型的消息”。'),
+        trial('load', '先在 A 上跑一次，看看她收到了什么', '跑完点对话底下的“看每次递给她什么”。'),
         { ...wire('load', '把登记簿里的对话递给她', '和第二关递聊天记录是同一个地方。', HANDED), troubleNow: now => { const name = foldedMessages(now); return name ? `${HANDED}它收在“${name}”里，卡片上那个“历史消息”就是。` : null; } },
         ranOn(3, 'A', 'run-a', '再在 A 上跑一次，和刚才比一比', '点“对照”看。'),
         ranOn(3, 'B', 'run-b', 'B 也跑一次', ''),
@@ -86,23 +86,23 @@ export const levelFiveGuide: SessionGuidedLevel = {
       after: '补充送到了，没人递给她。“读取补充”管看一眼：客人刚补了什么。\n看到了，还要加进本轮新增上下文，她下一圈才看得到。\n两个时候要看：资料取回来以后，回信写好以后。',
       learned: '没人读补充，客人中途说的话就落空；读取补充在每段话说完时看一眼，有就带上。',
       steps: [
-        trial('supplement', '先在 A 上跑一次，运行中发一条补充', '来不及就先勾上“自动帮我发送”。'),
+        trial('supplement', '先在 A 上跑一次，运行中发一条补充', '来不及，就先把补充写好，勾上“自动补充”。'),
         wire('take-tool', '资料记好以后，看看客人有没有补一句', '有就加进本轮新增上下文，再转下一圈。没有就照常转。', '“保存会话”记完，现在是直接转回循环历史的。先经过“读取补充”。它看到的补充，再用一张“更新本轮上下文”加进去。'),
         wire('take-answer', '回信记好以后，也看一眼', '没有就寄出去。有就先别寄，加进去，再转一圈。', '和上一步一样，再拿一张“读取补充”、一张“更新本轮上下文”。不一样的是“无补充”：回信已经写好了，寄出去。'),
-        { ...ranOn(4, 'A', 'run-a', '再在 A 上跑一次，再补一句', '跑完看这条补充有没有“已生效”。'), trouble: '要在她还没办完的时候发。来不及就先勾上“自动帮我发送”。' },
+        { ...ranOn(4, 'A', 'run-a', '再在 A 上跑一次，再补一句', '跑完看对话里有没有您补充的那句。'), trouble: '要在她还没办完的时候发。来不及，就先把补充写好，勾上“自动补充”。' },
         ranOn(4, 'B', 'run-b', 'B 也跑一次', ''),
       ],
     },
     {
       title: '再排一件', stamp: '接着办', round: 5, opens: ['session.nextTask'], page: 'sessions',
       teach: '练习卷做完，客人还要一份自测卷。先排上，看她会不会接着做。',
-      seen: '练习卷做完就停了，自测卷还排着。先撤回它，接好线再排。',
-      after: '排着的事没人去看。看的事交给“检查下一任务”：这件办完，还有排着的，就在同一本登记簿里接着开下一件。\n下一件是新的一次运行，上限重新算。',
+      seen: '练习卷做完就停了，自测卷还在排队。先撤回它，接好线再排。',
+      after: '排队的事没人去看。看的事交给“检查下一任务”：这件办完，还有在排队的，就在同一本登记簿里接着开下一件。\n下一件是新的一次运行，上限重新算。',
       learned: '没有检查下一任务，做完一件就停；有了它，一件做完自动接下一件。',
       steps: [
         trial('next', '先在 A 上跑一次练习卷，运行中排上自测卷', ''),
-        wire('next', '寄出去之前，看看还有没有排着的事', '有没有，这一封都照样寄出去。', '先看补充，再看排着的：放在“无补充”那条路上。它要看她最后的回答。'),
-        { ...ranOn(5, 'A', 'run-a', '再在 A 上跑一次练习卷，再排一次自测卷', ''), trouble: '要在练习卷还没做完的时候排。停止过、出过错的，点“查看并继续运行”。' },
+        wire('next', '寄出去之前，看看还有没有在排队的事', '有没有，这一封都照样寄出去。', '先看补充，再看排队的：放在“无补充”那条路上。它要看她最后的回答。'),
+        { ...ranOn(5, 'A', 'run-a', '再在 A 上跑一次练习卷，再排一次自测卷', ''), trouble: '要在练习卷还没做完的时候排。来不及，就先把下一件写好，勾上“自动排队”。停止过、出过错的，点它旁边的“开始运行”。' },
         ranOn(5, 'B', 'run-b', 'B 也跑一次', ''),
       ],
     },

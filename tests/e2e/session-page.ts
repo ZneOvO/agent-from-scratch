@@ -6,7 +6,8 @@ import { button, expect, fillConnection, stored } from './support';
 
 export const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
 export const draft = async (page: Page, levelId = 'session-control') => DraftSchema.parse((await stored<{ levelId: string }>(page, 'drafts')).find(item => item.levelId === levelId));
-export const running = (page: Page) => button(page, '停止当前工作区任务');
+/** 正在跑：会话页的“停止”，或者在别的页时顶上的那颗。 */
+export const running = (page: Page) => page.getByRole('button', { name: /^停止(当前工作区任务)?$/ });
 export const finished = async (page: Page) => { await expect(running(page)).toHaveCount(0, { timeout: 60_000 }); await expect(page.locator('.session-status:visible')).toContainText(/空闲|运行完成|运行失败/); };
 
 /** 每个模型组件都填上 key。刷新以后 key 不在了，要重新填。 */
@@ -24,12 +25,16 @@ export async function connectModels(page: Page) {
 export async function create(page: Page, name: string, topic?: string) {
   await button(page, '新建会话').click(); const dialog = page.getByRole('dialog', { name: '新建会话' });
   await dialog.getByLabel('会话名称').fill(name); if (topic) await dialog.getByLabel('主题').selectOption(topic);
-  await dialog.getByRole('button', { name: '确定', exact: true }).click(); await expect(dialog).not.toBeVisible(); await expect(page.locator('.session-main:visible h3').first()).toHaveText(name);
+  await dialog.getByRole('button', { name: '确定', exact: true }).click(); await expect(dialog).not.toBeVisible(); await expect(page.locator('.session-talk-head h3')).toHaveText(name);
 }
-export async function select(page: Page, name: string) { await tab(page, '会话'); await page.locator('.session-list:visible').getByRole('button', { name: new RegExp(name) }).click(); await expect(page.locator('.session-main:visible h3').first()).toHaveText(name); }
-export async function useExample(page: Page, kind: '当前任务' | '补充' | '下一任务') {
-  await button(page, `使用示例文字：${kind}`).click();
+export async function select(page: Page, name: string) { await tab(page, '会话'); await page.getByRole('navigation', { name: '会话名单' }).getByRole('button', { name: new RegExp(name) }).click(); await expect(page.locator('.session-talk-head h3')).toHaveText(name); }
+export async function useExample(page: Page, kind: '当前任务' | '自动补充' | '自动排队') {
+  await button(page, `示例文字：${kind}`).click();
 }
+/** 还没用上的那几行：存着的、等她看的补充、排着的下一件。 */
+export const waiting = (page: Page, words?: string) => { const rows = page.locator('.session-waiting-row'); return words ? rows.filter({ hasText: words }) : rows; };
+/** 正在跑的时候，同一个框写好下一件，点“排队”。 */
+export async function queue(page: Page, words?: string) { if (words) await page.getByRole('textbox', { name: '后续任务文本' }).fill(words); await button(page, '排队').click(); await expect(waiting(page, '排队中').last()).toBeVisible(); }
 /** 第五关：从组件箱拿出来，用鼠标从口拖到口。每一轮接哪几根，写成“从哪个口 → 到哪个口”；$1、$2 是这一轮新拿的第几张。 */
 const CANVAS_WIRES: Readonly<Record<number, readonly (readonly [take: readonly string[], wires: readonly string[]])[]>> = {
   2: [[['session.save'], ['got.next → $1.enter', 'call.response → $1.response', 'tool.results → $1.results', '$1.next → history.repeat']], [['session.save'], ['predicate.false → $1.enter', 'call.response → $1.response', '$1.next → output.enter']]],

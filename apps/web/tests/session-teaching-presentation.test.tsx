@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { CapturedRequest, LazyDetails } from '../src/levels/session/parts';
+import type { Message } from '@agent-learning/contracts';
+import { BlockList } from '../src/levels/session/page/RequestBlocks';
+import { LazyDetails } from '../src/levels/session/parts';
 import { SessionArtifact } from '../src/levels/session/level-05/Artifact';
 import { capturedRequestMessages } from '../src/levels/session/presentation';
 import { artifact } from '../../../tests/fixtures/level05/session-artifact';
@@ -19,21 +21,21 @@ it('reads captured roles/order and exact original text, not a current template o
   ] };
   const content = { request }, original = JSON.stringify(content);
   expect(capturedRequestMessages(content)).toEqual(request.messages);
-  const { container } = render(<CapturedRequest content={content} callId="old-call" />);
-  expect([...container.querySelectorAll('article')].map(node => node.getAttribute('data-role'))).toEqual(['system', 'user', 'assistant', 'tool', 'user']);
-  expect(container.querySelector('pre')?.textContent).toBe(request.messages[0]!.content);
-  expect(container.querySelector('strong')?.textContent).toBe('原助手');
-  // The tool request reads as words; its call id is developer information.
-  expect(container.textContent).toContain('请求工具 read_webpage'); expect(container.textContent).not.toContain('tool-old'); expect(JSON.stringify(content)).toBe(original);
+  const { container } = render(<BlockList messages={request.messages as Message[]} rules={{}} label="递过去的一段一段" />);
+  // 工具的话和结果合成一行：她请求了什么、读回来什么；编号只在开发信息里。
+  expect([...container.querySelectorAll('.request-blocks > li')].map(node => node.getAttribute('data-kind'))).toEqual(['system', 'user', 'said', 'tool', 'user']);
+  expect(container.querySelector('li')!.textContent).toContain('旧用户系统提示'); expect(container.querySelector('li')!.textContent).toContain('  保留'); expect(container.querySelector('.chat-text')!.textContent).toBe(request.messages[0]!.content);
+  expect(container.querySelector('[data-kind=said] strong')).toBeTruthy(); expect(container.textContent).toContain('原助手'); expect(container.textContent).toContain('稍后才投递的补充');
+  expect(container.textContent).not.toContain('tool-old'); expect(container.textContent).not.toContain('{"'); expect(JSON.stringify(content)).toBe(original);
   expect(capturedRequestMessages({ request: {} })).toBeNull();
 });
 
 it('unopened request details never create or parse their large messages', () => {
-  const create = vi.fn(() => <CapturedRequest content={{ request: {} }} callId="unopened" />);
-  const { container } = render(<LazyDetails title="实际模型请求 · unopened">{create}</LazyDetails>);
-  expect(create).not.toHaveBeenCalled(); expect(container.querySelector('.captured-request')).toBeNull();
+  const create = vi.fn(() => <p>打开了</p>);
+  const { container } = render(<LazyDetails title="开发信息">{create}</LazyDetails>);
+  expect(create).not.toHaveBeenCalled();
   const details = container.querySelector('details')!; details.open = true; fireEvent(details, new Event('toggle'));
-  expect(create).toHaveBeenCalledOnce(); expect(screen.getByRole('alert').textContent).toContain('这条旧记录里没有能读的消息');
+  expect(create).toHaveBeenCalledOnce(); expect(screen.getByText('打开了')).toBeTruthy();
 });
 
 it.each(['mailing', 'timetable'] as const)('uses %s kind title, captured session/time and exact option keys once', topic => {

@@ -26,7 +26,7 @@
 | `editor/session-canvas/` | 会话关的画布，第五关在用：`fold.ts` 把方案画成图、再写回去，`state.ts` 管带来的和能动的，`run-lights.ts` 管亮灯，`SessionCanvas` 里面就是 `TeachingCanvas` |
 | `editor/loop/`、`editor/session/` | 第六到十一关还在用的老接线页，换完再删：`SessionKernelEditor` 里面用 `LoopEditor` |
 | `levels/canvas/` | 画布关卡的任务和引导。规则在 `guide.ts`，第一关的三个任务在 `level-01.ts`，右侧引导 `GuideRail.tsx`，运行结果 `LetterResults.tsx`，打不通的卡片 `trouble.ts`，演示里替人做一步 `use-step-help.ts`，步骤上的卡片和“看这里”气泡 `use-step-popups.tsx`，“编辑工具定义”的逐栏介绍 `ToolTour.tsx`，随手查 `lookup.ts`，把工作台的状态接过来的 `use-canvas-guide.ts`。第 2–4 关改成新形式时在 `index.ts` 登记 |
-| `levels/session/` | 会话关卡的页面骨架 `SessionWorkspace`；接线页是画布的关（页面定义里写了 `canvas`，现在是第五关）用 `SessionWiring.tsx`，“卡住了”在 `wiring-help.ts`，接错了怎么说在 `wiring-problems.ts`（四个标签：`lesson`、`kernel`、`sessions`、`delivery`；第九关多“项目”`project`和“权限”`permissions`）、任务卡、输入列表、连接。一关的页面定义写法在 `page.ts`，登记在 `pages.ts`，每关自己的文字和作品显示在 `level-05/` 到 `level-09/`。第八关的标签多一个“记忆”（`level-08/MemoryPanel.tsx`），课程页有工具设置和对照（`level-08/MemoryLesson.tsx`）。第九关的项目页在 `level-09/ProjectPanel.tsx`（文件、改动、跑测试、恢复底稿；大白话在 `level-09/project-view.ts`），权限页在 `level-09/PermissionsPanel.tsx`（平台边界、规则表、档位、预演、权限体检），确认卡在 `level-09/PermissionCard.tsx`（显示的话在 `level-09/permissions-view.ts`）。确认卡等站长回答时盖在每个标签的最上面，并切到“会话”；卡上加的“以后都允许”在这次运行结束后写进“权限”页。第九关的任务表、引导和对照在 `level-09/tasks.ts`、`progress.ts`、`CodingLesson.tsx`，从运行记录里读请求和测试的在 `level-09/records.ts`。`ContextPanel.tsx` 是上下文面板：教学窗口、压缩、撤销、试两种设置、压缩设置 |
+| `levels/session/` | 会话关卡的页面骨架 `SessionWorkspace`；接线页是画布的关（页面定义里写了 `canvas`，现在是第五关）用 `SessionWiring.tsx`，“卡住了”在 `wiring-help.ts`，接错了怎么说在 `wiring-problems.ts`（四个标签：`lesson`、`kernel`、`sessions`、`delivery`；第九关多“项目”`project`和“权限”`permissions`）、任务卡、连接。会话页拆在 `page/`：名单 `SessionList`、对话 `SessionChat`、输入框 `SessionComposer`、右边一栏 `SessionSide`、“看每次递给她什么” `RequestsDialog`、“看完了”的气泡 `LookBubble`；她在做什么、哪几条在等，在 `live-status.ts`、`waiting-rows.ts` 里算。一关的页面定义写法在 `page.ts`，登记在 `pages.ts`，每关自己的文字和作品显示在 `level-05/` 到 `level-09/`。第八关的标签多一个“记忆”（`level-08/MemoryPanel.tsx`），课程页有工具设置和对照（`level-08/MemoryLesson.tsx`）。第九关的项目页在 `level-09/ProjectPanel.tsx`（文件、改动、跑测试、恢复底稿；大白话在 `level-09/project-view.ts`），权限页在 `level-09/PermissionsPanel.tsx`（平台边界、规则表、档位、预演、权限体检），确认卡在 `level-09/PermissionCard.tsx`（显示的话在 `level-09/permissions-view.ts`）。确认卡等站长回答时盖在每个标签的最上面，并切到“会话”；卡上加的“以后都允许”在这次运行结束后写进“权限”页。第九关的任务表、引导和对照在 `level-09/tasks.ts`、`progress.ts`、`CodingLesson.tsx`，从运行记录里读请求和测试的在 `level-09/records.ts`。`ContextPanel.tsx` 是上下文面板：教学窗口、压缩、撤销、试两种设置、压缩设置 |
 | `levels/course.tsx` | `initializeCourseDraft`，由 `main.tsx` 传入。现在只在打开第五关时被调用，而它只处理第一、三关的草稿，所以实际不改任何东西 |
 | `tutorials/` | 教学页，见 [tutorials/README.md](src/tutorials/README.md) |
 | `credentials/` | 模型连接：`connection-controller.ts`（连接控制器）、`use-document-connections.ts`、`connection-metadata.ts`、`session.ts`（每个连接现在的授权状态，不含 key） |
@@ -125,7 +125,7 @@
 | `rain-night.ts` | 第六关的回放。只看这次真正收到的消息来回答，所以压缩时丢了的要求，公告里真的会漏；用量按字数模拟 |
 | `script.ts` | 回放脚本：演示里模型说的每一句话，手写。按这次请求的内容决定回什么，认不出的请求回一句固定的说明。端到端测试的假模型也用它 |
 
-- **界面上跟着变的地方**：`WorkspaceApp` 顶部的说明条和“看演示 / 退出演示”链接；第五、六关 `SessionWorkspace` 在演示里把输入框预先填好示例文字、默认打开“自动帮我发送”、“进入第 N 轮”直接换成那一轮的参考接线。会话关卡在演示里都能直接进：前一关没做过，就用它的参考方案开始（`workspace/session-start.ts`），系统提示是第三关定的那句工牌，名字跟着选的员工。
+- **界面上跟着变的地方**：`WorkspaceApp` 顶部的说明条和“看演示 / 退出演示”链接；第五、六关 `SessionWorkspace` 在演示里把输入框预先填好示例文字、默认勾上“自动补充”“自动排队”，每个任务的接线由“帮我做这一步”替做。会话关卡在演示里都能直接进：前一关没做过，就用它的参考方案开始（`workspace/session-start.ts`），系统提示是第三关定的那句工牌，名字跟着选的员工。
 - **存储**：演示的 IndexedDB 数据库和 localStorage 记录名字都以 `agent-learning-demo-` 开头，运行记录的库名里来源是 `test`。演示里不打开学习者的库。
 - **占位连接**：演示里的“key”是现场随机生成的 `demo-` 开头的文字，不是任何服务的 key。第二关起的草稿认一个存好的占位连接，打开就接上；第一关要自己点“保存并连接”。
 

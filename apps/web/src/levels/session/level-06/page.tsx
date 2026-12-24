@@ -3,9 +3,10 @@ import type { SessionArchive } from '@agent-learning/contracts';
 import { COMPACTION_TRIALS, contextManagementDefinition, keptRequirements, unreadPieces } from '../../../../../../packages/levels/src/context-management';
 import { parseRainNotice, RAIN_NOTICE_PROMPT } from '../../../../../../packages/levels/src/rain-notice';
 import type { SessionLevelPage, SessionWork } from '../page';
+import { cutAt } from '../page/chat-items';
 import { sessionOutputs } from '../presentation';
 import { GENERAL_HELP, LOOKUP, NOTICE_FORMAT, ROUND_COPY } from './copy';
-import { NoticeView } from './Notice';
+import { NoticeBody, noticeTitle, NoticeView } from './Notice';
 import { nextStep, reaction } from './progress';
 import { readLabel, runSentence } from './record';
 
@@ -20,6 +21,8 @@ export const levelSixPage: SessionLevelPage = {
   inherited: '这是你第五关通过的方案，没有带上第五关的对话。',
   format: { fromRound: 5, title: '公告的格式', summary: NOTICE_FORMAT, detail: () => RAIN_NOTICE_PROMPT },
   works: { read: readNotices, View: NoticeView },
+  chat: { formatOf: cutAt('只输出一个 JSON 对象'), work: { name: '公告', parses: raw => parseRainNotice(raw).ok }, card: { title: noticeTitle, Body: NoticeBody } },
+  side: ['context'],
   context: { compactFromRound: 2, compareRound: 3, thresholdFromRound: 4, trials: COMPACTION_TRIALS, checklist: (messages, archive) => keptRequirements(messages, archive ? unreadPieces(archive)[0] ?? null : undefined), readLabel, runSentence },
   story: { opening: 'level-06/opening', closing: 'level-06/closing', reaction },
   nextStep,

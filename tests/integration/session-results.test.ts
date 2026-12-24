@@ -63,7 +63,7 @@ describe('规则认不出的接法', () => {
     expect(wiredWell(now, ['save-tool', 'save-answer'])).toBe(true); expect(wiredWell(now, 'next')).toBe(true); expect(wiredWell(now, 'loop')).toBe(false);
     const steps = sessionGuideView(levelFiveGuide, { task: 5, looked: [], skipped: [], finished: false }, now).steps; expect(steps.find(item => item.step.id === 'wire-next')!.done).toBe(true); expect(steps.find(item => item.step.id === 'run-a')!.done).toBe(true); expect(steps.find(item => item.step.id === 'run-b')!.done).toBe(false);
     // 先跑的那次说的是接好以前的事，A 照这一轮跑成了就收起来。
-    const seen = (archives: SessionGuideNow['archives']) => sessionGuideView(levelFiveGuide, { task: 2, looked: [], skipped: [], finished: false }, { ...now, round: 2, archives, trials: { save: { runId: 'first', text: '' } } }).seen; expect(seen(page.archives())).toBeNull(); expect(seen([])).toBe('A 的对话还是空的。');
+    const seen = (archives: SessionGuideNow['archives']) => sessionGuideView(levelFiveGuide, { task: 2, looked: [], skipped: [], finished: false }, { ...now, round: 2, archives, trials: { save: { runId: 'first', text: '' } } }).seen; expect(seen(page.archives())).toBeNull(); expect(seen([])).toBe('先跑的那一次，她的回答没有存进 A。');
     const other = structuredClone(strange), edge = other.agents[0]!.flow.edges.find(item => item.from === 'got')!; edge.to = 'write'; expect(provenSteps(other, page.archives()).has('save-tool')).toBe(false);
   });
   it('碰巧没走到那条路，不算有效果：没取过资料，没有人补过话', async () => {

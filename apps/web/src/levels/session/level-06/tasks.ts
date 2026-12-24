@@ -56,7 +56,7 @@ const overflowedAt = (report: { diagnostics: readonly { code: string }[] }) => r
 /** 现在的上下文里有没有该读的下一份的地址。都读完了也算有。 */
 const knowsNext = (archive: SessionArchive, round: number) => { const next = nextPiece(round, archive); return !next || sessionContextView(archive).messages.some(message => message.content?.includes(next.url)); };
 const MAIN_HISTORY = { kind: 'messages.build', except: ['compact-messages'], port: 'history' } as const;
-/** 演示里“帮我做这一步”：在选中的会话上，用“使用示例文字”那封跑一次。 */
+/** 演示里“帮我做这一步”：在选中的会话上，用“示例文字”那封跑一次。 */
 const RUN = { does: 'run' } as const;
 
 /**
@@ -118,9 +118,9 @@ export const levelSixGuide: SessionGuidedLevel = {
       steps: [
         { id: 'new', text: '到“会话”新建一个会话', hint: '', go: 'sessions', help: { does: 'create' }, done: now => now.archives.length > 0 },
         { id: 'read-log', text: '用示例文字跑一次，让她读第一份资料', hint: '', go: 'sessions', help: RUN, done: now => { const archive = here(now); return !!archive && completedRuns(archive).length > 0 && piecesRead(archive).some(piece => piece.index === 1); } },
-        { id: 'look', text: '看看“上下文”里这一份占了多少', hint: '', hintNow: now => { const tokens = firstPieceTokens(here(now)); return tokens === null ? null : `这一份占了 ${formatTokens(tokens)}，桌子一共 ${formatTokens(TEACHING_WINDOW_TOKENS)}。`; }, go: 'sessions', look: 'context' },
+        { id: 'look', text: '看看“上下文”里这一份占了多少', hint: '', hintNow: now => { const tokens = firstPieceTokens(here(now)); return tokens === null ? null : `这一份占了 ${formatTokens(tokens)}，桌子一共 ${formatTokens(TEACHING_WINDOW_TOKENS)}。`; }, go: 'sessions', look: 'context', bubble: { at: 'parts', title: '她手里有什么，各占多少', lines: ['“工具结果”就是刚读回来的那一份。', '点开一行，能看原文。'] } },
         { id: 'again', text: '用新的示例文字再跑一次，这次不读资料', hint: '', go: 'sessions', help: RUN, done: now => { const archive = here(now); return !!archive && completedRuns(archive).length >= 2; } },
-        { id: 'browse', text: '用“上一次”“下一次”翻看，找找那一份还在不在', hint: '资料没再读，照样又递了一遍。', go: 'sessions', look: 'browse' },
+        { id: 'browse', text: '用“上一次”“下一次”翻看，找找那一份还在不在', hint: '资料没再读，照样又递了一遍。', go: 'sessions', look: 'browse', bubble: { at: 'turns', title: '再看一眼“工具结果”', lines: ['换了一次，那一份还在里面。'], needs: 'turned', first: '点“上一次”，翻到前面那次看看。' } },
       ],
     },
     {
@@ -130,13 +130,13 @@ export const levelSixGuide: SessionGuidedLevel = {
       complete: now => now.round > 2 || overflowed(now) || practisedByAll(now, 2),
       steps: [
         {
-          id: 'fill', text: '用示例文字让她顺着往下读', hint: '看“这一趟的台阶”：每读一份，涨一截。', go: 'sessions', help: RUN, done: overflowed,
+          id: 'fill', text: '用示例文字让她顺着往下读', hint: '看“最近一次运行，每次递给她多少”：每读一份，涨一截。', go: 'sessions', help: RUN, done: overflowed,
           said: '放不下了，这次运行停下，那次回答没有保存。读到的资料已经存进会话，所以再试一次还是放不下。',
           saidNow: now => { const full = fullAt(here(now)); return full ? `她${full.again ? '重读' : '读'}到第 ${full.index} 份，桌子满了，这次运行停下，那次回答没有保存。读到的资料已经存进会话，所以再试一次还是放不下。` : null; },
         },
         { id: 'retry', text: '再点一次“开始运行”，看是不是还放不下', hint: '可以跳过。', go: 'sessions', skippable: true, help: RUN, done: now => { const archive = here(now), full = overflowOf(archive); return !!full && archive!.reports.some(report => report.createdAt > full.createdAt); } },
         {
-          id: 'look', text: '看看“上下文”里谁占得最多', hint: '', go: 'sessions', look: 'context',
+          id: 'look', text: '看看“上下文”里谁占得最多', hint: '', go: 'sessions', look: 'context', bubble: { at: 'parts', title: '哪一行最多', lines: ['看右边那几个数，最大的那行就是占得最多的。'] },
           // 收尾那句照记录写的话：读到第几份满，换一个模型会不一样。
           saidNow: now => { const full = fullAt(here(now)); return full ? `${full.again ? `这个模型把十三份都摆下了，重读到第 ${full.index} 份才满` : `这个模型读了 ${full.index} 份就满了`}。换一个模型，这个数会不一样。` : null; },
         },
@@ -167,7 +167,7 @@ export const levelSixGuide: SessionGuidedLevel = {
         { id: 'undo', text: '在“上下文”里点“撤销这次压缩”', hint: '', go: 'sessions', help: { does: 'undo' }, done: now => { const archive = here(now); return compactions(archive, 'trial').length > 0 || !!archive?.context && !compactions(archive, 'manual').some(record => archive.context!.applied.includes(record.compactionId)); } },
         { id: 'trial-a', text: '在“试两种设置”里把甲试一次', hint: '', go: 'sessions', help: { does: 'try', index: 0 }, done: now => compactions(here(now), 'trial').length > 0 },
         { id: 'trial-b', text: '再把乙试一次', hint: '', go: 'sessions', help: { does: 'try', index: 1 }, done: now => new Set(compactions(here(now), 'trial').map(record => JSON.stringify(compactionOptionsOf(record)))).size >= 2 },
-        { id: 'compare', text: '比一比大小，看要求清单各丢了哪几条', hint: '甲、乙并排放着。', go: 'sessions', look: 'context' },
+        { id: 'compare', text: '比一比大小，看要求清单各丢了哪几条', hint: '甲、乙并排放着。', go: 'sessions', look: 'context', bubble: { at: 'trials', title: '哪几条丢了', lines: ['大小在上面，打叉的是摘要里没留下的。'], needs: 'both', first: '甲、乙各点一次“试一次”。' } },
         { id: 'use', text: '挑一份，点“用这份”', hint: '选了哪份，以后自动压缩也照它来。甲没留下一份的地址，读到一半收了桌子，她就接不上了。', go: 'sessions', help: { does: 'choose' }, done: now => practisedIn(now, 3, here(now)) },
       ],
     },
@@ -188,7 +188,7 @@ export const levelSixGuide: SessionGuidedLevel = {
         { id: 'wire-under', text: '没超过，照常叫她', hint: '“检查用量”的“没超过”→“LLM Call”。', go: 'kernel', wire: [{ kind: 'context.check', port: 'under' }] },
         { id: 'wire-over', text: '超过，先写便签', hint: '“检查用量”的“超过”→“LLM Call · 压缩”。', go: 'kernel', wire: [{ kind: 'context.check', port: 'over' }] },
         { id: 'wire-update', text: '便签写好，重新开工', hint: '“更新上下文”的“继续”→“循环历史 · 存入历史上下文”。', go: 'kernel', wire: [{ node: 'compact-update', port: 'next' }] },
-        { id: 'reread', text: '用示例文字让她把十三份重读一遍，核对原文', hint: '摘要里没有细节，只好把资料再查一遍。这就是压缩的代价。看“这一趟的台阶”。', go: 'sessions', help: RUN, trouble: '一直没有自动压缩？看“上下文”里离阈值还差多少，差一点就到“接线”把“自动压缩阈值”调低一些。', done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => began(archive, report.runId, RAIN_NIGHT_INPUTS.reread)); } },
+        { id: 'reread', text: '用示例文字让她把十三份重读一遍，核对原文', hint: '摘要里没有细节，只好把资料再查一遍。这就是压缩的代价。看“最近一次运行，每次递给她多少”。', go: 'sessions', help: RUN, trouble: '一直没有自动压缩？看“上下文”里离阈值还差多少，差一点就到“接线”把“自动压缩阈值”调低一些。', done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => began(archive, report.runId, RAIN_NIGHT_INPUTS.reread)); } },
         {
           id: 'compare', text: '点“对照”，看任务 2 那次', hint: '同样是顺着读：那次读到一半放不下，停了；这次快满时她自己收了桌子。', go: 'sessions', look: 'compare',
           hintNow: now => {
@@ -204,7 +204,7 @@ export const levelSixGuide: SessionGuidedLevel = {
       teach: '这次的任务用给定的原文，一个字都不能改。前面交代的要求，有的早就换成摘要了。公告的格式和评测看什么，随手查里有。',
       complete: now => now.passed && now.finished,
       steps: [
-        { id: 'notice', text: '点“使用示例文字”，不要改，开始运行', hint: '', go: 'sessions', help: { does: 'run', letter: RAIN_NOTICE_PROMPT }, done: now => ranWith(here(now), RAIN_NOTICE_PROMPT) },
+        { id: 'notice', text: '点“示例文字”，不要改，开始运行', hint: '', go: 'sessions', help: { does: 'run', letter: RAIN_NOTICE_PROMPT }, done: now => ranWith(here(now), RAIN_NOTICE_PROMPT) },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', trouble: '没通过？先看现在用的摘要里有没有那条要求，没有就换一份留得多的设置，或者在会话里再说一遍。', troubleNow: now => missingNote(here(now)), done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },
       ],

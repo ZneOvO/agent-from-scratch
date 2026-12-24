@@ -31,7 +31,7 @@ export function nextStep(progress: SessionProgress): string | null {
   // 交付没通过，多半是要求不在上下文里了：对一遍清单，少了哪条写哪条。
   const { run } = progress.state, delivered = archive.inputs.some(input => input.consumedByRunId !== null && input.text.trim() === RAIN_NIGHT_INPUTS.deliver);
   if (progress.report?.status === 'not_passed' || delivered && run?.status === 'failed') { const note = missingNote(archive); if (note) return note; }
-  return '到“会话”点“使用示例文字”，一个字都不改，点“开始运行”。';
+  return '到“会话”点“示例文字”，一个字都不改，点“开始运行”。';
 }
 
 /** 员工的反应：看最近发生的一件事。没有值得说的就不说。 */

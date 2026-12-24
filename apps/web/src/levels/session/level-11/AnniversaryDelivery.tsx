@@ -14,8 +14,6 @@ export interface AnniversaryDeliveryProps {
   blocked: string | null;
   onStart: () => void;
   onStop: () => void;
-  /** 评测说明展开过（任务 4 第 1 步“打开过”）。 */
-  onRulesOpened?: () => void;
   /** 开始按钮下面多说的一句（演示里说成绩记为 test）。 */
   note?: string;
 }
@@ -38,10 +36,10 @@ function Row({ row, set }: { row: SetRow; set: AnniversarySet }) {
   </details>;
 }
 
-export function AnniversaryDelivery({ round, sets, blocked, onStart, onStop, onRulesOpened, note }: AnniversaryDeliveryProps) {
+export function AnniversaryDelivery({ round, sets, blocked, onStart, onStop, note }: AnniversaryDeliveryProps) {
   const rows = setRows(round, sets), running = round?.status === 'running';
   return <section className="anniversary-delivery" aria-label="交付">
-    <details className="delivery-rules" open={!round || undefined} onToggle={event => { if ((event.currentTarget as HTMLDetailsElement).open) onRulesOpened?.(); }}>
+    <details className="delivery-rules" data-look="rules" open={!round || undefined}>
       <summary>评测说明（开始前看）</summary>
       <ul>{deliveryRules(rows.map(row => row.station)).map(line => <li key={line}>{line}</li>)}</ul>
     </details>

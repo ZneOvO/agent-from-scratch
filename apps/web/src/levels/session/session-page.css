@@ -38,23 +38,12 @@
 .session-center { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); }
 .session-body > .current-task-card { border-color:var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); }
 
-/* The panel's head: the four entries as tabs, and what is being looked at. */
-.session-switch { display:flex; align-items:center; justify-content:space-between; gap:12px; flex:none; padding:0 10px 0 6px; border-bottom:1px solid var(--line); }
-.session-tabs { display:flex; align-items:stretch; gap:2px; margin:0; overflow:visible; }
-.session-tabs button { position:relative; display:block; width:auto; min-width:0; height:42px; margin:0; padding:0 12px; border:0; border-radius:0; background:transparent; color:var(--ink-muted); font-size:13px; text-align:center; white-space:nowrap; }
-.session-tabs button:hover { background:transparent; color:var(--ink); }
-.session-tabs button[aria-selected=true] { color:var(--accent); font-weight:600; }
-.session-tabs button[aria-selected=true]::after { content:""; position:absolute; left:10px; right:10px; bottom:-1px; height:2px; border-radius:2px 2px 0 0; background:var(--accent); }
-.session-current-actions { display:flex; align-items:center; gap:8px; flex:none; min-width:0; font-size:12px; }
-.session-current-actions label { display:flex; align-items:center; gap:6px; min-width:0; margin:0; color:var(--ink-muted); white-space:nowrap; }
-.session-current-actions select { height:30px; min-width:0; max-width:190px; padding:0 8px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--ink); font:inherit; }
-.session-current-actions button { height:30px; padding:0 10px; font-size:12px; white-space:nowrap; }
 
 .session-tab-content { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; }
 .session-tab-content h3 { margin:0 0 8px; font-size:15px; font-weight:600; letter-spacing:0; }
 .session-tab-content h4 { margin:14px 0 6px; font-size:13px; font-weight:600; }
 .session-tab-content .actions { margin:10px 0; }
-.session-tab-content .actions button,.session-main > button,.session-detail > button { padding:5px 11px; font-size:12px; }
+.session-tab-content .actions button,.session-detail > button { padding:5px 11px; font-size:12px; }
 
 /* Lesson and delivery read as documents. */
 .session-course,.session-work { max-width:880px; margin:0; padding:18px 22px 24px; border:0; background:transparent; line-height:1.7; }
@@ -68,48 +57,11 @@
 .session-progress span { padding:4px 10px; border-radius:999px; background:var(--bg-inset); font-size:12px; }
 .session-work > section { margin:16px 0; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); }
 
-/* Sessions: the list of independent sessions beside the selected one. */
-.session-stage { display:grid; grid-template-columns:200px minmax(0,1fr); min-height:100%; }
-.session-list { align-self:stretch; padding:12px 8px; border:0; border-right:1px solid var(--line-soft); border-radius:0; background:var(--bg-subtle); }
-.session-list h3 { margin:2px 8px 8px; color:var(--ink-muted); font-size:12px; font-weight:600; }
-.session-list button { --press:.985; display:block; width:100%; margin:2px 0; padding:7px 10px; border:0; border-radius:7px; background:transparent; font-size:13px; text-align:left; }
-.session-list button:hover:enabled { background:var(--bg-hover); }
-.session-list button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent-ink); font-weight:600; }
-.session-list button small { font-size:11px; font-weight:400; }
-.session-list button:last-child { margin-top:10px; border:1px dashed var(--line-strong); color:var(--accent); font-weight:600; text-align:center; }
-.session-main { min-width:0; padding:14px 18px 20px; }
-.session-main > .empty { padding:48px 16px; color:var(--ink-muted); text-align:center; }
-.session-main > .empty h3 { color:var(--ink); }
-.session-main > .session-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-.session-main > .session-toolbar h3 { margin:0; font-size:16px; }
-.session-main > .session-toolbar .actions { flex:none; margin:0; }
-.session-main > p { margin:6px 0; color:var(--ink-muted); font-size:12px; }
-.session-main > p[role=alert] { padding:7px 12px; border-radius:var(--radius-md); background:var(--warning-soft); color:var(--warning-ink); }
-.session-main > label { display:flex; align-items:flex-start; gap:8px; margin:10px 0; font-size:12px; }
-.session-chat { max-height:340px; margin:10px 0; padding:2px 14px; overflow:auto; border:1px solid var(--line-soft); border-radius:var(--radius-lg); background:var(--bg-subtle); }
-.session-chat > p { margin:12px 0; color:var(--ink-muted); }
-.session-chat article { padding:10px 0; border-bottom:1px solid var(--line-soft); white-space:pre-wrap; overflow-wrap:anywhere; }
-.session-chat article:last-child { border-bottom:0; }
-.session-chat article > strong { display:block; margin-bottom:2px; color:var(--ink-muted); font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; }
-.session-chat article[data-role=user] > strong { color:var(--tone-data-ink); }
-.session-chat article[data-role=assistant] > strong { color:var(--tone-control-ink); }
-.session-chat article[data-role=tool] > strong { color:var(--tone-tool-ink); }
 .session-detail { margin:10px 0; padding:12px 14px; border:1px solid var(--line-soft); border-radius:var(--radius-lg); background:var(--bg-surface); }
 .session-detail > summary { margin:0; }
 .session-detail[open] > summary { margin-bottom:10px; }
-.session-inputs { display:grid; gap:10px; }
-.session-inputs .field { margin:0 0 8px; font-weight:600; }
-.session-inputs textarea { width:100%; min-height:88px; margin-top:6px; font-weight:400; }
-.session-inputs small { margin-left:10px; }
-.session-inputs .field + button + button { margin-left:8px; }
-.session-failure button { margin-left:10px; }
-.session-pending { margin:8px 0; padding:10px 12px; border:1px solid var(--line-soft); border-radius:var(--radius-lg); background:var(--bg-subtle); }
-.session-pending > p { margin:0 0 4px; white-space:pre-wrap; }
-.session-pending textarea { margin:8px 0; }
-.session-pending[data-acceptance=pending],.session-pending[data-acceptance=paused] { border-color:var(--warning-soft); background:var(--warning-soft); }
 .session-readonly { margin:10px 12px; padding:8px 12px; border-radius:var(--radius-md); background:var(--warning-soft); color:var(--warning-ink); }
 .session-topic-label { color:var(--ink); font-weight:600; }
-.captured-request article { padding:8px 0; border-bottom:1px solid var(--line-soft); }
 
 /* Works: each paper is a card; the preferred one is marked. */
 .session-artifact { margin:14px 0; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); }
@@ -153,23 +105,11 @@
 
 @media (max-width:1100px) {
   .session-body { grid-template-columns:minmax(0,1fr) 264px; gap:8px; }
-  .session-stage { grid-template-columns:150px minmax(0,1fr); }
-  .session-tabs button { padding:0 9px; }
-  .session-current-actions { gap:6px; }
-  .session-current-actions select { max-width:130px; }
 }
 @media (max-width:720px) {
   .session-body { grid-template-columns:minmax(0,1fr); overflow:auto; padding:8px; }
-  .session-switch { flex-wrap:wrap; padding-bottom:6px; }
-  .session-current-actions { flex:1 1 auto; flex-wrap:wrap; }
-  .session-stage { grid-template-columns:minmax(0,1fr); }
-  .session-list { display:flex; flex-wrap:wrap; gap:6px; border-right:0; border-bottom:1px solid var(--line-soft); }
-  .session-list h3 { width:100%; margin:0; }
-  .session-list button { flex:1; width:auto; min-width:120px; }
 }
 
-/* 运行为什么停下，写在对话下面。 */
-.session-failure { margin:10px 0; padding:8px 12px; border-radius:var(--radius-md); background:var(--warning-soft); color:var(--warning-ink); font-size:13px; }
 
 /* Printing one paper: only the selected work, questions first, answers on a new page. */
 @media print {

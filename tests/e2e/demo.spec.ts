@@ -214,11 +214,13 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
  * “看一看”的步骤，页面开着那一页时会自己打勾、直接跳过去，所以停下看的是那一步到没到，不是现在是不是它。
  * 先跑的那一次也替做，不跳过。每点一次都等这一步打勾、换到下一步：按了没反应，就是替做坏了。
  * “对照”的一步替做时打开对照窗口，第十关看意见簿、看回放也各开一个窗口：看过就关上，不然它挡着后面的按钮。
+ * 要看的步骤得点两下：先翻到那一页、指给您看，再替您点“看完了”。所以点过以后按钮又能按、过一会儿还没换到下一步，就再点一次。
  */
 async function helpThrough(page: Page, stop?: string) {
   const guide = page.locator('.session-guide'), announce = guide.locator('.guide-announce'), helper = guide.getByRole('button', { name: '帮我做这一步' });
   const target = stop ? guide.locator('.guide-steps > li').filter({ hasText: stop }) : null, view = page.locator('dialog.session-dialog[open]').first();
-  for (let clicks = 0; clicks < 30; clicks++) {
+  let same = 0, last = '';
+  for (let clicks = 0; clicks < 60; clicks++) {
     const said = (await announce.textContent()) ?? '';
     if (said.includes('这个任务做完了') || (target && await target.count() && await target.first().getAttribute('data-state') !== 'later')) return;
     // 上一次运行可能还没跑完。跑完了这一步会自己打勾，有的任务连带整个做完，按钮就没了：换了一句就从头再看。
@@ -226,11 +228,12 @@ async function helpThrough(page: Page, stop?: string) {
     const moved = async () => (await announce.textContent()) !== said, ready = guide.getByRole('button', { name: '帮我做这一步', disabled: false });
     await expect.poll(async () => await moved() || await ready.count() > 0, { message: `这一步没有能按的“帮我做这一步”：${said}`, timeout: 120_000 }).toBe(true);
     if (await moved()) continue;
+    same = said === last ? same + 1 : 0; last = said; expect(same, `点了“帮我做这一步”，这一步没做完：${said}`).toBeLessThan(4);
     await helper.click();
-    await expect(announce, `点了“帮我做这一步”，这一步没做完：${said}`).not.toHaveText(said, { timeout: 120_000 });
+    let still = 0; await expect.poll(async () => { if (await moved() || await view.isVisible()) return true; still = await ready.count() > 0 ? still + 1 : 0; return still >= 8; }, { message: `点了“帮我做这一步”，一直没有反应：${said}`, timeout: 120_000, intervals: [100] }).toBe(true);
     if (await view.isVisible()) { const title = (await view.locator('h2').textContent())!; await view.getByRole('button', { name: '关闭' }).click(); await expect(page.getByRole('dialog', { name: title, exact: true })).toHaveCount(0); }
   }
-  throw new Error('一个任务点了 30 次“帮我做这一步”还没做完');
+  throw new Error('一个任务点了 60 次“帮我做这一步”还没做完');
 }
 /** 会话关进下一个任务。上一件事排着的下一任务可能还在自动跑，跑完按钮才能按。 */
 async function nextSessionTask(page: Page, title: string) {
@@ -254,7 +257,7 @@ test('第五关演示：一路点“帮我做这一步”走完六个任务，A�
   await expect(page.getByRole('tab', { name: '课程', exact: true })).toHaveCount(0);
   // 任务 1：建 A、B 两个会话，各存一条输入，不运行。
   await helpThrough(page);
-  await expect(page.locator('.session-list').getByRole('button', { name: /^[AB] / })).toHaveCount(2);
+  await expect(page.getByRole('navigation', { name: '会话名单' }).getByRole('button', { name: /^[AB] / })).toHaveCount(2);
   // 任务 2–5：先照旧在 A 上跑一次，一组一组接上新组件，A、B 各再跑一次。
   for (const title of ['记进登记簿', '接着上次办', '客人补一句', '再排一件']) { await nextSessionTask(page, title); await helpThrough(page); }
   // B 排着的自测卷还会自动跑一会儿，跑完才能进交付。
@@ -284,8 +287,9 @@ test('第六关演示：不用先过第五关，一路点“帮我做这一步�
   await next('写便签'); await helpThrough(page, '用新的示例文字接着干'); await expect(context).toContainText('已整理：约'); await helpThrough(page);
   // 取舍：撤销，甲、乙各试一次，挑要求一条没丢的那份。
   await next('取舍'); await helpThrough(page, '比一比大小');
-  for (const name of ['甲：尽量短', '乙：尽量稳']) await expect(context.getByRole('region', { name }).getByRole('button', { name: '用这份' })).toBeVisible();
-  await helpThrough(page); await expect(button(page, '正在用这份')).toBeVisible();
+  await context.getByRole('button', { name: '试两种设置' }).click(); const trials = page.getByRole('dialog', { name: '试两种设置' });
+  for (const name of ['甲：尽量短', '乙：尽量稳']) await expect(trials.getByRole('region', { name }).getByRole('button', { name: '用这份' })).toBeVisible();
+  await trials.getByRole('button', { name: '关闭' }).click(); await helpThrough(page); await context.getByRole('button', { name: '试两种设置' }).click(); await expect(button(page, '正在用这份')).toBeVisible(); await trials.getByRole('button', { name: '关闭' }).click();
   // 自动压缩：把检查用量接到每次叫模型之前；重读十三份，读到快满她自己收一次桌子，接着读完。
   await next('自动压缩'); await helpThrough(page, '点“对照”，看任务 2 那次'); await expect(context).toContainText('收桌子：约');
   await helpThrough(page); await expect(context).toContainText('不用收桌子');

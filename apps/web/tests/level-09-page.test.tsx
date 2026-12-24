@@ -91,8 +91,9 @@ describe('第九关的页面', () => {
     const step = shown.steps.find(item => item.step.id === 'run')!;
     expect(step.done).toBe(true);
     expect(step.said).toBe('她这次读了 1 个文件：src/dispatch.py；跑了 1 次测试，最后一次 6 条测试，过了 5 条，没过 1 条。程序一个字没动：这三样只能看。');
-    // 和第 5–8 关一样：跑过就算这个任务做完，“对照”那步跟着打勾，可以不点。
-    expect(shown.complete).toBe(true); expect(shown.at).toBe(-1);
+    // 看过才打勾：跑过了还差“和导入那次比一比”，点开“对照”看完，任务才算做完。
+    expect(shown.complete).toBe(false); expect(shown.steps[shown.at]!.step.id).toBe('compare');
+    expect(sessionGuideView(levelNineGuide, { task: 2, looked: ['compare'], skipped: [], finished: false }, { ...now, looked: ['compare'] })).toMatchObject({ complete: true, at: -1 });
 
     render(<CodingCompareExtra now={now} run={ref} />);
     const text = document.body.textContent!;

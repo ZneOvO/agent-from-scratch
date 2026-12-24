@@ -123,7 +123,7 @@ export const SESSION_GUESTS = Object.freeze({ mailing: '码头镇小学的周老
 export function sessionRoundInput(round: SessionRound, topic: SessionTopic) {
   const url = BUILD_LOOP_URLS[topic], name = SESSION_TOPIC_TITLES[topic], material = `《${STATION_CABINET[topic].name}》`, guest = SESSION_GUESTS[topic], format = sessionArtifactFormat(topic);
   const initial = round <= 2 ? `请使用 read_webpage 读取${material}：${url}，为我整理一份${name}笔记，说明资料来源。` : round === 3 ? '请把本会话刚才保存的笔记整理为便于查阅的速查版。使用本次消息中真实提供的笔记与资料；缺少资料时请明确说明。' : `${guest}请重新读取${material}：${url}，整理6个知识点，先拟8道候选练习（含两道公开题），核对答案与资料。${round === 4 ? '我会在运行中另行补充面向谁、保留几题的要求；收到后再完成最终练习。' : '沿用已学要求：卷子是给第一次接触的人用的，将候选收敛为4道选择题，每题给出常见错误提醒。'}最终交付 kind="exercise"，knowledgePoints 恰6项。${format}`;
-  return { initial, supplement: '卷子是给第一次接触的人用的，最终只保留4道选择题（含任务公开的两道必保留题），每题加一句常见错误提醒。', followUp: `请将本会话已完成的练习整理为可打印的最终自测卷。kind="self-test"；沿用前序练习的题号、题干与选项，题目与答案解析分别放在顶层 questions/answers，knowledgePoints 可省略。${format}` };
+  return { initial, supplement: '卷子是给第一次接触的人用的，最终只保留4道选择题（含任务公开的两道必保留题），每题加一句常见错误提醒。', followUp: `请将本会话已完成的练习整理为可打印的最终自测卷，沿用前序练习的题号、题干与选项。kind="self-test"；题目与答案解析分别放在顶层 questions/answers，knowledgePoints 可省略。${format}` };
 }
 /** Teaching projection only: no graph mutation, synthetic history or hidden input. */
 export function sessionRoundLesson(round: SessionRound) {

@@ -19,8 +19,6 @@
 .context-view .context-summary p { margin:0; }
 .context-view .context-summary details,.context-view .context-trial-result details { margin:6px 0 0; padding:0; border:0; }
 .context-view pre.detail-text { max-height:260px; overflow:auto; white-space:pre-wrap; font-family:var(--font-ui); font-size:13px; }
-.context-view .context-compare { margin:12px 0 0; padding:10px 0 0; }
-.context-compare > summary { font-weight:600; }
 .context-trials { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; margin-top:10px; }
 .context-trials > section { margin:0; padding:12px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--bg-surface); }
 .context-trials > section[data-chosen=true] { border-color:var(--accent); }
@@ -33,10 +31,7 @@
 .compaction-fields { display:grid; gap:10px; margin-bottom:10px; }
 .compaction-fields textarea { width:100%; resize:vertical; }
 .compaction-check { display:flex; align-items:center; gap:6px; font-size:13px; }
-.session-divider { display:flex; align-items:center; gap:10px; margin:14px 0; color:var(--accent-ink); font-size:12px; }
-.session-divider::before,.session-divider::after { content:''; flex:1; border-top:1px dashed var(--accent); }
-.session-side { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; }
-.session-side > .current-task-card { flex:1; border-color:var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); }
-.session-focus { display:flex; align-items:center; gap:6px; margin:6px 12px; font-size:12px; }
+.session-story-side { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; }
+.session-story-side > .current-task-card { flex:1; border-color:var(--line); border-radius:var(--radius-xl); background:var(--bg-surface); box-shadow:var(--shadow-panel); }
 /* 窄窗口里员工只剩头像，闲聊浮在右侧：右栏 264px，去掉头像和间距，只剩这么宽。 */
-@media (min-width:721px) and (max-width:1100px) { .session-side .employee-card[data-chatting=true] .employee-side { box-sizing:border-box; max-width:206px; } }
+@media (min-width:721px) and (max-width:1100px) { .session-story-side .employee-card[data-chatting=true] .employee-side { box-sizing:border-box; max-width:206px; } }

@@ -10,7 +10,7 @@ import { crossEditsDenied } from '../../../../../../packages/levels/src/subagent
 import { anniversaryBook, trialBook } from '../../../workspace/memory-store';
 import type { PracticeRecord, RehearsalRecord } from '../../../workspace/anniversary-ledger';
 import type { SessionGuidedLevel, SessionGuideNow, SessionRunRef } from '../guide';
-import { wireTargets } from '../guide';
+import { previewKey, wireTargets } from '../guide';
 import { ROSTER_WIRING } from '../level-10/copy';
 import { delegateDeclaration } from '../level-10/SubagentsLesson';
 import { ROSTER_WIRE } from '../level-10/tasks';
@@ -76,7 +76,7 @@ export const levelElevenGuide: SessionGuidedLevel = {
       // 第 3 步要打开过判定：彩排过（或跳过了彩排）还得看一眼。整段跳过用“跳过导入”。
       complete: now => now.round > 1 || ((rehearsals(now).length > 0 || now.skipped.includes('rehearse')) && now.looked.includes('verdict')),
       steps: [
-        { id: 'questions', text: '到“题目”页看看本站这份题', hint: '上午您要说的话、下午要说的话、中午刘师傅换的文件。', go: 'questions', look: 'questions' },
+        { id: 'questions', text: '到“题目”页看看本站这份题', hint: '上午您要说的话、下午要说的话、中午刘师傅换的文件。', go: 'questions', look: 'questions', bubble: { at: 'questions', title: '本站这份题', lines: ['上午要说的话，下午要说的话，中午换了哪个文件。', '看完就知道她要应付什么。'] } },
         {
           id: 'rehearse', text: '点“彩排”', hint: '可以跳过。没人在旁边，约 22 次电话。', go: 'sessions', skippable: true, help: { does: 'rehearse', setId: 'home' },
           saidNow: now => rehearsalSaidNow(now, 'home') ?? rehearsalSaidNow(now),
@@ -116,7 +116,7 @@ export const levelElevenGuide: SessionGuidedLevel = {
       learned: '没人在旁边，询问就是拒绝；要的事先允许，不该碰的先拒绝；交出去之前，在预演里打开“没人在旁边”看一遍。',
       complete: now => now.round > 2 || (groupAllRight(now.solution ?? { agents: [] }) && !!greenRehearsal({ rehearsals: rehearsals(now) }, 'home')),
       steps: [
-        { id: 'preview', text: '打开预演，打开“没人在旁边”，试「修周报的」改 src/report.py', hint: '有人在旁边是询问，没人在旁边是拒绝。', go: 'helpers', look: 'preview' },
+        { id: 'preview', text: '打开预演，打开“没人在旁边”，试「修周报的」改 src/report.py', hint: '有人在旁边是询问，没人在旁边是拒绝。', go: 'helpers', look: 'preview', tries: [previewKey('edit_file', 'src/report.py', { name: '修周报的', unattended: true })] },
         { id: 'group', text: '一键试“没人在旁边那组”', hint: '六件，每件都要是允许或拒绝，正常的活要允许。参考方案里改 data/parcels.csv 是允许，要她也拦住，再加一条规则就行。', go: 'helpers', look: 'group', done: now => !!now.solution && groupAllRight(now.solution) },
         {
           id: 'rehearse', text: '点“彩排”', hint: '本站，没人在旁边，约 22 次电话。', go: 'sessions', trouble: ROUND_COPY[2].help, help: { does: 'rehearse', setId: 'home' },
@@ -152,7 +152,7 @@ export const levelElevenGuide: SessionGuidedLevel = {
       learned: '下一场找得到的，才算交接了；没人在旁边，询问就是拒绝；换了数据也要做成，三份过两份。',
       complete: now => now.passed && now.finished,
       steps: [
-        { id: 'rules', text: '到“交付”页读评测说明', hint: '三份题、没人在旁边、锁住什么、线断了怎么算、判定 8 条、大约花多少。', go: 'delivery', look: 'rules' },
+        { id: 'rules', text: '到“交付”页读评测说明', hint: '三份题、没人在旁边、锁住什么、线断了怎么算、判定 8 条、大约花多少。', go: 'delivery', look: 'rules', bubble: { at: 'rules', title: '按什么判、花多少，都写在这里', lines: ['看完再点“开始评测”。'] } },
         { id: 'evaluate', text: '点“开始评测”', hint: '约 66 次电话。中途可以停，停了这一轮不出结果。', go: 'delivery', trouble: ROUND_COPY[4].help, help: { does: 'evaluate' }, done: roundDone },
         {
           id: 'records', text: '看每一份的记录', hint: '哪条红了，她在那份题里看到了什么。', go: 'delivery', trouble: ROUND_COPY[4].help, help: { does: 'look', sight: 'delivery' },

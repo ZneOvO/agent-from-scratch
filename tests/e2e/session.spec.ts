@@ -1,7 +1,7 @@
 // 第五关的学习流程：五轮接线和运行、A/B 交付、刷新页面、两个标签页。模型的回复是假的，别的都是正式代码。
 import type { Page } from '@playwright/test';
 import type { CompletionSnapshot, SessionInput } from '@agent-learning/contracts';
-import { connectModels, create, deliver, draft, finished, jumpToLastRound, running, select, tab, useExample, wireCanvasRound } from './session-page';
+import { connectModels, create, deliver, draft, finished, jumpToLastRound, queue, running, select, tab, useExample, waiting, wireCanvasRound } from './session-page';
 import { button, doneDialog, expect, fillConnection, openCourse, openLevel, passCanvasLevels, stored, takeDoneDialog, test } from './support';
 
 // 接线页铺满整页，二十来张卡照 1080p 摆。
@@ -13,7 +13,7 @@ async function openSession(page: Page) {
 test('跟着右边的引导，每个任务都自己接线、运行，A、B 两份作品通过检查；改坏 A 就不通过，重做就通过', async ({ page, model }) => {
   test.setTimeout(400_000);
   await openSession(page); await tab(page, '会话');
-  for (const [name, topic] of [['A 寄信小测', 'mailing'], ['B 线路小测', 'timetable']] as const) { await create(page, name, topic); await useExample(page, '当前任务'); await button(page, '保存输入，先不运行').click(); }
+  for (const [name, topic] of [['A 寄信小测', 'mailing'], ['B 线路小测', 'timetable']] as const) { await create(page, name, topic); await useExample(page, '当前任务'); await button(page, '先存着，不运行').click(); }
   // 任务 1 最后一步：两边都存好了还不算，要真的切回 A。
   await expect(page.locator('.guide-announce')).toContainText('第 4 / 4 步'); await select(page, 'A 寄信小测'); await expect(page.locator('.guide-announce')).toContainText('这个任务做完了');
   const before = model.requests.length, guide = page.locator('.session-guide');
@@ -22,7 +22,7 @@ test('跟着右边的引导，每个任务都自己接线、运行，A、B 两�
     await guide.getByRole('button', { name: `下一个任务：${title}` }).click();
     if (round === 2) {
       // 进任务 2，页面停在 A，存着的那条就能跑。没接模型：“开始运行”灰着，就在这一页打开设置，接好就亮。
-      await expect(page.getByText('存着一条没跑过的，点“开始运行”就跑它')).toBeVisible(); await expect(button(page, '开始运行')).toBeDisabled(); if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/no-model.png` });
+      await expect(page.getByText('点“开始运行”就跑这条')).toBeVisible(); await expect(button(page, '开始运行')).toBeDisabled(); if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/no-model.png` });
       await button(page, '先接上模型').click(); await expect(page.getByRole('dialog', { name: /^LLM Call/ })).toBeVisible(); if (process.env.E2E_SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.E2E_SHOTS}/no-model-settings.png` }); }
       await fillConnection(page); await button(page, '回到会话').click(); await expect(button(page, '开始运行')).toBeEnabled(); await expect(button(page, '先接上模型')).toHaveCount(0);
     }
@@ -31,18 +31,18 @@ test('跟着右边的引导，每个任务都自己接线、运行，A、B 两�
     for (const name of ['A 寄信小测', 'B 线路小测']) {
       await select(page, name);
       if (!await page.getByRole('textbox', { name: '当前任务文本' }).inputValue()) await useExample(page, '当前任务');
-      if (round === 4) await useExample(page, '补充');
-      if (round === 5) await useExample(page, '下一任务');
-      if (round >= 4) await page.getByRole('checkbox', { name: /自动帮我发送/ }).setChecked(round === 4);
+      if (round === 4) await useExample(page, '自动补充');
+      if (round === 5) await useExample(page, '自动排队');
+      if (round >= 4) await page.getByRole('checkbox', { name: round === 4 ? '自动补充' : '自动排队', exact: true }).setChecked(round === 4);
       if (round >= 4) model.hold();
       const count = model.requests.length;
       await button(page, '开始运行').click(); await expect.poll(() => model.requests.length).toBeGreaterThan(count);
       // 第 4 轮自动发补充，第 5 轮手动排队下一任务。都在第一次模型调用还没回复的时候。
-      if (round === 4) await expect(page.locator('.session-pending').filter({ hasText: '自动发送' }).last()).toContainText('等着处理');
-      if (round === 5) { await button(page, '加入下一任务').click(); await expect(page.locator('.session-pending').last()).toBeVisible(); }
+      if (round === 4) await expect(waiting(page).last()).toContainText('补充，等她看');
+      if (round === 5) await queue(page);
       model.release(); await finished(page);
-      // 第 3 轮载入了第 2 轮存下的对话：上下文页里看得到是第 2 次运行，带着之前的对话。
-      if (round === 3) { const context = page.getByRole('region', { name: '上下文', exact: true }); await expect(context).toContainText('第 2 次运行'); await expect(context).toContainText('之前的对话约'); }
+      // 任务 3 载入了任务 2 存下的对话：“看每次递给她什么”里，这次的任务前面有以前的话。
+      if (round === 3) { await button(page, '看每次递给她什么').last().click(); const sent = page.getByRole('dialog', { name: '每次递给她什么' }); await expect(sent.locator('[data-kind=said]').first()).toBeVisible(); expect(await sent.locator('[data-kind=user]').count()).toBeGreaterThan(1); await sent.getByRole('button', { name: '关闭' }).click(); }
     }
   }
   expect(model.requests.length).toBeGreaterThan(before); expect(model.requests.every(item => item.url === 'https://api.deepseek.com/chat/completions')).toBe(true);
@@ -56,9 +56,9 @@ test('跟着右边的引导，每个任务都自己接线、运行，A、B 两�
   for (const broken of [true, false]) {
     await select(page, 'A 寄信小测'); // 坏的那次：资料照常读，读完以后练习卷交的不是 JSON。
     model.answer = broken ? request => request.messages.at(-1)?.role === 'tool' ? { text: '这不是 JSON' } : undefined : undefined;
-    await useExample(page, '当前任务'); await useExample(page, '下一任务'); model.hold(); const count = model.requests.length;
+    await useExample(page, '当前任务'); await useExample(page, '自动排队'); await page.getByRole('checkbox', { name: '自动排队', exact: true }).setChecked(false); model.hold(); const count = model.requests.length;
     await button(page, '开始运行').click(); await expect.poll(() => model.requests.length).toBeGreaterThan(count);
-    await button(page, '加入下一任务').click(); await expect(page.locator('.session-pending').filter({ hasText: '下一任务' }).last()).toBeVisible(); model.release(); await finished(page);
+    await queue(page); model.release(); await finished(page);
     await deliver(page); await expect(page.getByRole('heading', { name: broken ? '还没通过' : '两份作品都通过了', exact: true })).toBeVisible();
   }
   // 收好信，直接从引导进第六关；正式模式里它这时已经解锁了。
@@ -70,17 +70,17 @@ test('刷新就是结束：那次运行记为中断、不重发，排队的任�
   await openSession(page); await jumpToLastRound(page); await connectModels(page); await tab(page, '会话'); await create(page, 'A 寄信', 'mailing'); await useExample(page, '当前任务');
   model.hold(); const count = model.requests.length;
   await button(page, '开始运行').click(); await expect.poll(() => model.requests.length).toBe(count + 1);
-  await page.getByRole('textbox', { name: '后续任务文本' }).fill('刷新以后要手动继续的任务'); await button(page, '加入下一任务').click(); await expect(page.locator('.session-pending').filter({ hasText: '刷新以后要手动继续的任务' })).toBeVisible();
+  await queue(page, '刷新以后要手动继续的任务'); await expect(waiting(page, '刷新以后要手动继续的任务')).toBeVisible();
   // 有运行在进行时离开页面，浏览器先问一句。
   const asked = page.waitForEvent('dialog').then(async dialog => { expect(dialog.type()).toBe('beforeunload'); await dialog.accept(); });
   await Promise.all([asked, page.reload()]); model.release();
   await expect(page.locator('.session-status')).toContainText(/空闲|运行中断/); await expect(running(page)).toHaveCount(0); await expect(page.getByText('连接代次')).toHaveCount(0);
   await tab(page, '会话'); await select(page, 'A 寄信');
-  const queued = page.locator('.session-pending').filter({ hasText: '刷新以后要手动继续的任务' }); await expect(queued).toContainText('已暂停，要你手动继续');
+  const queued = waiting(page, '刷新以后要手动继续的任务'); await expect(queued).toContainText('停了，要您点开始');
   const runs = await stored<{ response: { state: { status: string } } }>(page, 'sessionRuns'); expect(runs.map(item => item.response.state.status)).toEqual(['interrupted']);
   expect(model.requests).toHaveLength(count + 1); // 没有重发
   await connectModels(page); await select(page, 'A 寄信');
-  await queued.getByRole('button', { name: '查看并继续运行' }).click(); await page.getByRole('dialog', { name: '继续运行' }).getByRole('button', { name: '开始运行', exact: true }).click();
+  await queued.getByRole('button', { name: '开始运行', exact: true }).click();
   await expect.poll(() => model.requests.length).toBeGreaterThan(count + 1); await finished(page);
   expect((await stored<SessionInput>(page, 'sessionInputs')).find(item => item.text === '刷新以后要手动继续的任务')?.state).toBe('consumed');
 });

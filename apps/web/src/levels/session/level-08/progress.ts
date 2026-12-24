@@ -37,7 +37,7 @@ export function nextStep(progress: SessionProgress): string | null {
   const changed = archives.some(item => completedRuns(item).some(({ report }) => usedInput(item, report.runId, MEMORY_INPUTS.change)));
   if (!changed && !archive.reports.length) return '用示例文字运行一次，把站长改的两条改好。也可以到“记忆”页自己改。';
   if (archive.reports.length && !archive.reports.some(report => onlyRun(archive, report.runId) && usedInput(archive, report.runId, MEMORY_PROMPT))) return '新建一个会话，用给定的原文给李阿姨回信。';
-  return '到“会话”点“使用示例文字”，一个字都不改，点“开始运行”。';
+  return '到“会话”点“示例文字”，一个字都不改，点“开始运行”。';
 }
 
 /** 员工的反应：看最近发生的一件事。没有值得说的就不说。 */

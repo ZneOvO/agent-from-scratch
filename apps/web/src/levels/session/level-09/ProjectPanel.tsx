@@ -24,7 +24,7 @@ function TestResult({ view, label }: { view: TestView; label?: string }) {
   </div>;
 }
 
-function Changes({ changes, draftName }: { changes: FileChange[]; draftName: string }) {
+export function Changes({ changes, draftName }: { changes: FileChange[]; draftName: string }) {
   if (!changes.length) return <p className="project-note">和{draftName}一样，还没改过。</p>;
   return <>{changes.map(change => <article key={change.path} className="project-change" data-path={change.path}>
     <h4><code>{change.path}</code></h4>
@@ -129,11 +129,11 @@ export function ProjectPanel({ store, workspaceId, locked, draft, runTests, refr
       {tested.original ? <div className="project-tests-pair"><TestResult view={tested.current} label="现在的测试" /><TestResult view={tested.original} label="底稿里的原测试" /></div> : <TestResult view={tested.current} />}
     </section>}
     <div className="project-tabs" role="tablist" aria-label="项目">
-      <button type="button" role="tab" aria-selected={view === 'files'} onClick={() => setView('files')}>文件</button>
-      <button type="button" role="tab" aria-selected={view === 'changes'} onClick={() => setView('changes')}>改动（{changes.length}）</button>
+      <button type="button" role="tab" aria-selected={view === 'files'} data-look-open="files" onClick={() => setView('files')}>文件</button>
+      <button type="button" role="tab" aria-selected={view === 'changes'} data-look-open="changes" onClick={() => setView('changes')}>改动（{changes.length}）</button>
       {copies && <button type="button" role="tab" aria-selected={view === 'copies'} onClick={() => setView('copies')}>副本和合并（{copies.count}）</button>}
     </div>
-    {state && <div role="tabpanel" className="project-view">
+    {state && <div role="tabpanel" className="project-view" {...(view === 'copies' ? {} : { 'data-look': view })}>
       {view === 'files' ? <Files files={state.files} selected={shown} onSelect={setSelected} /> : view === 'copies' && copies ? copies.view : <Changes changes={changes} draftName={draftName} />}
     </div>}
     {stage?.below}

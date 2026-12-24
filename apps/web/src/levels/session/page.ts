@@ -17,6 +17,7 @@ import type { SessionControlState } from '../../local-backend/session-control';
 import type { ReactionKey, SceneKey } from '../../story';
 import type { Trial } from '../guide/trials';
 import type { SessionGuideNow, SessionPage, SessionRunRef, SessionSight } from './guide';
+import type { ChatRules } from './page/chat-items';
 import type { SessionOutput } from './presentation';
 
 /** 一轮的名字和要做的事。有任务表、接线页是画布的关（第五关）只写这几样，别的都在引导里。 */
@@ -61,9 +62,9 @@ export interface ContextLesson {
   readonly trials: readonly { readonly title: string; readonly options: CompactionOptions }[];
   /** archive 给了，就连“下一份资料的地址”一起核对（只有一份一份接着读的关卡才有这一条）。 */
   checklist(messages: readonly Message[], archive?: SessionArchive): { label: string; kept: boolean }[];
-  /** “这一趟的台阶”上，一个网页地址写成什么（例如《值班日志（二）》）。不认识就不写。 */
+  /** “最近一次运行，每次递给她多少”里，一个网页地址写成什么（例如《值班日志（二）》）。不认识就不写。 */
   readLabel?(url: string): string | null;
-  /** 台阶下面照记录写的那一句话。没什么可说就是 null。 */
+  /** 那几行底下照记录写的那一句话。没什么可说就是 null。 */
   runSentence?(archive: SessionArchive, steps: readonly RunStep[]): string | null;
 }
 /** 用 Skill 的关卡才有：多一个“Skill”页，设置里从哪一轮起加 read_skill，第几轮的课程页放对照表。 */
@@ -93,14 +94,14 @@ export interface ProjectLesson {
 }
 /**
  * 有帮手的关卡才有（第十关）：从哪一轮起多一个“帮手”页，帮手页“填入示例”每个任务给哪几张卡（任务从 1 数，导入也算）。
- * 会话页的时间线、次数条、各人工作台和派活单都跟着它出来。
+ * 会话页右边的“帮手”（时间线、次数条、各人的上下文）和对话里的派活单都跟着它出来。
  */
 export interface HelperLesson {
   readonly fromRound: number;
   readonly examples: readonly (readonly HelperCard[])[];
 }
 /**
- * 引导里“看”的一步打开的窗口（第十关：三本意见簿、冲突回放）。步骤上多一个按钮，点了打开，打开就算看过；
+ * 引导里“看”的一步打开的窗口（第十关：三本意见簿、冲突回放）。步骤上多一个按钮，点了打开，关上才算看过；
  * “对照”的 beforeView 也拿它放在左栏。只读，不发请求。
  */
 export interface SessionView {
@@ -138,13 +139,18 @@ export interface AnniversaryHost {
   /** 交付通过（真的模型跑的）：写正式记录、存通关。 */
   passed(round: AnniversaryRound): Promise<void>;
 }
-/** 第十一关才有：题目页、会话页上方、项目页的三个样子、接线页的写死检查、帮手页“没人在旁边那组”、交付页。 */
+/** 第十一关才有：题目页、会话页的顶上一行和判定、项目页的三个样子、接线页的写死检查、帮手页“没人在旁边那组”、交付页。 */
 export interface AnniversaryLesson {
   board(services: WorkspaceServices, workspaceId: string): AnniversaryBoard;
   /** 项目页看哪一格：练习那份。 */
   projectKey(workspaceId: string): string;
   readonly Questions: ComponentType<{ host: AnniversaryHost }>;
-  readonly Sessions: ComponentType<{ host: AnniversaryHost }>;
+  /** 会话页对话顶上那一行。 */
+  readonly Bar: ComponentType<{ host: AnniversaryHost }>;
+  /** 会话页右边的“判定”，跟着选中的会话走。 */
+  readonly Verdict: ComponentType<{ host: AnniversaryHost; archive: SessionArchive | null }>;
+  /** 平台自己开的会话（彩排、评测），名单里收成一行。 */
+  platformSession(topic: string): boolean;
   readonly Project: ComponentType<{ host: AnniversaryHost; refreshKey?: unknown }>;
   readonly Kernel: ComponentType<{ host: AnniversaryHost }>;
   readonly Helpers: ComponentType<{ host: AnniversaryHost }>;
@@ -159,6 +165,12 @@ export interface AnniversaryLesson {
   /** 这一轮评测算不算毕业了（演示里 test 的也算，只是不记通关）。 */
   graduated(round: AnniversaryRound | null, demo: boolean): boolean;
 }
+/** 对话里的作品卡：title 是标题，Body 是标题底下那些。认不认得出来看 work.parses。 */
+export interface SessionChatRules extends ChatRules {
+  readonly card?: { title(raw: string): string | null; readonly Body: ComponentType<{ raw: string }> };
+}
+/** 会话页右边一栏的几样：上下文、这次动了什么（第九关起）、帮手（第十关起）、判定（第十一关）。 */
+export type SessionSideTab = 'context' | 'changes' | 'helpers' | 'verdict';
 /** 有剧情的关卡才有。台词在 src/story，这里只说什么时候放哪一句。 */
 export interface LevelStory { readonly opening: SceneKey; readonly closing: SceneKey; reaction(progress: SessionProgress): ReactionKey | null }
 export interface SessionLevelPage {
@@ -190,6 +202,10 @@ export interface SessionLevelPage {
     read(archive: SessionArchive): SessionWork[];
     readonly View: ComponentType<{ value: SessionWork; preferred?: boolean }>;
   };
+  /** 会话页的对话怎么画：您的话里哪一截是格式要求，她写的哪些是作品。不写就都当普通的话。 */
+  readonly chat?: SessionChatRules;
+  /** 会话页右边一栏有哪几样，第一样先看到。不写就没有这一栏（第五关）。 */
+  readonly side?: readonly SessionSideTab[];
   readonly context?: ContextLesson;
   readonly skills?: SkillLesson;
   readonly memory?: MemoryLesson;
