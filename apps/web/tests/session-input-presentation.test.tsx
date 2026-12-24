@@ -15,7 +15,7 @@ import { setShowDevInfo } from '../src/ui/dev-info';
 afterEach(() => { cleanup(); setShowDevInfo(false); });
 const session = makeSession(), accepted = makeInput(session);
 const input = (patch: Partial<SessionInput> = {}): SessionInput => ({ ...accepted, ...patch });
-const going = { active: true, ended: null }, stopped = { active: false, ended: 'cancelled' }, over = { active: false, ended: 'completed' };
+const going = { runId: 'run-a', ended: null }, stopped = { runId: null, ended: 'cancelled' }, over = { runId: null, ended: 'completed' };
 // 能做的事：改、撤回、自己点“开始运行”
 const matrix: { state: string; input: SessionInput; run: InputRun; text: string; actions: boolean[] }[] = [
   { state: 'saving', input: input({ state: 'pendingSubmit', acceptedAt: null }), run: over, text: '正在存', actions: [false, false, false] },
@@ -35,7 +35,7 @@ it.each(matrix)('$state（$text）：说法和能做的事对得上', row => {
 });
 /** 输入框和它上面那几行。底下那个“开始运行”跑的不是它们。 */
 const row = (value: SessionInput, patch: Partial<WaitingRow> = {}): WaitingRow => { const state = sessionInputState(value, stopped); return { input: value, label: state.label, canEdit: state.canEdit, canWithdraw: state.canWithdraw, canStart: state.canContinue, byMainButton: false, ...patch }; };
-const composer = (rows: readonly WaitingRow[], patch: Partial<SessionComposerProps> = {}) => <SessionComposer rows={rows} actions={{ edit: vi.fn(async () => undefined), withdraw: vi.fn(), start: vi.fn() }} act={operation => { void operation().catch(() => undefined); }} blocked={false} locked={false} task={{ value: '', change: vi.fn() }} start={{ go: vi.fn(), disabled: true, why: null }} startBlocked={false} {...patch} />;
+const composer = (rows: readonly WaitingRow[], patch: Partial<SessionComposerProps> = {}) => <SessionComposer sessionId="session-a" rows={rows} actions={{ edit: vi.fn(async () => undefined), withdraw: vi.fn(), start: vi.fn() }} act={operation => { void operation().catch(() => undefined); }} blocked={false} locked={false} task={{ value: '', change: vi.fn() }} start={{ go: vi.fn(), disabled: true, why: null }} startBlocked={false} {...patch} />;
 const names = () => [...document.querySelectorAll('.session-waiting button')].map(button => button.textContent);
 it('还没用上的排在框上面：停下的自己有“开始运行”；大按钮要跑的那条说明白，不重复放一个；她看过没递到的不能改', () => {
   const paused = input({ inputId: 'q', kind: 'followUp', state: 'paused', text: '自测卷' }), view = render(composer([row(paused)])); expect(screen.getByRole('region', { name: '还没用上的' }).textContent).toContain('停了，要您点开始自测卷'); expect(names()).toEqual(['开始运行', '改', '撤回']);
@@ -51,6 +51,13 @@ it('改到一半输入被读取了：不能再改，改的文字还留着', () =
   const view = render(composer([row(accepted)])); fireEvent.click(screen.getByRole('button', { name: '改' })); fireEvent.change(screen.getByLabelText('编辑待处理输入'), { target: { value: '没用上的修改' } });
   view.rerender(composer([]));
   expect((screen.getByLabelText('编辑待处理输入') as HTMLTextAreaElement).value).toBe('没用上的修改'); expect(screen.getByText(/这条改不了了/)).toBeTruthy(); expect((screen.getByRole('button', { name: '改好了' }) as HTMLButtonElement).disabled).toBe(true);
+});
+it('在 A 里改到一半，切去 B：A 的字不跑过去；切回来还在', () => {
+  const view = render(composer([row(accepted)])); fireEvent.click(screen.getByRole('button', { name: '改' })); fireEvent.change(screen.getByLabelText('编辑待处理输入'), { target: { value: 'A 改了一半' } });
+  view.rerender(composer([], { sessionId: 'session-b' })); expect(screen.queryByLabelText('编辑待处理输入')).toBeNull(); expect(screen.queryByText(/她已经拿走了/)).toBeNull();
+  // B 也能自己改，两边各改各的。
+  view.rerender(composer([row(input({ inputId: 'b', text: 'B 存着的' }))], { sessionId: 'session-b' })); fireEvent.click(screen.getByRole('button', { name: '改' })); expect((screen.getByLabelText('编辑待处理输入') as HTMLTextAreaElement).value).toBe('B 存着的');
+  view.rerender(composer([row(accepted)])); expect((screen.getByLabelText('编辑待处理输入') as HTMLTextAreaElement).value).toBe('A 改了一半');
 });
 it('框里只放话，格式收在底下，发的时候接回去；话删空了，格式也不剩', () => {
   const formatOf = (text: string) => { const at = text.indexOf('【格式】'); return [at < 0 ? text : text.slice(0, at), at < 0 ? '' : text.slice(at)] as const; }, change = vi.fn();

@@ -25,8 +25,12 @@ function SampleLinks({ text, disabled, name }: { text: ComposerText; disabled: b
 }
 
 export interface WaitingActions { edit(inputId: string, text: string): Promise<unknown>; withdraw(inputId: string): void; start(inputId: string): void }
-function Waiting({ rows, formatOf, blocked, startBlocked, actions, act }: { rows: readonly WaitingRow[]; formatOf?: FormatOf | undefined; blocked: boolean; /** 这时候跑不了：没接模型、别的会话在跑。null 是这一步还不能运行，不放按钮。 */ startBlocked: boolean | null; actions: WaitingActions; act(operation: () => Promise<unknown>): void }) {
-  const [editing, setEditing] = useState<{ inputId: string; words: string; format: string } | null>(null), [all, setAll] = useState(false);
+/** 改了一半的一条。 */
+interface Editing { readonly inputId: string; readonly words: string; readonly format: string }
+function Waiting({ sessionId, rows, formatOf, blocked, startBlocked, actions, act }: { sessionId: string; rows: readonly WaitingRow[]; formatOf?: FormatOf | undefined; blocked: boolean; /** 这时候跑不了：没接模型、别的会话在跑。null 是这一步还不能运行，不放按钮。 */ startBlocked: boolean | null; actions: WaitingActions; act(operation: () => Promise<unknown>): void }) {
+  // 改了一半的字各归各的会话：在 A 里没改完，切去看 B，不跟过去；切回来还在。
+  const [edits, setEdits] = useState<Readonly<Record<string, Editing | null>>>({}), [all, setAll] = useState(false), editing = edits[sessionId] ?? null;
+  const setEditing = (value: Editing | null) => setEdits(previous => ({ ...previous, [sessionId]: value }));
   const gone = editing && !rows.some(row => row.input.inputId === editing.inputId && row.canEdit), shown = all ? rows : rows.slice(0, 2);
   if (!rows.length && !editing) return null;
   const editor = editing && <div className="session-waiting-edit">{gone && <p role="status">她已经拿走了，这条改不了了。您改的字还在这里。</p>}<textarea aria-label="编辑待处理输入" rows={2} value={editing.words} onChange={event => setEditing({ ...editing, words: event.target.value })} />
@@ -46,6 +50,7 @@ function Waiting({ rows, formatOf, blocked, startBlocked, actions, act }: { rows
 /** 自动补充、自动排队那一行。那一格和跑着的时候的框，是同一份字。 */
 export interface AutoSend { readonly title: string; readonly topic: HelpTopic; readonly on: boolean; toggle(on: boolean): void; readonly text: ComposerText; readonly label: string; readonly placeholder: string; readonly row: Ref<HTMLDivElement>; readonly tour: ReactNode }
 export interface SessionComposerProps {
+  /** 看的是哪个会话。 */ readonly sessionId: string;
   readonly formatOf?: FormatOf | undefined;
   readonly rows: readonly WaitingRow[]; readonly actions: WaitingActions; act(operation: () => Promise<unknown>): void;
   /** 改、存、发都先别动：正在处理上一下，或者结果还没存。 */ readonly blocked: boolean; /** 连字都先别写。 */ readonly locked: boolean;
@@ -60,7 +65,7 @@ const tooLong = (text: ComposerText) => [...text.value].length > LIMIT;
 export function SessionComposer(p: SessionComposerProps) {
   const { formatOf, running, auto, task } = p;
   return <div className="session-composer">
-    <Waiting rows={p.rows} formatOf={formatOf} blocked={p.blocked || p.locked} startBlocked={p.start ? p.startBlocked : null} actions={p.actions} act={p.act} />
+    <Waiting sessionId={p.sessionId} rows={p.rows} formatOf={formatOf} blocked={p.blocked || p.locked} startBlocked={p.start ? p.startBlocked : null} actions={p.actions} act={p.act} />
     {!running && auto && <div className="session-auto" ref={auto.row}><label><input type="checkbox" checked={auto.on} disabled={p.locked} onChange={event => auto.toggle(event.target.checked)} />{auto.title}</label><HelpTip topic={auto.topic} />
       <div><TextBox text={auto.text} formatOf={formatOf} label={auto.label} placeholder={auto.placeholder} disabled={p.locked} rows={1} /></div><SampleLinks text={auto.text} disabled={p.locked} name={auto.title} />{auto.tour}</div>}
     {running ? <div className="session-write">

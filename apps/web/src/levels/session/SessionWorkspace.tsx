@@ -927,7 +927,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const cannotStart = tutorialBlocked || working > 0 || !state.canStart || saving || needsModel || !wiringPage && !compilation?.ok;
   const why = connectFirst || (state.activeSession && !activeSelected ? <small>{runningName} 正在跑，等它跑完</small> : !wiringPage && !compilation?.ok ? <small>接线还没接好</small> : null);
   const keeps = definition.rounds.some(item => !item.runs);
-  const composer = () => selected && <SessionComposer formatOf={chatRules.formatOf} act={action} blocked={working > 0 || state.hasUnsavedResults} locked={tutorialBlocked || state.otherTab}
+  const composer = () => selected && <SessionComposer sessionId={selectedId} formatOf={chatRules.formatOf} act={action} blocked={working > 0 || state.hasUnsavedResults} locked={tutorialBlocked || state.otherTab}
     rows={waitingRows(selected, { activeRunId: activeSelected ? run?.connection.runId ?? null : null, kept: stage.runs ? kept?.inputId ?? null : null })}
     actions={{ edit: (inputId, value) => controller.edit(inputId, value), withdraw: inputId => action(() => controller.withdraw(inputId)), start: inputId => action(() => start(inputId)) }}
     task={composerText('initial')} startBlocked={cannotStart} {...(keeps ? { keep: () => action(() => submit('initial')) } : {})}
