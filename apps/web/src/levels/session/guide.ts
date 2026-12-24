@@ -11,6 +11,7 @@ import { problemStates } from '../guide/problems';
 import type { GuideProblem, ProblemState } from '../guide/problems';
 import type { Trial } from '../guide/trials';
 import { connected } from './wiring-help';
+import { provenSteps } from '../../../../../packages/levels/src/session-results';
 import type { SessionConnect } from './wiring-help';
 
 /** 会话关的几页。去掉了“课程”页，它的内容进了引导和随手查。 */
@@ -18,8 +19,9 @@ export type SessionPage = 'kernel' | 'skills' | 'memory' | 'project' | 'permissi
 /**
  * 打开过就算看过的地方：几页，加上会话页里能展开的几块，和“对照”；第九关加上项目页的“改动”和权限页的“预演”；
  * 第十关加上三本意见簿、会话页的时间线、任务 4 的冲突回放（意见簿和回放是页面给的窗口，见 page.ts 的 views）。
+ * switched 是第五关任务 1 的“切回 A”：这一步轮到以后，页面上看的真是那个会话了，才记。
  */
-export type SessionSight = SessionPage | 'context' | 'browse' | 'requests' | 'inputs' | 'history' | 'compare' | 'changes' | 'preview' | 'books' | 'timeline' | 'replay' | 'opening' | 'notebook' | 'verdict' | 'group' | 'overfit' | 'rules';
+export type SessionSight = SessionPage | 'context' | 'browse' | 'requests' | 'inputs' | 'history' | 'compare' | 'changes' | 'preview' | 'books' | 'timeline' | 'replay' | 'opening' | 'notebook' | 'verdict' | 'group' | 'overfit' | 'rules' | 'switched';
 export interface SessionPortRef { readonly nodeId: string; readonly kind: 'entry' | 'exit' | 'input' | 'output'; readonly port: string }
 /**
  * 接线的一步要接哪里。写一个标识，就是这个组件的全部端口；写对象，就是一个端口：
@@ -201,12 +203,19 @@ export interface SessionGuidedLevel {
 
 /** 这个会话把这一轮做过没有。 */
 export const practisedIn = (now: SessionGuideNow, round: number, archive: SessionArchive | null): boolean => !!archive && roundPractised(now.definition, round, archive, now.archives);
+/** 接线的一步做到没有：效果接出来了；或者规则认不出这种接法，可是照现在这样接，真的跑出过效果。 */
+export function wiredWell(now: Pick<SessionGuideNow, 'solution' | 'archives'>, connect: SessionConnect): boolean {
+  if (connected(now.solution, connect)) return true;
+  if (!now.solution || connect === 'loop') return false;
+  const proven = provenSteps(now.solution, now.archives);
+  return (typeof connect === 'string' ? [connect] : connect).every(step => proven.has(step) || connected(now.solution, step));
+}
 /** 每个主题都有一个会话把这一轮做过（第五关要 A、B 都做过）。 */
 export function practisedByAll(now: SessionGuideNow, round: number): boolean {
   return now.definition.topics.every(topic => now.archives.some(archive => archive.session.topic === topic.id && practisedIn(now, round, archive)));
 }
 /** 这个主题的会话。同一个主题有好几个，挑做得最远的那个。 */
-export function sessionOfTopic(now: SessionGuideNow, topic: string): SessionArchive | null {
+export function sessionOfTopic(now: Pick<SessionGuideNow, 'archives'>, topic: string): SessionArchive | null {
   return now.archives.filter(archive => archive.session.topic === topic).sort((a, b) => b.reports.length - a.reports.length)[0] ?? null;
 }
 /**
@@ -278,7 +287,7 @@ export interface SessionGuideProgress {
   readonly looked: readonly SessionSight[]; readonly skipped: readonly string[];
   readonly finished: boolean;
 }
-const SIGHTS: readonly string[] = ['kernel', 'skills', 'memory', 'project', 'permissions', 'helpers', 'sessions', 'delivery', 'context', 'browse', 'requests', 'inputs', 'history', 'compare', 'changes', 'preview', 'books', 'timeline', 'replay', 'questions', 'opening', 'notebook', 'verdict', 'group', 'overfit', 'rules'];
+const SIGHTS: readonly string[] = ['kernel', 'skills', 'memory', 'project', 'permissions', 'helpers', 'sessions', 'delivery', 'context', 'browse', 'requests', 'inputs', 'history', 'compare', 'changes', 'preview', 'books', 'timeline', 'replay', 'questions', 'opening', 'notebook', 'verdict', 'group', 'overfit', 'rules', 'switched'];
 /** 读草稿里的进度（fieldValues.sessionGuide，会话关的草稿没有 teachingState）。没有、坏了或者落在方案轮次前面，都从这一轮的任务开始。先跑的那几次另记在 fieldValues.trials。 */
 export function sessionGuideProgress(state: JsonObject, level: SessionGuidedLevel, round: number): SessionGuideProgress {
   const value = state.sessionGuide as JsonValue | undefined, floor = firstTaskOfRound(level, round);
@@ -324,15 +333,17 @@ export function sessionGuideView(level: SessionGuidedLevel, progress: SessionGui
   const complete = taskComplete(task, now);
   // 做完的任务不退回。还没做完时，前面任务做好的东西缺了，就先补上。
   const repair = complete ? undefined : level.repairs.find(step => number >= step.from && number <= (step.until ?? Infinity) && step.needed(now));
-  const tick = (step: SessionGuideStep) => complete || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id)) || (step.look ? now.looked.includes(step.look) && (step.done?.(now) ?? true) : step.wire ? wiredUp(now, step.wire) : step.connect ? connected(now.solution, step.connect) : step.done?.(now) ?? false);
+  const tick = (step: SessionGuideStep) => complete || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id)) || (step.look ? now.looked.includes(step.look) && (step.done?.(now) ?? true) : step.wire ? wiredUp(now, step.wire) : step.connect ? wiredWell(now, step.connect) : step.done?.(now) ?? false);
   const hint = (step: SessionGuideStep) => step.hintNow?.(now) ?? step.hint;
   const item = (step: SessionGuideStep, done: boolean) => ({ step, done, hint: hint(step), said: done ? step.saidNow?.(now) ?? step.said ?? null : null, trouble: step.troubleNow?.(now) ?? step.trouble ?? null });
   const steps = [...(repair ? [item(repair, false)] : []), ...task.steps.map(step => item(step, tick(step)))];
   const trial = task.steps.find(step => step.trial)?.trial, ran = trial ? now.trials[trial.key] : undefined;
+  // 先跑的那次说的是接好以前的事：同一个主题的会话照这一轮跑成了，这句就收起来。
+  const outdated = !!trial?.topic && practisedIn(now, task.round, sessionOfTopic(now, trial.topic));
   const at = steps.findIndex(item => !item.done), ticked = new Set(steps.filter(item => item.done).map(item => item.step.id));
   return {
     task, number, name: sessionTaskName(level, number), total: sessionTaskCount(level),
-    teach: ran && task.after ? task.after : task.teach, seen: ran && 'runId' in ran ? task.seenNow?.(now) ?? task.seen ?? null : null,
+    teach: ran && task.after ? task.after : task.teach, seen: ran && 'runId' in ran && !outdated ? task.seenNow?.(now) ?? task.seen ?? null : null,
     steps, at, complete,
     problems: problemStates(level.problems ?? [], { task: number, done: complete, ticked }),
   };

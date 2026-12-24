@@ -49,3 +49,5 @@ export const useStaffStore = (): StaffStore => useContext(StaffContext);
 export function useStaff(): StaffChoice | null { const store = useStaffStore(); return useSyncExternalStore(store.subscribe, store.get); }
 /** 现在在岗的是谁。`vacant` 给第一关用：还没选过就是没有人；别的关先由第一位顶上。 */
 export function useEmployee(vacant: boolean): Employee { const choice = useStaff(); return employeeFor(choice ?? (vacant ? null : DEFAULT_STAFF)); }
+/** 现在在岗的叫什么。还没选过就是第一位的名字。演示写工牌时用。 */
+export const staffName = (store: StaffStore): string => employeeFor(store.get() ?? DEFAULT_STAFF).name;

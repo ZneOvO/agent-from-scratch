@@ -40,7 +40,7 @@ import { useRuntimeDecoration } from '../use-runtime-decoration';
 import { useRuntimePlayback } from './use-runtime-playback';
 
 export interface CanvasChange { reason: string; semantic: boolean }
-export interface CanvasLocation { nodeId: string; port?: string }
+export interface CanvasLocation { nodeId: string; port?: string; /** 顺手选中它，二十来张里才认得出是哪一张。 */ select?: true }
 /** 点组件箱加进来的组件放哪：画布中间，或者挨着某种组件。给一串就按顺序试，第一个空着的位置算数。
  * makeRoom 只管左边：左边放不下，就把那个组件和它右边的一起往右挪，腾出位置。 */
 export type CanvasPlacement = 'center' | { readonly beside: string; readonly side: 'left' | 'right' | 'above' | 'below'; readonly makeRoom?: boolean };
@@ -893,7 +893,7 @@ function CanvasInner(props: TeachingCanvasProps) {
   const located = useRef<CanvasLocation | undefined>(undefined);
   useEffect(() => {
     if (props.location && props.location !== located.current && surfaceSize.width && !suspended) {
-      locateNode(props.location.nodeId);
+      locateNode(props.location.nodeId, props.location.select);
       located.current = props.location;
     }
   }, [props.location, suspended, surfaceSize.width]);

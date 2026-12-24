@@ -28,7 +28,7 @@ export async function create(page: Page, name: string, topic?: string) {
 }
 export async function select(page: Page, name: string) { await tab(page, '会话'); await page.locator('.session-list:visible').getByRole('button', { name: new RegExp(name) }).click(); await expect(page.locator('.session-main:visible h3').first()).toHaveText(name); }
 export async function useExample(page: Page, kind: '当前任务' | '补充' | '下一任务') {
-  await button(page, `使用示例文字：${kind}`).click(); await page.getByRole('dialog', { name: '示例文字' }).getByRole('button', { name: '填入输入框', exact: true }).click();
+  await button(page, `使用示例文字：${kind}`).click();
 }
 /** 第五关：从组件箱拿出来，用鼠标从口拖到口。每一轮接哪几根，写成“从哪个口 → 到哪个口”；$1、$2 是这一轮新拿的第几张。 */
 const CANVAS_WIRES: Readonly<Record<number, readonly (readonly [take: readonly string[], wires: readonly string[]])[]>> = {

@@ -41,8 +41,8 @@ export function demoDocument(graph: CanvasGraph, level: number, groups: EditorGr
   const { editorState } = emptyCanvas();
   return { graph, editorState: { ...editorState, ...(groups.length ? { groups } : {}), positions: arrangeCanvas(graph, {}, projectNodes(graph, {}, level === 4 || graph.edges.some(edge => edge.kind === 'control'), 0.8, level)) } };
 }
-/** 上一关做完时工牌上写的话：第二关写了名字，又接上登记单的格式；第三关导入时换成了平常的那一句。 */
-const badgeAfter = (previous: CanvasLevelId, staff: string): string | undefined => previous === 'compose-messages' ? `${BADGE_LINE}\n${COMPOSE_FORMAT}`.replaceAll('{员工}', staff) : previous === 'call-tools' ? PLAIN_BADGE.replaceAll('{员工}', staff) : undefined;
+/** 上一关做完时工牌上写的话：第二关写了名字，又接上登记单的格式；第三关导入时换成了平常的那一句，第四关没再动。 */
+const badgeAfter = (previous: CanvasLevelId, staff: string): string | undefined => previous === 'compose-messages' ? `${BADGE_LINE}\n${COMPOSE_FORMAT}`.replaceAll('{员工}', staff) : previous === 'call-tools' || previous === 'build-loop' ? PLAIN_BADGE.replaceAll('{员工}', staff) : undefined;
 /** 第三关导入时合好的“叠好的消息”。 */
 function stacked(graph: CanvasGraph): EditorGroup[] {
   return mergeGroup([], STACK.map(kind => graph.nodes.find(node => node.kind === kind)!.id), STACK_NAME);
@@ -89,9 +89,9 @@ export const demoOpening: DemoOpening = ({ workspaceId, levelId, saved, passed, 
 };
 
 /** 这一关做完时的样子：参考方案已经连好，停在那道题上。第五关在演示里接着第四关往下做时用它。 */
-export function demoReferenceDraft(workspaceId: string, levelId: CanvasLevelId): CanvasLearningDraft {
+export function demoReferenceDraft(workspaceId: string, levelId: CanvasLevelId, staff?: string): CanvasLearningDraft {
   const set = getCanvasTaskSet(levelId)!, first = set.cases[0]!, connection = officialConnection();
-  const draft = newCanvasLearningDraft(connection, String(first.input.task.currentInput), demoDocument(demoGraph(levelId), CANVAS_LEVEL_IDS.indexOf(levelId) + 1));
+  const draft = newCanvasLearningDraft(connection, String(first.input.task.currentInput), demoDocument(demoGraph(levelId, staff === undefined ? undefined : badgeAfter(levelId, staff)), CANVAS_LEVEL_IDS.indexOf(levelId) + 1));
   const ready: CanvasLearningDraft = { ...draft, round: set.teachingRounds, caseId: first.caseId, connectionSelections: { model: { connection, preference: { savedConnectionId: connection.id, autoRestore: true } } } };
   return planBudgetMigration(ready, `${workspaceId}/${levelId}`, levelId) ?? ready;
 }
