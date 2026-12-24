@@ -29,7 +29,7 @@ import { readCarry } from './demo/carry';
 import { useCarryIn, useDemoDoor } from './demo/door';
 import { useRedesignNotice } from './workspace/redesign-notice';
 import { courseLevels } from './levels/course-stamps';
-import { StaffProvider, createStaffStore } from './story';
+import { StaffProvider, createStaffStore, staffName } from './story';
 import type { MemoryStore } from './workspace/memory-store';
 import type { ProjectStore } from './workspace/project-store';
 import type { SkillStore } from './workspace/skill-store';
@@ -131,7 +131,7 @@ export function WorkspaceApp(props: WorkspaceAppProps) {
     void redesign.opened(level.id).catch(() => undefined);
     const page = getSessionPage(level.id); if (!page) return;
     try {
-      const imported = await sessionLevelDraft(page.definition, { store, canvasStore }, demo?.active);
+      const imported = await sessionLevelDraft(page.definition, { store, canvasStore }, demo?.active, staffName(staff));
       const opened = await store.openDraft(level, [], imported);
       // 旧接法的草稿先把只给数据的组件从执行线上拿下来，再存回去。
       const rewired = liftedDraft(structuredClone(opened));

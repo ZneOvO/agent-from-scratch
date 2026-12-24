@@ -60,7 +60,7 @@ export function SessionWiring(p: SessionWiringProps) {
     } catch { refused = true; }
     p.onRequestDone(refused);
   }, [p.request]);
-  useEffect(() => { if (p.location) setFound(p.location); }, [p.location]);
+  useEffect(() => { if (p.location) setFound({ ...p.location, select: true }); }, [p.location]);
   const problems = useMemo((): Diagnostic[] => wiringProblems(solution, p.problems).map(({ nodeId, message }) => ({ code: 'WIRING', source: 'configuration', severity: 'error', retryable: false, path: [], nodeId, message })), [p.problems, solution]);
   const told = (id: string | null) => id === null ? [] : [...problems.filter(item => item.nodeId === id).map(item => item.message), ...(p.failure && p.runtime?.nodes[id]?.state === 'failed' ? [p.failure] : [])];
   const node = opened ? solution.agents[0]!.flow.nodes.find(item => item.id === opened) : undefined;

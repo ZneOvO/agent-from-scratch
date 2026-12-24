@@ -1,5 +1,5 @@
 import { LevelManifestSchema, NEW_MODEL_OUTPUT_TOKENS, NonSensitiveObjectSchema, sessionControlLimits, SolutionSpecSchema, SESSION_CURRENT_BUDGET, type SessionBudgetPolicy } from '@agent-learning/contracts';
-import type { BuildRules, CompletionSnapshot, FixedInput, FlowSpec, InputRef, NodeSpec, SolutionSpec, TeachingContent } from '@agent-learning/contracts';
+import type { BuildRules, CompletionSnapshot, FixedInput, FlowSpec, InputRef, NodeSpec, SessionArchive, SolutionSpec, TeachingContent } from '@agent-learning/contracts';
 import { expandFlow, liftDataComponents, withoutSpares } from '../../authoring/src';
 import { createCapabilityRegistry, isDataOnlyKind } from '../../capabilities/src';
 import { buildLoopRules, buildLoopSkeleton, BUILD_LOOP_SYSTEM, BUILD_LOOP_URLS } from './build-loop';
@@ -9,6 +9,7 @@ import { STATION_CABINET } from './station-cabinet';
 import { defineSessionLevel } from './session-level';
 import { findSessionLoop, finishSessionStep, SESSION_CARDS, sessionSteps } from './session-roles';
 import type { SessionStep } from './session-roles';
+import { practisedByResult } from './session-results';
 import type { SessionRoundScope } from './session-level';
 import type { SessionTopic } from './session-artifact';
 export type SessionRound = 1 | 2 | 3 | 4 | 5;
@@ -150,6 +151,8 @@ export const sessionControlHints: TeachingContent[] = [
   '下方展开当前继承方案的只读接线参考。逐项对照后在编辑器亲手连接，不会自动应用。高级实现使用 sessionRoundReference(实际继承方案, 当前轮) 生成参考；它保留既有配置与用户系统提示。'
 ].map((markdown, index) => ({ ...ref(`session-control-hint-${index + 1}`), title: ['定位', '概念', '局部示例', '完整参考'][index]!, images: [], markdown }));
 export function sessionControlRewardTemplate(passed: SolutionSpec): SolutionSpec { const source = withoutSpares(passed, SESSION_CARDS); return { ...structuredClone(source), agents: [{ id: source.entryAgentId, role: 'main', flow: { entryNodeId: 'session-control', nodes: [n('session-control', 'session.control', {}, NonSensitiveObjectSchema.parse({ flow: source.agents[0]!.flow, resultNodeId: source.agents[0]!.flow.nodes.find(node => node.kind === 'finish')!.id }))], edges: [] } }] }; }
+/** 第几轮算做成，看跑出来的结果，见 session-results.ts。 */
+const practised = (round: 2 | 3 | 4 | 5) => (archive: SessionArchive, archives: readonly SessionArchive[]) => practisedByResult(round, stepsUpTo(round), archive, archives);
 const roundOf = (round: number): SessionRound => { if (![1, 2, 3, 4, 5].includes(round)) throw new RangeError(`第五关没有第 ${round} 轮`); return round as SessionRound; };
 // 换成驿站主线以前建的会话，主题还是旧名字。它们留在学习者的浏览器里，页面要照样打得开：示例文字按对应的新主题给。
 const LEGACY_TOPICS: Readonly<Record<string, SessionTopic>> = Object.freeze({ arithmetic: 'mailing', conditionals: 'timetable' });
@@ -161,10 +164,10 @@ export const sessionControlDefinition = defineSessionLevel({
   topics: [{ id: 'mailing', letter: 'A', title: SESSION_TOPIC_TITLES.mailing }, { id: 'timetable', letter: 'B', title: SESSION_TOPIC_TITLES.timetable }],
   rounds: [
     { round: 1, opens: [], inputs: ['initial'], runs: false },
-    { round: 2, opens: ['session.save'], inputs: ['initial'], runs: true },
-    { round: 3, opens: ['session.load'], inputs: ['initial'], runs: true },
-    { round: 4, opens: ['session.readSupplements'], inputs: ['initial', 'supplement'], runs: true, needs: 'supplement' },
-    { round: 5, opens: ['session.nextTask', 'session.control'], inputs: ['initial', 'supplement', 'followUp'], runs: true },
+    { round: 2, opens: ['session.save'], inputs: ['initial'], runs: true, practised: practised(2) },
+    { round: 3, opens: ['session.load'], inputs: ['initial'], runs: true, practised: practised(3) },
+    { round: 4, opens: ['session.readSupplements'], inputs: ['initial', 'supplement'], runs: true, needs: 'supplement', practised: practised(4) },
+    { round: 5, opens: ['session.nextTask', 'session.control'], inputs: ['initial', 'supplement', 'followUp'], runs: true, practised: practised(5) },
   ],
   delivery: { runs: [{ role: 'exercise', title: '练习卷' }, { role: 'self-test', title: '自测卷' }] },
   modelCalls: SESSION_CONTROL_ADJUSTABLE_MODEL_CALLS,

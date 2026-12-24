@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 import type { CompletionSnapshot, SessionInput } from '@agent-learning/contracts';
 import { connectModels, create, deliver, draft, finished, jumpToLastRound, running, select, tab, useExample, wireCanvasRound } from './session-page';
-import { button, expect, openCourse, openLevel, passCanvasLevels, stored, test } from './support';
+import { button, expect, fillConnection, openCourse, openLevel, passCanvasLevels, stored, test } from './support';
 
 // 接线页铺满整页，二十来张卡照 1080p 摆。
 test.use({ viewport: { width: 1920, height: 1080 } });
@@ -12,13 +12,21 @@ async function openSession(page: Page) {
 }
 test('跟着右边的引导，每个任务都自己接线、运行，A、B 两份作品通过检查；改坏 A 就不通过，重做就通过', async ({ page, model }) => {
   test.setTimeout(400_000);
-  await openSession(page); await connectModels(page); await tab(page, '会话');
+  await openSession(page); await tab(page, '会话');
   for (const [name, topic] of [['A 寄信小测', 'mailing'], ['B 线路小测', 'timetable']] as const) { await create(page, name, topic); await useExample(page, '当前任务'); await button(page, '保存输入，先不运行').click(); }
-  await select(page, 'A 寄信小测'); // 任务 1 最后一步：切回 A
+  // 任务 1 最后一步：两边都存好了还不算，要真的切回 A。
+  await expect(page.locator('.guide-announce')).toContainText('第 4 / 4 步'); await select(page, 'A 寄信小测'); await expect(page.locator('.guide-announce')).toContainText('这个任务做完了');
   const before = model.requests.length, guide = page.locator('.session-guide');
   for (const [round, title] of [[2, '记进登记簿'], [3, '接着上次办'], [4, '客人补一句'], [5, '再排一件']] as const) {
     // 每个任务第一步先照旧跑的那次，这里跳过；组件箱随后多出新组件，自己拿出来，用鼠标接上。
-    await guide.getByRole('button', { name: `下一个任务：${title}` }).click(); await guide.getByRole('button', { name: '跳过这一步' }).click();
+    await guide.getByRole('button', { name: `下一个任务：${title}` }).click();
+    if (round === 2) {
+      // 进任务 2，页面停在 A，存着的那条就能跑。没接模型：“开始运行”灰着，就在这一页打开设置，接好就亮。
+      await expect(page.getByText('存着一条没跑过的，点“开始运行”就跑它')).toBeVisible(); await expect(button(page, '开始运行')).toBeDisabled(); if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/no-model.png` });
+      await button(page, '先接上模型').click(); await expect(page.getByRole('dialog', { name: /^LLM Call/ })).toBeVisible(); if (process.env.E2E_SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.E2E_SHOTS}/no-model-settings.png` }); }
+      await fillConnection(page); await button(page, '回到会话').click(); await expect(button(page, '开始运行')).toBeEnabled(); await expect(button(page, '先接上模型')).toHaveCount(0);
+    }
+    await guide.getByRole('button', { name: '跳过这一步' }).click();
     await expect.poll(async () => (await draft(page)).editorState.fieldValues.sessionAdvanced).toBe(round); await wireCanvasRound(page, round);
     for (const name of ['A 寄信小测', 'B 线路小测']) {
       await select(page, name);

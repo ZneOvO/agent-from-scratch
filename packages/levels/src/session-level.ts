@@ -97,14 +97,14 @@ export function roundOfComponents(definition: SessionLevelDefinition, solution: 
 /** 一份方案做到了第几轮。拿出来没接的不算做到，见 SessionLevelDefinition.reached。 */
 export const roundOfSolution = (definition: SessionLevelDefinition, solution: SolutionSpec): number => definition.reached?.(solution) ?? roundOfComponents(definition, solution);
 /** 这次运行用的方案。存档里没有它的记录就是 null。 */
-function solutionOfRun(archive: SessionArchive, report: RunReport): SolutionSpec | null {
+export function runSolution(archive: SessionArchive, report: RunReport): SolutionSpec | null {
   const item = archive.evidence.find(({ envelope: { payload } }) => payload.kind === 'report' && payload.runId === report.runId), configuration = item && evidenceConfiguration(archive, item);
   const solution = SolutionSpecSchema.safeParse(configuration && typeof configuration === 'object' && !Array.isArray(configuration) ? Reflect.get(configuration, 'solution') : null);
   return solution.success ? solution.data : null;
 }
 /** 正常跑完的运行，和它用的方案，按做的先后排。压缩和试压缩是单独的运行，不在里面，要看 archive.context.compactions。 */
 export function completedRuns(archive: SessionArchive): { report: RunReport; solution: SolutionSpec }[] {
-  return archive.reports.filter(report => report.status === 'completed').sort((a, b) => a.createdAt.localeCompare(b.createdAt)).flatMap(report => { const solution = solutionOfRun(archive, report); return solution ? [{ report, solution }] : []; });
+  return archive.reports.filter(report => report.status === 'completed').sort((a, b) => a.createdAt.localeCompare(b.createdAt)).flatMap(report => { const solution = runSolution(archive, report); return solution ? [{ report, solution }] : []; });
 }
 /** 这个会话有没有把这一轮做过：关卡自己写了就听它的；没写就看有没有用这一轮的方案跑完过一次，该用的输入也真的生效了。不运行的轮次，存下一条输入就算。 */
 export function roundPractised(definition: SessionLevelDefinition, round: number, archive: SessionArchive, archives: readonly SessionArchive[] = [archive]): boolean {
@@ -113,7 +113,7 @@ export function roundPractised(definition: SessionLevelDefinition, round: number
   if (!wanted.runs) return archive.history.groups.length === 0 && archive.inputs.some(input => input.acceptedAt !== null);
   // 页面每次刷新都会问，找到一次就停。
   return archive.reports.some(report => {
-    const solution = report.status === 'completed' ? solutionOfRun(archive, report) : null;
+    const solution = report.status === 'completed' ? runSolution(archive, report) : null;
     return solution !== null && roundOfSolution(definition, solution) === round && (!wanted.needs || archive.inputs.some(input => input.kind === wanted.needs && input.consumedByRunId === report.runId && input.effectiveCallId !== null));
   });
 }

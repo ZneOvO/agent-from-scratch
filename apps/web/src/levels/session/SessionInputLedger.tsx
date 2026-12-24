@@ -8,7 +8,7 @@ export function SessionInputLedger({ state, controller, working, runs, readOnly 
   onAction(operation: () => Promise<unknown>, recovery?: boolean): void; onContinue(inputId: string): void;
 }) {
   const [editing, setEditing] = useState<{ inputId: string; text: string } | null>(null);
-  return <section aria-label="已发送的输入"><h4>已发送的输入</h4>{!state.archive?.inputs.length && <p>还没有。</p>}{[...state.archive?.inputs ?? []].sort((a, b) => a.sequence - b.sequence).map(input => {
+  return <section aria-label="存下的输入"><h4>存下的输入</h4>{!state.archive?.inputs.length && <p>还没有。</p>}{[...state.archive?.inputs ?? []].sort((a, b) => a.sequence - b.sequence).map(input => {
     const operation = sessionInputState(input), edit = editing?.inputId === input.inputId ? editing : null;
     const blocked = readOnly || working || state.hasUnsavedResults;
     return <article className="session-pending" key={input.inputId} data-acceptance={operation.state}>

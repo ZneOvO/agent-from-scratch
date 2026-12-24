@@ -4,7 +4,7 @@ export { EmployeeFace, EmployeeSays, StaffName } from './EmployeeFace';
 export { StoryDialog } from './StoryDialog';
 export { LevelScenes, useLevelScenes } from './LevelScenes';
 export { StaffPicker, useArrival } from './StaffPicker';
-export { StaffProvider, createStaffStore, useEmployee, useStaff } from './staff';
+export { StaffProvider, createStaffStore, staffName, useEmployee, useStaff } from './staff';
 export type { StaffStore } from './staff';
 export type { StaffChoice } from './employees';
 export { createStorySeen, useScene } from './seen';

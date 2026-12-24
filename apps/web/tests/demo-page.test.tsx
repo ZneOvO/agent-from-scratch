@@ -135,7 +135,7 @@ it('opens level 10 from the address without doing level 9: after the opening, th
   await waitFor(() => expect(document.querySelector('.guide-announce')?.textContent).toContain('新建一个会话，用示例文字跑一次'), { timeout: 20_000 });
 }, 120_000);
 
-it('walks level 5 in the demo: example text is prefilled, and after skipping the first run of the next task the replay still answers', async () => {
+it('第五关演示：两边都存好了还要真的切回 A 才算做完；进任务 2 停在 A，存着的那条直接跑，不出两条', async () => {
   browserDoubles();
   open('session-control');
   await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 60_000 });
@@ -154,13 +154,18 @@ it('walks level 5 in the demo: example text is prefilled, and after skipping the
   }
   // 任务 2：没有“课程”页了，从右边引导进下一个任务；先照旧跑的那次跳过，再点“开始运行”。演示不再直接摆参考接线，一路替做见端到端测试。
   expect(screen.queryByRole('tab', { name: '课程' })).toBeNull();
+  await waitFor(() => expect(document.querySelector('.guide-announce')!.textContent).toContain('第 4 / 4 步')); expect(screen.queryByRole('dialog', { name: '任务 1 完成' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^A/ }));
+  // 切过去又回到 B，也还算做过。进下一个任务时，页面自己翻回 A。
+  await screen.findByRole('dialog', { name: '任务 1 完成' }, { timeout: 20_000 }); fireEvent.click(screen.getByRole('button', { name: /^B/ })); await waitFor(() => expect(screen.getByRole('button', { name: /^B/, pressed: true })).toBeTruthy());
   fireEvent.click(await within(await screen.findByRole('dialog', { name: '任务 1 完成' })).findByRole('button', { name: '下一个任务：记进登记簿' }));
   fireEvent.click(await enabled('跳过这一步'));
   fireEvent.click(screen.getByRole('tab', { name: '会话' }));
-  await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(sessionRoundInput(2, 'timetable').initial), { timeout: 20_000 });
+  await waitFor(() => expect((screen.getByLabelText('当前任务文本') as HTMLTextAreaElement).value).toBe(sessionRoundInput(2, 'mailing').initial), { timeout: 20_000 }); expect(screen.getByRole('button', { name: /^A/, pressed: true })).toBeTruthy();
+  expect(document.querySelectorAll('.session-pending')).toHaveLength(1);
   fireEvent.click(await enabled('开始运行'));
-  // B 会话的回放：读《线路时刻表》，然后给出笔记。
-  await waitFor(() => expect(document.body.textContent).toContain('线路笔记'), { timeout: 30_000 });
+  // A 会话的回放：读《寄信须知》，然后给出笔记。跑的就是存着的那条。
+  await waitFor(() => expect(document.body.textContent).toContain('寄信笔记'), { timeout: 30_000 }); expect(document.querySelectorAll('.session-pending')).toHaveLength(1);
 }, 180_000);
 
 /** 画布上那一组的“展开”“收起”。 */

@@ -9,7 +9,7 @@ import { lifted } from '../../../../packages/levels/src/session-control';
 import { lastRound } from '../../../../packages/levels/src/session-level';
 import type { SessionLevelDefinition } from '../../../../packages/levels/src/session-level';
 import { getSessionLevel } from '../../../../packages/levels/src/session-levels';
-import { demoReferenceDraft } from '../demo/director';
+import { FIRST_NAME, demoReferenceDraft } from '../demo/director';
 import { preserveCanvasForSession } from '../editor/sharedcanvas';
 import { createLoopEditorState, loopEditorJson, LoopEditorStateSchema } from '../editor/loop/editor-state';
 import { pruneGroups } from '../editor/groups';
@@ -75,8 +75,8 @@ export async function sessionLevelAvailable(definition: SessionLevelDefinition, 
   const [saved, workspace] = await Promise.all([canvasApi.lastPassed(source), canvasApi.workspace()]);
   return canvasSessionAvailable(saved, workspace, source);
 }
-/** 这一关的第一份草稿。已经有草稿时，调用方用原来的，不用它。 */
-export async function sessionLevelDraft(definition: SessionLevelDefinition, stores: { store: IndexedWorkspace; canvasStore: CanvasWorkspaceStore }, demo = false): Promise<Draft> {
+/** 这一关的第一份草稿。已经有草稿时，调用方用原来的，不用它。staff 是员工现在的名字：直接点进演示，工牌上写它。 */
+export async function sessionLevelDraft(definition: SessionLevelDefinition, stores: { store: IndexedWorkspace; canvasStore: CanvasWorkspaceStore }, demo = false, staff: string = FIRST_NAME): Promise<Draft> {
   const source = canvasLevel(definition.inherits.levelId);
   if (source) {
     const [saved, workspace] = await Promise.all([canvasApi.lastPassed(source), canvasApi.workspace()]);
@@ -84,7 +84,7 @@ export async function sessionLevelDraft(definition: SessionLevelDefinition, stor
     if (canvasSessionAvailable(saved, workspace, source)) return canvasSessionDraft(definition, saved, draft ?? []);
     if (!demo) throw new Error('需要先完整通过前一关。');
     // 演示里前一关还没做过：用它的参考方案开始。
-    const reference = demoReferenceDraft(workspace.workspaceId, source), compiled = await canvasApi.compile({ canvasVersion: '2.0.0', workspaceId: workspace.workspaceId, levelId: source, graph: reference.graph, budgetPolicy: CANVAS_CURRENT_BUDGET, maxModelCalls: reference.maxModelCalls, target: { kind: 'case', taskSetVersion: CANVAS_TASKSET_VERSION, caseId: reference.caseId! } });
+    const reference = demoReferenceDraft(workspace.workspaceId, source, staff), compiled = await canvasApi.compile({ canvasVersion: '2.0.0', workspaceId: workspace.workspaceId, levelId: source, graph: reference.graph, budgetPolicy: CANVAS_CURRENT_BUDGET, maxModelCalls: reference.maxModelCalls, target: { kind: 'case', taskSetVersion: CANVAS_TASKSET_VERSION, caseId: reference.caseId! } });
     if (!compiled.solution || !compiled.sourceMap) throw new Error('演示的参考方案没有通过检查。');
     return draftFromCanvas(definition, { solution: compiled.solution, sourceMap: compiled.sourceMap }, reference, reference);
   }
@@ -92,7 +92,7 @@ export async function sessionLevelDraft(definition: SessionLevelDefinition, stor
   if (passed) return passedSessionDraft(definition, passed, before);
   // 演示里前一关还没做过：用它最后一轮的参考方案开始。
   const previous = demo ? getSessionLevel(definition.inherits.levelId) : undefined; if (!previous) throw new Error('需要先完整通过前一关。');
-  const start = await sessionLevelDraft(previous, stores, demo);
+  const start = await sessionLevelDraft(previous, stores, demo, staff);
   return draftFrom(definition, previous.reference(SolutionSpecSchema.parse(start.solution), lastRound(previous)), null, start);
 }
 /**

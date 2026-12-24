@@ -18,6 +18,7 @@ import { projectNodes } from './geometry';
 import { wireMiddle } from './wire-pick';
 import { CONTROLS_TAUGHT } from './visual-model';
 import { demoDraft } from '../../demo/director';
+import { demoGraph } from '../../demo/graphs';
 import { paperPaths } from './PaperSheet';
 import { setReduceMotion } from '../../ui/motion';
 import { TURN_MS } from '../../workspace/runtime-projection';
@@ -523,4 +524,11 @@ it('“本轮新增上下文”和“更新本轮上下文”看得出是一对�
   view.rerender(component(running('running'))); expect([card('round').dataset.updating, status()]).toEqual(['true', '现在有 1 条']);
   view.rerender(component(running('completed'))); expect([card('round').dataset.updating, status()]).toEqual(['false', '现在有 1 条']);
   view.rerender(component(undefined, hint)); expect([...view.container.querySelectorAll<HTMLElement>('[data-hinted=true]')].map(port => port.closest<HTMLElement>('.canvas-node')!.dataset.nodeId).sort()).toEqual(['got', 'tool']);
+});
+it('第四关的矮卡片“更新本轮上下文”，接错了也写得出来：需检查、执行失败，和别的卡一个说法', () => {
+  const value: CanvasDocument = demoDraft('canvas', 'build-loop'); value.graph = demoGraph('build-loop');
+  const issue = (source: 'solution' | 'protocol') => ({ code: 'ROUND_DUPLICATE', message: '加过了', source, severity: 'error' as const, path: [], retryable: false, nodeId: 'got' });
+  const ui = (source?: 'solution' | 'protocol') => <TeachingCanvas {...value} documentKey="slim" level={4} diagnostics={source ? [issue(source)] : []} onChange={() => {}} />, view = render(ui()), card = () => view.container.querySelector('.canvas-node[data-node-id="got"] .component-assembly')!;
+  expect(card().getAttribute('data-slim')).toBe('true'); expect(card().textContent).not.toContain('双击查看');
+  view.rerender(ui('solution')); expect(card().textContent).toContain('需检查 · 双击查看'); view.rerender(ui('protocol')); expect(card().textContent).toContain('执行失败 · 双击查看');
 });
