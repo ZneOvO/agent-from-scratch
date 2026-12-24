@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 import type { CompletionSnapshot, SessionInput } from '@agent-learning/contracts';
 import { connectModels, create, deliver, draft, finished, jumpToLastRound, running, select, tab, useExample, wireCanvasRound } from './session-page';
-import { button, expect, fillConnection, openCourse, openLevel, passCanvasLevels, stored, test } from './support';
+import { button, doneDialog, expect, fillConnection, openCourse, openLevel, passCanvasLevels, stored, takeDoneDialog, test } from './support';
 
 // 接线页铺满整页，二十来张卡照 1080p 摆。
 test.use({ viewport: { width: 1920, height: 1080 } });
@@ -61,6 +61,9 @@ test('跟着右边的引导，每个任务都自己接线、运行，A、B 两�
     await button(page, '加入下一任务').click(); await expect(page.locator('.session-pending').filter({ hasText: '下一任务' }).last()).toBeVisible(); model.release(); await finished(page);
     await deliver(page); await expect(page.getByRole('heading', { name: broken ? '还没通过' : '两份作品都通过了', exact: true })).toBeVisible();
   }
+  // 收好信，直接从引导进第六关；正式模式里它这时已经解锁了。
+  takeDoneDialog(page); await guide.getByRole('button', { name: '收好信' }).click(); await doneDialog(page).getByRole('button', { name: '进入第六关' }).click();
+  await expect(page.getByRole('region', { name: '第六关工作区' })).toBeVisible();
 });
 
 test('刷新就是结束：那次运行记为中断、不重发，排队的任务暂停，手动继续后能跑完', async ({ page, model }) => {

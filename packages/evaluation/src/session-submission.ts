@@ -16,7 +16,7 @@ export const sessionControlRule: DeliveryRule = {
   texts: {
     missingRuns: '请给这个会话选好练习卷和自测卷。',
     missingRequest: '找不到做自测卷时发给模型的消息记录。',
-    mixedConfiguration: '练习卷和自测卷要用同一个方案、都在第 5 轮做。',
+    mixedConfiguration: '练习卷和自测卷要用同一个方案、都在任务 5 里做。',
     passed: 'A 和 B 的作品都通过了：固定题答对了，自测卷沿用了练习卷，资料也来自指定的驿站资料。',
     notPassed: '作品还有地方不符合要求，看下面每个会话的说明。',
   },

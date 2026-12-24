@@ -2,7 +2,7 @@ import type { CanvasGraph, CanvasEditorState, TeachingComponent } from '@agent-l
 import { canvasBounds } from './routing';
 import type { NodeBounds, RoutingResult } from './routing';
 import { nodeGeometry, projectNodes } from './geometry';
-import type { CanvasPoint, GeometryMap } from './geometry';
+import type { CanvasPoint } from './geometry';
 
 /** FLOW_GAP：左右挨着、中间要走线的两张卡之间留多宽。 */
 const COLUMN_GAP = 54, ROW_GAP = 42;
@@ -12,21 +12,6 @@ const TIGHT_GAP = 48, FEWEST_COLUMNS = 5;
 /** 会话关二十来张卡：固定最多六列，列和列之间还能再收一点。 */
 const SESSION_COLUMNS = 6, SESSION_GAP = 34;
 
-/** A vertical gap is safe: sockets only protrude from the left and right. */
-export function hasCrowdedPorts(bounds: NodeBounds[], projection: GeometryMap, target: number) {
-  return bounds.some((a, i) => bounds.slice(i + 1).some(b => {
-    if (a.y >= b.y + b.height || b.y >= a.y + a.height) return false;
-    const [left, right] = a.x <= b.x ? [a, b] : [b, a];
-    const gap = right.x - (left.x + left.width);
-    if (gap < 0) return true;
-    if (gap >= target) return false;
-    const rows = (box: NodeBounds, side: 'input' | 'output') => projection.get(box.id)!.ports.filter(p => p.direction === side).map(p => box.y + p.y);
-    const outputs = rows(left, 'output'), inputs = rows(right, 'input');
-    const touches = (y: number, box: NodeBounds) => y + target / 2 > box.y && y - target / 2 < box.y + box.height;
-    return outputs.some(y => inputs.some(t => Math.abs(y - t) < target)) ||
-      (gap < target / 2 && (outputs.some(y => touches(y, right)) || inputs.some(y => touches(y, left))));
-  }));
-}
 /** Clicking adds near the current view; existing entities never move as a side effect. */
 export function availablePosition(graph: CanvasGraph, positions: CanvasEditorState['positions'], component: TeachingComponent, origin: CanvasPoint, projection = projectNodes(graph), size = nodeGeometry(component.ports, component.title), visibleWidth = Infinity): CanvasPoint {
   const bounds = canvasBounds(graph, positions, projection);

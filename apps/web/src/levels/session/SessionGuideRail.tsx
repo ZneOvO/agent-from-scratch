@@ -41,6 +41,8 @@ export interface SessionGuideRailProps {
   /** 最后一个任务：收好信（第十关是“收工”，字在 level.finish）。 */
   finish(): void;
   next(): void;
+  /** 通关以后往哪走，例如“进入第六关”。没有地方可去、已经在那一页，是 null。 */
+  onward?: { readonly label: string; run(): void } | null;
   /** 再打开这个任务的完成页（中心弹窗）。做完、有完成页的任务才给。 */
   reopenDone?(): void;
   replayOpening(): void;
@@ -105,7 +107,7 @@ function GuideBody(p: SessionGuideRailProps) {
     })}</ol>
     {looking ? <PastTask task={looking} back={() => setPast(null)} /> : <>
       <h3>{view.task.title}{view.task.intro && !view.complete && <button type="button" className="guide-link guide-skip" disabled={p.busy} onClick={p.skipIntro}>{view.task.intro.skip}</button>}</h3>
-      {view.complete && <Finished task={view.task} name={view.name} last={last} next={tasks[view.number]} blocked={p.blocked} busy={p.busy} go={p.next} delivery={() => p.go('delivery')} reopen={p.reopenDone} />}
+      {view.complete && <Finished task={view.task} name={view.name} last={last} next={tasks[view.number]} blocked={p.blocked} busy={p.busy} go={p.next} onward={p.onward} reopen={p.reopenDone} />}
       <Teach text={named(view.teach)} />
       {view.seen && <p className="guide-teach session-guide-seen">{named(view.seen)}</p>}
       <ol className="guide-steps">{view.steps.map(({ step, done, hint, said, trouble }, index) => {
@@ -155,10 +157,10 @@ function StepNow({ step, hint, trouble, ...p }: SessionGuideRailProps & { step: 
 }
 
 // 邮戳、学到了什么和前后对照在屏幕中间的完成页里（访谈记录意见 6）。这里只留要做的：下一步的按钮，和再打开完成页。
-function Finished({ task, name, last, next, blocked, busy, go, delivery, reopen }: { task: SessionGuideTask; name: string; last: boolean; next: SessionGuideTask | undefined; blocked: string | null; busy: boolean; go(): void; delivery(): void; reopen?: (() => void) | undefined }) {
+function Finished({ task, name, last, next, blocked, busy, go, onward, reopen }: { task: SessionGuideTask; name: string; last: boolean; next: SessionGuideTask | undefined; blocked: string | null; busy: boolean; go(): void; onward: SessionGuideRailProps['onward']; reopen?: (() => void) | undefined }) {
   return <section className="guide-finished"><strong>{last ? '这一关通关了' : `${name} 完成`}</strong>{task.learned && <p><b>学到了：</b>{task.learned}</p>}
     <div className="guide-finished-actions">{next ? <button type="button" className="primary" disabled={busy || blocked !== null} onClick={go}>下一个任务：{next.title}</button>
-      : <button type="button" onClick={delivery}>去作品与评测看通关奖励</button>}
+      : onward && <button type="button" className="primary" onClick={onward.run}>{onward.label}</button>}
       {reopen && <button type="button" className="guide-link" onClick={reopen}>再看一遍完成页</button>}</div>
     {next && blocked && <p className="session-guide-blocked">{blocked}</p>}</section>;
 }

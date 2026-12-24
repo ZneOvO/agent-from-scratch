@@ -209,34 +209,41 @@ export interface SessionLevelPage {
   nextStep?(progress: SessionProgress): string | null;
   /** 通关奖励的名字。 */
   readonly rewards: readonly string[];
+  /** 拿去评测的作品在哪个任务里做，例如“任务 5”。不写就照轮数说“第 N 轮”。 */
+  readonly madeIn?: string;
 }
 const numerals = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一'];
 /** 随关卡变的说法：有几个会话、最后一轮是第几轮、作品叫什么，都从定义里来。 */
 export function sessionTexts(page: SessionLevelPage) {
   const { topics, rounds, delivery } = page.definition, last = rounds.length, several = topics.length > 1, count = topics.length === 2 ? '两' : numerals[topics.length];
   const letters = topics.map(topic => topic.letter ?? topic.title).join(' 和 '), works = delivery.runs.map(run => run.title).join('和'), level = `第${numerals[page.number] ?? page.number}关`;
+  const made = page.madeIn ? `${page.madeIn} ` : `第 ${last} 轮`;
   const topicTitle = (id: string) => { const topic = topics.find(item => item.id === id); return !topic ? id : topic.letter ? `${topic.letter} · ${topic.title}` : topic.title; };
   return {
     level, topicTitle, works,
+    /** 后面那一关。第十一关后面没有了，用不到。 */
+    nextLevel: `第${numerals[page.number + 1] ?? page.number + 1}关`,
     /** 只有一个主题时不重复写主题。 */
     sessionLabel: (session: { name: string; topic: string }) => several ? `${session.name}（${topicTitle(session.topic)}）` : session.name,
     shortTopic: (id: string) => topics.find(item => item.id === id)?.title ?? id,
     nameOf: (id: string) => { const topic = topics.find(item => item.id === id); return topic?.letter ?? topic?.title ?? id; },
     progress: several ? `${letters} 的进度` : '这一轮的进度',
     nextRoundLocked: several ? `${letters} 都做完这一轮、接线也没有问题后，才能进入下一轮。` : '做完这一轮、接线也没有问题后，才能进入下一轮。',
-    redoAfterChange: several ? `改了运行设置或模型连接，${letters} 的第 ${last} 轮都要重做。以前的记录会保留。` : `改了运行设置或模型连接，第 ${last} 轮要重做。以前的记录会保留。`,
+    redoAfterChange: several ? `改了运行设置或模型连接，${letters} 的${made}都要重做。以前的记录会保留。` : `改了运行设置或模型连接，${made}要重做。以前的记录会保留。`,
+    /** 改了模型连接，哪些要重做。 */
+    redo: page.madeIn ? `${letters} 的${made}` : '作品',
     noSession: several ? { title: `先新建 ${letters} ${count}个会话`, body: '每个会话都从空白开始，各自保存自己的对话。切换会话只是换个窗口看，正在进行的运行会照常继续。' } : { title: '先新建一个会话', body: '会话从空白开始，保存自己的对话。' },
     practiceNote: several ? `前${numerals[last - 1]}轮只用来学习，不算成绩。${letters} 都做完后，到“课程”进入下一轮。` : `前${numerals[last - 1]}轮只用来学习，不算成绩。做完后，到“课程”进入下一轮。`,
-    deliveryNote: `第 ${last} 轮的作品要拿去评测。评测只检查已经做好的作品，不会再调用模型。`,
-    worksIntro: `第 ${last} 轮做好的${works}会显示在这里。评测只检查已经做好的作品，不会再调用模型。`,
-    worksLocked: `到第 ${last} 轮才能评测。`,
+    deliveryNote: `${made}的作品要拿去评测。评测只检查已经做好的作品，不会再调用模型。`,
+    worksIntro: `${made}做好的${works}会显示在这里。评测只检查已经做好的作品，不会再调用模型。`,
+    worksLocked: `到${made}才能评测。`,
     passed: several ? `${count}份作品都通过了` : '作品通过了',
-    repair: several ? `没改方案的话，只要重做没通过的那个会话。改了方案，${letters} 的第 ${last} 轮都要重做。` : `没改方案的话，重做一次再评测。改了方案，第 ${last} 轮要重做。`,
+    repair: several ? `没改方案的话，只要重做没通过的那个会话。改了方案，${letters} 的${made}都要重做。` : `没改方案的话，重做一次再评测。改了方案，${made}要重做。`,
     kept: several ? `你通过的方案和${count}份作品都保存好了。` : '你通过的方案和作品都保存好了。',
     choose: several ? `给 ${letters} 各选${delivery.runs.map(run => `一份${run.title}`).join('和')}。只能选用现在的方案做的作品。` : `选好${delivery.runs.map(run => `一份${run.title}`).join('和')}。只能选用现在的方案做的作品。`,
     missingWorks: several ? `请给 ${letters} 都选好${works}。` : `请选好${works}。`,
     mixedSessions: `同一个主题的${works}，要来自同一个会话。`,
-    staleWorks: several ? `方案改过了，${letters} 都要用现在的方案重做第 ${last} 轮。以前的记录会保留。` : `方案改过了，要用现在的方案重做第 ${last} 轮。以前的记录会保留。`,
+    staleWorks: several ? `方案改过了，${letters} 都要用现在的方案重做${made.trim()}。以前的记录会保留。` : `方案改过了，要用现在的方案重做${made.trim()}。以前的记录会保留。`,
     otherTab: `另一个标签页正在运行${level}的任务，这个页面现在不能操作。等它运行结束，或者把它关掉以后，这个页面会自动跟上。`,
   };
 }

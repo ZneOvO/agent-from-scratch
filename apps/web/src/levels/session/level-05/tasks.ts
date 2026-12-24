@@ -109,6 +109,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
     {
       title: '交付小测', stamp: '各办各的', round: 5, opens: [], page: 'delivery',
       teach: 'A、B 各挑一份练习卷和一份自测卷。卷子的格式和评测看什么，随手查里有。',
+      learned: '有了会话，几位客人的事分开存，下次能接着办。中途补的话她看得到，排着的事做完一件接着做下一件。',
       complete: now => now.passed && now.finished,
       steps: [
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', done: now => now.passed },

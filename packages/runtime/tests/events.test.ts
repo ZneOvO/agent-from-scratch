@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { DisplayEventSchema } from '@agent-learning/contracts';
+import { DisplayEventSchema, RunEventSchema } from '@agent-learning/contracts';
 import { createRuntimeService, EventJournal } from '../src';
 import { dependencies, node, prepared, result } from './fixtures';
 
@@ -31,6 +31,18 @@ it('retains unknown display events and stores full large payloads under separate
   expect(content.value).toEqual({ content: '[redacted]'.repeat(200) });
   expect(JSON.stringify(journal.read(0))).not.toContain('sensitive-value');
   expect(content.ref.byteLength).toBe(Buffer.byteLength(JSON.stringify(content.value)));
+});
+
+it('一步做完的记录太大：只把放不下的那几样换成引用，出口和小的数留着，还认得出是“一步做完”', () => {
+  const journal = new EventJournal('run-big-step', value => JSON.parse(JSON.stringify(value).replaceAll('sensitive-value', '[redacted]')), { largeContentBytes: 1000 });
+  const messages = ['sensitive-value'.repeat(200)], event = journal.append({ type: 'node.completed', nodeId: 'session-load', activationId: 'a1', payload: { exit: 'next', outputs: { count: 2, note: '短的', messages } } });
+  const parsed = RunEventSchema.parse(event); if (parsed.type !== 'node.completed') throw new Error('type');
+  expect(parsed.payload).toMatchObject({ exit: 'next', outputs: { count: 2, note: '短的', messages: { contentRef: { mediaType: 'application/json' } } } });
+  const ref = parsed.payload.outputs.messages as { contentRef: { contentId: string } };
+  expect(journal.getContent(ref.contentRef.contentId)!.value).toEqual(['[redacted]'.repeat(200)]); expect(JSON.stringify(event)).not.toContain('sensitive-value');
+  // 每样都不大、加起来放不下：从最大的换起，换到放得下为止。
+  const many = journal.append({ type: 'node.completed', nodeId: 'compose', activationId: 'a2', payload: { exit: 'next', outputs: { a: 'a'.repeat(700), b: 'b'.repeat(500) } } });
+  expect(many.payload).toMatchObject({ exit: 'next', outputs: { a: { contentRef: {} }, b: 'b'.repeat(500) } });
 });
 
 it('fails closed when redaction throws or leaves forbidden fields', () => {
