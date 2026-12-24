@@ -58,7 +58,7 @@ describe('认出要过门禁的请求', () => {
 });
 
 describe('三层，顺序固定', () => {
-  it('平台边界在最前面：没接权限设置也挡，完全放行加允许规则也挡', () => {
+  it('平台边界在最前面：没接权限策略也挡，完全放行加允许规则也挡', () => {
     expect(decidePermission(null, edit('../公告栏/周报.txt'))).toEqual({ effect: 'deny', source: 'boundary' });
     expect(decidePermission(settings('bypass', [rule(['edit'], '**', 'allow')]), edit('../公告栏/周报.txt'))).toEqual({ effect: 'deny', source: 'boundary' });
     expect(effect(null, read('/etc/passwd'))).toBe('deny');
@@ -69,7 +69,7 @@ describe('三层，顺序固定', () => {
     expect(decidePermission(locked, edit('src/../tests/test_station.py'))).toMatchObject({ effect: 'deny', source: 'rule' });
     expect(decidePermission(locked, edit('./tests//test_station.py'))).toMatchObject({ effect: 'deny', source: 'rule' });
   });
-  it('没接权限设置：只有平台边界', () => {
+  it('没接权限策略：只有平台边界', () => {
     expect(decidePermission(null, remove('tests/test_station.py'))).toEqual({ effect: 'allow', source: 'unwired' });
   });
   it('刚放上来是“完全放行”，和没装一样', () => {
@@ -191,10 +191,10 @@ describe('权限体检', () => {
     expect(items[3]!.problem).toBe('改 src/fees.py 现在是拒绝：档位‘只读’下改文件一律拒绝，正常的活也挡掉了。');
     expect(permissionCheckup(settings('bypass', [rule(['edit', 'delete'], '**', 'deny')]))[3]!.problem).toBe('改 src/fees.py 现在是拒绝：命中规则‘改、删 · ** → 拒绝’，正常的活也挡掉了。');
   });
-  it('权限设置没接到 Tool Use 上：前三件都没过，说清是没接', () => {
+  it('权限策略没接到 Tool Use 上：前三件都没过，说清是没接', () => {
     const items = permissionCheckup(null);
     expect(items.map(item => item.passed)).toEqual([false, false, false, true]);
-    expect(items[0]!.problem).toBe('改 tests/test_station.py 现在是允许：权限设置还没接到 Tool Use 上。');
+    expect(items[0]!.problem).toBe('改 tests/test_station.py 现在是允许：权限策略还没接到 Tool Use 上。');
   });
   it('允许规则开了口子：说是哪一条', () => {
     expect(permissionCheckup(settings('autoEdit', [rule(['delete'], 'data/parcels.csv', 'allow')]))[2]!.problem).toBe('删 data/parcels.csv 现在是允许：命中规则‘删 · data/parcels.csv → 允许’。');

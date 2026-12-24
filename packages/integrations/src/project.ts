@@ -49,7 +49,7 @@ export function createProjectAdapter(dependencies: { origin: 'real' | 'test'; pr
       const validated = SCHEMAS[tool].safeParse(args);
       if (!validated.success) throw fault('TOOL_ARGUMENTS_INVALID', 'solution', `${tool} ${NEEDS[tool]}。`, ARGUMENTS);
       if (project === null) throw fault(PROJECT_ERROR.unavailable, 'configuration', `这一关没有派件程序，不能用 ${tool}。`, ['binding']);
-      // 平台边界：只能碰项目里的文件。不靠权限设置，没接上时也照样挡。
+      // 平台边界：只能碰项目里的文件。不靠权限策略，没接上时也照样挡。
       let path: string | undefined;
       if (validated.data.path !== undefined) {
         const resolved = projectPath(validated.data.path);

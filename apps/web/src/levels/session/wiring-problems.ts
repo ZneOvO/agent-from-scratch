@@ -11,7 +11,7 @@ import { portName } from '../../editor/sharedcanvas/visual-model';
 export interface WiringProblem { readonly nodeId: string; readonly message: string }
 /** 每一条都算在画布上的哪张卡上、怎么说。compacting：点的是“压缩”，写摘要的那一串还没接进循环也要查。 */
 export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Diagnostic[], compacting = false): WiringProblem[] {
-  // 有几种接法编译查得过，可是跑起来不对（例如“换上摘要”接回了“进入”），所以先查，不等编译报错。
+  // 有几种接法编译查得过，可是跑起来不对（例如“应用摘要”接回了“进入”），所以先查，不等编译报错。
   const context = contextProblems(solution, compacting); if (context.length) return context;
   const flow = solution.agents[0]!.flow, card = cardOf(solution), loop = findSessionLoop(flow), kindOf = (id: string) => flow.nodes.find(node => node.id === id)?.kind;
   const errors = diagnostics.filter(item => item.severity === 'error' && item.nodeId && kindOf(item.nodeId)), pick = (...codes: string[]) => errors.filter(item => codes.includes(item.code));
@@ -28,7 +28,7 @@ export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Dia
     // 转回去接错了口：新添的几条没人收走。“检查用量”本来就放在叫她之前，它接 LLM Call 是对的。
     const astray = flow.edges.filter(edge => !edge.from.startsWith(`${loop.reader}/`) && edge.from !== loop.reader && [loop.start, loop.reader, loop.call].includes(edge.to) && !(edge.to === loop.call && kindOf(edge.from) === 'context.check'));
     if (astray.length) return astray.map(edge => ({ nodeId: edge.from, message: `“${portName(kindOf(edge.from), edge.exit)}”接到了${edge.to === loop.call ? ' LLM Call' : '循环历史的“进入”'}，新添的几条没人收走。要再转一圈，接循环历史的“再次执行”。` }));
-    // 压缩完没转回去，直接接到了后面的卡：那几张要的东西，这条路上都没有。根子在“换上摘要”往哪走。
+    // 压缩完没转回去，直接接到了后面的卡：那几张要的东西，这条路上都没有。根子在“应用摘要”往哪走。
     const updated = flow.nodes.find(node => node.kind === 'context.update' && flow.edges.some(edge => edge.to === node.id))?.id, back = updated && flow.edges.find(edge => edge.from === updated)?.to;
     if (updated && back && back !== loop.again) {
       const behind = new Set([back, ...onward(flow, loop, back)]);

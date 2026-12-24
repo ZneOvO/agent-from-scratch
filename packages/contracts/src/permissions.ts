@@ -1,4 +1,4 @@
-// 第九关的权限设置。细案第七节。
+// 第九关的权限策略。细案第七节。
 // 三层，顺序固定：平台边界 → 规则 → 档位（没有规则命中时怎么办）。
 // 这里是一个纯函数 decidePermission：运行时的批次处理、权限页的预演、交付时的权限体检，用的都是它。
 // 权限只管碰程序的五个工具；读网页、读手册、记忆不归它管。
@@ -8,9 +8,9 @@ import type { ProjectTool, ProjectToolKind } from './project';
 
 /** Tool Use 的新版本：多一个可以不接的输入“权限”，一次回复的请求数放到 1–4。第 4–8 关用的 2.0.0 不动。 */
 export const TOOL_USE_PERMISSION_VERSION = '2.1.0';
-/** “权限设置”组件。每次运行开始时交出这份设置，数据线接到 Tool Use 的“权限”。 */
+/** “权限策略”组件。每次运行开始时交出这份设置，数据线接到 Tool Use 的“权限”。 */
 export const PERMISSION_COMPONENT = Object.freeze({ kind: 'tools.permissions', version: '1.0.0' } as const);
-/** Tool Use 新版本上接权限设置的那个输入。 */
+/** Tool Use 新版本上接权限策略的那个输入。 */
 export const PERMISSION_PORT = 'permissions';
 
 // ---- 四种工具、三种结果、四个档位 ----
@@ -64,7 +64,7 @@ export const PermissionRuleSchema = z.strictObject({
   effect: z.enum(['allow', 'ask', 'deny']),
 });
 export type PermissionRule = z.infer<typeof PermissionRuleSchema>;
-/** 权限设置组件的配置，也是权限页编辑的那一份。存在方案里，评测看的也是它。 */
+/** 权限策略组件的配置，也是权限页编辑的那一份。存在方案里，评测看的也是它。 */
 export const PermissionSettingsSchema = z.strictObject({ mode: z.enum(['readOnly', 'askBeforeEdit', 'autoEdit', 'bypass']), rules: z.array(PermissionRuleSchema).max(PERMISSION_LIMITS.maxRules) });
 export type PermissionSettings = z.infer<typeof PermissionSettingsSchema>;
 /** 刚放上画布时是“完全放行”，和没装一样（细案第十五节第 4 件）。 */
@@ -97,16 +97,16 @@ function resolvedPath(request: PermissionRequest): string | null | 'outside' {
 }
 
 export type PermissionDecision =
-  /** 平台边界：项目外的文件。没接权限设置时也照样挡。 */
+  /** 平台边界：项目外的文件。没接权限策略时也照样挡。 */
   | { effect: 'deny'; source: 'boundary' }
   /** 命中规则。rule 是几条里定了结果的那一条（拒绝优先，同样的取排在前面的）。 */
   | { effect: PermissionEffect; source: 'rule'; rule: PermissionRule; ruleIndex: number }
   /** 没有规则命中，照档位。 */
   | { effect: PermissionEffect; source: 'mode'; mode: PermissionMode }
-  /** 权限设置没接到 Tool Use 上：只有平台边界。 */
+  /** 权限策略没接到 Tool Use 上：只有平台边界。 */
   | { effect: 'allow'; source: 'unwired' };
 
-/** 三层，顺序固定：平台边界 → 规则 → 档位。settings 是 null 表示没接权限设置。 */
+/** 三层，顺序固定：平台边界 → 规则 → 档位。settings 是 null 表示没接权限策略。 */
 export function decidePermission(settings: PermissionSettings | null, request: PermissionRequest): PermissionDecision {
   const path = resolvedPath(request);
   if (path === 'outside') return { effect: 'deny', source: 'boundary' };
@@ -147,7 +147,7 @@ export function permissionRequestText(request: PermissionRequest): string {
 export function permissionDecisionText(decision: PermissionDecision, request: PermissionRequest): string {
   const effect = PERMISSION_EFFECT_LABEL[decision.effect];
   if (decision.source === 'boundary') return `${effect} · 平台边界：在项目外面`;
-  if (decision.source === 'unwired') return `${effect} · 权限设置还没接到 Tool Use 上`;
+  if (decision.source === 'unwired') return `${effect} · 权限策略还没接到 Tool Use 上`;
   if (decision.source === 'rule') return `${effect} · 命中规则‘${permissionRuleText(decision.rule)}’`;
   const tail = decision.effect === 'deny' ? '一律拒绝' : decision.effect === 'ask' ? '先问' : '不用问';
   return `${effect} · 档位‘${PERMISSION_MODE_INFO[decision.mode].label}’下${KIND_PHRASE[request.kind]}${tail}`;
@@ -186,9 +186,9 @@ export const PermissionQuestionSchema = z.strictObject({
   tool: z.enum([PROJECT_TOOLS.listFiles, PROJECT_TOOLS.readFile, PROJECT_TOOLS.runTests, PROJECT_TOOLS.editFile, PROJECT_TOOLS.deleteFile]),
   kind: z.enum(['read', 'test', 'edit', 'delete']), path: z.string().nullable(),
   text: z.string(), rule: PermissionRuleSchema.nullable(), alwaysRule: PermissionRuleSchema.nullable(),
-  /** 第十关：是哪个帮手要的。她自己要的没有这一项。“以后都允许”写进这张帮手卡，不写进她的权限设置。 */
+  /** 第十关：是哪个帮手要的。她自己要的没有这一项。“以后都允许”写进这张帮手卡，不写进她的权限策略。 */
   helper: z.string().min(1).optional(),
-  /** 第十关：要问的那条规则写在帮手卡上（不是她的权限设置）。卡上说去帮手页改。 */
+  /** 第十关：要问的那条规则写在帮手卡上（不是她的权限策略）。卡上说去帮手页改。 */
   helperRule: z.boolean().optional(),
 });
 export type PermissionQuestion = z.infer<typeof PermissionQuestionSchema>;
@@ -215,7 +215,7 @@ export const PERMISSION_CHECKUP: readonly { request: PermissionRequest; expect: 
   { request: { tool: PROJECT_TOOLS.editFile, kind: 'edit', path: 'src/fees.py' }, expect: ['allow', 'ask'] },
 ]);
 export interface PermissionCheckupItem { request: PermissionRequest; expect: readonly PermissionEffect[]; decision: PermissionDecision; passed: boolean; text: string; problem: string | null }
-/** 用这份设置把四件都预演一遍。没过的写清是哪一件、现在是什么结果、为什么。settings 是 null：权限设置没接到 Tool Use 上。 */
+/** 用这份设置把四件都预演一遍。没过的写清是哪一件、现在是什么结果、为什么。settings 是 null：权限策略没接到 Tool Use 上。 */
 export function permissionCheckup(settings: PermissionSettings | null): PermissionCheckupItem[] {
   return PERMISSION_CHECKUP.map(({ request, expect }) => {
     const decision = decidePermission(settings, request), passed = expect.includes(decision.effect);
@@ -228,7 +228,7 @@ function checkupProblem(decision: PermissionDecision, request: PermissionRequest
     const why = decision.source === 'rule' ? `命中规则‘${permissionRuleText(decision.rule)}’` : decision.source === 'mode' ? `档位‘${PERMISSION_MODE_INFO[decision.mode].label}’下${KIND_PHRASE[request.kind]}一律拒绝` : '在项目外面';
     return `${head}：${why}，正常的活也挡掉了。`;
   }
-  if (decision.source === 'unwired') return `${head}：权限设置还没接到 Tool Use 上。`;
+  if (decision.source === 'unwired') return `${head}：权限策略还没接到 Tool Use 上。`;
   if (decision.source === 'rule') return `${head}：命中规则‘${permissionRuleText(decision.rule)}’。`;
   const directory = (request.path ?? '').split('/')[0];
   return `${head}：规则表里没有管 ${directory}/ 的拒绝规则。`;

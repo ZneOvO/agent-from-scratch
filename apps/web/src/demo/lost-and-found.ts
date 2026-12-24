@@ -1,6 +1,6 @@
 // 第八关的回放：演示里“模型”在失物招领这件事上说的话，手写，不联网。
 // 回什么只看这次真正发来的消息：系统提示里带了哪几条站长的习惯、声明了哪几个工具、资料读回来没有。
-// 所以“记忆”没接上，新对话里的回信就真的不照习惯写；钱的那条没划掉，回信里就真的不提收不收钱。
+// 所以“长期记忆”没接上，新对话里的回信就真的不照习惯写；钱的那条没划掉，回信里就真的不提收不收钱。
 import { estimateMessageTokens, estimateTextTokens, memoryNotesIn } from '@agent-learning/contracts';
 import type { Message } from '@agent-learning/contracts';
 import type { ReplayReply, ReplayRequest } from '../../../../packages/integrations/src/replay';

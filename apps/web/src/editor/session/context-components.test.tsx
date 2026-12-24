@@ -18,7 +18,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it('组件、端口和设置都是中文；组件群里重名的学过的组件标上“压缩”', () => {
   const solution = compactionReference(passed, 4), names = componentNames(solution);
-  expect(Object.fromEntries(Object.entries(names).filter(([id]) => /^(context|compact)-/.test(id)))).toEqual({ 'context-check': '检查用量', 'compact-split': '划分历史', 'compact-call': 'LLM Call · 压缩', 'compact-update': '换上摘要' });
+  expect(Object.fromEntries(Object.entries(names).filter(([id]) => /^(context|compact)-/.test(id)))).toEqual({ 'context-check': '检查用量', 'compact-split': '划分历史', 'compact-call': 'LLM Call · 压缩', 'compact-update': '应用摘要' });
   const view = render(<SessionKernelEditor solution={solution} definitions={definitions} scope={compactionDefinition.scope(solution, 4)} round={4} diagnostics={[]} onCommand={() => {}} />);
   const labels = (id: string) => [...view.container.querySelector(`[data-node-id="${id}"]`)!.querySelectorAll('.loop-port')].map(port => port.textContent);
   expect(labels('compact-split')).toEqual(['进入', '继续', '旧内容', '近期内容']); expect(labels('compact-update')).toEqual(['进入', '继续', '摘要', '近期内容']); expect(labels('context-check')).toEqual(['进入', '超过', '没超过', '用量']);

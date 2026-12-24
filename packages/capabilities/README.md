@@ -28,7 +28,7 @@
 | 1.0.0（会话） | `session.load`、`session.save`、`session.readSupplements`、`session.nextTask` | `session.control` |
 | 1.0.0（上下文） | `context.split`、`context.update`、`context.check` | `context.management` |
 | 1.0.0（Skill） | `skills.list` | `skills.resources` |
-| 1.0.0（记忆） | `memory.notes` | `memory.longTerm` |
+| 1.0.0（长期记忆） | `memory.notes` | `memory.longTerm` |
 | 1.0.0（权限） | `tools.permissions` | `coding.guarded` |
 | 1.0.0（帮手） | — | `agents.delegated` |
 | 2.0.0（画布） | `input.current`、`input.history`、`system.prompt`、`messages.build`、`tools.define`、`llm.call`、`tools.execute`、`round.context`、`round.append`、`history.read`、`branch.tools` | — |
@@ -53,8 +53,8 @@
 | `src/round.ts` | “本轮新增上下文”和“更新本轮上下文”；它们在画布上的样子是 `ROUND_COMPONENTS`，并在 `TEACHING_COMPONENTS` 里 |
 | `src/context.ts` | 四个 `context.*` 组件和 `context.management` |
 | `src/skills.ts` | `skills.list`（Skill 清单）和第七关的通关奖励 `skills.resources` |
-| `src/memory.ts` | `memory.notes`（记忆）和第八关的通关奖励 `memory.longTerm` |
-| `src/permissions.ts` | `tools.permissions`（权限设置）和第九关的 Tool Use 2.1.0（`tools.execute`，多一个“权限”输入） |
+| `src/memory.ts` | `memory.notes`（长期记忆）和第八关的通关奖励 `memory.longTerm` |
+| `src/permissions.ts` | `tools.permissions`（权限策略）和第九关的 Tool Use 2.1.0（`tools.execute`，多一个“权限”输入） |
 | `src/teaching.ts` | 教学组件清单和端口、连线检查、2.0.0 组件的注册 |
 | `src/teaching-quantity.ts` | "每张画布只能有一个"的组件清单和诊断 |
 
@@ -85,12 +85,12 @@
   | 组件 | 输入 | 输出 | 出口 | 设置 |
   | --- | --- | --- | --- | --- |
   | `context.split` 划分历史 | — | `old`、`recent` | `next` | `instructions` 压缩要求、`keepRecentTokens` 0–3000、`keepUserMessages` |
-  | `context.update` 换上摘要 | `summary`、`recent` | — | `next` | `key`、`operation: 'set'`：改哪一份循环历史 |
+  | `context.update` 应用摘要 | `summary`、`recent` | — | `next` | `key`、`operation: 'set'`：改哪一份循环历史 |
   | `context.check` 检查用量 | — | `usage` | `over`、`under` | `thresholdPercent` 50–95 |
 
   设置不填默认值，关卡的起始方案要写全（默认值在 contracts 的 `CONTEXT_BOUNDS`）。“留下用户说过的原话”留下的原话不走连线：`context.split` 记着，`context.update` 按“用户原话、摘要、近期对话”的顺序放好。`old` 是能直接交给模型的一叠：系统提示、旧内容，最后一条是压缩要求。`context.update` 直接改循环历史手里那一叠，不往下交东西；单独点“压缩”时没有循环历史，只存下压缩记录。
-- **记忆**（`memory.ts`）：把现在有效的记录接在系统提示后面，一般接在 Skill 清单后面。记录通过 `context.session.memory` 拿，组件每走一次就重新读一次，不存快照；接在“消息组装”前面时，一次运行只走一次。本子是空的，系统提示原样输出；关卡没给记忆时报 `MEMORY_UNAVAILABLE`。接上去的写法在 contracts 的 `memory.ts`（`memoryText`）。输入 `system`（可不接），输出 `system`，出口 `next`，没有设置。
-- **权限设置**（`permissions.ts`）：没有输入，输出 `permissions`，出口 `next`。设置就是 contracts 的 `PermissionSettingsSchema`（档位和规则），存在方案里，评测看的也是它。界面上两个字段：档位、规则。
+- **长期记忆**（`memory.ts`）：把现在有效的记录接在系统提示后面，一般接在 Skill 清单后面。记录通过 `context.session.memory` 拿，组件每走一次就重新读一次，不存快照；接在“消息组装”前面时，一次运行只走一次。本子是空的，系统提示原样输出；关卡没给记忆时报 `MEMORY_UNAVAILABLE`。接上去的写法在 contracts 的 `memory.ts`（`memoryText`）。输入 `system`（可不接），输出 `system`，出口 `next`，没有设置。
+- **权限策略**（`permissions.ts`）：没有输入，输出 `permissions`，出口 `next`。设置就是 contracts 的 `PermissionSettingsSchema`（档位和规则），存在方案里，评测看的也是它。界面上两个字段：档位、规则。
 - **Tool Use 2.1.0**（`permissions.ts`）：和 2.0.0 一样转交 `context.tools.executeBatch`，多一个可不接的输入 `permissions`；接了就把设置一起交过去，没接交 `null`，只有平台边界管用。逐条判断和询问时停下等站长都在 runtime 里。
 - **教学组件的开放关卡**（`teaching.ts:12`）：到第 1 关 3 个，到第 2 关 6 个，到第 3 关 8 个，到第 4 关 11 个。`teachingComponentsForLevel` 的参数类型只有 1–4。
 - **画布连线**（`teaching.ts:32`）：必须从输出连到输入，两端类型相同；控制线只能连控制端口。`connectCanvasEdge` 保证一个输入只留一条来源、一个控制出口只留一条去向。
@@ -98,7 +98,7 @@
 
 ## 测试
 
-- 位置：`tests/capabilities.test.ts`，19 个用例，覆盖 1.0.0 基础组件、上下文组件、Skill 清单、记忆和权限设置的定义；第六关以前的 28 个组件，定义的摘要钉在测试里。只跑这个包：`corepack pnpm exec vitest run packages/capabilities`。2026-12-19 全部通过。
+- 位置：`tests/capabilities.test.ts`，19 个用例，覆盖 1.0.0 基础组件、上下文组件、Skill 清单、长期记忆和权限策略的定义；第六关以前的 28 个组件，定义的摘要钉在测试里。只跑这个包：`corepack pnpm exec vitest run packages/capabilities`。2026-12-19 全部通过。
 - 工具循环、会话、上下文、画布组件的行为在 runtime 和 authoring 的测试里验证。
 
 ## 后面几个阶段要改的地方

@@ -137,7 +137,7 @@ describe('门禁在批次处理里', () => {
     const report = await run.done;
     expect(report.status).toBe('cancelled'); expect(run.executed).toEqual([]); expect(aborted).toBe(true);
   });
-  it('没接权限设置：只有平台边界，别的一律照做', async () => {
+  it('没接权限策略：只有平台边界，别的一律照做', async () => {
     const run = start({ settings: null, batches: [[remove('r1', 'tests/test_station.py'), edit('r2', 'tests/test_station.py')]], ask: async () => 'deny' });
     await run.done;
     expect(run.questions).toEqual([]); expect(run.executed).toEqual(['r1', 'r2']);
@@ -147,7 +147,7 @@ describe('门禁在批次处理里', () => {
     const report = await run.done;
     expect(report.status).toBe('failed'); expect(report.diagnostics.at(-1)).toMatchObject({ code: 'TOOL_REQUEST_LIMIT', source: 'limit' }); expect(run.executed).toEqual([]);
   });
-  it('第 4–8 关的 Tool Use 2.0.0 不收权限设置', async () => {
+  it('第 4–8 关的 Tool Use 2.0.0 不收权限策略', async () => {
     const run = start({ version: '2.0.0', settings: null, batches: [[remove('r1', 'tests/test_station.py')]], ask: async () => 'deny' });
     await run.done;
     expect(run.questions).toEqual([]); expect(run.executed).toEqual(['r1']);

@@ -100,7 +100,7 @@ describe('权限怎么叠', () => {
     expect(stackedPermission(settings('autoEdit'), settings('askBeforeEdit'), edit('src/a.py'))).toMatchObject({ effect: 'ask', whose: 'helper' });
     expect(stackedPermission(settings('autoEdit'), settings('autoEdit'), edit('src/a.py'))).toMatchObject({ effect: 'allow', whose: 'her' });
   });
-  it('她没接权限设置：她那道只有平台边界，帮手卡说了算', () => {
+  it('她没接权限策略：她那道只有平台边界，帮手卡说了算', () => {
     expect(stackedPermission(null, settings('readOnly'), edit('src/a.py'))).toMatchObject({ effect: 'deny', whose: 'helper' });
     expect(stackedPermission(null, settings('readOnly'), read('src/a.py'))).toMatchObject({ effect: 'allow' });
   });

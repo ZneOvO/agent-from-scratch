@@ -85,7 +85,7 @@ describe('每一轮怎样算做完', () => {
   it('清单和正文从发给模型的请求里认', () => {
     expect(skillListSize([{ role: 'system', content: `你是驿站的员工。\n\n${SKILL_LIST_INTRO}\n- notice-card：写告示\n- faq-card：出问答` }])).toBe(2);
     expect(skillListSize([{ role: 'system', content: '你是驿站的员工。' }])).toBe(0);
-    // 后面接着“记忆”组件的一段时，那几行不算进清单。
+    // 后面接着“长期记忆”组件的一段时，那几行不算进清单。
     expect(skillListSize([{ role: 'system', content: `${SKILL_LIST_INTRO}\n- notice-card：写告示\n\n${MEMORY_INTRO}\n- [m1] 开头写站长您好` }])).toBe(1);
     expect(skillsInContext({ evidence: [], history: { groups: [] } } as never, 'run')).toEqual([]);
   });

@@ -208,7 +208,7 @@ it('组件箱和“工具定义”给到第几轮：没有新组件的任务照�
   const at = (levelId: string, task: number, fields: Record<string, number>, round: number) => shelfRoundOf(LEVELS.find(([guide]) => guide.levelId === levelId)![0], task, fields, round);
   // 第七关：导入是 0；任务 1 放上清单是 1；任务 2、3 没有新组件，也给到 2、3。
   expect([at('skills-resources', 1, {}, 1), at('skills-resources', 2, { sessionAdvanced: 1 }, 1), at('skills-resources', 3, { sessionAdvanced: 1 }, 2), at('skills-resources', 4, { sessionAdvanced: 1 }, 3)]).toEqual([0, 1, 2, 3]);
-  // 第八关：任务 2 加 remember；任务 3 先跑一次，跑完才给“记忆”；任务 4、5 都是第 4 轮。
+  // 第八关：任务 2 加 remember；任务 3 先跑一次，跑完才给“长期记忆”；任务 4、5 都是第 4 轮。
   expect([at('long-term-memory', 1, {}, 1), at('long-term-memory', 2, { sessionAdvanced: 0 }, 2), at('long-term-memory', 3, { sessionAdvanced: 0 }, 3), at('long-term-memory', 3, { sessionAdvanced: 3 }, 3), at('long-term-memory', 4, { sessionAdvanced: 3 }, 4)]).toEqual([1, 2, 2, 3, 4]);
   // 第九、十关：导入时一样都不给，任务 1 起在“工具定义”里加。
   for (const levelId of ['coding-permissions', 'subagents']) expect([at(levelId, 1, {}, 1), at(levelId, 2, { sessionAdvanced: 0 }, 1), at(levelId, 3, { sessionAdvanced: 0 }, 2)], levelId).toEqual([0, 1, 2]);

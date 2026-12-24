@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 第七到第十关的接线页：清单、记忆、权限设置自己拿、自己接，前两样收进“叠好的消息”；工具在双击“工具定义”里加；双击清单、记忆去各自的页。
+// 第七到第十关的接线页：清单、长期记忆、权限策略自己拿、自己接，前两样收进“叠好的消息”；工具在双击“工具定义”里加；双击清单、长期记忆去各自的页。
 // 每条都从上一个任务点“下一个任务”进来，和学习者一样：直接写死“组件给到第几个任务”，页面算错了也看不出来。
 import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -73,7 +73,7 @@ it('第七关任务 2：双击“工具定义”自己写 read_skill，写好就
   fireEvent.click(dialog.getByRole('button', { name: /关闭/ })); expect(screen.queryByRole('dialog', { name: /工具定义|Skill 清单/ })).toBeNull();
   await inspect((await now()).agents[0]!.flow.nodes.find(node => node.kind === 'skills.list')!.id); expect(screen.queryByRole('dialog', { name: /工具定义|Skill 清单/ })).toBeNull(); expect(screen.getByRole('tab', { name: /^Skill/ }).getAttribute('aria-selected')).toBe('true');
 });
-it('第八关：任务 2 点一下加进 remember；任务 3 才拿得到“记忆”，插在清单后面，两张一起收；双击“记忆”去记忆页', async () => {
+it('第八关：任务 2 点一下加进 remember；任务 3 才拿得到“长期记忆”，插在清单后面，两张一起收；双击“长期记忆”去记忆页', async () => {
   const two = await open('long-term-memory', seven(), 2); expect(document.querySelector('[data-add]')).toBeNull(); const offered = await two.tools();
   await act(async () => { fireEvent.click(offered.getByRole('button', { name: '加进来' })); });
   await waitFor(async () => expect(memoryToolReady(await two.now(), 'remember')).toBe(true)); cleanup();
@@ -95,14 +95,14 @@ it('第八关任务 4、第九关任务 1 和 2、第十关任务 1：没有新�
   const ten = await open('subagents', advanceSubagentsSolution(codingReference(nine, 5), 1), 2), delegate = await ten.tools(); await act(async () => { fireEvent.click(delegate.getByRole('button', { name: '加进来' })); });
   await waitFor(async () => expect(delegateToolEnabled(await ten.now())).toBe(true));
 }, 60_000);
-it('第九关任务 3：从组件箱拿“权限设置”，接到 Tool Use 的“权限”，步骤打勾；双击去权限页。第十关带过去的那张也叫“权限设置”，那根线不能动', async () => {
+it('第九关任务 3：从组件箱拿“权限策略”，接到 Tool Use 的“权限”，步骤打勾；双击去权限页。第十关带过去的那张也叫“权限策略”，那根线不能动', async () => {
   const two = codingReference(withPermissionToolUse(eight()), 2), { now, add, connect, inspect, steps } = await open('coding-permissions', two, 4);
   await waitFor(() => expect([...document.querySelectorAll('[data-add]')].map(item => item.getAttribute('data-add'))).toEqual(['tools.permissions']));
-  const mine = await add('tools.permissions'), title = () => document.querySelector(`.canvas-node[data-node-id="${mine}"]`)!.textContent; expect(title()).toContain('权限设置'); expect(title()).not.toContain('tools.permissions');
+  const mine = await add('tools.permissions'), title = () => document.querySelector(`.canvas-node[data-node-id="${mine}"]`)!.textContent; expect(title()).toContain('权限策略'); expect(title()).not.toContain('tools.permissions');
   expect(screen.getByLabelText(`${mine} 输出 permissions`)).toBeTruthy(); await connect(`${mine}.permissions`, 'tool.permissions');
   await waitFor(async () => expect(guardSteps((await now()).agents[0]!.flow).guard).toBe(true)); expect(steps()).toContain('done 让她的每个请求，动手前先查一遍权限');
   await inspect(mine); expect(screen.getByRole('tab', { name: /^权限/ }).getAttribute('aria-selected')).toBe('true'); const done = codingReference(await now(), 5); cleanup();
-  const ten = await open('subagents', advanceSubagentsSolution(done, 1), 2); expect(document.querySelector(`.canvas-node[data-node-id="${mine}"]`)!.textContent).toContain('权限设置'); expect(document.querySelector('[data-add]')).toBeNull(); expect(guardSteps((await ten.now()).agents[0]!.flow).guard).toBe(true);
+  const ten = await open('subagents', advanceSubagentsSolution(done, 1), 2); expect(document.querySelector(`.canvas-node[data-node-id="${mine}"]`)!.textContent).toContain('权限策略'); expect(document.querySelector('[data-add]')).toBeNull(); expect(guardSteps((await ten.now()).agents[0]!.flow).guard).toBe(true);
 }, 30_000);
 it('Tool Use 的“权限”第九关才露出来：组件介绍也是，前几关不提', () => {
   const into = (level: number) => teachingIntroPorts('tools.execute', level).inputs.map(port => port.name); expect([into(3), into(5), into(8)]).toEqual([['toolRequests'], ['toolRequests'], ['toolRequests']]); expect(into(9)).toEqual(['toolRequests', 'permissions']);

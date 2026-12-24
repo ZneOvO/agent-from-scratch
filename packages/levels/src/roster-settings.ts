@@ -51,7 +51,7 @@ export function withRosterSettings<T extends Flowing>(solution: T, roster: Roste
 
 /**
  * 运行中站长在帮手的确认卡上点了“以后都允许”：把那条规则写进那张帮手卡，下次运行也照这条办。
- * 写进帮手卡，不写进她的权限设置（细案第七节）。已经有一模一样的就不再加；满 20 条就不加；已经没有这个帮手就不加。
+ * 写进帮手卡，不写进她的权限策略（细案第七节）。已经有一模一样的就不再加；满 20 条就不加；已经没有这个帮手就不加。
  */
 export function withAddedHelperRules<T extends Flowing>(solution: T, added: readonly HelperRuleAddition[]): T {
   const placement = rosterPlacement(solution);

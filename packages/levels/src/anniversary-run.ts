@@ -10,7 +10,7 @@ import type { RunRecords } from './project-run';
 import { rosterPlacement } from './roster-settings';
 import { runCalls } from './skills-level';
 
-/** 这次运行开始时的门禁：她的（权限设置没接上是 null，和运行引擎一样不拦）和每张帮手卡的。 */
+/** 这次运行开始时的门禁：她的（权限策略没接上是 null，和运行引擎一样不拦）和每张帮手卡的。 */
 export function trialGates(solution: SolutionSpec): TrialRun['gates'] {
   const gate = permissionPlacement(solution), roster = rosterPlacement(solution);
   const her: PermissionSettings | null = gate.wired && !gate.invalid ? structuredClone(gate.settings) : null;

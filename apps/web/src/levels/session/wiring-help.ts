@@ -51,7 +51,7 @@ export function finished(solution: SolutionSpec, connect: SessionConnect, before
 
 export interface WiringGap {
   /** 自己拿的卡，还空着的口。点名字跳过去。 */
-  readonly loose: readonly { readonly nodeId: string; readonly kind: string; readonly ports: readonly string[]; /** 左右两个口同名的卡（Skill 清单、记忆），说清是哪一边。 */ readonly sides?: readonly ('左边' | '右边')[] }[];
+  readonly loose: readonly { readonly nodeId: string; readonly kind: string; readonly ports: readonly string[]; /** 左右两个口同名的卡（Skill 清单、长期记忆），说清是哪一边。 */ readonly sides?: readonly ('左边' | '右边')[] }[];
   /** 这一步要用、还没从组件箱拿的几种。 */
   readonly missing: readonly string[];
   /** 下一对该接的口。要用的还没拿全，手上的又接完了，就是 null。 */

@@ -17,7 +17,7 @@ const PLACEMENTS: Readonly<Record<string, readonly CanvasPlacement[]>> = {
   'session.readSupplements': [{ beside: 'session.save', side: 'right' }, { beside: 'output', side: 'below' }, { beside: 'output', side: 'above' }],
   'round.append': [{ beside: 'session.readSupplements', side: 'below' }, { beside: 'session.readSupplements', side: 'right' }, { beside: 'output', side: 'below' }],
   'session.nextTask': [{ beside: 'output', side: 'below' }, { beside: 'output', side: 'above' }, { beside: 'session.readSupplements', side: 'right' }],
-  // 第六关：和整理以后的位置一样，检查用量、划分历史在循环历史下面，写摘要那张在主流程那张下面，换上摘要在 Tool Use 下面。
+  // 第六关：和整理以后的位置一样，检查用量、划分历史在循环历史下面，写摘要那张在主流程那张下面，应用摘要在 Tool Use 下面。
   'context.split': [{ beside: 'round.context', side: 'below' }, { beside: 'history.loop', side: 'below' }],
   'llm.call': [{ beside: 'llm.call', side: 'below' }, { beside: 'context.split', side: 'right' }],
   'context.update': [{ beside: 'tools.execute', side: 'below' }, { beside: 'llm.call', side: 'right' }],

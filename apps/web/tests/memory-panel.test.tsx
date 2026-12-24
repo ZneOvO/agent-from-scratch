@@ -31,7 +31,7 @@ describe('记忆页', () => {
     const { store, workspaceId } = await fresh();
     render(<MemoryPanel store={store} workspaceId={workspaceId} locked={false} />);
     expect(await screen.findByText('还没有记忆。')).toBeTruthy();
-    expect(screen.getByText('这里记着的，只有接上“记忆”以后才会发给模型。')).toBeTruthy();
+    expect(screen.getByText('这里记着的，只有接上“长期记忆”以后才会发给模型。')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '全部清空' })).toBeNull();
   });
   it('每条显示内容、来源、状态；手改以后来源记成记忆页，旧的一版能展开看', async () => {

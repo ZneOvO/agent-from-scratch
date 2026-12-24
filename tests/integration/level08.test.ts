@@ -62,7 +62,7 @@ describe('第八关：失物招领', () => {
     expect(passed.report, JSON.stringify(passed.report)).toMatchObject({ status: 'passed' });
     expect(passed.evaluationReport).toMatchObject({ conclusion: 'passed', snapshot: { levelId: 'long-term-memory' } }); expect(wire.requests).toHaveLength(calls);
   }, 120_000);
-  it('记忆没接上、或钱的那条还在，就不通过', async () => {
+  it('长期记忆没接上、或钱的那条还在，就不通过', async () => {
     const { page, memory } = await open([{ urls: [url], usage: { input: 2000, output: 30 } }, say(letter, 2600), { urls: [url], usage: { input: 2000, output: 30 } }, say(letter, 2600)]);
     const deliver = async () => {
       const session = await page.control.create('李阿姨的伞', 'lost-and-found'); await page.control.select(session.agentSessionId);

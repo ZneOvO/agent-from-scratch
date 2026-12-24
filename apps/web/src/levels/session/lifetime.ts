@@ -55,9 +55,9 @@ export function permissionPromptsFor(services: WorkspaceServices, levelId: strin
   const byLevel = prompts.get(services) ?? new Map<string, PermissionPrompts>(); prompts.set(services, byLevel);
   const found = byLevel.get(levelId) ?? new PermissionPrompts(); byLevel.set(levelId, found); return found;
 }
-/** 这一关改不改程序：规则里开放了“权限设置”就改。 */
+/** 这一关改不改程序：规则里开放了“权限策略”就改。 */
 const usesProject = (levelId: string) => getSessionLevel(levelId)?.level.authoring.rules.availableCapabilities.some(item => item.id === 'tools.permissions') ?? false;
-/** 这一关用不用记忆：规则里开放了“记忆”组件就用。 */
+/** 这一关用不用记忆：规则里开放了“长期记忆”组件就用。 */
 const usesMemory = (levelId: string) => getSessionLevel(levelId)?.level.authoring.rules.availableCapabilities.some(item => item.id === 'memory.notes') ?? false;
 /** 这一关用不用 Skill：规则里开放了“Skill 清单”就用。 */
 const usesSkills = (levelId: string) => getSessionLevel(levelId)?.level.authoring.rules.availableCapabilities.some(item => item.id === 'skills.list') ?? false;
@@ -85,7 +85,7 @@ export function sessionControlFor(services: WorkspaceServices, levelId: string):
     // 后端在页面里，要靠 Web Locks 才知道别的标签页还开不开着。
     // 用 Skill 的关卡：每次运行开始时读一遍可用列表，存进这次运行。
     const skills = usesSkills(levelId) ? async () => skillSnapshot(await skillStoreFor(services).list(workspaceId)) : undefined;
-    // 用记忆的关卡：“记忆”组件走到时读一遍，三个工具改的也是这一份。
+    // 用记忆的关卡：“长期记忆”组件走到时读一遍，三个工具改的也是这一份。
     // 第十一关：小本子、项目、有没有人在旁边都按会话的主题挑（level-11/routes.ts）；别的关卡一个工作区一份。
     const anniversary = levelId === INTEGRATED_LEVEL_ID ? anniversaryRoutesFor(services, workspaceId) : null;
     const bookOf = (topic?: string) => anniversary && topic !== undefined ? anniversary.route(topic).book : workspaceId;

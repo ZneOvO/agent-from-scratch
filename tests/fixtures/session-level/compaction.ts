@@ -15,7 +15,7 @@ export const COMPACTION_WINDOW = 1000;
 const KEEP_RECENT_TOKENS = 600;
 export const COMPACTION_INSTRUCTIONS = '把上面的对话整理成一份摘要，不超过 1,200 字。';
 const ref = (id: string) => ({ id, version: '1.0.0' });
-/** 学习者第 2 轮要接的 3 根数据线：划分历史 → 写摘要的 LLM Call → 换上摘要。 */
+/** 学习者第 2 轮要接的 3 根数据线：划分历史 → 写摘要的 LLM Call → 应用摘要。 */
 export const GROUP_WIRES: Record<string, readonly string[]> = { 'compact-call': ['messages'], 'compact-update': ['summary', 'recent'] };
 /** 这一轮接好以后的方案。source 是第五关通过的方案，或者这一关更早一轮的方案。接法和真正的第六关一样，只换掉压缩的设置。 */
 export function compactionReference(source: SolutionSpec, round: number): SolutionSpec {
@@ -25,7 +25,7 @@ export function compactionReference(source: SolutionSpec, round: number): Soluti
   if (round >= 2 && fresh) next.agents[0]!.flow.nodes.find(item => item.kind === 'context.split')!.config = { keepRecentTokens: KEEP_RECENT_TOKENS, keepUserMessages: false, instructions: COMPACTION_INSTRUCTIONS };
   return round >= 4 ? applyContextStep(applyContextStep(next, 'check'), 'compact') : next;
 }
-/** 进入这一轮：组件放好，线留着。第 2 轮执行线已经接好，只留数据线。第 4 轮留着“检查用量”的两个出口和换上摘要后面那根。 */
+/** 进入这一轮：组件放好，线留着。第 2 轮执行线已经接好，只留数据线。第 4 轮留着“检查用量”的两个出口和应用摘要后面那根。 */
 export function compactionAdvance(source: SolutionSpec, round: number): SolutionSpec {
   const next = compactionReference(source, round), flow = next.agents[0]!.flow;
   if (round === 2) for (const id of Object.keys(GROUP_WIRES)) flow.nodes.find(item => item.id === id)!.inputs = {};

@@ -24,12 +24,12 @@ const byKind: Record<string, string> = {
   'session.nextTask': '检查下一任务',
   'session.control': '会话与运行控制',
   'context.split': '划分历史',
-  'context.update': '换上摘要',
+  'context.update': '应用摘要',
   'context.check': '检查用量',
   'context.management': '上下文管理',
   'skills.list': 'Skill 清单',
-  'memory.notes': '记忆',
-  'tools.permissions': '权限设置',
+  'memory.notes': '长期记忆',
+  'tools.permissions': '权限策略',
   'skills.resources': 'Skill',
   'memory.longTerm': '长期记忆',
   'coding.guarded': '编程工具与权限',
@@ -79,8 +79,8 @@ export function loopDiagnosticText(d: { code: string; message: string; nodeId?: 
     case 'OUTPUT_REFERENCE': return `${name}的${port}接的来源已经不在了，重新接一下。`;
     case 'MODEL_BINDING': return `${name}还没连接模型。`;
     case 'MODEL_CAPABILITY_REQUIREMENT': return `${name}连接的模型不支持这里需要的能力，换一个连接。`;
-    case 'GROUP_ENTRY': return '压缩用的这组组件，要从“划分历史”开始，一路接到“换上摘要”。';
-    case 'GROUP_EXIT': return `${name}的执行线接到了写摘要那一串外面。只有“换上摘要”可以接到外面。`;
+    case 'GROUP_ENTRY': return '压缩用的这组组件，要从“划分历史”开始，一路接到“应用摘要”。';
+    case 'GROUP_EXIT': return `${name}的执行线接到了写摘要那一串外面。只有“应用摘要”可以接到外面。`;
     case 'GROUP_MODEL_CALL': return '压缩用的这组组件里，要正好有一个 LLM Call。';
     case 'GROUP_OLD_CONTENT': return `${name}的“旧内容”还没接出去，写摘要的模型读不到它。`;
     case 'GROUP_TASK_INPUT': return `${name}的${port}接了这次运行的任务。压缩单独运行时没有任务，换一个来源。`;

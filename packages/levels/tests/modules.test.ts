@@ -70,7 +70,7 @@ describe('每一关圈到哪', () => {
     ['第六关任务 2：检查用量还没有，外面也没线，压缩那三张也算齐', L6(2), { context: [...context, 'session-load'], tools: toolsFive, answer, compaction: compaction.slice(1) }],
     ['第六关任务 4：检查用量也进去', L6(4), { context: [...context, 'session-load'], tools: toolsFive, answer, compaction }],
     ['第七关：Skill 清单进上下文组装', foldSession(seven), { context: [...context, 'session-load', 'skill-list'], tools: toolsFive, answer, compaction }],
-    ['第八关：记忆也进去', foldSession(eight), { context: [...context, 'session-load', 'skill-list', 'memory'], tools: toolsFive, answer, compaction }],
+    ['第八关：长期记忆也进去', foldSession(eight), { context: [...context, 'session-load', 'skill-list', 'memory'], tools: toolsFive, answer, compaction }],
     ['第九关：权限进工具执行', foldSession(nine), { context: [...context, 'session-load', 'skill-list', 'memory'], tools: [...toolsFive, 'permissions'], answer, compaction }],
     ['第十关', foldSession(ten), { context: [...context, 'session-load', 'skill-list', 'memory'], tools: [...toolsFive, 'permissions'], answer, compaction }],
   ];

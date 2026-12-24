@@ -63,14 +63,14 @@ describe('认效果，不认编号', () => {
 /** 接错的样子：哪一步没有勾；替做以后都好了。 */
 const MISTAKES: readonly [name: string, wrong: () => SolutionSpec, left: readonly ContextStep[]][] = [
   ['旧内容和近期内容接反', () => rewire(upTo('summary'), ({ input: put }) => { put('compact-call', 'messages', from('compact-split', 'recent')); put('compact-update', 'recent', from('compact-split', 'old')); }), []],
-  ['“换上摘要”的摘要没接', () => rewire(upTo('summary'), ({ input: put }) => put('compact-update', 'summary', null)), []],
-  ['“划分历史”直接接到“换上摘要”，没叫她写', () => rewire(upTo('summary'), ({ to }) => to('compact-split', 'next', 'compact-update')), []],
+  ['“应用摘要”的摘要没接', () => rewire(upTo('summary'), ({ input: put }) => put('compact-update', 'summary', null)), []],
+  ['“划分历史”直接接到“应用摘要”，没叫她写', () => rewire(upTo('summary'), ({ to }) => to('compact-split', 'next', 'compact-update')), []],
   ['“检查用量”插在存完工具结果、转回去以前', () => rewire(upTo('summary'), ({ flow: whole, to }) => { whole.nodes.push(newSessionCard(whole, 'context.check', 'context-check')); const save = whole.edges.find(edge => edge.to === 'history/update' && edge.exit === 'empty') ?? whole.edges.find(edge => edge.to === 'history/update')!; to(save.from, save.exit, 'context-check'); to('context-check', 'under', 'history/update'); }), ['summary']],
   ['“没超过”没接', () => rewire(upTo('check'), ({ flow: whole }) => { whole.edges = whole.edges.filter(edge => edge.from !== 'context-check' || edge.exit !== 'under'); }), ['summary']],
   ['两个出口接反：没超过去压缩，超过了去叫她', () => rewire(upTo('compact'), ({ to }) => { to('context-check', 'under', 'compact-split'); to('context-check', 'over', 'call'); }), ['summary']],
   ['“超过”也接到叫她', () => rewire(upTo('check'), ({ to }) => to('context-check', 'over', 'call')), ['summary', 'check']],
-  ['“换上摘要”接到叫她，不再看一眼用量', () => rewire(upTo('compact'), ({ to }) => to('compact-update', 'next', 'call')), ['summary', 'check']],
-  ['“换上摘要”接回循环历史，新添的没人收走', () => rewire(upTo('compact'), ({ to }) => to('compact-update', 'next', 'history')), ['summary', 'check']],
+  ['“应用摘要”接到叫她，不再看一眼用量', () => rewire(upTo('compact'), ({ to }) => to('compact-update', 'next', 'call')), ['summary', 'check']],
+  ['“应用摘要”接回循环历史，新添的没人收走', () => rewire(upTo('compact'), ({ to }) => to('compact-update', 'next', 'history')), ['summary', 'check']],
   ['起点放到了“检查用量”', () => rewire(upTo('compact'), ({ flow: whole }) => { whole.entryNodeId = 'context-check'; }), ['summary', 'compact']],
 ];
 describe('接错了', () => {

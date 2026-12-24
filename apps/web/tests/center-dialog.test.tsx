@@ -49,7 +49,7 @@ it('每个任务新出现的组件都有介绍页；介绍里说的端口，组�
 it('第三、四关的 Tool Use 介绍页上没有“权限”：示意图和“收什么”都不提，第九关才有', () => {
   const page = (level: number) => { render(<ComponentIntroPage kind="tools.execute" ports={teachingIntroPorts('tools.execute', level)} />); const text = document.body.textContent!; cleanup(); return text; };
   for (const level of [3, 4]) { expect(page(level), `第 ${level} 关`).toContain('工具请求'); expect(page(level), `第 ${level} 关`).not.toContain('权限'); }
-  expect(page(9)).toContain('权限：规则和档位，从权限设置来');
+  expect(page(9)).toContain('权限：规则和档位，从权限策略来');
 });
 
 it('介绍页的端口：画布关去掉“进入”“继续”和还没教的；会话关加上“继续”以外的出口，标成执行线', () => {

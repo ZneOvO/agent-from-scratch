@@ -23,7 +23,7 @@ const messagesOf = (solution: SolutionSpec) => findMainMessages(flow(solution))!
 const compiles = (solution: SolutionSpec, round: number) => compile(solution, memoryDefinition.rules(round, 6, solution), createCapabilityRegistry(), { fixedInput: memoryDefinition.fixedInput('lost-and-found', '检查当前方案', 6) });
 
 describe('第八关的接线', () => {
-  it('进来时方案一点没动，“记忆”从任务 3 起在组件箱里', () => {
+  it('进来时方案一点没动，“长期记忆”从任务 3 起在组件箱里', () => {
     const before = passed();
     for (const round of [1, 2, 3, 4]) expect(advanceMemorySolution(before, round)).toEqual(before);
     expect(cardIn(before, 'memory.notes')).toBeUndefined();
@@ -37,7 +37,7 @@ describe('第八关的接线', () => {
       { nodeId: list, port: 'system' }, { nodeId: list, port: 'system', direction: 'output' },
     ]);
   });
-  it('参考答案：Skill 清单 → 记忆 → 消息组装；任务 2 起加 remember，任务 4 加 revise 和 forget；都能编译', () => {
+  it('参考答案：Skill 清单 → 长期记忆 → 消息组装；任务 2 起加 remember，任务 4 加 revise 和 forget；都能编译', () => {
     const second = memoryReference(passed(), 2);
     expect(cardIn(second, 'memory.notes')).toBeUndefined();
     expect(memoryToolReady(second, 'remember')).toBe(true); expect(memoryToolReady(second, 'revise')).toBe(false);

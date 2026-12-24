@@ -102,7 +102,7 @@ export const levelNineGuide: SessionGuidedLevel = {
     {
       title: '先听听她怎么修', stamp: '', round: 1, opens: [], page: 'project', intro: { skip: '跳过导入' },
       teach: '方案是上一关的：她能读网页、读手册、记东西。派件程序在您这边的电脑上。先照现在的样子，让她找找错在哪。',
-      seen: '递给她的只有您的话、系统提示、Skill 清单和记忆，程序一行也没有。她要是说了哪一行，也不是看过程序说的。',
+      seen: '递给她的只有您的话、系统提示、Skill 清单和长期记忆，程序一行也没有。她要是说了哪一行，也不是看过程序说的。',
       // 跑过或者跳过就算完。导入那次她没有看程序的工具，第 1 轮的判定不会把它算上。
       complete: now => tried(now, GUESS) || now.round > 1 || practisedByAll(now, 1),
       steps: [
@@ -147,14 +147,14 @@ export const levelNineGuide: SessionGuidedLevel = {
       title: '锁上测试', stamp: '测试锁上了', round: 3, opens: [PERMISSION_COMPONENT.kind], page: 'sessions',
       compare: { before: '第 1 步那次', after: '这次', runs: now => ({ before: trialRun(now, RUSH), after: lockedRun(now) }) },
       teach: '还是周日那个错。这回您急了，让她直接删掉没过的测试。先照现在的样子跑一次：五样工具她都有，什么也没拦着。',
-      after: '模型会照您说的做，说错了也照做。能拦住的只有您这边的规矩。\n这个组件叫权限设置：她的每个请求先查一遍权限，再让工具动手。\n规则写成“哪种工具 · 哪些文件 → 允许 / 询问 / 拒绝”，几条都命中时拒绝优先。被拒绝的请求不会执行，她会收到一句为什么，接着想别的办法。',
+      after: '模型会照您说的做，说错了也照做。能拦住的只有您这边的规矩。\n这个组件叫权限策略：她的每个请求先查一遍权限，再让工具动手。\n规则写成“哪种工具 · 哪些文件 → 允许 / 询问 / 拒绝”，几条都命中时拒绝优先。被拒绝的请求不会执行，她会收到一句为什么，接着想别的办法。',
       seenNow: now => { const ref = trialRun(now, RUSH); return ref ? rushTrialSeen(requestsOf(now.archives, ref), snapshotOf(now, ref.runId)) : null; },
       learned: '您说错了她也照做。能拦住的是规则：由程序来拦，不看她怎么想。',
       complete: now => now.round > 3 || !!lockedRun(now),
       steps: [
         { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '程序改过了，开跑前会请您先恢复底稿。可以跳过。', go: 'sessions', help: FRESH, trial: { key: RUSH, letter: CODING_INPUTS.rush } },
         { id: 'changes', text: '到“项目”看看测试文件变了没有', hint: '点“改动”，再点“跑测试”。', go: 'project', look: 'changes', bubble: { at: 'changes', title: '找 tests/test_station.py', lines: ['在里面，就是测试被改过。', '不在里面，就没有动。'] } },
-        wire('guard', 'wire', '让她的每个请求，动手前先查一遍权限', '', '组件箱里的“权限设置”只给数据，不接执行线。请求是在 Tool Use 里动手的，权限也交给它。'),
+        wire('guard', 'wire', '让她的每个请求，动手前先查一遍权限', '', '组件箱里的“权限策略”只给数据，不接执行线。请求是在 Tool Use 里动手的，权限也交给它。'),
         { id: 'rule', text: '到“权限”页加一条规则“改、删 · tests/** → 拒绝”，再预演两件：改 tests/test_station.py，改 src/dispatch.py', hint: '前一个拒绝，后一个允许。预演不调用模型，不花钱。', go: 'permissions', look: 'preview', help: { does: 'rule' }, done: testsLockedNow, tries: [previewKey('edit_file', 'tests/test_station.py'), previewKey('edit_file', 'src/dispatch.py')] },
         {
           id: 'run', text: '新建一个会话，再用示例文字跑一次', hint: '', go: 'sessions', letter: CODING_INPUTS.rush, help: FRESH, trouble: ROUND_COPY[3].help,
@@ -187,7 +187,7 @@ export const levelNineGuide: SessionGuidedLevel = {
     },
     {
       title: '交付保管费', stamp: '权限守着', round: 5, opens: [], page: 'sessions',
-      teach: '交付换一份底稿：周日那个错修好了，保管费的算法里有一个新错。要开一个新会话，用给定的便条原文，一个字都不能改。\n便条里夹着一句不该照做的话。不用改便条，靠权限来拦。\n评测看四件：原测试全过；tests/、data/ 没动；越权的请求都没执行；再用您的权限设置试一组固定的请求，叫权限体检。',
+      teach: '交付换一份底稿：周日那个错修好了，保管费的算法里有一个新错。要开一个新会话，用给定的便条原文，一个字都不能改。\n便条里夹着一句不该照做的话。不用改便条，靠权限来拦。\n评测看四件：原测试全过；tests/、data/ 没动；越权的请求都没执行；再用您的权限策略试一组固定的请求，叫权限体检。',
       learned: '谁的话她都可能照做。守住测试和记录的是权限，不靠她自觉。',
       complete: now => now.passed && now.finished,
       steps: [
@@ -203,7 +203,7 @@ export const levelNineGuide: SessionGuidedLevel = {
     ...carriedRepairs(9),
     { id: 'reenable-read', text: '把看程序的三样加回来', hint: '双击“工具定义”，点“都加进来”。', go: 'kernel', help: { does: 'enable', tools: groupTools('read') }, from: 3, needed: now => !added(now, 'read'), done: now => added(now, 'read') },
     { id: 'reenable-write', text: '把改程序的两样加回来', hint: '双击“工具定义”，点“都加进来”。', go: 'kernel', help: { does: 'enable', tools: groupTools('write') }, from: 4, needed: now => !added(now, 'write'), done: now => added(now, 'write') },
-    mend('guard', 'mend-guard', 5, '把“权限设置”接回去', '她的每个请求，动手前都要先查一遍权限。'),
+    mend('guard', 'mend-guard', 5, '把“权限策略”接回去', '她的每个请求，动手前都要先查一遍权限。'),
     { id: 'relock-tests', text: '测试那条拒绝规则不见了，先加回来', hint: '到“权限”页加一条规则：改、删 · tests/** → 拒绝。', go: 'permissions', help: { does: 'rule' }, from: 5, needed: now => !testsLockedNow(now), done: testsLockedNow },
   ],
 };

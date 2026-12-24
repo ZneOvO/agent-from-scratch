@@ -43,14 +43,14 @@ const FLOW_RANK: Readonly<Record<string, number>> = { 'input.current': 0, 'input
 /** 自己就是源头，不等谁给数据。 */
 const SOURCES: readonly string[] = ['input.current', 'input.history', 'system.prompt', 'tools.define', 'session.load', 'tools.permissions'];
 const isSession = (kind: string) => kind.startsWith('session.');
-/** 只往提示词里接一段的两样：第七关的“Skill 清单”、第八关的“记忆”。 */
+/** 只往提示词里接一段的两样：第七关的“Skill 清单”、第八关的“长期记忆”。 */
 const PLUGS: readonly string[] = ['skills.list', 'memory.notes'];
 /** 会话关的画布：放着会话组件的。第 1–4 关的组件箱里没有它们，排法不变。 */
 const inSession = (graph: CanvasGraph) => graph.nodes.some(n => isSession(n.kind));
 /**
  * 跟着别的卡放、自己不占一列的：“更新本轮上下文”叠在给它东西的那张下面，“本轮新增上下文”放在循环历史下面。
  * 取资料那条路上的“读取补充”叠在它前面那张“保存会话”下面：它后面就转回左边了，不用再占一列。
- * 第六关自己拿的几张也跟着放，排在最下面：检查用量、划分历史在循环历史下面，写摘要的 LLM Call 在主流程那张下面，换上摘要在 Tool Use 下面。
+ * 第六关自己拿的几张也跟着放，排在最下面：检查用量、划分历史在循环历史下面，写摘要的 LLM Call 在主流程那张下面，应用摘要在 Tool Use 下面。
  * 第七、八关插在“系统提示”和“消息组装”中间的两样，两头要是收在同一组里，就放在那一组下面。
  * 返回“谁下面跟着哪几张”。还没接线的、画布上没有循环历史的，不跟，和别的卡一样排。
  */
@@ -79,7 +79,7 @@ function followers(graph: CanvasGraph): Map<string, string[]> {
   return under;
 }
 /**
- * “叠好的消息”没收着的时候，“系统提示 → Skill 清单 → 记忆 → 消息组装”一张一列就占了四列，后面的全挤成一长条。
+ * “叠好的消息”没收着的时候，“系统提示 → Skill 清单 → 长期记忆 → 消息组装”一张一列就占了四列，后面的全挤成一长条。
  * 中间这几张和“消息组装”放同一列，照先后叠在它上面。返回叠在哪张上面、从上往下是哪几张；一张都没有是 null。
  */
 function plugsOver(graph: CanvasGraph): { readonly on: string; readonly ids: readonly string[] } | null {
@@ -150,7 +150,7 @@ export function arrangeCanvas(whole: CanvasGraph, positions: CanvasEditorState['
   let columns = columnsOf(Math.max(...depth.values()) + 1);
   /** 刚好放进 maxWidth 时，两列之间能留多宽。 */
   const spare = () => (maxWidth - columns.reduce((sum, ids) => sum + widest(ids), 0)) / Math.max(1, columns.length - 1);
-  // 从第六关做完起，提示词那一段要是没收着，或者 Skill 清单、记忆还在外面，最左边一列就叠得太高：左边不收，多给一列。
+  // 从第六关做完起，提示词那一段要是没收着，或者 Skill 清单、长期记忆还在外面，最左边一列就叠得太高：左边不收，多给一列。
   const spread = dense && (whole.nodes.some(n => PLUGS.includes(n.kind)) || whole.nodes.some(n => n.kind === 'messages.build') && whole.nodes.some(n => n.kind === 'context.split')), most = SESSION_COLUMNS + (spread ? 1 : 0);
   if (dense && !spread && columns.length > most) {
     // 列太多，先收最左边：只给隔壁一列东西的源头，叠进那一列。腾出来的一列留给右边，办完以后的几张不用全挤在最后。

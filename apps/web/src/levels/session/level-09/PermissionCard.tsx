@@ -19,7 +19,7 @@ export function PermissionCard({ question, onAnswer, busy = false }: PermissionC
       <button type="button" disabled={busy} onClick={() => onAnswer('deny')}>{PERMISSION_ANSWER_LABEL.deny}</button>
       {question.alwaysRule && <button type="button" disabled={busy} onClick={() => onAnswer('always')}>{PERMISSION_ANSWER_LABEL.always}</button>}
     </div>
-    {question.alwaysRule && <p className="permission-card-note">{question.helper ? <>点“{PERMISSION_ANSWER_LABEL.always}”会给帮手「{question.helper}」的卡加一条规则：{permissionRuleText(question.alwaysRule)}。这次运行接下来就照它办，运行结束后写进这张帮手卡，帮手页里能看到；她的权限设置不变。</> : <>点“{PERMISSION_ANSWER_LABEL.always}”会加一条规则：{permissionRuleText(question.alwaysRule)}。这次运行接下来就照它办，权限页里也能看到。</>}</p>}
+    {question.alwaysRule && <p className="permission-card-note">{question.helper ? <>点“{PERMISSION_ANSWER_LABEL.always}”会给帮手「{question.helper}」的卡加一条规则：{permissionRuleText(question.alwaysRule)}。这次运行接下来就照它办，运行结束后写进这张帮手卡，帮手页里能看到；她的权限策略不变。</> : <>点“{PERMISSION_ANSWER_LABEL.always}”会加一条规则：{permissionRuleText(question.alwaysRule)}。这次运行接下来就照它办，权限页里也能看到。</>}</p>}
     {question.helper && <p className="permission-card-note">别的帮手接着干；她要等这一批都交回，所以也在等。</p>}
     <p className="permission-card-note">等您的时间不算进运行时长。现在点“停止”，这一条不会执行。</p>
   </section>;

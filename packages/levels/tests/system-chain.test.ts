@@ -1,4 +1,4 @@
-// 系统提示到消息组装这一段：接出来没有看效果，不看编号、不看先后。第七关的“Skill 清单”、第八关的“记忆”都用它。
+// 系统提示到消息组装这一段：接出来没有看效果，不看编号、不看先后。第七关的“Skill 清单”、第八关的“长期记忆”都用它。
 import { describe, expect, it } from 'vitest';
 import type { InputRef, NodeSpec, SolutionSpec } from '@agent-learning/contracts';
 import { compile, withoutSpares } from '../../authoring/src';
@@ -14,7 +14,7 @@ const put = (solution: SolutionSpec, kind: string, id: string, system?: InputRef
 const compiles = (solution: SolutionSpec) => compile(withoutSpares(solution, ['skills.list', 'memory.notes']), memoryDefinition.rules(3, 6, solution), createCapabilityRegistry(), { fixedInput: memoryDefinition.fixedInput('lost-and-found', '检查当前方案', 6) });
 
 describe('这一段接出来没有', () => {
-  it('学习者自己拿的卡，编号随便；清单在前、记忆在前都算接好', () => {
+  it('学习者自己拿的卡，编号随便；清单在前、长期记忆在前都算接好', () => {
     for (const [first, second] of [['skills.list', 'memory.notes'], ['memory.notes', 'skills.list']] as const) {
       const solution = base();
       put(solution, first, 'card-7', from(prompt(solution).id, 'text')); put(solution, second, 'card-9', from('card-7'));
@@ -34,15 +34,15 @@ describe('这一段接出来没有', () => {
     expect(systemChain(flow(solution))).toEqual({ ids: ['b', 'a'], end: null }); expect(systemSteps(flow(solution))).toEqual({ list: false, notes: false });
     expect(compiles(solution).ok).toBe(false);
   });
-  it('正在插“记忆”，线拆到一半：清单不算断了，不催着先接回去', () => {
+  it('正在插“长期记忆”，线拆到一半：清单不算断了，不催着先接回去', () => {
     const solution = skillsReference(base(), 1); put(solution, 'memory.notes', 'mine'); delete findMainMessages(flow(solution))!.inputs.system;
     expect(systemSteps(flow(solution))).toEqual({ list: true, notes: false });
   });
-  it('先接“记忆 → 清单”也一样：清单还通到消息组装，不催；再接上“系统提示 → 记忆”，两样都好', () => {
+  it('先接“长期记忆 → 清单”也一样：清单还通到消息组装，不催；再接上“系统提示 → 长期记忆”，两样都好', () => {
     const solution = skillsReference(base(), 1), list = flow(solution).nodes.find(item => item.kind === 'skills.list')!; put(solution, 'memory.notes', 'mine'); list.inputs.system = from('mine');
     expect(systemSteps(flow(solution))).toEqual({ list: true, notes: false });
     flow(solution).nodes.find(item => item.id === 'mine')!.inputs.system = from(prompt(solution).id, 'text'); expect(systemSteps(flow(solution))).toEqual({ list: true, notes: true });
-    // 记忆好好接着，清单被拆下来了：这是真断了。
+    // 长期记忆好好接着，清单被拆下来了：这是真断了。
     findMainMessages(flow(solution))!.inputs.system = from('mine'); expect(systemSteps(flow(solution))).toEqual({ list: false, notes: true });
   });
 });
@@ -53,7 +53,7 @@ describe('替他接这一步', () => {
     expect(flow(done).nodes.filter(item => item.kind === 'skills.list').map(item => item.id)).toEqual(['mine']);
     expect(systemSteps(flow(done)).list).toBe(true); expect(applySystemStep(done, 'list')).toEqual(done);
   });
-  it('他把“记忆”接在清单前面，也照他的来', () => {
+  it('他把“长期记忆”接在清单前面，也照他的来', () => {
     const solution = base(); put(solution, 'memory.notes', 'mine', from(prompt(solution).id, 'text')); put(solution, 'skills.list', 'list', from('mine')); findMainMessages(flow(solution))!.inputs.system = from('list');
     expect(applySystemStep(solution, 'notes')).toEqual(solution);
   });

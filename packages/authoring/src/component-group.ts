@@ -1,6 +1,6 @@
-// 压缩那一串：从“划分历史”开始、到“换上摘要”结束的一组组件。
+// 压缩那一串：从“划分历史”开始、到“应用摘要”结束的一组组件。
 // 它可以和主流程不相连，这时只有点“压缩”才运行；也可以接进主流程，这时“压缩”照样只运行这一组。
-// 群是从接线里认出来的，方案里没有另外的声明：从“换上摘要”沿执行线往回走到“划分历史”，再加上它们要用的只给数据组件，就是这一组。
+// 群是从接线里认出来的，方案里没有另外的声明：从“应用摘要”沿执行线往回走到“划分历史”，再加上它们要用的只给数据组件，就是这一组。
 import type { CompactionRecord, ComponentGroup, Diagnostic, FlowSpec, NodeSpec, SolutionSpec, DraftSolution } from '@agent-learning/contracts';
 import type { CompactionSettings } from '@agent-learning/contracts';
 import { ContextSplitConfig } from '../../capabilities/src/context';
@@ -33,7 +33,7 @@ export function detachedGroupNodes(flow: FlowSpec): Set<string> {
   return result;
 }
 /**
- * 认组件群：从“换上摘要”沿执行线往回走，走到“划分历史”、“检查用量”或者走不动为止；
+ * 认组件群：从“应用摘要”沿执行线往回走，走到“划分历史”、“检查用量”或者走不动为止；
  * 再加上这些组件要用、还没排进执行线的只给数据组件（方案里它们不接执行线，编译时才插进来）。
  * entries：执行线从群外进来、或者没有执行线进来的组件。编译排好以后正常只有一个，就是“划分历史”。
  */
@@ -71,7 +71,7 @@ export function findCompactionGroup(flow: FlowSpec, agentSpecId: string, fail: F
   const calls = nodes.filter(node => node.kind === 'llm.call');
   if (calls.length !== 1) problem('GROUP_MODEL_CALL', (calls[1] ?? exit).id, [], 'The compaction group calls the model exactly once');
   for (const node of nodes) for (const [port, ref] of Object.entries(node.inputs)) if (ref.kind === 'input') problem('GROUP_TASK_INPUT', node.id, ['inputs', port], 'The compaction group runs without a task and cannot read the task input');
-  // 单独跑的时候没有循环历史，“换上摘要”不改它，那份状态也就不用先写过。
+  // 单独跑的时候没有循环历史，“应用摘要”不改它，那份状态也就不用先写过。
   const analysis = analyzeFlow({ entryNodeId: entry!.id, nodes, edges: flow.edges.filter(edge => edge.from !== exit.id && members.has(edge.from) && members.has(edge.to)) }, agentSpecId, (code, nodeId, path, message) => { if (code !== 'STATE_NOT_AVAILABLE' || nodeId !== exit.id) problem(code, nodeId, path, message); });
   return complete ? { group: { groupId: COMPACTION_GROUP, agentSpecId, entryNodeId: entry!.id, exitNodeId: exit.id, nodeIds: nodes.map(node => node.id) }, analysis } : undefined;
 }

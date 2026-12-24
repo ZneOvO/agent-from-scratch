@@ -733,7 +733,7 @@ function CanvasInner(props: TeachingCanvasProps) {
     const { graph, editorState } = value.current, joined = joinable(groupsNow(), nodeId, canvasLinks(graph), dataOnlyIds(graph));
     if (!joined) return;
     let positions = placed(graph, editorState.positions), inside = [...joined.group.nodeIds];
-    // 离“消息组装”近的先放：清单、记忆一起收时，前后和线的先后一样。
+    // 离“消息组装”近的先放：清单、长期记忆一起收时，前后和线的先后一样。
     if (joined.group.collapsed) for (const left = [...joined.nodeIds]; left.length;) {
       const id = left.splice(Math.max(0, left.findIndex(item => graph.edges.some(edge => edge.from.nodeId === item && inside.includes(edge.to.nodeId)))), 1)[0]!, bounds = canvasBounds(graph, positions, projection);
       const anchor = bounds.find(box => inside.includes(box.id) && graph.edges.some(edge => edge.from.nodeId === id && edge.to.nodeId === box.id))!, { point, moved } = roomOnLeft(bounds.filter(box => inside.includes(box.id)), anchor, projection.get(id)!);

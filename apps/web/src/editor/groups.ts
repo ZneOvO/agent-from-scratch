@@ -71,7 +71,7 @@ export function setCollapsed(groups: readonly EditorGroup[], id: string, collaps
 }
 /**
  * 新拿的一样，现在能收进哪一组（“收进这一组”按钮看它）。只有只给数据的能收：它和连着它的几样都不在组里，每样进出的线都接好了，
- * 线的另一头全在同一个组里。连着的几样一起收：先拿了清单、又拿了记忆，都没收过，点一次两样都进去。收不了是 undefined。
+ * 线的另一头全在同一个组里。连着的几样一起收：先拿了清单、又拿了长期记忆，都没收过，点一次两样都进去。收不了是 undefined。
  */
 export function joinable(groups: readonly EditorGroup[], nodeId: string, links: readonly GroupLink[], dataOnly: ReadonlySet<string>): { readonly group: EditorGroup; readonly nodeIds: readonly string[] } | undefined {
   if (!dataOnly.has(nodeId) || groupOf(groups, nodeId)) return undefined;

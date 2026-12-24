@@ -8,7 +8,7 @@ const read = (event: DisplayEvent, key: string): string | undefined => {
   const payload = event.payload, value = payload && typeof payload === 'object' && !Array.isArray(payload) ? (payload as Record<string, unknown>)[key] : undefined;
   return typeof value === 'string' ? value : undefined;
 };
-/** 从划分历史到换上摘要，中间那次是叫她写摘要。node.completed 不带是什么组件，照开始时记下的认。 */
+/** 从划分历史到应用摘要，中间那次是叫她写摘要。node.completed 不带是什么组件，照开始时记下的认。 */
 interface Reading { readonly summaries: ReadonlySet<string>; /** 现在正在写摘要。 */ readonly summarizing: boolean; /** 现在正在动手。 */ readonly acting: boolean }
 function readEvents(events: readonly DisplayEvent[]): Reading {
   const kinds = new Map<string, string>(), summaries = new Set<string>(); let summarizing = false, acting = 0;

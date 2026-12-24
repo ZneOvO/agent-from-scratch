@@ -96,7 +96,7 @@ export function compile(solutionInput: unknown, rawRules: BuildRules, registry: 
       const edges = flow.edges.filter(edge => edge.from === node.id && edge.exit === exit);
       const mappedContinuation = node.kind === 'finish' && exit === 'done' && edges.length === 1 && expanded.finishContinuations.has(edges[0]!);
       const terminal = node.kind === 'finish' && exit === 'done' && !mappedContinuation;
-      // 单独的压缩那一串到“换上摘要”为止，它后面不用接；接进主流程以后就要接。
+      // 单独的压缩那一串到“应用摘要”为止，它后面不用接；接进主流程以后就要接。
       if (node.kind === 'context.update' && detached.has(node.id) && !edges.length) continue;
       if (edges.length !== (terminal ? 0 : 1)) fail('EXIT_COVERAGE', node.id, ['edges', exit], terminal ? 'Finish must have no outgoing control edge' : 'Every declared exit requires exactly one control edge');
     }

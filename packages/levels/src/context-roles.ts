@@ -8,7 +8,7 @@ import type { SessionLoop } from './session-roles';
 /** 把旧内容写成摘要；每次叫她之前先看一眼用量；超过了先压缩，再接着转。 */
 export type ContextStep = 'summary' | 'check' | 'compact';
 export const CONTEXT_STEPS: readonly ContextStep[] = ['summary', 'check', 'compact'];
-/** 写摘要的那一串：划分历史 → LLM Call → 换上摘要。 */
+/** 写摘要的那一串：划分历史 → LLM Call → 应用摘要。 */
 export interface SummaryChain { split: string; call: string; update: string }
 
 /** 认出写摘要的那一串。五根线都接对才算；单独放着、还没接进循环也认得出。 */

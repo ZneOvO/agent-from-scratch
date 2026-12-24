@@ -51,7 +51,7 @@
   - 工具名未声明或参数不合格也占一条额度，结果作为错误回传给模型。
   - 工具返回的错误只有 contracts 的 `toolFailureDisposition` 判为可恢复的才回传，其余直接结束运行。
   - 回复被截断（`finishReason` 为 `length`）时报 `MODEL_OUTPUT_LENGTH`，运行失败（`:591`）。
-  - **门禁**（第九关，`gatedTool`，`:632`）：只有 2.1.0 接了权限设置才有。每条请求先过 contracts 的 `decidePermission`：平台边界 → 规则 → 档位。允许的照常执行；拒绝的回 `PERMISSION_DENIED`（可恢复，运行接着走）；询问的用 `waitForUser` 停下来，调注入的 `askPermission` 等站长答，等待不计时，停止照样马上生效，那条不执行。站长点“拒绝”回 `USER_DENIED`；点“以后都允许”把一条允许规则记在这次运行里，后面的请求照新规则办。没有 `askPermission`（比如评测）时要问的按拒绝处理。平台边界不在这里回结果，交给项目工具回 `OUTSIDE_PROJECT`。问过站长、加了规则各记一条 `info` 诊断（`PERMISSION_ASKED`、`PERMISSION_RULE_ADDED`），跟着运行报告存下来。被拒绝的请求也占一条额度。
+  - **门禁**（第九关，`gatedTool`，`:632`）：只有 2.1.0 接了权限策略才有。每条请求先过 contracts 的 `decidePermission`：平台边界 → 规则 → 档位。允许的照常执行；拒绝的回 `PERMISSION_DENIED`（可恢复，运行接着走）；询问的用 `waitForUser` 停下来，调注入的 `askPermission` 等站长答，等待不计时，停止照样马上生效，那条不执行。站长点“拒绝”回 `USER_DENIED`；点“以后都允许”把一条允许规则记在这次运行里，后面的请求照新规则办。没有 `askPermission`（比如评测）时要问的按拒绝处理。平台边界不在这里回结果，交给项目工具回 `OUTSIDE_PROJECT`。问过站长、加了规则各记一条 `info` 诊断（`PERMISSION_ASKED`、`PERMISSION_RULE_ADDED`），跟着运行报告存下来。被拒绝的请求也占一条额度。
 - **上限**（都来自 `prepared.limits`，超出即 `failed`）：`STEP_LIMIT`、`MODEL_CALL_LIMIT`、`TOOL_CALL_LIMIT`、`DURATION_LIMIT`、`INPUT_LIMIT`、`SYSTEM_LIMIT`、`USER_LIMIT`、`CONTEXT_LIMIT`、`OUTPUT_LIMIT`。执行证据超过 32 MiB 报 `EVIDENCE_LIMIT`（`:219`）。
 - **次数是预留**：通过检查后先占次数，再同步调用适配器。发出去的调用不退还。**计时**：从进入 `running` 开始算，排队时间不算。到点由定时器结束运行（`:334`），每一步之前还会用 `now()` 比一次（`:315`）。等用户决定的时间不算（`waitForUser`），见下面第九关的门禁。
 - **单次调用超时**（`external`）：`modelTimeoutMs` / `toolTimeoutMs`，报 `CALL_TIMEOUT`。模型算的是多久没有新内容，适配器每收到一段就调用 `context.progress()` 重新计时；工具算的是总时间。`contextMeasurement` 为 `'wireMessages'` 时来源记为 `limit`，否则记为 `network`。
@@ -68,7 +68,7 @@
 - **教学窗口**（`checkWindow`）：`limits.contextWindowTokens` 写了才有。一次调用返回以后，先通过 `recordUsage` 存下真实用量，再判断；真实输入大于窗口报 `CONTEXT_WINDOW_EXCEEDED`，运行失败，那次回答不交给后面的组件，所以不会保存。服务商没返回输入用了多少，就按课程的估算数（`estimateMessageTokens`）判，报错里写明“按字数估”；估的输入和输出每次都随 `recordUsage` 记下。组件群里的调用（写摘要）不受限，也不记成“上一次的用量”。
 - **划分历史**：一段就是存进会话的一组，工具请求和它的全部结果在同一组里，不会拆开。从最新一段往前留，加上它超过设置就停。没有旧内容时报 `CONTEXT_NOTHING_OLD`，不调用模型。
 - **检查用量**：看上一次的“输入 + 输出”有没有超过阈值；上一次没报用量就用估算数。超过了、可是按方案里“划分历史”的设置没有旧内容可以整理（`recentStart` 是 0），走“没超过”，照常叫模型，真放不下由教学窗口来停。方案里“划分历史”留多少，引擎开工时从程序里读出来交给会话。
-- **换上摘要之前的核对**：近期内容要来自这次运行的“划分历史”；摘要要是这次运行里模型写的，而且那次请求里有全部旧内容；没被截断、不是空的、不超过 1 200 字。有一条不满足就报错，什么都不改。错误码在 contracts 的 `CONTEXT_ERROR`。
+- **应用摘要之前的核对**：近期内容要来自这次运行的“划分历史”；摘要要是这次运行里模型写的，而且那次请求里有全部旧内容；没被截断、不是空的、不超过 1 200 字。有一条不满足就报错，什么都不改。错误码在 contracts 的 `CONTEXT_ERROR`。
 
 ## 测试
 

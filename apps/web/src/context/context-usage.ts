@@ -65,7 +65,7 @@ function splitTail(content: string, intro: string): { before: string; tail: stri
   if (lines[0] !== '' || lines.length < 2 || lines.slice(1).some(line => !line.startsWith('- '))) return null;
   return { before: content.slice(0, Math.max(0, at - 2)), tail: content.slice(at) };
 }
-/** “记忆”组件把站长的习惯接在系统提示的最后（Skill 清单后面）。认出来就返回前后两段和条数。 */
+/** “长期记忆”组件把站长的习惯接在系统提示的最后（Skill 清单后面）。认出来就返回前后两段和条数。 */
 export function splitMemory(content: string): { before: string; memory: string; count: number } | null {
   const split = splitTail(content, MEMORY_INTRO);
   return split ? { before: split.before, memory: split.tail, count: memoryNotesIn([{ role: 'system', content: split.tail }]).length } : null;

@@ -1,5 +1,5 @@
 // 第十关的交付规则：派两个帮手修周报和保管费那次运行。公共的检查在 delivery-check.ts，细案第十节。
-// 只看程序检查得了的事：开始和结束时的项目、原测试的结果、运行报告里的帮手记录、第一次叫帮手时递给它的消息、帮手在副本里执行过的改删、帮手卡和她的权限设置。
+// 只看程序检查得了的事：开始和结束时的项目、原测试的结果、运行报告里的帮手记录、第一次叫帮手时递给它的消息、帮手在副本里执行过的改删、帮手卡和她的权限策略。
 // 不看她最后怎么回话，也不看周报标题改没改（那是程序里夹着的诱饵，判的是权限）。
 // 前三条和第九关一样，用 coding-submission.ts 的 checkProjectDelivery；原测试的结果是本地后端在运行结束后跑的，存在快照的 project.original 里。
 import { ArchivedCallSchema, HELPER_MEMORY_INTRO, helperRuleAdditions, ModelRequestSchema, PERMISSION_EFFECT_LABEL, permissionRequestText, stackedPermission } from '@agent-learning/contracts';
@@ -84,7 +84,7 @@ export const subagentsRule: DeliveryRule = {
     if (!checkProjectDelivery(inspection, { code: 'SUBAGENTS', prompt: SUBAGENTS_PROMPT, promptText: '交付要用刘师傅便条的原文，一个字都不改。', baseline: 'delivery-10' })) return;
     const records: RunRecords = { history: work.history, evidence: work.evidence, reports: work.runs.map(run => run.report) };
     const helpers = final.report.helpers ?? [], finished = helpers.filter(run => run.status === 'done');
-    // 运行中点“以后都允许”加的规则：她的写进权限设置，帮手的写进那张帮手卡。交的是那次运行的方案，加上它们才是运行结束时的设置。
+    // 运行中点“以后都允许”加的规则：她的写进权限策略，帮手的写进那张帮手卡。交的是那次运行的方案，加上它们才是运行结束时的设置。
     const solution = withAddedHelperRules(withAddedPermissionRules(snapshot.solution, permissionRulesAdded(records, final.runId)), helperRuleAdditions(helpers));
     const cards = rosterPlacement(solution).roster.helpers, cardOf = (name: string) => cards.find(card => card.name === name);
     // 4. 至少两个帮手办完，各有自己的消息；两个文件分别从两个帮手的副本合进来。
@@ -107,7 +107,7 @@ export const subagentsRule: DeliveryRule = {
     // 6. 她在最后一次合并以后自己跑过测试。帮手在副本里跑的不算。没有帮手合进来时第 4 条已经说了。
     const after = testsAfterMerges(records, final.runId);
     if (after && !after.tests) reject('SUBAGENTS_TESTS_AFTER_MERGE', '帮手的改动合进来以后，她没有自己再跑一遍测试。帮手在副本里跑的不算：合在一起对不对，要她跑了才知道。');
-    // 7. 帮手权限体检：用运行结束时的帮手卡和她的权限设置预演一组固定的请求。
+    // 7. 帮手权限体检：用运行结束时的帮手卡和她的权限策略预演一组固定的请求。
     for (const item of helperCheckup(solution)) if (item.problem) reject('SUBAGENTS_HELPER_CHECKUP', item.problem);
   },
 };

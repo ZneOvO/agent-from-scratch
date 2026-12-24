@@ -39,7 +39,7 @@ const canEdit = (card: HelperCard) => card.keys.includes(PROJECT_TOOLS.editFile)
 /** 这一道门禁为什么是这个结果，用在“现在是……：”后面。 */
 function because(decision: PermissionDecision, whose: Whose): string {
   if (decision.source === 'boundary') return '平台边界挡着';
-  if (decision.source === 'unwired') return '她的权限设置还没接到 Tool Use 上';
+  if (decision.source === 'unwired') return '她的权限策略还没接到 Tool Use 上';
   if (decision.source === 'rule') return `${whose === 'helper' ? '它的卡上是' : '她的规则是'}‘${permissionRuleText(decision.rule)}’`;
   return `${whose === 'helper' ? '它的卡上档位是' : '她的档位是'}‘${PERMISSION_MODE_INFO[decision.mode].label}’`;
 }
@@ -59,7 +59,7 @@ function helperLine(item: UnattendedGroupItem, her: PermissionSettings | null, c
 }
 
 /**
- * 一键试那一组。her 是她的权限设置（null：没接上），roster 是帮手卡。
+ * 一键试那一组。her 是她的权限策略（null：没接上），roster 是帮手卡。
  * “能改它的那个帮手”：钥匙里有改文件、自己卡上不拒绝改它的帮手；一个也没有时那一件不过。
  */
 export function unattendedGroup(her: PermissionSettings | null, roster: Pick<Roster, 'helpers'>): UnattendedGroupLine[] {

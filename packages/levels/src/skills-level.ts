@@ -129,7 +129,7 @@ export function modelRequests(archive: SessionArchive, runId: string): Message[]
 export function skillListSize(messages: readonly Message[]): number {
   const system = messages.find(message => message.role === 'system')?.content ?? '', at = system.lastIndexOf(SKILL_LIST_INTRO);
   if (at < 0) return 0;
-  // 清单到第一行不是“- ”的地方为止：后面可能还接着“记忆”组件的一段。
+  // 清单到第一行不是“- ”的地方为止：后面可能还接着“长期记忆”组件的一段。
   const lines = system.slice(at + SKILL_LIST_INTRO.length).split('\n').slice(1), end = lines.findIndex(line => !line.startsWith('- '));
   return end < 0 ? lines.length : end;
 }

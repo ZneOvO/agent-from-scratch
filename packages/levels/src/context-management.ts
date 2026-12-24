@@ -125,7 +125,7 @@ export function nextRainInput(round: number, archive: SessionArchive): string {
 // ---- 接线 ----
 const ref = (id: string) => ({ id, version: '1.0.0' });
 const node = (id: string, kind: string, config: NodeSpec['config'] = {}, version = '1.0.0'): NodeSpec => ({ id, kind, version, inputs: {}, config });
-/** 压缩那一串在参考方案里的编号：划分历史 → 写摘要的 LLM Call → 换上摘要。认它靠 findSummaryChain，不靠编号。 */
+/** 压缩那一串在参考方案里的编号：划分历史 → 写摘要的 LLM Call → 应用摘要。认它靠 findSummaryChain，不靠编号。 */
 export const GROUP: readonly string[] = ['compact-split', 'compact-call', 'compact-update'];
 /** 主流程里的消息组装：历史接着“载入会话”的那个。通关奖励是一个收起来的组件，里面的消息组装不在这一层。 */
 export function findMainMessages(flow: FlowSpec): NodeSpec | undefined {

@@ -18,12 +18,12 @@ export const SESSION_COMPONENTS: readonly TeachingComponent[] = [
   // 第六关的三样。“检查用量”看的是循环自己记下的用量，那个口不画。
   card('context.check', '检查用量', [port('enter', 'input', 'control'), port('under', 'output', 'control'), port('over', 'output', 'control')]),
   card('context.split', '划分历史', [port('old', 'output', 'messages'), port('recent', 'output', 'messages'), port('enter', 'input', 'control'), port('next', 'output', 'control')]),
-  card('context.update', '换上摘要', [port('summary', 'input', 'text', true), port('recent', 'input', 'messages', true), port('enter', 'input', 'control'), port('next', 'output', 'control')]),
+  card('context.update', '应用摘要', [port('summary', 'input', 'text', true), port('recent', 'input', 'messages', true), port('enter', 'input', 'control'), port('next', 'output', 'control')]),
   // 第七、八关各一样，插在“系统提示”和“消息组装”中间，只给数据。进出两个口都叫 system，靠方向分。
   card('skills.list', 'Skill 清单', [port('system', 'input', 'text', true), port('system', 'output', 'text', true)]),
-  card('memory.notes', '记忆', [port('system', 'input', 'text', true), port('system', 'output', 'text', true)]),
+  card('memory.notes', '长期记忆', [port('system', 'input', 'text', true), port('system', 'output', 'text', true)]),
   // 第九关一样，只给数据。交出来的单独算一种（permissions），只有 Tool Use 的“权限”收得下，见 teaching.ts。
-  card(PERMISSION_COMPONENT.kind, '权限设置', [port(PERMISSION_PORT, 'output', 'permissions')]),
+  card(PERMISSION_COMPONENT.kind, '权限策略', [port(PERMISSION_PORT, 'output', 'permissions')]),
 ];
 const Empty = z.strictObject({});
 export const SessionControlConfig = z.strictObject({ flow: FlowSpecSchema, resultNodeId: IdSchema }).superRefine((config, ctx) => {

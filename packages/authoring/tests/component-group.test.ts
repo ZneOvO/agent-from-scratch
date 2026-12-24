@@ -21,7 +21,7 @@ describe('主流程以外的压缩组件群', () => {
     // 主流程和第五关一样，从载入会话开工。
     expect(result.diagnostics).toEqual([]); expect(result.program.agents[0]!.flow.entryNodeId).toBe(startOf(passed));
     expect(result.program.groups).toEqual([{ groupId: 'compaction', agentSpecId: 'main', entryNodeId: 'compact-split', exitNodeId: 'compact-update', nodeIds: GROUP }]);
-    // 学习者接的 3 根数据线。换上摘要改的那份循环历史不算它要的数据：单独跑的时候没有。
+    // 学习者接的 3 根数据线。应用摘要改的那份循环历史不算它要的数据：单独跑的时候没有。
     expect(result.program.inputAvailability.filter(item => GROUP.includes(item.nodeId))).toHaveLength(3); expect(result.code).toContain('"compact-update"');
   });
   it('接进主流程以后还是同一组，也还能单独运行', () => {
@@ -52,7 +52,7 @@ describe('主流程以外的压缩组件群', () => {
     const unwired = changed(s => { const { flow } = s.agents[0]!; for (const edge of flow.edges) if (edge.to === 'context-check') edge.to = 'call'; }, 4); expect(unwired.ok).toBe(false); expect(codes(unwired)).toContain('error:UNREACHABLE_NODE:context-check');
     const borrowed = changed(s => { s.agents[0]!.flow.nodes.find(item => item.kind === 'messages.build')!.inputs.history = { kind: 'output', nodeId: 'compact-split', port: 'recent' }; }); expect(borrowed.ok).toBe(false); expect(borrowed.diagnostics.map(item => item.code)).toContain('INPUT_NOT_AVAILABLE');
     const stray = changed(s => { s.agents[0]!.flow.nodes.push({ id: 'stray', kind: 'state.write', version: '1.0.0', config: { key: 'k', operation: 'delete' }, inputs: {} }); s.agents[0]!.flow.edges.push({ from: 'stray', exit: 'next', to: 'history/init' }); }); expect(stray.ok).toBe(false); expect(codes(stray)).toContain('error:UNREACHABLE_NODE:stray');
-    // 接进了主流程，“换上摘要”后面就要接。
+    // 接进了主流程，“应用摘要”后面就要接。
     const open = changed(s => { s.agents[0]!.flow.edges = s.agents[0]!.flow.edges.filter(edge => edge.from !== 'compact-update'); }, 4); expect(open.ok).toBe(false); expect(codes(open)).toContain('error:EXIT_COVERAGE:compact-update');
   });
   it('没有组件群的方案，程序里没有这一项', () => { const result = build(passed); expect(result.ok && result.program).not.toHaveProperty('groups'); });

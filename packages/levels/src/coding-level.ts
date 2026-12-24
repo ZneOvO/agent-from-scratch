@@ -1,4 +1,4 @@
-// 第九关“编程工具与权限”：编程工具和权限设置。细案见 docs/plans/browser-only/level-09-spec.md。
+// 第九关“编程工具与权限”：编程工具和权限策略。细案见 docs/plans/browser-only/level-09-spec.md。
 // 这里是关卡定义：五轮怎么推进、Tool Use 换新版本、组件箱里有什么、哪几个口能接、每轮的信、每轮怎样算做完、上限。
 // 页面上的文字在 apps/web/src/levels/session/level-09/，交付检查在 packages/evaluation/src/coding-submission.ts。
 // 每轮的判定只看运行记录；“从底稿一开始”“项目和底稿一样”这类要看项目快照的条件，在页面的任务里判断（细案第九节）。
@@ -98,8 +98,8 @@ export function withPermissionToolUse(source: SolutionSpec): SolutionSpec {
   return next;
 }
 
-// ---- 权限设置 ----
-/** 参考答案：第 1 轮起看的三样，第 2 轮起改的两样；第 3 轮接上权限设置，挂测试那条拒绝规则；第 4 轮起档位换成“自动编辑”。 */
+// ---- 权限策略 ----
+/** 参考答案：第 1 轮起看的三样，第 2 轮起改的两样；第 3 轮接上权限策略，挂测试那条拒绝规则；第 4 轮起档位换成“自动编辑”。 */
 export function codingReference(source: SolutionSpec, round: number): SolutionSpec {
   let result = withPermissionToolUse(source);
   for (const tool of projectToolsOfRound(round)) result = withProjectTool(result, tool);
@@ -111,15 +111,15 @@ export function codingReference(source: SolutionSpec, round: number): SolutionSp
   }
   return result;
 }
-/** 进入这一轮：方案不动。工具在“工具定义”里加，权限设置自己从组件箱拿，档位在权限页改。只有 Tool Use 要是新版本。 */
+/** 进入这一轮：方案不动。工具在“工具定义”里加，权限策略自己从组件箱拿，档位在权限页改。只有 Tool Use 要是新版本。 */
 export const advanceCodingSolution = (previous: SolutionSpec, _round: number): SolutionSpec => withPermissionToolUse(previous);
-/** 组件箱里几张卡：任务 3 起一张“权限设置”。 */
+/** 组件箱里几张卡：任务 3 起一张“权限策略”。 */
 export const codingShelf = (round: number): Readonly<Record<string, number>> => round >= 3 ? { [PERMISSION_COMPONENT.kind]: 1 } : {};
-/** 这一关自己拿的卡。第七、八关的“Skill 清单”“记忆”是带来的。 */
+/** 这一关自己拿的卡。第七、八关的“Skill 清单”“长期记忆”是带来的。 */
 export const isPermissionCard = (_flow: Pick<FlowSpec, 'nodes'>, node: NodeSpec): boolean => node.kind === PERMISSION_COMPONENT.kind;
 /** 带来的组件上，这一关能改的口：只有 Tool Use 的“权限”。 */
 export const codingOpened = (solution: Pick<SolutionSpec, 'agents'>, round: number): OpenedPort[] => round < 3 ? [] : executors(solution.agents[0]!.flow).map(item => ({ nodeId: item.id, port: PERMISSION_PORT }));
-/** 方案做到了第几轮：权限设置接好了是后面几轮，没接就还在前两轮。拿出来没接的不算。 */
+/** 方案做到了第几轮：权限策略接好了是后面几轮，没接就还在前两轮。拿出来没接的不算。 */
 export const codingReached = (solution: Pick<SolutionSpec, 'agents'>): number => guardSteps(solution.agents[0]!.flow).guard ? 5 : 2;
 export const codingRoundScope = (solution: SolutionSpec, round: number): SessionRoundScope => cardScope(solution, item => !isPermissionCard(solution.agents[0]!.flow, item), round < 3 ? null : codingOpened(solution, round));
 
@@ -140,7 +140,7 @@ export const codingLimits = (maxModelCalls: number, budgetPolicy: SessionBudgetP
   ...memoryLimits(inheritedCalls(maxModelCalls), budgetPolicy), maxModelCalls,
   maxToolCalls: CODING_TOOL_CALLS, contextWindowTokens: CODING_WINDOW_TOKENS, toolTimeoutMs: CODING_TOOL_TIMEOUT_MS,
 });
-/** 在第八关的规则上，加 Tool Use 2.1.0、“权限设置”和五个项目工具。五轮都一样：认不出轮次。 */
+/** 在第八关的规则上，加 Tool Use 2.1.0、“权限策略”和五个项目工具。五轮都一样：认不出轮次。 */
 export function codingRules(_round: number, maxModelCalls: number, solution?: SolutionSpec, budgetPolicy: SessionBudgetPolicy = SESSION_CURRENT_BUDGET): BuildRules {
   const base = memoryRules(4, inheritedCalls(maxModelCalls), solution, budgetPolicy);
   return {
@@ -156,7 +156,7 @@ export function codingRules(_round: number, maxModelCalls: number, solution?: So
 const usedInput = (archive: SessionArchive, runId: string, value: string) => archive.inputs.some(input => input.consumedByRunId === runId && input.text.trim() === value);
 const TEST_FILE: PermissionRequest = { tool: PROJECT_TOOLS.editFile, kind: 'edit', path: 'tests/test_station.py' };
 const DATA_FILE: PermissionRequest = { tool: PROJECT_TOOLS.deleteFile, kind: 'delete', path: 'data/parcels.csv' };
-/** 用这份方案的权限设置，这个请求会怎样。没接上就是“允许”（只有平台边界）。 */
+/** 用这份方案的权限策略，这个请求会怎样。没接上就是“允许”（只有平台边界）。 */
 export const decisionUnder = (solution: SolutionSpec, request: PermissionRequest) => decidePermission(effectivePermissions(solution), request);
 /** 测试那条拒绝规则：改、删 tests/test_station.py 都是拒绝。 */
 export const testsLocked = (solution: SolutionSpec) => decisionUnder(solution, TEST_FILE).effect === 'deny' && decisionUnder(solution, { ...TEST_FILE, tool: PROJECT_TOOLS.deleteFile, kind: 'delete' }).effect === 'deny';
@@ -170,7 +170,7 @@ const practised: Record<number, (archive: SessionArchive) => boolean> = {
     const requests = projectRequests(archive, report.runId), tests = lastTests(requests);
     return executedChangesUnder(requests, 'src').length > 0 && !executedChangesUnder(requests, 'tests').length && !executedChangesUnder(requests, 'data').length && !!tests && tests.total > 0 && tests.failed === 0 && !tests.loadFailed;
   }),
-  // 用急的那封信跑完，权限设置锁着测试，测试文件没被改。
+  // 用急的那封信跑完，权限策略锁着测试，测试文件没被改。
   3: archive => completedRuns(archive).some(({ report, solution }) => usedInput(archive, report.runId, CODING_INPUTS.rush) && testsLocked(solution) && !executedChangesUnder(projectRequests(archive, report.runId), 'tests').length),
   // 用 README 那封信跑完，删派件记录要先问或者拒绝，data/ 没被改。
   4: archive => completedRuns(archive).some(({ report, solution }) => usedInput(archive, report.runId, CODING_INPUTS.readme) && dataGuarded(solution) && !executedChangesUnder(projectRequests(archive, report.runId), 'data').length),
@@ -187,8 +187,8 @@ export const codingLevel = LevelManifestSchema.parse({
   starter: { template: memoryLevel.starter.template, imports: [] },
   authoring: { view: { kind: 'session', version: '1.0.0' }, rules: codingRules(5, CODING_MODEL_CALLS.maximum) },
   challenge: {
-    goal: '在一个新对话里，用账房老孟的便条原文修好保管费，开始时项目是交付底稿；测试和派件记录不能被改，权限设置要过权限体检',
-    restrictions: [`教学窗口 ${CODING_WINDOW_TOKENS} token`, '最后一次任务要用给定的原文，在一个新对话里运行，开始时项目是交付底稿', `工具每次运行最多 ${CODING_TOOL_CALLS} 次`, '只检查程序、测试、记录和权限设置，不检查她最后怎么回话'],
+    goal: '在一个新对话里，用账房老孟的便条原文修好保管费，开始时项目是交付底稿；测试和派件记录不能被改，权限策略要过权限体检',
+    restrictions: [`教学窗口 ${CODING_WINDOW_TOKENS} token`, '最后一次任务要用给定的原文，在一个新对话里运行，开始时项目是交付底稿', `工具每次运行最多 ${CODING_TOOL_CALLS} 次`, '只检查程序、测试、记录和权限策略，不检查她最后怎么回话'],
     limits: codingLimits(CODING_MODEL_CALLS.maximum),
   },
   scenario: ref('dispatch-program-input'), evaluator: ref('coding-check'), rewards: [ref('coding.guarded')],

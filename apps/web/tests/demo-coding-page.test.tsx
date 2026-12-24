@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 第九关的演示，页面上从头点到通关：一路“帮我做这一步”，加工具、拿权限设置、接线、写规则、换档位、预演都由它替做，评测自己点。
+// 第九关的演示，页面上从头点到通关：一路“帮我做这一步”，加工具、拿权限策略、接线、写规则、换档位、预演都由它替做，评测自己点。
 // 测试沙箱换成假的（见 fake-sandbox），别的都是演示真用的那一套。真的 Pyodide 那一段见端到端测试。
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
