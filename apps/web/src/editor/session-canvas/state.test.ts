@@ -1,6 +1,7 @@
 // 打开时的样子、带来的有哪些、写回时的边界、亮灯。
 import { expect, it } from 'vitest';
-import type { DraftSolution, RunEvent } from '@agent-learning/contracts';
+import type { DraftSolution, RunEvent, SolutionSpec } from '@agent-learning/contracts';
+import { contextReference, isContextCard } from '../../../../../packages/levels/src';
 import { fixtureCanvas } from '../../../../../tests/fixtures/canvas';
 import { solvedBuildLoop } from '../../../../../tests/fixtures/level04/solved';
 import { newSessionCard } from '../../../../../packages/levels/src/session-roles';
@@ -63,4 +64,11 @@ it('亮灯：循环历史那几块都算在一张卡上，走过的执行线变�
   const live = sessionRuntime(solution, entries, { ...facts, status: 'running', events: walk(path.slice(0, 5)) }); expect(live.roundCount).toBe(1); expect(live.nodes.history?.state).toBe('completed'); expect(Object.keys(live.nodes).some(id => id.includes('/'))).toBe(false);
   const done = sessionRuntime(solution, entries, { ...facts, status: 'completed', events: walk(path) }), lit = foldSession(solution).edges.filter(edge => done.controlEdges.includes(edge.id)).map(edge => `${edge.from.nodeId}.${edge.from.port}`).sort();
   expect(lit).toEqual(['call.next', 'history.next', 'predicate.false', `${said}.next`, 'session-save-answer.next'].sort()); expect(done.dataEdges).toEqual([]);
+});
+it('第六关从第五关的画布开头：位置、名字、组照搬，那二十几张都算带来的；自己拿的四张不算，删得掉', () => {
+  const five = openRound(5), saved = { sessionCanvas: JSON.parse(JSON.stringify(five.editorState)) }, solution = contextReference(five.solution as SolutionSpec, 4), opened = openSessionCanvas(solution, { fieldValues: saved });
+  for (const node of foldSession(five.solution).nodes) expect(opened.positions[node.id], node.id).toEqual(five.editorState.positions[node.id]);
+  expect([opened.displayNames, opened.groups]).toEqual([five.editorState.displayNames, five.editorState.groups]);
+  const brought = broughtCards(solution, { fieldValues: saved }, five.session.limits, isContextCard), own = foldSession(solution).nodes.map(node => node.id).filter(id => !brought.includes(id)).sort();
+  expect(own).toEqual(['compact-call', 'compact-split', 'compact-update', 'context-check']); expect([...brought].sort()).toEqual(foldSession(five.solution).nodes.map(node => node.id).sort());
 });

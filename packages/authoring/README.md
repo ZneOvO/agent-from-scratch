@@ -19,7 +19,7 @@
 - `compileCanvasForExecution(graph, rules, registry, { fixedInput, bindingDescriptions, dependencies? })`：第 1–4 关画布用，返回 `CanvasCompileResult`（含 `CanvasSourceMap`）。
 - `canvasExplorationLimits(base, maxModelCalls?)`：画布运行的上限。
 - `createMethodRevision(...)`、`canvasInputDigest(input)`、`semanticDigest(value)`：画布方案的身份和摘要，都是异步函数，摘要格式 `sha256:<hex>`。
-- 压缩组件群：`compactionOptions(solution)` 读出压缩设置（压缩要求、保留最近多少、保留用户原话），`withCompactionOptions(solution, options)` 换一套设置返回新方案，`compactionNodeIds(solution)` 列出群里的组件，`automaticThreshold(solution)` 读自动压缩的阈值（没接进主流程就是 `null`）。
+- 压缩组件群：`compactionOptions(solution)` 读出压缩设置（压缩要求、近期内容留多少、留不留用户说过的原话），`withCompactionOptions(solution, options)` 换一套设置返回新方案，`compactionNodeIds(solution)` 列出群里的组件，`automaticThreshold(solution)` 读自动压缩的阈值（没接进主流程就是 `null`）。
 - `expandFlow`、`renderCode(program, registry)`、`createProjectionHelpers(registry)`：展开复合组件、生成代码、执行生成的代码。
 - `canonicalSessionConfiguration`、`configurationFingerprint`、`sessionContentDigest`、`inheritSessionCapability`：会话配置指纹和摘要。
 - `compactSessionArchive`、`expandArchiveEvidence`、`expandEvidence`、`appendArchiveEvidence`、`archiveConfigurations`、`evidenceConfiguration`、`sameEvidenceEnvelope`、`isCompactEvidence`、`ConfigurationRegistry`：会话存档证据的压缩与展开。

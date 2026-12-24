@@ -3,7 +3,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SolutionSpec } from '@agent-learning/contracts';
 import { withCompactionOptions } from '../../packages/authoring/src';
-import { COMPACTION_TRIALS, CONTEXT_MODEL_CALLS, contextManagementDefinition, contextReference, nextRainInput, piecesRead, RAIN_NIGHT_ANSWERS, RAIN_NIGHT_INPUTS, RAIN_NIGHT_PIECES, RAIN_NIGHT_TIMELINE, unreadPieces } from '../../packages/levels/src';
+import { COMPACTION_TRIALS, CONTEXT_MODEL_CALLS, CONTEXT_STEPS, contextManagementDefinition, contextReference, nextRainInput, piecesRead, RAIN_NIGHT_ANSWERS, RAIN_NIGHT_INPUTS, RAIN_NIGHT_PIECES, RAIN_NIGHT_TIMELINE, unreadPieces } from '../../packages/levels/src';
+import { provenContextSteps } from '../../packages/levels/src/context-results';
 import { roundPractised } from '../../packages/levels/src/session-level';
 import { sessionPage, sessionWire } from '../fixtures/level05/page';
 import type { SessionPage, WireStep } from '../fixtures/level05/page';
@@ -26,13 +27,13 @@ const codes = (page: SessionPage) => page.archive().reports.at(-1)!.diagnostics.
 const readSoFar = (page: SessionPage) => piecesRead(page.archive()).map(item => item.index);
 
 describe('第六关：暴雨夜', () => {
-  it('六个任务走完并通关；示例文字跟着进度走；改坏公告就不通过', async () => {
+  it('五个任务走完并通关；示例文字跟着进度走；改坏公告就不通过', async () => {
     const { page, wire } = await open([
       read(1, 440), say('第一份整理', 1740), say('提纲', 2180),
       // 顺着往下读：读到第 9 份，再叫她就放不下了
       ...readOn(2, 9, 2620), say('这次回答会被丢掉', 13_020), { text: '第一份摘要', usage: { input: 12_800, output: 400 } }, say('新提纲', 1240),
       { text: '一句话', usage: { input: 13_000 } }, { text: '稳的摘要', usage: { input: 13_000 } },
-      // 重读：从第一份起，读到第 8 份过了阈值，自己收一次桌子，接着把剩下五份读完
+      // 重读：从第一份起，读到第 8 份过了阈值，自己压缩一次，接着把剩下五份读完
       ...readOn(1, 8, 1700), { text: '自动写的摘要', usage: { input: 11_000 } }, ...readOn(9, 13, 2000), say('山脚线最先断', 8500),
       say(notice(), 1900, 600), say(notice({ compensationDays: 3 }), 2500, 600),
     ]);
@@ -45,18 +46,20 @@ describe('第六关：暴雨夜', () => {
     expect((await run(2, suggested(page, 2))).status).toBe('failed'); expect(codes(page)).toContain('CONTEXT_WINDOW_EXCEEDED'); expect(JSON.stringify(page.archive().history)).not.toContain('这次回答会被丢掉'); expect(readSoFar(page)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(suggested(page, 2)).toBe(RAIN_NIGHT_INPUTS.change); expect(await compact(page, 'compact', solution(2))).toMatchObject({ status: 'completed' }); expect(done(page)[1]).toBe(false);
     expect((await run(2, suggested(page, 2))).status).toBe('completed'); expect(done(page)).toEqual([true, true, false, false, false]);
-    // 任务 3、4：撤销，用两种设置各试一次，选第二份
+    // 任务 3：撤销，用两种设置各试一次，选第二份
     await page.control.undoCompaction(); for (const { options } of COMPACTION_TRIALS) await compact(page, 'tryCompaction', withCompactionOptions(solution(2), options)); expect(done(page)[2]).toBe(false);
     const trials = page.control.contextStatus(solution(2))!.trials; expect(trials.map(item => item.summary)).toEqual(['一句话', '稳的摘要']); expect(trials[1]!.userMessages).toContain(RAIN_NIGHT_INPUTS.rules);
     await page.control.chooseCompaction(trials[1]!.compactionId); expect(done(page)).toEqual([true, true, true, false, false]);
-    // 任务 5：检查用量接在每次叫她之前。重读到一半过了阈值，她自己收了桌子，接着把十三份读完
+    // 任务 4：检查用量接在每次叫她之前。重读到一半过了阈值，她自己压缩了一次，接着把十三份读完
     expect(page.control.contextStatus(solution(4))).toMatchObject({ windowTokens: 12_000, threshold: { percent: 80, tokens: 9_600 } });
-    // 乙留着站长的原话，第一份的地址还在桌上，示例文字不用再补
+    // 乙留着站长的原话，第一份的地址还在上下文里，示例文字不用再补
     expect(suggested(page, 4)).toBe(RAIN_NIGHT_INPUTS.reread);
     const reread = await run(4, suggested(page, 4)); expect(reread.status, JSON.stringify(page.archive().reports.at(-1)!.diagnostics)).toBe('completed');
     const automatic = page.archive().context!.compactions.filter(record => record.trigger === 'automatic'); expect(automatic).toHaveLength(1); expect(automatic[0]).toMatchObject({ runId: reread.runId, summary: '自动写的摘要' });
     expect(unreadPieces(page.archive())).toEqual([]); expect(done(page)).toEqual([true, true, true, true, false]);
-    // 任务 6
+    // 真的压缩过、十三份都读完了：接线的三步照结果也算做到；改了接法，以前的结果就不算了。
+    expect([...provenContextSteps(solution(4), [page.archive()])]).toEqual(CONTEXT_STEPS); const other = structuredClone(solution(4)); other.agents[0]!.flow.edges.find(edge => edge.from === 'context-check' && edge.exit === 'over')!.to = 'call'; expect([...provenContextSteps(other, [page.archive()])]).toEqual([]);
+    // 任务 5
     expect(suggested(page, 5)).toBe(RAIN_NIGHT_INPUTS.deliver); const final = await run(5, suggested(page, 5)); expect(done(page)).toEqual([true, true, true, true, true]);
     const { configurationFingerprint } = await page.configure(solution(5), calls), sent = wire.requests.length, deliver = (runId: string) => page.control.deliver({ configurationFingerprint, works: [{ topic: 'rain-night', agentSessionId: session.agentSessionId, runs: { notice: runId } }] });
     const ok = await deliver(final.runId); expect(ok.report, JSON.stringify(ok.report)).toMatchObject({ status: 'passed' }); expect(ok.evaluationReport).toMatchObject({ conclusion: 'passed', snapshot: { levelId: 'context-management' } }); expect(wire.requests).toHaveLength(sent);

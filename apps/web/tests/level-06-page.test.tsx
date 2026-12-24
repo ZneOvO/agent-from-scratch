@@ -40,31 +40,31 @@ const panel = (page: SessionPage, round: number, patch: Partial<Parameters<typeo
 it('登记好了：能按关卡找到页面，图解、剧情、下一步都有', () => {
   expect(getSessionPage('context-management')).toBe(levelSixPage); expect(Object.keys(levelSixPage.rounds)).toEqual(['1', '2', '3', '4', '5']); expect(levelSixPage.story).toMatchObject({ opening: 'level-06/opening', closing: 'level-06/closing' });
 });
-describe('跟着五轮走', () => {
+describe('跟着五个任务走', () => {
   it('每一步的提示和员工的反应都对得上，面板上该有的都有', async () => {
     const { page, at, run, compact } = await open([
       read(1, 440), say('第一份整理', 1740), say('提纲', 2180), ...readOn(2, 9, 2620), say('会被丢掉', 13_020), { text: '一段摘要', usage: { input: 12_800, output: 400 } }, say('新提纲', 1240),
       { text: '一句话', usage: { input: 13_000 } }, { text: '稳的摘要', usage: { input: 13_000 } }, ...readOn(1, 8, 1700), { text: '自动写的摘要', usage: { input: 11_000 } }, ...readOn(9, 13, 2000), say('核对过了', 8500),
     ]);
-    expect(reaction(at(1))).toBeNull(); expect(nextStep(at(1))).toContain('让它读第一份资料');
+    expect(reaction(at(1))).toBeNull(); expect(nextStep(at(1))).toContain('让她读第一份资料');
     await run(1); expect(reaction(at(1))).toBe('level-06/log-read'); expect(nextStep(at(1))).toContain('这次不读资料');
     const first = panel(page, 1); expect(first.text()).toContain('已用 17%'); expect(first.text()).toContain('2,040 / 12,000 token'); expect(first.text()).toContain('空闲'); expect(screen.queryByRole('button', { name: '压缩' })).toBeNull();
-    // 每次叫她递过去多少，读的是哪一份。还没满、没收过桌子，下面不说话。
+    // 每次叫她递过去多少，读的是哪一份。还没满、没压缩过，下面不说话。
     const stairs = () => within(screen.getByRole('region', { name: '最近一次运行，每次递给她多少' })).getAllByRole('listitem').map(item => item.textContent);
-    expect(stairs()).toEqual(['第 1 次440', '第 2 次1,740读了《值班日志（一）》']); expect(first.text()).not.toContain('桌子满了'); cleanup();
+    expect(stairs()).toEqual(['第 1 次440', '第 2 次1,740读了《值班日志（一）》']); expect(first.text()).not.toContain('放不下了'); cleanup();
     await run(1); expect(reaction(at(1))).toBe('level-06/second-run');
 
     expect(nextStep(at(2, { wiringDone: false }))).toContain('顺着往下读'); await run(2); expect(reaction(at(2))).toBe('level-06/overflow');
-    expect(nextStep(at(2, { wiringDone: false }))).toContain('把压缩组件群接好'); expect(nextStep(at(2))).toContain('点“压缩”');
-    const full = panel(page, 2); expect(full.text()).toContain('超出窗口'); expect(full.text()).toContain('放不下了'); expect(stairs().at(-1)).toBe(`第 9 次13,020读了《${piece(9).title}》放不下，停在这里`); expect(full.text()).toContain('这个模型读到第 9 份，桌子满了。');
-    fireEvent.click(screen.getByRole('button', { name: '压缩' })); expect(full.onCompact).toHaveBeenCalledOnce(); expect((screen.getByRole('button', { name: '撤销这次压缩' }) as HTMLButtonElement).disabled).toBe(true); cleanup();
+    expect(nextStep(at(2, { wiringDone: false }))).toContain('把写摘要的那一串接好'); expect(nextStep(at(2))).toContain('点“压缩”');
+    const full = panel(page, 2); expect(full.text()).toContain('超出窗口'); expect(full.text()).toContain('放不下了'); expect(stairs().at(-1)).toBe(`第 9 次13,020读了《${piece(9).title}》放不下，停在这里`); expect(full.text()).toContain('这个模型读到第 9 份，放不下了。');
+    fireEvent.click(screen.getByRole('button', { name: '压缩' })); expect(full.onCompact).toHaveBeenCalledOnce(); expect((screen.getByRole('button', { name: '撤销' }) as HTMLButtonElement).disabled).toBe(true); cleanup();
     await compact('compact', solution(2)); expect(reaction(at(2))).toBe('level-06/compacted'); expect(nextStep(at(2))).toContain('接着干');
-    const tidy = panel(page, 2); expect(tidy.text()).toContain('摘要'); expect(tidy.text()).toMatch(/已整理：约 [\d,]+ → 约 [\d,]+ token/); expect(tidy.text()).toContain('一段摘要'); fireEvent.click(screen.getByRole('button', { name: '撤销这次压缩' })); expect(tidy.onUndo).toHaveBeenCalledOnce(); cleanup();
+    const tidy = panel(page, 2); expect(tidy.text()).toContain('摘要'); expect(tidy.text()).toMatch(/已压缩：约 [\d,]+ → 约 [\d,]+ token/); expect(tidy.text()).toContain('一段摘要'); fireEvent.click(screen.getByRole('button', { name: '撤销' })); expect(tidy.onUndo).toHaveBeenCalledOnce(); cleanup();
     await run(2); expect(reaction(at(2))).toBeNull();
 
     // 两种设置在居中的窗里试，点按钮才打开。
     const openTrials = () => fireEvent.click(screen.getByRole('button', { name: '试两种设置' }));
-    expect(nextStep(at(3))).toContain('撤销这次压缩'); panel(page, 3); openTrials(); expect(screen.getByRole('dialog').textContent).toContain('先点“撤销这次压缩”'); cleanup();
+    expect(nextStep(at(3))).toContain('点“撤销”'); panel(page, 3); openTrials(); expect(screen.getByRole('dialog').textContent).toContain('先点“撤销”'); cleanup();
     await page.control.undoCompaction(); expect(nextStep(at(3))).toContain('各试一次');
     await compact('tryCompaction', withCompactionOptions(solution(2), COMPACTION_TRIALS[0]!.options)); expect(reaction(at(3))).toBe('level-06/short-summary'); expect(nextStep(at(3))).toContain('各试一次');
     await compact('tryCompaction', withCompactionOptions(solution(2), COMPACTION_TRIALS[1]!.options)); expect(reaction(at(3))).toBe('level-06/compacted'); expect(nextStep(at(3))).toContain('用这份');
@@ -74,41 +74,41 @@ describe('跟着五轮走', () => {
     expect(short.getAllByRole('listitem')).toHaveLength(7); expect(short.getByText(/下一份资料的地址/).textContent).toContain('丢了');
     fireEvent.click(steady.getByRole('button', { name: '用这份' })); expect(trials.onChoose).toHaveBeenCalledWith(expect.objectContaining({ summary: '稳的摘要' }));
     // 改了设置就是另一种，可以再试；原来那份结果不再算它的。
-    fireEvent.click(short.getByRole('checkbox', { name: '甲：尽量短：保留用户原话' })); fireEvent.click(short.getByRole('button', { name: '试一次' })); expect(trials.onTry).toHaveBeenCalledWith({ ...COMPACTION_TRIALS[0]!.options, keepUserMessages: true }); cleanup();
+    fireEvent.click(short.getByRole('checkbox', { name: '甲：尽量短：留下您说过的原话' })); fireEvent.click(short.getByRole('button', { name: '试一次' })); expect(trials.onTry).toHaveBeenCalledWith({ ...COMPACTION_TRIALS[0]!.options, keepUserMessages: true }); cleanup();
     await page.control.chooseCompaction(page.control.contextStatus(solution(2))!.trials[1]!.compactionId);
 
     expect(nextStep(at(4, { wiringDone: false }))).toContain('检查用量'); expect(nextStep(at(4))).toContain('重读一遍');
-    const before = panel(page, 4); expect(before.text()).toContain('还没有新的用量，下一次叫她之前不用收桌子'); expect(before.text()).toContain('80% 自动压缩'); cleanup();
-    // 重读：读到第 8 份过了阈值，她自己收了一次桌子，接着把十三份读完。
+    const before = panel(page, 4); expect(before.text()).toContain('还没有新的用量，下一次叫她之前不用压缩'); expect(before.text()).toContain('80% 自动压缩'); cleanup();
+    // 重读：读到第 8 份过了阈值，她自己压缩了一次，接着把十三份读完。
     await run(4); expect(page.run()!.status).toBe('completed'); expect(page.archive().context!.compactions.filter(record => record.trigger === 'automatic')).toHaveLength(1); expect(nextStep(at(4))).toContain('十三份都读完了');
-    const after = panel(page, 4); expect(stairs().filter(text => text.includes('收桌子：约 '))).toHaveLength(1); expect(stairs()[8]).toMatch(/^收桌子：约 [\d,]+ → 约 [\d,]+$/); expect(stairs()[9]).toContain(`读了《${piece(8).title}》`); expect(stairs()).toHaveLength(15);
-    expect(after.text()).toContain('这次读到第 8 份收了一次桌子，读完了 13 份。'); expect(after.text()).toContain('还差 800 token 到阈值，下一次叫她之前不用收桌子。'); cleanup();
+    const after = panel(page, 4); expect(stairs().filter(text => text.includes('压缩：约 '))).toHaveLength(1); expect(stairs()[8]).toMatch(/^压缩：约 [\d,]+ → 约 [\d,]+$/); expect(stairs()[9]).toContain(`读了《${piece(8).title}》`); expect(stairs()).toHaveLength(15);
+    expect(after.text()).toContain('这次读到第 8 份压缩了一次，读完了 13 份。'); expect(after.text()).toContain('还差 800 token 到阈值，下一次叫她之前不用压缩。'); cleanup();
     for (const id of ['lower-threshold', 'lower-threshold-idle', 'lost-way', 'read-rest']) expect(repair(id, page, 4), id).toBe(false);
     expect(nextStep(at(5))).toContain('一个字都不改');
     // 评测结果最优先。
     const report = (status: 'passed' | 'not_passed') => ({ status }) as SubmissionReport; expect(reaction(at(5, { report: report('passed') }))).toBe('level-06/passed'); expect(reaction(at(5, { report: report('not_passed') }))).toBe('level-06/rejected');
   }, 120_000);
-  it('快满了：面板写明下一次叫她之前会先收桌子；服务商不报用量就按字数估，标“约”', async () => {
+  it('快满了：面板写明下一次叫她之前会先压缩；服务商不报用量就按字数估，标“约”', async () => {
     const { page, at, run } = await open([read(1, 440), say('第一份整理', 9500), read(2, 440), { text: '没报用量' }]);
     await run(1); const keepNone = withCompactionOptions(solution(4), { ...compactionOptions(solution(4))!, keepRecentTokens: 0 });
     const near = render(<ContextPanel archive={page.archive()} calls={[]} status={page.control.contextStatus(keepNone)!} attempt={undefined} lesson={levelSixPage.context!} round={4} disabled={false} onCompact={vi.fn()} onUndo={vi.fn()} onTry={vi.fn()} onChoose={vi.fn()} />);
-    expect(near.container.textContent).toContain('下一次叫她之前，会先收桌子（上次用了 9,800 token，超过阈值 9,600）'); expect(reaction({ ...at(4), status: page.control.contextStatus(keepNone) })).toBeNull(); cleanup();
+    expect(near.container.textContent).toContain('下一次叫她之前，会先压缩（上次用了 9,800 token，超过阈值 9,600）'); expect(reaction({ ...at(4), status: page.control.contextStatus(keepNone) })).toBeNull(); cleanup();
     await page.runTask(await page.configure(solution(2), calls), '再读一份'); const status = page.control.contextStatus(solution(4))!; expect(status.estimated).toBe(true);
     const guessed = panel(page, 4); expect(guessed.text()).toMatch(/还差约 [\d,]+ token 到阈值/); expect(within(screen.getByRole('region', { name: '最近一次运行，每次递给她多少' })).getAllByRole('listitem').at(-1)!.textContent).toMatch(/^第 2 次约 [\d,]+读了《值班日志（二）》$/);
   }, 60_000);
-  it('重读完了却没收桌子：插一步“把阈值调低一些”；检查过了还是放不下：插“把阈值调低”', async () => {
+  it('重读完了却没自动压缩：插一步“把阈值调低一些”；看过了还是放不下：插“把阈值调低”', async () => {
     const { page, at, run } = await open([read(1, 440), say('整理', 900), say('提纲', 1300), ...Array.from({ length: 12 }, (_, i) => read(i + 2, 1700 + i * 300)), say('都读完了', 5600), read(1, 9000), say('会被丢掉', 12_400)]);
     await run(1); await run(1); await run(4); expect(page.run()!.status).toBe('completed');
     expect(repair('lower-threshold-idle', page, 4)).toBe(true); expect(repair('lower-threshold', page, 4)).toBe(false); expect(nextStep(at(4))).toContain('读完了却没自动压缩');
     // 上一次 9,040，没到阈值 9,600，检查放行；这一步读进来的比留的余地 2,400 还多。
     await page.runTask(await page.configure(solution(4), calls), nextRainInput(4, page.archive())); expect(page.run()!.status).toBe('failed');
-    expect(repair('lower-threshold', page, 4)).toBe(true); expect(nextStep(at(4))).toContain('检查过了还是放不下');
+    expect(repair('lower-threshold', page, 4)).toBe(true); expect(nextStep(at(4))).toContain('看过了还是放不下');
   }, 120_000);
-  it('挑了甲：收完桌子便签上没有下一份的地址，接不上，插一步“换一份留得多的设置”；示例文字替她补上地址', async () => {
-    const { page, run, compact } = await open([read(1, 440), say('整理', 900), say('提纲', 1300), ...readOn(2, 9, 2620), say('会被丢掉', 13_020), { text: '一句话', usage: { input: 13_000 } }, ...readOn(1, 8, 1700), { text: '只有一句的便签', usage: { input: 11_000 } }, say('不知道下一份在哪，先停下', 900)]);
+  it('挑了甲：压缩完摘要里没有下一份的地址，接不上，插一步“换一份留得多的设置”；示例文字替她补上地址', async () => {
+    const { page, run, compact } = await open([read(1, 440), say('整理', 900), say('提纲', 1300), ...readOn(2, 9, 2620), say('会被丢掉', 13_020), { text: '一句话', usage: { input: 13_000 } }, ...readOn(1, 8, 1700), { text: '只有一句的摘要', usage: { input: 11_000 } }, say('不知道下一份在哪，先停下', 900)]);
     await run(1); await run(1); await run(2); await compact('tryCompaction', withCompactionOptions(solution(2), COMPACTION_TRIALS[0]!.options));
     await page.control.chooseCompaction(page.control.contextStatus(solution(2))!.trials[0]!.compactionId);
-    // 甲不留原话：第一份的地址不在桌上了，示例文字补上。
+    // 甲不留原话：第一份的地址不在上下文里了，示例文字补上。
     expect(nextRainInput(4, page.archive())).toContain(`下一份是《${piece(1).title}》，地址 ${piece(1).url}`);
     await page.runTask(await page.configure(withCompactionOptions(solution(4), COMPACTION_TRIALS[0]!.options), calls), nextRainInput(4, page.archive())); expect(page.run()!.status).toBe('completed');
     expect(repair('lost-way', page, 4)).toBe(true); expect(nextRainInput(4, page.archive())).toContain(`下一份是《${piece(9).title}》，地址 ${piece(9).url}`);
@@ -128,7 +128,7 @@ it('运行失败的原因都是中文；模型服务自己的说明照用，不�
 it('“接线”里的压缩设置：改完点保存才写进方案', () => {
   const save = vi.fn(), options = compactionOptions(solution(4))!; render(<CompactionSettingsForm options={options} threshold={80} disabled={false} onSave={save} />);
   const button = screen.getByRole('button', { name: '保存设置' }) as HTMLButtonElement; expect(button.disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText('保留最近多少 token'), { target: { value: '99999' } }); fireEvent.change(screen.getByLabelText('自动压缩阈值'), { target: { value: '65' } }); expect(save).not.toHaveBeenCalled(); fireEvent.click(button);
+  fireEvent.change(screen.getByLabelText('近期内容留多少 token'), { target: { value: '99999' } }); fireEvent.change(screen.getByLabelText('阈值：用到多少就压缩'), { target: { value: '65' } }); expect(save).not.toHaveBeenCalled(); fireEvent.click(button);
   expect(save).toHaveBeenCalledWith({ ...options, keepRecentTokens: 3000 }, 65);
 });
 it('公告：格式对就排成公告，不对就说哪里不对；笔记和提纲不算作品', async () => {

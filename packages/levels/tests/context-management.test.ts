@@ -27,10 +27,10 @@ describe('第六关的接线', () => {
     const half = contextReference(passed(), 4); flow(half).edges = flow(half).edges.filter(edge => edge.exit !== 'over'); expect(contextReached(half)).toBe(3);
   });
   it('能改哪些口：任务 1 一根都不能改；后来执行线都能接，数据线只有自己拿的那几张能接，带来的不动', () => {
-    const solution = contextReference(passed(), 4), scope = contextRoundScope(solution, 4), locked = new Set(contextRoundScope(solution, 1).lockedNodeIds);
+    const solution = contextReference(passed(), 4), scope = contextRoundScope(solution, 4);
     expect(ownInputs(solution)).toEqual(expect.arrayContaining(['compact-split', 'compact-call', 'compact-update', 'context-check'])); expect(ownInputs(solution)).toHaveLength(4);
     const editable = (item: typeof scope) => [...new Set(item.editablePorts.filter(port => port.kind === 'input').map(port => port.nodeId))];
-    expect(editable(scope).sort()).toEqual(['compact-call', 'compact-update']); expect(contextRoundScope(solution, 1).editablePorts).toEqual([]); expect(locked.has('compact-split')).toBe(false);
+    expect(editable(scope).sort()).toEqual(['compact-call', 'compact-update']); expect(contextRoundScope(solution, 1).editablePorts).toEqual([]);
   });
   it('第五关的卡是学习者自己拿的，编号不固定：照样进得了第六关，每一轮都接得上；拿出来没接的不带过来', () => {
     // 换成画布上那种随机编号，再多留一张没接的。

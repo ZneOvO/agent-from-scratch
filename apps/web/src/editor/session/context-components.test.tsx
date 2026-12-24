@@ -22,7 +22,7 @@ it('组件、端口和设置都是中文；组件群里重名的学过的组件�
   const view = render(<SessionKernelEditor solution={solution} definitions={definitions} scope={compactionDefinition.scope(solution, 4)} round={4} diagnostics={[]} onCommand={() => {}} />);
   const labels = (id: string) => [...view.container.querySelector(`[data-node-id="${id}"]`)!.querySelectorAll('.loop-port')].map(port => port.textContent);
   expect(labels('compact-split')).toEqual(['进入', '继续', '旧内容', '近期内容']); expect(labels('compact-update')).toEqual(['进入', '继续', '摘要', '近期内容']); expect(labels('context-check')).toEqual(['进入', '超过', '没超过', '用量']);
-  expect(view.getByText('保留最近 600 token，不保留用户原话')).toBeTruthy(); expect(view.getByText('阈值：教学窗口的 80%')).toBeTruthy();
+  expect(view.getByText('近期内容留 600 token，不留用户说过的原话')).toBeTruthy(); expect(view.getByText('阈值：教学窗口的 80%')).toBeTruthy();
 });
 it('第 2 轮的 3 条数据线都能在编辑器里接上；没接好时列出来，主流程不受影响', () => {
   let solution = compactionAdvance(passed, 2); const done = compactionReference(passed, 2).agents[0]!.flow, wires = Object.entries(GROUP_WIRES).flatMap(([id, inputs]) => inputs.map(port => ({ id, port, ref: done.nodes.find(node => node.id === id)!.inputs[port]! }))); expect(wires).toHaveLength(3);

@@ -39,7 +39,7 @@ const clean = () => { expect(announce()).toContain('这个任务做完了'); exp
 
 it.each([
   ['第五关', 'session-control', null, ['记进登记簿', '接着上次办', '客人补一句', '再排一件', '交付小测']],
-  ['第六关', 'context-management', /暴雨夜/, ['装满了', '写便签', '取舍', '自动压缩', '交付公告']],
+  ['第六关', 'context-management', /暴雨夜/, ['写成摘要', '取舍', '自动压缩', '交付公告']],
   ['第七关', 'skills-resources', /第七关/, ['只念目录', '要正文', '交问答']],
   ['第八关', 'long-term-memory', /第八关/, ['记下来', '先念本子', '改主意', '交付回信']],
 ] as const)('%s演示：一路“帮我做这一步”走到通关，每个任务都打满勾', async (_name, levelId, story, titles) => {

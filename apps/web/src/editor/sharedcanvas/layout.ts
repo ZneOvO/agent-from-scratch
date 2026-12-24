@@ -113,7 +113,7 @@ export function arrangeCanvas(whole: CanvasGraph, positions: CanvasEditorState['
   for (const id of order) depth.set(id, Math.max(0, ...(into.get(id) ?? []).map(link => depth.get(link.from)! + 1)));
   for (const id of order) { const next = outOf.get(id); if (!into.has(id) && next) depth.set(id, Math.min(...next.map(link => depth.get(link.to)!)) - 1); }
   // 循环历史下面多了“划分历史”，第二列放不下了：工具定义挪到第一列。
-  if (whole.nodes.some(n => n.kind === 'context.split')) for (const n of graph.nodes) if (n.kind === 'tools.define') depth.set(n.id, 0);
+  const moved = whole.nodes.some(n => n.kind === 'context.split') ? graph.nodes.filter(n => n.kind === 'tools.define').map(n => n.id) : []; for (const id of moved) depth.set(id, 0);
   const box = new Map(canvasBounds(whole, positions, projection).map(b => [b.id, b]));
   const widest = (ids: readonly string[]) => Math.max(0, ...withFollowers(ids).map(id => box.get(id)!.width));
   const columnsOf = (count: number) => Array.from({ length: count }, (_, column) => order.filter(id => Math.min(depth.get(id)!, count - 1) === column).sort((a, b) => depth.get(a)! - depth.get(b)!));
@@ -122,7 +122,7 @@ export function arrangeCanvas(whole: CanvasGraph, positions: CanvasEditorState['
   const spare = () => (maxWidth - columns.reduce((sum, ids) => sum + widest(ids), 0)) / Math.max(1, columns.length - 1);
   if (dense && columns.length > SESSION_COLUMNS) {
     // 列太多，先收最左边：只给隔壁一列东西的源头，叠进那一列。腾出来的一列留给右边，办完以后的几张不用全挤在最后。
-    const left = order.filter(id => depth.get(id) === 0);
+    const left = order.filter(id => depth.get(id) === 0 && !moved.includes(id));
     if (left.every(id => outOf.has(id) && outOf.get(id)!.every(link => depth.get(link.to) === 1))) { for (const id of order) depth.set(id, Math.max(0, depth.get(id)! - 1)); columns = columnsOf(columns.length - 1); }
   }
   while (dense ? columns.length > SESSION_COLUMNS : columns.length > FEWEST_COLUMNS && spare() < TIGHT_GAP) columns = columnsOf(columns.length - 1);

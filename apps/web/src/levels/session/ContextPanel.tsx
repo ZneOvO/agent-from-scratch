@@ -119,7 +119,7 @@ export function CompactionSettingsForm({ options, threshold, disabled, onSave }:
   const dirty = !sameCompactionOptions(value, options) || percent !== threshold;
   return <section className="session-detail" aria-label="压缩设置"><h3>压缩设置</h3>
     <CompactionFields value={value} disabled={disabled} onChange={patch => setValue(previous => ({ ...previous, ...patch }))} />
-    {percent !== null && <label className="field"><span>自动压缩阈值<HelpTip topic="compactionThreshold" /></span><select aria-label="自动压缩阈值" disabled={disabled} value={percent} onChange={event => setPercent(Number(event.target.value))}>{[...new Set([...THRESHOLDS, percent])].sort((a, b) => a - b).map(percent => <option key={percent} value={percent}>教学窗口的 {percent}%</option>)}</select></label>}
+    {percent !== null && <label className="field"><span>阈值：用到多少就压缩<HelpTip topic="compactionThreshold" /></span><select aria-label="阈值：用到多少就压缩" disabled={disabled} value={percent} onChange={event => setPercent(Number(event.target.value))}>{[...new Set([...THRESHOLDS, percent])].sort((a, b) => a - b).map(percent => <option key={percent} value={percent}>教学窗口的 {percent}%</option>)}</select></label>}
     <button disabled={disabled || !dirty} onClick={() => onSave(value, percent)}>保存设置</button>{dirty && <small> 改了还没保存。</small>}
   </section>;
 }

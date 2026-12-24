@@ -38,7 +38,8 @@ function chainProblems(flow: FlowSpec, loop: SessionLoop | null, split: NodeSpec
 /** “检查用量”放错了地方，或者压缩完没转回去。 */
 function turnProblems(flow: FlowSpec, loop: SessionLoop, checks: readonly NodeSpec[], update: NodeSpec | undefined): WiringProblem[] {
   const kindOf = (id: string | undefined) => flow.nodes.find(node => node.id === id), problems: WiringProblem[] = [];
-  const fetched = new Set(['true', 'false'].flatMap(exit => { const to = target(flow, loop.branch, exit); return to && to !== loop.again && to !== loop.finish ? [to, ...onward(flow, loop, to)] : []; }));
+  // 她说完以后、还没存答复就看一眼的，跑得完，不标红；存过以后再看，和取完资料以后看是一样的错。
+  const fetched = new Set(['true', 'false'].flatMap(exit => { const to = target(flow, loop.branch, exit); return to && to !== loop.again && to !== loop.finish ? [...exit === 'true' ? [to] : [], ...onward(flow, loop, to)] : []; }));
   for (const { id } of checks) {
     const over = kindOf(target(flow, id, 'over'));
     if (kindOf(target(flow, id, 'under'))?.kind === 'context.split') problems.push({ nodeId: id, message: '没超过的时候去压缩了。两个出口换一下。' });

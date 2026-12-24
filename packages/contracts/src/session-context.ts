@@ -81,7 +81,7 @@ export type CompactionSettings = z.infer<typeof CompactionSettingsSchema>;
 const compactionBody = z.strictObject({
   compactionId: IdSchema, workspaceId: IdSchema, agentSessionId: IdSchema, runId: IdSchema, callId: IdSchema, settings: CompactionSettingsSchema,
   summary: z.string().min(1).refine(text => [...text].length <= CONTEXT_BOUNDS.maxSummaryCodePoints, CONTEXT_ERROR.summaryTooLong),
-  /** 开了“保留用户原话”时留下的原话，按先后排。 */
+  /** 勾了“留下用户说过的原话”时留下的，按先后排。 */
   userMessages: z.array(z.string()),
   /** 换成摘要的是哪几段对话。再次压缩时，包括以前已经换掉的。其余的段照原样发。 */
   summarizedGroupIds: z.array(IdSchema).min(1),
