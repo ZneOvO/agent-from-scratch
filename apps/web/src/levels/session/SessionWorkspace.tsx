@@ -96,7 +96,7 @@ import { SessionGuideRail } from './SessionGuideRail';
 import { SessionCompareDialog } from './SessionCompare';
 import { sessionGuidedLevel } from './levels';
 import { sessionLookup } from './lookup';
-import { advanceDue, advancedRound, guidePendingPorts, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sessionOfTopic, shelfRoundOf, usedLetter, withSessionGuide } from './guide';
+import { advanceDue, advancedRound, guidePendingPorts, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sampleLetter, sessionOfTopic, shelfRoundOf, usedLetter, withSessionGuide } from './guide';
 import type { SessionAnniversaryNow, SessionGuideNow, SessionGuideProgress, SessionGuideStep, SessionGuideTask, SessionHelp, SessionPage, SessionProjectNow, SessionSight } from './guide';
 import { enableDelegate, enableTool, fillHelpers, fullConcurrency, pickTrial, readerCalls, sessionHelp, wireFromReference, withReaderCalls } from './help';
 import { readTrials, withTrial } from '../guide/trials';
@@ -231,7 +231,6 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   }, [scope, draft.solution, round]);
   const checkNode = draft.solution.agents[0]!.flow.nodes.find(node => node.kind === 'context.check');
   const wiring = LoopEditorStateSchema.safeParse(draft.editorState.fieldValues.sessionWiring);
-  const fixedPresets = definition.inputs(round, selectedTopic), presets = definition.nextInput && selected ? { ...fixedPresets, initial: definition.nextInput(round, selected, archives) } : fixedPresets;
   // 跑着的时候框里写的、自动替您发的，都是这一轮新学的那种：能排队就是排队，不然是补充。
   const automatic = stage.inputs.filter((kind): kind is 'supplement' | 'followUp' => kind !== 'initial').at(-1);
   const inputScope = `${selectedId}:${round}`;
@@ -249,8 +248,6 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   };
   const restoreMine = (kind: InputKind) => { const key = `${inputScope}:${kind}`, mine = replaced[key]; if (mine === undefined) return; changeText(kind, mine); setReplaced(({ [key]: _old, ...rest }) => rest); };
   const composerText = (kind: InputKind): ComposerText => ({ value: text(kind), change: value => changeText(kind, value), sample: presets[kind] ? () => fillSample(kind) : undefined, restore: replaced[`${inputScope}:${kind}`] !== undefined && text(kind) === presets[kind] ? () => restoreMine(kind) : undefined });
-  /** “开始运行”会接着跑的那一条。 */
-  const kept = keptInput(selected, text('initial'));
   // 没接模型跑不了：按钮灰着，就在这一页打开设置。测试里没有平台会话，不用接。
   const needsModel = !!props.sessionId && !connected;
   const connectFirst = needsModel && <button type="button" disabled={locked} onClick={() => setModelNode(modelConnections.current?.missing() ?? draft.solution.agents[0]!.flow.nodes.find(node => node.kind === 'llm.call')?.id ?? null)}>先接上模型</button>;
@@ -554,6 +551,10 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const guideNow: SessionGuideNow | null = guided && guideProgress ? { definition, round, archive: selected ?? null, archives, solution: exactSolution(draft), pending: guidePending, fixes: guideFixes, looked: guideProgress.looked, skipped: guideProgress.skipped, tried: guideProgress.tried ?? [], trials, passed: passedNow || roundPassed, finished: guideProgress.finished, skills: skillCount, notes, ...page.project ? { project: projectNow } : {}, ...lesson ? { anniversary: anniversaryNow } : {}, groups: canvasView ? canvasView.state.groups ?? [] : wiring.success ? wiring.data.groups ?? [] : [], ...Array.isArray(values.carriedSteps) ? { carried: values.carriedSteps.filter((step): step is string => typeof step === 'string') } : {} } : null;
   const guideView = guided && guideProgress && guideNow ? sessionGuideView(guided, guideProgress, guideNow) : null;
   const guideStep = guideView && guideView.at >= 0 ? guideView.steps[guideView.at]!.step : null;
+  // “示例文字”填哪一封：先听引导这一步认的，再照后端这一轮给的。
+  const fixedPresets = definition.inputs(round, selectedTopic), letter = guideView ? sampleLetter(guideView) : null, presets = { ...fixedPresets, initial: letter ?? (definition.nextInput && selected ? definition.nextInput(round, selected, archives) : fixedPresets.initial) };
+  /** “开始运行”会接着跑的那一条。 */
+  const kept = keptInput(selected, text('initial'));
   // 演示里走到“再在 A 上跑一次”这类要再跑的步骤：上一次发掉、空着的框，重新填好示例。自己写的字不动；刚发出去的那一下步骤没换，不会又填一遍。
   const rerun = demo?.active && !followsProgress && guideStep ? sessionHelp(guideStep) : null, rerunTopic = rerun?.does === 'run' ? rerun.topic : undefined;
   useEffect(() => {
@@ -912,8 +913,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       const item = selected?.evidence.find(entry => entry.envelope.payload.runId === runId && entry.envelope.payload.kind === 'report') ?? selected?.evidence.find(entry => entry.envelope.payload.runId === runId);
       const parsed = selected && item ? SessionConfigurationSnapshotSchema.safeParse(evidenceConfiguration(selected, item)) : null;
       if (!selected || !parsed?.success) { setMessage('这条旧记录里没有当时用的方案。'); return; }
-      const configuration = parsed.data, card = cardIn(configuration.solution), report = selected.reports.find(entry => entry.runId === runId);
       if (!recognised(parsed.data.solution)) { setMessage('那次用的方案太旧了，里面有的组件现在没有了，看不了。'); return; }
+      const configuration = parsed.data, card = cardIn(configuration.solution), report = selected.reports.find(entry => entry.runId === runId);
       setLocation(card && !wiringPage ? { nodeId: card } : undefined); setInspected({ configuration, runId, ...card ? { at: card } : {} }); setTab('kernel');
       if (wiringPage) action(async () => {
         const { events } = await services.store.trace(runId);

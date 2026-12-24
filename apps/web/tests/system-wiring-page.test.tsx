@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DraftSchema, SESSION_CURRENT_BUDGET, skillSnapshot, VERSIONS } from '@agent-learning/contracts';
 import type { Draft, SolutionSpec } from '@agent-learning/contracts';
-import { codingReference, contextReference, EXAMPLE_SKILLS, getSessionLevel, guardSteps, memoryReference, memoryToolReady, projectToolEnabled, readSkillDeclaration, readSkillReady, sessionRoundReference, skillsReference, systemSteps } from '../../../packages/levels/src';
+import { codingReference, contextReference, EXAMPLE_SKILLS, getSessionLevel, guardSteps, MEMORY_PROMPT, memoryReference, memoryToolReady, projectToolEnabled, readSkillDeclaration, readSkillReady, sessionRoundReference, SKILLS_INPUTS, skillsReference, systemSteps } from '../../../packages/levels/src';
 import { delegateToolEnabled } from '../../../packages/levels/src/roster-settings';
 import { advanceSubagentsSolution } from '../../../packages/levels/src/subagents-level';
 import { withPermissionToolUse } from '../../../packages/levels/src/coding-level';
@@ -35,12 +35,12 @@ async function open(levelId: 'skills-resources' | 'long-term-memory' | 'coding-p
   const definition = getSessionPage(levelId)!, level = getSessionLevel(levelId)!.level, tasks = sessionGuidedLevel(levelId)!.tasks, before = tasks.slice(0, task - 1);
   const page = await sessionPage({ wire: sessionWire(), levelId, solution, skills: async () => skillSnapshot(EXAMPLE_SKILLS.map(item => item.skill)), memory: sessionMemory() }), browser = createBrowserWorkspace({ databaseName: crypto.randomUUID() }); closes.push(async () => { await page.close(); await browser.store.close(); });
   await page.control.create('糖糖', definition.definition.topics[0]!.id);
-  const raw = budgetChoice(DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: 'wiring', levelId, levelVersion: level.version, solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: new Date().toISOString(), editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionRound: before.at(-1)!.round, sessionAdvanced: before.findLast(item => item.opens.length)?.round ?? 0, sessionBudget: definition.definition.modelCalls.default, budgetPolicy: SESSION_CURRENT_BUDGET, canvasV2: JSON.parse(JSON.stringify(levelFourCanvas())), sessionGuide: { task: task - 1, looked: [], skipped: [], did: true, finished: false } } } }), `w/${levelId}/wiring`);
+  const raw = budgetChoice(DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: 'wiring', levelId, levelVersion: level.version, solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: new Date().toISOString(), editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionRound: before.at(-1)?.round ?? 1, sessionAdvanced: before.findLast(item => item.opens.length)?.round ?? 0, sessionBudget: definition.definition.modelCalls.default, budgetPolicy: SESSION_CURRENT_BUDGET, canvasV2: JSON.parse(JSON.stringify(levelFourCanvas())), sessionGuide: task > 1 ? { task: task - 1, looked: [], skipped: [], did: true, finished: false } : { task: 1, looked: [], skipped: [], finished: false } } } }), `w/${levelId}/wiring`);
   const saved = await page.workspace.saveDraft(raw, 0); if (saved.status !== 'saved') throw Error('draft');
   const preflight = vi.fn(async (current: Draft) => { const result = compileSessionDraft(definition.definition, current); return { result, configuration: result.ok ? await page.configure(runnableSolution(definition.definition, current), { budgetPolicy: SESSION_CURRENT_BUDGET }) : null }; });
   render(<SessionWorkspace page={definition} level={level} services={{ ...browser, store: page.workspace, sessions: page.backend.sessions }} initialDraft={saved.draft} controller={page.control} onCompletion={vi.fn()} onNavigation={vi.fn()} preflight={preflight} />);
-  const next = await screen.findByRole('button', { name: `下一个任务：${tasks[task - 1]!.title}` }); await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false)); fireEvent.click(next);
-  if (tasks[task - 1]!.steps[0]!.trial) { const skip = await screen.findByRole('button', { name: '跳过这一步' }); await waitFor(() => expect((skip as HTMLButtonElement).disabled).toBe(false)); fireEvent.click(skip); }
+  if (task > 1) { const next = await screen.findByRole('button', { name: `下一个任务：${tasks[task - 1]!.title}` }); await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false)); fireEvent.click(next); }
+  if (task > 1 && tasks[task - 1]!.steps[0]!.trial) { const skip = await screen.findByRole('button', { name: '跳过这一步' }); await waitFor(() => expect((skip as HTMLButtonElement).disabled).toBe(false)); fireEvent.click(skip); }
   fireEvent.click(screen.getByRole('tab', { name: /^接线/ })); await waitFor(() => expect(document.querySelector('.session-wiring .canvas-node')).toBeTruthy());
   const now = async () => (await (await page.workspace.db).get('drafts', 'wiring'))!.solution as SolutionSpec, ids = () => [...document.querySelectorAll<HTMLElement>('.canvas-node[data-node-id]')].map(node => node.dataset.nodeId!);
   const add = async (kind: string) => { const before = ids(); await act(async () => { fireEvent.click(document.querySelector(`[data-add="${kind}"]`)!); }); return ids().find(id => !before.includes(id))!; };
@@ -106,3 +106,8 @@ it('Tool Use 的“权限”第九关才露出来：组件介绍也是，前几�
   render(<ComponentIntroPage kind="tools.permissions" ports={teachingIntroPorts('tools.permissions', 9)} />); expect(document.body.textContent).toContain('给什么权限：规则和档位'); cleanup();
   render(<ComponentIntroPage kind="tools.execute" ports={teachingIntroPorts('tools.execute', 8)} />); expect(document.body.textContent).not.toContain('权限');
 });
+it('“示例文字”填这一步认的那封：第七关导入是糖糖那封；第八关自己在记忆页改过主意，任务 5 是李阿姨那封', async () => {
+  const sample = async () => { fireEvent.click(screen.getByRole('tab', { name: /^会话/ })); fireEvent.click(await screen.findByRole('button', { name: '示例文字：当前任务' })); return (screen.getByRole('textbox', { name: '当前任务文本' }) as HTMLTextAreaElement).value; };
+  await open('skills-resources', six(), 1); expect(await sample()).toBe(SKILLS_INPUTS.notice); cleanup();
+  await open('long-term-memory', memoryReference(seven(), 4), 5); expect(await sample()).toBe(MEMORY_PROMPT);
+}, 30_000);
