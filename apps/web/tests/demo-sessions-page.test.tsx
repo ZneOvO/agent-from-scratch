@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // 第五到第八关的演示，页面上从头点到通关：一路“帮我做这一步”，看着哪几步打勾，评测自己点。
-// 第九到第十一关的测试要在 Pyodide 里跑，jsdom 里没有：那三关见 demo-subagents-page、demo-*.test.ts 和端到端测试。
+// 第九到第十一关的测试要在 Pyodide 里跑，jsdom 里没有：第九关见 demo-coding-page（测试沙箱换成假的），后两关见 demo-subagents-page、demo-*.test.ts 和端到端测试。
 import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
