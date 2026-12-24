@@ -110,6 +110,8 @@ it('任务完成页：盖章（通关盖大的）、这次的回信、学到了�
   expect(next().hasAttribute('disabled')).toBe(true); expect(dialog()?.textContent).toContain('方案还有要改的地方');
   view.rerender(<TaskDoneDialog title="这一关通关了" stamp={stampLines('一件没落')} last onward={{ label: '进入第二关', run }} close={close} />);
   expect(document.querySelector<HTMLElement>('.done-stamp')?.dataset.big).toBe('true'); expect(dialog()?.textContent).not.toContain('学到了');
+  // 后面没有关卡了：不放往下走的按钮，还能留下看看。
+  view.rerender(<TaskDoneDialog title="这一关通关了" stamp={['毕业']} last onward={null} close={close} />); expect([...document.querySelectorAll('footer button')].map(button => button.textContent)).toEqual(['先留在这里看看']);
   expect(stampLines('各办各的事情')).toEqual(['各办各', '的事情']);
 });
 

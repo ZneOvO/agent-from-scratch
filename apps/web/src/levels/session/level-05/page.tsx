@@ -24,6 +24,6 @@ export const levelFivePage: SessionLevelPage = {
   inherited: '这是你第四关通过的方案，没有带上第四关的对话。',
   format: { fromRound: 4, title: '小测的格式', summary: FORMAT_SUMMARY, detail: topic => sessionArtifactFormat(topic === 'timetable' ? 'timetable' : 'mailing') },
   works: { read: readArtifacts, View: SessionArtifact },
-  rewards: ['会话与运行控制'],
+  rewards: ['会话与运行控制'], madeIn: '任务 5',
   story: { opening: 'level-05/opening', closing: 'level-05/closing', reaction },
 };

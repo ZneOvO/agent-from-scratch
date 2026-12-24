@@ -28,7 +28,7 @@ import type { Box } from './curves';
 import { WirePreview } from './WirePreview';
 import type { WireAim } from './WirePreview';
 import { useSettledWire } from './use-settled-wire';
-import { arrangeCanvas, availablePosition, FLOW_GAP, hasCrowdedPorts, neighborhoodView, roomOnLeft } from './layout';
+import { arrangeCanvas, availablePosition, FLOW_GAP, neighborhoodView, roomOnLeft } from './layout';
 import { wireMiddle, wiresNear } from './wire-pick';
 import { FRAME_TAB, canvasLinks, groupDisplay, placed, wireGeometry } from './group-display';
 import type { GroupCard, GroupDisplay, GroupFrame } from './group-display';
@@ -411,7 +411,6 @@ function CanvasInner(props: TeachingCanvasProps) {
   // 拉线时，收在卡片里的组件只有卡片上露出来的那几个口能接。
   liveProjection.current = useMemo(() => wireGeometry(props.graph, props.editorState.positions, projection, display), [props.graph, props.editorState.positions, projection, display]);
   const routes = useMemo(() => routeCanvas(display.graph, display.editor, display.projection), [display]);
-  const crowdedLayout = useMemo(() => hasCrowdedPorts(routes.bounds, display.projection, portTargetSize(viewport.zoom)), [routes, display, viewport.zoom]);
   const emit = (next: CanvasDocument, reason: string, semantic = false, record = true, rollback = false) => {
     if (suspendedRef.current && !rollback) return;
     // Covers controlled changes, configuration transactions and old undo snapshots.
@@ -1080,7 +1079,6 @@ function CanvasInner(props: TeachingCanvasProps) {
     <div className="canvas-workarea"><aside ref={shelf} className="canvas-shelf" aria-label="组件架" data-collapsed={shelfCollapsed}>
       <div className="canvas-shelf-head"><h2>组件箱</h2><button className="icon-button" aria-label={shelfCollapsed ? '展开组件箱' : '收起组件箱'} title={shelfCollapsed ? '展开组件箱' : '收起组件箱'} aria-expanded={!shelfCollapsed} onClick={() => setShelfCollapsed(value => !value)}><Icon name={shelfCollapsed ? 'expandPanel' : 'collapsePanel'} size={15} /></button></div>
       <p className={feedback.repair ? 'canvas-notice repair' : 'canvas-notice sr-canvas-status'} role="status">{feedback.text}</p>
-      {!session && (crowdedLayout ? <span className="canvas-route-warning"> 部分组件间距不足，端口可能重叠；可移动组件或整理布局（可撤销），原位置与控制点不会自动改动。</span> : [...routes.edges.values()].some(r => r.degraded) && <span className="canvas-route-warning"> 部分路线受重叠组件或控制点限制；可移动组件、控制点，或使用可撤销的整理布局。原控制点会保留。</span>)}
       {props.graph.nodes.length > 0 && <select className="canvas-locate" aria-label="定位画布组件" value="" onChange={event => {
         const id = event.target.value;
         locateNode(id, true);

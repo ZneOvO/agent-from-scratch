@@ -24,8 +24,8 @@ export interface TaskDoneProps {
   learned?: string | undefined;
   /** 前后对照，或者打开对照的按钮。 */
   compare?: ReactNode;
-  /** 往下走的按钮，例如“下一个任务：工牌”。点一下就走，不用再去引导里点。blocked 是现在还进不去的原因。 */
-  onward: { label: string; run(): void; blocked?: string | null; busy?: boolean };
+  /** 往下走的按钮，例如“下一个任务：工牌”。点一下就走，不用再去引导里点。blocked 是现在还进不去的原因。没有地方可去是 null，就只留“先留在这里看看”。 */
+  onward: { label: string; run(): void; blocked?: string | null; busy?: boolean } | null;
   close(): void;
 }
 
@@ -35,7 +35,7 @@ export interface TaskDoneProps {
  */
 export function TaskDoneDialog({ title, stamp, last, lead, reply, learned, compare, onward, close }: TaskDoneProps) {
   return <CenterDialog className="task-done-dialog" kicker={last ? '通关' : '任务完成'} title={title} close={close}
-    actions={<>{onward.blocked && <p className="task-done-blocked">{onward.blocked}</p>}<button type="button" onClick={close}>先留在这里看看</button><button type="button" className="primary" data-autofocus disabled={Boolean(onward.blocked) || onward.busy} onClick={() => { close(); onward.run(); }}>{onward.label}</button></>}>
+    actions={<>{onward?.blocked && <p className="task-done-blocked">{onward.blocked}</p>}<button type="button" onClick={close}>先留在这里看看</button>{onward && <button type="button" className="primary" data-autofocus disabled={Boolean(onward.blocked) || onward.busy} onClick={() => { close(); onward.run(); }}>{onward.label}</button>}</>}>
     <div className="task-done">
       {stamp.length > 0 && <DoneStamp lines={stamp} big={last} />}
       {lead}

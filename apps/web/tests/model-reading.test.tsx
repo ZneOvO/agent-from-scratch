@@ -12,6 +12,16 @@ it('parses block syntax and preserves code whitespace; inline context has no blo
  expect(screen.getByRole('link').getAttribute('rel')).toBe('noopener noreferrer');
  rerender(<MarkdownText text={'**选项** `x = 2`\n\n后一段'} mode="inline" />); expect(container.querySelector('p,div,h1,pre')).toBeNull(); expect(container.textContent).toContain('后一段');
 });
+it('她换行，页面就换行：段里、列表里、引用里都一样；列表、表格、代码块照旧，空一行还是分段', () => {
+ const lines = (text: string, mode: 'block' | 'inline' = 'block') => { const { container } = render(<MarkdownText text={text} mode={mode} />); return container.querySelector('.model-markdown')!; };
+ const quick = lines('寄信速查\n\n平信最重 → 20 克\n超过 60 克 → 按包裹寄\n**交信** → 早上七点到傍晚五点\n\n依据：笔记。');
+ expect([...quick.querySelectorAll('p')].map(p => p.querySelectorAll('br').length)).toEqual([0, 2, 0]); expect(quick.querySelectorAll('p')[1]!.innerHTML.replaceAll('\n', '')).toBe('平信最重 → 20 克<br>超过 60 克 → 按包裹寄<br><strong>交信</strong> → 早上七点到傍晚五点');
+ // 自己写了两个空格的硬换行，不会多出一行。
+ expect(lines('一  \n二').querySelectorAll('br')).toHaveLength(1); expect(lines('一\n二', 'inline').querySelectorAll('br')).toHaveLength(1);
+ const full = lines('- 第一项\n  接着写\n- 第二项\n\n> 引用\n> 第二句\n\n| 名称 | 值 |\n| --- | --- |\n| A | 1 |\n\n```python\na()\nb()\n```');
+ expect(full.querySelectorAll('li')).toHaveLength(2); expect(full.querySelector('li')!.querySelectorAll('br')).toHaveLength(1); expect(full.querySelector('blockquote')!.querySelectorAll('br')).toHaveLength(1);
+ expect(full.querySelectorAll('tr')).toHaveLength(2); expect(full.querySelector('table br')).toBeNull(); expect(full.querySelector('pre code')!.textContent).toBe('a()\nb()\n'); expect(full.querySelector('pre br')).toBeNull();
+});
 it('never executes HTML or loads remote media and rejects unsafe URL schemes', () => {
  const { container } = render(<MarkdownText text={'<script>globalThis.hacked=true</script>\n\n<iframe src="https://attacker.invalid"></iframe>\n\n<img src=x onerror=alert(1)>\n\n[坏](javascript:alert%281%29) ![跟踪](https://attacker.invalid/pixel) [数据](data:text/html,test)'} />);
  expect(container.querySelector('script,iframe,img')).toBeNull(); expect(container.querySelector('[onerror]')).toBeNull(); expect([...container.querySelectorAll('a')].every(a => a.href.startsWith('https://attacker.invalid/'))).toBe(true); expect(container.textContent).toContain('未自动加载');

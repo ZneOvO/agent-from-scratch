@@ -19,6 +19,8 @@ export interface EventJournalOptions {
   now?: () => number;
 }
 
+const isObject = (value: JsonValue | undefined): value is { [key: string]: JsonValue } => typeof value === 'object' && value !== null && !Array.isArray(value);
+
 /** One run's bounded display window. Full redacted content lives in separate run-owned refs. */
 export class EventJournal {
   private readonly entries: { event: DisplayEvent; bytes: number }[] = [];
@@ -50,16 +52,7 @@ export class EventJournal {
 
   append(input: RunEventInput | DisplayEventInput): DisplayEvent {
     const fullPayload = this.sanitize(input.payload);
-    const serialized = JSON.stringify(fullPayload);
-    const bytes = utf8ByteLength(serialized);
-    let payload = fullPayload;
-    if (bytes > this.largeContentBytes) {
-      const digest = sha256Hex(serialized);
-      const contentId = `content-${digest}`;
-      const ref: ContentRef = { contentId, digest, mediaType: 'application/json', byteLength: bytes };
-      this.contents.set(contentId, { ref, value: fullPayload });
-      payload = { contentRef: { ...ref }, summary: 'Large event payload is available through its run-owned content reference.' };
-    }
+    const payload = this.fits(fullPayload) ? fullPayload : (input.type === 'node.completed' ? this.withoutLargeOutputs(fullPayload) : null) ?? this.refer(fullPayload);
     const event = DisplayEventSchema.parse({
       ...input, payload, schemaVersion: 'schemaVersion' in input ? input.schemaVersion ?? VERSIONS.event : VERSIONS.event,
       eventId: `event-${crypto.randomUUID()}`, runId: this.runId, seq: ++this.sequence, timestamp: new Date(this.now()).toISOString()
@@ -69,6 +62,28 @@ export class EventJournal {
     this.byteLength += size;
     while (this.byteLength > this.maxBytes && this.entries.length) this.byteLength -= this.entries.shift()!.bytes;
     return structuredClone(event);
+  }
+
+  private fits(value: JsonValue): boolean { return utf8ByteLength(JSON.stringify(value)) <= this.largeContentBytes; }
+  /** Stores the full redacted value under its own ref and returns what the event carries instead. */
+  private refer(value: JsonValue): JsonValue {
+    const serialized = JSON.stringify(value), digest = sha256Hex(serialized), contentId = `content-${digest}`;
+    const ref: ContentRef = { contentId, digest, mediaType: 'application/json', byteLength: utf8ByteLength(serialized) };
+    this.contents.set(contentId, { ref, value });
+    return { contentRef: { ...ref }, summary: 'Large event payload is available through its run-owned content reference.' };
+  }
+  /**
+   * 一步做完的记录太大时，从最大的一样开始换成引用，放得下就停。出口和小的数（比如现在有几条）照留，
+   * 记录还是“一步做完”的样子：画布要靠它认谁做完了、从哪个口出去。换完还放不下是 null。
+   */
+  private withoutLargeOutputs(payload: JsonValue): JsonValue | null {
+    if (!isObject(payload) || !isObject(payload.outputs)) return null;
+    const outputs = { ...payload.outputs };
+    for (const [name] of Object.entries(outputs).map(([name, value]) => [name, utf8ByteLength(JSON.stringify(value))] as const).sort((a, b) => b[1] - a[1])) {
+      outputs[name] = this.refer(outputs[name]!);
+      if (this.fits({ ...payload, outputs })) return { ...payload, outputs };
+    }
+    return null;
   }
 
   read(afterSeq: number): { events: DisplayEvent[]; nextSeq: number; gap: EventGap | null } {
