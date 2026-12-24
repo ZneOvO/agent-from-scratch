@@ -14,9 +14,9 @@ const level = getSessionLevel('session-control')!, pages: SessionPage[] = [], UR
 afterEach(async () => { for (const page of pages.splice(0)) await page.close(); });
 /** 一个会话 A。say 是她每次怎么答；at 是她第几次被叫到的时候，客人插一句或者排一件。 */
 async function open(solution: SolutionSpec, say: WireStep[], at: Record<number, { kind: 'supplement' | 'followUp'; text: string }> = {}) {
-  let calls = 0, page: SessionPage;
+  let calls = 0;
   const wire = sessionWire({ steps: say, beforeModel: async () => { const extra = at[++calls]; if (extra) await page.control.submit(extra.text, extra.kind); } });
-  page = await sessionPage({ wire, solution }); pages.push(page);
+  const page: SessionPage = await sessionPage({ wire, solution }); pages.push(page);
   const a = await page.control.create('A', 'mailing');
   const run = async (value = solution, text = '任务') => page.runTask(await page.configure(value), text, a.agentSessionId);
   return { page, wire, run, done: (round: number) => roundPractised(level, round, page.archive(a.agentSessionId), page.control.getSnapshot().archives), archive: () => page.archive(a.agentSessionId), archives: () => page.control.getSnapshot().archives };
