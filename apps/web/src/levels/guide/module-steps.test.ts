@@ -55,6 +55,15 @@ describe('“收成模块”“进到模块里”怎样算做到', () => {
     expect(newMarks([undefined], sight(collected), 'context', null)).toEqual([]);
     expect(newMarks(task, sight(collected, ['collected:context']), 'tools', null)).toEqual([]);
   });
+  it('进去过、人又在外面，就是出来了，不用看见他出来；没进去过的不算，进去就算的那种不记', () => {
+    const inside = ['collected:context', 'entered:context'];
+    expect(newMarks([collect, visit], sight(collected, inside), null, null)).toEqual(['left:context']);
+    expect(newMarks([collect, visit], sight(collected, inside), 'tools', null)).toEqual(['left:context']);
+    expect(newMarks([collect, visit], sight(collected, inside), 'context', null)).toEqual([]);
+    expect(newMarks([collect, visit], sight(collected, ['collected:context']), null, null)).toEqual([]);
+    expect(newMarks([visit], sight(collected, ['entered:tools']), null, null)).toEqual([]);
+    expect(newMarks([collect, enter], sight(collected, inside), null, null)).toEqual([]);
+  });
   it('只认自己记的那几样；从一步的 help 里挑得出模块的动作', () => {
     expect(['collected:context', 'entered:tools', 'left:compaction'].every(isModuleMark)).toBe(true);
     expect(['collected', 'entered:kitchen', 'seen:context', 'card-wires'].some(isModuleMark)).toBe(false);

@@ -764,7 +764,7 @@ function WorkbenchView(p: ViewProps) {
   const canvasKey = `${p.workspaceId}:${p.levelId}:${p.generation}`;
   const [inside, setInside] = useState<ModuleKind | null>(null);
   const sight = { groups: p.draft.editorState.groups ?? [], marks: guided?.progress.seen ?? [] };
-  useModuleMarks({ task: `${canvasKey}:${guideAt?.task ?? 0}`, steps: guided?.view.task.steps.map(step => moduleHelp(step.help)) ?? [], sight, inside, save: marks => { if (guided) saveGuide({ ...guided.progress, seen: [...guided.progress.seen ?? [], ...marks] }); } });
+  useModuleMarks({ task: `${p.workspaceId}:${p.levelId}:${guideAt?.task ?? 0}`, opened: p.generation, steps: guided?.view.task.steps.map(step => moduleHelp(step.help)) ?? [], sight, inside, save: marks => { if (guided) saveGuide({ ...guided.progress, seen: [...guided.progress.seen ?? [], ...marks] }); } });
   lookKind.current = guideStep?.look ? guideStep.help.does === 'open' ? guideStep.help.kind : guideStep.look.also ?? null : null;
   const employeeLine = number === 1 ? null : canvasReaction({
     level: number, formal: Boolean(task), running, modelCalls: started('llm.call'), toolStarted: started('tools.execute') > 0,

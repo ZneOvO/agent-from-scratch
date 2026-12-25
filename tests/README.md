@@ -1,6 +1,6 @@
 # tests/ 说明
 
-这里放跨模块的测试、端到端测试和共用夹具。各模块自己的单元测试在 `packages/*/tests`、`apps/web/tests` 和 `apps/web/src/**`。画出整个页面、照学习者一步一步点的，在 `apps/web/tests/modules-by-hand.test.tsx`（第三到第六关，四个模块都收、都进）和 `modules-by-hand-later.test.tsx`（第七到第九关），只接了一头就刷新、就换关的在 `modules-half-wires.test.tsx`，刚挪完卡就换关的在 `session-canvas-leave.test.tsx`，共用的动作在 `modules-walk.tsx`。两套引导叫他收成模块、进到模块里的，在 `module-guide-page.test.tsx`（第二到第四关）和 `module-guide-session-page.test.tsx`（第四到第五关）：各关还没换上新步骤，步骤由测试自备，自己动手、全点“帮我做这一步”各走一遍。用的是演示的回放，前几份里接线、收模块、进模块一步也不点“帮我做这一步”；第三到第六关还试了从上一关的完成页接着进，不刷新。
+这里放跨模块的测试、端到端测试和共用夹具。各模块自己的单元测试在 `packages/*/tests`、`apps/web/tests` 和 `apps/web/src/**`。画出整个页面、照学习者一步一步点的，在 `apps/web/tests/modules-by-hand.test.tsx`（第三到第六关，四个模块都收、都进）和 `modules-by-hand-later.test.tsx`（第七到第九关），只接了一头就刷新、就换关的在 `modules-half-wires.test.tsx`，刚挪完卡就换关的在 `session-canvas-leave.test.tsx`，共用的动作在 `modules-walk.tsx`。两套引导叫他收成模块、进到模块里的，在 `module-guide-page.test.tsx`（第二到第四关）和 `module-guide-session-page.test.tsx`（第四到第五关）：各关还没换上新步骤，步骤由测试自备，自己动手、全点“帮我做这一步”各走一遍。人还在模块里就刷新、就换关，浏览器存不进东西的，在 `module-guide-interrupted.test.tsx`（第三关、第五关）。用的是演示的回放，前几份里接线、收模块、进模块一步也不点“帮我做这一步”；第三到第六关还试了从上一关的完成页接着进，不刷新。
 
 ## 怎么跑
 

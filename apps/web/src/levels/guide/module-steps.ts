@@ -39,12 +39,15 @@ export function moduleGone(help: ModuleHelp, task: readonly (ModuleHelp | undefi
 /** 从一串步骤的 help 里挑出模块的那几条。别的都是 undefined。 */
 export const moduleHelp = (help: { readonly does: string } | undefined): ModuleHelp | undefined => help?.does === 'collect' || help?.does === 'enter' ? help as ModuleHelp : undefined;
 
-/** 现在该新记下哪几样：只记这个任务的步骤用得上的。inside 是现在在哪个模块里，was 是刚才在哪个里。 */
+/**
+ * 现在该新记下哪几样：只记这个任务的步骤用得上的。inside 是现在在哪个模块里，was 是刚才在哪个里。
+ * 进去过、现在又不在里面，就是出来了，不一定看得见他出来：在里面时刷新、换关，再打开时人已经在外面。没进去过的不算。
+ */
 export function newMarks(task: readonly (ModuleHelp | undefined)[], sight: ModuleSight, inside: ModuleKind | null, was: ModuleKind | null): ModuleMark[] {
   const marks = task.flatMap((help): ModuleMark[] => {
     if (!help) return [];
     if (help.does === 'collect') return moduleGroup(sight.groups, help.module) ? [`collected:${help.module}`] : [];
-    return [...(inside === help.module ? [`entered:${help.module}` as const] : []), ...(help.back && was === help.module && inside !== was ? [`entered:${help.module}` as const, `left:${help.module}` as const] : [])];
+    return [...(inside === help.module ? [`entered:${help.module}` as const] : []), ...(help.back && inside !== help.module && (was === help.module || marked(sight, `entered:${help.module}`)) ? [`entered:${help.module}` as const, `left:${help.module}` as const] : [])];
   });
   return [...new Set(marks)].filter(mark => !marked(sight, mark));
 }
