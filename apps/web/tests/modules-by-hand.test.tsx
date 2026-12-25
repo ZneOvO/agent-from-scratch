@@ -11,7 +11,7 @@ import { DemoApp, createDemoRuntime } from '../src/demo/start';
 import type { DemoRuntime } from '../src/demo/start';
 import { initializeCourseDraft } from '../src/levels/course';
 import { diskLibrary } from './demo-fixture';
-import { announce, browserDoubles, press } from './demo-walk';
+import { announce, browserDoubles, helpThrough, press } from './demo-walk';
 import { markStorySeen } from './story-seen';
 import { COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../src/levels/guide/component-intros';
 
@@ -108,4 +108,41 @@ it('从第三关的完成页进第四关：两个模块自己收、自己进去�
   expect(notice()).toContain('“工具执行”的“再转一圈”，里面还没接。'); expect(ringed()).toEqual(['module-tools：双击进去']);
   enter('tools'); expect(shown().sort()).toEqual(['module-tools:again', 'module-tools:enter', 'module-tools:toolRequests', got, use].sort()); expect(lit()).toEqual([`${got} 输出 next`, '输出块 再转一圈'].sort()); wire(`${got} 输出 next`, '输出块 再转一圈'); expect(bar()).not.toContain('还没接');
   await step('点“运行”，看她的回信'); back(); await press('运行'); await step('看看她第二次看到了什么');
+}, 200_000);
+
+/** 第四关点“帮我做这一步”走完，从完成页进第五关。 */
+async function throughFour() {
+  const each = async (text: string) => { await step(text); for (let i = 0; i < 12 && announce().includes(text); i++) { await press('帮我做这一步'); await new Promise(resolve => setTimeout(resolve, 100)); } };
+  await help('点“运行”，听听她怎么答', '找另一份资料写在哪'); await read('找另一份资料写在哪'); await help('看看她被叫了几次'); await read('她只被叫了一次'); await onward('导入', '下一个任务：看完再回');
+  await help('放上四样新组件', '把原来的消息交给循环历史', '让循环历史把消息递给她', '把新添的几条接到后面'); await each('把新添的两样加进去'); await help('删掉资料直通出口的线', '把她的回信放到出口', '让判断看她有没有工具请求');
+  await step('接执行线'); fireEvent.click(within(await screen.findByRole('dialog', { name: '数据线和执行线' })).getByRole('button', { name: '知道了' })); await each('接执行线'); await help('转回循环历史', '点“运行”，看她的回信', '看看她第二次看到了什么'); await read('后面多了两条'); await onward('任务 1', '下一个任务：查完再查');
+  await help('点“运行”，这回信里只有一个网址', '看看第二次请求的网址是哪来的'); await read('第二次请求的网址'); await onward('任务 2', '下一个任务：顺着查到底'); await help('点“运行”，和导入那次比一比', '收好信');
+  fireEvent.click(await within(await screen.findByRole('dialog', { name: '这一关通关了' })).findByRole('button', { name: '进入第五关' })); await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 30_000 });
+}
+/** 会话关：下一个任务；第一步的“先跑一次”点“帮我做这一步”，再翻到接线那一页。 */
+const task = async (title: string, first: string) => { await press(`下一个任务：${title}`); await waitFor(() => expect(announce()).not.toContain('这个任务做完了'), { timeout: 20_000 }); await helpThrough(first); fireEvent.click(screen.getByRole('tab', { name: /^接线/ })); await waitFor(() => expect(find('.session-wiring .canvas-node')).toBeTruthy()); };
+
+it('从第四关的完成页进第五关：“工具执行”多出一个“原始响应”，保存会话在里面拿、在里面接；回信那几样收成“答复处理”', async () => {
+  open('build-loop'); await throughFour(); await helpThrough();
+  // 任务 2：第五关起“工具执行”多一个“原始响应”。保存会话进去拿，直接算这个模块的；里外各接各的，两头都接上才算接好。
+  await task('记进登记簿', '资料取回来，先记一笔'); expect(card('module-tools').textContent).toContain('原始响应');
+  const id = (kind: string) => shown().find(item => item.startsWith(kind))!, branch = id('branch-tools'), history = id('history-loop');
+  enter('tools'); expect(bar()).toContain('第五关›工具执行'); const got = id('round-append'), save = await take('session.save');
+  wire(`${got} 输出 next`, `${save} 输入 enter`); wire(`${save} 输出 next`, '输出块 再转一圈'); wire('tool 输出 results', `${save} 输入 results`); wire('输入块 原始响应', `${save} 输入 response`);
+  // 里面接好了，外面还没接：说清差哪一头，步骤也不打勾。回到外面接上，才算做到。
+  expect(bar()).toContain('“工具执行”的“原始响应”，外面还没接。'); back(); expect(card('module-tools').textContent).toContain('“原始响应”外面还没接'); expect(announce()).toContain('资料取回来，先记一笔');
+  wire('call 输出 response', '工具执行 输入 原始响应'); expect(card('module-tools').textContent).not.toContain('还没接');
+  await step('回信寄出去之前，也记一笔'); const answer = await take('session.save'); wire(`${branch} 输出 false`, `${answer} 输入 enter`); wire(`${answer} 输出 next`, 'output 输入 enter'); wire('call 输出 response', `${answer} 输入 response`);
+  await step('再在 A 上跑一次，看看登记簿'); await helpThrough();
+  // 任务 3：载入会话在“上下文组装”里面拿、里面接。
+  await task('接着上次办', '把登记簿里的对话递给她'); enter('context'); const load = await take('session.load'); wire(`${load} 输出 history`, 'compose 输入 history'); await step('再在 A 上跑一次，和刚才比一比'); await helpThrough();
+  // 任务 4：取资料那条路在“工具执行”里接；回信那条路在外面接好三样，收成“答复处理”。
+  await task('客人补一句', '资料记好以后，看看客人有没有补一句'); enter('tools'); const read = await take('session.readSupplements'), more = await take('round.append');
+  wire(`${save} 输出 next`, `${read} 输入 enter`); wire(`${read} 输出 take`, `${more} 输入 enter`); wire(`${read} 输出 supplements`, `${more} 输入 content`); wire(`${more} 输出 next`, '输出块 再转一圈'); wire(`${read} 输出 empty`, '输出块 再转一圈');
+  back(); await step('回信记好以后，也看一眼'); const look = await take('session.readSupplements'), add = await take('round.append');
+  wire(`${answer} 输出 next`, `${look} 输入 enter`); wire(`${look} 输出 take`, `${add} 输入 enter`); wire(`${look} 输出 supplements`, `${add} 输入 content`); collect(answer, look, add); expect(notice()).toContain('已收成“答复处理”，里面有 3 样');
+  // 先接外面，再进去接里面：“进入”和“原始响应”早就通着，另外两个口说清还没接。
+  wire('答复处理 输出 再转一圈', `${history} 输入 repeat`); wire('答复处理 输出 办完', 'output 输入 enter'); expect(card('module-answer').textContent).toContain('“再转一圈”里面还没接，还有 1 个口');
+  enter('answer'); expect(shown().sort()).toEqual(['module-answer:again', 'module-answer:done', 'module-answer:enter', 'module-answer:response', add, answer, look].sort()); wire(`${add} 输出 next`, '输出块 再转一圈'); wire(`${look} 输出 empty`, '输出块 办完'); expect(bar()).not.toContain('没接');
+  await step('再在 A 上跑一次，再补一句'); await helpThrough(); expect(announce()).toContain('这个任务做完了');
 }, 200_000);
