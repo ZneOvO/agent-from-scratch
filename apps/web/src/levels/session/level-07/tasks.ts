@@ -57,7 +57,7 @@ export const levelSevenGuide: SessionGuidedLevel = {
       learned: '不递目录，她不知道有手册。目录只放名称和用途，省地方，她靠它挑。',
       steps: [
         { id: 'add', text: '到“Skill”，预览两份示例，都加入可用列表', hint: '', go: 'skills', help: { does: 'skills' }, done: now => (now.skills ?? 0) >= 2 },
-        wire('list', 'wire', '把目录递给她，和系统提示放在一起', '', '“Skill 清单”夹在系统提示和消息组装中间：先接上系统提示，再交给消息组装。原来那根线直接拖过去换。'),
+        wire('list', 'wire', '把目录递给她，和系统提示放在一起', '进到“上下文组装”里，拿一张“Skill 清单”，放在系统提示和消息组装中间。', '这几样都在“上下文组装”里面。原来系统提示直接接着消息组装。拆开那根线，换成两根：系统提示先到“Skill 清单”，再到消息组装。'),
         { id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '这封信只问她有哪些 Skill、该用哪一份，先不动手写。', go: 'sessions', help: { does: 'run', fresh: true, letter: SKILLS_INPUTS.list }, trouble: '她说没有 Skill？到“Skill”看两份示例加进可用列表没有，再新建一个会话跑一次。', done: now => practisedByAll(now, 1) },
         { id: 'context', text: '看“上下文”里的“Skill 清单”，找找有没有正文', hint: '', go: 'sessions', look: 'context', bubble: { at: 'skillList', title: '清单里只有两样', lines: ['每份手册一行：叫什么，什么时候用。', '点开看看，没有正文。'] } },
       ],

@@ -29,7 +29,7 @@ const listed = (archive: SessionArchive) => completed(archive).some(report => mo
 export function nextStep(progress: SessionProgress): string | null {
   const { round, archive, solution } = progress; if (!archive) return null;
   if (round === 1) {
-    if (solution && !systemSteps(solution.agents[0]!.flow).list) return '到“Skill”加两份示例，再到“接线”把目录递给她，和系统提示放在一起。';
+    if (solution && !systemSteps(solution.agents[0]!.flow).list) return '到“Skill”加两份示例，再到“接线”，进到“上下文组装”里，把目录递给她，和系统提示放在一起。';
     return listed(archive) ? '看“上下文”里的清单，找找有没有正文。' : '到“会话”，用示例文字运行一次。';
   }
   if (round === 2) {
