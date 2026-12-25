@@ -33,7 +33,7 @@ const sized = () => { vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mock
 /** 第四关点“帮我做这一步”走完，从完成页进第五关，做完任务 1。模块介绍都当没看过。 */
 async function intoFive() {
   open('build-loop'); sized(); localStorage.removeItem(MODULES_MET_KEY); await through('导入 完成'); await onward('导入', '下一个任务：看完再回'); await through('接执行线'); await met('数据线和执行线');
-  await through('任务 1 完成'); await onward('任务 1', '下一个任务：查完再查'); await through('任务 2 完成'); await onward('任务 2', '下一个任务：顺着查到底'); await through('收好信'); await help('收好信');
+  await through('任务 1 完成'); await onward('任务 1', '下一个任务：查完再查'); await through('任务 2 完成'); await onward('任务 2', '下一个任务：顺着查到底'); await help('把 Tool Use 和它后面那张收成一个模块'); await met('工具执行'); await through('收好信'); await help('收好信');
   // 正在存的时候整页都点不动：等目录里第五关点得动了再点。
   const over = await screen.findByRole('dialog', { name: '这一关通关了' }, { timeout: 20_000 }); await waitFor(() => expect(document.querySelectorAll<HTMLButtonElement>('.course-level')[4]!.disabled).toBe(false), { timeout: 20_000 }); fireEvent.click(within(over).getByRole('button', { name: '进入第五关' })); await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 30_000 });
   await waitFor(() => expect(announce()).not.toBe(''), { timeout: 30_000 }); await through();
