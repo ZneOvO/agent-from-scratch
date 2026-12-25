@@ -139,7 +139,7 @@ it('第二关写登记单：跑完先看她自己写的，再写格式', () => {
   expect([step({}), step({ tried: ['form'] }), step({ tried: ['form'], seen: ['form'] }), step({ tried: ['form'], seen: ['form'], system: 'destination timesPerWeek lettersPerTime reminders' })]).toEqual(['try-form', 'read-form', 'format', 'run']);
 });
 it('随手查和申请 key 的说明写的是正在用的那家', () => {
-  expect(lookupEntries('DeepSeek').map(item => item.title)).toEqual(['申请 API key', 'API 文档在哪看', '电话打不通怎么办', '花多少钱', '信很短，怎么算几十个 token', '换别家模型', '记住连接和凭据文件', '画布怎么用', '只给数据的组件', '执行线']);
+  expect(lookupEntries('DeepSeek').map(item => item.title)).toEqual(['申请 API key', 'API 文档在哪看', '电话打不通怎么办', '花多少钱', '信很短，怎么算几十个 token', '换别家模型', '记住连接和凭据文件', '画布怎么用', '只给数据的组件', '执行线', '什么是模块']);
   expect(lookupEntries('DeepSeek', 'compose-messages').map(item => item.title).slice(-2)).toEqual(['消息的角色', '上下文是什么']);
   expect(keyHelp('DeepSeek')).toContain('platform.deepseek.com'); expect(keyHelp('Kimi')).toMatch(/^到 Kimi 的开放平台登录/); expect(keyHelp('Kimi')).not.toContain('deepseek');
 });

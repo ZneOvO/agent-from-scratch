@@ -366,7 +366,7 @@ it('组是一个文件夹：收起时标题栏写名字和几样，下面一排�
   value.graph.edges = [{ id: 'a', kind: 'data', from: { nodeId: 'badge', port: 'text' }, to: { nodeId: 'compose', port: 'system' } }, { id: 'b', kind: 'data', from: { nodeId: 'input', port: 'text' }, to: { nodeId: 'compose', port: 'currentInput' } }, { id: 'c', kind: 'data', from: { nodeId: 'compose', port: 'messages' }, to: { nodeId: 'call', port: 'messages' } }];
   value.editorState = { ...value.editorState, displayNames: { badge: '工牌' }, groups: [{ id: 'g1', name: '上下文组装', nodeIds: ['input', 'badge', 'compose'], collapsed: true }] };
   const component = () => <TeachingCanvas {...value} documentKey="folder" level={3} onChange={next => { value = next; }} />, view = render(component()), card = view.container.querySelector<HTMLElement>('.canvas-group-card')!;
-  expect(card.querySelector('.canvas-group-title')?.textContent).toBe('上下文组装3 样'); expect([...card.querySelectorAll('.canvas-group-icons > span')].map(icon => [icon.getAttribute('title'), icon.className])).toEqual([['本轮用户消息', 'tone-data'], ['工牌', 'tone-control'], ['消息组装', 'tone-data']]);
+  expect(card.querySelector('.canvas-folder-title')?.textContent).toBe('上下文组装3 样'); expect([...card.querySelectorAll('.canvas-folder-icons > span')].map(icon => [icon.getAttribute('title'), icon.className])).toEqual([['本轮用户消息', 'tone-data'], ['工牌', 'tone-control'], ['消息组装', 'tone-data']]);
   expect([...card.querySelectorAll('.canvas-group-port')].map(port => [port.querySelector('small')?.textContent, port.lastChild?.textContent])).toEqual([['消息组装', '消息列表']]);
   // 画布组件库给 group、input、output、default 这几个类型名配了黑边和内边距，我们的卡片不能叫这些名字。
   for (const node of view.container.querySelectorAll('.react-flow__node')) expect(node.className).not.toMatch(/react-flow__node-(group|input|output|default)(\s|$)/);
@@ -377,7 +377,7 @@ it('组是一个文件夹：收起时标题栏写名字和几样，下面一排�
 it('组里装得多，图标只画前几个，后面写还有几样', () => {
   const value = referenceDocument(); value.editorState.groups = [{ id: 'g1', name: '很多', nodeIds: value.graph.nodes.slice(0, 9).map(node => node.id), collapsed: true }];
   const view = render(<TeachingCanvas {...value} documentKey="many" level={4} onChange={() => {}} />);
-  expect(view.container.querySelectorAll('.canvas-group-icons > span')).toHaveLength(6); expect(view.container.querySelector('.canvas-group-icons > em')?.textContent).toBe('+3');
+  expect(view.container.querySelectorAll('.canvas-folder-icons > span')).toHaveLength(6); expect(view.container.querySelector('.canvas-folder-icons > em')?.textContent).toBe('+3');
 });
 it('收着的组展开时，旁边的让开；收起就放回原处；中间自己挪过的不动；撤销一步还原；拆开也让', () => {
   let value: CanvasDocument = levelOneRow();
@@ -504,8 +504,8 @@ it('执行中一个接一个放，每个做事的组件至少 0.3 秒；结果�
   const lit = () => [...view.container.querySelectorAll<HTMLElement>('.canvas-node.role-act[data-state=running], .canvas-group-card[data-acting=true]')].map(node => node.dataset.nodeId ?? node.dataset.groupId);
   view.rerender(component(runtimeOf(['call', 'output'], 'completed'))); expect(lit()).toEqual(['call']);
   settle(() => { vi.advanceTimersByTime(TURN_MS - 10); }); expect(lit()).toEqual(['call']); settle(() => { vi.advanceTimersByTime(20); }); expect(lit()).toEqual(['g1']);
-  expect(view.container.querySelector('.canvas-group-foot')?.textContent).toBe('实际输出 执行中'); expect(view.container.querySelector('.canvas-group-icons > [data-acting=true]')?.getAttribute('title')).toBe('实际输出');
-  settle(() => { vi.advanceTimersByTime(TURN_MS + 10); }); expect(lit()).toEqual([]); expect(view.container.querySelector<HTMLElement>('.canvas-node[data-node-id="call"]')!.dataset.state).toBe('completed'); expect(view.container.querySelector('.canvas-group-foot')?.textContent).toBe('双击展开');
+  expect(view.container.querySelector('.canvas-folder-foot')?.textContent).toBe('实际输出 执行中'); expect(view.container.querySelector('.canvas-folder-icons > [data-acting=true]')?.getAttribute('title')).toBe('实际输出');
+  settle(() => { vi.advanceTimersByTime(TURN_MS + 10); }); expect(lit()).toEqual([]); expect(view.container.querySelector<HTMLElement>('.canvas-node[data-node-id="call"]')!.dataset.state).toBe('completed'); expect(view.container.querySelector('.canvas-folder-foot')?.textContent).toBe('双击展开');
 });
 it('点“停止”和出错马上反映，不等动效；打开“减少动态效果”也看得出轮到谁', () => {
   vi.useFakeTimers(); const value = levelOneRow(), component = (runtime?: RuntimeProjection) => <TeachingCanvas {...value} documentKey="stop" level={1} {...(runtime ? { runtime } : {})} onChange={() => {}} />, state = (view: ReturnType<typeof render>, id: string) => view.container.querySelector<HTMLElement>(`.canvas-node[data-node-id="${id}"]`)!.dataset.state;

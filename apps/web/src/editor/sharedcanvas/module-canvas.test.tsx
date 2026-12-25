@@ -15,6 +15,7 @@ import { wiredTo } from '../session-canvas/harness/fixture';
 import { TeachingCanvas } from './TeachingCanvas';
 import type { CanvasTransactionHandle, TeachingCanvasProps } from './TeachingCanvas';
 import { projectNodes } from './geometry';
+import { componentTitle } from './visual-model';
 import { arrangeCanvas } from './layout';
 import { moduleScene } from './module-display';
 import { routeCanvas } from './routing';
@@ -61,40 +62,16 @@ function show(start: CanvasDocument, props: Partial<TeachingCanvasProps> = {}) {
 const plain = (graph: CanvasGraph) => [...graph.edges].map(({ from, to }) => `${from.nodeId}.${from.port} → ${to.nodeId}.${to.port}`).sort();
 const kindOf = (graph: CanvasGraph, kind: string) => graph.nodes.find(node => node.kind === kind)!.id;
 
-it('外面：模块画成一张带颜色的卡，写着有几样、管什么；口用自己的名字，去同一个地方的几根线画成一根', () => {
+it('外面：四个模块一种样子，写着名字、有几样，一排里面那几样的小图标；它管什么，停上去才显示；口用自己的名字，去同一个地方的几根线画成一根', () => {
   const page = show(gathered(nine()), { level: 5 });
-  expect(page.all('.canvas-module-card').map(card => [card.dataset.module, card.dataset.tone, card.querySelector('.canvas-module-title')!.textContent, card.querySelector('.canvas-module-line')!.textContent, card.querySelector('.canvas-module-foot')!.textContent])).toMatchInlineSnapshot(`
-    [
-      [
-        "context",
-        "blue",
-        "上下文组装7 样",
-        "把发给模型的消息备齐",
-        "双击进去看",
-      ],
-      [
-        "tools",
-        "orange",
-        "工具执行6 样",
-        "执行工具，把结果带回来",
-        "双击进去看",
-      ],
-      [
-        "answer",
-        "green",
-        "答复处理4 样",
-        "存下答复，看补充和排队的",
-        "双击进去看",
-      ],
-      [
-        "compaction",
-        "purple",
-        "上下文压缩4 样",
-        "快放不下时，把旧的写成摘要",
-        "双击进去看",
-      ],
-    ]
-  `);
+  const cards = page.all('.canvas-module-card'), names = (id: string) => componentTitle(page.graph().nodes.find(node => node.id === id)!.kind);
+  expect(cards.map(card => [card.querySelector('.canvas-folder-title')!.textContent, card.querySelector<HTMLElement>('.canvas-folder')!.title, card.querySelector('.canvas-folder-foot')!.textContent])).toEqual([
+    ['上下文组装7 样', '把发给模型的消息备齐。双击进去，看看里面的组件', '双击进去看'], ['工具执行6 样', '执行工具，把结果带回来。双击进去，看看里面的组件', '双击进去看'],
+    ['答复处理4 样', '存下答复，看补充和排队的。双击进去，看看里面的组件', '双击进去看'], ['上下文压缩4 样', '快放不下时，把旧的写成摘要。双击进去，看看里面的组件', '双击进去看'],
+  ]);
+  // 一样一个图标，停上去是它的名字；四张卡都不带模块自己的颜色，那句说明也不写在卡上。
+  expect(cards.map(card => [...card.querySelectorAll('.canvas-folder-icons > span')].map(icon => icon.getAttribute('title')))).toEqual(cards.map(card => page.groups().find(group => group.module === card.dataset.module)!.nodeIds.map(names)));
+  for (const card of cards) { expect(card.dataset.tone).toBeUndefined(); expect(card.textContent).not.toMatch(/备齐|带回来|存下答复|放不下/u); expect(card.querySelectorAll('.canvas-port-label small')).toHaveLength(0); }
   expect(['context', 'tools', 'answer', 'compaction'].map(kind => page.ports(`module-${kind}`))).toMatchInlineSnapshot(`
     [
       [
@@ -124,6 +101,11 @@ it('外面：模块画成一张带颜色的卡，写着有几样、管什么；�
   expect(outside.length).toBeLessThan(crossing.length); expect(new Set(outside.map(wire => `${wire.from.nodeId}.${wire.from.port}→${wire.to.nodeId}.${wire.to.port}`)).size).toBe(outside.length);
   expect(page.ids().filter(id => groups.some(group => group.nodeIds.includes(id)))).toEqual([]);
 });
+it('里面超过七样，图标画六个，末尾写还有几样；往里添一张，卡不变宽', () => {
+  const start = gathered(nine()), wide = show(start, { level: 5 }), width = (page: typeof wide) => page.one('.canvas-module-card[data-module="context"]')!.style.width, seven = width(wide), icons = (page: typeof wide) => [page.all('.canvas-module-card[data-module="context"] .canvas-folder-icons > span').length, page.one('.canvas-module-card[data-module="context"] .canvas-folder-icons > em')?.textContent]; expect(icons(wide)).toEqual([7, undefined]); cleanup();
+  const extra = ['more-1', 'more-2'].map(id => ({ id, kind: 'system.prompt', version: '2.0.0' as const, config: { text: '' } })), graph = { ...start.graph, nodes: [...start.graph.nodes, ...extra] }, page = show({ ...start, graph, editorState: { ...start.editorState, groups: start.editorState.groups!.map(group => group.module === 'context' ? { ...group, nodeIds: [...group.nodeIds, ...extra.map(node => node.id)] } : group) } }, { level: 5 });
+  expect(icons(page)).toEqual([6, '+3']); expect(page.one('.canvas-module-card[data-module="context"] .canvas-folder-title')!.textContent).toBe('上下文组装9 样'); expect(width(page)).toBe(seven);
+});
 it('双击进去：只看得到里面那几张和输入块、输出块；左上角写着在哪，点“回到上一层”出来；进出都不改方案，也不能一步步撤销', () => {
   const page = show(gathered(four())), before = page.graph(), members = page.groups().find(group => group.module === 'tools')!.nodeIds, asked = page.view.getByRole('button', { name: '撤销' });
   page.enter('tools');
@@ -149,7 +131,7 @@ it('选中几样，点“收成模块”：认出是哪一个，变成带颜色�
 it('里外各接各的：外面删掉一根，里面还在，写着“外面还没接”；接回来就通了，方案和原来一样', () => {
   const page = show(gathered(four())), before = plain(page.graph()), use = kindOf(page.graph(), 'tools.execute'), outer = moduleWires({ graph: page.graph(), groups: page.groups() }).wires.find(wire => !wire.inside && wire.to.port === 'toolRequests' && wire.to.nodeId === 'module-tools')!;
   page.clickWire(outer.id); expect(page.graph().edges).toHaveLength(before.length); page.key('Delete');
-  expect(plain(page.graph())).toEqual(before.filter(line => !line.endsWith(`→ ${use}.toolRequests`))); const foot = () => page.one('.canvas-module-card[data-module="tools"] .canvas-module-foot')!.textContent;
+  expect(plain(page.graph())).toEqual(before.filter(line => !line.endsWith(`→ ${use}.toolRequests`))); const foot = () => page.one('.canvas-module-card[data-module="tools"] .canvas-folder-foot')!.textContent;
   expect(foot()).toBe('“工具请求”外面还没接'); expect(page.one('.canvas-module-card[data-module="tools"] .canvas-port[data-missing="outside"]')!.textContent).toBe('工具请求');
   page.enter('tools'); expect(page.one('.canvas-module-half')!.textContent).toBe('“工具执行”的“工具请求”，外面还没接。'); expect(page.one('.canvas-module-block[data-half="outside"]')!.textContent).toContain('工具请求'); page.back();
   const call = kindOf(page.graph(), 'llm.call'); page.wire(`${call} 输出 toolRequests`, '工具执行 输入 工具请求');
@@ -159,7 +141,7 @@ it('里面删掉一根，外面还在，写着“里面还没用上”；从输�
   const page = show(gathered(four())), before = plain(page.graph()), use = kindOf(page.graph(), 'tools.execute');
   page.enter('tools'); const inner = moduleWires({ graph: page.graph(), groups: page.groups() }).wires.find(wire => wire.inside === 'tools' && wire.from.port === 'toolRequests')!;
   page.clickWire(inner.id); page.key('Delete'); expect(plain(page.graph())).toEqual(before.filter(line => !line.endsWith(`→ ${use}.toolRequests`)));
-  expect(page.one('.canvas-module-half')!.textContent).toBe('“工具执行”的“工具请求”，里面还没用上。'); page.back(); expect(page.one('.canvas-module-card[data-module="tools"] .canvas-module-foot')!.textContent).toBe('“工具请求”里面还没用上'); page.enter('tools');
+  expect(page.one('.canvas-module-half')!.textContent).toBe('“工具执行”的“工具请求”，里面还没用上。'); page.back(); expect(page.one('.canvas-module-card[data-module="tools"] .canvas-folder-foot')!.textContent).toBe('“工具请求”里面还没用上'); page.enter('tools');
   page.wire('输入块 工具请求', `${use} 输入 toolRequests`); expect(plain(page.graph())).toEqual(before); expect(page.one('.canvas-module-half')).toBeNull();
 });
 it('在里面从组件箱拿的，直接算这个模块的；能删卡、整理、撤销；输入块、输出块删不掉', () => {
@@ -173,7 +155,7 @@ it('在里面从组件箱拿的，直接算这个模块的；能删卡、整理�
 });
 it('模块的名字是固定的：卡上、里面都没有改名，双击名字是进去；以前的组照样能改', () => {
   const page = show(gathered(four())); fireEvent.click(page.node('module-tools')!); expect(page.view.container.innerHTML).not.toMatch(/改名|重命名/);
-  fireEvent.doubleClick(page.one('.canvas-module-card[data-module="tools"] .canvas-module-title strong')!); expect(page.handle.current!.currentModule()).toBe('tools'); expect(page.view.container.innerHTML).not.toMatch(/改名|重命名/); expect(page.groups().map(group => group.name).sort()).toEqual(['上下文组装', '工具执行']);
+  fireEvent.doubleClick(page.one('.canvas-module-card[data-module="tools"] .canvas-folder-title strong')!); expect(page.handle.current!.currentModule()).toBe('tools'); expect(page.view.container.innerHTML).not.toMatch(/改名|重命名/); expect(page.groups().map(group => group.name).sort()).toEqual(['上下文组装', '工具执行']);
   cleanup(); const old = show(documentOf(four(), [{ id: 'group-1', name: '我的一组', nodeIds: ['tool', 'got'], collapsed: true }])); expect(old.view.container.innerHTML).toMatch(/改名|重命名/);
 });
 
@@ -223,7 +205,9 @@ it('说好的第三样：commit 里带来的组照样存下；对不上的半段
 it('里面哪张在跑，模块卡跟着亮；里面有一张标红，模块卡写“需检查”，点一下进到那张', () => {
   const page = show(gathered(four())), node = (state: string) => ({ state, attempts: 1 });
   page.update({ decorationVisible: true, runtime: { nodes: { tool: node('running') }, steps: [], dataEdges: [], controlEdges: [], edgeSteps: {}, status: 'running', source: 'live', roundCount: 0 } as unknown as NonNullable<TeachingCanvasProps['runtime']> });
-  expect(page.one('.canvas-module-card[data-module="tools"]')!.dataset.acting).toBe('true'); expect(page.one('.canvas-module-card[data-module="tools"] .canvas-module-foot')!.textContent).toBe('Tool Use 执行中'); expect(page.one('.canvas-module-card[data-module="context"]')!.dataset.acting).toBe('false');
+  expect(page.one('.canvas-module-card[data-module="tools"]')!.dataset.acting).toBe('true'); expect(page.one('.canvas-module-card[data-module="tools"] .canvas-folder-foot')!.textContent).toBe('Tool Use 执行中'); expect(page.one('.canvas-module-card[data-module="context"]')!.dataset.acting).toBe('false');
+  // 在跑的那张，小图标也圈一下。同一种有好几张的，只圈正在跑的那张。
+  const ringed = () => page.all('.canvas-module-card .canvas-folder-icons > [data-acting=true]').map(icon => icon.title); expect(ringed()).toEqual(['Tool Use']);
   const issue = { code: 'MISSING', source: 'solution' as const, severity: 'error' as const, path: [], retryable: false, nodeId: 'got', message: '没有接内容' };
   page.update({ runtime: undefined, diagnostics: [issue] } as unknown as Partial<TeachingCanvasProps>); expect(page.all('.canvas-module-failing').map(button => button.textContent)).toEqual(['需检查']);
   fireEvent.click(page.one('.canvas-module-failing')!); expect(page.handle.current!.currentModule()).toBe('tools'); expect(page.doc().editorState.selectedNodeIds).toEqual(['got']); expect(page.one('.canvas-node[data-node-id="got"]')!.textContent).toContain('需检查');
@@ -236,7 +220,7 @@ it('没有口给它走的线：外面照样画出来，点得中、删得掉', (
 it('只接了一头的线：撤销、重做、重开画布都还在，方案里一直没有它', () => {
   const page = show(gathered(four())); page.enter('tools'); const inner = moduleWires({ graph: page.graph(), groups: page.groups() }).wires.find(wire => wire.inside === 'tools' && wire.from.port === 'toolRequests')!; page.clickWire(inner.id); page.key('Delete');
   const left = page.doc(), cut = plain(four()).filter(line => !line.endsWith('→ tool.toolRequests')); expect(plain(left.graph)).toEqual(cut); page.press('撤销'); expect(plain(page.graph())).toEqual(plain(four())); page.press('重做'); expect(page.doc().editorState.groups).toEqual(left.editorState.groups); page.view.unmount();
-  const again = show(JSON.parse(JSON.stringify(left)) as CanvasDocument); expect(again.one('.canvas-module-card[data-module="tools"] .canvas-module-foot')!.textContent).toBe('“工具请求”里面还没用上'); again.enter('tools'); again.wire('输入块 工具请求', 'tool 输入 toolRequests'); expect(plain(again.graph())).toEqual(plain(four()));
+  const again = show(JSON.parse(JSON.stringify(left)) as CanvasDocument); expect(again.one('.canvas-module-card[data-module="tools"] .canvas-folder-foot')!.textContent).toBe('“工具请求”里面还没用上'); again.enter('tools'); again.wire('输入块 工具请求', 'tool 输入 toolRequests'); expect(plain(again.graph())).toEqual(plain(four()));
 });
 it('引导说要接的两张卡，一张在模块里：在外面先圈出那张模块卡，进去以后亮输入块；这一段接好了，外面那段在外面亮', () => {
   const page = show(gathered(four())), lit = () => page.all('.canvas-port[data-hinted=true]').map(port => [...port.querySelectorAll('[aria-label]')].map(item => item.getAttribute('aria-label')!).find(name => /输[入出]/.test(name))).sort(), hint = { from: { kind: 'llm.call', port: 'toolRequests' }, to: { kind: 'tools.execute', port: 'toolRequests' } };
@@ -246,9 +230,34 @@ it('引导说要接的两张卡，一张在模块里：在外面先圈出那张�
   page.back(); const outer = moduleWires({ graph: page.graph(), groups: page.groups() }).wires.find(wire => !wire.inside && wire.to.nodeId === 'module-tools' && wire.to.port === 'toolRequests')!; page.clickWire(outer.id); page.key('Delete'); expect(lit()).toEqual(['call 输出 toolRequests', '工具执行 输入 工具请求']);
   page.enter('tools'); expect(lit()).toEqual([]); expect(page.one('.canvas-module-back')!.dataset.spot).toBeTruthy();
 });
+it('要接的卡拿在了外面，没有口可走：圈住它，下面挂“收进‘上下文组装’”，不催他进模块；收进去再进去接，自始至终没有“没有口可走”', () => {
+  const page = show(gathered(demoGraph('compose-messages')), { level: 3, hintWire: { from: { kind: 'system.prompt', port: 'text' }, to: { kind: 'messages.build', port: 'system' } } }), compose = kindOf(page.graph(), 'messages.build'), system = kindOf(page.graph(), 'system.prompt');
+  page.enter('context'); fireEvent.click(page.one(`.canvas-node[data-node-id="${compose}"] .canvas-node-delete`)!); page.back(); fireEvent.click(page.one('[data-add="messages.build"]')!);
+  const mine = page.graph().nodes.at(-1)!.id, button = () => page.node(mine)?.querySelector<HTMLElement>('.canvas-join'); expect(page.node(mine)!.className).toContain('spotlight'); expect(button()!.textContent).toBe('收进“上下文组装”'); expect(button()!.dataset.asked).toBe('true'); expect(page.node('module-context')!.className).not.toContain('spotlight');
+  // 人在里面：叫他出来，说的是接下来在外面，不说这根线在外面接。
+  page.enter('context'); expect(page.one('.canvas-module-bar')!.textContent).toContain('接下来在外面，先回到上一层'); page.back();
+  fireEvent.click(button()!); expect(page.groups().find(group => group.module === 'context')!.nodeIds).toContain(mine); expect(page.notice()).toContain('已收进“上下文组装”');
+  // 收东西的摆在里面最右边，线从左往右接。
+  const { positions } = page.doc().editorState; for (const id of page.groups().find(group => group.module === 'context')!.nodeIds.filter(id => id !== mine)) expect(positions[mine]!.x).toBeGreaterThan(positions[id]!.x);
+  expect(page.node('module-context')!.textContent).toContain('双击进去'); page.enter('context');
+  page.wire(`${system} 输出 text`, `${mine} 输入 system`); expect(page.graph().edges.at(-1)).toMatchObject({ from: { nodeId: system }, to: { nodeId: mine, port: 'system' } }); page.back(); expect(page.ports('module-context')).toEqual(['消息列表']);
+});
+it('该放外面的拿在了模块里：不叫他进进出出，圈住它，挂“拿到外面”；拿出来不压着别的卡，模块卡不动，能撤销', () => {
+  const page = show(gathered(demoGraph('compose-messages')), { level: 3, hintWire: { from: { kind: 'tools.define', port: 'tools' }, to: { kind: 'llm.call', port: 'tools' } } }), at = () => page.node('module-context')!.style.transform, was = at();
+  page.enter('context'); fireEvent.click(page.one('[data-add="tools.define"]')!); const mine = page.graph().nodes.at(-1)!.id, button = () => page.node(mine)!.querySelector<HTMLElement>('.canvas-join'); expect(page.one('.canvas-module-back')!.dataset.spot).toBe('false'); expect(button()!.textContent).toBe('拿到外面');
+  page.back(); expect(page.node('module-context')!.textContent).toContain('双击进去'); page.enter('context'); fireEvent.click(button()!); expect(page.node(mine)).toBeNull(); expect(page.notice()).toBe('“工具定义”已经拿到外面了。可以撤销。'); page.back(); expect(page.node(mine)).toBeTruthy(); expect(at()).toBe(was);
+  expect(page.one('.canvas-port[data-hinted=true]')).toBeTruthy(); page.wire(`${mine} 输出 tools`, 'call 输入 tools'); expect(page.ports('module-context')).toEqual(['消息列表']);
+  page.press('撤销'); page.press('撤销'); expect(page.groups().find(group => group.module === 'context')!.nodeIds).toContain(mine);
+});
+it('替他接跨着两层的线：没有口可走的，先把放错一层的那张挪过去，一步撤销', () => {
+  const page = show(gathered(demoGraph('compose-messages')), { level: 3 }), compose = kindOf(page.graph(), 'messages.build'), system = kindOf(page.graph(), 'system.prompt'), context = () => page.groups().find(group => group.module === 'context')!.nodeIds;
+  page.enter('context'); fireEvent.click(page.one(`.canvas-node[data-node-id="${compose}"] .canvas-node-delete`)!); fireEvent.click(page.one('[data-add="tools.define"]')!); const form = page.graph().nodes.at(-1)!.id; page.back(); fireEvent.click(page.one('[data-add="messages.build"]')!); const mine = page.graph().nodes.at(-1)!.id, connect = (from: string, port: string, to: string, into: string) => act(() => page.handle.current!.connect({ nodeId: from, port }, { nodeId: to, port: into }));
+  connect(system, 'text', mine, 'system'); expect(context()).toContain(mine); expect(page.ports('module-context')).toEqual(['消息列表']); connect(form, 'tools', 'call', 'tools'); expect(context()).not.toContain(form); expect(page.ports('module-context')).toEqual(['消息列表']);
+  page.press('撤销'); expect(context()).toContain(form); expect(page.graph().edges.some(edge => edge.from.nodeId === form)).toBe(false); page.press('撤销'); expect(context()).not.toContain(mine);
+});
 it('引导圈一张卡：它在模块里，外面就圈模块卡；人在别处，圈“回到上一层”；直接圈模块卡也行；“收成模块”按钮旁边能写一句', () => {
   const page = show(gathered(four())); page.update({ spotlight: { nodeId: 'got', label: '点开看这张' } }); expect(page.one('.react-flow__node[data-id="module-tools"]')!.textContent).toContain('要看的组件在这个模块里，先双击进去');
-  page.enter('tools'); expect(page.node('got')!.textContent).toContain('点开看这张'); page.back(); page.enter('context'); expect(page.one('.canvas-module-bar')!.textContent).toContain('要看的在外面，先回到上一层'); page.back();
+  page.enter('tools'); expect(page.node('got')!.textContent).toContain('点开看这张'); page.back(); page.enter('context'); expect(page.one('.canvas-module-bar')!.textContent).toContain('接下来在外面，先回到上一层'); page.back();
   page.update({ spotlight: { nodeId: 'module-context', label: '双击它进去' } }); expect(page.node('module-context')!.textContent).toContain('双击它进去');
   page.update({ spotlight: undefined, moduleHint: { label: '选好了，点这里' } } as unknown as Partial<TeachingCanvasProps>); expect(page.view.container.textContent).toContain('选好了，点这里');
 });

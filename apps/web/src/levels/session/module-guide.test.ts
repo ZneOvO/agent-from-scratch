@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { CanvasGraph, EditorGroup, JsonObject, SolutionSpec } from '@agent-learning/contracts';
 import { rewire, roundLoopSolution, roundSessionSolution } from '../../../../../tests/fixtures/round/loop';
 import { moduleCardId } from '../../../../../packages/levels/src/modules';
-import { connectModuleWire, replaceGraph } from '../../../../../packages/levels/src/module-wires';
+import { connectModuleWire, moduleWires, replaceGraph } from '../../../../../packages/levels/src/module-wires';
 import type { ModuleBoard } from '../../../../../packages/levels/src/module-wires';
 import { newSessionCard } from '../../../../../packages/levels/src/session-roles';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
@@ -13,6 +13,7 @@ import { foldSession, unfoldSession } from '../../editor/session-canvas/fold';
 import { moduleStep, nextSessionTask, sessionGuideProgress, sessionGuideView, withSessionGuide } from './guide';
 import type { SessionGuidedLevel, SessionGuideNow } from './guide';
 import { connected, finished, gapLayer, wiringGap } from './wiring-help';
+import { adoptCards } from '../guide/module-steps';
 
 const drawn = (solution: SolutionSpec) => foldSession(solution);
 const answerCards = (graph: CanvasGraph) => gatherModules(graph, []).find(group => group.module === 'answer')!.nodeIds;
@@ -70,6 +71,21 @@ describe('卡住了：收着模块，分里外说', () => {
     const inner = join('data', [card, 'response'], ['mine', 'response']); expect(inner.loose).toEqual([]); expect(inner.layers).toEqual({ inside: [], outside: true });
     expect(inner.halves).toEqual([{ module: 'tools', port: 'response', missing: 'outside', text: '“工具执行”的“原始响应”，外面还没接。' }]); expect(gapLayer(inner, 'tools')).toBeNull(); expect(connected(solution, 'save-tool')).toBe(false);
     const done = join('data', [model, 'response'], [card, 'response']); expect(connected(solution, 'save-tool')).toBe(true); expect(done.halves).toBeUndefined(); expect(done.layers).toEqual({ inside: [], outside: false }); expect(gapLayer(done, 'tools')).toBeUndefined();
+  });
+  it('卡拿在了外面：留在那儿，工具结果没有口可走，先叫他收进“工具执行”；替他接也一样，接完一根都不落在没有口的地方', () => {
+    const solution = rewire(roundLoopSolution(), ({ flow }) => { flow.nodes.push(newSessionCard(flow, 'session.save', 'mine')); }), graph = drawn(solution), groups = gatherModules(graph, []), gap = wiringGap(solution, 'save-tool', undefined, groups)!;
+    expect(gap.move).toEqual({ nodeId: 'mine', module: 'tools', at: null }); expect(gapLayer(gap, null)).toBeNull(); expect(gapLayer(gap, 'tools')).toBeNull();
+    const goal = drawn(finished(solution, 'save-tool')), adopted = adoptCards(graph, goal, groups); expect(moduleGroup(adopted, 'tools')!.nodeIds).toContain('mine'); expect(moduleWires(replaceGraph(goal, adopted)).strays).toEqual([]);
+    // 收进去了，就照常进去接。
+    const inside = wiringGap(solution, 'save-tool', undefined, addToModule(groups, 'tools', 'mine'))!; expect(inside.move).toBeUndefined(); expect(gapLayer(inside, null)).toBe('tools');
+  });
+  it('回信那条路上用的，拿在了“工具执行”里：叫他拿到外面；放在外面接得通的，不叫他搬', () => {
+    const solution = rewire(finishedTool(), ({ flow }) => { flow.nodes.push(newSessionCard(flow, 'session.save', 'mine')); }), groups = gatherModules(drawn(solution), []);
+    expect(wiringGap(solution, 'save-answer', undefined, addToModule(groups, 'tools', 'mine'))!.move).toEqual({ nodeId: 'mine', module: null, at: 'tools' }); expect(wiringGap(solution, 'save-answer', undefined, groups)!.move).toBeUndefined();
+  });
+  it('“载入会话”拿在了外面：先收进“上下文组装”', () => {
+    const solution = rewire(roundSessionSolution(2), ({ flow }) => { flow.nodes.push(newSessionCard(flow, 'session.load', 'mine')); }), groups = gatherModules(drawn(solution), []).map(group => ({ ...group, nodeIds: group.nodeIds.filter(node => node !== 'mine') }));
+    expect(wiringGap(solution, 'load', undefined, groups)!.move).toEqual({ nodeId: 'mine', module: 'context', at: null });
   });
   it('先接外面那一头也一样：说里面还没用上，叫他进去', () => {
     const solution = roundLoopSolution(), graph = drawn(solution), board = connectModuleWire({ graph, groups: gatherModules(graph, []) }, { kind: 'data', from: { nodeId: nodeOf(graph, 'llm.call'), port: 'response' }, to: { nodeId: moduleCardId('tools'), port: 'response' } }, { newId: () => 'new' });

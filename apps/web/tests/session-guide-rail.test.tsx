@@ -37,7 +37,7 @@ it('第五关的随手查：分成四组，自己的几条在“这一关”里�
   render(<SessionGuideRail {...props({ lookup: sessionLookup('DeepSeek', levelFivePage) })} />); fireEvent.click(screen.getByRole('button', { name: '随手查' }));
   const groups = [...document.querySelectorAll('.guide-lookup-group')].map(group => [group.querySelector('h3')!.textContent, ...[...group.querySelectorAll('li > button')].map(row => row.textContent)]);
   expect(groups.map(group => group[0])).toEqual(['这一关', '接上模型', '花钱和 token', '画布和组件']);
-  expect(groups[0]!.slice(1)).toEqual(['小测的格式', ...levelFivePage.lookup!.map(entry => entry.title), ...levelFivePage.generalHelp.length ? ['还是卡住了'] : []]); expect(groups.at(-1)).toEqual(['画布和组件', '画布怎么用', '只给数据的组件', '执行线']); expect(groups[1]).toContain('API 文档在哪看');
+  expect(groups[0]!.slice(1)).toEqual(['小测的格式', ...levelFivePage.lookup!.map(entry => entry.title), ...levelFivePage.generalHelp.length ? ['还是卡住了'] : []]); expect(groups.at(-1)).toEqual(['画布和组件', '画布怎么用', '只给数据的组件', '执行线', '什么是模块']); expect(groups[1]).toContain('API 文档在哪看');
   fireEvent.click(screen.getByRole('button', { name: 'API 文档在哪看' })); expect(screen.getAllByRole('link')).toHaveLength(API_DOCS.length);
 });
 

@@ -5,16 +5,14 @@ import type { Message } from '@agent-learning/contracts';
 import { GREETING } from '../../apps/web/src/credentials/greeting';
 import { demoScript } from '../../apps/web/src/demo/script';
 import { COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../../apps/web/src/levels/guide/component-intros';
+import { INTRODUCED_MODULES, MODULES_MET_KEY } from '../../apps/web/src/levels/guide/module-intros';
 import { COACH_SEEN_KEY } from '../../apps/web/src/ui/coach-tour';
 import type { ReplayReply } from '../../packages/integrations/src/replay';
-import { MODULES } from '../../packages/levels/src/modules';
 import { passLevels } from './pass-levels';
 import type { ApiCall } from './pass-levels';
 // @ts-expect-error 教学录像脚本也用这个文件，所以它是普通的 mjs。
 import { readTutorial as read } from './read-tutorial.mjs';
 
-/** 四个模块的介绍看过了没有，记在这里。任务 4 合了以后换成 levels/guide/module-intros.ts 的 MODULES_MET_KEY。 */
-const MODULES_MET = 'agent-learning-modules-met';
 
 export const readTutorial = read as (page: Page, level?: string) => Promise<void>;
 export const FAKE_KEY = 'e2e-invalid-key-not-real';
@@ -70,7 +68,7 @@ export const test = base.extend<{ model: FakeModel; blocked: string[] }>({
         localStorage.setItem(key, JSON.stringify([...new Set([...(Array.isArray(seen) ? seen : []), ...names])]));
       }
       for (const [key, value] of met) if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
-    }, { names: STORY_SEEN, met: [[COMPONENTS_MET_KEY, JSON.stringify(INTRODUCED_KINDS)], [MODULES_MET, JSON.stringify(Object.keys(MODULES))], [COACH_SEEN_KEY, JSON.stringify(['card-agent'])]] as const });
+    }, { names: STORY_SEEN, met: [[COMPONENTS_MET_KEY, JSON.stringify(INTRODUCED_KINDS)], [MODULES_MET_KEY, JSON.stringify(INTRODUCED_MODULES)], [COACH_SEEN_KEY, JSON.stringify(['card-agent'])]] as const });
     // 测试沙箱开在主站端口加一，第九关起要用它跑 Python。它自己连不出去，由 sandbox.spec.ts 检查。
     const site = new URL(baseURL!), sandbox = `${site.protocol}//${site.hostname}:${Number(site.port) + 1}`;
     await context.route(url => url.origin !== site.origin && url.origin !== sandbox, route => {

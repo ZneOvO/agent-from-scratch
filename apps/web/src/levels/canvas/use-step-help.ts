@@ -5,9 +5,9 @@ import type { CanvasGraph } from '@agent-learning/contracts';
 import type { CanvasTransactionHandle, ComponentDetailsTab } from '../../editor/sharedcanvas';
 import { removeElements } from '../../editor/sharedcanvas/state';
 import { moduleHolding } from '../../../../../packages/levels/src/module-wires';
-import { goToLayer, helpModule } from '../guide/module-steps';
+import { goToLayer, helpModule, homesOf, wireLayer } from '../guide/module-steps';
 import type { ModuleSight } from '../guide/module-steps';
-import { groupWith, nextWire, pickNode, withCapability, writeText } from './guide';
+import { groupWith, missingKinds, nextWire, pickNode, withCapability, writeText } from './guide';
 import { stepLayer, stepSpot } from './spotlight';
 import { groupProblem, mergeGroup } from '../../editor/groups';
 import { canvasLinks } from '../../editor/sharedcanvas/group-display';
@@ -58,33 +58,33 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
   }, [pressing]);
   if (!step) return null;
   const node = (kind: string) => graph.nodes.find(item => item.kind === kind)?.id;
-  /** 一根线两头都在同一个模块里，就进去接、进去删；不然在外面。 */
-  const between = (from: string, to: string) => { const holder = moduleHolding(input.sight.groups, from); return holder === moduleHolding(input.sight.groups, to) ? holder : null; };
+  const { groups: kept } = input.sight;
   const run = () => {
-    const { help } = step, modules = input.canvas.current, layer = stepLayer(step, graph, input.sight);
+    const { help } = step, modules = input.canvas.current, spot = stepSpot(step), layer = stepLayer(step, graph, input.sight);
     if (input.read) { input.read(); return; }
     // 要动的卡在模块里就先进去，在外面就先出来：替他做的，也要看得见。
-    if (help.does !== 'enter' && help.does !== 'collect') goToLayer(modules, layer, layer ? node(stepSpot(step)!.kind) : undefined);
+    if (help.does !== 'enter' && help.does !== 'collect' && help.does !== 'add') goToLayer(modules, layer, layer && spot ? node(spot.kind) : undefined);
     switch (help.does) {
       case 'add': {
-        // 一种写了两遍的要两张：手上每有一张，就抵掉一遍。
-        const missing = [...help.kinds];
-        for (const item of graph.nodes) { const at = missing.indexOf(item.kind); if (at >= 0) missing.splice(at, 1); }
-        for (const kind of missing) input.canvas.current?.add(kind);
+        // 归哪个模块的，进到哪个里面拿。说不准的放在外面：接线的时候要用在里面，再收进去。
+        const missing = missingKinds(graph, help.kinds), homes = homesOf(missing, graph, kept);
+        missing.forEach((kind, index) => { goToLayer(input.canvas.current, homes[index] ?? null); input.canvas.current?.add(kind); });
         return;
       }
       case 'wire': case 'chain': {
         const wire = help.does === 'wire' ? help.wire : nextWire(graph, help.wires);
         const from = wire && pickNode(graph, wire.from), to = wire && pickNode(graph, wire.to);
         if (!wire || !from || !to) return;
-        goToLayer(modules, between(from, to), to);
-        input.canvas.current?.connect({ nodeId: from, port: wire.from.port }, { nodeId: to, port: wire.to.port });
+        const ends = [{ nodeId: from, port: wire.from.port }, { nodeId: to, port: wire.to.port }] as const, at = wireLayer(graph, kept, ...ends);
+        // 还没收进去的，进去的时候里面没有它：停在另一头那张上。
+        goToLayer(modules, at, moduleHolding(kept, to) === at ? to : from);
+        input.canvas.current?.connect(...ends);
         return;
       }
       case 'open': { const id = node(help.kind); if (id) input.open(id, help.tab, help.turn); return; }
       case 'unwire': {
         const edges = graph.edges.filter(edge => edge.kind === 'data' && edge.to.port === help.port.port && graph.nodes.find(item => item.id === edge.to.nodeId)?.kind === help.port.kind), ids = edges.map(edge => edge.id);
-        if (edges[0]) goToLayer(modules, between(edges[0].from.nodeId, edges[0].to.nodeId), edges[0].to.nodeId);
+        if (edges[0]) goToLayer(modules, wireLayer(graph, kept, edges[0].from, edges[0].to), edges[0].to.nodeId);
         if (ids.length) input.canvas.current?.commit(current => removeElements(current, [], ids), { reason: '删掉一根线', semantic: true });
         return;
       }

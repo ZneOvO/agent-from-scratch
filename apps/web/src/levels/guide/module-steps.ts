@@ -1,9 +1,10 @@
 // 和模块有关的两种步骤：“收成模块”“进到模块里”。两套引导（画布关、会话关）都用这里的规则，各自只管怎么画、怎么存。
 // 细案见 docs/plans/learner-experience/modules-tasks.md 第四、五节。这里只有规则，不画界面。
-import type { CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
-import { MODULE_KINDS } from '@agent-learning/contracts';
-import { moduleCardId, moduleParts } from '../../../../../packages/levels/src/modules';
-import { moduleHolding } from '../../../../../packages/levels/src/module-wires';
+import type { CanvasEndpoint, CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
+import { CANVAS_VERSION, MODULE_KINDS } from '@agent-learning/contracts';
+import { canvasPort, connectCanvasEdge } from '../../../../../packages/capabilities/src';
+import { moduleCardId, moduleHome, moduleParts, moduleTakes } from '../../../../../packages/levels/src/modules';
+import { houseCards, moduleHolding, replaceGraph } from '../../../../../packages/levels/src/module-wires';
 import { addToModule, moduleGroup } from '../../editor/groups';
 import type { CanvasTransactionHandle } from '../../editor/sharedcanvas';
 
@@ -70,6 +71,32 @@ export function layerSpot(layer: ModuleKind | null | undefined, inside: ModuleKi
 export function moduleLayer(help: ModuleHelp, sight: ModuleSight): ModuleKind | null {
   return help.does === 'collect' || help.back && marked(sight, `entered:${help.module}`) ? null : help.module;
 }
+/**
+ * 画布上还没有的这几种，该在哪一层拿：归哪个收着的模块，就进到哪个里面；别的在外面（null）。
+ * 同一种在几处都用得上、说不准的是 undefined。归不归，照认模块的规则：假装放上去了，看它算谁的。
+ */
+export function homesOf(kinds: readonly string[], graph: CanvasGraph, groups: readonly EditorGroup[]): readonly (ModuleKind | null | undefined)[] {
+  const kept = groups.flatMap(group => group.module ?? []), fresh = kinds.map((kind, index) => ({ id: ` new-${index}`, kind, version: CANVAS_VERSION, config: {} })), after = { ...graph, nodes: [...graph.nodes, ...fresh] };
+  return fresh.map(({ id, kind }) => {
+    const home = moduleHome(after, id);
+    return home === undefined ? kept.some(module => moduleTakes(module, kind)) ? undefined : null : home && kept.includes(home) ? home : null;
+  });
+}
+/** 要拿的这几种先去哪一层：人在的这一层有要拿的，就在这儿拿；没有，先去模块里，再回外面。都说不准，或者一样都不缺，是 undefined。 */
+export function takeLayer(kinds: readonly string[], graph: CanvasGraph, groups: readonly EditorGroup[], inside: ModuleKind | null): ModuleKind | null | undefined {
+  const homes = homesOf(kinds, graph, groups);
+  return homes.includes(inside) ? inside : homes.find(home => home) ?? (homes.includes(null) ? null : undefined);
+}
+/** 替他接这一根，接好以后画在哪一层：没有口可走、要先挪的卡，照挪好以后算。跨着两层接的，在外面看。 */
+export function wireLayer(graph: CanvasGraph, groups: readonly EditorGroup[], from: CanvasEndpoint, to: CanvasEndpoint): ModuleKind | null {
+  let housed = groups;
+  if (moduleHolding(groups, from.nodeId) !== moduleHolding(groups, to.nodeId)) try {
+    const kind = canvasPort(graph, from, 'output')?.type === 'control' ? 'control' : 'data';
+    housed = houseCards(replaceGraph(connectCanvasEdge(graph, { id: ' help', kind, from, to }), groups), graph);
+  } catch { /* 接不了的，画布自己会说为什么。 */ }
+  const layer = moduleHolding(housed, from.nodeId);
+  return layer === moduleHolding(housed, to.nodeId) ? layer : null;
+}
 /** 收成模块那一步，还没点中的几样。画布上一起圈出来，点中一个少一个。pick：是要他选中的，不是叫他打开看的。 */
 export function collectSpots(help: ModuleHelp | undefined, graph: CanvasGraph, selected: readonly string[]): readonly (LayerSpot & { readonly pick: true })[] {
   if (help?.does !== 'collect') return [];
@@ -96,11 +123,16 @@ export function helpModule(help: ModuleHelp, canvas: ModuleCanvas | null | undef
   if (help.does === 'collect') canvas.collectModule(moduleParts(graph, help.module).needed);
 }
 
-/** 替他接好以后，新放的几张卡属于哪个已经收着的模块，就收进去；不属于的留在外面。方案一根线都不动。 */
+/**
+ * 替他接好以后，新放的几张卡属于哪个已经收着的模块，就收进去；不属于的留在外面。方案一根线都不动。
+ * 他自己拿的，放在哪就在哪；只有留在那儿新接的线就没有口可走的，才挪到该在的那一层。
+ */
 export function adoptCards(before: CanvasGraph, after: CanvasGraph, groups: readonly EditorGroup[]): readonly EditorGroup[] {
   const had = new Set(before.nodes.map(node => node.id));
-  return groups.flatMap(group => group.module ?? []).reduce<readonly EditorGroup[]>((all, module) => {
+  const adopted = groups.flatMap(group => group.module ?? []).reduce<readonly EditorGroup[]>((all, module) => {
     const { needed, loose } = moduleParts(after, module);
     return [...needed, ...loose].filter(id => !had.has(id) && moduleHolding(all, id) === null).reduce<readonly EditorGroup[]>((next, id) => addToModule(next, module, id), all);
   }, groups);
+  const board = replaceGraph(after, adopted), housed = houseCards(board, before);
+  return housed === board.groups ? adopted : housed;
 }

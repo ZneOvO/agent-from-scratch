@@ -10,16 +10,19 @@ import type { CanvasEdge, CanvasEndpoint, CanvasGraph, Diagnostic, EditorGroup, 
 import { canvasConnectionError, canvasPort, canvasStarts, CANVAS_COMPONENTS, isDataOnlyKind, teachingComponentsForLevel, teachingQuantity, unusedDataComponents } from '../../../../../packages/capabilities/src';
 import { MODULES, moduleCardId, moduleOfCard, modulePort, recognise } from '../../../../../packages/levels/src/modules';
 import type { Recognised } from '../../../../../packages/levels/src/modules';
-import { moduleHolding, openModulePorts } from '../../../../../packages/levels/src/module-wires';
+import { moduleHolding, moveCard as moveToLayer, openModulePorts, strayMove } from '../../../../../packages/levels/src/module-wires';
+import type { CardMove } from '../../../../../packages/levels/src/module-wires';
 import { CanvasHistory, addIndependentNode, connectDocument, defaultConfig, nodeObservations } from './state';
 import type { CanvasDocument, CanvasObservation } from './state';
 import '@xyflow/react/dist/style.css';
 import './canvas.css';
 import { ComponentGraphic, ComponentIcon } from './ComponentGraphic';
+import { FolderFace } from './FolderFace';
+import type { FolderMember } from './FolderFace';
 import { CONTROLS_TAUGHT, componentAppearance, componentTitle, portName, portTaught, portTone } from './visual-model';
 import { useShowDevInfo } from '../../ui/dev-info';
 import type { ComponentDetailsTab, NodeVisualModel } from './visual-model';
-import { ARROW_STROKE_WIDTH, GROUP_ICONS, GROUP_ICON_LIMIT, GROUP_TITLE, PORT_SOCKET_RADIUS, groupPortParts, nodeGeometry, portTargetSize, projectNodes } from './geometry';
+import { ARROW_STROKE_WIDTH, PORT_SOCKET_RADIUS, groupPortParts, nodeGeometry, portTargetSize, projectNodes } from './geometry';
 import { CANVAS_ZOOM, CANVAS_FIT_OPTIONS, editableViewport, canvasPointFromScreen } from './viewport';
 import type { CanvasViewport } from './viewport';
 import type { CanvasPoint, NodeGeometry } from './geometry';
@@ -64,7 +67,7 @@ export interface CanvasTransactionHandle {
   add(kind: string): void;
   /**
    * 和从输出端口拖到输入端口一样，能撤销。输入端口上原来的线会被换掉。
-   * 模块的口也能接（编号用 moduleCardId）。两张真的卡一张在模块里、一张在外面，里外两段一次接好。
+   * 模块的口也能接（编号用 moduleCardId）。两张真的卡一张在模块里、一张在外面，里外两段一次接好；没有口给它走的，先把放错一层的那张挪过去。
    */
   connect(from: { nodeId: string; port: string }, to: { nodeId: string; port: string }): void;
   /** 和点组上的“展开”“收起”一样：展开放不下时旁边的让开，收起时放回来。 */
@@ -82,8 +85,9 @@ export interface CanvasTransactionHandle {
   /** 和点模块卡上的“拆开”一样，能撤销。 */
   releaseModule(module: ModuleKind): void;
 }
-/** 画布上圈出来的一样，旁边写 label。pick：要他选中它（合组），不是叫他打开看；不写就是打开看。 */
-export interface CanvasSpot { readonly nodeId: string; readonly label: string; readonly pick?: boolean }
+/** 画布上圈出来的一样，旁边写 label。pick：要他选中它（合组），不是叫他打开看；不写就是打开看。
+ * move：这张放错了一层，要他先收进这个模块，或者拿到外面（null）。圈住它，下面挂那个按钮，不写 label。 */
+export interface CanvasSpot { readonly nodeId: string; readonly label: string; readonly pick?: boolean; readonly move?: ModuleKind | null }
 /**
  * 会话关的画布（session-canvas-spec.md 第二节“能动什么”）。给了它就是会话关：组件箱只有这一关能拿的几种，带来的不能删，
  * 收数据的线也不能动；执行线随便改，一个入口能收好几根；路线提示不给学习者看。第 1–4 关不给。
@@ -196,9 +200,9 @@ interface Room {
   /** 选中的线里，接在模块口上的那几段：编号不是方案里的，不能存。 */
   readonly wires: readonly string[];
 }
-type TeachingNode = Node<Omit<NodeVisualModel, 'ports'> & { geometry: NodeGeometry; layer: Layer; note?: string | undefined; hints: readonly string[]; spot?: string | undefined; /** “本轮新增上下文”里现在有几条，和它是不是正被更新。 */ count?: number | undefined; updating?: boolean | undefined; /** 能收进哪一组、哪个模块：它的名字。 */ join?: { readonly name: string; readonly module: boolean } | undefined }, 'teaching'>;
+type TeachingNode = Node<Omit<NodeVisualModel, 'ports'> & { geometry: NodeGeometry; layer: Layer; note?: string | undefined; hints: readonly string[]; spot?: string | undefined; /** “本轮新增上下文”里现在有几条，和它是不是正被更新。 */ count?: number | undefined; updating?: boolean | undefined; /** 卡片下面的按钮：能收进哪一组、哪个模块，或者该拿到外面。asked 是引导正叫他点它。 */ join?: { readonly text: string; readonly name: string; readonly asked: boolean } | undefined }, 'teaching'>;
 /** 类型名不能叫 group：画布组件库给这个名字配了黑边、灰底和内边距，会套在我们的卡片外面。 */
-type GroupCardNode = Node<{ card: GroupCard; members: readonly { id: string; kind: string; title: string }[]; layer: Layer; hints: readonly string[]; spot?: string | undefined; acting?: string | undefined }, 'groupCard'>;
+type GroupCardNode = Node<{ card: GroupCard; members: readonly FolderMember[]; layer: Layer; hints: readonly string[]; spot?: string | undefined; acting?: string | undefined }, 'groupCard'>;
 type GroupFrameNode = Node<{ frame: GroupFrame }, 'groupFrame'>;
 type FlowNode = TeachingNode | GroupCardNode | GroupFrameNode | ModuleCardNode | ModuleBlockNode;
 /** rerouted：这根线接在收起的组卡片上，或者接在模块的口上。能重接；走向跟着卡片走，不能加拐点。 */
@@ -218,7 +222,7 @@ function CanvasNodeView({ id, data }: NodeProps<TeachingNode>) {
     </header>
     {data.entry && <span className="canvas-start-badge" title="没有执行线接进它的“进入”，就从它开始">起点</span>}
     {data.spot && <span className="canvas-spot-tag" style={{ scale: `${tagScale(zoom)}` }}>{data.spot}</span>}
-    {data.join && !data.spot && <button type="button" className="canvas-join nodrag nopan" style={{ scale: `${1 / zoom}` }} title={`把“${data.title}”收进“${data.join.name}”`} aria-label={`把“${data.title}”收进“${data.join.name}”`} disabled={interaction.locked} onClick={event => { event.stopPropagation(); interaction.joinGroup(id); }}><Icon name="folder" size={14} />{data.join.module ? `收进“${data.join.name}”` : '收进这一组'}</button>}
+    {data.join && !data.spot && <button type="button" className="canvas-join nodrag nopan" style={{ scale: `${1 / zoom}` }} data-asked={data.join.asked} title={data.join.name} aria-label={data.join.name} disabled={interaction.locked} onClick={event => { event.stopPropagation(); interaction.joinGroup(id); }}><Icon name="folder" size={14} />{data.join.text}</button>}
     {/* Counter-scaled so the action bar keeps its size at any zoom. */}
     <div className="canvas-node-actions nodrag nopan" style={{ transform: `translateX(-50%) scale(${1 / zoom})` }}>
       <button className="canvas-node-inspect nodrag nopan" aria-label={`${settings ? '配置' : '看介绍'} ${data.title}`} title={settings ? '打开设置（也可以双击组件；设置面板打开时，单击组件即可切换）' : '看它的介绍（也可以双击组件）'} onClick={() => interaction.inspectNode(id, 'configuration')}><Icon name={settings ? 'sliders' : 'book'} size={14} /><span>{settings ? '配置' : '看介绍'}</span></button>
@@ -270,15 +274,11 @@ function CurveEdge({ id, sourceX, sourceY, targetX, targetY, data, selected }: E
 function GroupCardView({ id, data }: NodeProps<GroupCardNode>) {
   const interaction = useInteraction();
   const { zoom } = useViewport();
-  const { card } = data, geometry = card.geometry, acting = data.members.find(member => member.id === data.acting), shown = data.members.length > GROUP_ICON_LIMIT ? GROUP_ICON_LIMIT - 1 : GROUP_ICON_LIMIT;
+  const { card } = data, geometry = card.geometry;
   const updateInternals = useUpdateNodeInternals();
   useEffect(() => { updateInternals(id); }, [id, geometry, zoom, updateInternals]);
   return <article className="canvas-node canvas-group-card" data-group-id={card.group.id} data-acting={Boolean(data.acting)} style={{ width: geometry.width, height: geometry.height, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
-    <div className="canvas-drag canvas-group-folder" style={{ height: geometry.height }} title="双击展开，看看组里的组件">
-      <header className="canvas-group-title" style={{ height: GROUP_TITLE }}><Icon name="folder" size={24} /><strong title={card.group.name}>{card.group.name}</strong><span>{card.group.nodeIds.length} 样</span></header>
-      <div className="canvas-group-icons" style={{ height: GROUP_ICONS }}>{data.members.slice(0, shown).map(member => <span key={member.id} className={`tone-${componentAppearance(member.kind).tone}`} title={member.title} data-acting={member.id === data.acting}><ComponentIcon kind={member.kind} /></span>)}{data.members.length > shown && <em>+{data.members.length - shown}</em>}</div>
-      <footer className="canvas-group-foot">{acting ? <><span className="component-status-dot" aria-hidden="true" />{acting.title} 执行中</> : '双击展开'}</footer>
-    </div>
+    <FolderFace name={card.group.name} members={data.members} height={geometry.height} acting={data.acting} title={`${card.group.name}：双击展开，看看组里的组件`} foot="双击展开" />
     {data.spot && <span className="canvas-spot-tag" style={{ scale: `${tagScale(zoom)}` }}>{data.spot}</span>}
     <div className="canvas-node-actions nodrag nopan" style={{ transform: `translateX(-50%) scale(${1 / zoom})` }}>
       {/* 不让点击再传到卡片上：那会选中整组，里面几样一露出来就都是选中的。 */}
@@ -380,6 +380,8 @@ function CanvasInner(given: TeachingCanvasProps) {
   const value = useRef<CanvasDocument>(props);
   value.current = { budgetPolicy: props.budgetPolicy ?? CANVAS_LEGACY_BUDGET, graph: props.graph, editorState: { ...props.editorState, viewport }, ...(props.connectionSelections ? { connectionSelections: props.connectionSelections } : {}) };
   const screenPoint = (point: CanvasPoint) => canvasPointFromScreen(point, surface.current?.getBoundingClientRect() ?? { left: 0, top: 0 }, value.current.editorState.viewport);
+  /** 这张卡叫什么：起过名字的用那个名字。 */
+  const titleOf = (id: string) => props.editorState.displayNames[id] || componentTitle(props.graph.nodes.find(node => node.id === id)?.kind ?? '');
   /** 学习者自己挪过、缩放过画布没有。点“整理”“适配”是叫画布重新摆好，那以后又算没动过。带着别的视野打开的，分不清是谁动的，当他动过。 */
   const viewTouched = useRef(!sameView(props.editorState.viewport, UNTOUCHED_VIEW));
   const suspended = Boolean(props.interactionSuspended), suspendedRef = useRef(suspended);
@@ -526,10 +528,17 @@ function CanvasInner(given: TeachingCanvasProps) {
   collectModule: nodeIds => collectAction(nodeIds),
   releaseModule(module) { if (!suspendedRef.current && !lockedRef.current) releaseAction(module); },
   }));
-  /** 撤销、重做。进去看过了还是看过了，不跟着退。 */
+  /** 撤销、重做。进去看过了还是看过了，头一次进去替他摆好的也还摆着，都不跟着退。 */
   const travel = (way: 'undo' | 'redo') => {
-    const now = value.current, peeked = new Set(now.editorState.groups?.flatMap(group => group.module && group.opened ? [group.id] : [])), next = history.current[way](outerOf(now)), groups = next.editorState.groups;
-    emit(within(groups?.some(group => group.module && !group.opened && peeked.has(group.id)) ? { ...next, editorState: { ...next.editorState, groups: groups.map(group => group.module && peeked.has(group.id) ? { ...group, opened: true } : group) } } : next), way, true, false);
+    const now = value.current, all = placed(now.graph, now.editorState.positions); let next = history.current[way](outerOf(now));
+    for (const { module, nodeIds } of now.editorState.groups?.filter(group => group.module && group.opened) ?? []) {
+      const before = next, { groups = [], positions } = before.editorState, had = groups.find(group => group.module === module && !group.opened);
+      if (!module || !had) continue;
+      const kept = had.nodeIds.filter(id => nodeIds.includes(id) && all[id]);
+      next = { ...before, editorState: { ...before.editorState, groups: groups.map(group => group === had ? { ...group, opened: true } : group), positions: { ...positions, ...Object.fromEntries(kept.map(id => [id, all[id]!])) } } };
+      next = keepCardStill(before, next, module).value;
+    }
+    emit(within(next), way, true, false);
   };
   const beginGesture = () => { const now = outerOf(value.current); history.current.end(now); history.current.begin(now); };
   const endGesture = () => history.current.end(outerOf(value.current));
@@ -548,9 +557,12 @@ function CanvasInner(given: TeachingCanvasProps) {
   /** 这根线的两头是不是都是真的卡，一张在模块里、一张不在同一层。画面上接不出来，替学习者接的时候会这样给。 */
   const crossing = ({ from, to }: Pick<CanvasEdge, 'from' | 'to'>) => { const groups = value.current.editorState.groups ?? [], card = (end: CanvasEndpoint) => moduleOfCard(boardEndpoint(end).nodeId); return !card(from) && !card(to) && moduleHolding(groups, from.nodeId) !== moduleHolding(groups, to.nodeId); };
   /** 接完以后画布变成什么样。接不了就抛出来。 */
-  const joined = (edge: CanvasEdge, replacing?: string): CanvasDocument => crossing(edge)
-    ? reconcile(value.current, connectDocument(value.current, edge, replacing, { fanIn }))
-    : connectWire(value.current, { kind: edge.kind, from: boardEndpoint(edge.from), to: boardEndpoint(edge.to) }, { replacing, id: edge.id, fanIn });
+  const joined = (edge: CanvasEdge, replacing?: string): CanvasDocument => {
+    if (!crossing(edge)) return connectWire(value.current, { kind: edge.kind, from: boardEndpoint(edge.from), to: boardEndpoint(edge.to) }, { replacing, id: edge.id, fanIn });
+    let next = reconcile(value.current, connectDocument(value.current, edge, replacing, { fanIn }));
+    for (let move; (move = strayMove(boardOf(next), value.current.graph));) next = rehoused(next, move);
+    return next;
+  };
   const commitWire = (draft: ConnectionDraft, endpoint: SelectedPort) => {
     if (lockedRef.current) return;
     const { graph } = drawnRef.current.scene, edge = draftEdge(graph, draft, endpoint, draft.replacing ?? draft.edgeId ?? `edge-${crypto.randomUUID()}`, rules.current), across = crossing(edge);
@@ -561,6 +573,8 @@ function CanvasInner(given: TeachingCanvasProps) {
     const occupied = !(fanIn && edge.kind === 'control') && graph.edges.some(e => e.id !== edge.id && e.to.nodeId === edge.to.nodeId && e.to.port === edge.to.port);
     try {
       emit(joined(edge, draft.replacing), draft.replacing ? 'reconnect' : 'connect', true); clearWire();
+      // 替他接的时候人在里面、又有一张刚收进来：露不全就重新放进画面。
+      if (across && room.current.module) { refresh(); center(edge.to.nodeId, false); }
       const drawnNow = across ? drawing.current(value.current.graph, value.current.editorState).scene : null, seen = drawnNow?.graph.edges.find(item => drawnNow.wires.get(item.id)?.edges.some(id => value.current.graph.edges.some(real => real.id === id && wireEnds(real) === wireEnds(edge))));
       setLanded({ edge: wireEnds(seen ?? edge) });
       // 接在模块的口上，另一头还空着：说清差哪一头。
@@ -874,15 +888,15 @@ function CanvasInner(given: TeachingCanvasProps) {
     setNaming({ groupId: id, nodeIds: [], name: groupName(id) });
   };
   const ungroupAction = (id: string) => { if (suspendedRef.current) return; const name = groupName(id), module = groupsNow().find(group => group.id === id)?.module; if (module) { releaseAction(module); return; } layout(reveal([id], (groups, item) => ungroup(groups, item)).editor, 'ungroup', true); setNotice(`已拆开“${name}”，组件和线都没变。可以撤销。`); };
-  /** 模块卡刚画出来，压着别的卡没有：压着就挪到最近的空地方。里面几样跟着一起挪。 */
-  const settled = (value: CanvasDocument, module: ModuleKind): CanvasDocument => {
-    const { display } = drawing.current(value.graph, value.editorState), id = moduleCardId(module), bounds = canvasBounds(display.graph, display.editor.positions, display.projection), own = bounds.find(b => b.id === id), others = bounds.filter(b => b.id !== id);
+  /** 模块卡、拿到外面的卡刚画出来，压着别的卡没有：压着就挪到最近的空地方。模块里面几样跟着一起挪。 */
+  const settled = (value: CanvasDocument, id: string): CanvasDocument => {
+    const { display } = draw(value.graph, value.editorState, projection, viewport.zoom, { module: null, spare: opened }), module = moduleOfCard(id), bounds = canvasBounds(display.graph, display.editor.positions, display.projection), own = bounds.find(b => b.id === id), others = bounds.filter(b => b.id !== id);
     if (!own) return value;
     const free = (p: CanvasPoint) => others.every(b => p.x + own.width + 24 <= b.x || p.x >= b.x + b.width + 24 || p.y + own.height + 24 <= b.y || p.y >= b.y + b.height + 24);
     if (free(own)) return value;
     const xs = [own.x, ...others.flatMap(b => [b.x + b.width + FLOW_GAP, b.x - own.width - FLOW_GAP])], ys = [own.y, ...others.flatMap(b => [b.y + b.height + 40, b.y - own.height - 40])], far = (p: CanvasPoint) => Math.hypot(p.x - own.x, p.y - own.y);
     const to = xs.flatMap(x => ys.map(y => ({ x, y }))).filter(free).sort((a, b) => far(a) - far(b))[0];
-    return to ? shiftInside(value, module, { x: to.x - own.x, y: to.y - own.y }) : value;
+    return !to ? value : module ? shiftInside(value, module, { x: to.x - own.x, y: to.y - own.y }) : { ...value, editorState: { ...value.editorState, positions: { ...value.editorState.positions, [id]: to } } };
   };
   /** 收成模块：认得出是哪一个，就变成带颜色的模块卡；认不出，说清差哪张、多了哪张，画布不变。只改画面，运行中也能做。 */
   const collectAction = (nodeIds: readonly string[]): Recognised => {
@@ -891,7 +905,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     const { value: next, result } = collect(value.current, nodeIds);
     if (!result.ok) { setNotice(result.text, true); return result; }
     const { name } = MODULES[result.module], size = next.editorState.groups!.find(group => group.module === result.module)!.nodeIds.length;
-    emit(settled({ ...next, editorState: { ...next.editorState, selectedNodeIds: [], selectedEdgeIds: [] } }, result.module), 'group'); setLanded({ node: moduleCardId(result.module) });
+    emit(settled({ ...next, editorState: { ...next.editorState, selectedNodeIds: [], selectedEdgeIds: [] } }, moduleCardId(result.module)), 'group'); setLanded({ node: moduleCardId(result.module) });
     setNotice(`已收成“${name}”，里面有 ${size} 样。双击可以进去看，运行结果都一样。可以撤销。`);
     return result;
   };
@@ -904,30 +918,39 @@ function CanvasInner(given: TeachingCanvasProps) {
     emit({ ...next, editorState: { ...editor, selectedNodeIds: [], selectedEdgeIds: [], viewport: showAll(displayBoxes(displayOf(editor)), editor.viewport) } }, 'ungroup');
     setNotice(half ? `已拆开“${group.name}”。只接了一头的线没有留下，别的都没变。可以撤销。` : `已拆开“${group.name}”，组件和线都没变。可以撤销。`);
   };
-  /** 摆到用它的那样左边，组里右边的往右让。inside 是已经在里面的几样。 */
-  const besideUser = (id: string, inside: readonly string[], positions: EditorState['positions']): EditorState['positions'] => {
-    const { graph } = value.current, bounds = canvasBounds(graph, positions, projection).filter(box => inside.includes(box.id)), anchor = bounds.find(box => graph.edges.some(edge => edge.from.nodeId === id && edge.to.nodeId === box.id));
+  /** 摆到用它的那样左边，组里右边的往右让。还没人用它：收东西的摆在最右边，线从左往右接；只给东西的摆在最底下。inside 是已经在里面的几样。 */
+  const besideUser = (graph: CanvasGraph, id: string, inside: readonly string[], positions: EditorState['positions']): EditorState['positions'] => {
+    const bounds = canvasBounds(graph, positions, projection).filter(box => inside.includes(box.id)), anchor = bounds.find(box => graph.edges.some(edge => edge.from.nodeId === id && edge.to.nodeId === box.id)), giver = bounds.find(box => graph.edges.some(edge => edge.to.nodeId === id && edge.from.nodeId === box.id)), takes = projection.get(id)!.ports.some(port => port.direction === 'input');
+    if (!anchor && bounds.length && takes) return { ...positions, [id]: { x: Math.max(...bounds.map(box => box.x + box.width)) + FLOW_GAP, y: giver?.y ?? Math.min(...bounds.map(box => box.y)) } };
     if (!anchor) return { ...positions, [id]: { x: Math.min(...bounds.map(box => box.x)), y: Math.max(...bounds.map(box => box.y + box.height)) + 48 } };
     const { point, moved } = roomOnLeft(bounds, anchor, projection.get(id)!);
     return { ...positions, ...moved, [id]: point };
   };
-  /** 这张在外面的卡能收进哪个模块：认得出是它的一样，或者引导要它在里面接。 */
-  const moduleFor = (nodeId: string): ModuleKind | null => {
-    const { graph, editorState: { groups = [], displayNames } } = value.current;
-    if (moduleHolding(groups, nodeId)) return null;
-    if (hint.join?.nodeId === nodeId) return hint.join.module;
-    const found = recognise(graph, [nodeId], { names: displayNames, groups });
-    return found.ok && holds(value.current, found.module) ? found.module : null;
+  /** 把一张卡换到该在的一层：收进这个模块，或者拿到外面（null）。收进去的挨着和它接在一起的那样，拿出来的找个空地方；几张模块卡都不动。 */
+  const rehoused = (before: CanvasDocument, move: CardMove): CanvasDocument => {
+    const { graph, editorState } = before, { nodeId, module } = move, was = moduleHolding(editorState.groups ?? [], nodeId), inside = editorState.groups?.find(group => group.module && group.module === module)?.nodeIds ?? [];
+    let next: CanvasDocument = { ...before, editorState: { ...editorState, groups: moveToLayer(boardOf(before), move), ...(module ? { positions: besideUser(graph, nodeId, inside, placed(graph, editorState.positions)) } : {}) } };
+    if (!module) next = settled(next, nodeId);
+    for (const card of [was, module]) if (card && holds(next, card)) next = keepCardStill(before, next, card).value;
+    return next;
   };
-  /** 收进这一组、这个模块：卡片还在原来的地方，新的这样摆到用它的那样旁边。组开着的，就留在它现在的地方。 */
+  /** 引导正叫他挪的那张，该挪到哪一层。 */
+  const askedMove = (nodeId: string): ModuleKind | null | undefined => hint.move?.nodeId === nodeId ? hint.move.module : spots.get(nodeId)?.move;
+  /** 这张卡能换到哪一层：在外面、认得出是哪个模块的一样，或者引导正叫他挪。不用换是 undefined。 */
+  const moveOf = (nodeId: string): ModuleKind | null | undefined => {
+    const { graph, editorState: { groups = [], displayNames } } = value.current, asked = askedMove(nodeId);
+    if (asked !== undefined || moduleHolding(groups, nodeId)) return asked;
+    const found = recognise(graph, [nodeId], { names: displayNames, groups });
+    return found.ok && holds(value.current, found.module) ? found.module : undefined;
+  };
+  /** 收进这一组、这个模块，或者拿到外面：外面的卡片都还在原来的地方，新的这样摆到用它的那样旁边。组开着的，就留在它现在的地方。 */
   const joinGroupAction = (nodeId: string) => {
     if (suspendedRef.current) return;
-    const before = value.current, { graph, editorState } = before, module = moduleFor(nodeId);
-    if (module) {
-      const group = groupsNow().find(item => item.module === module)!, positions = besideUser(nodeId, group.nodeIds, placed(graph, editorState.positions));
-      const next = putInside({ ...before, editorState: { ...editorState, positions, selectedNodeIds: [], selectedEdgeIds: [] } }, module, nodeId);
-      emit(keepCardStill(before, next, module).value, 'group');
-      setNotice(`已收进“${group.name}”。双击它进去，就能看到，也在里面接线。可以撤销。`);
+    const before = value.current, { graph, editorState } = before, module = moveOf(nodeId);
+    if (module !== undefined) {
+      const next = rehoused(before, { nodeId, module });
+      emit({ ...next, editorState: { ...next.editorState, selectedNodeIds: [], selectedEdgeIds: [] } }, 'group');
+      setNotice(module ? `已收进“${MODULES[module].name}”。双击它进去，就能看到，也在里面接线。可以撤销。` : `“${titleOf(nodeId)}”已经拿到外面了。可以撤销。`);
       return;
     }
     const joined = joinable(groupsNow().filter(group => !group.module), nodeId, canvasLinks(graph), dataOnlyIds(graph));
@@ -936,7 +959,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     // 离“消息组装”近的先放：清单、长期记忆一起收时，前后和线的先后一样。
     if (joined.group.collapsed) for (const left = [...joined.nodeIds]; left.length;) {
       const id = left.splice(Math.max(0, left.findIndex(item => graph.edges.some(edge => edge.from.nodeId === item && inside.includes(edge.to.nodeId)))), 1)[0]!;
-      positions = besideUser(id, inside, positions); inside = [...inside, id];
+      positions = besideUser(graph, id, inside, positions); inside = [...inside, id];
     }
     layout({ groups: joinGroup(groupsNow(), joined.group.id, joined.nodeIds), positions, selectedNodeIds: [], selectedEdgeIds: [] }, 'group', true);
     setNotice(`已收进“${joined.group.name}”。双击那一组可以展开看，结果都一样。`);
@@ -1086,15 +1109,15 @@ function CanvasInner(given: TeachingCanvasProps) {
     return new Set(props.graph.nodes.filter(node => node.kind === 'round.context' && chosen.has('round.append') || node.kind === 'round.append' && chosen.has('round.context')).map(node => node.id));
   }, [props.graph.nodes, props.editorState.selectedNodeIds]);
   const roundUpdating = props.graph.nodes.some(node => node.kind === 'round.append' && ['running', 'receiving'].includes(runtime?.nodes[node.id]?.state ?? '')), roundCount = runtime?.roundCount ?? 0;
-  // 会话关：新拿的一样插进了一组中间，线也接好了，卡片下面给一个“收进这一组”。
+  // 卡片下面的按钮：认得出是哪个模块的，给“收进‘X’”；引导叫他挪的也给。会话关里新拿的一样插进了一组中间，线也接好了，给“收进这一组”。
   const joins = useMemo(() => {
     const groups = props.editorState.groups ?? [], links = canvasLinks(props.graph), dataOnly = dataOnlyIds(props.graph);
     const plain = groups.filter(group => !group.module);
-    const intoModule = new Map(viewOnly || inside || !modules.length ? [] : props.graph.nodes.flatMap(node => { const module = moduleFor(node.id); return module ? [[node.id, { name: MODULES[module].name, module: true }] as const] : []; }));
-    return new Map<string, { readonly name: string; readonly module: boolean }>([...intoModule, ...(session && !viewOnly && plain.length ? props.graph.nodes.flatMap(node => { const joined = intoModule.has(node.id) ? null : joinable(plain, node.id, links, dataOnly), y = (id: string) => props.editorState.positions[id]?.y ?? 0;
+    const intoModule = new Map(viewOnly || !modules.length ? [] : props.graph.nodes.flatMap(node => { const module = moveOf(node.id), text = module ? `收进“${MODULES[module].name}”` : '拿到外面'; return module === undefined ? [] : [[node.id, { text, name: `把“${titleOf(node.id)}”${text}`, asked: askedMove(node.id) !== undefined }] as const]; }));
+    return new Map<string, NonNullable<TeachingNode['data']['join']>>([...intoModule, ...(session && !viewOnly && plain.length ? props.graph.nodes.flatMap(node => { const joined = intoModule.has(node.id) ? null : joinable(plain, node.id, links, dataOnly), y = (id: string) => props.editorState.positions[id]?.y ?? 0;
       // 连着的几样点一次一起收：按钮只挂在最下面那张底下，不压着别的卡。
-      return joined && [...joined.nodeIds].sort((a, b) => y(b) - y(a) || (a < b ? -1 : 1))[0] === node.id ? [[node.id, { name: joined.group.name, module: false }] as const] : []; }) : [])]);
-  }, [props.graph, props.editorState.groups, props.editorState.positions, Boolean(session), viewOnly, modules, inside, hint]);
+      return joined && [...joined.nodeIds].sort((a, b) => y(b) - y(a) || (a < b ? -1 : 1))[0] === node.id ? [[node.id, { text: '收进这一组', name: `把“${titleOf(node.id)}”收进“${joined.group.name}”`, asked: false }] as const] : []; }) : [])]);
+  }, [props.graph, props.editorState.groups, props.editorState.positions, props.editorState.displayNames, Boolean(session), viewOnly, modules, inside, hint, spots]);
   /** 引导这一步要接的口，落在画面上这一块的哪几个上。 */
   const hintsAt = (id: string) => [...hint.outputs.flatMap(end => end.nodeId === id ? [`output:${end.port}`] : []), ...hint.inputs.flatMap(end => end.nodeId === id ? [`input:${end.port}`] : [])];
   const teachingNodes: TeachingNode[] = useMemo(() => props.graph.nodes.flatMap((n, index) => display.hidden.has(n.id) || !scene.projection.has(n.id) ? [] : [((): TeachingNode => {
@@ -1107,7 +1130,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     const signature = JSON.stringify(data), previous = visualCache.current.get(n.id);
     const stableData = previous?.signature === signature ? previous.data : data;
     visualCache.current.set(n.id, { signature, data: stableData });
-    return { id: n.id, type: 'teaching', ...(measured.current.has(n.id) ? { measured: measured.current.get(n.id)! } : {}), className: [n.id === props.inspectedNodeId && 'inspected', n.id === landed.node && 'landed', roundPartners.has(n.id) && 'partner', spots.has(n.id) && 'spotlight'].filter(Boolean).join(' '), style: { width: geometry.width, height: geometry.height }, position: props.editorState.positions[n.id] ?? { x: 40 + index * 280, y: 40 }, selected: props.editorState.selectedNodeIds.includes(n.id), dragHandle: '.canvas-drag', data: stableData };
+    return { id: n.id, type: 'teaching', ...(measured.current.has(n.id) ? { measured: measured.current.get(n.id)! } : {}), className: [n.id === props.inspectedNodeId && 'inspected', n.id === landed.node && 'landed', roundPartners.has(n.id) && 'partner', (spots.has(n.id) || joins.get(n.id)?.asked) && 'spotlight'].filter(Boolean).join(' '), style: { width: geometry.width, height: geometry.height }, position: props.editorState.positions[n.id] ?? { x: 40 + index * 280, y: 40 }, selected: props.editorState.selectedNodeIds.includes(n.id), dragHandle: '.canvas-drag', data: stableData };
   })()]), [props.graph, props.editorState, fallbackObservation, runtime?.nodes, props.diagnostics, compact, projection, layer, props.inspectedNodeId, landed.node, hint, props.kindNotes, roles, halfWired, scene, display.hidden, spots, joins, roundPartners, roundUpdating, roundCount]);
   const spotCard = (card: GroupCard) => card.group.nodeIds.map(id => spots.get(id)).find(Boolean);
   /** 轮到的组件收在这一组里：卡片替它亮。 */
@@ -1115,17 +1138,18 @@ function CanvasInner(given: TeachingCanvasProps) {
   /** 这一步要接的端口露在卡片上的，在卡片上亮。 */
   const cardHints = (card: GroupCard) => card.ports.flatMap(port => hint[port.direction === 'output' ? 'outputs' : 'inputs'].some(end => end.nodeId === port.nodeId && end.port === port.port) ? [`${port.direction}:${port.name}`] : []);
   /** 引导要看、要接的在这个模块里面：把模块圈出来，让他自己双击进去。 */
-  const moduleSpot = (card: ModuleCard) => { const spot = spots.get(card.id) ?? card.group.nodeIds.map(id => spots.get(id)).find(Boolean); return !spot ? hint.enter === card.module ? '双击进去' : undefined : spot.nodeId === card.id ? spot.label : `要${spot.pick ? '点' : '看'}的组件在这个模块里，先双击进去`; };
+  const moduleSpot = (card: ModuleCard) => { const spot = spots.get(card.id) ?? card.group.nodeIds.map(id => spots.get(id)).find(Boolean); return !spot ? hint.enter === card.module ? '双击进去' : undefined : spot.nodeId === card.id ? spot.label : spot.move !== undefined ? '双击进去' : `要${spot.pick ? '点' : '看'}的组件在这个模块里，先双击进去`; };
   /** 反过来：人在里面，要看、要接的在外面，把“回到上一层”圈出来。 */
-  const backSpot = inside === null ? undefined : hint.back ? '这根线在外面接，先回到上一层' : [...spots.values()].some(spot => spot.nodeId !== moduleCardId(inside) && !scene.projection.has(spot.nodeId) && (moduleOfCard(spot.nodeId) || props.graph.nodes.some(node => node.id === spot.nodeId))) ? '要看的在外面，先回到上一层' : undefined;
-  const titleOf = (id: string) => props.editorState.displayNames[id] || componentTitle(props.graph.nodes.find(node => node.id === id)?.kind ?? '');
+  const backSpot = inside === null ? undefined : hint.back && !hint.move ? '这根线在外面接，先回到上一层' : hint.back || [...spots.values()].some(spot => spot.nodeId !== moduleCardId(inside) && !scene.projection.has(spot.nodeId) && (moduleOfCard(spot.nodeId) || props.graph.nodes.some(node => node.id === spot.nodeId))) ? '接下来在外面，先回到上一层' : undefined;
+  /** 收起来的一叠里有哪几张。 */
+  const membersIn = (card: Pick<GroupCard, 'group'>): FolderMember[] => card.group.nodeIds.flatMap(id => { const kind = props.graph.nodes.find(node => node.id === id)?.kind; return kind ? [{ id, kind, title: props.editorState.displayNames[id] || componentTitle(kind) }] : []; });
   /** 里面标红的第一张。外面看，模块卡写“需检查”，点一下进到那张。 */
   const failingIn = (card: ModuleCard) => { const nodeId = card.group.nodeIds.find(id => runtime?.nodes[id]?.state === 'failed' || props.diagnostics?.some(item => item.nodeId === id && item.severity === 'error')); return nodeId ? { nodeId, title: titleOf(nodeId) } : undefined; };
   const nodes: FlowNode[] = useMemo(() => [
     ...display.frames.map((frame): GroupFrameNode => ({ id: `frame:${frame.group.id}`, type: 'groupFrame', position: { x: frame.x, y: frame.y }, style: { width: frame.width, height: frame.height }, draggable: false, selectable: false, focusable: false, zIndex: -1, data: { frame } })),
     ...teachingNodes,
-    ...display.cards.map((card): GroupCardNode => ({ id: card.id, type: 'groupCard', ...(measured.current.has(card.id) ? { measured: measured.current.get(card.id)! } : {}), position: card.position, style: { width: card.geometry.width, height: card.geometry.height }, selected: card.group.nodeIds.every(id => props.editorState.selectedNodeIds.includes(id)), dragHandle: '.canvas-drag', ariaLabel: `组 ${card.group.name}，${card.group.nodeIds.length} 样组件，按 Enter 展开`, ...(spotCard(card) ? { className: 'spotlight' } : {}), data: { card, members: card.group.nodeIds.flatMap(id => { const kind = props.graph.nodes.find(node => node.id === id)?.kind; return kind ? [{ id, kind, title: props.editorState.displayNames[id] || componentTitle(kind) }] : []; }), layer, hints: cardHints(card), spot: spotCard(card) && `要${spotCard(card)!.pick ? '点' : '看'}的组件在这一组里，先双击展开`, acting: actingIn(card) } })),
-    ...scene.cards.map((card): ModuleCardNode => { const spot = moduleSpot(card), acting = actingIn(card); return { id: card.id, type: 'moduleCard', ...(measured.current.has(card.id) ? { measured: measured.current.get(card.id)! } : {}), position: card.position, style: { width: card.geometry.width, height: card.geometry.height }, selected: card.group.nodeIds.every(id => props.editorState.selectedNodeIds.includes(id)), dragHandle: '.canvas-drag', ariaLabel: `模块 ${card.group.name}，${card.group.nodeIds.length} 样组件，按 Enter 进去看`, className: [spot && 'spotlight', card.id === landed.node && 'landed'].filter(Boolean).join(' '), data: { card, layer, hints: hintsAt(card.id), spot, acting: acting && titleOf(acting), failing: failingIn(card), entry: roles.start !== null && card.group.nodeIds.includes(roles.start) } }; }),
+    ...display.cards.map((card): GroupCardNode => ({ id: card.id, type: 'groupCard', ...(measured.current.has(card.id) ? { measured: measured.current.get(card.id)! } : {}), position: card.position, style: { width: card.geometry.width, height: card.geometry.height }, selected: card.group.nodeIds.every(id => props.editorState.selectedNodeIds.includes(id)), dragHandle: '.canvas-drag', ariaLabel: `组 ${card.group.name}，${card.group.nodeIds.length} 样组件，按 Enter 展开`, ...(spotCard(card) ? { className: 'spotlight' } : {}), data: { card, members: membersIn(card), layer, hints: cardHints(card), spot: spotCard(card) && `要${spotCard(card)!.pick ? '点' : '看'}的组件在这一组里，先双击展开`, acting: actingIn(card) } })),
+    ...scene.cards.map((card): ModuleCardNode => { const spot = moduleSpot(card); return { id: card.id, type: 'moduleCard', ...(measured.current.has(card.id) ? { measured: measured.current.get(card.id)! } : {}), position: card.position, style: { width: card.geometry.width, height: card.geometry.height }, selected: card.group.nodeIds.every(id => props.editorState.selectedNodeIds.includes(id)), dragHandle: '.canvas-drag', ariaLabel: `模块 ${card.group.name}，${card.group.nodeIds.length} 样组件，按 Enter 进去看`, className: [spot && 'spotlight', card.id === landed.node && 'landed'].filter(Boolean).join(' '), data: { card, members: membersIn(card), layer, hints: hintsAt(card.id), spot, acting: actingIn(card), failing: failingIn(card), entry: roles.start !== null && card.group.nodeIds.includes(roles.start) } }; }),
     ...scene.blocks.map((block): ModuleBlockNode => ({ id: block.id, type: 'moduleBlock', ...(measured.current.has(block.id) ? { measured: measured.current.get(block.id)! } : {}), position: block.position, style: { width: block.geometry.width, height: block.geometry.height }, draggable: false, selectable: false, focusable: false, deletable: false, data: { block, layer, hints: hintsAt(block.id) } })),
   ], [teachingNodes, display, scene, props.editorState.selectedNodeIds, props.editorState.displayNames, props.graph.nodes, props.diagnostics, layer, hint, spots, runtime?.nodes, acts, landed.node, roles]);
   useEffect(() => { const ids = new Set(props.graph.nodes.map(n => n.id)); for (const id of visualCache.current.keys()) if (!ids.has(id)) visualCache.current.delete(id); }, [props.graph.nodes]);
@@ -1162,19 +1186,17 @@ function CanvasInner(given: TeachingCanvasProps) {
     if (from === module) { if (nodeId) center(nodeId, select); return; }
     clearWire();
     let doc = outerOf(value.current);
-    const { groups } = doc.editorState, seen = groups?.some(group => group.module === from && !(group.opened && group.collapsed)) ? groups.map(group => group.module === from ? { ...group, opened: true, collapsed: true } : group) : groups;
+    // 进去就记成看过了，不等出来：人还在里面就刷新、就换关，下回也不再替他重摆。
+    const { groups } = doc.editorState, into = groups?.find(group => module && group.module === module), fresh = !into?.opened;
+    const seen = into && !(into.opened && into.collapsed) ? groups!.map(group => group === into ? { ...group, opened: true, collapsed: true } : group) : groups;
     const nothing = <T,>(list: T[]) => list.length ? [] : list;
     doc = { ...doc, editorState: { ...doc.editorState, ...(seen ? { groups: seen } : {}), selectedNodeIds: nothing(doc.editorState.selectedNodeIds), selectedEdgeIds: nothing(doc.editorState.selectedEdgeIds) } };
     if (from === null) outerCare.current = { touched: viewTouched.current, auto: autoView.current, full: openedFull.current };
     room.current = module ? { module, view: doc.editorState.viewport, blocks: null, wires: [] } : OUTSIDE; redraw(count => count + 1);
     if (module) {
-      let view = viewOf(doc);
-      // 头一次进去：里面几样还是照外面摆的，散着或者叠着，先替他排整齐。本来就摆得好的不动。
-      if (!seen?.find(group => group.module === module)?.opened) {
-        const { scene: rough } = sceneOf(doc, view.zoom), boxes = canvasBounds(rough.graph, rough.positions, rough.projection), tidy = tidied(doc, module);
-        if (tidy.view.zoom > view.zoom * 1.12 || boxes.some((a, i) => boxes.some((b, j) => j > i && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height))) { doc = tidy.next; view = tidy.view; }
-      }
-      doc = { ...doc, editorState: { ...doc.editorState, viewport: view } };
+      // 头一次进去：里面几样还是照外面摆的，散着或者叠着，先替他排整齐，和点一下“整理”一样。以后再进来，照他摆的。
+      const { next, view } = fresh ? tidied(doc, module) : { next: doc, view: viewOf(doc) };
+      doc = { ...next, editorState: { ...next.editorState, viewport: view } };
       viewTouched.current = false; autoView.current = view; openedFull.current = true;
     }
     emit(doc, 'module-view', false, false); refresh();
@@ -1182,10 +1204,18 @@ function CanvasInner(given: TeachingCanvasProps) {
     if (nodeId) center(nodeId, select);
     else setFeedback({ text: module ? `进到“${MODULES[module].name}”里面了。左边是输入，右边是输出。` : '回到上一层了。', repair: false });
   };
-  /** 把这一层里的一张挪到中间。收在卡片里的，停在它所在的那张卡片上；选中就选中整组。 */
+  /** 照这个视野，这一层看得全不全：左右、左上角那一行底下、工具条上面，一点都没盖住。 */
+  const showsAll = (view: CanvasViewport) => {
+    const boxes = boxesOf(sceneOf(value.current, view.zoom).display), { width, height } = surfaceSize;
+    return boxes.every(box => box.x * view.zoom + view.x >= -1 && (box.x + box.width) * view.zoom + view.x <= width + 1 && box.y * view.zoom + view.y >= headroom(room.current.module) - 1 && (box.y + box.height) * view.zoom + view.y <= height - FIT_INSET.bottom + 1);
+  };
+  /** 去看这一层里的一张。在模块里面，一屏放得下就整个放进来，两边的输入块、输出块都露着；放不下，和在外面一样，把它挪到中间。
+   * 收在卡片里的，停在它所在的那张卡片上；选中就选中整组。 */
   const center = (id: string, select: boolean) => {
-    const now = displayRef.current, { zoom } = value.current.editorState.viewport, card = shownAs(id) ?? id, view = neighborhoodView(card, now.graph, routeCanvas(now.graph, now.editor, now.projection), zoom, surfaceSize.width, surfaceSize.height);
+    const now = displayRef.current, { viewport: old } = value.current.editorState, card = shownAs(id) ?? id, whole = room.current.module ? showsAll(old) ? old : [viewOf(value.current)].find(showsAll) : undefined;
+    const view = whole ?? neighborhoodView(card, now.graph, routeCanvas(now.graph, now.editor, now.projection), old.zoom, surfaceSize.width, surfaceSize.height);
     if (!view) return;
+    if (whole) { viewTouched.current = false; autoView.current = whole; }
     layout({ viewport: view, ...(select ? { selectedNodeIds: [...membersOf(card)], selectedEdgeIds: [] } : {}) }, 'locate');
     void flow.setViewport(view);
   };

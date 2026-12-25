@@ -7,7 +7,7 @@
 // 存着的几段和方案对不上了（方案被别处改过、卡没了），读的时候不算数，不报错。
 import type { CanvasEdge, CanvasEndpoint, CanvasGraph, EditorGroup, ModuleKind, ModuleSegment } from '@agent-learning/contracts';
 import { canvasConnectionError, canvasPort } from '../../capabilities/src';
-import { MODULES, moduleCardId, moduleOfCard, modulePort } from './modules';
+import { MODULES, moduleCardId, moduleHome, moduleOfCard, modulePort, moduleTakes } from './modules';
 import type { ModulePort } from './modules';
 
 /** 一张画布和它上面收着的组。下面几个写的函数都不改传进来的，返回新的一份。 */
@@ -210,6 +210,38 @@ export function regroup({ graph, groups: before }: ModuleBoard, groups: readonly
     if (left.every((group, index) => group.segments?.length === stored[index]!.segments?.length)) return stored;
     stored = left;
   }
+}
+
+// ---- 没有口可走的线：挪哪张卡就通 ----
+/** 一张卡该换到哪一层：收进这个模块，或者拿到外面（null）。 */
+export interface CardMove { readonly nodeId: string; readonly module: ModuleKind | null }
+/** 照着挪。方案不动。 */
+export const moveCard = (board: ModuleBoard, { nodeId, module }: CardMove): EditorGroup[] => regroup(board, board.groups.flatMap((group): EditorGroup[] => {
+  if (!group.module || (group.module === module) === group.nodeIds.includes(nodeId)) return [group];
+  const nodeIds = group.module === module ? [...group.nodeIds, nodeId] : group.nodeIds.filter(id => id !== nodeId);
+  return nodeIds.length ? [{ ...group, nodeIds }] : [];
+}));
+/** 这根线的两头，哪一张放错了层。挪了它，没有口可走的少一根，才算；挪哪张都不通是 null。 */
+function moveFor(board: ModuleBoard, { from, to }: CanvasEdge, lost: number): CardMove | null {
+  const { graph, groups } = board, kept = (module: ModuleKind) => modulesOf(groups).some(group => group.module === module);
+  for (const [{ nodeId }, other] of [[from, to], [to, from]] as const) {
+    // 认得出归谁的，就去那儿，那个模块没收着就是外面；还说不准的，看它能不能接在另一头那个模块的路上。
+    const home = moduleHome(graph, nodeId), there = moduleHolding(groups, other.nodeId), module = home === undefined ? there && moduleTakes(there, graph.nodes.find(node => node.id === nodeId)!.kind) ? there : null : home && kept(home) ? home : null;
+    if (module !== moduleHolding(groups, nodeId) && moduleWires({ graph, groups: moveCard(board, { nodeId, module }) }).strays.length < lost) return { nodeId, module };
+  }
+  return null;
+}
+/** 新接的线里有没有口可走的，就说先挪哪张。before 是接以前的方案：原来就没有口的不管。都有口走、挪哪张都不通，是 null。 */
+export function strayMove(board: ModuleBoard, before: CanvasGraph): CardMove | null {
+  const { strays } = moduleWires(board), had = new Set(before.edges.map(segmentId));
+  for (const edge of strays) if (!had.has(segmentId(edge))) { const move = moveFor(board, edge, strays.length); if (move) return move; }
+  return null;
+}
+/** 一张一张挪，直到新接的线都有口走，或者挪不动了。不用挪的，原样返回同一份 groups。 */
+export function houseCards(board: ModuleBoard, before: CanvasGraph): readonly EditorGroup[] {
+  let { groups } = board;
+  for (let move; (move = strayMove({ graph: board.graph, groups }, before));) groups = moveCard({ graph: board.graph, groups }, move);
+  return groups;
 }
 
 /** 只接了一头的口。text 直接给学习者看。 */

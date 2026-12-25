@@ -1,5 +1,5 @@
 // 模块卡、输入块和输出块长什么样（modules-tasks.md 第四节，画面见原型 modules-3、modules-4）。
-// 模块卡：标题条用模块自己的颜色，下面一句它管什么，再下面是它自己的口，最底下“双击进去看”。
+// 模块卡：四个都是一种样子，收起来的一叠（FolderFace.tsx），口上只写名字。它管什么，鼠标停上去才显示；模块自己的颜色只用在里面。
 // 输入块、输出块：只在模块里面有，一块一个口，删不掉、挪不动。
 import { useEffect } from 'react';
 import type { CSSProperties } from 'react';
@@ -9,13 +9,15 @@ import type { CanvasPort } from '@agent-learning/contracts';
 import { MODULES } from '../../../../../packages/levels/src/modules';
 import { accepts, landedOn, samePort, tagScale, useInteraction } from './canvas-interaction';
 import type { Layer } from './canvas-interaction';
-import { MODULE_LINE, MODULE_TITLE, portTargetSize } from './geometry';
+import { FolderFace } from './FolderFace';
+import type { FolderMember } from './FolderFace';
+import { portTargetSize } from './geometry';
 import type { NodeGeometry } from './geometry';
 import { isStrayPort, missingLabel } from './module-display';
 import type { ModuleBlock, ModuleCard, ModuleCardPort } from './module-display';
 import { portTone } from './visual-model';
 
-export type ModuleCardNode = Node<{ card: ModuleCard; layer: Layer; hints: readonly string[]; spot?: string | undefined; /** 里面正在跑的那张叫什么。 */ acting?: string | undefined; /** 里面标红的第一张。 */ failing?: { nodeId: string; title: string } | undefined; /** 起点在里面。 */ entry: boolean }, 'moduleCard'>;
+export type ModuleCardNode = Node<{ card: ModuleCard; /** 里面有哪几张。 */ members: readonly FolderMember[]; layer: Layer; hints: readonly string[]; spot?: string | undefined; /** 里面正在跑的那张。 */ acting?: string | undefined; /** 里面标红的第一张。 */ failing?: { nodeId: string; title: string } | undefined; /** 起点在里面。 */ entry: boolean }, 'moduleCard'>;
 export type ModuleBlockNode = Node<{ block: ModuleBlock; layer: Layer; hints: readonly string[] }, 'moduleBlock'>;
 
 /** 模块上的一个口。模块卡、输入块、输出块用同一个。name 是读屏念的整句。 */
@@ -34,13 +36,9 @@ export function ModuleCardView({ id, data }: NodeProps<ModuleCardNode>) {
   const updateInternals = useUpdateNodeInternals();
   useEffect(() => { updateInternals(id); }, [id, geometry, zoom, updateInternals]);
   const portOf = (port: CanvasPort) => card.ports.find(item => item.name === port.name && item.direction === port.direction) as ModuleCardPort;
-  const half = card.ports.filter(port => port.missing), note = data.acting ? undefined : half[0] && `“${half[0].label}”${missingLabel(half[0], half[0].missing!)}${half.length > 1 ? `，还有 ${half.length - 1} 个口` : ''}`;
-  return <article className="canvas-node canvas-module-card" data-module={module} data-tone={MODULES[module].color} data-acting={Boolean(data.acting)} data-diagnostic={Boolean(failing)} style={{ width: geometry.width, height: geometry.height, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
-    <div className="canvas-drag canvas-module-face" style={{ height: geometry.height }} title="双击进去，看看里面的组件">
-      <header className="canvas-module-title" style={{ height: MODULE_TITLE }}><strong title={group.name}>{group.name}</strong><span>{group.nodeIds.length} 样</span></header>
-      <p className="canvas-module-line" style={{ height: MODULE_LINE }}>{MODULES[module].line}</p>
-      <footer className="canvas-module-foot" data-half={Boolean(note)} title={half.length ? half.map(port => port.text).join('\n') : undefined}>{data.acting ? <><span className="component-status-dot" aria-hidden="true" />{data.acting} 执行中</> : note ?? '双击进去看'}</footer>
-    </div>
+  const half = card.ports.filter(port => port.missing), note = half[0] && `“${half[0].label}”${missingLabel(half[0], half[0].missing!)}${half.length > 1 ? `，还有 ${half.length - 1} 个口` : ''}`;
+  return <article className="canvas-node canvas-module-card" data-module={module} data-acting={Boolean(data.acting)} data-diagnostic={Boolean(failing)} style={{ width: geometry.width, height: geometry.height, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
+    <FolderFace name={group.name} members={data.members} height={geometry.height} acting={data.acting} title={`${MODULES[module].line}。双击进去，看看里面的组件`} foot={note ?? '双击进去看'} warning={note && half.map(port => port.text).join('\n')} />
     {data.entry && <span className="canvas-start-badge" title="没有执行线接进起点的“进入”，就从它开始">起点在里面</span>}
     {failing && <button type="button" className="canvas-module-failing nodrag nopan" title={`进到“${group.name}”里面，看“${failing.title}”`} aria-label={`${group.name} 需检查，点一下进到“${failing.title}”`} onClick={event => { event.stopPropagation(); interaction.enterModule(module, failing.nodeId); }}>需检查</button>}
     {data.spot && <span className="canvas-spot-tag" style={{ scale: `${tagScale(zoom)}` }}>{data.spot}</span>}

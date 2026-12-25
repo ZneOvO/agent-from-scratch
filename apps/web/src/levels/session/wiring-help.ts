@@ -13,7 +13,8 @@ import { GUARD_CARDS, SYSTEM_CARDS } from '../../../../../packages/levels/src/se
 import { applyGuardStep, GUARD_STEPS, guardSteps } from '../../../../../packages/levels/src/permission-settings';
 import type { GuardStep } from '../../../../../packages/levels/src/permission-settings';
 import { moduleCardId } from '../../../../../packages/levels/src/modules';
-import { moduleWires, openModulePorts, replaceGraph } from '../../../../../packages/levels/src/module-wires';
+import { moduleHolding, moduleWires, openModulePorts, replaceGraph } from '../../../../../packages/levels/src/module-wires';
+import type { CardMove } from '../../../../../packages/levels/src/module-wires';
 import { foldSession, unfoldSession, wireId } from '../../editor/session-canvas/fold';
 import { adoptCards } from '../guide/module-steps';
 import type { HintEnd } from '../../editor/sharedcanvas/TeachingCanvas';
@@ -61,6 +62,8 @@ export interface WiringGap {
   readonly next: { readonly from: HintEnd; readonly to: HintEnd } | null;
   /** 画布上收着模块时才有：剩下的活在哪几个模块里面（先进第一个），外面还有没有。 */
   readonly layers?: { readonly inside: readonly ModuleKind[]; readonly outside: boolean };
+  /** 他自己拿的一张放错了一层，留在那儿线就没有口可走：先把它收进该在的模块，或者拿到外面。at 是它现在在哪一层。 */
+  readonly move?: CardMove & { readonly at: ModuleKind | null };
   /** 这一步要用、只接了一头的模块口。missing 是还差哪一头。 */
   readonly halves?: readonly { readonly module: ModuleKind; readonly port: string; readonly missing: 'outside' | 'inside'; readonly text: string }[];
 }
@@ -81,15 +84,16 @@ const NEEDED: Readonly<Record<string, { readonly into: readonly string[]; readon
 const OWN_CALL = { into: ['enter', 'messages'], out: ['next', 'text'] };
 /**
  * 收着模块时，剩下的活分里外：照接好以后的样子画一遍，看哪几段现在还没有。
- * 替他新放的卡，该在哪个模块里就算在哪个里；他自己拿的卡放在哪就在哪，放在外面也接得通。
+ * 替他新放的卡，该在哪个模块里就算在哪个里；他自己拿的卡放在哪就在哪，放在外面接得通的，不叫他搬。
  */
-function moduleGap(now: CanvasGraph, goal: CanvasGraph, groups: readonly EditorGroup[]): Pick<WiringGap, 'layers' | 'halves'> {
+function moduleGap(now: CanvasGraph, goal: CanvasGraph, groups: readonly EditorGroup[]): Pick<WiringGap, 'layers' | 'halves' | 'move'> {
   const key = ({ inside, kind, from, to }: ModuleSegment & { readonly inside: ModuleKind | null }) => [inside ?? '', kind, from.nodeId, from.port, to.nodeId, to.port].join(' ');
-  const have = new Set(moduleWires({ graph: now, groups }).wires.map(key)), wanted = moduleWires(replaceGraph(goal, adoptCards(now, goal, groups))).wires, left = wanted.filter(wire => !have.has(key(wire)));
+  const adopted = adoptCards(now, goal, groups), have = new Set(moduleWires({ graph: now, groups }).wires.map(key)), wanted = moduleWires(replaceGraph(goal, adopted)).wires, left = wanted.filter(wire => !have.has(key(wire)));
   const inside = [...new Set(left.flatMap(wire => wire.inside ?? []))];
   // 只接了一头，差的那一头这一步也不要的，不提：写摘要的那一串，外面本来就可以先不接。
   const halves = openModulePorts({ graph: now, groups }).filter(({ module, port, missing }) => left.some(wire => (wire.inside === module) === (missing === 'inside') && [wire.from, wire.to].some(end => end.nodeId === moduleCardId(module) && end.port === port.id)));
-  return { layers: { inside, outside: left.some(wire => wire.inside === null) }, ...(halves.length ? { halves: halves.map(({ module, port, missing, text }) => ({ module, port: port.id, missing, text })) } : {}) };
+  const astray = now.nodes.find(({ id }) => moduleHolding(adopted, id) !== moduleHolding(groups, id))?.id;
+  return { layers: { inside, outside: left.some(wire => wire.inside === null) }, ...(astray === undefined ? {} : { move: { nodeId: astray, module: moduleHolding(adopted, astray), at: moduleHolding(groups, astray) } }), ...(halves.length ? { halves: halves.map(({ module, port, missing, text }) => ({ module, port: port.id, missing, text })) } : {}) };
 }
 /** 这一步还差什么。认不出那一圈、算不出该怎么接，是 null。groups 是画布上收着的组：收着模块，才分里外说。 */
 export function wiringGap(solution: SolutionSpec, connect: SessionConnect, before?: CanvasGraph, groups: readonly EditorGroup[] = []): WiringGap | null {
@@ -110,9 +114,11 @@ export function wiringGap(solution: SolutionSpec, connect: SessionConnect, befor
 }
 /**
  * 接线的一步该先走到哪一层：人在的这一层还有活，就在这儿接着做；没有了，去有活的那个模块，或者回到外面。说不清是 undefined。
+ * 有一张放错了一层，先去它那儿把它挪过去。
  */
 export function gapLayer(gap: WiringGap | null | undefined, inside: ModuleKind | null): ModuleKind | null | undefined {
   if (!gap?.layers) return undefined;
+  if (gap.move) return gap.move.at;
   const { inside: modules, outside } = gap.layers;
   if (inside !== null) return modules.includes(inside) ? inside : modules[0] ?? (outside ? null : undefined);
   return modules[0] ?? (outside ? null : undefined);

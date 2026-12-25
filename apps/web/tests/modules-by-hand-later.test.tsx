@@ -21,7 +21,7 @@ async function reach(levelId: string, tasks: readonly string[], stop: string) {
 }
 const wiring = async () => { fireEvent.click(screen.getByRole('tab', { name: /^接线/ })); await waitFor(() => expect(find('.session-wiring .canvas-node')).toBeTruthy()); };
 /** 模块卡右上角写的“几样”。 */
-const size = (kind: string) => card(`module-${kind}`).querySelector('.canvas-module-title span')!.textContent;
+const size = (kind: string) => card(`module-${kind}`).querySelector('.canvas-folder-title span')!.textContent;
 /** 外面看得到的：十一样以内，四个模块各一张，里面的卡一张也不露。 */
 const collected = () => { for (const kind of ['context', 'tools', 'answer', 'compaction']) expect(shown()).toContain(`module-${kind}`); expect(all('.react-flow__node')).toHaveLength(11); };
 

@@ -15,6 +15,8 @@ import { COMPONENT_INTROS, introPage } from '../guide/component-intros';
 import { SessionDialog } from './parts';
 import type { SessionLevelPage } from './page';
 import type { SessionCanvasView } from './use-session-canvas';
+import { moduleHolding } from '../../../../../packages/levels/src/module-wires';
+import { adoptCards } from '../guide/module-steps';
 import { CompactionFields, ThresholdField } from './ContextPanel';
 import type { WiringProblem } from './wiring-problems';
 import { ToolOffers } from './ToolOffers';
@@ -62,16 +64,18 @@ export function SessionWiring(p: SessionWiringProps) {
   const brought = useMemo(() => broughtCards(solution, { fieldValues: p.fieldValues }, limits, wiring.owns), [solution, p.fieldValues.canvasV2, limitsKey]);
   const session = useMemo(() => ({ limits, from: wiring.from, brought, opened: wiring.opened(solution, p.shelfRound), ...(p.note ? { note: p.note } : {}) }), [solution, limitsKey, brought, p.note, p.shelfRound]);
   const mine = useRef<CanvasTransactionHandle>(null), canvas = p.canvas ?? mine, handled = useRef(0), [found, setFound] = useState<CanvasLocation>(), [opened, setOpened] = useState<string | null>(null);
-  // 替做的一步：画布装好了再交给它。新拿的卡放在它要接的那张旁边，画面挪过去。
+  // 替做的一步：画布装好了再交给它。新拿的卡收进它该在的模块，放在它要接的那张旁边，画面挪过去；他自己放错了一层的，也挪过去重新摆。
   useEffect(() => {
     const { request } = p;
     if (!request || handled.current === request.id || !canvas.current) return;
     handled.current = request.id; let refused = false;
     try {
       canvas.current.commit(now => {
-        const next = foldSession(request.solve(solution)), placed = settle(next, now.editorState), added = next.nodes.find(node => !now.graph.nodes.some(item => item.id === node.id));
-        if (added) setFound({ nodeId: added.id });
-        return { ...now, graph: next, editorState: { ...now.editorState, positions: placed, selectedNodeIds: [], selectedEdgeIds: [] } };
+        const next = foldSession(request.solve(solution)), { groups: before = [], positions } = now.editorState, groups = adoptCards(now.graph, next, before);
+        const added = next.nodes.find(node => !now.graph.nodes.some(item => item.id === node.id)), moved = new Set(next.nodes.filter(({ id }) => moduleHolding(groups, id) !== moduleHolding(before, id)).map(({ id }) => id));
+        const editorState = { ...now.editorState, ...(now.editorState.groups ? { groups: [...groups] } : {}), positions: Object.fromEntries(Object.entries(positions).filter(([id]) => !moved.has(id))), selectedNodeIds: [], selectedEdgeIds: [] };
+        const seen = added?.id ?? [...moved][0]; if (seen) setFound({ nodeId: seen });
+        return { ...now, graph: next, editorState: { ...editorState, positions: settle(next, editorState) } };
       }, { reason: 'help', semantic: true });
     } catch { refused = true; }
     p.onRequestDone(refused);

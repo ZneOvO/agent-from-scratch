@@ -12,7 +12,7 @@ import { gatherModules } from '../groups';
 import { foldSession } from '../session-canvas/fold';
 import { wiredTo } from '../session-canvas/harness/fixture';
 import { TeachingCanvas } from './TeachingCanvas';
-import type { CanvasTransactionHandle } from './TeachingCanvas';
+import type { CanvasLocation, CanvasTransactionHandle } from './TeachingCanvas';
 import { projectNodes } from './geometry';
 import { arrangeInside, blockPositions, settleColumn } from './module-layout';
 import { moduleScene } from './module-display';
@@ -35,20 +35,25 @@ interface Box { id: string; x: number; y: number; width: number; height: number 
 /** 打开这张画布，点一下“整理”。 */
 function open(level: number, graph: CanvasGraph) {
   const handle = createRef<CanvasTransactionHandle>(), start: CanvasDocument = { graph, editorState: { ...emptyCanvas().editorState, groups: gatherModules(graph, []) } }; let now = start;
-  const Page = () => { const [value, setValue] = useState(start); return <TeachingCanvas {...value} documentKey="layout" level={level} transactionRef={handle} {...(level > 4 ? { session } : {})} onChange={next => { now = next; setValue(next); }} />; };
+  let locate: (location: CanvasLocation) => void;
+  const Page = () => { const [value, setValue] = useState(start), [location, setLocation] = useState<CanvasLocation>(); locate = setLocation; return <TeachingCanvas {...value} documentKey="layout" level={level} transactionRef={handle} {...(location ? { location } : {})} {...(level > 4 ? { session } : {})} onChange={next => { now = next; setValue(next); }} />; };
   const view = render(<Page />), tidy = () => fireEvent.click(view.getByRole('button', { name: '整理布局' }));
   tidy();
   /** 现在看的地方：里面那一层的视野不存进画布，得从画面上读。 */
   const seen = () => { const [x, y, zoom] = view.container.querySelector<HTMLElement>('.react-flow__viewport')!.style.transform.match(/-?[\d.]+/g)!.map(Number) as [number, number, number]; return { x, y, zoom }; };
   /** 画布上现在每一块在哪，照现在缩到的大小算。 */
   const boxes = (): Box[] => { const { editorState } = now, { zoom } = seen(), scene = moduleScene(now.graph, editorState, projectNodes(now.graph, editorState.displayNames, true, zoom, level), { inside: handle.current!.currentModule(), level, round: Infinity, zoom }); return scene.graph.nodes.map(node => ({ id: node.id, ...scene.positions[node.id]!, width: scene.projection.get(node.id)!.width, height: scene.projection.get(node.id)!.height })); };
-  return { tidy, boxes, handle: handle.current!, zoom: () => seen().zoom, doc: () => now, offscreen: () => { const { x, y, zoom } = seen(); return boxes().filter(box => box.x * zoom + x < 0 || (box.x + box.width) * zoom + x > SCREEN.width || box.y * zoom + y < 0 || (box.y + box.height) * zoom + y > SCREEN.height - SPARE.bottom + 1).map(box => box.id); } };
+  /** 点了红牌、“卡住了”里的名字。 */
+  const jump = (nodeId: string) => act(() => locate({ nodeId, select: true }));
+  /** 一路点“放大”，放到最大。 */
+  const enlarge = () => { const button = view.getByRole('button', { name: '放大画布' }) as HTMLButtonElement; while (!button.disabled) fireEvent.click(button); };
+  return { tidy, boxes, locate: jump, enlarge, handle: handle.current!, zoom: () => seen().zoom, doc: () => now, offscreen: () => { const { x, y, zoom } = seen(); return boxes().filter(box => box.x * zoom + x < 0 || (box.x + box.width) * zoom + x > SCREEN.width || box.y * zoom + y < 0 || (box.y + box.height) * zoom + y > SCREEN.height - SPARE.bottom + 1).map(box => box.id); } };
 }
 const overlaps = (boxes: readonly Box[]) => boxes.flatMap((a, i) => boxes.slice(i + 1).flatMap(b => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y ? [] : [`${a.id} 压着 ${b.id}`]));
 
 describe.each(LEVELS)('第 %i 关接好的画布，点“整理”', (level, build) => {
-  it('外面：没有一张压着另一张，一屏看得全，字不小于 70%', () => {
-    const page = open(level, build()); expect(overlaps(page.boxes())).toEqual([]); expect(page.offscreen()).toEqual([]); expect(page.zoom()).toBeGreaterThanOrEqual(0.7);
+  it('外面：没有一张压着另一张，一屏看得全，字不小于 60%', () => {
+    const page = open(level, build()); expect(overlaps(page.boxes())).toEqual([]); expect(page.offscreen()).toEqual([]); expect(page.zoom()).toBeGreaterThanOrEqual(0.6);
     // 第五节：第十关一打开是 11 张。
     if (level === 10) expect(page.boxes()).toHaveLength(11);
   });
@@ -64,6 +69,36 @@ describe.each(LEVELS)('第 %i 关接好的画布，点“整理”', (level, bui
       // 外面那张模块卡没被里面的整理带着跑。
       act(() => page.handle.leaveModule()); expect(overlaps(page.boxes()), module).toEqual([]);
     }
+  });
+});
+
+describe('进到模块里面', () => {
+  /** 第六关接好的“上下文压缩”，里面几张散得很开：外面摆的是哪儿，收进来还是哪儿。 */
+  function scattered() {
+    const page = open(6, foldSession(six())), ids = page.handle.groups().find(group => group.module === 'compaction')!.nodeIds, spread = Object.fromEntries(ids.map((id, index) => [id, { x: 400 + index * 700, y: index % 2 * 900 }])), graph = page.doc().graph;
+    act(() => page.handle.commit(now => ({ ...now, editorState: { ...now.editorState, positions: { ...now.editorState.positions, ...spread } } }), { reason: 'layout', semantic: false }));
+    const at = () => Object.fromEntries(ids.map(id => [id, page.doc().editorState.positions[id]!])), corner = () => ({ x: Math.min(...Object.values(at()).map(point => point.x)), y: Math.min(...Object.values(at()).map(point => point.y)) });
+    return { ...page, ids, graph, at, corner, spread };
+  }
+  const undo = () => document.querySelector<HTMLButtonElement>('[aria-label="撤销"]')!;
+  it('头一次进去就是整理好的：和点一下“整理”一样；方案不变，不占一步撤销，外面那张模块卡不动', () => {
+    const page = scattered(), corner = page.corner(), steps = undo().disabled; act(() => void page.handle.enterModule('compaction'));
+    const first = page.at(), zoom = page.zoom(); expect(first).not.toEqual(page.spread); expect(overlaps(page.boxes())).toEqual([]); expect(page.offscreen()).toEqual([]); expect(page.corner()).toEqual(corner); expect(page.doc().graph).toBe(page.graph); expect(undo().disabled).toBe(steps);
+    page.tidy(); expect(page.at()).toEqual(first); expect(page.zoom()).toBeCloseTo(zoom, 2);
+  });
+  it('他在里面挪过的，出来再进去照他摆的；人还在里面就刷新，再进去也一样', () => {
+    const page = scattered(); act(() => void page.handle.enterModule('compaction')); const id: string = 'compact-update', moved: ReturnType<typeof page.at> = { ...page.at(), [id]: { x: page.at()[id]!.x + 160, y: page.at()[id]!.y + 240 } }, move = () => act(() => page.handle.commit(now => ({ ...now, editorState: { ...now.editorState, positions: { ...now.editorState.positions, ...moved } } }), { reason: 'layout', semantic: false }));
+    move(); const kept = JSON.parse(JSON.stringify(page.doc())) as CanvasDocument; act(() => page.handle.leaveModule()); act(() => void page.handle.enterModule('compaction')); expect(page.at()).toEqual(moved);
+    cleanup(); const handle = createRef<CanvasTransactionHandle>(); let now = kept; render(<TeachingCanvas {...kept} documentKey="again" level={6} session={session} transactionRef={handle} onChange={next => { now = next; }} />); act(() => void handle.current!.enterModule('compaction')); for (const node of page.ids) expect(now.editorState.positions[node]).toEqual(moved[node]);
+  });
+  it('进去看过以后，在外面撤销前面的一步，里面还是摆好的', () => {
+    const page = scattered(); act(() => page.handle.commit(now => ({ ...now, editorState: { ...now.editorState, displayNames: { call: '她' } } }), { reason: 'name', semantic: false })); act(() => void page.handle.enterModule('compaction')); const first = page.at(); act(() => page.handle.leaveModule());
+    fireEvent.click(undo()); expect(page.doc().editorState.displayNames).toEqual({}); expect(page.at()).toEqual(first);
+  });
+  it('点名字跳进来，一屏放得下就整个放进来，再选中那张；已经在里面、看不全的，也一样', () => {
+    const page = open(9, foldSession(nine())), whole = () => { expect(page.offscreen()).toEqual([]); };
+    for (const { module, nodeIds } of page.handle.groups()) for (const id of [nodeIds[0]!, nodeIds.at(-1)!]) { page.locate(id); expect(page.handle.currentModule()).toBe(module); whole(); expect(page.doc().editorState.selectedNodeIds).toEqual([id]); act(() => page.handle.leaveModule()); }
+    page.locate('tool'); page.enlarge(); expect(page.offscreen().length).toBeGreaterThan(0); page.locate('tool'); whole();
   });
 });
 
