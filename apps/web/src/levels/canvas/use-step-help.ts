@@ -4,7 +4,11 @@ import type { RefObject } from 'react';
 import type { CanvasGraph } from '@agent-learning/contracts';
 import type { CanvasTransactionHandle, ComponentDetailsTab } from '../../editor/sharedcanvas';
 import { removeElements } from '../../editor/sharedcanvas/state';
+import { moduleHolding } from '../../../../../packages/levels/src/module-wires';
+import { goToLayer, helpModule, moduleCanvas } from '../guide/module-steps';
+import type { ModuleSight } from '../guide/module-steps';
 import { groupWith, nextWire, pickNode, withCapability, writeText } from './guide';
+import { stepLayer, stepSpot } from './spotlight';
 import { groupProblem, mergeGroup } from '../../editor/groups';
 import { canvasLinks } from '../../editor/sharedcanvas/group-display';
 import type { GuideStep } from './guide';
@@ -13,6 +17,8 @@ export interface StepHelpInput {
   /** 现在这一步。不在演示里、或者都做完了，是 undefined。 */
   step: GuideStep | undefined;
   graph: CanvasGraph;
+  /** 收着的模块，和这个任务里收过、进过、出来过的。 */
+  sight: ModuleSight;
   root: RefObject<HTMLElement | null>;
   canvas: RefObject<CanvasTransactionHandle | null>;
   /** 正在运行、保存，或者有弹窗开着，先别动手。 */
@@ -52,9 +58,13 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
   }, [pressing]);
   if (!step) return null;
   const node = (kind: string) => graph.nodes.find(item => item.kind === kind)?.id;
+  /** 一根线两头都在同一个模块里，就进去接、进去删；不然在外面。 */
+  const between = (from: string, to: string) => { const holder = moduleHolding(input.sight.groups, from); return holder === moduleHolding(input.sight.groups, to) ? holder : null; };
   const run = () => {
-    const { help } = step;
+    const { help } = step, modules = moduleCanvas(input.canvas.current), layer = stepLayer(step, graph, input.sight);
     if (input.read) { input.read(); return; }
+    // 要动的卡在模块里就先进去，在外面就先出来：替他做的，也要看得见。
+    if (help.does !== 'enter' && help.does !== 'collect') goToLayer(modules, layer, layer ? node(stepSpot(step)!.kind) : undefined);
     switch (help.does) {
       case 'add': {
         // 一种写了两遍的要两张：手上每有一张，就抵掉一遍。
@@ -66,12 +76,15 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
       case 'wire': case 'chain': {
         const wire = help.does === 'wire' ? help.wire : nextWire(graph, help.wires);
         const from = wire && pickNode(graph, wire.from), to = wire && pickNode(graph, wire.to);
-        if (wire && from && to) input.canvas.current?.connect({ nodeId: from, port: wire.from.port }, { nodeId: to, port: wire.to.port });
+        if (!wire || !from || !to) return;
+        goToLayer(modules, between(from, to), to);
+        input.canvas.current?.connect({ nodeId: from, port: wire.from.port }, { nodeId: to, port: wire.to.port });
         return;
       }
       case 'open': { const id = node(help.kind); if (id) input.open(id, help.tab, help.turn); return; }
       case 'unwire': {
-        const ids = graph.edges.filter(edge => edge.kind === 'data' && edge.to.port === help.port.port && graph.nodes.find(item => item.id === edge.to.nodeId)?.kind === help.port.kind).map(edge => edge.id);
+        const edges = graph.edges.filter(edge => edge.kind === 'data' && edge.to.port === help.port.port && graph.nodes.find(item => item.id === edge.to.nodeId)?.kind === help.port.kind), ids = edges.map(edge => edge.id);
+        if (edges[0]) goToLayer(modules, between(edges[0].from.nodeId, edges[0].to.nodeId), edges[0].to.nodeId);
         if (ids.length) input.canvas.current?.commit(current => removeElements(current, [], ids), { reason: '删掉一根线', semantic: true });
         return;
       }
@@ -90,6 +103,7 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
         return { ...current, editorState: { ...current.editorState, groups: mergeGroup(groups, ids, help.name), selectedNodeIds: [], selectedEdgeIds: [] } };
       }, { reason: '合成一组', semantic: false }); return;
       case 'peek': { const group = groupWith(graph, input.canvas.current?.groups() ?? [], help.kinds); if (group) input.canvas.current?.openGroup(group.id, group.collapsed && !group.opened); return; }
+      case 'collect': case 'enter': helpModule(help, modules, graph, input.sight); return;
       case 'tool': input.defineTool(); return;
       case 'remember': input.remember(); return;
       case 'results': input.results(); return;

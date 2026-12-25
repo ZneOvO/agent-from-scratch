@@ -11,7 +11,7 @@ import { HelpTip } from '../ui/HelpTip';
 import { BarPortal } from '../ui/BarPortal';
 import { ToolDeclarationSchema, VERSIONS, CANVAS_LEGACY_BUDGET, NEW_MODEL_OUTPUT_TOKENS } from '@agent-learning/contracts';
 import type { ApiClient, Diagnostic, ExecutionEvidence, JsonObject } from '@agent-learning/contracts';
-import type { CanvasTarget, Message } from '@agent-learning/contracts';
+import type { CanvasTarget, Message, ModuleKind } from '@agent-learning/contracts';
 import { CANVAS_TASKSET_VERSION, COMPOSE_LETTERS, CONNECT_LETTERS, SESSION_LEVELS, STATION_CABINET, TOOL_LETTERS, canvasBudgetLimits, canvasPolicyForLimits } from '../../../../packages/levels/src';
 import { dropStaleControl, dropStaleRequestCap, teachingQuantityDiagnostics } from '../../../../packages/capabilities/src';
 import { READ_WEBPAGE_DECLARATION } from '../../../../packages/integrations/src';
@@ -55,7 +55,7 @@ import { useDemo } from '../demo/entry';
 import type { DemoOpening } from '../demo/entry';
 import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, skipsCheck, taskTarget, withAnswer } from '../levels/canvas';
 import { guideProgress, onwardLabel, portLevel, stepWire, taskName, taskPosition, withGuide } from '../levels/canvas/guide';
-import { groupHint, groupSpots, stepSpot } from '../levels/canvas/spotlight';
+import { groupHint, groupSpots, layerCall, stepSpot } from '../levels/canvas/spotlight';
 import { useGreeting } from '../levels/canvas/use-greeting';
 import type { GuideAction, GuideProgress } from '../levels/canvas/guide';
 import { referencePassage } from '../levels/canvas/level-04-notes';
@@ -69,6 +69,11 @@ import { useStepHelp } from '../levels/canvas/use-step-help';
 import { useStepPopups, useWritten } from '../levels/canvas/use-step-popups';
 import { outputText, readTrials, trialRun, withTrial } from '../levels/guide/trials';
 import { teachingIntroPorts, useComponentIntros } from '../levels/guide/ComponentIntro';
+import { useModuleIntros } from '../levels/guide/ModuleIntro';
+import { collectHint, collectSpots, moduleHelp } from '../levels/guide/module-steps';
+import { useModuleMarks } from '../levels/guide/use-module-marks';
+import { modulePorts } from '../../../../packages/levels/src/modules';
+import { moduleHolding } from '../../../../packages/levels/src/module-wires';
 import { AgentProgress } from '../levels/guide/AgentMap';
 import { ToolTour } from '../levels/canvas/ToolTour';
 import { TaskDoneDialog } from '../levels/guide/TaskDone';
@@ -753,6 +758,11 @@ function WorkbenchView(p: ViewProps) {
     broken: brokenNodeId ? nodeName(p.draft, brokenNodeId) : '',
   });
   const guideStep = guided?.view.steps[guided.view.at]?.step;
+  // 模块：现在进到了哪个里面，画布告诉这边；收成过、进去过、出来过的记进这个任务的进度。
+  const canvasKey = `${p.workspaceId}:${p.levelId}:${p.generation}`;
+  const [inside, setInside] = useState<ModuleKind | null>(null);
+  const sight = { groups: p.draft.editorState.groups ?? [], marks: guided?.progress.seen ?? [] };
+  useModuleMarks({ task: `${canvasKey}:${guideAt?.task ?? 0}`, steps: guided?.view.task.steps.map(step => moduleHelp(step.help)) ?? [], sight, inside, save: marks => { if (guided) saveGuide({ ...guided.progress, seen: [...guided.progress.seen ?? [], ...marks] }); } });
   lookKind.current = guideStep?.look ? guideStep.help.does === 'open' ? guideStep.help.kind : guideStep.look.also ?? null : null;
   const employeeLine = number === 1 ? null : canvasReaction({
     level: number, formal: Boolean(task), running, modelCalls: started('llm.call'), toolStarted: started('tools.execute') > 0,
@@ -763,6 +773,8 @@ function WorkbenchView(p: ViewProps) {
   const scenes = useLevelScenes({ ...CANVAS_SCENES[number], vacant: number === 1, ready: !p.tutorialBlocked && !reading && !settings && !p.locked, passed: guided ? guided.progress.finished : levelPassed, replays, storageKey: demo?.active ? 'agent-learning-demo-story-seen' : undefined });
   // 进入有新组件的任务，剧情放完先一个组件一页介绍它（访谈记录意见 5）。看完，新组件在组件箱里闪一下。
   const intros = useComponentIntros({ due: guided && guided.view.at >= 0 ? guided.view.task.meet ?? guided.view.task.fresh : [], ready: !p.tutorialBlocked && !reading && !settings && !p.locked && !scenes.open, agent: number === 1 && guided?.view.number === 1 && guided.view.at >= 0, ports: kind => teachingIntroPorts(kind, portsShown) });
+  // 收成一个模块，弹一次它的介绍。
+  const moduleIntros = useModuleIntros({ documentKey: canvasKey, graph: p.draft.graph, groups: sight.groups, ready: !p.tutorialBlocked && !reading && !settings && !p.locked && !scenes.open && !intros.open, ports: module => modulePorts(module, { level: number, round: guided?.view.number ?? 1 }) });
   // 这一关新教的端口，介绍过要接的组件才在画布上露出来（第二关的“消息列表”）。
   // 第三关的执行端口要等看过“数据线和执行线”那张卡；画布上已经接着执行线，就一直在。
   const portsShown = guided ? portLevel(guided.level, number, guided.view.number, intros.met, { card: coachSeen('card-wires', false), wired: p.draft.graph.edges.some(edge => edge.kind === 'control') }) : number;
@@ -773,7 +785,7 @@ function WorkbenchView(p: ViewProps) {
     <button className="icon-button" aria-label={guideOpen ? '收起引导' : '展开引导'} title={guideOpen ? '收起引导' : '展开引导'} aria-expanded={guideOpen} onClick={() => setGuideOpen(value => !value)}><Icon name={guideOpen ? 'chevronUp' : 'chevronDown'} size={15} /></button>
   </div>;
   // 回复出来以后，先留一会儿给人读，再响铃。
-  const arrival = useArrival({ model: guided ? connectedModel : null, ready: !greeting.reading && !p.tutorialBlocked && !reading && !settings && !p.locked && !scenes.open && !intros.open });
+  const arrival = useArrival({ model: guided ? connectedModel : null, ready: !greeting.reading && !p.tutorialBlocked && !reading && !settings && !p.locked && !scenes.open && !intros.open && !moduleIntros.open });
   // 任务做完，在屏幕中间弹完成页（访谈记录意见 6）。只在这次打开页面时刚做完才弹，导入不弹；剧情和介绍放完再弹。
   const taskDone = Boolean(guided && guided.view.at < 0), doneNumber = guided?.view.number ?? 0;
   const [doneOpen, setDoneOpen] = useState<number | null>(null), wasDone = useRef<{ key: string; done: boolean } | null>(null);
@@ -783,7 +795,7 @@ function WorkbenchView(p: ViewProps) {
     if (taskDone && before?.key === key && !before.done && guided?.view.task.stamp.length) setDoneOpen(doneNumber);
   }, [p.levelId, doneNumber, taskDone]);
   const doneTask = guided && taskDone && doneOpen === doneNumber ? guided.view.task : null;
-  const doneReady = !p.tutorialBlocked && !reading && !settings && !scenes.open && !intros.open && !arrival.open;
+  const doneReady = !p.tutorialBlocked && !reading && !settings && !scenes.open && !intros.open && !moduleIntros.open && !arrival.open;
   // 步骤上的卡片和“看这里”的气泡（guide-popups-spec.md）。别的弹窗都关了、没在运行才出。
   const seeStep = (id: string) => { if (guided && !guided.progress.seen?.includes(id)) saveGuide({ ...guided.progress, seen: [...guided.progress.seen ?? [], id] }); };
   const written = useWritten();
@@ -806,14 +818,20 @@ function WorkbenchView(p: ViewProps) {
   const spotNodeId = spotStep ? p.draft.graph.nodes.find(node => node.kind === spotStep.kind)?.id : undefined;
   const spot = spotStep && spotNodeId && !(detailsShown && p.inspection?.nodeId === spotNodeId) ? { nodeId: spotNodeId, tab: spotStep.tab, label: spotStep.label } : null;
   spotted.current = spot;
+  // 要动手的地方和人不在一层：先圈该进的模块，或者“回到上一层”。
+  const layer = guided && !running && !taskDone && !guided.trouble ? layerCall(guideStep, p.draft.graph, sight, inside) : null;
   // 合组那一步：要点的几样一起圈，点中一个少一个。这一步不用打开组件，双击哪一页照旧。
-  const picks = guided && !running && !taskDone && !guided.trouble ? groupSpots(guideStep, p.draft.graph, p.draft.editorState.selectedNodeIds) : [];
+  const collecting = guided && !running && !taskDone && !guided.trouble && !layer ? moduleHelp(guideStep?.help) : undefined;
+  const picks = guided && !running && !taskDone && !guided.trouble ? [...groupSpots(guideStep, p.draft.graph, p.draft.editorState.selectedNodeIds), ...collectSpots(collecting, p.draft.graph, p.draft.editorState.selectedNodeIds)] : [];
   // 选齐了，圈都没了，就在“合成一组”按钮上挂牌子（第四轮走查第 8 条）。
   const groupCall = guided && !running && !taskDone && !guided.trouble ? groupHint(guideStep, p.draft.graph, p.draft.editorState.selectedNodeIds) : null, groupCallKey = JSON.stringify(groupCall);
+  const moduleCallKey = JSON.stringify(collectHint(collecting, p.draft.graph, p.draft.editorState.selectedNodeIds));
   // 演示里刚替他写进去的组件先圈一会儿。它的详情开着就不圈，字就在眼前。
-  const marked: readonly CanvasSpot[] = written.spot && !(detailsShown && p.inspection?.nodeId === written.spot.nodeId) ? [written.spot] : spot ? [spot] : picks;
+  const marked: readonly CanvasSpot[] = written.spot && !(detailsShown && p.inspection?.nodeId === written.spot.nodeId) ? [written.spot] : layer ? [layer] : spot ? [spot] : picks;
   const markedKey = JSON.stringify(marked.map(({ nodeId, label, pick }) => ({ nodeId, label, ...(pick ? { pick } : {}) })));
-  const surroundings = useMemo(() => ({ sideInset: railInset, spotlight: JSON.parse(markedKey) as CanvasSpot[], groupHint: JSON.parse(groupCallKey) as typeof groupCall }), [railInset, markedKey, groupCallKey]);
+  const surroundings = useMemo(() => ({ sideInset: railInset, spotlight: JSON.parse(markedKey) as CanvasSpot[], groupHint: JSON.parse(groupCallKey) as typeof groupCall, moduleHint: JSON.parse(moduleCallKey) as ReturnType<typeof collectHint> }), [railInset, markedKey, groupCallKey, moduleCallKey]);
+  /** 画布要知道是第几个任务（模块露哪几个口看它），进了哪个模块、出来了，告诉这边。 */
+  const moduleCanvasProps = { ...(guided ? { round: guided.view.number } : {}), onModuleChange: setInside };
   // 卡住了时那个“打开 LLM Call 的设置”开的就是这一页：已经开着，就不放按钮。
   const modelSettingsOpen = detailsShown && !p.inspection?.old && p.inspection?.nodeId === modelNodes[0]?.id && shownTab === 'configuration';
   const openModel = (tab: ComponentDetailsTab) => { const node = modelNodes[0]; if (node) { setResultsOpen(false); inspect(node.id, tab); } };
@@ -872,8 +890,8 @@ function WorkbenchView(p: ViewProps) {
   const saveTrouble = p.saving !== '已保存' && p.saving !== '保存中…';
   const guidedStatus = !guided ? null : saveTrouble ? p.saving : running ? '运行中…' : guided.trouble ? guided.trouble.note ? `没打通 · ${guided.trouble.note.split(' · ')[0]}` : guided.trouble.title : insufficient ? '运行记录读不全' : p.selection?.phase === 'not-started' || p.selection?.phase === 'unknown' ? p.notice : outputRun && Object.values(readTrials(p.draft.teachingState)).some(trial => 'runId' in trial && trial.runId === outputRun.runId) ? '跑完了，这一次不核对' : guided.progress.finished ? '这一关通关了' : guided.passed ? '回信到了' : '';
   const stepHelp = useStepHelp({
-    step: demo?.active && guided ? guided.view.steps[guided.view.at]?.step : undefined, graph: p.draft.graph, root, canvas: p.canvasTransaction,
-    blocked: p.locked || running || connection.busy || scenes.open || intros.open || arrival.open || popups.open, loose: modelNodes.find(node => !p.connections.handles.get(String(node.config.bindingId))?.snapshot().ready)?.id ?? (connected ? null : modelNodes[0]?.id ?? null),
+    step: demo?.active && guided ? guided.view.steps[guided.view.at]?.step : undefined, graph: p.draft.graph, sight, root, canvas: p.canvasTransaction,
+    blocked: p.locked || running || connection.busy || scenes.open || intros.open || moduleIntros.open || arrival.open || popups.open, loose: modelNodes.find(node => !p.connections.handles.get(String(node.config.bindingId))?.snapshot().ready)?.id ?? (connected ? null : modelNodes[0]?.id ?? null),
     staff: staffName, open: (nodeId, tab, turn) => { setResultsOpen(false); inspect(nodeId, tab, false, turn); }, hire: arrival.hire, start: () => { if (trialLetter !== null && trialLetter !== p.draft.currentInput) guideAct('letter'); else startRun(); }, finish: () => guideAct('finish'), remember: () => guideAct('remember'),
     results: () => leaveDetails(() => { p.closeInspection(); setResultsOpen(true); }), read: popups.read,
     defineTool: () => changeTool({ description: REFERENCE_TOOL.description, parameterType: 'string', required: true, parameterDescription: REFERENCE_TOOL.url }, true),
@@ -939,8 +957,8 @@ function WorkbenchView(p: ViewProps) {
     {insufficient && <p className="workbench-observation" role="status">没能读到这次运行的记录。<button onClick={p.retryObservation}>重新读取运行状态</button></p>}
     {(p.read.phase === 'error' || p.read.evidenceState === 'error') && <p className="workbench-observation" role="status">读取运行记录失败。<button onClick={p.retryObservation}>重新读取运行状态</button></p>}
     {p.read.phase !== 'error' && p.read.evidenceState !== 'error' && p.runtime && p.runtime.connection !== 'connected' && <p className="workbench-observation" role="status">{p.runtime.connection === 'disconnected' ? '暂时看不到运行进度。' : '正在重新连接运行进度…'}{p.runtime.connection === 'disconnected' && <button onClick={p.retryObservation}>重新读取运行状态</button>}</p>}
-    <div className="workbench-canvas" onPointerDownCapture={closeReaders} onFocusCapture={closeReaders}><TeachingCanvas {...(guided ? { shelfNote: guided.level.shelfNote(guided.view.number), freshKinds: guided.view.task.fresh, flashKinds: intros.flash, onFlashed: intros.flashed, hintWire: stepWire(guided.view.steps[guided.view.at]?.step, p.draft.graph), kindNotes: guided.trouble?.note ? { 'llm.call': guided.trouble.note } : connected ? {} : { 'llm.call': connection.ready ? '还没打通，双击设置' : '还没接线，双击设置' }, placements: guided.level.placements, portLevel: portsShown, unlockedKinds: guided.view.task.opens } : { guide, guideInset: STORY_GUIDE_INSET })} toolbarEnd={resultsToggle} inspectedNodeId={detailsShown ? p.inspection!.nodeId : null} sidePanelOpen={detailsShown || resultsShown || Boolean(guided && !guideHidden)} decorationVisible={decoration} {...(p.runtime ? { runtime: p.runtime } : {})} interactionSuspended={Boolean(p.interactionSuspended || p.migrationSaving)} transactionRef={p.canvasTransaction} onInspectNode={inspect} documentKey={`${p.workspaceId}:${p.levelId}:${p.generation}`} level={number} {...(p.plugin?.unlockedKinds ? { unlockedKinds: p.plugin.unlockedKinds(p.context) } : {})} budgetPolicy={p.draft.budgetPolicy ?? CANVAS_LEGACY_BUDGET} graph={p.draft.graph} editorState={p.draft.editorState} connectionSelections={selections} semanticLocked={p.locked || connection.busy} diagnostics={visibleDiagnostics} {...(p.location ? { location: p.location } : {})} {...(p.runtime && p.run && p.evidence ? { observation: { runId: p.run.runId, status: p.run.status, sourceMap: p.run.sourceMap, evidence: p.evidence } } : {})} onChange={(next, change) => p.onChange(next, change.semantic, change.reason)} createConfig={component => component.kind === 'tools.define' ? { tools: [toolParts(p.draft).declaration] } : component.kind === 'tools.execute' ? { bindings: [{ name: 'read_webpage', bindingId: 'webpage', parameters: toolParts(p.draft).schema }] } : component.kind === 'llm.call' ? { ...defaultConfig(component.kind, p.draft.graph.bindings.find(binding => binding.kind === 'model')?.bindingId), maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, requiredCapabilities: number >= 3 ? ['streaming', 'toolCalls'] : ['streaming'] } : defaultConfig(component.kind, p.draft.graph.bindings.find(binding => binding.kind === 'model')?.bindingId)} /></div>
-    </main>{guided && written.toast(railInset)}{guided ? <GuideRail level={guided.level} view={guided.view} trouble={guided.trouble} settingsOpen={modelSettingsOpen} model={connectedModel} service={service} reaction={guided.reaction} running={running} help={stepHelp} nextLevel={nextLevel} act={guideAct} onward={guideOnward} showCard={popups.showCard} fix={kind => { if (kind === 'connection') openModel('configuration'); else if (kind === 'limits') openShared('limits'); else if (kind === 'component') { if (brokenNodeId) { setResultsOpen(false); inspect(brokenNodeId, 'latest'); } } else p.check(); }} replayOpening={() => setReplays(count => count + 1)} {...(taskDone && guided.view.task.stamp.length ? { reopenDone: () => setDoneOpen(doneNumber) } : {})} onHidden={setGuideHidden} panel={detailsShown ? details : resultsShown ? <ResultRail open onClose={closeResults}>{letterResults}</ResultRail> : null} /> : <><ResultRail open={resultsShown} onClose={closeResults}><RunResults key={scopeKey(p.scope)} run={outputRun} {...(outputRun && p.evidence ? { modelCalls: p.evidence.modelCalls } : {})} showContext={number >= 2} question={task ? String(task.input.task.currentInput) : p.draft.currentInput} phase={p.run && !outputRun ? '问题改了，需要重新运行' : phaseLabel}
+    <div className="workbench-canvas" onPointerDownCapture={closeReaders} onFocusCapture={closeReaders}><TeachingCanvas {...(guided ? { shelfNote: guided.level.shelfNote(guided.view.number), freshKinds: guided.view.task.fresh, flashKinds: intros.flash, onFlashed: intros.flashed, hintWire: stepWire(guided.view.steps[guided.view.at]?.step, p.draft.graph), kindNotes: guided.trouble?.note ? { 'llm.call': guided.trouble.note } : connected ? {} : { 'llm.call': connection.ready ? '还没打通，双击设置' : '还没接线，双击设置' }, placements: guided.level.placements, portLevel: portsShown, unlockedKinds: guided.view.task.opens } : { guide, guideInset: STORY_GUIDE_INSET })} toolbarEnd={resultsToggle} inspectedNodeId={detailsShown ? p.inspection!.nodeId : null} sidePanelOpen={detailsShown || resultsShown || Boolean(guided && !guideHidden)} decorationVisible={decoration} {...(p.runtime ? { runtime: p.runtime } : {})} interactionSuspended={Boolean(p.interactionSuspended || p.migrationSaving)} transactionRef={p.canvasTransaction} onInspectNode={inspect} documentKey={canvasKey} level={number} {...moduleCanvasProps} {...(p.plugin?.unlockedKinds ? { unlockedKinds: p.plugin.unlockedKinds(p.context) } : {})} budgetPolicy={p.draft.budgetPolicy ?? CANVAS_LEGACY_BUDGET} graph={p.draft.graph} editorState={p.draft.editorState} connectionSelections={selections} semanticLocked={p.locked || connection.busy} diagnostics={visibleDiagnostics} {...(p.location ? { location: p.location } : {})} {...(p.runtime && p.run && p.evidence ? { observation: { runId: p.run.runId, status: p.run.status, sourceMap: p.run.sourceMap, evidence: p.evidence } } : {})} onChange={(next, change) => p.onChange(next, change.semantic, change.reason)} createConfig={component => component.kind === 'tools.define' ? { tools: [toolParts(p.draft).declaration] } : component.kind === 'tools.execute' ? { bindings: [{ name: 'read_webpage', bindingId: 'webpage', parameters: toolParts(p.draft).schema }] } : component.kind === 'llm.call' ? { ...defaultConfig(component.kind, p.draft.graph.bindings.find(binding => binding.kind === 'model')?.bindingId), maxOutputTokens: NEW_MODEL_OUTPUT_TOKENS, requiredCapabilities: number >= 3 ? ['streaming', 'toolCalls'] : ['streaming'] } : defaultConfig(component.kind, p.draft.graph.bindings.find(binding => binding.kind === 'model')?.bindingId)} /></div>
+    </main>{guided && written.toast(railInset)}{guided ? <GuideRail level={guided.level} view={guided.view} trouble={guided.trouble} settingsOpen={modelSettingsOpen} model={connectedModel} service={service} reaction={guided.reaction} running={running} help={stepHelp} nextLevel={nextLevel} act={guideAct} onward={guideOnward} showCard={popups.showCard} fix={kind => { if (kind === 'connection') openModel('configuration'); else if (kind === 'limits') openShared('limits'); else if (kind === 'component') { if (brokenNodeId) { if (moduleHolding(sight.groups, brokenNodeId)) p.locate({ nodeId: brokenNodeId }); setResultsOpen(false); inspect(brokenNodeId, 'latest'); } } else p.check(); }} replayOpening={() => setReplays(count => count + 1)} {...(taskDone && guided.view.task.stamp.length ? { reopenDone: () => setDoneOpen(doneNumber) } : {})} onHidden={setGuideHidden} panel={detailsShown ? details : resultsShown ? <ResultRail open onClose={closeResults}>{letterResults}</ResultRail> : null} /> : <><ResultRail open={resultsShown} onClose={closeResults}><RunResults key={scopeKey(p.scope)} run={outputRun} {...(outputRun && p.evidence ? { modelCalls: p.evidence.modelCalls } : {})} showContext={number >= 2} question={task ? String(task.input.task.currentInput) : p.draft.currentInput} phase={p.run && !outputRun ? '问题改了，需要重新运行' : phaseLabel}
       reason={evaluateReason} historical={historical} historyReason={historyReason} evaluateHistory={p.evaluateHistory}
       readOld={noAttempt || !resultIsCurrent} inspect={inspectRunOutput}
       locked={p.locked || connection.busy || p.saving === '保存中…'} clear={p.clear} restore={p.restore} /></ResultRail>{details}</>}
@@ -966,6 +984,7 @@ function WorkbenchView(p: ViewProps) {
     {/* The details panel is not a reader that holds the page, so a verdict may appear over it. */}
     {scenes.dialog}
     {intros.dialog}
+    {moduleIntros.dialog}
     {arrival.dialog}
     {doneDialog}
     {popups.popup}
