@@ -898,6 +898,16 @@ function CanvasInner(given: TeachingCanvasProps) {
     const to = xs.flatMap(x => ys.map(y => ({ x, y }))).filter(free).sort((a, b) => far(a) - far(b))[0];
     return !to ? value : module ? shiftInside(value, module, { x: to.x - own.x, y: to.y - own.y }) : { ...value, editorState: { ...value.editorState, positions: { ...value.editorState.positions, [id]: to } } };
   };
+  /** 收成模块以后，外面的卡有没有露不全的：一张都没有，画面不动；有，就缩到全都露出来。照收好以后的样子量，和这一下一起撤销。 */
+  const cardsShown = (doc: CanvasDocument): CanvasDocument => {
+    const { viewport: now } = doc.editorState, seen = (zoom: number) => sceneOf(doc, zoom).display, scene = seen(now.zoom), cards = canvasBounds(scene.graph, scene.editor.positions, scene.projection);
+    const whole = ({ x, y, width, height }: Box) => x * now.zoom + now.x >= 0 && y * now.zoom + now.y >= 0 && (x + width) * now.zoom + now.x <= surfaceSize.width && (y + height) * now.zoom + now.y <= surfaceSize.height - FIT_INSET.bottom;
+    if (!surfaceSize.width || cards.every(whole)) return doc;
+    // 量两遍：缩得小，端口的行距变大，卡会变高。
+    const measure = (zoom: number) => boxesOf(seen(zoom)), view = fitAt(measure, fitAt(measure, now.zoom).zoom);
+    if (!viewTouched.current) autoView.current = view;
+    return { ...doc, editorState: { ...doc.editorState, viewport: view } };
+  };
   /** 收成模块：认得出是哪一个，就变成带颜色的模块卡；认不出，说清差哪张、多了哪张，画布不变。只改画面，运行中也能做。 */
   const collectAction = (nodeIds: readonly string[]): Recognised => {
     if (suspendedRef.current) return { ok: false, text: '教学打开时画布只读。', missing: [], extra: [] };
@@ -905,7 +915,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     const { value: next, result } = collect(value.current, nodeIds);
     if (!result.ok) { setNotice(result.text, true); return result; }
     const { name } = MODULES[result.module], size = next.editorState.groups!.find(group => group.module === result.module)!.nodeIds.length;
-    emit(settled({ ...next, editorState: { ...next.editorState, selectedNodeIds: [], selectedEdgeIds: [] } }, moduleCardId(result.module)), 'group'); setLanded({ node: moduleCardId(result.module) });
+    emit(cardsShown(settled({ ...next, editorState: { ...next.editorState, selectedNodeIds: [], selectedEdgeIds: [] } }, moduleCardId(result.module))), 'group'); setLanded({ node: moduleCardId(result.module) });
     setNotice(`已收成“${name}”，里面有 ${size} 样。双击可以进去看，运行结果都一样。可以撤销。`);
     return result;
   };

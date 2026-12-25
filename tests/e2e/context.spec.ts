@@ -1,6 +1,6 @@
 // 第六关的学习流程：通过第五关后解锁，五个任务：一份一份读到装满，自己把写摘要的那一串接起来，试两种设置，半路自动压缩，交付公告。模型的回复和用量是假的，别的都是正式代码。
 import type { CompletionSnapshot, SessionInput } from '@agent-learning/contracts';
-import { connectModels, create, deliver, finished, jumpToLastRound, queue, select, tab, useExample, wireCanvasRound } from './session-page';
+import { connectModels, create, deliver, finished, intoModule, jumpToLastRound, outOfModule, queue, select, tab, useExample, wireCanvasRound } from './session-page';
 import { button, expect, openCourse, openLevel, passCanvasLevels, stored, test } from './support';
 
 const LEVEL = 'context-management';
@@ -40,7 +40,10 @@ test('第六关：第五关通过后解锁；跟着右边的引导走完五个�
   // 任务 2：顺着一份一份读，读到放不下，一次一次的清单里看得到哪一次满的；再自己拿三张卡接成一串，压缩。没接好时点“压缩”，会说清楚。
   await next('写成摘要'); await tab(page, '会话'); await run(); await expect(context).toContainText('超出窗口'); await expect(page.locator('.chat-stopped').last()).toContainText('超过了教学窗口 12000 token'); await expect(context).toContainText('最近一次运行，每次递给她多少'); await expect(employee).toContainText('放不下了');
   await context.getByRole('button', { name: '压缩', exact: true }).click(); await expect(page.getByText('压缩那一串还没接好').first()).toBeVisible();
-  await wireCanvasRound(page, 2, LEVEL, '点“压缩”'); await tab(page, '会话'); const calls = model.requests.length;
+  await wireCanvasRound(page, 2, LEVEL, '把这一串收成一个模块');
+  // 照着圈出来的三张，按住 Shift 一张一张点，收成“上下文压缩”。
+  const asked = page.locator('.session-wiring .canvas-node').filter({ has: page.locator('.canvas-spot-tag') }); while (await asked.count()) await asked.first().locator('header').click({ modifiers: ['Shift'] });
+  await page.locator('.canvas-module-collect:visible').click(); await expect(guide).toContainText('点“压缩”，看前后差多少'); await tab(page, '会话'); const calls = model.requests.length;
   await context.getByRole('button', { name: '压缩', exact: true }).click(); await expect(context).toContainText('已压缩：约'); expect(model.requests).toHaveLength(calls + 1); expect(model.requests.at(-1)!.tools).toEqual([]);
   await expect(page.locator('.chat-line').filter({ hasText: '压缩了一次' })).toBeVisible(); await finished(page); await run(); await expect(employee).not.toContainText('放不下了');
 
@@ -56,7 +59,7 @@ test('第六关：第五关通过后解锁；跟着右边的引导走完五个�
   // 选定了的那份，对话里也画着压缩那条线。
   await expect(page.locator('.chat-line').filter({ hasText: '压缩了一次' })).toBeVisible();
   // 双击“划分历史”，看到的就是挑中的那份：设置写回了卡上。
-  await tab(page, '接线'); await page.locator('.session-wiring .canvas-node').filter({ hasText: '划分历史' }).locator('header').dblclick(); const split = page.getByRole('dialog', { name: '划分历史' }); await expect(split.getByRole('checkbox', { name: '留下您说过的原话' })).toBeChecked(); await split.getByRole('button', { name: '关闭' }).click();
+  await tab(page, '接线'); await intoModule(page, 'compaction'); await page.locator('.session-wiring .canvas-node').filter({ hasText: '划分历史' }).locator('header').dblclick(); const split = page.getByRole('dialog', { name: '划分历史' }); await expect(split.getByRole('checkbox', { name: '留下您说过的原话' })).toBeChecked(); await split.getByRole('button', { name: '关闭' }).click(); await outOfModule(page);
 
   // 任务 4：把“检查用量”接到每次叫她之前。重读十三份，读到快满自动压缩一次，接着读完。
   await next('自动压缩'); await wireCanvasRound(page, 4, LEVEL, '重读一遍'); await tab(page, '会话'); await run(); await expect(context).toContainText('压缩：约');

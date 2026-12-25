@@ -39,7 +39,7 @@ export async function queue(page: Page, words?: string) { if (words) await page.
  * 第五、六关：从组件箱拿出来，用鼠标从口拖到口。每一轮接哪几根，写成“从哪个口 → 到哪个口”；$1、$2 是这一轮新拿的第几张。
  * inside 是先双击进哪个模块：拿的算这个模块的，线也在里面接，“输入.X”“输出.X”是左右两边那几块。outside 是出来以后在外面接的，“模块.X”是模块卡上的口。
  */
-interface Wiring { readonly inside?: 'context' | 'tools'; readonly take: readonly string[]; readonly wires: readonly string[]; readonly outside?: readonly string[] }
+interface Wiring { readonly inside?: 'context' | 'tools' | 'compaction'; readonly take: readonly string[]; readonly wires: readonly string[]; readonly outside?: readonly string[] }
 const CANVAS_WIRES: Readonly<Record<number, readonly Wiring[]>> = {
   2: [
     { inside: 'tools', take: ['session.save'], wires: ['got.next → $1.enter', '输入.response → $1.response', 'tool.results → $1.results', '$1.next → 输出.again'], outside: ['call.response → 模块.response'] },
@@ -52,10 +52,10 @@ const CANVAS_WIRES: Readonly<Record<number, readonly Wiring[]>> = {
   ],
   5: [{ take: ['session.nextTask'], wires: ['READ_ANSWER.empty → $1.enter', 'call.response → $1.response', '$1.task → output.enter', '$1.empty → output.enter'] }],
 };
-/** 第六关的两步：写摘要的那一串先单独搭好；检查用量放在每次叫她之前，“超过”接到那一串的头一张。 */
+/** 第六关的两步：写摘要的那一串先单独搭好；收成“上下文压缩”以后，检查用量在里面放在最前面，“超过”接到那一串的头一张，外面再接进那一圈。 */
 const CONTEXT_WIRES: typeof CANVAS_WIRES = {
   2: [{ take: ['context.split', 'llm.call', 'context.update'], wires: ['$1.next → $2.enter', '$1.old → $2.messages', '$2.next → $3.enter', '$2.text → $3.summary', '$1.recent → $3.recent'] }],
-  4: [{ take: ['context.check'], wires: ['history.next → $1.enter', '$1.under → call.enter', '$1.over → SPLIT.enter', 'UPDATE.next → history.repeat'] }],
+  4: [{ inside: 'compaction', take: ['context.check'], wires: ['输入.enter → $1.enter', '$1.under → 输出.under', '$1.over → SPLIT.enter', 'UPDATE.next → 输出.done'], outside: ['history.next → 模块.enter', '模块.under → call.enter', '模块.done → history.repeat'] }],
 };
 /** 双击模块卡进到里面；点“回到上一层”出来。 */
 export async function intoModule(page: Page, module: string) { await page.locator(`.canvas-module-card[data-module="${module}"]:visible header`).dblclick(); await expect(page.locator('.canvas-module-bar:visible')).toBeVisible(); await page.waitForTimeout(300); }
