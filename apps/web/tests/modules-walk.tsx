@@ -1,7 +1,7 @@
 // 自己动手走一遍模块的页面测试共用的操作：打开演示、点选、拿组件、接线、进出模块、一路点“帮我做这一步”走到要自己做的那一步。
 // 用它的文件写上 // @vitest-environment jsdom；每条用完自己收拾。
 import 'fake-indexeddb/auto';
-import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, vi } from 'vitest';
 import { REPLAY_INSTANT } from '../../../packages/integrations/src/replay';
 import { DemoApp, createDemoRuntime } from '../src/demo/start';
@@ -20,8 +20,10 @@ const MODULES_MET = 'agent-learning-modules-met';
 configure({ asyncUtilTimeout: 20_000 });
 let runtime: DemoRuntime | undefined;
 export const close = async () => { cleanup(); runtime?.installed.uninstall(); await runtime?.services.store.close(); await runtime?.installed.backend.close(); runtime = undefined; };
+/** 收场以前，等页面把手上的都存完，和页面离开时用的是同一套。不等的话，存完那一下会回到已经拆掉的页面上，报 window is not defined。 */
+const settled = async () => { for (const flush of runtime?.services.flushers ?? []) await act(flush); };
 afterEach(async () => {
-  await close();
+  try { await settled(); } finally { await close(); }
   localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals();
 });
 const unique = () => `modules-by-hand-${crypto.randomUUID()}`;
