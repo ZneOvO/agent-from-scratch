@@ -116,9 +116,14 @@ function CardDialog({ level, node, name, problems, close, configure, save, windo
     <ComponentIntroPage kind={kind} ports={teachingIntroPorts(kind, level)} pairPorts={pair ? teachingIntroPorts(pair, level) : undefined} />
   </SessionDialog>;
 }
+/** 以前那份方案打开时的样子：卡摆在老地方，组和模块照样收着。现在画布上只接了一头的线记在模块里，不是那份方案的，不带过去。 */
+function openEarlier(solution: DraftSolution, positions: Parameters<typeof openSessionCanvas>[1]): CanvasEditorState {
+  const { groups, ...state } = openSessionCanvas(solution, positions);
+  return { ...state, ...(groups ? { groups: groups.map(({ segments: _segments, ...group }) => group) } : {}), viewport: { x: 0, y: 0, zoom: 1 }, edgeCurves: {}, selectedNodeIds: [], selectedEdgeIds: [] };
+}
 /** 只能看的一张：那次运行用的方案、通过的方案。能拖着看、能缩放，改不了。 */
 export function SessionWiringView({ documentKey, level, solution, wiring, positions, definitions, inset = 0, windowTokens = 0, runtime, at }: { windowTokens?: number; documentKey: string; /** 第几关。 */ level: number; solution: DraftSolution; wiring: CanvasWiring; /** 现在的画布和第四关那张：同一张卡摆在老地方。 */ positions: Parameters<typeof openSessionCanvas>[1]; definitions: readonly CapabilityDefinition[]; inset?: number; /** 那次运行走过哪几张卡。 */ runtime?: RuntimeProjection; /** 一打开先指给您看的那张：那次停在它这儿。 */ at?: string }) {
-  const [state, setState] = useState<CanvasEditorState>(() => ({ ...openSessionCanvas(solution, positions), viewport: { x: 0, y: 0, zoom: 1 }, edgeCurves: {}, selectedNodeIds: [], selectedEdgeIds: [] }));
+  const [state, setState] = useState(() => openEarlier(solution, positions));
   const session = useMemo(() => ({ limits: {}, from: wiring.from, brought: foldSession(solution).nodes.map(node => node.id), opened: [], viewOnly: true }), [solution]), [opened, setOpened] = useState<string | null>(null);
   const node = opened ? solution.agents[0]!.flow.nodes.find(item => item.id === opened) as NodeSpec | undefined : undefined, location = useMemo(() => at ? { nodeId: at, select: true as const } : undefined, [at]);
   return <div className="session-wiring"><CanvasSurroundings.Provider value={{ sideInset: inset }}><SessionCanvas documentKey={documentKey} portLevel={level} solution={solution} editorState={state} definitions={definitions} session={session} semanticLocked {...(runtime ? { runtime } : {})} {...(location ? { location } : {})} onInspectNode={setOpened} onChange={change => setState(change.editorState)} /></CanvasSurroundings.Provider>

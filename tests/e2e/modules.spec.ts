@@ -69,8 +69,8 @@ test('工具执行（第五关）：拆开再收回来，方案一个字不变�
   for (const wire of [`got.next → ${save}.enter`, `${save}.next → 输出.again`, `tool.results → ${save}.results`, `输入.response → ${save}.response`]) await drag(page, wire, 'tools');
   await expect(page.locator('.canvas-module-bar')).toContainText('“工具执行”的“原始响应”，外面还没接。'); await expect(step(page, '资料取回来，先记一笔')).not.toHaveAttribute('data-state', 'done');
   await outOfModule(page); await expect(face).toContainText('3 样'); await expect(face).toContainText('“原始响应”外面还没接');
-  // 只接了一头的线，画布停手以后存下来，刷新还在。
-  await page.waitForTimeout(1200); await page.reload(); await toWiring(page); await expect(face).toContainText('“原始响应”外面还没接');
+  // 只接了一头的线，接上当场就存：不等，马上刷新，还在。
+  await page.reload(); await toWiring(page); await expect(face).toContainText('“原始响应”外面还没接');
   await drag(page, 'call.response → module-tools.response'); await expect(face).not.toContainText('还没接'); await expect(step(page, '资料取回来，先记一笔')).toHaveAttribute('data-state', 'done');
   expect(model.requests).toHaveLength(0);
 });
