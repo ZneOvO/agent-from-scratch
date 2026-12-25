@@ -248,10 +248,10 @@
 | 一 | **2 改三个名字** | 换上摘要→应用摘要，记忆→长期记忆，权限设置→权限策略。只换组件名，别的话不动 | 出现这三个名字的地方 |
 | 二 | **3 模块卡和进到里面** | 第四节全部：模块卡、合并线、双击进去、输入块和输出块、里外各接各的、收成模块、跑的时候亮、报错、整理 | `editor/sharedcanvas/`、`editor/session-canvas/` |
 | 二 | **4 引导底子** | 两套引导都会“收成模块”“进到模块里”这两种步骤；替做、发亮、“卡住了”跳进模块；模块介绍页；随手查那一条；端到端共用的几个动作（选中收起来、进去、出来） | `levels/canvas/guide.ts`、`levels/session/guide.ts`、`help.ts`、`wiring-help.ts`、`wiring-steps.ts`、`spotlight.ts`、`use-step-help.ts`、`levels/guide/`、`demo/director.ts`、`SessionWorkspace.tsx`、`CanvasWorkbench.tsx`、`tests/e2e/by-hand.ts` |
-| 三 | **5 第二、三、四关** | 第五节这三关；二进三、三进四，没收的替他收好 | 见下面，加上 `workspace/CanvasWorkbench.tsx` 和 `demo/director.ts` 里带上一关画布过来的那几句（用 `editor/groups.ts` 的 `gatherModules`） |
+| 三 | **5 第二、三、四关** | 第五节这三关；二进三、三进四，没收的替他收好；模块介绍页中间那张图，换成现在模块卡的样子 | 见下面，加上 `workspace/CanvasWorkbench.tsx` 和 `demo/director.ts` 里带上一关画布过来的那几句（用 `editor/groups.ts` 的 `gatherModules`），和 `levels/guide/ModuleIntro.tsx` |
 | 三 | **6 第五关** | 第五节这一关 | 见下面 |
-| 三 | **7 第六关** | 第五节这一关 | 见下面 |
-| 三 | **8 第七、八、十关** | 第七、八关的提示；第十关一打开是 11 张卡，照 1920×1080 算看得全，字不小于 70%（照 `arrange.test.ts` 那样量） | 见下面 |
+| 三 | **7 第六关** | 第五节这一关；收成模块以后，画面要是露不全，自己缩到露全 | 见下面，加上 `editor/sharedcanvas/TeachingCanvas.tsx` 里收成模块那一段 |
+| 三 | **8 第七、八、十关** | 第七、八关的提示；第十关一打开是 11 张卡，照 1920×1080 算看得全，字不小于 60%（负责人 2026-12-25 改的，原来是 70%；`module-layout.test.tsx` 量着） | 见下面 |
 | 三 | **9 第九关** | 模块的提示，和任务 4、5 换走法 | 见下面，加上底稿二的 README 和它的检查 |
 | 四 | **10 收尾** | 去掉“合成一组”、起名、改名、原地展开、“收进这一组”的代码和文字；旧细案里说合组的几处注明换掉了 | 全仓库搜旧说法 |
 | 四 | **11 从头对一遍** | 没写过代码的会话来做，见下面“怎么算做完” | 只查，不改代码 |
