@@ -96,11 +96,11 @@ export const advanceMemorySolution = (previous: SolutionSpec, _round: number): S
 export const memoryShelf = (round: number): Readonly<Record<string, number>> => round >= 3 ? { 'memory.notes': 1 } : {};
 /** 这一关自己拿的卡。第七关的“Skill 清单”是带来的。 */
 export const isMemoryCard = (_flow: Pick<FlowSpec, 'nodes'>, node: NodeSpec): boolean => node.kind === 'memory.notes';
-/** 带来的组件上，这一关能改的口：消息组装和“Skill 清单”的“系统提示”。交出去的是系统提示和清单，插在哪一头都行。 */
+/** 带来的组件上，这一关能改的口：消息组装和“Skill 清单”的“系统提示”，插在哪一头都行。 */
 export function memoryOpened(solution: Pick<SolutionSpec, 'agents'>, round: number): OpenedPort[] {
   if (round < 3) return [];
   const list = systemCard(solution.agents[0]!.flow, 'skills.list');
-  return [...skillsOpened(solution, round), ...list ? [{ nodeId: list.id, port: 'system' }, { nodeId: list.id, port: 'system', direction: 'output' as const }] : []];
+  return [...skillsOpened(solution, round), ...list ? [{ nodeId: list.id, port: 'system' }] : []];
 }
 /** 长期记忆接上了没有：接好就算到了最后一轮，任务 4、5 不接新的。 */
 export const memoryReached = (solution: Pick<SolutionSpec, 'agents'>): number => systemSteps(solution.agents[0]!.flow).notes ? 4 : 2;

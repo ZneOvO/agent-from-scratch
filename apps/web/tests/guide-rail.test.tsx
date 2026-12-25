@@ -14,7 +14,7 @@ import { runTrouble } from '../src/levels/canvas/trouble';
 import { BeforeAfter } from '../src/levels/guide/BeforeAfter';
 
 const level = guidedLevel('connect-model')!, node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, config: {} });
-const situation: GuideSituation = { graph: { version: '2.0.0', nodes: [node('llm.call')], edges: [], entryNodeId: null, bindings: [] }, connected: false, hired: false, inspected: 'llm.call', passed: false, finished: false, system: '', staff: '', history: 0, tried: [], tool: false, groups: [], grouped: false };
+const situation: GuideSituation = { graph: { version: '2.0.0', nodes: [node('llm.call')], edges: [], entryNodeId: null, bindings: [] }, connected: false, hired: false, inspected: 'llm.call', passed: false, finished: false, system: '', staff: '', history: 0, tried: [], tool: false, groups: [] };
 const view = (task = 1, change: Partial<GuideSituation> = {}, progress: Partial<GuideProgress> = {}) => guideView(level, { task, finished: false, ...progress }, { ...situation, ...change });
 const spies = () => ({ act: vi.fn(), onward: vi.fn(), showCard: vi.fn(), fix: vi.fn(), replayOpening: vi.fn(), onHidden: vi.fn() });
 const props = (change: Partial<GuideRailProps> = {}): GuideRailProps => ({ level, view: view(), trouble: null, model: null, service: 'DeepSeek', reaction: null, running: false, panel: null, nextLevel: '进入第二关', ...spies(), ...change });

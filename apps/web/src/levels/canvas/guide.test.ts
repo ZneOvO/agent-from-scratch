@@ -1,6 +1,6 @@
 // 第一关的引导：步骤怎么算、缺了东西怎么插步、草稿怎么对齐、打不通怎么说、员工说哪句。都是纯函数。
 import { expect, it } from 'vitest';
-import type { CanvasGraph, Diagnostic, EditorGroup, JsonObject, Message } from '@agent-learning/contracts';
+import type { CanvasGraph, Diagnostic, CanvasModule, JsonObject, Message } from '@agent-learning/contracts';
 import { COMMON_MODEL_SERVICES, VERIFIED_MODEL_SERVICES } from '../../../../../packages/integrations/src/model-presets';
 import { COMPOSE_LETTERS, CONNECT_LETTERS, TOOL_LETTERS, getCanvasTaskSet } from '../../../../../packages/levels/src/canvas-tasks';
 import { COMPOSE_FORMAT } from '../../../../../packages/levels/src/compose-messages';
@@ -21,7 +21,7 @@ const node = (kind: string) => ({ id: kind, kind, version: '2.0.0' as const, con
 const wire = (from: string, to: string, port = 'text') => ({ id: `${from}-${to}`, kind: 'data' as const, from: { nodeId: from, port: 'text' }, to: { nodeId: to, port } });
 const graph = (kinds: string[], edges: ReturnType<typeof wire>[] = []): CanvasGraph => ({ version: '2.0.0', nodes: kinds.map(node), edges, entryNodeId: null, bindings: [] });
 const ALL = ['input.current', 'llm.call', 'output'], WIRES = [wire('input.current', 'llm.call'), wire('llm.call', 'output')];
-const now = (change: Partial<GuideSituation> = {}): GuideSituation => ({ graph: graph([]), connected: false, hired: false, inspected: null, passed: false, finished: false, system: '', staff: '', history: 0, tried: [], tool: false, groups: [], grouped: false, ...change });
+const now = (change: Partial<GuideSituation> = {}): GuideSituation => ({ graph: graph([]), connected: false, hired: false, inspected: null, passed: false, finished: false, system: '', staff: '', history: 0, tried: [], tool: false, groups: [], ...change });
 const at = (task: number, change: Partial<GuideProgress> = {}): GuideProgress => ({ ...GUIDE_START, task, ...change });
 const current = (progress: GuideProgress, situation: GuideSituation) => { const view = guideView(level, progress, situation); return view.steps[view.at]?.step.id ?? 'done'; };
 
@@ -217,7 +217,7 @@ it('第二关任务 2、3：聊天记录没放全先补；格式要求按字段�
   expect(at2(5, now({ ...ready, history: 0 }))).toBe('repair-format');
   // 先收成“上下文组装”，进去看看再回来，才去运行。
   const last = { ...ready, history: 0, system: 'destination timesPerWeek lettersPerTime reminders' };
-  const collected: EditorGroup[] = [{ id: 'module-context', name: '上下文组装', nodeIds: ['input.current', 'input.history', 'system.prompt', 'messages.build'], collapsed: true, module: 'context' }], seen = ['entered:context', 'left:context'];
+  const collected: CanvasModule[] = [{ id: 'module-context', name: '上下文组装', nodeIds: ['input.current', 'input.history', 'system.prompt', 'messages.build'], collapsed: true, module: 'context' }], seen = ['entered:context', 'left:context'];
   expect(at2(5, now(last))).toBe('collect'); expect(at2(5, now({ ...last, groups: collected }))).toBe('visit'); expect(at2(5, now({ ...last, groups: collected, seen }))).toBe('run'); expect(at2(5, now({ ...last, groups: collected, seen, passed: true }))).toBe('finish');
   // 收完又撤销了：退回没做，再收一次。
   expect(at2(5, now({ ...last, seen }))).toBe('collect');
@@ -372,7 +372,7 @@ const able = (g: CanvasGraph): CanvasGraph => withCapability(g, 'toolCalls');
 const at3 = (task: number, situation: GuideSituation) => { const view = guideView(three, at(task), situation); return view.steps[view.at]?.step.id ?? 'done'; };
 const plain = PLAIN_BADGE.replace('{员工}', '小满'), before = { ...on, system: plain, history: 0, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST]) };
 /** “上下文组装”收着。 */
-const packed: EditorGroup[] = [{ id: 'module-context', name: '上下文组装', nodeIds: ['input.current', 'input.history', 'system.prompt', 'messages.build'], collapsed: true, module: 'context' }];
+const packed: CanvasModule[] = [{ id: 'module-context', name: '上下文组装', nodeIds: ['input.current', 'input.history', 'system.prompt', 'messages.build'], collapsed: true, module: 'context' }];
 
 it('第三关导入三步：进到“上下文组装”里删登记单格式、跑一次寄信须知、看本轮详情；跳过也算跑过；旧画布上没有模块的也一样', () => {
   for (const groups of [packed, []]) {

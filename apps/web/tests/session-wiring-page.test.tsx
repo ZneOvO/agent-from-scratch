@@ -4,14 +4,14 @@ import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DraftSchema, SESSION_CURRENT_BUDGET, VERSIONS } from '@agent-learning/contracts';
-import type { Draft, EditorGroup, JsonObject, SolutionSpec } from '@agent-learning/contracts';
+import type { Draft, CanvasModule, JsonObject, SolutionSpec } from '@agent-learning/contracts';
 import { advanceSessionSolution, sessionControlLevel, sessionReached, sessionRoundReference } from '../../../packages/levels/src';
 import { SessionWorkspace } from '../src/levels/session/SessionWorkspace';
 import { levelFivePage } from '../src/levels/session/level-05/page';
 import { compileSessionDraft, runnableSolution } from '../src/levels/session/presentation';
 import { createBrowserWorkspace } from '../src/WorkspaceApp';
 import { foldSession, openSessionCanvas } from '../src/editor/session-canvas';
-import { gatherModules } from '../src/editor/groups';
+import { gatherModules } from '../src/editor/modules';
 import { levelFourCanvas, passedLevelFour } from '../src/editor/session-canvas/harness/fixture';
 import { gate, sessionPage, sessionWire } from '../../../tests/fixtures/level05/page';
 import type { SessionPage } from '../../../tests/fixtures/level05/page';
@@ -129,18 +129,20 @@ it('前面任务要用的卡删了，插一步“接回去”；老接线页留�
   const old = await open(halfway, 2, { sessionWiring: { version: 1 }, sessionCanvas: { broken: true }, canvasV2: null, ...skipped('save') }); expect(old.ids()).toEqual(expect.arrayContaining(['session-save-tool', 'session-save-answer', 'history'])); expect(document.querySelector('.guide-stuck')!.textContent).toContain('保存会话 1');
   await old.connect('got.next', 'session-save-tool.enter'); await waitFor(async () => expect((await old.read()).solution.agents[0]!.flow.edges).toContainEqual({ from: 'got', exit: 'next', to: 'session-save-tool' }));
 });
-/** 草稿里存着的画布的样子：第几个组收着没有、哪几根线只接了一头。 */
-const kept = (draft: Draft) => ((draft.editorState.fieldValues.sessionCanvas as { groups?: EditorGroup[] } | undefined)?.groups ?? []).map(group => `${group.name} ${group.collapsed ? '收着' : '展开'}${group.segments?.map(half => ` ${half.from.nodeId}.${half.from.port} → ${half.to.nodeId}.${half.to.port}`).join('') ?? ''}`);
-it('运行中展开、收起、整理都不写草稿；跑完补存一次，存的是最后的样子', async () => {
+/** 草稿里存着的画布的样子：收着哪几个模块，进去看过没有，哪几根线只接了一头。 */
+const kept = (draft: Draft) => ((draft.editorState.fieldValues.sessionCanvas as { groups?: CanvasModule[] } | undefined)?.groups ?? []).map(group => `${group.name} ${group.opened ? '看过' : '没看过'}${group.segments?.map(half => ` ${half.from.nodeId}.${half.from.port} → ${half.to.nodeId}.${half.to.port}`).join('') ?? ''}`);
+/** 双击模块卡，进到里面。 */
+const enter = (module: string, page: ParentNode = document) => act(async () => { fireEvent.doubleClick(page.querySelector(`.react-flow__node[data-id="module-${module}"]`)!); });
+it('运行中进模块、出来、整理都不写草稿；跑完补存一次，存的是最后的样子', async () => {
   const hold = gate(), { page, read, tab } = await open(at(2), 2, { sessionAdvanced: 2, ...skipped('save') }, sessionWire({ beforeModel: () => hold.wait }));
   tab('会话'); fireEvent.change(await screen.findByLabelText('当前任务文本'), { target: { value: '整理一份笔记' } }); await act(async () => { fireEvent.click(screen.getByRole('button', { name: '开始运行' })); });
   await waitFor(() => expect(page.control.getSnapshot()).toMatchObject({ canEdit: false, run: { status: 'running' } }));
   const before = await read(), writes = vi.spyOn(page.workspace, 'saveDraft'); tab('接线');
   const press = async (name: string) => { const button = await screen.findByText(name, { selector: 'button, button *' }); await act(async () => { fireEvent.click(button); }); };
-  await press('展开'); await press('收起'); await press('展开'); await press('整理'); window.dispatchEvent(new Event('beforeunload'));
+  await waitFor(() => expect(document.querySelector('.canvas-module-card')).toBeTruthy()); await enter('context'); await press('回到上一层'); await press('整理'); window.dispatchEvent(new Event('beforeunload'));
   // 比停手再存的 0.4 秒长。
   await act(() => new Promise(resolve => setTimeout(resolve, 600))); expect(writes).not.toHaveBeenCalled(); expect(await read()).toEqual(before);
-  await act(async () => { hold.release(); await page.settle(); }); await waitFor(async () => expect(kept(await read())).toEqual(['上下文组装 展开']));
+  await act(async () => { hold.release(); await page.settle(); }); await waitFor(async () => expect(kept(await read())).toEqual(['上下文组装 看过']));
   await act(() => new Promise(resolve => setTimeout(resolve, 600))); expect(writes).toHaveBeenCalledTimes(1); expect((await read()).solution).toEqual(before.solution); expect(screen.queryByRole('alert')).toBeNull();
 }, 20_000);
 it('两个窗口开着同一份：那边接了半截线，这边的旧画布盖不过去，会说没保存上', async () => {
@@ -149,9 +151,9 @@ it('两个窗口开着同一份：那边接了半截线，这边的旧画布盖�
   const other = await sessionPage({ wire: sessionWire(), browser: first.page.browser, solution: first.page.solution }), there = within(show(other, await first.read()).container);
   fireEvent.click(there.getByRole('tab', { name: /^接线/ })); await there.findByLabelText('工具执行 输入 原始响应');
   await act(async () => { fireEvent.click(there.getByLabelText('call 输出 response')); }); await act(async () => { fireEvent.click(there.getByLabelText('工具执行 输入 原始响应')); });
-  const half = ['上下文组装 收着', '工具执行 收着 call.response → module-tools.response']; await waitFor(async () => expect(kept(await first.read())).toEqual(half));
-  const theirs = await first.read(); await act(async () => { fireEvent.click(here.getByText('展开', { selector: 'button' })); });
+  const half = ['上下文组装 没看过', '工具执行 没看过 call.response → module-tools.response']; await waitFor(async () => expect(kept(await first.read())).toEqual(half));
+  const theirs = await first.read(); await enter('context', document.body.firstElementChild!);
   await here.findByText('方案没保存上。', { selector: '[role=alert]' }); expect(await first.read()).toEqual(theirs);
   // 这边没存上的那份也留着，没有丢。
-  expect((await first.page.workspace.listConflicts()).map(item => kept(item.local))).toEqual([['上下文组装 展开', '工具执行 收着']]);
+  expect((await first.page.workspace.listConflicts()).map(item => kept(item.local))).toEqual([['上下文组装 看过', '工具执行 没看过']]);
 }, 20_000);

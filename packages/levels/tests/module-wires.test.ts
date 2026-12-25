@@ -1,18 +1,18 @@
 // 里外两段线：方案怎么读成画面上的线，画面上接线、删线、删卡怎么写回方案。
 import { describe, expect, it } from 'vitest';
-import { EditorGroupSchema, MODULE_KINDS } from '@agent-learning/contracts';
-import type { CanvasEdge, CanvasGraph, EditorGroup, ModuleKind, ModuleSegment } from '@agent-learning/contracts';
+import { CanvasModuleSchema, MODULE_KINDS } from '@agent-learning/contracts';
+import type { CanvasEdge, CanvasGraph, CanvasModule, ModuleKind, ModuleSegment } from '@agent-learning/contracts';
 import { demoGraph } from '../../../apps/web/src/demo/graphs';
 import { foldSession } from '../../../apps/web/src/editor/session-canvas/fold';
 import { solvedBuildLoop } from '../../../tests/fixtures/level04/solved';
 import { codingReference, contextReference, getSessionLevel, memoryReference, sessionRoundReference, skillsReference, subagentsReference } from '../src';
 import { findModules, MODULES, moduleCardId, moduleHome, moduleOfCard } from '../src/modules';
-import { connectModuleWire, cutModuleWires, dropModuleCards, houseCards, moduleHolding, moduleWireError, moduleWires, openModulePorts, regroup, replaceGraph } from '../src/module-wires';
+import { connectModuleWire, cutModuleWires, dropModuleCards, houseCards, moduleHolding, moduleWireError, moduleWires, openModulePorts, changeModules, replaceGraph } from '../src/module-wires';
 import type { ModuleBoard, ModuleWire } from '../src/module-wires';
 
 const solved = solvedBuildLoop(), five = sessionRoundReference(solved, 5), six = contextReference(five, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4);
 const nine = codingReference(getSessionLevel('coding-permissions')!.inherits.start(eight), 5), ten = subagentsReference(getSessionLevel('subagents')!.inherits.start(nine), 5);
-const group = (module: ModuleKind, nodeIds: readonly string[]): EditorGroup => ({ id: moduleCardId(module), name: MODULES[module].name, nodeIds: [...nodeIds], collapsed: true, module });
+const group = (module: ModuleKind, nodeIds: readonly string[]): CanvasModule => ({ id: moduleCardId(module), name: MODULES[module].name, nodeIds: [...nodeIds], collapsed: true, module });
 /** 收好的一张画布。不写 only，凑得齐的都收。 */
 const collected = (graph: CanvasGraph, only: readonly ModuleKind[] = MODULE_KINDS): ModuleBoard => ({ graph, groups: findModules(graph).filter(item => only.includes(item.module)).map(item => group(item.module, item.nodeIds)) });
 const seg = (from: string, to: string, kind?: 'data' | 'control'): ModuleSegment => {
@@ -29,7 +29,7 @@ const newId = () => `new-${++counter}`, fan = { fanIn: true, newId };
 const idOf = (board: ModuleBoard, text: string) => { const wire = moduleWires(board).wires.find(item => line(item) === text); if (!wire) throw new Error(`没有这根：${text}\n${lines(moduleWires(board).wires).join('\n')}`); return wire.id; };
 const cut = (board: ModuleBoard, ...texts: string[]) => cutModuleWires(board, texts.map(text => idOf(board, text)));
 /** 存一遍再读出来：刷新页面以后就是这一份。 */
-const reopened = (board: ModuleBoard): ModuleBoard => JSON.parse(JSON.stringify({ graph: board.graph, groups: board.groups.map(item => EditorGroupSchema.parse(item)) })) as ModuleBoard;
+const reopened = (board: ModuleBoard): ModuleBoard => JSON.parse(JSON.stringify({ graph: board.graph, groups: board.groups.map(item => CanvasModuleSchema.parse(item)) })) as ModuleBoard;
 const segments = (board: ModuleBoard, module: ModuleKind) => lines(board.groups.find(item => item.module === module)?.segments ?? []);
 
 describe('没有口可走的线：挪哪张卡就通', () => {
@@ -216,15 +216,15 @@ describe('删卡、收、拆', () => {
     expect(next.groups.map(item => item.module)).toEqual(['context', 'tools']); expect(moduleWires(next).wires.some(wire => [wire.from.nodeId, wire.to.nodeId].includes('module-answer'))).toBe(false);
   });
   it('收了，后来又没了，都不动方案：只换组，两头接齐的线一根不少', () => {
-    const graph = foldSession(six); let groups: EditorGroup[] = [];
-    for (const { module, nodeIds } of findModules(graph)) groups = regroup({ graph, groups }, [...groups, group(module, nodeIds)]);
+    const graph = foldSession(six); let groups: CanvasModule[] = [];
+    for (const { module, nodeIds } of findModules(graph)) groups = changeModules({ graph, groups }, [...groups, group(module, nodeIds)]);
     expect(groups).toEqual(collected(graph).groups);
-    for (const module of MODULE_KINDS) groups = regroup({ graph, groups }, groups.filter(item => item.module !== module));
+    for (const module of MODULE_KINDS) groups = changeModules({ graph, groups }, groups.filter(item => item.module !== module));
     expect(groups).toEqual([]); expect(moduleWires({ graph, groups }).wires.map(wire => wire.id)).toEqual(graph.edges.map(edge => edge.id));
   });
   it('模块没了，只接了一头的那段没地方接了，一起去掉；别的模块的还在', () => {
     const half = cut(board, 'call.response → module-tools.response', 'module-answer.again → history.repeat');
-    const groups = regroup(half, half.groups.filter(item => item.module !== 'tools'));
+    const groups = changeModules(half, half.groups.filter(item => item.module !== 'tools'));
     expect(groups.find(item => item.module === 'answer')!.segments).toEqual(half.groups.find(item => item.module === 'answer')!.segments); expect(moduleWires({ graph: half.graph, groups }).wires.some(wire => wire.to.nodeId === 'module-tools')).toBe(false);
   });
   it('外面半段接着的那张卡收进了别的模块：半段跟着改成从那个模块的口出来', () => {
@@ -232,9 +232,9 @@ describe('删卡、收、拆', () => {
     let open: ModuleBoard = collected(foldSession(six), ['context', 'tools', 'answer']);
     open = connectModuleWire(cut(open, 'module-answer.enter → session-save-answer.enter'), seg('compact-update.next', 'module-answer.enter'), fan);
     expect(segments(open, 'answer')).toContain('compact-update.next → module-answer.enter');
-    const compaction = findModules(open.graph).find(item => item.module === 'compaction')!, next = { graph: open.graph, groups: regroup(open, [...open.groups, group('compaction', compaction.nodeIds)]) };
+    const compaction = findModules(open.graph).find(item => item.module === 'compaction')!, next = { graph: open.graph, groups: changeModules(open, [...open.groups, group('compaction', compaction.nodeIds)]) };
     expect(inside(next, 'compaction')).toContain('compact-update.next → module-compaction.done'); expect(outside(next, 'compaction')).toContain('module-compaction.done → module-answer.enter');
-    const back = { graph: next.graph, groups: regroup(next, next.groups.filter(item => item.module !== 'compaction')) };
+    const back = { graph: next.graph, groups: changeModules(next, next.groups.filter(item => item.module !== 'compaction')) };
     expect(lines(moduleWires(back).wires)).toEqual(lines(moduleWires(open).wires));
   });
 });
@@ -261,11 +261,6 @@ describe('存着的对不上了，也不出错', () => {
   it('那张卡的口上，方案里已经有别的线了：存着的半段不算数', () => {
     const open = cut(board, 'module-tools.again → history.repeat'), graph = { ...open.graph, edges: [...open.graph.edges, { id: 'other', ...seg('session-read-tool.empty', 'got.enter') }] };
     const wiring = moduleWires({ graph, groups: open.groups }); expect(wiring.strays).toEqual([]); expect(lines(wiring.wires)).toContain('session-read-tool.empty → got.enter'); expect(lines(wiring.wires)).not.toContain('session-read-tool.empty → module-tools.again');
-  });
-  it('以前随便合的组不算模块：线照原样', () => {
-    const groups: EditorGroup[] = [{ id: 'group-1', name: '叠好的消息', nodeIds: ['call', 'history'], collapsed: true }];
-    expect(moduleHolding(groups, 'call')).toBeNull(); expect(moduleWires({ graph: board.graph, groups }).wires.map(wire => wire.id)).toEqual(board.graph.edges.map(edge => edge.id));
-    expect(moduleWires({ graph: board.graph, groups: [...groups, ...board.groups] })).toEqual(moduleWires(board));
   });
 });
 
@@ -300,11 +295,11 @@ describe('随便接、随便删、随便收拆', () => {
       } else if (move < .88) {
         const loose = board.graph.nodes.filter(node => !board.groups.some(item => item.nodeIds.includes(node.id))), into = board.groups.length ? pick(board.groups) : undefined;
         if (!loose.length || !into) continue;
-        const { id } = pick(loose), graph = board.graph; board = { graph, groups: regroup(board, board.groups.map(item => item === into ? { ...item, nodeIds: [...item.nodeIds, id] } : item)) };
+        const { id } = pick(loose), graph = board.graph; board = { graph, groups: changeModules(board, board.groups.map(item => item === into ? { ...item, nodeIds: [...item.nodeIds, id] } : item)) };
       } else {
         const { module, nodeIds } = pick(modules), held = board.groups.some(item => item.module === module), graph = board.graph, live = nodeIds.filter(id => graph.nodes.some(node => node.id === id) && !board.groups.some(item => item.nodeIds.includes(id)));
         if (!held && !live.length) continue;
-        board = { graph, groups: regroup(board, held ? board.groups.filter(item => item.module !== module) : [...board.groups, group(module, live)]) };
+        board = { graph, groups: changeModules(board, held ? board.groups.filter(item => item.module !== module) : [...board.groups, group(module, live)]) };
         expect(board.graph).toBe(graph);
       }
       const now = moduleWires(board), saved = moduleWires(reopened(board)); done++;

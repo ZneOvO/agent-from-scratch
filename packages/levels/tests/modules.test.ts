@@ -1,8 +1,8 @@
 // 四个模块圈到哪、少了多了怎么说。图都是各关接好的样子：第一到第四关是演示那几张，第五关起由 foldSession 画出来。
 import { describe, expect, it } from 'vitest';
-import { CANVAS_VERSION, EditorGroupSchema, MODULE_KINDS } from '@agent-learning/contracts';
+import { CANVAS_VERSION, CanvasModuleSchema, MODULE_KINDS } from '@agent-learning/contracts';
 import { teachingComponent } from '../../capabilities/src';
-import type { CanvasEdge, CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
+import type { CanvasEdge, CanvasGraph, CanvasModule, ModuleKind } from '@agent-learning/contracts';
 import { demoGraph } from '../../../apps/web/src/demo/graphs';
 import { foldSession } from '../../../apps/web/src/editor/session-canvas/fold';
 import { solvedBuildLoop } from '../../../tests/fixtures/level04/solved';
@@ -32,8 +32,8 @@ const more = (graph: CanvasGraph, kind: string, ...ids: string[]): CanvasGraph =
 const unwired = (graph: CanvasGraph, ...ids: string[]) => cut(graph, edge => ids.includes(edge.from.nodeId) || ids.includes(edge.to.nodeId));
 const wire = (from: string, to: string): CanvasEdge => { const [a, out] = from.split('.') as [string, string], [b, into] = to.split('.') as [string, string], control = ['enter', 'repeat'].includes(into); return { id: `${from}>${to}`, kind: control ? 'control' : 'data', from: { nodeId: a, port: out }, to: { nodeId: b, port: into } }; };
 const rng = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const text = (graph: CanvasGraph, ids: string[], groups: EditorGroup[] = [], names: Record<string, string> = {}) => { const result = recognise(graph, ids, { groups, names }); return result.ok ? `收成${MODULES[result.module].name}` : result.text; };
-const group = (module: ModuleKind, nodeIds: string[]): EditorGroup => ({ id: moduleCardId(module), name: MODULES[module].name, nodeIds, collapsed: true, module });
+const text = (graph: CanvasGraph, ids: string[], groups: CanvasModule[] = [], names: Record<string, string> = {}) => { const result = recognise(graph, ids, { groups, names }); return result.ok ? `收成${MODULES[result.module].name}` : result.text; };
+const group = (module: ModuleKind, nodeIds: string[]): CanvasModule => ({ id: moduleCardId(module), name: MODULES[module].name, nodeIds, collapsed: true, module });
 
 describe('四个模块的定义', () => {
   it('名字、一句话、颜色、口，和任务书第二节那张表一样', () => {
@@ -354,10 +354,8 @@ describe('点“收成模块”，少了多了怎么说', () => {
   });
 });
 
-it('存得下：新的组多两样，以前存的组照旧读得出来', () => {
-  const old = { id: 'group-1', name: '叠好的消息', nodeIds: ['a', 'b'], collapsed: true, opened: true };
-  expect(EditorGroupSchema.parse(old)).toEqual(old);
-  const now: EditorGroup = { ...group('tools', ['tool']), segments: [{ kind: 'data', from: { nodeId: 'call', port: 'response' }, to: { nodeId: 'module-tools', port: 'response' } }] };
-  expect(EditorGroupSchema.parse(JSON.parse(JSON.stringify(now)))).toEqual(now);
-  expect(EditorGroupSchema.safeParse({ ...old, module: '别的' }).success).toBe(false); expect(EditorGroupSchema.safeParse({ ...old, nodeIds: [] }).success).toBe(false);
+it('存得下：里外只接了一头的几段也在；不是四个模块里的、里面一张都没有的，不认', () => {
+  const now: CanvasModule = { ...group('tools', ['tool']), segments: [{ kind: 'data', from: { nodeId: 'call', port: 'response' }, to: { nodeId: 'module-tools', port: 'response' } }] };
+  expect(CanvasModuleSchema.parse(JSON.parse(JSON.stringify(now)))).toEqual(now);
+  expect(CanvasModuleSchema.safeParse({ ...now, module: '别的' }).success).toBe(false); expect(CanvasModuleSchema.safeParse({ ...now, nodeIds: [] }).success).toBe(false);
 });

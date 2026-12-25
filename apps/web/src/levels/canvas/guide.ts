@@ -1,6 +1,6 @@
 // 画布关卡的任务和步骤：一关分几个任务，每个任务加一样新东西。这里只有规则，不画界面，不发请求。
 // 第一、二关已经用上，第三、四关照着做。怎么设计的见 docs/plans/browser-only/level-01-redesign-spec.md 和 levels-02-04-redesign-spec.md。
-import type { CanvasGraph, EditorGroup, ExecutionEvidence, JsonObject, JsonValue } from '@agent-learning/contracts';
+import type { CanvasGraph, CanvasModule, ExecutionEvidence, JsonObject, JsonValue } from '@agent-learning/contracts';
 import { canvasStarts, isDataOnlyKind } from '../../../../../packages/capabilities/src';
 import type { GuestLetter } from '../../../../../packages/levels/src/canvas-tasks';
 import type { Greeting } from '../../credentials/greeting';
@@ -37,8 +37,8 @@ export interface GuideSituation {
   readonly tried: readonly string[];
   /** 工具定义填好、确认过了。第三关起才有。 */
   readonly tool: boolean;
-  /** 画布上的组（接线和合组细案第五节），和带着合过一次没有：合过、展开看过、又收起过，就算合过，拆了也算。 */
-  readonly groups: readonly EditorGroup[]; readonly grouped: boolean;
+  /** 画布上收着的模块。 */
+  readonly groups: readonly CanvasModule[];
   /** 这个任务里看完的几处，见 GuideStep.look。没有就是一处都没看过。 */
   readonly seen?: readonly string[];
   /** 这个任务最近那次运行的记录：模型每次收到什么、回了什么，工具取回了什么。还没运行、或者记录没读到，是 null。 */
@@ -71,10 +71,6 @@ export type GuideHelp =
   | { readonly does: 'tool' }
   /** 在 LLM Call 的“需要模型支持”里勾上这一项。 */
   | { readonly does: 'capability'; readonly capability: string }
-  /** 把这几种组件（每种第一个）合成一组，叫这个名字。 */
-  | { readonly does: 'group'; readonly kinds: readonly string[]; readonly name: string }
-  /** 装着这几种组件的组：还没展开过就展开，展开着就收起。一次只做一下。 */
-  | { readonly does: 'peek'; readonly kinds: readonly string[] }
   /** 收成模块；双击进到模块里（见 ../guide/module-steps.ts）。写步骤时用 moduleStep，help 和 done 一起有。 */
   | ModuleHelp
   /** 执行线：按顺序接上这一串里第一根还没接的线。一次只接一根。 */
@@ -233,8 +229,6 @@ export interface GuidedLevel {
   readonly problems?: readonly GuideProblem[];
   /** 这一关自己说的运行失败：按错误代码给卡片，例如“模型调用次数用完了”。maxModelCalls 是运行设置里现在的值。没写的照通用的说。 */
   failures?(task: number, maxModelCalls: number): Readonly<Record<string, FailureCard>>;
-  /** 这一关带着合组：这几种组件合成一组、展开看过又收起，就记下“合过了”（细案第六节，只有第三关有）。 */
-  readonly grouping?: readonly string[];
   /** 这一关新露出来的数据端口，不在一进关就出现。一条一条按顺序露：从第 from 个任务起，看完 after 这个组件的介绍就露出来。
    * 一直没看，下一个任务也露出来。第一条露出来以前照上一关的样子。 */
   readonly newPorts?: readonly { readonly from: number; readonly after: string }[];
@@ -259,7 +253,7 @@ export interface GuideMood {
 }
 
 /** 学习者走到哪了。存在这一关的草稿里。 */
-export interface GuideProgress { readonly task: number; readonly finished: boolean; /** 带着合过一次组（见 GuidedLevel.grouping），跨任务一直记着。 */ readonly grouped?: boolean; /** 这个任务里看完的几处（见 GuideStep.look）。换任务就清掉。 */ readonly seen?: readonly string[]; /** 打招呼收到的回复（见 GuidedLevel.greet）。换任务就清掉。 */ readonly greeting?: Greeting }
+export interface GuideProgress { readonly task: number; readonly finished: boolean; /** 这个任务里看完的几处（见 GuideStep.look）。换任务就清掉。 */ readonly seen?: readonly string[]; /** 打招呼收到的回复（见 GuidedLevel.greet）。换任务就清掉。 */ readonly greeting?: Greeting }
 export const GUIDE_START: GuideProgress = { task: 1, finished: false };
 /** 读草稿里的进度。没有、坏了或者超出范围，都从能接上的地方开始。 */
 export function guideProgress(state: JsonObject, tasks: number): GuideProgress {
@@ -268,7 +262,7 @@ export function guideProgress(state: JsonObject, tasks: number): GuideProgress {
   const task = Number.isInteger(value.task) ? Math.min(Math.max(Number(value.task), 1), tasks) : 1;
   const seen = Array.isArray(value.seen) ? value.seen.filter((item): item is string => typeof item === 'string') : [];
   const said = value.greeting && typeof value.greeting === 'object' && !Array.isArray(value.greeting) ? value.greeting : {}, { reply, model } = said;
-  return { task, finished: value.finished === true, ...(value.grouped === true ? { grouped: true } : {}), ...(seen.length ? { seen } : {}), ...(typeof reply === 'string' && reply && typeof model === 'string' ? { greeting: { reply, model } } : {}) };
+  return { task, finished: value.finished === true, ...(seen.length ? { seen } : {}), ...(typeof reply === 'string' && reply && typeof model === 'string' ? { greeting: { reply, model } } : {}) };
 }
 export const withGuide = (state: JsonObject, guide: GuideProgress): JsonObject => { const { seen, greeting, ...rest } = guide; return { ...state, guide: { ...rest, ...(seen?.length ? { seen: [...seen] } : {}), ...(greeting ? { greeting: { ...greeting } } : {}) } }; };
 
@@ -331,17 +325,11 @@ export function guideView(level: GuidedLevel, progress: GuideProgress, now: Guid
   return { task, number: progress.task, teach, steps, at, ...(letter ? { letter } : {}), figure: task.figure(now), problems: problemStates(level.problems ?? [], { task: progress.task, done: at < 0, ticked }) };
 }
 
-/** 判断模块的步骤要看的：画布上收着的组，和这个任务里记下的几样（和看完的几处记在一起）。 */
+/** 判断模块的步骤要看的：画布上收着的模块，和这个任务里记下的几样（和看完的几处记在一起）。 */
 export const moduleSight = ({ groups, seen }: Pick<GuideSituation, 'groups' | 'seen'>): ModuleSight => ({ groups, marks: seen ?? [] });
 /** “收成模块”“进到模块里”两种步骤：替做什么、怎样算做到。id、文字和提示各关自己写，例如
  * { id: 'collect', text: '把备消息的四样收成一个模块', hint: '……', ...moduleStep({ does: 'collect', module: 'context' }) }。 */
 export const moduleStep = (help: ModuleHelp): Pick<GuideStep, 'help' | 'done'> => ({ help, done: now => moduleDone(help, moduleSight(now)) });
-/** 装着这几种组件（每种至少一个）的组。没有是 undefined。 */
-export function groupWith(graph: CanvasGraph, groups: readonly EditorGroup[], kinds: readonly string[]): EditorGroup | undefined {
-  return groups.find(group => kinds.every(kind => graph.nodes.some(node => node.kind === kind && group.nodeIds.includes(node.id))));
-}
-/** 带着合的那一组展开看过、又收起来了。 */
-export const peeked = (graph: CanvasGraph, groups: readonly EditorGroup[], kinds: readonly string[]): boolean => { const group = groupWith(graph, groups, kinds); return Boolean(group?.opened && group.collapsed); };
 /** 这个任务里看完这一处了（见 GuideStep.look）。 */
 export const saw = (id: string) => ({ seen }: GuideSituation): boolean => seen?.includes(id) ?? false;
 /** 这封信先照现在的样子跑过（或者跳过）了。 */

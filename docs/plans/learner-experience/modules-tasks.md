@@ -309,11 +309,12 @@
 
 | 哪里 | 现在管什么 |
 | --- | --- |
-| `apps/web/src/editor/groups.ts` | 组的规则：能不能合、露哪些口、收进一组 |
-| `apps/web/src/editor/sharedcanvas/group-display.ts`、`group-room.ts`、`TeachingCanvas.tsx` | 组怎么画、展开时让开 |
+| `apps/web/src/editor/modules.ts` | 收成模块、往里添卡、进下一关替他收好、丢掉以前随便合的组 |
+| `apps/web/src/editor/groups.ts` | 随便合组的规则，只有第十一关的老接线页在用 |
+| `apps/web/src/editor/sharedcanvas/` 的 `module-display.ts`、`module-edit.ts`、`ModuleViews.tsx`、`TeachingCanvas.tsx` | 模块怎么画、进到里面、里外接线 |
 | `apps/web/src/editor/sharedcanvas/layout.ts` | 整理 |
 | `apps/web/src/editor/session-canvas/` | 会话关的画布，方案和画布互相换 |
-| `packages/contracts/src/canvas.ts` 的 `EditorGroupSchema` | 组存成什么样 |
+| `packages/contracts/src/canvas.ts` 的 `CanvasModuleSchema` | 模块存成什么样 |
 | `packages/levels/src/session-roles.ts`、`context-roles.ts`、`system-chain.ts`、`permission-settings.ts` | 按做什么认组件，认模块可以接着用 |
 | `apps/web/src/levels/canvas/handover.ts`、`level-02.ts`、`level-03.ts`、`level-04.ts` | 前四关的引导，“叠好的消息” |
 | `apps/web/src/levels/session/level-05` 到 `level-09` 的 `tasks.ts`、`wiring-steps.ts`、`wiring-help.ts` | 后几关的接线步骤和“卡住了” |

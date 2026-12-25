@@ -2,7 +2,7 @@
 // 怎么设计的见 docs/plans/browser-only/levels-05-08-redesign-spec.md 第二、三节。叫法照画布关（../canvas/guide.ts）：
 // 导入是任务列表的第一个，标 intro；“先照现在的样子跑一次”标 trial，记在 ../guide/trials.ts；问题清单用 ../guide/problems.ts。
 // 规矩照第一关：步骤看现在的状态，不记做过没有。先跑的那一次是例外，记在草稿里，“对照”靠它找“之前”那次。
-import type { AnniversaryRound, AnniversarySetId, EditorGroup, JsonObject, JsonValue, MemoryBook, MemoryEntry, PermissionMode, PermissionRule, ProjectState, ProjectTool, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import type { AnniversaryRound, AnniversarySetId, CanvasModule, EditorGroup, JsonObject, JsonValue, MemoryBook, MemoryEntry, PermissionMode, PermissionRule, ProjectState, ProjectTool, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import type { PracticeRecord, RehearsalRecord } from '../../workspace/anniversary-ledger';
 import type { ProjectSnapshot } from '../../workspace/project-store';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
@@ -99,8 +99,8 @@ export interface SessionGuideNow {
   readonly project?: SessionProjectNow | null;
   /** 第十一关：练习时每次上午、下午判的那几条，每次彩排的判定八条，最近一轮评测。还没读到是 null。 */
   readonly anniversary?: SessionAnniversaryNow | null;
-  /** 接线页（或画布）上合好的组，只在画面上，不在方案里。不写就是还没有组。 */
-  readonly groups?: readonly EditorGroup[];
+  /** 画布上收着的模块，只在画面上，不在方案里。不写就是一个都没收。第十一关的老接线页给的是它自己合的组，不算模块。 */
+  readonly groups?: readonly (CanvasModule | EditorGroup)[];
   /** 从前一关带进来时就接好的几步（workspace/session-start 记的）。不写就当全接好过。 */
   readonly carried?: readonly string[];
 }
@@ -274,8 +274,8 @@ export const wiredUp = (now: SessionGuideNow, wire: readonly SessionWireTarget[]
   const placed = wire.every(target => { const id = typeof target === 'string' ? target : target.node; return !id || nodes.some(node => node.id === id); });
   return placed && !now.pending.some(port => wireTargets(now, wire, port)) && !now.fixes.some(node => wire.includes(node));
 };
-/** 判断模块的步骤要看的：画布上收着的组，和这个任务里记下的几样。 */
-export const moduleSight = ({ groups, looked }: Pick<SessionGuideNow, 'groups' | 'looked'>): ModuleSight => ({ groups: groups ?? [], marks: looked });
+/** 判断模块的步骤要看的：画布上收着的模块，和这个任务里记下的几样。 */
+export const moduleSight = ({ groups = [], looked }: Pick<SessionGuideNow, 'groups' | 'looked'>): ModuleSight => ({ groups: groups.filter((item): item is CanvasModule => 'module' in item), marks: looked });
 /**
  * “收成模块”“进到模块里”两种步骤：去接线页做，替做什么，怎样算做到。id、文字和提示各关自己写，例如
  * { id: 'collect', text: '把回信以后的几样收成一个模块', hint: '……', ...moduleStep({ does: 'collect', module: 'answer' }) }。

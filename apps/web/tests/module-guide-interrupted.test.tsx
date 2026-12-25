@@ -7,8 +7,8 @@ import { press } from './demo-walk';
 import { announce, back, bar, collect, enter, find, open, refresh, ringed, shown, step } from './modules-walk';
 
 /** 真的第三关一打开就收好了。这里要他自己收，所以前三关的画布不替他收。 */
-vi.mock('../src/editor/groups', async original => {
-  const actual = await original<typeof import('../src/editor/groups')>();
+vi.mock('../src/editor/modules', async original => {
+  const actual = await original<typeof import('../src/editor/modules')>();
   return { ...actual, gatherModules: (graph: Parameters<typeof actual.gatherModules>[0], groups: Parameters<typeof actual.gatherModules>[1]) => graph.nodes.some(node => node.kind === 'round.append') ? actual.gatherModules(graph, groups) : [...groups] };
 });
 vi.mock('../src/levels/canvas', async original => {

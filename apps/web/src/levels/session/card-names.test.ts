@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import type { SolutionSpec } from '@agent-learning/contracts';
 import { rewire, roundSessionSolution } from '../../../../../tests/fixtures/round/loop';
 import { contextReference, newSessionCard } from '../../../../../packages/levels/src';
-import { gatherModules } from '../../editor/groups';
+import { gatherModules } from '../../editor/modules';
 import { foldSession } from '../../editor/session-canvas/fold';
 import { cardNamer, modelNamer } from './card-names';
 

@@ -10,7 +10,7 @@ import { codingDefinition, contextManagementDefinition, contextReference, memory
 import { connectModuleWire, cutModuleWires, moduleHolding, moduleWireError, moduleWires } from '../../../../../packages/levels/src/module-wires';
 import type { ModuleBoard } from '../../../../../packages/levels/src/module-wires';
 import { MODULES, moduleCardId, moduleOfCard } from '../../../../../packages/levels/src/modules';
-import { gatherModules } from '../../editor/groups';
+import { gatherModules } from '../../editor/modules';
 import { foldSession, unfoldSession } from '../../editor/session-canvas/fold';
 import { wiringProblems } from './wiring-problems';
 

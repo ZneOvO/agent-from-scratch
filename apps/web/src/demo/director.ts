@@ -5,9 +5,9 @@ import type { CanvasLevelId } from '../../../../packages/levels/src/canvas-tasks
 import { COMPOSE_FORMAT } from '../../../../packages/levels/src/compose-messages';
 import { SESSION_LEVELS } from '../../../../packages/levels/src/session-levels';
 import { stableJson } from '../../../../packages/capabilities/src/schema';
-import type { CanvasGraph, EditorGroup } from '@agent-learning/contracts';
+import type { CanvasGraph, CanvasModule } from '@agent-learning/contracts';
 import { officialConnection } from '../credentials/connection-controller';
-import { gatherModules } from '../editor/groups';
+import { gatherModules } from '../editor/modules';
 import { emptyCanvas } from '../editor/sharedcanvas';
 import { projectNodes } from '../editor/sharedcanvas/geometry';
 import { arrangeCanvas } from '../editor/sharedcanvas/layout';
@@ -37,7 +37,7 @@ export const DEMO_READY_LEVELS = CANVAS_LEVEL_IDS.filter((id): id is ReadyLevel 
 const isReady = (levelId: string): levelId is ReadyLevel => DEMO_READY_LEVELS.some(id => id === levelId);
 
 /** 画布上摆好位置的参考方案。卡片多高看这一关露出哪些端口，照第几关算才和页面上画的一样；第三关结尾讲过执行线，接着执行线的画布从那时起也露出执行端口。 */
-export function demoDocument(graph: CanvasGraph, level: number, groups: EditorGroup[] = []) {
+export function demoDocument(graph: CanvasGraph, level: number, groups: CanvasModule[] = []) {
   const { editorState } = emptyCanvas();
   return { graph, editorState: { ...editorState, ...(groups.length ? { groups } : {}), positions: arrangeCanvas(graph, {}, projectNodes(graph, {}, level === 4 || graph.edges.some(edge => edge.kind === 'control'), 0.8, level)) } };
 }
@@ -74,7 +74,7 @@ function untouched(draft: CanvasLearningDraft, prepared: CanvasLearningDraft): b
 }
 /**
  * 演示里打开一关时用哪张画布。自己动过的，接着用。
- * 刚做完上一关的，不给备好的（返回 undefined），工作台就和正式模式一样，把上一关自己搭的画布带过来：工牌、名字、分组都在。
+ * 刚做完上一关的，不给备好的（返回 undefined），工作台就和正式模式一样，把上一关自己搭的画布带过来：工牌、名字、收着的模块都在。
  * 直接点进来的，给备好的画布；后来换了员工，工牌上的名字跟着换。
  */
 export const demoOpening: DemoOpening = ({ workspaceId, levelId, saved, passed, staff }) => {

@@ -30,7 +30,7 @@ export function sceneHint(board: ModuleBoard, hint: WireHint | undefined, inside
   // 直接说模块的口也行：编号就是模块卡。
   const card = (end: HintEnd) => end.nodeId && moduleOfCard(end.nodeId) ? [{ nodeId: end.nodeId, port: end.port }] : null;
   const outputs = card(hint.from) ?? froms.map(node => ({ nodeId: node.id, port: hint.from.port })), inputs = card(hint.to) ?? tos.map(node => ({ nodeId: node.id, port: hint.to.port }));
-  if (!groups.some(group => group.module)) return hint.cut ? { ...NONE, ...cutIn(cutting(graph, outputs, inputs)?.id) } : { outputs, inputs };
+  if (!groups.length) return hint.cut ? { ...NONE, ...cutIn(cutting(graph, outputs, inputs)?.id) } : { outputs, inputs };
   const go = (layer: ModuleKind | null): SceneHint => layer !== null && inside === null ? { ...NONE, enter: layer } : { ...NONE, back: true };
   if (hint.cut) {
     const edge = cutting(graph, outputs, inputs); if (!edge) return NONE;

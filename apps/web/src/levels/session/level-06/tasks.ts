@@ -11,9 +11,9 @@ import { RAIN_NIGHT_PIECES } from '../../../../../../packages/levels/src/rain-ni
 import { RAIN_NOTICE_PROMPT } from '../../../../../../packages/levels/src/rain-notice';
 import { completedRuns } from '../../../../../../packages/levels/src/session-level';
 import { formatTokens } from '../../../context/context-usage';
-import { moduleGroup } from '../../../editor/groups';
+import { keptModule } from '../../../editor/modules';
 import type { SessionGuidedLevel, SessionGuideNow } from '../guide';
-import { lastRun, moduleStep, practisedIn, wiredWell } from '../guide';
+import { lastRun, moduleSight, moduleStep, practisedIn, wiredWell } from '../guide';
 import { runSteps } from '../run-steps';
 import type { RunCallStep } from '../run-steps';
 import { carriedRepairs, mend, wire } from '../wiring-steps';
@@ -67,7 +67,7 @@ const overflowedAt = (report: { diagnostics: readonly { code: string }[] }) => r
 /** 现在的上下文里有没有该读的下一份的地址。都读完了也算有。 */
 const knowsNext = (archive: SessionArchive, round: number) => { const next = nextPiece(round, archive); return !next || sessionContextView(archive).messages.some(message => message.content?.includes(next.url)); };
 /** 叫人双击“检查用量”的话：收在模块里的，先说在哪。拿在外面接也行，那时照原样说。 */
-const checkInside = (now: SessionGuideNow) => { const check = now.solution?.agents[0]!.flow.nodes.find(node => node.kind === 'context.check'); return !!check && !!moduleGroup(now.groups ?? [], 'compaction')?.nodeIds.includes(check.id); };
+const checkInside = (now: SessionGuideNow) => { const check = now.solution?.agents[0]!.flow.nodes.find(node => node.kind === 'context.check'); return !!check && !!keptModule(moduleSight(now).groups, 'compaction')?.nodeIds.includes(check.id); };
 const reachCheck = (now: SessionGuideNow, text: string) => checkInside(now) ? text.replace('双击“检查用量”', '到“上下文压缩”里双击“检查用量”') : text;
 const LOW = '一直没有自动压缩？看右边离阈值还差多少。差一点，就双击“检查用量”调低一些。', TIGHT = '这一步读进来的比留的余地还多，所以看过了还是放不下。双击“检查用量”调低，再用示例文字接着读。', IDLE = '用量一直没到阈值，所以没压缩。双击“检查用量”调低一些，再用示例文字读一遍。';
 /** 演示里“帮我做这一步”：在选中的会话上，用“示例文字”那封跑一次。 */

@@ -1,7 +1,7 @@
 // 会话关新画布上，接线的一步：做到没有、还差什么、替做一步。只有规则，不画界面。
 // 接对没有看效果，不看是哪一张卡（packages/levels/src/session-roles.ts）；这里把它说成学习者看得见的口。
 // 细案见 docs/plans/learner-experience/session-canvas-spec.md 第五节“卡住了给多少”、第六节。
-import type { CanvasGraph, DraftSolution, EditorGroup, ModuleKind, ModuleSegment, SolutionSpec } from '@agent-learning/contracts';
+import type { CanvasGraph, CanvasModule, DraftSolution, ModuleKind, ModuleSegment, SolutionSpec } from '@agent-learning/contracts';
 import { carriedLoop, finishSessionStep, sessionSteps } from '../../../../../packages/levels/src/session-roles';
 import type { SessionStep } from '../../../../../packages/levels/src/session-roles';
 import { applyContextStep, contextSteps, CONTEXT_STEPS } from '../../../../../packages/levels/src/context-roles';
@@ -89,7 +89,7 @@ const OWN_CALL = { into: ['enter', 'messages'], out: ['next', 'text'] };
  * 收着模块时，剩下的活分里外：照接好以后的样子画一遍，看哪几段现在还没有。
  * 替他新放的卡，该在哪个模块里就算在哪个里；他自己拿的卡放在哪就在哪，放在外面接得通的，不叫他搬。
  */
-function moduleGap(now: CanvasGraph, goal: CanvasGraph, groups: readonly EditorGroup[]): Pick<WiringGap, 'layers' | 'halves' | 'move'> {
+function moduleGap(now: CanvasGraph, goal: CanvasGraph, groups: readonly CanvasModule[]): Pick<WiringGap, 'layers' | 'halves' | 'move'> {
   const key = ({ inside, kind, from, to }: ModuleSegment & { readonly inside: ModuleKind | null }) => [inside ?? '', kind, from.nodeId, from.port, to.nodeId, to.port].join(' ');
   const adopted = adoptCards(now, goal, groups), have = new Set(moduleWires({ graph: now, groups }).wires.map(key)), wanted = moduleWires(replaceGraph(goal, adopted)).wires, left = wanted.filter(wire => !have.has(key(wire)));
   const inside = [...new Set(left.flatMap(wire => wire.inside ?? []))];
@@ -98,10 +98,10 @@ function moduleGap(now: CanvasGraph, goal: CanvasGraph, groups: readonly EditorG
   const astray = now.nodes.find(({ id }) => moduleHolding(adopted, id) !== moduleHolding(groups, id))?.id;
   return { layers: { inside, outside: left.some(wire => wire.inside === null) }, ...(astray === undefined ? {} : { move: { nodeId: astray, module: moduleHolding(adopted, astray), at: moduleHolding(groups, astray) } }), ...(halves.length ? { halves: halves.map(({ module, port, missing, text }) => ({ module, port: port.id, missing, text })) } : {}) };
 }
-/** 这一步还差什么。认不出那一圈、算不出该怎么接，是 null。groups 是画布上收着的组：收着模块，才分里外说。 */
-export function wiringGap(solution: SolutionSpec, connect: SessionConnect, before?: CanvasGraph, groups: readonly EditorGroup[] = []): WiringGap | null {
+/** 这一步还差什么。认不出那一圈、算不出该怎么接，是 null。groups 是画布上收着的模块：有收着的，才分里外说。 */
+export function wiringGap(solution: SolutionSpec, connect: SessionConnect, before?: CanvasGraph, groups: readonly CanvasModule[] = []): WiringGap | null {
   // 口上接着线就不算空：接到模块的口上、方案里还没有的那半段也算。
-  const now = foldSession(solution), modules = groups.some(group => group.module), drawn = modules ? moduleWires({ graph: now, groups }) : null, wires = drawn ? [...drawn.wires, ...drawn.strays] : now.edges;
+  const now = foldSession(solution), modules = groups.length > 0, drawn = modules ? moduleWires({ graph: now, groups }) : null, wires = drawn ? [...drawn.wires, ...drawn.strays] : now.edges;
   const has = (node: string, port: string, side: 'from' | 'to') => wires.some(edge => edge[side].nodeId === node && edge[side].port === port);
   let goal: CanvasGraph, whole: SolutionSpec; try { whole = finished(solution, connect, before); goal = foldSession(whole); } catch { return null; }
   // 多出来的一张 LLM Call，只有写摘要那一串用得上；第五关用不上，不列。

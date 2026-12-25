@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
-import type { CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
+import type { CanvasGraph, CanvasModule, ModuleKind } from '@agent-learning/contracts';
 import { CenterDialog } from '../../ui/CenterDialog';
 import { ComponentIcon } from '../../editor/sharedcanvas/ComponentGraphic';
 import { FolderFace } from '../../editor/sharedcanvas/FolderFace';
 import { componentTitle } from '../../editor/sharedcanvas/visual-model';
-import { moduleGroup } from '../../editor/groups';
+import { keptModule } from '../../editor/modules';
 import { MODULES } from '../../../../../packages/levels/src/modules';
 import type { ModulePort } from '../../../../../packages/levels/src/modules';
 import { createComponentsMet } from './component-intros';
@@ -45,7 +45,7 @@ export function ModuleIntroPage({ module, ports, kinds }: { module: ModuleKind; 
 export interface ModuleIntrosInput {
   /** 现在开着的是哪一份草稿。换了一份，已经收着的模块不算刚收成的：从上一关带过来的、替他收好的，都不弹。 */
   readonly documentKey: string;
-  readonly graph: CanvasGraph; readonly groups: readonly EditorGroup[];
+  readonly graph: CanvasGraph; readonly groups: readonly CanvasModule[];
   /** 别的弹窗都关了，可以弹。 */
   readonly ready: boolean;
   /** 这个模块现在露哪几个口。 */
@@ -55,13 +55,13 @@ export interface ModuleIntrosInput {
 export function useModuleIntros({ documentKey, graph, groups, ready, ports }: ModuleIntrosInput) {
   const met = useMemo(() => createComponentsMet(MODULES_MET_KEY), []), [, setClosed] = useState(0);
   const seen = useRef<{ key: string; had: ReadonlySet<ModuleKind>; fresh: readonly ModuleKind[] }>({ key: '', had: new Set(), fresh: [] });
-  const now = groups.flatMap(group => group.module ?? []);
+  const now = groups.map(item => item.module);
   // 刚收成的排着队：正忙着的时候收成的，等得空了再弹。还没轮到就撤销了，不弹。
   if (seen.current.key !== documentKey) seen.current = { key: documentKey, had: new Set(now), fresh: [] };
   else if (now.length !== seen.current.had.size || now.some(module => !seen.current.had.has(module))) seen.current = { key: documentKey, had: new Set(now), fresh: [...seen.current.fresh, ...now.filter(module => !seen.current.had.has(module))] };
   const module = seen.current.fresh.find(module => now.includes(module) && !met.has(module)), open = ready && module !== undefined;
   const close = () => { if (module) met.mark([module]); setClosed(count => count + 1); };
-  const kinds = module ? moduleGroup(groups, module)?.nodeIds.flatMap(id => graph.nodes.find(node => node.id === id)?.kind ?? []) ?? [] : [];
+  const kinds = module ? keptModule(groups, module)?.nodeIds.flatMap(id => graph.nodes.find(node => node.id === id)?.kind ?? []) ?? [] : [];
   return {
     open,
     dialog: open ? <CenterDialog key={module} className="intro-dialog" kicker="新模块" title={MODULES[module].name} close={close} actions={<button type="button" className="primary" data-autofocus onClick={close}>知道了</button>}>

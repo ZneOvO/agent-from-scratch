@@ -1,11 +1,11 @@
 // 第五关的引导：每一步进哪个模块、还是在外面，提示和“卡住了”说得清；“答复处理”必须收，没收往下走不了。
 // 文字照 docs/plans/learner-experience/modules-tasks.md 第五节“第五关”。整张页面上自己动手走的，见 apps/web/tests/level-05-modules.test.tsx。
 import { describe, expect, it } from 'vitest';
-import type { EditorGroup, SolutionSpec } from '@agent-learning/contracts';
+import type { CanvasModule, SolutionSpec } from '@agent-learning/contracts';
 import { rewire, roundLoopSolution, roundSessionSolution } from '../../../../../../tests/fixtures/round/loop';
 import { sessionControlDefinition } from '../../../../../../packages/levels/src/session-control';
 import { newSessionCard } from '../../../../../../packages/levels/src/session-roles';
-import { addToModule, gatherModules } from '../../../editor/groups';
+import { addToModule, gatherModules } from '../../../editor/modules';
 import { foldSession } from '../../../editor/session-canvas/fold';
 import { sessionGuideView } from '../guide';
 import type { SessionGuideNow } from '../guide';
@@ -14,7 +14,7 @@ import { levelFiveGuide } from './tasks';
 const collected = (solution: SolutionSpec) => gatherModules(foldSession(solution), []);
 const trials = { save: { skipped: true }, load: { skipped: true }, supplement: { skipped: true }, next: { skipped: true } } as const;
 /** 引导在第几个任务时的样子：先跑的那次都当跳过了。 */
-function guide(task: number, solution: SolutionSpec, groups: readonly EditorGroup[], change: Partial<SessionGuideNow> = {}) {
+function guide(task: number, solution: SolutionSpec, groups: readonly CanvasModule[], change: Partial<SessionGuideNow> = {}) {
   const now: SessionGuideNow = { definition: sessionControlDefinition, round: task, archive: null, archives: [], solution, pending: [], fixes: [], looked: [], skipped: [], trials, passed: false, finished: false, groups, ...change };
   return sessionGuideView(levelFiveGuide, { task, looked: [], skipped: [], finished: false }, now);
 }
@@ -55,7 +55,7 @@ describe('要改的在哪一层', () => {
 
 it('记进登记簿的“卡住了”，接到哪了就说还差的那一样：拿在了外面、差原始响应、差工具结果、差往哪走', () => {
   const base = roundLoopSolution(), groups = collected(base), inside = addToModule(groups, 'tools', 'mine');
-  const trouble = (home: readonly EditorGroup[], change: Parameters<typeof rewire>[1]) => at(2, rewire(base, wires => { wires.flow.nodes.push(newSessionCard(wires.flow, 'session.save', 'mine')); change(wires); }), home).trouble;
+  const trouble = (home: readonly CanvasModule[], change: Parameters<typeof rewire>[1]) => at(2, rewire(base, wires => { wires.flow.nodes.push(newSessionCard(wires.flow, 'session.save', 'mine')); change(wires); }), home).trouble;
   // 刚拿出来还没接，和没拿时说的一样：先叫它挡在“再转一圈”前面。
   expect(trouble(inside, () => {})).toContain('现在直接去“再转一圈”');
   expect(trouble(groups, ({ to }) => { to('got', 'next', 'mine'); to('mine', 'next', 'history/update'); })).toBe('“保存会话”拿在了外面。取回来的资料在“工具执行”里面，外面拿不到：先把它收进去，再进去接。');

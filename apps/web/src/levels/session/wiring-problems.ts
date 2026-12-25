@@ -1,6 +1,6 @@
 // 点了“开始运行”，接线跑不起来：哪张卡不对、怎么改，用学习者的话说。
 // 编译器一处接错会连着报好几条（走不到、状态没存过……），照样列出来，标红的是一串不相干的卡。这里只留根上的那一处。
-import type { Diagnostic, EditorGroup, SolutionSpec } from '@agent-learning/contracts';
+import type { CanvasModule, Diagnostic, SolutionSpec } from '@agent-learning/contracts';
 import { findSessionLoop, sessionCardRoutes } from '../../../../../packages/levels/src/session-roles';
 import { cardOf, foldSession } from '../../editor/session-canvas';
 import { isContextCard } from '../../../../../packages/levels/src/context-management';
@@ -27,8 +27,8 @@ const once = (items: readonly WiringProblem[]) => items.filter((item, index) => 
  * 每一条都算在画布上的哪张卡上、怎么说。compacting：点的是“压缩”，写摘要的那一串还没接进循环也要查。
  * groups 是画布上收着的模块：错的那根线在外面，就标在模块卡的那个口上（module-faults.ts）；错在里面的，标在里面那张卡上。
  */
-export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Diagnostic[], compacting = false, groups: readonly EditorGroup[] = []): WiringProblem[] {
-  const graph = foldSession(solution), faults = groups.some(group => group.module) ? moduleFaults(graph, groups) : null, unreachable = new Set(diagnostics.flatMap(item => item.code === 'UNREACHABLE_NODE' && item.nodeId ? [item.nodeId] : []));
+export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Diagnostic[], compacting = false, groups: readonly CanvasModule[] = []): WiringProblem[] {
+  const graph = foldSession(solution), faults = groups.length ? moduleFaults(graph, groups) : null, unreachable = new Set(diagnostics.flatMap(item => item.code === 'UNREACHABLE_NODE' && item.nodeId ? [item.nodeId] : []));
   // 有几种接法编译查得过，可是跑起来不对（例如“应用摘要”接回了“进入”），所以先查，不等编译报错。
   const context = contextProblems(solution, compacting, groups);
   if (context.length) {

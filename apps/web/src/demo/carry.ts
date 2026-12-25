@@ -4,6 +4,7 @@ import type { BindingSpec } from '@agent-learning/contracts';
 import { unsetConnection } from '../credentials/connection-controller';
 import { matchesBinding, modelBinding } from '../credentials/connection-metadata';
 import type { ConnectionSelection } from '../credentials/connection-metadata';
+import { dropOldGroups } from '../editor/modules';
 import { parseCanvasDocument } from '../editor/sharedcanvas';
 import { guidedLevel } from '../levels/canvas';
 import { guideProgress, withGuide } from '../levels/canvas/guide';
@@ -74,5 +75,6 @@ export function carriedDraft(carried: CarriedLevel, levelId: string, existing?: 
 /** 换回带走以前的方案。备份用掉就没有了。 */
 export function undoCarry(draft: CanvasLearningDraft): CanvasLearningDraft {
   const { beforeCarry, ...rest } = draft;
-  return beforeCarry ? { ...rest, ...beforeCarry, caseId: null, round: 1 } : draft;
+  // 备份是原样存的，里面还可能有以前随便合的组。
+  return beforeCarry ? { ...rest, ...beforeCarry, editorState: dropOldGroups(beforeCarry.editorState), caseId: null, round: 1 } : draft;
 }

@@ -8,7 +8,7 @@
 //   <编号>         读整叠        → “消息列表”“继续”
 // finish 画成 output。别的一对一。写回只动改过的地方：没改的，换过来再换回去一个字不差。
 import { CANVAS_VERSION } from '@agent-learning/contracts';
-import type { CanvasEdge, CanvasEditorState, CanvasGraph, DraftSolution, EditorGroup, FlowSpec, InputRef, NodeSpec } from '@agent-learning/contracts';
+import type { CanvasEdge, CanvasEditorState, CanvasGraph, DraftSolution, FlowSpec, InputRef, NodeSpec } from '@agent-learning/contracts';
 import { orderCards, restoredCard } from '../../../../../packages/levels/src/session-roles';
 
 type Flow = DraftSolution['agents'][number]['flow'];
@@ -104,9 +104,4 @@ export function rekeyWires(editor: CanvasEditorState, before: CanvasGraph, after
     ...editor, edgeCurves: Object.fromEntries(Object.entries(editor.edgeCurves).flatMap(([id, points]) => { const next = renamed.get(id); return next ? [[next, points]] : []; })),
     selectedEdgeIds: editor.selectedEdgeIds.flatMap(id => renamed.get(id) ?? []),
   };
-}
-/** 画布上合的组，换成老接线页认的编号：一张“循环历史”展开成那几块。第六关还没换画布时，从第五关带组过去用它。 */
-export function unfoldGroups(solution: DraftSolution, groups: readonly EditorGroup[]): EditorGroup[] {
-  const loops = foldedLoops(mainFlow(solution));
-  return groups.map(group => ({ ...group, nodeIds: group.nodeIds.flatMap(id => { const loop = loops.find(item => item.reader === id); return loop ? [loop.init, loop.update, ...(loop.empty ? [loop.empty] : []), loop.reader] : [id]; }) }));
 }

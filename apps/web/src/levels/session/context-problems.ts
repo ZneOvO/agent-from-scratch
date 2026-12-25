@@ -1,6 +1,6 @@
 // 第六关写摘要的那一串、“检查用量”接错了，标哪张卡、怎么说。
 // 十六种接法和每一种的说法见 docs/plans/learner-experience/level-06-canvas-spec.md 第五节。
-import type { EditorGroup, FlowSpec, NodeSpec, SolutionSpec } from '@agent-learning/contracts';
+import type { CanvasModule, FlowSpec, NodeSpec, SolutionSpec } from '@agent-learning/contracts';
 import { isContextCard } from '../../../../../packages/levels/src/context-management';
 import { comesFrom, FORKS, target } from '../../../../../packages/levels/src/flow-parts';
 import { findSessionLoop } from '../../../../../packages/levels/src/session-roles';
@@ -69,7 +69,7 @@ function turnProblems(flow: FlowSpec, loop: SessionLoop, checks: readonly NodeSp
 }
 export const NO_INSTRUCTIONS = '压缩要求不能空着。';
 /** 只看第六关的几张卡。不标红的两种（两个出口都叫她、放在她说完以后）不在这里：跑得完，跑完再说。 */
-export function contextProblems(solution: SolutionSpec, compacting: boolean, groups: readonly EditorGroup[] = []): WiringProblem[] {
+export function contextProblems(solution: SolutionSpec, compacting: boolean, groups: readonly CanvasModule[] = []): WiringProblem[] {
   const flow = solution.agents[0]!.flow, splits = flow.nodes.filter(node => node.kind === 'context.split'), updates = flow.nodes.filter(node => node.kind === 'context.update'), checks = flow.nodes.filter(node => node.kind === 'context.check');
   if (!splits.length && !updates.length && !checks.length) return [];
   const loop = findSessionLoop(flow), update = updates.find(node => flow.edges.some(edge => edge.to === node.id)) ?? updates[0];

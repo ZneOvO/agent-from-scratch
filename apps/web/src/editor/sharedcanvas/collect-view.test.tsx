@@ -7,7 +7,7 @@ import type { CanvasGraph, ModuleKind, SolutionSpec } from '@agent-learning/cont
 import { contextReference } from '../../../../../packages/levels/src';
 import { moduleCardId, moduleParts } from '../../../../../packages/levels/src/modules';
 import { demoGraph } from '../../demo/graphs';
-import { gatherModules } from '../groups';
+import { gatherModules } from '../modules';
 import { foldSession } from '../session-canvas/fold';
 import { wiredTo } from '../session-canvas/harness/fixture';
 import { TeachingCanvas } from './TeachingCanvas';

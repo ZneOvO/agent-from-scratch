@@ -1,15 +1,9 @@
-// 合组：几样组件在画面上收成一张卡片。只改画面：组存在编辑状态里，不进方案，运行和成绩都不看它。
-// 画布（第 1–4 关）和会话页（第 5–11 关）共用这里的规则；怎么画由各自的编辑器决定。
-// 组有两种。写了 module 的是四个模块里的一个（modules-tasks.md 第二、四节）：圈到哪看 packages/levels/src/modules.ts，里外两段线看 module-wires.ts。
-// 没写的是以前随便合的组，旧存档里会有；新画布不再给这种收法，第十一关的老接线页还在用。
-import type { CanvasGraph, EditorGroup, FlowSpec, ModuleKind } from '@agent-learning/contracts';
-import { findModules, MODULES, moduleCardId, moduleOfCard, recognise } from '../../../../packages/levels/src/modules';
-import type { Recognised } from '../../../../packages/levels/src/modules';
-import { moduleHolding, regroup } from '../../../../packages/levels/src/module-wires';
-import type { ModuleBoard } from '../../../../packages/levels/src/module-wires';
+// 合组：几样组件在画面上收成一张卡片，名字自己起，能展开、收起、改名、拆开。只改画面：组存在编辑状态里，不进方案，运行和成绩都不看它。
+// 只有第十一关的老接线页（./loop/）在用，等它换新画布时，这一份一起删。画布上不合组，只收成模块，看 ./modules.ts。
+import type { EditorGroup, FlowSpec } from '@agent-learning/contracts';
 
-export type { EditorGroup, ModuleBoard };
-/** 组件之间的一根线：画布上的数据线、执行线，会话页上的执行线和数据来源，都写成这个样子。 */
+export type { EditorGroup };
+/** 组件之间的一根线：执行线和数据来源，都写成这个样子。 */
 export interface GroupLink { readonly from: { readonly nodeId: string; readonly port: string }; readonly to: { readonly nodeId: string; readonly port: string }; readonly control: boolean }
 /** 收起的组卡片上露出的一个口：一根穿过边界的线接在组里哪样组件的哪个端口上。 */
 export interface GroupPort { readonly nodeId: string; readonly port: string; readonly direction: 'input' | 'output'; readonly control: boolean }
@@ -62,60 +56,24 @@ export function nextGroupId(groups: readonly EditorGroup[]): string {
 export function mergeGroup(groups: readonly EditorGroup[], nodeIds: readonly string[], name: string, id = nextGroupId(groups)): EditorGroup[] {
   return [...groups, { id, name: cleanName(name), nodeIds: [...new Set(nodeIds)], collapsed: true }];
 }
-/** 改组名。模块的名字是固定的，改不了。 */
-export const renameGroup = (groups: readonly EditorGroup[], id: string, name: string): EditorGroup[] => groups.map(group => group.id === id && !group.module ? { ...group, name: cleanName(name) } : group);
+/** 改组名。 */
+export const renameGroup = (groups: readonly EditorGroup[], id: string, name: string): EditorGroup[] => groups.map(group => group.id === id ? { ...group, name: cleanName(name) } : group);
 export const ungroup = (groups: readonly EditorGroup[], id: string): EditorGroup[] => groups.filter(group => group.id !== id);
-/** 收起或展开。展开过一次记下来：第三关“双击这一组，看看里面，再收起来”看它。 */
+/** 收起或展开。展开过一次记下来。 */
 export function setCollapsed(groups: readonly EditorGroup[], id: string, collapsed: boolean): EditorGroup[] {
   return groups.map(group => group.id !== id || group.collapsed === collapsed && (collapsed || group.opened) ? group : { ...group, collapsed, ...(collapsed ? {} : { opened: true }) });
 }
-/**
- * 新拿的一样，现在能收进哪一组（“收进这一组”按钮看它）。只有只给数据的能收：它和连着它的几样都不在组里，每样进出的线都接好了，
- * 线的另一头全在同一个组里。连着的几样一起收：先拿了清单、又拿了长期记忆，都没收过，点一次两样都进去。收不了是 undefined。
- */
-export function joinable(groups: readonly EditorGroup[], nodeId: string, links: readonly GroupLink[], dataOnly: ReadonlySet<string>): { readonly group: EditorGroup; readonly nodeIds: readonly string[] } | undefined {
-  if (!dataOnly.has(nodeId) || groupOf(groups, nodeId)) return undefined;
-  const taken = new Set([nodeId]), queue = [nodeId], around = new Set<string>();
-  while (queue.length) {
-    const id = queue.shift()!, into = links.filter(link => link.to.nodeId === id), out = links.filter(link => link.from.nodeId === id);
-    if (!into.length || !out.length) return undefined;
-    for (const other of [...into.map(link => link.from.nodeId), ...out.map(link => link.to.nodeId)]) {
-      const group = groupOf(groups, other);
-      if (group) { around.add(group.id); continue; }
-      if (!dataOnly.has(other)) return undefined;
-      if (!taken.has(other)) { taken.add(other); queue.push(other); }
-    }
-  }
-  return around.size === 1 ? { group: groups.find(group => around.has(group.id))!, nodeIds: [...taken] } : undefined;
-}
-/** 收进一组。收着的还收着，开着的还开着。 */
-export const joinGroup = (groups: readonly EditorGroup[], id: string, nodeIds: readonly string[]): EditorGroup[] => groups.map(group => group.id === id ? { ...group, nodeIds: [...new Set([...group.nodeIds, ...nodeIds])] } : group);
-/** 剩几样才还算一组：随便合的要两样，模块一样也还在（在里面删着删着、换着换着，它不能没了）。 */
-const enough = (group: EditorGroup, nodeIds: readonly string[]) => nodeIds.length >= (group.module ? 1 : 2);
-/** 只接了一头的线，接着的卡没了就一起去掉。 */
-function withMembers(group: EditorGroup, nodeIds: string[], map: (nodeId: string) => string | undefined): EditorGroup {
-  const { segments, ...rest } = group, end = ({ nodeId, port }: { nodeId: string; port: string }) => { const id = moduleOfCard(nodeId) ? nodeId : map(nodeId); return id === undefined ? [] : [{ nodeId: id, port }]; };
-  const kept = (segments ?? []).flatMap(({ kind, from, to }) => end(from).flatMap(a => end(to).map(b => ({ kind, from: a, to: b }))));
-  return { ...rest, nodeIds, ...(kept.length ? { segments: kept } : {}) };
-}
-/** 组件删掉了，组里也去掉；剩得不够，这组就散了。什么都没变时原样返回同一个数组。 */
+/** 组件删掉了，组里也去掉；剩不到两样，这组就散了。什么都没变时原样返回同一个数组。 */
 export function pruneGroups(groups: readonly EditorGroup[], existing: Iterable<string>): readonly EditorGroup[] {
   const ids = new Set(existing);
   let changed = false;
   const next = groups.flatMap(group => {
-    const nodeIds = group.nodeIds.filter(id => ids.has(id)), ends = (group.segments ?? []).flatMap(({ from, to }) => [from.nodeId, to.nodeId]);
-    if (nodeIds.length === group.nodeIds.length && ends.every(id => ids.has(id) || moduleOfCard(id))) return [group];
+    const nodeIds = group.nodeIds.filter(id => ids.has(id));
+    if (nodeIds.length === group.nodeIds.length) return [group];
     changed = true;
-    return enough(group, nodeIds) ? [withMembers(group, nodeIds, id => ids.has(id) ? id : undefined)] : [];
+    return nodeIds.length >= 2 ? [{ ...group, nodeIds }] : [];
   });
   return changed ? next : groups;
-}
-/** 换一套组件标识（第五关导入第四关的方案，按来源表换）。换不过去的成员去掉，剩得不够的组散掉。 */
-export function translateGroups(groups: readonly EditorGroup[], map: (nodeId: string) => string | undefined): EditorGroup[] {
-  return groups.flatMap(group => {
-    const nodeIds = [...new Set(group.nodeIds.map(map).filter((id): id is string => typeof id === 'string'))];
-    return enough(group, nodeIds) ? [withMembers(group, nodeIds, map)] : [];
-  });
 }
 /** 要碰到这几样组件：它们在收起的组里，就把那些组展开。返回展开以后的组和展开了哪几组。 */
 export function expandFor(groups: readonly EditorGroup[], nodeIds: Iterable<string>): { groups: readonly EditorGroup[]; expanded: readonly EditorGroup[] } {
@@ -134,39 +92,4 @@ export function boundaryPorts(group: Pick<EditorGroup, 'nodeIds'>, links: readon
   // 执行的口排在前面，和组件上的“进入”“继续”一样。
   const order = (list: GroupPort[]) => [...list.filter(port => port.control), ...list.filter(port => !port.control)];
   return { inputs: order(inputs), outputs: order(outputs) };
-}
-/** 这根线两头都在同一个组里。 */
-export const insideGroup = (group: Pick<EditorGroup, 'nodeIds'>, link: GroupLink): boolean => group.nodeIds.includes(link.from.nodeId) && group.nodeIds.includes(link.to.nodeId);
-
-// ---- 四个模块 ----
-/** 写着 module 的那一组。没收就是 undefined。 */
-export const moduleGroup = (groups: readonly EditorGroup[], module: ModuleKind): EditorGroup | undefined => groups.find(group => group.module === module);
-const newModule = (module: ModuleKind, nodeIds: readonly string[]): EditorGroup => ({ id: moduleCardId(module), name: MODULES[module].name, nodeIds: [...nodeIds], collapsed: true, module });
-/** 一样组件只在一个组里：收进模块的几样，从以前随便合的组里拿出来，剩不到两样的散掉。 */
-function claim(groups: readonly EditorGroup[], nodeIds: readonly string[]): EditorGroup[] {
-  return groups.flatMap(group => { if (group.module) return [group]; const rest = group.nodeIds.filter(id => !nodeIds.includes(id)); return rest.length === group.nodeIds.length ? [group] : rest.length >= 2 ? [{ ...group, nodeIds: rest }] : []; });
-}
-/**
- * “收成模块”：选中的认得出是哪一个，就收好（已经收着的，是往里添）；认不出，text 是给学习者看的话，组不变。
- * 只换 groups，方案一根线都不动。原来跨过边界的线不用重接，读的时候（moduleWires）自己分成里外两段。
- */
-export function collectModule(board: ModuleBoard, selected: readonly string[], names: Readonly<Record<string, string>> = {}): { readonly groups: readonly EditorGroup[]; readonly result: Recognised } {
-  const result = recognise(board.graph, selected, { names, groups: board.groups });
-  if (!result.ok) return { groups: board.groups, result };
-  const { module, nodeIds } = result, held = moduleGroup(board.groups, module), rest = claim(board.groups, nodeIds);
-  return { groups: regroup(board, held ? rest.map(group => group === held ? { ...group, nodeIds: [...nodeIds] } : group) : [...rest, newModule(module, nodeIds)]), result };
-}
-/** 进到模块里从组件箱拿的，直接算这个模块的。卡刚放上，还没有线。 */
-export const addToModule = (groups: readonly EditorGroup[], module: ModuleKind, nodeId: string): EditorGroup[] => groups.map(group => group.module === module && !group.nodeIds.includes(nodeId) ? { ...group, nodeIds: [...group.nodeIds, nodeId] } : group);
-/**
- * 进下一关时替学习者收好：旧进度里没收过的、里面被删光过的，照“收成模块”的规矩收；已经收着的留着，后来在外面接的也收进去。
- * 只接了一头的线不带过去。以前随便合的组，和模块碰不着的照旧。graph 是下一关打开时的画布。
- */
-export function gatherModules(graph: CanvasGraph, groups: readonly EditorGroup[]): EditorGroup[] {
-  const kept = pruneGroups(groups, graph.nodes.map(node => node.id)).map((group): EditorGroup => { const { segments: _segments, ...rest } = group; return group.module ? rest : group; });
-  return findModules(graph).reduce<EditorGroup[]>((all, { module, nodeIds }) => {
-    const held = moduleGroup(all, module), own = nodeIds.filter(id => { const holder = moduleHolding(all, id); return holder === null || holder === module; });
-    if (held) { const more = [...held.nodeIds, ...own.filter(id => !held.nodeIds.includes(id))]; return claim(all, own).map(group => group === held ? { ...group, nodeIds: more } : group); }
-    return own.length < 2 ? all : [...claim(all, own), newModule(module, own)];
-  }, kept);
 }

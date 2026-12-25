@@ -36,7 +36,7 @@ describe('第七关的接线', () => {
   it('带来的卡上只放开一处：系统提示到消息组装那根线，别的口都不能动', () => {
     const before = passed();
     expect(skillsOpened(before, 0)).toEqual([]);
-    expect(skillsOpened(before, 1)).toEqual([{ nodeId: messagesOf(before).id, port: 'system' }, { nodeId: promptOf(before).id, port: 'text', direction: 'output' }]);
+    expect(skillsOpened(before, 1)).toEqual([{ nodeId: messagesOf(before).id, port: 'system' }]);
     // 自己拿的那张，口都能接。
     const own = skillsReference(before, 1), scope = skillsRoundScope(own, 1);
     expect(scope.editablePorts.map(port => `${port.nodeId}.${port.port}`)).toEqual(expect.arrayContaining([`${messagesOf(own).id}.system`, `${listOf(own).id}.system`]));

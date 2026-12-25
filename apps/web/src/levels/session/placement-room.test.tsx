@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CanvasEditorState, SolutionSpec } from '@agent-learning/contracts';
 import { codingDefinition, contextReference, memoryReference, sessionRoundReference, skillsReference } from '../../../../../packages/levels/src';
 import { applySessionEditorCommand } from '../../editor/session/adapter';
-import { gatherModules } from '../../editor/groups';
+import { gatherModules } from '../../editor/modules';
 import { foldSession, openSessionCanvas } from '../../editor/session-canvas';
 import { definitions, passedLevelFour } from '../../editor/session-canvas/harness/fixture';
 import { CanvasHistory } from '../../editor/sharedcanvas/state';

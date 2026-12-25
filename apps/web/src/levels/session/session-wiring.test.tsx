@@ -4,7 +4,7 @@ import { createRef } from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CanvasEditorState, SolutionSpec } from '@agent-learning/contracts';
-import { gatherModules } from '../../editor/groups';
+import { gatherModules } from '../../editor/modules';
 import { foldSession, openSessionCanvas, SESSION_CANVAS_FIELD } from '../../editor/session-canvas';
 import { definitions, wiredTo } from '../../editor/session-canvas/harness/fixture';
 import { CanvasHistory } from '../../editor/sharedcanvas/state';

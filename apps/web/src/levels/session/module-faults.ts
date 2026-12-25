@@ -1,7 +1,7 @@
 // 点了运行，错的那根线在模块外面：标在模块卡的那个口上，说清到外面接到哪，不把人带到里面去。
 // 编译只看卡接卡，报的是模块里面那张卡。这里照画布上里外两段线看（packages/levels/src/module-wires.ts），错的到底是哪一段。
 // 规矩只有一条：每个模块的执行口，外面接到哪是固定的。数据的口接错了类型就接不上，只会漏接。
-import type { CanvasEndpoint, CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
+import type { CanvasEndpoint, CanvasGraph, CanvasModule, ModuleKind } from '@agent-learning/contracts';
 import { MODULES, moduleCardId, moduleOfCard, modulePort } from '../../../../../packages/levels/src/modules';
 import { moduleHolding, moduleWires, openModulePorts } from '../../../../../packages/levels/src/module-wires';
 import { componentTitle, portName } from '../../editor/sharedcanvas/visual-model';
@@ -34,7 +34,7 @@ export interface ModuleFaults {
   astray(unreachable: ReadonlySet<string>, early?: string): WiringProblem[];
 }
 /** graph 是画布上的图，groups 是收着的模块。 */
-export function moduleFaults(graph: CanvasGraph, groups: readonly EditorGroup[]): ModuleFaults {
+export function moduleFaults(graph: CanvasGraph, groups: readonly CanvasModule[]): ModuleFaults {
   const board = { graph, groups }, { wires } = moduleWires(board), open = openModulePorts(board), kinds = new Map(graph.nodes.map(node => [node.id, node.kind]));
   const fault = (module: ModuleKind, port: string, message: string): WiringProblem => ({ nodeId: moduleCardId(module), port, message });
   const fits = (end: CanvasEndpoint, partner: Partner) => kinds.get(end.nodeId) === partner.kind && end.port === partner.port;
@@ -59,14 +59,14 @@ export function moduleFaults(graph: CanvasGraph, groups: readonly EditorGroup[])
       }
     },
     astray(unreachable, early) {
-      const modules = groups.flatMap(group => group.module ? [{ module: group.module, nodeIds: group.nodeIds }] : []), outside = wires.filter(wire => wire.kind === 'control' && wire.inside === null);
-      const out = modules.flatMap(({ module }) => Object.entries(OUTSIDE[module] ?? {}).flatMap(([port, partner]) => {
+      const outside = wires.filter(wire => wire.kind === 'control' && wire.inside === null);
+      const out = groups.flatMap(({ module }) => Object.entries(OUTSIDE[module] ?? {}).flatMap(([port, partner]) => {
         const wire = outside.find(item => item.edges.length && same(item.from, { nodeId: moduleCardId(module), port }));
         if (!wire || !fixed(wire.to) || fits(wire.to, partner)) return [];
         const direct = module === 'compaction' && port === 'done';
         return [{ from: wire.id, fault: fault(module, port, `${why(module, port, wire.to)}到外面，把${direct ? `“${modulePort(module, port)!.name}”` : '它'}接到${cardPort(partner.kind, partner.port)}。`) }];
       })), blamed = new Set(out.map(item => item.from));
-      const into = modules.flatMap(({ module, nodeIds }) => {
+      const into = groups.flatMap(({ module, nodeIds }) => {
         const partner = OUTSIDE[module]?.enter, late = early !== undefined && nodeIds.includes(early); if (!partner || !late && !nodeIds.some(id => unreachable.has(id))) return [];
         const sources = outside.filter(item => same(item.to, { nodeId: moduleCardId(module), port: 'enter' })), from = cardPort(partner.kind, partner.port).trim(), reason = late ? TOO_EARLY : '现在走不到这里。';
         if (!sources.some(item => fits(item.from, partner))) return [fault(module, 'enter', `${reason}到外面，把${from}接到“进入”。`)];
@@ -78,4 +78,4 @@ export function moduleFaults(graph: CanvasGraph, groups: readonly EditorGroup[])
   };
 }
 /** 这张卡收在哪个模块里：里面看得见的口叫什么，话就怎么说。 */
-export const collected = (groups: readonly EditorGroup[], nodeId: string): boolean => moduleHolding(groups, nodeId) !== null;
+export const collected = (groups: readonly CanvasModule[], nodeId: string): boolean => moduleHolding(groups, nodeId) !== null;

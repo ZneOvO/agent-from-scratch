@@ -24,13 +24,18 @@ export type ModuleKind = z.infer<typeof ModuleKindSchema>;
 export const ModuleSegmentSchema = z.strictObject({ kind: z.enum(['data', 'control']), from: CanvasEndpointSchema, to: CanvasEndpointSchema });
 export type ModuleSegment = z.infer<typeof ModuleSegmentSchema>;
 /**
- * 画布上收在一起的几样：只存在编辑状态里，不进方案，运行和成绩都不看它。opened 记下展开过没有，第三关的引导用。
- * 写了 module 的是四个模块里的一个：编号、名字都是固定的，一张画布上一种只有一个，剩一样也还在。没写的是以前随便合的组。
+ * 画布上收好的一个模块：只存在编辑状态里，不进方案，运行和成绩都不看它。编号、名字都是固定的，一张画布上一种只有一个，剩一样也还在。
+ * collapsed 一直是 true。opened 记下进去看过没有：头一次进去替他排整齐，以后照他摆的。
  * segments 只记方案里看不出来的几段：里外只接了一头的，和没走默认那个输出的（module-wires.ts）。
  */
-export const EditorGroupSchema = z.strictObject({ id: IdSchema, name: z.string().trim().min(1).max(40), nodeIds: z.array(IdSchema).min(1).max(128), collapsed: z.boolean(), opened: z.boolean().optional(), module: ModuleKindSchema.exactOptional(), segments: z.array(ModuleSegmentSchema).max(256).exactOptional() });
+export const CanvasModuleSchema = z.strictObject({ id: IdSchema, name: z.string().trim().min(1).max(40), nodeIds: z.array(IdSchema).min(1).max(128), collapsed: z.boolean(), opened: z.boolean().optional(), module: ModuleKindSchema, segments: z.array(ModuleSegmentSchema).max(256).exactOptional() });
+export type CanvasModule = z.infer<typeof CanvasModuleSchema>;
+/** 随便合的一组。只有第十一关的老接线页（apps/web/src/editor/loop/）在用，等它换新画布时一起删。画布不合组了，旧存档里还可能有。 */
+export const EditorGroupSchema = z.strictObject({ id: IdSchema, name: z.string().trim().min(1).max(40), nodeIds: z.array(IdSchema).min(1).max(128), collapsed: z.boolean(), opened: z.boolean().optional() });
 export type EditorGroup = z.infer<typeof EditorGroupSchema>;
-export const CanvasEditorStateSchema = z.strictObject({ version: z.literal(CANVAS_VERSION), positions: z.record(IdSchema, point), viewport: z.strictObject({ x: z.number().finite(), y: z.number().finite(), zoom: z.number().positive().max(8) }), edgeCurves: z.record(IdSchema, z.array(point).max(8)), selectedNodeIds: z.array(IdSchema), selectedEdgeIds: z.array(IdSchema), displayNames: z.record(IdSchema, z.string().max(200)), groups: z.array(EditorGroupSchema).max(64).optional() });
+/** 画布上收好的几个模块。存档里这一栏一直叫 groups。以前随便合的组读进来就丢掉，里面几张卡照样在画布上。 */
+const CanvasModulesSchema = z.array(z.union([CanvasModuleSchema, EditorGroupSchema])).max(64).transform(saved => saved.filter((item): item is CanvasModule => 'module' in item));
+export const CanvasEditorStateSchema = z.strictObject({ version: z.literal(CANVAS_VERSION), positions: z.record(IdSchema, point), viewport: z.strictObject({ x: z.number().finite(), y: z.number().finite(), zoom: z.number().positive().max(8) }), edgeCurves: z.record(IdSchema, z.array(point).max(8)), selectedNodeIds: z.array(IdSchema), selectedEdgeIds: z.array(IdSchema), displayNames: z.record(IdSchema, z.string().max(200)), groups: CanvasModulesSchema.optional() });
 export type CanvasEditorState = z.infer<typeof CanvasEditorStateSchema>;
 export const CanvasPortTypeSchema = z.enum(['text', 'messages', 'response', 'toolRequests', 'toolResults', 'toolDefinitions', 'control', 'supplements', 'addition', 'permissions']);
 export type CanvasPortType = z.infer<typeof CanvasPortTypeSchema>;

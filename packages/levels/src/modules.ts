@@ -2,7 +2,7 @@
 // 细案见 docs/plans/learner-experience/modules-tasks.md 第二、四节。模块只在画面上：这里只看画布，不改方案。
 // 认模块看每张卡做什么、线怎么走，不看编号，也不和参考比。第一到第十关共用（第五关起画布由 foldSession 画出来，“循环历史”是一张卡）。
 import { MODULE_KINDS, CANVAS_VERSION, PERMISSION_COMPONENT } from '@agent-learning/contracts';
-import type { CanvasEdge, CanvasGraph, CanvasPortType, EditorGroup, ModuleKind } from '@agent-learning/contracts';
+import type { CanvasEdge, CanvasGraph, CanvasModule, CanvasPortType, ModuleKind } from '@agent-learning/contracts';
 import { teachingComponent } from '../../capabilities/src';
 
 export interface ModulePort {
@@ -35,7 +35,7 @@ export const MODULES: Readonly<Record<ModuleKind, ModuleDefinition>> = {
   compaction: { kind: 'compaction', name: '上下文压缩', line: '快放不下时，把旧的写成摘要', color: 'purple', ports: [enter, { id: 'under', name: '没超过', direction: 'output', type: 'control' }, { id: 'done', name: '压缩完', direction: 'output', type: 'control' }] },
 };
 
-/** 模块卡的编号，也是它那一组的编号。一张画布上一种模块只有一个。 */
+/** 模块卡的编号，也是存着的那个模块的编号。一张画布上一种模块只有一个。 */
 export const moduleCardId = (kind: ModuleKind): string => `module-${kind}`;
 export const moduleOfCard = (id: string): ModuleKind | undefined => MODULE_KINDS.find(kind => moduleCardId(kind) === id);
 export const modulePort = (kind: ModuleKind, id: string): ModulePort | undefined => MODULES[kind].ports.find(port => port.id === id);
@@ -214,14 +214,14 @@ function whyInside(graph: CanvasGraph, module: ModuleKind, kind: string, id?: st
 export interface RecogniseOptions {
   /** 学习者改过的名字。没改过的用组件名。 */
   readonly names?: Readonly<Record<string, string>>;
-  /** 已经收着的组。选中的里面有这个模块原来的几张，就是往里添；断了线的也还算它的。 */
-  readonly groups?: readonly EditorGroup[];
+  /** 已经收着的模块。选中的里面有这个模块原来的几张，就是往里添；断了线的也还算它的。 */
+  readonly groups?: readonly CanvasModule[];
 }
 /** 选中的这几张是哪个模块。认不出、少了、多了，都有一句话说清楚。 */
 export function recognise(graph: CanvasGraph, selected: readonly string[], { names = {}, groups = [] }: RecogniseOptions = {}): Recognised {
   const ids = [...new Set(selected)].filter(id => graph.nodes.some(node => node.id === id)), kind = kinds(graph);
   // 往收着的模块里添的时候，里面原来那几张也算选中：好几张都空着，就认已经收在里面的那张，不会说还差外面的。
-  const roles = rolesOf(graph, [...ids, ...groups.flatMap(group => group.module ? group.nodeIds : [])]);
+  const roles = rolesOf(graph, [...ids, ...groups.flatMap(group => group.nodeIds)]);
   const component = (name: string) => teachingComponent(name, CANVAS_VERSION)?.title ?? name, title = (id: string) => names[id] || component(kind.get(id) ?? id);
   const refuse = (text: string, module?: ModuleKind, missing: readonly string[] = [], extra: readonly string[] = []): Recognised => ({ ok: false, ...(module ? { module } : {}), text, missing, extra });
   const kept = (module: ModuleKind) => groups.find(group => group.module === module)?.nodeIds ?? [], holder = (id: string) => MODULE_KINDS.find(module => kept(module).includes(id));

@@ -1,13 +1,13 @@
 // “卡住了”、运行设置里怎么叫一张卡。画布的卡上没有编号，同一种有好几张时说它在哪，学习者才对得上。
-import type { CanvasGraph, EditorGroup, SolutionSpec } from '@agent-learning/contracts';
+import type { CanvasGraph, CanvasModule, SolutionSpec } from '@agent-learning/contracts';
 import { isContextCard } from '../../../../../packages/levels/src/context-management';
 import { moduleHolding } from '../../../../../packages/levels/src/module-wires';
 import { MODULES } from '../../../../../packages/levels/src/modules';
 import { componentTitle } from '../../editor/sharedcanvas/visual-model';
 
 /** 先说在哪个模块里、还是外面；同一层还有两张的，说它接在谁后面；实在分不清的，才用编号。names 是学习者起的名字，起过就用它。 */
-export function cardNamer(graph: CanvasGraph, groups: readonly EditorGroup[], names: Readonly<Record<string, string>>): (nodeId: string, kind: string) => string {
-  const layered = groups.some(group => group.module), place = (id: string) => moduleHolding(groups, id), kindOf = (id: string) => graph.nodes.find(node => node.id === id)!.kind;
+export function cardNamer(graph: CanvasGraph, groups: readonly CanvasModule[], names: Readonly<Record<string, string>>): (nodeId: string, kind: string) => string {
+  const layered = groups.length > 0, place = (id: string) => moduleHolding(groups, id), kindOf = (id: string) => graph.nodes.find(node => node.id === id)!.kind;
   // 很旧的方案里有折不成一张的几块，组件箱里没有，也就没有名字。
   const called = (id: string) => { const kind = kindOf(id), title = names[id] || componentTitle(kind); return title === kind ? '别的卡' : `“${title}”`; };
   /** 执行线从哪接过来，照画布这一层看得见的说：从外面进来的是模块的“进入”，从模块出来的是那个模块。 */

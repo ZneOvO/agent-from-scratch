@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
+import type { CanvasGraph, CanvasModule, ModuleKind } from '@agent-learning/contracts';
 import { demoGraph } from '../../demo/graphs';
-import { collectModule, moduleGroup } from '../../editor/groups';
+import { collectModule, keptModule } from '../../editor/modules';
 import { adoptCards, collectHint, collectSpots, goToLayer, helpModule, isModuleMark, layerSpot, moduleDone, moduleGone, moduleHelp, moduleLayer, newMarks } from './module-steps';
 import type { ModuleCanvas, ModuleHelp } from './module-steps';
 
@@ -10,13 +10,13 @@ const id = (kind: string, from: CanvasGraph = graph) => from.nodes.find(node => 
 const FOUR = ['system.prompt', 'input.history', 'input.current', 'messages.build'].map(kind => id(kind));
 const collect: ModuleHelp = { does: 'collect', module: 'context' }, enter: ModuleHelp = { does: 'enter', module: 'context' }, visit: ModuleHelp = { ...enter, back: true };
 const collected = collectModule({ graph, groups: [] }, FOUR).groups;
-const sight = (groups: readonly EditorGroup[] = [], marks: readonly string[] = []) => ({ groups, marks });
+const sight = (groups: readonly CanvasModule[] = [], marks: readonly string[] = []) => ({ groups, marks });
 /** 只记叫了什么的画布。进出照真的来，收成模块照真的认。 */
-function canvas(groups: readonly EditorGroup[], from: CanvasGraph = graph) {
+function canvas(groups: readonly CanvasModule[], from: CanvasGraph = graph) {
   let inside: ModuleKind | null = null, now = groups;
   const calls: string[] = [];
   const handle: ModuleCanvas = {
-    enterModule: vi.fn((module: ModuleKind, nodeId?: string) => { if (!moduleGroup(now, module)) return false; inside = module; calls.push(`进 ${module}${nodeId ? ` ${nodeId}` : ''}`); return true; }),
+    enterModule: vi.fn((module: ModuleKind, nodeId?: string) => { if (!keptModule(now, module)) return false; inside = module; calls.push(`进 ${module}${nodeId ? ` ${nodeId}` : ''}`); return true; }),
     leaveModule: vi.fn(() => { inside = null; calls.push('出'); }), currentModule: () => inside,
     collectModule: vi.fn(ids => { const { groups: next, result } = collectModule({ graph: from, groups: now }, ids); now = next; calls.push('收'); return result; }),
   };
@@ -94,7 +94,7 @@ describe('在哪一层动手，先圈哪里', () => {
 describe('替他做', () => {
   it('收成模块：和选中几样、点“收成模块”一样；人在别的模块里，先出来', () => {
     const page = canvas([]); helpModule(collect, page.handle, graph, sight());
-    expect(page.calls).toEqual(['收']); expect(moduleGroup(page.groups(), 'context')?.nodeIds.slice().sort()).toEqual([...FOUR].sort());
+    expect(page.calls).toEqual(['收']); expect(keptModule(page.groups(), 'context')?.nodeIds.slice().sort()).toEqual([...FOUR].sort());
   });
   it('进去看看再回来：按一下进去，再按一下出来，中间看得见里面', () => {
     const page = canvas(collected);
@@ -115,10 +115,10 @@ describe('替他接好以后，新放的卡归哪个模块', () => {
   const tools = loop.nodes.filter(node => node.kind === 'tools.execute' || node.kind === 'round.append' && loop.edges.some(edge => edge.kind === 'data' && edge.to.nodeId === node.id && edge.from.nodeId === at('tools.execute'))).map(node => node.id);
   it('模块收着，新放的一张属于它，就收进去；别的留在外面', () => {
     const groups = collectModule({ graph: loop, groups: [] }, tools).groups;
-    expect(moduleGroup(groups, 'tools')).toBeDefined();
+    expect(keptModule(groups, 'tools')).toBeDefined();
     const after: CanvasGraph = { ...loop, nodes: [...loop.nodes, { id: 'save-new', kind: 'session.save', version: '2.0.0', config: {} }, { id: 'loose', kind: 'output', version: '2.0.0', config: {} }], edges: loop.edges.flatMap(edge => edge.kind === 'control' && edge.from.nodeId === tools.at(-1) ? [{ ...edge, to: { nodeId: 'save-new', port: 'enter' } }, { ...edge, id: `${edge.id}-2`, from: { nodeId: 'save-new', port: 'next' } }] : [edge]) };
     const next = adoptCards(loop, after, groups);
-    expect(moduleGroup(next, 'tools')!.nodeIds).toEqual([...moduleGroup(groups, 'tools')!.nodeIds, 'save-new']);
+    expect(keptModule(next, 'tools')!.nodeIds).toEqual([...keptModule(groups, 'tools')!.nodeIds, 'save-new']);
   });
   it('没收着模块、没放新卡，组一动不动', () => {
     expect(adoptCards(loop, loop, [])).toEqual([]);

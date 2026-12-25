@@ -3,11 +3,11 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
+import type { CanvasGraph, CanvasModule, ModuleKind } from '@agent-learning/contracts';
 import { MODULE_KINDS } from '@agent-learning/contracts';
 import { modulePorts, MODULES } from '../../../../../packages/levels/src/modules';
 import { demoGraph } from '../../demo/graphs';
-import { collectModule } from '../../editor/groups';
+import { collectModule } from '../../editor/modules';
 import { componentTitle } from '../../editor/sharedcanvas/visual-model';
 import { ComponentIntroPage, teachingIntroPorts } from './ComponentIntro';
 import { ModuleIntroPage, useModuleIntros } from './ModuleIntro';
@@ -31,7 +31,7 @@ it('示意图右边那排口紧挨着卡：组件介绍、模块介绍都没有�
 });
 
 describe('模块的介绍页', () => {
-  const Page = ({ groups, ready = true, documentKey = 'a', from = graph }: { groups: readonly EditorGroup[]; ready?: boolean; documentKey?: string; from?: CanvasGraph }) => { const { dialog, open } = useModuleIntros({ documentKey, graph: from, groups, ready, ports: module => modulePorts(module, { level: 2, round: 4 }) }); return <main data-open={open}>{dialog}</main>; };
+  const Page = ({ groups, ready = true, documentKey = 'a', from = graph }: { groups: readonly CanvasModule[]; ready?: boolean; documentKey?: string; from?: CanvasGraph }) => { const { dialog, open } = useModuleIntros({ documentKey, graph: from, groups, ready, ports: module => modulePorts(module, { level: 2, round: 4 }) }); return <main data-open={open}>{dialog}</main>; };
   it('收成的时候弹一次：管什么、输入、输出、里面有哪几样；关掉以后撤销、再收，都不再弹', () => {
     const view = render(<Page groups={[]} />); expect(screen.queryByRole('dialog')).toBeNull();
     view.rerender(<Page groups={collected} />);
@@ -68,7 +68,7 @@ describe('进过、出来过', () => {
   const task: ModuleHelp[] = [{ does: 'collect', module: 'context' }, { does: 'enter', module: 'context', back: true }];
   const setup = (writable = () => true) => {
     let marks: string[] = []; const save = vi.fn((next: readonly ModuleMark[]) => { if (writable()) marks = [...new Set([...marks, ...next])]; });
-    const Page = ({ groups, inside = null, name = 'one' }: { groups: readonly EditorGroup[]; inside?: ModuleKind | null; name?: string }) => { useModuleMarks({ task: name, steps: task, sight: { groups, marks }, inside, save }); return null; };
+    const Page = ({ groups, inside = null, name = 'one' }: { groups: readonly CanvasModule[]; inside?: ModuleKind | null; name?: string }) => { useModuleMarks({ task: name, steps: task, sight: { groups, marks }, inside, save }); return null; };
     return { Page, save, marks: () => marks, clear: () => { marks = []; } };
   };
   it('进去、出来，一样一样记；收没收成看画布，不记；没有新的就不存', () => {
