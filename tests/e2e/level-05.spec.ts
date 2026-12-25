@@ -16,7 +16,7 @@ test('第五关自己动手：“保存会话”拿在了外面，收进去接�
   test.setTimeout(240_000);
   // 第五关的演示不弹开场，不能用 openDemo 等“跳过”。
   await page.goto(`/?demo=${LEVEL}`); await expect(at(page).last()).toContainText('任务 1', { timeout: 60_000 }); await enterAfter(page, LEVEL, { done: 4, round: 4, reference: 0, advanced: 4 }, '再排一件');
-  for (const [name, topic] of [['A', 'mailing'], ['B', 'timetable']] as const) await create(page, name, topic); await toWiring(page); await expect(at(page)).toContainText('把“保存会话”接回去'); await expect(hint(page)).toContainText('取资料那条路在“工具执行”里。');
+  for (const [name, topic] of [['A', 'mailing'], ['B', 'timetable']] as const) await create(page, name, topic); await toWiring(page); await expect(at(page)).toContainText('把“保存会话”接回去'); await expect(hint(page)).toContainText('前一处在“工具执行”里，后一处在外面。');
   // 拿在了外面：卡上挂着“收进‘工具执行’”，点一下就进去了。
   const save = await take(page, 'session.save'); await canvas(page).locator('.canvas-join[data-asked=true]').click(); await expect(face(page, 'tools')).toContainText('3 样'); await intoModule(page, 'tools');
   const read = await take(page, 'session.readSupplements'), more = await take(page, 'round.append');
