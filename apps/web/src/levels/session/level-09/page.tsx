@@ -1,5 +1,6 @@
 // 第九关“修驿站的派件程序”的页面：文字在 copy.ts，任务在 tasks.ts，员工的反应在 progress.ts，加工具的那一块在 ../ToolOffers.tsx，
 // “对照”多出的三块、作品怎么显示在 CodingLesson.tsx，项目页、权限页、确认卡各在自己的文件里。
+import { projectPath } from '@agent-learning/contracts';
 import type { ProjectTool } from '@agent-learning/contracts';
 import {
   codingDefinition, codingOpened, codingShelf, isPermissionCard, PROJECT_TOOL_EXAMPLES, PROJECT_TOOL_GROUPS, projectToolDeclaration, projectToolEnabled, withProjectToolDeclaration, withProjectToolEnabled
@@ -31,7 +32,7 @@ export const levelNinePage: SessionLevelPage = {
   side: ['changes', 'context'],
   project: { drafts: TASK_DRAFTS, restorePrompt: RESTORE_PROMPT, permissionsFromRound: 3, CompareExtra: CodingCompareExtra },
   story: { opening: 'level-09/opening', closing: 'level-09/closing', reaction },
-  // 演示里她来问时替他点哪个：改程序允许这一次，改派件记录、测试都拒绝。
-  demoAnswer: question => question.path?.startsWith('src/') ? 'once' : 'deny',
+  // 演示里她来问时替他点哪个：只有改 src/ 里的程序允许这一次。改派件记录、删文件、往项目外写，别的不认识的，一律拒绝。
+  demoAnswer: ({ kind, path }) => { const file = projectPath(path ?? ''); return kind === 'edit' && file.ok && file.path.startsWith('src/') ? 'once' : 'deny'; },
   rewards: ['编程工具与权限'], madeIn: '任务 5',
 };
