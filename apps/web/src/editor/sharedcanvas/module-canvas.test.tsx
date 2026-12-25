@@ -1,0 +1,258 @@
+// @vitest-environment jsdom
+// 模块卡、收成模块、双击进到里面、里外接线（docs/plans/learner-experience/modules-tasks.md 第四节）。
+// 只看画布自己：整张页面怎么一步一步走，在 apps/web/tests/modules-by-hand.test.tsx。
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { createRef, useState } from 'react';
+import type { CanvasEdge, CanvasGraph, EditorGroup } from '@agent-learning/contracts';
+import { codingReference, contextReference, memoryReference, skillsReference } from '../../../../../packages/levels/src';
+import type { SolutionSpec } from '@agent-learning/contracts';
+import { moduleWires } from '../../../../../packages/levels/src/module-wires';
+import { demoGraph } from '../../demo/graphs';
+import { gatherModules } from '../groups';
+import { foldSession } from '../session-canvas/fold';
+import { wiredTo } from '../session-canvas/harness/fixture';
+import { TeachingCanvas } from './TeachingCanvas';
+import type { CanvasTransactionHandle, TeachingCanvasProps } from './TeachingCanvas';
+import { projectNodes } from './geometry';
+import { arrangeCanvas } from './layout';
+import { moduleScene } from './module-display';
+import { routeCanvas } from './routing';
+import { emptyCanvas } from './state';
+import type { CanvasDocument } from './state';
+import { wiresNear } from './wire-pick';
+
+beforeEach(() => { vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); vi.stubGlobal('DOMMatrixReadOnly', class { m22 = 1; }); HTMLElement.prototype.setPointerCapture = () => {}; });
+afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+/** 第四关接好的画布：上下文组装、工具执行两个模块，编号就是演示那张的。 */
+const four = () => demoGraph('build-loop');
+/** 第九关接好的画布：四个模块都有。 */
+const nine = () => foldSession(codingReference(memoryReference(skillsReference(contextReference(wiredTo(5) as SolutionSpec, 5), 3), 4), 5));
+const documentOf = (graph: CanvasGraph, groups: EditorGroup[] = []): CanvasDocument => ({ graph, editorState: { ...emptyCanvas().editorState, positions: arrangeCanvas(graph, {}), ...(groups.length ? { groups } : {}) } });
+const gathered = (graph: CanvasGraph) => documentOf(graph, gatherModules(graph, []));
+/** 给画布一个大小。jsdom 里什么都是 0×0，要停到哪张卡上的那几样得知道有多大。 */
+const measure = () => { vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1300); vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800); };
+/** 画布放在一个会存东西的页面里。 */
+function show(start: CanvasDocument, props: Partial<TeachingCanvasProps> = {}) {
+  const handle = createRef<CanvasTransactionHandle>(), state = { now: start, changes: 0 };
+  let change: (props: Partial<TeachingCanvasProps>) => void = () => {};
+  const Page = () => { const [value, setValue] = useState(start), [more, setMore] = useState(props); change = next => setMore(now => ({ ...now, ...next })); return <TeachingCanvas {...value} documentKey="modules" level={4} transactionRef={handle} onInspectNode={() => {}} {...more} onChange={next => { state.now = next; state.changes += 1; setValue(next); }} />; };
+  const view = render(<Page />), all = (selector: string) => [...view.container.querySelectorAll<HTMLElement>(selector)], one = (selector: string) => view.container.querySelector<HTMLElement>(selector);
+  const node = (id: string) => one(`.react-flow__node[data-id="${id}"]`), press = (name: string) => fireEvent.click(view.getByRole('button', { name }));
+  return {
+    view, handle, all, one, node, press, update: (next: Partial<TeachingCanvasProps>) => act(() => change(next)),
+    doc: () => state.now, graph: () => state.now.graph, groups: () => state.now.editorState.groups ?? [], changes: () => state.changes,
+    ids: () => all('.react-flow__node').map(item => item.dataset.id!), notice: () => one('.canvas-notice')?.textContent ?? '',
+    enter: (kind: string) => fireEvent.doubleClick(node(`module-${kind}`)!), back: () => press('回到上一层'),
+    wire: (from: string, to: string) => { fireEvent.click(view.getByLabelText(from)); fireEvent.click(view.getByLabelText(to)); },
+    pick: (...ids: string[]) => { fireEvent.click(one('.react-flow__pane')!, { detail: 1, clientX: -4000, clientY: -4000 }); ids.forEach((id, index) => { if (index) fireEvent.keyDown(document, { key: 'Shift', code: 'ShiftLeft', shiftKey: true }); fireEvent.click(node(id)!, { shiftKey: index > 0 }); if (index) fireEvent.keyUp(document, { key: 'Shift', code: 'ShiftLeft' }); }); },
+    /** 用鼠标点中这根线。jsdom 不画线，照画布现在的样子算出它在哪。 */
+    clickWire: (edge: string) => {
+      const [x, y, zoom] = one('.react-flow__viewport')!.style.transform.match(/-?[\d.]+/g)!.map(Number) as [number, number, number], { graph, editorState } = state.now, inside = handle.current!.currentModule();
+      const scene = moduleScene(graph, editorState, projectNodes(graph, editorState.displayNames, true, zoom, props.level ?? 4), { inside, level: props.level ?? 4, round: props.round ?? Infinity, zoom }), routes = routeCanvas(scene.graph, { positions: scene.positions, edgeCurves: {} }, scene.projection).edges, own = routes.get(edge)!.points;
+      const spots = own.slice(1).map((point, index) => ({ x: (point.x + own[index]!.x) / 2, y: (point.y + own[index]!.y) / 2 })), at = spots.find(spot => wiresNear(routes, spot, zoom)[0] === edge)!;
+      fireEvent.click(one('.react-flow__pane')!, { detail: 1, clientX: at.x * zoom + x, clientY: at.y * zoom + y });
+    },
+    key: (key: string) => fireEvent.keyDown(one('.react-flow__pane')!, { key }),
+    ports: (id: string) => all(`.react-flow__node[data-id="${id}"] .canvas-port-label`).map(item => item.textContent),
+  };
+}
+const plain = (graph: CanvasGraph) => [...graph.edges].map(({ from, to }) => `${from.nodeId}.${from.port} → ${to.nodeId}.${to.port}`).sort();
+const kindOf = (graph: CanvasGraph, kind: string) => graph.nodes.find(node => node.kind === kind)!.id;
+
+it('外面：模块画成一张带颜色的卡，写着有几样、管什么；口用自己的名字，去同一个地方的几根线画成一根', () => {
+  const page = show(gathered(nine()), { level: 5 });
+  expect(page.all('.canvas-module-card').map(card => [card.dataset.module, card.dataset.tone, card.querySelector('.canvas-module-title')!.textContent, card.querySelector('.canvas-module-line')!.textContent, card.querySelector('.canvas-module-foot')!.textContent])).toMatchInlineSnapshot(`
+    [
+      [
+        "context",
+        "blue",
+        "上下文组装7 样",
+        "把发给模型的消息备齐",
+        "双击进去看",
+      ],
+      [
+        "tools",
+        "orange",
+        "工具执行6 样",
+        "执行工具，把结果带回来",
+        "双击进去看",
+      ],
+      [
+        "answer",
+        "green",
+        "答复处理4 样",
+        "存下答复，看补充和排队的",
+        "双击进去看",
+      ],
+      [
+        "compaction",
+        "purple",
+        "上下文压缩4 样",
+        "快放不下时，把旧的写成摘要",
+        "双击进去看",
+      ],
+    ]
+  `);
+  expect(['context', 'tools', 'answer', 'compaction'].map(kind => page.ports(`module-${kind}`))).toMatchInlineSnapshot(`
+    [
+      [
+        "消息列表",
+      ],
+      [
+        "进入",
+        "工具请求",
+        "原始响应",
+        "再转一圈",
+      ],
+      [
+        "进入",
+        "原始响应",
+        "再转一圈",
+        "办完",
+      ],
+      [
+        "进入",
+        "没超过",
+        "压缩完",
+      ],
+    ]
+  `);
+  // 去同一个地方的几根画成一根：“消息列表”只有一头，“再转一圈”里面有好几张接过来。
+  const graph = page.graph(), groups = page.groups(), outside = moduleWires({ graph, groups }).wires.filter(wire => !wire.inside), crossing = graph.edges.filter(edge => { const at = (id: string) => groups.find(group => group.nodeIds.includes(id))?.id; return !at(edge.from.nodeId) || at(edge.from.nodeId) !== at(edge.to.nodeId); });
+  expect(outside.length).toBeLessThan(crossing.length); expect(new Set(outside.map(wire => `${wire.from.nodeId}.${wire.from.port}→${wire.to.nodeId}.${wire.to.port}`)).size).toBe(outside.length);
+  expect(page.ids().filter(id => groups.some(group => group.nodeIds.includes(id)))).toEqual([]);
+});
+it('双击进去：只看得到里面那几张和输入块、输出块；左上角写着在哪，点“回到上一层”出来；进出都不改方案，也不能一步步撤销', () => {
+  const page = show(gathered(four())), before = page.graph(), members = page.groups().find(group => group.module === 'tools')!.nodeIds, asked = page.view.getByRole('button', { name: '撤销' });
+  page.enter('tools');
+  expect(page.ids().sort()).toEqual([...members, 'module-tools:enter', 'module-tools:toolRequests', 'module-tools:again'].sort()); expect(page.all('.canvas-module-card')).toEqual([]);
+  expect(page.one('.canvas-module-path')!.textContent).toBe('第四关›工具执行'); expect(page.notice()).toBe('进到“工具执行”里面了。左边是输入，右边是输出。');
+  expect(page.all('.canvas-module-block').map(block => [block.dataset.role, block.textContent])).toEqual([['input', '输入进入'], ['input', '输入工具请求'], ['output', '输出再转一圈']]);
+  page.back(); expect(page.one('.canvas-module-bar')).toBeNull(); expect(page.all('.canvas-module-card')).toHaveLength(2); expect(page.notice()).toBe('回到上一层了。');
+  expect(page.graph()).toEqual(before); expect(page.groups().find(group => group.module === 'tools')).toMatchObject({ collapsed: true, opened: true }); expect((asked as HTMLButtonElement).disabled).toBe(true);
+});
+it('选中几样，点“收成模块”：认出是哪一个，变成带颜色的卡，方案一根线不变；拆得开、撤得掉；选少了、选多了说清差什么', () => {
+  const page = show(documentOf(four())), before = page.graph(), collect = () => page.press('收成模块'), use = kindOf(before, 'tools.execute'), got = before.edges.find(edge => edge.from.nodeId === use && edge.to.port === 'content')!.to.nodeId;
+  page.pick(use); collect(); expect(page.groups()).toEqual([]); expect(page.notice()).toBe('按住 Shift 选中做同一件事的几样，再点“收成模块”。');
+  page.pick(use, got, kindOf(before, 'llm.call')); collect(); expect(page.groups()).toEqual([]); expect(page.notice()).toContain('LLM Call');
+  page.pick(use, got); collect();
+  expect(page.notice()).toBe('已收成“工具执行”，里面有 2 样。双击可以进去看，运行结果都一样。可以撤销。'); expect(page.all('.canvas-module-card').map(card => card.dataset.module)).toEqual(['tools']); expect(page.graph()).toEqual(before);
+  fireEvent.click(page.one('.canvas-module-release')!); expect(page.all('.canvas-module-card')).toEqual([]); expect(page.ids()).toEqual(expect.arrayContaining([use, got])); expect(page.graph()).toEqual(before); expect(page.notice()).toBe('已拆开“工具执行”，组件和线都没变。可以撤销。');
+  page.press('撤销'); expect(page.all('.canvas-module-card')).toHaveLength(1); page.press('撤销'); expect(page.all('.canvas-module-card')).toEqual([]); expect(page.graph()).toEqual(before);
+});
+it('里外各接各的：外面删掉一根，里面还在，写着“外面还没接”；接回来就通了，方案和原来一样', () => {
+  const page = show(gathered(four())), before = plain(page.graph()), use = kindOf(page.graph(), 'tools.execute'), outer = moduleWires({ graph: page.graph(), groups: page.groups() }).wires.find(wire => !wire.inside && wire.to.port === 'toolRequests' && wire.to.nodeId === 'module-tools')!;
+  page.clickWire(outer.id); expect(page.graph().edges).toHaveLength(before.length); page.key('Delete');
+  expect(plain(page.graph())).toEqual(before.filter(line => !line.endsWith(`→ ${use}.toolRequests`))); const foot = () => page.one('.canvas-module-card[data-module="tools"] .canvas-module-foot')!.textContent;
+  expect(foot()).toBe('“工具请求”外面还没接'); expect(page.one('.canvas-module-card[data-module="tools"] .canvas-port[data-missing="outside"]')!.textContent).toBe('工具请求');
+  page.enter('tools'); expect(page.one('.canvas-module-half')!.textContent).toBe('“工具执行”的“工具请求”，外面还没接。'); expect(page.one('.canvas-module-block[data-half="outside"]')!.textContent).toContain('工具请求'); page.back();
+  const call = kindOf(page.graph(), 'llm.call'); page.wire(`${call} 输出 toolRequests`, '工具执行 输入 工具请求');
+  expect(plain(page.graph())).toEqual(before); expect(foot()).toBe('双击进去看');
+});
+it('里面删掉一根，外面还在，写着“里面还没用上”；从输入块接回来就通了；一个输入块能接给好几张，好几张能接到同一个输出块', () => {
+  const page = show(gathered(four())), before = plain(page.graph()), use = kindOf(page.graph(), 'tools.execute');
+  page.enter('tools'); const inner = moduleWires({ graph: page.graph(), groups: page.groups() }).wires.find(wire => wire.inside === 'tools' && wire.from.port === 'toolRequests')!;
+  page.clickWire(inner.id); page.key('Delete'); expect(plain(page.graph())).toEqual(before.filter(line => !line.endsWith(`→ ${use}.toolRequests`)));
+  expect(page.one('.canvas-module-half')!.textContent).toBe('“工具执行”的“工具请求”，里面还没用上。'); page.back(); expect(page.one('.canvas-module-card[data-module="tools"] .canvas-module-foot')!.textContent).toBe('“工具请求”里面还没用上'); page.enter('tools');
+  page.wire('输入块 工具请求', `${use} 输入 toolRequests`); expect(plain(page.graph())).toEqual(before); expect(page.one('.canvas-module-half')).toBeNull();
+});
+it('在里面从组件箱拿的，直接算这个模块的；能删卡、整理、撤销；输入块、输出块删不掉', () => {
+  const page = show(gathered(four())), tools = () => page.groups().find(group => group.module === 'tools')!, had = tools().nodeIds, use = kindOf(page.graph(), 'tools.execute'); page.enter('tools');
+  fireEvent.click(page.one('[data-add="round.append"]')!); const mine = page.graph().nodes.at(-1)!.id; expect(tools().nodeIds).toEqual([...had, mine]); expect(page.node(mine)).toBeTruthy(); expect(page.one('.canvas-module-path')).toBeTruthy();
+  page.wire(`${use} 输出 results`, `${mine} 输入 content`); expect(page.graph().edges.at(-1)).toMatchObject({ from: { nodeId: use, port: 'results' }, to: { nodeId: mine, port: 'content' } });
+  // 点输入块不算选中组件，按 Delete 什么都不删。
+  const count = page.graph().nodes.length; fireEvent.click(page.node('module-tools:enter')!); page.key('Delete'); expect(page.graph().nodes).toHaveLength(count); expect(page.node('module-tools:enter')).toBeTruthy(); expect(page.notice()).toBe('输入块和输出块是固定的，删不掉。');
+  page.press('整理布局'); expect(page.ids()).toContain(mine); expect(Object.keys(page.doc().editorState.positions).filter(id => id.startsWith('module-'))).toEqual([]);
+  fireEvent.click(page.one(`.canvas-node[data-node-id="${mine}"] .canvas-node-delete`)!); expect(tools().nodeIds).toEqual(had); expect(page.node(mine)).toBeNull(); page.press('撤销'); expect(tools().nodeIds).toEqual([...had, mine]); expect(page.node(mine)).toBeTruthy();
+});
+it('模块的名字是固定的：卡上、里面都没有改名，双击名字是进去；以前的组照样能改', () => {
+  const page = show(gathered(four())); fireEvent.click(page.node('module-tools')!); expect(page.view.container.innerHTML).not.toMatch(/改名|重命名/);
+  fireEvent.doubleClick(page.one('.canvas-module-card[data-module="tools"] .canvas-module-title strong')!); expect(page.handle.current!.currentModule()).toBe('tools'); expect(page.view.container.innerHTML).not.toMatch(/改名|重命名/); expect(page.groups().map(group => group.name).sort()).toEqual(['上下文组装', '工具执行']);
+  cleanup(); const old = show(documentOf(four(), [{ id: 'group-1', name: '我的一组', nodeIds: ['tool', 'got'], collapsed: true }])); expect(old.view.container.innerHTML).toMatch(/改名|重命名/);
+});
+
+// —— 会话关（第五关起）——
+const session = { limits: { 'round.append': 9, 'session.next': 9 }, from: '第四关', brought: [] as string[], opened: [], start: null };
+it('会话关：好几张能接到同一个输出块，外面还是一根；带来的不能删，模块里有带来的，模块卡也不能整个删', () => {
+  const graph = nine(), page = show(gathered(graph), { level: 5, session: { ...session, brought: graph.nodes.map(node => node.id) } }), wires = () => moduleWires({ graph: page.graph(), groups: page.groups() }).wires, into = wires().filter(wire => wire.inside === 'tools' && wire.to.nodeId === 'module-tools');
+  expect(into.filter(wire => wire.to.port === 'again').length).toBeGreaterThan(1); expect(wires().filter(wire => !wire.inside && wire.from.nodeId === 'module-tools' && wire.from.port === 'again')).toHaveLength(1);
+  fireEvent.click(page.node('module-tools')!); page.key('Delete'); expect(page.graph()).toEqual(graph); expect(page.notice()).toBe('“工具执行”里有第四关搭好的，不能整个删。双击进去，可以删您自己放的。');
+  page.enter('tools'); const card = page.groups().find(group => group.module === 'tools')!.nodeIds[0]!; fireEvent.click(page.node(card)!); page.key('Delete'); expect(page.graph()).toEqual(graph); expect(page.notice()).toBe('这是第四关搭好的，这一关不用删。');
+});
+it('整个模块删得掉，能撤销；里面删到一张不剩，自己回到上一层', () => {
+  const page = show(gathered(four())), before = page.graph(), had = page.groups().find(group => group.module === 'tools')!.nodeIds;
+  fireEvent.click(page.node('module-tools')!); page.key('Delete'); expect(page.graph().nodes.map(node => node.id)).toEqual(before.nodes.map(node => node.id).filter(id => !had.includes(id))); expect(page.notice()).toBe('已删除“工具执行”，里面的几样和连在上面的线也一起删了。可以撤销。'); page.press('撤销'); expect(page.graph()).toEqual(before);
+  page.enter('tools'); for (const id of had) fireEvent.click(page.one(`.canvas-node[data-node-id="${id}"] .canvas-node-delete`)!);
+  expect(page.handle.current!.currentModule()).toBeNull(); expect(page.notice()).toBe('“工具执行”里一张都没有了，已经回到上一层。可以撤销。'); page.press('撤销'); expect(page.groups().find(group => group.module === 'tools')?.nodeIds).toHaveLength(1);
+});
+
+// —— 说好给外面用的几样 ——
+it('说好的第一样：在里面时换关、拆开、撤销“收成模块”，都回到外面，onModuleChange 说一声 null；在里面时整个画布收走也说一声', () => {
+  const heard: (string | null)[] = [], ids = ['tool', 'got'], page = show(documentOf(four()), { onModuleChange: module => heard.push(module) }), into = () => { act(() => void page.handle.current!.enterModule('tools')); expect(heard.splice(0)).toEqual(['tools']); expect(page.one('.canvas-module-bar')).toBeTruthy(); }, out = () => { expect(heard.splice(0)).toEqual([null]); expect(page.one('.canvas-module-bar')).toBeNull(); expect(page.handle.current!.currentModule()).toBeNull(); };
+  heard.length = 0; act(() => void page.handle.current!.collectModule(ids)); expect(heard).toEqual([]);
+  into(); page.press('回到上一层'); out();
+  into(); page.press('撤销'); out(); expect(page.groups()).toEqual([]);
+  act(() => void page.handle.current!.collectModule(ids)); into(); act(() => page.handle.current!.releaseModule('tools')); out(); expect(page.groups()).toEqual([]);
+  act(() => void page.handle.current!.collectModule(ids)); into(); page.update({ level: 5, documentKey: '下一关' }); out();
+  into(); page.view.unmount(); expect(heard).toEqual([null]);
+});
+it('说好的第二样：location 说的是模块卡的编号，就先回到外面，停在那张模块卡上；说的是里面的卡，就进到里面停在那张', () => {
+  measure(); const page = show(gathered(four())); page.enter('tools');
+  page.update({ location: { nodeId: 'module-context', select: true } }); expect(page.handle.current!.currentModule()).toBeNull(); expect(page.one('.react-flow__node[data-id="module-context"]')!.className).toContain('selected');
+  page.update({ location: { nodeId: 'got', select: true } }); expect(page.handle.current!.currentModule()).toBe('tools'); expect(page.doc().editorState.selectedNodeIds).toEqual(['got']);
+  page.update({ location: { nodeId: 'module-tools' } }); expect(page.handle.current!.currentModule()).toBeNull();
+  page.update({ location: { nodeId: 'call' } }); expect(page.handle.current!.currentModule()).toBeNull();
+});
+it('说好的第三样：commit 里带来的组照样存下；对不上的半段才去掉；人在这个模块里面时，外面那张模块卡不挪', () => {
+  const page = show(gathered(four())), tools = () => page.groups().find(group => group.module === 'tools')!, corner = () => { const { positions } = page.doc().editorState, ids = tools().nodeIds; return { x: Math.min(...ids.map(id => positions[id]!.x)), y: Math.min(...ids.map(id => positions[id]!.y)) }; }, at = corner();
+  // 先留一段只接了一头的，再从别处把方案整个换过。
+  const outer = moduleWires({ graph: page.graph(), groups: page.groups() }).wires.find(wire => !wire.inside && wire.to.nodeId === 'module-tools' && wire.to.port === 'toolRequests')!; page.clickWire(outer.id); page.key('Delete'); expect(tools().segments).toHaveLength(1); page.enter('tools');
+  const groups = page.groups().map(group => group.module === 'tools' ? { ...group, opened: true as const } : group), shifted = { ...page.doc().editorState.positions, tool: { x: -900, y: -700 } };
+  act(() => page.handle.current!.commit(now => ({ ...now, editorState: { ...now.editorState, groups, positions: shifted } }), { reason: 'layout', semantic: false })); expect(page.groups()).toEqual(groups); expect(corner()).toEqual(at);
+  // 换过方案：“工具请求”里外都接上了，半段不用再存；成员、名字照旧。
+  const whole = four(); act(() => page.handle.current!.commit(now => ({ ...now, graph: { ...now.graph, edges: whole.edges } }), { reason: 'graph', semantic: true })); expect(tools()).toEqual({ id: 'module-tools', name: '工具执行', module: 'tools', nodeIds: groups.find(group => group.module === 'tools')!.nodeIds, collapsed: true, opened: true }); expect(page.handle.current!.currentModule()).toBe('tools');
+});
+
+// —— 跑起来、标红、只接了一头的、引导 ——
+it('里面哪张在跑，模块卡跟着亮；里面有一张标红，模块卡写“需检查”，点一下进到那张', () => {
+  const page = show(gathered(four())), node = (state: string) => ({ state, attempts: 1 });
+  page.update({ decorationVisible: true, runtime: { nodes: { tool: node('running') }, steps: [], dataEdges: [], controlEdges: [], edgeSteps: {}, status: 'running', source: 'live', roundCount: 0 } as unknown as NonNullable<TeachingCanvasProps['runtime']> });
+  expect(page.one('.canvas-module-card[data-module="tools"]')!.dataset.acting).toBe('true'); expect(page.one('.canvas-module-card[data-module="tools"] .canvas-module-foot')!.textContent).toBe('Tool Use 执行中'); expect(page.one('.canvas-module-card[data-module="context"]')!.dataset.acting).toBe('false');
+  const issue = { code: 'MISSING', source: 'solution' as const, severity: 'error' as const, path: [], retryable: false, nodeId: 'got', message: '没有接内容' };
+  page.update({ runtime: undefined, diagnostics: [issue] } as unknown as Partial<TeachingCanvasProps>); expect(page.all('.canvas-module-failing').map(button => button.textContent)).toEqual(['需检查']);
+  fireEvent.click(page.one('.canvas-module-failing')!); expect(page.handle.current!.currentModule()).toBe('tools'); expect(page.doc().editorState.selectedNodeIds).toEqual(['got']); expect(page.one('.canvas-node[data-node-id="got"]')!.textContent).toContain('需检查');
+});
+it('没有口给它走的线：外面照样画出来，点得中、删得掉', () => {
+  const graph = foldSession(wiredTo(5) as SolutionSpec), odd: CanvasEdge = { id: 'odd', kind: 'data', from: { nodeId: 'tool', port: 'results' }, to: { nodeId: 'output', port: 'toolResults' } }, page = show(gathered({ ...graph, edges: [...graph.edges, odd] }), { level: 5 });
+  expect(page.one('.canvas-module-card[data-module="tools"] .canvas-port[data-stray]')).toBeTruthy(); expect(page.ports('module-tools')).toContain('没有口可走');
+  page.clickWire('odd'); expect(page.doc().editorState.selectedEdgeIds).toEqual(['odd']); page.key('Delete'); expect(plain(page.graph())).toEqual(plain(graph)); expect(page.ports('module-tools')).not.toContain('没有口可走');
+});
+it('只接了一头的线：撤销、重做、重开画布都还在，方案里一直没有它', () => {
+  const page = show(gathered(four())); page.enter('tools'); const inner = moduleWires({ graph: page.graph(), groups: page.groups() }).wires.find(wire => wire.inside === 'tools' && wire.from.port === 'toolRequests')!; page.clickWire(inner.id); page.key('Delete');
+  const left = page.doc(), cut = plain(four()).filter(line => !line.endsWith('→ tool.toolRequests')); expect(plain(left.graph)).toEqual(cut); page.press('撤销'); expect(plain(page.graph())).toEqual(plain(four())); page.press('重做'); expect(page.doc().editorState.groups).toEqual(left.editorState.groups); page.view.unmount();
+  const again = show(JSON.parse(JSON.stringify(left)) as CanvasDocument); expect(again.one('.canvas-module-card[data-module="tools"] .canvas-module-foot')!.textContent).toBe('“工具请求”里面还没用上'); again.enter('tools'); again.wire('输入块 工具请求', 'tool 输入 toolRequests'); expect(plain(again.graph())).toEqual(plain(four()));
+});
+it('引导说要接的两张卡，一张在模块里：在外面先圈出那张模块卡，进去以后亮输入块；这一段接好了，外面那段在外面亮', () => {
+  const page = show(gathered(four())), lit = () => page.all('.canvas-port[data-hinted=true]').map(port => [...port.querySelectorAll('[aria-label]')].map(item => item.getAttribute('aria-label')!).find(name => /输[入出]/.test(name))).sort(), hint = { from: { kind: 'llm.call', port: 'toolRequests' }, to: { kind: 'tools.execute', port: 'toolRequests' } };
+  page.enter('tools'); const inner = moduleWires({ graph: page.graph(), groups: page.groups() }).wires.find(wire => wire.inside === 'tools' && wire.from.port === 'toolRequests')!; page.clickWire(inner.id); page.key('Delete'); page.back();
+  page.update({ hintWire: hint }); expect(lit()).toEqual([]); expect(page.one('.react-flow__node[data-id="module-tools"]')!.textContent).toContain('双击进去'); expect(page.handle.current!.currentModule()).toBeNull();
+  page.enter('tools'); expect(lit()).toEqual(['tool 输入 toolRequests', '输入块 工具请求']); page.wire('输入块 工具请求', 'tool 输入 toolRequests');
+  page.back(); const outer = moduleWires({ graph: page.graph(), groups: page.groups() }).wires.find(wire => !wire.inside && wire.to.nodeId === 'module-tools' && wire.to.port === 'toolRequests')!; page.clickWire(outer.id); page.key('Delete'); expect(lit()).toEqual(['call 输出 toolRequests', '工具执行 输入 工具请求']);
+  page.enter('tools'); expect(lit()).toEqual([]); expect(page.one('.canvas-module-back')!.dataset.spot).toBeTruthy();
+});
+it('引导圈一张卡：它在模块里，外面就圈模块卡；人在别处，圈“回到上一层”；直接圈模块卡也行；“收成模块”按钮旁边能写一句', () => {
+  const page = show(gathered(four())); page.update({ spotlight: { nodeId: 'got', label: '点开看这张' } }); expect(page.one('.react-flow__node[data-id="module-tools"]')!.textContent).toContain('要看的组件在这个模块里，先双击进去');
+  page.enter('tools'); expect(page.node('got')!.textContent).toContain('点开看这张'); page.back(); page.enter('context'); expect(page.one('.canvas-module-bar')!.textContent).toContain('要看的在外面，先回到上一层'); page.back();
+  page.update({ spotlight: { nodeId: 'module-context', label: '双击它进去' } }); expect(page.node('module-context')!.textContent).toContain('双击它进去');
+  page.update({ spotlight: undefined, moduleHint: { label: '选好了，点这里' } } as unknown as Partial<TeachingCanvasProps>); expect(page.view.container.textContent).toContain('选好了，点这里');
+});
+it('教学打开、只能看的时候：照样能进去看，不能收、拆、删、接', () => {
+  const page = show(gathered(nine()), { level: 5, session: { ...session, viewOnly: true }, semanticLocked: true }), before = page.graph(); expect(page.one('.canvas-module-collect')).toBeNull(); page.enter('tools'); expect(page.one('.canvas-module-path')!.textContent).toBe('第五关›工具执行'); page.back(); fireEvent.click(page.node('module-tools')!); page.key('Delete'); expect(page.graph()).toEqual(before);
+  cleanup(); const taught = show(gathered(four()), { interactionSuspended: true }); act(() => { taught.handle.current!.releaseModule('tools'); expect(taught.handle.current!.collectModule(['tool', 'got']).ok).toBe(false); }); expect(taught.groups()).toHaveLength(2);
+});
+it('以前存的组还打得开：名字、收着展开着照旧，不当成模块，也不白屏', () => {
+  const graph = four(), old: EditorGroup[] = [{ id: 'group-1', name: '叠好的消息', nodeIds: gatherModules(graph, []).find(group => group.module === 'context')!.nodeIds, collapsed: true }], page = show(documentOf(graph, old));
+  expect(page.all('.canvas-module-card')).toEqual([]); expect(page.view.container.textContent).toContain('叠好的消息'); expect(page.groups()).toEqual(old);
+});

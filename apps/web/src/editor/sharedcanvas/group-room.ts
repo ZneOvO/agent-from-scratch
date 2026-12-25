@@ -4,7 +4,7 @@ import type { CanvasEditorState, CanvasGraph } from '@agent-learning/contracts';
 import type { Box } from './curves';
 import type { CanvasPoint } from './geometry';
 import { FRAME_TAB, placed } from './group-display';
-import type { GroupDisplay } from './group-display';
+import type { SceneLayout } from './group-display';
 import { FLOW_GAP } from './layout';
 
 /** 每样组件要挪多远。不用挪的不在里面。 */
@@ -23,7 +23,7 @@ export function shifted(graph: CanvasGraph, editor: Pick<CanvasEditorState, 'pos
 /** 画布上能一起挪的东西：一样组件，或者一整组。 */
 interface Unit { readonly ids: readonly string[]; readonly box: Box }
 const frameBox = ({ x, y, width, height }: Box): Box => ({ x, y: y - FRAME_TAB, width, height: height + FRAME_TAB });
-function units(display: GroupDisplay, except: ReadonlySet<string>): Unit[] {
+function units(display: SceneLayout, except: ReadonlySet<string>): Unit[] {
   const framed = new Set(display.frames.flatMap(frame => frame.group.nodeIds)), cards = new Set(display.cards.map(card => card.id));
   return [
     ...display.cards.map(card => ({ ids: card.group.nodeIds, box: { ...card.position, width: card.geometry.width, height: card.geometry.height } })),
@@ -32,13 +32,13 @@ function units(display: GroupDisplay, except: ReadonlySet<string>): Unit[] {
   ].filter(unit => !unit.ids.some(id => except.has(id)));
 }
 /** 画出来的东西各占多大一块，看得全不全用它量。 */
-export const displayBoxes = (display: GroupDisplay): Box[] => units(display, new Set()).map(unit => unit.box);
+export const displayBoxes = (display: SceneLayout): Box[] => units(display, new Set()).map(unit => unit.box);
 
 /**
  * before 里收着的那一组，到 after 里露出来了（展开或者拆开）。旁边的让开：在卡片右边的一起往右，下面的一起往下，上面的一起往上。
  * 同一边的挪得一样远，它们之间摆好的样子不散。本来就碰不到的，谁也不挪。
  */
-export function roomToOpen(before: GroupDisplay, after: GroupDisplay, groupId: string): Shifts {
+export function roomToOpen(before: SceneLayout, after: SceneLayout, groupId: string): Shifts {
   const card = before.cards.find(item => item.group.id === groupId), shifts = new Map<string, CanvasPoint>();
   if (!card) return shifts;
   const members = new Set(card.group.nodeIds), frame = after.frames.find(item => item.group.id === groupId);

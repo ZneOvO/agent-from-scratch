@@ -242,13 +242,13 @@ it('要一次选好几样：一起圈，点中一个少一个；直接点中的�
   value = { ...value, editorState: { ...value.editorState, selectedNodeIds: [], groups: [{ id: 'g1', name: '一组', nodeIds: names.slice(1), collapsed: true }] } };
   expect(ringed()).toEqual([[want[0], '按住 Shift 点它'], ['group:g1', '要点的组件在这一组里，先双击展开']]);
 });
-it('要点的几样选齐了：“合成一组”按钮上挂“点这里”，点牌子也算点按钮，起名框里先填好名字；平时起名框是空的', () => {
+it('要点的几样选齐了：“合成一组”按钮上挂“点这里”，点牌子也算点按钮，起名框里先填好名字；平时这里是“收成模块”，不用起名', () => {
   let value: CanvasDocument = levelOneRow(); value.editorState.selectedNodeIds = ['input', 'call'];
   const component = (hint: { label: string; name: string } | null) => <CanvasSurroundings.Provider value={{ groupHint: hint }}><TeachingCanvas {...value} documentKey="group-hint" level={3} onChange={next => { value = next; }} /></CanvasSurroundings.Provider>, call = { label: '点这里', name: '上下文组装' };
   const view = render(component(null)), button = () => view.container.querySelector<HTMLButtonElement>('.canvas-group-action')!, name = () => view.container.querySelector<HTMLInputElement>('.canvas-group-naming input')!;
-  expect(button().querySelector('.canvas-spot-tag')).toBeNull(); fireEvent.click(button()); expect(name().value).toBe(''); fireEvent.click(view.getByRole('button', { name: '取消' }));
+  expect(button()).toBeNull(); expect(view.getByRole('button', { name: '收成模块' }).querySelector('.canvas-spot-tag')).toBeNull(); expect(name()).toBeNull();
   // 牌子不算按钮的名字，读屏念的还是“合成一组”。
-  view.rerender(component(call)); expect(button().querySelector('.canvas-spot-tag')?.textContent).toBe('点这里'); expect(view.getByRole('button', { name: '合成一组' })).toBe(button());
+  view.rerender(component(call)); expect(view.queryByRole('button', { name: '收成模块' })).toBeNull(); expect(button().querySelector('.canvas-spot-tag')?.textContent).toBe('点这里'); expect(view.getByRole('button', { name: '合成一组' })).toBe(button());
   fireEvent.click(button().querySelector('.canvas-spot-tag')!); expect(name().value).toBe('上下文组装'); expect(button().querySelector('.canvas-spot-tag')).toBeNull();
   // 想改就改；改完照改的来。
   fireEvent.change(name(), { target: { value: '寄出去的消息' } }); fireEvent.submit(name().closest('form')!); view.rerender(component(null));
