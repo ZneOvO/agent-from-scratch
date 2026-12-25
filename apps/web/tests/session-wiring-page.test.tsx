@@ -4,14 +4,16 @@ import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DraftSchema, SESSION_CURRENT_BUDGET, VERSIONS } from '@agent-learning/contracts';
-import type { Draft, JsonObject, SolutionSpec } from '@agent-learning/contracts';
+import type { Draft, EditorGroup, JsonObject, SolutionSpec } from '@agent-learning/contracts';
 import { advanceSessionSolution, sessionControlLevel, sessionReached, sessionRoundReference } from '../../../packages/levels/src';
 import { SessionWorkspace } from '../src/levels/session/SessionWorkspace';
 import { levelFivePage } from '../src/levels/session/level-05/page';
 import { compileSessionDraft, runnableSolution } from '../src/levels/session/presentation';
 import { createBrowserWorkspace } from '../src/WorkspaceApp';
+import { openSessionCanvas } from '../src/editor/session-canvas';
 import { levelFourCanvas, passedLevelFour } from '../src/editor/session-canvas/harness/fixture';
-import { sessionPage, sessionWire } from '../../../tests/fixtures/level05/page';
+import { gate, sessionPage, sessionWire } from '../../../tests/fixtures/level05/page';
+import type { SessionPage } from '../../../tests/fixtures/level05/page';
 import { COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../src/levels/guide/component-intros';
 import { budgetChoice } from '../src/workspace/output-budget-migration';
 import { markStorySeen } from './story-seen';
@@ -23,16 +25,21 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; };
 });
 afterEach(async () => { cleanup(); localStorage.clear(); for (const close of closes.splice(0)) await close(); vi.unstubAllGlobals(); });
+/** 把页面画出来，是一个窗口。 */
+function show(page: SessionPage, draft: Draft) {
+  const browser = createBrowserWorkspace({ databaseName: crypto.randomUUID() }); closes.push(async () => { await page.close(); await browser.store.close(); });
+  /** 和页面一样检查，只是连接是现成的。 */
+  const preflight = vi.fn(async (current: Draft) => { const result = compileSessionDraft(levelFivePage.definition, current); return { result, configuration: result.ok ? await page.configure(runnableSolution(levelFivePage.definition, current), { budgetPolicy: SESSION_CURRENT_BUDGET }) : null }; });
+  return render(<SessionWorkspace page={levelFivePage} level={sessionControlLevel} services={{ ...browser, store: page.workspace, sessions: page.backend.sessions }} initialDraft={draft} controller={page.control} onCompletion={vi.fn()} onNavigation={vi.fn()} preflight={preflight} />);
+}
 /** 打开第几轮的第五关。fields 是草稿里另外记着的；没给 canvas 就带着第四关那张画布。 */
-async function open(solution: SolutionSpec, round: number, fields: JsonObject = {}) {
-  const page = await sessionPage({ wire: sessionWire(), solution }), browser = createBrowserWorkspace({ databaseName: crypto.randomUUID() }); closes.push(async () => { await page.close(); await browser.store.close(); });
+async function open(solution: SolutionSpec, round: number, fields: JsonObject = {}, wire = sessionWire()) {
+  const page = await sessionPage({ wire, solution });
   // 两位客人的登记簿都在，不然引导先叫人把它们建回来。最后选中 A。
   await page.control.create('B', 'timetable'); await page.control.create('A', 'mailing');
   const raw = budgetChoice(DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: 'wiring', levelId: 'session-control', levelVersion: sessionControlLevel.version, solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: new Date().toISOString(), editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionRound: round, sessionBudget: 6, budgetPolicy: SESSION_CURRENT_BUDGET, canvasV2: JSON.parse(JSON.stringify(levelFourCanvas())), ...fields } } }), 'w/session-control/wiring');
   const saved = await page.workspace.saveDraft(raw, 0); if (saved.status !== 'saved') throw Error('draft');
-  /** 和页面一样检查，只是连接是现成的。 */
-  const preflight = vi.fn(async (current: Draft) => { const result = compileSessionDraft(levelFivePage.definition, current); return { result, configuration: result.ok ? await page.configure(runnableSolution(levelFivePage.definition, current), { budgetPolicy: SESSION_CURRENT_BUDGET }) : null }; });
-  render(<SessionWorkspace page={levelFivePage} level={sessionControlLevel} services={{ ...browser, store: page.workspace, sessions: page.backend.sessions }} initialDraft={saved.draft} controller={page.control} onCompletion={vi.fn()} onNavigation={vi.fn()} preflight={preflight} />);
+  show(page, saved.draft);
   const read = async () => (await (await page.workspace.db).get('drafts', 'wiring'))!, tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${name}`) }));
   tab('接线'); await waitFor(() => expect(document.querySelector('.session-wiring .canvas-node')).toBeTruthy());
   const ids = () => [...document.querySelectorAll<HTMLElement>('.canvas-node[data-node-id]')].map(node => node.dataset.nodeId!), status = () => document.querySelector('.canvas-notice')!.textContent;
@@ -101,3 +108,29 @@ it('前面任务要用的卡删了，插一步“接回去”；老接线页留�
   const old = await open(halfway, 2, { sessionWiring: { version: 1 }, sessionCanvas: { broken: true }, canvasV2: null, ...skipped('save') }); expect(old.ids()).toEqual(expect.arrayContaining(['session-save-tool', 'session-save-answer', 'history'])); expect(document.querySelector('.guide-stuck')!.textContent).toContain('保存会话 1');
   await old.connect('got.next', 'session-save-tool.enter'); await waitFor(async () => expect((await old.read()).solution.agents[0]!.flow.edges).toContainEqual({ from: 'got', exit: 'next', to: 'session-save-tool' }));
 });
+/** 草稿里存着的画布的样子：第几个组收着没有、哪几根线只接了一头。 */
+const kept = (draft: Draft) => ((draft.editorState.fieldValues.sessionCanvas as { groups?: EditorGroup[] } | undefined)?.groups ?? []).map(group => `${group.name} ${group.collapsed ? '收着' : '展开'}${group.segments?.map(half => ` ${half.from.nodeId}.${half.from.port} → ${half.to.nodeId}.${half.to.port}`).join('') ?? ''}`);
+it('运行中展开、收起、整理都不写草稿；跑完补存一次，存的是最后的样子', async () => {
+  const hold = gate(), { page, read, tab } = await open(at(2), 2, { sessionAdvanced: 2, ...skipped('save') }, sessionWire({ beforeModel: () => hold.wait }));
+  tab('会话'); fireEvent.change(await screen.findByLabelText('当前任务文本'), { target: { value: '整理一份笔记' } }); await act(async () => { fireEvent.click(screen.getByRole('button', { name: '开始运行' })); });
+  await waitFor(() => expect(page.control.getSnapshot()).toMatchObject({ canEdit: false, run: { status: 'running' } }));
+  const before = await read(), writes = vi.spyOn(page.workspace, 'saveDraft'); tab('接线');
+  const press = async (name: string) => { const button = await screen.findByText(name, { selector: 'button, button *' }); await act(async () => { fireEvent.click(button); }); };
+  await press('展开'); await press('收起'); await press('展开'); await press('整理'); window.dispatchEvent(new Event('beforeunload'));
+  // 比停手再存的 0.4 秒长。
+  await act(() => new Promise(resolve => setTimeout(resolve, 600))); expect(writes).not.toHaveBeenCalled(); expect(await read()).toEqual(before);
+  await act(async () => { hold.release(); await page.settle(); }); await waitFor(async () => expect(kept(await read())).toEqual(['上下文组装 展开']));
+  await act(() => new Promise(resolve => setTimeout(resolve, 600))); expect(writes).toHaveBeenCalledTimes(1); expect((await read()).solution).toEqual(before.solution); expect(screen.queryByRole('alert')).toBeNull();
+}, 20_000);
+it('两个窗口开着同一份：那边接了半截线，这边的旧画布盖不过去，会说没保存上', async () => {
+  const canvas = openSessionCanvas(at(2), { fieldValues: { canvasV2: JSON.parse(JSON.stringify(levelFourCanvas())) } }), tools = { id: 'module-tools', name: '工具执行', module: 'tools' as const, collapsed: true, nodeIds: ['tool', 'got'] };
+  const first = await open(at(2), 2, { sessionAdvanced: 2, sessionCanvas: JSON.parse(JSON.stringify({ ...canvas, groups: [...canvas.groups ?? [], tools] })), ...skipped('save') }), here = within(document.body.firstElementChild as HTMLElement);
+  const other = await sessionPage({ wire: sessionWire(), browser: first.page.browser, solution: first.page.solution }), there = within(show(other, await first.read()).container);
+  fireEvent.click(there.getByRole('tab', { name: /^接线/ })); await there.findByLabelText('工具执行 输入 原始响应');
+  await act(async () => { fireEvent.click(there.getByLabelText('call 输出 response')); }); await act(async () => { fireEvent.click(there.getByLabelText('工具执行 输入 原始响应')); });
+  const half = ['上下文组装 收着', '工具执行 收着 call.response → module-tools.response']; await waitFor(async () => expect(kept(await first.read())).toEqual(half));
+  const theirs = await first.read(); await act(async () => { fireEvent.click(here.getByText('展开', { selector: 'button' })); });
+  await here.findByText('方案没保存上。', { selector: '[role=alert]' }); expect(await first.read()).toEqual(theirs);
+  // 这边没存上的那份也留着，没有丢。
+  expect((await first.page.workspace.listConflicts()).map(item => kept(item.local))).toEqual([['上下文组装 展开', '工具执行 收着']]);
+}, 20_000);
