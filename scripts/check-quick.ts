@@ -40,7 +40,8 @@ export const LONG_TESTS: Readonly<Record<string, readonly number[]>> = {
   'tests/integration/session-level-framework.test.ts': [5],
   'apps/web/tests/demo-context.test.ts': [6],
   'apps/web/tests/session-wiring-page.test.tsx': [5],
-  'packages/levels/tests/subagents-level.test.ts': [10]
+  'packages/levels/tests/subagents-level.test.ts': [10],
+  'apps/web/tests/session-page.test.tsx': [5]
 };
 
 const isCode = (file: string) => /\.[cm]?[jt]sx?$/.test(file);
@@ -50,8 +51,9 @@ export const isDoc = (file: string): boolean => !file.startsWith('packages/level
 /** vitest 顺着 import 找受影响的测试，按路径读文件的它找不到，这里补上。 */
 export function readByPath(changed: readonly string[], tests: readonly string[], source: (file: string) => string): string[] {
   const found = new Set<string>();
-  // 资料、网页快照、样式、图片：凡是自己读文件的测试都跑，一共二十来份，都不长。
-  if (changed.some(file => /^(?:apps|packages|tests)\//.test(file) && !isCode(file) && !isDoc(file))) for (const test of tests) if (/from 'node:fs(?:\/promises)?'/.test(source(test))) found.add(test);
+  // 资料、网页快照、样式、图片：自己读文件、又提到它的测试。题目资料和 public 里的东西常常整个文件夹一起读，提到文件夹就算；别的要提到文件名。
+  const clues = changed.filter(file => /^(?:apps|packages|tests)\//.test(file) && !isCode(file) && !isDoc(file)).map(file => file.startsWith('packages/levels/materials/') ? 'materials/' : /^apps\/web\/public\/([^/]+)\//.exec(file)?.[1] ?? file.split('/').at(-1)!);
+  if (clues.length) for (const test of tests) { const text = source(test); if (/from 'node:fs(?:\/promises)?'/.test(text) && clues.some(clue => text.includes(clue))) found.add(test); }
   // 这一份把 apps 和 packages 的源码全翻一遍，看台词有没有导错地方。
   if (changed.some(file => /^(?:apps|packages)\//.test(file) && isCode(file))) found.add('tests/architecture/story-boundary.test.ts');
   if (changed.some(file => file.startsWith('scripts/tutorials/'))) found.add('apps/web/src/tutorials/catalog/catalog.test.ts');
@@ -159,9 +161,8 @@ async function main(): Promise<boolean> {
   const testing = Date.now(), { picked, ran } = await unitTests(changes, levels);
   if (!ran) summary.push('测试：没有要跑的。');
   else {
-    summary.push(`测试：跑了 ${ran.files} 份、${ran.passed + ran.failed} 条，${ran.ok ? '全过' : `${ran.failed} 条没过`}，${seconds(testing)}（算上排队）。${ran.skipped ? `另有 ${ran.skipped} 条写明了跳过。` : ''}`);
+    summary.push(`测试：跑了 ${ran.files} 份、${ran.passed + ran.failed} 条，${ran.ok ? '全过' : ran.failedFiles.length ? `${ran.failedFiles.length} 份没过（${ran.failed} 条）` : '用例都过了，但是冒出了别的错，见上面'}，${seconds(testing)}（算上排队）。${ran.skipped ? `另有 ${ran.skipped} 条写明了跳过。` : ''}`);
     if (ran.failedFiles.length) summary.push('没过的几份：', ...ran.failedFiles.map(file => `  ${file}`));
-    else if (!ran.ok) summary.push('用例都过了，但是跑的时候冒出了别的错，见上面。');
   }
   if (picked.skipped.length) summary.push(`牵到了、没跑的长测试 ${picked.skipped.length} 份，每批合完跑整套时会跑：`, ...picked.skipped.map(file => `  ${file}（第 ${LONG_TESTS[file]!.join('、')} 关）`), '改的就是其中一关，带上关号再跑，比如 corepack pnpm check:quick 5。');
   if (picked.hit > WIDE) summary.push('这次动得广，建议跑整套：corepack pnpm check。');

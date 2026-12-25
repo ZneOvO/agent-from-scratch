@@ -23,12 +23,19 @@ it('自己新加的、直接改过的长测试一定跑，不带关号也跑', (
   const added = 'apps/web/tests/modules-level-07.test.tsx';
   expect(pickTests({ changed: [added, walk], affected: [added, walk, page06] })).toEqual({ run: [added, walk], skipped: [page06], hit: 3 });
 });
-it('按路径读文件的测试也找得到：改了资料，跑自己读文件的；改了源码，跑翻源码的那份', () => {
-  const reader = 'packages/levels/tests/year-end.test.ts', boundary = 'tests/architecture/story-boundary.test.ts', tests = [short, reader, boundary];
-  const source = (file: string) => file === short ? "import { expect } from 'vitest';" : "import { readFileSync } from 'node:fs';";
-  expect(readByPath(['packages/levels/materials/year-end/matou-book.md'], tests, source)).toEqual([reader, boundary]);
-  expect(readByPath([level06], tests, source)).toEqual([boundary]);
-  expect(readByPath(['docs/a.webp', 'packages/levels/README.md', 'scripts/check-quick.ts'], tests, source)).toEqual([]);
+it('按路径读文件的测试也找得到：改了资料、快照、样式，跑读它的；改了源码，跑翻源码的那份', () => {
+  const boundary = 'tests/architecture/story-boundary.test.ts', texts: Record<string, string> = {
+    'a.test.ts': "import { readFileSync } from 'node:fs'; readFileSync(`packages/levels/materials/${page.material}`);",
+    'b.test.ts': "import { readdir } from 'node:fs/promises'; readdir('apps/web/public/webpage-library');",
+    'c.test.ts': "import { readFileSync } from 'node:fs'; css('ui/dialog.css');",
+    'd.test.ts': "import { page } from '../materials/page'; // dialog.css",
+    [boundary]: "import { readFile } from 'node:fs/promises';"
+  };
+  const found = (...changed: string[]) => readByPath(changed, Object.keys(texts), file => texts[file]!);
+  expect(found('packages/levels/materials/year-end/matou-book.md')).toEqual(['a.test.ts']);
+  expect(found('apps/web/public/webpage-library/index.json')).toEqual(['b.test.ts']);
+  expect(found('apps/web/src/ui/dialog.css', level06)).toEqual(['c.test.ts', boundary]);
+  expect(found('docs/a.webp', 'packages/levels/README.md', 'scripts/check-quick.ts')).toEqual([]);
 });
 it('关号写几个都行，写错了说清楚；默认和 origin/main 比', () => {
   expect(readArguments(['5', '11'])).toEqual({ levels: [5, 11], base: 'origin/main' }); expect(readArguments(['--base', 'main~1', '6'])).toEqual({ levels: [6], base: 'main~1' });
