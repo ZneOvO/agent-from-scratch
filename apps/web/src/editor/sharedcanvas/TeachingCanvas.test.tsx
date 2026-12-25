@@ -245,7 +245,7 @@ it('要一次选好几样：一起圈，点中一个少一个；直接点中的�
 it('要点的几样选齐了：“合成一组”按钮上挂“点这里”，点牌子也算点按钮，起名框里先填好名字；平时这里是“收成模块”，不用起名', () => {
   let value: CanvasDocument = levelOneRow(); value.editorState.selectedNodeIds = ['input', 'call'];
   const component = (hint: { label: string; name: string } | null) => <CanvasSurroundings.Provider value={{ groupHint: hint }}><TeachingCanvas {...value} documentKey="group-hint" level={3} onChange={next => { value = next; }} /></CanvasSurroundings.Provider>, call = { label: '点这里', name: '上下文组装' };
-  const view = render(component(null)), button = () => view.container.querySelector<HTMLButtonElement>('.canvas-group-action')!, name = () => view.container.querySelector<HTMLInputElement>('.canvas-group-naming input')!;
+  const view = render(component(null)), button = () => view.container.querySelector<HTMLButtonElement>('.canvas-group-action:not(.canvas-module-collect)')!, name = () => view.container.querySelector<HTMLInputElement>('.canvas-group-naming input')!;
   expect(button()).toBeNull(); expect(view.getByRole('button', { name: '收成模块' }).querySelector('.canvas-spot-tag')).toBeNull(); expect(name()).toBeNull();
   // 牌子不算按钮的名字，读屏念的还是“合成一组”。
   view.rerender(component(call)); expect(view.queryByRole('button', { name: '收成模块' })).toBeNull(); expect(button().querySelector('.canvas-spot-tag')?.textContent).toBe('点这里'); expect(view.getByRole('button', { name: '合成一组' })).toBe(button());
