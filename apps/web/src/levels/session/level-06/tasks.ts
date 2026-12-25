@@ -1,4 +1,5 @@
-// 第六关“暴雨夜”的五个任务。文字照抄 docs/plans/learner-experience/level-06-canvas-spec.md 附录一，要改先改那里。
+// 第六关“暴雨夜”的五个任务。文字照抄 docs/plans/learner-experience/level-06-canvas-spec.md 附录一，要改先改那里；
+// 和模块“上下文压缩”有关的几句，照 modules-tasks.md 第五节。
 // 任务 1–5 对着后端第 1–5 轮。任务 2 先照现在的样子读到放不下（trial，只认因为超出窗口停下的那次），再接写摘要的那一串。
 // 接线的步骤只说要做到什么，不说谁接到谁；接出效果就打勾，用的是哪一张卡不管（../wiring-help.ts）。
 // 资料是十三小份，读到第几份满每个模型不一样，所以带数字的话都照记录写，不写死。
@@ -10,8 +11,9 @@ import { RAIN_NIGHT_PIECES } from '../../../../../../packages/levels/src/rain-ni
 import { RAIN_NOTICE_PROMPT } from '../../../../../../packages/levels/src/rain-notice';
 import { completedRuns } from '../../../../../../packages/levels/src/session-level';
 import { formatTokens } from '../../../context/context-usage';
+import { moduleGroup } from '../../../editor/groups';
 import type { SessionGuidedLevel, SessionGuideNow } from '../guide';
-import { lastRun, practisedIn, wiredWell } from '../guide';
+import { lastRun, moduleStep, practisedIn, wiredWell } from '../guide';
 import { runSteps } from '../run-steps';
 import type { RunCallStep } from '../run-steps';
 import { carriedRepairs, mend, wire } from '../wiring-steps';
@@ -64,6 +66,10 @@ const wiredTidy = (now: SessionGuideNow) => wiredWell(now, ['check', 'compact'])
 const overflowedAt = (report: { diagnostics: readonly { code: string }[] }) => report.diagnostics.some(item => item.code === OVERFLOW);
 /** 现在的上下文里有没有该读的下一份的地址。都读完了也算有。 */
 const knowsNext = (archive: SessionArchive, round: number) => { const next = nextPiece(round, archive); return !next || sessionContextView(archive).messages.some(message => message.content?.includes(next.url)); };
+/** 叫人双击“检查用量”的话：收在模块里的，先说在哪。拿在外面接也行，那时照原样说。 */
+const checkInside = (now: SessionGuideNow) => { const check = now.solution?.agents[0]!.flow.nodes.find(node => node.kind === 'context.check'); return !!check && !!moduleGroup(now.groups ?? [], 'compaction')?.nodeIds.includes(check.id); };
+const reachCheck = (now: SessionGuideNow, text: string) => checkInside(now) ? text.replace('双击“检查用量”', '到“上下文压缩”里双击“检查用量”') : text;
+const LOW = '一直没有自动压缩？看右边离阈值还差多少。差一点，就双击“检查用量”调低一些。', TIGHT = '这一步读进来的比留的余地还多，所以看过了还是放不下。双击“检查用量”调低，再用示例文字接着读。', IDLE = '用量一直没到阈值，所以没压缩。双击“检查用量”调低一些，再用示例文字读一遍。';
 /** 演示里“帮我做这一步”：在选中的会话上，用“示例文字”那封跑一次。 */
 const RUN = { does: 'run' } as const;
 
@@ -98,6 +104,8 @@ export const levelSixGuide: SessionGuidedLevel = {
       steps: [
         { id: 'fill', text: '用示例文字让她顺着往下读', hint: '看右边：每读一份，涨一截。', go: 'sessions', trial: { key: FULL, only: 'overflow' } },
         wire('summary', 'wire-summary', '把旧内容写成摘要', '旧的交给模型写，最近的原样留下，写好了一起换上去。', '要三张：划分历史、再放一张 LLM Call、应用摘要。执行线从左到右走一遍，再看每张要什么。'),
+        // 外面一根线都不用接：单独点“压缩”就能用。画布上有两张 LLM Call，说清收哪一张。
+        { id: 'collect', text: '把这一串收成一个模块', hint: '划分、写摘要、换上去，是同一件事。它叫“上下文压缩”。', trouble: '要收三张：划分历史、写摘要的那张 LLM Call、应用摘要。叫她的那张 LLM Call 留在外面。', ...moduleStep({ does: 'collect', module: 'compaction' }) },
         { id: 'compact', text: '点“压缩”，看前后差多少', hint: '', go: 'sessions', help: { does: 'compact' }, trouble: '点了说没接好？到“接线”，标着“需检查”的卡双击看是哪里不对。', done: now => compactions(here(now), 'manual').length > 0,
           // 摘要里有没有下一份的地址：照记录写。十三份都读完了就不用说。
           saidNow: now => { const archive = here(now), record = compactions(archive, 'manual').at(-1), next = archive && unreadPieces(archive)[0]; if (!archive || !record || !next) return null; return record.summary.includes(next.url) ? `她读到第 ${next.index - 1} 份，摘要里留着下一份的地址。` : knowsNext(archive, 2) ? '摘要里没写下一份的地址，好在最后读的那一份原文还留着。' : '摘要里没写下一份的地址，留下的内容里也没有。接着读的时候，示例文字会替您补上。'; } },
@@ -129,9 +137,10 @@ export const levelSixGuide: SessionGuidedLevel = {
       teach: '靠人盯着会忘。真的产品都留一段余地，快满了就自己压缩。\n她一次运行里要叫好几次模型，哪一次都可能满。所以每次叫她之前，都要看一眼。',
       learned: '靠人盯着会忘。每次叫模型之前看一眼用量，快满了就先压缩，再接着转。留的余地，要放得下最大的一步。',
       steps: [
-        wire('check', 'wire-check', '每次叫她之前，先看一眼用量', '没超过，照常叫她。', '循环历史现在是直接叫她的。拿一张“检查用量”，让它先经过这张。每一圈都从这里过，一张就够。'),
-        wire('compact', 'wire-compact', '超过了，先压缩，再接着转', '压缩的那一串已经搭好了，把它接进来。', '“超过”接到那一串的头一张。“应用摘要”以后，要再转一圈，和资料取回来以后去的是同一个地方。'),
-        { id: 'reread', text: '用示例文字让她把十三份重读一遍', hint: '摘要里没有细节，只好再查一遍。这就是压缩的代价。', go: 'sessions', help: RUN, trouble: '一直没有自动压缩？看右边离阈值还差多少。差一点，就双击“检查用量”调低一些。', done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => reread(archive, report.runId)); } },
+        // 任务 2 必须收成模块，所以“上下文压缩”一定在，只写进到里面这一种说法；要接的分里外两头。
+        wire('check', 'wire-check', '每次叫她之前，先看一眼用量', '进到“上下文压缩”里改。没超过，照常叫她。', '里面：拿一张“检查用量”，一进来先经过它，没超过就出去。里面那张 LLM Call 只写摘要，叫她的那张在外面。外面：循环历史现在是直接叫她的，让它先经过“上下文压缩”，没超过再去叫她。每一圈都从这里过，一张就够。'),
+        wire('compact', 'wire-compact', '超过了，先压缩，再接着转', '压缩的那一串已经搭好了，把它接进来。里面接好，外面也要接上。', '里面：超过了去“划分历史”，“应用摘要”换好以后到“压缩完”。外面：循环历史接到“进入”，“没超过”去叫她，“压缩完”再转一圈，和资料取回来以后去的是同一个地方。'),
+        { id: 'reread', text: '用示例文字让她把十三份重读一遍', hint: '摘要里没有细节，只好再查一遍。这就是压缩的代价。', go: 'sessions', help: RUN, trouble: LOW, troubleNow: now => reachCheck(now, LOW), done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => reread(archive, report.runId)); } },
         {
           id: 'compare', text: '和装满那次比一比', hint: '那次读到一半放不下，停了。这次快满时，她自己压缩了。', go: 'sessions', look: 'compare',
           hintNow: now => {
@@ -171,21 +180,21 @@ export const levelSixGuide: SessionGuidedLevel = {
     // 任务 4：重读那次以后还差什么。先看最要紧的。
     {
       // 看过了还是放不下：看的是上一次的用量，这一步读进来的比留的余地还大。
-      id: 'lower-threshold', from: 4, until: 4, text: '把阈值调低', hint: '这一步读进来的比留的余地还多，所以看过了还是放不下。双击“检查用量”调低，再用示例文字接着读。', go: 'kernel',
+      id: 'lower-threshold', from: 4, until: 4, text: '把阈值调低', hint: TIGHT, go: 'kernel',
       hintNow: now => {
         const archive = here(now), last = lastReread(archive), limit = room(now), steps = archive && last ? calls(archive, last.runId) : [], grew = steps.length > 1 ? steps.at(-1)!.tokens - steps.at(-2)!.tokens : null;
-        return limit && grew !== null && grew > 0 ? `这一步涨了 ${formatTokens(grew)}，${grew > TEACHING_WINDOW_TOKENS - limit.tokens ? `比留的余地 ${formatTokens(TEACHING_WINDOW_TOKENS - limit.tokens)} 还多` : `留的余地是 ${formatTokens(TEACHING_WINDOW_TOKENS - limit.tokens)}`}，所以看过了还是放不下。双击“检查用量”调低，再用示例文字接着读。` : null;
+        return reachCheck(now, limit && grew !== null && grew > 0 ? `这一步涨了 ${formatTokens(grew)}，${grew > TEACHING_WINDOW_TOKENS - limit.tokens ? `比留的余地 ${formatTokens(TEACHING_WINDOW_TOKENS - limit.tokens)} 还多` : `留的余地是 ${formatTokens(TEACHING_WINDOW_TOKENS - limit.tokens)}`}，所以看过了还是放不下。双击“检查用量”调低，再用示例文字接着读。` : TIGHT);
       },
       needed: now => { const last = lastReread(here(now)); return !!last && overflowedAt(last) && wiredTidy(now); },
     },
     {
       // 读完了却没压缩：数得特别省的模型，十三份读完还没到阈值。
-      id: 'lower-threshold-idle', from: 4, until: 4, text: '把阈值调低一些，再读一遍', hint: '用量一直没到阈值，所以没压缩。双击“检查用量”调低一些，再用示例文字读一遍。', go: 'kernel',
+      id: 'lower-threshold-idle', from: 4, until: 4, text: '把阈值调低一些，再读一遍', hint: IDLE, go: 'kernel',
       hintNow: now => {
         const archive = here(now), last = lastReread(archive), limit = room(now), most = archive && last ? Math.max(0, ...calls(archive, last.runId).map(step => step.tokens)) : 0;
-        if (!limit || !most) return null;
+        if (!limit || !most) return reachCheck(now, IDLE);
         const fits = Math.floor(most / TEACHING_WINDOW_TOKENS * 20) * 5, lower = Math.max(50, fits < limit.percent ? fits : limit.percent - 5);
-        return `这次最多用到 ${formatTokens(most)}，阈值是 ${formatTokens(limit.tokens)}，所以没压缩。调到 ${lower}% 再试。`;
+        return `这次最多用到 ${formatTokens(most)}，阈值是 ${formatTokens(limit.tokens)}，所以没压缩。${checkInside(now) ? '到“上下文压缩”里双击“检查用量”，' : ''}调到 ${lower}% 再试。`;
       },
       needed: now => { const archive = here(now), last = lastReread(archive); return !!last && last.status === 'completed' && compactions(archive, 'automatic').length === 0 && !nextToReread(archive!) && wiredTidy(now); },
     },

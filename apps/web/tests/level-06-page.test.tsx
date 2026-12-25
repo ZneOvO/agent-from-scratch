@@ -29,6 +29,8 @@ const readOn = (from: number, to: number, start: number): WireStep[] => Array.fr
 const guideNow = (page: SessionPage, round: number, wired = round) => ({ definition: contextManagementDefinition, round, archive: page.archive(), archives: [page.archive()], solution: solution(wired), pending: [], fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false, groups: [] }) as unknown as SessionGuideNow;
 /** 引导里的插步现在要不要插。wired：接线做到了第几个任务。 */
 const repair = (id: string, page: SessionPage, round: number, wired = round) => levelSixGuide.repairs!.find(step => step.id === id)!.needed(guideNow(page, round, wired));
+/** 插步现在写的提示。inside：检查用量收在“上下文压缩”里，还是拿在外面。 */
+const told = (id: string, page: SessionPage, inside: boolean) => levelSixGuide.repairs!.find(step => step.id === id)!.hintNow!({ ...guideNow(page, 4), groups: inside ? [{ id: 'module-compaction', module: 'compaction', name: '上下文压缩', collapsed: true, nodeIds: solution(4).agents[0]!.flow.nodes.filter(node => node.kind === 'context.check').map(node => node.id) }] : [] });
 async function open(steps: WireStep[]) {
   const page = await sessionPage({ wire: sessionWire({ steps }), levelId: 'context-management', solution: solution(2) }); pages.push(page); await page.control.create('暴雨夜', 'rain-night');
   const at = (round: number, options: { wiringDone?: boolean; report?: SubmissionReport | null } = {}) => ({ round, archive: page.archive(), state: page.control.getSnapshot(), status: page.control.contextStatus(solution(round)), wiringDone: true, report: null, ...options });
@@ -108,9 +110,12 @@ describe('跟着五个任务走', () => {
     const { page, at, run } = await open([read(1, 440), say('整理', 900), say('提纲', 1300), ...Array.from({ length: 13 }, (_, i) => read(i + 1, 1700 + i * 300)), say('都读完了', 5900), read(1, 9000), say('会被丢掉', 12_400)]);
     await run(1); await run(1); await run(4); expect(page.run()!.status).toBe('completed');
     expect(repair('lower-threshold-idle', page, 4)).toBe(true); expect(repair('lower-threshold', page, 4)).toBe(false); expect(nextStep(at(4))).toContain('读完了却没自动压缩');
+    // 要调的那张收在模块里，先说在哪；拿在外面的，照原样说。
+    expect(told('lower-threshold-idle', page, true)).toMatch(/所以没压缩。到“上下文压缩”里双击“检查用量”，调到 \d+% 再试。$/); expect(told('lower-threshold-idle', page, false)).toMatch(/所以没压缩。调到 \d+% 再试。$/);
     // 上一次 9,040，没到阈值 9,600，检查放行；这一步读进来的比留的余地 2,400 还多。
     await page.runTask(await page.configure(solution(4), calls), nextRainInput(4, page.archive())); expect(page.run()!.status).toBe('failed');
     expect(repair('lower-threshold', page, 4)).toBe(true); expect(nextStep(at(4))).toContain('看过了还是放不下');
+    expect(told('lower-threshold', page, true)).toContain('放不下。到“上下文压缩”里双击“检查用量”调低'); expect(told('lower-threshold', page, false)).toContain('放不下。双击“检查用量”调低');
     // “检查用量”还没接的时候停了：该做的是接线，不叫人去调它的阈值。
     for (const id of ['lower-threshold', 'lower-threshold-idle', 'lost-way', 'read-rest']) expect(repair(id, page, 4, 3), id).toBe(false);
   }, 120_000);
