@@ -9,13 +9,16 @@ import { settle } from '../../editor/session-canvas/state';
 import { CanvasSurroundings, componentTitle } from '../../editor/sharedcanvas';
 import type { CanvasLocation, CanvasSpot, CanvasTransactionHandle } from '../../editor/sharedcanvas';
 import type { HintEnd } from '../../editor/sharedcanvas/TeachingCanvas';
+import { ModulePortFaults } from '../../editor/sharedcanvas/ModuleViews';
 import type { RuntimeProjection } from '../../workspace/runtime-projection';
 import { ComponentIntroPage, teachingIntroPorts } from '../guide/ComponentIntro';
 import { COMPONENT_INTROS, introPage } from '../guide/component-intros';
+import { ModuleIntroPage } from '../guide/ModuleIntro';
 import { SessionDialog } from './parts';
 import type { SessionLevelPage } from './page';
 import type { SessionCanvasView } from './use-session-canvas';
 import { moduleHolding } from '../../../../../packages/levels/src/module-wires';
+import { moduleOfCard, modulePorts, MODULES } from '../../../../../packages/levels/src/modules';
 import { adoptCards } from '../guide/module-steps';
 import { CompactionFields, ThresholdField } from './ContextPanel';
 import type { WiringProblem } from './wiring-problems';
@@ -32,7 +35,7 @@ export interface SessionWiringProps {
   /** 组件箱照第几个任务给：开头要先照旧跑一次的，跑完才给这个任务的。 */
   shelfRound: number; note: string | undefined; fresh: readonly string[];
   locked: boolean; suspended: boolean; decoration: boolean;
-  /** 点了“开始运行”或者“压缩”查出来的，标红的就是这几张。还没点就不标：没接完不算错。 */
+  /** 点了“开始运行”或者“压缩”查出来的，标红的就是这几张；标在模块卡上的，还写着是哪个口。还没点就不标：没接完不算错。 */
   problems: readonly WiringProblem[];
   runtime: RuntimeProjection | undefined;
   windowTokens: number;
@@ -82,21 +85,26 @@ export function SessionWiring(p: SessionWiringProps) {
   }, [p.request]);
   useEffect(() => { if (p.location) setFound({ ...p.location, select: true }); }, [p.location]);
   const problems = useMemo((): Diagnostic[] => p.problems.map(({ nodeId, message }) => ({ code: 'WIRING', source: 'configuration', severity: 'error', retryable: false, path: [], nodeId, message })), [p.problems]);
+  const faults = useMemo(() => p.problems.flatMap(({ nodeId, port, message, missing }) => port === undefined ? [] : [{ nodeId, port, message, inside: missing === 'inside' }]), [p.problems]);
   const told = (id: string | null) => id === null ? [] : [...problems.filter(item => item.nodeId === id).map(item => item.message), ...(p.failure && p.runtime?.nodes[id]?.state === 'failed' ? [p.failure] : [])];
-  const node = opened ? solution.agents[0]!.flow.nodes.find(item => item.id === opened) : undefined;
+  const node = opened ? solution.agents[0]!.flow.nodes.find(item => item.id === opened) : undefined, module = opened ? moduleOfCard(opened) : undefined;
   const inspect = (id: string) => { const kind = solution.agents[0]!.flow.nodes.find(item => item.id === id)?.kind; if (kind === 'llm.call' && !told(id).length) p.onConfigureModel(id); else if (!kind || told(id).length || !p.onOpenPage?.(kind)) setOpened(id); };
   const offers = wiring.tools?.filter(offer => offer.from <= p.shelfRound) ?? [];
   const surroundings = useMemo(() => ({ sideInset: p.inset, ...(p.spotlight?.length ? { spotlight: p.spotlight } : {}), ...(p.moduleHint ? { moduleHint: p.moduleHint } : {}) }), [p.inset, p.spotlight, p.moduleHint]);
-  return <div className="session-wiring"><CanvasSurroundings.Provider value={surroundings}>
+  return <div className="session-wiring"><CanvasSurroundings.Provider value={surroundings}><ModulePortFaults.Provider value={faults}>
     <SessionCanvas documentKey={p.documentKey} portLevel={p.level} solution={solution} editorState={view.state} undoHistory={view.history} definitions={p.definitions} session={session} transactionRef={canvas} round={p.shelfRound} {...(p.onModuleChange ? { onModuleChange: p.onModuleChange } : {})}
       semanticLocked={p.locked} interactionSuspended={p.suspended} decorationVisible={p.decoration} diagnostics={problems} {...(p.runtime ? { runtime: p.runtime } : {})}
       freshKinds={p.fresh} flashKinds={p.flashKinds} onFlashed={p.onFlashed} hintWire={p.hint ?? undefined} {...(found ? { location: found } : {})} {...(p.toolbarEnd ? { toolbarEnd: p.toolbarEnd } : {})}
       onInspectNode={inspect} onChange={p.onChange} />
-  </CanvasSurroundings.Provider>
+  </ModulePortFaults.Provider></CanvasSurroundings.Provider>
+    {module && told(opened).length > 0 && <SessionDialog title={MODULES[module].name} close={() => setOpened(null)}><Problems items={told(opened)} />
+      <ModuleIntroPage module={module} ports={modulePorts(module, { level: p.level, round: p.shelfRound })} kinds={view.state.groups?.find(group => group.module === module)?.nodeIds.flatMap(id => solution.agents[0]!.flow.nodes.find(item => item.id === id)?.kind ?? []) ?? []} /></SessionDialog>}
     {node && <CardDialog key={node.id} level={p.level} node={node} windowTokens={p.windowTokens} name={view.state.displayNames[node.id] || componentTitle(foldedKind(node.kind))} problems={told(node.id)} close={() => setOpened(null)} {...(p.locked ? {} : { save: config => p.onConfigure(node.id, config) })} {...(node.kind === 'llm.call' ? { configure: () => { setOpened(null); p.onConfigureModel(node.id); } } : {})}
       {...(node.kind === 'tools.define' && offers.length ? { offers, solution, change: p.locked ? null : p.onConfigureSolution } : {})} />}
   </div>;
 }
+/** 弹窗最上面：哪里不对。 */
+const Problems = ({ items }: { items: readonly string[] }) => <div className="session-card-problems" role="alert"><strong>哪里不对</strong><ul>{[...new Set(items)].map(text => <li key={text}>{text}</li>)}</ul></div>;
 /** 方案里的几块，画布上叫什么种类。 */
 const foldedKind = (kind: string) => kind === 'history.read' ? 'history.loop' : kind === 'finish' ? 'output' : kind;
 /** 双击一张卡：哪里不对，它是干什么的，里面写了什么。能改设置的几种，关掉就存；没给 save 的只能看。 */
@@ -110,7 +118,7 @@ function CardDialog({ level, node, name, problems, close, configure, save, windo
   // 这个任务能加的，单独一块；别的是以前写好的。
   const tools = (node.kind === 'tools.define' && Array.isArray(node.config.tools) ? node.config.tools : []).filter(tool => !offered.has((tool as { function?: { name?: string } }).function?.name ?? ''));
   return <SessionDialog title={name} close={close}>
-    {problems.length > 0 && <div className="session-card-problems" role="alert"><strong>哪里不对</strong><ul>{[...new Set(problems)].map(text => <li key={text}>{text}</li>)}</ul></div>}
+    {problems.length > 0 && <Problems items={problems} />}
     {configure && <p><button type="button" className="primary" onClick={configure}>打开模型连接</button></p>}
     {node.kind === 'context.split' && <CompactionFields value={{ keepRecentTokens: Number(config.keepRecentTokens), keepUserMessages: config.keepUserMessages === true, instructions: String(config.instructions ?? '') }} disabled={!save} onChange={patch => set(patch)} />}
     {node.kind === 'context.check' && <div className="compaction-fields"><ThresholdField percent={Number(config.thresholdPercent)} windowTokens={windowTokens} disabled={!save} onChange={thresholdPercent => set({ thresholdPercent })} /></div>}

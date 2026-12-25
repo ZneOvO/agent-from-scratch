@@ -39,6 +39,10 @@ it('“原始响应”从任务 2 起才有：照组件箱的那个任务给', (
   const update = open({ shelfRound: 1 }); expect(card('module-tools').textContent).not.toContain('原始响应');
   update({ shelfRound: 2 }); expect(card('module-tools').textContent).toContain('原始响应');
 });
+it('漏在模块里面的口：标在模块卡上，点“需检查”进到里面接', () => {
+  open({ problems: [{ nodeId: 'module-tools', port: 'enter', missing: 'inside', message: '“工具执行”的“进入”，里面还没用上。' }] });
+  expect(card('module-tools').querySelector('.canvas-port[data-fault]')!.textContent).toBe('进入'); fireEvent.click(card('module-tools').querySelector('.canvas-module-failing')!); expect(document.querySelector('.canvas-module-bar')!.textContent).toContain('工具执行'); expect(document.querySelector('dialog')).toBeNull();
+});
 it('看以前的方案：卡和组照现在的摆、照样收着，现在只接了一头的线不带过去', () => {
   const half = start.groups.map(group => group.module === 'tools' ? { ...group, segments: [{ kind: 'data' as const, from: { nodeId: 'call', port: 'response' }, to: { nodeId: 'module-tools', port: 'response' } }] } : group), now = { ...start, groups: [...half], displayNames: { call: '电话' } }, positions = { fieldValues: { [SESSION_CANVAS_FIELD]: JSON.parse(JSON.stringify(now)) } };
   render(<SessionWiringView documentKey="old" level={5} solution={solution} wiring={wiring} positions={positions as unknown as Parameters<typeof openSessionCanvas>[1]} definitions={definitions} />);

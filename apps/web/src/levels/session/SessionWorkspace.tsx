@@ -391,9 +391,11 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     const result = await props.preflight(changed ? { ...draftRef.current, solution: changed } : draftRef.current, refs ?? undefined); assertTutorialReady();
     if (!changed) { setChecked(result.result); setConfiguration(result.configuration); }
     // 有几种接法编译查得过，跑起来却不对：照样标出来，先不跑。
-    const wrong = wiringPage ? wiringProblems(exactSolution(draftRef.current), result.result.diagnostics, compacting) : []; setFaults(wrong);
-    if (wrong.length && compacting) throw new NotReady('压缩那一串还没接好。到“接线”，标着“需检查”的卡，双击看是哪里不对。');
-    if (!result.result.ok || !result.configuration || wrong.length) { setTab('kernel'); throw wiringPage ? new NotReady('接线还跑不起来。标着“需检查”的卡，双击看是哪里不对。') : new Error('接线还有问题，请看“接线”页右边的“需要修改”。'); }
+    const wrong = wiringPage ? wiringProblems(exactSolution(draftRef.current), result.result.diagnostics, compacting, canvasView?.state.groups) : []; setFaults(wrong);
+    // 错在模块外面的那根线，标在模块卡上：双击是进到里面，要点“需检查”三个字看。
+    const look = wrong.some(item => item.port) ? '标着“需检查”的卡，双击看是哪里不对；是模块卡，就点“需检查”。' : '标着“需检查”的卡，双击看是哪里不对。';
+    if (wrong.length && compacting) throw new NotReady(`压缩那一串还没接好。到“接线”，${look}`);
+    if (!result.result.ok || !result.configuration || wrong.length) { setTab('kernel'); throw wiringPage ? new NotReady(`接线还跑不起来。${look}`) : new Error('接线还有问题，请看“接线”页右边的“需要修改”。'); }
     return result.configuration;
   }
   /** restored：第九关先问过“恢复底稿再跑”了。 */
