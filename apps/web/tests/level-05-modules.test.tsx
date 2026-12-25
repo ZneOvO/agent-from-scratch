@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // 第五关和模块有关的步骤，整张页面上照学习者的做法走（docs/plans/learner-experience/modules-tasks.md 第五节“第五关”）。
 // 接线、收成模块一步也不点“帮我做这一步”；先跑一次、再跑一次这些和模块没关系的才点。回复是演示里预设好的，别的和学习者看到的一样。
-// 故意做错的几处：“保存会话”拿在了外面还接完了、忘了接“工具结果”、收“答复处理”时少选、多选、选错一张。
+// 故意做错的几处：“保存会话”拿在了外面还接完了、忘了接“工具结果”、收“答复处理”时少选、多选、选错一张、把整张“工具执行”也选上。
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { press } from './demo-walk';
@@ -49,6 +49,7 @@ it('从第四关的完成页进来，自己动手接完五个任务：提示说�
   // 少一样、多一样、选错一张，都说得出是哪张、为什么；什么都没动，改一下再点。
   const said = shown().find(item => item.startsWith('round-append') && item !== add)!;
   collect(answer, look, next); expect(notice()).toBe('还差“更新本轮上下文”：它把客人补的话带回去，也是这件事。'); collect(answer, look, add, next, 'output'); expect(notice()).toBe('“实际输出”把结果交出去，不管处理答复，留在外面。');
+  collect(answer, look, add, next, 'module-tools'); expect(notice()).toBe('“工具执行”已经是一个模块了，不用选它。');
   collect(answer, look, next, said); expect(notice()).toBe('有一张“更新本轮上下文”选错了：它记的是模型说的话，留在外面；要选的是把客人补的话带回去的那张。'); expect(announce()).toContain(COLLECT); expect(shown()).not.toContain('module-answer');
   collect(answer, look, add, next); expect(notice()).toContain('已收成“答复处理”，里面有 4 样'); expect(card('module-answer').textContent).not.toContain('还没'); await step('再在 A 上跑一次练习卷，再排一次自测卷'); await through(); expect(announce()).toContain('这个任务做完了');
 }, 300_000);

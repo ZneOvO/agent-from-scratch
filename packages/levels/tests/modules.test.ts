@@ -310,6 +310,23 @@ describe('点“收成模块”，少了多了怎么说', () => {
     expect(text(four, context, held)).toBe('这几样已经在“上下文组装”里了。'); expect(text(four, ['compose'], held)).toBe('“消息组装”已经在“上下文组装”里了。');
     expect(text(four, [...tools, 'compose'], held)).toBe('“消息组装”已经在“上下文组装”里了。');
   });
+  it('把别的模块整张也选上了：照旧认得出他想收哪一个，只说那个模块不用选，里面的几张不一张一张说', () => {
+    const spare = '“工具执行”已经是一个模块了，不用选它。', held = [group('tools', toolsFive)];
+    // 第五关收“答复处理”：四样都选对了，多带了整张“工具执行”，它的卡还更多。
+    const result = recognise(full, [...toolsFive, ...answer], { groups: held }); expect(result).toMatchObject({ ok: false, module: 'answer', text: spare, missing: [] }); expect(!result.ok && [...result.extra].sort()).toEqual(sorted(...toolsFive));
+    expect(text(full, [...answer, ...toolsFive], held)).toBe(spare);
+    // 还少一样，两句都说。少的那张和“工具执行”里的同名，也不说成选错了。
+    expect(text(full, [...toolsFive, ...answer.filter(id => id !== 'session-next')], held)).toBe(`还差“检查下一任务”：它看后面还有没有排队的，也是这件事。${spare}`);
+    expect(text(full, [...toolsFive, ...answer.filter(id => id !== 'round-append-answer')], held)).toBe(`还差“更新本轮上下文”：它把客人补的话带回去，也是这件事。${spare}`);
+    expect(text(full, [...toolsFive, ...answer, 'output'], held)).toBe(`${spare}“实际输出”把结果交出去，不管处理答复，留在外面。`);
+    // 第四关收“工具执行”，第六关收“上下文压缩”，也一样。
+    expect(text(four, [...context, ...tools], [group('context', context)])).toBe('“上下文组装”已经是一个模块了，不用选它。');
+    const six = L6(5), three = [group('context', [...context, 'session-load']), group('tools', toolsFive), group('answer', answer)]; expect(text(six, [...compaction, ...answer, ...toolsFive], three)).toBe(`${spare}“答复处理”已经是一个模块了，不用选它。`); expect(text(six, compaction, three)).toBe('收成上下文压缩');
+    // 只选了收好的两个模块，没有别的：两个都说到。只选一个，照旧。
+    expect(text(six, [...answer, ...toolsFive], three)).toBe(`${spare}“答复处理”已经是一个模块了，不用选它。`); expect(text(six, toolsFive, three)).toBe('这几样已经在“工具执行”里了。');
+    // 正要收的现在只有一张。
+    expect(text(L5(2), ['session-save-answer', ...tools, 'session-save-tool'], [group('tools', [...tools, 'session-save-tool'])])).toBe(`管处理答复的现在只有“保存会话”一张，不用收。${spare}`);
+  });
   it('往收着的模块里再添一张：选那一张就行；断了线的老成员还算它的', () => {
     const graph = last, held = [group('context', [...context, 'session-load', 'skill-list'])];
     expect(recognise(graph, ['memory'], { groups: held })).toMatchObject({ ok: true, module: 'context' });
