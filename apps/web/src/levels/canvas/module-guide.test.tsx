@@ -78,7 +78,7 @@ describe('帮我做这一步', () => {
   /** 画布的假句柄：只记先后，进出照真的来。 */
   const setup = (help: GuideHelp, groups: readonly CanvasModule[], { marks = [] as string[], from = graph, inside = null as ModuleKind | null } = {}) => {
     const calls: string[] = []; let where = inside, now = groups;
-    const canvas = { current: { add: (kind: string) => { calls.push(`拿 ${kind}`); }, connect: (a: { nodeId: string }, b: { nodeId: string }) => { calls.push(`接 ${a.nodeId} ${b.nodeId}`); return true; }, commit: () => { calls.push('改'); }, groups: () => now, openGroup: () => undefined,
+    const canvas = { current: { add: (kind: string) => { calls.push(`拿 ${kind}`); }, connect: (a: { nodeId: string }, b: { nodeId: string }) => { calls.push(`接 ${a.nodeId} ${b.nodeId}`); return true; }, commit: () => { calls.push('改'); },
       enterModule: (module: ModuleKind, node?: string) => { if (!keptModule(now, module)) return false; where = module; calls.push(`进 ${module}${node ? ` ${node}` : ''}`); return true; }, leaveModule: () => { where = null; calls.push('出'); }, currentModule: () => where, collectModule: (ids: readonly string[]) => { const { groups: next, result } = collectModule({ graph: from, groups: now }, ids); now = next; calls.push('收'); return result; } } as unknown as CanvasTransactionHandle };
     const input: StepHelpInput = { step: step(help), graph: from, sight: { groups, marks }, root: { current: null }, canvas, blocked: false, loose: null, staff: '', open: node => { calls.push(`打开 ${node}`); }, hire: vi.fn(), start: vi.fn(), finish: vi.fn(), remember: vi.fn(), results: vi.fn(), read: null, defineTool: vi.fn(), settle: run => run(), wrote: node => { calls.push(`写好 ${node}`); } };
     const hook = renderHook(() => useStepHelp(input)); hook.result.current!.run();
