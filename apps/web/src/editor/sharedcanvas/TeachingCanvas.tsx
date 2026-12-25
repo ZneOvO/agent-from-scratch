@@ -17,7 +17,6 @@ import type { CanvasDocument, CanvasObservation } from './state';
 import '@xyflow/react/dist/style.css';
 import './canvas.css';
 import { ComponentGraphic, ComponentIcon } from './ComponentGraphic';
-import { FolderFace } from './FolderFace';
 import type { FolderMember } from './FolderFace';
 import { CONTROLS_TAUGHT, componentAppearance, componentTitle, portName, portTaught, portTone } from './visual-model';
 import { useShowDevInfo } from '../../ui/dev-info';

@@ -120,7 +120,7 @@ function CardDialog({ level, node, name, problems, close, configure, save, windo
     <ComponentIntroPage kind={kind} ports={teachingIntroPorts(kind, level)} pairPorts={pair ? teachingIntroPorts(pair, level) : undefined} />
   </SessionDialog>;
 }
-/** 以前那份方案打开时的样子：卡摆在老地方，组和模块照样收着。现在画布上只接了一头的线记在模块里，不是那份方案的，不带过去。 */
+/** 以前那份方案打开时的样子：卡摆在老地方，模块照样收着。现在画布上只接了一头的线记在模块里，不是那份方案的，不带过去。 */
 function openEarlier(solution: DraftSolution, positions: Parameters<typeof openSessionCanvas>[1]): CanvasEditorState {
   const { groups, ...state } = openSessionCanvas(solution, positions);
   return { ...state, ...(groups ? { groups: groups.map(({ segments: _segments, ...group }) => group) } : {}), viewport: { x: 0, y: 0, zoom: 1 }, edgeCurves: {}, selectedNodeIds: [], selectedEdgeIds: [] };

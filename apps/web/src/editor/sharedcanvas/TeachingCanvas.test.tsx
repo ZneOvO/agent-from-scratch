@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act as settle, cleanup, fireEvent, render } from '@testing-library/react';
-import { CanvasSurroundings, TeachingCanvas } from './TeachingCanvas';
+import { TeachingCanvas } from './TeachingCanvas';
 import { gatherModules } from '../modules';
 import { emptyCanvas, defaultConfig } from './state';
 import type { CanvasDocument } from './state';

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 第七到第十关的接线页：清单、长期记忆、权限策略自己拿、自己接，前两样收进“上下文组装”；工具在双击“工具定义”里加；双击清单、长期记忆去各自的页。
+// 第七到第十关的接线页：清单、长期记忆、权限策略自己拿、自己接，前两样在“上下文组装”里，后一样在“工具执行”里；工具在双击“工具定义”里加；双击清单、长期记忆去各自的页。
 // 每条都从上一个任务点“下一个任务”进来，和学习者一样：直接写死“组件给到第几个任务”，页面算错了也看不出来。
 import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -15,7 +15,10 @@ import { SessionWorkspace } from '../src/levels/session/SessionWorkspace';
 import { getSessionPage } from '../src/levels/session/pages';
 import { compileSessionDraft, runnableSolution } from '../src/levels/session/presentation';
 import { createBrowserWorkspace } from '../src/WorkspaceApp';
+import { gatherModules } from '../src/editor/modules';
+import { foldSession } from '../src/editor/session-canvas/fold';
 import { levelFourCanvas, passedLevelFour } from '../src/editor/session-canvas/harness/fixture';
+import { emptyCanvas } from '../src/editor/sharedcanvas';
 import { sessionMemory, sessionPage, sessionWire } from '../../../tests/fixtures/level05/page';
 import { COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../src/levels/guide/component-intros';
 import { ComponentIntroPage, teachingIntroPorts } from '../src/levels/guide/ComponentIntro';
@@ -37,7 +40,7 @@ async function open(levelId: 'skills-resources' | 'long-term-memory' | 'coding-p
   const definition = getSessionPage(levelId)!, level = getSessionLevel(levelId)!.level, tasks = sessionGuidedLevel(levelId)!.tasks, before = tasks.slice(0, task - 1);
   const page = await sessionPage({ wire: sessionWire(), levelId, solution, skills: async () => skillSnapshot(EXAMPLE_SKILLS.map(item => item.skill)), memory: sessionMemory() }), browser = createBrowserWorkspace({ databaseName: crypto.randomUUID() }); closes.push(async () => { await page.close(); await browser.store.close(); });
   await page.control.create('糖糖', definition.definition.topics[0]!.id);
-  const raw = budgetChoice(DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: 'wiring', levelId, levelVersion: level.version, solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: new Date().toISOString(), editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionRound: before.at(-1)?.round ?? 1, sessionAdvanced: before.findLast(item => item.opens.length)?.round ?? 0, sessionBudget: definition.definition.modelCalls.default, budgetPolicy: SESSION_CURRENT_BUDGET, canvasV2: JSON.parse(JSON.stringify(levelFourCanvas())), sessionGuide: task > 1 ? { task: task - 1, looked: [], skipped: [], did: true, finished: false } : { task: 1, looked: [], skipped: [], finished: false } } } }), `w/${levelId}/wiring`);
+  const raw = budgetChoice(DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: 'wiring', levelId, levelVersion: level.version, solution, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: new Date().toISOString(), editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, autoHistoryEnabled: false, fieldValues: { sessionRound: before.at(-1)?.round ?? 1, sessionAdvanced: before.findLast(item => item.opens.length)?.round ?? 0, sessionBudget: definition.definition.modelCalls.default, budgetPolicy: SESSION_CURRENT_BUDGET, canvasV2: JSON.parse(JSON.stringify(levelFourCanvas())), sessionCanvas: JSON.parse(JSON.stringify({ ...emptyCanvas().editorState, groups: gatherModules(foldSession(solution), []) })), sessionGuide: task > 1 ? { task: task - 1, looked: [], skipped: [], did: true, finished: false } : { task: 1, looked: [], skipped: [], finished: false } } } }), `w/${levelId}/wiring`);
   const saved = await page.workspace.saveDraft(raw, 0); if (saved.status !== 'saved') throw Error('draft');
   const projectStore = new ProjectStore(crypto.randomUUID()); await prepare?.(projectStore, page.control.getSnapshot().workspaceId);
   const preflight = vi.fn(async (current: Draft) => { const result = compileSessionDraft(definition.definition, current); return { result, configuration: result.ok ? await page.configure(runnableSolution(definition.definition, current), { budgetPolicy: SESSION_CURRENT_BUDGET }) : null }; });
@@ -51,38 +54,37 @@ async function open(levelId: 'skills-resources' | 'long-term-memory' | 'coding-p
   const inspect = async (id: string) => { await act(async () => { fireEvent.doubleClick(document.querySelector(`.canvas-node[data-node-id="${id}"] .canvas-card`) ?? document.querySelector(`.canvas-node[data-node-id="${id}"]`)!); }); };
   const tools = async () => { await inspect((await now()).agents[0]!.flow.nodes.find(node => node.kind === 'tools.define')!.id); return within(screen.getByRole('dialog', { name: '工具定义' })); };
   const steps = () => [...document.querySelectorAll('.guide-steps > li')].map(item => `${item.getAttribute('data-state')} ${item.querySelector('strong')!.textContent}`);
-  return { now, ids, add, connect, inspect, tools, steps };
+  /** 双击模块卡，进到里面；不写是回到上一层。 */
+  const enter = async (module?: string) => { await act(async () => { if (module) fireEvent.doubleClick(document.querySelector(`.react-flow__node[data-id="module-${module}"]`)!); else fireEvent.click(screen.getByRole('button', { name: '回到上一层' })); }); };
+  return { now, ids, add, connect, inspect, tools, steps, enter };
 }
 
-it('第七关任务 1：拿一张清单，直接接到“上下文组装”卡片上；两头都接好，步骤打勾，再收进这一组', async () => {
-  const { now, ids, add, connect, steps } = await open('skills-resources', six(), 2);
+it('第七关任务 1：进到“上下文组装”里拿一张清单，接在系统提示和消息组装中间，步骤打勾；回到上一层，它收在模块里', async () => {
+  const { now, ids, add, connect, steps, enter } = await open('skills-resources', six(), 2);
   await waitFor(() => expect(document.querySelector('[data-add]')).toBeTruthy()); expect([...document.querySelectorAll('[data-add]')].map(item => item.getAttribute('data-add'))).toEqual(['skills.list']);
-  const mine = await add('skills.list'); expect(document.querySelector('.canvas-join')).toBeNull();
+  await enter('context'); const mine = await add('skills.list');
   await connect('system.text', `${mine}.system`); await connect(`${mine}.system`, 'compose.system');
   await waitFor(async () => expect(systemSteps((await now()).agents[0]!.flow).list).toBe(true)); expect(steps()).toContain('done 把目录递给她，和系统提示放在一起');
-  const join = document.querySelector<HTMLButtonElement>('.canvas-join')!; expect(join.getAttribute('aria-label')).toBe('把“Skill 清单”收进“上下文组装”');
-  const before = await now(); await act(async () => { fireEvent.click(join); });
-  expect(ids()).not.toContain(mine); expect(document.querySelector('.canvas-join')).toBeNull(); expect(await now()).toEqual(before);
+  await enter(); expect(ids()).not.toContain(mine); expect(document.querySelector('.canvas-module-card[data-module=context] .canvas-folder-title')!.textContent).toBe('上下文组装6 样'); expect(document.querySelector('.canvas-join')).toBeNull();
 });
 it('第七关任务 2：双击“工具定义”自己写 read_skill，写好就加进来，步骤打勾；双击“Skill 清单”去 Skill 页', async () => {
-  const { now, inspect, tools, steps } = await open('skills-resources', skillsReference(six(), 1), 3);
+  const { now, inspect, tools, steps, enter } = await open('skills-resources', skillsReference(six(), 1), 3);
   const dialog = await tools(); expect(dialog.getByText(/可以照着写/)).toBeTruthy();
   fireEvent.change(dialog.getByRole('textbox', { name: '名称' }), { target: { value: 'read_skill' } }); fireEvent.change(dialog.getByRole('textbox', { name: '用途' }), { target: { value: '读一份 Skill 的正文' } });
   await act(async () => { fireEvent.click(dialog.getByRole('button', { name: '加进来' })); });
   await waitFor(async () => expect(readSkillReady(await now())).toBe(true)); expect(readSkillDeclaration(await now())!.function.description).toBe('读一份 Skill 的正文'); expect(steps().find(text => text.includes('read_skill'))).toMatch(/^done/);
   fireEvent.click(dialog.getByRole('button', { name: /关闭/ })); expect(screen.queryByRole('dialog', { name: /工具定义|Skill 清单/ })).toBeNull();
-  await inspect((await now()).agents[0]!.flow.nodes.find(node => node.kind === 'skills.list')!.id); expect(screen.queryByRole('dialog', { name: /工具定义|Skill 清单/ })).toBeNull(); expect(screen.getByRole('tab', { name: /^Skill/ }).getAttribute('aria-selected')).toBe('true');
+  await enter('context'); await inspect((await now()).agents[0]!.flow.nodes.find(node => node.kind === 'skills.list')!.id); expect(screen.queryByRole('dialog', { name: /工具定义|Skill 清单/ })).toBeNull(); expect(screen.getByRole('tab', { name: /^Skill/ }).getAttribute('aria-selected')).toBe('true');
 });
-it('第八关：任务 2 点一下加进 remember；任务 3 才拿得到“长期记忆”，插在清单后面，两张一起收；双击“长期记忆”去记忆页', async () => {
+it('第八关：任务 2 点一下加进 remember；任务 3 才拿得到“长期记忆”，插在清单后面；双击“长期记忆”去记忆页', async () => {
   const two = await open('long-term-memory', seven(), 2); expect(document.querySelector('[data-add]')).toBeNull(); const offered = await two.tools();
   await act(async () => { fireEvent.click(offered.getByRole('button', { name: '加进来' })); });
   await waitFor(async () => expect(memoryToolReady(await two.now(), 'remember')).toBe(true)); cleanup();
-  const { now, ids, add, connect, inspect } = await open('long-term-memory', memoryReference(seven(), 2), 3), list = (await now()).agents[0]!.flow.nodes.find(node => node.kind === 'skills.list')!.id;
+  const { now, add, connect, inspect, enter } = await open('long-term-memory', memoryReference(seven(), 2), 3), list = (await now()).agents[0]!.flow.nodes.find(node => node.kind === 'skills.list')!.id;
   await waitFor(() => expect([...document.querySelectorAll('[data-add]')].map(item => item.getAttribute('data-add'))).toEqual(['memory.notes']));
-  const mine = await add('memory.notes'); await connect(`${list}.system`, `${mine}.system`); await connect(`${mine}.system`, 'compose.system');
+  await enter('context'); const mine = await add('memory.notes'); await connect(`${list}.system`, `${mine}.system`); await connect(`${mine}.system`, 'compose.system');
   await waitFor(async () => expect(systemSteps((await now()).agents[0]!.flow)).toEqual({ list: true, notes: true }));
-  await inspect(mine); expect(screen.getByRole('tab', { name: /^记忆/ }).getAttribute('aria-selected')).toBe('true'); fireEvent.click(screen.getByRole('tab', { name: /^接线/ })); await waitFor(() => expect(document.querySelector('.canvas-join')).toBeTruthy());
-  await act(async () => { fireEvent.click(document.querySelector('.canvas-join')!); }); expect(ids()).not.toContain(mine); expect(ids()).not.toContain(list);
+  await inspect(mine); expect(screen.getByRole('tab', { name: /^记忆/ }).getAttribute('aria-selected')).toBe('true');
 });
 it('第八关任务 4、第九关任务 1 和 2、第十关任务 1：没有新组件的任务，“工具定义”里照样加得进来', async () => {
   const change = await open('long-term-memory', memoryReference(seven(), 3), 4), notes = await change.tools(); await act(async () => { fireEvent.click(notes.getByRole('button', { name: '都加进来' })); });
@@ -96,13 +98,13 @@ it('第八关任务 4、第九关任务 1 和 2、第十关任务 1：没有新�
   await waitFor(async () => expect(delegateToolEnabled(await ten.now())).toBe(true));
 }, 60_000);
 it('第九关任务 3：从组件箱拿“权限策略”，接到 Tool Use 的“权限”，步骤打勾；双击去权限页。第十关带过去的那张也叫“权限策略”，那根线不能动', async () => {
-  const two = codingReference(withPermissionToolUse(eight()), 2), { now, add, connect, inspect, steps } = await open('coding-permissions', two, 4);
+  const two = codingReference(withPermissionToolUse(eight()), 2), { now, add, connect, inspect, steps, enter } = await open('coding-permissions', two, 4);
   await waitFor(() => expect([...document.querySelectorAll('[data-add]')].map(item => item.getAttribute('data-add'))).toEqual(['tools.permissions']));
-  const mine = await add('tools.permissions'), title = () => document.querySelector(`.canvas-node[data-node-id="${mine}"]`)!.textContent; expect(title()).toContain('权限策略'); expect(title()).not.toContain('tools.permissions');
+  await enter('tools'); const mine = await add('tools.permissions'), title = () => document.querySelector(`.canvas-node[data-node-id="${mine}"]`)!.textContent; expect(title()).toContain('权限策略'); expect(title()).not.toContain('tools.permissions');
   expect(screen.getByLabelText(`${mine} 输出 permissions`)).toBeTruthy(); await connect(`${mine}.permissions`, 'tool.permissions');
   await waitFor(async () => expect(guardSteps((await now()).agents[0]!.flow).guard).toBe(true)); expect(steps()).toContain('done 让她的每个请求，动手前先查一遍权限');
   await inspect(mine); expect(screen.getByRole('tab', { name: /^权限/ }).getAttribute('aria-selected')).toBe('true'); const done = codingReference(await now(), 5); cleanup();
-  const ten = await open('subagents', advanceSubagentsSolution(done, 1), 2); expect(document.querySelector(`.canvas-node[data-node-id="${mine}"]`)!.textContent).toContain('权限策略'); expect(document.querySelector('[data-add]')).toBeNull(); expect(guardSteps((await ten.now()).agents[0]!.flow).guard).toBe(true);
+  const ten = await open('subagents', advanceSubagentsSolution(done, 1), 2); await ten.enter('tools'); expect(document.querySelector(`.canvas-node[data-node-id="${mine}"]`)!.textContent).toContain('权限策略'); expect(document.querySelector('[data-add]')).toBeNull(); expect(guardSteps((await ten.now()).agents[0]!.flow).guard).toBe(true);
 }, 30_000);
 it('Tool Use 的“权限”第九关才露出来：组件介绍也是，前几关不提', () => {
   const into = (level: number) => teachingIntroPorts('tools.execute', level).inputs.map(port => port.name); expect([into(3), into(5), into(8)]).toEqual([['toolRequests'], ['toolRequests'], ['toolRequests']]); expect(into(9)).toEqual(['toolRequests', 'permissions']);

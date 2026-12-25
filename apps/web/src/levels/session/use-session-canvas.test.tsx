@@ -24,7 +24,7 @@ function mount(allowed = true) {
   return { stored, save, gate, change, state: () => hook.result.current.state, allow: (writable: boolean) => { gate.allowed = writable; hook.rerender({ writable }); }, wait: (ms: number) => act(() => { vi.advanceTimersByTime(ms); }), leave: (name: 'beforeunload' | 'pagehide') => act(() => { window.dispatchEvent(new Event(name)); }), hook };
 }
 
-it('只接了一头的线、收着的组：一变就存，存的是新的那一份，不用再存第二遍', () => {
+it('只接了一头的线、收着的模块：一变就存，存的是新的那一份，不用再存第二遍', () => {
   const page = mount(); page.change(half(start)); expect(page.stored).toEqual([half(start)]); page.wait(2000); page.leave('pagehide'); expect(page.stored).toHaveLength(1);
   page.change({ ...half(start), groups: [] }); expect(page.stored).toHaveLength(2); expect(page.state().groups).toEqual([]);
 });

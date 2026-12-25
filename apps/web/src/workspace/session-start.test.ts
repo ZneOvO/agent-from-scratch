@@ -58,7 +58,7 @@ describe('过了一关，收着的带到下一关，没收的替他收好', () =
     expect(start('skills-resources', 'context-management', contextReference(five, 5), { sessionCanvas: fields.sessionCanvas }).sessionCanvas).toEqual({ ...fields.sessionCanvas, groups: [context, tools, answer, compaction] });
   });
   // 换到画布的关，这两条跟着换：去的那一关要是还在用老接线页的。
-  const six = contextReference(five, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4), nine = codingReference(getSessionLevel('coding-permissions')!.inherits.start(eight), 5), ten = subagentsReference(getSessionLevel('subagents')!.inherits.start(nine), 5), reader = ten.agents[0]!.flow.nodes.find(item => item.kind === 'history.read')!.id;
+  const six = contextReference(five, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4), nine = codingReference(getSessionLevel('coding-permissions')!.inherits.start(eight), 5), ten = subagentsReference(getSessionLevel('subagents')!.inherits.start(nine), 5);
   it('第七到第十关也是画布：画布的样子照带；前面几关接好的，连“Skill 清单”“长期记忆”“权限”那几根都算接好', () => {
     const canvas = { sessionCanvas: state([]) };
     const toSeven = start('skills-resources', 'context-management', six, canvas), toEight = start('long-term-memory', 'skills-resources', seven, canvas), toNine = start('coding-permissions', 'long-term-memory', eight, canvas), toTen = start('subagents', 'coding-permissions', nine, canvas);
