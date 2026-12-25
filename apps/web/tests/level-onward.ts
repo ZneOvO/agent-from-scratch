@@ -1,9 +1,9 @@
-// 从上一关的完成页不刷新走进下一关，页面测试共用：前一关一路点“帮我做这一步”，评测自己点；还有自己新建会话跑一次、把收着的模块都拆开。
+// 从上一关的完成页不刷新走进下一关，页面测试共用：前一关一路点“帮我做这一步”，评测自己点；还有自己新建会话跑一次。
 // 接在 modules-walk 后面用。前一关的步骤怎么改都不管，任务叫什么名字也不写死。
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect } from 'vitest';
 import { press } from './demo-walk';
-import { all, announce, find, help, through } from './modules-walk';
+import { announce, find, help, through } from './modules-walk';
 
 const LEVELS = ['第一关', '第二关', '第三关', '第四关', '第五关', '第六关', '第七关', '第八关', '第九关', '第十关'];
 const tab = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }));
@@ -18,20 +18,14 @@ async function toDelivery() {
 }
 /** 剧情开着就点掉，没有就算了。开着的时候，完成页不出来。 */
 const skipStory = () => { const button = document.querySelector('dialog.story-dialog[open]') && screen.queryAllByRole('button', { name: /^(跳过|收工)$/ })[0]; if (button) fireEvent.click(button); };
-/** 走完眼前这一关，从完成页点“进入第几关”。before 是评测以前要做的事。 */
-export async function passInto(next: string, before?: () => Promise<unknown>) {
-  await waitFor(() => expect(announce()).not.toBe(''), { timeout: 60_000 }); skipStory(); await toDelivery(); await before?.();
+/** 走完眼前这一关，从完成页点“进入第几关”。 */
+export async function passInto(next: string) {
+  await waitFor(() => expect(announce()).not.toBe(''), { timeout: 60_000 }); skipStory(); await toDelivery();
   await press('帮我做这一步'); fireEvent.click(await within(await screen.findByRole('dialog', { name: '选择作品并评测' })).findByRole('button', { name: '开始评测' }));
   await waitFor(() => expect(announce()).not.toContain('选择作品并评测'), { timeout: 30_000 }); await help('收好信');
-  // 正在存的时候整页都点不动：等目录里下一关点得动了再点。
-  // 先放收尾的剧情，点掉了才出完成页。
+  // 先放收尾的剧情，点掉了才出完成页。正在存的时候整页都点不动：等目录里下一关点得动了再点。
   const over = await waitFor(() => { skipStory(); return screen.getByRole('dialog', { name: '这一关通关了' }); }), at = LEVELS.indexOf(next); await waitFor(() => expect(document.querySelectorAll<HTMLButtonElement>('.course-level')[at]!.disabled).toBe(false));
   fireEvent.click(within(over).getByRole('button', { name: `进入${next}` })); await screen.findByRole('region', { name: `${next}工作区` }, { timeout: 30_000 }); await waitFor(() => expect(announce()).not.toBe(''), { timeout: 30_000 }); skipStory();
-}
-/** 到接线页，把收着的模块一个一个拆开。 */
-export async function takeApart() {
-  await wiring(); const cards = () => all('.canvas-module-card'); expect(cards().length).toBeGreaterThan(0);
-  while (cards().length) { const count = cards().length; await waitFor(() => { const button = [...cards()[0]!.querySelectorAll('button')].find(item => item.textContent === '拆开')!; expect(button.disabled).toBe(false); fireEvent.click(button); }); await waitFor(() => expect(cards()).toHaveLength(count - 1)); }
 }
 /** 自己新建一个会话，点“示例文字”，点“开始运行”。跑完没有，看引导换没换到下一步。 */
 export async function runSample(name: string) {
