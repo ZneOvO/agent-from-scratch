@@ -6,7 +6,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { press } from './demo-walk';
 import { MODULES_MET_KEY } from '../src/levels/guide/module-intros';
-import { announce, back, bar, card, enter, find, help, onward, open, pick, read, refresh, ringed, shown, step, through } from './modules-walk';
+import { announce, back, bar, card, collect, enter, find, help, onward, open, pick, read, refresh, ringed, shown, step, through } from './modules-walk';
 
 vi.mock('../src/levels/canvas', async original => {
   const actual = await original<typeof import('../src/levels/canvas')>(), { moduleStep } = await import('../src/levels/canvas/guide');
@@ -78,3 +78,12 @@ it('点“帮我做这一步”：收、进、出都替他做，看得见；带�
   await help(STEPS[3]); await met('工具执行'); expect(shown()).toEqual(expect.arrayContaining(['module-context', 'module-tools'])); expect(card('module-tools').textContent).toContain('2 样');
   await through('收好信'); await help('收好信'); expect(await screen.findByRole('dialog', { name: '这一关通关了' })).toBeTruthy();
 }, 300_000);
+
+it('在模块里点过“在画布上找到它”，回到外面换关再回来，停在外面：跳过一次就忘掉', async () => {
+  begin('call-tools'); vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1300); vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800);
+  await step(STEPS[2]); collect(...shown().filter(id => id !== 'call' && id !== 'output')); await met('上下文组装'); enter('context');
+  fireEvent.click(find('.react-flow__node[data-id^="system"] .canvas-node-inspect')!); await press('在画布上找到它'); fireEvent.click(screen.getByRole('button', { name: '关闭组件详情' })); await waitFor(() => expect(find('.component-details')).toBeNull()); expect(bar()).toContain('第三关›上下文组装'); back();
+  // 从目录去第二关，再回来。
+  for (const number of [2, 3]) { const entry = () => document.querySelectorAll<HTMLButtonElement>('.course-level')[number - 1]!; await waitFor(() => expect(entry().disabled).toBe(false)); fireEvent.click(entry()); await waitFor(() => expect(entry().getAttribute('aria-current')).toBe('step')); }
+  await waitFor(() => expect(shown()).toContain('module-context')); await step(STEPS[2]); await new Promise(resolve => setTimeout(resolve, 300)); expect(bar()).toBe('');
+}, 120_000);
