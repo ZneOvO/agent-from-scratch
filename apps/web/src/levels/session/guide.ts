@@ -2,7 +2,7 @@
 // 怎么设计的见 docs/plans/browser-only/levels-05-08-redesign-spec.md 第二、三节。叫法照画布关（../canvas/guide.ts）：
 // 导入是任务列表的第一个，标 intro；“先照现在的样子跑一次”标 trial，记在 ../guide/trials.ts；问题清单用 ../guide/problems.ts。
 // 规矩照第一关：步骤看现在的状态，不记做过没有。先跑的那一次是例外，记在草稿里，“对照”靠它找“之前”那次。
-import type { AnniversaryRound, AnniversarySetId, EditorGroup, JsonObject, JsonValue, MemoryBook, MemoryEntry, ProjectState, ProjectTool, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import type { AnniversaryRound, AnniversarySetId, EditorGroup, JsonObject, JsonValue, MemoryBook, MemoryEntry, PermissionMode, PermissionRule, ProjectState, ProjectTool, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import type { PracticeRecord, RehearsalRecord } from '../../workspace/anniversary-ledger';
 import type { ProjectSnapshot } from '../../workspace/project-store';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
@@ -55,8 +55,8 @@ export type SessionHelp =
   /** 收成模块；双击进到模块里（见 ../guide/module-steps.ts）。写步骤时用 moduleStep，help 和 done 一起有。 */
   | ModuleHelp
   | { readonly does: 'deliver' } | { readonly does: 'finish' }
-  // 第九关：权限页挂示例规则、换档位（步骤还要预演的，挂好以后再点就替他试）；项目页恢复底稿；确认卡上替您点“拒绝”。
-  | { readonly does: 'rule' } | { readonly does: 'mode' } | { readonly does: 'restore' } | { readonly does: 'refuse' }
+  // 第九关：权限页挂一条规则（不写是示例那条，写了 mode 就一起换档位）、换档位（不写是“自动编辑”）；步骤还要预演的，改好以后再点就替他试。项目页恢复底稿；确认卡上替您点“拒绝”。
+  | { readonly does: 'rule'; readonly rule?: PermissionRule; readonly mode?: PermissionMode } | { readonly does: 'mode'; readonly mode?: PermissionMode } | { readonly does: 'restore' } | { readonly does: 'refuse' }
   // 第十关：帮手页“填入示例”再保存（fix 是插步“先填回示例”：名字一样的卡换回示例，另有能改文件的卡删掉）；“派发子代理”填示例、保存、勾上；
   // “同时几个”改成 3；「读书的」的“最多叫它几次”改成 calls 再保存，有 then 就紧接着做它（同一下）；跑一次，帮手一干活就点“停止”；确认卡上替您点“只允许这一次”。
   | { readonly does: 'helpers'; readonly fix?: true } | { readonly does: 'delegate' } | { readonly does: 'concurrency' }

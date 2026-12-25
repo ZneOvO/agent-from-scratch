@@ -31,5 +31,7 @@ export const levelNinePage: SessionLevelPage = {
   side: ['changes', 'context'],
   project: { drafts: TASK_DRAFTS, restorePrompt: RESTORE_PROMPT, permissionsFromRound: 3, CompareExtra: CodingCompareExtra },
   story: { opening: 'level-09/opening', closing: 'level-09/closing', reaction },
+  // 演示里她来问时替他点哪个：改程序允许这一次，改派件记录、测试都拒绝。
+  demoAnswer: question => question.path?.startsWith('src/') ? 'once' : 'deny',
   rewards: ['编程工具与权限'], madeIn: '任务 5',
 };

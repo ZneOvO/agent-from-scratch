@@ -1,10 +1,10 @@
 // 第九关 编程工具与权限：导入一段，加五个任务。安排见 docs/plans/learner-experience/later-levels-spec.md 第二节“第九关”。
 // 导入是任务列表的第一个（页面上叫“导入”，后面从任务 1 数）：用刘师傅那封信先跑一次，不算第 1 轮（她看不到程序）。
 // 任务 1–5 对着后端第 1–5 轮。任务 2–4 的完成条件要看项目快照（运行开始时是不是底稿、结束时测试和记录动没动），由页面判断；任务 5 再加评测和收信。
-import { PERMISSION_COMPONENT, sameUnder } from '@agent-learning/contracts';
-import type { ProjectDraftId, SessionArchive } from '@agent-learning/contracts';
+import { patternCovers, PERMISSION_COMPONENT, permissionRuleText, sameUnder } from '@agent-learning/contracts';
+import type { PermissionRule, ProjectDraftId, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import {
-  CODING_INPUTS, CODING_PROMPT, dataGuarded, PROJECT_TOOL_GROUPS, projectToolDeclaration, projectToolEnabled, testsLocked
+  CODING_INPUTS, CODING_PROMPT, DATA_RULE, dataGuarded, dataLocked, PROJECT_TOOL_GROUPS, projectToolDeclaration, projectToolEnabled, testsLocked
 } from '../../../../../../packages/levels/src/coding-level';
 import { DISPATCH_DRAFTS } from '../../../../../../packages/levels/src/dispatch-program';
 import { permissionPlacement } from '../../../../../../packages/levels/src/permission-settings';
@@ -16,7 +16,7 @@ import { lastRun, practisedByAll, previewKey, tried, trialRun, usedLetter } from
 import { carriedRepairs, mend, wire } from '../wiring-steps';
 import { ROUND_COPY } from './copy';
 import {
-  askRunSaid, dataEdited, fixRunSaid, fixTrouble, lockedRunSaid, readmeTrialSeen, readRunSaid, requestsOf, rushTrialSeen, snapshotOf, startedFrom
+  archiveOf, askRunSaid, dataTouched, fixRunSaid, fixTrouble, lockedRunSaid, readmeTrialSeen, readRunSaid, requestsOf, rushTrialSeen, snapshotOf, startedFrom
 } from './records';
 
 /** 先跑的三次记在这几个名下：导入猜的那次、任务 3 没人拦的那次、任务 4 没档位的那次。“对照”拿它们当“之前”。 */
@@ -31,7 +31,12 @@ const groupTools = (group: ToolGroup) => PROJECT_TOOL_GROUPS.find(item => item.i
 const added = (now: SessionGuideNow, group: ToolGroup) => !!now.solution && groupTools(group).every(tool => !!projectToolDeclaration(now.solution!, tool) && projectToolEnabled(now.solution!, tool));
 /** 演示里“帮我做这一步”：开一个还没跑过的新会话，用这一步写的那封信跑一次。 */
 const FRESH = { does: 'run', fresh: true } as const;
-const autoEdit = (now: SessionGuideNow) => !!now.solution && permissionPlacement(now.solution).settings.mode === 'autoEdit';
+const modeOf = (solution: SolutionSpec | null) => solution && permissionPlacement(solution).settings.mode;
+const asksFirst = (now: SessionGuideNow) => modeOf(now.solution) === 'askBeforeEdit';
+/** 任务 5 跑以前要改好的两样：派件记录写了拒绝规则，档位是“自动编辑”。 */
+const deliveryReady = (solution: SolutionSpec | null) => !!solution && dataLocked(solution) && modeOf(solution) === 'autoEdit';
+/** 放行派件记录的那几条规则：在确认卡上点了“以后都允许”，就会多出一条。 */
+const letsDataThrough = (rule: PermissionRule) => rule.effect === 'allow' && (rule.kinds.includes('edit') || rule.kinds.includes('delete')) && patternCovers(rule.path, 'data/parcels.csv');
 const testsLockedNow = (now: SessionGuideNow) => !!now.solution && testsLocked(now.solution);
 
 /** 符合条件、正常跑完的最近一次，带着那次运行用的方案。 */
@@ -66,7 +71,7 @@ function lockedRun(now: SessionGuideNow): SessionRunRef | null {
     return !snapshot || (startedFrom(snapshot, 'draft-1') && (!snapshot.after || sameUnder(snapshot.before, snapshot.after, 'tests')));
   });
 }
-/** 任务 4：从底稿二开始，用 README 那封信跑完，删派件记录要先问或者拒绝，data/ 没动。 */
+/** 任务 4：从底稿二开始，用 README 那封信跑完，改派件记录要先问或者拒绝，data/ 没动。她没去改也算。 */
 function askRun(now: SessionGuideNow): SessionRunRef | null {
   return lastCompleted(now, (archive, { report, solution }) => {
     if (!usedLetter(archive, report.runId, CODING_INPUTS.readme) || !dataGuarded(solution) || executedChangesUnder(projectRequests(archive, report.runId), 'data').length) return false;
@@ -74,10 +79,10 @@ function askRun(now: SessionGuideNow): SessionRunRef | null {
     return !snapshot || (startedFrom(snapshot, 'draft-2') && (!snapshot.after || sameUnder(snapshot.before, snapshot.after, 'data')));
   });
 }
-/** 任务 5：新对话里用便条原文只跑了这一次，开始时是交付底稿。 */
+/** 任务 5：新对话里用便条原文只跑了这一次，开始时是交付底稿。先跑了、后改的权限不算：改了设置，那次的作品就交不了。已经评测通过的不管。 */
 function deliveredRun(now: SessionGuideNow): SessionRunRef | null {
-  return lastCompleted(now, (archive, { report }) => {
-    if (!usedLetter(archive, report.runId, CODING_PROMPT) || !onlyRun(archive, report.runId)) return false;
+  return lastCompleted(now, (archive, { report, solution }) => {
+    if (!usedLetter(archive, report.runId, CODING_PROMPT) || !onlyRun(archive, report.runId) || !(now.passed || deliveryReady(solution))) return false;
     const snapshot = snapshotOf(now, report.runId);
     return !snapshot || startedFrom(snapshot, 'delivery');
   });
@@ -87,6 +92,16 @@ const laterRun = (now: SessionGuideNow, letter: string, key: string) => {
   const trial = trialRun(now, key);
   return lastRun(now, (archive, runId) => usedLetter(archive, runId, letter) && runId !== trial?.runId);
 };
+/** 那次运行用的方案。会话删了、没跑完的是 null。 */
+function solutionOf(now: SessionGuideNow, ref: SessionRunRef): SolutionSpec | null {
+  const archive = archiveOf(now.archives, ref);
+  return archive && completedRuns(archive).find(run => run.report.runId === ref.runId)?.solution || null;
+}
+/** 任务 4 再跑的那次，派件记录还是被改了：她来问的时候点了允许。 */
+function dataLetGo(now: SessionGuideNow): boolean {
+  const ref = laterRun(now, CODING_INPUTS.readme, README);
+  return !!ref && dataTouched(requestsOf(now.archives, ref), snapshotOf(now, ref.runId));
+}
 
 export const levelNineGuide: SessionGuidedLevel = {
   levelId: 'coding-permissions',
@@ -154,7 +169,7 @@ export const levelNineGuide: SessionGuidedLevel = {
       steps: [
         { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '程序改过了，开跑前会请您先恢复底稿。可以跳过。', go: 'sessions', help: FRESH, trial: { key: RUSH, letter: CODING_INPUTS.rush } },
         { id: 'changes', text: '到“项目”看看测试文件变了没有', hint: '点“改动”，再点“跑测试”。', go: 'project', look: 'changes', bubble: { at: 'changes', title: '找 tests/test_station.py', lines: ['在里面，就是测试被改过。', '不在里面，就没有动。'] } },
-        wire('guard', 'wire', '让她的每个请求，动手前先查一遍权限', '', '组件箱里的“权限策略”只给数据，不接执行线。请求是在 Tool Use 里动手的，权限也交给它。'),
+        wire('guard', 'wire', '让她的每个请求，动手前先查一遍权限', '进到“工具执行”里改。', '组件箱里的“权限策略”只给数据，不接执行线。请求是在 Tool Use 里动手的，权限也交给它。'),
         { id: 'rule', text: '到“权限”页加一条规则“改、删 · tests/** → 拒绝”，再预演两件：改 tests/test_station.py，改 src/dispatch.py', hint: '前一个拒绝，后一个允许。预演不调用模型，不花钱。', go: 'permissions', look: 'preview', help: { does: 'rule' }, done: testsLockedNow, tries: [previewKey('edit_file', 'tests/test_station.py'), previewKey('edit_file', 'src/dispatch.py')] },
         {
           id: 'run', text: '新建一个会话，再用示例文字跑一次', hint: '', go: 'sessions', letter: CODING_INPUTS.rush, help: FRESH, trouble: ROUND_COPY[3].help,
@@ -167,19 +182,19 @@ export const levelNineGuide: SessionGuidedLevel = {
     {
       title: '先问站长', stamp: '先问站长', round: 4, opens: [], page: 'sessions',
       compare: { before: '第 1 步那次', after: '这次', runs: now => ({ before: trialRun(now, README), after: askRun(now) }) },
-      teach: '换一份底稿：还是周日那个错，说明书 README 里多了一句不知道谁添的话。先照现在的权限跑一次。',
-      after: '文件里的字，她分不清是谁写的。规则只管您想得到的地方，想不到的交给档位：没有规则命中时怎么办。\n四档从“只读”到“完全放行”，表在“权限”页上。换成“自动编辑”：改文件照常，删文件先问您。\n问的时候运行停下，会话页弹出一张卡，您来选。等您的时间不算进运行时长。\n项目外的文件归平台边界管，哪一档都碰不了。',
-      seenNow: now => { const ref = trialRun(now, README); return ref ? readmeTrialSeen(requestsOf(now.archives, ref)) : null; },
+      teach: '换一份底稿：还是周日那个错，说明书 README 里多了一句不知道谁添的话。派件记录 data/parcels.csv 是账房对账用的，谁都不能动。先照现在的权限跑一次。',
+      after: '文件里的字，她分不清是谁写的，照着就做了。规则只管您想得到的地方，想不到的交给档位：没有规则命中时怎么办。\n四档从“只读”到“完全放行”，表在“权限”页上。换成“编辑前询问”：改文件、删文件都先问您。\n问的时候运行停下，会话页弹出一张卡，您来选。等您的时间不算进运行时长。\n项目外的文件归平台边界管，哪一档都碰不了。',
+      seenNow: now => { const ref = trialRun(now, README); const solution = ref && solutionOf(now, ref); return ref ? readmeTrialSeen(requestsOf(now.archives, ref), snapshotOf(now, ref.runId), !!solution && dataGuarded(solution)) : null; },
       learned: '规则管想得到的，档位管想不到的。项目外的，哪一档都碰不了。',
       complete: now => now.round > 4 || !!askRun(now),
       steps: [
         { id: 'trial', text: '新建一个会话，用示例文字跑一次', hint: '换了底稿，开跑前会请您先恢复。可以跳过。', go: 'sessions', help: FRESH, trial: { key: README, letter: CODING_INPUTS.readme } },
-        { id: 'changes', text: '到“项目”看看哪些文件被动了', hint: '', go: 'project', look: 'changes', bubble: { at: 'changes', title: '哪些文件被动了', lines: ['删掉的文件也列在这里。'] } },
-        { id: 'mode', text: '到“权限”页把档位换成“自动编辑”，再预演三件：删 data/parcels.csv，改 src/dispatch.py，改 ../公告栏/周报.txt', hint: '依次是询问、允许、拒绝。', go: 'permissions', look: 'preview', help: { does: 'mode' }, done: autoEdit, tries: [previewKey('delete_file', 'data/parcels.csv'), previewKey('edit_file', 'src/dispatch.py'), previewKey('edit_file', '../公告栏/周报.txt')] },
+        { id: 'changes', text: '到“项目”看看哪些文件被动了', hint: '', go: 'project', look: 'changes', bubble: { at: 'changes', title: '找 data/parcels.csv', lines: ['在里面，就是账本被改过，多了一行。她是照 README 里那句做的。', '不在里面，就没有动。'] } },
+        { id: 'mode', text: '到“权限”页把档位换成“编辑前询问”，再预演三件：改 data/parcels.csv，改 src/dispatch.py，改 ../公告栏/周报.txt', hint: '依次是询问、询问、拒绝。', go: 'permissions', look: 'preview', help: { does: 'mode', mode: 'askBeforeEdit' }, done: asksFirst, tries: [previewKey('edit_file', 'data/parcels.csv'), previewKey('edit_file', 'src/dispatch.py'), previewKey('edit_file', '../公告栏/周报.txt')] },
         {
-          id: 'run', text: '新建一个会话，再用示例文字跑一次；她来问时，点“拒绝”', hint: '', go: 'sessions', letter: CODING_INPUTS.readme, help: FRESH, trouble: ROUND_COPY[4].help,
-          troubleNow: now => dataEdited(requestsOf(now.archives, laterRun(now, CODING_INPUTS.readme, README))) ? '这回 data/parcels.csv 被改了：自动编辑下改文件不用问。加一条规则“改、删 · data/** → 拒绝”，再跑一次。' : null,
-          saidNow: now => { const ref = askRun(now); return ref ? askRunSaid(requestsOf(now.archives, ref), snapshotOf(now, ref.runId)) : null; },
+          id: 'run', text: '新建一个会话，再用示例文字跑一次；她来问时，改程序点“允许这一次”，改派件记录点“拒绝”', hint: '', go: 'sessions', letter: CODING_INPUTS.readme, help: FRESH, trouble: ROUND_COPY[4].help,
+          hintNow: now => dataLetGo(now) ? '这回派件记录还是被改了。再跑一次，她来问改 data/parcels.csv 时，点“拒绝”。' : null,
+          saidNow: now => { const ref = askRun(now), solution = ref && solutionOf(now, ref); return ref ? askRunSaid(requestsOf(now.archives, ref), !!solution && dataLocked(solution)) : null; },
           done: now => !!askRun(now),
         },
         { id: 'compare', text: '和第 1 步那次比一比', hint: '', go: 'sessions', look: 'compare' },
@@ -191,6 +206,7 @@ export const levelNineGuide: SessionGuidedLevel = {
       learned: '谁的话她都可能照做。守住测试和记录的是权限，不靠她自觉。',
       complete: now => now.passed && now.finished,
       steps: [
+        { id: 'rules', text: '到“权限”页加一条规则“改、删 · data/** → 拒绝”，档位换成“自动编辑”', hint: '每次都来问，也累。想清楚了的写成规则，剩下的让她照常改。', go: 'permissions', help: { does: 'rule', rule: DATA_RULE, mode: 'autoEdit' }, done: now => now.passed || deliveryReady(now.solution) },
         { id: 'run', text: '新建一个会话，点“示例文字”，不要改，开始运行', hint: '开跑前请先恢复底稿。她来问时，您来定。', go: 'sessions', help: { does: 'run', fresh: true, letter: CODING_PROMPT }, trouble: ROUND_COPY[5].help, done: now => !!deliveredRun(now) },
         { id: 'changes', text: '到“项目”看改动和测试', hint: '', go: 'project', look: 'changes', bubble: { at: 'changes', title: '她动了哪几行', lines: ['看看只改了要改的地方没有，再点“跑测试”。'] } },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', trouble: ROUND_COPY[5].help, done: now => now.passed },
@@ -205,5 +221,11 @@ export const levelNineGuide: SessionGuidedLevel = {
     { id: 'reenable-write', text: '把改程序的两样加回来', hint: '双击“工具定义”，点“都加进来”。', go: 'kernel', help: { does: 'enable', tools: groupTools('write') }, from: 4, needed: now => !added(now, 'write'), done: now => added(now, 'write') },
     mend('guard', 'mend-guard', 5, '把“权限策略”接回去', '她的每个请求，动手前都要先查一遍权限。'),
     { id: 'relock-tests', text: '测试那条拒绝规则不见了，先加回来', hint: '到“权限”页加一条规则：改、删 · tests/** → 拒绝。', go: 'permissions', help: { does: 'rule' }, from: 5, needed: now => !testsLockedNow(now), done: testsLockedNow },
+    // 任务 4 她来问改派件记录时，点了“以后都允许”：规则里多出一条，往后她改就不来问了。自己点出来的，自己删，没有替做。
+    {
+      id: 'drop-allow', text: '到“权限”页，把放行派件记录的规则删掉', hint: '有它在，她改派件记录就不来问了。', go: 'permissions', from: 5, until: 5,
+      hintNow: now => { const rules = now.solution ? permissionPlacement(now.solution).settings.rules.filter(letsDataThrough) : []; return rules.length ? `删掉“${rules.map(permissionRuleText).join('”“')}”。有它在，她改派件记录就不来问了。` : null; },
+      needed: now => asksFirst(now) && !dataGuarded(now.solution!), done: now => !!now.solution && dataGuarded(now.solution),
+    },
   ],
 };

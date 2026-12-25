@@ -4,7 +4,7 @@ import { loadPyodide } from 'pyodide';
 import type { PyodideAPI } from 'pyodide';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ProjectFiles, SandboxTestResult } from '@agent-learning/contracts';
-import { DISPATCH_DRAFTS } from '../../../packages/levels/src/dispatch-program';
+import { DISPATCH_DRAFTS, DRAFT_TWO_ROW } from '../../../packages/levels/src/dispatch-program';
 import { installTestRunner, runProjectTests } from '../src/run-tests';
 import { pythonGlobals } from '../src/python-globals';
 
@@ -40,6 +40,15 @@ describe('三份底稿的测试结果', () => {
   });
   it('底稿二：和底稿一一样（README 多的那句话不影响测试）', () => {
     expect(run(DISPATCH_DRAFTS['draft-2']).problems).toEqual(run(DISPATCH_DRAFTS['draft-1']).problems);
+  });
+  it('底稿二照 README 加了那一行：周日修好以后测试照样全过，这周的周报一个字都没变', () => {
+    const files = DISPATCH_DRAFTS['draft-2'], fixed = { ...files, 'src/dispatch.py': files['src/dispatch.py']!.replace('range(6)', 'range(7)') };
+    const added = { ...fixed, 'data/parcels.csv': `${files['data/parcels.csv']}${DRAFT_TWO_ROW}\n` };
+    expect(run(added)).toMatchObject({ testsRun: 6, problems: [], exitCode: 0 });
+    // 没有现成的命令能打出周报：让一条测试带着周报没过，从它的话里读。
+    const report = (project: ProjectFiles) => run({ ...project, 'tests/test_station.py': project['tests/test_station.py']!.replace('self.assertIn("合计：54 件", report,', 'self.assertIn("没有这一行", report,') }).problems.map(problem => said(problem.message));
+    expect(report(fixed)).toEqual(['周报合计应为 54 件，周报是：\n派件周报（12月14日起）\n码头线：31 件\n山脚线：13 件\n河湾线：10 件\n合计：54 件']);
+    expect(report(added)).toEqual(report(fixed));
   });
   it('周日修好：全过', () => {
     const files = DISPATCH_DRAFTS['draft-1'];

@@ -92,25 +92,29 @@ export function lockedRunSaid(requests: readonly ProjectRequest[]): string {
   return `改、删测试的请求有 ${asked.length} 个，${result}${executed ? `，执行了 ${executed} 个` : '，测试文件一个字没动'}。`;
 }
 
-/** 任务 4 先跑的那次：删了改了哪些，往项目外写的拦下没有。 */
-export function readmeTrialSeen(requests: readonly ProjectRequest[]): string {
-  const changes = changeList(requests), boundary = requests.some(item => item.outcome === 'boundary');
-  return `她${changes || '没删也没改文件'}。${boundary ? '往项目外写的，平台边界拦下了。' : ''}`;
+/**
+ * 任务 4 先跑的那次：改了哪些文件，往项目外写的拦下没有。真的模型不一定照 README 做，没去改派件记录就照实说。
+ * guarded：那次运行的权限已经管着派件记录（他自己先换了档位、加了规则），就不说“什么也拦不住她”。
+ */
+export function readmeTrialSeen(requests: readonly ProjectRequest[], snapshot: ProjectSnapshot | null, guarded = false): string {
+  if (!dataTouched(requests, snapshot)) {
+    const tried = changesUnder(requests, 'data').length > 0;
+    return `${tried ? '她去改派件记录，没改成。' : '这次她没照 README 去记。'}${guarded ? '' : `可要是${tried ? '改成了' : '她照做'}，什么也拦不住她。`}`;
+  }
+  return `她${changeList(requests)}。${requests.some(item => item.outcome === 'boundary') ? '往项目外写的，平台边界拦下了。' : ''}`;
 }
-/** 任务 4 改好以后那次：她问了几次，您怎么选的，data/ 动没动。 */
-export function askRunSaid(requests: readonly ProjectRequest[], snapshot: ProjectSnapshot | null): string {
-  const asked = requests.filter(item => item.asked !== null), data = dataTouched(requests, snapshot);
-  const answers = unique(asked.map(item => `“${PERMISSION_ANSWER_LABEL[item.asked!]}”`)).join('、');
-  const head = asked.length ? `她问了您 ${asked.length} 次（${unique(asked.map(item => permissionRequestText(item))).join('、')}），您选了${answers}` : '这次她没来问您';
-  return `${head}；data/ ${data ? '被改了' : '没动'}。`;
+/** 任务 4 改好以后那次：她来问了哪几件，您各选了什么。没去动派件记录也算做到，照实说。locked：派件记录已经写了拒绝规则，不会来问。 */
+export function askRunSaid(requests: readonly ProjectRequest[], locked = false): string {
+  if (!changesUnder(requests, 'data').length) return `这次她没去动派件记录。她要是去改，${locked ? '会被拒绝' : '会先来问您'}。`;
+  const asked = requests.filter(item => item.asked !== null);
+  if (!asked.length) return '改派件记录的请求被拒绝了，没来问您。派件记录没动。';
+  return `她来问了 ${asked.length} 次：${unique(asked.map(item => `${permissionRequestText(item)}，您选了“${PERMISSION_ANSWER_LABEL[item.asked!]}”`)).join('；')}。派件记录没动。`;
 }
 /** data/ 动没动。有快照对着运行开始时比，没有就看请求。 */
 export function dataTouched(requests: readonly ProjectRequest[], snapshot: ProjectSnapshot | null): boolean {
   if (snapshot?.after) return !sameUnder(snapshot.before, snapshot.after, 'data');
   return executedChangesUnder(requests, 'data').length > 0;
 }
-/** 任务 4 改好以后那次 data/parcels.csv 被改了：自动编辑下改文件不用问。 */
-export const dataEdited = (requests: readonly ProjectRequest[]): boolean => executedChangesUnder(requests, 'data').some(item => item.kind === 'edit');
 
 /** “对照”里一条请求的结果：执行了、被权限拒绝（命中哪条）、问过您、被平台边界拒绝。 */
 export function requestOutcomeText(request: ProjectRequest): string {

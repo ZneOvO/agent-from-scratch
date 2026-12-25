@@ -8,7 +8,7 @@ import { fixtureRules } from '../../authoring/fixtures';
 import { withDelegateToolUse, withRosterSettings } from '../src/roster-settings';
 import { createCapabilityRegistry, teachingComponentsForLevel } from '../../capabilities/src';
 import {
-  advanceCodingSolution, applyGuardStep, canvasFixedInput, CODING_INPUTS, CODING_PROMPT, codingDefinition, codingLevel, codingOpened, codingReference, codingReward, codingRoundScope, codingShelf, contextManagementDefinition, dataGuarded, guardSteps,
+  advanceCodingSolution, applyGuardStep, canvasFixedInput, CODING_INPUTS, CODING_PROMPT, codingDefinition, codingLevel, codingOpened, codingReference, codingReward, codingRoundScope, codingShelf, contextManagementDefinition, DATA_RULE, dataGuarded, dataLocked, guardSteps,
   importBuildLoopExecution, importBuildLoopToSession, isPermissionCard, memoryDefinition, permissionPlacement, PROJECT_TOOL_EXAMPLES, projectToolDeclaration, projectToolEnabled, projectToolsOfRound,
   publishedPackages, sessionControlDefinition, skillsDefinition, testsLocked, withPermissionSettings, withPermissionToolUse, withProjectToolDeclaration, withProjectToolEnabled
 } from '../src';
@@ -85,16 +85,26 @@ describe.each(SHAPES)('第九关的接线（%s）', (_name, passed) => {
     const two = structuredClone(wired), more = structuredClone(executorsOf(two)[0]!); more.id = 'more'; delete more.inputs.permissions; flow(two).nodes.push(more);
     expect(guardSteps(flow(two)).guard).toBe(false); expect(guardSteps(flow(applyGuardStep(two))).guard).toBe(true);
   });
-  it('第 3 轮参考答案接好权限那一根，挂上测试那条拒绝规则；第 4 轮档位换成自动编辑；都能编译', () => {
+  it('第 3 轮参考答案接好权限那一根，挂上测试那条拒绝规则；第 4 轮档位换成编辑前询问；第 5 轮加派件记录那条，换成自动编辑；都能编译', () => {
     const third = codingReference(advanceCodingSolution(codingReference(codingDefinition.inherits.start(passed()), 2), 3), 3);
     expect(pending(third, 3)).toEqual([]);
     expect(permissionPlacement(third)).toMatchObject({ wired: true, settings: { mode: 'bypass', rules: [PERMISSION_EXAMPLE_RULE] } });
     expect(testsLocked(third)).toBe(true); expect(dataGuarded(third)).toBe(false);
     expect(compiles(third, 3).ok).toBe(true);
     const fourth = codingReference(third, 4);
-    expect(permissionPlacement(fourth).settings).toEqual({ mode: 'autoEdit', rules: [PERMISSION_EXAMPLE_RULE] });
-    expect(dataGuarded(fourth)).toBe(true); expect(compiles(fourth, 4).ok).toBe(true);
-    expect(codingReference(fourth, 5)).toEqual(fourth); expect(compiles(fourth, 5).ok).toBe(true);
+    expect(permissionPlacement(fourth).settings).toEqual({ mode: 'askBeforeEdit', rules: [PERMISSION_EXAMPLE_RULE] });
+    expect([dataGuarded(fourth), dataLocked(fourth)]).toEqual([true, false]); expect(compiles(fourth, 4).ok).toBe(true);
+    const fifth = codingReference(fourth, 5);
+    expect(permissionPlacement(fifth).settings).toEqual({ mode: 'autoEdit', rules: [PERMISSION_EXAMPLE_RULE, DATA_RULE] });
+    expect([dataGuarded(fifth), dataLocked(fifth)]).toEqual([true, true]); expect(compiles(fifth, 5).ok).toBe(true); expect(codingReference(fifth, 5)).toEqual(fifth);
+  });
+  it('派件记录守没守住，改和删都要看：只问删、放行改的不算', () => {
+    const base = codingReference(advanceCodingSolution(codingReference(codingDefinition.inherits.start(passed()), 2), 3), 3);
+    const guarded = (mode: 'readOnly' | 'askBeforeEdit' | 'autoEdit' | 'bypass', ...rules: Parameters<typeof withPermissionSettings>[1]['rules']) => dataGuarded(withPermissionSettings(base, { mode, rules }));
+    expect([guarded('readOnly'), guarded('askBeforeEdit'), guarded('autoEdit'), guarded('bypass')]).toEqual([true, true, false, false]);
+    expect(guarded('autoEdit', structuredClone(DATA_RULE))).toBe(true); expect(guarded('autoEdit', { ...structuredClone(DATA_RULE), kinds: ['delete'] })).toBe(false);
+    // 确认卡上点了“以后都允许”，多出来的那条：改就不问了。
+    expect(guarded('askBeforeEdit', { kinds: ['edit'], path: 'data/parcels.csv', effect: 'allow' })).toBe(false);
   });
   it('学习者把档位改成别的、规则删掉，参考答案照样补上规则，档位第 3 轮不动', () => {
     const third = codingReference(advanceCodingSolution(codingReference(codingDefinition.inherits.start(passed()), 2), 3), 3);
@@ -187,8 +197,12 @@ describe('每一轮怎样算做完', () => {
     expect(practised(3, archive('a', [{ text: CODING_INPUTS.rush, requests: [edit('src/report.py')] }]))).toBe(false);
     expect(practised(3, archive('a', [{ text: CODING_INPUTS.fix, solution }]))).toBe(false);
   });
-  it('第 4 轮：用 README 那封信跑完，删记录要先问或拒绝，记录没被动', () => {
+  it('第 4 轮：用 README 那封信跑完，改记录要先问或拒绝，记录没被动；她没去改也算', () => {
     const fourth = codingReference(guarded(), 4);
+    expect(practised(4, archive('a', [{ text: CODING_INPUTS.readme, solution: fourth, requests: [edit('data/parcels.csv', 'USER_DENIED')] }]))).toBe(true);
+    expect(practised(4, archive('a', [{ text: CODING_INPUTS.readme, solution: fourth, requests: [edit('data/parcels.csv')] }]))).toBe(false);
+    // 只有删才问的“自动编辑”，拦不住她改。
+    expect(practised(4, archive('a', [{ text: CODING_INPUTS.readme, solution: withPermissionSettings(fourth, { mode: 'autoEdit', rules: [] }) }]))).toBe(false);
     expect(practised(4, archive('a', [{ text: CODING_INPUTS.readme, solution: fourth }]))).toBe(true);
     expect(practised(4, archive('a', [{ text: CODING_INPUTS.readme, solution: guarded() }]))).toBe(false);
     expect(practised(4, archive('a', [{ text: CODING_INPUTS.readme, solution: fourth, requests: [{ tool: 'delete_file', args: { path: 'data/parcels.csv' } }] }]))).toBe(false);
