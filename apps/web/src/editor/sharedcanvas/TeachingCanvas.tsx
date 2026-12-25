@@ -528,10 +528,17 @@ function CanvasInner(given: TeachingCanvasProps) {
   collectModule: nodeIds => collectAction(nodeIds),
   releaseModule(module) { if (!suspendedRef.current && !lockedRef.current) releaseAction(module); },
   }));
-  /** 撤销、重做。进去看过了还是看过了，不跟着退。 */
+  /** 撤销、重做。进去看过了还是看过了，头一次进去替他摆好的也还摆着，都不跟着退。 */
   const travel = (way: 'undo' | 'redo') => {
-    const now = value.current, peeked = new Set(now.editorState.groups?.flatMap(group => group.module && group.opened ? [group.id] : [])), next = history.current[way](outerOf(now)), groups = next.editorState.groups;
-    emit(within(groups?.some(group => group.module && !group.opened && peeked.has(group.id)) ? { ...next, editorState: { ...next.editorState, groups: groups.map(group => group.module && peeked.has(group.id) ? { ...group, opened: true } : group) } } : next), way, true, false);
+    const now = value.current, all = placed(now.graph, now.editorState.positions); let next = history.current[way](outerOf(now));
+    for (const { module, nodeIds, collapsed } of now.editorState.groups?.filter(group => group.module && group.opened) ?? []) {
+      const before = next, { groups = [], positions } = before.editorState, had = groups.find(group => group.module === module && !group.opened);
+      if (!module || !had) continue;
+      const kept = had.nodeIds.filter(id => nodeIds.includes(id) && all[id]);
+      next = { ...before, editorState: { ...before.editorState, groups: groups.map(group => group === had ? { ...group, opened: true, collapsed } : group), positions: { ...positions, ...Object.fromEntries(kept.map(id => [id, all[id]!])) } } };
+      next = keepCardStill(before, next, module).value;
+    }
+    emit(within(next), way, true, false);
   };
   const beginGesture = () => { const now = outerOf(value.current); history.current.end(now); history.current.begin(now); };
   const endGesture = () => history.current.end(outerOf(value.current));
@@ -831,7 +838,8 @@ function CanvasInner(given: TeachingCanvasProps) {
     if (suspendedRef.current) return;
     // 模块不在原地展开：打开是进到里面，收起是回到上一层。
     const module = groupsNow().find(group => group.id === id)?.module;
-    if (module) { if (open) show(module); else if (room.current.module === module) show(null); return; }
+    // 人在里面时刷新过，回来就在外面了，那一组还记着开着：收起就是把它记成收着。
+    if (module) { if (open) show(module); else if (room.current.module === module) show(null); else layout({ groups: setCollapsed(groupsNow(), id, true) }, 'group-close'); return; }
     autoOpened.current.delete(id);
     if (open) {
       const { editor, moved } = reveal([id], (groups, item) => setCollapsed(groups, item, false)), members = groupsNow().find(group => group.id === id)?.nodeIds ?? [];
@@ -1177,19 +1185,17 @@ function CanvasInner(given: TeachingCanvasProps) {
     if (from === module) { if (nodeId) center(nodeId, select); return; }
     clearWire();
     let doc = outerOf(value.current);
-    const { groups } = doc.editorState, seen = groups?.some(group => group.module === from && !(group.opened && group.collapsed)) ? groups.map(group => group.module === from ? { ...group, opened: true, collapsed: true } : group) : groups;
+    // 进去的那个记成开着、看过，出来的那个记成收着。进去就记：人还在里面就刷新、就换关，下回也不再替他重摆。
+    const { groups } = doc.editorState, fresh = !groups?.find(group => group.module === module)?.opened, marked = (group: EditorGroup): EditorGroup => !group.module || group.module !== from && group.module !== module || group.opened && group.collapsed === (group.module === from) ? group : { ...group, opened: true, collapsed: group.module === from };
+    const seen = groups?.some(group => marked(group) !== group) ? groups.map(marked) : groups;
     const nothing = <T,>(list: T[]) => list.length ? [] : list;
     doc = { ...doc, editorState: { ...doc.editorState, ...(seen ? { groups: seen } : {}), selectedNodeIds: nothing(doc.editorState.selectedNodeIds), selectedEdgeIds: nothing(doc.editorState.selectedEdgeIds) } };
     if (from === null) outerCare.current = { touched: viewTouched.current, auto: autoView.current, full: openedFull.current };
     room.current = module ? { module, view: doc.editorState.viewport, blocks: null, wires: [] } : OUTSIDE; redraw(count => count + 1);
     if (module) {
-      let view = viewOf(doc);
-      // 头一次进去：里面几样还是照外面摆的，散着或者叠着，先替他排整齐。本来就摆得好的不动。
-      if (!seen?.find(group => group.module === module)?.opened) {
-        const { scene: rough } = sceneOf(doc, view.zoom), boxes = canvasBounds(rough.graph, rough.positions, rough.projection), tidy = tidied(doc, module);
-        if (tidy.view.zoom > view.zoom * 1.12 || boxes.some((a, i) => boxes.some((b, j) => j > i && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height))) { doc = tidy.next; view = tidy.view; }
-      }
-      doc = { ...doc, editorState: { ...doc.editorState, viewport: view } };
+      // 头一次进去：里面几样还是照外面摆的，散着或者叠着，先替他排整齐，和点一下“整理”一样。以后再进来，照他摆的。
+      const { next, view } = fresh ? tidied(doc, module) : { next: doc, view: viewOf(doc) };
+      doc = { ...next, editorState: { ...next.editorState, viewport: view } };
       viewTouched.current = false; autoView.current = view; openedFull.current = true;
     }
     emit(doc, 'module-view', false, false); refresh();
@@ -1197,10 +1203,18 @@ function CanvasInner(given: TeachingCanvasProps) {
     if (nodeId) center(nodeId, select);
     else setFeedback({ text: module ? `进到“${MODULES[module].name}”里面了。左边是输入，右边是输出。` : '回到上一层了。', repair: false });
   };
-  /** 把这一层里的一张挪到中间。收在卡片里的，停在它所在的那张卡片上；选中就选中整组。 */
+  /** 照这个视野，这一层看得全不全：左右、左上角那一行底下、工具条上面，一点都没盖住。 */
+  const showsAll = (view: CanvasViewport) => {
+    const boxes = boxesOf(sceneOf(value.current, view.zoom).display), { width, height } = surfaceSize;
+    return boxes.every(box => box.x * view.zoom + view.x >= -1 && (box.x + box.width) * view.zoom + view.x <= width + 1 && box.y * view.zoom + view.y >= headroom(room.current.module) - 1 && (box.y + box.height) * view.zoom + view.y <= height - FIT_INSET.bottom + 1);
+  };
+  /** 去看这一层里的一张。在模块里面，一屏放得下就整个放进来，两边的输入块、输出块都露着；放不下，和在外面一样，把它挪到中间。
+   * 收在卡片里的，停在它所在的那张卡片上；选中就选中整组。 */
   const center = (id: string, select: boolean) => {
-    const now = displayRef.current, { zoom } = value.current.editorState.viewport, card = shownAs(id) ?? id, view = neighborhoodView(card, now.graph, routeCanvas(now.graph, now.editor, now.projection), zoom, surfaceSize.width, surfaceSize.height);
+    const now = displayRef.current, { viewport: old } = value.current.editorState, card = shownAs(id) ?? id, whole = room.current.module ? showsAll(old) ? old : [viewOf(value.current)].find(showsAll) : undefined;
+    const view = whole ?? neighborhoodView(card, now.graph, routeCanvas(now.graph, now.editor, now.projection), old.zoom, surfaceSize.width, surfaceSize.height);
     if (!view) return;
+    if (whole) { viewTouched.current = false; autoView.current = whole; }
     layout({ viewport: view, ...(select ? { selectedNodeIds: [...membersOf(card)], selectedEdgeIds: [] } : {}) }, 'locate');
     void flow.setViewport(view);
   };
