@@ -1,12 +1,15 @@
-// 第五关“两位客人同时来”的六个任务。文字照抄 docs/plans/learner-experience/session-canvas-spec.md 附录一，要改先改那里。
+// 第五关“两位客人同时来”的六个任务。文字照 docs/plans/learner-experience/session-canvas-spec.md 附录一；
+// 和模块有关的几步照 modules-tasks.md 第五节“第五关”，两份不一样的以它为准。
 // 任务 1–5 对着后端第 1–5 轮，判定不改；任务 6 “交付小测”由页面判断：评测通过、收好信。
 // 任务 2–5 的第一步先在 A 上照现在的样子跑一次（trial），任务 3、4 的“对照”拿它和接好以后的一次并排放。
 // 接线的步骤只说要做到什么，不说谁接到谁；接出效果就打勾，用的是哪一张卡不管（../wiring-help.ts）。
+// “上下文组装”“工具执行”带进来时一定收着，不能拆开，提示只说进到哪个模块里。回信那条路在外面接；提前收了“答复处理”的，换成叫他进去（early）。
 // help 是演示里“帮我做这一步”替做什么；接线和先跑的那一次不用写，照步骤推断（../help.ts）。
 import type { SessionArchive } from '@agent-learning/contracts';
 import type { SessionGuidedLevel, SessionGuideNow, SessionGuideStep } from '../guide';
-import { lastRun, practisedByAll, practisedIn, sessionOfTopic, trialRun, wiredWell } from '../guide';
+import { lastRun, moduleStep, practisedByAll, practisedIn, sessionOfTopic, trialRun, wiredWell } from '../guide';
 import type { SessionConnect } from '../wiring-help';
+import { moduleGroup } from '../../../editor/groups';
 import type { SessionStep } from '../../../../../../packages/levels/src/session-roles';
 
 const A = 'mailing', B = 'timetable';
@@ -20,13 +23,29 @@ const trial = (key: string, text: string, hint: string): SessionGuideStep => ({ 
 /** 对照：A 上先跑的那次，和 A 用这一轮的接法跑完的最近一次。 */
 const onA = (round: number, key: string, before: string) => ({ before, after: '接好以后', runs: (now: SessionGuideNow) => ({ before: trialRun(now, key), after: lastRun(now, (archive: SessionArchive) => archive.session.agentSessionId === a(now)?.session.agentSessionId && practisedIn(now, round, archive)) }) });
 
-/** 接线的一步。 */
-const wire = (step: SessionStep, text: string, hint: string, trouble: string): SessionGuideStep => ({ id: `wire-${step}`, text, hint, go: 'kernel', connect: step, trouble });
-/** 前面做好的又断了，插在当前任务前面的一步。 */
-const mend = (connect: SessionConnect, from: number, text: string, hint: string): SessionGuidedLevel['repairs'][number] => ({ id: `mend-${from}`, from, text, hint, go: 'kernel', connect, needed: now => !wiredWell(now, connect) });
-const HANDED = '聊天记录是交给“消息组装”的。';
-/** 消息组装收在哪个组里：收着的组才说，照他起的名字。没合过组、展开着的，是 null。 */
-const foldedMessages = (now: SessionGuideNow) => { const id = now.solution?.agents[0]!.flow.nodes.find(node => node.kind === 'messages.build')?.id; return id ? now.groups?.find(group => group.collapsed && group.nodeIds.includes(id))?.name ?? null : null; };
+/** 回信以后的几样收成“答复处理”没有。 */
+const answered = (now: SessionGuideNow) => !!moduleGroup(now.groups ?? [], 'answer');
+/** 接线的一步。trouble 能照现在接到哪了说。 */
+const wire = (step: SessionStep, text: string, hint: string, trouble: string | ((now: SessionGuideNow) => string)): SessionGuideStep => ({ id: `wire-${step}`, text, hint, go: 'kernel', connect: step, ...typeof trouble === 'string' ? { trouble } : { troubleNow: trouble } });
+/** 回信那条路上的一步：平时在外面接；提前收了“答复处理”，就在它里面，提示和“卡住了”换成这两句。 */
+const early = (step: SessionGuideStep, hint: string, trouble: string): SessionGuideStep => ({ ...step, hintNow: now => answered(now) ? hint : null, troubleNow: now => answered(now) ? trouble : null });
+/** “记进登记簿”第一次里外各接一段：接到哪了，“卡住了”就说还差的那一样。取资料那条路上的“保存会话”，是从“工具执行”里走到的那张。 */
+function savingTrouble({ solution, groups }: SessionGuideNow): string {
+  const flow = solution?.agents[0]?.flow, inside = moduleGroup(groups ?? [], 'tools')?.nodeIds ?? [], fromOutside = '它要记的“原始响应”，外面接到模块上，里面再接给它。';
+  const save = flow?.nodes.find(node => node.kind === 'session.save' && flow.edges.some(edge => edge.to === node.id && inside.includes(edge.from)));
+  if (!save) return `里面那张“更新本轮上下文”做完，现在直接去“再转一圈”。拿一张“保存会话”，让它先经过这张。${fromOutside}`;
+  if (!inside.includes(save.id)) return '“保存会话”拿在了外面。取回来的资料在“工具执行”里面，外面拿不到：先把它收进去，再进去接。';
+  if (!save.inputs.response) return fromOutside;
+  return save.inputs.results ? '记好了，还要去“再转一圈”。' : '取回来的资料也要记：Tool Use 的“工具结果”，在里面接给它。';
+}
+
+/** 前面做好的又断了，插在当前任务前面的一步。both 是两条路上都有的：说清一处在里面，一处在哪。 */
+const mend = (connect: SessionConnect, from: number, text: string, hint: string, both = false): SessionGuidedLevel['repairs'][number] => ({ id: `mend-${from}`, from, text, hint, go: 'kernel', connect, needed: now => !wiredWell(now, connect),
+  ...both ? { hintNow: (now: SessionGuideNow) => `${hint}前一处在“工具执行”里，后一处在${answered(now) ? '“答复处理”里' : '外面'}。` } : {} });
+/** 收成“答复处理”：必须收，没收进不了下一个任务。别的都做完了，就说清只差它。撤销了就退回没做，所以只看现在收着没有。 */
+const COLLECTING = '存下、看补充、看排队的，都是她说完以后的事。它叫“答复处理”。';
+const collecting: SessionGuideStep = { id: 'collect-answer', text: '把回信以后的几样收成一个模块', hint: COLLECTING, trouble: '画布上圈着的几样，按住 Shift 一张一张点。都点上了，再点底下的“收成模块”。',
+  ...moduleStep({ does: 'collect', module: 'answer' }), done: answered, hintNow: now => practisedByAll(now, 5) ? `两位客人的都办好了，只差这一步，收好才能进下一个任务。${COLLECTING}` : null };
 
 export const levelFiveGuide: SessionGuidedLevel = {
   levelId: 'session-control',
@@ -60,8 +79,8 @@ export const levelFiveGuide: SessionGuidedLevel = {
       learned: '不保存，运行一结束回答就没了；保存会话把问题、读网页和回答记进登记簿。',
       steps: [
         trial('save', '先在 A 上跑一次，看看登记簿里留下什么', '存好的那条直接跑就行。'),
-        wire('save-tool', '资料取回来，先记一笔，再转下一圈', '她说的话和取回来的资料，都要记。', '资料加进本轮新增上下文以后，现在是直接转回循环历史的。拿一张“保存会话”，让它先经过这张，再回去。'),
-        wire('save-answer', '回信寄出去之前，也记一笔', '', '“无请求”现在是直接寄出去的。再拿一张“保存会话”，先经过它，再寄。'),
+        wire('save-tool', '资料取回来，先记一笔，再转下一圈', '进到“工具执行”里改。她说的话和取回来的资料，都要记。她说的话在外面，要从模块的输入递进来。', savingTrouble),
+        wire('save-answer', '回信寄出去之前，也记一笔', '这条路在外面接。', '“无请求”现在是直接寄出去的。再拿一张“保存会话”，先经过它，再寄。'),
         ranOn(2, 'A', 'run-a', '再在 A 上跑一次，看看登记簿', ''),
         ranOn(2, 'B', 'run-b', 'B 也跑一次', ''),
       ],
@@ -74,7 +93,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
       learned: '会话里存着，模型不会自己看；载入会话每次开头把它递过去，才接得上。',
       steps: [
         trial('load', '先在 A 上跑一次，看看她收到了什么', '跑完点对话底下的“看每次递给她什么”。'),
-        { ...wire('load', '把登记簿里的对话递给她', '和第二关递聊天记录是同一个地方。', HANDED), troubleNow: now => { const name = foldedMessages(now); return name ? `${HANDED}它收在“${name}”里，卡片上那个“历史消息”就是。` : null; } },
+        wire('load', '把登记簿里的对话递给她', '进到“上下文组装”里改。和第二关递聊天记录是同一个地方。', '聊天记录是交给“消息组装”的。它收在“上下文组装”里面，接它的“历史消息”。'),
         ranOn(3, 'A', 'run-a', '再在 A 上跑一次，和刚才比一比', '点“对照”看。'),
         ranOn(3, 'B', 'run-b', 'B 也跑一次', ''),
       ],
@@ -87,8 +106,9 @@ export const levelFiveGuide: SessionGuidedLevel = {
       learned: '没人读补充，客人中途说的话就落空；读取补充在每段话说完时看一眼，有就带上。',
       steps: [
         trial('supplement', '先在 A 上跑一次，运行中发一条补充', '来不及，就先把补充写好，勾上“自动补充”。'),
-        wire('take-tool', '资料记好以后，看看客人有没有补一句', '有就加进本轮新增上下文，再转下一圈。没有就照常转。', '“保存会话”记完，现在是直接转回循环历史的。先经过“读取补充”。它看到的补充，再用一张“更新本轮上下文”加进去。'),
-        wire('take-answer', '回信记好以后，也看一眼', '没有就寄出去。有就先别寄，加进去，再转一圈。', '和上一步一样，再拿一张“读取补充”、一张“更新本轮上下文”。不一样的是“无补充”：回信已经写好了，寄出去。'),
+        wire('take-tool', '资料记好以后，看看客人有没有补一句', '进到“工具执行”里改。有就加进本轮新增上下文，再转下一圈。没有就照常转。', '里面那张“保存会话”记完，先经过“读取补充”。它看到的补充，再用一张“更新本轮上下文”加进去。加完的、没有补充的，都去“再转一圈”。'),
+        early(wire('take-answer', '回信记好以后，也看一眼', '这条路在外面接。没有就寄出去。有就先别寄，加进去，再转一圈。', '和上一步一样，再拿一张“读取补充”、一张“更新本轮上下文”，加完的转回循环历史。不一样的是“无补充”：回信已经写好了，寄出去。'),
+          '进到“答复处理”里改。没有就寄出去。有就先别寄，加进去，再转一圈。', '和上一步一样，再拿一张“读取补充”、一张“更新本轮上下文”，加完的去“再转一圈”。不一样的是“无补充”：回信已经写好了，去“办完”。'),
         { ...ranOn(4, 'A', 'run-a', '再在 A 上跑一次，再补一句', '跑完看对话里有没有您补充的那句。'), trouble: '要在她还没办完的时候发。来不及，就先把补充写好，勾上“自动补充”。' },
         ranOn(4, 'B', 'run-b', 'B 也跑一次', ''),
       ],
@@ -101,7 +121,9 @@ export const levelFiveGuide: SessionGuidedLevel = {
       learned: '没有检查下一任务，做完一件就停；有了它，一件做完自动接下一件。',
       steps: [
         trial('next', '先在 A 上跑一次练习卷，运行中排上自测卷', ''),
-        wire('next', '寄出去之前，看看还有没有在排队的事', '有没有，这一封都照样寄出去。', '先看补充，再看排队的：放在“无补充”那条路上。它要看她最后的回答。'),
+        early(wire('next', '寄出去之前，看看还有没有在排队的事', '有没有，这一封都照样寄出去。', '先看补充，再看排队的：放在“无补充”那条路上。它要看她最后的回答。'),
+          '进到“答复处理”里改。有没有，这一封都照样寄出去。', '先看补充，再看排队的：放在“无补充”那条路上。它要看她最后的回答。有没有排队的，都去“办完”。'),
+        collecting,
         { ...ranOn(5, 'A', 'run-a', '再在 A 上跑一次练习卷，再排一次自测卷', ''), trouble: '要在练习卷还没做完的时候排。来不及，就先把下一件写好，勾上“自动排队”。停止过、出过错的，点它旁边的“开始运行”。' },
         ranOn(5, 'B', 'run-b', 'B 也跑一次', ''),
       ],
@@ -119,11 +141,11 @@ export const levelFiveGuide: SessionGuidedLevel = {
   ],
   repairs: [
     // 带来的那一圈拆断了，或者前面任务要用的卡删了、拆了：先接回去。
-    mend('loop', 2, '把第四关的那一圈接回去', '她说的话、取回来的资料，都要加进本轮新增上下文，再转回循环历史。'),
-    mend(['save-tool', 'save-answer'], 3, '把“保存会话”接回去', '两条路上都要记一笔：资料取回来以后，回信寄出去之前。'),
-    mend('load', 4, '把“载入会话”接回去', '登记簿里的对话，要递到“历史消息”。'),
-    mend(['take-tool', 'take-answer'], 5, '把“读取补充”接回去', '资料记好以后、回信记好以后，都看一眼客人有没有补一句。'),
-    mend('next', 6, '把“检查下一任务”接回去', '没有补充了，寄出去之前看一眼。'),
+    mend('loop', 2, '把第四关的那一圈接回去', '她说的话、取回来的资料，都要加进本轮新增上下文，再转回循环历史。取资料那条路在“工具执行”里。'),
+    mend(['save-tool', 'save-answer'], 3, '把“保存会话”接回去', '两条路上都要记一笔：资料取回来以后，回信寄出去之前。', true),
+    mend('load', 4, '把“载入会话”接回去', '进到“上下文组装”里接。登记簿里的对话，要递到“历史消息”。'),
+    mend(['take-tool', 'take-answer'], 5, '把“读取补充”接回去', '资料记好以后、回信记好以后，都看一眼客人有没有补一句。', true),
+    mend('next', 6, '把“检查下一任务”接回去', '进到“答复处理”里接。没有补充了，寄出去之前看一眼。'),
     { id: 'rebuild-a', from: 2, text: '把会话 A 建回来', hint: '到“会话”点“新建会话”，主题选“A · 寄信”。', go: 'sessions', help: { does: 'create', topic: A }, needed: now => !a(now) },
     { id: 'rebuild-b', from: 2, text: '把会话 B 建回来', hint: '到“会话”点“新建会话”，主题选“B · 线路”。', go: 'sessions', help: { does: 'create', topic: B }, needed: now => !b(now) },
   ],

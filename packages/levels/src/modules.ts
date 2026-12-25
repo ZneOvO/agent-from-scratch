@@ -226,8 +226,8 @@ export function recognise(graph: CanvasGraph, selected: readonly string[], { nam
   const refuse = (text: string, module?: ModuleKind, missing: readonly string[] = [], extra: readonly string[] = []): Recognised => ({ ok: false, ...(module ? { module } : {}), text, missing, extra });
   const kept = (module: ModuleKind) => groups.find(group => group.module === module)?.nodeIds ?? [], holder = (id: string) => MODULE_KINDS.find(module => kept(module).includes(id));
   const shape = (module: ModuleKind) => { const parts = partsIn(roles, module), free = (id: string) => (holder(id) ?? module) === module; return { needed: parts.needed.filter(free), copies: parts.copies.filter(free), all: new Set([...parts.needed, ...parts.loose, ...parts.copies].filter(free).concat(kept(module))) }; };
-  // 选中的在哪个模块里最多，就当他想收哪一个。
-  const guess = MODULE_KINDS.map(module => ({ module, ...shape(module) })).map(item => ({ ...item, hits: ids.filter(id => item.all.has(id)).length })).sort((a, b) => b.hits - a.hits)[0]!;
+  // 还没收着的几张在哪个模块里最多，就当他想收哪一个：把收好的模块整张也选上，不能让它压过正要收的几样。都已经收着的，才看总数。
+  const guess = MODULE_KINDS.map(module => ({ module, ...shape(module) })).map(item => { const inside = ids.filter(id => item.all.has(id)); return { ...item, hits: inside.length, fresh: inside.filter(id => !holder(id)).length }; }).sort((a, b) => b.fresh - a.fresh || b.hits - a.hits)[0]!;
   // 模块已经收着，再添一张也行；别的都要两张起。
   if (ids.length < 2 && !(guess.hits && kept(guess.module).length)) return refuse('按住 Shift 选中做同一件事的几样，再点“收成模块”。');
   const what = (id: string): string => {
@@ -245,17 +245,19 @@ export function recognise(graph: CanvasGraph, selected: readonly string[], { nam
 
   const { module, needed, copies, all } = guess, own = kept(module);
   if (ids.every(id => own.includes(id))) return refuse(`${ids.length > 1 ? '这几样' : quote(title(ids[0]!))}已经在${quote(MODULES[module].name)}里了。`, module);
+  // 别的模块整个选上了：一个模块说一句，里面的几张不一张一张说。
+  const whole = MODULE_KINDS.filter(other => { const inside = kept(other).filter(id => kind.has(id)); return (other !== module || ids.every(holder)) && inside.length > 0 && inside.every(id => ids.includes(id)); }), wholly = (id: string) => whole.some(other => kept(other).includes(id)), spared = whole.map(other => `${quote(MODULES[other].name)}已经是一个模块了，不用选它。`);
   const missing = needed.filter(id => !ids.includes(id) && !own.includes(id)), extra = ids.filter(id => !all.has(id)), lacking = lackingKinds(graph, module, partsIn(roles, module));
   const waits = (id: string) => !holder(id) && roles.get(id) === 'idle' && !!WALKED[module]?.includes(kind.get(id) ?? '');
   if (needed.length === 1 && !lacking.length && !own.length && [...all].every(id => needed.includes(id) || copies.includes(id))) {
     const only = quote(title(needed[0]!)), waiting = extra.filter(waits);
-    return refuse(waiting.length ? `${called(waiting)}还没接到${only}后面，接好线再收。` : ids.some(id => copies.includes(id)) ? `管${JOBS[module]}的，${only}有一张就够，现在不用收。` : `管${JOBS[module]}的现在只有${only}一张，不用收。`, module, [], extra);
+    return refuse(`${waiting.length ? `${called(waiting)}还没接到${only}后面，接好线再收。` : ids.some(id => copies.includes(id)) ? `管${JOBS[module]}的，${only}有一张就够，现在不用收。` : `管${JOBS[module]}的现在只有${only}一张，不用收。`}${spared.join('')}`, module, [], extra);
   }
   const less = [...missing.map(id => ({ kind: kind.get(id)!, id, name: title(id) })), ...lacking.map(name => ({ kind: name, id: undefined, name: component(name) }))];
   // 少的和多的是同一个名字，就是选错了一张：合成一句，说清错的是哪张、要选的是哪张。分两句说，看着是同一张。
   // 写摘要的 LLM Call 接错了地方，先说它：这张没选错，是还没接好。
   const astray = (id: string) => roles.get(id) === 'astray';
-  const wrong = [...ids.filter(astray), ...ids.filter(id => !astray(id))].flatMap(id => {
+  const wrong = [...ids.filter(astray), ...ids.filter(id => !astray(id) && !wholly(id))].flatMap(id => {
     if (astray(id)) {
       const at = module === 'compaction' ? less.findIndex(item => item.kind === 'llm.call') : -1;
       if (at < 0) return [];
@@ -269,11 +271,12 @@ export function recognise(graph: CanvasGraph, selected: readonly string[], { nam
     const which = spare ? '要选的是接了线的那张' : right!.id === undefined && ![...roles.values()].includes('astray') ? `要的那张${does}，画布上还没有，先从组件箱拿` : `要选的是${typeof role === 'object' && PATHS[module] ? `${PATHS[module]}、` : ''}${does}的那张`;
     return [{ id, text: `有一张${quote(title(id))}选错了：它${why}；${which}。` }];
   });
-  const left = extra.filter(id => !wrong.some(item => item.id === id)), held = MODULE_KINDS.map(other => [other, left.filter(id => holder(id) === other)] as const).filter(([, list]) => list.length);
+  const left = extra.filter(id => !wholly(id) && !wrong.some(item => item.id === id)), held = MODULE_KINDS.map(other => [other, left.filter(id => holder(id) === other)] as const).filter(([, list]) => list.length);
   const shares = (id: string) => module === 'context' && roles.get(id) === 'trunk' && PREPARES.includes(kind.get(id) ?? ''), shared = left.filter(id => !holder(id) && shares(id)), away = left.filter(id => !holder(id) && !waits(id) && !shares(id));
   const said = [
     ...wrong.map(item => item.text),
     ...(less.length === 1 ? [`还差${quote(less[0]!.name)}：${whyInside(graph, module, less[0]!.kind, less[0]!.id)}`] : less.length ? [`还差${listed(less.map(item => item.name))}：它们${TOGETHER[module]}。`] : []),
+    ...spared,
     ...held.map(([other, list]) => `${called(list)}已经在${quote(MODULES[other].name)}里了。`),
     ...[unwired(left.filter(waits))].filter(Boolean),
     ...(shared.length ? [`${called(shared)}还接给了别的卡，不只给它备料，留在外面。`] : []),

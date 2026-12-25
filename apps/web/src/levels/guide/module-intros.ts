@@ -34,8 +34,8 @@ export const MODULE_INTROS: Readonly<Record<'context' | 'tools' | 'answer' | 'co
       { port: 'response', text: '模型的答复，要存下来。' },
     ],
     gives: [
-      { port: 'again', text: '您补了话，或者还有排队的，回去再叫一次模型。' },
-      { port: 'done', text: '都办完了，把答复交出去。' },
+      { port: 'again', text: '您补了话，加进去，回去再叫一次模型。' },
+      { port: 'done', text: '没有补充了，把答复交出去。有排队的，等这次办完，再另外跑一次。' },
     ],
   },
   compaction: {
