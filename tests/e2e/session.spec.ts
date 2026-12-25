@@ -27,7 +27,9 @@ test('跟着右边的引导，每个任务都自己接线、运行，A、B 两�
       await fillConnection(page); await button(page, '回到会话').click(); await expect(button(page, '开始运行')).toBeEnabled(); await expect(button(page, '先接上模型')).toHaveCount(0);
     }
     await guide.getByRole('button', { name: '跳过这一步' }).click();
-    await expect.poll(async () => (await draft(page)).editorState.fieldValues.sessionAdvanced).toBe(round); await wireCanvasRound(page, round);
+    await expect.poll(async () => (await draft(page)).editorState.fieldValues.sessionAdvanced).toBe(round); await wireCanvasRound(page, round, 'session-control', round === 5 ? '收成一个模块' : undefined);
+    // 接完“检查下一任务”，引导请他收成“答复处理”。这里跳过，进第六关时替他收好；自己收的见 level-05.spec.ts。
+    if (round === 5) await guide.getByRole('button', { name: '跳过这一步' }).click();
     for (const name of ['A 寄信小测', 'B 线路小测']) {
       await select(page, name);
       if (!await page.getByRole('textbox', { name: '当前任务文本' }).inputValue()) await useExample(page, '当前任务');
