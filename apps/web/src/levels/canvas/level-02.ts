@@ -1,8 +1,8 @@
-// 第二关“组装消息”：先听听她怎么答（导入），再工牌、递聊天记录、按格式写登记单、换一位客人。文字照抄 docs/plans/browser-only/levels-02-04-redesign-spec.md 第三节，要改先改那里。
+// 第二关“组装消息”：先听听她怎么答（导入），再工牌、递聊天记录、按格式写登记单、换一位客人。文字照抄 docs/plans/browser-only/levels-02-04-redesign-spec.md 第三节，要改先改那里；任务 4 收成模块那几句照 docs/plans/learner-experience/modules-tasks.md 第五节。
 // 这里是引导，不是台词：说到机制一律写“模型”；“她”指电话那头的员工。
 import { COMPOSE_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
 import { COMPOSE_FORMAT } from '../../../../../packages/levels/src/compose-messages';
-import { SENT, fed, has, saw, tried, wired } from './guide';
+import { SENT, fed, has, moduleStep, saw, tried, wired } from './guide';
 import { BADGE_LINE } from './handover';
 import type { GuidePort, GuideSituation, GuideTip, GuideWire, GuidedLevel } from './guide';
 import { levelTwoReaction } from './level-02-story';
@@ -141,12 +141,16 @@ export const levelTwo: GuidedLevel = {
     },
     {
       title: '换一位客人', stamp: ['记住了'], run: 'final', letter: COMPOSE_LETTERS.transfer,
-      teach: '方案不用动。聊天记录换成了这位客人的，工牌还是那一张。\n这封信您没见过，方案还对，才说明前面三样都做对了。',
-      learned: '同一张工牌、同一个方案，换了客人和聊天记录也能用。',
+      // 整门课第一次讲模块：换一位客人，正好是整个拿来再用一次。
+      teach: '这四样只管一件事：把发给模型的消息备齐。做同一件事的几样，收成一个模块。以后整个拿来用；要改，就进到里面改。\n方案不用动。聊天记录换成了这位客人的，工牌还是那一张。\n这封信您没见过，方案还对，才说明前面三样都做对了。',
+      learned: '做同一件事的几样收成一个模块。换了客人，整个拿来就能用。',
       stuck: '工牌上是不是写了上一位客人的事？',
       opens: ALL, fresh: [],
       figure: () => [],
       steps: [
+        // 必须收，不给跳过：没做完这两步，“运行”是灰的，鼠标停上去写着先做哪一步。
+        { id: 'collect', text: '把备消息的四样收成一个模块', hint: '按住 Shift 点：系统提示、历史消息、本轮用户消息、消息组装，再点“收成模块”。它叫“上下文组装”。', brief: '按住 Shift 点亮着的四样，再点“收成模块”。', ...moduleStep({ does: 'collect', module: 'context' }) },
+        { id: 'visit', text: '双击“上下文组装”，进去看看，再回来', hint: '四样原样都在。外面只剩一个口：消息列表。收不收，她收到的消息一个字都不差。', ...moduleStep({ does: 'enter', module: 'context', back: true }) },
         { id: 'run', text: '点“运行”，回这封信', hint: '聊天记录已经换成阿禾的。', help: { does: 'run' }, done: ({ passed }) => passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '这一关在运行成功时就已经通过了。看够了再收。', action: { label: '收好信', does: 'finish' }, help: { does: 'finish' }, done: ({ finished }) => finished },
       ],

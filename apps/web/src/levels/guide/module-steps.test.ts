@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
 import { demoGraph } from '../../demo/graphs';
-import { collectModule, moduleGroup, releaseModule } from '../../editor/groups';
+import { collectModule, moduleGroup } from '../../editor/groups';
 import { adoptCards, collectHint, collectSpots, goToLayer, helpModule, isModuleMark, layerSpot, moduleDone, moduleGone, moduleHelp, moduleLayer, newMarks } from './module-steps';
 import type { ModuleCanvas, ModuleHelp } from './module-steps';
 
@@ -24,12 +24,10 @@ function canvas(groups: readonly EditorGroup[], from: CanvasGraph = graph) {
 }
 
 describe('“收成模块”“进到模块里”怎样算做到', () => {
-  it('收成模块看画布上有没有；拆开了、撤销了，收过的还算，不催他再收', () => {
+  it('收成模块只看画布上有没有：收完又撤销了，退回没做', () => {
     expect(moduleDone(collect, sight())).toBe(false);
     expect(moduleDone(collect, sight(collected))).toBe(true);
-    const released = releaseModule({ graph, groups: collected }, 'context');
-    expect(moduleDone(collect, sight(released))).toBe(false);
-    expect(moduleDone(collect, sight(released, ['collected:context']))).toBe(true);
+    expect(moduleDone(collect, sight([], ['entered:context', 'left:context']))).toBe(false);
   });
   it('进到模块里，进去就算；要他看过再回来的，出来了才算', () => {
     expect(moduleDone(enter, sight(collected))).toBe(false);
@@ -38,35 +36,34 @@ describe('“收成模块”“进到模块里”怎样算做到', () => {
     expect(moduleDone(visit, sight(collected, ['entered:context', 'left:context']))).toBe(true);
     expect(moduleDone(enter, sight(collected, ['entered:tools']))).toBe(false);
   });
-  it('要进的模块不在画布上：前面还有没做的“收成模块”，就等着；没有就不拦他', () => {
+  it('要进的模块不在画布上（里面删光了）：这个任务里有“收成模块”，就再收一次；没有就不拦他', () => {
     expect(moduleGone(visit, [collect, visit], sight())).toBe(false);
     expect(moduleGone(visit, [collect, visit], sight(collected))).toBe(false);
-    expect(moduleGone(visit, [collect, visit], sight([], ['collected:context']))).toBe(true);
     expect(moduleGone(enter, [undefined, enter], sight())).toBe(true);
     expect(moduleGone(collect, [collect], sight())).toBe(false);
   });
-  it('收成过、进去过、出来过：发生的时候记下来，只记这个任务用得上的，记过的不再记', () => {
+  it('进去过、出来过：发生的时候记下来，只记这个任务用得上的，记过的不再记', () => {
     const task = [collect, visit, undefined];
     expect(newMarks(task, sight(), null, null)).toEqual([]);
-    expect(newMarks(task, sight(collected), null, null)).toEqual(['collected:context']);
-    expect(newMarks(task, sight(collected, ['collected:context']), 'context', null)).toEqual(['entered:context']);
-    expect(newMarks(task, sight(collected, ['collected:context', 'entered:context']), null, 'context')).toEqual(['left:context']);
+    expect(newMarks(task, sight(collected), null, null)).toEqual([]);
+    expect(newMarks(task, sight(collected), 'context', null)).toEqual(['entered:context']);
+    expect(newMarks(task, sight(collected, ['entered:context']), null, 'context')).toEqual(['left:context']);
     expect(newMarks([enter], sight(collected), null, 'context')).toEqual([]);
     expect(newMarks([undefined], sight(collected), 'context', null)).toEqual([]);
-    expect(newMarks(task, sight(collected, ['collected:context']), 'tools', null)).toEqual([]);
+    expect(newMarks(task, sight(collected), 'tools', null)).toEqual([]);
   });
   it('进去过、人又在外面，就是出来了，不用看见他出来；没进去过的不算，进去就算的那种不记', () => {
-    const inside = ['collected:context', 'entered:context'];
+    const inside = ['entered:context'];
     expect(newMarks([collect, visit], sight(collected, inside), null, null)).toEqual(['left:context']);
     expect(newMarks([collect, visit], sight(collected, inside), 'tools', null)).toEqual(['left:context']);
     expect(newMarks([collect, visit], sight(collected, inside), 'context', null)).toEqual([]);
-    expect(newMarks([collect, visit], sight(collected, ['collected:context']), null, null)).toEqual([]);
+    expect(newMarks([collect, visit], sight(collected), null, null)).toEqual([]);
     expect(newMarks([visit], sight(collected, ['entered:tools']), null, null)).toEqual([]);
     expect(newMarks([collect, enter], sight(collected, inside), null, null)).toEqual([]);
   });
   it('只认自己记的那几样；从一步的 help 里挑得出模块的动作', () => {
-    expect(['collected:context', 'entered:tools', 'left:compaction'].every(isModuleMark)).toBe(true);
-    expect(['collected', 'entered:kitchen', 'seen:context', 'card-wires'].some(isModuleMark)).toBe(false);
+    expect(['entered:tools', 'left:compaction'].every(isModuleMark)).toBe(true);
+    expect(['collected:context', 'entered:kitchen', 'seen:context', 'card-wires'].some(isModuleMark)).toBe(false);
     expect(moduleHelp(collect)).toBe(collect); expect(moduleHelp({ does: 'run' })).toBeUndefined(); expect(moduleHelp(undefined)).toBeUndefined();
   });
 });

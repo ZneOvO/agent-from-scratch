@@ -25,6 +25,7 @@ export { connectionFor } from '../credentials/connection-metadata';
 import type { PageBridge } from './page-bridge';
 import { CanvasSurroundings, TeachingCanvas, defaultConfig } from '../editor/sharedcanvas';
 import { removeElements } from '../editor/sharedcanvas/state';
+import { gatherModules } from '../editor/groups';
 import type { CanvasDocument, CanvasLocation, CanvasSpot, CanvasTransactionHandle, ComponentDetailsTab } from '../editor/sharedcanvas';
 import { ApiFailure } from '../api/client';
 import { canvasApi, canvasRequest } from './canvas-api';
@@ -259,7 +260,9 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
         const previousDraft = index > 0 ? await props.store.load(workspace.workspaceId, ids[index - 1]!) : undefined;
         const choices = previousDraft ? [previousDraft.connection, ...previousDraft.connectionHistory] : [];
         const connection = binding?.kind === 'model' ? connectionFor(binding, choices) : unsetConnection();
-        value = newCanvasLearningDraft(connection, props.plugin?.initialInput ?? initialInput(level), previous ? { graph: previous.method.canonicalSolution, editorState: previous.editorState } : undefined, { workspaceId: workspace.workspaceId, levelId: level });
+        // 旧进度里没收过模块的，进来时替他收好。
+        const carried = previous ? { graph: previous.method.canonicalSolution, editorState: { ...previous.editorState, groups: gatherModules(previous.method.canonicalSolution, previous.editorState.groups ?? []) } } : undefined;
+        value = newCanvasLearningDraft(connection, props.plugin?.initialInput ?? initialInput(level), carried, { workspaceId: workspace.workspaceId, levelId: level });
         if (previous && previousDraft) value.connectionSelections = Object.fromEntries(previous.method.canonicalSolution.bindings.filter(b => b.kind === 'model').map(b => [b.bindingId, selectionFor(b, metadataForMethod(previousDraft, previous.method.methodHash))]));
         value.tool = restoredTool(value, value.tool);
         await props.store.save(workspace.workspaceId, level, value);
@@ -760,7 +763,7 @@ function WorkbenchView(p: ViewProps) {
     broken: brokenNodeId ? nodeName(p.draft, brokenNodeId) : '',
   });
   const guideStep = guided?.view.steps[guided.view.at]?.step;
-  // 模块：现在进到了哪个里面，画布告诉这边；收成过、进去过、出来过的记进这个任务的进度。
+  // 模块：现在进到了哪个里面，画布告诉这边；进去过、出来过的记进这个任务的进度。
   const canvasKey = `${p.workspaceId}:${p.levelId}:${p.generation}`;
   const [inside, setInside] = useState<ModuleKind | null>(null);
   const sight = { groups: p.draft.editorState.groups ?? [], marks: guided?.progress.seen ?? [] };
@@ -878,6 +881,8 @@ function WorkbenchView(p: ViewProps) {
     // 没按“放进聊天记录”也先把问答存着，下一个任务里一按就能补上。
     const answer = latestAnswer(), teachingState = extra.teachingState ?? (answer ? withAnswer(p.draft.teachingState, p.draft.round, answer) : p.draft.teachingState);
     saveGuide({ task: next, finished: false, ...(guided.progress.grouped ? { grouped: true } : {}) }, { ...extra, ...taskTarget(guided.level, next, p.catalog.taskSet), teachingState }); clearRail();
+    // 上一个任务里双击过的那张还选中着：清掉，不然照提示按住 Shift 点它，反而点掉了。和自己点一下空白处一样，不占撤销。
+    const { graph, editorState } = p.draft; if (editorState.selectedNodeIds.length || editorState.selectedEdgeIds.length) p.onChange({ graph, editorState: { ...editorState, selectedNodeIds: [], selectedEdgeIds: [] } }, false, 'selection');
   };
   /** 做完以后往下走。该放进聊天记录的先放好（第 12 条），不再另外给一个“不放、直接走”。 */
   const guideOnward = () => { const task = guided?.view.task; guideNext(task?.keep && typeof task.run === 'number' ? remembered(task.run) : {}); };

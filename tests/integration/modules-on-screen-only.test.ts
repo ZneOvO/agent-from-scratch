@@ -1,7 +1,7 @@
-// 模块只在画面上：收不收、拆不拆、只接了一头的线留不留，运行、评测、成绩、方案指纹都一样。
+// 模块只在画面上：收不收、只接了一头的线留不留，运行、评测、成绩、方案指纹都一样。
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CanvasEditorState, EditorGroup, SolutionSpec } from '@agent-learning/contracts';
-import { collectModule, gatherModules, releaseModule } from '../../apps/web/src/editor/groups';
+import { collectModule, gatherModules } from '../../apps/web/src/editor/groups';
 import { foldSession, unfoldSession } from '../../apps/web/src/editor/session-canvas/fold';
 import { codingReference, contextReference, getSessionLevel, memoryReference, sessionRoundReference, skillsReference, subagentsReference } from '../../packages/levels/src';
 import { CANVAS_TASKSET_VERSION, getCanvasTaskSet } from '../../packages/levels/src/canvas-tasks';
@@ -29,7 +29,7 @@ describe('第四关：同一份方案，画布收成什么样都一样', () => {
     // 只接了一头的“原始响应”：方案里没有它。
     const half: EditorGroup[] = all.groups.map(group => group.module === 'tools' ? { ...group, collapsed: false, opened: true, segments: [{ kind: 'data', from: { nodeId: 'call', port: 'response' }, to: { nodeId: group.id, port: 'response' } }] } : group);
     expect(moduleWires({ graph, groups: half }).wires).toHaveLength(moduleWires(all).wires.length + 1);
-    const looks: [string, readonly EditorGroup[] | undefined][] = [['一个都没收', undefined], ['都收好', all.groups], ['只接了一头的线留着', half], ['收了又拆', releaseModule(all, 'tools')], ['以前随便合的组', [{ id: 'group-1', name: '叠好的消息', nodeIds: ['call', 'tool'], collapsed: true }]]];
+    const looks: [string, readonly EditorGroup[] | undefined][] = [['一个都没收', undefined], ['都收好', all.groups], ['只接了一头的线留着', half], ['只收了一个', all.groups.filter(group => group.module === 'context')], ['以前随便合的组', [{ id: 'group-1', name: '叠好的消息', nodeIds: ['call', 'tool'], collapsed: true }]]];
     const target = { kind: 'case' as const, taskSetVersion: CANVAS_TASKSET_VERSION, caseId: getCanvasTaskSet('build-loop')!.cases[0]!.caseId }, seen: unknown[] = [];
     for (const [name, groups] of looks) {
       const editorState: CanvasEditorState = { ...structuredClone(fixtureEditor), ...(groups ? { groups: structuredClone([...groups]) } : {}) }, body = { ...h.request('build-loop', target, structuredClone(graph)), editorState }, before = h.counts();
@@ -43,12 +43,11 @@ describe('第四关：同一份方案，画布收成什么样都一样', () => {
 
 const solved = solvedBuildLoop(), five = sessionRoundReference(solved, 5), six = contextReference(five, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4);
 const nine = codingReference(getSessionLevel('coding-permissions')!.inherits.start(eight), 5), ten = subagentsReference(getSessionLevel('subagents')!.inherits.start(nine), 5);
-describe('会话关：收、拆、进下一关替他收，写回去的方案一个字都不变', () => {
+describe('会话关：收、进下一关替他收，写回去的方案一个字都不变', () => {
   it.each([['第五关', five], ['第六关', six], ['第七关', seven], ['第八关', eight], ['第九关', nine], ['第十关', ten]] as [string, SolutionSpec][])('%s', (_name, solution) => {
-    const graph = foldSession(solution), text = JSON.stringify(solution), wires = JSON.stringify(graph); let board = collectAll({ graph, groups: [] });
+    const graph = foldSession(solution), text = JSON.stringify(solution), wires = JSON.stringify(graph), board = collectAll({ graph, groups: [] });
     expect(board.groups).toEqual(gatherModules(graph, []));
-    for (const { module } of board.groups) if (module) board = { graph: board.graph, groups: releaseModule(board, module) };
-    expect(board).toEqual({ graph, groups: [] }); expect(JSON.stringify(graph)).toBe(wires);
+    expect(board.graph).toBe(graph); expect(JSON.stringify(graph)).toBe(wires);
     expect(JSON.stringify(unfoldSession(solution, board.graph))).toBe(text);
   });
   it('第五关真的跑一遍：收好模块以后写回的方案，方案指纹和跑出来的结果都一样', async () => {

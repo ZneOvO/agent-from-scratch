@@ -3,13 +3,19 @@
 // 点着端口接线、出来、在外面接、跑一次，四个模块都走到。后一关从前一关的完成页点进来，不刷新。模块里的事一步也不点“帮我做这一步”；
 // 和模块没关系的步骤才点。回复是演示里预设好的，别的和学习者看到的一样。
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { press } from './demo-walk';
-import { all, announce, back, bar, card, collect, enter, find, help, lit, notice, onward, open, read, refresh, remove, ringed, shown, step, take, through, wire } from './modules-walk';
+import { announce, back, bar, card, collect, enter, find, help, lit, notice, onward, open, read, refresh, remove, ringed, shown, step, take, through, wire } from './modules-walk';
+
+/** 真的第三关一打开就收好了（见 levels-02-04-by-hand.test.tsx）。这里要他自己收，所以前三关的画布不替他收。 */
+vi.mock('../src/editor/groups', async original => {
+  const actual = await original<typeof import('../src/editor/groups')>();
+  return { ...actual, gatherModules: (graph: Parameters<typeof actual.gatherModules>[0], groups: Parameters<typeof actual.gatherModules>[1]) => graph.nodes.some(node => node.kind === 'round.append') ? actual.gatherModules(graph, groups) : [...groups] };
+});
 
 /** 第三关到第四关导入之前：和模块没关系，点“帮我做这一步”走完，从完成页进第四关。 */
 async function throughThree() {
-  await help('把工牌上登记单的格式要求删掉', '点“运行”，听听她怎么答', '看看她这次收到了什么'); await read('没有《寄信须知》的原文'); await help('把消息那一段合成一组', '双击这一组，看看里面，再收起来'); await onward('导入', '下一个任务：给她工具目录');
+  await help('把工牌上登记单的格式要求删掉', '点“运行”，听听她怎么答', '看看她这次收到了什么'); await read('没有《寄信须知》的原文'); await onward('导入', '下一个任务：给她工具目录');
   await help('放上“工具定义”', '填好工具目录，点“确认工具定义”', '把工具目录交给电话线', '让她能说要用工具'); await onward('任务 1', '下一个任务：她说要用工具');
   await help('再点“运行”，和导入那次比一比', '看看她要用哪个工具'); await read('她提出的工具请求'); await onward('任务 2', '下一个任务：让工具去取');
   await help('放上“Tool Use”', '把工具请求交给 Tool Use', '删掉回答连到出口的线', '把取回的资料放到出口', '点“运行”，和导入那次比一比', '看看取回了什么'); await read('取回来的原文'); await onward('任务 3', '下一个任务：先后由您定');
@@ -17,7 +23,7 @@ async function throughThree() {
   await help('接执行线：LLM Call 做完，轮到 Tool Use', '再接一根：Tool Use 做完，轮到实际输出', '点“运行”', '收好信'); fireEvent.click(await within(await screen.findByRole('dialog', { name: '这一关通关了' })).findByRole('button', { name: '进入第四关' }));
 }
 
-it('第三关：自己把四样收成“上下文组装”，进去删一张、从组件箱另拿一张接好，在里面改工牌，出来跑一次；合组那两步也算做到了', async () => {
+it('第三关：自己把四样收成“上下文组装”，进去删一张、从组件箱另拿一张接好，在里面改工牌，出来跑一次', async () => {
   open('call-tools'); await step('把工牌上登记单的格式要求删掉');
   // 少选一样，告诉他差什么，什么都不动；补上就收好了。
   collect('current', 'past', 'system'); expect(notice()).toBe('还差“消息组装”：它把这几样拼成一份消息，是这件事的最后一步。'); expect(shown()).toContain('compose');
@@ -32,7 +38,6 @@ it('第三关：自己把四样收成“上下文组装”，进去删一张、�
   fireEvent.click(card('system').querySelector('.canvas-node-inspect')!); const field = await waitFor(() => { const found = find('textarea[aria-label="系统提示"]'); expect(found).toBeTruthy(); return found!; }); fireEvent.change(field, { target: { value: '你叫小艾，在 AI 驿站接待客人。' } });
   fireEvent.click(screen.getByRole('button', { name: '关闭组件详情' })); await step('点“运行”，听听她怎么答'); await waitFor(() => expect(find('.component-details')).toBeNull()); back(); expect(card('module-context').textContent).toContain('4 样');
   await press('运行'); await help('看看她这次收到了什么'); await read('没有《寄信须知》的原文');
-  // 引导眼下还说“合成一组”：自己收过、进去看过，那两步就算做到了，不催他再合一次。
   await step('导入 完成');
 }, 120_000);
 
@@ -40,8 +45,6 @@ it('从第三关的完成页进第四关：两个模块自己收、自己进去�
   open('call-tools'); await throughThree();
   await help('点“运行”，听听她怎么答', '找另一份资料写在哪'); await read('找另一份资料写在哪'); await help('看看她被叫了几次'); await read('她只被叫了一次'); await onward('导入', '下一个任务：看完再回');
   await step('放上四样新组件');
-  // 第三关合的还是旧组：点“拆开”，再收成模块。
-  fireEvent.click(all('.canvas-group-card button').find(button => button.textContent === '拆开')!);
   const use = shown().find(id => id.startsWith('tools-execute'))!; collect('current', 'past', 'system', 'compose'); expect(shown()).toContain('module-context');
   const history = await take('history.loop'), branch = await take('branch.tools'), round = await take('round.context'), said = await take('round.append'), got = await take('round.append');
   // 引导一次亮一根。口在模块里面的，外面那一半在模块卡上接：里面早接好了，接上就通。
@@ -70,7 +73,7 @@ async function throughFour() {
   await help('点“运行”，听听她怎么答', '找另一份资料写在哪'); await read('找另一份资料写在哪'); await help('看看她被叫了几次'); await read('她只被叫了一次'); await onward('导入', '下一个任务：看完再回');
   await help('放上四样新组件', '把原来的消息交给循环历史', '让循环历史把消息递给她', '把新添的几条接到后面'); await each('把新添的两样加进去'); await help('删掉资料直通出口的线', '把她的回信放到出口', '让判断看她有没有工具请求');
   await step('接执行线'); fireEvent.click(within(await screen.findByRole('dialog', { name: '数据线和执行线' })).getByRole('button', { name: '知道了' })); await each('接执行线'); await help('转回循环历史', '点“运行”，看她的回信', '看看她第二次看到了什么'); await read('后面多了两条'); await onward('任务 1', '下一个任务：查完再查');
-  await help('点“运行”，这回信里只有一个网址', '看看第二次请求的网址是哪来的'); await read('第二次请求的网址'); await onward('任务 2', '下一个任务：顺着查到底'); await help('点“运行”，和导入那次比一比', '收好信');
+  await help('点“运行”，这回信里只有一个网址', '看看第二次请求的网址是哪来的'); await read('第二次请求的网址'); await onward('任务 2', '下一个任务：顺着查到底'); await help('把 Tool Use 和它后面那张收成一个模块', '点“运行”，和导入那次比一比', '收好信');
   fireEvent.click(await within(await screen.findByRole('dialog', { name: '这一关通关了' })).findByRole('button', { name: '进入第五关' })); await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 30_000 });
 }
 /** 会话关：下一个任务；第一步的“先跑一次”点“帮我做这一步”，再翻到接线那一页。 */

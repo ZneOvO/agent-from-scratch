@@ -6,6 +6,7 @@ import { canvasExplorationLimits, compileCanvasForExecution } from '../../../../
 import { createCapabilityRegistry, teachingComponentsForLevel } from '../../../../../packages/capabilities/src';
 import { FORWARDING, LOOP_LETTERS, RENEWAL_LETTER, canvasFixedInput, getCanvasTaskSet, publishedPackages } from '../../../../../packages/levels/src';
 import { demoGraph } from '../../demo/graphs';
+import { gatherModules } from '../../editor/groups';
 import { defaultConfig } from '../../editor/sharedcanvas';
 import { CONTROLS_TAUGHT, portTaught } from '../../editor/sharedcanvas/visual-model';
 import { GUIDE_START, flows, guideView, nextWire, pickNode, portLevel, stepWire, taskCount, taskName, wired } from './guide';
@@ -44,6 +45,8 @@ function help(situation: GuideSituation, progress: GuideProgress): [GuideSituati
   // 要亲眼看一处的步骤：记下看过哪一处；别的“看一看”照旧。
   if (h.does === 'open' || h.does === 'results') return [{ ...situation, seen: [...(situation.seen ?? []), step.look!.id] }, step.id];
   if (h.does === 'finish') return [{ ...situation, finished: true }, step.id];
+  // 收成模块只改画面，图不动。
+  if (h.does === 'collect') return [{ ...situation, groups: gatherModules(graph, situation.groups) }, step.id];
   throw Error(`第四关不该有这种帮忙：${h.does}`);
 }
 /** 一个任务从头做到底，记下走过的步骤。 */
@@ -77,7 +80,7 @@ it('第四关“帮我做”：从第三关的方案出发，一步步做到通�
   expect(controls(situation.graph)).toEqual(['branch.tools.false>output.enter', 'branch.tools.true>tools.execute.enter', 'history.loop.next>llm.call.enter', 'llm.call.next>round.append.enter', 'round.append.next>branch.tools.enter', 'round.append.next>history.loop.repeat', 'tools.execute.next>round.append.enter']);
   const built = situation.graph;
   [situation, steps] = walk(3, { ...situation, passed: false, seen: [] }); expect(steps).toEqual(['run', 'see-second']);
-  [situation, steps] = walk(4, { ...situation, passed: false, seen: [] }); expect(steps).toEqual(['run', 'finish']);
+  [situation, steps] = walk(4, { ...situation, passed: false, seen: [] }); expect(steps).toEqual(['collect', 'run', 'finish']);
   // 任务 1 搭好以后，后面两个任务一根线都不动。
   expect(situation.graph).toEqual(built);
   expect(situation.graph.nodes.map(node => node.kind).sort()).toEqual(['branch.tools', 'history.loop', 'input.current', 'input.history', 'llm.call', 'messages.build', 'output', 'round.append', 'round.append', 'round.context', 'system.prompt', 'tools.define', 'tools.execute'].sort());

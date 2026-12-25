@@ -14,7 +14,7 @@ import { DEMO_PLAN_SYSTEM, demoGraph } from '../src/demo/graphs';
 import { demoScript } from '../src/demo/script';
 import { guidedLevel } from '../src/levels/canvas';
 import { readTrials, trialRun } from '../src/levels/guide/trials';
-import { BADGE_LINE, PLAIN_BADGE, STACK, STACK_NAME } from '../src/levels/canvas/handover';
+import { BADGE_LINE, PLAIN_BADGE } from '../src/levels/canvas/handover';
 import { DEFAULT_STAFF, employeeFor } from '../src/story/employees';
 import { getLevelTutorial } from '../src/tutorials/catalog';
 import { IndexedDBTutorialBackend, TutorialProgressStore } from '../src/tutorials/progress-store';
@@ -71,7 +71,7 @@ describe('演示回放：第 1–4 关', () => {
 describe('演示里打开一关：带自己搭的，还是给备好的', () => {
   const badge = (draft: CanvasLearningDraft | undefined) => draft?.graph.nodes.find(node => node.kind === 'system.prompt')?.config.text;
   const open = (levelId: string, options: Partial<Parameters<typeof demoOpening>[0]> = {}) => demoOpening({ workspaceId: 'w', levelId, saved: undefined, passed: false, staff: '小紫', ...options });
-  it('直接点进来：画布是上一关的方案，停在导入那封信上，工牌上是员工现在的名字，第四关带着合好的“上下文组装”', () => {
+  it('直接点进来：画布是上一关的方案，停在导入那封信上，工牌上是员工现在的名字，第三、四关的“上下文组装”已经收好', () => {
     const letters = { 'compose-messages': COMPOSE_LETTERS.badge.text, 'call-tools': TOOL_LETTERS.mailing.text, 'build-loop': LOOP_LETTERS.moving.text };
     for (const levelId of DEMO_READY_LEVELS) {
       const draft = open(levelId)!, previous = demoGraph(CANVAS_LEVEL_IDS[CANVAS_LEVEL_IDS.indexOf(levelId) - 1]!);
@@ -84,9 +84,12 @@ describe('演示里打开一关：带自己搭的，还是给备好的', () => {
     expect(badge(open('compose-messages'))).toBeUndefined();
     expect(badge(open('call-tools'))).toBe(`${BADGE_LINE.replaceAll('{员工}', '小紫')}\n${COMPOSE_FORMAT}`);
     expect(badge(open('build-loop'))).toBe(PLAIN_BADGE.replaceAll('{员工}', '小紫')); expect(badge(open('build-loop'))).toContain('小紫');
-    expect(open('call-tools')!.editorState.groups ?? []).toEqual([]);
-    const [group, ...rest] = open('build-loop')!.editorState.groups!, kinds = group!.nodeIds.map(id => open('build-loop')!.graph.nodes.find(node => node.id === id)!.kind);
-    expect(rest).toEqual([]); expect(group).toMatchObject({ name: STACK_NAME, collapsed: true }); expect([...kinds].sort()).toEqual([...STACK].sort());
+    // 第二关打开时还没有模块；第三、四关收着一个，里面是备消息的四样。
+    expect(open('compose-messages')!.editorState.groups ?? []).toEqual([]);
+    for (const levelId of ['call-tools', 'build-loop']) {
+      const { graph, editorState } = open(levelId)!, [group, ...rest] = editorState.groups!, kinds = group!.nodeIds.map(id => graph.nodes.find(node => node.id === id)!.kind);
+      expect(rest, levelId).toEqual([]); expect(group, levelId).toMatchObject({ module: 'context', name: '上下文组装', collapsed: true }); expect(kinds.sort(), levelId).toEqual(['input.current', 'input.history', 'messages.build', 'system.prompt']);
+    }
   });
   it('刚做完上一关：不给备好的，由工作台把自己搭的画布带过来；第一关从来不备', () => {
     for (const levelId of DEMO_READY_LEVELS) { expect(open(levelId, { passed: true }), levelId).toBeUndefined(); expect(open(levelId, { passed: true, saved: demoDraft('w', levelId, '小紫') }), levelId).toBeUndefined(); }

@@ -45,7 +45,6 @@ export function ModuleCardView({ id, data }: NodeProps<ModuleCardNode>) {
     <div className="canvas-node-actions nodrag nopan" style={{ transform: `translateX(-50%) scale(${1 / zoom})` }}>
       {/* 不让点击再传到模块卡上：那会选中整个模块，里面几样一露出来就都是选中的。 */}
       <button type="button" className="canvas-module-enter nodrag nopan" aria-label={`进到“${group.name}”里面看`} onClick={event => { event.stopPropagation(); interaction.enterModule(module); }}>进去看</button>
-      <button type="button" className="canvas-module-release nodrag nopan" aria-label={`拆开“${group.name}”`} title="拆开：几样组件和线都不变，可以撤销" disabled={interaction.locked} onClick={event => { event.stopPropagation(); interaction.releaseModule(module); }}>拆开</button>
     </div>
     {geometry.ports.map(port => {
       const own = portOf(port), stray = isStrayPort(port.name);

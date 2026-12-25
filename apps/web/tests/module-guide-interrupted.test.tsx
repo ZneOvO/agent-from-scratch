@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 // “进去看看，再回来”做到一半被打断：人还在模块里就刷新、就换关，再开都在外面，这一步得算做完；浏览器存不进东西，画布不能一遍遍重开。
-// 各关还没换上模块的步骤，这里自备，放在第三关、第五关的头一个任务最前面。两关都从自己的演示打开：第三关先收成“上下文组装”，第五关打开时模块已经收着。
+// 这两步在第二关最后才有，走过去太远，这里自备，放在第三关、第五关的头一个任务最前面。两关都从自己的演示打开：第三关先收成“上下文组装”，第五关打开时模块已经收着。
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { press } from './demo-walk';
 import { announce, back, bar, collect, enter, find, open, refresh, ringed, shown, step } from './modules-walk';
 
+/** 真的第三关一打开就收好了。这里要他自己收，所以前三关的画布不替他收。 */
+vi.mock('../src/editor/groups', async original => {
+  const actual = await original<typeof import('../src/editor/groups')>();
+  return { ...actual, gatherModules: (graph: Parameters<typeof actual.gatherModules>[0], groups: Parameters<typeof actual.gatherModules>[1]) => graph.nodes.some(node => node.kind === 'round.append') ? actual.gatherModules(graph, groups) : [...groups] };
+});
 vi.mock('../src/levels/canvas', async original => {
   const actual = await original<typeof import('../src/levels/canvas')>(), { moduleStep } = await import('../src/levels/canvas/guide');
   const level = actual.guidedLevel('call-tools')!, own = { ...level, tasks: level.tasks.map((task, at) => at ? task : { ...task, steps: [{ id: 'collect', text: '把备消息的四样收成一个模块', hint: '', ...moduleStep({ does: 'collect', module: 'context' }) }, { id: 'visit', text: '双击“上下文组装”，进去看看，再回来', hint: '', ...moduleStep({ does: 'enter', module: 'context', back: true }) }, ...task.steps] }) };
@@ -57,9 +62,9 @@ function reopened() {
 const full = (only = '') => { const put = IDBObjectStore.prototype.put; return vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, value: unknown, ...rest) { if (JSON.stringify(value).includes(only)) throw new DOMException('fixture disk failure', 'QuotaExceededError'); return put.call(this, value, ...rest); }); };
 const quiet = (time = 1500) => new Promise(resolve => setTimeout(resolve, time));
 
-it('浏览器存不进东西：收好了却记不下来，画布只重开那一回，不会一遍遍重开', async () => {
-  open('call-tools'); await step(COLLECT); await idle(); const seen = reopened(), put = full('collected:context');
-  collect(...context()); await waitFor(() => expect(seen.times()).toBe(1)); await quiet();
+it('浏览器存不进东西：进去了却记不下来，画布只重开那一回，不会一遍遍重开', async () => {
+  open('call-tools'); await step(COLLECT); collect(...context()); await step(VISIT); await idle(); const seen = reopened(), put = full('entered:context');
+  enter('context'); await waitFor(() => expect(seen.times()).toBe(1)); await quiet();
   expect(seen.times()).toBe(1); expect(shown()).toContain('module-context'); expect(announce()).toContain(VISIT);
   put.mockRestore(); await idle(); enter('context'); await waitFor(() => expect(bar()).toContain('先回到上一层')); back(); await past('context'); seen.stop();
 }, 120_000);

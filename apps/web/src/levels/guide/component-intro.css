@@ -52,7 +52,12 @@
   .intro-ports li { margin: 0 !important; }
   .intro-ports li::before, .intro-ports li::after { display: none; }
 }
-/* 模块介绍页（ModuleIntro.tsx）：里面有哪几样，图标和画布上的一样。 */
+/* 模块介绍页（ModuleIntro.tsx）：中间是画布上那张模块卡（canvas.css 的 .canvas-folder），照画布平常的大小缩一点；底下叠着两层，多留点空。 */
+.intro-specimen[data-module] { --intro-accent: var(--group); --intro-ink: var(--ink); padding-bottom: 34px; }
+@media (min-width: 521px) { .intro-specimen[data-module] { grid-template-columns: minmax(0, 1fr) 240px minmax(0, 1fr); } }
+.intro-page .intro-specimen[data-module] .intro-ports { padding: 0; }
+.intro-folder { justify-self: center; width: 300px; zoom: .8; }
+/* 里面有哪几样，图标和画布上的一样。 */
 .intro-page .intro-inside { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
 .intro-inside li { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 999px; background: var(--bg-subtle); font-size: 13px; line-height: 22px; }
 .intro-page .intro-inside li + li { margin-top: 0; }

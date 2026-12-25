@@ -43,7 +43,6 @@ export interface Interaction {
   joinGroup(nodeId: string): void;
   /** 进到模块里面；nodeId 是进去以后停在哪一张上。 */
   enterModule(module: ModuleKind, nodeId?: string): void;
-  releaseModule(module: ModuleKind): void;
 }
 export const InteractionContext = createContext<Interaction | null>(null);
 export const useInteraction = () => useContext(InteractionContext)!;

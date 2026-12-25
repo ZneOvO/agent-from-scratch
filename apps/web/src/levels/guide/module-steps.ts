@@ -15,10 +15,10 @@ export type ModuleHelp =
   /** 双击模块进到里面。back：看过以后还要点“回到上一层”出来，才算做到。 */
   | { readonly does: 'enter'; readonly module: ModuleKind; readonly back?: boolean };
 
-/** 做过、后来又看不出来的三样：收成过、进去过、出来过。记在这个任务的进度里，换任务就清掉。
- * 收成过要记，是因为拆开以后引导不催他再收。 */
-export type ModuleMark = `${'collected' | 'entered' | 'left'}:${ModuleKind}`;
-const MARK = new RegExp(`^(collected|entered|left):(${MODULE_KINDS.join('|')})$`, 'u');
+/** 做过、后来又看不出来的两样：进去过、出来过。记在这个任务的进度里，换任务就清掉。
+ * 收没收成不用记，看画布上有没有：收完又撤销了，这一步跟着退回没做，要再收一次。 */
+export type ModuleMark = `${'entered' | 'left'}:${ModuleKind}`;
+const MARK = new RegExp(`^(entered|left):(${MODULE_KINDS.join('|')})$`, 'u');
 export const isModuleMark = (value: string): value is ModuleMark => MARK.test(value);
 
 /** 判断要看的：画布上收着的组，和这个任务里记下的几样。 */
@@ -27,12 +27,12 @@ const marked = ({ marks }: ModuleSight, mark: ModuleMark) => marks.includes(mark
 
 /** 这一步做到了没有。 */
 export function moduleDone(help: ModuleHelp, sight: ModuleSight): boolean {
-  if (help.does === 'collect') return !!moduleGroup(sight.groups, help.module) || marked(sight, `collected:${help.module}`);
+  if (help.does === 'collect') return !!moduleGroup(sight.groups, help.module);
   return marked(sight, `${help.back ? 'left' : 'entered'}:${help.module}`);
 }
 /**
- * 要进的模块画布上没有：收过又拆开了，或者前面的任务里就拆了。没有门可进，也不催他再收，这一步就不拦着他。
- * 同一个任务里前面还有没做的“收成模块”，不算：那是还没轮到。
+ * 要进的模块画布上没有：里面的卡被他删光了，模块跟着没了。卡由引导带他放回来、接好；没有门可进，这一步就不拦着他，进下一关时替他收好。
+ * 这个任务里有“收成模块”那一步的，不算：带他再收一次。
  */
 export function moduleGone(help: ModuleHelp, task: readonly (ModuleHelp | undefined)[], sight: ModuleSight): boolean {
   return help.does === 'enter' && !moduleGroup(sight.groups, help.module) && !task.some(other => other?.does === 'collect' && other.module === help.module && !moduleDone(other, sight));
@@ -46,8 +46,7 @@ export const moduleHelp = (help: { readonly does: string } | undefined): ModuleH
  */
 export function newMarks(task: readonly (ModuleHelp | undefined)[], sight: ModuleSight, inside: ModuleKind | null, was: ModuleKind | null): ModuleMark[] {
   const marks = task.flatMap((help): ModuleMark[] => {
-    if (!help) return [];
-    if (help.does === 'collect') return moduleGroup(sight.groups, help.module) ? [`collected:${help.module}`] : [];
+    if (help?.does !== 'enter') return [];
     return [...(inside === help.module ? [`entered:${help.module}` as const] : []), ...(help.back && inside !== help.module && (was === help.module || marked(sight, `entered:${help.module}`)) ? [`entered:${help.module}` as const, `left:${help.module}` as const] : [])];
   });
   return [...new Set(marks)].filter(mark => !marked(sight, mark));

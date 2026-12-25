@@ -215,14 +215,14 @@ describe('删卡、收、拆', () => {
     const next = dropModuleCards(board, board.groups.find(item => item.module === 'answer')!.nodeIds);
     expect(next.groups.map(item => item.module)).toEqual(['context', 'tools']); expect(moduleWires(next).wires.some(wire => [wire.from.nodeId, wire.to.nodeId].includes('module-answer'))).toBe(false);
   });
-  it('收、拆都不动方案：只换组，两头接齐的线一根不少', () => {
+  it('收了，后来又没了，都不动方案：只换组，两头接齐的线一根不少', () => {
     const graph = foldSession(six); let groups: EditorGroup[] = [];
     for (const { module, nodeIds } of findModules(graph)) groups = regroup({ graph, groups }, [...groups, group(module, nodeIds)]);
     expect(groups).toEqual(collected(graph).groups);
     for (const module of MODULE_KINDS) groups = regroup({ graph, groups }, groups.filter(item => item.module !== module));
     expect(groups).toEqual([]); expect(moduleWires({ graph, groups }).wires.map(wire => wire.id)).toEqual(graph.edges.map(edge => edge.id));
   });
-  it('拆开时，只接了一头的那段没地方接了，一起去掉；别的模块的还在', () => {
+  it('模块没了，只接了一头的那段没地方接了，一起去掉；别的模块的还在', () => {
     const half = cut(board, 'call.response → module-tools.response', 'module-answer.again → history.repeat');
     const groups = regroup(half, half.groups.filter(item => item.module !== 'tools'));
     expect(groups.find(item => item.module === 'answer')!.segments).toEqual(half.groups.find(item => item.module === 'answer')!.segments); expect(moduleWires({ graph: half.graph, groups }).wires.some(wire => wire.to.nodeId === 'module-tools')).toBe(false);

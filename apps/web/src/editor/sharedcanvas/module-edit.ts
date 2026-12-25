@@ -1,11 +1,11 @@
-// 画布上动模块：接线、删线、删卡、收成模块、拆开、往里添卡。里外两段线怎么算，都在 packages/levels/src/module-wires.ts；
+// 画布上动模块：接线、删线、删卡、收成模块、往里添卡。里外两段线怎么算，都在 packages/levels/src/module-wires.ts；
 // 这里只管把结果写回画布的编辑状态（位置、手调的线、选中的）。没有收好的模块时，和以前走同一条路。
 import type { CanvasEditorState, CanvasGraph, ModuleKind, ModuleSegment } from '@agent-learning/contracts';
 import type { ConnectOptions } from '../../../../../packages/capabilities/src';
 import { connectModuleWire, cutModuleWires, dropModuleCards, moduleWireError, regroup, replaceGraph } from '../../../../../packages/levels/src/module-wires';
 import type { ModuleBoard } from '../../../../../packages/levels/src/module-wires';
 import type { Recognised } from '../../../../../packages/levels/src/modules';
-import { addToModule, collectModule, releaseModule } from '../groups';
+import { addToModule, collectModule } from '../groups';
 import type { EditorGroup } from '../groups';
 import { cardOrigin, placed } from './group-display';
 import type { CanvasPoint } from './geometry';
@@ -49,7 +49,6 @@ export function collect(value: CanvasDocument, selected: readonly string[]): { r
   const { groups, result } = collectModule(boardOf(value), selected, value.editorState.displayNames);
   return { value: result.ok ? withGroups(value, groups) : value, result };
 }
-export const release = (value: CanvasDocument, module: ModuleKind): CanvasDocument => withGroups(value, releaseModule(boardOf(value), module));
 /** 放进这个模块：在里面从组件箱拿的，在外面点“收进”的。 */
 export const putInside = (value: CanvasDocument, module: ModuleKind, nodeId: string): CanvasDocument => { const board = boardOf(value); return withGroups(value, regroup(board, addToModule(board.groups, module, nodeId))); };
 

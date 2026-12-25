@@ -33,7 +33,7 @@ const sized = () => { vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mock
 /** 第四关点“帮我做这一步”走完，从完成页进第五关，做完任务 1。模块介绍都当没看过。 */
 async function intoFive() {
   open('build-loop'); sized(); localStorage.removeItem(MODULES_MET_KEY); await through('导入 完成'); await onward('导入', '下一个任务：看完再回'); await through('接执行线'); await met('数据线和执行线');
-  await through('任务 1 完成'); await onward('任务 1', '下一个任务：查完再查'); await through('任务 2 完成'); await onward('任务 2', '下一个任务：顺着查到底'); await through('收好信'); await help('收好信');
+  await through('任务 1 完成'); await onward('任务 1', '下一个任务：查完再查'); await through('任务 2 完成'); await onward('任务 2', '下一个任务：顺着查到底'); await help('把 Tool Use 和它后面那张收成一个模块'); await met('工具执行'); await through('收好信'); await help('收好信');
   // 正在存的时候整页都点不动：等目录里第五关点得动了再点。
   const over = await screen.findByRole('dialog', { name: '这一关通关了' }, { timeout: 20_000 }); await waitFor(() => expect(document.querySelectorAll<HTMLButtonElement>('.course-level')[4]!.disabled).toBe(false), { timeout: 20_000 }); fireEvent.click(within(over).getByRole('button', { name: '进入第五关' })); await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 30_000 });
   await waitFor(() => expect(announce()).not.toBe(''), { timeout: 30_000 }); await through();
@@ -64,8 +64,8 @@ it('自己动手：进“工具执行”看看再回来，“卡住了”跳进�
   const three = ringed().map(item => item.split('：')[0]!); expect(ringed().every(item => item.endsWith('：按住 Shift 点它'))).toBe(true); expect(three).toContain(answer); pick(...three); await waitFor(() => expect(find('.canvas-module-collect')!.parentElement!.textContent).toContain('点这里'));
   fireEvent.click(find('.canvas-module-collect')!); expect(shown()).toContain('module-answer'); const dialog = await met('答复处理'); expect(dialog.querySelectorAll('.intro-inside li').length).toBeGreaterThan(0);
   await step(LOOK); expect(ringed()).toEqual(['module-answer：双击进去']); enter('answer'); expect(shown()).toEqual(expect.arrayContaining(three)); await waitFor(() => expect(bar()).toContain('先回到上一层')); back(); await step('再在 A 上跑一次，再补一句');
-  // 拆开以后不催他再收。
-  await idle(); fireEvent.click([...card('module-answer').querySelectorAll('button')].find(button => button.textContent === '拆开')!); await waitFor(() => expect(shown()).toEqual(expect.arrayContaining(three))); expect(announce()).toContain('再在 A 上跑一次，再补一句');
+  // 没有“拆开”；刚收完撤销了，退回没做，再收一次。
+  await idle(); expect(card('module-answer').textContent).not.toContain('拆开'); await press('撤销'); await waitFor(() => expect(shown()).toEqual(expect.arrayContaining(three))); await step(COLLECT); await idle(); pick(...three); fireEvent.click(find('.canvas-module-collect')!); await step('再在 A 上跑一次，再补一句');
   await through(); expect(announce()).toContain('这个任务做完了');
 }, 300_000);
 

@@ -105,28 +105,22 @@ test('第二关演示：从第一关搭好的三样开始，先听听她怎么�
   await help('再点“运行”，和第一次比一比');
   await expect(doneDialog(page).getByRole('region', { name: '前后对照' })).toContainText('写格式之后', { timeout: 60_000 });
   await done('任务 3', '下一个任务：换一位客人');
+  // 收成“上下文组装”，进去看看再回来：替做两下，中间看得见里面。
+  await help('把备消息的四样收成一个模块'); await expect(page.locator('.canvas-module-card')).toContainText('4 样'); const visit = '双击“上下文组装”，进去看看，再回来'; await help(visit); await expect(page.locator('.canvas-module-bar')).toContainText('上下文组装'); await help(visit); await expect(page.locator('.canvas-module-bar')).toHaveCount(0);
   await help('点“运行”，回这封信'); await help('收好信'); await expect(page.locator('.guide-rail')).toContainText('这一关通关了');
   await expect(page.getByRole('region', { name: '问题清单' })).toContainText('都解决了');
   expect(model.requests).toHaveLength(0);
 });
 
-test('第三关演示：从第二关搭好的六样开始，先听听她怎么答，再一路“帮我做这一步”到通关', async ({ page, model }) => {
+test('第三关演示：从第二关搭好的六样开始，备消息的四样收着，先听听她怎么答，再一路“帮我做这一步”到通关', async ({ page, model }) => {
   takeDoneDialog(page); await page.goto('/?demo=call-tools');
-  await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 }); await expect(page.locator('.canvas-node')).toHaveCount(6);
+  await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 }); await expect(page.locator('.canvas-node')).toHaveCount(3); await expect(page.locator('.canvas-module-card')).toContainText('4 样');
   await page.locator('.guide-announce').waitFor({ state: 'attached' });
   const help = async (step: string) => { await expect(page.locator('.guide-announce')).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };
   const done = (task: string, next: string) => nextCanvasTask(page, task, next);
   // 导入：没有工具目录，回放里她说自己打不开链接，只能凭印象答。
   await help('把工牌上登记单的格式要求删掉'); await help('点“运行”，听听她怎么答'); await expect(page.locator('.letter-results')).toContainText('打不开链接', { timeout: 60_000 });
   await help('看看她这次收到了什么'); await read(page, '没有《寄信须知》的原文');
-  // 自己选齐四样：“合成一组”按钮上挂出牌子，点开的起名框已经填好名字。看完就取消，照旧替做这一步。
-  await expect(page.locator('.guide-announce')).toContainText('把消息那一段合成一组', { timeout: 60_000 });
-  for (const id of ['current', 'past', 'system', 'compose']) await page.locator(`.canvas-node[data-node-id="${id}"] header`).click({ modifiers: ['Shift'] });
-  const merge = page.locator('.canvas-group-action'); await expect(merge.locator('.canvas-spot-tag')).toHaveText('点这里'); await merge.locator('.canvas-spot-tag').click();
-  await expect(page.locator('.canvas-group-naming input')).toHaveValue('上下文组装'); await page.locator('.canvas-group-naming').getByRole('button', { name: '取消' }).click();
-  await help('把消息那一段合成一组'); await expect(page.locator('.canvas-group-card')).toContainText('上下文组装');
-  // 这一步替做两下：先展开看看，再收起来。
-  await help('双击这一组，看看里面，再收起来'); await expect(page.locator('.canvas-group-frame')).toBeVisible(); await help('双击这一组，看看里面，再收起来');
   await done('导入', '下一个任务：给她工具目录');
   await expect(page.getByRole('region', { name: '问题清单' })).toContainText('她没看过资料就答');
   await help('放上“工具定义”'); await help('填好工具目录，点“确认工具定义”'); await help('把工具目录交给电话线'); await help('让她能说要用工具');
@@ -150,8 +144,8 @@ test('第三关演示：从第二关搭好的六样开始，先听听她怎么�
 
 test('第四关演示：从第三关搭好的八样开始，先听听她怎么答，再一路“帮我做这一步”到通关', async ({ page, model }) => {
   takeDoneDialog(page); await page.goto('/?demo=build-loop');
-  // 八样都在：消息那四样合成了一张卡，收着。
-  await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 }); await expect(page.locator('.canvas-node')).toHaveCount(5); await expect(page.locator('.canvas-group-card')).toContainText('上下文组装');
+  // 八样都在：备消息的四样收成了一张模块卡。
+  await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 }); await expect(page.locator('.canvas-node')).toHaveCount(5); await expect(page.locator('.canvas-module-card')).toContainText('上下文组装');
   await expect(page.locator('dialog.tutorial-player')).toHaveCount(0);
   const announce = page.locator('.guide-announce'); await announce.waitFor({ state: 'attached' });
   const help = async (step: string) => { await expect(announce).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };
@@ -192,7 +186,7 @@ test('第四关演示：从第三关搭好的八样开始，先听听她怎么�
   // 三行并排：信里给的、第 1 次取回的资料里写着的、第 2 次她的工具请求。
   await expect(doneDialog(page).locator('.guide-note dt')).toHaveText(['信里给的', '第 1 次取回的资料里写着', '第 2 次她的工具请求']);
   await done('任务 2', '下一个任务：顺着查到底');
-  await help('点“运行”，和导入那次比一比'); await expect(page.getByRole('region', { name: '前后对照' })).toContainText('导入那次', { timeout: 60_000 });
+  await help('把 Tool Use 和它后面那张收成一个模块'); await expect(page.locator('.canvas-module-card')).toHaveCount(2); await help('点“运行”，和导入那次比一比'); await expect(page.getByRole('region', { name: '前后对照' })).toContainText('导入那次', { timeout: 60_000 });
   // 右边窄：这一次的三张资料卡在上面，导入那次取回的一份原文收成一行，点一下展开；原始的 JSON 收着。
   const earlier = page.locator('.letter-results .before-after > details'); await expect(page.locator('.letter-results .before-after > *').first()).toHaveAttribute('data-side', 'after'); await expect(earlier.locator('summary').first()).toHaveText('导入那次：只取回《搬家转寄办法》一份');
   await expect(earlier.locator('.fetched-page')).toBeHidden(); await earlier.locator('summary').first().click(); await expect(earlier.locator('.fetched-page')).toBeVisible();

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, renderHook } from '@testing-library/react';
 import type { CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
 import { demoGraph } from '../../demo/graphs';
-import { collectModule, moduleGroup, releaseModule } from '../../editor/groups';
+import { collectModule, moduleGroup } from '../../editor/groups';
 import type { CanvasTransactionHandle } from '../../editor/sharedcanvas';
 import { guidedLevel } from './index';
 import { GUIDE_START, guideProgress, guideView, moduleStep, withGuide } from './guide';
@@ -32,13 +32,13 @@ describe('打勾', () => {
     expect(at({})).toBe('collect'); expect(at({ groups: collected })).toBe('visit');
     expect(at({ groups: collected, seen: ['entered:context'] })).toBe('visit'); expect(at({ groups: collected, seen: ['entered:context', 'left:context'] })).toBe('finish');
   });
-  it('拆开以后不催他再收，也不拦着他往下走；还没收过就拆不了，仍旧停在第一步', () => {
-    expect(at({ groups: releaseModule({ graph, groups: collected }, 'context'), seen: ['collected:context'] })).toBe('finish'); expect(at({ groups: [], seen: [] })).toBe('collect');
+  it('收完又撤销了，退回第一步，再收一次；进去看过的不用再看', () => {
+    const seen = ['entered:context', 'left:context']; expect(at({ groups: [], seen })).toBe('collect'); expect(at({ groups: collected, seen })).toBe('finish');
   });
   it('别的模块收着、进过，都不算这一步的', () => { expect(at({ groups: collected, seen: ['entered:tools', 'left:tools'] })).toBe('visit'); });
   it('记下的几样跟着进度存，读回来还在；认不得的丢掉', () => {
-    const saved = withGuide({}, { ...GUIDE_START, seen: ['collected:context', 'entered:context'] });
-    expect(guideProgress(saved, 1).seen).toEqual(['collected:context', 'entered:context']);
+    const saved = withGuide({}, { ...GUIDE_START, seen: ['entered:context', 'left:context'] });
+    expect(guideProgress(saved, 1).seen).toEqual(['entered:context', 'left:context']);
   });
 });
 

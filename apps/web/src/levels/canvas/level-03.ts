@@ -1,9 +1,9 @@
-// 第三关“调用工具”：先听听她怎么答（导入），再给她工具目录、她说要用工具、让工具去取、先后由您定。文字照抄 docs/plans/browser-only/levels-02-04-redesign-spec.md 第四节，要改先改那里。
+// 第三关“调用工具”：先听听她怎么答（导入），再给她工具目录、她说要用工具、让工具去取、先后由您定。文字照抄 docs/plans/browser-only/levels-02-04-redesign-spec.md 第四节，要改先改那里；进到模块里改工牌那一步照 docs/plans/learner-experience/modules-tasks.md 第五节。
 // 这里是引导，不是台词：说到机制一律写“模型”；“她”指电话那头的员工。
 import { TOOL_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
 import { COMPOSE_FORMAT } from '../../../../../packages/levels/src/compose-messages';
-import { ASKED, LATEST, SENT, capable, fed, groupWith, has, peeked, saw, tried, wired } from './guide';
-import { PLAIN_BADGE, STACK, STACK_NAME, withoutBadgeLine } from './handover';
+import { ASKED, LATEST, SENT, capable, fed, has, saw, tried, wired } from './guide';
+import { PLAIN_BADGE, withoutBadgeLine } from './handover';
 import type { GuidePort, GuideSituation, GuideTip, GuideWire, GuidedLevel } from './guide';
 import { BADGE_FIELD, FIELDS } from './level-02';
 import { levelThreeReaction } from './level-03-story';
@@ -41,11 +41,6 @@ const PLAIN_TIP: GuideTip = {
 };
 const canRequest = ({ graph }: GuideSituation): boolean => capable(graph, 'toolCalls');
 const BEFORE = [INPUT, SYSTEM, HISTORY, COMPOSE, MODEL, OUTPUT], FORM_KINDS = [...BEFORE, TOOLS], ALL = [...FORM_KINDS, USE];
-// 带着合的第一组是“上下文组装”（接线和合组细案第六节），在 handover.ts。
-const stacked = (now: GuideSituation): boolean => now.grouped || Boolean(groupWith(now.graph, now.groups, STACK));
-const stackPeeked = (now: GuideSituation): boolean => now.grouped || peeked(now.graph, now.groups, STACK);
-const GROUP_STEP = { id: 'group', text: '把消息那一段合成一组', hint: '这一关还要放两样新组件。本轮用户消息、历史消息、系统提示、消息组装只管把消息叠好，以后不常动。按住 Shift 点这四样，点“合成一组”，名字用“上下文组装”。', brief: '按住 Shift 点：本轮用户消息、历史消息、系统提示、消息组装，再点“合成一组”。', help: { does: 'group', kinds: STACK, name: STACK_NAME } } as const;
-const PEEK_STEP = { id: 'peek', text: '双击这一组，看看里面，再收起来', hint: '里面原样都在。合不合，她收到的消息一个字都不差。', help: { does: 'peek', kinds: STACK } } as const;
 /** 任务的编号，导入算第 1 个。问题清单和插步都按它数。 */
 const INTRO = 1, FORM = 2, FILL = 3, FETCH = 4, FINAL = 5;
 
@@ -62,7 +57,6 @@ export const levelThree: GuidedLevel = {
     [USE]: [{ beside: MODEL, side: 'below' }, { beside: OUTPUT, side: 'below' }, { beside: OUTPUT, side: 'above' }],
   },
   shelfNote: task => task === INTRO ? '听完她怎么答，组件箱会多出新东西。' : task === FORM ? '下一个任务不加新组件。' : task === FILL ? '下一个任务会多出“Tool Use”。' : '这一关就这八样。',
-  grouping: STACK,
   // LLM Call 上的两个新接口，讲到了才露出来：看完“工具定义”的介绍露出“工具定义”，看完 Tool Use 的介绍、或者到“她说要用工具”，再露出“工具请求”。
   newPorts: [{ from: FORM, after: TOOLS }, { from: FORM, after: USE }],
   // 执行端口到最后一个任务，看过“数据线和执行线”那张卡才露出来（experience-interview.md 第十一节第 7 条）。
@@ -80,16 +74,13 @@ export const levelThree: GuidedLevel = {
       opens: BEFORE, fresh: [],
       figure: () => [],
       steps: [
-        { id: 'clear-format', text: '把工牌上登记单的格式要求删掉', hint: '上一关的 JSON 要求还在，留着她会照格式乱写。双击“系统提示”，换成旁边给的那一句。', brief: '双击“系统提示”，换成旁边给的那一句。', tip: PLAIN_TIP, help: { does: 'write', kind: SYSTEM, text: PLAIN_BADGE, strip: cleared }, done: formatCleared },
+        { id: 'clear-format', text: '进到“上下文组装”里，把工牌上登记单的格式要求删掉', hint: '双击“上下文组装”进去，再双击“系统提示”，换成旁边给的那一句。', tip: PLAIN_TIP, help: { does: 'write', kind: SYSTEM, text: PLAIN_BADGE, strip: cleared }, done: formatCleared },
         { id: 'try-mailing', text: '点“运行”，听听她怎么答', hint: '客人把《寄信须知》的网址写在信里了。这一次不核对，跑完就算。', trial: { key: 'mailing' }, help: { does: 'run' }, done: tried('mailing') },
         {
           id: 'look', text: '看看她这次收到了什么', hint: '不管她答了什么，她都没打开过这个网址。双击 LLM Call，点“本轮详情”：里面只有工牌和客人的信，没有《寄信须知》的原文。她的话有没有依据，您没法知道。', brief: '双击 LLM Call，点“本轮详情”。里面没有《寄信须知》的原文。',
           look: { id: 'look', at: SENT, title: '没有《寄信须知》的原文', lines: ['里面只有工牌和客人的信。她没打开过那个网址，说什么都没有依据。'] },
           help: { does: 'open', kind: MODEL, tab: 'latest' }, done: saw('look'),
         },
-        // 跑完、看过以后先收拾画布：这一关还要再放两样（细案第六节）。合组不进问题清单，收尾不加章。
-        { ...GROUP_STEP, done: stacked },
-        { ...PEEK_STEP, done: stackPeeked },
       ],
     },
     {
@@ -173,10 +164,10 @@ export const levelThree: GuidedLevel = {
     { id: 'repair-parts', from: 1, text: '把“系统提示”和“消息组装”放回画布', hint: '工牌和组装都要在。', help: { does: 'add', kinds: [SYSTEM, COMPOSE] }, needed: ({ graph }) => !has(graph, SYSTEM) || !has(graph, COMPOSE), done: () => false },
     { id: 'repair-badge', from: 1, text: '把工牌接回组装上', hint: '系统提示的“文本”→ 消息组装的“系统提示”。', wire: badgeIn, help: { does: 'wire', wire: badgeIn }, needed: ({ graph }) => !wired(graph, badgeIn), done: () => false },
     { id: 'repair-letter', from: 1, text: '把信接回组装上', hint: '本轮用户消息的“文本”→ 消息组装的“本轮输入”。', wire: letterIn, help: { does: 'wire', wire: letterIn }, needed: ({ graph }) => !wired(graph, letterIn), done: () => false },
-    { id: 'repair-stack', from: 1, text: '把叠好的消息接回电话线', hint: '消息组装的“消息列表”→ LLM Call 的“消息列表”。', wire: stackIn, help: { does: 'wire', wire: stackIn }, needed: ({ graph }) => !wired(graph, stackIn), done: () => false },
+    { id: 'repair-stack', from: 1, text: '把备好的消息接回电话线', hint: '“上下文组装”的“消息列表”→ LLM Call 的“消息列表”。', wire: stackIn, help: { does: 'wire', wire: stackIn }, needed: ({ graph }) => !wired(graph, stackIn), done: () => false },
     // 任务 3 起回答不再接到出口，换成取回的资料。
     { id: 'repair-answer', from: 1, until: FILL, text: '把回答接回出口', hint: '从 LLM Call 右边的“文本”，拖到“实际输出”左边的“文本”。', wire: answerOut, help: { does: 'wire', wire: answerOut }, needed: ({ graph }) => !wired(graph, answerOut), done: () => false },
-    { id: 'repair-format', from: FORM, text: '把登记单的格式从工牌上删掉', hint: '工牌上又有了 JSON 要求。双击“系统提示”，换成旁边给的那一句。', tip: PLAIN_TIP, help: { does: 'write', kind: SYSTEM, text: PLAIN_BADGE, strip: cleared }, needed: now => !formatCleared(now), done: () => false },
+    { id: 'repair-format', from: FORM, text: '把登记单的格式从工牌上删掉', hint: '工牌上还有 JSON 要求。进“上下文组装”里双击“系统提示”，换成旁边给的那一句。', tip: PLAIN_TIP, help: { does: 'write', kind: SYSTEM, text: PLAIN_BADGE, strip: cleared }, needed: now => !formatCleared(now), done: () => false },
     // 任务 1 给的工具目录。
     { id: 'repair-form', from: FILL, text: '把“工具定义”放回画布', hint: '工具目录不在了，她不知道有工具可以用。', help: { does: 'add', kinds: [TOOLS] }, needed: ({ graph }) => !has(graph, TOOLS), done: () => false },
     { id: 'repair-confirm', from: FILL, text: '重新确认工具定义', hint: '工具定义改过，还没确认。双击它，点“编辑工具定义”，四项填好再点“确认工具定义”。', help: { does: 'tool' }, needed: ({ tool }) => !tool, done: () => false },
@@ -187,8 +178,5 @@ export const levelThree: GuidedLevel = {
     { id: 'repair-request', from: FINAL, text: '把工具请求接回 Tool Use', hint: 'LLM Call 的“工具请求”→ Tool Use 的“工具请求”。', wire: requestOut, help: { does: 'wire', wire: requestOut }, needed: ({ graph }) => !wired(graph, requestOut), done: () => false },
     { id: 'repair-unwire-answer', from: FINAL, text: '删掉回答连到出口的线', hint: '点一下连到实际输出“文本”的线，按 Delete。实际输出只接取回的资料。', help: { does: 'unwire', port: answerPort }, needed: ({ graph }) => fed(graph, answerPort), done: () => false },
     { id: 'repair-result', from: FINAL, text: '把取回的资料接回出口', hint: 'Tool Use 的“工具结果”→ 实际输出的“工具结果”。', wire: resultOut, help: { does: 'wire', wire: resultOut }, needed: ({ graph }) => !wired(graph, resultOut), done: () => false },
-    // 跳过了导入：任务 1 开头插上合组那两步。合过一次以后不再插，拆了也不插。
-    { ...GROUP_STEP, id: 'repair-group', from: FORM, until: FORM, needed: now => !stacked(now), done: () => false },
-    { ...PEEK_STEP, id: 'repair-peek', from: FORM, until: FORM, needed: now => !stackPeeked(now), done: () => false },
   ],
 };

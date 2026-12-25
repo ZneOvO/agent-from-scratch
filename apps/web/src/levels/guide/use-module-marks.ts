@@ -19,7 +19,7 @@ export interface ModuleMarksInput {
 type Marks = ReadonlySet<ModuleMark>;
 interface Last { readonly task: string; readonly opened: number; readonly inside: ModuleKind | null; /** 还没看见存进去的。 */ readonly waiting: Marks; /** 这次打开以后交去存过的。 */ readonly given: Marks; /** 存不进去的。 */ readonly refused: Marks }
 const fresh = (task: string, opened: number): Last => ({ task, opened, inside: null, waiting: new Set(), given: new Set(), refused: new Set() });
-/** 收成过、进去过、出来过：发生的时候记进进度，拆开了、出来了以后引导还认。
+/** 进去过、出来过：发生的时候记进进度，出来了以后引导还认。
  * 同一时刻别处也在存进度，这一次可能被盖掉，所以没看见存进去就接着存。
  * 画布重新打开了，交去存的又没了，是浏览器存不进去：再存还是一样，画布会一遍遍重开。这几样先不存，等他再做一遍。 */
 export function useModuleMarks({ task, steps, sight, inside: heard, opened = 0, save }: ModuleMarksInput): void {

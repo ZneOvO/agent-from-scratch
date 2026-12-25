@@ -174,8 +174,8 @@ it('第五关演示：两边都存好了还要真的切回 A 才算做完；进�
   await waitFor(() => expect(document.querySelector('.chat-hers')?.textContent).toContain('寄信笔记'), { timeout: 20_000 }); await waitFor(() => expect(document.querySelectorAll('.session-waiting-row')).toHaveLength(0)); await waitFor(() => expect(document.querySelectorAll('.chat-mine')).toHaveLength(1));
 }, 180_000);
 
-/** 画布上那一组的“展开”“收起”。 */
-const unfold = (name: '展开' | '收起') => fireEvent.click([...document.querySelectorAll('.canvas-group-card button, .canvas-group-tab button')].find(button => button.textContent === name)!);
+/** 进到收着的模块里、回到外面。 */
+const enterModule = () => fireEvent.click(document.querySelector('.canvas-module-enter')!), leaveModule = () => fireEvent.click(document.querySelector('.canvas-module-back')!);
 /** 组件上标着“需检查”的有几个。 */
 const flagged = () => document.querySelectorAll('.component-status[data-diagnostic="true"]').length;
 /** 像人一样一个字一个字地打：框是只读的、锁着的，就打不进去。 */
@@ -192,16 +192,20 @@ const press = (name: string) => waitFor(() => { const found = screen.getAllByRol
 /** 等自动核对有机会发生：它在运行结束、记录读回来以后才发。 */
 const settle = () => new Promise(resolve => setTimeout(resolve, 600));
 
+/** 通关以后的样子：该收的模块收着，最后一个任务里进去看过、又出来了。 */
+const passedDraft = (workspaceId: string, levelId: Parameters<typeof demoReferenceDraft>[1]) => { const draft = demoReferenceDraft(workspaceId, levelId, undefined, true); return { ...draft, tool: { ...draft.tool, confirmed: true }, teachingState: { guide: { task: guidedLevel(levelId)!.tasks.length, finished: true, seen: ['entered:context', 'left:context'] } } }; };
+/** 等这张卡看得见。收在“上下文组装”里的，先进去。 */
+const reach = async (nodeId: string) => { await waitFor(() => expect(document.querySelector(`.canvas-module-enter, [data-node-id="${nodeId}"]`)).toBeTruthy(), { timeout: 60_000 }); await enabledButton('运行'); if (!document.querySelector(`[data-node-id="${nodeId}"]`)) enterModule(); };
 /** 演示里只有预设的回复，通关以后也不说“写自己的信”（experience-interview.md 第十节第 14 条）。 */
 function noOwnLetter() { for (const words of ['还想聊两句', '写一封自己的信', '写自己的信']) expect(document.body.textContent).not.toContain(words); }
 
 it.each(CANVAS_LEVEL_IDS)('%s 演示里通关以后也不能写自己的信：没有那句话，也没有按钮', async levelId => {
   browserDoubles(); runtime = demoRuntime(levelId);
-  const { workspaceId } = await runtime.prepare(), draft = demoReferenceDraft(workspaceId, levelId); draft.tool.confirmed = true;
-  await runtime.services.canvasStore!.save(workspaceId, levelId, { ...draft, teachingState: { guide: { task: guidedLevel(levelId)!.tasks.length, finished: true } } });
+  const { workspaceId } = await runtime.prepare(), draft = passedDraft(workspaceId, levelId);
+  await runtime.services.canvasStore!.save(workspaceId, levelId, draft);
   render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
   const input = draft.graph.nodes.find(node => node.kind === 'input.current')!.id;
-  await waitFor(() => expect(document.querySelector(`[data-node-id="${input}"] .canvas-node-inspect`)).toBeTruthy(), { timeout: 60_000 }); await enabledButton('运行'); noOwnLetter();
+  await reach(input); noOwnLetter();
   fireEvent.click(document.querySelector(`[data-node-id="${input}"] .canvas-node-inspect`)!); await screen.findByText('客人写的，不能改'); noOwnLetter();
 }, 120_000);
 
@@ -211,12 +215,11 @@ it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，�
   const { workspaceId } = await runtime.prepare(), store = runtime.services.canvasStore!, guest = getCanvasTaskSet(levelId)!.cases[0]!.caseId;
   // 第三关的出口只放取回的资料，信里要有网址，她才有东西可取。别的关出口是她的回信。
   const fetches = levelId === 'call-tools', letter = fetches ? `帮我取一下：${STATION_CABINET.mailing.url}` : '怎么让奶奶笑？', answer = fetches ? '工具取回的资料' : REPLAY_FALLBACK_TEXT;
-  const draft = demoReferenceDraft(workspaceId, levelId); draft.tool.confirmed = true;
-  await store.save(workspaceId, levelId, { ...draft, teachingState: { guide: { task: guidedLevel(levelId)!.tasks.length, finished: true } } });
+  const draft = passedDraft(workspaceId, levelId); await store.save(workspaceId, levelId, draft);
   // 只在正式模式里能写。借演示的后端当现成的后端，页面按正式模式来渲染。
   localStorage.setItem(LEARNER_SELECTED_LEVEL, levelId); render(<WorkspaceApp services={{ ...runtime.services, demo: demoEntry(false, '/learn/') }} initializeDraft={initializeCourseDraft} />);
   const input = draft.graph.nodes.find(node => node.kind === 'input.current')!.id, inspect = () => document.querySelector(`[data-node-id="${input}"] .canvas-node-inspect`);
-  await waitFor(() => expect(inspect()).toBeTruthy(), { timeout: 60_000 }); await enabledButton('运行');
+  await reach(input); expect(inspect()).toBeTruthy();
   const checks = watchChecks(), saved = async () => { await store.flush(); return (await store.load(workspaceId, levelId))!; };
   const write = async () => { if (!screen.queryByRole('button', { name: '写自己的信' })) fireEvent.click(inspect()!); fireEvent.click(await screen.findByRole('button', { name: '写自己的信' })); return waitFor(() => { const found = document.querySelector<HTMLTextAreaElement>('.task-settings-dialog[open] textarea[aria-label="您的信"]'); expect(found).toBeTruthy(); return found!; }); };
   const dialog = () => document.querySelector<HTMLElement>('.task-settings-dialog')!, close = () => fireEvent.click(within(dialog()).getByRole('button', { name: '关闭' }));
@@ -269,8 +272,8 @@ it.each([
   for (const text of steps) { await step(text); await press('帮我做这一步'); await settle(); seen.push(flagged()); }
   await step(after); await waitFor(() => expect(document.querySelector('.workbench-status')?.textContent).toContain('跑完了，这一次不核对')); await settle();
   expect([...seen, flagged()]).toEqual([...steps, after].map(() => 0)); expect(checks()).toBe(0);
-  // 通关以前没有“写自己的信”，来信改不了。第四关的信收在“上下文组装”那一组里，先展开。
-  if (document.querySelector('.canvas-group-card')) unfold('展开');
+  // 通关以前没有“写自己的信”，来信改不了。信收在“上下文组装”里，先进去；第三关刚替他改过工牌，人已经在里面。
+  if (document.querySelector('.canvas-module-card')) enterModule();
   fireEvent.click(document.querySelector('.canvas-node[data-node-id="current"] .canvas-node-inspect')!); await screen.findByText('客人写的，不能改');
   expect(screen.queryByRole('button', { name: '写自己的信' })).toBeNull();
 }, 120_000);
@@ -293,6 +296,10 @@ async function chainTwo({ step, help }: Pick<ReturnType<typeof walker>, 'step' |
   fireEvent.click(within(await screen.findByRole('dialog', { name: '数据线和执行线' })).getByRole('button', { name: '知道了' })); await waitFor(() => expect(controlPort()).toBeTruthy()); expect(document.body.textContent).toContain('显示执行端口');
   await help(...EXECUTION); await step('点“运行”');
 }
+/** 头一次收成一个模块，弹它的介绍，看完关掉。 */
+const metModule = async (name: string) => { fireEvent.click(within(await screen.findByRole('dialog', { name }, { timeout: 20_000 })).getByRole('button', { name: '知道了' })); await waitFor(() => expect(screen.queryByRole('dialog', { name })).toBeNull()); };
+/** 第二关最后一个任务开头：收成“上下文组装”，进去看看，再出来。 */
+const collectContext = async ({ help }: Pick<ReturnType<typeof walker>, 'help'>) => { const visit = '双击“上下文组装”，进去看看，再回来'; await help('把备消息的四样收成一个模块'); await metModule('上下文组装'); await help(visit); await waitFor(() => expect(document.querySelector('.canvas-module-bar')).toBeTruthy()); await help(visit); };
 const closeDetails = () => fireEvent.click(screen.getByRole('button', { name: '关闭组件详情' }));
 const badgeText = () => { fireEvent.click(document.querySelector('.canvas-node[data-node-id^="system"] .canvas-node-inspect')!); return waitFor(() => { const found = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="系统提示"]'); expect(found).toBeTruthy(); return found!; }); };
 
@@ -313,14 +320,14 @@ it('第二关演示从头走到通关：换信看得出换好了，“消息列�
   await step('把登记单的格式写进工牌'); expect(screen.queryByRole('button', { name: '填进工牌' })).toBeNull(); let field = await badgeText(); const mine = `${field.value}\n说话客气一点，别用感叹号。`; fireEvent.change(field, { target: { value: mine } });
   await waitFor(() => expect(document.querySelector('.coach-bubble')?.textContent).toContain('接在原来的话后面')); await help('把登记单的格式写进工牌'); await step('再点“运行”，和第一次比一比'); field = await badgeText(); expect(field.value).toBe(`${mine}\n${COMPOSE_FORMAT}`);
   await help('再点“运行”，和第一次比一比'); await onward('任务 3', '下一个任务：换一位客人');
-  await help('点“运行”，回这封信', '收好信'); await waitFor(() => expect(document.querySelector('.guide-rail')?.textContent).toContain('这一关通关了'), { timeout: 20_000 });
+  await collectContext({ help }); await help('点“运行”，回这封信', '收好信'); await waitFor(() => expect(document.querySelector('.guide-rail')?.textContent).toContain('这一关通关了'), { timeout: 20_000 });
 }, 180_000);
 
 it('第三关演示从头走到通关：去掉登记单的格式，学习者在工牌上写的别的话还在', async () => {
   browserDoubles(); open('call-tools'); const { step, help, read, onward } = walker();
-  await step('把工牌上登记单的格式要求删掉'); expect(screen.queryByRole('button', { name: '改好工牌' })).toBeNull(); let field = await badgeText(); expect(field.value).toContain('JSON'); fireEvent.change(field, { target: { value: `${field.value}\n说话客气一点，别用感叹号。` } });
+  await step('把工牌上登记单的格式要求删掉'); expect(screen.queryByRole('button', { name: '改好工牌' })).toBeNull(); enterModule(); let field = await badgeText(); expect(field.value).toContain('JSON'); fireEvent.change(field, { target: { value: `${field.value}\n说话客气一点，别用感叹号。` } });
   await waitFor(() => expect(document.querySelector('.coach-bubble')?.textContent).toContain('您自己加过别的规矩，就留着')); await help('把工牌上登记单的格式要求删掉'); await step('点“运行”，听听她怎么答'); field = await badgeText(); expect(field.value).not.toContain('JSON'); expect(field.value).toContain('说话客气一点，别用感叹号。');
-  await help('点“运行”，听听她怎么答', '看看她这次收到了什么'); await read('没有《寄信须知》的原文'); await help('把消息那一段合成一组', '双击这一组，看看里面，再收起来', '双击这一组，看看里面，再收起来'); await onward('导入', '下一个任务：给她工具目录');
+  await help('点“运行”，听听她怎么答', '看看她这次收到了什么'); await read('没有《寄信须知》的原文'); await onward('导入', '下一个任务：给她工具目录');
   await help('放上“工具定义”', '填好工具目录，点“确认工具定义”', '把工具目录交给电话线', '让她能说要用工具'); await onward('任务 1', '下一个任务：她说要用工具');
   await help('再点“运行”，和导入那次比一比', '看看她要用哪个工具'); await read('她提出的工具请求'); await onward('任务 2', '下一个任务：让工具去取');
   await help('放上“Tool Use”', '把工具请求交给 Tool Use', '删掉回答连到出口的线', '把取回的资料放到出口', '点“运行”，和导入那次比一比');
@@ -331,21 +338,11 @@ it('第三关演示从头走到通关：去掉登记单的格式，学习者在�
   await help('点“运行”', '收好信'); await waitFor(() => expect(document.querySelector('.guide-rail')?.textContent).toContain('这一关通关了'), { timeout: 20_000 });
 }, 180_000);
 
-it('第三关自己动手：合组那步把要点的四样一起圈出来，点中一个少一个；“工具定义”“工具请求”讲到才露出来；确认工具定义以后窗口自己关上，那一步打勾', async () => {
+it('第三关自己动手：“工具定义”“工具请求”讲到才露出来；确认工具定义以后窗口自己关上，那一步打勾', async () => {
   browserDoubles(); localStorage.setItem(COMPONENTS_MET_KEY, JSON.stringify(INTRODUCED_KINDS.filter(kind => kind !== 'tools.define' && kind !== 'tools.execute')));
   open('call-tools'); const { step, help, read, onward } = walker(), node = (id: string) => document.querySelector<HTMLElement>(`.canvas-node[data-node-id^="${id}"]`)!;
   const ports = () => { expect(document.querySelector('[aria-label="call 输入 messages"]')).toBeTruthy(); return [document.querySelector('[aria-label="call 输入 tools"]'), document.querySelector('[aria-label="call 输出 toolRequests"]')].map(Boolean); };
-  await help('把工牌上登记单的格式要求删掉', '点“运行”，听听她怎么答', '看看她这次收到了什么'); expect(ports()).toEqual([false, false]); await read('没有《寄信须知》的原文');
-
-  // 按住 Shift 一个个点：还没点的都圈着，四个都点了就不圈了。刚替他写过的工牌还会再圈三秒，等它过去。
-  await step('把消息那一段合成一组'); const ringed = () => [...document.querySelectorAll('.react-flow__node.spotlight')].map(item => item.getAttribute('data-id')), four = ['current', 'past', 'system', 'compose'];
-  expect(document.querySelector('.guide-rail')?.textContent).toContain('本轮用户消息、历史消息、系统提示、消息组装'); fireEvent.keyDown(document, { key: 'Shift', code: 'ShiftLeft', shiftKey: true });
-  for (const [i, id] of four.entries()) { await waitFor(() => expect([...ringed()].sort()).toEqual(four.slice(i).sort()), { timeout: 6000 }); fireEvent.click(node(id).closest('.react-flow__node')!, { shiftKey: true }); }
-  await waitFor(() => expect(ringed()).toEqual([])); fireEvent.keyUp(document, { key: 'Shift', code: 'ShiftLeft' });
-  // 四样选齐了，牌子换到“合成一组”按钮上；点开的起名框里，名字已经填好。
-  const merge = document.querySelector<HTMLButtonElement>('.canvas-group-action')!; await waitFor(() => expect(merge.querySelector('.canvas-spot-tag')?.textContent).toBe('点这里')); fireEvent.click(merge);
-  const naming = document.querySelector<HTMLElement>('.canvas-group-naming')!; expect(naming.querySelector('input')!.value).toBe('上下文组装'); expect(merge.querySelector('.canvas-spot-tag')).toBeNull(); fireEvent.click(within(naming).getByRole('button', { name: '取消' }));
-  await help('把消息那一段合成一组', '双击这一组，看看里面，再收起来', '双击这一组，看看里面，再收起来'); expect(ports()).toEqual([false, false]); await onward('导入', '下一个任务：给她工具目录');
+  await help('把工牌上登记单的格式要求删掉', '点“运行”，听听她怎么答', '看看她这次收到了什么'); expect(ports()).toEqual([false, false]); await read('没有《寄信须知》的原文'); await onward('导入', '下一个任务：给她工具目录');
 
   // 介绍看完才露出“工具定义”；“工具请求”等到她说要用工具。
   const intro = await screen.findByRole('dialog', { name: '工具定义' }); expect(ports()).toEqual([false, false]); fireEvent.click(within(intro).getByRole('button', { name: '知道了' })); await waitFor(() => expect(ports()).toEqual([true, false]));
@@ -361,7 +358,7 @@ it('第三关自己动手：合组那步把要点的四样一起圈出来，点�
 
 it('从第一关一路做到第四关：每一关带的都是自己搭的画布，工牌上的话、名字、分组都在，“帮我做这一步”和预设的回复照样认得', async () => {
   browserDoubles(); localStorage.removeItem(DEMO_STORAGE.staff); open('connect-model'); const { step, help, read, onward } = walker(), rail = () => document.querySelector('.guide-rail')?.textContent ?? '';
-  const count = (nodes: number) => waitFor(() => expect(document.querySelectorAll('.canvas-node:not(.canvas-group-card)')).toHaveLength(nodes), { timeout: 60_000 });
+  const count = (nodes: number) => waitFor(() => expect(document.querySelectorAll('.canvas-node[data-node-id]')).toHaveLength(nodes), { timeout: 60_000 });
   /** 收好信，从完成页进下一关。 */
   const finish = async (level: string) => { await help('收好信'); await waitFor(() => expect(rail()).toContain('这一关通关了'), { timeout: 20_000 }); noOwnLetter(); fireEvent.click(await within(await screen.findByRole('dialog', { name: '这一关通关了' })).findByRole('button', { name: `进入${level}` })); };
   // 第一关：自己选人、改名叫小紫，名字要一直带着。
@@ -376,22 +373,21 @@ it('从第一关一路做到第四关：每一关带的都是自己搭的画布�
   await help('把工牌接到组装上', '把信接到组装上', '删掉上一关那根直通的线', '把叠好的消息交给电话线', '再点“运行”，和导入那次比一比', '看看她这次收到了什么'); await read('这回是两条消息'); await onward('任务 1', '放进聊天记录，去下一个任务');
   await help('放上“历史消息”', '把聊天记录接到组装上', '再点“运行”，和导入那次比一比', '看看她这次收到了什么'); await read('这回有四条'); await onward('任务 2', '放进聊天记录，去下一个任务');
   await help('先点“运行”，看她自己写的登记单'); await read('她自己编的格式'); fireEvent.click(within(await screen.findByRole('dialog', { name: /JSON/ })).getByRole('button', { name: '知道了' }));
-  await help('把登记单的格式写进工牌', '再点“运行”，和第一次比一比'); await onward('任务 3', '下一个任务：换一位客人'); await help('点“运行”，回这封信'); await finish('第三关');
+  await help('把登记单的格式写进工牌', '再点“运行”，和第一次比一比'); await onward('任务 3', '下一个任务：换一位客人'); await collectContext({ help }); await help('点“运行”，回这封信'); await finish('第三关');
 
-  // 第三关：六样都在，工牌还是自己写的那一句，后面接着登记单的格式。去掉格式以后，那一句一个字不少。
-  await step('把工牌上登记单的格式要求删掉'); await count(6); let field = await badgeText(); expect(field.value).toBe(`${own}\n${COMPOSE_FORMAT}`); closeDetails();
+  // 第三关：六样都在，备消息的四样还收着。进到里面，工牌还是自己写的那一句，后面接着登记单的格式。去掉格式以后，那一句一个字不少。
+  await step('把工牌上登记单的格式要求删掉'); await count(2); enterModule(); await count(4); let field = await badgeText(); expect(field.value).toBe(`${own}\n${COMPOSE_FORMAT}`); closeDetails();
   await help('把工牌上登记单的格式要求删掉'); await step('点“运行”，听听她怎么答'); field = await badgeText(); expect(field.value).toContain(own); expect(field.value).not.toContain('JSON'); const badge = field.value; closeDetails();
-  await help('点“运行”，听听她怎么答'); await waitFor(() => expect(document.querySelector('.letter-results')?.textContent).toContain('100 克'), { timeout: 20_000 }); await help('看看她这次收到了什么'); await read('没有《寄信须知》的原文');
-  await help('把消息那一段合成一组', '双击这一组，看看里面，再收起来', '双击这一组，看看里面，再收起来'); await onward('导入', '下一个任务：给她工具目录');
+  await help('点“运行”，听听她怎么答'); await waitFor(() => expect(document.querySelector('.letter-results')?.textContent).toContain('100 克'), { timeout: 20_000 }); await help('看看她这次收到了什么'); await read('没有《寄信须知》的原文'); await onward('导入', '下一个任务：给她工具目录');
   await help('放上“工具定义”', '填好工具目录，点“确认工具定义”', '把工具目录交给电话线', '让她能说要用工具'); await onward('任务 1', '下一个任务：她说要用工具');
   await help('再点“运行”，和导入那次比一比', '看看她要用哪个工具'); await read('她提出的工具请求'); await onward('任务 2', '下一个任务：让工具去取');
   await help('放上“Tool Use”', '把工具请求交给 Tool Use', '删掉回答连到出口的线', '把取回的资料放到出口', '点“运行”，和导入那次比一比', '看看取回了什么'); fireEvent.click(await waitFor(() => { const more = document.querySelector<HTMLElement>('.component-details .fetched-page-more'); expect(more).toBeTruthy(); return more!; })); expect(document.querySelector('mark')).toBeNull();
   await read('取回来的原文'); await onward('任务 3', '下一个任务：先后由您定'); await chainTwo({ step, help });
   await help('点“运行”'); await finish('第四关');
 
-  // 第四关：八样，消息那四样还合成一组，里面的工牌也还是自己写的。
-  await step('点“运行”，听听她怎么答'); await waitFor(() => expect(document.querySelector('.canvas-group-card')?.textContent).toContain('上下文组装'), { timeout: 60_000 }); await count(4); unfold('展开'); await count(8);
-  field = await badgeText(); expect(field.value).toBe(badge); closeDetails(); unfold('收起');
+  // 第四关：八样，备消息的四样还收着，里面的工牌也还是自己写的。
+  await step('点“运行”，听听她怎么答'); await waitFor(() => expect(document.querySelector('.canvas-module-card')?.textContent).toContain('上下文组装'), { timeout: 60_000 }); await count(4); enterModule(); await count(4);
+  field = await badgeText(); expect(field.value).toBe(badge); closeDetails(); leaveModule();
   await help('点“运行”，听听她怎么答', '找另一份资料写在哪');
   // 就在开着的运行结果里看：替他点开“看全文”，写着另一份资料名字和网址的那一段标亮；引导底下摘出来的也是这一段。画布上不挂“双击这里”。
   const pages = () => document.querySelector<HTMLElement>('.letter-results .fetched-page')!; expect(document.querySelector('.component-details')).toBeNull(); expect(document.querySelector('.canvas-spot-tag')).toBeNull();
@@ -410,7 +406,7 @@ it('从第一关一路做到第四关：每一关带的都是自己搭的画布�
   await waitFor(() => { const words = document.querySelector('.before-after')?.textContent; expect(words).toContain('第三关没查那次'); expect(words).toContain('100 克'); expect(words).toContain(MAILING_ANSWER); }, { timeout: 20_000 }); expect(document.querySelector('.compare-source')?.textContent).toContain('一封平信最重 20 克。');
   await help('看看她第二次看到了什么'); await read('后面多了两条'); await onward('任务 1', '下一个任务：查完再查');
   await help('点“运行”，这回信里只有一个网址', '看看第二次请求的网址是哪来的'); await read('第二次请求的网址'); await onward('任务 2', '下一个任务：顺着查到底');
-  await help('点“运行”，和导入那次比一比', '收好信'); await waitFor(() => expect(rail()).toContain('这一关通关了'), { timeout: 20_000 }); noOwnLetter();
+  await help('把 Tool Use 和它后面那张收成一个模块'); await metModule('工具执行'); await help('点“运行”，和导入那次比一比', '收好信'); await waitFor(() => expect(rail()).toContain('这一关通关了'), { timeout: 20_000 }); noOwnLetter();
   // 第四关后面接着的是会话关：完成页上的按钮真的走得进去。
   fireEvent.click(await within(await screen.findByRole('dialog', { name: '这一关通关了' })).findByRole('button', { name: '进入第五关' })); expect(await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 60_000 })).toBeTruthy();
 }, 300_000);
@@ -427,10 +423,10 @@ it('第四关导入：结果关掉了照提示点“结果”能回来；自己�
 
 it('客人的信真的没通过时照样标“需检查”，说的是“这次没通过”，不说“改好才能运行”', async () => {
   browserDoubles(); runtime = demoRuntime('compose-messages');
-  const { workspaceId } = await runtime.prepare(), draft = demoReferenceDraft(workspaceId, 'compose-messages');
+  const { workspaceId } = await runtime.prepare(), draft = passedDraft(workspaceId, 'compose-messages');
   // 工牌上的格式要求没了，她写出来的就不是 JSON。
   draft.graph.nodes.find(node => node.kind === 'system.prompt')!.config.text = '你在 AI 驿站接待客人。';
-  await runtime.services.canvasStore!.save(workspaceId, 'compose-messages', { ...draft, history: [], teachingState: { guide: { task: guidedLevel('compose-messages')!.tasks.length, finished: true } } });
+  await runtime.services.canvasStore!.save(workspaceId, 'compose-messages', { ...draft, history: [] });
   render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
   await screen.findByRole('region', { name: '组装消息工作台' }, { timeout: 60_000 }); await press('运行');
   await waitFor(() => expect(flagged()).toBe(1), { timeout: 20_000 });
