@@ -12,7 +12,7 @@
 .guide-stuck { margin-top:8px; }
 .guide-stuck ul { margin:2px 0 8px; padding:0; list-style:none; }
 .guide-stuck p { margin:0; }
-.guide-rail .guide-stuck li > .guide-link { margin:0; padding:0; }
+.guide-rail .guide-stuck li > .guide-link { flex:none; margin:0; padding:0; }
 .guide-stuck > button { margin-top:8px; }
 /* 看那次运行用的方案：顶上一条，画布在它下面。 */
 .session-inspected { position:absolute; inset:0; display:flex; flex-direction:column; }

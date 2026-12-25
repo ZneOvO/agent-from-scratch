@@ -74,7 +74,7 @@ export function SessionWiring(p: SessionWiringProps) {
         const next = foldSession(request.solve(solution)), { groups: before = [], positions } = now.editorState, groups = adoptCards(now.graph, next, before);
         const added = next.nodes.find(node => !now.graph.nodes.some(item => item.id === node.id)), moved = new Set(next.nodes.filter(({ id }) => moduleHolding(groups, id) !== moduleHolding(before, id)).map(({ id }) => id));
         const editorState = { ...now.editorState, ...(now.editorState.groups ? { groups: [...groups] } : {}), positions: Object.fromEntries(Object.entries(positions).filter(([id]) => !moved.has(id))), selectedNodeIds: [], selectedEdgeIds: [] };
-        if (added) setFound({ nodeId: added.id });
+        const seen = added?.id ?? [...moved][0]; if (seen) setFound({ nodeId: seen });
         return { ...now, graph: next, editorState: { ...editorState, positions: settle(next, editorState) } };
       }, { reason: 'help', semantic: true });
     } catch { refused = true; }

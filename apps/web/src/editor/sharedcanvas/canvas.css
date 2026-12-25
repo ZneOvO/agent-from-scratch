@@ -381,6 +381,8 @@
 .react-flow__node.spotlight { z-index:1001 !important; }
 .react-flow__node.spotlight :is(.component-assembly,.canvas-folder) { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent),0 0 0 9px color-mix(in srgb,var(--accent) 22%,transparent),0 10px 24px color-mix(in srgb,var(--ink) 14%,transparent); }
 .react-flow__node.spotlight .component-assembly.assembly-data { --paper-rim:var(--accent); --paper-rim-width:5px; --paper-halo:color-mix(in srgb,var(--accent) 22%,transparent); --paper-halo-width:18px; }
+/* 还没接线的平时画成灰的；引导圈住它的时候照原色画，圈才看得清。 */
+.react-flow__node.spotlight .canvas-node[data-unused=true] .component-assembly { opacity:1; filter:none; }
 .react-flow__node.spotlight .paper-ring { animation:canvas-paper-spot 1.6s var(--ease) infinite; }
 @keyframes canvas-paper-spot { from { stroke-width:0; stroke-opacity:.6; } to { stroke-width:52px; stroke-opacity:0; } }
 .react-flow__node.spotlight .canvas-node:not(.role-data)::after { content:""; position:absolute; inset:-3px; border-radius:16px; pointer-events:none; animation:canvas-spot 1.6s var(--ease) infinite; }

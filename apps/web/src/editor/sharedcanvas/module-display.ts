@@ -5,7 +5,7 @@
 import { CANVAS_VERSION } from '@agent-learning/contracts';
 import type { CanvasEdge, CanvasEditorState, CanvasEndpoint, CanvasGraph, CanvasPort, EditorGroup, ModuleKind } from '@agent-learning/contracts';
 import { canvasPort } from '../../../../../packages/capabilities/src';
-import { MODULES, moduleCardId, moduleOfCard, modulePorts } from '../../../../../packages/levels/src/modules';
+import { moduleCardId, moduleOfCard, modulePorts } from '../../../../../packages/levels/src/modules';
 import type { ModulePort } from '../../../../../packages/levels/src/modules';
 import { moduleHolding, moduleWires, openModulePorts } from '../../../../../packages/levels/src/module-wires';
 import type { ModuleWire } from '../../../../../packages/levels/src/module-wires';

@@ -236,7 +236,10 @@ it('要接的卡拿在了外面，没有口可走：圈住它，下面挂“收�
   const mine = page.graph().nodes.at(-1)!.id, button = () => page.node(mine)?.querySelector<HTMLElement>('.canvas-join'); expect(page.node(mine)!.className).toContain('spotlight'); expect(button()!.textContent).toBe('收进“上下文组装”'); expect(button()!.dataset.asked).toBe('true'); expect(page.node('module-context')!.className).not.toContain('spotlight');
   // 人在里面：叫他出来，说的是接下来在外面，不说这根线在外面接。
   page.enter('context'); expect(page.one('.canvas-module-bar')!.textContent).toContain('接下来在外面，先回到上一层'); page.back();
-  fireEvent.click(button()!); expect(page.groups().find(group => group.module === 'context')!.nodeIds).toContain(mine); expect(page.notice()).toContain('已收进“上下文组装”'); expect(page.node('module-context')!.textContent).toContain('双击进去'); page.enter('context');
+  fireEvent.click(button()!); expect(page.groups().find(group => group.module === 'context')!.nodeIds).toContain(mine); expect(page.notice()).toContain('已收进“上下文组装”');
+  // 收东西的摆在里面最右边，线从左往右接。
+  const { positions } = page.doc().editorState; for (const id of page.groups().find(group => group.module === 'context')!.nodeIds.filter(id => id !== mine)) expect(positions[mine]!.x).toBeGreaterThan(positions[id]!.x);
+  expect(page.node('module-context')!.textContent).toContain('双击进去'); page.enter('context');
   page.wire(`${system} 输出 text`, `${mine} 输入 system`); expect(page.graph().edges.at(-1)).toMatchObject({ from: { nodeId: system }, to: { nodeId: mine, port: 'system' } }); page.back(); expect(page.ports('module-context')).toEqual(['消息列表']);
 });
 it('该放外面的拿在了模块里：不叫他进进出出，圈住它，挂“拿到外面”；拿出来不压着别的卡，模块卡不动，能撤销', () => {

@@ -573,6 +573,8 @@ function CanvasInner(given: TeachingCanvasProps) {
     const occupied = !(fanIn && edge.kind === 'control') && graph.edges.some(e => e.id !== edge.id && e.to.nodeId === edge.to.nodeId && e.to.port === edge.to.port);
     try {
       emit(joined(edge, draft.replacing), draft.replacing ? 'reconnect' : 'connect', true); clearWire();
+      // 替他接的时候人在里面、又有一张刚收进来：露不全就重新放进画面。
+      if (across && room.current.module) { refresh(); center(edge.to.nodeId, false); }
       const drawnNow = across ? drawing.current(value.current.graph, value.current.editorState).scene : null, seen = drawnNow?.graph.edges.find(item => drawnNow.wires.get(item.id)?.edges.some(id => value.current.graph.edges.some(real => real.id === id && wireEnds(real) === wireEnds(edge))));
       setLanded({ edge: wireEnds(seen ?? edge) });
       // 接在模块的口上，另一头还空着：说清差哪一头。
@@ -916,10 +918,10 @@ function CanvasInner(given: TeachingCanvasProps) {
     emit({ ...next, editorState: { ...editor, selectedNodeIds: [], selectedEdgeIds: [], viewport: showAll(displayBoxes(displayOf(editor)), editor.viewport) } }, 'ungroup');
     setNotice(half ? `已拆开“${group.name}”。只接了一头的线没有留下，别的都没变。可以撤销。` : `已拆开“${group.name}”，组件和线都没变。可以撤销。`);
   };
-  /** 摆到用它的那样左边，组里右边的往右让；没人用它，就跟在给它东西的那样后面，摆在最右边。inside 是已经在里面的几样。 */
+  /** 摆到用它的那样左边，组里右边的往右让。还没人用它：收东西的摆在最右边，线从左往右接；只给东西的摆在最底下。inside 是已经在里面的几样。 */
   const besideUser = (graph: CanvasGraph, id: string, inside: readonly string[], positions: EditorState['positions']): EditorState['positions'] => {
-    const bounds = canvasBounds(graph, positions, projection).filter(box => inside.includes(box.id)), anchor = bounds.find(box => graph.edges.some(edge => edge.from.nodeId === id && edge.to.nodeId === box.id)), giver = bounds.find(box => graph.edges.some(edge => edge.to.nodeId === id && edge.from.nodeId === box.id));
-    if (!anchor && giver) return { ...positions, [id]: { x: Math.max(...bounds.map(box => box.x + box.width)) + FLOW_GAP, y: giver.y } };
+    const bounds = canvasBounds(graph, positions, projection).filter(box => inside.includes(box.id)), anchor = bounds.find(box => graph.edges.some(edge => edge.from.nodeId === id && edge.to.nodeId === box.id)), giver = bounds.find(box => graph.edges.some(edge => edge.to.nodeId === id && edge.from.nodeId === box.id)), takes = projection.get(id)!.ports.some(port => port.direction === 'input');
+    if (!anchor && bounds.length && takes) return { ...positions, [id]: { x: Math.max(...bounds.map(box => box.x + box.width)) + FLOW_GAP, y: giver?.y ?? Math.min(...bounds.map(box => box.y)) } };
     if (!anchor) return { ...positions, [id]: { x: Math.min(...bounds.map(box => box.x)), y: Math.max(...bounds.map(box => box.y + box.height)) + 48 } };
     const { point, moved } = roomOnLeft(bounds, anchor, projection.get(id)!);
     return { ...positions, ...moved, [id]: point };
