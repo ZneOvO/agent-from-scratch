@@ -51,17 +51,14 @@ export async function drag(page: Page, wire: string) {
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move((x + u) / 2, (y + v) / 2, { steps: 6 }); await page.mouse.move(u, v, { steps: 6 }); await page.mouse.up();
   for (const key of [from, to]) await expect(canvas.locator('.canvas-port').filter({ has: page.locator(`[data-port="${key}"]`) }), `${wire}：${key}`).toHaveAttribute('data-connected', 'true');
 }
-const moduleCard = (page: Page, module: ModuleKind) => page.locator(`.canvas-module-card[data-module="${module}"]`), moduleBar = (page: Page) => page.locator('.canvas-module-bar');
 /** 按住 Shift 一张一张点，再点“收成模块”；头一次收这个模块会弹介绍，看完关掉。names 是卡片上的名字，一样的名字写几次就点几张。 */
 export async function collect(page: Page, module: ModuleKind, names: readonly string[]) {
-  for (const [index, name] of names.entries()) await page.locator('.canvas-node').filter({ has: page.locator('header').getByText(name, { exact: true }) }).nth(names.slice(0, index).filter(item => item === name).length).locator('header').first().click({ modifiers: ['Shift'] });
-  await page.locator('.canvas-module-collect').click(); await expect(moduleCard(page, module)).toBeVisible();
+  for (const [index, name] of names.entries()) await page.locator('.canvas-node:visible').filter({ has: page.locator('header').getByText(name, { exact: true }) }).nth(names.slice(0, index).filter(item => item === name).length).locator('header').first().click({ modifiers: ['Shift'] });
+  await page.locator('.canvas-module-collect:visible').click(); await expect(page.locator(`.canvas-module-card[data-module="${module}"]:visible`)).toBeVisible();
   const intro = page.locator('dialog.intro-dialog[open]').getByRole('button', { name: '知道了' }); await page.waitForTimeout(300); if (await intro.count()) await intro.click();
 }
-/** 双击模块卡进到里面。 */
-export async function enterModule(page: Page, module: ModuleKind) { await moduleCard(page, module).locator('header').first().dblclick(); await expect(moduleBar(page)).toBeVisible(); await page.waitForTimeout(300); }
-/** 点“回到上一层”出来。 */
-export async function leaveModule(page: Page, module: ModuleKind) { await page.locator('.canvas-module-back').click(); await expect(moduleBar(page)).toHaveCount(0); await expect(moduleCard(page, module)).toBeVisible(); await page.waitForTimeout(300); }
+/** 双击模块卡进到里面、点“回到上一层”出来：和接线的用例用同一份。 */
+export { intoModule, outOfModule } from './session-page';
 /** 双击“工具定义”打开它。 */
 export async function openTools(page: Page) { await page.locator('.session-wiring .canvas-node').filter({ hasText: '工具定义' }).locator('header').first().dblclick(); const dialog = page.getByRole('dialog', { name: '工具定义' }); await expect(dialog).toBeVisible(); return dialog; }
 /** 新建一个会话，填上示例文字，自己点“开始运行”，等它跑完。 */

@@ -51,21 +51,20 @@ describe('在哪一层动手', () => {
     expect(layerCall(write, graph, sight([]), null)).toBeNull();
   });
   it('要改的卡在外面，人在模块里：圈“回到上一层”；不用动画布的步骤不圈', () => {
-    expect(layerCall(step({ does: 'open', kind: 'llm.call', tab: 'latest' }), graph, sight(collected), 'context')?.label).toBe('点这里，回到外面');
+    expect(layerCall(step({ does: 'open', kind: 'llm.call', tab: 'latest' }), graph, sight(collected), 'context')?.label).toBe('');
     expect(layerCall(step({ does: 'run' }), graph, sight(collected), 'context')).toBeNull(); expect(layerCall(undefined, graph, sight(collected), 'context')).toBeNull();
   });
   it('进去看过了，就圈着叫他出来', () => {
-    expect(layerCall(steps[1], graph, sight(collected), null)?.label).toBe('双击进去'); expect(layerCall(steps[1], graph, sight(collected, ['entered:context']), 'context')?.label).toBe('点这里，回到外面');
+    expect(layerCall(steps[1], graph, sight(collected), null)?.label).toBe('双击进去'); expect(layerCall(steps[1], graph, sight(collected, ['entered:context']), 'context')?.label).toBe('');
   });
 });
 
 describe('帮我做这一步', () => {
   /** 画布的假句柄：只记先后，进出照真的来。 */
-  const setup = (help: GuideHelp, groups: readonly EditorGroup[], { marks = [] as string[], from = graph, inside = null as ModuleKind | null, plain = false } = {}) => {
+  const setup = (help: GuideHelp, groups: readonly EditorGroup[], { marks = [] as string[], from = graph, inside = null as ModuleKind | null } = {}) => {
     const calls: string[] = []; let where = inside, now = groups;
-    const old = { add: (kind: string) => { calls.push(`拿 ${kind}`); }, connect: (a: { nodeId: string }, b: { nodeId: string }) => { calls.push(`接 ${a.nodeId} ${b.nodeId}`); return true; }, commit: () => { calls.push('改'); }, groups: () => now, openGroup: () => undefined };
-    const modules = { enterModule: (module: ModuleKind, node?: string) => { if (!moduleGroup(now, module)) return false; where = module; calls.push(`进 ${module}${node ? ` ${node}` : ''}`); return true; }, leaveModule: () => { where = null; calls.push('出'); }, currentModule: () => where, collectModule: (ids: readonly string[]) => { const { groups: next, result } = collectModule({ graph: from, groups: now }, ids); now = next; calls.push('收'); return result; } };
-    const canvas = { current: { ...old, ...plain ? {} : modules } as unknown as CanvasTransactionHandle };
+    const canvas = { current: { add: (kind: string) => { calls.push(`拿 ${kind}`); }, connect: (a: { nodeId: string }, b: { nodeId: string }) => { calls.push(`接 ${a.nodeId} ${b.nodeId}`); return true; }, commit: () => { calls.push('改'); }, groups: () => now, openGroup: () => undefined,
+      enterModule: (module: ModuleKind, node?: string) => { if (!moduleGroup(now, module)) return false; where = module; calls.push(`进 ${module}${node ? ` ${node}` : ''}`); return true; }, leaveModule: () => { where = null; calls.push('出'); }, currentModule: () => where, collectModule: (ids: readonly string[]) => { const { groups: next, result } = collectModule({ graph: from, groups: now }, ids); now = next; calls.push('收'); return result; } } as unknown as CanvasTransactionHandle };
     const input: StepHelpInput = { step: step(help), graph: from, sight: { groups, marks }, root: { current: null }, canvas, blocked: false, loose: null, staff: '', open: node => { calls.push(`打开 ${node}`); }, hire: vi.fn(), start: vi.fn(), finish: vi.fn(), remember: vi.fn(), results: vi.fn(), read: null, defineTool: vi.fn(), settle: run => run(), wrote: node => { calls.push(`写好 ${node}`); } };
     const hook = renderHook(() => useStepHelp(input)); hook.result.current!.run();
     return { calls, groups: () => now };
@@ -84,8 +83,5 @@ describe('帮我做这一步', () => {
     expect(setup(wire(['input.history', 'messages'], ['messages.build', 'history']), collected).calls).toEqual([`进 context ${id('messages.build')}`, `接 ${id('input.history')} ${id('messages.build')}`]);
     expect(setup(wire(['messages.build', 'messages'], ['llm.call', 'messages']), collected, { inside: 'context' }).calls).toEqual(['出', `接 ${id('messages.build')} ${id('llm.call')}`]);
   });
-  it('没收着模块、画布还没有模块这一套，照老样子做', () => {
-    const write: GuideHelp = { does: 'write', kind: 'system.prompt', text: '新的' }, plainly = ['改', `写好 ${id('system.prompt')}`];
-    expect(setup(write, []).calls).toEqual(plainly); expect(setup(write, collected, { plain: true }).calls).toEqual(plainly);
-  });
+  it('没收着模块，照老样子做', () => { expect(setup({ does: 'write', kind: 'system.prompt', text: '新的' }, []).calls).toEqual(['改', `写好 ${id('system.prompt')}`]); });
 });

@@ -3,9 +3,9 @@
 import type { CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
 import { MODULE_KINDS } from '@agent-learning/contracts';
 import { moduleCardId, moduleParts } from '../../../../../packages/levels/src/modules';
-import type { Recognised } from '../../../../../packages/levels/src/modules';
 import { moduleHolding } from '../../../../../packages/levels/src/module-wires';
 import { addToModule, moduleGroup } from '../../editor/groups';
+import type { CanvasTransactionHandle } from '../../editor/sharedcanvas';
 
 /** 模块的步骤要学习者做哪一样，也是“帮我做这一步”替他做哪一样。 */
 export type ModuleHelp =
@@ -52,16 +52,16 @@ export function newMarks(task: readonly (ModuleHelp | undefined)[], sight: Modul
 // ---- 在哪一层动手 ----
 /** 画布上圈一张卡，旁边写一句。nodeId 可以是模块卡。 */
 export interface LayerSpot { readonly nodeId: string; readonly label: string }
-export const ENTER_LABEL = '双击进去', BACK_LABEL = '点这里，回到外面', PICK_LABEL = '按住 Shift 点它', COLLECT_LABEL = '点这里';
+export const ENTER_LABEL = '双击进去', PICK_LABEL = '按住 Shift 点它', COLLECT_LABEL = '点这里';
 /**
  * 这一步要动的东西在哪一层（layer：模块，或者外面 null），人现在在哪一层（inside）。不在一层，就先圈该点的那一处：
- * 人在外面，圈要进的那个模块；人在里面，圈“回到上一层”（随便给一张外面的卡，画布自己知道该圈哪）。在一层、或者说不清，是 null。
+ * 人在外面，圈要进的那个模块；人在里面，给一张外面的卡就行：画布看不到它，会自己圈“回到上一层”、自己写那句话，所以 label 空着。在一层、或者说不清，是 null。
  */
 export function layerSpot(layer: ModuleKind | null | undefined, inside: ModuleKind | null, graph: CanvasGraph, groups: readonly EditorGroup[]): LayerSpot | null {
   if (layer === undefined || layer === inside) return null;
   if (inside === null) return layer !== null && moduleGroup(groups, layer) ? { nodeId: moduleCardId(layer), label: ENTER_LABEL } : null;
   const out = graph.nodes.find(node => moduleHolding(groups, node.id) !== inside);
-  return out ? { nodeId: out.id, label: BACK_LABEL } : null;
+  return out ? { nodeId: out.id, label: '' } : null;
 }
 /** 模块的步骤该在哪一层动手。收成模块在外面点；进去看看再回来，进去过了就该出来了。 */
 export function moduleLayer(help: ModuleHelp, sight: ModuleSight): ModuleKind | null {
@@ -79,17 +79,8 @@ export function collectHint(help: ModuleHelp | undefined, graph: CanvasGraph, se
 }
 
 // ---- 替他做 ----
-/** 画布交出来的几个动作（任务 3 定的）。“帮我做这一步”和学习者自己点，走的是同一条路。 */
-export interface ModuleCanvas {
-  /** 进到模块里，停在这张卡上。没收这个模块就是 false。 */
-  enterModule(module: ModuleKind, nodeId?: string): boolean;
-  leaveModule(): void;
-  currentModule(): ModuleKind | null;
-  /** 和选中这几样、点“收成模块”一样。认不出时带着那句话。 */
-  collectModule(nodeIds: readonly string[]): Recognised;
-}
-/** 从画布的句柄里拿出这几个动作。画布还没有模块这一套时是 null，替做照老样子。 */
-export const moduleCanvas = (handle: object | null | undefined): ModuleCanvas | null => handle && 'enterModule' in handle ? handle as ModuleCanvas : null;
+/** 画布交出来的几个动作。“帮我做这一步”和学习者自己点，走的是同一条路。画布还没装好时是 null，什么都不做。 */
+export type ModuleCanvas = Pick<CanvasTransactionHandle, 'enterModule' | 'leaveModule' | 'currentModule' | 'collectModule'>;
 /** 先走到要动手的那一层，看得见再动。nodeId 是进去以后停在哪张卡上。 */
 export function goToLayer(canvas: ModuleCanvas | null | undefined, layer: ModuleKind | null | undefined, nodeId?: string): void {
   if (!canvas || layer === undefined) return;

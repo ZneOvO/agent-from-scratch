@@ -5,7 +5,7 @@ import type { CanvasGraph } from '@agent-learning/contracts';
 import type { CanvasTransactionHandle, ComponentDetailsTab } from '../../editor/sharedcanvas';
 import { removeElements } from '../../editor/sharedcanvas/state';
 import { moduleHolding } from '../../../../../packages/levels/src/module-wires';
-import { goToLayer, helpModule, moduleCanvas } from '../guide/module-steps';
+import { goToLayer, helpModule } from '../guide/module-steps';
 import type { ModuleSight } from '../guide/module-steps';
 import { groupWith, nextWire, pickNode, withCapability, writeText } from './guide';
 import { stepLayer, stepSpot } from './spotlight';
@@ -61,7 +61,7 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
   /** 一根线两头都在同一个模块里，就进去接、进去删；不然在外面。 */
   const between = (from: string, to: string) => { const holder = moduleHolding(input.sight.groups, from); return holder === moduleHolding(input.sight.groups, to) ? holder : null; };
   const run = () => {
-    const { help } = step, modules = moduleCanvas(input.canvas.current), layer = stepLayer(step, graph, input.sight);
+    const { help } = step, modules = input.canvas.current, layer = stepLayer(step, graph, input.sight);
     if (input.read) { input.read(); return; }
     // 要动的卡在模块里就先进去，在外面就先出来：替他做的，也要看得见。
     if (help.does !== 'enter' && help.does !== 'collect') goToLayer(modules, layer, layer ? node(stepSpot(step)!.kind) : undefined);

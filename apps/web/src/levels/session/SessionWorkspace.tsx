@@ -104,7 +104,7 @@ import { enableDelegate, enableTool, fillHelpers, fullConcurrency, pickTrial, re
 import { readTrials, withTrial } from '../guide/trials';
 import { sessionIntroPorts, teachingIntroPorts, useComponentIntros } from '../guide/ComponentIntro';
 import { useModuleIntros } from '../guide/ModuleIntro';
-import { collectHint, collectSpots, goToLayer, helpModule, layerSpot, moduleCanvas, moduleHelp, moduleLayer } from '../guide/module-steps';
+import { collectHint, collectSpots, goToLayer, helpModule, layerSpot, moduleHelp, moduleLayer } from '../guide/module-steps';
 import type { LayerSpot, ModuleCanvas } from '../guide/module-steps';
 import { useModuleMarks } from '../guide/use-module-marks';
 import { moduleCardId, modulePorts, MODULES } from '../../../../../packages/levels/src/modules';
@@ -950,7 +950,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const onCanvas = !!wiringPage && !!canvasView && tab === 'kernel';
   // ---- 模块：画布装好了，把该点的地方圈出来；要它收、进、出的，这时候再做。离开接线页，就算回到了外面。 ----
   const drawing = onCanvas && !inspected;
-  useEffect(() => { if (!drawing) { setInside(null); return; } if (!canvasAsk) return; setCanvasAsk(null); canvasAsk.run(moduleCanvas(canvasRef.current)); }, [drawing, canvasAsk]);
+  useEffect(() => { if (!drawing) { setInside(null); return; } if (!canvasAsk) return; setCanvasAsk(null); canvasAsk.run(canvasRef.current); }, [drawing, canvasAsk]);
   const callable = drawing && !tutorialBlocked && !state.activeSession && !working, layerCall: LayerSpot | null = callable && !lit ? layerSpot(moduleStep ? moduleLayer(moduleStep, sight) : gapLayer(gap, inside), inside, drawn, sight.groups) : null;
   const collecting = callable && !layerCall ? moduleStep : undefined, picked = canvasView?.state.selectedNodeIds ?? [];
   const moduleProps = { canvas: canvasRef, onModuleChange: setInside, spotlight: layerCall ? [layerCall] : collectSpots(collecting, drawn, picked), moduleHint: collectHint(collecting, drawn, picked) };

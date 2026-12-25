@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
 import { demoGraph } from '../../demo/graphs';
 import { collectModule, moduleGroup, releaseModule } from '../../editor/groups';
-import { adoptCards, collectHint, collectSpots, goToLayer, helpModule, isModuleMark, layerSpot, moduleCanvas, moduleDone, moduleGone, moduleHelp, moduleLayer, newMarks } from './module-steps';
+import { adoptCards, collectHint, collectSpots, goToLayer, helpModule, isModuleMark, layerSpot, moduleDone, moduleGone, moduleHelp, moduleLayer, newMarks } from './module-steps';
 import type { ModuleCanvas, ModuleHelp } from './module-steps';
 
 const graph = demoGraph('compose-messages');
@@ -66,7 +66,7 @@ describe('在哪一层动手，先圈哪里', () => {
   it('人在外面圈要进的模块，人在里面圈“回到上一层”；在一层、说不准，都不圈', () => {
     expect(layerSpot('context', null, graph, collected)).toEqual({ nodeId: 'module-context', label: '双击进去' });
     const back = layerSpot(null, 'context', graph, collected)!;
-    expect(back.label).toBe('点这里，回到外面'); expect(FOUR).not.toContain(back.nodeId);
+    expect(back.label).toBe(''); expect(FOUR).not.toContain(back.nodeId);
     expect(layerSpot('context', 'context', graph, collected)).toBeNull(); expect(layerSpot(null, null, graph, collected)).toBeNull();
     expect(layerSpot(undefined, 'context', graph, collected)).toBeNull();
     expect(layerSpot('context', null, graph, [])).toBeNull();
@@ -101,10 +101,7 @@ describe('替他做', () => {
     goToLayer(page.handle, null); goToLayer(page.handle, undefined); goToLayer(null, 'context'); expect(page.calls).toEqual([]);
     goToLayer(page.handle, 'context', FOUR[0]); goToLayer(page.handle, null); expect(page.calls).toEqual([`进 context ${FOUR[0]}`, '出']);
   });
-  it('画布还没有模块这一套，就当没有', () => {
-    expect(moduleCanvas({ add: () => undefined })).toBeNull(); expect(moduleCanvas(null)).toBeNull();
-    const page = canvas([]); expect(moduleCanvas(page.handle)).toBe(page.handle);
-  });
+  it('画布还没装好，什么都不做', () => { expect(() => { helpModule(collect, null, graph, sight()); goToLayer(null, null); }).not.toThrow(); });
 });
 
 describe('替他接好以后，新放的卡归哪个模块', () => {
