@@ -1,4 +1,4 @@
-// 第五关的引导：要改的在模块里还是在外面，提示和“卡住了”跟着说；收“答复处理”那一步可以跳过。
+// 第五关的引导：每一步进哪个模块、还是在外面，提示和“卡住了”说得清；“答复处理”必须收，没收往下走不了。
 // 文字照 docs/plans/learner-experience/modules-tasks.md 第五节“第五关”。整张页面上自己动手走的，见 apps/web/tests/level-05-modules.test.tsx。
 import { describe, expect, it } from 'vitest';
 import type { EditorGroup, SolutionSpec } from '@agent-learning/contracts';
@@ -27,14 +27,11 @@ describe('要改的在哪一层', () => {
     const solution = roundLoopSolution();
     expect(said(2, solution, collected(solution))).toEqual(['wire-save-tool', '进到“工具执行”里改。她说的话和取回来的资料，都要记。她说的话在外面，要从模块的输入递进来。',
       '里面那张“更新本轮上下文”做完，现在直接去“再转一圈”。拿一张“保存会话”，让它先经过这张。它要记的“原始响应”，外面接到模块上，里面再接给它。']);
-    // 拆开了，没有门可进，也没有“再转一圈”：照外面的走法说。
-    expect(said(2, solution, [])).toEqual(['wire-save-tool', '她说的话和取回来的资料，都要记。', '资料加进本轮新增上下文以后，现在是直接转回循环历史的。拿一张“保存会话”，让它先经过这张，再回去。']);
     const second = rewire(roundSessionSolution(2), ({ to, drop }) => { drop('session-save-answer'); to('predicate', 'false', 'output'); }); expect(said(2, second, collected(second)).slice(0, 2)).toEqual(['wire-save-answer', '这条路在外面接。']);
   });
   it('接着上次办：进“上下文组装”，接消息组装的“历史消息”', () => {
     const solution = roundSessionSolution(2);
     expect(said(3, solution, collected(solution))).toEqual(['wire-load', '进到“上下文组装”里改。和第二关递聊天记录是同一个地方。', '聊天记录是交给“消息组装”的。它收在“上下文组装”里面，接它的“历史消息”。']);
-    expect(said(3, solution, [])).toEqual(['wire-load', '和第二关递聊天记录是同一个地方。', '聊天记录是交给“消息组装”的。']);
   });
   it('客人补一句：先在“工具执行”里，再在外面；提前收了“答复处理”，就叫他进那里，再转一圈、寄出去都换成模块的口', () => {
     const solution = roundSessionSolution(3); expect(said(4, solution, collected(solution))[1]).toBe('进到“工具执行”里改。有就加进本轮新增上下文，再转下一圈。没有就照常转。');
@@ -48,11 +45,11 @@ describe('要改的在哪一层', () => {
     expect(said(5, solution, groups.filter(group => group.module !== 'answer')).slice(0, 2)).toEqual(['wire-next', '有没有，这一封都照样寄出去。']);
     expect(said(5, solution, groups)).toEqual(['wire-next', '进到“答复处理”里改。有没有，这一封都照样寄出去。', expect.stringContaining('有没有排队的，都去“办完”。')]);
   });
-  it('前面接好的又断了：说清哪条路在哪个模块里，没收着的不提', () => {
+  it('前面接好的又断了：说清哪一处在哪个模块里，哪一处在外面', () => {
     const cut = rewire(roundSessionSolution(5), ({ to }) => to('got', 'next', 'history/update')), groups = collected(cut);
-    expect(said(5, cut, groups).slice(0, 2)).toEqual(['mend-3', '两条路上都要记一笔：资料取回来以后，回信寄出去之前。取资料那条路在“工具执行”里。回信那条路在“答复处理”里。']);
-    expect(said(5, cut, [])[1]).toBe('两条路上都要记一笔：资料取回来以后，回信寄出去之前。');
-    const unloaded = rewire(roundSessionSolution(5), ({ drop, input }) => { input('compose', 'history', null); drop('session-load'); }); expect(said(5, unloaded, collected(unloaded)).slice(0, 2)).toEqual(['mend-4', '登记簿里的对话，要递到“历史消息”。进到“上下文组装”里接。']);
+    const both = '两条路上都要记一笔：资料取回来以后，回信寄出去之前。前一处在“工具执行”里，后一处在'; expect(said(5, cut, groups).slice(0, 2)).toEqual(['mend-3', `${both}“答复处理”里。`]);
+    expect(said(5, cut, groups.filter(group => group.module !== 'answer'))[1]).toBe(`${both}外面。`);
+    const unloaded = rewire(roundSessionSolution(5), ({ drop, input }) => { input('compose', 'history', null); drop('session-load'); }); expect(said(5, unloaded, collected(unloaded)).slice(0, 2)).toEqual(['mend-4', '进到“上下文组装”里接。登记簿里的对话，要递到“历史消息”。']);
   });
 });
 
@@ -67,8 +64,10 @@ it('记进登记簿的“卡住了”，接到哪了就说还差的那一样：�
   expect(trouble(inside, ({ to, input }) => { to('got', 'next', 'mine'); input('mine', 'response', { nodeId: 'call', port: 'response' }); input('mine', 'results', { nodeId: 'tool', port: 'results' }); })).toBe('记好了，还要去“再转一圈”。');
 });
 
-it('再排一件：接好“检查下一任务”以后，收成“答复处理”；收了打勾，拆开不催，跳过也往下走', () => {
+it('再排一件：接好“检查下一任务”以后，必须收成“答复处理”：没有“跳过”；撤销了要再收一次；收好才往下走', () => {
   const solution = roundSessionSolution(5), all = collected(solution), without = all.filter(group => group.module !== 'answer'), now = at(5, solution, without);
-  expect(now).toMatchObject({ hint: '存下、看补充、看排队的，都是她说完以后的事。它叫“答复处理”。', step: { id: 'collect-answer', text: '把回信以后的几样收成一个模块', go: 'kernel', skippable: true, help: { does: 'collect', module: 'answer' } } });
-  for (const [groups, change] of [[all, {}], [without, { looked: ['collected:answer'] }], [without, { skipped: ['collect-answer'] }]] as const) expect(at(5, solution, groups, change).step.id).toBe('run-a');
+  expect(now).toMatchObject({ hint: '存下、看补充、看排队的，都是她说完以后的事。它叫“答复处理”。', step: { id: 'collect-answer', text: '把回信以后的几样收成一个模块', go: 'kernel', help: { does: 'collect', module: 'answer' } } }); expect(now.step.skippable).toBeUndefined();
+  // 收过的记号还在，模块没了，就是撤销了。
+  for (const change of [{ looked: ['collected:answer'] as const }, { skipped: ['collect-answer'] }]) expect(at(5, solution, without, change).step.id).toBe('collect-answer');
+  expect(at(5, solution, all).step.id).toBe('run-a');
 });

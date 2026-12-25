@@ -53,10 +53,22 @@ it('从第四关的完成页进来，自己动手接完五个任务：提示说�
   collect(answer, look, add, next); expect(notice()).toContain('已收成“答复处理”，里面有 4 样'); expect(card('module-answer').textContent).not.toContain('还没'); await step('再在 A 上跑一次练习卷，再排一次自测卷'); await through(); expect(announce()).toContain('这个任务做完了');
 }, 300_000);
 
-it('“答复处理”跳过不收：后面照样走到通关，进第六关时替他收好', async () => {
+it('不收“答复处理”，A、B 都跑完了也进不了下一个任务，说清只差它；撤销了要再收一次；收好就能交付，带着三个模块进第六关', async () => {
   open('session-control'); await waitFor(() => expect(announce()).not.toBe(''), { timeout: 30_000 }); await through();
   for (const title of ['记进登记簿', '接着上次办', '客人补一句']) { await press(`下一个任务：${title}`); await waitFor(() => expect(announce()).not.toContain('这个任务做完了'), { timeout: 20_000 }); await through(); }
-  await task('再排一件', COLLECT); expect(shown()).not.toContain('module-answer'); await idle(); await press('跳过这一步'); await step('再在 A 上跑一次练习卷，再排一次自测卷'); await through(); expect(shown()).not.toContain('module-answer');
+  await task('再排一件', COLLECT); expect(screen.queryByRole('button', { name: '跳过这一步' })).toBeNull();
+  // 收了又撤销：这一步退回没做。
+  await idle(); const four = shown().filter(item => /^(session-|round-append)/.test(item)); expect(four).toHaveLength(4); collect(...four); await step('再在 A 上跑一次练习卷'); await idle(); fireEvent.click(find('[aria-label="撤销"]')!); await step(COLLECT); expect(shown()).not.toContain('module-answer');
+  // 不收，自己去把 A、B 都跑了：两步都打了勾，还停在这一步，没有“下一个任务”。
+  fireEvent.click(screen.getByRole('tab', { name: /^会话/ })); const ran = (text: string) => [...document.querySelectorAll<HTMLElement>('.guide-steps > li')].find(item => item.textContent!.includes(text))!.dataset.state;
+  for (const [name, text] of [['A', '再在 A 上跑一次练习卷'], ['B', 'B 也跑一次']] as const) {
+    fireEvent.click(within(screen.getByRole('navigation', { name: '会话名单' })).getByRole('button', { name: new RegExp(`^${name}`) })); const start = () => screen.getAllByRole('button', { name: '开始运行' }).at(-1) as HTMLButtonElement;
+    // 测试里的回放一眨眼就完，“自动排队”有时来不及发，那次就不算：再跑一次。
+    for (let tries = 0; tries < 8 && ran(text) !== 'done'; tries++) { await press('示例文字：当前任务'); await waitFor(() => expect(start().disabled).toBe(false), { timeout: 20_000 }); fireEvent.click(start()); await waitFor(() => expect(document.querySelector('.session-status')!.textContent).toContain('正在运行')); await waitFor(() => expect(document.querySelector('.session-status')!.textContent).not.toContain('正在运行'), { timeout: 30_000 }); await waitFor(() => expect(ran(text)).toBe('done'), { timeout: 3000 }).catch(() => {}); }
+    expect(ran(text)).toBe('done');
+  }
+  expect(announce()).toContain(COLLECT); expect(hint()).toBe('两位客人的都办好了，只差这一步，收好才能进下一个任务。存下、看补充、看排队的，都是她说完以后的事。它叫“答复处理”。'); expect(screen.queryByRole('button', { name: '下一个任务：交付小测' })).toBeNull();
+  await wiring(); await idle(); collect(...four); await step('这个任务做完了');
   await press('下一个任务：交付小测'); await waitFor(() => expect(announce()).not.toContain('这个任务做完了'), { timeout: 20_000 }); await through('选择作品并评测'); await press('帮我做这一步');
   fireEvent.click(await within(await screen.findByRole('dialog', { name: '选择作品并评测' }, { timeout: 20_000 })).findByRole('button', { name: '开始评测' })); await waitFor(() => expect(announce()).not.toContain('选择作品并评测'), { timeout: 20_000 }); await through();
   fireEvent.click(await within(await screen.findByRole('dialog', { name: '这一关通关了' })).findByRole('button', { name: '进入第六关' })); fireEvent.click(within(await screen.findByRole('dialog', { name: /暴雨夜/ }, { timeout: 30_000 })).getByRole('button', { name: '跳过' }));

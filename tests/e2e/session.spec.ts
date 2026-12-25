@@ -28,8 +28,8 @@ test('跟着右边的引导，每个任务都自己接线、运行，A、B 两�
     }
     await guide.getByRole('button', { name: '跳过这一步' }).click();
     await expect.poll(async () => (await draft(page)).editorState.fieldValues.sessionAdvanced).toBe(round); await wireCanvasRound(page, round, 'session-control', round === 5 ? '收成一个模块' : undefined);
-    // 接完“检查下一任务”，引导请他收成“答复处理”。这里跳过，进第六关时替他收好；自己收的见 level-05.spec.ts。
-    if (round === 5) await guide.getByRole('button', { name: '跳过这一步' }).click();
+    // 接完“检查下一任务”，要收成“答复处理”才能往下走：圈着哪张就按住 Shift 点哪张。
+    if (round === 5) { const ringed = page.locator('.canvas-node:visible').filter({ has: page.locator('.canvas-spot-tag') }); for (let left = await ringed.count(); left; left--) { await ringed.first().locator('header').click({ modifiers: ['Shift'] }); await expect(ringed).toHaveCount(left - 1); } await page.locator('.canvas-module-collect:visible').click(); await expect(page.locator('.canvas-module-card[data-module="answer"]:visible')).toContainText('4 样'); }
     for (const name of ['A 寄信小测', 'B 线路小测']) {
       await select(page, name);
       if (!await page.getByRole('textbox', { name: '当前任务文本' }).inputValue()) await useExample(page, '当前任务');
