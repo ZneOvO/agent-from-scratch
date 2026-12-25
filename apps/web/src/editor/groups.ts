@@ -156,12 +156,10 @@ export function collectModule(board: ModuleBoard, selected: readonly string[], n
   const { module, nodeIds } = result, held = moduleGroup(board.groups, module), rest = claim(board.groups, nodeIds);
   return { groups: regroup(board, held ? rest.map(group => group === held ? { ...group, nodeIds: [...nodeIds] } : group) : [...rest, newModule(module, nodeIds)]), result };
 }
-/** 拆开一个模块。两头都接好的线照旧；只接了一头的，外面那头没地方接了，一起去掉。 */
-export const releaseModule = (board: ModuleBoard, module: ModuleKind): EditorGroup[] => regroup(board, board.groups.filter(group => group.module !== module));
 /** 进到模块里从组件箱拿的，直接算这个模块的。卡刚放上，还没有线。 */
 export const addToModule = (groups: readonly EditorGroup[], module: ModuleKind, nodeId: string): EditorGroup[] => groups.map(group => group.module === module && !group.nodeIds.includes(nodeId) ? { ...group, nodeIds: [...group.nodeIds, nodeId] } : group);
 /**
- * 进下一关时替学习者收好：没收的、拆开了的，照“收成模块”的规矩收；已经收着的留着，后来在外面接的也收进去。
+ * 进下一关时替学习者收好：旧进度里没收过的、里面被删光过的，照“收成模块”的规矩收；已经收着的留着，后来在外面接的也收进去。
  * 只接了一头的线不带过去。以前随便合的组，和模块碰不着的照旧。graph 是下一关打开时的画布。
  */
 export function gatherModules(graph: CanvasGraph, groups: readonly EditorGroup[]): EditorGroup[] {

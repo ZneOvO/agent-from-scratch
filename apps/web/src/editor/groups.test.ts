@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { EditorGroupSchema } from '@agent-learning/contracts';
 import type { EditorGroup, ModuleKind } from '@agent-learning/contracts';
 import { findModules, MODULES } from '../../../../packages/levels/src/modules';
-import { moduleWires } from '../../../../packages/levels/src/module-wires';
 import { demoGraph } from '../demo/graphs';
-import { addToModule, boundaryPorts, collectModule, connectedAmong, expandFor, gatherModules, groupOf, groupProblem, joinable, joinGroup, mergeGroup, moduleGroup, nextGroupId, pruneGroups, releaseModule, renameGroup, setCollapsed, translateGroups, ungroup } from './groups';
+import { addToModule, boundaryPorts, collectModule, connectedAmong, expandFor, gatherModules, groupOf, groupProblem, joinable, joinGroup, mergeGroup, moduleGroup, nextGroupId, pruneGroups, renameGroup, setCollapsed, translateGroups, ungroup } from './groups';
 import type { GroupLink } from './groups';
 
 const link = (from: string, fromPort: string, to: string, toPort: string, control = false): GroupLink => ({ from: { nodeId: from, port: fromPort }, to: { nodeId: to, port: toPort }, control });
@@ -113,11 +112,6 @@ describe('四个模块', () => {
   });
   it('进到模块里拿的卡直接算它的；再加一次不重复', () => {
     const groups = addToModule([module('context', context), module('tools', tools)], 'tools', 'new'); expect(groups[1]!.nodeIds).toEqual([...tools, 'new']); expect(groups[0]!.nodeIds).toEqual(context); expect(addToModule(groups, 'tools', 'new')).toEqual(groups);
-  });
-  it('拆开：两头接好的线照旧', () => {
-    const board = { graph, groups: [module('context', context), module('tools', tools, { segments: [half] })] };
-    expect(moduleWires(board).wires.some(wire => wire.to.nodeId === 'module-tools' && wire.to.port === 'response')).toBe(true);
-    const groups = releaseModule(board, 'tools'); expect(groups).toEqual([module('context', context)]); expect(moduleWires({ graph, groups: releaseModule({ graph, groups }, 'context') }).wires.map(wire => wire.id)).toEqual(graph.edges.map(edge => edge.id));
   });
   it('进下一关：没收的收好；收着的留着，漏的补进去；只接了一头的不带；随便合的组碰不着的照旧', () => {
     expect(gatherModules(graph, [])).toEqual([module('context', context), module('tools', tools)]);

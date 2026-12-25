@@ -6,6 +6,7 @@ import { canvasExplorationLimits, compileCanvasForExecution } from '../../../../
 import { createCapabilityRegistry, teachingComponentsForLevel } from '../../../../../packages/capabilities/src';
 import { FORWARDING, LOOP_LETTERS, RENEWAL_LETTER, canvasFixedInput, getCanvasTaskSet, publishedPackages } from '../../../../../packages/levels/src';
 import { demoGraph } from '../../demo/graphs';
+import { gatherModules } from '../../editor/groups';
 import { defaultConfig } from '../../editor/sharedcanvas';
 import { CONTROLS_TAUGHT, portTaught } from '../../editor/sharedcanvas/visual-model';
 import { GUIDE_START, flows, guideView, nextWire, pickNode, portLevel, stepWire, taskCount, taskName, wired } from './guide';
@@ -44,8 +45,8 @@ function help(situation: GuideSituation, progress: GuideProgress): [GuideSituati
   // 要亲眼看一处的步骤：记下看过哪一处；别的“看一看”照旧。
   if (h.does === 'open' || h.does === 'results') return [{ ...situation, seen: [...(situation.seen ?? []), step.look!.id] }, step.id];
   if (h.does === 'finish') return [{ ...situation, finished: true }, step.id];
-  // 收成模块只改画面，图不动；记下收过了。
-  if (h.does === 'collect') return [{ ...situation, seen: [...(situation.seen ?? []), `collected:${h.module}`] }, step.id];
+  // 收成模块只改画面，图不动。
+  if (h.does === 'collect') return [{ ...situation, groups: gatherModules(graph, situation.groups) }, step.id];
   throw Error(`第四关不该有这种帮忙：${h.does}`);
 }
 /** 一个任务从头做到底，记下走过的步骤。 */

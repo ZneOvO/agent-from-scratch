@@ -29,6 +29,10 @@ async function badge(change: (old: string, given: string) => string) {
 const cut = async (text: string, card: string, wire: string) => { await step(text); await inspect(card); fireEvent.click(await waitFor(() => { const row = all('.component-details button').find(button => button.textContent === '断开' && button.parentElement!.textContent!.includes(wire)); expect(row).toBeTruthy(); return row!; })); await close(); };
 /** 点一个按钮，直到引导换了样子：刚跑完还在存的时候，点了没有动静。 */
 const tap = async (name: string, then: string) => waitFor(() => { if (announce().includes(then)) return; const button = screen.getAllByRole('button', { name })[0]!; if (!button.hasAttribute('disabled')) fireEvent.click(button); expect(announce()).toContain(then); }, { interval: 200 });
+/** 照提示按住 Shift 一样一样点，不先点空白处。 */
+const shiftPick = (...ids: string[]) => { fireEvent.keyDown(document, { key: 'Shift', code: 'ShiftLeft', shiftKey: true }); for (const id of ids) fireEvent.click(card(id), { shiftKey: true }); fireEvent.keyUp(document, { key: 'Shift', code: 'ShiftLeft' }); };
+const rings = (...ids: string[]) => waitFor(() => expect(ringed().sort()).toEqual(ids.map(id => `${id}：按住 Shift 点它`).sort()));
+const runButton = () => screen.getAllByRole<HTMLButtonElement>('button', { name: '运行' })[0]!;
 const run = async () => { await free(); await press('运行'); };
 /** 收好信，从完成页进下一关。正在存的时候整页都点不动，等目录里那一关点得动了再点。 */
 const finish = async (level: string, number: number) => { await step('收好信，结束这一关'); await press('收好信'); const dialog = await screen.findByRole('dialog', { name: '这一关通关了' }); await waitFor(() => expect(document.querySelectorAll<HTMLButtonElement>('.course-level')[number - 1]!.disabled).toBe(false)); fireEvent.click(within(dialog).getByRole('button', { name: `进入${level}` })); };
@@ -52,10 +56,14 @@ const COLLECT = '把备消息的四样收成一个模块', VISIT = '双击“上
 it('第二关到第四关全自己动手：收成“上下文组装”，进第三关还收着，进去改工牌；第四关收成“工具执行”，进第五关两个都收着', async () => {
   open('compose-messages'); localStorage.removeItem(MODULES_MET_KEY);
   const { system, compose, past } = await levelTwo(), four = ['current', system, past, compose];
-  // 第一次讲模块：讲解里说清什么是模块；多选一张，说它该留在外面，什么都不动。
-  await step(COLLECT); expect(find('.guide-rail')!.textContent).toContain('做同一件事的几样，收成一个模块。'); collect(...four, 'call'); expect(notice()).toContain('“LLM Call”把消息发给模型，不管备消息，留在外面。'); expect(shown()).toHaveLength(6); expect(announce()).toContain(COLLECT);
+  // 第一次讲模块：讲解里说清什么是模块。没收，“运行”是灰的，停上去看得到为什么。
+  await step(COLLECT); await free(); expect(runButton().disabled).toBe(true); expect(runButton().title).toBe(`先做这一步：${COLLECT}`);
+  // 任务 3 双击过“系统提示”，进来时已经不选中了：四样都圈着，照提示点四下，正好选齐。
+  await rings(...four); shiftPick(system, past, 'current', compose); await rings(); expect(find('.canvas-module-collect')!.textContent).toContain('点这里');
+  // 多选一张，说它该留在外面，什么都不动。
+  expect(find('.guide-rail')!.textContent).toContain('做同一件事的几样，收成一个模块。'); collect(...four, 'call'); expect(notice()).toContain('“LLM Call”把消息发给模型，不管备消息，留在外面。'); expect(shown()).toHaveLength(6); expect(announce()).toContain(COLLECT);
   collect(...four); expect(shown().sort()).toEqual(['call', 'module-context', 'output']); const intro = await known('上下文组装'); expect(intro.querySelector('.canvas-folder-title')!.textContent).toBe('上下文组装4 样');
-  await step(VISIT); expect(ringed()).toEqual(['module-context：双击进去']); enter('context'); await waitFor(() => expect(bar()).toContain('先回到上一层')); expect(shown()).toEqual(expect.arrayContaining(four)); back(); await step('点“运行”，回这封信'); await run();
+  await step(VISIT); expect(ringed()).toEqual(['module-context：双击进去']); enter('context'); await waitFor(() => expect(bar()).toContain('先回到上一层')); expect(shown()).toEqual(expect.arrayContaining(four)); back(); await step('点“运行”，回这封信'); await waitFor(() => expect(runButton().disabled).toBe(false)); await run();
   await waitFor(() => expect(find('.guide-rail')!.textContent).toContain('收好信')); await finish('第三关', 3);
 
   // 第三关：导入三步。要改的工牌在模块里，先圈模块，进去再圈工牌。
@@ -82,7 +90,8 @@ it('第二关到第四关全自己动手：收成“上下文组装”，进第�
   const second = async (title: string) => { await inspect('call'); fireEvent.click(await waitFor(() => { const turn = all('.component-details button').find(button => button.textContent!.includes('第 2 次')); expect(turn).toBeTruthy(); return turn!; })); await read(title); await close(); };
   await second('后面多了两条'); await onward('任务 1', '下一个任务：查完再查'); await step('点“运行”，这回信里只有一个网址'); await run(); await step('看看第二次请求的网址是哪来的'); await second('第二次请求的网址'); await onward('任务 2', '下一个任务：顺着查到底');
   // 两张“更新本轮上下文”长得一样：要选的那张圈着；选成另一张，说清要的是哪张。
-  await step(TOOLS); fireEvent.click(find('.react-flow__pane')!); await waitFor(() => expect(ringed().sort()).toEqual([`${got}：按住 Shift 点它`, `${use}：按住 Shift 点它`].sort())); collect(use, said); expect(notice()).toContain('要选的是把工具结果带回去的那张。'); expect(announce()).toContain(TOOLS);
+  // 任务 2 双击过 LLM Call，进来时也不选中了：照提示点两下，正好两张。
+  await step(TOOLS); await free(); expect(runButton().title).toBe(`先做这一步：${TOOLS}`); await rings(got, use); shiftPick(use, got); await rings(); expect(find('.canvas-module-collect')!.textContent).toContain('点这里'); collect(use, said); expect(notice()).toContain('要选的是把工具结果带回去的那张。'); expect(announce()).toContain(TOOLS);
   collect(use, got); await known('工具执行'); expect(shown()).toEqual(expect.arrayContaining(['module-context', 'module-tools'])); await step('点“运行”，和导入那次比一比'); await run(); await finish('第五关', 5);
   await screen.findByRole('region', { name: '第五关工作区' }, { timeout: 30_000 }); fireEvent.click(screen.getByRole('tab', { name: /^接线/ })); await waitFor(() => expect(shown()).toEqual(expect.arrayContaining(['module-context', 'module-tools'])));
 }, 300_000);
@@ -92,6 +101,15 @@ it('跳过第三关的导入：不插别的步骤，只叫他进“上下文组�
   await free(); enter('context'); await refresh(); await step('把登记单的格式从工牌上删掉'); expect(shown()).toContain('module-context'); expect(ringed()).toEqual(['module-context：双击进去']);
   enter('context'); await badge((_old, given) => given); await step('放上“工具定义”'); await waitFor(() => expect(bar()).toContain('先回到上一层')); back(); await take('tools.define'); await step('填好工具目录');
   for (const word of ['合成一组', '展开', '折叠', '叠好的消息', '再收起来']) expect(find('.guide-rail')!.textContent).not.toContain(word);
+}, 120_000);
+
+it('里面的卡被删光了，模块就没了：引导带他放回来、接好；这一关没有收模块那一步，不拦他', async () => {
+  open('call-tools'); await step(BADGE); await free(); enter('context');
+  for (const id of ['compose', 'past', 'system', 'current']) { await free(); fireEvent.click(card(id).querySelector('.canvas-node-delete')!); }
+  await waitFor(() => expect(shown().sort()).toEqual(['call', 'output'])); expect(bar()).toBe(''); expect(notice()).toContain('一张都没有了，已经回到上一层');
+  await step('把“本轮用户消息”和“实际输出”放回画布'); await free(); const letter = await take('input.current'); await step('把“系统提示”和“消息组装”放回画布'); await free(); const system = await take('system.prompt'); await free(); const compose = await take('messages.build');
+  await join('把工牌接回组装上', `${system} 输出 text`, `${compose} 输入 system`); await join('把信接回组装上', `${letter} 输出 text`, `${compose} 输入 currentInput`); await join('把备好的消息接回电话线', `${compose} 输出 messages`, 'call 输入 messages');
+  await step('点“运行”，听听她怎么答'); await waitFor(() => expect(runButton().disabled).toBe(false));
 }, 120_000);
 
 it('旧进度里没收过模块：通关时画布上一张模块卡都没有，进第三、四关时替他收好，不弹介绍', async () => {

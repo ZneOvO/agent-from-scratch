@@ -611,7 +611,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const refused = () => setMessage('正在运行，等这次跑完再点。');
   // 看过了：只记当前这一步要看的那样东西。
   const look = (sight: SessionSight) => { if (guideStep?.look === sight && !guideProgress?.looked.includes(sight)) changeGuide(progress => progress.looked.includes(sight) ? progress : { ...progress, looked: [...progress.looked, sight] }); };
-  // 模块收成过、进去过、出来过：记进这个任务的进度。运行中记不上，跑完再补。
+  // 模块进去过、出来过：记进这个任务的进度。运行中记不上，跑完再补。
   const sight = guideNow ? moduleSight(guideNow) : { groups: [], marks: [] }, canvasKey = `${state.workspaceId}:${props.level.id}`;
   useModuleMarks({ task: `${canvasKey}:${guideView?.number ?? 0}`, steps: guideView?.task.steps.map(step => moduleHelp(step.help)) ?? [], sight, inside, save: marks => { changeGuide(progress => ({ ...progress, looked: [...new Set([...progress.looked, ...marks])] })); } });
   const selectedTopicNow = selected?.session.topic ?? null;

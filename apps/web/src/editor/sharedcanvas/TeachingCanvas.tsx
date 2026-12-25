@@ -45,7 +45,7 @@ import type { ModuleBlockNode, ModuleCardNode } from './ModuleViews';
 import { boardEndpoint, collectedModules, isStrayPort, moduleScene } from './module-display';
 import { arrangeInside } from './module-layout';
 import type { ModuleCard, ModuleScene } from './module-display';
-import { boardOf, collect, connectWire, hasModules, keepCardStill, moduleOrigin, putInside, reconcile, release, removeFromCanvas, shiftInside, wireError } from './module-edit';
+import { boardOf, collect, connectWire, hasModules, keepCardStill, moduleOrigin, putInside, reconcile, removeFromCanvas, shiftInside, wireError } from './module-edit';
 import { sceneHint } from './module-hint';
 import type { HintEnd } from './module-hint';
 import { DEFAULT_GROUP_NAME, boundaryPorts, expandFor, groupOf, groupProblem, joinable, joinGroup, mergeGroup, pruneGroups, renameGroup, setCollapsed, ungroup } from '../groups';
@@ -82,8 +82,6 @@ export interface CanvasTransactionHandle {
   currentModule(): ModuleKind | null;
   /** 和选中这几样、点“收成模块”一样，能撤销。收错了，返回的 text 就是给学习者看的那句话。 */
   collectModule(nodeIds: readonly string[]): Recognised;
-  /** 和点模块卡上的“拆开”一样，能撤销。 */
-  releaseModule(module: ModuleKind): void;
 }
 /** 画布上圈出来的一样，旁边写 label。pick：要他选中它（合组），不是叫他打开看；不写就是打开看。
  * move：这张放错了一层，要他先收进这个模块，或者拿到外面（null）。圈住它，下面挂那个按钮，不写 label。 */
@@ -326,7 +324,7 @@ function CanvasInner(given: TeachingCanvasProps) {
   // ---- 在哪一层：外面，还是某个模块里面 ----
   const room = useRef<Room>(OUTSIDE), [, redraw] = useState(0);
   const modules = useMemo(() => collectedModules(given.graph, given.editorState.groups), [given.graph, given.editorState.groups]);
-  // 这个模块没有了（拆开、撤销、换了方案）：回到最外面一层。
+  // 这个模块没有了（删光了、撤销、换了方案）：回到最外面一层。
   if (room.current.module && !modules.some(group => group.module === room.current.module)) room.current = OUTSIDE;
   // 换了一关：也回到最外面一层。
   const floor = useRef(levelOf(given)); if (floor.current !== levelOf(given)) { floor.current = levelOf(given); room.current = OUTSIDE; }
@@ -526,7 +524,6 @@ function CanvasInner(given: TeachingCanvasProps) {
   leaveModule() { if (room.current.module) flushSync(() => show(null)); },
   currentModule: () => room.current.module,
   collectModule: nodeIds => collectAction(nodeIds),
-  releaseModule(module) { if (!suspendedRef.current && !lockedRef.current) releaseAction(module); },
   }));
   /** 撤销、重做。进去看过了还是看过了，头一次进去替他摆好的也还摆着，都不跟着退。 */
   const travel = (way: 'undo' | 'redo') => {
@@ -799,18 +796,18 @@ function CanvasInner(given: TeachingCanvasProps) {
   const remove = (ids = value.current.editorState.selectedNodeIds, edgeIds = value.current.editorState.selectedEdgeIds) => {
     if (lockedRef.current) return;
     if (!ids.length && !edgeIds.length) { if (onBlock.current) setNotice('输入块和输出块是固定的，删不掉。', true); return; }
-    // 带来的卡、它们收数据的线都留着。一起选中的别的照删。模块卡是一整块：里面有带来的，就整块都留着。
-    const { scene: shown } = drawnRef.current, picked = shown.cards.filter(card => card.group.nodeIds.every(id => ids.includes(id))), held = picked.filter(card => card.group.nodeIds.some(id => session?.brought.includes(id)));
-    if (held.length && !ids.some(id => !held.some(card => card.group.nodeIds.includes(id))) && !edgeIds.length) { setNotice(`“${held[0]!.group.name}”里有${session!.from}搭好的，不能整个删。双击进去，可以删您自己放的。`, true); return; }
+    // 带来的卡、它们收数据的线都留着。模块卡不能整个删：收模块是教学的必须项，要删哪张进到里面删。一起选中的别的照删。
+    const { scene: shown } = drawnRef.current, held = shown.cards.filter(card => card.group.nodeIds.every(id => ids.includes(id)));
+    if (held.length && !ids.some(id => !held.some(card => card.group.nodeIds.includes(id))) && !edgeIds.length) { const { name, nodeIds } = held[0]!.group; setNotice(nodeIds.some(id => session?.brought.includes(id)) ? `“${name}”里有${session!.from}搭好的，不能整个删。双击进去，可以删您自己放的。` : `“${name}”是模块，不能整个删。双击进去，可以删里面的。`, true); return; }
     ids = ids.filter(id => !held.some(card => card.group.nodeIds.includes(id)));
     const kept = ids.filter(id => session?.brought.includes(id)), wires = shown.graph.edges.filter(edge => edgeIds.includes(edge.id) && edge.kind === 'data' && fixedRef.current.has(portKey(edge.to)));
     if (kept.length || wires.length) {
       ids = ids.filter(id => !kept.includes(id)); edgeIds = edgeIds.filter(id => !wires.some(edge => edge.id === id));
       if (!ids.length && !edgeIds.length) { setNotice(kept.length ? `这是${session!.from}搭好的，这一关不用删。` : `这根是${session!.from}接好的，这一关不用动。`, true); return; }
     }
-    const at = room.current.module, gone = picked.filter(card => !held.includes(card));
+    const at = room.current.module;
     emit(removeFromCanvas(value.current, ids, edgeIds), 'delete', true); if (inspect && ids.includes(inspect)) setInspect(null);
-    setNotice(at && !room.current.module ? `“${MODULES[at].name}”里一张都没有了，已经回到上一层。可以撤销。` : gone.length ? `已删除“${gone.map(card => card.group.name).join('”“')}”，里面的几样和连在上面的线也一起删了。可以撤销。` : ids.length ? '已删除，连在上面的线也一起删了。可以撤销。' : '已删除这根线。可以撤销。');
+    setNotice(at && !room.current.module ? `“${MODULES[at].name}”里一张都没有了，已经回到上一层。可以撤销。` : ids.length ? '已删除，连在上面的线也一起删了。可以撤销。' : '已删除这根线。可以撤销。');
   };
   // 合组（细案第五节）：都只改编辑状态里的 groups，不碰方案，运行中也能做。
   const [naming, setNaming] = useState<{ groupId?: string; nodeIds: readonly string[]; name: string } | null>(null);
@@ -887,7 +884,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     if (groupsNow().some(group => group.id === id && group.module)) { setNotice(`“${groupName(id)}”是模块，名字是固定的，不能改。`, true); return; }
     setNaming({ groupId: id, nodeIds: [], name: groupName(id) });
   };
-  const ungroupAction = (id: string) => { if (suspendedRef.current) return; const name = groupName(id), module = groupsNow().find(group => group.id === id)?.module; if (module) { releaseAction(module); return; } layout(reveal([id], (groups, item) => ungroup(groups, item)).editor, 'ungroup', true); setNotice(`已拆开“${name}”，组件和线都没变。可以撤销。`); };
+  const ungroupAction = (id: string) => { if (suspendedRef.current) return; const name = groupName(id); layout(reveal([id], (groups, item) => ungroup(groups, item)).editor, 'ungroup', true); setNotice(`已拆开“${name}”，组件和线都没变。可以撤销。`); };
   /** 模块卡、拿到外面的卡刚画出来，压着别的卡没有：压着就挪到最近的空地方。模块里面几样跟着一起挪。 */
   const settled = (value: CanvasDocument, id: string): CanvasDocument => {
     const { display } = draw(value.graph, value.editorState, projection, viewport.zoom, { module: null, spare: opened }), module = moduleOfCard(id), bounds = canvasBounds(display.graph, display.editor.positions, display.projection), own = bounds.find(b => b.id === id), others = bounds.filter(b => b.id !== id);
@@ -908,15 +905,6 @@ function CanvasInner(given: TeachingCanvasProps) {
     emit(settled({ ...next, editorState: { ...next.editorState, selectedNodeIds: [], selectedEdgeIds: [] } }, moduleCardId(result.module)), 'group'); setLanded({ node: moduleCardId(result.module) });
     setNotice(`已收成“${name}”，里面有 ${size} 样。双击可以进去看，运行结果都一样。可以撤销。`);
     return result;
-  };
-  /** 拆开一个模块：里面几样放回外面这一层，旁边的让开。两头都接好的线照旧。 */
-  const releaseAction = (module: ModuleKind) => {
-    if (suspendedRef.current || !holds(value.current, module)) return;
-    if (room.current.module) show(null);
-    const before = value.current, group = groupsNow().find(item => item.module === module)!, half = openModulePorts(boardOf(before)).some(item => item.module === module), next = release(before, module);
-    const shifts = roomToOpen(displayOf(before.editorState), displayOf(next.editorState), group.id), editor = shifts.size ? { ...next.editorState, ...shifted(next.graph, next.editorState, shifts) } : next.editorState;
-    emit({ ...next, editorState: { ...editor, selectedNodeIds: [], selectedEdgeIds: [], viewport: showAll(displayBoxes(displayOf(editor)), editor.viewport) } }, 'ungroup');
-    setNotice(half ? `已拆开“${group.name}”。只接了一头的线没有留下，别的都没变。可以撤销。` : `已拆开“${group.name}”，组件和线都没变。可以撤销。`);
   };
   /** 摆到用它的那样左边，组里右边的往右让。还没人用它：收东西的摆在最右边，线从左往右接；只给东西的摆在最底下。inside 是已经在里面的几样。 */
   const besideUser = (graph: CanvasGraph, id: string, inside: readonly string[], positions: EditorState['positions']): EditorState['positions'] => {
@@ -1315,7 +1303,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     // 能收好几根的入口：从它这头拉，是再加一根，不是把原来的拔下来。
     else if (wired && !(fanIn && wired.kind === 'control')) reconnect(event, wired.id, 'input');
     else startWire(event, { fixed: endpoint, moving: endpoint.direction === 'output' ? 'input' : 'output' });
-  }, inspectNode, deleteNode: id => remove([id], []), reconnect, dragCurve, curve: changeCurve, selectWire, openGroup, renameGroup: renameGroupAction, ungroup: ungroupAction, joinGroup: joinGroupAction, enterModule: (module, nodeId) => show(module, nodeId ? { nodeId, select: true } : {}), releaseModule: releaseAction };
+  }, inspectNode, deleteNode: id => remove([id], []), reconnect, dragCurve, curve: changeCurve, selectWire, openGroup, renameGroup: renameGroupAction, ungroup: ungroupAction, joinGroup: joinGroupAction, enterModule: (module, nodeId) => show(module, nodeId ? { nodeId, select: true } : {}) };
   // Cursor-only preview updates must not rerender every node/edge. Keep actions
   // current through a ref and publish context only when a visible port state changes.
   const interactionActions = useRef(interaction);
@@ -1335,7 +1323,6 @@ function CanvasInner(given: TeachingCanvasProps) {
     ungroup: (...args) => interactionActions.current.ungroup(...args),
     joinGroup: (...args) => interactionActions.current.joinGroup(...args),
     enterModule: (...args) => interactionActions.current.enterModule(...args),
-    releaseModule: (...args) => interactionActions.current.releaseModule(...args),
   }), [scene.graph, fixed, fanIn, locked, pending, snap, invalid, landedEdge]);
   const arrange = () => {
     if (suspendedRef.current) return;

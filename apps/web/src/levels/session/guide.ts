@@ -25,7 +25,7 @@ export type SessionPage = 'kernel' | 'skills' | 'memory' | 'project' | 'permissi
  * switched 是第五关任务 1 的“切回 A”：这一步轮到以后，页面上看的真是那个会话了，才记。
  */
 export type SessionSight = SessionPage | 'context' | 'browse' | 'requests' | 'inputs' | 'history' | 'compare' | 'changes' | 'preview' | 'books' | 'timeline' | 'replay' | 'opening' | 'notebook' | 'verdict' | 'group' | 'overfit' | 'rules' | 'switched';
-/** 这个任务里记下来的：看过的地方，和模块收成过、进去过、出来过。换到下一个任务一起清掉。 */
+/** 这个任务里记下来的：看过的地方，和模块进去过、出来过。换到下一个任务一起清掉。 */
 export type SessionSeen = SessionSight | ModuleMark;
 export interface SessionPortRef { readonly nodeId: string; readonly kind: 'entry' | 'exit' | 'input' | 'output'; readonly port: string }
 /**
@@ -81,7 +81,7 @@ export interface SessionGuideNow {
   readonly pending: readonly SessionPortRef[];
   /** 接线页右边“需要修改”里点到名字的组件。 */
   readonly fixes: readonly string[];
-  /** 这个任务里打开过的地方（模块收成过、进去过、出来过也记在一起），和跳过的步骤。 */
+  /** 这个任务里打开过的地方（模块进去过、出来过也记在一起），和跳过的步骤。 */
   readonly looked: readonly SessionSeen[]; readonly skipped: readonly string[];
   /** 这个任务里预演过的几件，写法见 previewKey。 */
   readonly tried?: readonly string[];
@@ -394,7 +394,7 @@ export function sessionGuideView(level: SessionGuidedLevel, progress: SessionGui
   const number = Math.min(Math.max(progress.task, 1), level.tasks.length), task = level.tasks[number - 1]!;
   // 做完过的不退回：勾都留着。没做完过的，条件到了只带上接线那几步（接法和规则认的不一样，可真的跑出了效果）和只写字的几步；要看的还得看。
   const did = progress.did === true, result = did || taskComplete(task, now);
-  // 要进的模块拆开了：没有门可进，这一步不拦着他。
+  // 要进的模块被他删光了、没了：没有门可进，这一步不拦着他。
   const helps = task.steps.map(step => moduleHelp(step.help)), gone = (help: ModuleHelp | undefined) => !!help && moduleGone(help, helps, moduleSight(now));
   const tick = (step: SessionGuideStep) => did || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id))
     || (step.tries ? step.tries.every(item => now.tried?.includes(item)) && (step.done?.(now) ?? true) : step.look ? now.looked.includes(step.look) && (step.done?.(now) ?? true)

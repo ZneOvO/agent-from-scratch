@@ -8,7 +8,7 @@ import { connectModuleWire, moduleWires, replaceGraph } from '../../../../../pac
 import type { ModuleBoard } from '../../../../../packages/levels/src/module-wires';
 import { newSessionCard } from '../../../../../packages/levels/src/session-roles';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
-import { addToModule, collectModule, gatherModules, moduleGroup, releaseModule } from '../../editor/groups';
+import { addToModule, collectModule, gatherModules, moduleGroup } from '../../editor/groups';
 import { foldSession, unfoldSession } from '../../editor/session-canvas/fold';
 import { moduleStep, nextSessionTask, sessionGuideProgress, sessionGuideView, withSessionGuide } from './guide';
 import type { SessionGuidedLevel, SessionGuideNow } from './guide';
@@ -34,13 +34,13 @@ describe('打勾', () => {
     expect(current({ groups: collected, looked: ['entered:answer'] })).toBe('visit'); expect(current({ groups: collected, looked: ['entered:answer', 'left:answer'] })).toBe('finish');
     const step = level.tasks[0]!.steps[0]!; expect(step.go).toBe('kernel'); expect(step.help).toEqual({ does: 'collect', module: 'answer' });
   });
-  it('拆开以后不催他再收，也不拦着他往下走', () => {
-    expect(current({ groups: releaseModule({ graph, groups: collected }, 'answer'), looked: ['collected:answer'] })).toBe('finish'); expect(current({ groups: [] })).toBe('collect');
+  it('收完又撤销了，退回那一步，再收一次；进去看过的不用再看', () => {
+    expect(current({ groups: [], looked: ['entered:answer', 'left:answer'] })).toBe('collect'); expect(current({ groups: collected, looked: ['entered:answer', 'left:answer'] })).toBe('finish');
   });
   it('记下的几样跟着进度存，读回来还在；认不得的丢掉；换到下一个任务就清掉', () => {
-    const saved = withSessionGuide({} as JsonObject, { task: 1, looked: ['context', 'collected:answer', 'entered:answer'], skipped: [], finished: false });
-    expect(sessionGuideProgress(saved, level, 1).looked).toEqual(['context', 'collected:answer', 'entered:answer']);
-    expect(sessionGuideProgress({ sessionGuide: { task: 1, looked: ['collected:kitchen', 'entered:answer'], skipped: [], finished: false } }, level, 1).looked).toEqual(['entered:answer']);
+    const saved = withSessionGuide({} as JsonObject, { task: 1, looked: ['context', 'entered:answer', 'left:answer'], skipped: [], finished: false });
+    expect(sessionGuideProgress(saved, level, 1).looked).toEqual(['context', 'entered:answer', 'left:answer']);
+    expect(sessionGuideProgress({ sessionGuide: { task: 1, looked: ['entered:kitchen', 'collected:answer', 'entered:answer'], skipped: [], finished: false } }, level, 1).looked).toEqual(['entered:answer']);
     expect(nextSessionTask(sessionGuideProgress(saved, level, 1)).looked).toEqual([]);
   });
 });

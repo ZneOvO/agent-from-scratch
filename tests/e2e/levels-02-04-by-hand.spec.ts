@@ -43,7 +43,9 @@ test('第二关到第四关自己动手：收成“上下文组装”，进第�
   await said(page, '先点“运行”'); await run(page); await seen(page, '她自己编的格式'); await button(page, '知道了').click(); await badge(page, (old, given) => `${old}\n${given}`); await said(page, '再点“运行”'); await run(page); await next(page, '任务 3', '下一个任务：换一位客人');
 
   // 收成模块，进去看看，再回来，跑一次。四样换成一张卡，外面只剩“消息列表”一个口。
-  await said(page, '把备消息的四样收成一个模块'); await page.mouse.click(1000, 900); await expect(page.locator('.canvas-spot-tag')).toHaveCount(4); await collect(page, 'context', ['系统提示', '历史消息', '本轮用户消息', '消息组装']);
+  // 任务 3 刚双击过“系统提示”，进来时已经不选中了：四样都圈着，照提示点四下正好选齐。
+  await said(page, '把备消息的四样收成一个模块');
+  await expect(page.locator('.canvas-spot-tag')).toHaveCount(4); await expect(button(page, '运行')).toBeDisabled(); await expect(button(page, '运行')).toHaveAttribute('title', '先做这一步：把备消息的四样收成一个模块'); await collect(page, 'context', ['系统提示', '历史消息', '本轮用户消息', '消息组装']);
   await expect(page.locator('.canvas-node')).toHaveCount(3); await expect(module(page, 'context').locator('.canvas-port')).toHaveCount(1); await said(page, '双击“上下文组装”，进去看看，再回来'); await intoModule(page, 'context'); await expect(page.locator('.canvas-module-back-tag')).toContainText('先回到上一层'); await outOfModule(page);
   await said(page, '点“运行”，回这封信'); await run(page); await finish(page, '第三关');
 
@@ -65,7 +67,7 @@ test('第二关到第四关自己动手：收成“上下文组装”，进第�
   await cut(page, '删掉资料直通出口的线'); await join(page, '把她的回信放到出口'); await join(page, '让判断看她有没有工具请求'); for (let i = 0; i < 6; i++) await join(page, '接执行线'); await join(page, '转回循环历史');
   await said(page, '点“运行”，看她的回信'); await run(page); await look(page, '看看她第二次看到了什么', 'call', '后面多了两条', 2); await next(page, '任务 1', '下一个任务：查完再查'); await run(page); await look(page, '看看第二次请求的网址是哪来的', 'call', '第二次请求的网址', 2); await next(page, '任务 2', '下一个任务：顺着查到底');
   // 两张“更新本轮上下文”，要选的那张圈着。
-  await said(page, '把 Tool Use 和它后面那张收成一个模块'); await page.mouse.click(740, 950); const spots = page.locator('.react-flow__node:has(.canvas-spot-tag)'); await expect(spots).toHaveCount(2); for (const id of await spots.evaluateAll(list => list.map(node => (node as HTMLElement).dataset.id!))) await page.locator(`.canvas-node[data-node-id="${id}"] header`).click({ modifiers: ['Shift'] });
+  await said(page, '把 Tool Use 和它后面那张收成一个模块'); const spots = page.locator('.react-flow__node:has(.canvas-spot-tag)'); await expect(spots).toHaveCount(2); for (const id of await spots.evaluateAll(list => list.map(node => (node as HTMLElement).dataset.id!))) await page.locator(`.canvas-node[data-node-id="${id}"] header`).click({ modifiers: ['Shift'] });
   await expect(page.locator('.canvas-module-collect .canvas-spot-tag')).toHaveText('点这里'); await page.locator('.canvas-module-collect').click(); await expect(module(page, 'tools')).toContainText('2 样'); await said(page, '点“运行”，和导入那次比一比'); await run(page); await finish(page, '第五关');
   await page.getByRole('tab', { name: /^接线/ }).click(); await expect(page.locator('.session-wiring .canvas-module-card')).toHaveCount(2, { timeout: 60_000 }); expect(model.requests).toHaveLength(0);
 });

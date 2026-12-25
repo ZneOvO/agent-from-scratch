@@ -217,7 +217,10 @@ it('第二关任务 2、3：聊天记录没放全先补；格式要求按字段�
   expect(at2(5, now({ ...ready, history: 0 }))).toBe('repair-format');
   // 先收成“上下文组装”，进去看看再回来，才去运行。
   const last = { ...ready, history: 0, system: 'destination timesPerWeek lettersPerTime reminders' };
-  expect(at2(5, now(last))).toBe('collect'); expect(at2(5, now({ ...last, seen: ['collected:context', 'entered:context', 'left:context'] }))).toBe('run'); expect(at2(5, now({ ...last, passed: true }))).toBe('finish');
+  const collected: EditorGroup[] = [{ id: 'module-context', name: '上下文组装', nodeIds: ['input.current', 'input.history', 'system.prompt', 'messages.build'], collapsed: true, module: 'context' }], seen = ['entered:context', 'left:context'];
+  expect(at2(5, now(last))).toBe('collect'); expect(at2(5, now({ ...last, groups: collected }))).toBe('visit'); expect(at2(5, now({ ...last, groups: collected, seen }))).toBe('run'); expect(at2(5, now({ ...last, groups: collected, seen, passed: true }))).toBe('finish');
+  // 收完又撤销了：退回没做，再收一次。
+  expect(at2(5, now({ ...last, seen }))).toBe('collect');
   // 旧线又接回去了：从任务 2 起插一步删掉。
   expect(at2(3, now({ ...ready, history: 2, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST, OLD]) }))).toBe('repair-old');
 });

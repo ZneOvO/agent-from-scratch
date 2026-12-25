@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-// 模块的介绍页什么时候弹、写了什么；收过、进过、出来过怎么记进进度。
+// 模块的介绍页什么时候弹、写了什么；进过、出来过怎么记进进度。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
 import { MODULE_KINDS } from '@agent-learning/contracts';
 import { modulePorts, MODULES } from '../../../../../packages/levels/src/modules';
 import { demoGraph } from '../../demo/graphs';
-import { collectModule, releaseModule } from '../../editor/groups';
+import { collectModule } from '../../editor/groups';
 import { componentTitle } from '../../editor/sharedcanvas/visual-model';
 import { ModuleIntroPage, useModuleIntros } from './ModuleIntro';
 import { MODULE_INTROS, MODULE_LOOKUP, MODULES_MET_KEY } from './module-intros';
@@ -25,7 +25,7 @@ describe('模块的介绍页', () => {
     const page = screen.getByRole('dialog', { name: /上下文组装/u }).textContent!;
     for (const text of ['新模块', '管什么', '输入什么', '没有输入', '输出什么', '消息列表', '里面有哪几样', ...['system.prompt', 'input.history', 'input.current', 'messages.build'].map(componentTitle)]) expect(page).toContain(text);
     fireEvent.click(screen.getByRole('button', { name: '知道了' })); expect(screen.queryByRole('dialog')).toBeNull();
-    view.rerender(<Page groups={releaseModule({ graph, groups: collected }, 'context')} />); view.rerender(<Page groups={collected} />); expect(screen.queryByRole('dialog')).toBeNull();
+    view.rerender(<Page groups={[]} />); view.rerender(<Page groups={collected} />); expect(screen.queryByRole('dialog')).toBeNull();
     // 刷新页面也不再弹。
     view.unmount(); const again = render(<Page groups={[]} />); again.rerender(<Page groups={collected} />); expect(screen.queryByRole('dialog')).toBeNull(); expect(localStorage.getItem(MODULES_MET_KEY)).toContain('context');
   });
@@ -51,24 +51,24 @@ describe('模块的介绍页', () => {
   });
 });
 
-describe('收过、进过、出来过', () => {
+describe('进过、出来过', () => {
   const task: ModuleHelp[] = [{ does: 'collect', module: 'context' }, { does: 'enter', module: 'context', back: true }];
   const setup = (writable = () => true) => {
     let marks: string[] = []; const save = vi.fn((next: readonly ModuleMark[]) => { if (writable()) marks = [...new Set([...marks, ...next])]; });
     const Page = ({ groups, inside = null, name = 'one' }: { groups: readonly EditorGroup[]; inside?: ModuleKind | null; name?: string }) => { useModuleMarks({ task: name, steps: task, sight: { groups, marks }, inside, save }); return null; };
     return { Page, save, marks: () => marks, clear: () => { marks = []; } };
   };
-  it('收成、进去、出来，一样一样记；没有新的就不存', () => {
+  it('进去、出来，一样一样记；收没收成看画布，不记；没有新的就不存', () => {
     const { Page, save, marks } = setup(), view = render(<Page groups={[]} />); expect(save).not.toHaveBeenCalled();
-    view.rerender(<Page groups={collected} />); expect(marks()).toEqual(['collected:context']);
-    view.rerender(<Page groups={collected} inside="context" />); expect(marks()).toEqual(['collected:context', 'entered:context']);
-    view.rerender(<Page groups={collected} />); expect(marks()).toEqual(['collected:context', 'entered:context', 'left:context']);
+    view.rerender(<Page groups={collected} />); expect(save).not.toHaveBeenCalled();
+    view.rerender(<Page groups={collected} inside="context" />); expect(marks()).toEqual(['entered:context']);
+    view.rerender(<Page groups={collected} />); expect(marks()).toEqual(['entered:context', 'left:context']);
     save.mockClear(); view.rerender(<Page groups={collected} />); expect(save).not.toHaveBeenCalled();
   });
   it('运行中存不进去，跑完补上；换了任务从头记，上一个任务的不带过来', () => {
     let running = true; const { Page, marks, clear } = setup(() => !running), view = render(<Page groups={collected} />);
     view.rerender(<Page groups={collected} inside="context" />); view.rerender(<Page groups={collected} />); expect(marks()).toEqual([]);
-    running = false; view.rerender(<Page groups={collected} />); expect(marks()).toEqual(['collected:context', 'entered:context', 'left:context']);
-    clear(); view.rerender(<Page groups={collected} name="two" />); expect(marks()).toEqual(['collected:context']);
+    running = false; view.rerender(<Page groups={collected} />); expect(marks()).toEqual(['entered:context', 'left:context']);
+    clear(); view.rerender(<Page groups={collected} name="two" />); expect(marks()).toEqual([]);
   });
 });

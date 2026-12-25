@@ -62,9 +62,9 @@ function reopened() {
 const full = (only = '') => { const put = IDBObjectStore.prototype.put; return vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, value: unknown, ...rest) { if (JSON.stringify(value).includes(only)) throw new DOMException('fixture disk failure', 'QuotaExceededError'); return put.call(this, value, ...rest); }); };
 const quiet = (time = 1500) => new Promise(resolve => setTimeout(resolve, time));
 
-it('浏览器存不进东西：收好了却记不下来，画布只重开那一回，不会一遍遍重开', async () => {
-  open('call-tools'); await step(COLLECT); await idle(); const seen = reopened(), put = full('collected:context');
-  collect(...context()); await waitFor(() => expect(seen.times()).toBe(1)); await quiet();
+it('浏览器存不进东西：进去了却记不下来，画布只重开那一回，不会一遍遍重开', async () => {
+  open('call-tools'); await step(COLLECT); collect(...context()); await step(VISIT); await idle(); const seen = reopened(), put = full('entered:context');
+  enter('context'); await waitFor(() => expect(seen.times()).toBe(1)); await quiet();
   expect(seen.times()).toBe(1); expect(shown()).toContain('module-context'); expect(announce()).toContain(VISIT);
   put.mockRestore(); await idle(); enter('context'); await waitFor(() => expect(bar()).toContain('先回到上一层')); back(); await past('context'); seen.stop();
 }, 120_000);

@@ -184,10 +184,10 @@ export function dropModuleCards(board: ModuleBoard, nodeIds: Iterable<string>): 
 }
 /** 方案被别处整个换过以后用（替他接好一步）：方案里的线先占口，和它对不上的半段去掉，别的半段留着。组里没有了的卡由 pruneGroups 去掉。 */
 export const replaceGraph = (graph: CanvasGraph, groups: readonly EditorGroup[]): ModuleBoard => ({ graph, groups: remember(graph, groups, read({ graph, groups }, 'graph').wires) });
-/** 换一批组，方案不动。只接了一头的几段，两头都还在、还对得上的留着。收成模块、拆开、往模块里添卡，最后都走它。 */
+/** 换一批组，方案不动。只接了一头的几段，两头都还在、还对得上的留着。收成模块、往模块里添卡、把卡挪出去，最后都走它。 */
 export function regroup({ graph, groups: before }: ModuleBoard, groups: readonly EditorGroup[]): EditorGroup[] {
   const next = groups.map(group => { const { segments: _segments, ...rest } = group; return rest; }), halves = moduleWires({ graph, groups: before }).wires;
-  // 拆开的模块，它口上里外两段并成一段。
+  // 没有了的模块（里面最后一张挪出去了），它口上里外两段并成一段。
   const released = modulesOf(before).filter(group => !next.some(item => item.module === group.module)).map(group => moduleCardId(group.module));
   let links: Link[] = halves.map(({ kind, from, to }) => ({ kind, from, to }));
   for (const card of released) {

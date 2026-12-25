@@ -56,7 +56,7 @@ export function useModuleIntros({ documentKey, graph, groups, ready, ports }: Mo
   const met = useMemo(() => createComponentsMet(MODULES_MET_KEY), []), [, setClosed] = useState(0);
   const seen = useRef<{ key: string; had: ReadonlySet<ModuleKind>; fresh: readonly ModuleKind[] }>({ key: '', had: new Set(), fresh: [] });
   const now = groups.flatMap(group => group.module ?? []);
-  // 刚收成的排着队：正忙着的时候收成的，等得空了再弹。还没轮到就拆开了，不弹。
+  // 刚收成的排着队：正忙着的时候收成的，等得空了再弹。还没轮到就撤销了，不弹。
   if (seen.current.key !== documentKey) seen.current = { key: documentKey, had: new Set(now), fresh: [] };
   else if (now.length !== seen.current.had.size || now.some(module => !seen.current.had.has(module))) seen.current = { key: documentKey, had: new Set(now), fresh: [...seen.current.fresh, ...now.filter(module => !seen.current.had.has(module))] };
   const module = seen.current.fresh.find(module => now.includes(module) && !met.has(module)), open = ready && module !== undefined;

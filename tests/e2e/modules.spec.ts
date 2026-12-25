@@ -59,13 +59,12 @@ test('上下文组装（第三关）：少选一样会说差什么；收好了�
   await page.locator('[data-port="call:input:messages"]').waitFor(); await button(page, '运行').click(); await expect(page.locator('.letter-results')).toContainText('打不开链接', { timeout: 60_000 }); expect(model.requests).toHaveLength(0);
 });
 
-test('工具执行（第五关）：拆开再收回来，方案一个字不变；保存会话进去拿、进去接，外面还没接会说清楚，接上就打勾', async ({ page, model }) => {
+test('工具执行（第五关）：没有“拆开”，也不能整个删；保存会话进去拿、进去接，外面还没接会说清楚，接上就打勾', async ({ page, model }) => {
   test.setTimeout(240_000); const level = 'session-control';
   // 第五关的演示不弹开场，不能用 openDemo 等“跳过”。
   await page.goto(`/?demo=${level}`); await expect(page.locator('.guide-announce').last()).toContainText('任务 1', { timeout: 60_000 }); await enterAfter(page, level, { done: 1, round: 1, reference: 0, advanced: 2 }, '记进登记簿'); await toWiring(page); await button(page, '整理布局').click(); await apart(page);
   const before = await solution(page, level), face = module(page, 'tools'); await expect(face).toContainText('2 样');
-  await face.locator('header').click(); await face.locator('.canvas-module-release').click(); await expect(face).toHaveCount(0); await expect(notice(page)).toContainText('已拆开“工具执行”'); 
-  await button(page, '整理布局').click(); await page.waitForTimeout(400); await collect(page, 'tool', 'got'); await expect(face).toContainText('2 样'); expect(await solution(page, level)).toBe(before);
+  await face.locator('header').click(); await expect(face.locator('.canvas-node-actions button')).toHaveText(['进去看']); await page.keyboard.press('Delete'); await expect(notice(page)).toContainText('不能整个删。双击进去'); await expect(face).toContainText('2 样'); expect(await solution(page, level)).toBe(before);
 
   await intoModule(page, 'tools'); await expect(blocks(page)).toHaveCount(4); const save = await take(page, 'session.save'); await button(page, '整理布局').click(); await apart(page);
   for (const wire of [`got.next → ${save}.enter`, `${save}.next → 输出.again`, `tool.results → ${save}.results`, `输入.response → ${save}.response`]) await drag(page, wire, 'tools');
@@ -77,14 +76,12 @@ test('工具执行（第五关）：拆开再收回来，方案一个字不变�
   expect(model.requests).toHaveLength(0);
 });
 
-test('答复处理（第六关）：进关时已经收好；拆开、收回、进去再出来，方案一个字不变，撤销也回得去', async ({ page }) => {
+test('答复处理（第六关）：进关时已经收好；不能整个删；进去再出来，方案一个字不变', async ({ page }) => {
   test.setTimeout(180_000); const level = 'context-management';
   await openDemo(page, level); await toWiring(page); await expect(page.locator('.canvas-module-card:visible')).toHaveCount(3); await button(page, '整理布局').click(); await apart(page);
-  const face = module(page, 'answer'), before = await solution(page, level), outside = await ids(page), size = (await face.locator('.canvas-folder-title span').textContent())!;
-  await face.locator('header').click(); await face.locator('.canvas-module-release').click(); await expect(face).toHaveCount(0); const members = (await ids(page)).filter(id => !outside.includes(id)); expect(`${members.length} 样`).toBe(size);
-  await button(page, '整理布局').click(); await page.waitForTimeout(400); await collect(page, ...members); await expect(face).toContainText(size); expect(await solution(page, level)).toBe(before);
-  await canvas(page).getByRole('button', { name: '撤销', exact: true }).click(); await expect(face).toHaveCount(0); await canvas(page).getByRole('button', { name: '重做', exact: true }).click(); await expect(face).toContainText(size);
-  await intoModule(page, 'answer'); await expect(blocks(page)).toHaveCount(4); expect((await ids(page)).sort()).toEqual([...members].sort()); await apart(page); await outOfModule(page); expect(await solution(page, level)).toBe(before);
+  const face = module(page, 'answer'), before = await solution(page, level), size = (await face.locator('.canvas-folder-title span').textContent())!;
+  await face.locator('header').click(); await page.keyboard.press('Delete'); await expect(notice(page)).toContainText('不能整个删'); await expect(face).toContainText(size); expect(await solution(page, level)).toBe(before);
+  await intoModule(page, 'answer'); await expect(blocks(page)).toHaveCount(4); expect(`${(await ids(page)).length} 样`).toBe(size); await apart(page); await outOfModule(page); expect(await solution(page, level)).toBe(before);
 });
 
 test('上下文压缩（第六关）：写摘要的三样收起来，进去拿“检查用量”接好，出来接进那一圈；新建会话跑一次，半路自己压缩', async ({ page, model }) => {

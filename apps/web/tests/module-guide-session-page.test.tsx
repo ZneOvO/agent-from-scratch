@@ -64,8 +64,8 @@ it('自己动手：进“工具执行”看看再回来，“卡住了”跳进�
   const three = ringed().map(item => item.split('：')[0]!); expect(ringed().every(item => item.endsWith('：按住 Shift 点它'))).toBe(true); expect(three).toContain(answer); pick(...three); await waitFor(() => expect(find('.canvas-module-collect')!.parentElement!.textContent).toContain('点这里'));
   fireEvent.click(find('.canvas-module-collect')!); expect(shown()).toContain('module-answer'); const dialog = await met('答复处理'); expect(dialog.querySelectorAll('.intro-inside li').length).toBeGreaterThan(0);
   await step(LOOK); expect(ringed()).toEqual(['module-answer：双击进去']); enter('answer'); expect(shown()).toEqual(expect.arrayContaining(three)); await waitFor(() => expect(bar()).toContain('先回到上一层')); back(); await step('再在 A 上跑一次，再补一句');
-  // 拆开以后不催他再收。
-  await idle(); fireEvent.click([...card('module-answer').querySelectorAll('button')].find(button => button.textContent === '拆开')!); await waitFor(() => expect(shown()).toEqual(expect.arrayContaining(three))); expect(announce()).toContain('再在 A 上跑一次，再补一句');
+  // 没有“拆开”；刚收完撤销了，退回没做，再收一次。
+  await idle(); expect(card('module-answer').textContent).not.toContain('拆开'); await press('撤销'); await waitFor(() => expect(shown()).toEqual(expect.arrayContaining(three))); await step(COLLECT); await idle(); pick(...three); fireEvent.click(find('.canvas-module-collect')!); await step('再在 A 上跑一次，再补一句');
   await through(); expect(announce()).toContain('这个任务做完了');
 }, 300_000);
 

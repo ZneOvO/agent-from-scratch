@@ -36,9 +36,10 @@ it('自己动手：第二关收成“上下文组装”、进去看看再回来�
   // 进去还不算，圈着叫他出来；出来了才打勾。
   await step(STEPS[1]); expect(ringed()).toEqual(['module-context：双击进去']); enter('context'); await waitFor(() => expect(bar()).toContain('先回到上一层')); expect(announce()).toContain(STEPS[1]);
   back(); await step('点“运行”，回这封信'); expect(ringed()).toEqual([]);
-  // 拆开以后不催他再收，也不倒回去；撤销回来，介绍不再弹。
-  fireEvent.click([...card('module-context').querySelectorAll('button')].find(button => button.textContent === '拆开')!); await waitFor(() => expect(shown()).toHaveLength(6)); expect(announce()).toContain('点“运行”，回这封信');
-  await press('撤销'); await waitFor(() => expect(shown()).toContain('module-context')); expect(intro('上下文组装')).toBeNull();
+  // 没有“拆开”。刚收完撤销了，退回没做，“运行”又灰了；再收一次就亮，进去看过的不用再看，介绍也不再弹。
+  expect(card('module-context').textContent).not.toContain('拆开'); const blocked = () => screen.getAllByRole<HTMLButtonElement>('button', { name: '运行' })[0]!; await waitFor(() => expect(blocked().disabled).toBe(false));
+  await press('撤销'); await waitFor(() => expect(shown()).toHaveLength(6)); await step(STEPS[0]); expect(blocked().disabled).toBe(true); expect(blocked().title).toBe(`先做这一步：${STEPS[0]}`);
+  pick(...four); fireEvent.click(await waitFor(() => { const button = find('.canvas-module-collect'); expect(button).toBeTruthy(); return button!; })); await step('点“运行”，回这封信'); expect(intro('上下文组装')).toBeNull(); await waitFor(() => expect(blocked().disabled).toBe(false));
   await press('运行'); await step('收好信，结束这一关'); await press('收好信'); await passOn('第三关', 3);
   // 不刷新直接进来：带过来的模块不算刚收成的，不弹介绍；要改的工牌在里面，先圈出模块，进去再圈工牌。
   await step(STEPS[2]); expect(shown()).toContain('module-context'); expect(intro('上下文组装')).toBeNull(); expect(ringed()).toEqual(['module-context：双击进去']);
