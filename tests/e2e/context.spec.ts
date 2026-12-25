@@ -60,6 +60,8 @@ test('第六关：第五关通过后解锁；跟着右边的引导走完五个�
   await expect(page.locator('.chat-line').filter({ hasText: '压缩了一次' })).toBeVisible();
   // 双击“划分历史”，看到的就是挑中的那份：设置写回了卡上。
   await tab(page, '接线'); await intoModule(page, 'compaction'); await page.locator('.session-wiring .canvas-node').filter({ hasText: '划分历史' }).locator('header').dblclick(); const split = page.getByRole('dialog', { name: '划分历史' }); await expect(split.getByRole('checkbox', { name: '留下您说过的原话' })).toBeChecked(); await split.getByRole('button', { name: '关闭' }).click(); await outOfModule(page);
+  // 画布的样子停手以后才存，存的那一下按钮是灰的：等它存完再点下一个任务。
+  await page.waitForTimeout(600); await expect(page.locator('.session-status:visible')).toContainText('方案已保存');
 
   // 任务 4：把“检查用量”接到每次叫她之前。重读十三份，读到快满自动压缩一次，接着读完。
   await next('自动压缩'); await wireCanvasRound(page, 4, LEVEL, '重读一遍'); await tab(page, '会话'); await run(); await expect(context).toContainText('压缩：约');
