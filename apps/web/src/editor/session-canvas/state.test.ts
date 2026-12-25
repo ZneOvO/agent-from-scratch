@@ -8,7 +8,10 @@ import { newSessionCard } from '../../../../../packages/levels/src/session-roles
 import { applySessionEditorCommand, wiringCommand } from '../session/adapter';
 import { foldSession, unfoldSession, wireId } from './fold';
 import { sessionRuntime } from './run-lights';
-import { broughtCards, canvasScope, openSessionCanvas } from './state';
+import { projectNodes } from '../sharedcanvas/geometry';
+import { SESSION_ZOOM } from '../sharedcanvas/layout';
+import { moduleScene } from '../sharedcanvas/module-display';
+import { broughtCards, canvasScope, openSessionCanvas, settle } from './state';
 import { definitions, levelFourCanvas, openRound, wiredTo } from './harness/fixture';
 
 const flow = (solution: DraftSolution) => solution.agents[0]!.flow, ends = (graph: { edges: { kind: 'data' | 'control'; from: { nodeId: string; port: string }; to: { nodeId: string; port: string } }[] }) => graph.edges.map(edge => wireId(edge.kind, edge.from, edge.to)).sort();
@@ -71,4 +74,19 @@ it('第六关从第五关的画布开头：位置、名字、组照搬，那二�
   expect([opened.displayNames, opened.groups]).toEqual([five.editorState.displayNames, five.editorState.groups]);
   const brought = broughtCards(solution, { fieldValues: saved }, five.session.limits, isContextCard), own = foldSession(solution).nodes.map(node => node.id).filter(id => !brought.includes(id)).sort();
   expect(own).toEqual(['compact-call', 'compact-split', 'compact-update', 'context-check']); expect([...brought].sort()).toEqual(foldSession(five.solution).nodes.map(node => node.id).sort());
+});
+it('收成模块以后新来的卡：算在模块里的，挨着里面那几张，外面那张模块卡不动；外面的，把模块当一张卡片躲开', () => {
+  const { solution, editorState } = openRound(5), graph = foldSession(solution), kind = (kind: string) => graph.nodes.filter(node => node.kind === kind).map(node => node.id);
+  const inside = ['tool', 'round-append-tool', 'session-save-tool', 'session-read-tool', graph.edges.find(edge => edge.from.nodeId === 'tool' && edge.to.port === 'content')!.to.nodeId];
+  const group = { id: 'module-tools', name: '工具执行', nodeIds: inside, collapsed: true, module: 'tools' as const, segments: [] }, groups = [...editorState.groups!, group];
+  const without = (...ids: string[]) => ({ ...editorState, groups, positions: Object.fromEntries(Object.entries(editorState.positions).filter(([id]) => !ids.includes(id))) });
+  const corner = (ids: readonly string[], positions: typeof editorState.positions) => [Math.min(...ids.map(id => positions[id]!.x)), Math.min(...ids.map(id => positions[id]!.y))], shapes = projectNodes(graph, editorState.displayNames);
+  // 里面少一张：补上以后，别的卡一步没动，模块那张卡片的左上角也没动，里面谁也不压着谁。
+  const old = inside.filter(id => id !== 'session-read-tool'), filled = settle(graph, without('session-read-tool'));
+  expect(corner(inside, filled)).toEqual(corner(old, editorState.positions)); for (const node of graph.nodes) if (!inside.includes(node.id)) expect(filled[node.id], node.id).toEqual(editorState.positions[node.id]);
+  const boxes = inside.map(id => ({ id, ...filled[id]!, ...shapes.get(id)! })); for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.id} 压着 ${b.id}`).toBe(true);
+  // 外面少一张：补在外面，不压着模块卡，也不压着别的卡。
+  const next = kind('session.nextTask')[0]!, laid = settle(graph, without(next)), outside = moduleScene(graph, { positions: laid, groups: [group] }, shapes, { inside: null, level: 5, round: Infinity, zoom: SESSION_ZOOM });
+  const box = (id: string) => ({ ...outside.positions[id]!, ...outside.projection.get(id)! }), own = box(next); expect(outside.graph.nodes.map(node => node.id)).toContain('module-tools');
+  for (const { id } of outside.graph.nodes) if (id !== next) { const b = box(id); expect(own.x + own.width <= b.x || b.x + b.width <= own.x || own.y + own.height <= b.y || b.y + b.height <= own.y, `${next} 压着 ${id}`).toBe(true); }
 });

@@ -42,28 +42,27 @@ test('第二关演示：三样排成一行；组装放到 LLM Call 左边；旧�
   expect(through).toBe(true); await tag.click(); expect(await chosen(page)).toEqual([name]); await expect(tag).toContainText('按 Delete 删掉');
   await page.keyboard.press('Delete'); await expect(wires).toHaveCount(3); await expect(old).toHaveCount(0); await expect(page.locator('.canvas-node')).toHaveCount(5); await expect(page.locator('.guide-announce')).toContainText('把叠好的消息交给电话线');
 });
-test('第三关演示：合一组、整理、双击展开，旁边的让开，谁也不压着谁；标签在连线上面点得到，收起就放回原处', async ({ page }) => {
+test('第三关演示：收成模块、整理，双击进去只看得到里面几样，谁也不压着谁；回到上一层，外面几样还在原处', async ({ page }) => {
   await page.goto('/?demo=call-tools'); await expect(page.locator('.canvas-node')).toHaveCount(6, { timeout: 60_000 }); await page.waitForTimeout(500);
   for (const [i, id] of ['current', 'past', 'system', 'compose'].entries()) await page.locator(`.canvas-node[data-node-id="${id}"] header`).click(i ? { modifiers: ['Shift'] } : {});
-  await button(page, '合成一组').click(); await page.locator('.canvas-group-naming input').fill('上下文组装'); await page.locator('.canvas-group-naming button[type=submit]').click();
-  const folder = page.locator('.canvas-group-folder'); await expect(folder).toContainText('上下文组装'); await expect(folder.locator('.canvas-group-icons > span')).toHaveCount(4);
-  await button(page, '整理布局').click(); await page.waitForTimeout(400); const model = await card(page, 'call'), output = await card(page, 'output'), closed = (await folder.boundingBox())!; expect(model.x).toBeGreaterThan(closed.x + closed.width);
+  await button(page, '收成模块').click(); const module = page.locator('.canvas-module-card[data-module="context"]'); await expect(module).toContainText('上下文组装'); await expect(module).toContainText('4 样'); await expect(page.locator('.canvas-node')).toHaveCount(3);
+  await button(page, '整理布局').click(); await page.waitForTimeout(400); const model = await card(page, 'call'), output = await card(page, 'output'), closed = (await module.boundingBox())!; expect(model.x).toBeGreaterThan(closed.x + closed.width);
 
-  await folder.dblclick(); const tab = page.locator('.canvas-group-tab'); await expect(tab).toContainText('上下文组装'); await page.waitForTimeout(300);
-  const boxes = await page.locator('.canvas-node[data-node-id]').evaluateAll(nodes => nodes.map(node => { const { x, y, width, height } = node.getBoundingClientRect(); return { id: node.getAttribute('data-node-id'), x, y, width, height }; })); expect(boxes).toHaveLength(6);
+  // 里面：四样，加一个输出块。标签压不到线底下，点得到。
+  await module.locator('header').dblclick(); const bar = page.locator('.canvas-module-bar'); await expect(bar).toContainText('上下文组装'); await page.waitForTimeout(300); await expect(page.locator('.canvas-node[data-node-id]')).toHaveCount(4); await expect(page.locator('.canvas-module-block')).toHaveCount(1);
+  const boxes = await page.locator('.canvas-node').evaluateAll(nodes => nodes.map(node => { const { x, y, width, height } = node.getBoundingClientRect(); return { id: node.getAttribute('data-node-id') ?? '输出块', x, y, width, height }; })); expect(boxes).toHaveLength(5);
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.id} 压着 ${b.id}`).toBe(true);
   const rail = (await page.locator('.guide-rail').boundingBox())!; expect(Math.max(...boxes.map(b => b.x + b.width))).toBeLessThan(rail.x); await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
 
-  await tab.getByRole('button', { name: '收起' }).click(); await expect(folder).toBeVisible(); await page.waitForTimeout(300);
+  await page.locator('.canvas-module-back').click(); await expect(module).toBeVisible(); await expect(bar).toHaveCount(0); await page.waitForTimeout(300);
   for (const [id, before] of [['call', model], ['output', output]] as const) { const now = await card(page, id); expect(Math.abs(now.x - before.x)).toBeLessThan(1); expect(Math.abs(now.width - before.width)).toBeLessThan(1); }
 });
-test('第三关演示：详情开着，按住 Shift 照样一次选好几样、合成一组；右边的详情不换人，看过的 LLM Call 不会一起选上', async ({ page }) => {
+test('第三关演示：详情开着，按住 Shift 照样一次选好几样、收成模块；右边的详情不换人，看过的 LLM Call 不会一起选上', async ({ page }) => {
   await page.goto('/?demo=call-tools'); await expect(page.locator('.canvas-node')).toHaveCount(6, { timeout: 60_000 }); await page.waitForTimeout(500);
   const pick = (id: string) => page.locator(`.canvas-node[data-node-id="${id}"] header`), title = page.locator('.component-details h2').first();
   // 双击打开，在详情里点一下：键盘焦点进了详情，以前到这一步 Shift 就不管用了。画布上不再点 LLM Call：再点一下算自己选中它，会一起合进去。
   await pick('call').dblclick(); await expect(title).toBeVisible(); const name = (await title.textContent())!; await page.locator('.component-details').getByRole('tab', { name: '本轮详情' }).click(); await expect(page.locator('.component-details :focus')).toHaveCount(1);
   for (const id of ['current', 'past', 'system', 'compose']) await pick(id).click({ modifiers: ['Shift'] });
   expect((await page.locator('.react-flow__node.selected .canvas-node').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-node-id')))).sort()).toEqual(['compose', 'current', 'past', 'system']); await expect(title).toHaveText(name);
-  await button(page, '合成一组').click(); await page.locator('.canvas-group-naming input').fill('上下文组装'); await page.locator('.canvas-group-naming button[type=submit]').click();
-  await expect(page.locator('.canvas-group-folder')).toContainText('上下文组装'); await expect(page.locator('.canvas-group-folder .canvas-group-icons > span')).toHaveCount(4);
+  await button(page, '收成模块').click(); const module = page.locator('.canvas-module-card[data-module="context"]'); await expect(module).toContainText('上下文组装'); await expect(module).toContainText('4 样');
 });
