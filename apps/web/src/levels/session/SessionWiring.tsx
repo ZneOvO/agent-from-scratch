@@ -1,13 +1,13 @@
 // 会话关的接线页，换成前四关那张画布的那几关用（page.canvas）。没换的还用 SessionKernelEditor。
 // 细案见 docs/plans/learner-experience/session-canvas-spec.md 第二节、第四节。
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
-import type { CanvasEditorState, CapabilityDefinition, Diagnostic, DraftSolution, NodeSpec, SolutionSpec } from '@agent-learning/contracts';
+import type { ReactNode, RefObject } from 'react';
+import type { CanvasEditorState, CapabilityDefinition, Diagnostic, DraftSolution, ModuleKind, NodeSpec, SolutionSpec } from '@agent-learning/contracts';
 import { broughtCards, foldSession, openSessionCanvas, SessionCanvas } from '../../editor/session-canvas';
 import type { SessionCanvasChange } from '../../editor/session-canvas';
 import { settle } from '../../editor/session-canvas/state';
 import { CanvasSurroundings, componentTitle } from '../../editor/sharedcanvas';
-import type { CanvasLocation, CanvasTransactionHandle } from '../../editor/sharedcanvas';
+import type { CanvasLocation, CanvasSpot, CanvasTransactionHandle } from '../../editor/sharedcanvas';
 import type { HintEnd } from '../../editor/sharedcanvas/TeachingCanvas';
 import type { RuntimeProjection } from '../../workspace/runtime-projection';
 import { ComponentIntroPage, teachingIntroPorts } from '../guide/ComponentIntro';
@@ -42,6 +42,12 @@ export interface SessionWiringProps {
   /** 右边浮着的引导盖住多宽。 */
   inset: number;
   toolbarEnd?: ReactNode;
+  /** 替他收模块、进模块、出来，页面要直接叫画布做，所以把画布的把手交出去。 */
+  canvas?: RefObject<CanvasTransactionHandle | null>;
+  /** 进了哪个模块，回到外面是 null。 */
+  onModuleChange?(module: ModuleKind | null): void;
+  /** 引导要圈的几张（该进的模块、收成模块要点的几张），和“收成模块”按钮上的牌子。 */
+  spotlight?: readonly CanvasSpot[]; moduleHint?: { readonly label: string } | null;
   onChange(change: SessionCanvasChange): void;
   onConfigureModel(nodeId: string): void;
   /** 双击改了设置，关掉的时候存。 */
@@ -55,7 +61,7 @@ export function SessionWiring(p: SessionWiringProps) {
   const { wiring, solution, view } = p, limits = wiring.shelf(p.shelfRound), limitsKey = JSON.stringify(limits);
   const brought = useMemo(() => broughtCards(solution, { fieldValues: p.fieldValues }, limits, wiring.owns), [solution, p.fieldValues.canvasV2, limitsKey]);
   const session = useMemo(() => ({ limits, from: wiring.from, brought, opened: wiring.opened(solution, p.shelfRound), ...(p.note ? { note: p.note } : {}) }), [solution, limitsKey, brought, p.note, p.shelfRound]);
-  const canvas = useRef<CanvasTransactionHandle>(null), handled = useRef(0), [found, setFound] = useState<CanvasLocation>(), [opened, setOpened] = useState<string | null>(null);
+  const mine = useRef<CanvasTransactionHandle>(null), canvas = p.canvas ?? mine, handled = useRef(0), [found, setFound] = useState<CanvasLocation>(), [opened, setOpened] = useState<string | null>(null);
   // 替做的一步：画布装好了再交给它。新拿的卡放在它要接的那张旁边，画面挪过去。
   useEffect(() => {
     const { request } = p;
@@ -76,8 +82,9 @@ export function SessionWiring(p: SessionWiringProps) {
   const node = opened ? solution.agents[0]!.flow.nodes.find(item => item.id === opened) : undefined;
   const inspect = (id: string) => { const kind = solution.agents[0]!.flow.nodes.find(item => item.id === id)?.kind; if (kind === 'llm.call' && !told(id).length) p.onConfigureModel(id); else if (!kind || told(id).length || !p.onOpenPage?.(kind)) setOpened(id); };
   const offers = wiring.tools?.filter(offer => offer.from <= p.shelfRound) ?? [];
-  return <div className="session-wiring"><CanvasSurroundings.Provider value={{ sideInset: p.inset }}>
-    <SessionCanvas documentKey={p.documentKey} portLevel={p.level} solution={solution} editorState={view.state} undoHistory={view.history} definitions={p.definitions} session={session} transactionRef={canvas}
+  const surroundings = useMemo(() => ({ sideInset: p.inset, ...(p.spotlight?.length ? { spotlight: p.spotlight } : {}), ...(p.moduleHint ? { moduleHint: p.moduleHint } : {}) }), [p.inset, p.spotlight, p.moduleHint]);
+  return <div className="session-wiring"><CanvasSurroundings.Provider value={surroundings}>
+    <SessionCanvas documentKey={p.documentKey} portLevel={p.level} solution={solution} editorState={view.state} undoHistory={view.history} definitions={p.definitions} session={session} transactionRef={canvas} round={p.shelfRound} {...(p.onModuleChange ? { onModuleChange: p.onModuleChange } : {})}
       semanticLocked={p.locked} interactionSuspended={p.suspended} decorationVisible={p.decoration} diagnostics={problems} {...(p.runtime ? { runtime: p.runtime } : {})}
       freshKinds={p.fresh} flashKinds={p.flashKinds} onFlashed={p.onFlashed} hintWire={p.hint ?? undefined} {...(found ? { location: found } : {})} {...(p.toolbarEnd ? { toolbarEnd: p.toolbarEnd } : {})}
       onInspectNode={inspect} onChange={p.onChange} />
