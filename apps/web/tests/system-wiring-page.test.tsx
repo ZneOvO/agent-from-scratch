@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 第七到第十关的接线页：清单、长期记忆、权限策略自己拿、自己接，前两样收进“叠好的消息”；工具在双击“工具定义”里加；双击清单、长期记忆去各自的页。
+// 第七到第十关的接线页：清单、长期记忆、权限策略自己拿、自己接，前两样收进“上下文组装”；工具在双击“工具定义”里加；双击清单、长期记忆去各自的页。
 // 每条都从上一个任务点“下一个任务”进来，和学习者一样：直接写死“组件给到第几个任务”，页面算错了也看不出来。
 import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -54,13 +54,13 @@ async function open(levelId: 'skills-resources' | 'long-term-memory' | 'coding-p
   return { now, ids, add, connect, inspect, tools, steps };
 }
 
-it('第七关任务 1：拿一张清单，直接接到“叠好的消息”卡片上；两头都接好，步骤打勾，再收进这一组', async () => {
+it('第七关任务 1：拿一张清单，直接接到“上下文组装”卡片上；两头都接好，步骤打勾，再收进这一组', async () => {
   const { now, ids, add, connect, steps } = await open('skills-resources', six(), 2);
   await waitFor(() => expect(document.querySelector('[data-add]')).toBeTruthy()); expect([...document.querySelectorAll('[data-add]')].map(item => item.getAttribute('data-add'))).toEqual(['skills.list']);
   const mine = await add('skills.list'); expect(document.querySelector('.canvas-join')).toBeNull();
   await connect('system.text', `${mine}.system`); await connect(`${mine}.system`, 'compose.system');
   await waitFor(async () => expect(systemSteps((await now()).agents[0]!.flow).list).toBe(true)); expect(steps()).toContain('done 把目录递给她，和系统提示放在一起');
-  const join = document.querySelector<HTMLButtonElement>('.canvas-join')!; expect(join.getAttribute('aria-label')).toBe('把“Skill 清单”收进“叠好的消息”');
+  const join = document.querySelector<HTMLButtonElement>('.canvas-join')!; expect(join.getAttribute('aria-label')).toBe('把“Skill 清单”收进“上下文组装”');
   const before = await now(); await act(async () => { fireEvent.click(join); });
   expect(ids()).not.toContain(mine); expect(document.querySelector('.canvas-join')).toBeNull(); expect(await now()).toEqual(before);
 });

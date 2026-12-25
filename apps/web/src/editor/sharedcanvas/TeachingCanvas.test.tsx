@@ -244,12 +244,12 @@ it('要一次选好几样：一起圈，点中一个少一个；直接点中的�
 });
 it('要点的几样选齐了：“合成一组”按钮上挂“点这里”，点牌子也算点按钮，起名框里先填好名字；平时起名框是空的', () => {
   let value: CanvasDocument = levelOneRow(); value.editorState.selectedNodeIds = ['input', 'call'];
-  const component = (hint: { label: string; name: string } | null) => <CanvasSurroundings.Provider value={{ groupHint: hint }}><TeachingCanvas {...value} documentKey="group-hint" level={3} onChange={next => { value = next; }} /></CanvasSurroundings.Provider>, call = { label: '点这里', name: '叠好的消息' };
+  const component = (hint: { label: string; name: string } | null) => <CanvasSurroundings.Provider value={{ groupHint: hint }}><TeachingCanvas {...value} documentKey="group-hint" level={3} onChange={next => { value = next; }} /></CanvasSurroundings.Provider>, call = { label: '点这里', name: '上下文组装' };
   const view = render(component(null)), button = () => view.container.querySelector<HTMLButtonElement>('.canvas-group-action')!, name = () => view.container.querySelector<HTMLInputElement>('.canvas-group-naming input')!;
   expect(button().querySelector('.canvas-spot-tag')).toBeNull(); fireEvent.click(button()); expect(name().value).toBe(''); fireEvent.click(view.getByRole('button', { name: '取消' }));
   // 牌子不算按钮的名字，读屏念的还是“合成一组”。
   view.rerender(component(call)); expect(button().querySelector('.canvas-spot-tag')?.textContent).toBe('点这里'); expect(view.getByRole('button', { name: '合成一组' })).toBe(button());
-  fireEvent.click(button().querySelector('.canvas-spot-tag')!); expect(name().value).toBe('叠好的消息'); expect(button().querySelector('.canvas-spot-tag')).toBeNull();
+  fireEvent.click(button().querySelector('.canvas-spot-tag')!); expect(name().value).toBe('上下文组装'); expect(button().querySelector('.canvas-spot-tag')).toBeNull();
   // 想改就改；改完照改的来。
   fireEvent.change(name(), { target: { value: '寄出去的消息' } }); fireEvent.submit(name().closest('form')!); view.rerender(component(null));
   expect(value.editorState.groups).toEqual([{ id: 'group-1', name: '寄出去的消息', nodeIds: ['input', 'call'], collapsed: true }]);
@@ -364,14 +364,14 @@ it('组是一个文件夹：收起时标题栏写名字和几样，下面一排�
   let value: CanvasDocument = levelOneRow();
   for (const [id, kind] of [['badge', 'system.prompt'], ['compose', 'messages.build']] as const) value.graph.nodes.push({ id, kind, version: '2.0.0', config: defaultConfig(kind) });
   value.graph.edges = [{ id: 'a', kind: 'data', from: { nodeId: 'badge', port: 'text' }, to: { nodeId: 'compose', port: 'system' } }, { id: 'b', kind: 'data', from: { nodeId: 'input', port: 'text' }, to: { nodeId: 'compose', port: 'currentInput' } }, { id: 'c', kind: 'data', from: { nodeId: 'compose', port: 'messages' }, to: { nodeId: 'call', port: 'messages' } }];
-  value.editorState = { ...value.editorState, displayNames: { badge: '工牌' }, groups: [{ id: 'g1', name: '叠好的消息', nodeIds: ['input', 'badge', 'compose'], collapsed: true }] };
+  value.editorState = { ...value.editorState, displayNames: { badge: '工牌' }, groups: [{ id: 'g1', name: '上下文组装', nodeIds: ['input', 'badge', 'compose'], collapsed: true }] };
   const component = () => <TeachingCanvas {...value} documentKey="folder" level={3} onChange={next => { value = next; }} />, view = render(component()), card = view.container.querySelector<HTMLElement>('.canvas-group-card')!;
-  expect(card.querySelector('.canvas-group-title')?.textContent).toBe('叠好的消息3 样'); expect([...card.querySelectorAll('.canvas-group-icons > span')].map(icon => [icon.getAttribute('title'), icon.className])).toEqual([['本轮用户消息', 'tone-data'], ['工牌', 'tone-control'], ['消息组装', 'tone-data']]);
+  expect(card.querySelector('.canvas-group-title')?.textContent).toBe('上下文组装3 样'); expect([...card.querySelectorAll('.canvas-group-icons > span')].map(icon => [icon.getAttribute('title'), icon.className])).toEqual([['本轮用户消息', 'tone-data'], ['工牌', 'tone-control'], ['消息组装', 'tone-data']]);
   expect([...card.querySelectorAll('.canvas-group-port')].map(port => [port.querySelector('small')?.textContent, port.lastChild?.textContent])).toEqual([['消息组装', '消息列表']]);
   // 画布组件库给 group、input、output、default 这几个类型名配了黑边和内边距，我们的卡片不能叫这些名字。
   for (const node of view.container.querySelectorAll('.react-flow__node')) expect(node.className).not.toMatch(/react-flow__node-(group|input|output|default)(\s|$)/);
   fireEvent.doubleClick(card.closest('.react-flow__node')!); view.rerender(component());
-  const frame = view.container.querySelector<HTMLElement>('.canvas-group-tab')!; expect(view.container.querySelector('.canvas-group-card')).toBeNull(); expect(view.container.querySelector('.canvas-group-frame')).toBeTruthy(); expect(frame.textContent).toBe('叠好的消息3 样收起改名拆开');
+  const frame = view.container.querySelector<HTMLElement>('.canvas-group-tab')!; expect(view.container.querySelector('.canvas-group-card')).toBeNull(); expect(view.container.querySelector('.canvas-group-frame')).toBeTruthy(); expect(frame.textContent).toBe('上下文组装3 样收起改名拆开');
   fireEvent.click([...frame.querySelectorAll('button')].find(button => button.textContent === '收起')!); view.rerender(component()); expect(view.container.querySelector('.canvas-group-card')).toBeTruthy();
 });
 it('组里装得多，图标只画前几个，后面写还有几样', () => {
@@ -383,7 +383,7 @@ it('收着的组展开时，旁边的让开；收起就放回原处；中间自�
   let value: CanvasDocument = levelOneRow();
   value.graph.nodes.push({ id: 'compose', kind: 'messages.build', version: '2.0.0', config: {} }); value.graph.edges.push({ id: 'c', kind: 'data', from: { nodeId: 'input', port: 'text' }, to: { nodeId: 'compose', port: 'currentInput' } });
   // 组里两样横着摆，要占 600 宽；收着的卡片只有 264，LLM Call 挨着小卡片。
-  value.editorState = { ...value.editorState, positions: { input: { x: 0, y: 100 }, compose: { x: 336, y: 100 }, call: { x: 336, y: 100 }, output: { x: 672, y: 100 } }, groups: [{ id: 'g1', name: '叠好的消息', nodeIds: ['input', 'compose'], collapsed: true }] };
+  value.editorState = { ...value.editorState, positions: { input: { x: 0, y: 100 }, compose: { x: 336, y: 100 }, call: { x: 336, y: 100 }, output: { x: 672, y: 100 } }, groups: [{ id: 'g1', name: '上下文组装', nodeIds: ['input', 'compose'], collapsed: true }] };
   const handle = createRef<CanvasTransactionHandle>(), component = () => <TeachingCanvas {...value} documentKey="room" level={3} transactionRef={handle} onChange={next => { value = next; }} />, view = render(component()), start = structuredClone(value.editorState.positions);
   const act = (name: string) => { fireEvent.click([...view.container.querySelectorAll('.canvas-group-card button, .canvas-group-tab button')].find(button => button.textContent === name)!); view.rerender(component()); return value.editorState; };
   const opened = act('展开'); expect(opened.positions).toEqual({ input: { x: 0, y: 100 }, compose: { x: 336, y: 100 }, call: { x: 672, y: 100 }, output: { x: 1008, y: 100 } }); expect(view.getByRole('status').textContent).toContain('旁边的组件让了让'); expect(opened.selectedNodeIds).toEqual([]);
@@ -451,7 +451,7 @@ function groupedMessages(extra: Partial<CanvasDocument['graph']> = {}) {
   for (const [id, kind] of [['badge', 'system.prompt'], ['compose', 'messages.build'], ['past', 'input.history']] as const) value.graph.nodes.push({ id, kind, version: '2.0.0', config: defaultConfig(kind) });
   value.graph.edges = [{ id: 'a', kind: 'data', from: { nodeId: 'badge', port: 'text' }, to: { nodeId: 'compose', port: 'system' } }, { id: 'b', kind: 'data', from: { nodeId: 'input', port: 'text' }, to: { nodeId: 'compose', port: 'currentInput' } }, { id: 'c', kind: 'data', from: { nodeId: 'compose', port: 'messages' }, to: { nodeId: 'call', port: 'messages' } }, { id: 'answer', kind: 'data', from: { nodeId: 'call', port: 'text' }, to: { nodeId: 'output', port: 'text' } }];
   value.graph = { ...value.graph, ...extra };
-  value.editorState = { ...value.editorState, positions: { input: { x: 0, y: 0 }, badge: { x: 0, y: 200 }, past: { x: 0, y: 400 }, compose: { x: 336, y: 0 }, call: { x: 800, y: 0 }, output: { x: 1136, y: 0 } }, groups: [{ id: 'g1', name: '叠好的消息', nodeIds: ['input', 'badge', 'past', 'compose'], collapsed: true }] };
+  value.editorState = { ...value.editorState, positions: { input: { x: 0, y: 0 }, badge: { x: 0, y: 200 }, past: { x: 0, y: 400 }, compose: { x: 336, y: 0 }, call: { x: 800, y: 0 }, output: { x: 1136, y: 0 } }, groups: [{ id: 'g1', name: '上下文组装', nodeIds: ['input', 'badge', 'past', 'compose'], collapsed: true }] };
   return value;
 }
 it('组的卡片上露着的端口直接接：引导叫接它时不展开、在卡片上亮；从卡片上拿起线接到外面，接的是组里那个组件', () => {
@@ -477,7 +477,7 @@ it('要接的端口没露在卡片上，才替他展开；接好以后自己收�
   fireEvent.click(view.getByLabelText('past 输出 messages')); fireEvent.click(view.getByLabelText('compose 输入 history')); view.rerender(component(null)); expect(value.graph.edges).toHaveLength(5);
   // 引导翻到下一步了；先留一会儿让他看清线接上了，再收。
   expect(value.editorState.groups![0]!.collapsed).toBe(false); settle(() => { vi.advanceTimersByTime(800); }); view.rerender(component(null));
-  expect(value.editorState.groups![0]!.collapsed).toBe(true); expect(value.editorState.positions).toEqual(start.editorState.positions); expect(view.getByRole('status').textContent).toContain('“叠好的消息”收回去了');
+  expect(value.editorState.groups![0]!.collapsed).toBe(true); expect(value.editorState.positions).toEqual(start.editorState.positions); expect(view.getByRole('status').textContent).toContain('“上下文组装”收回去了');
   fireEvent.click(view.getByRole('button', { name: '撤销' })); expect(value.graph.edges).toHaveLength(4);
 });
 it('他自己展开的组，引导不替他收；手里还拿着线的时候也先不收', () => {

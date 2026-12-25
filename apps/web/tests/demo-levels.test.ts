@@ -71,7 +71,7 @@ describe('演示回放：第 1–4 关', () => {
 describe('演示里打开一关：带自己搭的，还是给备好的', () => {
   const badge = (draft: CanvasLearningDraft | undefined) => draft?.graph.nodes.find(node => node.kind === 'system.prompt')?.config.text;
   const open = (levelId: string, options: Partial<Parameters<typeof demoOpening>[0]> = {}) => demoOpening({ workspaceId: 'w', levelId, saved: undefined, passed: false, staff: '小紫', ...options });
-  it('直接点进来：画布是上一关的方案，停在导入那封信上，工牌上是员工现在的名字，第四关带着合好的“叠好的消息”', () => {
+  it('直接点进来：画布是上一关的方案，停在导入那封信上，工牌上是员工现在的名字，第四关带着合好的“上下文组装”', () => {
     const letters = { 'compose-messages': COMPOSE_LETTERS.badge.text, 'call-tools': TOOL_LETTERS.mailing.text, 'build-loop': LOOP_LETTERS.moving.text };
     for (const levelId of DEMO_READY_LEVELS) {
       const draft = open(levelId)!, previous = demoGraph(CANVAS_LEVEL_IDS[CANVAS_LEVEL_IDS.indexOf(levelId) - 1]!);

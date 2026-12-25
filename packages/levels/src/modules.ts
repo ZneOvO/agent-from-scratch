@@ -93,7 +93,7 @@ function copiesOf(graph: CanvasGraph, ids: readonly string[], picked: readonly s
   const keep = blank.find(id => picked.includes(id)) ?? blank[0];
   return blank.filter(id => id !== keep);
 }
-/** 每张卡算哪个模块的，或者为什么不算。picked 是选中的几张，只在好几张都空着时用来挑。 */
+/** 每张卡算哪个模块的，或者为什么不算。picked 是选中的几张（往收着的模块里添的时候，加上里面原来的），只在好几张都空着时用来挑。 */
 function rolesOf(graph: CanvasGraph, picked: readonly string[] = []): Roles {
   const kind = kinds(graph), of = new Map<string, Role>(), byKind = (...names: string[]) => graph.nodes.filter(node => names.includes(node.kind)).map(node => node.id);
   const put = (ids: readonly string[], module: ModuleKind, as: keyof ModuleParts = 'needed') => { for (const id of ids) if (!of.has(id)) of.set(id, { module, as }); };
@@ -212,7 +212,9 @@ export interface RecogniseOptions {
 }
 /** 选中的这几张是哪个模块。认不出、少了、多了，都有一句话说清楚。 */
 export function recognise(graph: CanvasGraph, selected: readonly string[], { names = {}, groups = [] }: RecogniseOptions = {}): Recognised {
-  const ids = [...new Set(selected)].filter(id => graph.nodes.some(node => node.id === id)), kind = kinds(graph), roles = rolesOf(graph, selected);
+  const ids = [...new Set(selected)].filter(id => graph.nodes.some(node => node.id === id)), kind = kinds(graph);
+  // 往收着的模块里添的时候，里面原来那几张也算选中：好几张都空着，就认已经收在里面的那张，不会说还差外面的。
+  const roles = rolesOf(graph, [...ids, ...groups.flatMap(group => group.module ? group.nodeIds : [])]);
   const component = (name: string) => teachingComponent(name, CANVAS_VERSION)?.title ?? name, title = (id: string) => names[id] || component(kind.get(id) ?? id);
   const refuse = (text: string, module?: ModuleKind, missing: readonly string[] = [], extra: readonly string[] = []): Recognised => ({ ok: false, ...(module ? { module } : {}), text, missing, extra });
   const kept = (module: ModuleKind) => groups.find(group => group.module === module)?.nodeIds ?? [], holder = (id: string) => MODULE_KINDS.find(module => kept(module).includes(id));

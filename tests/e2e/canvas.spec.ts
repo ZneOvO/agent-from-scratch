@@ -45,11 +45,11 @@ test('第二关演示：三样排成一行；组装放到 LLM Call 左边；旧�
 test('第三关演示：合一组、整理、双击展开，旁边的让开，谁也不压着谁；标签在连线上面点得到，收起就放回原处', async ({ page }) => {
   await page.goto('/?demo=call-tools'); await expect(page.locator('.canvas-node')).toHaveCount(6, { timeout: 60_000 }); await page.waitForTimeout(500);
   for (const [i, id] of ['current', 'past', 'system', 'compose'].entries()) await page.locator(`.canvas-node[data-node-id="${id}"] header`).click(i ? { modifiers: ['Shift'] } : {});
-  await button(page, '合成一组').click(); await page.locator('.canvas-group-naming input').fill('叠好的消息'); await page.locator('.canvas-group-naming button[type=submit]').click();
-  const folder = page.locator('.canvas-group-folder'); await expect(folder).toContainText('叠好的消息'); await expect(folder.locator('.canvas-group-icons > span')).toHaveCount(4);
+  await button(page, '合成一组').click(); await page.locator('.canvas-group-naming input').fill('上下文组装'); await page.locator('.canvas-group-naming button[type=submit]').click();
+  const folder = page.locator('.canvas-group-folder'); await expect(folder).toContainText('上下文组装'); await expect(folder.locator('.canvas-group-icons > span')).toHaveCount(4);
   await button(page, '整理布局').click(); await page.waitForTimeout(400); const model = await card(page, 'call'), output = await card(page, 'output'), closed = (await folder.boundingBox())!; expect(model.x).toBeGreaterThan(closed.x + closed.width);
 
-  await folder.dblclick(); const tab = page.locator('.canvas-group-tab'); await expect(tab).toContainText('叠好的消息'); await page.waitForTimeout(300);
+  await folder.dblclick(); const tab = page.locator('.canvas-group-tab'); await expect(tab).toContainText('上下文组装'); await page.waitForTimeout(300);
   const boxes = await page.locator('.canvas-node[data-node-id]').evaluateAll(nodes => nodes.map(node => { const { x, y, width, height } = node.getBoundingClientRect(); return { id: node.getAttribute('data-node-id'), x, y, width, height }; })); expect(boxes).toHaveLength(6);
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.id} 压着 ${b.id}`).toBe(true);
   const rail = (await page.locator('.guide-rail').boundingBox())!; expect(Math.max(...boxes.map(b => b.x + b.width))).toBeLessThan(rail.x); await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
@@ -64,6 +64,6 @@ test('第三关演示：详情开着，按住 Shift 照样一次选好几样、�
   await pick('call').dblclick(); await expect(title).toBeVisible(); const name = (await title.textContent())!; await page.locator('.component-details').getByRole('tab', { name: '本轮详情' }).click(); await expect(page.locator('.component-details :focus')).toHaveCount(1);
   for (const id of ['current', 'past', 'system', 'compose']) await pick(id).click({ modifiers: ['Shift'] });
   expect((await page.locator('.react-flow__node.selected .canvas-node').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-node-id')))).sort()).toEqual(['compose', 'current', 'past', 'system']); await expect(title).toHaveText(name);
-  await button(page, '合成一组').click(); await page.locator('.canvas-group-naming input').fill('叠好的消息'); await page.locator('.canvas-group-naming button[type=submit]').click();
-  await expect(page.locator('.canvas-group-folder')).toContainText('叠好的消息'); await expect(page.locator('.canvas-group-folder .canvas-group-icons > span')).toHaveCount(4);
+  await button(page, '合成一组').click(); await page.locator('.canvas-group-naming input').fill('上下文组装'); await page.locator('.canvas-group-naming button[type=submit]').click();
+  await expect(page.locator('.canvas-group-folder')).toContainText('上下文组装'); await expect(page.locator('.canvas-group-folder .canvas-group-icons > span')).toHaveCount(4);
 });

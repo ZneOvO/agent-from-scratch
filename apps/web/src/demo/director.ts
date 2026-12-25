@@ -43,7 +43,7 @@ export function demoDocument(graph: CanvasGraph, level: number, groups: EditorGr
 }
 /** 上一关做完时工牌上写的话：第二关写了名字，又接上登记单的格式；第三关导入时换成了平常的那一句，第四关没再动。 */
 const badgeAfter = (previous: CanvasLevelId, staff: string): string | undefined => previous === 'compose-messages' ? `${BADGE_LINE}\n${COMPOSE_FORMAT}`.replaceAll('{员工}', staff) : previous === 'call-tools' || previous === 'build-loop' ? PLAIN_BADGE.replaceAll('{员工}', staff) : undefined;
-/** 第三关导入时合好的“叠好的消息”。 */
+/** 第三关导入时合好的“上下文组装”。 */
 function stacked(graph: CanvasGraph): EditorGroup[] {
   return mergeGroup([], STACK.map(kind => graph.nodes.find(node => node.kind === kind)!.id), STACK_NAME);
 }
@@ -90,7 +90,7 @@ export const demoOpening: DemoOpening = ({ workspaceId, levelId, saved, passed, 
 
 /**
  * 这一关做完时的样子：参考方案已经连好，停在那道题上。第五关在演示里接着第四关往下做时用它。
- * carried 是要带进第五关：第四关做完时“叠好的消息”是收着的，直接点进后面几关的，也照这个样子一路带过去。
+ * carried 是要带进第五关：第四关做完时“上下文组装”是收着的，直接点进后面几关的，也照这个样子一路带过去。
  */
 export function demoReferenceDraft(workspaceId: string, levelId: CanvasLevelId, staff?: string, carried = false): CanvasLearningDraft {
   const set = getCanvasTaskSet(levelId)!, first = set.cases[0]!, connection = officialConnection();

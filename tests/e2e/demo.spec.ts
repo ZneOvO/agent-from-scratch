@@ -123,8 +123,8 @@ test('第三关演示：从第二关搭好的六样开始，先听听她怎么�
   await expect(page.locator('.guide-announce')).toContainText('把消息那一段合成一组', { timeout: 60_000 });
   for (const id of ['current', 'past', 'system', 'compose']) await page.locator(`.canvas-node[data-node-id="${id}"] header`).click({ modifiers: ['Shift'] });
   const merge = page.locator('.canvas-group-action'); await expect(merge.locator('.canvas-spot-tag')).toHaveText('点这里'); await merge.locator('.canvas-spot-tag').click();
-  await expect(page.locator('.canvas-group-naming input')).toHaveValue('叠好的消息'); await page.locator('.canvas-group-naming').getByRole('button', { name: '取消' }).click();
-  await help('把消息那一段合成一组'); await expect(page.locator('.canvas-group-card')).toContainText('叠好的消息');
+  await expect(page.locator('.canvas-group-naming input')).toHaveValue('上下文组装'); await page.locator('.canvas-group-naming').getByRole('button', { name: '取消' }).click();
+  await help('把消息那一段合成一组'); await expect(page.locator('.canvas-group-card')).toContainText('上下文组装');
   // 这一步替做两下：先展开看看，再收起来。
   await help('双击这一组，看看里面，再收起来'); await expect(page.locator('.canvas-group-frame')).toBeVisible(); await help('双击这一组，看看里面，再收起来');
   await done('导入', '下一个任务：给她工具目录');
@@ -151,7 +151,7 @@ test('第三关演示：从第二关搭好的六样开始，先听听她怎么�
 test('第四关演示：从第三关搭好的八样开始，先听听她怎么答，再一路“帮我做这一步”到通关', async ({ page, model }) => {
   takeDoneDialog(page); await page.goto('/?demo=build-loop');
   // 八样都在：消息那四样合成了一张卡，收着。
-  await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 }); await expect(page.locator('.canvas-node')).toHaveCount(5); await expect(page.locator('.canvas-group-card')).toContainText('叠好的消息');
+  await expect(page.getByText('这是演示', { exact: true })).toBeVisible({ timeout: 60_000 }); await expect(page.locator('.canvas-node')).toHaveCount(5); await expect(page.locator('.canvas-group-card')).toContainText('上下文组装');
   await expect(page.locator('dialog.tutorial-player')).toHaveCount(0);
   const announce = page.locator('.guide-announce'); await announce.waitFor({ state: 'attached' });
   const help = async (step: string) => { await expect(announce).toContainText(step, { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); };

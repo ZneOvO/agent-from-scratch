@@ -365,7 +365,7 @@ const able = (g: CanvasGraph): CanvasGraph => withCapability(g, 'toolCalls');
 const at3 = (task: number, situation: GuideSituation) => { const view = guideView(three, at(task), situation); return view.steps[view.at]?.step.id ?? 'done'; };
 const plain = PLAIN_BADGE.replace('{员工}', '小满'), before = { ...on, system: plain, history: 0, grouped: true, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST]) };
 /** 导入最后合的那一组：只管把消息叠好的四样。 */
-const stacked = (collapsed: boolean, opened = false): EditorGroup[] => [{ id: 'group-1', name: '叠好的消息', nodeIds: ['input.current', 'input.history', 'system.prompt', 'messages.build'], collapsed, ...(opened ? { opened } : {}) }];
+const stacked = (collapsed: boolean, opened = false): EditorGroup[] => [{ id: 'group-1', name: '上下文组装', nodeIds: ['input.current', 'input.history', 'system.prompt', 'messages.build'], collapsed, ...(opened ? { opened } : {}) }];
 
 it('第三关导入：先删登记单格式、跑一次寄信须知、看本轮详情，再把消息那一段合成一组、展开看过再收起；跳过也算跑过', () => {
   const ran = { ...before, grouped: false, tried: ['mailing'], seen: ['look'] };
@@ -384,7 +384,7 @@ it('第三关导入：先删登记单格式、跑一次寄信须知、看本轮�
   expect(at3(1, now({ ...ran, groups: [{ ...stacked(true, true)[0]!, nodeIds: ['input.current', 'input.history', 'system.prompt'] }] }))).toBe('group');
   expect(at3(1, now({ ...ran, groups: [{ ...stacked(true, true)[0]!, nodeIds: [...stacked(true)[0]!.nodeIds, 'llm.call'] }] }))).toBe('done');
   expect(three.grouping).toEqual(['input.current', 'input.history', 'system.prompt', 'messages.build']);
-  expect(three.tasks[0]!.steps.find(step => step.id === 'group')!.help).toEqual({ does: 'group', kinds: three.grouping, name: '叠好的消息' });
+  expect(three.tasks[0]!.steps.find(step => step.id === 'group')!.help).toEqual({ does: 'group', kinds: three.grouping, name: '上下文组装' });
   expect(three.problems!.some(problem => problem.text.includes('组'))).toBe(false);
   expect(three.tasks[0]!.intro?.skip).toBe('跳过导入'); expect(taskName(three, 2)).toBe('任务 1'); expect(taskCount(three)).toBe(4);
   expect(formatCleared(now({ system: '按 JSON 写' }))).toBe(false); expect(formatCleared(now({ system: plain }))).toBe(true);

@@ -41,10 +41,10 @@ const PLAIN_TIP: GuideTip = {
 };
 const canRequest = ({ graph }: GuideSituation): boolean => capable(graph, 'toolCalls');
 const BEFORE = [INPUT, SYSTEM, HISTORY, COMPOSE, MODEL, OUTPUT], FORM_KINDS = [...BEFORE, TOOLS], ALL = [...FORM_KINDS, USE];
-// 带着合的第一组是“叠好的消息”（接线和合组细案第六节），在 handover.ts。
+// 带着合的第一组是“上下文组装”（接线和合组细案第六节），在 handover.ts。
 const stacked = (now: GuideSituation): boolean => now.grouped || Boolean(groupWith(now.graph, now.groups, STACK));
 const stackPeeked = (now: GuideSituation): boolean => now.grouped || peeked(now.graph, now.groups, STACK);
-const GROUP_STEP = { id: 'group', text: '把消息那一段合成一组', hint: '这一关还要放两样新组件。本轮用户消息、历史消息、系统提示、消息组装只管把消息叠好，以后不常动。按住 Shift 点这四样，点“合成一组”，名字用“叠好的消息”。', brief: '按住 Shift 点：本轮用户消息、历史消息、系统提示、消息组装，再点“合成一组”。', help: { does: 'group', kinds: STACK, name: STACK_NAME } } as const;
+const GROUP_STEP = { id: 'group', text: '把消息那一段合成一组', hint: '这一关还要放两样新组件。本轮用户消息、历史消息、系统提示、消息组装只管把消息叠好，以后不常动。按住 Shift 点这四样，点“合成一组”，名字用“上下文组装”。', brief: '按住 Shift 点：本轮用户消息、历史消息、系统提示、消息组装，再点“合成一组”。', help: { does: 'group', kinds: STACK, name: STACK_NAME } } as const;
 const PEEK_STEP = { id: 'peek', text: '双击这一组，看看里面，再收起来', hint: '里面原样都在。合不合，她收到的消息一个字都不差。', help: { does: 'peek', kinds: STACK } } as const;
 /** 任务的编号，导入算第 1 个。问题清单和插步都按它数。 */
 const INTRO = 1, FORM = 2, FILL = 3, FETCH = 4, FINAL = 5;

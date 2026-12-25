@@ -269,7 +269,7 @@ it.each([
   for (const text of steps) { await step(text); await press('帮我做这一步'); await settle(); seen.push(flagged()); }
   await step(after); await waitFor(() => expect(document.querySelector('.workbench-status')?.textContent).toContain('跑完了，这一次不核对')); await settle();
   expect([...seen, flagged()]).toEqual([...steps, after].map(() => 0)); expect(checks()).toBe(0);
-  // 通关以前没有“写自己的信”，来信改不了。第四关的信收在“叠好的消息”那一组里，先展开。
+  // 通关以前没有“写自己的信”，来信改不了。第四关的信收在“上下文组装”那一组里，先展开。
   if (document.querySelector('.canvas-group-card')) unfold('展开');
   fireEvent.click(document.querySelector('.canvas-node[data-node-id="current"] .canvas-node-inspect')!); await screen.findByText('客人写的，不能改');
   expect(screen.queryByRole('button', { name: '写自己的信' })).toBeNull();
@@ -344,7 +344,7 @@ it('第三关自己动手：合组那步把要点的四样一起圈出来，点�
   await waitFor(() => expect(ringed()).toEqual([])); fireEvent.keyUp(document, { key: 'Shift', code: 'ShiftLeft' });
   // 四样选齐了，牌子换到“合成一组”按钮上；点开的起名框里，名字已经填好。
   const merge = document.querySelector<HTMLButtonElement>('.canvas-group-action')!; await waitFor(() => expect(merge.querySelector('.canvas-spot-tag')?.textContent).toBe('点这里')); fireEvent.click(merge);
-  const naming = document.querySelector<HTMLElement>('.canvas-group-naming')!; expect(naming.querySelector('input')!.value).toBe('叠好的消息'); expect(merge.querySelector('.canvas-spot-tag')).toBeNull(); fireEvent.click(within(naming).getByRole('button', { name: '取消' }));
+  const naming = document.querySelector<HTMLElement>('.canvas-group-naming')!; expect(naming.querySelector('input')!.value).toBe('上下文组装'); expect(merge.querySelector('.canvas-spot-tag')).toBeNull(); fireEvent.click(within(naming).getByRole('button', { name: '取消' }));
   await help('把消息那一段合成一组', '双击这一组，看看里面，再收起来', '双击这一组，看看里面，再收起来'); expect(ports()).toEqual([false, false]); await onward('导入', '下一个任务：给她工具目录');
 
   // 介绍看完才露出“工具定义”；“工具请求”等到她说要用工具。
@@ -390,7 +390,7 @@ it('从第一关一路做到第四关：每一关带的都是自己搭的画布�
   await help('点“运行”'); await finish('第四关');
 
   // 第四关：八样，消息那四样还合成一组，里面的工牌也还是自己写的。
-  await step('点“运行”，听听她怎么答'); await waitFor(() => expect(document.querySelector('.canvas-group-card')?.textContent).toContain('叠好的消息'), { timeout: 60_000 }); await count(4); unfold('展开'); await count(8);
+  await step('点“运行”，听听她怎么答'); await waitFor(() => expect(document.querySelector('.canvas-group-card')?.textContent).toContain('上下文组装'), { timeout: 60_000 }); await count(4); unfold('展开'); await count(8);
   field = await badgeText(); expect(field.value).toBe(badge); closeDetails(); unfold('收起');
   await help('点“运行”，听听她怎么答', '找另一份资料写在哪');
   // 就在开着的运行结果里看：替他点开“看全文”，写着另一份资料名字和网址的那一段标亮；引导底下摘出来的也是这一段。画布上不挂“双击这里”。

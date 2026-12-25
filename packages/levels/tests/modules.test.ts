@@ -317,6 +317,24 @@ describe('点“收成模块”，少了多了怎么说', () => {
     const loose = cut(full, edge => edge.kind === 'control' && edge.to.nodeId === 'session-read-tool'), kept = [group('tools', toolsFive.filter(id => id !== 'session-save-tool'))];
     const more = recognise(loose, ['session-save-tool'], { groups: kept }); expect(more.ok && [...more.nodeIds].sort()).toEqual(sorted(...toolsFive));
   });
+  it('往收着的模块里添，里外各有一张空的：认里面收着的那张，不说还差外面的；外面那张也一起选，照样收得进去', () => {
+    // 先收了“应用摘要”和一张空的 LLM Call，再把“划分历史”“检查用量”添进去。空的那张在前在后都一样。
+    const blank = unwired(L6(4), ...compaction), late = more(blank, 'llm.call', 'spare'), early = { ...late, nodes: [...late.nodes].reverse() };
+    for (const graph of [late, early]) for (const [inside, outside] of [['compact-call', 'spare'], ['spare', 'compact-call']] as const) {
+      const old = [inside, 'compact-update'], held = [group('compaction', old)], added = ['compact-split', 'context-check'];
+      for (const picked of [added, ['compact-split'], [...added, outside], [...added, ...old], [...added, ...old, outside]]) {
+        const result = recognise(graph, picked, { groups: held });
+        expect(result.ok ? [...result.nodeIds].sort() : result.text, `里面 ${inside}，选 ${picked.join()}`).toEqual(sorted(...new Set([...old, ...picked])));
+      }
+    }
+    // 别的模块也一样：里面收着一张空的“消息组装”，外面还有一张。
+    const plain = more(unwired(demoGraph('compose-messages'), ...context), 'messages.build', 'spare');
+    for (const [inside, outside] of [['compose', 'spare'], ['spare', 'compose']] as const) {
+      const held = [group('context', ['system', inside])], result = recognise(plain, ['current', 'past'], { groups: held });
+      expect(result.ok ? [...result.nodeIds].sort() : result.text, `里面 ${inside}`).toEqual(sorted('current', 'past', 'system', inside));
+      expect(text(plain, ['current', 'past', outside], held)).toBe('收成上下文组装');
+    }
+  });
 });
 
 it('存得下：新的组多两样，以前存的组照旧读得出来', () => {
