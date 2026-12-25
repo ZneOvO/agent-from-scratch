@@ -3,7 +3,7 @@
 // 规矩只有一条：每个模块的执行口，外面接到哪是固定的。数据的口接错了类型就接不上，只会漏接。
 import type { CanvasEndpoint, CanvasGraph, CanvasModule, ModuleKind } from '@agent-learning/contracts';
 import { MODULES, moduleCardId, moduleOfCard, modulePort } from '../../../../../packages/levels/src/modules';
-import { moduleWires, openModulePorts } from '../../../../../packages/levels/src/module-wires';
+import { moduleHolding, moduleWires, openModulePorts } from '../../../../../packages/levels/src/module-wires';
 import { componentTitle, portName } from '../../editor/sharedcanvas/visual-model';
 import type { WiringProblem } from './wiring-problems';
 
@@ -78,4 +78,4 @@ export function moduleFaults(graph: CanvasGraph, groups: readonly CanvasModule[]
   };
 }
 /** 这张卡收在哪个模块里：里面看得见的口叫什么，话就怎么说。 */
-export const collected = (groups: readonly Pick<CanvasModule, 'nodeIds'>[], nodeId: string): boolean => groups.some(item => item.nodeIds.includes(nodeId));
+export const collected = (groups: readonly CanvasModule[], nodeId: string): boolean => moduleHolding(groups, nodeId) !== null;
