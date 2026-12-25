@@ -80,11 +80,21 @@ corepack pnpm preview
 
 ## 检查
 
+提 PR 前跑快检查：代码检查、类型，加上这次改动牵到的单元测试。改的是哪一关，后面带上关号，比如 `check:quick 5`：
+
+```powershell
+corepack pnpm check:quick
+```
+
+一批 PR 合完，跑一次整套：
+
 ```powershell
 corepack pnpm check
 ```
 
 依次执行 lint、边界检查、类型检查、单元测试和构建，不联网，不产生付费的模型请求。
+
+什么时候跑哪个，见 [tests/README.md](tests/README.md)。
 
 端到端测试另外跑，约 3 分半。它用 Playwright 的 Chromium，没装就用本机的 Edge：
 
