@@ -7,9 +7,9 @@
 // help 是演示里“帮我做这一步”替做什么；接线和先跑的那一次不用写，照步骤推断（../help.ts）。
 import type { SessionArchive } from '@agent-learning/contracts';
 import type { SessionGuidedLevel, SessionGuideNow, SessionGuideStep } from '../guide';
-import { lastRun, moduleStep, practisedByAll, practisedIn, sessionOfTopic, trialRun, wiredWell } from '../guide';
+import { lastRun, moduleSight, moduleStep, practisedByAll, practisedIn, sessionOfTopic, trialRun, wiredWell } from '../guide';
 import type { SessionConnect } from '../wiring-help';
-import { moduleGroup } from '../../../editor/groups';
+import { keptModule } from '../../../editor/modules';
 import type { SessionStep } from '../../../../../../packages/levels/src/session-roles';
 
 const A = 'mailing', B = 'timetable';
@@ -24,14 +24,14 @@ const trial = (key: string, text: string, hint: string): SessionGuideStep => ({ 
 const onA = (round: number, key: string, before: string) => ({ before, after: '接好以后', runs: (now: SessionGuideNow) => ({ before: trialRun(now, key), after: lastRun(now, (archive: SessionArchive) => archive.session.agentSessionId === a(now)?.session.agentSessionId && practisedIn(now, round, archive)) }) });
 
 /** 回信以后的几样收成“答复处理”没有。 */
-const answered = (now: SessionGuideNow) => !!moduleGroup(now.groups ?? [], 'answer');
+const answered = (now: SessionGuideNow) => !!keptModule(moduleSight(now).groups, 'answer');
 /** 接线的一步。trouble 能照现在接到哪了说。 */
 const wire = (step: SessionStep, text: string, hint: string, trouble: string | ((now: SessionGuideNow) => string)): SessionGuideStep => ({ id: `wire-${step}`, text, hint, go: 'kernel', connect: step, ...typeof trouble === 'string' ? { trouble } : { troubleNow: trouble } });
 /** 回信那条路上的一步：平时在外面接；提前收了“答复处理”，就在它里面，提示和“卡住了”换成这两句。 */
 const early = (step: SessionGuideStep, hint: string, trouble: string): SessionGuideStep => ({ ...step, hintNow: now => answered(now) ? hint : null, troubleNow: now => answered(now) ? trouble : null });
 /** “记进登记簿”第一次里外各接一段：接到哪了，“卡住了”就说还差的那一样。取资料那条路上的“保存会话”，是从“工具执行”里走到的那张。 */
-function savingTrouble({ solution, groups }: SessionGuideNow): string {
-  const flow = solution?.agents[0]?.flow, inside = moduleGroup(groups ?? [], 'tools')?.nodeIds ?? [], fromOutside = '它要记的“原始响应”，外面接到模块上，里面再接给它。';
+function savingTrouble(now: SessionGuideNow): string {
+  const flow = now.solution?.agents[0]?.flow, inside = keptModule(moduleSight(now).groups, 'tools')?.nodeIds ?? [], fromOutside = '它要记的“原始响应”，外面接到模块上，里面再接给它。';
   const save = flow?.nodes.find(node => node.kind === 'session.save' && flow.edges.some(edge => edge.to === node.id && inside.includes(edge.from)));
   if (!save) return `里面那张“更新本轮上下文”做完，现在直接去“再转一圈”。拿一张“保存会话”，让它先经过这张。${fromOutside}`;
   if (!inside.includes(save.id)) return '“保存会话”拿在了外面。取回来的资料在“工具执行”里面，外面拿不到：先把它收进去，再进去接。';

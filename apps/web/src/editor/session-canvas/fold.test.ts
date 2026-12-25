@@ -6,7 +6,7 @@ import { solvedBuildLoop, solvedSkeleton } from '../../../../../tests/fixtures/l
 import { connectCanvasEdge } from '../../../../../packages/capabilities/src';
 import { contextReference, lastRound, sessionRoundReference, SESSION_LEVELS } from '../../../../../packages/levels/src';
 import { addIndependentNode } from '../sharedcanvas/state';
-import { cardOf, foldSession, rekeyWires, unfoldGroups, unfoldSession, wireId } from './fold';
+import { cardOf, foldSession, rekeyWires, unfoldSession, wireId } from './fold';
 
 const reference = (round: 1 | 2 | 3 | 4 | 5) => sessionRoundReference(solvedBuildLoop(), round), flow = (solution: { agents: SolutionSpec['agents'] }) => solution.agents[0]!.flow;
 const edges = (solution: { agents: SolutionSpec['agents'] }) => flow(solution).edges.map(edge => `${edge.from}.${edge.exit}>${edge.to}`).sort();
@@ -79,9 +79,6 @@ it('从组件箱新拿一张 LLM Call：用的是主流程那张的模型和回�
   const added = unfoldSession(five, taken) as SolutionSpec; expect(flow(added).nodes.find(node => node.id === 'mine')!.config).toMatchObject({ bindingId: config.bindingId, maxOutputTokens: config.maxOutputTokens, tools: [] }); expect(added.bindings).toEqual(five.bindings);
   const own = structuredClone(added); own.bindings.push({ ...structuredClone(own.bindings.find(binding => binding.bindingId === config.bindingId)!), bindingId: 'own-model' }); flow(own).nodes.find(node => node.id === 'mine')!.config.bindingId = 'own-model';
   const drawn = foldSession(own), gone = unfoldSession(own, { ...drawn, nodes: drawn.nodes.filter(node => node.id !== 'mine') }); expect(flow(unfoldSession(gone, drawn) as SolutionSpec).nodes.find(node => node.id === 'mine')!.config.bindingId).toBe('own-model');
-});
-it('带组去第六关的老接线页：组里的“循环历史”展开成那几块', () => {
-  expect(unfoldGroups(reference(5), [{ id: 'g', name: '一圈', nodeIds: ['call', 'history'], collapsed: true }])).toEqual([{ id: 'g', name: '一圈', nodeIds: ['call', 'history/init', 'history/update', 'history/empty', 'history'], collapsed: true }]);
 });
 it('第六关改过的压缩要求和阈值，删了再撤销还是改过的；应用摘要、检查用量新拿一张也写得回去', () => {
   const solution = contextReference(reference(5), 4), node = flow(solution).nodes.find(item => item.kind === 'context.split')!; node.config = { ...node.config, instructions: '只留要求', keepRecentTokens: 800 };

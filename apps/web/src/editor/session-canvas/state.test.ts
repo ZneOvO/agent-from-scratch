@@ -21,7 +21,7 @@ it('第四关的画布编译成方案，再折回来，还是那张画布：组�
   const canvas = fixtureCanvas('build-loop'), folded = foldSession(solvedBuildLoop());
   expect(folded.nodes.map(node => [node.id, node.kind]).sort()).toEqual(canvas.nodes.map(node => [node.id, node.kind]).sort()); expect(ends(folded)).toEqual(ends(canvas));
 });
-it('第一次打开搬第四关的位置、名字、组；新来的几张找空地方；存过就照存的', () => {
+it('第一次打开搬第四关的位置、名字、收着的模块；新来的几张找空地方；存过就照存的', () => {
   const before = levelFourCanvas(), { solution, editorState } = openRound(5), graph = foldSession(solution);
   for (const node of before.graph.nodes) expect(editorState.positions[node.id]).toEqual(before.editorState.positions[node.id]);
   expect(graph.nodes.every(node => editorState.positions[node.id])).toBe(true); expect(new Set(graph.nodes.map(node => JSON.stringify(editorState.positions[node.id]))).size).toBe(graph.nodes.length);
@@ -68,7 +68,7 @@ it('亮灯：循环历史那几块都算在一张卡上，走过的执行线变�
   const done = sessionRuntime(solution, entries, { ...facts, status: 'completed', events: walk(path) }), lit = foldSession(solution).edges.filter(edge => done.controlEdges.includes(edge.id)).map(edge => `${edge.from.nodeId}.${edge.from.port}`).sort();
   expect(lit).toEqual(['call.next', 'history.next', 'predicate.false', `${said}.next`, 'session-save-answer.next'].sort()); expect(done.dataEdges).toEqual([]);
 });
-it('第六关从第五关的画布开头：位置、名字、组照搬，那二十几张都算带来的；自己拿的四张不算，删得掉', () => {
+it('第六关从第五关的画布开头：位置、名字、模块照搬，那二十几张都算带来的；自己拿的四张不算，删得掉', () => {
   const five = openRound(5), saved = { sessionCanvas: JSON.parse(JSON.stringify(five.editorState)) }, solution = contextReference(five.solution as SolutionSpec, 4), opened = openSessionCanvas(solution, { fieldValues: saved });
   for (const node of foldSession(five.solution).nodes) expect(opened.positions[node.id], node.id).toEqual(five.editorState.positions[node.id]);
   expect([opened.displayNames, opened.groups]).toEqual([five.editorState.displayNames, five.editorState.groups]);

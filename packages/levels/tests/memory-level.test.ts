@@ -32,10 +32,7 @@ describe('第八关的接线', () => {
   it('任务 1、2 什么口都不能动；任务 3 起放开系统提示到消息组装这一段，插在“Skill 清单”哪一头都行', () => {
     const before = passed(), list = cardIn(before, 'skills.list')!.id;
     expect(memoryRoundScope(before, 1)).toMatchObject({ editablePorts: [], pendingPorts: [] });
-    expect(memoryOpened(before, 3)).toEqual([
-      { nodeId: messagesOf(before).id, port: 'system' }, { nodeId: cardIn(before, 'system.prompt')!.id, port: 'text', direction: 'output' },
-      { nodeId: list, port: 'system' }, { nodeId: list, port: 'system', direction: 'output' },
-    ]);
+    expect(memoryOpened(before, 3)).toEqual([{ nodeId: messagesOf(before).id, port: 'system' }, { nodeId: list, port: 'system' }]);
   });
   it('参考答案：Skill 清单 → 长期记忆 → 消息组装；任务 2 起加 remember，任务 4 加 revise 和 forget；都能编译', () => {
     const second = memoryReference(passed(), 2);

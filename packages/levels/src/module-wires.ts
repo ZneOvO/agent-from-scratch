@@ -2,16 +2,16 @@
 // 细案见 docs/plans/learner-experience/modules-tasks.md 第四节、第六节“要注意的”。
 //
 // 方案（CanvasGraph）一直是卡接卡，运行只看它。这里把它读成画面上的线（moduleWires），再把画面上的改动写回去（connect、cut……）。
-// 从方案里看得出来的不另存：跨过边界的线，按它的种类就知道走哪个口。另外记在组的 segments 里的只有两样：
+// 从方案里看得出来的不另存：跨过边界的线，按它的种类就知道走哪个口。另外记在模块的 segments 里的只有两样：
 // 只接了一头的，和学习者特意接到另一个输出上的（比如“读取补充”没有补充，也接到“再转一圈”）。
 // 存着的几段和方案对不上了（方案被别处改过、卡没了），读的时候不算数，不报错。
-import type { CanvasEdge, CanvasEndpoint, CanvasGraph, EditorGroup, ModuleKind, ModuleSegment } from '@agent-learning/contracts';
+import type { CanvasEdge, CanvasEndpoint, CanvasGraph, CanvasModule, ModuleKind, ModuleSegment } from '@agent-learning/contracts';
 import { canvasConnectionError, canvasPort } from '../../capabilities/src';
 import { MODULES, moduleCardId, moduleHome, moduleOfCard, modulePort, moduleTakes } from './modules';
 import type { ModulePort } from './modules';
 
-/** 一张画布和它上面收着的组。下面几个写的函数都不改传进来的，返回新的一份。 */
-export interface ModuleBoard { readonly graph: CanvasGraph; readonly groups: readonly EditorGroup[] }
+/** 一张画布和它上面收着的模块。下面几个写的函数都不改传进来的，返回新的一份。 */
+export interface ModuleBoard { readonly graph: CanvasGraph; readonly groups: readonly CanvasModule[] }
 /** 画面上的一根线。两头是卡，或者是模块的口（nodeId 是模块卡的编号）。 */
 export interface ModuleWire extends ModuleSegment {
   /** 卡接卡、没跨边界的，就是方案里那根线的编号；接在模块口上的，照两头编，两头不变编号就不变。 */
@@ -42,12 +42,11 @@ const segmentId = ({ kind, from, to }: Link) => `${kind}/${end(from)}/${end(to)}
 const isPort = ({ nodeId }: CanvasEndpoint) => moduleOfCard(nodeId) !== undefined;
 const portAt = ({ nodeId, port }: CanvasEndpoint): ModulePort | undefined => { const module = moduleOfCard(nodeId); return module && modulePort(module, port); };
 const endOf = (module: ModuleKind, port: ModulePort): CanvasEndpoint => ({ nodeId: moduleCardId(module), port: port.id });
-const modulesOf = (groups: readonly EditorGroup[]) => groups.filter((group): group is EditorGroup & { module: ModuleKind } => group.module !== undefined);
 /** 这张卡在哪个模块里。在外面是 null。 */
-export const moduleHolding = (groups: readonly EditorGroup[], nodeId: string): ModuleKind | null => modulesOf(groups).find(group => group.nodeIds.includes(nodeId))?.module ?? null;
+export const moduleHolding = (groups: readonly CanvasModule[], nodeId: string): ModuleKind | null => groups.find(group => group.nodeIds.includes(nodeId))?.module ?? null;
 
 /** 这根线画在哪一层。两头对不上（一头在里面、一头在外面）是 undefined。 */
-function layerOf(groups: readonly EditorGroup[], { from, to }: Link): ModuleKind | null | undefined {
+function layerOf(groups: readonly CanvasModule[], { from, to }: Link): ModuleKind | null | undefined {
   // 输入口：当终点是外面接进来，当起点是里面拿去用。输出口反过来。
   const side = (point: CanvasEndpoint, role: 'from' | 'to') => {
     const module = moduleOfCard(point.nodeId); if (!module) return moduleHolding(groups, point.nodeId);
@@ -60,7 +59,7 @@ function layerOf(groups: readonly EditorGroup[], { from, to }: Link): ModuleKind
 /** 这根线能不能接。能接是 null。除了 canvasConnectionError 的几种，多一种 MODULE_SIDE：一头在模块里、一头在外面，要分两段接。 */
 export function moduleWireError({ graph, groups }: ModuleBoard, wire: ModuleSegment): string | null {
   if (!isPort(wire.from) && !isPort(wire.to)) return canvasConnectionError(graph, { id: 'wire', ...wire }) ?? (layerOf(groups, wire) === undefined ? 'MODULE_SIDE' : null);
-  const holds = (point: CanvasEndpoint) => !isPort(point) || modulesOf(groups).some(group => group.module === moduleOfCard(point.nodeId));
+  const holds = (point: CanvasEndpoint) => !isPort(point) || groups.some(group => group.module === moduleOfCard(point.nodeId));
   const from = isPort(wire.from) ? portAt(wire.from) : canvasPort(graph, wire.from, 'output') ?? canvasPort(graph, wire.from), to = isPort(wire.to) ? portAt(wire.to) : canvasPort(graph, wire.to, 'input') ?? canvasPort(graph, wire.to);
   if (!from || !to || !holds(wire.from) || !holds(wire.to)) return 'UNKNOWN_PORT';
   if (!isPort(wire.from) && from.direction !== 'output' || !isPort(wire.to) && to.direction !== 'input') return 'PORT_DIRECTION';
@@ -96,7 +95,7 @@ function pathsOf(links: readonly Link[]): Link[] {
 export const moduleWires = (board: ModuleBoard): ModuleWiring => read(board, 'saved');
 /** first 是 'graph' 时反过来：方案里的线先画，存着的半段和它抢口、对不上的，不算数。 */
 function read({ graph, groups }: ModuleBoard, first: 'saved' | 'graph'): ModuleWiring {
-  const saved = modulesOf(groups).flatMap(group => group.segments ?? []).filter(segment => moduleWireError({ graph, groups }, segment) === null), known = new Set(saved.map(segmentId));
+  const saved = groups.flatMap(group => group.segments ?? []).filter(segment => moduleWireError({ graph, groups }, segment) === null), known = new Set(saved.map(segmentId));
   const chainOf = (edge: CanvasEdge): Link[] | null => {
     const a = moduleHolding(groups, edge.from.nodeId), b = moduleHolding(groups, edge.to.nodeId), kind = edge.kind;
     if (a === b) return [{ kind, from: edge.from, to: edge.to }];
@@ -136,12 +135,12 @@ function read({ graph, groups }: ModuleBoard, first: 'saved' | 'graph'): ModuleW
   return { wires: wires.sort((a, b) => earliest(a.edges) - earliest(b.edges)), strays: strays.sort((a, b) => position.get(a.id)! - position.get(b.id)!) };
 }
 
-/** 方案里看不出来的几段，记到组里。只有这几段要存，别的读的时候现算。 */
-function remember(graph: CanvasGraph, groups: readonly EditorGroup[], links: readonly Link[]): EditorGroup[] {
+/** 方案里看不出来的几段，记到模块里。只有这几段要存，别的读的时候现算。 */
+function remember(graph: CanvasGraph, groups: readonly CanvasModule[], links: readonly Link[]): CanvasModule[] {
   const ported = links.filter(link => isPort(link.from) || isPort(link.to)), kept: Link[] = [];
-  const store = (): EditorGroup[] => groups.map(({ segments: _segments, ...group }) => {
+  const store = (): CanvasModule[] => groups.map(({ segments: _segments, ...group }) => {
     // 两个模块口之间的一段，记在它出来的那个模块里。
-    const own = kept.filter(link => group.module !== undefined && (moduleOfCard(link.from.nodeId) ?? moduleOfCard(link.to.nodeId)) === group.module).map(({ kind, from, to }) => ({ kind, from: { ...from }, to: { ...to } }));
+    const own = kept.filter(link => (moduleOfCard(link.from.nodeId) ?? moduleOfCard(link.to.nodeId)) === group.module).map(({ kind, from, to }) => ({ kind, from: { ...from }, to: { ...to } }));
     return own.length ? { ...group, segments: own } : group;
   });
   // 记下几段，抢口的先后会变，所以再读一遍，直到读出来的一段不少。
@@ -178,17 +177,17 @@ export function cutModuleWires(board: ModuleBoard, ids: Iterable<string>): Modul
 /** 删掉几张卡，连着它们的线一起没了；隔着模块口的另一段留着。里面一张不剩的模块也没了。 */
 export function dropModuleCards(board: ModuleBoard, nodeIds: Iterable<string>): ModuleBoard {
   const gone = new Set(nodeIds), graph = { ...board.graph, nodes: board.graph.nodes.filter(node => !gone.has(node.id)) }, { wires, strays } = moduleWires(board);
-  const groups = board.groups.flatMap((group): EditorGroup[] => { const nodeIds = group.nodeIds.filter(id => !gone.has(id)); return nodeIds.length === group.nodeIds.length ? [group] : nodeIds.length >= (group.module ? 1 : 2) ? [{ ...group, nodeIds }] : []; });
+  const groups = board.groups.flatMap((group): CanvasModule[] => { const nodeIds = group.nodeIds.filter(id => !gone.has(id)); return nodeIds.length === group.nodeIds.length ? [group] : nodeIds.length ? [{ ...group, nodeIds }] : []; });
   const lost = ({ from, to }: Link) => [from, to].some(point => { const module = moduleOfCard(point.nodeId); return module ? !groups.some(group => group.module === module) : gone.has(point.nodeId); });
   return settle({ graph, groups }, wires.filter(wire => !lost(wire)), strays.filter(edge => !lost(edge)), { fanIn: true, newId: unused });
 }
-/** 方案被别处整个换过以后用（替他接好一步）：方案里的线先占口，和它对不上的半段去掉，别的半段留着。组里没有了的卡由 pruneGroups 去掉。 */
-export const replaceGraph = (graph: CanvasGraph, groups: readonly EditorGroup[]): ModuleBoard => ({ graph, groups: remember(graph, groups, read({ graph, groups }, 'graph').wires) });
-/** 换一批组，方案不动。只接了一头的几段，两头都还在、还对得上的留着。收成模块、往模块里添卡、把卡挪出去，最后都走它。 */
-export function regroup({ graph, groups: before }: ModuleBoard, groups: readonly EditorGroup[]): EditorGroup[] {
+/** 方案被别处整个换过以后用（替他接好一步）：方案里的线先占口，和它对不上的半段去掉，别的半段留着。模块里没有了的卡由 pruneModules 去掉。 */
+export const replaceGraph = (graph: CanvasGraph, groups: readonly CanvasModule[]): ModuleBoard => ({ graph, groups: remember(graph, groups, read({ graph, groups }, 'graph').wires) });
+/** 换一批模块，方案不动。只接了一头的几段，两头都还在、还对得上的留着。收成模块、往模块里添卡、把卡挪出去，最后都走它。 */
+export function changeModules({ graph, groups: before }: ModuleBoard, groups: readonly CanvasModule[]): CanvasModule[] {
   const next = groups.map(group => { const { segments: _segments, ...rest } = group; return rest; }), halves = moduleWires({ graph, groups: before }).wires;
   // 没有了的模块（里面最后一张挪出去了），它口上里外两段并成一段。
-  const released = modulesOf(before).filter(group => !next.some(item => item.module === group.module)).map(group => moduleCardId(group.module));
+  const released = before.filter(group => !next.some(item => item.module === group.module)).map(group => moduleCardId(group.module));
   let links: Link[] = halves.map(({ kind, from, to }) => ({ kind, from, to }));
   for (const card of released) {
     const into = links.filter(link => link.to.nodeId === card), out = links.filter(link => link.from.nodeId === card);
@@ -206,7 +205,7 @@ export function regroup({ graph, groups: before }: ModuleBoard, groups: readonly
   let stored = remember(graph, next, split.filter(link => moduleWireError({ graph, groups: next }, link) === null));
   // 方案里的线换了走法（比如两头都收进来了，直接画，不再从口上过），有几段就画不出来了，不留着占地方。
   for (;;) {
-    const shown = new Set(moduleWires({ graph, groups: stored }).wires.map(segmentId)), left = stored.map(({ segments, ...group }): EditorGroup => { const live = segments?.filter(segment => shown.has(segmentId(segment))) ?? []; return live.length ? { ...group, segments: live } : group; });
+    const shown = new Set(moduleWires({ graph, groups: stored }).wires.map(segmentId)), left = stored.map(({ segments, ...group }): CanvasModule => { const live = segments?.filter(segment => shown.has(segmentId(segment))) ?? []; return live.length ? { ...group, segments: live } : group; });
     if (left.every((group, index) => group.segments?.length === stored[index]!.segments?.length)) return stored;
     stored = left;
   }
@@ -216,14 +215,14 @@ export function regroup({ graph, groups: before }: ModuleBoard, groups: readonly
 /** 一张卡该换到哪一层：收进这个模块，或者拿到外面（null）。 */
 export interface CardMove { readonly nodeId: string; readonly module: ModuleKind | null }
 /** 照着挪。方案不动。 */
-export const moveCard = (board: ModuleBoard, { nodeId, module }: CardMove): EditorGroup[] => regroup(board, board.groups.flatMap((group): EditorGroup[] => {
-  if (!group.module || (group.module === module) === group.nodeIds.includes(nodeId)) return [group];
+export const moveCard = (board: ModuleBoard, { nodeId, module }: CardMove): CanvasModule[] => changeModules(board, board.groups.flatMap((group): CanvasModule[] => {
+  if ((group.module === module) === group.nodeIds.includes(nodeId)) return [group];
   const nodeIds = group.module === module ? [...group.nodeIds, nodeId] : group.nodeIds.filter(id => id !== nodeId);
   return nodeIds.length ? [{ ...group, nodeIds }] : [];
 }));
 /** 这根线的两头，哪一张放错了层。挪了它，没有口可走的少一根，才算；挪哪张都不通是 null。 */
 function moveFor(board: ModuleBoard, { from, to }: CanvasEdge, lost: number): CardMove | null {
-  const { graph, groups } = board, kept = (module: ModuleKind) => modulesOf(groups).some(group => group.module === module);
+  const { graph, groups } = board, kept = (module: ModuleKind) => groups.some(group => group.module === module);
   for (const [{ nodeId }, other] of [[from, to], [to, from]] as const) {
     // 认得出归谁的，就去那儿，那个模块没收着就是外面；还说不准的，看它能不能接在另一头那个模块的路上。
     const home = moduleHome(graph, nodeId), there = moduleHolding(groups, other.nodeId), module = home === undefined ? there && moduleTakes(there, graph.nodes.find(node => node.id === nodeId)!.kind) ? there : null : home && kept(home) ? home : null;
@@ -238,7 +237,7 @@ export function strayMove(board: ModuleBoard, before: CanvasGraph): CardMove | n
   return null;
 }
 /** 一张一张挪，直到新接的线都有口走，或者挪不动了。不用挪的，原样返回同一份 groups。 */
-export function houseCards(board: ModuleBoard, before: CanvasGraph): readonly EditorGroup[] {
+export function houseCards(board: ModuleBoard, before: CanvasGraph): readonly CanvasModule[] {
   let { groups } = board;
   for (let move; (move = strayMove({ graph: board.graph, groups }, before));) groups = moveCard({ graph: board.graph, groups }, move);
   return groups;
@@ -248,7 +247,7 @@ export function houseCards(board: ModuleBoard, before: CanvasGraph): readonly Ed
 export interface OpenModulePort { readonly module: ModuleKind; readonly port: ModulePort; /** 还差哪一头。 */ readonly missing: 'outside' | 'inside'; readonly text: string }
 export function openModulePorts(board: ModuleBoard): OpenModulePort[] {
   const { wires } = moduleWires(board);
-  return modulesOf(board.groups).flatMap(({ module }) => MODULES[module].ports.flatMap((port): OpenModulePort[] => {
+  return board.groups.flatMap(({ module }) => MODULES[module].ports.flatMap((port): OpenModulePort[] => {
     const here = wires.filter(wire => same(wire.from, endOf(module, port)) || same(wire.to, endOf(module, port))), inside = here.some(wire => wire.inside === module), outside = here.some(wire => wire.inside !== module);
     if (inside === outside) return [];
     const missing = inside ? 'outside' : 'inside';

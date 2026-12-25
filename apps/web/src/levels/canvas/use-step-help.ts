@@ -7,10 +7,8 @@ import { removeElements } from '../../editor/sharedcanvas/state';
 import { moduleHolding } from '../../../../../packages/levels/src/module-wires';
 import { goToLayer, helpModule, homesOf, wireLayer } from '../guide/module-steps';
 import type { ModuleSight } from '../guide/module-steps';
-import { groupWith, missingKinds, nextWire, pickNode, withCapability, writeText } from './guide';
+import { missingKinds, nextWire, pickNode, withCapability, writeText } from './guide';
 import { stepLayer, stepSpot } from './spotlight';
-import { groupProblem, mergeGroup } from '../../editor/groups';
-import { canvasLinks } from '../../editor/sharedcanvas/group-display';
 import type { GuideStep } from './guide';
 
 export interface StepHelpInput {
@@ -97,12 +95,6 @@ export function useStepHelp(input: StepHelpInput): StepHelp | null {
         return;
       }
       case 'capability': input.settle(() => { input.canvas.current?.commit(current => ({ ...current, graph: withCapability(current.graph, help.capability) }), { reason: '勾上模型能力', semantic: true }); }); return;
-      case 'group': input.canvas.current?.commit(current => {
-        const groups = current.editorState.groups ?? [], ids = help.kinds.map(kind => current.graph.nodes.find(item => item.kind === kind)?.id).filter((id): id is string => typeof id === 'string');
-        if (ids.length !== help.kinds.length || groupProblem(groups, ids, canvasLinks(current.graph))) return current;
-        return { ...current, editorState: { ...current.editorState, groups: mergeGroup(groups, ids, help.name), selectedNodeIds: [], selectedEdgeIds: [] } };
-      }, { reason: '合成一组', semantic: false }); return;
-      case 'peek': { const group = groupWith(graph, input.canvas.current?.groups() ?? [], help.kinds); if (group) input.canvas.current?.openGroup(group.id, group.collapsed && !group.opened); return; }
       case 'collect': case 'enter': helpModule(help, modules, graph, input.sight); return;
       case 'tool': input.defineTool(); return;
       case 'remember': input.remember(); return;

@@ -4,11 +4,10 @@
 import type { ComponentType } from 'react';
 import type { RunStep } from './run-steps';
 import type { ToolOffer } from './ToolOffers';
-import type { AnniversaryRound, AnniversarySetId, FlowSpec, HelperCard, Message, NodeSpec, PermissionQuestion, ProjectDraftId, RoundLock, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
+import type { AnniversaryRound, AnniversarySetId, CanvasEndpoint, FlowSpec, HelperCard, Message, NodeSpec, PermissionQuestion, ProjectDraftId, RoundLock, SessionArchive, SolutionSpec, SubmissionReport } from '@agent-learning/contracts';
 import type { WorkspaceServices } from '../../WorkspaceApp';
 import type { SessionControl } from '../../local-backend/session-control';
 import type { StartConfiguration } from '../../workspace/session-db';
-import type { OpenedEnd } from '../../editor/sharedcanvas/group-display';
 import type { AnniversaryBoard, BoardState } from './level-11/board';
 import type { GraduationProps } from './level-11/GraduationPanel';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
@@ -192,13 +191,13 @@ export interface SessionLevelPage {
   /**
    * 接线页换成前四关那张画布的关（session-canvas-spec.md），一关一个开关；没有的还用老接线页。
    * owns 说哪几张是这一关自己拿的，不写就照第四关的画布认（只有第五关这样）。
-   * from 是带来的组件从哪一关来；shelf 是第几个任务能从组件箱拿哪几种、最多几张；opened 是带来的组件上能改的收数据的口，写了 direction: 'output' 的只管在组的卡片上露出来。
+   * from 是带来的组件从哪一关来；shelf 是第几个任务能从组件箱拿哪几种、最多几张；opened 是带来的组件上能改的收数据的口。
    */
   readonly canvas?: {
     readonly from: string;
     shelf(round: number): Readonly<Record<string, number>>;
     owns?(flow: FlowSpec, node: NodeSpec): boolean;
-    opened(solution: SolutionSpec, round: number): readonly OpenedEnd[];
+    opened(solution: SolutionSpec, round: number): readonly CanvasEndpoint[];
     /** 双击“工具定义”能加的工具（ToolOffers.tsx）。不写就没有。 */
     readonly tools?: readonly ToolOffer[];
   };

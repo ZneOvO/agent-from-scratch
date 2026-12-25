@@ -9,7 +9,7 @@ export interface CanvasPoint { x: number; y: number }
 export type PortAnchor = CanvasPoint & CanvasPort;
 export interface NodeGeometry {
   width: number; height: number; bodyHeight: number; headingHeight: number; labelInset: number;
-  body: { x: number; y: number; width: number; height: number }; ports: PortAnchor[];
+  ports: PortAnchor[];
   /** 矮一点的卡：只有名字和端口，没有说明和状态条。 */
   slim?: true;
 }
@@ -25,40 +25,27 @@ function cardGeometry(inputs: readonly CanvasPort[], outputs: readonly CanvasPor
   const anchors = (group: readonly CanvasPort[]) => group.map((p, index) => ({
     ...p, x: p.direction === 'input' ? 0 : width, y: first + (rows - group.length + index) * pitch,
   }));
-  return { width, height, bodyHeight, headingHeight, labelInset, body: { x: 0, y: 0, width, height }, ports: [...anchors(inputs), ...anchors(outputs)] };
+  return { width, height, bodyHeight, headingHeight, labelInset, ports: [...anchors(inputs), ...anchors(outputs)] };
 }
 /** 这几种摆得多，画矮一点：标题多高，底下不放状态条，留一点边。 */
 const SLIM_KINDS: readonly string[] = ['round.append'], SLIM_HEADING = 50, SLIM_FOOT = 4;
-/** 收起来的一叠（模块卡、以前随便合的组）：标题条多高，下面那排组件图标多高，最多画几个图标。 */
+/** 收起来的一叠（模块卡）：标题条多高，下面那排组件图标多高，最多画几个图标。 */
 export const FOLDER_TITLE = 54, FOLDER_ICONS = 52, FOLDER_ICON_LIMIT = 7;
-/** 标题条上名字以外的几样（文件夹、“几样”和空档）占多宽；一排几个图标占多宽。 */
-const FOLDER_CHROME = 128, folderIcons = (count: number) => Math.min(count, FOLDER_ICON_LIMIT) * 38 + 28;
-/** 组卡片的口叫“组件 · 端口”，分两行写：上面小字是哪个组件，下面是哪个端口。 */
-export function groupPortParts(name: string): { owner: string; port: string } {
-  const at = name.lastIndexOf(' · ');
-  return at < 0 ? { owner: '', port: name } : { owner: name.slice(0, at), port: name.slice(at + 3) };
-}
-/** 收起的组卡片。口的字写全，不截断；名字太长才截。 */
-export function groupGeometry(ports: readonly CanvasPort[], name: string, members: number, zoom = 0.8): NodeGeometry {
-  const inputs = ports.filter(p => p.direction === 'input'), outputs = ports.filter(p => p.direction === 'output');
-  const target = portTargetSize(Math.min(0.8, zoom)), labelInset = Math.max(18, Math.ceil(target / 2));
-  const labelWidth = (group: readonly CanvasPort[]) => Math.max(0, ...group.map(p => { const { owner, port } = groupPortParts(p.name); return Math.max(textWidth(owner, 14), textWidth(port, 19)) + 8; }));
-  const width = Math.max(NODE_WIDTH, labelWidth(inputs) + labelWidth(outputs) + 2 * labelInset + 24, Math.min(380, textWidth(name, 22) + FOLDER_CHROME), folderIcons(members));
-  return cardGeometry(inputs, outputs, width, FOLDER_TITLE + FOLDER_ICONS, labelInset, Math.max(50, Math.ceil(target) + 2));
-}
-/** 模块卡：和收起的组一个样子，口上只写名字，一行一个。总留够一排图标的宽：往里添一张，卡不会跟着变宽。 */
+/** 标题条上名字以外的几样（文件夹、“几样”和空档）占多宽；一整排图标占多宽。 */
+const FOLDER_CHROME = 128, FOLDER_ICON_ROW = FOLDER_ICON_LIMIT * 38 + 28;
+/** 模块卡：口上只写名字，一行一个。总留够一排图标的宽：往里添一张，卡不会跟着变宽。 */
 export function moduleGeometry(ports: readonly CanvasPort[], name: string, zoom = 0.8, label: (port: CanvasPort) => string = port => port.name): NodeGeometry {
   const inputs = ports.filter(p => p.direction === 'input'), outputs = ports.filter(p => p.direction === 'output');
   const target = portTargetSize(Math.min(0.8, zoom)), labelInset = Math.max(18, Math.ceil(target / 2));
   const labelWidth = (group: readonly CanvasPort[]) => Math.max(0, ...group.map(p => textWidth(label(p), 19) + 8));
-  const width = Math.max(NODE_WIDTH, labelWidth(inputs) + labelWidth(outputs) + 2 * labelInset + 16, textWidth(name, 22) + FOLDER_CHROME, folderIcons(FOLDER_ICON_LIMIT));
+  const width = Math.max(NODE_WIDTH, labelWidth(inputs) + labelWidth(outputs) + 2 * labelInset + 16, textWidth(name, 22) + FOLDER_CHROME, FOLDER_ICON_ROW);
   return cardGeometry(inputs, outputs, width, FOLDER_TITLE + FOLDER_ICONS, labelInset, Math.max(38, Math.ceil(target) + 2));
 }
 /** 模块里面的输入块、输出块：一块一个口，插口在朝里的那一边。 */
 export const MODULE_BLOCK_HEIGHT = 66;
 export function moduleBlockGeometry(port: CanvasPort, label: string, tag: string): NodeGeometry {
   const height = MODULE_BLOCK_HEIGHT, width = Math.max(168, textWidth(label, 19) + 48, textWidth(tag, 14) + 40);
-  return { width, height, bodyHeight: height, headingHeight: 26, labelInset: 18, body: { x: 0, y: 0, width, height }, ports: [{ ...port, x: port.direction === 'output' ? width : 0, y: 44 }] };
+  return { width, height, bodyHeight: height, headingHeight: 26, labelInset: 18, ports: [{ ...port, x: port.direction === 'output' ? width : 0, y: 44 }] };
 }
 export function nodeGeometry(ports: readonly CanvasPort[], title = '', zoom = 0.8, kind?: string): NodeGeometry {
   // 做事的组件，“进入”“继续”排在端口的第一行。

@@ -38,7 +38,7 @@ export function roomOnLeft(bounds: readonly NodeBounds[], anchor: NodeBounds, si
   return { point: { x, y: anchor.y }, moved: shift ? Object.fromEntries(bounds.filter(b => b.x >= anchor.x).map(b => [b.id, { x: b.x + shift, y: b.y }])) : {}, shift };
 }
 /** 会话关一列里谁在上面，数字小的在上；没写的算 4。 */
-const SESSION_LANES: Readonly<Record<string, number>> = { 'branch.tools': 0, 'llm.call': 0, 'history.loop': 0, group: 0, 'module.context': -1, 'module.answer': 0, 'module.compaction': 0, 'session.readSupplements': 1, 'session.nextTask': 2, output: 3, 'session.load': 4, 'tools.define': 4, 'tools.execute': 5, 'module.tools': 5 };
+const SESSION_LANES: Readonly<Record<string, number>> = { 'branch.tools': 0, 'llm.call': 0, 'history.loop': 0, 'module.context': -1, 'module.answer': 0, 'module.compaction': 0, 'session.readSupplements': 1, 'session.nextTask': 2, output: 3, 'session.load': 4, 'tools.define': 4, 'tools.execute': 5, 'module.tools': 5 };
 interface FlowLink { from: string; to: string; out?: string; in?: string }
 /** 线还没接全时谁先谁后：和接好以后的先后一样。 */
 const FLOW_RANK: Readonly<Record<string, number>> = { 'input.current': 0, 'input.history': 0, 'system.prompt': 0, 'tools.define': 1, 'messages.build': 1, 'history.loop': 2, 'llm.call': 3, 'branch.tools': 4, 'tools.execute': 4, 'round.context': 5, 'round.append': 5, 'session.load': 0, 'session.save': 5, 'session.readSupplements': 6, 'session.nextTask': 7, output: 8, 'tools.permissions': 3, 'module.context': 1, 'module.compaction': 2, 'module.tools': 5, 'module.answer': 5 };
@@ -55,7 +55,6 @@ const inSession = (graph: CanvasGraph) => graph.nodes.some(n => isSession(n.kind
  * 跟着别的卡放、自己不占一列的：“更新本轮上下文”叠在给它东西的那张下面，“本轮新增上下文”放在循环历史下面。
  * 取资料那条路上的“读取补充”叠在它前面那张“保存会话”下面：它后面就转回左边了，不用再占一列。
  * 第六关自己拿的几张也跟着放，排在最下面：检查用量、划分历史在循环历史下面，写摘要的 LLM Call 在主流程那张下面，应用摘要在 Tool Use 下面。
- * 第七、八关插在“系统提示”和“消息组装”中间的两样，两头要是收在同一组里，就放在那一组下面。
  * 返回“谁下面跟着哪几张”。还没接线的、画布上没有循环历史的，不跟，和别的卡一样排。
  */
 function followers(graph: CanvasGraph): Map<string, string[]> {
@@ -66,16 +65,6 @@ function followers(graph: CanvasGraph): Map<string, string[]> {
     const host = n.kind === 'round.context' ? home : n.kind === 'round.append' ? graph.edges.find(e => e.kind === 'data' && e.to.nodeId === n.id)?.from.nodeId
       : n.kind === 'session.readSupplements' && afterTools.has(n.id) ? graph.edges.find(e => e.kind === 'control' && e.to.nodeId === n.id && afterTools.has(e.from.nodeId) && kinds.get(e.from.nodeId) === 'session.save')?.from.nodeId : undefined;
     if (host && graph.nodes.some(item => item.id === host)) under.set(host, [...(under.get(host) ?? []), n.id]);
-  }
-  const plugged = new Set<string>();
-  for (const n of graph.nodes) if (PLUGS.includes(n.kind) && !plugged.has(n.id)) {
-    // 挨着的几样插件连成一串看：外面那头只有一组，就跟着它，照线的先后从上往下。
-    const chain = new Set([n.id]), ends = new Set<string>();
-    for (const id of chain) for (const e of graph.edges) { const other = e.from.nodeId === id ? e.to.nodeId : e.to.nodeId === id ? e.from.nodeId : undefined; if (other !== undefined) (PLUGS.includes(kinds.get(other)!) ? chain : ends).add(other); }
-    for (const id of chain) plugged.add(id);
-    const [host] = ends, fed = (id: string) => graph.edges.find(e => e.kind === 'data' && e.to.nodeId === id)?.from.nodeId, order: string[] = [];
-    for (let next: string | undefined = [...chain].find(id => fed(id) === host); next && !order.includes(next);) { order.push(next); next = [...chain].find(id => fed(id) === order.at(-1)); }
-    if (host && ends.size === 1 && kinds.get(host) === 'group') under.set(host, [...(under.get(host) ?? []), ...order, ...[...chain].filter(id => !order.includes(id))]);
   }
   const execute = graph.nodes.find(n => n.kind === 'tools.execute')?.id, main = graph.edges.find(e => e.kind === 'data' && e.to.nodeId === execute && kinds.get(e.from.nodeId) === 'llm.call')?.from.nodeId;
   const hosts: Readonly<Record<string, string | undefined>> = { 'context.check': home, 'context.split': home, 'llm.call': main, 'context.update': execute };

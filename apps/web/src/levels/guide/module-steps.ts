@@ -1,11 +1,11 @@
 // 和模块有关的两种步骤：“收成模块”“进到模块里”。两套引导（画布关、会话关）都用这里的规则，各自只管怎么画、怎么存。
 // 细案见 docs/plans/learner-experience/modules-tasks.md 第四、五节。这里只有规则，不画界面。
-import type { CanvasEndpoint, CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
+import type { CanvasEndpoint, CanvasGraph, CanvasModule, ModuleKind } from '@agent-learning/contracts';
 import { CANVAS_VERSION, MODULE_KINDS } from '@agent-learning/contracts';
 import { canvasPort, connectCanvasEdge } from '../../../../../packages/capabilities/src';
 import { moduleCardId, moduleHome, moduleParts, moduleTakes } from '../../../../../packages/levels/src/modules';
 import { houseCards, moduleHolding, replaceGraph } from '../../../../../packages/levels/src/module-wires';
-import { addToModule, moduleGroup } from '../../editor/groups';
+import { addToModule, keptModule } from '../../editor/modules';
 import type { CanvasTransactionHandle } from '../../editor/sharedcanvas';
 
 /** 模块的步骤要学习者做哪一样，也是“帮我做这一步”替他做哪一样。 */
@@ -21,13 +21,13 @@ export type ModuleMark = `${'entered' | 'left'}:${ModuleKind}`;
 const MARK = new RegExp(`^(entered|left):(${MODULE_KINDS.join('|')})$`, 'u');
 export const isModuleMark = (value: string): value is ModuleMark => MARK.test(value);
 
-/** 判断要看的：画布上收着的组，和这个任务里记下的几样。 */
-export interface ModuleSight { readonly groups: readonly EditorGroup[]; readonly marks: readonly string[] }
+/** 判断要看的：画布上收着的模块，和这个任务里记下的几样。 */
+export interface ModuleSight { readonly groups: readonly CanvasModule[]; readonly marks: readonly string[] }
 const marked = ({ marks }: ModuleSight, mark: ModuleMark) => marks.includes(mark);
 
 /** 这一步做到了没有。 */
 export function moduleDone(help: ModuleHelp, sight: ModuleSight): boolean {
-  if (help.does === 'collect') return !!moduleGroup(sight.groups, help.module);
+  if (help.does === 'collect') return !!keptModule(sight.groups, help.module);
   return marked(sight, `${help.back ? 'left' : 'entered'}:${help.module}`);
 }
 /**
@@ -35,7 +35,7 @@ export function moduleDone(help: ModuleHelp, sight: ModuleSight): boolean {
  * 这个任务里有“收成模块”那一步的，不算：带他再收一次。
  */
 export function moduleGone(help: ModuleHelp, task: readonly (ModuleHelp | undefined)[], sight: ModuleSight): boolean {
-  return help.does === 'enter' && !moduleGroup(sight.groups, help.module) && !task.some(other => other?.does === 'collect' && other.module === help.module && !moduleDone(other, sight));
+  return help.does === 'enter' && !keptModule(sight.groups, help.module) && !task.some(other => other?.does === 'collect' && other.module === help.module && !moduleDone(other, sight));
 }
 /** 从一串步骤的 help 里挑出模块的那几条。别的都是 undefined。 */
 export const moduleHelp = (help: { readonly does: string } | undefined): ModuleHelp | undefined => help?.does === 'collect' || help?.does === 'enter' ? help as ModuleHelp : undefined;
@@ -60,9 +60,9 @@ export const ENTER_LABEL = '双击进去', PICK_LABEL = '按住 Shift 点它', C
  * 这一步要动的东西在哪一层（layer：模块，或者外面 null），人现在在哪一层（inside）。不在一层，就先圈该点的那一处：
  * 人在外面，圈要进的那个模块；人在里面，给一张外面的卡就行：画布看不到它，会自己圈“回到上一层”、自己写那句话，所以 label 空着。在一层、或者说不清，是 null。
  */
-export function layerSpot(layer: ModuleKind | null | undefined, inside: ModuleKind | null, graph: CanvasGraph, groups: readonly EditorGroup[]): LayerSpot | null {
+export function layerSpot(layer: ModuleKind | null | undefined, inside: ModuleKind | null, graph: CanvasGraph, groups: readonly CanvasModule[]): LayerSpot | null {
   if (layer === undefined || layer === inside) return null;
-  if (inside === null) return layer !== null && moduleGroup(groups, layer) ? { nodeId: moduleCardId(layer), label: ENTER_LABEL } : null;
+  if (inside === null) return layer !== null && keptModule(groups, layer) ? { nodeId: moduleCardId(layer), label: ENTER_LABEL } : null;
   const out = graph.nodes.find(node => moduleHolding(groups, node.id) !== inside);
   return out ? { nodeId: out.id, label: '' } : null;
 }
@@ -74,20 +74,20 @@ export function moduleLayer(help: ModuleHelp, sight: ModuleSight): ModuleKind | 
  * 画布上还没有的这几种，该在哪一层拿：归哪个收着的模块，就进到哪个里面；别的在外面（null）。
  * 同一种在几处都用得上、说不准的是 undefined。归不归，照认模块的规则：假装放上去了，看它算谁的。
  */
-export function homesOf(kinds: readonly string[], graph: CanvasGraph, groups: readonly EditorGroup[]): readonly (ModuleKind | null | undefined)[] {
-  const kept = groups.flatMap(group => group.module ?? []), fresh = kinds.map((kind, index) => ({ id: ` new-${index}`, kind, version: CANVAS_VERSION, config: {} })), after = { ...graph, nodes: [...graph.nodes, ...fresh] };
+export function homesOf(kinds: readonly string[], graph: CanvasGraph, groups: readonly CanvasModule[]): readonly (ModuleKind | null | undefined)[] {
+  const kept = groups.map(item => item.module), fresh = kinds.map((kind, index) => ({ id: ` new-${index}`, kind, version: CANVAS_VERSION, config: {} })), after = { ...graph, nodes: [...graph.nodes, ...fresh] };
   return fresh.map(({ id, kind }) => {
     const home = moduleHome(after, id);
     return home === undefined ? kept.some(module => moduleTakes(module, kind)) ? undefined : null : home && kept.includes(home) ? home : null;
   });
 }
 /** 要拿的这几种先去哪一层：人在的这一层有要拿的，就在这儿拿；没有，先去模块里，再回外面。都说不准，或者一样都不缺，是 undefined。 */
-export function takeLayer(kinds: readonly string[], graph: CanvasGraph, groups: readonly EditorGroup[], inside: ModuleKind | null): ModuleKind | null | undefined {
+export function takeLayer(kinds: readonly string[], graph: CanvasGraph, groups: readonly CanvasModule[], inside: ModuleKind | null): ModuleKind | null | undefined {
   const homes = homesOf(kinds, graph, groups);
   return homes.includes(inside) ? inside : homes.find(home => home) ?? (homes.includes(null) ? null : undefined);
 }
 /** 替他接这一根，接好以后画在哪一层：没有口可走、要先挪的卡，照挪好以后算。跨着两层接的，在外面看。 */
-export function wireLayer(graph: CanvasGraph, groups: readonly EditorGroup[], from: CanvasEndpoint, to: CanvasEndpoint): ModuleKind | null {
+export function wireLayer(graph: CanvasGraph, groups: readonly CanvasModule[], from: CanvasEndpoint, to: CanvasEndpoint): ModuleKind | null {
   let housed = groups;
   if (moduleHolding(groups, from.nodeId) !== moduleHolding(groups, to.nodeId)) try {
     const kind = canvasPort(graph, from, 'output')?.type === 'control' ? 'control' : 'data';
@@ -126,11 +126,11 @@ export function helpModule(help: ModuleHelp, canvas: ModuleCanvas | null | undef
  * 替他接好以后，新放的几张卡属于哪个已经收着的模块，就收进去；不属于的留在外面。方案一根线都不动。
  * 他自己拿的，放在哪就在哪；只有留在那儿新接的线就没有口可走的，才挪到该在的那一层。
  */
-export function adoptCards(before: CanvasGraph, after: CanvasGraph, groups: readonly EditorGroup[]): readonly EditorGroup[] {
+export function adoptCards(before: CanvasGraph, after: CanvasGraph, groups: readonly CanvasModule[]): readonly CanvasModule[] {
   const had = new Set(before.nodes.map(node => node.id));
-  const adopted = groups.flatMap(group => group.module ?? []).reduce<readonly EditorGroup[]>((all, module) => {
+  const adopted = groups.map(item => item.module).reduce<readonly CanvasModule[]>((all, module) => {
     const { needed, loose } = moduleParts(after, module);
-    return [...needed, ...loose].filter(id => !had.has(id) && moduleHolding(all, id) === null).reduce<readonly EditorGroup[]>((next, id) => addToModule(next, module, id), all);
+    return [...needed, ...loose].filter(id => !had.has(id) && moduleHolding(all, id) === null).reduce<readonly CanvasModule[]>((next, id) => addToModule(next, module, id), all);
   }, groups);
   const board = replaceGraph(after, adopted), housed = houseCards(board, before);
   return housed === board.groups ? adopted : housed;

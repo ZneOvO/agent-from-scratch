@@ -4,7 +4,7 @@ import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DraftSchema, SESSION_CURRENT_BUDGET, VERSIONS } from '@agent-learning/contracts';
-import type { Draft, EditorGroup, JsonObject, SolutionSpec } from '@agent-learning/contracts';
+import type { Draft, CanvasModule, JsonObject, SolutionSpec } from '@agent-learning/contracts';
 import { advanceSessionSolution, sessionControlLevel, sessionReached, sessionRoundReference } from '../../../packages/levels/src';
 import { SessionWorkspace } from '../src/levels/session/SessionWorkspace';
 import { levelFivePage } from '../src/levels/session/level-05/page';
@@ -109,7 +109,7 @@ it('前面任务要用的卡删了，插一步“接回去”；老接线页留�
   await old.connect('got.next', 'session-save-tool.enter'); await waitFor(async () => expect((await old.read()).solution.agents[0]!.flow.edges).toContainEqual({ from: 'got', exit: 'next', to: 'session-save-tool' }));
 });
 /** 草稿里存着的画布的样子：第几个组收着没有、哪几根线只接了一头。 */
-const kept = (draft: Draft) => ((draft.editorState.fieldValues.sessionCanvas as { groups?: EditorGroup[] } | undefined)?.groups ?? []).map(group => `${group.name} ${group.collapsed ? '收着' : '展开'}${group.segments?.map(half => ` ${half.from.nodeId}.${half.from.port} → ${half.to.nodeId}.${half.to.port}`).join('') ?? ''}`);
+const kept = (draft: Draft) => ((draft.editorState.fieldValues.sessionCanvas as { groups?: CanvasModule[] } | undefined)?.groups ?? []).map(group => `${group.name} ${group.collapsed ? '收着' : '展开'}${group.segments?.map(half => ` ${half.from.nodeId}.${half.from.port} → ${half.to.nodeId}.${half.to.port}`).join('') ?? ''}`);
 it('运行中展开、收起、整理都不写草稿；跑完补存一次，存的是最后的样子', async () => {
   const hold = gate(), { page, read, tab } = await open(at(2), 2, { sessionAdvanced: 2, ...skipped('save') }, sessionWire({ beforeModel: () => hold.wait }));
   tab('会话'); fireEvent.change(await screen.findByLabelText('当前任务文本'), { target: { value: '整理一份笔记' } }); await act(async () => { fireEvent.click(screen.getByRole('button', { name: '开始运行' })); });

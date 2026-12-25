@@ -8,7 +8,7 @@ import type { CanvasGraph, ModuleKind, SolutionSpec } from '@agent-learning/cont
 import { codingReference, contextReference, memoryReference, skillsReference, subagentsReference } from '../../../../../packages/levels/src';
 import { moduleWires } from '../../../../../packages/levels/src/module-wires';
 import { demoGraph } from '../../demo/graphs';
-import { gatherModules } from '../groups';
+import { gatherModules } from '../modules';
 import { foldSession } from '../session-canvas/fold';
 import { wiredTo } from '../session-canvas/harness/fixture';
 import { TeachingCanvas } from './TeachingCanvas';
@@ -59,7 +59,7 @@ describe.each(LEVELS)('第 %i 关接好的画布，点“整理”', (level, bui
   });
   it('每个模块里面：没有一张压着另一张，一屏看得全；输入块对齐排在最左边，输出块对齐排在最右边', () => {
     const page = open(level, build());
-    for (const { module } of page.handle.groups()) {
+    for (const { module } of page.doc().editorState.groups!) {
       act(() => void page.handle.enterModule(module!)); page.tidy();
       const boxes = page.boxes(), block = (id: string) => id.startsWith(`module-${module!}:`), cards = boxes.filter(box => !block(box.id)), wires = moduleWires({ graph: page.doc().graph, groups: page.doc().editorState.groups! }).wires.filter(wire => wire.inside === module);
       expect(overlaps(boxes), module).toEqual([]); expect(page.offscreen(), module).toEqual([]); expect(page.zoom(), module).toBeGreaterThanOrEqual(0.6);
@@ -75,7 +75,7 @@ describe.each(LEVELS)('第 %i 关接好的画布，点“整理”', (level, bui
 describe('进到模块里面', () => {
   /** 第六关接好的“上下文压缩”，里面几张散得很开：外面摆的是哪儿，收进来还是哪儿。 */
   function scattered() {
-    const page = open(6, foldSession(six())), ids = page.handle.groups().find(group => group.module === 'compaction')!.nodeIds, spread = Object.fromEntries(ids.map((id, index) => [id, { x: 400 + index * 700, y: index % 2 * 900 }])), graph = page.doc().graph;
+    const page = open(6, foldSession(six())), ids = page.doc().editorState.groups!.find(group => group.module === 'compaction')!.nodeIds, spread = Object.fromEntries(ids.map((id, index) => [id, { x: 400 + index * 700, y: index % 2 * 900 }])), graph = page.doc().graph;
     act(() => page.handle.commit(now => ({ ...now, editorState: { ...now.editorState, positions: { ...now.editorState.positions, ...spread } } }), { reason: 'layout', semantic: false }));
     const at = () => Object.fromEntries(ids.map(id => [id, page.doc().editorState.positions[id]!])), corner = () => ({ x: Math.min(...Object.values(at()).map(point => point.x)), y: Math.min(...Object.values(at()).map(point => point.y)) });
     return { ...page, ids, graph, at, corner, spread };
@@ -97,7 +97,7 @@ describe('进到模块里面', () => {
   });
   it('点名字跳进来，一屏放得下就整个放进来，再选中那张；已经在里面、看不全的，也一样', () => {
     const page = open(9, foldSession(nine())), whole = () => { expect(page.offscreen()).toEqual([]); };
-    for (const { module, nodeIds } of page.handle.groups()) for (const id of [nodeIds[0]!, nodeIds.at(-1)!]) { page.locate(id); expect(page.handle.currentModule()).toBe(module); whole(); expect(page.doc().editorState.selectedNodeIds).toEqual([id]); act(() => page.handle.leaveModule()); }
+    for (const { module, nodeIds } of page.doc().editorState.groups!) for (const id of [nodeIds[0]!, nodeIds.at(-1)!]) { page.locate(id); expect(page.handle.currentModule()).toBe(module); whole(); expect(page.doc().editorState.selectedNodeIds).toEqual([id]); act(() => page.handle.leaveModule()); }
     page.locate('tool'); page.enlarge(); expect(page.offscreen().length).toBeGreaterThan(0); page.locate('tool'); whole();
   });
 });

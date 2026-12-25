@@ -84,11 +84,11 @@ export const advanceSkillsSolution = (previous: SolutionSpec, _round: number): S
 export const skillsShelf = (round: number): Readonly<Record<string, number>> => round >= 1 ? { 'skills.list': 1 } : {};
 /** 这一关自己拿的卡。前两关的几张都是带来的。 */
 export const isSkillsCard = (_flow: Pick<FlowSpec, 'nodes'>, node: NodeSpec): boolean => node.kind === 'skills.list';
-/** 带来的组件上，这一关能改的口：消息组装的“系统提示”。交出去的那头是系统提示的“文本”，收着的组上也要露出来。 */
+/** 带来的组件上，这一关能改的口：消息组装的“系统提示”。 */
 export function skillsOpened(solution: Pick<SolutionSpec, 'agents'>, round: number): OpenedPort[] {
   if (round < 1) return [];
-  const { flow } = solution.agents[0]!, messages = findMainMessages(flow), prompt = flow.nodes.find(item => item.kind === 'system.prompt');
-  return [...messages ? [{ nodeId: messages.id, port: 'system' }] : [], ...prompt ? [{ nodeId: prompt.id, port: 'text', direction: 'output' as const }] : []];
+  const messages = findMainMessages(solution.agents[0]!.flow);
+  return messages ? [{ nodeId: messages.id, port: 'system' }] : [];
 }
 /** 清单接上了没有。后两轮不接新的，接好清单就到。没接也能跑（导入那次就是）。 */
 export const skillsReached = (solution: Pick<SolutionSpec, 'agents'>): number => systemSteps(solution.agents[0]!.flow).list ? 3 : 1;

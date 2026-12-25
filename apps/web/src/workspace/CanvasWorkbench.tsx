@@ -25,7 +25,7 @@ export { connectionFor } from '../credentials/connection-metadata';
 import type { PageBridge } from './page-bridge';
 import { CanvasSurroundings, TeachingCanvas, defaultConfig } from '../editor/sharedcanvas';
 import { removeElements } from '../editor/sharedcanvas/state';
-import { gatherModules } from '../editor/groups';
+import { dropOldGroups, gatherModules } from '../editor/modules';
 import type { CanvasDocument, CanvasLocation, CanvasSpot, CanvasTransactionHandle, ComponentDetailsTab } from '../editor/sharedcanvas';
 import { ApiFailure } from '../api/client';
 import { canvasApi, canvasRequest } from './canvas-api';
@@ -56,7 +56,7 @@ import { useDemo } from '../demo/entry';
 import type { DemoOpening } from '../demo/entry';
 import { alignTaskPosition, guidedLevel, historyThrough, savedAnswers, skipsCheck, taskTarget, withAnswer } from '../levels/canvas';
 import { guideProgress, onwardLabel, portLevel, stepWire, taskName, taskPosition, withGuide } from '../levels/canvas/guide';
-import { groupHint, groupSpots, layerCall, stepSpot } from '../levels/canvas/spotlight';
+import { layerCall, stepSpot } from '../levels/canvas/spotlight';
 import { useGreeting } from '../levels/canvas/use-greeting';
 import type { GuideAction, GuideProgress } from '../levels/canvas/guide';
 import { referencePassage } from '../levels/canvas/level-04-notes';
@@ -269,8 +269,9 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
       }
       if (disposed) return;
       // 旧画布：只给数据的组件已经没有执行端口，接在上面的执行线和旧的起点标记去掉，其余的线保留。Tool Use 里已经没有的“单次工具请求上限”也拿掉。
-      const normalized = dropStaleRequestCap(dropStaleControl(value.graph));
-      if (normalized !== value.graph) { value = { ...value, graph: normalized }; await props.store.save(workspace.workspaceId, level, value); if (disposed) return; }
+      // 以前随便合的组也丢掉，里面几张卡照样在画布上。
+      const normalized = dropStaleRequestCap(dropStaleControl(value.graph)), editorState = dropOldGroups(value.editorState);
+      if (normalized !== value.graph || editorState !== value.editorState) { value = { ...value, graph: normalized, editorState }; await props.store.save(workspace.workspaceId, level, value); if (disposed) return; }
       // 从演示带回来的后几关，服务空着：接着用上一关选的那家。
       const before = ids[ids.indexOf(level) - 1], earlier = before && !chosenSelection(value) ? await props.store.load(workspace.workspaceId, before) : undefined; if (disposed) return;
       const adopted = adoptConnection(value, chosenSelection(value) ?? chosenSelection(earlier));
@@ -825,16 +826,15 @@ function WorkbenchView(p: ViewProps) {
   spotted.current = spot;
   // 要动手的地方和人不在一层：先圈该进的模块，或者“回到上一层”。
   const layer = guided && !running && !taskDone && !guided.trouble ? layerCall(guideStep, p.draft.graph, sight, inside) : null;
-  // 合组那一步：要点的几样一起圈，点中一个少一个。这一步不用打开组件，双击哪一页照旧。
+  // 收成模块那一步：要点的几样一起圈，点中一个少一个。这一步不用打开组件，双击哪一页照旧。
   const collecting = guided && !running && !taskDone && !guided.trouble && !layer ? moduleHelp(guideStep?.help) : undefined;
-  const picks = guided && !running && !taskDone && !guided.trouble ? [...groupSpots(guideStep, p.draft.graph, p.draft.editorState.selectedNodeIds), ...collectSpots(collecting, p.draft.graph, p.draft.editorState.selectedNodeIds)] : [];
-  // 选齐了，圈都没了，就在“合成一组”按钮上挂牌子（第四轮走查第 8 条）。
-  const groupCall = guided && !running && !taskDone && !guided.trouble ? groupHint(guideStep, p.draft.graph, p.draft.editorState.selectedNodeIds) : null, groupCallKey = JSON.stringify(groupCall);
+  const picks = collectSpots(collecting, p.draft.graph, p.draft.editorState.selectedNodeIds);
+  // 选齐了，圈都没了，就在“收成模块”按钮上挂牌子（第四轮走查第 8 条）。
   const moduleCallKey = JSON.stringify(collectHint(collecting, p.draft.graph, p.draft.editorState.selectedNodeIds));
   // 演示里刚替他写进去的组件先圈一会儿。它的详情开着就不圈，字就在眼前。
   const marked: readonly CanvasSpot[] = written.spot && !(detailsShown && p.inspection?.nodeId === written.spot.nodeId) ? [written.spot] : layer ? [layer] : spot ? [spot] : picks;
   const markedKey = JSON.stringify(marked.map(({ nodeId, label, pick }) => ({ nodeId, label, ...(pick ? { pick } : {}) })));
-  const surroundings = useMemo(() => ({ sideInset: railInset, spotlight: JSON.parse(markedKey) as CanvasSpot[], groupHint: JSON.parse(groupCallKey) as typeof groupCall, moduleHint: JSON.parse(moduleCallKey) as ReturnType<typeof collectHint> }), [railInset, markedKey, groupCallKey, moduleCallKey]);
+  const surroundings = useMemo(() => ({ sideInset: railInset, spotlight: JSON.parse(markedKey) as CanvasSpot[], moduleHint: JSON.parse(moduleCallKey) as ReturnType<typeof collectHint> }), [railInset, markedKey, moduleCallKey]);
   // 卡住了时那个“打开 LLM Call 的设置”开的就是这一页：已经开着，就不放按钮。
   const modelSettingsOpen = detailsShown && !p.inspection?.old && p.inspection?.nodeId === modelNodes[0]?.id && shownTab === 'configuration';
   const openModel = (tab: ComponentDetailsTab) => { const node = modelNodes[0]; if (node) { setResultsOpen(false); inspect(node.id, tab); } };
@@ -880,7 +880,7 @@ function WorkbenchView(p: ViewProps) {
     if (next > guided.level.tasks.length) { enterNextLevel(); return; }
     // 没按“放进聊天记录”也先把问答存着，下一个任务里一按就能补上。
     const answer = latestAnswer(), teachingState = extra.teachingState ?? (answer ? withAnswer(p.draft.teachingState, p.draft.round, answer) : p.draft.teachingState);
-    saveGuide({ task: next, finished: false, ...(guided.progress.grouped ? { grouped: true } : {}) }, { ...extra, ...taskTarget(guided.level, next, p.catalog.taskSet), teachingState }); clearRail();
+    saveGuide({ task: next, finished: false }, { ...extra, ...taskTarget(guided.level, next, p.catalog.taskSet), teachingState }); clearRail();
     // 上一个任务里双击过的那张还选中着：清掉，不然照提示按住 Shift 点它，反而点掉了。和自己点一下空白处一样，不占撤销。
     const { graph, editorState } = p.draft; if (editorState.selectedNodeIds.length || editorState.selectedEdgeIds.length) p.onChange({ graph, editorState: { ...editorState, selectedNodeIds: [], selectedEdgeIds: [] } }, false, 'selection');
   };

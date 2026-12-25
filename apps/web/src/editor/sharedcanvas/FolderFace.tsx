@@ -1,5 +1,5 @@
 // 收起来的一叠长什么样：深色标题条、文件夹图标、名字、几样；下面一排里面那几样的小图标；最底下一行字，后面叠两层边。
-// 模块卡和以前随便合的组共用这一张脸；口、小工具条、牌子各自画在外面。
+// 模块卡用这张脸；口、小工具条、牌子画在外面（ModuleViews.tsx）。
 import { Icon } from '../../ui/Icon';
 import { ComponentIcon } from './ComponentGraphic';
 import { FOLDER_ICONS, FOLDER_ICON_LIMIT, FOLDER_TITLE } from './geometry';

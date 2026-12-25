@@ -3,7 +3,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { CanvasEditorState, Draft } from '@agent-learning/contracts';
-import { gatherModules } from '../../editor/groups';
+import { gatherModules } from '../../editor/modules';
 import { foldSession, openSessionCanvas, SESSION_CANVAS_FIELD } from '../../editor/session-canvas';
 import { wiredTo } from '../../editor/session-canvas/harness/fixture';
 import { useSessionCanvas } from './use-session-canvas';

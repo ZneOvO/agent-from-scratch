@@ -1,4 +1,4 @@
-// 画布上每一块（组件、组、模块卡、输入块输出块）和画布之间怎么说话。TeachingCanvas 给，各块用。
+// 画布上每一块（组件、模块卡、输入块输出块）和画布之间怎么说话。TeachingCanvas 给，各块用。
 import { createContext, useContext } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { CanvasEdge, CanvasGraph, ModuleKind } from '@agent-learning/contracts';
@@ -35,12 +35,8 @@ export interface Interaction {
   curve(id: string, index: number, point: CanvasPoint | null): void;
   /** 选中一根线，接着按 Delete 就能删。 */
   selectWire(id: string): void;
-  /** 合组：展开、收起、改名、拆开。只改画面，不改方案。 */
-  openGroup(id: string, open: boolean): void;
-  renameGroup(id: string): void;
-  ungroup(id: string): void;
-  /** 把接好的这一样收进它前后都连着的那一组，或者收进它该在的那个模块。 */
-  joinGroup(nodeId: string): void;
+  /** 卡片下面的按钮：把这张收进它该在的模块，或者拿到外面。只改画面，不改方案。 */
+  rehouse(nodeId: string): void;
   /** 进到模块里面；nodeId 是进去以后停在哪一张上。 */
   enterModule(module: ModuleKind, nodeId?: string): void;
 }

@@ -32,23 +32,23 @@ function ModulePortView({ id, port, name, label, layer, hints, title, missing, f
 const sideOf = (port: Pick<CanvasPort, 'direction'>) => port.direction === 'input' ? '输入' : '输出';
 
 export function ModuleCardView({ id, data }: NodeProps<ModuleCardNode>) {
-  const interaction = useInteraction(), { zoom } = useViewport(), { card, failing } = data, { geometry, group, module } = card;
+  const interaction = useInteraction(), { zoom } = useViewport(), { card, failing } = data, { geometry, name, module } = card;
   const updateInternals = useUpdateNodeInternals();
   useEffect(() => { updateInternals(id); }, [id, geometry, zoom, updateInternals]);
   const portOf = (port: CanvasPort) => card.ports.find(item => item.name === port.name && item.direction === port.direction) as ModuleCardPort;
   const half = card.ports.filter(port => port.missing), note = half[0] && `“${half[0].label}”${missingLabel(half[0], half[0].missing!)}${half.length > 1 ? `，还有 ${half.length - 1} 个口` : ''}`;
   return <article className="canvas-node canvas-module-card" data-module={module} data-acting={Boolean(data.acting)} data-diagnostic={Boolean(failing)} style={{ width: geometry.width, height: geometry.height, '--label-inset': `${geometry.labelInset}px` } as CSSProperties & { '--label-inset': string }}>
-    <FolderFace name={group.name} members={data.members} height={geometry.height} acting={data.acting} title={`${MODULES[module].line}。双击进去，看看里面的组件`} foot={note ?? '双击进去看'} warning={note && half.map(port => port.text).join('\n')} />
+    <FolderFace name={name} members={data.members} height={geometry.height} acting={data.acting} title={`${MODULES[module].line}。双击进去，看看里面的组件`} foot={note ?? '双击进去看'} warning={note && half.map(port => port.text).join('\n')} />
     {data.entry && <span className="canvas-start-badge" title="没有执行线接进起点的“进入”，就从它开始">起点在里面</span>}
-    {failing && <button type="button" className="canvas-module-failing nodrag nopan" title={`进到“${group.name}”里面，看“${failing.title}”`} aria-label={`${group.name} 需检查，点一下进到“${failing.title}”`} onClick={event => { event.stopPropagation(); interaction.enterModule(module, failing.nodeId); }}>需检查</button>}
+    {failing && <button type="button" className="canvas-module-failing nodrag nopan" title={`进到“${name}”里面，看“${failing.title}”`} aria-label={`${name} 需检查，点一下进到“${failing.title}”`} onClick={event => { event.stopPropagation(); interaction.enterModule(module, failing.nodeId); }}>需检查</button>}
     {data.spot && <span className="canvas-spot-tag" style={{ scale: `${tagScale(zoom)}` }}>{data.spot}</span>}
     <div className="canvas-node-actions nodrag nopan" style={{ transform: `translateX(-50%) scale(${1 / zoom})` }}>
       {/* 不让点击再传到模块卡上：那会选中整个模块，里面几样一露出来就都是选中的。 */}
-      <button type="button" className="canvas-module-enter nodrag nopan" aria-label={`进到“${group.name}”里面看`} onClick={event => { event.stopPropagation(); interaction.enterModule(module); }}>进去看</button>
+      <button type="button" className="canvas-module-enter nodrag nopan" aria-label={`进到“${name}”里面看`} onClick={event => { event.stopPropagation(); interaction.enterModule(module); }}>进去看</button>
     </div>
     {geometry.ports.map(port => {
       const own = portOf(port), stray = isStrayPort(port.name);
-      return <ModulePortView key={`${port.direction}:${port.name}`} id={id} port={port} name={`${group.name} ${sideOf(port)} ${own.label}`} label={own.label} layer={data.layer} hints={data.hints} missing={own.missing} fresh={own.fresh} stray={stray ? port.name : undefined} title={stray ? '这根线接在模块里面的组件上，可是模块没有口给它走。点中这根线，按 Delete 删掉，再从模块的口接' : own.text ?? `${sideOf(port)} · ${own.label}`} />;
+      return <ModulePortView key={`${port.direction}:${port.name}`} id={id} port={port} name={`${name} ${sideOf(port)} ${own.label}`} label={own.label} layer={data.layer} hints={data.hints} missing={own.missing} fresh={own.fresh} stray={stray ? port.name : undefined} title={stray ? '这根线接在模块里面的组件上，可是模块没有口给它走。点中这根线，按 Delete 删掉，再从模块的口接' : own.text ?? `${sideOf(port)} · ${own.label}`} />;
     })}
   </article>;
 }

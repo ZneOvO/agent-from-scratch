@@ -179,7 +179,7 @@
 .canvas-node:is([data-state=running],[data-state=receiving]) .component-assembly.assembly-data { --paper-rim:var(--accent); --paper-halo:color-mix(in srgb,var(--accent) 16%,transparent); --paper-halo-width:8px; }
 /* 轮到做事的组件：一圈粗蓝边、一圈浅蓝晕，状态条整条变蓝，隔着整张画布也看得出（experience-interview.md 第十节第 17 条）。
  * 每次至少亮 0.3 秒，头一下往外扩的那一圈正好 0.3 秒；还没做完就一直一亮一暗。不许动的时候没有动效，颜色照样换。 */
-.canvas-node:is([data-state=running],[data-state=receiving]) .component-assembly.assembly-act,.canvas-node:is(.canvas-group-card,.canvas-module-card)[data-acting=true] .canvas-folder { border-color:var(--accent); box-shadow:0 0 0 4px var(--accent),0 0 0 16px color-mix(in srgb,var(--accent) 26%,transparent); }
+.canvas-node:is([data-state=running],[data-state=receiving]) .component-assembly.assembly-act,.canvas-node.canvas-module-card[data-acting=true] .canvas-folder { border-color:var(--accent); box-shadow:0 0 0 4px var(--accent),0 0 0 16px color-mix(in srgb,var(--accent) 26%,transparent); }
 .canvas-node:is([data-state=running],[data-state=receiving]) .component-assembly.assembly-act::before { background:var(--accent); }
 .canvas-node:is([data-state=running],[data-state=receiving]) .assembly-act .component-heading { background:color-mix(in srgb,var(--accent) 20%,var(--bg-surface)); }
 .canvas-node:is([data-state=running],[data-state=receiving]) .assembly-act .component-status,.canvas-node[data-acting=true] .canvas-folder-foot { gap:7px; border-top-color:var(--accent); color:var(--ink-on-accent); background:var(--accent); font-weight:650; }
@@ -413,16 +413,14 @@
 @media(prefers-reduced-motion:reduce) { .canvas-wire-cut { animation:none; } }
 :root[data-reduce-motion] .canvas-wire-cut { animation:none; }
 
-/* 收起来的一叠：模块卡，和以前随便合的组。是一个文件夹，普通组件都没有的样子（FolderFace.tsx）。只改画面。
- * 收起：深色的实底标题栏，下面一排里面那几样的图标，最底下一行字，底下露出两层边。
- * 组展开：同一条深色变成文件夹的标签，挂在一张薄薄的白纸的左上角，托着里面的组件。底色比画布亮，不做成灰框。
+/* 收起来的一叠：模块卡。是一个文件夹，普通组件都没有的样子（FolderFace.tsx）。只改画面。
+ * 深色的实底标题栏，下面一排里面那几样的图标，最底下一行字，底下露出两层边。
  * 颜色是中性的 --group，不和组件类别、选中的颜色混。 */
 .canvas-folder { position:relative; display:block; box-sizing:border-box; border:1.5px solid var(--group); border-radius:14px; background:var(--group-soft); box-shadow:0 7px 0 -2px var(--group-soft),0 7px 0 -.5px var(--group-line),0 14px 0 -5px var(--group-soft),0 14px 0 -3.5px var(--group-line),0 20px 22px -8px rgb(17 24 39 / 24%); }
 .canvas-folder-title { box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:0 14px; border-radius:12px 12px 0 0; background:var(--group); color:var(--ink-on-accent); }
-.canvas-folder-title .ui-icon,.canvas-group-tab .ui-icon { flex:none; opacity:.85; }
+.canvas-folder-title .ui-icon { flex:none; opacity:.85; }
 .canvas-folder-title strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:22px; font-weight:650; line-height:1.3; }
-.canvas-folder-title span,.canvas-group-tab span { flex:none; padding:1px 9px; border-radius:999px; background:color-mix(in srgb,var(--ink-on-accent) 18%,transparent); font-size:14px; line-height:1.5; white-space:nowrap; }
-.canvas-folder-title span { margin-left:auto; font-size:15px; }
+.canvas-folder-title span { flex:none; margin-left:auto; padding:1px 9px; border-radius:999px; background:color-mix(in srgb,var(--ink-on-accent) 18%,transparent); font-size:15px; line-height:1.5; white-space:nowrap; }
 .canvas-folder-icons { box-sizing:border-box; display:flex; align-items:center; gap:8px; padding:6px 14px 0; }
 .canvas-folder-icons span { flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:9px; background:var(--component-accent); color:var(--ink-on-accent); }
 .canvas-folder-icons svg { width:20px; height:20px; }
@@ -431,24 +429,11 @@
 .canvas-folder-foot span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .canvas-folder-foot[data-warning=true] { color:var(--warning-ink); font-weight:600; }
 .react-flow__node.selected .canvas-folder { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent),0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 8px 20px color-mix(in srgb,var(--ink) 10%,transparent); }
-/* 口分两行：上面小字是哪个组件，下面是哪个端口。写全，不截断。 */
-.teaching-canvas .canvas-group-port { flex-direction:column; align-items:flex-start; justify-content:center; max-width:none; padding:0; line-height:1.2; }
-.teaching-canvas .canvas-port.output .canvas-group-port { align-items:flex-end; }
-.canvas-group-port small { color:var(--ink-muted); font-size:14px; line-height:1.2; }
-.react-flow__node-groupFrame { pointer-events:none !important; }
-.canvas-group-frame { position:relative; box-sizing:border-box; border:1.5px solid var(--group-line); border-radius:0 16px 16px 16px; background:color-mix(in srgb,var(--bg-surface) 62%,transparent); box-shadow:var(--shadow-panel); }
-.canvas-group-tab { position:absolute; left:0; top:0; box-sizing:border-box; display:flex; align-items:center; gap:8px; padding:0 8px 0 12px; border-radius:12px 12px 0 0; background:var(--group); color:var(--ink-on-accent); pointer-events:auto; font-size:14px; white-space:nowrap; }
-.canvas-group-tab strong { font-size:17px; font-weight:650; }
-.canvas-group-tab span { font-size:13px; }
-.teaching-canvas .canvas-group-tab button { height:26px; padding:0 9px; border:0; border-radius:7px; background:transparent; color:var(--ink-on-accent); font-size:14px; }
-.teaching-canvas .canvas-group-tab button:hover:enabled { background:color-mix(in srgb,var(--ink-on-accent) 20%,transparent); }
-.teaching-canvas .canvas-group-action { position:relative; height:30px; padding:0 10px; font-size:12px; white-space:nowrap; }
+.teaching-canvas .canvas-module-collect { position:relative; height:30px; padding:0 10px; font-size:12px; white-space:nowrap; }
 /* 要点的几样选齐了，牌子挂在按钮上面。点牌子也算点按钮，不然会点到后面的画布，选好的全没了。 */
-.teaching-canvas .canvas-group-action:has(.canvas-spot-tag) { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent); }
-.canvas-group-action .canvas-spot-tag { top:auto; bottom:calc(100% + 12px); pointer-events:auto; }
-.canvas-group-action .canvas-spot-tag::after { top:auto; bottom:-5px; }
-.canvas-group-naming label { display:flex; align-items:center; gap:6px; }
-.canvas-group-naming input { height:28px; width:12em; padding:0 8px; border:1px solid var(--line); border-radius:7px; background:var(--bg-surface); color:inherit; }
+.teaching-canvas .canvas-module-collect:has(.canvas-spot-tag) { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent); }
+.canvas-module-collect .canvas-spot-tag { top:auto; bottom:calc(100% + 12px); pointer-events:auto; }
+.canvas-module-collect .canvas-spot-tag::after { top:auto; bottom:-5px; }
 
 /* 模块（modules-tasks.md 第四节）：外面是收起来的一叠，四个一种样子（上面的 .canvas-folder）；双击进去看里面，画面照原型 modules-4。只改画面。
  * 里面用模块自己的颜色，从组件类别那四种来，压深一点，白字才看得清：上下文组装蓝、工具执行橙、答复处理绿、上下文压缩紫。 */

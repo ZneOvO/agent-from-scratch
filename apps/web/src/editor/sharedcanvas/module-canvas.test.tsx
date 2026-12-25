@@ -4,12 +4,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createRef, useState } from 'react';
-import type { CanvasEdge, CanvasGraph, EditorGroup } from '@agent-learning/contracts';
+import type { CanvasEdge, CanvasGraph, CanvasModule } from '@agent-learning/contracts';
 import { codingReference, contextReference, memoryReference, skillsReference } from '../../../../../packages/levels/src';
 import type { SolutionSpec } from '@agent-learning/contracts';
 import { moduleWires } from '../../../../../packages/levels/src/module-wires';
 import { demoGraph } from '../../demo/graphs';
-import { gatherModules } from '../groups';
+import { gatherModules } from '../modules';
 import { foldSession } from '../session-canvas/fold';
 import { wiredTo } from '../session-canvas/harness/fixture';
 import { TeachingCanvas } from './TeachingCanvas';
@@ -30,7 +30,7 @@ afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.res
 const four = () => demoGraph('build-loop');
 /** 第九关接好的画布：四个模块都有。 */
 const nine = () => foldSession(codingReference(memoryReference(skillsReference(contextReference(wiredTo(5) as SolutionSpec, 5), 3), 4), 5));
-const documentOf = (graph: CanvasGraph, groups: EditorGroup[] = []): CanvasDocument => ({ graph, editorState: { ...emptyCanvas().editorState, positions: arrangeCanvas(graph, {}), ...(groups.length ? { groups } : {}) } });
+const documentOf = (graph: CanvasGraph, groups: CanvasModule[] = []): CanvasDocument => ({ graph, editorState: { ...emptyCanvas().editorState, positions: arrangeCanvas(graph, {}), ...(groups.length ? { groups } : {}) } });
 const gathered = (graph: CanvasGraph) => documentOf(graph, gatherModules(graph, []));
 /** 给画布一个大小。jsdom 里什么都是 0×0，要停到哪张卡上的那几样得知道有多大。 */
 const measure = () => { vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1300); vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800); };
@@ -153,10 +153,9 @@ it('在里面从组件箱拿的，直接算这个模块的；能删卡、整理�
   page.press('整理布局'); expect(page.ids()).toContain(mine); expect(Object.keys(page.doc().editorState.positions).filter(id => id.startsWith('module-'))).toEqual([]);
   fireEvent.click(page.one(`.canvas-node[data-node-id="${mine}"] .canvas-node-delete`)!); expect(tools().nodeIds).toEqual(had); expect(page.node(mine)).toBeNull(); page.press('撤销'); expect(tools().nodeIds).toEqual([...had, mine]); expect(page.node(mine)).toBeTruthy();
 });
-it('模块的名字是固定的：卡上、里面都没有改名，双击名字是进去；以前的组照样能改', () => {
+it('模块的名字是固定的：卡上、里面都没有改名，双击名字是进去', () => {
   const page = show(gathered(four())); fireEvent.click(page.node('module-tools')!); expect(page.view.container.innerHTML).not.toMatch(/改名|重命名/);
   fireEvent.doubleClick(page.one('.canvas-module-card[data-module="tools"] .canvas-folder-title strong')!); expect(page.handle.current!.currentModule()).toBe('tools'); expect(page.view.container.innerHTML).not.toMatch(/改名|重命名/); expect(page.groups().map(group => group.name).sort()).toEqual(['上下文组装', '工具执行']);
-  cleanup(); const old = show(documentOf(four(), [{ id: 'group-1', name: '我的一组', nodeIds: ['tool', 'got'], collapsed: true }])); expect(old.view.container.innerHTML).toMatch(/改名|重命名/);
 });
 
 // —— 会话关（第五关起）——
@@ -264,8 +263,4 @@ it('引导圈一张卡：它在模块里，外面就圈模块卡；人在别处�
 it('教学打开、只能看的时候：照样能进去看，不能收、删、接', () => {
   const page = show(gathered(nine()), { level: 5, session: { ...session, viewOnly: true }, semanticLocked: true }), before = page.graph(); expect(page.one('.canvas-module-collect')).toBeNull(); page.enter('tools'); expect(page.one('.canvas-module-path')!.textContent).toBe('第五关›工具执行'); page.back(); fireEvent.click(page.node('module-tools')!); page.key('Delete'); expect(page.graph()).toEqual(before);
   cleanup(); const taught = show(gathered(four()), { interactionSuspended: true }); act(() => { expect(taught.handle.current!.collectModule(['tool', 'got']).ok).toBe(false); }); expect(taught.groups()).toHaveLength(2);
-});
-it('以前存的组还打得开：名字、收着展开着照旧，不当成模块，也不白屏', () => {
-  const graph = four(), old: EditorGroup[] = [{ id: 'group-1', name: '叠好的消息', nodeIds: gatherModules(graph, []).find(group => group.module === 'context')!.nodeIds, collapsed: true }], page = show(documentOf(graph, old));
-  expect(page.all('.canvas-module-card')).toEqual([]); expect(page.view.container.textContent).toContain('叠好的消息'); expect(page.groups()).toEqual(old);
 });

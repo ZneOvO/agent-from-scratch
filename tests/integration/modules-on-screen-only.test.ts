@@ -1,7 +1,7 @@
 // 模块只在画面上：收不收、只接了一头的线留不留，运行、评测、成绩、方案指纹都一样。
 import { afterEach, describe, expect, it } from 'vitest';
-import type { CanvasEditorState, EditorGroup, SolutionSpec } from '@agent-learning/contracts';
-import { collectModule, gatherModules } from '../../apps/web/src/editor/groups';
+import type { CanvasEditorState, CanvasModule, SolutionSpec } from '@agent-learning/contracts';
+import { collectModule, gatherModules } from '../../apps/web/src/editor/modules';
 import { foldSession, unfoldSession } from '../../apps/web/src/editor/session-canvas/fold';
 import { codingReference, contextReference, getSessionLevel, memoryReference, sessionRoundReference, skillsReference, subagentsReference } from '../../packages/levels/src';
 import { CANVAS_TASKSET_VERSION, getCanvasTaskSet } from '../../packages/levels/src/canvas-tasks';
@@ -27,9 +27,9 @@ describe('第四关：同一份方案，画布收成什么样都一样', () => {
     const graph = fixtureCanvas('build-loop'), all = collectAll({ graph, groups: [] });
     expect(all.groups.map(group => group.name)).toEqual(['上下文组装', '工具执行']); expect(all.graph).toBe(graph);
     // 只接了一头的“原始响应”：方案里没有它。
-    const half: EditorGroup[] = all.groups.map(group => group.module === 'tools' ? { ...group, collapsed: false, opened: true, segments: [{ kind: 'data', from: { nodeId: 'call', port: 'response' }, to: { nodeId: group.id, port: 'response' } }] } : group);
+    const half: CanvasModule[] = all.groups.map(group => group.module === 'tools' ? { ...group, collapsed: false, opened: true, segments: [{ kind: 'data', from: { nodeId: 'call', port: 'response' }, to: { nodeId: group.id, port: 'response' } }] } : group);
     expect(moduleWires({ graph, groups: half }).wires).toHaveLength(moduleWires(all).wires.length + 1);
-    const looks: [string, readonly EditorGroup[] | undefined][] = [['一个都没收', undefined], ['都收好', all.groups], ['只接了一头的线留着', half], ['只收了一个', all.groups.filter(group => group.module === 'context')], ['以前随便合的组', [{ id: 'group-1', name: '叠好的消息', nodeIds: ['call', 'tool'], collapsed: true }]]];
+    const looks: [string, readonly CanvasModule[] | undefined][] = [['一个都没收', undefined], ['都收好', all.groups], ['只接了一头的线留着', half], ['只收了一个', all.groups.filter(group => group.module === 'context')]];
     const target = { kind: 'case' as const, taskSetVersion: CANVAS_TASKSET_VERSION, caseId: getCanvasTaskSet('build-loop')!.cases[0]!.caseId }, seen: unknown[] = [];
     for (const [name, groups] of looks) {
       const editorState: CanvasEditorState = { ...structuredClone(fixtureEditor), ...(groups ? { groups: structuredClone([...groups]) } : {}) }, body = { ...h.request('build-loop', target, structuredClone(graph)), editorState }, before = h.counts();

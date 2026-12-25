@@ -1,17 +1,15 @@
 // 会话关的画布打开时长什么样、哪些是带来的、哪些能动。细案第二节“能动什么”“从第四关带过来”。
 import { CanvasEditorStateSchema, CANVAS_VERSION } from '@agent-learning/contracts';
-import type { CanvasEditorState, CanvasGraph, CapabilityDefinition, DraftSolution, EditorState, FlowSpec, NodeSpec, SolutionSpec } from '@agent-learning/contracts';
+import type { CanvasEditorState, CanvasEndpoint, CanvasGraph, CapabilityDefinition, DraftSolution, EditorState, FlowSpec, NodeSpec, SolutionSpec } from '@agent-learning/contracts';
 import { isDataOnlyKind, teachingComponent } from '../../../../../packages/capabilities/src';
 import type { QuantityLimits } from '../../../../../packages/capabilities/src';
 import { moduleCardId } from '../../../../../packages/levels/src/modules';
 import type { Port } from '../loop/adapter';
 import type { WiringScope } from '../session/adapter';
 import { projectNodes } from '../sharedcanvas/geometry';
-import { arrangeScene, cardOrigin, groupDisplay, plugPorts, withModuleCards } from '../sharedcanvas/group-display';
-import type { OpenedEnd } from '../sharedcanvas/group-display';
-import { componentTitle, portName } from '../sharedcanvas/visual-model';
-import { arrangeCanvas, availablePosition, FLOW_GAP, MODULE_ZOOM, SESSION_WIDTH, SESSION_ZOOM } from '../sharedcanvas/layout';
-import { moduleScene } from '../sharedcanvas/module-display';
+import { cardOrigin } from '../sharedcanvas/positions';
+import { availablePosition, FLOW_GAP, MODULE_ZOOM, SESSION_WIDTH, SESSION_ZOOM } from '../sharedcanvas/layout';
+import { arrangeScene, moduleScene } from '../sharedcanvas/module-display';
 import type { ModuleScene } from '../sharedcanvas/module-display';
 import { arrangeInside } from '../sharedcanvas/module-layout';
 import { preservedCanvasFromSession } from '../sharedcanvas/session-adapter';
@@ -28,7 +26,7 @@ export function broughtCards(solution: DraftSolution, editor: Pick<EditorState, 
   return graph.nodes.filter(node => node.kind === 'round.append' ? [...first.values()].includes(node.id) : !node.kind.startsWith('session.') && limits[node.kind] === undefined).map(node => node.id);
 }
 /** 写回时照它核对：执行线都能接，带来的组件收数据的口只有 opened 里的能改，能加能删的只有这一关的几种。 */
-export function canvasScope(solution: DraftSolution, definitions: readonly CapabilityDefinition[], limits: QuantityLimits, brought: readonly string[], opened: readonly OpenedEnd[]): WiringScope {
+export function canvasScope(solution: DraftSolution, definitions: readonly CapabilityDefinition[], limits: QuantityLimits, brought: readonly string[], opened: readonly CanvasEndpoint[]): WiringScope {
   const nodes = solution.agents[0]!.flow.nodes, drawn = new Set(foldSession(solution).nodes.map(node => node.id)), owner = (id: string) => drawn.has(id) ? id : id.slice(0, id.lastIndexOf('/'));
   const editablePorts = nodes.flatMap((node): Port[] => {
     const definition = definitions.find(item => item.id === node.kind && item.version === node.version), inner = !drawn.has(node.id);
@@ -37,14 +35,14 @@ export function canvasScope(solution: DraftSolution, definitions: readonly Capab
     const port = (kind: Port['kind']) => (name: string): Port => ({ nodeId: node.id, kind, port: name });
     const control = isDataOnlyKind(node.kind) ? [] : [port('entry')('enter'), ...(inner ? [] : definition.exits.map(port('exit')))];
     const free = !brought.includes(owner(node.id));
-    return [...control, ...definition.outputs.map(item => port('output')(item.name)), ...definition.inputs.filter(item => free || opened.some(end => end.nodeId === node.id && end.port === item.name && end.direction !== 'output')).map(item => port('input')(item.name))];
+    return [...control, ...definition.outputs.map(item => port('output')(item.name)), ...definition.inputs.filter(item => free || opened.some(end => end.nodeId === node.id && end.port === item.name)).map(item => port('input')(item.name))];
   });
   return { definitions, visibleNodeIds: nodes.map(node => node.id), editablePorts, cards: { limits, brought } };
 }
 /** 画布的样子存在这个名字下面。 */
 export const SESSION_CANVAS_FIELD = 'sessionCanvas';
 /**
- * 画布打开时的样子。存过就用存的；第一次打开，位置、起的名字、合好的组从第四关那张画布搬过来，视野重新摆。
+ * 画布打开时的样子。存过就用存的；第一次打开，位置、起的名字、收好的模块从第四关那张画布搬过来，视野重新摆。
  * 没有位置的卡找空地方放，不压着别人；一张都没有位置的（直接点进来的演示），整张排一遍。
  */
 export function openSessionCanvas(solution: DraftSolution, editor: Pick<EditorState, 'fieldValues'>): CanvasEditorState {
@@ -57,12 +55,12 @@ export function openSessionCanvas(solution: DraftSolution, editor: Pick<EditorSt
 const INSIDE_WIDTH = SESSION_WIDTH / SESSION_ZOOM - 516;
 /** 画布外面一层现在的样子：收好的模块各是一张卡片。口按最多的算，卡片不会比这更高。 */
 const outside = (graph: CanvasGraph, editor: Pick<CanvasEditorState, 'positions' | 'groups'>, shapes: ReturnType<typeof projectNodes>): ModuleScene => moduleScene(graph, editor, shapes, { inside: null, level: 5, round: Infinity, zoom: SESSION_ZOOM });
-/** 一张都没有位置：整张排一遍。收着的组、模块当一张卡片排；里面几样自己先排好，打开的时候才不乱。 */
+/** 一张都没有位置：整张排一遍。模块当一张卡片排；里面几样自己先排好，打开的时候才不乱。 */
 function arrangeAll(graph: CanvasGraph, names: CanvasEditorState['displayNames'], groups: NonNullable<CanvasEditorState['groups']>): CanvasEditorState['positions'] {
-  const shapes = projectNodes(graph, names, true, SESSION_ZOOM), title = (id: string) => names[id] || componentTitle(graph.nodes.find(node => node.id === id)?.kind ?? ''), kind = (id: string) => graph.nodes.find(node => node.id === id)?.kind;
-  const inner = Object.assign({}, ...groups.map(group => { const own = (id: string) => group.nodeIds.includes(id); const inside = { ...graph, nodes: graph.nodes.filter(node => own(node.id)), edges: graph.edges.filter(edge => own(edge.from.nodeId) && own(edge.to.nodeId)) }; return group.module ? arrangeInside(inside, shapes, INSIDE_WIDTH) : arrangeCanvas(inside, {}, shapes); })) as CanvasEditorState['positions'];
-  const layer = outside(graph, { positions: inner, groups }, shapes), scene = groupDisplay(layer.graph, { positions: layer.positions, edgeCurves: {}, groups: [...layer.groups] }, layer.projection, SESSION_ZOOM, (id, port) => `${title(id)} · ${portName(kind(id), port)}`, plugPorts(graph));
-  return arrangeScene(graph, withModuleCards(scene, layer.cards), inner, SESSION_WIDTH / (layer.cards.length ? MODULE_ZOOM : SESSION_ZOOM));
+  const shapes = projectNodes(graph, names, true, SESSION_ZOOM);
+  const inner = Object.assign({}, ...groups.map(({ nodeIds }) => { const own = (id: string) => nodeIds.includes(id); const inside = { ...graph, nodes: graph.nodes.filter(node => own(node.id)), edges: graph.edges.filter(edge => own(edge.from.nodeId) && own(edge.to.nodeId)) }; return arrangeInside(inside, shapes, INSIDE_WIDTH); })) as CanvasEditorState['positions'];
+  const layer = outside(graph, { positions: inner, groups }, shapes);
+  return arrangeScene(graph, layer, inner, SESSION_WIDTH / (layer.cards.length ? MODULE_ZOOM : SESSION_ZOOM));
 }
 /**
  * 没有位置的卡找地方放：挨着连着它的那张，在线走的方向上；谁也没连，就放到最底下。
@@ -71,7 +69,7 @@ function arrangeAll(graph: CanvasGraph, names: CanvasEditorState['displayNames']
 export function settle(graph: CanvasGraph, { positions, displayNames, groups = [] }: Pick<CanvasEditorState, 'positions' | 'displayNames' | 'groups'>): CanvasEditorState['positions'] {
   const shapes = projectNodes(graph, displayNames), result = { ...positions }, placed = () => graph.nodes.filter(node => result[node.id]);
   if (!placed().length) return arrangeAll(graph, displayNames, groups);
-  const moduleOf = (id: string) => groups.find(group => group.module && group.nodeIds.includes(id));
+  const moduleOf = (id: string) => groups.find(item => item.nodeIds.includes(id));
   for (const node of graph.nodes) {
     const component = teachingComponent(node.kind, CANVAS_VERSION);
     if (result[node.id]) continue;

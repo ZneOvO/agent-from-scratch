@@ -23,7 +23,7 @@ const STACK = ['input.current', 'input.history', 'system.prompt', 'messages.buil
 /** 第四关通关时存下的那张画布：排过一遍，“上下文组装”收着，系统提示起了名字。 */
 export function levelFourCanvas(): { graph: CanvasGraph; editorState: CanvasEditorState } {
   const graph = demoGraph('build-loop'), system = graph.nodes.find(node => node.kind === 'system.prompt')!.id;
-  return { graph, editorState: { version: '2.0.0', positions: arrangeCanvas(graph, {}), viewport: { x: 11, y: 22, zoom: 0.7 }, edgeCurves: {}, selectedNodeIds: [], selectedEdgeIds: [], displayNames: { [system]: '站里的规矩' }, groups: [{ id: 'group-1', name: '上下文组装', nodeIds: graph.nodes.filter(node => STACK.includes(node.kind)).map(node => node.id), collapsed: true }] } };
+  return { graph, editorState: { version: '2.0.0', positions: arrangeCanvas(graph, {}), viewport: { x: 11, y: 22, zoom: 0.7 }, edgeCurves: {}, selectedNodeIds: [], selectedEdgeIds: [], displayNames: { [system]: '站里的规矩' }, groups: [{ id: 'module-context', name: '上下文组装', nodeIds: graph.nodes.filter(node => STACK.includes(node.kind)).map(node => node.id), collapsed: true, module: 'context' }] } };
 }
 /** 打开第几个任务。cards 不给，就是已经接好；给前一个任务，就是刚进这个任务。 */
 export function openRound(round: SessionRound, solution = wiredTo(round)) {

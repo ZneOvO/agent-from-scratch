@@ -27,16 +27,14 @@ export const SNAP_PX = 36, HOLD_PX = 46;
 const same = (a: SelectedPort, b: SelectedPort) => a.nodeId===b.nodeId && a.port===b.port && a.direction===b.direction;
 /** Screen-pixel tolerance; an explicitly hit incompatible socket vetoes nearby alternatives.
  * Anywhere on a card also counts: the wire goes to that card's nearest free port that fits. Replacing a wire still takes aim.
- * Components folded into one group share its card, so the whole card counts for each of them.
  * fixed：这几个收数据的口不能改，不往上吸。fanIn：执行线的入口能收好几根，已经接着线也算空着。 */
 export function closestCompatiblePort(graph: CanvasGraph, positions: CanvasEditorState['positions'], draft: ConnectionDraft, point: CanvasPoint, zoom: number, direct?: SelectedPort, previous?: SelectedPort, projection: GeometryMap = projectNodes(graph), { fixed, fanIn = false, rules = plainRules(graph) }: { fixed?: ReadonlySet<string>; fanIn?: boolean; rules?: WireRules } = {}): { target: SnapTarget | null; rejected: boolean } {
   const matches=(endpoint:SelectedPort)=>endpoint.direction===draft.moving && !(endpoint.direction==='input'&&fixed?.has(portKey(endpoint))) && !rules.error(draftEdge(graph,draft,endpoint,'preview',rules));
   const candidate=(endpoint:SelectedPort):SnapTarget|undefined=>{const anchor=endpointPoint(graph,positions,endpoint,projection);return anchor?{endpoint,point:anchor,distance:Math.hypot(anchor.x-point.x,anchor.y-point.y)*zoom}:undefined;};
   if(direct){if(!matches(direct))return{target:null,rejected:true};return{target:candidate(direct)??null,rejected:false};}
-  const areas=new Map(graph.nodes.flatMap((node,index)=>{const body=projection.get(node.id)?.body,at=positions[node.id]??{x:40+index*280,y:40};return body?[[node.id,{x:at.x+body.x,y:at.y+body.y,width:body.width,height:body.height}] as const]:[];}));
-  const together=(a:string,b:string)=>{const one=areas.get(a),two=areas.get(b);return a===b||Boolean(one&&two&&one.x===two.x&&one.y===two.y&&one.width===two.width&&one.height===two.height);};
-  const top=[...areas].findLast(([id,area])=>!together(id,draft.fixed.nodeId)&&point.x>=area.x&&point.x<=area.x+area.width&&point.y>=area.y&&point.y<=area.y+area.height)?.[0];
-  const under=(id:string)=>top!==undefined&&together(id,top);
+  const areas=new Map(graph.nodes.flatMap((node,index)=>{const own=projection.get(node.id),at=positions[node.id]??{x:40+index*280,y:40};return own?[[node.id,{x:at.x,y:at.y,width:own.width,height:own.height}] as const]:[];}));
+  const top=[...areas].findLast(([id,area])=>id!==draft.fixed.nodeId&&point.x>=area.x&&point.x<=area.x+area.width&&point.y>=area.y&&point.y<=area.y+area.height)?.[0];
+  const under=(id:string)=>id===top;
   const free=(endpoint:SelectedPort)=>endpoint.direction==='output'||fanIn&&rules.type(endpoint,'input')==='control'||!graph.edges.some(edge=>edge.id!==draft.replacing&&edge.to.nodeId===endpoint.nodeId&&edge.to.port===endpoint.port);
   const all=graph.nodes.flatMap(n=>(projection.get(n.id)?.ports??[]).filter(p=>p.direction===draft.moving).map(p=>({nodeId:n.id,port:p.name,direction:p.direction}))).filter(matches).map(candidate).filter((v):v is SnapTarget=>Boolean(v)).sort((a,b)=>a.distance-b.distance||a.endpoint.nodeId.localeCompare(b.endpoint.nodeId)||a.endpoint.port.localeCompare(b.endpoint.port));
   const nearest=all.find(v=>v.distance<=SNAP_PX)??all.find(v=>under(v.endpoint.nodeId)&&free(v.endpoint));
@@ -44,9 +42,7 @@ export function closestCompatiblePort(graph: CanvasGraph, positions: CanvasEdito
   return{target:nearest??null,rejected:false};
 }
 export function elementPort(element: Element | null): SelectedPort | undefined {
-  const port=element?.closest<HTMLElement>('.canvas-port'), handle=port?.querySelector<HTMLElement>('[data-port]');
-  // 组卡片上露出的口：接的是组里那个真组件的端口。
-  if(handle&&port?.dataset.member&&port.dataset.memberPort)return{nodeId:port.dataset.member,port:port.dataset.memberPort,direction:handle.classList.contains('source')?'output':'input'};
+  const handle=element?.closest<HTMLElement>('.canvas-port')?.querySelector<HTMLElement>('[data-port]');
   const nodeId=handle?.dataset.nodeid, name=handle?.dataset.handleid;
   return nodeId&&name?{nodeId,port:name,direction:handle.classList.contains('source')?'output':'input'}:undefined;
 }

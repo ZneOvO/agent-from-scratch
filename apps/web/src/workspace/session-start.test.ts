@@ -29,9 +29,9 @@ describe('过了一关，收着的带到下一关，没收的替他收好', () =
   const context = module('context', 'current', 'past', 'system', 'compose', 'session-load'), tools = module('tools', 'tool', 'got', 'session-save-tool', 'session-read-tool', 'round-append-tool');
   const answer = module('answer', 'session-save-answer', 'session-read-answer', 'round-append-answer', 'session-next'), compaction = module('compaction', 'compact-split', 'compact-call', 'compact-update', 'context-check');
   const five = sessionRoundReference(solvedBuildLoop(), 5), carried = loopEditorJson({ ...createLoopEditorState(), groups: [group('g3', ['call', 'tool'])] });
-  it('去接线页是画布的关：位置、名字、以前合的组都留着；已经没有的卡去掉；选中哪张、看到哪里不带；三个模块替他收好', () => {
+  it('去接线页是画布的关：位置、名字都留着；已经没有的卡去掉；选中哪张、看到哪里不带；以前随便合的组丢掉，三个模块替他收好', () => {
     const fields = start('context-management', 'session-control', five, { sessionCanvas: state([group('g1', ['call', 'history']), group('g2', ['session-load', 'taken-spare'])], { positions: { call: { x: 7, y: 8 }, 'taken-spare': { x: 1, y: 1 } }, displayNames: { call: '写信的', 'taken-spare': '没了' }, selectedNodeIds: ['call'] }) });
-    expect(fields.sessionCanvas).toMatchObject({ groups: [group('g1', ['call', 'history']), context, tools, answer], positions: { call: { x: 7, y: 8 } }, displayNames: { call: '写信的' }, selectedNodeIds: [] });
+    expect(fields.sessionCanvas).toMatchObject({ groups: [context, tools, answer], positions: { call: { x: 7, y: 8 } }, displayNames: { call: '写信的' }, selectedNodeIds: [] });
     expect(Object.keys(fields.sessionCanvas!.positions)).toEqual(['call']); expect(fields.sessionWiring).toBeUndefined();
     expect(fields.carriedSteps).toContain('loop');
     // 前一关的画布没打开过：没有位置可带，模块照样收好，打开时再排。
@@ -39,11 +39,11 @@ describe('过了一关，收着的带到下一关，没收的替他收好', () =
   });
   it('收着的、往里添过的留着，收漏的补进去；只接了一头的线不带；收好了的再过一关，还是那几个', () => {
     const half = { ...tools, nodeIds: ['tool', 'got'], collapsed: false, opened: true, segments: [{ kind: 'data', from: { nodeId: 'call', port: 'response' }, to: { nodeId: 'module-tools', port: 'response' } }] };
-    const fields = start('context-management', 'session-control', five, { sessionCanvas: state([half, group('g2', ['session-load', 'call'])]) });
-    expect(fields.sessionCanvas!.groups).toEqual([{ ...tools, collapsed: false, opened: true }, context, answer]); // g2 里的“加载会话”收进了上下文组装，剩一张，散了
+    const fields = start('context-management', 'session-control', five, { sessionCanvas: state([half]) });
+    expect(fields.sessionCanvas!.groups).toEqual([{ ...tools, collapsed: false, opened: true }, context, answer]);
     expect(start('skills-resources', 'context-management', contextReference(five, 5), { sessionCanvas: fields.sessionCanvas }).sessionCanvas!.groups).toEqual([{ ...tools, collapsed: false, opened: true }, context, answer, compaction]);
   });
-  it('从第四关来：以前叫“叠好的消息”的那一组换成“上下文组装”，“工具执行”也替他收好；没收过的也一样', () => {
+  it('从第四关来：以前随便合的组丢掉，“上下文组装”“工具执行”替他收好；没收过的也一样', () => {
     const four = levelFourCanvas(), solution = passedLevelFour(), sourceMap = { nodes: solution.agents[0]!.flow.nodes.map(({ id }) => ({ userNodeId: id, runtimeNodeId: id })) };
     for (const groups of [[group('group-1', ['current', 'past', 'system', 'compose'])], undefined]) {
       const { groups: _old, ...editorState } = four.editorState, saved = { completion: { method: { canonicalSolution: four.graph, methodHash: 'sha256:0' }, editorState: groups ? { ...editorState, groups } : editorState }, execution: { solution, sourceMap } };
@@ -60,22 +60,18 @@ describe('过了一关，收着的带到下一关，没收的替他收好', () =
   // 换到画布的关，这两条跟着换：去的那一关要是还在用老接线页的。
   const six = contextReference(five, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4), nine = codingReference(getSessionLevel('coding-permissions')!.inherits.start(eight), 5), ten = subagentsReference(getSessionLevel('subagents')!.inherits.start(nine), 5), reader = ten.agents[0]!.flow.nodes.find(item => item.kind === 'history.read')!.id;
   it('第七到第十关也是画布：画布的样子照带；前面几关接好的，连“Skill 清单”“长期记忆”“权限”那几根都算接好', () => {
-    const canvas = { sessionCanvas: state([group('g1', ['call', 'history'])]) };
+    const canvas = { sessionCanvas: state([]) };
     const toSeven = start('skills-resources', 'context-management', six, canvas), toEight = start('long-term-memory', 'skills-resources', seven, canvas), toNine = start('coding-permissions', 'long-term-memory', eight, canvas), toTen = start('subagents', 'coding-permissions', nine, canvas);
-    for (const fields of [toSeven, toEight, toNine, toTen]) { expect(fields.sessionCanvas!.groups[0]).toEqual(group('g1', ['call', 'history'])); expect(fields.sessionCanvas!.groups.slice(1)).toMatchObject([context, tools, answer, compaction].map(({ id, name }) => ({ id, name, collapsed: true }))); expect(fields.sessionWiring).toBeUndefined(); }
+    for (const fields of [toSeven, toEight, toNine, toTen]) { expect(fields.sessionCanvas!.groups).toMatchObject([context, tools, answer, compaction].map(({ id, name }) => ({ id, name, collapsed: true }))); expect(fields.sessionWiring).toBeUndefined(); }
     const inside = (fields: typeof toSeven, id: string) => (fields.sessionCanvas!.groups as { id: string; nodeIds: string[] }[]).find(item => item.id === id)!.nodeIds;
     expect(inside(toEight, 'module-context')).toContain('skill-list'); expect(inside(toNine, 'module-context')).toContain('memory'); expect(inside(toTen, 'module-tools')).toContain('permissions');
     expect(toSeven.carriedSteps).not.toContain('list'); expect(toEight.carriedSteps).toContain('list'); expect(toEight.carriedSteps).not.toContain('notes'); expect(toNine.carriedSteps).toEqual(expect.arrayContaining(['list', 'notes'])); expect(toNine.carriedSteps).not.toContain('guard'); expect(toTen.carriedSteps).toEqual(expect.arrayContaining(['list', 'notes', 'guard']));
   });
-  it('去还在用老接线页的关：一张“循环历史”展开成那几块', () => {
-    const fields = start('integrated', 'subagents', ten, { sessionCanvas: state([group('g1', ['call', 'history']), group('g2', ['session-load', 'taken-spare'])]), sessionWiring: carried });
-    expect(fields.sessionWiring!.groups).toEqual([group('g1', ['call', `${reader}/init`, `${reader}/update`, `${reader}/empty`, reader])]);
-  });
-  it('老接线页不认模块：当普通的组带过去，名字还是模块的名字；剩一张的不带', () => {
-    const fields = start('integrated', 'subagents', ten, { sessionCanvas: state([{ ...tools, segments: [{ kind: 'control', from: { nodeId: 'module-tools', port: 'again' }, to: { nodeId: 'output', port: 'enter' } }] }, { ...answer, nodeIds: ['session-save-answer'] }]) });
+  it('去第十一关：老接线页不认模块，当它自己的组带过去，名字还是模块的名字；剩一张的、以前随便合的不带', () => {
+    const fields = start('integrated', 'subagents', ten, { sessionCanvas: state([{ ...tools, segments: [{ kind: 'control', from: { nodeId: 'module-tools', port: 'again' }, to: { nodeId: 'output', port: 'enter' } }] }, { ...answer, nodeIds: ['session-save-answer'] }, group('g1', ['call', 'history'])]), sessionWiring: carried });
     expect(fields.sessionWiring!.groups).toEqual([{ id: tools.id, name: '工具执行', nodeIds: tools.nodeIds, collapsed: true }]);
   });
-  it('画布上的组都拆了，就不带；没打开过画布，用老接线页存着的那几组', () => {
+  it('画布上一个都没收，就不带；没打开过画布，用老接线页存着的那几组', () => {
     expect(start('integrated', 'subagents', ten, { sessionCanvas: state([]) }).sessionWiring).toBeUndefined();
     expect(start('integrated', 'subagents', ten, { sessionWiring: carried }).sessionWiring!.groups).toEqual([group('g3', ['call', 'tool'])]);
     expect(start('integrated', 'subagents', ten, {}).sessionWiring).toBeUndefined();
