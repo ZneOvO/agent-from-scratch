@@ -9,6 +9,8 @@ import type { FailureCard, TroubleKind } from './trouble';
 import { CONTROLS_TAUGHT } from '../../editor/sharedcanvas/visual-model';
 import { problemStates } from '../guide/problems';
 import type { GuideProblem, ProblemState } from '../guide/problems';
+import { moduleDone, moduleGone, moduleHelp } from '../guide/module-steps';
+import type { ModuleHelp, ModuleSight } from '../guide/module-steps';
 
 /** 页面现在的样子。步骤做没做到全看它，不记“做过没有”。 */
 export interface GuideSituation {
@@ -73,6 +75,8 @@ export type GuideHelp =
   | { readonly does: 'group'; readonly kinds: readonly string[]; readonly name: string }
   /** 装着这几种组件的组：还没展开过就展开，展开着就收起。一次只做一下。 */
   | { readonly does: 'peek'; readonly kinds: readonly string[] }
+  /** 收成模块；双击进到模块里（见 ../guide/module-steps.ts）。写步骤时用 moduleStep，help 和 done 一起有。 */
+  | ModuleHelp
   /** 执行线：按顺序接上这一串里第一根还没接的线。一次只接一根。 */
   | { readonly does: 'chain'; readonly wires: readonly GuideWire[] }
   /** 按“保存并连接”；选第一位员工；按“运行”；收好信；放回聊天记录；打开运行结果。 */
@@ -316,8 +320,9 @@ export function guideView(level: GuidedLevel, progress: GuideProgress, now: Guid
   // 这个任务已经跑通了，就算做完。后来线断了、组件删了，等到下一个任务再补。
   const ran = now.passed ? task.steps.findIndex(step => step.id === 'run') : -1;
   const repair = ran >= 0 || progress.task === level.tasks.length && progress.finished ? undefined : level.repairs.find(step => progress.task >= step.from && progress.task <= (step.until ?? Infinity) && step.needed(now));
+  const helps = task.steps.map(step => moduleHelp(step.help));
   const steps = [...(repair ? [{ step: repair, done: false }] : []), ...task.steps.map((step, index) => {
-    const done = index <= ran || step.done(now), letter = !done && step.action?.does === 'letter' && step.trial?.letter?.text === now.letter ? step.trial?.letter : undefined;
+    const module = helps[index], done = index <= ran || step.done(now) || !!module && moduleGone(module, helps, moduleSight(now)), letter = !done && step.action?.does === 'letter' && step.trial?.letter?.text === now.letter ? step.trial?.letter : undefined;
     return { step: letter ? swappedStep(step, letter) : step, done, note: done ? step.note?.(now) ?? null : null, ...(letter ? { swapped: true } : {}) };
   })];
   const letter = task.steps.find(step => step.action?.does === 'letter' && step.trial?.letter?.text === now.letter)?.trial?.letter ?? task.letter;
@@ -326,6 +331,11 @@ export function guideView(level: GuidedLevel, progress: GuideProgress, now: Guid
   return { task, number: progress.task, teach, steps, at, ...(letter ? { letter } : {}), figure: task.figure(now), problems: problemStates(level.problems ?? [], { task: progress.task, done: at < 0, ticked }) };
 }
 
+/** 判断模块的步骤要看的：画布上收着的组，和这个任务里记下的几样（和看完的几处记在一起）。 */
+export const moduleSight = ({ groups, seen }: Pick<GuideSituation, 'groups' | 'seen'>): ModuleSight => ({ groups, marks: seen ?? [] });
+/** “收成模块”“进到模块里”两种步骤：替做什么、怎样算做到。id、文字和提示各关自己写，例如
+ * { id: 'collect', text: '把备消息的四样收成一个模块', hint: '……', ...moduleStep({ does: 'collect', module: 'context' }) }。 */
+export const moduleStep = (help: ModuleHelp): Pick<GuideStep, 'help' | 'done'> => ({ help, done: now => moduleDone(help, moduleSight(now)) });
 /** 装着这几种组件（每种至少一个）的组。没有是 undefined。 */
 export function groupWith(graph: CanvasGraph, groups: readonly EditorGroup[], kinds: readonly string[]): EditorGroup | undefined {
   return groups.find(group => kinds.every(kind => graph.nodes.some(node => node.kind === kind && group.nodeIds.includes(node.id))));

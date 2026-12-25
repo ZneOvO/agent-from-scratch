@@ -10,6 +10,8 @@ import { roundPractised } from '../../../../../packages/levels/src/session-level
 import { problemStates } from '../guide/problems';
 import type { GuideProblem, ProblemState } from '../guide/problems';
 import type { Trial } from '../guide/trials';
+import { isModuleMark, moduleDone, moduleGone, moduleHelp } from '../guide/module-steps';
+import type { ModuleHelp, ModuleMark, ModuleSight } from '../guide/module-steps';
 import { connected } from './wiring-help';
 import { provenContextSteps } from '../../../../../packages/levels/src/context-results';
 import { provenSteps } from '../../../../../packages/levels/src/session-results';
@@ -23,6 +25,8 @@ export type SessionPage = 'kernel' | 'skills' | 'memory' | 'project' | 'permissi
  * switched 是第五关任务 1 的“切回 A”：这一步轮到以后，页面上看的真是那个会话了，才记。
  */
 export type SessionSight = SessionPage | 'context' | 'browse' | 'requests' | 'inputs' | 'history' | 'compare' | 'changes' | 'preview' | 'books' | 'timeline' | 'replay' | 'opening' | 'notebook' | 'verdict' | 'group' | 'overfit' | 'rules' | 'switched';
+/** 这个任务里记下来的：看过的地方，和模块收成过、进去过、出来过。换到下一个任务一起清掉。 */
+export type SessionSeen = SessionSight | ModuleMark;
 export interface SessionPortRef { readonly nodeId: string; readonly kind: 'entry' | 'exit' | 'input' | 'output'; readonly port: string }
 /**
  * 接线的一步要接哪里。写一个标识，就是这个组件的全部端口；写对象，就是一个端口：
@@ -48,6 +52,8 @@ export type SessionHelp =
   // 新画布：从组件箱拿出来，接好这一步。已经拿出来、还闲着的先用。
   | { readonly does: 'connect'; readonly connect: SessionConnect }
   | { readonly does: 'look'; readonly sight: SessionSight }
+  /** 收成模块；双击进到模块里（见 ../guide/module-steps.ts）。写步骤时用 moduleStep，help 和 done 一起有。 */
+  | ModuleHelp
   | { readonly does: 'deliver' } | { readonly does: 'finish' }
   // 第九关：权限页挂示例规则、换档位（步骤还要预演的，挂好以后再点就替他试）；项目页恢复底稿；确认卡上替您点“拒绝”。
   | { readonly does: 'rule' } | { readonly does: 'mode' } | { readonly does: 'restore' } | { readonly does: 'refuse' }
@@ -75,8 +81,8 @@ export interface SessionGuideNow {
   readonly pending: readonly SessionPortRef[];
   /** 接线页右边“需要修改”里点到名字的组件。 */
   readonly fixes: readonly string[];
-  /** 这个任务里打开过的地方，和跳过的步骤。 */
-  readonly looked: readonly SessionSight[]; readonly skipped: readonly string[];
+  /** 这个任务里打开过的地方（模块收成过、进去过、出来过也记在一起），和跳过的步骤。 */
+  readonly looked: readonly SessionSeen[]; readonly skipped: readonly string[];
   /** 这个任务里预演过的几件，写法见 previewKey。 */
   readonly tried?: readonly string[];
   /** 先照现在的样子跑过（或者跳过）的那几次，按记在谁名下。见 ../guide/trials.ts。 */
@@ -268,6 +274,13 @@ export const wiredUp = (now: SessionGuideNow, wire: readonly SessionWireTarget[]
   const placed = wire.every(target => { const id = typeof target === 'string' ? target : target.node; return !id || nodes.some(node => node.id === id); });
   return placed && !now.pending.some(port => wireTargets(now, wire, port)) && !now.fixes.some(node => wire.includes(node));
 };
+/** 判断模块的步骤要看的：画布上收着的组，和这个任务里记下的几样。 */
+export const moduleSight = ({ groups, looked }: Pick<SessionGuideNow, 'groups' | 'looked'>): ModuleSight => ({ groups: groups ?? [], marks: looked });
+/**
+ * “收成模块”“进到模块里”两种步骤：去接线页做，替做什么，怎样算做到。id、文字和提示各关自己写，例如
+ * { id: 'collect', text: '把回信以后的几样收成一个模块', hint: '……', ...moduleStep({ does: 'collect', module: 'answer' }) }。
+ */
+export const moduleStep = (help: ModuleHelp): Pick<SessionGuideStep, 'go' | 'help' | 'done'> => ({ go: 'kernel', help, done: now => moduleDone(help, moduleSight(now)) });
 /** 记在这个名下的一次跑过或者跳过了。 */
 export const tried = (now: Pick<SessionGuideNow, 'trials'>, key: string): boolean => key in now.trials;
 /** 记在这个名下跑的那次在哪个会话里。跳过了、没跑过、会话删了都是 null。 */
@@ -310,7 +323,7 @@ export const sessionTaskCount = (level: SessionGuidedLevel): number => level.tas
 export interface SessionGuideProgress {
   /** 第几个任务，从 1 数，导入也算。 */
   readonly task: number;
-  readonly looked: readonly SessionSight[]; readonly skipped: readonly string[];
+  readonly looked: readonly SessionSeen[]; readonly skipped: readonly string[];
   /** 这个任务里预演过的几件。 */
   readonly tried?: readonly string[];
   /** 这个任务做完过了。做完就记下来：以后再动一根线、切到别的会话，都不退回。 */
@@ -325,7 +338,7 @@ export function sessionGuideProgress(state: JsonObject, level: SessionGuidedLeve
   if (!value || typeof value !== 'object' || Array.isArray(value)) return fresh;
   const task = Number.isInteger(value.task) ? Math.min(Math.max(Number(value.task), floor), level.tasks.length) : floor;
   if (task !== value.task) return { ...fresh, task };
-  const looked = Array.isArray(value.looked) ? value.looked.filter((item): item is SessionSight => typeof item === 'string' && SIGHTS.includes(item)) : [];
+  const looked = Array.isArray(value.looked) ? value.looked.filter((item): item is SessionSeen => typeof item === 'string' && (SIGHTS.includes(item) || isModuleMark(item))) : [];
   const skipped = Array.isArray(value.skipped) ? value.skipped.filter((item): item is string => typeof item === 'string') : [];
   const tried = Array.isArray(value.tried) ? value.tried.filter((item): item is string => typeof item === 'string') : [];
   return { task, looked, skipped, ...tried.length ? { tried } : {}, ...value.did === true ? { did: true as const } : {}, finished: value.finished === true };
@@ -381,9 +394,12 @@ export function sessionGuideView(level: SessionGuidedLevel, progress: SessionGui
   const number = Math.min(Math.max(progress.task, 1), level.tasks.length), task = level.tasks[number - 1]!;
   // 做完过的不退回：勾都留着。没做完过的，条件到了只带上接线那几步（接法和规则认的不一样，可真的跑出了效果）和只写字的几步；要看的还得看。
   const did = progress.did === true, result = did || taskComplete(task, now);
+  // 要进的模块拆开了：没有门可进，这一步不拦着他。
+  const helps = task.steps.map(step => moduleHelp(step.help)), gone = (help: ModuleHelp | undefined) => !!help && moduleGone(help, helps, moduleSight(now));
   const tick = (step: SessionGuideStep) => did || (step.trial ? tried(now, step.trial.key) : step.skippable && now.skipped.includes(step.id))
     || (step.tries ? step.tries.every(item => now.tried?.includes(item)) && (step.done?.(now) ?? true) : step.look ? now.looked.includes(step.look) && (step.done?.(now) ?? true)
-      : step.wire ? result || wiredUp(now, step.wire) : step.connect ? result || wiredWell(now, step.connect) : step.done ? step.done(now) : !step.trial && result);
+      : step.wire ? result || wiredUp(now, step.wire) : step.connect ? result || wiredWell(now, step.connect) : step.done ? step.done(now) : !step.trial && result)
+    || gone(moduleHelp(step.help));
   const complete = did || result && task.steps.every(tick);
   // 条件还没到时，前面任务做好的东西缺了，就先补上。
   const repair = result ? undefined : level.repairs.find(step => number >= step.from && number <= (step.until ?? Infinity) && step.needed(now));

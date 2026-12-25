@@ -1,7 +1,7 @@
 // 会话关新画布上，接线的一步：做到没有、还差什么、替做一步。只有规则，不画界面。
 // 接对没有看效果，不看是哪一张卡（packages/levels/src/session-roles.ts）；这里把它说成学习者看得见的口。
 // 细案见 docs/plans/learner-experience/session-canvas-spec.md 第五节“卡住了给多少”、第六节。
-import type { CanvasGraph, DraftSolution, SolutionSpec } from '@agent-learning/contracts';
+import type { CanvasGraph, DraftSolution, EditorGroup, ModuleKind, ModuleSegment, SolutionSpec } from '@agent-learning/contracts';
 import { carriedLoop, finishSessionStep, sessionSteps } from '../../../../../packages/levels/src/session-roles';
 import type { SessionStep } from '../../../../../packages/levels/src/session-roles';
 import { applyContextStep, contextSteps, CONTEXT_STEPS } from '../../../../../packages/levels/src/context-roles';
@@ -12,7 +12,10 @@ import type { SystemStep } from '../../../../../packages/levels/src/system-chain
 import { GUARD_CARDS, SYSTEM_CARDS } from '../../../../../packages/levels/src/session-roles';
 import { applyGuardStep, GUARD_STEPS, guardSteps } from '../../../../../packages/levels/src/permission-settings';
 import type { GuardStep } from '../../../../../packages/levels/src/permission-settings';
+import { moduleCardId } from '../../../../../packages/levels/src/modules';
+import { moduleWires, openModulePorts, replaceGraph } from '../../../../../packages/levels/src/module-wires';
 import { foldSession, unfoldSession, wireId } from '../../editor/session-canvas/fold';
+import { adoptCards } from '../guide/module-steps';
 import type { HintEnd } from '../../editor/sharedcanvas/TeachingCanvas';
 
 /** 接线的一步：第五关六步里的一步，第六关三步里的一步，第七、八、九关各一步。 */
@@ -56,6 +59,10 @@ export interface WiringGap {
   readonly missing: readonly string[];
   /** 下一对该接的口。要用的还没拿全，手上的又接完了，就是 null。 */
   readonly next: { readonly from: HintEnd; readonly to: HintEnd } | null;
+  /** 画布上收着模块时才有：剩下的活在哪几个模块里面（先进第一个），外面还有没有。 */
+  readonly layers?: { readonly inside: readonly ModuleKind[]; readonly outside: boolean };
+  /** 这一步要用、只接了一头的模块口。missing 是还差哪一头。 */
+  readonly halves?: readonly { readonly module: ModuleKind; readonly port: string; readonly missing: 'outside' | 'inside'; readonly text: string }[];
 }
 /** 卡片上一定要接的口。“工具结果”不在里面：回信那条路上没有，空着就行。 */
 const NEEDED: Readonly<Record<string, { readonly into: readonly string[]; readonly out: readonly string[] }>> = {
@@ -72,9 +79,23 @@ const NEEDED: Readonly<Record<string, { readonly into: readonly string[]; readon
 };
 /** 学习者自己拿的那张 LLM Call：两头都要接。带来的那张不列，它的线是第四关的。 */
 const OWN_CALL = { into: ['enter', 'messages'], out: ['next', 'text'] };
-/** 这一步还差什么。认不出那一圈、算不出该怎么接，是 null。 */
-export function wiringGap(solution: SolutionSpec, connect: SessionConnect, before?: CanvasGraph): WiringGap | null {
-  const now = foldSession(solution), has = (node: string, port: string, side: 'from' | 'to') => now.edges.some(edge => edge[side].nodeId === node && edge[side].port === port);
+/**
+ * 收着模块时，剩下的活分里外：照接好以后的样子画一遍，看哪几段现在还没有。
+ * 替他新放的卡，该在哪个模块里就算在哪个里；他自己拿的卡放在哪就在哪，放在外面也接得通。
+ */
+function moduleGap(now: CanvasGraph, goal: CanvasGraph, groups: readonly EditorGroup[]): Pick<WiringGap, 'layers' | 'halves'> {
+  const key = ({ inside, kind, from, to }: ModuleSegment & { readonly inside: ModuleKind | null }) => [inside ?? '', kind, from.nodeId, from.port, to.nodeId, to.port].join(' ');
+  const have = new Set(moduleWires({ graph: now, groups }).wires.map(key)), wanted = moduleWires(replaceGraph(goal, adoptCards(now, goal, groups))).wires, left = wanted.filter(wire => !have.has(key(wire)));
+  const inside = [...new Set(left.flatMap(wire => wire.inside ?? []))];
+  // 只接了一头，差的那一头这一步也不要的，不提：写摘要的那一串，外面本来就可以先不接。
+  const halves = openModulePorts({ graph: now, groups }).filter(({ module, port, missing }) => left.some(wire => (wire.inside === module) === (missing === 'inside') && [wire.from, wire.to].some(end => end.nodeId === moduleCardId(module) && end.port === port.id)));
+  return { layers: { inside, outside: left.some(wire => wire.inside === null) }, ...(halves.length ? { halves: halves.map(({ module, port, missing, text }) => ({ module, port: port.id, missing, text })) } : {}) };
+}
+/** 这一步还差什么。认不出那一圈、算不出该怎么接，是 null。groups 是画布上收着的组：收着模块，才分里外说。 */
+export function wiringGap(solution: SolutionSpec, connect: SessionConnect, before?: CanvasGraph, groups: readonly EditorGroup[] = []): WiringGap | null {
+  // 口上接着线就不算空：接到模块的口上、方案里还没有的那半段也算。
+  const now = foldSession(solution), modules = groups.some(group => group.module), drawn = modules ? moduleWires({ graph: now, groups }) : null, wires = drawn ? [...drawn.wires, ...drawn.strays] : now.edges;
+  const has = (node: string, port: string, side: 'from' | 'to') => wires.some(edge => edge[side].nodeId === node && edge[side].port === port);
   let goal: CanvasGraph, whole: SolutionSpec; try { whole = finished(solution, connect, before); goal = foldSession(whole); } catch { return null; }
   // 多出来的一张 LLM Call，只有写摘要那一串用得上；第五关用不上，不列。
   const summing = goal.nodes.some(node => node.kind === 'context.split');
@@ -85,5 +106,14 @@ export function wiringGap(solution: SolutionSpec, connect: SessionConnect, befor
   const own = new Set([...loose.map(item => item.nodeId), ...flowOf(whole).nodes.filter(node => node.kind.startsWith('session.') || SYSTEM_CARDS.includes(node.kind) || GUARD_CARDS.includes(node.kind) || isContextCard(flowOf(whole), node)).map(node => node.id)]), turn = (edge: CanvasGraph['edges'][number]) => edge.kind === 'data' ? SYSTEM_CARDS.includes(kindOf.get(edge.to.nodeId)!) ? 1 : 1.5 : own.has(edge.to.nodeId) ? 0 : 2;
   const wire = [...goal.edges].sort((left, right) => turn(left) - turn(right)).find(edge => !done.has(wireId(edge.kind, edge.from, edge.to)) && here.has(edge.from.nodeId) && here.has(edge.to.nodeId));
   const end = ({ nodeId, port }: CanvasGraph['edges'][number]['from']): HintEnd => ({ kind: kindOf.get(nodeId)!, port, nodeId });
-  return { loose, missing: [...new Set(goal.nodes.filter(node => !here.has(node.id)).map(node => node.kind))], next: wire ? { from: end(wire.from), to: end(wire.to) } : null };
+  return { loose, missing: [...new Set(goal.nodes.filter(node => !here.has(node.id)).map(node => node.kind))], next: wire ? { from: end(wire.from), to: end(wire.to) } : null, ...(modules ? moduleGap(now, goal, groups) : {}) };
+}
+/**
+ * 接线的一步该先走到哪一层：人在的这一层还有活，就在这儿接着做；没有了，去有活的那个模块，或者回到外面。说不清是 undefined。
+ */
+export function gapLayer(gap: WiringGap | null | undefined, inside: ModuleKind | null): ModuleKind | null | undefined {
+  if (!gap?.layers) return undefined;
+  const { inside: modules, outside } = gap.layers;
+  if (inside !== null) return modules.includes(inside) ? inside : modules[0] ?? (outside ? null : undefined);
+  return modules[0] ?? (outside ? null : undefined);
 }
