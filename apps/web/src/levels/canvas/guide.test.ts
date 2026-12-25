@@ -215,7 +215,9 @@ it('第二关任务 2、3：聊天记录没放全先补；格式要求按字段�
   expect(at2(4, now({ ...ready, history: 4, tried: ['form'], seen: ['form'], system: 'destination timesPerWeek lettersPerTime reminders' }))).toBe('run');
   // 到了任务 4，聊天记录是题目给的，不再要“放进去”；格式丢了就补回来。
   expect(at2(5, now({ ...ready, history: 0 }))).toBe('repair-format');
-  expect(at2(5, now({ ...ready, history: 0, system: 'destination timesPerWeek lettersPerTime reminders' }))).toBe('run');
+  // 先收成“上下文组装”，进去看看再回来，才去运行；没收就跑通了的，前面两步算做完，不拦着。
+  const last = { ...ready, history: 0, system: 'destination timesPerWeek lettersPerTime reminders' };
+  expect(at2(5, now(last))).toBe('collect'); expect(at2(5, now({ ...last, seen: ['collected:context', 'entered:context', 'left:context'] }))).toBe('run'); expect(at2(5, now({ ...last, passed: true }))).toBe('finish');
   // 旧线又接回去了：从任务 2 起插一步删掉。
   expect(at2(3, now({ ...ready, history: 2, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST, OLD]) }))).toBe('repair-old');
 });
@@ -363,29 +365,21 @@ const EIGHT = [...SIX, 'tools.define', 'tools.execute'], SEVEN = EIGHT.slice(0, 
 const FORM = edge('tools.define', 'tools', 'llm.call', 'tools'), REQUEST = edge('llm.call', 'toolRequests', 'tools.execute', 'toolRequests'), RESULT = edge('tools.execute', 'results', 'output', 'toolResults');
 const able = (g: CanvasGraph): CanvasGraph => withCapability(g, 'toolCalls');
 const at3 = (task: number, situation: GuideSituation) => { const view = guideView(three, at(task), situation); return view.steps[view.at]?.step.id ?? 'done'; };
-const plain = PLAIN_BADGE.replace('{员工}', '小满'), before = { ...on, system: plain, history: 0, grouped: true, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST]) };
-/** 导入最后合的那一组：只管把消息叠好的四样。 */
-const stacked = (collapsed: boolean, opened = false): EditorGroup[] => [{ id: 'group-1', name: '上下文组装', nodeIds: ['input.current', 'input.history', 'system.prompt', 'messages.build'], collapsed, ...(opened ? { opened } : {}) }];
+const plain = PLAIN_BADGE.replace('{员工}', '小满'), before = { ...on, system: plain, history: 0, graph: graph(SIX, [ANSWER, BADGE, LETTER, STACK, PAST]) };
+/** “上下文组装”收着。 */
+const packed: EditorGroup[] = [{ id: 'module-context', name: '上下文组装', nodeIds: ['input.current', 'input.history', 'system.prompt', 'messages.build'], collapsed: true, module: 'context' }];
 
-it('第三关导入：先删登记单格式、跑一次寄信须知、看本轮详情，再把消息那一段合成一组、展开看过再收起；跳过也算跑过', () => {
-  const ran = { ...before, grouped: false, tried: ['mailing'], seen: ['look'] };
-  const steps = [
-    now({ ...before, grouped: false, system: '你叫小满。请按 JSON 格式回复登记单。' }),
-    now({ ...before, grouped: false }),
-    now({ ...before, grouped: false, tried: ['mailing'] }),
-    now(ran),
-    now({ ...ran, groups: stacked(true) }),
-    now({ ...ran, groups: stacked(false, true) }),
-    now({ ...ran, groups: stacked(true, true) }),
-    now({ ...ran, grouped: true }),
-  ];
-  expect(steps.map(item => at3(1, item))).toEqual(['clear-format', 'try-mailing', 'look', 'group', 'peek', 'peek', 'done', 'done']);
-  // 少一样不算这四样在一个组里；多放一样也算。合组不进问题清单。
-  expect(at3(1, now({ ...ran, groups: [{ ...stacked(true, true)[0]!, nodeIds: ['input.current', 'input.history', 'system.prompt'] }] }))).toBe('group');
-  expect(at3(1, now({ ...ran, groups: [{ ...stacked(true, true)[0]!, nodeIds: [...stacked(true)[0]!.nodeIds, 'llm.call'] }] }))).toBe('done');
-  expect(three.grouping).toEqual(['input.current', 'input.history', 'system.prompt', 'messages.build']);
-  expect(three.tasks[0]!.steps.find(step => step.id === 'group')!.help).toEqual({ does: 'group', kinds: three.grouping, name: '上下文组装' });
-  expect(three.problems!.some(problem => problem.text.includes('组'))).toBe(false);
+it('第三关导入三步：进到“上下文组装”里删登记单格式、跑一次寄信须知、看本轮详情；跳过也算跑过；模块收着、拆开了都一样', () => {
+  for (const groups of [packed, []]) {
+    const steps = [
+      now({ ...before, groups, system: '你叫小满。请按 JSON 格式回复登记单。' }),
+      now({ ...before, groups }),
+      now({ ...before, groups, tried: ['mailing'] }),
+      now({ ...before, groups, tried: ['mailing'], seen: ['look'] }),
+    ];
+    expect(steps.map(item => at3(1, item))).toEqual(['clear-format', 'try-mailing', 'look', 'done']);
+  }
+  const [first] = three.tasks[0]!.steps; expect(three.tasks[0]!.steps).toHaveLength(3); expect(first!.text).toBe('进到“上下文组装”里，把工牌上登记单的格式要求删掉');
   expect(three.tasks[0]!.intro?.skip).toBe('跳过导入'); expect(taskName(three, 2)).toBe('任务 1'); expect(taskCount(three)).toBe(4);
   expect(formatCleared(now({ system: '按 JSON 写' }))).toBe(false); expect(formatCleared(now({ system: plain }))).toBe(true);
 });
@@ -433,13 +427,8 @@ it('第三关插步：任务 1 起登记单格式又写回去要删；任务 2 �
   expect(at3(3, now({ ...form, graph: graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST, FORM]) }))).toBe('repair-capability');
   expect(at3(2, now({ ...form, graph: able(graph(SEVEN, [BADGE, LETTER, STACK, PAST, FORM])) }))).toBe('repair-answer');
   expect(at3(4, now({ ...form, graph: able(graph(EIGHT, [BADGE, LETTER, STACK, PAST, FORM])) }))).toBe('wire-request');
-  // 跳过了导入：任务 1 开头插合组那两步；合过一次就不再插，拆了也不插；任务 2 起不插。
-  expect(at3(2, now({ ...form, grouped: false }))).toBe('repair-group');
-  expect(at3(2, now({ ...form, grouped: false, groups: stacked(true) }))).toBe('repair-peek');
-  expect(at3(2, now({ ...form, grouped: false, groups: stacked(true, true) }))).toBe('done');
-  expect(at3(2, now({ ...form, grouped: true, groups: [] }))).toBe('done');
-  expect(at3(3, now({ ...form, grouped: false }))).toBe('run');
-  expect(guideProgress({ guide: { task: 2, finished: false, grouped: true } }, 5)).toEqual({ task: 2, finished: false, grouped: true });
+  // 跳过了导入、模块收着还是拆开了，都不多插步骤。
+  for (const groups of [[], packed]) { expect(at3(2, now({ ...form, groups }))).toBe('done'); expect(at3(3, now({ ...form, groups }))).toBe('run'); }
 });
 it('第三关的任务对着哪道题：导入和任务 1 借第 1 轮，任务 2、3 是练习第 1、2 轮，都用寄信须知；最后一个换成线路时刻表', () => {
   expect(threeSet.teachingRounds).toBe(2); expect(threeSet.teachingFirst).toBe(false); expect(threeSet.cases.map(item => item.caseId)).toEqual(['tool-timetable']);

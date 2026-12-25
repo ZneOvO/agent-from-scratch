@@ -25,6 +25,7 @@ export { connectionFor } from '../credentials/connection-metadata';
 import type { PageBridge } from './page-bridge';
 import { CanvasSurroundings, TeachingCanvas, defaultConfig } from '../editor/sharedcanvas';
 import { removeElements } from '../editor/sharedcanvas/state';
+import { gatherModules } from '../editor/groups';
 import type { CanvasDocument, CanvasLocation, CanvasSpot, CanvasTransactionHandle, ComponentDetailsTab } from '../editor/sharedcanvas';
 import { ApiFailure } from '../api/client';
 import { canvasApi, canvasRequest } from './canvas-api';
@@ -259,7 +260,9 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
         const previousDraft = index > 0 ? await props.store.load(workspace.workspaceId, ids[index - 1]!) : undefined;
         const choices = previousDraft ? [previousDraft.connection, ...previousDraft.connectionHistory] : [];
         const connection = binding?.kind === 'model' ? connectionFor(binding, choices) : unsetConnection();
-        value = newCanvasLearningDraft(connection, props.plugin?.initialInput ?? initialInput(level), previous ? { graph: previous.method.canonicalSolution, editorState: previous.editorState } : undefined, { workspaceId: workspace.workspaceId, levelId: level });
+        // 上一关没收、拆开了的模块，进来时替他收好。
+        const carried = previous ? { graph: previous.method.canonicalSolution, editorState: { ...previous.editorState, groups: gatherModules(previous.method.canonicalSolution, previous.editorState.groups ?? []) } } : undefined;
+        value = newCanvasLearningDraft(connection, props.plugin?.initialInput ?? initialInput(level), carried, { workspaceId: workspace.workspaceId, levelId: level });
         if (previous && previousDraft) value.connectionSelections = Object.fromEntries(previous.method.canonicalSolution.bindings.filter(b => b.kind === 'model').map(b => [b.bindingId, selectionFor(b, metadataForMethod(previousDraft, previous.method.methodHash))]));
         value.tool = restoredTool(value, value.tool);
         await props.store.save(workspace.workspaceId, level, value);

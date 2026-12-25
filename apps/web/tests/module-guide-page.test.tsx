@@ -1,26 +1,12 @@
 // @vitest-environment jsdom
 // 画布关的引导带着模块的步骤，整张页面上走一遍（docs/plans/learner-experience/modules-tasks.md 第四、五节）。
-// 各关还没换上这两种步骤，这里自备几步：第二关末尾收成“上下文组装”、进去看看再回来，第三关进到里面改工牌，第四关收成“工具执行”。别的步骤都是各关原来的。
-// 一条全自己动手，一步都不点“帮我做这一步”；一条全点。两条都从前一关的完成页进后一关，不刷新。
+// 第二关末尾收成“上下文组装”、进去看看再回来，第三关进到里面改工牌，第四关收成“工具执行”。
+// 一条模块的步骤全自己动手；一条全点“帮我做这一步”。全程不点替做的那条在 levels-02-04-by-hand.test.tsx。两条都从前一关的完成页进后一关，不刷新。
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { press } from './demo-walk';
 import { MODULES_MET_KEY } from '../src/levels/guide/module-intros';
-import { announce, back, bar, card, collect, enter, find, help, onward, open, pick, read, refresh, ringed, shown, step, through } from './modules-walk';
-
-vi.mock('../src/levels/canvas', async original => {
-  const actual = await original<typeof import('../src/levels/canvas')>(), { moduleStep } = await import('../src/levels/canvas/guide');
-  type Level = NonNullable<ReturnType<typeof actual.guidedLevel>>; type Steps = Level['tasks'][number]['steps'];
-  const change = (id: string, steps: (task: string, steps: Steps) => Steps): [string, Level] => { const level = actual.guidedLevel(id)!; return [id, { ...level, tasks: level.tasks.map(task => ({ ...task, steps: steps(task.title, task.steps) })) }]; };
-  const levels = new Map([
-    change('compose-messages', (task, steps) => task !== '换一位客人' ? steps : [
-      { id: 'collect', text: '把备消息的四样收成一个模块', hint: '按住 Shift 点亮着的四样，再点“收成模块”。', ...moduleStep({ does: 'collect', module: 'context' }) },
-      { id: 'visit', text: '双击“上下文组装”，进去看看，再回来', hint: '里面原样都在。', ...moduleStep({ does: 'enter', module: 'context', back: true }) }, ...steps]),
-    change('call-tools', (task, steps) => task !== '先听听她怎么答' ? steps : steps.filter(item => item.id !== 'group' && item.id !== 'peek').map(item => item.id === 'clear-format' ? { ...item, text: '进到“上下文组装”里，把工牌上登记单的格式要求删掉' } : item)),
-    change('build-loop', (task, steps) => task !== '顺着查到底' ? steps : [{ id: 'collect', text: '把 Tool Use 和它后面那张收成一个模块', hint: '这两样是一件事。', ...moduleStep({ does: 'collect', module: 'tools' }) }, ...steps]),
-  ]);
-  return { ...actual, guidedLevel: (id: string) => levels.get(id) ?? actual.guidedLevel(id) };
-});
+import { announce, back, bar, card, enter, find, help, onward, open, pick, read, refresh, ringed, shown, step, through } from './modules-walk';
 
 const STEPS = ['把备消息的四样收成一个模块', '双击“上下文组装”，进去看看，再回来', '进到“上下文组装”里，把工牌上登记单的格式要求删掉', '把 Tool Use 和它后面那张收成一个模块'] as const;
 const intro = (name: string) => screen.queryByRole('dialog', { name });
@@ -85,7 +71,7 @@ it('点“帮我做这一步”：收、进、出都替他做，看得见；带�
 
 it('在模块里点过“在画布上找到它”，回到外面换关再回来，停在外面：跳过一次就忘掉', async () => {
   begin('call-tools'); vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1300); vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800);
-  await step(STEPS[2]); collect(...shown().filter(id => id !== 'call' && id !== 'output')); await met('上下文组装'); enter('context');
+  await step(STEPS[2]); enter('context');
   fireEvent.click(find('.react-flow__node[data-id^="system"] .canvas-node-inspect')!); await press('在画布上找到它'); fireEvent.click(screen.getByRole('button', { name: '关闭组件详情' })); await waitFor(() => expect(find('.component-details')).toBeNull()); expect(bar()).toContain('第三关›上下文组装'); back();
   // 从目录去第二关，再回来。
   for (const number of [2, 3]) { fireEvent.click(await opened(number)); await waitFor(() => expect(document.querySelectorAll('.course-level')[number - 1]!.getAttribute('aria-current')).toBe('step')); }

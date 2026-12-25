@@ -2,9 +2,10 @@
 // 文字照抄 docs/plans/browser-only/level-04-redesign-spec.md 第六节。要改先改那里。
 // 这里是引导，不是台词：说到机制一律写“模型”；“她”指电话那头的员工。
 // 执行线照 docs/plans/learner-experience/wiring-and-groups-spec.md 第七节：第三关结尾已经讲过，导入的画布上带着两根；任务 1 先接数据线，再给做事的组件接执行线。
+// 任务 3 收成“工具执行”那一步照 docs/plans/learner-experience/modules-tasks.md 第五节。进来时“上下文组装”已经收着。
 import { LOOP_LETTERS } from '../../../../../packages/levels/src/canvas-tasks';
 import { RENEWAL_LETTER } from '../../../../../packages/levels/src/forwarding-chain';
-import { ASKED, LATEST, SENT, fed, flows, has, saw, tried, wired } from './guide';
+import { ASKED, LATEST, SENT, fed, flows, has, moduleStep, saw, tried, wired } from './guide';
 import type { GuidePort, GuideWire, GuidedLevel } from './guide';
 import { TOOL_CHAIN } from './level-03';
 import type { FailureCard } from './trouble';
@@ -111,7 +112,7 @@ export const levelFour: GuidedLevel = {
       ],
       steps: [
         { id: 'add-parts', section: '放上组件', text: '放上四样新组件', hint: '“更新本轮上下文”放两张，别的各一张。先都放上，下面一样一样接。', help: { does: 'add', kinds: LOOP_PARTS }, done: ({ graph }) => placed(graph) },
-        { section: '让资料回到她手上', ...wire('wire-initial', '把原来的消息交给循环历史', '这是第一圈要给她的。消息组装的“消息列表”→ 循环历史的“历史上下文”。', stackToLoop) },
+        { section: '让资料回到她手上', ...wire('wire-initial', '把原来的消息交给循环历史', '这是第一圈要给她的。“上下文组装”的“消息列表”→ 循环历史的“历史上下文”。', stackToLoop) },
         wire('wire-loop-model', '让循环历史把消息递给她', '循环历史的“消息列表”→ LLM Call 的“消息列表”。原来那根会被换掉。', loopToModel),
         { ...wire('wire-update', '把新添的几条接到后面', '新添的都放在本轮新增上下文里，现在是空的。它的“新增上下文”→ 循环历史的“新增上下文”。', appendBack), brief: '本轮新增上下文的“新增上下文”→ 循环历史的“新增上下文”。' },
         { id: 'wire-added', text: '把新添的两样加进去', hint: '一张“更新本轮上下文”收 LLM Call 的“原始响应”。那是她这一次回的全部东西，说的话和工具请求都在里面。另一张收 Tool Use 的“工具结果”。都接到“新增内容”。', brief: '“原始响应”和“工具结果”，各接一张“更新本轮上下文”的“新增内容”。', help: { does: 'chain', wires: [responseIn, resultsIn] }, done: ({ graph }) => wired(graph, responseIn) && wired(graph, resultsIn) },
@@ -163,6 +164,7 @@ export const levelFour: GuidedLevel = {
       opens: ALL, fresh: [],
       figure: () => [],
       steps: [
+        { id: 'collect', text: '把 Tool Use 和它后面那张收成一个模块', hint: '用工具、把结果带回来，是同一件事。它叫“工具执行”。', ...moduleStep({ does: 'collect', module: 'tools' }) },
         { id: 'run', text: '点“运行”，和导入那次比一比', hint: '对照栏里先是这一次的三张资料卡。导入那次收成下面一行，点一下展开。', help: { does: 'run' }, done: ({ passed }) => passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '这一关在运行成功时就已经通过了。看够了再收。', action: { label: '收好信', does: 'finish' }, help: { does: 'finish' }, done: ({ finished }) => finished },
       ],

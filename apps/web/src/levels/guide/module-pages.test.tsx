@@ -41,7 +41,9 @@ describe('模块的介绍页', () => {
       expect([...intro.takes, ...intro.gives].map(item => item.port).sort(), module).toEqual(ports.map(port => port.id).sort()); expect(Boolean(intro.takesNone), module).toBe(!ports.some(port => port.direction === 'input'));
     }
     const page = (round: number, level: number) => { cleanup(); return render(<ModuleIntroPage module="tools" ports={modulePorts('tools', { level, round })} kinds={['tools.execute', 'round.append', 'round.append']} />).container.textContent!; };
-    expect(page(3, 4)).not.toContain('原始响应'); expect(page(2, 5)).toContain('原始响应'); expect(page(2, 5)).toContain(`${componentTitle('round.append')}（2 张）`); expect(page(3, 4)).toContain(MODULES.tools.line);
+    expect(page(3, 4)).not.toContain('原始响应'); expect(page(2, 5)).toContain('原始响应'); expect(page(2, 5)).toContain(`${componentTitle('round.append')}（2 张）`); expect(document.querySelector('.canvas-folder')!.getAttribute('title')).toBe(MODULES.tools.line);
+    // 中间那张和画布上的模块卡是同一张脸：深色标题条、几样、一排小图标，不再按模块上颜色。
+    expect(document.querySelector('.canvas-folder-title')!.textContent).toBe('工具执行3 样'); expect(document.querySelectorAll('.canvas-folder-icons > span')).toHaveLength(3); expect(document.querySelector('.intro-specimen')!.hasAttribute('data-tone')).toBe(false);
   });
   it('写给学习者的字：一句不超过 40 个字（随手查那一条照任务书的原文），不出现换掉的说法', () => {
     const texts = [MODULE_LOOKUP.text, ...Object.values(MODULE_INTROS).flatMap(({ does, takes, gives, takesNone }) => [does, takesNone ?? '', ...[...takes, ...gives].map(item => item.text)])];

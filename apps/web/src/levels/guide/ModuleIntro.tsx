@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import type { CanvasGraph, EditorGroup, ModuleKind } from '@agent-learning/contracts';
 import { CenterDialog } from '../../ui/CenterDialog';
-import { Icon } from '../../ui/Icon';
 import { ComponentIcon } from '../../editor/sharedcanvas/ComponentGraphic';
+import { FolderFace } from '../../editor/sharedcanvas/FolderFace';
 import { componentTitle } from '../../editor/sharedcanvas/visual-model';
 import { moduleGroup } from '../../editor/groups';
 import { MODULES } from '../../../../../packages/levels/src/modules';
@@ -12,13 +12,14 @@ import { MODULE_INTROS, MODULES_MET_KEY } from './module-intros';
 import type { ModuleIntroPort } from './module-intros';
 import './component-intro.css';
 
-/** 示意图和组件介绍同一种画法：模块在中间，左边是输入，右边是输出。颜色和画布上的模块一样。 */
-const TONES = { blue: 'data', orange: 'tool', green: 'result', purple: 'control' } as const;
-function ModuleSpecimen({ module, ports }: { module: ModuleKind; ports: readonly ModulePort[] }) {
-  const { name, line, color } = MODULES[module], side = (direction: ModulePort['direction']) => ports.filter(port => port.direction === direction).map(port => <li key={port.id} data-control={port.type === 'control' || undefined}>{port.name}</li>);
-  return <figure className="intro-specimen" data-tone={TONES[color]} data-module={module} aria-label={`${name}的样子`}>
+/** 收起来的一叠画多高：标题条、一排图标、最底下一行字。画布上的还要留出口的几行，这里的口画在两边。 */
+const FOLDER_HEIGHT = 144;
+/** 示意图和组件介绍同一种画法：模块在中间，左边是输入，右边是输出。中间那张和画布上的模块卡是同一张脸。 */
+function ModuleSpecimen({ module, ports, kinds }: { module: ModuleKind; ports: readonly ModulePort[]; kinds: readonly string[] }) {
+  const { name, line } = MODULES[module], members = kinds.map((kind, index) => ({ id: `${index}`, kind, title: componentTitle(kind) })), side = (direction: ModulePort['direction']) => ports.filter(port => port.direction === direction).map(port => <li key={port.id} data-control={port.type === 'control' || undefined}>{port.name}</li>);
+  return <figure className="intro-specimen" data-module={module} aria-label={`${name}的样子`}>
     <ul className="intro-ports" data-side="in" aria-label="输入">{side('input')}</ul>
-    <div className="intro-body"><span className="intro-icon" aria-hidden="true"><Icon name="folder" size={20} /></span><strong>{name}</strong><small>{line}</small></div>
+    <div className="intro-folder"><FolderFace name={name} members={members} height={FOLDER_HEIGHT} title={line} foot="双击进去看" /></div>
     <ul className="intro-ports" data-side="out" aria-label="输出">{side('output')}</ul>
   </figure>;
 }
@@ -31,7 +32,7 @@ function PortList({ heading, items, ports, none }: { heading: string; items: rea
 export function ModuleIntroPage({ module, ports, kinds }: { module: ModuleKind; ports: readonly ModulePort[]; kinds: readonly string[] }) {
   const intro = MODULE_INTROS[module];
   return <div className="intro-page">
-    <ModuleSpecimen module={module} ports={ports} />
+    <ModuleSpecimen module={module} ports={ports} kinds={kinds} />
     <section className="intro-like"><h3>管什么</h3>{intro.does.split('\n').map(line => <p key={line}>{line}</p>)}</section>
     <div className="intro-columns">
       <PortList heading="输入什么" items={intro.takes} ports={ports.filter(port => port.direction === 'input')} none={intro.takesNone} />
