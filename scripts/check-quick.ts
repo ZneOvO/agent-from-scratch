@@ -41,7 +41,18 @@ export const LONG_TESTS: Readonly<Record<string, readonly number[]>> = {
   'apps/web/tests/demo-context.test.ts': [6],
   'apps/web/tests/session-wiring-page.test.tsx': [5],
   'packages/levels/tests/subagents-level.test.ts': [10],
-  'apps/web/tests/session-page.test.tsx': [5]
+  'apps/web/tests/session-page.test.tsx': [5],
+  'apps/web/tests/levels-02-04-by-hand.test.tsx': [2, 3, 4],
+  'apps/web/tests/level-05-modules.test.tsx': [4, 5],
+  'apps/web/tests/level-06-modules.test.tsx': [5, 6],
+  'apps/web/tests/level-07-modules.test.tsx': [6, 7],
+  'apps/web/tests/level-08-modules.test.tsx': [7, 8],
+  'apps/web/tests/level-09-by-hand.test.tsx': [8, 9],
+  'apps/web/tests/level-10-modules.test.tsx': [9, 10],
+  'apps/web/tests/level-09-page.test.tsx': [9],
+  'apps/web/tests/module-misplaced-card.test.tsx': [3, 5],
+  'apps/web/tests/module-guide-interrupted.test.tsx': [3, 5],
+  'apps/web/tests/level-06-trials.test.tsx': [6]
 };
 
 const isCode = (file: string) => /\.[cm]?[jt]sx?$/.test(file);
