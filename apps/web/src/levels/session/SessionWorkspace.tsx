@@ -921,9 +921,9 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const lit = !!guideStep && litStep === guideStep.id;
   const cardName = (nodeId: string, kind: string) => { const given = canvasView?.state.displayNames[nodeId], same = draft.solution.agents[0]!.flow.nodes.filter(node => node.kind === kind); return given || `${componentTitle(kind)}${same.length > 1 ? ` ${same.findIndex(node => node.id === nodeId) + 1}` : ''}`; };
   const toCanvas = () => { setInspected(undefined); setTab('kernel'); };
-  // 模块只接了一头的口也算空着：点名字，差里面的进到里面，差外面的回到外面。卡在模块里，画布直接进去、停在那张。
-  const halves = (gap?.halves ?? []).map(({ module, port, missing, text }) => ({ id: `${moduleCardId(module)}:${port}:${missing}`, name: MODULES[module].name, ports: text.replace(`“${MODULES[module].name}”的`, ''), layer: missing === 'inside' ? module : null }));
-  const stuck = gap && { loose: [...gap.loose.map(item => ({ id: item.nodeId, name: cardName(item.nodeId, item.kind), ports: item.ports.map((port, index) => `${item.sides ? `${item.sides[index]}的` : ''}${portName(item.kind, port)}`).join('、') })), ...halves.map(({ id, name, ports }) => ({ id, name, ports }))], missing: gap.missing.map(componentTitle), next: gap.next !== null, lit, light: () => { toCanvas(); setLitStep(lit ? null : guideStep!.id); }, locate: (id: string) => { toCanvas(); const half = halves.find(item => item.id === id); if (half) setCanvasAsk({ run: canvas => goToLayer(canvas, half.layer) }); else setLocation({ nodeId: id }); } };
+  // 模块只接了一头的口也算空着：点名字，差里面的进到里面，差外面的回到外面、停在模块上。卡在模块里，画布直接进去、停在那张。
+  const halves = (gap?.halves ?? []).map(({ module, port, missing, text }) => ({ id: `${moduleCardId(module)}:${port}:${missing}`, name: MODULES[module].name, ports: text.replace(`“${MODULES[module].name}”的`, ''), module, missing }));
+  const stuck = gap && { loose: [...gap.loose.map(item => ({ id: item.nodeId, name: cardName(item.nodeId, item.kind), ports: item.ports.map((port, index) => `${item.sides ? `${item.sides[index]}的` : ''}${portName(item.kind, port)}`).join('、') })), ...halves.map(({ id, name, ports }) => ({ id, name, ports }))], missing: gap.missing.map(componentTitle), next: gap.next !== null, lit, light: () => { toCanvas(); setLitStep(lit ? null : guideStep!.id); }, locate: (id: string) => { toCanvas(); const half = halves.find(item => item.id === id); if (half?.missing === 'inside') setCanvasAsk({ run: canvas => goToLayer(canvas, half.module) }); else setLocation({ nodeId: half ? moduleCardId(half.module) : id }); } };
   const shownRun = observation && run && observation.trace.runId === run.connection.runId && sameConfiguration ? observation : undefined;
   const runtime = useMemo(() => !wiringPage || !shownRun || !run || !compilation?.ok ? undefined : sessionRuntime(exactSolution(draft), compilation.sourceMap.entries, {
     scope: { workspaceId: state.workspaceId, documentId: props.level.id, sessionId: run.connection.agentSessionId, methodId: run.connection.configurationFingerprint }, runId: shownRun.trace.runId, status: shownRun.report?.status ?? 'running', diagnostics: shownRun.report?.diagnostics ?? [], source: shownRun.source ?? 'live',
@@ -951,9 +951,13 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   // ---- 模块：画布装好了，把该点的地方圈出来；要它收、进、出的，这时候再做。离开接线页，就算回到了外面。 ----
   const drawing = onCanvas && !inspected;
   useEffect(() => { if (!drawing) { setInside(null); return; } if (!canvasAsk) return; setCanvasAsk(null); canvasAsk.run(canvasRef.current); }, [drawing, canvasAsk]);
+  // “停在哪张卡”只管这一次：交给画布了就忘掉。不然每次回到接线页都会再跳过去，卡在模块里的，就每次都进到模块里。（子组件的 effect 先跑，这时候它已经拿到了。）
+  useEffect(() => { if (drawing && location) setLocation(undefined); }, [drawing, location]);
   const callable = drawing && !tutorialBlocked && !state.activeSession && !working, layerCall: LayerSpot | null = callable && !lit ? layerSpot(moduleStep ? moduleLayer(moduleStep, sight) : gapLayer(gap, inside), inside, drawn, sight.groups) : null;
   const collecting = callable && !layerCall ? moduleStep : undefined, picked = canvasView?.state.selectedNodeIds ?? [];
-  const moduleProps = { canvas: canvasRef, onModuleChange: setInside, spotlight: layerCall ? [layerCall] : collectSpots(collecting, drawn, picked), moduleHint: collectHint(collecting, drawn, picked) };
+  const spots = layerCall ? [layerCall] : collectSpots(collecting, drawn, picked), collectSign = collectHint(collecting, drawn, picked);
+  // 内容没变就给同一份：每次都换新的，整张画布跟着重画。
+  const spotlight = useMemo(() => spots, [JSON.stringify(spots)]), moduleHint = useMemo(() => collectSign, [collectSign?.label]);
 
   // ---- 会话页（session-page-spec.md）：名单、对话、右边一栏。 ----
   const chatRules = useMemo(() => ({ ...page.chat ?? noRules, toolCalls }), [page, toolCalls]), { name: herName } = useEmployee(false);
@@ -1060,7 +1064,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     </div>}
     {onCanvas && wiringPage && (inspected ? <section className="session-inspected"><header style={{ paddingRight: railInset }}><strong>这是那次用的方案{dev && ` · ${inspected.runId}`}</strong><button disabled={locked} onClick={restoreInspected}>改回这个方案</button><button onClick={() => setInspected(undefined)}>回到现在的</button></header>
       <div><SessionWiringView documentKey={`inspected:${inspected.runId}`} level={page.number} solution={inspected.configuration.solution} wiring={wiringPage} positions={draft.editorState} definitions={definitions} inset={railInset} windowTokens={windowTokens} {...(inspected.runtime ? { runtime: inspected.runtime } : {})} {...(inspected.at ? { at: inspected.at } : {})} /></div></section>
-      : <SessionWiring {...moduleProps} documentKey={`${state.workspaceId}:${props.level.id}`} level={page.number} wiring={wiringPage} solution={exactSolution(draft)} fieldValues={values} view={canvasView!} definitions={definitions} shelfRound={shelfRound} note={shelfNote} fresh={waiting ? [] : guideTask?.opens ?? []}
+      : <SessionWiring canvas={canvasRef} onModuleChange={setInside} spotlight={spotlight} moduleHint={moduleHint} documentKey={canvasKey} level={page.number} wiring={wiringPage} solution={exactSolution(draft)} fieldValues={values} view={canvasView!} definitions={definitions} shelfRound={shelfRound} note={shelfNote} fresh={waiting ? [] : guideTask?.opens ?? []}
         locked={!state.canEdit || tutorialBlocked} suspended={props.interactionSuspended ?? false} decoration={decoration} problems={faults} windowTokens={windowTokens} runtime={runtime} failure={failure ? `${failure.reason}${failure.next}` : null} flashKinds={intros.flash} onFlashed={intros.flashed}
         hint={lit ? gap?.next ?? null : null} location={location} request={wiringRequest} onRequestDone={refused => { setWiringRequest(null); if (refused) setMessage('现在的接法差得太多，这一步没法替您接。请照提示自己接。'); }} inset={railInset} {...(dev ? { toolbarEnd: <button type="button" onClick={() => setCodeOpen(true)}>代码</button> } : {})} onConfigureModel={setModelNode}
         onConfigure={(nodeId, config) => save(d => { const node = exactSolution(d).agents[0]!.flow.nodes.find(item => item.id === nodeId); if (node) node.config = config; })}

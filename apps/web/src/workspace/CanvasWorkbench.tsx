@@ -174,6 +174,8 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
   const [feedback, setFeedback] = useState<CurrentFeedback | null>(null);
   const [location, setLocation] = useState<CanvasLocation>();
   const [generation, setGeneration] = useState(0);
+  /** 换了一份方案，画布从头开始。上次叫它停在哪张卡，跟着忘掉：不然画布一重开，又跳进那张卡在的模块里。 */
+  const renew = () => { setLocation(undefined); setGeneration(n => n + 1); };
   const revision = useRef(0);
   const saveVersion = useRef(0);
   const latestDocuments = useRef(new Map<string, CanvasLearningDraft>());
@@ -198,7 +200,7 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
       if (previous && ref.current === next && saveVersion.current === savingVersion) {
         // A failed atomic document write restores values, policy and metadata together.
         ref.current = previous; setDraft(previous); latestDocuments.current.set(`${workspace}/${level}`, previous);
-        revision.current++; setCompilation(undefined); setGeneration(n => n + 1);
+        revision.current++; setCompilation(undefined); renew();
         try { await props.store.save(workspace, level, previous); setSaving('已恢复原配置'); }
         catch { setSaving('恢复保存失败 · 请勿关闭'); }
       } else setSaving('保存失败 · 请勿关闭');
@@ -273,7 +275,7 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
       const aligned = alignTaskPosition(value, level, loadedCatalog.taskSet);
       if (aligned !== value) { value = aligned; await props.store.save(workspace.workspaceId, level, value); if (disposed) return; }
       latestDocuments.current.set(`${workspace.workspaceId}/${level}`, value);
-      ref.current = value; setDraft(value); setDraftLevel(level); setGeneration(n => n + 1);
+      ref.current = value; setDraft(value); setDraftLevel(level); renew();
       setNotice(workspace.origin === 'test' ? '这是测试环境：模型和网页由本地替身回答，成绩不算数。' : '先双击 LLM Call 连接模型，再点运行。');
     })().catch(error => { if (!disposed) setNotice(safeError(error)); });
     return () => { disposed = true; revision.current++; };
@@ -480,10 +482,10 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
     props.onTutorialTransaction?.(true);
     try {
     const restored = { graph: saved.method.canonicalSolution, editorState: saved.editorState, budgetPolicy: canvasPolicyForLimits(props.levelId, saved.method.limits), maxModelCalls: saved.method.limits.maxModelCalls };
-    setCompilation(undefined); setProgress(undefined); setDiagnostics([]); const savedDraft = await persist(budgetChoice({ ...ref.current!, ...restored, connectionSelections, tool: restoredTool(restored, ref.current!.tool) }, `${workspaceRef.current}/${levelRef.current}`)); revision.current++; setGeneration(n => n + 1); if (savedDraft) setNotice('已恢复最后全部通过的方法、原预算和布局。');
+    setCompilation(undefined); setProgress(undefined); setDiagnostics([]); const savedDraft = await persist(budgetChoice({ ...ref.current!, ...restored, connectionSelections, tool: restoredTool(restored, ref.current!.tool) }, `${workspaceRef.current}/${levelRef.current}`)); revision.current++; renew(); if (savedDraft) setNotice('已恢复最后全部通过的方法、原预算和布局。');
     } finally { props.onTutorialTransaction?.(false); }
   });
-  const uncarry = () => act(async () => { setCompilation(undefined); setProgress(undefined); setDiagnostics([]); revision.current++; await persist(alignTaskPosition(undoCarry(ref.current!), props.levelId, catalog!.taskSet)); setGeneration(n => n + 1); });
+  const uncarry = () => act(async () => { setCompilation(undefined); setProgress(undefined); setDiagnostics([]); revision.current++; await persist(alignTaskPosition(undoCarry(ref.current!), props.levelId, catalog!.taskSet)); renew(); });
   const detailKey = `${key}:${generation}`;
   const commitConfiguration = async (commit: ConfigurationCommitRequest, guard?: { controller: CanvasConnectionController; snapshot: Readonly<ConnectionSnapshot> }) => {
     if (connectionSavingRef.current) return { ok: false as const, message: '配置正在保存，请稍候。' };
