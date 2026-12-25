@@ -133,6 +133,10 @@ it('双击进去：只看得到里面那几张和输入块、输出块；左上�
   page.back(); expect(page.one('.canvas-module-bar')).toBeNull(); expect(page.all('.canvas-module-card')).toHaveLength(2); expect(page.notice()).toBe('回到上一层了。');
   expect(page.graph()).toEqual(before); expect(page.groups().find(group => group.module === 'tools')).toMatchObject({ collapsed: true, opened: true }); expect((asked as HTMLButtonElement).disabled).toBe(true);
 });
+it('不用鼠标也进得去：焦点在模块卡上，按 Enter 或者空格', () => {
+  const page = show(gathered(four()));
+  for (const key of ['Enter', ' ']) { fireEvent.keyDown(page.node('module-tools')!, { key }); expect(page.one('.canvas-module-path')!.textContent).toBe('第四关›工具执行'); page.back(); }
+});
 it('选中几样，点“收成模块”：认出是哪一个，变成带颜色的卡，方案一根线不变；拆得开、撤得掉；选少了、选多了说清差什么', () => {
   const page = show(documentOf(four())), before = page.graph(), collect = () => page.press('收成模块'), use = kindOf(before, 'tools.execute'), got = before.edges.find(edge => edge.from.nodeId === use && edge.to.port === 'content')!.to.nodeId;
   page.pick(use); collect(); expect(page.groups()).toEqual([]); expect(page.notice()).toBe('按住 Shift 选中做同一件事的几样，再点“收成模块”。');

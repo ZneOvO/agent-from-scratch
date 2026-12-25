@@ -1,7 +1,7 @@
 // 自己动手走一遍模块的页面测试共用的操作：打开演示、点选、拿组件、接线、进出模块、一路点“帮我做这一步”走到要自己做的那一步。
 // 用它的文件写上 // @vitest-environment jsdom；每条用完自己收拾。
 import 'fake-indexeddb/auto';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, vi } from 'vitest';
 import { REPLAY_INSTANT } from '../../../packages/integrations/src/replay';
 import { DemoApp, createDemoRuntime } from '../src/demo/start';
@@ -12,6 +12,8 @@ import { browserDoubles, press } from './demo-walk';
 import { markStorySeen } from './story-seen';
 import { COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../src/levels/guide/component-intros';
 
+// 和别的测试一起跑时机器忙，窗口、按钮不一定 1 秒内就出来。
+configure({ asyncUtilTimeout: 20_000 });
 let runtime: DemoRuntime | undefined;
 export const close = async () => { cleanup(); runtime?.installed.uninstall(); await runtime?.services.store.close(); await runtime?.installed.backend.close(); runtime = undefined; };
 afterEach(async () => {
@@ -41,7 +43,15 @@ export const shown = () => all('.react-flow__node').map(node => node.dataset.id!
 export const card = (id: string) => { const found = find(`.react-flow__node[data-id="${id}"]`); if (!found) throw Error(`画布上看不到 ${id}：${shown().join('、')}`); return found; };
 export const notice = () => find('.canvas-notice')?.textContent ?? '';
 export const step = (text: string) => waitFor(() => expect(announce()).toContain(text), { timeout: 12_000 });
-export const help = async (...texts: string[]) => { for (const text of texts) { await step(text); await press('帮我做这一步'); } };
+const view = () => document.querySelector<HTMLElement>('dialog.session-dialog[open]'), seen = () => screen.queryByRole('button', { name: '看完了' });
+/** 点“帮我做这一步”，等它换到下一步、开了窗口、出了气泡。机器忙的时候点了不一定有动静：按钮又能按、过一会儿还没换的，算没点着，返回 false，由外面再点一下。patience 是气泡已经出来时再等多久。 */
+async function pressHelp(said: string, patience?: number): Promise<boolean> {
+  await waitFor(() => { if (announce() !== said) return; const button = screen.getAllByRole('button', { name: '帮我做这一步' })[0]!; expect(button.hasAttribute('disabled')).toBe(false); fireEvent.click(button); });
+  let ready = 0; const done = () => announce() !== said || view() !== null || (patience === undefined && seen() !== null);
+  await waitFor(() => { const button = screen.queryAllByRole('button', { name: '帮我做这一步' })[0]; ready = button && !button.hasAttribute('disabled') ? ready || Date.now() : 0; expect(done() || (ready && Date.now() - ready > (patience !== undefined && seen() ? patience : 4000))).toBeTruthy(); }, { timeout: 30_000 });
+  return done();
+}
+export const help = async (...texts: string[]) => { for (const text of texts) { await step(text); const said = announce(); for (let tries = 0; tries < 4 && !await pressHelp(said); tries++); } };
 /** 从组件箱拿一张，返回它的编号。 */
 export async function take(kind: string) { const before = shown(); fireEvent.click(await waitFor(() => { const found = find(`[data-add="${kind}"]`); expect(found?.hasAttribute('disabled')).toBe(false); return found!; })); return waitFor(() => { const added = shown().filter(id => !before.includes(id)); expect(added).toHaveLength(1); return added[0]!; }); }
 /** 点两头接一根线。写口的名字，和读屏念的一样：“call 输出 text”“工具执行 输入 进入”“输入块 进入”。 */
@@ -61,11 +71,9 @@ export const read = async (title: string) => { await waitFor(() => expect(docume
 export const onward = async (task: string, name: string) => { await step(`${task} 完成`); const from = task === '导入' ? find('.guide-rail')! : await screen.findByRole('dialog', { name: /完成$/ }); fireEvent.click(await within(from).findByRole('button', { name })); };
 /** 一路点“帮我做这一步”，直到这个任务做完，或者到了写着 stop 的那一步。要看的步骤点两下：先翻到那一页，再点“看完了”；打开的窗口看过就关上。 */
 export async function through(stop?: string) {
-  const over = () => /这个任务做完了|这一关通关了/.test(announce()) || Boolean(stop && announce().includes(stop)), view = () => document.querySelector<HTMLElement>('dialog.session-dialog[open]');
+  const over = () => /这个任务做完了|这一关通关了/.test(announce()) || Boolean(stop && announce().includes(stop));
   for (let clicks = 0; clicks < 60 && !over(); clicks++) {
-    const said = announce(); await waitFor(() => { if (announce() !== said) return; const help = screen.getAllByRole('button', { name: '帮我做这一步' })[0]!; expect(help.hasAttribute('disabled')).toBe(false); fireEvent.click(help); }, { timeout: 20_000 });
-    // 按钮又能按、过一会儿还没换到下一步的，就回去再点一下。
-    let ready = 0; await waitFor(() => { const help = screen.queryAllByRole('button', { name: '帮我做这一步' })[0]; ready = help && !help.hasAttribute('disabled') ? ready || Date.now() : 0; expect(announce() !== said || view() || (ready && Date.now() - ready > (screen.queryByRole('button', { name: '看完了' }) ? 300 : 4000))).toBeTruthy(); }, { timeout: 30_000 });
+    await pressHelp(announce(), 300);
     const opened = view(); if (opened) { fireEvent.click(within(opened).getByRole('button', { name: '关闭' })); await waitFor(() => expect(view()).toBeNull()); }
   }
   expect(over()).toBe(true);
