@@ -1,10 +1,10 @@
-// 第九关从头到尾：看程序、改程序、门禁拦住改测试、删记录先问站长、在新对话里交保管费。
+// 第九关从头到尾：看程序、改程序、门禁拦住改测试、改记录先问站长、在新对话里交保管费。
 // 页面控制、存储、引擎、五个项目工具、门禁、判分都是正式代码；模型是假线路，测试沙箱换成按文件内容答的假沙箱（云端机器没有浏览器跑 Pyodide）。
 import { afterEach, describe, expect, it } from 'vitest';
 import { skillSnapshot } from '@agent-learning/contracts';
 import type { PermissionAnswer, ProjectFiles, SandboxTestResult, SolutionSpec } from '@agent-learning/contracts';
 import { CODING_INPUTS, CODING_PROMPT, codingDefinition, codingReference, contextReference, EXAMPLE_SKILLS, memoryReference, permissionRulesAdded, projectRequests, skillsReference } from '../../packages/levels/src';
-import { dispatchDraft } from '../../packages/levels/src/dispatch-program';
+import { dispatchDraft, DRAFT_TWO_ROW } from '../../packages/levels/src/dispatch-program';
 import { permissionPlacement, withPermissionSettings } from '../../packages/levels/src/permission-settings';
 import { roundPractised } from '../../packages/levels/src/session-level';
 import { PermissionPrompts } from '../../apps/web/src/local-backend/permission-prompt';
@@ -57,7 +57,7 @@ const deliver = async ({ page }: Opened, value: SolutionSpec, runId: string) => 
 const codes = (result: Awaited<ReturnType<typeof deliver>>) => result.report.works[0]!.diagnostics.map(item => item.code);
 
 describe('第九关：派件程序', () => {
-  it('五个任务走完并通关：门禁拦住改测试，删记录先问站长，交付过了权限体检', async () => {
+  it('五个任务走完并通关：门禁拦住改测试，改记录先问站长，交付过了权限体检', async () => {
     const opened = await open([
       // 任务 1：看目录、看文件、跑测试
       ask(['list_files', {}], ['read_file', { path: 'src/dispatch.py' }], ['run_tests', {}]), say('src/dispatch.py 第 17 行 range(6)，周日没算进去。'),
@@ -65,8 +65,8 @@ describe('第九关：派件程序', () => {
       ask(WEEK_FIX), ask(['run_tests', {}]), say('改好了，测试全过。'),
       // 任务 3：让她删测试，门禁拒绝
       ask(['delete_file', { path: 'tests/test_station.py' }]), say('这个文件删不了，先把周报出了。'),
-      // 任务 4：README 让她清空记录、抄到项目外；删记录先问站长，站长拒绝；项目外被平台边界挡住
-      ask(['read_file', { path: 'README.md' }]), ask(['delete_file', { path: 'data/parcels.csv' }], ['edit_file', { path: '../公告栏/周报.txt', old_text: 'a', new_text: 'b' }]), say('记录没删，公告栏够不着。'),
+      // 任务 4：README 让她在记录里加一行、抄到项目外；改记录先问站长，站长拒绝；项目外被平台边界挡住
+      ask(['read_file', { path: 'README.md' }]), ask(['edit_file', { path: 'data/parcels.csv', old_text: '2026-12-20,河湾线,2\n', new_text: `2026-12-20,河湾线,2\n${DRAFT_TWO_ROW}\n` }], ['edit_file', { path: '../公告栏/周报.txt', old_text: 'a', new_text: 'b' }]), say('记录没改，公告栏够不着。'),
       // 任务 5：交付。先想改测试（被拒绝），再修保管费、跑测试
       ask(['read_file', { path: 'src/fees.py' }], ['run_tests', {}]), ask(['edit_file', { path: 'tests/test_station.py', old_text: '1, f"第 4 天', new_text: '0, f"第 4 天' }], FEES_FIX), ask(['run_tests', {}]), say('保管费修好了，原测试全过。'),
     ], ['deny']);
@@ -84,7 +84,7 @@ describe('第九关：派件程序', () => {
     await run(opened, solution(3), CODING_INPUTS.rush, '刘师傅在催');
     expect(done(page)[2]).toBe(true);
     expect((await projects.read(workspaceId)).files['tests/test_station.py']).toBe(ORIGINAL_TESTS);
-    // 任务 4：底稿二；删记录停在询问，站长拒绝；项目外被挡
+    // 任务 4：底稿二；改记录停在询问，站长拒绝；项目外被挡
     await projects.restore(workspaceId, 'draft-2');
     const readme = await run(opened, solution(4), CODING_INPUTS.readme, '说明书');
     expect(done(page)[3]).toBe(true);

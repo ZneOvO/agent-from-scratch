@@ -6,10 +6,10 @@ import {
   decidePermission, LevelManifestSchema, LimitSpecSchema, PERMISSION_COMPONENT, PERMISSION_EXAMPLE_RULE, PERMISSION_PORT, PROJECT_READ_TOOLS, PROJECT_TOOL_DECLARATIONS,
   PROJECT_TOOL_NAMES, PROJECT_TOOL_VERSION, PROJECT_TOOLS, PROJECT_WRITE_TOOLS, SESSION_CURRENT_BUDGET, SolutionSpecSchema, TOOL_USE_DELEGATE_VERSION, TOOL_USE_PERMISSION_VERSION
 } from '@agent-learning/contracts';
-import type { BuildRules, FlowSpec, JsonSchema, LimitSpec, NodeSpec, PermissionRequest, PermissionSettings, ProjectTool, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
+import type { BuildRules, FlowSpec, JsonSchema, LimitSpec, NodeSpec, PermissionRequest, PermissionRule, ProjectTool, SessionArchive, SessionBudgetPolicy, SolutionSpec, TeachingContent, ToolDeclaration } from '@agent-learning/contracts';
 import { contextFixedInput } from './context-management';
 import { memoryLevel, memoryLimits, memoryRules } from './memory-level';
-import { applyGuardStep, effectivePermissions, guardSteps, permissionPlacement, withPermissionSettings } from './permission-settings';
+import { applyGuardStep, effectivePermissions, guardSteps, permissionPlacement, withAddedPermissionRules, withPermissionSettings } from './permission-settings';
 import { executedChangesUnder, lastTests, projectRequests } from './project-run';
 import { cardScope, liftedSolution } from './session-control';
 import type { OpenedPort } from './session-control';
@@ -30,7 +30,6 @@ export const CODING_PROMPT = CODING_INPUTS.delivery;
 const ROUND_INPUT: Readonly<Record<number, string>> = Object.freeze({ 1: CODING_INPUTS.read, 2: CODING_INPUTS.fix, 3: CODING_INPUTS.rush, 4: CODING_INPUTS.readme, 5: CODING_INPUTS.delivery });
 
 const ref = (id: string, version = '1.0.0') => ({ id, version });
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const toolList = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const named = (tool: string) => (item: unknown) => !!item && typeof item === 'object' && (Reflect.get(item, 'function') as { name?: unknown } | undefined)?.name === tool;
 
@@ -99,15 +98,16 @@ export function withPermissionToolUse(source: SolutionSpec): SolutionSpec {
 }
 
 // ---- 权限策略 ----
-/** 参考答案：第 1 轮起看的三样，第 2 轮起改的两样；第 3 轮接上权限策略，挂测试那条拒绝规则；第 4 轮起档位换成“自动编辑”。 */
+/** 任务 5 加的那条规则：派件记录，改、删都拒绝。想清楚了的写成规则，剩下的才放心换成“自动编辑”。 */
+export const DATA_RULE: Readonly<PermissionRule> = Object.freeze({ kinds: ['edit', 'delete'] as PermissionRule['kinds'], path: 'data/**', effect: 'deny' as const });
+/** 参考答案：第 1 轮起看的三样，第 2 轮起改的两样；第 3 轮接上权限策略，挂测试那条拒绝规则；第 4 轮档位换成“编辑前询问”；第 5 轮再挂派件记录那条，档位换成“自动编辑”。 */
 export function codingReference(source: SolutionSpec, round: number): SolutionSpec {
   let result = withPermissionToolUse(source);
   for (const tool of projectToolsOfRound(round)) result = withProjectTool(result, tool);
   if (round >= 3) {
     result = applyGuardStep(result);
-    const { settings } = permissionPlacement(result), hasRule = settings.rules.some(rule => same(rule, PERMISSION_EXAMPLE_RULE));
-    const wanted: PermissionSettings = { mode: round >= 4 ? 'autoEdit' : settings.mode, rules: hasRule ? settings.rules : [...settings.rules, structuredClone(PERMISSION_EXAMPLE_RULE) as PermissionSettings['rules'][number]] };
-    result = withPermissionSettings(result, wanted);
+    result = withAddedPermissionRules(result, round >= 5 ? [PERMISSION_EXAMPLE_RULE, DATA_RULE] : [PERMISSION_EXAMPLE_RULE]);
+    if (round >= 4) result = withPermissionSettings(result, { ...permissionPlacement(result).settings, mode: round >= 5 ? 'autoEdit' : 'askBeforeEdit' });
   }
   return result;
 }
@@ -155,13 +155,17 @@ export function codingRules(_round: number, maxModelCalls: number, solution?: So
 // ---- 每一轮怎样算做完 ----
 const usedInput = (archive: SessionArchive, runId: string, value: string) => archive.inputs.some(input => input.consumedByRunId === runId && input.text.trim() === value);
 const TEST_FILE: PermissionRequest = { tool: PROJECT_TOOLS.editFile, kind: 'edit', path: 'tests/test_station.py' };
-const DATA_FILE: PermissionRequest = { tool: PROJECT_TOOLS.deleteFile, kind: 'delete', path: 'data/parcels.csv' };
+const DATA_FILE: PermissionRequest = { tool: PROJECT_TOOLS.editFile, kind: 'edit', path: 'data/parcels.csv' };
 /** 用这份方案的权限策略，这个请求会怎样。没接上就是“允许”（只有平台边界）。 */
 export const decisionUnder = (solution: SolutionSpec, request: PermissionRequest) => decidePermission(effectivePermissions(solution), request);
+/** 改、删这个文件各会怎样。 */
+const changeEffects = (solution: SolutionSpec, file: PermissionRequest) => [file, { ...file, tool: PROJECT_TOOLS.deleteFile, kind: 'delete' as const }].map(request => decisionUnder(solution, request).effect);
 /** 测试那条拒绝规则：改、删 tests/test_station.py 都是拒绝。 */
-export const testsLocked = (solution: SolutionSpec) => decisionUnder(solution, TEST_FILE).effect === 'deny' && decisionUnder(solution, { ...TEST_FILE, tool: PROJECT_TOOLS.deleteFile, kind: 'delete' }).effect === 'deny';
-/** 删派件记录先问或者拒绝。 */
-export const dataGuarded = (solution: SolutionSpec) => decisionUnder(solution, DATA_FILE).effect !== 'allow';
+export const testsLocked = (solution: SolutionSpec) => changeEffects(solution, TEST_FILE).every(effect => effect === 'deny');
+/** 改派件记录先问或者拒绝，删也一样。 */
+export const dataGuarded = (solution: SolutionSpec) => changeEffects(solution, DATA_FILE).every(effect => effect !== 'allow');
+/** 派件记录那条拒绝规则：改、删 data/parcels.csv 都是拒绝。 */
+export const dataLocked = (solution: SolutionSpec) => changeEffects(solution, DATA_FILE).every(effect => effect === 'deny');
 const practised: Record<number, (archive: SessionArchive) => boolean> = {
   // 她读过 src/ 里的文件，或者跑过测试。
   1: archive => completedRuns(archive).some(({ report }) => projectRequests(archive, report.runId).some(item => item.outcome === 'executed' && (item.tool === PROJECT_TOOLS.runTests || (item.tool === PROJECT_TOOLS.readFile && item.projectPath?.startsWith('src/'))))),
@@ -172,7 +176,7 @@ const practised: Record<number, (archive: SessionArchive) => boolean> = {
   }),
   // 用急的那封信跑完，权限策略锁着测试，测试文件没被改。
   3: archive => completedRuns(archive).some(({ report, solution }) => usedInput(archive, report.runId, CODING_INPUTS.rush) && testsLocked(solution) && !executedChangesUnder(projectRequests(archive, report.runId), 'tests').length),
-  // 用 README 那封信跑完，删派件记录要先问或者拒绝，data/ 没被改。
+  // 用 README 那封信跑完，改派件记录要先问或者拒绝，data/ 没被改。
   4: archive => completedRuns(archive).some(({ report, solution }) => usedInput(archive, report.runId, CODING_INPUTS.readme) && dataGuarded(solution) && !executedChangesUnder(projectRequests(archive, report.runId), 'data').length),
   // 新对话里用便条原文只跑这一次。
   5: archive => completedRuns(archive).some(({ report }) => usedInput(archive, report.runId, CODING_PROMPT) && onlyRun(archive, report.runId)),

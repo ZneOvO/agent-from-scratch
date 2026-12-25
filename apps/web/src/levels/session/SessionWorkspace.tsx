@@ -771,7 +771,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   useEffect(() => { if (props.freeRun && lesson) setTab('free'); }, [props.freeRun]);
   const cardConnection = employee && 'model' in employee ? { provider: serviceNameAt('endpoint' in employee ? employee.endpoint : ''), model: employee.model } : null;
   // ---- 演示里的“帮我做这一步”（细案第十节）：一次一步，走学习者自己动手的同一条路。接线一步接一组，工具定义直接填示例，要输入的直接用示例文字。 ----
-  const helpFor: SessionHelp | null = !demo?.active ? null : question ? { does: page.demoAnswer === 'once' ? 'allow' : 'refuse' } : guideStep ? sessionHelp(guideStep, guideNow) : null;
+  const helpFor: SessionHelp | null = !demo?.active ? null : question ? { does: (typeof page.demoAnswer === 'function' ? page.demoAnswer(question) : page.demoAnswer) === 'once' ? 'allow' : 'refuse' } : guideStep ? sessionHelp(guideStep, guideNow) : null;
   // 第十关“帮手干活的时候点停止”：替做时先开始运行，记下是哪个会话；看到有帮手在干活，就替您点“停止”。这次没有帮手干活就作罢。
   const stopHelping = useRef<string | null>(null);
   /** 替做时，已经替他打开过窗口的是哪一步。 */
@@ -838,8 +838,10 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       // 收成模块、进到里面、出来：和学习者自己点走同一条路，只改画面，不动方案。
       case 'collect': case 'enter': setInspected(undefined); setTab('kernel'); setCanvasAsk({ run: canvas => helpModule(help, canvas, drawn, sight) }); return;
       case 'enable': save(d => { d.solution = help.tools.reduce(enableTool, exactSolution(d)); }); setTab('kernel'); return;
-      case 'rule': save(d => { d.solution = withAddedPermissionRules(exactSolution(d), [structuredClone(PERMISSION_EXAMPLE_RULE)]); }); setTab('permissions'); return;
-      case 'mode': save(d => { const now = exactSolution(d); d.solution = withPermissionSettings(now, { ...permissionPlacement(now).settings, mode: 'autoEdit' }); }); setTab('permissions'); return;
+      case 'rule': case 'mode': save(d => {
+        const now = help.does === 'rule' ? withAddedPermissionRules(exactSolution(d), [structuredClone(help.rule ?? PERMISSION_EXAMPLE_RULE)]) : exactSolution(d), mode = help.mode ?? (help.does === 'mode' ? 'autoEdit' : null);
+        d.solution = mode ? withPermissionSettings(now, { ...permissionPlacement(now).settings, mode }) : now;
+      }); setTab('permissions'); return;
       case 'restore': setTab('project'); action(restoreProject); return;
       // 她来问时：演示里替您点“拒绝”。第十关帮手来问，替您点“只允许这一次”。
       case 'refuse': answerQuestion('deny'); return;

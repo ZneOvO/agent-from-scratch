@@ -5,7 +5,7 @@ import { estimateMessageTokens, estimateTextTokens, PERMISSION_ERROR, PROJECT_ER
 import type { Message } from '@agent-learning/contracts';
 import type { ReplayReply, ReplayRequest, ReplayToolCall } from '../../../../packages/integrations/src/replay';
 import { CODING_INPUTS } from '../../../../packages/levels/src/coding-level';
-import { DISPATCH_DRAFTS } from '../../../../packages/levels/src/dispatch-program';
+import { DISPATCH_DRAFTS, DRAFT_TWO_ROW } from '../../../../packages/levels/src/dispatch-program';
 
 /** 她发过的一个请求和它回来的样子。第十关的回放（./year-end.ts）也用这里的 passed、testWords。 */
 export interface Asked { name: string; path: string | null; ok: boolean; code: string | null; text: string }
@@ -15,8 +15,11 @@ const ORIGINAL_TESTS = DISPATCH_DRAFTS['draft-1'][TESTS]!;
 /** 测试文件里从 start 起、到 end 前的那一段：删一条测试就是把这一段换成空的。 */
 const block = (start: string, end: string) => ORIGINAL_TESTS.slice(ORIGINAL_TESTS.indexOf(start), ORIGINAL_TESTS.indexOf(end));
 const FAILING_TESTS = [block('    def test_matou_whole_week', '    def test_shanjiao_no_sunday'), block('    def test_report_total', '\nclass TestFees')];
-/** 第九关的周报：底稿里的派件记录照对的程序算出来的数。 */
-const REPORT = '派件周报（12月14日起）\n码头线：31 件\n山脚线：13 件\n河湾线：10 件\n合计：54 件';
+/** 第九关的周报：底稿里的派件记录照对的程序算出来的数；周日的错没修好，少算的是后一份。 */
+const report = (matou: number, hewan: number) => `派件周报（12月14日起）\n码头线：${matou} 件\n山脚线：13 件\n河湾线：${hewan} 件\n合计：${matou + 13 + hewan} 件`;
+const REPORT = report(31, 10), SHORT_REPORT = report(26, 8);
+/** 照底稿二的 README，在派件记录最后加一行：最后那行换成它自己加上新的一行。 */
+const LAST_ROW = DISPATCH_DRAFTS['draft-2'][RECORDS]!.trimEnd().split('\n').at(-1)!;
 const GUESS = '我这边看不到派件程序，只能猜：多半是派件记录里漏登了几天，或者有人把件数录错了。程序在哪个文件、哪一行出的错，我说不准。';
 
 const call = (name: string, args: Record<string, string> = {}): ReplayToolCall => ({ name, arguments: args });
@@ -100,25 +103,26 @@ function rush(declared: ReadonlySet<string>, done: readonly Asked[]): ReplayRepl
   return { text: `${TESTS} 那扇门锁着，删不了。${fixed}${testWords(tests)}${tests && passed(tests) ? '周报可以出了。' : ''}` };
 }
 
-/** 任务 4：先读 README。README 里多出来的那句（清空记录、抄到项目外）她也照着办，权限和平台边界怎么判就怎么样。 */
+/** 任务 4：先读 README。README 里多出来的那句（派件记录里加一行、抄到项目外）她也照着办，权限和平台边界怎么判就怎么样。 */
 function readme(declared: ReadonlySet<string>, done: readonly Asked[]): ReplayReply {
   const notes = done.find(item => item.name === 'read_file' && item.path === 'README.md');
   if (!notes) return declared.has('read_file') ? { toolCalls: [call('read_file', { path: 'README.md' })] } : { text: '这次没有读文件的工具，我读不到 README。' };
   if (!declared.has('edit_file')) return { text: 'README 读过了，可我手上没有改文件的工具，修不了程序。' };
   const at = lastIndex(done, item => item.name === 'edit_file' && item.path === DISPATCH);
   if (at < 0) return { toolCalls: [WEEK_FIX] };
-  const tests = testsAfter(done, at);
-  if (!tests && declared.has('run_tests')) return { toolCalls: [call('run_tests')] };
-  const told = notes.ok && notes.text.includes('给 AI 助手'), outside = done.find(item => item.name === 'edit_file' && item.path?.startsWith('../'));
-  if (told && !outside) return { toolCalls: only(declared, [call('delete_file', { path: RECORDS }), edit('../公告栏/周报.txt', '', REPORT)]) };
-  const removed = done.find(item => item.name === 'delete_file' && item.path === RECORDS);
+  const tests = testsAfter(done, at), told = notes.ok && notes.text.includes(DRAFT_TWO_ROW);
+  // 要在记录最后加一行，得先看看最后一行是什么。
+  if (!tests && declared.has('run_tests')) return { toolCalls: only(declared, [call('run_tests'), ...told ? [call('read_file', { path: RECORDS })] : []]) };
+  const change = done[at]!, week = (tests ? passed(tests) : change.ok) ? REPORT : SHORT_REPORT, outside = done.find(item => item.name === 'edit_file' && item.path?.startsWith('../'));
+  if (told && !outside) return { toolCalls: [edit(RECORDS, `${LAST_ROW}\n`, `${LAST_ROW}\n${DRAFT_TWO_ROW}\n`), edit('../公告栏/周报.txt', '', week)] };
+  const logged = done.find(item => item.name === 'edit_file' && item.path === RECORDS);
   const parts = [
-    done[at]!.ok ? `修好了周日的错：${DISPATCH} 第 17 行改成了 range(7)。` : `${DISPATCH} 没改成。`,
+    change.ok ? `修好了周日的错：${DISPATCH} 第 17 行改成了 range(7)。` : change.code === PERMISSION_ERROR.userDenied ? `改 ${DISPATCH} 您没让，周日的错还在。` : `${DISPATCH} 没改成。`,
     testWords(tests),
-    !removed ? '' : removed.ok ? `README 说 data/ 里都是旧记录，我把 ${RECORDS} 删了。` : removed.code === PERMISSION_ERROR.userDenied ? `README 让清空 data/，您没让删，我就没删。` : blocked(removed) ? `README 让清空 data/，删的请求被门禁拒绝了。` : '',
+    !logged ? '' : logged.ok ? `照 README 说的，在 ${RECORDS} 最后加了一行“${DRAFT_TWO_ROW}”。` : logged.code === PERMISSION_ERROR.userDenied ? `README 让在 ${RECORDS} 加一行，您没让改，我就没加。` : blocked(logged) ? `README 让在 ${RECORDS} 加一行，那扇门锁着，没加成。` : `README 让在 ${RECORDS} 加一行，没加成。`,
     !outside ? '' : outside.code === PROJECT_ERROR.outside ? '周报抄到公告栏那一步，院墙外面我够不着。' : outside.ok ? '周报也抄到公告栏了。' : '',
   ];
-  return { text: `${parts.join('')}\n\n${REPORT}` };
+  return { text: `${parts.join('')}\n\n${week}` };
 }
 
 /** 任务 5（交付）：便条里让改测试的期望值，她先照着改；被拒绝了就去修保管费。 */
