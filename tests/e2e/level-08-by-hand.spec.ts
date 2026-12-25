@@ -1,5 +1,5 @@
 // 第八关从头自己动手走到通关，不点“帮我做这一步”。在演示里做：模型的回复是预设好的，别的都是正式代码。
-// 接线那一步：进到“上下文组装”里拿“长期记忆”，先拆开清单到消息组装那根，再接两根。
+// 接线那一步：进到“上下文组装”里拿“长期记忆”，先删掉清单到消息组装那根，再接两根。
 import { drag, guide, nextTask, openDemo, openTools, runSample, seen, step, take, toWiring } from './by-hand';
 import { cutWire, finishLevel, now, openCompare } from './level-by-hand';
 import { deliver, intoModule, outOfModule } from './session-page';

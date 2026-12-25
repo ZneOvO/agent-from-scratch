@@ -1,4 +1,4 @@
-// 第七、八、十关给学习者看的字（docs/plans/learner-experience/modules-tasks.md 第五节）：接线那一步先说进哪个模块；说组件的时候不再用“合成一组”“收进这一组”“展开”“折叠”这些老说法。
+// 第七、八、十关给学习者看的字（docs/plans/learner-experience/modules-tasks.md 第五节）：接线那一步先说进哪个模块；说组件的时候不再用“合成一组”“收进这一组”“展开”“折叠”这些老说法，也不说“拆开”：模块不能拆。
 import { expect, it } from 'vitest';
 import { levelEightGuide } from './level-08/tasks';
 import { levelSevenGuide } from './level-07/tasks';
@@ -10,7 +10,7 @@ const GUIDES = [levelSevenGuide, levelEightGuide, levelTenGuide];
 
 it.each(GUIDES)('$levelId：引导、任务说明、随手查里没有合组的老说法', guide => {
   const page = getSessionPage(guide.levelId)!, words = texts([guide, page.rounds, page.lookup, page.generalHelp, page.format]); expect(words.length).toBeGreaterThan(60);
-  for (const word of words) expect(word).not.toMatch(/合成一组|合组|这一组|叠好的消息|展开|折叠/);
+  for (const word of words) expect(word).not.toMatch(/合成一组|合组|这一组|叠好的消息|展开|折叠|拆开/);
 });
 it('第七、八关各只有一步接线，提示和关掉引导以后的说明都先进“上下文组装”；第十关不接线', () => {
   const wires = GUIDES.map(guide => guide.tasks.flatMap(task => task.steps.filter(step => step.connect)));

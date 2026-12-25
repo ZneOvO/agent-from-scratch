@@ -1,5 +1,5 @@
 // 第七关从头自己动手走到通关，不点“帮我做这一步”。在演示里做：模型的回复是预设好的，别的都是正式代码。
-// 接线那一步走最绕的一条：在外面拿了“Skill 清单”，照提示收进“上下文组装”，进到里面先拆开原来那根线，再接两根。外面一根线都不动。
+// 接线那一步走最绕的一条：在外面拿了“Skill 清单”，照提示收进“上下文组装”，进到里面先删掉原来那根线，再接两根。外面一根线都不动。
 import { drag, guide, nextTask, openDemo, openTools, runSample, seen, step, take, toWiring } from './by-hand';
 import { cutWire, finishLevel, now, openCompare } from './level-by-hand';
 import { deliver, intoModule, outOfModule } from './session-page';
@@ -7,7 +7,7 @@ import { button, expect, test } from './support';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 
-test('第七关从头自己动手走到通关：外面拿的收进“上下文组装”，拆开原来那根线，换成两根', async ({ page, model }) => {
+test('第七关从头自己动手走到通关：外面拿的收进“上下文组装”，删掉原来那根线，换成两根', async ({ page, model }) => {
   test.setTimeout(300_000);
   await openDemo(page, 'skills-resources'); await runSample(page, '糖糖的告示'); await seen(page, '她这次收到的全在这里'); await nextTask(page, '只念目录');
   for (let i = 0; i < 2; i++) await button(page, '加入可用列表').first().click(); await expect(now(page)).toContainText('进到“上下文组装”里，拿一张“Skill 清单”，放在系统提示和消息组装中间。');
