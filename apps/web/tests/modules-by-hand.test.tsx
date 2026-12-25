@@ -79,7 +79,7 @@ const task = async (title: string, first: string) => { await press(`下一个任
 it('从第四关的完成页进第五关：“工具执行”多出一个“原始响应”，保存会话在里面拿、在里面接；回信那几样收成“答复处理”', async () => {
   open('build-loop'); await throughFour(); await through();
   // 任务 2：第五关起“工具执行”多一个“原始响应”。保存会话进去拿，直接算这个模块的；里外各接各的，两头都接上才算接好。
-  await task('记进登记簿', '资料取回来，先记一笔'); expect(card('module-tools').textContent).toContain('原始响应');
+  await task('记进登记簿', '资料取回来，先记一笔'); await waitFor(() => expect(card('module-tools').textContent).toContain('原始响应'));
   const id = (kind: string) => shown().find(item => item.startsWith(kind))!, branch = id('branch-tools'), history = id('history-loop');
   enter('tools'); expect(bar()).toContain('第五关›工具执行'); const got = id('round-append'), save = await take('session.save');
   wire(`${got} 输出 next`, `${save} 输入 enter`); wire(`${save} 输出 next`, '输出块 再转一圈'); wire('tool 输出 results', `${save} 输入 results`); wire('输入块 原始响应', `${save} 输入 response`);
@@ -88,8 +88,8 @@ it('从第四关的完成页进第五关：“工具执行”多出一个“原�
   // 只接了一头的，翻到别的页再翻回来、刷新，都还在。
   const waits = async () => waitFor(() => expect(card('module-tools').textContent).toContain('“原始响应”外面还没接'), { timeout: 20_000 }), wiring = () => fireEvent.click(screen.getByRole('tab', { name: /^接线/ }));
   fireEvent.click(screen.getByRole('tab', { name: /^会话/ })); expect(find('.session-wiring .canvas-node')).toBeNull(); wiring(); await waits();
-  // 半截线不进方案，跟着画布的样子一起存：停手 0.4 秒才存（use-session-canvas.ts）。
-  await new Promise(resolve => setTimeout(resolve, 800)); await refresh(); await screen.findByRole('tab', { name: /^接线/ }, { timeout: 20_000 }); wiring(); await waits(); await step('资料取回来，先记一笔');
+  // 半截线不进方案，跟着组一起存，接上当场就存：前面几根存完就刷新，不等停手。刚接上就刷新的，见 modules-half-wires.test.tsx。
+  await waitFor(() => expect(screen.getAllByRole('button', { name: '帮我做这一步' })[0]!.hasAttribute('disabled')).toBe(false)); await refresh(); await screen.findByRole('tab', { name: /^接线/ }, { timeout: 20_000 }); wiring(); await waits(); await step('资料取回来，先记一笔');
   wire('call 输出 response', '工具执行 输入 原始响应'); expect(card('module-tools').textContent).not.toContain('还没接');
   await step('回信寄出去之前，也记一笔'); const answer = await take('session.save'); wire(`${branch} 输出 false`, `${answer} 输入 enter`); wire(`${answer} 输出 next`, 'output 输入 enter'); wire('call 输出 response', `${answer} 输入 response`);
   await step('再在 A 上跑一次，看看登记簿'); await through();
