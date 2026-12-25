@@ -68,6 +68,6 @@ it('再排一件：接好“检查下一任务”以后，必须收成“答复�
   const solution = roundSessionSolution(5), all = collected(solution), without = all.filter(group => group.module !== 'answer'), now = at(5, solution, without);
   expect(now).toMatchObject({ hint: '存下、看补充、看排队的，都是她说完以后的事。它叫“答复处理”。', step: { id: 'collect-answer', text: '把回信以后的几样收成一个模块', go: 'kernel', help: { does: 'collect', module: 'answer' } } }); expect(now.step.skippable).toBeUndefined();
   // 收过的记号还在，模块没了，就是撤销了。
-  for (const change of [{ looked: ['collected:answer'] as const }, { skipped: ['collect-answer'] }]) expect(at(5, solution, without, change).step.id).toBe('collect-answer');
+  for (const change of [{ looked: ['entered:answer'] as const }, { skipped: ['collect-answer'] }]) expect(at(5, solution, without, change).step.id).toBe('collect-answer');
   expect(at(5, solution, all).step.id).toBe('run-a');
 });
