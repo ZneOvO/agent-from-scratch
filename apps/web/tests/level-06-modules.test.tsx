@@ -4,7 +4,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { press } from './demo-walk';
-import { announce, back, bar, card, collect, enter, find, notice, open, page, pick, ringed, shown, step, take, through, wire } from './modules-walk';
+import { announce, back, bar, card, collect, enter, find, notice, open, page, ringed, shown, step, take, through, wire } from './modules-walk';
 
 const CHECK = '每次叫她之前，先看一眼用量', OVER = '超过了，先压缩，再接着转', COLLECT = '把这一串收成一个模块';
 /** 引导眼下这一步写的：步骤、提示、“卡住了”。 */
@@ -56,16 +56,9 @@ it('从第五关的完成页进来，不刷新：选错 LLM Call 说得清；收
   await deliver('交付公告'); expect(find('.guide-finished')?.textContent).toContain('这一关通关了');
 }, 400_000);
 
-it('没收，进不了下一个任务；收了又拆开，进任务 4 也走得通：引导不说进到“上下文压缩”里，检查用量在外面接，接出来照样打勾', async () => {
+it('没收，进不了下一个任务：压缩过、接着干过，还停在这一步；收了就做完', async () => {
   open('context-management'); await waitFor(() => expect(announce()).not.toBe(''), { timeout: 30_000 }); await through();
-  await task('写成摘要', '把旧内容写成摘要'); const [split, writer, update] = await chain();
-  // 先不收，把后面两步都做了：别的都打了勾，还停在这一步，没有“下一个任务”。
+  await task('写成摘要', '把旧内容写成摘要'); const three = await chain();
   fireEvent.click(screen.getByRole('tab', { name: /^会话/ })); await shrink(); await tap('示例文字：当前任务'); await tap('开始运行'); await waitFor(() => expect(find('.session-guide .guide-steps')!.querySelectorAll('li[data-state="done"]')).toHaveLength(4)); expect(announce()).toContain(COLLECT); expect(screen.queryByRole('button', { name: '下一个任务：取舍' })).toBeNull();
-  await wiring(); collect(split, writer, update); await waitFor(() => expect(announce()).toContain('这个任务做完了')); await waitFor(() => expect(find('.session-status')?.textContent ?? '').not.toContain('正在'));
-  // 拆开以后不催他再收。
-  pick('module-compaction'); fireEvent.click([...card('module-compaction').querySelectorAll('button')].find(button => button.textContent === '拆开')!); await waitFor(() => expect(shown()).toEqual(expect.arrayContaining([split, writer, update]))); expect(announce()).toContain('这个任务做完了');
-  await press('下一个任务：取舍'); await waitFor(() => expect(announce()).not.toContain('这个任务做完了')); await through();
-  await task('自动压缩', CHECK); expect(shown()).not.toContain('module-compaction'); expect(now()).toContain('没超过，照常叫她。'); expect(now()).not.toContain('上下文压缩'); expect(ringed()).toEqual([]);
-  const check = await take('context.check'); wire('history 输出 next', `${check} 输入 enter`); wire(`${check} 输出 under`, 'call 输入 enter'); await step(OVER); expect(now()).not.toContain('上下文压缩');
-  wire(`${check} 输出 over`, `${split} 输入 enter`); wire(`${update} 输出 next`, 'history 输入 repeat'); await step('用示例文字让她把十三份重读一遍'); expect(now()).not.toContain('上下文压缩'); await through(); expect(announce()).toContain('这个任务做完了');
-}, 300_000);
+  await wiring(); collect(...three); await waitFor(() => expect(announce()).toContain('这个任务做完了')); expect(screen.getAllByRole('button', { name: '下一个任务：取舍' }).length).toBeGreaterThan(0);
+}, 200_000);

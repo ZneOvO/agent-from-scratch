@@ -43,7 +43,7 @@ test('第六关：第五关通过后解锁；跟着右边的引导走完五个�
   await wireCanvasRound(page, 2, LEVEL, '把这一串收成一个模块');
   // 照着圈出来的三张，按住 Shift 一张一张点，收成“上下文压缩”。
   const asked = page.locator('.session-wiring .canvas-node').filter({ has: page.locator('.canvas-spot-tag') }); while (await asked.count()) await asked.first().locator('header').click({ modifiers: ['Shift'] });
-  await page.locator('.canvas-module-collect:visible').click(); await expect(guide).toContainText('点“压缩”，看前后差多少'); await tab(page, '会话'); const calls = model.requests.length;
+  await page.locator('.canvas-module-collect:visible').click(); await expect(page.locator('.guide-steps:visible > li[data-state=now]')).toContainText('点“压缩”'); await tab(page, '会话'); const calls = model.requests.length;
   await context.getByRole('button', { name: '压缩', exact: true }).click(); await expect(context).toContainText('已压缩：约'); expect(model.requests).toHaveLength(calls + 1); expect(model.requests.at(-1)!.tools).toEqual([]);
   await expect(page.locator('.chat-line').filter({ hasText: '压缩了一次' })).toBeVisible(); await finished(page); await run(); await expect(employee).not.toContainText('放不下了');
 

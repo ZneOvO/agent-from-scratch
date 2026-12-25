@@ -66,9 +66,7 @@ const wiredTidy = (now: SessionGuideNow) => wiredWell(now, ['check', 'compact'])
 const overflowedAt = (report: { diagnostics: readonly { code: string }[] }) => report.diagnostics.some(item => item.code === OVERFLOW);
 /** 现在的上下文里有没有该读的下一份的地址。都读完了也算有。 */
 const knowsNext = (archive: SessionArchive, round: number) => { const next = nextPiece(round, archive); return !next || sessionContextView(archive).messages.some(message => message.content?.includes(next.url)); };
-/** “上下文压缩”收着，才说进到里面、分里外两头。没收、拆开了，没有门可进，照原来的说：这时是 null。 */
-const folded = (now: SessionGuideNow, text: string) => moduleGroup(now.groups ?? [], 'compaction') ? text : null;
-/** 叫人双击“检查用量”的话：收在模块里的，先说在哪。 */
+/** 叫人双击“检查用量”的话：收在模块里的，先说在哪。拿在外面接也行，那时照原样说。 */
 const checkInside = (now: SessionGuideNow) => { const check = now.solution?.agents[0]!.flow.nodes.find(node => node.kind === 'context.check'); return !!check && !!moduleGroup(now.groups ?? [], 'compaction')?.nodeIds.includes(check.id); };
 const reachCheck = (now: SessionGuideNow, text: string) => checkInside(now) ? text.replace('双击“检查用量”', '到“上下文压缩”里双击“检查用量”') : text;
 const LOW = '一直没有自动压缩？看右边离阈值还差多少。差一点，就双击“检查用量”调低一些。', TIGHT = '这一步读进来的比留的余地还多，所以看过了还是放不下。双击“检查用量”调低，再用示例文字接着读。', IDLE = '用量一直没到阈值，所以没压缩。双击“检查用量”调低一些，再用示例文字读一遍。';
@@ -139,16 +137,9 @@ export const levelSixGuide: SessionGuidedLevel = {
       teach: '靠人盯着会忘。真的产品都留一段余地，快满了就自己压缩。\n她一次运行里要叫好几次模型，哪一次都可能满。所以每次叫她之前，都要看一眼。',
       learned: '靠人盯着会忘。每次叫模型之前看一眼用量，快满了就先压缩，再接着转。留的余地，要放得下最大的一步。',
       steps: [
-        {
-          ...wire('check', 'wire-check', '每次叫她之前，先看一眼用量', '没超过，照常叫她。', '循环历史现在是直接叫她的。拿一张“检查用量”，让它先经过这张。每一圈都从这里过，一张就够。'),
-          hintNow: now => folded(now, '进到“上下文压缩”里改。没超过，照常叫她。'),
-          troubleNow: now => folded(now, '里面：拿一张“检查用量”，一进来先经过它，没超过就出去。里面那张 LLM Call 只写摘要，叫她的那张在外面。外面：循环历史现在是直接叫她的，让它先经过“上下文压缩”，没超过再去叫她。每一圈都从这里过，一张就够。'),
-        },
-        {
-          ...wire('compact', 'wire-compact', '超过了，先压缩，再接着转', '压缩的那一串已经搭好了，把它接进来。', '“超过”接到那一串的头一张。“应用摘要”以后，要再转一圈，和资料取回来以后去的是同一个地方。'),
-          hintNow: now => folded(now, '压缩的那一串已经搭好了，把它接进来。里面接好，外面也要接上。'),
-          troubleNow: now => folded(now, '里面：超过了去“划分历史”，“应用摘要”换好以后到“压缩完”。外面：循环历史接到“进入”，“没超过”去叫她，“压缩完”再转一圈，和资料取回来以后去的是同一个地方。'),
-        },
+        // 任务 2 必须收成模块，所以“上下文压缩”一定在，只写进到里面这一种说法；要接的分里外两头。
+        wire('check', 'wire-check', '每次叫她之前，先看一眼用量', '进到“上下文压缩”里改。没超过，照常叫她。', '里面：拿一张“检查用量”，一进来先经过它，没超过就出去。里面那张 LLM Call 只写摘要，叫她的那张在外面。外面：循环历史现在是直接叫她的，让它先经过“上下文压缩”，没超过再去叫她。每一圈都从这里过，一张就够。'),
+        wire('compact', 'wire-compact', '超过了，先压缩，再接着转', '压缩的那一串已经搭好了，把它接进来。里面接好，外面也要接上。', '里面：超过了去“划分历史”，“应用摘要”换好以后到“压缩完”。外面：循环历史接到“进入”，“没超过”去叫她，“压缩完”再转一圈，和资料取回来以后去的是同一个地方。'),
         { id: 'reread', text: '用示例文字让她把十三份重读一遍', hint: '摘要里没有细节，只好再查一遍。这就是压缩的代价。', go: 'sessions', help: RUN, trouble: LOW, troubleNow: now => reachCheck(now, LOW), done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => reread(archive, report.runId)); } },
         {
           id: 'compare', text: '和装满那次比一比', hint: '那次读到一半放不下，停了。这次快满时，她自己压缩了。', go: 'sessions', look: 'compare',
