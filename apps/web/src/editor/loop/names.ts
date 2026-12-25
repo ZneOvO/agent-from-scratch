@@ -71,6 +71,7 @@ export function loopDiagnosticText(d: { code: string; message: string; nodeId?: 
     case 'UNKNOWN_EXIT': return `${name}没有${port}这个出口，把这根执行线断开。`;
     case 'UNREACHABLE_NODE': return `从起点出发走不到${name}。检查有没有执行线接到它的“进入”。`;
     case 'IRREDUCIBLE_LOOP': return '有一圈能从两个地方转进去。循环只能从一个地方开始，看看起点和接回来的那几根执行线。';
+    case 'DATA_CYCLE': return `${name}和别的卡绕成了一个圈，互相等着，谁都给不出来。断开一根。`;
     case 'INPUT_NOT_AVAILABLE': return `${name}的${port}接的数据，有的路线上还没产生。换一个每条路线都会经过的来源。`;
     // 存入新增上下文是接在后面，路径指到组件的设置上，不是哪个端口。
     case 'STATE_NOT_AVAILABLE': return d.path?.includes('config') ? `${name}要改循环里的消息，但有的路线上还没存过。` : `${name}的${port}要读循环里的消息，但有的路线上还没存进去。`;

@@ -6,6 +6,7 @@ import { cardOf, foldSession } from '../../editor/session-canvas';
 import { isContextCard } from '../../../../../packages/levels/src/context-management';
 import { contextProblems, onward, TO_DONE } from './context-problems';
 import { collected, moduleFaults } from './module-faults';
+import { selfWires, selfWireText } from '../guide/self-wire';
 import { loopDiagnosticText } from '../../editor/loop/names';
 import { portName } from '../../editor/sharedcanvas/visual-model';
 
@@ -27,7 +28,7 @@ const once = (items: readonly WiringProblem[]) => items.filter((item, index) => 
  * groups 是画布上收着的模块：错的那根线在外面，就标在模块卡的那个口上（module-faults.ts）；错在里面的，标在里面那张卡上。
  */
 export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Diagnostic[], compacting = false, groups: readonly EditorGroup[] = []): WiringProblem[] {
-  const faults = groups.some(group => group.module) ? moduleFaults(foldSession(solution), groups) : null, unreachable = new Set(diagnostics.flatMap(item => item.code === 'UNREACHABLE_NODE' && item.nodeId ? [item.nodeId] : []));
+  const graph = foldSession(solution), faults = groups.some(group => group.module) ? moduleFaults(graph, groups) : null, unreachable = new Set(diagnostics.flatMap(item => item.code === 'UNREACHABLE_NODE' && item.nodeId ? [item.nodeId] : []));
   // 有几种接法编译查得过，可是跑起来不对（例如“应用摘要”接回了“进入”），所以先查，不等编译报错。
   const context = contextProblems(solution, compacting, groups);
   if (context.length) {
@@ -42,6 +43,14 @@ export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Dia
   if (reminded.length) return told(reminded);
   // 没查过、查得过的，一张都不标：没接完不算错。
   if (!errors.length) return [];
+  // 只给数据的几张绕成了圈：排不出先后，编译把别的只给数据的卡也都报了一遍。只标圈上的；自己接自己的，说清是哪两个口。
+  const cyclic = pick('DATA_CYCLE');
+  if (cyclic.length) {
+    const selfs = selfWires(graph).filter(item => cyclic.some(({ nodeId }) => nodeId === item.nodeId));
+    if (selfs.length) return selfs.map(item => ({ nodeId: item.nodeId, message: selfWireText(item, graph).whole }));
+    const feeds = (id: string) => graph.edges.flatMap(edge => edge.kind === 'data' && edge.to.nodeId === id ? [edge.from.nodeId] : []), upstream = (id: string) => { const seen = new Set<string>(), queue = feeds(id); for (let next = queue.pop(); next; next = queue.pop()) if (!seen.has(next)) { seen.add(next); queue.push(...feeds(next)); } return seen; };
+    return told(cyclic.filter(({ nodeId }) => upstream(nodeId!).has(nodeId!)));
+  }
   // 没接全的：说得最清楚，先补它。
   const open = pick('MISSING_INPUT', 'EXIT_COVERAGE', 'UNKNOWN_EXIT', 'INPUT_TYPE', 'MODEL_BINDING', 'MODEL_CAPABILITY_REQUIREMENT', 'OUTPUT_REFERENCE', 'CAPABILITY_NOT_ALLOWED', 'GROUP_ENTRY', 'GROUP_EXIT', 'GROUP_MODEL_CALL', 'GROUP_OLD_CONTENT', 'GROUP_TASK_INPUT');
   if (open.length) return once(open.flatMap(item => faults?.half(card(item.nodeId!), String(item.path.at(-1))) ?? told([item])));

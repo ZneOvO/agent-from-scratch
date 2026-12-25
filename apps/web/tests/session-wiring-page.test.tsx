@@ -109,8 +109,17 @@ it('模块外面的线接错了：点运行停在外面，标在模块卡和那�
   await join('答复处理 输出 办完', 'call 输入 enter'); await start(); await waitFor(() => expect(face()?.dataset.diagnostic).toBe('true'), { timeout: 8000 });
   expect(document.querySelector('.session-toast')!.textContent).toContain('是模块卡，就点“需检查”。'); expect(page.archive().reports).toEqual([]);
   expect(document.querySelector('.canvas-module-bar')).toBeNull(); expect([...document.querySelectorAll('.canvas-port[data-fault]')].map(port => port.textContent)).toEqual(['办完']); expect(face().textContent).toContain('“办完”接错了'); expect(document.querySelectorAll('.canvas-node[data-diagnostic=true]')).toHaveLength(1);
-  fireEvent.click(within(face()).getByRole('button', { name: '答复处理 需检查，点一下看哪里不对', hidden: true })); const dialog = await screen.findByRole('dialog', { name: '答复处理' }); expect(within(dialog).getByRole('alert').textContent).toContain('到外面，把它接到实际输出的“进入”。'); expect(document.querySelector('.canvas-module-bar')).toBeNull(); fireEvent.click(within(dialog).getByRole('button', { name: '关闭' }));
+  const failing = face().querySelector('.canvas-module-failing')!; expect(failing.getAttribute('aria-label')).toBe('答复处理 需检查，点一下看哪里不对'); fireEvent.click(failing); const dialog = await screen.findByRole('dialog', { name: '答复处理' }); expect(within(dialog).getByRole('alert').textContent).toContain('到外面，把它接到实际输出的“进入”。'); expect(document.querySelector('.canvas-module-bar')).toBeNull(); fireEvent.click(within(dialog).getByRole('button', { name: '关闭' }));
   await join('答复处理 输出 办完', 'output 输入 enter'); await waitFor(() => expect(face().dataset.diagnostic).toBe('false')); expect(document.querySelector('.canvas-port[data-fault]')).toBeNull(); expect(face().textContent).toContain('双击进去看');
+}, 20_000);
+it('该在外面的拿在了模块里：“卡住了”先叫他拿到外面，这时候不给“把该接的口亮出来”；拿出来了才给。两张保存会话，说清各在哪', async () => {
+  const one = structuredClone(at(2)), flow = one.agents[0]!.flow; flow.nodes = flow.nodes.filter(node => node.id !== 'session-save-answer'); flow.edges = flow.edges.filter(edge => edge.from !== 'session-save-answer').map(edge => edge.to === 'session-save-answer' ? { ...edge, to: 'output' } : edge);
+  flow.nodes.push({ id: 'mine', kind: 'session.save', version: '1.0.0', config: {}, inputs: {} });
+  const canvas = openSessionCanvas(one, { fieldValues: { canvasV2: JSON.parse(JSON.stringify(levelFourCanvas())) } }), groups = gatherModules(foldSession(one), []).map(group => group.module === 'tools' ? { ...group, nodeIds: [...group.nodeIds, 'mine'] } : group);
+  const { steps } = await open(one, 2, { sessionAdvanced: 2, sessionCanvas: JSON.parse(JSON.stringify({ ...canvas, groups })), ...skipped('save') }), stuck = () => document.querySelector('.guide-stuck')!, light = () => [...stuck().querySelectorAll('button')].some(item => item.textContent === '把该接的口亮出来');
+  expect(steps().find(item => item.startsWith('now'))).toContain('寄出去'); expect(stuck().textContent).toContain('“工具执行”里的保存会话（前面还空着）：先拿到外面，再接进入、原始响应、继续'); expect(light()).toBe(false);
+  fireEvent.doubleClick(document.querySelector('.react-flow__node[data-id="module-tools"]')!); await act(async () => { fireEvent.click(document.querySelector('.react-flow__node[data-id="mine"] .canvas-join')!); });
+  await waitFor(() => expect(light()).toBe(true)); expect(stuck().textContent).toContain('外面的保存会话：进入、原始响应、继续');
 }, 20_000);
 it('前面任务要用的卡删了，插一步“接回去”；老接线页留下的草稿、看不懂的画布记录，都打得开', async () => {
   const gone = structuredClone(at(3)), flow = gone.agents[0]!.flow; flow.nodes = flow.nodes.filter(node => node.id !== 'session-save-answer'); flow.edges = flow.edges.filter(edge => edge.from !== 'session-save-answer').map(edge => edge.to === 'session-save-answer' ? { ...edge, to: 'output' } : edge);
