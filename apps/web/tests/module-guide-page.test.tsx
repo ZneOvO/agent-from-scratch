@@ -25,7 +25,11 @@ vi.mock('../src/levels/canvas', async original => {
 const STEPS = ['把备消息的四样收成一个模块', '双击“上下文组装”，进去看看，再回来', '进到“上下文组装”里，把工牌上登记单的格式要求删掉', '把 Tool Use 和它后面那张收成一个模块'] as const;
 const intro = (name: string) => screen.queryByRole('dialog', { name });
 const met = async (name: string) => { const dialog = await screen.findByRole('dialog', { name }); fireEvent.click(within(dialog).getByRole('button', { name: '知道了' })); await waitFor(() => expect(intro(name)).toBeNull()); return dialog; };
-const passOn = async (level: string) => { fireEvent.click(await within(await screen.findByRole('dialog', { name: '这一关通关了' })).findByRole('button', { name: `进入${level}` })); };
+/** 目录里那一关点得动了没有：正在存的时候，整页都点不动，点了没有动静。 */
+const opened = (number: number) => waitFor(() => { const entry = document.querySelectorAll<HTMLButtonElement>('.course-level')[number - 1]!; expect(entry.disabled).toBe(false); return entry; }, { timeout: 20_000 });
+const passOn = async (level: string, number: number) => { const dialog = await screen.findByRole('dialog', { name: '这一关通关了' }, { timeout: 20_000 }); await opened(number); fireEvent.click(within(dialog).getByRole('button', { name: `进入${level}` })); };
+/** 改了组件要存一下，那一会儿画布点不动。 */
+const free = () => waitFor(() => expect(find('.teaching-canvas')!.closest('[inert]')).toBeNull());
 /** 打开以后把“模块介绍看过了”忘掉：这里就要看它弹。 */
 const begin = (levelId: string) => { open(levelId); localStorage.removeItem(MODULES_MET_KEY); };
 /** 第二关做到最后一个任务。前面几步和模块没关系，点“帮我做这一步”。 */
@@ -49,13 +53,13 @@ it('自己动手：第二关收成“上下文组装”、进去看看再回来�
   // 拆开以后不催他再收，也不倒回去；撤销回来，介绍不再弹。
   fireEvent.click([...card('module-context').querySelectorAll('button')].find(button => button.textContent === '拆开')!); await waitFor(() => expect(shown()).toHaveLength(6)); expect(announce()).toContain('点“运行”，回这封信');
   await press('撤销'); await waitFor(() => expect(shown()).toContain('module-context')); expect(intro('上下文组装')).toBeNull();
-  await press('运行'); await step('收好信，结束这一关'); await press('收好信'); await passOn('第三关');
+  await press('运行'); await step('收好信，结束这一关'); await press('收好信'); await passOn('第三关', 3);
   // 不刷新直接进来：带过来的模块不算刚收成的，不弹介绍；要改的工牌在里面，先圈出模块，进去再圈工牌。
   await step(STEPS[2]); expect(shown()).toContain('module-context'); expect(intro('上下文组装')).toBeNull(); expect(ringed()).toEqual(['module-context：双击进去']);
   enter('context'); await waitFor(() => expect(ringed()).toHaveLength(1)); expect(ringed()[0]).toMatch(/^system/); expect(announce()).toContain(STEPS[2]);
   fireEvent.click(find('.react-flow__node[data-id^="system"] .canvas-node-inspect')!); const field = await waitFor(() => { const found = find('textarea[aria-label="系统提示"]'); expect(found).toBeTruthy(); return found!; });
   fireEvent.change(field, { target: { value: '你叫小艾，在 AI 驿站接待客人。' } }); fireEvent.click(screen.getByRole('button', { name: '关闭组件详情' }));
-  await step('点“运行”，听听她怎么答'); await waitFor(() => expect(find('.component-details')).toBeNull()); back(); await press('运行'); await step('看看她这次收到了什么');
+  await step('点“运行”，听听她怎么答'); await waitFor(() => expect(find('.component-details')).toBeNull()); await free(); back(); await press('运行'); await step('看看她这次收到了什么');
   // 刷新以后还在这一步，模块还收着。
   await refresh(); await step('看看她这次收到了什么'); expect(shown()).toContain('module-context');
 }, 300_000);
@@ -65,13 +69,13 @@ it('点“帮我做这一步”：收、进、出都替他做，看得见；带�
   // 进去看看再回来，要点两下：先进去，看得见里面，再出来。
   await step(STEPS[1]); await press('帮我做这一步'); await waitFor(() => expect(bar()).toContain('第二关›上下文组装')); expect(announce()).toContain(STEPS[1]);
   await press('帮我做这一步'); await step('点“运行”，回这封信'); expect(find('.canvas-module-bar')).toBeNull();
-  await help('点“运行”，回这封信', '收好信，结束这一关'); await passOn('第三关');
+  await help('点“运行”，回这封信', '收好信，结束这一关'); await passOn('第三关', 3);
   // 要改的在里面：先进去再写。
   await step(STEPS[2]); await press('帮我做这一步'); await step('点“运行”，听听她怎么答'); expect(bar()).toContain('第三关›上下文组装');
   await help('点“运行”，听听她怎么答', '看看她这次收到了什么'); await read('没有《寄信须知》的原文');
   // 第三关余下的步骤都是原来的，“上下文组装”一路收着。
   await onward('导入', '下一个任务：给她工具目录'); await through('任务 1 完成'); await onward('任务 1', '下一个任务：她说要用工具'); await through('任务 2 完成'); await onward('任务 2', '下一个任务：让工具去取'); await through('任务 3 完成'); await onward('任务 3', '下一个任务：先后由您定');
-  await step('接执行线：LLM Call 做完，轮到 Tool Use'); await met('数据线和执行线'); await through('收好信'); await help('收好信'); expect(shown()).toContain('module-context'); await passOn('第四关');
+  await step('接执行线：LLM Call 做完，轮到 Tool Use'); await met('数据线和执行线'); await through('收好信'); await help('收好信'); expect(shown()).toContain('module-context'); await passOn('第四关', 4);
   // 第四关原来的步骤也替得动：“把原来的消息交给循环历史”要接的口在“上下文组装”里，里面早接好了，接外面那半截就通。
   await step('点“运行”，听听她怎么答'); expect(shown()).toContain('module-context'); await through('导入 完成'); await onward('导入', '下一个任务：看完再回');
   await through('任务 1 完成'); await onward('任务 1', '下一个任务：查完再查'); await through('任务 2 完成'); await onward('任务 2', '下一个任务：顺着查到底');
@@ -84,6 +88,6 @@ it('在模块里点过“在画布上找到它”，回到外面换关再回来�
   await step(STEPS[2]); collect(...shown().filter(id => id !== 'call' && id !== 'output')); await met('上下文组装'); enter('context');
   fireEvent.click(find('.react-flow__node[data-id^="system"] .canvas-node-inspect')!); await press('在画布上找到它'); fireEvent.click(screen.getByRole('button', { name: '关闭组件详情' })); await waitFor(() => expect(find('.component-details')).toBeNull()); expect(bar()).toContain('第三关›上下文组装'); back();
   // 从目录去第二关，再回来。
-  for (const number of [2, 3]) { const entry = () => document.querySelectorAll<HTMLButtonElement>('.course-level')[number - 1]!; await waitFor(() => expect(entry().disabled).toBe(false)); fireEvent.click(entry()); await waitFor(() => expect(entry().getAttribute('aria-current')).toBe('step')); }
+  for (const number of [2, 3]) { fireEvent.click(await opened(number)); await waitFor(() => expect(document.querySelectorAll('.course-level')[number - 1]!.getAttribute('aria-current')).toBe('step')); }
   await waitFor(() => expect(shown()).toContain('module-context')); await step(STEPS[2]); await new Promise(resolve => setTimeout(resolve, 300)); expect(bar()).toBe('');
 }, 120_000);
