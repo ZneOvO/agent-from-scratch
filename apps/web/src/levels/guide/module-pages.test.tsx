@@ -22,7 +22,7 @@ const collected = collectModule({ graph, groups: [] }, ids(graph, 'system.prompt
 it('示意图右边那排口紧挨着卡：组件介绍、模块介绍都没有列表的左边距，正文里的列表照旧有', () => {
   const style = document.createElement('style'); style.textContent = readFileSync('apps/web/src/levels/guide/component-intro.css', 'utf8').replace(/\/\*[\s\S]*?\*\//gu, ''); document.head.append(style);
   // jsdom 不比优先级，只认最后一条，所以自己比：类、属性一个算一百，标签一个算一。
-  const weight = (selector: string) => (selector.match(/\.[\w-]+|\[[^\]]+\]/gu)?.length ?? 0) * 100 + (selector.match(/(?:^|\s)[a-z]/gu)?.length ?? 0), rules = [...style.sheet!.cssRules].filter((rule): rule is CSSStyleRule => 'selectorText' in rule && !!rule.style.paddingLeft);
+  const weight = (selector: string) => (selector.match(/\.[\w-]+|\[[^\]]+\]/gu)?.length ?? 0) * 100 + (selector.match(/(?:^|\s)[a-z]/gu)?.length ?? 0), rules = ([...style.sheet!.cssRules] as CSSStyleRule[]).filter(rule => rule.selectorText && rule.style.paddingLeft);
   const pads = (selector: string) => [...document.querySelectorAll(selector)].map(list => rules.filter(rule => list.matches(rule.selectorText)).reduce((best, rule) => weight(rule.selectorText) >= weight(best.selectorText) ? rule : best).style.paddingLeft);
   try {
     render(<><ComponentIntroPage kind="branch.tools" ports={teachingIntroPorts('branch.tools', 5)} /><ModuleIntroPage module="tools" ports={modulePorts('tools', { level: 5, round: 2 })} kinds={['tools.execute']} /></>);
