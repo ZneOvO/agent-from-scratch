@@ -111,7 +111,7 @@ export function moduleScene(graph: CanvasGraph, editor: ModuleEditor, projection
         return [...side(edge.to, 'input'), ...side(edge.from, 'output')];
       }),
     ];
-    return { id, module: group.module, group, ports, position: cardOrigin(group.nodeIds, all), geometry: moduleGeometry(ports, group.name, MODULES[group.module].line, zoom, port => (port as ModuleCardPort).label) };
+    return { id, module: group.module, group, ports, position: cardOrigin(group.nodeIds, all), geometry: moduleGeometry(ports, group.name, zoom, port => (port as ModuleCardPort).label) };
   });
   const strayEnd = (edge: CanvasEdge, end: CanvasEndpoint): CanvasEndpoint => { const module = moduleHolding(modules, end.nodeId); return module ? { nodeId: moduleCardId(module), port: strayPort(edge.id) } : end; };
   return {

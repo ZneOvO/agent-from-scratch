@@ -6,8 +6,8 @@ import { demoGraph } from '../../../apps/web/src/demo/graphs';
 import { foldSession } from '../../../apps/web/src/editor/session-canvas/fold';
 import { solvedBuildLoop } from '../../../tests/fixtures/level04/solved';
 import { codingReference, contextReference, getSessionLevel, memoryReference, sessionRoundReference, skillsReference, subagentsReference } from '../src';
-import { findModules, MODULES, moduleCardId, moduleOfCard } from '../src/modules';
-import { connectModuleWire, cutModuleWires, dropModuleCards, moduleHolding, moduleWireError, moduleWires, openModulePorts, regroup, replaceGraph } from '../src/module-wires';
+import { findModules, MODULES, moduleCardId, moduleHome, moduleOfCard } from '../src/modules';
+import { connectModuleWire, cutModuleWires, dropModuleCards, houseCards, moduleHolding, moduleWireError, moduleWires, openModulePorts, regroup, replaceGraph } from '../src/module-wires';
 import type { ModuleBoard, ModuleWire } from '../src/module-wires';
 
 const solved = solvedBuildLoop(), five = sessionRoundReference(solved, 5), six = contextReference(five, 5), seven = skillsReference(six, 3), eight = memoryReference(seven, 4);
@@ -31,6 +31,36 @@ const cut = (board: ModuleBoard, ...texts: string[]) => cutModuleWires(board, te
 /** 存一遍再读出来：刷新页面以后就是这一份。 */
 const reopened = (board: ModuleBoard): ModuleBoard => JSON.parse(JSON.stringify({ graph: board.graph, groups: board.groups.map(item => EditorGroupSchema.parse(item)) })) as ModuleBoard;
 const segments = (board: ModuleBoard, module: ModuleKind) => lines(board.groups.find(item => item.module === module)?.segments ?? []);
+
+describe('没有口可走的线：挪哪张卡就通', () => {
+  const two = demoGraph('compose-messages'), id = (kind: string, graph: CanvasGraph) => graph.nodes.find(node => node.kind === kind)!.id;
+  const card = (kind: string, name = 'mine'): CanvasGraph['nodes'][number] => ({ id: name, kind, version: '2.0.0', config: {} }), add = (board: ModuleBoard, ...edges: string[]): ModuleBoard => ({ ...board, graph: { ...board.graph, edges: [...board.graph.edges, ...edges.map(edge => ({ id: edge, ...seg(...edge.split(' → ') as [string, string]) }))] } });
+  /** “上下文组装”收着，里面的消息组装删掉，又在外面拿了一张。 */
+  const outsideCompose = (): ModuleBoard => { const board = dropModuleCards(collected(two), [id('messages.build', two)]); return { ...board, graph: { ...board.graph, nodes: [...board.graph.nodes, card('messages.build')] } }; };
+  it('在外面拿的消息组装，里面的系统提示要接给它：没有口可走，收进“上下文组装”就通了；外面那根“消息列表”照旧', () => {
+    const board = outsideCompose(), wired = add(board, `${id('system.prompt', two)}.text → mine.system`);
+    expect(moduleWires(wired).strays).toHaveLength(1); const groups = houseCards(wired, board.graph);
+    expect(moduleHolding(groups, 'mine')).toBe('context'); expect(moduleWires({ graph: wired.graph, groups }).strays).toEqual([]); expect(outside({ graph: wired.graph, groups }, 'context')).toEqual(['module-context.messages → call.messages']);
+  });
+  it('在外面已经接给 LLM Call 了，照样收得进去', () => {
+    const board = add(outsideCompose(), 'mine.messages → call.messages'), wired = add(board, `${id('system.prompt', two)}.text → mine.system`), groups = houseCards(wired, board.graph);
+    expect(moduleHolding(groups, 'mine')).toBe('context'); expect(moduleWires({ graph: wired.graph, groups }).strays).toEqual([]);
+  });
+  it('在里面拿的工具定义要接给外面的 LLM Call：拿到外面；LLM Call 不跟着收进去', () => {
+    const start = collected(two), board = { graph: { ...start.graph, nodes: [...start.graph.nodes, card('tools.define')] }, groups: start.groups.map(item => ({ ...item, nodeIds: [...item.nodeIds, 'mine'] })) }, wired = add(board, 'mine.tools → call.tools');
+    expect(moduleWires(wired).strays).toHaveLength(1); const groups = houseCards(wired, board.graph);
+    expect(moduleHolding(groups, 'mine')).toBeNull(); expect(moduleHolding(groups, 'call')).toBeNull(); expect(moduleWires({ graph: wired.graph, groups }).strays).toEqual([]);
+  });
+  it('工具结果要接给外面的保存会话：还没接好、说不准归谁，看它接在谁的路上，收进“工具执行”', () => {
+    const graph = foldSession(five), start = collected(graph, ['tools']), board = { ...start, graph: { ...start.graph, nodes: [...start.graph.nodes, card('session.save')] } }; expect(moduleHome(board.graph, 'mine')).toBeUndefined();
+    expect(moduleHolding(houseCards(add(board, `${id('tools.execute', graph)}.results → mine.results`), board.graph), 'mine')).toBe('tools');
+  });
+  it('都有口走、原来就没有口的、挪了也不通的，谁也不挪，还是同一份', () => {
+    const board = outsideCompose(); expect(houseCards(board, board.graph)).toBe(board.groups);
+    const old = add(board, `${id('system.prompt', two)}.text → mine.system`); expect(houseCards(old, old.graph)).toBe(old.groups);
+    const odd = add(collected(two), `${id('system.prompt', two)}.text → output.text`); expect(moduleWires(odd).strays).toHaveLength(1); expect(houseCards(odd, two)).toBe(odd.groups);
+  });
+});
 
 describe('方案读成画面上的线', () => {
   it('没有模块：就是方案里那些线，编号也不变', () => {

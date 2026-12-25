@@ -1,7 +1,8 @@
 import type { CanvasGraph, ModuleKind } from '@agent-learning/contracts';
 import { moduleHolding } from '../../../../../packages/levels/src/module-wires';
-import { layerSpot, moduleHelp, moduleLayer } from '../guide/module-steps';
+import { layerSpot, moduleHelp, moduleLayer, takeLayer } from '../guide/module-steps';
 import type { LayerSpot, ModuleSight } from '../guide/module-steps';
+import { missingKinds } from './guide';
 import type { GuideStep } from './guide';
 
 /** 这一步要学习者打开哪种组件的详情、看哪一页；不用打开组件的步骤是 null。
@@ -29,13 +30,14 @@ export function groupHint(step: GuideStep | undefined, graph: CanvasGraph, selec
   if (step?.help.does !== 'group' || !step.help.kinds.every(kind => graph.nodes.some(node => node.kind === kind)) || groupSpots(step, graph, selected).length) return null;
   return { label: '点这里', name: step.help.name };
 }
-/** 这一步在哪一层动手：在哪个模块里，还是在外面（null）。
+/** 这一步在哪一层动手：在哪个模块里，还是在外面（null）。inside 是人现在在哪一层：要拿的几样分在几处时，先拿眼前这一层的。
  * 接线、删线的两头在哪，画布自己认；用不着动画布的步骤、要动的卡不在画布上，都说不准。这些是 undefined。 */
-export function stepLayer(step: GuideStep | undefined, graph: CanvasGraph, sight: ModuleSight): ModuleKind | null | undefined {
+export function stepLayer(step: GuideStep | undefined, graph: CanvasGraph, sight: ModuleSight, inside: ModuleKind | null = null): ModuleKind | null | undefined {
   const help = step?.help, module = moduleHelp(help), spot = stepSpot(step);
   if (module) return moduleLayer(module, sight);
   if (spot) { const node = graph.nodes.find(item => item.kind === spot.kind); return node && moduleHolding(sight.groups, node.id); }
-  return help?.does === 'add' || help?.does === 'group' || help?.does === 'peek' ? null : undefined;
+  if (help?.does === 'add') return takeLayer(missingKinds(graph, help.kinds), graph, sight.groups, inside);
+  return help?.does === 'group' || help?.does === 'peek' ? null : undefined;
 }
 /** 要动手的地方和人不在一层：先圈该进的模块，或者“回到上一层”。在一层是 null，照常圈这一步要点的。 */
-export const layerCall = (step: GuideStep | undefined, graph: CanvasGraph, sight: ModuleSight, inside: ModuleKind | null): LayerSpot | null => layerSpot(stepLayer(step, graph, sight), inside, graph, sight.groups);
+export const layerCall = (step: GuideStep | undefined, graph: CanvasGraph, sight: ModuleSight, inside: ModuleKind | null): LayerSpot | null => layerSpot(stepLayer(step, graph, sight, inside), inside, graph, sight.groups);

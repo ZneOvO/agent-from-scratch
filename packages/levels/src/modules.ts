@@ -154,6 +154,13 @@ const partsIn = (roles: Roles, module: ModuleKind): ModuleParts => {
 };
 /** 这个模块在这张画布上是哪几张。一张都没有就是空的。 */
 export const moduleParts = (graph: CanvasGraph, module: ModuleKind): ModuleParts => partsIn(rolesOf(graph), module);
+/** 这张卡照现在的接法归哪个模块，收没收都一样算。该在外面的是 null；这一种几处都用得上、还没接好说不准的，和多放的空卡，是 undefined。 */
+export function moduleHome(graph: CanvasGraph, nodeId: string): ModuleKind | null | undefined {
+  const role = rolesOf(graph).get(nodeId);
+  return typeof role === 'object' ? role.as === 'copies' ? undefined : role.module : role === undefined || role === 'idle' ? undefined : null;
+}
+/** 说不准的那几种，接好线以后进不进得了这个模块。 */
+export const moduleTakes = (module: ModuleKind, kind: string): boolean => WALKED[module]?.includes(kind) ?? false;
 const lackingKinds = (graph: CanvasGraph, module: ModuleKind, parts: ModuleParts): readonly string[] => module === 'compaction' ? COMPACTS.filter(kind => !parts.needed.some(id => graph.nodes.some(node => node.id === id && node.kind === kind))) : [];
 /** 画布上现在凑得齐的模块，和各自是哪几张（没接线的备料也算进去）。进下一关时替学习者收好，照它收。 */
 export function findModules(graph: CanvasGraph): { readonly module: ModuleKind; readonly nodeIds: readonly string[] }[] {

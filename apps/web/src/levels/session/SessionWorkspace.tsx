@@ -50,7 +50,7 @@ import { finished, gapLayer, wiringGap } from './wiring-help';
 import { wiringProblems } from './wiring-problems';
 import type { WiringProblem } from './wiring-problems';
 import { cardOf, foldSession, SESSION_CANVAS_FIELD, sessionRuntime } from '../../editor/session-canvas';
-import type { CanvasTransactionHandle } from '../../editor/sharedcanvas';
+import type { CanvasSpot, CanvasTransactionHandle } from '../../editor/sharedcanvas';
 import { componentTitle, preservedCanvasFromSession } from '../../editor/sharedcanvas';
 import { portName } from '../../editor/sharedcanvas/visual-model';
 import { recognised } from '../../../../../packages/levels/src/known-parts';
@@ -831,8 +831,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       }
       // 新画布：和自己改线走同一条路，由画布去做，撤销一次退这一步。
       case 'connect': {
-        // 收着模块，先走到要动手的那一层，看得见再接。
-        const layer = gapLayer(gap, inside), connect = () => setWiringRequest({ id: ++requests.current, solve: solution => finished(solution, help.connect, preservedCanvasFromSession(draftRef.current.editorState)?.graph) });
+        // 收着模块，先走到要动手的那一层，看得见再接。有一张放错了一层的，替他挪好，看挪去的那一层。
+        const layer = gap?.move ? gap.move.module : gapLayer(gap, inside), connect = () => setWiringRequest({ id: ++requests.current, solve: solution => finished(solution, help.connect, preservedCanvasFromSession(draftRef.current.editorState)?.graph) });
         setTab('kernel'); if (layer === undefined) connect(); else setCanvasAsk({ run: canvas => { goToLayer(canvas, layer); connect(); } }); return;
       }
       // 收成模块、进到里面、出来：和学习者自己点走同一条路，只改画面，不动方案。
@@ -924,12 +924,13 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const shelfRound = shelfRoundOf(guided, guideProgress?.task ?? 1, values, round), waiting = !!guideTask?.opens.length && shelfRound < guideTask.round;
   const shelfNote = waiting ? '先照现在的样子跑一次。跑完，这里会多出新组件。' : wiringPage && !Object.keys(wiringPage.shelf(shelfRound)).length ? '这个任务不用接线。' : undefined;
   const gap = useMemo(() => wiringPage && guideStep?.connect ? wiringGap(exactSolution(draft), guideStep.connect, preservedCanvasFromSession(draft.editorState)?.graph, sight.groups) : null, [draft.solution, guideStep?.id, canvasView?.state.groups]);
-  const lit = !!guideStep && litStep === guideStep.id;
+  // 有一张卡放错了一层：先叫他挪，挪好了再亮要接的口。
+  const astray = gap?.move, lit = !!guideStep && litStep === guideStep.id && !astray;
   const cardName = (nodeId: string, kind: string) => { const given = canvasView?.state.displayNames[nodeId], same = draft.solution.agents[0]!.flow.nodes.filter(node => node.kind === kind); return given || `${componentTitle(kind)}${same.length > 1 ? ` ${same.findIndex(node => node.id === nodeId) + 1}` : ''}`; };
   const toCanvas = () => { setInspected(undefined); setTab('kernel'); };
   // 模块只接了一头的口也算空着：点名字，差里面的进到里面，差外面的回到外面、停在模块上。卡在模块里，画布直接进去、停在那张。
   const halves = (gap?.halves ?? []).map(({ module, port, missing, text }) => ({ id: `${moduleCardId(module)}:${port}:${missing}`, name: MODULES[module].name, ports: text.replace(`“${MODULES[module].name}”的`, ''), module, missing }));
-  const stuck = gap && { loose: [...gap.loose.map(item => ({ id: item.nodeId, name: cardName(item.nodeId, item.kind), ports: item.ports.map((port, index) => `${item.sides ? `${item.sides[index]}的` : ''}${portName(item.kind, port)}`).join('、') })), ...halves.map(({ id, name, ports }) => ({ id, name, ports }))], missing: gap.missing.map(componentTitle), next: gap.next !== null, lit, light: () => { toCanvas(); setLitStep(lit ? null : guideStep!.id); }, locate: (id: string) => { toCanvas(); const half = halves.find(item => item.id === id); if (half?.missing === 'inside') setCanvasAsk({ run: canvas => goToLayer(canvas, half.module) }); else setLocation({ nodeId: half ? moduleCardId(half.module) : id }); } };
+  const stuck = gap && { loose: [...gap.loose.map(item => ({ id: item.nodeId, name: cardName(item.nodeId, item.kind), ports: (astray?.nodeId === item.nodeId ? astray.module ? `先收进“${MODULES[astray.module].name}”，再接` : '先拿到外面，再接' : '') + item.ports.map((port, index) => `${item.sides ? `${item.sides[index]}的` : ''}${portName(item.kind, port)}`).join('、') })), ...halves.map(({ id, name, ports }) => ({ id, name, ports }))], missing: gap.missing.map(componentTitle), next: gap.next !== null, lit, light: () => { toCanvas(); setLitStep(lit ? null : guideStep!.id); }, locate: (id: string) => { toCanvas(); const half = halves.find(item => item.id === id); if (half?.missing === 'inside') setCanvasAsk({ run: canvas => goToLayer(canvas, half.module) }); else setLocation({ nodeId: half ? moduleCardId(half.module) : id }); } };
   const shownRun = observation && run && observation.trace.runId === run.connection.runId && sameConfiguration ? observation : undefined;
   const runtime = useMemo(() => !wiringPage || !shownRun || !run || !compilation?.ok ? undefined : sessionRuntime(exactSolution(draft), compilation.sourceMap.entries, {
     scope: { workspaceId: state.workspaceId, documentId: props.level.id, sessionId: run.connection.agentSessionId, methodId: run.connection.configurationFingerprint }, runId: shownRun.trace.runId, status: shownRun.report?.status ?? 'running', diagnostics: shownRun.report?.diagnostics ?? [], source: shownRun.source ?? 'live',
@@ -961,7 +962,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   useEffect(() => { if (drawing && location) setLocation(undefined); }, [drawing, location]);
   const callable = drawing && !tutorialBlocked && !state.activeSession && !working, layerCall: LayerSpot | null = callable && !lit ? layerSpot(moduleStep ? moduleLayer(moduleStep, sight) : gapLayer(gap, inside), inside, drawn, sight.groups) : null;
   const collecting = callable && !layerCall ? moduleStep : undefined, picked = canvasView?.state.selectedNodeIds ?? [];
-  const spots = layerCall ? [layerCall] : collectSpots(collecting, drawn, picked), collectSign = collectHint(collecting, drawn, picked);
+  const spots: readonly CanvasSpot[] = layerCall ? [layerCall] : callable && astray ? [{ nodeId: astray.nodeId, label: '', move: astray.module }] : collectSpots(collecting, drawn, picked), collectSign = collectHint(collecting, drawn, picked);
   // 内容没变就给同一份：每次都换新的，整张画布跟着重画。
   const spotlight = useMemo(() => spots, [JSON.stringify(spots)]), moduleHint = useMemo(() => collectSign, [collectSign?.label]);
 

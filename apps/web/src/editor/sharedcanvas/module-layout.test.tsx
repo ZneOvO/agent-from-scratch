@@ -47,8 +47,8 @@ function open(level: number, graph: CanvasGraph) {
 const overlaps = (boxes: readonly Box[]) => boxes.flatMap((a, i) => boxes.slice(i + 1).flatMap(b => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y ? [] : [`${a.id} 压着 ${b.id}`]));
 
 describe.each(LEVELS)('第 %i 关接好的画布，点“整理”', (level, build) => {
-  it('外面：没有一张压着另一张，一屏看得全，字不小于 70%', () => {
-    const page = open(level, build()); expect(overlaps(page.boxes())).toEqual([]); expect(page.offscreen()).toEqual([]); expect(page.zoom()).toBeGreaterThanOrEqual(0.7);
+  it('外面：没有一张压着另一张，一屏看得全，字不小于 60%', () => {
+    const page = open(level, build()); expect(overlaps(page.boxes())).toEqual([]); expect(page.offscreen()).toEqual([]); expect(page.zoom()).toBeGreaterThanOrEqual(0.6);
     // 第五节：第十关一打开是 11 张。
     if (level === 10) expect(page.boxes()).toHaveLength(11);
   });

@@ -3,8 +3,8 @@
 import type { CanvasEdge, CanvasEndpoint, CanvasGraph, ModuleKind } from '@agent-learning/contracts';
 import { canvasConnectionError, canvasPort } from '../../../../../packages/capabilities/src';
 import { moduleOfCard } from '../../../../../packages/levels/src/modules';
-import { moduleHolding, moduleWires, replaceGraph } from '../../../../../packages/levels/src/module-wires';
-import type { ModuleBoard } from '../../../../../packages/levels/src/module-wires';
+import { moduleHolding, moduleWires, replaceGraph, strayMove } from '../../../../../packages/levels/src/module-wires';
+import type { CardMove, ModuleBoard } from '../../../../../packages/levels/src/module-wires';
 import { sceneEndpoint } from './module-display';
 
 export interface HintEnd { readonly kind: string; readonly port: string; readonly nodeId?: string }
@@ -18,8 +18,8 @@ export interface SceneHint {
   readonly cut?: string;
   /** 要先进这个模块；back 是要先回到上一层。 */
   readonly enter?: ModuleKind; readonly back?: true;
-  /** 这张卡在外面，要接的在模块里，又没有口可走：先收进去。 */
-  readonly join?: { readonly nodeId: string; readonly module: ModuleKind };
+  /** 这根线没有口可走，是有一张卡放错了一层：先把它收进该在的模块，或者拿到外面。它不在这一层时，另有 enter 或者 back。 */
+  readonly move?: CardMove;
 }
 const NONE: SceneHint = { outputs: [], inputs: [] };
 const same = (a: CanvasEndpoint, b: CanvasEndpoint) => a.nodeId === b.nodeId && a.port === b.port;
@@ -54,10 +54,11 @@ export function sceneHint(board: ModuleBoard, hint: WireHint | undefined, inside
   if (here) return { outputs: [sceneEndpoint(here.from, inside)], inputs: [sceneEndpoint(here.to, inside)] };
   if (missing.length) return go(missing[0]!.inside);
   if (route.length) return NONE;
-  // 没有口给它走。外面那张还没接过线，就收进来；接过的，进到里面另拿一张。
-  const [outer, module] = a === null ? [from.nodeId, b!] : [to.nodeId, a], loose = !graph.edges.some(edge => edge.from.nodeId === outer || edge.to.nodeId === outer);
-  if (a !== null && b !== null) return go(a);
-  return inside !== null ? { ...NONE, back: true } : loose ? { ...NONE, join: { nodeId: outer, module } } : { ...NONE, enter: module };
+  // 没有口给它走：看挪哪张卡就通，去那张卡在的一层。
+  const move = strayMove(next, without);
+  if (move) { const at = moduleHolding(groups, move.nodeId); return at === inside ? { ...NONE, move } : { ...go(at), move }; }
+  // 挪哪张都不通：叫他进到里面另拿一张。已经在里面了，就不再叫他出来，不然进进出出没个完。
+  const module = a ?? b!; return module === inside ? NONE : go(module);
 }
 /** 要删的是哪一根：两头都对上的；引导只说准了收的那一头，就是接在那个口上的。 */
 const cutting = (graph: CanvasGraph, outputs: readonly CanvasEndpoint[], inputs: readonly CanvasEndpoint[]) => { const into = graph.edges.filter(edge => inputs.some(end => same(end, edge.to))); return into.find(edge => outputs.some(end => same(end, edge.from))) ?? into[0]; };

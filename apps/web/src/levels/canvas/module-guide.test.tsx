@@ -50,6 +50,21 @@ describe('在哪一层动手', () => {
     expect(layerCall(write, graph, sight(collected), null)).toEqual({ nodeId: 'module-context', label: '双击进去' }); expect(layerCall(write, graph, sight(collected), 'context')).toBeNull();
     expect(layerCall(write, graph, sight([]), null)).toBeNull();
   });
+  it('要拿的几样归哪个收着的模块，就去哪一层拿；人已经在那儿了，不提“回到上一层”；本来放外面的照旧在外面', () => {
+    const lost = { ...graph, nodes: graph.nodes.filter(node => node.kind !== 'messages.build') }, add = (...kinds: string[]) => step({ does: 'add', kinds }), repair = add('system.prompt', 'messages.build');
+    expect(layerCall(repair, lost, sight(collected), null)).toEqual({ nodeId: 'module-context', label: '双击进去' }); expect(layerCall(repair, lost, sight(collected), 'context')).toBeNull();
+    // 没收着模块，都在外面。
+    expect(layerCall(repair, lost, sight([]), null)).toBeNull(); expect(stepLayer(repair, lost, sight([]))).toBeNull();
+    const form = add('tools.define'); expect(layerCall(form, graph, sight(collected), null)).toBeNull(); expect(layerCall(form, graph, sight(collected), 'context')?.label).toBe('');
+    // 两边都缺：先拿眼前这一层的，拿完了再去另一层。
+    const both = add('messages.build', 'tools.define'); expect(stepLayer(both, lost, sight(collected), 'context')).toBe('context'); expect(stepLayer(both, { ...lost, nodes: [...lost.nodes, { ...graph.nodes[0]!, id: 'mine', kind: 'messages.build' }] }, sight(collected), 'context')).toBeNull();
+  });
+  it('同一种组件在模块里外都有、说不准的，不带路；没有哪个收着的模块用得上它，就在外面', () => {
+    const loop = demoGraph('build-loop'), appends = loop.nodes.filter(node => node.kind === 'round.append').map(node => node.id), use = id('tools.execute', loop), got = appends.find(node => loop.edges.some(edge => edge.from.nodeId === use && edge.to.nodeId === node))!, less = { ...loop, nodes: loop.nodes.filter(node => node.id !== got), edges: loop.edges.filter(edge => edge.from.nodeId !== got && edge.to.nodeId !== got) };
+    const tools: EditorGroup[] = [{ id: 'module-tools', name: '工具执行', nodeIds: [use], collapsed: true, module: 'tools' }], again = step({ does: 'add', kinds: ['round.append', 'round.append'] });
+    expect(stepLayer(again, less, sight(tools))).toBeUndefined(); expect(layerCall(again, less, sight(tools), 'tools')).toBeNull(); expect(stepLayer(again, less, sight([]))).toBeNull();
+    const context = collectModule({ graph: loop, groups: [] }, ['system.prompt', 'input.history', 'input.current', 'messages.build'].map(kind => id(kind, loop))).groups; expect(layerCall(again, less, sight(context), 'context')?.label).toBe('');
+  });
   it('要改的卡在外面，人在模块里：圈“回到上一层”；不用动画布的步骤不圈', () => {
     expect(layerCall(step({ does: 'open', kind: 'llm.call', tab: 'latest' }), graph, sight(collected), 'context')?.label).toBe('');
     expect(layerCall(step({ does: 'run' }), graph, sight(collected), 'context')).toBeNull(); expect(layerCall(undefined, graph, sight(collected), 'context')).toBeNull();
@@ -82,6 +97,15 @@ describe('帮我做这一步', () => {
     const wire = (from: [string, string], to: [string, string]) => ({ does: 'wire', wire: { from: { kind: from[0], port: from[1] }, to: { kind: to[0], port: to[1] } } }) as GuideHelp;
     expect(setup(wire(['input.history', 'messages'], ['messages.build', 'history']), collected).calls).toEqual([`进 context ${id('messages.build')}`, `接 ${id('input.history')} ${id('messages.build')}`]);
     expect(setup(wire(['messages.build', 'messages'], ['llm.call', 'messages']), collected, { inside: 'context' }).calls).toEqual(['出', `接 ${id('messages.build')} ${id('llm.call')}`]);
+  });
+  it('拿组件：归哪个模块的，进到哪个里面拿；别的在外面拿；一样都不缺，什么都不做', () => {
+    const lost = { ...graph, nodes: graph.nodes.filter(node => node.kind !== 'messages.build') };
+    expect(setup({ does: 'add', kinds: ['system.prompt', 'messages.build', 'tools.define'] }, collected, { from: lost }).calls).toEqual(['进 context', '拿 messages.build', '出', '拿 tools.define']);
+    expect(setup({ does: 'add', kinds: ['messages.build'] }, collected, { from: lost, inside: 'context' }).calls).toEqual(['进 context', '拿 messages.build']); expect(setup({ does: 'add', kinds: ['messages.build'] }, [], { from: lost }).calls).toEqual(['拿 messages.build']); expect(setup({ does: 'add', kinds: ['messages.build'] }, collected).calls).toEqual([]);
+  });
+  it('接线：有一张放错了一层，看挪好以后的那一层', () => {
+    const mine = { ...graph.nodes.find(node => node.kind === 'messages.build')!, id: 'mine' }, from = { ...graph, nodes: [...graph.nodes.filter(node => node.kind !== 'messages.build'), mine], edges: graph.edges.filter(edge => edge.from.nodeId !== id('messages.build') && edge.to.nodeId !== id('messages.build')) }, groups = collected.map(group => ({ ...group, nodeIds: group.nodeIds.filter(node => node !== id('messages.build')) }));
+    expect(setup({ does: 'wire', wire: { from: { kind: 'system.prompt', port: 'text' }, to: { kind: 'messages.build', port: 'system' } } }, groups, { from }).calls).toEqual([`进 context ${id('system.prompt')}`, `接 ${id('system.prompt')} mine`]);
   });
   it('没收着模块，照老样子做', () => { expect(setup({ does: 'write', kind: 'system.prompt', text: '新的' }, []).calls).toEqual(['改', `写好 ${id('system.prompt')}`]); });
 });

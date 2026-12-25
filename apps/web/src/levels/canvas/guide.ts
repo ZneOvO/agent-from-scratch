@@ -346,6 +346,12 @@ export const peeked = (graph: CanvasGraph, groups: readonly EditorGroup[], kinds
 export const saw = (id: string) => ({ seen }: GuideSituation): boolean => seen?.includes(id) ?? false;
 /** 这封信先照现在的样子跑过（或者跳过）了。 */
 export const tried = (key: string) => ({ tried }: GuideSituation): boolean => tried.includes(key);
+/** 要放的几种里，画布上还缺哪几张。一种写了两遍的要两张：手上每有一张，就抵掉一遍。 */
+export function missingKinds(graph: CanvasGraph, kinds: readonly string[]): readonly string[] {
+  const missing = [...kinds];
+  for (const { kind } of graph.nodes) { const at = missing.indexOf(kind); if (at >= 0) missing.splice(at, 1); }
+  return missing;
+}
 export const has = (graph: CanvasGraph, kind: string): boolean => graph.nodes.some(node => node.kind === kind);
 /** 这种组件的这个输入端口上接着线。 */
 export function fed(graph: CanvasGraph, { kind, port }: GuidePort): boolean {
