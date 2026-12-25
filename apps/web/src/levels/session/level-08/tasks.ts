@@ -72,7 +72,7 @@ export const levelEightGuide: SessionGuidedLevel = {
       learned: '记下了，不等于她看得到。每次运行开始时，把有效的记录递给她。',
       steps: [
         { id: 'trial', text: '先新建一个会话，用示例文字跑一次', hint: '王大爷那封。可以跳过。', go: 'sessions', help: FRESH, trial: { key: NOTEBOOK, letter: MEMORY_INPUTS.glove } },
-        wire('notes', 'wire', '把记下的也递给她，和系统提示、目录放在一起', '', '“长期记忆”和“Skill 清单”是同一种接法：都夹在系统提示和消息组装中间，一张接一张。谁先谁后都行。'),
+        wire('notes', 'wire', '把记下的也递给她，和系统提示、目录放在一起', '进到“上下文组装”里改。', '进到“上下文组装”里，拿一张“长期记忆”。它和“Skill 清单”是同一种接法：都夹在系统提示和消息组装中间，一张接一张，谁先谁后都行。'),
         { id: 'run', text: '再新建一个会话，用示例文字跑一次', hint: '', go: 'sessions', letter: MEMORY_INPUTS.glove, help: FRESH, trouble: '她收到的里没有？到“记忆”看看是不是一条都没有。没有的话，用任务 2 的示例文字再跑一次，让她记下来。', done: now => practisedByAll(now, 3) },
         { id: 'compare', text: '和第 1 步那次比一比', hint: '这回第一次叫她时，就带着“站长的习惯”。', go: 'sessions', look: 'compare' },
       ],

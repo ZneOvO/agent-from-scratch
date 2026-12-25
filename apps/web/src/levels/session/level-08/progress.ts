@@ -29,7 +29,7 @@ export function nextStep(progress: SessionProgress): string | null {
   const tool = missingTool(progress); if (tool) return tool;
   if (round === 2) return completed(archive).some(report => memoryCalls(archive, report.runId).some(call => call.tool === 'remember' && call.outcome === 'added')) ? '到“记忆”页，看每条的来源是不是站长的原话。' : archive.reports.length ? '新建一个会话，用示例文字再运行一次。' : '到“会话”，用示例文字运行一次。';
   if (round === 3) {
-    if (solution && !systemSteps(solution.agents[0]!.flow).notes) return '到“接线”，把记下的也递给她，和系统提示、目录放在一起。';
+    if (solution && !systemSteps(solution.agents[0]!.flow).notes) return '到“接线”，进到“上下文组装”里，把记下的也递给她，和系统提示、目录放在一起。';
     return completed(archive).some(report => notesOfRun(archive, report.runId).length) ? '看“上下文”里的“站长的习惯”：第一次叫她就带着。' : archive.reports.length ? '新建一个会话，用示例文字再运行一次。' : '到“会话”，用示例文字运行一次。';
   }
   const changed = archives.some(item => completedRuns(item).some(({ report }) => usedInput(item, report.runId, MEMORY_INPUTS.change)));
