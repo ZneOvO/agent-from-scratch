@@ -6,7 +6,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { press } from './demo-walk';
 import { MODULES_MET_KEY } from '../src/levels/guide/module-intros';
-import { announce, back, bar, card, enter, find, help, onward, open, pick, read, ringed, shown, step, take, through, wire } from './modules-walk';
+import { announce, back, bar, card, enter, find, help, onward, open, pick, ringed, shown, step, take, through, wire } from './modules-walk';
 
 vi.mock('../src/levels/session/levels', async original => {
   const actual = await original<typeof import('../src/levels/session/levels')>(), { moduleStep } = await import('../src/levels/session/guide');
