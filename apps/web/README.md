@@ -22,7 +22,7 @@
 | `WorkspaceApp.tsx` | 应用外壳：建立平台会话、读课程目录、课程导航、按关卡挂载工作台或第五关页面、挂教学页 |
 | `workspace/` | 画布工作台 `CanvasWorkbench.tsx` 和它的面板（`RunSettings`、`ResultRail`、`TaskReader`、`EvaluationFeedback`、`component-details/`）；画布请求 `canvas-api.ts`、画布草稿 `canvas-store.ts`、Skill 的可用列表 `skill-store.ts`（第七关用）、记忆 `memory-store.ts`（第八关用）、派件程序 `project-store.ts`（第九关用）、运行进度 `canvas-runtime-observer.ts`；会话关卡的 `session-start.ts`（第一份草稿从哪来；画布上没收成模块的，替他收好）、`session-store.ts`、`session-lease.ts`、`session-presence.ts`；页面桥接的接口 `page-bridge.ts`；通用存储 `store.ts`、密钥过滤 `privacy.ts` |
 | `context/` | 用量和上下文页：`context-usage.ts` 算每部分占多少，`ContextView.tsx` 显示。见下面“用量和上下文页” |
-| `editor/sharedcanvas/` | 画布组件 `TeachingCanvas`（基于 `@xyflow/react`）：节点外观、端口中文名（`visual-model.ts`）、连线、手势、布局 |
+| `editor/sharedcanvas/` | 画布组件 `TeachingCanvas`（基于 `@xyflow/react`）：节点外观、端口中文名（`visual-model.ts`）、连线、手势、布局。模块：外面的模块卡、里面的输入块输出块长什么样在 `ModuleViews.tsx`，画哪几样、口叫什么、线怎么并成一根在 `module-display.ts`，里面怎么摆在 `module-layout.ts`，接线、删线、收、拆怎么写回画布在 `module-edit.ts`，引导要接的线现在差哪一段、该先进哪个模块在 `module-hint.ts`；各块和画布怎么说话在 `canvas-interaction.ts` |
 | `editor/session-canvas/` | 会话关的画布，第五到第十关在用：`fold.ts` 把方案画成图、再写回去，`state.ts` 管带来的和能动的，`run-lights.ts` 管亮灯，`SessionCanvas` 里面就是 `TeachingCanvas` |
 | `editor/groups.ts` | 收在一起的几样：四个模块收成 `collectModule`、拆开 `releaseModule`、往里添卡 `addToModule`、进下一关替他收好 `gatherModules`，和以前随便合的组。只改编辑状态，不碰方案 |
 | `editor/loop/`、`editor/session/` | 第七到十一关还在用的老接线页，换完再删：`SessionKernelEditor` 里面用 `LoopEditor` |
