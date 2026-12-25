@@ -31,3 +31,11 @@ test('第六关：照着圈出来的几张收成“上下文压缩”，收完�
   await expect(second).toContainText('里面接好，外面也要接上。'); await second.getByText('卡住了').click(); await expect(second).toContainText('里面：超过了去“划分历史”'); await expect(second).toContainText('外面：循环历史接到“进入”');
   await help(page, '用示例文字让她把十三份重读一遍'); expect(model.requests).toHaveLength(0);
 });
+
+test('第六关：很旧的进度，没收过模块就到了任务 4：页面不报错，不卡住，在外面接也打勾', async ({ page, model }) => {
+  test.setTimeout(120_000); await openDemo(page, LEVEL); await enterAfter(page, LEVEL, { done: 3, round: 3, reference: 3, advanced: 3 }, '自动压缩'); await toWiring(page);
+  await expect(page.locator('.canvas-module-card[data-module="compaction"]')).toHaveCount(0); const [split, update] = await Promise.all(['划分历史', '应用摘要'].map(name => page.locator('.session-wiring .canvas-node[data-node-id]').filter({ has: page.locator('header').getByText(name, { exact: true }) }).getAttribute('data-node-id')));
+  const check = await take(page, 'context.check'); await button(page, '整理布局').click();
+  await drag(page, `history.next → ${check}.enter`); await drag(page, `${check}.under → call.enter`); await expect(step(page, '每次叫她之前，先看一眼用量')).toHaveAttribute('data-state', 'done');
+  await drag(page, `${check}.over → ${split}.enter`); await drag(page, `${update}.next → history.repeat`); await expect(at(page)).toContainText('用示例文字让她把十三份重读一遍'); expect(model.requests).toHaveLength(0);
+});
