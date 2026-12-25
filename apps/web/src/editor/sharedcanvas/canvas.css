@@ -465,6 +465,9 @@
 /* 只接了一头的口：插口外面一圈橙。刚露出来的口闪几下。 */
 .canvas-port[data-missing]:not([data-hinted=true]):not([data-compatible=true]):not([data-snapped=true]) .react-flow__handle::after { box-shadow:0 0 0 4px color-mix(in srgb,var(--warning) 26%,transparent); }
 .canvas-port[data-stray] .canvas-port-label { color:var(--danger-ink); }
+/* 点了运行，外面这根线接错了：口上一圈红，名字也红。 */
+.canvas-port[data-fault]:not([data-hinted=true]):not([data-compatible=true]):not([data-snapped=true]) .react-flow__handle::after { box-shadow:0 0 0 4px color-mix(in srgb,var(--danger) 34%,transparent); }
+.canvas-port[data-fault] .canvas-port-label { color:var(--danger-ink); font-weight:650; }
 .canvas-port[data-fresh=true] .canvas-port-label { animation:canvas-port-fresh .8s ease-in-out 4 alternate; border-radius:5px; background:color-mix(in srgb,var(--accent) 12%,transparent); }
 @keyframes canvas-port-fresh { to { background:color-mix(in srgb,var(--accent) 34%,transparent); } }
 @media (prefers-reduced-motion:reduce) { .canvas-port[data-fresh=true] .canvas-port-label { animation:none; } }

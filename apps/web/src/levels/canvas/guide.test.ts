@@ -228,6 +228,8 @@ it('第二关的格式要求和正式题都不写死某一位客人的值', () =
   const format = two.tasks[3]!.steps.find(step => step.id === 'format')!.tip!.copy!;
   expect(format).toBe(COMPOSE_FORMAT);
   for (const word of ['码头镇', '山脚村', '3', '2', '5']) expect(format).not.toContain(word);
+  // 第一次讲模块，先点名是哪四样。
+  expect(guidedLevel('compose-messages')!.tasks.at(-1)!.teach.split('\n')[0]).toBe('系统提示、历史消息、本轮用户消息、消息组装，这四样只管一件事：把发给模型的消息备齐。做同一件事的几样，收成一个模块。以后整个拿来用；要改，就进到里面改。');
   expect(twoSet.teachingRounds).toBe(3); expect(twoSet.cases.map(item => item.caseId)).toEqual(['compose-transfer']);
   expect(two.tasks.map(task => task.run)).toEqual([undefined, 1, 2, 3, 'final']);
 });

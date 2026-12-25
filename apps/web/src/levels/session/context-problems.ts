@@ -1,10 +1,11 @@
 // 第六关写摘要的那一串、“检查用量”接错了，标哪张卡、怎么说。
 // 十六种接法和每一种的说法见 docs/plans/learner-experience/level-06-canvas-spec.md 第五节。
-import type { FlowSpec, NodeSpec, SolutionSpec } from '@agent-learning/contracts';
+import type { EditorGroup, FlowSpec, NodeSpec, SolutionSpec } from '@agent-learning/contracts';
 import { isContextCard } from '../../../../../packages/levels/src/context-management';
 import { comesFrom, FORKS, target } from '../../../../../packages/levels/src/flow-parts';
 import { findSessionLoop } from '../../../../../packages/levels/src/session-roles';
 import type { SessionLoop } from '../../../../../packages/levels/src/session-roles';
+import { collected, TOO_EARLY, whyBack } from './module-faults';
 import type { WiringProblem } from './wiring-problems';
 
 /** 从这张卡往后走得到的卡，转回去、叫她、说完就停。 */
@@ -45,8 +46,10 @@ function askedStretch(flow: FlowSpec, loop: SessionLoop): Set<string> {
   }
   return after;
 }
-/** “检查用量”放错了地方，或者压缩完没转回去。 */
-function turnProblems(flow: FlowSpec, loop: SessionLoop, checks: readonly NodeSpec[], update: NodeSpec | undefined): WiringProblem[] {
+/** 在模块里面，“应用摘要”该往哪接。 */
+export const TO_DONE = '“继续”接到“压缩完”。';
+/** “检查用量”放错了地方，或者压缩完没转回去。inside：“应用摘要”收在模块里，那儿看不到循环历史，要去的是“压缩完”。 */
+function turnProblems(flow: FlowSpec, loop: SessionLoop, checks: readonly NodeSpec[], update: NodeSpec | undefined, inside: boolean): WiringProblem[] {
   const kindOf = (id: string | undefined) => flow.nodes.find(node => node.id === id), problems: WiringProblem[] = [];
   // 她说完以后、还没存答复就看一眼的，跑得完，不标红；存过以后再看，和取完资料以后看是一样的错。
   const fetched = new Set(['true', 'false'].flatMap(exit => { const to = target(flow, loop.branch, exit); return to && to !== loop.again && to !== loop.finish ? [...exit === 'true' ? [to] : [], ...onward(flow, loop, to)] : []; }));
@@ -54,26 +57,26 @@ function turnProblems(flow: FlowSpec, loop: SessionLoop, checks: readonly NodeSp
   for (const { id } of checks) {
     const over = kindOf(target(flow, id, 'over'));
     if (kindOf(target(flow, id, 'under'))?.kind === 'context.split') problems.push({ nodeId: id, message: '没超过的时候去压缩了。两个出口换一下。' });
-    else if (fetched.has(id)) problems.push({ nodeId: id, message: '放在这里，这一圈新添的还没接进循环历史。放到循环历史和 LLM Call 中间。' });
+    else if (fetched.has(id)) problems.push({ nodeId: id, message: `${TOO_EARLY}放到循环历史和 LLM Call 中间。`, path: 'early' });
     else if (over && (over.kind === 'context.update' || over.kind === 'llm.call' && over.id !== loop.call)) problems.push({ nodeId: id, message: '还没分出旧内容。“超过”接到划分历史。' });
   }
   const back = update && target(flow, update.id, 'next');
-  const message = back === undefined ? null : back === loop.start || back === loop.reader ? '“进入”是从头开始。要再转一圈，接“再次执行”。'
-    : back === loop.call || checks.some(check => check.id === back) ? '她要从循环历史拿换好的。先回“再次执行”。'
-      : back === loop.finish ? '她还没回信。换好了要再转一圈，接“再次执行”。' : null;
-  if (message) problems.push({ nodeId: update!.id, message });
+  const [kind, way] = back === undefined ? [] : back === loop.start || back === loop.reader ? ['history.loop', '要再转一圈，接“再次执行”。']
+    : back === loop.call || checks.some(check => check.id === back) ? ['llm.call', '先回“再次执行”。']
+      : back === loop.finish ? ['output', '换好了要再转一圈，接“再次执行”。'] : [];
+  if (kind) problems.push({ nodeId: update!.id, message: `${whyBack(kind)}${inside ? TO_DONE : way}`, path: 'back' });
   return problems;
 }
 export const NO_INSTRUCTIONS = '压缩要求不能空着。';
 /** 只看第六关的几张卡。不标红的两种（两个出口都叫她、放在她说完以后）不在这里：跑得完，跑完再说。 */
-export function contextProblems(solution: SolutionSpec, compacting: boolean): WiringProblem[] {
+export function contextProblems(solution: SolutionSpec, compacting: boolean, groups: readonly EditorGroup[] = []): WiringProblem[] {
   const flow = solution.agents[0]!.flow, splits = flow.nodes.filter(node => node.kind === 'context.split'), updates = flow.nodes.filter(node => node.kind === 'context.update'), checks = flow.nodes.filter(node => node.kind === 'context.check');
   if (!splits.length && !updates.length && !checks.length) return [];
   const loop = findSessionLoop(flow), update = updates.find(node => flow.edges.some(edge => edge.to === node.id)) ?? updates[0];
   const entered = (node: NodeSpec) => flow.edges.some(edge => edge.to === node.id);
   // 单独放着的那一串，开始运行时不用它，接一半也不算错。
   const inUse = compacting || splits.some(entered) || checks.some(check => ['llm.call', 'context.update'].includes(flow.nodes.find(node => node.id === target(flow, check.id, 'over'))?.kind ?? ''));
-  const turn = loop ? turnProblems(flow, loop, checks.filter(entered), inUse || update && target(flow, update.id, 'next') ? update : undefined) : [];
+  const turn = loop ? turnProblems(flow, loop, checks.filter(entered), inUse || update && target(flow, update.id, 'next') ? update : undefined, !!update && collected(groups, update.id)) : [];
   const split = splits.find(node => target(flow, node.id, 'next')) ?? splits[0];
   // 没写压缩要求，编译不过；这张卡在用的时候才说。
   if (inUse && split && !String(split.config.instructions ?? '').trim()) return [{ nodeId: split.id, message: NO_INSTRUCTIONS }];

@@ -29,7 +29,8 @@
 .intro-specimen[data-role=data] .intro-body { --fold: 24px; --fold-rim: color-mix(in srgb, var(--tone-data) 55%, var(--bg-surface)); position: relative; padding-top: 18px; border-color: var(--fold-rim); border-radius: 6px; background: color-mix(in srgb, var(--tone-data-soft) 62%, var(--bg-surface)); box-shadow: none; clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%); }
 .intro-specimen[data-role=data] .intro-body::before { content: ""; position: absolute; top: -1.5px; right: -1.5px; width: var(--fold); height: var(--fold); border-radius: 0 0 0 4px; background: linear-gradient(to top right, color-mix(in srgb, var(--tone-data) 30%, var(--bg-surface)) calc(50% - 1.5px), var(--fold-rim) calc(50% - 1.5px) 50%, transparent 50%); }
 .intro-specimen[data-role=data] .intro-icon { background: transparent; }
-.intro-ports { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+/* 写上 .intro-page，才压得过上面正文列表的左边距：不然右边那排口离卡有一条缝。 */
+.intro-page .intro-ports { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .intro-ports[data-side=in] { justify-items: end; }
 .intro-ports[data-side=out] { justify-items: start; }
 .intro-ports li { position: relative; max-width: 100%; padding: 1px 8px; border-radius: 999px; background: var(--bg-surface); color: var(--intro-ink); font-size: 12px; line-height: 20px; overflow-wrap: anywhere; }
@@ -55,7 +56,6 @@
 /* 模块介绍页（ModuleIntro.tsx）：中间是画布上那张模块卡（canvas.css 的 .canvas-folder），照画布平常的大小缩一点；底下叠着两层，多留点空。 */
 .intro-specimen[data-module] { --intro-accent: var(--group); --intro-ink: var(--ink); padding-bottom: 34px; }
 @media (min-width: 521px) { .intro-specimen[data-module] { grid-template-columns: minmax(0, 1fr) 240px minmax(0, 1fr); } }
-.intro-page .intro-specimen[data-module] .intro-ports { padding: 0; }
 .intro-folder { justify-self: center; width: 300px; zoom: .8; }
 /* 里面有哪几样，图标和画布上的一样。 */
 .intro-page .intro-inside { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }

@@ -54,9 +54,13 @@ export interface SessionGuideRailProps {
 /** “卡住了”一层一层给：断在哪（步骤上写好的一句）、还空着的口、再点一下才亮（session-canvas-spec.md 第五节）。 */
 export interface StuckWiring {
   readonly loose: readonly { readonly id: string; readonly name: string; readonly ports: string }[];
+  /** 自己接自己的卡：wrong 接在名字后面，说清哪两个口；fix 是怎么改。 */
+  readonly selfs?: readonly { readonly id: string; readonly name: string; readonly wrong: string; readonly fix: string }[];
+  /** 放错了一层，要先挪过去的那张，上面两样里都没有它的时候才写。 */
+  readonly move?: { readonly id: string; readonly name: string; readonly to: string } | undefined;
   /** 组件箱里还有没拿的。 */
   readonly missing: readonly string[];
-  /** 手上的卡还有没接对的口，亮得出来。 */
+  /** 手上的卡还有没接对的口，亮得出来。有一张放错了一层的，先挪它，这时候没有口可亮。 */
   readonly next: boolean;
   readonly lit: boolean;
   light(): void;
@@ -128,11 +132,14 @@ function GuideBody(p: SessionGuideRailProps) {
 /** 任务开头的话，换行就是分段。 */
 const Teach = ({ text }: { text: string }) => <div className="guide-teach">{text.split('\n').map(line => <p key={line}>{line}</p>)}</div>;
 /** 还差什么，点名字跳过去；再点才把该接的口亮出来。 */
-function Stuck({ loose, missing, next, lit, light, locate }: StuckWiring) {
+function Stuck({ loose, selfs = [], move, missing, next, lit, light, locate }: StuckWiring) {
+  const jump = (id: string, name: string) => <button type="button" className="guide-link" title="在画布上找到它" onClick={() => locate(id)}>{name}</button>;
   return <div className="guide-stuck">
-    {loose.length > 0 && <><p>还空着的口：</p><ul>{loose.map(item => <li key={item.id}><button type="button" className="guide-link" title="在画布上找到它" onClick={() => locate(item.id)}>{item.name}</button>：{item.ports}</li>)}</ul></>}
+    {selfs.map(item => <p key={item.id}>“{jump(item.id, item.name)}”{item.wrong}。{item.fix}。</p>)}
+    {move && <p>“{jump(move.id, move.name)}”{move.to}。</p>}
+    {loose.length > 0 && <><p>还空着的口：</p><ul>{loose.map(item => <li key={item.id}>{jump(item.id, item.name)}：{item.ports}</li>)}</ul></>}
     {missing.length > 0 && <p>组件箱里还有没拿的：{missing.join('、')}。</p>}
-    {!loose.length && !missing.length && next && <p>还差一处：可能是漏了一根，也可能是接错了地方。</p>}
+    {!loose.length && !selfs.length && !missing.length && next && <p>还差一处：可能是漏了一根，也可能是接错了地方。</p>}
     {next && <button type="button" aria-pressed={lit} onClick={light}>{lit ? '不亮了' : '把该接的口亮出来'}</button>}
   </div>;
 }

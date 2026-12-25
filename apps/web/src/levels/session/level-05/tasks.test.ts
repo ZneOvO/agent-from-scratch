@@ -67,7 +67,7 @@ it('记进登记簿的“卡住了”，接到哪了就说还差的那一样：�
 it('再排一件：接好“检查下一任务”以后，必须收成“答复处理”：没有“跳过”；撤销了要再收一次；收好才往下走', () => {
   const solution = roundSessionSolution(5), all = collected(solution), without = all.filter(group => group.module !== 'answer'), now = at(5, solution, without);
   expect(now).toMatchObject({ hint: '存下、看补充、看排队的，都是她说完以后的事。它叫“答复处理”。', step: { id: 'collect-answer', text: '把回信以后的几样收成一个模块', go: 'kernel', help: { does: 'collect', module: 'answer' } } }); expect(now.step.skippable).toBeUndefined();
-  // 收过的记号还在，模块没了，就是撤销了。
+  // 只看画布上有没有这个模块：记着进去过、记着跳过了，都不算收过。
   for (const change of [{ looked: ['entered:answer'] as const }, { skipped: ['collect-answer'] }]) expect(at(5, solution, without, change).step.id).toBe('collect-answer');
   expect(at(5, solution, all).step.id).toBe('run-a');
 });

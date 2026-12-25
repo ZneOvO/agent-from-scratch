@@ -4,6 +4,7 @@ import type { CanvasEditorState, CanvasGraph, ModuleKind, ModuleSegment } from '
 import type { ConnectOptions } from '../../../../../packages/capabilities/src';
 import { connectModuleWire, cutModuleWires, dropModuleCards, moduleWireError, regroup, replaceGraph } from '../../../../../packages/levels/src/module-wires';
 import type { ModuleBoard } from '../../../../../packages/levels/src/module-wires';
+import { moduleHome, moduleTakes } from '../../../../../packages/levels/src/modules';
 import type { Recognised } from '../../../../../packages/levels/src/modules';
 import { addToModule, collectModule } from '../groups';
 import type { EditorGroup } from '../groups';
@@ -52,6 +53,11 @@ export function collect(value: CanvasDocument, selected: readonly string[]): { r
 /** 放进这个模块：在里面从组件箱拿的，在外面点“收进”的。 */
 export const putInside = (value: CanvasDocument, module: ModuleKind, nodeId: string): CanvasDocument => { const board = boardOf(value); return withGroups(value, regroup(board, addToModule(board.groups, module, nodeId))); };
 
+/** 放在外面的这张，该不该收进哪个收着的模块：该的，卡下面会挂“收进‘X’”。几处都用得上、还说不准的也算，引导可能叫他收进去。 */
+export function fitsModule({ graph, groups }: ModuleBoard, nodeId: string): boolean {
+  const kept = groups.flatMap(group => group.module ?? []), home = moduleHome(graph, nodeId), kind = graph.nodes.find(node => node.id === nodeId)?.kind ?? '';
+  return home === undefined ? kept.some(module => moduleTakes(module, kind)) : home !== null && kept.includes(home);
+}
 /** 外面那张模块卡摆在哪：里面几张的左上角。 */
 export const moduleOrigin = (value: CanvasDocument, module: ModuleKind): CanvasPoint | null => {
   const group = value.editorState.groups?.find(item => item.module === module), ids = group?.nodeIds.filter(id => value.graph.nodes.some(node => node.id === id)) ?? [];
