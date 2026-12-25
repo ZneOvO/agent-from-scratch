@@ -3,7 +3,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { enterAfter, openDemo, readDraft, runSample, step, toWiring } from './by-hand';
 import { intoModule, outOfModule } from './session-page';
-import { button, expect, test } from './support';
+import { button, expect, openUncollected, test } from './support';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 const canvas = (page: Page) => page.locator('.teaching-canvas:visible');
@@ -41,8 +41,7 @@ const solution = async (page: Page, levelId: string) => JSON.stringify((await re
 
 test('上下文组装（第三关）：少选一样会说差什么；收好了双击进去，删一张、另拿一张接上，出来以后外面的线照旧，跑一次', async ({ page, model }) => {
   test.setTimeout(180_000);
-  // 打开时已经收着：先拆开，再自己收。
-  await page.goto('/?demo=call-tools'); await expect(page.locator('.canvas-node')).toHaveCount(3, { timeout: 60_000 }); await page.waitForTimeout(500); await page.locator('.canvas-module-release').dispatchEvent('click'); await expect(page.locator('.canvas-node')).toHaveCount(6);
+  await openUncollected(page);
   // 工牌上的格式要求和模块没关系，这一步替他做，回信才和预设的对得上。
   await expect(page.locator('.guide-announce')).toContainText('把工牌上登记单的格式要求删掉', { timeout: 60_000 }); await button(page, '帮我做这一步').first().click(); await expect(page.locator('.guide-announce')).toContainText('点“运行”，听听她怎么答');
   await collect(page, 'current', 'past', 'system'); await expect(notice(page)).toContainText('还差“消息组装”'); await expect(page.locator('.canvas-node')).toHaveCount(6); await page.mouse.click(1000, 900);

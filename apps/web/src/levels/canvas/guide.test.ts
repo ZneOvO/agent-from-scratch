@@ -215,7 +215,7 @@ it('第二关任务 2、3：聊天记录没放全先补；格式要求按字段�
   expect(at2(4, now({ ...ready, history: 4, tried: ['form'], seen: ['form'], system: 'destination timesPerWeek lettersPerTime reminders' }))).toBe('run');
   // 到了任务 4，聊天记录是题目给的，不再要“放进去”；格式丢了就补回来。
   expect(at2(5, now({ ...ready, history: 0 }))).toBe('repair-format');
-  // 先收成“上下文组装”，进去看看再回来，才去运行；没收就跑通了的，前面两步算做完，不拦着。
+  // 先收成“上下文组装”，进去看看再回来，才去运行。
   const last = { ...ready, history: 0, system: 'destination timesPerWeek lettersPerTime reminders' };
   expect(at2(5, now(last))).toBe('collect'); expect(at2(5, now({ ...last, seen: ['collected:context', 'entered:context', 'left:context'] }))).toBe('run'); expect(at2(5, now({ ...last, passed: true }))).toBe('finish');
   // 旧线又接回去了：从任务 2 起插一步删掉。
@@ -369,7 +369,7 @@ const plain = PLAIN_BADGE.replace('{员工}', '小满'), before = { ...on, syste
 /** “上下文组装”收着。 */
 const packed: EditorGroup[] = [{ id: 'module-context', name: '上下文组装', nodeIds: ['input.current', 'input.history', 'system.prompt', 'messages.build'], collapsed: true, module: 'context' }];
 
-it('第三关导入三步：进到“上下文组装”里删登记单格式、跑一次寄信须知、看本轮详情；跳过也算跑过；模块收着、拆开了都一样', () => {
+it('第三关导入三步：进到“上下文组装”里删登记单格式、跑一次寄信须知、看本轮详情；跳过也算跑过；旧画布上没有模块的也一样', () => {
   for (const groups of [packed, []]) {
     const steps = [
       now({ ...before, groups, system: '你叫小满。请按 JSON 格式回复登记单。' }),
@@ -427,7 +427,7 @@ it('第三关插步：任务 1 起登记单格式又写回去要删；任务 2 �
   expect(at3(3, now({ ...form, graph: graph(SEVEN, [ANSWER, BADGE, LETTER, STACK, PAST, FORM]) }))).toBe('repair-capability');
   expect(at3(2, now({ ...form, graph: able(graph(SEVEN, [BADGE, LETTER, STACK, PAST, FORM])) }))).toBe('repair-answer');
   expect(at3(4, now({ ...form, graph: able(graph(EIGHT, [BADGE, LETTER, STACK, PAST, FORM])) }))).toBe('wire-request');
-  // 跳过了导入、模块收着还是拆开了，都不多插步骤。
+  // 跳过了导入的，不多插步骤；旧画布上没有模块的也一样。
   for (const groups of [[], packed]) { expect(at3(2, now({ ...form, groups }))).toBe('done'); expect(at3(3, now({ ...form, groups }))).toBe('run'); }
 });
 it('第三关的任务对着哪道题：导入和任务 1 借第 1 轮，任务 2、3 是练习第 1、2 轮，都用寄信须知；最后一个换成线路时刻表', () => {

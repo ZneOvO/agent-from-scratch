@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 // 第二关连着走到第四关，全自己动手，一次“帮我做这一步”都不点（docs/plans/learner-experience/modules-tasks.md 第五节）。
-// 后一关都从前一关的完成页点进去，不刷新。故意选错、拆开、跳过导入、中途刷新的，也都走得下去。回复是演示里预设好的，别的和学习者看到的一样。
+// 后一关都从前一关的完成页点进去，不刷新。故意选错、跳过导入、中途刷新的，也都走得下去；旧进度里没收过模块的，进来时替他收好。回复是演示里预设好的，别的和学习者看到的一样。
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
+import { passLevels } from '../../../tests/e2e/pass-levels';
+import { demoSecret } from '../src/demo/entry';
 import { press } from './demo-walk';
 import { MODULES_MET_KEY } from '../src/levels/guide/module-intros';
 import { all, announce, back, bar, card, collect, enter, find, lit, notice, onward, open, read, refresh, ringed, shown, step, take, wire } from './modules-walk';
@@ -30,7 +32,6 @@ const tap = async (name: string, then: string) => waitFor(() => { if (announce()
 const run = async () => { await free(); await press('运行'); };
 /** 收好信，从完成页进下一关。正在存的时候整页都点不动，等目录里那一关点得动了再点。 */
 const finish = async (level: string, number: number) => { await step('收好信，结束这一关'); await press('收好信'); const dialog = await screen.findByRole('dialog', { name: '这一关通关了' }); await waitFor(() => expect(document.querySelectorAll<HTMLButtonElement>('.course-level')[number - 1]!.disabled).toBe(false)); fireEvent.click(within(dialog).getByRole('button', { name: `进入${level}` })); };
-const release = (kind: string) => waitFor(() => { if (shown().includes(`module-${kind}`)) fireEvent.click(card(`module-${kind}`).querySelector('.canvas-module-release')!); expect(shown()).not.toContain(`module-${kind}`); }, { interval: 200 });
 
 /** 第二关，做到最后一个任务。 */
 async function levelTwo() {
@@ -68,9 +69,7 @@ it('第二关到第四关全自己动手：收成“上下文组装”，进第�
   await step('再点“运行”，和导入那次比一比'); await run(); await step('看看她要用哪个工具'); await look('call', '她提出的工具请求'); await close(); await onward('任务 2', '下一个任务：让工具去取');
   await step('放上“Tool Use”'); const use = await take('tools.execute'); await join('把工具请求交给 Tool Use', 'call 输出 toolRequests', `${use} 输入 toolRequests`); await cut('删掉回答连到出口的线', 'output', 'LLM Call'); await join('把取回的资料放到出口', `${use} 输出 results`, 'output 输入 toolResults');
   await step('点“运行”，和导入那次比一比'); await run(); await step('看看取回了什么'); await look('tools-execute', '取回来的原文'); await close(); await onward('任务 3', '下一个任务：先后由您定');
-  await step('接执行线：LLM Call 做完，轮到 Tool Use'); await known('数据线和执行线'); await join('接执行线：LLM Call 做完', 'call 输出 next', `${use} 输入 enter`); await join('再接一根：Tool Use 做完', `${use} 输出 next`, 'output 输入 enter'); await step('点“运行”');
-  // 通关那次运行以前把模块拆开：不催他再收，进第四关时替他收好。
-  await release('context'); expect(shown()).toHaveLength(8); expect(announce()).toContain('点“运行”'); await run(); await finish('第四关', 4);
+  await step('接执行线：LLM Call 做完，轮到 Tool Use'); await known('数据线和执行线'); await join('接执行线：LLM Call 做完', 'call 输出 next', `${use} 输入 enter`); await join('再接一根：Tool Use 做完', `${use} 输出 next`, 'output 输入 enter'); await step('点“运行”'); await run(); await finish('第四关', 4);
 
   // 第四关：提示说的是看得见的那张模块卡，亮的也是它的口。
   await step('点“运行”，听听她怎么答'); await waitFor(() => expect(shown()).toContain('module-context')); await run(); await step('找另一份资料写在哪'); fireEvent.click(await waitFor(() => { const more = find('.letter-results .fetched-page-more'); expect(more).toBeTruthy(); return more!; })); await read('找另一份资料写在哪'); await step('看看她被叫了几次'); await look('call', '她只被叫了一次'); await close(); await onward('导入', '下一个任务：看完再回');
@@ -95,6 +94,13 @@ it('跳过第三关的导入：不插别的步骤，只叫他进“上下文组�
   for (const word of ['合成一组', '展开', '折叠', '叠好的消息', '再收起来']) expect(find('.guide-rail')!.textContent).not.toContain(word);
 }, 120_000);
 
-it('第三关把模块拆开：直接圈工牌，不催他再收，照样往下走', async () => {
-  open('call-tools'); await step(BADGE); await release('context'); await waitFor(() => expect(ringed()).toEqual(['system：双击这里，打开设置'])); await badge((_old, given) => given); await step('点“运行”，听听她怎么答'); await run(); await step('看看她这次收到了什么'); expect(shown()).toHaveLength(6);
+it('旧进度里没收过模块：通关时画布上一张模块卡都没有，进第三、四关时替他收好，不弹介绍', async () => {
+  open('connect-model'); localStorage.removeItem(MODULES_MET_KEY); await step('把 LLM Call 放到画布上');
+  // 四关都用没收过模块的方案做完：和很早以前通关留下的记录一样。
+  const call = async <T,>(path: string, body?: unknown): Promise<T> => { const response = await fetch(`/api/v1${path}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); const value = await response.json() as T; if (!response.ok) throw Error(`${path} ${response.status} ${JSON.stringify(value)}`); return value; };
+  await passLevels(call, { secret: demoSecret() }); await refresh();
+  for (const [number, rest] of [[3, ['call', 'output']], [4, ['call', 'definitions', 'output', 'tool']]] as const) {
+    fireEvent.click(await waitFor(() => { const entry = document.querySelectorAll<HTMLButtonElement>('.course-level')[number - 1]!; expect(entry.disabled).toBe(false); return entry; })); await waitFor(() => expect(shown().sort()).toEqual([...rest, 'module-context'].sort()));
+    expect(card('module-context').textContent).toContain('4 样'); expect(screen.queryByRole('dialog', { name: '上下文组装' })).toBeNull();
+  }
 }, 120_000);

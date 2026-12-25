@@ -260,7 +260,7 @@ export function CanvasWorkbench(props: CanvasWorkbenchProps) {
         const previousDraft = index > 0 ? await props.store.load(workspace.workspaceId, ids[index - 1]!) : undefined;
         const choices = previousDraft ? [previousDraft.connection, ...previousDraft.connectionHistory] : [];
         const connection = binding?.kind === 'model' ? connectionFor(binding, choices) : unsetConnection();
-        // 上一关没收、拆开了的模块，进来时替他收好。
+        // 旧进度里没收过模块的，进来时替他收好。
         const carried = previous ? { graph: previous.method.canonicalSolution, editorState: { ...previous.editorState, groups: gatherModules(previous.method.canonicalSolution, previous.editorState.groups ?? []) } } : undefined;
         value = newCanvasLearningDraft(connection, props.plugin?.initialInput ?? initialInput(level), carried, { workspaceId: workspace.workspaceId, levelId: level });
         if (previous && previousDraft) value.connectionSelections = Object.fromEntries(previous.method.canonicalSolution.bindings.filter(b => b.kind === 'model').map(b => [b.bindingId, selectionFor(b, metadataForMethod(previousDraft, previous.method.methodHash))]));

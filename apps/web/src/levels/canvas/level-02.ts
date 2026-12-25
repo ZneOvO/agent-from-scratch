@@ -148,7 +148,7 @@ export const levelTwo: GuidedLevel = {
       opens: ALL, fresh: [],
       figure: () => [],
       steps: [
-        // 不想收，直接点“运行”也行：跑通了这两步就算做完，进第三关时替他收好。
+        // 必须收，不给跳过：没做完这两步，“运行”是灰的，鼠标停上去写着先做哪一步。
         { id: 'collect', text: '把备消息的四样收成一个模块', hint: '按住 Shift 点：系统提示、历史消息、本轮用户消息、消息组装，再点“收成模块”。它叫“上下文组装”。', brief: '按住 Shift 点亮着的四样，再点“收成模块”。', ...moduleStep({ does: 'collect', module: 'context' }) },
         { id: 'visit', text: '双击“上下文组装”，进去看看，再回来', hint: '四样原样都在。外面只剩一个口：消息列表。收不收，她收到的消息一个字都不差。', ...moduleStep({ does: 'enter', module: 'context', back: true }) },
         { id: 'run', text: '点“运行”，回这封信', hint: '聊天记录已经换成阿禾的。', help: { does: 'run' }, done: ({ passed }) => passed },

@@ -192,16 +192,20 @@ const press = (name: string) => waitFor(() => { const found = screen.getAllByRol
 /** 等自动核对有机会发生：它在运行结束、记录读回来以后才发。 */
 const settle = () => new Promise(resolve => setTimeout(resolve, 600));
 
+/** 通关以后的样子：该收的模块收着，最后一个任务里进去看过、又出来了。 */
+const passedDraft = (workspaceId: string, levelId: Parameters<typeof demoReferenceDraft>[1]) => { const draft = demoReferenceDraft(workspaceId, levelId, undefined, true); return { ...draft, tool: { ...draft.tool, confirmed: true }, teachingState: { guide: { task: guidedLevel(levelId)!.tasks.length, finished: true, seen: ['entered:context', 'left:context'] } } }; };
+/** 等这张卡看得见。收在“上下文组装”里的，先进去。 */
+const reach = async (nodeId: string) => { await waitFor(() => expect(document.querySelector(`.canvas-module-enter, [data-node-id="${nodeId}"]`)).toBeTruthy(), { timeout: 60_000 }); await enabledButton('运行'); if (!document.querySelector(`[data-node-id="${nodeId}"]`)) enterModule(); };
 /** 演示里只有预设的回复，通关以后也不说“写自己的信”（experience-interview.md 第十节第 14 条）。 */
 function noOwnLetter() { for (const words of ['还想聊两句', '写一封自己的信', '写自己的信']) expect(document.body.textContent).not.toContain(words); }
 
 it.each(CANVAS_LEVEL_IDS)('%s 演示里通关以后也不能写自己的信：没有那句话，也没有按钮', async levelId => {
   browserDoubles(); runtime = demoRuntime(levelId);
-  const { workspaceId } = await runtime.prepare(), draft = demoReferenceDraft(workspaceId, levelId); draft.tool.confirmed = true;
-  await runtime.services.canvasStore!.save(workspaceId, levelId, { ...draft, teachingState: { guide: { task: guidedLevel(levelId)!.tasks.length, finished: true } } });
+  const { workspaceId } = await runtime.prepare(), draft = passedDraft(workspaceId, levelId);
+  await runtime.services.canvasStore!.save(workspaceId, levelId, draft);
   render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
   const input = draft.graph.nodes.find(node => node.kind === 'input.current')!.id;
-  await waitFor(() => expect(document.querySelector(`[data-node-id="${input}"] .canvas-node-inspect`)).toBeTruthy(), { timeout: 60_000 }); await enabledButton('运行'); noOwnLetter();
+  await reach(input); noOwnLetter();
   fireEvent.click(document.querySelector(`[data-node-id="${input}"] .canvas-node-inspect`)!); await screen.findByText('客人写的，不能改'); noOwnLetter();
 }, 120_000);
 
@@ -211,12 +215,11 @@ it.each(CANVAS_LEVEL_IDS)('%s 通关以后能写自己的信：打得进字，�
   const { workspaceId } = await runtime.prepare(), store = runtime.services.canvasStore!, guest = getCanvasTaskSet(levelId)!.cases[0]!.caseId;
   // 第三关的出口只放取回的资料，信里要有网址，她才有东西可取。别的关出口是她的回信。
   const fetches = levelId === 'call-tools', letter = fetches ? `帮我取一下：${STATION_CABINET.mailing.url}` : '怎么让奶奶笑？', answer = fetches ? '工具取回的资料' : REPLAY_FALLBACK_TEXT;
-  const draft = demoReferenceDraft(workspaceId, levelId); draft.tool.confirmed = true;
-  await store.save(workspaceId, levelId, { ...draft, teachingState: { guide: { task: guidedLevel(levelId)!.tasks.length, finished: true } } });
+  const draft = passedDraft(workspaceId, levelId); await store.save(workspaceId, levelId, draft);
   // 只在正式模式里能写。借演示的后端当现成的后端，页面按正式模式来渲染。
   localStorage.setItem(LEARNER_SELECTED_LEVEL, levelId); render(<WorkspaceApp services={{ ...runtime.services, demo: demoEntry(false, '/learn/') }} initializeDraft={initializeCourseDraft} />);
   const input = draft.graph.nodes.find(node => node.kind === 'input.current')!.id, inspect = () => document.querySelector(`[data-node-id="${input}"] .canvas-node-inspect`);
-  await waitFor(() => expect(inspect()).toBeTruthy(), { timeout: 60_000 }); await enabledButton('运行');
+  await reach(input); expect(inspect()).toBeTruthy();
   const checks = watchChecks(), saved = async () => { await store.flush(); return (await store.load(workspaceId, levelId))!; };
   const write = async () => { if (!screen.queryByRole('button', { name: '写自己的信' })) fireEvent.click(inspect()!); fireEvent.click(await screen.findByRole('button', { name: '写自己的信' })); return waitFor(() => { const found = document.querySelector<HTMLTextAreaElement>('.task-settings-dialog[open] textarea[aria-label="您的信"]'); expect(found).toBeTruthy(); return found!; }); };
   const dialog = () => document.querySelector<HTMLElement>('.task-settings-dialog')!, close = () => fireEvent.click(within(dialog()).getByRole('button', { name: '关闭' }));
@@ -420,10 +423,10 @@ it('第四关导入：结果关掉了照提示点“结果”能回来；自己�
 
 it('客人的信真的没通过时照样标“需检查”，说的是“这次没通过”，不说“改好才能运行”', async () => {
   browserDoubles(); runtime = demoRuntime('compose-messages');
-  const { workspaceId } = await runtime.prepare(), draft = demoReferenceDraft(workspaceId, 'compose-messages');
+  const { workspaceId } = await runtime.prepare(), draft = passedDraft(workspaceId, 'compose-messages');
   // 工牌上的格式要求没了，她写出来的就不是 JSON。
   draft.graph.nodes.find(node => node.kind === 'system.prompt')!.config.text = '你在 AI 驿站接待客人。';
-  await runtime.services.canvasStore!.save(workspaceId, 'compose-messages', { ...draft, history: [], teachingState: { guide: { task: guidedLevel('compose-messages')!.tasks.length, finished: true } } });
+  await runtime.services.canvasStore!.save(workspaceId, 'compose-messages', { ...draft, history: [] });
   render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
   await screen.findByRole('region', { name: '组装消息工作台' }, { timeout: 60_000 }); await press('运行');
   await waitFor(() => expect(flagged()).toBe(1), { timeout: 20_000 });

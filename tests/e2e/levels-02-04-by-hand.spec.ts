@@ -22,7 +22,9 @@ const run = (page: Page) => button(page, '运行').click();
 const close = async (page: Page) => { const details = page.getByRole('button', { name: '关闭组件详情' }); if (await details.count()) await details.click(); };
 /** 双击一张卡，看要看的那一处。 */
 async function look(page: Page, step: string, card: string, title: string, turn?: number) {
-  await said(page, step); await page.locator(`.canvas-node[data-node-id^="${card}"] header`).dblclick(); if (turn) await page.locator('.detail-activations button').nth(turn - 1).click(); await seen(page, title); await close(page);
+  await said(page, step); await page.locator(`.canvas-node[data-node-id^="${card}"] header`).dblclick(); if (turn) await page.locator('.detail-activations button').nth(turn - 1).click(); await seen(page, title);
+  // 任务做完，完成页自己弹出来，右边那一栏跟着让开；没弹的才自己关。
+  await page.waitForTimeout(500); if (!await doneDialog(page).count()) await close(page);
 }
 const next = async (page: Page, task: string, name: string) => { await said(page, `${task} 完成`); await (task === '导入' ? page.locator('.guide-rail') : doneDialog(page)).getByRole('button', { name, exact: true }).click(); };
 /** 双击“系统提示”，照旁边给的写。 */

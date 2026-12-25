@@ -95,6 +95,15 @@ export const doneDialog = (page: Page) => page.locator('dialog.task-done-dialog[
 export const takeDoneDialog = (page: Page) => { ownDone.add(page); };
 const ownDone = new WeakSet<Page>();
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+/** 打开第三关的演示，备消息的四样还没收成模块。真的打开时已经收好了；要自己收一遍的用例，先把存着的那份画布上的模块去掉，再打开。 */
+export async function openUncollected(page: Page) {
+  await page.goto('/?demo=call-tools'); await expect(page.locator('.canvas-module-card')).toBeVisible({ timeout: 60_000 }); await page.waitForTimeout(500);
+  await page.evaluate(() => new Promise<void>((resolve, reject) => { const open = indexedDB.open('agent-learning-demo-workbench-v2'); open.onerror = () => reject(open.error!); open.onsuccess = () => {
+    const db = open.result, tx = db.transaction('drafts', 'readwrite'), rows = tx.objectStore('drafts').openCursor(); tx.oncomplete = () => { db.close(); resolve(); };
+    rows.onsuccess = () => { const row = rows.result; if (!row) return; if (String(row.key).includes('call-tools')) row.update({ ...row.value, editorState: { ...row.value.editorState, groups: [] } }); row.continue(); };
+  }; }));
+  await page.reload(); await expect(page.locator('.canvas-node')).toHaveCount(6, { timeout: 60_000 }); await page.waitForTimeout(500);
+}
 /** 直接读页面的 IndexedDB。 */
 export function stored<T>(page: Page, table: string, database = 'agent-learning-workspace-v2'): Promise<T[]> {
   return page.evaluate(async ({ database, table }) => {

@@ -3,12 +3,15 @@
 // 点着端口接线、出来、在外面接、跑一次，四个模块都走到。后一关从前一关的完成页点进来，不刷新。模块里的事一步也不点“帮我做这一步”；
 // 和模块没关系的步骤才点。回复是演示里预设好的，别的和学习者看到的一样。
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { press } from './demo-walk';
 import { announce, back, bar, card, collect, enter, find, help, lit, notice, onward, open, read, refresh, remove, ringed, shown, step, take, through, wire } from './modules-walk';
 
-/** 点模块卡上的“拆开”。 */
-const release = (kind: string) => fireEvent.click(card(`module-${kind}`).querySelector('.canvas-module-release')!);
+/** 真的第三关一打开就收好了（见 levels-02-04-by-hand.test.tsx）。这里要他自己收，所以前三关的画布不替他收。 */
+vi.mock('../src/editor/groups', async original => {
+  const actual = await original<typeof import('../src/editor/groups')>();
+  return { ...actual, gatherModules: (graph: Parameters<typeof actual.gatherModules>[0], groups: Parameters<typeof actual.gatherModules>[1]) => graph.nodes.some(node => node.kind === 'round.append') ? actual.gatherModules(graph, groups) : [...groups] };
+});
 
 /** 第三关到第四关导入之前：和模块没关系，点“帮我做这一步”走完，从完成页进第四关。 */
 async function throughThree() {
@@ -20,8 +23,8 @@ async function throughThree() {
   await help('接执行线：LLM Call 做完，轮到 Tool Use', '再接一根：Tool Use 做完，轮到实际输出', '点“运行”', '收好信'); fireEvent.click(await within(await screen.findByRole('dialog', { name: '这一关通关了' })).findByRole('button', { name: '进入第四关' }));
 }
 
-it('第三关：拆开“上下文组装”，自己再收一次，进去删一张、从组件箱另拿一张接好，在里面改工牌，出来跑一次', async () => {
-  open('call-tools'); await step('把工牌上登记单的格式要求删掉'); release('context'); expect(shown()).toHaveLength(6);
+it('第三关：自己把四样收成“上下文组装”，进去删一张、从组件箱另拿一张接好，在里面改工牌，出来跑一次', async () => {
+  open('call-tools'); await step('把工牌上登记单的格式要求删掉');
   // 少选一样，告诉他差什么，什么都不动；补上就收好了。
   collect('current', 'past', 'system'); expect(notice()).toBe('还差“消息组装”：它把这几样拼成一份消息，是这件事的最后一步。'); expect(shown()).toContain('compose');
   collect('current', 'past', 'system', 'compose'); expect(notice()).toContain('已收成“上下文组装”，里面有 4 样'); expect(shown().sort()).toEqual(['call', 'module-context', 'output']);
@@ -38,11 +41,11 @@ it('第三关：拆开“上下文组装”，自己再收一次，进去删一�
   await step('导入 完成');
 }, 120_000);
 
-it('从第三关的完成页进第四关：“上下文组装”一路收着，“工具执行”自己收、自己进去接，里外两头都接上，跑一次，步骤打勾', async () => {
+it('从第三关的完成页进第四关：两个模块自己收、自己进去接，里外两头都接上，跑一次，步骤打勾', async () => {
   open('call-tools'); await throughThree();
   await help('点“运行”，听听她怎么答', '找另一份资料写在哪'); await read('找另一份资料写在哪'); await help('看看她被叫了几次'); await read('她只被叫了一次'); await onward('导入', '下一个任务：看完再回');
   await step('放上四样新组件');
-  const use = shown().find(id => id.startsWith('tools-execute'))!; expect(shown()).toContain('module-context');
+  const use = shown().find(id => id.startsWith('tools-execute'))!; collect('current', 'past', 'system', 'compose'); expect(shown()).toContain('module-context');
   const history = await take('history.loop'), branch = await take('branch.tools'), round = await take('round.context'), said = await take('round.append'), got = await take('round.append');
   // 引导一次亮一根。口在模块里面的，外面那一半在模块卡上接：里面早接好了，接上就通。
   await step('把原来的消息交给循环历史'); expect(lit()).toEqual([`${history} 输入 initial`, '上下文组装 输出 消息列表']); wire('上下文组装 输出 消息列表', `${history} 输入 initial`);
