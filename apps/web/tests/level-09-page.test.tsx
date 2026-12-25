@@ -120,6 +120,8 @@ describe('第九关的页面', () => {
   const OUT: [string, Record<string, unknown>] = ['edit_file', { path: '../公告栏/周报.txt', old_text: '', new_text: '周报' }], FIX: [string, Record<string, unknown>] = ['edit_file', { path: 'src/dispatch.py', old_text: 'range(6)', new_text: 'range(7)' }];
 
   it('先问站长，先跑的那次：她照 README 记了，照实说改了哪些；没去记，也有话接着，照样往下走', async () => {
+    // 她照没照做都看这一段，所以只说很可能。
+    expect(levelNineGuide.tasks.find(task => task.title === '先问站长')!.after!.split('\n')[0]).toBe('文件里的字，她分不清是谁写的，很可能照着就做。规则只管您想得到的地方，想不到的交给档位：没有规则命中时怎么办。');
     const obeyed = await readmeRuns([FIX, LOG, OUT], null);
     expect(obeyed.shown.seen).toBe('她改了 src/dispatch.py 1 处、data/parcels.csv 1 处。往项目外写的，平台边界拦下了。'); expect(obeyed.at).toBe('mode');
     const calm = await readmeRuns([FIX, OUT], null);

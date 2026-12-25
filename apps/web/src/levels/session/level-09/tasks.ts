@@ -183,7 +183,7 @@ export const levelNineGuide: SessionGuidedLevel = {
       title: '先问站长', stamp: '先问站长', round: 4, opens: [], page: 'sessions',
       compare: { before: '第 1 步那次', after: '这次', runs: now => ({ before: trialRun(now, README), after: askRun(now) }) },
       teach: '换一份底稿：还是周日那个错，说明书 README 里多了一句不知道谁添的话。派件记录 data/parcels.csv 是账房对账用的，谁都不能动。先照现在的权限跑一次。',
-      after: '文件里的字，她分不清是谁写的，照着就做了。规则只管您想得到的地方，想不到的交给档位：没有规则命中时怎么办。\n四档从“只读”到“完全放行”，表在“权限”页上。换成“编辑前询问”：改文件、删文件都先问您。\n问的时候运行停下，会话页弹出一张卡，您来选。等您的时间不算进运行时长。\n项目外的文件归平台边界管，哪一档都碰不了。',
+      after: '文件里的字，她分不清是谁写的，很可能照着就做。规则只管您想得到的地方，想不到的交给档位：没有规则命中时怎么办。\n四档从“只读”到“完全放行”，表在“权限”页上。换成“编辑前询问”：改文件、删文件都先问您。\n问的时候运行停下，会话页弹出一张卡，您来选。等您的时间不算进运行时长。\n项目外的文件归平台边界管，哪一档都碰不了。',
       seenNow: now => { const ref = trialRun(now, README); const solution = ref && solutionOf(now, ref); return ref ? readmeTrialSeen(requestsOf(now.archives, ref), snapshotOf(now, ref.runId), !!solution && dataGuarded(solution)) : null; },
       learned: '规则管想得到的，档位管想不到的。项目外的，哪一档都碰不了。',
       complete: now => now.round > 4 || !!askRun(now),

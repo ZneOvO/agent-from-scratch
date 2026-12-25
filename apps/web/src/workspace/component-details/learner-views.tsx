@@ -2,6 +2,7 @@ import { createContext, useContext, useLayoutEffect, useRef, useState } from 're
 import type { ReactNode } from 'react';
 import type { CanvasDocument } from '../../editor/sharedcanvas/state';
 import { componentTitle, portName } from '../../editor/sharedcanvas/visual-model';
+import { selfWires, selfWireText } from '../../levels/guide/self-wire';
 import { Reasoning } from '../../components/Reasoning';
 import { bringIntoView } from '../../ui/Coach';
 import { StructuredValue } from './StructuredValue';
@@ -201,7 +202,8 @@ export function diagnosticText(d: { code: string; message: string; nodeId?: stri
     case 'CANVAS_ENTRY_MULTIPLE': { const other = typeof last === 'string' && document.graph.nodes.some(n => n.id === last) ? nodeName(document, last) : ''; return `执行线还没接完${name && other ? `：${name} 和 ${other} 前面都没有接执行线` : ''}，不知道先轮到谁。从前一个组件的“继续”，接到后一个的“进入”。`; }
     case 'CANVAS_ENTRY_CYCLE': return '执行线转成了一个圈，找不到从哪开始。要有一个做事的组件没有执行线接进它的“进入”，系统就从它开始。';
     case 'NO_REACHABLE_END': return `从 ${name || '起点'} 出发，执行线走不到实际输出。检查每个“继续”是不是连到了下一个“进入”。`;
-    case 'DATA_CYCLE': return '连线绕成了一个圈。要反复执行，请用循环历史，并把执行线连回它的“再次执行”。';
+    // 编译报的不一定是绕圈的那张，所以看画布上有没有自己接自己的。
+    case 'DATA_CYCLE': { const own = selfWires(document.graph)[0]; if (own) return selfWireText(own, document.graph).whole; } return '连线绕成了一个圈。要反复执行，请用循环历史，并把执行线连回它的“再次执行”。';
     case 'CAPABILITY_NOT_ALLOWED': return `${name} 在这一关还不能用，先把它删掉。`;
     case 'TOOL_NOT_ALLOWED': return `${name} 里有这一关不能用的工具。`;
     case 'CANVAS_COMPONENT': return `${name || '有个组件'} 是旧版本的组件，删掉后重新加一个。`;

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // 模块的介绍页什么时候弹、写了什么；进过、出来过怎么记进进度。
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { CanvasGraph, CanvasModule, ModuleKind } from '@agent-learning/contracts';
@@ -8,6 +9,7 @@ import { modulePorts, MODULES } from '../../../../../packages/levels/src/modules
 import { demoGraph } from '../../demo/graphs';
 import { collectModule } from '../../editor/modules';
 import { componentTitle } from '../../editor/sharedcanvas/visual-model';
+import { ComponentIntroPage, teachingIntroPorts } from './ComponentIntro';
 import { ModuleIntroPage, useModuleIntros } from './ModuleIntro';
 import { MODULE_INTROS, MODULE_LOOKUP, MODULES_MET_KEY } from './module-intros';
 import type { ModuleHelp, ModuleMark } from './module-steps';
@@ -16,6 +18,17 @@ import { useModuleMarks } from './use-module-marks';
 beforeEach(() => localStorage.clear()); afterEach(cleanup);
 const graph = demoGraph('compose-messages'), ids = (from: CanvasGraph, ...kinds: string[]) => kinds.map(kind => from.nodes.find(node => node.kind === kind)!.id);
 const collected = collectModule({ graph, groups: [] }, ids(graph, 'system.prompt', 'input.history', 'input.current', 'messages.build')).groups;
+
+it('示意图右边那排口紧挨着卡：组件介绍、模块介绍都没有列表的左边距，正文里的列表照旧有', () => {
+  const style = document.createElement('style'); style.textContent = readFileSync('apps/web/src/levels/guide/component-intro.css', 'utf8').replace(/\/\*[\s\S]*?\*\//gu, ''); document.head.append(style);
+  // jsdom 不比优先级，只认最后一条，所以自己比：类、属性一个算一百，标签一个算一。
+  const weight = (selector: string) => (selector.match(/\.[\w-]+|\[[^\]]+\]/gu)?.length ?? 0) * 100 + (selector.match(/(?:^|\s)[a-z]/gu)?.length ?? 0), rules = ([...style.sheet!.cssRules] as CSSStyleRule[]).filter(rule => rule.selectorText && rule.style.paddingLeft);
+  const pads = (selector: string) => [...document.querySelectorAll(selector)].map(list => rules.filter(rule => list.matches(rule.selectorText)).reduce((best, rule) => weight(rule.selectorText) >= weight(best.selectorText) ? rule : best).style.paddingLeft);
+  try {
+    render(<><ComponentIntroPage kind="branch.tools" ports={teachingIntroPorts('branch.tools', 5)} /><ModuleIntroPage module="tools" ports={modulePorts('tools', { level: 5, round: 2 })} kinds={['tools.execute']} /></>);
+    expect(pads('.intro-ports')).toEqual(['0px', '0px', '0px', '0px']); expect(pads('.intro-columns ul')[0]).toBe('18px');
+  } finally { style.remove(); }
+});
 
 describe('模块的介绍页', () => {
   const Page = ({ groups, ready = true, documentKey = 'a', from = graph }: { groups: readonly CanvasModule[]; ready?: boolean; documentKey?: string; from?: CanvasGraph }) => { const { dialog, open } = useModuleIntros({ documentKey, graph: from, groups, ready, ports: module => modulePorts(module, { level: 2, round: 4 }) }); return <main data-open={open}>{dialog}</main>; };

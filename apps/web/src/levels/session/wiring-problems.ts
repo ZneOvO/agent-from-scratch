@@ -1,18 +1,40 @@
 // 点了“开始运行”，接线跑不起来：哪张卡不对、怎么改，用学习者的话说。
 // 编译器一处接错会连着报好几条（走不到、状态没存过……），照样列出来，标红的是一串不相干的卡。这里只留根上的那一处。
-import type { Diagnostic, SolutionSpec } from '@agent-learning/contracts';
+import type { CanvasModule, Diagnostic, SolutionSpec } from '@agent-learning/contracts';
 import { findSessionLoop, sessionCardRoutes } from '../../../../../packages/levels/src/session-roles';
-import { cardOf } from '../../editor/session-canvas';
+import { cardOf, foldSession } from '../../editor/session-canvas';
 import { isContextCard } from '../../../../../packages/levels/src/context-management';
-import { contextProblems, onward } from './context-problems';
+import { contextProblems, onward, TO_DONE } from './context-problems';
+import { collected, moduleFaults } from './module-faults';
+import { selfWires, selfWireText } from '../guide/self-wire';
 import { loopDiagnosticText } from '../../editor/loop/names';
 import { portName } from '../../editor/sharedcanvas/visual-model';
 
-export interface WiringProblem { readonly nodeId: string; readonly message: string }
-/** 每一条都算在画布上的哪张卡上、怎么说。compacting：点的是“压缩”，写摘要的那一串还没接进循环也要查。 */
-export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Diagnostic[], compacting = false): WiringProblem[] {
+export interface WiringProblem {
+  /** 标在哪张卡上。错的那根线在模块外面，就是模块卡（moduleCardId）。 */
+  readonly nodeId: string;
+  readonly message: string;
+  /** 标在模块卡上的才有：是哪个口。 */
+  readonly port?: string;
+  /** 这个口漏在里面：点“需检查”进去接。 */
+  readonly missing?: 'inside';
+  /** 执行线走错了地方，错的那一段可能在模块外面。early：“检查用量”放得太早；back：压缩完没转回去。 */
+  readonly path?: 'early' | 'back';
+}
+/** 一样的话只说一次：里面几张都要的那根线，外面漏了，只漏一处。 */
+const once = (items: readonly WiringProblem[]) => items.filter((item, index) => items.findIndex(other => other.nodeId === item.nodeId && other.port === item.port && other.message === item.message) === index);
+/**
+ * 每一条都算在画布上的哪张卡上、怎么说。compacting：点的是“压缩”，写摘要的那一串还没接进循环也要查。
+ * groups 是画布上收着的模块：错的那根线在外面，就标在模块卡的那个口上（module-faults.ts）；错在里面的，标在里面那张卡上。
+ */
+export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Diagnostic[], compacting = false, groups: readonly CanvasModule[] = []): WiringProblem[] {
+  const graph = foldSession(solution), faults = groups.length ? moduleFaults(graph, groups) : null, unreachable = new Set(diagnostics.flatMap(item => item.code === 'UNREACHABLE_NODE' && item.nodeId ? [item.nodeId] : []));
   // 有几种接法编译查得过，可是跑起来不对（例如“应用摘要”接回了“进入”），所以先查，不等编译报错。
-  const context = contextProblems(solution, compacting); if (context.length) return context;
+  const context = contextProblems(solution, compacting, groups);
+  if (context.length) {
+    const outer = context.some(item => item.path) ? faults?.astray(unreachable, context.find(item => item.path === 'early')?.nodeId) ?? [] : [];
+    return outer.length ? [...context.filter(item => !item.path), ...outer] : context;
+  }
   const flow = solution.agents[0]!.flow, card = cardOf(solution), loop = findSessionLoop(flow), kindOf = (id: string) => flow.nodes.find(node => node.id === id)?.kind;
   const errors = diagnostics.filter(item => item.severity === 'error' && item.nodeId && kindOf(item.nodeId)), pick = (...codes: string[]) => errors.filter(item => codes.includes(item.code));
   const told = (items: readonly Diagnostic[]) => items.map(item => ({ nodeId: card(item.nodeId!), message: loopDiagnosticText(item, solution) }));
@@ -21,9 +43,20 @@ export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Dia
   if (reminded.length) return told(reminded);
   // 没查过、查得过的，一张都不标：没接完不算错。
   if (!errors.length) return [];
+  // 只给数据的几张绕成了圈：排不出先后，编译把别的只给数据的卡也都报了一遍。只标圈上的；自己接自己的，说清是哪两个口。
+  const cyclic = pick('DATA_CYCLE');
+  if (cyclic.length) {
+    const selfs = selfWires(graph).filter(item => cyclic.some(({ nodeId }) => nodeId === item.nodeId));
+    if (selfs.length) return selfs.map(item => ({ nodeId: item.nodeId, message: selfWireText(item, graph).whole }));
+    const feeds = (id: string) => graph.edges.flatMap(edge => edge.kind === 'data' && edge.to.nodeId === id ? [edge.from.nodeId] : []), upstream = (id: string) => { const seen = new Set<string>(), queue = feeds(id); for (let next = queue.pop(); next; next = queue.pop()) if (!seen.has(next)) { seen.add(next); queue.push(...feeds(next)); } return seen; };
+    return told(cyclic.filter(({ nodeId }) => upstream(nodeId!).has(nodeId!)));
+  }
   // 没接全的：说得最清楚，先补它。
   const open = pick('MISSING_INPUT', 'EXIT_COVERAGE', 'UNKNOWN_EXIT', 'INPUT_TYPE', 'MODEL_BINDING', 'MODEL_CAPABILITY_REQUIREMENT', 'OUTPUT_REFERENCE', 'CAPABILITY_NOT_ALLOWED', 'GROUP_ENTRY', 'GROUP_EXIT', 'GROUP_MODEL_CALL', 'GROUP_OLD_CONTENT', 'GROUP_TASK_INPUT');
-  if (open.length) return told(open);
+  if (open.length) return once(open.flatMap(item => faults?.half(card(item.nodeId!), String(item.path.at(-1))) ?? told([item])));
+  // 都接了，可是外面有一根接错了地方：里面那一串走不到、数据没有，都是它带出来的。
+  const outer = faults?.astray(unreachable) ?? [];
+  if (outer.length) return outer;
   if (loop) {
     // 转回去接错了口：新添的几条没人收走。“检查用量”本来就放在叫她之前，它接 LLM Call 是对的。
     const astray = flow.edges.filter(edge => !edge.from.startsWith(`${loop.reader}/`) && edge.from !== loop.reader && [loop.start, loop.reader, loop.call].includes(edge.to) && !(edge.to === loop.call && kindOf(edge.from) === 'context.check'));
@@ -32,7 +65,7 @@ export function wiringProblems(solution: SolutionSpec, diagnostics: readonly Dia
     const updated = flow.nodes.find(node => node.kind === 'context.update' && flow.edges.some(edge => edge.to === node.id))?.id, back = updated && flow.edges.find(edge => edge.from === updated)?.to;
     if (updated && back && back !== loop.again) {
       const behind = new Set([back, ...onward(flow, loop, back)]);
-      if (pick('INPUT_NOT_AVAILABLE', 'OUTPUT_NOT_GUARANTEED').some(item => behind.has(item.nodeId!))) return [{ nodeId: updated, message: '换好了要再转一圈，接“再次执行”。' }];
+      if (pick('INPUT_NOT_AVAILABLE', 'OUTPUT_NOT_GUARANTEED').some(item => behind.has(item.nodeId!))) return [{ nodeId: updated, message: `换好了要再转一圈，${collected(groups, updated) ? TO_DONE : '接“再次执行”。'}` }];
     }
     const routes = sessionCardRoutes(flow), missing = pick('INPUT_NOT_AVAILABLE').filter(item => ['session.save', 'round.append', 'session.nextTask'].includes(kindOf(item.nodeId!)!) && item.nodeId !== undefined);
     const own = missing.flatMap(item => {

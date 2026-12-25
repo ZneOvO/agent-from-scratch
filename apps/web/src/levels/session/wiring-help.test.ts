@@ -2,10 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SolutionSpec } from '@agent-learning/contracts';
 import { fixtureCanvas } from '../../../../../tests/fixtures/canvas';
-import { compileRoundSession, rewire, roundLoopSolution, roundSessionSolution } from '../../../../../tests/fixtures/round/loop';
+import { compileRoundSession, rewire, roundLoopSolution, roundRegistry, roundSessionSolution } from '../../../../../tests/fixtures/round/loop';
 import type { Rewire } from '../../../../../tests/fixtures/round/loop';
 import { newSessionCard } from '../../../../../packages/levels/src/session-roles';
-import { codingDefinition, contextReference, memoryReference, skillsReference } from '../../../../../packages/levels/src';
+import { compile, withoutSpares } from '../../../../../packages/authoring/src';
+import { codingDefinition, contextReference, memoryDefinition, memoryReference, skillsDefinition, skillsReference } from '../../../../../packages/levels/src';
 import { CONTEXT_STEPS } from '../../../../../packages/levels/src/context-roles';
 import { connected, finished, wiringGap } from './wiring-help';
 import { wiringProblems } from './wiring-problems';
@@ -61,6 +62,15 @@ describe('卡住了', () => {
     const cut = rewire(now, ({ flow }) => { flow.nodes = flow.nodes.filter(node => node.id !== 'mine-list'); const notes = flow.nodes.find(node => node.id === 'mine-notes')!; notes.inputs = {}; });
     expect(connected(cut, 'list')).toBe(false); expect(connected(finished(cut, ['list', 'notes']), ['list', 'notes'])).toBe(true);
   });
+  it('“Skill 清单”、“长期记忆”自己接自己：指名说是哪张、哪两个口，不再说“也可能是接错了地方”；别的卡照旧', () => {
+    const six = CONTEXT_STEPS.reduce((all, step) => finished(all, step), roundSessionSolution(5)), looped = (solution: SolutionSpec, id: string) => rewire(solution, ({ input }) => input(id, 'system', { nodeId: id, port: 'system' }));
+    const seven = looped(rewire(six, ({ flow }) => { flow.nodes.push(newSessionCard(flow, 'skills.list', 'mine-list')); }), 'mine-list'), gap = wiringGap(seven, 'list')!;
+    expect(gap.selfs).toEqual([{ nodeId: 'mine-list', kind: 'skills.list', wrong: '的右边接到了它自己的左边', fix: '左边接系统提示，右边接消息组装' }]); expect(gap.loose).toEqual([]); expect(gap.missing).toEqual([]); expect(pair(gap)).toBe('system.text → mine-list.system');
+    // 右边又接给了消息组装，也一样。
+    expect(wiringGap(rewire(seven, ({ input }) => input('compose', 'system', { nodeId: 'mine-list', port: 'system' })), 'list')!.selfs).toHaveLength(1);
+    const eight = looped(rewire(finished(six, 'list'), ({ flow }) => { flow.nodes.push(newSessionCard(flow, 'memory.notes', 'mine-notes')); }), 'mine-notes'); expect(wiringGap(eight, 'notes')!.selfs).toMatchObject([{ kind: 'memory.notes', fix: '左边接 Skill 清单，右边接消息组装' }]);
+    expect(wiringGap(finished(six, 'list'), 'list')!.selfs).toBeUndefined();
+  });
   it('第九关一步：拿一张“权限策略”，只有一根线要接；替做的用他拿的那一张', () => {
     // 进第九关时 Tool Use 换成多一个“权限”口的那种。
     const eight = codingDefinition.advance(memoryReference(skillsReference(contextReference(roundSessionSolution(5), 5), 3), 4), 1);
@@ -103,6 +113,15 @@ describe('点了运行，哪张卡不对', () => {
     expect(told(4, ({ to, drop }) => { drop('round-append-answer'); to('session-read-answer', 'take', 'round-append-tool'); })).toEqual(['round-append-tool：有的路走到这张，没经过给它“补充内容”的那张“读取补充”。一处用一张“更新本轮上下文”，再拿一张。']);
   });
   it('还没点运行，接错了也不标', () => { expect(wiringProblems(rewire(roundSessionSolution(2), ({ to }) => to('session-save-tool', 'next', 'history/init')), [])).toEqual([]); });
+  it('自己接自己的那根线真的用上了：只标那一张，说清哪两个口；没用上的不标，跑得起来', () => {
+    const six = CONTEXT_STEPS.reduce((all, step) => finished(all, step), roundSessionSolution(5)), run = (solution: SolutionSpec, definition = skillsDefinition) => { const calls = definition.modelCalls.default; return wiringProblems(solution, compile(withoutSpares(solution, definition.spares ?? []), definition.rules(definition.rounds.length, calls, solution), roundRegistry, { fixedInput: definition.fixedInput(definition.topics[0]!.id, '写', calls) }).diagnostics).map(item => `${item.nodeId}：${item.message}`); };
+    const alone = rewire(six, ({ flow, input }) => { flow.nodes.push(newSessionCard(flow, 'skills.list', 'mine')); input('mine', 'system', { nodeId: 'mine', port: 'system' }); }); expect(run(alone)).toEqual([]);
+    expect(run(rewire(alone, ({ input }) => input('compose', 'system', { nodeId: 'mine', port: 'system' })))).toEqual(['mine：“Skill 清单”的右边接到了它自己的左边。删掉这根线，左边接系统提示，右边接消息组装。']);
+    expect(run(rewire(six, ({ input }) => input('compose', 'history', { nodeId: 'compose', port: 'messages' })))).toEqual(['compose：“消息组装”的“消息列表”接到了它自己的“历史消息”。删掉这根线，“历史消息”接载入会话。']);
+    // 两张互相接成一圈：只标圈上的两张。
+    const ring = rewire(six, ({ flow, input }) => { flow.nodes.push(newSessionCard(flow, 'skills.list', 'list'), newSessionCard(flow, 'memory.notes', 'notes')); input('list', 'system', { nodeId: 'notes', port: 'system' }); input('notes', 'system', { nodeId: 'list', port: 'system' }); input('compose', 'system', { nodeId: 'notes', port: 'system' }); });
+    expect(run(ring, memoryDefinition).sort()).toEqual(['list：“Skill 清单”和别的卡绕成了一个圈，互相等着，谁都给不出来。断开一根。', 'notes：“长期记忆”和别的卡绕成了一个圈，互相等着，谁都给不出来。断开一根。']);
+  });
   it('没接全的，说哪个口空着', () => {
     expect(told(2, ({ input }) => input('session-save-tool', 'response', null))).toEqual([expect.stringContaining('“原始响应”还没接线')]);
     expect(told(4, ({ flow }) => { flow.edges = flow.edges.filter(edge => edge.from !== 'session-read-tool' || edge.exit !== 'take'); })).toEqual([expect.stringContaining('“有补充”还没接到下一个组件')]);

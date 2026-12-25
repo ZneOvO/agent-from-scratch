@@ -33,7 +33,7 @@ import type { Box } from './curves';
 import { WirePreview } from './WirePreview';
 import type { WireAim } from './WirePreview';
 import { useSettledWire } from './use-settled-wire';
-import { availablePosition, FLOW_GAP, neighborhoodView, MODULE_ZOOM, roomOnLeft, SESSION_ZOOM } from './layout';
+import { availablePosition, cardSkirt, FLOW_GAP, neighborhoodView, MODULE_ZOOM, NO_SKIRT, roomOnLeft, SESSION_ZOOM } from './layout';
 import { wireMiddle, wiresNear } from './wire-pick';
 import { placed, shiftedRight } from './positions';
 import { InteractionContext, accepts, landedOn, samePort, tagScale, useInteraction, wireEnds } from './canvas-interaction';
@@ -43,7 +43,7 @@ import type { ModuleBlockNode, ModuleCardNode } from './ModuleViews';
 import { arrangeScene, boardEndpoint, collectedModules, isStrayPort, moduleScene } from './module-display';
 import { arrangeInside } from './module-layout';
 import type { ModuleCard, ModuleScene } from './module-display';
-import { boardOf, collect, connectWire, hasModules, keepCardStill, moduleOrigin, putInside, reconcile, removeFromCanvas, shiftInside, wireError } from './module-edit';
+import { boardOf, collect, connectWire, fitsModule, hasModules, keepCardStill, moduleOrigin, putInside, reconcile, removeFromCanvas, shiftInside, wireError } from './module-edit';
 import { sceneHint } from './module-hint';
 import type { HintEnd } from './module-hint';
 import { keptModule, pruneModules } from '../modules';
@@ -627,7 +627,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     aimed.current?.removeAttribute('data-aimed'); next?.setAttribute('data-aimed', 'true'); aimed.current = next;
     surface.current?.toggleAttribute('data-aiming', Boolean(next));
   };
-  const sizeFor = (component: TeachingComponent) => nodeGeometry(component.ports.filter(p => (showControls || p.type !== 'control') && portTaught(component.kind, p, portLevel)), component.title, viewport.zoom, component.kind);
+  const sizeFor = (component: TeachingComponent, zoom = viewport.zoom) => nodeGeometry(component.ports.filter(p => (showControls || p.type !== 'control') && portTaught(component.kind, p, portLevel)), component.title, zoom, component.kind);
   /** 关卡说好了放哪。那里已经有东西就不硬放；说了 makeRoom 的，让右边的先挪开。moved 是跟着挪的组件。 */
   interface Spot { point: CanvasPoint; moved: CanvasDocument['editorState']['positions']; shift: number }
   /** 这张卡在现在这一层画成哪一块：收在模块里的，外面看是模块卡。这一层看不到的是 undefined。 */
@@ -636,18 +636,21 @@ function CanvasInner(given: TeachingCanvasProps) {
   const cardOn = (id: string) => sceneRef.current.cards.find(card => card.id === id);
   /** 反过来：画面上的一块，是方案里的哪几样。模块卡是里面那几样；输入块、输出块不在方案里，一样都没有。 */
   const membersOf = (id: string): readonly string[] => cardOn(id)?.nodeIds ?? (sceneRef.current.blocks.some(block => block.id === id) ? [] : [id]);
-  const plannedPosition = (kind: string, size: { width: number; height: number }): Spot | undefined => {
+  /** 一张卡下面挂着“收进‘X’”按钮的，按钮也算它占的地方。 */
+  const withButton = <B extends { id: string; height: number }>(box: B, zoom: number): B => moves.has(box.id) ? { ...box, height: box.height + cardSkirt(0, zoom, true).bottom } : box;
+  /** skirt 是新的这张上下还要占多少；on 是照哪一份画面放，缩小以后卡会变高。不写就照现在的。 */
+  const plannedPosition = (kind: string, size: { width: number; height: number }, skirt = NO_SKIRT, on: { readonly scene: ModuleScene; readonly zoom: number } = { scene: sceneRef.current, zoom: viewport.zoom }): Spot | undefined => {
     const planned = props.placements?.[kind], { graph, editorState: { positions, viewport: view } } = value.current;
     if (!planned) return undefined;
     // 收着的模块按那张模块卡算地方，不按里面看不见的几样算。在模块里面，输入块、输出块自己会让开，不用躲。
-    const shown = sceneRef.current, drawn = session || shown.cards.length || shown.inside ? shown : null, bounds = drawn ? canvasBounds(drawn.graph, drawn.positions, drawn.projection).filter(b => !shown.blocks.some(block => block.id === b.id)) : canvasBounds(graph, positions, projection);
-    const free = (p: CanvasPoint) => bounds.every(b => p.x + size.width + 16 <= b.x || p.x >= b.x + b.width + 16 || p.y + size.height + 16 <= b.y || p.y >= b.y + b.height + 16);
+    const shown = sceneRef.current, drawn = session || shown.cards.length || shown.inside ? on.scene : null, bounds = drawn ? canvasBounds(drawn.graph, drawn.positions, drawn.projection).filter(b => !shown.blocks.some(block => block.id === b.id)).map(b => withButton(b, on.zoom)) : canvasBounds(graph, positions, projection);
+    const free = (p: CanvasPoint) => bounds.every(b => p.x + size.width + skirt.side + 16 <= b.x || p.x - skirt.side >= b.x + b.width + 16 || p.y + size.height + skirt.bottom + 16 <= b.y || p.y - skirt.top >= b.y + b.height + 16);
     const still = (point: CanvasPoint): Spot => ({ point, moved: {}, shift: 0 });
     const at = (plan: CanvasPlacement): Spot | undefined => {
       if (plan === 'center') { const point = { x: (surfaceSize.width / 2 - view.x) / view.zoom - size.width / 2, y: (surfaceSize.height * .4 - view.y) / view.zoom - size.height / 2 }; return surfaceSize.width > 0 && free(point) ? still(point) : undefined; }
       const beside = graph.nodes.filter(node => node.kind === plan.beside).map(node => drawn ? shownAs(node.id) : node.id), anchor = bounds.find(b => b.id === beside.find(id => bounds.some(item => item.id === id)));
       if (!anchor) return undefined;
-      const point = plan.side === 'left' ? { x: anchor.x - size.width - FLOW_GAP, y: anchor.y } : plan.side === 'right' ? { x: anchor.x + anchor.width + FLOW_GAP, y: anchor.y } : { x: anchor.x, y: plan.side === 'above' ? anchor.y - size.height - 48 : anchor.y + anchor.height + 48 };
+      const point = plan.side === 'left' ? { x: anchor.x - size.width - FLOW_GAP, y: anchor.y } : plan.side === 'right' ? { x: anchor.x + anchor.width + FLOW_GAP, y: anchor.y } : { x: anchor.x, y: plan.side === 'above' ? anchor.y - size.height - Math.max(48, skirt.bottom + 16) : anchor.y + anchor.height + Math.max(48, skirt.top + 16) };
       return free(point) ? still(point) : plan.side === 'left' && plan.makeRoom ? roomOnLeft(bounds, anchor, size) : undefined;
     };
     for (const plan of (Array.isArray(planned) ? planned : [planned]) as readonly CanvasPlacement[]) { const spot = at(plan); if (spot) return spot; }
@@ -692,16 +695,30 @@ function CanvasInner(given: TeachingCanvasProps) {
     const bounds = surface.current?.getBoundingClientRect();
     const origin = screenPoint({ x: (bounds?.left ?? 0) + 55, y: (bounds?.top ?? 0) + 45 });
     const node = { id, kind: component.kind, version: CANVAS_VERSION, config: props.createConfig?.(component) ?? defaultConfig(component.kind, current.graph.bindings.find(b => b.kind === 'model')?.bindingId) };
-    const size = sizeFor(component), view = current.editorState.viewport;
-    const planned = position ? undefined : plannedPosition(component.kind, size);
+    const view = current.editorState.viewport;
     // 收了模块的，只躲这一层画出来的几块。在模块里面，输入块、输出块自己会让开。
     const at = room.current.module, shown = sceneRef.current, layered = hasModules(current), around = layered ? { ...shown.graph, nodes: shown.graph.nodes.filter(item => !shown.blocks.some(block => block.id === item.id)) } : current.graph;
-    const placed = position ?? planned?.point ?? availablePosition(around, layered ? shown.positions : current.editorState.positions, component, origin, layered ? shown.projection : projection, size, (surfaceSize.width - 70) / view.zoom);
-    // 要腾地方，就让右边的先挪开；两头都跟着挪的线，学习者放的控制点也一起挪。
-    const { positions, edgeCurves } = planned?.shift ? shiftedRight(current.graph, current.editorState, Object.keys(planned.moved).flatMap(membersOf), planned.shift) : current.editorState;
-    const below = surfaceSize.height > 0 && (placed.y + size.height) * view.zoom + view.y > surfaceSize.height - 10;
-    const bare = addIndependentNode(current, node, 'new', limits), whole = { ...bare, editorState: { ...current.editorState, positions: { ...positions, [id]: placed }, edgeCurves, selectedNodeIds: [id], selectedEdgeIds: [] } }, next = at ? putInside(whole, at, id) : whole;
-    const nextView = layered && (planned || at) ? showAll(boxesOf(sceneOf(next, view.zoom)), view) : planned ? showAll([...canvasBounds(current.graph, positions, projection), { ...planned.point, ...size }], view) : !position && below ? { ...view, x: (surfaceSize.width - size.width * view.zoom) / 2 - placed.x * view.zoom, y: (surfaceSize.height - size.height * view.zoom) / 2 - placed.y * view.zoom } : view;
+    // 收着模块时放在外面的，上面有小工具条，下面多半还挂着“收进‘X’”，都要空出来。
+    const outside = layered && !at && !position, button = outside && fitsModule({ ...boardOf(current), graph: { ...current.graph, nodes: [...current.graph.nodes, node] } }, id);
+    /** 照画面缩到这么大的样子，放一遍。 */
+    const placeAt = (zoom: number) => {
+      const size = sizeFor(component, zoom), skirt = outside ? cardSkirt(size.width, zoom, button) : NO_SKIRT, seen = outside ? sceneOf(current, zoom) : shown;
+      const whole = { width: size.width + 2 * skirt.side, height: size.height + skirt.top + skirt.bottom }, inset = (point: CanvasPoint): CanvasPoint => ({ x: point.x + skirt.side, y: point.y + skirt.top });
+      const shapes = !layered ? projection : !outside ? seen.projection : new Map([...seen.projection].map(([key, shape]) => [key, withButton({ ...shape, id: key }, zoom)]));
+      const planned = position ? undefined : plannedPosition(component.kind, size, skirt, { scene: seen, zoom });
+      const placed = position ?? planned?.point ?? inset(availablePosition(around, layered ? seen.positions : current.editorState.positions, component, origin, shapes, { ...size, ...whole }, (surfaceSize.width - 70) / view.zoom));
+      // 要腾地方，就让右边的先挪开；两头都跟着挪的线，学习者放的控制点也一起挪。
+      const { positions, edgeCurves } = planned?.shift ? shiftedRight(current.graph, current.editorState, Object.keys(planned.moved).flatMap(membersOf), planned.shift) : current.editorState;
+      const below = surfaceSize.height > 0 && (placed.y + size.height) * view.zoom + view.y > surfaceSize.height - 10;
+      const bare = addIndependentNode(current, node, 'new', limits), put = { ...bare, editorState: { ...current.editorState, positions: { ...positions, [id]: placed }, edgeCurves, selectedNodeIds: [id], selectedEdgeIds: [] } }, next = at ? putInside(put, at, id) : put;
+      const boxes = () => [...boxesOf(sceneOf(next, zoom)), ...(outside ? [{ x: placed.x - skirt.side, y: placed.y - skirt.top, ...whole }] : [])];
+      const nextView = layered && (planned || at) ? zoom < view.zoom ? fitAll(boxes(), zoom) : showAll(boxes(), view) : planned ? showAll([...canvasBounds(current.graph, positions, projection), { ...planned.point, ...size }], view) : !position && below ? { ...view, x: (surfaceSize.width - size.width * view.zoom) / 2 - placed.x * view.zoom, y: (surfaceSize.height - size.height * view.zoom) / 2 - placed.y * view.zoom } : view;
+      return { next, nextView, planned };
+    };
+    // 放下以后画面缩小了，工具条和按钮就显得更大：照缩到的大小再放一遍，放到不用再缩为止。
+    let done = placeAt(view.zoom);
+    for (let i = 0, zoom = view.zoom; outside && i < 4 && done.nextView.zoom < zoom - 0.002; i++) { zoom = done.nextView.zoom; done = placeAt(zoom); }
+    const { next, nextView, planned } = done;
     emit({ ...next, editorState: { ...next.editorState, viewport: nextView } }, 'add', true); setLanded({ node: id });
     if (planned?.shift) setNotice('左边放不下，右边的组件往右让了让。可以撤销。');
   };

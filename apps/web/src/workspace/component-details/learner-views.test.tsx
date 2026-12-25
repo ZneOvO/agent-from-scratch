@@ -27,6 +27,12 @@ it('explains the missing control lines of level four in plain words', () => {
   expect(diagnosticText({ code: 'CANVAS_ENTRY_CYCLE', message: 'cycle', path: [] }, canvas)).toContain('找不到从哪开始');
 });
 
+it('“消息组装”自己接自己：说清是哪张、哪两个口；别的绕成一圈，照旧说', () => {
+  const own = doc([['past', 'input.history'], ['compose', 'messages.build'], ['call', 'llm.call']], [['a', 'compose', 'messages', 'compose', 'history'], ['b', 'compose', 'messages', 'call', 'messages']]);
+  // 编译报在哪张卡上都一样。
+  for (const nodeId of ['compose', 'call']) expect(diagnosticText({ code: 'DATA_CYCLE', message: 'cycle', nodeId }, own)).toBe('“消息组装”的“消息列表”接到了它自己的“历史消息”。删掉这根线，“历史消息”接左边那张历史消息。');
+  expect(diagnosticText({ code: 'DATA_CYCLE', message: 'cycle', nodeId: 'call' }, doc([['call', 'llm.call']], []))).toContain('请用循环历史');
+});
 it('Tool Use 没收到工具请求时，说清是她没说要用工具，不说“还没有中文说明”', () => {
   const canvas = doc([['tool', 'tools.execute']], []);
   const text = diagnosticText({ code: 'TOOL_BATCH_PROTOCOL', message: 'Batch requests must match every original assistant request in order.', nodeId: 'tool' }, canvas);

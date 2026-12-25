@@ -17,6 +17,7 @@ import { moduleHolding, moduleWires, openModulePorts, replaceGraph } from '../..
 import type { CardMove } from '../../../../../packages/levels/src/module-wires';
 import { foldSession, unfoldSession, wireId } from '../../editor/session-canvas/fold';
 import { adoptCards } from '../guide/module-steps';
+import { selfWires, selfWireText } from '../guide/self-wire';
 import type { HintEnd } from '../../editor/sharedcanvas/TeachingCanvas';
 
 /** 接线的一步：第五关六步里的一步，第六关三步里的一步，第七、八、九关各一步。 */
@@ -56,6 +57,8 @@ export function finished(solution: SolutionSpec, connect: SessionConnect, before
 export interface WiringGap {
   /** 自己拿的卡，还空着的口。点名字跳过去。 */
   readonly loose: readonly { readonly nodeId: string; readonly kind: string; readonly ports: readonly string[]; /** 左右两个口同名的卡（Skill 清单、长期记忆），说清是哪一边。 */ readonly sides?: readonly ('左边' | '右边')[] }[];
+  /** 自己接自己的卡：两个口都不空，可是什么都给不出来。wrong 接在卡名后面，fix 是删掉以后两边该接什么（../guide/self-wire.ts）。 */
+  readonly selfs?: readonly { readonly nodeId: string; readonly kind: string; readonly wrong: string; readonly fix: string }[];
   /** 这一步要用、还没从组件箱拿的几种。 */
   readonly missing: readonly string[];
   /** 下一对该接的口。要用的还没拿全，手上的又接完了，就是 null。 */
@@ -110,7 +113,8 @@ export function wiringGap(solution: SolutionSpec, connect: SessionConnect, befor
   const own = new Set([...loose.map(item => item.nodeId), ...flowOf(whole).nodes.filter(node => node.kind.startsWith('session.') || SYSTEM_CARDS.includes(node.kind) || GUARD_CARDS.includes(node.kind) || isContextCard(flowOf(whole), node)).map(node => node.id)]), turn = (edge: CanvasGraph['edges'][number]) => edge.kind === 'data' ? SYSTEM_CARDS.includes(kindOf.get(edge.to.nodeId)!) ? 1 : 1.5 : own.has(edge.to.nodeId) ? 0 : 2;
   const wire = [...goal.edges].sort((left, right) => turn(left) - turn(right)).find(edge => !done.has(wireId(edge.kind, edge.from, edge.to)) && here.has(edge.from.nodeId) && here.has(edge.to.nodeId));
   const end = ({ nodeId, port }: CanvasGraph['edges'][number]['from']): HintEnd => ({ kind: kindOf.get(nodeId)!, port, nodeId });
-  return { loose, missing: [...new Set(goal.nodes.filter(node => !here.has(node.id)).map(node => node.kind))], next: wire ? { from: end(wire.from), to: end(wire.to) } : null, ...(modules ? moduleGap(now, goal, groups) : {}) };
+  const selfs = selfWires(now).map(item => { const { wrong, fix } = selfWireText(item, now); return { nodeId: item.nodeId, kind: item.kind, wrong, fix }; });
+  return { loose, ...(selfs.length ? { selfs } : {}), missing: [...new Set(goal.nodes.filter(node => !here.has(node.id)).map(node => node.kind))], next: wire ? { from: end(wire.from), to: end(wire.to) } : null, ...(modules ? moduleGap(now, goal, groups) : {}) };
 }
 /**
  * 接线的一步该先走到哪一层：人在的这一层还有活，就在这儿接着做；没有了，去有活的那个模块，或者回到外面。说不清是 undefined。

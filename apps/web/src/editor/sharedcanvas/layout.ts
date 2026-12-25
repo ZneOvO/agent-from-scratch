@@ -20,6 +20,14 @@ export const SESSION_WIDTH = 1268;
 /** 模块收好以后卡少了一半多，能画大一点：照这个大小算横着能放多宽。 */
 export const MODULE_ZOOM = 0.71;
 
+/** 卡的上面、下面、两边，还有不属于卡片的东西占着多少。 */
+export interface CardSkirt { readonly top: number; readonly bottom: number; readonly side: number }
+/**
+ * 选中的卡上面有小工具条，能收进模块的下面还有按钮（canvas.css 的 .canvas-node-actions、.canvas-join）。它们不跟着画布缩小，照缩放换算；
+ * 按钮照引导叫他点的那种大的算，名字最长的宽 178。
+ */
+export const cardSkirt = (width: number, zoom: number, button: boolean): CardSkirt => ({ top: 8 + 36 / zoom, bottom: button ? 18 + 34 / zoom : 0, side: Math.max(0, ((button ? 178 : 112) / zoom - width) / 2) });
+export const NO_SKIRT: CardSkirt = { top: 0, bottom: 0, side: 0 };
 /** Clicking adds near the current view; existing entities never move as a side effect. */
 export function availablePosition(graph: CanvasGraph, positions: CanvasEditorState['positions'], component: TeachingComponent, origin: CanvasPoint, projection = projectNodes(graph), size = nodeGeometry(component.ports, component.title), visibleWidth = Infinity): CanvasPoint {
   const bounds = canvasBounds(graph, positions, projection);

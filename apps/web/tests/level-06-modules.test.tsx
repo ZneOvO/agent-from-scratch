@@ -56,9 +56,11 @@ it('从第五关的完成页进来，不刷新：选错 LLM Call 说得清；收
   await deliver('交付公告'); expect(find('.guide-finished')?.textContent).toContain('这一关通关了');
 }, 400_000);
 
-it('没收，进不了下一个任务：压缩过、接着干过，还停在这一步；收了就做完', async () => {
+it('收了又撤销，这一步退回没做，压缩过、接着干过也进不了下一个任务；再收一次就做完', async () => {
   open('context-management'); await waitFor(() => expect(announce()).not.toBe(''), { timeout: 30_000 }); await through();
   await task('写成摘要', '把旧内容写成摘要'); const three = await chain();
+  // 收成了，又点“撤销”：模块没了，轮到的还是收这一步。
+  collect(...three); await step('点“压缩”，看前后差多少'); await waitFor(() => expect(find('.guide-help')!.hasAttribute('disabled')).toBe(false)); fireEvent.click(find('[aria-label="撤销"]')!); await step(COLLECT); expect(shown()).not.toContain('module-compaction');
   fireEvent.click(screen.getByRole('tab', { name: /^会话/ })); await shrink(); await tap('示例文字：当前任务'); await tap('开始运行'); await waitFor(() => expect(find('.session-guide .guide-steps')!.querySelectorAll('li[data-state="done"]')).toHaveLength(4)); expect(announce()).toContain(COLLECT); expect(screen.queryByRole('button', { name: '下一个任务：取舍' })).toBeNull();
-  await wiring(); collect(...three); await waitFor(() => expect(announce()).toContain('这个任务做完了')); expect(screen.getAllByRole('button', { name: '下一个任务：取舍' }).length).toBeGreaterThan(0);
+  await wiring(); collect(...three); await waitFor(() => expect(announce()).toContain('这个任务做完了')); expect(screen.getAllByRole('button', { name: '下一个任务：取舍' }).length).toBeGreaterThan(0); await press('下一个任务：取舍'); await waitFor(() => expect(announce()).not.toContain('这个任务做完了'), { timeout: 20_000 });
 }, 200_000);

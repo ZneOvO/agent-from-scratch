@@ -59,7 +59,7 @@ it('the original Session workspace keeps A/B archives, pending queue, controller
   const props = { services, level: getLevel('session-control', sessionControlLevel.version)!, initialDraft: saved.draft, controller, sessionId: h.session.sessionId, bridge: h.bridge, active: true, preflight: vi.fn(async () => ({ result: { ok: false as const, diagnostics: [] }, configuration: null })), onCompletion() {}, onNavigation() {} };
   const ui = render(<SessionWorkspace page={levelFivePage} {...props} />);
   await waitFor(() => expect(h.bridge.restoreConnection).toHaveBeenCalledTimes(2));
-  fireEvent.click(ui.getByRole('tab', { name: '接线' })); await openModel(ui, 'LLM Call 2'); expect((ui.getByLabelText('选择已保存连接') as HTMLSelectElement).value).toBe('B');
+  fireEvent.click(ui.getByRole('tab', { name: '接线' })); await openModel(ui, 'LLM Call（前面还空着）'); expect((ui.getByLabelText('选择已保存连接') as HTMLSelectElement).value).toBe('B');
   fireEvent.change(ui.getByLabelText('选择已保存连接'), { target: { value: 'A' } }); fireEvent.click(ui.getByRole('button', { name: '保存并连接' }));
   await waitFor(() => expect(ui.container.querySelector('.connection-phase')?.textContent).toBe('已连接'));
   fireEvent.click(ui.getByRole('button', { name: '回到接线' }));
@@ -70,7 +70,7 @@ it('the original Session workspace keeps A/B archives, pending queue, controller
   let inputId = ''; await act(async () => { inputId = (await controller.submit('new active A')).inputId; await controller.start(configuration, inputId); await until(() => wire.requests.length, count => count === 2); await controller.submit('preserved follow-up', 'followUp'); });
   const activeState = structuredClone(controller.getSnapshot()), activeArchive = await sessionStore.read(controller.workspaceId, a.agentSessionId), bArchive = await sessionStore.read(controller.workspaceId, b.agentSessionId);
   const calls = wire.requests.length;
-  await openModel(ui, 'LLM Call 1');
+  await openModel(ui, 'LLM Call（接在别的卡后面）');
   expect(controller.getSnapshot().canEdit).toBe(false); expect(ui.getByRole('button', { name: '保存并连接' }).closest('fieldset')!.disabled).toBe(true);
   fireEvent.click(ui.getByRole('button', { name: '回到接线' }));
   ui.rerender(<SessionWorkspace page={levelFivePage} {...props} active={false} />); ui.rerender(<SessionWorkspace page={levelFivePage} {...props} />);
@@ -165,7 +165,7 @@ it('L5 automatically migrates after tutorial unlock, exposes parameters, reopens
   // 调好了不通知（experience-interview.md 第四节第 8 条）。
   expect(ui.queryByText(/单次回复上限已调到/)).toBeNull(); expect(ui.queryByRole('region', { name: '回复上限调整提示' })).toBeNull();
   expect((await read()).solution.agents[0]!.flow.nodes.filter(n => n.kind === 'llm.call').map(n => n.config.maxOutputTokens)).toEqual([32768, 32768]);
-  fireEvent.click(ui.getByRole('tab', { name: '接线' })); await openModel(ui, 'LLM Call 1'); expect(ui.getByLabelText('单次回复上限').closest('details')!.open).toBe(true);
+  fireEvent.click(ui.getByRole('tab', { name: '接线' })); await openModel(ui, 'LLM Call（接在别的卡后面）'); expect(ui.getByLabelText('单次回复上限').closest('details')!.open).toBe(true);
   fireEvent.click(ui.getByRole('button', { name: '回到接线' }));
   const migrated = await read(); ui.unmount();
   const reopened = render(<SessionWorkspace page={levelFivePage} {...props} initialDraft={migrated} />);
