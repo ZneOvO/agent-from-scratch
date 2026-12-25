@@ -11,6 +11,7 @@ import { initializeCourseDraft } from '../src/levels/course';
 import { diskLibrary } from './demo-fixture';
 import { announce, browserDoubles, helpThrough, press } from './demo-walk';
 import { markStorySeen } from './story-seen';
+import { INTRODUCED_MODULES, MODULES_MET_KEY } from '../src/levels/guide/module-intros';
 
 let runtime: DemoRuntime | undefined;
 afterEach(async () => {
@@ -19,7 +20,8 @@ afterEach(async () => {
 });
 const unique = () => `demo-sessions-${crypto.randomUUID()}`;
 async function open(levelId: string, story: RegExp | null) {
-  markStorySeen(); browserDoubles();
+  // 收成模块会弹一页介绍，这里只看步骤，先记成看过。
+  markStorySeen(); browserDoubles(); localStorage.setItem(MODULES_MET_KEY, JSON.stringify(INTRODUCED_MODULES));
   runtime = createDemoRuntime({ path: '/learn/', levelId, library: diskLibrary(), pace: REPLAY_INSTANT, storage: { workspace: unique(), drafts: unique(), tutorials: unique(), connections: unique() }, store: { databaseName: unique(), claim: async () => true } });
   render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
   if (story) fireEvent.click(within(await screen.findByRole('dialog', { name: story }, { timeout: 60_000 })).getByRole('button', { name: '跳过' }));
