@@ -1,7 +1,7 @@
 // 自己动手走一遍模块的页面测试共用的操作：打开演示、点选、拿组件、接线、进出模块、一路点“帮我做这一步”走到要自己做的那一步。
 // 用它的文件写上 // @vitest-environment jsdom；每条用完自己收拾。
 import 'fake-indexeddb/auto';
-import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, vi } from 'vitest';
 import { REPLAY_INSTANT } from '../../../packages/integrations/src/replay';
 import { DemoApp, createDemoRuntime } from '../src/demo/start';
@@ -11,13 +11,19 @@ import { diskLibrary } from './demo-fixture';
 import { browserDoubles, press } from './demo-walk';
 import { markStorySeen } from './story-seen';
 import { COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../src/levels/guide/component-intros';
+import { MODULES } from '../../../packages/levels/src/modules';
+
+/** 四个模块的介绍看过了没有，记在这里。任务 4 合了以后换成 levels/guide/module-intros.ts 的 MODULES_MET_KEY。 */
+const MODULES_MET = 'agent-learning-modules-met';
 
 // 和别的测试一起跑时机器忙，窗口、按钮不一定 1 秒内就出来。
 configure({ asyncUtilTimeout: 20_000 });
 let runtime: DemoRuntime | undefined;
 export const close = async () => { cleanup(); runtime?.installed.uninstall(); await runtime?.services.store.close(); await runtime?.installed.backend.close(); runtime = undefined; };
+/** 收场以前，等页面把手上的都存完，和页面离开时用的是同一套。不等的话，存完那一下会回到已经拆掉的页面上，报 window is not defined。 */
+const settled = async () => { for (const flush of runtime?.services.flushers ?? []) await act(flush); };
 afterEach(async () => {
-  await close();
+  try { await settled(); } finally { await close(); }
   localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals();
 });
 const unique = () => `modules-by-hand-${crypto.randomUUID()}`;
@@ -28,7 +34,7 @@ function start(levelId: string | null) {
   render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
 }
 export function open(levelId: string) {
-  markStorySeen(); browserDoubles(); localStorage.setItem(COMPONENTS_MET_KEY, JSON.stringify(INTRODUCED_KINDS));
+  markStorySeen(); browserDoubles(); localStorage.setItem(COMPONENTS_MET_KEY, JSON.stringify(INTRODUCED_KINDS)); localStorage.setItem(MODULES_MET, JSON.stringify(Object.keys(MODULES)));
   names = { page: { workspace: unique(), drafts: unique(), tutorials: unique(), connections: unique() }, backend: unique() }; start(levelId);
 }
 /** 刷新：页面关掉重开，存在浏览器里的照旧。 */

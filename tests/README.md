@@ -1,6 +1,6 @@
 # tests/ 说明
 
-这里放跨模块的测试、端到端测试和共用夹具。各模块自己的单元测试在 `packages/*/tests`、`apps/web/tests` 和 `apps/web/src/**`。画出整个页面、照学习者一步一步点的，在 `apps/web/tests/modules-by-hand.test.tsx`（第三到第六关，四个模块都收、都进）和 `modules-by-hand-later.test.tsx`（第七到第九关），共用的动作在 `modules-walk.tsx`。用的是演示的回放，接线、收模块、进模块一步也不点“帮我做这一步”；第三到第六关还试了从上一关的完成页接着进，不刷新。
+这里放跨模块的测试、端到端测试和共用夹具。各模块自己的单元测试在 `packages/*/tests`、`apps/web/tests` 和 `apps/web/src/**`。画出整个页面、照学习者一步一步点的，在 `apps/web/tests/modules-by-hand.test.tsx`（第三到第六关，四个模块都收、都进）和 `modules-by-hand-later.test.tsx`（第七到第九关），只接了一头就刷新、就换关的在 `modules-half-wires.test.tsx`，共用的动作在 `modules-walk.tsx`。用的是演示的回放，接线、收模块、进模块一步也不点“帮我做这一步”；第三到第六关还试了从上一关的完成页接着进，不刷新。
 
 ## 怎么跑
 
