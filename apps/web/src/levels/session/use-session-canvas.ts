@@ -16,7 +16,7 @@ export interface SessionCanvasView {
 const SAVE_AFTER_MS = 400;
 /** 点一下才变一次的：收着的组和模块。只接了一头的线记在模块里。 */
 const held = ({ groups }: CanvasEditorState) => JSON.stringify(groups ?? []);
-export function useSessionCanvas({ enabled, draft, writable, save }: { enabled: boolean; draft: Draft; /** 现在能写草稿。 */ writable: boolean; /** 合进最新的草稿里排队去存；现在不许写（正在运行、这一关没在看）就不写，返回 false。 */ save(view: CanvasEditorState): boolean }): SessionCanvasView | null {
+export function useSessionCanvas({ enabled, draft, writable, save }: { enabled: boolean; draft: Draft; /** 现在能写草稿。 */ writable: boolean; /** 合进最新的草稿里排队去存；现在不许写（正在运行、正在存别的）就不写，返回 false。换到别的关、教学窗口开着，画布的样子照样存。 */ save(view: CanvasEditorState): boolean }): SessionCanvasView | null {
   const [view, setView] = useState<CanvasEditorState | null>(null), [unsaved, setUnsaved] = useState(0), history = useRef<CanvasHistory>(null!); history.current ??= new CanvasHistory();
   const canvasV2 = draft.editorState.fieldValues.canvasV2, stored = draft.editorState.fieldValues[SESSION_CANVAS_FIELD];
   // 方案变了、有卡还没有位置（替做的一步、改回以前的方案），在这里补上。

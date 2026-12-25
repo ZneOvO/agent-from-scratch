@@ -1,4 +1,6 @@
 // 随手查：要用的时候才翻的几条。一条两三句，说不完的分几段。
+import { MODULE_LOOKUP } from '../guide/module-intros';
+
 /** 服务的名字夹在汉字中间：英文名字两边空一格，中文名字不空。 */
 export const spaced = (name: string): string => `${/^[a-z\d]/i.test(name) ? ' ' : ''}${name}${/[a-z\d]$/i.test(name) ? ' ' : ''}`;
 /** 随手查里的一个网址。english 是没有中文页、点开是英文的。 */
@@ -80,5 +82,6 @@ export const lookupEntries = (service: string, levelId = 'connect-model'): reado
   { title: '画布怎么用', group: '画布和组件', text: '点一下或拖动组件箱里的组件，就加到画布上。从右边的端口拖到左边的端口，就连上线。选中以后按 Delete 删除，Ctrl+Z 撤销。' },
   { title: '只给数据的组件', group: '画布和组件', text: '平的、浅底的组件只给数据：不打电话、不取资料、不写记录、不选路，比如本轮用户消息、系统提示、消息组装。它们没有执行端口，谁要用，就在谁动手前现做一份。还没接通的显示成灰的，运行时跳过。' },
   { title: '执行线', group: '画布和组件', text: '立起来、左边带一条色带的组件是做事的，比如 LLM Call、Tool Use、实际输出。只用数据线时，系统按数据线自己排先后。有了判断和转圈，先后要您来定：从“继续”接到下一个的“进入”，没人接进来的那个就是起点。' },
+  MODULE_LOOKUP,
   ...(BY_LEVEL[levelId] ?? []),
 ];

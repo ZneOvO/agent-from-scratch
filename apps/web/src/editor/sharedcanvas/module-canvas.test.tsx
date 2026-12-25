@@ -197,8 +197,8 @@ it('说好的第三样：commit 里带来的组照样存下；对不上的半段
   const outer = moduleWires({ graph: page.graph(), groups: page.groups() }).wires.find(wire => !wire.inside && wire.to.nodeId === 'module-tools' && wire.to.port === 'toolRequests')!; page.clickWire(outer.id); page.key('Delete'); expect(tools().segments).toHaveLength(1); page.enter('tools');
   const groups = page.groups().map(group => group.module === 'tools' ? { ...group, opened: true as const } : group), shifted = { ...page.doc().editorState.positions, tool: { x: -900, y: -700 } };
   act(() => page.handle.current!.commit(now => ({ ...now, editorState: { ...now.editorState, groups, positions: shifted } }), { reason: 'layout', semantic: false })); expect(page.groups()).toEqual(groups); expect(corner()).toEqual(at);
-  // 换过方案：“工具请求”里外都接上了，半段不用再存；成员、名字照旧；人在里面，记着是开着的。
-  const whole = four(); act(() => page.handle.current!.commit(now => ({ ...now, graph: { ...now.graph, edges: whole.edges } }), { reason: 'graph', semantic: true })); expect(tools()).toEqual({ id: 'module-tools', name: '工具执行', module: 'tools', nodeIds: groups.find(group => group.module === 'tools')!.nodeIds, collapsed: false, opened: true }); expect(page.handle.current!.currentModule()).toBe('tools');
+  // 换过方案：“工具请求”里外都接上了，半段不用再存；成员、名字照旧。
+  const whole = four(); act(() => page.handle.current!.commit(now => ({ ...now, graph: { ...now.graph, edges: whole.edges } }), { reason: 'graph', semantic: true })); expect(tools()).toEqual({ id: 'module-tools', name: '工具执行', module: 'tools', nodeIds: groups.find(group => group.module === 'tools')!.nodeIds, collapsed: true, opened: true }); expect(page.handle.current!.currentModule()).toBe('tools');
 });
 
 // —— 跑起来、标红、只接了一头的、引导 ——

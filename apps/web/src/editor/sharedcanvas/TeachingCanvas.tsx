@@ -531,11 +531,11 @@ function CanvasInner(given: TeachingCanvasProps) {
   /** 撤销、重做。进去看过了还是看过了，头一次进去替他摆好的也还摆着，都不跟着退。 */
   const travel = (way: 'undo' | 'redo') => {
     const now = value.current, all = placed(now.graph, now.editorState.positions); let next = history.current[way](outerOf(now));
-    for (const { module, nodeIds, collapsed } of now.editorState.groups?.filter(group => group.module && group.opened) ?? []) {
+    for (const { module, nodeIds } of now.editorState.groups?.filter(group => group.module && group.opened) ?? []) {
       const before = next, { groups = [], positions } = before.editorState, had = groups.find(group => group.module === module && !group.opened);
       if (!module || !had) continue;
       const kept = had.nodeIds.filter(id => nodeIds.includes(id) && all[id]);
-      next = { ...before, editorState: { ...before.editorState, groups: groups.map(group => group === had ? { ...group, opened: true, collapsed } : group), positions: { ...positions, ...Object.fromEntries(kept.map(id => [id, all[id]!])) } } };
+      next = { ...before, editorState: { ...before.editorState, groups: groups.map(group => group === had ? { ...group, opened: true } : group), positions: { ...positions, ...Object.fromEntries(kept.map(id => [id, all[id]!])) } } };
       next = keepCardStill(before, next, module).value;
     }
     emit(within(next), way, true, false);
@@ -838,8 +838,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     if (suspendedRef.current) return;
     // 模块不在原地展开：打开是进到里面，收起是回到上一层。
     const module = groupsNow().find(group => group.id === id)?.module;
-    // 人在里面时刷新过，回来就在外面了，那一组还记着开着：收起就是把它记成收着。
-    if (module) { if (open) show(module); else if (room.current.module === module) show(null); else layout({ groups: setCollapsed(groupsNow(), id, true) }, 'group-close'); return; }
+    if (module) { if (open) show(module); else if (room.current.module === module) show(null); return; }
     autoOpened.current.delete(id);
     if (open) {
       const { editor, moved } = reveal([id], (groups, item) => setCollapsed(groups, item, false)), members = groupsNow().find(group => group.id === id)?.nodeIds ?? [];
@@ -1185,9 +1184,9 @@ function CanvasInner(given: TeachingCanvasProps) {
     if (from === module) { if (nodeId) center(nodeId, select); return; }
     clearWire();
     let doc = outerOf(value.current);
-    // 进去的那个记成开着、看过，出来的那个记成收着。进去就记：人还在里面就刷新、就换关，下回也不再替他重摆。
-    const { groups } = doc.editorState, fresh = !groups?.find(group => group.module === module)?.opened, marked = (group: EditorGroup): EditorGroup => !group.module || group.module !== from && group.module !== module || group.opened && group.collapsed === (group.module === from) ? group : { ...group, opened: true, collapsed: group.module === from };
-    const seen = groups?.some(group => marked(group) !== group) ? groups.map(marked) : groups;
+    // 进去就记成看过了，不等出来：人还在里面就刷新、就换关，下回也不再替他重摆。
+    const { groups } = doc.editorState, into = groups?.find(group => module && group.module === module), fresh = !into?.opened;
+    const seen = into && !(into.opened && into.collapsed) ? groups!.map(group => group === into ? { ...group, opened: true, collapsed: true } : group) : groups;
     const nothing = <T,>(list: T[]) => list.length ? [] : list;
     doc = { ...doc, editorState: { ...doc.editorState, ...(seen ? { groups: seen } : {}), selectedNodeIds: nothing(doc.editorState.selectedNodeIds), selectedEdgeIds: nothing(doc.editorState.selectedEdgeIds) } };
     if (from === null) outerCare.current = { touched: viewTouched.current, auto: autoView.current, full: openedFull.current };

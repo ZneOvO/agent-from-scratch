@@ -11,10 +11,7 @@ import { diskLibrary } from './demo-fixture';
 import { browserDoubles, press } from './demo-walk';
 import { markStorySeen } from './story-seen';
 import { COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../src/levels/guide/component-intros';
-import { MODULES } from '../../../packages/levels/src/modules';
-
-/** 四个模块的介绍看过了没有，记在这里。任务 4 合了以后换成 levels/guide/module-intros.ts 的 MODULES_MET_KEY。 */
-const MODULES_MET = 'agent-learning-modules-met';
+import { INTRODUCED_MODULES, MODULES_MET_KEY } from '../src/levels/guide/module-intros';
 
 // 和别的测试一起跑时机器忙，窗口、按钮不一定 1 秒内就出来。
 configure({ asyncUtilTimeout: 20_000 });
@@ -34,7 +31,7 @@ function start(levelId: string | null) {
   render(<DemoApp runtime={runtime} initializeDraft={initializeCourseDraft} />);
 }
 export function open(levelId: string) {
-  markStorySeen(); browserDoubles(); localStorage.setItem(COMPONENTS_MET_KEY, JSON.stringify(INTRODUCED_KINDS)); localStorage.setItem(MODULES_MET, JSON.stringify(Object.keys(MODULES)));
+  markStorySeen(); browserDoubles(); localStorage.setItem(COMPONENTS_MET_KEY, JSON.stringify(INTRODUCED_KINDS)); localStorage.setItem(MODULES_MET_KEY, JSON.stringify(INTRODUCED_MODULES));
   names = { page: { workspace: unique(), drafts: unique(), tutorials: unique(), connections: unique() }, backend: unique() }; start(levelId);
 }
 /** 刷新：页面关掉重开，存在浏览器里的照旧。 */

@@ -83,7 +83,7 @@ it('随手查在引导头部：点开是分好组的目录，点一条翻到那�
     ['常见的词', 'Agent 是什么'],
     ['接上模型', '申请 API key', 'API 文档在哪看', '电话打不通怎么办', '换别家模型', '记住连接和凭据文件'],
     ['花钱和 token', '花多少钱', '信很短，怎么算几十个 token'],
-    ['画布和组件', '画布怎么用', '只给数据的组件', '执行线'],
+    ['画布和组件', '画布怎么用', '只给数据的组件', '执行线', '什么是模块'],
   ]);
   // 翻过去以后只有这一条，键盘的焦点在“全部条目”上；翻回来停在刚才那一行。
   press('申请 API key'); expect(panel()!.dataset.page).toBe('entry'); expect(panel()!.querySelector('h3')!.textContent).toBe('申请 API key'); expect(panel()!.textContent).toContain('platform.deepseek.com');

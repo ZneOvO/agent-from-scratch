@@ -87,7 +87,7 @@ describe('进到模块里面', () => {
     page.tidy(); expect(page.at()).toEqual(first); expect(page.zoom()).toBeCloseTo(zoom, 2);
   });
   it('他在里面挪过的，出来再进去照他摆的；人还在里面就刷新，再进去也一样', () => {
-    const page = scattered(); act(() => void page.handle.enterModule('compaction')); const id = 'compact-update', moved = { ...page.at(), [id]: { x: page.at()[id]!.x + 160, y: page.at()[id]!.y + 240 } }, move = () => act(() => page.handle.commit(now => ({ ...now, editorState: { ...now.editorState, positions: { ...now.editorState.positions, ...moved } } }), { reason: 'layout', semantic: false }));
+    const page = scattered(); act(() => void page.handle.enterModule('compaction')); const id: string = 'compact-update', moved: ReturnType<typeof page.at> = { ...page.at(), [id]: { x: page.at()[id]!.x + 160, y: page.at()[id]!.y + 240 } }, move = () => act(() => page.handle.commit(now => ({ ...now, editorState: { ...now.editorState, positions: { ...now.editorState.positions, ...moved } } }), { reason: 'layout', semantic: false }));
     move(); const kept = JSON.parse(JSON.stringify(page.doc())) as CanvasDocument; act(() => page.handle.leaveModule()); act(() => void page.handle.enterModule('compaction')); expect(page.at()).toEqual(moved);
     cleanup(); const handle = createRef<CanvasTransactionHandle>(); let now = kept; render(<TeachingCanvas {...kept} documentKey="again" level={6} session={session} transactionRef={handle} onChange={next => { now = next; }} />); act(() => void handle.current!.enterModule('compaction')); for (const node of page.ids) expect(now.editorState.positions[node]).toEqual(moved[node]);
   });
