@@ -35,40 +35,56 @@ export async function useExample(page: Page, kind: '当前任务' | '自动补�
 export const waiting = (page: Page, words?: string) => { const rows = page.locator('.session-waiting-row'); return words ? rows.filter({ hasText: words }) : rows; };
 /** 正在跑的时候，同一个框写好下一件，点“排队”。 */
 export async function queue(page: Page, words?: string) { if (words) await page.getByRole('textbox', { name: '后续任务文本' }).fill(words); await button(page, '排队').click(); await expect(waiting(page, '排队中').last()).toBeVisible(); }
-/** 第五、六关：从组件箱拿出来，用鼠标从口拖到口。每一轮接哪几根，写成“从哪个口 → 到哪个口”；$1、$2 是这一轮新拿的第几张。 */
-const CANVAS_WIRES: Readonly<Record<number, readonly (readonly [take: readonly string[], wires: readonly string[]])[]>> = {
-  2: [[['session.save'], ['got.next → $1.enter', 'call.response → $1.response', 'tool.results → $1.results', '$1.next → history.repeat']], [['session.save'], ['predicate.false → $1.enter', 'call.response → $1.response', '$1.next → output.enter']]],
-  3: [[['session.load'], ['$1.history → compose.history']]],
-  4: [
-    [['session.readSupplements', 'round.append'], ['SAVE_TOOL.next → $1.enter', '$1.empty → history.repeat', '$1.take → $2.enter', '$1.supplements → $2.content', '$2.next → history.repeat']],
-    [['session.readSupplements', 'round.append'], ['SAVE_ANSWER.next → $1.enter', '$1.empty → output.enter', '$1.take → $2.enter', '$1.supplements → $2.content', '$2.next → history.repeat']],
+/**
+ * 第五、六关：从组件箱拿出来，用鼠标从口拖到口。每一轮接哪几根，写成“从哪个口 → 到哪个口”；$1、$2 是这一轮新拿的第几张。
+ * inside 是先双击进哪个模块：拿的算这个模块的，线也在里面接，“输入.X”“输出.X”是左右两边那几块。outside 是出来以后在外面接的，“模块.X”是模块卡上的口。
+ */
+interface Wiring { readonly inside?: 'context' | 'tools'; readonly take: readonly string[]; readonly wires: readonly string[]; readonly outside?: readonly string[] }
+const CANVAS_WIRES: Readonly<Record<number, readonly Wiring[]>> = {
+  2: [
+    { inside: 'tools', take: ['session.save'], wires: ['got.next → $1.enter', '输入.response → $1.response', 'tool.results → $1.results', '$1.next → 输出.again'], outside: ['call.response → 模块.response'] },
+    { take: ['session.save'], wires: ['predicate.false → $1.enter', 'call.response → $1.response', '$1.next → output.enter'] },
   ],
-  5: [[['session.nextTask'], ['READ_ANSWER.empty → $1.enter', 'call.response → $1.response', '$1.task → output.enter', '$1.empty → output.enter']]],
+  3: [{ inside: 'context', take: ['session.load'], wires: ['$1.history → compose.history'] }],
+  4: [
+    { inside: 'tools', take: ['session.readSupplements', 'round.append'], wires: ['SAVE_TOOL.next → $1.enter', '$1.empty → 输出.again', '$1.take → $2.enter', '$1.supplements → $2.content', '$2.next → 输出.again'] },
+    { take: ['session.readSupplements', 'round.append'], wires: ['SAVE_ANSWER.next → $1.enter', '$1.empty → output.enter', '$1.take → $2.enter', '$1.supplements → $2.content', '$2.next → history.repeat'] },
+  ],
+  5: [{ take: ['session.nextTask'], wires: ['READ_ANSWER.empty → $1.enter', 'call.response → $1.response', '$1.task → output.enter', '$1.empty → output.enter'] }],
 };
 /** 第六关的两步：写摘要的那一串先单独搭好；检查用量放在每次叫她之前，“超过”接到那一串的头一张。 */
 const CONTEXT_WIRES: typeof CANVAS_WIRES = {
-  2: [[['context.split', 'llm.call', 'context.update'], ['$1.next → $2.enter', '$1.old → $2.messages', '$2.next → $3.enter', '$2.text → $3.summary', '$1.recent → $3.recent']]],
-  4: [[['context.check'], ['history.next → $1.enter', '$1.under → call.enter', '$1.over → SPLIT.enter', 'UPDATE.next → history.repeat']]],
+  2: [{ take: ['context.split', 'llm.call', 'context.update'], wires: ['$1.next → $2.enter', '$1.old → $2.messages', '$2.next → $3.enter', '$2.text → $3.summary', '$1.recent → $3.recent'] }],
+  4: [{ take: ['context.check'], wires: ['history.next → $1.enter', '$1.under → call.enter', '$1.over → SPLIT.enter', 'UPDATE.next → history.repeat'] }],
 };
+/** 双击模块卡进到里面；点“回到上一层”出来。 */
+export async function intoModule(page: Page, module: string) { await page.locator(`.canvas-module-card[data-module="${module}"]:visible header`).dblclick(); await expect(page.locator('.canvas-module-bar:visible')).toBeVisible(); await page.waitForTimeout(300); }
+export async function outOfModule(page: Page) { await page.locator('.canvas-module-back:visible').click(); await expect(page.locator('.canvas-module-bar:visible')).toHaveCount(0); await page.waitForTimeout(300); }
 /** then 是接完以后引导轮到的那一步。 */
 export async function wireCanvasRound(page: Page, round: number, levelId = 'session-control', then = '再在 A 上跑一次') {
   await tab(page, '接线'); const canvas = page.locator('.session-wiring'), intro = page.getByRole('dialog').getByRole('button', { name: '知道了' }); if (await intro.count()) await intro.click();
   const cards = () => canvas.locator('.canvas-node[data-node-id]').evaluateAll(nodes => nodes.map(node => (node as HTMLElement).dataset.nodeId!)), tidy = async () => { await button(page, '整理布局').click(); await page.waitForTimeout(300); };
   /** 从这个出口顺着线走，第一张这种卡。学习者自己拿的编号不固定。 */
   const along = async (from: string, exit: string, kind: string) => { const flow = (await draft(page, levelId)).solution.agents[0]!.flow; let id = flow.edges.find(edge => edge.from === from && edge.exit === exit)?.to; while (id && flow.nodes.find(node => node.id === id)?.kind !== kind) id = flow.edges.find(edge => edge.from === id && edge.exit === 'next')?.to; return id!; };
-  for (const [take, wires] of (levelId === 'context-management' ? CONTEXT_WIRES : CANVAS_WIRES)[round] ?? []) {
-    const taken: string[] = [];
+  for (const { inside, take, wires, outside = [] } of (levelId === 'context-management' ? CONTEXT_WIRES : CANVAS_WIRES)[round] ?? []) {
+    const taken: string[] = []; if (inside) await intoModule(page, inside);
     for (const kind of take) { const before = await cards(); await canvas.locator(`[data-add="${kind}"]`).click(); await expect.poll(async () => (await cards()).length).toBe(before.length + 1); taken.push((await cards()).find(id => !before.includes(id))!); }
     await tidy();
     const only = async (kind: string) => (await draft(page, levelId)).solution.agents[0]!.flow.nodes.find(node => node.kind === kind)!.id;
     const known = round < 4 ? {} : levelId === 'context-management' ? { SPLIT: await only('context.split'), UPDATE: await only('context.update') } : { SAVE_TOOL: await along('tool', 'next', 'session.save'), SAVE_ANSWER: await along('predicate', 'false', 'session.save'), READ_ANSWER: await along('predicate', 'false', 'session.readSupplements') } as Record<string, string>;
-    for (const wire of wires) {
-      const [from, to] = wire.split(' → ').map(end => { const [id, port] = end.split('.') as [string, string]; return { id: id.startsWith('$') ? taken[Number(id.slice(1)) - 1]! : (known as Record<string, string>)[id] ?? id, port }; }) as [{ id: string; port: string }, { id: string; port: string }];
+    const connect = async (wire: string) => {
+      const [from, to] = wire.split(' → ').map((end, index) => {
+        const [id, port] = end.split('.') as [string, string], block = id === '输入' || id === '输出' ? `module-${inside}:${port}` : id === '模块' ? `module-${inside}` : undefined;
+        return `${block ?? (id.startsWith('$') ? taken[Number(id.slice(1)) - 1]! : (known as Record<string, string>)[id] ?? id)}:${index ? 'input' : 'output'}:${port}`;
+      }) as [string, string];
       const at = async (key: string) => { const box = (await canvas.locator(`[data-port="${key}"]`).boundingBox())!; return [box.x + box.width / 2, box.y + box.height / 2] as const; };
-      const [x, y] = await at(`${from.id}:output:${from.port}`), [u, v] = await at(`${to.id}:input:${to.port}`);
+      const [x, y] = await at(from), [u, v] = await at(to);
       await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move((x + u) / 2, (y + v) / 2, { steps: 4 }); await page.mouse.move(u, v, { steps: 4 }); await page.mouse.up();
-      for (const key of [`${from.id}:output:${from.port}`, `${to.id}:input:${to.port}`]) await expect(canvas.locator('.canvas-port').filter({ has: page.locator(`[data-port="${key}"]`) }), `${wire}：${key}`).toHaveAttribute('data-connected', 'true');
-    }
+      for (const key of [from, to]) await expect(canvas.locator('.canvas-port').filter({ has: page.locator(`[data-port="${key}"]`) }), `${wire}：${key}`).toHaveAttribute('data-connected', 'true');
+    };
+    for (const wire of wires) await connect(wire);
+    if (inside) await outOfModule(page);
+    for (const wire of outside) await connect(wire);
   }
   // 接出效果，引导里接线的几步就都打勾，轮到下一步。前一关的页面还在底下藏着，只看露在外面的。
   await expect(page.locator('.guide-steps:visible > li[data-state=now]')).toContainText(then);

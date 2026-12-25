@@ -17,6 +17,8 @@ const SPREAD_GAP = 46;
 export const SESSION_ZOOM = 0.67;
 /** 1920×1080 的屏幕上，组件箱和引导都开着，横着用得上的有多宽。还不知道画布多大的时候照它排。 */
 export const SESSION_WIDTH = 1268;
+/** 模块收好以后卡少了一半多，能画大一点：照这个大小算横着能放多宽。 */
+export const MODULE_ZOOM = 0.71;
 
 /** Clicking adds near the current view; existing entities never move as a side effect. */
 export function availablePosition(graph: CanvasGraph, positions: CanvasEditorState['positions'], component: TeachingComponent, origin: CanvasPoint, projection = projectNodes(graph), size = nodeGeometry(component.ports, component.title), visibleWidth = Infinity): CanvasPoint {
@@ -36,13 +38,15 @@ export function roomOnLeft(bounds: readonly NodeBounds[], anchor: NodeBounds, si
   return { point: { x, y: anchor.y }, moved: shift ? Object.fromEntries(bounds.filter(b => b.x >= anchor.x).map(b => [b.id, { x: b.x + shift, y: b.y }])) : {}, shift };
 }
 /** 会话关一列里谁在上面，数字小的在上；没写的算 4。 */
-const SESSION_LANES: Readonly<Record<string, number>> = { 'branch.tools': 0, 'llm.call': 0, 'history.loop': 0, group: 0, 'session.readSupplements': 1, 'session.nextTask': 2, output: 3, 'session.load': 4, 'tools.define': 4, 'tools.execute': 5 };
+const SESSION_LANES: Readonly<Record<string, number>> = { 'branch.tools': 0, 'llm.call': 0, 'history.loop': 0, group: 0, 'module.context': -1, 'module.answer': 0, 'module.compaction': 0, 'session.readSupplements': 1, 'session.nextTask': 2, output: 3, 'session.load': 4, 'tools.define': 4, 'tools.execute': 5, 'module.tools': 5 };
 interface FlowLink { from: string; to: string; out?: string; in?: string }
 /** 线还没接全时谁先谁后：和接好以后的先后一样。 */
-const FLOW_RANK: Readonly<Record<string, number>> = { 'input.current': 0, 'input.history': 0, 'system.prompt': 0, 'tools.define': 1, 'messages.build': 1, 'history.loop': 2, 'llm.call': 3, 'branch.tools': 4, 'tools.execute': 4, 'round.context': 5, 'round.append': 5, 'session.load': 0, 'session.save': 5, 'session.readSupplements': 6, 'session.nextTask': 7, output: 8, 'tools.permissions': 3 };
+const FLOW_RANK: Readonly<Record<string, number>> = { 'input.current': 0, 'input.history': 0, 'system.prompt': 0, 'tools.define': 1, 'messages.build': 1, 'history.loop': 2, 'llm.call': 3, 'branch.tools': 4, 'tools.execute': 4, 'round.context': 5, 'round.append': 5, 'session.load': 0, 'session.save': 5, 'session.readSupplements': 6, 'session.nextTask': 7, output: 8, 'tools.permissions': 3, 'module.context': 1, 'module.compaction': 2, 'module.tools': 5, 'module.answer': 5 };
 /** 自己就是源头，不等谁给数据。 */
 const SOURCES: readonly string[] = ['input.current', 'input.history', 'system.prompt', 'tools.define', 'session.load', 'tools.permissions'];
-const isSession = (kind: string) => kind.startsWith('session.');
+/** 收好的模块是一张模块卡（module-display.ts），会话的几样都在里面：和它们一样看执行线。 */
+const isModule = (kind: string) => kind.startsWith('module.');
+const isSession = (kind: string) => kind.startsWith('session.') || isModule(kind) && kind !== 'module.context';
 /** 只往提示词里接一段的两样：第七关的“Skill 清单”、第八关的“长期记忆”。 */
 const PLUGS: readonly string[] = ['skills.list', 'memory.notes'];
 /** 会话关的画布：放着会话组件的。第 1–4 关的组件箱里没有它们，排法不变。 */
@@ -85,6 +89,11 @@ function followers(graph: CanvasGraph): Map<string, string[]> {
 function plugsOver(graph: CanvasGraph): { readonly on: string; readonly ids: readonly string[] } | null {
   const on = graph.nodes.find(n => n.kind === 'messages.build')?.id, kinds = new Map(graph.nodes.map(n => [n.id, n.kind])), ids: string[] = [];
   for (let id = on; id;) { const from = graph.edges.find(e => e.kind === 'data' && e.to.nodeId === id && e.to.port === 'system')?.from.nodeId; id = from && !ids.includes(from) && PLUGS.includes(kinds.get(from)!) ? from : undefined; if (id) ids.unshift(id); }
+  return on && ids.length ? { on, ids } : null;
+}
+/** 收好的“上下文压缩”叠在循环历史上面：它前面后面都挨着循环历史，自己占一列的话，一屏就放不下了。 */
+function compactionOver(graph: CanvasGraph): { readonly on: string; readonly ids: readonly string[] } | null {
+  const on = graph.nodes.find(n => n.kind === 'history.loop')?.id, ids = graph.nodes.filter(n => n.kind === 'module.compaction').map(n => n.id);
   return on && ids.length ? { on, ids } : null;
 }
 /** 排列只看数据线。接回循环历史“新增上下文”的那根属于下一圈，不算。
@@ -134,7 +143,7 @@ const groupLinks = (links: readonly FlowLink[], end: 'from' | 'to') => { const g
  * 超过 maxWidth 时先收窄列和列之间的空隙；还放不下，多出来的列叠到最后一列里，最少留五列。Only explicit arrangement can move existing nodes. */
 export function arrangeCanvas(whole: CanvasGraph, positions: CanvasEditorState['positions'], projection = projectNodes(whole), maxWidth = Infinity): CanvasEditorState['positions'] {
   if (!whole.nodes.length) return {};
-  const under = followers(whole), dense = inSession(whole), over = dense ? plugsOver({ ...whole, nodes: whole.nodes.filter(n => ![...under.values()].flat().includes(n.id)) }) : null, following = new Set([...[...under.values()].flat(), ...over?.ids ?? []]), graph = { ...whole, nodes: whole.nodes.filter(n => !following.has(n.id)) };
+  const under = followers(whole), dense = inSession(whole), over = dense ? plugsOver({ ...whole, nodes: whole.nodes.filter(n => ![...under.values()].flat().includes(n.id)) }) ?? compactionOver(whole) : null, following = new Set([...[...under.values()].flat(), ...over?.ids ?? []]), graph = { ...whole, nodes: whole.nodes.filter(n => !following.has(n.id)) };
   const withFollowers = (ids: readonly string[]): string[] => ids.flatMap(id => [...over?.on === id ? over.ids : [], id, ...withFollowers(under.get(id) ?? [])]);
   const leads = new Map(graph.nodes.flatMap(n => withFollowers([n.id]).map(id => [id, n.id] as const))), kindOf = new Map(whole.nodes.map(n => [n.id, n.kind]));
   const all = flowLinks(graph, whole, id => leads.get(id) ?? id), order = flowOrder(graph, all), rank = new Map(order.map((id, i) => [id, i]));
@@ -142,8 +151,8 @@ export function arrangeCanvas(whole: CanvasGraph, positions: CanvasEditorState['
   const depth = new Map<string, number>();
   for (const id of order) depth.set(id, Math.max(0, ...(into.get(id) ?? []).map(link => depth.get(link.from)! + 1)));
   for (const id of order) { const next = outOf.get(id); if (!into.has(id) && next) depth.set(id, Math.min(...next.map(link => depth.get(link.to)!)) - 1); }
-  // 循环历史下面多了“划分历史”，第二列放不下了：工具定义挪到第一列。
-  const moved = whole.nodes.some(n => n.kind === 'context.split') ? graph.nodes.filter(n => n.kind === 'tools.define').map(n => n.id) : []; for (const id of moved) depth.set(id, 0);
+  // 循环历史下面多了“划分历史”、上面叠了“上下文压缩”，第二列放不下了：工具定义挪到第一列。
+  const moved = whole.nodes.some(n => n.kind === 'context.split' || n.kind === 'module.compaction') ? graph.nodes.filter(n => n.kind === 'tools.define').map(n => n.id) : []; for (const id of moved) depth.set(id, 0);
   const box = new Map(canvasBounds(whole, positions, projection).map(b => [b.id, b]));
   const widest = (ids: readonly string[]) => Math.max(0, ...withFollowers(ids).map(id => box.get(id)!.width));
   const columnsOf = (count: number) => Array.from({ length: count }, (_, column) => order.filter(id => Math.min(depth.get(id)!, count - 1) === column).sort((a, b) => depth.get(a)! - depth.get(b)!));

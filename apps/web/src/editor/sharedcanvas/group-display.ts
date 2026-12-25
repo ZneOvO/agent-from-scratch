@@ -33,6 +33,11 @@ export interface GroupDisplay {
   /** 改接到卡片上的线。能在卡片上重接，不能加拐点。 */
   readonly rerouted: ReadonlySet<string>;
 }
+/** 当一张卡片摆的：收着的组、模块卡。它们一挪，收在里面的几样一起挪。 */
+export type PlacedGroup = Pick<GroupCard, 'id' | 'group' | 'position' | 'geometry'>;
+/** 摆位置用的画面。模块卡也算在里面。 */
+export type SceneLayout = Omit<GroupDisplay, 'cards'> & { readonly cards: readonly PlacedGroup[] };
+export const withModuleCards = (display: GroupDisplay, cards: readonly PlacedGroup[]): SceneLayout => cards.length ? { ...display, cards: [...display.cards, ...cards] } : display;
 /**
  * 拉线用的尺寸：组件收在卡片里时，它的口就在卡片上露出来的那个位置，没露出来的口接不到；整张卡片都算它的地方。
  * 端口还是真组件的端口，所以接上去、换线、删线都和组展开着的时候一样。
@@ -55,7 +60,7 @@ export const placed = (graph: CanvasGraph, positions: CanvasEditorState['positio
 /** 第七关起，“上下文组装”的卡片上要多露两个口，卡片会变高。会话关整理的时候先照高的留地方，到时候不压着底下那张。 */
 export const plugPorts = (graph: CanvasGraph): OpenedEnd[] => graph.nodes.flatMap((node): OpenedEnd[] => node.kind === 'messages.build' ? [{ nodeId: node.id, port: 'system' }] : node.kind === 'system.prompt' ? [{ nodeId: node.id, port: 'text', direction: 'output' }] : []);
 /** 整理：照画出来的图排，收起的组当一张卡片排，排好以后组里几样跟着卡片挪。返回每一样的新位置。 */
-export function arrangeScene(graph: CanvasGraph, scene: GroupDisplay, before: CanvasEditorState['positions'], maxWidth: number): CanvasEditorState['positions'] {
+export function arrangeScene(graph: CanvasGraph, scene: SceneLayout, before: CanvasEditorState['positions'], maxWidth: number): CanvasEditorState['positions'] {
   const arranged = arrangeCanvas(scene.graph, scene.editor.positions, scene.projection, maxWidth), result = { ...before }, all = placed(graph, before);
   for (const [id, point] of Object.entries(arranged)) {
     const card = scene.cards.find(item => item.id === id);
