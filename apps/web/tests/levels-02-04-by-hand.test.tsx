@@ -99,8 +99,9 @@ it('旧进度里没收过模块：通关时画布上一张模块卡都没有，�
   // 四关都用没收过模块的方案做完：和很早以前通关留下的记录一样。
   const call = async <T,>(path: string, body?: unknown): Promise<T> => { const response = await fetch(`/api/v1${path}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); const value = await response.json() as T; if (!response.ok) throw Error(`${path} ${response.status} ${JSON.stringify(value)}`); return value; };
   await passLevels(call, { secret: demoSecret() }); await refresh();
-  for (const [number, rest] of [[3, ['call', 'output']], [4, ['call', 'definitions', 'output', 'tool']]] as const) {
-    fireEvent.click(await waitFor(() => { const entry = document.querySelectorAll<HTMLButtonElement>('.course-level')[number - 1]!; expect(entry.disabled).toBe(false); return entry; })); await waitFor(() => expect(shown().sort()).toEqual([...rest, 'module-context'].sort()));
+  for (const [number, rest, first] of [[3, ['call', 'output'], BADGE], [4, ['call', 'definitions', 'output', 'tool'], '点“运行”，听听她怎么答']] as const) {
+    // 刚打开的那一会儿在接电话线、在存，点了没有动静：等“帮我做这一步”能按了再点。
+    await waitFor(() => expect(screen.getAllByRole('button', { name: '帮我做这一步' })[0]!.hasAttribute('disabled')).toBe(false)); await free(); fireEvent.click(document.querySelectorAll('.course-level')[number - 1]!); await waitFor(() => expect(shown().sort()).toEqual([...rest, 'module-context'].sort())); await step(first);
     expect(card('module-context').textContent).toContain('4 样'); expect(screen.queryByRole('dialog', { name: '上下文组装' })).toBeNull();
   }
 }, 120_000);
