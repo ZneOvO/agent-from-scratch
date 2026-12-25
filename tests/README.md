@@ -8,6 +8,8 @@
 
 | 目的 | 命令 |
 | --- | --- |
+| 提 PR 前的快检查 | `corepack pnpm check:quick`，见下面 |
+| 整套：代码检查、类型、全部单元测试、构建 | `corepack pnpm check` |
 | 全部单元测试 | `corepack pnpm test`（即 `vitest run`） |
 | 单个文件 | `corepack pnpm exec vitest run <路径>` |
 | 端到端测试 | `corepack pnpm test:e2e` |
@@ -15,11 +17,35 @@
 
 都不联网，不需要 key，不产生费用。
 
+### 什么时候跑哪个
+
+| 什么时候 | 跑什么 |
+| --- | --- |
+| 写代码的时候 | 只跑手上那一两份：`corepack pnpm exec vitest run <路径>` |
+| 提 PR 前 | `corepack pnpm check:quick`，改的是哪一关就带上关号。审的人不重跑 |
+| 每批 PR 合完 | 在最新的 `main` 上跑一次整套：`corepack pnpm check` |
+| 全部做完 | 端到端跑一次：`corepack pnpm test:e2e` |
+
+### 快检查：`check:quick`
+
+```powershell
+corepack pnpm check:quick
+corepack pnpm check:quick 5 6
+```
+
+- 先同时跑代码检查、依赖边界、类型。有一样没过就停，打出报错，不接着跑测试。
+- 再跑这次改动牵到的单元测试：和 `origin/main` 分叉以后改过的，加上还没提交的。从别的分支分出来的，用 `--base <那个分支>`。不会自己去拉最新的 `main`。
+- 从头走到尾的长测试默认不跑，最后列出没跑哪几份。带上关号，那几关的都跑。自己新加的、直接改过的长测试，不带关号也跑。
+- 长测试的名单是 `scripts/check-quick.ts` 里的 `LONG_TESTS`：单份超过 10 秒的，每份写着走到哪几关。新加了长测试就补一行；忘了补，跑完会提醒，不算失败。
+- 只改了文档（`docs/` 和 `*.md`）不跑测试。`packages/levels/materials/` 里的 `.md` 是题目资料，照跑。
+- 牵到的超过 150 份会建议跑整套，牵到的照样跑完。改了依赖、`vitest.config.ts` 或者 `vite.config.ts`，就算全部牵到。
+- 它不构建，也不跑端到端。测试照样排队。
+
 ### 几套一起跑：排队
 
 几个工作目录（或者几个会话）同时跑测试，会把 CPU 占满，测试开始超时。所以整台电脑共用一个队：每 4 个核同时跑一套，8 核就是两套，后来的打印“[排队]”，等前面的跑完自动开始。单元测试和端到端排同一个队，做法在 `setup/queue.ts`。
 
-- 只点名 1–3 个测试文件时不排队，马上跑。平时改哪里就跑哪几个文件，提 PR 前再跑一次整套。
+- 只点名 1–3 个测试文件时不排队，马上跑。平时改哪里就跑哪几个文件，提 PR 前再跑一次 `check:quick`。
 - 不要把一套拆成几份（`--shard`）同时跑：每一份都占一张号牌，拆了也不会更快。
 - 想改同时跑几套，设 `TEST_SLOTS`，写 0 就不排队。
 - 只有带着 `setup/queue.ts` 的分支会排队。旧分支先合并 `main`。
@@ -32,6 +58,7 @@
 | `integration/` | 会话关卡框架：用一个只在测试里存在的关卡证明它不依赖第五关；第五关的预检和交付；第六关五个任务从头走到通关；画布到第五关的方案继承；画布的保存、运行、判分和重新打开；模块收不收，运行、判分和方案指纹都一样（`modules-on-screen-only.test.ts`）；第七到九关各自从头走到交付（`level07.test.ts`–`level09.test.ts`） |
 | `architecture/` | 编译器和运行引擎的组合测试 |
 | `setup/queue.ts` | 整台电脑共用的排队，单元测试和端到端开跑前都先走它 |
+| `setup/check-quick.test.ts` | 快检查怎么挑测试（`scripts/check-quick.ts`）：只改文档、改了某一关、带关号、新加长测试 |
 | `fixtures/canvas.ts` | 第 1–4 关的参考画布、回答模型和网页请求的假线路、接着假线路的画布服务 |
 | `fixtures/level04/` | 第四关的参考方案；现场生成的第四关通关快照 |
 | `fixtures/level05/` | `page.ts`：一个“页面”，也就是一份本地后端、一个会话控制和假线路；`session-artifact.ts`：练习卷和自测卷的样例 |

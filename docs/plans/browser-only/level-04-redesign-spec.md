@@ -663,7 +663,7 @@ firstForwardFree：头一回办转寄是不是不收钱，不收钱就写 true�
 | 第五关、第六关：整份换掉 | 最终回答后的“写回消息”、压缩后的“更新上下文”，换完以后没有重复的消息 |
 | 从第四关带进第五关 | 新接法的第四关画布能认出循环历史，六轮的参考方案都能编译 |
 
-写代码的 PR 之前跑 `corepack pnpm check` 和 `corepack pnpm test:e2e`。云端没有浏览器，跑不了的在 PR 里写明，留给本地。
+写代码的 PR 之前跑 `corepack pnpm check:quick 4`。整套每批合完跑一次，端到端（`corepack pnpm test:e2e`）全做完跑一次。云端没有浏览器，跑不了的在 PR 里写明，留给本地。
 
 ### 文档
 
