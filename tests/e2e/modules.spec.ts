@@ -51,8 +51,8 @@ test('上下文组装（第三关）：少选一样会说差什么；收好了�
 
   await intoModule(page, 'context'); await expect(page.locator('.canvas-module-bar')).toContainText('第三关'); expect((await ids(page)).sort()).toEqual(['compose', 'current', 'past', 'system']); await expect(blocks(page)).toHaveCount(1); await expect(blocks(page)).toContainText('输出'); await apart(page);
   await page.locator('.canvas-node[data-node-id="compose"] header').click(); await page.keyboard.press('Delete'); await expect(page.locator('.canvas-module-bar')).toContainText('“上下文组装”的“消息列表”，里面还没接。');
-  // 输出块是固定的：点中它按 Delete，删不掉。
-  await blocks(page).locator('.canvas-module-block-face').click(); await page.keyboard.press('Delete'); await expect(blocks(page)).toHaveCount(1);
+  // 输出块是固定的：点中它按 Delete，删不掉。正中间是端口的名字，点那块写着“输出”的小牌子才是点块。
+  await blocks(page).locator('.canvas-module-block-tag').click(); await page.keyboard.press('Delete'); await expect(blocks(page)).toHaveCount(1);
   const compose = await take(page, 'messages.build'); await button(page, '整理布局').click(); await apart(page);
   for (const wire of [`system.text → ${compose}.system`, `past.messages → ${compose}.history`, `current.text → ${compose}.currentInput`, `${compose}.messages → 输出.messages`]) await drag(page, wire, 'context');
   await expect(page.locator('.canvas-module-bar')).not.toContainText('还没接'); await outOfModule(page); await expect(face).toContainText('4 样'); await expect(face).not.toContainText('还没接');
@@ -61,7 +61,8 @@ test('上下文组装（第三关）：少选一样会说差什么；收好了�
 
 test('工具执行（第五关）：拆开再收回来，方案一个字不变；保存会话进去拿、进去接，外面还没接会说清楚，接上就打勾', async ({ page, model }) => {
   test.setTimeout(240_000); const level = 'session-control';
-  await openDemo(page, level); await enterAfter(page, level, { done: 1, round: 1, reference: 0, advanced: 2 }, '记进登记簿'); await toWiring(page); await button(page, '整理布局').click(); await apart(page);
+  // 第五关的演示不弹开场，不能用 openDemo 等“跳过”。
+  await page.goto(`/?demo=${level}`); await expect(page.locator('.guide-announce').last()).toContainText('任务 1', { timeout: 60_000 }); await enterAfter(page, level, { done: 1, round: 1, reference: 0, advanced: 2 }, '记进登记簿'); await toWiring(page); await button(page, '整理布局').click(); await apart(page);
   const before = await solution(page, level), face = module(page, 'tools'); await expect(face).toContainText('2 样');
   await face.locator('header').click(); await face.locator('.canvas-module-release').click(); await expect(face).toHaveCount(0); await expect(notice(page)).toContainText('已拆开“工具执行”'); 
   await button(page, '整理布局').click(); await page.waitForTimeout(400); await collect(page, 'tool', 'got'); await expect(face).toContainText('2 样'); expect(await solution(page, level)).toBe(before);
