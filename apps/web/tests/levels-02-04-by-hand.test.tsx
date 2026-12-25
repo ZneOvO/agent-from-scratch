@@ -97,7 +97,10 @@ it('第二关到第四关全自己动手：收成“上下文组装”，进第�
 }, 300_000);
 
 it('跳过第三关的导入：不插别的步骤，只叫他进“上下文组装”里删格式；中途刷新，还在这一步', async () => {
-  open('call-tools'); await step(BADGE); await press('跳过导入'); await step('把登记单的格式从工牌上删掉'); expect(ringed()).toEqual(['module-context：双击进去']); expect(find('.guide-steps li[aria-current=step]')!.textContent).toContain('进“上下文组装”里双击“系统提示”');
+  open('call-tools'); await step(BADGE); await free();
+  // 进下一个任务清掉选中的，只清这一样：不占撤销，卡都在原处。
+  const places = () => all('.react-flow__node').map(node => node.style.transform), chosen = () => all('.react-flow__node.selected').map(node => node.dataset.id); shiftPick('call'); await waitFor(() => expect(chosen()).toEqual(['call'])); const before = places();
+  await press('跳过导入'); await step('把登记单的格式从工牌上删掉'); await waitFor(() => expect(chosen()).toEqual([])); expect(places()).toEqual(before); expect(screen.getByRole<HTMLButtonElement>('button', { name: '撤销' }).disabled).toBe(true); expect(ringed()).toEqual(['module-context：双击进去']); expect(find('.guide-steps li[aria-current=step]')!.textContent).toContain('进“上下文组装”里双击“系统提示”');
   await free(); enter('context'); await refresh(); await step('把登记单的格式从工牌上删掉'); expect(shown()).toContain('module-context'); expect(ringed()).toEqual(['module-context：双击进去']);
   enter('context'); await badge((_old, given) => given); await step('放上“工具定义”'); await waitFor(() => expect(bar()).toContain('先回到上一层')); back(); await take('tools.define'); await step('填好工具目录');
   for (const word of ['合成一组', '展开', '折叠', '叠好的消息', '再收起来']) expect(find('.guide-rail')!.textContent).not.toContain(word);
