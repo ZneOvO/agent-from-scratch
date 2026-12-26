@@ -2,7 +2,7 @@ import {
   CallRecordSchema, DiagnosticSchema, ExecutionEvidenceSchema, JsonValueSchema, ModelDeltaSchema, ModelRequestSchema, ModelResponseSchema,
   CANVAS_VERSION, CompactionSettingsSchema, CONTEXT_ERROR, estimateMessageTokens, PLATFORM_DEFAULTS, PreparedRunSchema, RunReportSchema, StepResultSchema, ToolInvocationSchema,
   ToolResultSchema, validateCapabilityRegistration,
-  decidePermission, PERMISSION_ERROR, PERMISSION_RECORD, PermissionAnswerSchema, PermissionSettingsSchema, permissionAskedMessage, permissionDeniedMessage, permissionNoPromptMessage,
+  decidePermission, PERMISSION_ERROR, PERMISSION_RECORD, PERMISSION_RECOVERABLE_ERRORS, PermissionAnswerSchema, PermissionSettingsSchema, permissionAskedMessage, permissionDeniedMessage, permissionNoPromptMessage,
   permissionQuestion, permissionRequest, permissionRuleAddedMessage, TOOL_USE_PERMISSION_VERSION, userDeniedMessage, withAddedRules, measureContextCodePoints, projectToolResult, toolFailureDisposition, unrefTimer, usageWithoutReasoning, utf8ByteLength,
   DELEGATE_ERROR, DELEGATE_TOOL, HELPER_AGENT_PREFIX, delegateArguments, delegateErrorMessage, helperActionText, helperAskedMessage, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages,
   helperNoPromptMessage, helperPermissionQuestion, helperReturnText, isProjectTool, PROJECT_ERROR, helperRuleAddedMessage, helperUserDeniedMessage, RosterSchema, stackedPermission, SUBAGENT_LIMITS, TOOL_USE_DELEGATE_VERSION,
@@ -894,7 +894,7 @@ export class MemoryRuntimeService implements RuntimeService {
             helper.tool = key.name;
             result = await this.helperTool(run, helper, key, call, settings);
             helper.tool = null;
-            if (!(result.status === 'error' && ([PERMISSION_ERROR.denied, PERMISSION_ERROR.userDenied] as string[]).includes(result.error.code))) record.done.push(helperActionText(key.name, parseArguments(call.function.arguments, key.parameters)));
+            if (!(result.status === 'error' && PERMISSION_RECOVERABLE_ERRORS.includes(result.error.code))) record.done.push(helperActionText(key.name, parseArguments(call.function.arguments, key.parameters)));
           }
           this.helperChanged(run, helper);
           if (result.status === 'error' && toolFailureDisposition(result.error) !== 'recoverable') return fail({ kind: 'error', tool: call.function.name, code: result.error.code });

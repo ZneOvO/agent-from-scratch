@@ -353,6 +353,14 @@ describe('权限怎么叠', () => {
     expect(values(run.results[0]!)[0]).toMatchObject({ 状态: '办完' });
     expect(report.unattended).toBe(true);
   });
+  it('没人在旁边被拒绝的没有做成，没办成时不写进“做过”；做成了的照写', async () => {
+    const script = [wants(read('h0', 'src/report.py')), wants(edit('h1', 'src/report.py'), read('h2', 'src/fees.py'))];
+    const run = start({ settings: { mode: 'autoEdit', rules: [] }, roster: { helpers: [{ ...editor({ mode: 'askBeforeEdit', rules: [] }), maxModelCalls: 2 }], concurrency: 1 }, batches: [[send('d1', '修周报的')]], helper: (_name, _request, round) => script[round]!, unattended: true });
+    const report = await run.done;
+    expect(run.executed.map(item => item.id)).toEqual(['h0', 'h2']);
+    expect(values(run.results[0]!)).toEqual([{ 帮手: '修周报的', 状态: '没办成', 原因: '次数用完了（最多叫它 2 次）', 做过: ['read_file src/report.py', 'read_file src/fees.py'], 用了: { 叫模型: 2, 工具: 3 } }]);
+    expect(report.helpers![0]!.done).toEqual(['read_file src/report.py', 'read_file src/fees.py']);
+  });
   it('叫帮手时线断了：交回“没办成”，原因认得出是线断了（第十一关记未完成）', async () => {
     const run = start({ batches: [[send('d1', '读意见簿的')]], helper: () => { throw { diagnostic: { code: 'NETWORK_INTERRUPTED', source: 'network', message: '网络请求未完成。', severity: 'error', path: [], retryable: true } }; } });
     const report = await run.done;
