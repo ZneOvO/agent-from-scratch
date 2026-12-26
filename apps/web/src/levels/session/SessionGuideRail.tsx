@@ -6,6 +6,7 @@ import type { ReactionKey } from '../../story';
 import { Icon } from '../../ui/Icon';
 import { LookupMenu } from '../guide/LookupMenu';
 import { ProblemList } from '../guide/ProblemList';
+import { TaskTitle } from '../guide/RealProducts';
 import type { LookupEntry } from '../canvas/lookup';
 import type { SessionGuidedLevel, SessionGuideStep, SessionGuideTask, SessionGuideView, SessionPage, SessionSight } from './guide';
 import '../canvas/guide.css';
@@ -111,8 +112,8 @@ function GuideBody(p: SessionGuideRailProps) {
       const number = index + 1, state = number < view.number || number === view.number && view.complete ? 'done' : number === view.number ? 'now' : 'later', text = task.intro ? label(number) : `${label(number)} ${task.title}`;
       return <li key={task.title} data-state={state}>{number < view.number ? <button type="button" aria-pressed={past === number} title={`回头看“${task.title}”`} onClick={() => setPast(past === number ? null : number)}>{text}</button> : <span {...(number === view.number ? { 'aria-current': 'step' as const } : {})}>{text}</span>}</li>;
     })}</ol>
-    {looking ? <PastTask task={looking} back={() => setPast(null)} /> : <>
-      <h3>{view.task.title}{view.task.intro && !view.complete && <button type="button" className="guide-link guide-skip" disabled={p.busy} onClick={p.skipIntro}>{view.task.intro.skip}</button>}</h3>
+    {looking ? <PastTask level={p.level} number={past!} back={() => setPast(null)} /> : <>
+      <TaskTitle key={view.number} levelId={p.level.levelId} number={view.number} intro={intro} title={view.task.title}>{view.task.intro && !view.complete && <button type="button" className="guide-link guide-skip" disabled={p.busy} onClick={p.skipIntro}>{view.task.intro.skip}</button>}</TaskTitle>
       {/* 紧跟在标题下面：放在步骤后头，一打勾、一收起哪句话，它就往上挪，正要点就点空了。 */}
       {view.task.compare && (view.complete || view.at > 0) && view.steps[view.at]?.step.look !== 'compare' && <p className="session-guide-compare"><button type="button" className="guide-link" onClick={p.compare}>对照：{view.task.compare.before}和{view.task.compare.after}</button></p>}
       {view.complete && <Finished task={view.task} name={view.name} last={last} next={tasks[view.number]} blocked={p.blocked} busy={p.busy} go={p.next} onward={p.onward} reopen={p.reopenDone} />}
@@ -176,7 +177,7 @@ function Finished({ task, name, last, next, blocked, busy, go, onward, reopen }:
       {reopen && <button type="button" className="guide-link" onClick={reopen}>再看一遍完成页</button>}</div>
     {next && blocked && <p className="session-guide-blocked">{blocked}</p>}</section>;
 }
-function PastTask({ task, back }: { task: SessionGuideTask; back(): void }) {
-  const named = useNamed();
-  return <><h3>{task.title}</h3><Teach text={named(task.after ?? task.teach)} />{task.learned && <p className="guide-teach"><b>学到了：</b>{task.learned}</p>}<button type="button" onClick={back}>回到现在的任务</button></>;
+function PastTask({ level, number, back }: { level: SessionGuidedLevel; number: number; back(): void }) {
+  const named = useNamed(), task = level.tasks[number - 1]!;
+  return <><TaskTitle key={number} levelId={level.levelId} number={number} intro={Boolean(level.tasks[0]?.intro)} title={task.title} /><Teach text={named(task.after ?? task.teach)} />{task.learned && <p className="guide-teach"><b>学到了：</b>{task.learned}</p>}<button type="button" onClick={back}>回到现在的任务</button></>;
 }

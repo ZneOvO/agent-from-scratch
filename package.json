@@ -19,7 +19,8 @@
     "test:contracts": "vitest run packages/contracts",
     "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
     "check": "eslint . && node scripts/check-boundaries.mjs && tsc --noEmit && vitest run && vite build",
-    "check:quick": "node scripts/check-quick.ts"
+    "check:quick": "node scripts/check-quick.ts",
+    "check:links": "node scripts/check-links.ts"
   },
   "dependencies": {
     "@xyflow/react": "12.10.2",
