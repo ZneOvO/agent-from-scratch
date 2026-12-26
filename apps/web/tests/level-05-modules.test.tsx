@@ -71,7 +71,7 @@ it('不收“答复处理”，A 跑完了也进不了下一个任务，说清�
   expect(announce()).toContain(COLLECT); expect(hint()).toBe('周老师的办好了，只差这一步，收好才能进下一个任务。存下、看补充、看排队的，都是她说完以后的事。它叫“答复处理”。'); expect(screen.queryByRole('button', { name: '下一个任务：交付小测' })).toBeNull();
   await wiring(); await idle(); collect(...four); await step('这个任务做完了');
   // 交付前，B 才再做一趟：练习卷、自测卷都用现在的接法。
-  await press('下一个任务：交付小测'); await waitFor(() => expect(announce()).not.toContain('这个任务做完了'), { timeout: 20_000 }); expect(announce()).toContain('在 B 上也做一趟：练习卷，再排一次自测卷'); await through('选择作品并评测'); await press('帮我做这一步');
+  await press('下一个任务：交付小测'); await waitFor(() => expect(announce()).not.toContain('这个任务做完了'), { timeout: 20_000 }); expect(announce()).toContain('在 B 上做糖糖的两份：练习卷，再排一次自测卷'); await through('选择作品并评测'); await press('帮我做这一步');
   fireEvent.click(await within(await screen.findByRole('dialog', { name: '选择作品并评测' }, { timeout: 20_000 })).findByRole('button', { name: '开始评测' })); await waitFor(() => expect(announce()).not.toContain('选择作品并评测'), { timeout: 20_000 }); await through();
   fireEvent.click(await within(await screen.findByRole('dialog', { name: '这一关通关了' })).findByRole('button', { name: '进入第六关' })); fireEvent.click(within(await screen.findByRole('dialog', { name: /暴雨夜/ }, { timeout: 30_000 })).getByRole('button', { name: '跳过' }));
   await waitFor(() => expect(announce()).toContain('任务 1 ·'), { timeout: 20_000 }); await wiring(); for (const [kind, size] of [['context', 5], ['tools', 5], ['answer', 4]] as const) expect(card(`module-${kind}`).textContent, kind).toContain(`${size} 样`);

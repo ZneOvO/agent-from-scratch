@@ -104,3 +104,12 @@ it('任务 2 要 A、B 都跑过；任务 3、4、5 只要 A 跑成就做完，�
   const now = (round: number) => ({ definition, round, archives, groups: [], looked: [], trials, solution: null }) as unknown as SessionGuideNow;
   expect([2, 3, 4, 5].map(round => taskComplete(levelFiveGuide.tasks[round - 1]!, now(round)))).toEqual([false, true, true, true]);
 });
+
+it('只看 A 以后，A 没跑成时引导怎么说：只在 B 上跑了，还停在“再在 A 上跑一次”；A 删了，先叫他把 A 建回来', () => {
+  const definition = { ...sessionControlDefinition, rounds: sessionControlDefinition.rounds.map(round => ({ ...round, practised: (archive: { reports: unknown[] }) => archive.reports.length > 0 })) }, solution = roundSessionSolution(3);
+  const session = (topic: string, ran: boolean) => ({ session: { agentSessionId: topic, topic }, reports: ran ? [{ runId: topic }] : [], inputs: [], history: { groups: [] }, evidence: [], consumptions: [] });
+  const now = (...archives: object[]) => { const view = guide(3, solution, collected(solution), { definition, archives, looked: ['requests'] } as unknown as Partial<SessionGuideNow>); return view.steps[view.at]?.step.text ?? '做完了'; };
+  expect(now(session('mailing', false), session('timetable', true))).toBe('再在 A 上跑一次，和刚才比一比'); expect(now(session('timetable', true))).toBe('把会话 A 建回来'); expect(now(session('mailing', true), session('timetable', false))).toBe('做完了');
+  // 名字随便改，认的是主题；B 删了，也要建回来：交付还要它。
+  expect(now(session('mailing', false))).toBe('把会话 B 建回来');
+});

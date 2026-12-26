@@ -56,7 +56,7 @@ test('跟着右边的引导，每个任务都自己接线、运行，A、B 两�
   expect(model.requests.length).toBeGreaterThan(before); expect(model.requests.every(item => item.url === 'https://api.deepseek.com/chat/completions')).toBe(true);
 
   // 交付前，B 才再做一趟。
-  await guide.getByRole('button', { name: '下一个任务：交付小测' }).click(); await expect(page.locator('.guide-announce')).toContainText('在 B 上也做一趟'); await runOn(5, 'B 线路小测'); await expect(page.locator('.guide-announce')).toContainText('选择作品并评测');
+  await guide.getByRole('button', { name: '下一个任务：交付小测' }).click(); await expect(page.locator('.guide-announce')).toContainText('在 B 上做糖糖的两份'); await runOn(5, 'B 线路小测'); await expect(page.locator('.guide-announce')).toContainText('选择作品并评测');
   const calls = model.requests.length; await deliver(page);
   await expect(page.getByRole('heading', { name: '两份作品都通过了' })).toBeVisible(); expect(model.requests).toHaveLength(calls);
   const completion = (await stored<CompletionSnapshot>(page, 'completionSnapshots')).find(item => item.levelId === 'session-control');

@@ -10,6 +10,7 @@ import type { SessionGuidedLevel, SessionGuideNow, SessionGuideStep } from '../g
 import { lastRun, moduleSight, moduleStep, practisedByAll, practisedIn, sessionOfTopic, trialRun, wiredWell } from '../guide';
 import { brokenWire } from '../wiring-help';
 import type { SessionConnect } from '../wiring-help';
+import { papersReady } from './works';
 import { keptModule } from '../../../editor/modules';
 import type { HintEnd } from '../../../editor/sharedcanvas/TeachingCanvas';
 import { moduleCardId } from '../../../../../../packages/levels/src/modules';
@@ -21,7 +22,7 @@ const a = (now: SessionGuideNow) => sessionOfTopic(now, A), b = (now: SessionGui
 const prepared = (archive: SessionArchive | null) => !!archive && archive.history.groups.length === 0 && archive.inputs.some(input => input.acceptedAt !== null);
 /** “再在 A 上跑一次”“B 也跑一次”：这个会话用这一轮的接法跑完过，判定和后端一样。 */
 const ranOn = (round: number, topic: 'A' | 'B', id: string, text: string, hint: string): SessionGuideStep => ({ id, text, hint, go: 'sessions', help: { does: 'run', topic: topic === 'A' ? A : B }, done: now => practisedIn(now, round, topic === 'A' ? a(now) : b(now)) });
-/** 任务 3、4、5 只看 A：A 照这一轮的接法跑成了，就做完了。B 在任务 2 跑过一次，看两本登记簿不串；再跑，要等交付（负责人 2026-12-26 定的）。 */
+/** 任务 3、4、5 只看 A：A 照这一轮的接法跑成了，就做完了。B 在任务 2 跑过一次，看两本登记簿不串；它的卷子挪到任务 6 做（负责人 2026-12-26 定的）。 */
 const doneOnA = (round: number) => (now: SessionGuideNow): boolean => now.round > round || now.archives.some(archive => archive.session.topic === A && practisedIn(now, round, archive));
 /** 先在 A 上照现在的样子跑一次。key 是记在谁名下，对照拿它当“之前”。 */
 const trial = (key: string, text: string, hint: string): SessionGuideStep => ({ id: 'trial', text, hint, go: 'sessions', trial: { key, topic: A } });
@@ -157,12 +158,12 @@ export const levelFiveGuide: SessionGuidedLevel = {
     },
     {
       title: '交付小测', stamp: '各办各的', round: 5, opens: [], page: 'sessions',
-      teach: '糖糖那份还没做：在 B 上也做一趟。做完，A、B 各挑一份练习卷和一份自测卷交上去。\n卷子的格式和评测看什么，随手查里有。',
+      teach: '两位客人的卷子要一起交。周老师的两份有了，糖糖的还没做，先在 B 上也做一趟。\n做完，A、B 各挑一份练习卷和一份自测卷。卷子的格式和评测看什么，随手查里有。',
       learned: '有了会话，几位客人的事分开存，下次能接着办。中途补的话她看得到，排着的事做完一件接着做下一件。',
       complete: now => now.passed && now.finished,
       steps: [
-        // 评测要两位客人的卷子都用现在的接法做（packages/evaluation/src/delivery-check.ts），B 前面只跑过任务 2 那一次。
-        { ...ranOn(5, 'B', 'run-b', '在 B 上也做一趟：练习卷，再排一次自测卷', '切到 B，和刚才在 A 上一样。'), trouble: AUTO_QUEUE, done: now => now.passed || practisedIn(now, 5, b(now)) },
+        // 评测要两位客人的卷子都用现在的方案做（packages/evaluation/src/delivery-check.ts），B 前面只跑过任务 2 那一次。已经做好两份的，不叫他重跑。
+        { ...ranOn(5, 'B', 'run-b', '在 B 上做糖糖的两份：练习卷，再排一次自测卷', '切到 B，和刚才在 A 上一样。'), trouble: AUTO_QUEUE, done: now => now.passed || papersReady(now.archives, B, now.solution) },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },
       ],
