@@ -24,7 +24,7 @@ import { REACTION_KEYS, SCENE_KEYS, reactionFor, sceneFor } from '../src/story/l
 import { employeeFor } from '../src/story/employees';
 import { sessionGuideView } from '../src/levels/session/guide';
 import type { SessionGuideNow } from '../src/levels/session/guide';
-import { withReaderCalls } from '../src/levels/session/help';
+import { readerCalls, withReaderCalls } from '../src/levels/session/help';
 import { sessionGuidedLevel } from '../src/levels/session/levels';
 import { ToolOffers } from '../src/levels/session/ToolOffers';
 import { getSessionPage } from '../src/levels/session/pages';
@@ -112,15 +112,24 @@ describe('第十关的页面', () => {
     expect(sights).toEqual(['books', 'context', 'compare', 'timeline', 'compare', 'compare', 'replay', 'preview', 'compare']);
   });
 
-  it('任务 3：次数改回 6 次、存好了当场打勾，接着叫他去会话；“对照”右边写明是改回 6 次那次，不叫“这次”', () => {
+  it('任务 3：改回不限、存好了当场打勾，接着叫他去会话；“对照”右边写明是改回不限那次，不叫“这次”；没有这张卡不算改回来', () => {
     const task = levelTenGuide.tasks[3]!, ids = task.steps.map(step => step.id); expect(ids).toEqual(['calls', 'trial', 'restore', 'again', 'stop', 'compare']);
-    const calls = (value: number) => withReaderCalls(solution(3), value), shown = (value: number, trials: SessionGuideNow['trials']) => { const guide = view(4, nowOf(calls(value), 3, { trials })); return [guide.steps[guide.at]!.step.id, guide.steps.filter(item => item.done).map(item => item.step.id)]; };
+    const calls = (value: number | null) => withReaderCalls(solution(3), value), shown = (value: number | null, trials: SessionGuideNow['trials']) => { const guide = view(4, nowOf(calls(value), 3, { trials })); return [guide.steps[guide.at]!.step.id, guide.steps.filter(item => item.done).map(item => item.step.id)]; };
     // 还没改过：后面那步不能先打上勾。
-    expect(shown(6, {})).toEqual(['calls', []]); expect(shown(1, {})).toEqual(['trial', ['calls']]);
+    expect(shown(null, {})).toEqual(['calls', []]); expect(shown(1, {})).toEqual(['trial', ['calls']]);
     const ran = { 'short-calls': { runId: 'run-9', text: '' } };
-    expect(shown(1, ran)).toEqual(['restore', ['calls', 'trial']]); expect(shown(6, ran)).toEqual(['again', ['calls', 'trial', 'restore']]);
-    expect(task.steps.slice(2, 4).map(step => [step.text, step.go])).toEqual([['到“帮手”页，把「读书的」改回 6 次，保存', 'helpers'], ['新建一个会话，用示例文字再跑一次', 'sessions']]);
-    expect(task.compare).toMatchObject({ before: '第 2 步那次', after: '改回 6 次那次' });
+    expect(shown(1, ran)).toEqual(['restore', ['calls', 'trial']]); expect(shown(null, ran)).toEqual(['again', ['calls', 'trial', 'restore']]);
+    expect(shown(6, ran)).toEqual(['restore', ['calls', 'trial']]);
+    // 一张卡都没有：和不限是两回事。
+    const none = withRoster(solution(3), roster => { roster.helpers = []; }); expect([readerCalls(none), readerCalls(solution(3)), readerCalls(calls(1))]).toEqual([null, { limit: null }, { limit: 1 }]);
+    expect(ticks(4, nowOf(none, 3, { trials: ran })).restore).toBe(false);
+    expect(task.steps.slice(2, 4).map(step => [step.text, step.go])).toEqual([['到“帮手”页，把「读书的」改回不限，保存', 'helpers'], ['新建一个会话，用示例文字再跑一次', 'sessions']]);
+    expect(task.compare).toMatchObject({ before: '第 2 步那次', after: '改回不限那次' });
+    // 讲解、学到了、随手查、轮次说明里，都不再说每个帮手一定有自己的上限。
+    expect(task.teach).toContain('帮手卡上可以写最多叫它几次，平时不用写；写了，用完它就停，交回“没办成”和原因。这句话由平台照记录写，帮手编不出一句“读完了”。\n先故意让帮手不够用，看看会怎样。');
+    expect(task.learned).toBe('帮手没办成，平台照实交回原因。想管住一个帮手，就给它写上最多几次。停下她，帮手一起停。');
+    expect(levelTenPage.lookup!.find(item => item.title === '总次数怎么算？')!.text).toContain('帮手自己平时不限次数');
+    expect(JSON.stringify([levelTenGuide, levelTenPage.rounds, levelTenPage.lookup])).not.toMatch(/6 次，|自己的上限/);
   });
 
   it('台词都登记了：每个任务开始、收尾那句和三句随时说的都在，开场有两个选项，收尾就是通关那句', () => {

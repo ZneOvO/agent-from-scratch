@@ -20,7 +20,7 @@ const lasted = (page: Page) => page.locator('.helper-timeline-row:has(button)').
 
 test('第十关任务 3 自己动手：看见帮手“在干活”，过一秒再点“停止”，三个帮手一起停，这一步打勾', async ({ page, model }) => {
   await openDemo(page, 'subagents'); await enterAfter(page, 'subagents', { done: 3, round: 2, reference: 2, advanced: 2 }, '有人没办成');
-  await calls(page, '1'); await expect(button(page, '跳过这一步')).toHaveCount(0); await runSample(page, '只给一次'); await calls(page, '6'); await expect(step(page, '改回 6 次')).toHaveAttribute('data-state', 'done');
+  await calls(page, '1'); await expect(button(page, '跳过这一步')).toHaveCount(0); await runSample(page, '只给一次'); await calls(page, '不限'); await expect(step(page, '改回不限')).toHaveAttribute('data-state', 'done');
   // 让它干完的那次：每个帮手干了五秒以上。以前是两秒。
   await start(page, '改回来再跑'); await expect(at(page)).toContainText('点“停止”', { timeout: 30_000 }); await expect(page.locator('.helper-timeline-row')).toHaveCount(4); const times = await lasted(page); expect(times).toHaveLength(3); for (const time of times) expect(time).toBeGreaterThanOrEqual(5);
   await start(page, '中途停下'); await page.waitForTimeout(1_000); await button(page, '停止').click();

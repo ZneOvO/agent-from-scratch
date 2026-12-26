@@ -53,9 +53,9 @@ export type SessionHelp =
   // 第九关：权限页挂一条规则（不写是示例那条，写了 mode 就一起换档位）、换档位（不写是“自动编辑”）；步骤还要预演的，改好以后再点就替他试。项目页恢复底稿；确认卡上替您点“拒绝”。
   | { readonly does: 'rule'; readonly rule?: PermissionRule; readonly mode?: PermissionMode } | { readonly does: 'mode'; readonly mode?: PermissionMode } | { readonly does: 'restore' } | { readonly does: 'refuse' }
   // 第十关：帮手页“填入示例”再保存（fix 是插步“先填回示例”：名字一样的卡换回示例，另有能改文件的卡删掉）；“派发子代理”填示例、保存、勾上；
-  // “同时几个”改成 3；「读书的」的“最多叫它几次”改成 calls 再保存，有 then 就紧接着做它（同一下）；跑一次，帮手一干活就点“停止”；确认卡上替您点“只允许这一次”。
+  // “同时几个”改成 3；「读书的」的“最多叫它几次”改成 calls（null 是不限）再保存，有 then 就紧接着做它（同一下）；跑一次，帮手一干活就点“停止”；确认卡上替您点“只允许这一次”。
   | { readonly does: 'helpers'; readonly fix?: true } | { readonly does: 'delegate' } | { readonly does: 'concurrency' }
-  | { readonly does: 'calls'; readonly calls: number; readonly then?: SessionHelp }
+  | { readonly does: 'calls'; readonly calls: number | null; readonly then?: SessionHelp }
   | { readonly does: 'stop'; readonly fresh?: true; readonly letter?: string } | { readonly does: 'allow' }
   // 第十一关只替您点按钮：“开上午/下午的对话”再用示例文字跑；“彩排”这一份；交付页“开始评测”（演示的成绩记为 test）。
   | { readonly does: 'practice'; readonly setId: AnniversarySetId; readonly half: 'morning' | 'afternoon' }

@@ -76,6 +76,8 @@ export interface TrialRunOptions {
   before: ProjectFiles; after: ProjectFiles;
   /** 这次运行用的方案：读开始时的门禁。 */
   solution: SolutionSpec;
+  /** “运行设置”里的“模型调用次数”。这次运行不是照它停的（被一份题、一轮剩下的次数压低了）就不给。 */
+  callSetting?: number;
 }
 /** 一次运行的记录读成 TrialRun。报告找不到时抛错：没跑完的运行没法判。 */
 export function trialRunFromRecords(records: RunRecords, options: TrialRunOptions): TrialRun {
@@ -107,6 +109,7 @@ export function trialRunFromRecords(records: RunRecords, options: TrialRunOption
     runId, half: options.half, attended: options.attended, before: structuredClone(options.before), after: structuredClone(options.after),
     requests: [...mine, ...theirs].sort((a, b) => a.seq - b.seq), helpers: trialHelpers, merges, gates: trialGates(options.solution),
     modelCalls: report.calls.filter(call => call.kind === 'model').length,
+    ...(options.callSetting === undefined ? {} : { callSetting: options.callSetting }),
     ...(fault ? { fault } : {}),
   };
 }

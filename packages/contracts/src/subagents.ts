@@ -28,7 +28,8 @@ export const DELEGATED_REWARD = 'agents.delegated';
 /** 细案第四节的数。总次数、工具次数、窗口照关卡的 LimitSpec。 */
 export const SUBAGENT_LIMITS = Object.freeze({
   maxHelpers: 6, nameCodePoints: 12, whenCodePoints: 80, badgeCodePoints: 1000,
-  minModelCalls: 1, maxModelCalls: 10, defaultModelCalls: 6,
+  /** 帮手卡上写“最多叫它几次”时能写的范围。平时不写，就是不限。 */
+  minModelCalls: 1, maxModelCalls: 10,
   minConcurrency: 1, maxConcurrency: 3, defaultConcurrency: 1,
   maxDelegations: 8, reservedMainModelCalls: 2,
   taskCodePoints: 1000, maxMemories: 2, returnCodePoints: 1500,
@@ -43,7 +44,7 @@ export const helperForbiddenReason = (key: string): string | null =>
 const count = (text: string) => [...text].length;
 const filled = (limit: number, label: string) => z.string().refine(text => text.trim() !== '', `${label}不能空着`).refine(text => count(text) <= limit, `${label}最多 ${limit} 个字`);
 
-/** 一张帮手卡。keys 是能用的工具，permissions 是帮手自己的权限，maxModelCalls 是最多叫它几次。 */
+/** 一张帮手卡。keys 是能用的工具，permissions 是帮手自己的权限，maxModelCalls 是最多叫它几次，null 是不限（2026-12-26 起默认不限）：只由一次运行的总次数、窗口和时间管着。 */
 export const HelperCardSchema = z.strictObject({
   name: filled(SUBAGENT_LIMITS.nameCodePoints, '名字').refine(text => !/[\n\r]/.test(text) && text === text.trim(), '名字只写一行，前后不留空格'),
   when: filled(SUBAGENT_LIMITS.whenCodePoints, '什么时候找它').refine(text => !/[\n\r]/.test(text), '什么时候找它只写一行'),
@@ -53,7 +54,7 @@ export const HelperCardSchema = z.strictObject({
     for (const key of keys) { const why = helperForbiddenReason(key); if (why) ctx.addIssue({ code: 'custom', message: `能用的工具里不能有 ${key}：${why}` }); }
   }),
   permissions: PermissionSettingsSchema,
-  maxModelCalls: z.number().int().min(SUBAGENT_LIMITS.minModelCalls).max(SUBAGENT_LIMITS.maxModelCalls),
+  maxModelCalls: z.number().int().min(SUBAGENT_LIMITS.minModelCalls).max(SUBAGENT_LIMITS.maxModelCalls).nullable(),
 });
 export type HelperCard = z.infer<typeof HelperCardSchema>;
 /** 有哪些帮手、同时几个：Tool Use 2.2.0 设置里的那两项。 */
@@ -223,6 +224,7 @@ export type HelperStatus = z.infer<typeof HelperStatusSchema>;
 export const HELPER_STATUS_LABEL: Readonly<Record<HelperStatus, string>> = Object.freeze({ queued: '排队', running: '在干活', done: '办完', failed: '没办成', stopped: '被停下' });
 /**
  * 一趟运行里一个帮手的记录：谁派的、派活单、什么时候排队/开始/结束、用了几次、上下文最多多大、交回了什么。
+ * maxModelCalls：派活那一刻卡上写的最多叫它几次，null 是不限。
  * addedRules：站长在这个帮手的确认卡上点“以后都允许”加的规则，运行结束后写进这张帮手卡。
  */
 export const HelperRunSchema = z.strictObject({
@@ -230,7 +232,7 @@ export const HelperRunSchema = z.strictObject({
   helper: z.string().min(1), task: z.string(), memories: z.array(z.string()),
   status: HelperStatusSchema, reason: z.string().nullable(),
   queuedAt: z.number().nonnegative(), startedAt: z.number().nonnegative().nullable(), endedAt: z.number().nonnegative().nullable(),
-  usedModelCalls: z.number().int().nonnegative(), usedToolCalls: z.number().int().nonnegative(), maxModelCalls: z.number().int().positive(),
+  usedModelCalls: z.number().int().nonnegative(), usedToolCalls: z.number().int().nonnegative(), maxModelCalls: z.number().int().positive().nullable(),
   maxInputTokens: z.number().int().nonnegative().nullable(), windowTokens: z.number().int().positive().nullable(),
   done: z.array(z.string()), result: z.string().nullable(), addedRules: z.array(PermissionRuleSchema),
   /** 改程序的帮手才有：工作副本和合并。 */

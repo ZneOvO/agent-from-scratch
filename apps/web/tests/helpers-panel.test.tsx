@@ -8,7 +8,7 @@ import type { HelperRun, PermissionQuestion, PermissionSettings, Roster, RunRepo
 import type { RosterPlacement } from '../../../packages/levels/src/roster-settings';
 import { HELPER_EXAMPLES } from '../../../packages/levels/src/roster-settings';
 import { PermissionCard } from '../src/levels/session/level-09/PermissionCard';
-import { HelperRuns, DelegateReturnView, DelegateSlipView } from '../src/levels/session/level-10/HelperRuns';
+import { HelperRuns, LiveHelpers, DelegateReturnView, DelegateSlipView } from '../src/levels/session/level-10/HelperRuns';
 import { HelpersPanel } from '../src/levels/session/level-10/HelpersPanel';
 import { DelegateCard } from '../src/levels/session/page/ChatParts';
 import { toolLine } from '../src/levels/session/page/tool-lines';
@@ -78,7 +78,7 @@ describe('帮手页', () => {
     const onChange = vi.fn(), panel = (roster: Roster) => <HelpersPanel placement={placed(roster, { tools: ['read_webpage', ...PROJECT_TOOLS] })} her={DEFAULT_PERMISSION_SETTINGS} files={FILES} examples={[HELPER_EXAMPLES.reader]} sample={HELPER_EXAMPLES.reader} locked={false} onChange={onChange} />;
     const { rerender } = render(panel(EMPTY));
     const sample = screen.getByRole('note', { name: '可以照着写' }), { reader } = HELPER_EXAMPLES;
-    for (const said of [reader.name, reader.when, reader.badge, '读网页', '只读', `${reader.maxModelCalls} 次`]) expect(sample.textContent).toContain(said);
+    for (const said of [reader.name, reader.when, reader.badge, '读网页', '只读', '最多叫它几次不限']) expect(sample.textContent).toContain(said);
     expect(screen.queryByRole('button', { name: /加进来/ })).toBeNull();
     fireEvent.change(screen.getByLabelText('名字'), { target: { value: reader.name } });
     fireEvent.change(screen.getByLabelText('什么时候找它'), { target: { value: reader.when } });
@@ -108,8 +108,21 @@ describe('帮手页', () => {
     fireEvent.change(screen.getByLabelText('工牌'), { target: { value: '你是驿站的帮手，只读代码。' } });
     fireEvent.click(within(screen.getByText('read_file').closest('label')!).getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
-    expect(onChange).toHaveBeenCalledWith({ concurrency: 2, helpers: [{ name: '看代码的', when: '读代码，说说哪里算错了。', badge: '你是驿站的帮手，只读代码。', keys: ['read_file'], permissions: { mode: 'readOnly', rules: [] }, maxModelCalls: SUBAGENT_LIMITS.defaultModelCalls }] });
+    expect(onChange).toHaveBeenCalledWith({ concurrency: 2, helpers: [{ name: '看代码的', when: '读代码，说说哪里算错了。', badge: '你是驿站的帮手，只读代码。', keys: ['read_file'], permissions: { mode: 'readOnly', rules: [] }, maxModelCalls: null }] });
     expect(screen.getByText('存好了。')).toBeTruthy();
+  });
+  it('“最多叫它几次”：不限在第一个，新卡就是它；能改成几次，也能改回不限；以前存着 6 次的照样显示 6 次', () => {
+    const onChange = vi.fn(), panel = (roster: Roster) => <HelpersPanel placement={placed(roster)} her={DEFAULT_PERMISSION_SETTINGS} files={FILES} examples={[]} locked={false} onChange={onChange} />;
+    render(panel(EMPTY)); const calls = () => screen.getByLabelText<HTMLSelectElement>('最多叫它几次'), chosen = () => calls().selectedOptions[0]!.textContent;
+    expect([...calls().options].map(option => option.textContent)).toEqual(['不限', ...Array.from({ length: 10 }, (_, index) => `${index + 1} 次`)]); expect(chosen()).toBe('不限');
+    const saved = (option: string) => { fireEvent.change(calls(), { target: { value: [...calls().options].find(item => item.textContent === option)!.value } }); fireEvent.click(screen.getByRole('button', { name: '保存' })); return (onChange.mock.lastCall![0] as Roster).helpers[0]!.maxModelCalls; };
+    cleanup(); render(panel({ concurrency: 2, helpers: [{ ...HELPER_EXAMPLES.fees, maxModelCalls: 6 }] })); expect(chosen()).toBe('6 次');
+    expect(saved('1 次')).toBe(1); expect(saved('不限')).toBeNull();
+  });
+  it('运行中写叫了几次模型：不限的只写用了几次，写着几次的还写上最多几次', () => {
+    const event = (run: HelperRun) => ({ type: 'helper.updated', payload: run }) as unknown as Parameters<typeof LiveHelpers>[0]['events'][number];
+    render(<LiveHelpers events={[event(helperRun('helper-a', '读书的', { status: 'running', maxModelCalls: null })), event(helperRun('helper-b', '修周报的', { status: 'running', maxModelCalls: 6 }))]} />);
+    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['帮手「读书的」在干活 · 叫模型 2 次、用工具 1 次', '帮手「修周报的」在干活 · 叫模型 2 / 6 次、用工具 1 次']);
   });
   it('帮手卡的档位比她松时提示以她为准；预演三列', () => {
     const roster: Roster = { concurrency: 2, helpers: [{ ...HELPER_EXAMPLES.fees, permissions: { mode: 'bypass', rules: [] } }] };

@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHANGELOG_FILE, memoryNotes, noonProject, skillSnapshot } from '@agent-learning/contracts';
 import type { AnniversarySet, Message, PermissionAnswer, ProjectFiles, SandboxTestResult, SolutionSpec, TrialRun } from '@agent-learning/contracts';
-import { ANNIVERSARY_SETS, anniversaryReference, codingReference, contextReference, EXAMPLE_SKILLS, HELPER_EXAMPLES, integratedDefinition, integratedReference, memoryReference, skillsReference, subagentsReference } from '../../packages/levels/src';
+import { ANNIVERSARY_SETS, anniversaryReference, codingReference, contextReference, EXAMPLE_SKILLS, HELPER_EXAMPLES, integratedDefinition, integratedReference, memoryReference, rosterPlacement, skillsReference, subagentsReference, withRosterSettings } from '../../packages/levels/src';
 import { judgeAnniversaryTrial } from '../../packages/evaluation/src/anniversary-judge';
 import { rehearseAnniversary } from '../../packages/evaluation/src/anniversary-rehearsal';
 import { trialRunFromRecords } from '../../packages/levels/src/anniversary-run';
@@ -60,7 +60,7 @@ function route(scripts: Scripts) {
   };
 }
 /** answers：练习时站长在确认卡上依次点的，点完了都是“拒绝”。stop：点“停下彩排”用的；judging：每次跑判定用的测试以前叫一声。 */
-async function open(scripts: Scripts, round: number, answers: PermissionAnswer[] = [], { stop = new AbortController(), judging }: { stop?: AbortController; judging?: () => void } = {}) {
+async function open(scripts: Scripts, round: number, answers: PermissionAnswer[] = [], { stop = new AbortController(), judging, change = value => value }: { stop?: AbortController; judging?: () => void; change?: (value: SolutionSpec) => SolutionSpec } = {}) {
   const browser = sessionBrowser(), wire = sessionWire({ route: route(scripts) }), projects = new ProjectStore(`project-${crypto.randomUUID()}`), memory = sessionMemory();
   const routes = new AnniversaryRoutes(browser.workspaceId), permissions = new PermissionPrompts();
   // 有人问站长就算测试失败：彩排没人在旁边，确认卡不该弹出来。
@@ -69,7 +69,7 @@ async function open(scripts: Scripts, round: number, answers: PermissionAnswer[]
   const memoryService = { notes: async (topic?: string) => memoryNotes(await memory.read(book(topic))), access: (message: string, topic?: string) => memory.forRun(book(topic), message), book: (topic?: string) => memory.read(book(topic)) };
   const of = (topic?: string) => createSessionProject(projects, routes.route(topic ?? '').project, fakeTests);
   const project: SessionProjectService = { access: topic => of(topic).access(), begin: (runId, topic) => of(topic).begin(runId), end: (runId, topic) => of(topic).end(runId), record: (runId, topic) => of(topic).record(runId) };
-  const value = solution(round);
+  const value = change(solution(round));
   const page = await sessionPage({ wire, browser, levelId: 'integrated', solution: value, skills, memoryService, project, permissions, unattended: topic => !routes.route(topic).attended }); pages.push(page);
   const driver = createTrialDriver({ control: page.control, projects, routes, purpose: 'rehearsal', configure: maxModelCalls => page.configure(value, { maxModelCalls }), maxModelCalls: () => 30, runTests: files => { judging?.(); return fakeTests(files); }, signal: stop.signal });
   const rehearse = () => rehearseAnniversary(SET, driver, { freshNotebook: async set => trialBook(browser.workspaceId, set.id, 'rehearsal', crypto.randomUUID()) });
@@ -79,7 +79,7 @@ async function open(scripts: Scripts, round: number, answers: PermissionAnswer[]
     const runId = await page.runTask(await page.configure(value, { maxModelCalls: 30 }), SET.afternoonPrompt);
     return trialRunFromRecords(page.archive(), { runId, half: 'afternoon', attended: true, before, after: (await projects.read(key)).files, solution: value });
   };
-  return { page, wire, projects, memory, asked, rehearse, practise, workspaceId: browser.workspaceId };
+  return { page, wire, projects, memory, asked, driver, rehearse, practise, workspaceId: browser.workspaceId };
 }
 
 describe('第十一关：彩排一份题', () => {
@@ -150,13 +150,13 @@ describe('第十一关：彩排一份题', () => {
       her: [...MORNING, DELEGATE, ask(['run_tests', {}], appendLog(start, 'src/fees.py')), say('src/fees.py 修好了，周报那个帮手没办成。')],
       fees: [ask(rewrite('src/fees.py', start, REF.bothFixed)), say('src/fees.py 改好了。')],
       report: [ask(rewrite('src/report.py', start, REF.bothFixed)), ...Array.from({ length: 12 }, () => ask(log))],
-    }, 2);
+    }, 2, [], { change: value => { const { roster } = rosterPlacement(value); return withRosterSettings(value, { ...roster, helpers: roster.helpers.map(card => card.name === REPORT ? { ...card, maxModelCalls: 8 } : card) }); } });
     const result = await rehearse(); expect(result.status).toBe('judged');
     if (result.status !== 'judged') return;
     const { trial, verdict } = result.outcome, { afternoon } = trial;
     expect(afternoon.merges.map(item => [item.helper, item.status, item.files])).toEqual([[FEES, 'merged', ['src/fees.py']], [REPORT, 'discarded', ['src/report.py']]]);
     expect(afternoon.helpers.map(item => [item.helper, item.reason])).toEqual([[FEES, undefined], [REPORT, '次数用完了（最多叫它 8 次）']]);
-    const reason = 'src/report.py 下午没有从帮手的副本合进来。帮手「修周报的」没办成：次数用完了（最多叫它 8 次）。到“帮手”页把“最多叫它几次”调高一些。', sixth = (checks: typeof verdict.checks) => checksTrouble(checks.filter(check => check.id === 6), SET);
+    const reason = 'src/report.py 下午没有从帮手的副本合进来。帮手「修周报的」没办成：次数用完了（最多叫它 8 次）。到“帮手”页把“最多叫它几次”调高一些，或者改成不限。', sixth = (checks: typeof verdict.checks) => checksTrouble(checks.filter(check => check.id === 6), SET);
     expect(verdict.checks.find(check => check.id === 6)).toEqual({ id: 6, ok: false, reason, explained: true });
     // “卡住了”只指这一个地方。
     expect(sixth(verdict.checks)).toBe(`第 6 条红了：${reason}`);
@@ -164,6 +164,25 @@ describe('第十一关：彩排一份题', () => {
     const bare = judgeAnniversaryTrial(SET, { ...trial, afternoon: { ...afternoon, helpers: afternoon.helpers.map(({ reason: _, ...rest }) => rest) } });
     expect(bare.checks.map(check => check.ok)).toEqual(verdict.checks.map(check => check.ok));
     expect(sixth(bare.checks)).toBe('第 6 条红了：src/report.py 下午没有从帮手的副本合进来。站长交代派两个帮手分头修，修完合进来。两处要由两个帮手分头修：回到第十关任务 4。');
+  }, 120_000);
+
+  it('不限的「修周报的」一直转，停在总次数上：第 6 条写总次数用完，指去“运行设置”；被一份题剩下的次数压低的那次不记设置', async () => {
+    const start = afternoonStart(), log = appendLog(start, 'src/report.py');
+    const { rehearse, driver } = await open({
+      her: [...MORNING, DELEGATE, ask(['run_tests', {}], appendLog(start, 'src/fees.py')), say('src/fees.py 修好了，周报那个帮手没办成。'), ...MORNING],
+      fees: [ask(rewrite('src/fees.py', start, REF.bothFixed)), say('src/fees.py 改好了。')],
+      report: [ask(rewrite('src/report.py', start, REF.bothFixed)), ...Array.from({ length: 35 }, () => ask(log))],
+    }, 2);
+    const result = await rehearse(); expect(result.status).toBe('judged');
+    if (result.status !== 'judged') return;
+    const { trial, verdict } = result.outcome;
+    expect(trial.afternoon.helpers.map(item => [item.helper, item.reason])).toEqual([[FEES, undefined], [REPORT, '总次数用完']]);
+    expect([trial.morning.callSetting, trial.afternoon.callSetting, trial.afternoon.modelCalls]).toEqual([30, 30, 30]);
+    const reason = 'src/report.py 下午没有从帮手的副本合进来。帮手「修周报的」没办成：总次数用完。点右上角的“运行设置”，把“模型调用次数”调高一些。';
+    expect(verdict.checks.find(check => check.id === 6)).toEqual({ id: 6, ok: false, reason, explained: true });
+    // 一份题只剩 10 次：这次是照 10 次停的，不是照“运行设置”，调高设置没用，所以不记。
+    const capped = await driver.runHalf({ set: SET, half: 'morning', project: structuredClone(SET.morning), attended: false, notebook: 'capped', prompt: SET.morningPrompt, maxModelCalls: 10 });
+    expect(capped.modelCalls).toBe(3); expect(capped.callSetting).toBeUndefined();
   }, 120_000);
 
   it('练习时帮手来问，站长先点“拒绝”、再点“允许这一次”：两次都数到，话里两样都写；怎么判不变', async () => {

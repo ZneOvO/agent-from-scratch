@@ -39,7 +39,7 @@ export function DelegateReturnView({ value }: { value: DelegateReturn }) {
 export function LiveHelpers({ events }: { events: readonly DisplayEvent[] }) {
   const helpers = useMemo(() => liveHelpers(events), [events]);
   if (!helpers.length) return null;
-  return <ul className="helper-live" aria-label="帮手现在在干什么">{helpers.map(run => <li key={run.agentId} data-status={run.status}>帮手「{run.helper}」{HELPER_STATUS_LABEL[run.status]} · 叫模型 {run.usedModelCalls} / {run.maxModelCalls} 次、用工具 {run.usedToolCalls} 次{run.reason ? ` · ${run.reason}` : ''}</li>)}</ul>;
+  return <ul className="helper-live" aria-label="帮手现在在干什么">{helpers.map(run => <li key={run.agentId} data-status={run.status}>帮手「{run.helper}」{HELPER_STATUS_LABEL[run.status]} · 叫模型 {run.usedModelCalls}{run.maxModelCalls === null ? '' : ` / ${run.maxModelCalls}`} 次、用工具 {run.usedToolCalls} 次{run.reason ? ` · ${run.reason}` : ''}</li>)}</ul>;
 }
 
 function Timeline({ timeline, onOpen }: { timeline: RunTimeline; onOpen(id: string): void }) {

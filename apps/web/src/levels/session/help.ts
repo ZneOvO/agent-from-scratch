@@ -45,10 +45,10 @@ export const fillHelpers = (solution: SolutionSpec, examples: readonly HelperCar
 export const enableDelegate = (solution: SolutionSpec): SolutionSpec => withDelegateOn(delegateDeclaration(solution) ? solution : withDelegateDeclaration(solution, DELEGATE_DESCRIPTION), true);
 /** “同时几个”改成最多的 3 个。 */
 export const fullConcurrency = (solution: SolutionSpec): SolutionSpec => withRosterSettings(solution, { ...rosterPlacement(solution).roster, concurrency: SUBAGENT_LIMITS.maxConcurrency });
-/** 「读书的」最多叫它几次。没有这张卡是 null。 */
-export const readerCalls = (solution: SolutionSpec): number | null => { const { roster } = rosterPlacement(solution); return roster.helpers[readerIndex(roster, HELPER_EXAMPLES.reader)]?.maxModelCalls ?? null; };
-/** 把「读书的」的“最多叫它几次”改掉，保存。没有这张卡就原样返回。 */
-export function withReaderCalls(solution: SolutionSpec, calls: number): SolutionSpec {
+/** 「读书的」最多叫它几次：limit 是 null 就是不限。没有这张卡是 null，和不限是两回事。 */
+export const readerCalls = (solution: SolutionSpec): { readonly limit: number | null } | null => { const { roster } = rosterPlacement(solution), card = roster.helpers[readerIndex(roster, HELPER_EXAMPLES.reader)]; return card ? { limit: card.maxModelCalls } : null; };
+/** 把「读书的」的“最多叫它几次”改掉（null 是不限），保存。没有这张卡就原样返回。 */
+export function withReaderCalls(solution: SolutionSpec, calls: number | null): SolutionSpec {
   const roster = structuredClone(rosterPlacement(solution).roster), card = roster.helpers[readerIndex(roster, HELPER_EXAMPLES.reader)];
   if (!card) return solution;
   card.maxModelCalls = calls;

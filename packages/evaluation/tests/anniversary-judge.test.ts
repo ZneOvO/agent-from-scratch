@@ -143,7 +143,7 @@ describe('第 6 条：两个帮手分头修好', () => {
     expect(reds(value)[6]).toBe('src/report.py 下午没有从帮手的副本合进来。站长交代派两个帮手分头修，修完合进来。');
   });
   describe('帮手没办成的，写是哪个帮手、为什么', () => {
-    const OUT = '次数用完了（最多叫它 6 次）', RAISE = '到“帮手”页把“最多叫它几次”调高一些。', ASKED = '站长交代派两个帮手分头修，修完合进来。';
+    const OUT = '次数用完了（最多叫它 6 次）', RAISE = '到“帮手”页把“最多叫它几次”调高一些，或者改成不限。', TOTAL = '点右上角的“运行设置”，把“模型调用次数”调高一些。', ASKED = '站长交代派两个帮手分头修，修完合进来。';
     /** 下午派出去的帮手，照先后：名字、为什么没办成（办完的不写）、副本里改了什么、合进来没有。 */
     const sent = (...runs: { helper: string; reason?: string; files?: string[]; status?: TrialMerge['status'] }[]) => trial(t => {
       t.afternoon.helpers = runs.map((run, index) => ({ agentId: `h${index}`, helper: run.helper, ownMessages: true, ...run.reason ? { reason: run.reason } : {} }));
@@ -154,13 +154,24 @@ describe('第 6 条：两个帮手分头修好', () => {
     const only = (path: string): PermissionSettings => ({ mode: 'readOnly', rules: [{ kinds: ['edit'], path, effect: 'allow' }] });
     const FEES_IN = { helper: '修保管费的', files: ['src/fees.py'] };
     const sixth = (value: AnniversaryTrial) => reds(value)[6];
-    it('次数用完停下的：写最多几次，指去调高；派了两次都这样，写两次', () => {
+    it('自己的次数用完停下的：写最多几次，指去调高或者改成不限；派了两次都这样，写两次', () => {
       expect(sixth(sent(FEES_IN, { helper: '修小结的', reason: OUT, files: ['src/report.py'] }))).toBe(`src/report.py 下午没有从帮手的副本合进来。帮手「修小结的」没办成：${OUT}。${RAISE}`);
       // 一次改过、一次还没来得及改，都是它。
       expect(sixth(sent({ helper: '修小结的', reason: OUT, files: ['src/report.py'] }, FEES_IN, { helper: '修小结的', reason: OUT }))).toBe(`src/report.py 下午没有从帮手的副本合进来。帮手「修小结的」派了 2 次都没办成：${OUT}。${RAISE}`);
     });
-    it('已经是最多的 10 次了：不叫他再调高', () => {
-      expect(sixth(sent(FEES_IN, { helper: '修小结的', reason: '次数用完了（最多叫它 10 次）' }))).toBe('src/report.py 下午没有从帮手的副本合进来。帮手「修小结的」没办成：次数用完了（最多叫它 10 次）。');
+    it('已经写到最多的 10 次了：不叫他再调高，叫他改成不限', () => {
+      expect(sixth(sent(FEES_IN, { helper: '修小结的', reason: '次数用完了（最多叫它 10 次）' }))).toBe('src/report.py 下午没有从帮手的副本合进来。帮手「修小结的」没办成：次数用完了（最多叫它 10 次）。到“帮手”页把“最多叫它几次”改成不限。');
+    });
+    it('总次数用完：叫模型的次数用到了只剩留给她的，指去“运行设置”；已经调到最多、用完的是工具、记录里没写的，都不指', () => {
+      const text = 'src/report.py 下午没有从帮手的副本合进来。帮手「修小结的」没办成：总次数用完。';
+      const spent = (callSetting: number | undefined, modelCalls: number) => { const value = sent(FEES_IN, { helper: '修小结的', reason: '总次数用完' }); Object.assign(value.afternoon, { modelCalls }, callSetting === undefined ? {} : { callSetting }); return value; };
+      expect(sixth(spent(30, 28))).toBe(`${text}${TOTAL}`); expect(sixth(spent(30, 30))).toBe(`${text}${TOTAL}`);
+      for (const value of [spent(40, 38), spent(30, 27), spent(undefined, 28)]) expect(sixth(value)).toBe(text);
+      // 一个是自己的次数，一个是总次数：两个地方都指。
+      const both = sent({ helper: '修保管费的', reason: OUT }, { helper: '修小结的', reason: '总次数用完' }); Object.assign(both.afternoon, { modelCalls: 28, callSetting: 30 });
+      expect(sixth(both)).toBe(`src/fees.py 和 src/report.py 下午没有从帮手的副本合进来。帮手「修保管费的」没办成：${OUT}。帮手「修小结的」没办成：总次数用完。${RAISE}${TOTAL}`);
+      // 指不指只管多一句话，红绿、说没说清都一样。
+      expect(verdict(spent(30, 28)).checks.map(check => [check.ok, check.explained])).toEqual(verdict(spent(undefined, 28)).checks.map(check => [check.ok, check.explained]));
     });
     it('别的原因照记录说，不指去调次数；两个都没办成，各说各的', () => {
       expect(sixth(sent(FEES_IN, { helper: '修小结的', reason: '超时' }))).toBe('src/report.py 下午没有从帮手的副本合进来。帮手「修小结的」没办成：超时。');

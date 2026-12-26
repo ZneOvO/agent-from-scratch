@@ -859,7 +859,8 @@ export class MemoryRuntimeService implements RuntimeService {
       this.helperChanged(run, helper);
       for (;;) {
         this.ensureRunning(run, activation);
-        if (record.usedModelCalls >= card.maxModelCalls) return fail({ kind: 'ownCalls', limit: card.maxModelCalls });
+        // 卡上没写最多几次的不按自己的次数停，由下面几样管着：总次数、窗口、时间。
+        if (card.maxModelCalls !== null && record.usedModelCalls >= card.maxModelCalls) return fail({ kind: 'ownCalls', limit: card.maxModelCalls });
         if (run.usage.modelCalls >= limits.maxModelCalls - this.reservedMain(run)) return fail({ kind: 'totalCalls' });
         if (measureContextCodePoints(messages, run.prepared.contextMeasurement) > limits.maxContextCodePoints) return fail({ kind: 'window' });
         const request: ModelRequest = { bindingId: origin.bindingId, messages: structuredClone(messages), maxOutputTokens: origin.maxOutputTokens, tools: structuredClone(declarations), requiredCapabilities: declarations.length ? ['toolCalls'] : [] };

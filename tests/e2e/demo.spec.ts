@@ -397,7 +397,7 @@ test('第十关演示：不用先过第九关，一路点“帮我做这一步�
   await nextSessionTask(page, '招一个帮手'); await helpThrough(page);
   // 一起派出去：“同时几个”改成 3，三个帮手同时读。
   await nextSessionTask(page, '一起派出去'); await helpThrough(page);
-  // 有人没办成：最多叫它几次调成 1，帮手交回“没办成”；调回 6 再跑；再跑一次，帮手一干活就替您点“停止”。
+  // 有人没办成：最多叫它几次调成 1，帮手交回“没办成”；改回不限再跑；再跑一次，帮手一干活就替您点“停止”。
   await nextSessionTask(page, '有人没办成'); await helpThrough(page);
   // 分头改程序：看回放，加进来两张改程序的卡，预演；再跑（开跑前恢复底稿三），「修周报的」来问，替您点“只允许这一次”。
   await nextSessionTask(page, '分头改程序'); await helpThrough(page, '用示例文字跑一次'); await allowReport(); await helpThrough(page);
