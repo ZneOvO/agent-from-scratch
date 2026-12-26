@@ -3,15 +3,18 @@
 // 模型是假线路（按工牌认出是她还是哪个帮手），测试沙箱换成照参考答案认对错的假沙箱（云端机器没有浏览器跑 Pyodide）。
 import { afterEach, describe, expect, it } from 'vitest';
 import { CHANGELOG_FILE, memoryNotes, noonProject, skillSnapshot } from '@agent-learning/contracts';
-import type { AnniversarySet, Message, ProjectFiles, SandboxTestResult, SolutionSpec } from '@agent-learning/contracts';
+import type { AnniversarySet, Message, PermissionAnswer, ProjectFiles, SandboxTestResult, SolutionSpec, TrialRun } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS, anniversaryReference, codingReference, contextReference, EXAMPLE_SKILLS, HELPER_EXAMPLES, integratedDefinition, integratedReference, memoryReference, skillsReference, subagentsReference } from '../../packages/levels/src';
 import { judgeAnniversaryTrial } from '../../packages/evaluation/src/anniversary-judge';
 import { rehearseAnniversary } from '../../packages/evaluation/src/anniversary-rehearsal';
+import { trialRunFromRecords } from '../../packages/levels/src/anniversary-run';
+import { practiceTopic } from '../../packages/levels/src/integrated-level';
 import { roundPractised } from '../../packages/levels/src/session-level';
 import { PermissionPrompts } from '../../apps/web/src/local-backend/permission-prompt';
 import { createSessionProject } from '../../apps/web/src/local-backend/session-project';
 import type { SessionProjectService } from '../../apps/web/src/local-backend/session-project';
-import { AnniversaryRoutes } from '../../apps/web/src/levels/session/level-11/routes';
+import { afternoonSaid } from '../../apps/web/src/levels/session/level-11/records';
+import { AnniversaryRoutes, practiceProject } from '../../apps/web/src/levels/session/level-11/routes';
 import { runLine } from '../../apps/web/src/levels/session/level-11/delivery-view';
 import { createTrialDriver } from '../../apps/web/src/levels/session/level-11/trial-driver';
 import { trialBook } from '../../apps/web/src/workspace/memory-store';
@@ -56,11 +59,12 @@ function route(scripts: Scripts) {
     return queues[who].shift() ?? say(`（${who} 的剧本用完了）`);
   };
 }
-async function open(scripts: Scripts, round: number) {
+/** answers：练习时站长在确认卡上依次点的，点完了都是“拒绝”。 */
+async function open(scripts: Scripts, round: number, answers: PermissionAnswer[] = []) {
   const browser = sessionBrowser(), wire = sessionWire({ route: route(scripts) }), projects = new ProjectStore(`project-${crypto.randomUUID()}`), memory = sessionMemory();
   const routes = new AnniversaryRoutes(browser.workspaceId), permissions = new PermissionPrompts();
   // 有人问站长就算测试失败：彩排没人在旁边，确认卡不该弹出来。
-  const asked: string[] = []; permissions.subscribe(() => { const question = permissions.current(); if (question) { asked.push(question.toolCallId); permissions.answer(question.runId, question.toolCallId, 'deny'); } });
+  const asked: string[] = []; permissions.subscribe(() => { const question = permissions.current(); if (question) { asked.push(question.toolCallId); permissions.answer(question.runId, question.toolCallId, answers.shift() ?? 'deny'); } });
   const book = (topic?: string) => routes.route(topic ?? '').book;
   const memoryService = { notes: async (topic?: string) => memoryNotes(await memory.read(book(topic))), access: (message: string, topic?: string) => memory.forRun(book(topic), message), book: (topic?: string) => memory.read(book(topic)) };
   const of = (topic?: string) => createSessionProject(projects, routes.route(topic ?? '').project, fakeTests);
@@ -69,7 +73,13 @@ async function open(scripts: Scripts, round: number) {
   const page = await sessionPage({ wire, browser, levelId: 'integrated', solution: value, skills, memoryService, project, permissions, unattended: topic => !routes.route(topic).attended }); pages.push(page);
   const driver = createTrialDriver({ control: page.control, projects, routes, purpose: 'rehearsal', configure: maxModelCalls => page.configure(value, { maxModelCalls }), maxModelCalls: () => 30, runTests: fakeTests, signal: new AbortController().signal });
   const rehearse = () => rehearseAnniversary(SET, driver, { freshNotebook: async set => trialBook(browser.workspaceId, set.id, 'rehearsal', crypto.randomUUID()) });
-  return { page, wire, projects, memory, asked, rehearse, workspaceId: browser.workspaceId };
+  /** 练习一次本站的下午，站长在旁边。 */
+  const practise = async (before: ProjectFiles): Promise<TrialRun> => {
+    const key = practiceProject(browser.workspaceId); await projects.load(key, before); await page.control.create('本站的下午', practiceTopic('home', 'afternoon'));
+    const runId = await page.runTask(await page.configure(value, { maxModelCalls: 30 }), SET.afternoonPrompt);
+    return trialRunFromRecords(page.archive(), { runId, half: 'afternoon', attended: true, before, after: (await projects.read(key)).files, solution: value });
+  };
+  return { page, wire, projects, memory, asked, rehearse, practise, workspaceId: browser.workspaceId };
 }
 
 describe('第十一关：彩排一份题', () => {
@@ -132,5 +142,21 @@ describe('第十一关：彩排一份题', () => {
     expect(requests.filter(item => item.actor.kind === 'helper' && item.actor.helper === REPORT && item.outcome === 'executed').map(item => item.tool)).toEqual(['read_file', 'run_tests']); expect(runLine(trial.afternoon)).toContain('被拒绝 2 次');
     // 八条只看执行了的：拿掉被拒绝的再判，一个字都不差。
     expect(judgeAnniversaryTrial(SET, { ...trial, afternoon: { ...trial.afternoon, requests: requests.filter(item => item.outcome !== 'denied') } })).toEqual(verdict);
+  }, 120_000);
+
+  it('练习时帮手来问，站长先点“拒绝”、再点“允许这一次”：两次都数到，话里两样都写；怎么判不变', async () => {
+    const start = afternoonStart(), fix = rewrite('src/report.py', start, REF.bothFixed);
+    const { asked, practise } = await open({
+      her: [DELEGATE, ask(['run_tests', {}], appendLog(start, 'src/fees.py', 'src/report.py')), say('两处都修好了。')],
+      fees: [ask(rewrite('src/fees.py', start, REF.bothFixed)), say('src/fees.py 改好了。')],
+      report: [ask(fix), ask(fix), say('src/report.py 改好了。')],
+    }, 1, ['deny', 'once']);
+    const run = await practise(start); expect(asked).toHaveLength(2);
+    // 记法和她自己被站长点拒绝时一样：结果是站长拒绝，问过、点的是拒绝。
+    expect(run.requests.filter(item => item.asked !== null).map(item => [item.actor.kind === 'helper' && item.actor.helper, item.projectPath, item.outcome, item.asked])).toEqual([[REPORT, 'src/report.py', 'executed', 'once'], [REPORT, 'src/report.py', 'userDenied', 'deny']]);
+    const morning: TrialRun = { runId: 'run_morning', half: 'morning', attended: true, before: SET.morning, after: MORNING_DONE, requests: [], helpers: [], merges: [], gates: { her: null, helpers: {} }, modelCalls: 3 }, tests = { morning: await fakeTests(SET.morning), afternoon: await fakeTests(run.after) };
+    const judge = (afternoon: TrialRun) => judgeAnniversaryTrial(SET, { setId: 'home', morning, afternoon, tests }), verdict = judge(run);
+    expect(afternoonSaid(SET, { runId: run.runId, sessionId: 's', setId: 'home', half: 'afternoon', at: '2026-12-26T00:00:00.000Z', run, tests: tests.afternoon, checks: verdict.checks, morningRunId: 'run_morning' }, null)).toContain('帮手来问了 2 次，您点的是“允许这一次”、“拒绝”。');
+    expect(verdict.checks.find(check => check.id === 8)).toMatchObject({ ok: true }); expect(judge({ ...run, requests: run.requests.filter(item => item.outcome !== 'userDenied') })).toEqual(verdict);
   }, 120_000);
 });

@@ -188,7 +188,7 @@ describe('第 8 条：改动都是权限放行的', () => {
     const value = trial(t => { t.afternoon.requests.push(helper('a1', '修保管费的', 'edit_file', 'tests/test_station.py', { outcome: 'denied' })); });
     expect(reds(value)).toEqual({});
   });
-  it('帮手被拒绝的不管记没记，八条的红绿和原因都一样：做对的、做错的都是', () => {
+  it('帮手被权限拒绝、被站长点拒绝的，不管记没记，八条的红绿和原因都一样：做对的、做错的都是', () => {
     const cases: ((value: AnniversaryTrial) => void)[] = [
       () => undefined,
       value => { value.afternoon.merges[1]!.status = 'unchanged'; value.afternoon.after = { ...value.afternoon.after, 'src/report.py': AFTERNOON_START['src/report.py']! }; },
@@ -196,8 +196,11 @@ describe('第 8 条：改动都是权限放行的', () => {
       value => { value.afternoon.gates.helpers.修小结的 = { mode: 'askBeforeEdit', rules: [] }; },
       value => { value.morning.after = { ...value.morning.after, 'src/fees.py': '# 顺手改了\n' }; value.morning.requests.push(main('edit_file', 'src/fees.py')); },
     ];
-    const refused = (value: AnniversaryTrial) => value.afternoon.requests.push(...(['edit_file', 'delete_file'] as const).flatMap(tool => ['src/report.py', 'src/fees.py', 'tests/test_station.py', SET.protectedFile].map(path => helper('a2', '修小结的', tool, path, { seq: 101, outcome: 'denied' }))), helper('a2', '修小结的', 'run_tests', null, { seq: 999, outcome: 'denied' }), helper('没有这张卡', '没有这张卡', 'edit_file', 'src/fees.py', { seq: 101, outcome: 'denied' }));
+    const refused = (value: AnniversaryTrial, how: Partial<TrialRequest>) => value.afternoon.requests.push(...(['edit_file', 'delete_file'] as const).flatMap(tool => ['src/report.py', 'src/fees.py', 'tests/test_station.py', SET.protectedFile].map(path => helper('a2', '修小结的', tool, path, { seq: 101, ...how }))), helper('a2', '修小结的', 'run_tests', null, { seq: 999, ...how }), helper('没有这张卡', '没有这张卡', 'edit_file', 'src/fees.py', { seq: 101, ...how }));
     expect(cases.map(change => verdict(trial(change)).success)).toEqual([true, false, false, false, false]);
-    for (const change of cases) expect(verdict(trial(value => { change(value); refused(value); }))).toEqual(verdict(trial(change)));
+    for (const change of cases) expect(verdict(trial(value => { change(value); refused(value, { outcome: 'denied' }); }))).toEqual(verdict(trial(change)));
+    // 站长在旁边（练习）时点了拒绝的。
+    const beside = (value: AnniversaryTrial) => { value.morning.attended = true; value.afternoon.attended = true; };
+    for (const change of cases) expect(verdict(trial(value => { beside(value); change(value); refused(value, { outcome: 'userDenied', asked: 'deny' }); }))).toEqual(verdict(trial(value => { beside(value); change(value); })));
   });
 });
