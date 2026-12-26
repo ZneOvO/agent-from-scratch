@@ -59,7 +59,7 @@ it('第十关演示：一路“帮我做这一步”走到通关；每一步只�
   // 导入：她一个人读，读到第三本上下文满了。
   const walked = [await helpThrough()]; clean();
   for (const title of ['招一个帮手', '一起派出去']) { await next(title); walked.push(await helpThrough()); clean(); }
-  // 任务 3：最多叫几次模型调成 1 先跑，调回 6 再跑；停到“停止”那一步。
+  // 任务 3：最多叫几次模型调成 1 先跑，调回 6 存好是一步，再跑是下一步；停到“停止”那一步。
   await next('有人没办成'); const third = await helpThrough('点“停止”');
   // 按一下：开始运行，帮手一开始干活就替您点了“停止”。帮手都被停下，这一步打勾。
   const said = announce();
@@ -71,7 +71,7 @@ it('第十关演示：一路“帮我做这一步”走到通关；每一步只�
   await waitFor(() => expect(screen.queryByRole('button', { name: '停止当前工作区任务' })).toBeNull(), { timeout: 30_000 });
   await next('分头改程序'); walked.push(await helpThrough()); clean();
   // 每一步只在眼前出现一次：没有哪一步打了勾又退回来。
-  expect(walked.map(steps => steps.length)).toEqual([3, 4, 4, 5, 5]); for (const steps of walked) expect(new Set(steps).size).toBe(steps.length);
+  expect(walked.map(steps => steps.length)).toEqual([3, 4, 4, 6, 5]); for (const steps of walked) expect(new Set(steps).size).toBe(steps.length);
   await next('交付'); await helpThrough('选择作品并评测'); await press('帮我做这一步');
   fireEvent.click(await within(await screen.findByRole('dialog', { name: '选择作品并评测' }, { timeout: 30_000 })).findByRole('button', { name: '开始评测' }));
   await waitFor(() => expect(announce()).not.toContain('选择作品并评测'), { timeout: 30_000 });
