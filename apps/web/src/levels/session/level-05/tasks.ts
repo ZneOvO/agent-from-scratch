@@ -10,7 +10,7 @@ import type { SessionGuidedLevel, SessionGuideNow, SessionGuideStep } from '../g
 import { lastRun, moduleSight, moduleStep, practisedByAll, practisedIn, sessionOfTopic, trialRun, wiredWell } from '../guide';
 import { brokenWire } from '../wiring-help';
 import type { SessionConnect } from '../wiring-help';
-import { papersReady } from './works';
+import { papersMade, papersReady } from './works';
 import { keptModule } from '../../../editor/modules';
 import type { HintEnd } from '../../../editor/sharedcanvas/TeachingCanvas';
 import { moduleCardId } from '../../../../../../packages/levels/src/modules';
@@ -163,7 +163,8 @@ export const levelFiveGuide: SessionGuidedLevel = {
       complete: now => now.passed && now.finished,
       steps: [
         // 评测要两位客人的卷子都用现在的方案做（packages/evaluation/src/delivery-check.ts），B 前面只跑过任务 2 那一次。已经做好两份的，不叫他重跑。
-        { ...ranOn(5, 'B', 'run-b', '在 B 上做糖糖的两份：练习卷，再排一次自测卷', '切到 B，和刚才在 A 上一样。'), trouble: AUTO_QUEUE, done: now => now.passed || papersReady(now.archives, B, now.solution) },
+        { ...ranOn(5, 'B', 'run-b', '在 B 上做糖糖的两份：练习卷，再排一次自测卷', '切到 B，和刚才在 A 上一样。'), trouble: AUTO_QUEUE, done: now => now.passed || papersReady(now.archives, B, now.solution),
+          hintNow: now => papersMade(now.archives, B) ? '方案改过了，B 以前那两份是旧方案做的，不能交。再做一趟。' : null },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },
       ],

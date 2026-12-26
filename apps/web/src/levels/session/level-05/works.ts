@@ -25,12 +25,15 @@ function solutionOf(archive: SessionArchive, report: RunReport): string {
  * 这位客人的两份卷子，是不是都用现在这份方案做好了，在同一个会话里。排队接着做的、分两次跑的都算。
  * 改过接线、换过模型，以前做的就不算了，和选作品时写的“旧方案做的，不能用”是一回事。运行上限不在方案里，改了它这里认不出来。
  */
-export function papersReady(archives: readonly SessionArchive[], topic: string, solution: SolutionSpec | null): boolean {
+export const papersReady = (archives: readonly SessionArchive[], topic: string, solution: SolutionSpec | null): boolean => {
   if (!solution) return false;
   const now = stableJson(withoutSpares(solution, sessionControlDefinition.spares ?? []));
-  return archives.some(archive => {
-    if (archive.session.topic !== topic) return false;
-    const made = new Set(readArtifacts(archive).filter(({ report }) => report.status === 'completed' && solutionOf(archive, report) === now).map(({ role }) => role));
-    return sessionControlDefinition.delivery.runs.every(({ role }) => made.has(role));
-  });
-}
+  return made(archives, topic, (archive, report) => solutionOf(archive, report) === now);
+};
+/** 两份都做过，用的是哪份方案不管：做过、又不算现在的，就是旧的了。 */
+export const papersMade = (archives: readonly SessionArchive[], topic: string): boolean => made(archives, topic, () => true);
+const made = (archives: readonly SessionArchive[], topic: string, fits: (archive: SessionArchive, report: RunReport) => boolean): boolean => archives.some(archive => {
+  if (archive.session.topic !== topic) return false;
+  const roles = new Set(readArtifacts(archive).filter(({ report }) => report.status === 'completed' && fits(archive, report)).map(({ role }) => role));
+  return sessionControlDefinition.delivery.runs.every(({ role }) => roles.has(role));
+});
