@@ -835,7 +835,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       case 'concurrency': save(d => { d.solution = fullConcurrency(exactSolution(d)); }); setTab('helpers'); return;
       case 'calls':
         // 先改好最多叫几次模型再保存（已经是这个数就不动）；有后面那件就同一下接着做：新建会话再跑。开始运行前会等保存做完。
-        if (readerCalls(exactSolution(draftRef.current)) !== help.calls) save(d => { d.solution = withReaderCalls(exactSolution(d), help.calls); });
+        if (readerCalls(exactSolution(draftRef.current))?.limit !== help.calls) save(d => { d.solution = withReaderCalls(exactSolution(d), help.calls); });
         if (help.then) { doHelp(help.then); return; }
         setTab('helpers'); return;
       case 'look':

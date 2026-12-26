@@ -117,7 +117,7 @@ describe('演示回放：第十关', () => {
     expect(together.report.status).toBe('completed'); expect(ranTogether(together.report.helpers ?? [])).toBe(true); expect(practised(2)).toBe(true);
 
     // 任务 3：最多叫它 1 次，三个帮手都交回“没办成”，她重派一次也没成，照实写哪本没读成。
-    solution = withReaderCalls(solution, 1); expect(readerCalls(solution)).toBe(1);
+    solution = withReaderCalls(solution, 1); expect(readerCalls(solution)).toEqual({ limit: 1 });
     const short = await run(solution, URGENT, '有人没办成');
     expect(short.report.status).toBe('completed'); expect(short.helpers).toHaveLength(6);
     expect((short.report.helpers ?? []).every(item => item.status === 'failed' && item.reason === '次数用完了（最多叫它 1 次）')).toBe(true);

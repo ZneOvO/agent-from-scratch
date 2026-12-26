@@ -4,7 +4,7 @@
 import { DELIVERY_SET_IDS, judgedTestFiles, noonProject, PRACTICE_SET_IDS, SessionConfigurationSnapshotSchema } from '@agent-learning/contracts';
 import type { SessionConfigurationSnapshot } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS } from '../../../../../../packages/levels/src/anniversary-sets';
-import type { AnniversaryRound, AnniversarySet, AnniversarySetId, AnniversaryStage, MemoryBook, ProjectFiles, RoundLock, SandboxTestResult, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import type { AnniversaryRound, AnniversarySet, AnniversarySetId, AnniversaryStage, MemoryBook, ProjectFiles, RoundLock, SandboxTestResult, SessionArchive } from '@agent-learning/contracts';
 import { evidenceConfiguration } from '../../../../../../packages/authoring/src';
 import { judgeAnniversaryMorning, judgeAnniversaryTrial } from '../../../../../../packages/evaluation/src/anniversary-judge';
 import { rehearseAnniversary } from '../../../../../../packages/evaluation/src/anniversary-rehearsal';
@@ -41,10 +41,6 @@ export interface BoardState extends Omit<SessionAnniversaryNow, 'workspaceId' | 
   readonly loaded: boolean;
   /** 练习那份项目现在是哪份题的哪个样子。刷新以后不知道，是 null（改动照这份题的上午底稿比）。 */
   readonly stage: { readonly setId: AnniversarySetId; readonly stage: AnniversaryStage } | null;
-}
-/** 判了 8 条的那次运行用的方案：存在那次运行的证据里。 */
-export function runSolution(archive: SessionArchive, runId: string): SolutionSpec | null {
-  return runConfiguration(archive, runId)?.solution ?? null;
 }
 /** 那次运行用的整份配置（方案、程序、上限）。交付通过时拿评测里的一次写正式记录。 */
 export function runConfiguration(archive: SessionArchive, runId: string): SessionConfigurationSnapshot | null {
@@ -146,10 +142,10 @@ export class AnniversaryBoard {
   }
   private async judgePractice(archive: SessionArchive, runId: string, setId: AnniversarySetId, half: 'morning' | 'afternoon', at: string): Promise<void> {
     const set = ANNIVERSARY_SETS[setId], workspace = this.options.workspaceId;
-    const snapshot = await this.options.projects.snapshot(practiceProject(workspace), runId), solution = runSolution(archive, runId);
-    if (!snapshot?.after || !solution) return;
+    const snapshot = await this.options.projects.snapshot(practiceProject(workspace), runId), configuration = runConfiguration(archive, runId);
+    if (!snapshot?.after || !configuration) return;
     const attended = !archive.reports.find(report => report.runId === runId)?.unattended;
-    const run = trialRunFromRecords(archive, { runId, half, attended, before: snapshot.before, after: snapshot.after, solution });
+    const run = trialRunFromRecords(archive, { runId, half, attended, before: snapshot.before, after: snapshot.after, solution: configuration.solution, callSetting: configuration.limits.maxModelCalls });
     const tests = this.options.runTests ? await this.options.runTests(judgedTestFiles(set, half, run.after)) : NO_SANDBOX;
     let checks: PracticeRecord['checks'] = [], morningRunId: string | null = null;
     if (half === 'morning') checks = judgeAnniversaryMorning(set, run, tests);

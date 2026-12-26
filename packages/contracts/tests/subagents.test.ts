@@ -1,7 +1,7 @@
 // 第十关的帮手：帮手卡的上限和不能给的工具、名单接在“派发子代理”说明后面的样子、派活单怎么读、帮手开头的消息、交回的格式、两道权限怎么叠。
 import { describe, expect, it } from 'vitest';
 import {
-  DELEGATE_DESCRIPTION, delegateArguments, delegateDescription, HelperCardSchema, HelperCopySchema, helperActionText, helperCallsUsedUp, helperMergeText, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages, helperOffersAlwaysAllow, helperPermissionQuestion,
+  DELEGATE_DESCRIPTION, delegateArguments, delegateDescription, HelperCardSchema, HelperCopySchema, HelperRunSchema, helperActionText, helperCallsUsedUp, helperMergeText, helperDeniedMessage, helperDoneValue, helperFailedValue, helperFailureText, helperFirstMessages, helperOffersAlwaysAllow, helperPermissionQuestion,
   helperReturnText, helperRuleAdditions, helpersText, RosterSchema, rosterKeyProblems, stackedPermission, SUBAGENT_LIMITS, toolFailureDisposition
 } from '../src/index';
 import type { HelperCard, HelperRun, PermissionRequest, PermissionSettings } from '../src/index';
@@ -15,6 +15,12 @@ describe('帮手卡和名单', () => {
   it('名字、什么时候找它、工牌都要写，各有字数上限；最多叫它 1 到 10 次', () => {
     const valid = (extra: Partial<HelperCard>) => HelperCardSchema.safeParse(card(extra)).success;
     expect([valid({}), valid({ name: '' }), valid({ name: '一二三四五六七八九十十一' }), valid({ name: '一二三四五六七八九十十一十二' }), valid({ when: '字'.repeat(81) }), valid({ badge: '字'.repeat(1001) }), valid({ maxModelCalls: 0 }), valid({ maxModelCalls: 11 })]).toEqual([true, false, true, false, false, false, false, false]);
+  });
+  it('最多叫它几次可以不限（null）；写着数字的照样认，漏写的不认；运行记录也是', () => {
+    const read = (extra: object) => { const parsed = HelperCardSchema.safeParse({ ...card(), ...extra }); return parsed.success ? parsed.data.maxModelCalls : 'bad'; };
+    expect([read({ maxModelCalls: null }), read({ maxModelCalls: 6 }), read({ maxModelCalls: undefined }), read({ maxModelCalls: '不限' })]).toEqual([null, 6, 'bad', 'bad']);
+    const run = { agentId: 'helper-1', parentAgentId: 'main', parentActivationId: 'a', toolCallId: 'd1', responseCallId: 'r', helper: '读意见簿的', task: '读一本。', memories: [], status: 'done', reason: null, queuedAt: 0, startedAt: 0, endedAt: 1, usedModelCalls: 2, usedToolCalls: 1, maxInputTokens: null, windowTokens: null, done: [], result: null, addedRules: [] };
+    expect([null, 6].map(maxModelCalls => HelperRunSchema.parse({ ...run, maxModelCalls }).maxModelCalls)).toEqual([null, 6]);
   });
   it('派活、记、改、划这几样工具不能给帮手；一样工具只勾一次', () => {
     const issues = (keys: string[]) => HelperCardSchema.safeParse(card({ keys })).error?.issues.map(issue => issue.message) ?? [];

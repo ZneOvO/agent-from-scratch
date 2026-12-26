@@ -9,7 +9,7 @@ import type { RosterPlacement } from '../../../../../../packages/levels/src/rost
 import { looserThanHer } from '../../../../../../packages/levels/src/roster-settings';
 import { draftRule, KIND_CHOICES, MODE_ROWS, NEW_RULE, PRECEDENCE_NOTE, PREVIEW_OUTSIDE, PREVIEW_TOOLS, previewFiles } from '../level-09/permissions-view';
 import type { RuleDraft } from '../level-09/permissions-view';
-import { HELPER_LOOP, helperDraft, keyOptions, LOOSER_NOTE, NEW_HELPER, savedRoster, STACK_NOTE, stackedPreview, UNPLACED_NOTE, withExamples } from './helpers-view';
+import { callsText, HELPER_LOOP, helperDraft, keyOptions, LOOSER_NOTE, NEW_HELPER, savedRoster, STACK_NOTE, stackedPreview, UNPLACED_NOTE, withExamples } from './helpers-view';
 import type { HelperDraft } from './helpers-view';
 import '../level-09/permissions-panel.css';
 import { toolLabel } from './helper-runs';
@@ -47,7 +47,7 @@ function CardSample({ card }: { card: HelperCard }) {
       <dt>工牌</dt><dd>{card.badge}</dd>
       <dt>能用的工具</dt><dd>{card.keys.map(toolLabel).join('、')}</dd>
       <dt>权限</dt><dd>{MODE_ROWS.find(row => row.mode === card.permissions.mode)!.label}</dd>
-      <dt>最多叫它几次</dt><dd>{card.maxModelCalls} 次</dd>
+      <dt>最多叫它几次</dt><dd>{callsText(card.maxModelCalls)}</dd>
     </dl>
   </div>;
 }
@@ -126,7 +126,7 @@ export function HelpersPanel({ placement, her, files, examples, sample, locked, 
             </table> : <p className="permission-note">还没有规则。没有规则命中时照上面的档位办。</p>}
             <div className="actions"><button type="button" disabled={draft.rules.length >= PERMISSION_LIMITS.maxRules} onClick={() => change({ rules: [...draft.rules, { ...NEW_RULE, kinds: [...NEW_RULE.kinds] }] })}>加一条规则</button><span className="permission-note">{PRECEDENCE_NOTE}</span></div>
           </fieldset>
-          <label className="field">最多叫它几次<select aria-label="最多叫它几次" value={draft.maxModelCalls} onChange={event => change({ maxModelCalls: Number(event.target.value) })}>{Array.from({ length: SUBAGENT_LIMITS.maxModelCalls - SUBAGENT_LIMITS.minModelCalls + 1 }, (_, i) => i + SUBAGENT_LIMITS.minModelCalls).map(value => <option key={value} value={value}>{value} 次</option>)}</select><small>每叫一次模型算一次。用完就停，交回“没办成”。</small></label>
+          <label className="field">最多叫它几次<select aria-label="最多叫它几次" value={draft.maxModelCalls ?? ''} onChange={event => change({ maxModelCalls: event.target.value === '' ? null : Number(event.target.value) })}><option value="">{callsText(null)}</option>{Array.from({ length: SUBAGENT_LIMITS.maxModelCalls - SUBAGENT_LIMITS.minModelCalls + 1 }, (_, i) => i + SUBAGENT_LIMITS.minModelCalls).map(value => <option key={value} value={value}>{callsText(value)}</option>)}</select><small>平时不用限。限了的，每叫一次模型算一次，用完就停，交回“没办成”。</small></label>
         </fieldset>
         {problems.length > 0 && <ul className="helpers-problems" role="alert">{problems.map(item => <li key={item}>{item}</li>)}</ul>}
         <div className="actions">

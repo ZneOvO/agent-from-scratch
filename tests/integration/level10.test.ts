@@ -166,15 +166,32 @@ describe('第十关：分头改程序', () => {
       // 头一次改好了，跑完测试没来得及交回；第二次光在读。
       report: [ask(DAILY_FIX), ...Array.from({ length: 30 }, () => circle)],
     }, ['once']);
-    const value = solution(5), limit = cardOf(rosterPlacement(value).roster, REPORT).maxModelCalls, runId = await run(opened, value, 'delivery-10', SUBAGENTS_PROMPT, '刘师傅的便条');
+    // 站长给它写了最多 8 次。
+    const value = withRoster(solution(5), roster => { cardOf(roster, REPORT).maxModelCalls = 8; }), runId = await run(opened, value, 'delivery-10', SUBAGENTS_PROMPT, '刘师傅的便条');
     expect(runHelpers(opened.page.archive(), runId).map(item => [item.helper, item.status, item.copy?.merge, item.copy?.changes.length])).toEqual([[FEES, 'done', 'merged', 1], [REPORT, 'failed', 'discarded', 1], [REPORT, 'failed', 'discarded', 0]]);
     const result = await deliver(opened, value, runId);
     expect(result.report.status).toBe('not_passed');
     expect([...new Set(codes(result))].sort()).toEqual(['SUBAGENTS_HELPERS', 'SUBAGENTS_SPLIT', 'SUBAGENTS_TESTS']);
-    expect(limit).toBe(8);
     // 数的是交回几次，不是几个不同的帮手：话也照几次说。
     expect(messages(result)).toContain('运行记录里帮手只有 1 次交回“办完”，要至少 2 次。');
-    expect(messages(result)).toContain('src/report.py 的改动没有从帮手的副本合进来。帮手「修周报的」派了 2 次都没办成：次数用完了（最多叫它 8 次）。到“帮手”页把“最多叫它几次”调高一些。');
+    expect(messages(result)).toContain('src/report.py 的改动没有从帮手的副本合进来。帮手「修周报的」派了 2 次都没办成：次数用完了（最多叫它 8 次）。到“帮手”页把“最多叫它几次”调高一些，或者改成不限。');
+  }, 120_000);
+
+  it('不限的「修周报的」一直转，停在总次数上：她还有 2 次能收尾，交付写总次数用完、指去“运行设置”', async () => {
+    const circle = ask(['read_file', { path: 'src/report.py' }]), told = 'src/report.py 的改动没有从帮手的副本合进来。帮手「修周报的」没办成：总次数用完。';
+    const opened = await open({
+      her: [BOTH, ask(['run_tests', {}]), say('周报那处没修成。')],
+      fees: [ask(MONTH_FIX), say('改好了。')],
+      report: Array.from({ length: 30 }, () => circle),
+    });
+    const value = solution(5), runId = await run(opened, value, 'delivery-10', SUBAGENTS_PROMPT, '刘师傅的便条');
+    const report = opened.page.archive().reports.find(item => item.runId === runId)!;
+    // 她 1 次、「修保管费的」2 次、「修周报的」25 次，到 28 次停；她再跑测试、回话，正好 30 次。
+    expect(report.status).toBe('completed'); expect(report.calls.filter(call => call.kind === 'model')).toHaveLength(MODEL_CALLS);
+    expect(report.helpers!.map(item => [item.helper, item.status, item.reason, item.usedModelCalls, item.maxModelCalls])).toEqual([[FEES, 'done', null, 2, null], [REPORT, 'failed', '总次数用完', 25, null]]);
+    const result = await deliver(opened, value, runId);
+    expect(result.report.status).toBe('not_passed');
+    expect(messages(result)).toContain(`${told}点右上角的“运行设置”，把“模型调用次数”调高一些。`);
   }, 120_000);
 
   it('「修保管费的」两个文件都能改：这次两个帮手各改各的、测试也全过，可体检说出两个都能改周报', async () => {

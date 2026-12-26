@@ -193,6 +193,11 @@ export const TrialRunSchema = z.strictObject({
   gates: z.strictObject({ her: PermissionSettingsSchema.nullable(), helpers: z.record(z.string(), PermissionSettingsSchema) }),
   /** 这次运行她和帮手合起来打了几次电话（模型调用）。一份题合起来最多 60 次，一轮评测最多 180 次。 */
   modelCalls: z.number().int().nonnegative(),
+  /**
+   * “运行设置”里的“模型调用次数”，这次运行就是照它停的才记：被一份题、一轮剩下的次数压低了的没有这一项，2026-12-26 以前存的也没有。
+   * 帮手因为总次数用完没办成时，拿它看调高设置有没有用。
+   */
+  callSetting: z.number().int().positive().optional(),
   /** 线断了（见 runExternalFault）：原因，比如“模型服务返回 429”。这一份记未完成，不判 8 条。没断线就没有这一项。 */
   fault: z.string().min(1).optional(),
 });

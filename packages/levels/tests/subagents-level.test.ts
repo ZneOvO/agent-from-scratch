@@ -126,8 +126,8 @@ describe.each(SHAPES)('第十关的接线（%s）', (_name, passed) => {
     }
     expect(referenceRoster(1)).toEqual({ helpers: [HELPER_EXAMPLES.reader], concurrency: 1 });
     expect(referenceRoster(2).concurrency).toBe(3);
-    // 改程序的要读、改、测，还会多试一两次，6 次不够用；读书的还是 6 次。
-    expect(referenceRoster(4).helpers.map(card => [card.name, card.maxModelCalls])).toEqual([['读书的', 6], ['修保管费的', 8], ['修周报的', 8]]);
+    // 最多叫它几次都不限。
+    expect(referenceRoster(4).helpers.map(card => [card.name, card.maxModelCalls])).toEqual([['读书的', null], ['修保管费的', null], ['修周报的', null]]);
   });
   it('通关奖励能展开成通过的方案', () => {
     const solution = subagentsReference(subagentsDefinition.inherits.start(passed()), 5), reward = flow(subagentsReward(solution)).nodes[0]!;

@@ -51,7 +51,7 @@ export function createTrialDriver(options: TrialDriverOptions): AnniversaryTrial
       routes.setTrial({ book: input.notebook, project: key });
       try {
         const session = await control.create(`${PURPOSE_NAME[purpose]} · ${input.set.station} · ${ANNIVERSARY_HALF_NAMES[input.half]}`, INTEGRATED_TOPICS[purpose]);
-        const configuration = await options.configure(Math.max(1, Math.min(input.maxModelCalls, options.maxModelCalls())));
+        const setting = options.maxModelCalls(), configuration = await options.configure(Math.max(1, Math.min(input.maxModelCalls, setting)));
         signal.throwIfAborted();
         const task = await control.submitFor(session.agentSessionId, input.prompt, 'initial');
         signal.throwIfAborted();
@@ -70,7 +70,7 @@ export function createTrialDriver(options: TrialDriverOptions): AnniversaryTrial
         signal.throwIfAborted();
         const records = control.getSnapshot().archives.find(item => item.session.agentSessionId === session.agentSessionId)!;
         const after = (await projects.read(key)).files;
-        return trialRunFromRecords(records, { runId, half: input.half, attended: false, before: input.project, after, solution: configuration.solution });
+        return trialRunFromRecords(records, { runId, half: input.half, attended: false, before: input.project, after, solution: configuration.solution, ...(setting < input.maxModelCalls ? { callSetting: setting } : {}) });
       } finally { routes.setTrial(null); }
     },
     async runTests(files) { signal.throwIfAborted(); const result = await options.runTests(files); signal.throwIfAborted(); return result; },

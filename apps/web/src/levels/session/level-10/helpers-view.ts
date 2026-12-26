@@ -22,9 +22,11 @@ export function keyOptions(herTools: readonly string[]): KeyOption[] {
 // ---- 正在写的一张卡 ----
 
 /** 帮手页右边正在写的一张卡。规则还是学习者写的原样，存的时候才规整。 */
-export interface HelperDraft { name: string; when: string; badge: string; keys: string[]; mode: PermissionMode; rules: RuleDraft[]; maxModelCalls: number }
+export interface HelperDraft { name: string; when: string; badge: string; keys: string[]; mode: PermissionMode; rules: RuleDraft[]; maxModelCalls: number | null }
 export const helperDraft = (card: HelperCard): HelperDraft => ({ name: card.name, when: card.when, badge: card.badge, keys: [...card.keys], mode: card.permissions.mode, rules: card.permissions.rules.map(ruleDraft), maxModelCalls: card.maxModelCalls });
-export const NEW_HELPER: Readonly<HelperDraft> = Object.freeze({ name: '', when: '', badge: '', keys: [], mode: 'readOnly', rules: [], maxModelCalls: SUBAGENT_LIMITS.defaultModelCalls });
+export const NEW_HELPER: Readonly<HelperDraft> = Object.freeze({ name: '', when: '', badge: '', keys: [], mode: 'readOnly', rules: [], maxModelCalls: null });
+/** “最多叫它几次”显示成什么。 */
+export const callsText = (limit: number | null): string => limit === null ? '不限' : `${limit} 次`;
 
 /** 这张卡能不能存。index 是它排第几张，新卡是 null。能存给新的一份；不能存给几句为什么。 */
 export function savedRoster(roster: Roster, index: number | null, draft: HelperDraft, herTools: readonly string[]): { ok: true; roster: Roster } | { ok: false; problems: string[] } {
@@ -92,7 +94,7 @@ export function stackedPreview(her: PermissionSettings | null, card: HelperCard,
 /** “看帮手怎么干活”那张只读的图：第四关的循环，标出帮手的消息从哪来、交回什么。 */
 export const HELPER_LOOP: readonly { title: string; text: string }[] = Object.freeze([
   { title: '帮手的消息', text: '一开始只有三样：工牌（系统提示）、派活单、她点名带上的记忆。看不到她和您的对话。' },
-  { title: '叫模型', text: '把消息发给模型。每叫一次，帮手卡上的次数少一次，这次运行的总次数也少一次。' },
+  { title: '叫模型', text: '把消息发给模型。每叫一次，这次运行的总次数少一次；帮手卡上写了最多叫它几次的，那边也少一次。' },
   { title: '要用工具？', text: '只能用卡上给它的工具。每个请求先查她的权限，再查帮手卡上的，两边都放行才执行。结果放回帮手的消息，再叫一次模型。' },
   { title: '交回', text: '不再要工具了，最后一次回复就是交回给她的话（最多 1,500 字）。次数用完、上下文放不下、出错、超时，交回“没办成”和原因。' },
 ]);

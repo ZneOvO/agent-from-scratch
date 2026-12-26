@@ -226,6 +226,15 @@ describe('次数', () => {
     expect(run.herRequests).toHaveLength(2);
     expect(report.budget.modelCalls).toBe(5);
   });
+  it('不限的帮手一直转：不按自己的次数停，停在总次数上，她还有 2 次能收尾', async () => {
+    const run = start({ limits: { maxModelCalls: 30 }, roster: { helpers: [card('读意见簿的', { maxModelCalls: null })], concurrency: 1 }, batches: [[send('d1', '读意见簿的')], [read('r1', 'src/report.py')], [read('r2', 'src/fees.py')]], helper: (_name, _request, round) => wants(read(`h${round}`, `意见簿/${round}.txt`)) });
+    const report = await run.done;
+    // 她 1 次 + 帮手 27 次 = 28 次。剩下 2 次她都用得上。
+    expect(values(run.results[0]!)[0]).toMatchObject({ 状态: '没办成', 原因: '总次数用完', 用了: { 叫模型: 27, 工具: 27 } });
+    expect(report.helpers).toMatchObject([{ status: 'failed', reason: '总次数用完', usedModelCalls: 27, maxModelCalls: null }]);
+    expect(run.herRequests).toHaveLength(3); expect(report.status).toBe('completed');
+    expect(report.budget.modelCalls).toBe(30);
+  });
   it('次数只剩留给她的那 2 次时再派：回 NO_BUDGET', async () => {
     const run = start({ limits: { maxModelCalls: 5 }, batches: [[send('d1', '读意见簿的')], [send('d2', '读意见簿的')]], helper: (_name, _request, round) => round === 0 ? wants(read('h0', 'a.txt')) : answer('好了。') });
     const report = await run.done;
