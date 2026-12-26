@@ -54,6 +54,7 @@
 | [模块的任务书](plans/learner-experience/modules-tasks.md) | 给云端动手的人：做同一件事的几样组件收成一个模块，双击进到里面，分四批做；引导怎么带着收、怎么带着进，各关的步骤写什么 |
 | [第七轮走查：定下来要改的](plans/learner-experience/walk-7-fixes.md) | 给动手的人：第一到第十关走查出来的 29 条，每条以前怎样、改成了什么、在哪个文件；最后一节是重看的结果，都改完了 |
 | [第十一关换新画布](plans/learner-experience/level-11-canvas-spec.md) | 短细案：换上新画布，删老接线页，换掉老说法，补六处毛病。附录是引导全文。都做完了，还差用真的模型从头跑到毕业 |
+| [第十关讲清只拿结果、导入不许跳过、真实产品怎么看](plans/learner-experience/real-products-and-level-10-spec.md) | 三件一起补的细案：第十关的新对照窗；去掉“跳过导入”“跳过这一步”；每关一个按钮，讲真实产品怎么做，附原文链接。负责人看过，还没动手 |
 | [会话页怎么重排](plans/learner-experience/session-page-spec.md) | 做完了（2026-12-24），任务书里的细案甲：第五到第十一关共用的会话页分成几栏、每种东西长什么样、右边放什么、跑着的时候、对照、“看完了”才打勾；有十五张真页面的样图 |
 | [员工形象提示词](plans/learner-experience/character-art-prompts.md) | 四个员工的标准图、动作和切图规格，生成图片时用 |
 | [视觉与交互规范](plans/ui-refresh-b/visual-spec.md) | 颜色、字号、间距、组件和布局的现行规则，数值以 `apps/web/src/styles/tokens.css` 为准 |
