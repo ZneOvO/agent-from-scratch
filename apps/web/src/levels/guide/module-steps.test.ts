@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CanvasGraph, CanvasModule, ModuleKind } from '@agent-learning/contracts';
+import { MODULE_KINDS } from '@agent-learning/contracts';
+import type { CanvasGraph, CanvasModule, ModuleKind, SolutionSpec } from '@agent-learning/contracts';
+import { codingReference, contextReference, memoryReference, skillsReference } from '../../../../../packages/levels/src';
+import { moduleParts } from '../../../../../packages/levels/src/modules';
+import { foldSession } from '../../editor/session-canvas/fold';
+import { wiredTo } from '../../editor/session-canvas/harness/fixture';
 import { demoGraph } from '../../demo/graphs';
 import { collectModule, keptModule } from '../../editor/modules';
 import { adoptCards, collectHint, collectSpots, goToLayer, helpModule, isModuleMark, layerSpot, moduleDone, moduleGone, moduleHelp, moduleLayer, newMarks } from './module-steps';
@@ -85,9 +90,24 @@ describe('在哪一层动手，先圈哪里', () => {
     expect(collectSpots(collect, graph, []).map(spot => spot.nodeId).sort()).toEqual([...FOUR].sort());
     expect(collectSpots(collect, graph, [])[0]).toMatchObject({ label: '按住 Shift 点它', pick: true });
     expect(collectSpots(collect, graph, FOUR.slice(0, 3)).map(spot => spot.nodeId)).toEqual([FOUR[3]]);
-    expect(collectHint(collect, graph, FOUR.slice(0, 3))).toBeNull(); expect(collectHint(collect, graph, FOUR)).toEqual({ label: '点这里' });
+    // 轮到这一步，按钮就摆出来：没选齐时不挂牌子。
+    expect(collectHint(collect, graph, [])).toEqual({ label: '' }); expect(collectHint(collect, graph, FOUR.slice(0, 3))).toEqual({ label: '' }); expect(collectHint(collect, graph, FOUR)).toEqual({ label: '点这里' });
     expect(collectHint(collect, demoGraph('connect-model'), [])).toBeNull();
     expect(collectSpots(enter, graph, [])).toEqual([]); expect(collectHint(undefined, graph, FOUR)).toBeNull();
+  });
+  it('四个模块都一样：多选了别的，先只圈多选的，叫他放掉，不挂“点这里”；放掉了再接着圈没选的。没接线的备料选不选都行', () => {
+    const nine = foldSession(codingReference(memoryReference(skillsReference(contextReference(wiredTo(5) as SolutionSpec, 5), 3), 4), 5));
+    for (const module of MODULE_KINDS) {
+      const help = { does: 'collect', module } as const, { needed } = moduleParts(nine, module), other = nine.nodes.find(node => node.kind === 'branch.tools')!.id, call = nine.nodes.find(node => node.kind === 'llm.call' && !needed.includes(node.id))!.id;
+      expect(needed.length, module).toBeGreaterThan(1); expect(collectHint(help, nine, needed), module).toEqual({ label: '点这里' });
+      expect(collectSpots(help, nine, [call, ...needed]), module).toEqual([{ nodeId: call, label: '它也选上了，按住 Shift 再点它一下', pick: true }]); expect(collectHint(help, nine, [call, ...needed]), module).toEqual({ label: '' });
+      expect(collectSpots(help, nine, [call, other, needed[0]!]).map(spot => spot.nodeId).sort(), module).toEqual([call, other].sort());
+      expect(collectSpots(help, nine, [needed[0]!]).map(spot => spot.nodeId), module).toEqual(needed.slice(1));
+      // 一样都还没点：上一步留下的选中先不提，照样圈要点的几样。
+      expect(collectSpots(help, nine, [call]).map(spot => spot.nodeId), module).toEqual(needed);
+    }
+    const spare = { ...graph, nodes: [...graph.nodes, { ...graph.nodes.find(node => node.kind === 'system.prompt')!, id: 'spare' }] };
+    expect(collectSpots(collect, spare, [...FOUR, 'spare'])).toEqual([]); expect(collectHint(collect, spare, [...FOUR, 'spare'])).toEqual({ label: '点这里' });
   });
 });
 

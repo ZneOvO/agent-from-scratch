@@ -74,7 +74,7 @@ it('自己拿、自己接：接出效果就打勾，方案和画布的样子一�
   await connect('tool.results', `${mine}.results`); expect(steps().slice(1, 3)).toEqual(['done 资料取回来，先记一笔，再转下一圈', 'now 回信寄出去之前，也记一笔']);
   const second = await add('session.save'); await connect('predicate.false', `${second}.enter`); await connect('call.response', `${second}.response`); await connect(`${second}.next`, 'output.enter'); expect(steps()[2]).toBe('done 回信寄出去之前，也记一笔');
   await waitFor(async () => expect(sessionReached((await read()).solution as SolutionSpec)).toBe(2)); expect(Object.keys(((await read()).editorState.fieldValues.sessionCanvas as { positions: object }).positions)).toEqual(expect.arrayContaining([mine, second]));
-  await act(async () => { fireEvent.click(document.querySelector('[data-node-id="call"] .canvas-node-delete')!); }); expect(status()).toBe('这是第四关搭好的，这一关不用删。'); expect(ids()).toContain('call');
+  await act(async () => { fireEvent.click(document.querySelector('[data-node-id="call"] .canvas-node-delete')!); }); expect(status()).toBe('这是前面几关搭好的，这一关不用删。'); expect(ids()).toContain('call');
   await act(async () => { fireEvent.click(document.querySelector(`[data-node-id="${second}"] .canvas-node-delete`)!); }); expect(ids()).not.toContain(second); expect(steps()[2]).toBe('now 回信寄出去之前，也记一笔');
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '撤销' })); }); expect(ids()).toContain(second); expect(steps()[2]).toBe('done 回信寄出去之前，也记一笔');
 });
@@ -110,6 +110,8 @@ it('模块外面的线接错了：点运行停在外面，标在模块卡和那�
   expect(document.querySelector('.session-toast')!.textContent).toContain('是模块卡，就点“需检查”。'); expect(page.archive().reports).toEqual([]);
   expect(document.querySelector('.canvas-module-bar')).toBeNull(); expect([...document.querySelectorAll('.canvas-port[data-fault]')].map(port => port.textContent)).toEqual(['办完']); expect(face().textContent).toContain('“办完”接错了'); expect(document.querySelectorAll('.canvas-node[data-diagnostic=true]')).toHaveLength(1);
   const failing = face().querySelector('.canvas-module-failing')!; expect(failing.getAttribute('aria-label')).toBe('答复处理 需检查，点一下看哪里不对'); fireEvent.click(failing); const dialog = await screen.findByRole('dialog', { name: '答复处理' }); expect(within(dialog).getByRole('alert').textContent).toContain('到外面，把它接到实际输出的“进入”。'); expect(document.querySelector('.canvas-module-bar')).toBeNull(); fireEvent.click(within(dialog).getByRole('button', { name: '关闭' }));
+  // 双击进去，原因也看得见：写在左上角，离“回到上一层”不远。
+  await enter('answer'); expect(document.querySelector('.canvas-module-bar')).toBeTruthy(); expect(document.querySelector('.canvas-module-fault')!.textContent).toContain('到外面，把它接到实际输出的“进入”。'); await act(async () => { fireEvent.click(document.querySelector('.canvas-module-back')!); });
   await join('答复处理 输出 办完', 'output 输入 enter'); await waitFor(() => expect(face().dataset.diagnostic).toBe('false')); expect(document.querySelector('.canvas-port[data-fault]')).toBeNull(); expect(face().textContent).toContain('双击进去看');
 }, 20_000);
 it('该在外面的拿在了模块里：“卡住了”先叫他拿到外面，这时候不给“把该接的口亮出来”；拿出来了才给。两张保存会话，说清各在哪', async () => {

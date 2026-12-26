@@ -3,10 +3,14 @@ import { canvasBounds } from './routing';
 import type { NodeBounds, RoutingResult } from './routing';
 import { nodeGeometry, projectNodes } from './geometry';
 import type { CanvasPoint } from './geometry';
+import { clearOf } from './curves';
+import type { Box } from './curves';
 
 /** FLOW_GAP：左右挨着、中间要走线的两张卡之间留多宽。 */
 const COLUMN_GAP = 54, ROW_GAP = 42;
 export const FLOW_GAP = 72;
+/** 新拿的卡离别的卡至少这么远。 */
+export const ROOM = 16;
 /** 地方不够时，列和列之间最窄收到多少；至少留几列，再挤也不往下叠。 */
 const TIGHT_GAP = 48, FEWEST_COLUMNS = 5;
 /** 会话关二十来张卡：固定最多六列，列和列之间还能再收一点。 */
@@ -37,6 +41,24 @@ export function availablePosition(graph: CanvasGraph, positions: CanvasEditorSta
     if (bounds.every(r => point.x + size.width + 26 <= r.x || point.x >= r.x + r.width + 26 || point.y + size.height + 26 <= r.y || point.y >= r.y + r.height + 26)) return point;
   }
   return { x: origin.x, y: Math.max(origin.y, ...bounds.map(r => r.y + r.height)) + ROW_GAP };
+}
+/**
+ * 在看得见的地方（seen）给几张卡找一排空位，挑离 near 最近、压着的线最少的；返回最左边那张的左上角。sizes 头一个是现在要放的，后面是接着可能要拿的，
+ * 一起算进去，后拿的才挨得着。一排放不下就少算一张，连一张都放不下是 undefined。
+ */
+export function rowSpot(bounds: readonly Box[], wires: readonly (readonly CanvasPoint[])[], sizes: readonly { width: number; height: number }[], seen: Box, near: CanvasPoint): CanvasPoint | undefined {
+  for (let count = sizes.length; count > 0; count--) {
+    const row = sizes.slice(0, count), width = row.reduce((sum, size) => sum + size.width, 0) + (count - 1) * FLOW_GAP, height = Math.max(...row.map(size => size.height));
+    const right = seen.x + seen.width - width, bottom = seen.y + seen.height - height; if (right < seen.x || bottom < seen.y) continue;
+    const inside = (value: number, low: number, high: number) => value >= low && value <= high;
+    const xs = [seen.x, right, ...bounds.flatMap(b => [b.x, b.x + b.width + FLOW_GAP, b.x - width - FLOW_GAP])].filter(x => inside(x, seen.x, right)), ys = [seen.y, bottom, ...bounds.flatMap(b => [b.y, b.y + b.height + ROOM, b.y - height - ROOM])].filter(y => inside(y, seen.y, bottom));
+    // 左右挨着的，中间要留出走线的地方。
+    const free = (p: CanvasPoint) => bounds.every(b => p.x + width + SESSION_GAP <= b.x || p.x >= b.x + b.width + SESSION_GAP || p.y + height + ROOM <= b.y || p.y >= b.y + b.height + ROOM);
+    const cost = (p: CanvasPoint) => Math.hypot(p.x - near.x, p.y - near.y) + 80 * wires.filter(line => !clearOf(line, [{ ...p, width, height }])).length;
+    const best = xs.flatMap(x => ys.map(y => ({ x, y }))).filter(free).map(point => ({ point, cost: cost(point) })).sort((a, b) => a.cost - b.cost)[0];
+    if (best) return best.point;
+  }
+  return undefined;
 }
 /** 在 anchor 左边腾出放一张卡的位置：anchor 和它右边的一起往右挪同样远，左边的不动。本来就放得下就谁也不挪。
  * moved 是要挪的几张卡的新位置，shift 是挪了多远。 */

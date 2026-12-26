@@ -16,7 +16,8 @@ import { referenceDocument } from './harness/interaction-fixtures';
 import { guidedLevel } from '../../levels/canvas';
 import { routeCanvas } from './routing';
 import { projectNodes } from './geometry';
-import { wireMiddle } from './wire-pick';
+import { clearOf } from './curves';
+import { distanceToWire, wireMiddle } from './wire-pick';
 import { CONTROLS_TAUGHT } from './visual-model';
 import { demoDraft } from '../../demo/director';
 import { demoGraph } from '../../demo/graphs';
@@ -388,17 +389,22 @@ it('右边开着详情也能按住 Shift 多选：详情不换；只是看过的
   value = { ...value, editorState: { ...value.editorState, selectedNodeIds: [] } }; view.rerender(component(null));
   pick(view, 'input'); view.rerender(component(null)); pick(view, 'output', 'Shift'); view.rerender(component(null)); expect(value.editorState.selectedNodeIds).toEqual(['input', 'output']); fireEvent.keyUp(document.body, { key: 'Shift', code: 'ShiftLeft' });
 });
-it('要删的那根线，牌子就贴在线的正中间，盖住组件也不挪开；点牌子也是选中这根线，再按 Delete 删掉', async () => {
+it('要删的那根线，牌子放在线旁边，不压着线，一小段红线指着它；点牌子也是选中这根线，再按 Delete 删掉', async () => {
   // 线要等组件量过大小才画出来；jsdom 不排版，替它报一个。
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(264); vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(160);
   let value: CanvasDocument = levelOneRow(); const cut = { from: { kind: 'input.current', port: 'text' }, to: { kind: 'llm.call', port: 'text' }, cut: true };
   const component = () => <TeachingCanvas {...value} documentKey="cut-tag" level={2} hintWire={cut} onChange={next => { value = next; }} />, view = render(component()), tag = () => view.container.querySelector<HTMLButtonElement>('.canvas-cut-tag')!;
-  const onWire = () => { const at = middleOf(value, 'old', 2); expect(tag().style.transform).toContain(`translate(${at.x}px, ${at.y}px)`); };
-  await vi.waitFor(() => expect(tag()).toBeTruthy()); onWire(); expect(tag().textContent).toBe('点这根，再按 Delete');
-  // 两张卡挨得很近，线只剩一小截；上面还压着别的组件：牌子还在线上。
-  value = { ...value, editorState: { ...value.editorState, positions: { ...value.editorState.positions, call: { x: 290, y: 100 }, output: { x: 200, y: -60 } } } }; view.rerender(component()); onWire();
+  /** 牌子大约这么大，整根线都在它外面；离线也不远，红线从线上指过来。 */
+  const beside = () => {
+    const [, x, y] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(tag().style.transform)!.map(Number) as [number, number, number], line = routeCanvas(value.graph, value.editorState, projectNodes(value.graph, {}, false, 1, 2)).edges.get('old')!.points;
+    expect(clearOf(line, [{ x: x - 90, y: y - 15, width: 180, height: 30 }])).toBe(true); expect(distanceToWire({ x, y }, line)).toBeLessThan(260);
+    const [, u, v] = /^M (-?[\d.]+),(-?[\d.]+) L/.exec(view.container.querySelector('.canvas-cut-stem')!.getAttribute('d')!)!.map(Number) as [number, number, number]; expect(distanceToWire({ x: u, y: v }, line)).toBeLessThan(1);
+  };
+  await vi.waitFor(() => expect(tag()).toBeTruthy()); beside(); expect(tag().textContent).toBe('点这根，再按 Delete');
+  // 两张卡挨得很近，线只剩一小截；上面还压着别的组件：照样看得见整根线。
+  value = { ...value, editorState: { ...value.editorState, positions: { ...value.editorState.positions, call: { x: 290, y: 100 }, output: { x: 200, y: -60 } } } }; view.rerender(component()); beside();
   fireEvent.click(tag()); view.rerender(component()); expect(value.editorState.selectedEdgeIds).toEqual(['old']); expect(value.editorState.selectedNodeIds).toEqual([]); expect(tag().textContent).toBe('选中了，按 Delete 删掉');
-  // 牌子的地方不再叠一个“加拐点”的把手。
+  // 要删的线不给“加拐点”的把手。
   expect(view.container.querySelector('.canvas-curve')).toBeNull();
   fireEvent.keyDown(tag(), { key: 'Delete' }); expect(value.graph.edges.map(edge => edge.id)).toEqual(['answer']); vi.restoreAllMocks();
 });
@@ -416,7 +422,7 @@ it('执行中一个接一个放，每个做事的组件至少 0.3 秒；结果�
   view.rerender(component(runtimeOf(['call', 'tool'], 'completed'))); expect(lit()).toEqual(['call']);
   settle(() => { vi.advanceTimersByTime(TURN_MS - 10); }); expect(lit()).toEqual(['call']); settle(() => { vi.advanceTimersByTime(20); }); expect(lit()).toEqual(['tools']);
   expect(foot()).toBe('Tool Use 执行中'); expect(view.container.querySelector('.canvas-folder-icons > [data-acting=true]')?.getAttribute('title')).toBe('Tool Use');
-  settle(() => { vi.advanceTimersByTime(TURN_MS + 10); }); expect(lit()).toEqual([]); expect(view.container.querySelector<HTMLElement>('.canvas-node[data-node-id="call"]')!.dataset.state).toBe('completed'); expect(foot()).toBe('双击进去看');
+  settle(() => { vi.advanceTimersByTime(TURN_MS + 10); }); expect(lit()).toEqual([]); expect(view.container.querySelector<HTMLElement>('.canvas-node[data-node-id="call"]')!.dataset.state).toBe('completed'); expect(foot()).toBe('已执行 · 双击进去看');
 });
 it('点“停止”和出错马上反映，不等动效；打开“减少动态效果”也看得出轮到谁', () => {
   vi.useFakeTimers(); const value = levelOneRow(), component = (runtime?: RuntimeProjection) => <TeachingCanvas {...value} documentKey="stop" level={1} {...(runtime ? { runtime } : {})} onChange={() => {}} />, state = (view: ReturnType<typeof render>, id: string) => view.container.querySelector<HTMLElement>(`.canvas-node[data-node-id="${id}"]`)!.dataset.state;
