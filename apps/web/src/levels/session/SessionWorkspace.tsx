@@ -171,7 +171,9 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const tutorialBlockedRef = useRef(tutorialBlocked); tutorialBlockedRef.current = tutorialBlocked;
   const assertTutorialReady = () => { if (tutorialBlockedRef.current) throw new Error('请先看完入门教学，关掉教学窗口。'); };
   const dev = useShowDevInfo();
-  const [draft, setDraft] = useState(props.initialDraft), draftRef = useRef(draft); draftRef.current = draft;
+  const [stored, setDraft] = useState(props.initialDraft), draftRef = useRef(stored); draftRef.current = stored;
+  /** 正在调回复上限的一两秒里改的：先改在这一份上，页面照它画，调完了再一起存，见 migrateBudget。没有就是 null。 */
+  const early = useRef<Draft | null>(null), [earlyShown, showEarly] = useState<Draft | null>(null), draft = earlyShown ?? stored;
   const modelConnections = useRef<SessionConnectionHandle>(null);
   const [modelNode, setModelNode] = useState<string | null>(null);
   const connectionSaving = useRef(false);
@@ -263,12 +265,18 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       draftRef.current = { ...draftRef.current, revision: result.draft.revision, updatedAt: result.draft.updatedAt }; setDraft(draftRef.current); saveFailure.current = null; setDraftSaveFailed(false); setSaving(false);
     }).catch(cause => { saveFailure.current = cause; setDraftSaveFailed(true); setSaving(false); error(cause); });
   };
-  const save = (change: (draft: Draft) => void) => {
-    if (tutorialBlockedRef.current || migrationSaving.current) return;
-    if (!controller.getSnapshot().canEdit) { setMessage('正在运行，方案暂时不能改。'); return; }
-    let next = structuredClone(draftRef.current); change(next); next = retainBudgetMigration(draftRef.current, next); services.store.secrets.assertSafe(next);
+  /** 方案换成这一份，存下去。 */
+  const put = (next: Draft) => {
     draftRef.current = next; setDraft(next); setConfiguration(null); setFaults([]);
     persist('方案没保存上：可能正在运行，或者别的窗口也在改。请先别关页面。');
+  };
+  const save = (change: (draft: Draft) => void) => {
+    if (tutorialBlockedRef.current) return;
+    if (!controller.getSnapshot().canEdit) { setMessage('正在运行，方案暂时不能改。'); return; }
+    const before = early.current ?? draftRef.current;
+    let next = structuredClone(before); change(next); next = retainBudgetMigration(before, next); services.store.secrets.assertSafe(next);
+    if (migrationSaving.current) { early.current = next; showEarly(next); return; }
+    put(next);
   };
   /** 画布上刚动的一下，要等停手才存，还没存的先记着这一份。 */
   const owedView = useRef<CanvasEditorState | null>(null);
@@ -303,25 +311,32 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     await queue.current; connectionSaving.current = false; setSaving(false); return committed;
   };
   const saveConnectionMetadata = (bindingId: string, selection: ConnectionSelection) => {
-    const mapped = sessionConnectionSelections(draftRef.current);
+    const mapped = sessionConnectionSelections(early.current ?? draftRef.current);
     if (JSON.stringify(mapped[bindingId]) === JSON.stringify(selection)) return;
     save(value => { value.editorState.fieldValues.canvasConnections = JSON.parse(JSON.stringify({ ...mapped, [bindingId]: selection })); });
   };
   const migrationBlocked = locked || working > 0 || recovering || Boolean(modelNode) || draftSaveFailed;
   const migrateBudget = async (undo = false) => {
     if (migrationSaving.current || migrationBlocked || connectionSaving.current) return;
-    const expected = draftRef.current;
+    const expected = draftRef.current, adjusted = (value: Draft) => undo ? undoBudgetMigration(value) : planBudgetMigration(value, `${state.workspaceId}/${value.levelId}/${value.draftId}`, value.levelId);
     let next: Draft | null;
-    try { next = undo ? undoBudgetMigration(expected) : planBudgetMigration(expected, `${state.workspaceId}/${expected.levelId}/${expected.draftId}`, expected.levelId); }
+    try { next = adjusted(expected); }
     catch (cause) { setMigrationError(cause instanceof Error ? cause.message : '回复上限检查失败，原来的设置没变。'); return; }
     if (!next) return;
     migrationSaving.current = true; setMigrationBusy(true); setMigrationError('');
     try {
       if (!await persistConnection(expected, next, () => !tutorialBlockedRef.current && controller.getSnapshot().canEdit)) setMigrationError('回复上限的调整没保存上，原来的设置没变。请重试。');
-    } finally { migrationSaving.current = false; setMigrationBusy(false); }
+    } finally {
+      migrationSaving.current = false; setMigrationBusy(false);
+      // 这中间改的，现在存。调成了，这一份也照样调一遍，不把旧的上限盖回去；没调成，改的照样存下，上限等他点重试。
+      const edited = early.current, now = draftRef.current; early.current = null; showEarly(null);
+      if (edited) put({ ...budgetChecked(now) ? adjusted(edited) ?? edited : edited, revision: now.revision, updatedAt: now.updatedAt });
+    }
   };
   useEffect(() => {
-    if (!budgetChecked(draft) && !migrationBlocked && !migrationError) void migrateBudget();
+    if (budgetChecked(draft) || migrationBlocked || migrationError) return;
+    // 页面要走的时候，也等它调完、把这中间改的存好。
+    const pending = migrateBudget(); operations.current.add(pending); void pending.finally(() => operations.current.delete(pending));
   }, [draft, migrationBlocked, migrationAttempt, migrationError]);
   useEffect(() => {
     const flush = async () => {
