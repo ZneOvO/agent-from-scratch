@@ -159,13 +159,13 @@ export const levelFiveGuide: SessionGuidedLevel = {
     },
     {
       title: '交付小测', stamp: '各办各的', round: 5, opens: [], page: 'sessions',
-      teach: '两位客人的卷子要一起交。周老师的两份有了，糖糖的还没做，先在 B 上也做一趟。\n做完，A、B 各挑一份练习卷和一份自测卷。卷子的格式和评测看什么，随手查里有。',
+      teach: '两位客人的卷子要一起交。周老师的在任务 5 做了，糖糖的也要做一趟。\n做完，A、B 各挑一份练习卷和一份自测卷。卷子的格式和评测看什么，随手查里有。',
       learned: '有了会话，几位客人的事分开存，下次能接着办。中途补的话她看得到，排着的事做完一件接着做下一件。',
       complete: now => now.passed && now.finished,
       steps: [
         // 评测要两位客人的卷子都用现在的方案做（packages/evaluation/src/delivery-check.ts），B 前面只跑过任务 2 那一次。已经做好两份的，不叫他重跑。
-        { ...ranOn(5, 'B', 'run-b', '在 B 上做糖糖的两份：练习卷，再排一次自测卷', '切到 B，和刚才在 A 上一样。'), trouble: AUTO_QUEUE, done: now => now.passed || papersReady(now.archives, B, now.solution),
-          hintNow: now => papersMade(now.archives, B) ? '方案改过了，B 以前那两份是旧方案做的，不能交。再做一趟。' : null },
+        { ...ranOn(5, 'B', 'run-b', '在 B 上做糖糖的两份：练习卷，再排一次自测卷', '切到 B，和刚才在 A 上一样。'), trouble: AUTO_QUEUE, done: now => now.passed || papersReady(now, B),
+          hintNow: now => papersMade(now.archives, B) ? '改过方案或者运行设置，B 以前那两份不能交了。再做一趟。' : null },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },
       ],
@@ -180,5 +180,8 @@ export const levelFiveGuide: SessionGuidedLevel = {
     mend('next', 6, '把“检查下一任务”接回去', '进到“答复处理”里接。没有补充了，寄出去之前看一眼。'),
     { id: 'rebuild-a', from: 2, text: '把会话 A 建回来', hint: '到“会话”点“新建会话”，主题选“A · 寄信”。', go: 'sessions', help: { does: 'create', topic: A }, needed: now => !a(now) },
     { id: 'rebuild-b', from: 2, text: '把会话 B 建回来', hint: '到“会话”点“新建会话”，主题选“B · 线路”。', go: 'sessions', help: { does: 'create', topic: B }, needed: now => !b(now) },
+    // 任务 6：周老师的两份本来有了。改过方案、改过运行上限，它们也旧了，B 那一步前面先插一步 A 的；A 的还能交，就不插。
+    { ...ranOn(5, 'A', 'redo-a', '在 A 上做周老师的两份：练习卷，再排一次自测卷', '两位客人的都要交，A 里还没有能交的卷子。'), trouble: AUTO_QUEUE, from: 6, needed: now => !now.passed && !papersReady(now, A),
+      hintNow: now => !papersMade(now.archives, A) ? null : papersReady(now, B) ? '改过方案或者运行设置，A 以前那两份不能交了。再做一趟。' : '改过方案或者运行设置，以前的卷子都不能交了，A、B 都要重做。先做 A 的。' },
   ],
 };
