@@ -346,6 +346,8 @@ function CanvasInner(given: TeachingCanvasProps) {
   const titleOf = (id: string) => props.editorState.displayNames[id] || componentTitle(props.graph.nodes.find(node => node.id === id)?.kind ?? '');
   /** 学习者自己挪过、缩放过画布没有。点“整理”“适配”是叫画布重新摆好，那以后又算没动过。带着别的视野打开的，分不清是谁动的，当他动过。 */
   const viewTouched = useRef(!sameView(props.editorState.viewport, UNTOUCHED_VIEW));
+  /** 记下视野是谁动的。模块里面的只管这一次，外面的切走再回来也算数。 */
+  const markView = (touched: boolean) => { viewTouched.current = touched; if (!room.current.module) history.current.viewTouched = touched; };
   const suspended = Boolean(props.interactionSuspended), suspendedRef = useRef(suspended);
   suspendedRef.current = suspended;
   const locked = Boolean(props.semanticLocked || suspended), lockedRef = useRef(locked);
@@ -468,10 +470,12 @@ function CanvasInner(given: TeachingCanvasProps) {
     // 在里面挪视野是自己的事，不用存。
     if (!onlyView) props.onChange(out, { reason, semantic: changed });
   };
+  /** 外面上一次替他改以前的画布。 */
+  const beforeCommit = useRef<CanvasDocument | null>(null);
   useImperativeHandle(props.transactionRef, () => ({ commit(transform, change) {
     if (suspendedRef.current) throw new Error('教学打开时画布只读。');
     if (change.semantic && lockedRef.current) throw new Error('运行中配置只读。');
-    const before = outerOf(value.current);
+    const before = outerOf(value.current); beforeCommit.current = before;
     emit(within(reconcile(before, transform(before))), change.reason, change.semantic);
   },
   add(kind) { const component = CANVAS_COMPONENTS.find(item => item.kind === kind); // 马上画出来：接着再加一个时，位置要照着刚放下的这个算。
@@ -938,7 +942,7 @@ function CanvasInner(given: TeachingCanvasProps) {
       // Keep the grabbed component under the pointer while the viewport moves.
       const positions = { ...current.positions };
       for (const id of gesture.ids) { const position = positions[id]; if (position) positions[id] = { x: position.x - delta.x / viewport.zoom, y: position.y - delta.y / viewport.zoom }; }
-      viewTouched.current = true; layout({ viewport, positions }, 'move-pan');
+      markView(true); layout({ viewport, positions }, 'move-pan');
       void flow.setViewport(viewport);
       panFrame.current = requestAnimationFrame(tick);
     };
@@ -1099,17 +1103,20 @@ function CanvasInner(given: TeachingCanvasProps) {
     if (failing && room.current.module === module) inspectNode(failing.nodeId, 'latest');
   };
   /** 照这个视野，这一层看得全不全：左右、左上角那一行底下、工具条上面，一点都没盖住。 */
-  const showsAll = (view: CanvasViewport) => {
-    const boxes = boxesOf(sceneOf(value.current, view.zoom)), { width, height } = surfaceSize;
-    return boxes.every(box => box.x * view.zoom + view.x >= -1 && (box.x + box.width) * view.zoom + view.x <= width + 1 && box.y * view.zoom + view.y >= headroom(room.current.module) - 1 && (box.y + box.height) * view.zoom + view.y <= height - FIT_INSET.bottom + 1);
+  const showsAll = (view: CanvasViewport, doc = value.current) => {
+    const boxes = boxesOf(sceneOf(doc, view.zoom)), { width, height } = surfaceSize, top = room.current.module ? headroom(room.current.module) : 0;
+    return boxes.every(box => box.x * view.zoom + view.x >= -1 && (box.x + box.width) * view.zoom + view.x <= width + 1 && box.y * view.zoom + view.y >= top - 1 && (box.y + box.height) * view.zoom + view.y <= height - FIT_INSET.bottom + 1);
   };
   /** 去看这一层里的一张。在模块里面，一屏放得下就整个放进来，两边的输入块、输出块都露着；放不下，和在外面一样，把它挪到中间。
-   * 收在模块里的，停在那张模块卡上；选中就选中整个模块。 */
+   * 收在模块里的，停在那张模块卡上；选中就选中整个模块。
+   * 会话关在外面替他放了一张（不选中的）：画面没被他动过，也整个放进来，不把别的卡推到组件箱底下。刚刷新，说不准是谁动的，就看替他放以前是不是全露着。 */
   const center = (id: string, select: boolean) => {
-    const now = sceneRef.current, { viewport: old } = value.current.editorState, card = shownAs(id) ?? id, whole = room.current.module ? showsAll(old) ? old : [viewOf(value.current)].find(showsAll) : undefined;
+    const now = sceneRef.current, { viewport: old } = value.current.editorState, card = shownAs(id) ?? id, helped = !room.current.module && !!session && !select;
+    const own = helped && (history.current.viewTouched ?? !showsAll(old, beforeCommit.current ?? value.current));
+    const whole = room.current.module || helped && !own ? showsAll(old) ? old : [viewOf(value.current)].find(view => showsAll(view)) : undefined;
     const view = whole ?? neighborhoodView(card, now.graph, routesOf(now), old.zoom, surfaceSize.width, surfaceSize.height);
     if (!view) return;
-    if (whole) { viewTouched.current = false; autoView.current = whole; }
+    if (whole) { markView(false); autoView.current = whole; }
     layout({ viewport: view, ...(select ? { selectedNodeIds: [...membersOf(card)], selectedEdgeIds: [] } : {}) }, 'locate');
     void flow.setViewport(view);
   };
@@ -1142,7 +1149,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     if (!routes.bounds.length || !sameView(now, own)) return;
     const view = openedFull.current ? fitAt(zoom => boxesOf(sceneAt(value.current.editorState.positions, zoom)), 1) : showAll(routes.bounds, now);
     if (sameView(view, now)) return;
-    autoView.current = view; layout({ viewport: view }, 'locate'); void flow.setViewport(view);
+    markView(false); autoView.current = view; layout({ viewport: view }, 'locate'); void flow.setViewport(view);
   }, [surfaceSize, suspended, inside]);
   // 画布大小没变，方块也会变高：执行线的口露出来，组件多一行。这时再看一次放不放得下，露不全就缩小（experience-interview.md 第十一节第 6 条）。
   // 高度都照同一个缩放量，缩小画布时方块变高的那一点不算。正在看教学就等看完再动。
@@ -1243,7 +1250,7 @@ function CanvasInner(given: TeachingCanvasProps) {
       for (let i = 0; rescale && i < 3; i++) { const again = arrangedAt(view.zoom), next = fitAt(zoom => boxesOf(sceneAt(again, zoom)), 1), same = Math.abs(next.zoom - view.zoom) < 0.005; positions = again; view = next; if (same) break; }
       layout({ positions, viewport: view }, 'arrange', true);
     }
-    viewTouched.current = false; if (at) autoView.current = value.current.editorState.viewport; setNotice('已整理布局，可以撤销。连线没有变。');
+    markView(false); if (at) autoView.current = value.current.editorState.viewport; setNotice('已整理布局，可以撤销。连线没有变。');
   };
   const fitCanvas = () => {
     if (suspendedRef.current) return;
@@ -1262,7 +1269,7 @@ function CanvasInner(given: TeachingCanvasProps) {
       const expanded = projectNodes(props.graph, props.editorState.displayNames, showControls, CANVAS_ZOOM.min, portLevel);
       view = fit(routesOf(draw(props.graph, props.editorState, expanded, CANVAS_ZOOM.min, { module: inside, held: here.blocks })), view.zoom);
     }
-    viewTouched.current = false; layout({ viewport: view }, 'fit');
+    markView(false); layout({ viewport: view }, 'fit');
     void flow.setViewport(view);
     setNotice('已把整张画布放进视野。拖动空白处可以移动画布。');
   };
@@ -1270,7 +1277,7 @@ function CanvasInner(given: TeachingCanvasProps) {
     const { x, y, zoom: oldZoom } = value.current.editorState.viewport;
     const cx = surfaceSize.width / 2, cy = surfaceSize.height / 2;
     const view = { x: cx - (cx - x) * zoom / oldZoom, y: cy - (cy - y) * zoom / oldZoom, zoom };
-    viewTouched.current = true; layout({ viewport: view }, 'zoom');
+    markView(true); layout({ viewport: view }, 'zoom');
     void flow.setViewport(view);
   };
   const stepZoom = (direction: 1 | -1) => {
@@ -1351,7 +1358,7 @@ function CanvasInner(given: TeachingCanvasProps) {
       })}</section>)}{session && <details className="canvas-shelf-brought"><summary>从{session.from}带来的 · {broughtNodes.length} 样</summary>{broughtNodes.map(node => <button key={node.id} data-locate-brought={node.id} title="点击定位" onClick={() => { locateNode(node.id, true); }}><span className="canvas-shelf-icon"><ComponentIcon kind={node.kind} /></span>{props.editorState.displayNames[node.id] || componentTitle(node.kind)}</button>)}</details>}</div>
       <div className="canvas-shelf-foot"><p>{props.shelfNote ?? (session ? '这一关拿出来的，随时能删，也能撤销。' : undefined) ?? (props.level >= 3 ? '本轮用户消息、工具定义和实际输出各放一个，其他组件可以放多个。' : '本轮用户消息和实际输出各放一个。')}</p><details className="canvas-shelf-tip"><summary>搭建小提示</summary><p>拖到画布上就加好了<br />选中后按 Delete 删除<br />双击组件打开设置<br />折了角的纸只给数据，紫色标题的做事{controlsTaught && <><br />圆的端口传数据，方的端口接执行线</>}</p></details></div></aside>
       <div ref={surface} data-editable-surface className={`canvas-surface${dropReady ? ' drop-ready' : ''}`} {...(inside ? { 'data-inside': inside, 'data-tone': MODULES[inside].color } : {})} onClickCapture={pickWire} onPointerMove={aimWire} onPointerDown={() => aimWire(null)} onPointerLeave={() => aimWire(null)} onAnimationEnd={event => { if (['canvas-ring', 'canvas-paper-ring', 'canvas-wire-land'].includes(event.animationName)) setLanded({}); }}>
-        <ReactFlow<FlowNode, TeachingEdge> nodes={nodes} multiSelectionKeyCode={MULTI_SELECT_KEYS} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} defaultViewport={viewport} viewport={viewport} onViewportChange={next => { if (!sameView(next, value.current.editorState.viewport)) viewTouched.current = true; layout({ viewport: next }, 'viewport'); }} minZoom={CANVAS_ZOOM.min} maxZoom={CANVAS_ZOOM.max} deleteKeyCode={null} nodesConnectable={false} edgesReconnectable={false} nodeDragThreshold={5} elevateEdgesOnSelect={false} autoPanOnNodeDrag={false} autoPanOnConnect={false} nodesDraggable={!suspended} nodesFocusable={!suspended} edgesFocusable={!suspended} elementsSelectable={!suspended} panOnDrag={!suspended} zoomOnScroll={!suspended} zoomOnPinch={!suspended} zoomOnDoubleClick={false} preventScrolling={!suspended}
+        <ReactFlow<FlowNode, TeachingEdge> nodes={nodes} multiSelectionKeyCode={MULTI_SELECT_KEYS} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} defaultViewport={viewport} viewport={viewport} onViewportChange={next => { if (!sameView(next, value.current.editorState.viewport)) markView(true); layout({ viewport: next }, 'viewport'); }} minZoom={CANVAS_ZOOM.min} maxZoom={CANVAS_ZOOM.max} deleteKeyCode={null} nodesConnectable={false} edgesReconnectable={false} nodeDragThreshold={5} elevateEdgesOnSelect={false} autoPanOnNodeDrag={false} autoPanOnConnect={false} nodesDraggable={!suspended} nodesFocusable={!suspended} edgesFocusable={!suspended} elementsSelectable={!suspended} panOnDrag={!suspended} zoomOnScroll={!suspended} zoomOnPinch={!suspended} zoomOnDoubleClick={false} preventScrolling={!suspended}
           onNodeDoubleClick={(_event, node) => { if (Date.now() - lastDrag.current <= 250) return; if (node.type === 'moduleCard') visit(node.data.card.module); else if (node.type === 'teaching') inspectNode(node.id); }}
           // While a panel is open, one click moves it to another component. Ports and buttons keep their own meaning.
           // 按着 Shift、Ctrl、⌘ 点是在一次选好几样，只改选中，右边的详情不动。
