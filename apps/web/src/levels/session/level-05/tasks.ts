@@ -26,8 +26,8 @@ const ranOn = (round: number, topic: 'A' | 'B', id: string, text: string, hint: 
 const doneOnA = (round: number) => (now: SessionGuideNow): boolean => now.round > round || now.archives.some(archive => archive.session.topic === A && practisedIn(now, round, archive));
 /** 先在 A 上照现在的样子跑一次。key 是记在谁名下，对照拿它当“之前”。 */
 const trial = (key: string, text: string, hint: string): SessionGuideStep => ({ id: 'trial', text, hint, go: 'sessions', trial: { key, topic: A } });
-/** 对照：A 上先跑的那次，和 A 用这一轮的接法跑完的最近一次。 */
-const onA = (round: number, key: string, before: string) => ({ before, after: '接好以后', runs: (now: SessionGuideNow) => ({ before: trialRun(now, key), after: lastRun(now, (archive: SessionArchive) => archive.session.agentSessionId === a(now)?.session.agentSessionId && practisedIn(now, round, archive)) }) });
+/** 对照：A 上先跑的那次，和 A 用这一轮的接法跑完的最近一次。先跑的那次跳过了，就没有可比的，不给“对照”。 */
+const onA = (round: number, key: string, before: string) => ({ before, after: '接好以后', trial: key, runs: (now: SessionGuideNow) => ({ before: trialRun(now, key), after: lastRun(now, (archive: SessionArchive) => archive.session.agentSessionId === a(now)?.session.agentSessionId && practisedIn(now, round, archive)) }) });
 
 /** 回信以后的几样收成“答复处理”没有。 */
 const answered = (now: SessionGuideNow) => !!keptModule(moduleSight(now).groups, 'answer');
@@ -36,16 +36,16 @@ const wire = (step: SessionStep, text: string, hint: string, trouble: string | (
 /** 回信那条路上的一步：平时在外面接；提前收了“答复处理”，就在它里面，提示和“卡住了”换成这两句。 */
 const early = (step: SessionGuideStep, hint: string, trouble: string): SessionGuideStep => ({ ...step, hintNow: now => answered(now) ? hint : null, troubleNow: now => answered(now) ? trouble : null });
 const OUTSIDE_CARD = '“保存会话”拿在了外面。取回来的资料在“工具执行”里面，外面拿不到：先把它收进去，再进去接。';
-/** 还一根线都没接的“保存会话”：拿出来了，在等着接。 */
-const idleSaves = (now: SessionGuideNow) => { const flow = now.solution?.agents[0]?.flow; return flow?.nodes.filter(node => node.kind === 'session.save' && !Object.keys(node.inputs).length && !flow.edges.some(edge => edge.from === node.id || edge.to === node.id)) ?? []; };
+/** 拿出来了、还没有执行线走到的“保存会话”。先接了数据线的也算：照着亮的口，先接的就是“原始响应”。 */
+const idleSaves = (now: SessionGuideNow) => { const flow = now.solution?.agents[0]?.flow; return flow?.nodes.filter(node => node.kind === 'session.save' && !flow.edges.some(edge => edge.to === node.id)) ?? []; };
 /** “记进登记簿”第一次里外各接一段：接到哪了，“卡住了”就说还差的那一样。取资料那条路上的“保存会话”，是从“工具执行”里走到的那张。 */
 function savingTrouble(now: SessionGuideNow): string {
   const flow = now.solution?.agents[0]?.flow, inside = keptModule(moduleSight(now).groups, 'tools')?.nodeIds ?? [], fromOutside = '它要记的“原始响应”，从外面接到模块上，再在里面接给它。';
   const save = flow?.nodes.find(node => node.kind === 'session.save' && flow.edges.some(edge => edge.to === node.id && inside.includes(edge.from)));
   if (!save) {
     // 已经拿出来、还没接的，不再叫他拿一张。
-    const taken = idleSaves(now), here = taken.some(node => inside.includes(node.id)); if (taken.length && !here) return OUTSIDE_CARD;
-    return `里面那张“更新本轮上下文”做完，现在直接去“再转一圈”。${here ? '让它先经过“保存会话”，再去。' : '拿一张“保存会话”，让它先经过这张。'}${fromOutside}`;
+    const taken = idleSaves(now), here = taken.find(node => inside.includes(node.id)); if (taken.length && !here) return OUTSIDE_CARD;
+    return `里面那张“更新本轮上下文”做完，现在直接去“再转一圈”。${here ? '让它先经过“保存会话”，再去。' : '拿一张“保存会话”，让它先经过这张。'}${here?.inputs.response ? '' : fromOutside}`;
   }
   if (!inside.includes(save.id)) return OUTSIDE_CARD;
   if (!save.inputs.response) return fromOutside;
@@ -60,9 +60,10 @@ export function firstThrough(now: SessionGuideNow): { readonly from: HintEnd; re
   if (save) return save.inputs.response ? null : { from, to: { kind: 'session.save', port: 'response', nodeId: save.id } };
   return tools.segments?.some(({ to }) => to.nodeId === port.nodeId && to.port === port.port) ? null : { from, to: { kind: 'module', ...port } };
 }
-/** 先跑的那次发出去、没人看的那条，还留在输入框上面：接线以前先撤回，不然接好以后它和新发的一起算。那次以后又跑过的，不再催。 */
+/** 先跑的那次发出去、没人看的那条，还留在输入框上面：接线以前先撤回，不然接好以后它和新发的一起算。那次以后又开过新的一次，不再催：跑完的看记录，正在跑的还没有记录，看它用掉了哪条输入。不然刚排上的自测卷，会叫他撤回。 */
 const leftover = (now: SessionGuideNow, key: string, kind: 'supplement' | 'followUp'): boolean => {
   const run = trialRun(now, key), archive = run && now.archives.find(item => item.session.agentSessionId === run.agentSessionId); if (!archive || archive.reports.at(-1)?.runId !== run.runId) return false;
+  if (archive.inputs.some(input => input.consumedByRunId !== null && !archive.reports.some(report => report.runId === input.consumedByRunId))) return false;
   return archive.inputs.some(input => input.kind === kind && ['pendingSubmit', 'pending', 'paused'].includes(input.state) && (kind === 'followUp' || input.runId === run.runId));
 };
 const withdraw = (key: string, kind: 'supplement' | 'followUp', text: string, hint: string): SessionGuideStep => ({ id: 'withdraw', text, hint, go: 'sessions', help: { does: 'withdraw', topic: A, kind }, done: now => key in now.trials && !leftover(now, key, kind) });
@@ -108,7 +109,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
       steps: [
         trial('save', '先在 A 上跑一次，看看登记簿里留下什么', '存好的那条直接跑就行。'),
         wire('save-tool', '资料取回来，先记一笔，再转下一圈', '进到“工具执行”里改。她说的话和取回来的资料，都要记。她说的话在外面：从外面接到模块上，再在里面接一段。', savingTrouble),
-        wire('save-answer', '回信寄出去之前，也记一笔', '这条路在外面接。', now => `“无请求”现在是直接寄出去的。${idleSaves(now).length ? '让它先经过还空着的那张“保存会话”，再寄。' : '再拿一张“保存会话”，先经过它，再寄。'}`),
+        wire('save-answer', '回信寄出去之前，也记一笔', '这条路在外面接。', now => `“无请求”现在是直接寄出去的。${idleSaves(now).length ? '让它先经过已经拿出来的那张“保存会话”，再寄。' : '再拿一张“保存会话”，先经过它，再寄。'}`),
         ranOn(2, 'A', 'run-a', '再在 A 上跑一次，看看登记簿', ''),
         ranOn(2, 'B', 'run-b', 'B 也跑一次', ''),
       ],
@@ -123,7 +124,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
         trial('load', '先在 A 上跑一次', ''),
         { id: 'look-load', text: '看看她收到了什么', hint: '点对话底下那行小字里的“看每次递给她什么”。看完关上。', go: 'sessions', look: 'requests' },
         wire('load', '把登记簿里的对话递给她', '进到“上下文组装”里改。和第二关递聊天记录是同一个地方。', '聊天记录是交给“消息组装”的。它收在“上下文组装”里面，接它的“历史消息”。'),
-        ranOn(3, 'A', 'run-a', '再在 A 上跑一次，和刚才比一比', '点“对照”看。'),
+        { ...ranOn(3, 'A', 'run-a', '再在 A 上跑一次', '跑完点标题下面的“对照”，和刚才比一比。'), hintNow: now => 'skipped' in (now.trials.load ?? {}) ? '' : null },
       ],
     },
     {
@@ -158,13 +159,13 @@ export const levelFiveGuide: SessionGuidedLevel = {
     },
     {
       title: '交付小测', stamp: '各办各的', round: 5, opens: [], page: 'sessions',
-      teach: '两位客人的卷子要一起交。周老师的两份有了，糖糖的还没做，先在 B 上也做一趟。\n做完，A、B 各挑一份练习卷和一份自测卷。卷子的格式和评测看什么，随手查里有。',
+      teach: '两位客人的卷子要一起交。周老师的在任务 5 做了，糖糖的也要做一趟。\n做完，A、B 各挑一份练习卷和一份自测卷。卷子的格式和评测看什么，随手查里有。',
       learned: '有了会话，几位客人的事分开存，下次能接着办。中途补的话她看得到，排着的事做完一件接着做下一件。',
       complete: now => now.passed && now.finished,
       steps: [
         // 评测要两位客人的卷子都用现在的方案做（packages/evaluation/src/delivery-check.ts），B 前面只跑过任务 2 那一次。已经做好两份的，不叫他重跑。
-        { ...ranOn(5, 'B', 'run-b', '在 B 上做糖糖的两份：练习卷，再排一次自测卷', '切到 B，和刚才在 A 上一样。'), trouble: AUTO_QUEUE, done: now => now.passed || papersReady(now.archives, B, now.solution),
-          hintNow: now => papersMade(now.archives, B) ? '方案改过了，B 以前那两份是旧方案做的，不能交。再做一趟。' : null },
+        { ...ranOn(5, 'B', 'run-b', '在 B 上做糖糖的两份：练习卷，再排一次自测卷', '切到 B，和刚才在 A 上一样。'), trouble: AUTO_QUEUE, done: now => now.passed || papersReady(now, B),
+          hintNow: now => papersMade(now.archives, B) ? '改过方案或者运行设置，B 以前那两份不能交了。再做一趟。' : null },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },
       ],
@@ -179,5 +180,8 @@ export const levelFiveGuide: SessionGuidedLevel = {
     mend('next', 6, '把“检查下一任务”接回去', '进到“答复处理”里接。没有补充了，寄出去之前看一眼。'),
     { id: 'rebuild-a', from: 2, text: '把会话 A 建回来', hint: '到“会话”点“新建会话”，主题选“A · 寄信”。', go: 'sessions', help: { does: 'create', topic: A }, needed: now => !a(now) },
     { id: 'rebuild-b', from: 2, text: '把会话 B 建回来', hint: '到“会话”点“新建会话”，主题选“B · 线路”。', go: 'sessions', help: { does: 'create', topic: B }, needed: now => !b(now) },
+    // 任务 6：周老师的两份本来有了。改过方案、改过运行上限，它们也旧了，B 那一步前面先插一步 A 的；A 的还能交，就不插。
+    { ...ranOn(5, 'A', 'redo-a', '在 A 上做周老师的两份：练习卷，再排一次自测卷', '两位客人的都要交，A 里还没有能交的卷子。'), trouble: AUTO_QUEUE, from: 6, needed: now => !now.passed && !papersReady(now, A),
+      hintNow: now => !papersMade(now.archives, A) ? null : papersReady(now, B) ? '改过方案或者运行设置，A 以前那两份不能交了。再做一趟。' : '改过方案或者运行设置，以前的卷子都不能交了，A、B 都要重做。先做 A 的。' },
   ],
 };

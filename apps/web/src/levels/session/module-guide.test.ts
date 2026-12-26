@@ -53,8 +53,9 @@ describe('卡住了：收着模块，分里外说', () => {
   it('第五关“记进登记簿”：活在“工具执行”里，先进去；接一段少一段，只接了一头说清差哪一头，都接上就好了', () => {
     let solution = roundLoopSolution(), groups: readonly CanvasModule[] = gatherModules(drawn(solution), []); expect(groups.map(group => group.module)).toEqual(expect.arrayContaining(['context', 'tools']));
     const start = wiringGap(solution, 'save-tool', undefined, groups)!; expect(start).toMatchObject({ missing: ['session.save'], layers: { inside: ['tools'], outside: true } }); expect(start.halves).toBeUndefined();
-    // 外面也有一根要接：人在外面，先不圈“双击进去”（第七轮走查第 13 条）；替他接，还是进去看着接。
-    expect(gapLayer(start, null)).toBeNull(); expect(helpLayer(start, null)).toBe('tools'); expect(gapLayer(start, 'tools')).toBe('tools'); expect(gapLayer(start, 'context')).toBe('tools');
+    // 里外都还没动：照旧叫他进去。模块卡上写着“外面还没接”了，才先不圈（第七轮走查第 13 条）；替他接，还是进去看着接。
+    expect(gapLayer(start, null)).toBe('tools'); expect(gapLayer({ ...start, halves: [{ module: 'tools', port: 'response', missing: 'outside', text: '' }] }, null)).toBeNull(); expect(gapLayer({ ...start, halves: [{ module: 'tools', port: 'response', missing: 'inside', text: '' }] }, null)).toBe('tools');
+    expect(helpLayer({ ...start, halves: [{ module: 'tools', port: 'response', missing: 'outside', text: '' }] }, null)).toBe('tools'); expect(gapLayer(start, 'tools')).toBe('tools'); expect(gapLayer(start, 'context')).toBe('tools');
     // 进到里面拿一张，直接算这个模块的。
     solution = rewire(solution, ({ flow }) => { flow.nodes.push(newSessionCard(flow, 'session.save', 'mine')); }); groups = addToModule(groups, 'tools', 'mine');
     const card = moduleCardId('tools'), graph = drawn(solution), model = nodeOf(graph, 'llm.call'), last = keptModule(groups, 'tools')!.nodeIds.find(node => graph.edges.some(edge => edge.kind === 'control' && edge.from.nodeId === node && edge.to.port === 'repeat'))!;

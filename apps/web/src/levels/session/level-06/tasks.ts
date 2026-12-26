@@ -4,12 +4,12 @@
 // 接线的步骤只说要做到什么，不说谁接到谁；接出效果就打勾，用的是哪一张卡不管（../wiring-help.ts）。
 // 资料是十三小份，读到第几份满每个模型不一样，所以带数字的话都照记录写，不写死。
 import { sessionContextView, thresholdTokens, usedTokens } from '@agent-learning/contracts';
-import type { SessionArchive } from '@agent-learning/contracts';
+import type { SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import { automaticThreshold } from '../../../../../../packages/authoring/src/component-group';
 import { isRereadLetter, keptRequirements, nextPiece, nextToReread, piecesRead, piecesReadIn, RAIN_NIGHT_INPUTS, TEACHING_WINDOW_TOKENS, unreadPieces } from '../../../../../../packages/levels/src/context-management';
 import { RAIN_NIGHT_PIECES } from '../../../../../../packages/levels/src/rain-night';
 import { RAIN_NOTICE_PROMPT } from '../../../../../../packages/levels/src/rain-notice';
-import { completedRuns } from '../../../../../../packages/levels/src/session-level';
+import { completedRuns, runSolution } from '../../../../../../packages/levels/src/session-level';
 import { formatTokens } from '../../../context/context-usage';
 import { keptModule } from '../../../editor/modules';
 import type { SessionGuidedLevel, SessionGuideNow } from '../guide';
@@ -64,6 +64,8 @@ const reread = (archive: SessionArchive, runId: string) => archive.inputs.some(i
 const lastReread = (archive: SessionArchive | null) => { const last = archive?.reports.at(-1); return archive && last && reread(archive, last.runId) ? last : null; };
 /** 任务 4 的两步接线都做到了。没做到以前，读到一半停了也先去接线，不叫人去调阈值、换设置。 */
 const wiredTidy = (now: SessionGuideNow) => wiredWell(now, ['check', 'compact']);
+/** 那次运行用的方案，这两步接对了没有。接错了的那次放不下、没压缩，是线的事，不是阈值的事。没想到的接法，真跑出了效果的也算接对。 */
+const tidyThen = (now: SessionGuideNow, solution: SolutionSpec | null) => wiredWell({ solution, archives: now.archives }, ['check', 'compact']);
 const overflowedAt = (report: { diagnostics: readonly { code: string }[] }) => report.diagnostics.some(item => item.code === OVERFLOW);
 /** 现在的上下文里有没有该读的下一份的地址。都读完了也算有。 */
 const knowsNext = (archive: SessionArchive, round: number) => { const next = nextPiece(round, archive); return !next || sessionContextView(archive).messages.some(message => message.content?.includes(next.url)); };
@@ -147,7 +149,7 @@ export const levelSixGuide: SessionGuidedLevel = {
         { ...wire('check', 'wire-check', '每次叫她之前，先看一眼用量', '进到“上下文压缩”里改。没超过，照常叫她。', '里面：拿一张“检查用量”，一进来先经过它，没超过就出去。里面那张 LLM Call 只写摘要，叫她的那张在外面。外面：循环历史现在是直接叫她的，让它先经过“上下文压缩”，没超过再去叫她。每一圈都从这里过，一张就够。'),
           hintNow: now => onlyOutside(now) ? '里面接好了，回到外面接：每次叫她之前，先经过“上下文压缩”。' : null },
         wire('compact', 'wire-compact', '超过了，先压缩，再接着转', '压缩的那一串已经搭好了，把它接进来。里面接好，外面也要接上。', '里面：超过了去“划分历史”，“应用摘要”换好以后到“压缩完”。外面：循环历史接到“进入”，“没超过”去叫她，“压缩完”再转一圈，和资料取回来以后去的是同一个地方。'),
-        { id: 'reread', text: '用示例文字让她把十三份重读一遍', hint: '摘要里没有细节，只好再查一遍。这就是压缩的代价。', go: 'sessions', help: RUN, trouble: LOW, troubleNow: now => reachCheck(now, LOW), done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => reread(archive, report.runId)); } },
+        { id: 'reread', text: '用示例文字让她把十三份重读一遍', hint: '摘要里没有细节，只好再查一遍。这就是压缩的代价。', go: 'sessions', help: RUN, trouble: LOW, troubleNow: now => reachCheck(now, LOW), done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report, solution }) => reread(archive, report.runId) && tidyThen(now, solution)); } },
         {
           id: 'compare', text: '和装满那次比一比', hint: '那次读到一半放不下，停了。这次快满时，她自己压缩了。', go: 'sessions', look: 'compare',
           hintNow: now => {
@@ -192,7 +194,7 @@ export const levelSixGuide: SessionGuidedLevel = {
         const archive = here(now), last = lastReread(archive), limit = room(now), steps = archive && last ? calls(archive, last.runId) : [], grew = steps.length > 1 ? steps.at(-1)!.tokens - steps.at(-2)!.tokens : null;
         return reachCheck(now, limit && grew !== null && grew > 0 ? `这一步涨了 ${formatTokens(grew)}，${grew > TEACHING_WINDOW_TOKENS - limit.tokens ? `比留的余地 ${formatTokens(TEACHING_WINDOW_TOKENS - limit.tokens)} 还多` : `留的余地是 ${formatTokens(TEACHING_WINDOW_TOKENS - limit.tokens)}`}，所以看过了还是放不下。双击“检查用量”调低，再用示例文字接着读。` : TIGHT);
       },
-      needed: now => { const last = lastReread(here(now)); return !!last && overflowedAt(last) && wiredTidy(now); },
+      needed: now => { const archive = here(now), last = lastReread(archive); return !!last && overflowedAt(last) && wiredTidy(now) && tidyThen(now, runSolution(archive!, last)); },
     },
     {
       // 读完了却没压缩：数得特别省的模型，十三份读完还没到阈值。
@@ -203,7 +205,7 @@ export const levelSixGuide: SessionGuidedLevel = {
         const fits = Math.floor(most / TEACHING_WINDOW_TOKENS * 20) * 5, lower = Math.max(50, fits < limit.percent ? fits : limit.percent - 5);
         return `这次最多用到 ${formatTokens(most)}，阈值是 ${formatTokens(limit.tokens)}，所以没压缩。${checkInside(now) ? '到“上下文压缩”里双击“检查用量”，' : ''}调到 ${lower}% 再试。`;
       },
-      needed: now => { const archive = here(now), last = lastReread(archive); return !!last && last.status === 'completed' && compactions(archive, 'automatic').length === 0 && !nextToReread(archive!) && wiredTidy(now); },
+      needed: now => { const archive = here(now), last = lastReread(archive); return !!last && last.status === 'completed' && compactions(archive, 'automatic').length === 0 && !nextToReread(archive!) && wiredTidy(now) && tidyThen(now, runSolution(archive!, last)); },
     },
     {
       // 读到一半接不上了：挑的是甲，或者摘要没留地址。

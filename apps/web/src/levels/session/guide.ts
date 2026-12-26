@@ -2,7 +2,7 @@
 // 怎么设计的见 docs/plans/browser-only/levels-05-08-redesign-spec.md 第二、三节。叫法照画布关（../canvas/guide.ts）：
 // 导入是任务列表的第一个，标 intro；“先照现在的样子跑一次”标 trial，记在 ../guide/trials.ts；问题清单用 ../guide/problems.ts。
 // 规矩照第一关：步骤看现在的状态，不记做过没有。先跑的那一次是例外，记在草稿里，“对照”靠它找“之前”那次。
-import type { AnniversaryRound, AnniversarySetId, CanvasModule, EditorGroup, JsonObject, JsonValue, MemoryBook, MemoryEntry, PermissionMode, PermissionRule, ProjectState, ProjectTool, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
+import type { AnniversaryRound, AnniversarySetId, CanvasModule, EditorGroup, JsonObject, JsonValue, LimitSpec, MemoryBook, MemoryEntry, PermissionMode, PermissionRule, ProjectState, ProjectTool, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
 import type { PracticeRecord, RehearsalRecord } from '../../workspace/anniversary-ledger';
 import type { ProjectSnapshot } from '../../workspace/project-store';
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
@@ -79,6 +79,8 @@ export interface SessionGuideNow {
   readonly archive: SessionArchive | null; readonly archives: readonly SessionArchive[];
   /** 接线页上现在的方案，还没运行过也算。 */
   readonly solution: SolutionSpec | null;
+  /** 现在的运行上限。评测认“是不是现在的方案做的”，方案和它一起看（第五关任务 6）。 */
+  readonly limits?: LimitSpec;
   /** 这一轮还没接上的端口，就是接线页标着要接的那些。 */
   readonly pending: readonly SessionPortRef[];
   /** 接线页右边“需要修改”里点到名字的组件。 */

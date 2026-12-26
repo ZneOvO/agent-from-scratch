@@ -97,7 +97,7 @@ it('从第四关的完成页进第五关：“工具执行”多出一个“原�
   await step('回信寄出去之前，也记一笔'); const answer = await take('session.save'); wire(`${branch} 输出 false`, `${answer} 输入 enter`); wire(`${answer} 输出 next`, 'output 输入 enter'); wire('call 输出 response', `${answer} 输入 response`);
   await step('再在 A 上跑一次，看看登记簿'); await through();
   // 任务 3：载入会话在“上下文组装”里面拿、里面接。
-  await task('接着上次办', '把登记簿里的对话递给她'); enter('context'); const load = await take('session.load'); wire(`${load} 输出 history`, 'compose 输入 history'); await step('再在 A 上跑一次，和刚才比一比'); await through();
+  await task('接着上次办', '把登记簿里的对话递给她'); enter('context'); const load = await take('session.load'); wire(`${load} 输出 history`, 'compose 输入 history'); await step('再在 A 上跑一次'); await through();
   // 任务 4：取资料那条路在“工具执行”里接；回信那条路在外面接好三样，收成“答复处理”。
   await task('客人补一句', '资料记好以后，看看客人有没有补一句'); enter('tools'); const read = await take('session.readSupplements'), more = await take('round.append');
   wire(`${save} 输出 next`, `${read} 输入 enter`); wire(`${read} 输出 take`, `${more} 输入 enter`); wire(`${read} 输出 supplements`, `${more} 输入 content`); wire(`${more} 输出 next`, '输出块 再转一圈'); wire(`${read} 输出 empty`, '输出块 再转一圈');
