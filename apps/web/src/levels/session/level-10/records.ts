@@ -97,9 +97,11 @@ const windowOf = (archive: SessionArchive, runId: string) => runLimits(archive, 
 function whyNotTidied(archive: SessionArchive, report: RunReport, read: number, tidied: number): string {
   if (tidied) return `自动压缩了 ${tidied} 次，还是放不下。压成摘要，“提了几次”也数不清。`;
   const window = windowOf(archive, report.runId), solution = runConfiguration(archive, report.runId)?.solution, percent = solution ? automaticThreshold(solution) : null;
-  const line = window && percent !== null ? thresholdTokens(window, percent) : null, last = window ? runSteps(archive, report.runId, window).findLast(step => step.kind === 'call' && !step.over) : undefined, sent = last?.kind === 'call' ? last.tokens : null;
+  const line = window && percent !== null ? thresholdTokens(window, percent) : null, calls = window ? runSteps(archive, report.runId, window).flatMap(step => step.kind === 'call' ? [step] : []) : [], sent = calls.findLast(step => !step.over)?.tokens ?? null;
+  // 她也可能一次回复就把几本都要来，一起进来的。
+  const together = calls.findLast(step => step.over)?.readUrls.length ?? 1;
   if (line === null || sent === null || sent > line) return '压缩也不行：“提了几次”会数不清。';
-  return `自动压缩没赶上：它看的是上一次递给她多少，那时才 ${thousands(sent)} token，没到 ${thousands(line)} 的线；第 ${read} 本一进来就超了。就算压缩，“提了几次”也会数不清。`;
+  return `自动压缩没赶上：它看的是上一次递给她多少，那时才 ${thousands(sent)} token，没到 ${thousands(line)} 的线；${together > 1 ? `${together} 本一起` : `第 ${read} 本一`}进来就超了。就算压缩，“提了几次”也会数不清。`;
 }
 /**
  * 引导里跑完以后只留一句最要紧的（later-levels-tasks.md 第六节甲12）：用了多少、读了哪几本、各干多久，会话页右边那一栏里都有。

@@ -35,7 +35,7 @@ import { toolLabel } from '../src/levels/session/level-10/helper-runs';
 import { ContextView } from '../src/context/ContextView';
 import { HelperRunDetail } from '../src/levels/session/level-10/HelperRuns';
 import { sessionContextCalls } from '../src/levels/session/presentation';
-import { hireRunSaid, shortTrialSeen, stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
+import { hireRunSaid, introSeen, shortTrialSeen, stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
 import { conflictReplay } from '../src/levels/session/level-10/replay';
 import { delegateDeclaration, readSubagentsWorks, SubagentsCompareExtra, SubagentsSettings, SubagentsWorkView, withDelegateOn } from '../src/levels/session/level-10/SubagentsLesson';
 import { levelTenGuide, RESTORE_PROMPT, TASK_DRAFTS } from '../src/levels/session/level-10/tasks';
@@ -330,6 +330,8 @@ describe('第十关：她一个人读三本，放不下', () => {
     const book = (slug: string): [string, Record<string, unknown>] => ['read_webpage', { url: `https://yizhan.example/year-end/${slug}` }];
     const { page, run } = await open({ her: [{ ...ask(book('matou-book'), book('shanjiao-book'), book('hewan-book')), usage: { input: 1325, output: 90 } }, { text: '会被丢掉', usage: { input: 21_652, output: 300 } }, { ...say('三本都看过了。'), usage: { input: 4851, output: 300 } }], fees: [], report: [] });
     const runId = await run(subagentsReference(passed(), 1), 'draft-3', SUBAGENTS_INPUTS.books, '导入'), archive = page.archive(), report = archive.reports.find(item => item.runId === runId)!; expect(report.status).toBe('failed');
+    // 真的模型会一次把三本都要来：自动压缩看的是上一次，那时一本都还没进来。
+    expect(introSeen(archive, report)).toBe('她读到第 3 本，上下文放不下了。自动压缩没赶上：它看的是上一次递给她多少，那时才 1,325 token，没到 16,000 的线；3 本一起进来就超了。就算压缩，“提了几次”也会数不清。');
     render(<ContextView calls={sessionContextCalls(archive)} />); const context = screen.getByRole('region', { name: '上下文' }).textContent!;
     expect(context).toContain('第 2 次调用，共 2 次'); expect(context).toContain('21,652 token'); expect(context).toContain('工具结果'); expect(context).toContain('放不下，停在这里');
     fireEvent.click(screen.getByRole('button', { name: '上一次' })); expect(screen.getByRole('region', { name: '上下文' }).textContent).toContain('1,325 token'); expect(screen.getByRole('region', { name: '上下文' }).textContent).not.toContain('放不下'); cleanup();
