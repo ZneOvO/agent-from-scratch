@@ -125,14 +125,16 @@ export function modelRequests(archive: SessionArchive, runId: string): Message[]
     return parsed.success ? [parsed.data.messages] : [];
   });
 }
-/** 系统提示里清单的条数。没有清单是 0。 */
-export function skillListSize(messages: readonly Message[]): number {
+/** 系统提示里的清单，一行一份：名称和用途。没有清单是空的。 */
+export function skillListItems(messages: readonly Message[]): { name: string; description: string }[] {
   const system = messages.find(message => message.role === 'system')?.content ?? '', at = system.lastIndexOf(SKILL_LIST_INTRO);
-  if (at < 0) return 0;
+  if (at < 0) return [];
   // 清单到第一行不是“- ”的地方为止：后面可能还接着“长期记忆”组件的一段。
   const lines = system.slice(at + SKILL_LIST_INTRO.length).split('\n').slice(1), end = lines.findIndex(line => !line.startsWith('- '));
-  return end < 0 ? lines.length : end;
+  return (end < 0 ? lines : lines.slice(0, end)).map(line => { const [name = '', ...description] = line.slice(2).split('：'); return { name: name.trim(), description: description.join('：') }; });
 }
+/** 系统提示里清单的条数。没有清单是 0。 */
+export const skillListSize = (messages: readonly Message[]): number => skillListItems(messages).length;
 /** read_skill 读回来的正文：回传给模型时只有 skill 和 body 两项。是的话返回名称。 */
 export function skillBodyIn(message: Message): string | null {
   if (message.role !== 'tool') return null;

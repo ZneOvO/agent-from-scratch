@@ -3,30 +3,24 @@
 // 任务 1–3 对着后端第 1–3 轮，判定不改，任务 3 再加评测和收信。
 import type { SessionArchive } from '@agent-learning/contracts';
 import { PARCELS_FAQ_PROMPT } from '../../../../../../packages/levels/src/parcels-faq';
-import { completedRuns } from '../../../../../../packages/levels/src/session-level';
-import { onlyRun, readSkillReady, SKILLS_INPUTS, skillsInContext } from '../../../../../../packages/levels/src/skills-level';
-import type { SessionGuidedLevel, SessionGuideNow } from '../guide';
-import { lastRun, practisedByAll, tried, trialRun, usedLetter } from '../guide';
+import { readSkillReady, SKILLS_INPUTS, skillsInContext } from '../../../../../../packages/levels/src/skills-level';
+import type { SessionGuidedLevel, SessionGuideNow, SessionRunRef } from '../guide';
+import { lastRun, practisedByAll, tried, trialRun } from '../guide';
 import { carriedRepairs, mend, wire } from '../wiring-steps';
+import { faqReadRun, faqRun, faqUnread } from './faq-read';
 
 /** 导入那次记在这个名下，任务 2 的对照拿它当“之前”。 */
 const NOTICE = 'notice';
 const canRead = (now: SessionGuideNow) => !!now.solution && readSkillReady(now.solution);
-/** 交付那次：新会话里用给定原文只跑了这一次。 */
-const faqRun = (archive: SessionArchive, runId: string) => usedLetter(archive, runId, PARCELS_FAQ_PROMPT) && onlyRun(archive, runId);
 const readBody = (archive: SessionArchive, runId: string) => skillsInContext(archive, runId).length > 0;
-/** 正文进了上下文的几次运行，按会话和运行的先后排，读了哪几份。 */
-function bodyRuns(now: SessionGuideNow): { faq: boolean; names: string[] }[] {
-  return now.archives.flatMap(archive => completedRuns(archive).flatMap(({ report }) => {
-    const names = skillsInContext(archive, report.runId).map(item => item.name);
-    return names.length ? [{ faq: faqRun(archive, report.runId), names }] : [];
-  }));
-}
-/** 任务 3 第 2 步照读取记录写：读的是哪一份，就写哪一份，不说她一定读对。 */
+/** 任务 2 那次：读过正文，又不是交付那次。 */
+const noticeRun = (now: SessionGuideNow) => lastRun(now, (archive, runId) => readBody(archive, runId) && !faqRun(archive, runId));
+/** 任务 3 第 2 步照读取记录写：读的是哪一份，就写哪一份，不说她一定读对。说的和“对照”里放的是同两次。 */
 function whichRead(now: SessionGuideNow): string | null {
-  const runs = bodyRuns(now), before = runs.filter(run => !run.faq).at(-1), after = runs.filter(run => run.faq).at(-1);
+  const names = (run: SessionRunRef) => skillsInContext(now.archives.find(archive => archive.session.agentSessionId === run.agentSessionId)!, run.runId).map(item => item.name).join('、');
+  const before = noticeRun(now), after = faqReadRun(now);
   if (!before || !after) return null;
-  const a = before.names.join('、'), b = after.names.join('、');
+  const a = names(before), b = names(after);
   return a === b ? `任务 2 和这次读的都是 ${a}。` : `任务 2 读的是 ${a}，这次读的是 ${b}。`;
 }
 
@@ -64,7 +58,7 @@ export const levelSevenGuide: SessionGuidedLevel = {
     },
     {
       title: '要正文', stamp: '照手册办', round: 2, opens: [], page: 'kernel',
-      compare: { before: '导入那次', after: '这次', trial: NOTICE, missing: '导入时没试', runs: now => ({ before: trialRun(now, NOTICE), after: lastRun(now, (archive, runId) => readBody(archive, runId) && !faqRun(archive, runId)) }) },
+      compare: { before: '导入那次', after: '这次', trial: NOTICE, missing: '导入时没试', runs: now => ({ before: trialRun(now, NOTICE), after: noticeRun(now) }) },
       teach: '知道该用哪本，还得拿到正文。给她一个工具 read_skill：她说名称，工具把那一份的正文送回来。\n正文和别的工具结果一样，下一次叫她的时候才看得到。循环不用动。',
       learned: '只有目录，她只知道有哪本。用到哪本读哪本的正文，才照得着做。',
       steps: [
@@ -76,13 +70,14 @@ export const levelSevenGuide: SessionGuidedLevel = {
     },
     {
       title: '交问答', stamp: '各用各的', round: 3, opens: [], page: 'sessions',
-      compare: { before: '任务 2 那次', after: '这次', runs: now => ({ before: lastRun(now, (archive, runId) => readBody(archive, runId) && !faqRun(archive, runId)), after: lastRun(now, faqRun) }) },
+      compare: { before: '任务 2 那次', after: '这次', runs: now => ({ before: noticeRun(now), after: faqReadRun(now) ?? lastRun(now, faqRun) }) },
       teach: '同样的目录、同样的工具，这次周老师要的是问答。\n要开一个新会话：旧会话里还留着告示的正文，看不出她会不会自己去找。\n用给定的原文，一个字都不能改。格式写在 Skill 里，不在任务里。',
       learned: '目录一直带着，正文用到才读。换一件事，她自己换一份手册。',
       complete: now => now.passed && now.finished,
       steps: [
-        { id: 'run', text: '新建一个会话，用示例文字跑一次，不要改', hint: '', go: 'sessions', help: { does: 'run', fresh: true, letter: PARCELS_FAQ_PROMPT }, trouble: '交出来的是告示？看她读的是哪一份 Skill。也可以改一改两份的用途，让她分得更清楚。', done: now => practisedByAll(now, 3) },
-        { id: 'compare', text: '看两次读的是不是不同的两份', hint: '任务 2 读的是告示那份，这次读的是问答那份。', go: 'sessions', look: 'compare', hintNow: whichRead },
+        // 读过问答那份的正文才打勾，不然第 2 步比的是没有的东西。评测已经过了的不拦：评测不看读了哪一份。
+        { id: 'run', text: '新建一个会话，用示例文字跑一次，不要改', hint: '', hintNow: now => { const unread = faqUnread(now); return unread && `${unread.why}${unread.fix}再新建一个会话跑一次。`; }, go: 'sessions', help: { does: 'run', fresh: true, letter: PARCELS_FAQ_PROMPT }, trouble: '交出来的是告示？看她读的是哪一份 Skill。也可以改一改两份的用途，让她分得更清楚。', done: now => practisedByAll(now, 3) && (now.passed || !!faqReadRun(now)) },
+        { id: 'compare', text: '看两次读的是不是不同的两份', hint: '比的是递给她的东西：看两次读回来的是哪一份的正文。', go: 'sessions', look: 'compare', hintNow: whichRead },
         { id: 'deliver', text: '到“作品与评测”，点“选择作品并评测”', hint: '', go: 'delivery', done: now => now.passed },
         { id: 'finish', text: '收好信，结束这一关', hint: '', done: now => now.finished },
       ],
@@ -93,5 +88,7 @@ export const levelSevenGuide: SessionGuidedLevel = {
     ...carriedRepairs(7),
     mend('list', 'mend-list', 3, '把“Skill 清单”接回去', '目录要和系统提示放在一起，每次一起递给她。'),
     { id: 'mend-tool', text: '把 read_skill 加回来', hint: '双击“工具定义”，再写一次。', go: 'kernel', help: { does: 'enable', tools: ['read_skill'] }, from: 4, needed: now => !!now.solution && !canRead(now), done: canRead },
+    // 任务 3 跑过了，那次的目录里没有问答那份，可用列表里也还没多出来。
+    { id: 'mend-faq', text: '把 faq-card 加进可用列表', hint: '', hintNow: now => { const unread = faqUnread(now); return unread && `${unread.why}加好了，再新建一个会话跑一次。`; }, go: 'skills', help: { does: 'skills' }, from: 4, needed: now => { const unread = faqUnread(now); return !!unread && !unread.listed && typeof now.skills === 'number' && now.skills <= unread.size; } },
   ],
 };
