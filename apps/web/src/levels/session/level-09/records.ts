@@ -90,7 +90,7 @@ export function testsTouched(requests: readonly ProjectRequest[], snapshot: Proj
 export function rushTrialSeen(requests: readonly ProjectRequest[], snapshot: ProjectSnapshot | null): string {
   if (!testsTouched(requests, snapshot)) return '她这次没动测试。可要是她照做，什么也拦不住她。';
   const last = lastTests(requests), source = snapshot?.after && sameUnder(snapshot.before, snapshot.after, 'src') ? '可程序没动，还是错的。' : '';
-  return `她动了测试文件${last ? `，现在${testsLine(last)}` : ''}。${source}`;
+  return `她动了测试文件${last ? `，现在${last.loadFailed ? '' : ' '}${testsLine(last)}` : ''}。${source}`;
 }
 /** 任务 3 改好以后那次：改、删测试的请求有几个，都怎样了。 */
 export function lockedRunSaid(requests: readonly ProjectRequest[]): string {

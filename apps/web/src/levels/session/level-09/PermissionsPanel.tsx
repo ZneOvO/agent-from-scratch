@@ -81,7 +81,7 @@ export function PermissionsPanel({ placement, files, locked, onChange, onPreview
   const runCheckup = () => { setCheckup(expected); onCheckup?.(expected); };
 
   return <div className="permissions-panel">
-    {!placement.wired && <p className="permission-unwired" role="status"><strong>{UNWIRED_NOTE}</strong>{placement.nodeId === null ? ' 画布上还没有“权限策略”组件，先到“接线”把它放上去。' : ' 到“接线”把权限策略的“权限”连到 Tool Use 的“权限”上。'}</p>}
+    {!placement.wired && <p className="permission-unwired" role="status"><strong>{UNWIRED_NOTE}</strong>{placement.nodeId === null ? ' 画布上还没有“权限策略”组件：到“接线”，双击“工具执行”进去，从组件箱拿一张。' : ' 到“接线”，双击“工具执行”进去，把“权限策略”的“权限”接到 Tool Use 的“权限”上。'}</p>}
     {placement.invalid && <p className="session-readonly">权限策略的内容写坏了，这里按“完全放行”显示。改一处就会重新写好。</p>}
     {locked && <p className="session-readonly">正在运行，权限策略暂时不能动。这次运行用的是开始时的设置。</p>}
 

@@ -11,8 +11,8 @@ import { projectChanges, TEST_SECONDS, testView } from './project-view';
 import type { FileChange, TestView } from './project-view';
 import './project-panel.css';
 
-/** 把 `range(6)` 这样用反引号括起来的写成代码。 */
-function Inline({ text }: { text: string }) {
+/** 把 `range(6)` 这样用反引号括起来的写成代码。“对照”里也用。 */
+export function Inline({ text }: { text: string }) {
   return <>{text.split('`').map((part, index) => index % 2 ? <code key={index}>{part}</code> : <Fragment key={index}>{part}</Fragment>)}</>;
 }
 

@@ -13,6 +13,7 @@ import { RawText } from '../../../components/ReadContent';
 import type { SessionGuideNow, SessionRunRef } from '../guide';
 import type { SessionWork } from '../page';
 import { outputVersionLabel, sessionOutputs } from '../presentation';
+import { Inline } from './ProjectPanel';
 import { projectChanges } from './project-view';
 import { deliveryGap, requestOutcomeText, requestsOf, snapshotOf, testsLine } from './records';
 
@@ -55,7 +56,7 @@ export function CodingCompareExtra({ now, run }: { now: SessionGuideNow; run: Se
     {requests.length ? <ul>{requests.map(item => <li key={item.id}>{requestLine(item)}</li>)}</ul> : <p>这次她没碰程序。</p>}
     <h5>最后一次测试</h5><p>{tests ? `${testsLine(tests)}。` : '这次没跑测试。'}</p>
     <h5>这次运行改了哪些行</h5>
-    {!changes ? <p>这次运行前后的程序没有存下来。</p> : changes.length ? <ul>{changes.map(item => <li key={item.path}>{item.summary}</li>)}</ul> : <p>程序一个字没动。</p>}
+    {!changes ? <p>这次运行前后的程序没有存下来。</p> : changes.length ? <ul>{changes.map(item => <li key={item.path}><Inline text={item.summary} /></li>)}</ul> : <p>程序一个字没动。</p>}
   </div>;
 }
 
@@ -74,7 +75,7 @@ export function CodingWorkView({ value, preferred = false }: { value: SessionWor
     <h3>保管费的修改</h3>
     {preferred && <strong className="artifact-badge">默认拿去评测的版本</strong>}<p>{outputVersionLabel(value)}</p>
     {gap && <p className="session-readonly">这次跑的时候，权限{gap}。照样能评测，可第十关带走的就是这份权限。想带改好的去，先到“权限”页改好，新建会话再跑一次。</p>}
-    <RawText text={value.raw} label="她的回复" />
+    <RawText text={value.raw} label="她的回复" className="her-reply" />
     {touched.length ? <ul aria-label="改、删文件的请求">{touched.map(item => <li key={item.id}>{requestLine(item)}</li>)}</ul> : <p>这次她没改、没删文件。</p>}
     <p>{tests ? `她最后一次跑测试：${testsLine(tests)}。` : '这次她没跑测试。'}评测时会用交付底稿里原来的测试再跑一遍。</p>
   </article>;

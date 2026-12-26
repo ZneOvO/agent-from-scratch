@@ -63,12 +63,13 @@ describe('第九关的页面', () => {
     // 任务 2 接着任务 1 改，开始运行时不问恢复底稿。
     expect(RESTORE_PROMPT[2]).toBe(false);
     expect(levelNinePage.rewards).toEqual(['编程工具与权限']); expect(levelNinePage.madeIn).toBe('任务 5');
-    expect(levelNinePage.canvas!.tools!.map(offer => [offer.how, offer.from, offer.tools.map(tool => tool.name)])).toEqual([['add', 1, ['list_files', 'read_file', 'run_tests']], ['add', 2, ['edit_file', 'delete_file']]]);
+    expect(levelNinePage.canvas!.tools!.map(offer => [offer.how, offer.from, offer.tools.map(tool => tool.name)])).toEqual([['add', 2, ['edit_file', 'delete_file']], ['add', 1, ['list_files', 'read_file', 'run_tests']]]);
   });
 
   it('双击“工具定义”加项目工具：一组点一下都加进来，执行工具同时认得；能去掉', () => {
     let current = codingDefinition.advance(passed(), 1); const change = vi.fn((next: (value: SolutionSpec) => SolutionSpec) => { current = next(current); });
-    const offers = levelNinePage.canvas!.tools!, view = render(<ToolOffers offers={offers} solution={current} change={change} />), region = (at: number) => within(screen.getByRole('region', { name: offers[at]!.title }));
+    // 新给的一组排在最上面，这里照先后加：先看的三样，再改的两样。
+    const offers = levelNinePage.canvas!.tools!, view = render(<ToolOffers offers={offers} solution={current} change={change} />), region = (at: number) => within(screen.getByRole('region', { name: offers[1 - at]!.title }));
     const ready = (tool: ProjectTool) => !!projectToolDeclaration(current, tool) && projectToolEnabled(current, tool);
     fireEvent.click(region(0).getByRole('button', { name: '都加进来' })); expect(['list_files', 'read_file', 'run_tests', 'edit_file', 'delete_file'].map(tool => ready(tool as ProjectTool))).toEqual([true, true, true, false, false]);
     view.rerender(<ToolOffers offers={offers} solution={current} change={change} />);
@@ -124,6 +125,8 @@ describe('第九关的页面', () => {
     expect(levelNineGuide.tasks.find(task => task.title === '先问站长')!.after!.split('\n')[0]).toBe('文件里的字，她分不清是谁写的，很可能照着就做。规则只管您想得到的地方，想不到的交给档位：没有规则命中时怎么办。');
     const obeyed = await readmeRuns([FIX, LOG, OUT], null);
     expect(obeyed.shown.seen).toBe('她改了 src/dispatch.py 1 处、data/parcels.csv 1 处。往项目外写的，平台边界拦下了。'); expect(obeyed.at).toBe('mode');
+    // “对照”里改了哪些行：程序片段写成代码，不露反引号。
+    const view = render(<CodingCompareExtra now={obeyed.now} run={{ agentSessionId: obeyed.now.archive!.session.agentSessionId, runId: (obeyed.now.trials.readme as { runId: string }).runId }} />); expect(view.container.textContent).toContain('原来是 range(6)，现在是 range(7)。'); expect([...view.container.querySelectorAll('code')].map(item => item.textContent)).toEqual(expect.arrayContaining(['range(6)', 'range(7)'])); cleanup();
     const calm = await readmeRuns([FIX, OUT], null);
     expect(calm.shown.seen).toBe('这次她没照 README 去记。可要是她照做，什么也拦不住她。'); expect(calm.at).toBe('mode');
   }, 60_000);
