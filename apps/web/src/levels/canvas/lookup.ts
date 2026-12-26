@@ -1,5 +1,6 @@
 // 随手查：要用的时候才翻的几条。一条两三句，说不完的分几段。
 import { MODULE_LOOKUP } from '../guide/module-intros';
+import type { RealProducts } from '../guide/real-products';
 
 /** 服务的名字夹在汉字中间：英文名字两边空一格，中文名字不空。 */
 export const spaced = (name: string): string => `${/^[a-z\d]/i.test(name) ? ' ' : ''}${name}${/[a-z\d]$/i.test(name) ? ' ' : ''}`;
@@ -8,8 +9,10 @@ export interface LookupLink { readonly name: string; readonly href: string; read
 /** 目录里的分组，按这个顺序排。不写就算“这一关”自己的。会话关没有“画布怎么用”，那一组叫“组件”。 */
 export const LOOKUP_GROUPS = ['常见的词', '这一关', '接上模型', '花钱和 token', '画布和组件', '组件'] as const;
 export type LookupGroup = (typeof LOOKUP_GROUPS)[number];
-/** text 是第一段；more 是后面几段；links 排在最后，点了在新标签页打开。 */
-export interface LookupEntry { readonly title: string; readonly text: string; readonly more?: readonly string[]; readonly links?: readonly LookupLink[]; readonly group?: LookupGroup }
+/** text 是第一段；more 是后面几段；links 排在最后，点了在新标签页打开。有 products 的不翻页，点了直接打开“真实产品怎么看？”那个弹窗。 */
+export interface LookupEntry { readonly title: string; readonly text: string; readonly more?: readonly string[]; readonly links?: readonly LookupLink[]; readonly group?: LookupGroup; readonly products?: RealProducts }
+/** 和任务上的“真实产品怎么看？”说的是同一件事的一条：打开同一个弹窗，不另写一份。 */
+export const productsEntry = (title: string, products: RealProducts): LookupEntry => ({ title, text: products.lead, products });
 /** 按 LOOKUP_GROUPS 的顺序分好组，组里照原来的先后；没有条目的组不出现。 */
 export const groupLookup = (entries: readonly LookupEntry[]): readonly { readonly name: LookupGroup; readonly entries: readonly LookupEntry[] }[] =>
   LOOKUP_GROUPS.map(name => ({ name, entries: entries.filter(entry => (entry.group ?? '这一关') === name) })).filter(group => group.entries.length > 0);

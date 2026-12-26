@@ -1,5 +1,7 @@
 // 第九关页面上的文字。写法见学习者用语标准（docs/plans/learner-experience/standards.md）。
 // 员工说的话不在这里，在 src/story/level-09.ts。随手查照抄 docs/plans/browser-only/level-09-spec.md 第八节，要改先改那里。
+import { productsEntry } from '../../canvas/lookup';
+import { realProductsAt } from '../../guide/real-products';
 import type { RoundCopy } from '../page';
 
 export const ROUND_COPY: Record<1 | 2 | 3 | 4 | 5, RoundCopy> = {
@@ -52,7 +54,7 @@ export const GENERAL_HELP = [
 /** 随手查里第九关自己的几条（细案第八节）。 */
 export const LOOKUP = [
   { title: '底稿和恢复底稿是什么', text: '底稿是每个任务开始时程序的样子。恢复底稿就是把她改的都撤掉，换回那个样子，像 git 把改动撤掉。' },
-  { title: '四个档位对应真实产品的哪个设置', text: '权限页的档位表上，每一档后面写着真实编程工具里叫什么。只读是只给看；编辑前询问是改、删都先问；自动编辑是改照常、删先问；完全放行是都不问。' },
+  productsEntry('真实产品怎么管权限', realProductsAt('coding-permissions', 3)!),
   { title: '权限管哪些工具', text: '只管碰程序的五样：看目录、看文件、跑测试、改文件、删文件。读网页、读手册、记东西不归它管。' },
   { title: '为什么不在画布上分三个出口', text: '她一次回复里的几个请求要整批处理，有了结果一起回传给她。分成三个出口，会把一批拆散。真实产品也是这样，权限是包在工具执行外面的一层。' },
   { title: '她写的代码在哪跑，会不会碰到我的 key', text: '测试在另一个来源的沙箱里跑，不能联网，读不到主站存的 key 和进度。' },

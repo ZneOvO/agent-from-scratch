@@ -16,6 +16,7 @@ import type { SessionLevelDefinition } from '../../../../../packages/levels/src/
 import type { SessionContextStatus } from '../../local-backend/context-status';
 import type { SessionControlState } from '../../local-backend/session-control';
 import type { ReactionKey, SceneKey } from '../../story';
+import type { LookupEntry } from '../canvas/lookup';
 import type { Trial } from '../guide/trials';
 import type { SessionGuideNow, SessionPage, SessionRunRef, SessionSight } from './guide';
 import type { ChatRules } from './page/chat-items';
@@ -223,7 +224,7 @@ export interface SessionLevelPage {
   /** 演示里确认卡出来时，“帮我做这一步”替您点哪个。不写是“拒绝”；第十关「修周报的」来问，替您点“只允许这一次”。要看她问的是哪件事再定的，写成一个函数（第九关）。 */
   readonly demoAnswer?: 'deny' | 'once' | ((question: PermissionQuestion) => 'deny' | 'once');
   /** 引导里“随手查”这一关自己的几条。第一关那几条和格式说明不用写。 */
-  readonly lookup?: readonly { readonly title: string; readonly text: string }[];
+  readonly lookup?: readonly LookupEntry[];
   /** 一轮里有好几步的关卡：比框架更具体的下一步。返回 null 就用框架的。没有会话、正在运行时不会问。 */
   nextStep?(progress: SessionProgress): string | null;
   /** 通关奖励的名字。 */
