@@ -54,7 +54,7 @@ import { wiringProblems } from './wiring-problems';
 import type { WiringProblem } from './wiring-problems';
 import { cardOf, foldSession, SESSION_CANVAS_FIELD, sessionRuntime } from '../../editor/session-canvas';
 import type { CanvasSpot, CanvasTransactionHandle } from '../../editor/sharedcanvas';
-import { componentTitle, preservedCanvasFromSession } from '../../editor/sharedcanvas';
+import { componentTitle } from '../../editor/sharedcanvas';
 import { portName } from '../../editor/sharedcanvas/visual-model';
 import { recognised } from '../../../../../packages/levels/src/known-parts';
 import { roundOfSolution } from '../../../../../packages/levels/src/session-level';
