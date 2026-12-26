@@ -796,7 +796,7 @@ function WorkbenchView(p: ViewProps) {
   const levelPassed = Boolean(p.progress?.methodCompleted || p.feedback?.result.judgment.methodCompleted);
   const scenes = useLevelScenes({ ...CANVAS_SCENES[number], vacant: number === 1, ready: !p.tutorialBlocked && !reading && !settings && !p.locked, passed: guided ? guided.progress.finished : levelPassed, replays, storageKey: demo?.active ? 'agent-learning-demo-story-seen' : undefined });
   // 进入有新组件的任务，剧情放完先一个组件一页介绍它（访谈记录意见 5）。看完，新组件在组件箱里闪一下。
-  const intros = useComponentIntros({ due: guided ? introsDue(guided.view) : [], placed: kind => p.draft.graph.nodes.some(node => node.kind === kind), ready: !p.tutorialBlocked && !reading && !settings && !p.locked && !scenes.open, agent: number === 1 && guided?.view.number === 1 && guided.view.at >= 0, ports: kind => teachingIntroPorts(kind, portsShown) });
+  const intros = useComponentIntros({ due: guided ? introsDue(guided.view) : [], quiet: kind => Boolean(guided?.view.task.steps.some(step => step.meet?.includes(kind))), ready: !p.tutorialBlocked && !reading && !settings && !p.locked && !scenes.open, agent: number === 1 && guided?.view.number === 1 && guided.view.at >= 0, ports: kind => teachingIntroPorts(kind, portsShown) });
   // 收成一个模块，弹一次它的介绍。
   const moduleIntros = useModuleIntros({ documentKey: canvasKey, graph: p.draft.graph, groups: sight.groups, ready: !p.tutorialBlocked && !reading && !settings && !p.locked && !scenes.open && !intros.open, ports: module => modulePorts(module, { level: number, round: guided?.view.number ?? 1 }) });
   // 这一关新教的端口，介绍过要接的组件才在画布上露出来（第二关的“消息列表”）。
