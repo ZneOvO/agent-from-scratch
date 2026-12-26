@@ -87,7 +87,7 @@ describe('第十关的页面', () => {
     expect(levelTenPage.canvas!.shelf(1)).toEqual({}); expect(levelTenPage.canvas!.tools!.map(offer => [offer.id, offer.how, offer.from])).toEqual([['delegate', 'add', 1]]);
     expect(Object.keys(levelTenPage.views!)).toEqual(['books', 'replay']);
     expect(levelTenPage.lookup).toHaveLength(12);
-    expect(levelTenPage.lookup!.find(item => item.title === '什么时候不用派？')!.text).toBe('帮手自己也要叫模型、也花 token；它没写进结果的，您和她都看不到。一两步就能做完的，她自己做更快。要翻一大堆、最后只要几句的，才值得派。');
+    expect(levelTenPage.lookup!.find(item => item.title === '什么时候不用派？')!.text).toBe('帮手自己也要叫模型、也花 token；它没写进结果的，她看不到，您点帮手的名字能看。一两步就能做完的，她自己做更快。要翻一大堆、最后只要几句的，才值得派。');
     // 任务 1 的“对照”自己一个窗口，别的任务还用原来的。
     expect(levelTenGuide.tasks.map(task => task.compare?.window ?? null)).toEqual([null, 'hands', null, null, null, null]); expect(levelTenPage.compareWindows!.hands).toBe(HandsCompareDialog);
     expect(levelTenPage.rewards).toEqual(['帮手：委托与并行']);
