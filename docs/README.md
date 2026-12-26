@@ -52,6 +52,7 @@
 | [第六关的页面](plans/learner-experience/level-06-canvas-spec.md) | 已实现（2026-12-24，还没用真实模型跑过，画面没看过），任务书里的细案乙：引导新旧对照、四样组件的介绍、卡住了给多少、十六种接错的真的会怎样和怎么说、双击打开什么、“整理”以后怎么摆；有十一张真页面的样图 |
 | [第六到第十一关的任务书](plans/learner-experience/later-levels-tasks.md) | 给云端动手的人：可以开工了，从第 1 步连着做到第 6 步，每一步看哪份细案，共同约定（2026-12-24） |
 | [模块的任务书](plans/learner-experience/modules-tasks.md) | 给云端动手的人：做同一件事的几样组件收成一个模块，双击进到里面，分四批做；引导怎么带着收、怎么带着进，各关的步骤写什么 |
+| [第七轮走查：定下来要改的](plans/learner-experience/walk-7-fixes.md) | 给动手的人：第一到第十关走查出来的 29 条，每条现在怎样、改成什么、在哪个文件，分给五个会话做 |
 | [会话页怎么重排](plans/learner-experience/session-page-spec.md) | 做完了（2026-12-24），任务书里的细案甲：第五到第十一关共用的会话页分成几栏、每种东西长什么样、右边放什么、跑着的时候、对照、“看完了”才打勾；有十五张真页面的样图 |
 | [员工形象提示词](plans/learner-experience/character-art-prompts.md) | 四个员工的标准图、动作和切图规格，生成图片时用 |
 | [视觉与交互规范](plans/ui-refresh-b/visual-spec.md) | 颜色、字号、间距、组件和布局的现行规则，数值以 `apps/web/src/styles/tokens.css` 为准 |
