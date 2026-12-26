@@ -138,7 +138,7 @@ export function PermissionsPanel({ placement, files, locked, onChange, onPreview
         <span>{line.label}：必须是{line.expect}</span>
         {checkup && <span className="permission-checkup-result">{line.passed ? `过了（${line.text}）` : `没过：${line.problem}`}</span>}
       </li>)}</ul>
-      <div className="actions"><button type="button" onClick={runCheckup}>一键全试</button>{checkup && <span className="permission-note">{checkup.every(line => line.passed) ? '四件都过了。' : `${checkup.filter(line => !line.passed).length} 件没过。`}</span>}</div>
+      <div className="actions"><button type="button" onClick={runCheckup}>一键全试</button>{checkup && <span className="permission-note">{checkup.every(line => line.passed) ? `${checkup.length} 件都过了。` : `${checkup.filter(line => !line.passed).length} 件没过。`}</span>}</div>
     </section>
   </div>;
 }
