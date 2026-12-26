@@ -1,5 +1,5 @@
 // 第十一关毕业作品卡：照毕业时的方案自动画，学习者不用排版。细案第十三节。
-// 只用来展示，方案不能从图片里读回来。不写 key、服务地址、小本子的内容、站长说的话：这里只收得到名字和数，收不到这些。
+// 只用来展示，方案不能从图片里读回来。不写 key、服务地址、记忆的内容、站长说的话：这里只收得到名字和数，收不到这些。
 // 画成 SVG 字符串；“存成图片”在浏览器里把 SVG 画到 canvas 上存成 PNG，下载到本机，不上传，不加新依赖。
 import { PERMISSION_MODE_INFO, PERMISSION_PORT } from '@agent-learning/contracts';
 import type { DraftSolution, SolutionSpec } from '@agent-learning/contracts';
@@ -15,7 +15,7 @@ export interface WorkCardFacts {
   diagram: { nodes: { id: string; name: string }[]; edges: { from: string; to: string }[] };
   tools: string[];
   helpers: { name: string; keys: string[] }[];
-  /** 门禁：档位和规则条数。没接是 null。 */
+  /** 权限：档位和规则条数。没接是 null。 */
   gate: { mode: string; rules: number } | null;
   notebook: boolean;
   /** 十一关，按顺序；passedAt 是通关那天（YYYY-MM-DD），没通关是 null。 */
@@ -49,7 +49,7 @@ function orderedNodes(solution: Solution, order: readonly string[]) {
 export function workCardFacts(input: { solution: Solution; order?: readonly string[]; levels: readonly { title: string; passedAt: string | null }[]; delivery: readonly CardDelivery[]; connection: CardConnection | null }): WorkCardFacts {
   const { solution } = input, flow = flowOf(solution), placement = rosterPlacement(solution);
   const helpers = delegateToolEnabled(solution as SolutionSpec) ? placement.roster.helpers.map(card => ({ name: card.name, keys: card.keys.map(toolLabel) })) : [];
-  // 门禁接没接照连线看：Tool Use 2.1.0 和第十关的 2.2.0 都收“权限”。
+  // 权限接没接照连线看：Tool Use 2.1.0 和第十关的 2.2.0 都收“权限”。
   const gate = permissionPlacement(solution), gateWired = gate.nodeId !== null && !gate.invalid && flow.nodes.some(node => node.kind === 'tools.execute' && node.inputs[PERMISSION_PORT]?.kind === 'output' && (node.inputs[PERMISSION_PORT] as { nodeId: string }).nodeId === gate.nodeId);
   const settings = gateWired ? gate.settings : null;
   const memory = flow.nodes.filter(node => node.kind === 'memory.notes').map(node => node.id);
@@ -92,7 +92,7 @@ function diagramSvg(diagram: WorkCardFacts['diagram']): string {
   return [...lines, ...boxes].join('');
 }
 
-/** 右边一栏：工具、帮手、门禁、小本子。 */
+/** 右边一栏：工具、帮手、权限、记忆。 */
 function sideSvg(facts: WorkCardFacts): string {
   const x = 604, out: string[] = [];
   let y = 112;
@@ -102,9 +102,9 @@ function sideSvg(facts: WorkCardFacts): string {
   if (facts.tools.length) for (let index = 0; index < facts.tools.length; index += 3) line(facts.tools.slice(index, index + 3).join('、')); else line('没有', 'class="muted"');
   y += 8; heading('帮手');
   if (facts.helpers.length) facts.helpers.forEach(helper => line(`「${helper.name}」${helper.keys.length ? helper.keys.join('、') : '没有钥匙'}`)); else line('没有', 'class="muted"');
-  y += 8; heading('门禁');
+  y += 8; heading('权限');
   line(facts.gate ? `${facts.gate.mode} · ${facts.gate.rules} 条规则` : '没接', facts.gate ? '' : 'class="muted"');
-  y += 8; heading('小本子');
+  y += 8; heading('记忆');
   line(facts.notebook ? '接了' : '没接', facts.notebook ? '' : 'class="muted"');
   return out.join('');
 }

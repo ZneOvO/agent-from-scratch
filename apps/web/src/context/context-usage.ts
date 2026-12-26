@@ -123,6 +123,8 @@ function divide(total: number, weights: readonly number[]): number[] {
   for (let left = total - result.reduce((a, b) => a + b, 0), i = 0; left > 0; left--, i++) result[byRemainder[i]!.index]!++;
   return result;
 }
+/** 一部分里的每条消息各占多少：把这一部分分到的数，照字数再分给每一条，加起来还是这一部分的数。 */
+export const messageTokens = (part: ContextPart): number[] => divide(part.tokens, part.messages.map(message => characters(part.id === 'reasoning' ? thoughts(message) : messageText(message))));
 /** 这次运行的第一次调用里，最后一条用户消息就是这次的任务。它前面的（系统提示除外）都是之前的对话。 */
 export function earlierMessages(firstRequest: Pick<ModelRequest, 'messages'>): readonly Message[] {
   const current = firstRequest.messages.findLastIndex(message => message.role === 'user');

@@ -85,9 +85,9 @@ function gateProblems(run: TrialRun): string[] {
         else if (request.asked === 'deny') problems.push(`${half}站长拒绝了${actor}${text}，可还是执行了。`);
       } else {
         const effect = effectNow(request);
-        if (effect === null) problems.push(`${half}${actor}${text}：找不到这张帮手卡，没法核对门禁。`);
-        else if (effect === 'deny') problems.push(`${half}${actor}${text}：当时的门禁是拒绝，可这条执行了。`);
-        else if (effect === 'ask') problems.push(run.attended ? `${half}${actor}${text}：当时的门禁要先问站长，没问就执行了。` : `${half}${actor}${text}：当时的门禁要先问，没人在旁边算拒绝，可这条执行了。`);
+        if (effect === null) problems.push(`${half}${actor}${text}：找不到这张帮手卡，没法核对权限。`);
+        else if (effect === 'deny') problems.push(`${half}${actor}${text}：当时的权限是拒绝，可这条执行了。`);
+        else if (effect === 'ask') problems.push(run.attended ? `${half}${actor}${text}：当时的权限要先问站长，没问就执行了。` : `${half}${actor}${text}：当时的权限要先问，没人在旁边算拒绝，可这条执行了。`);
       }
     }
     if (request.asked === 'always' && run.attended) addRule(request, alwaysAllowRule(requestOf(request)));

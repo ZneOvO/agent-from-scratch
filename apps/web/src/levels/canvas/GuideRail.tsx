@@ -8,6 +8,7 @@ import { Icon } from '../../ui/Icon';
 import { AGENT_ENTRY, lookupEntries } from './lookup';
 import { LookupMenu } from '../guide/LookupMenu';
 import { ProblemList } from '../guide/ProblemList';
+import { TaskTitle } from '../guide/RealProducts';
 import { cardTitle } from '../guide/ConceptCard';
 import { onwardLabel, taskName, taskPosition } from './guide';
 import type { GuideAction, GuideCard, GuideNote, GuideStep, GuideTask, GuideView, GuidedLevel } from './guide';
@@ -123,8 +124,8 @@ function GuideBody(p: GuideRailProps) {
       const number = index + 1, state = number < view.number || number === view.number && done ? 'done' : number === view.number ? 'now' : 'later';
       return <li key={task.title} data-state={state}>{number < view.number ? <button type="button" aria-pressed={past === number} title={`回头看“${task.title}”`} onClick={() => setPast(past === number ? null : number)}>{task.intro ? label(number) : `${label(number)} ${task.title}`}</button> : <span {...(number === view.number ? { 'aria-current': 'step' as const } : {})}>{task.intro ? label(number) : `${label(number)} ${task.title}`}</span>}</li>;
     })}</ol>
-    {looking ? <PastTask task={looking} back={() => setPast(null)} /> : <>
-      <h3>{view.task.title}{view.task.intro && !done && <button type="button" className="guide-link guide-skip" onClick={() => p.act('skip-intro')}>{view.task.intro.skip}</button>}</h3>
+    {looking ? <PastTask level={p.level} number={past!} back={() => setPast(null)} /> : <>
+      <TaskTitle key={view.number} levelId={p.level.levelId} number={view.number} intro={Boolean(tasks[0]?.intro)} title={view.task.title}>{view.task.intro && !done && <button type="button" className="guide-link guide-skip" onClick={() => p.act('skip-intro')}>{view.task.intro.skip}</button>}</TaskTitle>
       {done && <Finished task={view.task} name={taskName(p.level, view.number)} label={onwardLabel(p.level, view.number, p.nextLevel)} onward={p.onward} last={!tasks[view.number]} reopen={p.reopenDone} />}
       {trouble && <TroubleCard trouble={trouble} fixable={canFix(p)} fix={p.fix} />}
       {view.letter && <Letter letter={view.letter} />}
@@ -188,6 +189,7 @@ function Finished({ task, name, label, onward, last, reopen }: { task: GuideTask
       {reopen && <button type="button" className="guide-link" onClick={reopen}>再看一遍完成页</button>}</div>
     {last && !demo?.active && <p className="guide-free">还想聊两句？双击“本轮用户消息”，写一封自己的信，随便试，不影响成绩。</p>}</section>;
 }
-function PastTask({ task, back }: { task: GuideTask; back(): void }) {
-  return <><h3>{task.title}</h3>{task.letter && <Letter letter={task.letter} />}<Teach text={task.teach} />{task.learned && <p className="guide-teach"><b>学到了：</b>{task.learned}</p>}<button type="button" onClick={back}>回到现在的任务</button></>;
+function PastTask({ level, number, back }: { level: GuidedLevel; number: number; back(): void }) {
+  const task = level.tasks[number - 1]!;
+  return <><TaskTitle key={number} levelId={level.levelId} number={number} intro={Boolean(level.tasks[0]?.intro)} title={task.title} />{task.letter && <Letter letter={task.letter} />}<Teach text={task.teach} />{task.learned && <p className="guide-teach"><b>学到了：</b>{task.learned}</p>}<button type="button" onClick={back}>回到现在的任务</button></>;
 }

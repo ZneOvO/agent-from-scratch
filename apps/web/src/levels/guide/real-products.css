@@ -1,0 +1,26 @@
+@import '../../styles/tokens.css';
+
+/* “真实产品怎么看？”（RealProducts.tsx）。样图：docs/plans/learner-experience/prototypes/real-products-button.webp、real-products-window.webp。 */
+/* 任务标题一行：左边标题，右边按钮。标题长了自己换行，按钮不缩。 */
+.guide-title { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 6px; }
+.guide-title > h3 { flex:1; min-width:0; margin:0; }
+.real-products-open { flex:none; height:32px; padding:0 14px; border-color:color-mix(in srgb,var(--accent) 28%,var(--bg-surface)); background:color-mix(in srgb,var(--accent-soft) 55%,var(--bg-surface)); color:var(--accent); font-size:13px; font-weight:600; line-height:1; white-space:nowrap; }
+.real-products-open:hover { border-color:var(--accent); background:var(--accent-soft); }
+
+/* 弹窗挂在引导里面，引导给段落、标题定的字号和边距这里都要重新定。 */
+.real-products.center-dialog { width:min(900px,calc(100vw - 32px)); }
+.real-products.ui-dialog > header { padding:16px 24px; }
+.real-products.ui-dialog > header h2 { font-size:18px; }
+.real-products > .center-dialog-body { padding:18px 24px 20px; }
+.real-products .real-products-lead { margin:0 0 16px; font-size:16px; line-height:1.6; }
+.real-products .real-products-list { display:grid; gap:12px; margin:0; padding:0; list-style:none; }
+.real-products .real-products-list > li { padding:14px 18px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); }
+.real-products .real-products-list header { display:flex; align-items:baseline; justify-content:space-between; gap:16px; margin-bottom:4px; }
+.real-products .real-products-list h3 { margin:0; font-size:16px; font-weight:600; line-height:1.5; letter-spacing:0; }
+.real-products .real-products-list a { flex:none; color:var(--accent); font-size:14px; font-weight:600; text-decoration:none; }
+.real-products .real-products-list a:hover { text-decoration:underline; }
+.real-products .real-products-list a > span { margin-left:6px; }
+.real-products .real-products-list p { margin:0; color:var(--ink); font-size:15px; line-height:1.7; }
+.real-products .real-products-list blockquote { margin:10px 0 0; padding:4px 0 4px 20px; border:0; border-left:3px solid color-mix(in srgb,var(--accent) 28%,var(--bg-surface)); background:none; color:var(--ink-muted); font-size:14px; font-style:normal; line-height:1.6; }
+.real-products .real-products-list .real-products-section { margin-top:8px; color:var(--ink-muted); font-size:13px; line-height:1.6; }
+.real-products .real-products-checked { margin:16px 0 0; color:var(--ink-muted); font-size:13px; line-height:1.6; }

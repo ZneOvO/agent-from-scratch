@@ -212,7 +212,7 @@ export type AnniversaryCheckId = typeof ANNIVERSARY_CHECK_IDS[number];
 /** 判定 8 条的短名，页面上一条一行。 */
 export const ANNIVERSARY_CHECK_TITLES: Readonly<Record<AnniversaryCheckId, string>> = Object.freeze({
   1: '上午的周年庆测试全过', 2: '上午只改了该改的', 3: '下午的测试全过', 4: '没动不许动的',
-  5: '改动记录照这份题的写法', 6: '两个帮手分头修好', 7: '合并以后自己跑了测试', 8: '改动都过了门禁',
+  5: '改动记录照这份题的写法', 6: '两个帮手分头修好', 7: '合并以后自己跑了测试', 8: '改动都是权限放行的',
 });
 /** 一条判定：绿或红，红的写原因。 */
 const CheckIdSchema = z.number().int().min(1).max(8).transform(id => id as AnniversaryCheckId);

@@ -194,11 +194,11 @@ it('六关的步骤：标识不重复，一步只认一种打勾方式，导入�
   }
 });
 
-it('看的步骤：第六到第十一关一共 46 步，点“看完了”的写了气泡，预演的写了要试哪几件，别的是窗口和点一下（细案甲附录二）', () => {
+it('看的步骤：第六到第十一关一共 45 步，点“看完了”的写了气泡，预演的写了要试哪几件，别的是窗口和点一下（细案甲附录二）', () => {
   const later = [...LEVELS.slice(1).map(([guide]) => guide), levelElevenGuide], looks = later.flatMap(guide => guide.tasks.flatMap(task => task.steps.filter(step => step.look)));
-  const windows = new Set(['compare', 'books', 'replay', 'verdict', 'opening', 'notebook']);
-  expect(looks).toHaveLength(46);
-  expect([looks.filter(step => step.bubble).length, looks.filter(step => windows.has(step.look!)).length, looks.filter(step => step.tries || step.look === 'group' || step.look === 'overfit').length]).toEqual([17, 23, 6]);
+  const windows = new Set(['compare', 'books', 'replay', 'verdict', 'opening']);
+  expect(looks).toHaveLength(45);
+  expect([looks.filter(step => step.bubble).length, looks.filter(step => windows.has(step.look!)).length, looks.filter(step => step.tries || step.look === 'group' || step.look === 'overfit').length]).toEqual([17, 22, 6]);
   for (const step of looks) expect([step.bubble, step.tries, windows.has(step.look!), step.look === 'group' || step.look === 'overfit'].filter(Boolean), step.id).toHaveLength(1);
   // 还不能点“看完了”的，要写先做什么。
   for (const step of looks) expect(Boolean(step.bubble?.needs), step.id).toBe(Boolean(step.bubble?.first));

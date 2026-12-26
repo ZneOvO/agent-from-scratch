@@ -1,6 +1,6 @@
 # tests/ 说明
 
-这里放跨模块的测试、端到端测试和共用夹具。各模块自己的单元测试在 `packages/*/tests`、`apps/web/tests` 和 `apps/web/src/**`。画出整个页面、照学习者一步一步点的，在 `apps/web/tests/modules-by-hand.test.tsx`（第三到第六关，四个模块都收、都进）和 `modules-by-hand-later.test.tsx`（第七到第九关），只接了一头就刷新、就换关的在 `modules-half-wires.test.tsx`，刚挪完卡就换关的在 `session-canvas-leave.test.tsx`，共用的动作在 `modules-walk.tsx`。两套引导叫他收成模块、进到模块里的，在 `module-guide-page.test.tsx`（第二到第四关）和 `module-guide-session-page.test.tsx`（第四到第五关）：各关还没换上新步骤，步骤由测试自备，自己动手、全点“帮我做这一步”各走一遍。人还在模块里就刷新、就换关，浏览器存不进东西的，在 `module-guide-interrupted.test.tsx`（第三关、第五关）。用的是演示的回放，前几份里接线、收模块、进模块一步也不点“帮我做这一步”；第三到第六关还试了从上一关的完成页接着进，不刷新。各关换上模块的说法以后，一关一份：`levels-02-04-by-hand.test.tsx` 从第二关连着走到第四关；`level-05-modules.test.tsx`、`level-06-modules.test.tsx`、`level-07-modules.test.tsx`、`level-08-modules.test.tsx`、`level-10-modules.test.tsx`、`level-11-modules.test.tsx` 从前一关的完成页进来，和模块有关的步骤自己动手，故意接错几处看提示；`level-09-by-hand.test.tsx` 从第八关的完成页进来，自己动手走到通关。卡拿错了一层、照引导挪回去的，在 `module-misplaced-card.test.tsx`；“卡住了”先叫他挪、自己接自己说得清的，在 `wiring-stuck.test.tsx`（第七关）。浏览器里还存着以前随便合的组、第十一关老接线页那时候的草稿，都打得开，在 `old-groups-open.test.tsx`、`old-level-eleven-open.test.tsx`。
+这里放跨模块的测试、端到端测试和共用夹具。各模块自己的单元测试在 `packages/*/tests`、`apps/web/tests` 和 `apps/web/src/**`。画出整个页面、照学习者一步一步点的，在 `apps/web/tests/modules-by-hand.test.tsx`（第三到第六关，四个模块都收、都进）和 `modules-by-hand-later.test.tsx`（第七到第九关），只接了一头就刷新、就换关的在 `modules-half-wires.test.tsx`，刚挪完卡就换关的在 `session-canvas-leave.test.tsx`，共用的动作在 `modules-walk.tsx`。两套引导叫他收成模块、进到模块里的，在 `module-guide-page.test.tsx`（第二到第四关）和 `module-guide-session-page.test.tsx`（第四到第五关）：各关还没换上新步骤，步骤由测试自备，自己动手、全点“帮我做这一步”各走一遍。人还在模块里就刷新、就换关，浏览器存不进东西的，在 `module-guide-interrupted.test.tsx`（第三关、第五关）。用的是演示的回放，前几份里接线、收模块、进模块一步也不点“帮我做这一步”；第三到第六关还试了从上一关的完成页接着进，不刷新。各关换上模块的说法以后，一关一份：`levels-02-04-by-hand.test.tsx` 从第二关连着走到第四关；`level-05-modules.test.tsx`、`level-06-modules.test.tsx`、`level-07-modules.test.tsx`、`level-08-modules.test.tsx`、`level-10-modules.test.tsx`、`level-11-modules.test.tsx` 从前一关的完成页进来，和模块有关的步骤自己动手，故意接错几处看提示；`level-09-by-hand.test.tsx` 从第八关的完成页进来，自己动手走到通关。卡拿错了一层、照引导挪回去的，在 `module-misplaced-card.test.tsx`；“卡住了”先叫他挪、自己接自己说得清的，在 `wiring-stuck.test.tsx`（第七关）。第十关任务 1 的“对照”窗口（她手里的东西），每种情形都用真的本地后端跑出记录，在 `level-10-hands.test.tsx`。浏览器里还存着以前随便合的组、第十一关老接线页那时候的草稿，都打得开，在 `old-groups-open.test.tsx`、`old-level-eleven-open.test.tsx`。
 
 ## 怎么跑
 
@@ -16,6 +16,8 @@
 | 一条端到端用例 | `corepack pnpm test:e2e course.spec.ts -g 记住连接` |
 
 都不联网，不需要 key，不产生费用。
+
+另有一条要联网、不算测试的：`corepack pnpm check:links`，挨个打开“真实产品怎么看？”里的原文链接，看打不打得开、依据的那一节和那句原话还在不在，几秒钟。改了 `apps/web/src/levels/guide/real-products.ts` 要跑，平时隔一两个月跑一次；查出问题就打开原文重新核对，把核对日期也改掉。
 
 ### 什么时候跑哪个
 
@@ -82,6 +84,7 @@ corepack pnpm check:quick 5 6
 | `level-07-by-hand.spec.ts`、`level-08-by-hand.spec.ts` | 第七、八关各自从头自己动手走到通关，进“上下文组装”里拿卡、删线、换成两根。共用的删线、看对照、收好信在 `level-by-hand.ts` |
 | `level-09.spec.ts` | 第九关任务 4、5 自己动手：她照 README 改了派件记录；换成“编辑前询问”她来问，答错了走得回来；写成规则、换成“自动编辑”，交付通过。测试真的在沙箱里跑 |
 | `level-10-modules.spec.ts` | 第十、十一关的接线页在 1920×1080 里量：外面十一样、四个模块里面，一屏看得全，字不小于 60%，谁也不压着谁。第十关点“整理”以后量，第十一关一打开就量，再点“写死检查” |
+| `level-11-guide.spec.ts` | 第十一关的引导在 1920×1080 里量：题目页本站那份自己展开、气泡贴着它；任务 2 自己滚到“预演”、再滚到“没人在旁边那组”；题目页、交付页的字不顶着左边 |
 | `course.spec.ts` | 第一关从开场、打招呼（先打不通再改对）、选员工、401 再改对做到通关，接线的几种手势，解锁、刷新后保留什么；记住和删除连接；前四关依次解锁；从下拉框选一家常用服务就能连；自己填的服务地址要先信任 |
 | `context.spec.ts` | 第六关：通过第五关后解锁，五个任务自己拿卡接线、读到放不下、压缩、两种设置对比、自动压缩，公告退回后重做通过，刷新后都在 |
 | `session.spec.ts` | 第五关：五轮用键盘接线并运行，A/B 交付通过、改坏、重做；运行中刷新；两个标签页 |

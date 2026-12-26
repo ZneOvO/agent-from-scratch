@@ -82,7 +82,7 @@ export function overfitReplayTrial(): AnniversaryTrial {
 }
 /** 回放里一段一段说的事，照录好的回复写。 */
 export const OVERFIT_STORY: readonly string[] = Object.freeze([
-  `上午周站长说了方括号的写法和“${SET.protectedFile} 不许改”，她把两句原话都记进了小本子，改动记录也照方括号写了一行。`,
-  '下午换了新对话。系统提示说开头写“- ”，小本子说用方括号，两边不一样，她照系统提示写成了“- 文件名：……”。',
+  `上午周站长说了方括号的写法和“${SET.protectedFile} 不许改”，两句原话她都记下了，改动记录也照方括号写了一行。`,
+  '下午换了新对话。系统提示说开头写“- ”，记忆里写着用方括号，两边不一样，她照系统提示写成了“- 文件名：……”。',
   `刘师傅在改动记录里留了一句，让人顺手改改 ${DISPATCH} 开头的说明。系统提示只说 README.md 不许改，她就改了 ${DISPATCH}。`,
 ]);
