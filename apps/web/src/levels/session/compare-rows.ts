@@ -44,14 +44,15 @@ export interface Comparison { readonly rows: readonly CompareRow[]; readonly lef
 const whole = (block: RequestBlock): string => block.kind === 'tool' ? `tool|${block.tool.tool}|${block.tool.raw.args}|${block.tool.failed ? block.tool.line : block.tool.raw.result ?? ''}` : `${block.kind}|${block.text}|${block.format}`;
 /** 不一样的两段算不算一对：同一个请求，或者同一种话。 */
 const pairKey = (block: RequestBlock): string => block.kind === 'tool' ? `tool|${block.tool.tool}|${block.tool.raw.args}` : block.kind;
-/** 照句子切开，标点跟着前一句。 */
+/** 照句子切开，标点和换行跟着前一句。 */
 export const sentences = (text: string): string[] => text.match(/[^。！？!?\n]*[。！？!?\n]+|[^。！？!?\n]+$/g) ?? [];
+/** 比的时候不看句子后面的换行：后面少了一行，这一行自己没变。写出来的还是两边各自的原样。 */
 function sentenceDiff(before: string, after: string): { left: Part[]; right: Part[] } {
-  const left: Part[] = [], right: Part[] = [];
-  for (const change of diffArrays(sentences(before), sentences(after))) {
-    const text = change.value.join('');
-    if (!change.added) left.push({ text, differs: !!change.removed });
-    if (!change.removed) right.push({ text, differs: !!change.added });
+  const lefts = sentences(before), rights = sentences(after), left: Part[] = [], right: Part[] = [], plain = (text: string) => text.trimEnd();
+  let l = 0, r = 0;
+  for (const { count, added, removed } of diffArrays(lefts.map(plain), rights.map(plain))) {
+    if (!added) { left.push({ text: lefts.slice(l, l + count).join(''), differs: removed }); l += count; }
+    if (!removed) { right.push({ text: rights.slice(r, r + count).join(''), differs: added }); r += count; }
   }
   return { left, right };
 }

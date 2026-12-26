@@ -106,7 +106,7 @@ export const levelTenGuide: SessionGuidedLevel = {
     },
     {
       title: '招一个帮手', stamp: '招到帮手', round: 1, opens: [], page: 'helpers',
-      compare: { before: '导入那次', after: '这次', missing: '导入时没试', runs: now => ({ before: trialRun(now, ALONE), after: lastRun(now, hired) }) },
+      compare: { before: '导入那次', after: '这次', trial: ALONE, missing: '导入时没试', runs: now => ({ before: trialRun(now, ALONE), after: lastRun(now, hired) }) },
       teach: '帮手就是子代理，也叫子 Agent：另一个员工，有自己的工牌、自己的工具、自己的上下文。\n她把一件活写成派活单交出去：读哪本，要什么结果。帮手自己读、自己想，读完只交回几句话。她的上下文里，只多这几句。\n帮手看不到您和她说过的话，派活单上没写的它就不知道。\n要配两处：“帮手”页写一张帮手卡，“工具定义”里加上“派发子代理”。',
       learned: '子 Agent 有自己的上下文。她交出一件活，帮手自己干完，只交回结果。',
       steps: [
@@ -140,7 +140,7 @@ export const levelTenGuide: SessionGuidedLevel = {
     },
     {
       title: '有人没办成', stamp: '照实交差', round: 3, opens: [], page: 'helpers',
-      compare: { before: '第 2 步那次', after: '这次', runs: now => ({ before: trialRun(now, SHORT), after: allDoneRun(now) }) },
+      compare: { before: '第 2 步那次', after: '这次', trial: SHORT, runs: now => ({ before: trialRun(now, SHORT), after: allDoneRun(now) }) },
       teach: '一次运行里一共能叫几次模型是有数的。她叫的、每个帮手叫的、重派以后叫的，都从这一个数里扣，会话页右边那根条分颜色标着。\n每张帮手卡上还写着最多叫它几次，用完它就停，交回“没办成”和原因。这句话由平台照记录写，帮手编不出一句“读完了”。\n先故意让帮手不够用，看看会怎样。',
       seenNow: now => { const run = found(now, trialRun(now, SHORT)); return run ? shortTrialSeen(run.archive, run.report) : null; },
       learned: '帮手没办成，平台照实交回原因。每个帮手有自己的上限，用不光大家的次数。停下她，帮手一起停。',

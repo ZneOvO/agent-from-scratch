@@ -3,6 +3,7 @@ import type { Reaction, Scene } from './lines';
 
 export const levelSevenReactions = {
   'level-07/start': { text: '来了，我先看看目录上有哪几本。', state: 'work' },
+  'level-07/no-list': { text: '来了。手边没有手册，我照自己的写法来。', state: 'work' },
   'level-07/list-only': { text: '目录上有两本。里面写了什么，我还没翻。', state: 'talk' },
   'level-07/asking': { text: '这件事得照手册办。麻烦您把那本念给我。', state: 'work' },
   'level-07/body-read': { text: '听到了，我照着手册上的步骤来。', state: 'work' },

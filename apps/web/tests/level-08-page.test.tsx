@@ -50,6 +50,9 @@ describe('第八关的页面', () => {
     await run(1, MEMORY_INPUTS.habits, '交代习惯'); expect(nextStep(progress(page, 1))).toMatch(/新建一个会话/);
     await run(1, MEMORY_INPUTS.glove, '王大爷的手套'); expect(nextStep(progress(page, 1))).toMatch(/看下面的表/);
     expect(reaction(progress(page, 1))).toBe('level-08/no-notes');
+    // “长期记忆”还没接上，不说小本子。
+    const started = (round: number) => { const now = progress(page, round); return reaction({ ...now, state: { ...now.state, run: { ...now.state.run!, status: 'running' } } }); };
+    expect([started(1), started(2)]).toEqual(['level-08/no-book', 'level-08/no-book']); expect(started(3)).not.toBe('level-08/no-book');
     render(<MemoryComparison round={1} archives={page.control.getSnapshot().archives} sessionLabel={() => null} />);
     const table = within(screen.getByRole('table', { name: '两个对话的对照' }));
     expect(table.getByRole('row', { name: /发给模型的消息里有没有站长的习惯/ }).textContent).toContain('没有');

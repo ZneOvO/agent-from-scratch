@@ -226,7 +226,9 @@ async function helpThrough(page: Page, stop?: string) {
     same = said === last ? same + 1 : 0; last = said; expect(same, `点了“帮我做这一步”，这一步没做完：${said}`).toBeLessThan(4);
     await helper.click();
     let still = 0; await expect.poll(async () => { if (await moved() || await view.isVisible()) return true; still = await ready.count() > 0 ? still + 1 : 0; return still >= 8; }, { message: `点了“帮我做这一步”，一直没有反应：${said}`, timeout: 120_000, intervals: [100] }).toBe(true);
-    if (await view.isVisible()) { const title = (await view.locator('h2').textContent())!; await view.getByRole('button', { name: '关闭' }).click(); await expect(page.getByRole('dialog', { name: title, exact: true })).toHaveCount(0); }
+    // “用这份”那一步，窗口用完自己关：来不及点“关闭”不算错。
+    const title = await view.isVisible() ? await view.locator('h2').textContent({ timeout: 2_000 }).catch(() => null) : null;
+    if (title) { await view.getByRole('button', { name: '关闭' }).click({ timeout: 2_000 }).catch(() => undefined); await expect(page.getByRole('dialog', { name: title, exact: true })).toHaveCount(0); }
   }
   throw new Error('一个任务点了 60 次“帮我做这一步”还没做完');
 }

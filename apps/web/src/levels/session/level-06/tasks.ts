@@ -16,6 +16,7 @@ import type { SessionGuidedLevel, SessionGuideNow } from '../guide';
 import { lastRun, moduleSight, moduleStep, practisedIn, wiredWell } from '../guide';
 import { runSteps } from '../run-steps';
 import type { RunCallStep } from '../run-steps';
+import { wiringGap } from '../wiring-help';
 import { carriedRepairs, mend, wire } from '../wiring-steps';
 import { triedRecord } from '../trial-columns';
 import { compactedAt, pieceIndexes, pieceOf } from './record';
@@ -69,6 +70,11 @@ const knowsNext = (archive: SessionArchive, round: number) => { const next = nex
 /** 叫人双击“检查用量”的话：收在模块里的，先说在哪。拿在外面接也行，那时照原样说。 */
 const checkInside = (now: SessionGuideNow) => { const check = now.solution?.agents[0]!.flow.nodes.find(node => node.kind === 'context.check'); return !!check && !!keptModule(moduleSight(now).groups, 'compaction')?.nodeIds.includes(check.id); };
 const reachCheck = (now: SessionGuideNow, text: string) => checkInside(now) ? text.replace('双击“检查用量”', '到“上下文压缩”里双击“检查用量”') : text;
+/** “先看一眼用量”那一步：里面都接好了，只差外面那几根。 */
+function onlyOutside(now: SessionGuideNow): boolean {
+  if (!now.solution || wiredWell(now, 'check')) return false;
+  const layers = wiringGap(now.solution, 'check', undefined, moduleSight(now).groups)?.layers; return !!layers && layers.outside && !layers.inside.length;
+}
 const LOW = '一直没有自动压缩？看右边离阈值还差多少。差一点，就双击“检查用量”调低一些。', TIGHT = '这一步读进来的比留的余地还多，所以看过了还是放不下。双击“检查用量”调低，再用示例文字接着读。', IDLE = '用量一直没到阈值，所以没压缩。双击“检查用量”调低一些，再用示例文字读一遍。';
 /** 演示里“帮我做这一步”：在选中的会话上，用“示例文字”那封跑一次。 */
 const RUN = { does: 'run' } as const;
@@ -107,8 +113,8 @@ export const levelSixGuide: SessionGuidedLevel = {
         // 外面一根线都不用接：单独点“压缩”就能用。画布上有两张 LLM Call，说清收哪一张。
         { id: 'collect', text: '把这一串收成一个模块', hint: '划分、写摘要、换上去，是同一件事。它叫“上下文压缩”。', trouble: '要收三张：划分历史、写摘要的那张 LLM Call、应用摘要。叫她的那张 LLM Call 留在外面。', ...moduleStep({ does: 'collect', module: 'compaction' }) },
         { id: 'compact', text: '点“压缩”，看前后差多少', hint: '', go: 'sessions', help: { does: 'compact' }, trouble: '点了说没接好？到“接线”，标着“需检查”的卡双击看是哪里不对。', done: now => compactions(here(now), 'manual').length > 0,
-          // 摘要里有没有下一份的地址：照记录写。十三份都读完了就不用说。
-          saidNow: now => { const archive = here(now), record = compactions(archive, 'manual').at(-1), next = archive && unreadPieces(archive)[0]; if (!archive || !record || !next) return null; return record.summary.includes(next.url) ? `她读到第 ${next.index - 1} 份，摘要里留着下一份的地址。` : knowsNext(archive, 2) ? '摘要里没写下一份的地址，好在最后读的那一份原文还留着。' : '摘要里没写下一份的地址，留下的内容里也没有。接着读的时候，示例文字会替您补上。'; } },
+          // 摘要里有没有该接着读的那一份的地址：照记录写，说清是第几份。旧的只到前一份，摘要里写着的常常是最后读的那一份。十三份都读完了就不用说。
+          saidNow: now => { const archive = here(now), record = compactions(archive, 'manual').at(-1), next = archive && unreadPieces(archive)[0]; if (!archive || !record || !next) return null; const last = next.index - 1; return `她读到第 ${last} 份。第 ${next.index} 份的地址，${record.summary.includes(next.url) ? '摘要里留着。' : knowsNext(archive, 2) ? `摘要里没写，好在第 ${last} 份的原文还留着，末尾就有。` : '摘要里没写，留下的内容里也没有。接着读的时候，示例文字会替您补上。'}`; } },
         { id: 'go-on', text: '用新的示例文字接着干', hint: '', go: 'sessions', help: RUN, done: now => practisedIn(now, 2, here(now)) },
       ],
     },
@@ -138,7 +144,8 @@ export const levelSixGuide: SessionGuidedLevel = {
       learned: '靠人盯着会忘。每次叫模型之前看一眼用量，快满了就先压缩，再接着转。留的余地，要放得下最大的一步。',
       steps: [
         // 任务 2 必须收成模块，所以“上下文压缩”一定在，只写进到里面这一种说法；要接的分里外两头。
-        wire('check', 'wire-check', '每次叫她之前，先看一眼用量', '进到“上下文压缩”里改。没超过，照常叫她。', '里面：拿一张“检查用量”，一进来先经过它，没超过就出去。里面那张 LLM Call 只写摘要，叫她的那张在外面。外面：循环历史现在是直接叫她的，让它先经过“上下文压缩”，没超过再去叫她。每一圈都从这里过，一张就够。'),
+        { ...wire('check', 'wire-check', '每次叫她之前，先看一眼用量', '进到“上下文压缩”里改。没超过，照常叫她。', '里面：拿一张“检查用量”，一进来先经过它，没超过就出去。里面那张 LLM Call 只写摘要，叫她的那张在外面。外面：循环历史现在是直接叫她的，让它先经过“上下文压缩”，没超过再去叫她。每一圈都从这里过，一张就够。'),
+          hintNow: now => onlyOutside(now) ? '里面接好了，回到外面接：每次叫她之前，先经过“上下文压缩”。' : null },
         wire('compact', 'wire-compact', '超过了，先压缩，再接着转', '压缩的那一串已经搭好了，把它接进来。里面接好，外面也要接上。', '里面：超过了去“划分历史”，“应用摘要”换好以后到“压缩完”。外面：循环历史接到“进入”，“没超过”去叫她，“压缩完”再转一圈，和资料取回来以后去的是同一个地方。'),
         { id: 'reread', text: '用示例文字让她把十三份重读一遍', hint: '摘要里没有细节，只好再查一遍。这就是压缩的代价。', go: 'sessions', help: RUN, trouble: LOW, troubleNow: now => reachCheck(now, LOW), done: now => { const archive = here(now); return !!archive && completedRuns(archive).some(({ report }) => reread(archive, report.runId)); } },
         {

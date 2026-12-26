@@ -50,11 +50,13 @@ export function reaction(progress: SessionProgress): ReactionKey | null {
     if (last?.outcome === 'added') return 'level-08/remembered';
     if (last?.outcome === 'revised') return 'level-08/revised';
     if (last?.outcome === 'forgotten') return 'level-08/forgotten';
+    // 任务 3 接上“长期记忆”以前，没有小本子可念。
+    const book = !solution || systemSteps(solution.agents[0]!.flow).notes;
     if (modelRequests(archive, runId).length) {
       if (notesOfRun(archive, runId).length) return 'level-08/notes-sent';
-      if (solution && systemSteps(solution.agents[0]!.flow).notes) return 'level-08/empty-book';
+      if (solution && book) return 'level-08/empty-book';
     }
-    return 'level-08/start';
+    return book ? 'level-08/start' : 'level-08/no-book';
   }
   if (run.status !== 'completed') return null;
   if (round === 1 && usedInput(archive, runId, MEMORY_INPUTS.glove) && !notesOfRun(archive, runId).length) return 'level-08/no-notes';

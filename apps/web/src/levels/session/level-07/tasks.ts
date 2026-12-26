@@ -47,7 +47,7 @@ export const levelSevenGuide: SessionGuidedLevel = {
       complete: now => tried(now, NOTICE) || now.round > 1 || practisedByAll(now, 1),
       steps: [
         { id: 'new', text: '到“会话”新建一个会话', hint: '', go: 'sessions', help: { does: 'create' }, done: now => now.archives.length > 0 },
-        { id: 'trial', text: '用这封信跑一次', hint: '点“示例文字”，选糖糖那封。', go: 'sessions', trial: { key: NOTICE, letter: SKILLS_INPUTS.notice } },
+        { id: 'trial', text: '用这封信跑一次', hint: '点“示例文字”，填上的就是糖糖那封。', go: 'sessions', trial: { key: NOTICE, letter: SKILLS_INPUTS.notice } },
         { id: 'context', text: '看看她收到了什么', hint: '在右边的“上下文”里。', go: 'sessions', look: 'context', bubble: { at: 'parts', title: '她这次收到的全在这里', lines: ['系统提示、您的话、工具。没有手册。'] } },
       ],
     },
@@ -64,14 +64,14 @@ export const levelSevenGuide: SessionGuidedLevel = {
     },
     {
       title: '要正文', stamp: '照手册办', round: 2, opens: [], page: 'kernel',
-      compare: { before: '导入那次', after: '这次', missing: '导入时没试', runs: now => ({ before: trialRun(now, NOTICE), after: lastRun(now, (archive, runId) => readBody(archive, runId) && !faqRun(archive, runId)) }) },
+      compare: { before: '导入那次', after: '这次', trial: NOTICE, missing: '导入时没试', runs: now => ({ before: trialRun(now, NOTICE), after: lastRun(now, (archive, runId) => readBody(archive, runId) && !faqRun(archive, runId)) }) },
       teach: '知道该用哪本，还得拿到正文。给她一个工具 read_skill：她说名称，工具把那一份的正文送回来。\n正文和别的工具结果一样，下一次叫她的时候才看得到。循环不用动。',
       learned: '只有目录，她只知道有哪本。用到哪本读哪本的正文，才照得着做。',
       steps: [
         { id: 'tool', text: '在“工具定义”里，自己写一个 read_skill', hint: '双击“工具定义”，里面有能照着写的。', go: 'kernel', help: { does: 'enable', tools: ['read_skill'] }, trouble: '名称只能写 read_skill。用途是写给她看的：什么时候用，名称从哪来。写好了点“加进来”。', done: canRead },
         { id: 'run', text: '回“会话”，用示例文字跑一次', hint: '还是糖糖那封。', go: 'sessions', help: { does: 'run', letter: SKILLS_INPUTS.notice }, trouble: '她没读？双击“工具定义”，看用途写清楚没有。读错了名称也没关系，工具会告诉她有哪些，她可以再读一次。', done: now => practisedByAll(now, 2) },
         { id: 'browse', text: '在“上下文”里一次一次往后翻，找到正文从哪一次进来', hint: '', go: 'sessions', look: 'browse', bubble: { at: 'turns', title: '找“Skill 正文”那一行', lines: ['她读过手册以后，才多出这一行。'], needs: 'turned', first: '点“上一次”，翻回她还没读手册的那次。' } },
-        { id: 'compare', text: '和导入那次比一比', hint: '导入那次的告示是她自己想的，这次照手册的格式写。', go: 'sessions', look: 'compare' },
+        { id: 'compare', text: '和导入那次比一比', hint: '比的是递给她的东西：这次多了目录和手册的正文，所以她照着手册的格式写。两张告示在各自的会话里。', go: 'sessions', look: 'compare' },
       ],
     },
     {
