@@ -86,7 +86,7 @@ export function afternoonSaid(set: AnniversarySet, record: PracticeRecord, book:
   return parts.join('');
 }
 
-/** “卡住了”：哪条红了、现在是什么样，再指回去。 */
+/** “卡住了”：哪条红了、现在是什么样，再指回去。判定记着原因已经说清了的（第 6 条：哪个帮手、为什么没办成），不再指，免得一句话指两个地方。 */
 export function checksTrouble(checks: readonly AnniversaryCheck[], set: AnniversarySet, from = 1): string | null {
   const bad = red(checks).filter(check => check.id >= from);
   if (!bad.length) return null;
@@ -100,6 +100,6 @@ export function checksTrouble(checks: readonly AnniversaryCheck[], set: Annivers
     7: '合进来以后她要自己再跑一遍测试：回到第十关任务 4。',
     8: '有改动不是权限放行的：到“帮手”页的预演里，勾上“没人在旁边”看看。',
   };
-  return bad.map(check => `第 ${check.id} 条红了：${check.reason ?? ''}${point[check.id] ?? ''}`).join('\n');
+  return bad.map(check => `第 ${check.id} 条红了：${check.reason ?? ''}${check.explained ? '' : point[check.id] ?? ''}`).join('\n');
 }
 export type { Judged };

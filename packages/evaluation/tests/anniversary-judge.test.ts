@@ -180,6 +180,15 @@ describe('第 6 条：两个帮手分头修好', () => {
       expect(sixth(loose(sent({ ...FEES_IN, status: 'conflict' }, { helper: '修小结的', reason: '超时' })))).toBe(`src/fees.py 和 src/report.py 下午没有从帮手的副本合进来。帮手「修小结的」没办成：超时。${ASKED}`);
       expect(sixth(loose(sent({ helper: '修保管费的', reason: '超时' }, { helper: '修小结的', reason: '超时' })))).toBe('src/fees.py 和 src/report.py 下午没有从帮手的副本合进来。帮手「修保管费的」没办成：超时。帮手「修小结的」没办成：超时。');
     });
+    it('说清了是谁、为什么的，判定记一笔；没派、合不上、只说清一个、以前的记录、不是没合进来的，都不记', () => {
+      const explained = (value: AnniversaryTrial) => verdict(value).checks.map(check => check.explained), none = Array.from({ length: 8 }, () => undefined);
+      const only6 = none.map((_, index) => index === 5 ? true : undefined), gone = { helper: '修小结的', reason: OUT };
+      expect(explained(sent(FEES_IN, gone))).toEqual(only6); expect(explained(sent({ helper: '修保管费的', reason: '超时' }, gone))).toEqual(only6);
+      const old = sent(FEES_IN, gone); for (const helper of old.afternoon.helpers) delete helper.reason;
+      for (const value of [sent(FEES_IN), sent(FEES_IN, { helper: '修小结的', files: ['src/report.py'], status: 'conflict' }), sent({ ...FEES_IN, status: 'conflict' }, gone), old, sent({ helper: '修保管费的', files: ['src/fees.py', 'src/report.py'] }), trial(t => { t.afternoon.requests.push(main('edit_file', 'src/fees.py')); })]) {
+        expect(sixth(value)).toBeTruthy(); expect(explained(value)).toEqual(none);
+      }
+    });
     it('只多一句话：有没有写原因，8 条判的一样；以前的记录没有原因，照旧说', () => {
       const value = sent(FEES_IN, { helper: '修小结的', reason: OUT }), old = structuredClone(value); for (const helper of old.afternoon.helpers) delete helper.reason;
       const colours = (item: AnniversaryTrial) => verdict(item).checks.map(check => check.ok);

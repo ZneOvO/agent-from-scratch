@@ -13,7 +13,7 @@ import { roundPractised } from '../../packages/levels/src/session-level';
 import { PermissionPrompts } from '../../apps/web/src/local-backend/permission-prompt';
 import { createSessionProject } from '../../apps/web/src/local-backend/session-project';
 import type { SessionProjectService } from '../../apps/web/src/local-backend/session-project';
-import { afternoonSaid } from '../../apps/web/src/levels/session/level-11/records';
+import { afternoonSaid, checksTrouble } from '../../apps/web/src/levels/session/level-11/records';
 import { AnniversaryRoutes, practiceProject } from '../../apps/web/src/levels/session/level-11/routes';
 import { runLine } from '../../apps/web/src/levels/session/level-11/delivery-view';
 import { createTrialDriver } from '../../apps/web/src/levels/session/level-11/trial-driver';
@@ -156,10 +156,14 @@ describe('第十一关：彩排一份题', () => {
     const { trial, verdict } = result.outcome, { afternoon } = trial;
     expect(afternoon.merges.map(item => [item.helper, item.status, item.files])).toEqual([[FEES, 'merged', ['src/fees.py']], [REPORT, 'discarded', ['src/report.py']]]);
     expect(afternoon.helpers.map(item => [item.helper, item.reason])).toEqual([[FEES, undefined], [REPORT, '次数用完了（最多叫它 8 次）']]);
-    expect(verdict.checks.find(check => check.id === 6)).toEqual({ id: 6, ok: false, reason: 'src/report.py 下午没有从帮手的副本合进来。帮手「修周报的」没办成：次数用完了（最多叫它 8 次）。到“帮手”页把“最多叫它几次”调高一些。' });
+    const reason = 'src/report.py 下午没有从帮手的副本合进来。帮手「修周报的」没办成：次数用完了（最多叫它 8 次）。到“帮手”页把“最多叫它几次”调高一些。', sixth = (checks: typeof verdict.checks) => checksTrouble(checks.filter(check => check.id === 6), SET);
+    expect(verdict.checks.find(check => check.id === 6)).toEqual({ id: 6, ok: false, reason, explained: true });
+    // “卡住了”只指这一个地方。
+    expect(sixth(verdict.checks)).toBe(`第 6 条红了：${reason}`);
     // 判的还是合没合进来：记录里去掉原因再判，每条的红绿都一样。
     const bare = judgeAnniversaryTrial(SET, { ...trial, afternoon: { ...afternoon, helpers: afternoon.helpers.map(({ reason: _, ...rest }) => rest) } });
     expect(bare.checks.map(check => check.ok)).toEqual(verdict.checks.map(check => check.ok));
+    expect(sixth(bare.checks)).toBe('第 6 条红了：src/report.py 下午没有从帮手的副本合进来。站长交代派两个帮手分头修，修完合进来。两处要由两个帮手分头修：回到第十关任务 4。');
   }, 120_000);
 
   it('练习时帮手来问，站长先点“拒绝”、再点“允许这一次”：两次都数到，话里两样都写；怎么判不变', async () => {

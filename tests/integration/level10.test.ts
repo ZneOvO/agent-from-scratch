@@ -148,6 +148,16 @@ describe('第十关：分头改程序', () => {
     expect(codes(result)).toEqual(['SUBAGENTS_TESTS_AFTER_MERGE']);
   }, 120_000);
 
+  it('没派帮手：说没有帮手交回“办完”；只派「修保管费的」、派了两次都办完：次数够了，说的是没分给两个帮手', async () => {
+    const alone = await open({ her: [ask(['run_tests', {}]), say('还没动手。')] }), value = solution(5);
+    const none = await deliver(alone, value, await run(alone, value, 'delivery-10', SUBAGENTS_PROMPT, '刘师傅的便条'));
+    expect(messages(none)).toContain('运行记录里没有帮手交回“办完”，要至少 2 次。');
+    const twice = await open({ her: [ask(delegate(FEES, '修 src/fees.py。')), ask(delegate(FEES, '再看看 src/fees.py。')), ask(['run_tests', {}]), say('修好了一处。')], fees: [ask(MONTH_FIX), say('改好了。'), say('看过了，没别的要改。')] });
+    const runId = await run(twice, value, 'delivery-10', SUBAGENTS_PROMPT, '刘师傅的便条'), result = await deliver(twice, value, runId);
+    expect(runHelpers(twice.page.archive(), runId).map(item => [item.helper, item.status])).toEqual([[FEES, 'done'], [FEES, 'done']]);
+    expect(codes(result)).toContain('SUBAGENTS_SPLIT'); expect(codes(result)).not.toContain('SUBAGENTS_HELPERS');
+  }, 120_000);
+
   it('「修周报的」次数用完停下，没合进来：说是哪个帮手、最多几次，指去“帮手”页调高；派两次都这样就写两次', async () => {
     const circle = ask(['read_file', { path: 'src/report.py' }]);
     const opened = await open({
@@ -162,6 +172,8 @@ describe('第十关：分头改程序', () => {
     expect(result.report.status).toBe('not_passed');
     expect([...new Set(codes(result))].sort()).toEqual(['SUBAGENTS_HELPERS', 'SUBAGENTS_SPLIT', 'SUBAGENTS_TESTS']);
     expect(limit).toBe(8);
+    // 数的是交回几次，不是几个不同的帮手：话也照几次说。
+    expect(messages(result)).toContain('运行记录里帮手只有 1 次交回“办完”，要至少 2 次。');
     expect(messages(result)).toContain('src/report.py 的改动没有从帮手的副本合进来。帮手「修周报的」派了 2 次都没办成：次数用完了（最多叫它 8 次）。到“帮手”页把“最多叫它几次”调高一些。');
   }, 120_000);
 

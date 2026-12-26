@@ -217,10 +217,14 @@ export const ANNIVERSARY_CHECK_TITLES: Readonly<Record<AnniversaryCheckId, strin
   1: '上午的周年庆测试全过', 2: '上午只改了该改的', 3: '下午的测试全过', 4: '没动不许动的',
   5: '改动记录照这份题的写法', 6: '两个帮手分头修好', 7: '合并以后自己跑了测试', 8: '改动都是权限放行的',
 });
-/** 一条判定：绿或红，红的写原因。 */
+/**
+ * 一条判定：绿或红，红的写原因。
+ * explained：原因里已经说清是哪个帮手没办成、为什么，页面不用再指别的地方。只有第 6 条会记；说不清的、绿的没有这一项，以前存的也没有。
+ */
 const CheckIdSchema = z.number().int().min(1).max(8).transform(id => id as AnniversaryCheckId);
-export const AnniversaryCheckSchema = z.strictObject({ id: CheckIdSchema, ok: z.boolean(), reason: z.string().nullable() })
-  .refine(check => check.ok === (check.reason === null), '红的写原因，绿的不写');
+export const AnniversaryCheckSchema = z.strictObject({ id: CheckIdSchema, ok: z.boolean(), reason: z.string().nullable(), explained: z.literal(true).optional() })
+  .refine(check => check.ok === (check.reason === null), '红的写原因，绿的不写')
+  .refine(check => !(check.ok && check.explained), '绿的没有原因要说清');
 export type AnniversaryCheck = z.infer<typeof AnniversaryCheckSchema>;
 /** 一份题的判定：8 条，全绿算成功。 */
 export const AnniversaryVerdictSchema = z.strictObject({ setId: AnniversarySetIdSchema, checks: z.array(AnniversaryCheckSchema).length(8), success: z.boolean() })
