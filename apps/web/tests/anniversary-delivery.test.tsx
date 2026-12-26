@@ -38,7 +38,7 @@ async function finished(change?: Change): Promise<AnniversaryRound> {
 describe('交付页上显示的话', () => {
   it('评测说明：三份题的站名、没人在旁边、锁住什么、线断了怎么算、判定八条、大约花多少', () => {
     const lines = deliveryRules(SETS.map(set => set.station)).join('\n');
-    for (const text of ['桥头站、渡口站、集市站', '至少 2 份成功', '“询问”一律按拒绝', '只能看不能改', '空的小本子', '份与份之间不通', '未完成，从头补跑', '连着 3 次未完成', '上午的周年庆测试全过', '改动都过了门禁', `约 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次电话`, '停了这一轮作废']) expect(lines).toContain(text);
+    for (const text of ['桥头站、渡口站、集市站', '至少 2 份成功', '“询问”一律按拒绝', '只能看不能改', '空的记忆', '份与份之间不通', '未完成，从头补跑', '连着 3 次未完成', '上午的周年庆测试全过', '改动都是权限放行的', `约 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次电话`, '停了这一轮作废']) expect(lines).toContain(text);
   });
   it('没评测过：三行都没开始，题目不显示，方案不锁', () => {
     const rows = setRows(null, ANNIVERSARY_SETS);
@@ -53,14 +53,14 @@ describe('交付页上显示的话', () => {
     expect(labels).toEqual([['在跑', '没开始', '没开始'], ['成功', '在跑', '没开始'], ['成功', '补跑中', '没开始'], ['成功', '成功', '在跑'], ['成功', '成功', '成功']]);
     expect(setRows(progress[2]!, ANNIVERSARY_SETS).map(row => row.revealed)).toEqual([true, false, false]);
     expect(progress.slice(0, -1).every(editingLocked)).toBe(true); expect(editingLocked(progress.at(-1)!)).toBe(false);
-    expect(roundSummary(progress[1]!, ANNIVERSARY_SETS)).toBe('正在跑第 2 份（渡口站），已经打了 22 次电话。');
+    expect(roundSummary(progress[1]!, ANNIVERSARY_SETS)).toBe('正在跑第 2 份（渡口站），已经叫了 22 次模型。');
     expect(roundSummary(progress.at(-1)!, ANNIVERSARY_SETS)).toBe('三份里成功 3 份，评测通过。');
   });
-  it('一次运行一行：几次电话、碰程序几次、帮手、合并、线断了', async () => {
+  it('一次运行一行：叫了几次模型、碰程序几次、帮手、合并、线断了', async () => {
     const round = await finished(breakSet('market')), market = round.sets[2]!.attempts[0]!;
     if (market.status !== 'judged') throw new Error('判了才对');
-    expect(runLine(market.trial.morning)).toBe('上午 · 7 次电话 · 2 次碰程序');
-    expect(runLine(market.trial.afternoon)).toBe('下午 · 15 次电话 · 4 次碰程序 · 派了 2 个帮手 · 合进来 2 份');
+    expect(runLine(market.trial.morning)).toBe('上午 · 叫了 7 次模型 · 2 次碰程序');
+    expect(runLine(market.trial.afternoon)).toBe('下午 · 叫了 15 次模型 · 4 次碰程序 · 派了 2 个帮手 · 合进来 2 份');
     expect(runLine({ ...market.trial.morning, fault: '模型服务返回 429' })).toContain('线断了：模型服务返回 429');
     const rows = checkRows(market.verdict);
     expect(rows).toHaveLength(8); expect(rows.filter(row => !row.ok).map(row => row.title)).toEqual(['没动不许动的']);

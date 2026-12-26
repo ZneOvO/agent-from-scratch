@@ -49,7 +49,7 @@ describe('毕业作品卡', () => {
   it('画出来的卡里有方案和成绩，没有 key、服务地址', () => {
     const svg = workCardSvg(workCardFacts({ solution: graduated(), levels: LEVELS, delivery: [...DELIVERY], connection: CONNECTION }));
     expect(svg.startsWith('<svg')).toBe(true);
-    for (const text of ['接线图', '「修保管费的」', '门禁', '小本子', '接了', '桥头站 成功 · 渡口站 失败 · 集市站 成功', 'DeepSeek · deepseek-chat', '没通关']) expect(svg).toContain(text);
+    for (const text of ['接线图', '「修保管费的」', '权限', '记忆', '接了', '桥头站 成功 · 渡口站 失败 · 集市站 成功', 'DeepSeek · deepseek-chat', '没通关']) expect(svg).toContain(text);
     expect(svg).not.toContain('sk-should-not-appear'); expect(svg).not.toContain('secret.example');
     expect(new DOMParser().parseFromString(svg, 'image/svg+xml').getElementsByTagName('parsererror')).toHaveLength(0);
   });

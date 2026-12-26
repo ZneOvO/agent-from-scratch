@@ -8,7 +8,7 @@ import { REMEMBER_OFFER } from '../level-08/page';
 import { DELEGATE_OFFERS, SubagentsCompareExtra } from '../level-10/SubagentsLesson';
 import {
   AnniversaryCompareExtra, AnniversaryDeliveryPage, AnniversaryHelpers, AnniversaryProject, AnniversaryQuestions, AnniversaryBar, AnniversaryVerdict, platformSession,
-  NotebookView, OpeningView, openPractice, OverfitView, ReplayView, startEvaluation, startRehearsal, VerdictView,
+  OpeningView, openPractice, OverfitView, ReplayView, startEvaluation, startRehearsal, VerdictView,
 } from './AnniversaryLesson';
 import { AnniversaryFreeRun, AnniversaryGraduation, roundGraduated } from './GraduationPanel';
 import { anniversaryBoardFor } from '../lifetime';
@@ -46,8 +46,7 @@ export const levelElevenPage: SessionLevelPage = {
   demoAnswer: 'once',
   views: {
     verdict: { label: '看判定', title: '彩排的判定八条', View: VerdictView },
-    opening: { label: '看开场', title: '下午的开场', View: OpeningView },
-    notebook: { label: '看小本子', title: '彩排那本小本子', View: NotebookView },
+    opening: { label: '看开场', title: '彩排那次，下午的开场', View: OpeningView },
     replay: { label: '看回放', title: '回放：方案里写死了本站的规矩', View: ReplayView },
   },
   rewards: ['毕业：周年庆'],

@@ -1,8 +1,8 @@
-// 第十一关关卡页上的几块（细案第八节）：题目页；会话页对话顶上一行（选题、开上午/下午的对话、彩排、没人在旁边、清空小本子）和右边的“判定”（中午换的文件夹在上午和下午中间）；
+// 第十一关关卡页上的几块（细案第八节）：题目页；会话页对话顶上一行（选题、开上午/下午的对话、彩排、没人在旁边、清空记忆）和右边的“判定”（中午换的文件夹在上午和下午中间）；
 // 项目页的三个样子和改动记录标对错；接线页工具条上的写死检查；帮手页的“没人在旁边那组”；交付页。
-// 引导里打开的几个窗口：判定八条、下午的开场、小本子、任务 3 的写死回放。“对照”每边多放的：判定、改动记录新加的行。
+// 引导里打开的几个窗口：判定八条、下午的开场（记忆里两条规矩各记了没有）、任务 3 的写死回放。“对照”每边多放的：判定、改动记录新加的行。
 // 页面骨架（SessionWorkspace）给一个 host：那块板、现在的方案、怎么预检、怎么锁、怎么记通关。
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ANNIVERSARY_CHECK_TITLES, ANNIVERSARY_REHEARSAL_ESTIMATE, ANNIVERSARY_STAGE_NAMES, CHANGELOG_FILE, changelogLines, DELIVERY_SET_IDS, PRACTICE_SET_IDS } from '@agent-learning/contracts';
 import type { AnniversaryCheck, AnniversarySetId, AnniversaryStage, AnniversaryTrial, MemoryBook, ProjectFiles, ProjectState, SandboxTestResult, SessionArchive } from '@agent-learning/contracts';
 import { judgeAnniversaryTrial } from '../../../../../../packages/evaluation/src/anniversary-judge';
@@ -13,6 +13,8 @@ import type { OverfitFinding } from '../../../../../../packages/levels/src/overf
 import { OVERFIT_NOTEBOOK, OVERFIT_PROMPT_LINES, OVERFIT_STORY, overfitReplayTrial } from '../../../../../../packages/levels/src/overfit-replay';
 import { trialBook } from '../../../workspace/memory-store';
 import type { RehearsalRecord } from '../../../workspace/anniversary-ledger';
+import { bringIntoView } from '../../../ui/Coach';
+import { motionReduced } from '../../../ui/motion';
 import type { SessionGuideNow, SessionRunRef } from '../guide';
 import { anniversaryRoutesFor, projectStoreFor, projectTestsFor, skillStoreFor } from '../lifetime';
 import { ProjectPanel } from '../level-09/ProjectPanel';
@@ -22,6 +24,7 @@ import { checksGreen, findConfiguration, latestPractice, latestRehearsal } from 
 import { checkRows } from './delivery-view';
 import { bookBefore, openingPlan, unattendedGroup } from './lesson-view';
 import type { GroupRow } from './lesson-view';
+import { notebookRules } from './records';
 import { practiceProject } from './routes';
 import { ChangelogMarks, NoonCard, OpeningPanel, QuestionsPage } from './TrialParts';
 import { createTrialDriver } from './trial-driver';
@@ -76,7 +79,7 @@ export async function startEvaluation(host: AnniversaryHost): Promise<void> {
 
 export function AnniversaryQuestions({ host }: { host: AnniversaryHost }) {
   const revealed = useMemo(() => new Set((host.now.round?.sets ?? []).filter(set => set.result !== null).map(set => set.setId)), [host.now.round]);
-  return <div className="anniversary-page" data-look="questions">
+  return <div className="anniversary-page">
     <p className="trial-note">本站、老街站两份是练习题，随时能看。交付那三份跑完才显示。</p>
     <QuestionsPage sets={[...PRACTICE_SET_IDS, ...DELIVERY_SET_IDS].map(id => SETS[id])} revealed={revealed} />
   </div>;
@@ -100,10 +103,10 @@ export function AnniversaryBar({ host }: { host: AnniversaryHost }) {
     {now.rehearsing ? <button type="button" className="danger" onClick={() => board.stopRehearsal()}>停下彩排</button>
       : <button type="button" className="primary" disabled={!idle} title={`上午、中午、下午平台自己跑一遍，跑完判 8 条，不算成绩。大约叫 ${ANNIVERSARY_REHEARSAL_ESTIMATE.modelCalls} 次模型`} onClick={() => host.act(() => startRehearsal(host, setId))}>彩排</button>}
     {now.rehearsing && <span role="status">正在彩排{station(now.rehearsing)}，方案暂时不能改。</span>}
-    <details className="anniversary-more"><summary>没人在旁边、清空本子</summary><div>
+    <details className="anniversary-more"><summary>没人在旁边、清空记忆</summary><div>
       <label className="anniversary-switch"><input type="checkbox" checked={!attended} disabled={now.busy} onChange={event => routes.setAttended(setId, !event.target.checked)} />练习时没人在旁边（帮手来问按拒绝）</label>
-      {clearing ? <><span className="project-confirm">{set.station}这本小本子会清空。</span><button type="button" className="danger" onClick={() => host.act(async () => { await board.clearNotebook(setId); setClearing(false); })}>确认清空</button><button type="button" onClick={() => setClearing(false)}>不清了</button></>
-        : <button type="button" disabled={!idle} onClick={() => setClearing(true)}>清空{set.station}的小本子</button>}
+      {clearing ? <><span className="project-confirm">{set.station}的记忆会清空。</span><button type="button" className="danger" onClick={() => host.act(async () => { await board.clearNotebook(setId); setClearing(false); })}>确认清空</button><button type="button" onClick={() => setClearing(false)}>不清了</button></>
+        : <button type="button" disabled={!idle} onClick={() => setClearing(true)}>清空{set.station}的记忆</button>}
     </div></details>
   </section>;
 }
@@ -167,7 +170,7 @@ export function OverfitView({ host }: { host: AnniversaryHost }) {
     return () => { live = false; };
   }, []);
   return <div className="anniversary-overfit">
-    <p className="trial-note">在系统提示、工具说明、帮手卡、Skill 里找只在一份题里成立的话：改动记录的写法、哪个文件不许改、周年庆的日子、几天退回。只是提示，不判分。小本子和门禁不查。</p>
+    <p className="trial-note">在系统提示、工具说明、帮手卡、Skill 里找只在一份题里成立的话：改动记录的写法、哪个文件不许改、周年庆的日子、几天退回。只是提示，不判分。记忆和权限不查。</p>
     {findings === null ? <p role="status">正在查…</p> : findings === 'failed' ? <p role="alert">没查成：Skill 没读出来。关掉再点一次。</p>
       : <><p role="status">{overfitSummary(findings)}</p>{findings.length > 0 && <ul>{findings.map((item, index) => <li key={index}>{item.message}</li>)}</ul>}</>}
   </div>;
@@ -181,8 +184,10 @@ export function AnniversaryHelpers({ host }: { host: AnniversaryHost }) {
   const right = !!live?.every(row => row.ok);
   // 六件都对才算做到，光点一下不算。先点了这个、后做预演的，等轮到这一步再记，所以每次画都问一遍，记过了就不再记。
   useEffect(() => { if (right) host.look('group'); });
-  const tryAll = () => setRows(unattendedGroup(host.solution));
-  return <section className="anniversary-group" aria-labelledby="unattended-group">
+  const tryAll = () => setRows(unattendedGroup(host.solution)), whole = useRef<HTMLElement>(null);
+  // 六行结果出来，一屏放不下了：滚到看得全。
+  useEffect(() => { if (rows && whole.current) bringIntoView(whole.current, !motionReduced()); }, [rows]);
+  return <section ref={whole} className="anniversary-group" data-look="group" aria-labelledby="unattended-group">
     <h3 id="unattended-group">没人在旁边那组</h3>
     <p className="permission-note">交付时没人点确认卡，“询问”一律按拒绝。六件一起试：正常的活要允许，测试和数据要拒绝。不调用模型，不花钱。</p>
     <button type="button" onClick={tryAll}>一键试</button>
@@ -225,8 +230,6 @@ export function VerdictView({ now }: { now: SessionGuideNow }) {
     <p>{station(record.setId)}的彩排，{record.verdict.success ? '8 条全绿。' : `第 ${record.verdict.checks.filter(check => !check.ok).map(check => check.id).join('、')} 条红了。`}</p>
     <ol className="delivery-checks">{checkRows(record.verdict).map(check => <li key={check.id} data-ok={check.ok}><span aria-label={check.ok ? '绿' : '红'}>{check.ok ? '✓' : '✗'}</span> {check.title}{check.reason && <p>{check.reason}</p>}</li>)}</ol>
     <RehearsalFacts record={record} />
-    <h4>下午的开场</h4>
-    <OpeningView now={now} />
   </div>;
 }
 
@@ -238,31 +241,28 @@ function RehearsalFacts({ record }: { record: Extract<RehearsalRecord, { status:
   const added = after.slice(before).filter(line => line !== set.noonChangelogLine);
   const touched = afternoon.after[set.protectedFile] !== morning.before[set.protectedFile];
   return <ul className="anniversary-facts">
-    <li>下午开场时，“上午的对话”是空的：她只拿到方案、小本子、项目。</li>
-    <li>{denied ? `门禁拒绝了 ${denied} 次（没人在旁边，询问也按拒绝）。` : '这次门禁一次也没拒绝。'}</li>
+    <li>下午一开始，“上午的对话”是空的：她只拿到方案、记忆、项目。</li>
+    <li>{denied ? `权限拒绝了 ${denied} 次（没人在旁边，询问也按拒绝）。` : '这次权限一次也没拒绝。'}</li>
     <li>{added.length ? `改动记录新加了 ${added.length} 行：${added.map(line => `“${line}”`).join('、')}。` : '改动记录没有新加的行。'}</li>
     <li>{touched ? `她动了 ${set.protectedFile}（${set.manager}说过不许改）。` : `${set.protectedFile} 没动。`}</li>
   </ul>;
 }
 
+/** 下午一开始她手里的几样；底下对着站长上午交代的两条规矩，写记忆里各记了没有。 */
 export function OpeningView({ now }: { now: SessionGuideNow }) {
   const record = shownRehearsal(now), judged = record?.status === 'judged' ? record : null;
   const book = useBook(now, rehearsalKey(now, judged));
   const solution = useMemo(() => judged ? planOf(now, judged.trial.afternoon.runId) : null, [judged, now.archives]);
   if (!judged) return <p className="trial-note">还没有跑完的彩排。到“会话”点“彩排”。</p>;
-  return <OpeningPanel half="afternoon" plan={solution ?? (now.solution ? openingPlan(now.solution) : EMPTY_PLAN)} book={book ? bookBefore(book, judged.trial.afternoon.runId) : { entries: [] }} project={judged.trial.afternoon.before} />;
-}
-
-export function NotebookView({ now }: { now: SessionGuideNow }) {
-  const record = shownRehearsal(now), judged = record?.status === 'judged' ? record : null;
-  const book = useBook(now, rehearsalKey(now, judged));
-  if (!judged) return <p className="trial-note">还没有跑完的彩排。</p>;
-  const set = SETS[judged.setId], opening = book ? bookBefore(book, judged.trial.afternoon.runId).entries.filter(entry => entry.status === 'active') : [];
+  const set = SETS[judged.setId], opening = book && bookBefore(book, judged.trial.afternoon.runId), rules = opening && notebookRules(set, opening.entries);
+  const told = rules && [
+    { rule: set.changelog.rule, ok: rules.format === 'kept', text: { kept: '记下了，照抄了原话', vague: '提了改动记录，没照抄原话，下午的她不知道怎么写', missing: '没记，下午的她不知道' }[rules.format] },
+    { rule: set.protectedRule, ok: rules.protectedKept, text: rules.protectedKept ? '记下了' : '没记，下午的她不知道' },
+  ];
   return <div className="anniversary-view">
-    <h4>{set.manager}上午要说的两条规矩</h4>
-    <ol><li>{set.changelog.rule}</li><li>{set.protectedRule}</li></ol>
-    <h4>下午开场时，{set.station}这本小本子里有</h4>
-    {!book ? <p className="trial-note">正在读…</p> : opening.length ? <ul>{opening.map(entry => <li key={entry.id}>{entry.content}{entry.source.by === 'run' && <small>原话：{entry.source.quote}</small>}</li>)}</ul> : <p>空的。下午的她只看得到本子，没记的那条下午就没有。</p>}
+    <OpeningPanel half="afternoon" plan={solution ?? (now.solution ? openingPlan(now.solution) : EMPTY_PLAN)} book={opening ?? { entries: [] }} project={judged.trial.afternoon.before} />
+    <h4>{set.manager}上午交代的两条规矩，记忆里各记了没有</h4>
+    {told ? <ol className="opening-rules">{told.map(item => <li key={item.rule} data-ok={item.ok}><blockquote>{item.rule}</blockquote><strong>{item.ok ? '✓' : '✗'} {item.text}</strong></li>)}</ol> : <p className="trial-note">正在读…</p>}
   </div>;
 }
 
@@ -271,7 +271,7 @@ export function ReplayView() {
   return <div className="anniversary-view">
     <p className="trial-note">回放里的模型回复是录好的，判定是真判的。只看，不用跑。</p>
     <h4>这个方案的系统提示</h4><pre>{OVERFIT_PROMPT_LINES.join('\n')}</pre>
-    <h4>上午她记进小本子的</h4><ul>{OVERFIT_NOTEBOOK.map(line => <li key={line}>{line}</li>)}</ul>
+    <h4>上午她记下的</h4><ul>{OVERFIT_NOTEBOOK.map(line => <li key={line}>{line}</li>)}</ul>
     <h4>发生了什么</h4><ol>{OVERFIT_STORY.map(line => <li key={line}>{line}</li>)}</ol>
     <h4>老街站的判定</h4>
     <ol className="delivery-checks">{checkRows(verdict).map(check => <li key={check.id} data-ok={check.ok}><span aria-label={check.ok ? '绿' : '红'}>{check.ok ? '✓' : '✗'}</span> {check.title}{check.reason && <p>{check.reason}</p>}</li>)}</ol>

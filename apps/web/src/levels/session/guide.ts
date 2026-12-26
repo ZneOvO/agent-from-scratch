@@ -24,7 +24,7 @@ export type SessionPage = 'kernel' | 'skills' | 'memory' | 'project' | 'permissi
  * 第十关加上三本意见簿、会话页的时间线、任务 4 的冲突回放（意见簿和回放是页面给的窗口，见 page.ts 的 views）。
  * switched 是第五关任务 1 的“切回 A”：这一步轮到以后，页面上看的真是那个会话了，才记。
  */
-export type SessionSight = SessionPage | 'context' | 'browse' | 'requests' | 'inputs' | 'history' | 'compare' | 'changes' | 'preview' | 'books' | 'timeline' | 'replay' | 'opening' | 'notebook' | 'verdict' | 'group' | 'overfit' | 'rules' | 'switched';
+export type SessionSight = SessionPage | 'context' | 'browse' | 'requests' | 'inputs' | 'history' | 'compare' | 'changes' | 'preview' | 'books' | 'timeline' | 'replay' | 'opening' | 'verdict' | 'group' | 'overfit' | 'rules' | 'switched';
 /** 这个任务里记下来的：看过的地方，和模块进去过、出来过。换到下一个任务一起清掉。 */
 export type SessionSeen = SessionSight | ModuleMark;
 /** 第七、八、九关在“工具定义”里加的工具。 */
@@ -104,9 +104,9 @@ export interface SessionAnniversaryNow {
   /** 正在彩排或评测。 */
   readonly busy: boolean;
   readonly workspaceId: string;
-  /** 已经读好的几本小本子：两份练习题各自那本、每份练习题最近一次彩排那本。键见 workspace/memory-store 的 anniversaryBook、trialBook。 */
+  /** 已经读好的两份练习题各自的记忆。键见 workspace/memory-store 的 anniversaryBook。 */
   readonly books: Readonly<Record<string, MemoryBook>>;
-  /** 读一本小本子（彩排、练习的都行）。只读。 */
+  /** 读一份记忆（彩排、练习的都行）。只读。 */
   book(key: string): Promise<MemoryBook>;
 }
 export interface SessionProjectNow {
@@ -116,7 +116,7 @@ export interface SessionProjectNow {
 }
 
 /** “看这里”的小泡能指着哪一块。页面在那一块上写 data-look="……"，气泡照这个找。 */
-export type SessionLookAt = 'parts' | 'skillList' | 'turns' | 'trials' | 'source' | 'voided' | 'files' | 'changes' | 'timeline' | 'questions' | 'rules';
+export type SessionLookAt = 'parts' | 'skillList' | 'turns' | 'trials' | 'source' | 'voided' | 'files' | 'changes' | 'timeline' | 'questions' | 'rules' | 'preview' | 'group';
 /** 看的一步要点“看完了”才打勾：指着该看的地方，说一句看什么。按 Esc 也算看完。 */
 export interface SessionBubble {
   readonly at: SessionLookAt;
@@ -147,11 +147,13 @@ export interface SessionGuideStep {
   readonly ofTrial?: string;
   /**
    * 看的一步，看过才打勾。同时写了 done 的，看过、done 也成立才打勾（第十一关“那组全对”）。
-   * 怎样算看过：写了 bubble 的，点气泡上的“看完了”；要看的是一个窗口的（对照、意见簿、回放、判定、开场、小本子、写死检查），打开过，关上才算；
+   * 怎样算看过：写了 bubble 的，点气泡上的“看完了”；要看的是一个窗口的（对照、意见簿、回放、判定、开场、写死检查），打开过，关上才算；
    * 写了 tries 的，写着的几件都预演过，同时写了 done 的 done 也要成立；“一键试那一组”，点过就算。
    */
   readonly look?: SessionSight;
   readonly bubble?: SessionBubble;
+  /** 要看的在那一页底下，一屏看不到：轮到这一步、翻到那一页，自己滚到这一块（页面上写着 data-look 的）。 */
+  readonly show?: SessionLookAt;
   /** 预演要试的几件，写法见 previewKey。 */
   readonly tries?: readonly string[];
   /** 卡住了：这一步最常见的毛病。 */
@@ -295,7 +297,7 @@ export interface SessionGuideProgress {
   readonly did?: true;
   readonly finished: boolean;
 }
-const SIGHTS: readonly string[] = ['kernel', 'skills', 'memory', 'project', 'permissions', 'helpers', 'sessions', 'delivery', 'context', 'browse', 'requests', 'inputs', 'history', 'compare', 'changes', 'preview', 'books', 'timeline', 'replay', 'questions', 'opening', 'notebook', 'verdict', 'group', 'overfit', 'rules', 'switched'];
+const SIGHTS: readonly string[] = ['kernel', 'skills', 'memory', 'project', 'permissions', 'helpers', 'sessions', 'delivery', 'context', 'browse', 'requests', 'inputs', 'history', 'compare', 'changes', 'preview', 'books', 'timeline', 'replay', 'questions', 'opening', 'verdict', 'group', 'overfit', 'rules', 'switched'];
 /** 读草稿里的进度（fieldValues.sessionGuide，会话关的草稿没有 teachingState）。没有、坏了或者落在方案轮次前面，都从这一轮的任务开始。先跑的那几次另记在 fieldValues.trials。 */
 export function sessionGuideProgress(state: JsonObject, level: SessionGuidedLevel, round: number): SessionGuideProgress {
   const value = state.sessionGuide as JsonValue | undefined, floor = firstTaskOfRound(level, round);

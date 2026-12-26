@@ -37,7 +37,7 @@ describe('演示的“帮我做这一步”（第十一关）', () => {
     const helps = levelElevenGuide.tasks.flatMap(task => task.steps.map(step => [step.id, sessionHelp(step)?.does ?? null]));
     expect(helps).toEqual([
       ['questions', 'look'], ['rehearse', 'rehearse'], ['verdict', 'look'],
-      ['opening', 'look'], ['notebook', 'look'], ['morning', 'practice'], ['afternoon', 'practice'], ['compare', 'look'],
+      ['opening', 'look'], ['morning', 'practice'], ['afternoon', 'practice'], ['compare', 'look'],
       ['preview', 'look'], ['group', 'look'], ['rehearse', 'rehearse'], ['compare', 'look'],
       ['replay', 'look'], ['overfit', 'look'], ['rehearse', 'rehearse'], ['compare', 'look'],
       ['rules', 'look'], ['evaluate', 'evaluate'], ['records', 'look'], ['finish', 'finish'],

@@ -24,7 +24,7 @@ export const unattendedDecisionText = (effect: PermissionEffect, text: string): 
  * 答错、没做完、次数用光、超时（一次运行 20 分钟）都不在这里，算失败。
  */
 export const EXTERNAL_FAULT_REASON = Object.freeze({
-  unreachable: '模型服务连不上', server: '模型服务返回 5xx', rateLimit: '模型服务返回 429', stalled: '一次电话 60 秒没回'
+  unreachable: '模型服务连不上', server: '模型服务返回 5xx', rateLimit: '模型服务返回 429', stalled: '叫一次模型 60 秒没回'
 } as const);
 const FAULT_OF_CODE: Readonly<Record<string, string>> = Object.freeze({
   NETWORK_INTERRUPTED: EXTERNAL_FAULT_REASON.unreachable, BODY_INTERRUPTED: EXTERNAL_FAULT_REASON.unreachable, MODEL_STREAM_INCOMPLETE: EXTERNAL_FAULT_REASON.unreachable,

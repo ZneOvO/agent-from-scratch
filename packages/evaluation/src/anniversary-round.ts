@@ -30,7 +30,7 @@ export interface AnniversaryRoundOptions {
 export const ROUND_TEXT = Object.freeze({
   cancelled: '停了，这一轮作废，不出结果，方案解锁。',
   changed: '评测期间方案或模型变了，这一轮作废，要重新评测，三份都重跑。',
-  budget: `这一轮剩下的电话不够再跑一份了（一份最多 ${ANNIVERSARY_LIMITS.trialModelCalls} 次，一轮最多 ${ANNIVERSARY_LIMITS.roundModelCalls} 次），停下，不出结果。`,
+  budget: `这一轮剩下的次数不够再跑一份了（一份最多叫 ${ANNIVERSARY_LIMITS.trialModelCalls} 次模型，一轮最多 ${ANNIVERSARY_LIMITS.roundModelCalls} 次），停下，不出结果。`,
   stalled: (station: string) => `${station}连着 ${ANNIVERSARY_LIMITS.maxConsecutiveIncomplete} 次未完成，这一轮停下，不出结果。先看看模型服务连不连得上，再重新评测。`,
   broken: (station: string, detail: string) => `${station}没跑完，平台这边出错了：${detail}。这一轮停下，不出结果。`,
   passed: (successes: number) => `三份里成功 ${successes} 份，评测通过。`,
