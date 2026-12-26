@@ -16,11 +16,10 @@ export function readNotices(archive: SessionArchive): SessionWork[] {
 }
 export const levelSixPage: SessionLevelPage = {
   definition: contextManagementDefinition, number: 6,
-  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},
+  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP,
   tutorialTopics: { 1: 'context-parts', 2: 'context-compact', 3: 'context-tradeoff', 4: 'context-auto', 5: 'context-notice' },
   // 卡都是从组件箱自己拿的；放不下以前，组件箱里没有写摘要的那几样。
   canvas: { from: '第五关', shelf: contextShelf, opened: () => [], owns: isContextCard },
-  inherited: '这是您第五关通过的方案，没有带上第五关的对话。',
   format: { fromRound: 5, title: '公告的格式', summary: NOTICE_FORMAT, detail: () => RAIN_NOTICE_PROMPT },
   works: { read: readNotices, View: NoticeView },
   chat: { formatOf: cutAt('只输出一个 JSON 对象'), work: { name: '公告', parses: raw => parseRainNotice(raw).ok }, card: { title: noticeTitle, Body: NoticeBody } },

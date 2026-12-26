@@ -1,4 +1,4 @@
-// 会话关的接线页，换成前四关那张画布的那几关用（page.canvas）。没换的还用 SessionKernelEditor。
+// 会话关的接线页：前四关那张画布，加上双击一张卡看的窗口、只能看的一张。这一关能动什么写在 page.canvas。
 // 细案见 docs/plans/learner-experience/session-canvas-spec.md 第二节、第四节。
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
@@ -26,7 +26,7 @@ import { ToolOffers } from './ToolOffers';
 import type { ToolOffer } from './ToolOffers';
 import './session-wiring.css';
 
-type CanvasWiring = NonNullable<SessionLevelPage['canvas']>;
+type CanvasWiring = SessionLevelPage['canvas'];
 /** 替做的一步：算出接好以后的方案，走学习者自己改线的同一条路，撤销一次退这一步。 */
 export interface WiringRequest { readonly id: number; solve(solution: SolutionSpec): SolutionSpec }
 export interface SessionWiringProps {

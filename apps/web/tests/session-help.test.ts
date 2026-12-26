@@ -8,9 +8,8 @@ import { lastRound } from '../../../packages/levels/src/session-level';
 import type { SessionLevelDefinition } from '../../../packages/levels/src/session-level';
 import { skillsDefinition } from '../../../packages/levels/src/skills-level';
 import { buildLoopCompletion } from '../../../tests/fixtures/level04/completion';
-import { guidePendingPorts, wiredUp } from '../src/levels/session/guide';
-import type { SessionGuidedLevel, SessionGuideNow, SessionGuideStep } from '../src/levels/session/guide';
-import { enableTool, pickTrial, sessionHelp, wireFromReference } from '../src/levels/session/help';
+import type { SessionGuidedLevel, SessionGuideStep } from '../src/levels/session/guide';
+import { enableTool, pickTrial, sessionHelp } from '../src/levels/session/help';
 import { connected, finished } from '../src/levels/session/wiring-help';
 import { levelFiveGuide } from '../src/levels/session/level-05/tasks';
 import { levelSixGuide } from '../src/levels/session/level-06/tasks';
@@ -28,14 +27,12 @@ function starts(): SolutionSpec[] {
   }
   return result;
 }
-const now = (definition: SessionLevelDefinition, solution: SolutionSpec, round: number): SessionGuideNow => ({ definition, round, archive: null, archives: [], solution, pending: guidePendingPorts(definition, solution, round), fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false });
 /** 比方案的接法：每个组件的输入和配置、执行线、起点。线的先后不算。 */
 const shape = (flow: FlowSpec) => ({ entry: flow.entryNodeId, nodes: Object.fromEntries(flow.nodes.map(node => [node.id, { kind: node.kind, inputs: node.inputs, config: node.config }])), edges: flow.edges.map(edge => JSON.stringify({ from: edge.from, exit: edge.exit, to: edge.to })).sort() });
 /** 改方案的替做：接线、加工具。别的替做动的是会话，不动方案。 */
-function apply(definition: SessionLevelDefinition, solution: SolutionSpec, round: number, step: SessionGuideStep): SolutionSpec {
+function apply(solution: SolutionSpec, step: SessionGuideStep): SolutionSpec {
   const help = sessionHelp(step);
   if (help?.does === 'connect') return finished(solution, help.connect);
-  if (help?.does === 'wire') return wireFromReference(solution, definition.reference(solution, round), help.wire);
   if (help?.does === 'enable') return help.tools.reduce(enableTool, solution);
   return solution;
 }
@@ -48,14 +45,13 @@ describe('帮我做这一步：一路替做下来', () => {
       // 和页面一样：任务有新组件、还没放，就照 advance 放上（演示也不再直接摆参考方案）。第五关由学习者自己拿，advance 不动方案。
       if (task.opens.length && task.round > advanced) { solution = definition.advance(solution, task.round); advanced = task.round; }
       for (const step of task.steps) {
-        const done = () => step.connect ? connected(solution, step.connect) : wiredUp(now(definition, solution, task.round), step.wire!), wires = step.wire || step.connect;
+        const wires = step.connect, done = () => connected(solution, wires!);
         if (wires) expect(done(), `${task.title} ${step.id} 替做前`).toBe(false);
-        solution = apply(definition, solution, task.round, step);
+        solution = apply(solution, step);
         if (wires) expect(done(), `${task.title} ${step.id} 替做后`).toBe(true);
       }
       const next = guide.tasks[at + 1];
       if (!next || next.round > task.round) {
-        expect(guidePendingPorts(definition, solution, task.round), `${task.title} 做完还有没接的`).toEqual([]);
         expect(shape(solution.agents[0]!.flow), `第 ${task.round} 轮做完`).toEqual(shape(definition.reference(solution, task.round).agents[0]!.flow));
         expect(solution.bindings).toEqual(definition.reference(solution, task.round).bindings);
       }
@@ -66,14 +62,14 @@ describe('帮我做这一步：一路替做下来', () => {
     const [guide, definition] = LEVELS[0]!, start = solutions[0]!;
     const task = guide.tasks.find(item => item.steps.filter(step => step.connect).length > 1)!;
     const placed = definition.advance(start, task.round), [first, second] = task.steps.filter(step => step.connect);
-    const after = apply(definition, placed, task.round, first!);
+    const after = apply(placed, first!);
     expect(connected(after, first!.connect!)).toBe(true); expect(connected(after, second!.connect!)).toBe(false);
   });
 });
 
 describe('帮我做这一步：做什么', () => {
   it('没写的照步骤推断：接线接这一组，先跑一次用指定的信，看的一步打开那里，交付和收信照按钮做；只写字的没有这个按钮', () => {
-    expect(sessionHelp({ id: 'wire', text: '', hint: '', wire: ['list'] })).toEqual({ does: 'wire', wire: ['list'] });
+    expect(sessionHelp({ id: 'wire', text: '', hint: '', connect: 'list' })).toEqual({ does: 'connect', connect: 'list' });
     expect(sessionHelp({ id: 'trial', text: '', hint: '', trial: { key: 'k', topic: 'A', letter: '信' } })).toEqual({ does: 'run', topic: 'A', letter: '信' });
     expect(sessionHelp({ id: 'context', text: '', hint: '', look: 'context' })).toEqual({ does: 'look', sight: 'context' });
     expect(sessionHelp({ id: 'deliver', text: '', hint: '' })).toEqual({ does: 'deliver' });
@@ -87,7 +83,7 @@ describe('帮我做这一步：做什么', () => {
   });
   it('四关每一步都有替做：除了只写字的步骤，没有哪一步按了没反应', () => {
     for (const [guide] of LEVELS) for (const task of guide.tasks) for (const step of [...task.steps, ...guide.repairs]) {
-      if (!step.done && !step.wire && !step.connect && !step.trial && !step.look) continue;
+      if (!step.done && !step.connect && !step.trial && !step.look) continue;
       expect(sessionHelp(step), `${guide.levelId} ${task.title} ${step.id}`).not.toBeNull();
     }
   });

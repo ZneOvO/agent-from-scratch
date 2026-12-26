@@ -23,13 +23,12 @@ const latest = (text: string, fresh: boolean) => (archives: readonly SessionArch
 };
 export const levelSevenPage: SessionLevelPage = {
   definition: skillsDefinition, number: 7,
-  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},
+  rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP,
   tutorialTopics: { 1: 'skills-list', 2: 'skills-read', 3: 'skills-switch' },
   canvas: {
     from: '第六关', shelf: skillsShelf, opened: skillsOpened, owns: isSkillsCard,
     tools: [{ id: 'read-skill', how: 'write', from: 2, title: '写一个工具：read_skill', about: '她说要哪一份，工具把那一份 Skill 的正文送回来。', tools: [{ name: READ_SKILL_EXAMPLE.function.name, example: READ_SKILL_EXAMPLE, read: solution => readSkillDeclaration(solution) ?? null, ready: readSkillReady, put: withReadSkill }] }],
   },
-  inherited: '这是您第六关通过的方案，没有带上第六关的对话。',
   format: { fromRound: 3, title: '问答的格式', summary: FAQ_FORMAT, detail: () => EXAMPLE_SKILLS.find(item => item.name === 'faq-card')!.file },
   works: { read: readFaqs, View: FaqView },
   chat: { work: { name: '问答', parses: raw => { const faq = parseParcelsFaq(raw); return faq.ok && faq.value.kind === 'faq'; } }, card: { title: faqTitle, Body: FaqBody }, notice: readNoticeCard },

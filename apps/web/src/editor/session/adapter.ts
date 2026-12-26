@@ -1,11 +1,12 @@
+// 画布上改了一下，写成一条命令，存草稿的地方照同一个范围再核对一遍，才写进方案。
 import type { DraftSolution, FlowSpec, InputRef, NodeSpec, PortDefinition } from '@agent-learning/contracts';
 import { isDataOnlyKind, teachingComponent } from '../../../../../packages/capabilities/src';
 import type { QuantityLimits } from '../../../../../packages/capabilities/src';
 import { orderCards, restoredCard } from '../../../../../packages/levels/src/session-roles';
-import { connect, disconnect, setPredicate } from '../loop/adapter';
-import type { LoopScope, Port } from '../loop/adapter';
+import { connect, disconnect, setPredicate } from '../session-canvas/connect';
+import type { LoopScope, Port } from '../session-canvas/connect';
 
-/** 能加、能删哪些组件。不给就一样都不能动，现在的接线页就是这样；会话关的画布给。 */
+/** 能加、能删哪些组件。不给就一样都不能动。 */
 export interface CardScope {
   /** 这一关能拿的几种，每种最多几张（画布上一共）。 */
   readonly limits: QuantityLimits;

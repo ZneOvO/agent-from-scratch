@@ -63,7 +63,7 @@ const nameOf = (graph: CanvasGraph, { nodeId, port }: ModuleWire['from'], groups
 /** 删掉一根以后的画布，和引导这时候的样子。 */
 function after(item: Case, wire: ModuleWire) {
   const whole: ModuleBoard = { graph: foldSession(item.solution), groups: item.groups }, board = cutModuleWires(whole, [wire.id]), solution = unfoldSession(item.solution, board.graph) as SolutionSpec, { definition } = item.page;
-  const now: SessionGuideNow = { definition, round: item.round, archive: null, archives: [], solution, pending: [], fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false, groups: board.groups, ...(item.carried ? { carried: item.carried } : {}) };
+  const now: SessionGuideNow = { definition, round: item.round, archive: null, archives: [], solution, looked: [], skipped: [], trials: {}, passed: false, finished: false, groups: board.groups, ...(item.carried ? { carried: item.carried } : {}) };
   return { whole, board, solution, view: sessionGuideView(item.level, { task: item.task, looked: [], skipped: [], finished: false }, now) };
 }
 /** 删掉一根以后，引导哪里说得不对。都对就是空的。 */

@@ -1,5 +1,5 @@
 // 第十一关关卡页上的几块（细案第八节）：题目页；会话页对话顶上一行（选题、开上午/下午的对话、彩排、没人在旁边、清空小本子）和右边的“判定”（中午换的文件夹在上午和下午中间）；
-// 项目页的三个样子和改动记录标对错；接线页的写死检查；帮手页的“没人在旁边那组”；交付页。
+// 项目页的三个样子和改动记录标对错；接线页工具条上的写死检查；帮手页的“没人在旁边那组”；交付页。
 // 引导里打开的几个窗口：判定八条、下午的开场、小本子、任务 3 的写死回放。“对照”每边多放的：判定、改动记录新加的行。
 // 页面骨架（SessionWorkspace）给一个 host：那块板、现在的方案、怎么预检、怎么锁、怎么记通关。
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -59,9 +59,10 @@ export async function openPractice(host: AnniversaryHost, setId: AnniversarySetI
   await host.open(`${station(setId)} · ${half === 'morning' ? '上午' : '下午'}`, topic);
   return topic;
 }
-/** “彩排”这一份题。 */
+/** “彩排”这一份题。先照接线查一遍，跑不起来就标红、说清楚，不开始。 */
 export async function startRehearsal(host: AnniversaryHost, setId: AnniversarySetId): Promise<void> {
   host.board.select(setId);
+  await host.check();
   await host.board.rehearse(setId, trialDriver(host, 'rehearsal'));
 }
 /** “开始评测”：锁住方案和模型，三份交付题一份接一份跑。真的模型跑通过了才记通关；演示的成绩记为 test，不记。 */
@@ -154,18 +155,22 @@ export function AnniversaryProject({ host, refreshKey }: { host: AnniversaryHost
 
 // ---- 接线页：写死检查 ----
 
-export function AnniversaryKernel({ host }: { host: AnniversaryHost }) {
-  const [findings, setFindings] = useState<readonly OverfitFinding[] | null>(null);
-  const run = () => host.act(async () => {
-    const skills = (await skillStoreFor(host.services).list(host.workspaceId)).map(skill => ({ name: skill.name, text: [skill.description, skill.body].join('\n') }));
-    setFindings(overfitCheck(overfitSources(host.solution, skills))); host.look('overfit');
-  });
-  return <section className="session-detail anniversary-overfit" aria-labelledby="overfit-check">
-    <h3 id="overfit-check">写死检查</h3>
+/** 工具条上“写死检查”点开的窗口：一打开就查。只读，改了方案关掉再点一次。 */
+export function OverfitView({ host }: { host: AnniversaryHost }) {
+  const [findings, setFindings] = useState<readonly OverfitFinding[] | 'failed' | null>(null);
+  useEffect(() => {
+    let live = true;
+    void skillStoreFor(host.services).list(host.workspaceId).then(list => {
+      const skills = list.map(skill => ({ name: skill.name, text: [skill.description, skill.body].join('\n') }));
+      if (live) setFindings(overfitCheck(overfitSources(host.solution, skills)));
+    }).catch(() => { if (live) setFindings('failed'); });
+    return () => { live = false; };
+  }, []);
+  return <div className="anniversary-overfit">
     <p className="trial-note">在系统提示、工具说明、帮手卡、Skill 里找只在一份题里成立的话：改动记录的写法、哪个文件不许改、周年庆的日子、几天退回。只是提示，不判分。小本子和门禁不查。</p>
-    <button type="button" onClick={run}>写死检查</button>
-    {findings && <><p role="status">{overfitSummary(findings)}</p>{findings.length > 0 && <ul>{findings.map((item, index) => <li key={index}>{item.message}</li>)}</ul>}</>}
-  </section>;
+    {findings === null ? <p role="status">正在查…</p> : findings === 'failed' ? <p role="alert">没查成：Skill 没读出来。关掉再点一次。</p>
+      : <><p role="status">{overfitSummary(findings)}</p>{findings.length > 0 && <ul>{findings.map((item, index) => <li key={index}>{item.message}</li>)}</ul>}</>}
+  </div>;
 }
 
 // ---- 帮手页：没人在旁边那组 ----

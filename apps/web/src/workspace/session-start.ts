@@ -16,9 +16,6 @@ import type { SessionLevelDefinition } from '../../../../packages/levels/src/ses
 import { getSessionLevel } from '../../../../packages/levels/src/session-levels';
 import { FIRST_NAME, demoReferenceDraft } from '../demo/director';
 import { emptyCanvas, preserveCanvasForSession, preservedCanvasFromSession } from '../editor/sharedcanvas';
-import { createLoopEditorState, loopEditorJson, LoopEditorStateSchema } from '../editor/loop/editor-state';
-import { pruneGroups } from '../editor/groups';
-import type { EditorGroup } from '../editor/groups';
 import { gatherModules } from '../editor/modules';
 import { foldSession } from '../editor/session-canvas/fold';
 import { SESSION_CANVAS_FIELD } from '../editor/session-canvas/state';
@@ -57,8 +54,6 @@ export function passedSessionDraft(definition: SessionLevelDefinition, passed: C
   if (passed.levelId !== definition.inherits.levelId || !passed.evaluationSnapshot.sessionSubmission) throw new Error('前一关还没有完整通过。');
   return draftFrom(definition, passed.evaluationSnapshot.solution, passed.snapshotId, previous);
 }
-/** 接线页是画布的几关。别的几关还是老接线页，一关一关换过来。 */
-const CANVAS_WIRING: readonly string[] = ['session-control', 'context-management', 'skills-resources', 'long-term-memory', 'coding-permissions', 'subagents'];
 /** 前一关的画布。没动过、没存过的，用第四关带过来的名字和模块，位置重新排。 */
 function canvasOf(previous: Draft | undefined): CanvasEditorState | null {
   const canvas = CanvasEditorStateSchema.safeParse(previous?.editorState.fieldValues[SESSION_CANVAS_FIELD]); if (canvas.success) return canvas.data;
@@ -83,19 +78,9 @@ function carriedSteps(started: SolutionSpec): string[] {
   const flow = started.agents[0]!.flow, done = Object.entries({ ...sessionSteps(flow), ...contextSteps(flow), ...systemSteps(flow), ...guardSteps(flow) }).filter(([, ok]) => ok).map(([step]) => step);
   return carriedLoop(flow) ? ['loop', ...done] : done;
 }
-/**
- * 前一关收着的，给第十一关的老接线页。等它换新画布时一起删。接线页是画布的关存在画布里，老接线页的存在它自己那份里。
- * 老接线页不认模块，当它自己的组用：里外两段线的记法不带，名字还是模块的名字。
- */
-function groupsOf(previous: Draft | undefined): readonly EditorGroup[] {
-  const canvas = canvasOf(previous), wiring = LoopEditorStateSchema.safeParse(previous?.editorState.fieldValues.sessionWiring);
-  return canvas ? (canvas.groups ?? []).filter(item => item.nodeIds.length >= 2).map(({ module: _module, segments: _segments, ...group }) => group) : wiring.success ? wiring.data.groups ?? [] : [];
-}
 function draftFrom(definition: SessionLevelDefinition, solution: SolutionSpec, baseSnapshotId: string | null, previous?: Draft): Draft {
   const connections = previous?.editorState.fieldValues.canvasConnections, started = definition.inherits.start(structuredClone(solution));
-  // 去第十一关：上一关收着的带过去。没有了的成员去掉，剩不到两样就散了。
-  const groups = pruneGroups(groupsOf(previous), started.agents.flatMap(agent => agent.flow.nodes.map(node => node.id)));
-  const carried = CANVAS_WIRING.includes(definition.level.id) ? { ...carriedCanvas(previous, started), carriedSteps: carriedSteps(started), [CARRIED_WIRES]: JSON.parse(JSON.stringify(foldSession(started).edges)) as JsonObject[] } : groups.length ? { sessionWiring: loopEditorJson({ ...createLoopEditorState(), groups: [...groups] }) } : {};
+  const carried = { ...carriedCanvas(previous, started), carriedSteps: carriedSteps(started), [CARRIED_WIRES]: JSON.parse(JSON.stringify(foldSession(started).edges)) as JsonObject[] };
   return DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: draftId(definition), levelId: definition.level.id, levelVersion: definition.level.version, solution: started,
     editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, fieldValues: { ...startFields(definition), ...(connections === undefined ? {} : { canvasConnections: structuredClone(connections) }), ...carried }, autoHistoryEnabled: false },
     revision: 0, baseSnapshotId, teachingStateRef: null, updatedAt: new Date().toISOString() });

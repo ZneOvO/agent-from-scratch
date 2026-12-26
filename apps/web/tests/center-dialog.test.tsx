@@ -2,9 +2,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { CANVAS_COMPONENTS, createCapabilityRegistry } from '../../../packages/capabilities/src';
+import { CANVAS_COMPONENTS } from '../../../packages/capabilities/src';
 import { CenterDialog } from '../src/ui/CenterDialog';
-import { ComponentIntroPage, sessionIntroPorts, teachingIntroPorts, useComponentIntros } from '../src/levels/guide/ComponentIntro';
+import { ComponentIntroPage, teachingIntroPorts, useComponentIntros } from '../src/levels/guide/ComponentIntro';
 import { COMPONENT_INTROS, COMPONENTS_MET_KEY, INTRODUCED_KINDS } from '../src/levels/guide/component-intros';
 import { guidedLevel } from '../src/levels/canvas';
 import { AgentProgress } from '../src/levels/guide/AgentMap';
@@ -20,7 +20,6 @@ import { sessionGuidedLevels } from '../src/levels/session/levels';
 beforeEach(() => { localStorage.clear(); HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; }; });
 afterEach(cleanup);
 
-const definitions = createCapabilityRegistry().listDefinitions();
 const dialog = () => document.querySelector<HTMLDialogElement>('dialog[open]');
 
 it('中心弹窗：挂上就打开，标题上面有小字，关闭按钮和 Esc 都走 close，先给写了 data-autofocus 的按钮焦点', () => {
@@ -52,14 +51,12 @@ it('第三、四关的 Tool Use 介绍页上没有“权限”：示意图和“
   expect(page(9)).toContain('权限：规则和档位，从权限策略来');
 });
 
-it('介绍页的端口：画布关去掉“进入”“继续”和还没教的；会话关加上“继续”以外的出口，标成执行线', () => {
+it('介绍页的端口：去掉“进入”“继续”和还没教的；别的出口标成执行线', () => {
   const tools = teachingIntroPorts('tools.execute', 4);
   expect([...tools.inputs, ...tools.outputs].map(port => port.name)).not.toContain('enter');
   expect([...tools.inputs, ...tools.outputs].map(port => port.name)).not.toContain('next');
   expect(teachingIntroPorts('llm.call', 1).inputs.length).toBeLessThan(teachingIntroPorts('llm.call', 4).inputs.length);
-  const next = sessionIntroPorts(definitions, 'session.nextTask');
-  expect(next.inputs.map(port => port.name)).toEqual(['response']);
-  expect(next.outputs).toEqual([{ name: 'intent' }, { name: 'task', control: true }, { name: 'empty', control: true }]);
+  expect(teachingIntroPorts('session.nextTask', 5).outputs).toEqual([{ name: 'task', control: true }, { name: 'empty', control: true }]);
 });
 
 function Intros({ due, agent = false, ready = true }: { due: readonly string[]; agent?: boolean; ready?: boolean }) {

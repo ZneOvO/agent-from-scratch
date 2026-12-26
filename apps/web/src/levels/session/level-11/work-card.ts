@@ -5,7 +5,7 @@ import { PERMISSION_MODE_INFO, PERMISSION_PORT } from '@agent-learning/contracts
 import type { DraftSolution, SolutionSpec } from '@agent-learning/contracts';
 import { permissionPlacement } from '../../../../../../packages/levels/src/permission-settings';
 import { delegateToolEnabled, rosterPlacement } from '../../../../../../packages/levels/src/roster-settings';
-import { componentNames } from '../../../editor/loop/names';
+import { componentNames } from '../../../editor/session-canvas/names';
 import { toolLabel } from '../level-10/helper-runs';
 
 /** 交付三份里一份的结果。 */

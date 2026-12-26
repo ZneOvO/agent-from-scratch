@@ -3,13 +3,13 @@ import type { SessionConnectionHandle } from './SessionConnection';
 import type { ConnectionSelection } from '../../credentials/connection-metadata';
 import type { PageBridge } from '../../workspace/page-bridge';
 import { JsonInspector, RawText } from '../../components/ReadContent';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from '../../ui/Icon';
 import { BarPortal } from '../../ui/BarPortal';
 import { applyCompaction, attemptRunId, helperRuleAdditions, PERMISSION_EXAMPLE_RULE, PROJECT_DRAFT_NAMES, SESSION_CONTROL_BOUNDS, SESSION_CURRENT_BUDGET, SESSION_LEGACY_BUDGET, SessionConfigurationSnapshotSchema, RunEventSchema } from '@agent-learning/contracts';
-import type { AnniversaryRound, CanvasEditorState, CanvasGraph, CompactionRecord, CompileResult, Draft, JsonObject, LevelManifest, MemoryEntry, ModuleKind, PermissionAnswer, PermissionQuestion, RoundLock, SessionArchive, SessionSubmissionResponse, SolutionSpec } from '@agent-learning/contracts';
-import { compactionOptions, compactionOptionsOf, evidenceConfiguration, renderCode, withCompactionOptions } from '../../../../../packages/authoring/src';
+import type { AnniversaryRound, CanvasEditorState, CanvasGraph, CompactionRecord, CompileResult, Draft, JsonObject, LevelManifest, MemoryEntry, ModuleKind, PermissionAnswer, PermissionQuestion, RoundLock, SessionArchive, SessionSubmissionResponse } from '@agent-learning/contracts';
+import { compactionOptionsOf, evidenceConfiguration, withCompactionOptions } from '../../../../../packages/authoring/src';
 import type { CompactionOptions } from '../../../../../packages/authoring/src';
 import { RunObserver } from '../../workspace/observer';
 import type { ObservationView } from '../../workspace/observer';
@@ -26,7 +26,6 @@ import { anniversaryEvaluationReport } from '../../../../../packages/evaluation/
 import { findConfiguration } from './level-11/board';
 import type { AnniversaryBoard, BoardState } from './level-11/board';
 import { useShowDevInfo } from '../../ui/dev-info';
-import { HelpTip } from '../../ui/HelpTip';
 import { helpText } from '../../ui/help-text';
 import { CoachBubble } from '../../ui/Coach';
 import { useCoachTour } from '../../ui/coach-tour';
@@ -38,9 +37,7 @@ import type { SessionFeedback } from '../../api/session-feedback';
 import { SessionErrorNotice } from './SessionErrorNotice';
 import { sessionRefreshCopy } from './refresh-copy';
 import { CompletionReward } from '../../components/CompletionReward';
-import { SessionKernelEditor, applySessionEditorCommand } from '../../editor/session';
-import type { SessionEditorLocation } from '../../editor/session';
-import { createLoopEditorState, loopEditorJson, LoopEditorStateSchema } from '../../editor/loop';
+import { applySessionEditorCommand } from '../../editor/session';
 import { useDemo } from '../../demo/entry';
 import { compileSessionDraft, draftRound, exactSolution, outputVersionLabel, runnableSolution, sessionBudget, sessionBudgetPolicy, sessionContextCalls } from './presentation';
 import { SessionWiring, SessionWiringView } from './SessionWiring';
@@ -53,7 +50,7 @@ import { cardNamer, modelNamer } from './card-names';
 import { wiringProblems } from './wiring-problems';
 import type { WiringProblem } from './wiring-problems';
 import { cardOf, foldSession, SESSION_CANVAS_FIELD, sessionRuntime } from '../../editor/session-canvas';
-import type { CanvasSpot, CanvasTransactionHandle } from '../../editor/sharedcanvas';
+import type { CanvasLocation, CanvasSpot, CanvasTransactionHandle } from '../../editor/sharedcanvas';
 import { componentTitle } from '../../editor/sharedcanvas';
 import { portName } from '../../editor/sharedcanvas/visual-model';
 import { recognised } from '../../../../../packages/levels/src/known-parts';
@@ -61,7 +58,7 @@ import { roundOfSolution } from '../../../../../packages/levels/src/session-leve
 import { RunSettings } from '../../workspace/RunSettings';
 import { useRailInset } from '../guide/rail-inset';
 import { ContextView } from '../../context/ContextView';
-import { ContextPanel, CompactionSettingsForm, NoContext, TrialsDialog } from './ContextPanel';
+import { ContextPanel, NoContext, TrialsDialog } from './ContextPanel';
 import { trialColumns, withoutTrialKeys, withTrialKey } from './trial-columns';
 import { SkillComparison, SkillPanel, summarizeSkillRun } from './SkillPanel';
 import { memoryStoreFor, permissionPromptsFor, projectStoreFor, projectTestsFor, skillStoreFor } from './lifetime';
@@ -101,11 +98,11 @@ import { SessionGuideRail } from './SessionGuideRail';
 import { SessionCompareDialog } from './SessionCompare';
 import { sessionGuidedLevel } from './levels';
 import { sessionLookup } from './lookup';
-import { advanceDue, advancedRound, guidePendingPorts, moduleSight, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sampleForNew, sampleLetter, sessionOfTopic, shelfRoundOf, usedLetter, withSessionGuide } from './guide';
+import { advanceDue, advancedRound, moduleSight, nextSessionTask, previewKey, sessionGuideProgress, sessionGuideView, sampleForNew, sampleLetter, sessionOfTopic, shelfRoundOf, usedLetter, withSessionGuide } from './guide';
 import type { SessionAnniversaryNow, SessionGuideNow, SessionGuideProgress, SessionGuideStep, SessionGuideTask, SessionHelp, SessionPage, SessionProjectNow, SessionSight } from './guide';
-import { enableDelegate, enableTool, fillHelpers, fullConcurrency, pickTrial, readerCalls, sessionHelp, wireFromReference, withReaderCalls } from './help';
+import { enableDelegate, enableTool, fillHelpers, fullConcurrency, pickTrial, readerCalls, sessionHelp, withReaderCalls } from './help';
 import { readTrials, withTrial } from '../guide/trials';
-import { sessionIntroPorts, teachingIntroPorts, useComponentIntros } from '../guide/ComponentIntro';
+import { teachingIntroPorts, useComponentIntros } from '../guide/ComponentIntro';
 import { useModuleIntros } from '../guide/ModuleIntro';
 import { collectHint, collectSpots, goToLayer, helpModule, layerSpot, moduleHelp, moduleLayer } from '../guide/module-steps';
 import type { LayerSpot, ModuleCanvas } from '../guide/module-steps';
@@ -146,8 +143,6 @@ type InputKind = 'initial' | 'supplement' | 'followUp';
 const phaseTitle = { idle: '空闲', starting: '正在启动', running: '正在运行', stopping: '正在停止，等当前这次调用结束', confirming: '正在收尾', loading: sessionRefreshCopy.loading, saveFailed: '结果没保存，已暂停', paused: '空闲', unknown: sessionRefreshCopy.unknown };
 const reportStatus: Record<string, string> = { passed: '通过', not_passed: '没通过', failed: '没通过', incomplete: '作品不全' };
 /** 有剧情的关卡，任务卡上方多一位员工。没有剧情的关卡，页面结构和以前一样。 */
-/** 草稿里属于引导的几项：撤销组件配置时不跟着退回。 */
-const GUIDE_KEYS = ['sessionGuide', 'trials'] as const;
 /** 没有自己的写法时，对话照原样画；没在跑，就没有事件。 */
 const noRules: SessionChatRules = {}, noEvents: ObservationView['trace']['events'] = [], NO_GRAPH: CanvasGraph = { version: '2.0.0', nodes: [], edges: [], entryNodeId: null, bindings: [] };
 /** 不是第十一关时，那块板的占位。 */
@@ -183,7 +178,6 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const migrationSaving = useRef(false);
   const [migrationBusy, setMigrationBusy] = useState(false), [migrationError, setMigrationError] = useState('');
   const [migrationAttempt, retryMigration] = useState(0);
-  const configurationUndo = useRef<Draft | null>(null);
   const [draftSaveFailed, setDraftSaveFailed] = useState(false);
   const saveFailure = useRef<unknown>(null);
   const operations = useRef(new Set<Promise<unknown>>());
@@ -195,14 +189,14 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const [observationRevision, setObservationRevision] = useState(0);
   const [observation, setObservation] = useState<ObservationView>();
   const [inspected, setInspected] = useState<{ configuration: import('@agent-learning/contracts').SessionConfigurationSnapshot; runId: string; runtime?: RuntimeProjection; at?: string }>();
-  const [hint, setHint] = useState(0), [location, setLocation] = useState<SessionEditorLocation>();
-  // 接线页换成前四关那张画布的关（page.canvas）：标签页进顶栏，运行设置是弹窗，提示浮一下就走。
+  const [hint, setHint] = useState(0), [location, setLocation] = useState<CanvasLocation>();
+  // 接线页就是前四关那张画布：标签页进顶栏，运行设置是弹窗，提示浮一下就走。
   const wiringPage = page.canvas, [settingsOpen, setSettingsOpen] = useState(false), [codeOpen, setCodeOpen] = useState(false), [railHidden, setRailHidden] = useState(false), railInset = useRailInset(!railHidden);
   /** “卡住了”里点过“把该接的口亮出来”的那一步。平时不亮。 */
   const [litStep, setLitStep] = useState<string | null>(null), [wiringRequest, setWiringRequest] = useState<WiringRequest | null>(null), requests = useRef(0);
   /** 模块：现在进到了哪个里面，画布告诉这边；要画布做的一下（收、进、出），等接线页装好了再做。 */
   const [inside, setInside] = useState<ModuleKind | null>(null), canvasRef = useRef<CanvasTransactionHandle>(null), [canvasAsk, setCanvasAsk] = useState<{ run(canvas: ModuleCanvas | null): void } | null>(null);
-  const [configuration, setConfiguration] = useState<StartConfiguration | null>(null), [checked, setChecked] = useState<CompileResult>(), [faults, setFaults] = useState<readonly WiringProblem[]>([]);
+  const [configuration, setConfiguration] = useState<StartConfiguration | null>(null), [faults, setFaults] = useState<readonly WiringProblem[]>([]);
   const [actionFeedback, setActionFeedback] = useState<SessionFeedback | null>(null);
   const [dialog, setDialog] = useState<'create' | 'rename' | 'delete' | 'deliver' | null>(null), [name, setName] = useState(''), [topic, setTopic] = useState(definition.topics[0]!.id);
   /** 框里换上了别的字（示例文字、填回来的那句），换掉的是学习者自己写的 mine。框里还是换上去的那段 put 时，能换回去。 */
@@ -213,7 +207,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const [presetEnabled, setPresetEnabled] = useState(Boolean(demo?.active)), preset = useRef<{ sessionId: string; kind: 'supplement' | 'followUp'; text: string; runId?: string; submitted: boolean; checking?: boolean } | null>(null);
   const [submission, setSubmission] = useState<SessionSubmissionResponse>(), [submittedAfter, setSubmittedAfter] = useState<string | null>(null), [choices, setChoices] = useState<Record<string, string>>({});
   const [, credentialVersion] = useState(0);
-  const [connected, setConnected] = useState(false), [showAll, setShowAll] = useState(false), [replays, setReplays] = useState(0);
+  const [connected, setConnected] = useState(false), [replays, setReplays] = useState(0);
   // ---- 第十一关：练习、彩排、交付那一轮在一块板上。一个工作区一块，切换关卡不丢正在跑的彩排和评测；彩排、评测时方案锁住。 ----
   const lesson = page.anniversary;
   const board: AnniversaryBoard | null = useMemo(() => lesson?.board(services, state.workspaceId) ?? null, [lesson, services, state.workspaceId]);
@@ -227,24 +221,10 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     sessionLabel = (sessionId: string) => { const index = [...state.sessions].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).findIndex(item => item.agentSessionId === sessionId); return index < 0 ? null : `第 ${index + 1} 个对话`; }, selectedId = state.selectedSession ?? '', selectedTopic = selected?.session.topic ?? topics[0]!;
   const contextCalls = useMemo(() => selected ? sessionContextCalls(selected) : [], [selected]);
   const run = state.run, activeHere = state.activeSession === selectedId && !!run && ['starting', 'running'].includes(run.status);
-  const registry = useMemo(() => createCapabilityRegistry(), []), definitions = useMemo(() => registry.listDefinitions(), [registry]);
-  const expandComposite = useCallback((node: import('@agent-learning/contracts').NodeSpec) => { const expand = registry.getRegistration(node.kind, node.version)?.expand; if (!expand) throw new Error('该节点不是可展开组件。'); return expand(node.config); }, [registry]);
+  const definitions = useMemo(() => createCapabilityRegistry().listDefinitions(), []);
   const compilation = useMemo(() => { try { return compileSessionDraft(definition, draft); } catch { return undefined; } }, [draft.solution, draft.editorState.fieldValues.budgetPolicy, round, budget]);
-  const wholeScope = useMemo(() => definition.scope(exactSolution(draft), round), [draft.solution, round]);
-  const scope = useMemo(() => wholeScope.focusNodeIds && !showAll ? { ...wholeScope, visibleNodeIds: wholeScope.focusNodeIds, order: wholeScope.focusNodeIds } : wholeScope, [wholeScope, showAll]);
   // 教上下文管理的关卡才有：教学窗口、阈值、下次会不会自动压缩。
   const contextState = useMemo(() => page.context && selected ? controller.contextStatus(exactSolution(draft), selectedId) : null, [state, draft.solution, selectedId]);
-  const viewScope = useMemo(() => {
-    // Mark only the inputs this round's reference wiring fills; an optional port left empty on purpose is not "to do".
-    let pendingPorts = scope.pendingPorts;
-    try {
-      const reference = definition.reference(exactSolution(draft), round).agents[0]!.flow.nodes;
-      pendingPorts = pendingPorts.filter(port => reference.find(node => node.id === port.nodeId)?.inputs[port.port]);
-    } catch { /* an unusual draft keeps the plain list */ }
-    return { ...scope, pendingPorts, references: scope.references.map(item => ({ ...item, label: page.referenceLabels[item.id] ?? item.label })) };
-  }, [scope, draft.solution, round]);
-  const checkNode = draft.solution.agents[0]!.flow.nodes.find(node => node.kind === 'context.check');
-  const wiring = LoopEditorStateSchema.safeParse(draft.editorState.fieldValues.sessionWiring);
   // 跑着的时候框里写的、自动替您发的，都是这一轮新学的那种：能排队就是排队，不然是补充。
   const automatic = stage.inputs.filter((kind): kind is 'supplement' | 'followUp' => kind !== 'initial').at(-1);
   const inputScope = `${selectedId}:${round}`;
@@ -287,9 +267,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     if (tutorialBlockedRef.current || migrationSaving.current) return;
     if (!controller.getSnapshot().canEdit) { setMessage('正在运行，方案暂时不能改。'); return; }
     let next = structuredClone(draftRef.current); change(next); next = retainBudgetMigration(draftRef.current, next); services.store.secrets.assertSafe(next);
-    // This undo owns a whole Draft; it must never overwrite a later ordinary edit.
-    configurationUndo.current = null;
-    draftRef.current = next; setDraft(next); setConfiguration(null); setChecked(undefined); setFaults([]);
+    draftRef.current = next; setDraft(next); setConfiguration(null); setFaults([]);
     persist('方案没保存上：可能正在运行，或者别的窗口也在改。请先别关页面。');
   };
   /** 画布上刚动的一下，要等停手才存，还没存的先记着这一份。 */
@@ -302,7 +280,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     if (owedView.current === view) owedView.current = null;
     return true;
   };
-  const persistConnection = async (expected: Draft, next: Draft, isCurrent: () => boolean, recordUndo = true) => {
+  const persistConnection = async (expected: Draft, next: Draft, isCurrent: () => boolean) => {
     if (connectionSaving.current || tutorialBlockedRef.current || !controller.getSnapshot().canEdit) return false;
     connectionSaving.current = true; setSaving(true);
     next = retainBudgetMigration(expected, next);
@@ -318,8 +296,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
         else { draftRef.current = result.draft; setDraft(result.draft); setMessage('设置已保存，但这时开始了一次运行，模型连接没有改。等运行结束后再改一次。'); }
         return;
       }
-      if (recordUndo) configurationUndo.current = structuredClone(expected);
-      draftRef.current = result.draft; setDraft(result.draft); setConfiguration(null); setChecked(undefined); setFaults([]); committed = true;
+      draftRef.current = result.draft; setDraft(result.draft); setConfiguration(null); setFaults([]); committed = true;
       saveFailure.current = null; setDraftSaveFailed(false);
     });
     queue.current = operation.catch(cause => { saveFailure.current = cause; setDraftSaveFailed(true); error(cause); });
@@ -340,8 +317,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     if (!next) return;
     migrationSaving.current = true; setMigrationBusy(true); setMigrationError('');
     try {
-      if (!await persistConnection(expected, next, () => !tutorialBlockedRef.current && controller.getSnapshot().canEdit, false)) setMigrationError('回复上限的调整没保存上，原来的设置没变。请重试。');
-      else configurationUndo.current = null;
+      if (!await persistConnection(expected, next, () => !tutorialBlockedRef.current && controller.getSnapshot().canEdit)) setMigrationError('回复上限的调整没保存上，原来的设置没变。请重试。');
     } finally { migrationSaving.current = false; setMigrationBusy(false); }
   };
   useEffect(() => {
@@ -382,6 +358,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       setMessage(pending.kind === 'supplement' ? '已经替您补上了。' : '已经替您排上了。');
     } finally { pending.checking = false; } }, true);
   }, [state]);
+  /** 第十一关还没有对话也能彩排、评测，那时候会话页上没有“先接上模型”。 */
+  const noModel = lesson ? '还没接上模型。点右上角的“运行设置”接上。' : '还没接上模型。到“会话”点“先接上模型”。';
   /** changed：临时换了压缩设置的方案，只拿来试压缩，不写进草稿。compacting：要的是写摘要的那一串，它还没接进循环也要查。 */
   async function check(changed?: Draft['solution'], compacting = false): Promise<StartConfiguration> {
     assertTutorialReady();
@@ -392,16 +370,15 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     assertTutorialReady();
     if (saveFailure.current) throw new Error('方案还没保存，请先点“重试保存”。');
     const refs = props.sessionId ? modelConnections.current?.refs() : undefined;
-    if (props.sessionId && !refs && wiringPage) throw new NotReady('还没接上模型。到“会话”点“先接上模型”。');
-    if (props.sessionId && !refs) { setTab('kernel'); throw new Error('请先给每个 LLM Call 连接模型：在“接线”里点“连接模型”。'); }
+    if (props.sessionId && !refs) throw new NotReady(noModel);
     const result = await props.preflight(changed ? { ...draftRef.current, solution: changed } : draftRef.current, refs ?? undefined); assertTutorialReady();
-    if (!changed) { setChecked(result.result); setConfiguration(result.configuration); }
+    if (!changed) setConfiguration(result.configuration);
     // 有几种接法编译查得过，跑起来却不对：照样标出来，先不跑。
-    const wrong = wiringPage ? wiringProblems(exactSolution(draftRef.current), result.result.diagnostics, compacting, canvasView?.state.groups) : []; setFaults(wrong);
+    const wrong = wiringProblems(exactSolution(draftRef.current), result.result.diagnostics, compacting, canvasView.state.groups); setFaults(wrong);
     // 错在模块外面的那根线，标在模块卡上：双击进去，左上角一样写着是哪里不对。
     const look = '标着“需检查”的卡，双击看是哪里不对。';
     if (wrong.length && compacting) throw new NotReady(`压缩那一串还没接好。到“接线”，${look}`);
-    if (!result.result.ok || !result.configuration || wrong.length) { setTab('kernel'); throw wiringPage ? new NotReady(`接线还跑不起来。${look}`) : new Error('接线还有问题，请看“接线”页右边的“需要修改”。'); }
+    if (!result.result.ok || !result.configuration || wrong.length) { setTab('kernel'); throw new NotReady(`接线还跑不起来。${look}`); }
     return result.configuration;
   }
   /** restored：第九关先问过“恢复底稿再跑”了。 */
@@ -425,7 +402,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     /** 照第几栏现在的设置试一次。 */
     trial: (index: number, options: CompactionOptions) => action(async () => { setMessage(''); keepTrial(); setTrialAsked({ index, before: controller.getSnapshot().compaction?.runId ?? null }); await controller.tryCompaction(await check(withCompactionOptions(draftRef.current.solution, options), true), selectedId); }),
     /** 选定一份：换成它的上下文，再把它的设置写进方案，以后自动压缩也照这个来。 */
-    choose: (record: CompactionRecord) => action(async () => { await controller.chooseCompaction(record.compactionId, selectedId); save(d => { d.solution = withCompactionOptions(d.solution, compactionOptionsOf(record)); }); setTrying(false); setMessage(wiringPage ? '已经换成这一份，它的设置也写进了“划分历史”。' : '已经换成这一份，它的设置也写进了“接线”里的“压缩设置”。'); }),
+    choose: (record: CompactionRecord) => action(async () => { await controller.chooseCompaction(record.compactionId, selectedId); save(d => { d.solution = withCompactionOptions(d.solution, compactionOptionsOf(record)); }); setTrying(false); setMessage('已经换成这一份，它的设置也写进了“划分历史”。'); }),
   };
   /** written：跑着的时候只有一个框，写好的字能当补充发，也能排队。 */
   async function submit(kind: InputKind, written: InputKind = kind) { assertTutorialReady(); const sessionId = selectedId, sent = text(written); await controller.submitFor(sessionId, sent, kind); clearAccepted(sessionId, written, sent); }
@@ -482,7 +459,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   // 刚才那次运行为什么没跑完：失败的、中断的都说。压缩失败在上下文面板里说。
   const broken = run && ['failed', 'interrupted'].includes(run.status) && !run.purpose && run.connection.agentSessionId === selectedId, brokenBy = selected?.reports.find(item => item.runId === run?.connection.runId)?.diagnostics ?? [];
   const failure = broken ? runFailure(run.status === 'interrupted' && !brokenBy.length ? PAGE_GONE : brokenBy, { toolCalls }) : null;
-  const wiringDone = !stage.runs || !!compilation?.ok && (wiringPage ? roundOfSolution(definition, exactSolution(draft)) >= round : !viewScope.pendingPorts.length);
+  const wiringDone = !stage.runs || !!compilation?.ok && roundOfSolution(definition, exactSolution(draft)) >= round;
   /** 刚才那次运行用的就是现在的方案和次数：亮灯、实时观察才对得上。 */
   const sameConfiguration = !!state.configuration && JSON.stringify(state.configuration.solution) === JSON.stringify(runnableSolution(definition, draft)) && state.configuration.maxModelCalls === budget;
   const windowTokens = definition.limits(definition.modelCalls.default).contextWindowTokens ?? 0;
@@ -569,14 +546,10 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     save(d => { d.solution = withAddedHelperRules(exactSolution(d), addedHelperRules.rules); d.editorState.fieldValues.helperRulesAt = addedHelperRules.at; });
     setMessage('确认卡上给帮手加的规则，已经写进“帮手”页的帮手卡。');
   }, [addedHelperRules, locked, state.activeSession, migrationBlocked]);
-  // 还没接的线：出口也算（接线页只标这一轮参考方案要接的输入，引导还要知道出口接了没有）。
-  const guidePending = useMemo(() => wiringPage ? [] : guidePendingPorts(definition, exactSolution(draft), round), [draft.solution, round]);
-  const reveal = useMemo(() => [...new Set(guidePending.map(port => port.nodeId))], [guidePending]);
-  const guideFixes = useMemo(() => !wiringPage && compilation && !compilation.ok ? [...new Set(compilation.diagnostics.flatMap(item => item.nodeId ? [item.nodeId] : []))] : [], [compilation]);
-  const canvasView = useSessionCanvas({ enabled: !!wiringPage, draft, writable: state.canEdit && !saving, save: saveView });
+  const canvasView = useSessionCanvas({ draft, writable: state.canEdit && !saving, save: saveView });
   // 换到别的关，不等停手，这就存：下一关第一次打开，要照着刚摆好的位置带过去。
   const left = props.active === false;
-  useLayoutEffect(() => { const view = owedView.current; if (left && view && canvasView && saveView(view)) canvasView.change(view, true); }, [left]);
+  useLayoutEffect(() => { const view = owedView.current; if (left && view && saveView(view)) canvasView.change(view, true); }, [left]);
   // “试两种设置”刚才试的是哪一栏。一试出来就算这一栏的，步骤当场打勾；记进进度要等存完，见 keepTrial。
   const [trialAsked, setTrialAsked] = useState<{ index: number; before: string | null } | null>(null), lastTrial = trialAsked && state.compaction?.trigger === 'trial' && state.compaction.runId !== trialAsked.before ? state.compaction : null;
   const trialDone = trialAsked && lastTrial?.status === 'completed' && lastTrial.compactionId ? { index: trialAsked.index, compactionId: lastTrial.compactionId } : null;
@@ -586,7 +559,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const anniversaryNow: SessionAnniversaryNow | null = board && boardNow ? { practice: boardNow.practice, rehearsals: boardNow.rehearsals, round: boardNow.round, busy: boardNow.busy, workspaceId: state.workspaceId, books: boardNow.books, book: key => board.book(key) } : null;
   // 演示里评测（test）通过了也往下走，看得到毕业页，只是不记通关。
   const roundPassed = !!lesson && !!boardNow && lesson.graduated(boardNow.round, !!demo?.active);
-  const guideNow: SessionGuideNow | null = guided && guideProgress ? { definition, round, archive: selected ?? null, archives, solution: exactSolution(draft), limits: definition.limits(budget, sessionBudgetPolicy(draft)), pending: guidePending, fixes: guideFixes, looked: guideProgress.looked, skipped: guideProgress.skipped, tried: triedNow, trials, passed: passedNow || roundPassed, finished: guideProgress.finished, skills: skillCount, notes, ...page.project ? { project: projectNow } : {}, ...lesson ? { anniversary: anniversaryNow } : {}, groups: canvasView ? canvasView.state.groups ?? [] : wiring.success ? wiring.data.groups ?? [] : [], ...Array.isArray(values.carriedSteps) ? { carried: values.carriedSteps.filter((step): step is string => typeof step === 'string') } : {} } : null;
+  const guideNow: SessionGuideNow | null = guided && guideProgress ? { definition, round, archive: selected ?? null, archives, solution: exactSolution(draft), limits: definition.limits(budget, sessionBudgetPolicy(draft)), looked: guideProgress.looked, skipped: guideProgress.skipped, tried: triedNow, trials, passed: passedNow || roundPassed, finished: guideProgress.finished, skills: skillCount, notes, ...page.project ? { project: projectNow } : {}, ...lesson ? { anniversary: anniversaryNow } : {}, groups: canvasView.state.groups ?? [], ...Array.isArray(values.carriedSteps) ? { carried: values.carriedSteps.filter((step): step is string => typeof step === 'string') } : {} } : null;
   const guideView = guided && guideProgress && guideNow ? sessionGuideView(guided, guideProgress, guideNow) : null;
   const guideStep = guideView && guideView.at >= 0 ? guideView.steps[guideView.at]!.step : null;
   /** 示例是要在新会话里跑的，选中的还是跑过的那个。 */
@@ -606,9 +579,6 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const saveGuide = (change: (fields: JsonObject) => void) => {
     if (tutorialBlockedRef.current || migrationSaving.current || connectionSaving.current || !controller.getSnapshot().canEdit) return false;
     let next = structuredClone(draftRef.current); change(next.editorState.fieldValues); next = retainBudgetMigration(draftRef.current, next); services.store.secrets.assertSafe(next);
-    // “撤销上次组件配置”会换回整份草稿：引导的记录跟着新的走，撤销不把它退回去。
-    const undo = configurationUndo.current;
-    if (undo) for (const key of GUIDE_KEYS) { const value = next.editorState.fieldValues[key]; if (value === undefined) delete undo.editorState.fieldValues[key]; else undo.editorState.fieldValues[key] = structuredClone(value); }
     draftRef.current = next; setDraft(next); persist('进度没保存上：可能正在运行，或者别的窗口也在改。请先别关页面。');
     return true;
   };
@@ -707,16 +677,16 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const [asked, setAsked] = useState<string | null>(null);
   // 第十关：引导里“看”的一步打开的窗口（三本意见簿、冲突回放）。
   const [viewing, setViewing] = useState<SessionSight | null>(null);
-  const openView = (sight: SessionSight) => { if (!page.views?.[sight]) return; setViewing(sight); };
+  const openView = (sight: SessionSight) => { if (!page.views?.[sight]) return; setViewing(sight); }, closeView = () => { setViewing(null); if (viewing) look(viewing); };
   const views = page.views ? Object.fromEntries(Object.entries(page.views).map(([sight, view]) => [sight, view!.label])) as Partial<Record<SessionSight, string>> : undefined;
   const shownView = viewing ? page.views?.[viewing] : undefined;
   // 剧情。没有剧情的关卡不放（键随便给一个，ready 一直是 false）。
   const scenes = useLevelScenes({ opening: page.story?.opening ?? 'employee/intro', closing: page.story?.closing ?? 'employee/intro', ready: !!page.story && !tutorialBlocked, passed: guided ? !!guideProgress?.finished : situation.report?.status === 'passed', replays, storageKey: demo?.active ? 'agent-learning-demo-story-seen' : undefined });
   // 进入有新组件的任务，组件放上接线图以后，先一个组件一页介绍它（访谈记录意见 5）。在“接线”这一页、别的窗口都关着才放；看完，新组件在图上闪一下。
   const introsDue = guideTask && guideView && !guideView.complete && guideTask.round <= round && advancedRound(values, round) >= guideTask.round ? guideTask.opens : [];
-  const intros = useComponentIntros({ due: introsDue, ready: tab === 'kernel' && !inspected && !tutorialBlocked && !scenes.open && !dialog && !comparing && !viewing && !restoreAsk, ports: kind => wiringPage ? teachingIntroPorts(kind, page.number) : sessionIntroPorts(definitions, kind) });
+  const intros = useComponentIntros({ due: introsDue, ready: tab === 'kernel' && !inspected && !tutorialBlocked && !scenes.open && !dialog && !comparing && !viewing && !restoreAsk, ports: kind => teachingIntroPorts(kind, page.number) });
   // 画布上那张图：只有收着模块、或者正在做模块的步骤时才用得上。收成一个模块，弹一次它的介绍。
-  const moduleStep = guideStep ? moduleHelp(guideStep.help) : undefined, modular = !!wiringPage && (!!moduleStep || sight.groups.some(group => group.module));
+  const moduleStep = guideStep ? moduleHelp(guideStep.help) : undefined, modular = !!moduleStep || sight.groups.length > 0;
   const drawn = useMemo((): CanvasGraph => modular ? foldSession(exactSolution(draft)) : NO_GRAPH, [draft.solution, modular]);
   const moduleIntros = useModuleIntros({ documentKey: canvasKey, graph: drawn, groups: sight.groups, ready: tab === 'kernel' && !inspected && !tutorialBlocked && !scenes.open && !intros.open && !dialog && !comparing && !viewing && !restoreAsk, ports: module => modulePorts(module, { level: page.number, round: shelfRoundOf(guided, guideProgress?.task ?? 1, values, round) }) });
   // 任务做完，在屏幕中间弹完成页（访谈记录意见 6）。只在这次打开页面时刚做完才弹，导入不弹；剧情、介绍和别的窗口关了再弹。
@@ -744,10 +714,10 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     await queue.current;
     if (saveFailure.current) throw new Error('方案还没保存，请先点“重试保存”。');
     const refs = props.sessionId ? modelConnections.current?.refs() : undefined;
-    if (props.sessionId && !refs) throw new Error('请先给每个 LLM Call 连接模型：在“接线”里点“连接模型”。');
+    if (props.sessionId && !refs) throw new Error(noModel);
     const changed = structuredClone(draftRef.current); changed.editorState.fieldValues.sessionBudget = maxModelCalls;
     const result = await props.preflight(changed, refs ?? undefined);
-    if (!result.result.ok || !result.configuration) throw new Error('接线还有问题，请看“接线”页右边的“需要修改”。');
+    if (!result.result.ok || !result.configuration) throw new Error('接线还跑不起来。');
     return result.configuration;
   }
   /** 交付通过（真的模型跑的）：拿评测里判过的一次用的方案写正式记录，存通关。 */
@@ -764,7 +734,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const anniversaryHost: AnniversaryHost | null = board && boardNow ? {
     services, workspaceId: state.workspaceId, control: controller, board, now: boardNow, solution: exactSolution(draft), archives,
     demo: !!demo?.active, locked, running: !!state.activeSession && !boardNow.busy,
-    configure: configureFor, maxModelCalls: () => sessionBudget(definition, draftRef.current),
+    configure: configureFor, check: async () => { await check(); }, maxModelCalls: () => sessionBudget(definition, draftRef.current),
     lock: async () => {
       const config = await check(), model = modelOf(draftRef.current);
       if (!model) throw new Error('请先给 LLM Call 连接模型。');
@@ -841,13 +811,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     if (tutorialBlockedRef.current) return;
     setInspected(undefined);
     switch (help.does) {
-      case 'wire': {
-        let next: SolutionSpec;
-        try { const now = exactSolution(draftRef.current); next = wireFromReference(now, definition.reference(now, round), help.wire); }
-        catch { setMessage('现在的接法和参考方案差得太多，这一步没法替您接。请照提示自己接。'); return; }
-        save(d => { d.solution = next; }); setTab('kernel'); return;
-      }
-      // 新画布：和自己改线走同一条路，由画布去做，撤销一次退这一步。
+      // 和自己改线走同一条路，由画布去做，撤销一次退这一步。
       case 'connect': {
         // 收着模块，先走到要动手的那一层，看得见再接。有一张放错了一层的，替他挪好，看挪去的那一层。
         const layer = helpLayer(gap, inside), connect = () => setWiringRequest({ id: ++requests.current, solve: solution => helped(solution, help.connect, wiresBefore(draftRef.current.editorState), sight.groups) });
@@ -876,8 +840,9 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       case 'look':
         if (help.sight === 'compare') openCompare();
         else if (page.views?.[help.sight]) openView(help.sight);
-        // 第十一关：写死检查在接线页，没人在旁边那组在帮手页，点过就算。
-        else if (lesson && (help.sight === 'overfit' || help.sight === 'group')) { setTab(help.sight === 'overfit' ? 'kernel' : 'helpers'); look(help.sight); }
+        // 第十一关：写死检查替他点开，关上就打勾；没人在旁边那组在帮手页，点过就算。
+        else if (lesson && help.sight === 'overfit') { setTab('kernel'); setViewing('overfit'); }
+        else if (lesson && help.sight === 'group') { setTab('helpers'); look(help.sight); }
         // 第五关“看每次递给她什么”：打开最近那一次的，关上就打勾。
         else if (help.sight === 'requests' && selected?.reports.length) { setTab('sessions'); setAsked(selected.reports.at(-1)!.runId); }
         // 要看的在“试两种设置”窗口里：第一下打开给他看，看完关上，第二下替他点“看完了”。
@@ -946,15 +911,15 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     return round < rounds ? `这一轮做完了。到“课程”点“进入第 ${round + 1} 轮”。` : '到“作品与评测”，点“选择作品并评测”。';
   })();
 
-  // ---- 新画布的接线页：组件箱给到第几个任务、卡住了还差什么、亮灯。 ----
+  // ---- 接线页：组件箱给到第几个任务、卡住了还差什么、亮灯。 ----
   const shelfRound = shelfRoundOf(guided, guideProgress?.task ?? 1, values, round), waiting = !!guideTask?.opens.length && shelfRound < guideTask.round;
-  const shelfNote = waiting ? '先照现在的样子跑一次。跑完，这里会多出新组件。' : wiringPage && !Object.keys(wiringPage.shelf(shelfRound)).length ? '这个任务不用接线。' : undefined;
-  const gap = useMemo(() => wiringPage && guideStep?.connect ? wiringGap(exactSolution(draft), guideStep.connect, wiresBefore(draft.editorState), sight.groups, compilation?.diagnostics) : null, [draft.solution, guideStep?.id, canvasView?.state.groups, compilation]);
+  const shelfNote = waiting ? '先照现在的样子跑一次。跑完，这里会多出新组件。' : !Object.keys(wiringPage.shelf(shelfRound)).length ? '这个任务不用接线。' : undefined;
+  const gap = useMemo(() => guideStep?.connect ? wiringGap(exactSolution(draft), guideStep.connect, wiresBefore(draft.editorState), sight.groups, compilation?.diagnostics) : null, [draft.solution, guideStep?.id, canvasView.state.groups, compilation]);
   // 有一张卡放错了一层：先叫他挪，挪好了再亮要接的口。
   const astray = gap?.move, lit = !!guideStep && litStep === guideStep.id && !astray;
   // 第五关任务 2，第一次里外各接一段：不用点开“卡住了”，该接的两个口自己亮一回。别的任务、后面的关都不亮。
   const through = page.number === 5 && guideStep?.id === FIRST_THROUGH && guideNow && !lit && !astray ? firstThrough(guideNow) : null, throughKey = JSON.stringify(through), throughHint = useMemo(() => through, [throughKey]);
-  const cardName = useMemo(() => cardNamer(wiringPage ? foldSession(exactSolution(draft)) : NO_GRAPH, canvasView?.state.groups ?? [], canvasView?.state.displayNames ?? {}), [draft.solution, canvasView?.state.groups, canvasView?.state.displayNames]), modelTitle = modelNamer(exactSolution(draft), nodeId => cardName(nodeId, 'llm.call'));
+  const cardName = useMemo(() => cardNamer(foldSession(exactSolution(draft)), canvasView.state.groups ?? [], canvasView.state.displayNames), [draft.solution, canvasView.state.groups, canvasView.state.displayNames]), modelTitle = modelNamer(exactSolution(draft), nodeId => cardName(nodeId, 'llm.call'));
   const toCanvas = () => { setInspected(undefined); setTab('kernel'); };
   // 模块只接了一头的口也算空着：点名字，差里面的进到里面，差外面的回到外面、停在模块上。卡在模块里，画布直接进去、停在那张。
   const halves = (gap?.halves ?? []).map(({ module, port, missing, text }) => ({ id: `${moduleCardId(module)}:${port}:${missing}`, name: MODULES[module].name, ports: text.replace(`“${MODULES[module].name}”的`, ''), module, missing }));
@@ -966,7 +931,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     // 有一张放错了一层，先挪它：这时候亮不出口来，按钮也不给。
     missing: gap.missing.map(componentTitle), next: gap.next !== null && !astray, lit, light: () => { toCanvas(); setLitStep(lit ? null : guideStep!.id); }, locate: (id: string) => { toCanvas(); const half = halves.find(item => item.id === id); if (half?.missing === 'inside') setCanvasAsk({ run: canvas => goToLayer(canvas, half.module) }); else setLocation({ nodeId: half ? moduleCardId(half.module) : id }); } };
   const shownRun = observation && run && observation.trace.runId === run.connection.runId && sameConfiguration ? observation : undefined;
-  const runtime = useMemo(() => !wiringPage || !shownRun || !run || !compilation?.ok ? undefined : sessionRuntime(exactSolution(draft), compilation.sourceMap.entries, {
+  const runtime = useMemo(() => !shownRun || !run || !compilation?.ok ? undefined : sessionRuntime(exactSolution(draft), compilation.sourceMap.entries, {
     scope: { workspaceId: state.workspaceId, documentId: props.level.id, sessionId: run.connection.agentSessionId, methodId: run.connection.configurationFingerprint }, runId: shownRun.trace.runId, status: shownRun.report?.status ?? 'running', diagnostics: shownRun.report?.diagnostics ?? [], source: shownRun.source ?? 'live',
     connection: shownRun.connection === 'stopping' ? 'disconnected' : shownRun.connection ?? 'connected', events: shownRun.trace.events.flatMap(event => { const result = RunEventSchema.safeParse(event); return result.success ? [result.data] : []; }),
   }), [shownRun, compilation, draft.solution]);
@@ -987,15 +952,15 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   });
   const pageNames = { lesson: '课程', kernel: '接线', skills: 'Skill', memory: '记忆', project: '项目', permissions: '权限', helpers: '帮手', sessions: '会话', delivery: page.pageNames?.delivery ?? '作品与评测', questions: '题目', graduation: '毕业', free: '自由试运行' };
   const tabs: readonly WorkspaceTab[] = [...guided ? [] : ['lesson'] as const, ...lesson ? ['questions'] as const : [], 'kernel', ...page.skills ? ['skills'] as const : [], ...page.memory ? ['memory'] as const : [], ...page.project ? ['project'] as const : [], ...page.project && round >= page.project.permissionsFromRound ? ['permissions'] as const : [], ...page.helpers && round >= page.helpers.fromRound ? ['helpers'] as const : [], 'sessions', 'delivery', ...graduated || tab === 'graduation' ? ['graduation'] as const : [], ...graduated || tab === 'free' ? ['free'] as const : []] as const;
-  const tabButtons = tabs.map(value => <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)}>{pageNames[value]}{wiringPage && value === 'kernel' && unseenRun && <i role="img" aria-label="这次运行可以看亮灯" title="这次运行可以看亮灯" />}{value === 'sessions' && question && !(tab === 'sessions' && (!state.activeSession || state.activeSession === selectedId)) && <i role="img" aria-label="她在等您决定" title="她在等您决定" />}</button>);
-  const onCanvas = !!wiringPage && !!canvasView && tab === 'kernel';
+  const tabButtons = tabs.map(value => <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)}>{pageNames[value]}{value === 'kernel' && unseenRun && <i role="img" aria-label="这次运行可以看亮灯" title="这次运行可以看亮灯" />}{value === 'sessions' && question && !(tab === 'sessions' && (!state.activeSession || state.activeSession === selectedId)) && <i role="img" aria-label="她在等您决定" title="她在等您决定" />}</button>);
+  const onCanvas = tab === 'kernel';
   // ---- 模块：画布装好了，把该点的地方圈出来；要它收、进、出的，等这一轮画完再做：画布要当场画出来，画到一半不让插。离开接线页，就算回到了外面。 ----
   const drawing = onCanvas && !inspected;
   useEffect(() => { if (!drawing) { setInside(null); return; } if (!canvasAsk) return; setCanvasAsk(null); queueMicrotask(() => canvasAsk.run(canvasRef.current)); }, [drawing, canvasAsk]);
   // “停在哪张卡”只管这一次：交给画布了就忘掉。不然每次回到接线页都会再跳过去，卡在模块里的，就每次都进到模块里。（子组件的 effect 先跑，这时候它已经拿到了。）
   useEffect(() => { if (drawing && location) setLocation(undefined); }, [drawing, location]);
   const callable = drawing && !tutorialBlocked && !state.activeSession && !working, layerCall: LayerSpot | null = callable && !lit && !through ? layerSpot(moduleStep ? moduleLayer(moduleStep, sight) : gapLayer(gap, inside), inside, drawn, sight.groups) : null;
-  const collecting = callable && !layerCall ? moduleStep : undefined, picked = canvasView?.state.selectedNodeIds ?? [];
+  const collecting = callable && !layerCall ? moduleStep : undefined, picked = canvasView.state.selectedNodeIds;
   const spots: readonly CanvasSpot[] = layerCall ? [layerCall] : callable && astray ? [{ nodeId: astray.nodeId, label: '', move: astray.module }] : collectSpots(collecting, drawn, picked), collectSign = collectHint(collecting, drawn, picked);
   // 内容没变就给同一份：每次都换新的，整张画布跟着重画。
   const spotlight = useMemo(() => spots, [JSON.stringify(spots)]), moduleHint = useMemo(() => collectSign, [collectSign?.label]);
@@ -1011,15 +976,15 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   const runPath = (runId: string, wiringAt: string | null): ChatPath => {
     const now = run?.connection.runId === runId && sameConfiguration, broken = wiringAt?.split(':')[0];
     return { label: broken ? '看看是哪张卡' : now && activeSelected ? '看接线' : '看这次走了哪几张', go: () => {
-      const cardIn = (solution: Parameters<typeof cardOf>[0]) => broken ? wiringPage ? cardOf(solution)(broken) : broken : undefined;
+      const cardIn = (solution: Parameters<typeof cardOf>[0]) => broken ? cardOf(solution)(broken) : undefined;
       if (now) { const card = cardIn(exactSolution(draft)); setInspected(undefined); if (card) setLocation({ nodeId: card }); setTab('kernel'); return; }
       const item = selected?.evidence.find(entry => entry.envelope.payload.runId === runId && entry.envelope.payload.kind === 'report') ?? selected?.evidence.find(entry => entry.envelope.payload.runId === runId);
       const parsed = selected && item ? SessionConfigurationSnapshotSchema.safeParse(evidenceConfiguration(selected, item)) : null;
       if (!selected || !parsed?.success) { setMessage('这条旧记录里没有当时用的方案。'); return; }
       if (!recognised(parsed.data.solution)) { setMessage('那次用的方案太旧了，里面有的组件现在没有了，看不了。'); return; }
       const configuration = parsed.data, card = cardIn(configuration.solution), report = selected.reports.find(entry => entry.runId === runId);
-      setLocation(card && !wiringPage ? { nodeId: card } : undefined); setInspected({ configuration, runId, ...card ? { at: card } : {} }); setTab('kernel');
-      if (wiringPage) action(async () => {
+      setLocation(undefined); setInspected({ configuration, runId, ...card ? { at: card } : {} }); setTab('kernel');
+      action(async () => {
         const { events } = await services.store.trace(runId);
         if (!events.length) { setMessage('这次走了哪几张，已经没有记录了。'); return; }
         const seen = sessionRuntime(configuration.solution, configuration.program.sourceMap.entries, { scope: { workspaceId: state.workspaceId, documentId: props.level.id, sessionId: selected.session.agentSessionId, methodId: item!.envelope.payload.configurationFingerprint }, runId, status: report?.status ?? 'completed', diagnostics: report?.diagnostics ?? [], source: 'live', connection: 'connected', events: events.flatMap(event => { const result = RunEventSchema.safeParse(event); return result.success ? [result.data] : []; }) });
@@ -1029,8 +994,8 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
   };
   // 现在不能跑的原因，写在“开始运行”旁边：没接模型，或者别的会话正在跑。
   const runningName = state.sessions.find(session => session.agentSessionId === state.activeSession)?.name ?? '一个会话';
-  const cannotStart = tutorialBlocked || working > 0 || !state.canStart || saving || needsModel || !wiringPage && !compilation?.ok;
-  const why = connectFirst || (state.activeSession && !activeSelected ? <small>{runningName} 正在跑，等它跑完</small> : !wiringPage && !compilation?.ok ? <small>接线还没接好</small> : null);
+  const cannotStart = tutorialBlocked || working > 0 || !state.canStart || saving || needsModel;
+  const why = connectFirst || (state.activeSession && !activeSelected ? <small>{runningName} 正在跑，等它跑完</small> : null);
   const keeps = definition.rounds.some(item => !item.runs);
   const composer = () => selected && <SessionComposer sessionId={selectedId} formatOf={chatRules.formatOf} act={action} blocked={working > 0 || state.hasUnsavedResults} locked={tutorialBlocked || state.otherTab}
     rows={waitingRows(selected, { activeRunId: activeSelected ? run?.connection.runId ?? null : null, kept: stage.runs ? kept?.inputId ?? null : null })}
@@ -1080,7 +1045,7 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       <p className="session-status" role="status" data-phase={state.phase}><strong>{statusLabel}</strong>{state.activeSession && <span> · 正在运行：{state.sessions.find(session => session.agentSessionId === state.activeSession)?.name ?? '一个会话'}</span>}<span> · {draftSaveFailed ? '方案没保存上' : saving ? '方案保存中' : '方案已保存'}</span>{dev && run && <small> · Run {run.connection.runId}</small>}</p>
       {state.activeSession && (tab !== 'sessions' || state.activeSession !== selectedId) && <button className="workbench-stop danger" aria-label="停止当前工作区任务" title="停止正在进行的运行" disabled={recovering || state.otherTab} onClick={() => action(() => controller.stop(), true)}><Icon name="stop" size={13} />停止</button>}
       <button className="icon-button" aria-label={sessionRefreshCopy.button} title={sessionRefreshCopy.buttonTitle} disabled={recovering || state.phase === 'loading'} onClick={recover}><Icon name="refresh" /></button>
-      {wiringPage && <button className="icon-button" aria-label="运行设置" title="运行设置" onClick={() => setSettingsOpen(true)}><Icon name="sliders" /></button>}
+      <button className="icon-button" aria-label="运行设置" title="运行设置" onClick={() => setSettingsOpen(true)}><Icon name="sliders" /></button>
       {props.tutorialEntry}
     </div></header></BarPortal>
     {props.sessionId && <SessionConnection services={services} sessionId={props.sessionId} active={props.active !== false} {...(props.bridge ? { bridge: props.bridge } : {})} draft={draft} disabled={locked} activationLocked={!state.canEdit} nodeId={modelNode} back={tab === 'sessions' ? '会话' : '接线'} words={words} onClose={() => setModelNode(null)} maxOutputTokens={definition.limits(budget, sessionBudgetPolicy(draft)).maxOutputTokens} connectionRef={modelConnections} onConnected={setConnected} persist={persistConnection} saveMetadata={saveConnectionMetadata} />}
@@ -1103,19 +1068,15 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
       {round < rounds && !(topics.every(observed) && compilation?.ok) && <p className="session-next-note">{words.nextRoundLocked}</p>}
       <details className="session-help" open={hint > 0} onToggle={event => setHint(event.currentTarget.open ? 1 : 0)}><summary>卡住了？看提示</summary><p>{copy.help}</p><ul>{page.generalHelp.map(line => <li key={line}>{line}</li>)}</ul>{dev && <details><summary>当前实际内核的完整接线参考（只读）</summary><pre>{JSON.stringify(definition.reference(exactSolution(draft), round), null, 2)}</pre></details>}</details>
     </div>}
-    {onCanvas && wiringPage && (inspected ? <section className="session-inspected"><header style={{ paddingRight: railInset }}><strong>这是那次用的方案{dev && ` · ${inspected.runId}`}</strong><button disabled={locked} onClick={restoreInspected}>改回这个方案</button><button onClick={() => setInspected(undefined)}>回到现在的</button></header>
+    {onCanvas && (inspected ? <section className="session-inspected"><header style={{ paddingRight: railInset }}><strong>这是那次用的方案{dev && ` · ${inspected.runId}`}</strong><button disabled={locked} onClick={restoreInspected}>改回这个方案</button><button onClick={() => setInspected(undefined)}>回到现在的</button></header>
       <div><SessionWiringView documentKey={`inspected:${inspected.runId}`} level={page.number} solution={inspected.configuration.solution} wiring={wiringPage} positions={draft.editorState} definitions={definitions} inset={railInset} windowTokens={windowTokens} {...(inspected.runtime ? { runtime: inspected.runtime } : {})} {...(inspected.at ? { at: inspected.at } : {})} /></div></section>
-      : <SessionWiring canvas={canvasRef} onModuleChange={setInside} spotlight={spotlight} moduleHint={moduleHint} documentKey={canvasKey} level={page.number} wiring={wiringPage} solution={exactSolution(draft)} fieldValues={values} view={canvasView!} definitions={definitions} shelfRound={shelfRound} note={shelfNote} fresh={waiting ? [] : guideTask?.opens ?? []}
-        locked={!state.canEdit || tutorialBlocked} suspended={props.interactionSuspended ?? false} decoration={decoration} problems={faults} windowTokens={windowTokens} runtime={runtime} failure={failure ? `${failure.reason}${failure.next}` : null} flashKinds={intros.flash} onFlashed={intros.flashed}
-        hint={lit ? gap?.next ?? null : throughHint} location={location} request={wiringRequest} onRequestDone={refused => { setWiringRequest(null); if (refused) setMessage('现在的接法差得太多，这一步没法替您接。请照提示自己接。'); }} inset={railInset} {...(dev ? { toolbarEnd: <button type="button" onClick={() => setCodeOpen(true)}>代码</button> } : {})} onConfigureModel={setModelNode}
+      : <SessionWiring canvas={canvasRef} onModuleChange={setInside} spotlight={spotlight} moduleHint={moduleHint} documentKey={canvasKey} level={page.number} wiring={wiringPage} solution={exactSolution(draft)} fieldValues={values} view={canvasView} definitions={definitions} shelfRound={shelfRound} note={shelfNote} fresh={waiting ? [] : guideTask?.opens ?? []}
+        locked={!state.canEdit || tutorialBlocked || !!boardNow?.busy} suspended={props.interactionSuspended ?? false} decoration={decoration} problems={faults} windowTokens={windowTokens} runtime={runtime} failure={failure ? `${failure.reason}${failure.next}` : null} flashKinds={intros.flash} onFlashed={intros.flashed}
+        hint={lit ? gap?.next ?? null : throughHint} location={location} request={wiringRequest} onRequestDone={refused => { setWiringRequest(null); if (refused) setMessage('现在的接法差得太多，这一步没法替您接。请照提示自己接。'); }} inset={railInset} {...(dev || lesson ? { toolbarEnd: <>{dev && <button type="button" onClick={() => setCodeOpen(true)}>代码</button>}{lesson && <button type="button" onClick={() => setViewing('overfit')}>写死检查</button>}</> } : {})} onConfigureModel={setModelNode}
         onConfigure={(nodeId, config) => save(d => { const node = exactSolution(d).agents[0]!.flow.nodes.find(item => item.id === nodeId); if (node) node.config = config; })}
         onConfigureSolution={change => save(d => { d.solution = change(exactSolution(d)); })}
         onOpenPage={kind => { const to = CARD_PAGES[kind]; if (!to || !tabs.includes(to)) return false; setTab(to); return true; }}
-        onChange={({ command, scope: allowed, editorState }) => { owedView.current = command ? null : editorState; canvasView!.change(editorState, !!command); if (command && allowed) save(d => { d.solution = applySessionEditorCommand(exactSolution(d), allowed, command, !controller.getSnapshot().canEdit); d.editorState.fieldValues[SESSION_CANVAS_FIELD] = JSON.parse(JSON.stringify(editorState)); }); }} />)}
-    {tab === 'kernel' && !wiringPage && <div>{lesson && anniversaryHost && <lesson.Kernel host={anniversaryHost} />}{inspected && <section className="session-detail"><h3>这次运行用的方案{dev && ` · ${inspected.runId}`}</h3><button disabled={locked} onClick={restoreInspected}>改回这次运行用的方案</button><button onClick={() => setInspected(undefined)}>回到现在的方案</button><SessionKernelEditor solution={inspected.configuration.solution} definitions={definitions} scope={definition.scope(inspected.configuration.solution, round)} round={round} diagnostics={[]} readOnly onCommand={() => {}} {...(location ? { location } : {})} {...(() => { const projection = renderCode(inspected.configuration.program, registry); return projection.ok ? { projection: projection.value } : {}; })()} /></section>}<div hidden={!!inspected}>{locked && <p className="session-readonly">正在运行或保存，方案暂时不能改。</p>}<p className="session-identity">{page.inherited}{dev && ` 来源：${draft.baseSnapshotId}`}</p>{wholeScope.focusNodeIds && <label className="session-focus"><input type="checkbox" checked={showAll} onChange={event => setShowAll(event.target.checked)} />显示全部组件（现在只显示和这一关有关的 {wholeScope.focusNodeIds.length} 个）</label>}<SessionKernelEditor decorationVisible={decoration} interactionSuspended={props.interactionSuspended ?? false} solution={draft.solution} definitions={definitions} scope={viewScope} round={round} hint={copy.wiring ?? []} flashKinds={intros.flash} reveal={reveal} onFlashed={intros.flashed} intro={intros} diagnostics={checked?.diagnostics ?? compilation?.diagnostics ?? []} readOnly={locked} active={!state.canEdit} {...(observation && observation.trace.runId === run?.connection.runId && selectedId === run.connection.agentSessionId && state.configuration && JSON.stringify(state.configuration.solution) === JSON.stringify(exactSolution(draft)) && state.configuration.maxModelCalls === budget ? { observation: { runId: observation.trace.runId, scope: { workspaceId: state.workspaceId, documentId: props.level.id, sessionId: selectedId, methodId: run.connection.configurationFingerprint }, source: observation.source ?? 'live', ...(observation.report ? { status: observation.report.status, diagnostics: observation.report.diagnostics } : {}), connection: observation.connection === 'stopping' ? 'disconnected' : observation.connection ?? 'connected', gaps: observation.trace.gaps, events: observation.trace.events.flatMap(event => { const result = RunEventSchema.safeParse(event); return result.success ? [result.data] : []; }), calls: observation.report?.calls ?? [], ...(run ? { state: run } : {}) } } : {})} {...(location ? { location } : {})} onLocate={setLocation} editorState={wiring.success ? wiring.data : createLoopEditorState()} onEditorStateChange={value => { if (!locked) save(d => { d.editorState.fieldValues.sessionWiring = loopEditorJson(value); }); }} onCommand={command => save(d => { d.solution = applySessionEditorCommand(d.solution, { ...scope, definitions }, command, !controller.getSnapshot().canEdit); })} {...(compilation?.ok ? { projection: { code: compilation.code, sourceMap: compilation.sourceMap } } : {})} expandComposite={expandComposite} onConfigureModel={setModelNode} renderSettings={({ readOnly }) => <>{page.project?.Settings && <page.project.Settings round={round} solution={exactSolution(draft)} disabled={readOnly} onChange={change => save(d => { d.solution = change(exactSolution(d)); })} />}{page.context && compactionOptions(draft.solution) && <CompactionSettingsForm key={JSON.stringify([compactionOptions(draft.solution), checkNode?.config])} options={compactionOptions(draft.solution)!} threshold={checkNode ? Number(checkNode.config.thresholdPercent) : null} disabled={readOnly} onSave={(options, percent) => save(d => { d.solution = withCompactionOptions(d.solution, options); if (percent !== null) for (const node of d.solution.agents[0]!.flow.nodes) if (node.kind === 'context.check') node.config = { thresholdPercent: percent }; })} />}<fieldset disabled={readOnly}><p>要换模型连接，双击 LLM Call，或点上面的“连接模型”按钮。</p><div className="session-setting-row"><label className="field">每次运行最多调用模型<select aria-label="每次运行最多调用模型" value={budget} onChange={event => { const value = Number(event.target.value); save(d => { d.editorState.fieldValues.sessionBudget = value; }); }}>{Array.from({ length: definition.modelCalls.maximum - definition.modelCalls.minimum + 1 }, (_, i) => i + definition.modelCalls.minimum).map(value => <option key={value} value={value}>{value} 次</option>)}</select></label><HelpTip topic="sessionModelCalls" /></div><p>{words.redoAfterChange}</p></fieldset>{dev && <details><summary>实际绑定与完整参数</summary><pre>{JSON.stringify(draft.solution.bindings, null, 2)}</pre></details>}</>} /><div className="actions"><button disabled={locked || !configurationUndo.current} onClick={() => action(async () => {
-      const previous = configurationUndo.current, current = draftRef.current; if (!previous) return;
-      if (await persistConnection(current, { ...previous, ...(current.outputBudgetMigration ? { outputBudgetMigration: current.outputBudgetMigration } : {}), revision: current.revision, updatedAt: current.updatedAt }, () => !tutorialBlockedRef.current, false)) { configurationUndo.current = null; setMessage('已撤销上次的修改，原来的设置都恢复了。'); }
-    })}>撤销上次组件配置</button><button disabled={locked} onClick={() => action(check)}>检查方案</button><button onClick={() => setTab('sessions')}>去会话</button></div></div></div>}
+        onChange={({ command, scope: allowed, editorState }) => { owedView.current = command ? null : editorState; canvasView.change(editorState, !!command); if (command && allowed) save(d => { d.solution = applySessionEditorCommand(exactSolution(d), allowed, command, !controller.getSnapshot().canEdit); d.editorState.fieldValues[SESSION_CANVAS_FIELD] = JSON.parse(JSON.stringify(editorState)); }); }} />)}
     {tab === 'skills' && page.skills && <SkillPanel key={skillKey} store={skillStoreFor(services)} workspaceId={state.workspaceId} examples={page.skills.examples} archive={selected ?? null} locked={locked} onChange={list => setSkillCount(list.length)} />}
     {tab === 'memory' && page.memory && <MemoryPanel key={`${locked}-${archives.reduce((sum, archive) => sum + archive.reports.length, 0)}`} store={memoryStoreFor(services)} workspaceId={state.workspaceId} locked={locked} sessionLabel={sessionLabel} onOpenSession={sessionId => action(async () => { await controller.select(sessionId); setTab('sessions'); }, true)} onChange={book => setNotes(book.entries)} />}
     {tab === 'project' && lesson && anniversaryHost && <lesson.Project host={anniversaryHost} refreshKey={`${projectKey}-${reportCount}`} />}
@@ -1127,10 +1088,11 @@ export function SessionWorkspace(props: SessionWorkspaceProps) {
     {tab === 'delivery' && lesson && anniversaryHost && <lesson.Delivery host={anniversaryHost} />}
     {tab === 'graduation' && lesson && anniversaryHost && (graduated ? <lesson.Graduation host={anniversaryHost} levelId={props.level.id} course={props.course} connection={cardConnection} onFreeRun={() => setTab('free')} onLevels={props.onNavigation} /> : <p className="trial-note">交付通过、结束这一关以后，这里是毕业页。</p>)}
     {tab === 'free' && lesson && anniversaryHost && (graduated ? <lesson.FreeRun host={anniversaryHost} /> : <p className="trial-note">毕业以后才能自由试运行。</p>)}
-    {tab === 'delivery' && !lesson && <div className="session-work"><h3>作品与评测</h3><p>{words.worksIntro}</p><button className="primary" disabled={!state.canDeliver || round !== rounds || saving} onClick={() => action(async () => { await check(); setDialog('deliver'); })}>选择作品并评测</button>{round !== rounds && <small>{words.worksLocked}</small>}{displayed && <section aria-label="作品评测结果"><h3>{displayed.report.status === 'passed' ? words.passed : displayed.report.status === 'incomplete' ? '作品不全，还评不了' : '还没通过'}</h3>{dev && <p>版本 {displayed.snapshot.submissionId} · 指纹 {displayed.snapshot.configurationFingerprint}</p>}{displayed.report.works.map(work => <div key={work.topic}><strong>{topicTitle(work.topic)}：{reportStatus[work.status] ?? work.status}</strong>{work.diagnostics.map((d, i) => <p key={i}>{dev && `${d.code}：`}{/[一-鿿]/.test(d.message) ? d.message : '这份作品有问题。打开“显示开发信息”可以看到原始说明。'}</p>)}{work.status !== 'passed' && <button onClick={() => action(async () => { await controller.select(work.agentSessionId); setTab('sessions'); })}>去这个会话修改</button>}</div>)}{displayed.report.status !== 'passed' && <p>{words.repair}</p>}{dev && <LazyDetails title="不可变交付快照与来源">{() => <JsonInspector value={displayed} label="不可变交付快照原始 JSON" />}</LazyDetails>}{displayed.evaluationReport?.conclusion === 'passed' && <><CompletionReward fresh={!!submission} identity={displayed.snapshot.submissionId} finalLevel={props.finalLevel ?? true} rewards={[...page.rewards]} onContinue={() => setTab('kernel')} onLog={() => setTab('sessions')} onNavigation={props.onNavigation} onAnimationEnd={() => {}} {...props.onNext && (taskDone || !guided) ? { onNext: props.onNext, nextTitle: words.nextLevel } : {}} />{wiringPage ? <LazyDetails title="查看您通过的方案">{() => <><div className="session-passed-canvas"><SessionWiringView level={page.number} windowTokens={windowTokens} documentKey={`passed:${displayed.snapshot.submissionId}`} solution={displayed.snapshot.solution} wiring={wiringPage} positions={draft.editorState} definitions={definitions} /></div><p>{(props.finalLevel ?? true) && '后面的关卡还没开放。'}{words.kept}</p></>}</LazyDetails> : <details><summary>查看您通过的方案</summary><SessionKernelEditor solution={definition.reward(displayed.snapshot.solution)} definitions={definitions} scope={definition.scope(definition.reward(displayed.snapshot.solution), rounds)} round={rounds} diagnostics={[]} readOnly onCommand={() => {}} expandComposite={expandComposite} /><p>{(props.finalLevel ?? true) && '后面的关卡还没开放。'}{words.kept}</p></details>}<button onClick={() => action(async () => { const result = await services.store.applyCompletion(displayed.evaluationReport!, props.level.rewards); if (!result.ok) throw new Error('通关记录还是没保存上，请再试一次。'); props.onCompletion(); setMessage('通关记录已保存。'); })}>重新保存通关记录</button></>}</section>}{artifacts.map(value => <div id={'artifact-' + value.runId} key={value.runId}><page.works.View value={value} preferred={value.role === definition.delivery.runs.at(-1)!.role && chosen(value.session.topic, value.role)?.runId === value.runId} /></div>)}{state.submissions.length > 0 && <details><summary>以前的评测记录</summary>{state.submissions.map(item => <button key={item.snapshot.submissionId} onClick={() => setSubmission(item)}>{reportStatus[item.report.status] ?? item.report.status} · {new Date(item.snapshot.createdAt).toLocaleString()}</button>)}</details>}</div>}
-    </div></main>{guided && guideView ? <SessionGuideRail level={guided} view={guideView} model={modelName} reaction={page.story ? page.story.reaction(storySituation) : null} lookup={lookup} page={tab === 'lesson' || tab === 'free' ? 'sessions' : tab === 'graduation' ? 'delivery' : tab} blocked={guideBlocked} busy={locked} help={stepHelp} go={value => { setInspected(undefined); setTab(value); }} {...page.pageNames ? { pageNames: page.pageNames } : {}} skip={guideSkip} skipIntro={guideSkipIntro} compare={openCompare} {...views ? { views, openView } : {}} finish={guideFinish} next={() => enterNext()} onward={tab === 'graduation' && !props.onNext ? null : onward} {...(taskDone && guideView.task.stamp ? { reopenDone: () => setDoneOpen(doneNumber) } : {})} replayOpening={() => setReplays(count => count + 1)} {...(wiringPage ? { stuck, onHidden: setRailHidden } : {})} /> : <SideColumn story={page.story && <EmployeeCard model={modelName} reaction={page.story.reaction(storySituation)} />}><SessionTaskCard state={state} page={page} words={words} round={round} text={text} next={nextStep} progress={progress} onInput={() => setTab('sessions')} {...(props.onTutorial && taskTopic ? { onTutorial: () => props.onTutorial?.(taskTopic) } : {})} /></SideColumn>}</div>
+    {tab === 'delivery' && !lesson && <div className="session-work"><h3>作品与评测</h3><p>{words.worksIntro}</p><button className="primary" disabled={!state.canDeliver || round !== rounds || saving} onClick={() => action(async () => { await check(); setDialog('deliver'); })}>选择作品并评测</button>{round !== rounds && <small>{words.worksLocked}</small>}{displayed && <section aria-label="作品评测结果"><h3>{displayed.report.status === 'passed' ? words.passed : displayed.report.status === 'incomplete' ? '作品不全，还评不了' : '还没通过'}</h3>{dev && <p>版本 {displayed.snapshot.submissionId} · 指纹 {displayed.snapshot.configurationFingerprint}</p>}{displayed.report.works.map(work => <div key={work.topic}><strong>{topicTitle(work.topic)}：{reportStatus[work.status] ?? work.status}</strong>{work.diagnostics.map((d, i) => <p key={i}>{dev && `${d.code}：`}{/[一-鿿]/.test(d.message) ? d.message : '这份作品有问题。打开“显示开发信息”可以看到原始说明。'}</p>)}{work.status !== 'passed' && <button onClick={() => action(async () => { await controller.select(work.agentSessionId); setTab('sessions'); })}>去这个会话修改</button>}</div>)}{displayed.report.status !== 'passed' && <p>{words.repair}</p>}{dev && <LazyDetails title="不可变交付快照与来源">{() => <JsonInspector value={displayed} label="不可变交付快照原始 JSON" />}</LazyDetails>}{displayed.evaluationReport?.conclusion === 'passed' && <><CompletionReward fresh={!!submission} identity={displayed.snapshot.submissionId} finalLevel={props.finalLevel ?? true} rewards={[...page.rewards]} onContinue={() => setTab('kernel')} onLog={() => setTab('sessions')} onNavigation={props.onNavigation} onAnimationEnd={() => {}} {...props.onNext && (taskDone || !guided) ? { onNext: props.onNext, nextTitle: words.nextLevel } : {}} /><LazyDetails title="查看您通过的方案">{() => <><div className="session-passed-canvas"><SessionWiringView level={page.number} windowTokens={windowTokens} documentKey={`passed:${displayed.snapshot.submissionId}`} solution={displayed.snapshot.solution} wiring={wiringPage} positions={draft.editorState} definitions={definitions} /></div><p>{(props.finalLevel ?? true) && '后面的关卡还没开放。'}{words.kept}</p></>}</LazyDetails><button onClick={() => action(async () => { const result = await services.store.applyCompletion(displayed.evaluationReport!, props.level.rewards); if (!result.ok) throw new Error('通关记录还是没保存上，请再试一次。'); props.onCompletion(); setMessage('通关记录已保存。'); })}>重新保存通关记录</button></>}</section>}{artifacts.map(value => <div id={'artifact-' + value.runId} key={value.runId}><page.works.View value={value} preferred={value.role === definition.delivery.runs.at(-1)!.role && chosen(value.session.topic, value.role)?.runId === value.runId} /></div>)}{state.submissions.length > 0 && <details><summary>以前的评测记录</summary>{state.submissions.map(item => <button key={item.snapshot.submissionId} onClick={() => setSubmission(item)}>{reportStatus[item.report.status] ?? item.report.status} · {new Date(item.snapshot.createdAt).toLocaleString()}</button>)}</details>}</div>}
+    </div></main>{guided && guideView ? <SessionGuideRail level={guided} view={guideView} model={modelName} reaction={page.story ? page.story.reaction(storySituation) : null} lookup={lookup} page={tab === 'lesson' || tab === 'free' ? 'sessions' : tab === 'graduation' ? 'delivery' : tab} blocked={guideBlocked} busy={locked} help={stepHelp} go={value => { setInspected(undefined); setTab(value); }} {...page.pageNames ? { pageNames: page.pageNames } : {}} skip={guideSkip} skipIntro={guideSkipIntro} compare={openCompare} {...views ? { views, openView } : {}} finish={guideFinish} next={() => enterNext()} onward={tab === 'graduation' && !props.onNext ? null : onward} {...(taskDone && guideView.task.stamp ? { reopenDone: () => setDoneOpen(doneNumber) } : {})} replayOpening={() => setReplays(count => count + 1)} stuck={stuck} onHidden={setRailHidden} /> : <SideColumn story={page.story && <EmployeeCard model={modelName} reaction={page.story.reaction(storySituation)} />}><SessionTaskCard state={state} page={page} words={words} round={round} text={text} next={nextStep} progress={progress} onInput={() => setTab('sessions')} {...(props.onTutorial && taskTopic ? { onTutorial: () => props.onTutorial?.(taskTopic) } : {})} /></SideColumn>}</div>
     {comparing && guideView?.task.compare && guideNow && <SessionCompareDialog compare={guideView.task.compare} now={guideNow} chat={page.chat} close={() => { setComparing(false); look('compare'); }} {...page.project ? { Extra: page.project.CompareExtra } : {}} {...guideView.task.compare.beforeView && page.views?.[guideView.task.compare.beforeView] ? { Before: page.views[guideView.task.compare.beforeView]!.View } : {}} />}
-    {shownView && guideNow && <SessionDialog title={shownView.title} close={() => { setViewing(null); if (viewing) look(viewing); }}><shownView.View now={guideNow} /></SessionDialog>}
+    {shownView && guideNow && <SessionDialog title={shownView.title} close={closeView}><shownView.View now={guideNow} /></SessionDialog>}
+    {viewing === 'overfit' && lesson && anniversaryHost && <SessionDialog title="写死检查" close={closeView}><lesson.Overfit host={anniversaryHost} /></SessionDialog>}
     {asked && selected && <RequestsDialog archive={selected} runId={asked} rules={chatRules} chat={page.chat} {...(!page.side ? { parts: (callId: string) => <ContextView calls={contextCalls} at={callId} /> } : {})} close={() => { setAsked(null); look('requests'); }} />}
     {trying && selected && contextState && page.context && <TrialsDialog archive={selected} status={contextState} attempt={state.compaction} lesson={page.context} disabled={tutorialBlocked || working > 0 || saving || !state.canStart} columns={columns} onChange={(index, value) => setTrialEdits(previous => ({ ...previous, [trialScope]: { ...previous[trialScope], [index]: value } }))} onTry={index => compaction.trial(index, columns[index]!.value)} onChoose={compaction.choose} close={() => setTrying(false)} />}
     {bubble && <LookBubble key={guideStep!.id} bubble={bubble} ready={!bubble.needs || (bubble.needs === 'turned' ? turnedAt === guideStep!.id : triedBoth)} read={() => look(guideStep!.look!)} />}

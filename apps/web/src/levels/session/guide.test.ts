@@ -8,8 +8,9 @@ import { sessionControlDefinition } from '../../../../../packages/levels/src/ses
 import type { SessionLevelDefinition } from '../../../../../packages/levels/src/session-level';
 import { skillsDefinition, SKILLS_INPUTS } from '../../../../../packages/levels/src/skills-level';
 import { subagentsDefinition } from '../../../../../packages/levels/src/subagents-level';
-import { advanceDue, advancedRound, carriedBroken, firstTaskOfRound, nextSessionTask, previewKey, sampleForNew, sampleLetter, sessionGuideProgress, sessionGuideView, shelfRoundOf, sessionTaskCount, sessionTaskName, wiredUp, withSessionGuide } from './guide';
+import { advanceDue, advancedRound, carriedBroken, firstTaskOfRound, nextSessionTask, previewKey, sampleForNew, sampleLetter, sessionGuideProgress, sessionGuideView, shelfRoundOf, sessionTaskCount, sessionTaskName, wiredWell, withSessionGuide } from './guide';
 import type { SessionGuidedLevel, SessionGuideNow } from './guide';
+import { wiredTo } from '../../editor/session-canvas/harness/fixture';
 import { levelFiveGuide } from './level-05/tasks';
 import { levelSixPage } from './level-06/page';
 import { levelSixGuide } from './level-06/tasks';
@@ -33,7 +34,7 @@ const level: SessionGuidedLevel = {
       { id: 'look', text: '看上下文', hint: '', look: 'context' },
     ] },
     { title: '接线', stamp: '接上了', round: 1, opens: [], page: 'kernel', teach: '接上它', steps: [
-      { id: 'wire', text: '接上', hint: '', wire: ['list', { kind: 'messages.build', except: ['compact-messages'], port: 'system' }] },
+      { id: 'wire', text: '接上', hint: '', connect: 'next' },
       { id: 'run', text: '跑一次', hint: '旧提示', hintNow: now => now.skipped.includes('x') ? '照记录写的' : null, done: now => now.passed },
       { id: 'maybe', text: '可以跳过', hint: '', skippable: true, done: () => false },
     ] },
@@ -41,11 +42,12 @@ const level: SessionGuidedLevel = {
       { id: 'finish', text: '收好信', hint: '', done: now => now.finished },
     ] },
   ],
-  repairs: [{ id: 'fix', text: '补上', hint: '', from: 3, needed: now => now.pending.length > 0 }],
+  repairs: [{ id: 'fix', text: '补上', hint: '', from: 3, needed: now => !wiredWell(now, 'next') }],
 };
 const definition = { topics: [{ id: 'only', title: '只有一个' }] } as unknown as SessionLevelDefinition;
-const solution = { agents: [{ flow: { nodes: [{ id: 'list', kind: 'skills.list' }, { id: 'messages', kind: 'messages.build' }, { id: 'compact-messages', kind: 'messages.build' }] } }] } as unknown as SolutionSpec;
-const now = (change: Partial<SessionGuideNow> = {}): SessionGuideNow => ({ definition, round: 1, archive: null, archives: [], solution, pending: [], fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false, ...change });
+/** 第五关接好了的，和少接“检查下一任务”那一步的。 */
+const solution = wiredTo(5) as SolutionSpec, unwired = wiredTo(4) as SolutionSpec;
+const now = (change: Partial<SessionGuideNow> = {}): SessionGuideNow => ({ definition, round: 1, archive: null, archives: [], solution, looked: [], skipped: [], trials: {}, passed: false, finished: false, ...change });
 const view = (task: number, situation: SessionGuideNow) => sessionGuideView(level, { task, looked: [], skipped: [], finished: false }, situation);
 const current = (task: number, situation: SessionGuideNow) => { const shown = view(task, situation); return shown.steps[shown.at]?.step.id ?? 'done'; };
 
@@ -62,17 +64,9 @@ it('先跑一次：跑过或者跳过就打勾；跑过才说那句一定成立�
   expect(view(1, now({ trials: { try: { runId: 'r1', text: '告示' } } })).seen).toBe('递给她的东西里没有手册。');
 });
 
-it('接线的一步：要接的端口都接上、“需要修改”里也没有它们才打勾；摘要组里的消息组装不算', () => {
-  expect(current(2, now({ pending: [{ nodeId: 'messages', kind: 'input', port: 'system' }] }))).toBe('wire');
-  expect(current(2, now({ pending: [{ nodeId: 'compact-messages', kind: 'input', port: 'system' }] }))).toBe('run');
-  expect(current(2, now({ fixes: ['list'] }))).toBe('wire');
-  expect(wiredUp(now({ fixes: ['messages'] }), ['list'])).toBe(true);
-});
-
-it('接线的一步：组件还没放上（先照旧跑的那次还没跑完），没有要接的端口也不算接好', () => {
-  expect(wiredUp(now(), ['session-next'])).toBe(false);
-  expect(wiredUp(now(), [{ node: 'session-next', port: 'next' }])).toBe(false);
-  expect(current(2, now({ solution: { agents: [{ flow: { nodes: [] } }] } as unknown as SolutionSpec }))).toBe('wire');
+it('接线的一步：效果接出来才打勾', () => {
+  expect(current(2, now({ solution: unwired }))).toBe('wire');
+  expect(current(2, now())).toBe('run');
 });
 
 it('照记录写的提示优先，算不出来还用原来的；可以跳过的步骤跳过就打勾', () => {
@@ -89,12 +83,12 @@ it('条件到了，要看的还没看，不算做完；看过了才完成；跳�
   // 接线那几步，条件到了跟着打勾：接法和规则认的不一样，可真的跑出了效果。
   expect(view(3, now({ passed: true, finished: true })).complete).toBe(true);
   const odd: SessionGuidedLevel = { ...level, tasks: [{ ...level.tasks[1]!, complete: value => value.passed, steps: [level.tasks[1]!.steps[0]!, { id: 'word', text: '只写字', hint: '' }, { id: 'look', text: '看', hint: '', look: 'compare' }] }], repairs: [] };
-  const wrong = now({ passed: true, pending: [{ nodeId: 'list', kind: 'input', port: 'system' }] }), steps = (situation: SessionGuideNow) => sessionGuideView(odd, { task: 1, looked: [], skipped: [], finished: false }, situation).steps.map(item => item.done);
+  const wrong = now({ passed: true, solution: unwired }), steps = (situation: SessionGuideNow) => sessionGuideView(odd, { task: 1, looked: [], skipped: [], finished: false }, situation).steps.map(item => item.done);
   expect(steps(wrong)).toEqual([true, true, false]); expect(steps({ ...wrong, passed: false })).toEqual([false, false, false]);
 });
 
 it('做完过的任务不退回：以后动了线、换了会话，勾都留着，也不插补救的步骤', () => {
-  const broken = now({ pending: [{ nodeId: 'list', kind: 'input', port: 'system' }] }), did = (task: number) => sessionGuideView(level, { task, looked: [], skipped: [], did: true, finished: false }, broken);
+  const broken = now({ solution: unwired }), did = (task: number) => sessionGuideView(level, { task, looked: [], skipped: [], did: true, finished: false }, broken);
   expect(did(2)).toMatchObject({ complete: true, at: -1 }); expect(did(3)).toMatchObject({ complete: true, at: -1 }); expect(did(3).steps).toHaveLength(1);
 });
 
@@ -148,7 +142,7 @@ it('问题清单：看任务进度出现和划掉，做中途冒出来的看这�
 });
 
 it('前面做好的东西缺了，就在当前任务前面插一步；做完的任务不插', () => {
-  const broken = now({ pending: [{ nodeId: 'list', kind: 'input', port: 'system' }] });
+  const broken = now({ solution: unwired });
   expect(current(3, broken)).toBe('fix');
   expect(current(2, broken)).toBe('wire');
   expect(current(3, { ...broken, passed: true, finished: true })).toBe('done');
@@ -186,7 +180,7 @@ it('六关的步骤：标识不重复，一步只认一种打勾方式，导入�
       const ids = task.steps.map(step => step.id);
       expect(new Set(ids).size, `${guide.levelId} ${task.title}`).toBe(ids.length);
       if (task.intro) expect(index).toBe(0);
-      for (const step of task.steps) expect([step.trial, step.look, step.wire].filter(Boolean).length, `${task.title} ${step.id}`).toBeLessThanOrEqual(1);
+      for (const step of task.steps) expect([step.trial, step.look, step.connect].filter(Boolean).length, `${task.title} ${step.id}`).toBeLessThanOrEqual(1);
       // 换成 after 的话，要有一步先跑一次。
       if (task.after) expect(task.steps.some(step => step.trial), task.title).toBe(true);
     });

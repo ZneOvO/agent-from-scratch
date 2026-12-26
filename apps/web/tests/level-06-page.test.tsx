@@ -11,7 +11,7 @@ import { RAIN_NIGHT_PIECES } from '../../../packages/levels/src/rain-night';
 import { sessionPage, sessionSolution, sessionWire } from '../../../tests/fixtures/level05/page';
 import type { SessionPage, WireStep } from '../../../tests/fixtures/level05/page';
 import { runFailure } from '../src/api/run-failure';
-import { CompactionSettingsForm, ContextPanel, TrialsDialog } from '../src/levels/session/ContextPanel';
+import { ContextPanel, TrialsDialog } from '../src/levels/session/ContextPanel';
 import { sameCompactionOptions, trialColumns, trialKey } from '../src/levels/session/trial-columns';
 import { nextStep, reaction } from '../src/levels/session/level-06/progress';
 import { levelSixPage, readNotices } from '../src/levels/session/level-06/page';
@@ -31,7 +31,7 @@ const solution = (round: number) => contextReference(sessionSolution(5), round),
 const say = (text: string, input: number, output = 300): WireStep => ({ text, usage: { input, output } }), read = (index: number, input: number): WireStep => ({ urls: [piece(index).url], usage: { input, output: 40 } });
 /** 从第 from 份读到第 to 份，一次读一份；第一次叫她递过去 start，每读一份多 1,300。 */
 const readOn = (from: number, to: number, start: number): WireStep[] => Array.from({ length: to - from + 1 }, (_, i) => read(from + i, start + i * 1300));
-const guideNow = (page: SessionPage, round: number, wired = round) => ({ definition: contextManagementDefinition, round, archive: page.archive(), archives: [page.archive()], solution: solution(wired), pending: [], fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false, groups: [] }) as unknown as SessionGuideNow;
+const guideNow = (page: SessionPage, round: number, wired = round) => ({ definition: contextManagementDefinition, round, archive: page.archive(), archives: [page.archive()], solution: solution(wired), looked: [], skipped: [], trials: {}, passed: false, finished: false, groups: [] }) as unknown as SessionGuideNow;
 /** 引导里的插步现在要不要插。wired：接线做到了第几个任务。 */
 const repair = (id: string, page: SessionPage, round: number, wired = round) => levelSixGuide.repairs!.find(step => step.id === id)!.needed(guideNow(page, round, wired));
 /** 插步现在写的提示。inside：检查用量收在“上下文压缩”里，还是拿在外面。 */
@@ -162,12 +162,6 @@ it('运行失败的原因都是中文；模型服务自己的说明照用，不�
   expect(runFailure([item('TOOL_REQUEST_LIMIT', 'limit')], { toolCalls: 16 }).reason).toBe('这次运行用工具的次数到上限了，每次运行最多 16 次。'); expect(runFailure([item('TOOL_REQUEST_LIMIT', 'limit')]).reason).toBe('这次运行用工具的次数到上限了。');
   expect(runFailure([item('CREDENTIAL_INVALID', '服务拒绝了密钥，请检查 API key。')]).reason).toBe('服务拒绝了密钥，请检查 API key。');
   for (const value of [runFailure([item('STEP_LIMIT', 'The run exhausted its node activation budget.')]), runFailure([])]) expect(value.reason + value.next).not.toMatch(/[A-Za-z]{3}/);
-});
-it('“接线”里的压缩设置：改完点保存才写进方案', () => {
-  const save = vi.fn(), options = compactionOptions(solution(4))!; render(<CompactionSettingsForm options={options} threshold={80} disabled={false} onSave={save} />);
-  const button = screen.getByRole('button', { name: '保存设置' }) as HTMLButtonElement; expect(button.disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText('近期内容留多少 token'), { target: { value: '99999' } }); fireEvent.change(screen.getByLabelText('阈值：用到多少就压缩'), { target: { value: '65' } }); expect(save).not.toHaveBeenCalled(); fireEvent.click(button);
-  expect(save).toHaveBeenCalledWith({ ...options, keepRecentTokens: 3000 }, 65);
 });
 it('公告：格式对就排成公告，不对就说哪里不对；笔记和提纲不算作品', async () => {
   const work = (raw: string) => ({ runId: 'r', raw, role: 'notice', session: { name: '暴雨夜' }, report: { createdAt: '2026-01-01T00:00:00.000Z' } }) as unknown as Parameters<typeof NoticeView>[0]['value'];

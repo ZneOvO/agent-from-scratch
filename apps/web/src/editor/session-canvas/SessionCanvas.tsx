@@ -1,5 +1,4 @@
 // 会话关的画布：外面收的、交出去的都是方案，里面画的是第 1–4 关那张 TeachingCanvas。
-// 第 3 步只搭好，页面还没换上；第 4 步由 SessionWorkspace 接。先看 harness/。
 import { useMemo, useRef, useState } from 'react';
 import type { CanvasEditorState, CapabilityDefinition, DraftSolution } from '@agent-learning/contracts';
 import { applySessionEditorCommand, wiringCommand } from '../session/adapter';

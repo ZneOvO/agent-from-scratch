@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connect, disconnect } from '../loop/adapter';
+import { connect, disconnect } from '../session-canvas/connect';
 import { applySessionEditorCommand, wiringCommand } from './adapter';
 import { fixture, registry, scopeFor, project } from './harness/fixture';
 const setup = () => { const solution = fixture(); return { solution, scope: { ...scopeFor(solution,5), definitions:registry.listDefinitions() } }; };

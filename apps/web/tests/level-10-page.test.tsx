@@ -22,7 +22,7 @@ import { sessionBrowser, sessionMemory, sessionPage, sessionSolution, sessionWir
 import type { SessionPage, WireStep } from '../../../tests/fixtures/level05/page';
 import { REACTION_KEYS, SCENE_KEYS, reactionFor, sceneFor } from '../src/story/lines';
 import { employeeFor } from '../src/story/employees';
-import { guidePendingPorts, sessionGuideView } from '../src/levels/session/guide';
+import { sessionGuideView } from '../src/levels/session/guide';
 import type { SessionGuideNow } from '../src/levels/session/guide';
 import { withReaderCalls } from '../src/levels/session/help';
 import { sessionGuidedLevel } from '../src/levels/session/levels';
@@ -37,7 +37,7 @@ import { HelperRunDetail } from '../src/levels/session/level-10/HelperRuns';
 import { sessionContextCalls } from '../src/levels/session/presentation';
 import { hireRunSaid, introSeen, shortTrialSeen, stopSaid, togetherRunSaid, togetherTrouble } from '../src/levels/session/level-10/records';
 import { conflictReplay } from '../src/levels/session/level-10/replay';
-import { delegateDeclaration, readSubagentsWorks, SubagentsCompareExtra, SubagentsSettings, SubagentsWorkView, withDelegateOn } from '../src/levels/session/level-10/SubagentsLesson';
+import { delegateDeclaration, readSubagentsWorks, SubagentsCompareExtra, SubagentsWorkView, withDelegateOn } from '../src/levels/session/level-10/SubagentsLesson';
 import { levelTenGuide, RESTORE_PROMPT, TASK_DRAFTS } from '../src/levels/session/level-10/tasks';
 import { YearEndBooks } from '../src/levels/session/level-10/YearEndBooks';
 
@@ -52,7 +52,7 @@ const withRoster = (value: SolutionSpec, change: (roster: Roster) => void) => { 
 
 /** 不跑模型的引导状态：方案是哪份，就照它算要接的端口。 */
 function nowOf(value: SolutionSpec, round: number, extra: Partial<SessionGuideNow> = {}): SessionGuideNow {
-  return { definition: subagentsDefinition, round, archive: null, archives: [], solution: value, pending: guidePendingPorts(subagentsDefinition, value, round), fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false, ...extra };
+  return { definition: subagentsDefinition, round, archive: null, archives: [], solution: value, looked: [], skipped: [], trials: {}, passed: false, finished: false, ...extra };
 }
 const view = (task: number, now: SessionGuideNow) => sessionGuideView(levelTenGuide, { task, looked: now.looked, skipped: now.skipped, finished: now.finished }, now);
 const ticks = (task: number, now: SessionGuideNow) => Object.fromEntries(view(task, now).steps.map(item => [item.step.id, item.done]));
@@ -186,28 +186,6 @@ describe('第十关的页面', () => {
     expect(delegateDeclaration(current)?.function.description).toBe('要读一整本书时，派一个帮手去'); expect(delegateToolEnabled(current)).toBe(true);
     render(<ToolOffers offers={offers} solution={current} change={change} />); fireEvent.click(screen.getByRole('button', { name: '去掉' }));
     expect([delegateDeclaration(current), delegateToolEnabled(current)]).toEqual([null, false]); expect(rosterPlacement(current).roster.helpers.map(card => card.name)).toEqual([READER]);
-  });
-
-  it('老接线页（第十一关）的“派发子代理”：没保存时勾不上；填入示例、保存、勾上；取消勾选，定义还留着', () => {
-    let current = advanceSubagentsSolution(passed(), 1);
-    const onChange = vi.fn((next: (value: SolutionSpec) => SolutionSpec) => { current = next(current); });
-    const shown = render(<SubagentsSettings round={1} solution={current} disabled={false} onChange={onChange} />);
-    // 第九关带来的两组项目工具还在。
-    expect(screen.getAllByRole('group').map(item => item.querySelector('legend')?.textContent)).toEqual(['工具定义：看程序的三样', '工具定义：改程序的两样', '工具定义：派发子代理']);
-    const check = () => screen.getByRole('checkbox', { name: '在执行工具里勾上“派发子代理”' }) as HTMLInputElement;
-    expect(check().disabled).toBe(true);
-    const group = screen.getAllByRole('group')[2]!;
-    fireEvent.click(group.querySelector('button')!);
-    fireEvent.click([...group.querySelectorAll('button')].find(item => item.textContent === '保存工具定义')!);
-    expect(delegateDeclaration(current)?.function.name).toBe('delegate');
-    expect(delegateToolEnabled(current)).toBe(false);
-    shown.rerender(<SubagentsSettings round={1} solution={current} disabled={false} onChange={onChange} />);
-    fireEvent.click(check());
-    expect(delegateToolEnabled(current)).toBe(true);
-    shown.rerender(<SubagentsSettings round={1} solution={current} disabled={false} onChange={onChange} />);
-    fireEvent.click(check());
-    expect(delegateToolEnabled(current)).toBe(false);
-    expect(delegateDeclaration(current)?.function.description).toBe(DELEGATE_DESCRIPTION);
   });
 
   it('冲突回放：「修保管费的」合进来了，「修周报的」在 src/fees.py 上冲突、src/report.py 也没合，测试还有 test_report_busiest 没过', async () => {

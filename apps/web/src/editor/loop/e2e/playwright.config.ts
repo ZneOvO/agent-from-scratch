@@ -1,2 +1,0 @@
-import { defineConfig } from '@playwright/test';
-export default defineConfig({ testDir: '.', testMatch: '*.spec.ts', workers: 1, timeout: 30000, use: { browserName: 'chromium', channel: 'msedge', headless: true, baseURL: 'http://127.0.0.1:5183', viewport: { width: 1440, height: 1000 } }, webServer: { cwd: process.cwd(), command: 'pnpm exec vite --host 127.0.0.1 --port 5183', url: 'http://127.0.0.1:5183/src/editor/loop/harness/', reuseExistingServer: false }, reporter: [['list']], outputDir: process.cwd() + '/test-results/level04-n03' });

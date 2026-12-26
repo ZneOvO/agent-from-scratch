@@ -1,6 +1,6 @@
 # tests/ 说明
 
-这里放跨模块的测试、端到端测试和共用夹具。各模块自己的单元测试在 `packages/*/tests`、`apps/web/tests` 和 `apps/web/src/**`。画出整个页面、照学习者一步一步点的，在 `apps/web/tests/modules-by-hand.test.tsx`（第三到第六关，四个模块都收、都进）和 `modules-by-hand-later.test.tsx`（第七到第九关），只接了一头就刷新、就换关的在 `modules-half-wires.test.tsx`，刚挪完卡就换关的在 `session-canvas-leave.test.tsx`，共用的动作在 `modules-walk.tsx`。两套引导叫他收成模块、进到模块里的，在 `module-guide-page.test.tsx`（第二到第四关）和 `module-guide-session-page.test.tsx`（第四到第五关）：各关还没换上新步骤，步骤由测试自备，自己动手、全点“帮我做这一步”各走一遍。人还在模块里就刷新、就换关，浏览器存不进东西的，在 `module-guide-interrupted.test.tsx`（第三关、第五关）。用的是演示的回放，前几份里接线、收模块、进模块一步也不点“帮我做这一步”；第三到第六关还试了从上一关的完成页接着进，不刷新。各关换上模块的说法以后，一关一份：`levels-02-04-by-hand.test.tsx` 从第二关连着走到第四关；`level-05-modules.test.tsx`、`level-06-modules.test.tsx`、`level-07-modules.test.tsx`、`level-08-modules.test.tsx`、`level-10-modules.test.tsx` 从前一关的完成页进来，和模块有关的步骤自己动手，故意接错几处看提示；`level-09-by-hand.test.tsx` 从第八关的完成页进来，自己动手走到通关。卡拿错了一层、照引导挪回去的，在 `module-misplaced-card.test.tsx`；“卡住了”先叫他挪、自己接自己说得清的，在 `wiring-stuck.test.tsx`（第七关）。
+这里放跨模块的测试、端到端测试和共用夹具。各模块自己的单元测试在 `packages/*/tests`、`apps/web/tests` 和 `apps/web/src/**`。画出整个页面、照学习者一步一步点的，在 `apps/web/tests/modules-by-hand.test.tsx`（第三到第六关，四个模块都收、都进）和 `modules-by-hand-later.test.tsx`（第七到第九关），只接了一头就刷新、就换关的在 `modules-half-wires.test.tsx`，刚挪完卡就换关的在 `session-canvas-leave.test.tsx`，共用的动作在 `modules-walk.tsx`。两套引导叫他收成模块、进到模块里的，在 `module-guide-page.test.tsx`（第二到第四关）和 `module-guide-session-page.test.tsx`（第四到第五关）：各关还没换上新步骤，步骤由测试自备，自己动手、全点“帮我做这一步”各走一遍。人还在模块里就刷新、就换关，浏览器存不进东西的，在 `module-guide-interrupted.test.tsx`（第三关、第五关）。用的是演示的回放，前几份里接线、收模块、进模块一步也不点“帮我做这一步”；第三到第六关还试了从上一关的完成页接着进，不刷新。各关换上模块的说法以后，一关一份：`levels-02-04-by-hand.test.tsx` 从第二关连着走到第四关；`level-05-modules.test.tsx`、`level-06-modules.test.tsx`、`level-07-modules.test.tsx`、`level-08-modules.test.tsx`、`level-10-modules.test.tsx`、`level-11-modules.test.tsx` 从前一关的完成页进来，和模块有关的步骤自己动手，故意接错几处看提示；`level-09-by-hand.test.tsx` 从第八关的完成页进来，自己动手走到通关。卡拿错了一层、照引导挪回去的，在 `module-misplaced-card.test.tsx`；“卡住了”先叫他挪、自己接自己说得清的，在 `wiring-stuck.test.tsx`（第七关）。浏览器里还存着以前随便合的组、第十一关老接线页那时候的草稿，都打得开，在 `old-groups-open.test.tsx`、`old-level-eleven-open.test.tsx`。
 
 ## 怎么跑
 
@@ -93,5 +93,3 @@ corepack pnpm check:quick 5 6
 - 每个用例结束时都核对：页面没有报错，没有被 CSP 拦下的内容，没有发往模型服务以外的请求。`sandbox.spec.ts` 自己核对：页面没有报错，没有请求发到主站和沙箱以外（沙箱自检故意触发的 CSP 拦截不算）。
 - 默认用 Playwright 自带的 Chromium，没装就用本机的 Edge。想指定就设 `E2E_BROWSER_CHANNEL`（例如 `msedge`）。端口用 `E2E_PORT` 改，默认 41730，测试沙箱在下一个端口。
 - 全部跑完约 4 分半。第五关演示那条最慢（两分半左右），因为回放是一小段一小段给的。
-
-`apps/web/src/editor/{loop,session}/e2e/` 还有两套只测编辑器组件的 Playwright 用例，不在 `test:e2e` 里。它们写的是更早的界面，2026-12-15 试跑时大部分不过，要用得先改。

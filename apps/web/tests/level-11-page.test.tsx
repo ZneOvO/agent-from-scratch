@@ -8,7 +8,7 @@ import { CHANGELOG_FILE, DraftSchema, SESSION_CURRENT_BUDGET, VERSIONS } from '@
 import type { AnniversaryCheck, MemoryEntry, ProjectFiles, SolutionSpec, TrialRun } from '@agent-learning/contracts';
 import { ANNIVERSARY_SETS, codingReference, contextReference, integratedDefinition, integratedReference, memoryReference, skillsReference, subagentsReference } from '../../../packages/levels/src';
 import { SessionWorkspace } from '../src/levels/session/SessionWorkspace';
-import { guidePendingPorts, sessionGuideView } from '../src/levels/session/guide';
+import { sessionGuideView } from '../src/levels/session/guide';
 import type { SessionAnniversaryNow, SessionGuideNow } from '../src/levels/session/guide';
 import { sessionGuidedLevel } from '../src/levels/session/levels';
 import { getSessionPage } from '../src/levels/session/pages';
@@ -39,7 +39,7 @@ function anniversary(extra: Partial<SessionAnniversaryNow> = {}): SessionAnniver
 }
 function nowOf(round: number, extra: Partial<SessionGuideNow> = {}): SessionGuideNow {
   const value = solution(round);
-  return { definition: integratedDefinition, round, archive: null, archives: [], solution: value, pending: guidePendingPorts(integratedDefinition, value, round), fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false, anniversary: anniversary(), ...extra };
+  return { definition: integratedDefinition, round, archive: null, archives: [], solution: value, looked: [], skipped: [], trials: {}, passed: false, finished: false, anniversary: anniversary(), ...extra };
 }
 const view = (task: number, now: SessionGuideNow) => sessionGuideView(levelElevenGuide, { task, looked: now.looked, skipped: now.skipped, finished: now.finished }, now);
 const ticks = (task: number, now: SessionGuideNow) => Object.fromEntries(view(task, now).steps.map(item => [item.step.id, item.done]));
@@ -115,10 +115,19 @@ it('先点“一键试”、后做预演：轮到“一键试”那步时，已�
 describe('第十一关的页面骨架', () => {
   const closes: (() => Promise<void>)[] = [];
   beforeEach(() => {
-    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); vi.stubGlobal('DOMMatrixReadOnly', class { m22 = 1; });
     HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; };
   });
   afterEach(async () => { cleanup(); for (const close of closes.splice(0)) await close(); vi.unstubAllGlobals(); });
+
+  it('彩排、评测的时候，两次运行中间的空当也算：接线页锁着，改不了线', async () => {
+    const value = solution(1), page = await sessionPage({ wire: sessionWire({ steps: [] }), levelId: 'integrated', solution: value }), browser = createBrowserWorkspace({ databaseName: crypto.randomUUID() }); closes.push(async () => { await page.close(); await browser.store.close(); });
+    const draft = DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: 'integrated', levelId: 'integrated', levelVersion: VERSIONS.level, solution: value, revision: 0, baseSnapshotId: null, teachingStateRef: null, updatedAt: new Date().toISOString(), editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, fieldValues: { sessionRound: 1, sessionBudget: 30, budgetPolicy: SESSION_CURRENT_BUDGET }, autoHistoryEnabled: false } });
+    const board = (busy: boolean) => { const state = { ...anniversary({ busy }), setId: 'home', rehearsing: busy ? 'home' : null, judging: [], loaded: true, stage: null }; return () => ({ getSnapshot: () => state, subscribe: () => () => {}, load: async () => {}, sync: async () => {} }) as never; };
+    const mount = (busy: boolean) => render(<SessionWorkspace page={{ ...levelElevenPage, anniversary: { ...levelElevenPage.anniversary!, board: board(busy) } }} level={integratedDefinition.level} services={{ ...browser, store: page.workspace, sessions: page.backend.sessions, projectTests: null }} initialDraft={draft} controller={page.control} onCompletion={vi.fn()} onNavigation={vi.fn()} preflight={async () => ({ result: { ok: false, diagnostics: [] }, configuration: null })} />);
+    const locked = () => document.querySelector('.canvas-edit-state')?.getAttribute('data-state');
+    for (const [busy, shown] of [[false, 'editable'], [true, 'locked']] as const) { mount(busy); fireEvent.click(screen.getByRole('tab', { name: '接线' })); await waitFor(() => expect(locked()).toBe(shown)); cleanup(); }
+  }, 60_000);
 
   it('一进来停在题目页；会话页上方是练习，交付页是三份题的评测；方案检查不过时开始不了', async () => {
     const value = solution(1);
@@ -138,7 +147,7 @@ describe('第十一关的页面骨架', () => {
     // 进关时引导记下“看过题目”，方案在保存；存好了才能开始。
     await waitFor(() => expect(start.hasAttribute('disabled')).toBe(false));
     fireEvent.click(start);
-    expect(await screen.findByText(/接线还有问题/)).toBeTruthy();
+    expect(await screen.findByText(/接线还跑不起来/)).toBeTruthy(); expect(screen.getByRole('tab', { name: '接线' }).getAttribute('aria-selected')).toBe('true');
     // 项目页是练习那份：进关时换成本站的上午底稿，有改动记录。
     fireEvent.click(screen.getByRole('tab', { name: '项目' }));
     await waitFor(() => expect(screen.getAllByText(CHANGELOG_FILE).length).toBeGreaterThan(0));

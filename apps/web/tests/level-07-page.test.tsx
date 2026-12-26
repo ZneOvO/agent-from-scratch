@@ -34,7 +34,7 @@ const progress = (page: SessionPage, round: number, value: SolutionSpec = soluti
 
 /** 任务 3（导入也算，是第 4 个）的引导现在什么样。skills：可用列表里现在有几份。 */
 function lastTask(page: SessionPage, change: Partial<SessionGuideNow> = {}) {
-  const now: SessionGuideNow = { definition: skillsDefinition, round: 3, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: solution(3), pending: [], fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false, skills: 2, ...change };
+  const now: SessionGuideNow = { definition: skillsDefinition, round: 3, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: solution(3), looked: [], skipped: [], trials: {}, passed: false, finished: false, skills: 2, ...change };
   const view = sessionGuideView(levelSevenGuide, { task: 4, looked: now.looked, skipped: [], finished: false }, now), of = (id: string) => view.steps.find(item => item.step.id === id)!, at = view.steps[view.at]!;
   return { ticked: of('run').done, hint: of('run').hint, compare: of('compare').hint, at: at.step, says: at.hint, practised: practisedByAll(now, 3), compared: view.task.compare!.runs(now).after?.runId };
 }
