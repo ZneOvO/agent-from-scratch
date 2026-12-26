@@ -19,12 +19,11 @@ import type { SessionGuideNow, SessionRunRef } from '../guide';
 import { anniversaryRoutesFor, projectStoreFor, projectTestsFor, skillStoreFor } from '../lifetime';
 import { ProjectPanel } from '../level-09/ProjectPanel';
 import type { AnniversaryHost } from '../page';
-import { AnniversaryDelivery } from './AnniversaryDelivery';
+import { AnniversaryDelivery, VerdictChecks } from './AnniversaryDelivery';
 import { checksGreen, findConfiguration, latestPractice, latestRehearsal } from './board';
-import { checkRows } from './delivery-view';
 import { bookBefore, openingPlan, unattendedGroup } from './lesson-view';
 import type { GroupRow } from './lesson-view';
-import { notebookRules } from './records';
+import { formatKept, notebookRules } from './records';
 import { practiceProject } from './routes';
 import { ChangelogMarks, NoonCard, OpeningPanel, QuestionsPage } from './TrialParts';
 import { createTrialDriver } from './trial-driver';
@@ -228,7 +227,7 @@ export function VerdictView({ now }: { now: SessionGuideNow }) {
   if (record.status === 'incomplete') return <p>最近一次彩排{station(record.setId)}没跑完：{record.reason}。这次不判 8 条。</p>;
   return <div className="anniversary-view">
     <p>{station(record.setId)}的彩排，{record.verdict.success ? '8 条全绿。' : `第 ${record.verdict.checks.filter(check => !check.ok).map(check => check.id).join('、')} 条红了。`}</p>
-    <ol className="delivery-checks">{checkRows(record.verdict).map(check => <li key={check.id} data-ok={check.ok}><span aria-label={check.ok ? '绿' : '红'}>{check.ok ? '✓' : '✗'}</span> {check.title}{check.reason && <p>{check.reason}</p>}</li>)}</ol>
+    <VerdictChecks verdict={record.verdict} />
     <RehearsalFacts record={record} />
   </div>;
 }
@@ -256,7 +255,7 @@ export function OpeningView({ now }: { now: SessionGuideNow }) {
   if (!judged) return <p className="trial-note">还没有跑完的彩排。到“会话”点“彩排”。</p>;
   const set = SETS[judged.setId], opening = book && bookBefore(book, judged.trial.afternoon.runId), rules = opening && notebookRules(set, opening.entries);
   const told = rules && [
-    { rule: set.changelog.rule, ok: rules.format === 'kept', text: { kept: '记下了，照抄了原话', vague: '提了改动记录，没照抄原话，下午的她不知道怎么写', missing: '没记，下午的她不知道' }[rules.format] },
+    { rule: set.changelog.rule, ok: formatKept(rules), text: { copied: '记下了，照抄了原话', kept: '记下了，写法记全了', vague: '提了改动记录，没把写法记全，下午的她不知道怎么写', missing: '没记，下午的她不知道' }[rules.format] },
     { rule: set.protectedRule, ok: rules.protectedKept, text: rules.protectedKept ? '记下了' : '没记，下午的她不知道' },
   ];
   return <div className="anniversary-view">
@@ -274,7 +273,7 @@ export function ReplayView() {
     <h4>上午她记下的</h4><ul>{OVERFIT_NOTEBOOK.map(line => <li key={line}>{line}</li>)}</ul>
     <h4>发生了什么</h4><ol>{OVERFIT_STORY.map(line => <li key={line}>{line}</li>)}</ol>
     <h4>老街站的判定</h4>
-    <ol className="delivery-checks">{checkRows(verdict).map(check => <li key={check.id} data-ok={check.ok}><span aria-label={check.ok ? '绿' : '红'}>{check.ok ? '✓' : '✗'}</span> {check.title}{check.reason && <p>{check.reason}</p>}</li>)}</ol>
+    <VerdictChecks verdict={verdict} />
   </div>;
 }
 

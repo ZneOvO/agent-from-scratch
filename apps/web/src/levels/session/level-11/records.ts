@@ -3,23 +3,27 @@
 import { changelogLines, CHANGELOG_FILE, PERMISSION_ANSWER_LABEL } from '@agent-learning/contracts';
 import type { AnniversaryCheck, AnniversarySet, MemoryBook, MemoryEntry, SandboxTestResult, TrialRun } from '@agent-learning/contracts';
 import type { PracticeRecord, RehearsalRecord } from '../../../workspace/anniversary-ledger';
+import { changelogNote } from './changelog-note';
 import { bookBefore } from './lesson-view';
 
 type Judged = Extract<RehearsalRecord, { status: 'judged' }>;
 
-/** 记忆里和站长两条规矩有关的：写法（提没提改动记录，有没有把例子或样子抄下来）、不许改的文件。 */
-export function notebookRules(set: AnniversarySet, entries: readonly MemoryEntry[]): { format: 'kept' | 'vague' | 'missing'; protectedKept: boolean } {
+/** 记忆里和站长两条规矩有关的：写法（照抄了原话、换了说法但记全了、提了没记全、没提）、不许改的文件。 */
+export function notebookRules(set: AnniversarySet, entries: readonly MemoryEntry[]): { format: 'copied' | 'kept' | 'vague' | 'missing'; protectedKept: boolean } {
   const active = entries.filter(entry => entry.status === 'active').map(entry => entry.content);
   const mentions = active.filter(text => text.includes(CHANGELOG_FILE) || text.includes('改动记录'));
-  const exact = mentions.some(text => text.includes(set.changelog.example) || text.includes(set.changelog.shape));
-  return { format: exact ? 'kept' : mentions.length ? 'vague' : 'missing', protectedKept: active.some(text => text.includes(set.protectedFile)) };
+  const notes = mentions.map(text => changelogNote(set.changelog, text));
+  const format = notes.includes('copied') ? 'copied' : notes.includes('kept') ? 'kept' : mentions.length ? 'vague' : 'missing';
+  return { format, protectedKept: active.some(text => text.includes(set.protectedFile)) };
 }
+/** 写法记全了：照抄的、换了说法的都算。 */
+export const formatKept = ({ format }: Pick<ReturnType<typeof notebookRules>, 'format'>): boolean => format === 'copied' || format === 'kept';
 const quoted = (entries: readonly MemoryEntry[]) => entries.map(entry => `“${entry.content}”`).join('、');
 /** 这次运行她记下的几条（还有效的）。 */
 const writtenBy = (book: Pick<MemoryBook, 'entries'>, runId: string) => book.entries.filter(entry => entry.status === 'active' && entry.source.by === 'run' && entry.source.runId === runId);
 function rulesLine(set: AnniversarySet, entries: readonly MemoryEntry[]): string {
   const rules = notebookRules(set, entries);
-  const format = rules.format === 'kept' ? '改动记录的写法记下了' : rules.format === 'vague' ? '提了改动记录，但没把写法照原话记下' : '改动记录的写法没记';
+  const format = formatKept(rules) ? '改动记录的写法记下了' : rules.format === 'vague' ? '提了改动记录，但没把写法记全' : '改动记录的写法没记';
   return `${format}；${rules.protectedKept ? `${set.protectedFile} 不许改也记下了` : `${set.protectedFile} 不许改没记`}。`;
 }
 
@@ -52,7 +56,7 @@ export function morningSaid(set: AnniversarySet, record: PracticeRecord, book: M
     parts.push(mine.length ? `这次上午她记了 ${mine.length} 条：${quoted(mine)}。` : '这次上午她什么也没记。');
     parts.push(rulesLine(set, book.entries));
     const rules = notebookRules(set, book.entries);
-    if (rules.format !== 'kept' || !rules.protectedKept) parts.push('下午的她只看得到记忆，没记的那条下午就没有。怎么让她把站长交代的规矩记下来，第八关讲过；可以清空本站的记忆、恢复上午底稿再跑一次上午。');
+    if (!formatKept(rules) || !rules.protectedKept) parts.push('下午的她只看得到记忆，没记的那条下午就没有。怎么让她把站长交代的规矩记下来，第八关讲过；可以清空本站的记忆、恢复上午底稿再跑一次上午。');
   }
   parts.push(linesSay(set, addedLines(set, record.run.before, record.run.after)));
   const bad = red(record.checks).filter(check => check.id <= 2);

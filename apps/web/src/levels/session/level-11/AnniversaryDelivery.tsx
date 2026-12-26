@@ -1,6 +1,6 @@
 // 第十一关的交付页：评测说明（开始前看）；三份题一份一行，点开是那份每次尝试的上午、下午两次运行和判定八条；中途可以停。
 // 一轮怎么跑由调用的地方接（packages/evaluation 的 runAnniversaryRound），这里只显示记录、发出开始和停的请求。细案第八节“交付页”。
-import type { AnniversaryRound, AnniversarySet, AnniversarySetId, RoundAttempt } from '@agent-learning/contracts';
+import type { AnniversaryRound, AnniversarySet, AnniversarySetId, AnniversaryVerdict, RoundAttempt } from '@agent-learning/contracts';
 import { attemptRuns, attemptTitle, checkRows, deliveryRules, HIDDEN_SET_NOTE, revealedSet, roundSummary, runLine, setRows, START_NOTE } from './delivery-view';
 import type { SetRow } from './delivery-view';
 import './delivery.css';
@@ -18,13 +18,18 @@ export interface AnniversaryDeliveryProps {
   note?: string;
 }
 
+/** 判定八条，一条一行，带编号：页面上别处说的“第 3、6 条”就是这里的 3 和 6。交付页、“看判定”、回放共用。 */
+export function VerdictChecks({ verdict }: { verdict: AnniversaryVerdict }) {
+  return <ol className="delivery-checks" aria-label="判定八条">{checkRows(verdict).map(check => <li key={check.id} value={check.id} data-ok={check.ok}>
+    <span className="delivery-check-mark" aria-label={check.ok ? '绿' : '红'}>{check.ok ? '✓' : '✗'}</span> {check.title}{check.reason && <p>{check.reason}</p>}
+  </li>)}</ol>;
+}
+
 function Attempt({ attempt, index }: { attempt: RoundAttempt; index: number }) {
   return <div className="delivery-attempt" data-status={attempt.status === 'judged' ? attempt.verdict.success ? 'success' : 'failure' : 'incomplete'}>
     <h5>{attemptTitle(attempt, index)}</h5>
     <ul className="delivery-runs">{attemptRuns(attempt).map(run => <li key={run.runId}>{runLine(run)}</li>)}</ul>
-    {attempt.status === 'judged' && <ol className="delivery-checks" aria-label="判定八条">{checkRows(attempt.verdict).map(check => <li key={check.id} data-ok={check.ok}>
-      <span className="delivery-check-mark" aria-label={check.ok ? '绿' : '红'}>{check.ok ? '✓' : '✗'}</span> {check.title}{check.reason && <p>{check.reason}</p>}
-    </li>)}</ol>}
+    {attempt.status === 'judged' && <VerdictChecks verdict={attempt.verdict} />}
   </div>;
 }
 
