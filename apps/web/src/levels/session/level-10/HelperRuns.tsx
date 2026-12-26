@@ -9,7 +9,7 @@ import { RawText } from '../../../components/ReadContent';
 import { CenterDialog } from '../../../ui/CenterDialog';
 import { BlockList } from '../page/RequestBlocks';
 import { LazyDetails } from '../parts';
-import { delegateReturn, helperReports, helperRequestContent, helperRequests, liveHelpers, ranAt, runBudget, runLimits, runTimeline, runWorkbench } from './helper-runs';
+import { delegateReturn, helperReports, helperRequestContent, helperRequests, liveHelpers, runBudget, runLimits, runTimeline, runWorkbench } from './helper-runs';
 import type { DelegateReturn, RunTimeline, TimelineRow } from './helper-runs';
 import './helpers.css';
 
@@ -50,7 +50,7 @@ function Timeline({ timeline, onOpen }: { timeline: RunTimeline; onOpen(id: stri
   </section>;
 }
 function TimelineLine({ row, index, timeline, onOpen }: { row: TimelineRow; index: number; timeline: RunTimeline; onOpen(): void }) {
-  const { total } = timeline, when = (bar: TimelineRow['bars'][number]) => bar.kind === 'asked' ? `${seconds(bar.end - bar.start)}，不算进运行时长` : `${seconds(ranAt(timeline, bar.start))}–${seconds(ranAt(timeline, bar.end))}`;
+  const { total } = timeline, when = ({ kind, start, end }: TimelineRow['bars'][number]) => kind === 'asked' ? `${seconds(end - start)}，不算进运行时长` : timeline.waited ? seconds(end - start) : `${seconds(start)}–${seconds(end)}`;
   return <li className="helper-timeline-row" data-person={index}>
     <span className="helper-timeline-name">{row.run ? <button type="button" className="text-button" aria-label={`看${row.name}的消息`} onClick={onOpen}>{row.name}</button> : <strong>{row.name}</strong>}{row.statusLabel && <small>{row.statusLabel}</small>}</span>
     <span className="helper-timeline-track" aria-label={`${row.name}：${row.bars.length ? row.bars.map(bar => bar.label).join('、') : '没有调用'}`}>

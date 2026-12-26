@@ -58,7 +58,7 @@ export interface TimelineRow {
   run: HelperRun | null;
 }
 /** total 是图从头到尾多长；ran 是这次运行多久，等您点头的 waited 不算在内。 */
-export interface RunTimeline { runId: string; total: number; ran: number; waited: number; waits: readonly Span[]; rows: TimelineRow[] }
+export interface RunTimeline { runId: string; total: number; ran: number; waited: number; rows: TimelineRow[] }
 interface Span { start: number; end: number }
 
 /** 短过这么久的空当不算在等您：两次调用中间本来就隔着几毫秒。 */
@@ -73,10 +73,8 @@ function joined(spans: readonly Span[]): Span[] {
 }
 /** 几段中间的空当。 */
 const gaps = (spans: readonly Span[], until?: number): Span[] => joined(until === undefined ? spans : [...spans, { start: until, end: until }]).flatMap((span, at, all) => at && span.start - all[at - 1]!.end >= SHORTEST_WAIT ? [{ start: all[at - 1]!.end, end: span.start }] : []);
-/** 图上这一刻，按运行时长算是第几毫秒：前面等您的都减掉。 */
-export const ranAt = ({ waits }: Pick<RunTimeline, 'waits'>, ms: number): number => waits.reduce((left, wait) => left - Math.max(0, Math.min(ms, wait.end) - wait.start), ms);
 /**
- * 反过来：帮手的排队、开始、交回记的是运行时长，等您的时间没算；叫模型、用工具记的是钟点。画在一张图上，要先换成钟点。
+ * 帮手的排队、开始、交回记的是运行时长，等您的时间没算；叫模型、用工具记的是钟点。画在一张图上，要先换成钟点。
  * 正好落在等您的那一段里的，分不清是哪一刻，照 near（他自己离得最近的那次调用）定。
  */
 function onClock(waits: readonly Span[], ms: number, near = 0): number {
@@ -101,12 +99,15 @@ export function runTimeline(report: RunReport): RunTimeline | null {
   /** 帮手的时间不会比这次运行还晚。 */
   const within = (ms: number) => finished === null ? ms : Math.min(ms, finished);
   // 等您点头一共多久，运行自己记着（elapsedMs 不算等您的）；是哪几段没记，照空当认：帮手一步接一步干，中间空着的就是在等您。
+  // 合并副本、存记录也会空一两秒：从长的认起，凑够记着的那么久就不再认。
   const elapsed = report.budget?.elapsedMs, waited = finished === null || elapsed === undefined || finished - elapsed < SHORTEST_WAIT ? 0 : finished - elapsed;
   const spans = (agentIds: (id: string) => boolean): Span[] => report.calls.filter(call => agentIds(call.agentId)).map(call => ({ start: at(call.requestedAt), end: call.completedAt ? Math.max(at(call.requestedAt), at(call.completedAt)) : finished ?? at(call.requestedAt) }));
-  const asked = new Map(waited ? helpers.map(run => [run.agentId, gaps(spans(id => id === run.agentId), run.status === 'stopped' && run.startedAt !== null ? finished! : undefined)]) : []);
+  let waits: Span[] = [];
+  const recognised = (found: readonly Span[]) => [...found].sort((a, b) => b.end - b.start - (a.end - a.start)).filter(gap => { const next = joined([...waits, gap]); if (next.reduce((sum, wait) => sum + wait.end - wait.start, 0) > waited + SHORTEST_WAIT) return false; waits = next; return true; });
+  const helperGaps = waited ? helpers.flatMap(run => gaps(spans(id => id === run.agentId), run.status === 'stopped' && run.startedAt !== null ? finished! : undefined).map(gap => ({ ...gap, id: run.agentId }))) : [], asked = recognised(helperGaps) as typeof helperGaps;
   // 谁也没在干活，又不是哪个帮手在等：是她自己在等您。
-  const herWaits = waited ? gaps(spans(() => true), finished!).filter(gap => ![...asked.values()].flat().some(wait => wait.start < gap.end && gap.start < wait.end)) : [], waits = joined([...herWaits, ...[...asked.values()].flat()]);
-  const askedBars = (list: readonly Span[]) => list.map((wait): TimelineBar => ({ kind: 'asked', ...wait, label: '等您点头' }));
+  const herWaits = waited ? recognised(gaps(spans(() => true), finished!).filter(gap => !asked.some(wait => wait.start < gap.end && gap.start < wait.end))) : [];
+  const askedBars = (list: readonly Span[]) => list.map(({ start, end }): TimelineBar => ({ kind: 'asked', start, end, label: '等您点头' }));
   const callBars = (agentIds: (id: string) => boolean) => report.calls.filter(call => agentIds(call.agentId)).map((call): TimelineBar => {
     const from = at(call.requestedAt);
     return { kind: call.kind, start: from, end: call.completedAt ? Math.max(from, at(call.completedAt)) : -1, label: call.kind === 'model' ? '叫模型' : toolLabel(call.bindingId) };
@@ -118,14 +119,14 @@ export function runTimeline(report: RunReport): RunTimeline | null {
       // 一直没轮到、也没记下结束的，排到最后。
       const mine = spans(id => id === run.agentId), first = Math.min(...mine.map(span => span.start)), last = Math.max(0, ...mine.map(span => span.end));
       const queuedAt = onClock(waits, run.queuedAt), queuedUntil = run.startedAt ?? run.endedAt, end = queuedUntil === null ? -1 : within(onClock(waits, queuedUntil, first));
-      const bars = [...end < 0 || end > queuedAt ? [{ kind: 'queued' as const, start: queuedAt, end, label: '排队' }] : [], ...callBars(id => id === run.agentId), ...askedBars(asked.get(run.agentId) ?? [])];
+      const bars = [...end < 0 || end > queuedAt ? [{ kind: 'queued' as const, start: queuedAt, end, label: '排队' }] : [], ...callBars(id => id === run.agentId), ...askedBars(asked.filter(wait => wait.id === run.agentId))];
       return { id: run.agentId, name: `帮手${names[index]}`, status: run.status, statusLabel: cut && CUT_LABEL[run.status] || HELPER_STATUS_LABEL[run.status], stopped: run.status === 'stopped', end: run.endedAt === null ? -1 : within(onClock(waits, run.endedAt, run.status === 'stopped' ? Infinity : last)), bars, run };
     }),
   ];
   const latest = Math.max(1, finished ?? 0, ...rows.flatMap(row => [row.end, ...row.bars.flatMap(bar => [bar.start, bar.end])]));
   // 还没结束的（-1）画到最右边。
   for (const row of rows) { if (row.end < 0) row.end = latest; for (const bar of row.bars) if (bar.end < 0) bar.end = latest; }
-  return { runId: report.runId, total: latest, ran: waited ? elapsed! : latest, waited, waits, rows };
+  return { runId: report.runId, total: latest, ran: waited ? elapsed! : latest, waited, rows };
 }
 
 // ---- 次数条 ----
