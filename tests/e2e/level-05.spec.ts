@@ -29,7 +29,9 @@ test('第五关自己动手：“保存会话”拿在了外面，收进去接�
   await expect(at(page)).toContainText('把“读取补充”接回去'); await outOfModule(page); const look = await take(page, 'session.readSupplements'), add = await take(page, 'round.append');
   await wires(page, '', `${answer}.next → ${look}.enter`, `${look}.take → ${add}.enter`, `${look}.supplements → ${add}.content`, `${add}.next → history.repeat`, `${look}.empty → output.enter`);
   // 断了的都接回去了，轮到这个任务自己的：先跑一次，组件箱里才有“检查下一任务”。
-  await expect(at(page)).toContainText('先在 A 上跑一次练习卷'); await runA(page); await expect(step(page, '先在 A 上跑一次练习卷')).toHaveAttribute('data-state', 'done', { timeout: 60_000 }); await toWiring(page); const next = await take(page, 'session.nextTask');
+  await expect(at(page)).toContainText('先在 A 上跑一次练习卷'); await runA(page); await expect(step(page, '先在 A 上跑一次练习卷')).toHaveAttribute('data-state', 'done', { timeout: 60_000 });
+  // 演示里自测卷替他排上了，没人看：先撤回，再接线。
+  await expect(at(page)).toContainText('把还在排队的自测卷撤回'); await button(page, '撤回').first().click(); await expect(step(page, '把还在排队的自测卷撤回')).toHaveAttribute('data-state', 'done'); await toWiring(page); const next = await take(page, 'session.nextTask');
   await wires(page, '', `${look}.empty → ${next}.enter`, `call.response → ${next}.response`, `${next}.task → output.enter`, `${next}.empty → output.enter`);
 
   // 收成“答复处理”：圈着的四样按住 Shift 点，点中一个少一个；点齐了，牌子挂到“收成模块”上。

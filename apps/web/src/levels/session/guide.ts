@@ -325,11 +325,14 @@ export const trialRuns = (archives: readonly SessionArchive[], trial: NonNullabl
   .filter(archive => !trial.topic || archive.session.topic === trial.topic)
   .flatMap(archive => archive.reports.filter(report => !trial.letter || usedLetter(archive, report.runId, trial.letter)))
   .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-/** 先跑的那一步还没记下，最近一次又没跑成：换掉提示，说清那次不算，再来一次。 */
+/** 先跑的那一步还没记下，最近一次又没跑成：换掉提示，说清那次不算，怎么再来一次。 */
 function trialMissed(step: SessionGuideStep, now: SessionGuideNow): string | null {
-  if (!step.trial || step.trial.only || tried(now, step.trial.key)) return null;
-  const last = trialRuns(now.archives, step.trial).at(-1);
-  return last && !trialCounts(last) ? `刚才那次没跑成，不算。${opensNew(step.help) ? '再新建一个会话，用示例文字跑一次。' : '再用示例文字跑一次。'}` : null;
+  const { trial } = step; if (!trial || trial.only || tried(now, trial.key)) return null;
+  // 还没叫到她就断了的，那句话没用掉，留在输入框上面：不用重新填，更不用新建会话。
+  const kept = now.archives.filter(archive => (!trial.topic || archive.session.topic === trial.topic) && archive.inputs.some(input => input.kind === 'initial' && ['pending', 'paused'].includes(input.state) && (!trial.letter || input.text.trim() === trial.letter.trim()))).flatMap(archive => archive.reports.at(-1) ?? []);
+  const last = [...trialRuns(now.archives, trial), ...kept].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
+  if (!last || trialCounts(last)) return null;
+  return `刚才那次没跑成，不算。${kept.includes(last) ? '那句话还留着，点“开始运行”再跑一次。' : opensNew(step.help) ? '再新建一个会话，用示例文字跑一次。' : '再用示例文字跑一次。'}`;
 }
 /**
  * 这个任务的新组件现在该放上了：任务有新组件、还没放，而且开头要先照旧跑的那一次已经跑过。

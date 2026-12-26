@@ -118,6 +118,9 @@ it('先跑的那次没跑成：这一步不打勾，换掉提示说那次不算�
   expect(shown(nine, 1, [])).toEqual([false, step.hint]); expect(shown(nine, 1, [archive(letter, 'x', run('a', 'interrupted', 1))])).toEqual([false, again]); expect(shown(nine, 1, [archive(letter, 'x', run('a', 'cancelled', 1))])).toEqual([false, again]);
   expect(shown(nine, 1, [archive('别的信', 'x', run('a', 'interrupted', 1))])).toEqual([false, step.hint]); expect(shown(nine, 1, [archive(letter, 'x', run('a', 'interrupted', 1), run('b', 'completed', 2))])).toEqual([false, step.hint]);
   expect(shown(nine, 1, [archive(letter, 'x', run('a', 'interrupted', 1))], { [step.trial!.key]: { runId: 'b', text: '' } })).toEqual([true, step.hint]);
+  // 还没叫到她就停了：那句话没用掉，叫他直接再点一次。
+  const unread = (text: string) => { const stopped = archive('', 'x', run('a', 'cancelled', 1)); return { ...stopped, inputs: [{ kind: 'initial', state: 'paused', runId: null, text, consumedByRunId: null }] } as unknown as SessionArchive; };
+  expect(shown(nine, 1, [unread(letter)])).toEqual([false, '刚才那次没跑成，不算。那句话还留着，点“开始运行”再跑一次。']); expect(shown(nine, 1, [unread('别的信')])).toEqual([false, step.hint]);
   // 第五关在同一个会话里再跑：不叫他新建。B 没跑成，和 A 这一步没关系。
   expect(shown(five, 3, [archive('随便', 'mailing', run('a', 'interrupted', 1))])).toEqual([false, '刚才那次没跑成，不算。再用示例文字跑一次。']); expect(shown(five, 3, [archive('随便', 'timetable', run('a', 'interrupted', 1))])).toEqual([false, '']);
 });
