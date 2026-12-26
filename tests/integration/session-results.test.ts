@@ -67,6 +67,19 @@ describe('任务 6 第一步：B 的两份卷子都用现在的方案做好了�
   });
 });
 
+describe('先跑的那次发出去、没人看的那条：撤回只催到再开一次为止', () => {
+  it.each([['任务 5 排队的自测卷', 5, 'next', 'followUp', sessionSolution(4), sessionSolution(5)], ['任务 4 没人看的补充', 4, 'supplement', 'supplement', sessionSolution(3), sessionSolution(4)]] as const)('%s：没撤回时催；接好线再跑，正跑着、刚排上、跑完了都不催', async (_name, task, key, kind, before, after) => {
+    let calls = 0; const seen: boolean[] = [];
+    const wire = sessionWire({ steps: [], beforeModel: async () => { calls++; if (calls <= 2) await page.control.submit(`第 ${calls} 次发的`, kind); if (calls === 2) seen.push(asks()); } }), page: SessionPage = await sessionPage({ wire, solution: before }); pages.push(page);
+    const a = await page.control.create('A', 'mailing'), archives = () => page.control.getSnapshot().archives;
+    /** 引导现在催不催撤回。 */
+    const asks = () => { const now = { definition: level, round: task, archive: archives()[0]!, archives: archives(), solution: after, pending: [], fixes: [], looked: [], skipped: [], trials: { [key]: { runId: first, text: '' } }, passed: false, finished: false } as SessionGuideNow; return !levelFiveGuide.tasks[task - 1]!.steps.find(step => step.id === 'withdraw')!.done!(now); };
+    await page.runTask(await page.configure(before), '先跑一次', a.agentSessionId); const first = archives()[0]!.reports[0]!.runId; expect(asks()).toBe(true);
+    await page.control.withdraw(archives()[0]!.inputs.find(input => input.kind === kind)!.inputId); expect(asks()).toBe(false);
+    await page.runTask(await page.configure(after), '接好再跑', a.agentSessionId); expect(calls).toBeGreaterThanOrEqual(2); expect(seen).toEqual([false]); expect(asks()).toBe(false);
+  });
+});
+
 describe('规则认不出的接法', () => {
   // 编号和组件都不是画布编出来的那一套：规则一步也认不出，可是它管用。
   const strange = sessionKernelFixture();

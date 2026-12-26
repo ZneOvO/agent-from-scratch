@@ -18,6 +18,7 @@ import { levelSixPage, readNotices } from '../src/levels/session/level-06/page';
 import { levelSixGuide } from '../src/levels/session/level-06/tasks';
 import type { SessionGuideNow } from '../src/levels/session/guide';
 import { NoticeView } from '../src/levels/session/level-06/Notice';
+import { rewire } from '../../../tests/fixtures/round/loop';
 import { getSessionPage } from '../src/levels/session/pages';
 
 const pages: SessionPage[] = [];
@@ -108,6 +109,13 @@ describe('跟着五个任务走', () => {
     expect(near.container.textContent).toContain('下一次叫她之前，会先压缩（上次用了 9,800 token，超过阈值 9,600）'); expect(reaction({ ...at(4), status: page.control.contextStatus(keepNone) })).toBeNull(); cleanup();
     await page.runTask(await page.configure(solution(2), calls), '再读一份'); const status = page.control.contextStatus(solution(4))!; expect(status.estimated).toBe(true);
     const guessed = panel(page, 4); expect(guessed.text()).toMatch(/还差约 [\d,]+ token 到阈值/); expect(within(screen.getByRole('region', { name: '最近一次运行，每次递给她多少' })).getAllByRole('listitem').at(-1)!.textContent).toMatch(/^第 2 次约 [\d,]+读了《值班日志（二）》$/);
+  }, 60_000);
+  it('线接错的那次不算：改对以后，不叫人去调阈值，叫他重读一遍', async () => {
+    // “超过”也去叫她，从来不压缩：一次读到放不下，一次读完了没压缩。
+    const wrong = rewire(solution(4), ({ to }) => to('context-check', 'over', 'call')), { page, run } = await open([read(1, 440), say('整理', 900), say('提纲', 1300), ...Array.from({ length: 13 }, (_, i) => read(i + 1, 1700 + i * 300)), say('都读完了', 5900), read(1, 9000), say('会被丢掉', 12_400)]);
+    await run(1); await run(1); const reread = () => levelSixGuide.tasks[3]!.steps.find(step => step.id === 'reread')!.done!(guideNow(page, 4)), again = async () => { await page.runTask(await page.configure(wrong, calls), nextRainInput(4, page.archive())); return page.run()!.status; };
+    expect(await again()).toBe('completed'); expect(repair('lower-threshold-idle', page, 4)).toBe(false); expect(reread()).toBe(false);
+    expect(await again()).toBe('failed'); expect(repair('lower-threshold', page, 4)).toBe(false); expect(reread()).toBe(false);
   }, 60_000);
   it('重读完了却没自动压缩：插一步“把阈值调低一些”；看过了还是放不下：插“把阈值调低”', async () => {
     const { page, at, run } = await open([read(1, 440), say('整理', 900), say('提纲', 1300), ...Array.from({ length: 13 }, (_, i) => read(i + 1, 1700 + i * 300)), say('都读完了', 5900), read(1, 9000), say('会被丢掉', 12_400)]);
