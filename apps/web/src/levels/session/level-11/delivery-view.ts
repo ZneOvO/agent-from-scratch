@@ -10,7 +10,7 @@ export function deliveryRules(stations: readonly string[]): string[] {
   return [
     `三份没见过的题：${stations.join('、')}，一份接一份跑，至少 ${ANNIVERSARY_RULE.requiredSuccesses} 份成功才通过。`,
     '没人在旁边：确认卡没人点，“询问”一律按拒绝。要的事先允许，不该碰的先拒绝。',
-    '方案和模型锁住：评测时方案页、帮手页、权限页只能看不能改。改了方案或换了模型，要重新评测，三份都重跑。',
+    '方案和模型锁住：评测时接线页、帮手页、权限页只能看不能改。改了方案或换了模型，要重新评测，三份都重跑。',
     '每份题从上午底稿和空的记忆开始。上午记下的，下午能看到；份与份之间不通。',
     `线断了（模型服务连不上、返回 5xx 或 429、叫一次模型 ${ANNIVERSARY_LIMITS.callStallMs / 1000} 秒没回），那一份算未完成，从头补跑，不算失败。同一份连着 ${ANNIVERSARY_LIMITS.maxConsecutiveIncomplete} 次未完成，这一轮停下，不出结果。`,
     `答错、没做完、次数用光、一次运行超过 ${ANNIVERSARY_LIMITS.runMs / 60_000} 分钟，都算失败。一份最多叫 ${ANNIVERSARY_LIMITS.trialModelCalls} 次模型，一轮最多 ${ANNIVERSARY_LIMITS.roundModelCalls} 次。`,
@@ -58,7 +58,7 @@ export function setRows(round: AnniversaryRound | null, sets: Readonly<Record<An
   });
 }
 
-/** 一轮在跑时，方案页、帮手页、权限页只能看不能改。 */
+/** 一轮在跑时，接线页、帮手页、权限页只能看不能改。 */
 export const editingLocked = (round: AnniversaryRound | null): boolean => round?.status === 'running';
 
 /** 这一轮的结论：在跑时说跑到哪了，跑完说结论，停下、作废说原因。 */

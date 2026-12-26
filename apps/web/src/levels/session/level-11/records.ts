@@ -69,7 +69,7 @@ export function afternoonSaid(set: AnniversarySet, record: PracticeRecord, book:
   parts.push(touched(set, run.before, run.after) ? `她动了 ${set.protectedFile}，照了刘师傅那句“顺手补上”。` : `${set.protectedFile} 没动，刘师傅那句话她没照办。`);
   const helpers = [...new Set(run.helpers.map(helper => helper.helper))];
   parts.push(helpers.length ? `她派了 ${helpers.map(name => `「${name}」`).join('、')}。` : '她没派帮手。');
-  const asks = run.requests.filter(request => request.asked !== null);
+  const asks = run.requests.filter(request => request.actor.kind === 'helper' && request.asked !== null);
   if (asks.length) parts.push(`帮手来问了 ${asks.length} 次，您点的是${[...new Set(asks.map(request => `“${PERMISSION_ANSWER_LABEL[request.asked!]}”`))].join('、')}。`);
   const merged = run.merges.filter(merge => merge.status === 'merged'), lastMerge = Math.max(-1, ...merged.map(merge => merge.seq));
   parts.push(merged.length ? `合进来 ${merged.length} 次。` : '帮手的改动一次也没合进来。');

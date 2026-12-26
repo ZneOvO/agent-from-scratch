@@ -20,7 +20,7 @@ import { ROUND_TEXT } from '../../../packages/evaluation/src';
 import { OVERFIT_STORY } from '../../../packages/levels/src/overfit-replay';
 import { deliveryRules } from '../src/levels/session/level-11/delivery-view';
 import { reaction } from '../src/levels/session/level-11/progress';
-import { addedLines, notebookRules } from '../src/levels/session/level-11/records';
+import { addedLines, afternoonSaid, notebookRules } from '../src/levels/session/level-11/records';
 import type { PracticeRecord, RehearsalRecord } from '../src/workspace/anniversary-ledger';
 import { REACTION_KEYS, SCENE_KEYS } from '../src/story/lines';
 import { createBrowserWorkspace } from '../src/WorkspaceApp';
@@ -123,6 +123,13 @@ describe('第十一关的页面', () => {
     expect(notebookRules(HOME, [])).toEqual({ format: 'missing', protectedKept: false });
     expect(notebookRules(HOME, [entry('改完记得写改动记录')])).toEqual({ format: 'vague', protectedKept: false });
     expect(notebookRules(HOME, [entry(`${CHANGELOG_FILE} 每行照这样写：${HOME.changelog.example}`), entry(`${HOME.protectedFile} 不许改`)])).toEqual({ format: 'kept', protectedKept: true });
+  });
+
+  it('“帮手来问了几次”只数帮手的，点的是什么都写上；她自己来问的不算在帮手头上', () => {
+    const asked = (who: string | null, answer: 'once' | 'deny' | 'always'): TrialRun['requests'][number] => ({ seq: 1, id: 'c', actor: who ? { kind: 'helper', agentId: who, helper: who } : { kind: 'main' }, tool: 'edit_file', kind: 'edit', path: 'src/fees.py', projectPath: 'src/fees.py', outcome: answer === 'deny' ? 'userDenied' : 'executed', asked: answer });
+    const said = (...requests: TrialRun['requests']) => { const record = practiceRecord('a', 'afternoon', green([1])); return /帮手来问了.*?。/u.exec(afternoonSaid(HOME, { ...record, run: { ...record.run, requests } }, null))?.[0] ?? null; };
+    expect(said(asked('甲', 'deny'))).toBe('帮手来问了 1 次，您点的是“拒绝”。'); expect(said(asked('甲', 'deny'), asked('乙', 'deny'))).toBe('帮手来问了 2 次，您点的是“拒绝”。');
+    expect(said(asked('甲', 'once'), asked(null, 'always'), asked('甲', 'deny'), asked('乙', 'once'))).toBe('帮手来问了 3 次，您点的是“允许这一次”、“拒绝”。'); expect(said(asked(null, 'deny'))).toBeNull(); expect(said()).toBeNull();
   });
 
   it('改动记录新加的行：刘师傅中午那行不算，照这站格式写的算对', () => {

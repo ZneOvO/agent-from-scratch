@@ -80,11 +80,12 @@ it('连着改几样，先后不乱：拿一张、接好、删掉，再拿一张�
   await waitFor(async () => expect(wired(await page.read(), second)).toEqual({ from: ['predicate'], to: ['output'], inputs: ['response'] })); expect(wired(await page.read(), mine)).toEqual(whole); expect(page.done()).toHaveLength(3);
 }, 30_000);
 
-it('这时候新拿一张 LLM Call：留得下，和主流程那张一样是新的上限', async () => {
+it('这时候新拿一张 LLM Call、双击“划分历史”改设置：都留得下，新拿的和主流程那张一样是新的上限', async () => {
   const solution = contextReference(sessionRoundReference(passedLevelFour(), 5), 3), flow = solution.agents[0]!.flow, writer = flow.nodes.filter(node => node.kind === 'llm.call').find(node => node.id !== 'call')!;
   flow.nodes = flow.nodes.filter(node => node !== writer).map(node => ({ ...node, inputs: Object.fromEntries(Object.entries(node.inputs).filter(([, ref]) => !(ref.kind === 'output' && ref.nodeId === writer.id))) })); flow.edges = flow.edges.filter(edge => edge.from !== writer.id && edge.to !== writer.id);
-  const page = await open(levelSixPage, solution, { sessionRound: 3, sessionAdvanced: 3, sessionBudget: 20, ...ran('full') });
-  await page.add('llm.call'); await page.release(); await waitFor(async () => expect(limits(await page.read())).toEqual([LIMIT, LIMIT]));
+  const page = await open(levelSixPage, solution, { sessionRound: 3, sessionAdvanced: 3, sessionBudget: 20, ...ran('full') }), split = flow.nodes.find(node => node.kind === 'context.split')!;
+  await page.add('llm.call'); fireEvent.doubleClick(document.querySelector(`.react-flow__node[data-id="${split.id}"]`)!); fireEvent.change(await screen.findByRole('textbox', { name: '压缩要求' }), { target: { value: '只留时间和地点。' } }); await page.press('关闭');
+  await page.release(); await waitFor(async () => expect(limits(await page.read())).toEqual([LIMIT, LIMIT])); expect(flowOf(await page.read()).nodes.find(node => node.id === split.id)!.config.instructions).toBe('只留时间和地点。');
 }, 30_000);
 
 it('上限没调成：接的线照样存下；点了重试，上限换上，线还在', async () => {

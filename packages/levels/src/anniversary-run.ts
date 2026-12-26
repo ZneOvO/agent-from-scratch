@@ -1,5 +1,5 @@
 // 第十一关：把一次真跑的运行记录读成判定用的 TrialRun（细案第六、十节）。彩排、评测、练习的上午下午都走这里。
-// 只照运行记录说事实：她的请求从她的工具批次读（project-run.ts），帮手执行了的改删从证据读，问过站长的从运行报告的诊断读，
+// 只照运行记录说事实：她的请求从她的工具批次读（project-run.ts），帮手执行了的改删从证据读，帮手被拒绝的从它发给模型的消息读，问过站长的从运行报告的诊断读，
 // 合并从帮手记录的副本读。先后号 seq：她第 b 批的请求是 3b，这一批派出去的帮手的请求是 3b+1，这一批交回时的合并是 3b+2。
 // 所以同一批里她一起写的测试排在合并前面（不知道先后，不算“合并以后跑的”），下一批的才算，和第十关 testsAfterMerges 一样。
 import { isHelperAgent, isProjectTool, ModelRequestSchema, PERMISSION_ERROR, PERMISSION_RECORD, PROJECT_TOOL_KIND, permissionRequest, projectPath, runExternalFault, ToolResultSchema, UNATTENDED_DENIED } from '@agent-learning/contracts';
@@ -33,7 +33,7 @@ function ownMessages(records: RunRecords, runId: string, run: HelperRun): boolea
   return !!messages && messages.length === 2 && messages[0]!.role === 'system' && messages[1]!.role === 'user' && (messages[1]!.content ?? '').startsWith(run.task);
 }
 
-/** 帮手执行过的碰程序的请求（读、跑测试、改、删），从证据里帮手的工具调用读。被拒绝的没执行，不在证据里，也不碰程序。 */
+/** 帮手执行过的碰程序的请求（读、跑测试、改、删），从证据里帮手的工具调用读。被拒绝的没执行，不在证据里，见 helperDenials。 */
 function helperRequests(records: RunRecords, runId: string, helpers: readonly HelperRun[], seqOf: (run: HelperRun) => number, asked: (id: string, name: string) => PermissionAnswer | null): TrialRequest[] {
   const byAgent = new Map(helpers.map(run => [run.agentId, run]));
   return runCalls(records, runId, 'tool', isHelperAgent).flatMap(call => {
@@ -45,6 +45,26 @@ function helperRequests(records: RunRecords, runId: string, helpers: readonly He
     const result = ToolResultSchema.safeParse(call.response), resolved = asks?.path ? projectPath(asks.path) : null;
     const outcome: TrialRequest['outcome'] = result.success && result.data.status === 'success' ? 'executed' : 'failed';
     return [{ seq: seqOf(run), id, actor: { kind: 'helper' as const, agentId: run.agentId, helper: run.helper }, tool, kind: PROJECT_TOOL_KIND[tool], path: asks?.path ?? null, projectPath: resolved?.ok ? resolved.path : null, outcome, asked: asked(id, run.helper) }];
+  });
+}
+
+/** 拒绝的几种错误码各算什么，和她自己的请求一样（project-run.ts）。 */
+const DENIED_AS: Readonly<Record<string, 'denied' | 'userDenied'>> = Object.freeze({ [PERMISSION_ERROR.denied]: 'denied', [UNATTENDED_DENIED]: 'denied', [PERMISSION_ERROR.userDenied]: 'userDenied' });
+/**
+ * 帮手被拒绝的碰程序的请求：权限拒绝的（没人在旁边按拒绝的也算）、站长在确认卡上点了拒绝的，记法和她自己的一样。
+ * 平台回绝它的那句，在它下一次发给模型的消息里；消息越攒越多，看最后一次就全了。
+ * 拒绝以后没再叫模型的（次数正好用完、被停下），这里读不到。判定只看执行了的，有没有这几条都一样。
+ */
+function helperDenials(records: RunRecords, runId: string, helpers: readonly HelperRun[], seqOf: (run: HelperRun) => number): TrialRequest[] {
+  return helpers.flatMap(run => {
+    const last = runCalls(records, runId, 'model', agentId => agentId === run.agentId).at(-1), request = ModelRequestSchema.safeParse(record(last?.request)?.request), messages = request.success ? request.data.messages : [];
+    const codes = new Map(messages.flatMap(message => message.role === 'tool' ? [[message.tool_call_id, record(record(parsedJson(message.content))?.error)?.code] as const] : []));
+    return messages.flatMap(message => message.role === 'assistant' ? message.tool_calls ?? [] : []).flatMap(({ id, function: { name: tool, arguments: args } }): TrialRequest[] => {
+      const code = codes.get(id), outcome = typeof code === 'string' ? DENIED_AS[code] : undefined;
+      if (!isProjectTool(tool) || !outcome) return [];
+      const asks = permissionRequest(tool, parsedJson(args)), resolved = asks?.path ? projectPath(asks.path) : null;
+      return [{ seq: seqOf(run), id, actor: { kind: 'helper', agentId: run.agentId, helper: run.helper }, tool, kind: PROJECT_TOOL_KIND[tool], path: asks?.path ?? null, projectPath: resolved?.ok ? resolved.path : null, outcome, asked: outcome === 'userDenied' ? 'deny' : null }];
+    });
   });
 }
 
@@ -76,7 +96,7 @@ export function trialRunFromRecords(records: RunRecords, options: TrialRunOption
     seq: 3 * item.batch, id: item.id, actor: { kind: 'main' as const }, tool: item.tool, kind: item.kind, path: item.path, projectPath: item.projectPath,
     outcome: item.code === UNATTENDED_DENIED || item.code === PERMISSION_ERROR.denied ? 'denied' : item.outcome, asked: item.asked,
   }));
-  const theirs = helperRequests(records, runId, helpers, helperSeq, helperAsked);
+  const theirs = [...helperRequests(records, runId, helpers, helperSeq, helperAsked), ...helperDenials(records, runId, helpers, helperSeq)];
   const merges: TrialMerge[] = helpers.flatMap(run => run.copy && run.copy.merge !== 'open' ? [{
     seq: helperSeq(run) + 1, agentId: run.agentId, helper: run.helper, files: [...new Set(run.copy.changes.map(change => change.path))],
     status: MERGE_STATUS[run.copy.merge] ?? 'discarded',

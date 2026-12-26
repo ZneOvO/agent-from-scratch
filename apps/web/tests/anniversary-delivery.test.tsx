@@ -145,7 +145,7 @@ describe('交付页', () => {
     const calls = view(progress[1]!);
     expect(screen.queryByRole('button', { name: /^(开始|重新)评测$/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '停下评测' })); expect(calls).toContain('stop');
-    expect(screen.getByText('评测时方案页、帮手页、权限页只能看不能改。')).toBeTruthy();
+    expect(screen.getByText('评测时接线页、帮手页、权限页只能看不能改。')).toBeTruthy();
     expect(screen.getByText('渡口站').closest('details')!.open).toBe(true);
   });
 });
