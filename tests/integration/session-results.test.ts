@@ -67,8 +67,8 @@ describe('任务 6 第一步：B 的两份卷子都用现在的方案做好了�
     expect(levelFiveGuide.tasks[5]!.steps.map(step => step.id)).toEqual(['run-b', 'deliver', 'finish']);
   });
   it('周老师的也旧了：先叫他做 A 的，再做 B 的，缺哪位做哪位；A 的还能交就一步都不多；只改运行上限，和评测认的一样，也算旧了', async () => {
-    const whole = sessionSolution(5); let calls = 0, queue = true;
-    const wire = sessionWire({ steps: [], beforeModel: async () => { calls++; if (queue) { queue = false; await page.control.submit('自测卷', 'followUp'); } } }), page: SessionPage = await sessionPage({ wire, solution: whole }); pages.push(page);
+    const whole = sessionSolution(5); let queue = true;
+    const wire = sessionWire({ steps: [], beforeModel: async () => { if (queue) { queue = false; await page.control.submit('自测卷', 'followUp'); } } }), page: SessionPage = await sessionPage({ wire, solution: whole }); pages.push(page);
     const a = (await page.control.create('A', 'mailing')).agentSessionId, b = (await page.control.create('B', 'timetable')).agentSessionId, archives = () => page.control.getSnapshot().archives;
     const both = async (id: string, maxModelCalls = 6) => { queue = true; await page.control.select(id); await page.runTask(await page.configure(whole, { maxModelCalls }), '练习卷', id); };
     /** 任务 6 现在轮到哪一步：叫什么、怎么说、替做跑哪位的。 */
