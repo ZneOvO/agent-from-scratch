@@ -32,8 +32,9 @@ describe('要改的在哪一层', () => {
   });
   it('接着上次办：进“上下文组装”，接消息组装的“历史消息”', () => {
     const solution = roundSessionSolution(2);
-    expect(said(3, solution, collected(solution))[0]).toBe('look-load');
-    expect(said(3, solution, collected(solution), { looked: ['requests'] })).toEqual(['wire-load', '进到“上下文组装”里改。和第二关递聊天记录是同一个地方。', '聊天记录是交给“消息组装”的。它收在“上下文组装”里面，接它的“历史消息”。']);
+    // 先跑过一次的，先看看她收到了什么；跳过了没有可看的，这一步跟着跳过。
+    expect(said(3, solution, collected(solution), { trials: { ...trials, load: { runId: 'first', text: '' } } })[0]).toBe('look-load');
+    expect(said(3, solution, collected(solution))).toEqual(['wire-load', '进到“上下文组装”里改。和第二关递聊天记录是同一个地方。', '聊天记录是交给“消息组装”的。它收在“上下文组装”里面，接它的“历史消息”。']);
   });
   it('客人补一句：先在“工具执行”里，再在外面；提前收了“答复处理”，就叫他进那里，再转一圈、寄出去都换成模块的口', () => {
     const solution = roundSessionSolution(3); expect(said(4, solution, collected(solution))[1]).toBe('进到“工具执行”里改。有就加进本轮新增上下文，再转下一圈。没有就照常转。');

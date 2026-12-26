@@ -122,7 +122,7 @@ export const levelFiveGuide: SessionGuidedLevel = {
       learned: '会话里存着，模型不会自己看；载入会话每次开头把它递过去，才接得上。',
       steps: [
         trial('load', '先在 A 上跑一次', ''),
-        { id: 'look-load', text: '看看她收到了什么', hint: '点对话底下那行小字里的“看每次递给她什么”。看完关上。', go: 'sessions', look: 'requests' },
+        { id: 'look-load', text: '看看她收到了什么', hint: '点对话底下那行小字里的“看每次递给她什么”。看完关上。', go: 'sessions', look: 'requests', ofTrial: 'load' },
         wire('load', '把登记簿里的对话递给她', '进到“上下文组装”里改。和第二关递聊天记录是同一个地方。', '聊天记录是交给“消息组装”的。它收在“上下文组装”里面，接它的“历史消息”。'),
         { ...ranOn(3, 'A', 'run-a', '再在 A 上跑一次', '跑完点标题下面的“对照”，和刚才比一比。'), hintNow: now => 'skipped' in (now.trials.load ?? {}) ? '' : null },
       ],

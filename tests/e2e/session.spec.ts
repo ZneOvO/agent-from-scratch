@@ -43,7 +43,7 @@ test('跟着右边的引导，每个任务都自己接线、运行，A、B 两�
       await fillConnection(page); await button(page, '回到会话').click(); await expect(button(page, '开始运行')).toBeEnabled(); await expect(button(page, '先接上模型')).toHaveCount(0);
     }
     await guide.getByRole('button', { name: '跳过这一步' }).click();
-    // 任务 3 接线以前，要点开“看每次递给她什么”看一眼，关上才往下走。
+    // 先跑的那次跳过了，“看看她收到了什么”跟着跳过，不点也往下走。这里照样点开看一眼，看完关上不碍事。
     if (round === 3) { const sent = await seeRequests(); await sent.getByRole('button', { name: '关闭' }).click(); }
     await expect.poll(async () => (await draft(page)).editorState.fieldValues.sessionAdvanced).toBe(round); await wireCanvasRound(page, round, 'session-control', round === 5 ? '收成一个模块' : undefined);
     // 接完“检查下一任务”，要收成“答复处理”才能往下走：圈着哪张就按住 Shift 点哪张。
