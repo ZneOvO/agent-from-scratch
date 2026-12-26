@@ -1,4 +1,4 @@
-// 会话关的组件叫什么：重名的分得清，编译查出来的问题说成大白话。模型连接弹窗、作品卡、图解也用它。
+// 会话关的组件叫什么：重名的分得清，编译查出来的问题说成大白话。模型连接弹窗、图解也用它。
 import type { DraftSolution } from '@agent-learning/contracts';
 import { compactionNodeIds } from '../../../../../packages/authoring/src';
 import { sessionCardRoutes } from '../../../../../packages/levels/src/session-roles';
