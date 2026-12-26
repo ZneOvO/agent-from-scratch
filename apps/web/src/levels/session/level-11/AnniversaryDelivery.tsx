@@ -10,7 +10,7 @@ export interface AnniversaryDeliveryProps {
   round: AnniversaryRound | null;
   /** 五份题，取三份交付题的站名、站长和跑完以后显示的题目。 */
   sets: Readonly<Record<AnniversarySetId, AnniversarySet>>;
-  /** 现在能不能开始：方案检查没过、电话线没接时不能，blocked 写为什么。 */
+  /** 现在能不能开始：方案检查没过、没接上模型时不能，blocked 写为什么。 */
   blocked: string | null;
   onStart: () => void;
   onStop: () => void;
@@ -30,7 +30,7 @@ function Attempt({ attempt, index }: { attempt: RoundAttempt; index: number }) {
 
 function Row({ row, set }: { row: SetRow; set: AnniversarySet }) {
   return <details className="delivery-row" data-status={row.status} open={row.status === 'running' || row.status === 'retrying' || undefined}>
-    <summary><strong>{row.station}</strong><span className="delivery-status">{row.label}</span>{row.modelCalls > 0 && <small>{row.modelCalls} 次电话</small>}</summary>
+    <summary><strong>{row.station}</strong><span className="delivery-status">{row.label}</span>{row.modelCalls > 0 && <small>叫了 {row.modelCalls} 次模型</small>}</summary>
     {row.revealed ? <dl className="delivery-set">{revealedSet(set).map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.text}</dd></div>)}</dl> : <p className="delivery-note">{HIDDEN_SET_NOTE}</p>}
     {row.attempts.length === 0 ? <p className="delivery-note">{row.status === 'waiting' ? '还没跑。' : '正在跑上午、下午两次，跑完在这里判 8 条。'}</p> : row.attempts.map((attempt, index) => <Attempt key={attempt.attemptId} attempt={attempt} index={index} />)}
   </details>;

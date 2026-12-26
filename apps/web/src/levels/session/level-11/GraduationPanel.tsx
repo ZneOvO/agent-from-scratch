@@ -1,6 +1,6 @@
 // 第十一关毕业以后（细案第十三节）：毕业页、毕业作品卡、自由试运行。
 // 毕业页的章和作品卡上的通关日期从课程那边要（WorkspaceApp 给 course）；作品卡照毕业时的方案画：通过那一轮评测里判过的一次用的方案。
-// 自由试运行：毕业时的方案接着用，选一份底稿，自己写任务，一本单独的小本子，不计成绩。演示里只能看，不能自由试运行。
+// 自由试运行：毕业时的方案接着用，选一份底稿，自己写任务，一份单独的记忆，不计成绩。演示里只能看，不能自由试运行。
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { attemptRunId, PROJECT_DRAFT_NAMES } from '@agent-learning/contracts';
 import type { AnniversaryRound, ProjectDraftId, ProjectFiles, SessionArchive, SolutionSpec } from '@agent-learning/contracts';
@@ -120,8 +120,8 @@ export function AnniversaryFreeRun({ host }: { host: AnniversaryHost }) {
     <p className="trial-note">“换成这份”把自由试运行的项目换成选的底稿；“开一个自由试运行的对话”新开一个对话，任务您自己在会话页写。</p>
     <div className="anniversary-row">
       <label className="anniversary-switch"><input type="checkbox" checked={!attended} disabled={!idle} onChange={event => routes.setFreeAttended(!event.target.checked)} />没人在旁边（帮手来问按拒绝）</label>
-      {clearing ? <><span className="project-confirm">自由试运行这本小本子会清空。</span><button type="button" className="danger" onClick={() => host.act(async () => { await memoryStoreFor(services).clear(freeBook(workspaceId)); setClearing(false); })}>确认清空</button><button type="button" onClick={() => setClearing(false)}>不清了</button></>
-        : <button type="button" disabled={!idle} onClick={() => setClearing(true)}>清空自由试运行的小本子</button>}
+      {clearing ? <><span className="project-confirm">自由试运行的记忆会清空。</span><button type="button" className="danger" onClick={() => host.act(async () => { await memoryStoreFor(services).clear(freeBook(workspaceId)); setClearing(false); })}>确认清空</button><button type="button" onClick={() => setClearing(false)}>不清了</button></>
+        : <button type="button" disabled={!idle} onClick={() => setClearing(true)}>清空自由试运行的记忆</button>}
     </div>
     <ProjectPanel store={projectStoreFor(services)} workspaceId={freeProject(workspaceId)} locked={!idle} draft="draft-3" runTests={projectTestsFor(services)}
       refreshKey={`${loads}-${host.archives.length}`} stage={{ name: loaded?.label ?? '自由试运行的项目', baseline: loaded?.files ?? {}, toolbar: null }} />

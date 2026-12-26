@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { CanvasEditorState } from '@agent-learning/contracts';
+import { bringIntoView } from '../src/ui/Coach';
 import { press } from './demo-walk';
 import { fakeYearEndTests } from './fake-sandbox';
 import { all, announce, back, bar, card, enter, find, open, page, refresh, shown, step, wire } from './modules-walk';
@@ -17,6 +18,9 @@ vi.mock('../src/local-backend/sandbox-client', () => ({
 
 // 每条从一个空的浏览器开始：savedDraft 照关找草稿，不能翻到前一条留下的。
 beforeEach(() => { vi.stubGlobal('indexedDB', new IDBFactory()); });
+
+vi.mock('../src/ui/Coach', async original => ({ ...await original<typeof import('../src/ui/Coach')>(), bringIntoView: vi.fn() }));
+const scrolled = () => vi.mocked(bringIntoView).mock.calls.map(([target]) => (target as HTMLElement).dataset.look);
 
 const tab = (name: RegExp) => screen.getByRole('tab', { name }), dialog = () => document.querySelector<HTMLElement>('dialog.session-dialog[open]');
 const now = () => find('.guide-steps > li[data-state="now"]')?.textContent ?? '';
@@ -75,4 +79,13 @@ it('“写死检查”在工具条最右边，点开就查，不用再点；关�
   // 替做：翻到接线页，窗口替他点开，关上打勾。
   await jump(4, 3, ['replay']); fireEvent.click(tab(/^会话/)); await free(); await press('帮我做这一步'); await waitFor(() => expect(dialog()?.textContent).toContain('没找到只在一份题里成立的话。')); expect(tab(/^接线/).getAttribute('aria-selected')).toBe('true'); expect(announce()).toContain('写死检查');
   fireEvent.click(within(dialog()!).getByRole('button', { name: '关闭' })); await step('选老街站');
+}, 120_000);
+
+it('任务 2：预演、“没人在旁边那组”都在帮手页底下，轮到哪一步就滚到哪；别的步骤不滚', async () => {
+  await begin(); vi.mocked(bringIntoView).mockClear(); await jump(3, 2, []); await step('试「修周报的」改 src/report.py'); fireEvent.click(tab(/^帮手/)); await waitFor(() => expect(scrolled()).toEqual(['preview']));
+  fireEvent.change(screen.getByLabelText('预演哪个帮手'), { target: { value: '修周报的' } }); fireEvent.click(screen.getByLabelText('没人在旁边')); await step('六件都改对'); await waitFor(() => expect(scrolled()).toEqual(['preview', 'group']));
+  // 点“一键试”，六行结果出来，再滚到看得全。
+  fireEvent.click(screen.getByRole('button', { name: '一键试' })); await waitFor(() => expect(scrolled()).toEqual(['preview', 'group', 'group'])); vi.mocked(bringIntoView).mockClear();
+  // 走开再回来，再滚一次。
+  fireEvent.click(tab(/^权限/)); fireEvent.click(tab(/^帮手/)); await waitFor(() => expect(scrolled()).toEqual(['group']));
 }, 120_000);

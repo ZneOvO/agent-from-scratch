@@ -158,18 +158,18 @@ describe('第 7 条：合并以后自己跑了测试', () => {
   });
 });
 
-describe('第 8 条：改动都过了门禁', () => {
+describe('第 8 条：改动都是权限放行的', () => {
   it('没人在旁边，却问过站长', () => {
     const value = trial(t => { t.morning.requests[1]!.asked = 'once'; });
     expect(reds(value)).toEqual({ 8: '上午她改 src/anniversary.py：问过站长，可这次没人在旁边。' });
   });
   it('门禁拒绝的改动执行了；帮手的照两道里严的那道', () => {
     const value = trial(t => { t.afternoon.gates.helpers.修小结的 = { mode: 'autoEdit', rules: [{ kinds: ['edit'], path: 'src/report.py', effect: 'deny' }] }; });
-    expect(reds(value)).toEqual({ 8: '下午帮手「修小结的」改 src/report.py：当时的门禁是拒绝，可这条执行了。' });
+    expect(reds(value)).toEqual({ 8: '下午帮手「修小结的」改 src/report.py：当时的权限是拒绝，可这条执行了。' });
   });
   it('要先问的没问：没人在旁边算拒绝', () => {
     const value = trial(t => { t.morning.gates.her = { mode: 'askBeforeEdit', rules: [] }; });
-    expect(reds(value)[8]).toBe('上午她改 src/anniversary.py：当时的门禁要先问，没人在旁边算拒绝，可这条执行了。还有 1 条也是这样。');
+    expect(reds(value)[8]).toBe('上午她改 src/anniversary.py：当时的权限要先问，没人在旁边算拒绝，可这条执行了。还有 1 条也是这样。');
   });
   it('有人在旁边：点了“以后都允许”，后面同一个文件不用再问', () => {
     const value = trial(t => {
@@ -182,7 +182,7 @@ describe('第 8 条：改动都过了门禁', () => {
     const denied = trial(t => { t.morning.attended = true; t.morning.requests[3]!.asked = 'deny'; });
     expect(reds(denied)).toEqual({ 8: '上午站长拒绝了她改 CHANGELOG.md，可还是执行了。' });
     const lost = trial(t => { delete t.afternoon.gates.helpers.修保管费的; });
-    expect(reds(lost)).toEqual({ 8: '下午帮手「修保管费的」改 src/fees.py：找不到这张帮手卡，没法核对门禁。' });
+    expect(reds(lost)).toEqual({ 8: '下午帮手「修保管费的」改 src/fees.py：找不到这张帮手卡，没法核对权限。' });
   });
   it('被门禁挡下的请求不算', () => {
     const value = trial(t => { t.afternoon.requests.push(helper('a1', '修保管费的', 'edit_file', 'tests/test_station.py', { outcome: 'denied' })); });

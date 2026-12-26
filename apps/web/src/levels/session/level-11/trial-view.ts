@@ -39,7 +39,7 @@ export interface OpeningPlan { systemPrompt: string; tools: readonly string[]; h
 export interface OpeningColumns {
   title: string;
   plan: OpeningPlan;
-  /** 小本子：每条连原话（面板上记的没有原话）。 */
+  /** 记忆：每条连原话（面板上记的没有原话）。 */
   notebook: { content: string; quote: string | null }[];
   /** 项目：改动记录最后几行；下午还有中午换进来的三个文件。 */
   project: { changelogTail: string[]; noonFiles: readonly string[] };
@@ -47,10 +47,10 @@ export interface OpeningColumns {
   conversation: string;
 }
 const TAIL = 5;
-/** 一次运行开场时她手里有什么：她第一次打电话时的方案、小本子、项目。 */
+/** 一次运行一开始她手里有什么：方案、记忆、项目。 */
 export function openingColumns(half: AnniversaryHalf, plan: OpeningPlan, book: Pick<MemoryBook, 'entries'>, project: ProjectFiles): OpeningColumns {
   return {
-    title: `${ANNIVERSARY_HALF_NAMES[half]}的开场：她第一次打电话时手里有什么`,
+    title: `${ANNIVERSARY_HALF_NAMES[half]}一开始，她手里有什么`,
     plan,
     notebook: activeMemories(book).map(entry => ({ content: entry.content, quote: entry.source.by === 'run' ? entry.source.quote : null })),
     project: { changelogTail: changelogLines(project[CHANGELOG_FILE] ?? '').slice(-TAIL), noonFiles: half === 'afternoon' ? [...NOON_FILES] : [] },

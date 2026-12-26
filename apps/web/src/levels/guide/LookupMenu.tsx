@@ -2,6 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../../ui/Icon';
 import { groupLookup } from '../canvas/lookup';
 import type { LookupEntry } from '../canvas/lookup';
+import { RealProductsDialog } from './RealProducts';
+import type { RealProducts } from './real-products';
 import './guide-shared.css';
 
 /** 一条的正文：几段话，最后是网址。网址在新标签页打开，随手查留在原处。 */
@@ -16,10 +18,11 @@ export function EntryWords({ entry }: { entry: LookupEntry }) {
  * 引导头部的两个按钮：“随手查”和“重看开场”。画布关和会话关共用。
  * 随手查点开是一页，占满头部以下：先是分好组的目录，点一条翻到那一条，“全部条目”翻回来。
  * 样式是负责人 2026-12-22 从三种里选的（docs/plans/learner-experience/experience-interview.md 第九节第 5 条）。
+ * 讲真实产品怎么做的几条不翻页，点了打开和任务上那个按钮一样的弹窗，关掉还在目录这一行。
  * 点引导外面、按 Esc 或者再点一下按钮就收起来。
  */
 export function LookupMenu({ entries, replayOpening }: { entries: readonly LookupEntry[]; replayOpening(): void }) {
-  const [open, setOpen] = useState(false), [shown, setShown] = useState<string | null>(null);
+  const [open, setOpen] = useState(false), [shown, setShown] = useState<string | null>(null), [products, setProducts] = useState<RealProducts | null>(null);
   const box = useRef<HTMLDivElement>(null), toggle = useRef<HTMLButtonElement>(null), page = useRef<HTMLDivElement>(null), id = useId();
   // 从目录的哪一行、滚到哪里翻过去的，翻回来还在那里。
   const from = useRef<{ title: string; top: number } | null>(null);
@@ -56,9 +59,10 @@ export function LookupMenu({ entries, replayOpening }: { entries: readonly Looku
         // 不用 section：style.css 给每个 section 都加了边框和内边距。
         : groupLookup(entries).map(group => <div key={group.name} className="guide-lookup-group">
           <h3>{group.name}</h3>
-          <ul>{group.entries.map(entry => <li key={entry.title}><button type="button" className="guide-lookup-row" onClick={() => turnTo(entry.title)}><span>{entry.title}</span><Icon name="chevronRight" size={14} /></button></li>)}</ul>
+          <ul>{group.entries.map(entry => <li key={entry.title}><button type="button" className="guide-lookup-row" onClick={() => entry.products ? setProducts(entry.products) : turnTo(entry.title)}><span>{entry.title}</span><Icon name="chevronRight" size={14} /></button></li>)}</ul>
         </div>)}
       </div>}
+      {products && <RealProductsDialog about={products} close={() => setProducts(null)} />}
     </div>
     <button type="button" className="guide-lookup-toggle" onClick={() => { close(); replayOpening(); }}><Icon name="refresh" size={14} />重看开场</button>
   </>;

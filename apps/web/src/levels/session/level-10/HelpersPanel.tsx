@@ -157,7 +157,7 @@ function HelperPreview({ roster, her, files, onPreview, unattendedSwitch }: { ro
   const needsPath = PREVIEW_TOOLS.find(item => item.tool === tool)!.needsPath, path = file === CUSTOM ? custom : file;
   const preview = useMemo(() => card ? stackedPreview(her, card, tool, path, unattended) : null, [her, card, tool, path, unattended]);
   useEffect(() => { if (card && preview) onPreview?.({ card, tool, path, effect: preview.effect, ...unattendedSwitch ? { unattended } : {} }); }, [preview]);
-  return <section aria-labelledby="helper-preview">
+  return <section data-look="preview" aria-labelledby="helper-preview">
     <h3 id="helper-preview">预演</h3>
     <p className="permission-note">选一个帮手、一件事，马上看两边的权限各怎么说、最后怎样。不调用模型，不花钱。{her === null ? '她的权限策略还没接上，她那边只有平台边界。' : ''}</p>
     {!card ? <p className="permission-note">先存一张帮手卡。</p> : <>

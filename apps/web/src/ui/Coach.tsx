@@ -34,12 +34,13 @@ function scroller(element: Element): Element | null {
   let box = element.parentElement; while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
   return box;
 }
-/** 只滚离它最近、能滚的那一层。用 scrollIntoView 会连画布外面的层一起推走。比面板还长的，从头开始看。 */
-export function bringIntoView(element: Element): void {
+/** 只滚离它最近、能滚的那一层。用 scrollIntoView 会连画布外面的层一起推走。比面板还长的，从头开始看。smooth 是慢慢滚过去：正看着这一页时不要一下跳走。 */
+export function bringIntoView(element: Element, smooth = false): void {
   for (let box = scroller(element); box; box = scroller(box)) {
     if (box.scrollHeight <= box.clientHeight) continue;
     const inner = element.getBoundingClientRect(), outer = box.getBoundingClientRect();
-    if (inner.top < outer.top + 8 || inner.bottom > outer.bottom - 8) box.scrollTop += inner.top - outer.top - Math.max(8, (outer.height - inner.height) / 2);
+    const move = inner.top - outer.top - Math.max(8, (outer.height - inner.height) / 2);
+    if (inner.top < outer.top + 8 || inner.bottom > outer.bottom - 8) { if (smooth) box.scrollBy({ top: move, behavior: 'smooth' }); else box.scrollTop += move; }
     return;
   }
 }

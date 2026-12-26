@@ -1,6 +1,8 @@
 // 第六关页面上的文字：通关后和正式模式关掉引导时显示的任务名、求助、随手查。
 // 引导里一步一步的话在 tasks.ts，照 docs/plans/learner-experience/level-06-canvas-spec.md 附录一；员工说的话在 src/story/level-06.ts。
 // 写法见学习者用语标准（docs/plans/learner-experience/standards.md）。
+import { productsEntry } from '../../canvas/lookup';
+import { realProductsAt } from '../../guide/real-products';
 import type { RoundSummary } from '../page';
 
 export const ROUND_COPY: Record<1 | 2 | 3 | 4 | 5, RoundSummary> = {
@@ -29,5 +31,5 @@ export const LOOKUP = [
   { title: '阈值留多少', text: '看的是上一次的用量。阈值到窗口之间那段余地，要放得下最大的一步：读进来的一份比余地还大，就会看过了，接着放不下。碰到了就调低一些，例如 70%。' },
   { title: '为什么一份一份读', text: '资料一份引一份：每份末尾写着下一份的标题和地址，她只知道下一份在哪。所以摘要里要记着读到哪一份、下一份的地址，不然压缩完就接不上了。' },
   { title: '一趟的次数', text: '您说一句话，她干到回话为止算一趟。这一关一趟最多用 16 次工具，叫她的次数默认 20 次，能在 2 到 30 之间改。自动压缩时写摘要那一次也算。' },
-  { title: '真实产品怎么压缩', text: '写代码用的 Agent，例如 Pi、Codex 和 Claude Code，也是写一份摘要，再留下或重新载入一部分原文。不一样的是什么时候压、留下什么。它们也是在运行中途检查，和这一关任务 4 的接法是同一个意思。' },
+  productsEntry('真实产品怎么压缩', realProductsAt('context-management', 4)!),
 ] as const;
