@@ -59,6 +59,8 @@ export function nodeObservations(observation: CanvasObservation | undefined, nod
 }
 /** Small, atomic snapshot history. A drag is one transaction; selection/viewport do not add steps. */
 export class CanvasHistory {
+  /** 外面那一层的视野，是学习者自己挪的、缩放的（true），还是画布替他摆的（false）。和撤销记录放在一起：切到别的页再回来，画布重新装一遍，也还认得。刚刷新、还没动过是 undefined。 */
+  viewTouched: boolean | undefined;
   private past: CanvasDocument[] = [];
   private future: CanvasDocument[] = [];
   private gesture: CanvasDocument | undefined;
