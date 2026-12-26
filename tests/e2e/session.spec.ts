@@ -17,6 +17,22 @@ test('跟着右边的引导，每个任务都自己接线、运行，A、B 两�
   // 任务 1 最后一步：两边都存好了还不算，要真的切回 A。
   await expect(page.locator('.guide-announce')).toContainText('第 4 / 4 步'); await select(page, 'A 寄信小测'); await expect(page.locator('.guide-announce')).toContainText('这个任务做完了');
   const before = model.requests.length, guide = page.locator('.session-guide');
+  /** 在这个会话上跑这一轮要的那一次。 */
+  const runOn = async (round: number, name: string) => {
+    await select(page, name);
+    if (!await page.getByRole('textbox', { name: '当前任务文本' }).inputValue()) await useExample(page, '当前任务');
+    if (round === 4) await useExample(page, '自动补充');
+    if (round === 5) await useExample(page, '自动排队');
+    if (round >= 4) await page.getByRole('checkbox', { name: round === 4 ? '自动补充' : '自动排队', exact: true }).setChecked(round === 4);
+    if (round >= 4) model.hold();
+    const count = model.requests.length;
+    await button(page, '开始运行').click(); await expect.poll(() => model.requests.length).toBeGreaterThan(count);
+    // 第 4 轮自动发补充，第 5 轮手动排队下一任务。都在第一次模型调用还没回复的时候。
+    if (round === 4) await expect(waiting(page).last()).toContainText('补充，等她看');
+    if (round === 5) await queue(page);
+    model.release(); await finished(page);
+  };
+  const seeRequests = async () => { await button(page, '看每次递给她什么').last().click(); const sent = page.getByRole('dialog', { name: '每次递给她什么' }); await expect(sent.locator('[data-kind=user]').first()).toBeVisible(); return sent; };
   for (const [round, title] of [[2, '记进登记簿'], [3, '接着上次办'], [4, '客人补一句'], [5, '再排一件']] as const) {
     // 每个任务第一步先照旧跑的那次，这里跳过；组件箱随后多出新组件，自己拿出来，用鼠标接上。
     await guide.getByRole('button', { name: `下一个任务：${title}` }).click();
@@ -27,29 +43,20 @@ test('跟着右边的引导，每个任务都自己接线、运行，A、B 两�
       await fillConnection(page); await button(page, '回到会话').click(); await expect(button(page, '开始运行')).toBeEnabled(); await expect(button(page, '先接上模型')).toHaveCount(0);
     }
     await guide.getByRole('button', { name: '跳过这一步' }).click();
+    // 任务 3 接线以前，要点开“看每次递给她什么”看一眼，关上才往下走。
+    if (round === 3) { const sent = await seeRequests(); await sent.getByRole('button', { name: '关闭' }).click(); }
     await expect.poll(async () => (await draft(page)).editorState.fieldValues.sessionAdvanced).toBe(round); await wireCanvasRound(page, round, 'session-control', round === 5 ? '收成一个模块' : undefined);
     // 接完“检查下一任务”，要收成“答复处理”才能往下走：圈着哪张就按住 Shift 点哪张。
     if (round === 5) { const ringed = page.locator('.canvas-node:visible').filter({ has: page.locator('.canvas-spot-tag') }); for (let left = await ringed.count(); left; left--) { await ringed.first().locator('header').click({ modifiers: ['Shift'] }); await expect(ringed).toHaveCount(left - 1); } await page.locator('.canvas-module-collect:visible').click(); await expect(page.locator('.canvas-module-card[data-module="answer"]:visible')).toContainText('4 样'); }
-    for (const name of ['A 寄信小测', 'B 线路小测']) {
-      await select(page, name);
-      if (!await page.getByRole('textbox', { name: '当前任务文本' }).inputValue()) await useExample(page, '当前任务');
-      if (round === 4) await useExample(page, '自动补充');
-      if (round === 5) await useExample(page, '自动排队');
-      if (round >= 4) await page.getByRole('checkbox', { name: round === 4 ? '自动补充' : '自动排队', exact: true }).setChecked(round === 4);
-      if (round >= 4) model.hold();
-      const count = model.requests.length;
-      await button(page, '开始运行').click(); await expect.poll(() => model.requests.length).toBeGreaterThan(count);
-      // 第 4 轮自动发补充，第 5 轮手动排队下一任务。都在第一次模型调用还没回复的时候。
-      if (round === 4) await expect(waiting(page).last()).toContainText('补充，等她看');
-      if (round === 5) await queue(page);
-      model.release(); await finished(page);
-      // 任务 3 载入了任务 2 存下的对话：“看每次递给她什么”里，这次的任务前面有以前的话。
-      if (round === 3) { await button(page, '看每次递给她什么').last().click(); const sent = page.getByRole('dialog', { name: '每次递给她什么' }); await expect(sent.locator('[data-kind=said]').first()).toBeVisible(); expect(await sent.locator('[data-kind=user]').count()).toBeGreaterThan(1); await sent.getByRole('button', { name: '关闭' }).click(); }
-    }
+    // 任务 2 两位客人都跑；任务 3、4、5 只跑 A，跑成了就能进下一个。
+    for (const name of round === 2 ? ['A 寄信小测', 'B 线路小测'] : ['A 寄信小测']) await runOn(round, name);
+    // 任务 3 载入了任务 2 存下的对话：“看每次递给她什么”里，这次的任务前面有以前的话。
+    if (round === 3) { const sent = await seeRequests(); await expect(sent.locator('[data-kind=said]').first()).toBeVisible(); expect(await sent.locator('[data-kind=user]').count()).toBeGreaterThan(1); await sent.getByRole('button', { name: '关闭' }).click(); }
   }
   expect(model.requests.length).toBeGreaterThan(before); expect(model.requests.every(item => item.url === 'https://api.deepseek.com/chat/completions')).toBe(true);
 
-  await guide.getByRole('button', { name: '下一个任务：交付小测' }).click();
+  // 交付前，B 才再做一趟。
+  await guide.getByRole('button', { name: '下一个任务：交付小测' }).click(); await expect(page.locator('.guide-announce')).toContainText('在 B 上也做一趟'); await runOn(5, 'B 线路小测'); await expect(page.locator('.guide-announce')).toContainText('选择作品并评测');
   const calls = model.requests.length; await deliver(page);
   await expect(page.getByRole('heading', { name: '两份作品都通过了' })).toBeVisible(); expect(model.requests).toHaveLength(calls);
   const completion = (await stored<CompletionSnapshot>(page, 'completionSnapshots')).find(item => item.levelId === 'session-control');

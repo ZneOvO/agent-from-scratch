@@ -54,7 +54,7 @@ export function missingWire(solution: SolutionSpec, groups: readonly CanvasModul
   };
   const layers = [null, ...groups.map(group => group.module)].map(layer => {
     const drawn = [...wires.filter(wire => wire.inside === layer), ...strays], { from, to } = endsIn(board.graph, groups, layer);
-    return { layer, drawn, from, to, taken: new Set(drawn.flatMap(wire => [`from ${key(wire.from)}`, `to ${key(wire.to)}`])) };
+    return { layer, from, to, taken: new Set(drawn.flatMap(wire => [`from ${key(wire.from)}`, `to ${key(wire.to)}`])) };
   });
   const missing = layers.flatMap(({ layer, from, to, taken }) => [
     ...from.filter(end => end.control && !taken.has(`from ${key(end)}`)).flatMap(out => to.filter(end => end.control).flatMap(into => attempt(layer, out, into))),

@@ -37,6 +37,12 @@ it('按发送先后列出每次调用，跨运行编号；第二次运行带着�
   expect(usages[0]!.earlierTokens).toBe(0); expect(usages[1]!.earlierTokens).toBe(0); expect(usages[2]!.earlierTokens).toBeGreaterThan(4000);
 }, 60_000);
 
+it('第几次运行照他跑过的数：前一次什么都没存下，这一次也是第 2 次', async () => {
+  const wire = sessionWire({ steps: [{ text: '没人记' }, { text: '记下了' }] }), page = await sessionPage({ wire, solution: sessionSolution(1) }); closes.push(page.close);
+  await page.control.create('A', 'mailing'); await page.runTask(await page.configure(sessionSolution(1)), '第一回'); await page.runTask(await page.configure(sessionSolution(3)), '第二回');
+  expect(page.archive().reports).toHaveLength(2); expect(sessionContextCalls(page.archive()).map(call => call.run)).toEqual([2]);
+}, 60_000);
+
 it('放不下、停掉的那一次也列出来：刚读回来的都在里面，数用那次真实的；一上来就放不下的、压缩完还放不下的也一样', async () => {
   const url = (index: number) => RAIN_NIGHT_PIECES[index - 1]!.url, read = (index: number, input: number): WireStep => ({ urls: [url(index)], usage: { input, output: 40 } }), full = (input: number): WireStep => ({ text: '会被丢掉', usage: { input, output: 300 } });
   const page = await sessionPage({ levelId: 'context-management', solution: contextReference(sessionSolution(5), 2), wire: sessionWire({ steps: [read(1, 900), read(2, 2200), full(12_500), full(12_900), { text: '写好的摘要', usage: { input: 12_000, output: 100 } }, full(12_700), { text: '这次说完了', usage: { input: 800, output: 30 } }] }) }); closes.push(page.close);

@@ -61,3 +61,17 @@ it('导入做完没有“学到了”：“导入 完成”下面另起一行放
   ui.rerender(<SessionGuideRail {...props({ blocked: '方案还有要改的地方' })} />);
   expect(screen.getByRole('button', { name: /下一个任务/ }).hasAttribute('disabled')).toBe(true); expect(document.querySelector('.guide-finished-actions + .session-guide-blocked')?.textContent).toBe('方案还有要改的地方');
 });
+
+it('“卡住了”：接错的指名说哪张、哪个口、该接到哪，不再写“也可能是接错了地方”；名字自己带引号的，外面不再套一层', () => {
+  const step = { id: 'wire', text: '接一步', hint: '', go: 'kernel' as const }, locate = vi.fn(), base = { loose: [], missing: [], next: true, lit: false, light: vi.fn(), locate };
+  const show = (stuck: SessionGuideRailProps['stuck']) => { cleanup(); const given = props({ page: 'kernel', stuck: stuck! }); render(<SessionGuideRail {...given} view={{ ...given.view, complete: false, at: 0, steps: [{ step, done: false, hint: '', said: null, trouble: null }] }} />); return document.querySelector('.guide-stuck')!.textContent!; };
+  const wrong = show({ ...base, wrong: [{ id: 'module-compaction', name: '上下文压缩', text: '她要从循环历史拿换好的。到外面，把“压缩完”接到循环历史的“再次执行”。' }] });
+  expect(wrong).toBe('接错了地方：上下文压缩：她要从循环历史拿换好的。到外面，把“压缩完”接到循环历史的“再次执行”。把该接的口亮出来'); fireEvent.click(screen.getByRole('button', { name: '上下文压缩' })); expect(locate).toHaveBeenCalledWith('module-compaction');
+  expect(show({ ...base, next: false, move: { id: 'mine', name: '“工具执行”里的更新本轮上下文（接在“读取补充”后面）', to: '先拿到外面' } })).toBe('“工具执行”里的更新本轮上下文（接在“读取补充”后面）先拿到外面。');
+  expect(show(base)).toContain('还差一处');
+});
+
+it('“对照”紧跟在任务标题下面：一打勾、一收起哪句话，它都不挪', () => {
+  const task = levelFiveGuide.tasks[2]!, given = props({ level: levelFiveGuide }), view = { ...given.view, task, number: 3, complete: false, at: 1, steps: task.steps.map((step, index) => ({ step, done: index === 0, hint: '', said: null, trouble: null })) };
+  render(<SessionGuideRail {...given} view={view} />); expect(document.querySelector('.guide-body h3')!.nextElementSibling?.textContent).toBe('对照：接载入会话之前和接好以后');
+});
