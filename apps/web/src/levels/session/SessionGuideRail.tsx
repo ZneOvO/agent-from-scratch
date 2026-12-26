@@ -51,11 +51,13 @@ export interface SessionGuideRailProps {
   /** 引导收起、展开时说一声：画布好知道右边盖住多宽。 */
   onHidden?(hidden: boolean): void;
 }
-/** “卡住了”一层一层给：断在哪（步骤上写好的一句）、还空着的口、再点一下才亮（session-canvas-spec.md 第五节）。 */
+/** “卡住了”一层一层给：断在哪（步骤上写好的一句）、接错的和还空着的口、再点一下才亮（session-canvas-spec.md 第五节）。 */
 export interface StuckWiring {
   readonly loose: readonly { readonly id: string; readonly name: string; readonly ports: string }[];
   /** 自己接自己的卡：wrong 接在名字后面，说清哪两个口；fix 是怎么改。 */
   readonly selfs?: readonly { readonly id: string; readonly name: string; readonly wrong: string; readonly fix: string }[];
+  /** 接错了地方的：哪张卡、哪个口、该接到哪，和点了运行说的是同一句话。 */
+  readonly wrong?: readonly { readonly id: string; readonly name: string; readonly text: string }[];
   /** 放错了一层，要先挪过去的那张，上面两样里都没有它的时候才写。 */
   readonly move?: { readonly id: string; readonly name: string; readonly to: string } | undefined;
   /** 组件箱里还有没拿的。 */
@@ -111,6 +113,8 @@ function GuideBody(p: SessionGuideRailProps) {
     })}</ol>
     {looking ? <PastTask task={looking} back={() => setPast(null)} /> : <>
       <h3>{view.task.title}{view.task.intro && !view.complete && <button type="button" className="guide-link guide-skip" disabled={p.busy} onClick={p.skipIntro}>{view.task.intro.skip}</button>}</h3>
+      {/* 紧跟在标题下面：放在步骤后头，一打勾、一收起哪句话，它就往上挪，正要点就点空了。 */}
+      {view.task.compare && (view.complete || view.at > 0) && view.steps[view.at]?.step.look !== 'compare' && <p className="session-guide-compare"><button type="button" className="guide-link" onClick={p.compare}>对照：{view.task.compare.before}和{view.task.compare.after}</button></p>}
       {view.complete && <Finished task={view.task} name={view.name} last={last} next={tasks[view.number]} blocked={p.blocked} busy={p.busy} go={p.next} onward={p.onward} reopen={p.reopenDone} />}
       <Teach text={named(view.teach)} />
       {view.seen && <p className="guide-teach session-guide-seen">{named(view.seen)}</p>}
@@ -124,7 +128,6 @@ function GuideBody(p: SessionGuideRailProps) {
           </div>
         </li>;
       })}</ol>
-      {view.task.compare && (view.complete || view.at > 0) && view.steps[view.at]?.step.look !== 'compare' && <p className="session-guide-compare"><button type="button" className="guide-link" onClick={p.compare}>对照：{view.task.compare.before}和{view.task.compare.after}</button></p>}
     </>}
   </div>;
 }
@@ -132,14 +135,16 @@ function GuideBody(p: SessionGuideRailProps) {
 /** 任务开头的话，换行就是分段。 */
 const Teach = ({ text }: { text: string }) => <div className="guide-teach">{text.split('\n').map(line => <p key={line}>{line}</p>)}</div>;
 /** 还差什么，点名字跳过去；再点才把该接的口亮出来。 */
-function Stuck({ loose, selfs = [], move, missing, next, lit, light, locate }: StuckWiring) {
+function Stuck({ loose, selfs = [], wrong = [], move, missing, next, lit, light, locate }: StuckWiring) {
+  // 名字自己带引号（“工具执行”里的……），点得动的字又是蓝的，外面不再套一层。
   const jump = (id: string, name: string) => <button type="button" className="guide-link" title="在画布上找到它" onClick={() => locate(id)}>{name}</button>;
   return <div className="guide-stuck">
-    {selfs.map(item => <p key={item.id}>“{jump(item.id, item.name)}”{item.wrong}。{item.fix}。</p>)}
-    {move && <p>“{jump(move.id, move.name)}”{move.to}。</p>}
+    {selfs.map(item => <p key={item.id}>{jump(item.id, item.name)}{item.wrong}。{item.fix}。</p>)}
+    {wrong.length > 0 && <><p>接错了地方：</p><ul>{wrong.map(item => <li key={`${item.id} ${item.text}`}>{jump(item.id, item.name)}：{item.text}</li>)}</ul></>}
+    {move && <p>{jump(move.id, move.name)}{move.to}。</p>}
     {loose.length > 0 && <><p>还空着的口：</p><ul>{loose.map(item => <li key={item.id}>{jump(item.id, item.name)}：{item.ports}</li>)}</ul></>}
     {missing.length > 0 && <p>组件箱里还有没拿的：{missing.join('、')}。</p>}
-    {!loose.length && !selfs.length && !missing.length && next && <p>还差一处：可能是漏了一根，也可能是接错了地方。</p>}
+    {!loose.length && !selfs.length && !wrong.length && !missing.length && next && <p>还差一处：可能是漏了一根，也可能是接错了地方。</p>}
     {next && <button type="button" aria-pressed={lit} onClick={light}>{lit ? '不亮了' : '把该接的口亮出来'}</button>}
   </div>;
 }

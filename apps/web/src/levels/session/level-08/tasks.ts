@@ -59,13 +59,13 @@ export const levelEightGuide: SessionGuidedLevel = {
       learned: '记下的东西要说得清是哪来的。记忆和会话历史是两样。',
       steps: [
         { id: 'tool', text: '在“工具定义”里，把 remember 加进来', hint: '双击“工具定义”。加进来以后，用途能看也能改。', go: 'kernel', help: { does: 'enable', tools: ['remember'] }, done: now => toolReady(now, 'remember') },
-        { id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '4 条都记下来，次数够用。', go: 'sessions', letter: MEMORY_INPUTS.habits, help: FRESH, trouble: '这一次里至少要记好 2 条。她没记？双击“工具定义”，看 remember 在不在。也可以再新建一个会话跑一次。', done: now => practisedByAll(now, 2) },
+        { id: 'run', text: '新建一个会话，用示例文字跑一次', hint: '信里一共说了 4 条，看她记下几条。', go: 'sessions', letter: MEMORY_INPUTS.habits, help: FRESH, trouble: '这一次里至少要记好 2 条。她没记？双击“工具定义”，看 remember 在不在。也可以再新建一个会话跑一次。', done: now => practisedByAll(now, 2) },
         { id: 'memory', text: '到“记忆”页，看记下了哪几条，每条的来源是哪一句', hint: '', go: 'memory', look: 'memory', bubble: { at: 'source', title: '这条是从哪句话记下来的', lines: ['每条底下都写着您当时的原话。', '记错了，照着来源就能查。'] } },
       ],
     },
     {
       title: '先念一遍', stamp: '先念一遍', round: 3, opens: ['memory.notes'], page: 'sessions',
-      compare: { before: '接长期记忆之前', after: '接好以后', runs: now => ({ before: trialRun(now, NOTEBOOK), after: lastRun(now, withNotes) }) },
+      compare: { before: '接长期记忆之前', after: '接好以后', trial: NOTEBOOK, runs: now => ({ before: trialRun(now, NOTEBOOK), after: lastRun(now, withNotes) }) },
       teach: '先开一个新对话，让她给王大爷回信。',
       seen: '记忆页上有记录，可这次递给她的第一条消息里没有。',
       after: '记下了，她不一定看得到，要有东西把它递进去。\n这个组件叫长期记忆：每次运行开始时读一次，把有效的记录接在系统提示后面，每条带着编号。\n运行中刚记、刚改的，要到下一次运行才带上。',

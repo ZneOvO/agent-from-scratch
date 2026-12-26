@@ -42,7 +42,7 @@ export function nextStep(progress: SessionProgress): string | null {
 
 /** 员工的反应：看最近发生的一件事。没有值得说的就不说。 */
 export function reaction(progress: SessionProgress): ReactionKey | null {
-  const { round, archive, state, report } = progress, { run } = state;
+  const { round, archive, state, report, solution } = progress, { run } = state;
   if (report) return report.status === 'passed' ? 'level-07/passed' : 'level-07/rejected';
   if (!run || !archive || run.connection.agentSessionId !== archive.session.agentSessionId) return null;
   const runId = run.connection.runId, reads = skillReads(archive, runId), last = reads.at(-1);
@@ -52,7 +52,8 @@ export function reaction(progress: SessionProgress): ReactionKey | null {
     if (askingForSkill(archive, runId)) return 'level-07/asking';
     if (last?.ok) return 'level-07/body-read';
     const fresh = archive.inputs.some(input => input.consumedByRunId === runId && input.text.trim() === PARCELS_FAQ_PROMPT) && onlyRun(archive, runId);
-    return round === 3 && fresh ? 'level-07/new-task' : 'level-07/start';
+    // 目录还没递给她（导入、任务 1 接好以前），就不说“看看目录”。
+    return round === 3 && fresh ? 'level-07/new-task' : solution && !systemSteps(solution.agents[0]!.flow).list ? 'level-07/no-list' : 'level-07/start';
   }
   if (run.status !== 'completed') return reads.some(item => !item.ok && item.code === SKILL_READ_ERROR.notFound) ? 'level-07/not-found' : null;
   if (skillsInContext(archive, runId).length) return 'level-07/finished';

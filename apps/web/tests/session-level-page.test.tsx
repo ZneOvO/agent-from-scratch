@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DraftSchema, SESSION_CURRENT_BUDGET, VERSIONS } from '@agent-learning/contracts';
 import { SessionWorkspace } from '../src/levels/session/SessionWorkspace';
@@ -39,7 +39,11 @@ it('换一份定义和文字，同一个页面就是另一关：轮数、主题�
   // 只有一个主题，不用选。
   const dialog = screen.getByRole('dialog', { name: '新建会话' }); expect(within(dialog).queryByRole('combobox')).toBeNull();
   fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '笔记本' } }); fireEvent.click(within(dialog).getByRole('button', { name: /^(新建|创建|保存|确定)/ }));
-  expect(await screen.findByRole('button', { name: /笔记本/ })).toBeTruthy(); expect(page.archive().session).toMatchObject({ topic: 'notes', levelId: 'test-notes' });
+  // 名字先替他写上主题；已经有同名的，后面加个数。
+  expect(await screen.findByRole('button', { name: /笔记本/ })).toBeTruthy(); const names = () => page.control.getSnapshot().sessions.map(session => session.name).sort(), title = notesDefinition.topics[0]!.title;
+  for (const expected of [title, `${title} 2`, `${title} 3`]) { fireEvent.click(screen.getAllByRole('button', { name: '新建会话' })[0]!); const made = screen.getByRole('dialog', { name: '新建会话' }); expect((within(made).getByRole('textbox') as HTMLInputElement).value).toBe(expected); fireEvent.click(within(made).getByRole('button', { name: '确定' })); await waitFor(() => expect(names()).toContain(expected)); await waitFor(() => expect(screen.queryByRole('dialog', { name: '新建会话' })).toBeNull()); }
+  for (const session of page.control.getSnapshot().sessions) if (session.name !== '笔记本') await act(() => page.control.delete(session.agentSessionId, true)); await act(() => page.control.select(page.control.getSnapshot().sessions[0]!.agentSessionId));
+  expect(page.archive().session).toMatchObject({ topic: 'notes', levelId: 'test-notes' });
   await page.runTask(await page.configure(solution, { maxModelCalls: 9, budgetPolicy: SESSION_CURRENT_BUDGET }), '写笔记');
   fireEvent.click(screen.getByRole('tab', { name: '作品与评测' })); expect((await screen.findAllByText('一份笔记')).length).toBeGreaterThan(0);
   // 这一轮只有一种输入：没有补充、下一任务，也没有"自动帮我发送"。

@@ -7,7 +7,8 @@ import { solvedBuildLoop } from '../../../../tests/fixtures/level04/solved';
 import { levelFourCanvas, passedLevelFour } from '../editor/session-canvas/harness/fixture';
 import { preservedCanvasFromSession } from '../editor/sharedcanvas';
 import { createLoopEditorState, loopEditorJson } from '../editor/loop/editor-state';
-import { canvasSessionDraft, liftedDraft, openedDraft, passedSessionDraft, sessionLevelAvailable } from './session-start';
+import { canvasSessionDraft, liftedDraft, openedDraft, passedSessionDraft, sessionLevelAvailable, wiresBefore } from './session-start';
+import { foldSession } from '../editor/session-canvas/fold';
 import type { IndexedWorkspace } from './store';
 
 const node = (id: string, kind: string) => ({ id, kind, version: '1.0.0', inputs: {}, config: {} });
@@ -66,6 +67,11 @@ describe('过了一关，收着的带到下一关，没收的替他收好', () =
     const inside = (fields: typeof toSeven, id: string) => (fields.sessionCanvas!.groups as { id: string; nodeIds: string[] }[]).find(item => item.id === id)!.nodeIds;
     expect(inside(toEight, 'module-context')).toContain('skill-list'); expect(inside(toNine, 'module-context')).toContain('memory'); expect(inside(toTen, 'module-tools')).toContain('permissions');
     expect(toSeven.carriedSteps).not.toContain('list'); expect(toEight.carriedSteps).toContain('list'); expect(toEight.carriedSteps).not.toContain('notes'); expect(toNine.carriedSteps).toEqual(expect.arrayContaining(['list', 'notes'])); expect(toNine.carriedSteps).not.toContain('guard'); expect(toTen.carriedSteps).toEqual(expect.arrayContaining(['list', 'notes', 'guard']));
+  });
+  it('带进来时有哪几根线也记下来：后来断了几根，“帮我做这一步”照它接回去；第五关照第四关那张画布；以前存的草稿没记，就没有', () => {
+    const state = (fieldValues: object) => ({ ...draft([]).editorState, fieldValues }) as Draft['editorState'], ids = (edges: readonly { id: string }[] | undefined) => edges?.map(edge => edge.id).sort();
+    expect(ids(wiresBefore(state(start('long-term-memory', 'skills-resources', seven, {})))?.edges)).toEqual(ids(foldSession(getSessionLevel('long-term-memory')!.inherits.start(seven)).edges));
+    const four = levelFourCanvas(); expect(ids(wiresBefore(state({ canvasV2: JSON.parse(JSON.stringify(four)) }))?.edges)).toEqual(ids(four.graph.edges)); expect(wiresBefore(state({}))).toBeUndefined();
   });
   it('去第十一关：老接线页不认模块，当它自己的组带过去，名字还是模块的名字；剩一张的、以前随便合的不带', () => {
     const fields = start('integrated', 'subagents', ten, { sessionCanvas: state([{ ...tools, segments: [{ kind: 'control', from: { nodeId: 'module-tools', port: 'again' }, to: { nodeId: 'output', port: 'enter' } }] }, { ...answer, nodeIds: ['session-save-answer'] }, group('g1', ['call', 'history'])]), sessionWiring: carried });

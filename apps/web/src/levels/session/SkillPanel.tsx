@@ -1,7 +1,7 @@
 // 第七关的 Skill 页：左边是两份示例，右边是可用列表（最多 4 份），下面导入。细案第十节（docs/plans/browser-only/level-07-spec.md）。
 // 还有第 3 轮课程页上的对比表。写 read_skill 的那一块在 ToolOffers.tsx。
 // 可用列表存在浏览器里（workspace/skill-store.ts），每次运行开始时存下一份，运行中改了不影响这一次。
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseSkillFile, SKILL_LIMITS, skillNotices } from '@agent-learning/contracts';
 import type { SessionArchive } from '@agent-learning/contracts';
 import type { Skill } from '@agent-learning/contracts';
@@ -52,6 +52,9 @@ export function SkillPanel({ store, workspaceId, examples, archive, locked, onCh
     const notices = skillNotices(skill).map(item => item.message).join(' ');
     if (await change(() => store.add(workspaceId, skill), `收下了 ${skill.name}。${notices}`)) setPasted('');
   };
+  // 一次只展开一份：两份都开着，第二份就掉到屏幕外面去了。展开以后整张卡露出来。
+  const [previewing, setPreviewing] = useState<string | null>(null), opened = useRef<HTMLElement>(null);
+  useEffect(() => { opened.current?.scrollIntoView?.({ block: 'nearest' }); }, [previewing]);
   const list = skills ?? [], full = list.length >= SKILL_LIMITS.maxAvailable, disabled = locked || busy || !skills;
   return <div className="skill-panel">
     {locked && <p className="session-readonly">正在运行，可用列表暂时不能改。这次运行用的是开始时的那一份。</p>}
@@ -59,9 +62,9 @@ export function SkillPanel({ store, workspaceId, examples, archive, locked, onCh
       <section aria-label="示例">
         <h3>示例</h3>
         <p className="skill-note">预览不等于发给了模型。加入可用列表以后，模型才看得到它的名称和用途。</p>
-        {examples.map(example => { const added = list.some(item => item.example === example.name); return <article key={example.name} className="skill-card">
+        {examples.map(example => { const added = list.some(item => item.example === example.name); return <article key={example.name} className="skill-card" {...(previewing === example.name ? { ref: opened } : {})}>
           <h4>{example.label} · <code>{example.name}</code></h4><p>{example.skill.description}</p>
-          <details><summary>预览</summary><RawText text={example.file} label={`${example.name} 原文`} /></details>
+          <details open={previewing === example.name}><summary onClick={event => { event.preventDefault(); setPreviewing(previewing === example.name ? null : example.name); }}>预览</summary><RawText text={example.file} label={`${example.name} 原文`} /></details>
           <button disabled={disabled || added || full} onClick={() => void change(() => store.add(workspaceId, example.skill, example.name), `加入了 ${example.name}。`)}>{added ? '已在可用列表' : '加入可用列表'}</button>
         </article>; })}
       </section>

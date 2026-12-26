@@ -1,5 +1,8 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import type { CanvasEndpoint } from '@agent-learning/contracts';
+import { MODULES, moduleOfCard, modulePort } from '../../../../../packages/levels/src/modules';
+import { moduleHolding, moduleWires } from '../../../../../packages/levels/src/module-wires';
 import type { CanvasDocument } from '../../editor/sharedcanvas/state';
 import { componentTitle, portName } from '../../editor/sharedcanvas/visual-model';
 import { selfWires, selfWireText } from '../../levels/guide/self-wire';
@@ -27,15 +30,24 @@ export function nodeName(document: CanvasDocument, nodeId: string) {
   return same.length > 1 ? `${componentTitle(node.kind)} ${same.findIndex(n => n.id === nodeId) + 1}` : componentTitle(node.kind);
 }
 
-/** With `onRemove`, each wire gets a “断开” button: overlapping wires are hard to click on the canvas. */
+/** With `onRemove`, each wire gets a “断开” button: overlapping wires are hard to click on the canvas.
+ * 列的是画布上看得见的那几段，编号也是画布上的：一头收在模块里的，写那张模块卡；在模块里面看，写输入块、输出块。 */
 export function WireList({ document, nodeId, onRemove, disabled }: { document: CanvasDocument; nodeId: string; onRemove?: (edgeId: string) => void; disabled?: boolean }) {
-  const incoming = document.graph.edges.filter(e => e.to.nodeId === nodeId), outgoing = document.graph.edges.filter(e => e.from.nodeId === nodeId);
+  const groups = document.editorState.groups ?? [], home = moduleHolding(groups, nodeId), { wires, strays } = moduleWires({ graph: document.graph, groups }), drawn = [...wires, ...strays];
+  const incoming = drawn.filter(e => e.to.nodeId === nodeId), outgoing = drawn.filter(e => e.from.nodeId === nodeId);
   if (!incoming.length && !outgoing.length) return <p>还没有连线。</p>;
   const kind = (id: string) => document.graph.nodes.find(n => n.id === id)?.kind;
+  const own = (port: string) => portName(kind(nodeId), port);
+  /** 另一头：在哪张卡的哪个口。没有口可走的那种，说清在哪个模块里面。 */
+  const other = ({ nodeId: id, port }: CanvasEndpoint) => {
+    const module = moduleOfCard(id), at = module && modulePort(module, port);
+    if (at) return `${home !== module ? MODULES[module].name : at.direction === 'input' ? '输入块' : '输出块'}的“${at.name}”`;
+    const holder = moduleHolding(groups, id); return `${holder && holder !== home ? `${MODULES[holder].name}里面` : ''}${nodeName(document, id)}的“${portName(kind(id), port)}”`;
+  };
   const cut = (id: string, label: string) => onRemove && <button type="button" className="detail-wire-remove" disabled={disabled} aria-label={`断开：${label}`} onClick={() => onRemove(id)}>断开</button>;
   return <ul className="detail-wires">
-    {incoming.map(e => { const label = `左边“${portName(kind(nodeId), e.to.port)}”← ${nodeName(document, e.from.nodeId)}的“${portName(kind(e.from.nodeId), e.from.port)}”`; return <li key={e.id}><span>{label}</span>{cut(e.id, label)}</li>; })}
-    {outgoing.map(e => { const label = `右边“${portName(kind(nodeId), e.from.port)}”→ ${nodeName(document, e.to.nodeId)}的“${portName(kind(e.to.nodeId), e.to.port)}”`; return <li key={e.id}><span>{label}</span>{cut(e.id, label)}</li>; })}
+    {incoming.map(e => { const label = `左边“${own(e.to.port)}”← ${other(e.from)}`; return <li key={e.id}><span>{label}</span>{cut(e.id, label)}</li>; })}
+    {outgoing.map(e => { const label = `右边“${own(e.from.port)}”→ ${other(e.to)}`; return <li key={e.id}><span>{label}</span>{cut(e.id, label)}</li>; })}
   </ul>;
 }
 

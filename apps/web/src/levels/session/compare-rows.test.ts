@@ -18,6 +18,14 @@ describe('一段对一段', () => {
     expect(value.rows[0]).toMatchObject({ rightParts: [{ text: '您叫小紫。回信用您。', differs: false }, { text: '记得先打招呼。', differs: true }] });
     expect(comparisonSaid(value)).toBe('右边多出 4 段，1 段写得不一样。');
   });
+  it('少了最后一行：上面那行一个字没变，不标；标的只有改了的和少了的', () => {
+    const notes = (...lines: string[]): Message => ({ role: 'system', content: ['站长的习惯。', ...lines].join('\n') });
+    const value = compare([notes('- [m1] 开头写“您好”', '- [m3] 最后一行写“出处：”加资料名', '- [m4] 信里别写收不收钱')], [notes('- [m1] 开头先写称呼', '- [m3] 最后一行写“出处：”加资料名')]), row = value.rows[0]!;
+    if (row.kind !== 'both') throw Error('应该并排放'); const marked = (parts: readonly { text: string; differs: boolean }[]) => parts.filter(part => part.differs).map(part => part.text.trim());
+    expect(marked(row.leftParts)).toEqual(['- [m1] 开头写“您好”', '- [m4] 信里别写收不收钱']); expect(marked(row.rightParts)).toEqual(['- [m1] 开头先写称呼']);
+    // 字和换行一个不少：两边各照自己原来的样子。
+    expect(row.leftParts.map(part => part.text).join('')).toBe(blockText(row.left)); expect(row.rightParts.map(part => part.text).join('')).toBe(blockText(row.right));
+  });
   it('同一个请求、结果不一样，并排放；拒绝的编号每次不同，不算不一样', () => {
     const drop = (id: string, result: object) => ask(id, 'delete_file', { path: 'data/parcels.csv' }, result), outside = (id: string) => ask(id, 'edit_file', { path: '../周报.txt' }, { error: { code: 'OUTSIDE_PROJECT', message: `请求 ${id}` } });
     const value = compare([user('修周报'), ...drop('a', { result: '删掉了' }), ...outside('b')], [user('修周报'), ...drop('c', { error: { code: 'USER_DENIED', message: '没同意' } }), ...outside('d')]);

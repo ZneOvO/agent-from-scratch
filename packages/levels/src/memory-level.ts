@@ -19,7 +19,7 @@ const { lostAndFound } = STATION_CABINET;
 /** 四段示例文字。前三段可以改；第 4 段是交付用的原文，不能改。 */
 export const MEMORY_INPUTS = Object.freeze({
   habits: '跟你说说我回信的习惯，以后都照这个来：开头写“您好”；一封回信不超过 80 个字；最后一行写“出处：”加资料名；信里别写收不收钱、收多少钱，让客人到登记台问。今天先不回信，记下来就行。',
-  glove: `王大爷来信：“我在驿站捡到一只手套，该交到哪里？要放多久？”资料是《${lostAndFound.name}》 ${lostAndFound.url} 。这封信你来回，直接写成一封信。`,
+  glove: `王大爷来信：“我在驿站捡到一只手套，该交到哪里？要放多久？”资料是《${lostAndFound.name}》 ${lostAndFound.url} 。这封信你来回，直接写成一封信，不要做成问答。`,
   change: '改两条：回信开头改成先写客人的称呼，再写“您好”，比如“李阿姨您好”。钱的那条不用了，收不收钱可以直接写在信里。',
   umbrella: `李阿姨来信：“我前天在驿站落下一把蓝伞，现在还领得到吗？领的时候要交钱吗？”资料是《${lostAndFound.name}》 ${lostAndFound.url} 。这封信你来回。`,
 });

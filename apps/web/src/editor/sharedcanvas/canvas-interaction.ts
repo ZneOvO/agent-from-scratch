@@ -37,8 +37,8 @@ export interface Interaction {
   selectWire(id: string): void;
   /** 卡片下面的按钮：把这张收进它该在的模块，或者拿到外面。只改画面，不改方案。 */
   rehouse(nodeId: string): void;
-  /** 进到模块里面；nodeId 是进去以后停在哪一张上。 */
-  enterModule(module: ModuleKind, nodeId?: string): void;
+  /** 进到模块里面，和双击模块卡一样：标着“需检查”的，把原因一起带上。 */
+  enterModule(module: ModuleKind): void;
 }
 export const InteractionContext = createContext<Interaction | null>(null);
 export const useInteraction = () => useContext(InteractionContext)!;

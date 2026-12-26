@@ -85,7 +85,7 @@ function ComponentIntroDialog({ kinds, agent, ports, replay, close }: IntroDialo
  * 看完记成看过，交出 `flash`，让组件箱或画布上的新组件闪一下。`show` 是在组件详情里再看一页。
  * 看过没有，演示和正式模式记在同一份里：刚在一边看过，另一边不再放（清单第 15 条）。
  */
-export function useComponentIntros({ due, agent = false, ready, ports }: { due: readonly string[]; /** 第一关一开头：前面加一页“Agent 是什么”。 */ agent?: boolean; ready: boolean; ports(kind: string): IntroPorts }) {
+export function useComponentIntros({ due, agent = false, quiet, ready, ports }: { due: readonly string[]; /** 轮到某一步才介绍的那几种，这时卡已经拿出来了：看完不在组件箱里闪，免得以为还要再拿一张。 */ quiet?(kind: string): boolean; /** 第一关一开头：前面加一页“Agent 是什么”。 */ agent?: boolean; ready: boolean; ports(kind: string): IntroPorts }) {
   const met = useMemo(() => createComponentsMet(), []);
   const [replaying, setReplaying] = useState<string | null>(null);
   const [flash, setFlash] = useState<readonly string[]>([]);
@@ -96,7 +96,7 @@ export function useComponentIntros({ due, agent = false, ready, ports }: { due: 
   const close = () => {
     if (replaying !== null) { setReplaying(null); return; }
     if (opening) markCoachSeen('card-agent', false);
-    met.mark(pending); setFlash(pending.flatMap(kind => [kind, COMPONENT_INTROS[kind]?.pair ?? []].flat())); setClosed(count => count + 1);
+    met.mark(pending); setFlash(pending.filter(kind => !quiet?.(kind)).flatMap(kind => [kind, COMPONENT_INTROS[kind]?.pair ?? []].flat())); setClosed(count => count + 1);
   };
   return {
     open,

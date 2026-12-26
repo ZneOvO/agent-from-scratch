@@ -33,9 +33,9 @@ interface Box { readonly id: string; readonly x: number; readonly y: number; rea
 const STRIP = { gap: 8, height: 36, width: 112 }, BUTTON = { gap: 18, height: 34, width: 178 };
 const over = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 function open(level: number, round: number, solution: SolutionSpec) {
-  const page = SESSION_PAGES.find(item => item.number === level)!, start: CanvasEditorState = { ...openSessionCanvas(solution, { fieldValues: {} }), groups: gatherModules(foldSession(solution), []) }, history = new CanvasHistory(); let zoom = 1;
+  const page = SESSION_PAGES.find(item => item.number === level)!, start: CanvasEditorState = { ...openSessionCanvas(solution, { fieldValues: {} }), groups: gatherModules(foldSession(solution), []) }, history = new CanvasHistory(); let zoom = 1, seen = start.viewport;
   const Page = () => {
-    const [now, setNow] = useState({ solution, state: start }); zoom = now.state.viewport.zoom;
+    const [now, setNow] = useState({ solution, state: start }); seen = now.state.viewport; zoom = seen.zoom;
     return <SessionWiring documentKey="room" wiring={page.canvas!} level={level} solution={now.solution} fieldValues={{}} view={{ state: now.state, history, change: vi.fn() }} definitions={definitions} shelfRound={round} note={undefined} fresh={[]} locked={false} suspended={false} decoration={false} problems={[]} runtime={undefined} windowTokens={0} failure={null} flashKinds={[]} onFlashed={vi.fn()} hint={null} location={undefined} request={null} onRequestDone={vi.fn()} inset={0} onConfigureModel={vi.fn()} onConfigure={vi.fn()} onConfigureSolution={vi.fn()}
       onChange={({ command, scope, editorState }) => setNow(before => ({ solution: command && scope ? applySessionEditorCommand(before.solution, scope, command) as SolutionSpec : before.solution, state: editorState }))} />;
   };
@@ -46,7 +46,7 @@ function open(level: number, round: number, solution: SolutionSpec) {
     const part = ({ gap, height, width }: typeof STRIP, below: boolean): Box => ({ id: `${box.id} 的${below ? '按钮' : '小工具条'}`, x: box.x + box.width / 2 - width / zoom / 2, y: below ? box.y + box.height + gap : box.y - gap - height / zoom, width: width / zoom, height: height / zoom });
     return [part(STRIP, false), ...(nodes().find(node => node.dataset.id === box.id)!.querySelector('.canvas-join') ? [part(BUTTON, true)] : [])];
   };
-  return { press, boxes, around, take: (kind: string) => { const had = boxes().map(box => box.id); act(() => { fireEvent.click(view.container.querySelector(`[data-add="${kind}"]`)!); }); return boxes().find(box => !had.includes(box.id))!.id; } };
+  return { press, boxes, around, viewport: () => seen, take: (kind: string) => { const had = boxes().map(box => box.id); act(() => { fireEvent.click(view.container.querySelector(`[data-add="${kind}"]`)!); }); return boxes().find(box => !had.includes(box.id))!.id; } };
 }
 /** 新拿的这张压着谁、被谁压着。别的卡自己的按钮也算。 */
 function clashes({ boxes, around }: ReturnType<typeof open>, id: string): string[] {
@@ -64,4 +64,19 @@ it('缩得很小的时候按钮显得更大，也让得开', () => {
 });
 it('在模块里面拿的照旧：外面那几张一张都不动', () => {
   const page = open(7, 1, six); page.press('整理布局'); const before = page.boxes(); fireEvent.doubleClick(document.querySelector('[data-id="module-context"]')!); page.take('skills.list'); fireEvent.click(document.querySelector('.canvas-module-back')!); expect(page.boxes()).toEqual(before);
+});
+it('第六关一连拿三张：一张挨着一张，都看得见，画布一点不动；照组件箱的先后拿，正好排成一排', () => {
+  for (const kinds of [['context.split', 'llm.call', 'context.update'], ['context.update', 'context.split', 'llm.call']]) {
+    const page = open(6, 2, contextReference(five(5), 1)); page.press('整理布局'); const view = page.viewport(), before = page.boxes(), took = kinds.map(kind => { const id = page.take(kind); expect(page.viewport(), kind).toEqual(view); return page.boxes().find(box => box.id === id)!; });
+    for (const [i, box] of took.entries()) {
+      if (i && kinds[0] === 'context.split') { expect(box.y).toBe(took[0]!.y); expect(box.x - took[i - 1]!.x - took[i - 1]!.width).toBeLessThanOrEqual(80); }
+      const away = (other: Box) => Math.max(other.x - box.x - box.width, box.x - other.x - other.width, other.y - box.y - box.height, box.y - other.y - other.height); if (i) expect(Math.min(...took.slice(0, i).map(away))).toBeLessThanOrEqual(80);
+      expect(box.x * view.zoom + view.x).toBeGreaterThanOrEqual(0); expect((box.x + box.width) * view.zoom + view.x).toBeLessThanOrEqual(SCREEN.width); expect((box.y + box.height) * view.zoom + view.y).toBeLessThanOrEqual(SCREEN.height - 76);
+    }
+    expect(page.boxes().filter(box => !took.some(mine => mine.id === box.id))).toEqual(before); cleanup();
+  }
+});
+it('他自己放大了、挪开了画面：看得见的地方有空就放在眼前，画布不动；一点空都没有，才缩小到露全', () => {
+  const page = open(6, 2, contextReference(five(5), 1)); page.press('整理布局'); page.press('放大画布'); const view = page.viewport(), id = page.take('context.split'), after = page.viewport(), box = page.boxes().find(item => item.id === id)!;
+  expect((box.x + box.width) * after.zoom + after.x).toBeLessThanOrEqual(SCREEN.width); expect((box.y + box.height) * after.zoom + after.y).toBeLessThanOrEqual(SCREEN.height); expect(box.x * after.zoom + after.x).toBeGreaterThanOrEqual(0); expect(box.y * after.zoom + after.y).toBeGreaterThanOrEqual(0); expect(after.zoom).toBeLessThanOrEqual(view.zoom);
 });

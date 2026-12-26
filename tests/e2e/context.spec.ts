@@ -55,7 +55,7 @@ test('第六关：第五关通过后解锁；跟着右边的引导走完五个�
   await steady.getByRole('button', { name: '试一次' }).click(); await expect(steady.getByRole('button', { name: '用这份' })).toBeVisible(); await expect(steady).not.toContainText('丢了'); await finished(page);
   // 两边都试过，窗口里的气泡才有“看完了”。
   await read('哪几条丢了');
-  await steady.getByRole('button', { name: '用这份' }).click(); await expect(steady.getByRole('button', { name: '正在用这份' })).toBeVisible(); await trials.getByRole('button', { name: '关闭' }).click();
+  await steady.getByRole('button', { name: '用这份' }).click(); await expect(trials).toHaveCount(0);
   // 选定了的那份，对话里也画着压缩那条线。
   await expect(page.locator('.chat-line').filter({ hasText: '压缩了一次' })).toBeVisible();
   // 双击“划分历史”，看到的就是挑中的那份：设置写回了卡上。

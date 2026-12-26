@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 // 方块变高以后重新看放不放得下（experience-interview.md 第十一节第 6 条）。画布多大写死，方块占多大按 geometry.ts 算。
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { createRef } from 'react';
 import { CanvasSurroundings, TeachingCanvas } from './TeachingCanvas';
-import type { TeachingCanvasProps } from './TeachingCanvas';
+import type { CanvasTransactionHandle, TeachingCanvasProps } from './TeachingCanvas';
 import type { CanvasDocument } from './state';
 import { projectNodes } from './geometry';
+import { routeCanvas } from './routing';
 import { demoDraft } from '../../demo/director';
+import { demoGraph } from '../../demo/graphs';
 
 /** 底下工具条占掉的高度，和 TeachingCanvas.tsx 里的 FIT_INSET.bottom 一样。 */
 const TOOLBAR = 76;
@@ -90,4 +93,17 @@ it('正在看教学时先不动，看完再动；方块没变高，一次都不�
   page.settle({ hintWire: WIRE }); expect(page.viewport()).toEqual(before);
   page.settle({ portLevel: 4, interactionSuspended: true }); expect(page.viewport()).toEqual(before);
   page.settle({ interactionSuspended: false }); expect(page.viewport().zoom).toBeLessThan(before.zoom); expect(page.outside()).toEqual([]);
+});
+it('接上的线绕到了右边引导底下，看不见另一头：缩小一点，整根都露出来，撤销一起退回；本来就看得全的，画面不动', () => {
+  const start = { ...loopCanvas(), graph: demoGraph('build-loop') }, kinds = ['history.loop', 'llm.call', 'round.append'], shapes = projectNodes(start.graph, {}, true, 1, 4), handle = createRef<CanvasTransactionHandle>();
+  const nodes = kinds.map(kind => start.graph.nodes.find(node => node.kind === kind)!), positions = Object.fromEntries(nodes.map((node, i) => [node.id, { x: 60 + i * 420, y: 140 }])), [loop, call, append] = nodes.map(node => node.id) as [string, string, string];
+  // 最右边那张卡离引导只有 8：从它右边绕回来的线一定露不全。
+  size = { width: positions[append]!.x + shapes.get(append)!.width + 8, height: 800 };
+  const page = mount({ ...start, graph: { ...start.graph, nodes, edges: [], entryNodeId: null }, editorState: { ...start.editorState, positions, viewport: { x: 0, y: 1, zoom: 1 } } }); page.settle({ portLevel: 4, transactionRef: handle });
+  const join = (from: string, port: string, to: string, into: string) => { act(() => handle.current!.connect({ nodeId: from, port }, { nodeId: to, port: into })); page.settle(); }, own = page.viewport();
+  /** 每根线最右边到哪（屏幕上）。 */
+  const right = (view = page.viewport()) => Math.max(...[...routeCanvas(page.value.graph, page.value.editorState, projectNodes(page.value.graph, {}, true, view.zoom, 4)).edges.values()].flatMap(route => route.points.map(point => point.x * view.zoom + view.x)));
+  join(loop, 'next', call, 'enter'); expect(page.value.graph.edges).toHaveLength(1); expect(page.viewport()).toEqual(own);
+  join(append, 'next', loop, 'repeat'); expect(page.value.graph.edges).toHaveLength(2); expect(right(own)).toBeGreaterThan(size.width); expect(right()).toBeLessThanOrEqual(size.width); expect(page.outside()).toEqual([]); expect(page.viewport().zoom).toBeLessThan(1);
+  fireEvent.click(page.view.getByRole('button', { name: '撤销' })); page.settle(); expect(page.value.graph.edges).toHaveLength(1); expect(page.viewport()).toEqual(own);
 });

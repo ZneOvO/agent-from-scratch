@@ -81,7 +81,7 @@ describe('卡住了', () => {
     const wired = rewire(taken, ({ input }) => input(to.nodeId!, to.port, { nodeId: from.nodeId!, port: from.port }));
     expect(connected(wired, 'guard')).toBe(true); expect(wiringGap(wired, 'guard')).toMatchObject({ loose: [], next: null });
     // 替做：没拿就摆一张接好，拿了就用他拿的那一张，别的步骤不受影响。
-    const helped = finished(eight, 'guard'); expect(connected(helped, 'guard')).toBe(true); expect(connected(helped, [...CONTEXT_STEPS, 'list', 'notes'])).toBe(true); expect(finished(taken, 'guard').agents[0]!.flow.nodes.map(node => node.id)).toEqual(taken.agents[0]!.flow.nodes.map(node => node.id));
+    const helped = finished(eight, 'guard'); expect(connected(helped, 'guard')).toBe(true); expect(connected(helped, [...CONTEXT_STEPS, 'list', 'notes'])).toBe(true); expect(finished(taken, 'guard').agents[0]!.flow.nodes.map(node => node.id).sort()).toEqual(taken.agents[0]!.flow.nodes.map(node => node.id).sort());
   });
   it('第六关接错了地方：亮的是该接的那一对，不叫人再拿；替做接回去，学习者拿的那几张还是那几张', () => {
     const whole = CONTEXT_STEPS.reduce((now, step) => finished(now, step), roundSessionSolution(5)), ids = whole.agents[0]!.flow.nodes.map(node => node.id).sort(), over = whole.agents[0]!.flow.edges.find(edge => edge.exit === 'over')!;
@@ -95,8 +95,8 @@ describe('卡住了', () => {
   });
   it('第四关的那一圈断了：照第四关的画布接回去，自己接好过的几步还在', () => {
     const before = fixtureCanvas('build-loop'), cut = rewire(roundSessionSolution(5), ({ flow }) => { flow.edges = flow.edges.filter(edge => edge.from !== 'call'); });
-    // 只断了一根、还没接到别处的，当他正接到一半，不算断；点运行会标红。
-    expect(connected(cut, 'loop')).toBe(true); expect(pair(wiringGap(cut, 'loop', before))).toBe('call.next → said.enter');
+    // 只断了一根也算断：这一根后面几关都用不着动，不会是正接到一半（第七轮走查第 3 条）。
+    expect(connected(cut, 'loop')).toBe(false); expect(pair(wiringGap(cut, 'loop', before))).toBe('call.next → said.enter');
     const crossed = rewire(roundSessionSolution(5), ({ to }) => { to('call', 'next', 'predicate'); to('got', 'next', 'said'); to('said', 'next', 'session-save-tool'); });
     expect(connected(crossed, 'loop')).toBe(false);
     for (const broken of [cut, crossed]) { const mended = finished(broken, 'loop', before); expect(connected(mended, 'loop')).toBe(true); expect(connected(mended, ['save-tool', 'save-answer', 'load', 'take-tool', 'take-answer', 'next'])).toBe(true); expect(compileRoundSession(mended).compiled.ok).toBe(true); }

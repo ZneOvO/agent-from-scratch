@@ -2,21 +2,15 @@
 import { parseSessionArtifact, sessionArtifactFormat } from '../../../../../../packages/levels/src';
 import { sessionControlDefinition, sessionOpenedPorts, sessionShelf } from '../../../../../../packages/levels/src/session-control';
 import type { SessionRound } from '../../../../../../packages/levels/src/session-control';
-import type { SessionArchive } from '@agent-learning/contracts';
-import type { SessionLevelPage, SessionWork } from '../page';
+import type { SessionLevelPage } from '../page';
 import { cutAt } from '../page/chat-items';
-import { sessionOutputs } from '../presentation';
 import { ArtifactBody, artifactTitle, SessionArtifact } from './Artifact';
 import { FORMAT_SUMMARY, GENERAL_HELP, LOOKUP, ROUND_COPY } from './copy';
 import { reaction } from './progress';
+import { readArtifacts } from './works';
 
-/** 认出每次运行做的是练习卷还是自测卷。格式不对、认不出来时，按它是当前任务还是排队的下一任务来分。 */
-export function readArtifacts(archive: SessionArchive): SessionWork[] {
-  return sessionOutputs(archive).map(output => {
-    const artifact = parseSessionArtifact(output.raw), input = archive.inputs.find(item => item.consumedByRunId === output.runId);
-    return { ...output, role: artifact.ok ? artifact.value.kind : input?.kind === 'followUp' ? 'self-test' : 'exercise' };
-  });
-}
+export { readArtifacts };
+
 export const levelFivePage: SessionLevelPage = {
   definition: sessionControlDefinition, number: 5,
   rounds: ROUND_COPY, generalHelp: GENERAL_HELP, lookup: LOOKUP, referenceLabels: {},

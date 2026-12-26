@@ -22,6 +22,10 @@ describe('上下文页', () => {
     fireEvent.click(screen.getByRole('button', { name: '上一次' }));
     expect(view.textContent).toContain('第 1 次调用，共 2 次'); expect(view.textContent).toContain('440 token'); expect(view.textContent).not.toContain('工具结果');
   });
+  it('“看这里”指着顶上整块：气泡贴在它外面，不挡“第几次”和前后翻的按钮', () => {
+    render(<ContextView calls={[call('a', [user], usage(440, 20)), call('b', [user, page], usage(4857, 400))]} />); const spots = document.querySelectorAll('[data-look="turns"]');
+    expect(spots).toHaveLength(1); expect(spots[0]!.textContent).toContain('第 2 次调用，共 2 次'); expect(within(spots[0] as HTMLElement).getByRole('button', { name: '上一次' })).toBeTruthy();
+  });
   it('跨多次运行时写明是第几次运行', () => {
     render(<ContextView calls={[call('a', [user], usage(1, 1), 1), call('b', [user], usage(1, 1), 1), call('c', [user], usage(1, 1), 2)]} />);
     expect(screen.getByRole('region').textContent).toContain('第 2 次运行，第 1 次调用，共 1 次');

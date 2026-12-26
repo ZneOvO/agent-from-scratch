@@ -17,7 +17,7 @@ it('第七关：拿在外面时没有“把该接的口亮出来”，收进去�
   enter('context'); await waitFor(() => expect(lit()).toHaveLength(2)); fireEvent.click(within(stuck()).getByRole('button', { name: '不亮了', hidden: true }));
 
   // 右边接回自己的左边：接得上，这一步不打勾，“卡住了”指名说。
-  wire(`${list} 输出 system`, `${list} 输入 system`); await waitFor(() => expect(stuck().textContent).toContain('“Skill 清单”的右边接到了它自己的左边。删掉这根线，左边接系统提示，右边接消息组装。'));
+  wire(`${list} 输出 system`, `${list} 输入 system`); await waitFor(() => expect(stuck().textContent).toContain('Skill 清单的右边接到了它自己的左边。删掉这根线，左边接系统提示，右边接消息组装。'));
   expect(announce()).toContain('把目录递给她'); expect(stuck().textContent).not.toContain('还差一处'); expect(stuck().textContent).not.toContain('还空着的口'); expect(light()).toBeTruthy();
   back(); fireEvent.click(within(stuck()).getByRole('button', { name: 'Skill 清单', hidden: true })); await waitFor(() => expect(bar()).toContain('第七关›上下文组装')); expect(card(list).className).toContain('selected');
   // 照着改：左边换成系统提示，右边接消息组装。

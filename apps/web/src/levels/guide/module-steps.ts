@@ -55,7 +55,7 @@ export function newMarks(task: readonly (ModuleHelp | undefined)[], sight: Modul
 // ---- 在哪一层动手 ----
 /** 画布上圈一张卡，旁边写一句。nodeId 可以是模块卡。 */
 export interface LayerSpot { readonly nodeId: string; readonly label: string }
-export const ENTER_LABEL = '双击进去', PICK_LABEL = '按住 Shift 点它', COLLECT_LABEL = '点这里';
+export const ENTER_LABEL = '双击进去', PICK_LABEL = '按住 Shift 点它', DROP_LABEL = '它也选上了，按住 Shift 再点它一下', COLLECT_LABEL = '点这里';
 /**
  * 这一步要动的东西在哪一层（layer：模块，或者外面 null），人现在在哪一层（inside）。不在一层，就先圈该点的那一处：
  * 人在外面，圈要进的那个模块；人在里面，给一张外面的卡就行：画布看不到它，会自己圈“回到上一层”、自己写那句话，所以 label 空着。在一层、或者说不清，是 null。
@@ -96,15 +96,28 @@ export function wireLayer(graph: CanvasGraph, groups: readonly CanvasModule[], f
   const layer = moduleHolding(housed, from.nodeId);
   return layer === moduleHolding(housed, to.nodeId) ? layer : null;
 }
-/** 收成模块那一步，还没点中的几样。画布上一起圈出来，点中一个少一个。pick：是要他选中的，不是叫他打开看的。 */
+/** 选中的里面，不归这个模块的几样：前面拉线、打开设置时顺带选上的。还没接线的备料、多放的空卡，选不选都行，不算。 */
+function strayPicks(module: ModuleKind, graph: CanvasGraph, selected: readonly string[]): readonly string[] {
+  const { needed, loose, copies } = moduleParts(graph, module), own = new Set([...needed, ...loose, ...copies]);
+  return selected.filter(id => !own.has(id) && graph.nodes.some(node => node.id === id));
+}
+/**
+ * 收成模块那一步，还没点中的几样。画布上一起圈出来，点中一个少一个。pick：是要他选中的，不是叫他打开看的。
+ * 开始选了，又多选了别的，先只圈多选的：不放掉它，点“收成模块”收不成。一样都没选对以前不提：那是上一步留下的，他接着点第一样时多半就放掉了。
+ */
 export function collectSpots(help: ModuleHelp | undefined, graph: CanvasGraph, selected: readonly string[]): readonly (LayerSpot & { readonly pick: true })[] {
   if (help?.does !== 'collect') return [];
-  return moduleParts(graph, help.module).needed.filter(id => !selected.includes(id)).map(nodeId => ({ nodeId, label: PICK_LABEL, pick: true }));
+  const { needed } = moduleParts(graph, help.module), strays = needed.some(id => selected.includes(id)) ? strayPicks(help.module, graph, selected) : [];
+  if (strays.length) return strays.map(nodeId => ({ nodeId, label: DROP_LABEL, pick: true }));
+  return needed.filter(id => !selected.includes(id)).map(nodeId => ({ nodeId, label: PICK_LABEL, pick: true }));
 }
-/** 要点的几样都选中了，就轮到“收成模块”按钮：挂一块“点这里”。没选齐、画布上一样都没有，是 null。 */
+/**
+ * 轮到收成模块了：“收成模块”按钮摆出来，第一次收的第二关也一样。要点的几样都选中、没有多选的，按钮上再挂一块“点这里”；还没选好，label 空着。
+ * 不是这一步、画布上一样都没有，是 null。
+ */
 export function collectHint(help: ModuleHelp | undefined, graph: CanvasGraph, selected: readonly string[]): { readonly label: string } | null {
-  if (help?.does !== 'collect' || !moduleParts(graph, help.module).needed.length || collectSpots(help, graph, selected).length) return null;
-  return { label: COLLECT_LABEL };
+  if (help?.does !== 'collect' || !moduleParts(graph, help.module).needed.length) return null;
+  return { label: collectSpots(help, graph, selected).length ? '' : COLLECT_LABEL };
 }
 
 // ---- 替他做 ----

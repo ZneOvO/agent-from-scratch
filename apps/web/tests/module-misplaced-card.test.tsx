@@ -50,11 +50,11 @@ const wiring = async () => { const tab = [...document.querySelectorAll<HTMLEleme
 async function five() { open('session-control'); vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1300); vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800); await step('任务 1'); await through(); await press('下一个任务：记进登记簿'); await waitFor(() => expect(announce()).not.toContain('做完了')); await through(FIRST); await wiring(); }
 const insideOf = (kind: string) => Number(card(`module-${kind}`).querySelector('.canvas-folder-title span')!.textContent!.replace(' 样', ''));
 
-it('第五关：“保存会话”拿在了外面，先带他收进“工具执行”，再圈着叫他进去；请她接，也接在里面', async () => {
-  await five(); expect(ringed()).toEqual(['module-tools：双击进去']); const had = insideOf('tools'), save = await take('session.save'); await waitFor(() => expect(asked()?.textContent).toBe('收进“工具执行”')); expect(card(save).contains(asked())).toBe(true); expect(ringed()).toEqual([]); expect(find('.guide-stuck')!.textContent).toContain('先收进“工具执行”');
-  fireEvent.click(asked()!); await waitFor(() => expect(ringed()).toEqual(['module-tools：双击进去'])); expect(shown()).not.toContain(save); expect(insideOf('tools')).toBe(had + 1);
+it('第五关：“保存会话”拿在了外面，先带他收进“工具执行”；外面那一段接上了，再圈着叫他进去；请她接，也接在里面', async () => {
+  await five(); expect(ringed()).toEqual([]); const had = insideOf('tools'), save = await take('session.save'); await waitFor(() => expect(asked()?.textContent).toBe('收进“工具执行”')); expect(card(save).contains(asked())).toBe(true); expect(ringed()).toEqual([]); expect(find('.guide-stuck')!.textContent).toContain('先收进“工具执行”');
+  fireEvent.click(asked()!); await waitFor(() => expect(lit()).toEqual(['call 输出 response', '工具执行 输入 原始响应'])); expect(ringed()).toEqual([]); follow(); await waitFor(() => expect(ringed()).toEqual(['module-tools：双击进去'])); expect(lit()).toEqual([]); expect(shown()).not.toContain(save); expect(insideOf('tools')).toBe(had + 1);
   // 反悔了，又放回外面：直接请她接。
-  fireEvent.click(find('[aria-label="撤销"]')!); await waitFor(() => expect(shown()).toContain(save)); await help(FIRST); await waitFor(() => expect(bar()).toContain('第五关›工具执行')); expect(shown()).toContain(save); expect(strays()).toBe(0); back(); expect(strays()).toBe(0); expect(insideOf('tools')).toBe(had + 1);
+  for (let i = 0; i < 2; i++) { await free(); fireEvent.click(find('[aria-label="撤销"]')!); } await waitFor(() => expect(shown()).toContain(save)); await help(FIRST); await waitFor(() => expect(bar()).toContain('第五关›工具执行')); expect(shown()).toContain(save); expect(strays()).toBe(0); back(); expect(strays()).toBe(0); expect(insideOf('tools')).toBe(had + 1);
 }, 120_000);
 it('第五关：一路点“帮我做这一步”，替他拿的卡都在该在的模块里，“保存会话”在“工具执行”，“载入会话”在“上下文组装”', async () => {
   await five(); const had = insideOf('tools'), ready = insideOf('context'); await help(FIRST); await waitFor(() => expect(bar()).toContain('第五关›工具执行')); expect(strays()).toBe(0); back(); expect(insideOf('tools')).toBe(had + 1); expect(strays()).toBe(0);

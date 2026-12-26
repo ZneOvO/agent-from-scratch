@@ -22,6 +22,11 @@ const same = (a: CanvasEndpoint, b: CanvasEndpoint) => a.nodeId === b.nodeId && 
 /** “循环历史的‘再次执行’”。英文名字两边空一格。 */
 const cardPort = (kind: string, port: string) => { const title = componentTitle(kind); return `${PLAIN.includes(kind) ? /^\w/.test(title) ? ` ${title} ` : title : `“${title}”`}的“${portName(kind, port)}”`; };
 
+/** 画布上看得见的一头怎么说：模块的口，在外面带上模块的名字，进到里面（inside）就只有口的名字；卡带上卡的名字。 */
+export function endText(graph: CanvasGraph, { nodeId, port }: CanvasEndpoint, inside: ModuleKind | null): string {
+  const module = moduleOfCard(nodeId); if (!module) return cardPort(graph.nodes.find(node => node.id === nodeId)!.kind, port).trim();
+  const name = `“${modulePort(module, port)!.name}”`; return inside === null ? `“${MODULES[module].name}”的${name}` : name;
+}
 /** 压缩完没有转回去，为什么不行。kind 是它走到了哪种卡。 */
 export const whyBack = (kind: string | undefined): string => kind === 'history.loop' ? '“进入”是从头开始。' : kind === 'llm.call' || kind === 'context.check' ? '她要从循环历史拿换好的。' : kind === 'output' ? '她还没回信。' : '换好了要再转一圈。';
 /** “检查用量”接在了转回去之前，为什么不行。 */
