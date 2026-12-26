@@ -16,8 +16,8 @@ async function cut(page: Page) {
 test('第六关：照着圈出来的几张收成“上下文压缩”，收完一张都没露不全；单独点“压缩”能用；任务 4 里面外面各接各的，两头都接上才打勾', async ({ page, model }) => {
   test.setTimeout(240_000); await openDemo(page, LEVEL); await enterAfter(page, LEVEL, { done: 1, round: 1, reference: 0, advanced: 0 }, '写成摘要');
   await help(page, '把旧内容写成摘要'); await toWiring(page); await help(page, COLLECT);
-  // 替他接完，画面挪去对着新拿的几张，上面一排在外头。收完自己露全。
-  expect((await cut(page)).length).toBeGreaterThan(0); await expect(step(page, COLLECT)).toContainText('它叫“上下文压缩”');
+  // 替他接完，画面缩小到一张都没露不全（走查七·补 4）；收完也一样。
+  expect(await cut(page)).toEqual([]); await expect(step(page, COLLECT)).toContainText('它叫“上下文压缩”');
   await expect(ringed(page)).toHaveCount(3); while (await ringed(page).count()) await ringed(page).first().locator('header').click({ modifiers: ['Shift'] });
   await page.locator('.canvas-module-collect:visible').click(); await expect(at(page)).toContainText('点“压缩”'); expect(await cut(page)).toEqual([]);
   const face = page.locator('.canvas-module-card[data-module="compaction"]:visible'); await expect(face).toContainText('3 样'); await expect(face).not.toContainText('还没');
