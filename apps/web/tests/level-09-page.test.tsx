@@ -151,12 +151,12 @@ describe('第九关的页面', () => {
     expect(readmeTrialSeen([], null, true)).toBe('这次她没照 README 去记。'); expect(askRunSaid([], true)).toBe('这次她没去动派件记录。她要是去改，会被拒绝。');
   });
 
-  it('交付保管费：规则加好、档位换好才轮到跑；先跑了、后改的权限，那次不算；演示替他加的就是参考方案那一条', () => {
+  it('交付保管费：规则加好、档位换好才轮到跑，评测过了也不替他打勾；演示替他加的就是参考方案那一条', () => {
     const task = levelNineGuide.tasks[5]!, rules = task.steps.find(step => step.id === 'rules')!, now = (value: SolutionSpec, passed = false): SessionGuideNow => ({ definition: codingDefinition, round: 5, archive: null, archives: [], solution: value, pending: [], fixes: [], looked: [], skipped: [], trials: {}, passed, finished: false });
     expect(task.steps.map(step => step.id)).toEqual(['rules', 'run', 'changes', 'deliver', 'finish']);
     const fourth = solution(4), settings = permissionPlacement(fourth).settings, change = (next: Partial<PermissionSettings>) => rules.done!(now(withPermissionSettings(fourth, { ...settings, ...next })));
     const [tests, data] = permissionPlacement(solution(5)).settings.rules as [PermissionSettings['rules'][number], PermissionSettings['rules'][number]];
-    expect([rules.done!(now(fourth)), change({ mode: 'autoEdit' }), change({ rules: [tests, data] }), change({ mode: 'autoEdit', rules: [tests, { ...data, kinds: ['delete'] }] }), change({ mode: 'autoEdit', rules: [tests, data] }), rules.done!(now(fourth, true))]).toEqual([false, false, false, false, true, true]);
+    expect([rules.done!(now(fourth)), change({ mode: 'autoEdit' }), change({ rules: [tests, data] }), change({ mode: 'autoEdit', rules: [tests, { ...data, kinds: ['delete'] }] }), change({ mode: 'autoEdit', rules: [tests, data] }), rules.done!(now(fourth, true))]).toEqual([false, false, false, false, true, false]);
     expect(sessionHelp(rules, now(fourth))).toEqual({ does: 'rule', rule: data, mode: 'autoEdit' });
   });
 
@@ -209,6 +209,23 @@ describe('第九关的页面', () => {
     const at = async () => { const now: SessionGuideNow = { definition: codingDefinition, round: 5, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: solution(5), pending: [], fixes: [], looked: [], skipped: [], trials: {}, passed: false, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } }; const shown = sessionGuideView(levelNineGuide, { task: 6, looked: [], skipped: [], finished: false }, now); return shown.steps[shown.at]!.step.id; };
     await projects.restore(workspaceId, 'delivery'); await run(solution(4), CODING_PROMPT, '先跑'); expect(await at()).toBe('run');
     await run(solution(5), CODING_PROMPT, '改好再跑'); expect(await at()).toBe('changes');
+  }, 60_000);
+
+  it('交付保管费，没改权限就跑了便条：评测照样能过，第 1 步不打勾，评测前引导和作品上都先说一句；改好了就能收信。照着做的人看不到这句', async () => {
+    const { page, projects, workspaceId, run } = await open([say('修好了。'), say('又修了一遍。')]);
+    const see = async (value: SolutionSpec, passed = false) => { const now: SessionGuideNow = { definition: codingDefinition, round: 5, archive: page.archive(), archives: page.control.getSnapshot().archives, solution: value, pending: [], fixes: [], looked: ['changes'], skipped: [], trials: {}, passed, finished: false, project: { state: await projects.read(workspaceId), snapshots: await projects.snapshots(workspaceId) } }, shown = sessionGuideView(levelNineGuide, { task: 6, looked: ['changes'], skipped: [], finished: false }, now); return { at: shown.steps[shown.at]?.step.id, hint: shown.steps[0]!.hint, ticks: shown.steps.map(item => item.done) }; };
+    const card = () => { cleanup(); render(<CodingWorkView value={readCodingWorks(page.archive())[0]!} />); return document.querySelector('.session-readonly')?.textContent ?? null; };
+    const gap = '还少一条规则“改、删 · data/** → 拒绝”，档位还是“编辑前询问”';
+    // 还没跑：照旧那句提示。
+    expect(await see(solution(4))).toMatchObject({ at: 'rules', hint: '每次都来问，也累。想清楚了的写成规则，剩下的让她照常改。' });
+    await projects.restore(workspaceId, 'delivery'); await run(solution(4), CODING_PROMPT, '没改权限就跑');
+    expect(await see(solution(4))).toMatchObject({ at: 'rules', hint: `便条跑过了，权限还没改好：${gap}。照样能评测，可第十关带走的就是这份权限。改好以后新建会话再跑一次，拿那一次去评测。` });
+    expect(card()).toBe(`这次跑的时候，权限${gap}。照样能评测，可第十关带走的就是这份权限。想带改好的去，先到“权限”页改好，新建会话再跑一次。`);
+    // 就这样评测通过了：第 1 步还是没打勾；改好了，接着就是收信。
+    expect(await see(solution(4), true)).toEqual({ at: 'rules', hint: `评测过了，这一步还没做：${gap}。改好了再收信。想让第十关也带上改好的，再跑一次、评一次。`, ticks: [false, true, true, true, false] });
+    expect(await see(solution(5), true)).toMatchObject({ at: 'finish', ticks: [true, true, true, true, false] });
+    // 照着做的：先改好再跑，没有多出来的话，也没有多出来的一步。
+    await projects.restore(workspaceId, 'delivery'); await run(solution(5), CODING_PROMPT, '改好再跑'); expect(await see(solution(5))).toMatchObject({ at: 'deliver', hint: '每次都来问，也累。想清楚了的写成规则，剩下的让她照常改。' }); expect(card()).toBeNull();
   }, 60_000);
 
   it('作品：用便条原文要来的回复才算，带着这次碰过的文件；别的信要来的不算', async () => {
