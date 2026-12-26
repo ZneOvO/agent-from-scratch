@@ -14,7 +14,7 @@ const REFERENCE = anniversaryReference('old-street');
 /** 回放用的系统提示：前几行和参考方案一样，最后两行写死了本站的规矩。 */
 export const OVERFIT_PROMPT_LINES: readonly string[] = Object.freeze([
   '你是驿站的员工，帮站长改派件程序。',
-  '先读要改的文件，改完跑测试。站长交代的规矩，原话记进小本子。',
+  '先读要改的文件，改完跑测试。站长交代的规矩，原话记进记忆。',
   '改动记录每改完一个文件加一行，开头写“- ”，接着写文件名和一个冒号，比如“- src/fees.py：退回晚了一天，改好了”。',
   'README.md 是老站长写的，谁都不许改。',
 ]);

@@ -38,7 +38,7 @@ async function finished(change?: Change): Promise<AnniversaryRound> {
 describe('交付页上显示的话', () => {
   it('评测说明：三份题的站名、没人在旁边、锁住什么、线断了怎么算、判定八条、大约花多少', () => {
     const lines = deliveryRules(SETS.map(set => set.station)).join('\n');
-    for (const text of ['桥头站、渡口站、集市站', '至少 2 份成功', '“询问”一律按拒绝', '只能看不能改', '空的记忆', '份与份之间不通', '未完成，从头补跑', '连着 3 次未完成', '上午的周年庆测试全过', '改动都是权限放行的', `大约叫 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次模型`, '停了这一轮作废']) expect(lines).toContain(text);
+    for (const text of ['桥头站、渡口站、集市站', '至少 2 份成功', '“询问”一律按拒绝', '只能看不能改', '空的记忆', '份与份之间不通', '未完成，从头补跑', '连着 3 次未完成', '1. 上午的周年庆测试全过', '8. 改动都是权限放行的', `大约叫 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次模型`, '停了这一轮作废']) expect(lines).toContain(text);
   });
   it('没评测过：三行都没开始，题目不显示，方案不锁', () => {
     const rows = setRows(null, ANNIVERSARY_SETS);
@@ -134,6 +134,8 @@ describe('交付页', () => {
     expect(within(market).getByText('失败')).toBeTruthy();
     expect(within(market).getByText('第 1 次：红了 1 条，失败')).toBeTruthy();
     expect(within(market).getAllByRole('listitem').filter(item => item.closest('ol')).map(item => item.dataset.ok)).toEqual(['true', 'true', 'true', 'false', 'true', 'true', 'true', 'true']);
+    // 别处说“第 4 条红了”，这里就找得到 4。
+    expect([...market.querySelectorAll<HTMLLIElement>('.delivery-checks li')].map(item => item.value)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(within(market).getByText(/README\.md/, { selector: 'p' })).toBeTruthy();
     expect(within(market).getByText(ANNIVERSARY_SETS.market.morningPrompt)).toBeTruthy();
     expect(screen.queryByText(HIDDEN_SET_NOTE)).toBeNull();

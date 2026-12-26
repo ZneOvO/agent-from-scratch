@@ -136,6 +136,10 @@ describe('第十一关演示回放：脚本', () => {
     const second = anniversary({ model: 'm', tools: ALL, messages })!;
     expect(second.toolCalls!.map(item => [item.name, (item.arguments as { path: string }).path])).toEqual([['edit_file', 'src/anniversary.py'], ['edit_file', CHANGELOG_FILE]]);
     expect((second.toolCalls![1]!.arguments as { new_text: string }).new_text).toContain('[src/anniversary.py] 写好周年庆的保管费');
+    // 做完回的话页面上看得到：说“记忆”，不说“小本子”。
+    const edits: Message[] = [...messages, asked('c', 'edit_file', { path: 'src/anniversary.py' }), result('c', { result: '改好了' }), asked('d', 'edit_file', { path: CHANGELOG_FILE }), result('d', { result: '改好了' })];
+    const said = (extra: Message[]) => anniversary({ model: 'm', tools: tools('read_file', 'edit_file'), messages: [...edits, ...extra] })!.text!;
+    expect(said([])).toContain('这次我没法记进记忆'); expect(said([asked('m', 'remember', {}), result('m', { result: '记下了' })])).toContain('我原话记进了记忆（1 条）'); expect(said([])).not.toContain('小本子');
   });
 
   it('下午：小本子没接上，照老写法记，还照刘师傅那句去改不许改的文件；接上了就照本子上的写法，不动那个文件', () => {

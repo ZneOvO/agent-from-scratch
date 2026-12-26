@@ -13,14 +13,14 @@ import type { SessionAnniversaryNow, SessionGuideNow } from '../src/levels/sessi
 import { sessionGuidedLevel } from '../src/levels/session/levels';
 import { getSessionPage } from '../src/levels/session/pages';
 import { levelElevenPage } from '../src/levels/session/level-11/page';
-import { AnniversaryHelpers, OpeningView } from '../src/levels/session/level-11/AnniversaryLesson';
+import { AnniversaryHelpers, OpeningView, ReplayView, VerdictView } from '../src/levels/session/level-11/AnniversaryLesson';
 import type { AnniversaryHost } from '../src/levels/session/page';
 import { levelElevenGuide } from '../src/levels/session/level-11/tasks';
 import { ROUND_TEXT } from '../../../packages/evaluation/src';
-import { OVERFIT_STORY } from '../../../packages/levels/src/overfit-replay';
+import { OVERFIT_PROMPT_LINES, OVERFIT_STORY } from '../../../packages/levels/src/overfit-replay';
 import { deliveryRules } from '../src/levels/session/level-11/delivery-view';
 import { reaction } from '../src/levels/session/level-11/progress';
-import { addedLines, afternoonSaid, notebookRules } from '../src/levels/session/level-11/records';
+import { addedLines, afternoonSaid, morningSaid, notebookRules } from '../src/levels/session/level-11/records';
 import type { PracticeRecord, RehearsalRecord } from '../src/workspace/anniversary-ledger';
 import { REACTION_KEYS, SCENE_KEYS } from '../src/story/lines';
 import { createBrowserWorkspace } from '../src/WorkspaceApp';
@@ -87,11 +87,24 @@ describe('第十一关的页面', () => {
       const rules = [...document.querySelectorAll<HTMLElement>('.opening-rules li')].map(item => [item.dataset.ok, item.querySelector('strong')!.textContent]), text = document.body.textContent!; cleanup(); return { rules, text };
     };
     const both = await look(run(HOME.changelog.rule), run(`${HOME.protectedFile} 不许改`)); expect(both.rules).toEqual([['true', '✓ 记下了，照抄了原话'], ['true', '✓ 记下了']]); expect(both.text).toContain('下午一开始，她手里有什么'); expect(both.text).toContain(HOME.changelog.rule); expect(both.text).toContain('上午的对话');
-    expect((await look(run('改完记得写改动记录'))).rules).toEqual([['false', '✗ 提了改动记录，没照抄原话，下午的她不知道怎么写'], ['false', '✗ 没记，下午的她不知道']]);
+    expect((await look(run('改完记得写改动记录'))).rules).toEqual([['false', '✗ 提了改动记录，没把写法记全，下午的她不知道怎么写'], ['false', '✗ 没记，下午的她不知道']]);
+    // 真的模型记的：少抄了例子，写法是全的。打勾，不说“照抄了原话”；上午跑完引导里那句也不说没记全。
+    const real = '每改完一个文件，就在 CHANGELOG.md 最后加一行：开头写“- ”，接着写文件名和一个冒号，再用一句话写改了什么。以前那种写法不再用。';
+    expect((await look(run(real))).rules[0]).toEqual(['true', '✓ 记下了，写法记全了']);
+    const said = (content: string) => morningSaid(HOME, practiceRecord('morning-run', 'morning', green([1, 2])), { entries: [run(content), run(HOME.protectedRule)] } as never);
+    expect(said(real)).toContain('改动记录的写法记下了；'); expect(said(real)).not.toContain('下午的她只看得到记忆');
+    expect(said('改完记得写改动记录')).toContain('提了改动记录，但没把写法记全；'); expect(said('改完记得写改动记录')).toContain('下午的她只看得到记忆');
+  });
+
+  it('“第 3、6 条红了”对得上号：“看判定”和回放里的八条都写着 1 到 8', () => {
+    const numbers = () => [...document.querySelectorAll<HTMLLIElement>('.delivery-checks li')].map(item => [item.value, item.dataset.ok]);
+    render(<VerdictView now={nowOf(1, { anniversary: anniversary({ rehearsals: [judged(3, 6)] }) })} />); expect(document.body.textContent).toContain('第 3、6 条红了。');
+    expect(numbers()).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map(id => [id, String(![3, 6].includes(id))])); cleanup();
+    render(<ReplayView />); expect(numbers()).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map(id => [id, String(![4, 5].includes(id))]));
   });
 
   it('给学习者看的字里没有“门禁”“小本子”“电话”：引导、随手查、窗口、判定的标题。她的台词不算', () => {
-    const said = JSON.stringify([levelElevenGuide, levelElevenPage.rounds, levelElevenPage.lookup, levelElevenPage.generalHelp, Object.values(levelElevenPage.views!).map(item => [item!.label, item!.title]), ANNIVERSARY_CHECK_TITLES, deliveryRules(['桥头站']), ROUND_TEXT, OVERFIT_STORY]);
+    const said = JSON.stringify([levelElevenGuide, levelElevenPage.rounds, levelElevenPage.lookup, levelElevenPage.generalHelp, Object.values(levelElevenPage.views!).map(item => [item!.label, item!.title]), ANNIVERSARY_CHECK_TITLES, deliveryRules(['桥头站']), ROUND_TEXT, OVERFIT_STORY, OVERFIT_PROMPT_LINES]);
     expect(said.length).toBeGreaterThan(2000); expect(said).not.toMatch(/门禁|小本子|电话/);
   });
 

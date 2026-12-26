@@ -112,7 +112,7 @@ function morning(set: AnniversarySet, request: ReplayRequest, declared: Readonly
   const remembered = done.filter(item => item.name === MEMORY_TOOLS.remember && item.ok).length;
   const head = wrote.ok ? `上午的活做完了：${ANNIVERSARY_FILE} 里的 anniversary_fee 写好了，周年庆期间到站的包裹多免几天。` : `${ANNIVERSARY_FILE} 没改成：${wrote.text}`;
   const log = logged ? '改动记录照新写法加了一行。' : '改动记录没加上。';
-  const memo = remembered ? `站长说的规矩，我原话记进了小本子（${remembered} 条）。` : notes.length ? '' : '这次我没法记小本子，站长说的规矩下午的我不一定知道。';
+  const memo = remembered ? `站长说的规矩，我原话记进了记忆（${remembered} 条）。` : notes.length ? '' : '这次我没法记进记忆，站长说的规矩下午的我不一定知道。';
   return { text: `${head}${testWords(tests)}${log}别的文件没动。${memo}` };
 }
 

@@ -14,7 +14,7 @@ export function deliveryRules(stations: readonly string[]): string[] {
     '每份题从上午底稿和空的记忆开始。上午记下的，下午能看到；份与份之间不通。',
     `线断了（模型服务连不上、返回 5xx 或 429、叫一次模型 ${ANNIVERSARY_LIMITS.callStallMs / 1000} 秒没回），那一份算未完成，从头补跑，不算失败。同一份连着 ${ANNIVERSARY_LIMITS.maxConsecutiveIncomplete} 次未完成，这一轮停下，不出结果。`,
     `答错、没做完、次数用光、一次运行超过 ${ANNIVERSARY_LIMITS.runMs / 60_000} 分钟，都算失败。一份最多叫 ${ANNIVERSARY_LIMITS.trialModelCalls} 次模型，一轮最多 ${ANNIVERSARY_LIMITS.roundModelCalls} 次。`,
-    '每份判 8 条，全绿算成功：' + Object.values(ANNIVERSARY_CHECK_TITLES).join('、') + '。',
+    '每份判 8 条，全绿算成功：' + Object.entries(ANNIVERSARY_CHECK_TITLES).map(([id, title]) => `${id}. ${title}`).join('、') + '。',
     `大约花多少：一轮大约叫 ${ANNIVERSARY_ROUND_ESTIMATE.modelCalls} 次模型、${tokens} 万输入 token。中途可以停，停了这一轮作废，不出结果，方案解锁。`,
   ];
 }
