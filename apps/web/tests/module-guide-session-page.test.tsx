@@ -6,7 +6,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest';
 import { press } from './demo-walk';
 import { MODULES_MET_KEY } from '../src/levels/guide/module-intros';
-import { announce, back, bar, card, enter, find, help, onward, open, pick, ringed, shown, step, take, through, wire } from './modules-walk';
+import { announce, back, bar, card, enter, find, help, lit, onward, open, pick, ringed, shown, step, take, through, wire } from './modules-walk';
 
 vi.mock('../src/levels/session/levels', async original => {
   const actual = await original<typeof import('../src/levels/session/levels')>(), { moduleStep } = await import('../src/levels/session/guide');
@@ -44,8 +44,8 @@ it('自己动手：进“工具执行”看看再回来，“卡住了”跳进�
   // 替他收好带过来的模块，不弹介绍。去接线停在外面，把该进的模块圈出来；进去还不算，出来了才打勾。
   await press('去接线'); await waitFor(() => expect(find('.session-wiring .canvas-node')).toBeTruthy()); expect(intro('工具执行')).toBeNull(); expect(intro('上下文组装')).toBeNull(); expect(bar()).toBe('');
   expect(ringed()).toEqual(['module-tools：双击进去']); enter('tools'); await waitFor(() => expect(bar()).toContain('先回到上一层')); expect(announce()).toContain(VISIT); back(); await step('资料取回来，先记一笔');
-  // 接下来要接的在“工具执行”里，还是停在外面、圈着它。
-  expect(ringed()).toEqual(['module-tools：双击进去']); await waitFor(() => expect(card('module-tools').textContent).toContain('原始响应')); enter('tools'); expect(ringed()).toEqual([]);
+  // 接下来里外各接一段：停在外面，亮着外面那一段的两个口，先不圈它。
+  expect(ringed()).toEqual([]); expect(lit()).toEqual(['call 输出 response', '工具执行 输入 原始响应']); await waitFor(() => expect(card('module-tools').textContent).toContain('原始响应')); enter('tools'); expect(ringed()).toEqual([]);
   const id = (kind: string) => shown().find(item => item.startsWith(kind))!, got = id('round-append'), save = await take('session.save'); await idle(); back();
   // “卡住了”里点名字，直接跳进模块；回到外面，翻到别的页再翻回来，停在外面。再点一次名字，照样再跳。
   stuck('保存会话'); await waitFor(() => expect(bar()).toContain('第五关›工具执行')); expect(shown()).toContain(save); back();

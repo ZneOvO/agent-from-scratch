@@ -1,7 +1,7 @@
 // 会话关卡从哪里开始：继承的那一关通过了没有，和怎么用它的通过版开出这一关的第一份草稿。
 // 只带方案和模型选择，不带对话、密钥。
-import { CANVAS_CURRENT_BUDGET, CanvasEditorStateSchema, DraftSchema, SolutionSpecSchema, VERSIONS, SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
-import type { CanvasEditorState, CanvasLastPassedResponse, CompletionSnapshot, Draft, JsonObject, SolutionSpec } from '@agent-learning/contracts';
+import { CANVAS_CURRENT_BUDGET, CanvasEditorStateSchema, CanvasGraphSchema, DraftSchema, SolutionSpecSchema, VERSIONS, SESSION_CURRENT_BUDGET } from '@agent-learning/contracts';
+import type { CanvasEditorState, CanvasGraph, CanvasLastPassedResponse, CompletionSnapshot, Draft, JsonObject, SolutionSpec } from '@agent-learning/contracts';
 import { CANVAS_LEVEL_IDS, CANVAS_TASKSET_VERSION, getCanvasTaskSet } from '../../../../packages/levels/src/canvas-tasks';
 import type { CanvasLevelId } from '../../../../packages/levels/src/canvas-tasks';
 import { dropStaleRequestCap } from '../../../../packages/capabilities/src';
@@ -70,6 +70,14 @@ function carriedCanvas(previous: Draft | undefined, started: SolutionSpec): Json
   const ids = graph.nodes.map(node => node.id), kept = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([id]) => ids.includes(id)));
   return { [SESSION_CANVAS_FIELD]: JSON.parse(JSON.stringify({ ...canvas, viewport: { x: 0, y: 0, zoom: 1 }, selectedNodeIds: [], selectedEdgeIds: [], edgeCurves: {}, positions: kept(canvas.positions), displayNames: kept(canvas.displayNames), groups: gatherModules(graph, canvas.groups ?? []) })) as JsonObject };
 }
+/** 带进来时有哪几根线，存在这个名字下面。断了的，“帮我做这一步”照它接回去；第五关照第四关那张画布。 */
+const CARRIED_WIRES = 'carriedWires';
+const CarriedWiresSchema = CanvasGraphSchema.shape.edges;
+/** 画布打开时就有的线。以前存的草稿没记，是 undefined。 */
+export function wiresBefore(editorState: Draft['editorState']): Pick<CanvasGraph, 'edges'> | undefined {
+  const edges = CarriedWiresSchema.safeParse(editorState.fieldValues[CARRIED_WIRES]);
+  return edges.success ? { edges: edges.data } : preservedCanvasFromSession(editorState)?.graph;
+}
 /** 带进来时就接好的几步：引导拿它看后来断没断（guide.ts 的 carriedBroken）。 */
 function carriedSteps(started: SolutionSpec): string[] {
   const flow = started.agents[0]!.flow, done = Object.entries({ ...sessionSteps(flow), ...contextSteps(flow), ...systemSteps(flow), ...guardSteps(flow) }).filter(([, ok]) => ok).map(([step]) => step);
@@ -87,7 +95,7 @@ function draftFrom(definition: SessionLevelDefinition, solution: SolutionSpec, b
   const connections = previous?.editorState.fieldValues.canvasConnections, started = definition.inherits.start(structuredClone(solution));
   // 去第十一关：上一关收着的带过去。没有了的成员去掉，剩不到两样就散了。
   const groups = pruneGroups(groupsOf(previous), started.agents.flatMap(agent => agent.flow.nodes.map(node => node.id)));
-  const carried = CANVAS_WIRING.includes(definition.level.id) ? { ...carriedCanvas(previous, started), carriedSteps: carriedSteps(started) } : groups.length ? { sessionWiring: loopEditorJson({ ...createLoopEditorState(), groups: [...groups] }) } : {};
+  const carried = CANVAS_WIRING.includes(definition.level.id) ? { ...carriedCanvas(previous, started), carriedSteps: carriedSteps(started), [CARRIED_WIRES]: JSON.parse(JSON.stringify(foldSession(started).edges)) as JsonObject[] } : groups.length ? { sessionWiring: loopEditorJson({ ...createLoopEditorState(), groups: [...groups] }) } : {};
   return DraftSchema.parse({ storageVersion: VERSIONS.storage, draftId: draftId(definition), levelId: definition.level.id, levelVersion: definition.level.version, solution: started,
     editorState: { view: 'form', selectedNodeId: null, collapsedNodeIds: [], positions: {}, fieldValues: { ...startFields(definition), ...(connections === undefined ? {} : { canvasConnections: structuredClone(connections) }), ...carried }, autoHistoryEnabled: false },
     revision: 0, baseSnapshotId, teachingStateRef: null, updatedAt: new Date().toISOString() });
