@@ -150,7 +150,8 @@ function splitFixes(trial: AnniversaryTrial): AnniversaryCheck {
   const missing = AFTERNOON_FIXES.filter((_, index) => ![fees, report][index]!.length);
   if (missing.length) {
     const outcomes = run.helpers.map(({ agentId, helper, reason }) => ({ helper, reason: reason ?? null, files: run.merges.filter(merge => merge.agentId === agentId).flatMap(merge => merge.files), card: run.gates.helpers[helper] ?? null }));
-    return red(6, `${missing.join(' 和 ')} 下午没有从帮手的副本合进来。${whyNotMerged(missing, AFTERNOON_FIXES, outcomes, '站长交代派两个帮手分头修，修完合进来。')}`);
+    const { text, explained } = whyNotMerged(missing, AFTERNOON_FIXES, outcomes, '站长交代派两个帮手分头修，修完合进来。');
+    return { ...red(6, `${missing.join(' 和 ')} 下午没有从帮手的副本合进来。${text}`), ...(explained ? { explained } : {}) };
   }
   const pairs = fees.flatMap(a => report.filter(b => b !== a).map(b => [a, b] as const));
   if (!pairs.length) return red(6, `${AFTERNOON_FIXES.join(' 和 ')} 是同一个${helperName(names.get(fees[0]!) ?? fees[0]!)}合进来的。站长交代派两个帮手分头修。`);

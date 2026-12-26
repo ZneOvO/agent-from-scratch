@@ -20,7 +20,7 @@ import { ROUND_TEXT } from '../../../packages/evaluation/src';
 import { OVERFIT_PROMPT_LINES, OVERFIT_STORY } from '../../../packages/levels/src/overfit-replay';
 import { deliveryRules } from '../src/levels/session/level-11/delivery-view';
 import { reaction } from '../src/levels/session/level-11/progress';
-import { addedLines, afternoonSaid, morningSaid, notebookRules } from '../src/levels/session/level-11/records';
+import { addedLines, afternoonSaid, checksTrouble, morningSaid, notebookRules } from '../src/levels/session/level-11/records';
 import type { PracticeRecord, RehearsalRecord } from '../src/workspace/anniversary-ledger';
 import { REACTION_KEYS, SCENE_KEYS } from '../src/story/lines';
 import { createBrowserWorkspace } from '../src/WorkspaceApp';
@@ -62,6 +62,13 @@ describe('第十一关的页面', () => {
     expect(levelElevenGuide.tasks.flatMap(task => task.steps)).toHaveLength(19);
     expect(levelElevenPage.anniversary).toBeTruthy();
     expect(levelElevenPage.rewards).toEqual(['毕业：周年庆']);
+  });
+
+  it('“卡住了”：第 6 条的原因已经说清是哪个帮手、为什么，就不再指回第十关；没说清的照旧指；别的条不受影响', () => {
+    const sixth = '帮手「修周报的」没办成：次数用完了（最多叫它 8 次）。到“帮手”页把“最多叫它几次”调高一些。', seventh: AnniversaryCheck = { id: 7, ok: false, reason: '她没有自己跑测试。' }, back = '两处要由两个帮手分头修：回到第十关任务 4。';
+    expect(checksTrouble([{ id: 6, ok: false, reason: sixth, explained: true }, seventh], HOME, 3)).toBe(`第 6 条红了：${sixth}\n第 7 条红了：她没有自己跑测试。合进来以后她要自己再跑一遍测试：回到第十关任务 4。`);
+    // 认的是判定记的那一笔，不看话里写了什么：一样的话，没记就照旧接。
+    expect(checksTrouble([{ id: 6, ok: false, reason: sixth }], HOME, 3)).toBe(`第 6 条红了：${sixth}${back}`);
   });
 
   it('导入：看过题目、彩排到底判过一次，再看判定；没跑完的不算，说清那次不算、再点一次', () => {

@@ -145,6 +145,9 @@ describe('判定结果', () => {
     expect(AnniversaryCheckSchema.safeParse({ id: 3, ok: false, reason: null }).success).toBe(false);
     expect(AnniversaryCheckSchema.safeParse({ id: 3, ok: true, reason: '多写了' }).success).toBe(false);
     expect(AnniversaryCheckSchema.safeParse({ id: 9, ok: true, reason: null }).success).toBe(false);
+    // 红的可以记一笔“原因里已经说清了”；绿的没有这一项。以前存的没记，照样读得出来（上面那几条）。
+    expect(AnniversaryCheckSchema.safeParse({ id: 6, ok: false, reason: '没过', explained: true }).success).toBe(true);
+    expect(AnniversaryCheckSchema.safeParse({ id: 6, ok: true, reason: null, explained: true }).success).toBe(false);
   });
   it('8 条照顺序，全绿才算成功', () => {
     expect(AnniversaryVerdictSchema.safeParse({ setId: 'ferry', checks, success: true }).success).toBe(true);

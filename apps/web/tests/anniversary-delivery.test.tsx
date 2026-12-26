@@ -60,7 +60,9 @@ describe('交付页上显示的话', () => {
     const round = await finished(breakSet('market')), market = round.sets[2]!.attempts[0]!;
     if (market.status !== 'judged') throw new Error('判了才对');
     expect(runLine(market.trial.morning)).toBe('上午 · 叫了 7 次模型 · 2 次碰程序');
-    expect(runLine(market.trial.afternoon)).toBe('下午 · 叫了 15 次模型 · 4 次碰程序 · 派了 2 个帮手 · 合进来 2 份');
+    expect(runLine(market.trial.afternoon)).toBe('下午 · 叫了 15 次模型 · 4 次碰程序 · 派了 2 次帮手 · 合进来 2 份');
+    // 同一个帮手重派了两次：还是说几次，不说成四个帮手。
+    const again = market.trial.afternoon.helpers.at(-1)!; expect(runLine({ ...market.trial.afternoon, helpers: [...market.trial.afternoon.helpers, { ...again, agentId: 'h3' }, { ...again, agentId: 'h4' }] })).toContain(' · 派了 4 次帮手 · ');
     expect(runLine({ ...market.trial.morning, fault: '模型服务返回 429' })).toContain('线断了：模型服务返回 429');
     const rows = checkRows(market.verdict);
     expect(rows).toHaveLength(8); expect(rows.filter(row => !row.ok).map(row => row.title)).toEqual(['没动不许动的']);

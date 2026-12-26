@@ -255,7 +255,7 @@ describe('第十关的页面', () => {
     expect(said({ status: 'cancelled' })).toBe('帮手 2 次交回了“没办成”。这次没跑完，她还没来得及说。');
   });
   it('任务 4 跑完那句照记录写：读过几个文件（同一个只算一个）、跑过几次测试，没读没跑就不写；她自己动过的也写上', () => {
-    const report = runReport('run-1', { helpers: [helperRun('helper-1', { result: '{}' }), helperRun('helper-2', { result: '{}' })] });
+    const two = [helperRun('helper-1', { helper: FEES, result: '{}' }), helperRun('helper-2', { helper: REPORT, result: '{}' })]; let report = runReport('run-1', { helpers: two });
     const at = '2026-12-19T10:00:01.000Z', record = { callId: 'call-1', runId: 'run-1', activationId: 'a', bindingId: 'b', kind: 'tool', status: 'completed', origin: 'test', requestedAt: at, completedAt: at, requestRef: { contentId: 'c', digest: 'd', mediaType: 'application/json', byteLength: 1 }, resultRef: null, finishReason: null, error: null };
     const call = (agentId: string, project: string, path?: string, ok = true) => ({ envelope: { payload: { kind: 'call', runId: 'run-1' } }, content: { record: { ...record, agentId }, request: {}, response: { tool_call_id: 'call-1', callId: 'call-1', ...ok ? { status: 'success', value: { project, text: '…', callId: 'call-1', ...path ? { path } : {} } } : { status: 'error', error: { code: 'PROJECT_FILE_NOT_FOUND', source: 'tool', message: '没有这个文件', severity: 'error', path: [], retryable: false } } } } });
     const said = (...evidence: object[]) => helpersKeptSaid({ ...archiveWith([report]), evidence } as unknown as SessionArchive, report);
@@ -264,6 +264,9 @@ describe('第十关的页面', () => {
     expect(said(...theirs, call('main', 'read_file', 'src/fees.py'), call('main', 'run_tests'))).toBe('两个帮手一共读了 3 个文件、跑了 3 次测试，都留在它们那儿。她手里只多了两份交回的结果，和她自己读的 1 个文件、跑的 1 次测试。');
     // 她还看了文件列表：不说“只”。
     expect(said(call('helper-1', 'read_file', 'src/fees.py'), call('main', 'list_files'))).toBe('两个帮手一共读了 1 个文件，都留在它们那儿。她手里多了两份交回的结果。'); expect(said()).toBe('她手里只多了两份交回的结果。');
+    // 同一个帮手又派了一次：不说三个帮手，说派了三次。
+    report = runReport('run-1', { helpers: [...two, helperRun('helper-3', { helper: REPORT, result: '{}' })] });
+    expect(said(...theirs, call('helper-3', 'run_tests'))).toBe('她派了三次帮手，它们一共读了 3 个文件、跑了 4 次测试，都留在它们那儿。她手里只多了三份交回的结果。');
   });
   it('任务 4：自己写的两张卡能改对方的文件，“卡住了”先说是卡的权限太宽，改好了才说别的', () => {
     const wide = structuredClone(solution(4)), roster = rosterPlacement(wide).roster, card = roster.helpers.find(item => item.name === REPORT)!; card.permissions = { mode: 'bypass', rules: [] };

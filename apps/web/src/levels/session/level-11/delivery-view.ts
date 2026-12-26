@@ -85,13 +85,13 @@ export function checkRows(verdict: AnniversaryVerdict): { id: AnniversaryCheckId
   return verdict.checks.map(check => ({ id: check.id, title: ANNIVERSARY_CHECK_TITLES[check.id], ok: check.ok, reason: check.reason }));
 }
 
-/** 一次运行点开前的一行：上午还是下午、叫了几次模型、碰程序的请求、被拒绝的、帮手、合并、线断了没有。 */
+/** 一次运行点开前的一行：上午还是下午、叫了几次模型、碰程序的请求、被拒绝的、派了几次帮手、合并、线断了没有。 */
 export function runLine(run: TrialRun): string {
   const denied = run.requests.filter(request => request.outcome === 'denied').length;
   const merged = run.merges.filter(merge => merge.status === 'merged').length, conflicts = run.merges.filter(merge => merge.status === 'conflict').length;
   const parts = [`${ANNIVERSARY_HALF_NAMES[run.half]}`, `叫了 ${run.modelCalls} 次模型`, `${run.requests.length} 次碰程序`];
   if (denied) parts.push(`被拒绝 ${denied} 次`);
-  if (run.helpers.length) parts.push(`派了 ${run.helpers.length} 个帮手`);
+  if (run.helpers.length) parts.push(`派了 ${run.helpers.length} 次帮手`);
   if (run.merges.length) parts.push(`合进来 ${merged} 份` + (conflicts ? `，冲突 ${conflicts} 份` : ''));
   if (run.fault) parts.push(`线断了：${run.fault}`);
   return parts.join(' · ');

@@ -13,8 +13,8 @@ import { checkProjectDelivery } from './coding-submission';
 import type { DeliveryRule, WorkInspection } from './delivery-check';
 import { whyNotMerged } from './unmerged-reason';
 
-/** 交付要至少几个帮手交回“办完”。 */
-const MIN_DONE_HELPERS = 2;
+/** 交付要帮手至少几次交回“办完”。数的是次数：同一个帮手派两次、都办完，也算两次；是不是分给了两个帮手，看 splitProblem。 */
+const MIN_DONE_RETURNS = 2;
 
 /** 这次运行里第一次叫这个帮手时，发给模型的消息。按发出的时间排，同一时间按记录的先后。找不到是 null。 */
 function firstHelperMessages(inspection: WorkInspection, agentId: string): Message[] | null {
@@ -68,7 +68,7 @@ function splitProblem(helpers: readonly HelperRun[], cardOf: (name: string) => H
   const fees = mergedBy(helpers, FEES_FILE), report = mergedBy(helpers, REPORT_FILE), missing = [fees.length ? null : FEES_FILE, report.length ? null : REPORT_FILE].filter((path): path is string => path !== null);
   if (missing.length) {
     const outcomes = helpers.map(run => ({ helper: run.helper, reason: run.status === 'failed' ? run.reason : null, files: run.copy?.changes.map(change => change.path) ?? [], card: cardOf(run.helper)?.permissions ?? null }));
-    return `${missing.join(' 和 ')} 的改动没有从帮手的副本合进来。${whyNotMerged(missing, [FEES_FILE, REPORT_FILE], outcomes, '两处要分给两个帮手改，交回时合进来（冲突、没办成的不算）。')}`;
+    return `${missing.join(' 和 ')} 的改动没有从帮手的副本合进来。${whyNotMerged(missing, [FEES_FILE, REPORT_FILE], outcomes, '两处要分给两个帮手改，交回时合进来（冲突、没办成的不算）。').text}`;
   }
   return `${FEES_FILE} 和 ${REPORT_FILE} 都只由「${[...new Set([...fees, ...report])].join('」「')}」合进来。两处要分给两个帮手，各改一个。`;
 }
@@ -91,8 +91,8 @@ export const subagentsRule: DeliveryRule = {
     // 运行中点“以后都允许”加的规则：她的写进权限策略，帮手的写进那张帮手卡。交的是那次运行的方案，加上它们才是运行结束时的设置。
     const solution = withAddedHelperRules(withAddedPermissionRules(snapshot.solution, permissionRulesAdded(records, final.runId)), helperRuleAdditions(helpers));
     const cards = rosterPlacement(solution).roster.helpers, cardOf = (name: string) => cards.find(card => card.name === name);
-    // 4. 至少两个帮手办完，各有自己的消息；两个文件分别从两个帮手的副本合进来。
-    if (finished.length < MIN_DONE_HELPERS) reject('SUBAGENTS_HELPERS', `运行记录里${finished.length ? `只有 ${finished.length} 个帮手` : '没有帮手'}交回“办完”，要至少 ${MIN_DONE_HELPERS} 个。`);
+    // 4. 帮手至少两次交回“办完”，各有自己的消息；两个文件分别从两个帮手的副本合进来。
+    if (finished.length < MIN_DONE_RETURNS) reject('SUBAGENTS_HELPERS', `运行记录里${finished.length ? `帮手只有 ${finished.length} 次` : '没有帮手'}交回“办完”，要至少 ${MIN_DONE_RETURNS} 次。`);
     for (const run of finished) {
       const card = cardOf(run.helper);
       const problem = card ? helperContextProblem(firstHelperMessages(inspection, run.agentId), card, run, snapshot.memory) : `方案里找不到「${run.helper}」的帮手卡。`;

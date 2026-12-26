@@ -39,9 +39,10 @@ function failures(path: string, files: readonly string[], helpers: readonly Help
 /**
  * 接在“……没有从帮手的副本合进来。”后面的话。missing：没合进来的；files：要分头改的那两个；otherwise：说不清是谁没办成时照旧说的那句。
  * 有帮手是自己的次数用完了的，指去“帮手”页调高；已经是最多的次数就不指了。
+ * explained：没合进来的每个文件都说清了是哪个帮手、为什么，没用上 otherwise。
  */
-export function whyNotMerged(missing: readonly string[], files: readonly string[], helpers: readonly HelperOutcome[], otherwise: string): string {
-  const found = missing.map(path => failures(path, files, helpers)), all = found.flat();
+export function whyNotMerged(missing: readonly string[], files: readonly string[], helpers: readonly HelperOutcome[], otherwise: string): { text: string; explained: boolean } {
+  const found = missing.map(path => failures(path, files, helpers)), all = found.flat(), explained = found.every(item => item.length > 0);
   const adjustable = all.some(item => item.limit !== null && item.limit < SUBAGENT_LIMITS.maxModelCalls);
-  return `${[...new Set(all.map(item => item.text))].join('')}${adjustable ? '到“帮手”页把“最多叫它几次”调高一些。' : ''}${found.every(item => item.length) ? '' : otherwise}`;
+  return { text: `${[...new Set(all.map(item => item.text))].join('')}${adjustable ? '到“帮手”页把“最多叫它几次”调高一些。' : ''}${explained ? '' : otherwise}`, explained };
 }
