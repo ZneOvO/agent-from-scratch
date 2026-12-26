@@ -89,7 +89,8 @@
 .component-panel .detail-shell { flex: 1; min-height: 0; max-height: none; }
 .component-panel .detail-heading { gap: 10px; padding: 12px 8px 10px 14px; }
 .component-panel .detail-heading > div { min-width: 0; }
-.component-panel .detail-heading h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; line-height: 1.4; }
+/* 两张同样的卡，名字后面写着接在谁后面：放不下就换行，截掉了认不出是哪张。 */
+.component-panel .detail-heading h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: 15px; font-weight: 600; line-height: 1.4; }
 .component-panel .detail-heading p { margin-top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .component-panel .detail-emblem { width: 34px; height: 34px; border-radius: 9px; }
 .component-panel .detail-emblem svg { width: 20px; height: 20px; }
